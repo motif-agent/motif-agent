@@ -15,7 +15,7 @@ A contract-based execution runtime that mediates the model and tool calls of age
 pip install motif-agent
 ```
 
-Optional features are installed as extras, for example `pip install 'motif-agent[sql,otel]'`. The packages each extra installs and where they are used are listed in the [installation section of the developer docs](https://github.com/motif-agent/motif-doc#3-설치와-quick-start).
+Optional features are installed as extras, for example `pip install 'motif-agent[sql,otel]'`. The packages each extra installs and where they are used are listed in the [installation section of the developer docs](https://motif-agent.github.io/motif-doc).
 
 ## Quick start
 
@@ -53,7 +53,7 @@ asyncio.run(main())
 
 ## Documentation
 
-- [Developer docs (motif-doc)](https://github.com/motif-agent/motif-doc): usage, security configuration, standard blocks, SDK integrations, build and deployment
+- [Developer docs (motif-doc)](https://motif-agent.github.io/motif-doc): usage, security configuration, standard blocks, SDK integrations, build and deployment
 - [Examples](https://github.com/motif-agent/examples): example agents, deployment and quick-start configurations
 - [Structure viewer (motif-viewer)](https://github.com/motif-agent/motif-viewer)
 

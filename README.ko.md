@@ -15,7 +15,7 @@
 pip install motif-agent
 ```
 
-선택 기능은 extra로 함께 설치한다. 예를 들어 `pip install 'motif-agent[sql,otel]'`처럼 쓴다. extra별로 설치되는 패키지와 쓰는 곳은 [개발자 문서의 설치 절](https://github.com/motif-agent/motif-doc#3-설치와-quick-start)에 정리되어 있다.
+선택 기능은 extra로 함께 설치한다. 예를 들어 `pip install 'motif-agent[sql,otel]'`처럼 쓴다. extra별로 설치되는 패키지와 쓰는 곳은 [개발자 문서의 설치 절](https://motif-agent.github.io/motif-doc)에 정리되어 있다.
 
 ## 퀵스타트
 
@@ -53,7 +53,7 @@ asyncio.run(main())
 
 ## 문서
 
-- [개발자 문서(motif-doc)](https://github.com/motif-agent/motif-doc): 사용법, 보안 구성, 표준 블록, SDK 연결, 빌드·배포
+- [개발자 문서(motif-doc)](https://motif-agent.github.io/motif-doc): 사용법, 보안 구성, 표준 블록, SDK 연결, 빌드·배포
 - [예제(examples)](https://github.com/motif-agent/examples): 예제 에이전트, 배포·퀵스타트 구성
 - [구조 뷰어(motif-viewer)](https://github.com/motif-agent/motif-viewer)
 

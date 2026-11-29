@@ -5,7 +5,7 @@ from html import escape
 from io import StringIO
 from keyword import iskeyword
 from pathlib import Path
-from shutil import copyfile
+from shutil import copyfile, copytree
 from tokenize import NAME, STRING, generate_tokens
 
 PAGES = Path(__file__).resolve().parent
@@ -75,6 +75,7 @@ def build():
         copyfile(PAGES / name, target / name)
     copyfile(ROOT / ".github/assets/social-preview.png", target / "social-preview.png")
     copyfile(ROOT / ".github/assets/logo.svg", target / "favicon.svg")
+    copytree(ROOT / ".github/assets", target / "assets", dirs_exist_ok=True)
     (target / ".nojekyll").touch()
 
 

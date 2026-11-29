@@ -69,22 +69,12 @@ async def test_mask_pii_block_refuses_non_text() -> None:
             await mask_pii(ctx, 1234)  # type: ignore[arg-type]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="require_usable_mask does not catch AttributeError: '{kind.x}' escapes as "
-    "AttributeError instead of the documented ValueError",
-)
 async def test_a_mask_with_attribute_access_is_refused_as_a_value_error() -> None:
     async with running() as ctx:
         with pytest.raises(ValueError, match="may only use the {kind} placeholder"):
             await mask_pii(ctx, TEXT, mask="{kind.nope}")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="require_usable_mask accepts '{kind.upper}', so the masked text carries the repr "
-    "of a bound method (with a memory address) instead of the kind",
-)
 async def test_a_mask_naming_an_attribute_of_kind_is_refused() -> None:
     async with running() as ctx:
         with pytest.raises(ValueError, match="may only use the {kind} placeholder"):

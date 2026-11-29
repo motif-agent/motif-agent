@@ -1,4 +1,5 @@
 import re
+import string
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -52,11 +53,17 @@ def require_usable_patterns(patterns: Patterns) -> None:
 
 def require_usable_mask(mask: str) -> None:
     try:
-        mask.format(kind="")
-    except (KeyError, IndexError, ValueError) as error:
+        fields = [
+            (name, conversion, spec)
+            for _, name, spec, conversion in string.Formatter().parse(mask)
+            if name is not None
+        ]
+    except ValueError as error:
         raise ValueError(
             "blocks/mask_pii/service.py: mask: may only use the {kind} placeholder"
         ) from error
+    if any(field != ("kind", None, "") for field in fields):
+        raise ValueError("blocks/mask_pii/service.py: mask: may only use the {kind} placeholder")
 
 
 def find_pii(text: str, patterns: Patterns) -> tuple[PiiFinding, ...]:

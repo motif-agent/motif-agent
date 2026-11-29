@@ -79,6 +79,7 @@ packages = ["src/motif"]
 include = [
     "src/motif",
     "tests",
+    "scripts",
     "README.md",
     "README.ko.md",
     "LICENSE",
@@ -87,7 +88,7 @@ include = [
 
 [tool.ruff]
 line-length = 100
-src = ["src", "tests"]
+src = ["src", "tests", "scripts"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "N"]
@@ -96,7 +97,7 @@ ignore = ["N818"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["src", "tests"]
+files = ["src", "tests", "scripts"]
 mypy_path = ["src", "tests"]
 explicit_package_bases = true
 

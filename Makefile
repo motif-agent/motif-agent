@@ -1,8 +1,8 @@
-.PHONY: lint typecheck test quality build
+.PHONY: lint typecheck test quality build dist-check release-check
 
 lint:
-	uv run ruff check src tests
-	uv run ruff format --check src tests
+	uv run ruff check src tests scripts
+	uv run ruff format --check src tests scripts
 
 typecheck:
 	uv run mypy
@@ -15,3 +15,9 @@ quality: lint typecheck test
 build:
 	rm -rf dist
 	uv build
+
+dist-check: build
+	uv run --with 'twine>=6' twine check --strict dist/*
+	uv run python scripts/check_dist.py --extras
+
+release-check: quality dist-check

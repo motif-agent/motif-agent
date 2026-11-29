@@ -2,9 +2,18 @@ from collections.abc import Iterator, Mapping
 from dataclasses import KW_ONLY, dataclass, field
 from typing import Any
 
-from sqlglot import exp
-from sqlglot.dialects.dialect import Dialect
-from sqlglot.errors import SqlglotError
+try:
+    from sqlglot import exp
+    from sqlglot.dialects.dialect import Dialect
+    from sqlglot.errors import SqlglotError
+except ModuleNotFoundError as error:
+    if error.name != "sqlglot":
+        raise
+    raise ModuleNotFoundError(
+        "blocks/text_to_sql/service.py: sqlglot: package is not installed; "
+        "install the optional dependency with: pip install 'motif-agent[sql]'",
+        name="sqlglot",
+    ) from error
 
 from motif.agent.blocks.repository.model import (
     ModelProvider,

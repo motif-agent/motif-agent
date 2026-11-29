@@ -1,3 +1,67 @@
+<div align="center">
+
+<img src=".github/assets/banner.svg" alt="motif doc: From first agent to SECURE deploy. motif-agent 개발자 문서와 가이드 사이트" width="100%">
+
+<br>
+<br>
+
+<p>
+<a href="https://github.com/motif-agent/motif-agent">motif-agent</a>의 개발자 문서와 가이드 사이트입니다.<br>
+튜토리얼부터 보안 계약, 표준 블록, SECURE 구성 배포까지 이 저장소 한 곳에 있습니다.<br>
+<sub>The documentation below is in Korean. The <a href="https://motif-agent.github.io/motif-doc">guide site</a> can switch to English.</sub>
+</p>
+
+<p>
+<a href="https://motif-agent.github.io/motif-doc"><img src="https://img.shields.io/github/actions/workflow/status/motif-agent/motif-doc/pages.yml?branch=main&style=flat-square&label=guide%20site&labelColor=0A0C10&color=3DDC97" alt="가이드 사이트 배포 상태"></a>
+<a href="https://github.com/motif-agent/motif-agent"><img src="https://img.shields.io/badge/motif--agent-0.1.0-3DDC97?style=flat-square&labelColor=0A0C10" alt="문서 기준 motif-agent 0.1.0"></a>
+<a href="https://motif-agent.github.io/motif-doc"><img src="https://img.shields.io/badge/guide-ko%20%7C%20en-3DDC97?style=flat-square&labelColor=0A0C10" alt="가이드 사이트 언어: 한국어, 영어"></a>
+<a href="https://github.com/motif-agent/motif-doc/commits/main"><img src="https://img.shields.io/github/last-commit/motif-agent/motif-doc?style=flat-square&label=updated&labelColor=0A0C10&color=3DDC97" alt="마지막 커밋"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/motif-agent/motif-doc?style=flat-square&label=license&labelColor=0A0C10&color=3DDC97" alt="라이선스"></a>
+</p>
+
+<p>
+<a href="https://motif-agent.github.io/motif-doc"><b>가이드 사이트</b></a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="#3-설치와-quick-start"><b>설치와 Quick Start</b></a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="https://github.com/motif-agent/motif-agent"><b>motif-agent</b></a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="https://github.com/motif-agent/examples"><b>examples</b></a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="https://github.com/motif-agent/motif-viewer"><b>motif-viewer</b></a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="https://github.com/motif-agent/motif-evaluation"><b>motif-evaluation</b></a>
+</p>
+
+<br>
+
+<img src=".github/assets/demo.gif" alt="가이드 사이트 화면: 메인 페이지, A0 튜토리얼, 아키텍처 플레이그라운드에서 모델 호출 경로를 한 단계씩 따라가는 모습, C0 아키텍처, V1 뷰어, 영어 화면 전환과 어두운 테마" width="100%">
+<br>
+<sub>가이드 사이트(<code>guide/index.html</code>)를 브라우저에서 실제로 조작한 화면입니다. 튜토리얼, 아키텍처 플레이그라운드, C0 아키텍처, V1 뷰어를 차례로 열고 영어 화면과 어두운 테마로 바꿉니다.</sub>
+
+<br>
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg">
+  <img src=".github/assets/architecture.svg" alt="motif 저장소 지도: motif-doc이 motif-agent와 motif-viewer를 문서화하고 가이드 생성기가 examples의 퀵스타트를 읽는다. examples는 motif-agent에, motif-agent는 motif-viewer에 의존한다. motif-evaluation은 motif-* 패키지에 의존하지 않는 별도 패키지다." width="100%">
+</picture>
+<br>
+<sub>motif 저장소 지도. 실선은 <code>pyproject.toml</code>의 패키지 의존, 점선은 문서화 또는 생성기 입력입니다.</sub>
+
+</div>
+
+<br>
+
+| 저장소 | 이 문서에서 찾을 곳 |
+|---|---|
+| [motif-agent](https://github.com/motif-agent/motif-agent) | 이 README 전체, 가이드 사이트의 튜토리얼·개념·레퍼런스 |
+| [examples](https://github.com/motif-agent/examples) | [4. 예제](#4-예제), 가이드 사이트의 `Q. 퀵스타트` |
+| [motif-viewer](https://github.com/motif-agent/motif-viewer) | [구조 뷰어: motif-viewer](#구조-뷰어-motif-viewer), 가이드 사이트의 `V1. 뷰어` |
+| [motif-evaluation](https://github.com/motif-agent/motif-evaluation) | 가이드 사이트의 `V2. 평가`(현재 내용은 agent-evaluation CLI 기준) |
+
+<br>
+
 # motif-doc
 
 [motif-agent](https://github.com/motif-agent/motif-agent)(`motif.agent`) 개발자 문서다. 일반 Python으로 작성한 에이전트의 모델·도구 호출을 중재하고, 정책이 요구하는 검증을 통과한 결과만 내보내는 계약 기반 실행 런타임의 사용법·구성·보안 계약·표준 블록·개발 도구를 설명한다.
@@ -1491,3 +1555,25 @@ async with runtime.run("parse-1") as ctx:
 `guide/index.html`은 개발자 가이드를 한 파일로 만든 정적 사이트다. 만드는 법과 구성은 [guide/README.md](guide/README.md)에 있다.
 
 `main`에 `guide/index.html`이 바뀌어 올라가면 `.github/workflows/pages.yml`이 GitHub Pages(https://motif-agent.github.io/motif-doc/)로 배포한다. 저장소 Settings → Pages의 Source가 `GitHub Actions`여야 한다.
+
+<br>
+
+<div align="center">
+
+<img src=".github/assets/logo.svg" alt="motif doc logo" width="56">
+
+<p><b>From first agent to SECURE deploy.</b></p>
+
+<p><sub>문서가 도움이 되었다면 star가 다른 개발자가 motif를 찾는 데 도움이 됩니다.</sub></p>
+
+<p>
+<a href="https://github.com/motif-agent/motif-doc"><b>Star on GitHub</b></a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="https://motif-agent.github.io/motif-doc">가이드 사이트</a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="https://github.com/motif-agent/motif-doc/issues">Issues</a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="https://github.com/motif-agent/motif-agent">motif-agent</a>
+</p>
+
+</div>

@@ -9,10 +9,6 @@ def file_text(path):
     return open(path, encoding="utf-8").read().rstrip("\n")
 
 
-def unverified(text):
-    return f'<div class="note-warn"><b>검증 범위</b> {text}</div>'
-
-
 ARCH_SVG = """
 <figure class="diagram"><svg viewBox="0 0 960 600" role="img" aria-label="motif-agent 구성요소 아키텍처">
 <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>
@@ -113,7 +109,7 @@ OVERVIEW = doc("con", "런타임", "런타임 작동 원리", "에이전트 코�
         ["<code>motif.agent.ext</code>", "core 계약의 구현: 영속 저장소, 감사 저장소, OTel, 서명, 분석기", "<code>motif.agent.core</code> + 선택 의존성"],
         ["<code>motif.agent.bridge</code>", "외부 SDK·프로세스 경계를 커널 경로로 바꾸는 장치", "<code>motif.agent.core</code> + 전송 라이브러리"],
         ["<code>motif.agent.blocks</code>", "표준 블록 22종과 짝 검증기", "<code>motif.agent.sdk</code>"],
-        ["<code>motif.agent.devtools</code>, <code>motif.viewer</code>", "매니페스트, CLI, 뷰어. 실행 통제에는 관여하지 않음", "core, sdk, ext, viewer"]]) + "<p class='muted'>원본 저장소에서는 <code>tests/conformance/test_architecture_fitness.py</code>가 이 방향을 고정했으며, motif-agent에는 이 시험을 아직 옮기지 않았습니다.</p></details>"
+        ["<code>motif.agent.devtools</code>, <code>motif.viewer</code>", "매니페스트, CLI, 뷰어. 실행 통제에는 관여하지 않음", "core, sdk, ext, viewer"]]) + "</details>"
     + '<h2 id="v-c1-flow">요청 한 번의 흐름</h2>' + SEQ_SVG
     + "<p>각 단계의 검사와 거부 사유는 정본 문서에 있고, 이 흐름에서 남는 이벤트는 " + doc_link("audit", "감사 이벤트") + "에 있습니다. 직접 눌러 보며 따라가려면 " + doc_link("play", "플레이그라운드") + "를 여세요.</p>"
     + '<h2 id="v-c1-boundaries">보장 범위와 경계</h2>'

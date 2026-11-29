@@ -13,7 +13,7 @@
 
 <p>
 <a href="https://motif-agent.github.io/motif-doc"><img src="https://img.shields.io/github/actions/workflow/status/motif-agent/motif-doc/pages.yml?branch=main&style=flat-square&label=guide%20site&labelColor=0B0B0B" alt="가이드 사이트 배포 상태"></a>
-<a href="https://github.com/motif-agent/motif-agent"><img src="https://img.shields.io/badge/motif--agent-0.1.0-292929?style=flat-square&labelColor=0B0B0B" alt="문서 기준 motif-agent 0.1.0"></a>
+<a href="https://pypi.org/project/motif-agent/0.1.0/"><img src="https://img.shields.io/badge/motif--agent-0.1.0-292929?style=flat-square&labelColor=0B0B0B" alt="문서 기준 motif-agent 0.1.0 (PyPI)"></a>
 <a href="https://motif-agent.github.io/motif-doc"><img src="https://img.shields.io/badge/guide-ko%20%7C%20en-292929?style=flat-square&labelColor=0B0B0B" alt="가이드 사이트 언어: 한국어, 영어"></a>
 <a href="https://github.com/motif-agent/motif-doc/commits/main"><img src="https://img.shields.io/github/last-commit/motif-agent/motif-doc?style=flat-square&label=updated&labelColor=0B0B0B&color=292929" alt="마지막 커밋"></a>
 <a href="LICENSE"><img src="https://img.shields.io/github/license/motif-agent/motif-doc?style=flat-square&label=license&labelColor=0B0B0B&color=292929" alt="라이선스"></a>
@@ -68,6 +68,7 @@
 
 ## 이 문서를 읽는 법
 
+- **기준 버전:** PyPI에 게시된 [motif-agent 0.1.0](https://pypi.org/project/motif-agent/0.1.0/)과 [motif-viewer 0.1.0](https://pypi.org/project/motif-viewer/0.1.0/)을 기준으로 쓴다. motif-evaluation은 PyPI에 게시되지 않아 저장소에서 설치한다.
 - **설치와 퀵스타트:** 3절에 있다. 패키지 빌드와 PyPI 배포는 "저장소에서 개발하기"의 `패키지 빌드`·`PyPI 배포`에 있다. PyPI 배포본 안내는 [motif-agent README](https://github.com/motif-agent/motif-agent#readme)다.
 - **예제 경로:** `examples/...`는 [motif-agent/examples](https://github.com/motif-agent/examples) 저장소 안의 경로다.
 - **소스 경로:** `src/motif/agent/...`와 `motif/agent/...`는 [motif-agent](https://github.com/motif-agent/motif-agent) 저장소의 경로다. 오류 메시지 안의 경로(`sdk/development.py: ...`, `core/registry.py: ...`)는 `motif/agent` 아래의 상대 경로다.
@@ -861,10 +862,10 @@ uv venv /tmp/motif-check && uv pip install --python /tmp/motif-check dist/motif_
 1. PyPI와 TestPyPI에서 `motif-agent` 프로젝트의 Trusted Publisher로 저장소 `motif-agent/motif-agent`, 워크플로 `publish.yml`, 환경 `pypi`·`testpypi`를 등록한다.
 2. GitHub 저장소 설정에 환경 `pypi`·`testpypi`를 만든다.
 3. 필수 의존성 motif-viewer가 PyPI에 있는지 확인한다(`motif-viewer>=0.1,<0.2`). 의존 범위를 벗어나는 뷰어 버전만 있으면 `pip install motif-agent`가 실패한다.
-4. `pyproject.toml`의 `version`을 올리고 같은 버전의 태그를 푸시한다.
+4. `pyproject.toml`의 `version`을 올리고 같은 버전의 태그를 푸시한다. 0.1.0은 이미 PyPI에 게시돼 있고 PyPI는 같은 버전을 다시 받지 않으므로 다음 배포는 새 버전 번호를 쓴다.
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.1.1 && git push origin v0.1.1
 ```
 
 ### 저장소 구조와 의존 방향

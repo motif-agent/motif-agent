@@ -30,7 +30,7 @@ QUICKSTART = doc("dep", "운영", "Docker Compose로 보안 구성 실행하기"
     "<h2>실행</h2>"
     + shell("cd examples/quickstart\n./init-env.sh\ndocker compose up -d\ndocker compose ps -a")
     + "<p><code>init-env.sh</code>는 <code>.env</code>가 없을 때만 비밀번호와 API 키를 무작위로 만들어 씁니다(권한 0600). compose는 이 값을 기본값 없이 읽으므로 <code>.env</code> 없이 띄우면 시작 전에 멈춥니다.</p>"
-    + "<p>저장소 루트가 빌드 컨텍스트이고, 앱 이미지는 <code>motif-agent[asymmetric,otel]==0.1.0</code>과 FastAPI, psycopg, OTel 패키지, <code>agent-evaluation</code>(GitHub 아카이브, 커밋 고정)을 설치합니다. motif-agent가 PyPI에 올라가기 전에는 motif-agent 저장소에서 만든 휠(<code>uv build --wheel</code>)을 <code>examples/quickstart/wheels/</code>에 넣고 빌드합니다. 끝나면 평가 작업이 한 번 돌고 종료 코드로 게이트 결과를 남깁니다.</p>"
+    + "<p>저장소 루트가 빌드 컨텍스트이고, 앱 이미지는 <code>motif-agent[asymmetric,otel]==0.1.0</code>과 FastAPI, psycopg, OTel 패키지, <code>agent-evaluation</code>(GitHub 아카이브, 커밋 고정)을 설치합니다. motif-agent는 PyPI에서 받습니다. 끝나면 평가 작업이 한 번 돌고 종료 코드로 게이트 결과를 남깁니다.</p>"
     + shell("docker compose logs evaluator")
     + "<p>케이스마다 <code>&lt;case_id&gt;: &lt;decision&gt;</code> 한 줄, 내보낸 감사 기록 수, 게이트 리포트가 차례로 나오고 마지막 줄은 <code>examples/quickstart/evaluate.py: gate: exit &lt;코드&gt;, reports in /reports/&lt;시각&gt;</code>입니다.</p>"
     + "<h2>아키텍처</h2>" + QS_SVG

@@ -532,7 +532,7 @@
  },
  "f8_manifest": {
   "code": 0,
-  "text": "매니페스트를 manifest.json에 썼습니다."
+  "text": "wrote the manifest to manifest.json"
  },
  "f8_viewer": {
   "code": 0,

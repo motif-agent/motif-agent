@@ -54,7 +54,7 @@ VIEWER = doc("tool", "도구", "V1. 뷰어", "에이전트의 선언된 구조�
     "<h2>만드는 법</h2>"
     + "<p>앱 정의(<code>AgentApp</code>)에서 <code>motif-agent manifest</code>로 매니페스트를 만들고, motif-viewer 패키지의 <code>motif-viewer page</code>로 감사 로그와 함께 정적 사이트로 내보냅니다. A8의 <code>app.py</code>를 그대로 씁니다.</p>"
     + shell("uv run motif-agent manifest --app app:agent_app -o manifest.json\nuv run motif-viewer page -o site --manifest manifest.json --audit audit.jsonl\npython -m http.server --bind 127.0.0.1 --directory site 8000",
-            "매니페스트를 manifest.json에 썼습니다.\n뷰어를 site에 썼습니다.\n열 주소: index.html?manifest=manifest.json&audit=audit.jsonl\n로컬 서버: python -m http.server --bind 127.0.0.1 --directory site 8000\n브라우저: http://localhost:8000/index.html?manifest=manifest.json&audit=audit.jsonl")
+            "wrote the manifest to manifest.json\n뷰어를 site에 썼습니다.\n열 주소: index.html?manifest=manifest.json&audit=audit.jsonl\n로컬 서버: python -m http.server --bind 127.0.0.1 --directory site 8000\n브라우저: http://localhost:8000/index.html?manifest=manifest.json&audit=audit.jsonl")
     + "<p>브라우저에서 <code>http://localhost:8000/index.html?manifest=manifest.json&amp;audit=audit.jsonl</code>을 엽니다. 아래 화면은 V2 평가 예제의 감사 로그(실행 2건)로 실제로 만든 것입니다.</p>"
     + "<h2>화면 1. 선언된 구조</h2>"
     + image("viewer_1.jpg", "뷰어의 구조 그래프", "에이전트 → 블록 → 도구·모델 슬롯. 실선은 확정 호출, 점선 테두리는 교체 가능한 슬롯, 오른쪽은 매니페스트 개요와 정책입니다.")

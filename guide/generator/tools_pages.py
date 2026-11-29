@@ -79,7 +79,7 @@ EVAL = doc("tool", "운영", "실행 평가와 회귀 확인하기", "런타임�
     + "<h2>설치</h2>"
     + "<p>평가 엔진은 프레임워크를 가져오지 않고 감사 로그 JSON만 읽습니다. 그래서 별도 환경에 설치합니다.</p>"
     + shell("python -m venv .venv-eval && source .venv-eval/bin/activate\npython -m pip install \"git+https://github.com/motif-agent/motif-evaluation\"\nmotif-evaluation --help", "usage: motif-evaluation [-h] {run,gate,compare,promote} ...")
-    + "<p>PyPI에 게시되기 전에는 저장소에서 설치합니다. 이후 <code>motif-evaluation</code> 명령은 이 환경을 활성화한 터미널에서, <code>record_runs.py</code>는 A8 프로젝트에서 실행합니다.</p>"
+    + "<p>motif-evaluation은 PyPI에 게시되지 않았으므로 저장소에서 설치합니다. 이후 <code>motif-evaluation</code> 명령은 이 환경을 활성화한 터미널에서, <code>record_runs.py</code>는 A8 프로젝트에서 실행합니다.</p>"
     + "<h2>1. 케이스마다 실행을 기록합니다</h2>"
     + "<p>A8 앱으로 질문 두 개를 실행합니다. <b>실행 ID를 케이스 ID와 같게</b> 여는 것이 핵심입니다. 평가 엔진은 이 ID로 케이스와 기록을 짝짓습니다.</p>"
     + snippet(open(os.path.join(EVD, "record_runs.py"), encoding="utf-8").read().rstrip(), "python", "record_runs.py")

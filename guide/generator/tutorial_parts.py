@@ -297,8 +297,8 @@ A0 = (
     + table(["파트", "이 파트의 질문", "확인 방법", "요구사항"], [
         [f'<a href="#{q["id"]}">{q["id"].upper()}</a>', q["question"], CHECKS[q["id"]], ", ".join(q["reqs"])] for q in PARTS])
     + '<p class="muted">각 파트의 코드 패널에서 초록 줄은 앞 파트에서 바뀐 줄, 파란 줄은 지금 단계가 가리키는 줄입니다. 확인 상자의 출력은 실제로 서버를 띄우고 요청해서 얻은 결과이며 <code>run_id</code>는 매번 다릅니다.</p>'
-    '<h2>준비</h2><ol class="steps plainsteps"><li>새 프로젝트를 만들고 패키지를 설치합니다. Python 3.12 이상과 <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a>가 필요하고, Linux나 macOS에서 실행합니다. motif-agent는 <a href="#getting-started">설치하고 첫 에이전트 실행하기</a>에서 받은 저장소를 경로로 설치하고, FastAPI, uvicorn, 시험용 httpx·pytest를 함께 설치합니다.'
-    + shell("mkdir support-agent && cd support-agent\nuv init --bare\nuv add ../motif-agent fastapi uvicorn httpx pytest")
+    '<h2>준비</h2><ol class="steps plainsteps"><li>새 프로젝트를 만들고 패키지를 설치합니다. Python 3.12 이상과 <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a>가 필요하고, Linux나 macOS에서 실행합니다. motif-agent는 PyPI에서 설치하고, FastAPI, uvicorn, 시험용 httpx·pytest를 함께 설치합니다.'
+    + shell("mkdir support-agent && cd support-agent\nuv init --bare\nuv add motif-agent fastapi uvicorn httpx pytest")
     + '</li><li>설치를 확인합니다.' + verify(('uv run python -c "import motif.agent.sdk, fastapi; print(\'ok\')"', "ok"), "<code>ok</code>가 나오면 준비가 끝났습니다.")
     + '</li></ol><a class="next" href="#a1">시작: A1. FastAPI 엔드포인트에 에이전트 붙이기 →</a></div>'
 )

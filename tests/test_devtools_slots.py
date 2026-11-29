@@ -374,21 +374,11 @@ def test_a_decorated_verifier_is_compatible(runtime: Runtime) -> None:
     assert problems(report) == ["It declares the dimension demo.tone."]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="slots.py:236-240 _constructor_text names the FunctionVerifier class, so a @verifier "
-    "candidate gets the snippet 'verifiers=[FunctionVerifier()]' instead of its own name",
-)
 def test_a_decorated_verifier_snippet_names_the_function(runtime: Runtime) -> None:
     report = check_candidate(verifier_slot(TONE), decorated_tone, runtime)
     assert report.snippet == "verifiers=[decorated_tone]"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="slots.py:61-67 implementation_of falls back to type(value) for a FunctionVerifier, "
-    "so every @verifier shows up as motif.agent.sdk.decorators.FunctionVerifier",
-)
 def test_a_decorated_verifier_is_named_after_its_function() -> None:
     assert implementation_of(decorated_tone) == f"{__name__}.decorated_tone"
 

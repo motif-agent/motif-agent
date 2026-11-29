@@ -54,8 +54,13 @@ def verifier_slot(dimension: str) -> Slot:
     return Slot(f"{VERIFIER_SLOT_PREFIX}{dimension}", "verifier", dimension, dimension=dimension)
 
 
+def _wraps_a_function(value: object) -> bool:
+    return not inspect.isclass(value) and inspect.isroutine(getattr(value, "__wrapped__", None))
+
+
 def _named_owner(value: object) -> Any:
-    return value if inspect.isclass(value) or inspect.isroutine(value) else type(value)
+    named = inspect.isclass(value) or inspect.isroutine(value) or _wraps_a_function(value)
+    return value if named else type(value)
 
 
 def implementation_of(value: object) -> str:
@@ -237,7 +242,7 @@ def _constructor_text(candidate: object) -> str:
     owner = _named_owner(candidate)
     name = getattr(owner, "__name__", None) or type(candidate).__name__
     is_routine = inspect.isroutine(candidate) and not isinstance(candidate, functools.partial)
-    return name if is_routine else f"{name}()"
+    return name if is_routine or _wraps_a_function(candidate) else f"{name}()"
 
 
 def _snippet(slot: Slot, candidate: object) -> str | None:

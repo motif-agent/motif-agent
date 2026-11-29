@@ -1,4 +1,4 @@
-.PHONY: lint typecheck test quality build dist-check release-check integration
+.PHONY: lint typecheck test coverage quality build dist-check release-check integration
 
 EXAMPLES_DIR ?= ../examples
 
@@ -10,7 +10,9 @@ typecheck:
 	uv run mypy
 
 test:
-	uv run pytest
+	uv run pytest --cov --cov-report=term
+
+coverage: test
 
 quality: lint typecheck test
 

@@ -47,6 +47,7 @@ ollama = ["ollama>=0.4", "httpx>=0.28", "httpx2>=2,<3"]
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.24",
+    "pytest-cov>=5",
     "ruff>=0.6",
     "mypy>=1.11",
     "cryptography>=43",
@@ -100,6 +101,15 @@ python_version = "3.12"
 files = ["src", "tests", "scripts"]
 mypy_path = ["src", "tests"]
 explicit_package_bases = true
+
+[tool.coverage.run]
+source = ["motif.agent"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 48
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -2,23 +2,31 @@ import contextlib
 import io
 from pathlib import Path
 
+import pytest
+
 from motif.agent.sdk import Runtime, SecurityPosture
 
-README = Path(__file__).resolve().parents[1] / "README.md"
+ROOT = Path(__file__).resolve().parents[1]
+READMES = {"README.md": "## Quick start", "README.ko.md": "## 퀵스타트"}
 
 
-def readme_quick_start() -> str:
-    readme = README.read_text(encoding="utf-8")
-    section = readme[readme.index("## 퀵스타트") :]
+def readme_quick_start(name: str) -> str:
+    readme = (ROOT / name).read_text(encoding="utf-8")
+    section = readme[readme.index(READMES[name]) :]
     start = section.index("```python\n") + len("```python\n")
     return section[start : section.index("```", start)]
 
 
-def test_the_readme_quick_start_runs_and_releases() -> None:
+@pytest.mark.parametrize("name", READMES)
+def test_the_readme_quick_start_runs_and_releases(name: str) -> None:
     printed = io.StringIO()
     with contextlib.redirect_stdout(printed):
-        exec(compile(readme_quick_start(), "README.md", "exec"), {"__name__": "quick_start"})
+        exec(compile(readme_quick_start(name), name, "exec"), {"__name__": "quick_start"})
     assert printed.getvalue().strip() == "release"
+
+
+def test_the_readmes_share_one_quick_start() -> None:
+    assert readme_quick_start("README.md") == readme_quick_start("README.ko.md")
 
 
 def test_the_development_entry_reports_the_development_posture() -> None:

@@ -1,7 +1,7 @@
 [project]
 name = "motif-agent"
 version = "0.1.0"
-description = "계약 기반 에이전트 실행 중재 런타임"
+description = "Contract-based runtime that mediates agent model and tool calls"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
@@ -75,7 +75,14 @@ build-backend = "hatchling.build"
 packages = ["src/motif"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/motif", "tests", "README.md", "LICENSE", "pyproject.toml"]
+include = [
+    "src/motif",
+    "tests",
+    "README.md",
+    "README.ko.md",
+    "LICENSE",
+    "pyproject.toml",
+]
 
 [tool.ruff]
 line-length = 100

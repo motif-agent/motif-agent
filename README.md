@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src=".github/assets/banner.svg" alt="motif doc: From first agent to SECURE deploy. motif-agent 개발자 문서와 가이드 사이트" width="100%">
+<img src=".github/assets/banner.svg" alt="motif-agent: Trust is not a prompt. It is a runtime property. 개발자 문서와 가이드 사이트" width="100%">
 
 <br>
 <br>
@@ -12,11 +12,11 @@
 </p>
 
 <p>
-<a href="https://motif-agent.github.io/motif-doc"><img src="https://img.shields.io/github/actions/workflow/status/motif-agent/motif-doc/pages.yml?branch=main&style=flat-square&label=guide%20site&labelColor=0A0C10&color=3DDC97" alt="가이드 사이트 배포 상태"></a>
-<a href="https://github.com/motif-agent/motif-agent"><img src="https://img.shields.io/badge/motif--agent-0.1.0-3DDC97?style=flat-square&labelColor=0A0C10" alt="문서 기준 motif-agent 0.1.0"></a>
-<a href="https://motif-agent.github.io/motif-doc"><img src="https://img.shields.io/badge/guide-ko%20%7C%20en-3DDC97?style=flat-square&labelColor=0A0C10" alt="가이드 사이트 언어: 한국어, 영어"></a>
-<a href="https://github.com/motif-agent/motif-doc/commits/main"><img src="https://img.shields.io/github/last-commit/motif-agent/motif-doc?style=flat-square&label=updated&labelColor=0A0C10&color=3DDC97" alt="마지막 커밋"></a>
-<a href="LICENSE"><img src="https://img.shields.io/github/license/motif-agent/motif-doc?style=flat-square&label=license&labelColor=0A0C10&color=3DDC97" alt="라이선스"></a>
+<a href="https://motif-agent.github.io/motif-doc"><img src="https://img.shields.io/github/actions/workflow/status/motif-agent/motif-doc/pages.yml?branch=main&style=flat-square&label=guide%20site&labelColor=0B0B0B" alt="가이드 사이트 배포 상태"></a>
+<a href="https://github.com/motif-agent/motif-agent"><img src="https://img.shields.io/badge/motif--agent-0.1.0-292929?style=flat-square&labelColor=0B0B0B" alt="문서 기준 motif-agent 0.1.0"></a>
+<a href="https://motif-agent.github.io/motif-doc"><img src="https://img.shields.io/badge/guide-ko%20%7C%20en-292929?style=flat-square&labelColor=0B0B0B" alt="가이드 사이트 언어: 한국어, 영어"></a>
+<a href="https://github.com/motif-agent/motif-doc/commits/main"><img src="https://img.shields.io/github/last-commit/motif-agent/motif-doc?style=flat-square&label=updated&labelColor=0B0B0B&color=292929" alt="마지막 커밋"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/motif-agent/motif-doc?style=flat-square&label=license&labelColor=0B0B0B&color=292929" alt="라이선스"></a>
 </p>
 
 <p>
@@ -35,16 +35,16 @@
 
 <br>
 
-<img src=".github/assets/demo.gif" alt="가이드 사이트 화면: 메인 페이지, A0 튜토리얼, 아키텍처 플레이그라운드에서 모델 호출 경로를 한 단계씩 따라가는 모습, C0 아키텍처, V1 뷰어, 영어 화면 전환과 어두운 테마" width="100%">
+<img src=".github/assets/demo.gif" alt="가이드 사이트 화면: 홈페이지의 런타임 실행 모델에서 정상·호출 거부·송출 차단 시나리오를 전환하고, 시작하기와 런타임 작동 원리, 보장 범위와 경계, 문서 검색, 영어로 전환한 감사 이벤트 페이지를 차례로 여는 모습" width="100%">
 <br>
-<sub>가이드 사이트(<code>guide/index.html</code>)를 브라우저에서 실제로 조작한 화면입니다. 튜토리얼, 아키텍처 플레이그라운드, C0 아키텍처, V1 뷰어를 차례로 열고 영어 화면과 어두운 테마로 바꿉니다.</sub>
+<sub>가이드 사이트를 브라우저에서 실제로 조작한 화면입니다. 홈페이지의 런타임 다이어그램에서 시나리오를 바꾸고, 문서의 런타임 영역과 검색, 영어 화면을 차례로 엽니다.</sub>
 
 <br>
 <br>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg">
-  <img src=".github/assets/architecture.svg" alt="motif 저장소 지도: motif-doc이 motif-agent와 motif-viewer를 문서화하고 가이드 생성기가 examples의 퀵스타트를 읽는다. examples는 motif-agent에, motif-agent는 motif-viewer에 의존한다. motif-evaluation은 motif-* 패키지에 의존하지 않는 별도 패키지다." width="100%">
+  <img src=".github/assets/architecture.svg" alt="motif 저장소 지도: motif-doc이 motif-agent, motif-viewer, motif-evaluation을 문서화하고 가이드 생성기가 examples의 퀵스타트를 읽는다. examples는 motif-agent에, motif-agent는 motif-viewer에 의존한다. motif-evaluation은 motif-* 패키지에 의존하지 않는 별도 패키지다." width="100%">
 </picture>
 <br>
 <sub>motif 저장소 지도. 실선은 <code>pyproject.toml</code>의 패키지 의존, 점선은 문서화 또는 생성기 입력입니다.</sub>
@@ -55,10 +55,10 @@
 
 | 저장소 | 이 문서에서 찾을 곳 |
 |---|---|
-| [motif-agent](https://github.com/motif-agent/motif-agent) | 이 README 전체, 가이드 사이트의 튜토리얼·개념·레퍼런스 |
-| [examples](https://github.com/motif-agent/examples) | [4. 예제](#4-예제), 가이드 사이트의 `Q. 퀵스타트` |
-| [motif-viewer](https://github.com/motif-agent/motif-viewer) | [구조 뷰어: motif-viewer](#구조-뷰어-motif-viewer), 가이드 사이트의 `V1. 뷰어` |
-| [motif-evaluation](https://github.com/motif-agent/motif-evaluation) | 가이드 사이트의 `V2. 평가`(현재 내용은 agent-evaluation CLI 기준) |
+| [motif-agent](https://github.com/motif-agent/motif-agent) | 이 README 전체, 가이드 사이트의 `배우기`·`런타임`·`레퍼런스` |
+| [examples](https://github.com/motif-agent/examples) | [4. 예제](#4-예제), 가이드 사이트의 `예제 모음`과 `Docker Compose로 보안 구성 실행하기` |
+| [motif-viewer](https://github.com/motif-agent/motif-viewer) | [구조 뷰어: motif-viewer](#구조-뷰어-motif-viewer), 가이드 사이트의 `뷰어로 구조와 실행 살펴보기` |
+| [motif-evaluation](https://github.com/motif-agent/motif-evaluation) | 가이드 사이트의 `실행 평가와 회귀 확인하기`(`motif-evaluation` CLI 기준) |
 
 <br>
 

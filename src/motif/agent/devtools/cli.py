@@ -164,7 +164,7 @@ def _run(arguments: argparse.Namespace) -> int:
     if replayer is not None:
         print(f"재생: 녹화본 {arguments.replay}, 적중 {replayer.hits}, 누락 {replayer.misses}")
     if app.audit_path is not None:
-        print(f"실행 기록 보기: agent trace --audit {app.audit_path} --run {run_id}")
+        print(f"실행 기록 보기: motif-agent trace --audit {app.audit_path} --run {run_id}")
     return 0
 
 

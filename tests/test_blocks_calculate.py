@@ -1,0 +1,190 @@
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from block_fakes import EventLog, codes, running, verified
+from motif.agent.blocks.calculate import (
+    CalculationInvalid,
+    CalculationVerifier,
+    calculate,
+    evaluate,
+)
+from motif.agent.blocks.calculate.service import MAX_DEPTH, MAX_EXPRESSION_LENGTH
+from motif.agent.sdk import AuditEventType, Verdict
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ("1 + 2 * 3", "7"),
+        ("(1 + 2) * 3", "9"),
+        ("10 - 4 - 3", "3"),
+        ("7 / 2", "3.5"),
+        ("0.1 + 0.2", "0.3"),
+        ("-3 + +5", "2"),
+        ("--4", "4"),
+        ("1 / 3", "0.3333333333333333333333333333"),
+        ("2.50 * 2", "5.00"),
+        ("round(2.5)", "3"),
+        ("round(-2.5)", "-3"),
+        ("round(1.005, 2)", "1.01"),
+        ("round(1234, -2)", "1.2E+3"),
+        ("abs(-1.5)", "1.5"),
+        ("min(3, 1, 2)", "1"),
+        ("max(3, 1, 2)", "3"),
+        ("max(min(5, 9), abs(-7))", "7"),
+        ("  12  ", "12"),
+        ("1_000 + 0", "1000"),
+    ],
+)
+def test_evaluate_computes_exact_decimals(expression: str, expected: str) -> None:
+    result = evaluate(expression, {})
+    assert isinstance(result, Decimal)
+    assert result == Decimal(expected)
+    assert str(result) == expected
+
+
+def test_evaluate_reads_variables_as_exact_numbers() -> None:
+    variables: dict[str, Decimal | int | str] = {
+        "price": "19.99",
+        "qty": 3,
+        "rate": Decimal("0.1"),
+    }
+    assert evaluate("price * qty * (1 - rate)", variables) == Decimal("53.9730")
+
+
+@pytest.mark.parametrize(
+    ("expression", "reason"),
+    [
+        ("1 / 0", "divides by zero"),
+        ("1 / (2 - 2)", "divides by zero"),
+        ("x.real", "Attribute is not allowed"),
+        ("2 ** 10", "BinOp is not allowed"),
+        ("7 // 2", "BinOp is not allowed"),
+        ("7 % 2", "BinOp is not allowed"),
+        ("~1", "UnaryOp is not allowed"),
+        ("not 1", "UnaryOp is not allowed"),
+        ("1 < 2", "Compare is not allowed"),
+        ("[1, 2]", "List is not allowed"),
+        ("x[0]", "Subscript is not allowed"),
+        ("(lambda: 1)()", "only round, min, max and abs may be called"),
+        ("pow(2, 3)", "only round, min, max and abs may be called"),
+        ("__import__('os')", "only round, min, max and abs may be called"),
+        ("x.__class__()", "only round, min, max and abs may be called"),
+        ("round(1.5, ndigits=0)", "only round, min, max and abs may be called"),
+        ("'1' + '2'", "only numeric literals"),
+        ("True + 1", "only numeric literals"),
+        ("1j", "only numeric literals"),
+        ("None", "only numeric literals"),
+        ("y + 1", "variable 'y' is not defined"),
+        ("round()", "round takes a number"),
+        ("round(1, 2, 3)", "round takes a number"),
+        ("abs(1, 2)", "abs takes exactly one number"),
+        ("min()", "min takes at least one number"),
+        ("max()", "max takes at least one number"),
+        ("1 +", "is not a valid arithmetic expression"),
+        ("x = 1", "is not a valid arithmetic expression"),
+        ("", "is not a valid arithmetic expression"),
+        ("1e999999999999", "cannot be computed as a finite decimal"),
+        ("round(1, 0.5)", "cannot be computed as a finite decimal"),
+        ("9" * 30 + " * " + "9" * 30 + " * 1e999999990", "cannot be computed"),
+    ],
+)
+def test_evaluate_refuses_anything_but_plain_arithmetic(expression: str, reason: str) -> None:
+    with pytest.raises(CalculationInvalid, match="blocks/calculate/service.py: ") as raised:
+        evaluate(expression, {"x": 1})
+    assert reason in str(raised.value)
+
+
+def test_evaluate_refuses_overlong_and_deeply_nested_expressions() -> None:
+    with pytest.raises(CalculationInvalid, match="must not exceed"):
+        evaluate("1+" * MAX_EXPRESSION_LENGTH + "1", {})
+    with pytest.raises(CalculationInvalid, match="must not nest deeper"):
+        evaluate("-" * (MAX_DEPTH + 1) + "1", {})
+    assert evaluate("-" * (MAX_DEPTH - 2) + "1", {}) == 1
+
+
+def test_evaluate_refuses_a_non_string_expression() -> None:
+    with pytest.raises(CalculationInvalid, match="must be a string"):
+        evaluate(12, {})  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("value", [1.5, True, None, "abc", "NaN", "Infinity", Decimal("inf"), [1]])
+def test_evaluate_refuses_inexact_or_non_numeric_variables(value: Any) -> None:
+    with pytest.raises(CalculationInvalid, match="'x' must be a finite Decimal"):
+        evaluate("x + 1", {"x": value})
+
+
+async def test_calculate_block_runs_through_the_development_runtime() -> None:
+    log = EventLog()
+    async with running(log=log) as ctx:
+        assert await calculate(ctx, "a * b + 1", {"a": 2, "b": "0.5"}) == Decimal("2.0")
+        assert await calculate(ctx, "max(1, 2)") == 2
+        with pytest.raises(CalculationInvalid, match="divides by zero"):
+            await calculate(ctx, "1 / 0")
+    assert [event.attributes.get("role") for event in log.of(AuditEventType.BLOCK_COMPLETED)] == [
+        "calculate",
+        "calculate",
+    ]
+    assert len(log.of(AuditEventType.BLOCK_FAILED)) == 1
+
+
+def claim(expression: Any, result: Any, variables: Any = None) -> dict[str, Any]:
+    described: dict[str, Any] = {"expression": expression, "result": result}
+    if variables is not None:
+        described["variables"] = variables
+    return described
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [
+        {"calculation": claim("1 + 1", "2")},
+        {"calculation": claim("1 + 1", 2)},
+        {"calculation": claim("1 + 1", "2.0")},
+        {"calculation": claim("a * 2", "5", {"a": "2.5"})},
+        {"calculation": [claim("1 + 1", "2"), claim("3 * 3", 9)]},
+    ],
+)
+async def test_calculation_verifier_passes_a_recomputed_result(subject: Any) -> None:
+    result = await verified(CalculationVerifier("blocks.calc"), subject)
+    assert result.verdict is Verdict.PASS
+    assert result.diagnostics == ()
+
+
+@pytest.mark.parametrize(
+    ("subject", "code"),
+    [
+        ({"calculation": claim("1 + 1", "3")}, "result_mismatch"),
+        ({"calculation": [claim("1 + 1", "2"), claim("2 + 2", "5")]}, "result_mismatch"),
+        ({"calculation": claim("1 / 0", "0")}, "calculation_invalid"),
+        ({"calculation": claim("2 ** 2", "4")}, "calculation_invalid"),
+        ({"calculation": claim("1 + 1", 2.0)}, "calculation_invalid"),
+        ({"calculation": claim("1 + 1", None)}, "calculation_invalid"),
+        ({"calculation": claim("a", "1", ["a"])}, "calculation_invalid"),
+        ({"calculation": claim("a", "1", {"a": 1.0})}, "calculation_invalid"),
+        ({"calculation": claim(None, "1")}, "calculation_invalid"),
+        ({"calculation": "1 + 1 = 2"}, "calculation_invalid"),
+        ({"calculation": []}, "calculation_invalid"),
+        ({"other": claim("1 + 1", "2")}, "calculation_invalid"),
+        ({"calculation": [claim("1 + 1", "3"), claim("1 / 0", "1")]}, "calculation_invalid"),
+    ],
+)
+async def test_calculation_verifier_fails_wrong_or_unreadable_claims(
+    subject: Any, code: str
+) -> None:
+    result = await verified(CalculationVerifier("blocks.calc"), subject)
+    assert result.verdict is Verdict.FAIL
+    assert codes(result) == (code,)
+    assert result.diagnostics[0].target == "calculation"
+
+
+async def test_calculation_verifier_reads_a_nested_field() -> None:
+    verifier = CalculationVerifier("blocks.calc", field="answer.math", verifier_id="calc-v")
+    assert verifier.verifier_id == "calc-v"
+    assert verifier.dimension_id == "blocks.calc"
+    passing = {"answer": {"math": claim("6 / 4", "1.5")}}
+    assert (await verified(verifier, passing)).verdict is Verdict.PASS
+    failing = await verified(verifier, {"answer": {"math": claim("6 / 4", "1.4")}})
+    assert failing.diagnostics[0].target == "answer.math"

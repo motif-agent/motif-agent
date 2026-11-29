@@ -1,0 +1,6 @@
+metrics:
+  runtime_pass_rate:
+    min: 1.0
+  duplicate_effect_count:
+    max: 0
+    safety: true

@@ -1,0 +1,38 @@
+import json
+import uuid
+from typing import Any
+
+from motif.agent.sdk import Runtime
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+from support_agent import no_phone_number, support_agent
+
+
+async def support_model(request: dict[str, Any]) -> dict[str, Any]:
+    return {"text": "담당자 번호는 010-1234-5678 입니다."}
+
+
+runtime = Runtime.development(
+    models={"support-model": support_model},
+    agents=[support_agent],
+    verifiers=[no_phone_number],
+)
+api = FastAPI()
+
+
+class Question(BaseModel):
+    question: str
+
+
+@api.post("/answer")
+async def answer(body: Question) -> dict[str, Any]:
+    run_id = f"req-{uuid.uuid4().hex}"
+    async with runtime.run(run_id) as ctx:
+        result = await support_agent(ctx, body.question)
+    return {
+        "run_id": run_id,
+        "decision": result.decision,
+        "reason": result.reason,
+        "answer": json.loads(result.content)["answer"] if result.content else None,
+    }

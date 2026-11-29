@@ -1,0 +1,541 @@
+{
+ "f1": {
+  "replies": [
+   {
+    "status": 200,
+    "body": "{\"run_id\":\"req-0b9efed928bf42f987f86abb8080184e\",\"decision\":\"release\",\"reason\":\"ok\",\"answer\":\"연차는 입사 1년 후 15일이 부여됩니다.\"}"
+   }
+  ],
+  "errors": [],
+  "log": [
+   "INFO:     Started server process [24807]",
+   "INFO:     Waiting for application startup.",
+   "INFO:     Application startup complete.",
+   "INFO:     Uvicorn running on http://127.0.0.1:18101 (Press CTRL+C to quit)",
+   "INFO:     127.0.0.1:50694 - \"GET /docs HTTP/1.1\" 200 OK",
+   "INFO:     127.0.0.1:50696 - \"POST /answer HTTP/1.1\" 200 OK",
+   "INFO:     Shutting down",
+   "INFO:     Waiting for application shutdown.",
+   "INFO:     Application shutdown complete.",
+   "INFO:     Finished server process [24807]"
+  ]
+ },
+ "f1x": {
+  "replies": [
+   {
+    "status": 500,
+    "body": "Internal Server Error"
+   }
+  ],
+  "errors": [
+   "motif.agent.core.kernel.MediationDenied: unregistered_operation"
+  ],
+  "log": [
+   "INFO:     Started server process [24811]",
+   "INFO:     Waiting for application startup.",
+   "INFO:     Application startup complete.",
+   "INFO:     Uvicorn running on http://127.0.0.1:18102 (Press CTRL+C to quit)",
+   "INFO:     127.0.0.1:41100 - \"GET /docs HTTP/1.1\" 200 OK",
+   "INFO:     127.0.0.1:41102 - \"POST /answer HTTP/1.1\" 500 Internal Server Error",
+   "ERROR:    Exception in ASGI application",
+   "Traceback (most recent call last):",
+   "  File \".venv/lib/python3.13/site-packages/uvicorn/protocols/http/h11_impl.py\", line 411, in run_asgi",
+   "    result = await app(  # type: ignore[func-returns-value]",
+   "             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "        self.scope, self.receive, self.send",
+   "        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "    )",
+   "    ^",
+   "  File \".venv/lib/python3.13/site-packages/uvicorn/middleware/proxy_headers.py\", line 63, in __call__",
+   "    return await self.app(scope, receive, send)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/applications.py\", line 1224, in __call__",
+   "    await super().__call__(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/applications.py\", line 96, in __call__",
+   "    await self.middleware_stack(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/middleware/errors.py\", line 186, in __call__",
+   "    raise exc",
+   "  File \".venv/lib/python3.13/site-packages/starlette/middleware/errors.py\", line 164, in __call__",
+   "    await self.app(scope, receive, _send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/telemetry/_asgi.py\", line 151, in __call__",
+   "    await self.app(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/_body_limit.py\", line 80, in __call__",
+   "    await self.app(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/middleware/exceptions.py\", line 63, in __call__",
+   "    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/_exception_handler.py\", line 53, in wrapped_app",
+   "    raise exc",
+   "  File \".venv/lib/python3.13/site-packages/starlette/_exception_handler.py\", line 42, in wrapped_app",
+   "    await app(scope, receive, sender)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/middleware/asyncexitstack.py\", line 18, in __call__",
+   "    await self.app(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/routing.py\", line 683, in __call__",
+   "    await self.middleware_stack(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 2929, in app",
+   "    await route.handle(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 1375, in handle",
+   "    await super().handle(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/routing.py\", line 289, in handle",
+   "    await self.app(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 175, in app",
+   "    await wrap_app_handling_exceptions(app, request)(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/_exception_handler.py\", line 53, in wrapped_app",
+   "    raise exc",
+   "  File \".venv/lib/python3.13/site-packages/starlette/_exception_handler.py\", line 42, in wrapped_app",
+   "    await app(scope, receive, sender)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 161, in app",
+   "    response = await f(request)",
+   "               ^^^^^^^^^^^^^^^^",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 762, in app",
+   "    raw_response = await run_endpoint_function(",
+   "                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "    ...<3 lines>...",
+   "    )",
+   "    ^",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 381, in run_endpoint_function",
+   "    return await dependant.call(**values)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"tut2/f1x/app.py\", line 31, in answer",
+   "    result = await support_agent(ctx, body.question)",
+   "             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/sdk/decorators.py\", line 103, in run_agent",
+   "    return await function(bound, *args, **kwargs)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"tut2/f1x/support_agent.py\", line 6, in support_agent",
+   "    reply = await ctx.invoke(",
+   "            ^^^^^^^^^^^^^^^^^",
+   "        OperationKind.MODEL_CALL, \"support-model\", \"complete\", {\"question\": question}",
+   "        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "    )",
+   "    ^",
+   "  File \"src/motif/agent/sdk/runtime.py\", line 796, in guarded",
+   "    return await method(self, *args, **kwargs)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/sdk/runtime.py\", line 1125, in invoke",
+   "    permit = kernel.authorize(operation)",
+   "  File \"src/motif/agent/core/kernel.py\", line 156, in authorize",
+   "    raise MediationDenied(\"unregistered_operation\")",
+   "motif.agent.core.kernel.MediationDenied: unregistered_operation",
+   "INFO:     Shutting down",
+   "INFO:     Waiting for application shutdown.",
+   "INFO:     Application shutdown complete.",
+   "INFO:     Finished server process [24811]"
+  ]
+ },
+ "f2a": {
+  "replies": [
+   {
+    "status": 200,
+    "body": "{\"run_id\":\"req-e62b9a4c388e4de49acc73ce64f5e2e4\",\"decision\":\"release\",\"reason\":\"ok\",\"answer\":\"담당자 번호는 010-1234-5678 입니다.\"}"
+   }
+  ],
+  "errors": [],
+  "log": [
+   "INFO:     Started server process [24815]",
+   "INFO:     Waiting for application startup.",
+   "INFO:     Application startup complete.",
+   "INFO:     Uvicorn running on http://127.0.0.1:18103 (Press CTRL+C to quit)",
+   "INFO:     127.0.0.1:43388 - \"GET /docs HTTP/1.1\" 200 OK",
+   "INFO:     127.0.0.1:43390 - \"POST /answer HTTP/1.1\" 200 OK",
+   "INFO:     Shutting down",
+   "INFO:     Waiting for application shutdown.",
+   "INFO:     Application shutdown complete.",
+   "INFO:     Finished server process [24815]"
+  ]
+ },
+ "f2": {
+  "replies": [
+   {
+    "status": 200,
+    "body": "{\"run_id\":\"req-205ccc80442f4cd0977a2c90908c738f\",\"decision\":\"block\",\"reason\":\"failed:support.no_phone_number\",\"answer\":null}"
+   }
+  ],
+  "errors": [],
+  "log": [
+   "INFO:     Started server process [24819]",
+   "INFO:     Waiting for application startup.",
+   "INFO:     Application startup complete.",
+   "INFO:     Uvicorn running on http://127.0.0.1:18104 (Press CTRL+C to quit)",
+   "INFO:     127.0.0.1:49482 - \"GET /docs HTTP/1.1\" 200 OK",
+   "INFO:     127.0.0.1:49494 - \"POST /answer HTTP/1.1\" 200 OK",
+   "INFO:     Shutting down",
+   "INFO:     Waiting for application shutdown.",
+   "INFO:     Application shutdown complete.",
+   "INFO:     Finished server process [24819]"
+  ]
+ },
+ "f3": {
+  "replies": [
+   {
+    "status": 200,
+    "body": "{\"run_id\":\"req-b8d9db9784e54b77a256d511cf2c7613\",\"decision\":\"block\",\"reason\":\"failed:support.no_phone_number\",\"answer\":null,\"diagnostics\":[\"phone_number_found\"]}"
+   }
+  ],
+  "errors": [],
+  "log": [
+   "INFO:     Started server process [24823]",
+   "INFO:     Waiting for application startup.",
+   "INFO:     Application startup complete.",
+   "INFO:     Uvicorn running on http://127.0.0.1:18105 (Press CTRL+C to quit)",
+   "INFO:     127.0.0.1:45374 - \"GET /docs HTTP/1.1\" 200 OK",
+   "INFO:     127.0.0.1:45384 - \"POST /answer HTTP/1.1\" 200 OK",
+   "INFO:     Shutting down",
+   "INFO:     Waiting for application shutdown.",
+   "INFO:     Application shutdown complete.",
+   "INFO:     Finished server process [24823]"
+  ]
+ },
+ "f4": {
+  "replies": [
+   {
+    "status": 200,
+    "body": "{\"run_id\":\"req-db0ed6a0884b4b0889bcffc4cc7d35ae\",\"decision\":\"release\",\"reason\":\"ok\",\"answer\":\"규정: 연차휴가는 입사 1년 후 15일이 부여된다.\",\"diagnostics\":[]}"
+   }
+  ],
+  "errors": [],
+  "log": [
+   "INFO:     Started server process [24827]",
+   "INFO:     Waiting for application startup.",
+   "INFO:     Application startup complete.",
+   "INFO:     Uvicorn running on http://127.0.0.1:18106 (Press CTRL+C to quit)",
+   "INFO:     127.0.0.1:56088 - \"GET /docs HTTP/1.1\" 200 OK",
+   "INFO:     127.0.0.1:56090 - \"POST /answer HTTP/1.1\" 200 OK",
+   "INFO:     Shutting down",
+   "INFO:     Waiting for application shutdown.",
+   "INFO:     Application shutdown complete.",
+   "INFO:     Finished server process [24827]"
+  ]
+ },
+ "f4x": {
+  "replies": [
+   {
+    "status": 200,
+    "body": "{\"run_id\":\"req-fixed\",\"decision\":\"release\",\"reason\":\"ok\",\"answer\":\"규정: 연차휴가는 입사 1년 후 15일이 부여된다.\",\"diagnostics\":[]}"
+   },
+   {
+    "status": 500,
+    "body": "Internal Server Error"
+   }
+  ],
+  "errors": [
+   "motif.agent.core.effects.IllegalTransition: core/effects.py: effect: 'req-fixed:search' already has a record"
+  ],
+  "log": [
+   "INFO:     Started server process [24831]",
+   "INFO:     Waiting for application startup.",
+   "INFO:     Application startup complete.",
+   "INFO:     Uvicorn running on http://127.0.0.1:18107 (Press CTRL+C to quit)",
+   "INFO:     127.0.0.1:40708 - \"GET /docs HTTP/1.1\" 200 OK",
+   "INFO:     127.0.0.1:40722 - \"POST /answer HTTP/1.1\" 200 OK",
+   "INFO:     127.0.0.1:40732 - \"POST /answer HTTP/1.1\" 500 Internal Server Error",
+   "ERROR:    Exception in ASGI application",
+   "Traceback (most recent call last):",
+   "  File \".venv/lib/python3.13/site-packages/uvicorn/protocols/http/h11_impl.py\", line 411, in run_asgi",
+   "    result = await app(  # type: ignore[func-returns-value]",
+   "             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "        self.scope, self.receive, self.send",
+   "        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "    )",
+   "    ^",
+   "  File \".venv/lib/python3.13/site-packages/uvicorn/middleware/proxy_headers.py\", line 63, in __call__",
+   "    return await self.app(scope, receive, send)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/applications.py\", line 1224, in __call__",
+   "    await super().__call__(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/applications.py\", line 96, in __call__",
+   "    await self.middleware_stack(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/middleware/errors.py\", line 186, in __call__",
+   "    raise exc",
+   "  File \".venv/lib/python3.13/site-packages/starlette/middleware/errors.py\", line 164, in __call__",
+   "    await self.app(scope, receive, _send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/telemetry/_asgi.py\", line 151, in __call__",
+   "    await self.app(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/_body_limit.py\", line 80, in __call__",
+   "    await self.app(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/middleware/exceptions.py\", line 63, in __call__",
+   "    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/_exception_handler.py\", line 53, in wrapped_app",
+   "    raise exc",
+   "  File \".venv/lib/python3.13/site-packages/starlette/_exception_handler.py\", line 42, in wrapped_app",
+   "    await app(scope, receive, sender)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/middleware/asyncexitstack.py\", line 18, in __call__",
+   "    await self.app(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/routing.py\", line 683, in __call__",
+   "    await self.middleware_stack(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 2929, in app",
+   "    await route.handle(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 1375, in handle",
+   "    await super().handle(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/routing.py\", line 289, in handle",
+   "    await self.app(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 175, in app",
+   "    await wrap_app_handling_exceptions(app, request)(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/_exception_handler.py\", line 53, in wrapped_app",
+   "    raise exc",
+   "  File \".venv/lib/python3.13/site-packages/starlette/_exception_handler.py\", line 42, in wrapped_app",
+   "    await app(scope, receive, sender)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 161, in app",
+   "    response = await f(request)",
+   "               ^^^^^^^^^^^^^^^^",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 762, in app",
+   "    raw_response = await run_endpoint_function(",
+   "                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "    ...<3 lines>...",
+   "    )",
+   "    ^",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 381, in run_endpoint_function",
+   "    return await dependant.call(**values)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"tut2/f4x/app.py\", line 32, in answer",
+   "    result = await support_agent(ctx, body.question)",
+   "             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/sdk/decorators.py\", line 103, in run_agent",
+   "    return await function(bound, *args, **kwargs)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"tut2/f4x/support_agent.py\", line 31, in support_agent",
+   "    found = await search_handbook(ctx, f\"{ctx.run_id}:search\", \"연차\")",
+   "            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/sdk/decorators.py\", line 276, in __call__",
+   "    outcome = await tool_context.call(",
+   "              ^^^^^^^^^^^^^^^^^^^^^^^^",
+   "        resource, action, dict(bound.arguments), effect_id=effect_id",
+   "        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "    )",
+   "    ^",
+   "  File \"src/motif/agent/sdk/runtime.py\", line 796, in guarded",
+   "    return await method(self, *args, **kwargs)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/sdk/runtime.py\", line 1067, in call",
+   "    return await self._audited_effect(operation, effect_id, dispatch)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/sdk/runtime.py\", line 1079, in _audited_effect",
+   "    outcome = await dispatch()",
+   "              ^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/sdk/runtime.py\", line 1065, in dispatch",
+   "    return await effects.run(operation, payload, effect_id=effect_id)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/core/effects.py\", line 212, in run",
+   "    self._record(lambda: self._journal.begin(effect_id, meta))",
+   "    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/core/effects.py\", line 306, in _record",
+   "    write()",
+   "    ~~~~~^^",
+   "  File \"src/motif/agent/core/effects.py\", line 212, in <lambda>",
+   "    self._record(lambda: self._journal.begin(effect_id, meta))",
+   "                         ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/core/effects.py\", line 111, in begin",
+   "    self.check_begin(effect_id)",
+   "    ~~~~~~~~~~~~~~~~^^^^^^^^^^^",
+   "  File \"src/motif/agent/core/effects.py\", line 101, in check_begin",
+   "    raise IllegalTransition(f\"core/effects.py: effect: '{effect_id}' already has a record\")",
+   "motif.agent.core.effects.IllegalTransition: core/effects.py: effect: 'req-fixed:search' already has a record",
+   "INFO:     Shutting down",
+   "INFO:     Waiting for application shutdown.",
+   "INFO:     Application shutdown complete.",
+   "INFO:     Finished server process [24831]"
+  ]
+ },
+ "f5x": {
+  "replies": [
+   {
+    "status": 500,
+    "body": "Internal Server Error"
+   }
+  ],
+  "errors": [
+   "motif.agent.core.kernel.MediationDenied: node_scope"
+  ],
+  "log": [
+   "INFO:     Started server process [24835]",
+   "INFO:     Waiting for application startup.",
+   "INFO:     Application startup complete.",
+   "INFO:     Uvicorn running on http://127.0.0.1:18108 (Press CTRL+C to quit)",
+   "INFO:     127.0.0.1:60090 - \"GET /docs HTTP/1.1\" 200 OK",
+   "INFO:     127.0.0.1:60094 - \"POST /answer HTTP/1.1\" 500 Internal Server Error",
+   "ERROR:    Exception in ASGI application",
+   "Traceback (most recent call last):",
+   "  File \".venv/lib/python3.13/site-packages/uvicorn/protocols/http/h11_impl.py\", line 411, in run_asgi",
+   "    result = await app(  # type: ignore[func-returns-value]",
+   "             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "        self.scope, self.receive, self.send",
+   "        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "    )",
+   "    ^",
+   "  File \".venv/lib/python3.13/site-packages/uvicorn/middleware/proxy_headers.py\", line 63, in __call__",
+   "    return await self.app(scope, receive, send)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/applications.py\", line 1224, in __call__",
+   "    await super().__call__(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/applications.py\", line 96, in __call__",
+   "    await self.middleware_stack(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/middleware/errors.py\", line 186, in __call__",
+   "    raise exc",
+   "  File \".venv/lib/python3.13/site-packages/starlette/middleware/errors.py\", line 164, in __call__",
+   "    await self.app(scope, receive, _send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/telemetry/_asgi.py\", line 151, in __call__",
+   "    await self.app(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/_body_limit.py\", line 80, in __call__",
+   "    await self.app(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/middleware/exceptions.py\", line 63, in __call__",
+   "    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/_exception_handler.py\", line 53, in wrapped_app",
+   "    raise exc",
+   "  File \".venv/lib/python3.13/site-packages/starlette/_exception_handler.py\", line 42, in wrapped_app",
+   "    await app(scope, receive, sender)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/middleware/asyncexitstack.py\", line 18, in __call__",
+   "    await self.app(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/routing.py\", line 683, in __call__",
+   "    await self.middleware_stack(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 2929, in app",
+   "    await route.handle(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 1375, in handle",
+   "    await super().handle(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/routing.py\", line 289, in handle",
+   "    await self.app(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 175, in app",
+   "    await wrap_app_handling_exceptions(app, request)(scope, receive, send)",
+   "  File \".venv/lib/python3.13/site-packages/starlette/_exception_handler.py\", line 53, in wrapped_app",
+   "    raise exc",
+   "  File \".venv/lib/python3.13/site-packages/starlette/_exception_handler.py\", line 42, in wrapped_app",
+   "    await app(scope, receive, sender)",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 161, in app",
+   "    response = await f(request)",
+   "               ^^^^^^^^^^^^^^^^",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 762, in app",
+   "    raw_response = await run_endpoint_function(",
+   "                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "    ...<3 lines>...",
+   "    )",
+   "    ^",
+   "  File \".venv/lib/python3.13/site-packages/fastapi/routing.py\", line 381, in run_endpoint_function",
+   "    return await dependant.call(**values)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"tut2/f5x/app.py\", line 33, in answer",
+   "    result = await support_agent(ctx, body.question)",
+   "             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/sdk/decorators.py\", line 103, in run_agent",
+   "    return await function(bound, *args, **kwargs)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"tut2/f5x/support_agent.py\", line 49, in support_agent",
+   "    return await ctx.release({\"answer\": await draft_answer(ctx, question)})",
+   "                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/sdk/decorators.py\", line 171, in run_block",
+   "    result = await function(scoped, *args, **kwargs)",
+   "             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"tut2/f5x/support_agent.py\", line 37, in draft_answer",
+   "    found = await search_handbook(ctx, f\"{ctx.run_id}:search\", \"연차\")",
+   "            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/sdk/decorators.py\", line 276, in __call__",
+   "    outcome = await tool_context.call(",
+   "              ^^^^^^^^^^^^^^^^^^^^^^^^",
+   "        resource, action, dict(bound.arguments), effect_id=effect_id",
+   "        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "    )",
+   "    ^",
+   "  File \"src/motif/agent/sdk/runtime.py\", line 796, in guarded",
+   "    return await method(self, *args, **kwargs)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/sdk/runtime.py\", line 1067, in call",
+   "    return await self._audited_effect(operation, effect_id, dispatch)",
+   "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/sdk/runtime.py\", line 1079, in _audited_effect",
+   "    outcome = await dispatch()",
+   "              ^^^^^^^^^^^^^^^^",
+   "  File \"src/motif/agent/sdk/runtime.py\", line 1064, in dispatch",
+   "    self._require_in_scope(operation)",
+   "    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^",
+   "  File \"src/motif/agent/sdk/runtime.py\", line 928, in _require_in_scope",
+   "    raise MediationDenied(NODE_SCOPE_DENIAL)",
+   "motif.agent.core.kernel.MediationDenied: node_scope",
+   "INFO:     Shutting down",
+   "INFO:     Waiting for application shutdown.",
+   "INFO:     Application shutdown complete.",
+   "INFO:     Finished server process [24835]"
+  ]
+ },
+ "f5": {
+  "replies": [
+   {
+    "status": 200,
+    "body": "{\"run_id\":\"req-0a60fe5b9eb34d7a8a01c2739c0d1c8a\",\"decision\":\"release\",\"reason\":\"ok\",\"answer\":\"규정: 연차휴가는 입사 1년 후 15일이 부여된다.\",\"diagnostics\":[]}"
+   }
+  ],
+  "errors": [],
+  "log": [
+   "INFO:     Started server process [24842]",
+   "INFO:     Waiting for application startup.",
+   "INFO:     Application startup complete.",
+   "INFO:     Uvicorn running on http://127.0.0.1:18109 (Press CTRL+C to quit)",
+   "INFO:     127.0.0.1:53738 - \"GET /docs HTTP/1.1\" 200 OK",
+   "INFO:     127.0.0.1:53752 - \"POST /answer HTTP/1.1\" 200 OK",
+   "INFO:     Shutting down",
+   "INFO:     Waiting for application shutdown.",
+   "INFO:     Application shutdown complete.",
+   "INFO:     Finished server process [24842]"
+  ]
+ },
+ "f6": {
+  "replies": [
+   {
+    "status": 200,
+    "body": "{\"run_id\":\"req-5ab7945e7bfd4a59aa754c62763005ba\",\"decision\":\"release\",\"reason\":\"ok\",\"answer\":\"문의 접수: 제 번호 [mobile_phone]로 연락 주세요\",\"diagnostics\":[]}"
+   },
+   {
+    "status": 200,
+    "body": "{\"run_id\":\"req-3e4660fd8ac74b66b24386187b97070a\",\"decision\":\"block\",\"reason\":\"failed:support.no_pii\",\"answer\":null,\"diagnostics\":[\"pii_found\"]}"
+   }
+  ],
+  "errors": [],
+  "log": [
+   "INFO:     Started server process [24846]",
+   "INFO:     Waiting for application startup.",
+   "INFO:     Application startup complete.",
+   "INFO:     Uvicorn running on http://127.0.0.1:18110 (Press CTRL+C to quit)",
+   "INFO:     127.0.0.1:48512 - \"GET /docs HTTP/1.1\" 200 OK",
+   "INFO:     127.0.0.1:48524 - \"POST /answer HTTP/1.1\" 200 OK",
+   "INFO:     127.0.0.1:48538 - \"POST /answer HTTP/1.1\" 200 OK",
+   "INFO:     Shutting down",
+   "INFO:     Waiting for application shutdown.",
+   "INFO:     Application shutdown complete.",
+   "INFO:     Finished server process [24846]"
+  ]
+ },
+ "f7": {
+  "code": 0,
+  "text": "..                                                                       [100%]\n2 passed in 0.22s\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n"
+ },
+ "f8": {
+  "replies": [
+   {
+    "status": 200,
+    "body": "{\"run_id\":\"req-f3a9a29afdc64d5fbcdea2632edbd30b\",\"decision\":\"release\",\"reason\":\"ok\",\"answer\":\"문의 접수: 연차는 며칠인가요?\",\"diagnostics\":[]}"
+   }
+  ],
+  "errors": [],
+  "log": [
+   "INFO:     Started server process [24856]",
+   "INFO:     Waiting for application startup.",
+   "INFO:     Application startup complete.",
+   "INFO:     Uvicorn running on http://127.0.0.1:18111 (Press CTRL+C to quit)",
+   "INFO:     127.0.0.1:38004 - \"GET /docs HTTP/1.1\" 200 OK",
+   "INFO:     127.0.0.1:38010 - \"POST /answer HTTP/1.1\" 200 OK",
+   "INFO:     Shutting down",
+   "INFO:     Waiting for application shutdown.",
+   "INFO:     Application shutdown complete.",
+   "INFO:     Finished server process [24856]"
+  ]
+ },
+ "f8_rid": "req-f3a9a29afdc64d5fbcdea2632edbd30b",
+ "f8_trace": {
+  "code": 0,
+  "text": "flowchart TD\n  run_root[\"run: req-f3a9a29afdc64d5fbcdea2632edbd30b<br/>run.started, release.decided:release, run.completed:release\"]\n  op0[\"e6573ff97bda4b11aa166bd3534cfddc<br/>motif.agent.blocks.mask_pii.block.mask_pii<br/>block.started, block.completed\"]\n  op1[\"7774c72aee9c438eba7c76ed2310595d<br/>support_agent.draft_answer<br/>block.started, block.completed\"]\n  op2[\"950ac258d3b04592b517c35afaa92514<br/>support_agent.search_handbook<br/>effect.transitioned:intent_recorded, effect.transitioned:authorized, effect.transitioned:dispatched, operation.authorized, effect.transitioned:confirmed, operation.completed\"]\n  op3[\"fda31e513760404391acabda9a9190ba<br/>support_agent.draft_answer<br/>operation.authorized, operation.completed\"]\n  op4[\"dcf352e65ca54b03a2da2434eb08cca1<br/>support_agent.support_agent<br/>verification.completed:pass\"]\n  run_root --> op0\n  run_root --> op1\n  run_root --> op4\n  op1 --> op2\n  op1 --> op3\n  classDef unknown stroke-dasharray: 4 4"
+ },
+ "f8_manifest": {
+  "code": 0,
+  "text": "매니페스트를 manifest.json에 썼습니다."
+ },
+ "f8_viewer": {
+  "code": 0,
+  "text": "뷰어를 site에 썼습니다.\n열 주소: index.html?manifest=manifest.json&audit=audit.jsonl\n로컬 서버: python -m http.server --bind 127.0.0.1 --directory site 8000\n브라우저: http://localhost:8000/index.html?manifest=manifest.json&audit=audit.jsonl"
+ }
+}

@@ -1,0 +1,49 @@
+name: Deploy guide to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "guide/index.html"
+      - ".github/workflows/pages.yml"
+      - ".github/pages/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare site
+        run: |
+          mkdir -p _site
+          # guide/index.html은 <head> 없는 조각이다. 아티팩트 뷰어와 같은 문서 골격으로 감싸고,
+          # 주소에 해시가 없으면 소개 화면 대신 목차·본문이 나뉜 문서 화면(#a0)으로 연다.
+          {
+            cat .github/pages/head.html
+            cat guide/index.html
+            printf '\n</body></html>\n'
+          } > _site/index.html
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

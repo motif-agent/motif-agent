@@ -1,0 +1,34 @@
+ScopeSpans #0
+ScopeSpans SchemaURL: 
+Span #0
+    Trace ID       : e46f7f0e1341bd393e0a31ec16e5a232
+    Parent ID      : dc3cf4e3050b530e
+    Name           : agent.block motif.agent.blocks.mask_pii.block.mask_pii
+Span #1
+    Trace ID       : e46f7f0e1341bd393e0a31ec16e5a232
+    Parent ID      : 1be23ded9f68fede
+    Name           : agent.operation tool_call:handbook.search
+Span #2
+    Trace ID       : e46f7f0e1341bd393e0a31ec16e5a232
+    Parent ID      : 1be23ded9f68fede
+    Name           : agent.operation model_call:support-model.complete
+Span #3
+    Trace ID       : e46f7f0e1341bd393e0a31ec16e5a232
+    Parent ID      : dc3cf4e3050b530e
+    Name           : agent.block support_agent.draft_answer
+Span #4
+    Trace ID       : e46f7f0e1341bd393e0a31ec16e5a232
+    Parent ID      : dc3cf4e3050b530e
+    Name           : agent.verification support.no_pii
+Span #5
+    Trace ID       : e46f7f0e1341bd393e0a31ec16e5a232
+    Parent ID      : 
+    Name           : agent.run
+Metric #0
+     -> Name: agent.events
+Metric #1
+     -> Name: agent.operation.duration
+Metric #0
+     -> Name: agent.events
+Metric #1
+     -> Name: agent.operation.duration

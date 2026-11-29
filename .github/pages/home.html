@@ -92,11 +92,28 @@
     <section class="home-section" aria-labelledby="home-architecture">
       <p class="home-kicker">Architecture</p>
       <h2 id="home-architecture">A runtime designed<br>around guarantees.</h2>
+      <p class="home-lede home-model">One execution model. Calls pass through the Permit and the Effect Journal. Outputs pass through the Receipt and the Release Gate. Both paths write audit events.</p>
       <dl class="home-contracts">
-        <div><dt>Permit</dt><dd>Authorize a registered operation with a single-use permit bound to the request. The kernel checks that binding again before dispatch.</dd><dd><a href="#c2">Kernel &amp; Permit ↗</a></dd></div>
-        <div><dt>Effect Journal</dt><dd>Record tool intent before dispatch and track outcomes, including uncertainty. Recovery after restart requires a persistent journal.</dd><dd><a href="#c3">Effect lifecycle ↗</a></dd></div>
-        <div><dt>Receipt</dt><dd>Record each verifier’s verdict in signed evidence tied to the candidate’s digest. The evidence covers the verifier’s declared dimension.</dd><dd><a href="#c4">Verification &amp; receipts ↗</a></dd></div>
-        <div><dt>Release Gate</dt><dd>Check required evidence for the candidate under the active release policy. Withhold content when the decision does not permit release.</dd><dd><a href="#c5">Release decisions ↗</a></dd></div>
+        <div><dt>Permit</dt><dd>
+          <p><span class="home-fact">Solves</span>A call reaching an adapter without explicit authority.</p>
+          <p><span class="home-fact">Guarantees</span>Unregistered operations do not run. Each Permit is single-use and bound to the request that was authorized.</p>
+          <p><span class="home-fact">Does not</span>Protect a Permit from its holder: it is a bearer token.</p>
+        </dd><dd><a href="#c2">Kernel &amp; Permit ↗</a></dd></div>
+        <div><dt>Effect Journal</dt><dd>
+          <p><span class="home-fact">Solves</span>Not knowing what ran after a crash or a timeout.</p>
+          <p><span class="home-fact">Guarantees</span>Tool intent is recorded before dispatch. An uncertain outcome is never re-run automatically.</p>
+          <p><span class="home-fact">Does not</span>Journal model calls. The development journal is in memory and does not survive a restart.</p>
+        </dd><dd><a href="#c3">Effect lifecycle ↗</a></dd></div>
+        <div><dt>Receipt</dt><dd>
+          <p><span class="home-fact">Solves</span>Trusting a verifier’s word instead of evidence.</p>
+          <p><span class="home-fact">Guarantees</span>A signed verdict tied to the candidate’s digest. A verifier that raises is recorded as UNKNOWN, never PASS.</p>
+          <p><span class="home-fact">Does not</span>Prove the verifier’s logic is correct. The development signing key is public.</p>
+        </dd><dd><a href="#c4">Verification &amp; receipts ↗</a></dd></div>
+        <div><dt>Release Gate</dt><dd>
+          <p><span class="home-fact">Solves</span>Releasing output that lacks the evidence policy requires.</p>
+          <p><span class="home-fact">Guarantees</span>A missing, mismatched, or invalid Receipt withholds the output.</p>
+          <p><span class="home-fact">Does not</span>Undo a tool effect. A policy that requires no dimensions releases anything.</p>
+        </dd><dd><a href="#c5">Release decisions ↗</a></dd></div>
       </dl>
     </section>
 

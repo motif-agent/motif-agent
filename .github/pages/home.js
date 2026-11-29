@@ -73,21 +73,54 @@
 
   const diagram = home.querySelector(".home-runtime");
   const options = diagram.querySelectorAll("button[data-scenario]");
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const eventLabels = diagram.querySelectorAll("[data-runtime-event]");
+  let traceTimer;
+
+  // Reveal the audit events one at a time so the order of decisions is visible.
+  // With reduced motion the complete trace is shown at once.
+  function showTrace(text) {
+    clearInterval(traceTimer);
+    const steps = text.split(" / ");
+    const render = (count) => {
+      for (const label of eventLabels) label.textContent = steps.slice(0, count).join(" / ");
+    };
+    if (reduceMotion.matches) return render(steps.length);
+    let count = 0;
+    render(count = 1);
+    traceTimer = setInterval(() => {
+      render(++count);
+      if (count >= steps.length) clearInterval(traceTimer);
+    }, 280);
+  }
+
+  function setScenario(key) {
+    const state = scenarios[key];
+    diagram.dataset.scenario = key;
+    for (const button of options) {
+      button.setAttribute("aria-pressed", String(button.dataset.scenario === key));
+    }
+    for (const field of ["call", "receipt", "result"]) {
+      for (const label of diagram.querySelectorAll(`[data-runtime-${field}]`)) {
+        label.textContent = state[field];
+      }
+    }
+    showTrace(state.event);
+    diagram.querySelector("figcaption").textContent = state.caption;
+  }
+
   for (const option of options) {
-    option.addEventListener("click", () => {
-      const key = option.dataset.scenario;
-      const state = scenarios[key];
-      diagram.dataset.scenario = key;
-      for (const button of options) {
-        button.setAttribute("aria-pressed", String(button === option));
-      }
-      for (const field of ["call", "receipt", "result", "event"]) {
-        for (const label of diagram.querySelectorAll(`[data-runtime-${field}]`)) {
-          label.textContent = state[field];
-        }
-      }
-      diagram.querySelector("figcaption").textContent = state.caption;
-    });
+    option.addEventListener("click", () => setScenario(option.dataset.scenario));
+  }
+
+  // Play the trace once when the diagram first scrolls into view.
+  if ("IntersectionObserver" in window) {
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      seen.disconnect();
+      showTrace(scenarios[diagram.dataset.scenario].event);
+    }, { threshold: 0.6 });
+    seen.observe(diagram);
   }
 
   const copy = document.getElementById("home-copy");

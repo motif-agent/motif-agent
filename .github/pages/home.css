@@ -91,6 +91,11 @@ html[data-page="docs"] #project-home { display: none; }
 #project-home .home-contracts { margin-top: 35px; }
 .home-contracts > div { display: grid; grid-template-columns: 3fr 6fr 3fr; gap: 24px; align-items: baseline; padding: 18px 0; border-bottom: 1px solid var(--home-line); }
 .home-contracts dt { font-size: 20px; font-weight: 620; letter-spacing: -.03em; }
+#project-home .home-model { margin-top: 22px; max-width: 62ch; font-size: 17px; }
+.home-contracts dd p + p { margin-top: 7px; }
+.home-fact { color: var(--home-muted); font: 600 11px/1.9 var(--home-mono); letter-spacing: .1em; text-transform: uppercase; }
+.home-contracts dd p { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); gap: 0 12px; font-size: 15px; }
+@media (max-width: 680px) { .home-contracts dd p { grid-template-columns: minmax(0, 1fr); } }
 #project-home .home-contracts a, #project-home .home-text-link { color: var(--home-ink); font-size: 14px; text-underline-offset: 5px; }
 #project-home .home-contracts a:hover, #project-home .home-text-link:hover { text-decoration: underline; }
 .home-developer { gap: 32px; align-items: start; scroll-margin-top: 20px; }

@@ -258,10 +258,19 @@ class _ModelProxy:
     async def _read(self, reader: asyncio.StreamReader) -> _Request | None:
         try:
             async with asyncio.timeout(self._read_timeout):
-                head = await _read_head(reader)
-                if head is None:
+                first = await reader.read(1)
+        except TimeoutError:
+            return None
+        if not first:
+            return None
+        try:
+            async with asyncio.timeout(self._read_timeout):
+                rest = await _read_head(reader)
+                if rest is None:
+                    if first.strip():
+                        raise _bad("connection closed inside the request head")
                     return None
-                method, target, headers = _parsed_head(head)
+                method, target, headers = _parsed_head(first + rest)
                 self._authenticate(headers)
         except TimeoutError as error:
             raise self._timed_out("request head") from error

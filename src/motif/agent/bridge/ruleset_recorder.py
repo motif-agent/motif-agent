@@ -90,7 +90,7 @@ class RuleRecorder:
         method, path, body = str(described["method"]).upper(), described["path"], described["body"]
         head = (method, path)
         found: set[Fact] = {("path", *head)}
-        found.update(("beta", *head, beta) for beta in described["betas"])
+        found.update(("beta", *head, beta) for beta in described.get("betas", ()))
         found.update(("query_key", *head, str(name)) for name, _ in described.get("query") or ())
         if body is None:
             found.add(("bodyless", *head))

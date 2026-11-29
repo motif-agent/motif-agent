@@ -4,8 +4,8 @@ from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from motif.agent.core.effects import EffectIds
 from motif.agent.core.effects import MediatedContext as MediatedContext
+from motif.agent.core.effects import effect_ids_for
 from motif.agent.core.kernel import Adapter, Operation, OperationKind, Route, json_bytes
 
 MODULE = "bridge/tools.py"
@@ -30,7 +30,7 @@ def mediated_function(
     ctx: MediatedContext, tool: MediatedTool
 ) -> Callable[..., Coroutine[Any, Any, str]]:
     _, resource, action = tool.route
-    effect_ids = EffectIds(ctx.run_id, f"{resource}.{action}")
+    effect_ids = effect_ids_for(ctx, f"{resource}.{action}")
 
     @functools.wraps(tool.implementation)
     async def run(*args: Any, **kwargs: Any) -> str:

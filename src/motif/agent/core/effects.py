@@ -1,5 +1,7 @@
 import itertools
 import secrets
+import threading
+import weakref
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -172,6 +174,24 @@ class EffectIds:
 
     def __next__(self) -> str:
         return f"{self._prefix}:{next(self._count)}"
+
+
+_EFFECT_IDS: "weakref.WeakKeyDictionary[Any, dict[str, EffectIds]]" = weakref.WeakKeyDictionary()
+_EFFECT_IDS_LOCK = threading.Lock()
+
+
+def effect_ids_for(context: Any, label: str) -> EffectIds:
+    with _EFFECT_IDS_LOCK:
+        try:
+            per_context = _EFFECT_IDS.setdefault(context, {})
+        except TypeError:
+            raise TypeError(
+                "core/effects.py: effect_ids_for: context must support weak references"
+            ) from None
+        effect_ids = per_context.get(label)
+        if effect_ids is None:
+            effect_ids = per_context[label] = EffectIds(context.run_id, label)
+        return effect_ids
 
 
 class ToolOutcomeUnconfirmed(Exception):

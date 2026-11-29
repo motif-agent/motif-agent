@@ -1,11 +1,12 @@
 import base64
 import json
 import urllib.parse
+import urllib.request
 import uuid
 from collections.abc import Iterable
 from typing import Any
 
-from motif.agent.bridge.contract import HTTP_ACTION, Inspect, RequestRefused
+from motif.agent.bridge.contract import HTTP_ACTION, Inspect, RequestRefused, strict_json
 from motif.agent.core.effects import MediatedContext
 from motif.agent.core.kernel import Adapter, Operation, OperationKind, Route
 
@@ -56,9 +57,11 @@ def _body_of(request: httpx2.Request) -> Any:
     if not request.content:
         return None
     try:
-        return json.loads(request.content)
+        return strict_json(request.content)
     except ValueError as error:
-        raise RequestRefused(f"{MODULE}: body: only JSON request bodies are mediated") from error
+        raise RequestRefused(
+            f"{MODULE}: body: only JSON request bodies with unique keys are mediated"
+        ) from error
 
 
 def _described(token: str, request: httpx2.Request) -> dict[str, Any]:
@@ -96,7 +99,7 @@ class MediatedHttp:
             raise ValueError(f"{MODULE}: resource: must be non-empty")
         self.resource = resource
         self.origins = _checked_origins(origins)
-        self._upstream = transport or httpx2.AsyncHTTPTransport()
+        self._upstream = transport or EnvironmentTransport()
         self._inspect = inspect
         self._pending: dict[str, httpx2.Request] = {}
 
@@ -162,6 +165,31 @@ class MediatedHttp:
             "body": base64.b64encode(body).decode("ascii"),
         }
         return json.dumps(reply).encode("utf-8")
+
+
+class EnvironmentTransport(httpx2.AsyncBaseTransport):
+    def __init__(self) -> None:
+        self._direct = httpx2.AsyncHTTPTransport()
+        self._proxied: dict[str, httpx2.AsyncHTTPTransport] = {}
+
+    def _for(self, url: httpx2.URL) -> httpx2.AsyncBaseTransport:
+        if urllib.request.proxy_bypass(url.host):
+            return self._direct
+        proxies = urllib.request.getproxies()
+        proxy = proxies.get(url.scheme) or proxies.get("all")
+        if not proxy:
+            return self._direct
+        found = self._proxied.get(proxy)
+        if found is None:
+            found = self._proxied[proxy] = httpx2.AsyncHTTPTransport(proxy=proxy)
+        return found
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        return await self._for(request.url).handle_async_request(request)
+
+    async def aclose(self) -> None:
+        for transport in (self._direct, *self._proxied.values()):
+            await transport.aclose()
 
 
 class _SeamTransport(httpx2.AsyncBaseTransport):

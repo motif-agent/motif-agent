@@ -223,6 +223,32 @@ OPERATOR_FUNCTIONS: tuple[type[exp.Expr], ...] = (exp.Connector, exp.Binary)
 ALWAYS_ALLOWED_FUNCTIONS = OPERATOR_FUNCTIONS + SAFE_FUNCTIONS
 
 
+TSQL_STATEMENT_WORDS = STATEMENT_WORDS | frozenset(
+    {
+        "BREAK",
+        "BULK",
+        "CLOSE",
+        "CONTINUE",
+        "DEALLOCATE",
+        "FETCH",
+        "GOTO",
+        "IF",
+        "OPEN",
+        "PRINT",
+        "RAISERROR",
+        "READTEXT",
+        "RETURN",
+        "REVERT",
+        "SETUSER",
+        "THROW",
+        "UPDATETEXT",
+        "WHILE",
+        "WRITETEXT",
+    }
+)
+SEMICOLON_FREE_DIALECTS = frozenset({"tsql"})
+
+
 class SqlInvalid(SdkError):
     def __init__(
         self, violations: tuple[str, ...], *, module: str = "blocks/text_to_sql/service.py"
@@ -299,23 +325,25 @@ def present_parts(node: exp.Expr) -> set[str]:
     }
 
 
-def writes_or_hides_a_statement(node: exp.Expr) -> bool:
+def writes_or_hides_a_statement(
+    node: exp.Expr, statement_words: frozenset[str] = STATEMENT_WORDS
+) -> bool:
     if isinstance(node, exp.CTE):
         return not isinstance(node.this, exp.Query)
     if isinstance(node, exp.Query):
         return not present_parts(node) <= READ_ONLY_QUERY_PARTS
     if isinstance(node, exp.Identifier):
-        return not node.quoted and node.name.upper() in STATEMENT_WORDS
+        return not node.quoted and node.name.upper() in statement_words
     return isinstance(node, WRITING_NODES)
 
 
-def reads_only(statement: exp.Expr) -> bool:
+def reads_only(statement: exp.Expr, statement_words: frozenset[str] = STATEMENT_WORDS) -> bool:
     outermost = statement
     while isinstance(outermost, exp.Subquery):
         outermost = outermost.this
     if not isinstance(outermost, exp.Select | exp.SetOperation):
         return False
-    return not any(writes_or_hides_a_statement(node) for node in statement.walk())
+    return not any(writes_or_hides_a_statement(node, statement_words) for node in statement.walk())
 
 
 def function_names(node: exp.Func) -> frozenset[str]:
@@ -517,7 +545,12 @@ def row_cap(statement: exp.Expr) -> int | None:
 
 def statement_violations(statement: exp.Expr, policy: SqlPolicy) -> set[str]:
     found: set[str] = set()
-    if not reads_only(statement):
+    words = (
+        TSQL_STATEMENT_WORDS
+        if policy.dialect.lower() in SEMICOLON_FREE_DIALECTS
+        else STATEMENT_WORDS
+    )
+    if not reads_only(statement, words):
         found.add(NOT_A_SELECT)
     if not reads_only_allowed_tables(statement, policy.allowed_tables):
         found.add(TABLE_NOT_ALLOWED)

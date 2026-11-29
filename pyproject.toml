@@ -41,7 +41,7 @@ gemini = ["google-genai>=3.0", "httpx2>=2,<3"]
 mistral = ["mistralai>=3.9", "httpx2>=2,<3"]
 cohere = ["cohere>=5.0", "httpx>=0.28", "httpx2>=2,<3"]
 bedrock = ["boto3>=1.35"]
-ollama = ["ollama>=0.4", "httpx>=0.28", "httpx2>=2,<3"]
+ollama = ["ollama>=0.4.7", "httpx>=0.28", "httpx2>=2,<3"]
 
 [dependency-groups]
 dev = [
@@ -65,7 +65,7 @@ dev = [
     "mistralai>=3.9",
     "cohere>=5.0",
     "boto3>=1.35",
-    "ollama>=0.4",
+    "ollama>=0.4.7",
     "psycopg[binary]>=3.2",
 ]
 

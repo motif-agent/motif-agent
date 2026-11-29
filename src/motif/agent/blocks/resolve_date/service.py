@@ -38,7 +38,7 @@ def one_of(words: Iterable[str]) -> str:
 
 
 NOT_AFTER_HANGUL = "(?<![가-힣])"
-NOT_AFTER_DIGIT = r"(?<!\d)"
+NOT_AFTER_DIGIT = r"(?<!\d)(?<!\d[.,])"
 PARTICLES = "은는이가을를에의도"
 WORD_END = f"(?=[{PARTICLES}]?(?![가-힣]))"
 PERIOD = f"{NOT_AFTER_HANGUL}(?:{one_of(PERIOD_OFFSETS)})"

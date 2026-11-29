@@ -25,6 +25,8 @@ TODAY = date(2024, 1, 31)
         "오늘날",
         "내일모레쯤",
         "어제오늘",
+        "1.5일 후",
+        "2,5일 전",
     ],
 )
 def test_unmodelled_expressions_are_left_to_the_model(expression: str) -> None:

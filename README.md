@@ -1,8 +1,42 @@
-# motif-agent
+<div align="center">
 
-**English** | [한국어](https://github.com/motif-agent/motif-agent/blob/main/README.ko.md)
+<img src="https://motif-agent.github.io/motif-doc/assets/agent-banner.svg" alt="motif-agent: Trust is not a prompt. It's a runtime property. A contract-based runtime for plain Python agents." width="100%">
 
-A contract-based execution runtime that mediates the model and tool calls of agents written in plain Python, and releases only results that pass the checks their policy requires.
+<br>
+<br>
+
+<p>
+A contract-based execution runtime that mediates the model and tool calls of agents written in plain Python,<br>
+and releases only results that pass the checks their policy requires.<br>
+<sub><b>English</b> · <a href="https://github.com/motif-agent/motif-agent/blob/main/README.ko.md">한국어</a></sub>
+</p>
+
+<p>
+<a href="https://motif-agent.github.io/motif-doc"><img src="https://img.shields.io/badge/version-0.1.0-292929?style=flat-square&labelColor=0B0B0B&color=292929" alt="version 0.1.0"></a>
+<a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.12%2B-292929?style=flat-square&labelColor=0B0B0B&color=292929" alt="Python 3.12+"></a>
+<a href="https://github.com/motif-agent/motif-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-292929?style=flat-square&labelColor=0B0B0B&color=292929" alt="license Apache-2.0"></a>
+<a href="https://motif-agent.github.io/motif-doc"><img src="https://img.shields.io/badge/docs-ko%20%7C%20en-292929?style=flat-square&labelColor=0B0B0B&color=292929" alt="docs in Korean and English"></a>
+</p>
+
+<p>
+<a href="https://motif-agent.github.io/motif-doc"><b>Documentation</b></a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="#quick-start"><b>Quick start</b></a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="https://github.com/motif-agent/examples"><b>examples</b></a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="https://github.com/motif-agent/motif-viewer"><b>motif-viewer</b></a>
+</p>
+
+<br>
+
+<img src="https://motif-agent.github.io/motif-doc/assets/demo.gif" alt="The motif-agent guide site: switching the runtime execution model between allowed, call denied and release blocked, then opening getting started, how the runtime works, guarantees and limits, search, and the audit events page in English" width="100%">
+<br>
+<sub>The <a href="https://motif-agent.github.io/motif-doc">guide site</a> in a browser: runtime scenarios on the home page, then the runtime docs, search and the English view.</sub>
+
+</div>
+
+<br>
 
 - Import name: `motif.agent`
 - Command: `motif-agent`

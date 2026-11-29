@@ -188,7 +188,7 @@ PARTS.append(dict(
         dict(html=RESTART + verify(ask("f4"), "답이 <code>규정: 연차휴가는 ...</code>로 시작하면 R2가 지켜진 것입니다."), file="출력"),
         dict(html="<b>실행 ID가 왜 요청마다 달라야 하는지 확인합니다.</b> 엔드포인트의 실행 ID를 고정값으로 바꾸고 서버를 다시 띄운 뒤 두 번 요청합니다." + snippet('    run_id = "req-fixed"', "python", "app.py에서 바꿀 줄") + verify_server("f4x", "첫 요청은 성공하고, 두 번째 요청이 500으로 끝나며 서버 로그에 <code>'req-fixed:search' already has a record</code>가 찍히면 성공입니다. 같은 도구 효과가 두 번 실행되지 않도록 막은 것입니다. 확인한 뒤 <code>uuid</code>로 되돌립니다.")),
     ],
-    recap=["모델·조회는 <code>ctx.invoke</code>, 외부를 바꿀 수 있는 동작은 도구로 등록합니다.", "실행 ID는 요청마다 새로 만듭니다. 클라이언트가 재시도를 위해 요청 ID를 보낸다면, 그 ID로 실행을 열어 중복 실행을 막는 데 쓸 수 있습니다.", "도구가 예외를 던지면 결과는 <code>unknown</code>으로 남고 자동 재시도하지 않습니다(<a href='#c3'>C3</a>)."],
+    recap=["모델·조회는 <code>ctx.invoke</code>, 외부를 바꿀 수 있는 동작은 도구로 등록합니다.", "실행 ID는 요청마다 새로 만듭니다. 클라이언트가 재시도를 위해 요청 ID를 보낸다면, 그 ID로 실행을 열어 중복 실행을 막는 데 쓸 수 있습니다.", "도구가 예외를 던지면 결과는 <code>unknown</code>으로 남고 자동 재시도하지 않습니다(<a href='#c3'>Effect Journal</a>)."],
     next=("a5", "A5. 호출 범위 좁히기"),
 ))
 
@@ -265,12 +265,23 @@ PARTS.append(dict(
         dict(html="그 실행 ID로 호출 트리를 봅니다." + verify(("uv run motif-agent trace --audit audit.jsonl --run <RUN_ID> --format mermaid", OUT2["f8_trace"]["text"]), "트리에 <code>mask_pii</code>, <code>draft_answer</code> 아래의 <code>search_handbook</code>(효과 기록 4단계)와 모델 호출, 그리고 <code>verification.completed:pass</code>가 보이면 R4가 지켜진 것입니다."), file="출력"),
         dict(html="에이전트 구조를 매니페스트와 뷰어로 만듭니다. 안내된 서버 명령으로 띄운 뒤 브라우저 주소를 엽니다." + shell("uv run motif-agent manifest --app app:agent_app -o manifest.json\nuv run motif-viewer page -o site --manifest manifest.json --audit audit.jsonl", OUT2["f8_manifest"]["text"] + "\n" + OUT2["f8_viewer"]["text"])),
     ],
-    recap=["감사 이벤트에는 프롬프트·응답·도구 인자가 없습니다. 무엇이 일어났는지만 남습니다.", "응답에 <code>run_id</code>를 실어 두면 고객 문의 한 건을 감사 기록 한 묶음으로 바로 찾을 수 있습니다.", "운영에서는 감사 저장소가 실패하면 실행이 막힙니다. 다음은 SECURE 구성을 docker compose로 띄워 보는 <a href='#quickstart'>Q. 퀵스타트</a>입니다."],
-    next=("quickstart", "Q. 퀵스타트"),
+    recap=["감사 이벤트에는 프롬프트·응답·도구 인자가 없습니다. 무엇이 일어났는지만 남습니다(<a href='#audit'>감사 이벤트</a>).", "응답에 <code>run_id</code>를 실어 두면 고객 문의 한 건을 감사 기록 한 묶음으로 바로 찾을 수 있습니다.", "운영에서는 감사 저장소가 실패하면 실행이 막힙니다. 다음은 SECURE 구성을 docker compose로 띄워 보는 <a href='#quickstart'>퀵스타트</a>입니다."],
+    next=("quickstart", "Docker Compose로 보안 구성 실행하기"),
 ))
 
+CHECKS = {
+    "a1": "등록하지 않은 이름이 거부되는지",
+    "a2": "같은 답이 release에서 block으로 바뀌는지",
+    "a3": "응답에 진단 코드가 실리는지",
+    "a4": "실행 ID를 고정하면 중복 효과가 거부되는지",
+    "a5": "범위 밖 호출이 거부되는지",
+    "a6": "모델이 받은 질문에 번호가 없는지",
+    "a7": "TestClient 시험 2 passed",
+    "a8": "run_id로 본 호출 트리",
+}
+
 A0 = (
-    '<div class="doc"><div class="pagehead"><span class="badge b-tut">튜토리얼 · 시작</span><h1>A0. 이 튜토리얼에 대해</h1>'
+    '<div class="doc"><div class="pagehead"><span class="badge b-tut">배우기</span><h1>튜토리얼 개요와 준비</h1>'
     '<p class="lead">FastAPI로 사내 HR 문의 API 하나를 처음부터 만들면서, 이 프레임워크가 에이전트에 정책·검증·기록을 거는 방식을 익힙니다.</p></div>'
     '<h2>누구를 위한 튜토리얼인가</h2>'
     + table(["", "내용"], [
@@ -278,26 +289,16 @@ A0 = (
         ["알고 있다고 가정하는 것", "Python <code>async</code>/<code>await</code>, FastAPI 엔드포인트와 pydantic 모델, curl, pytest"],
         ["몰라도 되는 것", "이 프레임워크, 보안·서명 지식, 실제 모델 API 키(가짜 모델을 씁니다)"],
         ["걸리는 시간", "파트당 5~10분, 전체 약 1시간"]])
-    + '<h2>이 튜토리얼이 전하려는 것</h2><div class="callout"><b>엔드포인트와 에이전트 코드는 평범한 Python으로 두고, 바깥과 닿는 세 지점(모델 호출, 도구 호출, 답 내보내기)만 런타임에 맡기면 "무엇을 허용하고, 무엇을 검사하고, 무엇을 기록할지"를 그 코드 밖에서 강제할 수 있다.</b></div>'
-    '<p>파트마다 이 한 문장의 일부를 직접 요청을 보내 확인합니다. 특히 "정말 막히는지"는 일부러 실패를 만들어 봅니다.</p>'
-    '<h2>완성되는 모습</h2>'
+    + '<h2>완성되는 모습</h2>'
     + flow([("POST /answer", "FastAPI 엔드포인트"), ("runtime.run(run_id)", "요청마다 실행 하나"), ("support_agent", "가리기 → 검색 → 모델"), ("ctx.release", "검사 통과한 답만"), ("JSON 응답", "decision · reason · answer")])
-    + '<h2>만들 것과 요구사항</h2><p>직원이 HR 규정을 묻는 API입니다. 다음 네 가지를 지켜야 합니다.</p>'
-    + table(["번호", "요구사항", "해결하는 파트"], [
-        ["R1", REQUIREMENTS["R1"], "A6"], ["R2", REQUIREMENTS["R2"], "A4"], ["R3", REQUIREMENTS["R3"], "A2, A3, A6"], ["R4", REQUIREMENTS["R4"], "A1, A4, A5, A8"]])
-    + '<h2>파트 지도</h2>'
-    + table(["파트", "이 파트의 질문", "확인 방법"], [
-        ['<a href="#a1">A1</a>', "엔드포인트에서 부른 모델 호출은 누가 실행하는가?", "등록하지 않은 이름이 거부되는지"],
-        ['<a href="#a2">A2</a>', "개인정보가 든 답을 어떻게 막는가?", "같은 답이 release에서 block으로 바뀌는지"],
-        ['<a href="#a3">A3</a>', "막힌 이유를 어떻게 알리는가?", "응답에 진단 코드가 실리는지"],
-        ['<a href="#a4">A4</a>', "도구 호출은 모델 호출과 무엇이 다른가?", "실행 ID를 고정하면 중복 효과가 거부되는지"],
-        ['<a href="#a5">A5</a>', "한 단계가 부를 수 있는 것을 어떻게 제한하는가?", "범위 밖 호출이 거부되는지"],
-        ['<a href="#a6">A6</a>', "입력의 개인정보를 어떻게 가리는가?", "모델이 받은 질문에 번호가 없는지"],
-        ['<a href="#a7">A7</a>', "요구사항을 어떻게 계속 지키는가?", "TestClient 시험 2 passed"],
-        ['<a href="#a8">A8</a>', "한 요청에서 무슨 일이 있었는지 어떻게 확인하는가?", "run_id로 본 호출 트리"]])
+    + '<h2>요구사항과 파트</h2><p>직원이 HR 규정을 묻는 API입니다. 다음 네 가지를 지켜야 합니다.</p><ul class="reqlist">'
+    + "".join(f"<li><b>{r}</b> {text}</li>" for r, text in REQUIREMENTS.items()) + "</ul>"
+    + '<p>파트마다 직접 요청을 보내 동작을 확인합니다. 특히 "정말 막히는지"는 일부러 실패를 만들어 봅니다.</p>'
+    + table(["파트", "이 파트의 질문", "확인 방법", "요구사항"], [
+        [f'<a href="#{q["id"]}">{q["id"].upper()}</a>', q["question"], CHECKS[q["id"]], ", ".join(q["reqs"])] for q in PARTS])
     + '<p class="muted">각 파트의 코드 패널에서 초록 줄은 앞 파트에서 바뀐 줄, 파란 줄은 지금 단계가 가리키는 줄입니다. 확인 상자의 출력은 실제로 서버를 띄우고 요청해서 얻은 결과이며 <code>run_id</code>는 매번 다릅니다.</p>'
-    '<h2>준비</h2><ol class="steps plainsteps"><li>새 프로젝트를 만들고 패키지를 설치합니다. Python 3.12 이상과 <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a>가 필요하고, Linux나 macOS에서 실행합니다. 튜토리얼은 FastAPI, uvicorn, 시험용 httpx·pytest를 함께 씁니다.'
-    + shell("mkdir support-agent && cd support-agent\nuv init --bare\nuv add motif-agent fastapi uvicorn httpx pytest")
+    '<h2>준비</h2><ol class="steps plainsteps"><li>새 프로젝트를 만들고 패키지를 설치합니다. Python 3.12 이상과 <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a>가 필요하고, Linux나 macOS에서 실행합니다. motif-agent는 <a href="#getting-started">설치하고 첫 에이전트 실행하기</a>에서 받은 저장소를 경로로 설치하고, FastAPI, uvicorn, 시험용 httpx·pytest를 함께 설치합니다.'
+    + shell("mkdir support-agent && cd support-agent\nuv init --bare\nuv add ../motif-agent fastapi uvicorn httpx pytest")
     + '</li><li>설치를 확인합니다.' + verify(('uv run python -c "import motif.agent.sdk, fastapi; print(\'ok\')"', "ok"), "<code>ok</code>가 나오면 준비가 끝났습니다.")
     + '</li></ol><a class="next" href="#a1">시작: A1. FastAPI 엔드포인트에 에이전트 붙이기 →</a></div>'
 )

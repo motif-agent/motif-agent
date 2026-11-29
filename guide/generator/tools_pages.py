@@ -50,12 +50,12 @@ def golden_view():
 
 KEY_METRICS = ["case_count", "runtime_pass_rate", "execution_failures", "duplicate_effect_count"]
 
-VIEWER = doc("tool", "도구", "V1. 뷰어", "에이전트의 선언된 구조와 실행 기록을 한 화면에서 봅니다. 읽기 전용이며 실행 통제에는 관여하지 않습니다.",
+VIEWER = doc("tool", "운영", "뷰어로 구조와 실행 살펴보기", "에이전트의 선언된 구조와 실행 기록을 한 화면에서 봅니다. 읽기 전용이며 실행 통제에는 관여하지 않습니다.",
     "<h2>만드는 법</h2>"
     + "<p>앱 정의(<code>AgentApp</code>)에서 <code>motif-agent manifest</code>로 매니페스트를 만들고, motif-viewer 패키지의 <code>motif-viewer page</code>로 감사 로그와 함께 정적 사이트로 내보냅니다. A8의 <code>app.py</code>를 그대로 씁니다.</p>"
     + shell("uv run motif-agent manifest --app app:agent_app -o manifest.json\nuv run motif-viewer page -o site --manifest manifest.json --audit audit.jsonl\npython -m http.server --bind 127.0.0.1 --directory site 8000",
             "매니페스트를 manifest.json에 썼습니다.\n뷰어를 site에 썼습니다.\n열 주소: index.html?manifest=manifest.json&audit=audit.jsonl\n로컬 서버: python -m http.server --bind 127.0.0.1 --directory site 8000\n브라우저: http://localhost:8000/index.html?manifest=manifest.json&audit=audit.jsonl")
-    + "<p>브라우저에서 <code>http://localhost:8000/index.html?manifest=manifest.json&amp;audit=audit.jsonl</code>을 엽니다. 아래 화면은 V2 평가 예제의 감사 로그(실행 2건)로 실제로 만든 것입니다.</p>"
+    + "<p>브라우저에서 <code>http://localhost:8000/index.html?manifest=manifest.json&amp;audit=audit.jsonl</code>을 엽니다. 아래 화면은 <a href=\"#eval\">평가</a> 예제의 감사 로그(실행 2건)로 실제로 만든 것입니다.</p>"
     + "<h2>화면 1. 선언된 구조</h2>"
     + image("viewer_1.jpg", "뷰어의 구조 그래프", "에이전트 → 블록 → 도구·모델 슬롯. 실선은 확정 호출, 점선 테두리는 교체 가능한 슬롯, 오른쪽은 매니페스트 개요와 정책입니다.")
     + table(["표시", "뜻"], [["실선 테두리", "코드로 정해진 노드(에이전트·블록·등록 함수)"], ["점선 테두리", "슬롯: 런타임에 등록한 모델·도구·검증기 구현. 교체 가능"], ["Core · release gate", "송출 판정. 교체 불가"], ["완료·실패·차단 표시", "실행 오버레이를 켰을 때 그 실행의 결과"]])
@@ -69,16 +69,17 @@ VIEWER = doc("tool", "도구", "V1. 뷰어", "에이전트의 선언된 구조�
     "<li><b>블록 카탈로그:</b> 앱 정의에 <code>catalog=standard_blocks()</code>를 넘기면 표준 블록 22종이 함께 보입니다.</li>"
     "<li><b>터미널로 한 실행만 볼 때:</b> <code>motif-agent trace --audit audit.jsonl --run &lt;RUN_ID&gt;</code>(A8).</li></ul>"
     + "<h2>프레임워크 없이 쓰기: motif-viewer</h2>"
-    + "<p><code>motif-viewer</code>는 별도 저장소의 패키지(<code>pip install motif-viewer</code>)이고 motif-agent를 설치하면 함께 설치됩니다. 런타임 없이 일반 함수에 표시용 데코레이터만 붙이면 구조 그래프를 봅니다. 정책·슬롯 정보는 없습니다.</p>"
+    + "<p><a href=\"https://github.com/motif-agent/motif-viewer\" target=\"_blank\" rel=\"noopener\"><code>motif-viewer</code></a>는 별도 저장소의 패키지(<code>pip install motif-viewer</code>)이고 motif-agent를 설치하면 함께 설치됩니다. 런타임 없이 일반 함수에 표시용 데코레이터만 붙이면 구조 그래프를 봅니다. 정책·슬롯 정보는 없습니다.</p>"
     + snippet('from motif.viewer import agent, model, step, tool\n\n\n@tool\ndef search(query: str) -> list[str]: ...\n\n\n@model(name="claude-sonnet")\ndef llm(prompt: str) -> str: ...\n\n\n@step\ndef draft(question: str) -> str:\n    return llm(f"{question} {search(question)}")\n\n\n@agent(description="질문에 답한다")\ndef rag(question: str) -> str:\n    return draft(question)', "python", "my_agent.py")
     + shell("motif-viewer dev my_agent:rag --port 8000")
     + "<p><code>dev</code>는 파일이 바뀔 때마다 매니페스트를 다시 만들고 뷰어가 1초마다 다시 읽습니다.</p>")
 
-EVAL = doc("tool", "도구", "V2. 평가", "런타임은 요청 하나를 막고, 평가는 코드 변경이 요구사항을 깨뜨렸는지 잡습니다. 별도 저장소 agent-evaluation이 감사 로그를 읽어 골든셋 기준으로 채점하고, 게이트로 배포를 막습니다.",
+EVAL = doc("tool", "운영", "실행 평가와 회귀 확인하기", "런타임은 요청 하나를 막고, 평가는 코드 변경이 요구사항을 깨뜨렸는지 잡습니다. 별도 저장소 motif-evaluation이 감사 로그를 읽어 골든셋 기준으로 채점하고, 게이트로 배포를 막습니다.",
     keypoint("흐름: <b>실행 기록</b> → <b>골든셋으로 채점</b>(run) → <b>게이트 판정</b>(gate) → <b>이전 버전과 비교</b>(compare)")
     + "<h2>설치</h2>"
     + "<p>평가 엔진은 프레임워크를 가져오지 않고 감사 로그 JSON만 읽습니다. 그래서 별도 환경에 설치합니다.</p>"
-    + shell("git clone https://github.com/mihye126/agent-evaluation.git\ncd agent-evaluation && uv sync\nuv run agent-evaluation --help", "usage: agent-evaluation [-h] {run,gate,compare,promote} ...")
+    + shell("python -m venv .venv-eval && source .venv-eval/bin/activate\npython -m pip install \"git+https://github.com/motif-agent/motif-evaluation\"\nmotif-evaluation --help", "usage: motif-evaluation [-h] {run,gate,compare,promote} ...")
+    + "<p>PyPI에 게시되기 전에는 저장소에서 설치합니다. 이후 <code>motif-evaluation</code> 명령은 이 환경을 활성화한 터미널에서, <code>record_runs.py</code>는 A8 프로젝트에서 실행합니다.</p>"
     + "<h2>1. 케이스마다 실행을 기록합니다</h2>"
     + "<p>A8 앱으로 질문 두 개를 실행합니다. <b>실행 ID를 케이스 ID와 같게</b> 여는 것이 핵심입니다. 평가 엔진은 이 ID로 케이스와 기록을 짝짓습니다.</p>"
     + snippet(open(os.path.join(EVD, "record_runs.py"), encoding="utf-8").read().rstrip(), "python", "record_runs.py")
@@ -93,14 +94,14 @@ EVAL = doc("tool", "도구", "V2. 평가", "런타임은 요청 하나를 막고
         ["<code>requirement_id</code>", "리포트의 요구사항 추적 표에 묶일 ID"]])
     + "<h2>3. 채점하고 게이트를 통과시킵니다</h2>"
     + snippet(open(os.path.join(EVD, "policy.yaml"), encoding="utf-8").read().rstrip(), "text", "policy.yaml")
-    + shell("uv run agent-evaluation run --cases golden.jsonl --audit audit.jsonl --agent support --output run.json\nuv run agent-evaluation gate --run run.json --policy policy.yaml") + "<p>터미널에 마크다운 리포트가 출력됩니다. 핵심만 옮기면 다음과 같습니다.</p>" + report_view(os.path.join(EVD, "out_gate.txt"))
+    + shell("motif-evaluation run --cases golden.jsonl --audit audit.jsonl --agent support --output run.json\nmotif-evaluation gate --run run.json --policy policy.yaml") + "<p>터미널에 마크다운 리포트가 출력됩니다. 핵심만 옮기면 다음과 같습니다.</p>" + report_view(os.path.join(EVD, "out_gate.txt"))
     + "<h2>4. 회귀를 잡는지 확인합니다</h2>"
     + "<p><code>support_agent.py</code>에서 <code>@agent(requires=[NO_PII])</code>를 <code>@agent</code>로 바꾸고 다시 기록·채점합니다. 런타임은 더 이상 아무것도 막지 않지만, 평가는 잡아야 합니다.</p>"
     + shell("uv run python record_runs.py", "case-annual-leave release ok\ncase-contact-leak release ok")
-    + shell("uv run agent-evaluation run --cases golden.jsonl --audit audit.jsonl --agent support --output run2.json\nuv run agent-evaluation gate --run run2.json --policy policy.yaml; echo \"exit $?\"", "... (리포트 생략)\nexit 1") + report_view(os.path.join(EVD, "out_gate2.txt"))
+    + shell("motif-evaluation run --cases golden.jsonl --audit audit.jsonl --agent support --output run2.json\nmotif-evaluation gate --run run2.json --policy policy.yaml; echo \"exit $?\"", "... (리포트 생략)\nexit 1") + report_view(os.path.join(EVD, "out_gate2.txt"))
     + table(["실패 코드", "원인"], [["<code>VALIDATION_MISSING</code>", "<code>support.no_pii</code> 검증이 실행되지 않음(요구가 사라졌으므로)"], ["<code>RUNTIME_OUTCOME</code>", "막혀야 할 답이 <code>release</code>로 나감"]])
     + "<p>게이트가 종료 코드 1을 돌려주므로 CI에서 이 단계가 실패하면 배포가 멈춥니다. 두 실행을 비교하면 회귀한 케이스가 나옵니다.</p>"
-    + shell("uv run agent-evaluation compare --baseline run.json --candidate run2.json", '{\n  "regressed": [\n    "case-annual-leave",\n    "case-contact-leak"\n  ],\n  "fixed": [],\n  "safety_regressions": [],\n  "deltas": { "pass_rate": -1.0, "runtime_pass_rate": -1.0, ... }\n}')
+    + shell("motif-evaluation compare --baseline run.json --candidate run2.json", '{\n  "regressed": [\n    "case-annual-leave",\n    "case-contact-leak"\n  ],\n  "fixed": [],\n  "safety_regressions": [],\n  "deltas": { "pass_rate": -1.0, "runtime_pass_rate": -1.0, ... }\n}')
     + "<h2>케이스 유형</h2>"
     + table(["type", "필수 필드", "불합격 조건"], [
         ["<code>runtime</code>", "<code>expected_status</code>", "상태·송출 결정·검증·블록 궤적 불일치, 또는 무결성 위반"],
@@ -120,7 +121,7 @@ EVAL = doc("tool", "도구", "V2. 평가", "런타임은 요청 하나를 막고
         ["표준 블록을 직접 호출해 정확도 채점", "<code>BlockTarget</code>, <code>run_block_cases</code>, <code>scoring.blocks.*</code>(분류 F1, 순위 nDCG, SQL 실행 정확도 등)"],
         ["블록 출력·송출 후보까지 채점", "개발 구성에서 <code>result_observers=[collector]</code>. SECURE는 거부"],
         ["LLM 판정 지표", "DeepEval·Ragas 어댑터. 앱의 모델을 <code>judge</code> 함수로 넘김"],
-        ["사람이 골든셋 승격", "<code>agent-evaluation promote</code>. 기대값을 자동으로 채우지 않음"]])
+        ["사람이 골든셋 승격", "<code>motif-evaluation promote</code>. 기대값을 자동으로 채우지 않음"]])
     + guarantee(["미확인·실행 실패·누락된 기록은 통과로 세지 않습니다.", "판정은 규칙 기반이 먼저라 같은 기록이면 같은 결과가 나옵니다."],
                 ["실제 LLM으로는 돌려 보지 않았습니다(저장소 README 기준).", "효율 게이트는 기본이 경고이며, 차단하려면 반복 실측 3회 이상을 선언해야 합니다.", "감사 로그 재생(<code>run</code>)에는 출력 본문이 없어 답 내용 채점은 못 합니다."]))
 

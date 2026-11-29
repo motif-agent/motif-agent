@@ -93,32 +93,19 @@ SEQ_MESSAGES = [
     ("Context", "감사", "run.completed", "call"),
 ]
 SEQ_SVG = sequence_svg(SEQ_LANES, SEQ_MESSAGES, "요청 한 번의 시퀀스 다이어그램")
-CALL_FLOW_SVG = flow_svg([
-    ("start", "ctx.invoke 또는 도구 호출"),
-    ("if", "노드 호출 범위(calls) 안?", "거부: node_scope"),
-    ("if", "경로에 어댑터가 등록됨?", "거부: unregistered_operation"),
-    ("if", "정책·권한·위험·승인 규칙 통과?", "거부: policy_denied 등"),
-    ("box", "Permit 발급 (일회용, TTL 30초)"),
-    ("box", "도구면 효과 저널에 의도·인가·실행 기록"),
-    ("if", "Permit·바인딩·digest·가드 재확인 통과?", "거부: permit_expired 등"),
-    ("box", "어댑터 실행"),
-    ("end", "결과 반환 (도구: confirmed / failed / unknown)"),
-], "호출 한 번의 흐름도", "거부는 모두 MediationDenied 예외이며 reason에 사유 코드가 들어갑니다. 도구가 실행 중 예외를 던지면 결과는 unknown이고 자동 재시도하지 않습니다.")
-RELEASE_FLOW_SVG = flow_svg([
-    ("start", "ctx.release(값)"),
-    ("box", "정책이 요구하는 차원 중 빠진 Receipt 발급"),
-    ("if", "판단 중 정책이 그대로인가? (최대 3회)", "BLOCK: policy_changed"),
-    ("if", "위조된 Receipt가 없는가?", "BLOCK: forged_receipt"),
-    ("if", "FAIL 판정이 없는가?", "BLOCK (허용 시 REVISE): failed"),
-    ("if", "모든 차원에 이 값의 Receipt가 있는가?", "ABSTAIN: missing_receipt"),
-    ("if", "UNKNOWN 판정이 없는가?", "ABSTAIN / HUMAN_REVIEW: unknown"),
-    ("if", "감사 기록 성공?", "BLOCK: audit_unavailable"),
-    ("end", "RELEASE: ok, content 반환"),
-], "송출 판정 흐름도", "여러 사유가 동시에 해당하면 BLOCK, HUMAN_REVIEW, REVISE, ABSTAIN 순으로 가장 강한 하나를 돌려줍니다(C5).")
+def doc_link(page, label):
+    return f'<a href="#{page}">{label}</a>'
 
-ARCH = doc("con", "개념", "C0. 아키텍처", "구성요소, 계층의 의존 방향, 요청 한 번의 흐름을 차례로 봅니다. 직접 눌러 보며 따라가려면 <a href='#play'>플레이그라운드</a>를 여세요.",
-    "<h2>구성요소</h2>" + ARCH_SVG
-    + "<h2>계층과 의존 방향</h2><div class='motion' data-scenes='0'></div>"
+
+OVERVIEW = doc("con", "런타임", "런타임 작동 원리", "에이전트 코드는 평범한 Python입니다. 외부와 닿는 지점 세 곳(모델·조회 호출, 도구 호출, 답 내보내기)만 런타임을 지나고, 그 세 곳에 같은 정책과 검증이 걸립니다.",
+    '<h2 id="v-c1-architecture">구성요소와 정본 문서</h2>' + ARCH_SVG
+    + table(["구성요소", "하는 일", "정본 문서"], [
+        ["중재 커널", "등록된 경로만 허용하고 일회용 Permit으로 실행", doc_link("c2", "Permit과 중재 커널")],
+        ["효과 저널", "도구 호출을 실행 전에 기록하고 결과 상태를 추적", doc_link("c3", "Effect Journal과 복구")],
+        ["검증기와 Receipt", "값을 판정하고 서명된 판정 기록을 발급", doc_link("c4", "검증과 Receipt")],
+        ["송출 게이트", "정책이 요구한 차원의 Receipt를 확인해 내보낼지 결정", doc_link("c5", "Release Gate의 송출 판정")],
+        ["감사", "중재한 호출과 판정을 이벤트로 기록", doc_link("audit", "감사 이벤트")]])
+    + '<h2 id="v-c1-layers">계층과 의존 방향</h2><div class=\'motion\' data-scenes=\'0\'></div>'
     + "<details class='more'><summary>계층별 책임 표</summary>" + table(["계층", "책임", "가져올 수 있는 것"], [
         ["앱 코드", "에이전트·블록·도구·검증기. 일반 Python", "<code>motif.agent.sdk</code>, <code>motif.agent.blocks</code>, <code>motif.agent.ext</code>"],
         ["<code>motif.agent.sdk</code>", "공개 API, 실행 수명주기, SECURE 구성 검증·조립, 감사 발행", "<code>motif.agent.core</code>"],
@@ -127,8 +114,67 @@ ARCH = doc("con", "개념", "C0. 아키텍처", "구성요소, 계층의 의존 
         ["<code>motif.agent.bridge</code>", "외부 SDK·프로세스 경계를 커널 경로로 바꾸는 장치", "<code>motif.agent.core</code> + 전송 라이브러리"],
         ["<code>motif.agent.blocks</code>", "표준 블록 22종과 짝 검증기", "<code>motif.agent.sdk</code>"],
         ["<code>motif.agent.devtools</code>, <code>motif.viewer</code>", "매니페스트, CLI, 뷰어. 실행 통제에는 관여하지 않음", "core, sdk, ext, viewer"]]) + "<p class='muted'>원본 저장소에서는 <code>tests/conformance/test_architecture_fitness.py</code>가 이 방향을 고정했으며, motif-agent에는 이 시험을 아직 옮기지 않았습니다.</p></details>"
-    + "<h2>요청 한 번의 흐름</h2>" + SEQ_SVG
-    + "<details class='more'><summary>흐름도와 단계별 설명</summary><h3>호출 한 번</h3>" + CALL_FLOW_SVG + "<h3>송출 판정</h3>" + RELEASE_FLOW_SVG + "<h3>단계별 설명</h3><ol class='plain'><li>앱이 <code>runtime.run(실행ID, 주체)</code>로 실행을 엽니다. 실행 범위 상태는 <code>OpenRuns</code>의 한 항목에만 생깁니다.</li><li>에이전트가 <code>ctx.invoke</code>나 도구를 부르면 SDK가 호출 범위를 확인하고, 커널이 규칙(정책·권한·위험 등급·승인)을 검사해 Permit을 발급합니다.</li><li>도구는 효과 저널에 의도를 먼저 기록한 뒤 커널이 Permit을 소비하며 어댑터를 부릅니다.</li><li><code>ctx.release</code>는 정책이 요구하는 검증기를 실행해 서명된 Receipt를 받고, 봉인한 Receipt 집합을 송출 게이트가 평가합니다.</li><li>모든 단계가 감사 이벤트로 남고, OTel 브리지가 있으면 같은 단위가 span이 됩니다.</li><li>실행 블록을 나가면 종료 이벤트를 기록하고 실행 범위 상태가 한 번에 사라집니다.</li></ol></details>")
+    + '<h2 id="v-c1-flow">요청 한 번의 흐름</h2>' + SEQ_SVG
+    + "<p>각 단계의 검사와 거부 사유는 정본 문서에 있고, 이 흐름에서 남는 이벤트는 " + doc_link("audit", "감사 이벤트") + "에 있습니다. 직접 눌러 보며 따라가려면 " + doc_link("play", "플레이그라운드") + "를 여세요.</p>"
+    + '<h2 id="v-c1-boundaries">보장 범위와 경계</h2>'
+    + table(["헷갈리기 쉬운 것", "보장하는 것", "보장하지 않는 것", "정본"], [
+        ["정책 평가와 실행 권한", "정책과 규칙을 통과해야 Permit이 발급되고, Permit 없이는 어댑터가 실행되지 않습니다. 등록되지 않은 경로는 기본 거부입니다.", "Permit은 소지자 토큰입니다. 정책을 통과했다는 사실이 Permit을 쓰는 쪽의 신원을 증명하지는 않습니다.", doc_link("c2", "Permit")],
+        ["호출 중재와 프로세스 격리", "<code>ctx</code>를 거친 모델·조회·도구 호출은 모두 커널을 지납니다. <code>ctx</code>를 거치지 않는 방법이 SDK에 없습니다.", "에이전트 코드가 <code>ctx</code> 밖에서 직접 HTTP를 부르는 것은 막지 못합니다. 같은 프로세스 안에서 격리하지 않습니다.", doc_link("c2", "Permit")],
+        ["실행 실패와 결과의 불확실성", "도구 호출은 실행 전에 의도를 기록하고, 결과가 불확실하면(<code>unknown</code>) 자동으로 다시 실행하지 않습니다.", "한 번만 실행됐다는 보장은 멱등 어댑터와 안정된 키가 있을 때만 성립합니다. 모델 호출은 저널에 기록하지 않습니다.", doc_link("c3", "Effect Journal")],
+        ["검증 판정과 사실 여부", "요구된 차원마다 서명된 Receipt가 있어야 송출됩니다. 검증기가 예외를 던지면 UNKNOWN이고 FAIL과 UNKNOWN은 통과로 바뀌지 않습니다.", "검증기 로직이 옳은지는 보장하지 않습니다. 개발 구성의 서명 키는 공개되어 있어 위조할 수 있습니다.", doc_link("c4", "Receipt")],
+        ["송출 정책과 외부 효과", "요구된 검증을 통과하지 못한 답은 나가지 않습니다. 정책이 요구한 검증은 <code>ctx.verify</code>를 빠뜨려도 송출 시점에 다시 실행됩니다.", "송출을 막아도 이미 실행된 도구 효과를 되돌리지 않습니다. 정책이 아무 차원도 요구하지 않으면 무엇이든 나갑니다.", doc_link("c5", "Release Gate")],
+        ["감사 가능성과 변조 방지", "중재한 호출과 판정은 감사 이벤트로 남고, SECURE 구성에서는 기록에 실패하면 실행이 막힙니다.", "감사 저장소는 위변조 방지 로그가 아닙니다. 프롬프트와 응답 본문은 기록하지 않습니다.", doc_link("audit", "감사 이벤트")]]))
+
+AUDIT_EVENTS = [
+    ("run.started", "실행이 열림(<code>runtime.run</code> 진입)"),
+    ("run.completed", "실행이 정상 종료"),
+    ("run.failed", "실행이 예외나 취소로 종료. <code>reason_code</code>는 <code>cancelled</code> 또는 예외 클래스 이름"),
+    ("block.started", "<code>@block</code> 진입"),
+    ("block.completed", "<code>@block</code> 정상 종료"),
+    ("block.failed", "<code>@block</code>이 예외로 종료"),
+    ("operation.authorized", "커널 실행 가드를 통과해 어댑터를 부르기 직전"),
+    ("operation.denied", "커널이 호출을 거부. <code>reason_code</code>가 거부 사유"),
+    ("operation.completed", "모델·조회 호출이 끝났거나 도구 효과가 confirmed로 끝남"),
+    ("operation.failed", "호출이 예외로 끝났거나 도구 효과가 failed·unknown으로 끝남. <code>reason_code</code>는 예외 클래스 이름, <code>effect_failed</code>, <code>unknown_outcome</code>"),
+    ("verification.completed", "검증기 판정과 Receipt 발급"),
+    ("release.decided", "송출 판정. <code>decision</code>과 <code>reason_code</code>가 결과"),
+    ("effect.transitioned", "도구 효과의 상태 전이. <code>decision</code>이 새 상태, <code>attributes.effect_id</code>가 효과 ID"),
+    ("approval.consumed", "승인 1회가 소비됨. <code>decision</code>은 <code>consumed</code>"),
+    ("policy.changed", "런타임 정책 버전이 바뀜. <code>attributes.previous_policy_version</code>에 이전 버전"),
+]
+
+AUDIT = doc("con", "런타임", "감사 이벤트", "런타임은 중재한 호출과 판정을 감사 이벤트로 남깁니다. 이 페이지는 이벤트의 종류와 필드, 기록에 실패했을 때의 동작, 기록하지 않는 것을 정의합니다.",
+    "<h2>이벤트 종류</h2>" + table(["이벤트", "남는 때"], [[f"<code>{name}</code>", meaning] for name, meaning in AUDIT_EVENTS])
+    + "<h2>필드</h2>" + table(["필드", "내용"], [
+        ["<code>event_id</code>, <code>timestamp</code>, <code>event_type</code>, <code>run_id</code>", "모든 이벤트에 있습니다. <code>timestamp</code>는 시간대가 있는 값입니다"],
+        ["<code>agent_id</code>, <code>principal_id</code>, <code>node_id</code>, <code>operation_id</code>, <code>parent_operation_id</code>", "이벤트가 속한 에이전트·요청자·노드·연산. 해당하지 않으면 비어 있습니다"],
+        ["<code>target</code>", "연산의 경로 <code>종류:자원.동작</code> 같은 이벤트의 대상"],
+        ["<code>decision</code>, <code>reason_code</code>", "결정과 사유 코드. 코드의 뜻은 " + doc_link("d5", "사유 코드") + "에 있습니다"],
+        ["<code>policy_version</code>", "이벤트 시점의 정책 버전"],
+        ["<code>trace_id</code>, <code>span_id</code>", "트레이스 연결을 구성했을 때 채워집니다(" + doc_link("e3", "OpenTelemetry") + ")"],
+        ["<code>replayed</code>", "저널 기반 백엔드가 이미 기록된 효과 결과를 다시 실행하지 않고 재사용했을 때 true"],
+        ["<code>attributes</code>", "문자열 값만 가진 부가 정보. 예: <code>effect_id</code>"],
+        ["<code>schema_version</code>", "기록 형식의 버전"]])
+    + "<h2>한 실행에서 남는 이벤트</h2><p>튜토리얼 " + doc_link("a8", "A8") + "에서 만든 에이전트를 한 번 실행했을 때 기록된 순서입니다(<code>RecordedEvents</code>로 확인).</p>"
+    + table(["순서", "이벤트", "뜻"], [
+        ["1", "<code>run.started</code>", "실행이 열림"], ["2", "<code>block.started</code>", "블록 진입"],
+        ["3", "<code>effect.transitioned</code> ×3", "도구 효과를 intent_recorded → authorized → dispatched 순으로 먼저 기록"],
+        ["4", "<code>operation.authorized</code>", "커널 실행 가드 통과, 어댑터 호출 직전"],
+        ["5", "<code>effect.transitioned</code>, <code>operation.completed</code>", "도구 결과 confirmed"],
+        ["6", "<code>operation.authorized</code>, <code>operation.completed</code>", "모델 호출"],
+        ["7", "<code>block.completed</code>", "블록 종료"], ["8", "<code>verification.completed</code>", "검증기 판정과 Receipt 발급"],
+        ["9", "<code>release.decided</code>", "송출 판정"], ["10", "<code>run.completed</code>", "실행 종료"]])
+    + "<h2>기록에 실패하면</h2><ul class='plain'><li>SECURE 구성에서 감사 저장소가 실패하면 실행이 막힙니다. 첫 이벤트부터 실패하면 어떤 도구 효과도 실행되지 않습니다(" + doc_link("e2", "PostgreSQL") + "에서 확인).</li>"
+    "<li>송출 판정을 기록하지 못하면 결과는 <code>block audit_unavailable</code>입니다.</li>"
+    "<li>관측자와 트레이스 연결은 실패해도 실행과 감사 기록을 바꾸지 않습니다. 경고 로그만 남습니다.</li></ul>"
+    + "<h2>기록하지 않는 것과 한계</h2><ul class='plain'><li>이벤트에는 프롬프트·응답·도구 인자가 없습니다. 무엇이 일어났는지만 남습니다. 본문이 필요하면 <code>motif.agent.ext.replay.Recorder</code>를 씁니다.</li>"
+    "<li><code>attributes</code>에는 앱이 고른 식별자(실행 ID, 효과 ID, 노드 이름)가 그대로 들어갑니다. 사용자 입력으로 만들지 마세요.</li>"
+    "<li>감사 저장소는 위변조 방지 로그가 아닙니다. 저장소 테이블에 UPDATE·DELETE 권한을 주지 마세요.</li></ul>"
+    + "<h2>이벤트를 보는 방법</h2>" + table(["하려는 일", "문서"], [
+        ["JSONL 파일로 쓰고 한 실행을 호출 트리로 보기", doc_link("a8", "A8. 기록 확인하기")],
+        ["그래프에 실행을 겹쳐 보기", doc_link("viewer", "뷰어")],
+        ["PostgreSQL에 저장하기", doc_link("e2", "PostgreSQL 감사 저장소")],
+        ["OTel span과 지표로 내보내기", doc_link("e3", "OpenTelemetry")]]))
 
 ext_rows = [
     ["모델·조회 어댑터", "<code>async (content: bytes, operation: Operation) -&gt; bytes</code>", "<code>Runtime.local(adapters={경로: 어댑터})</code>. dict 함수는 <code>json_adapter(fn)</code>", "<code>examples/deploy/model.py</code>"],
@@ -147,12 +193,12 @@ ext_rows = [
     ["진단 보관", "<code>put(key, value)</code>, <code>get(key)</code>", "<code>Runtime.local(diagnostic_records=)</code>", "<code>JsonRecordStore</code>"],
     ["외부 SDK 요청 검사", "<code>(described: Mapping) -&gt; None</code>. 거부는 <code>RequestRefused</code>", "<code>MediatedHttp(resource, inspect=)</code>", "<code>Ruleset</code>, <code>examples/seams</code>"],
     ["LangChain", "<code>LangChainModel</code>, <code>LangChainTool</code>, <code>MediatedChatModel</code>, <code>mediated_tool</code>", "<code>providers=[...]</code>", "<code>motif.agent.ext.langchain</code>"]]
-E1 = doc("ext", "확장", "E1. 확장점", "프레임워크를 바꾸지 않고 기능을 붙이는 자리입니다. 모두 Protocol(구조적 타입)이라 상속 없이 메서드만 맞추면 됩니다.",
+E1 = doc("ref", "레퍼런스", "확장 인터페이스", "프레임워크를 바꾸지 않고 기능을 붙이는 자리입니다. 모두 Protocol(구조적 타입)이라 상속 없이 메서드만 맞추면 됩니다.",
     "<h2>확장점 목록</h2>" + table(["확장점", "구현할 형태", "넘기는 곳", "예"], ext_rows)
-    + "<h2>확장을 만들 때의 규칙</h2><ul class='plain'><li>확장(<code>motif.agent.ext</code>, <code>motif.agent.bridge</code>)은 <code>motif.agent.sdk</code>를 가져오지 않습니다. 컨텍스트는 <code>motif.agent.core.effects.MediatedContext</code>로 받습니다. 앱 코드에서 만드는 확장은 이 제약이 없습니다.</li><li>감사 저장소는 SECURE에서 실패하면 실행을 막습니다. 일시 장애에 재시도하지 말고 <code>AuditUnavailable</code>을 올리세요. 재시도는 기록 순서를 흐립니다.</li><li>관측자와 트레이스 연결은 실패해도 실행이 바뀌지 않게 설계되어 있습니다. 반대로 실행을 막아야 하는 검사는 관측자가 아니라 커널 규칙이나 검증기로 넣습니다.</li><li>감사 이벤트에는 payload·프롬프트·응답이 없습니다. 확장이 이를 다시 모으려 하지 마세요. 본문이 필요하면 <code>motif.agent.ext.replay.Recorder</code>를 씁니다.</li><li>장수 객체(런타임, 저장소)에 실행별 항목을 쌓지 마세요. 상한 없는 컨테이너는 메모리 상한 규칙 위반입니다.</li></ul>")
+    + "<h2>확장을 만들 때의 규칙</h2><ul class='plain'><li>확장(<code>motif.agent.ext</code>, <code>motif.agent.bridge</code>)은 <code>motif.agent.sdk</code>를 가져오지 않습니다. 컨텍스트는 <code>motif.agent.core.effects.MediatedContext</code>로 받습니다. 앱 코드에서 만드는 확장은 이 제약이 없습니다.</li><li>감사 저장소는 SECURE에서 실패하면 실행을 막습니다. 일시 장애에 재시도하지 말고 <code>AuditUnavailable</code>을 올리세요. 재시도는 기록 순서를 흐립니다.</li><li>관측자와 트레이스 연결은 실패해도 실행이 바뀌지 않게 설계되어 있습니다. 반대로 실행을 막아야 하는 검사는 관측자가 아니라 커널 규칙이나 검증기로 넣습니다.</li><li>감사 이벤트에는 payload·프롬프트·응답이 없습니다. 확장이 이를 다시 모으려 하지 마세요(<a href=\"#audit\">감사 이벤트</a>).</li><li>장수 객체(런타임, 저장소)에 실행별 항목을 쌓지 마세요. 상한 없는 컨테이너는 메모리 상한 규칙 위반입니다.</li></ul>")
 
 pg_schema = file_text(os.path.join(PG, "schema.sql"))
-E2 = doc("ext", "확장", "E2. PostgreSQL 연동", "PostgreSQL을 두 곳에 붙입니다. <code>query_sql</code> 블록의 SQL 소스와 감사 저장소입니다. 로컬 PostgreSQL 16 서버와 psycopg 3.3에서 실행해 확인했습니다.",
+E2 = doc("ext", "운영", "PostgreSQL 감사 저장소와 SQL 소스", "PostgreSQL을 두 곳에 붙입니다. <code>query_sql</code> 블록의 SQL 소스와 감사 저장소입니다. 로컬 PostgreSQL 16 서버와 psycopg 3.3에서 실행해 확인했습니다.",
     "<h2>스키마와 역할</h2><p>프레임워크의 정책 검사와 별도로 DB 권한에서도 막히게 역할을 나눕니다. 질의용 역할은 열 단위 SELECT와 읽기 전용 트랜잭션만, 감사용 역할은 INSERT만 가집니다.</p>" + snippet(pg_schema, "text", "schema.sql")
     + shell("psql -h 127.0.0.1 -p 55432 -U postgres -v ON_ERROR_STOP=1 -f schema.sql")
     + "<h2>query_sql용 SQL 소스</h2><p><code>SqlProvider(name, query)</code>의 <code>query</code>는 <code>SqlQuery(sql, maximum_rows, parameters)</code>를 받아 <code>{\"columns\": [...], \"rows\": [[...]]}</code>를 돌려줍니다. 행 수는 <code>maximum_rows</code>를 넘으면 안 되므로 <code>fetchmany</code>로 자릅니다. 값은 스칼라만 허용되므로 <code>numeric</code> 등은 문자열로 바꿉니다.</p>"
@@ -166,11 +212,11 @@ E2 = doc("ext", "확장", "E2. PostgreSQL 연동", "PostgreSQL을 두 곳에 붙
         "pg-run-1 release ok\nblock.completed|2\nblock.started|2\neffect.transitioned|4\noperation.authorized|2\noperation.completed|2\nrelease.decided|1\nrun.completed|1\nrun.started|1\nverification.completed|1")
     + "<h3>DB가 기록을 거부하면</h3><p>INSERT 권한을 회수하고 실행하면 첫 이벤트에서 실행이 막히고 어떤 도구 효과도 실행되지 않습니다(저널 줄 수 변화 없음).</p>"
     + shell("psql ... -c \"REVOKE INSERT ON audit_events FROM agent_audit\"\nuv run --with 'psycopg[binary]>=3.2' python run_pg_audit.py pg-run-2", "pg-run-2 AuditWriteFailed sdk/audit.py: append: the audit sink did not record run.started")
-    + "<h2>운영 주의</h2><ul class='plain'><li><code>append</code>는 동기 호출이고 이벤트 루프 스레드에서 불립니다. 이벤트마다 DB 왕복 지연이 요청 지연에 더해집니다(요청 한 번에 이벤트 약 16개). 지연이 문제면 같은 호스트의 JSONL 저장소를 쓰고 별도 수집기로 옮깁니다.</li><li>연결이 끊기면 연결을 버리고 다음 이벤트에서 다시 연결합니다. 끊긴 순간의 이벤트는 실패로 처리되어 그 실행은 막힙니다.</li><li>감사 저장소는 위변조 방지 로그가 아닙니다. 테이블에 UPDATE·DELETE 권한을 주지 마세요.</li><li><code>query_sql</code>은 <code>parameters</code>를 넘길 수 있지만, 열 제한이 있는 정책에서는 파라미터 표현이 거부될 수 있습니다. 이 예제는 파라미터 없이 검증했습니다.</li></ul>")
+    + "<h2>운영 주의</h2><ul class='plain'><li><code>append</code>는 동기 호출이고 이벤트 루프 스레드에서 불립니다. 이벤트마다 DB 왕복 지연이 요청 지연에 더해집니다(요청 한 번에 이벤트 약 16개). 지연이 문제면 같은 호스트의 JSONL 저장소를 쓰고 별도 수집기로 옮깁니다.</li><li>연결이 끊기면 연결을 버리고 다음 이벤트에서 다시 연결합니다. 끊긴 순간의 이벤트는 실패로 처리되어 그 실행은 막힙니다.</li><li>감사 저장소의 한계는 <a href=\"#audit\">감사 이벤트</a>에 있습니다. 테이블에는 INSERT만 허용하세요.</li><li><code>query_sql</code>은 <code>parameters</code>를 넘길 수 있지만, 열 제한이 있는 정책에서는 파라미터 표현이 거부될 수 있습니다. 이 예제는 파라미터 없이 검증했습니다.</li></ul>")
 
 otel_setup = file_text(os.path.join(OT, "otel_setup.py"))
 collector_excerpt = file_text(os.path.join(OT, "collector_excerpt.txt"))
-E3 = doc("ext", "확장", "E3. OpenTelemetry 연동", "감사 이벤트를 OTel span과 지표로 내보냅니다. OTel Collector 0.104를 띄우고 OTLP HTTP로 실제 전송해 확인했습니다.",
+E3 = doc("ext", "운영", "OpenTelemetry로 트레이스 내보내기", "감사 이벤트를 OTel span과 지표로 내보냅니다. OTel Collector 0.104를 띄우고 OTLP HTTP로 실제 전송해 확인했습니다.",
     "<h2>무엇이 나가나</h2>" + table(["종류", "이름", "단위"], [
         ["span", "<code>agent.run</code>", "실행 하나(루트)"], ["span", "<code>agent.block &lt;노드 ID&gt;</code>", "블록"], ["span", "<code>agent.operation &lt;종류:자원.동작&gt;</code>", "모델·도구 호출"],
         ["span", "<code>agent.verification &lt;차원&gt;</code>", "검증"], ["span event", "<code>effect.transitioned</code>, <code>release.decided</code> 등", "span 안의 이벤트"],
@@ -212,11 +258,10 @@ BLOCK_TITLES = {f"b-{e['name']}": e["name"] for e in BLOCKS}
 catalog_rows = "".join(
     f'<tr data-q="{E((e["name"] + " " + e["description"] + " " + e["external_call"] + " " + " ".join(v["name"] for v in e["verifiers"] or [])).lower())}"><td><a href="#b-{e["name"]}"><code>{E(e["name"])}</code></a></td><td>{E(e["description"])}</td><td>{E(e["external_call"])}</td><td>{", ".join("<code>" + E(v["name"]) + "</code>" for v in e["verifiers"] or []) or "—"}</td></tr>'
     for e in BLOCKS)
-BLOCKS_INDEX = doc("ref", "레퍼런스", "D6. 표준 블록", "<code>motif.agent.blocks</code>의 22개 블록입니다. 블록마다 시그니처, 외부 응답 계약, 짝 검증기, 실패 조건, 실제로 실행한 예제와 출력이 있습니다.",
+BLOCKS_INDEX = doc("ref", "레퍼런스", "표준 블록", "<code>motif.agent.blocks</code>의 22개 블록입니다. 블록마다 시그니처, 외부 응답 계약, 짝 검증기, 실패 조건, 실제로 실행한 예제와 출력이 있습니다.",
     "<h2>블록 목록</h2>"
     + '<div class="filters"><input type="search" id="bq" placeholder="블록 이름·설명·검증기로 검색" aria-label="블록 검색"></div>'
     + '<div class="tablewrap"><table id="btable"><thead><tr><th>블록</th><th>하는 일</th><th>외부 호출</th><th>짝 검증기</th></tr></thead><tbody>' + catalog_rows + "</tbody></table></div>"
     + "<h2>모든 블록의 공통 규칙</h2><ul class='plain'><li>프롬프트, 라벨, 규칙, 질문 문구는 모두 호출 인자입니다. 프레임워크는 문구를 갖지 않습니다.</li><li>모델을 쓰는 블록은 응답이 계약과 다르면 블록 전용 예외(<code>SdkError</code> 하위)를 내고, <code>attempts</code>만큼 같은 요청을 다시 보냅니다. 오류 내용을 모델에 돌려주지는 않습니다. 임베딩·재정렬·문서 파싱·guardrail 판정기는 재시도가 없습니다.</li><li>인자가 맞지 않으면 <code>ValueError</code>입니다.</li><li>짝 검증기는 <code>dimension_id</code>를 생성자로 받고, 앱이 그 차원을 레지스트리에 등록합니다. 블록을 거치지 않은 값도 송출 단계에서 다시 검사합니다.</li><li>요약처럼 프롬프트만 다른 작업은 <code>generate</code>를 앱의 <code>@block(role=...)</code>으로 감쌉니다.</li><li>예제의 모델·검색·파서는 <code>Scripted</code>나 작은 함수로 대체했습니다. <code>parse_document</code>, <code>rerank</code>는 실제 pymupdf·docling·cross-encoder 없이 가짜 공급자로 실행했습니다.</li></ul>")
 
-EXTRA_VIEWS = {"c0": ARCH, "e1": E1, "e2": E2, "e3": E3, "blocks": BLOCKS_INDEX}
-EXTRA_TITLES = {"c0": "C0. 아키텍처", "e1": "E1. 확장점", "e2": "E2. PostgreSQL", "e3": "E3. OpenTelemetry", "blocks": "D6. 표준 블록"}
+EXTRA_VIEWS = {"c1": OVERVIEW, "audit": AUDIT, "e1": E1, "e2": E2, "e3": E3, "blocks": BLOCKS_INDEX}

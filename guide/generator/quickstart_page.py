@@ -26,7 +26,7 @@ QS_SVG = """
 </svg><figcaption>실선은 요청·데이터 흐름, 점선은 볼륨 공유와 백업입니다. 오른쪽 위 두 서비스는 프로필을 켤 때만 뜹니다. 호스트에 여는 포트는 게이트웨이 하나이고, Jaeger UI는 켰을 때 127.0.0.1에만 열립니다.</figcaption></figure>
 """
 
-QUICKSTART = doc("dep", "배포", "Q. docker compose 퀵스타트", "명령 몇 개로 SECURE 에이전트와 게이트웨이, 감사 DB, 평가까지 함께 띄웁니다. 기본은 경량 구성이고, 트레이스(Jaeger)와 백업은 프로필로 켭니다. 코드는 examples 저장소의 <code>examples/quickstart</code>입니다.",
+QUICKSTART = doc("dep", "운영", "Docker Compose로 보안 구성 실행하기", "명령 몇 개로 SECURE 에이전트와 게이트웨이, 감사 DB, 평가까지 함께 띄웁니다. 기본은 경량 구성이고, 트레이스(Jaeger)와 백업은 프로필로 켭니다. 코드는 examples 저장소의 <code>examples/quickstart</code>입니다.",
     "<h2>실행</h2>"
     + shell("cd examples/quickstart\n./init-env.sh\ndocker compose up -d\ndocker compose ps -a")
     + "<p><code>init-env.sh</code>는 <code>.env</code>가 없을 때만 비밀번호와 API 키를 무작위로 만들어 씁니다(권한 0600). compose는 이 값을 기본값 없이 읽으므로 <code>.env</code> 없이 띄우면 시작 전에 멈춥니다.</p>"
@@ -73,6 +73,6 @@ QUICKSTART = doc("dep", "배포", "Q. docker compose 퀵스타트", "명령 몇 
         ["<code>PIP_NO_INDEX</code>, <code>AGENT_EVALUATION_SOURCE</code>", "망이 분리된 곳에서는 <code>wheels/</code>에 의존성 휠과 <code>agent-evaluation</code> 휠을 넣고 <code>PIP_NO_INDEX=1 AGENT_EVALUATION_SOURCE=agent-evaluation docker compose build</code>로 빌드"]])
     + "<h2>한계</h2><ul class='plain'>"
     "<li>번들 hard 만료(14일)를 넘기면 <code>agent</code>가 새 실행을 거부합니다. 매일 <code>docker compose run --rm keys-init &amp;&amp; docker compose restart agent</code>처럼 호스트 cron으로 갱신하세요.</li>"
-    "<li>게이트웨이에 속도 제한은 없습니다. 감사 기록은 Postgres 한 곳이며 위변조 방지 로그가 아닙니다.</li>"
+    "<li>게이트웨이에 속도 제한은 없습니다. 감사 기록은 Postgres 한 곳에만 쌓입니다. 저장소의 한계는 <a href=\"#audit\">감사 이벤트</a>에 있습니다.</li>"
     "<li>모델은 시연용입니다. 실제 모델은 <code>AGENT_MODEL_BACKEND</code>(<code>openai</code> 등)로 고르거나 <code>build_runtime(model=...)</code>로 넣습니다(<code>examples/deploy/secure_runtime.py</code>).</li>"
     "<li>컨테이너 스택의 기동 자체는 자동 시험(<code>tests/quickstart</code>)에 들어 있지 않습니다.</li></ul>")

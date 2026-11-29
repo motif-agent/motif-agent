@@ -10,6 +10,7 @@ from tokenize import NAME, STRING, generate_tokens
 
 PAGES = Path(__file__).resolve().parent
 ROOT = PAGES.parents[1]
+GUIDE = ROOT / "guide/generator"
 
 
 def highlight_python(source):
@@ -46,26 +47,24 @@ def build():
     target.mkdir(exist_ok=True)
     head = (PAGES / "head.html").read_text(encoding="utf-8")
     home = (PAGES / "home.html").read_text(encoding="utf-8")
-    demo = (PAGES / "demo.py").read_text(encoding="utf-8")
+    demo = (GUIDE / "start/demo.py").read_text(encoding="utf-8")
     guide = (ROOT / "guide/index.html").read_text(encoding="utf-8")
-    highlighted = highlight_python(demo)
-    getting_started = (PAGES / "getting-started.html").read_text(encoding="utf-8")
-    start = '<main id="main" tabindex="-1">'
+    # The checked-in guide routes by itself. Hand its route() to docs.js so the
+    # Pages shell owns navigation, the outline, and the page footer.
     changes = {
-        start: start + getting_started.replace("%%DEMO_CODE%%", highlighted),
-        'var h = (location.hash || "#home").slice(1);': "var h = window.motifDocs.parseRoute().page;",
-        'if (ORDER.indexOf(h) < 0)': 'if (!document.getElementById("v-" + h))',
-        '  buildToc(view);\n': '',
-        '  window.scrollTo(0, 0);\n}': '  window.motifDocs.onRoute(view);\n}',
+        "var target = resolveRoute(), h = target.page;":
+            'var target = window.motifDocs.parseRoute(), h = target.page;\n  if (!document.getElementById("v-" + h)) return;',
+        "  buildToc(view);\n": "",
+        "  revealRoute(view, target);\n": "  window.motifDocs.onRoute(view);\n",
     }
     for original, replacement in changes.items():
         if guide.count(original) != 1:
             raise ValueError(f"Checked-in guide no longer matches Pages integration: {original!r}")
         guide = guide.replace(original, replacement, 1)
-    catalog = json.loads((PAGES / "docs-catalog.json").read_text(encoding="utf-8"))
-    catalog_json = json.dumps(catalog, ensure_ascii=False).replace("<", "\\u003c")
+    sitemap = json.loads((GUIDE / "sitemap.json").read_text(encoding="utf-8"))
+    catalog_json = json.dumps(sitemap, ensure_ascii=False).replace("<", "\\u003c")
     (target / "index.html").write_text(
-        head + home.replace("%%DEMO_CODE%%", highlighted)
+        head + home.replace("%%DEMO_CODE%%", highlight_python(demo))
         + '\n<script id="docs-catalog" type="application/json">' + catalog_json + '</script>'
         + '\n<div id="documentation"></div>'
         + '\n<template id="documentation-source">' + guide + '</template>'
@@ -75,6 +74,7 @@ def build():
     for name in ("home.css", "home.js", "docs.css", "docs.js"):
         copyfile(PAGES / name, target / name)
     copyfile(ROOT / ".github/assets/social-preview.png", target / "social-preview.png")
+    copyfile(ROOT / ".github/assets/logo.svg", target / "favicon.svg")
     (target / ".nojekyll").touch()
 
 

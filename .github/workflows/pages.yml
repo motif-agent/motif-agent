@@ -8,6 +8,9 @@ on:
       - ".github/workflows/pages.yml"
       - ".github/pages/**"
       - ".github/assets/social-preview.png"
+      - ".github/assets/logo.svg"
+      - "guide/generator/sitemap.json"
+      - "guide/generator/start/demo.py"
   workflow_dispatch:
 
 permissions:

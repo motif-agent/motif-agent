@@ -1,0 +1,262 @@
+{
+  "categories": [
+    {
+      "en": "Get Started",
+      "ko": "시작하기",
+      "items": [
+        {
+          "id": "getting-started",
+          "en": "Install and run your first agent",
+          "ko": "설치하고 첫 에이전트 실행하기",
+          "icon": "flag",
+          "source": "guide/generator/start_page.py"
+        }
+      ]
+    },
+    {
+      "en": "Learn",
+      "ko": "배우기",
+      "items": [
+        {
+          "id": "a0",
+          "en": "Tutorial overview and setup",
+          "ko": "튜토리얼 개요와 준비",
+          "icon": "flag",
+          "sequence": true,
+          "source": "guide/generator/tutorial_parts.py"
+        },
+        {
+          "id": "a1",
+          "en": "A1. Attach an agent to a FastAPI endpoint",
+          "ko": "A1. FastAPI 엔드포인트에 에이전트 붙이기",
+          "icon": "dot",
+          "sequence": true,
+          "source": "guide/generator/tutorial_parts.py"
+        },
+        {
+          "id": "a2",
+          "en": "A2. Block risky answers",
+          "ko": "A2. 위험한 답 막기",
+          "icon": "dot",
+          "sequence": true,
+          "source": "guide/generator/tutorial_parts.py"
+        },
+        {
+          "id": "a3",
+          "en": "A3. Record why an answer was blocked",
+          "ko": "A3. 막힌 이유 남기기",
+          "icon": "dot",
+          "sequence": true,
+          "source": "guide/generator/tutorial_parts.py"
+        },
+        {
+          "id": "a4",
+          "en": "A4. Ground answers in policy",
+          "ko": "A4. 규정을 근거로 답하기",
+          "icon": "dot",
+          "sequence": true,
+          "source": "guide/generator/tutorial_parts.py"
+        },
+        {
+          "id": "a5",
+          "en": "A5. Narrow the call scope",
+          "ko": "A5. 호출 범위 좁히기",
+          "icon": "dot",
+          "sequence": true,
+          "source": "guide/generator/tutorial_parts.py"
+        },
+        {
+          "id": "a6",
+          "en": "A6. Mask personal data in questions",
+          "ko": "A6. 질문 속 개인정보 가리기",
+          "icon": "dot",
+          "sequence": true,
+          "source": "guide/generator/tutorial_parts.py"
+        },
+        {
+          "id": "a7",
+          "en": "A7. Lock it in with tests",
+          "ko": "A7. 시험으로 고정하기",
+          "icon": "dot",
+          "sequence": true,
+          "source": "guide/generator/tutorial_parts.py"
+        },
+        {
+          "id": "a8",
+          "en": "A8. Inspect the records",
+          "ko": "A8. 기록 확인하기",
+          "icon": "dot",
+          "sequence": true,
+          "source": "guide/generator/tutorial_parts.py"
+        },
+        {
+          "id": "examples",
+          "en": "Examples",
+          "ko": "예제 모음",
+          "icon": "grid",
+          "source": "guide/generator/showcase.py"
+        }
+      ]
+    },
+    {
+      "en": "Runtime",
+      "ko": "런타임",
+      "items": [
+        {
+          "id": "c1",
+          "en": "How the runtime works",
+          "ko": "런타임 작동 원리",
+          "icon": "layers",
+          "source": "guide/generator/extra_pages.py"
+        },
+        {
+          "id": "c2",
+          "en": "Permit and the mediation kernel",
+          "ko": "Permit과 중재 커널",
+          "icon": "key",
+          "source": "guide/generator/build.py"
+        },
+        {
+          "id": "c3",
+          "en": "Effect Journal",
+          "ko": "Effect Journal과 복구",
+          "icon": "list",
+          "source": "guide/generator/build.py"
+        },
+        {
+          "id": "c4",
+          "en": "Verification and Receipt",
+          "ko": "검증과 Receipt",
+          "icon": "check",
+          "source": "guide/generator/build.py"
+        },
+        {
+          "id": "c5",
+          "en": "Release Gate",
+          "ko": "Release Gate의 송출 판정",
+          "icon": "send",
+          "source": "guide/generator/build.py"
+        },
+        {
+          "id": "audit",
+          "en": "Audit events",
+          "ko": "감사 이벤트",
+          "icon": "pulse",
+          "source": "guide/generator/extra_pages.py"
+        },
+        {
+          "id": "play",
+          "en": "Explore a mediated run",
+          "ko": "중재 실행 살펴보기",
+          "icon": "spark",
+          "source": "guide/generator/playground.py"
+        }
+      ]
+    },
+    {
+      "en": "Operations",
+      "ko": "운영",
+      "items": [
+        {
+          "id": "quickstart",
+          "en": "Run the secure Docker Compose demo",
+          "ko": "Docker Compose로 보안 구성 실행하기",
+          "icon": "box",
+          "source": "guide/generator/quickstart_page.py"
+        },
+        {
+          "id": "e2",
+          "en": "PostgreSQL audit store and SQL source",
+          "ko": "PostgreSQL 감사 저장소와 SQL 소스",
+          "icon": "db",
+          "source": "guide/generator/extra_pages.py"
+        },
+        {
+          "id": "e3",
+          "en": "Export traces with OpenTelemetry",
+          "ko": "OpenTelemetry로 트레이스 내보내기",
+          "icon": "pulse",
+          "source": "guide/generator/extra_pages.py"
+        },
+        {
+          "id": "viewer",
+          "en": "Inspect structure and runs with the viewer",
+          "ko": "뷰어로 구조와 실행 살펴보기",
+          "icon": "grid",
+          "source": "guide/generator/tools_pages.py"
+        },
+        {
+          "id": "eval",
+          "en": "Evaluate runs and detect regressions",
+          "ko": "실행 평가와 회귀 확인하기",
+          "icon": "check",
+          "source": "guide/generator/tools_pages.py"
+        },
+        {
+          "id": "ts",
+          "en": "Troubleshoot an execution",
+          "ko": "실행 오류 해결하기",
+          "icon": "alert",
+          "source": "guide/generator/build.py"
+        }
+      ]
+    },
+    {
+      "en": "Reference",
+      "ko": "레퍼런스",
+      "items": [
+        {
+          "id": "d1",
+          "en": "Core API",
+          "ko": "핵심 API",
+          "icon": "box",
+          "source": "guide/generator/build.py"
+        },
+        {
+          "id": "d5",
+          "en": "Reason codes",
+          "ko": "사유 코드",
+          "icon": "search",
+          "source": "guide/generator/build.py"
+        },
+        {
+          "id": "e1",
+          "en": "Extension interfaces",
+          "ko": "확장 인터페이스",
+          "icon": "plug",
+          "source": "guide/generator/extra_pages.py"
+        },
+        {
+          "id": "blocks",
+          "en": "Standard blocks",
+          "ko": "표준 블록",
+          "icon": "grid",
+          "source": "guide/generator/extra_pages.py"
+        }
+      ]
+    }
+  ],
+  "aliases": {
+    "c0": "c1/architecture",
+    "d2": "d1/context",
+    "d3": "d1/decorators",
+    "d4": "d1/results"
+  },
+  "project": [
+    {
+      "en": "Commit history",
+      "ko": "커밋 기록",
+      "href": "https://github.com/motif-agent/motif-doc/commits/main/"
+    },
+    {
+      "en": "Documentation issues",
+      "ko": "문서 이슈",
+      "href": "https://github.com/motif-agent/motif-doc/issues"
+    },
+    {
+      "en": "Documentation license",
+      "ko": "문서 라이선스",
+      "href": "https://github.com/motif-agent/motif-doc/blob/main/LICENSE"
+    }
+  ]
+}

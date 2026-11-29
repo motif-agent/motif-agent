@@ -1,19 +1,19 @@
 (() => {
-  const catalog = JSON.parse(document.getElementById("docs-catalog").textContent);
+  const { categories, aliases, project } = JSON.parse(document.getElementById("docs-catalog").textContent);
   const pages = new Map();
   const ui = {};
   let currentLang, activeView, scrollFrame, searchEntries, searchLanguage;
   const repo = "https://github.com/motif-agent/motif-doc";
-  const tutorials = catalog.find(([title]) => title === "Tutorials")[2].map(([id]) => id);
+  const tutorials = categories.flatMap((category) => category.items).filter((item) => item.sequence).map((item) => item.id);
   const related = {
-    "getting-started": ["a0", "c1", "d1"], a8: ["viewer", "eval", "e3"],
-    c1: ["c2", "c3", "c4", "c5"], c0: ["c1", "c2", "c5"],
-    c2: ["d2", "c3", "d5"], c3: ["c2", "e2", "ts"], c4: ["c5", "d3", "a2"],
-    c5: ["c4", "d4", "d5"], quickstart: ["c0", "e2", "e3"],
-    e2: ["c3", "quickstart"], e3: ["quickstart", "a8"],
-    viewer: ["a8", "eval"], eval: ["a7", "a8", "viewer"],
-    d1: ["d2", "d3", "getting-started"], d2: ["d1", "d4", "c2"], d3: ["d1", "d2"],
-    d4: ["d2", "d5", "c5"], d5: ["d4", "ts"], blocks: ["d2", "e1"], e1: ["d1", "e2", "e3"],
+    "getting-started": ["a0", "c1", "d1"], a0: ["getting-started", "c1", "examples"], a8: ["audit", "viewer", "eval"],
+    c1: ["c2", "c3", "c4", "c5", "audit"], play: ["c1", "c2", "c5"],
+    c2: ["d1", "c3", "d5"], c3: ["c2", "e2", "ts"], c4: ["c5", "d1", "a2"], c5: ["c4", "d1", "d5"],
+    audit: ["e3", "e2", "a8"], quickstart: ["c1", "e2", "e3"],
+    e2: ["c3", "audit", "quickstart"], e3: ["audit", "quickstart", "a8"],
+    viewer: ["a8", "eval", "audit"], eval: ["a7", "a8", "viewer"], ts: ["d5", "c1"],
+    d1: ["c1", "d5", "getting-started"], d5: ["d1", "ts"], blocks: ["d1", "e1"], e1: ["d1", "e2", "e3"],
+    examples: ["a0", "blocks", "quickstart"],
   };
   const language = () => window.LANG === "en" ? 0 : 1;
   const tr = (en, ko) => language() === 0 ? en : ko;
@@ -38,9 +38,16 @@
     if (!id) return { page: "home" };
     let anchor = raw;
     try { anchor = decodeURIComponent(raw); } catch { /* Keep malformed anchors inert. */ }
+    if (aliases[id]) {
+      const [page, section = ""] = aliases[id].split("/");
+      return { page, anchor: anchor || section };
+    }
     if (pages.has(id) || id === "home") return { page: id, anchor };
     const legacy = id.match(/^v-(.+?)-(?:s\d+|cp|rc|h\d+)$/);
-    if (legacy && pages.has(legacy[1])) return { page: legacy[1], anchor: id };
+    if (legacy) {
+      const [page, section] = (aliases[legacy[1]] || legacy[1]).split("/");
+      if (pages.has(page)) return { page, anchor: section || id };
+    }
     return { page: "getting-started" };
   }
 
@@ -78,16 +85,17 @@
   function renderSidebar() {
     ui.nav.replaceChildren();
     ui.nav.setAttribute("aria-label", tr("Documentation navigation", "문서 탐색"));
-    for (const [en, ko, items] of catalog) {
+    const groups = [...categories, { en: "Project", ko: "프로젝트", links: project }];
+    for (const category of groups) {
       const group = element("details", "docs-nav-group");
-      group.dataset.category = en;
-      group.open = en === "Getting Started";
-      group.append(element("summary", "", tr(en, ko)));
+      group.dataset.category = category.en;
+      group.open = category.en === "Get Started";
+      group.append(element("summary", "", tr(category.en, category.ko)));
       const list = element("ul");
-      for (const [id, english, korean, source] of items) {
+      for (const item of category.items || category.links) {
         const li = element("li");
-        const a = link(tr(english, korean), source ? hash(id) : id, "nav-link");
-        if (source) a.dataset.v = id;
+        const a = link(tr(item.en, item.ko), item.id ? hash(item.id) : item.href, "nav-link");
+        if (item.id) a.dataset.v = item.id;
         li.append(a);
         list.append(li);
       }
@@ -112,12 +120,6 @@
     ui.searchInput.setAttribute("aria-label", ui.searchHeading.textContent);
     ui.results.setAttribute("aria-label", tr("Search results", "검색 결과"));
     ui.crumb.setAttribute("aria-label", tr("Breadcrumb", "문서 경로"));
-    for (const node of ui.container.querySelectorAll("[data-doc-ko]")) {
-      node.dataset.docEn ??= node.textContent;
-      node.textContent = tr(node.dataset.docEn, node.dataset.docKo);
-    }
-    const firstRun = ui.container.querySelector("#v-getting-started");
-    firstRun.lang = tr("en", "ko");
     ui.drawerClose.textContent = tr("Close menu", "메뉴 닫기");
   }
 
@@ -210,7 +212,7 @@
       }
       footer.append(neighbors);
     }
-    const ids = related[id] || (id.startsWith("b-") ? ["blocks", "d2"] : sequence >= 0 ? ["c1", "d2"] : []);
+    const ids = related[id] || (id.startsWith("b-") ? ["blocks", "d1"] : sequence >= 0 ? ["c1", "d1"] : []);
     if (ids.length) {
       const nav = element("nav", "docs-related");
       const label = tr("Related documents", "관련 문서");
@@ -223,7 +225,7 @@
   }
 
   function onRoute(view) {
-    if (!ui.main || view.id === "v-home") {
+    if (!ui.main) {
       activeView = undefined;
       document.title = "motif-agent — The Governed Agent Runtime";
       return;
@@ -403,6 +405,8 @@
       }
     });
     ui.dialog.addEventListener("keydown", (event) => {
+      // A search field clears itself on Escape before the dialog can cancel; close at once instead.
+      if (event.key === "Escape") { event.preventDefault(); ui.dialog.close(); return; }
       const results = [...ui.results.querySelectorAll("a")];
       if (!results.length) return;
       const current = results.indexOf(document.activeElement);
@@ -478,7 +482,7 @@
     brand.classList.add("docs-brand");
     const links = element("nav", "docs-global-links notranslate");
     links.setAttribute("aria-label", "Project");
-    links.append(link("Documentation", "#getting-started"), link("Architecture", "#c0"));
+    links.append(link("Documentation", "#getting-started"), link("Runtime", "#c1"));
     for (const a of links.children) a.lang = "en";
     ui.bar.querySelector(".crumb").hidden = true;
     ui.bar.firstElementChild.append(brand, links);
@@ -518,9 +522,9 @@
       scrollFrame = requestAnimationFrame(() => { scrollFrame = null; scrollspy(); });
     }, { passive: true });
 
-    for (const [en, ko, items] of catalog) {
-      for (const [id, english, korean, source] of items) {
-        if (source) pages.set(id, { titles: [english, korean], category: [en, ko], source });
+    for (const category of categories) {
+      for (const item of category.items) {
+        pages.set(item.id, { titles: [item.en, item.ko], category: [category.en, category.ko], source: item.source });
       }
     }
     for (const view of ui.main.querySelectorAll(".view")) {
@@ -532,22 +536,6 @@
     }
     setupSearch();
     setupDrawer();
-    ui.container.addEventListener("click", async (event) => {
-      const button = event.target.closest("[data-doc-copy]");
-      if (!button) return;
-      const code = button.closest(".docs-example").querySelector("code");
-      try {
-        await navigator.clipboard.writeText(code.textContent);
-        button.textContent = "Copied";
-      } catch {
-        const range = document.createRange();
-        range.selectNodeContents(code);
-        window.getSelection().removeAllRanges();
-        window.getSelection().addRange(range);
-        button.textContent = "Selected";
-      }
-      setTimeout(() => { button.textContent = "Copy"; }, 1800);
-    });
   }
 
   function ready() {

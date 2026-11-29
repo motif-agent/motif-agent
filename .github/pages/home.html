@@ -8,7 +8,7 @@
       </a>
       <nav class="home-nav" aria-label="Primary">
         <a href="#getting-started">Documentation</a>
-        <a href="#c1">Architecture</a>
+        <a href="#c1">Runtime</a>
         <a href="https://github.com/motif-agent/motif-agent">GitHub ↗</a>
         <a class="home-button outline" href="#home-start">Get started <span aria-hidden="true">↗</span></a>
       </nav>
@@ -22,7 +22,7 @@
       <p class="home-lede">Build AI agents with explicit authority, verifiable execution, and controlled release.</p>
       <div class="home-actions">
         <a class="home-button solid" href="#home-start">Get started <span aria-hidden="true">→</span></a>
-        <a class="home-button outline" href="#c1">Explore architecture <span aria-hidden="true">↗</span></a>
+        <a class="home-button outline" href="#c1">Explore the runtime <span aria-hidden="true">↗</span></a>
       </div>
     </section>
 
@@ -73,48 +73,17 @@
       <figcaption class="runtime-caption" aria-live="polite">A permitted call can run. The gate releases the output after the required verification passes.</figcaption>
     </figure>
 
-    <section class="home-principles" aria-label="Core principles">
-      <article><span class="home-kicker">01 /</span><h2>Authorize</h2><strong>Before execution.</strong><p>Evaluate authority and policy before a mediated call reaches its adapter.</p></article>
-      <article><span class="home-kicker">02 /</span><h2>Verify</h2><strong>Before release.</strong><p>Check the candidate against required verification dimensions and decide what to release.</p></article>
-      <article><span class="home-kicker">03 /</span><h2>Trace</h2><strong>Every mediated decision.</strong><p>Follow calls, verification results, and release decisions through audit events.</p></article>
-    </section>
-
-    <section class="home-section" aria-labelledby="home-problem">
-      <p class="home-kicker">Execution boundaries</p>
-      <h2 id="home-problem">Prompts guide behavior.<br>Runtimes enforce boundaries.</h2>
-      <div class="home-comparison">
-        <div><h3>Prompt-based constraints</h3><ul><li>Authority implied by instructions</li><li>Side effects managed by application code</li><li>Output accepted by the caller</li></ul></div>
-        <div><h3>Runtime-enforced constraints</h3><ul><li>Explicit authorization and mediated execution</li><li>Journaled tool effects</li><li>Verification-based release</li></ul></div>
-      </div>
-      <p class="home-note">The application chooses which calls to mediate and which verification dimensions to require. Direct SDK or HTTP calls outside the runtime remain under application control.</p>
-    </section>
-
-    <section class="home-section" aria-labelledby="home-architecture">
-      <p class="home-kicker">Architecture</p>
-      <h2 id="home-architecture">A runtime designed<br>around guarantees.</h2>
-      <p class="home-lede home-model">One execution model. Calls pass through the Permit and the Effect Journal. Outputs pass through the Receipt and the Release Gate. Both paths write audit events.</p>
+    <section class="home-section" aria-labelledby="home-guarantees">
+      <p class="home-kicker">Core guarantees</p>
+      <h2 id="home-guarantees">Prompts guide behavior.<br>Runtimes enforce boundaries.</h2>
       <dl class="home-contracts">
-        <div><dt>Permit</dt><dd>
-          <p><span class="home-fact">Solves</span>A call reaching an adapter without explicit authority.</p>
-          <p><span class="home-fact">Guarantees</span>Unregistered operations do not run. Each Permit is single-use and bound to the request that was authorized.</p>
-          <p><span class="home-fact">Does not</span>Protect a Permit from its holder: it is a bearer token.</p>
-        </dd><dd><a href="#c2">Kernel &amp; Permit ↗</a></dd></div>
-        <div><dt>Effect Journal</dt><dd>
-          <p><span class="home-fact">Solves</span>Not knowing what ran after a crash or a timeout.</p>
-          <p><span class="home-fact">Guarantees</span>Tool intent is recorded before dispatch. An uncertain outcome is never re-run automatically.</p>
-          <p><span class="home-fact">Does not</span>Journal model calls. The development journal is in memory and does not survive a restart.</p>
-        </dd><dd><a href="#c3">Effect lifecycle ↗</a></dd></div>
-        <div><dt>Receipt</dt><dd>
-          <p><span class="home-fact">Solves</span>Trusting a verifier’s word instead of evidence.</p>
-          <p><span class="home-fact">Guarantees</span>A signed verdict tied to the candidate’s digest. A verifier that raises is recorded as UNKNOWN, never PASS.</p>
-          <p><span class="home-fact">Does not</span>Prove the verifier’s logic is correct. The development signing key is public.</p>
-        </dd><dd><a href="#c4">Verification &amp; receipts ↗</a></dd></div>
-        <div><dt>Release Gate</dt><dd>
-          <p><span class="home-fact">Solves</span>Releasing output that lacks the evidence policy requires.</p>
-          <p><span class="home-fact">Guarantees</span>A missing, mismatched, or invalid Receipt withholds the output.</p>
-          <p><span class="home-fact">Does not</span>Undo a tool effect. A policy that requires no dimensions releases anything.</p>
-        </dd><dd><a href="#c5">Release decisions ↗</a></dd></div>
+        <div><dt>Permit</dt><dd>A mediated call runs only with a single-use Permit bound to the request that was authorized.</dd><dd><a href="#c2">Permit and the kernel ↗</a></dd></div>
+        <div><dt>Effect Journal</dt><dd>Tool intent is recorded before dispatch. An uncertain outcome is never retried automatically.</dd><dd><a href="#c3">Effect Journal ↗</a></dd></div>
+        <div><dt>Receipt</dt><dd>Each verifier verdict is signed evidence tied to the digest of the candidate it judged.</dd><dd><a href="#c4">Verification and Receipt ↗</a></dd></div>
+        <div><dt>Release Gate</dt><dd>Output is released only with valid passing evidence for every dimension the policy requires.</dd><dd><a href="#c5">Release Gate ↗</a></dd></div>
+        <div><dt>Audit</dt><dd>Every mediated call and decision is recorded as an audit event.</dd><dd><a href="#audit">Audit events ↗</a></dd></div>
       </dl>
+      <p class="home-note">The application chooses which calls to mediate and which verification dimensions to require. Direct SDK or HTTP calls outside the runtime remain under application control. <a class="home-text-link" href="#c1/boundaries">What is and is not guaranteed ↗</a></p>
     </section>
 
     <section class="home-section home-developer" id="home-start" tabindex="-1" aria-labelledby="home-python">
@@ -122,11 +91,12 @@
         <p class="home-kicker">Getting started</p>
         <h2 id="home-python">Python is enough.</h2>
         <p>Use a plain Python function as the model adapter. A verifier checks the proposed answer, and the runtime makes the release decision.</p>
-        <p class="home-note">Python 3.12+ · Linux or macOS · No model API key</p>
-        <pre class="home-install"><code>pip install motif-agent==0.1.0
+        <p class="home-note">Python 3.12+ · Linux or macOS · No model API key. Install from the repository until the package is published to PyPI.</p>
+        <pre class="home-install"><code>git clone https://github.com/motif-agent/motif-agent
+python -m pip install ./motif-agent
 python demo.py</code></pre>
         <p class="home-note">This example uses the development runtime and a single rule for phone numbers.</p>
-        <a class="home-text-link" href="#a2">See the verifier in the FastAPI tutorial ↗</a>
+        <a class="home-text-link" href="#getting-started">Install and run step by step ↗</a>
       </div>
       <div class="home-code">
         <div class="home-code-bar"><span>demo.py</span><button id="home-copy" type="button">Copy</button></div>
@@ -140,10 +110,11 @@ python demo.py</code></pre>
       <p class="home-kicker">Documentation</p>
       <h2 id="home-docs-title">Understand the runtime.</h2>
       <nav class="home-doc-links" aria-label="Documentation entry points">
-        <a href="#getting-started"><strong>Getting Started <span aria-hidden="true">↗</span></strong><span>Run a verifier locally with Python.</span></a>
-        <a href="#a0"><strong>Tutorials <span aria-hidden="true">↗</span></strong><span>Build a governed FastAPI agent.</span></a>
-        <a href="#c1"><strong>Architecture <span aria-hidden="true">↗</span></strong><span>Follow calls, effects, and release decisions.</span></a>
-        <a href="#d1"><strong>API Reference <span aria-hidden="true">↗</span></strong><span>Look up Runtime, Context, and result types.</span></a>
+        <a href="#getting-started"><strong>Get Started <span aria-hidden="true">↗</span></strong><span>Install it and run a verifier locally.</span></a>
+        <a href="#a0"><strong>Learn <span aria-hidden="true">↗</span></strong><span>Build a governed FastAPI agent.</span></a>
+        <a href="#c1"><strong>Runtime <span aria-hidden="true">↗</span></strong><span>How calls, effects, and releases are decided.</span></a>
+        <a href="#quickstart"><strong>Operations <span aria-hidden="true">↗</span></strong><span>Run it with a gateway, audit store, and evaluation.</span></a>
+        <a href="#d1"><strong>Reference <span aria-hidden="true">↗</span></strong><span>The API, reason codes, and standard blocks.</span></a>
       </nav>
     </section>
 
@@ -156,7 +127,7 @@ python demo.py</code></pre>
   <footer class="home-footer">
     <div class="home-wrap home-footer-inner">
       <a class="home-brand" href="#home">motif-agent</a>
-      <nav aria-label="Project links"><a href="#getting-started">Documentation</a><a href="#c1">Architecture</a><a href="https://github.com/motif-agent/motif-agent">GitHub</a><a href="https://github.com/motif-agent/motif-doc/blob/main/LICENSE" aria-label="Documentation license, Apache 2.0">Docs license</a></nav>
+      <nav aria-label="Project links"><a href="#getting-started">Documentation</a><a href="#c1">Runtime</a><a href="https://github.com/motif-agent/motif-agent">GitHub</a><a href="https://github.com/motif-agent/motif-doc/blob/main/LICENSE" aria-label="Documentation license, Apache 2.0">Docs license</a></nav>
       <span class="home-kicker">Guide for v0.1.0</span>
     </div>
   </footer>

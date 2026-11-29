@@ -39,7 +39,10 @@ def one_of(words: Iterable[str]) -> str:
 
 NOT_AFTER_HANGUL = "(?<![가-힣])"
 NOT_AFTER_DIGIT = r"(?<!\d)"
+PARTICLES = "은는이가을를에의도"
+WORD_END = f"(?=[{PARTICLES}]?(?![가-힣]))"
 PERIOD = f"{NOT_AFTER_HANGUL}(?:{one_of(PERIOD_OFFSETS)})"
+UNMODELLED_QUALIFIER = re.compile(rf"\s*(?:부터|까지|[~∼〜]|(?:이후|이전|이내|후|뒤|전){WORD_END})")
 DATE_EXPRESSION = re.compile(
     "|".join(
         (
@@ -48,14 +51,15 @@ DATE_EXPRESSION = re.compile(
             rf"{NOT_AFTER_DIGIT}(?P<full_year>\d{{4}})년\s*"
             rf"(?P<full_month>\d{{1,2}})월\s*(?P<full_day>\d{{1,2}})일",
             r"(?<![\d년])(?<!년\s)(?P<named_month>\d{1,2})월\s*(?P<named_day>\d{1,2})일",
-            r"(?<![\d/.-])(?P<slash_month>\d{1,2})/(?P<slash_day>\d{1,2})(?![\d/])",
+            r"^\s*(?P<slash_month>\d{1,2})/(?P<slash_day>\d{1,2})"
+            rf"(?=\s*(?:\([{WEEKDAYS}]\))?[{PARTICLES}]?\s*$)",
             rf"{NOT_AFTER_DIGIT}(?P<count>\d+)\s*(?P<unit>{one_of((*DAYS_PER_UNIT, *MONTH_UNITS))})"
-            rf"\s*(?P<direction>{one_of(DIRECTIONS)})",
+            rf"\s*(?P<direction>{one_of(DIRECTIONS)}){WORD_END}",
             rf"(?P<week>{PERIOD})\s*주\s*(?P<week_day>[{WEEKDAYS}])요일",
             rf"(?P<unanchored_weekday>[{WEEKDAYS}]요일)",
             rf"(?P<month>{PERIOD})\s*달\s*(?:(?P<month_day>\d{{1,2}})일|(?P<month_end>월?말일?))",
             r"(?P<this_month_end>(?<![가-힣\d])월말)",
-            rf"{NOT_AFTER_HANGUL}(?P<day_word>{one_of(DAY_OFFSETS)})",
+            rf"{NOT_AFTER_HANGUL}(?P<day_word>{one_of(DAY_OFFSETS)}){WORD_END}",
         )
     )
 )
@@ -122,7 +126,7 @@ def date_of(part: Mapping[str, Any], today: date) -> date | None:
 
 def resolve_by_rules(expression: str, today: date) -> date | None:
     found = list(DATE_EXPRESSION.finditer(expression))
-    if len(found) != 1:
+    if len(found) != 1 or UNMODELLED_QUALIFIER.match(expression, found[0].end()):
         return None
     try:
         return date_of(found[0].groupdict(), today)

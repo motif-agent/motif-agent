@@ -1,4 +1,5 @@
 import json
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -14,6 +15,12 @@ from motif.agent.sdk import (
 )
 
 GROUNDED_FIELD = "grounded"
+MINIMUM_QUOTE_WORD_CHARACTERS = 6
+WORD_CHARACTER = re.compile(r"\w")
+
+
+def is_substantial(quote: str) -> bool:
+    return len(WORD_CHARACTER.findall(quote)) >= MINIMUM_QUOTE_WORD_CHARACTERS
 
 
 class CitationVerifier:
@@ -54,11 +61,12 @@ class CitationVerifier:
             cited = citation if isinstance(citation, dict) else {}
             evidence_id = str(cited.get("evidence_id"))
             quote = cited.get("quote")
+            quote = quote.strip() if isinstance(quote, str) else ""
             if evidence_id not in self._documents:
                 found.append(Diagnostic("evidence_not_found", target, f"evidence {evidence_id}"))
-            elif (
-                not isinstance(quote, str) or not quote or quote not in self._documents[evidence_id]
-            ):
+            elif not is_substantial(quote):
+                found.append(Diagnostic("quote_too_short", target, f"evidence {evidence_id}"))
+            elif quote not in self._documents[evidence_id]:
                 found.append(Diagnostic("quote_mismatch", target, f"evidence {evidence_id}"))
         return found
 

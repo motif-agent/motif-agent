@@ -13,6 +13,27 @@ def part_of(value: Any, field: str | None) -> Any:
     return value
 
 
+def has_part(value: Any, field: str) -> bool:
+    for key in field.split(".") if field else ():
+        if not isinstance(value, dict) or key not in value:
+            return False
+        value = value[key]
+    return True
+
+
+def missing_fields(value: Any, fields: Iterable[str] | None) -> list[str]:
+    return [field for field in fields or () if not has_part(value, field)]
+
+
+def float_of(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    try:
+        return float(value)
+    except OverflowError:
+        return None
+
+
 def is_empty(value: object) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
@@ -20,9 +41,13 @@ def is_empty(value: object) -> bool:
 def string_values(value: Any, path: str) -> Iterator[tuple[str, str]]:
     if isinstance(value, str):
         yield path, value
+    elif isinstance(value, int | float) and not isinstance(value, bool):
+        yield path, str(value)
     elif isinstance(value, dict):
         for key, item in value.items():
-            yield from string_values(item, f"{path}.{key}" if path else key)
+            located = f"{path}.{key}" if path else key
+            yield located, key
+            yield from string_values(item, located)
     elif isinstance(value, list):
         for index, item in enumerate(value):
             yield from string_values(item, f"{path}[{index}]")

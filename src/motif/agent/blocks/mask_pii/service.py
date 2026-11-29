@@ -16,7 +16,7 @@ DEFAULT_PATTERNS: Patterns = MappingProxyType(
         "resident_number": (
             r"(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[-\s]?[1-8]\d{6}(?!\d)",
         ),
-        "email": (r"[A-Za-z0-9._%+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}",),
+        "email": (r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}",),
         "card_number": (r"(?<!\d)\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}(?!\d)",),
     }
 )

@@ -2,7 +2,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
-from motif.agent.blocks.common import object_response
+from motif.agent.blocks.common import float_of, object_response
 from motif.agent.blocks.repository.provider import JsonProvider
 from motif.agent.sdk import Context, OperationKind, SdkError
 
@@ -55,7 +55,7 @@ def document_from(entry: Any) -> Document:
         raise SearchResponseInvalid("blocks/repository/search.py: id: must be a non-empty string")
     if not isinstance(text, str):
         raise SearchResponseInvalid("blocks/repository/search.py: text: must be a string")
-    if score is not None and (isinstance(score, bool) or not isinstance(score, int | float)):
+    if score is not None and float_of(score) is None:
         raise SearchResponseInvalid("blocks/repository/search.py: score: must be a number")
     if not isinstance(metadata, dict):
         raise SearchResponseInvalid("blocks/repository/search.py: metadata: must be a JSON object")

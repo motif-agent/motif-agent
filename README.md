@@ -1,23 +1,171 @@
-# motif-agent
+<p align="right"><b>English</b> · <a href="https://github.com/motif-agent/motif-agent/blob/main/README.ko.md">한국어</a></p>
 
-**English** | [한국어](https://github.com/motif-agent/motif-agent/blob/main/README.ko.md)
+<div align="center">
 
-A contract-based execution runtime that mediates the model and tool calls of agents written in plain Python, and releases only results that pass the checks their policy requires.
+<img src=".github/assets/banner.svg" alt="motif agent: Mediate every call. Release what passes. A contract-based runtime for plain Python agents." width="100%">
 
-- Import name: `motif.agent`
-- Command: `motif-agent`
-- Requirements: Python 3.12 or later, Linux or macOS
-- Required dependency: [motif-viewer](https://pypi.org/project/motif-viewer/)
+<br>
+<br>
 
-## Installation
+<p>
+A contract-based runtime that mediates the model and tool calls of agents written in plain Python,<br>
+and releases only results that pass the checks their policy requires.
+</p>
+
+<p>
+<a href="https://github.com/motif-agent/motif-agent/actions/workflows/ci.yml"><img src="https://github.com/motif-agent/motif-agent/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+<a href="https://pypi.org/project/motif-agent/"><img src="https://img.shields.io/pypi/v/motif-agent?style=flat-square&label=pypi&labelColor=0A0C10&color=3DDC97" alt="PyPI version"></a>
+<a href="https://pypi.org/project/motif-agent/"><img src="https://img.shields.io/pypi/pyversions/motif-agent?style=flat-square&label=python&labelColor=0A0C10&color=3DDC97" alt="Python versions"></a>
+<a href="#requirements"><img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS-3DDC97?style=flat-square&labelColor=0A0C10" alt="Platform: Linux | macOS"></a>
+<a href="#requirements"><img src="https://img.shields.io/badge/dependencies-motif--viewer-3DDC97?style=flat-square&labelColor=0A0C10" alt="One required dependency: motif-viewer"></a>
+<a href="https://github.com/motif-agent/motif-agent/blob/main/pyproject.toml"><img src="https://img.shields.io/badge/typing-mypy%20strict-3DDC97?style=flat-square&labelColor=0A0C10" alt="Typed, checked with mypy strict"></a>
+<a href="https://github.com/motif-agent/motif-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-3DDC97?style=flat-square&labelColor=0A0C10" alt="License: Apache-2.0"></a>
+</p>
+
+<p>
+<a href="#quick-start"><b>Quick Start</b></a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="#preview"><b>Demo</b></a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="#usage"><b>Usage</b></a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="https://motif-agent.github.io/motif-doc"><b>Documentation</b></a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="https://github.com/motif-agent/examples"><b>Examples</b></a>
+</p>
+
+</div>
+
+<br>
+
+## Preview
+
+<div align="center">
+<img src=".github/assets/demo.gif" alt="A terminal runs a small support agent twice with motif-agent run: the first answer cites a source and is released, the second has no source and is blocked with the diagnostic sources_missing. motif-agent trace then rebuilds the blocked run from the audit log, and the motif viewer shows both runs laid over the agent's structure." width="100%">
+<br>
+<sub>Real output from the <a href="#try-an-agent-from-the-command-line">support agent below</a>. The terminal frames are rendered from captured stdout, the viewer frames are screenshots of <code>motif-viewer page</code>. CLI and viewer messages are currently in Korean.</sub>
+</div>
+
+<br>
+
+## Why motif agent
+
+An agent is a loop that calls models and tools and then hands something back. The model decides what to call. Whatever it returns goes straight to the user, the database or the next system. Instructions in a prompt can be ignored, and a log tells you what went wrong only after it went out.
+
+motif agent puts a contract between the agent and the outside world:
+
+- **Every managed call passes a kernel.** `ctx.invoke` and `ctx.call` go through a mediation kernel that checks the route, the policy and the permit before the adapter runs. A route nobody registered is denied, not attempted.
+- **Nothing leaves without the checks its policy requires.** `ctx.release` looks at the value actually being released. If a required verification is missing, it is run then. If the value changed after it was verified, it is verified again. A failed or unknown verdict blocks it.
+- **Tool side effects are journaled.** `ctx.call` records each effect before it is dispatched, so an outcome that was never confirmed is reported as unknown instead of silently retried.
+- **Every decision leaves an audit event.** Runs, operations, verifications and release decisions are written as events with reason codes, without prompts, payloads or model output.
+- **Your agent stays a plain `async` function.** There is no agent class to inherit. Decorators are optional, and the same controls apply to code that uses `Context` directly.
+
+<br>
+
+## Features
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Default-deny mediation kernel**<br>
+<sub>Model, lookup and tool calls are routed by `(kind, resource, action)`. Each call gets a single-use permit bound to that operation. Unregistered routes fail with `unregistered_operation`.</sub>
+
+</td>
+<td width="50%" valign="top">
+
+**Release gate with receipts**<br>
+<sub>Verifiers issue a receipt per dimension: `pass`, `fail`, `unknown` or `not_applicable`. `ctx.release` decides `release`, `block`, `revise`, `abstain` or `human_review` from those receipts and the current policy.</sub>
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Plain Python, optional decorators**<br>
+<sub>`@agent(requires=[...])`, `@block`, `@register` and `@verifier` are thin wrappers. `@agent` and `@block` can also declare `calls=[...]`, the routes a node may use.</sub>
+
+</td>
+<td valign="top">
+
+**Effect journal for tools**<br>
+<sub>`ctx.call` journals intent, authorization, dispatch and outcome. Unconfirmed results raise `ToolOutcomeUnconfirmed`. File and Postgres journals keep state across restarts.</sub>
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Audit trail with data minimisation**<br>
+<sub>JSON Lines and SQLite audit sinks, a local-first outbox, and an OpenTelemetry bridge. Events carry reason codes and IDs, not prompts or payloads.</sub>
+
+</td>
+<td valign="top">
+
+**Secure by default, development on request**<br>
+<sub>`SecurityConfig()` is SECURE and refuses to start without what it needs. `Runtime.development(...)` relaxes that for local work, and `security_report()` says exactly what is active, not declared or disabled.</sub>
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**22 standard blocks**<br>
+<sub>`classify`, `extract`, `retrieve`, `rerank`, `text_to_sql`, `query_sql`, `guardrail`, `mask_pii`, `structured_output` and more, with paired verifiers and provider contracts for models, search, master data and SQL.</sub>
+
+</td>
+<td valign="top">
+
+**Bring the stack you already use**<br>
+<sub>`motif.agent.bridge` mediates provider SDKs at the HTTP, function and process boundary, including Claude Agent SDK tools. Extensions cover LangChain and LangGraph, MCP servers and an OpenAI-compatible provider.</sub>
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Developer tools**<br>
+<sub>`motif-agent run` tries an agent once in the development posture, `trace` rebuilds a run from the audit log, and `manifest` writes the structure for the motif viewer. `--replay` reruns from recordings.</sub>
+
+</td>
+<td valign="top">
+
+**Static check before running**<br>
+<sub>`motif.agent.ext.analyzer` reads an agent's calls and reports unregistered routes, missing releases and unawaited calls, and states the assumptions it made.</sub>
+
+</td>
+</tr>
+</table>
+
+<br>
+
+## Quick start
+
+### Requirements
+
+Python 3.12 or later on Linux or macOS. The only required dependency is [motif-viewer](https://pypi.org/project/motif-viewer/).
+
+### Install
 
 ```bash
 pip install motif-agent
 ```
 
-Optional features are installed as extras, for example `pip install 'motif-agent[sql,otel]'`. The packages each extra installs and where they are used are listed in the [installation section of the developer docs](https://motif-agent.github.io/motif-doc).
+Optional features are installed as extras, for example:
 
-## Quick start
+```bash
+pip install 'motif-agent[sql,otel]'
+```
+
+The [extras table](#extras) lists what each one installs. To work on motif-agent itself, install from source instead; see [Contributing](#contributing).
+
+Check the install:
+
+```bash
+python -c "import motif.agent.sdk, motif.viewer; print('ok')"
+```
+
+### First run
 
 The code below runs as-is in an environment with only this package installed, and prints `release`.
 
@@ -49,14 +197,487 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-`Runtime.development(...)` is a development configuration and does not provide production-grade protection. See the developer docs for the production configuration (SECURE).
+```text
+release
+```
 
-## Documentation
+The model call went through the kernel on the route `(model_call, chat-model, MODEL_ACTION)`, and the answer went through the release gate. This policy requires no verification, so the gate releases it.
+
+> [!IMPORTANT]
+> `Runtime.development(...)` is a development configuration and does not provide production-grade protection. See the [developer docs](https://motif-agent.github.io/motif-doc) for the production configuration (SECURE).
+
+<br>
+
+## Usage
+
+### Try an agent from the command line
+
+A small support agent: it searches two policy snippets with a registered tool, drafts an answer with a model, and its policy requires the dimension `answer.sources_cited` before anything is released. The model here is a local function so the example runs offline.
+
+```python
+@verifier(CITED, verifier_id="sources-cited")
+def sources_cited(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
+    if json.loads(subject.content).get("sources"):
+        return VerificationResult(Verdict.PASS)
+    return VerificationResult(Verdict.FAIL, (Diagnostic("sources_missing"),))
+
+
+@agent(requires=[CITED])
+async def support_agent(ctx: Context, question: str) -> ReleaseResult:
+    passages = await retrieve(ctx, question)
+    return await ctx.release(await draft(ctx, question, passages))
+```
+
+<details>
+<summary>Full <code>support_app.py</code></summary>
+
+<br>
+
+```python
+import json
+from collections.abc import Sequence
+
+from motif.agent.devtools import AgentApp
+from motif.agent.ext.audit_jsonl import JsonlAuditSink
+from motif.agent.sdk import (
+    AssuranceRegistry,
+    Context,
+    Diagnostic,
+    Operation,
+    OperationKind,
+    PolicyLayer,
+    ReleaseResult,
+    Runtime,
+    SecurityConfig,
+    Snapshot,
+    Verdict,
+    VerificationResult,
+    agent,
+    block,
+    register,
+    verifier,
+)
+
+CITED = "answer.sources_cited"
+ANSWER_ROUTE = (OperationKind.MODEL_CALL, "answer-model", "complete")
+POLICIES = {
+    "refund.md#2": "Unused items can be refunded within 14 days.",
+    "shipping.md#1": "Shipping starts within 2 business days.",
+}
+
+
+@register("documents", "search")
+async def search_documents(query: str) -> list[dict[str, str]]:
+    words = [word.strip("?.,!") for word in query.lower().split() if len(word) > 3]
+    return [
+        {"doc": doc, "text": text}
+        for doc, text in POLICIES.items()
+        if any(word in text.lower() for word in words)
+    ]
+
+
+@block(role="retrieve")
+async def retrieve(ctx: Context, question: str) -> list[dict[str, str]]:
+    return await search_documents(ctx, f"{ctx.run_id}:search", question)
+
+
+@block(role="generate")
+async def draft(ctx: Context, question: str, passages: list[dict[str, str]]) -> dict[str, object]:
+    reply = await ctx.invoke(
+        OperationKind.MODEL_CALL,
+        "answer-model",
+        "complete",
+        {"question": question, "passages": passages},
+    )
+    return {"answer": reply["text"], "sources": [p["doc"] for p in passages]}
+
+
+@verifier(CITED, verifier_id="sources-cited")
+def sources_cited(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
+    if json.loads(subject.content).get("sources"):
+        return VerificationResult(Verdict.PASS)
+    return VerificationResult(Verdict.FAIL, (Diagnostic("sources_missing"),))
+
+
+@agent(requires=[CITED])
+async def support_agent(ctx: Context, question: str) -> ReleaseResult:
+    passages = await retrieve(ctx, question)
+    return await ctx.release(await draft(ctx, question, passages))
+
+
+async def answer_model(content: bytes, operation: Operation) -> bytes:
+    request = json.loads(content)
+    passages = request["passages"]
+    text = passages[0]["text"] if passages else "I think so."
+    return json.dumps({"text": text}).encode()
+
+
+def app() -> AgentApp:
+    registry = AssuranceRegistry()
+    registry.register(CITED, owner="support")
+    runtime = Runtime.local(
+        registry=registry,
+        verifiers=[sources_cited],
+        policy_layers=[PolicyLayer("support")],
+        adapters={ANSWER_ROUTE: answer_model},
+        registered=[search_documents],
+        agents=[support_agent],
+        security=SecurityConfig.development(),
+        audit=JsonlAuditSink("audit.jsonl"),
+    )
+    return AgentApp(runtime=runtime, agents=[support_agent], audit_path="audit.jsonl")
+```
+
+</details>
+
+Run it twice from the directory that holds `support_app.py`:
+
+```bash
+motif-agent run --app support_app:app --agent support_agent --input '{"question": "Can I get a refund?"}' --run-id run-1
+```
+
+```text
+decision: release
+reason: ok
+content: {"answer":"Unused items can be refunded within 14 days.","sources":["refund.md#2"]}
+run_id: run-1
+실행 기록 보기: motif-agent trace --audit audit.jsonl --run run-1
+```
+
+```bash
+motif-agent run --app support_app:app --agent support_agent --input '{"question": "Do you sell gift cards?"}' --run-id run-2
+```
+
+```text
+decision: block
+reason: failed:answer.sources_cited
+diagnostic: sources_missing
+run_id: run-2
+실행 기록 보기: motif-agent trace --audit audit.jsonl --run run-2
+```
+
+The second question finds no source, the verifier fails, and the gate blocks the answer. The last line suggests the `trace` command for the run. `run` works only when the runtime posture is development.
+
+### Rebuild a run from the audit log
+
+```bash
+motif-agent trace --audit audit.jsonl --run run-2 --format mermaid
+```
+
+```text
+flowchart TD
+  run_root["run: run-2<br/>run.started, release.decided:block, run.completed:block"]
+  op0["c46a069d334f4f7aa8ead442c4d03185<br/>support_app.retrieve<br/>block.started, block.completed"]
+  op1["588373dc9c084afcbf8a1661eac421bd<br/>support_app.search_documents<br/>effect.transitioned:intent_recorded, effect.transitioned:authorized, effect.transitioned:dispatched, operation.authorized, effect.transitioned:confirmed, operation.completed"]
+  op2["53280b5798e04171a511ff0efac7cb2c<br/>support_app.draft<br/>block.started, block.completed"]
+  op3["50ebd67f39bc4009a929f98f26b9e41d<br/>support_app.draft<br/>operation.authorized, operation.completed"]
+  op4["f54ae9df4af14c72952bf9c3054fe56d<br/>support_app.support_agent<br/>verification.completed:fail"]
+  run_root --> op0
+  run_root --> op2
+  run_root --> op4
+  op0 --> op1
+  op2 --> op3
+  classDef unknown stroke-dasharray: 4 4
+```
+
+Operations are grouped by `operation_id` and `parent_operation_id`. Without `--format mermaid` the same tree is printed as JSON.
+
+### See the structure and the run in the viewer
+
+```bash
+motif-agent manifest --app support_app:app -o manifest.json
+motif-viewer page -o viewer --manifest manifest.json --audit audit.jsonl
+```
+
+```text
+매니페스트를 manifest.json에 썼습니다.
+뷰어를 viewer에 썼습니다.
+열 주소: index.html?manifest=manifest.json&audit=audit.jsonl
+로컬 서버: python -m http.server --bind 127.0.0.1 --directory viewer 8000
+브라우저: http://localhost:8000/index.html?manifest=manifest.json&audit=audit.jsonl
+```
+
+The first line confirms the manifest file. `motif-viewer` comes with motif-agent and prints the page address, a local server command and the browser URL. The page draws agents, blocks, tools, verifier slots and the release gate, and colours each node by what the selected run did.
+
+### Unregistered calls are denied
+
+```python
+import asyncio
+
+from motif.agent.core.kernel import MediationDenied
+from motif.agent.sdk import MODEL_ACTION, OperationKind, Runtime
+
+
+async def echo_model(request: dict) -> dict:
+    return {"text": request["message"]}
+
+
+runtime = Runtime.development(models={"chat-model": echo_model})
+
+
+async def main() -> None:
+    async with runtime.run("run-1") as ctx:
+        try:
+            await ctx.invoke(OperationKind.MODEL_CALL, "other-model", MODEL_ACTION, {"text": "hi"})
+        except MediationDenied as denied:
+            print("denied:", denied.reason)
+
+
+asyncio.run(main())
+```
+
+```text
+denied: unregistered_operation
+```
+
+### Ask the runtime what it actually protects
+
+```python
+from motif.agent.sdk import Runtime
+
+report = Runtime.development(models={}).security_report()
+print(report.posture, "weakened:", report.weakened)
+for state in report.protections:
+    if state.status == "disabled":
+        print(f"  {state.protection}: {state.detail}")
+```
+
+```text
+development weakened: True
+  policy_bundle: static policy layers are used without a policy bundle
+  risk_tiering: static policy layers are used without a policy bundle
+  execution_guard: static policy layers are used without a policy bundle
+  permission_policy: static policy layers are used without a policy bundle
+  delegation_control: static policy layers are used without a policy bundle
+```
+
+A SECURE runtime needs a signed policy bundle, a permission directory and an audit sink, and refuses to start without them. The [developer docs](https://motif-agent.github.io/motif-doc) describe what each feature requires.
+
+### Check an agent before it runs
+
+```python
+from motif.agent.ext.analyzer import check
+from motif.agent.ext.analyzer_facts import facts_of
+
+from support_app import app, support_agent
+
+report = check(facts_of(support_agent), app().runtime.analysis_configuration())
+for finding in report.findings:
+    print(finding.status, finding.code)
+```
+
+```text
+proven route_registered
+proven route_registered
+proven release_present
+deferred required_dimension_deferred
+```
+
+`proven` means the call is present in the code. `deferred` means the release gate will enforce it at runtime. The static result never replaces runtime enforcement.
+
+<br>
+
+## Architecture
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg">
+  <img src=".github/assets/architecture.svg" alt="Architecture: a plain async agent calls ctx.invoke, ctx.call, ctx.verify and ctx.release. Calls pass the mediation kernel (route registry, policy layers or a signed bundle, permits and approvals, effect journal). Verifiers issue receipts with pass, fail, unknown or not_applicable. The release gate returns release, block, revise, abstain or human_review. Every step is written to the audit log. Below are the packages core, sdk, blocks, bridge, ext and devtools, and the one required dependency motif.viewer." width="100%">
+</picture>
+
+| Package | Responsibility |
+|---|---|
+| `motif.agent.core` | Mediation kernel and permits, policy layers and bundles, permissions and delegation, approval ledger, receipt verification and the release gate, effect journal contract, information labels. |
+| `motif.agent.sdk` | Public API: `Runtime`, `Context`, `SecurityConfig` and `SecurityReport`, the `agent` / `block` / `register` / `verifier` decorators, audit contracts, backends and `VerifiedStream`. |
+| `motif.agent.blocks` | 22 standard blocks, one folder each, with paired verifiers and provider contracts in `repository`. |
+| `motif.agent.bridge` | Seams that put provider SDKs and external processes behind the kernel: HTTP transport, model proxy, Claude Agent SDK tools, request rule sets. |
+| `motif.agent.ext` | Extensions: Ed25519 signing, durable logs and journals, JSONL / SQLite / outbox audit sinks, Postgres effect journal, MCP, LangChain, OpenTelemetry, human review, record and replay, the static analyzer, the OpenAI-compatible provider. |
+| `motif.agent.devtools` | `AgentApp`, the manifest builder, slot compatibility checks, the `trace` reader and the `motif-agent` CLI. It takes no part in enforcement. |
+| `motif.viewer` | Separate package ([motif-viewer](https://github.com/motif-agent/motif-viewer)) that motif-agent depends on: manifest schema, call analysis and the viewer page. Dependencies point one way, `motif.agent` to `motif.viewer`. |
+
+<br>
+
+## Comparison
+
+How motif agent relates to other ways of keeping an agent in bounds. These are approaches, not specific products, and they can be combined.
+
+| | Rules in the prompt | Filter on the final output | Tracing and observability | **motif agent** |
+|---|:---:|:---:|:---:|:---:|
+| Calls are checked before they run | No, the model decides | No | No, they are recorded | **Yes, in the kernel** |
+| A call nobody registered | Up to the model | Not seen | Recorded | **Denied** |
+| Output held until required checks pass | No | For what the filter checks | No | **Yes, per policy dimension** |
+| Tool side effects tracked | No | No | As spans | **In an effect journal** |
+| Record of why something was blocked | No | Depends on the filter | Usually not the decision | **Audit events with reason codes** |
+| What changes in agent code | The prompt | A wrapper around the output | Instrumentation | **Calls go through `ctx`** |
+
+motif agent enforces at runtime. It does not judge answer quality on its own: what a verifier checks is up to you, and the bundled standard blocks bring verifiers for their own outputs.
+
+<br>
+
+## Roadmap
+
+**In the current version (0.1.0)**
+
+- [x] Mediation kernel with route registry, policy layers, signed policy bundles, permits and approvals
+- [x] Verifiers, receipts and the release gate with `release`, `block`, `revise`, `abstain` and `human_review`
+- [x] Effect journal for tool calls (memory, file, Postgres)
+- [x] Audit events with JSONL, SQLite and outbox sinks, and an OpenTelemetry bridge
+- [x] 22 standard blocks with paired verifiers
+- [x] Bridges for provider SDKs, LangChain and LangGraph, MCP
+- [x] `motif-agent manifest`, `trace` and `run`, and the static analyzer
+- [x] CI on Python 3.12 and 3.13, and a tag-triggered publish workflow
+
+There is no published plan beyond 0.1.0. The developer docs list what is [not supported and the known limits](https://motif-agent.github.io/motif-doc), for example distributed or multi-host execution and tamper-proof audit storage. Requests go to [Issues](https://github.com/motif-agent/motif-agent/issues).
+
+<br>
+
+## Contributing
+
+Contributions are welcome. The project uses [uv](https://docs.astral.sh/uv/) and runs on Linux or macOS.
+
+```bash
+git clone https://github.com/motif-agent/motif-agent.git
+cd motif-agent
+uv sync --frozen
+make quality
+```
+
+To use a checkout from another environment, install it by path, for example `pip install ./motif-agent` or `pip install './motif-agent[sql,otel]'`.
+
+`make quality` runs ruff (lint and format check), mypy in strict mode, and pytest. CI runs the same target on Python 3.12 and 3.13 for every pull request and every push to `main`.
+
+Please keep these project rules in mind:
+
+- **One required dependency.** `[project] dependencies` is `motif-viewer` only, pinned by `tests/test_packaging.py`. Everything else is an extra.
+- **One-way dependency.** `motif.agent` may import `motif.viewer`, never the reverse.
+- **Shared namespace.** `motif` is a PEP 420 namespace package, so there is no `src/motif/__init__.py`.
+- **One quick start.** `tests/test_quick_start.py` runs the quick start in `README.md` and `README.ko.md`, expects `release`, and checks that both are identical.
+- **Error messages** use the form `<module path>: <subject>: <reason>`, with the path relative to `motif/agent` (for example `devtools/cli.py: run: ...`).
+
+Where to start for each kind of change, and how to add a standard block, is in the developer docs under "저장소에서 개발하기" (developing in this repository).
+
+<br>
+
+## Reference
+
+<details>
+<summary><b>Package facts</b></summary>
+
+<br>
+
+- Import name: `motif.agent`
+- Command: `motif-agent` (also `python -m motif.agent.devtools`)
+- Requirements: Python 3.12 or later, Linux or macOS. `motif.agent.ext.fileio` uses POSIX-only modules.
+- Required dependency: [motif-viewer](https://pypi.org/project/motif-viewer/) (`motif-viewer>=0.1,<0.2`)
+- Types: ships `py.typed`
+
+</details>
+
+<a id="extras"></a>
+<details>
+<summary><b>Extras</b></summary>
+
+<br>
+
+Optional features are installed as extras, for example `motif-agent[sql,otel]`. Combine several with commas.
+
+| Extra | Installs | Used by |
+|---|---|---|
+| `asymmetric` | `cryptography` | Ed25519 signing, `motif.agent.ext.asymmetric` |
+| `otel` | `opentelemetry-api` | OpenTelemetry bridge, `motif.agent.ext.otel` |
+| `otel-file` | `opentelemetry-api`, `opentelemetry-sdk` | Span file output, `span_file_provider` |
+| `postgres` | `psycopg[binary]` | Shared effect journal, `motif.agent.ext.effects_postgres` |
+| `mcp` | `mcp`, `jsonschema` | External MCP server tools, `motif.agent.ext.mcp` |
+| `langchain` | `langchain-core` | LangChain extension, `motif.agent.ext.langchain` |
+| `sql` | `sqlglot` (`>=30,<31`) | SQL blocks `text_to_sql` and `query_sql` |
+| `openai` | `openai` | OpenAI-compatible provider, `motif.agent.ext.providers.openai` |
+| `openai-agents` | `openai-agents` | OpenAI Agents SDK through the SDK seams |
+| `claude-agent-sdk` | `claude-agent-sdk` | Claude Agent SDK through the SDK seams |
+| `anthropic`, `gemini`, `mistral`, `cohere`, `bedrock`, `ollama` | Each provider's SDK | Provider reference code in the examples repository |
+| `pymupdf`, `docling` | `pymupdf`, `docling` | Document parsing block `parse_document` |
+
+The packages each extra installs and where they are used are listed in the installation section of the [developer docs](https://motif-agent.github.io/motif-doc).
+
+</details>
+
+<details>
+<summary><b>CLI</b></summary>
+
+<br>
+
+```text
+motif-agent manifest --app module:function [-o manifest.json]
+motif-agent trace --audit audit.jsonl --run RUN_ID [--format json|mermaid]
+motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR]
+```
+
+- `--app` names a function that returns an `AgentApp`. The module is also looked up in the current working directory.
+- Exit codes: `0` success, `2` usage error, `1` failure. Failures are written to stderr as `file: subject: reason`.
+- `run` refuses a runtime whose posture is not development. It prints the decision, reason, content and diagnostic codes of a `ReleaseResult`, or the JSON value an agent returns, followed by the `run_id`.
+- `run --replay DIR` replaces every registered adapter with recordings from a `FileRecordVault` directory. A call with no recording fails instead of reaching a real model or tool.
+- `trace` groups the audit events of one run by `operation_id`, and warns on stderr about unreadable lines.
+- The viewer page is built by `motif-viewer page`, from the [motif-viewer](https://github.com/motif-agent/motif-viewer) package.
+
+</details>
+
+<details>
+<summary><b>Development and SECURE configurations</b></summary>
+
+<br>
+
+- `SecurityConfig()` is SECURE by default. It generates no keys or stores, and anything a feature needs but does not get is refused at configuration time with `SecurityConfigurationError`.
+- `Runtime.development(models={name: function})` fills development defaults (`SecurityConfig.development()`, policy layer `development`) and calls `Runtime.local`. Model functions are registered on `(OperationKind.MODEL_CALL, name, MODEL_ACTION)`.
+- `runtime.security_report()` reports every protection as `ACTIVE`, `NOT_DECLARED` or `DISABLED`. Any `DISABLED` entry makes `weakened` true.
+- Runs are opened only with `async with runtime.run(external_id) as ctx:`. Using a `ctx` after its block has ended raises `RunNotActive`.
+
+</details>
+
+<details>
+<summary><b>Tests and releases</b></summary>
+
+<br>
+
+- `tests/` in this repository holds the quick start and packaging tests. The developer docs describe the wider test suite the runtime was built with.
+- `.github/workflows/ci.yml` runs `uv sync --frozen` and `make quality` on Python 3.12 and 3.13 for every pull request and every push to `main`.
+- `.github/workflows/publish.yml` runs on `v*` tags: `make quality`, `uv build`, then uploads to TestPyPI and PyPI with Trusted Publishing.
+- The sdist contains `src/motif`, `tests`, `README.md`, `README.ko.md`, `LICENSE` and `pyproject.toml`. The wheel contains `motif/agent`.
+
+</details>
+
+<details>
+<summary><b>Documentation</b></summary>
+
+<br>
 
 - [Developer docs (motif-doc)](https://motif-agent.github.io/motif-doc): usage, security configuration, standard blocks, SDK integrations, build and deployment
 - [Examples](https://github.com/motif-agent/examples): example agents, deployment and quick-start configurations
 - [Structure viewer (motif-viewer)](https://github.com/motif-agent/motif-viewer)
 
+</details>
+
+<br>
+
 ## License
 
-Apache-2.0
+[Apache License 2.0](https://github.com/motif-agent/motif-agent/blob/main/LICENSE)
+
+<br>
+
+<div align="center">
+
+<img src=".github/assets/logo.svg" alt="motif agent logo" width="56">
+
+<p><b>Mediate every call. Release what passes.</b></p>
+
+<p><sub>If motif agent helps you keep an agent in bounds, a star helps other developers find it.</sub></p>
+
+<p>
+<a href="https://github.com/motif-agent/motif-agent"><b>Star on GitHub</b></a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="https://motif-agent.github.io/motif-doc">Documentation</a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="https://github.com/motif-agent/examples">Examples</a>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<a href="https://github.com/motif-agent/motif-viewer">motif-viewer</a>
+</p>
+
+</div>

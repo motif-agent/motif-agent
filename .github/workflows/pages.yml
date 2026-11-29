@@ -7,6 +7,10 @@ on:
       - "guide/index.html"
       - ".github/workflows/pages.yml"
       - ".github/pages/**"
+      - ".github/assets/social-preview.png"
+      - ".github/assets/logo.svg"
+      - "guide/generator/sitemap.json"
+      - "guide/generator/start/demo.py"
   workflow_dispatch:
 
 permissions:
@@ -28,16 +32,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Prepare site
-        run: |
-          mkdir -p _site
-          # guide/index.html은 <head> 없는 조각이다. 아티팩트 뷰어와 같은 문서 골격으로 감싸고,
-          # 주소에 해시가 없으면 소개 화면 대신 목차·본문이 나뉜 문서 화면(#a0)으로 연다.
-          {
-            cat .github/pages/head.html
-            cat guide/index.html
-            printf '\n</body></html>\n'
-          } > _site/index.html
-          touch _site/.nojekyll
+        run: python3 .github/pages/build.py
 
       - uses: actions/configure-pages@v5
 

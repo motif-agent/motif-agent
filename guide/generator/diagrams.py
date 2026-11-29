@@ -41,36 +41,3 @@ def sequence_svg(lanes, messages, label):
                      f'<text x="{(x1 + x2) / 2:.1f}" y="{y - 5}" class="t-s">{E(text)}</text>')
     parts.append("</svg><figcaption>실선은 호출, 점선은 응답입니다. 회색 띠는 그 구간에서 일어나는 내부 처리입니다.</figcaption></figure>")
     return "".join(parts)
-
-
-def flow_svg(nodes, label, caption):
-    cx, top, gap, width, hw = 250, 20, 26, 780, 178
-    parts, y, prev_bottom = [], top, None
-    defs = '<defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>'
-    for node in nodes:
-        kind, text = node[0], node[1]
-        h = 56 if kind == "if" else 38
-        if prev_bottom is not None:
-            parts.append(f'<path d="M{cx} {prev_bottom} V{y - 2}" class="ar" marker-end="url(#fl)"/>')
-            if kind == "if":
-                pass
-        if kind == "if":
-            parts.append(f'<path d="M{cx} {y} L{cx + hw} {y + h / 2} L{cx} {y + h} L{cx - hw} {y + h / 2} Z" class="dia"/>'
-                         f'<text x="{cx}" y="{y + h / 2 + 4}" class="t-c">{E(text)}</text>')
-            no_text, no_label = node[2], node[3] if len(node) > 3 else "아니오"
-            parts.append(f'<path d="M{cx + hw} {y + h / 2} H{516}" class="ar" marker-end="url(#fl)"/>'
-                         f'<text x="{cx + hw + 8}" y="{y + h / 2 - 6}" class="t-s2">{E(no_label)}</text>'
-                         f'<rect x="520" y="{y + h / 2 - 17}" width="250" height="34" rx="6" class="stop"/>'
-                         f'<text x="645" y="{y + h / 2 + 4}" class="t-c">{E(no_text)}</text>'
-                         f'<text x="{cx + 6}" y="{y + h + 16}" class="t-s2">예</text>')
-            prev_bottom = y + h
-            y += h + gap + 6
-        else:
-            cls = "okb" if kind == "end" else "bx"
-            parts.append(f'<rect x="{cx - 170}" y="{y}" width="340" height="{h}" rx="{19 if kind in ("start", "end") else 6}" class="{cls}"/>'
-                         f'<text x="{cx}" y="{y + h / 2 + 4}" class="t-c">{E(text)}</text>')
-            prev_bottom = y + h
-            y += h + gap
-    height = y + 4
-    return (f'<figure class="diagram"><svg viewBox="0 0 {width} {height}" role="img" aria-label="{E(label)}">' + defs
-            + "".join(parts) + f"</svg><figcaption>{caption}</figcaption></figure>")

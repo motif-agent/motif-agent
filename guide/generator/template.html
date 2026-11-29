@@ -369,21 +369,6 @@ table.trace th { background: var(--raised); }
 .featured .snip { margin: 0; }
 .featured .snip pre.code { max-height: 330px; }
 .reqlist { list-style: none; padding: 0; margin: 4px 0 14px; display: grid; gap: 6px; font-size: 13.5px; }
-.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
-.pcard { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); min-width: 0; transition: border-color .15s, box-shadow .15s; }
-.pcard:hover { border-color: var(--primary); box-shadow: 0 2px 10px var(--elevation); }
-.pcard[hidden] { display: none; }
-.pcard header { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
-.pcard .pc-ic { width: 30px; height: 30px; color: var(--brand); background: var(--active); border: 0; }
-.pc-tt h3 { margin: 0; font-size: 14.5px; }
-.pc-tt code { font-size: 11.5px; background: none; padding: 0; color: var(--muted); }
-.pcard p { font-size: 13px; color: var(--ink); margin: 0; }
-.pcard dl { margin: 0; display: grid; gap: 3px; font-size: 12.5px; border-top: 1px solid var(--line-weak); padding-top: 8px; }
-.pcard dl div { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; }
-.pcard dt { color: var(--muted); }
-.pcard dd { margin: 0; }
-.pc-cta { margin-top: auto; font-size: 13px; font-weight: 650; text-decoration: none; }
-.pc-cta:hover { text-decoration: underline; }
 .idx { border: 1px solid var(--line); border-radius: 8px; background: var(--white); overflow: hidden; }
 .idx-row { display: grid; grid-template-columns: 26px 112px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--line-weak); text-decoration: none; color: var(--ink); font-size: 13.5px; }
 .idx-row:first-child { border-top: 0; }
@@ -469,37 +454,6 @@ table.trace th { background: var(--raised); }
 .motion .dot.on { fill: var(--ok); }
 .motion .op { fill: var(--muted); }
 .motion .op.on { fill: var(--ink); }
-html.is-landing .sidebar, html.is-landing .bar, html.is-landing .site-foot, html.is-landing #tocfab, html.is-landing .scrim { display: none; }
-html.is-landing .shell { grid-template-columns: minmax(0, 1fr); }
-html.is-landing main { padding: 0; }
-.landing { min-height: 100dvh; display: flex; flex-direction: column; }
-.lhead { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px max(clamp(16px, 4vw, 48px), env(safe-area-inset-right, 0px)) 10px max(clamp(16px, 4vw, 48px), env(safe-area-inset-left, 0px)); padding-top: calc(10px + env(safe-area-inset-top, 0px)); background: var(--white); border-bottom: 1px solid var(--line); }
-.lhead .brand { border: 0; padding: 0; }
-.lnav { display: flex; align-items: center; gap: 4px; }
-.lnav a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px; border-radius: 6px; color: var(--ink); text-decoration: none; font-weight: 650; font-size: 14px; }
-.lnav a:hover { background: var(--hover); }
-.lhero, .lsec, .lfoot { width: 100%; max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-.lhero { display: grid; grid-template-columns: minmax(0, 760px); gap: 40px; align-items: center; padding-top: clamp(40px, 8vw, 88px); padding-bottom: 48px; }
-.lhero h1 { font-size: clamp(30px, 4.2vw, 46px); margin-top: 12px; }
-.lhero .lead { font-size: 16.5px; }
-.lhero .button .ico, .lnav .ico { width: 16px; height: 16px; }
-.lhero .button { gap: 6px; min-height: 40px; padding: 8px 16px; }
-.lsec { padding-top: 24px; padding-bottom: 24px; }
-.lsec h2 { margin: 0 0 14px; }
-.lsec .sec-h { margin: 0 0 14px; justify-content: space-between; }
-.lsec .sec-h a { font-weight: 650; text-decoration: none; font-size: 14px; }
-.points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.point { display: grid; gap: 6px; align-content: start; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); color: var(--ink); text-decoration: none; }
-.point:hover { border-color: var(--primary); }
-.point .pc-ic { color: var(--brand); background: var(--active); border: 0; width: 30px; height: 30px; }
-.point b { font-size: 15px; }
-.point span:last-child { font-size: 13.5px; color: var(--muted); }
-a.pcard { color: var(--ink); text-decoration: none; }
-.lfoot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-top: auto; padding-top: 18px; padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
-.lfoot nav { display: flex; gap: 14px; }
-.lfoot a { font-weight: 650; text-decoration: none; }
-@media (max-width: 900px) { .lhero { grid-template-columns: minmax(0, 1fr); gap: 28px; } .points { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 420px) { .lnav a { padding: 4px 8px; } }
 details.more { margin: 10px 0 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); }
 details.more > summary { cursor: pointer; padding: 10px 14px; font-weight: 650; font-size: 13.5px; color: var(--muted); list-style: none; display: flex; align-items: center; gap: 8px; }
 details.more > summary::-webkit-details-marker { display: none; }
@@ -532,9 +486,7 @@ button.copy.ibtn .ico { width: 15px; height: 15px; }
 .verify .v-h { color: var(--muted); }
 .verify .v-j b { color: var(--ink); }
 td.c { color: var(--ink); }
-.point .pc-ic, .pcard .pc-ic { color: var(--ink); background: var(--raised); border: 1px solid var(--line-weak); }
 .tag.t-info { background: var(--tag); color: var(--muted); }
-.pcard .tag.t-ok { background: var(--tag); color: var(--muted); }
 .g-app, .g-sdk, .g-ext, .g-out { fill: var(--raised); stroke: var(--line); }
 .g-core { fill: var(--active); stroke: var(--brand); }
 .bdg { stroke: var(--line); }
@@ -595,7 +547,7 @@ figure.shot figcaption { padding: 8px 14px; font-size: 13px; color: var(--muted)
 h2 { font-size: 19px; margin: 40px 0 12px; }
 h3 { font-size: 15px; margin: 22px 0 8px; }
 .doc > h2:first-of-type, .pagehead + h2, nav.toc + h2 { margin-top: 28px; }
-.snip, .tablewrap, .deflist, .kpanel, .partcard, .verify, figure.diagram, figure.shot, .mo-stage, .report, .mini-trace, .pg-canvas-wrap, .featured, .pcard, .point, details.more, .recap, .gbox .g, .idx, .issue .snip, .flow .node { border-radius: var(--radius); }
+.snip, .tablewrap, .deflist, .kpanel, .partcard, .verify, figure.diagram, figure.shot, .mo-stage, .report, .mini-trace, .pg-canvas-wrap, .featured, details.more, .recap, .gbox .g, .idx, .issue .snip, .flow .node { border-radius: var(--radius); }
 .codepanel { border-radius: var(--radius); }
 .tablewrap, .deflist, figure.diagram, figure.shot, .motion, .report, details.more, .snip, .verify, .partcard, .flow, .gbox { margin-top: 12px; margin-bottom: var(--block-gap); }
 .motion { margin-top: 12px; }
@@ -624,7 +576,7 @@ figure.diagram { padding: 14px; }
 figure.diagram figcaption, figure.shot figcaption { font-size: 12.5px; color: var(--muted); }
 .flow .node { border-color: var(--line); }
 .flow .node b { color: var(--ink); }
-.deflist, .tablewrap, .kpanel, .report, details.more, .idx, .pcard, .point { border-color: var(--line); }
+.deflist, .tablewrap, .kpanel, .report, details.more, .idx { border-color: var(--line); }
 th { font-size: 12px; }
 td, th { padding: 9px 12px; }
 .pagehead { margin-bottom: 8px; }
@@ -640,14 +592,13 @@ td, th { padding: 9px 12px; }
 @media (prefers-reduced-motion: reduce) { .sidebar, .pg-node, .pg-edge, .fab, .motion .node rect.box, .motion path.edge { transition: none; } }
 </style>
 
-<script>if (!location.hash || location.hash === "#home") document.documentElement.classList.add("is-landing");
-var LANG = "ko";
+<script>var LANG = "ko";
 try { LANG = localStorage.getItem("guide-lang") === "en" ? "en" : "ko"; } catch (e) {}
 document.documentElement.lang = LANG;</script>
 <a class="skip" href="#main">본문으로 이동</a>
 <div class="shell">
 <aside class="sidebar" id="sidebar" aria-label="가이드 메뉴">
-  <a class="brand" href="#home"><span><svg class="ico" viewBox="0 0 24 24" data-ico="spark"></svg></span>motif-agent</a>
+  <a class="brand" href="#getting-started"><span><svg class="ico" viewBox="0 0 24 24" data-ico="spark"></svg></span>motif-agent</a>
   <nav class="navigation" aria-label="가이드 목차"><ul>%%NAV%%</ul></nav>
 </aside>
 <div class="scrim" id="scrim"></div>
@@ -655,7 +606,7 @@ document.documentElement.lang = LANG;</script>
 <header class="bar">
   <div style="display:flex;align-items:center;gap:6px;min-width:0">
     <button class="iconbtn menu-button" id="menubtn" type="button" aria-label="메뉴 열기"><svg class="ico" viewBox="0 0 24 24" data-ico="menu"></svg></button>
-    <nav class="crumb" aria-label="현재 위치"><a href="#home" class="crumb-home">홈</a><svg class="ico" style="width:12px" viewBox="0 0 24 24" data-ico="chev"></svg><b id="crumb"></b></nav>
+    <nav class="crumb" aria-label="현재 위치"><a href="#getting-started" class="crumb-home">문서</a><svg class="ico" style="width:12px" viewBox="0 0 24 24" data-ico="chev"></svg><b id="crumb"></b></nav>
   </div>
   <div style="display:flex;align-items:center;gap:2px"><a class="iconbtn" href="https://github.com/motif-agent/motif-agent" target="_blank" rel="noopener" aria-label="GitHub 저장소"><svg class="ico" viewBox="0 0 24 24" data-ico="github"></svg></a>
   <button class="iconbtn" id="themebtn" type="button" aria-label="테마 전환"><svg class="ico" viewBox="0 0 24 24" data-ico="moon"></svg></button>
@@ -913,23 +864,33 @@ function buildToc(view) {
   }
 }
 
+var ALIASES = %%ALIASES%%;
+function resolveRoute() {
+  var parts = (location.hash || "#getting-started").slice(1).split("/"), page = parts[0], anchor = "";
+  try { anchor = decodeURIComponent(parts[1] || ""); } catch (e) {}
+  if (ALIASES[page]) { var alias = ALIASES[page].split("/"); page = alias[0]; anchor = anchor || alias[1] || ""; }
+  if (ORDER.indexOf(page) < 0) { page = "getting-started"; anchor = ""; }
+  return { page: page, anchor: anchor };
+}
+function revealRoute(view, target) {
+  var el = target.anchor && document.getElementById(view.id + "-" + target.anchor);
+  if (el) { var d = el.closest("details"); if (d) d.open = true; el.scrollIntoView(); } else window.scrollTo(0, 0);
+}
 function route() {
-  var h = (location.hash || "#home").slice(1);
-  if (ORDER.indexOf(h) < 0) h = "home";
+  var target = resolveRoute(), h = target.page;
   document.querySelectorAll(".view").forEach(function (v) { v.classList.toggle("on", v.id === "v-" + h); });
   var view = document.getElementById("v-" + h);
   var navKey = view.getAttribute("data-nav") || h;
   document.querySelectorAll(".nav-link").forEach(function (a) {
     if (a.getAttribute("data-v") === navKey) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  document.documentElement.classList.toggle("is-landing", h === "home");
   buildToc(view);
   openNavFor(navKey);
   document.getElementById("crumb").textContent = view.getAttribute("data-title");
   var firstStep = view.querySelector("ol.steps > li[data-file]");
   if (firstStep) focusStep(firstStep);
   setMenu(false);
-  window.scrollTo(0, 0);
+  revealRoute(view, target);
 }
 window.addEventListener("hashchange", route);
 document.querySelectorAll("#themebtn, .themetoggle").forEach(function (btn) { btn.addEventListener("click", function () {
@@ -1037,16 +998,6 @@ function openNavFor(navKey) {
   if (sec && !sec.classList.contains("open")) { sec.classList.add("open"); sec.querySelector("button").setAttribute("aria-expanded", "true"); }
 }
 
-(function () {
-  var chips = document.getElementById("sc-chips");
-  if (!chips) return;
-  chips.addEventListener("click", function (e) {
-    var c = e.target.closest(".chip"); if (!c) return;
-    chips.querySelectorAll(".chip").forEach(function (x) { x.classList.toggle("on", x === c); });
-    var k = c.getAttribute("data-kind");
-    document.querySelectorAll(".pcard").forEach(function (p) { p.hidden = k !== "all" && p.getAttribute("data-kind") !== k; });
-  });
-})();
 
 (function () {
   var dataEl = document.getElementById("pg-data");

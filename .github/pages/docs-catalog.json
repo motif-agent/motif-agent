@@ -1,0 +1,49 @@
+[
+  ["Getting Started", "시작하기", [
+    ["getting-started", "Install and run your first agent", "설치하고 첫 에이전트 실행하기", ".github/pages/getting-started.html"]
+  ]],
+  ["Core Concepts", "핵심 개념", [
+    ["c1", "How the runtime works", "런타임 작동 원리", "guide/generator/build.py"],
+    ["play", "Explore a mediated run", "중재 실행 살펴보기", "guide/generator/playground.py"]
+  ]],
+  ["Tutorials", "튜토리얼", [
+    ["a0", "Build a governed FastAPI agent", "FastAPI 에이전트 만들기", "guide/generator/tutorial_parts.py"],
+    ["a1", "Connect an agent to FastAPI", "FastAPI 엔드포인트에 연결하기", "guide/generator/tutorial_parts.py"],
+    ["a2", "Block unsafe answers", "위험한 답변 차단하기", "guide/generator/tutorial_parts.py"],
+    ["a3", "Explain a blocked release", "송출이 차단된 이유 확인하기", "guide/generator/tutorial_parts.py"],
+    ["a4", "Ground answers in policy documents", "규정 문서를 근거로 답하기", "guide/generator/tutorial_parts.py"],
+    ["a5", "Limit the scope of calls", "호출 범위 제한하기", "guide/generator/tutorial_parts.py"],
+    ["a6", "Mask personal information in input", "입력의 개인정보 가리기", "guide/generator/tutorial_parts.py"],
+    ["a7", "Test the release policy", "송출 정책 테스트하기", "guide/generator/tutorial_parts.py"],
+    ["a8", "Inspect a run’s audit trail", "실행 감사 기록 확인하기", "guide/generator/tutorial_parts.py"]
+  ]],
+  ["Architecture", "아키텍처", [
+    ["c0", "System architecture", "시스템 아키텍처", "guide/generator/extra_pages.py"],
+    ["c2", "Mediation kernel and Permit", "중재 커널과 Permit", "guide/generator/build.py"],
+    ["c3", "Effect Journal and recovery semantics", "Effect Journal과 복구 의미", "guide/generator/build.py"],
+    ["c4", "Verification and Receipt", "검증과 Receipt", "guide/generator/build.py"],
+    ["c5", "Release Gate decisions", "Release Gate의 송출 판정", "guide/generator/build.py"]
+  ]],
+  ["Production", "배포·운영", [
+    ["quickstart", "Run the secure Docker Compose demo", "Docker Compose로 보안 구성 실행하기", "guide/generator/quickstart_page.py"],
+    ["e2", "Persist effects and audit events in PostgreSQL", "PostgreSQL에 효과와 감사 이벤트 저장하기", "guide/generator/extra_pages.py"],
+    ["e3", "Export traces with OpenTelemetry", "OpenTelemetry로 트레이스 내보내기", "guide/generator/extra_pages.py"],
+    ["viewer", "Inspect structure and runs with the viewer", "뷰어로 구조와 실행 살펴보기", "guide/generator/tools_pages.py"],
+    ["eval", "Evaluate runs and detect regressions", "실행 평가와 회귀 확인하기", "guide/generator/tools_pages.py"],
+    ["ts", "Troubleshoot an execution", "실행 오류 해결하기", "guide/generator/build.py"]
+  ]],
+  ["Reference", "레퍼런스", [
+    ["d1", "Runtime API", "Runtime API", "guide/generator/build.py"],
+    ["d2", "Context API", "Context API", "guide/generator/build.py"],
+    ["d3", "Decorators", "데코레이터", "guide/generator/build.py"],
+    ["d4", "Result types", "결과 타입", "guide/generator/build.py"],
+    ["d5", "Reason codes", "사유 코드", "guide/generator/build.py"],
+    ["blocks", "Standard block catalog", "표준 블록 목록", "guide/generator/extra_pages.py"],
+    ["e1", "Extension interfaces", "확장 인터페이스", "guide/generator/extra_pages.py"]
+  ]],
+  ["Project", "프로젝트", [
+    ["https://github.com/motif-agent/motif-doc/commits/main/", "Commit history", "커밋 기록"],
+    ["https://github.com/motif-agent/motif-doc/issues", "Documentation issues", "문서 이슈"],
+    ["https://github.com/motif-agent/motif-doc/blob/main/LICENSE", "Documentation license", "문서 라이선스"]
+  ]]
+]

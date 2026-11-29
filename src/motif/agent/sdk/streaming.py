@@ -171,7 +171,7 @@ class VerifiedStream:
             return "release_without_content"
         if result.content != snapshot_of(text).content:
             return "released_content_mismatch"
-        return bytes(result.content)
+        return text.encode("utf-8")
 
     async def _emit(self, content: bytes) -> None:
         self._state = StreamState.FINISHED

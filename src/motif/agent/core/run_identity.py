@@ -194,11 +194,12 @@ class OpenRuns:
                 raise RunAdmissionRefused(
                     RUN_CAPACITY_EXCEEDED, f"{active} runs are open (limit {max_open})"
                 )
-            reserved = len(self._scopes) - len(same)
-            if reserved >= max_suspended:
+            suspended = self._suspended - sum(1 for scope in same if scope.suspended)
+            if suspended >= max_suspended:
                 raise RunAdmissionRefused(
                     SUSPENDED_CAPACITY_EXCEEDED,
-                    f"{reserved} runs are open or suspended (limit {max_suspended})",
+                    f"{suspended} runs are suspended (limit {max_suspended}); "
+                    "resume or abandon them",
                 )
             for scope in same:
                 self._remove(scope.key)
@@ -216,6 +217,11 @@ class OpenRuns:
     def is_open(self, key: str) -> bool:
         with self._lock:
             return key in self._scopes
+
+    def is_active(self, key: str) -> bool:
+        with self._lock:
+            scope = self._scopes.get(key)
+            return scope is not None and not scope.suspended
 
     def peek(self, key: str) -> RunScope | None:
         with self._lock:

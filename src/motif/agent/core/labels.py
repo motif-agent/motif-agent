@@ -6,7 +6,12 @@ from typing import Any
 
 from motif.agent.core.kernel import Operation, OperationKind
 from motif.agent.core.run_identity import OpenRuns
-from motif.agent.core.signing import SignatureVerifier, canonical_bytes, signature_holds
+from motif.agent.core.signing import (
+    SignatureVerifier,
+    canonical_bytes,
+    payload_signature_holds,
+    signature_holds,
+)
 
 
 class Classification(IntEnum):
@@ -151,7 +156,7 @@ class LabelAuthority:
             raise LabelError("core/labels.py: label: signed for a different value")
         if signed.issuer_id != self._issuer_id:
             raise LabelError("core/labels.py: label: issuer is not this authority")
-        if not signature_holds(self._verifier, label_payload(signed), signed.tag):
+        if not payload_signature_holds(self._verifier, lambda: label_payload(signed), signed.tag):
             raise LabelError("core/labels.py: label: tag does not verify")
         return signed.label
 

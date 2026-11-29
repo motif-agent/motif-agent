@@ -154,6 +154,9 @@ class ReceiptIssuer:
         unsigned = self._ledger.prepare_seal(run_id, subject_digest, receipts, ttl)
         return replace(unsigned, tag=self._signer.sign(signed_set_bytes(unsigned)))
 
+    def supersede(self, run_id: str, held: Receipt, newer: Receipt) -> None:
+        self._ledger.supersede(run_id, held, newer)
+
 
 class LabelIssuer:
     def __init__(self, issuer_id: str, signer: Signer, authority: LabelAuthority) -> None:

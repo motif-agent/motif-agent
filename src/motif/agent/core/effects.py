@@ -6,7 +6,14 @@ from enum import StrEnum
 from typing import Any, Protocol
 
 from motif.agent.core.digest import Snapshot
-from motif.agent.core.kernel import Kernel, MediationDenied, Operation, OperationKind, Route
+from motif.agent.core.kernel import (
+    DeniedBeforeDispatch,
+    Kernel,
+    MediationDenied,
+    Operation,
+    OperationKind,
+    Route,
+)
 
 
 class EffectState(StrEnum):
@@ -274,7 +281,7 @@ class ManagedEffect:
         executor = f"{self._executor_id}/{operation.run_id}/{effect_id}"
         try:
             permit = self._kernel.authorize(operation, executor=executor)
-        except MediationDenied:
+        except Exception:
             if not resume:
                 self._append(effect_id, EffectState.ABANDONED)
             raise
@@ -283,13 +290,24 @@ class ManagedEffect:
         self._record(lambda: self._journal.append(effect_id, EffectState.DISPATCHED))
         self._transitioned(effect_id, EffectState.DISPATCHED)
         try:
-            result = await self._kernel.execute(permit.permit_id, payload, executor=executor)
-        except (MediationDenied, DefinitelyNotExecuted):
+            pending = self._kernel.start(permit.permit_id, payload, executor=executor)
+        except MediationDenied:
+            self._append(effect_id, EffectState.FAILED)
+            return EffectOutcome(effect_id, EffectState.FAILED, None)
+        except BaseException:
+            self._append(effect_id, EffectState.UNKNOWN)
+            raise
+        try:
+            result = await pending
+        except (DefinitelyNotExecuted, DeniedBeforeDispatch):
             self._append(effect_id, EffectState.FAILED)
             return EffectOutcome(effect_id, EffectState.FAILED, None)
         except Exception:
             self._append(effect_id, EffectState.UNKNOWN)
             return EffectOutcome(effect_id, EffectState.UNKNOWN, None)
+        except BaseException:
+            self._append(effect_id, EffectState.UNKNOWN)
+            raise
         self._append(effect_id, EffectState.CONFIRMED)
         return EffectOutcome(effect_id, EffectState.CONFIRMED, result)
 

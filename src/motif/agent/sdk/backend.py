@@ -14,6 +14,7 @@ from motif.agent.core.effects import (
 )
 from motif.agent.core.kernel import Operation, OperationKind
 from motif.agent.core.principal import PrincipalContext, PrincipalRef
+from motif.agent.core.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.run_identity import RunIdentity
 from motif.agent.sdk.audit import AuditWriteFailed
 from motif.agent.sdk.errors import SdkError
@@ -266,6 +267,7 @@ class _TrackingContext(Context):
         super().__init__(runtime, identity, principal)
         self._seen: set[str] = set()
         self.outcomes: dict[str, EffectOutcome] = {}
+        self.results_lost: set[str] = set()
 
     @leased
     async def call(
@@ -286,7 +288,7 @@ class _TrackingContext(Context):
         return tuple(
             effect_id
             for effect_id, outcome in self.outcomes.items()
-            if outcome.state in REVIEW_EFFECT_STATES
+            if outcome.state in REVIEW_EFFECT_STATES or effect_id in self.results_lost
         )
 
 
@@ -316,15 +318,36 @@ async def _run_agent(
         raw_output = await agent(context, **request.input)
     except Exception as error:
         summary = f"{type(error).__name__}: {error}"
-        result = ExecutionResult(run_id, ExecutionStatus.FAILED, None, summary)
+        review = context.effects_needing_review()
+        if review:
+            summary = (
+                f"{summary}; effects with unresolved outcome need human review: {', '.join(review)}"
+            )
+        status = ExecutionStatus.REVIEW_REQUIRED if review else ExecutionStatus.FAILED
+        result = ExecutionResult(run_id, status, None, summary)
         return _AgentRun(result, failure=type(error).__name__, owned=owned)
-    try:
-        output = json.loads(snapshot_of(raw_output).content)
-    except UnverifiableValue as error:
-        result = ExecutionResult(
-            run_id, ExecutionStatus.FAILED, None, f"output is not JSON serializable: {error}"
+    release = raw_output if isinstance(raw_output, ReleaseResult) else context.last_release
+    if release is not None and release.decision is not ReleaseDecision.RELEASE:
+        status = (
+            ExecutionStatus.REVIEW_REQUIRED
+            if release.decision is ReleaseDecision.HUMAN_REVIEW
+            else ExecutionStatus.FAILED
         )
-        return _AgentRun(result, failure=type(error).__name__, owned=owned)
+        summary = f"release withheld: {release.decision.value}: {release.reason}"
+        return _AgentRun(ExecutionResult(run_id, status, None, summary), release, owned=owned)
+    if isinstance(raw_output, ReleaseResult):
+        content = raw_output.content
+        output = None if content is None else json.loads(content)
+        raw_output_for_audit: Any = raw_output
+    else:
+        raw_output_for_audit = release if release is not None else raw_output
+        try:
+            output = json.loads(snapshot_of(raw_output).content)
+        except UnverifiableValue as error:
+            result = ExecutionResult(
+                run_id, ExecutionStatus.FAILED, None, f"output is not JSON serializable: {error}"
+            )
+            return _AgentRun(result, failure=type(error).__name__, owned=owned)
     review = context.effects_needing_review()
     if review:
         result = ExecutionResult(
@@ -333,9 +356,11 @@ async def _run_agent(
             output,
             f"effects with unresolved outcome need human review: {', '.join(review)}",
         )
-        return _AgentRun(result, raw_output, owned=owned)
+        return _AgentRun(result, raw_output_for_audit, owned=owned)
     return _AgentRun(
-        ExecutionResult(run_id, ExecutionStatus.COMPLETED, output), raw_output, owned=owned
+        ExecutionResult(run_id, ExecutionStatus.COMPLETED, output),
+        raw_output_for_audit,
+        owned=owned,
     )
 
 
@@ -434,6 +459,8 @@ class _JournaledContext(_TrackingContext):
         if state is EffectState.CONFIRMED:
             entry = self._prior.get(effect_id)
             result = None if entry is None else entry.result
+            if result is None:
+                self.results_lost.add(effect_id)
         outcome = EffectOutcome(journal_id, state, result)
         self._record_replayed(operation, outcome, effect_id)
         return outcome

@@ -9,7 +9,11 @@ from motif.agent.core.clock import Clock
 from motif.agent.core.digest import Snapshot, canonical_json, digest_of_bytes
 from motif.agent.core.evidence import EvidenceStatus, EvidenceView
 from motif.agent.core.run_identity import OpenRuns, RunNotOpen
-from motif.agent.core.signing import SignatureVerifier, canonical_bytes, signature_holds
+from motif.agent.core.signing import (
+    SignatureVerifier,
+    canonical_bytes,
+    payload_signature_holds,
+)
 
 
 class Verdict(StrEnum):
@@ -281,6 +285,8 @@ class IssuanceLedger(Protocol):
         ttl: timedelta | None,
     ) -> SealedReceiptSet: ...
 
+    def supersede(self, run_id: str, held: Receipt, newer: Receipt) -> None: ...
+
 
 _STATES_BEFORE_EXPIRY = frozenset(
     {ReceiptState.FORGED, ReceiptState.POLICY_MISMATCH, ReceiptState.UNQUALIFIED}
@@ -355,6 +361,23 @@ class ReceiptAuthority:
             if ledger is not None:
                 recorded = ledger.tags.get(receipt.subject_digest, frozenset())
                 ledger.tags[receipt.subject_digest] = recorded | {receipt.tag}
+
+    def supersede(self, run_id: str, held: Receipt, newer: Receipt) -> None:
+        same_check = (
+            held.subject_digest == newer.subject_digest
+            and held.verifier_identity == newer.verifier_identity
+            and held.tag != newer.tag
+        )
+        if not same_check or newer.issued_at < held.issued_at:
+            raise ReceiptRecordRefused("not_a_newer_check")
+        if held.verdict is not Verdict.UNKNOWN and self._clock() < held.expires_at:
+            raise ReceiptRecordRefused("still_standing")
+        with self._ledger_lock:
+            ledger = self._ledger_of(run_id, ReceiptRecordRefused)
+            recorded = ledger.tags.get(held.subject_digest, frozenset())
+            if held.tag not in recorded or newer.tag not in recorded:
+                raise ReceiptRecordRefused("not_recorded")
+            ledger.tags[held.subject_digest] = recorded - {held.tag}
 
     def _reserve_evidence_slot(self, tag: str) -> None:
         if tag in self._evidence_by_tag or len(self._evidence_by_tag) < self._max_evidence_records:
@@ -479,11 +502,14 @@ class ReceiptAuthority:
     def _evidence_is_invalid(self, receipt: Receipt, view: EvidenceView) -> bool:
         with self._ledger_lock:
             record = self._evidence_by_tag.get(receipt.tag)
-        digests = () if record is None else record.digests
-        return any(view.status_of(digest) is not EvidenceStatus.FRESH for digest in digests)
+        if record is None:
+            return True
+        return any(view.status_of(digest) is not EvidenceStatus.FRESH for digest in record.digests)
 
     def _signature_holds(self, receipt: Receipt) -> bool:
-        return signature_holds(self._verifier, signed_receipt_bytes(receipt), receipt.tag)
+        return payload_signature_holds(
+            self._verifier, lambda: signed_receipt_bytes(receipt), receipt.tag
+        )
 
     def _set_signature_holds(self, sealed: SealedReceiptSet) -> bool:
-        return signature_holds(self._verifier, signed_set_bytes(sealed), sealed.tag)
+        return payload_signature_holds(self._verifier, lambda: signed_set_bytes(sealed), sealed.tag)

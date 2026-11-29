@@ -65,6 +65,9 @@ class MediationDenied(Exception):
         self.reason = reason
 
 
+class DeniedBeforeDispatch(MediationDenied): ...
+
+
 @dataclass(frozen=True)
 class Permit:
     permit_id: str
@@ -158,7 +161,7 @@ class Kernel:
             reason = rule(operation)
             if reason is not None:
                 raise MediationDenied(reason)
-        if not self._open_runs.is_open(operation.run_id):
+        if not self._open_runs.is_active(operation.run_id):
             raise MediationDenied(RUN_NOT_OPEN)
         permit_id = secrets.token_urlsafe(32)
         record = _PermitRecord(operation, self._clock() + self._permit_ttl, binding, executor)
@@ -179,6 +182,11 @@ class Kernel:
     async def execute(
         self, permit_id: str, payload: Snapshot, executor: str | None = None
     ) -> bytes:
+        return await self.start(permit_id, payload, executor)
+
+    def start(
+        self, permit_id: str, payload: Snapshot, executor: str | None = None
+    ) -> Awaitable[bytes]:
         record = self._consume(permit_id, executor)
         if self._clock() >= record.expires_at:
             raise MediationDenied("permit_expired")
@@ -187,8 +195,7 @@ class Kernel:
         if digest_of_bytes(payload.content) != record.operation.payload_digest:
             raise MediationDenied("payload_mismatch")
         self._check_execution_guards(record.operation)
-        pending = self._start_dispatch(record, payload)
-        return await pending
+        return self._start_dispatch(record, payload)
 
     def _start_dispatch(self, record: _PermitRecord, payload: Snapshot) -> Awaitable[bytes]:
         with self._lock:
@@ -230,6 +237,6 @@ class Kernel:
             if record.executor is not None and record.executor != executor:
                 raise MediationDenied("executor_mismatch")
             del self._outstanding[permit_id]
-        if not self._open_runs.is_open(record.operation.run_id):
+        if not self._open_runs.is_active(record.operation.run_id):
             raise MediationDenied(RUN_NOT_OPEN)
         return record

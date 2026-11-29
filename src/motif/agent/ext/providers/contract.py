@@ -21,7 +21,7 @@ class ModelRefused(Exception): ...
 
 
 def install_hint(extra: str) -> str:
-    return f"install the optional dependency with: pip install 'agent-base-code[{extra}]'"
+    return f"install the optional dependency with: pip install 'motif-agent[{extra}]'"
 
 
 def positive_timeout(module: str, seconds: float) -> float:

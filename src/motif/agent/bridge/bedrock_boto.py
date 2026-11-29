@@ -18,7 +18,7 @@ try:
 except ImportError as error:
     raise ImportError(
         f"{MODULE}: botocore: package is not installed; "
-        "install it with: pip install 'agent-base-code[bedrock]'"
+        "install it with: pip install 'motif-agent[bedrock]'"
     ) from error
 
 BEDROCK_HEADER_PREFIX = "x-amzn-bedrock-"

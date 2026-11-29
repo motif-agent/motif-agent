@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from opentelemetry.sdk.trace.export import SpanExportResult
     from opentelemetry.trace import Span, Tracer, TracerProvider
 
-INSTRUMENTATION_NAME = "agent-base-code"
+INSTRUMENTATION_NAME = "motif-agent"
 INITIAL_SPAN_NAME = "agent.unit"
 EVENTS_COUNTER = "agent.events"
 DURATION_HISTOGRAM = "agent.operation.duration"
@@ -37,8 +37,8 @@ ATTRIBUTE_PREFIX = "agent."
 EVENT_ATTRIBUTE_PREFIX = "agent.attr."
 UNFINISHED = "unfinished"
 DEFAULT_MAX_OPEN_RUNS = 1024
-INSTALL_HINT = "install the optional dependency with: pip install 'agent-base-code[otel]'"
-FILE_INSTALL_HINT = "install the optional dependency with: pip install 'agent-base-code[otel-file]'"
+INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[otel]'"
+FILE_INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[otel-file]'"
 INPUT_ATTRIBUTE = "input.value"
 OUTPUT_ATTRIBUTE = "output.value"
 DEFAULT_MAX_VALUE_CHARS = 4096

@@ -14,7 +14,7 @@ from motif.agent.core.effects import DefinitelyNotExecuted
 from motif.agent.core.permission_value import Permission
 
 MODULE = "ext/mcp.py"
-INSTALL_HINT = "install the optional dependency with: pip install 'agent-base-code[mcp]'"
+INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[mcp]'"
 NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{0,63}")
 DEFAULT_MAX_RESULT_BYTES = 1024 * 1024
 DEFAULT_CONNECT_TIMEOUT_SECONDS = 10.0

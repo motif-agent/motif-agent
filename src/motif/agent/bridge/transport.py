@@ -10,7 +10,7 @@ from motif.agent.core.kernel import Adapter, Operation, OperationKind, Route
 
 MODULE = "bridge/transport.py"
 DECODED_BODY_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding"})
-INSTALL_HINT = "install a model SDK extra such as: pip install 'agent-base-code[anthropic]'"
+INSTALL_HINT = "install a model SDK extra such as: pip install 'motif-agent[anthropic]'"
 
 try:
     import httpx2

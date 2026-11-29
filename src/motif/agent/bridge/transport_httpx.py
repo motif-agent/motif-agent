@@ -7,7 +7,7 @@ MODULE = "bridge/transport_httpx.py"
 DEFAULT_TIMEOUT_SECONDS = 600.0
 TIMEOUT_PARTS = ("connect", "read", "write", "pool")
 INSTALL_HINT = (
-    "install the SDK extra that uses httpx, for example: pip install 'agent-base-code[ollama]'"
+    "install the SDK extra that uses httpx, for example: pip install 'motif-agent[ollama]'"
 )
 
 try:

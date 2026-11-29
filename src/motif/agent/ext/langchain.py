@@ -12,7 +12,7 @@ from motif.agent.core.effects import (
 )
 from motif.agent.core.kernel import MODEL_ACTION, Adapter, Operation, OperationKind, json_bytes
 
-INSTALL_HINT = "install the optional dependency with: pip install 'agent-base-code[langchain]'"
+INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[langchain]'"
 
 try:
     from langchain_core.callbacks import (

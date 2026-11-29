@@ -65,7 +65,7 @@ def _parser_module(module: str, extra: str) -> Any:
     except ModuleNotFoundError as error:
         if error.name != module.partition(".")[0]:
             raise
-        hint = f"pip install 'agent-base-code[{extra}]'"
+        hint = f"pip install 'motif-agent[{extra}]'"
         raise ImportError(
             f"blocks/parse_document/provider.py: {module}: install with {hint}"
         ) from error

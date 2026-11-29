@@ -15,7 +15,7 @@ from motif.agent.core.effects import (
 from motif.agent.core.kernel import OperationKind
 
 MODULE = "ext/effects_postgres.py"
-INSTALL_HINT = "install the optional dependency with: pip install 'agent-base-code[postgres]'"
+INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[postgres]'"
 DEFAULT_LEASE_SECONDS = 30.0
 DEFAULT_MAX_LISTED = 1000
 DEFAULT_CONNECT_TIMEOUT_SECONDS = 5

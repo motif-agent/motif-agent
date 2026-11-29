@@ -34,3 +34,15 @@ def test_the_command_points_at_the_devtools_cli() -> None:
 def test_the_command_prints_its_usage(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--help"]) == 0
     assert capsys.readouterr().out.startswith("usage: motif-agent")
+
+
+def test_every_install_hint_names_this_distribution() -> None:
+    sources = (ROOT / "src" / "motif" / "agent").rglob("*.py")
+    hints = [
+        line
+        for source in sources
+        for line in source.read_text(encoding="utf-8").splitlines()
+        if "pip install '" in line
+    ]
+    assert hints
+    assert all("pip install 'motif-agent[" in hint for hint in hints)

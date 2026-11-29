@@ -18,7 +18,7 @@ KNOWN_ALGORITHMS = frozenset({ED25519_V1})
 TAG_SEPARATOR = ":"
 DOMAIN_PREFIX = b"agent-sig-v1\0"
 ED25519_SIGNATURE_BYTES = 64
-INSTALL_HINT = "install the optional dependency with: pip install 'agent-base-code[asymmetric]'"
+INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[asymmetric]'"
 
 
 class AsymmetricUnavailable(Exception):

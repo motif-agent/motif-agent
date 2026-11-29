@@ -6,6 +6,18 @@ motif-agent 개발자 가이드를 한 파일로 만든 정적 사이트다. `in
 open guide/index.html
 ```
 
+## GitHub Pages 미리보기
+
+저장소 루트에서 Pages 배포와 같은 명령으로 홈페이지와 가이드를 조립한다.
+
+```bash
+python3 .github/pages/build.py
+python3 -m http.server 8000 --directory _site
+```
+
+`http://localhost:8000/`에서 홈페이지를 열고, `/#a0`에서 기존 가이드를 확인한다.
+홈페이지는 `.github/pages/home.html`, 스타일과 인터랙션은 같은 디렉터리의 `home.css`와 `home.js`에서 수정한다. 코드 예제의 원본은 `demo.py`다.
+
 ## 구성
 
 | 경로 | 내용 |
@@ -45,3 +57,18 @@ uv run --with pygments python guide/generator/build.py
 - 배포 절은 `Q. 퀵스타트` 하나만 둔다. 운영 구성·컨테이너·Kubernetes·AWS 예제는 [motif-agent/examples](https://github.com/motif-agent/examples)의 `examples/deploy`를 본다.
 - 튜토리얼 출력(`outputs.json`, `outputs2.json`)과 문제 해결 출력(`errs`)은 motif-agent 0.1.0으로 다시 실행해 확인했다. `evaldemo`, `blocks/blocks.json`, `pg`, `otel`의 출력과 뷰어 화면 캡처는 원본 agent-base-code 0.6.0으로 실행해 얻은 것이며, 옮길 때 모듈·패키지·명령 이름(`agent.*`→`motif.agent.*`, `agent_viewer`→`motif.viewer`, `agent-base-code`→`motif-agent`, CLI `agent`→`motif-agent`)만 바꿨다.
 - `Q. 퀵스타트` 페이지의 명령 출력은 현재 compose 구성으로 다시 실행하지 못해 싣지 않았다.
+
+## Pages 문서 구성
+
+`.github/pages/docs-catalog.json`에 탐색 순서, 한국어·영어 제목, 편집할 원본 경로를 둔다. 블록별 레퍼런스는 표준 블록 목록 아래에서 찾을 수 있고 통합 검색에도 포함된다. URL의 기존 해시(예: `#c3`)는 문서 링크로 유지하고, 새 섹션 링크는 `#문서/앵커`(예: `#c3/v-c3-s0`)를 쓴다.
+
+문서 유형별로 아래 순서를 기본으로 삼고, 콘텐츠가 있는 항목부터 작성한다.
+
+| 문서 유형 | 구성 |
+|---|---|
+| 튜토리얼 | 만드는 것 → 준비 사항 → 구현 → 예상 출력 → 실패 사례 → 다음 단계 |
+| 핵심 개념 | 개요 → 필요한 이유 → 실행 모델 → 예제 → 보장 범위 → 제약 |
+| 아키텍처 | 설계 배경 → 시스템 모델 → 불변조건 → 상태 전이 → 실패 시 동작 → 트레이드오프 |
+| API 레퍼런스 | 시그니처 → 매개변수 → 반환값 → 예외 → 예제 → 관련 API |
+
+문서 레이아웃과 검색은 `.github/pages/docs.css`와 `.github/pages/docs.js`에 있다. Pages에서 첫 문서를 열 때 기존 본문을 활성화하고, 처음 검색을 열 때 제목과 섹션을 인덱싱한다.

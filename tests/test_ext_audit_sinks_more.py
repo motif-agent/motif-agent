@@ -187,13 +187,6 @@ def test_sqlite_sink_rejects_duplicate_event_ids(tmp_path: Path) -> None:
         assert len(sink.events_for_run("run")) == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "src/motif/agent/ext/audit_sqlite.py:64-67: ':memory:' is special-cased at line 86 "
-        "but _open_connection demands WAL, which an in-memory database never reports"
-    ),
-)
 def test_sqlite_sink_in_memory_database_works() -> None:
     sink = SqliteAuditSink(":memory:")
     try:

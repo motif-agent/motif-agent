@@ -20,7 +20,6 @@ open guide/index.html
 | `generator/showcase.py` | 메인 페이지 |
 | `generator/tools_pages.py` | 뷰어(V1)와 평가(V2) |
 | `generator/quickstart_page.py` | docker compose 퀵스타트(Q) |
-| `generator/readme_pages.py` | motif-doc `README.md`를 절 단위 페이지로 바꾼다. 절마다 요약(`SUMMARIES`)이 순서대로 하나씩 있어야 한다 |
 | `generator/i18n_en.json`, `generator/i18n_walk.js` | 영어 번역표와 런타임 치환 규칙 |
 | `generator/tut`, `generator/tut2` | 튜토리얼 코드(실행 스크립트판, FastAPI판) |
 | `generator/outputs.json`, `generator/outputs2.json`, `generator/errs` | 튜토리얼·문제 해결 페이지에 쓴 실제 실행 출력 |
@@ -29,7 +28,7 @@ open guide/index.html
 
 ## 다시 만들기
 
-motif-doc 루트에서 실행한다. motif-doc의 `README.md`와 [motif-agent/examples](https://github.com/motif-agent/examples) 저장소의 `examples/quickstart` 파일을 직접 읽으므로 그 내용이 바뀌면 사이트에도 반영된다. 코드 강조에 `pygments`가 필요하다.
+motif-doc 루트에서 실행한다. [motif-agent/examples](https://github.com/motif-agent/examples) 저장소의 `examples/quickstart` 파일을 직접 읽으므로 그 내용이 바뀌면 사이트에도 반영된다. 코드 강조에 `pygments`가 필요하다.
 
 ```
 git clone https://github.com/motif-agent/examples ../examples
@@ -37,10 +36,9 @@ uv run --with pygments python guide/generator/build.py
 ```
 
 - 예제 위치는 기본으로 motif-doc 옆에 받은 examples 저장소의 `examples/` 디렉터리(`../examples/examples`)다. 다른 곳에 있으면 `MOTIF_EXAMPLES_DIR=<examples 디렉터리>`로 지정한다.
-- README에 `## ` 절을 더하거나 빼면 `generator/readme_pages.py`의 `SUMMARIES`에도 같은 자리에 항목을 더하거나 빼야 한다. 수가 다르면 `IndexError`로 멈춘다.
 - 문서에 실린 명령 출력은 생성 시점에 다시 실행하지 않는다. 모두 이 사이트를 만들 때 실제로 실행해 저장해 둔 결과(`outputs*.json`, `errs`, `evaldemo` 등)를 그대로 쓴다.
 - 영어 번역은 `i18n_en.json`의 한국어 원문 → 영어 표로 화면에서 바꾼다. 한국어 문장을 고치면 그 문장은 번역표에 없어 영어 화면에서도 한국어로 남으므로 표에 같은 키로 추가한다.
-- 코드 블록과 명령 출력, 저장소 README 원문은 번역하지 않는다.
+- 코드 블록과 명령 출력은 번역하지 않는다.
 
 ## 현재 내용과 다른 부분
 

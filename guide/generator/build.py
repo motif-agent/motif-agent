@@ -390,7 +390,12 @@ HOME = (
 )
 
 exec(open(os.path.join(S, "extra_pages.py"), encoding="utf-8").read())
-exec(open(os.path.join(S, "readme_pages.py"), encoding="utf-8").read())
+CODE_RUN = re.compile(r"(?:<code>[^<]*</code>\s*(?:·|,|/)\s*){2,}<code>[^<]*</code>")
+
+
+def tidy(html_text):
+    return CODE_RUN.sub(lambda m: '<span class="codelist">' + " ".join(re.findall(r"<code>[^<]*</code>", m.group(0))) + "</span>", html_text)
+
 exec(open(os.path.join(S, "playground.py"), encoding="utf-8").read())
 exec(open(os.path.join(S, "showcase.py"), encoding="utf-8").read())
 exec(open(os.path.join(S, "tools_pages.py"), encoding="utf-8").read())
@@ -404,14 +409,12 @@ NAV = [
     ("확장", [("e1", "E1. 확장점", "plug"), ("e2", "E2. PostgreSQL", "db"), ("e3", "E3. OpenTelemetry", "pulse")]),
     ("레퍼런스", [("d1", "D1. Runtime", "box"), ("d2", "D2. Context", "box"), ("d3", "D3. 데코레이터", "box"), ("d4", "D4. 결과 타입", "box"), ("d5", "D5. 사유 코드 사전", "search"), ("blocks", "D6. 표준 블록", "grid")]),
     ("문제 해결", [("ts", "증상별 해결", "alert")]),
-    ("README", README_NAV),
 ]
 VIEWS = {"home": HOME, "a0": A0, "c1": C1, "c2": C2, "c3": C3, "c4": C4, "c5": C5, "d1": D1, "d2": D2, "d3": D3, "d4": D4, "d5": D5, "ts": TS}
 for p in PARTS:
     VIEWS[p["id"]] = tutorial(p)
 VIEWS.update(EXTRA_VIEWS)
 VIEWS.update(BLOCK_VIEWS)
-VIEWS.update(README_VIEWS)
 VIEWS["play"] = PLAY
 VIEWS.update(TOOL_VIEWS)
 VIEWS["quickstart"] = QUICKSTART

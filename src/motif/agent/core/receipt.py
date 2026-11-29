@@ -363,10 +363,15 @@ class ReceiptAuthority:
                 ledger.tags[receipt.subject_digest] = recorded | {receipt.tag}
 
     def supersede(self, run_id: str, held: Receipt, newer: Receipt) -> None:
+        if held.tag == newer.tag:
+            return
+        if self.standing_of(held) is not ReceiptState.VALID:
+            raise ReceiptRecordRefused("held_not_genuine")
+        if self.standing_of(newer) is not ReceiptState.VALID:
+            raise ReceiptRecordRefused("newer_not_genuine")
         same_check = (
             held.subject_digest == newer.subject_digest
             and held.verifier_identity == newer.verifier_identity
-            and held.tag != newer.tag
         )
         if not same_check or newer.issued_at < held.issued_at:
             raise ReceiptRecordRefused("not_a_newer_check")

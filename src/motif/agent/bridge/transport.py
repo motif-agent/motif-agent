@@ -1,4 +1,5 @@
 import base64
+import ipaddress
 import json
 import urllib.parse
 import urllib.request
@@ -167,18 +168,48 @@ class MediatedHttp:
         return json.dumps(reply).encode("utf-8")
 
 
+def _bypasses_proxy(url: httpx2.URL, no_proxy: str) -> bool:
+    names = {url.host.lower(), url.raw_host.decode("ascii", "replace").lower()}
+    address = _ip_address(url.host)
+    for entry in (part.strip().lower() for part in no_proxy.split(",")):
+        if not entry:
+            continue
+        if entry == "*":
+            return True
+        if "/" in entry:
+            try:
+                if address is not None and address in ipaddress.ip_network(entry, strict=False):
+                    return True
+            except ValueError:
+                pass
+            continue
+        host = entry.lstrip(".").removeprefix("*.").split(":", 1)[0].strip("[]")
+        if any(name == host or name.endswith("." + host) for name in names):
+            return True
+    return any(urllib.request.proxy_bypass(name) for name in names)
+
+
+def _ip_address(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    try:
+        return ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        return None
+
+
 class EnvironmentTransport(httpx2.AsyncBaseTransport):
     def __init__(self) -> None:
         self._direct = httpx2.AsyncHTTPTransport()
         self._proxied: dict[str, httpx2.AsyncHTTPTransport] = {}
 
     def _for(self, url: httpx2.URL) -> httpx2.AsyncBaseTransport:
-        if urllib.request.proxy_bypass(url.host):
-            return self._direct
         proxies = urllib.request.getproxies()
+        if _bypasses_proxy(url, proxies.get("no", "")):
+            return self._direct
         proxy = proxies.get(url.scheme) or proxies.get("all")
         if not proxy:
             return self._direct
+        if "://" not in proxy:
+            proxy = f"http://{proxy}"
         found = self._proxied.get(proxy)
         if found is None:
             found = self._proxied[proxy] = httpx2.AsyncHTTPTransport(proxy=proxy)

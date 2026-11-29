@@ -1241,6 +1241,8 @@ class Context:
         self._receipts = [*kept, receipt]
 
     def _superseded_by(self, held: Receipt, newer: Receipt) -> bool:
+        if held.tag == newer.tag:
+            return False
         if held.subject_digest != newer.subject_digest:
             return False
         if held.verifier_identity != newer.verifier_identity:

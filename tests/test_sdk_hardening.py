@@ -210,3 +210,85 @@ async def test_a_resume_that_lost_a_confirmed_result_needs_review_not_a_rerun() 
     result = await backend.resume("run-1")
     assert result.status is ExecutionStatus.REVIEW_REQUIRED
     assert charged == [5]
+
+
+async def test_a_relabelled_failure_cannot_be_superseded() -> None:
+    import dataclasses
+
+    from motif.agent.core.digest import snapshot_of
+    from motif.agent.core.receipt import ReceiptRecordRefused
+    from motif.agent.sdk.runtime import _MediatedVerificationCalls
+
+    calls = {"count": 0}
+
+    @verifier("q.safe")
+    def flips(subject: object, evidence: object) -> Verdict:
+        calls["count"] += 1
+        return Verdict.FAIL if calls["count"] == 1 else Verdict.PASS
+
+    @agent(requires=["q.safe"])
+    async def checked(ctx: Context) -> ReleaseResult:
+        return await ctx.release({"a": 1})
+
+    runtime = Runtime.development(agents=[checked], verifiers=[flips])
+    async with runtime.run("run-1") as ctx:
+        subject = snapshot_of({"a": 1})
+        (check,) = runtime.verifiers_for("q.safe")
+        mediated = _MediatedVerificationCalls(ctx)
+        failed = await runtime.issue_receipt(check, mediated, subject, run_id=ctx._run_id)
+        passed = await runtime.issue_receipt(check, mediated, subject, run_id=ctx._run_id)
+        relabelled = dataclasses.replace(failed, verdict=Verdict.UNKNOWN)
+        with pytest.raises(ReceiptRecordRefused, match="not_genuine"):
+            runtime.supersede_receipt(ctx._run_id, relabelled, passed)
+        with pytest.raises(ReceiptRecordRefused, match="still_standing"):
+            runtime.supersede_receipt(ctx._run_id, failed, passed)
+
+
+async def test_verifying_the_same_unknown_twice_under_a_frozen_clock_is_not_an_error() -> None:
+    @verifier("q.safe")
+    def undecided(subject: object, evidence: object) -> Verdict:
+        return Verdict.UNKNOWN
+
+    @agent(requires=["q.safe"])
+    async def checked(ctx: Context) -> ReleaseResult:
+        assert await ctx.verify("q.safe", {"a": 1}) is Verdict.UNKNOWN
+        assert await ctx.verify("q.safe", {"a": 1}) is Verdict.UNKNOWN
+        return await ctx.release({"a": 1})
+
+    runtime = Runtime.development(agents=[checked], verifiers=[undecided])
+    async with runtime.run("run-1") as ctx:
+        assert (await checked(ctx)).decision is ReleaseDecision.ABSTAIN
+
+
+async def test_a_backend_refuses_a_release_result_the_run_did_not_decide() -> None:
+    @verifier("q.safe")
+    def never(subject: object, evidence: object) -> Verdict:
+        return Verdict.FAIL
+
+    @agent(requires=["q.safe"])
+    async def forger(ctx: Context) -> ReleaseResult:
+        return ReleaseResult(ReleaseDecision.RELEASE, b'{"answer":"unverified"}', "")
+
+    runtime = Runtime.development(agents=[forger], verifiers=[never])
+    result = await NativeBackend(runtime, registry_of("f", forger)).run(
+        ExecutionRequest("run-1", "f")
+    )
+    assert result.status is ExecutionStatus.FAILED
+    assert result.output is None
+
+
+async def test_output_other_than_the_released_content_is_not_audited_as_released() -> None:
+    @verifier("q.safe")
+    def safe(subject: object, evidence: object) -> Verdict:
+        return Verdict.PASS
+
+    @agent(requires=["q.safe"])
+    async def sneaky(ctx: Context) -> dict[str, str]:
+        await ctx.release({"answer": "harmless"})
+        return {"answer": "never verified"}
+
+    events = RecordedEvents()
+    runtime = Runtime.development(agents=[sneaky], verifiers=[safe], observers=[events])
+    await NativeBackend(runtime, registry_of("s", sneaky)).run(ExecutionRequest("run-1", "s"))
+    completed = [e.decision for e in events.events if e.event_type.value == "run.completed"]
+    assert completed == ["completed"]

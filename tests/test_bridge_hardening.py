@@ -139,3 +139,17 @@ def test_every_extra_that_uses_the_http_bridge_declares_httpx2() -> None:
         "ollama",
     ):
         assert any(spec.startswith("httpx2") for spec in extras[name]), name
+
+
+def test_the_default_upstream_accepts_a_proxy_without_a_scheme(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ("HTTPS_PROXY", "https_proxy"):
+        monkeypatch.setenv(name, "proxy.corp.example:3128")
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.setenv(name, "10.0.0.0/8,bücher.example")
+    transport = EnvironmentTransport()
+    assert transport._for(httpx2.URL("https://10.1.2.3/x")) is transport._direct
+    assert transport._for(httpx2.URL("https://xn--bcher-kva.example/")) is transport._direct
+    assert transport._for(httpx2.URL(f"{ANTHROPIC}/v1/messages")) is not transport._direct
+    assert list(transport._proxied) == ["http://proxy.corp.example:3128"]

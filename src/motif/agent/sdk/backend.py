@@ -64,6 +64,7 @@ class RunState(StrEnum):
 
 
 FINISHED_STATES = frozenset({RunState.COMPLETED, RunState.FAILED, RunState.REVIEW_REQUIRED})
+FOREIGN_RELEASE = "foreign_release"
 REVIEW_EFFECT_STATES = frozenset({EffectState.UNKNOWN, EffectState.HUMAN_REVIEW})
 GENERATION_SEPARATOR = "#"
 SCOPE_SEPARATOR = "/"
@@ -326,7 +327,16 @@ async def _run_agent(
         status = ExecutionStatus.REVIEW_REQUIRED if review else ExecutionStatus.FAILED
         result = ExecutionResult(run_id, status, None, summary)
         return _AgentRun(result, failure=type(error).__name__, owned=owned)
-    release = raw_output if isinstance(raw_output, ReleaseResult) else context.last_release
+    last_release = context.last_release
+    if isinstance(raw_output, ReleaseResult) and raw_output is not last_release:
+        result = ExecutionResult(
+            run_id,
+            ExecutionStatus.FAILED,
+            None,
+            "agent returned a ReleaseResult that ctx.release did not decide in this run",
+        )
+        return _AgentRun(result, failure=FOREIGN_RELEASE, owned=owned)
+    release = last_release
     if release is not None and release.decision is not ReleaseDecision.RELEASE:
         status = (
             ExecutionStatus.REVIEW_REQUIRED
@@ -340,14 +350,16 @@ async def _run_agent(
         output = None if content is None else json.loads(content)
         raw_output_for_audit: Any = raw_output
     else:
-        raw_output_for_audit = release if release is not None else raw_output
         try:
-            output = json.loads(snapshot_of(raw_output).content)
+            snapshot = snapshot_of(raw_output)
         except UnverifiableValue as error:
             result = ExecutionResult(
                 run_id, ExecutionStatus.FAILED, None, f"output is not JSON serializable: {error}"
             )
             return _AgentRun(result, failure=type(error).__name__, owned=owned)
+        output = json.loads(snapshot.content)
+        released_as_is = release is not None and release.content == snapshot.content
+        raw_output_for_audit = release if released_as_is else raw_output
     review = context.effects_needing_review()
     if review:
         result = ExecutionResult(

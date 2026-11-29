@@ -1,0 +1,335 @@
+import logging
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager, nullcontext
+from dataclasses import dataclass
+from typing import Any
+
+import psycopg
+import pytest
+
+from motif.agent.core.effects import (
+    EffectMeta,
+    EffectState,
+    IllegalTransition,
+    JournalUnavailable,
+    RecoveryMode,
+)
+from motif.agent.core.kernel import OperationKind
+from motif.agent.ext import effects_postgres
+from motif.agent.ext.effects_postgres import SCHEMA_SQL, PostgresEffectJournal, create_schema
+
+META = EffectMeta((OperationKind.TOOL_CALL, "crm", "update"), "d" * 64, RecoveryMode.IDEMPOTENT_KEY)
+S = EffectState
+
+
+@dataclass
+class Row:
+    kind: str
+    resource: str
+    action: str
+    digest: str
+    recovery: str
+    state: str
+    steps: int
+    owner: str | None
+    leased: bool
+
+
+class FakeDatabase:
+    def __init__(self) -> None:
+        self.rows: dict[str, Row] = {}
+        self.transitions: list[tuple[str, int, str, str]] = []
+        self.queries: list[tuple[str, tuple[Any, ...]]] = []
+        self.fail_next: Exception | None = None
+        self.renew_results: list[int | Exception] = []
+        self.connects: list[dict[str, Any]] = []
+        self.connections: list[FakeConnection] = []
+        self.lock = threading.Lock()
+
+
+class FakeCursor:
+    def __init__(self, database: FakeDatabase) -> None:
+        self.db = database
+        self.rowcount = -1
+        self._rows: list[Any] = []
+
+    def execute(self, query: str, parameters: tuple[Any, ...]) -> None:
+        db = self.db
+        with db.lock:
+            db.queries.append((query, parameters))
+            if db.fail_next is not None:
+                error, db.fail_next = db.fail_next, None
+                raise error
+            self._dispatch(query, parameters)
+
+    def _dispatch(self, query: str, p: tuple[Any, ...]) -> None:
+        db = self.db
+        if query.startswith("INSERT INTO agent_effects "):
+            if p[0] in db.rows:
+                self.rowcount = 0
+                return
+            db.rows[p[0]] = Row(p[1], p[2], p[3], p[4], p[5], p[6], 1, p[7], True)
+            self.rowcount = 1
+        elif query.startswith("INSERT INTO agent_effect_transitions"):
+            db.transitions.append((p[0], p[1], p[2], p[3]))
+        elif query.startswith("SELECT state, steps, owner_id"):
+            row = db.rows.get(p[0])
+            self._rows = [] if row is None else [(row.state, row.steps, row.owner, row.leased)]
+        elif query.startswith("UPDATE agent_effects SET state"):
+            row = db.rows[p[5]]
+            row.state, row.steps, row.owner, row.leased = p[0], p[1], p[2], bool(p[3])
+        elif query.startswith("UPDATE agent_effects SET lease_until"):
+            result = db.renew_results.pop(0) if db.renew_results else None
+            if isinstance(result, Exception):
+                raise result
+            self.rowcount = (
+                result
+                if result is not None
+                else sum(1 for r in db.rows.values() if r.owner == p[1] and r.state in p[2])
+            )
+        elif query.startswith("SELECT state FROM agent_effects"):
+            row = db.rows.get(p[0])
+            self._rows = [] if row is None else [(row.state,)]
+        elif query.startswith("SELECT route_kind"):
+            row = db.rows.get(p[0])
+            self._rows = (
+                []
+                if row is None
+                else [(row.kind, row.resource, row.action, row.digest, row.recovery)]
+            )
+        elif query.startswith("SELECT state FROM agent_effect_transitions"):
+            steps = sorted((s, state) for e, s, state, _ in db.transitions if e == p[0])
+            self._rows = [(state,) for _, state in steps]
+        elif query.startswith("SELECT effect_id FROM agent_effects"):
+            states, owner, limit = p
+            ids = sorted(
+                effect_id
+                for effect_id, r in db.rows.items()
+                if r.state in states and (r.owner == owner or not r.leased)
+            )
+            self._rows = [(effect_id,) for effect_id in ids[:limit]]
+        else:
+            raise AssertionError(f"unexpected query {query}")
+
+    def fetchone(self) -> Any:
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self) -> list[Any]:
+        return list(self._rows)
+
+    def __enter__(self) -> "FakeCursor":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+
+class FakeConnection:
+    def __init__(self, database: FakeDatabase) -> None:
+        self.db = database
+        self.closed = False
+        self.executed: list[str] = []
+
+    def transaction(self) -> "nullcontext[None]":
+        return nullcontext()
+
+    def cursor(self) -> FakeCursor:
+        return FakeCursor(self.db)
+
+    def execute(self, query: str) -> None:
+        self.executed.append(query)
+
+    def close(self) -> None:
+        self.closed = True
+
+    def __enter__(self) -> "FakeConnection":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+
+@pytest.fixture
+def database(monkeypatch: pytest.MonkeyPatch) -> FakeDatabase:
+    db = FakeDatabase()
+
+    def connect(dsn: str, **kwargs: Any) -> FakeConnection:
+        db.connects.append({"dsn": dsn, **kwargs})
+        connection = FakeConnection(db)
+        db.connections.append(connection)
+        return connection
+
+    monkeypatch.setattr(psycopg, "connect", connect)
+    return db
+
+
+@contextmanager
+def opened(**options: Any) -> Iterator[PostgresEffectJournal]:
+    journal = PostgresEffectJournal(
+        "postgresql://fake", owner_id=options.pop("owner_id", "w1"), lease_seconds=3600, **options
+    )
+    try:
+        yield journal
+    finally:
+        journal.close()
+
+
+def test_constructor_validation() -> None:
+    with pytest.raises(ValueError, match="owner_id: must not be empty"):
+        PostgresEffectJournal("x", owner_id="")
+    with pytest.raises(ValueError, match="lease_seconds: must be positive"):
+        PostgresEffectJournal("x", owner_id="w", lease_seconds=0)
+    with pytest.raises(ValueError, match="renew_interval_seconds"):
+        PostgresEffectJournal("x", owner_id="w", lease_seconds=10, renew_interval_seconds=0)
+    with pytest.raises(ValueError, match="max_listed: must be at least 1"):
+        PostgresEffectJournal("x", owner_id="w", max_listed=0)
+    assert PostgresEffectJournal("x", owner_id="w").owner_id == "w"
+
+
+def test_create_schema_runs_the_ddl_with_autocommit(database: FakeDatabase) -> None:
+    create_schema("postgresql://fake")
+    assert database.connects == [{"dsn": "postgresql://fake", "autocommit": True}]
+    assert database.connections[0].executed == [SCHEMA_SQL]
+    assert database.connections[0].closed is True
+
+
+def test_begin_append_and_reads(database: FakeDatabase) -> None:
+    with opened(connect_timeout_seconds=7) as journal:
+        journal.begin("e1", META)
+        assert journal.renewing_leases is True
+        journal.append("e1", S.AUTHORIZED)
+        journal.append("e1", S.DISPATCHED)
+        assert journal.state_of("e1") is S.DISPATCHED
+        assert journal.state_of("missing") is None
+        assert journal.meta_of("e1") == META
+        assert journal.history("e1") == (S.INTENT_RECORDED, S.AUTHORIZED, S.DISPATCHED)
+        assert journal.unfinished() == ("e1",)
+        journal.append("e1", S.CONFIRMED)
+        assert journal.unfinished() == ()
+        row = database.rows["e1"]
+        assert (row.state, row.steps, row.owner, row.leased) == ("confirmed", 4, None, False)
+    assert database.transitions == [
+        ("e1", 1, "intent_recorded", "w1"),
+        ("e1", 2, "authorized", "w1"),
+        ("e1", 3, "dispatched", "w1"),
+        ("e1", 4, "confirmed", "w1"),
+    ]
+    insert = next(p for q, p in database.queries if q.startswith("INSERT INTO agent_effects "))
+    assert insert == (
+        "e1",
+        "tool_call",
+        "crm",
+        "update",
+        "d" * 64,
+        "idempotent_key",
+        "intent_recorded",
+        "w1",
+        3600,
+    )
+    assert database.connects == [
+        {"dsn": "postgresql://fake", "autocommit": True, "connect_timeout": 7}
+    ]
+    assert database.connections[0].closed is True
+
+
+def test_unfinished_query_passes_states_owner_and_limit(database: FakeDatabase) -> None:
+    with opened(max_listed=2) as journal:
+        for effect_id in ("c", "a", "b"):
+            journal.begin(effect_id, META)
+        assert journal.unfinished() == ("a", "b")
+    query, parameters = next(
+        (q, p) for q, p in database.queries if q.startswith("SELECT effect_id")
+    )
+    assert parameters == (["authorized", "dispatched", "intent_recorded"], "w1", 2)
+    assert "LIMIT %s" in query
+
+
+def test_refusals_for_duplicates_missing_and_illegal_transitions(database: FakeDatabase) -> None:
+    with opened() as journal:
+        journal.begin("e1", META)
+        with pytest.raises(IllegalTransition, match="'e1' already has a record"):
+            journal.begin("e1", META)
+        with pytest.raises(KeyError):
+            journal.append("ghost", S.AUTHORIZED)
+        with pytest.raises(IllegalTransition, match="cannot go from intent_recorded to dispatched"):
+            journal.append("e1", S.DISPATCHED)
+        with pytest.raises(KeyError):
+            journal.meta_of("ghost")
+        with pytest.raises(KeyError):
+            journal.history("ghost")
+    assert [t[1] for t in database.transitions] == [1]
+
+
+def test_a_live_lease_of_another_owner_blocks_and_an_expired_one_is_taken_over(
+    database: FakeDatabase,
+) -> None:
+    with opened(owner_id="w1") as first:
+        first.begin("e1", META)
+    with opened(owner_id="w2") as second:
+        with pytest.raises(IllegalTransition, match="'e1' is held by w1 until its lease ends"):
+            second.append("e1", S.AUTHORIZED)
+        assert second.unfinished() == ()
+        database.rows["e1"].leased = False
+        assert second.unfinished() == ("e1",)
+        second.append("e1", S.AUTHORIZED)
+        assert database.rows["e1"].owner == "w2"
+        assert database.transitions[-1] == ("e1", 2, "authorized", "w2")
+
+
+def test_database_errors_become_journal_unavailable_and_reconnect(database: FakeDatabase) -> None:
+    with opened() as journal:
+        journal.begin("e1", META)
+        database.fail_next = psycopg.OperationalError("server closed the connection")
+        with pytest.raises(JournalUnavailable, match="ext/effects_postgres.py: OperationalError"):
+            journal.state_of("e1")
+        assert database.connections[0].closed is True
+        assert journal.state_of("e1") is S.INTENT_RECORDED
+        assert len(database.connects) == 2
+        database.connections[1].closed = True
+        assert journal.history("e1") == (S.INTENT_RECORDED,)
+        assert len(database.connects) == 3
+        database.fail_next = psycopg.errors.UniqueViolation("dup")
+        with pytest.raises(JournalUnavailable, match="UniqueViolation"):
+            journal.append("e1", S.AUTHORIZED)
+        assert journal.state_of("e1") is S.INTENT_RECORDED
+
+
+def test_renew_leases_counts_held_unfinished_effects(database: FakeDatabase) -> None:
+    with opened() as journal:
+        journal.begin("e1", META)
+        journal.begin("e2", META)
+        journal.append("e2", S.ABANDONED)
+        assert journal.renew_leases() == 1
+
+
+def wait_until(condition: Any) -> None:
+    deadline = time.monotonic() + 5
+    while not condition():
+        assert time.monotonic() < deadline
+        time.sleep(0.005)
+
+
+def test_background_renewal_survives_failures_and_stops_when_idle(
+    database: FakeDatabase, caplog: pytest.LogCaptureFixture
+) -> None:
+    database.renew_results = [psycopg.OperationalError("blip"), 1, 0]
+    journal = PostgresEffectJournal(
+        "postgresql://fake", owner_id="w1", lease_seconds=1, renew_interval_seconds=0.01
+    )
+    try:
+        with caplog.at_level(logging.WARNING, logger=effects_postgres.__name__):
+            journal.begin("e1", META)
+            wait_until(lambda: not journal.renewing_leases)
+        assert database.renew_results == []
+        assert "renew_leases: failed: ext/effects_postgres.py: OperationalError" in caplog.text
+        renewals = [
+            q for q, _ in database.queries if q.startswith("UPDATE agent_effects SET lease")
+        ]
+        assert len(renewals) == 3
+        journal.append("e1", S.AUTHORIZED)
+        assert journal.renewing_leases is True
+    finally:
+        journal.close()
+    assert journal.renewing_leases is False

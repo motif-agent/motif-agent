@@ -372,11 +372,14 @@ async def model_proxy(
         raise ValueError(f"{MODULE}: read_timeout: must be positive")
     if max_connections < 1:
         raise ValueError(f"{MODULE}: max_connections: must be at least 1")
+    upstream = _checked_upstream(upstream)
+    if not seam.allows(upstream):
+        raise ValueError(f"{MODULE}: upstream: '{upstream}' is not one of the seam's origins")
     proxy = _ModelProxy(
         seam,
         ctx,
         api_key=api_key,
-        upstream=_checked_upstream(upstream),
+        upstream=upstream,
         timeout=timeout,
         read_timeout=read_timeout,
         max_connections=max_connections,

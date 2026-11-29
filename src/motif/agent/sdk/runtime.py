@@ -927,6 +927,15 @@ class Context:
         if any(operation.route not in scope for scope in self._call_scopes):
             raise MediationDenied(NODE_SCOPE_DENIAL)
 
+    async def _refuse_out_of_scope(self, operation: Operation, effect_id: str) -> None:
+        if all(operation.route in scope for scope in self._call_scopes):
+            return
+
+        async def refuse() -> EffectOutcome:
+            raise MediationDenied(NODE_SCOPE_DENIAL)
+
+        await self._audited_effect(operation, effect_id, refuse)
+
     def _require_permission(self, permission: Permission) -> None:
         denial = self._runtime.permission_denial(permission)
         if denial is None:

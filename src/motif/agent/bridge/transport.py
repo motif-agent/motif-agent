@@ -2,6 +2,7 @@ import base64
 import json
 import urllib.parse
 import uuid
+from collections.abc import Iterable
 from typing import Any
 
 from motif.agent.bridge.contract import HTTP_ACTION, Inspect, RequestRefused
@@ -10,12 +11,45 @@ from motif.agent.core.kernel import Adapter, Operation, OperationKind, Route
 
 MODULE = "bridge/transport.py"
 DECODED_BODY_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding"})
+DEFAULT_PORTS = {"http": 80, "https": 443}
 INSTALL_HINT = "install a model SDK extra such as: pip install 'motif-agent[anthropic]'"
 
 try:
     import httpx2
 except ImportError as error:
     raise ImportError(f"{MODULE}: httpx2: package is not installed; {INSTALL_HINT}") from error
+
+
+def origin_of(url: "httpx2.URL | str") -> str:
+    parsed = url if isinstance(url, httpx2.URL) else httpx2.URL(url)
+    scheme = parsed.scheme.lower()
+    if scheme not in DEFAULT_PORTS or not parsed.host:
+        raise ValueError(f"{MODULE}: origin: '{parsed}' is not an absolute http(s) URL")
+    port = parsed.port or DEFAULT_PORTS[scheme]
+    return f"{scheme}://{parsed.host.lower()}:{port}"
+
+
+def _origin_text(url: httpx2.URL) -> str:
+    try:
+        return origin_of(url)
+    except ValueError:
+        return f"{url.scheme}://{url.netloc.decode('ascii', 'replace')}"
+
+
+def _checked_origins(origins: Iterable[str]) -> frozenset[str]:
+    if isinstance(origins, str):
+        raise ValueError(f"{MODULE}: origins: pass a collection of origins, not one string")
+    checked: set[str] = set()
+    for origin in origins:
+        parsed = httpx2.URL(origin)
+        if parsed.userinfo or parsed.raw_path not in {b"", b"/"} or parsed.fragment:
+            raise ValueError(
+                f"{MODULE}: origins: '{origin}' must be scheme://host[:port] with no path"
+            )
+        checked.add(origin_of(parsed))
+    if not checked:
+        raise ValueError(f"{MODULE}: origins: name at least one upstream origin")
+    return frozenset(checked)
 
 
 def _body_of(request: httpx2.Request) -> Any:
@@ -30,6 +64,7 @@ def _body_of(request: httpx2.Request) -> Any:
 def _described(token: str, request: httpx2.Request) -> dict[str, Any]:
     return {
         "token": token,
+        "origin": _origin_text(request.url),
         "method": request.method,
         "path": request.url.raw_path.split(b"?", 1)[0].decode("ascii"),
         "betas": sorted(
@@ -53,12 +88,14 @@ class MediatedHttp:
         self,
         resource: str,
         *,
+        origins: Iterable[str],
         transport: httpx2.AsyncBaseTransport | None = None,
         inspect: Inspect | None = None,
     ) -> None:
         if not resource:
             raise ValueError(f"{MODULE}: resource: must be non-empty")
         self.resource = resource
+        self.origins = _checked_origins(origins)
         self._upstream = transport or httpx2.AsyncHTTPTransport()
         self._inspect = inspect
         self._pending: dict[str, httpx2.Request] = {}
@@ -73,6 +110,19 @@ class MediatedHttp:
 
     def client(self, ctx: MediatedContext, **options: Any) -> httpx2.AsyncClient:
         return httpx2.AsyncClient(transport=_SeamTransport(self, ctx), **options)
+
+    def allows(self, url: "httpx2.URL | str") -> bool:
+        try:
+            return origin_of(url) in self.origins
+        except ValueError:
+            return False
+
+    def _require_allowed(self, request: httpx2.Request) -> None:
+        if not self.allows(request.url):
+            raise RequestRefused(
+                f"{MODULE}: origin: {request.url.scheme}://{request.url.netloc.decode('ascii')} "
+                "is not an allowed upstream"
+            )
 
     async def _mediate(self, ctx: MediatedContext, request: httpx2.Request) -> httpx2.Response:
         token = uuid.uuid4().hex
@@ -94,6 +144,7 @@ class MediatedHttp:
         request = self._pending.get(described["token"])
         if request is None:
             raise RequestRefused(f"{MODULE}: request: no pending request for this operation")
+        self._require_allowed(request)
         if self._inspect is not None:
             self._inspect(described)
         response = await self._upstream.handle_async_request(request)

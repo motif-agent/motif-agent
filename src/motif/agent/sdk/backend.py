@@ -397,6 +397,7 @@ class _JournaledContext(_TrackingContext):
     ) -> EffectOutcome:
         payload = snapshot_of(value)
         operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
+        await self._refuse_out_of_scope(operation, effect_id)
         journal_id, state = self._journal_slot(effect_id, first_use)
         effects = self._runtime.effects
         if state is None or not first_use:

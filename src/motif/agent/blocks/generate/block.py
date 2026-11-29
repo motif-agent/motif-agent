@@ -6,7 +6,7 @@ from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, req
 from motif.agent.sdk import Context, block
 
 
-@block(role="generate", description="텍스트 생성(답변·요약·재작성)")
+@block(role="generate", description="Generate text (answer, summary, rewrite)")
 async def generate(
     ctx: Context,
     model: ModelProvider,

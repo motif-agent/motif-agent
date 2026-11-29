@@ -50,7 +50,7 @@ def _manifest(arguments: argparse.Namespace) -> int:
         return 0
     output = Path(arguments.output)
     output.write_text(text, encoding="utf-8")
-    print(f"매니페스트를 {output}에 썼습니다.")
+    print(f"wrote the manifest to {output}")
     return 0
 
 
@@ -62,8 +62,8 @@ def _trace(arguments: argparse.Namespace) -> int:
         )
     if trace.torn_tail or trace.invalid_lines:
         print(
-            f"경고: 감사 로그에 읽지 못한 줄이 있습니다(마지막 줄 손상: {trace.torn_tail}, "
-            f"잘못된 줄: {list(trace.invalid_lines)}).",
+            f"warning: the audit log has unreadable lines (torn last line: {trace.torn_tail}, "
+            f"invalid lines: {list(trace.invalid_lines)}).",
             file=sys.stderr,
         )
     if arguments.format == "mermaid":
@@ -162,30 +162,38 @@ def _run(arguments: argparse.Namespace) -> int:
     _print_result(result)
     print(f"run_id: {run_id}")
     if replayer is not None:
-        print(f"재생: 녹화본 {arguments.replay}, 적중 {replayer.hits}, 누락 {replayer.misses}")
+        print(
+            f"replay: recording {arguments.replay}, hits {replayer.hits}, misses {replayer.misses}"
+        )
     if app.audit_path is not None:
-        print(f"실행 기록 보기: motif-agent trace --audit {app.audit_path} --run {run_id}")
+        print(f"view the run: motif-agent trace --audit {app.audit_path} --run {run_id}")
     return 0
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="motif-agent", description="에이전트 개발 도구")
+    parser = argparse.ArgumentParser(prog="motif-agent", description="agent development tools")
     commands = parser.add_subparsers(dest="command", required=True)
-    manifest = commands.add_parser("manifest", help="매니페스트 JSON 생성")
-    manifest.add_argument("--app", required=True, help="AgentApp을 돌려주는 module:function")
-    manifest.add_argument("-o", "--output", help="출력 파일(생략 시 표준 출력)")
+    manifest = commands.add_parser("manifest", help="write the manifest JSON")
+    manifest.add_argument("--app", required=True, help="module:function that returns an AgentApp")
+    manifest.add_argument("-o", "--output", help="output file (standard output if omitted)")
     manifest.set_defaults(handler=_manifest)
-    trace = commands.add_parser("trace", help="감사 로그에서 한 실행의 트리 재구성")
-    trace.add_argument("--audit", required=True, help="감사 로그 JSONL 파일")
+    trace = commands.add_parser("trace", help="rebuild one run's tree from an audit log")
+    trace.add_argument("--audit", required=True, help="audit log JSONL file")
     trace.add_argument("--run", required=True, help="run_id")
     trace.add_argument("--format", choices=("json", "mermaid"), default="json")
     trace.set_defaults(handler=_trace)
-    run = commands.add_parser("run", help="개발 구성에서 에이전트 한 번 실행(Try it out)")
-    run.add_argument("--app", required=True, help="AgentApp을 돌려주는 module:function")
-    run.add_argument("--agent", required=True, help="실행할 에이전트 이름")
-    run.add_argument("--input", default="{}", help="키워드 인자 JSON 객체")
-    run.add_argument("--run-id", help="run_id(생략 시 자동 생성)")
-    run.add_argument("--replay", help="녹화본 디렉터리(FileRecordVault); 모델·도구 대신 재생")
+    run = commands.add_parser(
+        "run", help="run an agent once in the development configuration (try it out)"
+    )
+    run.add_argument("--app", required=True, help="module:function that returns an AgentApp")
+    run.add_argument("--agent", required=True, help="name of the agent to run")
+    run.add_argument("--input", default="{}", help="keyword arguments as a JSON object")
+    run.add_argument("--run-id", help="run_id (generated if omitted)")
+    run.add_argument(
+        "--replay",
+        help="recording directory (FileRecordVault); replays models and tools "
+        "instead of calling them",
+    )
     run.set_defaults(handler=_run)
     return parser
 

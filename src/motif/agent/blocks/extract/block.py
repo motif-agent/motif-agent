@@ -46,7 +46,7 @@ def require_consistent_arguments(
     require_attempts(attempts, "blocks/extract/block.py")
 
 
-@block(role="extract", description="개체·슬롯 추출(위치 포함)")
+@block(role="extract", description="Extract entities and slots (with positions)")
 async def extract(
     ctx: Context,
     text: str,

@@ -17,7 +17,7 @@ def require_consistent_arguments(
     require_attempts(attempts, "blocks/resolve_date/block.py")
 
 
-@block(role="resolve_date", description="한국어 날짜 표현을 실제 날짜로")
+@block(role="resolve_date", description="Resolve a Korean date expression to a date")
 async def resolve_date(
     ctx: Context,
     expression: str,

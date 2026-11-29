@@ -190,7 +190,7 @@ def trace_mermaid(trace: RunTrace) -> str:
     for operation in trace.operations:
         label = _mermaid_label(
             operation.operation_id,
-            ", ".join(operation.node_ids) or "node_id 없음",
+            ", ".join(operation.node_ids) or "no node_id",
             ", ".join(_event_summary(e) for e in operation.events),
         )
         lines.append(f"  {identifiers[operation.operation_id]}[{label}]")
@@ -207,6 +207,6 @@ def trace_mermaid(trace: RunTrace) -> str:
         lines.extend(f"  {unknown} -.-> {identifiers[o.operation_id]}" for o in group)
     if loose:
         summary = ", ".join(_event_summary(e) for e in loose)
-        lines.append(f"  loose[{_mermaid_label('operation_id 없음', summary)}]")
+        lines.append(f"  loose[{_mermaid_label('no operation_id', summary)}]")
     lines.append("  classDef unknown stroke-dasharray: 4 4")
     return "\n".join(lines) + "\n"

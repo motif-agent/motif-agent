@@ -104,7 +104,10 @@ def no_method() -> ValueError:
     return ValueError("blocks/classify/block.py: method: give rules, an embedder, or a model")
 
 
-@block(role="classify", description="후보 라벨 중 고르기(의도, 감정, 범위 밖 탐지)")
+@block(
+    role="classify",
+    description="Choose among candidate labels (intent, sentiment, out-of-scope detection)",
+)
 async def classify(
     ctx: Context,
     text: str | Mapping[str, Any],
@@ -152,7 +155,7 @@ async def classify(
 
 @block(
     role="classify_batch",
-    description="여러 입력을 규칙 우선으로 분류하고 남은 입력을 모델 호출 한 번에 묻기",
+    description="Classify many inputs by rules first and ask the model about the rest in one call",
 )
 async def classify_batch(
     ctx: Context,

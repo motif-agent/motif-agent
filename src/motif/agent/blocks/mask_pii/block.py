@@ -11,7 +11,7 @@ from motif.agent.blocks.mask_pii.service import (
 from motif.agent.sdk import Context, block
 
 
-@block(role="mask_pii", description="형식이 분명한 개인정보 탐지·마스킹")
+@block(role="mask_pii", description="Detect and mask personal data with a clear format")
 async def mask_pii(
     ctx: Context, text: str, *, patterns: Patterns = DEFAULT_PATTERNS, mask: str = DEFAULT_MASK
 ) -> Masked:

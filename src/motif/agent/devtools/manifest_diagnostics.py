@@ -30,7 +30,8 @@ def configuration_diagnostics(app: AgentApp, graph: Graph, slot_ids: Iterable[st
         graph.report(
             "error",
             "release_policy_unavailable",
-            f"송출 정책을 사용할 수 없어 모든 송출이 보류됩니다({basis.denial or '정책 없음'}).",
+            "No release policy is available, so every release is withheld "
+            f"({basis.denial or 'no policy'}).",
             None,
         )
     known = set(slot_ids)
@@ -38,7 +39,7 @@ def configuration_diagnostics(app: AgentApp, graph: Graph, slot_ids: Iterable[st
         graph.report(
             "error",
             "candidate_slot_unknown",
-            f"후보가 가리키는 슬롯 {slot_id}가 매니페스트에 없습니다.",
+            f"The slot {slot_id} that the candidate names is not in the manifest.",
             None,
         )
 
@@ -51,15 +52,16 @@ def _route_diagnostics(runtime: Runtime, graph: Graph) -> None:
                 graph.report(
                     "error",
                     "route_unregistered",
-                    f"{route_text(route)} 경로가 런타임에 등록되어 있지 않아 실행 시 거부됩니다.",
+                    f"The route {route_text(route)} is not registered with the runtime, "
+                    "so it is refused at run time.",
                     source,
                 )
     for route in registered - set(graph.routes):
         graph.report(
             "info",
             "route_unreferenced",
-            f"{route_text(route)} 경로는 등록되어 있지만 분석한 코드가 참조하지 않습니다. "
-            "동적 호출과 리터럴이 아닌 인자로 만든 경로는 분석하지 않습니다.",
+            f"The route {route_text(route)} is registered but the analysed code does not use it. "
+            "Dynamic calls and routes built from non-literal arguments are not analysed.",
             route_text(route),
         )
 
@@ -88,8 +90,9 @@ def _scope_diagnostics(graph: Graph) -> None:
                 graph.report(
                     "warning",
                     "scope_conflict",
-                    f"{inner.name}의 호출 범위 중 {', '.join(beyond)}는 {spec.name}의 범위 밖이라 "
-                    f"{spec.name}를 거쳐 실행하면 쓸 수 없습니다.",
+                    f"{', '.join(beyond)} in the call scope of {inner.name} "
+                    "is outside the scope of "
+                    f"{spec.name}, so it cannot be used when run through {spec.name}.",
                     inner_id,
                 )
         for route, sources in graph.routes.items():
@@ -99,8 +102,9 @@ def _scope_diagnostics(graph: Graph) -> None:
                 graph.report(
                     "warning",
                     "call_outside_scope",
-                    f"{route_text(route)} 경로는 {spec.name}의 호출 범위(calls) 밖이라 "
-                    "실행 시 node_scope로 거부됩니다.",
+                    f"The route {route_text(route)} is outside the call scope (calls) "
+                    f"of {spec.name}, "
+                    "so it is refused at run time with node_scope.",
                     source,
                 )
 
@@ -133,8 +137,8 @@ def _client_diagnostics(graph: Graph) -> None:
             graph.report(
                 "warning",
                 "unmediated_client",
-                f"{name}(...)가 http_client 없이 만들어져 SDK 요청이 중재를 지나지 않습니다"
-                f"({where}). MediatedHttp(...).client(ctx)를 넘기세요.",
+                f"{name}(...) is created without http_client, so SDK requests bypass mediation "
+                f"({where}). Pass MediatedHttp(...).client(ctx).",
                 spec.node_id,
             )
 
@@ -147,13 +151,14 @@ def _dimension_diagnostics(runtime: Runtime, graph: Graph) -> None:
                 graph.report(
                     "error",
                     "verifier_missing",
-                    f"차원 {dimension}에 등록된 검증기가 없습니다.",
+                    f"No verifier is registered for the dimension {dimension}.",
                     source,
                 )
     for dimension in policy_dimensions(runtime) - verified:
         graph.report(
             "error",
             "required_dimension_without_verifier",
-            f"정책이 차원 {dimension}를 요구하지만 등록된 검증기가 없어 송출이 보류됩니다.",
+            f"The policy requires the dimension {dimension} but no verifier is registered, "
+            "so releases are withheld.",
             f"{VERIFIER_SLOT_PREFIX}{dimension}",
         )

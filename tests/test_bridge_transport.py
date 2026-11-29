@@ -38,6 +38,22 @@ def test_strict_json_refuses_what_plain_json_would_accept(text: str, message: st
         strict_json(text)
 
 
+def test_strict_json_limits_depth_itself() -> None:
+    from motif.agent.bridge.contract import MAXIMUM_DEPTH
+
+    deepest = "[" * MAXIMUM_DEPTH + "]" * MAXIMUM_DEPTH
+    assert strict_json(deepest) is not None
+    with pytest.raises(ValueError, match="nested too deeply"):
+        strict_json("[" + deepest + "]")
+    with pytest.raises(ValueError, match="nested too deeply"):
+        strict_json(("[" + deepest + "]").encode())
+
+
+def test_brackets_inside_strings_do_not_count_toward_depth() -> None:
+    text = json.dumps({"a": "[" * 1000, "b": ['\\"{' * 500]})
+    assert strict_json(text)["a"] == "[" * 1000
+
+
 @pytest.mark.parametrize(
     ("url", "origin"),
     [

@@ -1,0 +1,106 @@
+[project]
+name = "motif-agent"
+version = "0.1.0"
+description = "Contract-based runtime that mediates agent model and tool calls"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = ["motif-viewer>=0.1,<0.2"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/motif-agent/motif-agent"
+
+[project.scripts]
+motif-agent = "motif.agent.devtools.cli:main"
+
+[project.optional-dependencies]
+pymupdf = ["pymupdf>=1.24"]
+docling = ["docling>=2"]
+asymmetric = ["cryptography>=43"]
+otel = ["opentelemetry-api>=1.27"]
+otel-file = ["opentelemetry-api>=1.27", "opentelemetry-sdk>=1.27"]
+postgres = ["psycopg[binary]>=3.2"]
+mcp = ["mcp>=2.3,<3", "jsonschema>=4.20"]
+langchain = ["langchain-core>=1.0"]
+sql = ["sqlglot>=30,<31"]
+openai = ["openai>=1.0"]
+openai-agents = ["openai-agents>=0.26"]
+claude-agent-sdk = ["claude-agent-sdk>=0.2.189"]
+anthropic = ["anthropic>=0.40"]
+gemini = ["google-genai>=1.0"]
+mistral = ["mistralai>=3.9"]
+cohere = ["cohere>=5.0"]
+bedrock = ["boto3>=1.35"]
+ollama = ["ollama>=0.4"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "cryptography>=43",
+    "opentelemetry-api>=1.27",
+    "opentelemetry-sdk>=1.27",
+    "sqlglot>=30,<31",
+    "httpx>=0.28.1",
+    "langchain-core>=1.0",
+    "openai>=1.0",
+    "openai-agents>=0.26",
+    "claude-agent-sdk>=0.2.189",
+    "anthropic>=0.40",
+    "google-genai>=1.0",
+    "mistralai>=3.9",
+    "cohere>=5.0",
+    "boto3>=1.35",
+    "ollama>=0.4",
+    "psycopg[binary]>=3.2",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/motif"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "src/motif",
+    "tests",
+    "README.md",
+    "README.ko.md",
+    "LICENSE",
+    "pyproject.toml",
+]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N"]
+ignore = ["N818"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src", "tests"]
+mypy_path = ["src", "tests"]
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "--strict-markers"

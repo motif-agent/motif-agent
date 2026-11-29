@@ -1,0 +1,395 @@
+import asyncio
+import hmac
+import json
+import secrets
+from collections.abc import AsyncIterator, Iterable
+from contextlib import asynccontextmanager, suppress
+from dataclasses import dataclass
+from http import HTTPStatus
+from urllib.parse import urlsplit
+
+from motif.agent.bridge.contract import RequestRefused
+from motif.agent.bridge.transport import MediatedHttp
+from motif.agent.core.effects import MediatedContext
+from motif.agent.core.kernel import MediationDenied
+
+MODULE = "bridge/proxy.py"
+LOOPBACK = "127.0.0.1"
+DEFAULT_UPSTREAM = "https://api.anthropic.com"
+DEFAULT_TIMEOUT = 600.0
+DEFAULT_READ_TIMEOUT = 30.0
+DEFAULT_MAX_CONNECTIONS = 64
+TOKEN_HEADER = "x-api-key"
+HTTP_VERSION = "HTTP/1.1"
+MAX_HEAD_BYTES = 64 * 1024
+MAX_BODY_BYTES = 32 * 1024 * 1024
+HEAD_END = b"\r\n\r\n"
+LINE_END = b"\r\n"
+HEX_DIGITS = frozenset(b"0123456789abcdefABCDEF")
+HOP_BY_HOP = frozenset(
+    {
+        "connection",
+        "keep-alive",
+        "proxy-connection",
+        "proxy-authenticate",
+        "proxy-authorization",
+        "te",
+        "trailer",
+        "transfer-encoding",
+        "upgrade",
+        "host",
+        "content-length",
+    }
+)
+NOT_FORWARDED = HOP_BY_HOP | {TOKEN_HEADER, "authorization", "accept-encoding"}
+NOT_RETURNED = HOP_BY_HOP | {"content-encoding"}
+
+Headers = list[tuple[str, str]]
+
+
+@dataclass(frozen=True)
+class ProxyEndpoint:
+    base_url: str
+    token: str
+
+    @property
+    def environment(self) -> dict[str, str]:
+        return {"ANTHROPIC_BASE_URL": self.base_url, "ANTHROPIC_API_KEY": self.token}
+
+
+class _Rejected(Exception):
+    def __init__(self, status: HTTPStatus, kind: str, reason: str) -> None:
+        super().__init__(f"{MODULE}: request: {reason}")
+        self.status = status
+        self.kind = kind
+
+
+def _bad(reason: str) -> _Rejected:
+    return _Rejected(HTTPStatus.BAD_REQUEST, "invalid_request_error", reason)
+
+
+@dataclass(frozen=True)
+class _Request:
+    method: str
+    target: str
+    headers: Headers
+    body: bytes
+    keep_alive: bool
+
+
+def _values(headers: Headers, name: str) -> list[str]:
+    return [value for key, value in headers if key == name]
+
+
+def _tokens(headers: Headers, name: str) -> list[str]:
+    return [
+        part.strip().lower()
+        for value in _values(headers, name)
+        for part in value.split(",")
+        if part.strip()
+    ]
+
+
+def _parsed_head(head: bytes) -> tuple[str, str, Headers]:
+    start, *lines = head[: -len(HEAD_END)].decode("latin-1").split("\r\n")
+    parts = start.split(" ")
+    if len(parts) != 3:
+        raise _bad("request line must be 'METHOD /path HTTP/1.1'")
+    method, target, version = parts
+    if version != HTTP_VERSION:
+        raise _Rejected(
+            HTTPStatus.HTTP_VERSION_NOT_SUPPORTED, "invalid_request_error", "only HTTP/1.1"
+        )
+    if not target.startswith("/"):
+        raise _bad("only origin-form targets such as /v1/messages are served")
+    headers: Headers = []
+    for line in lines:
+        name, separator, value = line.partition(":")
+        if not separator or not name or name != name.strip():
+            raise _bad(f"malformed header line {line[:40]!r}")
+        headers.append((name.lower(), value.strip()))
+    return method, target, headers
+
+
+async def _read_head(reader: asyncio.StreamReader) -> bytes | None:
+    try:
+        return await reader.readuntil(HEAD_END)
+    except asyncio.IncompleteReadError as error:
+        if not error.partial.strip():
+            return None
+        raise _bad("connection closed inside the request head") from error
+    except asyncio.LimitOverrunError as error:
+        raise _Rejected(
+            HTTPStatus.REQUEST_HEADER_FIELDS_TOO_LARGE,
+            "invalid_request_error",
+            f"request head is larger than {MAX_HEAD_BYTES} bytes",
+        ) from error
+
+
+def _too_large() -> _Rejected:
+    return _Rejected(
+        HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+        "request_too_large",
+        f"request body is larger than {MAX_BODY_BYTES} bytes",
+    )
+
+
+async def _read_chunked(reader: asyncio.StreamReader) -> bytes:
+    body = bytearray()
+    while True:
+        size_text = (await reader.readuntil(LINE_END))[: -len(LINE_END)].split(b";", 1)[0].strip()
+        if not size_text or not set(size_text) <= HEX_DIGITS:
+            raise _bad("malformed chunk size")
+        size = int(size_text, 16)
+        if size == 0:
+            break
+        if len(body) + size > MAX_BODY_BYTES:
+            raise _too_large()
+        body += await reader.readexactly(size)
+        if await reader.readexactly(len(LINE_END)) != LINE_END:
+            raise _bad("chunk is not followed by CRLF")
+    while await reader.readuntil(LINE_END) != LINE_END:
+        pass
+    return bytes(body)
+
+
+async def _read_body(reader: asyncio.StreamReader, headers: Headers) -> bytes:
+    codings = _tokens(headers, "transfer-encoding")
+    lengths = _values(headers, "content-length")
+    if codings and lengths:
+        raise _bad("Transfer-Encoding and Content-Length must not be sent together")
+    if _tokens(headers, "content-encoding") not in ([], ["identity"]):
+        raise _Rejected(
+            HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+            "invalid_request_error",
+            "compressed request bodies are not supported",
+        )
+    if _values(headers, "expect"):
+        raise _Rejected(
+            HTTPStatus.EXPECTATION_FAILED, "invalid_request_error", "Expect is not supported"
+        )
+    try:
+        if codings:
+            if codings != ["chunked"]:
+                raise _Rejected(
+                    HTTPStatus.NOT_IMPLEMENTED,
+                    "invalid_request_error",
+                    f"transfer coding {codings} is not supported",
+                )
+            return await _read_chunked(reader)
+        if not lengths:
+            return b""
+        if len(set(lengths)) != 1 or not (lengths[0].isascii() and lengths[0].isdigit()):
+            raise _bad("Content-Length must be one decimal number")
+        if int(lengths[0]) > MAX_BODY_BYTES:
+            raise _too_large()
+        return await reader.readexactly(int(lengths[0]))
+    except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, ValueError) as error:
+        raise _bad("request body ended early or is malformed") from error
+
+
+def _forwarded(headers: Headers, api_key: str) -> Headers:
+    dropped = NOT_FORWARDED | set(_tokens(headers, "connection"))
+    kept = [(name, value) for name, value in headers if name not in dropped]
+    return [*kept, (TOKEN_HEADER, api_key), ("accept-encoding", "identity")]
+
+
+def _returned(headers: Iterable[tuple[str, str]]) -> Headers:
+    return [(name, value) for name, value in headers if name.lower() not in NOT_RETURNED]
+
+
+def _error_answer(status: HTTPStatus, kind: str, message: str) -> tuple[int, Headers, bytes]:
+    body = {"type": "error", "error": {"type": kind, "message": message}}
+    return status, [("content-type", "application/json")], json.dumps(body).encode("utf-8")
+
+
+def _encoded(status: int, headers: Headers, body: bytes, *, keep_alive: bool) -> bytes:
+    try:
+        phrase = HTTPStatus(status).phrase
+    except ValueError:
+        phrase = ""
+    lines = [f"{HTTP_VERSION} {status} {phrase}".rstrip()]
+    lines += [f"{name}: {value}" for name, value in headers]
+    lines += [
+        f"content-length: {len(body)}",
+        f"connection: {'keep-alive' if keep_alive else 'close'}",
+    ]
+    return ("\r\n".join(lines) + "\r\n\r\n").encode("latin-1") + body
+
+
+class _ModelProxy:
+    def __init__(
+        self,
+        seam: MediatedHttp,
+        ctx: MediatedContext,
+        *,
+        api_key: str,
+        upstream: str,
+        timeout: float,
+        read_timeout: float,
+        max_connections: int,
+    ) -> None:
+        self._read_timeout = read_timeout
+        self._max_connections = max_connections
+        self._client = seam.client(ctx, timeout=timeout)
+        self._api_key = api_key
+        self._upstream = upstream
+        self.token = secrets.token_urlsafe(32)
+        self._connections: set[asyncio.Task[None]] = set()
+
+    def _authenticate(self, headers: Headers) -> None:
+        presented = _values(headers, TOKEN_HEADER)
+        if len(presented) != 1 or not hmac.compare_digest(
+            presented[0].encode("utf-8"), self.token.encode("utf-8")
+        ):
+            raise _Rejected(
+                HTTPStatus.UNAUTHORIZED,
+                "authentication_error",
+                f"{TOKEN_HEADER} must carry this proxy's token",
+            )
+
+    def _timed_out(self, what: str) -> _Rejected:
+        return _Rejected(
+            HTTPStatus.REQUEST_TIMEOUT,
+            "invalid_request_error",
+            f"{what} was not received within {self._read_timeout} seconds",
+        )
+
+    async def _read(self, reader: asyncio.StreamReader) -> _Request | None:
+        try:
+            async with asyncio.timeout(self._read_timeout):
+                head = await _read_head(reader)
+                if head is None:
+                    return None
+                method, target, headers = _parsed_head(head)
+                self._authenticate(headers)
+        except TimeoutError as error:
+            raise self._timed_out("request head") from error
+        try:
+            async with asyncio.timeout(self._read_timeout):
+                body = await _read_body(reader, headers)
+        except TimeoutError as error:
+            raise self._timed_out("request body") from error
+        keep_alive = "close" not in _tokens(headers, "connection")
+        return _Request(method, target, headers, body, keep_alive)
+
+    async def _answer(self, request: _Request) -> tuple[int, Headers, bytes]:
+        try:
+            response = await self._client.request(
+                request.method,
+                self._upstream + request.target,
+                headers=_forwarded(request.headers, self._api_key),
+                content=request.body,
+            )
+        except (RequestRefused, MediationDenied) as error:
+            return _error_answer(
+                HTTPStatus.FORBIDDEN,
+                "permission_error",
+                f"{MODULE}: request: refused by mediation: {error}",
+            )
+        except Exception as error:
+            return _error_answer(
+                HTTPStatus.BAD_GATEWAY,
+                "api_error",
+                f"{MODULE}: request: upstream call failed ({type(error).__name__})",
+            )
+        return response.status_code, _returned(response.headers.multi_items()), response.content
+
+    async def serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        connection = asyncio.current_task()
+        if len(self._connections) >= self._max_connections:
+            status, headers, body = _error_answer(
+                HTTPStatus.SERVICE_UNAVAILABLE,
+                "overloaded_error",
+                f"{MODULE}: connection: more than {self._max_connections} connections are open",
+            )
+            writer.write(_encoded(status, headers, body, keep_alive=False))
+            with suppress(ConnectionError):
+                await writer.drain()
+            writer.close()
+            with suppress(ConnectionError):
+                await writer.wait_closed()
+            return
+        if connection is not None:
+            self._connections.add(connection)
+        try:
+            while True:
+                try:
+                    request = await self._read(reader)
+                except _Rejected as rejected:
+                    status, headers, body = _error_answer(
+                        rejected.status, rejected.kind, str(rejected)
+                    )
+                    writer.write(_encoded(status, headers, body, keep_alive=False))
+                    await writer.drain()
+                    return
+                if request is None:
+                    return
+                status, headers, body = await self._answer(request)
+                writer.write(_encoded(status, headers, body, keep_alive=request.keep_alive))
+                await writer.drain()
+                if not request.keep_alive:
+                    return
+        except ConnectionError:
+            return
+        finally:
+            writer.close()
+            with suppress(ConnectionError):
+                await writer.wait_closed()
+            if connection is not None:
+                self._connections.discard(connection)
+
+    async def aclose(self) -> None:
+        for connection in list(self._connections):
+            connection.cancel()
+        await asyncio.gather(*self._connections, return_exceptions=True)
+        await self._client.aclose()
+
+
+def _checked_upstream(upstream: str) -> str:
+    parts = urlsplit(upstream)
+    if parts.scheme not in {"https", "http"} or not parts.netloc:
+        raise ValueError(f"{MODULE}: upstream: must be an absolute http(s) URL")
+    if parts.path not in {"", "/"} or parts.query or parts.fragment:
+        raise ValueError(f"{MODULE}: upstream: must not carry a path, query or fragment")
+    return f"{parts.scheme}://{parts.netloc}"
+
+
+@asynccontextmanager
+async def model_proxy(
+    seam: MediatedHttp,
+    ctx: MediatedContext,
+    *,
+    api_key: str,
+    upstream: str = DEFAULT_UPSTREAM,
+    timeout: float = DEFAULT_TIMEOUT,
+    read_timeout: float = DEFAULT_READ_TIMEOUT,
+    max_connections: int = DEFAULT_MAX_CONNECTIONS,
+) -> AsyncIterator[ProxyEndpoint]:
+    if not api_key:
+        raise ValueError(f"{MODULE}: api_key: must be non-empty")
+    if read_timeout <= 0:
+        raise ValueError(f"{MODULE}: read_timeout: must be positive")
+    if max_connections < 1:
+        raise ValueError(f"{MODULE}: max_connections: must be at least 1")
+    proxy = _ModelProxy(
+        seam,
+        ctx,
+        api_key=api_key,
+        upstream=_checked_upstream(upstream),
+        timeout=timeout,
+        read_timeout=read_timeout,
+        max_connections=max_connections,
+    )
+    try:
+        server = await asyncio.start_server(proxy.serve, LOOPBACK, 0, limit=MAX_HEAD_BYTES)
+    except BaseException:
+        await proxy.aclose()
+        raise
+    try:
+        port = server.sockets[0].getsockname()[1]
+        yield ProxyEndpoint(f"http://{LOOPBACK}:{port}", proxy.token)
+    finally:
+        server.close()
+        await proxy.aclose()
+        await server.wait_closed()

@@ -4,6 +4,8 @@
 
 필수 의존성은 구조 뷰어 [motif-viewer](https://github.com/motif-agent/motif-viewer)(`motif.viewer`) 하나다. 의존 방향은 `motif.agent → motif.viewer` 한쪽뿐이다. `motif`는 두 배포본이 함께 쓰는 네임스페이스 패키지(PEP 420)이므로 이 배포본은 `motif/agent`만 담고 `motif/__init__.py`를 두지 않는다.
 
+개발자 문서(구성요소, 보안 보장, 표준 블록, SDK 이음새 등)는 [motif-doc](https://github.com/motif-agent/motif-doc), 예제 에이전트와 배포·퀵스타트 구성은 [examples](https://github.com/motif-agent/examples)에 있다.
+
 ## 설치
 
 ```bash

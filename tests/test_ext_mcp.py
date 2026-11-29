@@ -137,3 +137,13 @@ async def test_closing_does_not_wait_out_the_reconnect_delay() -> None:
         while opened < 2:
             await asyncio.sleep(0.01)
         await connection.__aexit__(None, None, None)
+
+
+def test_a_terminated_session_counts_as_lost_but_other_invalid_requests_do_not() -> None:
+    from mcp import MCPError
+
+    from motif.agent.ext.mcp import _session_lost
+
+    assert _session_lost(MCPError(-32600, "Session terminated"))
+    assert not _session_lost(MCPError(-32600, "Invalid request: bad params"))
+    assert not _session_lost(MCPError(-32602, "Invalid params"))

@@ -5,6 +5,7 @@ from typing import Any
 try:
     from sqlglot import exp
     from sqlglot.dialects.dialect import Dialect
+    from sqlglot.dialects.tsql import TSQL
     from sqlglot.errors import SqlglotError
 except ModuleNotFoundError as error:
     if error.name != "sqlglot":
@@ -239,15 +240,27 @@ TSQL_STATEMENT_WORDS = STATEMENT_WORDS | frozenset(
         "CLOSE",
         "CONTINUE",
         "DEALLOCATE",
+        "DISABLE",
+        "DUMP",
+        "ENABLE",
+        "END",
         "FETCH",
+        "GET",
         "GOTO",
         "IF",
+        "LINENO",
+        "LOAD",
+        "MOVE",
         "OPEN",
+        "OPENXML",
         "PRINT",
         "RAISERROR",
         "READTEXT",
+        "RECEIVE",
         "RETURN",
         "REVERT",
+        "SAVE",
+        "SEND",
         "SETUSER",
         "THROW",
         "UPDATETEXT",
@@ -255,7 +268,6 @@ TSQL_STATEMENT_WORDS = STATEMENT_WORDS | frozenset(
         "WRITETEXT",
     }
 )
-SEMICOLON_FREE_DIALECTS = frozenset({"tsql"})
 
 
 class SqlInvalid(SdkError):
@@ -343,6 +355,10 @@ def writes_or_hides_a_statement(
         return not present_parts(node) <= READ_ONLY_QUERY_PARTS
     if isinstance(node, exp.Identifier):
         return not node.quoted and node.name.upper() in statement_words
+    if isinstance(node, exp.SessionParameter):
+        return True
+    if isinstance(node, exp.Parameter) and isinstance(node.this, exp.Parameter):
+        return True
     return isinstance(node, WRITING_NODES)
 
 
@@ -554,11 +570,7 @@ def row_cap(statement: exp.Expr) -> int | None:
 
 def statement_violations(statement: exp.Expr, policy: SqlPolicy) -> set[str]:
     found: set[str] = set()
-    words = (
-        TSQL_STATEMENT_WORDS
-        if policy.dialect.lower() in SEMICOLON_FREE_DIALECTS
-        else STATEMENT_WORDS
-    )
+    words = TSQL_STATEMENT_WORDS if isinstance(policy.resolved_dialect, TSQL) else STATEMENT_WORDS
     if not reads_only(statement, words):
         found.add(NOT_A_SELECT)
     if not reads_only_allowed_tables(statement, policy.allowed_tables):
@@ -580,7 +592,7 @@ def violations(sql: str, policy: SqlPolicy) -> tuple[str, ...]:
     try:
         tokens = dialect.tokenize(sql)
         parsed = dialect.parser().parse(tokens, sql)
-    except (SqlglotError, RecursionError):
+    except (SqlglotError, RecursionError, ValueError, IndexError, TypeError):
         return (NOT_PARSABLE,)
     statements = [
         statement

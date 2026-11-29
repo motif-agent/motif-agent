@@ -65,6 +65,13 @@ DATE_EXPRESSION = re.compile(
 )
 
 
+RELATIVE_MENTION = re.compile(
+    rf"{NOT_AFTER_HANGUL}(?:{one_of(DAY_OFFSETS)})"
+    rf"|{NOT_AFTER_DIGIT}\d+\s*(?:{one_of((*DAYS_PER_UNIT, *MONTH_UNITS))})"
+    rf"\s*(?:{one_of(DIRECTIONS)})"
+)
+
+
 class DateInvalid(SdkError): ...
 
 
@@ -127,6 +134,8 @@ def date_of(part: Mapping[str, Any], today: date) -> date | None:
 def resolve_by_rules(expression: str, today: date) -> date | None:
     found = list(DATE_EXPRESSION.finditer(expression))
     if len(found) != 1 or UNMODELLED_QUALIFIER.match(expression, found[0].end()):
+        return None
+    if len(RELATIVE_MENTION.findall(expression)) > 1:
         return None
     try:
         return date_of(found[0].groupdict(), today)

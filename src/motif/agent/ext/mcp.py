@@ -22,6 +22,8 @@ DEFAULT_RECONNECT_DELAY_SECONDS = 1.0
 DEFAULT_POLL_SECONDS = 60.0
 MAX_LIST_PAGES = 50
 SESSION_LOST_CODES = frozenset({-32000, -32001})
+INVALID_REQUEST = -32600
+SESSION_TERMINATED = "session terminated"
 
 try:
     from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
@@ -279,7 +281,10 @@ def _session_lost(error: Exception) -> bool:
         from mcp import MCPError
     except ImportError:
         return True
-    return not isinstance(error, MCPError) or error.code in SESSION_LOST_CODES
+    if not isinstance(error, MCPError) or error.code in SESSION_LOST_CODES:
+        return True
+    message = str(getattr(error, "message", "") or error).lower()
+    return error.code == INVALID_REQUEST and SESSION_TERMINATED in message
 
 
 class McpConnection:

@@ -92,3 +92,33 @@ def test_the_policy_requires_a_dialect(dialect: str | None) -> None:
 def test_the_policy_options_are_keyword_only() -> None:
     with pytest.raises(TypeError):
         SqlPolicy(frozenset({"t"}), "postgres")  # type: ignore[call-arg]
+
+
+@pytest.mark.parametrize("dialect", ["fabric", "tsql, normalization_strategy=case_sensitive"])
+def test_tsql_variants_get_the_tsql_statement_words(dialect: str) -> None:
+    assert violations("SELECT TOP 1 id FROM t RETURN", policy(dialect))
+
+
+@pytest.mark.parametrize(
+    ("dialect", "sql"),
+    [("mysql", "SELECT @@datadir LIMIT 1"), ("tsql", "SELECT TOP 1 @@version FROM t")],
+)
+def test_server_variables_are_refused(dialect: str, sql: str) -> None:
+    assert violations(sql, policy(dialect))
+
+
+def test_bind_parameters_still_pass() -> None:
+    unrestricted = SqlPolicy(frozenset({"t"}), dialect="tsql")
+    assert violations("SELECT TOP 1 id FROM t WHERE id = @id", unrestricted) == ()
+
+
+@pytest.mark.parametrize(
+    ("dialect", "sql"),
+    [
+        ("tsql", "SELECT TOP 1 HASHBYTES(name) FROM t"),
+        ("snowflake", "SELECT OBJECT_CONSTRUCT(name) FROM t LIMIT 1"),
+        ("postgres", "SELECT VAR_MAP(name) FROM t LIMIT 1"),
+    ],
+)
+def test_sql_the_parser_cannot_build_is_not_parsable(dialect: str, sql: str) -> None:
+    assert violations(sql, policy(dialect)) == ("not_parsable",)

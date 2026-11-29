@@ -82,10 +82,11 @@ class ComplianceVerifier:
         absent = missing_fields(released, self._fields)
         if absent:
             return unchecked(absent)
+        texts = selected_strings(released, self._fields, "", keys_and_numbers=False)
         diagnostics = [
             Diagnostic("required_notice_missing", "", f"rule {number}")
             for number, rule in enumerate(self._required, start=1)
-            if not any(rule.search(text) for _, text in strings)
+            if not any(rule.search(text) for _, text in texts)
         ]
         return VerificationResult(Verdict.FAIL if diagnostics else Verdict.PASS, tuple(diagnostics))
 

@@ -128,3 +128,15 @@ async def test_citation_with_an_unknown_quote_fails() -> None:
     verifier = CitationVerifier("citation", DOCUMENTS)
     assert await verdict_of(verifier, cited("revenue fell sharply")) is Verdict.FAIL
     assert await verdict_of(verifier, cited(None)) is Verdict.FAIL
+
+
+async def test_a_required_notice_is_not_satisfied_by_a_key_or_a_number() -> None:
+    from motif.agent.blocks.assurance import ComplianceVerifier
+    from motif.agent.core.digest import snapshot_of as snapshot
+
+    check = ComplianceVerifier("c.ok", required=[r"(?i)disclaimer|42"])
+    for subject in ({"answer": "Buy X now", "disclaimer": ""}, {"answer": "Buy X", "n": 42}):
+        result = await check.verify(None, snapshot(subject), ())  # type: ignore[arg-type]
+        assert result.verdict.value == "fail"
+    passing = await check.verify(None, snapshot({"answer": "Disclaimer: not advice"}), ())  # type: ignore[arg-type]
+    assert passing.verdict.value == "pass"

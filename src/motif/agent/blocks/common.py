@@ -38,19 +38,23 @@ def is_empty(value: object) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
-def string_values(value: Any, path: str) -> Iterator[tuple[str, str]]:
+def string_values(
+    value: Any, path: str, *, keys_and_numbers: bool = True
+) -> Iterator[tuple[str, str]]:
     if isinstance(value, str):
         yield path, value
     elif isinstance(value, int | float) and not isinstance(value, bool):
-        yield path, str(value)
+        if keys_and_numbers:
+            yield path, str(value)
     elif isinstance(value, dict):
         for key, item in value.items():
             located = f"{path}.{key}" if path else key
-            yield located, key
-            yield from string_values(item, located)
+            if keys_and_numbers:
+                yield located, key
+            yield from string_values(item, located, keys_and_numbers=keys_and_numbers)
     elif isinstance(value, list):
         for index, item in enumerate(value):
-            yield from string_values(item, f"{path}[{index}]")
+            yield from string_values(item, f"{path}[{index}]", keys_and_numbers=keys_and_numbers)
 
 
 def object_response(response: Any, rejection: type[Exception], module: str) -> dict[str, Any]:
@@ -85,14 +89,16 @@ def compiled_rules(module: str, target: str, rules: Sequence[str]) -> Rules:
 
 
 def selected_strings(
-    value: Any, fields: Iterable[str] | None, origin: str
+    value: Any, fields: Iterable[str] | None, origin: str, *, keys_and_numbers: bool = True
 ) -> list[tuple[str, str]]:
     if fields is None:
-        return list(string_values(value, origin))
+        return list(string_values(value, origin, keys_and_numbers=keys_and_numbers))
     return [
         located
         for field in fields
         for located in string_values(
-            part_of(value, field), f"{origin}.{field}" if origin else field
+            part_of(value, field),
+            f"{origin}.{field}" if origin else field,
+            keys_and_numbers=keys_and_numbers,
         )
     ]

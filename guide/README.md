@@ -43,5 +43,5 @@ uv run --with pygments python guide/generator/build.py
 ## 현재 내용과 다른 부분
 
 - 배포 절은 `Q. 퀵스타트` 하나만 둔다. 운영 구성·컨테이너·Kubernetes·AWS 예제는 [motif-agent/examples](https://github.com/motif-agent/examples)의 `examples/deploy`를 본다.
-- 튜토리얼 출력(`outputs.json`, `outputs2.json`)과 문제 해결 출력(`errs`)은 motif-agent 0.1.0으로 다시 실행해 확인했다. `evaldemo`, `blocks/blocks.json`, `pg`, `otel`의 출력과 뷰어 화면 캡처는 원본 agent-base-code 0.6.0으로 실행해 얻은 것이며, 옮길 때 모듈·패키지·명령 이름(`agent.*`→`motif.agent.*`, `agent_viewer`→`motif.viewer`, `agent-base-code`→`motif-agent`, CLI `agent`→`motif-agent`)만 바꿨다.
+- 튜토리얼 출력(`outputs.json`, `outputs2.json`)과 문제 해결 출력(`errs`)은 motif-agent 0.1.0으로 다시 실행해 확인했다. `blocks/blocks.json`의 예제는 MediatedHttp `origins` 필수화·`SqlPolicy` 키워드 인자화 이후의 motif-agent로 모두 다시 실행해 출력이 같음을 확인했다(`generate`의 인용과 `resolve_date`의 입력은 새 규칙에 맞게 바꿨다). `evaldemo`, `pg`, `otel`의 출력과 뷰어 화면 캡처는 원본 agent-base-code 0.6.0으로 실행해 얻은 것이며, 옮길 때 모듈·패키지·명령 이름(`agent.*`→`motif.agent.*`, `agent_viewer`→`motif.viewer`, `agent-base-code`→`motif-agent`, CLI `agent`→`motif-agent`)만 바꿨다.
 - `Q. 퀵스타트` 페이지의 명령 출력은 현재 compose 구성으로 다시 실행하지 못해 싣지 않았다.

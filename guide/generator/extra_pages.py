@@ -145,7 +145,7 @@ ext_rows = [
     ["효과 저널", "<code>begin</code>, <code>append</code>, <code>state_of</code>, <code>meta_of</code>, <code>history</code>, <code>unfinished</code>", "<code>Runtime.local(journal=)</code>", "<code>FileEffectJournal</code>"],
     ["앵커·카운터", "<code>HeadAnchor.load/record</code>, <code>MonotonicCounter</code>", "<code>FileEffectJournal(anchor=)</code>, <code>FileHeadAnchor(counter=)</code>", "<code>examples/deploy/secure_runtime.py</code>"],
     ["진단 보관", "<code>put(key, value)</code>, <code>get(key)</code>", "<code>Runtime.local(diagnostic_records=)</code>", "<code>JsonRecordStore</code>"],
-    ["외부 SDK 요청 검사", "<code>(described: Mapping) -&gt; None</code>. 거부는 <code>RequestRefused</code>", "<code>MediatedHttp(resource, inspect=)</code>", "<code>Ruleset</code>, <code>examples/seams</code>"],
+    ["외부 SDK 요청 검사", "<code>(described: Mapping) -&gt; None</code>. 거부는 <code>RequestRefused</code>", "<code>MediatedHttp(resource, origins=, inspect=)</code>", "<code>Ruleset</code>, <code>examples/seams</code>"],
     ["LangChain", "<code>LangChainModel</code>, <code>LangChainTool</code>, <code>MediatedChatModel</code>, <code>mediated_tool</code>", "<code>providers=[...]</code>", "<code>motif.agent.ext.langchain</code>"]]
 E1 = doc("ext", "확장", "E1. 확장점", "프레임워크를 바꾸지 않고 기능을 붙이는 자리입니다. 모두 Protocol(구조적 타입)이라 상속 없이 메서드만 맞추면 됩니다.",
     "<h2>확장점 목록</h2>" + table(["확장점", "구현할 형태", "넘기는 곳", "예"], ext_rows)

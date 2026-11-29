@@ -196,8 +196,9 @@ C3 = doc("con", "개념", "C3. 효과 저널", "도구 호출(<code>TOOL_CALL</c
         ["unknown", "confirmed, failed, human_review, authorized", "상태 조회 결과 / 멱등 키 재시도"],
         ["failed", "authorized", "재시도"], ["confirmed, human_review, abandoned", "(끝)", ""]])
     + "<h2>결과 판정</h2>" + table(["어댑터 결과", "상태", "도구 호출이 돌려주는 것"], [
-        ["값 반환", "confirmed", "결과 값"], ["<code>MediationDenied</code>, <code>DefinitelyNotExecuted</code>", "failed", "<code>ToolOutcomeUnconfirmed</code> 예외"],
-        ["그 밖의 예외(타임아웃, 연결 끊김 등)", "unknown", "<code>ToolOutcomeUnconfirmed</code> 예외"]])
+        ["값 반환", "confirmed", "결과 값"], ["<code>DefinitelyNotExecuted</code>, 디스패치 전 거부(<code>MediationDenied</code>, 승인 거절 <code>DeniedBeforeDispatch</code>)", "failed", "<code>ToolOutcomeUnconfirmed</code> 예외"],
+        ["그 밖의 예외(타임아웃, 연결 끊김, 어댑터 안의 <code>MediationDenied</code> 등)", "unknown", "<code>ToolOutcomeUnconfirmed</code> 예외"],
+        ["취소(<code>CancelledError</code>)", "unknown", "취소가 그대로 올라감. 감사에는 <code>operation.failed</code>(<code>cancelled</code>)"]])
     + "<h2>재시작 복구와 재시도</h2><ul class='plain'><li>재시작 시 <code>dispatched</code>였던 효과는 <code>unknown</code>, 그 전 단계였던 효과는 <code>abandoned</code>가 됩니다.</li>"
     "<li><code>unknown</code>은 경로의 복구 방식이 멱등 키(<code>IDEMPOTENT_KEY</code>)일 때만 같은 요청으로 재시도할 수 있습니다.</li>"
     "<li>상태 조회(<code>STATUS_LOOKUP</code>) 방식이면 조회 결과로 confirmed, failed, human_review 중 하나가 됩니다.</li>"
@@ -255,7 +256,7 @@ D1 = doc("ref", "레퍼런스", "D1. Runtime", "런타임을 만드는 두 진�
         ["result_observers", "개발 구성 전용 결과 관측자"], ["agents, registered", "development와 같음"], ["diagnostic_records", "진단 영구 보관 저장소(<code>put</code>/<code>get</code>)"],
         ["limits", "<code>RuntimeLimits</code>"], ["run_sequence", "실행 순번 발급기"]])
     + "<h2>RuntimeLimits</h2>" + table(["필드", "기본값", "넘으면"], [
-        ["max_open_runs", "1024", "<code>run_capacity_exceeded</code>"], ["max_suspended_runs", "1024", "<code>suspended_capacity_exceeded</code>"],
+        ["max_open_runs", "1024", "<code>run_capacity_exceeded</code>"], ["max_suspended_runs", "1024", "<code>suspended_capacity_exceeded</code>(중단 실행만 센다. 그만큼 중단돼 있으면 새 실행 거부)"],
         ["max_outstanding_permits", "4096", "<code>permit_capacity_exceeded</code>"], ["max_evidence_records", "65536", "<code>evidence_capacity_exceeded</code>"]])
     + "<h2>runtime.run(external_id, principal=..., *, closing_seconds=30.0)</h2><p>실행을 여는 비동기 컨텍스트 관리자입니다. 같은 ID가 열려 있으면 <code>run_id_active</code>로 거부합니다. 나갈 때 진행 중인 연산을 <code>closing_seconds</code>까지 기다리고 <code>run.completed</code> 또는 <code>run.failed</code>를 남깁니다. 실행 안팎의 상태 전이는 아래와 같습니다.</p><div class='motion' data-scenes='4'></div>"
     + snippet('async with runtime.run("question-1") as ctx:\n    result = await support_agent(ctx, "연차는 며칠인가요?")', "python")
@@ -278,6 +279,7 @@ D3 = doc("ref", "레퍼런스", "D3. 데코레이터", "네 데코레이터는 �
         ["<code>@block</code>", "<code>block(*, grants=(), role=None, description=None, calls=None)</code>", "새 범위에서 실행하고 <code>block.*</code> 이벤트 기록. <code>grants</code> 차원이 PASS가 아니면 <code>VerificationFailed</code>"],
         ["<code>@register</code>", "<code>register(resource, action, *, encode=None, decode=None, recovery=None, description=None)</code>", "도구로 등록. 호출 형태 <code>await 도구(ctx, effect_id, *args)</code>. confirmed가 아니면 <code>ToolOutcomeUnconfirmed</code>"],
         ["<code>@verifier</code>", "<code>verifier(dimension, *, verifier_id=None, version=\"1\", description=None)</code>", "함수를 검증기로. 동기 <code>(subject, evidence)</code>와 비동기 <code>(calls, subject, evidence)</code> 모두 가능"]])
+    + "<p><code>@agent</code>, <code>@block</code>과 <code>@register</code>는 <code>async def</code> 함수만 받습니다. 동기 함수는 꾸밀 때 <code>SdkError</code>(<code>... must be an async function (async def)</code>)입니다.</p>"
     + "<h2>호출 범위 calls</h2><p><code>[(OperationKind, 자원, 동작), ...]</code>입니다. <code>None</code>이면 제한 없음, 빈 목록이면 아무것도 못 부릅니다. 바깥 노드와 교집합으로 쌓이고, 범위 밖 호출은 <code>MediationDenied(\"node_scope\")</code>입니다.</p>"
     + "<h2>겹쳐 쓰기</h2><p><code>@register</code>를 <code>@agent</code>나 <code>@block</code> <b>바깥</b>에 쓰면 그 노드가 정책의 권한을 갖습니다. 안쪽에 쓰면 <code>SdkError</code>입니다.</p>")
 

@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src=".github/assets/banner.svg" alt="motif agent: Mediate every call. Release what passes. A contract-based runtime for plain Python agents." width="100%">
+<img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/banner.svg" alt="motif agent: Mediate every call. Release what passes. A contract-based runtime for plain Python agents." width="100%">
 
 <br>
 <br>
@@ -41,7 +41,7 @@ and releases only results that pass the checks their policy requires.
 ## Preview
 
 <div align="center">
-<img src=".github/assets/demo.gif" alt="A terminal runs a small support agent twice with motif-agent run: the first answer cites a source and is released, the second has no source and is blocked with the diagnostic sources_missing. motif-agent trace then rebuilds the blocked run from the audit log, and the motif viewer shows both runs laid over the agent's structure." width="100%">
+<img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/demo.gif" alt="A terminal runs a small support agent twice with motif-agent run: the first answer cites a source and is released, the second has no source and is blocked with the diagnostic sources_missing. motif-agent trace then rebuilds the blocked run from the audit log, and the motif viewer shows both runs laid over the agent's structure." width="100%">
 <br>
 <sub>Real output from the <a href="#try-an-agent-from-the-command-line">support agent below</a>. The terminal frames are rendered from captured stdout, the viewer frames are screenshots of <code>motif-viewer page</code>. CLI and viewer messages are currently in Korean.</sub>
 </div>
@@ -480,8 +480,8 @@ deferred required_dimension_deferred
 ## Architecture
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg">
-  <img src=".github/assets/architecture.svg" alt="Architecture: a plain async agent calls ctx.invoke, ctx.call, ctx.verify and ctx.release. Calls pass the mediation kernel (route registry, policy layers or a signed bundle, permits and approvals, effect journal). Verifiers issue receipts with pass, fail, unknown or not_applicable. The release gate returns release, block, revise, abstain or human_review. Every step is written to the audit log. Below are the packages core, sdk, blocks, bridge, ext and devtools, and the one required dependency motif.viewer." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/architecture-dark.svg">
+  <img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/architecture.svg" alt="Architecture: a plain async agent calls ctx.invoke, ctx.call, ctx.verify and ctx.release. Calls pass the mediation kernel (route registry, policy layers or a signed bundle, permits and approvals, effect journal). Verifiers issue receipts with pass, fail, unknown or not_applicable. The release gate returns release, block, revise, abstain or human_review. Every step is written to the audit log. Below are the packages core, sdk, blocks, bridge, ext and devtools, and the one required dependency motif.viewer." width="100%">
 </picture>
 
 | Package | Responsibility |
@@ -664,7 +664,7 @@ motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] 
 
 <div align="center">
 
-<img src=".github/assets/logo.svg" alt="motif agent logo" width="56">
+<img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/logo.svg" alt="motif agent logo" width="56">
 
 <p><b>Mediate every call. Release what passes.</b></p>
 

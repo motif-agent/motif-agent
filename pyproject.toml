@@ -67,9 +67,6 @@ dev = [
     "psycopg[binary]>=3.2",
 ]
 
-[tool.uv.sources]
-motif-viewer = { git = "https://github.com/motif-agent/motif-viewer", branch = "main" }
-
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"

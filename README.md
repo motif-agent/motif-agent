@@ -79,7 +79,7 @@ asyncio.run(main())
 
 ## 개발 환경
 
-[uv](https://docs.astral.sh/uv/)를 쓴다. motif-viewer가 PyPI에 올라가기 전에는 `[tool.uv.sources]`가 motif-viewer 저장소의 `main` 브랜치를 가리킨다. 이 설정은 개발 환경에만 쓰이고 빌드한 패키지의 의존성 메타데이터(`motif-viewer>=0.1,<0.2`)에는 들어가지 않는다.
+[uv](https://docs.astral.sh/uv/)를 쓴다. motif-viewer도 PyPI에서 받는다.
 
 ```bash
 uv sync --frozen
@@ -99,10 +99,10 @@ make build
 
 `uv build`가 `dist/`에 wheel(`motif_agent-<버전>-py3-none-any.whl`)과 sdist(`motif_agent-<버전>.tar.gz`)를 만든다. wheel에는 `motif/agent/` 전체와 `py.typed`가 들어가고 `motif/__init__.py`는 들어가지 않는다. sdist에는 `src/motif`, `tests`, `README.md`, `LICENSE`, `pyproject.toml`이 들어간다.
 
-빌드한 wheel을 새 가상환경에 설치해 확인한다. motif-viewer가 PyPI에 없으면 저장소에서 함께 설치한다.
+빌드한 wheel을 새 가상환경에 설치해 확인한다. motif-viewer는 PyPI에서 함께 설치된다.
 
 ```bash
-uv venv /tmp/motif-check && uv pip install --python /tmp/motif-check dist/motif_agent-*.whl "motif-viewer @ git+https://github.com/motif-agent/motif-viewer"
+uv venv /tmp/motif-check && uv pip install --python /tmp/motif-check dist/motif_agent-*.whl
 ```
 
 ```bash
@@ -115,7 +115,7 @@ uv venv /tmp/motif-check && uv pip install --python /tmp/motif-check dist/motif_
 
 1. PyPI와 TestPyPI에서 `motif-agent` 프로젝트의 Trusted Publisher로 저장소 `motif-agent/motif-agent`, 워크플로 `publish.yml`, 환경 `pypi`·`testpypi`를 등록한다.
 2. GitHub 저장소 설정에 환경 `pypi`·`testpypi`를 만든다.
-3. motif-viewer를 먼저 배포한다. `motif-agent`의 필수 의존성이므로 PyPI에 없으면 `pip install motif-agent`가 실패한다.
+3. 필수 의존성 motif-viewer가 PyPI에 있는지 확인한다(`motif-viewer>=0.1,<0.2`). 의존 범위를 벗어나는 뷰어 버전만 있으면 `pip install motif-agent`가 실패한다.
 4. `pyproject.toml`의 `version`을 올리고 같은 버전의 태그를 푸시한다.
 
 ```bash

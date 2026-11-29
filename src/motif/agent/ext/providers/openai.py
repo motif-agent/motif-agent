@@ -74,8 +74,10 @@ def openai_completion(
             messages.append({"role": "system", "content": request.instruction})
         messages.append({"role": "user", "content": user_content(request)})
         response = await client.chat.completions.create(model=model, messages=messages, **chosen)
+        if not response.choices:
+            raise ValueError(f"{MODULE}: reply: the response has no choices")
         message = response.choices[0].message
-        if message.refusal:
+        if getattr(message, "refusal", None):
             raise ModelRefused(f"{MODULE}: reply: the model refused the request")
         reply = reply_object(message.content or "")
         if response.usage is None:

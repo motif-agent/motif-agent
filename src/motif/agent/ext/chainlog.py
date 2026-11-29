@@ -224,7 +224,7 @@ class ChainLog:
         body_fields = self._policy.body_fields
         try:
             record = json.loads(raw.decode("utf-8"))
-        except ValueError:
+        except (ValueError, RecursionError):
             raise self._corrupt(line_number, "line is not valid JSON") from None
         if not isinstance(record, dict) or set(record) - {"auth"} != body_fields | {"hash"}:
             raise self._corrupt(line_number, "record has unexpected fields")
@@ -315,13 +315,13 @@ class ChainLog:
 
     def _adopt_unanchored_records(self, anchor: HeadAnchor) -> None:
         if self._next_sequence == 0:
+            anchor.record(0, GENESIS_HASH)
+            self._pinned = Anchor(0, GENESIS_HASH)
+            self._hash_at_pinned = GENESIS_HASH
             self._anchor_status = AnchorStatus.VERIFIED
             return
         adopts = self._policy.adopt_unanchored_records
-        crash_window = self._policy.max_records_ahead_of_anchor
-        if not adopts and crash_window is not None and self._next_sequence <= crash_window:
-            return
-        if self._require_anchor or not adopts:
+        if self._require_anchor or not adopts or self._authenticator is not None:
             raise self._anchor_fault(
                 AnchorFault.MISSING,
                 f"{self._next_sequence} records found but no anchor exists",

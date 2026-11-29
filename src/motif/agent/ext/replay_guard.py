@@ -101,6 +101,7 @@ class FileReplayGuard:
         return getattr(self._state_log, "anchored", False) is True
 
     def admit(self, key: str, run_id: str, expires_at: datetime) -> AdmitRefusal | None:
+        _aware(expires_at)
         with self._lock:
             if self._failed:
                 return AdmitRefusal.STATE_FAILED
@@ -180,5 +181,5 @@ class FileReplayGuard:
             raise ValueError("observed_at decreases along the log")
         self._high_water = observed_at
         self._consumed[key] = Consumption(
-            _text(record["run_id"]), datetime.fromisoformat(_text(record["expires_at"]))
+            _text(record["run_id"]), _aware(datetime.fromisoformat(_text(record["expires_at"])))
         )

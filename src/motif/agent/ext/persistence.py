@@ -264,17 +264,19 @@ class FileHeadAnchor:
                 f"ext/persistence.py: {self._path}: anchor file changed since it was last read or "
                 "written"
             )
-        floor = 0 if current is None else current.anchor.sequence
-        if sequence <= floor:
+        if sequence < 0:
+            raise ValueError(f"ext/persistence.py: {self._path}: sequence is negative")
+        if current is not None and sequence <= current.anchor.sequence:
             raise AnchorRegression(
-                f"ext/persistence.py: {self._path}: sequence {sequence} does not exceed {floor}"
+                f"ext/persistence.py: {self._path}: sequence {sequence} does not exceed "
+                f"{current.anchor.sequence}"
             )
         previous_mac = GENESIS_HASH if current is None else current.mac
         stored = StoredAnchor(
             Anchor(sequence, head_hash), previous_mac, self._mac(sequence, head_hash, previous_mac)
         )
         self._replace_atomically(stored)
-        if self._counter is not None:
+        if self._counter is not None and sequence > 0:
             self._counter.advance_to(sequence)
 
     def authenticate_record(self, sequence: int, previous_auth: str, record_hash: str) -> str:
@@ -316,8 +318,8 @@ class FileHeadAnchor:
         head_hash = document["head_hash"]
         previous_mac = document["previous_mac"]
         mac = document["mac"]
-        if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 1:
-            raise self._corrupt("anchor sequence is not a positive integer")
+        if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0:
+            raise self._corrupt("anchor sequence is not a non-negative integer")
         if not all(isinstance(text, str) for text in (head_hash, previous_mac, mac)):
             raise self._corrupt("anchor hashes are not strings")
         if not hmac.compare_digest(self._mac(sequence, head_hash, previous_mac), mac):

@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from types import TracebackType
-from typing import Any, Protocol, Self
+from typing import Any, Literal, Protocol, Self
 
 from motif.agent.core.effects import DefinitelyNotExecuted
 from motif.agent.core.permission_value import Permission
@@ -21,6 +21,7 @@ DEFAULT_CONNECT_TIMEOUT_SECONDS = 10.0
 DEFAULT_RECONNECT_DELAY_SECONDS = 1.0
 DEFAULT_POLL_SECONDS = 60.0
 MAX_LIST_PAGES = 50
+SESSION_LOST_CODES = frozenset({-32000, -32001})
 
 try:
     from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
@@ -31,10 +32,13 @@ except ImportError as error:
 ToolCheck = Callable[[Mapping[str, Any]], None]
 ToolCall = Callable[..., Awaitable[dict[str, Any]]]
 SessionOpener = Callable[[], AbstractAsyncContextManager[Any]]
+CacheMode = Literal["use", "refresh", "bypass"]
 
 
 class McpSession(Protocol):
-    async def list_tools(self, *, cursor: str | None = None) -> Any: ...
+    async def list_tools(
+        self, *, cursor: str | None = None, cache_mode: CacheMode = "use"
+    ) -> Any: ...
 
     async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any: ...
 
@@ -88,7 +92,7 @@ async def _listed_tools(session: McpSession) -> dict[str, Any]:
     tools: dict[str, Any] = {}
     cursor: str | None = None
     for _ in range(MAX_LIST_PAGES):
-        page = await session.list_tools(cursor=cursor)
+        page = await session.list_tools(cursor=cursor, cache_mode="refresh")
         for tool in page.tools:
             tools[str(tool.name)] = tool
         cursor = getattr(page, "next_cursor", None)
@@ -270,6 +274,14 @@ async def follow_tool_changes(
     await asyncio.gather(_listen(toolset, session), _poll(toolset, poll_seconds))
 
 
+def _session_lost(error: Exception) -> bool:
+    try:
+        from mcp import MCPError
+    except ImportError:
+        return True
+    return not isinstance(error, MCPError) or error.code in SESSION_LOST_CODES
+
+
 class McpConnection:
     def __init__(
         self,
@@ -287,6 +299,7 @@ class McpConnection:
         self._ready = asyncio.Event()
         self._broken = asyncio.Event()
         self._closing = False
+        self._in_session = False
         self._owner: asyncio.Task[None] | None = None
 
     async def __aenter__(self) -> Self:
@@ -308,20 +321,20 @@ class McpConnection:
     ) -> None:
         await self._stop()
 
-    async def list_tools(self, *, cursor: str | None = None) -> Any:
+    async def list_tools(self, *, cursor: str | None = None, cache_mode: CacheMode = "use") -> Any:
         session = await self._current()
         try:
-            return await session.list_tools(cursor=cursor)
-        except Exception:
-            self._mark_broken()
+            return await session.list_tools(cursor=cursor, cache_mode=cache_mode)
+        except Exception as error:
+            self._mark_broken_by(error)
             raise
 
     async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
         session = await self._current()
         try:
             return await session.call_tool(name, arguments)
-        except Exception:
-            self._mark_broken()
+        except Exception as error:
+            self._mark_broken_by(error)
             raise
 
     @asynccontextmanager
@@ -330,9 +343,10 @@ class McpConnection:
         async with session.listen(**filters) as events:
             yield events
 
-    def _mark_broken(self) -> None:
-        self._ready.clear()
-        self._broken.set()
+    def _mark_broken_by(self, error: Exception) -> None:
+        if _session_lost(error):
+            self._ready.clear()
+            self._broken.set()
 
     async def _current(self) -> Any:
         try:
@@ -349,6 +363,7 @@ class McpConnection:
             try:
                 async with self._open_session() as session:
                     opened = True
+                    self._in_session = True
                     self._session = session
                     self._ready.set()
                     await self._broken.wait()
@@ -357,6 +372,7 @@ class McpConnection:
                     "%s: connect: session ended: %s", MODULE, type(error).__name__
                 )
             finally:
+                self._in_session = False
                 self._ready.clear()
                 self._broken.clear()
                 self._session = None
@@ -366,6 +382,16 @@ class McpConnection:
     async def _stop(self) -> None:
         self._closing = True
         self._broken.set()
-        if self._owner is not None:
-            await self._owner
-            self._owner = None
+        owner, self._owner = self._owner, None
+        if owner is None:
+            return
+        if not self._in_session:
+            owner.cancel()
+        try:
+            done, _ = await asyncio.wait({owner}, timeout=self._connect_timeout)
+            if not done:
+                owner.cancel()
+                await asyncio.wait({owner})
+        except BaseException:
+            owner.cancel()
+            raise

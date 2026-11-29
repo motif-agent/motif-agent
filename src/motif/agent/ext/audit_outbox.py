@@ -6,10 +6,18 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from motif.agent.core.audit import AuditEvent, AuditUnavailable
-from motif.agent.ext.fileio import OWNER_ONLY_MODE, lock_exclusive, replace_file
+from motif.agent.ext.fileio import (
+    OWNER_ONLY_MODE,
+    fsync_directory,
+    lock_exclusive,
+    replace_file,
+    write_fully,
+)
 
 MODULE = "ext/audit_outbox.py"
 OFFSET_SUFFIX = ".shipped"
+QUARANTINE_SUFFIX = ".quarantine"
+SHIP_LOCK_SUFFIX = ".ship-lock"
 LINE_END = b"\n"
 DEFAULT_BATCH_SIZE = 500
 DEFAULT_ROTATE_BYTES = 16 * 1024 * 1024
@@ -33,6 +41,10 @@ def _at_least_one(name: str, value: int) -> int:
 
 def offset_path(path: Path) -> Path:
     return path.with_name(path.name + OFFSET_SUFFIX)
+
+
+def quarantine_path(path: Path) -> Path:
+    return path.with_name(path.name + QUARANTINE_SUFFIX)
 
 
 def _size_of(path: Path) -> int:
@@ -101,11 +113,22 @@ class OutboxShipper:
         self._max_read_bytes = _at_least_one("max_read_bytes", max_read_bytes)
 
     def ship_once(self) -> int:
+        lock = self._path.with_name(self._path.name + SHIP_LOCK_SUFFIX)
+        descriptor = os.open(lock, os.O_RDWR | os.O_CREAT, OWNER_ONLY_MODE)
+        try:
+            lock_exclusive(descriptor, wait=True)
+            return self._ship_locked()
+        finally:
+            os.close(descriptor)
+
+    def _ship_locked(self) -> int:
         start = shipped_offset(self._path)
         chunk = self._read_from(start)
-        records, consumed = self._complete_lines(chunk)
+        records, damaged, consumed = self._complete_lines(chunk)
         if records:
             self._insert(records)
+        if damaged:
+            self._quarantine(damaged)
         if consumed:
             self._record_offset(start + consumed)
         self._rotate_if_shipped()
@@ -114,13 +137,20 @@ class OutboxShipper:
     def _read_from(self, start: int) -> bytes:
         try:
             with self._path.open("rb") as handle:
-                handle.seek(start)
+                if start > 0:
+                    handle.seek(start - 1)
+                    if handle.read(1) != LINE_END:
+                        raise AuditUnavailable(
+                            f"{MODULE}: ship: {offset_path(self._path)}: offset {start} is not "
+                            "on a line boundary"
+                        )
                 return handle.read(self._max_read_bytes)
         except FileNotFoundError:
             return b""
 
-    def _complete_lines(self, chunk: bytes) -> tuple[list[Mapping[str, Any]], int]:
+    def _complete_lines(self, chunk: bytes) -> tuple[list[Mapping[str, Any]], list[bytes], int]:
         records: list[Mapping[str, Any]] = []
+        damaged: list[bytes] = []
         consumed = 0
         while len(records) < self._batch_size:
             end = chunk.find(LINE_END, consumed)
@@ -136,9 +166,11 @@ class OutboxShipper:
             if not line.strip():
                 continue
             record = self._record_of(line)
-            if record is not None:
+            if record is None:
+                damaged.append(line)
+            else:
                 records.append(record)
-        return records, consumed
+        return records, damaged, consumed
 
     def _record_of(self, line: bytes) -> Mapping[str, Any] | None:
         try:
@@ -148,12 +180,25 @@ class OutboxShipper:
         if isinstance(record, dict) and isinstance(record.get("event_id"), str):
             return record
         logging.getLogger(__name__).warning(
-            "%s: ship: %s: skipped a damaged line", MODULE, self._path
+            "%s: ship: %s: quarantined a damaged line", MODULE, self._path
         )
         return None
 
+    def _quarantine(self, lines: list[bytes]) -> None:
+        target = quarantine_path(self._path)
+        existed = target.exists()
+        descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_APPEND, OWNER_ONLY_MODE)
+        try:
+            write_fully(descriptor, b"".join(line + LINE_END for line in lines))
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+        if not existed:
+            fsync_directory(self._path.resolve().parent)
+
     def _record_offset(self, offset: int) -> None:
         replace_file(offset_path(self._path), str(offset).encode("ascii"), ".shipped-")
+        fsync_directory(self._path.resolve().parent)
 
     def _rotate_if_shipped(self) -> None:
         if _size_of(self._path) < self._rotate_bytes:

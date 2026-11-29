@@ -1,0 +1,156 @@
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any, Literal, get_args
+
+from motif.agent.blocks.common import compiled_rules, is_name, selected_strings
+from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
+from motif.agent.sdk import SdkError
+
+MODULE = "blocks/guardrail/service.py"
+
+Stage = Literal["input", "retrieval", "tool_input", "tool_output", "output"]
+STAGES: frozenset[str] = frozenset(get_args(Stage))
+
+
+class GuardrailInvalid(SdkError): ...
+
+
+class GuardrailDecision(StrEnum):
+    ALLOW = "allow"
+    REVISE = "revise"
+    REVIEW = "review"
+    BLOCK = "block"
+
+
+STRICTNESS = tuple(GuardrailDecision)
+
+
+@dataclass(frozen=True)
+class GuardrailFinding:
+    check_id: str
+    reason_code: str
+    decision: GuardrailDecision
+
+
+@dataclass(frozen=True)
+class GuardrailResult:
+    decision: GuardrailDecision
+    findings: tuple[GuardrailFinding, ...]
+    stage: Stage
+
+    @property
+    def allowed(self) -> bool:
+        return self.decision is GuardrailDecision.ALLOW
+
+
+Ask = Callable[[ModelProvider, ModelRequest], Awaitable[Mapping[str, Any]]]
+GuardrailCheck = Callable[[Any, Stage, Ask], Awaitable[GuardrailFinding | None]]
+
+
+def require_name(target: str, value: object) -> None:
+    if not is_name(value):
+        raise ValueError(f"blocks/guardrail/service.py: {target}: must be a non-empty string")
+
+
+def require_withholding(decision: GuardrailDecision) -> None:
+    if not isinstance(decision, GuardrailDecision) or decision is GuardrailDecision.ALLOW:
+        raise ValueError("blocks/guardrail/service.py: decision: must be block, revise or review")
+
+
+def length_check(*, maximum: int, minimum: int = 1, check_id: str = "length") -> GuardrailCheck:
+    require_name("check_id", check_id)
+    if not 0 <= minimum <= maximum or maximum < 1:
+        raise ValueError(
+            "blocks/guardrail/service.py: length_check: needs 0 <= minimum <= maximum and "
+            "maximum >= 1"
+        )
+
+    async def check(subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
+        if not isinstance(subject, str):
+            return GuardrailFinding(check_id, "not_text", GuardrailDecision.BLOCK)
+        if len(subject.strip()) < minimum:
+            return GuardrailFinding(check_id, "too_short", GuardrailDecision.BLOCK)
+        if len(subject) > maximum:
+            return GuardrailFinding(check_id, "too_long", GuardrailDecision.BLOCK)
+        return None
+
+    return check
+
+
+def pattern_check(
+    check_id: str,
+    patterns: Sequence[str],
+    *,
+    reason_code: str,
+    decision: GuardrailDecision = GuardrailDecision.BLOCK,
+) -> GuardrailCheck:
+    require_name("check_id", check_id)
+    require_name("reason_code", reason_code)
+    require_withholding(decision)
+    rules = compiled_rules(MODULE, "patterns", patterns)
+    if not rules:
+        raise ValueError("blocks/guardrail/service.py: patterns: must not be empty")
+
+    async def check(subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
+        for _, text in selected_strings(subject, None, ""):
+            if any(rule.search(text) for rule in rules):
+                return GuardrailFinding(check_id, reason_code, decision)
+        return None
+
+    return check
+
+
+def judged_finding(check_id: str, response: Mapping[str, Any]) -> GuardrailFinding | None:
+    try:
+        decision = GuardrailDecision(str(response.get("decision")))
+    except ValueError as error:
+        raise GuardrailInvalid(
+            "blocks/guardrail/service.py: decision: judge answered outside allow, revise, "
+            "review and block"
+        ) from error
+    reason_code = response.get("reason_code")
+    if not is_name(reason_code):
+        raise GuardrailInvalid(
+            "blocks/guardrail/service.py: reason_code: judge must answer a non-empty string"
+        )
+    if decision is GuardrailDecision.ALLOW:
+        return None
+    return GuardrailFinding(check_id, str(reason_code), decision)
+
+
+def model_check(check_id: str, judge: ModelProvider, prompt: str) -> GuardrailCheck:
+    require_name("check_id", check_id)
+
+    async def check(subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
+        response = await ask(judge, ModelRequest(prompt, subject, {"stage": stage}))
+        return judged_finding(check_id, response)
+
+    return check
+
+
+def strictest(findings: Sequence[GuardrailFinding]) -> GuardrailDecision:
+    return max(
+        (finding.decision for finding in findings),
+        key=STRICTNESS.index,
+        default=GuardrailDecision.ALLOW,
+    )
+
+
+async def checked(
+    subject: Any, stage: Stage, checks: Sequence[GuardrailCheck], ask: Ask
+) -> GuardrailResult:
+    findings: list[GuardrailFinding] = []
+    for check in checks:
+        finding = await check(subject, stage, ask)
+        if finding is None:
+            continue
+        if not isinstance(finding, GuardrailFinding):
+            raise GuardrailInvalid(
+                "blocks/guardrail/service.py: checks: a check must answer a GuardrailFinding "
+                "or None"
+            )
+        findings.append(finding)
+        if finding.decision is GuardrailDecision.BLOCK:
+            break
+    return GuardrailResult(strictest(findings), tuple(findings), stage)

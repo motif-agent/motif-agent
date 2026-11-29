@@ -1,0 +1,63 @@
+import inspect
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
+
+from motif.agent.core.kernel import Route
+from motif.agent.core.permission_value import Permission
+
+NODE_SPEC_ATTRIBUTE = "__agent_node__"
+
+
+class NodeKind(StrEnum):
+    AGENT = "agent"
+    BLOCK = "block"
+    REGISTERED = "registered"
+    VERIFIER = "verifier"
+
+
+@dataclass(frozen=True)
+class SourceLocation:
+    file: str
+    line: int
+
+
+@dataclass(frozen=True)
+class NodeSpec:
+    kind: NodeKind
+    node_id: str
+    name: str
+    role: str | None = None
+    description: str | None = None
+    grants: tuple[str, ...] = ()
+    requires: tuple[str, ...] = ()
+    route: Route | None = None
+    dimension: str | None = None
+    verifier_id: str | None = None
+    verifier_version: str | None = None
+    location: SourceLocation | None = None
+    calls: frozenset[Route] | None = None
+    permission: Permission | None = None
+
+
+def node_id_of(function: Any) -> str:
+    return f"{function.__module__}.{function.__qualname__}"
+
+
+def location_of(function: Any) -> SourceLocation | None:
+    try:
+        file = inspect.getsourcefile(function)
+        _, line = inspect.getsourcelines(function)
+    except (OSError, TypeError):
+        return None
+    return None if file is None else SourceLocation(file, line)
+
+
+def node_spec_of(value: Any) -> NodeSpec | None:
+    spec = getattr(value, NODE_SPEC_ATTRIBUTE, None)
+    return spec if isinstance(spec, NodeSpec) else None
+
+
+def route_text(route: Route) -> str:
+    kind, resource, action = route
+    return f"{kind}:{resource}.{action}"

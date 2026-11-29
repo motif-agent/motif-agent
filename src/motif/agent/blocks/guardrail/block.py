@@ -1,0 +1,41 @@
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from motif.agent.blocks.guardrail.service import (
+    STAGES,
+    GuardrailCheck,
+    GuardrailDecision,
+    GuardrailResult,
+    Stage,
+    checked,
+)
+from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, call_model
+from motif.agent.sdk import Context, block
+
+
+def require_consistent_arguments(checks: Sequence[GuardrailCheck], stage: Stage) -> None:
+    if not checks:
+        raise ValueError("blocks/guardrail/block.py: checks: must not be empty")
+    if not all(callable(check) for check in checks):
+        raise ValueError("blocks/guardrail/block.py: checks: every check must be callable")
+    if stage not in STAGES:
+        raise ValueError(
+            f"blocks/guardrail/block.py: stage: must be one of {', '.join(sorted(STAGES))}"
+        )
+
+
+@block(role="guardrail", description="단계별 처리 적합성·안전성 판정(ALLOW/REVISE/REVIEW/BLOCK)")
+async def guardrail(
+    ctx: Context, subject: Any, checks: Sequence[GuardrailCheck], *, stage: Stage
+) -> GuardrailResult:
+    require_consistent_arguments(checks, stage)
+
+    async def ask(judge: ModelProvider, request: ModelRequest) -> Mapping[str, Any]:
+        return await call_model(ctx, judge, request)
+
+    result = await checked(subject, stage, checks, ask)
+    ctx.annotate("stage", stage)
+    ctx.annotate("decision", result.decision.value)
+    if result.decision is GuardrailDecision.BLOCK:
+        ctx.annotate("stopped_by", result.findings[-1].check_id)
+    return result

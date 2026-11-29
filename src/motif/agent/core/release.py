@@ -1,0 +1,369 @@
+import logging
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import timedelta
+from enum import StrEnum
+
+from motif.agent.core.digest import Snapshot, digest_of_bytes
+from motif.agent.core.receipt import (
+    Diagnostic,
+    Receipt,
+    ReceiptAuthority,
+    ReceiptState,
+    SealedReceiptSet,
+    SealedSetState,
+    Verdict,
+    VerificationMethod,
+)
+
+
+class ReleaseDecision(StrEnum):
+    RELEASE = "release"
+    ABSTAIN = "abstain"
+    BLOCK = "block"
+    REVISE = "revise"
+    HUMAN_REVIEW = "human_review"
+
+
+_WITHHOLDING_PRIORITY = (
+    ReleaseDecision.BLOCK,
+    ReleaseDecision.HUMAN_REVIEW,
+    ReleaseDecision.REVISE,
+    ReleaseDecision.ABSTAIN,
+)
+
+_ALL_METHODS = frozenset(VerificationMethod)
+
+
+@dataclass(frozen=True)
+class Requirement:
+    dimension: str
+    methods: frozenset[VerificationMethod] = _ALL_METHODS
+    require_independent: bool = False
+    max_age: timedelta | None = None
+
+    def __post_init__(self) -> None:
+        if not self.methods:
+            raise ValueError(
+                f"core/release.py: requirement: methods for '{self.dimension}' is empty"
+            )
+        if self.max_age is not None and self.max_age <= timedelta(0):
+            raise ValueError(
+                f"core/release.py: requirement: max_age for '{self.dimension}' must be > 0"
+            )
+
+    @property
+    def requires_human(self) -> bool:
+        return self.methods == frozenset({VerificationMethod.HUMAN})
+
+
+@dataclass(frozen=True)
+class AllOf:
+    items: "tuple[RequirementNode, ...]"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "items", tuple(self.items))
+        if not self.items:
+            raise ValueError("core/release.py: all_of: items is empty")
+
+
+@dataclass(frozen=True)
+class AnyOf:
+    items: "tuple[RequirementNode, ...]"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "items", tuple(self.items))
+        if not self.items:
+            raise ValueError("core/release.py: any_of: items is empty")
+
+
+RequirementNode = Requirement | AllOf | AnyOf
+
+
+def dimensions_of(node: RequirementNode) -> frozenset[str]:
+    if isinstance(node, Requirement):
+        return frozenset({node.dimension})
+    return frozenset[str]().union(*(dimensions_of(item) for item in node.items))
+
+
+@dataclass(frozen=True)
+class ReleasePolicy:
+    required_dimensions: frozenset[str] = frozenset()
+    accepted_not_applicable: frozenset[str] = frozenset()
+    requirements: frozenset[RequirementNode] = frozenset()
+    revisable_dimensions: frozenset[str] = frozenset()
+    human_review_dimensions: frozenset[str] = frozenset()
+
+    @property
+    def referenced_dimensions(self) -> frozenset[str]:
+        return self.required_dimensions.union(*(dimensions_of(node) for node in self.requirements))
+
+
+@dataclass(frozen=True)
+class ReleaseResult:
+    decision: ReleaseDecision
+    content: bytes | None
+    reason: str
+    diagnostics: tuple[Diagnostic, ...] = ()
+
+
+@dataclass(frozen=True)
+class _Unmet:
+    decision: ReleaseDecision
+    reason: str
+    diagnostics: tuple[Diagnostic, ...] = ()
+
+
+def _withheld(
+    decision: ReleaseDecision, reason: str, diagnostics: tuple[Diagnostic, ...] = ()
+) -> ReleaseResult:
+    return ReleaseResult(decision, None, reason, diagnostics)
+
+
+def _strongest(unmet: Sequence[_Unmet]) -> _Unmet:
+    return min(unmet, key=lambda u: (_WITHHOLDING_PRIORITY.index(u.decision), u.reason))
+
+
+ForgeryObserver = Callable[[Receipt, str], None]
+SetRejectionObserver = Callable[[str, str], None]
+DiagnosticsByReceipt = Mapping[Receipt, tuple[Diagnostic, ...]]
+
+UNSEALED_REASON = "receipt_set_unsealed"
+FORGED_OUTSIDE_POLICY_REASON = "forged_receipt:unreferenced_dimension"
+UNAUTHENTICATED_REASON_PREFIX = "receipt_set_unauthenticated:"
+
+
+class ReleaseGate:
+    def __init__(
+        self,
+        authority: ReceiptAuthority,
+        on_forgery: ForgeryObserver | None = None,
+        *,
+        require_sealed: bool = False,
+        on_set_rejected: SetRejectionObserver | None = None,
+        diagnostics: DiagnosticsByReceipt | None = None,
+    ) -> None:
+        self._authority = authority
+        self._on_forgery = on_forgery
+        self._require_sealed = require_sealed
+        self._on_set_rejected = on_set_rejected
+        self._diagnostics = diagnostics
+
+    def release_sealed(
+        self,
+        candidate: Snapshot,
+        sealed: SealedReceiptSet,
+        policy: ReleasePolicy,
+        *,
+        run_id: str | None = None,
+    ) -> ReleaseResult:
+        if digest_of_bytes(candidate.content) != candidate.digest:
+            return _withheld(ReleaseDecision.BLOCK, "snapshot_corrupt")
+        state = self._authority.check_sealed(sealed, run_id=run_id, subject_digest=candidate.digest)
+        if state is not SealedSetState.VALID:
+            return self._reject_set(UNAUTHENTICATED_REASON_PREFIX + str(state), candidate)
+        return self._evaluate(candidate, sealed.receipts, policy, sealed=True)
+
+    def release(
+        self, candidate: Snapshot, receipts: Sequence[Receipt], policy: ReleasePolicy
+    ) -> ReleaseResult:
+        if digest_of_bytes(candidate.content) != candidate.digest:
+            return _withheld(ReleaseDecision.BLOCK, "snapshot_corrupt")
+        if self._require_sealed:
+            return self._reject_set(UNSEALED_REASON, candidate)
+        return self._evaluate(candidate, receipts, policy, sealed=False)
+
+    def _reject_set(self, reason: str, candidate: Snapshot) -> ReleaseResult:
+        if self._on_set_rejected is not None:
+            try:
+                self._on_set_rejected(reason, candidate.digest)
+            except Exception:
+                logging.getLogger(__name__).warning(
+                    "core/release.py: reject_set: set rejection observer failed", exc_info=True
+                )
+        return _withheld(ReleaseDecision.ABSTAIN, reason)
+
+    def _evaluate(
+        self,
+        candidate: Snapshot,
+        receipts: Sequence[Receipt],
+        policy: ReleasePolicy,
+        *,
+        sealed: bool,
+    ) -> ReleaseResult:
+        evaluation = _Evaluation(
+            self._authority,
+            candidate,
+            receipts,
+            policy,
+            self._on_forgery,
+            self._diagnostics,
+            every_member_must_be_authentic=sealed,
+        )
+        unmet = evaluation.unmet()
+        if unmet:
+            strongest = _strongest(unmet)
+            return _withheld(strongest.decision, strongest.reason, strongest.diagnostics)
+        return ReleaseResult(ReleaseDecision.RELEASE, candidate.content, "ok")
+
+
+class _Evaluation:
+    def __init__(
+        self,
+        authority: ReceiptAuthority,
+        candidate: Snapshot,
+        receipts: Sequence[Receipt],
+        policy: ReleasePolicy,
+        on_forgery: ForgeryObserver | None = None,
+        diagnostics: DiagnosticsByReceipt | None = None,
+        *,
+        every_member_must_be_authentic: bool = False,
+    ) -> None:
+        self._every_member_must_be_authentic = every_member_must_be_authentic
+        self._on_forgery = on_forgery
+        self._diagnostics = diagnostics
+        self._authority = authority
+        self._candidate = candidate
+        self._receipts = receipts
+        self._policy = policy
+        self._states: dict[Receipt, ReceiptState] = {}
+
+    def unmet(self) -> list[_Unmet]:
+        roots: list[RequirementNode] = [
+            Requirement(dimension) for dimension in sorted(self._policy.required_dimensions)
+        ]
+        roots.extend(self._policy.requirements)
+        found: list[_Unmet | None] = list(self._forgeries())
+        found += [self._failure_of(d) for d in sorted(self._policy.referenced_dimensions)]
+        found.extend(self._node_unmet(root) for root in roots)
+        return [item for item in found if item is not None]
+
+    def _forgeries(self) -> list[_Unmet]:
+        referenced = self._policy.referenced_dimensions
+        forged = [
+            r
+            for r in self._receipts
+            if (self._every_member_must_be_authentic or r.dimension_id in referenced)
+            and self._state_of(r) is ReceiptState.FORGED
+        ]
+        for receipt in forged:
+            self._observe(receipt)
+        return [
+            _Unmet(
+                ReleaseDecision.BLOCK,
+                f"forged_receipt:{r.dimension_id}"
+                if r.dimension_id in referenced
+                else FORGED_OUTSIDE_POLICY_REASON,
+            )
+            for r in forged
+        ]
+
+    def _observe(self, receipt: Receipt) -> None:
+        if self._on_forgery is None:
+            return
+        try:
+            self._on_forgery(receipt, self._candidate.digest)
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "core/release.py: observe: forgery observer failed", exc_info=True
+            )
+            return
+
+    def _state_of(self, receipt: Receipt) -> ReceiptState:
+        if receipt not in self._states:
+            self._states[receipt] = self._authority.state_of(receipt)
+        return self._states[receipt]
+
+    def _about_candidate_in(self, dimension: str) -> list[Receipt]:
+        return [
+            r
+            for r in self._receipts
+            if r.dimension_id == dimension and r.subject_digest == self._candidate.digest
+        ]
+
+    def _valid_in(self, dimension: str) -> list[Receipt]:
+        return [
+            r
+            for r in self._about_candidate_in(dimension)
+            if self._state_of(r) is ReceiptState.VALID
+        ]
+
+    def _standing_in(self, dimension: str, verdict: Verdict) -> list[Receipt]:
+        return [
+            r
+            for r in self._about_candidate_in(dimension)
+            if r.verdict is verdict and self._authority.standing_of(r) is ReceiptState.VALID
+        ]
+
+    def _failure_of(self, dimension: str) -> _Unmet | None:
+        failed = self._standing_in(dimension, Verdict.FAIL)
+        if not failed:
+            return None
+        revisable = dimension in self._policy.revisable_dimensions
+        decision = ReleaseDecision.REVISE if revisable else ReleaseDecision.BLOCK
+        return _Unmet(decision, f"failed:{dimension}", self._diagnostics_in(failed))
+
+    def _diagnostics_in(self, failed: list[Receipt]) -> tuple[Diagnostic, ...]:
+        if self._diagnostics is None:
+            return ()
+        ordered = sorted(failed, key=lambda r: (r.verifier_identity, r.tag))
+        found: dict[Diagnostic, None] = {}
+        for receipt in ordered:
+            try:
+                found.update(dict.fromkeys(self._diagnostics.get(receipt, ())))
+            except Exception:
+                logging.getLogger(__name__).warning(
+                    "core/release.py: diagnostics: diagnostics lookup failed", exc_info=True
+                )
+                return ()
+        return tuple(found)
+
+    def _node_unmet(self, node: RequirementNode) -> _Unmet | None:
+        if isinstance(node, Requirement):
+            return self._requirement_unmet(node)
+        results = [self._node_unmet(item) for item in node.items]
+        unmet = [item for item in results if item is not None]
+        if isinstance(node, AllOf):
+            return _strongest(unmet) if unmet else None
+        return None if len(unmet) < len(results) else _strongest(unmet)
+
+    def _requirement_unmet(self, requirement: Requirement) -> _Unmet | None:
+        dimension = requirement.dimension
+        in_dimension = [r for r in self._receipts if r.dimension_id == dimension]
+        matching = self._about_candidate_in(dimension)
+        needs_human = (
+            requirement.requires_human and dimension in self._policy.human_review_dimensions
+        )
+        if not in_dimension:
+            return self._shortfall(dimension, needs_human, f"missing_receipt:{dimension}")
+        if not matching:
+            return _Unmet(ReleaseDecision.BLOCK, f"subject_mismatch:{dimension}")
+        escalate_undecided = dimension in self._policy.human_review_dimensions
+        if self._standing_in(dimension, Verdict.UNKNOWN):
+            return self._shortfall(dimension, escalate_undecided, f"unknown:{dimension}")
+        valid = self._valid_in(dimension)
+        if not valid:
+            states = sorted({str(self._state_of(r)) for r in matching})
+            return _Unmet(ReleaseDecision.ABSTAIN, f"invalid_receipt:{dimension}:{states}")
+        eligible = [r for r in valid if self._meets_attributes(r, requirement)]
+        if any(r.verdict is Verdict.PASS for r in eligible):
+            return None
+        if any(r.verdict is Verdict.NOT_APPLICABLE for r in eligible):
+            if dimension in self._policy.accepted_not_applicable:
+                return None
+            return self._shortfall(dimension, escalate_undecided, f"unknown:{dimension}")
+        return self._shortfall(dimension, needs_human, f"insufficient_assurance:{dimension}")
+
+    def _shortfall(self, dimension: str, escalate: bool, reason: str) -> _Unmet:
+        if escalate:
+            return _Unmet(ReleaseDecision.HUMAN_REVIEW, f"human_review:{dimension}")
+        return _Unmet(ReleaseDecision.ABSTAIN, reason)
+
+    def _meets_attributes(self, receipt: Receipt, requirement: Requirement) -> bool:
+        if receipt.method not in requirement.methods:
+            return False
+        if requirement.require_independent and not receipt.independent_of_generator:
+            return False
+        if requirement.max_age is None:
+            return True
+        return self._authority.now() - receipt.issued_at <= requirement.max_age

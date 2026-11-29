@@ -1,0 +1,235 @@
+import secrets
+import threading
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from enum import StrEnum
+from typing import Any
+
+from motif.agent.core.clock import Clock
+from motif.agent.core.digest import Snapshot, canonical_json, digest_of_bytes
+from motif.agent.core.principal import PrincipalContext
+from motif.agent.core.run_identity import OpenRuns
+
+DEFAULT_ADAPTER_ID = "adapter"
+DEFAULT_POLICY_VERSION = "policy-1"
+
+
+class OperationKind(StrEnum):
+    INVOKE = "invoke"
+    MODEL_CALL = "model_call"
+    TOOL_CALL = "tool_call"
+    STATE_WRITE = "state_write"
+    RELEASE = "release"
+
+
+class ExecutionMode(StrEnum):
+    DELEGATED = "delegated"
+    SERVICE = "service"
+
+
+Route = tuple[OperationKind, str, str]
+MODEL_ACTION = "complete"
+
+
+def json_bytes(value: Any) -> bytes:
+    return canonical_json(value).encode("utf-8")
+
+
+@dataclass(frozen=True)
+class Operation:
+    kind: OperationKind
+    principal: PrincipalContext
+    resource: str
+    action: str
+    payload_digest: str
+    mode: ExecutionMode = ExecutionMode.DELEGATED
+    purpose_id: str | None = None
+    run_id: str = ""
+    operation_id: str = ""
+    parent_operation_id: str | None = None
+
+    @property
+    def route(self) -> Route:
+        return (self.kind, self.resource, self.action)
+
+
+Adapter = Callable[[bytes, Operation], Awaitable[bytes]]
+Rule = Callable[[Operation], str | None]
+ExecutionGuard = Callable[[Operation], str | None]
+
+
+class MediationDenied(Exception):
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+@dataclass(frozen=True)
+class Permit:
+    permit_id: str
+    operation: Operation
+    executor: str | None = None
+
+
+@dataclass(frozen=True)
+class _Binding:
+    route: Route
+    adapter_id: str
+    adapter_generation: int
+    policy_epoch: int
+    policy_version: str
+
+
+@dataclass(frozen=True)
+class _PermitRecord:
+    operation: Operation
+    expires_at: datetime
+    binding: _Binding
+    executor: str | None
+
+
+RUN_NOT_OPEN = "run_not_open"
+PERMIT_CAPACITY_EXCEEDED = "permit_capacity_exceeded"
+DEFAULT_MAX_OUTSTANDING_PERMITS = 4096
+
+
+class Kernel:
+    def __init__(
+        self,
+        *,
+        adapters: Mapping[Route, Adapter],
+        rules: Sequence[Rule],
+        clock: Clock,
+        permit_ttl: timedelta,
+        adapter_ids: Mapping[Route, str] | None = None,
+        policy_version: str = DEFAULT_POLICY_VERSION,
+        execution_guards: Sequence[ExecutionGuard] = (),
+        open_runs: OpenRuns | None = None,
+        max_outstanding_permits: int = DEFAULT_MAX_OUTSTANDING_PERMITS,
+    ) -> None:
+        if max_outstanding_permits < 1:
+            raise ValueError("core/kernel.py: max_outstanding_permits: must be at least 1")
+        self._max_outstanding_permits = max_outstanding_permits
+        self._open_runs = open_runs or OpenRuns()
+        self._adapters = dict(adapters)
+        self._adapter_ids = {route: DEFAULT_ADAPTER_ID for route in self._adapters}
+        self._adapter_ids.update(adapter_ids or {})
+        self._adapter_generations = {route: 1 for route in self._adapters}
+        self._rules = tuple(rules)
+        self._execution_guards = tuple(execution_guards)
+        self._clock = clock
+        self._permit_ttl = permit_ttl
+        self._policy_version = policy_version
+        self._policy_epoch = 0
+        self._outstanding: dict[str, _PermitRecord] = {}
+        self._lock = threading.RLock()
+
+    def replace_adapter(self, route: Route, adapter: Adapter, adapter_id: str) -> None:
+        with self._lock:
+            self._adapters[route] = adapter
+            self._adapter_ids[route] = adapter_id
+            self._adapter_generations[route] = self._adapter_generations.get(route, 0) + 1
+
+    def remove_adapter(self, route: Route) -> None:
+        with self._lock:
+            self._adapters.pop(route, None)
+            self._adapter_ids.pop(route, None)
+            self._adapter_generations[route] = self._adapter_generations.get(route, 0) + 1
+
+    def add_execution_guard(self, guard: ExecutionGuard) -> None:
+        with self._lock:
+            self._execution_guards = (*self._execution_guards, guard)
+
+    def registered_routes(self) -> frozenset[Route]:
+        with self._lock:
+            return frozenset(self._adapters)
+
+    def set_policy_version(self, policy_version: str) -> None:
+        with self._lock:
+            self._policy_version = policy_version
+            self._policy_epoch += 1
+
+    def authorize(self, operation: Operation, executor: str | None = None) -> Permit:
+        binding = self._binding_for(operation.route)
+        if binding is None:
+            raise MediationDenied("unregistered_operation")
+        for rule in self._rules:
+            reason = rule(operation)
+            if reason is not None:
+                raise MediationDenied(reason)
+        if not self._open_runs.is_open(operation.run_id):
+            raise MediationDenied(RUN_NOT_OPEN)
+        permit_id = secrets.token_urlsafe(32)
+        record = _PermitRecord(operation, self._clock() + self._permit_ttl, binding, executor)
+        with self._lock:
+            self._reserve_permit_slot()
+            self._outstanding[permit_id] = record
+        return Permit(permit_id, operation, executor)
+
+    def _reserve_permit_slot(self) -> None:
+        if len(self._outstanding) < self._max_outstanding_permits:
+            return
+        now = self._clock()
+        for permit_id in [k for k, v in self._outstanding.items() if now >= v.expires_at]:
+            del self._outstanding[permit_id]
+        if len(self._outstanding) >= self._max_outstanding_permits:
+            raise MediationDenied(PERMIT_CAPACITY_EXCEEDED)
+
+    async def execute(
+        self, permit_id: str, payload: Snapshot, executor: str | None = None
+    ) -> bytes:
+        record = self._consume(permit_id, executor)
+        if self._clock() >= record.expires_at:
+            raise MediationDenied("permit_expired")
+        if record.binding != self._binding_for(record.operation.route):
+            raise MediationDenied("binding_changed")
+        if digest_of_bytes(payload.content) != record.operation.payload_digest:
+            raise MediationDenied("payload_mismatch")
+        self._check_execution_guards(record.operation)
+        pending = self._start_dispatch(record, payload)
+        return await pending
+
+    def _start_dispatch(self, record: _PermitRecord, payload: Snapshot) -> Awaitable[bytes]:
+        with self._lock:
+            if self._clock() >= record.expires_at:
+                raise MediationDenied("permit_expired")
+            if record.binding != self._binding_for(record.operation.route):
+                raise MediationDenied("binding_changed")
+            adapter = self._adapters[record.operation.route]
+            return adapter(payload.content, record.operation)
+
+    def _check_execution_guards(self, operation: Operation) -> None:
+        with self._lock:
+            guards = self._execution_guards
+        for guard in guards:
+            try:
+                reason = guard(operation)
+            except Exception as error:
+                raise MediationDenied("execution_guard_failed") from error
+            if reason is not None:
+                raise MediationDenied(reason)
+
+    def _binding_for(self, route: Route) -> _Binding | None:
+        with self._lock:
+            if route not in self._adapters:
+                return None
+            return _Binding(
+                route,
+                self._adapter_ids[route],
+                self._adapter_generations[route],
+                self._policy_epoch,
+                self._policy_version,
+            )
+
+    def _consume(self, permit_id: str, executor: str | None) -> _PermitRecord:
+        with self._lock:
+            record = self._outstanding.get(permit_id)
+            if record is None:
+                raise MediationDenied("permit_unknown_or_consumed")
+            if record.executor is not None and record.executor != executor:
+                raise MediationDenied("executor_mismatch")
+            del self._outstanding[permit_id]
+        if not self._open_runs.is_open(record.operation.run_id):
+            raise MediationDenied(RUN_NOT_OPEN)
+        return record

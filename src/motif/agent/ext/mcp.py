@@ -1,0 +1,371 @@
+import asyncio
+import inspect
+import json
+import keyword
+import logging
+import re
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import dataclass
+from types import TracebackType
+from typing import Any, Protocol, Self
+
+from motif.agent.core.effects import DefinitelyNotExecuted
+from motif.agent.core.permission_value import Permission
+
+MODULE = "ext/mcp.py"
+INSTALL_HINT = "install the optional dependency with: pip install 'agent-base-code[mcp]'"
+NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{0,63}")
+DEFAULT_MAX_RESULT_BYTES = 1024 * 1024
+DEFAULT_CONNECT_TIMEOUT_SECONDS = 10.0
+DEFAULT_RECONNECT_DELAY_SECONDS = 1.0
+DEFAULT_POLL_SECONDS = 60.0
+MAX_LIST_PAGES = 50
+
+try:
+    from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
+    from jsonschema.exceptions import SchemaError  # type: ignore[import-untyped]
+except ImportError as error:
+    raise ImportError(f"{MODULE}: jsonschema: package is not installed; {INSTALL_HINT}") from error
+
+ToolCheck = Callable[[Mapping[str, Any]], None]
+ToolCall = Callable[..., Awaitable[dict[str, Any]]]
+SessionOpener = Callable[[], AbstractAsyncContextManager[Any]]
+
+
+class McpSession(Protocol):
+    async def list_tools(self, *, cursor: str | None = None) -> Any: ...
+
+    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any: ...
+
+
+class McpToolFailed(Exception): ...
+
+
+@dataclass(frozen=True)
+class McpTool:
+    resource: str
+    action: str
+    description: str
+    input_schema: Mapping[str, Any]
+    call: ToolCall
+
+    @property
+    def permission(self) -> Permission:
+        return Permission(self.resource, self.action)
+
+
+def _jsonable(item: Any) -> Any:
+    dump = getattr(item, "model_dump", None)
+    return dump(mode="json", exclude_none=True) if callable(dump) else item
+
+
+def _fingerprint(schema: Any) -> str:
+    return json.dumps(schema, sort_keys=True, ensure_ascii=False, default=repr)
+
+
+def _parameters(tool_name: str, schema: Any) -> list[inspect.Parameter]:
+    if not isinstance(schema, Mapping) or schema.get("type", "object") != "object":
+        raise ValueError(f"{MODULE}: {tool_name}: input schema must be an object")
+    try:
+        Draft202012Validator.check_schema(schema)
+    except SchemaError as invalid:
+        raise ValueError(
+            f"{MODULE}: {tool_name}: input schema is not valid JSON Schema ({invalid.validator})"
+        ) from None
+    properties = schema.get("properties") or {}
+    required = set(schema.get("required") or ())
+    parameters: list[inspect.Parameter] = []
+    for name in properties:
+        if not str(name).isidentifier() or keyword.iskeyword(name):
+            raise ValueError(f"{MODULE}: {tool_name}: argument '{name}' is not a Python identifier")
+        default = inspect.Parameter.empty if name in required else None
+        parameters.append(inspect.Parameter(name, inspect.Parameter.KEYWORD_ONLY, default=default))
+    return parameters
+
+
+async def _listed_tools(session: McpSession) -> dict[str, Any]:
+    tools: dict[str, Any] = {}
+    cursor: str | None = None
+    for _ in range(MAX_LIST_PAGES):
+        page = await session.list_tools(cursor=cursor)
+        for tool in page.tools:
+            tools[str(tool.name)] = tool
+        cursor = getattr(page, "next_cursor", None)
+        if not cursor:
+            return tools
+    raise ValueError(f"{MODULE}: list_tools: more than {MAX_LIST_PAGES} pages")
+
+
+class McpToolset:
+    def __init__(
+        self,
+        session: McpSession,
+        resource: str,
+        allow: Mapping[str, ToolCheck | None],
+        *,
+        max_result_bytes: int = DEFAULT_MAX_RESULT_BYTES,
+    ) -> None:
+        if not NAME.fullmatch(resource) or "." in resource:
+            raise ValueError(f"{MODULE}: resource: '{resource}' must match [A-Za-z][A-Za-z0-9_-]")
+        if max_result_bytes < 1:
+            raise ValueError(f"{MODULE}: max_result_bytes: must be at least 1")
+        for name in allow:
+            if not NAME.fullmatch(name):
+                raise ValueError(f"{MODULE}: {resource}: tool name '{name}' is not a route name")
+        self._session = session
+        self._resource = resource
+        self._allow = dict(allow)
+        self._max_result_bytes = max_result_bytes
+        self._fingerprints: dict[str, str] = {}
+        self._stale: set[str] = set()
+        self._tools: tuple[McpTool, ...] = ()
+
+    @property
+    def tools(self) -> tuple[McpTool, ...]:
+        return self._tools
+
+    @property
+    def stale(self) -> frozenset[str]:
+        return frozenset(self._stale)
+
+    async def load(self) -> tuple[McpTool, ...]:
+        offered = await _listed_tools(self._session)
+        missing = sorted(set(self._allow) - set(offered))
+        if missing:
+            raise ValueError(f"{MODULE}: allow: {missing} are not offered by {self._resource}")
+        tools: list[McpTool] = []
+        for name in sorted(self._allow):
+            listed = offered[name]
+            schema = listed.input_schema
+            call = self._caller(name, schema)
+            self._fingerprints[name] = _fingerprint(schema)
+            description = str(listed.description or "")
+            tools.append(McpTool(self._resource, name, description, schema, call))
+        self._tools = tuple(tools)
+        self._stale.clear()
+        return self._tools
+
+    async def refresh(self) -> tuple[str, ...]:
+        offered = await _listed_tools(self._session)
+        changed = {
+            name
+            for name, fingerprint in self._fingerprints.items()
+            if name not in offered or _fingerprint(offered[name].input_schema) != fingerprint
+        }
+        if changed != self._stale:
+            logging.getLogger(__name__).warning(
+                "%s: refresh: %s tools blocked after a server change: %s",
+                MODULE,
+                self._resource,
+                sorted(changed),
+            )
+        self._stale = changed
+        return tuple(sorted(changed))
+
+    def _caller(self, tool_name: str, schema: Mapping[str, Any]) -> ToolCall:
+        parameters = _parameters(tool_name, schema)
+        validator = Draft202012Validator(schema)
+        check = self._allow[tool_name]
+        target = f"{self._resource}.{tool_name}"
+
+        async def call(**arguments: Any) -> dict[str, Any]:
+            if tool_name in self._stale:
+                raise DefinitelyNotExecuted(
+                    f"{MODULE}: {target}: the tool changed on the server; restart to register it"
+                )
+            chosen = {name: value for name, value in arguments.items() if value is not None}
+            invalid = next(iter(validator.iter_errors(chosen)), None)
+            if invalid is not None:
+                raise DefinitelyNotExecuted(
+                    f"{MODULE}: {target}: arguments break the input schema at {invalid.json_path} "
+                    f"({invalid.validator})"
+                )
+            if check is not None:
+                try:
+                    check(chosen)
+                except Exception as refused:
+                    raise DefinitelyNotExecuted(
+                        f"{MODULE}: {target}: input check refused the call"
+                    ) from refused
+            result = await self._session.call_tool(tool_name, chosen)
+            if getattr(result, "is_error", False):
+                raise McpToolFailed(f"{MODULE}: {target}: the server reported an error")
+            reply: dict[str, Any] = {"content": [_jsonable(item) for item in result.content or ()]}
+            structured = getattr(result, "structured_content", None)
+            if structured is not None:
+                reply["structured"] = _jsonable(structured)
+            size = len(json.dumps(reply, ensure_ascii=False).encode("utf-8"))
+            if size > self._max_result_bytes:
+                raise McpToolFailed(
+                    f"{MODULE}: {target}: result of {size} bytes exceeds {self._max_result_bytes}"
+                )
+            return reply
+
+        identifier = re.sub(r"\W", "_", tool_name)
+        call.__name__ = f"mcp_{identifier}"
+        call.__qualname__ = f"{self._resource}.{identifier}"
+        call.__doc__ = None
+        setattr(call, "__signature__", inspect.Signature(parameters))  # noqa: B010
+        return call
+
+
+async def mcp_toolset(
+    session: McpSession,
+    resource: str,
+    allow: Mapping[str, ToolCheck | None],
+    *,
+    max_result_bytes: int = DEFAULT_MAX_RESULT_BYTES,
+) -> McpToolset:
+    toolset = McpToolset(session, resource, allow, max_result_bytes=max_result_bytes)
+    await toolset.load()
+    return toolset
+
+
+async def mcp_tools(
+    session: McpSession,
+    resource: str,
+    allow: Mapping[str, ToolCheck | None],
+    *,
+    max_result_bytes: int = DEFAULT_MAX_RESULT_BYTES,
+) -> tuple[McpTool, ...]:
+    toolset = await mcp_toolset(session, resource, allow, max_result_bytes=max_result_bytes)
+    return toolset.tools
+
+
+async def _refresh_quietly(toolset: McpToolset) -> None:
+    try:
+        await toolset.refresh()
+    except Exception as error:
+        logging.getLogger(__name__).warning(
+            "%s: follow_tool_changes: refresh failed: %s", MODULE, type(error).__name__
+        )
+
+
+async def _poll(toolset: McpToolset, poll_seconds: float) -> None:
+    while True:
+        await asyncio.sleep(poll_seconds)
+        await _refresh_quietly(toolset)
+
+
+async def _listen(toolset: McpToolset, session: Any) -> None:
+    listen = getattr(session, "listen", None)
+    if not callable(listen):
+        return
+    try:
+        async with listen(tools_list_changed=True) as events:
+            async for _ in events:
+                await _refresh_quietly(toolset)
+    except asyncio.CancelledError:
+        raise
+    except Exception as error:
+        logging.getLogger(__name__).warning(
+            "%s: follow_tool_changes: push is unavailable: %s", MODULE, type(error).__name__
+        )
+
+
+async def follow_tool_changes(
+    toolset: McpToolset, session: Any, *, poll_seconds: float = DEFAULT_POLL_SECONDS
+) -> None:
+    await asyncio.gather(_listen(toolset, session), _poll(toolset, poll_seconds))
+
+
+class McpConnection:
+    def __init__(
+        self,
+        open_session: SessionOpener,
+        *,
+        connect_timeout_seconds: float = DEFAULT_CONNECT_TIMEOUT_SECONDS,
+        reconnect_delay_seconds: float = DEFAULT_RECONNECT_DELAY_SECONDS,
+    ) -> None:
+        if connect_timeout_seconds <= 0 or reconnect_delay_seconds < 0:
+            raise ValueError(f"{MODULE}: connect: timeouts must be positive")
+        self._open_session = open_session
+        self._connect_timeout = connect_timeout_seconds
+        self._reconnect_delay = reconnect_delay_seconds
+        self._session: Any = None
+        self._ready = asyncio.Event()
+        self._broken = asyncio.Event()
+        self._closing = False
+        self._owner: asyncio.Task[None] | None = None
+
+    async def __aenter__(self) -> Self:
+        self._owner = asyncio.create_task(self._own())
+        try:
+            await asyncio.wait_for(self._ready.wait(), self._connect_timeout)
+        except TimeoutError:
+            await self._stop()
+            raise ConnectionError(
+                f"{MODULE}: connect: no session within {self._connect_timeout}s"
+            ) from None
+        return self
+
+    async def __aexit__(
+        self,
+        kind: type[BaseException] | None,
+        error: BaseException | None,
+        trace: TracebackType | None,
+    ) -> None:
+        await self._stop()
+
+    async def list_tools(self, *, cursor: str | None = None) -> Any:
+        session = await self._current()
+        try:
+            return await session.list_tools(cursor=cursor)
+        except Exception:
+            self._mark_broken()
+            raise
+
+    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+        session = await self._current()
+        try:
+            return await session.call_tool(name, arguments)
+        except Exception:
+            self._mark_broken()
+            raise
+
+    @asynccontextmanager
+    async def listen(self, **filters: Any) -> AsyncIterator[Any]:
+        session = await self._current()
+        async with session.listen(**filters) as events:
+            yield events
+
+    def _mark_broken(self) -> None:
+        self._ready.clear()
+        self._broken.set()
+
+    async def _current(self) -> Any:
+        try:
+            await asyncio.wait_for(self._ready.wait(), self._connect_timeout)
+        except TimeoutError:
+            raise DefinitelyNotExecuted(
+                f"{MODULE}: call: the MCP server is not connected; nothing was sent"
+            ) from None
+        return self._session
+
+    async def _own(self) -> None:
+        while not self._closing:
+            opened = False
+            try:
+                async with self._open_session() as session:
+                    opened = True
+                    self._session = session
+                    self._ready.set()
+                    await self._broken.wait()
+            except Exception as error:
+                logging.getLogger(__name__).warning(
+                    "%s: connect: session ended: %s", MODULE, type(error).__name__
+                )
+            finally:
+                self._ready.clear()
+                self._broken.clear()
+                self._session = None
+            if not self._closing and not opened:
+                await asyncio.sleep(self._reconnect_delay)
+
+    async def _stop(self) -> None:
+        self._closing = True
+        self._broken.set()
+        if self._owner is not None:
+            await self._owner
+            self._owner = None

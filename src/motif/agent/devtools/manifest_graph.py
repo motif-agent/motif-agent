@@ -1,0 +1,209 @@
+import inspect
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any, cast
+
+from motif.viewer.analysis import display_path, is_local, resolve
+from motif.viewer.schema import UNRESOLVED_TARGET_PREFIX, Diagnostic, strengthen_edge
+
+from motif.agent.core.kernel import OperationKind, Route
+from motif.agent.devtools.slots import VERIFIER_SLOT_PREFIX, implementation_of
+from motif.agent.ext.analyzer_facts import (
+    AnalysisError,
+    CallFact,
+    CallSite,
+    Certainty,
+    FactKind,
+    call_graph_facts,
+)
+from motif.agent.sdk.decorators import FunctionVerifier
+from motif.agent.sdk.nodes import NodeKind, NodeSpec, node_spec_of, route_text
+
+FOLLOWED_KINDS = frozenset({NodeKind.AGENT, NodeKind.BLOCK})
+
+
+@dataclass
+class Graph:
+    nodes: dict[str, tuple[NodeSpec, Any]] = field(default_factory=dict)
+    edges: dict[tuple[str, str], Certainty] = field(default_factory=dict)
+    routes: dict[Route, set[str]] = field(default_factory=dict)
+    dimensions: dict[str, set[str]] = field(default_factory=dict)
+    diagnostics: set[Diagnostic] = field(default_factory=set)
+
+    def edge(self, source: str, target: str, certainty: Certainty) -> None:
+        strengthen_edge(self.edges, source, target, certainty)
+
+    def route(self, source: str, route: Route, certainty: Certainty) -> None:
+        self.routes.setdefault(route, set()).add(source)
+        self.edge(source, route_text(route), certainty)
+
+    def dimension(self, source: str, dimension: str, certainty: Certainty) -> None:
+        self.dimensions.setdefault(dimension, set()).add(source)
+        self.edge(source, f"{VERIFIER_SLOT_PREFIX}{dimension}", certainty)
+
+    def report(self, level: str, code: str, message: str, node_id: str | None) -> None:
+        self.diagnostics.add(Diagnostic(level, code, message, node_id))
+
+
+def _site_location(site: CallSite) -> str:
+    return f"{display_path(site.location.file)}:{site.location.line}"
+
+
+def _carried_route(value: object) -> Route | None:
+    if node_spec_of(value) is not None:
+        return None
+    try:
+        route = getattr(value, "route", None)
+    except Exception:
+        return None
+    carried = (
+        isinstance(route, tuple)
+        and len(route) == 3
+        and isinstance(route[0], OperationKind)
+        and isinstance(route[1], str)
+        and isinstance(route[2], str)
+    )
+    return cast(Route, route) if carried else None
+
+
+def _routes_passed(function: Any, site: CallSite) -> list[Route]:
+    routes: list[Route] = []
+    for path in site.argument_paths:
+        resolved, value = resolve(function, path)
+        route = _carried_route(value) if resolved else None
+        if route is not None:
+            routes.append(route)
+    return routes
+
+
+def _is_dynamic_dispatch(function: Any, site: CallSite) -> bool:
+    path = site.dotted_path
+    if not path:
+        return True
+    if is_local(function, path[0]):
+        return len(path) == 1 or site.awaited
+    return True
+
+
+def _positional(site: CallSite) -> Certainty:
+    return Certainty.POSSIBLE if site.conditional else Certainty.CONFIRMED
+
+
+class Builder:
+    def __init__(self) -> None:
+        self.graph = Graph()
+        self._pending: list[tuple[NodeSpec, Any]] = []
+
+    def add(self, spec: NodeSpec, value: Any) -> None:
+        if spec.node_id in self.graph.nodes:
+            return
+        self.graph.nodes[spec.node_id] = (spec, value)
+        if spec.route is not None:
+            self.graph.route(spec.node_id, spec.route, Certainty.CONFIRMED)
+        dimensions = {*spec.grants, *([spec.dimension] if spec.dimension else [])}
+        for dimension in dimensions:
+            self.graph.dimension(spec.node_id, dimension, Certainty.CONFIRMED)
+        if spec.kind in FOLLOWED_KINDS:
+            self._pending.append((spec, value))
+
+    def follow(self) -> None:
+        while self._pending:
+            spec, value = self._pending.pop()
+            sites = self._sites(spec.node_id, spec.name, value, verification_calls=False)
+            function = inspect.unwrap(value)
+            for site in sites:
+                self._site(spec, function, site)
+
+    def follow_verifier(self, verifier: Any) -> None:
+        spec = node_spec_of(verifier)
+        if spec is not None and spec.kind is NodeKind.VERIFIER:
+            source, name = spec.node_id, spec.name
+        else:
+            source, name = (
+                f"{VERIFIER_SLOT_PREFIX}{verifier.dimension_id}",
+                implementation_of(verifier),
+            )
+        check = _verification_check(verifier)
+        if check is None:
+            return
+        for site in self._sites(source, name, check, verification_calls=True):
+            if site.fact is not None:
+                self._context_site(source, site, site.fact)
+
+    def _sites(
+        self, source: str, name: str, value: Any, *, verification_calls: bool
+    ) -> tuple[CallSite, ...]:
+        try:
+            return call_graph_facts(value, verification_calls=verification_calls)
+        except (AnalysisError, OSError, SyntaxError):
+            self.graph.report(
+                "warning",
+                "source_unavailable",
+                f"{name}의 소스를 읽을 수 없어 호출 관계를 분석하지 못했습니다.",
+                source,
+            )
+            return ()
+
+    def _site(self, caller: NodeSpec, function: Any, site: CallSite) -> None:
+        if site.fact is not None:
+            self._context_site(caller.node_id, site, site.fact)
+            return
+        resolved, value = resolve(function, site.dotted_path)
+        if resolved:
+            spec = node_spec_of(value)
+            if spec is None:
+                return
+            certainty = _positional(site)
+            self.add(spec, value)
+            self.graph.edge(caller.node_id, spec.node_id, certainty)
+            for route in _routes_passed(function, site):
+                self.graph.route(caller.node_id, route, certainty)
+            if certainty is Certainty.POSSIBLE:
+                self.graph.report(
+                    "info",
+                    "conditional_call",
+                    f"{spec.name}는 {caller.name}에서 조건문·반복문·예외 처리 안에서만 "
+                    f"호출됩니다({_site_location(site)}).",
+                    spec.node_id,
+                )
+            return
+        if _is_dynamic_dispatch(function, site):
+            self._unresolved(
+                caller.node_id,
+                site,
+                "dynamic_dispatch",
+                f"{site.expression} 호출 대상을 정적으로 확정할 수 없습니다"
+                f"({_site_location(site)}).",
+            )
+
+    def _unresolved(self, caller_id: str, site: CallSite, code: str, message: str) -> None:
+        target = f"{UNRESOLVED_TARGET_PREFIX}{site.expression}"
+        self.graph.edge(caller_id, target, Certainty.UNRESOLVED)
+        self.graph.report("warning", code, message, caller_id)
+
+    def _context_site(self, caller_id: str, site: CallSite, fact: CallFact) -> None:
+        if fact.unresolved_reason is not None:
+            detail = (
+                "컨텍스트를 분석기가 따라가지 않는 방식으로 사용합니다"
+                if fact.kind is FactKind.CONTEXT_USE
+                else "인자가 문자열 리터럴이나 모듈 상수가 아니라 대상을 확정할 수 없습니다"
+            )
+            self._unresolved(
+                caller_id,
+                site,
+                f"unresolved_{fact.kind.value}",
+                f"{site.expression}: {detail}({_site_location(site)}).",
+            )
+            return
+        certainty = _positional(site)
+        if fact.route is not None:
+            self.graph.route(caller_id, fact.route, certainty)
+        elif fact.dimension is not None:
+            self.graph.dimension(caller_id, fact.dimension, certainty)
+
+
+def _verification_check(verifier: Any) -> Any:
+    if isinstance(verifier, FunctionVerifier):
+        check = inspect.unwrap(cast(Callable[..., Any], verifier))
+        return check if inspect.iscoroutinefunction(check) else None
+    return getattr(verifier, "verify", None)

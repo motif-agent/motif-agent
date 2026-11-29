@@ -34,3 +34,42 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: uv sync --frozen
       - run: make dist-check
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: motif-agent
+          persist-credentials: false
+      - name: Pick the examples branch
+        id: examples
+        env:
+          TOKEN: ${{ secrets.EXAMPLES_READ_TOKEN }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::EXAMPLES_READ_TOKEN is not set; skipping the examples integration tests"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          ref=main
+          remote="https://x-access-token:${TOKEN}@github.com/motif-agent/examples"
+          if git ls-remote --exit-code --heads "$remote" "refs/heads/$BRANCH" > /dev/null; then
+            ref="$BRANCH"
+          fi
+          echo "examples ref: $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - if: steps.examples.outputs.skip != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: motif-agent/examples
+          ref: ${{ steps.examples.outputs.ref }}
+          token: ${{ secrets.EXAMPLES_READ_TOKEN }}
+          path: examples
+          persist-credentials: false
+      - if: steps.examples.outputs.skip != 'true'
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          python-version: "3.12"
+      - if: steps.examples.outputs.skip != 'true'
+        run: make -C motif-agent integration EXAMPLES_DIR=../examples

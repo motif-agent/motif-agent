@@ -1,0 +1,78 @@
+import json
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from motif.agent.blocks.common import part_of
+from motif.agent.blocks.guardrail.service import (
+    STAGES,
+    GuardrailCheck,
+    GuardrailDecision,
+    GuardrailInvalid,
+    Stage,
+    checked,
+)
+from motif.agent.blocks.repository.model import (
+    ModelProvider,
+    ModelRequest,
+    ModelResponseInvalid,
+    model_response,
+    request_payload,
+)
+from motif.agent.sdk import (
+    MODEL_ACTION,
+    Diagnostic,
+    Snapshot,
+    Verdict,
+    VerificationCalls,
+    VerificationResult,
+)
+
+VERDICT_OF = {
+    GuardrailDecision.ALLOW: Verdict.PASS,
+    GuardrailDecision.REVISE: Verdict.FAIL,
+    GuardrailDecision.REVIEW: Verdict.UNKNOWN,
+    GuardrailDecision.BLOCK: Verdict.FAIL,
+}
+
+
+class GuardrailVerifier:
+    verifier_version = "1"
+
+    def __init__(
+        self,
+        dimension_id: str,
+        checks: Sequence[GuardrailCheck],
+        *,
+        stage: Stage = "output",
+        field: str | None = None,
+        verifier_id: str = "guardrail",
+    ) -> None:
+        if not checks or not all(callable(check) for check in checks):
+            raise ValueError(
+                "blocks/guardrail/verifiers.py: checks: must hold at least one callable check"
+            )
+        if stage not in STAGES:
+            raise ValueError("blocks/guardrail/verifiers.py: stage: is not a guardrail stage")
+        self.dimension_id = dimension_id
+        self.verifier_id = verifier_id
+        self._checks = tuple(checks)
+        self._stage: Stage = stage
+        self._field = field
+
+    async def verify(
+        self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
+    ) -> VerificationResult:
+        async def ask(judge: ModelProvider, request: ModelRequest) -> Mapping[str, Any]:
+            return model_response(
+                await calls.invoke(judge.name, MODEL_ACTION, request_payload(request))
+            )
+
+        checked_value = part_of(json.loads(subject.content), self._field)
+        try:
+            result = await checked(checked_value, self._stage, self._checks, ask)
+        except (GuardrailInvalid, ModelResponseInvalid):
+            return VerificationResult(Verdict.UNKNOWN)
+        diagnostics = tuple(
+            Diagnostic(finding.reason_code, finding.check_id) for finding in result.findings
+        )
+        return VerificationResult(VERDICT_OF[result.decision], diagnostics)

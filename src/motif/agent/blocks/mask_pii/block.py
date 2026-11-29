@@ -1,0 +1,23 @@
+from motif.agent.blocks.mask_pii.service import (
+    DEFAULT_MASK,
+    DEFAULT_PATTERNS,
+    Masked,
+    Patterns,
+    find_pii,
+    masked_text,
+    require_usable_mask,
+    require_usable_patterns,
+)
+from motif.agent.sdk import Context, block
+
+
+@block(role="mask_pii", description="형식이 분명한 개인정보 탐지·마스킹")
+async def mask_pii(
+    ctx: Context, text: str, *, patterns: Patterns = DEFAULT_PATTERNS, mask: str = DEFAULT_MASK
+) -> Masked:
+    if not isinstance(text, str):
+        raise ValueError("blocks/mask_pii/block.py: text: must be a string")
+    require_usable_patterns(patterns)
+    require_usable_mask(mask)
+    findings = find_pii(text, patterns)
+    return Masked(masked_text(text, findings, mask), findings)

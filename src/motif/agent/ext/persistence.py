@@ -1,0 +1,464 @@
+import hmac
+import json
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass, fields, is_dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Protocol, get_type_hints
+
+from motif.agent.core.digest import canonical_json, digest_of_bytes
+from motif.agent.core.effects import (
+    EffectMeta,
+    EffectState,
+    IllegalTransition,
+    InMemoryJournal,
+    RecoveryMode,
+)
+from motif.agent.core.kernel import OperationKind
+from motif.agent.ext.chainlog import (
+    CHAIN_FIELDS,
+    GENESIS_HASH,
+    HASH_PATTERN,
+    Anchor,
+    AnchorFault,
+    ChainErrors,
+    ChainLog,
+    ChainPolicy,
+    HeadAnchor,
+)
+from motif.agent.ext.fileio import fsync_directory, replace_file
+
+RECORD_KEY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+RECORD_SUFFIX = ".json"
+ANCHOR_FIELDS = frozenset({"sequence", "head_hash", "previous_mac", "mac"})
+RECORD_AUTH_LABEL = "record-auth"
+ANCHOR_TEMPORARY_PREFIX = ".tmp-anchor-"
+TEMPORARY_PREFIX = ".tmp-"
+JOURNAL_BODY_FIELDS = CHAIN_FIELDS | {"kind", "effect_id", "state", "meta"}
+SUPPORTED_RECOVERY_MODES = frozenset(mode.value for mode in RecoveryMode)
+
+
+def anchor_mac(key: bytes, payload: bytes) -> str:
+    return hmac.new(key, payload, "sha256").hexdigest()
+
+
+def anchor_mac_matches(key: bytes, payload: bytes, tag: str) -> bool:
+    return hmac.compare_digest(anchor_mac(key, payload), tag)
+
+
+class PersistenceError(Exception): ...
+
+
+class JournalCorrupt(PersistenceError): ...
+
+
+class JournalLocked(PersistenceError): ...
+
+
+class JournalClosed(PersistenceError): ...
+
+
+class AnchorViolation(PersistenceError): ...
+
+
+class TailTruncated(AnchorViolation): ...
+
+
+class AnchorMismatch(AnchorViolation): ...
+
+
+class AnchorMissing(AnchorViolation): ...
+
+
+class TailUnauthenticated(AnchorViolation): ...
+
+
+class AnchorCorrupt(AnchorViolation): ...
+
+
+class AnchorRegression(AnchorViolation): ...
+
+
+class RecordCorrupt(PersistenceError): ...
+
+
+class InvalidRecordKey(PersistenceError): ...
+
+
+def encode_meta(meta: EffectMeta) -> dict[str, Any]:
+    kind, resource, action = meta.route
+    return {
+        "route": [kind.value, resource, action],
+        "payload_digest": meta.payload_digest,
+        "recovery": meta.recovery.value,
+    }
+
+
+def decode_meta(raw: object) -> EffectMeta:
+    if not isinstance(raw, dict) or set(raw) != {"route", "payload_digest", "recovery"}:
+        raise ValueError("meta has unexpected fields")
+    route = raw["route"]
+    if not isinstance(route, list) or len(route) != 3 or not all(isinstance(p, str) for p in route):
+        raise ValueError("route is not three strings")
+    if not isinstance(raw["payload_digest"], str):
+        raise ValueError("payload digest is not a string")
+    if raw["recovery"] not in SUPPORTED_RECOVERY_MODES:
+        raise ValueError(f"recovery mode is not supported: {raw['recovery']!r}")
+    return EffectMeta(
+        (OperationKind(route[0]), route[1], route[2]),
+        raw["payload_digest"],
+        RecoveryMode(raw["recovery"]),
+    )
+
+
+def persistence_anchor_fault(fault: AnchorFault, message: str) -> Exception:
+    kinds: dict[AnchorFault, type[AnchorViolation]] = {
+        AnchorFault.TRUNCATED: TailTruncated,
+        AnchorFault.MISMATCH: AnchorMismatch,
+        AnchorFault.AHEAD: AnchorMismatch,
+        AnchorFault.MISSING: AnchorMissing,
+        AnchorFault.UNAUTHENTICATED: TailUnauthenticated,
+    }
+    return kinds[fault](message)
+
+
+PERSISTENCE_ERRORS = ChainErrors(
+    corrupt=JournalCorrupt,
+    locked=JournalLocked,
+    closed=JournalClosed,
+    anchor_fault=persistence_anchor_fault,
+)
+
+
+def persistence_policy(subject: str, body_fields: frozenset[str]) -> ChainPolicy:
+    return ChainPolicy(
+        module="ext/persistence.py",
+        subject=subject,
+        body_fields=body_fields,
+        errors=PERSISTENCE_ERRORS,
+        max_records_ahead_of_anchor=1,
+        adopt_unanchored_records=True,
+        catch_up_anchor_on_open=True,
+    )
+
+
+class FileEffectJournal(ChainLog):
+    replay_errors = (IllegalTransition, KeyError, ValueError, TypeError)
+
+    def __init__(
+        self,
+        path: Path | str,
+        anchor: HeadAnchor | None = None,
+        require_anchor: bool = False,
+    ) -> None:
+        self._effects = InMemoryJournal()
+        super().__init__(
+            path,
+            persistence_policy("journal", JOURNAL_BODY_FIELDS),
+            anchor=anchor,
+            require_anchor=require_anchor,
+        )
+
+    def begin(self, effect_id: str, meta: EffectMeta) -> None:
+        self._require_open()
+        self._effects.check_begin(effect_id)
+        self._commit_effect("begin", effect_id, EffectState.INTENT_RECORDED, encode_meta(meta))
+        self._effects.begin(effect_id, meta)
+
+    def append(self, effect_id: str, state: EffectState) -> None:
+        self._require_open()
+        self._effects.check_append(effect_id, state)
+        self._commit_effect("append", effect_id, state, None)
+        self._effects.append(effect_id, state)
+
+    def state_of(self, effect_id: str) -> EffectState | None:
+        return self._effects.state_of(effect_id)
+
+    def meta_of(self, effect_id: str) -> EffectMeta:
+        return self._effects.meta_of(effect_id)
+
+    def history(self, effect_id: str) -> tuple[EffectState, ...]:
+        return self._effects.history(effect_id)
+
+    def unfinished(self) -> tuple[str, ...]:
+        return self._effects.unfinished()
+
+    def _apply_replayed(self, body: Mapping[str, Any]) -> None:
+        effect_id = body["effect_id"]
+        if not isinstance(effect_id, str):
+            raise ValueError("effect id is not a string")
+        state = EffectState(body["state"])
+        if body["kind"] == "begin":
+            if state is not EffectState.INTENT_RECORDED:
+                raise ValueError("begin must record the intent state")
+            self._effects.begin(effect_id, decode_meta(body["meta"]))
+        elif body["kind"] == "append":
+            if body["meta"] is not None:
+                raise ValueError("append must not carry meta")
+            self._effects.append(effect_id, state)
+        else:
+            raise ValueError("unknown record kind")
+
+    def _commit_effect(
+        self, kind: str, effect_id: str, state: EffectState, meta: dict[str, Any] | None
+    ) -> None:
+        self._commit_record(
+            {"kind": kind, "effect_id": effect_id, "state": state.value, "meta": meta}
+        )
+
+
+class MonotonicCounter(Protocol):
+    def current(self) -> int: ...
+
+    def advance_to(self, value: int) -> None: ...
+
+
+@dataclass(frozen=True)
+class StoredAnchor:
+    anchor: Anchor
+    previous_mac: str
+    mac: str
+
+
+class FileHeadAnchor:
+    def __init__(
+        self,
+        path: Path | str,
+        key: bytes,
+        *,
+        domain: str = "head-anchor",
+        counter: MonotonicCounter | None = None,
+    ) -> None:
+        self._path = Path(path)
+        self._key = key
+        self._domain = domain
+        self._counter = counter
+        self._synchronized = False
+        self._last_seen: StoredAnchor | None = None
+
+    def load(self) -> Anchor | None:
+        stored = self._read()
+        self._last_seen = stored
+        self._synchronized = True
+        floor = 0 if stored is None else stored.anchor.sequence
+        if self._counter is not None and self._counter.current() > floor:
+            raise AnchorRegression(
+                f"ext/persistence.py: {self._path}: anchor sequence {floor} is behind the external "
+                f"counter {self._counter.current()}"
+            )
+        return None if stored is None else stored.anchor
+
+    def record(self, sequence: int, head_hash: str) -> None:
+        if isinstance(sequence, bool) or not isinstance(sequence, int):
+            raise ValueError(f"ext/persistence.py: {self._path}: sequence is not an integer")
+        if not HASH_PATTERN.match(head_hash):
+            raise ValueError(
+                f"ext/persistence.py: {self._path}: head hash is not lowercase sha256 hex"
+            )
+        if not self._synchronized:
+            self.load()
+        current = self._read()
+        if current != self._last_seen:
+            raise AnchorCorrupt(
+                f"ext/persistence.py: {self._path}: anchor file changed since it was last read or "
+                "written"
+            )
+        floor = 0 if current is None else current.anchor.sequence
+        if sequence <= floor:
+            raise AnchorRegression(
+                f"ext/persistence.py: {self._path}: sequence {sequence} does not exceed {floor}"
+            )
+        previous_mac = GENESIS_HASH if current is None else current.mac
+        stored = StoredAnchor(
+            Anchor(sequence, head_hash), previous_mac, self._mac(sequence, head_hash, previous_mac)
+        )
+        self._replace_atomically(stored)
+        if self._counter is not None:
+            self._counter.advance_to(sequence)
+
+    def authenticate_record(self, sequence: int, previous_auth: str, record_hash: str) -> str:
+        return anchor_mac(self._key, self._record_payload(sequence, previous_auth, record_hash))
+
+    def record_is_authentic(
+        self, sequence: int, previous_auth: str, record_hash: str, tag: str
+    ) -> bool:
+        return anchor_mac_matches(
+            self._key, self._record_payload(sequence, previous_auth, record_hash), tag
+        )
+
+    def _record_payload(self, sequence: int, previous_auth: str, record_hash: str) -> bytes:
+        return canonical_json(
+            [RECORD_AUTH_LABEL, self._domain, sequence, previous_auth, record_hash]
+        ).encode("utf-8")
+
+    def _mac(self, sequence: int, head_hash: str, previous_mac: str) -> str:
+        return anchor_mac(
+            self._key,
+            canonical_json([self._domain, sequence, head_hash, previous_mac]).encode("utf-8"),
+        )
+
+    def _corrupt(self, reason: str) -> AnchorCorrupt:
+        return AnchorCorrupt(f"ext/persistence.py: {self._path}: {reason}")
+
+    def _read(self) -> StoredAnchor | None:
+        try:
+            raw = self._path.read_bytes()
+        except FileNotFoundError:
+            return None
+        try:
+            document = json.loads(raw.decode("utf-8"))
+        except ValueError:
+            raise self._corrupt("anchor is not valid JSON") from None
+        if not isinstance(document, dict) or set(document) != ANCHOR_FIELDS:
+            raise self._corrupt("anchor has unexpected fields")
+        sequence = document["sequence"]
+        head_hash = document["head_hash"]
+        previous_mac = document["previous_mac"]
+        mac = document["mac"]
+        if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 1:
+            raise self._corrupt("anchor sequence is not a positive integer")
+        if not all(isinstance(text, str) for text in (head_hash, previous_mac, mac)):
+            raise self._corrupt("anchor hashes are not strings")
+        if not hmac.compare_digest(self._mac(sequence, head_hash, previous_mac), mac):
+            raise self._corrupt("anchor mac does not verify")
+        return StoredAnchor(Anchor(sequence, head_hash), previous_mac, mac)
+
+    def _replace_atomically(self, stored: StoredAnchor) -> None:
+        document = canonical_json(
+            {
+                "sequence": stored.anchor.sequence,
+                "head_hash": stored.anchor.head_hash,
+                "previous_mac": stored.previous_mac,
+                "mac": stored.mac,
+            }
+        )
+        replace_file(self._path, document.encode("utf-8"), ANCHOR_TEMPORARY_PREFIX)
+        self._last_seen = stored
+        fsync_directory(self._path.resolve().parent)
+
+
+SUPPORTED_ENTRY_FIELD_TYPES: tuple[object, ...] = (str, str | None, datetime)
+
+
+def checked_entry_fields(entry_type: type) -> dict[str, object]:
+    if not is_dataclass(entry_type):
+        raise TypeError(f"ext/persistence.py: {entry_type.__name__}: entry type is not a dataclass")
+    hints = get_type_hints(entry_type)
+    for name in (field.name for field in fields(entry_type)):
+        if hints[name] not in SUPPORTED_ENTRY_FIELD_TYPES:
+            raise TypeError(
+                f"ext/persistence.py: {entry_type.__name__}.{name}: "
+                "entry field must be str, str | None or datetime"
+            )
+    return {field.name: hints[field.name] for field in fields(entry_type)}
+
+
+def encode_entry(entry: Any) -> dict[str, str | None]:
+    encoded: dict[str, str | None] = {}
+    for field in fields(entry):
+        value = getattr(entry, field.name)
+        encoded[field.name] = value.isoformat() if isinstance(value, datetime) else value
+    return encoded
+
+
+def decode_entry[E](entry_type: type[E], field_types: Mapping[str, object], raw: object) -> E:
+    if not isinstance(raw, dict) or set(raw) != set(field_types):
+        raise ValueError("entry has unexpected fields")
+    values: dict[str, object] = {}
+    for name, field_type in field_types.items():
+        value = raw[name]
+        if value is None and field_type == (str | None):
+            values[name] = None
+        elif not isinstance(value, str):
+            raise ValueError(f"entry field '{name}' is not a string")
+        else:
+            values[name] = datetime.fromisoformat(value) if field_type is datetime else value
+    return entry_type(**values)
+
+
+class FileRecordingLedger[E](ChainLog):
+    def __init__(
+        self,
+        path: Path | str,
+        entry_type: type[E],
+        anchor: HeadAnchor | None = None,
+        require_anchor: bool = False,
+    ) -> None:
+        self._entry_type = entry_type
+        self._field_types = checked_entry_fields(entry_type)
+        self._entries: list[E] = []
+        super().__init__(
+            path,
+            persistence_policy("ledger", CHAIN_FIELDS | {"entry"}),
+            anchor=anchor,
+            require_anchor=require_anchor,
+        )
+
+    def append(self, entry: E) -> None:
+        self._require_open()
+        self._commit_record({"entry": encode_entry(entry)})
+        self._entries.append(entry)
+
+    def entries(self) -> tuple[E, ...]:
+        return tuple(self._entries)
+
+    def _apply_replayed(self, body: Mapping[str, Any]) -> None:
+        self._entries.append(decode_entry(self._entry_type, self._field_types, body["entry"]))
+
+
+class JsonRecordStore:
+    def __init__(self, directory: Path | str) -> None:
+        self._directory = Path(directory)
+        self._directory.mkdir(parents=True, exist_ok=True)
+
+    @property
+    def directory(self) -> Path:
+        return self._directory
+
+    def put(self, key: str, value: Mapping[str, Any]) -> None:
+        path = self._path_of(key)
+        document = canonical_json(
+            {
+                "content_digest": digest_of_bytes(canonical_json(value).encode("utf-8")),
+                "value": value,
+            }
+        )
+        replace_file(path, document.encode("utf-8"), TEMPORARY_PREFIX)
+        fsync_directory(self._directory)
+
+    def get(self, key: str) -> dict[str, Any] | None:
+        path = self._path_of(key)
+        try:
+            raw = path.read_bytes()
+        except FileNotFoundError:
+            return None
+        return self._decode(key, raw)
+
+    def keys(self) -> tuple[str, ...]:
+        return tuple(
+            sorted(
+                path.name.removesuffix(RECORD_SUFFIX)
+                for path in self._directory.iterdir()
+                if path.name.endswith(RECORD_SUFFIX)
+            )
+        )
+
+    def _path_of(self, key: str) -> Path:
+        if not RECORD_KEY_PATTERN.match(key) or ".." in key:
+            raise InvalidRecordKey(f"ext/persistence.py: {key!r}: key is not a safe record name")
+        return self._directory / f"{key}{RECORD_SUFFIX}"
+
+    def _decode(self, key: str, raw: bytes) -> dict[str, Any]:
+        try:
+            document = json.loads(raw.decode("utf-8"))
+        except ValueError:
+            raise RecordCorrupt(f"ext/persistence.py: {key}: record is not valid JSON") from None
+        if not isinstance(document, dict) or set(document) != {"content_digest", "value"}:
+            raise RecordCorrupt(f"ext/persistence.py: {key}: record has unexpected fields")
+        value = document["value"]
+        if not isinstance(value, dict):
+            raise RecordCorrupt(f"ext/persistence.py: {key}: record value is not an object")
+        if document["content_digest"] != digest_of_bytes(canonical_json(value).encode("utf-8")):
+            raise RecordCorrupt(f"ext/persistence.py: {key}: content digest mismatch")
+        return value

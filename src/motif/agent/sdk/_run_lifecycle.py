@@ -1,0 +1,76 @@
+import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
+
+from motif.agent.core.release import ReleaseResult
+from motif.agent.core.run_lifecycle import RunEvent, RunPhase, RunSnapshot, apply, initial
+from motif.agent.sdk.errors import SdkError
+
+
+class RunNotActive(SdkError): ...
+
+
+class RunLifecycle:
+    def __init__(self, run_id: str) -> None:
+        self.run_id = run_id
+        self.snapshot: RunSnapshot = initial()
+        self.holders: set[asyncio.Task[Any]] = set()
+        self.last_release: ReleaseResult | None = None
+
+    def _refuse(self) -> RunNotActive:
+        return RunNotActive(
+            f"sdk/_run_lifecycle.py: run: '{self.run_id}' is {self.snapshot.phase.value}"
+        )
+
+    def _holds(self) -> bool:
+        return asyncio.current_task() in self.holders
+
+    def require_active(self) -> None:
+        if self.snapshot.phase is not RunPhase.ACTIVE and not self._holds():
+            raise self._refuse()
+
+    @contextmanager
+    def lease(self) -> Iterator[None]:
+        if self._holds():
+            yield
+            return
+        granted = apply(self.snapshot, RunEvent.ACQUIRE)
+        if granted == self.snapshot:
+            raise self._refuse()
+        self.snapshot = granted
+        task = asyncio.current_task()
+        if task is None:
+            raise SdkError(f"sdk/_run_lifecycle.py: lease: '{self.run_id}' has no running task")
+        self.holders.add(task)
+        try:
+            yield
+        finally:
+            self.holders.discard(task)
+            self.snapshot = apply(self.snapshot, RunEvent.RELEASE)
+
+    def begin_closing(self) -> None:
+        self.snapshot = apply(self.snapshot, RunEvent.CLOSE)
+
+    def end(self, *, recorded: bool) -> None:
+        event = RunEvent.END_RECORDED if recorded else RunEvent.END_NOT_RECORDED
+        self.snapshot = apply(self.snapshot, event)
+
+    @property
+    def finished(self) -> bool:
+        return self.snapshot.phase in {RunPhase.CLOSED, RunPhase.SUSPENDED}
+
+    async def drain(self, seconds: float) -> None:
+        others = {task for task in self.holders if task is not asyncio.current_task()}
+        if not others:
+            return
+        _, pending = await asyncio.wait(others, timeout=seconds)
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.wait(pending, timeout=seconds)
+        if self.snapshot.leases > 0:
+            raise SdkError(
+                f"sdk/_run_lifecycle.py: run: '{self.run_id}' still has {self.snapshot.leases} "
+                "operations after they were cancelled"
+            )

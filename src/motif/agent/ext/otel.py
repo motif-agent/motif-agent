@@ -1,0 +1,538 @@
+import functools
+import inspect
+import json
+import logging
+import os
+import threading
+import time
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import AbstractContextManager, contextmanager, nullcontext
+from contextvars import ContextVar
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
+
+from motif.agent.core.audit import AuditEvent, AuditEventType
+from motif.agent.core.receipt import Verdict
+from motif.agent.core.release import ReleaseDecision
+from motif.agent.ext.fileio import (
+    OWNER_ONLY_MODE,
+    group_or_other_access,
+    lock_exclusive,
+    write_fully,
+)
+
+if TYPE_CHECKING:
+    from opentelemetry.metrics import MeterProvider
+    from opentelemetry.sdk.trace import ReadableSpan
+    from opentelemetry.sdk.trace import TracerProvider as SdkTracerProvider
+    from opentelemetry.sdk.trace.export import SpanExportResult
+    from opentelemetry.trace import Span, Tracer, TracerProvider
+
+INSTRUMENTATION_NAME = "motif-agent"
+INITIAL_SPAN_NAME = "agent.unit"
+EVENTS_COUNTER = "agent.events"
+DURATION_HISTOGRAM = "agent.operation.duration"
+ATTRIBUTE_PREFIX = "agent."
+EVENT_ATTRIBUTE_PREFIX = "agent.attr."
+UNFINISHED = "unfinished"
+DEFAULT_MAX_OPEN_RUNS = 1024
+INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[otel]'"
+FILE_INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[otel-file]'"
+INPUT_ATTRIBUTE = "input.value"
+OUTPUT_ATTRIBUTE = "output.value"
+DEFAULT_MAX_VALUE_CHARS = 4096
+CONTEXT_PARAMETER = "ctx"
+TRUNCATION_MARK = "…"
+HEX_PREFIX = "0x"
+CALL_FAILURE_ATTRIBUTE = "agent.call.failure"
+SPAN_CONTEXT_IDS = ("trace_id", "span_id")
+
+RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
+RUN_EVENTS = RUN_END_EVENTS | {AuditEventType.RUN_STARTED}
+START_SPAN_NAMES = {
+    AuditEventType.RUN_STARTED: "agent.run",
+    AuditEventType.BLOCK_STARTED: "agent.block",
+    AuditEventType.OPERATION_AUTHORIZED: "agent.operation",
+}
+END_SPAN_NAMES = {
+    AuditEventType.RUN_COMPLETED: "agent.run",
+    AuditEventType.RUN_FAILED: "agent.run",
+    AuditEventType.BLOCK_COMPLETED: "agent.block",
+    AuditEventType.BLOCK_FAILED: "agent.block",
+    AuditEventType.OPERATION_COMPLETED: "agent.operation",
+    AuditEventType.OPERATION_FAILED: "agent.operation",
+    AuditEventType.OPERATION_DENIED: "agent.operation",
+    AuditEventType.VERIFICATION_COMPLETED: "agent.verification",
+}
+FAILED_END_EVENTS = frozenset(
+    {
+        AuditEventType.RUN_FAILED,
+        AuditEventType.BLOCK_FAILED,
+        AuditEventType.OPERATION_FAILED,
+        AuditEventType.OPERATION_DENIED,
+    }
+)
+DECISION_JUDGED_END_EVENTS = frozenset(
+    {AuditEventType.RUN_COMPLETED, AuditEventType.VERIFICATION_COMPLETED}
+)
+SUCCESSFUL_DECISIONS = frozenset(
+    {Verdict.PASS, Verdict.NOT_APPLICABLE, ReleaseDecision.RELEASE, "completed", "approved"}
+)
+SPAN_LABEL_FIELDS = {"agent.block": "node_id"}
+EVENT_FIELDS = (
+    "run_id",
+    "operation_id",
+    "parent_operation_id",
+    "node_id",
+    "agent_id",
+    "target",
+    "decision",
+    "reason_code",
+    "policy_version",
+)
+
+
+@dataclass(frozen=True)
+class _ActiveBridge:
+    tracer: "Tracer"
+    capture_bodies: bool
+
+
+_ACTIVE_BRIDGE: ContextVar[_ActiveBridge | None] = ContextVar(
+    "agent_otel_active_bridge", default=None
+)
+
+
+class OtelUnavailable(Exception):
+    def __init__(self, package: str = "opentelemetry", hint: str = INSTALL_HINT) -> None:
+        super().__init__(f"ext/otel.py: {package}: package is not installed; {hint}")
+
+
+@dataclass
+class _OpenSpan:
+    span: "Span"
+    started: float = field(default_factory=time.perf_counter)
+
+
+def span_attributes(event: AuditEvent) -> dict[str, str]:
+    attributes = {f"{ATTRIBUTE_PREFIX}event_type": str(event.event_type)}
+    for name in EVENT_FIELDS:
+        value = getattr(event, name)
+        if value is not None:
+            attributes[f"{ATTRIBUTE_PREFIX}{name}"] = value
+    for key, value in event.attributes.items():
+        attributes[f"{EVENT_ATTRIBUTE_PREFIX}{key}"] = value
+    return attributes
+
+
+def metric_attributes(event: AuditEvent) -> dict[str, str]:
+    attributes = {"event_type": str(event.event_type)}
+    if event.decision is not None:
+        attributes["decision"] = event.decision
+    return attributes
+
+
+def span_name(family: str, event: AuditEvent) -> str:
+    label = getattr(event, SPAN_LABEL_FIELDS.get(family, "target"))
+    return family if label is None else f"{family} {label}"
+
+
+def is_error_outcome(event: AuditEvent) -> bool:
+    if event.event_type in FAILED_END_EVENTS:
+        return True
+    return (
+        event.event_type in DECISION_JUDGED_END_EVENTS
+        and event.decision is not None
+        and event.decision not in SUCCESSFUL_DECISIONS
+    )
+
+
+class OtelBridge:
+    def __init__(
+        self,
+        tracer_provider: "TracerProvider | None" = None,
+        meter_provider: "MeterProvider | None" = None,
+        *,
+        max_open_runs: int = DEFAULT_MAX_OPEN_RUNS,
+        capture_bodies: bool = True,
+        record_calls: bool = False,
+        redact: Callable[[str], str] | None = None,
+        max_value_chars: int = DEFAULT_MAX_VALUE_CHARS,
+    ) -> None:
+        if max_open_runs < 1:
+            raise ValueError("ext/otel.py: max_open_runs: must be at least 1")
+        if max_value_chars < 1:
+            raise ValueError("ext/otel.py: max_value_chars: must be at least 1")
+        self._record_calls = record_calls and capture_bodies
+        self._redact = redact
+        self._max_value_chars = max_value_chars
+        try:
+            from opentelemetry import metrics, trace
+        except ImportError as error:
+            raise OtelUnavailable() from error
+        self._tracer: Tracer = trace.get_tracer(
+            INSTRUMENTATION_NAME, tracer_provider=tracer_provider
+        )
+        meter = metrics.get_meter(INSTRUMENTATION_NAME, meter_provider=meter_provider)
+        self._events = meter.create_counter(EVENTS_COUNTER, unit="1")
+        self._durations = meter.create_histogram(DURATION_HISTOGRAM, unit="s")
+        self._runs: dict[str, dict[str, _OpenSpan]] = {}
+        self._active = _ActiveBridge(self._tracer, capture_bodies)
+        self._max_open_runs = max_open_runs
+        self._lock = threading.Lock()
+
+    def open_span_count(self) -> int:
+        with self._lock:
+            return sum(len(spans) for spans in self._runs.values())
+
+    def open_run_count(self) -> int:
+        with self._lock:
+            return len(self._runs)
+
+    def link(
+        self, run_id: str, operation_id: str, parent_operation_id: str | None
+    ) -> tuple[str, str] | None:
+        try:
+            from opentelemetry.trace import format_span_id, format_trace_id
+
+            with self._lock:
+                span = self._open(run_id, operation_id, parent_operation_id).span
+            context = span.get_span_context()
+            if not context.is_valid:
+                return None
+            return format_trace_id(context.trace_id), format_span_id(context.span_id)
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "ext/otel.py: link: trace link failed", exc_info=True
+            )
+            return None
+
+    def activate(self, run_id: str, operation_id: str) -> AbstractContextManager[object]:
+        from opentelemetry.trace import use_span
+
+        with self._lock:
+            opened = self._runs.get(run_id, {}).get(operation_id)
+        if opened is None:
+            return nullcontext()
+        return self._activated(
+            use_span(
+                opened.span,
+                end_on_exit=False,
+                record_exception=False,
+                set_status_on_exception=False,
+            )
+        )
+
+    @contextmanager
+    def _activated(self, span_scope: AbstractContextManager[object]) -> Iterator[None]:
+        token = _ACTIVE_BRIDGE.set(self._active)
+        try:
+            with span_scope:
+                yield
+        finally:
+            _ACTIVE_BRIDGE.reset(token)
+
+    def record_exchange(
+        self,
+        run_id: str,
+        operation_id: str,
+        request: bytes,
+        response: bytes | None,
+        failure: str | None,
+    ) -> None:
+        if not self._record_calls:
+            return
+        with self._lock:
+            opened = self._runs.get(run_id, {}).get(operation_id)
+        if opened is None:
+            return
+        span = opened.span
+        span.set_attribute(INPUT_ATTRIBUTE, self._call_text(request))
+        if response is not None:
+            span.set_attribute(OUTPUT_ATTRIBUTE, self._call_text(response))
+        if failure is not None:
+            span.set_attribute(CALL_FAILURE_ATTRIBUTE, failure)
+
+    def _call_text(self, raw: bytes) -> str:
+        return _bounded_text(
+            raw.decode("utf-8", errors="replace"), self._redact, self._max_value_chars
+        )
+
+    def observe(self, event: AuditEvent) -> None:
+        try:
+            self._events.add(1, metric_attributes(event))
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "ext/otel.py: observe: event counter failed", exc_info=True
+            )
+        try:
+            with self._lock:
+                elapsed = self._record_span(event)
+            if elapsed is not None:
+                self._durations.record(elapsed, {"event_type": str(event.event_type)})
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "ext/otel.py: observe: span recording failed", exc_info=True
+            )
+
+    def _record_span(self, event: AuditEvent) -> float | None:
+        unit_id = event.run_id if event.event_type in RUN_EVENTS else event.operation_id
+        run_ends = event.event_type in RUN_END_EVENTS
+        try:
+            if run_ends:
+                self._close_unfinished(event.run_id)
+            if event.event_type in START_SPAN_NAMES and unit_id is not None:
+                self._start(event, unit_id)
+            elif event.event_type in END_SPAN_NAMES and unit_id is not None:
+                return self._end(event, unit_id)
+            else:
+                self._annotate(event)
+            return None
+        finally:
+            if run_ends:
+                self._runs.pop(event.run_id, None)
+
+    def _open(self, run_id: str, unit_id: str, parent_id: str | None) -> _OpenSpan:
+        from opentelemetry.trace import set_span_in_context
+
+        existing = self._runs.get(run_id, {}).get(unit_id)
+        if existing is not None:
+            return existing
+        if unit_id == run_id:
+            self._make_room_for(run_id)
+            span = self._tracer.start_span(INITIAL_SPAN_NAME)
+        else:
+            parent = self._open(run_id, parent_id or run_id, None)
+            context = set_span_in_context(parent.span)
+            span = self._tracer.start_span(INITIAL_SPAN_NAME, context=context)
+        opened = _OpenSpan(span)
+        self._runs.setdefault(run_id, {})[unit_id] = opened
+        return opened
+
+    def _make_room_for(self, run_id: str) -> None:
+        while run_id not in self._runs and len(self._runs) >= self._max_open_runs:
+            oldest = next(iter(self._runs))
+            try:
+                self._close_unfinished(oldest, including_root=True)
+            finally:
+                self._runs.pop(oldest, None)
+
+    def _start(self, event: AuditEvent, unit_id: str) -> None:
+        parent_id = None if unit_id == event.run_id else event.parent_operation_id
+        span = self._open(event.run_id, unit_id, parent_id).span
+        span.update_name(span_name(START_SPAN_NAMES[event.event_type], event))
+        span.set_attributes(span_attributes(event))
+
+    def _end(self, event: AuditEvent, unit_id: str) -> float | None:
+        from opentelemetry.trace import StatusCode
+
+        open_span = self._runs.get(event.run_id, {}).pop(unit_id, None)
+        if open_span is None:
+            return None
+        span = open_span.span
+        span.update_name(span_name(END_SPAN_NAMES[event.event_type], event))
+        span.set_attributes(span_attributes(event))
+        if is_error_outcome(event):
+            description = event.reason_code or event.decision or str(event.event_type)
+            span.set_status(StatusCode.ERROR, description)
+        else:
+            span.set_status(StatusCode.OK)
+        span.end()
+        return time.perf_counter() - open_span.started
+
+    def _annotate(self, event: AuditEvent) -> None:
+        spans = self._runs.get(event.run_id)
+        if not spans:
+            return
+        candidates = (
+            (event.parent_operation_id,)
+            if event.event_type is AuditEventType.RELEASE_DECIDED
+            else (event.operation_id, event.parent_operation_id)
+        )
+        owner = next(
+            (spans[unit] for unit in candidates if unit is not None and unit in spans),
+            spans.get(event.run_id),
+        )
+        if owner is not None:
+            owner.span.add_event(str(event.event_type), span_attributes(event))
+
+    def _close_unfinished(self, run_id: str, *, including_root: bool = False) -> None:
+        from opentelemetry.trace import StatusCode
+
+        spans = self._runs.get(run_id, {})
+        unfinished = [unit for unit in spans if including_root or unit != run_id]
+        for unit in reversed(unfinished):
+            span = spans.pop(unit).span
+            span.set_attribute(f"{ATTRIBUTE_PREFIX}{UNFINISHED}", True)
+            span.set_status(StatusCode.ERROR, UNFINISHED)
+            span.end()
+
+
+def _bounded_text(text: str, redact: Callable[[str], str] | None, max_chars: int) -> str:
+    if redact is not None:
+        text = redact(text)
+    return text if len(text) <= max_chars else text[: max_chars - 1] + TRUNCATION_MARK
+
+
+def _value_text(value: object, redact: Callable[[str], str] | None, max_chars: int) -> str:
+    return _bounded_text(json.dumps(value, ensure_ascii=False, default=repr), redact, max_chars)
+
+
+def observe[**P, R](
+    name: str | None = None,
+    *,
+    attributes: Mapping[str, str] | None = None,
+    capture_input: bool = True,
+    capture_output: bool = True,
+    redact: Callable[[str], str] | None = None,
+    max_chars: int = DEFAULT_MAX_VALUE_CHARS,
+    tracer_provider: "TracerProvider | None" = None,
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    if max_chars < 1:
+        raise ValueError("ext/otel.py: observe: max_chars: must be at least 1")
+    try:
+        from opentelemetry import trace
+        from opentelemetry.trace import StatusCode
+    except ImportError as error:
+        raise OtelUnavailable() from error
+    fixed_attributes = dict(attributes or {})
+
+    def decorate(function: Callable[P, R]) -> Callable[P, R]:
+        signature = inspect.signature(function)
+        observed_name = name or function.__name__
+
+        def record(span: "Span", key: str, value: Callable[[], object]) -> None:
+            try:
+                span.set_attribute(key, _value_text(value(), redact, max_chars))
+            except Exception:
+                logging.getLogger(__name__).warning(
+                    "ext/otel.py: observe: %s could not be recorded", key, exc_info=True
+                )
+
+        def arguments(args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
+            bound = signature.bind(*args, **kwargs)
+            bound.apply_defaults()
+            return {k: v for k, v in bound.arguments.items() if k != CONTEXT_PARAMETER}
+
+        @contextmanager
+        def observed(
+            args: tuple[Any, ...], kwargs: dict[str, Any]
+        ) -> Iterator[Callable[[object], None]]:
+            active = _ACTIVE_BRIDGE.get()
+            if tracer_provider is not None:
+                tracer = trace.get_tracer(INSTRUMENTATION_NAME, tracer_provider=tracer_provider)
+            elif active is not None:
+                tracer = active.tracer
+            else:
+                tracer = trace.get_tracer(INSTRUMENTATION_NAME)
+            bodies_allowed = active is None or active.capture_bodies
+            with tracer.start_as_current_span(
+                observed_name, record_exception=False, set_status_on_exception=False
+            ) as span:
+                span.set_attributes(fixed_attributes)
+                if capture_input and bodies_allowed:
+                    record(span, INPUT_ATTRIBUTE, lambda: arguments(args, kwargs))
+
+                def finish(result: object) -> None:
+                    if capture_output and bodies_allowed:
+                        record(span, OUTPUT_ATTRIBUTE, lambda: result)
+
+                try:
+                    yield finish
+                except Exception as error:
+                    span.set_status(StatusCode.ERROR, type(error).__name__)
+                    raise
+
+        if inspect.iscoroutinefunction(function):
+
+            @functools.wraps(function)
+            async def run_async(*args: P.args, **kwargs: P.kwargs) -> Any:
+                with observed(args, kwargs) as finish:
+                    result = await function(*args, **kwargs)
+                    finish(result)
+                    return result
+
+            return cast(Callable[P, R], run_async)
+
+        @functools.wraps(function)
+        def run(*args: P.args, **kwargs: P.kwargs) -> R:
+            with observed(args, kwargs) as finish:
+                result = function(*args, **kwargs)
+                finish(result)
+                return result
+
+        return run
+
+    return decorate
+
+
+def _bare_hex(value: object) -> object:
+    return value.removeprefix(HEX_PREFIX) if isinstance(value, str) else value
+
+
+def _bare_context(context: object) -> None:
+    if isinstance(context, dict):
+        for key in SPAN_CONTEXT_IDS:
+            if key in context:
+                context[key] = _bare_hex(context[key])
+
+
+def span_line(span: "ReadableSpan") -> bytes:
+    record = json.loads(span.to_json(indent=None))
+    _bare_context(record.get("context"))
+    record["parent_id"] = _bare_hex(record.get("parent_id"))
+    for link in record.get("links") or ():
+        if isinstance(link, dict):
+            _bare_context(link.get("context"))
+    return json.dumps(record, ensure_ascii=False).encode("utf-8") + b"\n"
+
+
+class SpanFileExporter:
+    def __init__(self, path: str | Path) -> None:
+        self._path = Path(path)
+
+    @property
+    def path(self) -> Path:
+        return self._path
+
+    def export(self, spans: Sequence["ReadableSpan"]) -> "SpanExportResult":
+        from opentelemetry.sdk.trace.export import SpanExportResult
+
+        lines = b"".join(span_line(span) for span in spans)
+        try:
+            self._append(lines)
+        except OSError:
+            logging.getLogger(__name__).warning(
+                "ext/otel.py: export: %s: spans could not be written", self._path, exc_info=True
+            )
+            return SpanExportResult.FAILURE
+        return SpanExportResult.SUCCESS
+
+    def shutdown(self) -> None:
+        return None
+
+    def force_flush(self, timeout_millis: int = 30000) -> bool:
+        return True
+
+    def _append(self, lines: bytes) -> None:
+        descriptor = os.open(self._path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, OWNER_ONLY_MODE)
+        try:
+            lock_exclusive(descriptor, wait=True)
+            exposure = group_or_other_access(descriptor)
+            if exposure is not None:
+                raise PermissionError(f"ext/otel.py: export: {self._path}: {exposure}")
+            write_fully(descriptor, lines)
+        finally:
+            os.close(descriptor)
+
+
+def span_file_provider(path: str | Path) -> "SdkTracerProvider":
+    try:
+        from opentelemetry.sdk.trace import TracerProvider as SdkTracerProvider
+        from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    except ImportError as error:
+        raise OtelUnavailable("opentelemetry-sdk", FILE_INSTALL_HINT) from error
+    provider = SdkTracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(cast(Any, SpanFileExporter(path))))
+    return provider

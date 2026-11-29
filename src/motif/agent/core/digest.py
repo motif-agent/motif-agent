@@ -1,0 +1,49 @@
+import hashlib
+import json
+from dataclasses import dataclass
+from typing import Any
+
+
+class UnverifiableValue(TypeError): ...
+
+
+def digest_of_bytes(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    content: bytes
+    digest: str
+
+    def __post_init__(self) -> None:
+        if digest_of_bytes(self.content) != self.digest:
+            raise UnverifiableValue("core/digest.py: snapshot: digest does not match content")
+
+
+def _require_string_keys(value: Any, path: str) -> None:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise UnverifiableValue(
+                    f"core/digest.py: {path}: dict keys must be str, got {type(key).__name__}"
+                )
+            _require_string_keys(item, f"{path}.{key}")
+    elif isinstance(value, list | tuple):
+        for index, item in enumerate(value):
+            _require_string_keys(item, f"{path}[{index}]")
+
+
+def canonical_json(value: object) -> str:
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
+
+
+def snapshot_of(value: Any) -> Snapshot:
+    _require_string_keys(value, "value")
+    try:
+        content = canonical_json(value).encode("utf-8")
+    except (TypeError, ValueError) as error:
+        raise UnverifiableValue(f"core/digest.py: value: {error}") from error
+    return Snapshot(content, digest_of_bytes(content))

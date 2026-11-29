@@ -1,0 +1,73 @@
+import functools
+import json
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+from motif.agent.core.effects import EffectIds
+from motif.agent.core.effects import MediatedContext as MediatedContext
+from motif.agent.core.kernel import Adapter, Operation, OperationKind, Route, json_bytes
+
+MODULE = "bridge/tools.py"
+AUTHORIZED = {"authorized": True}
+
+InputCheck = Callable[[Mapping[str, Any]], None]
+
+
+class MediatedTool(Protocol):
+    @property
+    def implementation(self) -> Callable[..., Awaitable[Any]]: ...
+
+    @property
+    def route(self) -> tuple[Any, str, str]: ...
+
+    def __call__(
+        self, ctx: Any, effect_id: str, /, *args: Any, **kwargs: Any
+    ) -> Awaitable[Any]: ...
+
+
+def mediated_function(
+    ctx: MediatedContext, tool: MediatedTool
+) -> Callable[..., Coroutine[Any, Any, str]]:
+    _, resource, action = tool.route
+    effect_ids = EffectIds(ctx.run_id, f"{resource}.{action}")
+
+    @functools.wraps(tool.implementation)
+    async def run(*args: Any, **kwargs: Any) -> str:
+        value = await tool(ctx, next(effect_ids), *args, **kwargs)
+        return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+
+    return run
+
+
+@dataclass(frozen=True)
+class ExternalToolRoute:
+    route: Route
+    check: InputCheck
+
+    @property
+    def adapter(self) -> Adapter:
+        return self._authorize
+
+    async def _authorize(self, content: bytes, operation: Operation) -> bytes:
+        value = json.loads(content)
+        if not isinstance(value, dict):
+            raise ValueError(f"{MODULE}: input: must be a JSON object")
+        self.check(value)
+        return json_bytes(AUTHORIZED)
+
+
+class ExternalTools:
+    def __init__(self, resource: str, checks: Mapping[str, InputCheck]) -> None:
+        if not resource:
+            raise ValueError(f"{MODULE}: resource: must be non-empty")
+        self.resource = resource
+        self.providers = tuple(
+            ExternalToolRoute(self.route(name), check) for name, check in checks.items()
+        )
+
+    def route(self, name: str) -> Route:
+        return (OperationKind.INVOKE, self.resource, name)
+
+    async def authorize(self, ctx: MediatedContext, name: str, value: Mapping[str, Any]) -> None:
+        await ctx.invoke(*self.route(name), dict(value))

@@ -1,0 +1,310 @@
+import itertools
+import secrets
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any, Protocol
+
+from motif.agent.core.digest import Snapshot
+from motif.agent.core.kernel import Kernel, MediationDenied, Operation, OperationKind, Route
+
+
+class EffectState(StrEnum):
+    INTENT_RECORDED = "intent_recorded"
+    AUTHORIZED = "authorized"
+    DISPATCHED = "dispatched"
+    CONFIRMED = "confirmed"
+    FAILED = "failed"
+    UNKNOWN = "unknown"
+    HUMAN_REVIEW = "human_review"
+    ABANDONED = "abandoned"
+
+
+LEGAL_TRANSITIONS: Mapping[EffectState, frozenset[EffectState]] = {
+    EffectState.INTENT_RECORDED: frozenset({EffectState.AUTHORIZED, EffectState.ABANDONED}),
+    EffectState.AUTHORIZED: frozenset({EffectState.DISPATCHED, EffectState.ABANDONED}),
+    EffectState.DISPATCHED: frozenset(
+        {EffectState.CONFIRMED, EffectState.FAILED, EffectState.UNKNOWN}
+    ),
+    EffectState.UNKNOWN: frozenset(
+        {
+            EffectState.CONFIRMED,
+            EffectState.FAILED,
+            EffectState.HUMAN_REVIEW,
+            EffectState.AUTHORIZED,
+        }
+    ),
+    EffectState.FAILED: frozenset({EffectState.AUTHORIZED}),
+    EffectState.CONFIRMED: frozenset(),
+    EffectState.HUMAN_REVIEW: frozenset(),
+    EffectState.ABANDONED: frozenset(),
+}
+
+
+class RecoveryMode(StrEnum):
+    IDEMPOTENT_KEY = "idempotent_key"
+    STATUS_LOOKUP = "status_lookup"
+    NONE = "none"
+
+
+class LookupResult(StrEnum):
+    APPLIED = "applied"
+    NOT_APPLIED = "not_applied"
+    UNCERTAIN = "uncertain"
+
+
+@dataclass(frozen=True)
+class EffectMeta:
+    route: Route
+    payload_digest: str
+    recovery: RecoveryMode
+
+
+class IllegalTransition(Exception): ...
+
+
+class JournalUnavailable(Exception): ...
+
+
+class RetryNotSafe(Exception): ...
+
+
+class DefinitelyNotExecuted(Exception): ...
+
+
+class EffectJournal(Protocol):
+    def begin(self, effect_id: str, meta: EffectMeta) -> None: ...
+
+    def append(self, effect_id: str, state: EffectState) -> None: ...
+
+    def state_of(self, effect_id: str) -> EffectState | None: ...
+
+    def meta_of(self, effect_id: str) -> EffectMeta: ...
+
+    def history(self, effect_id: str) -> tuple[EffectState, ...]: ...
+
+    def unfinished(self) -> tuple[str, ...]: ...
+
+
+UNFINISHED_STATES = frozenset(
+    {EffectState.INTENT_RECORDED, EffectState.AUTHORIZED, EffectState.DISPATCHED}
+)
+
+
+class InMemoryJournal:
+    def __init__(self) -> None:
+        self._histories: dict[str, list[EffectState]] = {}
+        self._meta: dict[str, EffectMeta] = {}
+
+    def check_begin(self, effect_id: str) -> None:
+        if effect_id in self._histories:
+            raise IllegalTransition(f"core/effects.py: effect: '{effect_id}' already has a record")
+
+    def check_append(self, effect_id: str, state: EffectState) -> None:
+        current = self._histories[effect_id][-1]
+        if state not in LEGAL_TRANSITIONS[current]:
+            raise IllegalTransition(
+                f"core/effects.py: effect: '{effect_id}' cannot go from {current} to {state}"
+            )
+
+    def begin(self, effect_id: str, meta: EffectMeta) -> None:
+        self.check_begin(effect_id)
+        self._histories[effect_id] = [EffectState.INTENT_RECORDED]
+        self._meta[effect_id] = meta
+
+    def append(self, effect_id: str, state: EffectState) -> None:
+        self.check_append(effect_id, state)
+        self._histories[effect_id].append(state)
+
+    def state_of(self, effect_id: str) -> EffectState | None:
+        history = self._histories.get(effect_id)
+        return history[-1] if history else None
+
+    def meta_of(self, effect_id: str) -> EffectMeta:
+        return self._meta[effect_id]
+
+    def history(self, effect_id: str) -> tuple[EffectState, ...]:
+        return tuple(self._histories[effect_id])
+
+    def unfinished(self) -> tuple[str, ...]:
+        return tuple(
+            effect_id
+            for effect_id, history in self._histories.items()
+            if history[-1] in UNFINISHED_STATES
+        )
+
+
+@dataclass(frozen=True)
+class EffectOutcome:
+    effect_id: str
+    state: EffectState
+    result: bytes | None
+
+    @property
+    def succeeded(self) -> bool:
+        return self.state is EffectState.CONFIRMED
+
+
+class MediatedContext(Protocol):
+    @property
+    def run_id(self) -> str: ...
+
+    async def invoke(self, kind: OperationKind, resource: str, action: str, value: Any) -> Any: ...
+
+    async def call(
+        self, resource: str, action: str, value: Any, *, effect_id: str
+    ) -> EffectOutcome: ...
+
+
+class EffectIds:
+    def __init__(self, run_id: str, label: str) -> None:
+        if not run_id or not label:
+            raise ValueError("core/effects.py: effect_ids: run_id and label must be non-empty")
+        self._prefix = f"{run_id}:{label}"
+        self._count = itertools.count(1)
+
+    def __next__(self) -> str:
+        return f"{self._prefix}:{next(self._count)}"
+
+
+class ToolOutcomeUnconfirmed(Exception):
+    def __init__(self, effect_id: str, state: EffectState, *, module: str) -> None:
+        super().__init__(f"{module}: tool: effect '{effect_id}' ended in state {state.value}")
+        self.effect_id = effect_id
+        self.state = state
+
+
+Lookup = Callable[[str], Awaitable[LookupResult]]
+TransitionHook = Callable[[str, Route, EffectState], None]
+
+
+class ManagedEffect:
+    def __init__(
+        self,
+        kernel: Kernel,
+        journal: EffectJournal,
+        recovery: Mapping[Route, RecoveryMode],
+        *,
+        on_transition: TransitionHook | None = None,
+    ) -> None:
+        self._kernel = kernel
+        self._journal = journal
+        self._recovery = dict(recovery)
+        self._on_transition = on_transition
+        self._executor_id = f"managed-effect:{secrets.token_hex(16)}"
+
+    @property
+    def executor_id(self) -> str:
+        return self._executor_id
+
+    @property
+    def journal(self) -> EffectJournal:
+        return self._journal
+
+    async def run(
+        self, operation: Operation, payload: Snapshot, *, effect_id: str
+    ) -> EffectOutcome:
+        meta = EffectMeta(
+            operation.route,
+            operation.payload_digest,
+            self._recovery.get(operation.route, RecoveryMode.NONE),
+        )
+        self._record(lambda: self._journal.begin(effect_id, meta))
+        self._transitioned(effect_id, EffectState.INTENT_RECORDED)
+        return await self._authorize_and_dispatch(operation, payload, effect_id)
+
+    async def retry(
+        self, operation: Operation, payload: Snapshot, *, effect_id: str
+    ) -> EffectOutcome:
+        state = self._journal.state_of(effect_id)
+        meta = self._journal.meta_of(effect_id)
+        retryable = state is EffectState.FAILED or (
+            state is EffectState.UNKNOWN and meta.recovery is RecoveryMode.IDEMPOTENT_KEY
+        )
+        if not retryable:
+            raise RetryNotSafe(
+                f"core/effects.py: effect: '{effect_id}' in state {state} with recovery "
+                f"{meta.recovery} is not safe to retry"
+            )
+        if operation.payload_digest != meta.payload_digest or operation.route != meta.route:
+            raise RetryNotSafe(
+                f"core/effects.py: effect: '{effect_id}' retry differs from the intent"
+            )
+        return await self._authorize_and_dispatch(operation, payload, effect_id, resume=True)
+
+    async def reconcile(self, effect_id: str, lookup: Lookup) -> EffectState:
+        state = self._journal.state_of(effect_id)
+        meta = self._journal.meta_of(effect_id)
+        if state is not EffectState.UNKNOWN or meta.recovery is not RecoveryMode.STATUS_LOOKUP:
+            raise RetryNotSafe(
+                f"core/effects.py: effect: '{effect_id}' cannot be reconciled from state {state}"
+            )
+        try:
+            found = await lookup(effect_id)
+        except Exception:
+            return EffectState.UNKNOWN
+        target = {
+            LookupResult.APPLIED: EffectState.CONFIRMED,
+            LookupResult.NOT_APPLIED: EffectState.FAILED,
+            LookupResult.UNCERTAIN: EffectState.HUMAN_REVIEW,
+        }[found]
+        self._append(effect_id, target)
+        return target
+
+    def recover(self) -> dict[str, EffectState]:
+        recovered: dict[str, EffectState] = {}
+        hook_failures: list[Exception] = []
+        for effect_id in self._journal.unfinished():
+            state = self._journal.state_of(effect_id)
+            dispatched = state is EffectState.DISPATCHED
+            target = EffectState.UNKNOWN if dispatched else EffectState.ABANDONED
+            self._journal.append(effect_id, target)
+            recovered[effect_id] = target
+            try:
+                self._transitioned(effect_id, target)
+            except Exception as failure:
+                hook_failures.append(failure)
+        if hook_failures:
+            raise hook_failures[0]
+        return recovered
+
+    async def _authorize_and_dispatch(
+        self, operation: Operation, payload: Snapshot, effect_id: str, *, resume: bool = False
+    ) -> EffectOutcome:
+        executor = f"{self._executor_id}/{operation.run_id}/{effect_id}"
+        try:
+            permit = self._kernel.authorize(operation, executor=executor)
+        except MediationDenied:
+            if not resume:
+                self._append(effect_id, EffectState.ABANDONED)
+            raise
+        self._record(lambda: self._journal.append(effect_id, EffectState.AUTHORIZED))
+        self._transitioned(effect_id, EffectState.AUTHORIZED)
+        self._record(lambda: self._journal.append(effect_id, EffectState.DISPATCHED))
+        self._transitioned(effect_id, EffectState.DISPATCHED)
+        try:
+            result = await self._kernel.execute(permit.permit_id, payload, executor=executor)
+        except (MediationDenied, DefinitelyNotExecuted):
+            self._append(effect_id, EffectState.FAILED)
+            return EffectOutcome(effect_id, EffectState.FAILED, None)
+        except Exception:
+            self._append(effect_id, EffectState.UNKNOWN)
+            return EffectOutcome(effect_id, EffectState.UNKNOWN, None)
+        self._append(effect_id, EffectState.CONFIRMED)
+        return EffectOutcome(effect_id, EffectState.CONFIRMED, result)
+
+    def _append(self, effect_id: str, state: EffectState) -> None:
+        self._journal.append(effect_id, state)
+        self._transitioned(effect_id, state)
+
+    def _transitioned(self, effect_id: str, state: EffectState) -> None:
+        if self._on_transition is not None:
+            self._on_transition(effect_id, self._journal.meta_of(effect_id).route, state)
+
+    def _record(self, write: Callable[[], None]) -> None:
+        try:
+            write()
+        except IllegalTransition:
+            raise
+        except Exception as error:
+            raise JournalUnavailable(f"core/effects.py: journal: {error}") from error

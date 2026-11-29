@@ -102,6 +102,8 @@
     for (const group of ui.nav.querySelectorAll("details")) {
       if (before.has(group.dataset.category)) group.open = before.get(group.dataset.category);
     }
+    ui.topButton.setAttribute("aria-label", tr("Back to top", "맨 위로"));
+    ui.topButton.title = tr("Back to top", "맨 위로");
     ui.searchButton.querySelector("span").textContent = tr("Search docs", "문서 검색");
     ui.searchButton.setAttribute("aria-label", tr("Search documentation", "문서 검색"));
     ui.searchHeading.textContent = tr("Search documentation", "문서 검색");
@@ -121,8 +123,10 @@
 
   function updateOutline(view, page) {
     const targets = sectionTargets(view);
-    ui.outline.hidden = !targets.length;
+    ui.outlineButton.hidden = !targets.length;
     ui.outlineSummary.textContent = tr("On this page", "이 페이지 목차");
+    ui.outlinePanel.setAttribute("aria-label", ui.outlineSummary.textContent);
+    toggleOutline(false, false);
     ui.outlineList.replaceChildren();
     targets.forEach((target, index) => {
       const id = target.id;
@@ -141,7 +145,35 @@
     scrollspy();
   }
 
+  function toggleOutline(open, restoreFocus) {
+    ui.outlinePanel.hidden = !open;
+    ui.outlineButton.setAttribute("aria-expanded", String(open));
+    if (open) {
+      scrollspy();
+      (ui.outlinePanel.querySelector("[aria-current]") || ui.outlinePanel.querySelector("a"))?.focus();
+    } else if (restoreFocus) {
+      ui.outlineButton.focus();
+    }
+  }
+
+  function setupOutline() {
+    ui.outlineButton.addEventListener("click", () => toggleOutline(ui.outlinePanel.hidden, false));
+    ui.outlinePanel.addEventListener("click", (event) => {
+      if (event.target.closest("a")) toggleOutline(false, false);
+    });
+    ui.outline.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !ui.outlinePanel.hidden) {
+        event.stopPropagation();
+        toggleOutline(false, true);
+      }
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (!ui.outlinePanel.hidden && !ui.outline.contains(event.target)) toggleOutline(false, false);
+    });
+  }
+
   function scrollspy() {
+    ui.topButton.hidden = window.scrollY < 480;
     const links = [...ui.outlineList.querySelectorAll("a")];
     let reading = links[0];
     const threshold = ui.bar.getBoundingClientRect().bottom + 48;
@@ -153,8 +185,8 @@
       if (a === reading) a.setAttribute("aria-current", "location");
       else a.removeAttribute("aria-current");
     }
-    if (reading && ui.outline.open) {
-      const list = ui.outlineList;
+    if (reading && !ui.outlinePanel.hidden) {
+      const list = ui.outlinePanel;
       if (reading.offsetTop < list.scrollTop) list.scrollTop = reading.offsetTop;
       if (reading.offsetTop + reading.offsetHeight > list.scrollTop + list.clientHeight) {
         list.scrollTop = reading.offsetTop + reading.offsetHeight - list.clientHeight;
@@ -407,6 +439,7 @@
       ui.sidebar.inert = narrow.matches && !open;
       ui.bar.inert = open;
       ui.surface.inert = open;
+      ui.outline.inert = open;
       if (open) {
         ui.sidebar.setAttribute("role", "dialog");
         ui.sidebar.setAttribute("aria-modal", "true");
@@ -450,18 +483,36 @@
     ui.bar.querySelector(".crumb").hidden = true;
     ui.bar.firstElementChild.append(brand, links);
     container.prepend(ui.bar);
-    ui.outline = element("details", "docs-outline notranslate");
-    ui.outlineSummary = element("summary");
-    const outlineNav = element("nav");
-    outlineNav.setAttribute("aria-label", "On this page");
+    // The page outline is a fixed button that opens a panel, not a column.
+    ui.outline = element("div", "docs-outline docs-actions notranslate");
+    ui.topButton = element("button", "docs-top-button");
+    ui.topButton.type = "button";
+    ui.topButton.hidden = true;
+    const topIcon = element("span", "docs-toc-icon", "↑");
+    topIcon.setAttribute("aria-hidden", "true");
+    ui.topButton.append(topIcon);
+    ui.topButton.addEventListener("click", () => {
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
+      activeView?.querySelector("h1")?.focus({ preventScroll: true });
+    });
+    ui.outlineButton = element("button", "docs-toc-button");
+    ui.outlineButton.type = "button";
+    ui.outlineButton.setAttribute("aria-expanded", "false");
+    ui.outlineButton.setAttribute("aria-controls", "docs-toc-panel");
+    const tocIcon = element("span", "docs-toc-icon", "≡");
+    tocIcon.setAttribute("aria-hidden", "true");
+    ui.outlineSummary = element("span");
+    ui.outlineButton.append(tocIcon, ui.outlineSummary);
+    ui.outlinePanel = element("nav", "docs-toc-panel");
+    ui.outlinePanel.id = "docs-toc-panel";
+    ui.outlinePanel.hidden = true;
     ui.outlineList = element("ol");
-    outlineNav.append(ui.outlineList);
-    ui.outline.append(ui.outlineSummary, outlineNav);
-    ui.main.prepend(ui.crumb, ui.outline);
-    const desktop = matchMedia("(min-width: 1180px)");
-    function sizeOutline() { ui.outline.open = desktop.matches; }
-    desktop.addEventListener("change", sizeOutline);
-    sizeOutline();
+    ui.outlinePanel.append(ui.outlineList);
+    ui.outline.append(ui.outlinePanel, ui.topButton, ui.outlineButton);
+    container.append(ui.outline);
+    ui.main.prepend(ui.crumb);
+    setupOutline();
     window.addEventListener("scroll", () => {
       if (!activeView || scrollFrame) return;
       scrollFrame = requestAnimationFrame(() => { scrollFrame = null; scrollspy(); });

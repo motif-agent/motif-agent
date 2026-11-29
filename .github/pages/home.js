@@ -12,14 +12,21 @@
 
     if (!isHome && source.isConnected) {
       const fragment = source.content.cloneNode(true);
-      const scripts = [...fragment.querySelectorAll("script")];
+      // Cloned template scripts run as soon as they are inserted. Hold them back
+      // so each runs exactly once, after the docs shell is initialized.
+      const pending = [];
+      for (const original of fragment.querySelectorAll("script")) {
+        if (original.type && original.type !== "text/javascript") continue;
+        const marker = document.createComment("");
+        original.replaceWith(marker);
+        pending.push([marker, original.textContent]);
+      }
       docs.append(fragment);
       window.motifDocs.init(docs);
-      for (const original of scripts) {
-        if (original.type && original.type !== "text/javascript") continue;
+      for (const [marker, text] of pending) {
         const script = document.createElement("script");
-        script.textContent = original.textContent;
-        original.replaceWith(script);
+        script.textContent = text;
+        marker.replaceWith(script);
       }
       source.remove();
       window.motifDocs.ready();

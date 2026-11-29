@@ -218,14 +218,6 @@ def test_an_empty_recorder_exports_an_empty_ruleset() -> None:
     assert recorder().export() == Ruleset(())
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "bridge/ruleset_recorder.py:102 records nested keys only for object values, but "
-        "bridge/ruleset.py:165 then refuses every non-object value for that key, so a recorded "
-        "request such as OpenAI's tool_choice='auto' is refused by its own export"
-    ),
-)
 def test_an_export_allows_a_field_seen_both_as_text_and_as_an_object() -> None:
     record = recorder()
     first = described({"tool_choice": {"type": "function", "function": {"name": "f"}}})

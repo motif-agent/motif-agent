@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/banner.svg" alt="motif agent: Mediate every call. Release what passes. A contract-based runtime for plain Python agents." width="100%">
+<img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/banner.svg" alt="motif-agent: Mediate every call. Release what passes. A contract-based runtime for plain Python agents." width="100%">
 
 <br>
 <br>
@@ -14,12 +14,12 @@ and releases only results that pass the checks their policy requires.
 
 <p>
 <a href="https://github.com/motif-agent/motif-agent/actions/workflows/ci.yml"><img src="https://github.com/motif-agent/motif-agent/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-<a href="https://pypi.org/project/motif-agent/"><img src="https://img.shields.io/pypi/v/motif-agent?style=flat-square&label=pypi&labelColor=0A0C10&color=3DDC97" alt="PyPI version"></a>
-<a href="https://pypi.org/project/motif-agent/"><img src="https://img.shields.io/pypi/pyversions/motif-agent?style=flat-square&label=python&labelColor=0A0C10&color=3DDC97" alt="Python versions"></a>
-<a href="#requirements"><img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS-3DDC97?style=flat-square&labelColor=0A0C10" alt="Platform: Linux | macOS"></a>
-<a href="#requirements"><img src="https://img.shields.io/badge/dependencies-motif--viewer-3DDC97?style=flat-square&labelColor=0A0C10" alt="One required dependency: motif-viewer"></a>
-<a href="https://github.com/motif-agent/motif-agent/blob/main/pyproject.toml"><img src="https://img.shields.io/badge/typing-mypy%20strict-3DDC97?style=flat-square&labelColor=0A0C10" alt="Typed, checked with mypy strict"></a>
-<a href="https://github.com/motif-agent/motif-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-3DDC97?style=flat-square&labelColor=0A0C10" alt="License: Apache-2.0"></a>
+<a href="https://pypi.org/project/motif-agent/"><img src="https://img.shields.io/pypi/v/motif-agent?style=flat-square&label=pypi&labelColor=0B0B0B&color=292929" alt="PyPI version"></a>
+<a href="https://pypi.org/project/motif-agent/"><img src="https://img.shields.io/pypi/pyversions/motif-agent?style=flat-square&label=python&labelColor=0B0B0B&color=292929" alt="Python versions"></a>
+<a href="#requirements"><img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS-292929?style=flat-square&labelColor=0B0B0B" alt="Platform: Linux | macOS"></a>
+<a href="#requirements"><img src="https://img.shields.io/badge/dependencies-motif--viewer-292929?style=flat-square&labelColor=0B0B0B" alt="One required dependency: motif-viewer"></a>
+<a href="https://github.com/motif-agent/motif-agent/blob/main/pyproject.toml"><img src="https://img.shields.io/badge/typing-mypy%20strict-292929?style=flat-square&labelColor=0B0B0B" alt="Typed, checked with mypy strict"></a>
+<a href="https://github.com/motif-agent/motif-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-292929?style=flat-square&labelColor=0B0B0B" alt="License: Apache-2.0"></a>
 </p>
 
 <p>
@@ -43,7 +43,7 @@ and releases only results that pass the checks their policy requires.
 <div align="center">
 <img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/demo.gif" alt="A terminal runs a small support agent twice with motif-agent run: the first answer cites a source and is released, the second has no source and is blocked with the diagnostic sources_missing. motif-agent trace then rebuilds the blocked run from the audit log, and the motif viewer shows both runs laid over the agent's structure." width="100%">
 <br>
-<sub>Real output from the <a href="#try-an-agent-from-the-command-line">support agent below</a>. The terminal frames are rendered from captured stdout, the viewer frames are screenshots of <code>motif-viewer page</code>. CLI and viewer messages are currently in Korean.</sub>
+<sub>Real output from the <a href="#try-an-agent-from-the-command-line">support agent below</a>. The terminal frames are rendered from captured stdout, the viewer frames are screenshots of <code>motif-viewer page</code>. CLI messages are in English; motif-viewer messages are currently in Korean.</sub>
 </div>
 
 <br>
@@ -341,7 +341,7 @@ decision: release
 reason: ok
 content: {"answer":"Unused items can be refunded within 14 days.","sources":["refund.md#2"]}
 run_id: run-1
-실행 기록 보기: motif-agent trace --audit audit.jsonl --run run-1
+view the run: motif-agent trace --audit audit.jsonl --run run-1
 ```
 
 ```bash
@@ -353,7 +353,7 @@ decision: block
 reason: failed:answer.sources_cited
 diagnostic: sources_missing
 run_id: run-2
-실행 기록 보기: motif-agent trace --audit audit.jsonl --run run-2
+view the run: motif-agent trace --audit audit.jsonl --run run-2
 ```
 
 The second question finds no source, the verifier fails, and the gate blocks the answer. The last line suggests the `trace` command for the run. `run` works only when the runtime posture is development.
@@ -390,7 +390,7 @@ motif-viewer page -o viewer --manifest manifest.json --audit audit.jsonl
 ```
 
 ```text
-매니페스트를 manifest.json에 썼습니다.
+wrote the manifest to manifest.json
 뷰어를 viewer에 썼습니다.
 열 주소: index.html?manifest=manifest.json&audit=audit.jsonl
 로컬 서버: python -m http.server --bind 127.0.0.1 --directory viewer 8000

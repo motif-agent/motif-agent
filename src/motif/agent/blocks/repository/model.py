@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
-from motif.agent.blocks.common import object_response
+from motif.agent.blocks.common import float_of, object_response
 from motif.agent.blocks.repository.provider import JsonProvider
 from motif.agent.sdk import MODEL_ACTION, Context, OperationKind, SdkError
 
@@ -92,11 +92,8 @@ def embedded_vector(value: Any) -> tuple[float, ...]:
             "blocks/repository/model.py: vectors: each vector must be a non-empty list"
         )
     for element in value:
-        if (
-            isinstance(element, bool)
-            or not isinstance(element, int | float)
-            or not math.isfinite(element)
-        ):
+        number = float_of(element)
+        if number is None or not math.isfinite(number):
             raise ModelResponseInvalid(
                 "blocks/repository/model.py: vectors: elements must be finite numbers"
             )

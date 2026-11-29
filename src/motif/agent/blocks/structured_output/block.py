@@ -6,7 +6,7 @@ from motif.agent.blocks.structured_output.service import Parse, parsed_response
 from motif.agent.sdk import Context, block
 
 
-@block(role="structured_output", description="타입 있는 모델 호출")
+@block(role="structured_output", description="Typed model call")
 async def structured_output[T](
     ctx: Context,
     model: ModelProvider,

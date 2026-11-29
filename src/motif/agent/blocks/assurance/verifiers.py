@@ -5,6 +5,7 @@ from typing import Any
 from motif.agent.blocks.common import (
     Rules,
     compiled_rules,
+    missing_fields,
     part_of,
     selected_strings,
     string_values,
@@ -34,6 +35,12 @@ def rule_matches(code: str, rules: Rules, strings: Sequence[LocatedText]) -> lis
         if rule.search(text)
     )
     return [Diagnostic(code, path, f"rule {number}") for path, number in found]
+
+
+def unchecked(fields: Sequence[str]) -> VerificationResult:
+    return VerificationResult(
+        Verdict.UNKNOWN, tuple(Diagnostic("field_missing", field) for field in fields)
+    )
 
 
 def without_matches(path: str, rules: Rules) -> str:
@@ -67,12 +74,19 @@ class ComplianceVerifier:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
-        strings = selected_strings(json.loads(subject.content), self._fields, "")
+        released = json.loads(subject.content)
+        strings = selected_strings(released, self._fields, "")
         diagnostics = rule_matches("forbidden_term", self._forbidden, strings)
-        diagnostics += [
+        if diagnostics:
+            return VerificationResult(Verdict.FAIL, tuple(diagnostics))
+        absent = missing_fields(released, self._fields)
+        if absent:
+            return unchecked(absent)
+        texts = selected_strings(released, self._fields, "", keys_and_numbers=False)
+        diagnostics = [
             Diagnostic("required_notice_missing", "", f"rule {number}")
             for number, rule in enumerate(self._required, start=1)
-            if not any(rule.search(text) for _, text in strings)
+            if not any(rule.search(text) for _, text in texts)
         ]
         return VerificationResult(Verdict.FAIL if diagnostics else Verdict.PASS, tuple(diagnostics))
 
@@ -114,6 +128,9 @@ class InjectionVerifier:
         diagnostics = rule_matches("injection_suspected", self._patterns, strings)
         if diagnostics:
             return VerificationResult(Verdict.FAIL, tuple(diagnostics))
+        absent = missing_fields(released, self._fields)
+        if absent:
+            return unchecked(absent)
         if self._judge is None:
             return VerificationResult(Verdict.PASS)
         judged = {"subject": self._judged_part(released), "evidence": documents}

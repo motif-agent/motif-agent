@@ -24,7 +24,10 @@ def require_consistent_arguments(checks: Sequence[GuardrailCheck], stage: Stage)
         )
 
 
-@block(role="guardrail", description="단계별 처리 적합성·안전성 판정(ALLOW/REVISE/REVIEW/BLOCK)")
+@block(
+    role="guardrail",
+    description="Judge whether a step is appropriate and safe (ALLOW/REVISE/REVIEW/BLOCK)",
+)
 async def guardrail(
     ctx: Context, subject: Any, checks: Sequence[GuardrailCheck], *, stage: Stage
 ) -> GuardrailResult:

@@ -85,12 +85,14 @@ class RuleRecorder:
             strip_pattern=strip_pattern,
         )
         self._facts: set[Fact] = set()
+        self._scalar_keys: set[tuple[str, str, str]] = set()
 
     def __call__(self, described: Mapping[str, Any]) -> None:
         method, path, body = str(described["method"]).upper(), described["path"], described["body"]
         head = (method, path)
         found: set[Fact] = {("path", *head)}
-        found.update(("beta", *head, beta) for beta in described["betas"])
+        scalar: set[str] = set()
+        found.update(("beta", *head, beta) for beta in described.get("betas", ()))
         found.update(("query_key", *head, str(name)) for name, _ in described.get("query") or ())
         if body is None:
             found.add(("bodyless", *head))
@@ -101,7 +103,12 @@ class RuleRecorder:
                     found.update(self._tool_facts(head, value))
                 elif isinstance(value, Mapping):
                     found.update(("nested_key", *head, key, inner) for inner in value)
+                else:
+                    scalar.add(key)
         self._admit(found)
+        self._scalar_keys.update(
+            (method, path, key) for key in scalar if ("body_key", *head, key) in self._facts
+        )
 
     def _tool_facts(self, head: tuple[str, str], declarations: Any) -> set[Fact]:
         found: set[Fact] = set()
@@ -143,12 +150,17 @@ class RuleRecorder:
         for _, replacement in segments:
             compile_pattern(replacement, "generalize")
         grouped: dict[tuple[str, bool, str], list[Endpoint]] = {}
+        scalar: dict[tuple[str, bool, str], set[str]] = {}
         for method, path in sorted({fact[1:3] for fact in self._facts if fact[0] == "path"}):
             exported, pattern = _generalized(path, wholes, segments)
-            grouped.setdefault((method, pattern, exported), []).append(
-                self._endpoint(method, path, exported, pattern)
+            group = (method, pattern, exported)
+            grouped.setdefault(group, []).append(self._endpoint(method, path, exported, pattern))
+            scalar.setdefault(group, set()).update(
+                key for seen, at, key in self._scalar_keys if (seen, at) == (method, path)
             )
-        return Ruleset(tuple(_merge_endpoints(group) for group in grouped.values()))
+        return Ruleset(
+            tuple(_merge_endpoints(found, scalar[group]) for group, found in grouped.items())
+        )
 
     def _endpoint(self, method: str, path: str, exported: str, pattern: bool) -> Endpoint:
         facts = [fact for fact in self._facts if fact[1:3] == (method, path)]
@@ -185,12 +197,13 @@ class RuleRecorder:
         )
 
 
-def _merge_endpoints(group: list[Endpoint]) -> Endpoint:
+def _merge_endpoints(group: list[Endpoint], scalar_keys: set[str]) -> Endpoint:
     first = group[0]
     nested: dict[str, set[str]] = {}
     for endpoint in group:
         for key, inner in endpoint.nested_keys.items():
-            nested.setdefault(key, set()).update(inner)
+            if key not in scalar_keys:
+                nested.setdefault(key, set()).update(inner)
     tools = [endpoint.tools for endpoint in group if endpoint.tools is not None]
     return Endpoint(
         first.method,

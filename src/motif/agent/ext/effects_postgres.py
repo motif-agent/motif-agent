@@ -1,3 +1,4 @@
+import logging
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -69,11 +70,19 @@ class PostgresEffectJournal:
         lease_seconds: float = DEFAULT_LEASE_SECONDS,
         max_listed: int = DEFAULT_MAX_LISTED,
         connect_timeout_seconds: int = DEFAULT_CONNECT_TIMEOUT_SECONDS,
+        renew_interval_seconds: float | None = None,
     ) -> None:
         if not owner_id:
             raise ValueError(f"{MODULE}: owner_id: must not be empty")
         if lease_seconds <= 0:
             raise ValueError(f"{MODULE}: lease_seconds: must be positive")
+        renew_interval = (
+            lease_seconds / 3 if renew_interval_seconds is None else renew_interval_seconds
+        )
+        if not 0 < renew_interval < lease_seconds:
+            raise ValueError(
+                f"{MODULE}: renew_interval_seconds: must be positive and below lease_seconds"
+            )
         if max_listed < 1:
             raise ValueError(f"{MODULE}: max_listed: must be at least 1")
         self._dsn = dsn
@@ -81,7 +90,11 @@ class PostgresEffectJournal:
         self._lease_seconds = lease_seconds
         self._max_listed = max_listed
         self._connect_timeout_seconds = connect_timeout_seconds
+        self._renew_interval = renew_interval
         self._lock = threading.Lock()
+        self._renewal_lock = threading.Lock()
+        self._renewer: threading.Thread | None = None
+        self._renewal_stop = threading.Event()
         self._connection: psycopg.Connection[Any] | None = None
 
     @property
@@ -115,6 +128,7 @@ class PostgresEffectJournal:
             self._record_step(cursor, effect_id, 1, EffectState.INTENT_RECORDED)
 
         self._transaction(write)
+        self._keep_leases_renewed()
 
     def append(self, effect_id: str, state: EffectState) -> None:
         def write(cursor: psycopg.Cursor[Any]) -> None:
@@ -152,6 +166,8 @@ class PostgresEffectJournal:
             self._record_step(cursor, effect_id, steps + 1, state)
 
         self._transaction(write)
+        if state in UNFINISHED_STATES:
+            self._keep_leases_renewed()
 
     def state_of(self, effect_id: str) -> EffectState | None:
         row = self._one("SELECT state FROM agent_effects WHERE effect_id = %s", (effect_id,))
@@ -197,9 +213,49 @@ class PostgresEffectJournal:
 
         return self._transaction(write)
 
+    @property
+    def renewing_leases(self) -> bool:
+        return self._renewer is not None
+
     def close(self) -> None:
+        with self._renewal_lock:
+            renewer, self._renewer = self._renewer, None
+            self._renewal_stop.set()
+        if renewer is not None and renewer is not threading.current_thread():
+            renewer.join()
         with self._lock:
             self._discard()
+
+    def _keep_leases_renewed(self) -> None:
+        with self._renewal_lock:
+            if self._renewer is not None:
+                return
+            stop = threading.Event()
+            renewer = threading.Thread(
+                target=self._renew_until_idle,
+                args=(stop,),
+                name=f"{MODULE}: renew {self._owner_id}",
+                daemon=True,
+            )
+            self._renewal_stop = stop
+            self._renewer = renewer
+            renewer.start()
+
+    def _renew_until_idle(self, stop: threading.Event) -> None:
+        while not stop.wait(self._renew_interval):
+            with self._renewal_lock:
+                if stop.is_set():
+                    return
+                try:
+                    renewed = self.renew_leases()
+                except JournalUnavailable as error:
+                    logging.getLogger(__name__).warning(
+                        "%s: renew_leases: failed: %s", MODULE, error
+                    )
+                    continue
+                if renewed == 0:
+                    self._renewer = None
+                    return
 
     def _record_step(
         self, cursor: psycopg.Cursor[Any], effect_id: str, step: int, state: EffectState

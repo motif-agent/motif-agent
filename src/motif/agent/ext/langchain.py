@@ -5,10 +5,10 @@ from typing import Any
 
 from motif.agent.core.effects import (
     DefinitelyNotExecuted,
-    EffectIds,
     EffectState,
     MediatedContext,
     ToolOutcomeUnconfirmed,
+    effect_ids_for,
 )
 from motif.agent.core.kernel import MODEL_ACTION, Adapter, Operation, OperationKind, json_bytes
 
@@ -146,7 +146,7 @@ def _bound_arguments(tool: BaseTool, content: bytes) -> dict[str, Any]:
 def mediated_tool(
     context: MediatedContext, tool: BaseTool, resource: str, action: str
 ) -> StructuredTool:
-    effect_ids = EffectIds(context.run_id, tool.name)
+    effect_ids = effect_ids_for(context, tool.name)
 
     async def call(**arguments: Any) -> Any:
         effect_id = next(effect_ids)

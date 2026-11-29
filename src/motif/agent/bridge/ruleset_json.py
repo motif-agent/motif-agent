@@ -3,6 +3,7 @@ from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
 from typing import Any
 
+from motif.agent.bridge.contract import strict_json
 from motif.agent.bridge.ruleset import (
     DEFAULT_CLIENT_TYPES,
     Endpoint,
@@ -26,11 +27,12 @@ def ruleset_to_json(ruleset: Ruleset) -> str:
 
 def ruleset_from_json(text: str | bytes) -> Ruleset:
     try:
-        data = json.loads(text)
+        data = strict_json(text)
     except ValueError as error:
         raise ValueError(f"{MODULE}: ruleset: not valid JSON: {error}") from error
     data = _object(data, "ruleset", {"version", "endpoints"})
-    if data.get("version") != VERSION:
+    version = data.get("version")
+    if type(version) is not int or version != VERSION:
         raise ValueError(f"{MODULE}: ruleset.version: must be {VERSION}")
     endpoints = data.get("endpoints")
     if not isinstance(endpoints, list):

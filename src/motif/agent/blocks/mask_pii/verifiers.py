@@ -1,7 +1,7 @@
 import json
 from collections.abc import Sequence
 
-from motif.agent.blocks.common import selected_strings
+from motif.agent.blocks.common import missing_fields, selected_strings
 from motif.agent.blocks.mask_pii.service import (
     DEFAULT_MASK,
     DEFAULT_PATTERNS,
@@ -33,11 +33,17 @@ class PiiVerifier:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
+        released = json.loads(subject.content)
         found = dict.fromkeys(
             (self._without_pii(path), finding.kind)
-            for path, text in selected_strings(json.loads(subject.content), self._fields, "")
+            for path, text in selected_strings(released, self._fields, "")
             for finding in find_pii(text, self._patterns)
         )
+        absent = missing_fields(released, self._fields)
+        if not found and absent:
+            return VerificationResult(
+                Verdict.UNKNOWN, tuple(Diagnostic("field_missing", field) for field in absent)
+            )
         if not found:
             return VerificationResult(Verdict.PASS)
         return VerificationResult(

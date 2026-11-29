@@ -124,6 +124,8 @@ class Endpoint:
     def __post_init__(self) -> None:
         object.__setattr__(self, "method", non_empty(self.method, "method").upper())
         non_empty(self.path, "path")
+        if not self.pattern and not self.path.startswith("/"):
+            raise ValueError(f"{MODULE}: path: '{self.path}' must start with '/'")
         if self.pattern:
             compile_pattern(self.path, "path_pattern")
         object.__setattr__(self, "body_keys", frozenset(self.body_keys))
@@ -229,7 +231,7 @@ class Ruleset:
         failures: list[RequestRefused] = []
         for endpoint in candidates:
             try:
-                endpoint.check(described["betas"], body, described)
+                endpoint.check(described.get("betas", ()), body, described)
             except RequestRefused as error:
                 failures.append(error)
             else:

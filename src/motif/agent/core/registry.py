@@ -21,7 +21,7 @@ class AssuranceRegistry:
     def register(
         self, dimension_id: str, *, owner: str, allows_not_applicable: bool = False
     ) -> None:
-        if not DIMENSION_PATTERN.match(dimension_id):
+        if not DIMENSION_PATTERN.fullmatch(dimension_id):
             raise RegistryError(
                 f"core/registry.py: dimension: '{dimension_id}' must be '<namespace>.<name>'"
             )

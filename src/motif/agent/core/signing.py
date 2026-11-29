@@ -1,5 +1,5 @@
 import hmac
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Protocol
 
 from motif.agent.core.digest import canonical_json
@@ -37,3 +37,13 @@ def signature_holds(verifier: SignatureVerifier, payload: bytes, tag: str) -> bo
         return verifier.verify(payload, tag) is True
     except Exception:  # noqa: BLE001
         return False
+
+
+def payload_signature_holds(
+    verifier: SignatureVerifier, payload: Callable[[], bytes], tag: str
+) -> bool:
+    try:
+        content = payload()
+    except (AttributeError, TypeError, ValueError, RecursionError, OverflowError):
+        return False
+    return signature_holds(verifier, content, tag)

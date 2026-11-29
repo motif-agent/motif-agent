@@ -55,7 +55,7 @@ def require_consistent_arguments(
         )
 
 
-@block(role="route", description="분류 결과로 실행 경로 고르기(실행은 하지 않음)")
+@block(role="route", description="Choose an execution path from a classification (does not run it)")
 async def route(
     ctx: Context,
     classification: Classification,

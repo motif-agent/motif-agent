@@ -1,10 +1,20 @@
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import KW_ONLY, dataclass, field
 from typing import Any
 
-from sqlglot import exp
-from sqlglot.dialects.dialect import Dialect
-from sqlglot.errors import SqlglotError
+try:
+    from sqlglot import exp
+    from sqlglot.dialects.dialect import Dialect
+    from sqlglot.dialects.tsql import TSQL
+    from sqlglot.errors import SqlglotError
+except ModuleNotFoundError as error:
+    if error.name != "sqlglot":
+        raise
+    raise ModuleNotFoundError(
+        "blocks/text_to_sql/service.py: sqlglot: package is not installed; "
+        "install the optional dependency with: pip install 'motif-agent[sql]'",
+        name="sqlglot",
+    ) from error
 
 from motif.agent.blocks.repository.model import (
     ModelProvider,
@@ -22,6 +32,7 @@ TABLE_NOT_ALLOWED = "table_not_allowed"
 COLUMN_NOT_ALLOWED = "column_not_allowed"
 LIMIT_MISSING_OR_TOO_LARGE = "limit_missing_or_too_large"
 COMMENT_NOT_ALLOWED = "comment_not_allowed"
+FUNCTION_NOT_ALLOWED = "function_not_allowed"
 WITH_KEY = "with_"
 FROM_KEY = "from_"
 JOINS_KEY = "joins"
@@ -46,6 +57,7 @@ REPORTING_ORDER = (
     NOT_A_SELECT,
     TABLE_NOT_ALLOWED,
     COLUMN_NOT_ALLOWED,
+    FUNCTION_NOT_ALLOWED,
     LIMIT_MISSING_OR_TOO_LARGE,
     COMMENT_NOT_ALLOWED,
 )
@@ -106,6 +118,7 @@ WRITING_NODES = (
     exp.Rollback,
     exp.Kill,
     exp.Execute,
+    exp.PropertyEQ,
 )
 ROW_SOURCES = (exp.Table, exp.Subquery, exp.Values, exp.Unnest, exp.Lateral)
 LATERAL_ROW_SOURCES = (exp.Subquery, exp.Unnest, exp.Explode)
@@ -145,6 +158,118 @@ STATEMENT_WORDS = frozenset(
 )
 
 
+SAFE_FUNCTION_NAMES = (
+    "Abs",
+    "Avg",
+    "Case",
+    "Cast",
+    "Ceil",
+    "Coalesce",
+    "Concat",
+    "ConcatWs",
+    "Count",
+    "CountIf",
+    "CumeDist",
+    "CurrentDate",
+    "CurrentTime",
+    "CurrentTimestamp",
+    "Date",
+    "DateAdd",
+    "DateDiff",
+    "DateSub",
+    "DateTrunc",
+    "DenseRank",
+    "Exists",
+    "Extract",
+    "FirstValue",
+    "Floor",
+    "Greatest",
+    "GroupConcat",
+    "If",
+    "Initcap",
+    "Lag",
+    "LastValue",
+    "Lead",
+    "Least",
+    "Left",
+    "Length",
+    "Lower",
+    "Max",
+    "Min",
+    "NthValue",
+    "Ntile",
+    "Nullif",
+    "PercentRank",
+    "Rank",
+    "Right",
+    "Round",
+    "RowNumber",
+    "Sign",
+    "Sqrt",
+    "Stddev",
+    "StddevPop",
+    "StddevSamp",
+    "StrPosition",
+    "Substring",
+    "Sum",
+    "TimeStrToTime",
+    "TimeToStr",
+    "TimestampTrunc",
+    "ToChar",
+    "Trim",
+    "TryCast",
+    "TsOrDsToTimestamp",
+    "Upper",
+    "Variance",
+    "VariancePop",
+)
+SAFE_FUNCTIONS: tuple[type[exp.Func], ...] = tuple(
+    found
+    for name in SAFE_FUNCTION_NAMES
+    if isinstance(found := getattr(exp, name, None), type) and issubclass(found, exp.Func)
+)
+
+OPERATOR_FUNCTIONS: tuple[type[exp.Expr], ...] = (exp.Connector, exp.Binary)
+ALWAYS_ALLOWED_FUNCTIONS = OPERATOR_FUNCTIONS + SAFE_FUNCTIONS
+
+
+TSQL_STATEMENT_WORDS = STATEMENT_WORDS | frozenset(
+    {
+        "BREAK",
+        "BULK",
+        "CLOSE",
+        "CONTINUE",
+        "DEALLOCATE",
+        "DISABLE",
+        "DUMP",
+        "ENABLE",
+        "END",
+        "FETCH",
+        "GET",
+        "GOTO",
+        "IF",
+        "LINENO",
+        "LOAD",
+        "MOVE",
+        "OPEN",
+        "OPENXML",
+        "PRINT",
+        "RAISERROR",
+        "READTEXT",
+        "RECEIVE",
+        "RETURN",
+        "REVERT",
+        "SAVE",
+        "SEND",
+        "SETUSER",
+        "THROW",
+        "UPDATETEXT",
+        "WHILE",
+        "WRITETEXT",
+    }
+)
+
+
 class SqlInvalid(SdkError):
     def __init__(
         self, violations: tuple[str, ...], *, module: str = "blocks/text_to_sql/service.py"
@@ -156,17 +281,25 @@ class SqlInvalid(SdkError):
 @dataclass(frozen=True)
 class SqlPolicy:
     tables: frozenset[str]
+    _: KW_ONLY
+    dialect: str
     columns: Mapping[str, frozenset[str]] | None = None
-    dialect: str | None = None
     maximum_limit: int | None = None
+    functions: frozenset[str] = frozenset()
 
     allowed_tables: frozenset[str] = field(init=False, repr=False, compare=False)
     column_restrictions: Mapping[str, frozenset[str]] | None = field(
         init=False, repr=False, compare=False
     )
     resolved_dialect: Dialect = field(init=False, repr=False, compare=False)
+    allowed_functions: frozenset[str] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
+        if not isinstance(self.dialect, str) or not self.dialect:
+            raise ValueError(
+                "blocks/text_to_sql/service.py: dialect: name the database's dialect, "
+                "for example 'postgres'"
+            )
         try:
             resolved = Dialect.get_or_raise(self.dialect)
         except ValueError as error:
@@ -191,6 +324,9 @@ class SqlPolicy:
         object.__setattr__(self, "allowed_tables", allowed)
         object.__setattr__(self, "column_restrictions", restrictions)
         object.__setattr__(self, "resolved_dialect", resolved)
+        object.__setattr__(
+            self, "allowed_functions", frozenset(name.lower() for name in self.functions)
+        )
 
 
 @dataclass(frozen=True)
@@ -210,23 +346,46 @@ def present_parts(node: exp.Expr) -> set[str]:
     }
 
 
-def writes_or_hides_a_statement(node: exp.Expr) -> bool:
+def writes_or_hides_a_statement(
+    node: exp.Expr, statement_words: frozenset[str] = STATEMENT_WORDS
+) -> bool:
     if isinstance(node, exp.CTE):
         return not isinstance(node.this, exp.Query)
     if isinstance(node, exp.Query):
         return not present_parts(node) <= READ_ONLY_QUERY_PARTS
     if isinstance(node, exp.Identifier):
-        return not node.quoted and node.name.upper() in STATEMENT_WORDS
+        return not node.quoted and node.name.upper() in statement_words
+    if isinstance(node, exp.SessionParameter):
+        return True
+    if isinstance(node, exp.Parameter) and isinstance(node.this, exp.Parameter):
+        return True
     return isinstance(node, WRITING_NODES)
 
 
-def reads_only(statement: exp.Expr) -> bool:
+def reads_only(statement: exp.Expr, statement_words: frozenset[str] = STATEMENT_WORDS) -> bool:
     outermost = statement
     while isinstance(outermost, exp.Subquery):
         outermost = outermost.this
     if not isinstance(outermost, exp.Select | exp.SetOperation):
         return False
-    return not any(writes_or_hides_a_statement(node) for node in statement.walk())
+    return not any(writes_or_hides_a_statement(node, statement_words) for node in statement.walk())
+
+
+def function_names(node: exp.Func) -> frozenset[str]:
+    if isinstance(node, exp.Anonymous):
+        return frozenset({node.name.lower()})
+    return frozenset(name.lower() for name in type(node).sql_names())
+
+
+def calls_only_allowed_functions(statement: exp.Expr, allowed: frozenset[str]) -> bool:
+    for node in statement.find_all(exp.Func):
+        if isinstance(node.parent, exp.Dot):
+            return False
+        if isinstance(node, ALWAYS_ALLOWED_FUNCTIONS):
+            continue
+        if not function_names(node) & allowed:
+            return False
+    return True
 
 
 def qualified_name(table: exp.Table) -> str | None:
@@ -411,13 +570,16 @@ def row_cap(statement: exp.Expr) -> int | None:
 
 def statement_violations(statement: exp.Expr, policy: SqlPolicy) -> set[str]:
     found: set[str] = set()
-    if not reads_only(statement):
+    words = TSQL_STATEMENT_WORDS if isinstance(policy.resolved_dialect, TSQL) else STATEMENT_WORDS
+    if not reads_only(statement, words):
         found.add(NOT_A_SELECT)
     if not reads_only_allowed_tables(statement, policy.allowed_tables):
         found.add(TABLE_NOT_ALLOWED)
     if policy.column_restrictions is not None:
         if not reads_only_permitted_columns(statement, policy.column_restrictions):
             found.add(COLUMN_NOT_ALLOWED)
+    if not calls_only_allowed_functions(statement, policy.allowed_functions):
+        found.add(FUNCTION_NOT_ALLOWED)
     if policy.maximum_limit is not None:
         cap = row_cap(statement)
         if cap is None or cap > policy.maximum_limit:
@@ -430,7 +592,7 @@ def violations(sql: str, policy: SqlPolicy) -> tuple[str, ...]:
     try:
         tokens = dialect.tokenize(sql)
         parsed = dialect.parser().parse(tokens, sql)
-    except (SqlglotError, RecursionError):
+    except (SqlglotError, RecursionError, ValueError, IndexError, TypeError):
         return (NOT_PARSABLE,)
     statements = [
         statement

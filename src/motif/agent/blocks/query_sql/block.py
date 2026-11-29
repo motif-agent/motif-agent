@@ -7,7 +7,7 @@ from motif.agent.blocks.text_to_sql import SqlPolicy
 from motif.agent.sdk import Context, block
 
 
-@block(role="query_sql", description="정책 재검사 후 읽기 전용 SQL 실행")
+@block(role="query_sql", description="Run read-only SQL after rechecking the policy")
 async def query_sql(
     ctx: Context,
     sql: str,

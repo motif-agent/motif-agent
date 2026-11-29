@@ -12,8 +12,8 @@ from motif.agent.sdk.runtime import Runtime
 
 VERIFIER_SLOT_PREFIX = "verifier:"
 SEMANTIC_EQUIVALENCE_NOTE = (
-    "같은 시그니처·경로·차원을 만족해도 의미상 동등함은 보장되지 않습니다. "
-    "교체한 구성은 런타임이 시작할 때 다시 검증합니다."
+    "Matching the signature, route and dimension does not guarantee equivalent behaviour. "
+    "The runtime validates the replaced configuration again when it starts."
 )
 VERIFIER_IDENTITY_ATTRIBUTES = ("verifier_id", "verifier_version", "dimension_id")
 BYTES_ANNOTATIONS: tuple[object, ...] = (inspect.Parameter.empty, bytes, "bytes")
@@ -54,8 +54,13 @@ def verifier_slot(dimension: str) -> Slot:
     return Slot(f"{VERIFIER_SLOT_PREFIX}{dimension}", "verifier", dimension, dimension=dimension)
 
 
+def _wraps_a_function(value: object) -> bool:
+    return not inspect.isclass(value) and inspect.isroutine(getattr(value, "__wrapped__", None))
+
+
 def _named_owner(value: object) -> Any:
-    return value if inspect.isclass(value) or inspect.isroutine(value) else type(value)
+    named = inspect.isclass(value) or inspect.isroutine(value) or _wraps_a_function(value)
+    return value if named else type(value)
 
 
 def implementation_of(value: object) -> str:
@@ -125,23 +130,23 @@ ADAPTER_CONTRACT = "content: bytes, operation: Operation → bytes"
 def _adapter_problems(candidate: object) -> list[str]:
     target, drop_self = _call_target(candidate)
     if target is None:
-        return [f"호출할 수 없는 객체입니다. {ADAPTER_CALL}가 필요합니다."]
+        return [f"The object is not callable. It must be {ADAPTER_CALL}."]
     if not inspect.iscoroutinefunction(target):
-        return [f"호출이 코루틴이 아닙니다. {ADAPTER_CALL}가 필요합니다."]
+        return [f"The call is not a coroutine. It must be {ADAPTER_CALL}."]
     signature = _parameters(target, drop_self)
     if signature is None:
-        return ["호출 시그니처를 읽을 수 없습니다."]
+        return ["The call signature cannot be read."]
     if not _binds(signature, 2):
         return [
-            "content와 operation 두 개를 위치 인자로 받아야 합니다"
-            "(어댑터는 content: bytes, operation: Operation으로 호출됩니다)."
+            "It must take content and operation as two positional arguments "
+            "(adapters are called with content: bytes, operation: Operation)."
         ]
     problems: list[str] = []
     content = next(iter(signature.parameters.values()))
     if content.annotation not in BYTES_ANNOTATIONS:
-        problems.append(f"content 인자 타입이 bytes가 아닙니다({content.annotation!r}).")
+        problems.append(f"The content argument is not typed bytes ({content.annotation!r}).")
     if signature.return_annotation not in BYTES_ANNOTATIONS:
-        problems.append(f"반환 타입이 bytes가 아닙니다({signature.return_annotation!r}).")
+        problems.append(f"The return type is not bytes ({signature.return_annotation!r}).")
     return problems
 
 
@@ -159,7 +164,7 @@ def _decorated_tool(candidate: object) -> tuple[object, NodeSpec] | None:
 def _route_mismatch(slot: Slot, declared: Route) -> list[str]:
     if declared == slot.route:
         return []
-    return [f"선언한 경로 {route_text(declared)}가 슬롯 경로 {slot.target}와 다릅니다."]
+    return [f"The declared route {route_text(declared)} differs from the slot route {slot.target}."]
 
 
 def _route_problems(slot: Slot, candidate: object) -> list[str]:
@@ -190,14 +195,12 @@ def _dimension_is_registered(runtime: Runtime, dimension: str) -> bool:
 def _verify_problems(candidate: object) -> list[str]:
     verify, drop_self = _member(candidate, "verify")
     if verify is None or not callable(verify):
-        return ["verify 메서드가 없습니다."]
+        return ["It has no verify method."]
     if not inspect.iscoroutinefunction(verify):
-        return [
-            "verify가 코루틴이 아닙니다. async def verify(calls, subject, evidence)가 필요합니다."
-        ]
+        return ["verify is not a coroutine. It must be async def verify(calls, subject, evidence)."]
     signature = _parameters(verify, drop_self)
     if signature is None or not _binds(signature, len(VERIFY_ARGUMENTS)):
-        return ["verify는 calls, subject, evidence 세 인자를 받아야 합니다."]
+        return ["verify must take three arguments: calls, subject, evidence."]
     return []
 
 
@@ -206,29 +209,31 @@ def _verifier_report(
 ) -> tuple[list[str], list[str]]:
     identity = {name: getattr(candidate, name, None) for name in VERIFIER_IDENTITY_ATTRIBUTES}
     problems = [
-        f"{name} 속성이 없거나 빈 문자열입니다."
+        f"The {name} attribute is missing or an empty string."
         for name, value in identity.items()
         if not isinstance(value, str) or not value
     ]
     dimension = slot.dimension or slot.target
     declared = identity["dimension_id"]
     if isinstance(declared, str) and declared and declared != dimension:
-        problems.append(f"선언한 차원 {declared}가 슬롯 차원 {dimension}와 다릅니다.")
+        problems.append(
+            f"The declared dimension {declared} differs from the slot dimension {dimension}."
+        )
     if not _dimension_is_registered(runtime, dimension):
-        problems.append(f"차원 {dimension}가 차원 레지스트리에 등록되어 있지 않습니다.")
+        problems.append(f"The dimension {dimension} is not registered in the dimension registry.")
     problems.extend(_verify_problems(candidate))
     notes: list[str] = []
     if not problems:
-        notes.append(f"차원 {dimension}를 선언합니다.")
+        notes.append(f"It declares the dimension {dimension}.")
         active = {
             (v.verifier_id, v.verifier_version, v.dimension_id)
             for v in runtime.components.verifiers
         }
         if tuple(identity.values()) in active:
             notes.append(
-                "등록된 검증기와 식별자(verifier_id, verifier_version, dimension_id)가 같습니다. "
-                "함께 등록하면 런타임이 중복으로 거부하므로 "
-                "기존 검증기를 대체할 때만 쓸 수 있습니다."
+                "Its identity (verifier_id, verifier_version, dimension_id) matches a registered "
+                "verifier. The runtime refuses both as duplicates, "
+                "so it can only replace the existing verifier."
             )
     return problems, notes
 
@@ -237,7 +242,7 @@ def _constructor_text(candidate: object) -> str:
     owner = _named_owner(candidate)
     name = getattr(owner, "__name__", None) or type(candidate).__name__
     is_routine = inspect.isroutine(candidate) and not isinstance(candidate, functools.partial)
-    return name if is_routine else f"{name}()"
+    return name if is_routine or _wraps_a_function(candidate) else f"{name}()"
 
 
 def _snippet(slot: Slot, candidate: object) -> str | None:
@@ -261,7 +266,10 @@ def check_candidate(slot: Slot, candidate: object, runtime: Runtime) -> Candidat
         notes = (
             []
             if problems
-            else [f"{slot.target} 경로의 어댑터 호출 계약({ADAPTER_CONTRACT})을 만족합니다."]
+            else [
+                f"It meets the adapter call contract ({ADAPTER_CONTRACT}) "
+                f"of the {slot.target} route."
+            ]
         )
     compatible = not problems
     diagnostics = (*problems, *notes, SEMANTIC_EQUIVALENCE_NOTE)

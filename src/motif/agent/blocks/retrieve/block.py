@@ -11,7 +11,7 @@ from motif.agent.blocks.retrieve.service import scoring_at_least
 from motif.agent.sdk import Context, block
 
 
-@block(role="retrieve", description="검색, 임계값 이상만 남기기")
+@block(role="retrieve", description="Search and keep results above a threshold")
 async def retrieve(
     ctx: Context,
     query: str,

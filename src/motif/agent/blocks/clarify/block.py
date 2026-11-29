@@ -14,7 +14,7 @@ def require_consistent_arguments(required: Sequence[Slot], limit: int) -> None:
         raise ValueError("blocks/clarify/block.py: limit: must be at least 1")
 
 
-@block(role="clarify", description="빠진 필수 값 되묻기")
+@block(role="clarify", description="Ask back for missing required values")
 async def clarify(
     ctx: Context,
     required: Sequence[Slot],

@@ -3,6 +3,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
+from motif.agent.blocks.common import float_of
 from motif.agent.blocks.repository.search import Document
 from motif.agent.sdk import SdkError
 
@@ -44,11 +45,8 @@ def ranked_documents(
             "blocks/rerank/service.py: scores: must cover exactly the input identifiers"
         )
     for score in scores.values():
-        if (
-            isinstance(score, bool)
-            or not isinstance(score, int | float)
-            or not math.isfinite(score)
-        ):
+        number = float_of(score)
+        if number is None or not math.isfinite(number):
             raise RerankResponseInvalid("blocks/rerank/service.py: score: must be a finite number")
     ordered = sorted(
         documents,

@@ -24,8 +24,10 @@ jobs:
         with:
           enable-cache: false
       - run: uv sync --frozen
-      - run: make quality
-      - run: uv build
+      - name: Check quality and the built distributions against the tag
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: make release-check
       - name: Check that the build contains only this version
         env:
           TAG: ${{ github.ref_name }}

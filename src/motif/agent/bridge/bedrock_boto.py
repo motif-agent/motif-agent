@@ -4,9 +4,9 @@ import json
 import urllib.parse
 import uuid
 from collections.abc import Callable, Iterator
-from typing import Any
+from typing import Any, cast
 
-from motif.agent.bridge.contract import HTTP_ACTION, Inspect, RequestRefused
+from motif.agent.bridge.contract import HTTP_ACTION, Inspect, RequestRefused, strict_json
 from motif.agent.core.effects import MediatedContext
 from motif.agent.core.kernel import Adapter, Operation, OperationKind, Route
 
@@ -35,14 +35,17 @@ def _described(token: str, request: Any) -> dict[str, Any]:
     if body is not None and not isinstance(body, bytes):
         raise RequestRefused(f"{MODULE}: body: only in-memory request bodies are mediated")
     try:
-        parsed = json.loads(body) if body else None
+        parsed = strict_json(body) if body else None
     except ValueError as error:
-        raise RequestRefused(f"{MODULE}: body: only JSON request bodies are mediated") from error
+        raise RequestRefused(
+            f"{MODULE}: body: only JSON request bodies with unique keys are mediated"
+        ) from error
     return {
         "token": token,
         "method": request.method,
         "host": parts.hostname or "",
         "path": parts.path,
+        "betas": [],
         "headers": sorted(
             name.lower()
             for name in request.headers
@@ -54,6 +57,14 @@ def _described(token: str, request: Any) -> dict[str, Any]:
             for name, value in urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
         ],
     }
+
+
+def _session_send_of(client: Any) -> Send:
+    session = getattr(getattr(client, "_endpoint", None), "http_session", None)
+    send = getattr(session, "send", None)
+    if callable(send):
+        return cast(Send, send)
+    return cast(Send, URLLib3Session().send)
 
 
 class _ReplayedBody:
@@ -83,9 +94,9 @@ class MediatedBoto:
         if not resource:
             raise ValueError(f"{MODULE}: resource: must be non-empty")
         self.resource = resource
-        self._upstream = send or URLLib3Session().send
+        self._upstream = send
         self._inspect = inspect
-        self._pending: dict[str, Any] = {}
+        self._pending: dict[str, tuple[Any, Send]] = {}
 
     @property
     def route(self) -> Route:
@@ -109,12 +120,14 @@ class MediatedBoto:
                 f"{MODULE}: loop: install must run inside the event loop or be given one"
             ) from error
 
+        upstream = self._upstream or _session_send_of(client)
+
         def before_send(request: Any, **_: Any) -> Any:
             try:
                 asyncio.get_running_loop()
             except RuntimeError:
                 return asyncio.run_coroutine_threadsafe(
-                    self._mediate(ctx, request), target
+                    self._mediate(ctx, request, upstream), target
                 ).result()
             raise RuntimeError(
                 f"{MODULE}: thread: call boto3 from a worker thread such as asyncio.to_thread"
@@ -123,10 +136,12 @@ class MediatedBoto:
         client.meta.events.register(BEFORE_SEND_EVENT, before_send)
         return client
 
-    async def _mediate(self, ctx: MediatedContext, request: Any) -> Any:
+    async def _mediate(
+        self, ctx: MediatedContext, request: Any, upstream: Send | None = None
+    ) -> Any:
         token = uuid.uuid4().hex
         described = _described(token, request)
-        self._pending[token] = request
+        self._pending[token] = (request, upstream or self._upstream or URLLib3Session().send)
         try:
             reply = await ctx.invoke(*self.route, described)
         finally:
@@ -140,12 +155,13 @@ class MediatedBoto:
 
     async def _send(self, content: bytes, operation: Operation) -> bytes:
         described = json.loads(content)
-        request = self._pending.get(described["token"])
-        if request is None:
+        pending = self._pending.get(described["token"])
+        if pending is None:
             raise RequestRefused(f"{MODULE}: request: no pending request for this operation")
+        request, upstream = pending
         if self._inspect is not None:
             self._inspect(described)
-        response = await asyncio.to_thread(self._upstream, request)
+        response = await asyncio.to_thread(upstream, request)
         body = await asyncio.to_thread(lambda: response.content)
         reply = {
             "status": response.status_code,

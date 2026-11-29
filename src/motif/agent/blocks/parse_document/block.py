@@ -18,7 +18,7 @@ DEFAULT_PROMPT = (
 )
 
 
-@block(role="parse_document", description="PDF 및 이미지 문서의 페이지별 텍스트 추출")
+@block(role="parse_document", description="Extract page text from PDF and image documents")
 async def parse_document(
     ctx: Context,
     source: bytes,

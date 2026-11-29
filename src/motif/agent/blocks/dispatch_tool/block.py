@@ -13,7 +13,7 @@ from motif.agent.sdk import Context, Registered, block
 _dispatch_depth: ContextVar[int] = ContextVar("dispatch_depth", default=0)
 
 
-@block(role="dispatch_tool", description="이름과 인자로 도구·블록·에이전트 실행")
+@block(role="dispatch_tool", description="Run a tool, block or agent by name and arguments")
 async def dispatch_tool(
     ctx: Context,
     tools: Mapping[str, Offered],

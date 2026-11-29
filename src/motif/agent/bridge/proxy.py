@@ -24,6 +24,7 @@ HTTP_VERSION = "HTTP/1.1"
 MAX_HEAD_BYTES = 64 * 1024
 MAX_BODY_BYTES = 32 * 1024 * 1024
 HEAD_END = b"\r\n\r\n"
+MAX_LEADING_LINE_BREAKS = 8
 LINE_END = b"\r\n"
 HEX_DIGITS = frozenset(b"0123456789abcdefABCDEF")
 HOP_BY_HOP = frozenset(
@@ -203,7 +204,9 @@ def _error_answer(status: HTTPStatus, kind: str, message: str) -> tuple[int, Hea
     return status, [("content-type", "application/json")], json.dumps(body).encode("utf-8")
 
 
-def _encoded(status: int, headers: Headers, body: bytes, *, keep_alive: bool) -> bytes:
+def _encoded(
+    status: int, headers: Headers, body: bytes, *, keep_alive: bool, head_only: bool = False
+) -> bytes:
     try:
         phrase = HTTPStatus(status).phrase
     except ValueError:
@@ -214,7 +217,8 @@ def _encoded(status: int, headers: Headers, body: bytes, *, keep_alive: bool) ->
         f"content-length: {len(body)}",
         f"connection: {'keep-alive' if keep_alive else 'close'}",
     ]
-    return ("\r\n".join(lines) + "\r\n\r\n").encode("latin-1") + body
+    head = ("\r\n".join(lines) + "\r\n\r\n").encode("latin-1")
+    return head if head_only else head + body
 
 
 class _ModelProxy:
@@ -258,10 +262,23 @@ class _ModelProxy:
     async def _read(self, reader: asyncio.StreamReader) -> _Request | None:
         try:
             async with asyncio.timeout(self._read_timeout):
-                head = await _read_head(reader)
-                if head is None:
+                first = await reader.read(1)
+                skipped = 0
+                while first in (b"\r", b"\n") and skipped < MAX_LEADING_LINE_BREAKS:
+                    first = await reader.read(1)
+                    skipped += 1
+        except TimeoutError:
+            return None
+        if not first:
+            return None
+        try:
+            async with asyncio.timeout(self._read_timeout):
+                rest = await _read_head(reader)
+                if rest is None:
+                    if first.strip():
+                        raise _bad("connection closed inside the request head")
                     return None
-                method, target, headers = _parsed_head(head)
+                method, target, headers = _parsed_head(first + rest)
                 self._authenticate(headers)
         except TimeoutError as error:
             raise self._timed_out("request head") from error
@@ -326,7 +343,15 @@ class _ModelProxy:
                 if request is None:
                     return
                 status, headers, body = await self._answer(request)
-                writer.write(_encoded(status, headers, body, keep_alive=request.keep_alive))
+                writer.write(
+                    _encoded(
+                        status,
+                        headers,
+                        body,
+                        keep_alive=request.keep_alive,
+                        head_only=request.method == "HEAD",
+                    )
+                )
                 await writer.drain()
                 if not request.keep_alive:
                     return
@@ -372,11 +397,14 @@ async def model_proxy(
         raise ValueError(f"{MODULE}: read_timeout: must be positive")
     if max_connections < 1:
         raise ValueError(f"{MODULE}: max_connections: must be at least 1")
+    upstream = _checked_upstream(upstream)
+    if not seam.allows(upstream):
+        raise ValueError(f"{MODULE}: upstream: '{upstream}' is not one of the seam's origins")
     proxy = _ModelProxy(
         seam,
         ctx,
         api_key=api_key,
-        upstream=_checked_upstream(upstream),
+        upstream=upstream,
         timeout=timeout,
         read_timeout=read_timeout,
         max_connections=max_connections,

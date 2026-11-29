@@ -144,6 +144,10 @@ MAX_BLOCK_ANNOTATIONS = 8
 RESERVED_ANNOTATIONS = frozenset({"role"})
 
 
+def failure_reason(error: BaseException) -> str:
+    return CANCELLED if isinstance(error, asyncio.CancelledError) else type(error).__name__
+
+
 @dataclass(frozen=True)
 class RuntimeComponents:
     adapters: Mapping[Route, object]
@@ -652,6 +656,10 @@ class Runtime:
         self.require_receipts()
         return self._receipt_issuer.seal(run_id, subject_digest, receipts)
 
+    def supersede_receipt(self, run_id: str, held: Receipt, newer: Receipt) -> None:
+        self.require_receipts()
+        self._receipt_issuer.supersede(run_id, held, newer)
+
     @property
     def receipts_in_use(self) -> bool:
         return self._security.receipts_in_use
@@ -847,6 +855,10 @@ class Context:
         return self._identity.external.external_id
 
     @property
+    def last_release(self) -> ReleaseResult | None:
+        return self._lifecycle.last_release
+
+    @property
     def principal(self) -> PrincipalContext:
         return self._principal
 
@@ -926,6 +938,15 @@ class Context:
     def _require_in_scope(self, operation: Operation) -> None:
         if any(operation.route not in scope for scope in self._call_scopes):
             raise MediationDenied(NODE_SCOPE_DENIAL)
+
+    async def _refuse_out_of_scope(self, operation: Operation, effect_id: str) -> None:
+        if all(operation.route in scope for scope in self._call_scopes):
+            return
+
+        async def refuse() -> EffectOutcome:
+            raise MediationDenied(NODE_SCOPE_DENIAL)
+
+        await self._audited_effect(operation, effect_id, refuse)
 
     def _require_permission(self, permission: Permission) -> None:
         denial = self._runtime.permission_denial(permission)
@@ -1090,11 +1111,11 @@ class Context:
                 raise
             except AuditWriteFailed:
                 raise
-            except Exception as error:
+            except BaseException as error:
                 self._audit_operation(
                     AuditEventType.OPERATION_FAILED,
                     operation,
-                    reason_code=type(error).__name__,
+                    reason_code=failure_reason(error),
                     attributes=attributes,
                 )
                 raise
@@ -1132,9 +1153,9 @@ class Context:
                     AuditEventType.OPERATION_DENIED, operation, reason_code=denial.reason
                 )
                 raise
-            except Exception as error:
+            except BaseException as error:
                 self._audit_operation(
-                    AuditEventType.OPERATION_FAILED, operation, reason_code=type(error).__name__
+                    AuditEventType.OPERATION_FAILED, operation, reason_code=failure_reason(error)
                 )
                 raise
         self._audit_operation(AuditEventType.OPERATION_COMPLETED, operation)
@@ -1206,8 +1227,30 @@ class Context:
                 for verifier in verifiers
             ]
         )
-        self._receipts.extend(receipts)
+        for receipt in receipts:
+            self._remember_receipt(receipt)
         return receipts
+
+    def _remember_receipt(self, receipt: Receipt) -> None:
+        kept: list[Receipt] = []
+        for held in self._receipts:
+            if self._superseded_by(held, receipt):
+                self._runtime.supersede_receipt(self._run_id, held, receipt)
+            else:
+                kept.append(held)
+        self._receipts = [*kept, receipt]
+
+    def _superseded_by(self, held: Receipt, newer: Receipt) -> bool:
+        if held.tag == newer.tag:
+            return False
+        if held.subject_digest != newer.subject_digest:
+            return False
+        if held.verifier_identity != newer.verifier_identity:
+            return False
+        return held.verdict is Verdict.UNKNOWN or self._expired(held)
+
+    def _expired(self, receipt: Receipt) -> bool:
+        return self._runtime.clock() >= receipt.expires_at
 
     @leased
     async def release(self, value: Any) -> ReleaseResult:
@@ -1278,7 +1321,7 @@ class Context:
             for verifier in self._runtime.verifiers_for(dimension_id):
                 identity = _identity_of(verifier)
                 if identity not in covered:
-                    self._receipts.append(await self._issue_receipt(verifier, subject, ()))
+                    self._remember_receipt(await self._issue_receipt(verifier, subject, ()))
 
     async def _issue_receipt(
         self, verifier: Verifier, subject: Snapshot, evidence: Sequence[Snapshot]

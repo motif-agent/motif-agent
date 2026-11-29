@@ -139,7 +139,7 @@ class Builder:
             self.graph.report(
                 "warning",
                 "source_unavailable",
-                f"{name}의 소스를 읽을 수 없어 호출 관계를 분석하지 못했습니다.",
+                f"The source of {name} cannot be read, so its calls were not analysed.",
                 source,
             )
             return ()
@@ -162,8 +162,8 @@ class Builder:
                 self.graph.report(
                     "info",
                     "conditional_call",
-                    f"{spec.name}는 {caller.name}에서 조건문·반복문·예외 처리 안에서만 "
-                    f"호출됩니다({_site_location(site)}).",
+                    f"{spec.name} is called from {caller.name} only inside a condition, loop or "
+                    f"exception handler ({_site_location(site)}).",
                     spec.node_id,
                 )
             return
@@ -172,7 +172,7 @@ class Builder:
                 caller.node_id,
                 site,
                 "dynamic_dispatch",
-                f"{site.expression} 호출 대상을 정적으로 확정할 수 없습니다"
+                f"The target of the call {site.expression} cannot be determined statically "
                 f"({_site_location(site)}).",
             )
 
@@ -184,15 +184,16 @@ class Builder:
     def _context_site(self, caller_id: str, site: CallSite, fact: CallFact) -> None:
         if fact.unresolved_reason is not None:
             detail = (
-                "컨텍스트를 분석기가 따라가지 않는 방식으로 사용합니다"
+                "it uses the context in a way the analyser does not follow"
                 if fact.kind is FactKind.CONTEXT_USE
-                else "인자가 문자열 리터럴이나 모듈 상수가 아니라 대상을 확정할 수 없습니다"
+                else "its arguments are not string literals or module constants, "
+                "so the target is unknown"
             )
             self._unresolved(
                 caller_id,
                 site,
                 f"unresolved_{fact.kind.value}",
-                f"{site.expression}: {detail}({_site_location(site)}).",
+                f"{site.expression}: {detail} ({_site_location(site)}).",
             )
             return
         certainty = _positional(site)

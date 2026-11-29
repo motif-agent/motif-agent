@@ -8,7 +8,7 @@ def step_name(step: NormalizeStep) -> str:
     return getattr(step, "__name__", type(step).__name__)
 
 
-@block(role="normalize", description="유니코드·제어 문자·공백 정규화")
+@block(role="normalize", description="Normalize Unicode, control characters and whitespace")
 async def normalize(
     ctx: Context, text: str, *, steps: Sequence[NormalizeStep] = DEFAULT_STEPS
 ) -> str:

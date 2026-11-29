@@ -1,15 +1,19 @@
 import base64
+import ipaddress
 import json
 import urllib.parse
+import urllib.request
 import uuid
+from collections.abc import Iterable
 from typing import Any
 
-from motif.agent.bridge.contract import HTTP_ACTION, Inspect, RequestRefused
+from motif.agent.bridge.contract import HTTP_ACTION, Inspect, RequestRefused, strict_json
 from motif.agent.core.effects import MediatedContext
 from motif.agent.core.kernel import Adapter, Operation, OperationKind, Route
 
 MODULE = "bridge/transport.py"
 DECODED_BODY_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding"})
+DEFAULT_PORTS = {"http": 80, "https": 443}
 INSTALL_HINT = "install a model SDK extra such as: pip install 'motif-agent[anthropic]'"
 
 try:
@@ -18,18 +22,53 @@ except ImportError as error:
     raise ImportError(f"{MODULE}: httpx2: package is not installed; {INSTALL_HINT}") from error
 
 
+def origin_of(url: "httpx2.URL | str") -> str:
+    parsed = url if isinstance(url, httpx2.URL) else httpx2.URL(url)
+    scheme = parsed.scheme.lower()
+    if scheme not in DEFAULT_PORTS or not parsed.host:
+        raise ValueError(f"{MODULE}: origin: '{parsed}' is not an absolute http(s) URL")
+    port = parsed.port or DEFAULT_PORTS[scheme]
+    return f"{scheme}://{parsed.host.lower()}:{port}"
+
+
+def _origin_text(url: httpx2.URL) -> str:
+    try:
+        return origin_of(url)
+    except ValueError:
+        return f"{url.scheme}://{url.netloc.decode('ascii', 'replace')}"
+
+
+def _checked_origins(origins: Iterable[str]) -> frozenset[str]:
+    if isinstance(origins, str):
+        raise ValueError(f"{MODULE}: origins: pass a collection of origins, not one string")
+    checked: set[str] = set()
+    for origin in origins:
+        parsed = httpx2.URL(origin)
+        if parsed.userinfo or parsed.raw_path not in {b"", b"/"} or parsed.fragment:
+            raise ValueError(
+                f"{MODULE}: origins: '{origin}' must be scheme://host[:port] with no path"
+            )
+        checked.add(origin_of(parsed))
+    if not checked:
+        raise ValueError(f"{MODULE}: origins: name at least one upstream origin")
+    return frozenset(checked)
+
+
 def _body_of(request: httpx2.Request) -> Any:
     if not request.content:
         return None
     try:
-        return json.loads(request.content)
+        return strict_json(request.content)
     except ValueError as error:
-        raise RequestRefused(f"{MODULE}: body: only JSON request bodies are mediated") from error
+        raise RequestRefused(
+            f"{MODULE}: body: only JSON request bodies with unique keys are mediated"
+        ) from error
 
 
 def _described(token: str, request: httpx2.Request) -> dict[str, Any]:
     return {
         "token": token,
+        "origin": _origin_text(request.url),
         "method": request.method,
         "path": request.url.raw_path.split(b"?", 1)[0].decode("ascii"),
         "betas": sorted(
@@ -53,13 +92,15 @@ class MediatedHttp:
         self,
         resource: str,
         *,
+        origins: Iterable[str],
         transport: httpx2.AsyncBaseTransport | None = None,
         inspect: Inspect | None = None,
     ) -> None:
         if not resource:
             raise ValueError(f"{MODULE}: resource: must be non-empty")
         self.resource = resource
-        self._upstream = transport or httpx2.AsyncHTTPTransport()
+        self.origins = _checked_origins(origins)
+        self._upstream = transport or EnvironmentTransport()
         self._inspect = inspect
         self._pending: dict[str, httpx2.Request] = {}
 
@@ -73,6 +114,19 @@ class MediatedHttp:
 
     def client(self, ctx: MediatedContext, **options: Any) -> httpx2.AsyncClient:
         return httpx2.AsyncClient(transport=_SeamTransport(self, ctx), **options)
+
+    def allows(self, url: "httpx2.URL | str") -> bool:
+        try:
+            return origin_of(url) in self.origins
+        except ValueError:
+            return False
+
+    def _require_allowed(self, request: httpx2.Request) -> None:
+        if not self.allows(request.url):
+            raise RequestRefused(
+                f"{MODULE}: origin: {request.url.scheme}://{request.url.netloc.decode('ascii')} "
+                "is not an allowed upstream"
+            )
 
     async def _mediate(self, ctx: MediatedContext, request: httpx2.Request) -> httpx2.Response:
         token = uuid.uuid4().hex
@@ -94,6 +148,7 @@ class MediatedHttp:
         request = self._pending.get(described["token"])
         if request is None:
             raise RequestRefused(f"{MODULE}: request: no pending request for this operation")
+        self._require_allowed(request)
         if self._inspect is not None:
             self._inspect(described)
         response = await self._upstream.handle_async_request(request)
@@ -111,6 +166,61 @@ class MediatedHttp:
             "body": base64.b64encode(body).decode("ascii"),
         }
         return json.dumps(reply).encode("utf-8")
+
+
+def _bypasses_proxy(url: httpx2.URL, no_proxy: str) -> bool:
+    names = {url.host.lower(), url.raw_host.decode("ascii", "replace").lower()}
+    address = _ip_address(url.host)
+    for entry in (part.strip().lower() for part in no_proxy.split(",")):
+        if not entry:
+            continue
+        if entry == "*":
+            return True
+        if "/" in entry:
+            try:
+                if address is not None and address in ipaddress.ip_network(entry, strict=False):
+                    return True
+            except ValueError:
+                pass
+            continue
+        host = entry.lstrip(".").removeprefix("*.").split(":", 1)[0].strip("[]")
+        if any(name == host or name.endswith("." + host) for name in names):
+            return True
+    return any(urllib.request.proxy_bypass(name) for name in names)
+
+
+def _ip_address(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    try:
+        return ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        return None
+
+
+class EnvironmentTransport(httpx2.AsyncBaseTransport):
+    def __init__(self) -> None:
+        self._direct = httpx2.AsyncHTTPTransport()
+        self._proxied: dict[str, httpx2.AsyncHTTPTransport] = {}
+
+    def _for(self, url: httpx2.URL) -> httpx2.AsyncBaseTransport:
+        proxies = urllib.request.getproxies()
+        if _bypasses_proxy(url, proxies.get("no", "")):
+            return self._direct
+        proxy = proxies.get(url.scheme) or proxies.get("all")
+        if not proxy:
+            return self._direct
+        if "://" not in proxy:
+            proxy = f"http://{proxy}"
+        found = self._proxied.get(proxy)
+        if found is None:
+            found = self._proxied[proxy] = httpx2.AsyncHTTPTransport(proxy=proxy)
+        return found
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        return await self._for(request.url).handle_async_request(request)
+
+    async def aclose(self) -> None:
+        for transport in (self._direct, *self._proxied.values()):
+            await transport.aclose()
 
 
 class _SeamTransport(httpx2.AsyncBaseTransport):

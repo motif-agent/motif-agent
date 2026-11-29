@@ -6,7 +6,10 @@ from motif.agent.blocks.text_to_sql.service import SqlPolicy, sql_by_model
 from motif.agent.sdk import Context, block
 
 
-@block(role="text_to_sql", description="질문을 읽기 전용 SQL로, 정책 검사")
+@block(
+    role="text_to_sql",
+    description="Turn a question into read-only SQL and check it against the policy",
+)
 async def text_to_sql(
     ctx: Context,
     question: str,

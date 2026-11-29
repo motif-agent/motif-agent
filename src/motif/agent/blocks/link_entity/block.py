@@ -6,7 +6,7 @@ from motif.agent.blocks.repository.master import MasterProvider
 from motif.agent.sdk import Context, block
 
 
-@block(role="link_entity", description="언급을 마스터 코드로 연결")
+@block(role="link_entity", description="Link mentions to master codes")
 async def link_entity(
     ctx: Context,
     mention: str,

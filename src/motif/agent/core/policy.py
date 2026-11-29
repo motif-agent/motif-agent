@@ -37,9 +37,7 @@ class EffectivePolicy:
             referenced | self.revisable_dimensions | self.human_review_dimensions
         )
         accepted = frozenset(
-            dimension
-            for dimension in self.required_dimensions
-            if registry.allows_not_applicable(dimension)
+            dimension for dimension in referenced if registry.allows_not_applicable(dimension)
         )
         return ReleasePolicy(
             self.required_dimensions,

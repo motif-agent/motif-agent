@@ -23,7 +23,7 @@ from motif.agent.sdk.nodes import (
     node_spec_of,
 )
 from motif.agent.sdk.observation import ResultKind
-from motif.agent.sdk.runtime import Context
+from motif.agent.sdk.runtime import Context, failure_reason
 
 type ContextFunction[**P, R] = Callable[Concatenate[Context, P], Awaitable[R]]
 VerifierOutcome = Verdict | VerificationResult
@@ -70,6 +70,17 @@ def _refuse_registered_tool(function: Any, decorator: str) -> None:
         )
 
 
+def _require_async(function: Any, decorator: str) -> None:
+    if inspect.iscoroutinefunction(function):
+        return
+    if callable(function) and inspect.iscoroutinefunction(type(function).__call__):
+        return
+    name = getattr(function, "__name__", repr(function))
+    raise SdkError(
+        f"sdk/decorators.py: {decorator}: '{name}' must be an async function (async def)"
+    )
+
+
 def _call_scope(calls: Iterable[Route] | None) -> frozenset[Route] | None:
     if calls is None:
         return None
@@ -93,6 +104,7 @@ def _wrap_agent[**P, R](
     calls: frozenset[Route] | None = None,
 ) -> ContextFunction[P, R]:
     _refuse_registered_tool(function, "agent")
+    _require_async(function, "agent")
     node_id = node_id_of(function)
 
     @functools.wraps(function)
@@ -154,6 +166,7 @@ def _wrap_block[**P, R](
     calls: frozenset[Route] | None = None,
 ) -> ContextFunction[P, R]:
     _refuse_registered_tool(function, "block")
+    _require_async(function, "block")
     node_id = node_id_of(function)
     attributes = {} if role is None else {"role": role}
 
@@ -171,10 +184,10 @@ def _wrap_block[**P, R](
         try:
             with scoped._trace_scope(operation_id):
                 result = await function(scoped, *args, **kwargs)
-        except Exception as error:
+        except BaseException as error:
             scoped._audit(
                 AuditEventType.BLOCK_FAILED,
-                reason_code=type(error).__name__,
+                reason_code=failure_reason(error),
                 attributes={**attributes, **annotations},
                 **unit,
             )
@@ -335,6 +348,7 @@ class _Registration:
         spec = node_spec_of(target)
         if spec is not None and spec.kind in (NodeKind.AGENT, NodeKind.BLOCK):
             return self._register_node(target, spec)
+        _require_async(target, "register")
         permission = self._permission
         return Registered(
             target,

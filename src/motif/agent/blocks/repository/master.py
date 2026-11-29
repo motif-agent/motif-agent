@@ -2,7 +2,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
-from motif.agent.blocks.common import object_response
+from motif.agent.blocks.common import float_of, object_response
 from motif.agent.blocks.repository.provider import JsonProvider
 from motif.agent.sdk import Context, OperationKind, SdkError, VerificationCalls
 
@@ -47,9 +47,10 @@ class MasterProvider(JsonProvider):
 def score_of(value: Any) -> float | None:
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, int | float):
+    number = float_of(value)
+    if number is None:
         raise MasterResponseInvalid("blocks/repository/master.py: score: must be a number")
-    return float(value)
+    return number
 
 
 def record_of(described: Any) -> MasterRecord:

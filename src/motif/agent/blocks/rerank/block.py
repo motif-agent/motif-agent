@@ -18,7 +18,7 @@ DEFAULT_PROMPT = (
 )
 
 
-@block(role="rerank", description="질의 관련도에 따라 검색 결과 재정렬")
+@block(role="rerank", description="Reorder search results by relevance to the query")
 async def rerank(
     ctx: Context,
     query: str,

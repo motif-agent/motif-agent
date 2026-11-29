@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src=".github/assets/banner.svg" alt="motif agent: Mediate every call. Release what passes. 일반 Python 에이전트를 위한 계약 기반 런타임." width="100%">
+<img src=".github/assets/banner.svg" alt="motif-agent: Mediate every call. Release what passes. 일반 Python 에이전트를 위한 계약 기반 런타임." width="100%">
 
 <br>
 <br>
@@ -14,12 +14,12 @@
 
 <p>
 <a href="https://github.com/motif-agent/motif-agent/actions/workflows/ci.yml"><img src="https://github.com/motif-agent/motif-agent/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-<a href="https://pypi.org/project/motif-agent/"><img src="https://img.shields.io/pypi/v/motif-agent?style=flat-square&label=pypi&labelColor=0A0C10&color=3DDC97" alt="PyPI 버전"></a>
-<a href="https://pypi.org/project/motif-agent/"><img src="https://img.shields.io/pypi/pyversions/motif-agent?style=flat-square&label=python&labelColor=0A0C10&color=3DDC97" alt="Python 버전"></a>
-<a href="#요구-사항"><img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS-3DDC97?style=flat-square&labelColor=0A0C10" alt="플랫폼: Linux, macOS"></a>
-<a href="#요구-사항"><img src="https://img.shields.io/badge/dependencies-motif--viewer-3DDC97?style=flat-square&labelColor=0A0C10" alt="필수 의존성 하나: motif-viewer"></a>
-<a href="https://github.com/motif-agent/motif-agent/blob/main/pyproject.toml"><img src="https://img.shields.io/badge/typing-mypy%20strict-3DDC97?style=flat-square&labelColor=0A0C10" alt="타입 포함, mypy strict 검사"></a>
-<a href="https://github.com/motif-agent/motif-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-3DDC97?style=flat-square&labelColor=0A0C10" alt="라이선스: Apache-2.0"></a>
+<a href="https://pypi.org/project/motif-agent/"><img src="https://img.shields.io/pypi/v/motif-agent?style=flat-square&label=pypi&labelColor=0B0B0B&color=292929" alt="PyPI 버전"></a>
+<a href="https://pypi.org/project/motif-agent/"><img src="https://img.shields.io/pypi/pyversions/motif-agent?style=flat-square&label=python&labelColor=0B0B0B&color=292929" alt="Python 버전"></a>
+<a href="#요구-사항"><img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS-292929?style=flat-square&labelColor=0B0B0B" alt="플랫폼: Linux, macOS"></a>
+<a href="#요구-사항"><img src="https://img.shields.io/badge/dependencies-motif--viewer-292929?style=flat-square&labelColor=0B0B0B" alt="필수 의존성 하나: motif-viewer"></a>
+<a href="https://github.com/motif-agent/motif-agent/blob/main/pyproject.toml"><img src="https://img.shields.io/badge/typing-mypy%20strict-292929?style=flat-square&labelColor=0B0B0B" alt="타입 포함, mypy strict 검사"></a>
+<a href="https://github.com/motif-agent/motif-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-292929?style=flat-square&labelColor=0B0B0B" alt="라이선스: Apache-2.0"></a>
 </p>
 
 <p>
@@ -341,7 +341,7 @@ decision: release
 reason: ok
 content: {"answer":"Unused items can be refunded within 14 days.","sources":["refund.md#2"]}
 run_id: run-1
-실행 기록 보기: motif-agent trace --audit audit.jsonl --run run-1
+view the run: motif-agent trace --audit audit.jsonl --run run-1
 ```
 
 ```bash
@@ -353,7 +353,7 @@ decision: block
 reason: failed:answer.sources_cited
 diagnostic: sources_missing
 run_id: run-2
-실행 기록 보기: motif-agent trace --audit audit.jsonl --run run-2
+view the run: motif-agent trace --audit audit.jsonl --run run-2
 ```
 
 두 번째 질문은 출처를 찾지 못해 검증기가 실패하고, 게이트가 답변을 막습니다. 마지막 줄은 그 실행을 볼 `trace` 명령을 알려 줍니다. `run`은 런타임 posture가 개발용일 때만 실행됩니다.
@@ -390,7 +390,7 @@ motif-viewer page -o viewer --manifest manifest.json --audit audit.jsonl
 ```
 
 ```text
-매니페스트를 manifest.json에 썼습니다.
+wrote the manifest to manifest.json
 뷰어를 viewer에 썼습니다.
 열 주소: index.html?manifest=manifest.json&audit=audit.jsonl
 로컬 서버: python -m http.server --bind 127.0.0.1 --directory viewer 8000

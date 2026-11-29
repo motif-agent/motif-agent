@@ -5,7 +5,7 @@ from motif.agent.blocks.repository.search import Document
 from motif.agent.sdk import Context, block
 
 
-@block(role="merge_ranked", description="여러 순위 목록 병합(RRF)")
+@block(role="merge_ranked", description="Merge several ranked lists (RRF)")
 async def merge_ranked(
     ctx: Context,
     rankings: Sequence[Sequence[Document]],

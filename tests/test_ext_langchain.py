@@ -1,0 +1,38 @@
+from typing import Any
+
+from langchain_core.tools import tool
+
+from motif.agent.core.effects import EffectOutcome, EffectState
+from motif.agent.core.kernel import OperationKind
+from motif.agent.ext.langchain import LangChainTool
+
+
+@tool
+def add(a: int, b: int) -> int:
+    """Add two numbers."""
+    return a + b
+
+
+class Context:
+    run_id = "run-1"
+
+    def __init__(self) -> None:
+        self.effect_ids: list[str] = []
+
+    async def invoke(self, kind: OperationKind, resource: str, action: str, value: Any) -> Any:
+        raise NotImplementedError
+
+    async def call(self, resource: str, action: str, value: Any, *, effect_id: str) -> Any:
+        self.effect_ids.append(effect_id)
+        return EffectOutcome(effect_id, EffectState.CONFIRMED, b"3")
+
+
+async def test_two_mediated_wrappers_in_one_run_do_not_reuse_effect_ids() -> None:
+    context = Context()
+    route = LangChainTool(add, "calc", "add")
+    await route.mediated(context).ainvoke({"a": 1, "b": 2})
+    await route.mediated(context).ainvoke({"a": 1, "b": 2})
+    assert context.effect_ids == ["run-1:add:1", "run-1:add:2"]
+    other = Context()
+    await route.mediated(other).ainvoke({"a": 1, "b": 2})
+    assert other.effect_ids == ["run-1:add:1"]

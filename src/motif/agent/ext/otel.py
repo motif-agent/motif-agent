@@ -5,6 +5,7 @@ import logging
 import os
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from contextvars import ContextVar
@@ -37,6 +38,7 @@ ATTRIBUTE_PREFIX = "agent."
 EVENT_ATTRIBUTE_PREFIX = "agent.attr."
 UNFINISHED = "unfinished"
 DEFAULT_MAX_OPEN_RUNS = 1024
+ENDED_RUNS_PER_OPEN_RUN = 4
 INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[otel]'"
 FILE_INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[otel-file]'"
 INPUT_ATTRIBUTE = "input.value"
@@ -178,6 +180,7 @@ class OtelBridge:
         self._events = meter.create_counter(EVENTS_COUNTER, unit="1")
         self._durations = meter.create_histogram(DURATION_HISTOGRAM, unit="s")
         self._runs: dict[str, dict[str, _OpenSpan]] = {}
+        self._ended_runs: OrderedDict[str, None] = OrderedDict()
         self._active = _ActiveBridge(self._tracer, capture_bodies)
         self._max_open_runs = max_open_runs
         self._lock = threading.Lock()
@@ -197,6 +200,8 @@ class OtelBridge:
             from opentelemetry.trace import format_span_id, format_trace_id
 
             with self._lock:
+                if run_id in self._ended_runs:
+                    return None
                 span = self._open(run_id, operation_id, parent_operation_id).span
             context = span.get_span_context()
             if not context.is_valid:
@@ -279,6 +284,8 @@ class OtelBridge:
     def _record_span(self, event: AuditEvent) -> float | None:
         unit_id = event.run_id if event.event_type in RUN_EVENTS else event.operation_id
         run_ends = event.event_type in RUN_END_EVENTS
+        if event.event_type is AuditEventType.RUN_STARTED:
+            self._ended_runs.pop(event.run_id, None)
         try:
             if run_ends:
                 self._close_unfinished(event.run_id)
@@ -292,6 +299,13 @@ class OtelBridge:
         finally:
             if run_ends:
                 self._runs.pop(event.run_id, None)
+                self._remember_ended(event.run_id)
+
+    def _remember_ended(self, run_id: str) -> None:
+        self._ended_runs[run_id] = None
+        self._ended_runs.move_to_end(run_id)
+        while len(self._ended_runs) > self._max_open_runs * ENDED_RUNS_PER_OPEN_RUN:
+            self._ended_runs.popitem(last=False)
 
     def _open(self, run_id: str, unit_id: str, parent_id: str | None) -> _OpenSpan:
         from opentelemetry.trace import set_span_in_context

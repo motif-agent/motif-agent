@@ -270,7 +270,14 @@ def decode_bundle(raw: bytes) -> PolicyBundle:
             default_risk=RiskTier(fields["default_risk"]),
             tag=_text(fields["tag"]),
         )
-    except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        RecursionError,
+        OverflowError,
+    ) as error:
         raise BundleRejected(BundleRejection.MALFORMED) from error
 
 
@@ -365,7 +372,7 @@ class PolicyHolder:
         self._verifier = verifier
         self._relaxation_verifier = relaxation_verifier
         self._clock = clock
-        self._highest_version = minimum_version
+        self._highest_version = minimum_version - 1
         self._current: PolicyBundle | None = None
         self._revoked: set[tuple[str, int]] = set()
         self._pending_durable: set[tuple[str, int]] = set()
@@ -514,11 +521,11 @@ class PolicyHolder:
         for index, record in enumerate(records):
             try:
                 self._restore_record(record, verify_signature=index == last_accept)
-            except (KeyError, TypeError, ValueError, BundleRejected) as error:
+            except (KeyError, TypeError, ValueError, OverflowError, BundleRejected) as error:
                 raise PolicyStateInvalid(f"record {index} is not restorable") from error
         if self._current is not None and self._current.version < minimum_version:
             raise PolicyStateInvalid("restored bundle is older than the required minimum version")
-        self._highest_version = max(self._highest_version, minimum_version)
+        self._highest_version = max(self._highest_version, minimum_version - 1)
 
     def _restore_record(self, record: Mapping[str, Any], *, verify_signature: bool) -> None:
         kind = record["type"]

@@ -61,11 +61,13 @@ def _require_owner_only_files(path: Path) -> None:
 
 def _open_connection(path: Path) -> sqlite3.Connection:
     connection = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+    expected = "memory" if str(path) == IN_MEMORY_DATABASE else "wal"
     try:
         (journal_mode,) = connection.execute("PRAGMA journal_mode=WAL").fetchone()
-        if journal_mode != "wal":
+        if journal_mode != expected:
             raise sqlite3.OperationalError(
-                f"ext/audit_sqlite.py: open_connection: journal mode is {journal_mode}, not wal"
+                f"ext/audit_sqlite.py: open_connection: journal mode is {journal_mode}, "
+                f"not {expected}"
             )
         connection.execute("PRAGMA synchronous=FULL")
         for statement in SCHEMA:

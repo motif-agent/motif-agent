@@ -16,9 +16,20 @@ from motif.agent.core.genesis import (
     StatePurpose,
     check_state_arguments,
 )
-from motif.agent.core.kernel import Adapter, MediationDenied, Operation, OperationKind, Route
+from motif.agent.core.kernel import (
+    Adapter,
+    DeniedBeforeDispatch,
+    MediationDenied,
+    Operation,
+    OperationKind,
+    Route,
+)
 from motif.agent.core.principal import PrincipalRef, principal_to_json
-from motif.agent.core.signing import SignatureVerifier, canonical_bytes, signature_holds
+from motif.agent.core.signing import (
+    SignatureVerifier,
+    canonical_bytes,
+    payload_signature_holds,
+)
 
 
 class Decision(StrEnum):
@@ -518,7 +529,7 @@ class ApprovalLedger:
         self._hold_grant(grant)
 
     def _signature_holds(self, grant: ApprovalGrant) -> bool:
-        return signature_holds(self._verifier, grant_payload(grant), grant.tag)
+        return payload_signature_holds(self._verifier, lambda: grant_payload(grant), grant.tag)
 
     def _violation(self, grant: ApprovalGrant, operation: Operation) -> str | None:
         if self._state is not None and self._state.failed:
@@ -571,6 +582,15 @@ class ApprovedAdapter:
         self._on_consumed = on_consumed
 
     async def __call__(self, content: bytes, operation: Operation) -> bytes:
+        try:
+            self._admit(content, operation)
+        except DeniedBeforeDispatch:
+            raise
+        except MediationDenied as denial:
+            raise DeniedBeforeDispatch(denial.reason) from denial
+        return await self._adapter(content, operation)
+
+    def _admit(self, content: bytes, operation: Operation) -> None:
         if operation.route != self._route:
             raise MediationDenied("approval_route_mismatch")
         if digest_of_bytes(content) != operation.payload_digest:
@@ -583,7 +603,6 @@ class ApprovedAdapter:
                 raise MediationDenied(CONSUMPTION_RECORD_FAILED) from error
             if refusal is not None:
                 raise MediationDenied(refusal)
-        return await self._adapter(content, operation)
 
 
 def approved(

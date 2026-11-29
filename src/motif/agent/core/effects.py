@@ -1,12 +1,21 @@
 import itertools
 import secrets
+import threading
+import weakref
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Protocol
 
 from motif.agent.core.digest import Snapshot
-from motif.agent.core.kernel import Kernel, MediationDenied, Operation, OperationKind, Route
+from motif.agent.core.kernel import (
+    DeniedBeforeDispatch,
+    Kernel,
+    MediationDenied,
+    Operation,
+    OperationKind,
+    Route,
+)
 
 
 class EffectState(StrEnum):
@@ -167,6 +176,24 @@ class EffectIds:
         return f"{self._prefix}:{next(self._count)}"
 
 
+_EFFECT_IDS: "weakref.WeakKeyDictionary[Any, dict[str, EffectIds]]" = weakref.WeakKeyDictionary()
+_EFFECT_IDS_LOCK = threading.Lock()
+
+
+def effect_ids_for(context: Any, label: str) -> EffectIds:
+    with _EFFECT_IDS_LOCK:
+        try:
+            per_context = _EFFECT_IDS.setdefault(context, {})
+        except TypeError:
+            raise TypeError(
+                "core/effects.py: effect_ids_for: context must support weak references"
+            ) from None
+        effect_ids = per_context.get(label)
+        if effect_ids is None:
+            effect_ids = per_context[label] = EffectIds(context.run_id, label)
+        return effect_ids
+
+
 class ToolOutcomeUnconfirmed(Exception):
     def __init__(self, effect_id: str, state: EffectState, *, module: str) -> None:
         super().__init__(f"{module}: tool: effect '{effect_id}' ended in state {state.value}")
@@ -274,7 +301,7 @@ class ManagedEffect:
         executor = f"{self._executor_id}/{operation.run_id}/{effect_id}"
         try:
             permit = self._kernel.authorize(operation, executor=executor)
-        except MediationDenied:
+        except Exception:
             if not resume:
                 self._append(effect_id, EffectState.ABANDONED)
             raise
@@ -283,13 +310,24 @@ class ManagedEffect:
         self._record(lambda: self._journal.append(effect_id, EffectState.DISPATCHED))
         self._transitioned(effect_id, EffectState.DISPATCHED)
         try:
-            result = await self._kernel.execute(permit.permit_id, payload, executor=executor)
-        except (MediationDenied, DefinitelyNotExecuted):
+            pending = self._kernel.start(permit.permit_id, payload, executor=executor)
+        except MediationDenied:
+            self._append(effect_id, EffectState.FAILED)
+            return EffectOutcome(effect_id, EffectState.FAILED, None)
+        except BaseException:
+            self._append(effect_id, EffectState.UNKNOWN)
+            raise
+        try:
+            result = await pending
+        except (DefinitelyNotExecuted, DeniedBeforeDispatch):
             self._append(effect_id, EffectState.FAILED)
             return EffectOutcome(effect_id, EffectState.FAILED, None)
         except Exception:
             self._append(effect_id, EffectState.UNKNOWN)
             return EffectOutcome(effect_id, EffectState.UNKNOWN, None)
+        except BaseException:
+            self._append(effect_id, EffectState.UNKNOWN)
+            raise
         self._append(effect_id, EffectState.CONFIRMED)
         return EffectOutcome(effect_id, EffectState.CONFIRMED, result)
 

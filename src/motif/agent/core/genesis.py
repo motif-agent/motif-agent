@@ -79,7 +79,7 @@ def _restore(log: StateLog, purpose: StatePurpose, expected_log_id: str | None) 
     if set(first) != GENESIS_FIELDS or first["type"] != GENESIS_RECORD:
         raise GenesisInvalid("restore requires a log that starts with a genesis record")
     format_version = first["format"]
-    if isinstance(format_version, bool) or format_version != GENESIS_FORMAT:
+    if type(format_version) is not int or format_version != GENESIS_FORMAT:
         raise GenesisInvalid("genesis format is not supported")
     if first["purpose"] != purpose.value:
         raise GenesisInvalid(f"log purpose does not match {purpose.value}")

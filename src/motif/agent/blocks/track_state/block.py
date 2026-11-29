@@ -5,7 +5,7 @@ from motif.agent.blocks.track_state.service import DialogueState, next_state
 from motif.agent.sdk import Context, block
 
 
-@block(role="track_state", description="대화 슬롯 상태의 한 턴 갱신")
+@block(role="track_state", description="Update conversation slot state for one turn")
 async def track_state(
     ctx: Context,
     state: DialogueState,

@@ -59,7 +59,7 @@ uv run --with pygments python guide/generator/build.py
 ## 현재 내용과 다른 부분
 
 - 배포 절은 운영 영역의 퀵스타트 하나만 둔다. 운영 구성·컨테이너·Kubernetes·AWS 예제는 [motif-agent/examples](https://github.com/motif-agent/examples)의 `examples/deploy`를 본다.
-- 튜토리얼 출력(`outputs.json`, `outputs2.json`)과 문제 해결 출력(`errs`)은 motif-agent 0.1.0으로 다시 실행해 확인했다. 평가 페이지의 채점·게이트·회귀 출력은 motif-agent 0.1.0과 motif-evaluation으로 다시 실행해 같은 결과(실행 해시와 지연 시간만 다름)를 확인했다. `blocks/blocks.json`, `pg`, `otel`의 출력과 뷰어 화면 캡처는 원본 agent-base-code 0.6.0으로 실행해 얻은 것이며, 옮길 때 모듈·패키지·명령 이름(`agent.*`→`motif.agent.*`, `agent_viewer`→`motif.viewer`, `agent-base-code`→`motif-agent`, CLI `agent`→`motif-agent`)만 바꿨다.
+- 튜토리얼 출력(`outputs.json`, `outputs2.json`)과 문제 해결 출력(`errs`)은 motif-agent 0.1.0으로 다시 실행해 확인했다. `blocks/blocks.json`의 예제는 MediatedHttp `origins` 필수화·`SqlPolicy` 키워드 인자화 이후의 motif-agent로 모두 다시 실행해 출력이 같음을 확인했다(`generate`의 인용과 `resolve_date`의 입력은 새 규칙에 맞게 바꿨다). `evaldemo`, `pg`, `otel`의 출력과 뷰어 화면 캡처는 원본 agent-base-code 0.6.0으로 실행해 얻은 것이며, 옮길 때 모듈·패키지·명령 이름(`agent.*`→`motif.agent.*`, `agent_viewer`→`motif.viewer`, `agent-base-code`→`motif-agent`, CLI `agent`→`motif-agent`)만 바꿨다. 평가 페이지의 채점·게이트·회귀 출력은 motif-agent 0.1.0과 motif-evaluation으로 다시 실행해 같은 결과(실행 해시와 지연 시간만 다름)를 확인했다. `blocks/blocks.json`, `pg`, `otel`의 출력과 뷰어 화면 캡처는 원본 agent-base-code 0.6.0으로 실행해 얻은 것이며, 옮길 때 모듈·패키지·명령 이름(`agent.*`→`motif.agent.*`, `agent_viewer`→`motif.viewer`, `agent-base-code`→`motif-agent`, CLI `agent`→`motif-agent`)만 바꿨다.
 - 퀵스타트 페이지의 명령 출력은 현재 compose 구성으로 다시 실행하지 못해 싣지 않았다. 이 구성의 평가 서비스는 아직 `agent-evaluation` 포크를 설치한다(examples 저장소 기준). 문서의 평가 페이지는 정식 패키지 `motif-evaluation`을 쓴다.
 
 ## Pages 문서 구성

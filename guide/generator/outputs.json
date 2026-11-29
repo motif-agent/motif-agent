@@ -52,7 +52,7 @@
  },
  "a8_run": {
   "code": 0,
-  "text": "decision: release\nreason: ok\ncontent: {\"answer\":\"규정: 연차휴가는 입사 1년 후 15일이 부여된다.\"}\nrun_id: try-ba22d767d2b8\n실행 기록 보기: motif-agent trace --audit audit.jsonl --run try-ba22d767d2b8"
+  "text": "decision: release\nreason: ok\ncontent: {\"answer\":\"규정: 연차휴가는 입사 1년 후 15일이 부여된다.\"}\nrun_id: try-ba22d767d2b8\nview the run: motif-agent trace --audit audit.jsonl --run try-ba22d767d2b8"
  },
  "a8_rid": "try-ba22d767d2b8",
  "a8_trace": {
@@ -61,7 +61,7 @@
  },
  "a8_manifest": {
   "code": 0,
-  "text": "매니페스트를 manifest.json에 썼습니다."
+  "text": "wrote the manifest to manifest.json"
  },
  "a8_viewer": {
   "code": 0,

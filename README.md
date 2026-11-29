@@ -71,7 +71,7 @@
 - **설치와 퀵스타트:** 3절에 있다. 패키지 빌드와 PyPI 배포는 "저장소에서 개발하기"의 `패키지 빌드`·`PyPI 배포`에 있다. PyPI 배포본 안내는 [motif-agent README](https://github.com/motif-agent/motif-agent#readme)다.
 - **예제 경로:** `examples/...`는 [motif-agent/examples](https://github.com/motif-agent/examples) 저장소 안의 경로다.
 - **소스 경로:** `src/motif/agent/...`와 `motif/agent/...`는 [motif-agent](https://github.com/motif-agent/motif-agent) 저장소의 경로다. 오류 메시지 안의 경로(`sdk/development.py: ...`, `core/registry.py: ...`)는 `motif/agent` 아래의 상대 경로다.
-- **시험 경로:** `tests/...`는 원본 [agent-base-code](https://github.com/mihye126/agent-base-code) 저장소에 남아 있는 시험이다. motif-agent에는 아직 옮기지 않았고, motif-agent의 `tests/`에는 퀵스타트와 패키지 구성 시험만 있다. 예제를 실행하는 시험은 examples 저장소로 옮긴다.
+- **시험 경로:** `tests/...`는 원본 [agent-base-code](https://github.com/mihye126/agent-base-code) 저장소에 남아 있는 시험이다. motif-agent에는 전부 옮기지 않았고, motif-agent의 `tests/`에는 퀵스타트·패키지 구성 시험과 core·sdk·bridge·ext·blocks 회귀 시험이 있다. 예제를 실행하는 시험은 examples 저장소로 옮긴다.
 - **구조 뷰어:** 표시용 데코레이터, 뷰어 CLI, 매니페스트 계약은 [motif-viewer README](https://github.com/motif-agent/motif-viewer#readme)에 있다.
 - **개발자 가이드 사이트:** `guide/index.html`(아래 [가이드 사이트](#가이드-사이트) 절).
 
@@ -89,7 +89,7 @@
 | 우리 도구 | `@register`(`ctx.call`), 모델이 고른 이름으로 도구·블록·에이전트를 실행할 때는 `dispatch_tool` 블록 | 도구 실행(효과 저널·승인·노드 호출 범위) |
 | 에이전트 loop | 에이전트 함수 안의 일반 Python 코드, 또는 SDK·LangGraph의 loop | loop 안의 각 호출 |
 
-- 확장(`motif.agent.ext.*`)과 `motif.agent.bridge`는 `motif.agent.sdk`를 가져오지 않으므로 컨텍스트를 `motif.agent.core.effects.MediatedContext`(`run_id`·`invoke`·`call`)로 받고, 확정되지 않은 도구 결과는 모두 `motif.agent.core.effects.ToolOutcomeUnconfirmed` 하나로 잡힌다(`motif.agent.sdk.ToolOutcomeUnconfirmed`는 그 하위 클래스이자 `SdkError`). 어댑터의 JSON 인코딩은 `motif.agent.core.kernel.json_bytes` 하나이고, 도구 호출의 효과 ID 순번(`<run_id>:<이름>:<순번>`, 1부터)은 `motif.agent.core.effects.EffectIds` 하나다. 확장이 이 계약을 다시 정의하면 `tests/conformance/test_architecture_fitness.py`가 실패한다.
+- 확장(`motif.agent.ext.*`)과 `motif.agent.bridge`는 `motif.agent.sdk`를 가져오지 않으므로 컨텍스트를 `motif.agent.core.effects.MediatedContext`(`run_id`·`invoke`·`call`)로 받고, 확정되지 않은 도구 결과는 모두 `motif.agent.core.effects.ToolOutcomeUnconfirmed` 하나로 잡힌다(`motif.agent.sdk.ToolOutcomeUnconfirmed`는 그 하위 클래스이자 `SdkError`). 어댑터의 JSON 인코딩은 `motif.agent.core.kernel.json_bytes` 하나이고, 도구 호출의 효과 ID 순번(`<run_id>:<이름>:<순번>`, 1부터)은 `motif.agent.core.effects.EffectIds` 하나이며, `bridge/tools.py`와 `ext/langchain.py`는 컨텍스트·이름마다 카운터를 하나 공유하는 `effect_ids_for(context, label)`로 얻는다. 확장이 이 계약을 다시 정의하면 `tests/conformance/test_architecture_fitness.py`가 실패한다.
 
 - 에이전트는 평범한 `async` 함수다. 전용 클래스나 데이터 래퍼가 필요 없고, 데코레이터(`@agent`, `@block`, `@register`, `@verifier`)는 선택이다. 데코레이터 없이 `Context`를 직접 써도 같은 통제를 받는다.
 - 프레임워크는 세 가지를 맡는다.
@@ -137,10 +137,10 @@ uv add motif-agent
 | `mcp` | `mcp`, `jsonschema` | 외부 MCP 서버 도구 `motif.agent.ext.mcp` |
 | `langchain` | `langchain-core` | LangChain 확장 `motif.agent.ext.langchain` |
 | `sql` | `sqlglot`(`>=30,<31`) | SQL 블록 `motif.agent.blocks.text_to_sql`, `motif.agent.blocks.query_sql` |
-| `openai` | `openai` | OpenAI 호환 모델 공급자 `motif.agent.ext.providers.openai` |
-| `openai-agents` | `openai-agents` | SDK 이음새로 OpenAI Agents SDK 사용 |
-| `claude-agent-sdk` | `claude-agent-sdk` | SDK 이음새로 Claude Agent SDK 사용 |
-| `anthropic`, `gemini`, `mistral`, `cohere`, `bedrock`, `ollama` | 각 공급자 SDK | 공급자별 연결(Ollama 다리는 `httpx`, Bedrock 훅은 `botocore` 포함) |
+| `openai` | `openai`(`>=3.0`), `httpx2` | OpenAI 호환 모델 공급자 `motif.agent.ext.providers.openai` |
+| `openai-agents` | `openai-agents`, `httpx2` | SDK 이음새로 OpenAI Agents SDK 사용 |
+| `claude-agent-sdk` | `claude-agent-sdk`, `httpx2` | SDK 이음새로 Claude Agent SDK 사용 |
+| `anthropic`, `gemini`, `mistral`, `cohere`, `bedrock`, `ollama` | 각 공급자 SDK(`anthropic>=1.0`, `google-genai>=3.0`)와 `httpx2`(`bedrock` 제외) | 공급자별 연결(`cohere`·`ollama`는 `httpx`도 설치, Bedrock 훅은 `botocore` 포함) |
 | `pymupdf`, `docling` | `pymupdf`, `docling` | 문서 파싱 블록 `parse_document` |
 
 설치를 확인한다.
@@ -196,12 +196,12 @@ asyncio.run(main())
 ### 사용법 요약
 
 - **모델 호출:** `ctx.invoke(OperationKind.MODEL_CALL, ...)`. 권한·정책·승인·송출 통제를 거치지만 효과 저널에는 기록하지 않는다.
-- **도구 호출:** `ctx.call(resource, action, value, effect_id=...)`. 효과 저널에 기록되고 재시작 후 미확정 효과로 처리된다. `ctx.invoke`는 `TOOL_CALL`을 인가 전에 거부한다. 효과 ID는 같은 런타임 안에서 고유해야 한다. `Runtime.run`과 `NativeBackend`는 효과 ID를 실행별로 나누지 않으므로 실행마다 다른 값을 앱이 에이전트에 넘겨야 하고, `JournaledBackend`만 실행별로 나눠 준다. `examples/verified_rag_agent.py`는 효과 ID를 `f"{ctx.run_id}:search"`(실행 ID와 고정 단계 이름)로 만든다. 실행마다 다르고 같은 실행을 `JournaledBackend`로 재개하면 같은 값이 된다. 효과 ID는 감사 기록과 span 속성에 그대로 남으므로 앱이 고른 식별자에 데이터를 넣지 않는다는 감사 규칙을 따라 사용자 입력에서 만들지 않는다(짧은 입력은 해시해도 사전 대입으로 복원된다). 같은 `run_id`로 다시 실행하면 효과 저널이 이미 기록된 같은 효과 ID의 호출을 거부한다.
+- **도구 호출:** `ctx.call(resource, action, value, effect_id=...)`. 효과 저널에 기록되고 재시작 후 미확정 효과로 처리된다. `ctx.invoke`는 `TOOL_CALL`을 인가 전에 거부한다. 효과 ID는 같은 런타임 안에서 고유해야 한다. `Runtime.run`과 `NativeBackend`는 효과 ID를 실행별로 나누지 않으므로 실행마다 다른 값을 앱이 에이전트에 넘겨야 하고, `JournaledBackend`만 실행별로 나눠 준다. `examples/verified_rag_agent.py`는 효과 ID를 `f"{ctx.run_id}:search"`(실행 ID와 고정 단계 이름)로 만든다. 확실히 실행되지 않은 경우(`DefinitelyNotExecuted`, 디스패치 전 거부와 승인 거절 `DeniedBeforeDispatch`)만 FAILED이고, 어댑터 안에서 난 그 밖의 예외(`MediationDenied` 포함)는 UNKNOWN이다. 도구 호출이 취소되면 효과는 UNKNOWN으로 남고 감사에는 `operation.failed`(`cancelled`)가 남는다. 실행마다 다르고 같은 실행을 `JournaledBackend`로 재개하면 같은 값이 된다. 효과 ID는 감사 기록과 span 속성에 그대로 남으므로 앱이 고른 식별자에 데이터를 넣지 않는다는 감사 규칙을 따라 사용자 입력에서 만들지 않는다(짧은 입력은 해시해도 사전 대입으로 복원된다). 같은 `run_id`로 다시 실행하면 효과 저널이 이미 기록된 같은 효과 ID의 호출을 거부한다.
 - **검증:** `await ctx.verify(dimension, value)`는 `Verdict`를 돌려준다. 검증기는 `async def verify(self, calls, subject, evidence)`를 구현하고 `Verdict` 또는 `VerificationResult(verdict, diagnostics)`를 돌려준다. 검증기가 예외를 던지면 `UNKNOWN`으로 기록하며, 취소(`asyncio.CancelledError`)는 Receipt 없이 그대로 전파된다.
 - **검증기의 모델 호출:** LLM 판정기 같은 검증기는 인자로 받은 `calls.invoke(resource, action, value)`로 외부 모델을 부른다. 이 호출은 `ctx.invoke(OperationKind.MODEL_CALL, ...)`와 같은 경로로 커널을 지나므로 경로 등록·정책 규칙·권한·라벨·승인이 모두 적용되고, 등록되지 않은 경로는 거부된다. `calls.lookup(resource, action, value)`는 같은 방식으로 조회 경로(`OperationKind.INVOKE`)를 부른다. 마스터 조회처럼 읽기만 하는 확인에 쓴다. `calls`는 이 두 종류만 만들 수 있어 도구 호출(`TOOL_CALL`)이나 다른 종류는 할 수 없다. 조회 경로에 외부 변경 효과를 등록하면 저널 없이 실행되므로(10절) 조회 경로에는 읽기 전용 어댑터만 둔다. 규약은 `motif.agent.sdk.VerificationCalls`다.
 - **송출:** `await ctx.release(value)`는 정책이 요구하는 검증을 송출 대상에 대해 다시 확인한다. 에이전트가 `verify`를 빼먹거나 검증 뒤 값을 바꾸면 송출 시점의 값이 다시 검증되며, 이때 빠진 Receipt도 같은 중재 `calls`를 받은 검증기를 기다려 발급한다. 실패는 답변 전체를 막는다(BLOCK, 정책이 허용하면 REVISE). FAIL과 UNKNOWN Receipt는 수명(5분)이 지나도 같은 실행·같은 값의 송출을 계속 막으며, 나중에 받은 PASS로 풀리지 않는다. 값을 고치면 새 값으로 다시 검증된다. 한 차원에 검증기가 둘 이상이면 FAIL과 UNKNOWN은 다른 검증기의 PASS로 덮이지 않는다. UNKNOWN(검증기 예외 포함)이 하나라도 있으면 그 차원은 `unknown:<차원>`으로 보류(ABSTAIN)되고, 사람 검토를 선언한 차원이면 HUMAN_REVIEW가 된다. 검증기를 기다린 뒤에는 송출 근거(정책·거부 사유)와 `policy_version`을 다시 읽는다. 그 사이 번들이 폐기·만료되면 그 사유로 BLOCK하고, 정책 버전이 바뀌면 새 정책으로 다시 판단해 새로 요구된 차원의 Receipt를 발급한다. 판단은 최대 3번(처음 1번과 다시 2번)이며 그래도 바뀌면 `policy_changed`로 BLOCK한다. Receipt는 대상 값에 대한 검증기 판정이고 어떤 차원을 요구할지는 송출 시점 정책이 정하므로, 번들 런타임의 Receipt는 번들 버전이 아니라 런타임 버전(`local-policy`)에 묶여 번들이 바뀌어도 다시 쓰인다.
 - **시계:** `Runtime.local(clock=...)`은 시간대가 있는 `datetime`을 돌려주는 호출 가능 객체(`motif.agent.core.clock.Clock`)를 받는다. 넘기지 않으면 SECURE posture에서는 실제 UTC 시각(`wall_clock`)이고, 개발 posture(`Runtime.development` 포함)에서는 2026-01-01에 멈춘 `VirtualClock`이다. 결정적 시험이 필요하면 `clock=VirtualClock()`을 명시한다. 시간대가 없는 값을 돌려주는 시계는 `sdk/runtime.py: clock: ...`으로 거부한다. 장애 주입(`faults`)의 호출 거부·응답 유실과 `fidelity="remote"`의 결과 직렬화 검사는 어떤 시계에서도 동작한다. 지연(`FaultProfile.latency`)은 `fidelity="remote"`에서 `VirtualClock`을 앞으로 돌려 흉내 내므로, 그 조합에 다른 시계를 주면 `sdk/development.py: faults: latency ...`로 거부한다.
-- **스트림 송출:** `VerifiedStream.for_context(sink, ctx)`는 조각을 모아 두었다가 `finish()`에서 `ctx.release`를 거친 내용만 내보낸다. 요구 차원이 없는 정책에서도 같은 경로를 지나므로 번들 만료·폐기, 감사 기록 실패가 그대로 적용되고 `release.decided`가 남는다. 게이트 없이 그대로 흘려보내려면 `VerifiedStream(sink, release_fn, requires_assurance=False)`를 직접 만든다.
+- **스트림 송출:** `VerifiedStream.for_context(sink, ctx)`는 조각을 모아 두었다가 `finish()`에서 `ctx.release`를 거친 내용만 내보낸다. 내보내는 것은 넣은 텍스트 그대로이며 JSON 인코딩이 아니다. 요구 차원이 없는 정책에서도 같은 경로를 지나므로 번들 만료·폐기, 감사 기록 실패가 그대로 적용되고 `release.decided`가 남는다. 게이트 없이 그대로 흘려보내려면 `VerifiedStream(sink, release_fn, requires_assurance=False)`를 직접 만든다.
 - **연산 ID와 범위:** 관리 대상 연산(`ctx.invoke`, `ctx.call`, 검증기의 `calls.invoke`)마다 `Operation.operation_id`에 새 uuid4 hex가 붙고, `Operation.parent_operation_id`는 컨텍스트의 현재 범위 ID다(최상위는 `None`). 두 필드는 실어 나르기만 하며 payload 다이제스트·Permit 바인딩·승인 결속에 쓰이지 않는다. 모든 어댑터는 `async def (content: bytes, operation: Operation) -> bytes` 하나의 시그니처로 호출되므로(`motif.agent.core.kernel.Adapter`, `motif.agent.sdk.Adapter`) 커널에 직접 등록한 어댑터와 `Runtime.local(adapters=...)`의 어댑터가 모두 승인된 그 `Operation`을 받는다. `operation`이 필요 없는 어댑터는 쓰지 않고 무시한다. `json_adapter`가 만든 어댑터도 같은 시그니처이며 함수에는 JSON 값만 넘긴다. 검증기 실행마다 별도 검증 연산 ID가 생기고 그 부모는 컨텍스트 범위이며, 검증기의 모델 호출은 그 검증 연산을 부모로 갖는다.
 - **범위 컨텍스트:** `ctx.scoped(operation_id)`는 같은 런타임·`run_id`·`principal`·Receipt 저장소를 공유하고 범위 ID만 다른 자식 컨텍스트를 돌려준다. 자식에서 발급한 Receipt는 부모의 `release`가 그대로 인정하며(실패 Receipt도 빠지지 않는다), 백엔드가 만든 컨텍스트의 자식도 같은 곳에 효과를 추적한다. 읽기 전용 속성 `ctx.run_id`, `ctx.principal`, `ctx.scope_operation_id`를 제공한다.
 - **실패 진단:** 송출을 막은 차원의 진단이 `ReleaseResult.diagnostics`에 담긴다. `code`는 사용자에게 보여도 되고, `detail`은 검증기가 쓴 그대로이므로 운영자 전용이다. 진단은 Receipt 밖에 있으며 어떤 결정에도 쓰이지 않는다. 최대 10개, 필드당 200자로 자른다.
@@ -233,6 +233,7 @@ runtime = Runtime.local(..., agents=[rag_agent], registered=[search_documents], 
 - **`@block(grants=[...], role=None)`(또는 `@block`):** 새 연산 ID로 `ctx.scoped(...)`한 컨텍스트에서 본문을 실행하고 `block.started`/`completed`/`failed`를 남긴다. 그 뒤 `grants`의 차원마다 결과를 검증하며 PASS가 아니면(FAIL, 검증기 예외로 인한 UNKNOWN, 정책이 허용하더라도 NOT_APPLICABLE) `VerificationFailed(dimension, verdict, reason_codes)`를 던진다. `reason_codes`는 진단 코드뿐이다. Receipt는 공유 저장소에 남아 같은 값의 송출에 다시 쓰인다. `role`은 종류를 나타내는 짧은 문자열이며 프레임워크는 값을 해석하지 않는다. 블록 본문에서 `ctx.annotate(name, value)`를 부르면 그 블록의 `block.completed`/`block.failed` 이벤트 속성에 실린다. 이름과 값은 소문자로 시작하는 64자 이내의 코드(`[a-z][a-z0-9_.-]*`)만 되고 블록당 8개까지이며 `role`은 쓸 수 없다. 자유 문장이나 사용자 데이터가 감사 로그에 들어가지 않게 하려는 제한이다. 블록 밖에서 부르면 `SdkError`다.
 - **`@register(resource, action, *, encode=None, decode=None, recovery=None)`:** 꾸민 `async` 함수 본문이 도구 구현이다. `Runtime.local(registered=[...])`가 `(TOOL_CALL, resource, action)` 경로의 어댑터로 등록한다(인자 이름→값의 JSON 바이트를 받아 `encode(결과)`의 JSON 바이트를 돌려준다). 공개 호출 형태는 `await 도구(ctx, effect_id, /, *args, **kwargs) -> R`이며 `mypy --strict`가 업무 인자와 반환 타입을 검사한다. 효과 ID는 반드시 넘겨야 한다. 내부적으로 `ctx.call`을 쓰므로 효과 저널을 거치고, CONFIRMED면 `decode`(없으면 JSON 값)를 돌려주고 아니면 `ToolOutcomeUnconfirmed(effect_id, state)`를 던진다. 인자가 구현과 맞지 않는 요청은 실행 전에 실패(FAILED)한다. 원래 구현은 `도구.implementation`이다. 같은 경로를 `adapters`와 `registered`에 함께 주면 거부된다.
 - **`@register`를 `@agent`·`@block` 위에 겹치기:** `@register(resource, action)`을 `@agent`나 `@block`으로 꾸민 함수의 바깥에 쓰면 그 노드가 정책의 `Permission(resource, action)`을 갖는다. 호출 자체는 코드에서 리터럴로 하고, 노드에 들어가는 순간 래퍼가 유효 정책에 `Permission`을 물어 금지되었거나 `allowed_permissions` 밖이면 본문을 실행하기 전에 `MediationDenied("policy_denied")`로 거부한다. 정책 번들을 쓰는 런타임에서 번들이 없거나 유효하지 않으면 `no_policy_bundle`로 닫힌다. 감사에는 `operation.denied`가 남고 `target`은 `permission:<resource>.<action>`, `reason_code`는 거부 사유다. 같은 `(resource, action)`을 정책 레이어가 허용·금지로 선언하므로 `PolicyLayer`·번들의 병합 규칙(허용은 교집합, 금지는 합집합)이 그대로 적용된다. 허용 목록을 선언하지 않은 정책에서는 막지 않는다. 이 검사는 정책(`PolicyLayer`·번들)만 보고 주체별 권한 디렉터리·승인·효과 저널은 거치지 않는다. 도구 구현에 쓰는 `encode`·`decode`·`recovery`·`description`은 노드에 줄 수 없고(`SdkError`), 데코레이터 순서는 `@register`가 바깥이다. `NodeSpec.permission`에 실리고, 데코레이터 순서가 반대(`@register`가 안쪽)여서 도구가 `@agent`·`@block`에 들어오면 `SdkError`(`sdk/decorators.py: agent: ...`·`block: ...`)로 거부한다. 정적 분석기는 이 노드를 도구 호출로 읽지 않고 본문을 따라간다. 정책은 `calls`(노드가 부를 수 있는 연산 경로)와 별개로 노드 자체의 호출 가능 여부를 통제한다.
+- **동기 함수 거부:** `@agent`·`@block`·`@register`는 `async def` 함수만 받는다. 동기 함수는 꾸밀 때 `SdkError`(`sdk/decorators.py: <데코레이터>: '<이름>' must be an async function (async def)`)로 거부한다.
 - **`@verifier(dimension, *, verifier_id=None, version="1")`:** 함수를 `Verifier` 규약으로 맞춘다. `async def (calls, subject, evidence)`(중재 모델 호출 가능)와 규칙 기반 `def (subject, evidence)`를 모두 받는다. `verifier_id` 기본값은 함수 이름이다. 지금처럼 `verifiers=[...]`로 넘긴다.
 - **호출 범위 `calls`:** `@agent`와 `@block`은 `calls=[(OperationKind, resource, action), ...]`로 그 노드가 부를 수 있는 경로를 선언한다. 선언하지 않으면(`None`) 제한하지 않는다. 빈 목록이면 어떤 경로도 부를 수 없다. 노드에 들어갈 때마다 범위가 컨텍스트에 쌓이고, `ctx.invoke`(모델·조회)와 `ctx.call`(도구, `@register` 포함)은 쌓인 범위를 **모두** 만족해야 한다. 그래서 안쪽 노드가 바깥 범위를 넓힐 수 없고, 범위를 선언하지 않은 블록(표준 블록 등)은 자신을 부른 노드의 범위를 그대로 따른다. 범위 밖 호출은 커널 인가 전에 `MediationDenied("node_scope")`로 거부되며 어댑터는 실행되지 않고, 도구 호출은 효과 저널에 기록되지 않는다. 감사에는 `operation.denied`(`reason_code`가 `node_scope`)가 남는다. 검증기의 `calls.invoke`/`calls.lookup`은 블록 결과를 판정하는 별도 주체라 노드 범위를 받지 않는다. 선언은 `NodeSpec.calls`(`frozenset[Route] | None`)에 실린다. 경로가 `(OperationKind, 비어 있지 않은 resource, 비어 있지 않은 action)`가 아니면 꾸밀 때 `SdkError`(`sdk/decorators.py: calls: ...`)다. 이 검사는 SDK 컨텍스트에서 하므로 앱 코드가 커널이나 어댑터를 직접 부르는 경우는 막지 못한다(7절의 신뢰 경계와 같다).
 - **범위 상속:** 범위는 교집합으로 쌓인다.
@@ -255,7 +256,7 @@ runtime = Runtime.local(..., agents=[rag_agent], registered=[search_documents], 
 |---|---|---|
 | `run.started` | `runtime.run` 진입 시(컨텍스트마다 한 번), 백엔드는 에이전트 실행 직전에 발행 | `runtime.run` 진입이 `AuditWriteFailed`로 실패해 실행이 열리지 않는다. 백엔드는 에이전트를 실행하지 않고 FAILED |
 | `operation.authorized` | 커널 실행 가드(디스패치 직전, 다른 가드 뒤). `ctx.invoke`·`ctx.call`·검증기 모델 호출 모두. `ctx.call`에서는 효과 저널이 `dispatched`를 먼저 기록한 뒤(실행 직전 선기록) 이 이벤트가 남으므로 타임라인에서 `effect.transitioned:dispatched`가 앞선다 | 가드가 `audit_unavailable`로 거부. `ctx.call`은 FAILED(확실히 미실행) |
-| `operation.denied` / `completed` / `failed` | 인가·실행이 `MediationDenied`로 거부되면 denied(사유 코드), 어댑터 반환 후 completed, 예외면 failed(예외 클래스). `ctx.call`은 결과 상태로 판단(FAILED→`effect_failed`, UNKNOWN→`unknown_outcome`) | 결과가 확정된 뒤 `AuditWriteFailed`를 던진다. 성공으로 바뀌거나 재시도되지 않는다 |
+| `operation.denied` / `completed` / `failed` | 인가·실행이 `MediationDenied`로 거부되면 denied(사유 코드), 어댑터 반환 후 completed, 예외면 failed(예외 클래스, 취소는 `cancelled`). `ctx.call`은 결과 상태로 판단(FAILED→`effect_failed`, UNKNOWN→`unknown_outcome`) | 결과가 확정된 뒤 `AuditWriteFailed`를 던진다. 성공으로 바뀌거나 재시도되지 않는다 |
 | `effect.transitioned` | 효과 저널 전이마다(`decision`=새 상태, `effect_id`) | `intent_recorded`·`authorized`는 예외로 디스패치를 막는다. 이후 상태는 결과 확정 뒤 `ctx.call`이 `AuditWriteFailed`를 던진다. 실행 문맥 밖의 전이(`reconcile`, `recover`, `JournaledBackend.recover_interrupted`)는 저널 전이를 기록한 뒤 호출자에게 `AuditWriteFailed`를 던진다. `recover`는 미완료 효과를 모두 전이한 뒤 첫 실패를, `recover_interrupted`는 실행을 INTERRUPTED로 표시한 뒤 그 실패를 던진다 |
 | `approval.consumed` | 승인 장부 소비 직후, 실제 어댑터 디스패치 전 | 디스패치하지 않는다(FAILED). 소비한 승인은 소비된 채로 남는다 |
 | `verification.completed` | Receipt 발급마다(`target`=차원, `decision`=판정, `verifier_id`·`verifier_version`·`receipt_id`, `diagnostic_codes`=진단 `code`를 발급 순서대로 쉼표로 이은 값이며 진단이 없으면 빈 문자열). 연산 ID는 검증 연산, 부모는 범위 | `AuditWriteFailed`. 그 Receipt는 저장소에 들어가지 않는다 |
@@ -264,14 +265,15 @@ runtime = Runtime.local(..., agents=[rag_agent], registered=[search_documents], 
 | `block.*`, `run.completed`/`run.failed` | `@block`, `runtime.run` 종료, `NativeBackend`·`JournaledBackend`. `run.completed`의 결정은 `runtime.run`에서는 마지막 `ctx.release` 결과의 결정(송출이 없으면 `completed`), 백엔드에서는 에이전트 반환값이 `ReleaseResult`면 그 결정, 아니면 `completed`. `run.failed`의 `reason_code`는 예외 타입 이름이고, 취소(`asyncio.CancelledError`)는 `cancelled`다 | 결과가 확정된 뒤 `AuditWriteFailed`. `JournaledBackend`는 종료 이벤트를 먼저 기록한 뒤 실행 기록을 끝난 상태로 저장한다. 기록이 실패하면 실행을 INTERRUPTED로 저장하고 던지므로 같은 요청은 끝난 결과 대신 `RunNotFinished`를 받고, `resume`이 에이전트를 다시 실행해(효과는 재생) 종료 이벤트를 다시 기록한다. `NativeBackend`는 결과를 저장하지 않으므로 저장된 결과를 돌려주는 경로가 없다 |
 
 - **posture별 실패 정책(추가 `allow_*` 없음):** SECURE는 `AuditSink`가 필수이고(없으면 `sdk/security.py: audit: required ...`) 위 표대로 닫힌다. DEVELOPMENT는 저장소가 선택이며 실패해도 막지 않는다. `security_report()`의 `Protection.AUDIT`는 저장소가 있으면 ACTIVE, 없으면 NOT_DECLARED, DEVELOPMENT에서 기록이 실패한 뒤에는 DISABLED(`audit_write_failed`)다. SECURE에서 실패가 있었으면 ACTIVE에 `audit_write_failed` 설명이 붙으며, 기록이 실패한 단계는 모두 거부되었거나 호출자에게 예외로 알려졌다는 뜻이다. `AuditWriteFailed`는 `SdkError`이자 `AuditUnavailable`이다.
+- **백엔드 결과:** `NativeBackend`·`JournaledBackend`는 `ReleaseResult`를 돌려주는 에이전트를 받는다. 송출되면 출력은 송출된 내용이고, 보류되면 출력 없이 FAILED(`HUMAN_REVIEW`면 REVIEW_REQUIRED)이며 오류는 `release withheld: <결정>: <사유>`다. 결과가 확정되지 않은 효과가 남았거나 재생할 확정 결과를 잃은 실행은 예외로 끝나도 REVIEW_REQUIRED다. `JournaledBackend`도 노드(`@agent`·`@block`)의 `calls=` 범위를 강제한다.
 - **재생:** `JournaledBackend`가 재개 실행에서 저널의 결과를 재생한 효과는 `replayed=True`인 `operation.completed`/`failed`로 남고 `operation.authorized`는 없다. 재개한 실행의 `run.started`에는 `resumed=true` 속성이 붙는다. 실행 문맥 밖의 저널 전이(`recover_interrupted`, `reconcile`)는 `run_id` `runtime`으로 남는다.
 - **저장소:** `motif.agent.ext.audit_jsonl.JsonlAuditSink`(추가 전용 JSONL, `flock`, 기본 `fsync`; `read_audit_log`·`events_for_run`으로 읽는다. ID가 uuid4라 중복 `event_id`를 검사하지 않는다)와 `motif.agent.ext.audit_sqlite.SqliteAuditSink`(SQLite WAL, `event_id` 유일 제약).
 - **OpenTelemetry:** `motif.agent.ext.otel.OtelBridge`를 `trace_link`와 `observers`에 함께 넘기면 감사 기록의 `trace_id`/`span_id`가 내보낸 span과 일치한다. 감사 기록과 결정은 브리지에 의존하지 않으며 브리지가 예외를 던져도 바뀌지 않는다. `Runtime.local`에 등록한 어댑터와 `@register` 본문이 실행되는 동안에는 그 연산의 span이, `@block` 본문이 실행되는 동안에는 그 블록의 span이, `@agent` 본문이 실행되는 동안에는 실행 루트 span(`agent.run`)이 현재 span이 된다. 활성화는 `AuditEmitter.trace_scope(run_id, unit_id)` 한 곳에서 한다. 그래서 어댑터 안에서 쓰는 HTTP 클라이언트에 OpenTelemetry 계측을 붙이면 URL·상태 코드·응답 시간을 담은 HTTP span이 `agent.operation` span의 자식으로 이어진다. HTTP 계측 자체는 앱이 설치하며 이 저장소는 제공하지 않는다(`opentelemetry-instrumentation-httpx`로 연결되는 것을 `tests/otel/test_http_instrumentation.py`가 확인한다). 어댑터가 던진 예외의 메시지는 이 활성화로 span에 기록되지 않는다. `trace_link`에 `activate(run_id, operation_id)`가 없거나 예외를 던지면 어댑터와 블록·에이전트 본문은 span 없이 그대로 실행된다(규약은 `motif.agent.core.audit.TraceScope`).
 - **콜트리(앱 함수·프롬프트):** 감사 로그는 관리 대상 경계(실행·블록·모델·도구 호출·검증·송출)만 남기고, 일반 Python 함수와 프롬프트는 남기지 않는다. 이것들을 콜트리에 남기려면 함수에 `motif.agent.ext.otel.observe`를 붙인다. `@observe(name=None, *, attributes=None, capture_input=True, capture_output=True, redact=None, max_chars=4096, tracer_provider=None)`는 동기·비동기 함수를 하나의 span으로 감싼다. 이름은 기본값이 함수 이름이고, `attributes`는 고정 속성(예: `prompt.name`, `prompt.version`)이다. 인자는 `ctx` 매개변수를 뺀 이름→값 JSON으로 `input.value`에, 반환값은 `output.value`에 넣는다. JSON이 아닌 값은 `repr`로 바꾸고, `redact`(문자열→문자열)를 거친 뒤 `max_chars`자(끝은 `…`)까지만 남긴다. 기록에 실패하면 경고만 남기고 함수는 그대로 실행한다. 함수가 예외를 던지면 span을 오류로 표시하되 설명에는 예외 이름만 쓰고 메시지는 남기지 않는다. `tracer_provider`를 주지 않으면 블록·에이전트·어댑터 본문 안에서는 그 본문을 활성화한 `OtelBridge`의 tracer를 쓰고(그래서 프레임워크 span과 같은 곳에 같은 trace로 저장된다), 밖에서는 OpenTelemetry 전역 tracer를 쓴다. **`observe`가 남기는 값은 암호화하지 않으며 span을 내보내는 곳으로 그대로 나간다.** 민감한 함수는 `capture_input=False`·`capture_output=False`나 `redact`를 쓴다. 운영에서 한꺼번에 끄려면 `OtelBridge(capture_bodies=False)`를 쓴다: 그 브리지가 활성화한 본문 안의 `observe`는 `tracer_provider`를 따로 줬어도 입력·출력을 남기지 않고 이름·시간·고정 속성만 남긴다.
 - **관리 대상 호출의 본문(`record_calls`):** `@agent`·`@block`·`@register`·`ctx.invoke`·`ctx.call`은 따로 표시하지 않아도 감사 이벤트로 span이 된다. `@observe`는 그 밖의 일반 함수에만 붙인다. 모델 호출과 `@register` 도구 호출의 요청·응답 본문까지 콜트리에 남기려면 `OtelBridge(record_calls=True, redact=None, max_value_chars=4096)`를 쓴다. 런타임은 `trace_link`가 `motif.agent.core.audit.TraceExchange`(`record_exchange(run_id, operation_id, request, response, failure)`)를 구현하면, 어댑터를 부를 때마다 그 연산의 span이 현재인 상태에서 어댑터가 받은 요청 바이트(호출 값의 정규 JSON)와 돌려준 응답 바이트를 넘긴다. 브리지는 이것을 그 연산의 span(`agent.operation <경로>`)에 `input.value`·`output.value`로 붙이고, `redact`를 거친 뒤 `max_value_chars`자까지만 남긴다. 어댑터가 예외를 던지면 요청과 예외 이름(`agent.call.failure`)만 남기고 메시지는 남기지 않는다. 기본값은 꺼져 있고, `capture_bodies=False`면 `record_calls=True`여도 남기지 않는다. 기록이 실패해도 경고만 남기고 호출 결과는 바뀌지 않는다. 감사 이벤트에는 여전히 본문이 없다. 저널이 재생한 도구 호출처럼 어댑터를 부르지 않은 호출은 본문이 없다.
 - **감사 로그와 콜트리를 따로 저장:** 감사 로그는 감사 저장소(`JsonlAuditSink` 등)에, 콜트리는 OpenTelemetry span으로 따로 남긴다. 파일로 남기려면 `OtelBridge(tracer_provider=span_file_provider("spans.jsonl"))`를 쓴다. `span_file_provider(path)`는 span이 끝날 때마다 `SpanFileExporter`로 한 줄에 span 하나(OpenTelemetry SDK의 `ReadableSpan.to_json`에서 `trace_id`·`span_id`·`parent_id`·링크 ID 앞의 `0x`를 뗀 JSON, `span_line`)를 덧붙이는 `TracerProvider`를 돌려준다. 파일은 0600으로 만들고, 그룹·다른 사용자에게 열린 파일이나 쓰기 실패는 경고와 함께 그 span을 버린다(실행은 계속된다). 콜트리는 버려도 되는 관측 기록이라 감사 로그처럼 fail-closed가 아니고, fsync·위변조 탐지도 하지 않는다. 감사 이벤트의 `trace_id`·`span_id`가 span 파일의 `context.trace_id`·`context.span_id`와 문자열 그대로 같아서 두 파일을 `grep` 하나로 이어 볼 수 있다. Langfuse·Tempo 같은 백엔드로 보내려면 이 대신 앱이 OTLP 내보내기를 단 `TracerProvider`를 넘긴다.
-- **공유 효과 저널(`motif.agent.ext.effects_postgres`, `[postgres]`):** `PostgresEffectJournal(dsn, *, owner_id, lease_seconds=30, max_listed=1000)`는 `EffectJournal` 계약(`begin`·`append`·`state_of`·`meta_of`·`history`·`unfinished`)을 Postgres 두 테이블(`agent_effects`: 효과마다 한 행, `agent_effect_transitions`: 전이 기록)로 구현해 여러 프로세스·Pod가 함께 쓴다. `begin`은 기본 키 충돌로 전역에서 한 번만 성공하고(나머지는 `IllegalTransition`), `append`는 그 행을 `SELECT ... FOR UPDATE`로 잠근 한 트랜잭션 안에서 `LEGAL_TRANSITIONS`를 검사해 동시에 두 결과를 쓰면 하나만 남긴다. 미완료 상태(`intent_recorded`·`authorized`·`dispatched`)의 효과는 마지막으로 쓴 소유자와 lease 만료 시각(DB의 `now()` 기준이라 Pod 시계 차와 무관)을 가진다. 다른 소유자의 lease가 살아 있으면 `append`를 `IllegalTransition`(`... is held by <소유자> ...`)으로 거부하고, `unfinished()`는 자기 것과 lease가 끝난 것만 최대 `max_listed`개 돌려준다. 그래서 한 Pod의 `recover()`가 다른 Pod의 진행 중 효과를 건드리지 않는다. 끝난 상태로 가면 소유자를 비우므로, lease가 끝난 뒤 다른 Pod가 `unknown`으로 정리한 효과에 원래 Pod가 늦게 `confirmed`를 쓰는 것은 허용된다(사실 그대로이고 허용된 전이다). 반면 다른 Pod가 이미 다시 잡았으면 거부한다. `renew_leases()`는 자기 미완료 효과의 lease를 늘린다. DB 오류는 `JournalUnavailable`(`ext/effects_postgres.py: <오류 종류>`)이다. 연결 하나를 락으로 직렬화하는 동기 호출이다. 파일 저널의 앵커처럼 롤백을 막는 장치는 없으므로, DB를 PITR로 되돌리면 복원 시점 뒤에 확정된 효과를 처음 보는 것으로 다시 실행할 수 있다. 복원 뒤에는 그 기간의 요청 ID를 다시 받지 않도록 운영 절차로 막아야 한다. `tests/persistence/test_effect_journal_contract.py`가 메모리·파일·Postgres 저널에 같은 계약 시험을 돌린다. Postgres 시험은 `AGENT_TEST_POSTGRES_DSN`이 있을 때만 돈다.
-- **감사 outbox(`motif.agent.ext.audit_outbox`):** 원격 감사 저장소가 느리거나 내려가도 실행이 그 왕복을 기다리지 않게 한다. `OutboxAuditSink(log, max_pending_bytes=...)`는 경로를 가진 로컬 감사 저장소(`JsonlAuditSink`)를 감싸, 기록 전에 미전송 바이트(파일 크기 − 옮긴 위치)가 상한 이상이면 쓰지 않고 `AuditUnavailable`(`ext/audit_outbox.py: append: ...`)로 거부한다. 로컬 기록은 감싼 저장소가 fsync하므로 fail-closed는 그대로다. `OutboxShipper(path, insert, batch_size=500, rotate_bytes=16MiB, max_read_bytes=8MiB)`의 `ship_once()`는 옮긴 위치(`<파일>.shipped`)부터 완성된 줄만 최대 `batch_size`개 읽어 `insert(records)`(감사 레코드 dict 목록)에 넘기고, 성공한 뒤에만 위치를 옮긴다. 그래서 `insert` 실패나 위치 기록 전 장애 뒤에는 같은 배치를 다시 보내며, 받는 쪽은 `event_id`로 중복을 버려야 한다. 끝나지 않은 마지막 줄은 기다리고, JSON이 아닌 줄은 경고와 함께 건너뛴다. 다 옮긴 파일이 `rotate_bytes` 이상이면 로컬 기록과 같은 잠금을 잡고 위치를 0으로 먼저 기록한 뒤 파일을 자른다. 이 순서라서 회전 중 장애가 나도 다시 보낼 뿐 뒤 기록을 건너뛰지 않는다. 기록된 위치가 파일보다 크면 처음부터 보낸다.
+- **공유 효과 저널(`motif.agent.ext.effects_postgres`, `[postgres]`):** `PostgresEffectJournal(dsn, *, owner_id, lease_seconds=30, max_listed=1000, renew_interval_seconds=None)`는 `EffectJournal` 계약(`begin`·`append`·`state_of`·`meta_of`·`history`·`unfinished`)을 Postgres 두 테이블(`agent_effects`: 효과마다 한 행, `agent_effect_transitions`: 전이 기록)로 구현해 여러 프로세스·Pod가 함께 쓴다. `begin`은 기본 키 충돌로 전역에서 한 번만 성공하고(나머지는 `IllegalTransition`), `append`는 그 행을 `SELECT ... FOR UPDATE`로 잠근 한 트랜잭션 안에서 `LEGAL_TRANSITIONS`를 검사해 동시에 두 결과를 쓰면 하나만 남긴다. 미완료 상태(`intent_recorded`·`authorized`·`dispatched`)의 효과는 마지막으로 쓴 소유자와 lease 만료 시각(DB의 `now()` 기준이라 Pod 시계 차와 무관)을 가진다. 다른 소유자의 lease가 살아 있으면 `append`를 `IllegalTransition`(`... is held by <소유자> ...`)으로 거부하고, `unfinished()`는 자기 것과 lease가 끝난 것만 최대 `max_listed`개 돌려준다. 그래서 한 Pod의 `recover()`가 다른 Pod의 진행 중 효과를 건드리지 않는다. 끝난 상태로 가면 소유자를 비우므로, lease가 끝난 뒤 다른 Pod가 `unknown`으로 정리한 효과에 원래 Pod가 늦게 `confirmed`를 쓰는 것은 허용된다(사실 그대로이고 허용된 전이다). 반면 다른 Pod가 이미 다시 잡았으면 거부한다. `renew_leases()`는 자기 미완료 효과의 lease를 늘린다. 미완료 효과가 있는 동안에는 백그라운드 스레드가 `renew_interval_seconds`(기본 `lease_seconds / 3`, `lease_seconds`보다 작아야 한다)마다 이를 불러 lease를 유지하고, 미완료 효과가 없어지면 멈춘다. DB 오류는 `JournalUnavailable`(`ext/effects_postgres.py: <오류 종류>`)이다. 연결 하나를 락으로 직렬화하는 동기 호출이다. 파일 저널의 앵커처럼 롤백을 막는 장치는 없으므로, DB를 PITR로 되돌리면 복원 시점 뒤에 확정된 효과를 처음 보는 것으로 다시 실행할 수 있다. 복원 뒤에는 그 기간의 요청 ID를 다시 받지 않도록 운영 절차로 막아야 한다. `tests/persistence/test_effect_journal_contract.py`가 메모리·파일·Postgres 저널에 같은 계약 시험을 돌린다. Postgres 시험은 `AGENT_TEST_POSTGRES_DSN`이 있을 때만 돈다.
+- **감사 outbox(`motif.agent.ext.audit_outbox`):** 원격 감사 저장소가 느리거나 내려가도 실행이 그 왕복을 기다리지 않게 한다. `OutboxAuditSink(log, max_pending_bytes=...)`는 경로를 가진 로컬 감사 저장소(`JsonlAuditSink`)를 감싸, 기록 전에 미전송 바이트(파일 크기 − 옮긴 위치)가 상한 이상이면 쓰지 않고 `AuditUnavailable`(`ext/audit_outbox.py: append: ...`)로 거부한다. 로컬 기록은 감싼 저장소가 fsync하므로 fail-closed는 그대로다. `OutboxShipper(path, insert, batch_size=500, rotate_bytes=16MiB, max_read_bytes=8MiB)`의 `ship_once()`는 옮긴 위치(`<파일>.shipped`)부터 완성된 줄만 최대 `batch_size`개 읽어 `insert(records)`(감사 레코드 dict 목록)에 넘기고, 성공한 뒤에만 위치를 옮긴다. 그래서 `insert` 실패나 위치 기록 전 장애 뒤에는 같은 배치를 다시 보내며, 받는 쪽은 `event_id`로 중복을 버려야 한다. 끝나지 않은 마지막 줄은 기다리고, JSON이 아닌 줄은 경고와 함께 격리 파일(`<파일>.quarantine`)로 옮긴다. `ship_once()`는 잠금 파일(`<파일>.ship-lock`)로 한 번에 하나만 돌고, 기록된 위치가 줄 경계가 아니면 `AuditUnavailable`로 멈춘다. 다 옮긴 파일이 `rotate_bytes` 이상이면 로컬 기록과 같은 잠금을 잡고 위치를 0으로 먼저 기록한 뒤 파일을 자른다. 이 순서라서 회전 중 장애가 나도 다시 보낼 뿐 뒤 기록을 건너뛰지 않는다. 기록된 위치가 파일보다 크면 처음부터 보낸다.
 - **요청·응답 본문:** 감사 이벤트에는 본문도 다이제스트도 없다. 본문이 필요하면 `motif.agent.ext.replay.Recorder`로 어댑터를 감싼다. `Recorder(vault, ledger, clock, label=..., call_id=current_operation_id)`로 만들면 녹화본의 `call_id`가 감사 이벤트의 `operation_id`와 같아져 `vault.read(reader, operation_id)`로 그 호출의 요청·응답 바이트를 찾는다. `motif.agent.sdk.current_operation_id()`는 관리 대상 호출 안에서만 값을 돌려주고 밖에서는 `None`이며, 이때 녹화본은 `<label>-<순번>`으로 남는다. 금고는 메모리(`RecordVault`)와 디렉터리(`FileRecordVault(directory, clock, retention, readers)`) 두 가지다. 둘 다 보존 기간이 지나면 읽히지 않고 허용된 `reader`만 읽는다. 파일 금고는 디렉터리를 0700, 녹화본 파일을 0600으로 만들고, `purge_expired()`를 불러야 만료된 파일이 지워진다. 파일 이름에는 `call_id`가 들어가지 않으며, 내용이 다이제스트와 맞지 않는 파일은 `RecordingCorrupt`로 거부한다. 조회는 디렉터리 전체를 읽으므로 대량 보관용이 아니다. 대신 `FileRecordVault(max_recordings=10000, max_recording_bytes=8MiB)`가 개수와 한 건의 크기를 묶는다. 한 건이 크면 쓰기 전에 거부하고, 가득 차면 만료된 파일을 지운 뒤에도 자리가 없을 때 `VaultCapacityExceeded`로 거부한다. `store`와 `purge_expired`는 락으로 직렬화되지만 같은 디렉터리를 여러 프로세스가 동시에 쓰는 경우는 막지 않는다. **본문은 암호화하지 않는다.** 사용자 입력이 그대로 들어 있으므로 금고의 위치·독자·보존 기간은 앱이 정한다.
 
 ### 결과 관측(`result_observers`)
@@ -316,12 +318,12 @@ runtime = Runtime.development(
 ```
 
 - **`LangChainModel(resource, model)`:** `route`(`(OperationKind.MODEL_CALL, resource, "complete")`)와 `adapter`(`chat_model_adapter(model)`)를 가진 값 객체다. `Runtime.development(providers=[...])`에 넣거나 `Runtime.local(adapters={p.route: p.adapter for p in ...})`로 등록한다. 컨텍스트 쪽은 같은 `resource`로 `MediatedChatModel(ctx, resource)`를 만든다.
-- **`LangChainTool(tool, resource, action)`:** `route`(`(OperationKind.TOOL_CALL, resource, action)`)와 `adapter`(`tool_adapter(tool)`)를 가지며, `mediated(ctx)`가 같은 도구·경로로 `mediated_tool(ctx, tool, resource, action)`을 돌려준다. 등록과 컨텍스트 쪽 포장이 한 값에서 나오므로 경로 문자열을 두 곳에 적지 않는다. 효과 ID 규칙은 `mediated_tool`과 같아서 `mediated(ctx)`도 실행마다 한 번만 부른다.
+- **`LangChainTool(tool, resource, action)`:** `route`(`(OperationKind.TOOL_CALL, resource, action)`)와 `adapter`(`tool_adapter(tool)`)를 가지며, `mediated(ctx)`가 같은 도구·경로로 `mediated_tool(ctx, tool, resource, action)`을 돌려준다. 등록과 컨텍스트 쪽 포장이 한 값에서 나오므로 경로 문자열을 두 곳에 적지 않는다. 효과 ID 규칙은 `mediated_tool`과 같다.
 - 두 값 객체는 아래 함수를 묶을 뿐이며, 경로를 직접 적는 등록(`adapters={(OperationKind.MODEL_CALL, "chat-model", "complete"): chat_model_adapter(...)}`)과 아래 함수도 그대로 쓸 수 있다.
 - **`chat_model_adapter(model)`:** LangChain `BaseChatModel`을 모델 경로 어댑터로 바꾼다. 요청 내용은 OpenAI 형식 메시지 목록(`messages`)이고 선택적으로 `tools`(함수 스키마), `tool_choice`, `stop`을 담는다. 응답은 OpenAI 형식 assistant 메시지 하나이며 도구 호출이 그대로 왕복한다. 토큰 사용량 같은 응답 메타데이터는 담지 않는다.
 - **`tool_adapter(tool)`:** LangChain `BaseTool`을 도구 경로(`TOOL_CALL`) 어댑터로 바꾼다. 요청이 JSON 객체가 아니거나 인자 스키마에 없는 이름이 있거나 스키마 검증에 실패하면 실행 전에 `DefinitelyNotExecuted`로 거부되어 효과가 FAILED로 끝난다. 결과는 JSON으로 바꿀 수 있어야 한다.
 - **`MediatedChatModel(ctx, resource)`:** LangChain 채팅 모델 규약을 따르며 호출마다 `ctx.invoke(OperationKind.MODEL_CALL, resource, "complete", ...)`를 지난다. 따라서 경로 등록·정책·권한·라벨·승인·감사가 모두 적용되고 등록되지 않은 경로는 모델 실행 전에 거부된다. 비동기 인터페이스만 중재하며 동기 `invoke`는 `NotImplementedError`다. `astream`은 중재된 응답 하나를 한 조각으로 돌려준다. `bind_tools(tools, tool_choice=...)`는 도구 스키마를 요청에 싣고, 그 밖의 바인딩 옵션(`bind(temperature=...)`, `parallel_tool_calls` 등)은 실어 나를 수 없으므로 `TypeError`로 거부한다. 모델 설정은 어댑터에 넘기는 LangChain 모델에서 정한다.
-- **`mediated_tool(ctx, tool, resource, action)`:** 원래 도구의 이름·설명·인자 스키마를 가진 LangChain 도구를 돌려주며 호출마다 `ctx.call`로 효과 저널을 지난다. 효과 ID는 `<run_id>:<도구 이름>:<순번>`이고 순번은 돌려받은 도구 객체마다 1부터 센다. 같은 실행에서 같은 도구를 두 번 감싸면 효과 ID가 겹쳐 두 번째 호출이 거부되므로 실행마다 한 번만 만든다. `JournaledBackend`로 재개하면 호출 순서가 같을 때만 같은 ID가 되어 재생된다. 결과가 CONFIRMED가 아니면 `ToolOutcomeUnconfirmed(effect_id, state)`를 던진다.
+- **`mediated_tool(ctx, tool, resource, action)`:** 원래 도구의 이름·설명·인자 스키마를 가진 LangChain 도구를 돌려주며 호출마다 `ctx.call`로 효과 저널을 지난다. 효과 ID는 `<run_id>:<도구 이름>:<순번>`이고 순번은 컨텍스트와 도구 이름마다 1부터 세며(`effect_ids_for`), 같은 실행에서 같은 도구를 두 번 감싸도 카운터를 공유해 ID가 겹치지 않는다. `JournaledBackend`로 재개하면 호출 순서가 같을 때만 같은 ID가 되어 재생된다. 결과가 CONFIRMED가 아니면 `ToolOutcomeUnconfirmed(effect_id, state)`를 던진다.
 - **컨텍스트 규약:** `ctx`는 core의 `MediatedContext`로 받고, 확정되지 않은 도구 결과는 core의 `ToolOutcomeUnconfirmed`(메시지는 `ext/langchain.py: tool: ...`)를 던진다(1절).
 - **송출:** LangGraph 그래프의 결과는 `ctx.release`를 거쳐야 검증된다. 그래프가 만든 중간 메시지는 송출 게이트를 지나지 않는다.
 - `tests/langchain/test_langgraph_agent.py`가 `LangChainModel`·`LangChainTool`을 `Runtime.development(providers=...)`에 등록하고 `StateGraph`·`ToolNode`로 만든 그래프에서 모델 호출 두 번과 도구 호출 한 번이 모두 감사 이벤트로 남고, 검증에 실패한 답은 막히는 것을 확인한다.
@@ -374,20 +376,21 @@ runtime = Runtime.development(providers=[claude, gpt, embedder])
 
 ### SDK 이음새(`motif.agent.bridge`, `examples/seams`)
 
-`motif.agent.bridge`는 외부 SDK·프로세스의 실행 경계를 중재 커널에 잇는 장치를 모은 패키지다. 의존은 `motif.agent.core`와 표준 라이브러리(와 전송 라이브러리 `httpx2`·`httpx`·`botocore`)뿐이고 `motif.agent.sdk`·`motif.agent.blocks`·`motif.agent.ext`를 가져오지 않는다(`tests/bridge/test_bridge_boundary.py`). 경계는 세 종류다: 함수 경계(`tools.py`), 통신 경계(`transport.py`·`transport_httpx.py`·`bedrock_boto.py`), 프로세스 경계(`proxy.py`·`claude_agent.py`). 제품에 묶이지 않는 기계 장치만 유지한다: 모델 이음새 `transport.py`(`MediatedHttp`)·`transport_httpx.py`, 도구 이음새 `tools.py`, 요청 검사 공통 규칙 `rules.py`, Claude Agent SDK용 `proxy.py`·`claude_agent.py`, boto3 훅 `bedrock_boto.py`(`MediatedBoto`), 제품을 모르는 규칙 엔진 `ruleset.py`·`ruleset_json.py`·`ruleset_recorder.py`, 공통 계약 `contract.py`(`RequestRefused`·`Inspect`·`HTTP_ACTION`). 제품별 요청 검사기(`anthropic_requests`·`openai_requests`·`azure_requests`·`vllm_requests`·`gemini_requests`·`ollama_requests`·`bedrock_requests`·`converse_requests`)는 `examples/seams/`의 참고 코드이며 유지보수를 약속하지 않는다. 새 제품·새 SDK 기능을 위한 요청 규칙은 프레임워크가 아니라 앱이 선언한다. 앱은 `motif.agent.bridge.rules`의 `check_fields`·`check_server_tools`·`checked_body`·`require_fields`·`allowed`·`refusal`로 `Inspect` 함수를 짜서 `MediatedHttp(inspect=...)`에 넘기며, 예제 검사기는 그 작성 예다. 아래 설명 중 검사기 항목은 모두 이 참고 코드의 현재 동작이다.
+`motif.agent.bridge`는 외부 SDK·프로세스의 실행 경계를 중재 커널에 잇는 장치를 모은 패키지다. 의존은 `motif.agent.core`와 표준 라이브러리(와 전송 라이브러리 `httpx2`·`httpx`·`botocore`)뿐이고 `motif.agent.sdk`·`motif.agent.blocks`·`motif.agent.ext`를 가져오지 않는다(`tests/bridge/test_bridge_boundary.py`). 경계는 세 종류다: 함수 경계(`tools.py`), 통신 경계(`transport.py`·`transport_httpx.py`·`bedrock_boto.py`), 프로세스 경계(`proxy.py`·`claude_agent.py`). 제품에 묶이지 않는 기계 장치만 유지한다: 모델 이음새 `transport.py`(`MediatedHttp`)·`transport_httpx.py`, 도구 이음새 `tools.py`, 요청 검사 공통 규칙 `rules.py`, Claude Agent SDK용 `proxy.py`·`claude_agent.py`, boto3 훅 `bedrock_boto.py`(`MediatedBoto`), 제품을 모르는 규칙 엔진 `ruleset.py`·`ruleset_json.py`·`ruleset_recorder.py`, 공통 계약 `contract.py`(`RequestRefused`·`Inspect`·`HTTP_ACTION`). 제품별 요청 검사기(`anthropic_requests`·`openai_requests`·`azure_requests`·`vllm_requests`·`gemini_requests`·`ollama_requests`·`bedrock_requests`·`converse_requests`)는 `examples/seams/`의 참고 코드이며 유지보수를 약속하지 않는다. 새 제품·새 SDK 기능을 위한 요청 규칙은 프레임워크가 아니라 앱이 선언한다. 앱은 `motif.agent.bridge.rules`의 `check_fields`·`check_server_tools`·`checked_body`·`require_fields`·`allowed`·`refusal`로 `Inspect` 함수를 짜서 `MediatedHttp(origins=..., inspect=...)`에 넘기며, 예제 검사기는 그 작성 예다. 아래 설명 중 검사기 항목은 모두 이 참고 코드의 현재 동작이다.
 
 공급자 SDK를 감싸지 않고 원래 방식 그대로 쓰면서, SDK가 열어 둔 이음새에 우리 정책과 검증을 꽂는다. SDK가 loop와 기능을 쥐고, 우리는 세 군데에만 들어간다.
 
 ```python
 from anthropic import AsyncAnthropic, beta_async_tool
 
-from examples.seams.anthropic import anthropic_requests
+from examples.seams.anthropic import ANTHROPIC_ORIGINS, anthropic_requests
 from motif.agent.bridge.rules import require_fields
 from motif.agent.bridge.tools import mediated_function
 from motif.agent.bridge.transport import HTTP_ACTION, MediatedHttp
 
 CLAUDE = MediatedHttp(
     "support-llm",
+    origins=ANTHROPIC_ORIGINS,
     inspect=anthropic_requests(
         server_tools={"web_search": require_fields("allowed_domains")},
         betas=frozenset({"message-threads-2026-08-12"}),
@@ -421,7 +424,7 @@ runtime = Runtime.development(
 | 요청 단위 | 서버 도구(웹 검색·페치, 코드 실행, MCP 커넥터), 베타 기능, Files·배치 같은 다른 엔드포인트 | 모델 이음새의 요청 검사기 | 요청에 켠 기능을 허용 목록으로 허용·거부. 공급자 안의 개별 행동은 통제하지 못한다 |
 | 결과 단위 | 모든 기능의 최종 답 | 출력 이음새(`ctx.release`) | 요구 검증 차원, BLOCK·REVISE·사람 검토, 송출 라벨 |
 
-- **모델 이음새 `MediatedHttp(resource, *, transport=None, inspect=None)`:** `client(ctx)`가 돌려주는 `httpx2.AsyncClient`를 SDK의 `http_client`로 넘긴다. SDK가 보내는 요청(재시도 포함)은 하나하나 `ctx.invoke(MODEL_CALL, resource, "http")`를 지나므로 인가·정책·노드 호출 범위·라벨·승인·감사가 적용된다. 경로는 `route`, 어댑터는 `adapter`이며 `Runtime.development(providers=[...])`로 등록한다. 중재 payload에는 요청 식별자·메서드·경로(쿼리를 뺀, 인코딩이 유지된 원래 경로이며 `bedrock_boto`와 같다. 검사기는 필요하면 모델 이름 구간만 `unquote`한다)·베타 헤더 값·JSON 본문·쿼리 파라미터(`query`: 보낸 순서대로의 `[이름, 값]` 목록, 같은 이름의 반복과 빈 값 포함)만 들어가고, API 키가 든 헤더는 들어가지 않는다. 실제 전송은 커널이 부르는 어댑터가 원래 요청을 꺼내 `transport`(기본 `httpx2.AsyncHTTPTransport()`)로 보낸다. JSON이 아닌 본문(파일 업로드 등)은 `RequestRefused`(`bridge/transport.py: body: ...`)로 보내지 않는다. 응답 본문은 다 받은 뒤 SDK에 돌려주므로 스트리밍 요청도 한 번에 도착한다.
+- **모델 이음새 `MediatedHttp(resource, *, origins, transport=None, inspect=None)`:** `client(ctx)`가 돌려주는 `httpx2.AsyncClient`를 SDK의 `http_client`로 넘긴다. SDK가 보내는 요청(재시도 포함)은 하나하나 `ctx.invoke(MODEL_CALL, resource, "http")`를 지나므로 인가·정책·노드 호출 범위·라벨·승인·감사가 적용된다. 경로는 `route`, 어댑터는 `adapter`이며 `Runtime.development(providers=[...])`로 등록한다. `origins`(필수)는 보낼 수 있는 상류 목록(`scheme://host[:port]`, 경로 없음, 기본 포트는 정규화)이며, 그 밖의 scheme·호스트·포트로 가는 요청은 어댑터 안에서 보내기 전에 `RequestRefused`(`bridge/transport.py: origin: … is not an allowed upstream`)로 거부한다. `seam.allows(url)`로 확인할 수 있다. 예제의 `examples/seams/*`에 `ANTHROPIC_ORIGINS`·`OPENAI_ORIGINS`·`GEMINI_ORIGINS`·`OLLAMA_ORIGINS`·`bedrock_origins(region)`이 있다. 중재 payload에는 요청 식별자·origin(`scheme://host:port`)·메서드·경로(쿼리를 뺀, 인코딩이 유지된 원래 경로이며 `bedrock_boto`와 같다. 검사기는 필요하면 모델 이름 구간만 `unquote`한다)·베타 헤더 값·JSON 본문·쿼리 파라미터(`query`: 보낸 순서대로의 `[이름, 값]` 목록, 같은 이름의 반복과 빈 값 포함)만 들어가고, API 키가 든 헤더는 들어가지 않는다. 실제 전송은 커널이 부르는 어댑터가 원래 요청을 꺼내 `transport`(기본은 `HTTPS_PROXY`·`NO_PROXY` 환경 변수를 따르는 `httpx2` 전송)로 보낸다. JSON이 아닌 본문(파일 업로드 등)과 키가 중복되거나 `NaN` 같은 상수가 든 JSON 본문은 `RequestRefused`(`bridge/transport.py: body: ...`)로 보내지 않는다. 응답 본문은 다 받은 뒤 SDK에 돌려주므로 스트리밍 요청도 한 번에 도착한다.
 - **요청 검사기 `anthropic_requests(server_tools=..., paths=..., betas=..., fields=...)`:** 어댑터 안(중재 경계 안)에서 본문을 보내기 전에 검사한다. 허용 목록 방식이라 모르는 것은 모두 거부한다.
   - 경로는 `/v1/messages`만 허용(`paths`로 넓힌다).
   - `anthropic-beta` 헤더 값은 `betas`에 선언한 것만 허용한다.
@@ -430,7 +433,7 @@ runtime = Runtime.development(
   - 서버 도구(이름에 버전이 붙은 `type`)는 `server_tools`에 이름(버전 제외)으로 선언한 것만 허용하고, 선언한 검사 함수(`require_fields(...)`, `allowed()`)를 통과해야 한다. 검사 함수와 경로·쿼리·본문·서버 도구 검사의 공통 규칙은 `bridge/rules.py` 한 곳에 있고 공급자 검사기가 함께 쓴다. `checked_body(module, described, path_allowed, *, query_keys=frozenset())`는 경로 다음에 `check_query`로 쿼리 파라미터 이름을 검사하므로, `query_keys`에 선언하지 않은 이름이 하나라도 있으면 `<module>: query: [...] are not allowed query parameters`로 거부한다. 쿼리가 없는 요청은 그대로 통과한다. `require_fields`의 거부 메시지는 `bridge/rules.py: tools: ...`다. `code_execution`을 허용하면 `container`가, `mcp`를 허용하면 `mcp_servers`가 열리고 MCP 서버마다 검사 함수를 부른다.
   - 거부는 `RequestRefused`(`examples/seams/anthropic.py: <대상>: ...`)이며 공급자에게 보내지 않고 감사에 `operation.failed`(`RequestRefused`)로 남는다. Anthropic SDK에는 연결 오류(`APIConnectionError`)로 보인다.
   - 예: SDK 2.14의 `tool_runner`는 베타 헤더 `message-threads-2026-08-12`와 본문 필드 `thread`를 쓰므로, 선언하지 않으면 거부된다. 새 SDK 기능은 선언해야 쓸 수 있다.
-- **도구 이음새 `mediated_function(ctx, tool)`:** `@register` 도구의 원래 함수 시그니처·설명을 그대로 가진 `async` 함수를 돌려준다. SDK(`beta_async_tool` 등)가 스키마를 그대로 읽고, 호출은 `tool(ctx, effect_id, ...)`로 `ctx.call`을 지난다. 효과 ID는 `<run_id>:<resource>.<action>:<순번>`이고 순번은 돌려받은 함수마다 1부터 센다. 결과가 문자열이 아니면 JSON 문자열로 돌려준다. 노드 호출 범위 밖 도구는 실행되지 않으며, SDK가 그 예외를 도구 오류 결과로 바꿔 loop를 이어 가도 감사에는 `operation.denied`(`node_scope`)가 남는다.
+- **도구 이음새 `mediated_function(ctx, tool)`:** `@register` 도구의 원래 함수 시그니처·설명을 그대로 가진 `async` 함수를 돌려준다. SDK(`beta_async_tool` 등)가 스키마를 그대로 읽고, 호출은 `tool(ctx, effect_id, ...)`로 `ctx.call`을 지난다. 효과 ID는 `<run_id>:<resource>.<action>:<순번>`이고 순번은 컨텍스트와 도구마다 1부터 세며, 같은 도구로 함수를 여러 번 만들어도 카운터를 공유해 겹치지 않는다. 결과가 문자열이 아니면 JSON 문자열로 돌려준다. 노드 호출 범위 밖 도구는 실행되지 않으며, SDK가 그 예외를 도구 오류 결과로 바꿔 loop를 이어 가도 감사에는 `operation.denied`(`node_scope`)가 남는다.
 - **OpenAI 요청 검사기 `openai_requests(server_tools=..., paths=..., fields=...)`:** OpenAI 클라이언트 SDK와 OpenAI Agents SDK(`openai-agents`, 선택 의존성 `[openai-agents]`)가 보내는 요청을 같은 방식으로 검사한다.
   - 경로는 `/v1/responses`와 `/v1/chat/completions`만 허용한다(`paths`로 바꾼다). JSON 본문이 있는 다른 엔드포인트(임베딩, Files 등)는 경로에서 거부된다.
   - 본문 필드는 엔드포인트마다 따로 본다. Responses는 생성 설정(`max_output_tokens`, `reasoning`, `text` 등)과 도구·스트리밍·메타데이터 필드, Chat Completions는 단순 호출 계층의 허용 목록(`providers.openai.PLAIN_COMPLETION_OPTIONS`)과 `messages`다. 서버 쪽 상태나 실행을 쓰는 필드(`previous_response_id`, `conversation`, `background`, 저장된 `prompt` 등)와 후보 수 `n`은 기본으로 거부하며, 쓰려면 `fields`에 선언한다.
@@ -441,11 +444,13 @@ runtime = Runtime.development(
 from agents import Agent, OpenAIResponsesModel, RunConfig, Runner, function_tool
 from openai import AsyncOpenAI
 
-from examples.seams.openai import openai_requests
+from examples.seams.openai import OPENAI_ORIGINS, openai_requests
 from motif.agent.bridge.rules import require_fields
 
 GPT = MediatedHttp(
-    "support-llm", inspect=openai_requests(server_tools={"mcp": require_fields("allowed_tools")})
+    "support-llm",
+    origins=OPENAI_ORIGINS,
+    inspect=openai_requests(server_tools={"mcp": require_fields("allowed_tools")}),
 )
 
 
@@ -470,11 +475,13 @@ async def weather_agent(ctx: Context, question: str) -> ReleaseResult:
 from google import genai
 from google.genai import types
 
-from examples.seams.gemini import gemini_requests
+from examples.seams.gemini import GEMINI_ORIGINS, gemini_requests
 from motif.agent.bridge.rules import allowed
 
 GEMINI = MediatedHttp(
-    "support-llm", inspect=gemini_requests(server_tools={"google_search": allowed()})
+    "support-llm",
+    origins=GEMINI_ORIGINS,
+    inspect=gemini_requests(server_tools={"google_search": allowed()}),
 )
 
 
@@ -498,28 +505,34 @@ async def weather_agent(ctx: Context, question: str) -> ReleaseResult:
 - **Azure OpenAI·vLLM 검사기:** `AsyncAzureOpenAI`와 `AsyncOpenAI(base_url=<vLLM 서버>)`도 OpenAI와 같은 방식으로 `http_client=MediatedHttp(...).client(ctx)`를 넘긴다. 두 검사기는 `openai.py`의 본문 키 표와 서버 도구 판별(`server_tools_of`)을 가져다 쓴다.
 
 ```python
-AZURE = MediatedHttp("llm", inspect=azure_requests(deployments=frozenset({"gpt-prod"})))
+AZURE = MediatedHttp(
+    "llm",
+    origins=["https://my-resource.openai.azure.com"],
+    inspect=azure_requests(deployments=frozenset({"gpt-prod"})),
+)
 client = AsyncAzureOpenAI(
     azure_endpoint=..., api_version=..., api_key=..., http_client=AZURE.client(ctx)
 )
 
-VLLM = MediatedHttp("llm", inspect=vllm_requests(models=frozenset({"Qwen/Qwen3-8B"})))
+VLLM = MediatedHttp(
+    "llm", origins=["http://vllm:8000"], inspect=vllm_requests(models=frozenset({"Qwen/Qwen3-8B"}))
+)
 client = AsyncOpenAI(base_url="http://vllm:8000/v1", api_key="EMPTY", http_client=VLLM.client(ctx))
 ```
 
   - `azure_requests(server_tools=, deployments=, fields=)`는 `/openai/deployments/<배포>/chat/completions`, `/openai/responses`와 `/openai/v1/` 변형만 허용한다. 임베딩·completions·파일·어시스턴트 등은 경로에서 거부한다. `deployments`를 주면 배포 이름(chat은 경로, responses는 본문 `model`)이 목록에 있어야 한다. 호스티드 도구는 `server_tools`로, `previous_response_id`·`conversation`·`background`·`prompt`·`data_sources` 같은 서버 상태·검색 필드는 `fields`로 선언해야 통과한다.
   - `vllm_requests(server_tools=, models=, prefix=, fields=)`는 `/v1/chat/completions`·`/v1/completions`·`/v1/responses`만 허용한다. `tokenize`, 임베딩, `/v1/load_lora_adapter`, `/v1/unload_lora_adapter`, `/reset_prefix_cache` 같은 관리 엔드포인트는 경로에서 거부한다. `top_k`·`min_p`·`repetition_penalty`·`min_tokens`·`stop_token_ids`·`guided_json`·`guided_choice` 같은 일반 생성 설정은 기본 허용하고, 비용을 키우는 필드(`n`, `best_of`, `use_beam_search`), 프롬프트·템플릿을 바꾸는 필드(`chat_template`, `chat_template_kwargs`, `add_generation_prompt`, `continue_final_message`, `echo`), 문법·정규식 필드(`guided_regex`, `guided_grammar`, `guided_decoding_backend`, `structured_outputs`), 서버 상태 필드(`priority`, `cache_salt`, `request_id`, `kv_transfer_params`, `logits_processors`, `vllm_xargs`)는 `fields`로 선언해야 한다. vLLM은 LoRA 어댑터를 모델 이름으로 고르므로 `models`가 어댑터 선택 통제를 겸한다. 게이트웨이 접두사가 있으면 `prefix`로 준다.
   - `azure_requests`는 쿼리 파라미터 `api-version`만 허용한다(Azure SDK가 항상 붙인다). 이름만 검사하고 값(API 버전)은 검사하지 않는다.
-  - **한계:** 호스트는 중재 페이로드에 없어 검사하지 못한다. vLLM 필드 분류는 OpenAI 호환 서버 API에 대한 가정이며 실제 서버로는 검증하지 않았다. 목록에 없는 필드는 기본 거부다. `motif.agent.ext.providers.openai.openai_completion`도 두 클라이언트와 코드 변경 없이 동작하지만 `options`는 단순 호출 설정만 받으므로 `top_k` 같은 vLLM 전용 옵션은 클라이언트를 직접 불러야 한다.
+  - **한계:** 검사기는 호스트를 보지 않는다. 보낼 호스트는 이음새의 `origins`로 제한한다. vLLM 필드 분류는 OpenAI 호환 서버 API에 대한 가정이며 실제 서버로는 검증하지 않았다. 목록에 없는 필드는 기본 거부다. `motif.agent.ext.providers.openai.openai_completion`도 두 클라이언트와 코드 변경 없이 동작하지만 `options`는 단순 호출 설정만 받으므로 `top_k` 같은 vLLM 전용 옵션은 클라이언트를 직접 불러야 한다.
 - **Bedrock:** 두 SDK 경로를 같은 통제 아래 둔다.
-  - **Anthropic SDK 경로(`examples/seams/bedrock.py`):** `AsyncAnthropicBedrock`에 `MediatedHttp.client(ctx)`를 `http_client`로 넘긴다. `bedrock_requests(models=, server_tools=, betas=, fields=)`는 `/model/<id>/invoke`와 `/invoke-with-response-stream`의 POST만 허용하고, 본문 `anthropic_beta`와 헤더 베타를 함께 선언과 대조한다. 본문에 `model`·`stream`이 있으면 거부한다. 서버 도구·본문 필드 규칙은 `anthropic_requests`를 그대로 재사용한다(Anthropic 규칙 위반은 `examples/seams/anthropic.py: ...`로 나온다). SigV4 서명은 SDK가 붙인 그대로 업스트림에 가고 중재 페이로드와 감사에는 실리지 않는다.
-  - **boto3 경로(훅은 프레임워크의 `bridge/bedrock_boto.py`, 검사기는 `examples/seams/bedrock_converse.py`):** boto3는 동기이고 `httpx2`를 쓰지 않아 `http_client`를 넘길 수 없다. `MediatedBoto(resource, send=, inspect=)`가 botocore의 `before-send.bedrock-runtime` 훅을 설치하고(`seam.install(boto3.client("bedrock-runtime"), ctx)`), 워커 스레드(`asyncio.to_thread(client.converse, ...)`)에서 호출하면 훅이 이벤트 루프의 `ctx.invoke(MODEL_CALL, resource, "http")`로 중재한다. 서명된 실제 전송은 어댑터가 `URLLib3Session`(주입 가능한 `send`)으로 한다. 페이로드에는 메서드·호스트·경로·본문과 `x-amzn-bedrock-*` 헤더 이름만 실리고 자격 증명과 서명은 실리지 않는다. 이벤트 루프 스레드에서 동기로 부르면 교착하므로 `bridge/bedrock_boto.py: thread: ...`로 거부한다.
+  - **Anthropic SDK 경로(`examples/seams/bedrock.py`):** `AsyncAnthropicBedrock`에 `MediatedHttp(..., origins=bedrock_origins(region)).client(ctx)`를 `http_client`로 넘긴다. `bedrock_requests(models=, server_tools=, betas=, fields=)`는 `/model/<id>/invoke`와 `/invoke-with-response-stream`의 POST만 허용하고, 본문 `anthropic_beta`와 헤더 베타를 함께 선언과 대조한다. 본문에 `model`·`stream`이 있으면 거부한다. 서버 도구·본문 필드 규칙은 `anthropic_requests`를 그대로 재사용한다(Anthropic 규칙 위반은 `examples/seams/anthropic.py: ...`로 나온다). SigV4 서명은 SDK가 붙인 그대로 업스트림에 가고 중재 페이로드와 감사에는 실리지 않는다.
+  - **boto3 경로(훅은 프레임워크의 `bridge/bedrock_boto.py`, 검사기는 `examples/seams/bedrock_converse.py`):** boto3는 동기이고 `httpx2`를 쓰지 않아 `http_client`를 넘길 수 없다. `MediatedBoto(resource, send=, inspect=)`가 botocore의 `before-send.bedrock-runtime` 훅을 설치하고(`seam.install(boto3.client("bedrock-runtime"), ctx)`), 워커 스레드(`asyncio.to_thread(client.converse, ...)`)에서 호출하면 훅이 이벤트 루프의 `ctx.invoke(MODEL_CALL, resource, "http")`로 중재한다. 서명된 실제 전송은 어댑터가 boto 클라이언트 자신의 HTTP 세션(`send`를 주면 그것)으로 한다. 페이로드에는 메서드·호스트·경로·본문·쿼리, 빈 `betas` 목록과 `x-amzn-bedrock-*` 헤더 이름만 실리고 자격 증명과 서명은 실리지 않는다. 이벤트 루프 스레드에서 동기로 부르면 교착하므로 `bridge/bedrock_boto.py: thread: ...`로 거부한다.
   - `converse_requests(models=, fields=, system_tools=, headers=, invoke=)`(`examples/seams/bedrock_converse.py`, 거부는 `examples/seams/bedrock_converse.py: <대상>: ...`)는 `bedrock-runtime` 호스트의 `/model/<id>/converse`·`converse-stream`만 허용하고 쿼리 파라미터는 모두 거부한다(`MediatedBoto`의 중재 payload에도 `query`가 있다). 기본 허용 본문 키는 `messages`·`system`·`inferenceConfig`·`toolConfig`이고 `guardrailConfig`·`additionalModelRequestFields`·`performanceConfig`·`promptVariables`·`requestMetadata`·`serviceTier`·`outputConfig`·`projectIdentifier`는 `fields`로 선언해야 한다. `toolConfig`의 클라이언트 도구(`toolSpec`, `cachePoint`)는 기본 허용이고 `systemTool`은 `system_tools={"이름": 조건}`을 선언해야 한다. InvokeModel은 `invoke=bedrock_requests(...)`처럼 검사기를 줬을 때만 통과하고, Agents·RetrieveAndGenerate·지식 베이스는 호스트와 경로 모두에서 거부된다. 재시도는 시도마다 서명된 새 요청이 만들어져 한 번씩 중재된다.
-  - **한계:** 스트리밍 응답은 다 받은 뒤 재생한다. boto3의 기본 전송 세션은 클라이언트별 `Config`(타임아웃·프록시)를 따르지 않으므로 필요하면 `send=URLLib3Session(...).send`를 준다. Converse 콘텐츠 블록의 `s3Location`은 검사하지 않는다. Anthropic SDK 경로에서 `extra_headers`로 보내는 `x-amzn-bedrock-*` 헤더는 중재 페이로드에 없어 검사하지 못한다. 실제 AWS로는 검증하지 않았다.
+  - **한계:** 스트리밍 응답은 다 받은 뒤 재생한다. 기본 전송은 클라이언트 자신의 HTTP 세션이라 클라이언트별 `Config`(타임아웃·프록시)를 따른다. Converse 콘텐츠 블록의 `s3Location`은 검사하지 않는다. Anthropic SDK 경로에서 `extra_headers`로 보내는 `x-amzn-bedrock-*` 헤더는 중재 페이로드에 없어 검사하지 못한다. 실제 AWS로는 검증하지 않았다.
 - **Ollama:** 공식 SDK(`ollama.AsyncClient`)는 `httpx2`가 아니라 `httpx`를 쓰므로 `bridge/transport_httpx.py`의 `httpx_transport`가 `httpx` 요청을 `MediatedHttp`로 넘기는 다리가 된다. 중재 로직은 `MediatedHttp` 한 곳에만 있다. `httpx` 요청의 `extensions`(SDK가 정한 요청별 timeout)는 `httpx2` 요청으로 그대로 넘기고, `extensions`에 timeout이 없는 요청만 `DEFAULT_TIMEOUT_SECONDS`(600초)를 쓴다. httpx 클라이언트가 만든 요청에는 늘 그 클라이언트의 timeout이 실리므로(`timeout=None`이면 제한 없음) SDK 쪽 timeout이 그대로 적용된다. `httpx`가 없으면 `bridge/transport_httpx.py: httpx: package is not installed; ...`, `httpx2`가 없으면 먼저 가져오는 `transport.py`의 `bridge/transport.py: httpx2: package is not installed; ...` 안내와 함께 `ImportError`다.
 
 ```python
-OLLAMA = MediatedHttp("local-llm", inspect=ollama_requests())
+OLLAMA = MediatedHttp("local-llm", origins=OLLAMA_ORIGINS, inspect=ollama_requests())
 client = AsyncClient(host="http://localhost:11434", transport=httpx_transport(OLLAMA, ctx))
 reply = await client.chat(
     model="llama3.2", messages=messages, tools=[mediated_function(ctx, weather)]
@@ -529,9 +542,9 @@ reply = await client.chat(
   - `ollama_requests(server_tools=, paths=, fields=, settings=)`는 기본으로 `/api/chat`과 `/api/generate`만 허용한다. 임베딩(`/api/embed`)은 `paths`로 선언해야 열리고, `pull`·`push`·`create`·`delete`·`copy`·`show`·`blobs`·`ps`·`tags` 같은 모델 관리·서버 상태 엔드포인트는 거부한다. `format`·`keep_alive`·`think`·`images`·클라이언트 함수 도구는 기본 허용이다. `options`는 `temperature`·`top_p`·`top_k`·`seed`·`num_predict`·`num_ctx`·`stop` 같은 일반 생성 설정만 허용하고 `num_gpu`처럼 서버 자원에 영향을 주는 설정은 `settings`로, 그 밖의 본문 키(`raw`·`template` 등)는 `fields`로 선언해야 한다.
   - `ollama` SDK의 `timeout` 인자는 httpx 요청의 `extensions`로 실려 이 다리를 지나 그대로 적용되므로 SDK 쪽에서 준다. `httpx_transport(..., timeout=...)`로 준 클라이언트 timeout은 요청의 `extensions`에 덮인다. 응답은 본문이 모인 뒤 돌려주므로 `stream=True`도 한 번에 파싱된다.
   - 이미 OpenAI 코드를 쓰고 있다면 `AsyncOpenAI(base_url="http://localhost:11434/v1", http_client=...)`와 `openai_requests()`로도 같은 통제를 받는다. 다만 `options` 같은 Ollama 고유 키는 통제하지 못하므로 고유 기능을 쓰려면 네이티브 경로를 권한다.
-- **규칙 엔진과 기록 모드(`motif.agent.bridge.ruleset`: 규칙 모델과 검사, `ruleset_json`: JSON 직렬화, `ruleset_recorder`: 기록기):** 제품을 모르는 요청 검사 장치다. 제품별 허용 목록 코드를 두는 대신, 모델 호출 이음새가 보낼 수 있는 요청을 JSON 데이터(`Ruleset`)로 선언하고 `ruleset_inspector(ruleset)`을 `MediatedHttp(resource, inspect=...)`에 넘긴다.
+- **규칙 엔진과 기록 모드(`motif.agent.bridge.ruleset`: 규칙 모델과 검사, `ruleset_json`: JSON 직렬화, `ruleset_recorder`: 기록기):** 제품을 모르는 요청 검사 장치다. 제품별 허용 목록 코드를 두는 대신, 모델 호출 이음새가 보낼 수 있는 요청을 JSON 데이터(`Ruleset`)로 선언하고 `ruleset_inspector(ruleset)`을 `MediatedHttp(resource, origins=..., inspect=...)`에 넘긴다.
   - **선언 대상:** 허용 (method, path)(리터럴 또는 `fullmatch` 정규식), 항목별 최상위 본문 키, 이름 있는 객체 값(예: `options`, `generationConfig`)의 2단계 키, `anthropic-beta` 형 헤더 값(`described["betas"]`), 쿼리 파라미터 이름(`query_keys`, `described["query"]`의 이름과 대조), 도구 선언(`tools` 등 설정 가능한 키 아래의 항목이 클라이언트 도구 종류인지, 종류 필드와 접미사 제거 정규식으로 읽은 서버 도구 종류와 그 필수 필드인지). 본문 없는 요청은 `bodyless`로 따로 선언한다. 선언되지 않은 것은 모두 `RequestRefused`(`bridge/ruleset.py: ...`)로 거부한다. 같은 method·경로에 여러 항목이 맞으면 하나라도 통과하면 허용한다.
-  - **JSON:** `ruleset_to_json(ruleset)`/`ruleset_from_json(text)`(`motif.agent.bridge.ruleset_json`)은 정렬이 안정적이고 `"version": 1`이며, 알 수 없는 키·잘못된 형식·잘못된 정규식·중복 항목을 `ValueError`로 거부한다(형식·키 오류는 `bridge/ruleset_json.py: <경로>: 이유`, 정규식·중복 항목 오류는 `bridge/ruleset.py: <경로>: 이유`). `old.diff(new)`는 추가·삭제된 경로, 키, beta, 도구 종류를 정렬된 문자열로 돌려주므로 SDK를 올린 뒤 무엇이 바뀌었는지 사람이 검토할 수 있다.
+  - **JSON:** `ruleset_to_json(ruleset)`/`ruleset_from_json(text)`(`motif.agent.bridge.ruleset_json`)은 정렬이 안정적이고 `"version": 1`(정수)이며, 알 수 없는 키·중복된 JSON 키·`/`로 시작하지 않는 리터럴 경로·잘못된 형식·잘못된 정규식·중복 항목을 `ValueError`로 거부한다(형식·키 오류는 `bridge/ruleset_json.py: <경로>: 이유`, 정규식·중복 항목 오류는 `bridge/ruleset.py: <경로>: 이유`). `old.diff(new)`는 추가·삭제된 경로, 키, beta, 도구 종류를 정렬된 문자열로 돌려주므로 SDK를 올린 뒤 무엇이 바뀌었는지 사람이 검토할 수 있다.
   - **기록 모드:** `ruleset_recorder.RuleRecorder(allows_everything=True)`는 모든 요청을 허용하면서 구조 지문(method, 경로, 본문 키, 객체의 2단계 키, beta 값, 쿼리 파라미터 이름, 도구 종류와 선언에 있는 필드 이름)만 기록한다. 본문의 문자열·숫자 값(프롬프트, 메시지, 키, 인자)은 읽지도 보관하지도 않으며 256자를 넘는 이름은 거부한다. **모든 요청을 허용하는 개발 도구**이므로 `allows_everything=True`를 명시해야 하고 운영에 쓰면 안 된다. 서로 다른 사실이 `max_entries`(기본 1000)를 넘으면 조용히 멈추지 않고 `RequestRefused`로 중단한다.
   - **내보내기:** `export(generalize=...)`는 경로를 리터럴로 내보내며, 호출자가 준 정규식(경로 전체) 또는 `SegmentRule(find, replace_with)`(세그먼트 치환, 예: 모델 id 구간을 `[^/]+`로)으로 일반화한다. 내보낸 규칙은 사람이 검토·수정(서버 도구 필수 필드 추가 등)한 뒤 파일로 보관해 `ruleset_from_json`으로 불러 쓴다.
   - **한계:** 서버 도구의 필수 필드는 기록기가 알 수 없어 비어 있게 내보낸다. 객체의 키가 사용자 데이터인 경우(예: `logit_bias`)는 기록 시 상한에 걸린다. 이름 있는 객체(`nested_keys`)만 2단계 검사하고, 헤더 중 검사되는 것은 `described["betas"]`뿐이다. 쿼리는 이름만 검사하고 값은 검사하지 않는다. 도구 키는 항목당 하나(`tools`)라서 별도 키(예: Anthropic `mcp_servers`)의 항목 검사는 표현하지 못한다.
@@ -556,13 +569,13 @@ Claude Agent SDK(`claude_agent_sdk`)는 번들된 `claude` CLI를 하위 프로�
 
 - **자격 증명:** CLI에는 실제 API 키를 주지 않는다. 프록시마다 새로 만든 무작위 토큰만 `ANTHROPIC_API_KEY`로 준다. `x-api-key`가 이 토큰과 정확히 같지 않은 요청은 본문을 읽기 전에 401(`authentication_error`)로 거절한다. 상류로 보낼 때 토큰과 `authorization` 헤더를 지우고 설정의 실제 키를 `x-api-key`로 넣으며, `accept-encoding`은 `identity`로 고정한다. 부모 환경에 OAuth 토큰 같은 다른 Claude 자격 증명이 있으면 CLI가 그것을 보내고 프록시가 거절하므로, 자격 증명이 없는 환경에서 CLI를 띄운다.
 - **거부와 오류:** 검사기나 커널이 거부하면 상류로 보내지 않고 403 `permission_error`(`bridge/proxy.py: request: refused by mediation: <사유>`)로 답한다. 감사에는 `operation.failed`(`RequestRefused`)나 `operation.denied`(`node_scope` 등)가 남는다. CLI 쪽에서는 `ResultError`로 보인다. 상류 연결 실패는 502다.
-- **연결 상한과 읽기 시간 제한:** 동시 연결은 `max_connections`(기본 `DEFAULT_MAX_CONNECTIONS`=64)개까지이며, 넘는 연결은 헤드를 읽기 전에 503(`bridge/proxy.py: connection: ...`)으로 거절하고 닫는다. 요청 헤드와 본문 읽기는 각각 `read_timeout`(기본 `DEFAULT_READ_TIMEOUT`=30초, `asyncio.timeout`)을 넘기면 408로 거절하므로 헤드를 보내지 않고 버티는 loopback 연결도 슬롯을 계속 쥘 수 없다. `max_connections`가 1 미만이거나 `read_timeout`이 0 이하이면 `ValueError`(`bridge/proxy.py: max_connections: ...`·`read_timeout: ...`)다. 연결 집합 `_connections`는 상한 분류표에서 CAPPED다.
-- **HTTP 범위:** HTTP/1.1, `/`로 시작하는 origin-form 대상(예: `/v1/messages`), `Content-Length` 또는 chunked 본문, keep-alive만 받는다. HTTP/1.0, 절대 URL 대상, `Transfer-Encoding`과 `Content-Length` 동시 사용(요청 밀반입 방지), chunked가 아닌 전송 코딩, 압축된 요청 본문, `Expect`, 64KiB를 넘는 헤더, 32MiB를 넘는 본문은 4xx/5xx로 거절한다. `upstream`은 경로·쿼리가 없는 http(s) 절대 URL이어야 하며 어기면 `ValueError`다.
+- **연결 상한과 읽기 시간 제한:** 동시 연결은 `max_connections`(기본 `DEFAULT_MAX_CONNECTIONS`=64)개까지이며, 넘는 연결은 헤드를 읽기 전에 503(`bridge/proxy.py: connection: ...`)으로 거절하고 닫는다. 요청 헤드와 본문 읽기는 각각 `read_timeout`(기본 `DEFAULT_READ_TIMEOUT`=30초, `asyncio.timeout`)을 넘기면 408로 거절하므로 헤드를 보내지 않고 버티는 loopback 연결도 슬롯을 계속 쥘 수 없다. 다음 요청의 첫 바이트를 그 시간 안에 받지 못한 keep-alive 연결은 408 없이 조용히 닫는다. `max_connections`가 1 미만이거나 `read_timeout`이 0 이하이면 `ValueError`(`bridge/proxy.py: max_connections: ...`·`read_timeout: ...`)다. 연결 집합 `_connections`는 상한 분류표에서 CAPPED다.
+- **HTTP 범위:** HTTP/1.1, `/`로 시작하는 origin-form 대상(예: `/v1/messages`), `Content-Length` 또는 chunked 본문, keep-alive만 받는다. HTTP/1.0, 절대 URL 대상, `Transfer-Encoding`과 `Content-Length` 동시 사용(요청 밀반입 방지), chunked가 아닌 전송 코딩, 압축된 요청 본문, `Expect`, 64KiB를 넘는 헤더, 32MiB를 넘는 본문은 4xx/5xx로 거절한다. `upstream`은 경로·쿼리가 없는 http(s) 절대 URL이고 이음새의 `origins`에 있어야 하며, 어기면 시작할 때 `ValueError`(`bridge/proxy.py: upstream: ...`)다.
 - **검사기:** CLI가 보내는 베타 헤더와 본문 필드(`context_management` 등)는 CLI 버전마다 달라질 수 있으므로 `anthropic_requests(betas=..., fields=...)`에 명시해야 한다. 버전이 바뀌면 e2e 시험이 사유와 함께 실패한다.
 
 #### 외부 MCP 서버의 도구(`motif.agent.ext.mcp`)
 
-우리 에이전트가 외부 MCP 서버의 도구를 부를 때는 그 도구를 `@register` 도구 경로로 등록해, 다른 도구와 같은 통제(권한·노드 호출 범위·효과 저널·감사·콜트리)를 거치게 한다. 모듈은 MCP SDK를 가져오지 않고 세션의 모양(`list_tools(*, cursor)`, `call_tool(name, arguments)`, 선택 `listen(tools_list_changed=True)`, 결과의 `tools`·`next_cursor`·`is_error`·`content`·`structured_content`)만 쓰며, 입력 검증에 `jsonschema`를 쓴다(`pip install 'motif-agent[mcp]'`: `mcp>=2.3,<3`, `jsonschema>=4.20`).
+우리 에이전트가 외부 MCP 서버의 도구를 부를 때는 그 도구를 `@register` 도구 경로로 등록해, 다른 도구와 같은 통제(권한·노드 호출 범위·효과 저널·감사·콜트리)를 거치게 한다. 모듈은 MCP SDK를 가져오지 않고 세션의 모양(`list_tools(*, cursor, cache_mode)`, `call_tool(name, arguments)`, 선택 `listen(tools_list_changed=True)`, 결과의 `tools`·`next_cursor`·`is_error`·`content`·`structured_content`)만 쓰며, 입력 검증에 `jsonschema`를 쓴다(`pip install 'motif-agent[mcp]'`: `mcp>=2.3,<3`, `jsonschema>=4.20`).
 
 ```python
 from mcp.client.client import Client
@@ -582,15 +595,15 @@ async with McpConnection(lambda: Client("http://crm.internal/mcp")) as crm:
         found = await registered["search_customers"](ctx, "req-1:search", query="kim")
 ```
 
-- **등록:** `await mcp_toolset(session, resource, allow, *, max_result_bytes=1MiB)`는 `list_tools()`를 모든 페이지(최대 50쪽) 읽고 `allow`(도구 이름 → 입력 검사 함수 또는 `None`)에 있는 도구만 이름순 `McpTool(resource, action, description, input_schema, call)`로 만든 `McpToolset`을 돌려준다(`mcp_tools(...)`는 그 `tools`만 돌려준다). 서버가 내놓지 않은 이름이 `allow`에 있으면 `ext/mcp.py: allow: [...] are not offered by <resource>`로 거부한다. 경로는 `(TOOL_CALL, resource, 도구 이름)`, 권한은 `McpTool.permission`이며 `resource`는 `[A-Za-z][A-Za-z0-9_-]`, 도구 이름은 `[A-Za-z][A-Za-z0-9_.-]{0,63}`이어야 한다.
+- **등록:** `await mcp_toolset(session, resource, allow, *, max_result_bytes=1MiB)`는 `list_tools()`를 목록 캐시를 거치지 않고(`cache_mode="refresh"`, `refresh()`도 같다) 모든 페이지(최대 50쪽) 읽고 `allow`(도구 이름 → 입력 검사 함수 또는 `None`)에 있는 도구만 이름순 `McpTool(resource, action, description, input_schema, call)`로 만든 `McpToolset`을 돌려준다(`mcp_tools(...)`는 그 `tools`만 돌려준다). 서버가 내놓지 않은 이름이 `allow`에 있으면 `ext/mcp.py: allow: [...] are not offered by <resource>`로 거부한다. 경로는 `(TOOL_CALL, resource, 도구 이름)`, 권한은 `McpTool.permission`이며 `resource`는 `[A-Za-z][A-Za-z0-9_-]`, 도구 이름은 `[A-Za-z][A-Za-z0-9_.-]{0,63}`이어야 한다.
 - **인자와 검증:** `call`의 시그니처는 입력 스키마에서 만든 키워드 전용 인자다(`required`는 필수, 나머지는 기본값 `None`이고 `None`이면 보내지 않아 서버 기본값이 적용된다). 스키마가 객체가 아니거나 JSON Schema(Draft 2020-12)로 올바르지 않거나 인자 이름이 Python 식별자가 아니면 등록할 때 거부한다. 호출 전에 스키마 전체(중첩 객체, `enum`, `minLength`, `additionalProperties` 등)로 검증하고 입력 검사 함수를 돌린다. 거부하면 서버를 부르지 않고 `DefinitelyNotExecuted`로 효과가 `failed`가 되며, 메시지에는 값 없이 위치(`$.filters.region`)와 규칙 이름만 쓴다.
 - **결과:** 서버가 `is_error`를 돌려주거나 결과가 `max_result_bytes`를 넘으면 `McpToolFailed`이고, 서버에서 이미 실행됐을 수 있으므로 효과는 `unknown`이다. 결과는 `{"content": [...], "structured": ...}`이다. `OtelBridge(record_calls=True)`면 보낸 인자와 받은 결과가 그 도구 호출 span에 남는다.
 - **도구 변경 따라가기:** 경로는 런타임을 만들 때 정해지므로 서버가 도구를 바꿔도 새 도구를 저절로 등록하지 않는다. 대신 `await toolset.refresh()`가 목록을 다시 읽어, 등록한 도구가 사라졌거나 입력 스키마가 바뀌었으면 그 도구를 막는다(`toolset.stale`). 막힌 도구는 호출하면 보내지 않고 `failed`(`... the tool changed on the server; restart to register it`)이고, 스키마가 원래대로 돌아오면 다시 열린다. 새 도구나 바뀐 스키마로 쓰려면 다시 시작해 등록한다. `follow_tool_changes(toolset, session, *, poll_seconds=60)`는 세션이 `listen`을 지원하면 도구 변경 알림을 받을 때마다, 그리고 알림과 별개로 `poll_seconds`마다 `refresh()`를 부른다(알리지 않는 서버를 위한 안전망). 새로 읽기 실패는 경고만 남긴다.
-- **연결(`McpConnection(open_session, *, connect_timeout_seconds=10, reconnect_delay_seconds=1)`):** `open_session`(예: `lambda: Client(url)`)이 돌려주는 비동기 컨텍스트를 전용 작업 하나가 열고 닫는다. MCP 클라이언트는 연 작업과 같은 작업에서 닫아야 하므로, 앱이 어느 작업에서 들어가고 나와도 된다. `McpConnection`은 그 자체로 세션 모양을 가지므로 `mcp_toolset`·`follow_tool_changes`에 그대로 넘긴다. 호출이 예외로 끝나면 그 세션을 버리고 곧바로 새로 연다. 실패한 호출은 다시 보내지 않는다(이미 실행됐을 수 있어 `unknown`). 열기에 실패하면 `reconnect_delay_seconds` 간격으로 다시 시도한다. 연결되지 않은 동안의 호출은 `connect_timeout_seconds`까지 기다린 뒤 보내지 않고 `DefinitelyNotExecuted`(`... is not connected; nothing was sent`, 효과 `failed`)다. 처음 들어갈 때 그 시간 안에 열리지 않으면 `ConnectionError`다. 세션 하나를 여러 호출이 함께 쓴다.
+- **연결(`McpConnection(open_session, *, connect_timeout_seconds=10, reconnect_delay_seconds=1)`):** `open_session`(예: `lambda: Client(url)`)이 돌려주는 비동기 컨텍스트를 전용 작업 하나가 열고 닫는다. MCP 클라이언트는 연 작업과 같은 작업에서 닫아야 하므로, 앱이 어느 작업에서 들어가고 나와도 된다. `McpConnection`은 그 자체로 세션 모양을 가지므로 `mcp_toolset`·`follow_tool_changes`에 그대로 넘긴다. 호출이 연결 오류로 끝나면 그 세션을 버리고 곧바로 새로 연다. 도구 수준의 MCP 오류(`MCPError`, 세션 소실 코드 -32000·-32001 제외)는 연결을 유지한다. 실패한 호출은 다시 보내지 않는다(이미 실행됐을 수 있어 `unknown`). 열기에 실패하면 `reconnect_delay_seconds` 간격으로 다시 시도한다. 연결되지 않은 동안의 호출은 `connect_timeout_seconds`까지 기다린 뒤 보내지 않고 `DefinitelyNotExecuted`(`... is not connected; nothing was sent`, 효과 `failed`)다. 처음 들어갈 때 그 시간 안에 열리지 않으면 `ConnectionError`다. 세션 하나를 여러 호출이 함께 쓴다.
 
 #### 도구 단계 `claude_tools`·`tool_gate`·`ExternalTools`
 
-- **`claude_tools(ctx, [weather], SdkMcpTool)`:** `@register` 도구를 SDK의 프로세스 내 MCP 도구로 바꾼다. 처리기는 `mediated_function`을 거쳐 `ctx.call`을 지나고, 입력 스키마는 원래 함수 시그니처에서 만들며(기본값이 있는 인자는 선택) 설명은 docstring이다. CLI가 보는 이름은 `mcp__<서버>__<함수 이름>`이며 `mcp_names(서버, 도구들)`로 얻는다. `claude_tools`는 컨텍스트마다 한 번만 부른다(효과 ID 카운터가 함수 인스턴스별이다).
+- **`claude_tools(ctx, [weather], SdkMcpTool)`:** `@register` 도구를 SDK의 프로세스 내 MCP 도구로 바꾼다. 처리기는 `mediated_function`을 거쳐 `ctx.call`을 지나고, 입력 스키마는 원래 함수 시그니처에서 만들며(기본값이 있는 인자는 선택) 설명은 docstring이다. CLI가 보는 이름은 `mcp__<서버>__<함수 이름>`이며 `mcp_names(서버, 도구들)`로 얻는다. 효과 ID 카운터는 컨텍스트·도구마다 하나라 `claude_tools`를 여러 번 불러도 ID가 겹치지 않는다.
 - **`ExternalTools(resource, {도구 이름: 입력 검사})`와 `tool_gate(ctx, builtins, mediated=...)`:** 허용할 내장 도구마다 `(INVOKE, resource, 도구 이름)` 경로를 만들고, 등록된 경로가 곧 허용 목록이다. 게이트는 PreToolUse 훅으로 꽂아 도구 호출마다 `ctx.invoke`로 커널 인가를 받으므로 노드 `calls`·정책·감사가 적용되고 도구별 입력 검사도 그 안에서 돈다. 등록되지 않은 도구, 범위 밖 도구, 다른 MCP 서버의 도구는 거부한다. `mediated`에 넣은 우리 MCP 도구는 `ctx.call`이 통제하므로 통과시킨다.
 - **예외도 거부로 답한다:** 번들 CLI에서 PreToolUse 훅이 예외를 내면 CLI가 실패를 무시하고 도구를 그대로 실행하는 것을 확인했다(`bypassPermissions` 모드에서 Bash가 실행됨). 그래서 게이트는 인가 중 나는 모든 `Exception`을 던지지 않고 deny로 돌려준다.
 - **입력 검사:** `paths_inside(root, "file_path")`는 경로를 정규화하고 심볼릭 링크를 해석한 뒤 root 밖, 상대 경로, 필드 누락을 거부한다(그래서 `path`가 선택 인자인 Glob·Grep은 모델이 `path`를 꼭 넘겨야 한다). `matching("command", 정규식)`은 전체 일치를 요구한다. 단순 허용은 `allowed()`다.
@@ -598,6 +611,7 @@ async with McpConnection(lambda: Client("http://crm.internal/mcp")) as crm:
 ```python
 SEAM = MediatedHttp(
     "claude-agent",
+    origins=ANTHROPIC_ORIGINS,
     inspect=anthropic_requests(betas=CLI_BETAS, fields=frozenset({"context_management"})),
 )
 BUILTINS = ExternalTools("claude-code", {"Read": paths_inside(WORK, "file_path")})
@@ -721,7 +735,7 @@ Receipt 개별 폐기(`RevocationView`)와 근거 최신성(`EvidenceView`)은 `
 | 커널 | 기본 거부, Permit 단일 사용·바인딩(어댑터 세대, 정책 epoch, 정책 라벨), 실행 시점 가드, 정책 교체 후 신규 디스패치 차단 |
 | 정책 번들·권한 | 서명된 정책만 적용, 롤백·완화 거부, 만료·폐기 시 신규 실행 차단 |
 | 승인 장부 | 승인 1회 소비, 요청자·테넌트·요청 내용 결속, 재시작 후 소비 유지 |
-| Receipt 검증·송출 게이트 | 위조·만료 Receipt 거부, 봉인 집합의 출처, 위조 Receipt가 끼면 BLOCK. 같은 실행·같은 값에서 시간 경과만으로 송출 제한이 풀리지 않는다: FAIL·UNKNOWN의 차단 효과는 서명·정책 버전·검증기 자격·폐기로만 판정하고(`ReceiptAuthority.standing_of`) 만료와 증거 최신성은 보지 않는다. 판정·검증 방식·독립성 필드의 타입이 다른 Receipt는 서명 바이트가 같아도 위조로 본다. 봉인 집합은 정책이 참조하지 않는 차원의 위조 구성원도 BLOCK한다(`forged_receipt:unreferenced_dimension`) |
+| Receipt 검증·송출 게이트 | 위조·만료 Receipt 거부, 봉인 집합의 출처, 위조 Receipt가 끼면 BLOCK. 같은 실행·같은 값에서 시간 경과만으로 송출 제한이 풀리지 않는다: FAIL·UNKNOWN의 차단 효과는 서명·정책 버전·검증기 자격·폐기로만 판정하고(`ReceiptAuthority.standing_of`) 만료와 증거 최신성은 보지 않는다. 같은 검증기의 더 새 Receipt만 앞선 UNKNOWN·만료 Receipt를 대체한다. 판정·검증 방식·독립성 필드의 타입이 다른 Receipt는 서명 바이트가 같아도 위조로 본다. 봉인 집합은 정책이 참조하지 않는 차원의 위조 구성원도 BLOCK한다(`forged_receipt:unreferenced_dimension`) |
 | 서명 검증기·키 링 | 모든 서명 검증. 검증기가 틀리면 번들·승인·Receipt·위임 증명이 위조 가능 |
 | 영속화 | 재시작 후 롤백 방지·폐기 유지·승인 재사용 방지. 앵커 키가 있으면 기록 출처 인증 |
 | SDK 구성 검증 | SECURE 요건 검증. 틀리면 필수 보호가 조용히 빠진다 |
@@ -746,7 +760,7 @@ Receipt 개별 폐기(`RevocationView`)와 근거 최신성(`EvidenceView`)은 `
 - 단일 호스트, 로컬 POSIX 파일시스템과 `flock`·`fsync`, 프로세스 간 시계 일치.
 - 서명 키의 보관·폐기는 호출자 책임이다. 앵커 파일(`FileHeadAnchor`)과 단조 카운터는 로그와 다른 신뢰 영역에 둔다.
 - 키 링은 현재 시각으로 검증한다. 현재 번들의 서명 키를 폐기하면 재시작이 거부되며 새 로그와 `minimum_version`으로 복구한다.
-- 앵커를 준 상태 로그는 앵커 파일이 없는데 기록이 둘 이상이면 열지 않는다(`no anchor exists`). 기록이 하나뿐인 경우는 첫 기록과 첫 앵커 쓰기 사이의 중단으로 보고 연다.
+- 앵커를 준 로그는 새로 만들 때 genesis 앵커(순번 0)를 먼저 쓴다. 그래서 앵커 파일이 없는데 기록이 있으면 상태 로그는 열지 않고(`no anchor exists`), 인증 앵커를 쓰는 로그는 앵커 없는 기록을 조용히 받아들이지 않는다. 첫 기록과 그 앵커 쓰기 사이의 중단은 genesis 앵커보다 앞선 기록으로 보고 연다.
 - 승인 요청은 `ApprovalLedger.request(requester, route, payload_digest, tenant_id=...)`로 만들며 테넌트는 요청 다이제스트와 승인 로그 기록에 들어간다. 다른 테넌트의 연산은 `approval_tenant_mismatch`로 거부된다.
 - 상태 로그(정책·승인·재생방지)는 항상 genesis 기록으로 시작하며 `state_mode`(BOOTSTRAP 또는 RESTORE)가 필수다. 앵커는 `load`/`record`를 구현하는 `HeadAnchor` 한 가지뿐이다. 정책·승인 상태 로그의 계약(`StateLog`)과 쓰기 실패 래칭·genesis 열기는 `core/genesis.py`의 `DurableStateLog`가 한 곳에서 맡고, `PolicyHolder`와 `ApprovalLedger`는 이를 합성해 쓴다. 쓰기가 한 번이라도 실패하면 이후 쓰기는 로그에 닿지 않고 거부된다. `ReplayGuard.admit`은 허용이면 `None`, 거부면 `AdmitRefusal` 사유를 반환하므로 동시 호출에서도 사유가 섞이지 않는다.
 - 모든 서명 바이트는 `motif.agent.core.signing.canonical_bytes`로, 모든 서명 검증은 `signature_holds`로 만든다. 검증 결과가 정확히 `True`일 때만 통과하고 예외는 무효로 처리한다.
@@ -863,7 +877,7 @@ src/motif/agent/
   bridge/    외부 SDK·프로세스 경계를 커널에 잇는 장치
   blocks/    표준 블록 (블록마다 디렉터리 하나)
   devtools/  매니페스트, CLI, 슬롯 진단
-tests/       퀵스타트와 패키지 구성 시험
+tests/       퀵스타트·패키지 구성 시험과 core·sdk·bridge·ext·blocks 회귀 시험
 ```
 
 `motif`는 motif-viewer와 함께 쓰는 네임스페이스 패키지라 `src/motif/__init__.py`를 두지 않는다. 앱 예제와 제품별 참고 코드는 [motif-agent/examples](https://github.com/motif-agent/examples)에, 구조 뷰어는 [motif-viewer](https://github.com/motif-agent/motif-viewer)에 있다.
@@ -988,7 +1002,7 @@ tests/       퀵스타트와 패키지 구성 시험
 
 - **인프로세스 격리 없음:** `Runtime` 객체에 접근하는 코드는 발급기의 서명자(Receipt·라벨)를 꺼내 유효한 증적과 비공개 해제를 만들 수 있다. 비대칭 서명은 검증 측이 서명 재료를 갖지 않게 할 뿐이다. 커널을 직접 조작하면(`runtime.kernel.replace_adapter` 등) SDK의 구성 검증과 승인 래핑을 거치지 않으며 SDK 보장 밖이다.
 - **효과 저널은 `TOOL_CALL`만 다룬다:** 외부 변경 효과를 `INVOKE`·`STATE_WRITE` 종류로 등록하면 `ctx.invoke`로 저널 없이 실행된다. `recovery`는 `TOOL_CALL` 경로에만 선언할 수 있고 다른 종류의 경로에 선언하면 `Runtime.local`이 `sdk/runtime.py: recovery: ...`로 거부하지만, `recovery` 없이 등록된 부수 효과는 프레임워크가 알아낼 수 없다.
-- **앵커:** 앵커가 없거나 키가 없으면 로그 통째 교체와 앵커보다 한 개 앞선 위조 기록을 막지 못한다. 항상 BOOTSTRAP으로 띄우는 배포는 보호되지 않는다. 앵커 파일을 지우고 상태 로그를 genesis 기록 하나만 남게 자르면 첫 기록 중단과 구별하지 못해 열린다. 단조 카운터(`MonotonicCounter`)를 함께 쓰면 거부된다.
+- **앵커:** 앵커가 없거나 키가 없으면 로그 통째 교체와 앵커보다 한 개 앞선 위조 기록을 막지 못한다. 항상 BOOTSTRAP으로 띄우는 배포는 보호되지 않는다. 앵커 파일을 지운 로그는 genesis 기록 하나만 남게 잘라도 열리지 않는다.
 - **폐기:** 기록에 실패한 폐기(`RevocationNotDurable`)는 이 프로세스에서만 유효하며, 상태 로그가 쓰기 불가이고 `minimum_version`이 없으면 재시작 후 다시 받아들여질 수 있다.
 - **남은 TOCTOU 창:** 어댑터 코루틴 생성과 첫 명령 사이, 가드 통과와 번들 하드 만료 사이에서는 폐기·만료 뒤에도 효과가 시작될 수 있다. 시작된 실행은 취소되지 않는다.
 - **Permit은 소지자 토큰이다:** executor 바인딩은 실수로 넘어간 Permit만 막는다. 어떤 정책 알림이든 발급된 모든 Permit을 무효로 만든다(수명 30초).
@@ -996,7 +1010,7 @@ tests/       퀵스타트와 패키지 구성 시험
 - **정보 흐름 통제의 범위:** 목적지 허용 등급은 `MODEL_CALL`, 커널 `RELEASE`, `TOOL_CALL`, `INVOKE` 경로와 `ctx.release`에 적용되고 `STATE_WRITE` 경로에는 적용되지 않는다. 라벨은 값이 아니라 실행 단위이므로 높은 라벨을 본 뒤에는 그 값과 무관한 도구 호출·조회·송출도 막히며, 출처 경로 자체(예: 고객 DB 조회)도 다시 부르려면 목적지로 선언해야 한다. 비공개 해제 grant는 커널 `RELEASE`와 `ctx.release`에만 적용되고 `MODEL_CALL`·`TOOL_CALL`·`INVOKE`에는 적용되지 않는다. `ctx.release`는 송출 판단을 시작할 때의 실행 라벨로 확인하므로, 그 송출 중 검증기의 조회가 올린 라벨은 그 송출에 반영되지 않는다. 재개 실행에서 저널로 재생된 도구 호출은 커널을 다시 지나지 않으므로 다시 확인되지 않는다.
 - **승인 결속의 범위:** 승인 grant는 요청자(`PrincipalRef`)·테넌트·요청 내용(경로·payload 다이제스트)에 묶이고 행위자·서비스·실행에는 묶이지 않는다. 같은 요청자를 대신하는 다른 에이전트나 서비스도 같은 승인을 소비할 수 있다.
 - **재생방지 로그:** UTF-8로 인코딩할 수 없는 키나 `run_id`는 기록하지 않고 그 요청만 거부한다(`unencodable_request`). 위임 증명은 같은 실행 안에서 다시 제시하면 받아들이고(보안 키 기준) 다른 실행에서는 거부한다. 외부 `run_id`는 외부 입력으로 정하지 않는다.
-- **Receipt 만료:** Receipt 수명은 5분 고정이다. 수명은 PASS를 송출 근거로 쓸 수 있는 기간이며, `ctx.release`는 만료된 PASS를 다시 발급하지 않고 `invalid_receipt:<차원>:['expired']`로 보류(ABSTAIN)한다. FAIL과 UNKNOWN의 차단 효과는 수명과 무관해서, 같은 실행·같은 값에서는 폐기하지 않는 한 풀리지 않는다. 검증기의 일시적 장애로 생긴 UNKNOWN도 마찬가지이므로 새 실행에서 다시 검증해야 한다. 사람 검증 Receipt가 없어서 HUMAN_REVIEW가 된 경우는 다른 Receipt가 만료되면 결정이 ABSTAIN으로 표시된다(송출 조건은 그대로다). Receipt 원장은 메모리에 있어 프로세스를 다시 띄우면 차단 효과도 사라진다. `ctx.release`가 스스로 발급하는 Receipt는 증거 없이 검증기를 실행한다. 만료된 FAIL의 진단은 이후 발급 때 정리되어 진단 없이 BLOCK될 수 있다.
+- **Receipt 만료:** Receipt 수명은 5분 고정이다. 수명은 PASS를 송출 근거로 쓸 수 있는 기간이며, `ctx.release`는 만료된 PASS를 다시 발급하지 않고 `invalid_receipt:<차원>:['expired']`로 보류(ABSTAIN)한다. FAIL과 UNKNOWN의 차단 효과는 수명과 무관해서, 같은 실행·같은 값에서는 시간이 지나는 것만으로 풀리지 않는다. 다만 같은 검증기가 같은 값을 다시 검증해 받은 새 Receipt는 앞선 UNKNOWN이나 만료된 Receipt를 대체한다(검증기의 일시적 장애로 생긴 UNKNOWN은 `ctx.verify`로 다시 검증하면 된다). 만료되지 않은 FAIL은 대체되지 않는다. 사람 검증 Receipt가 없어서 HUMAN_REVIEW가 된 경우는 다른 Receipt가 만료되면 결정이 ABSTAIN으로 표시된다(송출 조건은 그대로다). Receipt 원장은 메모리에 있어 프로세스를 다시 띄우면 차단 효과도 사라진다. `ctx.release`가 스스로 발급하는 Receipt는 증거 없이 검증기를 실행한다. 만료된 FAIL의 진단은 이후 발급 때 정리되어 진단 없이 BLOCK될 수 있다.
 - **런타임 시계:** `Runtime.local`의 기본 시계는 SECURE posture에서 `wall_clock`, 개발 posture에서 스스로 흐르지 않는 `VirtualClock`이다. SECURE에서 `VirtualClock`을 명시하면 호스트가 진행시키지 않는 한 Receipt TTL·`max_age`·Permit 수명은 지나지 않는다. 런타임 시계는 Permit·Receipt·봉인 집합에만 쓰인다. 정책 번들 홀더, 승인 장부, 재생방지 로그처럼 호출자가 만들어 넘기는 구성요소는 각자 받은 시계를 쓰므로 같은 시계를 넘기는 것은 호출자 책임이다. 실제 시계에서 Permit 30초와 Receipt 5분은 바꿀 수 없고, 검증 뒤 5분이 지난 PASS는 다시 검증해야 한다. 실제 시계가 뒤로 가면 만료된 Permit·Receipt가 다시 유효해진다.
 - **Bounded by Construction 미충족:** 프레임워크 상태가 누적 실행 수와 무관한 상한을 갖는다는 불변식을 아직 지키지 못한다. 확정 효과의 `effect_id`는 효과 저널 색인에, `JournaledBackend`가 끝낸 실행은 `InMemoryRunStore`에 남는다. 그 밖에 정책 폐기 기록, 녹화 원장, 상태 로그의 메모리 사본(`FileStateLog._records`)이 누적에 비례한다. 전체 목록은 `tests/conformance/test_bounded_state.py`에 있다.
 - **상한이 있는 상태:** 다음은 항목 수(일부는 바이트까지) 상한을 갖고, 상한에 닿으면 만료된 항목만 정리한 뒤 상태를 만들기 전에 사유 코드로 거부한다. 유효한 보안 상태는 상한을 맞추려고 축출하지 않는다. 미실행 Permit(`Runtime.local(limits=RuntimeLimits(max_outstanding_permits=4096))`, `permit_capacity_exceeded`), Receipt 증거 기록(`evidence_view`를 넘긴 `ReceiptAuthority`에서만 저장, `max_evidence_records=65536`, `evidence_capacity_exceeded`), 승인 장부(`ApprovalLedger(max_live_requests=10000)`, `approval_capacity_requests`. 요청자 종류·ID, 대상 다이제스트, 테넌트는 각각 256바이트를 넘으면 `approval_field_too_long`으로 입구에서 거부한다. 승인은 실행에 묶이지 않으므로 실행 범위로 두지 않는다), 위임 증명 재생방지(`InMemoryReplayGuard`·`FileReplayGuard`의 `max_entries=65536`, `delegation_replay_capacity_exceeded`. 키와 실행 키를 합쳐 UTF-8 512바이트를 넘는 항목은 `delegation_replay_entry_too_large`로 입구에서 거부한다. 영구 가드는 복원 시 유효 증명이 상한을 넘거나 항목이 512바이트를 넘으면 구성을 거부한다), 메모리 녹화 금고(`RecordVault(max_recordings=10000, max_bytes=64MiB)`. 파일 금고 `FileRecordVault`는 `max_recordings=10000`과 한 건 `max_recording_bytes=8MiB`, `VaultCapacityExceeded`. 호출이 끝난 뒤 저장하므로 가득 차면 호출은 이미 일어난 상태에서 예외가 난다). `ReceiptIssuer`의 메모리 진단만 파생 정보라서 가장 오래된 것부터 버리는 고정 크기 링이다(1,024건. 진단은 생성 시 Receipt당 10개·필드당 200자로 잘리므로 크기가 묶여 있다). 바이트 예산을 따로 세는 곳은 크기를 입구에서 묶을 수 없는 모델 요청·응답 원문을 보관하는 녹화 금고뿐이다. 기본값은 운영 부하로 검증한 값이 아니다.
@@ -1051,7 +1065,7 @@ LLM, 전용 NER·분류 모델, 결정 모델 모두 `ModelProvider`로 등록�
 모델을 쓰는 블록 7종(`classify`, `extract`, `generate`, `resolve_date`, `route`, `structured_output`, `text_to_sql`)은 같은 규칙으로 모델 응답을 읽는다. 규칙은 `motif.agent.blocks.repository.model`의 `read_within_attempts`, `require_attempts`, `unit_confidence` 한 곳에 있다. `rerank`·`parse_document`와 `guardrail`의 `model_check`도 모델을 부르지만 이 규칙 밖이며 `attempts`가 없어 한 번만 묻는다.
 
 - **요청:** `ModelRequest(instruction, input, parameters)`. `instruction`은 블록의 `prompt`(없으면 빈 문자열)이고 `input`과 `parameters`는 블록마다 정한다.
-- **응답:** JSON 객체여야 하고 아니면 `ModelResponseInvalid`다. 블록은 이름 붙은 키만 읽는다.
+- **응답:** JSON 객체여야 하고 아니면 `ModelResponseInvalid`다. 블록은 이름 붙은 키만 읽는다. 점수·벡터 자리의 숫자가 float로 바꿀 수 없을 만큼 크면 계약 밖 응답이다.
 
 | 블록 | 읽는 키 | 블록 전용 거부 |
 |---|---|---|
@@ -1167,7 +1181,7 @@ masked.findings  # (PiiFinding("mobile_phone", 4, 17), PiiFinding("email", 22, 3
 
 - `normalize`의 기본 단계는 NFKC 정규화, 제어 문자 제거, 연속 공백(줄바꿈 포함)을 하나로 줄이기다. `steps`에 `Callable[[str], str]`을 섞어 넣을 수 있고 주어진 순서대로 적용한다. 다만 NFKC가 호환 자모(`ㅋ`, `ㅠ` 등 U+3130–U+318F)를 조합형 자모(`ᄏ`)로 바꾸므로 이 범위는 입력 그대로 둔다. 나머지 문자는 NFKC로 접는다.
 - `mask_pii`의 결과와 `PiiVerifier`의 진단에는 종류와 위치(필드 경로)만 있고 찾은 값은 없다. 기본 패턴은 `mobile_phone`, `resident_number`(형식), `email`, `card_number`(16자리)다. `patterns`로 바꾸거나 `{**DEFAULT_PATTERNS, ...}`로 더하고, `mask="<{kind}>"`로 표시 형식을 바꾼다.
-- `PiiVerifier(dimension_id, patterns=DEFAULT_PATTERNS, fields=None)`는 송출 값의 모든 문자열 값(또는 `fields` 아래)을 검사해 걸리면 `pii_found`로 막는다. 객체의 키와 문자열이 아닌 값은 보지 않는다.
+- `PiiVerifier(dimension_id, patterns=DEFAULT_PATTERNS, fields=None)`는 송출 값의 모든 문자열 값(또는 `fields` 아래)을 검사해 걸리면 `pii_found`로 막는다. 객체의 키와 숫자 값도 검사한다. `fields`에 적은 필드가 송출 값에 없으면(그리고 걸린 것도 없으면) 공허하게 통과시키지 않고 UNKNOWN(진단 `field_missing`)이다.
 - 한계: 정규식 형식 탐지라 오탐·미탐이 있다. 체크섬을 검증하지 않아 형식만 같은 주문번호를 잡을 수 있고, 이름·주소·계좌번호·유선전화, 풀어 쓴 번호("공일공…")는 못 잡는다. 형식적 유출을 줄이는 1차 방어선으로 쓴다.
 
 ### 개체 연결(`link_entity`)
@@ -1186,7 +1200,7 @@ if linked.code is None:
 
 ```python
 resolved = await resolve_date(
-    ctx, "다음 주 화요일까지 보내 주세요", today=date(2026, 11, 26), model=llm, prompt=PROMPT
+    ctx, "다음 주 화요일에 보내 주세요", today=date(2026, 11, 26), model=llm, prompt=PROMPT
 )
 resolved.value  # date(2026, 12, 1)
 resolved.decided_by  # "rules"
@@ -1204,9 +1218,10 @@ resolved.decided_by  # "rules"
 | 요일 | `이번 주`·`다음 주`·`지난주` + `X요일` | 주는 월요일에 시작한다 |
 | 월 기준 | `이번 달`·`다음 달`·`지난달` + `N일` 또는 `말일`·`말`, `월말` | `월말`은 이번 달 말일 |
 
-- 공백 유무("다음주")와 뒤에 붙은 조사("내일까지")는 상관없고 문장 속 표현도 찾는다.
+- 공백 유무("다음주")와 뒤에 붙은 조사("내일은", "3월 5일에")는 상관없고 문장 속 표현도 찾는다. `12/1` 형식은 표현 전체가 그 날짜일 때만(뒤에 `(화)`나 조사 하나까지) 읽는다.
+- 규칙이 풀지 않고 모델에 넘기는 경우: 범위·기간 한정어가 붙은 표현("내일까지", "3월 5일부터 7일까지", "3월 5일~7일", "2024-03-05 이후", "5월 3일 후"), 분수·점수처럼 보이는 `N/M`("3/4분기", "1/3 가량", "24/7"), 다른 낱말에 붙은 표현("3일 전화", "오늘날", "어제오늘").
 - 추측하지 않는 경우(`None`): 접두어 없는 요일("화요일"), 날짜 표현이 둘 이상인 문장, 없는 날짜("2월 30일", 그 달에 없는 "다음 달 31일"), 두 자리 연도, 일이 없는 표현("12월", "다음 주"), 한글 수사("사흘 뒤", "한 달 뒤").
-- 지원하지 않는 것: 시각, 기간, 음력, 공휴일·영업일 계산. 규칙은 형태만 보므로 "3/4분기"의 `3/4`를 3월 4일로, "3일 전화했어요"의 "3일 전"을 3일 전으로, "오늘날"의 "오늘"을 오늘로 읽는다. 이런 입력이 섞이는 앱은 앞 단계에서 날짜 표현만 추출해 넘긴다.
+- 지원하지 않는 것: 시각, 기간, 음력, 공휴일·영업일 계산. 규칙은 형태만 보므로 날짜 아닌 입력이 섞이는 앱은 앞 단계에서 날짜 표현만 추출해 넘긴다.
 - `DateVerifier(dimension_id, field="date", earliest=None, latest=None)`는 송출 값이 `YYYY-MM-DD` 형식의 실제 날짜이고 범위(양 끝 포함) 안일 때만 통과시킨다(`date_invalid`, `date_out_of_range`).
 
 ### 검색(`retrieve`)과 병합(`merge_ranked`)
@@ -1236,15 +1251,17 @@ sql = await text_to_sql(
 ```
 
 - SQL을 실행하지 않는다. 생성과 정책 검사까지만 하고 실행은 앱의 `@register`이 맡는다. 모델 응답 계약은 `{"sql": 문자열}`이고 통과한 SQL은 모델이 쓴 그대로 돌려준다.
+- `SqlPolicy(tables, *, dialect, columns=None, maximum_limit=None, functions=frozenset())`는 `dialect`가 필수이고 나머지는 모두 키워드 인자다. 함수 호출은 기본 거부다. 연산자와 순수 내장 함수(집계, `CASE`·`CAST`·`COALESCE`, 문자열·날짜·윈도 함수 등)만 통과하고, 앱 함수는 `functions`에 이름으로 더한다(대소문자 무시, sqlglot이 이름을 정규화하는 함수가 있다. 예: `DATE_TRUNC`).
 - 위반이면 `SqlInvalid`이고 `violations`에 코드가 있다. `violations(sql, policy)`는 같은 검사를 하는 순수 함수이며 `SqlPolicyVerifier(dimension_id, policy, field="sql")`도 같은 규칙으로 송출 값을 검사한다.
 
 | 코드 | 뜻 |
 |---|---|
 | `not_parsable` | 파싱할 수 없거나 비어 있다 |
 | `multiple_statements` | 문장이 둘 이상이다 |
-| `not_a_select` | SELECT(집합 연산, WITH 포함)가 아니거나 쓰기·DDL·명령, `INTO`, `FOR UPDATE`가 어디든 들어 있다 |
+| `not_a_select` | SELECT(집합 연산, WITH 포함)가 아니거나 쓰기·DDL·명령, `INTO`, `FOR UPDATE`, MySQL 변수 대입(`@a := 1`)이 어디든 들어 있다. `tsql`에서는 뒤에 붙은 문장 키워드(`REVERT`·`SETUSER`·`THROW`·`RETURN`·`RAISERROR`·`PRINT` 등)도 거부한다 |
 | `table_not_allowed` | 허용하지 않은 테이블이나 테이블 함수를 읽는다 |
 | `column_not_allowed` | 허용하지 않은 열을 읽거나 어느 테이블의 열인지 판별할 수 없다 |
+| `function_not_allowed` | 기본 허용 목록과 `functions`에 없는 함수를 부르거나 스키마 한정 함수(`public.lower(x)`)를 부른다 |
 | `limit_missing_or_too_large` | 최상위 LIMIT이 없거나 정수 리터럴이 아니거나 `maximum_limit`을 넘는다 |
 | `comment_not_allowed` | 주석이나 힌트가 들어 있다 |
 | `sql_missing` | `sql` 필드가 없거나 문자열이 아니다 |
@@ -1279,7 +1296,7 @@ runtime = Runtime.local(..., verifiers=[SchemaVerifier("loan.decision_shape", lo
 - `generate`의 응답 계약은 `{"text": 문자열}`이다. 문자열이 아니거나 공백뿐이거나 `maximum_length`(문자 수)를 넘으면 `GenerationInvalid`다.
 - `structured_output`은 응답 객체를 `parse`에 넘겨 타입 있는 값으로 돌려준다. `parse`는 앱이 주는 일반 함수다(dataclass 생성 함수, pydantic의 `model_validate` 등. 이 저장소는 pydantic에 의존하지 않는다). `parse`가 `ValueError`·`TypeError`·`KeyError`를 던지면 다시 묻고 끝내 `StructuredOutputInvalid`를 던진다. 원인 예외(`__cause__`)에는 `parse`가 넣은 응답 값이 있을 수 있다. 결정 모델처럼 프롬프트가 없는 모델은 `prompt`를 생략한다.
 - `SchemaVerifier(dimension_id, parse, field=None)`는 송출 값이 객체이고 같은 `parse`를 통과해야 PASS다(`schema_mismatch`). 생성 시점과 송출 시점의 계약이 하나다.
-- `CitationVerifier(dimension_id, documents, field="claims")`는 각 주장에 인용이 있고 `evidence_id`가 `documents`에 있으며 `quote`가 그 본문에 들어 있는지 본다(`claims_missing`, `citation_missing`, `evidence_not_found`, `quote_mismatch`). `examples/verified_rag_agent.py`의 검증기와 판정 규칙이 같다.
+- `CitationVerifier(dimension_id, documents, field="claims")`는 각 주장에 인용이 있고 `evidence_id`가 `documents`에 있으며 `quote`가 그 본문에 들어 있는지 본다(`claims_missing`, `citation_missing`, `evidence_not_found`, `quote_mismatch`). 단어 문자가 6자 미만인 인용은 `quote_too_short`로 FAIL이다. `examples/verified_rag_agent.py`의 검증기와 판정 규칙이 같다.
 - `GroundingVerifier(dimension_id, judge, prompt, field=None)`는 판정 모델에 `{"subject", "evidence"}`를 보내 `{"grounded": true|false}`를 받는다. `false`는 `not_grounded`로 FAIL, 계약 밖 응답은 UNKNOWN이다. **근거 없이는 판정하지 않는다:** `ctx.verify(차원, 값, evidence)`로 근거를 넘기지 않으면 판정 모델을 부르지 않고 UNKNOWN(`evidence_missing`)이며 송출은 `unknown:<차원>`으로 보류된다. `judge.route`를 어댑터로 등록해야 한다.
 
 ### 템플릿(`render_template`), 되묻기(`clarify`), 계산(`calculate`)
@@ -1429,9 +1446,9 @@ InjectionVerifier(
 ```
 
 - 블록 없이 검증기만 있는 묶음이다. 금칙어·고지 문구·인젝션 패턴·판정 프롬프트는 모두 앱이 넘기고 코드에 기본 목록은 없다.
-- `ComplianceVerifier`는 송출 값의 모든 문자열 값(또는 `fields` 점 경로 아래)을 정규식으로 검사한다. `forbidden` 규칙이 일치하면 `forbidden_term`, `required` 규칙이 검사 대상 전체에서 한 번도 일치하지 않으면 `required_notice_missing`으로 막는다.
-- `InjectionVerifier`는 송출 값의 문자열과 `ctx.verify(차원, 값, evidence)`로 넘긴 근거의 모든 문자열을 검사한다. `patterns`에 걸리면 `injection_suspected`로 막고, 걸리지 않고 `judge`가 있으면 판정 모델에 물어 `{"injected": true|false}`를 받는다. 계약 밖 응답은 UNKNOWN이라 송출이 보류된다. 근거를 넘기지 않으면 송출 값만 검사한다.
-- 두 검증기의 진단에는 위치와 규칙 번호(`rule N`)만 있고 일치한 원문은 없다. 객체의 키와 문자열이 아닌 값은 검사하지 않는다.
+- `ComplianceVerifier`는 송출 값의 모든 문자열 값(또는 `fields` 점 경로 아래)을 정규식으로 검사한다. `forbidden` 규칙이 일치하면 `forbidden_term`, `required` 규칙이 검사 대상 전체에서 한 번도 일치하지 않으면 `required_notice_missing`으로 막는다. 객체의 키와 숫자 값도 검사 대상이다. `forbidden`에 걸린 것이 없고 `fields`의 필드가 송출 값에 없으면 UNKNOWN(진단 `field_missing`)이다.
+- `InjectionVerifier`는 송출 값의 문자열과 `ctx.verify(차원, 값, evidence)`로 넘긴 근거의 모든 문자열을 검사한다. `patterns`에 걸리면 `injection_suspected`로 막고, 걸리지 않고 `judge`가 있으면 판정 모델에 물어 `{"injected": true|false}`를 받는다. 계약 밖 응답은 UNKNOWN이라 송출이 보류된다. 근거를 넘기지 않으면 송출 값만 검사한다. 패턴에 걸린 것이 없고 `fields`의 필드가 송출 값에 없으면 판정 모델에 묻지 않고 UNKNOWN(진단 `field_missing`)이다.
+- 두 검증기의 진단에는 위치와 규칙 번호(`rule N`)만 있고 일치한 원문은 없다.
 - 팩트체크는 따로 두지 않는다. 계약이 같은 `GroundingVerifier`에 팩트체크용 프롬프트를 넘겨 쓴다.
 - 한계: 정규식은 문자열 값 하나씩에 적용되므로 동의어·우회 표기·여러 필드에 나뉜 문구는 못 잡는다. 필수 고지는 문구가 있는지만 본다. 인젝션 검사는 모델에 들어가기 전 입력을 막는 통제가 아니라 송출 시점의 징후 검사다.
 
@@ -1486,7 +1503,7 @@ def app() -> AgentApp:
 
 - **모델·도구 슬롯:** `async __call__`(또는 코루틴 함수)이 `content`와 `operation` 두 위치 인자로 호출될 수 있어야 하고, `content` 주석과 반환 주석이 있으면 `bytes`여야 한다. 도구 슬롯에서 `NodeSpec`의 `route`를 선언한 후보는 그 경로가 슬롯 경로와 같아야 한다. `@register`로 만든 도구(`NodeSpec` 종류가 `registered`이고 `adapter`가 있는 객체)와 그 바인딩된 `tool.adapter`는 같은 후보로 보며, `tool.adapter`의 시그니처를 검사하고 슬롯 종류와 관계없이 `NodeSpec.route`가 슬롯 경로와 같아야 한다.
 - **검증기 슬롯:** `verifier_id`·`verifier_version`·`dimension_id`가 비어 있지 않은 문자열이고, `dimension_id`가 슬롯 차원과 같고, 그 차원이 차원 레지스트리에 있고, `async verify(calls, subject, evidence)`가 있어야 한다. 이미 등록된 검증기와 식별자가 같으면 대체용으로만 쓸 수 있다고 알린다.
-- 진단은 한국어이며 항상 "같은 시그니처·경로·차원이 의미상 동등함을 보장하지 않고, 교체한 구성은 런타임이 시작할 때 다시 검증한다"는 안내로 끝난다. 호환 후보에는 `adapters={("model_call", "answer-model", "draft"): LocalModel()}` 또는 `verifiers=[NliVerifier()]` 형태의 구성 제안을 붙인다. `@register` 도구는 같은 경로를 `adapters`와 `registered`에 함께 줄 수 없으므로 `registered=[search_documents]`처럼 도구 함수 이름으로 제안한다.
+- 진단 문구는 영어이며 항상 "Matching the signature, route and dimension does not guarantee equivalent behaviour. The runtime validates the replaced configuration again when it starts."(같은 시그니처·경로·차원이 의미상 동등함을 보장하지 않고, 교체한 구성은 런타임이 시작할 때 다시 검증한다)는 안내로 끝난다. 호환 후보에는 `adapters={("model_call", "answer-model", "draft"): LocalModel()}` 또는 `verifiers=[NliVerifier()]` 형태의 구성 제안을 붙인다. `@register` 도구는 같은 경로를 `adapters`와 `registered`에 함께 줄 수 없으므로 `registered=[search_documents]`처럼 도구 함수 이름으로 제안한다.
 
 ### CLI
 
@@ -1502,7 +1519,7 @@ motif-agent run --app app_module:app --agent rag --input '{"question": "..."}' [
 - 뷰어 페이지는 `motif-agent`가 아니라 motif-viewer 패키지의 `motif-viewer page` 명령으로 만든다(`motif-agent`의 하위 명령은 `manifest`·`trace`·`run`뿐이다). 이 명령은 `index.html`과 넘긴 파일을 같은 디렉터리에 두고 `index.html?manifest=...&audit=...` 주소와 `python -m http.server --bind 127.0.0.1 --directory <디렉터리> 8000` 안내(디렉터리는 셸 인용)를 출력한다. 출력 디렉터리의 `index.html`이나 복사 대상이 심볼릭 링크면 쓰지 않고 사용법 오류로 끝낸다. 뷰어는 같은 출처의 상대 경로만 불러온다.
 - `trace`는 한 실행의 감사 이벤트를 `operation_id`·`parent_operation_id`로 묶어 트리로 재구성한다. 기록되지 않은 부모는 `unknown_parents`(Mermaid에서는 `unknown parent` 점선)로, 서로를 부모로 가리키는 연산은 `cyclic`으로, `operation_id`가 없는 이벤트는 따로 보여 준다. Mermaid에서는 실행 자체(`run_id`)가 루트 노드이고 `operation_id`가 없는 `run.*`·`release.decided` 이벤트를 그 노드에 표시하며, `parent_operation_id`가 없는 최상위 연산만 루트에 잇는다. 그 밖의 `operation_id` 없는 이벤트는 별도 노드로 둔다. 기록에 없는 간선은 이 루트 연결 외에는 만들지 않는다. Mermaid 라벨의 제어 문자는 `?`로 바꾼다. 손상된 줄이 있으면 표준 오류로 경고한다.
 - `run`(Try it out)은 런타임 posture가 DEVELOPMENT일 때만 실행하고 SECURE이면 거부한다. `runtime.run(run_id)`로 에이전트를 한 번 실행해 `ReleaseResult`의 결정·이유·내용·진단 코드 또는 JSON 값을 출력하고 `run_id`를 알려 준다. `audit_path`가 있으면 볼 `motif-agent trace` 명령을 함께 출력한다. 감사 기록을 남기는지는 런타임 구성에 달려 있으며 이 명령은 기록을 켜지 않는다.
-- `run --replay DIR`은 같은 실행을 실제 모델·도구 없이 녹화본으로 다시 돌린다. `DIR`은 `FileRecordVault` 디렉터리이고, 녹화는 앱이 자기 어댑터를 `Recorder(FileRecordVault(DIR, ...), ...).wrap(adapter)`로 감싸 `Runtime.local(adapters=...)`에 넘겨서 남긴다(CLI는 녹화하지 않는다). 재생은 런타임 커널에 등록된 모든 경로의 어댑터를 `reader` `replay`로 읽는 `Replayer` 하나로 바꾸므로 녹화본 금고가 `replay` 독자를 허용하는지와 상관없이 CLI가 `replay` 독자로 연다. `Replayer`는 `call_id`가 아니라 요청 바이트의 다이제스트와 그 다이제스트의 등장 순서로 응답을 찾는다. 어댑터가 받는 요청 바이트는 호출 값의 정규 JSON이고 `run_id`·`operation_id`(uuid4)·`effect_id`는 들어가지 않으므로, 같은 입력과 같은 프롬프트로 다시 돌리면 다른 `run_id`로도 맞는다. 입력이나 프롬프트가 바뀌어 녹화본에 없는 호출은 실제 어댑터로 가지 않고 `ReplayMiss`가 된다. 모델 호출(`ctx.invoke`)은 바로 실패하고, 도구 호출(`ctx.call`)은 효과가 `unknown`으로 끝나 에이전트가 계속 진행할 수 있으므로 실행이 끝난 뒤 누락이 하나라도 있으면 결과를 출력하지 않고 실패(1)로 끝낸다. 성공하면 결과 뒤에 `재생: 녹화본 DIR, 적중 N, 누락 0`을 출력하고, 감사 이벤트는 평소처럼 남아 `motif-agent trace`로 본다. 녹화된 실패는 `RecordedFailure`로 다시 일어난다. 디렉터리가 없으면 사용법 오류(2)다. 커널 어댑터를 통째로 바꾸므로 `Runtime.local`이 경로마다 씌우는 승인 확인·출처 라벨 관측·장애 주입(`faults`)·트레이스 연결도 함께 빠진다. 그래서 승인 장부나 정보 라벨을 쓰는 런타임에서는 재생을 거부하고, SECURE posture는 `run`과 같이 거부한다. 녹화본의 만료는 실제 시계로 따지므로 만료된 녹화본은 누락이 된다. 같은 요청 바이트가 여러 경로로 가면 경로를 가리지 않고 녹화 순서대로 맞춘다.
+- `run --replay DIR`은 같은 실행을 실제 모델·도구 없이 녹화본으로 다시 돌린다. `DIR`은 `FileRecordVault` 디렉터리이고, 녹화는 앱이 자기 어댑터를 `Recorder(FileRecordVault(DIR, ...), ...).wrap(adapter)`로 감싸 `Runtime.local(adapters=...)`에 넘겨서 남긴다(CLI는 녹화하지 않는다). 재생은 런타임 커널에 등록된 모든 경로의 어댑터를 `reader` `replay`로 읽는 `Replayer` 하나로 바꾸므로 녹화본 금고가 `replay` 독자를 허용하는지와 상관없이 CLI가 `replay` 독자로 연다. `Replayer`는 `call_id`가 아니라 요청 바이트의 다이제스트와 그 다이제스트의 등장 순서로 응답을 찾는다. 어댑터가 받는 요청 바이트는 호출 값의 정규 JSON이고 `run_id`·`operation_id`(uuid4)·`effect_id`는 들어가지 않으므로, 같은 입력과 같은 프롬프트로 다시 돌리면 다른 `run_id`로도 맞는다. 입력이나 프롬프트가 바뀌어 녹화본에 없는 호출은 실제 어댑터로 가지 않고 `ReplayMiss`가 된다. 모델 호출(`ctx.invoke`)은 바로 실패하고, 도구 호출(`ctx.call`)은 효과가 `unknown`으로 끝나 에이전트가 계속 진행할 수 있으므로 실행이 끝난 뒤 누락이 하나라도 있으면 결과를 출력하지 않고 실패(1)로 끝낸다. 성공하면 결과 뒤에 `replay: recording DIR, hits N, misses 0`을 출력하고, 감사 이벤트는 평소처럼 남아 `motif-agent trace`로 본다. 녹화된 실패는 `RecordedFailure`로 다시 일어난다. 디렉터리가 없으면 사용법 오류(2)다. 커널 어댑터를 통째로 바꾸므로 `Runtime.local`이 경로마다 씌우는 승인 확인·출처 라벨 관측·장애 주입(`faults`)·트레이스 연결도 함께 빠진다. 그래서 승인 장부나 정보 라벨을 쓰는 런타임에서는 재생을 거부하고, SECURE posture는 `run`과 같이 거부한다. 녹화본의 만료는 실제 시계로 따지므로 만료된 녹화본은 누락이 된다. 같은 요청 바이트가 여러 경로로 가면 경로를 가리지 않고 녹화 순서대로 맞춘다.
 
 ## 추가 표준 블록: Rerank와 문서 파싱
 

@@ -7,8 +7,7 @@ on:
       - "guide/index.html"
       - ".github/workflows/pages.yml"
       - ".github/pages/**"
-      - ".github/assets/social-preview.png"
-      - ".github/assets/logo.svg"
+      - ".github/assets/**"
       - "guide/generator/sitemap.json"
       - "guide/generator/start/demo.py"
   workflow_dispatch:

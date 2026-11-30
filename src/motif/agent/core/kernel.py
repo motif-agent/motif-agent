@@ -68,8 +68,8 @@ def _discard(pending: object) -> None:
 
 
 class MediationDenied(Exception):
-    def __init__(self, reason: str) -> None:
-        super().__init__(reason)
+    def __init__(self, reason: str, detail: str = "") -> None:
+        super().__init__(f"{reason}: {detail}" if detail else reason)
         self.reason = reason
 
 
@@ -164,7 +164,13 @@ class Kernel:
     def authorize(self, operation: Operation, executor: str | None = None) -> Permit:
         binding = self._binding_for(operation.route)
         if binding is None:
-            raise MediationDenied("unregistered_operation")
+            kind, resource, action = operation.route
+            raise MediationDenied(
+                "unregistered_operation",
+                f"core/kernel.py: route: {kind.value} '{resource}.{action}' has no registered "
+                "adapter; pass its provider to the runtime, for example "
+                "Runtime.development(providers=[...])",
+            )
         for rule in self._rules:
             reason = rule(operation)
             if reason is not None:

@@ -7,6 +7,7 @@ from motif.agent.blocks.common import comparable
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
+    object_schema,
     read_within_attempts,
     unit_confidence,
 )
@@ -15,6 +16,10 @@ from motif.agent.sdk import Context, SdkError
 FoundBy = Literal["patterns", "model"]
 Patterns = Mapping[str, Sequence[str]]
 ENTITIES_FIELD = "entities"
+EXTRACT_PROMPT = (
+    "Find every entity of the given types in the input text. Copy each entity's text exactly "
+    "as it appears; give start and end character offsets when you know them."
+)
 
 
 class ExtractionInvalid(SdkError): ...
@@ -85,21 +90,21 @@ def text_of(value: Any) -> str:
     return value
 
 
-def position_of(source: str, entity_text: str, start: Any, end: Any) -> tuple[int, int]:
-    if start is None and end is None:
-        found = source.find(entity_text)
-        if found < 0:
-            raise ExtractionInvalid(
-                "blocks/extract/service.py: text: model answered a value that is not in the source"
-            )
-        return found, found + len(entity_text)
-    if (
-        isinstance(start, bool)
-        or isinstance(end, bool)
-        or not isinstance(start, int)
-        or not isinstance(end, int)
-        or not 0 <= start <= end <= len(source)
-    ):
+def occurrences(source: str, entity_text: str) -> list[int]:
+    found: list[int] = []
+    start = source.find(entity_text)
+    while start >= 0:
+        found.append(start)
+        start = source.find(entity_text, start + len(entity_text))
+    return found
+
+
+def is_position(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def checked_span(source: str, entity_text: str, start: Any, end: Any) -> tuple[int, int]:
+    if not is_position(start) or not is_position(end) or not 0 <= start <= end <= len(source):
         raise ExtractionInvalid(
             "blocks/extract/service.py: position: start and end must be integers inside the source"
         )
@@ -110,13 +115,58 @@ def position_of(source: str, entity_text: str, start: Any, end: Any) -> tuple[in
     return start, end
 
 
-def answered_entity(answer: Any, source: str, candidates: Mapping[str, str]) -> Entity:
+@dataclass(frozen=True)
+class Mention:
+    type: str
+    text: str
+    start: Any
+    end: Any
+    confidence: float | None
+
+    @property
+    def positioned(self) -> bool:
+        return self.start is not None or self.end is not None
+
+
+def answered_mention(answer: Any, candidates: Mapping[str, str]) -> Mention:
     detailed = answer if isinstance(answer, dict) else {}
-    type_name = candidate_type(detailed.get("type"), candidates)
-    entity_text = text_of(detailed.get("text"))
-    start, end = position_of(source, entity_text, detailed.get("start"), detailed.get("end"))
-    return Entity(
-        type_name, entity_text, start, end, confidence_of(detailed.get("confidence")), "model"
+    return Mention(
+        candidate_type(detailed.get("type"), candidates),
+        text_of(detailed.get("text")),
+        detailed.get("start"),
+        detailed.get("end"),
+        confidence_of(detailed.get("confidence")),
+    )
+
+
+def placed(source: str, mentions: Sequence[Mention]) -> tuple[Entity, ...]:
+    spans: dict[int, tuple[int, int]] = {
+        index: checked_span(source, mention.text, mention.start, mention.end)
+        for index, mention in enumerate(mentions)
+        if mention.positioned
+    }
+    claimed = {(mentions[index].type, *span) for index, span in spans.items()}
+    found: dict[str, list[int]] = {}
+    for index, mention in enumerate(mentions):
+        if mention.positioned:
+            continue
+        if mention.text not in found:
+            found[mention.text] = occurrences(source, mention.text)
+        starts = found[mention.text]
+        if not starts:
+            raise ExtractionInvalid(
+                "blocks/extract/service.py: text: model answered a value that is not in the source"
+            )
+        width = len(mention.text)
+        start = next(
+            (start for start in starts if (mention.type, start, start + width) not in claimed),
+            starts[0],
+        )
+        spans[index] = (start, start + width)
+        claimed.add((mention.type, start, start + width))
+    return tuple(
+        Entity(mention.type, mention.text, *spans[index], mention.confidence, "model")
+        for index, mention in enumerate(mentions)
     )
 
 
@@ -128,7 +178,21 @@ def answered_entities(
         raise ExtractionInvalid(
             f"blocks/extract/service.py: entities: response needs a '{ENTITIES_FIELD}' list"
         )
-    return tuple(answered_entity(answer, source, candidates) for answer in answers)
+    return placed(source, [answered_mention(answer, candidates) for answer in answers])
+
+
+def entities_schema(types: Sequence[EntityType]) -> dict[str, Any]:
+    entity = object_schema(
+        {
+            "type": {"enum": [entity_type.name for entity_type in types]},
+            "text": {"type": "string", "minLength": 1},
+            "start": {"type": ["integer", "null"], "minimum": 0},
+            "end": {"type": ["integer", "null"], "minimum": 0},
+            "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        },
+        ["type", "text"],
+    )
+    return object_schema({ENTITIES_FIELD: {"type": "array", "items": entity}}, [ENTITIES_FIELD])
 
 
 async def extract_by_model(
@@ -143,7 +207,9 @@ async def extract_by_model(
     described = [
         {"name": entity_type.name, "description": entity_type.description} for entity_type in types
     ]
-    request = ModelRequest(prompt, text, {"types": described})
+    request = ModelRequest(
+        prompt or EXTRACT_PROMPT, text, {"types": described}, entities_schema(types)
+    )
     candidates = {comparable(entity_type.name): entity_type.name for entity_type in types}
     return await read_within_attempts(
         ctx,

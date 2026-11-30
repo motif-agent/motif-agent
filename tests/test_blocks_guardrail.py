@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from block_fakes import EventLog, FakeCalls, codes, running, scripted, verified
+from block_fakes import EventLog, FakeCalls, codes, plain, plain_asked, running, scripted, verified
 from motif.agent.blocks.guardrail import (
     Ask,
     GuardrailDecision,
@@ -100,7 +100,7 @@ async def test_model_check_asks_the_judge_through_the_runtime() -> None:
         (GuardrailFinding("judge", "unsure", GuardrailDecision.REVIEW),),
         "output",
     )
-    assert judge.requests == [
+    assert plain(judge.requests) == [
         ModelRequest("is it safe?", "first", {"stage": "tool_input"}),
         ModelRequest("is it safe?", {"q": "second"}, {"stage": "output"}),
     ]
@@ -208,7 +208,7 @@ async def test_guardrail_verifier_asks_a_judge_through_verification_calls() -> N
     result = await verified(verifier, "text", calls=calls)
     assert result.verdict is Verdict.FAIL
     assert codes(result) == ("unsafe",)
-    assert calls.asked == [
+    assert plain_asked(calls.asked) == [
         (
             "invoke",
             "judge",

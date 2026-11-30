@@ -1,0 +1,192 @@
+import dataclasses
+import types
+import typing
+from collections.abc import Callable, Mapping, Sequence
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from enum import Enum
+from typing import Any, Literal, Union
+
+MODULE = "blocks/structured_output/typed.py"
+
+type Convert = Callable[[Any, str], Any]
+
+
+def unsupported(annotation: Any) -> TypeError:
+    return TypeError(
+        f"{MODULE}: type: {annotation!r} is not supported; use str, int, float, bool, Decimal, "
+        "date, Enum, Literal, Optional, list, dict[str, ...] or a dataclass, or pass a parse "
+        "function with a response_schema"
+    )
+
+
+def rejected(path: str, reason: str) -> ValueError:
+    return ValueError(f"{MODULE}: {path}: {reason}")
+
+
+def is_dataclass_type(value: Any) -> bool:
+    return isinstance(value, type) and dataclasses.is_dataclass(value)
+
+
+def schema_of(annotation: Any) -> dict[str, Any]:
+    return compiled(annotation, frozenset())[0]
+
+
+def parser_of[T](cls: type[T]) -> Callable[[Mapping[str, Any]], T]:
+    convert = compiled(cls, frozenset())[1]
+
+    def parse(value: Mapping[str, Any]) -> T:
+        return typing.cast(T, convert(value, "response"))
+
+    return parse
+
+
+def compiled(annotation: Any, active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:
+    origin = typing.get_origin(annotation)
+    arguments = typing.get_args(annotation)
+    if annotation is bool:
+        return {"type": "boolean"}, typed_scalar(bool, "a boolean")
+    if annotation is int:
+        return {"type": "integer"}, integer
+    if annotation is float:
+        return {"type": "number"}, number
+    if annotation is str:
+        return {"type": "string"}, typed_scalar(str, "a string")
+    if annotation is Decimal:
+        return {"type": ["string", "number"]}, decimal
+    if annotation is date:
+        return {"type": "string", "format": "date"}, calendar_date
+    if isinstance(annotation, type) and issubclass(annotation, Enum):
+        return enumerated([member.value for member in annotation], annotation)
+    if origin is Literal:
+        return enumerated(list(arguments), None)
+    if origin in (Union, types.UnionType):
+        return union(arguments, active)
+    if origin in (list, tuple, Sequence) and arguments:
+        if origin is tuple and (len(arguments) != 2 or arguments[1] is not Ellipsis):
+            raise unsupported(annotation)
+        return array(arguments[0], tuple if origin is tuple else list, active)
+    if origin in (dict, Mapping) and len(arguments) == 2 and arguments[0] is str:
+        return mapping(arguments[1], active)
+    if is_dataclass_type(annotation):
+        return record(annotation, active)
+    raise unsupported(annotation)
+
+
+def typed_scalar(kind: type, described: str) -> Convert:
+    def convert(value: Any, path: str) -> Any:
+        if not isinstance(value, kind) or (kind is not bool and isinstance(value, bool)):
+            raise rejected(path, f"must be {described}")
+        return value
+
+    return convert
+
+
+def integer(value: Any, path: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise rejected(path, "must be an integer")
+    return value
+
+
+def number(value: Any, path: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise rejected(path, "must be a number")
+    return float(value)
+
+
+def decimal(value: Any, path: str) -> Decimal:
+    if isinstance(value, bool) or not isinstance(value, str | int | float):
+        raise rejected(path, "must be a decimal number")
+    try:
+        parsed = Decimal(str(value))
+    except InvalidOperation as error:
+        raise rejected(path, "must be a decimal number") from error
+    if not parsed.is_finite():
+        raise rejected(path, "must be a finite decimal number")
+    return parsed
+
+
+def calendar_date(value: Any, path: str) -> date:
+    if not isinstance(value, str):
+        raise rejected(path, "must be a date written as YYYY-MM-DD")
+    try:
+        return date.fromisoformat(value)
+    except ValueError as error:
+        raise rejected(path, "must be a date written as YYYY-MM-DD") from error
+
+
+def enumerated(values: list[Any], enum: type[Enum] | None) -> tuple[dict[str, Any], Convert]:
+    def convert(value: Any, path: str) -> Any:
+        if not any(type(value) is type(allowed) and value == allowed for allowed in values):
+            raise rejected(path, f"must be one of {', '.join(map(repr, values))}")
+        return value if enum is None else enum(value)
+
+    return {"enum": values}, convert
+
+
+def union(arguments: tuple[Any, ...], active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:
+    present = [argument for argument in arguments if argument is not type(None)]
+    if len(present) != 1 or len(present) == len(arguments):
+        raise unsupported(arguments)
+    schema, inner = compiled(present[0], active)
+
+    def convert(value: Any, path: str) -> Any:
+        return None if value is None else inner(value, path)
+
+    return {"anyOf": [schema, {"type": "null"}]}, convert
+
+
+def array(item: Any, kind: type, active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:
+    schema, inner = compiled(item, active)
+
+    def convert(value: Any, path: str) -> Any:
+        if not isinstance(value, list):
+            raise rejected(path, "must be a list")
+        return kind(inner(element, f"{path}[{index}]") for index, element in enumerate(value))
+
+    return {"type": "array", "items": schema}, convert
+
+
+def mapping(item: Any, active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:
+    schema, inner = compiled(item, active)
+
+    def convert(value: Any, path: str) -> Any:
+        if not isinstance(value, dict):
+            raise rejected(path, "must be an object")
+        return {key: inner(element, f"{path}.{key}") for key, element in value.items()}
+
+    return {"type": "object", "additionalProperties": schema}, convert
+
+
+def record(cls: type, active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:
+    if cls in active:
+        raise TypeError(f"{MODULE}: type: {cls.__name__} refers to itself, which is not supported")
+    hints = typing.get_type_hints(cls)
+    fields = [field for field in dataclasses.fields(cls) if field.init]
+    parts = {field.name: compiled(hints[field.name], active | {cls}) for field in fields}
+    required = [
+        field.name
+        for field in fields
+        if field.default is dataclasses.MISSING and field.default_factory is dataclasses.MISSING
+    ]
+    schema = {
+        "type": "object",
+        "properties": {name: part[0] for name, part in parts.items()},
+        "required": required,
+        "additionalProperties": False,
+    }
+
+    def convert(value: Any, path: str) -> Any:
+        if not isinstance(value, dict):
+            raise rejected(path, "must be an object")
+        missing = [name for name in required if name not in value]
+        if missing:
+            raise rejected(path, f"is missing {', '.join(missing)}")
+        unknown = sorted(set(value) - set(parts))
+        if unknown:
+            raise rejected(path, f"has unknown fields {', '.join(unknown)}")
+        return cls(
+            **{name: parts[name][1](element, f"{path}.{name}") for name, element in value.items()}
+        )
+
+    return schema, convert

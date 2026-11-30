@@ -9,6 +9,7 @@ from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
     embed_texts,
+    object_schema,
     read_within_attempts,
     unit_confidence,
 )
@@ -20,6 +21,16 @@ LabelVectors = Mapping[str, Sequence[Sequence[float]]]
 SINGLE_FIELD = "label"
 MULTIPLE_FIELD = "labels"
 BATCH_FIELD = "results"
+SINGLE_PROMPT = (
+    "Classify the input into one of the given labels. "
+    "Answer null as the label when none of them fits."
+)
+MULTIPLE_PROMPT = "List every given label that applies to the input, or none."
+BATCH_PROMPT = (
+    "Classify each input, in order, into one of the given labels. "
+    "Answer null as the label of an input when none of them fits."
+)
+CONFIDENCE_SCHEMA = {"type": ["number", "null"], "minimum": 0, "maximum": 1}
 
 
 class ClassificationInvalid(SdkError): ...
@@ -53,6 +64,17 @@ class Classification:
     @property
     def labels(self) -> tuple[str, ...]:
         return tuple(choice.name for choice in self.choices)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "label": self.label,
+            "labels": list(self.labels),
+            "confidence": self.confidence,
+            "choices": [
+                {"name": choice.name, "confidence": choice.confidence} for choice in self.choices
+            ],
+            "decided_by": self.decided_by,
+        }
 
 
 def classify_by_rules(
@@ -128,6 +150,31 @@ def described(labels: Sequence[Label]) -> list[dict[str, str]]:
     return [{"name": label.name, "description": label.description} for label in labels]
 
 
+def single_schema(labels: Sequence[Label]) -> dict[str, Any]:
+    names: list[str | None] = [label.name for label in labels]
+    return object_schema(
+        {SINGLE_FIELD: {"enum": [*names, None]}, "confidence": CONFIDENCE_SCHEMA}, [SINGLE_FIELD]
+    )
+
+
+def multiple_schema(labels: Sequence[Label]) -> dict[str, Any]:
+    names = [label.name for label in labels]
+    return object_schema(
+        {MULTIPLE_FIELD: {"type": "array", "items": {"enum": names}, "uniqueItems": True}},
+        [MULTIPLE_FIELD],
+    )
+
+
+def batch_schema(labels: Sequence[Label], count: int) -> dict[str, Any]:
+    results = {
+        "type": "array",
+        "items": single_schema(labels),
+        "minItems": count,
+        "maxItems": count,
+    }
+    return object_schema({BATCH_FIELD: results}, [BATCH_FIELD])
+
+
 def candidates_of(labels: Sequence[Label]) -> dict[str, str]:
     return {comparable(label.name): label.name for label in labels}
 
@@ -142,7 +189,12 @@ async def classify_by_model(
     multiple: bool,
     attempts: int,
 ) -> tuple[Choice, ...]:
-    request = ModelRequest(prompt, subject, {"labels": described(labels), "multiple": multiple})
+    request = ModelRequest(
+        prompt or (MULTIPLE_PROMPT if multiple else SINGLE_PROMPT),
+        subject,
+        {"labels": described(labels), "multiple": multiple},
+        multiple_schema(labels) if multiple else single_schema(labels),
+    )
     candidates = candidates_of(labels)
     read = multiple_choices if multiple else single_choice
     return await read_within_attempts(
@@ -165,9 +217,10 @@ async def classify_batch_by_model(
     attempts: int,
 ) -> tuple[tuple[Choice, ...], ...]:
     request = ModelRequest(
-        prompt,
+        prompt or BATCH_PROMPT,
         list(subjects),
         {"labels": described(labels), "multiple": False, "batch": True},
+        batch_schema(labels, len(subjects)),
     )
     candidates = candidates_of(labels)
     return await read_within_attempts(

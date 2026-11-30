@@ -3,7 +3,7 @@ from typing import Any, SupportsFloat, cast
 
 import pytest
 
-from block_fakes import running, scripted
+from block_fakes import plain, running, scripted
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
 from motif.agent.blocks.repository.search import Document
 from motif.agent.blocks.rerank import (
@@ -43,7 +43,7 @@ async def test_rerank_with_a_model_orders_by_score_and_replaces_scores() -> None
         ranked = await rerank(ctx, "fruit", DOCUMENTS, provider=model.provider, limit=2)
     assert ids(ranked) == ["b", "c"]
     assert [document.score for document in ranked] == [0.9, 0.5]
-    assert model.requests == [
+    assert plain(model.requests) == [
         ModelRequest(
             DEFAULT_PROMPT,
             {

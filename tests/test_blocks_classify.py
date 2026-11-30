@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from block_fakes import EventLog, codes, running, scripted, verified
+from block_fakes import EventLog, codes, plain, running, scripted, verified
 from motif.agent.blocks.classify import (
     AllowedLabelVerifier,
     Choice,
@@ -49,7 +49,7 @@ async def test_classify_falls_back_from_rules_to_the_model() -> None:
         )
     assert by_rules.decided_by == "rules"
     assert by_model == Classification((Choice("other", 0.7),), "model")
-    assert model.requests == [
+    assert plain(model.requests) == [
         ModelRequest(
             "intent?",
             "hello",
@@ -279,6 +279,44 @@ async def test_classify_batch_uses_rules_first_and_one_model_call_for_the_rest()
     }
     assert model.requests[1].input == [{"subject": "money"}]
     assert structured == (Classification((Choice("refund"),), "model"),)
+
+
+async def test_classify_batch_asks_once_per_distinct_input_and_splits_large_batches() -> None:
+    model = scripted(
+        {"results": [{"label": "other"}, {"label": "delivery"}]},
+        {"results": [{"label": "refund"}]},
+    )
+    texts = ["hi", "where?", "hi", "환불", "where?", "money?"]
+    structured = scripted({"results": [{"label": "other"}]}, name="structured")
+    async with running(model.provider, structured.provider) as ctx:
+        results = await classify_batch(
+            ctx, texts, LABELS, rules=RULES, model=model.provider, batch_size=2
+        )
+        same = await classify_batch(
+            ctx, [{"q": 1, "r": 2}, {"r": 2, "q": 1}], LABELS, model=structured.provider
+        )
+    assert [request.input for request in model.requests] == [["hi", "where?"], ["money?"]]
+    assert [(result.label, result.decided_by) for result in results] == [
+        ("other", "model"),
+        ("delivery", "model"),
+        ("other", "model"),
+        ("refund", "rules"),
+        ("delivery", "model"),
+        ("refund", "model"),
+    ]
+    assert structured.requests[0].input == [{"q": 1, "r": 2}]
+    assert [result.label for result in same] == ["other", "other"]
+
+
+@pytest.mark.parametrize("batch_size", [0, -1, True])
+async def test_classify_batch_refuses_a_batch_size_below_one(batch_size: int) -> None:
+    model = scripted({"results": []})
+    async with running(model.provider) as ctx:
+        with pytest.raises(ValueError, match="batch_size: must be at least 1"):
+            await classify_batch(ctx, ["x"], LABELS, model=model.provider, batch_size=batch_size)
+        with pytest.raises(ValueError, match="every input must be a JSON value"):
+            await classify_batch(ctx, [{"x": {1, 2}}], LABELS, model=model.provider)
+    assert model.calls == 0
 
 
 async def test_classify_batch_skips_the_model_when_rules_decide_everything() -> None:

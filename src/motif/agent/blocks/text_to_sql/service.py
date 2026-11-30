@@ -19,11 +19,18 @@ except ModuleNotFoundError as error:
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
+    object_schema,
     read_within_attempts,
 )
 from motif.agent.sdk import Context, SdkError
 
 SQL_FIELD = "sql"
+SQL_PROMPT = (
+    "Write one read-only SQL SELECT statement in the dialect from the settings that answers the "
+    "question. Use only the tables and columns of the schema in the settings, add a LIMIT, and "
+    "write no comments."
+)
+SQL_SCHEMA = object_schema({SQL_FIELD: {"type": "string", "minLength": 1}}, [SQL_FIELD])
 SQL_MISSING = "sql_missing"
 NOT_PARSABLE = "not_parsable"
 MULTIPLE_STATEMENTS = "multiple_statements"
@@ -631,7 +638,12 @@ async def sql_by_model(
     *,
     attempts: int,
 ) -> str:
-    request = ModelRequest(prompt, question, {"schema": schema, "dialect": policy.dialect})
+    request = ModelRequest(
+        prompt or SQL_PROMPT,
+        question,
+        {"schema": schema, "dialect": policy.dialect},
+        SQL_SCHEMA,
+    )
     return await read_within_attempts(
         ctx,
         model,

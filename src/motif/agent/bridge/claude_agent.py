@@ -7,6 +7,7 @@ from typing import Any, NotRequired, TypedDict, cast
 
 from motif.agent.bridge.rules import ToolCheck, refusal
 from motif.agent.bridge.tools import ExternalTools, MediatedContext, MediatedTool, mediated_function
+from motif.agent.core.kernel import MediationDenied
 
 MODULE = "bridge/claude_agent.py"
 PRE_TOOL_USE = "PreToolUse"
@@ -92,7 +93,8 @@ def tool_gate(
         try:
             await builtins.authorize(ctx, name, tool_input)
         except Exception as error:
-            reason = f"{type(error).__name__}: {error}"
+            told = error.reason if isinstance(error, MediationDenied) else error
+            reason = f"{type(error).__name__}: {told}"
             return _decision("deny", f"{MODULE}: tools: '{name}' is not authorized ({reason})")
         kind, resource, action = builtins.route(name)
         return _decision("allow", f"{MODULE}: tools: authorized as {kind}:{resource}.{action}")

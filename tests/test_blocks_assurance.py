@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from block_fakes import FakeCalls, codes, running, scripted, verified
+from block_fakes import FakeCalls, codes, plain_asked, running, scripted, verified
 from motif.agent.blocks.assurance import ComplianceVerifier, InjectionVerifier
 from motif.agent.blocks.generate import generate
 from motif.agent.sdk import MODEL_ACTION, ReleaseDecision, Verdict, agent
@@ -59,7 +59,7 @@ async def test_injection_verifier_asks_the_judge_after_the_patterns() -> None:
     calls = FakeCalls(invoked={"injected": False})
     result = await verified(verifier, {"q": "hi"}, [{"doc": "facts"}], calls)
     assert result.verdict is Verdict.PASS
-    assert calls.asked == [
+    assert plain_asked(calls.asked) == [
         (
             "invoke",
             "judge",

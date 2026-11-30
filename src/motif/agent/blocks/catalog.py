@@ -2,7 +2,9 @@ import importlib
 from collections.abc import Callable
 from typing import Any
 
+from motif.agent.blocks.answer import answer
 from motif.agent.blocks.calculate import calculate
+from motif.agent.blocks.chunk import chunk
 from motif.agent.blocks.clarify import clarify
 from motif.agent.blocks.classify import classify, classify_batch
 from motif.agent.blocks.dispatch_tool import dispatch_tool
@@ -13,6 +15,7 @@ from motif.agent.blocks.link_entity import link_entity
 from motif.agent.blocks.mask_pii import mask_pii
 from motif.agent.blocks.merge_ranked import merge_ranked
 from motif.agent.blocks.normalize import normalize
+from motif.agent.blocks.pack_context import pack_context
 from motif.agent.blocks.parse_document import parse_document
 from motif.agent.blocks.render_template import render_template
 from motif.agent.blocks.rerank import rerank
@@ -28,7 +31,9 @@ SQL_BLOCKS = (
     ("motif.agent.blocks.query_sql", "query_sql"),
 )
 CORE_BLOCKS: tuple[Callable[..., Any], ...] = (
+    answer,
     calculate,
+    chunk,
     clarify,
     classify,
     classify_batch,
@@ -41,6 +46,7 @@ CORE_BLOCKS: tuple[Callable[..., Any], ...] = (
     merge_ranked,
     parse_document,
     normalize,
+    pack_context,
     render_template,
     resolve_date,
     retrieve,

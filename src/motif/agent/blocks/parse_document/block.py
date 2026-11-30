@@ -9,12 +9,24 @@ from motif.agent.blocks.parse_document.service import (
     parsed_document,
     valid_source,
 )
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, call_model
+from motif.agent.blocks.repository.model import (
+    ModelProvider,
+    ModelRequest,
+    call_model,
+    object_schema,
+)
 from motif.agent.sdk import Context, block
 
 DEFAULT_PROMPT = (
     "Extract the document text faithfully. Return a JSON object with 'pages' "
     "containing consecutive 1-based page numbers and text. Do not invent content."
+)
+PAGE_SCHEMA = object_schema(
+    {"number": {"type": "integer", "minimum": 1}, "text": {"type": "string"}}, ["number", "text"]
+)
+PAGES_SCHEMA = object_schema(
+    {"pages": {"type": "array", "items": PAGE_SCHEMA, "minItems": 1, "maxItems": MAX_PAGES}},
+    ["pages"],
 )
 
 
@@ -36,6 +48,7 @@ async def parse_document(
                 prompt,
                 document_payload(source, media_type),
                 {"task": "parse_document", "maximum_pages": MAX_PAGES},
+                PAGES_SCHEMA,
             ),
         )
     else:

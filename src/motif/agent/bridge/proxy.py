@@ -299,10 +299,11 @@ class _ModelProxy:
                 content=request.body,
             )
         except (RequestRefused, MediationDenied) as error:
+            refusal = error.reason if isinstance(error, MediationDenied) else error
             return _error_answer(
                 HTTPStatus.FORBIDDEN,
                 "permission_error",
-                f"{MODULE}: request: refused by mediation: {error}",
+                f"{MODULE}: request: refused by mediation: {refusal}",
             )
         except Exception as error:
             return _error_answer(

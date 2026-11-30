@@ -207,7 +207,7 @@ async def test_needs_evidence_skips_the_function_without_evidence() -> None:
     assert codes == ["evidence_missing", "", "evidence_missing"]
 
 
-async def test_release_evidence_feeds_only_receipts_issued_at_release() -> None:
+async def test_release_evidence_is_checked_even_after_a_verify_with_other_evidence() -> None:
     seen: list[tuple[str, int]] = []
 
     @verifier("v.ev", needs_evidence=True)
@@ -234,7 +234,7 @@ async def test_release_evidence_feeds_only_receipts_issued_at_release() -> None:
         first, result = await verified_first(ctx)
     assert first is Verdict.PASS
     assert result.decision is ReleaseDecision.RELEASE
-    assert seen == [("release", 1)]
+    assert seen == [("release", 1), ("release", 2)]
 
 
 def test_snapshot_value_is_decoded_fresh_each_time() -> None:

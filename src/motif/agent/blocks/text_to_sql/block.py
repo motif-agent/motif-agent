@@ -15,10 +15,12 @@ async def text_to_sql(
     question: str,
     *,
     model: ModelProvider,
-    prompt: str,
+    prompt: str | None = None,
     policy: SqlPolicy,
     schema: Mapping[str, Any] | None = None,
     attempts: int = 1,
 ) -> str:
     require_attempts(attempts, "blocks/text_to_sql/block.py")
-    return await sql_by_model(ctx, model, question, prompt, policy, schema or {}, attempts=attempts)
+    return await sql_by_model(
+        ctx, model, question, prompt or "", policy, schema or {}, attempts=attempts
+    )

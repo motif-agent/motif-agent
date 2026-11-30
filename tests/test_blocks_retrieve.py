@@ -71,7 +71,7 @@ async def test_retrieve_validates_its_arguments_before_searching() -> None:
 @pytest.mark.parametrize(
     ("response", "message"),
     [
-        ([], "must be a JSON object"),
+        ("documents", "must be a JSON object"),
         ({}, "documents: must be a list"),
         ({"documents": {"id": "x"}}, "documents: must be a list"),
         ({"documents": ["d1"]}, "every entry must be a JSON object"),
@@ -81,6 +81,10 @@ async def test_retrieve_validates_its_arguments_before_searching() -> None:
         ({"documents": [{"id": "x", "text": "t", "score": "high"}]}, "score: must be a number"),
         ({"documents": [{"id": "x", "text": "t", "score": True}]}, "score: must be a number"),
         ({"documents": [{"id": "x", "text": "t", "metadata": []}]}, "metadata: must be a JSON"),
+        (
+            {"documents": [{"id": "x", "text": "first"}, {"id": "x", "text": "second"}]},
+            "id: 'x' appears more than once",
+        ),
     ],
 )
 async def test_retrieve_refuses_a_malformed_search_response(response: Any, message: str) -> None:

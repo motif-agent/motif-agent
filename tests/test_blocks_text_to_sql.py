@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from block_fakes import codes, running, scripted, verified
+from block_fakes import codes, plain, running, scripted, verified
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
 from motif.agent.blocks.text_to_sql import (
     SqlInvalid,
@@ -37,7 +37,7 @@ async def test_text_to_sql_returns_permitted_sql_and_describes_the_task() -> Non
             schema=SCHEMA,
         )
     assert sql == GOOD
-    assert model.requests == [
+    assert plain(model.requests) == [
         ModelRequest("write sql", "top orders", {"schema": SCHEMA, "dialect": "postgres"})
     ]
 

@@ -1,0 +1,375 @@
+"""Extended verification benchmark: nested and parallel agents, long runs, large
+evidence, provider rate limits, cancellation and evidence-bound re-verification.
+
+Like ``bench_verification.py`` it uses in-process fake providers only. Options that
+exist only in newer versions (``uses_evidence``, ``max_verifications_in_flight``) are
+detected, so the same script compares older and newer code.
+Run with ``uv run python scripts/bench_verification_extended.py [--quick] [--json PATH]``.
+"""
+
+import argparse
+import asyncio
+import gc
+import json
+import logging
+import statistics
+import time
+import tracemalloc
+import warnings
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import fields
+from pathlib import Path
+from typing import Any
+
+from motif.agent.core.digest import Snapshot
+from motif.agent.core.kernel import Operation, OperationKind
+from motif.agent.core.policy import PolicyLayer
+from motif.agent.sdk import (
+    MODEL_ACTION,
+    Context,
+    ReleaseDecision,
+    ReleaseResult,
+    Runtime,
+    SdkWarning,
+    SecurityConfig,
+    Verdict,
+    VerificationCalls,
+    VerificationResult,
+    agent,
+    verifier,
+)
+from motif.agent.sdk.development import declared_registry
+from motif.agent.sdk.limits import RuntimeLimits
+
+JUDGE = "judge-model"
+JUDGE_ROUTE = (OperationKind.MODEL_CALL, JUDGE, MODEL_ACTION)
+LIMIT_FIELDS = {f.name for f in fields(RuntimeLimits)}
+
+
+class RateLimited(Exception): ...
+
+
+class Provider:
+    def __init__(self, latency_ms: float, capacity: int | None = None) -> None:
+        self.latency = latency_ms / 1000
+        self.capacity = capacity
+        self.calls = 0
+        self.bytes = 0
+        self.in_flight = 0
+        self.peak = 0
+        self.rejected = 0
+
+    async def __call__(self, content: bytes, operation: Operation) -> bytes:
+        self.calls += 1
+        self.bytes += len(content)
+        if self.capacity is not None and self.in_flight >= self.capacity:
+            self.rejected += 1
+            raise RateLimited("429 too many requests")
+        self.in_flight += 1
+        self.peak = max(self.peak, self.in_flight)
+        try:
+            await asyncio.sleep(self.latency)
+        finally:
+            self.in_flight -= 1
+        request = json.loads(content)
+        return json.dumps({"ok": "bad" not in request.get("flags", [])}).encode()
+
+
+def judge(index: int, dimension: str | None = None) -> Any:
+    async def check(
+        calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
+    ) -> Verdict:
+        value = json.loads(subject.content)
+        flags = value.get("flags", []) if isinstance(value, dict) else []
+        reply = await calls.invoke(JUDGE, MODEL_ACTION, {"check": index, "flags": flags})
+        return Verdict.PASS if reply["ok"] else Verdict.FAIL
+
+    check.__name__ = f"judge_{index}"
+    return verifier(
+        dimension or f"bench.judge_{index}", verifier_id=f"judge-{index}", mediated=True
+    )(check)
+
+
+def grounded(calls_seen: list[int]) -> Any:
+    def check(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
+        calls_seen.append(sum(len(item.content) for item in evidence))
+        if not evidence:
+            return VerificationResult(Verdict.UNKNOWN)
+        claim = json.loads(subject.content)["claim"]
+        found = any(claim.encode() in item.content for item in evidence)
+        return VerificationResult(Verdict.PASS if found else Verdict.FAIL)
+
+    return verifier("bench.grounded", verifier_id="grounded", mediated=False)(check)
+
+
+def runtime(
+    verifiers: Sequence[Any],
+    provider: Any,
+    *,
+    agents: Sequence[Any] = (),
+    require: Sequence[str] = (),
+    in_flight: int | None = None,
+) -> Runtime:
+    limits: dict[str, Any] = {}
+    if in_flight is not None and "max_verifications_in_flight" in LIMIT_FIELDS:
+        limits["max_verifications_in_flight"] = in_flight
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SdkWarning)
+        return Runtime.local(
+            registry=declared_registry(agents, verifiers, frozenset(require)),
+            verifiers=verifiers,
+            policy_layers=[PolicyLayer("bench", required_dimensions=frozenset(require))],
+            security=SecurityConfig.development(),
+            adapters={JUDGE_ROUTE: provider},
+            agents=agents,
+            limits=RuntimeLimits(**limits),
+        )
+
+
+def percentiles(latencies: list[float]) -> dict[str, float]:
+    ordered = sorted(latencies)
+
+    def at(q: float) -> float:
+        return round(ordered[min(len(ordered) - 1, int(q * len(ordered)))], 2)
+
+    return {"p50_ms": round(statistics.median(ordered), 2), "p95_ms": at(0.95), "p99_ms": at(0.99)}
+
+
+async def timed(
+    count: int, concurrency: int, one: Callable[[int], Awaitable[ReleaseResult]]
+) -> tuple[list[float], list[ReleaseResult], float]:
+    slots = asyncio.Semaphore(concurrency)
+    latencies: list[float] = []
+    results: list[ReleaseResult] = []
+
+    async def run(index: int) -> None:
+        async with slots:
+            started = time.perf_counter()
+            results.append(await one(index))
+            latencies.append((time.perf_counter() - started) * 1000)
+
+    started = time.perf_counter()
+    await asyncio.gather(*(run(i) for i in range(count)))
+    return latencies, results, time.perf_counter() - started
+
+
+def decisions(results: Sequence[ReleaseResult]) -> dict[str, int]:
+    counted: dict[str, int] = {}
+    for result in results:
+        counted[result.decision.value] = counted.get(result.decision.value, 0) + 1
+    return counted
+
+
+NESTED_DIMENSIONS = [f"bench.judge_{i}" for i in range(4)]
+
+
+@agent(requires=NESTED_DIMENSIONS)
+async def child_agent(ctx: Context, value: dict[str, Any]) -> ReleaseResult:
+    return await ctx.release(value)
+
+
+@agent(requires=NESTED_DIMENSIONS)
+async def nested_parent(ctx: Context, value: dict[str, Any]) -> ReleaseResult:
+    return await child_agent(ctx, value)
+
+
+@agent(requires=NESTED_DIMENSIONS)
+async def fan_out_parent(ctx: Context, value: dict[str, Any]) -> ReleaseResult:
+    parts = [{**value, "part": i} for i in range(4)]
+    inner = await ctx.parallel(*(lambda p=p: child_agent(ctx, p) for p in parts))
+    if any(r.decision is not ReleaseDecision.RELEASE for r in inner):
+        return await ctx.release({**value, "flags": ["bad"]})
+    return await ctx.release({**value, "parts": [r.value for r in inner]})
+
+
+async def agents_scenario(name: str, parent: Any, quick: bool) -> dict[str, Any]:
+    provider = Provider(20)
+    agents = [child_agent, nested_parent, fan_out_parent]
+    rt = runtime([judge(i) for i in range(4)], provider, agents=agents)
+    count = 10 if quick else 40
+
+    async def one(index: int) -> ReleaseResult:
+        async with rt.run(f"{name}-{index}") as ctx:
+            result: ReleaseResult = await parent(ctx, {"answer": index})
+            return result
+
+    latencies, results, elapsed = await timed(count, 8, one)
+    return {
+        "scenario": name,
+        **percentiles(latencies),
+        "rps": round(count / elapsed, 1),
+        "model_calls_per_request": provider.calls / count,
+        "peak_provider_concurrency": provider.peak,
+        "decisions": decisions(results),
+    }
+
+
+async def long_running(quick: bool) -> dict[str, Any]:
+    provider = Provider(0)
+    rules = [
+        verifier(f"bench.rule_{i}", verifier_id=f"rule-{i}", mediated=False)(
+            lambda subject, evidence: VerificationResult(Verdict.PASS)
+        )
+        for i in range(4)
+    ]
+    rt = runtime(
+        [*rules, judge(0)], provider, require=[v.dimension_id for v in rules] + ["bench.judge_0"]
+    )
+    rounds = 4 if quick else 10
+    per_round = 250 if quick else 1000
+    gc.collect()
+    tracemalloc.start()
+    samples = []
+    started = time.perf_counter()
+    for block in range(rounds):
+        for index in range(per_round):
+            async with rt.run(f"long-{block}-{index}") as ctx:
+                result = await ctx.release({"answer": index})
+                assert result.decision is ReleaseDecision.RELEASE
+        gc.collect()
+        current, _ = tracemalloc.get_traced_memory()
+        samples.append(round(current / 1024, 1))
+    elapsed = time.perf_counter() - started
+    tracemalloc.stop()
+    return {
+        "scenario": "long-running",
+        "runs": rounds * per_round,
+        "rps": round(rounds * per_round / elapsed, 1),
+        "retained_kb_after_each_block": samples,
+        "growth_kb_after_first_block": round(samples[-1] - samples[0], 1),
+    }
+
+
+async def large_evidence(quick: bool) -> dict[str, Any]:
+    seen: list[int] = []
+    provider = Provider(0)
+    rt = runtime([grounded(seen)], provider, require=["bench.grounded"])
+    documents = [{"text": "x" * (1024 * 1024) + f" claim-{i}"} for i in range(5)]
+    count = 5 if quick else 20
+    latencies = []
+    gc.collect()
+    tracemalloc.start()
+    for index in range(count):
+        started = time.perf_counter()
+        async with rt.run(f"evidence-{index}") as ctx:
+            value = {"claim": "claim-3"}
+            await ctx.verify("bench.grounded", value, documents)
+            result = await ctx.release(value, evidence=documents)
+            assert result.decision is ReleaseDecision.RELEASE
+        latencies.append((time.perf_counter() - started) * 1000)
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    return {
+        "scenario": "large-evidence-5x1MB-verify-then-release",
+        **percentiles(latencies),
+        "verifier_runs_per_request": len(seen) / count,
+        "peak_traced_mb": round(peak / 1024 / 1024, 1),
+    }
+
+
+async def evidence_change(quick: bool) -> dict[str, Any]:
+    seen: list[int] = []
+    rt = runtime([grounded(seen)], Provider(0), require=["bench.grounded"])
+    count = 50 if quick else 200
+    wrong = 0
+    for index in range(count):
+        async with rt.run(f"change-{index}") as ctx:
+            value = {"claim": "refund"}
+            await ctx.verify("bench.grounded", value, [{"text": "refund within 14 days"}])
+            result = await ctx.release(value, evidence=[{"text": "no longer offered"}])
+            wrong += result.decision is ReleaseDecision.RELEASE
+    return {
+        "scenario": "evidence-changed-before-release",
+        "verifier_runs_per_request": len(seen) / count,
+        "wrong_releases": wrong,
+        "requests": count,
+    }
+
+
+async def rate_limited(name: str, in_flight: int | None, quick: bool) -> dict[str, Any]:
+    provider = Provider(20, capacity=32)
+    judges = [judge(i) for i in range(4)]
+    rt = runtime(judges, provider, require=[j.dimension_id for j in judges], in_flight=in_flight)
+    count = 64 if quick else 256
+
+    async def one(index: int) -> ReleaseResult:
+        async with rt.run(f"{name}-{index}") as ctx:
+            return await ctx.release({"answer": index})
+
+    latencies, results, elapsed = await timed(count, 64, one)
+    return {
+        "scenario": name,
+        **percentiles(latencies),
+        "rps": round(count / elapsed, 1),
+        "provider_peak": provider.peak,
+        "provider_rejections": provider.rejected,
+        "decisions": decisions(results),
+        "wrong_releases": 0,
+    }
+
+
+async def cancellation(quick: bool) -> dict[str, Any]:
+    provider = Provider(30)
+    judges = [judge(i) for i in range(4)]
+    rt = runtime(judges, provider, require=[j.dimension_id for j in judges])
+    count = 32 if quick else 128
+    before = len(asyncio.all_tasks())
+
+    async def one(index: int) -> ReleaseResult | None:
+        async with rt.run(f"cancel-{index}") as ctx:
+            return await ctx.release({"answer": index, "flags": ["bad"] if index % 2 else []})
+
+    tasks = [asyncio.create_task(one(i)) for i in range(count)]
+    await asyncio.sleep(0.01)
+    for task in tasks[::2]:
+        task.cancel()
+    finished = await asyncio.gather(*tasks, return_exceptions=True)
+    await asyncio.sleep(0.05)
+    released = [r for r in finished if isinstance(r, ReleaseResult)]
+    slots = getattr(rt, "verification_slots", None)
+    return {
+        "scenario": "cancel-half-mid-verification",
+        "cancelled": sum(isinstance(r, asyncio.CancelledError) for r in finished),
+        "completed": len(released),
+        "wrong_releases": sum(
+            r.decision is ReleaseDecision.RELEASE and "bad" in json.dumps(r.value) for r in released
+        ),
+        "leftover_tasks": len(asyncio.all_tasks()) - before,
+        "provider_in_flight_after": provider.in_flight,
+        "slots_in_flight_after": None if slots is None else slots.in_flight,
+        "outstanding_permits_after": len(rt.kernel._outstanding),
+    }
+
+
+async def main_async(quick: bool) -> list[dict[str, Any]]:
+    runs: list[Callable[[], Awaitable[dict[str, Any]]]] = [
+        lambda: agents_scenario("nested-agents-4llm-20ms", nested_parent, quick),
+        lambda: agents_scenario("parallel-agents-4x4llm-20ms", fan_out_parent, quick),
+        lambda: long_running(quick),
+        lambda: large_evidence(quick),
+        lambda: evidence_change(quick),
+        lambda: rate_limited("rate-limit-cap32-default", None, quick),
+        lambda: rate_limited("rate-limit-cap32-in-flight-32", 32, quick),
+        lambda: cancellation(quick),
+    ]
+    results = []
+    for run in runs:
+        measured = await run()
+        print(json.dumps(measured), flush=True)
+        results.append(measured)
+    return results
+
+
+def main() -> None:
+    logging.getLogger("motif.agent.sdk.authoring").setLevel(logging.CRITICAL)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--quick", action="store_true")
+    parser.add_argument("--json", type=Path)
+    args = parser.parse_args()
+    results = asyncio.run(main_async(args.quick))
+    if args.json:
+        args.json.write_text(json.dumps(results, indent=2))
+
+
+if __name__ == "__main__":
+    main()

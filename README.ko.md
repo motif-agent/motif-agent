@@ -53,7 +53,9 @@
 motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 
 - **관리 대상 호출은 모두 커널을 지납니다.** `ctx.invoke`와 `ctx.call`은 어댑터가 실행되기 전에 경로, 정책, Permit을 확인하는 중재 커널을 거칩니다. 아무도 등록하지 않은 경로는 시도되지 않고 거부됩니다. `ctx`나 `motif.agent.bridge`를 거치지 않고 SDK나 HTTP 클라이언트를 직접 부르는 호출은 보지 못합니다.
-- **정책이 요구하는 검증 없이는 아무것도 나가지 않습니다.** `ctx.release`는 실제로 내보내려는 값을 봅니다. 요구된 검증이 빠졌으면 그때 실행하고, 검증한 뒤 값이 바뀌었으면 다시 검증합니다. 이때 실행되는 검증에는 근거(evidence)가 전달되지 않으므로, 출처와 대조하는 검증기는 송출 전에 `ctx.verify(차원, 값, evidence=...)`를 불러야 합니다. 실패하거나 알 수 없는 판정이면 막습니다.
+- **정책이 요구하는 검증 없이는 아무것도 나가지 않습니다.** `ctx.release`는 실제로 내보내려는 값을 봅니다. 요구된 검증이 빠졌으면 그때 실행하고, 검증한 뒤 값이 바뀌었으면 다시 검증합니다. 실패하거나 알 수 없는 판정이면 막습니다.
+- **송출은 근거(evidence)에 묶입니다.** `ctx.release(값, evidence=...)`는 정확히 그 근거 목록(같은 항목, 같은 순서)으로 검사한 통과만 인정합니다. 항목을 더하거나 빼거나 순서를 바꾼 목록을 포함해 다른 목록이면, 송출의 근거로 검증기를 다시 실행합니다. 이전 근거로 받은 실패나 알 수 없는 판정은 여전히 그 값을 막습니다. 근거 없이 `ctx.release(값)`을 부르면 이 에이전트 호출에서 그 값에 대해 받은 모든 Receipt로 판정하므로, 먼저 `ctx.verify(차원, 값, evidence=...)`를 부르거나 송출에 근거를 넘기십시오. 이때 송출이 직접 실행하는 검증에는 근거가 전달되지 않습니다. 근거를 읽지 않는 검증기는 `@verifier(..., uses_evidence=False)`로 밝힐 수 있습니다. 그런 검증기에는 근거가 전달되지 않고, 그 Receipt는 어떤 근거에도 유효합니다. 밝히지 않은 검증기는 근거를 읽는 것으로 취급합니다.
+- **검증은 한도 안에서 병렬로 실행됩니다.** 송출이나 `ctx.verify`가 실행해야 하는 검증기들은 함께 시작합니다. 기다리지 않는 검사는 그 자리에서 끝나고, 모델이나 서비스를 기다리는 검사는 송출 하나당 `max_parallel_verifications`(8)개, 런타임 전체에서 이벤트 루프마다 `max_verifications_in_flight`(64)개까지 겹쳐 실행됩니다. 둘 다 `RuntimeLimits`로 정합니다. 런타임 한도를 넘는 검증은 실패하지 않고 차례를 기다립니다. 요구된 검증기는 모두 실행되며, 예외를 내거나 시간 초과된 검증기는 `unknown`으로 처리됩니다.
 - **도구의 부수 효과는 저널에 남습니다.** `ctx.call`은 효과를 디스패치하기 전에 기록하므로, 확정되지 않은 결과는 조용히 재시도되지 않고 알 수 없음(unknown)으로 보고됩니다.
 - **모든 결정이 감사 이벤트로 남습니다.** 실행, 연산, 검증, 송출 결정이 사유 코드와 함께 기록되며, 프롬프트·payload·모델 출력은 담지 않습니다. OpenTelemetry 연결은 이와 별개입니다. `observe`로 감싼 함수는 기본으로 인자와 반환값을 기록하고, 중재된 호출의 본문은 `record_calls=True`일 때 기록됩니다.
 - **에이전트는 평범한 `async` 함수로 남습니다.** 상속할 에이전트 클래스가 없습니다. 데코레이터는 선택이고, `Context`를 직접 쓰는 코드에도 같은 통제가 적용됩니다. 에이전트, 블록, 도구, 어댑터는 `async`여야 합니다. 검증기는 일반 함수여도 되며, 그 경우 이벤트 루프 위에서 실행됩니다. 동기 클라이언트는 `asyncio.to_thread`로 어댑터 뒤에 둘 수 있습니다.
@@ -109,8 +111,8 @@ motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 <tr>
 <td valign="top">
 
-**표준 블록 22종**<br>
-<sub>`classify`, `extract`, `retrieve`, `rerank`, `text_to_sql`, `query_sql`, `guardrail`, `mask_pii`, `structured_output` 등과 짝 검증기, 그리고 모델·검색·마스터·SQL 프로바이더 규약을 제공합니다.</sub>
+**표준 블록 25종**<br>
+<sub>`classify`, `extract`, `retrieve`, `rerank`, `chunk`, `pack_context`, `answer`, `text_to_sql`, `query_sql`, `guardrail`, `mask_pii`, `structured_output` 등과 짝 검증기, 프로바이더가 `probe`로 미리 점검할 수 있는 모델·검색·마스터·SQL 규약, 블록 결과를 `ctx.verify`와 `ctx.release`에 넘기는 `json_value`를 제공합니다. 문자열을 받아 문자열을 돌려주는 LLM 함수를 `chat_model`로 감싸면 모델 블록이 지시문과 응답 JSON Schema를 스스로 보냅니다.</sub>
 
 </td>
 <td valign="top">
@@ -662,7 +664,7 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 |---|---|
 | `motif.agent.core` | 중재 커널과 Permit, 정책 레이어와 번들, 권한과 위임, 승인 장부, Receipt 검증과 송출 게이트, 효과 저널 계약, 정보 라벨. |
 | `motif.agent.sdk` | 공개 API: `Runtime`, `Context`, `OutputGate`, `SecurityConfig`와 `SecurityReport`, `agent`·`block`·`register`·`verifier` 데코레이터, 감사 계약, 백엔드, `VerifiedStream`. |
-| `motif.agent.blocks` | 표준 블록 22종. 블록마다 폴더 하나이고, 짝 검증기와 `repository`의 프로바이더 규약을 둡니다. |
+| `motif.agent.blocks` | 표준 블록 25종. 블록마다 폴더 하나이고, 짝 검증기, `repository`의 프로바이더 규약, `answer`와 `CitationVerifier`가 함께 쓰는 인용 규칙, `json_value`를 둡니다. |
 | `motif.agent.bridge` | 공급자 SDK와 외부 프로세스를 커널 뒤에 두는 이음새: HTTP 전송, 모델 프록시, Claude Agent SDK 도구, 요청 규칙 집합. |
 | `motif.agent.ext` | 확장: Ed25519 서명, 영속 로그와 저널, JSONL·SQLite·outbox 감사 저장소, Postgres 효과 저널, MCP, LangChain, OpenTelemetry, 사람 검증, 기록·재생, 정적 분석기, OpenAI 호환 공급자. |
 | `motif.agent.devtools` | `AgentApp`, 매니페스트 생성, 슬롯 호환성 진단, span 트리 `trace` 읽기, `motif-agent` CLI. 실행 통제에는 관여하지 않습니다. |
@@ -696,7 +698,7 @@ motif agent 열은 `ctx`나 `motif.agent.bridge`를 거친 호출에 해당하�
 - [x] 기존 코드의 출력을 검사하는 `OutputGate`와 개발용 posture의 기록 전용 송출
 - [x] 도구 호출의 효과 저널(메모리, 파일, Postgres)
 - [x] JSONL·SQLite·outbox 감사 저장소와 OpenTelemetry 연결
-- [x] 짝 검증기를 갖춘 표준 블록 22종
+- [x] 짝 검증기를 갖춘 표준 블록 25종
 - [x] 공급자 SDK, LangChain(LangGraph 그래프 안에서도 사용), MCP 연결
 - [x] `motif-agent manifest`·`trace`·`run`·`dev`와 정적 분석기
 - [x] Python 3.12·3.13·3.14 CI와 태그로 실행되는 배포 워크플로

@@ -11,6 +11,7 @@ from motif.agent.blocks.structured_output import (
     StructuredOutputInvalid,
     structured_output,
 )
+from motif.agent.blocks.structured_output.service import STRUCTURED_PROMPT
 from motif.agent.core.kernel import MediationDenied
 from motif.agent.sdk import Verdict
 
@@ -38,11 +39,11 @@ async def test_structured_output_parses_the_model_answer() -> None:
     assert model.requests == [ModelRequest("extract", "two pens", {"t": 0})]
 
 
-async def test_structured_output_sends_an_empty_prompt_by_default() -> None:
+async def test_structured_output_sends_a_default_instruction_and_no_schema_for_a_function() -> None:
     model = scripted({"item": "pen", "quantity": 1})
     async with running(model.provider) as ctx:
         await structured_output(ctx, model.provider, {"text": "a pen"}, order_of)
-    assert model.requests == [ModelRequest("", {"text": "a pen"}, {})]
+    assert model.requests == [ModelRequest(STRUCTURED_PROMPT, {"text": "a pen"}, {})]
 
 
 @pytest.mark.parametrize(

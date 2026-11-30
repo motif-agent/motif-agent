@@ -53,7 +53,9 @@ An agent is a loop that calls models and tools and then hands something back. Th
 motif agent puts a contract between the agent and the outside world:
 
 - **Every managed call passes a kernel.** `ctx.invoke` and `ctx.call` go through a mediation kernel that checks the route, the policy and the permit before the adapter runs. A route nobody registered is denied, not attempted. Calls made straight to an SDK or HTTP client, outside `ctx` and `motif.agent.bridge`, are not seen.
-- **Nothing leaves without the checks its policy requires.** `ctx.release` looks at the value actually being released. If a required verification is missing, it is run then, and if the value changed after it was verified, it is verified again. Verifications run there get no evidence, so a verifier that checks against sources needs `ctx.verify(dimension, value, evidence=...)` before the release. A failed or unknown verdict blocks the value.
+- **Nothing leaves without the checks its policy requires.** `ctx.release` looks at the value actually being released. If a required verification is missing, it is run then, and if the value changed after it was verified, it is verified again. A failed or unknown verdict blocks the value.
+- **A release is bound to its evidence.** `ctx.release(value, evidence=...)` accepts a pass only from a check of that exact evidence list (same items in the same order); any other list, including one with an item added, removed or moved, runs the verifier again with the release's evidence. A failed or unknown verdict for the value under earlier evidence still blocks it. `ctx.release(value)` without evidence is judged on every receipt for the value in this agent call, so call `ctx.verify(dimension, value, evidence=...)` first or pass the evidence to the release; verifications that the release itself runs then get no evidence. A verifier that does not read evidence can say so with `@verifier(..., uses_evidence=False)`: it is never given evidence, and its receipt stands for any evidence. A verifier that does not say so is treated as reading evidence.
+- **Verification runs in parallel within limits.** The verifiers a release or `ctx.verify` has to run are started together: a check that never waits finishes on the spot, and checks that wait on a model or service overlap, at most `max_parallel_verifications` (8) per release and `max_verifications_in_flight` (64) across the runtime per event loop, set through `RuntimeLimits`. A verification over the runtime bound waits its turn instead of failing. Every required verifier still runs, and a verifier that raises or times out counts as `unknown`.
 - **Tool side effects are journaled.** `ctx.call` records each effect before it is dispatched, so an outcome that was never confirmed is reported as unknown instead of silently retried.
 - **Every decision leaves an audit event.** Runs, operations, verifications and release decisions are written as events with reason codes, without prompts, payloads or model output. The OpenTelemetry bridge is separate: functions wrapped in `observe` record their arguments and return values by default, and mediated call bodies are recorded with `record_calls=True`.
 - **Your agent stays a plain `async` function.** There is no agent class to inherit. Decorators are optional, and the same controls apply to code that uses `Context` directly. Agents, blocks, tools and adapters must be `async`. A verifier may be a plain function, and it then runs on the event loop. A synchronous client can sit behind an adapter through `asyncio.to_thread`.
@@ -109,8 +111,8 @@ motif agent puts a contract between the agent and the outside world:
 <tr>
 <td valign="top">
 
-**22 standard blocks**<br>
-<sub>`classify`, `extract`, `retrieve`, `rerank`, `text_to_sql`, `query_sql`, `guardrail`, `mask_pii`, `structured_output` and more, with paired verifiers and provider contracts for models, search, master data and SQL.</sub>
+**25 standard blocks**<br>
+<sub>`classify`, `extract`, `retrieve`, `rerank`, `chunk`, `pack_context`, `answer`, `text_to_sql`, `query_sql`, `guardrail`, `mask_pii`, `structured_output` and more, with paired verifiers, provider contracts for models, search, master data and SQL that providers can `probe`, and `json_value` to hand block results to `ctx.verify` and `ctx.release`. Wrap any text-in, text-out LLM function with `chat_model` and every model block sends its own instruction and response JSON Schema.</sub>
 
 </td>
 <td valign="top">
@@ -661,7 +663,7 @@ The kernel keeps its state in the process. What is shared between workers is wha
 |---|---|
 | `motif.agent.core` | Mediation kernel and permits, policy layers and bundles, permissions and delegation, approval ledger, receipt verification and the release gate, effect journal contract, information labels. |
 | `motif.agent.sdk` | Public API: `Runtime`, `Context`, `OutputGate`, `SecurityConfig` and `SecurityReport`, the `agent` / `block` / `register` / `verifier` decorators, audit contracts, backends and `VerifiedStream`. |
-| `motif.agent.blocks` | 22 standard blocks, one folder each, with paired verifiers and provider contracts in `repository`. |
+| `motif.agent.blocks` | 25 standard blocks, one folder each, with paired verifiers, provider contracts in `repository`, the citation rules shared by `answer` and `CitationVerifier`, and `json_value`. |
 | `motif.agent.bridge` | Seams that put provider SDKs and external processes behind the kernel: HTTP transport, model proxy, Claude Agent SDK tools, request rule sets. |
 | `motif.agent.ext` | Extensions: Ed25519 signing, durable logs and journals, JSONL / SQLite / outbox audit sinks, Postgres effect journal, MCP, LangChain, OpenTelemetry, human review, record and replay, the static analyzer, the OpenAI-compatible provider. |
 | `motif.agent.devtools` | `AgentApp`, the manifest builder, slot compatibility checks, the span-tree `trace` reader and the `motif-agent` CLI. It takes no part in enforcement. |
@@ -695,7 +697,7 @@ The motif agent column holds for calls made through `ctx` or `motif.agent.bridge
 - [x] `OutputGate` for outputs of existing code, and report-only releases in the development posture
 - [x] Effect journal for tool calls (memory, file, Postgres)
 - [x] Audit events with JSONL, SQLite and outbox sinks, and an OpenTelemetry bridge
-- [x] 22 standard blocks with paired verifiers
+- [x] 25 standard blocks with paired verifiers
 - [x] Bridges for provider SDKs, LangChain (also inside LangGraph graphs), MCP
 - [x] `motif-agent manifest`, `trace`, `run` and `dev`, and the static analyzer
 - [x] CI on Python 3.12, 3.13 and 3.14, and a tag-triggered publish workflow

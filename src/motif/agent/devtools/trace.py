@@ -114,7 +114,7 @@ def trace_run(path: str | Path, run_id: str) -> RunTrace:
 
 
 def _event_record(event: AuditEvent) -> dict[str, Any]:
-    return {
+    record: dict[str, Any] = {
         "event_id": event.event_id,
         "timestamp": event.timestamp.isoformat(),
         "event_type": str(event.event_type),
@@ -124,6 +124,9 @@ def _event_record(event: AuditEvent) -> dict[str, Any]:
         "reason_code": event.reason_code,
         "replayed": event.replayed,
     }
+    if _unenforced(event):
+        record["unenforced"] = True
+    return record
 
 
 def _operation_record(operation: TracedOperation, trail: frozenset[str]) -> dict[str, Any]:
@@ -175,8 +178,13 @@ def _mermaid_label(*lines: str) -> str:
     return f'"{text}"'
 
 
+def _unenforced(event: AuditEvent) -> bool:
+    return event.attributes.get("enforced") == "false"
+
+
 def _event_summary(event: AuditEvent) -> str:
-    return f"{event.event_type}:{event.decision}" if event.decision else str(event.event_type)
+    summary = f"{event.event_type}:{event.decision}" if event.decision else str(event.event_type)
+    return f"{summary}[unenforced]" if _unenforced(event) else summary
 
 
 def trace_mermaid(trace: RunTrace) -> str:

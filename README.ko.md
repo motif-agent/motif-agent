@@ -30,8 +30,6 @@
 <a href="#사용법"><b>사용법</b></a>
 &nbsp;&nbsp;·&nbsp;&nbsp;
 <a href="https://motif-agent.github.io/motif-doc"><b>문서</b></a>
-&nbsp;&nbsp;·&nbsp;&nbsp;
-<a href="https://github.com/motif-agent/examples"><b>예제</b></a>
 </p>
 
 </div>
@@ -54,11 +52,12 @@
 
 motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 
-- **관리 대상 호출은 모두 커널을 지납니다.** `ctx.invoke`와 `ctx.call`은 어댑터가 실행되기 전에 경로, 정책, Permit을 확인하는 중재 커널을 거칩니다. 아무도 등록하지 않은 경로는 시도되지 않고 거부됩니다.
-- **정책이 요구하는 검증 없이는 아무것도 나가지 않습니다.** `ctx.release`는 실제로 내보내려는 값을 봅니다. 요구된 검증이 빠졌으면 그때 실행하고, 검증한 뒤 값이 바뀌었으면 다시 검증합니다. 실패하거나 알 수 없는 판정이면 막습니다.
+- **관리 대상 호출은 모두 커널을 지납니다.** `ctx.invoke`와 `ctx.call`은 어댑터가 실행되기 전에 경로, 정책, Permit을 확인하는 중재 커널을 거칩니다. 아무도 등록하지 않은 경로는 시도되지 않고 거부됩니다. `ctx`나 `motif.agent.bridge`를 거치지 않고 SDK나 HTTP 클라이언트를 직접 부르는 호출은 보지 못합니다.
+- **정책이 요구하는 검증 없이는 아무것도 나가지 않습니다.** `ctx.release`는 실제로 내보내려는 값을 봅니다. 요구된 검증이 빠졌으면 그때 실행하고, 검증한 뒤 값이 바뀌었으면 다시 검증합니다. 이때 실행되는 검증에는 근거(evidence)가 전달되지 않으므로, 출처와 대조하는 검증기는 송출 전에 `ctx.verify(차원, 값, evidence=...)`를 불러야 합니다. 실패하거나 알 수 없는 판정이면 막습니다.
 - **도구의 부수 효과는 저널에 남습니다.** `ctx.call`은 효과를 디스패치하기 전에 기록하므로, 확정되지 않은 결과는 조용히 재시도되지 않고 알 수 없음(unknown)으로 보고됩니다.
-- **모든 결정이 감사 이벤트로 남습니다.** 실행, 연산, 검증, 송출 결정이 사유 코드와 함께 기록되며, 프롬프트·payload·모델 출력은 담지 않습니다.
-- **에이전트는 평범한 `async` 함수로 남습니다.** 상속할 에이전트 클래스가 없습니다. 데코레이터는 선택이고, `Context`를 직접 쓰는 코드에도 같은 통제가 적용됩니다.
+- **모든 결정이 감사 이벤트로 남습니다.** 실행, 연산, 검증, 송출 결정이 사유 코드와 함께 기록되며, 프롬프트·payload·모델 출력은 담지 않습니다. OpenTelemetry 연결은 이와 별개입니다. `observe`로 감싼 함수는 기본으로 인자와 반환값을 기록하고, 중재된 호출의 본문은 `record_calls=True`일 때 기록됩니다.
+- **에이전트는 평범한 `async` 함수로 남습니다.** 상속할 에이전트 클래스가 없습니다. 데코레이터는 선택이고, `Context`를 직접 쓰는 코드에도 같은 통제가 적용됩니다. 에이전트, 블록, 도구, 어댑터는 `async`여야 합니다. 검증기는 일반 함수여도 되며, 그 경우 이벤트 루프 위에서 실행됩니다. 동기 클라이언트는 `asyncio.to_thread`로 어댑터 뒤에 둘 수 있습니다.
+- **기존 코드는 출력부터 시작할 수 있습니다.** `OutputGate`는 코드가 이미 만든 값을 동기 코드에서 검사하고, `GateMode.REPORT`는 막았을 결정을 기록만 하고 막지는 않습니다.
 
 <br>
 
@@ -75,7 +74,7 @@ motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 <td width="50%" valign="top">
 
 **Receipt 기반 송출 게이트**<br>
-<sub>검증기는 차원마다 `pass`, `fail`, `unknown`, `not_applicable` 판정의 Receipt를 발급합니다. `ctx.release`는 이 Receipt와 현재 정책으로 `release`, `block`, `revise`, `abstain`, `human_review` 중 하나를 정합니다.</sub>
+<sub>검증기는 차원마다 `pass`, `fail`, `unknown`, `not_applicable` 판정의 Receipt를 발급합니다. `ctx.release`는 이 Receipt와 현재 정책으로 `release`, `block`, `revise`, `abstain`, `human_review` 중 하나를 정합니다. `revisable_dimensions`에 든 차원이 `fail`이면 `block` 대신 진단과 함께 `revise`가 됩니다.</sub>
 
 </td>
 </tr>
@@ -97,7 +96,7 @@ motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 <td valign="top">
 
 **데이터를 최소화한 감사 기록**<br>
-<sub>JSON Lines·SQLite 감사 저장소, 로컬에 먼저 쓰는 outbox, OpenTelemetry 연결을 제공합니다. 이벤트에는 프롬프트나 payload가 아니라 사유 코드와 ID가 담깁니다.</sub>
+<sub>JSON Lines·SQLite 감사 저장소, 로컬에 먼저 쓰는 outbox, OpenTelemetry 연결을 제공합니다. 감사 이벤트에는 프롬프트나 payload가 아니라 사유 코드와 ID가 담깁니다. span에는 본문이 담길 수 있습니다. 연결에 `capture_bodies=False`를 주지 않으면 `observe`가 인자와 반환값을 기록하고, `record_calls=True`이면 중재된 호출의 본문도 더합니다.</sub>
 
 </td>
 <td valign="top">
@@ -117,7 +116,7 @@ motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 <td valign="top">
 
 **쓰던 스택 그대로**<br>
-<sub>`motif.agent.bridge`는 공급자 SDK를 HTTP·함수·프로세스 경계에서 중재하며 Claude Agent SDK 도구도 포함합니다. 확장으로 LangChain·LangGraph, MCP 서버, OpenAI 호환 공급자를 연결합니다.</sub>
+<sub>`motif.agent.bridge`는 공급자 SDK를 HTTP·함수·프로세스 경계에서 중재하며 Claude Agent SDK 도구도 포함합니다. 확장으로 LangChain 모델·도구(LangGraph 그래프 안에서도 사용), MCP 서버, OpenAI 호환 공급자를 연결합니다.</sub>
 
 </td>
 </tr>
@@ -240,15 +239,12 @@ from collections.abc import Sequence
 from motif.agent.devtools import AgentApp
 from motif.agent.ext.audit_jsonl import JsonlAuditSink
 from motif.agent.sdk import (
-    AssuranceRegistry,
     Context,
     Diagnostic,
     Operation,
     OperationKind,
-    PolicyLayer,
     ReleaseResult,
     Runtime,
-    SecurityConfig,
     Snapshot,
     Verdict,
     VerificationResult,
@@ -313,16 +309,11 @@ async def answer_model(content: bytes, operation: Operation) -> bytes:
 
 
 def app() -> AgentApp:
-    registry = AssuranceRegistry()
-    registry.register(CITED, owner="support")
-    runtime = Runtime.local(
-        registry=registry,
-        verifiers=[sources_cited],
-        policy_layers=[PolicyLayer("support")],
+    runtime = Runtime.development(
         adapters={ANSWER_ROUTE: answer_model},
         registered=[search_documents],
         agents=[support_agent],
-        security=SecurityConfig.development(),
+        verifiers=[sources_cited],
         audit=JsonlAuditSink("audit.jsonl"),
     )
     return AgentApp(runtime=runtime, agents=[support_agent], audit_path="audit.jsonl")
@@ -430,6 +421,61 @@ asyncio.run(main())
 denied: unregistered_operation
 ```
 
+### 기존 코드의 출력 검사하기
+
+`OutputGate`는 코드가 이미 만든 값을 검사합니다. 다른 것은 바꾸지 않아도 됩니다. 코드는 동기여도 되고, 그 값을 만든 호출은 중재되지 않습니다. `check`는 호출마다 실행 하나를 열고, 근거를 모든 검증기에 넘긴 뒤 송출 게이트에 묻습니다.
+
+```python
+import json
+from collections.abc import Sequence
+
+from motif.agent.sdk import (
+    Diagnostic,
+    GateMode,
+    OutputGate,
+    Snapshot,
+    Verdict,
+    VerificationResult,
+    verifier,
+)
+
+
+@verifier("answer.grounded", verifier_id="grounded")
+def grounded(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
+    if not evidence:
+        return VerificationResult(Verdict.UNKNOWN, (Diagnostic("no_evidence"),))
+    answer = json.loads(subject.content)["answer"]
+    texts = [json.loads(item.content)["text"] for item in evidence]
+    if any(answer in text for text in texts):
+        return VerificationResult(Verdict.PASS)
+    return VerificationResult(Verdict.FAIL, (Diagnostic("unsupported", "answer"),))
+
+
+gate = OutputGate(verifiers=[grounded], revisable=["answer.grounded"])
+documents = [{"text": "Unused items can be refunded within 14 days."}]
+
+for answer in ["within 14 days", "within 30 days"]:
+    result = gate.check({"answer": answer}, evidence=documents)
+    print(result.decision, result.reason, [d.code for d in result.diagnostics])
+
+shadow = OutputGate(verifiers=[grounded], mode=GateMode.REPORT)
+result = shadow.check({"answer": "within 30 days"}, evidence=documents)
+print(result.decision, "judged:", result.judged, "enforced:", result.enforced)
+```
+
+```text
+release ok []
+revise failed:answer.grounded ['unsupported']
+release judged: block enforced: False
+```
+
+- `require=[...]`로 일부만 고르지 않으면 모든 검증기의 차원이 요구됩니다. 검증기를 등록해 놓고 조용히 건너뛰는 일이 생기지 않습니다.
+- `GateMode.REPORT`는 값을 내보내고 판정은 남깁니다. `judged`는 강제했다면 나왔을 결정이고, 감사 이벤트에는 실제 결정과 `enforced=false`가 남으며, `security_report()`는 `release_enforcement`를 꺼짐으로 보고합니다. 강제하지 않는 것은 검증이 부족한 경우뿐입니다. 위조되거나 대상이 맞지 않는 Receipt, 정책 부재, 감사 기록 실패는 그대로 강제합니다. SECURE posture는 이 모드를 거부합니다.
+- `check`는 실행 중인 이벤트 루프가 없는 코드용입니다. 루프 안에서는 `await gate.acheck(...)`를 씁니다. `normalize=`는 날짜 같은 값을 검사 전에 변환하며, 그 밖의 값은 JSON이어야 합니다.
+- `OutputGate(runtime=...)`는 직접 구성한 런타임(예: SECURE)을 쓰고 정책도 그 런타임에서 가져옵니다.
+
+`ctx`로 실행하는 에이전트에는 `Runtime.development(...)`가 같은 송출 옵션을 받습니다. `require=[...]`, `revisable=[...]`, 기록만 하는 송출을 위한 `enforce=False`, 감사 저장소를 위한 `audit=`, `MODEL_ACTION` 밖의 경로를 위한 `adapters=`입니다. 검증기의 차원이 어디에서도 요구되지 않으면 송출이 그 검증기를 실행하지 않으므로 `SdkWarning`으로 경고합니다.
+
 ### 런타임이 실제로 무엇을 보호하는지 묻기
 
 ```python
@@ -451,7 +497,15 @@ development weakened: True
   delegation_control: static policy layers are used without a policy bundle
 ```
 
-SECURE 런타임은 서명된 정책 번들, 권한 디렉터리, 감사 저장소가 필요하며 없으면 시작을 거부합니다. 기능별로 무엇을 공급해야 하는지는 [개발자 문서](https://motif-agent.github.io/motif-doc)에 있습니다.
+SECURE 런타임은 다음이 없으면 시작을 거부합니다.
+
+- 서명된 정책 번들을 가진 `policy_holder`와 그 번들에 쓸 `principal_directory`
+- 기록하는 감사 저장소(`Runtime.local(audit=...)`)
+- Receipt를 쓰면 비대칭 `receipt_signer`와 `receipt_verifier`(Ed25519는 `motif-agent[asymmetric]` 설치). 대칭 키는 `allow_symmetric_receipts=True`가 필요합니다.
+- 도구 경로가 등록되면 내구성 있는 효과 저널
+- 영속 상태를 쓰면 `state_mode` bootstrap 또는 restore
+
+기능별로 무엇을 공급해야 하는지는 [개발자 문서](https://motif-agent.github.io/motif-doc)에 있습니다.
 
 ### 실행 전에 에이전트 검사하기
 
@@ -487,7 +541,7 @@ deferred required_dimension_deferred
 | 패키지 | 책임 |
 |---|---|
 | `motif.agent.core` | 중재 커널과 Permit, 정책 레이어와 번들, 권한과 위임, 승인 장부, Receipt 검증과 송출 게이트, 효과 저널 계약, 정보 라벨. |
-| `motif.agent.sdk` | 공개 API: `Runtime`, `Context`, `SecurityConfig`와 `SecurityReport`, `agent`·`block`·`register`·`verifier` 데코레이터, 감사 계약, 백엔드, `VerifiedStream`. |
+| `motif.agent.sdk` | 공개 API: `Runtime`, `Context`, `OutputGate`, `SecurityConfig`와 `SecurityReport`, `agent`·`block`·`register`·`verifier` 데코레이터, 감사 계약, 백엔드, `VerifiedStream`. |
 | `motif.agent.blocks` | 표준 블록 22종. 블록마다 폴더 하나이고, 짝 검증기와 `repository`의 프로바이더 규약을 둡니다. |
 | `motif.agent.bridge` | 공급자 SDK와 외부 프로세스를 커널 뒤에 두는 이음새: HTTP 전송, 모델 프록시, Claude Agent SDK 도구, 요청 규칙 집합. |
 | `motif.agent.ext` | 확장: Ed25519 서명, 영속 로그와 저널, JSONL·SQLite·outbox 감사 저장소, Postgres 효과 저널, MCP, LangChain, OpenTelemetry, 사람 검증, 기록·재생, 정적 분석기, OpenAI 호환 공급자. |
@@ -509,24 +563,35 @@ deferred required_dimension_deferred
 | 무엇이 왜 막혔는지 기록 | 아니요 | 필터에 따라 다름 | 보통 결정은 없음 | **사유 코드가 있는 감사 이벤트** |
 | 에이전트 코드에서 바뀌는 것 | 프롬프트 | 출력을 감싸는 래퍼 | 계측 | **호출이 `ctx`를 지남** |
 
-motif agent는 실행 시점에 강제합니다. 답변 품질을 스스로 판단하지는 않습니다. 검증기가 무엇을 검사할지는 사용자가 정하며, 함께 들어 있는 표준 블록은 자기 출력에 대한 검증기를 제공합니다.
+motif agent 열은 `ctx`나 `motif.agent.bridge`를 거친 호출에 해당하며, SDK나 HTTP 클라이언트를 직접 부르는 호출은 보지 못합니다. motif agent는 실행 시점에 강제합니다. 답변 품질을 스스로 판단하지는 않습니다. 검증기가 무엇을 검사할지는 사용자가 정하며, 함께 들어 있는 표준 블록은 자기 출력에 대한 검증기를 제공합니다.
 
 <br>
 
-## 로드맵
+## 범위와 한계
 
-**현재 버전(0.1.0)에 있는 것**
+**포함된 것**
 
 - [x] 경로 등록, 정책 레이어, 서명된 정책 번들, Permit과 승인을 갖춘 중재 커널
 - [x] 검증기, Receipt, `release`·`block`·`revise`·`abstain`·`human_review`를 내는 송출 게이트
+- [x] 기존 코드의 출력을 검사하는 `OutputGate`와 개발용 posture의 기록 전용 송출
 - [x] 도구 호출의 효과 저널(메모리, 파일, Postgres)
 - [x] JSONL·SQLite·outbox 감사 저장소와 OpenTelemetry 연결
 - [x] 짝 검증기를 갖춘 표준 블록 22종
-- [x] 공급자 SDK, LangChain·LangGraph, MCP 연결
+- [x] 공급자 SDK, LangChain(LangGraph 그래프 안에서도 사용), MCP 연결
 - [x] `motif-agent manifest`·`trace`·`run`과 정적 분석기
-- [x] Python 3.12·3.13 CI와 태그로 실행되는 배포 워크플로
+- [x] Python 3.12·3.13·3.14 CI와 태그로 실행되는 배포 워크플로
 
-0.1.0 이후의 공개된 계획은 아직 없습니다. 지원하지 않는 기능과 알려진 한계는 [개발자 문서](https://motif-agent.github.io/motif-doc)에 있습니다. 예를 들어 분산·다중 호스트 실행, 위변조 방지 감사 저장소는 지원하지 않습니다. 요청은 [Issues](https://github.com/motif-agent/motif-agent/issues)에 남겨 주세요.
+**한계**
+
+- 검증하거나 내보내는 값, 근거, 모델 요청과 응답은 JSON이어야 합니다. 키는 문자열이어야 하고 `NaN`이나 날짜 같은 객체는 거부됩니다(`OutputGate`는 `normalize=`를 받습니다).
+- Receipt 하나는 진단을 최대 10개, 필드당 200자까지 담고, 감사 이벤트에는 진단 코드만 남습니다.
+- SECURE posture에서 감사 기록에 실패하면 송출이 `audit_unavailable`로 막히고 실행은 suspended 상태가 됩니다(최대 1024개, `abandon_suspended`로 정리). outbox 저장소는 `max_pending_bytes`에 닿으면 새 이벤트를 거부해 같은 결과가 됩니다. 감사 저장소가 가용성 경로에 있습니다.
+- 감사 저장소 인터페이스는 동기입니다. 함께 든 저장소는 호출한 스레드에서 이벤트마다 내구성을 확보합니다. JSONL·outbox 저장소는 `fsync`를 부르고, SQLite 저장소는 `synchronous=FULL`로 씁니다.
+- `VerifiedStream`은 출력 전체(기본 1 MiB)를 버퍼에 담았다가 송출 뒤에 보냅니다. 토큰 단위로 검증하며 내보내는 스트리밍은 없습니다.
+- 커널, 열린 실행, Permit은 한 프로세스 안에 있으므로 실행과 Receipt는 프로세스나 호스트 사이에서 공유되지 않습니다.
+- 감사 저장소는 위변조를 막지 않습니다.
+
+이 한계와 그 이유는 [개발자 문서](https://motif-agent.github.io/motif-doc)에 설명되어 있습니다.
 
 <br>
 
@@ -543,7 +608,7 @@ make quality
 
 체크아웃을 다른 환경에서 쓰려면 경로로 설치합니다. 예를 들어 `pip install ./motif-agent`나 `pip install './motif-agent[sql,otel]'`입니다.
 
-`make quality`는 ruff(린트와 포맷 검사), strict 모드 mypy, pytest를 실행합니다. CI는 모든 풀 리퀘스트와 `main` 푸시에서 Python 3.12와 3.13으로 같은 대상을 실행합니다.
+`make quality`는 ruff(린트와 포맷 검사), strict 모드 mypy, 분기 커버리지를 함께 재는 pytest를 실행하며 커버리지가 85% 미만이면 실패합니다. `make dist-check`는 패키지를 빌드하고 `twine check --strict`와 `scripts/check_dist.py`로 배포본을 검사합니다. CI는 모든 풀 리퀘스트와 `main` 푸시에서 Python 3.12, 3.13, 3.14로 두 대상을 모두 실행합니다.
 
 다음 프로젝트 규칙을 지켜 주세요.
 
@@ -589,10 +654,12 @@ make quality
 | `mcp` | `mcp`, `jsonschema` | 외부 MCP 서버 도구 `motif.agent.ext.mcp` |
 | `langchain` | `langchain-core` | LangChain 확장 `motif.agent.ext.langchain` |
 | `sql` | `sqlglot`(`>=30,<31`) | SQL 블록 `text_to_sql`, `query_sql` |
-| `openai` | `openai` | OpenAI 호환 공급자 `motif.agent.ext.providers.openai` |
-| `openai-agents` | `openai-agents` | SDK 이음새로 OpenAI Agents SDK 사용 |
-| `claude-agent-sdk` | `claude-agent-sdk` | SDK 이음새로 Claude Agent SDK 사용 |
-| `anthropic`, `gemini`, `mistral`, `cohere`, `bedrock`, `ollama` | 각 공급자 SDK | examples 저장소의 공급자별 참고 코드 |
+| `openai` | `openai`, `httpx2` | OpenAI 호환 공급자 `motif.agent.ext.providers.openai` |
+| `openai-agents` | `openai-agents`, `httpx2` | HTTP 이음새 뒤의 OpenAI Agents SDK `motif.agent.bridge.transport_httpx` |
+| `claude-agent-sdk` | `claude-agent-sdk`, `httpx2` | Claude Agent SDK 도구와 모델 프록시 `motif.agent.bridge.claude_agent`, `motif.agent.bridge.proxy` |
+| `anthropic`, `gemini`, `mistral` | 각 공급자 SDK, `httpx2` | HTTP 이음새 뒤의 공급자 SDK `motif.agent.bridge.transport_httpx` |
+| `cohere`, `ollama` | 각 공급자 SDK, `httpx`, `httpx2` | HTTP 이음새 뒤의 공급자 SDK `motif.agent.bridge.transport_httpx` |
+| `bedrock` | `boto3` | boto3로 쓰는 Bedrock `motif.agent.bridge.bedrock_boto` |
 | `pymupdf`, `docling` | `pymupdf`, `docling` | 문서 파싱 블록 `parse_document` |
 
 extra별로 설치되는 패키지와 쓰는 곳은 [개발자 문서](https://motif-agent.github.io/motif-doc)의 설치 절에도 정리되어 있습니다.
@@ -611,10 +678,10 @@ motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] 
 ```
 
 - `--app`은 `AgentApp`을 돌려주는 함수를 가리킵니다. 모듈은 현재 작업 디렉터리에서도 찾습니다.
-- 종료 코드: `0` 성공, `2` 사용법 오류, `1` 실패. 실패는 표준 오류에 `파일: 대상: 사유` 형식으로 씁니다.
-- `run`은 posture가 개발용이 아닌 런타임을 거부합니다. `ReleaseResult`의 결정·사유·내용·진단 코드 또는 에이전트가 돌려준 JSON 값을 출력하고, 이어서 `run_id`를 출력합니다.
+- 종료 코드: `0` 성공, `2` 사용법 오류, `1` 실패. 송출이 막혀도 실행 자체는 성공이므로 `0`으로 끝납니다. 실패는 표준 오류에 `devtools/cli.py: <명령>: <예외 타입>: <메시지>` 형식으로 씁니다.
+- `run`은 posture가 개발용이 아닌 런타임을 거부합니다. `ReleaseResult`의 결정·사유·내용·진단 코드 또는 에이전트가 돌려준 JSON 값을 출력하고, 이어서 `run_id`를 출력합니다. 기록 전용 송출이면 `unenforced: <결정>` 줄이 더해집니다.
 - `run --replay DIR`은 등록된 모든 어댑터를 `FileRecordVault` 디렉터리의 녹화본으로 바꿉니다. 녹화본이 없는 호출은 실제 모델이나 도구로 가지 않고 실패합니다.
-- `trace`는 한 실행의 감사 이벤트를 `operation_id`로 묶고, 읽지 못한 줄은 표준 오류로 경고합니다.
+- `trace`는 한 실행의 감사 이벤트를 `operation_id`로 묶고, 기록 전용 송출을 `release.decided:<결정>[unenforced]`로 표시하며, 읽지 못한 줄은 표준 오류로 경고합니다.
 - 뷰어 페이지는 [motif-viewer](https://github.com/motif-agent/motif-viewer) 패키지의 `motif-viewer page`로 만듭니다.
 
 </details>
@@ -625,7 +692,8 @@ motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] 
 <br>
 
 - `SecurityConfig()`의 기본값은 SECURE입니다. 키나 저장소를 자동으로 만들지 않으며, 기능에 필요한 것이 공급되지 않으면 구성 단계에서 `SecurityConfigurationError`로 거부합니다.
-- `Runtime.development(models={이름: 함수})`는 개발용 기본값(`SecurityConfig.development()`, 정책 레이어 `development`)을 채워 `Runtime.local`을 부릅니다. 모델 함수는 `(OperationKind.MODEL_CALL, 이름, MODEL_ACTION)` 경로에 등록됩니다.
+- `Runtime.development(models={이름: 함수})`는 개발용 기본값(`SecurityConfig.development()`, 정책 레이어 `development`)을 채워 `Runtime.local`을 부릅니다. 모델 함수는 `(OperationKind.MODEL_CALL, 이름, MODEL_ACTION)` 경로에 등록되고, `adapters=`로 다른 경로를 더합니다. `require=`와 `revisable=`은 개발용 정책 레이어를 정하고, `audit=`은 감사 저장소를 받으며, `enforce=False`는 `allow_unenforced_release`를 켭니다.
+- `SecurityConfig.allow_unenforced_release`는 검증이 부족한 값도 내보내고 실제 결정을 `enforced=false`와 함께 기록합니다. 개발용 posture에서만 허용되며 `release_enforcement: disabled`로 보고됩니다.
 - `runtime.security_report()`는 보호마다 `ACTIVE`, `NOT_DECLARED`, `DISABLED`를 보고합니다. `DISABLED`가 하나라도 있으면 `weakened`가 참입니다.
 - 실행은 `async with runtime.run(external_id) as ctx:`로만 엽니다. 블록이 끝난 `ctx`를 쓰면 `RunNotActive`가 납니다.
 
@@ -636,10 +704,10 @@ motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] 
 
 <br>
 
-- 이 저장소의 `tests/`에는 퀵스타트와 패키지 구성 시험이 있습니다. 런타임을 만들 때 쓴 더 넓은 시험 구성은 개발자 문서에 설명되어 있습니다.
-- `.github/workflows/ci.yml`은 모든 풀 리퀘스트와 `main` 푸시에서 Python 3.12와 3.13으로 `uv sync --frozen`과 `make quality`를 실행합니다.
-- `.github/workflows/publish.yml`은 `v*` 태그에서 `make quality`, `uv build`를 거쳐 Trusted Publishing으로 TestPyPI와 PyPI에 올립니다.
-- sdist에는 `src/motif`, `tests`, `README.md`, `README.ko.md`, `LICENSE`, `pyproject.toml`이 들어가고, wheel에는 `motif/agent`가 들어갑니다.
+- `tests/`는 SDK·core 강화 시험, 표준 블록, bridge, 확장, devtools, 패키지 구성, README 퀵스타트를 다룹니다.
+- `.github/workflows/ci.yml`은 모든 풀 리퀘스트와 `main` 푸시에서 Python 3.12, 3.13, 3.14로 `uv sync --frozen` 뒤 `make quality`와 `make dist-check`를 실행합니다. 세 번째 작업은 `EXAMPLES_READ_TOKEN` 비밀 값이 있을 때 examples 저장소의 통합 시험을 실행하고, 없으면 건너뜁니다.
+- `.github/workflows/publish.yml`은 `v*` 태그에서 실행됩니다. 태그가 `pyproject.toml`의 버전과 같은지 확인하고, `make release-check`(`make quality`와 `make dist-check`)를 실행하고, `dist/`에 그 버전만 있는지 확인한 뒤 Trusted Publishing으로 TestPyPI와 PyPI에 올립니다.
+- sdist에는 `src/motif`, `tests`, `scripts`, `README.md`, `README.ko.md`, `LICENSE`, `pyproject.toml`이 들어가고, wheel에는 `motif/agent`가 들어갑니다.
 
 </details>
 
@@ -649,7 +717,6 @@ motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] 
 <br>
 
 - [개발자 문서(motif-doc)](https://motif-agent.github.io/motif-doc): 사용법, 보안 구성, 표준 블록, SDK 연결, 빌드·배포
-- [예제(examples)](https://github.com/motif-agent/examples): 예제 에이전트, 배포·퀵스타트 구성
 - [구조 뷰어(motif-viewer)](https://github.com/motif-agent/motif-viewer)
 
 </details>
@@ -674,8 +741,6 @@ motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] 
 <a href="https://github.com/motif-agent/motif-agent"><b>GitHub에서 별 주기</b></a>
 &nbsp;&nbsp;·&nbsp;&nbsp;
 <a href="https://motif-agent.github.io/motif-doc">문서</a>
-&nbsp;&nbsp;·&nbsp;&nbsp;
-<a href="https://github.com/motif-agent/examples">예제</a>
 &nbsp;&nbsp;·&nbsp;&nbsp;
 <a href="https://github.com/motif-agent/motif-viewer">motif-viewer</a>
 </p>

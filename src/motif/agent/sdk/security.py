@@ -71,6 +71,7 @@ class Protection(StrEnum):
     LABEL_ASYMMETRIC = "label_asymmetric"
     INFORMATION_FLOW = "information_flow"
     AUDIT = "audit"
+    RELEASE_ENFORCEMENT = "release_enforcement"
 
 
 class ProtectionStatus(StrEnum):
@@ -139,6 +140,7 @@ class SecurityConfig:
     allow_volatile_replay_guard: bool = False
     allow_unanchored_state: bool = False
     allow_development_keys: bool = False
+    allow_unenforced_release: bool = False
     receipt_key: bytes | None = field(default=None, repr=False)
     receipt_signer: Signer | None = field(default=None, repr=False)
     receipt_verifier: SignatureVerifier | None = None
@@ -437,6 +439,8 @@ def _validate_exemptions(config: SecurityConfig) -> None:
             fail("allow_unsealed_release", "is only permitted with posture=development")
         if config.allow_development_keys:
             fail("allow_development_keys", "is only permitted with posture=development")
+        if config.allow_unenforced_release:
+            fail("allow_unenforced_release", "is only permitted with posture=development")
 
 
 def _validate_policy(config: SecurityConfig, policy_layers: Sequence[PolicyLayer] | None) -> None:
@@ -707,6 +711,7 @@ class ProtectionFacts:
     audit_recording: bool
     audit_write_failures: bool
     audit_fail_closed: bool
+    release_enforced: bool = True
 
 
 class SecurityAssembly:
@@ -858,7 +863,12 @@ class SecurityAssembly:
             audit_recording=audit is not None and audit.recording,
             audit_write_failures=audit is not None and bool(audit.write_failures),
             audit_fail_closed=audit is not None and audit.fail_closed,
+            release_enforced=self.release_enforced,
         )
+
+    @property
+    def release_enforced(self) -> bool:
+        return not self._config.allow_unenforced_release
 
     def _environment_rule(self) -> EnvironmentRule:
         config = self._config

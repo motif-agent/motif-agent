@@ -5,16 +5,18 @@ import json
 import logging
 import re
 import uuid
+import warnings
 from collections.abc import (
     AsyncIterator,
     Awaitable,
     Callable,
     Coroutine,
+    Iterable,
     Mapping,
     Sequence,
 )
 from contextlib import AbstractContextManager, asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Concatenate, Self
 
@@ -104,6 +106,7 @@ from motif.agent.sdk.development import (
     development_adapters,
 )
 from motif.agent.sdk.errors import SdkError as SdkError
+from motif.agent.sdk.errors import SdkWarning
 from motif.agent.sdk.nodes import NodeKind, node_spec_of, route_text
 from motif.agent.sdk.observation import ResultKind, ResultObservation, ResultObserver
 from motif.agent.sdk.security import (
@@ -138,6 +141,16 @@ COMPLETED = "completed"
 POLICY_CHANGED = "policy_changed"
 CANCELLED = "cancelled"
 RELEASE_POLICY_UNAVAILABLE = "release_policy_unavailable"
+UNENFORCED_REASON_PREFIX = "unenforced:"
+ENFORCED_ATTRIBUTE = "enforced"
+ENTRY_ATTRIBUTE = "entry"
+SHORTFALL_REASON_PREFIXES = (
+    "failed:",
+    "unknown:",
+    "missing_receipt:",
+    "insufficient_assurance:",
+    "human_review:",
+)
 MAX_RELEASE_EVALUATIONS = 3
 ANNOTATION_CODE = re.compile(r"[a-z][a-z0-9_.-]{0,63}")
 MAX_BLOCK_ANNOTATIONS = 8
@@ -596,13 +609,31 @@ class Runtime:
         registry: AssuranceRegistry | None = None,
         observers: Sequence[EventObserver] = (),
         result_observers: Sequence[ResultObserver] = (),
+        adapters: Mapping[Route, Adapter] | None = None,
+        audit: AuditSink | None = None,
+        require: Iterable[str] = (),
+        revisable: Iterable[str] = (),
+        enforce: bool = True,
     ) -> "Runtime":
+        required = frozenset(require)
+        revisable_dimensions = frozenset(revisable)
+        _warn_unrequired_verifiers(verifiers, agents, required)
+        security = SecurityConfig.development()
+        if not enforce:
+            security = replace(security, allow_unenforced_release=True)
+        layer = PolicyLayer(
+            DEVELOPMENT_LAYER,
+            required_dimensions=required,
+            revisable_dimensions=revisable_dimensions or None,
+        )
         return cls.local(
-            registry=registry or declared_registry(agents, verifiers),
+            registry=registry
+            or declared_registry(agents, verifiers, required | revisable_dimensions),
             verifiers=verifiers,
-            policy_layers=[PolicyLayer(DEVELOPMENT_LAYER)],
-            security=SecurityConfig.development(),
-            adapters=development_adapters(models or {}, providers),
+            policy_layers=[layer],
+            security=security,
+            adapters=development_adapters(models or {}, providers, adapters or {}),
+            audit=audit,
             observers=observers,
             result_observers=result_observers,
             agents=agents,
@@ -663,6 +694,10 @@ class Runtime:
     @property
     def receipts_in_use(self) -> bool:
         return self._security.receipts_in_use
+
+    @property
+    def release_enforced(self) -> bool:
+        return self._security.release_enforced
 
     def require_receipts(self) -> None:
         if not self.receipts_in_use:
@@ -760,10 +795,22 @@ class Runtime:
         *,
         closing_seconds: float = DEFAULT_CLOSING_SECONDS,
     ) -> AsyncIterator["Context"]:
+        async with self._run_scope(external_id, principal, closing_seconds) as context:
+            yield context
+
+    @asynccontextmanager
+    async def _run_scope(
+        self,
+        external_id: str,
+        principal: PrincipalContext,
+        closing_seconds: float,
+        entry: str | None = None,
+    ) -> AsyncIterator["Context"]:
         identity = self._claim_run(external_id)
         try:
             context = self._context(external_id, principal, identity)
-            context._open_run()
+            context._entry = entry
+            context._open_run(None if entry is None else {ENTRY_ATTRIBUTE: entry})
             failure: str | None = None
             try:
                 yield context
@@ -829,6 +876,41 @@ def _blocked_by(basis: ReleaseBasis) -> ReleaseResult:
     return ReleaseResult(ReleaseDecision.BLOCK, None, basis.denial or RELEASE_POLICY_UNAVAILABLE)
 
 
+def _warn_unrequired_verifiers(
+    verifiers: Sequence[Verifier], agents: Sequence[Callable[..., Any]], required: frozenset[str]
+) -> None:
+    demanded = set(required)
+    for agent in agents:
+        spec = node_spec_of(agent)
+        if spec is not None:
+            demanded.update(spec.requires)
+    for verifier in verifiers:
+        if verifier.dimension_id not in demanded:
+            warnings.warn(
+                f"sdk/runtime.py: development: verifier '{verifier.verifier_id}' "
+                f"(dimension '{verifier.dimension_id}') is never required, so release will "
+                "not run it; pass require=[...] or declare it with @agent(requires=[...])",
+                SdkWarning,
+                stacklevel=3,
+            )
+
+
+def _is_shortfall(result: ReleaseResult) -> bool:
+    if result.decision is ReleaseDecision.RELEASE:
+        return False
+    return result.reason.startswith(SHORTFALL_REASON_PREFIXES)
+
+
+def _released_unenforced(judged: ReleaseResult, subject: Snapshot) -> ReleaseResult:
+    return ReleaseResult(
+        ReleaseDecision.RELEASE,
+        subject.content,
+        UNENFORCED_REASON_PREFIX + judged.reason,
+        judged.diagnostics,
+        unenforced=judged.decision,
+    )
+
+
 def _run_decision(output: Any) -> str:
     return output.decision.value if isinstance(output, ReleaseResult) else COMPLETED
 
@@ -847,6 +929,7 @@ class Context:
         self._agent_id: str | None = None
         self._annotations: dict[str, str] | None = None
         self._call_scopes: tuple[frozenset[Route], ...] = ()
+        self._entry: str | None = None
         self._run_audit = _RunAudit()
         self._lifecycle = RunLifecycle(identity.external.external_id)
 
@@ -1257,15 +1340,22 @@ class Context:
         subject = snapshot_of(value)
         try:
             judgement = await self._judge_release(subject)
+            judged = judgement.result
+            unenforced = not self._runtime.release_enforced and _is_shortfall(judged)
             policy = judgement.basis.policy
             required = () if policy is None else sorted(policy.referenced_dimensions)
+            attributes = {"required_dimensions": ",".join(required)}
+            if unenforced:
+                attributes[ENFORCED_ATTRIBUTE] = "false"
+            if self._entry is not None:
+                attributes[ENTRY_ATTRIBUTE] = self._entry
             self._audit(
                 AuditEventType.RELEASE_DECIDED,
                 parent_operation_id=self._scope_operation_id,
                 target=RELEASE_TARGET,
-                decision=judgement.result.decision.value,
-                reason_code=judgement.result.reason,
-                attributes={"required_dimensions": ",".join(required)},
+                decision=judged.decision.value,
+                reason_code=judged.reason,
+                attributes=attributes,
                 policy_version=judgement.policy_version,
             )
         except AuditWriteFailed:
@@ -1274,12 +1364,13 @@ class Context:
             ResultKind.RELEASE,
             value,
             parent_operation_id=self._scope_operation_id,
-            decision=judgement.result.decision.value,
-            reason_code=judgement.result.reason,
-            diagnostic_codes=tuple(d.code for d in judgement.result.diagnostics),
+            decision=judged.decision.value,
+            reason_code=judged.reason,
+            diagnostic_codes=tuple(d.code for d in judged.diagnostics),
         )
-        self._lifecycle.last_release = judgement.result
-        return judgement.result
+        result = _released_unenforced(judged, subject) if unenforced else judged
+        self._lifecycle.last_release = result
+        return result
 
     async def _judge_release(self, subject: Snapshot) -> _ReleaseJudgement:
         version, basis = self._runtime.release_state()

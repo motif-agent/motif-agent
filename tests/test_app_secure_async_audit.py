@@ -184,6 +184,20 @@ async def test_an_unrecorded_run_end_suspends_the_run(tmp_path: Path) -> None:
     await sink.aclose()
 
 
+async def test_reusing_a_suspended_run_id_is_refused_as_an_active_id(tmp_path: Path) -> None:
+    from motif.agent.sdk import RunIdActive
+
+    harness, log, sink = faulty(tmp_path)
+    log.before = failing_on("run.completed")
+    with pytest.raises(AuditWriteFailed):
+        await harness.app.arun(harness.chat, run_id="order-7", message="hi")
+    log.before = lambda event: None
+    with pytest.raises(RunIdActive, match="abandon_suspended"):
+        await harness.app.arun(harness.chat, run_id="order-7", message="hi")
+    assert harness.app.runtime.abandon_suspended("order-7")
+    await sink.aclose()
+
+
 async def test_a_dead_writer_thread_refuses_later_runs_before_any_tool_runs(
     tmp_path: Path,
 ) -> None:

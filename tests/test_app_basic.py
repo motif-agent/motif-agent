@@ -424,7 +424,7 @@ def test_runtime_options_reach_runtime_local_and_reserved_ones_are_refused() -> 
         ({"nonsense": 1}, "are not Runtime.local options"),
     ):
         with pytest.raises(SdkError, match=message):
-            _ = development(runtime_options=options).runtime
+            development(runtime_options=options)
 
 
 def test_extra_adapters_and_registry_come_through_runtime_options() -> None:

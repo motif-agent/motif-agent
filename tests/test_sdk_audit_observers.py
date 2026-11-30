@@ -227,3 +227,35 @@ async def test_an_unrecorded_policy_change_stops_the_next_fail_closed_event(
     finally:
         if threaded:
             sink.close()
+
+
+def test_policy_changes_are_recorded_from_one_event_loop_after_another() -> None:
+    import asyncio
+    import time
+
+    from motif.agent.core.kernel import Operation, OperationKind
+    from motif.agent.ext.audit_async import ThreadedAuditSink
+    from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL
+
+    class Slow(Kept):
+        def append(self, event: AuditEvent) -> None:
+            time.sleep(0.02)
+            super().append(event)
+
+    inner = Slow()
+    sink = ThreadedAuditSink(inner)
+    emitter = AuditEmitter(sink=sink, clock=fixed_clock, fail_closed=True, policy_version="v0")
+    operation = Operation(OperationKind.TOOL_CALL, DEFAULT_PRINCIPAL, "b", "read", "d", run_id="r")
+
+    async def burst(version: str) -> list[Any]:
+        emitter.set_policy_version(version)
+        guards = (emitter.aauthorization_guard(operation) for _ in range(3))
+        return await asyncio.gather(*guards, return_exceptions=True)
+
+    try:
+        assert asyncio.run(burst("v1")) == [None, None, None]
+        assert asyncio.run(burst("v2")) == [None, None, None]
+    finally:
+        sink.close()
+    changes = [e.policy_version for e in inner.events if e.event_type is T.POLICY_CHANGED]
+    assert changes == ["v1", "v2"]

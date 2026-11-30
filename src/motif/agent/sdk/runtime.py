@@ -63,6 +63,7 @@ from motif.agent.core.release import (
 from motif.agent.core.run_identity import (
     RUN_CAPACITY_EXCEEDED,
     RUN_ID_ACTIVE,
+    RUN_ID_SUSPENDED,
     SUSPENDED_CAPACITY_EXCEEDED,
     ExternalRunId,
     OpenRuns,
@@ -226,6 +227,7 @@ def _merge_routes(
 
 _RUN_REFUSALS: dict[str, type[SdkError]] = {
     RUN_ID_ACTIVE: RunIdActive,
+    RUN_ID_SUSPENDED: RunIdActive,
     RUN_CAPACITY_EXCEEDED: RunCapacityExceeded,
     SUSPENDED_CAPACITY_EXCEEDED: RunCapacityExceeded,
 }

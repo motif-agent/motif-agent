@@ -249,7 +249,7 @@ def test_security_options_reach_the_security_config(tmp_path: Path) -> None:
     with pytest.raises(SecurityConfigurationError, match="allow_unanchored_state"):
         _ = app.runtime
     with pytest.raises(SdkError, match="not settable here"):
-        _ = secure(tmp_path, security_options={"posture": "x"}).runtime
+        secure(tmp_path, security_options={"posture": "x"})
     with pytest.raises(SecurityConfigurationError, match="allow_development_keys"):
         _ = secure(tmp_path, security_options={"allow_development_keys": True}).runtime
 

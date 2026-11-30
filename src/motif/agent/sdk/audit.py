@@ -3,6 +3,7 @@ import inspect
 import logging
 import threading
 import uuid
+import weakref
 from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
@@ -135,7 +136,9 @@ class AuditEmitter:
         self._sink = sink
         self._asynchronous = sink is not None and inspect.iscoroutinefunction(sink.append)
         self._deferred_policy_changes: deque[tuple[str | None, datetime]] = deque()
-        self._policy_lock = asyncio.Lock()
+        self._policy_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+            weakref.WeakKeyDictionary()
+        )
         self._clock = clock
         self._fail_closed = fail_closed
         self._policy_version = policy_version
@@ -487,7 +490,11 @@ class AuditEmitter:
         return True
 
     async def _arecord_policy_changes(self) -> bool:
-        async with self._policy_lock:
+        loop = asyncio.get_running_loop()
+        lock = self._policy_locks.get(loop)
+        if lock is None:
+            lock = self._policy_locks[loop] = asyncio.Lock()
+        async with lock:
             while self._deferred_policy_changes:
                 previous, at = self._deferred_policy_changes[0]
                 event = self._event(

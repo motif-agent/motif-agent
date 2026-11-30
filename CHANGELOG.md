@@ -43,5 +43,10 @@
 
 ### 호환성
 
+- main에서 들어온 표준 블록 보강(PR #12, #13)은 공개 API를 깨지 않습니다.
+  - 기본값이 있는 인자 추가: `classify_batch(batch_size=)`, `merge_ranked(weights=)`, `structured_output`, `text_to_sql`, `verifier`, `MediationDenied(detail=)`
+  - 필수 인자에 기본값이 생김: `CitationVerifier(documents=)`, `GroundingVerifier(prompt=)`, `model_check(prompt=)`
+  - 새 공개 모듈: `blocks`, `blocks.answer`, `blocks.chunk`, `blocks.pack_context`
+
 - v0.1.1이 쓴 파일 저널과 JSONL 감사 로그를 읽고 복구할 수 있습니다(`tests/test_data_compatibility.py`).
 - 동시 쓰기를 묶은 저널 batch 기록은 v0.1.1이 열지 못합니다. 롤백할 수 있어야 하면 `FileEffectJournal(max_batch=1)`을 씁니다.

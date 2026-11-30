@@ -25,6 +25,35 @@
    "label_verifier:positional_or_keyword="
   ]
  },
+ "motif.agent.blocks": {
+  "json_value": [
+   "value:positional_or_keyword"
+  ]
+ },
+ "motif.agent.blocks.answer": {
+  "Answer": [
+   "text:positional_or_keyword",
+   "claims:positional_or_keyword"
+  ],
+  "AnswerInvalid": "callable",
+  "Citation": [
+   "evidence_id:positional_or_keyword",
+   "quote:positional_or_keyword"
+  ],
+  "Claim": [
+   "text:positional_or_keyword",
+   "citations:positional_or_keyword"
+  ],
+  "answer": [
+   "ctx:positional_or_keyword",
+   "model:positional_or_keyword",
+   "question:positional_or_keyword",
+   "documents:positional_or_keyword",
+   "prompt:keyword_only=",
+   "parameters:keyword_only=",
+   "attempts:keyword_only="
+  ]
+ },
  "motif.agent.blocks.assurance": {
   "ComplianceVerifier": [
    "dimension_id:positional_or_keyword",
@@ -57,6 +86,15 @@
   "evaluate": [
    "expression:positional_or_keyword",
    "variables:positional_or_keyword"
+  ]
+ },
+ "motif.agent.blocks.chunk": {
+  "chunk": [
+   "ctx:positional_or_keyword",
+   "document:positional_or_keyword",
+   "size:keyword_only=",
+   "overlap:keyword_only=",
+   "document_id:keyword_only="
   ]
  },
  "motif.agent.blocks.clarify": {
@@ -115,7 +153,8 @@
    "rules:keyword_only=",
    "model:keyword_only=",
    "prompt:keyword_only=",
-   "attempts:keyword_only="
+   "attempts:keyword_only=",
+   "batch_size:keyword_only="
   ]
  },
  "motif.agent.blocks.dispatch_tool": {
@@ -165,7 +204,7 @@
  "motif.agent.blocks.generate": {
   "CitationVerifier": [
    "dimension_id:positional_or_keyword",
-   "documents:positional_or_keyword",
+   "documents:positional_or_keyword=",
    "field:keyword_only=",
    "verifier_id:keyword_only="
   ],
@@ -173,7 +212,7 @@
   "GroundingVerifier": [
    "dimension_id:positional_or_keyword",
    "judge:positional_or_keyword",
-   "prompt:positional_or_keyword",
+   "prompt:positional_or_keyword=",
    "field:keyword_only=",
    "verifier_id:keyword_only="
   ],
@@ -235,7 +274,7 @@
   "model_check": [
    "check_id:positional_or_keyword",
    "judge:positional_or_keyword",
-   "prompt:positional_or_keyword"
+   "prompt:positional_or_keyword="
   ],
   "pattern_check": [
    "check_id:positional_or_keyword",
@@ -301,7 +340,8 @@
    "ctx:positional_or_keyword",
    "rankings:positional_or_keyword",
    "limit:keyword_only=",
-   "k:keyword_only="
+   "k:keyword_only=",
+   "weights:keyword_only="
   ]
  },
  "motif.agent.blocks.normalize": {
@@ -320,6 +360,27 @@
   ],
   "remove_control_characters": [
    "text:positional_or_keyword"
+  ]
+ },
+ "motif.agent.blocks.pack_context": {
+  "Dropped": [
+   "id:positional_or_keyword",
+   "reason:positional_or_keyword"
+  ],
+  "Measure": "TypeAliasType",
+  "Packed": [
+   "documents:positional_or_keyword",
+   "dropped:positional_or_keyword",
+   "used:positional_or_keyword",
+   "budget:positional_or_keyword"
+  ],
+  "pack_context": [
+   "ctx:positional_or_keyword",
+   "documents:positional_or_keyword",
+   "budget:keyword_only",
+   "measure:keyword_only=",
+   "per_document:keyword_only=",
+   "limit:keyword_only="
   ]
  },
  "motif.agent.blocks.parse_document": {
@@ -480,7 +541,8 @@
    "parse:positional_or_keyword",
    "prompt:keyword_only=",
    "parameters:keyword_only=",
-   "attempts:keyword_only="
+   "attempts:keyword_only=",
+   "response_schema:keyword_only="
   ]
  },
  "motif.agent.blocks.text_to_sql": {
@@ -505,7 +567,7 @@
    "ctx:positional_or_keyword",
    "question:positional_or_keyword",
    "model:keyword_only",
-   "prompt:keyword_only",
+   "prompt:keyword_only=",
    "policy:keyword_only",
    "schema:keyword_only=",
    "attempts:keyword_only="
@@ -1014,7 +1076,8 @@
    "version:keyword_only=",
    "description:keyword_only=",
    "mediated:keyword_only=",
-   "needs_evidence:keyword_only="
+   "needs_evidence:keyword_only=",
+   "uses_evidence:keyword_only="
   ],
   "wall_clock": []
  },
@@ -1034,7 +1097,8 @@
   ],
   "MODEL_ACTION": "str",
   "MediationDenied": [
-   "reason:positional_or_keyword"
+   "reason:positional_or_keyword",
+   "detail:positional_or_keyword="
   ],
   "OperationKind": [
    "values:var_positional"
@@ -1130,7 +1194,8 @@
    "version:keyword_only=",
    "description:keyword_only=",
    "mediated:keyword_only=",
-   "needs_evidence:keyword_only="
+   "needs_evidence:keyword_only=",
+   "uses_evidence:keyword_only="
   ]
  }
 }

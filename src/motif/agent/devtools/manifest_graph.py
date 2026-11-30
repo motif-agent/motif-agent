@@ -8,14 +8,13 @@ from motif.viewer.schema import UNRESOLVED_TARGET_PREFIX, Diagnostic, strengthen
 
 from motif.agent.core.kernel import OperationKind, Route
 from motif.agent.devtools.slots import VERIFIER_SLOT_PREFIX, implementation_of
+from motif.agent.ext.analyzer_calls import CallSite, call_graph_facts
 from motif.agent.ext.analyzer_facts import (
     AnalysisError,
     CallFact,
-    CallSite,
     Certainty,
     EdgeKind,
     FactKind,
-    call_graph_facts,
 )
 from motif.agent.sdk.decorators import FunctionVerifier
 from motif.agent.sdk.nodes import NodeKind, NodeSpec, node_spec_of, route_text

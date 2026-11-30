@@ -17,6 +17,7 @@ from motif.agent.ext.analyzer import (
     Finding,
     check,
 )
+from motif.agent.ext.analyzer_calls import call_graph_facts, call_sites_from_source
 from motif.agent.ext.analyzer_facts import (
     AgentFacts,
     AnalysisError,
@@ -24,8 +25,6 @@ from motif.agent.ext.analyzer_facts import (
     Certainty,
     FactKind,
     SourceLocation,
-    call_graph_facts,
-    call_sites_from_source,
     facts_from_source,
     facts_of,
 )

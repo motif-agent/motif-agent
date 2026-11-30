@@ -1,8 +1,7 @@
 import ast
 import inspect
-from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -12,13 +11,16 @@ from motif.viewer.analysis import (
 )
 from motif.viewer.analysis import (
     FunctionNode,
-    conditional_calls,
     dotted_path,
-    find_function,
-    resolve,
 )
 
 from motif.agent.core.kernel import MODEL_ACTION, OperationKind, Route
+from motif.agent.ext.analyzer_flow import (
+    Execution,
+    Resolver,
+    execution_of,
+    resolver_for,
+)
 from motif.agent.sdk.nodes import NodeKind, node_spec_of
 
 FOLLOWED_HELPER_DEPTH = 1
@@ -98,208 +100,6 @@ AWAITABLE_FACT_KINDS = frozenset(
     }
 )
 ROUTE_FACT_KINDS = frozenset({FactKind.INVOKE, FactKind.CALL, FactKind.TOOL, FactKind.MODEL})
-PARALLEL_METHOD = "parallel"
-PARALLEL_ARGUMENT_REASON = "parallel arguments must be call expressions, lambdas or plain names"
-SPREADABLE_NODES = (ast.List, ast.Tuple, ast.ListComp, ast.GeneratorExp)
-
-Resolver = Callable[[tuple[str, ...]], object | None]
-
-
-def _is_parallel_call(node: ast.Call) -> bool:
-    function = node.func
-    return (
-        isinstance(function, ast.Attribute)
-        and function.attr == PARALLEL_METHOD
-        and isinstance(function.value, ast.Name)
-    )
-
-
-@dataclass(frozen=True)
-class _Binding:
-    value: ast.expr
-    visible: Mapping[str, "_Binding"]
-
-
-@dataclass
-class Execution:
-    awaited: set[int] = field(default_factory=set)
-    parallel_reasons: dict[int, str] = field(default_factory=dict)
-
-
-class _Undetermined(Exception):
-    def __init__(self, reason: str) -> None:
-        super().__init__(reason)
-        self.reason = reason
-
-
-def _own_expressions(node: ast.AST) -> list[ast.AST]:
-    found: list[ast.AST] = []
-    pending = [child for child in ast.iter_child_nodes(node) if not isinstance(child, ast.stmt)]
-    while pending:
-        current = pending.pop()
-        found.append(current)
-        pending.extend(
-            child for child in ast.iter_child_nodes(current) if not isinstance(child, ast.stmt)
-        )
-    return found
-
-
-def _blocks(node: ast.AST) -> list[list[ast.stmt]]:
-    blocks: list[list[ast.stmt]] = []
-    for _, value in ast.iter_fields(node):
-        if not isinstance(value, list) or not value:
-            continue
-        if isinstance(value[0], ast.stmt):
-            blocks.append(value)
-        elif isinstance(value[0], ast.ExceptHandler | ast.match_case):
-            for item in value:
-                blocks.extend(_blocks(item))
-    return blocks
-
-
-def _simple_assignment(statement: ast.stmt) -> tuple[str, ast.expr] | None:
-    if isinstance(statement, ast.Assign) and len(statement.targets) == 1:
-        target, value = statement.targets[0], statement.value
-    elif isinstance(statement, ast.AnnAssign) and statement.value is not None:
-        target, value = statement.target, statement.value
-    else:
-        return None
-    return (target.id, value) if isinstance(target, ast.Name) else None
-
-
-def _other_bound_names(node: ast.AST) -> list[str | None]:
-    if isinstance(node, ast.ExceptHandler | ast.MatchAs | ast.MatchStar):
-        return [node.name]
-    if isinstance(node, ast.MatchMapping):
-        return [node.rest]
-    if isinstance(node, ast.alias):
-        return [(node.asname or node.name).split(".")[0]]
-    if isinstance(node, ast.Global | ast.Nonlocal):
-        return [*node.names]
-    if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
-        return [node.name]
-    return []
-
-
-class _Scope:
-    def __init__(self, root: ast.AST, execution: Execution) -> None:
-        self._execution = execution
-        self._stores: Counter[str] = Counter()
-        self._loads: Counter[str] = Counter()
-        for node in ast.walk(root):
-            if isinstance(node, ast.Name):
-                counter = self._loads if isinstance(node.ctx, ast.Load) else self._stores
-                counter[node.id] += 1
-            for name in _other_bound_names(node):
-                if name is not None:
-                    self._stores[name] += 2
-
-    def run(self, statements: Sequence[ast.stmt], visible: Mapping[str, _Binding]) -> None:
-        known = dict(visible)
-        for statement in statements:
-            if isinstance(statement, ast.FunctionDef | ast.AsyncFunctionDef):
-                continue
-            for node in _own_expressions(statement):
-                self._use(node, known)
-            for block in _blocks(statement):
-                self.run(block, known)
-            assignment = _simple_assignment(statement)
-            if assignment is not None:
-                known[assignment[0]] = _Binding(assignment[1], dict(known))
-
-    def _lookup(self, name: str, visible: Mapping[str, _Binding]) -> _Binding | None:
-        if not self._stores[name]:
-            return None
-        binding = visible.get(name)
-        if binding is None or self._stores[name] != 1 or self._loads[name] != 1:
-            raise _Undetermined(
-                f"parallel argument '{name}' is not assigned exactly once before its only use, "
-                "so what it runs cannot be determined"
-            )
-        return binding
-
-    def _use(self, node: ast.AST, visible: Mapping[str, _Binding]) -> None:
-        if isinstance(node, ast.Await) and isinstance(node.value, ast.Name):
-            try:
-                binding = self._lookup(node.value.id, visible)
-            except _Undetermined:
-                return
-            if binding is not None and isinstance(binding.value, ast.Call):
-                self._execution.awaited.add(id(binding.value))
-        elif isinstance(node, ast.Call) and _is_parallel_call(node):
-            for argument in node.args:
-                try:
-                    self._operand(argument, visible)
-                except _Undetermined as undetermined:
-                    self._execution.parallel_reasons.setdefault(id(node), undetermined.reason)
-
-    def _spread(
-        self, node: ast.expr, visible: Mapping[str, _Binding]
-    ) -> tuple[list[ast.expr], Mapping[str, _Binding]]:
-        if isinstance(node, ast.Name):
-            binding = self._lookup(node.id, visible)
-            if binding is None:
-                raise _Undetermined(PARALLEL_ARGUMENT_REASON)
-            if not isinstance(binding.value, SPREADABLE_NODES):
-                raise _Undetermined(_unfollowed_reason(node.id))
-            return self._spread(binding.value, binding.visible)
-        if isinstance(node, ast.ListComp | ast.GeneratorExp):
-            return [node.elt], visible
-        if isinstance(node, ast.List | ast.Tuple):
-            return node.elts, visible
-        raise _Undetermined(PARALLEL_ARGUMENT_REASON)
-
-    def _operand(self, node: ast.expr, visible: Mapping[str, _Binding]) -> None:
-        if isinstance(node, ast.Starred):
-            elements, known = self._spread(node.value, visible)
-            reasons: list[str] = []
-            for element in elements:
-                try:
-                    self._operand(element, known)
-                except _Undetermined as undetermined:
-                    reasons.append(undetermined.reason)
-            if reasons:
-                raise _Undetermined(reasons[0])
-            return
-        name: str | None = None
-        if isinstance(node, ast.Name):
-            binding = self._lookup(node.id, visible)
-            if binding is None:
-                return
-            name, node = node.id, binding.value
-        elif isinstance(node, ast.Attribute):
-            return
-        if isinstance(node, ast.Lambda):
-            node = node.body
-        if isinstance(node, ast.Call):
-            self._execution.awaited.add(id(node))
-            return
-        raise _Undetermined(PARALLEL_ARGUMENT_REASON if name is None else _unfollowed_reason(name))
-
-
-def _unfollowed_reason(name: str) -> str:
-    return (
-        f"parallel argument '{name}' holds a value that is not a call, a lambda, "
-        "a list or tuple literal or a comprehension"
-    )
-
-
-def execution_of(tree: ast.AST) -> Execution:
-    execution = Execution()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Await) and isinstance(node.value, ast.Call):
-            execution.awaited.add(id(node.value))
-        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-            _Scope(node, execution).run(node.body, {})
-    return execution
-
-
-def resolver_for(function: object) -> Resolver:
-    def resolver(path: tuple[str, ...]) -> object | None:
-        resolved, value = resolve(function, path)
-        return value if resolved else None
-
-    return resolver
 
 
 def _string_literal(node: ast.expr | None, constants: dict[str, str]) -> str | None:
@@ -323,7 +123,7 @@ def _imported_framework_constants(node: ast.ImportFrom) -> dict[str, str]:
     }
 
 
-def _module_string_constants(tree: ast.Module) -> dict[str, str]:
+def module_string_constants(tree: ast.Module) -> dict[str, str]:
     constants: dict[str, str] = {}
     for node in tree.body:
         if isinstance(node, ast.ImportFrom):
@@ -368,7 +168,7 @@ def _operand(call: ast.Call, position: int, name: str) -> ast.expr | None:
 VERIFICATION_CALL_KINDS = {"invoke": OperationKind.MODEL_CALL, "lookup": OperationKind.INVOKE}
 
 
-class _Collector:
+class FactCollector:
     def __init__(
         self,
         file: str,
@@ -653,14 +453,14 @@ class _Collector:
 
 
 UNDERSTOOD_CONTEXT_METHODS = {
-    "verify": _Collector._verify_fact,
-    "invoke": _Collector._invoke_fact,
-    "call": _Collector._call_fact,
-    "release": _Collector._release_fact,
-    "tool": _Collector._tool_fact,
-    "model": _Collector._model_fact,
-    "parallel": _Collector._parallel_fact,
-    "delegate": _Collector._delegate_fact,
+    "verify": FactCollector._verify_fact,
+    "invoke": FactCollector._invoke_fact,
+    "call": FactCollector._call_fact,
+    "release": FactCollector._release_fact,
+    "tool": FactCollector._tool_fact,
+    "model": FactCollector._model_fact,
+    "parallel": FactCollector._parallel_fact,
+    "delegate": FactCollector._delegate_fact,
 }
 CORE_CONTEXT_METHODS = ("verify", "invoke", "call", "release")
 DECLARED_API_METHODS = ("tool", "model", "parallel", "delegate")
@@ -722,8 +522,8 @@ def facts_from_source(
         for node in tree.body
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name != agent_name
     }
-    collector = _Collector(
-        file, helpers, _module_string_constants(tree), execution_of(tree), resolver
+    collector = FactCollector(
+        file, helpers, module_string_constants(tree), execution_of(tree), resolver
     )
     facts = collector.collect(agent, parameters[0].arg, 0, ())
     ordered = tuple(sorted(facts, key=lambda fact: fact.location.line))
@@ -742,143 +542,3 @@ def facts_of(agent: Callable[..., Any]) -> AgentFacts:
         )
     source = Path(file).read_text(encoding="utf-8")
     return facts_from_source(source, file, agent.__name__, resolver_for(agent))
-
-
-@dataclass(frozen=True)
-class CallSite:
-    expression: str
-    name: str | None
-    dotted_path: tuple[str, ...]
-    awaited: bool
-    conditional: bool
-    certainty: Certainty
-    location: SourceLocation
-    fact: CallFact | None = None
-    argument_paths: tuple[tuple[str, ...], ...] = ()
-
-
-def _argument_paths(call: ast.Call) -> tuple[tuple[str, ...], ...]:
-    values = [*call.args, *(keyword.value for keyword in call.keywords)]
-    return tuple(path for path in map(dotted_path, values) if path)
-
-
-class _CallSiteCollector:
-    def __init__(
-        self,
-        file: str,
-        context_name: str | None,
-        constants: dict[str, str],
-        execution: Execution,
-        verification_calls: bool,
-        resolver: Resolver | None = None,
-    ) -> None:
-        self._file = file
-        self._context_name = context_name
-        self._verification_calls = verification_calls
-        self._facts = _Collector(file, {}, constants, execution, resolver)
-        self._awaited = execution.awaited
-        self.sites: list[tuple[int, int, CallSite]] = []
-
-    def record(self, call: ast.Call, conditional: bool) -> None:
-        function = call.func
-        path = dotted_path(function)
-        fact: CallFact | None = None
-        if (
-            self._context_name is not None
-            and isinstance(function, ast.Attribute)
-            and path == (self._context_name, function.attr)
-        ):
-            if self._verification_calls:
-                facts = self._facts.verification_calls_facts(call, function.attr)
-            else:
-                facts = self._facts.context_method_facts(call, function.attr, ())
-            if not facts:
-                return
-            fact = facts[0]
-        if fact is not None:
-            unresolved = fact.unresolved_reason is not None
-        else:
-            unresolved = len(path) != 1
-        if unresolved:
-            certainty = Certainty.UNRESOLVED
-        else:
-            certainty = Certainty.POSSIBLE if conditional else Certainty.CONFIRMED
-        site = CallSite(
-            expression=ast.unparse(function),
-            name=path[0] if len(path) == 1 else None,
-            dotted_path=path,
-            awaited=id(call) in self._awaited,
-            conditional=conditional,
-            certainty=certainty,
-            location=SourceLocation(self._file, call.lineno),
-            fact=fact,
-            argument_paths=_argument_paths(call),
-        )
-        self.sites.append((call.lineno, call.col_offset, site))
-
-
-def _find_function(tree: ast.Module, name: str, first_line: int | None, file: str) -> FunctionNode:
-    node = find_function(tree, name, first_line)
-    if node is not None:
-        return node
-    raise AnalysisError(f"ext/analyzer_facts.py: {file}: function '{name}' not found")
-
-
-def _is_instance_method(tree: ast.Module, function: FunctionNode) -> bool:
-    is_static = any(
-        isinstance(decorator, ast.Name) and decorator.id == "staticmethod"
-        for decorator in function.decorator_list
-    )
-    return not is_static and any(
-        isinstance(node, ast.ClassDef) and function in node.body for node in ast.walk(tree)
-    )
-
-
-def call_sites_from_source(
-    source: str,
-    file: str,
-    function_name: str,
-    first_line: int | None = None,
-    *,
-    verification_calls: bool = False,
-    resolver: Resolver | None = None,
-) -> tuple[CallSite, ...]:
-    tree = ast.parse(source, filename=file)
-    function = _find_function(tree, function_name, first_line, file)
-    parameters = [*function.args.posonlyargs, *function.args.args]
-    if _is_instance_method(tree, function):
-        parameters = parameters[1:]
-    collector = _CallSiteCollector(
-        file,
-        parameters[0].arg if parameters else None,
-        _module_string_constants(tree),
-        execution_of(function),
-        verification_calls,
-        resolver,
-    )
-    for call, conditional in conditional_calls(function.body):
-        collector.record(call, conditional)
-    return tuple(site for _, _, site in sorted(collector.sites, key=lambda e: (e[0], e[1])))
-
-
-def call_graph_facts(
-    function: Callable[..., Any], *, verification_calls: bool = False
-) -> tuple[CallSite, ...]:
-    target = inspect.unwrap(function)
-    code = getattr(target, "__code__", None)
-    try:
-        file = inspect.getsourcefile(target)
-    except TypeError:
-        file = None
-    if file is None or code is None:
-        name = getattr(target, "__qualname__", repr(target))
-        raise AnalysisError(f"ext/analyzer_facts.py: {name}: source file is not available")
-    source = Path(file).read_text(encoding="utf-8")
-    return call_sites_from_source(
-        source,
-        file,
-        target.__name__,
-        code.co_firstlineno,
-        verification_calls=verification_calls,
-        resolver=resolver_for(target),
-    )

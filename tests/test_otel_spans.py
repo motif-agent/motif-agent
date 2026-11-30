@@ -190,7 +190,7 @@ async def test_a_delegated_run_links_back_to_the_delegate_span_and_its_parent_ru
     async with h.runtime.run("parent") as ctx:
         await top(ctx)
     delegate = by_unit(h.spans("parent"), "delegate")
-    child = by_unit(h.spans("parent/leaf.1"), "run")
+    child = by_unit(h.spans("parent~leaf.1"), "run")
     assert attributes(child)["motif.parent_run"] == "parent"
     [link] = child.links
     assert link.context.span_id == delegate.context.span_id

@@ -18,6 +18,7 @@ from motif.agent.core.clock import Clock
 from motif.agent.core.digest import Snapshot, canonical_json, snapshot_of
 from motif.agent.core.effects import (
     EffectJournal,
+    InMemoryJournal,
     ManagedEffect,
     RecoveryMode,
 )
@@ -88,6 +89,7 @@ from motif.agent.sdk.context import _MediatedVerificationCalls as _MediatedVerif
 from motif.agent.sdk.context import combine_verdicts as combine_verdicts
 from motif.agent.sdk.context import failure_reason as failure_reason
 from motif.agent.sdk.context import leased as leased
+from motif.agent.sdk.delegation import DELEGATED_RUN_SEPARATOR
 from motif.agent.sdk.development import (
     DEVELOPMENT_LAYER,
     FaultProfile,
@@ -748,7 +750,17 @@ class Runtime:
         *,
         resumes_suspended: bool = False,
         started_at: datetime | None = None,
+        delegated: bool = False,
     ) -> RunIdentity:
+        if (
+            not delegated
+            and isinstance(external_id, str)
+            and DELEGATED_RUN_SEPARATOR in external_id
+        ):
+            raise SdkError(
+                f"sdk/runtime.py: run: run id {external_id!r} contains "
+                f"'{DELEGATED_RUN_SEPARATOR}', which is reserved for delegated runs"
+            )
         identity = self._run_sequence.allocate(
             ExternalRunId(started_at or self.clock(), external_id)
         )
@@ -768,6 +780,9 @@ class Runtime:
         scope = self._open_runs.peek(identity.key)
         if scope is not None and not scope.suspended:
             self._open_runs.retire(identity.key)
+        journal = self._security.journal
+        if isinstance(journal, InMemoryJournal):
+            journal.discard_settled_calls(identity.key)
 
     def suspended_runs(self) -> tuple[str, ...]:
         return self._open_runs.suspended_external_ids()
@@ -798,8 +813,9 @@ class Runtime:
         closing_seconds: float,
         entry: str | None = None,
         attributes: Mapping[str, str] | None = None,
+        delegated: bool = False,
     ) -> AsyncIterator["Context"]:
-        identity = self._claim_run(external_id)
+        identity = self._claim_run(external_id, delegated=delegated)
         try:
             context = self._context(external_id, principal, identity)
             context._entry = entry

@@ -32,7 +32,7 @@ async def test_two_mediated_wrappers_in_one_run_do_not_reuse_effect_ids() -> Non
     route = LangChainTool(add, "calc", "add")
     await route.mediated(context).ainvoke({"a": 1, "b": 2})
     await route.mediated(context).ainvoke({"a": 1, "b": 2})
-    assert context.effect_ids == ["run-1:add:1", "run-1:add:2"]
+    assert context.effect_ids == ["c:=run-1:add:1", "c:=run-1:add:2"]
     other = Context()
     await route.mediated(other).ainvoke({"a": 1, "b": 2})
-    assert other.effect_ids == ["run-1:add:1"]
+    assert other.effect_ids == ["c:=run-1:add:1"]

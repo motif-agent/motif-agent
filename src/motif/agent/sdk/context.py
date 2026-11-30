@@ -72,7 +72,7 @@ from motif.agent.sdk.scopes import InvocationScope
 from motif.agent.sdk.security import (
     ReleaseBasis,
 )
-from motif.agent.sdk.tool_keys import tool_effect_id
+from motif.agent.sdk.tool_keys import accepted_effect_id, tool_effect_id
 
 if TYPE_CHECKING:
     from motif.agent.sdk.decorators import Registered
@@ -216,6 +216,10 @@ class Context:
     @property
     def effect_id_scope(self) -> object:
         return self._lifecycle
+
+    @property
+    def effect_run_key(self) -> str | None:
+        return self._identity.key if self._runtime._security.volatile_journal else None
 
     @property
     def principal(self) -> PrincipalContext:
@@ -456,6 +460,7 @@ class Context:
     async def call(
         self, resource: str, action: str, value: Any, *, effect_id: str
     ) -> EffectOutcome:
+        effect_id = accepted_effect_id(effect_id)
         payload = snapshot_of(value)
         operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
         effects = self._runtime.effects

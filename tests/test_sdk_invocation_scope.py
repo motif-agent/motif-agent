@@ -210,4 +210,7 @@ async def test_effect_id_sequences_are_shared_by_the_agents_of_one_run() -> None
     async with runtime.run("run-2") as ctx:
         await second(ctx)
 
-    assert issued == {"run-1": ["run-1:add:1", "run-1:add:2"], "run-2": ["run-2:add:1"]}
+    assert issued == {
+        "run-1": ["c:=run-1:add:1", "c:=run-1:add:2"],
+        "run-2": ["c:=run-2:add:1"],
+    }

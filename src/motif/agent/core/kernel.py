@@ -1,6 +1,7 @@
 import inspect
 import secrets
 import threading
+import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -49,6 +50,7 @@ class Operation:
     run_id: str = ""
     operation_id: str = ""
     parent_operation_id: str | None = None
+    effect_id: str = ""
 
     @property
     def route(self) -> Route:
@@ -74,6 +76,9 @@ class MediationDenied(Exception):
 
 
 class DeniedBeforeDispatch(MediationDenied): ...
+
+
+DISPATCH_DEADLINE_PASSED = "dispatch_deadline_passed"
 
 
 @dataclass(frozen=True)
@@ -206,11 +211,16 @@ class Kernel:
         return self._start_dispatch(record, payload)
 
     async def start_awaiting_guards(
-        self, permit_id: str, payload: Snapshot, executor: str | None = None
+        self,
+        permit_id: str,
+        payload: Snapshot,
+        executor: str | None = None,
+        *,
+        dispatch_by: float | None = None,
     ) -> Awaitable[bytes]:
         record = self._admitted(permit_id, payload, executor)
         await self._check_execution_guards_awaiting(record.operation)
-        return self._start_dispatch(record, payload)
+        return self._start_dispatch(record, payload, dispatch_by)
 
     def _admitted(self, permit_id: str, payload: Snapshot, executor: str | None) -> _PermitRecord:
         record = self._consume(permit_id, executor)
@@ -222,8 +232,12 @@ class Kernel:
             raise MediationDenied("payload_mismatch")
         return record
 
-    def _start_dispatch(self, record: _PermitRecord, payload: Snapshot) -> Awaitable[bytes]:
+    def _start_dispatch(
+        self, record: _PermitRecord, payload: Snapshot, dispatch_by: float | None = None
+    ) -> Awaitable[bytes]:
         with self._lock:
+            if dispatch_by is not None and time.monotonic() >= dispatch_by:
+                raise DeniedBeforeDispatch(DISPATCH_DEADLINE_PASSED)
             if self._clock() >= record.expires_at:
                 raise MediationDenied("permit_expired")
             if record.binding != self._binding_for(record.operation.route):

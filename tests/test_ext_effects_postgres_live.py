@@ -165,3 +165,49 @@ def test_a_row_locked_elsewhere_fails_the_write_instead_of_waiting(dsn: str) -> 
         assert journal.state_of("e1") is S.CONFIRMED
     finally:
         journal.close()
+
+
+def test_a_dispatched_effect_is_recovered_only_after_its_dispatch_deadline(dsn: str) -> None:
+    crashed = PostgresEffectJournal(
+        dsn, owner_id="crashed", lease_seconds=0.5, max_dispatch_seconds=2.0
+    )
+    dispatched(crashed, "sent")
+    crashed.close()
+    survivor = journal_on(dsn, "survivor")
+    try:
+        time.sleep(0.8)
+        assert survivor.unfinished() == ()
+        assert survivor.dispatch_settled("sent") is False
+        time.sleep(1.5)
+        assert survivor.dispatch_settled("sent") is True
+        assert ManagedEffect(NO_KERNEL, survivor, {}).recover() == {"sent": S.UNKNOWN}
+    finally:
+        survivor.close()
+
+
+def test_an_existing_table_gains_the_deadline_column_and_old_rows_keep_the_lease_rule(
+    dsn: str,
+) -> None:
+    with psycopg.connect(dsn, autocommit=True) as admin:
+        admin.execute("ALTER TABLE agent_effects DROP COLUMN dispatch_deadline")
+    unmigrated = journal_on(dsn, "old")
+    try:
+        with pytest.raises(JournalUnavailable, match="run create_schema"):
+            dispatched(unmigrated, "e1")
+    finally:
+        unmigrated.close()
+    with psycopg.connect(dsn, autocommit=True) as admin:
+        admin.execute(
+            "INSERT INTO agent_effects (effect_id, route_kind, route_resource, route_action,"
+            " payload_digest, recovery, state, steps, owner_id, lease_until)"
+            " VALUES ('legacy', 'tool_call', 'crm', 'update', %s, 'none', 'dispatched', 3,"
+            " 'gone', now() - interval '1 second')",
+            ("a" * 64,),
+        )
+    create_schema(dsn)
+    survivor = journal_on(dsn, "survivor")
+    try:
+        assert survivor.unfinished() == ("legacy",)
+        assert survivor.dispatch_settled("legacy") is True
+    finally:
+        survivor.close()

@@ -805,7 +805,8 @@
    "purpose_id:positional_or_keyword=",
    "run_id:positional_or_keyword=",
    "operation_id:positional_or_keyword=",
-   "parent_operation_id:positional_or_keyword="
+   "parent_operation_id:positional_or_keyword=",
+   "effect_id:positional_or_keyword="
   ],
   "OperationKind": [
    "values:var_positional"

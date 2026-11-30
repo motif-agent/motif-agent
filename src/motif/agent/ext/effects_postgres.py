@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS agent_effect_transitions (
     recorded_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (effect_id, step)
 );
+ALTER TABLE agent_effects ADD COLUMN IF NOT EXISTS dispatch_deadline timestamptz;
 """
 UNFINISHED_VALUES = sorted(state.value for state in UNFINISHED_STATES)
 
@@ -83,6 +84,7 @@ class PostgresEffectJournal:
         max_listed: int = DEFAULT_MAX_LISTED,
         connect_timeout_seconds: int = DEFAULT_CONNECT_TIMEOUT_SECONDS,
         renew_interval_seconds: float | None = None,
+        max_dispatch_seconds: float | None = None,
     ) -> None:
         if owner_id is not None and not owner_id:
             raise ValueError(f"{MODULE}: owner_id: must not be empty")
@@ -97,6 +99,11 @@ class PostgresEffectJournal:
             )
         if max_listed < 1:
             raise ValueError(f"{MODULE}: max_listed: must be at least 1")
+        if max_dispatch_seconds is not None and max_dispatch_seconds <= 0:
+            raise ValueError(f"{MODULE}: max_dispatch_seconds: must be positive")
+        self.max_dispatch_seconds = (
+            lease_seconds if max_dispatch_seconds is None else max_dispatch_seconds
+        )
         self._dsn = dsn
         self._owner_generated = owner_id is None
         self._owner_id = generated_owner_id() if owner_id is None else owner_id
@@ -167,9 +174,12 @@ class PostgresEffectJournal:
                     f"{MODULE}: effect: '{effect_id}' is held by {holder} until its lease ends"
                 )
             unfinished = state in UNFINISHED_STATES
+            dispatched = state is EffectState.DISPATCHED
             cursor.execute(
                 "UPDATE agent_effects SET state = %s, steps = %s, owner_id = %s,"
                 " lease_until = CASE WHEN %s THEN now() + make_interval(secs => %s) END,"
+                " dispatch_deadline = CASE WHEN %s THEN now() + make_interval(secs => %s)"
+                " ELSE dispatch_deadline END,"
                 " updated_at = now() WHERE effect_id = %s",
                 (
                     state.value,
@@ -177,6 +187,8 @@ class PostgresEffectJournal:
                     self._owner_id if unfinished else None,
                     unfinished,
                     self._lease_seconds,
+                    dispatched,
+                    self.max_dispatch_seconds,
                     effect_id,
                 ),
             )
@@ -219,10 +231,21 @@ class PostgresEffectJournal:
         rows = self._all(
             "SELECT effect_id FROM agent_effects WHERE state = ANY(%s)"
             " AND (lease_until IS NULL OR lease_until <= now())"
+            " AND (dispatch_deadline IS NULL OR dispatch_deadline <= now())"
             " ORDER BY effect_id LIMIT %s",
             (UNFINISHED_VALUES, self._max_listed),
         )
         return tuple(str(row[0]) for row in rows)
+
+    def dispatch_settled(self, effect_id: str) -> bool:
+        row = self._one(
+            "SELECT dispatch_deadline IS NULL OR dispatch_deadline <= now()"
+            " FROM agent_effects WHERE effect_id = %s",
+            (effect_id,),
+        )
+        if row is None:
+            raise KeyError(effect_id)
+        return bool(row[0])
 
     def renew_leases(self) -> int:
         with self._held_lock:
@@ -338,6 +361,12 @@ class PostgresEffectJournal:
             try:
                 with self._cursor() as cursor:
                     return work(cursor)
+            except psycopg.errors.UndefinedColumn as error:
+                self._discard()
+                raise JournalUnavailable(
+                    f"{MODULE}: schema: the agent_effects table predates dispatch_deadline; "
+                    "run create_schema(dsn) once to add it"
+                ) from error
             except psycopg.Error as error:
                 self._discard()
                 raise JournalUnavailable(f"{MODULE}: {type(error).__name__}") from error

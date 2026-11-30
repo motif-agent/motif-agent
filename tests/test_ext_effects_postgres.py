@@ -36,7 +36,7 @@ class FakeCursor:
             state, steps, owner = effects[parameters[0]]
             self._row = (state, steps, owner, True)
         elif query.startswith("UPDATE agent_effects SET state"):
-            effects[parameters[5]] = [parameters[0], parameters[1], parameters[2]]
+            effects[parameters[7]] = [parameters[0], parameters[1], parameters[2]]
         elif query.startswith("UPDATE agent_effects SET lease_until"):
             with self._database.lock:
                 self._database.renewals += 1

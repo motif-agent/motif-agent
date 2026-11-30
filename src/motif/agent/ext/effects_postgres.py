@@ -182,7 +182,11 @@ class PostgresEffectJournal:
             )
             self._record_step(cursor, effect_id, steps + 1, state)
 
-        self._transaction(write)
+        try:
+            self._transaction(write)
+        except JournalUnavailable:
+            self._hold(effect_id, False)
+            raise
         self._hold(effect_id, state in UNFINISHED_STATES)
         if state in UNFINISHED_STATES:
             self._keep_leases_renewed()
@@ -346,9 +350,17 @@ class PostgresEffectJournal:
 
     def _connected(self) -> "psycopg.Connection[Any]":
         if self._connection is None or self._connection.closed:
-            self._connection = psycopg.connect(
+            connection = psycopg.connect(
                 self._dsn, autocommit=True, connect_timeout=self._connect_timeout_seconds
             )
+            waited = max(1, int(self._renew_interval * 1000))
+            try:
+                connection.execute(f"SET lock_timeout = {waited}")
+                connection.execute(f"SET statement_timeout = {waited}")
+            except BaseException:
+                connection.close()
+                raise
+            self._connection = connection
         return self._connection
 
     def _discard(self) -> None:

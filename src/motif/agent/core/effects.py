@@ -432,6 +432,8 @@ class ManagedEffect:
         hook_failures: list[Exception] = []
         for effect_id in self._journal.unfinished():
             target = self._close_unfinished(effect_id)
+            if target is None:
+                continue
             recovered[effect_id] = target
             try:
                 self._notify(effect_id, target)
@@ -446,6 +448,8 @@ class ManagedEffect:
         hook_failures: list[Exception] = []
         for effect_id in await self._journaled(self._journal.unfinished):
             target = await self._journaled(partial(self._close_unfinished, effect_id))
+            if target is None:
+                continue
             recovered[effect_id] = target
             try:
                 if self._on_transition is not None:
@@ -532,10 +536,17 @@ class ManagedEffect:
     def _read(self, effect_id: str) -> tuple[EffectState | None, EffectMeta]:
         return self._journal.state_of(effect_id), self._journal.meta_of(effect_id)
 
-    def _close_unfinished(self, effect_id: str) -> EffectState:
-        dispatched = self._journal.state_of(effect_id) is EffectState.DISPATCHED
-        target = EffectState.UNKNOWN if dispatched else EffectState.ABANDONED
-        self._journal.append(effect_id, target)
+    def _close_unfinished(self, effect_id: str) -> EffectState | None:
+        current = self._journal.state_of(effect_id)
+        if current not in UNFINISHED_STATES:
+            return None
+        target = EffectState.UNKNOWN if current is EffectState.DISPATCHED else EffectState.ABANDONED
+        try:
+            self._journal.append(effect_id, target)
+        except IllegalTransition:
+            if self._journal.state_of(effect_id) in UNFINISHED_STATES:
+                raise
+            return None
         return target
 
     async def _journaled[R](self, work: Callable[[], R]) -> R:

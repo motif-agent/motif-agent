@@ -61,6 +61,10 @@ class FakeConnection:
 
     def __init__(self, database: FakeDatabase) -> None:
         self._database = database
+        self.settings: list[str] = []
+
+    def execute(self, query: str) -> None:
+        self.settings.append(query)
 
     def transaction(self) -> "nullcontext[None]":
         return nullcontext()

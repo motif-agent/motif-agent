@@ -1,5 +1,5 @@
 import json
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from enum import StrEnum
 from typing import Any, Protocol
@@ -316,7 +316,7 @@ async def _run_agent(
     run_id = request.run_id
     owned = False
     try:
-        owned = context._open_run(attributes)
+        owned = await context._open_run(attributes)
         raw_output = await agent(context, **request.input)
     except Exception as error:
         summary = f"{type(error).__name__}: {error}"
@@ -377,9 +377,9 @@ async def _run_agent(
     )
 
 
-def _close_run(context: _TrackingContext, run: _AgentRun) -> ExecutionResult:
+async def _close_run(context: _TrackingContext, run: _AgentRun) -> ExecutionResult:
     if run.owned:
-        context._close_run(run.output, failure=run.failure)
+        await context._close_run(run.output, failure=run.failure)
     return run.result
 
 
@@ -405,7 +405,7 @@ class NativeBackend:
             context = _agent_context(
                 _TrackingContext(self._runtime, identity, request.principal), agent, request
             )
-            return _close_run(context, await _run_agent(agent, request, context))
+            return await _close_run(context, await _run_agent(agent, request, context))
         finally:
             self._runtime._unclaim_run(identity)
 
@@ -459,12 +459,12 @@ class _JournaledContext(_TrackingContext):
                     lambda: effects.retry(operation, payload, effect_id=journal_id),
                 )
             else:
-                outcome = self._replayed(operation, journal_id, state, effect_id)
+                outcome = await self._replayed(operation, journal_id, state, effect_id)
         outcome = replace(outcome, effect_id=effect_id)
         self._remember(effect_id, outcome)
         return outcome
 
-    def _replayed(
+    async def _replayed(
         self, operation: Operation, journal_id: str, state: EffectState, effect_id: str
     ) -> EffectOutcome:
         self._runtime.observe_replayed_source(operation.route, self._run_id)
@@ -475,7 +475,7 @@ class _JournaledContext(_TrackingContext):
             if result is None:
                 self.results_lost.add(effect_id)
         outcome = EffectOutcome(journal_id, state, result)
-        self._record_replayed(operation, outcome, effect_id)
+        await self._record_replayed(operation, outcome, effect_id)
         return outcome
 
     def _journal_slot(self, effect_id: str, first_use: bool) -> tuple[str, EffectState | None]:
@@ -574,6 +574,22 @@ class JournaledBackend:
             self._runtime.effects.recover()
         except AuditWriteFailed as failure:
             unrecorded = failure
+        return self._interrupted(running, unrecorded)
+
+    async def arecover_interrupted(self) -> tuple[str, ...]:
+        running = sorted(self._store.running())
+        if not running:
+            return ()
+        unrecorded: AuditWriteFailed | None = None
+        try:
+            await self._runtime.effects.arecover()
+        except AuditWriteFailed as failure:
+            unrecorded = failure
+        return self._interrupted(running, unrecorded)
+
+    def _interrupted(
+        self, running: Sequence[str], unrecorded: AuditWriteFailed | None
+    ) -> tuple[str, ...]:
         marked: list[str] = []
         for run_id in running:
             record = self._store.load(run_id)
@@ -630,7 +646,7 @@ class JournaledBackend:
             if stored is None:
                 raise BackendError(f"sdk/backend.py: run: '{request.run_id}' has no stored record")
             try:
-                result = _close_run(context, run)
+                result = await _close_run(context, run)
             except AuditWriteFailed:
                 unrecorded = ExecutionResult(
                     request.run_id,

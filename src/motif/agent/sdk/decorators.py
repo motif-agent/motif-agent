@@ -127,25 +127,25 @@ def _wrap_agent[**P, R](
         operation_id = uuid.uuid4().hex
         bound = ctx._for_agent(function.__name__, node_id=node_id)._within(calls)
         bound = bound._enter_invocation().scoped(operation_id)
-        bound._open_run()
+        await bound._open_run()
         _require_policy(bound, node_id, requires)
         unit = {
             "operation_id": operation_id,
             "parent_operation_id": ctx.scope_operation_id,
         }
-        bound._audit(AuditEventType.BLOCK_STARTED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
+        await bound._audit(AuditEventType.BLOCK_STARTED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
         try:
             with bound._trace_scope(operation_id):
                 result = await function(bound, *args, **kwargs)
         except BaseException as error:
-            bound._audit(
+            await bound._audit(
                 AuditEventType.BLOCK_FAILED,
                 reason_code=failure_reason(error),
                 attributes=AGENT_UNIT_ATTRIBUTES,
                 **unit,
             )
             raise
-        bound._audit(AuditEventType.BLOCK_COMPLETED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
+        await bound._audit(AuditEventType.BLOCK_COMPLETED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
         return result
 
     _mark(
@@ -213,19 +213,19 @@ def _wrap_block[**P, R](
             "operation_id": operation_id,
             "parent_operation_id": ctx.scope_operation_id,
         }
-        scoped._audit(AuditEventType.BLOCK_STARTED, attributes=attributes, **unit)
+        await scoped._audit(AuditEventType.BLOCK_STARTED, attributes=attributes, **unit)
         try:
             with scoped._trace_scope(operation_id):
                 result = await function(scoped, *args, **kwargs)
         except BaseException as error:
-            scoped._audit(
+            await scoped._audit(
                 AuditEventType.BLOCK_FAILED,
                 reason_code=failure_reason(error),
                 attributes={**attributes, **annotations},
                 **unit,
             )
             raise
-        scoped._audit(
+        await scoped._audit(
             AuditEventType.BLOCK_COMPLETED, attributes={**attributes, **annotations}, **unit
         )
         scoped._observe_result(ResultKind.BLOCK, result, **unit)
@@ -424,7 +424,7 @@ class _Registration:
 
         @functools.wraps(node)
         async def run_registered(ctx: Context, /, *args: Any, **kwargs: Any) -> Any:
-            ctx._require_permission(permission)
+            await ctx._require_permission(permission)
             return await node(ctx, *args, **kwargs)
 
         _mark(run_registered, replace(spec, permission=permission))

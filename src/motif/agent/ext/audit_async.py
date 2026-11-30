@@ -1,0 +1,275 @@
+import asyncio
+import queue
+import threading
+import weakref
+from dataclasses import dataclass, field
+from pathlib import Path
+from types import TracebackType
+from typing import Self
+
+from motif.agent.core.audit import AuditEvent, AuditSink, AuditUnavailable
+from motif.agent.ext.audit_jsonl import JsonlAuditSink
+from motif.agent.ext.audit_outbox import LocalAuditLog, OutboxAuditSink
+from motif.agent.ext.audit_sqlite import SqliteAuditSink
+
+MODULE = "ext/audit_async.py"
+DEFAULT_MAX_PENDING = 1024
+
+
+@dataclass(eq=False)
+class _Write:
+    event: AuditEvent
+    loop: asyncio.AbstractEventLoop
+    slots: asyncio.Semaphore
+    future: "asyncio.Future[None]" = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.future = self.loop.create_future()
+        self.future.add_done_callback(_consume_outcome)
+
+
+def _consume_outcome(future: "asyncio.Future[None]") -> None:
+    if not future.cancelled():
+        future.exception()
+
+
+def _resolve(write: _Write, error: BaseException | None) -> None:
+    write.slots.release()
+    if write.future.done():
+        return
+    if error is None:
+        write.future.set_result(None)
+    else:
+        write.future.set_exception(error)
+
+
+class ThreadedAuditSink:
+    def __init__(
+        self,
+        inner: AuditSink,
+        *,
+        max_pending: int = DEFAULT_MAX_PENDING,
+        write_timeout: float | None = None,
+    ) -> None:
+        if max_pending < 1:
+            raise ValueError(f"{MODULE}: max_pending: must be at least 1")
+        if write_timeout is not None and write_timeout <= 0:
+            raise ValueError(f"{MODULE}: write_timeout: must be positive")
+        self._inner = inner
+        self._max_pending = max_pending
+        self._write_timeout = write_timeout
+        self._lock = threading.Lock()
+        self._queue: queue.SimpleQueue[_Write | None] = queue.SimpleQueue()
+        self._pending: set[_Write] = set()
+        self._slots: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
+            weakref.WeakKeyDictionary()
+        )
+        self._thread: threading.Thread | None = None
+        self._failure: BaseException | None = None
+        self._closed = False
+
+    @property
+    def inner(self) -> AuditSink:
+        return self._inner
+
+    @property
+    def failed(self) -> bool:
+        return self._failure is not None
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    @property
+    def pending(self) -> int:
+        with self._lock:
+            return len(self._pending)
+
+    async def append(self, event: AuditEvent) -> None:
+        self._require_usable()
+        try:
+            async with asyncio.timeout(self._write_timeout):
+                write = await self._submit(event)
+                await asyncio.shield(write.future)
+        except TimeoutError as error:
+            raise AuditUnavailable(
+                f"{MODULE}: append: the write did not finish within {self._write_timeout}s"
+            ) from error
+
+    def _require_usable(self) -> None:
+        with self._lock:
+            self._refuse_if_unusable()
+
+    def _refuse_if_unusable(self) -> None:
+        if self._failure is not None:
+            raise AuditUnavailable(
+                f"{MODULE}: append: the writer thread stopped: {self._failure!r}"
+            ) from self._failure
+        if self._closed:
+            raise AuditUnavailable(f"{MODULE}: append: sink is closed")
+
+    def _slots_for(self, loop: asyncio.AbstractEventLoop) -> asyncio.Semaphore:
+        with self._lock:
+            slots = self._slots.get(loop)
+            if slots is None:
+                slots = asyncio.Semaphore(self._max_pending)
+                self._slots[loop] = slots
+            return slots
+
+    async def _submit(self, event: AuditEvent) -> _Write:
+        loop = asyncio.get_running_loop()
+        slots = self._slots_for(loop)
+        await slots.acquire()
+        write = _Write(event, loop, slots)
+        try:
+            with self._lock:
+                self._refuse_if_unusable()
+                self._pending.add(write)
+                self._queue.put(write)
+                self._ensure_thread()
+        except BaseException:
+            slots.release()
+            raise
+        return write
+
+    def _ensure_thread(self) -> None:
+        if self._thread is not None:
+            return
+        self._thread = threading.Thread(target=self._run, name="motif-audit-writer", daemon=True)
+        self._thread.start()
+
+    def _run(self) -> None:
+        try:
+            while (write := self._queue.get()) is not None:
+                try:
+                    self._inner.append(write.event)
+                except Exception as error:
+                    self._complete(write, error)
+                else:
+                    self._complete(write, None)
+        except BaseException as error:
+            self._die(error)
+
+    def _complete(self, write: _Write, error: BaseException | None) -> None:
+        with self._lock:
+            if write not in self._pending:
+                return
+            self._pending.discard(write)
+        self._deliver(write, error)
+
+    def _die(self, error: BaseException) -> None:
+        with self._lock:
+            self._failure = error
+            orphaned = tuple(self._pending)
+            self._pending.clear()
+        for write in orphaned:
+            self._deliver(
+                write,
+                AuditUnavailable(f"{MODULE}: append: the writer thread stopped: {error!r}"),
+            )
+
+    def _deliver(self, write: _Write, error: BaseException | None) -> None:
+        try:
+            write.loop.call_soon_threadsafe(_resolve, write, error)
+        except RuntimeError:
+            return
+
+    def close(self, timeout: float | None = None) -> None:
+        with self._lock:
+            already = self._closed
+            self._closed = True
+            thread = self._thread
+            if not already:
+                self._queue.put(None)
+        if thread is not None:
+            thread.join(timeout)
+        if already or (thread is not None and thread.is_alive()):
+            return
+        closer = getattr(self._inner, "close", None)
+        if callable(closer):
+            closer()
+
+    async def aclose(self) -> None:
+        await asyncio.to_thread(self.close)
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        await self.aclose()
+
+
+class AsyncJsonlAuditSink(ThreadedAuditSink):
+    def __init__(
+        self,
+        path: str | Path,
+        *,
+        durable: bool = True,
+        max_pending: int = DEFAULT_MAX_PENDING,
+        write_timeout: float | None = None,
+    ) -> None:
+        self._log = JsonlAuditSink(path, durable=durable)
+        super().__init__(self._log, max_pending=max_pending, write_timeout=write_timeout)
+
+    @property
+    def path(self) -> Path:
+        return self._log.path
+
+
+class AsyncSqliteAuditSink(ThreadedAuditSink):
+    def __init__(
+        self,
+        path: str | Path,
+        *,
+        max_pending: int = DEFAULT_MAX_PENDING,
+        write_timeout: float | None = None,
+    ) -> None:
+        self._store = SqliteAuditSink(path)
+        super().__init__(self._store, max_pending=max_pending, write_timeout=write_timeout)
+
+    @property
+    def path(self) -> Path:
+        return self._store.path
+
+    def events_for_run(self, run_id: str) -> tuple[AuditEvent, ...]:
+        return self._store.events_for_run(run_id)
+
+
+class AsyncOutboxAuditSink(ThreadedAuditSink):
+    def __init__(
+        self,
+        log: LocalAuditLog,
+        *,
+        max_pending_bytes: int,
+        max_pending: int = DEFAULT_MAX_PENDING,
+        write_timeout: float | None = None,
+    ) -> None:
+        self._outbox = OutboxAuditSink(log, max_pending_bytes=max_pending_bytes)
+        super().__init__(self._outbox, max_pending=max_pending, write_timeout=write_timeout)
+
+    @property
+    def path(self) -> Path:
+        return self._outbox.path
+
+    @property
+    def max_pending_bytes(self) -> int:
+        return self._outbox.max_pending_bytes
+
+    def pending_bytes(self) -> int:
+        return self._outbox.pending_bytes()

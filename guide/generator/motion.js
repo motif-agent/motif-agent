@@ -104,7 +104,7 @@
         var sdk = box(layer, 60, 280, 300, 74, "motif.agent.sdk", "Runtime · Context · 데코레이터");
         var ext = box(layer, 380, 280, 150, 74, "motif.agent.ext", "서명 · 영속 · 감사 · 분석");
         var bridge = box(layer, 550, 280, 150, 74, "motif.agent.bridge", "전송 · 프록시 · 도구");
-        var blocks = box(layer, 60, 160, 640, 70, "motif.agent.blocks", "표준 블록 22종 · block.py / service.py / verifiers.py · 프로바이더는 repository");
+        var blocks = box(layer, 60, 160, 640, 70, "motif.agent.blocks", "표준 블록 25종 · block.py / service.py / verifiers.py · 프로바이더는 repository");
         var examples = box(layer, 60, 40, 640, 70, "examples/", "chat · verified_rag · partial_rag · support_router · rate_agent · deploy");
         var viewer = box(layer, 770, 40, 200, 70, "motif.viewer", "독립 패키지 · 매니페스트");
         var outside = box(layer, 770, 280, 200, 74, "공급자 SDK", "Anthropic · OpenAI · LangChain …");

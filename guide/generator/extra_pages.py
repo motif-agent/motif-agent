@@ -15,7 +15,7 @@ ARCH_SVG = """
 <rect x="20" y="20" width="620" height="110" rx="10" class="g-app"/>
 <text x="36" y="44" class="t-h">앱 코드 (일반 Python)</text>
 <rect x="36" y="58" width="138" height="56" rx="7" class="bx"/><text x="105" y="82" class="t-c">@agent</text><text x="105" y="100" class="t-s">에이전트 함수</text>
-<rect x="186" y="58" width="138" height="56" rx="7" class="bx"/><text x="255" y="82" class="t-c">@block</text><text x="255" y="100" class="t-s">앱 블록 · 표준 블록 22</text>
+<rect x="186" y="58" width="138" height="56" rx="7" class="bx"/><text x="255" y="82" class="t-c">@block</text><text x="255" y="100" class="t-s">앱 블록 · 표준 블록 25</text>
 <rect x="336" y="58" width="138" height="56" rx="7" class="bx"/><text x="405" y="82" class="t-c">@register</text><text x="405" y="100" class="t-s">도구</text>
 <rect x="486" y="58" width="138" height="56" rx="7" class="bx"/><text x="555" y="82" class="t-c">@verifier</text><text x="555" y="100" class="t-s">검증기</text>
 <rect x="20" y="160" width="620" height="100" rx="10" class="g-sdk"/>
@@ -108,7 +108,7 @@ OVERVIEW = doc("con", "런타임", "런타임 작동 원리", "에이전트 코�
         ["<code>motif.agent.core</code>", "커널, 정책, Receipt, 송출 게이트, 효과 저널 계약, 승인, 라벨, 실행 식별자", "표준 라이브러리"],
         ["<code>motif.agent.ext</code>", "core 계약의 구현: 영속 저장소, 감사 저장소, OTel, 서명, 분석기", "<code>motif.agent.core</code> + 선택 의존성"],
         ["<code>motif.agent.bridge</code>", "외부 SDK·프로세스 경계를 커널 경로로 바꾸는 장치", "<code>motif.agent.core</code> + 전송 라이브러리"],
-        ["<code>motif.agent.blocks</code>", "표준 블록 22종과 짝 검증기", "<code>motif.agent.sdk</code>"],
+        ["<code>motif.agent.blocks</code>", "표준 블록 25종과 짝 검증기", "<code>motif.agent.sdk</code>"],
         ["<code>motif.agent.devtools</code>, <code>motif.viewer</code>", "매니페스트, CLI, 뷰어. 실행 통제에는 관여하지 않음", "core, sdk, ext, viewer"]]) + "</details>"
     + '<h2 id="v-c1-flow">요청 한 번의 흐름</h2>' + SEQ_SVG
     + "<p>각 단계의 검사와 거부 사유는 정본 문서에 있고, 이 흐름에서 남는 이벤트는 " + doc_link("audit", "감사 이벤트") + "에 있습니다. 직접 눌러 보며 따라가려면 " + doc_link("play", "플레이그라운드") + "를 여세요.</p>"
@@ -254,10 +254,10 @@ BLOCK_TITLES = {f"b-{e['name']}": e["name"] for e in BLOCKS}
 catalog_rows = "".join(
     f'<tr data-q="{E((e["name"] + " " + e["description"] + " " + e["external_call"] + " " + " ".join(v["name"] for v in e["verifiers"] or [])).lower())}"><td><a href="#b-{e["name"]}"><code>{E(e["name"])}</code></a></td><td>{E(e["description"])}</td><td>{E(e["external_call"])}</td><td>{", ".join("<code>" + E(v["name"]) + "</code>" for v in e["verifiers"] or []) or "—"}</td></tr>'
     for e in BLOCKS)
-BLOCKS_INDEX = doc("ref", "레퍼런스", "표준 블록", "<code>motif.agent.blocks</code>의 22개 블록입니다. 블록마다 시그니처, 외부 응답 계약, 짝 검증기, 실패 조건, 실제로 실행한 예제와 출력이 있습니다.",
+BLOCKS_INDEX = doc("ref", "레퍼런스", "표준 블록", "<code>motif.agent.blocks</code>의 25개 블록입니다. 블록마다 시그니처, 외부 응답 계약, 짝 검증기, 실패 조건, 실제로 실행한 예제와 출력이 있습니다.",
     "<h2>블록 목록</h2>"
     + '<div class="filters"><input type="search" id="bq" placeholder="블록 이름·설명·검증기로 검색" aria-label="블록 검색"></div>'
     + '<div class="tablewrap"><table id="btable"><thead><tr><th>블록</th><th>하는 일</th><th>외부 호출</th><th>짝 검증기</th></tr></thead><tbody>' + catalog_rows + "</tbody></table></div>"
-    + "<h2>모든 블록의 공통 규칙</h2><ul class='plain'><li>프롬프트, 라벨, 규칙, 질문 문구는 모두 호출 인자입니다. 프레임워크는 문구를 갖지 않습니다.</li><li>모델을 쓰는 블록은 응답이 계약과 다르면 블록 전용 예외(<code>SdkError</code> 하위)를 내고, <code>attempts</code>만큼 같은 요청을 다시 보냅니다. 오류 내용을 모델에 돌려주지는 않습니다. 임베딩·재정렬·문서 파싱·guardrail 판정기는 재시도가 없습니다.</li><li>인자가 맞지 않으면 <code>ValueError</code>입니다.</li><li>짝 검증기는 <code>dimension_id</code>를 생성자로 받고, 앱이 그 차원을 레지스트리에 등록합니다. 블록을 거치지 않은 값도 송출 단계에서 다시 검사합니다.</li><li>요약처럼 프롬프트만 다른 작업은 <code>generate</code>를 앱의 <code>@block(role=...)</code>으로 감쌉니다.</li><li>예제의 모델·검색·파서는 <code>Scripted</code>나 작은 함수로 대체했습니다. <code>parse_document</code>, <code>rerank</code>는 실제 pymupdf·docling·cross-encoder 없이 가짜 공급자로 실행했습니다.</li></ul>")
+    + "<h2>모든 블록의 공통 규칙</h2><ul class='plain'><li>프롬프트, 라벨, 규칙, 질문 문구는 모두 호출 인자입니다. 프레임워크는 문구를 갖지 않습니다.</li><li>모델을 쓰는 블록은 응답이 계약과 다르면 블록 전용 예외(<code>SdkError</code> 하위)를 내고, <code>attempts</code>만큼 같은 요청을 다시 보냅니다. 오류 내용을 모델에 돌려주지는 않습니다. 임베딩·재정렬·문서 파싱·guardrail 판정기는 재시도가 없습니다.</li><li>인자가 맞지 않으면 <code>ValueError</code>입니다.</li><li>짝 검증기는 <code>dimension_id</code>를 생성자로 받고, 앱이 그 차원을 레지스트리에 등록합니다. 블록을 거치지 않은 값도 송출 단계에서 다시 검사합니다.</li><li>요약처럼 프롬프트만 다른 작업은 <code>generate</code>를 앱의 <code>@block(role=...)</code>으로 감쌉니다.</li><li>블록 결과(<code>Document</code>, <code>Classification</code>, <code>Decimal</code>, 날짜 등)를 <code>ctx.verify</code>, <code>ctx.release</code>, 근거(evidence)로 넘길 때는 <code>from motif.agent.blocks import json_value</code>로 JSON 값으로 바꿉니다. <code>Classification</code>과 <code>ResolvedDate</code>는 짝 검증기가 읽는 <code>label</code>, <code>date</code> 필드로 바뀝니다.</li><li>공급자를 만든 쪽은 <code>await provider.probe(request)</code>로 런타임과 같은 JSON 왕복과 같은 응답 검사를 미리 돌려 계약 위반을 시험에서 찾습니다. 응답 규약 위반 예외는 모두 <code>ResponseInvalid</code>를 상속합니다.</li><li>예제의 모델·검색·파서는 <code>Scripted</code>나 작은 함수로 대체했습니다. <code>parse_document</code>, <code>rerank</code>는 실제 pymupdf·docling·cross-encoder 없이 가짜 공급자로 실행했습니다.</li></ul>")
 
 EXTRA_VIEWS = {"c1": OVERVIEW, "audit": AUDIT, "e1": E1, "e2": E2, "e3": E3, "blocks": BLOCKS_INDEX}

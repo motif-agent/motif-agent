@@ -69,7 +69,7 @@ VIEWER = doc("tool", "운영", "뷰어로 구조 보고 실행해 보기", "에�
     "<li><b>개발용 전용:</b> posture가 개발용이 아닌 런타임이면 <code>dev</code>가 시작하지 않고, loopback 주소에만 띄웁니다.</li>"
     "<li><b>한 번에 하나:</b> 실행 중에 다시 누르면 거부됩니다. 한 실행은 <code>--timeout</code>(기본 300초)을 넘기지 못합니다.</li>"
     "<li><b>실제 모델 대신 녹화본:</b> <code>--replay DIR</code>을 주면 모든 실행이 녹화본으로 답합니다.</li>"
-    "<li><b>블록 카탈로그:</b> 앱 정의에 <code>catalog=standard_blocks()</code>를 넘기면 표준 블록 22종이 함께 보입니다.</li>"
+    "<li><b>블록 카탈로그:</b> 앱 정의에 <code>catalog=standard_blocks()</code>를 넘기면 표준 블록 25종이 함께 보입니다.</li>"
     "<li><b>실행 없이 공유할 때:</b> <code>motif-agent manifest --app app:agent_app -o manifest.json</code> 뒤에 <code>motif-viewer page -o site --manifest manifest.json</code>로 정적 페이지를 만듭니다. 이 페이지에는 실행 패널이 없습니다.</li></ul>"
     + "<h2>프레임워크 없이 쓰기: motif-viewer</h2>"
     + "<p><a href=\"https://github.com/motif-agent/motif-viewer\" target=\"_blank\" rel=\"noopener\"><code>motif-viewer</code></a>는 별도 저장소의 패키지(<code>pip install motif-viewer</code>)이고 motif-agent를 설치하면 함께 설치됩니다. 런타임 없이 일반 함수에 표시용 데코레이터만 붙이면 구조 그래프를 봅니다. 정책·슬롯 정보와 실행 패널은 없습니다.</p>"

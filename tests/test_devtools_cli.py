@@ -502,9 +502,12 @@ def test_trace_rebuilds_a_run_written_by_the_run_command(
     assert record["torn_tail"] is False
     assert record["invalid_lines"] == []
     [root] = record["operations"]
-    assert root["node_ids"] == [f"{chat_app}.draft"]
-    assert [event["event_type"] for event in root["events"]][0] == "block.started"
-    [model_call] = root["children"]
+    assert root["node_ids"] == [f"{chat_app}.chat"]
+    assert [event["event_type"] for event in root["events"]] == ["block.started", "block.completed"]
+    [block] = root["children"]
+    assert block["node_ids"] == [f"{chat_app}.draft"]
+    assert [event["event_type"] for event in block["events"]][0] == "block.started"
+    [model_call] = block["children"]
     targets = {event["target"] for event in model_call["events"]}
     assert targets == {"model_call:chat-model.complete"}
     run_events = [event["event_type"] for event in record["events_without_operation"]]

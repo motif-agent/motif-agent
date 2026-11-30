@@ -403,8 +403,10 @@ class Runtime:
         run_sequence: RunSequence | None = None,
         open_runs: OpenRuns,
         agent_scope: AgentPolicyScope | None = None,
+        policy_scope: PolicyScopeMode = "union",
     ) -> None:
         self._agent_scope = agent_scope
+        self.policy_scope = policy_scope
         self._max_open_runs = limits.max_open_runs
         self._max_suspended_runs = limits.max_suspended_runs
         self._run_sequence = run_sequence or RunSequence()
@@ -545,6 +547,7 @@ class Runtime:
             run_sequence=run_sequence,
             open_runs=open_runs,
             agent_scope=agent_scope,
+            policy_scope=policy_scope,
             clock=clock,
             registry=registry,
             components=RuntimeComponents(

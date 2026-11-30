@@ -80,7 +80,10 @@ def test_a_real_run_rebuilds_into_a_block_with_its_model_call(
     assert trace.run_id == "first"
     assert (trace.torn_tail, trace.invalid_lines) == (False, ())
     assert (trace.unknown_parents, trace.cyclic) == ((), ())
-    [block] = trace.roots
+    [entry] = trace.roots
+    assert entry.node_ids == [f"{module.__name__}.chat"]
+    [block] = entry.children
+    assert block.parent_operation_id == entry.operation_id
     assert block.node_ids == [f"{module.__name__}.draft"]
     assert [e.event_type for e in block.events] == [
         AuditEventType.BLOCK_STARTED,
@@ -96,11 +99,11 @@ def test_a_real_run_rebuilds_into_a_block_with_its_model_call(
 
     record = trace_record(trace)
     [root] = record["operations"]
-    assert root["operation_id"] == block.operation_id
+    assert root["operation_id"] == entry.operation_id
     assert root["parent_operation_id"] is None
     assert root["events"][0]["event_type"] == "block.started"
     assert root["events"][0]["timestamp"].endswith("+00:00")
-    assert root["children"][0]["children"] == []
+    assert root["children"][0]["children"][0]["children"] == []
     assert record["unknown_parents"] == [] and record["cyclic"] == []
 
 
@@ -114,13 +117,20 @@ def test_a_real_run_renders_as_mermaid(audited: tuple[ModuleType, AgentApp, Path
     assert lines[1] == (
         '  run_root["run: drawn<br/>run.started, release.decided:release, run.completed:release"]'
     )
-    block_id = trace_run(audit, "drawn").roots[0].operation_id
+    entry = trace_run(audit, "drawn").roots[0]
     assert lines[2] == (
-        f'  op0["{block_id}<br/>{module.__name__}.draft<br/>block.started, block.completed"]'
+        f'  op0["{entry.operation_id}<br/>{module.__name__}.chat<br/>'
+        'block.started, block.completed"]'
     )
-    assert lines[4:] == [
+    block = entry.children[0]
+    assert lines[3] == (
+        f'  op1["{block.operation_id}<br/>{module.__name__}.draft<br/>'
+        'block.started, block.completed"]'
+    )
+    assert lines[5:] == [
         "  run_root --> op0",
         "  op0 --> op1",
+        "  op1 --> op2",
         "  classDef unknown stroke-dasharray: 4 4",
     ]
 

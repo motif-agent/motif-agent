@@ -62,6 +62,7 @@ from motif.agent.sdk.audit import (
 from motif.agent.sdk.errors import SdkError as SdkError
 from motif.agent.sdk.nodes import route_text
 from motif.agent.sdk.observation import ResultKind, ResultObservation
+from motif.agent.sdk.scopes import InvocationScope
 from motif.agent.sdk.security import (
     ReleaseBasis,
 )
@@ -194,6 +195,9 @@ class Context:
         self._entry: str | None = None
         self._run_audit = _RunAudit()
         self._lifecycle = RunLifecycle(identity.external.external_id)
+        self._invocation = InvocationScope()
+        self._isolated = False
+        self._nested = False
 
     @property
     def run_id(self) -> str:
@@ -201,7 +205,13 @@ class Context:
 
     @property
     def last_release(self) -> ReleaseResult | None:
+        if self._isolated:
+            return self._invocation.last_release
         return self._lifecycle.last_release
+
+    @property
+    def effect_id_scope(self) -> object:
+        return self._lifecycle
 
     @property
     def principal(self) -> PrincipalContext:
@@ -267,6 +277,14 @@ class Context:
         if node_id is not None:
             child._node_id = node_id
             child._agent_node_id = node_id
+        return child
+
+    def _enter_invocation(self) -> Self:
+        child = copy.copy(self)
+        isolated = self._runtime.policy_scope == "agent"
+        child._nested = isolated and self._isolated
+        child._isolated = isolated
+        child._invocation = InvocationScope()
         return child
 
     def _within(self, calls: frozenset[Route] | None) -> Self:
@@ -632,7 +650,9 @@ class Context:
             diagnostic_codes=tuple(d.code for d in judged.diagnostics),
         )
         result = _released_unenforced(judged, subject) if unenforced else judged
-        self._lifecycle.last_release = result
+        self._invocation.last_release = result
+        if not self._nested:
+            self._lifecycle.last_release = result
         return result
 
     async def _judge_release(self, subject: Snapshot) -> _ReleaseJudgement:

@@ -24,6 +24,7 @@ from motif.agent.sdk.nodes import (
     node_spec_of,
 )
 from motif.agent.sdk.observation import ResultKind
+from motif.agent.sdk.scopes import AGENT_UNIT_ATTRIBUTES
 
 type ContextFunction[**P, R] = Callable[Concatenate[Context, P], Awaitable[R]]
 VerifierOutcome = Verdict | VerificationResult
@@ -109,11 +110,29 @@ def _wrap_agent[**P, R](
 
     @functools.wraps(function)
     async def run_agent(ctx: Context, /, *args: P.args, **kwargs: P.kwargs) -> R:
+        operation_id = uuid.uuid4().hex
         bound = ctx._for_agent(function.__name__, node_id=node_id)._within(calls)
+        bound = bound._enter_invocation().scoped(operation_id)
         bound._open_run()
         _require_policy(bound, node_id, requires)
-        with bound._trace_scope():
-            return await function(bound, *args, **kwargs)
+        unit = {
+            "operation_id": operation_id,
+            "parent_operation_id": ctx.scope_operation_id,
+        }
+        bound._audit(AuditEventType.BLOCK_STARTED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
+        try:
+            with bound._trace_scope(operation_id):
+                result = await function(bound, *args, **kwargs)
+        except BaseException as error:
+            bound._audit(
+                AuditEventType.BLOCK_FAILED,
+                reason_code=failure_reason(error),
+                attributes=AGENT_UNIT_ATTRIBUTES,
+                **unit,
+            )
+            raise
+        bound._audit(AuditEventType.BLOCK_COMPLETED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
+        return result
 
     _mark(
         run_agent,

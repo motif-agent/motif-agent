@@ -199,6 +199,7 @@ def test_a_missing_sdk_prints_one_hint_and_the_run_still_works(
     err = capsys.readouterr().err
     assert err.count("pip install 'motif-agent[otel-file]'") == 1
     assert err.startswith("app.py: trace: opentelemetry-sdk is not installed")
+    assert "motif-agent trace can still show a run from the audit log." in err
     result = first.run("chat", run_id="r1", message="hi")
     assert result.decision.value == "release"
     assert first.span_path is None and second.span_path is None

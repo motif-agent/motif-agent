@@ -1,6 +1,7 @@
 import json
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -30,10 +31,11 @@ class SpanNode:
     start_time: str
     status: str
     description: str | None
-    attributes: Mapping[str, Any]
+    attributes: dict[str, Any]
     events: tuple[Mapping[str, Any], ...]
     links: tuple[tuple[str, str], ...]
     cross_run: bool = False
+    end_time: str = ""
     children: list["SpanNode"] = field(default_factory=list)
 
     @property
@@ -45,6 +47,16 @@ class SpanNode:
     def run_id(self) -> str | None:
         value = self.attributes.get(RUN_ID)
         return value if isinstance(value, str) else None
+
+    @property
+    def duration_ms(self) -> float | None:
+        try:
+            start = datetime.fromisoformat(self.start_time)
+            end = datetime.fromisoformat(self.end_time)
+            seconds = (end - start).total_seconds()
+        except (ValueError, TypeError):
+            return None
+        return round(seconds * 1000, 3) if seconds >= 0 else None
 
     @property
     def failed(self) -> bool:
@@ -103,6 +115,7 @@ def _node(record: object) -> SpanNode | None:
         span_id=span_id,
         parent_id=_text(record.get("parent_id")),
         start_time=_text(record.get("start_time")) or "",
+        end_time=_text(record.get("end_time")) or "",
         status=_text(status.get("status_code")) or "UNSET",
         description=_text(status.get("description")),
         attributes=attributes,
@@ -228,6 +241,7 @@ def _node_record(node: SpanNode) -> dict[str, Any]:
         "unit": node.unit,
         "status": node.status,
         "description": node.description,
+        "duration_ms": node.duration_ms,
         "attributes": dict(node.attributes),
         "events": [
             {"name": e.get("name"), "attributes": e.get("attributes") or {}} for e in node.events

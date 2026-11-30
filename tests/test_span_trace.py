@@ -225,10 +225,7 @@ def test_a_missing_span_file_is_a_failure(
 @pytest.mark.parametrize(
     ("arguments", "message"),
     [
-        (["--run", "r"], "give exactly one of --spans or --audit"),
-        (["--spans", "a", "--audit", "b", "--run", "r"], "give exactly one of --spans or --audit"),
         (["--spans", "a"], "--run is required"),
-        (["--audit", "a", "--run", "r", "--format", "tree"], "--format tree needs --spans"),
     ],
 )
 def test_wrong_trace_arguments_are_usage_errors(
@@ -241,7 +238,7 @@ def test_wrong_trace_arguments_are_usage_errors(
 def test_trace_help_names_both_sources(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["trace", "--help"]) == 0
     out = capsys.readouterr().out
-    assert "--spans" in out and "deprecated" in out and "tree" in out
+    assert "--spans" in out and "--audit" in out and "tree" in out and "deprecated" not in out
 
 
 def test_the_trace_function_matches_the_cli_and_counts_spans(spans_file: Path) -> None:

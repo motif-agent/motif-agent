@@ -376,7 +376,7 @@ run run-2 [ERROR block]
 
 The run span is the root. The agent call (`agent.invoke`), its blocks (`agent.block`), their model and tool calls (`agent.operation`) and each verification (`agent.verification`) hang below it by `parent_operation_id`. The release decision is a `release.decided` event on the agent span with `decision`, `reason_code` and `required_dimensions`, and a blocked run ends with status `ERROR`. A delegated run (`agent.delegate`) is shown under its delegate span and is linked to it by a span link and `motif.parent_run`. The status description holds reason codes only, never message text, and the example passes `capture_bodies=False` so no input or output bodies are recorded. `--format mermaid` draws the same tree as a flowchart with failed spans marked, and the default `--format json` prints it as JSON.
 
-The audit log stays the record for compliance. To read it directly, `trace --audit` still rebuilds the operations of a run from it, but it is deprecated and prints `trace --audit is deprecated; record spans and use trace --spans` on stderr.
+`trace` uses the spans first and falls back to the audit log when there are none (no span file, for example without `opentelemetry-sdk`, or no spans for that run). The audit log carries the same `parent_operation_id` tree, so the fallback prints the same tree, mermaid and json forms and says so on stderr: `devtools/cli.py: trace: no spans for run <id> in <path>; rebuilt from the audit log <path>`. Without `--spans` and `--audit` it looks for `spans.jsonl` and `audit.jsonl` in the current directory and then in `.motif/`. `trace --audit` alone reads the audit log directly, in the older operation-grouped json and mermaid forms, and also supports `--format tree`.
 
 To send the same spans to a backend instead, pass a `TracerProvider` (for example one with an OTLP exporter) to `OtelBridge`, or `App.development(trace=provider)`.
 
@@ -681,8 +681,7 @@ The packages each extra installs and where they are used are listed in the insta
 
 ```text
 motif-agent manifest --app module:function [-o manifest.json]
-motif-agent trace --spans spans.jsonl --run RUN_ID [--format json|mermaid|tree]
-motif-agent trace --audit audit.jsonl --run RUN_ID [--format json|mermaid]   # deprecated
+motif-agent trace --run RUN_ID [--spans spans.jsonl] [--audit audit.jsonl] [--format json|mermaid|tree]
 motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR] [--fail-on-block]
 motif-agent check --app module:function [--posture secure|development] [--forbid-development] [--format text|json]
 ```
@@ -693,9 +692,9 @@ motif-agent check --app module:function [--posture secure|development] [--forbid
 - `run --replay DIR` replaces every registered adapter with recordings from a `FileRecordVault` directory. A call with no recording fails instead of reaching a real model or tool.
 - `run --fail-on-block` exits `3` when the emitted decision is not `release`. A report-only release is emitted as `release`, so it exits `0`, and a warning line on stderr names the decision enforcement would have given.
 - `check` loads the app and prints `runtime.security_report()`: the posture, whether it is weakened, and every `DISABLED` or `NOT_DECLARED` protection with its detail (`--format json` prints the same as JSON). `--forbid-development` exits `4` when the posture is development. `--posture secure` exits `4` for a development runtime, listing the protections it lacks, and for a SECURE runtime that is weakened. `--posture development` only prints the report.
-- `trace --spans` rebuilds one run's span tree from a JSON Lines file written by `span_file_provider` (run, `agent.invoke`, `agent.block`, `agent.operation`, `agent.verification`, release decisions, `ERROR` status) and warns on stderr about unreadable lines. `--format tree` prints an indented tree, `mermaid` a flowchart and `json` the full records. Give exactly one of `--spans` and `--audit`, otherwise it exits `2`.
-- `trace --audit` groups the audit events of one run by `operation_id` and marks a report-only release as `release.decided:<decision>[unenforced]`. It is deprecated: it prints `trace --audit is deprecated; record spans and use trace --spans` on stderr.
-- `App.development(...)` records spans to `spans.jsonl` beside the audit log by default (`trace=True`; a path, a `TracerProvider` or `None` change that) and `run` then suggests `trace --spans`. Without `opentelemetry-sdk` it prints `pip install 'motif-agent[otel-file]'` once on stderr and goes on without spans. `App.secure(trace=provider)` takes a `TracerProvider` only.
+- `trace --spans` rebuilds one run's span tree from a JSON Lines file written by `span_file_provider` (run, `agent.invoke`, `agent.block`, `agent.operation`, `agent.verification`, release decisions, `ERROR` status) and warns on stderr about unreadable lines. `--format tree` prints an indented tree, `mermaid` a flowchart and `json` the full records. With both `--spans` and `--audit` the spans win, and the audit log is used only when the span file is missing or has no spans for the run; the fallback prints a one-line notice on stderr and the same `json`, `mermaid` and `tree` shapes as the spans (agent calls as `agent.invoke`, delegations as `agent.delegate`, failed operations and verifications as `ERROR`). With neither, it looks for `spans.jsonl` and `audit.jsonl` in the current directory and `.motif/`, and exits `1` listing the paths if it finds none.
+- `trace --audit` alone is not deprecated. It groups the audit events of one run by `operation_id` and marks a report-only release as `release.decided:<decision>[unenforced]` (`--format tree` prints the span-shaped tree).
+- `App.development(...)` records spans to `spans.jsonl` beside the audit log by default (`trace=True`; a path, a `TracerProvider` or `None` change that) and `run` then suggests `trace --spans`. Without `opentelemetry-sdk` it prints `pip install 'motif-agent[otel-file]'` once on stderr, adds that `trace` can still show a run from the audit log, and goes on without spans. `App.secure(trace=provider)` takes a `TracerProvider` only.
 - The viewer page is built by `motif-viewer page`, from the [motif-viewer](https://github.com/motif-agent/motif-viewer) package.
 
 </details>

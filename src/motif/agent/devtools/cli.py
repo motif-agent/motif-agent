@@ -11,9 +11,12 @@ from typing import Any
 
 from motif.agent.core.release import ReleaseDecision, ReleaseResult
 from motif.agent.devtools.app import AgentApp, load_app
+from motif.agent.devtools.audit_spans import trace_audit_as_spans
 from motif.agent.devtools.checks import evaluate, render_record, render_text
 from motif.agent.devtools.manifest import agent_spec, build_manifest
 from motif.agent.devtools.span_trace import (
+    SpanFileUnavailable,
+    SpanTrace,
     span_trace_mermaid,
     span_trace_record,
     span_trace_tree,
@@ -30,7 +33,8 @@ BLOCKED = 3
 REPLAY_READER = "replay"
 REPLAY_ADAPTER_ID = "replay"
 LOCATED_MESSAGE = re.compile(r"^[\w./-]+\.py: ")
-AUDIT_DEPRECATION = "trace --audit is deprecated; record spans and use trace --spans"
+SPAN_CANDIDATES = ("spans.jsonl", ".motif/spans.jsonl")
+AUDIT_CANDIDATES = ("audit.jsonl", ".motif/audit.jsonl")
 
 
 class CliUsageError(Exception): ...
@@ -72,47 +76,101 @@ def _unreadable_warning(source: str, torn_tail: bool, invalid_lines: Sequence[in
         )
 
 
-def _trace_spans(arguments: argparse.Namespace) -> int:
-    trace = trace_spans(arguments.spans, arguments.run)
-    if not trace.roots and not trace.orphans:
-        raise CliFailure(
-            f"devtools/cli.py: trace: run '{arguments.run}' has no spans in {arguments.spans}"
-        )
-    _unreadable_warning("span file", trace.torn_tail, trace.invalid_lines)
-    if arguments.format == "mermaid":
+def _emit_span_trace(trace: SpanTrace, output: str) -> None:
+    if output == "mermaid":
         sys.stdout.write(span_trace_mermaid(trace))
-    elif arguments.format == "tree":
+    elif output == "tree":
         sys.stdout.write(span_trace_tree(trace))
     else:
         sys.stdout.write(_json_text(span_trace_record(trace)))
+
+
+def _has_spans(trace: SpanTrace) -> bool:
+    return bool(trace.roots or trace.orphans)
+
+
+def _first_existing(names: Sequence[str]) -> str | None:
+    return next((name for name in names if Path(name).is_file()), None)
+
+
+def _trace_sources(arguments: argparse.Namespace) -> tuple[str | None, str | None]:
+    if arguments.spans is not None or arguments.audit is not None:
+        return arguments.spans, arguments.audit
+    spans = _first_existing(SPAN_CANDIDATES)
+    audit = _first_existing(AUDIT_CANDIDATES)
+    if spans is None and audit is None:
+        searched = ", ".join((*SPAN_CANDIDATES, *AUDIT_CANDIDATES))
+        raise CliFailure(
+            f"devtools/cli.py: trace: no span file or audit log found; looked for {searched}; "
+            "give --spans or --audit"
+        )
+    return spans, audit
+
+
+def _no_events(run_id: str, audit: str) -> CliFailure:
+    return CliFailure(f"devtools/cli.py: trace: run '{run_id}' has no events in {audit}")
+
+
+def _trace_audit_only(audit: str, arguments: argparse.Namespace) -> int:
+    if arguments.format == "tree":
+        trace = trace_audit_as_spans(audit, arguments.run)
+        if not _has_spans(trace):
+            raise _no_events(arguments.run, audit)
+        _unreadable_warning("audit log", trace.torn_tail, trace.invalid_lines)
+        _emit_span_trace(trace, "tree")
+        return 0
+    legacy = trace_run(audit, arguments.run)
+    if not legacy.operations and not legacy.events_without_operation:
+        raise _no_events(arguments.run, audit)
+    _unreadable_warning("audit log", legacy.torn_tail, legacy.invalid_lines)
+    if arguments.format == "mermaid":
+        sys.stdout.write(trace_mermaid(legacy))
+    else:
+        sys.stdout.write(_json_text(trace_record(legacy)))
     return 0
 
 
-def _trace_audit(arguments: argparse.Namespace) -> int:
-    if arguments.format == "tree":
-        raise CliUsageError("devtools/cli.py: trace: --format tree needs --spans")
-    print(AUDIT_DEPRECATION, file=sys.stderr)
-    trace = trace_run(arguments.audit, arguments.run)
-    if not trace.operations and not trace.events_without_operation:
+def _spans_or_reason(spans: str, audit: str | None, run_id: str) -> SpanTrace | str:
+    try:
+        trace = trace_spans(spans, run_id)
+    except SpanFileUnavailable:
+        if audit is None:
+            raise
+        return f"span file {spans} is unavailable"
+    _unreadable_warning("span file", trace.torn_tail, trace.invalid_lines)
+    if _has_spans(trace):
+        return trace
+    if audit is None:
+        raise CliFailure(f"devtools/cli.py: trace: run '{run_id}' has no spans in {spans}")
+    return f"no spans for run {run_id} in {spans}"
+
+
+def _trace_spans_first(spans: str, audit: str | None, arguments: argparse.Namespace) -> int:
+    found = _spans_or_reason(spans, audit, arguments.run)
+    if isinstance(found, SpanTrace):
+        _emit_span_trace(found, arguments.format)
+        return 0
+    assert audit is not None
+    rebuilt = trace_audit_as_spans(audit, arguments.run)
+    if not _has_spans(rebuilt):
         raise CliFailure(
-            f"devtools/cli.py: trace: run '{arguments.run}' has no events in {arguments.audit}"
+            f"devtools/cli.py: trace: run '{arguments.run}' has no spans in {spans} "
+            f"and no events in {audit}"
         )
-    _unreadable_warning("audit log", trace.torn_tail, trace.invalid_lines)
-    if arguments.format == "mermaid":
-        sys.stdout.write(trace_mermaid(trace))
-    else:
-        sys.stdout.write(_json_text(trace_record(trace)))
+    print(f"devtools/cli.py: trace: {found}; rebuilt from the audit log {audit}", file=sys.stderr)
+    _unreadable_warning("audit log", rebuilt.torn_tail, rebuilt.invalid_lines)
+    _emit_span_trace(rebuilt, arguments.format)
     return 0
 
 
 def _trace(arguments: argparse.Namespace) -> int:
-    if (arguments.spans is None) == (arguments.audit is None):
-        raise CliUsageError("devtools/cli.py: trace: give exactly one of --spans or --audit")
     if arguments.run is None:
         raise CliUsageError("devtools/cli.py: trace: --run is required")
-    if arguments.spans is not None:
-        return _trace_spans(arguments)
-    return _trace_audit(arguments)
+    spans, audit = _trace_sources(arguments)
+    if spans is not None:
+        return _trace_spans_first(spans, audit, arguments)
+    assert audit is not None
+    return _trace_audit_only(audit, arguments)
 
 
 def _agent_named(app: AgentApp, name: str) -> Callable[..., Any]:
@@ -258,9 +316,15 @@ def _parser() -> argparse.ArgumentParser:
     manifest.add_argument("--app", required=True, help="module:function that returns an AgentApp")
     manifest.add_argument("-o", "--output", help="output file (standard output if omitted)")
     manifest.set_defaults(handler=_manifest)
-    trace = commands.add_parser("trace", help="show one run's span tree from a span file")
-    trace.add_argument("--spans", help="span file (JSON Lines written by span_file_provider)")
-    trace.add_argument("--audit", help="audit log JSONL file (deprecated; use --spans)")
+    trace = commands.add_parser(
+        "trace", help="show one run's span tree (spans first, audit log as fallback)"
+    )
+    trace.add_argument(
+        "--spans", help="span file (JSON Lines written by span_file_provider); default: spans.jsonl"
+    )
+    trace.add_argument(
+        "--audit", help="audit log JSONL file, read when there are no spans (default: audit.jsonl)"
+    )
     trace.add_argument("--run", help="run_id")
     trace.add_argument("--format", choices=("json", "mermaid", "tree"), default="json")
     trace.set_defaults(handler=_trace)

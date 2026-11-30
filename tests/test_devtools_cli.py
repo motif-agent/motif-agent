@@ -11,7 +11,7 @@ import pytest
 from motif.viewer.schema import validate_manifest
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
-from motif.agent.devtools.cli import AUDIT_DEPRECATION, main
+from motif.agent.devtools.cli import main
 from motif.agent.sdk import Protection, Runtime, SecurityPosture
 
 
@@ -205,7 +205,7 @@ def test_the_module_entry_point_exits_with_the_cli_status(
     with pytest.raises(SystemExit) as exit_request:
         runpy.run_module("motif.agent.devtools", run_name="__main__")
     assert exit_request.value.code == 2
-    assert "--audit" in capsys.readouterr().err
+    assert "--run is required" in capsys.readouterr().err
 
 
 # --- manifest -------------------------------------------------------------------------------
@@ -496,7 +496,7 @@ def test_trace_rebuilds_a_run_written_by_the_run_command(
 
     assert main(["trace", "--audit", str(audit_file), "--run", "traced"]) == 0
     captured = capsys.readouterr()
-    assert captured.err == f"{AUDIT_DEPRECATION}\n"
+    assert captured.err == ""
     record = json.loads(captured.out)
     assert record["run_id"] == "traced"
     assert record["torn_tail"] is False
@@ -542,7 +542,6 @@ def test_trace_warns_about_unreadable_lines(
     assert main(["trace", "--audit", str(audit_file), "--run", "torn"]) == 0
     captured = capsys.readouterr()
     assert captured.err == (
-        f"{AUDIT_DEPRECATION}\n"
         "warning: the audit log has unreadable lines (torn last line: True, invalid lines: [2]).\n"
     )
     record = json.loads(captured.out)
@@ -556,9 +555,7 @@ def test_trace_reports_a_missing_audit_file(
 ) -> None:
     missing = tmp_path / "absent.jsonl"
     assert main(["trace", "--audit", str(missing), "--run", "r1"]) == 1
-    assert capsys.readouterr().err.startswith(
-        f"{AUDIT_DEPRECATION}\next/audit_jsonl.py: read_audit_log: {missing}: "
-    )
+    assert capsys.readouterr().err.startswith(f"ext/audit_jsonl.py: read_audit_log: {missing}: ")
 
 
 def test_trace_reports_a_log_without_the_run(
@@ -568,7 +565,7 @@ def test_trace_reports_a_log_without_the_run(
     garbage.write_text("not json\n[1, 2]\n", encoding="utf-8")
     assert main(["trace", "--audit", str(garbage), "--run", "r1"]) == 1
     assert capsys.readouterr().err == (
-        f"{AUDIT_DEPRECATION}\ndevtools/cli.py: trace: run 'r1' has no events in {garbage}\n"
+        f"devtools/cli.py: trace: run 'r1' has no events in {garbage}\n"
     )
 
 

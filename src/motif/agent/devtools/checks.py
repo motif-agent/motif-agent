@@ -1,6 +1,9 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from motif.agent.core.effects import InMemoryJournal
+from motif.agent.sdk.nodes import node_spec_of, route_text
 from motif.agent.sdk.security import (
     ProtectionState,
     ProtectionStatus,
@@ -8,7 +11,11 @@ from motif.agent.sdk.security import (
     SecurityReport,
 )
 
+if TYPE_CHECKING:
+    from motif.agent.sdk.runtime import Runtime
+
 CHECK_FAILED = 4
+GLOBAL_KEY_SCOPE = "global"
 ATTENTION = (ProtectionStatus.DISABLED, ProtectionStatus.NOT_DECLARED)
 
 
@@ -17,6 +24,7 @@ class CheckOutcome:
     report: SecurityReport
     required: SecurityPosture | None
     problems: tuple[str, ...]
+    warnings: tuple[str, ...] = ()
 
     @property
     def exit_code(self) -> int:
@@ -27,8 +35,34 @@ def attention(report: SecurityReport) -> tuple[ProtectionState, ...]:
     return tuple(state for state in report.protections if state.status in ATTENTION)
 
 
+def _global_key_tools(runtime: "Runtime") -> list[str]:
+    names: list[str] = []
+    for tool in runtime.components.registered:
+        spec = node_spec_of(tool)
+        scope = getattr(getattr(tool, "tool_key", None), "scope", None)
+        if scope == GLOBAL_KEY_SCOPE and spec is not None and spec.route is not None:
+            names.append(route_text(spec.route))
+    return sorted(names)
+
+
+def runtime_warnings(runtime: "Runtime") -> tuple[str, ...]:
+    tools = _global_key_tools(runtime)
+    if not tools or not isinstance(runtime.effects.journal, InMemoryJournal):
+        return ()
+    return (
+        f"devtools/checks.py: journal: the effect journal is in memory, so key_scope='global' "
+        f"of {', '.join(tools)} holds only inside one process; with several workers or "
+        "replicas each process runs the same key once. Use a journal the processes share "
+        "(for example PostgresEffectJournal)",
+    )
+
+
 def evaluate(
-    report: SecurityReport, required: SecurityPosture | None, forbid_development: bool
+    report: SecurityReport,
+    required: SecurityPosture | None,
+    forbid_development: bool,
+    *,
+    warnings: Sequence[str] = (),
 ) -> CheckOutcome:
     problems: list[str] = []
     development = report.posture is SecurityPosture.DEVELOPMENT
@@ -48,7 +82,7 @@ def evaluate(
             problems.append(
                 f"devtools/cli.py: check: --posture secure: weakened protections: {disabled}"
             )
-    return CheckOutcome(report, required, tuple(problems))
+    return CheckOutcome(report, required, tuple(problems), tuple(warnings))
 
 
 def render_text(outcome: CheckOutcome) -> str:
@@ -66,6 +100,9 @@ def render_text(outcome: CheckOutcome) -> str:
             lines.append(f"  {state.protection}: {state.status.upper()}: {state.detail}")
     else:
         lines.append("protections needing attention: none")
+    if outcome.warnings:
+        lines.append("warnings:")
+        lines.extend(f"  {warning}" for warning in outcome.warnings)
     lines.append(f"result: {'fail' if outcome.problems else 'ok'}")
     return "\n".join(lines) + "\n"
 
@@ -78,6 +115,7 @@ def render_record(outcome: CheckOutcome) -> dict[str, Any]:
         "required_posture": None if outcome.required is None else str(outcome.required),
         "ok": not outcome.problems,
         "problems": list(outcome.problems),
+        "warnings": list(outcome.warnings),
         "protections": [
             {"protection": str(s.protection), "status": str(s.status), "detail": s.detail}
             for s in attention(report)

@@ -34,6 +34,8 @@ POLICY_TARGET = "policy"
 RUN_EVENTS = frozenset(
     {AuditEventType.RUN_STARTED, AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED}
 )
+RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
+MAX_TRACKED_RUNS = 65536
 PRE_DISPATCH_TRANSITIONS = frozenset({EffectState.INTENT_RECORDED, EffectState.AUTHORIZED})
 
 
@@ -98,6 +100,33 @@ class AuditEmitter:
         self._observers = tuple(observers)
         self._trace_link = trace_link
         self._write_failures = 0
+        self._run_identities: dict[str, str] = {}
+
+    def _identified(
+        self, event_type: AuditEventType, run_id: str, attributes: dict[str, str]
+    ) -> None:
+        if RUN_IDENTITY_ATTRIBUTE in attributes or event_type is AuditEventType.RUN_STARTED:
+            return
+        held = self._run_identities.get(run_id)
+        if held is not None:
+            attributes[RUN_IDENTITY_ATTRIBUTE] = held
+
+    def _track_run(self, event: AuditEvent) -> None:
+        identity = event.attributes.get(RUN_IDENTITY_ATTRIBUTE)
+        if event.event_type is not AuditEventType.RUN_STARTED or identity is None:
+            return
+        tracked = self._run_identities
+        tracked.pop(event.run_id, None)
+        tracked[event.run_id] = identity
+        while len(tracked) > MAX_TRACKED_RUNS:
+            del tracked[next(iter(tracked))]
+
+    def _untrack_run(self, event: AuditEvent) -> None:
+        if event.event_type not in RUN_END_EVENTS:
+            return
+        identity = event.attributes.get(RUN_IDENTITY_ATTRIBUTE)
+        if self._run_identities.get(event.run_id) == identity:
+            self._run_identities.pop(event.run_id, None)
 
     @property
     def recording(self) -> bool:
@@ -140,6 +169,7 @@ class AuditEmitter:
         fields: Mapping[str, Any],
         at: datetime | None = None,
     ) -> AuditEvent:
+        self._identified(event_type, run_id, fields["attributes"])
         ids = self._link(event_type, run_id, operation_id, parent_operation_id)
         return AuditEvent(
             event_id=uuid.uuid4().hex,
@@ -192,7 +222,11 @@ class AuditEmitter:
                 policy_version or self._policy_version,
             ),
         )
-        self._append(event)
+        try:
+            self._append(event)
+        finally:
+            self._untrack_run(event)
+        self._track_run(event)
         self._observe(event)
 
     async def aemit(
@@ -231,7 +265,11 @@ class AuditEmitter:
                 policy_version or self._policy_version,
             ),
         )
-        await self._aappend(event)
+        try:
+            await self._aappend(event)
+        finally:
+            self._untrack_run(event)
+        self._track_run(event)
         self._observe(event)
 
     def _observe(self, event: AuditEvent) -> None:

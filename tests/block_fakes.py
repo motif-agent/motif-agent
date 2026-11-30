@@ -57,7 +57,10 @@ class EventLog:
         return [event for event in self.events if event.event_type is event_type]
 
     def block_annotations(self) -> list[Mapping[str, str]]:
-        return [event.attributes for event in self.of(AuditEventType.BLOCK_COMPLETED)]
+        return [
+            {k: v for k, v in event.attributes.items() if k != "run_identity"}
+            for event in self.of(AuditEventType.BLOCK_COMPLETED)
+        ]
 
 
 @asynccontextmanager

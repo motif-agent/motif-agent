@@ -3,6 +3,7 @@ import inspect
 import warnings
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from typing import Any
 
 from motif.agent.app_posture import MODULE, AppSettings, SigningKeys
@@ -19,7 +20,7 @@ from motif.agent.sdk.development import (
 )
 from motif.agent.sdk.errors import SdkError, SdkWarning
 from motif.agent.sdk.nodes import node_spec_of
-from motif.agent.sdk.runtime import Runtime
+from motif.agent.sdk.runtime import Runtime, wall_clock
 from motif.agent.sdk.security import SecurityConfig
 
 DEVELOPMENT_POLICY_SCOPE = "agent"
@@ -100,6 +101,13 @@ def _warn_unrequired(parts: AppParts, demanded: set[str]) -> None:
             )
 
 
+def _simulates_latency(options: Mapping[str, Any]) -> bool:
+    faults = options.get("faults")
+    return (
+        options.get("fidelity") == "remote" and faults is not None and faults.latency > timedelta(0)
+    )
+
+
 def build_development(settings: AppSettings, parts: AppParts) -> Runtime:
     options = with_trace(_checked_options(settings.runtime_options), settings.trace)
     required = settings.require
@@ -120,6 +128,8 @@ def build_development(settings: AppSettings, parts: AppParts) -> Runtime:
         parts.agents, parts.checks, required | revisable
     )
     options.setdefault("policy_scope", DEVELOPMENT_POLICY_SCOPE)
+    if options.get("clock") is None and not _simulates_latency(options):
+        options["clock"] = wall_clock
     return Runtime.local(
         registry=registry,
         verifiers=parts.checks,

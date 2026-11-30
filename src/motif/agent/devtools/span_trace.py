@@ -5,12 +5,18 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from motif.agent.devtools.trace import _mermaid_label, _without_control_characters
+from motif.agent.devtools.trace import (
+    Execution,
+    _mermaid_label,
+    _without_control_characters,
+    choose_execution,
+)
 
 RUN_ID = "motif.run_id"
 UNIT = "motif.unit"
 PARENT_RUN = "motif.parent_run"
 CHILD_RUN = "agent.attr.child_run"
+RUN_IDENTITY = "agent.attr.run_identity"
 RUN_UNIT = "run"
 VERIFICATION_UNIT = "verification"
 RELEASE_EVENT = "release.decided"
@@ -167,7 +173,7 @@ def _attach(nodes: Sequence[SpanNode]) -> tuple[list[SpanNode], list[SpanNode]]:
         parent = by_id.get(node.parent_id) if node.parent_id else None
         if parent is not None and parent is not node:
             parent.children.append(node)
-        elif node.parent_id is None and node.unit == RUN_UNIT:
+        elif node.unit == RUN_UNIT:
             roots.append(node)
         else:
             orphans.append(node)
@@ -187,8 +193,21 @@ def _delegate_for(root: SpanNode, child_run: str) -> SpanNode | None:
     )
 
 
+def _started_under(root: SpanNode, child: SpanNode) -> bool:
+    referred = {child.parent_id, *(span_id for _, span_id in child.links)} - {None}
+    if referred:
+        return any(node.span_id in referred for node in _walk(root))
+    if child.start_time < root.start_time:
+        return False
+    return not root.end_time or child.start_time <= root.end_time
+
+
 def _nest_child_runs(
-    roots: list[SpanNode], runs: Mapping[str, list[SpanNode]], seen: set[str], depth: int
+    roots: list[SpanNode],
+    runs: Mapping[str, list[SpanNode]],
+    seen: set[str],
+    depth: int,
+    one_execution: bool = False,
 ) -> None:
     if depth >= MAX_NESTED_RUNS:
         return
@@ -198,15 +217,37 @@ def _nest_child_runs(
                 continue
             if not any(c.attributes.get(PARENT_RUN) == root.run_id for c in child_roots):
                 continue
+            if one_execution:
+                child_roots = [c for c in child_roots if _started_under(root, c)]
+                if not child_roots:
+                    continue
             seen.add(child_id)
             for child in child_roots:
                 child.cross_run = True
                 owner = _delegate_for(root, child_id) or root
                 owner.children.append(child)
-            _nest_child_runs(child_roots, runs, seen, depth + 1)
+            _nest_child_runs(child_roots, runs, seen, depth + 1, one_execution)
 
 
-def build_span_trace(read: SpanRead, run_id: str) -> SpanTrace:
+def _identity(node: SpanNode) -> str | None:
+    return _text(node.attributes.get(RUN_IDENTITY))
+
+
+def span_executions(roots: Sequence[SpanNode]) -> tuple[Execution, ...]:
+    return tuple(
+        Execution(number, _identity(root), root.start_time or None)
+        for number, root in enumerate(roots, start=1)
+    )
+
+
+def _of_other_execution(node: SpanNode, chosen: SpanNode, roots: Sequence[SpanNode]) -> bool:
+    identity = _identity(node)
+    if identity is not None and _identity(chosen) is not None:
+        return identity != _identity(chosen)
+    return any(root is not chosen and root.trace_id == node.trace_id for root in roots)
+
+
+def build_span_trace(read: SpanRead, run_id: str, execution: str | None = None) -> SpanTrace:
     by_run: dict[str, list[SpanNode]] = {}
     for node in read.spans:
         if node.run_id is not None:
@@ -217,6 +258,21 @@ def build_span_trace(read: SpanRead, run_id: str) -> SpanTrace:
     roots, orphans = parsed.get(run_id, ([], []))
     others = {name: found[0] for name, found in parsed.items() if name != run_id}
     seen = {run_id}
+    if roots and (len(roots) > 1 or execution is not None):
+        executions = span_executions(roots)
+        chosen = roots[choose_execution(run_id, executions, execution).number - 1]
+        if len(roots) > 1:
+            orphans = [o for o in orphans if not _of_other_execution(o, chosen, roots)]
+            roots = [chosen]
+            _nest_child_runs(roots, others, seen, 0, one_execution=True)
+            return SpanTrace(
+                run_id=run_id,
+                roots=tuple(roots),
+                orphans=tuple(orphans),
+                span_count=sum(1 for head in (*roots, *orphans) for _ in _walk(head)),
+                torn_tail=read.torn_tail,
+                invalid_lines=read.invalid_lines,
+            )
     _nest_child_runs(roots, others, seen, 0)
     count = sum(len(by_run[name]) for name in seen if name in by_run)
     return SpanTrace(
@@ -229,8 +285,8 @@ def build_span_trace(read: SpanRead, run_id: str) -> SpanTrace:
     )
 
 
-def trace_spans(path: str | Path, run_id: str) -> SpanTrace:
-    return build_span_trace(read_spans(path), run_id)
+def trace_spans(path: str | Path, run_id: str, execution: str | None = None) -> SpanTrace:
+    return build_span_trace(read_spans(path), run_id, execution)
 
 
 def _node_record(node: SpanNode) -> dict[str, Any]:

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from motif.agent.app_build import AppParts, build_runtime
-from motif.agent.app_http import HttpHandle, ProviderClients, attach, close_run
+from motif.agent.app_http import HttpHandle, ProviderClients, attach
 from motif.agent.app_posture import (
     DEVELOPMENT_AUDIT_PATH,
     DEVELOPMENT_BANNER,
@@ -31,6 +31,7 @@ from motif.agent.core.principal import PrincipalContext
 from motif.agent.core.release import ReleaseResult
 from motif.agent.devtools.app import AgentApp
 from motif.agent.module import Module
+from motif.agent.sdk._run_lifecycle import current_run
 from motif.agent.sdk.adapters import JsonFunction
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.nodes import node_spec_of
@@ -177,8 +178,9 @@ class App(Registrar):
             )
         if not declaration.keyed:
             raise PostureRefused(
-                f"{MODULE}: tool: {name}: key=... or key_scope='explicit' is required in the "
-                "secure posture; without a key a retry is not recognized as the same effect"
+                f"{MODULE}: tool: {name}: key=..., key_scope='explicit' or key_scope='call' is "
+                "required in the secure posture; without a key a retry is not recognized as the "
+                "same effect"
             )
 
     def model(self, name: str, function: JsonFunction) -> None:
@@ -280,6 +282,15 @@ class App(Registrar):
         )
         raise SdkError(f"{MODULE}: run: unknown agent '{entry}'; available: {names}")
 
+    def _refuse_nested(self, what: str) -> None:
+        running = current_run()
+        if running is not None:
+            raise SdkError(
+                f"{MODULE}: {what}: run '{running.run_id}' is already in progress in this flow, "
+                "and a nested run would not be linked to it; call the agent directly with ctx, "
+                "or use ctx.delegate"
+            )
+
     async def arun(
         self,
         entry: str | Callable[..., Awaitable[Any]],
@@ -289,14 +300,12 @@ class App(Registrar):
         principal: PrincipalContext = DEFAULT_PRINCIPAL,
         **kwargs: Any,
     ) -> Any:
+        self._refuse_nested("arun")
         function = self._entry(entry)
         runtime = self.runtime
         identifier = run_id or str(uuid.uuid4())
-        try:
-            async with runtime.run(identifier, principal) as context:
-                result = await function(context, **kwargs)
-        finally:
-            await close_run(runtime, identifier)
+        async with runtime.run(identifier, principal) as context:
+            result = await function(context, **kwargs)
         if self._settings.summary:
             self._print_summary(identifier, result)
         return result
@@ -310,6 +319,7 @@ class App(Registrar):
         principal: PrincipalContext = DEFAULT_PRINCIPAL,
         **kwargs: Any,
     ) -> Any:
+        self._refuse_nested("run")
         try:
             asyncio.get_running_loop()
         except RuntimeError:

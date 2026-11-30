@@ -603,6 +603,7 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 - 이전 버전이 기록한 effect id는 형식이 다릅니다. 업그레이드 후에는 옛 id로 기록된 효과를 같은 효과로 인식하지 못합니다.
 - 해시는 값을 가릴 뿐 선택지를 가리지는 않습니다. key의 후보가 적으면(예/아니오, 작은 열거형) effect id를 본 사람이 후보를 대입해 값을 알아낼 수 있습니다. 해시된 key를 비밀로 취급하지 마십시오.
 - `key_scope="call"`은 호출마다 저널과 감사 로그에서 조회할 수 있는 id를 줍니다. 중복은 막지 않습니다. 재시도는 새 효과입니다.
+- `key="query"`로 선언한 도구는 run 하나에서 query마다 한 번만 실행됩니다. 같은 run에서 같은 key로 다시 부르면 `EffectIdConflict`가 납니다. 반복해도 되는, 부작용 없는 조회라면 key 대신 `key_scope="call"`로 선언하십시오. run 범위(`r:`) id의 충돌 메시지는 이 안내를 담습니다. `"global"` key의 메시지에는 없습니다. 부작용이 있는 도구에는 틀린 안내이기 때문입니다.
 - 직접 넘기는 `effect_id=`는 예약 접두어(`g:`, `r:`, `c:`)로 시작할 수 없습니다.
 - 효과가 결과 불명(`ToolOutcomeUnconfirmed`)으로 끝났다면 도구가 실행됐을 수 있습니다. 다른 key로 재시도하지 마십시오. 한 번 더 실행됩니다. 먼저 결과를 확정하고(복구, 또는 도구가 쓴 시스템에서 확인) 같은 key로 재시도합니다.
 - `App`의 SECURE posture는 `key=...`, `key_scope="explicit"`, `key_scope="call"` 중 어느 것도 없는 도구를 거부합니다.
@@ -615,6 +616,7 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 - 기본값은 `"agent"`입니다. 각 에이전트의 송출은 그 에이전트 자신의 `requires`(와 정적 정책 레이어)로 검사합니다. `policy_holder`가 있으면 기본값은 `"union"`입니다. 서명된 번들이 모든 에이전트의 송출 정책 하나를 정하며 `"agent"`는 거부됩니다.
 - `"agent"` 범위에서 에이전트는 자기 `requires`만 검증합니다. 다른 에이전트만 요구하는 차원은 이 에이전트의 송출을 막지 않습니다.
 - `requires`가 있는 에이전트가 자신이 부르거나 위임한 에이전트의 송출 결과를 반환하면, 그 값은 반환하는 에이전트 자신의 정책으로 다시 검증됩니다. 안쪽 송출이 그대로 넘어오지 않습니다. 직접 반환하거나 list, tuple, dict 안에 든 `ReleaseResult`가 대상입니다. 거기서 꺼낸 일반 값(`result.value`)은 검증되지 않으므로, `ReleaseResult`를 반환하거나 직접 `ctx.release`를 부르십시오. 두 번째 검증에는 evidence가 없습니다. 요구된 검증이 evidence를 필요로 하면 반환하는 에이전트에서 `ctx.release(value, evidence=...)`를 부르십시오.
+- `require_released_returns=True`(기본은 꺼짐)는 그런 일반 값을 거부합니다. 켜면 `requires`가 있는 에이전트는 `None`, 이 에이전트 호출에서(`"union"` 범위에서는 이 run에서) `ctx.release`가 결정한 `ReleaseResult`, 그리고 그것들만 담은 list, tuple, dict만 반환할 수 있습니다. 그 밖의 값은 `UnreleasedReturn`(`SdkError`)을 일으키고, 에이전트의 `block.failed` 감사 이벤트에 사유 코드 `UnreleasedReturn`이 남습니다. `Runtime.local(require_released_returns=True)`, `Runtime.development(...)`, `App(..., runtime_options={"require_released_returns": True})`로 지정합니다.
 - 에이전트는 자신이 부른 에이전트의 Receipt를 최근 값 1024개까지 보관합니다. 그보다 오래된 값을 송출하면 `abstain`으로 끝납니다.
 - Receipt는 같은 대상에 대해 재사용됩니다. evidence가 필요한 검증기의 Receipt는 evidence까지 같을 때만 재사용됩니다.
 - `Runtime.local(policy_scope=...)`, `Runtime.development(policy_scope=...)`, `App(..., runtime_options={"policy_scope": ...})`로 지정합니다.
@@ -636,6 +638,7 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 - `gunicorn --preload` 같은 fork 기반 서버에서는 런타임이 fork 전에 만들어집니다. 비동기 감사 sink, Postgres 저널, run sequence 도메인은 각 자식에서 스레드 상태를 초기화합니다. fork 전에 만든 메모리 저널과 `FileEffectJournal`은 자식에서 쓰기를 거부합니다. 워커마다 런타임을 만들거나 공유 저널을 쓰십시오.
 - `PostgresEffectJournal.unfinished()`는 임대가 끝난 효과만 돌려줍니다(기본 30초). 그래서 재시작한 프로세스는 직전 프로세스의 효과를 바로 복구할 수 없습니다. 임대 시간이 지난 뒤 `recover_interrupted()`를 다시 부르거나 주기적으로 부르십시오.
 - 메모리 저널은 run이 끝나면 그 run의 호출별 기록(`c:`)을 지웁니다. `g:`와 `r:` 기록은 반복을 막기 위한 것이라 프로세스가 살아 있는 동안 남습니다. 오래 실행하는 서비스는 영속 저널을 쓰십시오.
+- `InMemoryJournal(max_settled=N)`은 그 증가에 상한을 둡니다. 종결된(`confirmed`, `failed`, `abandoned`) 기록이 `N`개를 넘으면 가장 오래 전에 종결된 것부터 버립니다. 진행 중이거나 `unknown`, `human_review`인 기록은 버리지 않습니다. 버려진 effect id는 다시 시작할 수 있으므로 그 id의 중복 방지는 거기서 끝납니다. `N`을 보호가 유지되어야 하는 효과 수보다 크게 잡거나 영속 저널을 쓰십시오. 기본값(`None`)은 모두 보관하며, 이 상한은 `FileEffectJournal`에는 적용되지 않습니다. `App.development(journal=InMemoryJournal(max_settled=N))`로 넘깁니다.
 - `App.development()`는 실제 시계를 쓰므로 Permit(30초)과 Receipt(5분)이 운영에서처럼 만료됩니다. 시험에서 시간을 다루려면 `runtime_options={"clock": ...}`를 넘깁니다.
 
 <br>

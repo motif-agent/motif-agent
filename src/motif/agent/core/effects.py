@@ -4,6 +4,7 @@ import os
 import secrets
 import threading
 import weakref
+from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -112,9 +113,8 @@ RUN_EFFECT_PREFIX = "r:"
 CALL_EFFECT_PREFIX = "c:"
 RESERVED_EFFECT_PREFIXES = (GLOBAL_EFFECT_PREFIX, RUN_EFFECT_PREFIX, CALL_EFFECT_PREFIX)
 STABLE_RUN_MARK = "="
-DISCARDABLE_CALL_STATES = frozenset(
-    {EffectState.CONFIRMED, EffectState.FAILED, EffectState.ABANDONED}
-)
+SETTLED_STATES = frozenset({EffectState.CONFIRMED, EffectState.FAILED, EffectState.ABANDONED})
+DISCARDABLE_CALL_STATES = SETTLED_STATES
 
 
 class GeneratedEffectId(str):
@@ -138,7 +138,11 @@ def _call_run_key(effect_id: str) -> str | None:
 
 
 class InMemoryJournal:
-    def __init__(self) -> None:
+    def __init__(self, max_settled: int | None = None) -> None:
+        if max_settled is not None and (isinstance(max_settled, bool) or max_settled < 1):
+            raise ValueError("core/effects.py: InMemoryJournal: max_settled must be at least 1")
+        self._max_settled = max_settled
+        self._settled: OrderedDict[str, None] = OrderedDict()
         self._histories: dict[str, list[EffectState]] = {}
         self._meta: dict[str, EffectMeta] = {}
         self._call_ids: dict[str, set[str]] = {}
@@ -184,8 +188,7 @@ class InMemoryJournal:
             if history is None:
                 continue
             if history[-1] in DISCARDABLE_CALL_STATES:
-                del self._histories[effect_id]
-                self._meta.pop(effect_id, None)
+                self._forget(effect_id)
             else:
                 kept.add(effect_id)
         if kept:
@@ -195,6 +198,35 @@ class InMemoryJournal:
     def append(self, effect_id: str, state: EffectState) -> None:
         self.check_append(effect_id, state)
         self._histories[effect_id].append(state)
+        if self._max_settled is None:
+            return
+        if state in SETTLED_STATES:
+            self._settled[effect_id] = None
+            self._settled.move_to_end(effect_id)
+            self._drop_oldest_settled(self._max_settled)
+        else:
+            self._settled.pop(effect_id, None)
+
+    @property
+    def max_settled(self) -> int | None:
+        return self._max_settled
+
+    def _forget(self, effect_id: str) -> None:
+        del self._histories[effect_id]
+        self._meta.pop(effect_id, None)
+        self._settled.pop(effect_id, None)
+
+    def _drop_oldest_settled(self, limit: int) -> None:
+        while len(self._settled) > limit:
+            effect_id, _ = self._settled.popitem(last=False)
+            self._forget(effect_id)
+            run_key = _call_run_key(effect_id)
+            held = self._call_ids.get(run_key) if run_key is not None else None
+            if run_key is None or held is None:
+                continue
+            held.discard(effect_id)
+            if not held:
+                del self._call_ids[run_key]
 
     def state_of(self, effect_id: str) -> EffectState | None:
         history = self._histories.get(effect_id)

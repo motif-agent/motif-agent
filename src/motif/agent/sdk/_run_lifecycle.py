@@ -7,6 +7,7 @@ from typing import Any
 from motif.agent.core.release import ReleaseResult
 from motif.agent.core.run_lifecycle import RunEvent, RunPhase, RunSnapshot, apply, initial
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.scopes import RecentDigests
 
 
 class RunNotActive(SdkError): ...
@@ -18,6 +19,7 @@ class RunLifecycle:
         self.snapshot: RunSnapshot = initial()
         self.holders: set[asyncio.Task[Any]] = set()
         self.last_release: ReleaseResult | None = None
+        self.released = RecentDigests()
 
     def _refuse(self) -> RunNotActive:
         return RunNotActive(

@@ -9,6 +9,7 @@ from typing import Any, Concatenate, cast, overload
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.digest import Snapshot
 from motif.agent.core.effects import (
+    RUN_EFFECT_PREFIX,
     DefinitelyNotExecuted,
     EffectState,
     IllegalTransition,
@@ -29,6 +30,7 @@ from motif.agent.sdk.agent_calls import (
     declared_agents,
     enter_agent,
     own_releases,
+    require_released_return,
 )
 from motif.agent.sdk.context import Context, failure_reason
 from motif.agent.sdk.errors import EffectIdConflict, SdkError
@@ -155,6 +157,8 @@ def _wrap_agent[**P, R](
                 result = await function(bound, *args, **kwargs)
                 if requires and bound._isolated:
                     result = await own_releases(bound, result)
+                if requires and bound._runtime.require_released_returns:
+                    require_released_return(bound, node_id, result)
         except BaseException as error:
             await bound._audit(
                 AuditEventType.BLOCK_FAILED,
@@ -320,6 +324,10 @@ def block[**P, R](
     )
 
 
+LOOKUP_HINT = (
+    "; if the tool only reads and repeating it is harmless, there is nothing to protect or "
+    "reconcile: for a side-effect-free lookup declare key_scope='call' instead of a key"
+)
 NOT_EXECUTED_STATES = frozenset({EffectState.FAILED, EffectState.ABANDONED})
 
 
@@ -351,6 +359,8 @@ def _conflict(ctx: Context, effect_id: str) -> EffectIdConflict:
             "run again; outcome unknown; do not retry with a different key; reconcile with "
             "the provider first"
         )
+    if effect_id.startswith(RUN_EFFECT_PREFIX):
+        message += LOOKUP_HINT
     return EffectIdConflict(message, effect_id=effect_id, state=state)
 
 

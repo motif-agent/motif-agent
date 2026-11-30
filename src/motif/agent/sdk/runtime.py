@@ -394,6 +394,12 @@ def _disclosure_rule(
     )
 
 
+def _flag(name: str, value: object) -> bool:
+    if not isinstance(value, bool):
+        raise SdkError(f"sdk/runtime.py: {name}: must be True or False")
+    return value
+
+
 class Runtime:
     def __init__(
         self,
@@ -421,7 +427,9 @@ class Runtime:
         agent_scope: AgentPolicyScope | None = None,
         policy_scope: PolicyScopeMode = "union",
         allow_agent_cycles: bool = False,
+        require_released_returns: bool = False,
     ) -> None:
+        self.require_released_returns = _flag("require_released_returns", require_released_returns)
         self._agent_scope = agent_scope
         self.allow_agent_cycles = allow_agent_cycles
         self.max_agent_depth = limits.max_agent_depth
@@ -487,6 +495,7 @@ class Runtime:
         run_sequence: RunSequence | None = None,
         policy_scope: PolicyScopeMode | None = None,
         allow_agent_cycles: bool = False,
+        require_released_returns: bool = False,
     ) -> "Runtime":
         config = security if security is not None else SecurityConfig()
         if policy_scope is None:
@@ -573,6 +582,7 @@ class Runtime:
             agent_scope=agent_scope,
             policy_scope=policy_scope,
             allow_agent_cycles=allow_agent_cycles,
+            require_released_returns=require_released_returns,
             clock=clock,
             registry=registry,
             components=RuntimeComponents(
@@ -605,6 +615,7 @@ class Runtime:
         enforce: bool = True,
         policy_scope: PolicyScopeMode | None = None,
         allow_agent_cycles: bool = False,
+        require_released_returns: bool = False,
     ) -> "Runtime":
         required = frozenset(require)
         revisable_dimensions = frozenset(revisable)
@@ -631,6 +642,7 @@ class Runtime:
             registered=registered,
             policy_scope=policy_scope,
             allow_agent_cycles=allow_agent_cycles,
+            require_released_returns=require_released_returns,
         )
 
     @property

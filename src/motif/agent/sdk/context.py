@@ -723,6 +723,7 @@ class Context:
         result = _released_unenforced(judged, subject) if unenforced else judged
         if result.decision is ReleaseDecision.RELEASE:
             self._invocation.released.add(subject.digest)
+            self._lifecycle.released.add(subject.digest)
         self._invocation.last_release = result
         if not self._nested:
             self._lifecycle.last_release = result

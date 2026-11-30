@@ -1,3 +1,4 @@
+import inspect
 import itertools
 import secrets
 import threading
@@ -70,6 +71,9 @@ class EffectMeta:
 
 
 class IllegalTransition(Exception): ...
+
+
+class AsyncHookRefused(Exception): ...
 
 
 class JournalUnavailable(Exception): ...
@@ -204,6 +208,7 @@ class ToolOutcomeUnconfirmed(Exception):
 
 Lookup = Callable[[str], Awaitable[LookupResult]]
 TransitionHook = Callable[[str, Route, EffectState], None]
+AsyncTransitionHook = Callable[[str, Route, EffectState], Awaitable[None]]
 
 
 class ManagedEffect:
@@ -213,7 +218,7 @@ class ManagedEffect:
         journal: EffectJournal,
         recovery: Mapping[Route, RecoveryMode],
         *,
-        on_transition: TransitionHook | None = None,
+        on_transition: TransitionHook | AsyncTransitionHook | None = None,
     ) -> None:
         self._kernel = kernel
         self._journal = journal
@@ -238,7 +243,7 @@ class ManagedEffect:
             self._recovery.get(operation.route, RecoveryMode.NONE),
         )
         self._record(lambda: self._journal.begin(effect_id, meta))
-        self._transitioned(effect_id, EffectState.INTENT_RECORDED)
+        await self._transitioned(effect_id, EffectState.INTENT_RECORDED)
         return await self._authorize_and_dispatch(operation, payload, effect_id)
 
     async def retry(
@@ -276,10 +281,15 @@ class ManagedEffect:
             LookupResult.NOT_APPLIED: EffectState.FAILED,
             LookupResult.UNCERTAIN: EffectState.HUMAN_REVIEW,
         }[found]
-        self._append(effect_id, target)
+        await self._append(effect_id, target)
         return target
 
     def recover(self) -> dict[str, EffectState]:
+        if inspect.iscoroutinefunction(self._on_transition):
+            raise AsyncHookRefused(
+                "core/effects.py: recover: the transition hook is asynchronous; "
+                "use arecover from a running event loop"
+            )
         recovered: dict[str, EffectState] = {}
         hook_failures: list[Exception] = []
         for effect_id in self._journal.unfinished():
@@ -289,7 +299,24 @@ class ManagedEffect:
             self._journal.append(effect_id, target)
             recovered[effect_id] = target
             try:
-                self._transitioned(effect_id, target)
+                self._notify(effect_id, target)
+            except Exception as failure:
+                hook_failures.append(failure)
+        if hook_failures:
+            raise hook_failures[0]
+        return recovered
+
+    async def arecover(self) -> dict[str, EffectState]:
+        recovered: dict[str, EffectState] = {}
+        hook_failures: list[Exception] = []
+        for effect_id in self._journal.unfinished():
+            state = self._journal.state_of(effect_id)
+            dispatched = state is EffectState.DISPATCHED
+            target = EffectState.UNKNOWN if dispatched else EffectState.ABANDONED
+            self._journal.append(effect_id, target)
+            recovered[effect_id] = target
+            try:
+                await self._transitioned(effect_id, target)
             except Exception as failure:
                 hook_failures.append(failure)
         if hook_failures:
@@ -304,41 +331,51 @@ class ManagedEffect:
             permit = self._kernel.authorize(operation, executor=executor)
         except Exception:
             if not resume:
-                self._append(effect_id, EffectState.ABANDONED)
+                await self._append(effect_id, EffectState.ABANDONED)
             raise
         self._record(lambda: self._journal.append(effect_id, EffectState.AUTHORIZED))
-        self._transitioned(effect_id, EffectState.AUTHORIZED)
+        await self._transitioned(effect_id, EffectState.AUTHORIZED)
         self._record(lambda: self._journal.append(effect_id, EffectState.DISPATCHED))
-        self._transitioned(effect_id, EffectState.DISPATCHED)
+        await self._transitioned(effect_id, EffectState.DISPATCHED)
         try:
-            pending = self._kernel.start(permit.permit_id, payload, executor=executor)
+            pending = await self._kernel.start_awaiting_guards(
+                permit.permit_id, payload, executor=executor
+            )
         except MediationDenied:
-            self._append(effect_id, EffectState.FAILED)
+            await self._append(effect_id, EffectState.FAILED)
             return EffectOutcome(effect_id, EffectState.FAILED, None)
         except BaseException:
-            self._append(effect_id, EffectState.UNKNOWN)
+            await self._append(effect_id, EffectState.UNKNOWN)
             raise
         try:
             result = await pending
         except (DefinitelyNotExecuted, DeniedBeforeDispatch):
-            self._append(effect_id, EffectState.FAILED)
+            await self._append(effect_id, EffectState.FAILED)
             return EffectOutcome(effect_id, EffectState.FAILED, None)
         except Exception:
-            self._append(effect_id, EffectState.UNKNOWN)
+            await self._append(effect_id, EffectState.UNKNOWN)
             return EffectOutcome(effect_id, EffectState.UNKNOWN, None)
         except BaseException:
-            self._append(effect_id, EffectState.UNKNOWN)
+            await self._append(effect_id, EffectState.UNKNOWN)
             raise
-        self._append(effect_id, EffectState.CONFIRMED)
+        await self._append(effect_id, EffectState.CONFIRMED)
         return EffectOutcome(effect_id, EffectState.CONFIRMED, result)
 
-    def _append(self, effect_id: str, state: EffectState) -> None:
+    async def _append(self, effect_id: str, state: EffectState) -> None:
         self._journal.append(effect_id, state)
-        self._transitioned(effect_id, state)
+        await self._transitioned(effect_id, state)
 
-    def _transitioned(self, effect_id: str, state: EffectState) -> None:
-        if self._on_transition is not None:
-            self._on_transition(effect_id, self._journal.meta_of(effect_id).route, state)
+    async def _transitioned(self, effect_id: str, state: EffectState) -> None:
+        pending = self._notify(effect_id, state)
+        if pending is not None:
+            await pending
+
+    def _notify(self, effect_id: str, state: EffectState) -> Awaitable[None] | None:
+        if self._on_transition is None:
+            return None
+        route = self._journal.meta_of(effect_id).route
+        result = self._on_transition(effect_id, route, state)
+        return result if inspect.isawaitable(result) else None
 
     def _record(self, write: Callable[[], None]) -> None:
         try:

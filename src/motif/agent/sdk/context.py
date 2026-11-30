@@ -13,7 +13,7 @@ from collections.abc import (
     Sequence,
 )
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Concatenate, Self
 
 from motif.agent.core.audit import AuditEventType
@@ -122,6 +122,7 @@ def _new_operation_id() -> str:
 @dataclass
 class _RunAudit:
     started: bool = False
+    opening: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
 def leased[C: Context, **P, R](
@@ -312,11 +313,11 @@ class Context:
 
         await self._audited_effect(operation, effect_id, refuse)
 
-    def _require_permission(self, permission: Permission) -> None:
+    async def _require_permission(self, permission: Permission) -> None:
         denial = self._runtime.permission_denial(permission)
         if denial is None:
             return
-        self._audit(
+        await self._audit(
             AuditEventType.OPERATION_DENIED,
             operation_id=_new_operation_id(),
             parent_operation_id=self._scope_operation_id,
@@ -333,15 +334,15 @@ class Context:
     def _trace_scope(self, unit_id: str | None = None) -> AbstractContextManager[None]:
         return self._runtime.audit.trace_scope(self.run_id, unit_id or self.run_id)
 
-    def _audit(self, event_type: AuditEventType, **fields: Any) -> None:
+    async def _audit(self, event_type: AuditEventType, **fields: Any) -> None:
         if event_type is not AuditEventType.RUN_STARTED:
-            self._open_run()
+            await self._open_run()
         if event_type in RUN_EVENTS:
             fields["attributes"] = {
                 **(fields.get("attributes") or {}),
                 RUN_IDENTITY_ATTRIBUTE: self._identity.trail_text,
             }
-        self._runtime.audit.emit(
+        await self._runtime.audit.aemit(
             event_type,
             self.run_id,
             agent_id=self._agent_id,
@@ -350,23 +351,27 @@ class Context:
             **fields,
         )
 
-    def _open_run(self, attributes: Mapping[str, str] | None = None) -> bool:
-        if self._run_audit.started:
+    async def _open_run(self, attributes: Mapping[str, str] | None = None) -> bool:
+        run_audit = self._run_audit
+        if run_audit.started:
             return False
-        self._audit(AuditEventType.RUN_STARTED, attributes=attributes)
-        self._run_audit.started = True
-        return True
+        async with run_audit.opening:
+            if run_audit.started:
+                return False
+            await self._audit(AuditEventType.RUN_STARTED, attributes=attributes)
+            run_audit.started = True
+            return True
 
-    def _close_run(self, output: Any = None, *, failure: str | None = None) -> None:
+    async def _close_run(self, output: Any = None, *, failure: str | None = None) -> None:
         lifecycle = self._lifecycle
         if lifecycle.finished:
             return
         lifecycle.begin_closing()
         try:
             if failure is not None:
-                self._audit(AuditEventType.RUN_FAILED, reason_code=failure)
+                await self._audit(AuditEventType.RUN_FAILED, reason_code=failure)
             else:
-                self._audit(AuditEventType.RUN_COMPLETED, decision=_run_decision(output))
+                await self._audit(AuditEventType.RUN_COMPLETED, decision=_run_decision(output))
         except AuditWriteFailed:
             lifecycle.end(recorded=False)
             self._runtime._open_runs.suspend(self._identity.key)
@@ -386,7 +391,11 @@ class Context:
             return
         lifecycle.begin_closing()
         await lifecycle.drain(closing_seconds)
-        self._close_run(lifecycle.last_release, failure=failure)
+        closing = self._close_run(lifecycle.last_release, failure=failure)
+        if self._runtime.audit.asynchronous:
+            await asyncio.shield(closing)
+        else:
+            await closing
 
     def _operation_audit(self, operation: Operation) -> OperationAudit:
         return OperationAudit(
@@ -398,7 +407,7 @@ class Context:
             principal_id=self._principal.requester.id,
         )
 
-    def _audit_operation(
+    async def _audit_operation(
         self,
         event_type: AuditEventType,
         operation: Operation,
@@ -407,7 +416,7 @@ class Context:
         attributes: Mapping[str, str] | None = None,
         replayed: bool = False,
     ) -> None:
-        self._audit(
+        await self._audit(
             event_type,
             operation_id=operation.operation_id,
             parent_operation_id=operation.parent_operation_id,
@@ -417,12 +426,12 @@ class Context:
             replayed=replayed,
         )
 
-    def _audit_effect_outcome(
+    async def _audit_effect_outcome(
         self, operation: Operation, outcome: EffectOutcome, effect_id: str, *, replayed: bool
     ) -> None:
         attributes = {"effect_id": effect_id, "effect_state": outcome.state.value}
         if outcome.state is EffectState.CONFIRMED:
-            self._audit_operation(
+            await self._audit_operation(
                 AuditEventType.OPERATION_COMPLETED,
                 operation,
                 attributes=attributes,
@@ -432,7 +441,7 @@ class Context:
         reason = {EffectState.FAILED: EFFECT_FAILED, EffectState.UNKNOWN: UNKNOWN_OUTCOME}.get(
             outcome.state, outcome.state.value
         )
-        self._audit_operation(
+        await self._audit_operation(
             AuditEventType.OPERATION_FAILED,
             operation,
             reason_code=reason,
@@ -460,13 +469,13 @@ class Context:
         effect_id: str,
         dispatch: Callable[[], Awaitable[EffectOutcome]],
     ) -> EffectOutcome:
-        self._open_run()
+        await self._open_run()
         attributes = {"effect_id": effect_id}
         with self._runtime.audit.operation(self._operation_audit(operation)) as unit:
             try:
                 outcome = await dispatch()
             except MediationDenied as denial:
-                self._audit_operation(
+                await self._audit_operation(
                     AuditEventType.OPERATION_DENIED,
                     operation,
                     reason_code=denial.reason,
@@ -476,14 +485,14 @@ class Context:
             except AuditWriteFailed:
                 raise
             except BaseException as error:
-                self._audit_operation(
+                await self._audit_operation(
                     AuditEventType.OPERATION_FAILED,
                     operation,
                     reason_code=failure_reason(error),
                     attributes=attributes,
                 )
                 raise
-        self._audit_effect_outcome(operation, outcome, effect_id, replayed=False)
+        await self._audit_effect_outcome(operation, outcome, effect_id, replayed=False)
         if unit.unrecorded:
             raise AuditWriteFailed(
                 f"sdk/context.py: call: effect '{effect_id}' ended {outcome.state} but a "
@@ -491,10 +500,10 @@ class Context:
             )
         return outcome
 
-    def _record_replayed(
+    async def _record_replayed(
         self, operation: Operation, outcome: EffectOutcome, effect_id: str
     ) -> None:
-        self._audit_effect_outcome(operation, outcome, effect_id, replayed=True)
+        await self._audit_effect_outcome(operation, outcome, effect_id, replayed=True)
 
     @leased
     async def invoke(self, kind: OperationKind, resource: str, action: str, value: Any) -> Any:
@@ -506,23 +515,23 @@ class Context:
         payload = snapshot_of(value)
         operation = self._operation(kind, resource, action, payload)
         kernel = self._runtime.kernel
-        self._open_run()
+        await self._open_run()
         with self._runtime.audit.operation(self._operation_audit(operation)):
             try:
                 self._require_in_scope(operation)
                 permit = kernel.authorize(operation)
                 content = await kernel.execute(permit.permit_id, payload)
             except MediationDenied as denial:
-                self._audit_operation(
+                await self._audit_operation(
                     AuditEventType.OPERATION_DENIED, operation, reason_code=denial.reason
                 )
                 raise
             except BaseException as error:
-                self._audit_operation(
+                await self._audit_operation(
                     AuditEventType.OPERATION_FAILED, operation, reason_code=failure_reason(error)
                 )
                 raise
-        self._audit_operation(AuditEventType.OPERATION_COMPLETED, operation)
+        await self._audit_operation(AuditEventType.OPERATION_COMPLETED, operation)
         return json.loads(content)
 
     def _operation(
@@ -630,7 +639,7 @@ class Context:
                 attributes[ENFORCED_ATTRIBUTE] = "false"
             if self._entry is not None:
                 attributes[ENTRY_ATTRIBUTE] = self._entry
-            self._audit(
+            await self._audit(
                 AuditEventType.RELEASE_DECIDED,
                 parent_operation_id=self._scope_operation_id,
                 target=RELEASE_TARGET,
@@ -700,13 +709,13 @@ class Context:
     async def _issue_receipt(
         self, verifier: Verifier, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> Receipt:
-        self._open_run()
+        await self._open_run()
         calls = _MediatedVerificationCalls(self)
         receipt = await self._runtime.issue_receipt(
             verifier, calls, subject, evidence, run_id=self._run_id
         )
         diagnostic_codes = ",".join(d.code for d in self._runtime.diagnostics_of(receipt))
-        self._audit(
+        await self._audit(
             AuditEventType.VERIFICATION_COMPLETED,
             operation_id=calls.operation_id,
             parent_operation_id=calls.parent_operation_id,

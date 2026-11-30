@@ -1,6 +1,7 @@
+import inspect
 import secrets
 import threading
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -565,6 +566,7 @@ class ApprovalRule:
 
 
 ConsumptionHook = Callable[[Operation], str | None]
+AsyncConsumptionHook = Callable[[Operation], Awaitable[str | None]]
 CONSUMPTION_RECORD_FAILED = "consumption_record_failed"
 
 
@@ -574,7 +576,7 @@ class ApprovedAdapter:
         adapter: Adapter,
         ledger: ApprovalLedger,
         route: Route,
-        on_consumed: ConsumptionHook | None = None,
+        on_consumed: ConsumptionHook | AsyncConsumptionHook | None = None,
     ) -> None:
         self._adapter = adapter
         self._ledger = ledger
@@ -584,6 +586,7 @@ class ApprovedAdapter:
     async def __call__(self, content: bytes, operation: Operation) -> bytes:
         try:
             self._admit(content, operation)
+            await self._record_consumption(operation)
         except DeniedBeforeDispatch:
             raise
         except MediationDenied as denial:
@@ -596,19 +599,23 @@ class ApprovedAdapter:
         if digest_of_bytes(content) != operation.payload_digest:
             raise MediationDenied("approval_payload_mismatch")
         self._ledger.consume_for_execution(operation)
-        if self._on_consumed is not None:
-            try:
-                refusal = self._on_consumed(operation)
-            except Exception as error:
-                raise MediationDenied(CONSUMPTION_RECORD_FAILED) from error
-            if refusal is not None:
-                raise MediationDenied(refusal)
+
+    async def _record_consumption(self, operation: Operation) -> None:
+        if self._on_consumed is None:
+            return
+        try:
+            outcome = self._on_consumed(operation)
+            refusal = await outcome if inspect.isawaitable(outcome) else outcome
+        except Exception as error:
+            raise MediationDenied(CONSUMPTION_RECORD_FAILED) from error
+        if refusal is not None:
+            raise MediationDenied(refusal)
 
 
 def approved(
     adapter: Adapter,
     ledger: ApprovalLedger,
     route: Route,
-    on_consumed: ConsumptionHook | None = None,
+    on_consumed: ConsumptionHook | AsyncConsumptionHook | None = None,
 ) -> ApprovedAdapter:
     return ApprovedAdapter(adapter, ledger, route, on_consumed)

@@ -1,4 +1,11 @@
-from motif.agent.core.audit import AuditEvent, AuditEventType, AuditSink, EventObserver, TraceLink
+from motif.agent.core.audit import (
+    AsyncAuditSink,
+    AuditEvent,
+    AuditEventType,
+    AuditSink,
+    EventObserver,
+    TraceLink,
+)
 from motif.agent.core.digest import Snapshot
 from motif.agent.core.effects import EffectOutcome, EffectState
 from motif.agent.core.kernel import Adapter, Operation, OperationKind
@@ -14,7 +21,7 @@ from motif.agent.core.receipt import (
 from motif.agent.core.registry import AssuranceRegistry
 from motif.agent.core.release import ReleaseDecision, ReleaseResult
 from motif.agent.sdk.adapters import MODEL_ACTION, json_adapter
-from motif.agent.sdk.audit import AuditWriteFailed, current_operation_id
+from motif.agent.sdk.audit import AuditAsyncRequired, AuditWriteFailed, current_operation_id
 from motif.agent.sdk.backend import (
     AgentRegistry,
     BackendCapability,
@@ -118,6 +125,8 @@ __all__ = [
     "node_spec_of",
     "register",
     "verifier",
+    "AsyncAuditSink",
+    "AuditAsyncRequired",
     "AuditEvent",
     "AuditEventType",
     "AuditSink",

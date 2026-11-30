@@ -1,3 +1,4 @@
+import inspect
 import secrets
 import threading
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -57,6 +58,13 @@ class Operation:
 Adapter = Callable[[bytes, Operation], Awaitable[bytes]]
 Rule = Callable[[Operation], str | None]
 ExecutionGuard = Callable[[Operation], str | None]
+AsyncExecutionGuard = Callable[[Operation], Awaitable[str | None]]
+
+
+def _discard(pending: object) -> None:
+    close = getattr(pending, "close", None)
+    if callable(close):
+        close()
 
 
 class MediationDenied(Exception):
@@ -107,7 +115,7 @@ class Kernel:
         permit_ttl: timedelta,
         adapter_ids: Mapping[Route, str] | None = None,
         policy_version: str = DEFAULT_POLICY_VERSION,
-        execution_guards: Sequence[ExecutionGuard] = (),
+        execution_guards: Sequence[ExecutionGuard | AsyncExecutionGuard] = (),
         open_runs: OpenRuns | None = None,
         max_outstanding_permits: int = DEFAULT_MAX_OUTSTANDING_PERMITS,
     ) -> None:
@@ -140,7 +148,7 @@ class Kernel:
             self._adapter_ids.pop(route, None)
             self._adapter_generations[route] = self._adapter_generations.get(route, 0) + 1
 
-    def add_execution_guard(self, guard: ExecutionGuard) -> None:
+    def add_execution_guard(self, guard: ExecutionGuard | AsyncExecutionGuard) -> None:
         with self._lock:
             self._execution_guards = (*self._execution_guards, guard)
 
@@ -182,11 +190,23 @@ class Kernel:
     async def execute(
         self, permit_id: str, payload: Snapshot, executor: str | None = None
     ) -> bytes:
-        return await self.start(permit_id, payload, executor)
+        return await (await self.start_awaiting_guards(permit_id, payload, executor))
 
     def start(
         self, permit_id: str, payload: Snapshot, executor: str | None = None
     ) -> Awaitable[bytes]:
+        record = self._admitted(permit_id, payload, executor)
+        self._check_execution_guards(record.operation)
+        return self._start_dispatch(record, payload)
+
+    async def start_awaiting_guards(
+        self, permit_id: str, payload: Snapshot, executor: str | None = None
+    ) -> Awaitable[bytes]:
+        record = self._admitted(permit_id, payload, executor)
+        await self._check_execution_guards_awaiting(record.operation)
+        return self._start_dispatch(record, payload)
+
+    def _admitted(self, permit_id: str, payload: Snapshot, executor: str | None) -> _PermitRecord:
         record = self._consume(permit_id, executor)
         if self._clock() >= record.expires_at:
             raise MediationDenied("permit_expired")
@@ -194,8 +214,7 @@ class Kernel:
             raise MediationDenied("binding_changed")
         if digest_of_bytes(payload.content) != record.operation.payload_digest:
             raise MediationDenied("payload_mismatch")
-        self._check_execution_guards(record.operation)
-        return self._start_dispatch(record, payload)
+        return record
 
     def _start_dispatch(self, record: _PermitRecord, payload: Snapshot) -> Awaitable[bytes]:
         with self._lock:
@@ -212,6 +231,21 @@ class Kernel:
         for guard in guards:
             try:
                 reason = guard(operation)
+            except Exception as error:
+                raise MediationDenied("execution_guard_failed") from error
+            if inspect.isawaitable(reason):
+                _discard(reason)
+                raise MediationDenied("execution_guard_failed")
+            if reason is not None:
+                raise MediationDenied(reason)
+
+    async def _check_execution_guards_awaiting(self, operation: Operation) -> None:
+        with self._lock:
+            guards = self._execution_guards
+        for guard in guards:
+            try:
+                outcome = guard(operation)
+                reason = await outcome if inspect.isawaitable(outcome) else outcome
             except Exception as error:
                 raise MediationDenied("execution_guard_failed") from error
             if reason is not None:

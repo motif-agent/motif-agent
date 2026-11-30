@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from motif.agent.core.audit import AuditSink, EventObserver, TraceLink
+from motif.agent.core.audit import AsyncAuditSink, AuditSink, EventObserver, TraceLink
 from motif.agent.core.bundle import layer_to_json
 from motif.agent.core.clock import Clock
 from motif.agent.core.digest import Snapshot, canonical_json, snapshot_of
@@ -457,7 +457,7 @@ class Runtime:
         destinations: Mapping[str, Destination] | None = None,
         declassifiers: Mapping[str, Declassifier] | None = None,
         source_labels: Mapping[Route, SecurityLabel] | None = None,
-        audit: AuditSink | None = None,
+        audit: AuditSink | AsyncAuditSink | None = None,
         observers: Sequence[EventObserver] = (),
         result_observers: Sequence[ResultObserver] = (),
         trace_link: TraceLink | None = None,
@@ -535,7 +535,7 @@ class Runtime:
             security=assembly,
             verifiers=grouped,
             effects=ManagedEffect(
-                kernel, assembly.journal, recovery, on_transition=emitter.effect_transitioned
+                kernel, assembly.journal, recovery, on_transition=emitter.transition_hook
             ),
             kernel=kernel,
             tracker=tracker,
@@ -574,7 +574,7 @@ class Runtime:
         observers: Sequence[EventObserver] = (),
         result_observers: Sequence[ResultObserver] = (),
         adapters: Mapping[Route, Adapter] | None = None,
-        audit: AuditSink | None = None,
+        audit: AuditSink | AsyncAuditSink | None = None,
         require: Iterable[str] = (),
         revisable: Iterable[str] = (),
         enforce: bool = True,
@@ -779,7 +779,7 @@ class Runtime:
         try:
             context = self._context(external_id, principal, identity)
             context._entry = entry
-            context._open_run(None if entry is None else {ENTRY_ATTRIBUTE: entry})
+            await context._open_run(None if entry is None else {ENTRY_ATTRIBUTE: entry})
             failure: str | None = None
             try:
                 yield context

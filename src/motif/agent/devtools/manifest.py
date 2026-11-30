@@ -4,7 +4,12 @@ from datetime import UTC, datetime
 from typing import Any
 
 from motif.viewer.analysis import display_path, interface_of
-from motif.viewer.schema import MANIFEST_SCHEMA_VERSION, Diagnostic, ManifestError
+from motif.viewer.schema import (
+    AGENT_INPUT_FIELDS,
+    MANIFEST_SCHEMA_VERSION,
+    Diagnostic,
+    ManifestError,
+)
 
 from motif.agent.devtools.app import AgentApp
 from motif.agent.devtools.manifest_diagnostics import (
@@ -33,6 +38,8 @@ from motif.agent.sdk.nodes import (
 from motif.agent.sdk.runtime import Runtime
 
 AGENT_LAYER_PREFIX = "agent:"
+CONTEXT_PARAMETER_KINDS = frozenset({"positional_only", "positional"})
+KEYWORD_PARAMETER_KINDS = frozenset({"positional", "keyword_only"})
 
 
 def _location_record(location: SourceLocation | None) -> dict[str, Any] | None:
@@ -128,6 +135,20 @@ def _node_record(spec: NodeSpec, value: Any) -> dict[str, Any]:
     }
 
 
+def _agent_inputs(agent: Callable[..., Any]) -> list[dict[str, Any]] | None:
+    interface = interface_of(agent)
+    if interface is None:
+        return None
+    parameters = list(interface["parameters"])
+    if parameters and parameters[0]["kind"] in CONTEXT_PARAMETER_KINDS:
+        parameters = parameters[1:]
+    return [
+        {name: parameter[name] for name in AGENT_INPUT_FIELDS}
+        for parameter in parameters
+        if parameter["kind"] in KEYWORD_PARAMETER_KINDS
+    ]
+
+
 def _agent_record(spec: NodeSpec, agent: Callable[..., Any]) -> dict[str, Any]:
     target = inspect.unwrap(agent)
     return {
@@ -135,6 +156,7 @@ def _agent_record(spec: NodeSpec, agent: Callable[..., Any]) -> dict[str, Any]:
         "node_id": spec.node_id,
         "entrypoint": f"{target.__module__}:{target.__qualname__}",
         "requires": sorted(spec.requires),
+        "inputs": _agent_inputs(agent),
     }
 
 

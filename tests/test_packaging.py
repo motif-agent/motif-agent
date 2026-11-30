@@ -23,7 +23,7 @@ def test_motif_stays_a_shared_namespace_package() -> None:
 
 def test_the_distribution_depends_only_on_the_viewer() -> None:
     assert PROJECT["project"]["name"] == "motif-agent"
-    assert PROJECT["project"]["dependencies"] == ["motif-viewer>=0.1,<0.2"]
+    assert PROJECT["project"]["dependencies"] == ["motif-viewer>=0.2,<0.3"]
 
 
 def test_the_command_points_at_the_devtools_cli() -> None:

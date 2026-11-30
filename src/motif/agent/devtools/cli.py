@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import contextlib
 import json
 import re
 import sys
@@ -9,10 +10,25 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+from motif.viewer.schema import (
+    RUN_RESPONSE_FIELDS,
+    RunContractError,
+    validate_run_request,
+    validate_run_response,
+)
+from motif.viewer.server import (
+    LOOPBACK_NAMES,
+    ManifestSource,
+    RunCommand,
+    make_server,
+    viewer_url,
+)
+
 from motif.agent.core.release import ReleaseResult
 from motif.agent.devtools.app import AgentApp, load_app
 from motif.agent.devtools.manifest import agent_spec, build_manifest
 from motif.agent.devtools.trace import trace_mermaid, trace_record, trace_run
+from motif.agent.ext.audit_jsonl import events_for_run
 from motif.agent.ext.replay import FileRecordVault, Replayer
 from motif.agent.sdk.runtime import Runtime, wall_clock
 from motif.agent.sdk.security import Protection, SecurityPosture
@@ -22,6 +38,8 @@ FAILURE = 1
 REPLAY_READER = "replay"
 REPLAY_ADAPTER_ID = "replay"
 LOCATED_MESSAGE = re.compile(r"^[\w./-]+\.py: ")
+DEVTOOLS_MODULE = "motif.agent.devtools"
+DEFAULT_RUN_TIMEOUT_SECONDS = 300.0
 
 
 class CliUsageError(Exception): ...
@@ -131,18 +149,34 @@ def _replay_into(runtime: Runtime, directory: str) -> Replayer:
     return replayer
 
 
-def _run(arguments: argparse.Namespace) -> int:
-    keywords = _keyword_input(arguments.input)
-    app = _app(arguments.app)
-    agent = _agent_named(app, arguments.agent)
+def _developing_agent(app: AgentApp, name: str, command: str) -> Callable[..., Any]:
+    agent = _agent_named(app, name)
+    _require_development(app, command)
+    return agent
+
+
+def _require_development(app: AgentApp, command: str) -> None:
     posture = app.runtime.posture
     if posture is not SecurityPosture.DEVELOPMENT:
         raise CliFailure(
-            f"devtools/cli.py: run: refused; runtime posture is {posture}, "
+            f"devtools/cli.py: {command}: refused; runtime posture is {posture}, "
             "Try it out runs only with the development posture"
         )
-    run_id = arguments.run_id or f"try-{uuid.uuid4().hex[:12]}"
-    replayer = None if arguments.replay is None else _replay_into(app.runtime, arguments.replay)
+
+
+def _new_run_id() -> str:
+    return f"try-{uuid.uuid4().hex[:12]}"
+
+
+def _execute(
+    app: AgentApp,
+    agent: Callable[..., Any],
+    name: str,
+    keywords: dict[str, Any],
+    run_id: str,
+    replay: str | None,
+) -> tuple[Any, Replayer | None]:
+    replayer = None if replay is None else _replay_into(app.runtime, replay)
 
     async def run_agent() -> Any:
         async with app.runtime.run(run_id) as context:
@@ -152,15 +186,27 @@ def _run(arguments: argparse.Namespace) -> int:
         result = asyncio.run(run_agent())
     except Exception as error:
         raise CliFailure(
-            f"devtools/cli.py: run: {arguments.agent} (run {run_id}): "
-            f"{type(error).__name__}: {error}"
+            f"devtools/cli.py: run: {name} (run {run_id}): {type(error).__name__}: {error}"
         ) from error
     if replayer is not None and replayer.misses:
         raise CliFailure(
-            f"devtools/cli.py: run: --replay: {arguments.agent} (run {run_id}): "
+            f"devtools/cli.py: run: --replay: {name} (run {run_id}): "
             f"{replayer.misses} of {replayer.hits + replayer.misses} calls had no recording in "
-            f"{arguments.replay}; the run is not a replay"
+            f"{replay}; the run is not a replay"
         )
+    return result, replayer
+
+
+def _run(arguments: argparse.Namespace) -> int:
+    if arguments.json:
+        return _run_json(arguments)
+    if arguments.agent is None:
+        raise CliUsageError("devtools/cli.py: run: --agent: is required without --json")
+    keywords = _keyword_input(arguments.input)
+    app = _app(arguments.app)
+    agent = _developing_agent(app, arguments.agent, "run")
+    run_id = arguments.run_id or _new_run_id()
+    result, replayer = _execute(app, agent, arguments.agent, keywords, run_id, arguments.replay)
     _print_result(result)
     print(f"run_id: {run_id}")
     if replayer is not None:
@@ -169,6 +215,140 @@ def _run(arguments: argparse.Namespace) -> int:
         )
     if app.audit_path is not None:
         print(f"view the run: motif-agent trace --audit {app.audit_path} --run {run_id}")
+    return 0
+
+
+def _run_request(text: str) -> dict[str, Any]:
+    try:
+        request = json.loads(text)
+    except ValueError as error:
+        raise CliUsageError(f"devtools/cli.py: run: --json: invalid JSON: {error}") from error
+    try:
+        validate_run_request(request)
+    except RunContractError as error:
+        raise CliUsageError(str(error)) from error
+    return dict(request)
+
+
+def _trace_id(app: AgentApp | None, run_id: str | None) -> str | None:
+    if app is None or app.audit_path is None or run_id is None:
+        return None
+    try:
+        events = events_for_run(app.audit_path, run_id)
+    except OSError:
+        return None
+    return next((event.trace_id for event in events if event.trace_id), None)
+
+
+def _released_output(content: bytes | None) -> Any:
+    if content is None:
+        return None
+    text = content.decode("utf-8", errors="replace")
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text
+
+
+def _run_response(**fields: Any) -> dict[str, Any]:
+    response: dict[str, Any] = {name: None for name in RUN_RESPONSE_FIELDS}
+    response["diagnostics"] = []
+    response.update(fields)
+    validate_run_response(response)
+    return response
+
+
+def _result_response(result: Any, run_id: str, trace_id: str | None) -> dict[str, Any]:
+    if isinstance(result, ReleaseResult):
+        unenforced = None if result.unenforced is None else f"unenforced: {result.unenforced}"
+        return _run_response(
+            run_id=run_id,
+            status="ok",
+            outcome=str(result.decision),
+            reason=result.reason,
+            output=_released_output(result.content),
+            diagnostics=[diagnostic.code for diagnostic in result.diagnostics],
+            trace_id=trace_id,
+            message=unenforced,
+        )
+    return _run_response(
+        run_id=run_id, status="ok", output=json.loads(_json_text(result)), trace_id=trace_id
+    )
+
+
+def _run_json(arguments: argparse.Namespace) -> int:
+    app: AgentApp | None = None
+    run_id: str | None = None
+    code = 0
+    try:
+        request = _run_request(sys.stdin.read())
+        app = _app(arguments.app)
+        agent = _developing_agent(app, request["agent"], "run")
+        run_id = arguments.run_id or _new_run_id()
+        with contextlib.redirect_stdout(sys.stderr):
+            result, _ = _execute(
+                app, agent, request["agent"], request["input"], run_id, arguments.replay
+            )
+        response = _result_response(result, run_id, _trace_id(app, run_id))
+    except CliUsageError as error:
+        code = USAGE_ERROR
+        response = _run_response(status="error", message=str(error))
+    except Exception as error:
+        code = FAILURE
+        response = _run_response(
+            run_id=run_id,
+            status="error",
+            trace_id=_trace_id(app, run_id),
+            message=_failure_message("run", error),
+        )
+    sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
+    return code
+
+
+def _replay_directory(directory: str | None) -> str | None:
+    if directory is None:
+        return None
+    if not Path(directory).is_dir():
+        raise CliUsageError(f"devtools/cli.py: dev: --replay: {directory}: directory not found")
+    return str(Path(directory).resolve())
+
+
+def _dev(arguments: argparse.Namespace) -> int:
+    if arguments.host not in LOOPBACK_NAMES:
+        raise CliUsageError(
+            f"devtools/cli.py: dev: --host: {arguments.host}: is not a loopback address; "
+            "the page can run agents, so it is served on this machine only"
+        )
+    if arguments.timeout <= 0:
+        raise CliUsageError("devtools/cli.py: dev: --timeout: must be positive")
+    replay = _replay_directory(arguments.replay)
+    app = _app(arguments.app)
+    _require_development(app, "dev")
+    root = Path.cwd()
+    tools = [sys.executable, "-m", DEVTOOLS_MODULE]
+    source = ManifestSource([*tools, "manifest", "--app", arguments.app], root)
+    run_command = [*tools, "run", "--app", arguments.app, "--json"]
+    if replay is not None:
+        run_command += ["--replay", replay]
+    runner = RunCommand(run_command, root, arguments.timeout)
+    try:
+        server = make_server(
+            source, arguments.host, arguments.port, arguments.allow_host, runner=runner
+        )
+    except OSError as error:
+        raise CliFailure(
+            f"devtools/cli.py: dev: {arguments.host}:{arguments.port}: {error.strerror}"
+        ) from error
+    print(f"agent viewer: http://{arguments.host}:{server.server_port}{viewer_url(runner)}")
+    if replay is not None:
+        print(f"replay: models and tools answer from {replay}")
+    print("runs use the development runtime; press Ctrl+C to stop")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
     return 0
 
 
@@ -188,7 +368,7 @@ def _parser() -> argparse.ArgumentParser:
         "run", help="run an agent once in the development configuration (try it out)"
     )
     run.add_argument("--app", required=True, help="module:function that returns an AgentApp")
-    run.add_argument("--agent", required=True, help="name of the agent to run")
+    run.add_argument("--agent", help="name of the agent to run (required without --json)")
     run.add_argument("--input", default="{}", help="keyword arguments as a JSON object")
     run.add_argument("--run-id", help="run_id (generated if omitted)")
     run.add_argument(
@@ -196,7 +376,28 @@ def _parser() -> argparse.ArgumentParser:
         help="recording directory (FileRecordVault); replays models and tools "
         "instead of calling them",
     )
+    run.add_argument(
+        "--json",
+        action="store_true",
+        help="read {agent, input} from standard input and write one JSON response "
+        "(the viewer's run endpoint contract)",
+    )
     run.set_defaults(handler=_run)
+    dev = commands.add_parser(
+        "dev", help="serve the viewer with a run button that runs agents in the development runtime"
+    )
+    dev.add_argument("--app", required=True, help="module:function that returns an AgentApp")
+    dev.add_argument("--host", default="127.0.0.1", help="loopback address to bind")
+    dev.add_argument("--port", type=int, default=8000)
+    dev.add_argument("--allow-host", action="append", default=[], metavar="HOST")
+    dev.add_argument("--replay", help="recording directory every run replays from")
+    dev.add_argument(
+        "--timeout",
+        type=float,
+        default=DEFAULT_RUN_TIMEOUT_SECONDS,
+        help="seconds one run may take",
+    )
+    dev.set_defaults(handler=_dev)
     return parser
 
 

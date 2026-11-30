@@ -74,14 +74,27 @@ def test_the_manifest_describes_agents_nodes_slots_and_policy(chat: ModuleType) 
     assert manifest["generated_at"] == "2026-01-02T03:04:05+00:00"
     assert manifest["version"] == "v1"
     assert manifest["agents"] == [
-        {"id": "chat", "node_id": f"{name}.chat", "entrypoint": f"{name}:chat", "requires": []},
+        {
+            "id": "chat",
+            "node_id": f"{name}.chat",
+            "entrypoint": f"{name}:chat",
+            "requires": [],
+            "inputs": [{"name": "message", "annotation": "str", "default": None}],
+        },
         {
             "id": "explode",
             "node_id": f"{name}.explode",
             "entrypoint": f"{name}:explode",
             "requires": [],
+            "inputs": [],
         },
-        {"id": "plain", "node_id": f"{name}.plain", "entrypoint": f"{name}:plain", "requires": []},
+        {
+            "id": "plain",
+            "node_id": f"{name}.plain",
+            "entrypoint": f"{name}:plain",
+            "requires": [],
+            "inputs": [{"name": "n", "annotation": "int", "default": None}],
+        },
     ]
     nodes = {node["id"]: node for node in manifest["nodes"]}
     assert sorted(nodes) == [f"{name}.chat", f"{name}.draft", f"{name}.explode", f"{name}.plain"]
@@ -574,3 +587,50 @@ def build() -> AgentApp:
     manifest = manifest_of(module.build())
     assert [d["level"] for d in manifest["diagnostics"]] == ["error", "info"]
     assert [e["certainty"] for e in manifest["edges"]] == ["possible"]
+
+
+INPUTS_APP = """
+from typing import Any
+
+from motif.agent.devtools import AgentApp
+from motif.agent.sdk import Context, Runtime, agent
+
+
+@agent
+async def shaped(
+    ctx: Context, question: str, /, limit: int = 3, *notes: str, tone: str = "calm", **extra: Any
+) -> None:
+    return None
+
+
+@agent
+async def keyword_context(*, ctx: Context, question: str) -> None:
+    return None
+
+
+def build() -> AgentApp:
+    return AgentApp(runtime=Runtime.development(), agents=[shaped, keyword_context])
+"""
+
+
+def test_agent_inputs_leave_out_the_context_and_arguments_a_run_cannot_name(
+    modules: ModuleWriter,
+) -> None:
+    app = modules.load(INPUTS_APP, "inputs").build()
+    inputs = {agent["id"]: agent["inputs"] for agent in manifest_of(app)["agents"]}
+    assert inputs["shaped"] == [
+        {"name": "limit", "annotation": "int", "default": "3"},
+        {"name": "tone", "annotation": "str", "default": "'calm'"},
+    ]
+    assert inputs["keyword_context"] == [
+        {"name": "ctx", "annotation": "Context", "default": None},
+        {"name": "question", "annotation": "str", "default": None},
+    ]
+
+
+def test_agent_inputs_are_null_when_the_source_cannot_be_read(
+    modules: ModuleWriter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = modules.load(CHAT_APP, "chat").build()
+    monkeypatch.setattr("motif.agent.devtools.manifest.interface_of", lambda value: None)
+    assert {agent["inputs"] for agent in manifest_of(app)["agents"]} == {None}

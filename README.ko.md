@@ -39,9 +39,9 @@
 ## 미리 보기
 
 <div align="center">
-<img src=".github/assets/demo.gif" alt="터미널에서 motif-agent run으로 작은 고객 지원 에이전트를 두 번 실행합니다. 출처를 인용한 첫 답변은 송출되고, 출처가 없는 두 번째 답변은 진단 sources_missing과 함께 차단됩니다. 이어서 motif-agent trace가 감사 로그에서 차단된 실행을 재구성하고, motif viewer가 두 실행을 에이전트 구조 위에 겹쳐 보여 줍니다." width="100%">
+<img src=".github/assets/demo.gif" alt="터미널에서 motif-agent run으로 작은 고객 지원 에이전트를 두 번 실행합니다. 출처를 인용한 첫 답변은 송출되고, 출처가 없는 두 번째 답변은 진단 sources_missing과 함께 차단됩니다. 이어서 motif-agent trace가 감사 로그에서 차단된 실행을 재구성하고, motif-agent dev로 연 뷰어의 실행 패널에서 같은 두 질문을 실행합니다." width="100%">
 <br>
-<sub><a href="#명령줄에서-에이전트-실행해-보기">아래 고객 지원 에이전트</a>를 실제로 실행한 출력입니다. 터미널 화면은 캡처한 표준 출력을 그대로 그린 것이고, 뷰어 화면은 <code>motif-viewer page</code>의 스크린숏입니다.</sub>
+<sub><a href="#명령줄에서-에이전트-실행해-보기">아래 고객 지원 에이전트</a>를 실제로 실행한 출력입니다. 터미널 화면은 캡처한 표준 출력을 그대로 그린 것이고, 뷰어 화면은 <code>motif-agent dev</code>가 띄운 페이지의 스크린숏입니다.</sub>
 </div>
 
 <br>
@@ -124,7 +124,7 @@ motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 <td valign="top">
 
 **개발 도구**<br>
-<sub>`motif-agent run`은 개발 구성에서 에이전트를 한 번 실행하고, `trace`는 감사 로그에서 실행을 재구성하며, `manifest`는 motif viewer용 구조를 씁니다. `--replay`로 녹화본에서 다시 실행합니다.</sub>
+<sub>`motif-agent run`은 개발 구성에서 에이전트를 한 번 실행하고, `trace`는 감사 로그에서 실행을 재구성하며, `manifest`는 motif viewer용 구조를 쓰고, `dev`는 실행 버튼이 달린 뷰어를 띄웁니다. `--replay`로 녹화본에서 다시 실행합니다.</sub>
 
 </td>
 <td valign="top">
@@ -373,22 +373,25 @@ flowchart TD
 
 연산은 `operation_id`와 `parent_operation_id`로 묶입니다. `--format mermaid`를 빼면 같은 트리를 JSON으로 출력합니다.
 
-### 뷰어에서 구조와 실행 함께 보기
+### 뷰어에서 에이전트 실행해 보기
 
 ```bash
-motif-agent manifest --app support_app:app -o manifest.json
-motif-viewer page -o viewer --manifest manifest.json --audit audit.jsonl
+motif-agent dev --app support_app:app
 ```
 
 ```text
-wrote the manifest to manifest.json
-뷰어를 viewer에 썼습니다.
-열 주소: index.html?manifest=manifest.json&audit=audit.jsonl
-로컬 서버: python -m http.server --bind 127.0.0.1 --directory viewer 8000
-브라우저: http://localhost:8000/index.html?manifest=manifest.json&audit=audit.jsonl
+agent viewer: http://127.0.0.1:8000/index.html?manifest=manifest.json&watch=1&run=run&token=<token>
+runs use the development runtime; press Ctrl+C to stop
 ```
 
-`motif-viewer`는 motif-agent와 함께 설치되며 페이지 주소, 로컬 서버 명령, 브라우저 주소를 출력합니다. 페이지는 에이전트, 블록, 도구, 검증기 슬롯, 송출 게이트를 그리고, 고른 실행에서 각 노드가 어떻게 됐는지 색으로 보여 줍니다.
+출력된 주소를 엽니다. 페이지는 에이전트, 블록, 도구, 검증기 슬롯, 송출 게이트를 그리고, `.py` 파일이 바뀌면 다시 그립니다. 에이전트를 고르면 입력 목록과 JSON 입력란이 나옵니다. 실행은 매번 새 프로세스의 `motif-agent run --json`으로 하므로 명령줄과 똑같이 정책, 검증기, 송출 게이트가 적용됩니다. 페이지는 결정, 사유, 출력, 진단 코드, `run_id`, 그리고 감사 로그에 있으면 `trace_id`를 보여 줍니다. 실행 안에서 무슨 일이 있었는지는 `motif-agent trace`로, OpenTelemetry 브리지를 쓰면 추적 백엔드에서 봅니다.
+
+아무것도 실행하지 않고 구조만 공유하려면 정적 페이지를 씁니다.
+
+```bash
+motif-agent manifest --app support_app:app -o manifest.json
+motif-viewer page -o viewer --manifest manifest.json
+```
 
 ### 등록되지 않은 호출은 거부됩니다
 
@@ -578,7 +581,7 @@ motif agent 열은 `ctx`나 `motif.agent.bridge`를 거친 호출에 해당하�
 - [x] JSONL·SQLite·outbox 감사 저장소와 OpenTelemetry 연결
 - [x] 짝 검증기를 갖춘 표준 블록 22종
 - [x] 공급자 SDK, LangChain(LangGraph 그래프 안에서도 사용), MCP 연결
-- [x] `motif-agent manifest`·`trace`·`run`과 정적 분석기
+- [x] `motif-agent manifest`·`trace`·`run`·`dev`와 정적 분석기
 - [x] Python 3.12·3.13·3.14 CI와 태그로 실행되는 배포 워크플로
 
 **한계**
@@ -632,7 +635,7 @@ make quality
 - import 이름: `motif.agent`
 - 명령: `motif-agent`(또는 `python -m motif.agent.devtools`)
 - 요구 사항: Python 3.12 이상, Linux·macOS. `motif.agent.ext.fileio`가 POSIX 전용 모듈을 씁니다.
-- 필수 의존성: [motif-viewer](https://pypi.org/project/motif-viewer/)(`motif-viewer>=0.1,<0.2`)
+- 필수 의존성: [motif-viewer](https://pypi.org/project/motif-viewer/)(`motif-viewer>=0.2,<0.3`)
 - 타입: `py.typed` 포함
 
 </details>
@@ -675,6 +678,8 @@ extra별로 설치되는 패키지와 쓰는 곳은 [개발자 문서](https://m
 motif-agent manifest --app module:function [-o manifest.json]
 motif-agent trace --audit audit.jsonl --run RUN_ID [--format json|mermaid]
 motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR]
+motif-agent run --app module:function --json [--run-id ID] [--replay DIR] < request.json
+motif-agent dev --app module:function [--host 127.0.0.1] [--port 8000] [--allow-host HOST ...] [--replay DIR] [--timeout 300]
 ```
 
 - `--app`은 `AgentApp`을 돌려주는 함수를 가리킵니다. 모듈은 현재 작업 디렉터리에서도 찾습니다.
@@ -682,7 +687,10 @@ motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] 
 - `run`은 posture가 개발용이 아닌 런타임을 거부합니다. `ReleaseResult`의 결정·사유·내용·진단 코드 또는 에이전트가 돌려준 JSON 값을 출력하고, 이어서 `run_id`를 출력합니다. 기록 전용 송출이면 `unenforced: <결정>` 줄이 더해집니다.
 - `run --replay DIR`은 등록된 모든 어댑터를 `FileRecordVault` 디렉터리의 녹화본으로 바꿉니다. 녹화본이 없는 호출은 실제 모델이나 도구로 가지 않고 실패합니다.
 - `trace`는 한 실행의 감사 이벤트를 `operation_id`로 묶고, 기록 전용 송출을 `release.decided:<결정>[unenforced]`로 표시하며, 읽지 못한 줄은 표준 오류로 경고합니다.
-- 뷰어 페이지는 [motif-viewer](https://github.com/motif-agent/motif-viewer) 패키지의 `motif-viewer page`로 만듭니다.
+- `run --json`은 표준 입력에서 `{"agent": 이름, "input": {...}}`를 읽고 표준 출력에 JSON 객체 하나를 씁니다. 필드는 `run_id`, `status`(`ok` 또는 `error`), `outcome`, `reason`, `output`, `diagnostics`, `trace_id`, `message`로, `motif.viewer.schema`의 실행 경로 계약입니다. 송출된 JSON 값은 `output`에 풀어 넣고, 다른 내용은 텍스트로 둡니다. 오류도 같은 모양으로 답하며 종료 코드는 텍스트 모드와 같습니다. 에이전트가 출력하는 내용은 표준 오류로 갑니다.
+- `dev`는 `motif.viewer.server`로 뷰어 페이지를 띄웁니다. `.py` 파일이 바뀌면 `/manifest.json`을 `motif-agent manifest`로 다시 만들고, `POST /run` 요청은 하나씩 새 프로세스의 `motif-agent run --json`에 넘기며 `--timeout`초를 넘기지 않습니다. loopback 주소에만 바인딩하고, posture가 개발용이 아닌 런타임은 거부하며, `--replay`를 모든 실행에 넘깁니다. 실행 경로는 `Host`, `Origin`, 시작할 때 만든 토큰을 검사합니다.
+- 매니페스트는 에이전트마다 `inputs`를 적습니다. 컨텍스트 인자 다음의, 실행이 이름으로 넘길 수 있는 파라미터입니다.
+- 정적 뷰어 페이지는 [motif-viewer](https://github.com/motif-agent/motif-viewer) 패키지의 `motif-viewer page`로 만듭니다.
 
 </details>
 

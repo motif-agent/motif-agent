@@ -39,9 +39,9 @@ and releases only results that pass the checks their policy requires.
 ## Preview
 
 <div align="center">
-<img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/demo.gif" alt="A terminal runs a small support agent twice with motif-agent run: the first answer cites a source and is released, the second has no source and is blocked with the diagnostic sources_missing. motif-agent trace then prints the blocked run as a span tree, and the motif viewer draws the agent's structure." width="100%">
+<img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/demo.gif" alt="A terminal runs a small support agent twice with motif-agent run: the first answer cites a source and is released, the second has no source and is blocked with the diagnostic sources_missing. motif-agent trace then rebuilds the blocked run from the audit log, and motif-agent dev opens the viewer, where the same two questions are run from the agent's run panel." width="100%">
 <br>
-<sub>Real output from the <a href="#try-an-agent-from-the-command-line">support agent below</a>. The terminal frames are rendered from captured stdout, the viewer frames are screenshots of <code>motif-viewer page</code>. CLI messages are in English; motif-viewer messages are in Korean. The recording predates `trace --spans`: its trace and viewer frames show the audit-log trace and the run overlay that the commands below replace.</sub>
+<sub>Real output from the <a href="#try-an-agent-from-the-command-line">support agent below</a>. The terminal frames are rendered from captured stdout, the viewer frames are screenshots of the page <code>motif-agent dev</code> serves. CLI messages are in English; motif-viewer messages are in Korean.</sub>
 </div>
 
 <br>
@@ -124,7 +124,7 @@ motif agent puts a contract between the agent and the outside world:
 <td valign="top">
 
 **Developer tools**<br>
-<sub>`motif-agent run` tries an agent once in the development posture, `trace` prints a run's OpenTelemetry span tree, and `manifest` writes the structure for the motif viewer. `--replay` reruns from recordings.</sub>
+<sub>`motif-agent run` tries an agent once in the development posture, `trace` prints a run's OpenTelemetry span tree, `manifest` writes the structure for the motif viewer, and `dev` serves that viewer with a run button. `--replay` reruns from recordings.</sub>
 
 </td>
 <td valign="top">
@@ -390,22 +390,25 @@ The example app uses `Runtime.development`, whose clock is fixed, so both execut
 
 To send the same spans to a backend instead, pass a `TracerProvider` (for example one with an OTLP exporter) to `OtelBridge`, or `App.development(trace=provider)`.
 
-### See the structure in the viewer
+### Try agents from the viewer
+
+```bash
+motif-agent dev --app support_app:app
+```
+
+```text
+agent viewer: http://127.0.0.1:8000/index.html?manifest=manifest.json&watch=1&run=run&token=<token>
+runs use the development runtime; press Ctrl+C to stop
+```
+
+Open the printed address. The page draws agents, blocks, tools, verifier slots and the release gate, and redraws when a `.py` file changes. Selecting an agent shows its inputs and a JSON box: each run goes through `motif-agent run --json` in a new process, so policy, verifiers and the release gate apply as on the command line, and the page shows the decision, reason, output, diagnostic codes, `run_id` and, when the audit log carries one, `trace_id`. What happened inside a run is in `motif-agent trace` or, with the OpenTelemetry bridge, in your tracing backend.
+
+To share the structure without running anything, write a static page instead:
 
 ```bash
 motif-agent manifest --app support_app:app -o manifest.json
 motif-viewer page -o viewer --manifest manifest.json
 ```
-
-```text
-wrote the manifest to manifest.json
-뷰어를 viewer에 썼습니다.
-열 주소: index.html?manifest=manifest.json
-로컬 서버: python -m http.server --bind 127.0.0.1 --directory viewer 8000
-브라우저: http://localhost:8000/index.html?manifest=manifest.json
-```
-
-The first line confirms the manifest file. `motif-viewer` comes with motif-agent and prints the page address, a local server command and the browser URL. The page draws agents, blocks, tools, verifier slots and the release gate. It shows the structure only; to see what a run did, read its span tree with `trace --spans` or open the spans in an OpenTelemetry backend.
 
 ### Unregistered calls are denied
 
@@ -689,7 +692,7 @@ The motif agent column holds for calls made through `ctx` or `motif.agent.bridge
 - [x] Audit events with JSONL, SQLite and outbox sinks, and an OpenTelemetry bridge
 - [x] 22 standard blocks with paired verifiers
 - [x] Bridges for provider SDKs, LangChain (also inside LangGraph graphs), MCP
-- [x] `motif-agent manifest`, `trace` and `run`, and the static analyzer
+- [x] `motif-agent manifest`, `trace`, `run` and `dev`, and the static analyzer
 - [x] CI on Python 3.12, 3.13 and 3.14, and a tag-triggered publish workflow
 
 **Limits**
@@ -744,7 +747,7 @@ Where to start for each kind of change, and how to add a standard block, is in t
 - Import name: `motif.agent`
 - Command: `motif-agent` (also `python -m motif.agent.devtools`)
 - Requirements: Python 3.12 or later, Linux or macOS. `motif.agent.ext.fileio` uses POSIX-only modules.
-- Required dependency: [motif-viewer](https://pypi.org/project/motif-viewer/) (`motif-viewer>=0.1,<0.2`)
+- Required dependency: [motif-viewer](https://pypi.org/project/motif-viewer/) (`motif-viewer>=0.2,<0.3`)
 - Types: ships `py.typed`
 
 </details>
@@ -787,6 +790,8 @@ The packages each extra installs and where they are used are listed in the insta
 motif-agent manifest --app module:function [-o manifest.json]
 motif-agent trace --run RUN_ID [--spans spans.jsonl] [--audit audit.jsonl] [--execution N|RUN_IDENTITY] [--format json|mermaid|tree]
 motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR] [--fail-on-block]
+motif-agent run --app module:function --json [--run-id ID] [--replay DIR] < request.json
+motif-agent dev --app module:function [--host 127.0.0.1] [--port 8000] [--allow-host HOST ...] [--replay DIR] [--timeout 300]
 motif-agent check --app module:function [--posture secure|development] [--forbid-development] [--format text|json]
 ```
 
@@ -800,7 +805,10 @@ motif-agent check --app module:function [--posture secure|development] [--forbid
 - `trace --execution` chooses one execution when the run id was run more than once: its number in the listed order or its `run_identity`. Without it, a run id with several executions exits `2` and lists them on stderr; this holds for the span file, the audit log and the fallback. In the span file a child run belongs to the execution whose span it hangs under or links to. Two executions whose `run_identity` text is the same (a fixed clock) are still listed separately, the later one with a `#2` suffix.
 - `trace --audit` alone is not deprecated. It groups the audit events of one run by `operation_id` and marks a report-only release as `release.decided:<decision>[unenforced]` (`--format tree` prints the span-shaped tree).
 - `App.development(...)` records spans to `spans.jsonl` beside the audit log by default (`trace=True`; a path, a `TracerProvider` or `None` change that) and `run` then suggests `trace --spans`. Without `opentelemetry-sdk` it prints `pip install 'motif-agent[otel-file]'` once on stderr, adds that `trace` can still show a run from the audit log, and goes on without spans. `App.secure(trace=provider)` takes a `TracerProvider` only.
-- The viewer page is built by `motif-viewer page`, from the [motif-viewer](https://github.com/motif-agent/motif-viewer) package.
+- `run --json` reads `{"agent": NAME, "input": {...}}` from stdin and writes one JSON object to stdout: `run_id`, `status` (`ok` or `error`), `outcome`, `reason`, `output`, `diagnostics`, `trace_id` and `message`, the run endpoint contract of `motif.viewer.schema`. A released JSON value is parsed into `output`; other content stays text. Errors are answered in the same shape with the exit code of the text mode. What the agent prints goes to stderr.
+- `dev` serves the viewer page through `motif.viewer.server`: `/manifest.json` is rebuilt with `motif-agent manifest` when a `.py` file changes, and `POST /run` hands each request to `motif-agent run --json` in a new process, one at a time, within `--timeout` seconds. It binds only loopback addresses, refuses a runtime whose posture is not development, and passes `--replay` to every run. The run endpoint checks `Host`, `Origin` and a token made at start.
+- The manifest lists each agent's `inputs`: the parameters after the context argument that a run can pass by name.
+- A static viewer page is built by `motif-viewer page`, from the [motif-viewer](https://github.com/motif-agent/motif-viewer) package.
 
 </details>
 

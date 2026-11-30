@@ -1,0 +1,314 @@
+import asyncio
+import json
+import sys
+import uuid
+from collections.abc import Awaitable, Callable, Iterable, Mapping
+from inspect import iscoroutinefunction
+from pathlib import Path
+from typing import Any
+
+from motif.agent.app_build import AppParts, build_runtime
+from motif.agent.app_http import HttpHandle, ProviderClients, attach, close_run
+from motif.agent.app_posture import (
+    DEVELOPMENT_AUDIT_PATH,
+    DEVELOPMENT_BANNER,
+    MODULE,
+    AppSettings,
+    PostureRefused,
+    SigningKeys,
+    development_settings,
+    secure_settings,
+)
+from motif.agent.app_registry import Registrar, ToolDeclaration
+from motif.agent.core.audit import AuditSink
+from motif.agent.core.bundle import PolicyHolder
+from motif.agent.core.effects import EffectJournal
+from motif.agent.core.permission import PrincipalDirectory
+from motif.agent.core.principal import PrincipalContext
+from motif.agent.core.release import ReleaseResult
+from motif.agent.devtools.app import AgentApp
+from motif.agent.module import Module
+from motif.agent.sdk.adapters import JsonFunction
+from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.nodes import node_spec_of
+from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL, Runtime
+from motif.agent.sdk.security import SecurityPosture
+
+__all__ = ["App", "Module", "PostureRefused", "SigningKeys"]
+
+
+class App(Registrar):
+    def __init__(
+        self,
+        *,
+        policy: PolicyHolder | None = None,
+        principals: PrincipalDirectory | None = None,
+        keys: SigningKeys | None = None,
+        audit: AuditSink | None = None,
+        journal: EffectJournal | None = None,
+        runtime_options: Mapping[str, Any] | None = None,
+        security_options: Mapping[str, Any] | None = None,
+        mode: str = "enforce",
+        summary: bool = True,
+    ) -> None:
+        self._configure(
+            secure_settings(
+                policy=policy,
+                principals=principals,
+                keys=keys,
+                audit=audit,
+                journal=journal,
+                mode=mode,
+                runtime_options=runtime_options,
+                security_options=security_options,
+                summary=summary,
+            )
+        )
+
+    def _configure(self, settings: AppSettings) -> None:
+        Registrar.__init__(self)
+        self._settings = settings
+        self._runtime: Runtime | None = None
+        self._models: dict[str, JsonFunction] = {}
+        self._providers: dict[str, Any] = {}
+        self._modules: dict[str, Module] = {}
+
+    @classmethod
+    def secure(
+        cls,
+        *,
+        policy: PolicyHolder | None = None,
+        principals: PrincipalDirectory | None = None,
+        keys: SigningKeys | None = None,
+        audit: AuditSink | None = None,
+        journal: EffectJournal | None = None,
+        runtime_options: Mapping[str, Any] | None = None,
+        security_options: Mapping[str, Any] | None = None,
+        mode: str = "enforce",
+        summary: bool = True,
+    ) -> "App":
+        return cls(
+            policy=policy,
+            principals=principals,
+            keys=keys,
+            audit=audit,
+            journal=journal,
+            runtime_options=runtime_options,
+            security_options=security_options,
+            mode=mode,
+            summary=summary,
+        )
+
+    @classmethod
+    def development(
+        cls,
+        *,
+        audit: AuditSink | str | Path | None = DEVELOPMENT_AUDIT_PATH,
+        journal: EffectJournal | None = None,
+        mode: str = "enforce",
+        require: Iterable[str] = (),
+        revisable: Iterable[str] = (),
+        runtime_options: Mapping[str, Any] | None = None,
+        banner: bool = True,
+        summary: bool = True,
+    ) -> "App":
+        settings = development_settings(
+            audit=audit,
+            journal=journal,
+            mode=mode,
+            require=require,
+            revisable=revisable,
+            runtime_options=runtime_options,
+            summary=summary,
+        )
+        app = cls.__new__(cls)
+        app._configure(settings)
+        if banner:
+            print(DEVELOPMENT_BANNER, file=sys.stderr)
+        return app
+
+    @property
+    def posture(self) -> SecurityPosture:
+        return self._settings.posture
+
+    @property
+    def audit_path(self) -> Path | None:
+        return self._settings.audit_path
+
+    @property
+    def agents(self) -> tuple[Callable[..., Any], ...]:
+        return tuple(self._declarations.agents)
+
+    def _ensure_open(self, what: str) -> None:
+        if self._runtime is not None:
+            raise SdkError(
+                f"{MODULE}: {what}: the runtime is already built; register everything "
+                "before the first run"
+            )
+
+    def _admit_tool(self, declaration: ToolDeclaration) -> None:
+        if self._settings.development:
+            return
+        name = declaration.label
+        if not declaration.named:
+            raise PostureRefused(
+                f"{MODULE}: tool: {name}: 운영에서는 name='resource.action'이 필요합니다; "
+                "함수 이름이 경로가 되면 리팩터링으로 경로가 바뀝니다"
+            )
+        if not declaration.keyed:
+            raise PostureRefused(
+                f"{MODULE}: tool: {name}: 운영에서는 key=... 또는 key_scope='explicit'이 "
+                "필요합니다; key가 없으면 재시도가 같은 효과로 인식되지 않습니다"
+            )
+
+    def model(self, name: str, function: JsonFunction) -> None:
+        self._ensure_open("model")
+        if not (isinstance(name, str) and name):
+            raise SdkError(f"{MODULE}: model: name must be non-empty text")
+        if not iscoroutinefunction(function):
+            raise SdkError(f"{MODULE}: model: '{name}' must be an async function (async def)")
+        if name in self._models:
+            raise SdkError(f"{MODULE}: model: '{name}' is already registered")
+        self._models[name] = function
+
+    def provider(
+        self,
+        name: str,
+        *,
+        origins: Iterable[str],
+        transport: Any = None,
+        inspect: Callable[[Any], None] | None = None,
+    ) -> Any:
+        from motif.agent.bridge.transport import MediatedHttp
+
+        self._ensure_open("provider")
+        if name in self._providers:
+            raise SdkError(f"{MODULE}: provider: '{name}' is already registered")
+        provider = MediatedHttp(name, origins=origins, transport=transport, inspect=inspect)
+        self._providers[name] = provider
+        return provider
+
+    def http(self, name: str) -> HttpHandle:
+        if name not in self._providers:
+            raise SdkError(
+                f"{MODULE}: http: provider '{name}' is not registered; "
+                f"available: {sorted(self._providers)}"
+            )
+        return HttpHandle(name)
+
+    def include(self, module: Module) -> None:
+        self._ensure_open("include")
+        if not isinstance(module, Module):
+            raise SdkError(f"{MODULE}: include: {module!r} is not a Module")
+        if module.name in self._modules:
+            raise SdkError(f"{MODULE}: include: module '{module.name}' is already included")
+        staged = self._declarations.copy()
+        owner = f"include '{module.name}'"
+        for declaration in module.declarations.tools:
+            self._admit_tool(declaration)
+            staged.add_tool(declaration, owner)
+        for check in module.declarations.checks:
+            staged.add_check(check, owner)
+        for function in module.declarations.agents:
+            staged.add_agent(function, owner)
+        staged.blocks.extend(module.declarations.blocks)
+        self._declarations = staged
+        self._modules[module.name] = module
+
+    @property
+    def runtime(self) -> Runtime:
+        if self._runtime is None:
+            declarations = self._declarations
+            parts = AppParts(
+                tools=[declaration.registered for declaration in declarations.tools],
+                checks=declarations.checks,
+                agents=declarations.agents,
+                blocks=declarations.blocks,
+                models=self._models,
+                providers=list(self._providers.values()),
+            )
+            runtime = build_runtime(self._settings, parts)
+            attach(runtime, ProviderClients(self._providers))
+            self._runtime = runtime
+        return self._runtime
+
+    def agent_app(
+        self,
+        *,
+        version: str | None = None,
+        candidates: Mapping[str, tuple[object, ...]] | None = None,
+    ) -> AgentApp:
+        return AgentApp(
+            runtime=self.runtime,
+            agents=self.agents,
+            candidates=candidates or {},
+            version=version,
+            audit_path=self.audit_path,
+            catalog=tuple(self._declarations.blocks),
+        )
+
+    def _entry(self, entry: str | Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
+        if not isinstance(entry, str):
+            return entry
+        for function in self._declarations.agents:
+            spec = node_spec_of(function)
+            if spec is not None and spec.name == entry:
+                return function
+        names = sorted(
+            spec.name for f in self._declarations.agents if (spec := node_spec_of(f)) is not None
+        )
+        raise SdkError(f"{MODULE}: run: unknown agent '{entry}'; available: {names}")
+
+    async def arun(
+        self,
+        entry: str | Callable[..., Awaitable[Any]],
+        /,
+        *,
+        run_id: str | None = None,
+        principal: PrincipalContext = DEFAULT_PRINCIPAL,
+        **kwargs: Any,
+    ) -> Any:
+        function = self._entry(entry)
+        runtime = self.runtime
+        identifier = run_id or str(uuid.uuid4())
+        try:
+            async with runtime.run(identifier, principal) as context:
+                result = await function(context, **kwargs)
+        finally:
+            await close_run(runtime, identifier)
+        if self._settings.summary:
+            self._print_summary(identifier, result)
+        return result
+
+    def run(
+        self,
+        entry: str | Callable[..., Awaitable[Any]],
+        /,
+        *,
+        run_id: str | None = None,
+        principal: PrincipalContext = DEFAULT_PRINCIPAL,
+        **kwargs: Any,
+    ) -> Any:
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return asyncio.run(self.arun(entry, run_id=run_id, principal=principal, **kwargs))
+        raise SdkError(
+            f"{MODULE}: run: 이벤트 루프가 이미 실행 중입니다; `await app.arun(...)`을 쓰세요"
+        )
+
+    def _print_summary(self, run_id: str, result: Any) -> None:
+        print(f"[motif] run {run_id}")
+        if isinstance(result, ReleaseResult):
+            print(f"decision: {result.decision}")
+            print(f"reason: {result.reason}")
+            if result.unenforced is not None:
+                print(f"unenforced: {result.unenforced}")
+            if result.content is not None:
+                print(f"value: {json.dumps(result.value, ensure_ascii=False)}")
+            for diagnostic in result.diagnostics:
+                print(f"diagnostic: {diagnostic.code}")
+        else:
+            print(f"result: {json.dumps(result, ensure_ascii=False, default=repr)}")
+        if self.audit_path is not None:
+            print(f"trace: motif-agent trace --audit {self.audit_path} --run {run_id}")

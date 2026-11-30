@@ -1,8 +1,10 @@
+import json
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
+from typing import Any
 
 from motif.agent.core.digest import Snapshot, digest_of_bytes
 from motif.agent.core.receipt import (
@@ -106,6 +108,10 @@ class ReleaseResult:
     reason: str
     diagnostics: tuple[Diagnostic, ...] = ()
     unenforced: ReleaseDecision | None = None
+
+    @property
+    def value(self) -> Any:
+        return None if self.content is None else json.loads(self.content)
 
 
 @dataclass(frozen=True)

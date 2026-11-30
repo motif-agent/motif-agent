@@ -52,6 +52,7 @@ from motif.agent.sdk.errors import (
     RunIdActive,
     SdkError,
     SdkWarning,
+    VerifierSignatureError,
 )
 from motif.agent.sdk.gate import GateMode, GateResult, OutputGate
 from motif.agent.sdk.nodes import NodeKind, node_spec_of
@@ -107,6 +108,7 @@ __all__ = [
     "RunIdActive",
     "SdkError",
     "SdkWarning",
+    "VerifierSignatureError",
     "GateMode",
     "GateResult",
     "OutputGate",

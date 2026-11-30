@@ -46,7 +46,7 @@ def is_mediated(function: Callable[..., Any], declared: bool | None) -> bool:
     if count == MEDIATED_ARITY:
         warnings.warn(
             f"sdk/verifier_shape.py: verifier: '{name}' takes three parameters; "
-            "mediated=True를 명시하세요",
+            "pass mediated=True explicitly",
             DeprecationWarning,
             stacklevel=4,
         )

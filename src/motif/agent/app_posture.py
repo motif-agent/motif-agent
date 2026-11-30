@@ -15,9 +15,9 @@ from motif.agent.sdk.security import SecurityConfigurationError, SecurityPosture
 MODULE = "app.py"
 PRODUCTION = "production"
 ENVIRONMENT_VARIABLE = "MOTIF_ENV"
-DEVELOPMENT_BANNER = "[motif] development posture: 운영 보호 아님"
+DEVELOPMENT_BANNER = "[motif] development posture: not a production protection level"
 DEVELOPMENT_AUDIT_PATH = ".motif/audit.jsonl"
-LOCAL_HINT = "로컬이면 App.development()를 쓰세요"
+LOCAL_HINT = "for local work use App.development()"
 
 Mode = Literal["enforce", "report"]
 MODES: tuple[str, ...] = ("enforce", "report")
@@ -36,7 +36,7 @@ class SigningKeys:
     def __post_init__(self) -> None:
         if (self.label_signer is None) != (self.label_verifier is None):
             raise PostureRefused(
-                f"{MODULE}: keys: label_signer와 label_verifier는 함께 지정해야 합니다"
+                f"{MODULE}: keys: label_signer and label_verifier must be given together"
             )
 
     def security_fields(self) -> dict[str, Any]:
@@ -78,8 +78,8 @@ def production_environment() -> bool:
 def require_not_production() -> None:
     if production_environment():
         raise PostureRefused(
-            f"{MODULE}: development: {ENVIRONMENT_VARIABLE}={PRODUCTION}에서는 "
-            "App.development()를 쓸 수 없습니다; App.secure(...)를 쓰세요"
+            f"{MODULE}: development: {ENVIRONMENT_VARIABLE}={PRODUCTION} does not allow "
+            "App.development(); use App.secure(...)"
         )
 
 
@@ -95,8 +95,8 @@ def _audit_of(audit: object, *, development: bool) -> tuple[AuditSink | None, Pa
     if isinstance(audit, str | os.PathLike):
         if not development:
             raise PostureRefused(
-                f"{MODULE}: audit: 운영에서는 AuditSink 객체가 필요합니다 "
-                "(예: JsonlAuditSink(path))"
+                f"{MODULE}: audit: an AuditSink object is required in the secure posture "
+                "(for example JsonlAuditSink(path))"
             )
         from motif.agent.ext.audit_jsonl import JsonlAuditSink
 
@@ -165,18 +165,17 @@ def secure_settings(
     ]
     if missing:
         raise PostureRefused(
-            f"{MODULE}: secure: 운영 구성에 필요한 항목이 없습니다: {', '.join(missing)}; "
-            f"{LOCAL_HINT}"
+            f"{MODULE}: secure: the secure posture is missing {', '.join(missing)}; {LOCAL_HINT}"
         )
     if require_mode(mode) == "report":
         raise PostureRefused(
-            f"{MODULE}: mode: 'report'(기록 전용 송출)는 개발용입니다; 운영에서는 'enforce'만 "
-            "쓸 수 있습니다"
+            f"{MODULE}: mode: 'report' (record-only release) is for development; the secure "
+            "posture only accepts 'enforce'"
         )
     if isinstance(journal, InMemoryJournal):
         raise PostureRefused(
-            f"{MODULE}: journal: 메모리 저널은 재시작하면 열린 효과를 잃습니다; "
-            "내구성 저널(예: FileEffectJournal)을 쓰세요"
+            f"{MODULE}: journal: an in-memory journal loses open effects on restart; use a "
+            "durable journal (for example FileEffectJournal)"
         )
     sink, path = _audit_of(audit, development=False)
     return AppSettings(

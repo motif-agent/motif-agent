@@ -152,13 +152,13 @@ class App(Registrar):
         name = declaration.label
         if not declaration.named:
             raise PostureRefused(
-                f"{MODULE}: tool: {name}: 운영에서는 name='resource.action'이 필요합니다; "
-                "함수 이름이 경로가 되면 리팩터링으로 경로가 바뀝니다"
+                f"{MODULE}: tool: {name}: name='resource.action' is required in the secure "
+                "posture; a path taken from the function name changes when it is refactored"
             )
         if not declaration.keyed:
             raise PostureRefused(
-                f"{MODULE}: tool: {name}: 운영에서는 key=... 또는 key_scope='explicit'이 "
-                "필요합니다; key가 없으면 재시도가 같은 효과로 인식되지 않습니다"
+                f"{MODULE}: tool: {name}: key=... or key_scope='explicit' is required in the "
+                "secure posture; without a key a retry is not recognized as the same effect"
             )
 
     def model(self, name: str, function: JsonFunction) -> None:
@@ -294,7 +294,7 @@ class App(Registrar):
         except RuntimeError:
             return asyncio.run(self.arun(entry, run_id=run_id, principal=principal, **kwargs))
         raise SdkError(
-            f"{MODULE}: run: 이벤트 루프가 이미 실행 중입니다; `await app.arun(...)`을 쓰세요"
+            f"{MODULE}: run: an event loop is already running; use `await app.arun(...)`"
         )
 
     def _print_summary(self, run_id: str, result: Any) -> None:

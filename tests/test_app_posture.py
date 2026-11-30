@@ -44,7 +44,7 @@ def test_an_empty_app_is_refused_with_the_local_hint() -> None:
         App()
     message = str(refused.value)
     assert "policy, principals, keys, audit, journal" in message
-    assert "로컬이면 App.development()를 쓰세요" in message
+    assert "for local work use App.development()" in message
     assert isinstance(refused.value, SecurityConfigurationError)
 
 
@@ -64,7 +64,7 @@ def test_report_mode_is_refused_in_secure(tmp_path: Path) -> None:
 
 
 def test_a_volatile_journal_and_a_path_for_audit_are_refused_in_secure(tmp_path: Path) -> None:
-    with pytest.raises(PostureRefused, match="메모리 저널"):
+    with pytest.raises(PostureRefused, match="in-memory journal"):
         secure(tmp_path, journal=InMemoryJournal())
     with pytest.raises(PostureRefused, match="AuditSink"):
         secure(tmp_path, audit=str(tmp_path / "audit.jsonl"))

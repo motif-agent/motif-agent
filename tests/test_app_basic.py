@@ -354,7 +354,10 @@ def test_development_writes_the_audit_log_to_the_default_path(
 ) -> None:
     monkeypatch.chdir(tmp_path)
     app = App.development()
-    assert capsys.readouterr().err.strip() == "[motif] development posture: 운영 보호 아님"
+    assert (
+        capsys.readouterr().err.strip()
+        == "[motif] development posture: not a production protection level"
+    )
     assert app.posture is SecurityPosture.DEVELOPMENT
 
     @app.agent

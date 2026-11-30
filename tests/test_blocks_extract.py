@@ -173,7 +173,7 @@ async def test_extract_by_model_retries_then_refuses_invalid_answers(bad: Any) -
         (TYPES, {"patterns": {"address": ["x"]}}, "name a type that is not a candidate"),
         (TYPES, {"patterns": {"phone": ["("]}}, "type 'phone' has an invalid pattern"),
         (TYPES, {"patterns": {}, "prompt": "p"}, "prompt: is only used with a model"),
-        (TYPES, {}, "give patterns, a model, or both"),
+        (TYPES, {}, r"give patterns \(on the types or as patterns=\), a model, or both"),
         (TYPES, {"patterns": {}, "attempts": 0}, "attempts: must be at least 1"),
     ],
 )
@@ -245,3 +245,75 @@ async def test_span_in_source_verifier_reads_configured_fields() -> None:
     }
     assert (await verified(verifier, subject)).verdict is Verdict.PASS
     assert verifier.verifier_id == "spans"
+
+
+async def test_patterns_declared_on_the_types_need_no_separate_mapping() -> None:
+    order = EntityType("order", "order number", patterns=(r"A-\d+",))
+    async with running() as ctx:
+        found = await extract(ctx, "A-12 and A-345", [order])
+    assert [entity.text for entity in found.of("order")] == ["A-12", "A-345"]
+    assert {entity.found_by for entity in found.entities} == {"patterns"}
+
+
+async def test_patterns_on_the_types_and_the_mapping_are_both_used() -> None:
+    order = EntityType("order", patterns=[r"A-\d+"])
+    async with running() as ctx:
+        found = await extract(ctx, "A-12 B-7", [order], patterns={"order": [r"B-\d+"]})
+    assert [entity.text for entity in found.of("order")] == ["A-12", "B-7"]
+
+
+def test_an_entity_type_refuses_one_string_as_its_patterns() -> None:
+    with pytest.raises(ValueError, match="patterns: must be a sequence of patterns, not a string"):
+        EntityType("order", patterns=r"A-\d+")
+
+
+PAGES = [{"id": "page-1", "text": "Total: 1,200 KRW"}, {"id": "page-2", "text": "Due 2026-12-01"}]
+
+
+@pytest.mark.parametrize(
+    ("entities", "evidence", "verdict", "found"),
+    [
+        (
+            [
+                {"text": "1,200", "start": 7, "end": 12, "evidence_id": "page-1"},
+                {"text": "2026-12-01", "start": 4, "end": 14, "evidence_id": "page-2"},
+            ],
+            [PAGES],
+            Verdict.PASS,
+            (),
+        ),
+        (
+            [{"text": "1,200", "start": 7, "end": 12, "evidence_id": "page-2"}],
+            [PAGES],
+            Verdict.FAIL,
+            ("span_not_in_source",),
+        ),
+        (
+            [{"text": "1,200", "start": 7, "end": 12, "evidence_id": "page-9"}],
+            [PAGES],
+            Verdict.FAIL,
+            ("span_not_in_source",),
+        ),
+        (
+            [{"text": "1,200", "start": 7, "end": 12}],
+            [PAGES],
+            Verdict.FAIL,
+            ("span_not_in_source",),
+        ),
+        ([{"text": "1,200", "evidence_id": "page-1"}], [PAGES], Verdict.PASS, ()),
+        ([{"text": "1,200", "evidence_id": "page-1"}], [], Verdict.UNKNOWN, ("evidence_missing",)),
+        (
+            [{"text": "1,200", "evidence_id": "page-1"}],
+            [PAGES, [{"id": "page-1", "text": "other"}]],
+            Verdict.UNKNOWN,
+            ("evidence_conflict",),
+        ),
+    ],
+)
+async def test_span_in_source_reads_the_sources_from_evidence_when_told_to(
+    entities: list[dict[str, Any]], evidence: list[Any], verdict: Verdict, found: tuple[str, ...]
+) -> None:
+    checker = SpanInSourceVerifier("spans", source_field=None)
+    result = await verified(checker, {"entities": entities}, evidence)
+    assert result.verdict is verdict
+    assert codes(result) == found

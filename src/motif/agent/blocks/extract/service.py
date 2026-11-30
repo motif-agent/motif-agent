@@ -29,6 +29,14 @@ class ExtractionInvalid(SdkError): ...
 class EntityType:
     name: str
     description: str = ""
+    patterns: Sequence[str] = ()
+
+    def __post_init__(self) -> None:
+        if isinstance(self.patterns, str):
+            raise ValueError(
+                "blocks/extract/service.py: patterns: must be a sequence of patterns, not a string"
+            )
+        object.__setattr__(self, "patterns", tuple(self.patterns))
 
 
 @dataclass(frozen=True)

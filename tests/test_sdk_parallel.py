@@ -192,3 +192,48 @@ async def test_parallel_siblings_never_see_run_not_active() -> None:
     gate.set()
     await asyncio.sleep(0.05)
     assert outcomes == ["cancelled"]
+
+
+async def test_parallel_with_a_limit_keeps_order_and_bounds_calls_in_flight() -> None:
+    in_flight = 0
+    peak = 0
+
+    async def work(number: int) -> int:
+        nonlocal in_flight, peak
+        in_flight += 1
+        peak = max(peak, in_flight)
+        await asyncio.sleep(0.001)
+        in_flight -= 1
+        return number
+
+    async with Runtime.development(models={}).run("bounded") as ctx:
+        results = await ctx.parallel(*(work(n) for n in range(10)), lambda: work(10), limit=3)
+    assert results == list(range(11))
+    assert peak == 3
+
+
+async def test_parallel_with_a_limit_raises_the_first_failure_and_closes_unstarted_calls() -> None:
+    started: list[str] = []
+
+    async def failing() -> None:
+        started.append("failing")
+        raise ValueError("boom")
+
+    async def later(name: str) -> None:
+        started.append(name)
+        await asyncio.sleep(1)
+
+    async with Runtime.development(models={}).run("bounded-fail") as ctx:
+        with pytest.raises(ValueError, match="boom"):
+            await ctx.parallel(failing(), later("a"), later("b"), limit=1)
+    assert started == ["failing"]
+
+
+@pytest.mark.parametrize("limit", [0, -1, True, 1.5])
+async def test_parallel_rejects_a_limit_that_is_not_a_positive_integer(limit: Any) -> None:
+    async def never() -> None:
+        raise AssertionError("must not run")
+
+    async with Runtime.development(models={}).run("bad-limit") as ctx:
+        with pytest.raises(SdkError, match="limit must be a positive integer"):
+            await ctx.parallel(never(), limit=limit)

@@ -618,6 +618,14 @@ def violations(sql: str, policy: SqlPolicy) -> tuple[str, ...]:
     return tuple(code for code in REPORTING_ORDER if code in found)
 
 
+def schema_of_policy(policy: SqlPolicy) -> dict[str, list[str] | None]:
+    columns = policy.columns or {}
+    return {
+        table: None if table not in columns else sorted(columns[table])
+        for table in sorted(policy.tables)
+    }
+
+
 def permitted_sql(response: Mapping[str, Any], policy: SqlPolicy) -> str:
     sql = response.get(SQL_FIELD)
     if not isinstance(sql, str):

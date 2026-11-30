@@ -113,3 +113,10 @@ async def test_a_converted_link_passes_the_master_code_verifier() -> None:
 
     verifier = MasterCodeVerifier("code", master, "drug")
     assert (await verified(verifier, json_value(linked), calls=Calls())).verdict is Verdict.PASS
+
+
+def test_json_value_names_the_nested_path_of_what_it_refuses() -> None:
+    with pytest.raises(TypeError, match=r"value\.outer\[1\]\.kept: bytes has no JSON form"):
+        json_value({"outer": [Derived(1), {"kept": b"x"}]})
+    with pytest.raises(TypeError, match=r"value\.inner: keys must be strings, not int"):
+        json_value({"inner": {1: "x"}})

@@ -55,7 +55,10 @@ async def test_text_to_sql_retries_until_the_sql_is_permitted() -> None:
         )
     assert sql == GOOD
     assert model.calls == 4
-    assert model.requests[0].parameters == {"schema": {}, "dialect": "postgres"}
+    assert model.requests[0].parameters == {
+        "schema": {"customers": ["id", "name"], "orders": None, "sales.items": None},
+        "dialect": "postgres",
+    }
 
 
 @pytest.mark.parametrize(

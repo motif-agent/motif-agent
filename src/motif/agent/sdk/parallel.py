@@ -1,5 +1,6 @@
 import asyncio
 import contextvars
+import functools
 import inspect
 import threading
 import weakref
@@ -39,8 +40,20 @@ def _close_unstarted(calls: Sequence[Any]) -> None:
             call.close()
 
 
-async def run_parallel(calls: Sequence[Any]) -> list[Any]:
+def _require_limit(calls: Sequence[Any], limit: int | None) -> None:
+    if limit is not None and (isinstance(limit, bool) or not isinstance(limit, int) or limit < 1):
+        _close_unstarted(calls)
+        raise SdkError("sdk/parallel.py: parallel: limit must be a positive integer or None")
+
+
+async def run_parallel(calls: Sequence[Any], limit: int | None = None) -> list[Any]:
+    _require_limit(calls, limit)
     _validated(calls)
+    if limit is not None:
+        try:
+            return await run_bounded([functools.partial(_result_of, call) for call in calls], limit)
+        finally:
+            _close_unstarted(calls)
     results: list[Any] = [None] * len(calls)
 
     async def collect(index: int, call: Any) -> None:

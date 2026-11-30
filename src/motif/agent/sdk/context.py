@@ -696,8 +696,8 @@ class Context:
     def _expired(self, receipt: Receipt) -> bool:
         return self._runtime.clock() >= receipt.expires_at
 
-    async def parallel(self, *calls: Any) -> list[Any]:
-        return await run_parallel(calls)
+    async def parallel(self, *calls: Any, limit: int | None = None) -> list[Any]:
+        return await run_parallel(calls, limit)
 
     @leased
     async def delegate(

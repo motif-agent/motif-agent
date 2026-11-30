@@ -1,9 +1,12 @@
+import copy
 import uuid
 from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING, Any
 
 from motif.agent.core.audit import AuditEventType
+from motif.agent.core.digest import digest_of_bytes
 from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.release import ReleaseDecision, ReleaseResult
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.scopes import InvocationScope
@@ -14,6 +17,7 @@ if TYPE_CHECKING:
 AGENT_NOT_DECLARED = "agent_not_declared"
 AGENT_CYCLE = "agent_cycle"
 AGENT_DEPTH_EXCEEDED = "agent_depth_exceeded"
+MAX_RESULT_DEPTH = 64
 
 type AgentRef = Callable[..., Any] | str
 
@@ -78,17 +82,73 @@ async def enter_agent(
 
 def adopt_receipts(parent: "Context", child: "Context") -> None:
     scope = child._invocation
-    if scope.last_subject is None:
+    subject = scope.last_subject
+    if subject is None:
         return
     destination = parent._invocation
-    known = {
-        receipt.tag for receipt in (*parent._receipts, *destination.adopted, *destination.stale)
-    }
-    for receipt in (*scope.issued, *scope.adopted, *scope.stale):
-        if receipt.subject_digest != scope.last_subject or receipt.tag in known:
-            continue
-        known.add(receipt.tag)
-        if parent._expired(receipt):
-            destination.stale.append(receipt)
-        else:
-            destination.adopted.append(receipt)
+    for shelf in (scope.issued, scope.adopted, scope.stale):
+        for receipt in shelf.about(subject):
+            if parent._expired(receipt):
+                destination.adopted.discard(receipt)
+                destination.stale.add(receipt)
+            else:
+                destination.adopted.add(receipt)
+
+
+class _OwnReleases:
+    def __init__(self, ctx: "Context") -> None:
+        self._ctx = ctx
+        self._judged: dict[str, ReleaseResult] = {}
+        self._open: set[int] = set()
+
+    async def of(self, value: Any, depth: int = 0) -> Any:
+        if isinstance(value, ReleaseResult):
+            return await self._own(value)
+        if not isinstance(value, list | tuple | dict) or id(value) in self._open:
+            return value
+        if depth >= MAX_RESULT_DEPTH:
+            raise SdkError(
+                "sdk/agent_calls.py: agent result: nested deeper than "
+                f"{MAX_RESULT_DEPTH} containers; it cannot be checked for release results"
+            )
+        self._open.add(id(value))
+        try:
+            if isinstance(value, dict):
+                return await self._mapping(value, depth)
+            return await self._sequence(value, depth)
+        finally:
+            self._open.discard(id(value))
+
+    async def _mapping(self, value: dict[Any, Any], depth: int) -> Any:
+        items = {key: await self.of(item, depth + 1) for key, item in value.items()}
+        if all(items[key] is item for key, item in value.items()):
+            return value
+        rebuilt = copy.copy(value)
+        rebuilt.update(items)
+        return rebuilt
+
+    async def _sequence(self, value: list[Any] | tuple[Any, ...], depth: int) -> Any:
+        items = [await self.of(item, depth + 1) for item in value]
+        if all(new is old for new, old in zip(items, value, strict=True)):
+            return value
+        if isinstance(value, list):
+            rebuilt = copy.copy(value)
+            rebuilt[:] = items
+            return rebuilt
+        if type(value) is tuple:
+            return tuple(items)
+        return type(value)(*items) if hasattr(value, "_fields") else type(value)(items)
+
+    async def _own(self, result: ReleaseResult) -> ReleaseResult:
+        if result.decision is not ReleaseDecision.RELEASE or result.content is None:
+            return result
+        digest = digest_of_bytes(result.content)
+        if digest in self._ctx._invocation.released:
+            return result
+        if digest not in self._judged:
+            self._judged[digest] = await self._ctx.release(result.value)
+        return self._judged[digest]
+
+
+async def own_releases(ctx: "Context", value: Any) -> Any:
+    return await _OwnReleases(ctx).of(value)

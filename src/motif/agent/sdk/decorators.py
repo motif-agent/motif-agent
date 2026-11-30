@@ -23,7 +23,13 @@ from motif.agent.core.receipt import (
     VerificationCalls,
     VerificationResult,
 )
-from motif.agent.sdk.agent_calls import AgentRef, adopt_receipts, declared_agents, enter_agent
+from motif.agent.sdk.agent_calls import (
+    AgentRef,
+    adopt_receipts,
+    declared_agents,
+    enter_agent,
+    own_releases,
+)
 from motif.agent.sdk.context import Context, failure_reason
 from motif.agent.sdk.errors import EffectIdConflict, SdkError
 from motif.agent.sdk.nodes import (
@@ -141,6 +147,8 @@ def _wrap_agent[**P, R](
         try:
             with bound._trace_scope(operation_id):
                 result = await function(bound, *args, **kwargs)
+                if requires and bound._isolated:
+                    result = await own_releases(bound, result)
         except BaseException as error:
             await bound._audit(
                 AuditEventType.BLOCK_FAILED,

@@ -40,6 +40,7 @@ from motif.agent.core.receipt import (
     ReceiptSetRefused,
     Verdict,
     Verifier,
+    context_digest_of,
 )
 from motif.agent.core.release import (
     UNAUTHENTICATED_REASON_PREFIX,
@@ -627,20 +628,28 @@ class Context:
         self._receipts = [*kept, receipt]
         self._supersede_stale(receipt)
         if self._isolated:
-            self._invocation.issued.append(receipt)
+            self._invocation.issued.add(receipt)
 
     def _supersede_stale(self, receipt: Receipt) -> None:
         stale = self._invocation.stale
-        for old in [r for r in stale if self._superseded_by(r, receipt)]:
-            self._runtime.supersede_receipt(self._run_id, old, receipt)
-            stale.remove(old)
+        for old in stale.about(receipt.subject_digest):
+            if self._superseded_by(old, receipt):
+                self._runtime.supersede_receipt(self._run_id, old, receipt)
+                stale.discard(old)
 
-    def _held_receipts(self) -> list[Receipt]:
-        adopted = self._invocation.adopted
-        if any(self._expired(r) for r in adopted):
-            self._invocation.stale.extend(r for r in adopted if self._expired(r))
-            adopted[:] = [r for r in adopted if not self._expired(r)]
-        return [*self._receipts, *self._invocation.adopted]
+    def _own_receipts(self, subject_digest: str) -> list[Receipt]:
+        return [r for r in self._receipts if r.subject_digest == subject_digest]
+
+    def _adopted_receipts(self, subject_digest: str) -> list[Receipt]:
+        scope = self._invocation
+        fresh: list[Receipt] = []
+        for receipt in scope.adopted.about(subject_digest):
+            if self._expired(receipt):
+                scope.adopted.discard(receipt)
+                scope.stale.add(receipt)
+            else:
+                fresh.append(receipt)
+        return fresh
 
     def _superseded_by(self, held: Receipt, newer: Receipt) -> bool:
         if held.tag == newer.tag:
@@ -707,6 +716,8 @@ class Context:
             diagnostic_codes=tuple(d.code for d in judged.diagnostics),
         )
         result = _released_unenforced(judged, subject) if unenforced else judged
+        if result.decision is ReleaseDecision.RELEASE:
+            self._invocation.released.add(subject.digest)
         self._invocation.last_release = result
         if not self._nested:
             self._lifecycle.last_release = result
@@ -738,7 +749,10 @@ class Context:
     def _gate_release(self, subject: Snapshot, policy: ReleasePolicy) -> ReleaseResult:
         if not self._runtime.receipts_in_use:
             return self._runtime.gate.release(subject, (), policy)
-        members = [r for r in self._held_receipts() if r.subject_digest == subject.digest]
+        members = [
+            *self._own_receipts(subject.digest),
+            *self._adopted_receipts(subject.digest),
+        ]
         try:
             sealed = self._runtime.seal_receipts(self._run_id, subject.digest, members)
         except ReceiptSetRefused as refusal:
@@ -749,9 +763,13 @@ class Context:
     async def _issue_missing_receipts(
         self, subject: Snapshot, policy: ReleasePolicy, evidence: Sequence[Snapshot] = ()
     ) -> None:
-        covered = {
-            r.verifier_identity for r in self._held_receipts() if r.subject_digest == subject.digest
-        }
+        context = context_digest_of(evidence)
+        covered = {r.verifier_identity for r in self._own_receipts(subject.digest)}
+        covered.update(
+            r.verifier_identity
+            for r in self._adopted_receipts(subject.digest)
+            if r.context_digest == context
+        )
         for dimension_id in sorted(policy.referenced_dimensions):
             for verifier in self._runtime.verifiers_for(dimension_id):
                 identity = _identity_of(verifier)

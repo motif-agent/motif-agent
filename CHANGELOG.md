@@ -17,12 +17,23 @@
 - `App`의 `runtime_options`, `security_options` 이름 오류는 첫 실행이 아니라 `App`을 만들 때 납니다.
 - UTF-8로 인코딩할 수 없는 문자열이 든 감사 이벤트는 만들 때 `AuditRecordInvalid`로 거부됩니다.
 
+### Lease fencing
+
+- `PostgresEffectJournal`이 디스패치 기한(`max_dispatch_seconds`, 기본값 `lease_seconds`)을 기록합니다. 기한이 지나기 전에는 다른 레플리카가 회수하지 않고, 재시도와 미적용 확정도 기다립니다.
+- 디스패치는 기한 안에 끝나야 합니다. 넘으면 `unknown`이고, 기한이 지난 뒤에는 어댑터를 부르지 않습니다.
+- `Operation.effect_id`가 추가되어 어댑터가 외부 멱등 키로 쓸 수 있습니다.
+- 이행: 업그레이드 뒤 `create_schema(dsn)`를 한 번 실행합니다. 실행 전에는 해결 방법을 담은 `JournalUnavailable`로 멈춥니다.
+
 ### 보안
 
 - `ctx.delegate`로 시작한 자식 run이 부모의 `calls` 범위와 정보 흐름 라벨을 이어받습니다. 자식이 읽은 라벨은 부모에 합쳐집니다.
 - 동기 감사 `append`가 awaitable을 돌려주면 기록 실패로 처리합니다. fail_closed에서는 작업을 거부합니다.
 - 정책 변경을 기록하지 못하면 fail_closed에서 이후 감사 이벤트를 거부해 release가 `audit_unavailable`로 막힙니다.
 - `@observe`가 활성 `OtelBridge`의 `redact`를 함께 적용합니다.
+
+- `HumanReviewVerifier`는 run의 principal과 같은 요청자·테넌트의 승인만 받아들입니다.
+- 정책 번들이 바뀌면 이전 번들에서 발급한 Receipt를 다시 검증합니다.
+- 위임 증명 발급자 id에 `:`를 쓰면 거부합니다(replay 키 모호성).
 
 ### 효과 저널
 
@@ -34,12 +45,25 @@
   - 커밋에 실패한 전이는 lease 갱신 대상에서 뺍니다.
   - 동시 복구에서 이미 닫힌 효과는 건너뜁니다.
 
+- fork된 자식에서 부모에 묶인 저널(in-memory, 파일)로는 run 시작 시점에 `JournalUnavailable`로 거부합니다.
+- `replace_file`이 rename 뒤 디렉터리를 fsync합니다(outbox offset, 저널 anchor, 상태 파일).
+
 ### 실행 생명주기
+
+- `Runtime.aclose()`, `App.aclose()`가 감사 sink, 저널, provider 연결 풀을 닫고 이후 run을 거부합니다. FastAPI 종료가 이를 부릅니다.
 
 - run 종료 대기가 취소되거나 실패해도 `run.failed`를 기록합니다.
 - run 자원 정리는 run 점유가 성공한 뒤, 점유를 풀기 전에만 실행합니다.
 - MCP 연결 중 취소되면 연결 작업을 멈춥니다.
 - provider 연결 풀을 이벤트 루프마다 새로 만듭니다.
+
+### 감사와 관측
+
+- 비동기 감사 sink의 `write_timeout` 기본값이 30초입니다(`None`이면 무제한). JSONL sink의 잠금 대기도 30초가 상한입니다.
+- 기록하지 못한 run 종료 이벤트도 `audit.unrecorded=true`를 달고 observer에 전달됩니다.
+- `ThreadedAuditSink`를 다시 close하면 내부 sink를 닫습니다. `SqliteAuditSink`는 fork된 자식에서 새 연결을 엽니다.
+- bridge 문맥 밖의 `observe`는 가장 엄격한 살아 있는 `OtelBridge` 정책을 따릅니다.
+- `OutputGate`의 `GateResult.value`는 검사한 값의 복사본입니다.
 
 ### 호환성
 

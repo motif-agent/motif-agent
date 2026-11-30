@@ -640,8 +640,11 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 - `RunIdActive`, 열린 run 상한(`max_open_runs`), 미결 Permit 상한은 프로세스 단위입니다. 두 워커가 같은 run id를 동시에 실행할 수 있으므로, 두 번 일어나면 안 되는 일에는 공유 저널과 `"global"` key를 쓰십시오.
 - 승인 원장과 suspended run은 프로세스 메모리에 있습니다. 뒤따르는 요청(승인, 재개, `abandon_suspended`)이 그것을 가진 프로세스로 가도록 고정 라우팅 등을 쓰십시오.
 - `PostgresEffectJournal(owner_id=...)`는 레플리카마다 고유해야 합니다. 기본값은 프로세스마다 자동으로 생성됩니다. 직접 지정한다면 레플리카끼리 같은 값을 쓰지 마십시오.
-- `gunicorn --preload` 같은 fork 기반 서버에서는 런타임이 fork 전에 만들어집니다. 비동기 감사 sink, Postgres 저널, run sequence 도메인은 각 자식에서 스레드 상태를 초기화합니다. fork 전에 만든 메모리 저널과 `FileEffectJournal`은 자식에서 쓰기를 거부합니다. 워커마다 런타임을 만들거나 공유 저널을 쓰십시오.
+- `gunicorn --preload` 같은 fork 기반 서버에서는 런타임이 fork 전에 만들어집니다. 비동기 감사 sink, SQLite 감사 sink, Postgres 저널, run sequence 영역은 자식마다 상태를 새로 만듭니다. fork 전에 만든 in-memory 저널이나 `FileEffectJournal`로는 자식이 run을 시작하지 못합니다(모델·도구 호출 전에 `JournalUnavailable`). 워커마다 런타임을 만들거나 공유 저널을 쓰십시오.
 - `PostgresEffectJournal.unfinished()`는 임대가 끝난 효과만 돌려줍니다(기본 30초). 그래서 재시작한 프로세스는 직전 프로세스의 효과를 바로 복구할 수 없습니다. 임대 시간이 지난 뒤 `recover_interrupted()`를 다시 부르거나 주기적으로 부르십시오. 실행 중으로 표시된 run이 없어도 끝나지 않은 효과를 복구하고, 이 프로세스에서 아직 실행 중인 run은 중단됨으로 표시하지 않습니다. 여러 레플리카가 동시에 복구해도 됩니다. 다른 레플리카가 먼저 닫은 효과는 건너뜁니다.
+- `PostgresEffectJournal`은 효과를 디스패치할 때 디스패치 기한을 기록합니다(`max_dispatch_seconds`, 기본값은 `lease_seconds`). 호출은 그 안에 끝나야 하고, 넘으면 `unknown`이 됩니다. 어댑터를 부르기 전에 기한이 지났으면 보내지 않습니다(`failed`). 다른 레플리카는 임대와 기한이 모두 지난 뒤에만 디스패치된 효과를 복구하고, `IDEMPOTENT_KEY` 재시도는 기한까지 기다리며(`RetryNotSafe`), `STATUS_LOOKUP`이 아무것도 찾지 못한 결과는 기한 뒤에만 `failed`로 확정됩니다. 기한을 넘겨 상대편에 도착하는 늦은 요청은 여기서 막을 수 없습니다. `IDEMPOTENT_KEY` 경로의 어댑터는 `operation.effect_id`를 외부 API의 멱등 키로 보내고, 멱등 키가 없는 API의 도구는 결과 불명을 사람 검토로 넘기는 `RecoveryMode.NONE`을 쓰십시오.
+- 업그레이드 뒤 `create_schema(dsn)`를 한 번 실행하십시오. `dispatch_deadline` 컬럼을 추가합니다(`ADD COLUMN IF NOT EXISTS`). 실행 전에는 저널이 해결 방법을 담은 `JournalUnavailable`로 fail-closed합니다. 이전에 쓴 행은 임대 규칙을 따르며, 모든 레플리카가 새 버전으로 바뀐 뒤에 보장이 생깁니다.
+- `await runtime.aclose()`는 런타임이 받은 감사 sink와 효과 저널을 닫고 이후 run을 거부합니다. `await app.aclose()`는 provider의 연결 풀도 닫습니다. FastAPI 확장은 서버가 종료될 때 이를 부릅니다.
 - `PostgresEffectJournal`은 연결의 `lock_timeout`과 `statement_timeout`을 임대 갱신 주기(기본값은 `lease_seconds`의 3분의 1)로 설정합니다. 다른 세션에 막힌 문장은 쓰기와 임대 갱신을 붙잡지 않고 `JournalUnavailable`로 실패합니다. 커밋에 실패한 전이는 더 이상 갱신하지 않으므로, 임대가 끝나면 다른 레플리카가 그 효과를 복구할 수 있습니다.
 - 비동기 감사 sink 가운데 `AsyncJsonlAuditSink`와 `AsyncSqliteAuditSink`는 동시 부하에서 그 순간 대기 중인 이벤트를 한 번의 쓰기와 한 번의 `fsync`로 묶습니다(`max_batch` 기본 256). `AsyncOutboxAuditSink`는 이벤트를 하나씩 씁니다. 각 호출자는 자기 이벤트가 든 묶음이 내구적으로 기록된 뒤에만 깨어납니다. 묶음이 실패하면 그 묶음의 모든 호출자가 `AuditUnavailable`을 받습니다. 오류를 받은 이벤트가 로그에 남아 있을 수는 있어도, 성공한 이벤트가 없는 일은 없습니다.
 - `FileEffectJournal`은 동시 쓰기를 체인 레코드 하나로 묶어 `fsync`와 앵커 갱신을 한 번만 합니다(`max_batch` 기본 64). 효과는 여전히 자기 기록이 내구적으로 남은 뒤에만 실행되고, 거부되는 쓰기(이미 기록이 있는 effect id)는 그것만 실패합니다. 묶음 레코드는 새 레코드 형식이라 이전 버전 라이브러리는 그런 저널을 열지 못합니다. 이전 버전과 파일을 공유하거나 되돌릴 가능성이 있으면 `max_batch=1`을 주십시오. 직접 만든 느린 저널도 `blocking = True`를 선언하고 `write_many`를 구현하면 같은 처리를 받습니다.
@@ -708,6 +711,12 @@ motif agent 열은 `ctx`나 `motif.agent.bridge`를 거친 호출에 해당하�
 - 검증하거나 내보내는 값, 근거, 모델 요청과 응답은 JSON이어야 합니다. 키는 문자열이어야 하고 `NaN`이나 날짜 같은 객체는 거부됩니다(`OutputGate`는 `normalize=`를 받습니다).
 - Receipt 하나는 진단을 최대 10개, 필드당 200자까지 담고, 감사 이벤트에는 진단 코드만 남습니다.
 - SECURE posture에서 감사 기록에 실패하면 송출이 `audit_unavailable`로 막힙니다. 실행이 suspended 상태가 되는 것은 종료 이벤트(`run.completed` 또는 `run.failed`)를 기록하지 못했을 때뿐입니다(최대 1024개, `abandon_suspended`로 정리). `write_timeout`을 쓰면, 제한 시간이 지났을 때 아직 큐에서 기다리던 이벤트는 철회되어 기록되지 않습니다. 이미 쓰는 중이던 한 건은 호출자가 오류를 받은 뒤에도 로그에 남을 수 있습니다. observer나 trace link의 실패는 실행을 막지 않습니다. 횟수는 `runtime.audit.observer_failures`, `runtime.audit.trace_link_failures`, `OtelBridge.failures`에서 읽습니다. 경고는 타입만 싣고 1, 2, 4, 8…번째 실패에만 남습니다. outbox 저장소는 `max_pending_bytes`에 닿으면 새 이벤트를 거부해 같은 결과가 됩니다. 감사 저장소가 가용성 경로에 있습니다.
+- 비동기 sink는 기본적으로 쓰기 하나를 최대 30초 기다립니다(`write_timeout`, `None`이면 무제한). JSONL sink도 파일 잠금을 최대 30초 기다립니다. 그래서 감사 저장소가 멈추면 무기한 대기 대신 `audit_unavailable`이 됩니다. 기록하지 못한 `run.completed`, `run.failed` 이벤트도 `audit.unrecorded=true` 속성을 달고 observer에 전달되어 run span이 닫힙니다.
+- outbox는 최소 한 번(at-least-once) 전달합니다. 전송과 offset 기록 사이에 프로세스가 죽으면 같은 이벤트를 다시 보내므로, 받는 쪽에서 `event_id`로 중복을 제거해야 합니다.
+- bridge 문맥 밖(예: `loop.run_in_executor`)의 `observe`는 살아 있는 `OtelBridge` 가운데 가장 엄격한 정책을 따릅니다. 하나라도 `capture_bodies=False`면 본문을 기록하지 않고, 모든 bridge의 `redact`를 적용합니다.
+- `OutputGate`는 `GateResult.value`로 검사한 값의 복사본을 돌려줍니다. 검사 중 값이 바뀌었으면 실제로 release된 JSON 값을 돌려줍니다. 복사할 수 없는 값은 그대로 돌려줍니다.
+- `HumanReviewVerifier`는 승인을 요청한 요청자·테넌트와 같은 run에서만 승인을 받아들입니다(다르면 `human_review_principal_mismatch`).
+- 정책 번들을 쓰면 Receipt에 번들 버전이 실립니다. 번들이 바뀐 뒤에는 이전 번들에서 발급한 Receipt를 믿지 않고 release가 다시 검증합니다.
 - 감사 저장소 인터페이스는 동기입니다. 함께 든 저장소는 호출한 스레드에서 이벤트마다 내구성을 확보합니다. JSONL·outbox 저장소는 `fsync`를 부르고, SQLite 저장소는 `synchronous=FULL`로 씁니다.
 - `VerifiedStream`은 출력 전체(기본 1 MiB)를 버퍼에 담았다가 송출 뒤에 보냅니다. 토큰 단위로 검증하며 내보내는 스트리밍은 없습니다.
 - 커널, 열린 실행, Permit은 한 프로세스 안에 있으므로 실행과 Receipt는 프로세스나 호스트 사이에서 공유되지 않습니다. [워커나 레플리카를 여러 개 두고 배포하기](#워커나-레플리카를-여러-개-두고-배포하기)를 보십시오.

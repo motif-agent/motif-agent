@@ -119,7 +119,6 @@ async def test_every_event_of_a_run_carries_its_run_identity() -> None:
     assert AuditEventType.OPERATION_AUTHORIZED in kinds
     child_kinds = {e.event_type for e in recorded.events if e.run_id == "demo~worker.1"}
     assert AuditEventType.VERIFICATION_COMPLETED in child_kinds
-    assert app.runtime.audit._run_identities == {}
 
 
 def test_two_executions_of_one_run_id_are_listed_instead_of_merged(

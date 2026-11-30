@@ -1,10 +1,11 @@
 import asyncio
 import inspect
 import logging
+import threading
 import uuid
 from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import ExitStack, contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime
@@ -37,12 +38,72 @@ RUN_EVENTS = frozenset(
 RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
 MAX_TRACKED_RUNS = 65536
 PRE_DISPATCH_TRANSITIONS = frozenset({EffectState.INTENT_RECORDED, EffectState.AUTHORIZED})
+MAX_CONTEXT_RUNS = 32
+OBSERVE_SITE = "observe"
+LINK_SITE = "link"
+ACTIVATE_SITE = "activate"
+EXCHANGE_SITE = "record_exchange"
+TRACE_SITES = (LINK_SITE, ACTIVATE_SITE, EXCHANGE_SITE)
 
 
 class AuditWriteFailed(SdkError, AuditUnavailable): ...
 
 
 class AuditAsyncRequired(SdkError): ...
+
+
+class FailureTally:
+    def __init__(self, module: str, logger: str) -> None:
+        self._module = module
+        self._logger = logging.getLogger(logger)
+        self._counts: dict[tuple[str, str], int] = {}
+        self._kinds: dict[tuple[str, str], str] = {}
+        self._lock = threading.Lock()
+
+    def record(self, site: str, subject: str, error: BaseException) -> None:
+        key = (site, subject)
+        kind = type(error).__name__
+        with self._lock:
+            count = self._counts[key] = self._counts.get(key, 0) + 1
+            self._kinds[key] = kind
+        if count & (count - 1) == 0:
+            self._logger.warning(
+                "%s: %s: %s: failed with %s (failure %d; later failures are logged at "
+                "powers of two)",
+                self._module,
+                site,
+                subject,
+                kind,
+                count,
+            )
+
+    def items(self) -> tuple[tuple[tuple[str, str], int], ...]:
+        with self._lock:
+            return tuple(self._counts.items())
+
+    def kind_items(self) -> tuple[tuple[tuple[str, str], str], ...]:
+        with self._lock:
+            return tuple(self._kinds.items())
+
+    def counts(self, *sites: str) -> dict[str, int]:
+        with self._lock:
+            return self._merged(self._counts, sites)
+
+    def kinds(self, *sites: str) -> dict[str, str]:
+        with self._lock:
+            return self._merged(self._kinds, sites)
+
+    def _merged[V](self, held: Mapping[tuple[str, str], V], sites: tuple[str, ...]) -> dict[str, V]:
+        single = len(sites) == 1
+        return {
+            (subject if single else f"{site}: {subject}"): value
+            for (site, subject), value in held.items()
+            if not sites or site in sites
+        }
+
+
+def subject_of(target: object) -> str:
+    return type(target).__qualname__
 
 
 @dataclass
@@ -54,6 +115,12 @@ class OperationAudit:
     node_id: str | None
     principal_id: str | None
     unrecorded: bool = False
+    run_identity: str | None = None
+
+
+_RUN_TRAIL: ContextVar[tuple[tuple[object, str, str], ...]] = ContextVar(
+    "agent_audit_run_trail", default=()
+)
 
 
 _CURRENT_OPERATION: ContextVar[OperationAudit | None] = ContextVar(
@@ -101,15 +168,41 @@ class AuditEmitter:
         self._trace_link = trace_link
         self._write_failures = 0
         self._run_identities: dict[str, str] = {}
+        self._trail_owner = object()
+        self._failures = FailureTally("sdk/audit.py", __name__)
 
     def _identified(
         self, event_type: AuditEventType, run_id: str, attributes: dict[str, str]
     ) -> None:
         if RUN_IDENTITY_ATTRIBUTE in attributes or event_type is AuditEventType.RUN_STARTED:
             return
+        current = _CURRENT_OPERATION.get()
+        if current is not None and current.run_id == run_id and current.run_identity:
+            attributes[RUN_IDENTITY_ATTRIBUTE] = current.run_identity
+            return
         held = self._run_identities.get(run_id)
-        if held is not None:
-            attributes[RUN_IDENTITY_ATTRIBUTE] = held
+        local = self._local_identity(run_id)
+        if local is None:
+            chosen = held
+        elif held is None or held == local:
+            chosen = local
+        else:
+            return
+        if chosen is not None:
+            attributes[RUN_IDENTITY_ATTRIBUTE] = chosen
+
+    def _local_identity(self, run_id: str) -> str | None:
+        owner = self._trail_owner
+        for holder, held_run, identity in _RUN_TRAIL.get():
+            if holder is owner and held_run == run_id:
+                return identity
+        return None
+
+    def _without_local(self, run_id: str) -> tuple[tuple[object, str, str], ...]:
+        owner = self._trail_owner
+        return tuple(
+            entry for entry in _RUN_TRAIL.get() if entry[0] is not owner or entry[1] != run_id
+        )
 
     def _track_run(self, event: AuditEvent) -> None:
         identity = event.attributes.get(RUN_IDENTITY_ATTRIBUTE)
@@ -120,6 +213,8 @@ class AuditEmitter:
         tracked[event.run_id] = identity
         while len(tracked) > MAX_TRACKED_RUNS:
             del tracked[next(iter(tracked))]
+        entry = (self._trail_owner, event.run_id, identity)
+        _RUN_TRAIL.set((*self._without_local(event.run_id), entry)[-MAX_CONTEXT_RUNS:])
 
     def _untrack_run(self, event: AuditEvent) -> None:
         if event.event_type not in RUN_END_EVENTS:
@@ -127,6 +222,24 @@ class AuditEmitter:
         identity = event.attributes.get(RUN_IDENTITY_ATTRIBUTE)
         if self._run_identities.get(event.run_id) == identity:
             self._run_identities.pop(event.run_id, None)
+        if self._local_identity(event.run_id) == identity:
+            _RUN_TRAIL.set(self._without_local(event.run_id))
+
+    @property
+    def observer_failures(self) -> dict[str, int]:
+        return self._failures.counts(OBSERVE_SITE)
+
+    @property
+    def observer_failure_types(self) -> dict[str, str]:
+        return self._failures.kinds(OBSERVE_SITE)
+
+    @property
+    def trace_link_failures(self) -> dict[str, int]:
+        return self._failures.counts(*TRACE_SITES)
+
+    @property
+    def trace_link_failure_types(self) -> dict[str, str]:
+        return self._failures.kinds(*TRACE_SITES)
 
     @property
     def recording(self) -> bool:
@@ -276,10 +389,8 @@ class AuditEmitter:
         for observer in self._observers:
             try:
                 observer.observe(event)
-            except Exception:
-                logging.getLogger(__name__).warning(
-                    "sdk/audit.py: emit: audit observer failed", exc_info=True
-                )
+            except Exception as error:
+                self._failures.record(OBSERVE_SITE, subject_of(observer), error)
 
     @contextmanager
     def operation(self, audit: OperationAudit) -> Iterator[OperationAudit]:
@@ -292,15 +403,35 @@ class AuditEmitter:
     @contextmanager
     def trace_scope(self, run_id: str, unit_id: str) -> Iterator[None]:
         scope = self._trace_link
-        with ExitStack() as active:
-            if isinstance(scope, TraceScope):
-                try:
-                    active.enter_context(scope.activate(run_id, unit_id))
-                except Exception:
-                    logging.getLogger(__name__).warning(
-                        "sdk/audit.py: trace_scope: trace activation failed", exc_info=True
-                    )
+        active: AbstractContextManager[object] | None = None
+        if isinstance(scope, TraceScope):
+            try:
+                entered = scope.activate(run_id, unit_id)
+                entered.__enter__()
+                active = entered
+            except Exception as error:
+                self._failures.record(ACTIVATE_SITE, subject_of(scope), error)
+        if active is None:
             yield
+            return
+        try:
+            yield
+        except BaseException as raised:
+            self._deactivate(active, raised)
+            raise
+        self._deactivate(active, None)
+
+    def _deactivate(
+        self, active: AbstractContextManager[object], raised: BaseException | None
+    ) -> None:
+        try:
+            if raised is None:
+                active.__exit__(None, None, None)
+            else:
+                active.__exit__(type(raised), raised, raised.__traceback__)
+        except Exception as error:
+            if error is not raised:
+                self._failures.record(ACTIVATE_SITE, subject_of(self._trace_link), error)
 
     def traced(self, adapter: Adapter) -> Adapter:
         link = self._trace_link
@@ -334,10 +465,8 @@ class AuditEmitter:
             return
         try:
             link.record_exchange(current.run_id, current.operation_id, request, response, failure)
-        except Exception:
-            logging.getLogger(__name__).warning(
-                "sdk/audit.py: exchange: trace exchange recording failed", exc_info=True
-            )
+        except Exception as error:
+            self._failures.record(EXCHANGE_SITE, subject_of(link), error)
 
     def authorization_guard(self, operation: Operation) -> str | None:
         if self._fail_closed and self._policy_unrecorded and not self._record_policy_change():
@@ -539,10 +668,8 @@ class AuditEmitter:
             if parent_operation_id is not None:
                 return _trace_ids(link.link(run_id, parent_operation_id, run_id))
             return _trace_ids(link.link(run_id, run_id, None))
-        except Exception:
-            logging.getLogger(__name__).warning(
-                "sdk/audit.py: link: trace link failed", exc_info=True
-            )
+        except Exception as error:
+            self._failures.record(LINK_SITE, subject_of(link), error)
             return None
 
 

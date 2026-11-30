@@ -22,6 +22,7 @@ from motif.agent.ext.fileio import (
     lock_exclusive,
     write_fully,
 )
+from motif.agent.sdk.audit import FailureTally
 
 if TYPE_CHECKING:
     from opentelemetry.metrics import MeterProvider
@@ -49,6 +50,19 @@ TRUNCATION_MARK = "…"
 HEX_PREFIX = "0x"
 CALL_FAILURE_ATTRIBUTE = "agent.call.failure"
 SPAN_CONTEXT_IDS = ("trace_id", "span_id")
+MODULE = "ext/otel.py"
+BRIDGE_SUBJECT = "OtelBridge"
+LINK_SITE = "link"
+COUNTER_SITE = "observe.counter"
+SPAN_SITE = "observe.span"
+DECORATOR_SITE = "observe"
+FAILURES_ATTRIBUTE = "observe_failures"
+
+
+def observe_failures(function: Callable[..., Any]) -> dict[str, int]:
+    counts = getattr(function, FAILURES_ATTRIBUTE, None)
+    return counts() if callable(counts) else {}
+
 
 RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
 RUN_EVENTS = RUN_END_EVENTS | {AuditEventType.RUN_STARTED}
@@ -261,6 +275,15 @@ class OtelBridge:
         self._active = _ActiveBridge(self._tracer, capture_bodies)
         self._max_open_runs = max_open_runs
         self._lock = threading.Lock()
+        self._failures = FailureTally(MODULE, __name__)
+
+    @property
+    def failures(self) -> dict[str, int]:
+        return {site: count for (site, _), count in self._failures.items()}
+
+    @property
+    def failure_types(self) -> dict[str, str]:
+        return {site: kind for (site, _), kind in self._failures.kind_items()}
 
     def open_span_count(self) -> int:
         with self._lock:
@@ -284,10 +307,8 @@ class OtelBridge:
             if not context.is_valid:
                 return None
             return format_trace_id(context.trace_id), format_span_id(context.span_id)
-        except Exception:
-            logging.getLogger(__name__).warning(
-                "ext/otel.py: link: trace link failed", exc_info=True
-            )
+        except Exception as error:
+            self._failures.record(LINK_SITE, BRIDGE_SUBJECT, error)
             return None
 
     def activate(self, run_id: str, operation_id: str) -> AbstractContextManager[object]:
@@ -344,19 +365,15 @@ class OtelBridge:
     def observe(self, event: AuditEvent) -> None:
         try:
             self._events.add(1, metric_attributes(event))
-        except Exception:
-            logging.getLogger(__name__).warning(
-                "ext/otel.py: observe: event counter failed", exc_info=True
-            )
+        except Exception as error:
+            self._failures.record(COUNTER_SITE, BRIDGE_SUBJECT, error)
         try:
             with self._lock:
                 elapsed = self._record_span(event)
             if elapsed is not None:
                 self._durations.record(elapsed, {"event_type": str(event.event_type)})
-        except Exception:
-            logging.getLogger(__name__).warning(
-                "ext/otel.py: observe: span recording failed", exc_info=True
-            )
+        except Exception as error:
+            self._failures.record(SPAN_SITE, BRIDGE_SUBJECT, error)
 
     def _record_span(self, event: AuditEvent) -> float | None:
         unit_id = event.run_id if event.event_type in RUN_EVENTS else event.operation_id
@@ -536,14 +553,13 @@ def observe[**P, R](
     def decorate(function: Callable[P, R]) -> Callable[P, R]:
         signature = inspect.signature(function)
         observed_name = name or function.__name__
+        failures = FailureTally(MODULE, __name__)
 
         def record(span: "Span", key: str, value: Callable[[], object]) -> None:
             try:
                 span.set_attribute(key, _value_text(value(), redact, max_chars))
-            except Exception:
-                logging.getLogger(__name__).warning(
-                    "ext/otel.py: observe: %s could not be recorded", key, exc_info=True
-                )
+            except Exception as error:
+                failures.record(f"{DECORATOR_SITE}: {observed_name}", key, error)
 
         def arguments(args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
             bound = signature.bind(*args, **kwargs)
@@ -588,6 +604,7 @@ def observe[**P, R](
                     finish(result)
                     return result
 
+            setattr(run_async, FAILURES_ATTRIBUTE, failures.counts)
             return cast(Callable[P, R], run_async)
 
         @functools.wraps(function)
@@ -597,6 +614,7 @@ def observe[**P, R](
                 finish(result)
                 return result
 
+        setattr(run, FAILURES_ATTRIBUTE, failures.counts)
         return run
 
     return decorate

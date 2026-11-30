@@ -316,6 +316,9 @@ class McpConnection:
             raise ConnectionError(
                 f"{MODULE}: connect: no session within {self._connect_timeout}s"
             ) from None
+        except BaseException:
+            await self._stop()
+            raise
         return self
 
     async def __aexit__(

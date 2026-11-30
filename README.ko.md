@@ -526,6 +526,7 @@ SECURE 런타임은 다음이 없으면 시작을 거부합니다.
 - Receipt를 쓰면 비대칭 `receipt_signer`와 `receipt_verifier`(Ed25519는 `motif-agent[asymmetric]` 설치). 대칭 키는 `allow_symmetric_receipts=True`가 필요합니다.
 - 도구 경로가 등록되면 내구성 있는 효과 저널
 - 영속 상태를 쓰면 `state_mode` bootstrap 또는 restore
+- 호출자의 principal. SECURE run은 기본 principal을 거부하므로 `app.arun`, `runtime.run`, `ExecutionRequest`, `OutputGate.check`에 `principal=PrincipalContext(...)`를 넘깁니다. `motif.agent.ext.fastapi.install`은 요청마다 principal을 만드는 함수(`principal=`) 없이 SECURE 런타임을 받으면 거부합니다. 개발 posture는 기본 principal을 그대로 씁니다.
 
 기능별로 무엇을 공급해야 하는지는 [개발자 문서](https://motif-agent.github.io/motif-doc)에 있습니다.
 
@@ -589,6 +590,7 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 
 - `calls_agents`가 없으면 어떤 에이전트든 부를 수 있습니다. 있으면 목록에 없는 에이전트 호출은 `agent_not_declared`로 거부됩니다. 순환과 깊이 제한은 어느 쪽이든 검사합니다.
 - `ctx.delegate`는 대상이 `delegates_to`에 없으면 `delegation_not_declared`로 거부됩니다. 위임은 같은 principal로 자식 run을 엽니다. 자식 run id는 `<부모>~<이름>.<N>`이고, 부모는 이를 `agent.delegate` 단위(감사 로그의 `unit=delegate`)로 기록하며, 자식의 `run.started`에는 `parent_run`이 실립니다. 직접 넘기는 run id에는 `~`를 쓸 수 없습니다.
+- 위임된 에이전트는 직접 호출한 에이전트처럼 그 위 에이전트와 블록의 `calls` 범위 안에서만 호출합니다. 자식은 부모 run의 정보 흐름 라벨을 이어받아 시작하고, 자식이 읽은 라벨은 돌아올 때 부모 라벨에 더해집니다. 그래서 위임을 거쳐 데이터를 목적지로 보낼 수 없습니다.
 - 에이전트 안에서 `app.arun(...)`이나 `app.run(...)`을 부르지 마십시오. 그렇게 시작한 run은 부모와 연결되지 않고, 기본 principal로 돌며, 순환·깊이·`calls_agents` 검사를 건너뛰므로 `SdkError`로 거부됩니다: `app.py: arun: run '<id>' is already in progress in this flow ...; call the agent directly with ctx, or use ctx.delegate`. `runtime.run(...)`으로 연 run 안에서도 같습니다(예: `motif_context`를 쓰는 FastAPI 요청). run 밖에서 `asyncio.gather(app.arun(a), app.arun(b))`처럼 서로 다른 task로 도는 독립 run은 허용됩니다.
 - run은 자신이 연 provider HTTP 클라이언트(`app.http(name).client(ctx)`)를 끝날 때 닫습니다. `app.arun`, `runtime.run`, `motif_context` 중 무엇으로 시작했든, 실패했든 아니든 같습니다.
 
@@ -609,7 +611,7 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 - `key_scope="call"`은 호출마다 저널과 감사 로그에서 조회할 수 있는 id를 줍니다. 중복은 막지 않습니다. 재시도는 새 효과입니다.
 - `key="query"`로 선언한 도구는 run 하나에서 query마다 한 번만 실행됩니다. 같은 run에서 같은 key로 다시 부르면 `EffectIdConflict`가 납니다. 반복해도 되는, 부작용 없는 조회라면 key 대신 `key_scope="call"`로 선언하십시오. run 범위(`r:`) id의 충돌 메시지는 이 안내를 담습니다. `"global"` key의 메시지에는 없습니다. 부작용이 있는 도구에는 틀린 안내이기 때문입니다.
 - 직접 넘기는 `effect_id=`는 예약 접두어(`g:`, `r:`, `c:`)로 시작할 수 없습니다.
-- 효과가 결과 불명(`ToolOutcomeUnconfirmed`)으로 끝났다면 도구가 실행됐을 수 있습니다. 다른 key로 재시도하지 마십시오. 한 번 더 실행됩니다. 먼저 결과를 확정하고(복구, 또는 도구가 쓴 시스템에서 확인) 같은 key로 재시도합니다.
+- 효과가 결과 불명(`ToolOutcomeUnconfirmed`)으로 끝났다면 도구가 실행됐을 수 있습니다. 다른 key로 재시도하지 마십시오. 한 번 더 실행됩니다. 먼저 결과를 확정하고(복구, 또는 도구가 쓴 시스템에서 확인) 같은 key로 재시도합니다. 도구를 디스패치한 뒤 저널이 결과를 기록하지 못한 효과도 같은 방식으로 보고됩니다. 그 기록은 `dispatched`로 남고, 복구가 `unknown`으로 바꿉니다.
 - `App`의 SECURE posture는 `key=...`, `key_scope="explicit"`, `key_scope="call"` 중 어느 것도 없는 도구를 거부합니다.
 - effect id 충돌(`EffectIdConflict`)은 FastAPI 확장에서 `409`이고, 기존 효과의 상태를 알 수 있으면 `"state"`에 담습니다.
 
@@ -638,13 +640,19 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 - `RunIdActive`, 열린 run 상한(`max_open_runs`), 미결 Permit 상한은 프로세스 단위입니다. 두 워커가 같은 run id를 동시에 실행할 수 있으므로, 두 번 일어나면 안 되는 일에는 공유 저널과 `"global"` key를 쓰십시오.
 - 승인 원장과 suspended run은 프로세스 메모리에 있습니다. 뒤따르는 요청(승인, 재개, `abandon_suspended`)이 그것을 가진 프로세스로 가도록 고정 라우팅 등을 쓰십시오.
 - `PostgresEffectJournal(owner_id=...)`는 레플리카마다 고유해야 합니다. 기본값은 프로세스마다 자동으로 생성됩니다. 직접 지정한다면 레플리카끼리 같은 값을 쓰지 마십시오.
-- `gunicorn --preload` 같은 fork 기반 서버에서는 런타임이 fork 전에 만들어집니다. 비동기 감사 sink, Postgres 저널, run sequence 도메인은 각 자식에서 스레드 상태를 초기화합니다. fork 전에 만든 메모리 저널과 `FileEffectJournal`은 자식에서 쓰기를 거부합니다. 워커마다 런타임을 만들거나 공유 저널을 쓰십시오.
-- `PostgresEffectJournal.unfinished()`는 임대가 끝난 효과만 돌려줍니다(기본 30초). 그래서 재시작한 프로세스는 직전 프로세스의 효과를 바로 복구할 수 없습니다. 임대 시간이 지난 뒤 `recover_interrupted()`를 다시 부르거나 주기적으로 부르십시오.
+- `gunicorn --preload` 같은 fork 기반 서버에서는 런타임이 fork 전에 만들어집니다. 비동기 감사 sink, SQLite 감사 sink, Postgres 저널, run sequence 영역은 자식마다 상태를 새로 만듭니다. fork 전에 만든 in-memory 저널이나 `FileEffectJournal`로는 자식이 run을 시작하지 못합니다(모델·도구 호출 전에 `JournalUnavailable`). 워커마다 런타임을 만들거나 공유 저널을 쓰십시오.
+- `PostgresEffectJournal.unfinished()`는 임대가 끝난 효과만 돌려줍니다(기본 30초). 그래서 재시작한 프로세스는 직전 프로세스의 효과를 바로 복구할 수 없습니다. 임대 시간이 지난 뒤 `recover_interrupted()`를 다시 부르거나 주기적으로 부르십시오. 실행 중으로 표시된 run이 없어도 끝나지 않은 효과를 복구하고, 이 프로세스에서 아직 실행 중인 run은 중단됨으로 표시하지 않습니다. 여러 레플리카가 동시에 복구해도 됩니다. 다른 레플리카가 먼저 닫은 효과는 건너뜁니다.
+- `PostgresEffectJournal`은 효과를 디스패치할 때 디스패치 기한을 기록합니다(`max_dispatch_seconds`, 기본값은 `lease_seconds`). 호출은 그 안에 끝나야 하고, 넘으면 `unknown`이 됩니다. 어댑터를 부르기 전에 기한이 지났으면 보내지 않습니다(`failed`). 다른 레플리카는 임대와 기한이 모두 지난 뒤에만 디스패치된 효과를 복구하고, `IDEMPOTENT_KEY` 재시도는 기한까지 기다리며(`RetryNotSafe`), `STATUS_LOOKUP`이 아무것도 찾지 못한 결과는 기한 뒤에만 `failed`로 확정됩니다. 기한을 넘겨 상대편에 도착하는 늦은 요청은 여기서 막을 수 없습니다. `IDEMPOTENT_KEY` 경로의 어댑터는 `operation.effect_id`를 외부 API의 멱등 키로 보내고, 멱등 키가 없는 API의 도구는 결과 불명을 사람 검토로 넘기는 `RecoveryMode.NONE`을 쓰십시오.
+- 업그레이드 뒤 `create_schema(dsn)`를 한 번 실행하십시오. `dispatch_deadline` 컬럼을 추가합니다(`ADD COLUMN IF NOT EXISTS`). 실행 전에는 저널이 해결 방법을 담은 `JournalUnavailable`로 fail-closed합니다. 이전에 쓴 행은 임대 규칙을 따르며, 모든 레플리카가 새 버전으로 바뀐 뒤에 보장이 생깁니다.
+- `await runtime.aclose()`는 런타임이 받은 감사 sink와 효과 저널을 닫고 이후 run을 거부합니다. `await app.aclose()`는 provider의 연결 풀도 닫습니다. FastAPI 확장은 서버가 종료될 때 이를 부릅니다.
+- `PostgresEffectJournal`은 연결의 `lock_timeout`과 `statement_timeout`을 임대 갱신 주기(기본값은 `lease_seconds`의 3분의 1)로 설정합니다. 다른 세션에 막힌 문장은 쓰기와 임대 갱신을 붙잡지 않고 `JournalUnavailable`로 실패합니다. 커밋에 실패한 전이는 더 이상 갱신하지 않으므로, 임대가 끝나면 다른 레플리카가 그 효과를 복구할 수 있습니다.
 - 비동기 감사 sink 가운데 `AsyncJsonlAuditSink`와 `AsyncSqliteAuditSink`는 동시 부하에서 그 순간 대기 중인 이벤트를 한 번의 쓰기와 한 번의 `fsync`로 묶습니다(`max_batch` 기본 256). `AsyncOutboxAuditSink`는 이벤트를 하나씩 씁니다. 각 호출자는 자기 이벤트가 든 묶음이 내구적으로 기록된 뒤에만 깨어납니다. 묶음이 실패하면 그 묶음의 모든 호출자가 `AuditUnavailable`을 받습니다. 오류를 받은 이벤트가 로그에 남아 있을 수는 있어도, 성공한 이벤트가 없는 일은 없습니다.
 - `FileEffectJournal`은 동시 쓰기를 체인 레코드 하나로 묶어 `fsync`와 앵커 갱신을 한 번만 합니다(`max_batch` 기본 64). 효과는 여전히 자기 기록이 내구적으로 남은 뒤에만 실행되고, 거부되는 쓰기(이미 기록이 있는 effect id)는 그것만 실패합니다. 묶음 레코드는 새 레코드 형식이라 이전 버전 라이브러리는 그런 저널을 열지 못합니다. 이전 버전과 파일을 공유하거나 되돌릴 가능성이 있으면 `max_batch=1`을 주십시오. 직접 만든 느린 저널도 `blocking = True`를 선언하고 `write_many`를 구현하면 같은 처리를 받습니다.
 - 메모리 저널은 run이 끝나면 그 run의 호출별 기록(`c:`)을 지웁니다. `g:`와 `r:` 기록은 반복을 막기 위한 것이라 프로세스가 살아 있는 동안 남습니다. 오래 실행하는 서비스는 영속 저널을 쓰십시오.
 - `InMemoryJournal(max_settled=N)`은 그 증가에 상한을 둡니다. 종결된(`confirmed`, `failed`, `abandoned`) 기록이 `N`개를 넘으면 가장 오래 전에 종결된 것부터 버립니다. 진행 중이거나 `unknown`, `human_review`인 기록은 버리지 않습니다. 버려진 effect id는 다시 시작할 수 있으므로 그 id의 중복 방지는 거기서 끝납니다. `N`을 보호가 유지되어야 하는 효과 수보다 크게 잡거나 영속 저널을 쓰십시오. 기본값(`None`)은 모두 보관하며, 이 상한은 `FileEffectJournal`에는 적용되지 않습니다. `App.development(journal=InMemoryJournal(max_settled=N))`로 넘깁니다.
 - `App.development()`는 실제 시계를 쓰므로 Permit(30초)과 Receipt(5분)이 운영에서처럼 만료됩니다. 시험에서 시간을 다루려면 `runtime_options={"clock": ...}`를 넘깁니다.
+- `MOTIF_ENV=production`이면 DEVELOPMENT posture의 런타임은 만들 때 모두 거부됩니다(`SecurityConfigurationError`, `App.development()`는 `PostureRefused`). `App.development()`, `Runtime.development()`, `Runtime.local(security=SecurityConfig.development())`, `runtime=` 없는 `OutputGate`가 해당합니다. 운영에서는 SECURE 런타임을 만들어 `OutputGate(runtime=...)`로 넘깁니다. 판단 근거는 이 변수뿐이라, 변수를 설정하지 않은 운영 배포는 감지하지 못합니다. 배포 설정에서 직접 지정하십시오.
+- 일시중지된 run의 run id는 backend로 재개하거나 `runtime.abandon_suspended(run_id)`로 풀 때까지 `RunIdActive`(FastAPI 확장에서 `409`)로 거부됩니다.
 
 <br>
 
@@ -704,6 +712,12 @@ motif agent 열은 `ctx`나 `motif.agent.bridge`를 거친 호출에 해당하�
 - 검증하거나 내보내는 값, 근거, 모델 요청과 응답은 JSON이어야 합니다. 키는 문자열이어야 하고 `NaN`이나 날짜 같은 객체는 거부됩니다(`OutputGate`는 `normalize=`를 받습니다).
 - Receipt 하나는 진단을 최대 10개, 필드당 200자까지 담고, 감사 이벤트에는 진단 코드만 남습니다.
 - SECURE posture에서 감사 기록에 실패하면 송출이 `audit_unavailable`로 막힙니다. 실행이 suspended 상태가 되는 것은 종료 이벤트(`run.completed` 또는 `run.failed`)를 기록하지 못했을 때뿐입니다(최대 1024개, `abandon_suspended`로 정리). `write_timeout`을 쓰면, 제한 시간이 지났을 때 아직 큐에서 기다리던 이벤트는 철회되어 기록되지 않습니다. 이미 쓰는 중이던 한 건은 호출자가 오류를 받은 뒤에도 로그에 남을 수 있습니다. observer나 trace link의 실패는 실행을 막지 않습니다. 횟수는 `runtime.audit.observer_failures`, `runtime.audit.trace_link_failures`, `OtelBridge.failures`에서 읽습니다. 경고는 타입만 싣고 1, 2, 4, 8…번째 실패에만 남습니다. outbox 저장소는 `max_pending_bytes`에 닿으면 새 이벤트를 거부해 같은 결과가 됩니다. 감사 저장소가 가용성 경로에 있습니다.
+- 비동기 sink는 기본적으로 쓰기 하나를 최대 30초 기다립니다(`write_timeout`, `None`이면 무제한). JSONL sink도 파일 잠금을 최대 30초 기다립니다. 그래서 감사 저장소가 멈추면 무기한 대기 대신 `audit_unavailable`이 됩니다. 기록하지 못한 `run.completed`, `run.failed` 이벤트도 `audit.unrecorded=true` 속성을 달고 observer에 전달되어 run span이 닫힙니다.
+- outbox는 최소 한 번(at-least-once) 전달합니다. 전송과 offset 기록 사이에 프로세스가 죽으면 같은 이벤트를 다시 보내므로, 받는 쪽에서 `event_id`로 중복을 제거해야 합니다.
+- bridge 문맥 밖(예: `loop.run_in_executor`)의 `observe`는 살아 있는 `OtelBridge` 가운데 가장 엄격한 정책을 따릅니다. 하나라도 `capture_bodies=False`면 본문을 기록하지 않고, 모든 bridge의 `redact`를 적용합니다.
+- `OutputGate`는 `GateResult.value`로 검사한 값의 복사본을 돌려줍니다. 검사 중 값이 바뀌었으면 실제로 release된 JSON 값을 돌려줍니다. 복사할 수 없는 값은 그대로 돌려줍니다.
+- `HumanReviewVerifier`는 승인을 요청한 요청자·테넌트와 같은 run에서만 승인을 받아들입니다(다르면 `human_review_principal_mismatch`).
+- 정책 번들을 쓰면 Receipt에 번들 버전이 실립니다. 번들이 바뀐 뒤에는 이전 번들에서 발급한 Receipt를 믿지 않고 release가 다시 검증합니다.
 - 감사 저장소 인터페이스는 동기입니다. 함께 든 저장소는 호출한 스레드에서 이벤트마다 내구성을 확보합니다. JSONL·outbox 저장소는 `fsync`를 부르고, SQLite 저장소는 `synchronous=FULL`로 씁니다.
 - `VerifiedStream`은 출력 전체(기본 1 MiB)를 버퍼에 담았다가 송출 뒤에 보냅니다. 토큰 단위로 검증하며 내보내는 스트리밍은 없습니다.
 - 커널, 열린 실행, Permit은 한 프로세스 안에 있으므로 실행과 Receipt는 프로세스나 호스트 사이에서 공유되지 않습니다. [워커나 레플리카를 여러 개 두고 배포하기](#워커나-레플리카를-여러-개-두고-배포하기)를 보십시오.
@@ -835,7 +849,8 @@ motif-agent check --app module:function [--posture secure|development] [--forbid
 <br>
 
 - `tests/`는 SDK·core 강화 시험, 표준 블록, bridge, 확장, devtools, 패키지 구성, README 퀵스타트를 다룹니다.
-- `.github/workflows/ci.yml`은 모든 풀 리퀘스트와 `main` 푸시에서 Python 3.12, 3.13, 3.14로 `uv sync --frozen` 뒤 `make quality`와 `make dist-check`를 실행합니다. 세 번째 작업은 `EXAMPLES_READ_TOKEN` 비밀 값이 있을 때 examples 저장소의 통합 시험을 실행하고, 없으면 건너뜁니다.
+- `.github/workflows/ci.yml`은 모든 풀 리퀘스트와 `main` 푸시에서 Python 3.12, 3.13, 3.14로 `uv sync --frozen` 뒤 `make quality`와 `make dist-check`를 실행합니다. 세 번째 작업은 `EXAMPLES_READ_TOKEN` 비밀 값이 있을 때 examples 저장소의 통합 시험을 실행하고, 없으면 건너뜁니다. 네 번째 작업은 `postgres:16` 서비스 컨테이너를 상대로 `tests/test_ext_effects_postgres_live.py`를 실행합니다.
+- `tests/test_ext_effects_postgres_live.py`는 실제 데이터베이스로 `PostgresEffectJournal`을 검사합니다. 연결을 바꿔도 남는 기록, 임대 소유, 임대가 끝난 뒤의 복구, 동시에 복구하는 레플리카, 끊긴 연결, 다른 세션이 잠근 행을 다룹니다. `MOTIF_TEST_POSTGRES_DSN`이 스키마를 만들 수 있는 데이터베이스를 가리킬 때만 실행됩니다. 예: `MOTIF_TEST_POSTGRES_DSN=postgresql://postgres@localhost/postgres uv run pytest tests/test_ext_effects_postgres_live.py`. 시험마다 자기 스키마를 만들고 끝나면 지웁니다.
 - `.github/workflows/publish.yml`은 `v*` 태그에서 실행됩니다. 태그가 `pyproject.toml`의 버전과 같은지 확인하고, `make release-check`(`make quality`와 `make dist-check`)를 실행하고, `dist/`에 그 버전만 있는지 확인한 뒤 Trusted Publishing으로 TestPyPI와 PyPI에 올립니다.
 - sdist에는 `src/motif`, `tests`, `scripts`, `README.md`, `README.ko.md`, `LICENSE`, `pyproject.toml`이 들어가고, wheel에는 `motif/agent`가 들어갑니다.
 

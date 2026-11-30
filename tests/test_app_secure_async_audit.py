@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from app_support import MODEL_PERMISSION, secure_kwargs
+from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, secure_kwargs
 from motif.agent import App
 from motif.agent.core.audit import AuditEvent
 from motif.agent.core.permission_value import Permission
@@ -97,7 +97,7 @@ class Harness:
         self.chat = chat
 
     async def run(self, message: str) -> ReleaseResult:
-        result = await self.app.arun(self.chat, message=message)
+        result = await self.app.arun(self.chat, principal=TEST_PRINCIPAL, message=message)
         assert isinstance(result, ReleaseResult)
         return result
 
@@ -181,6 +181,24 @@ async def test_an_unrecorded_run_end_suspends_the_run(tmp_path: Path) -> None:
     with pytest.raises(AuditWriteFailed, match="run.completed"):
         await harness.run("hi")
     assert len(harness.app.runtime.suspended_runs()) == 1
+    await sink.aclose()
+
+
+async def test_reusing_a_suspended_run_id_is_refused_as_an_active_id(tmp_path: Path) -> None:
+    from motif.agent.sdk import RunIdActive
+
+    harness, log, sink = faulty(tmp_path)
+    log.before = failing_on("run.completed")
+    with pytest.raises(AuditWriteFailed):
+        await harness.app.arun(
+            harness.chat, run_id="order-7", principal=TEST_PRINCIPAL, message="hi"
+        )
+    log.before = lambda event: None
+    with pytest.raises(RunIdActive, match="abandon_suspended"):
+        await harness.app.arun(
+            harness.chat, run_id="order-7", principal=TEST_PRINCIPAL, message="hi"
+        )
+    assert harness.app.runtime.abandon_suspended("order-7")
     await sink.aclose()
 
 

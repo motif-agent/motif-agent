@@ -3,15 +3,21 @@ from typing import Any
 import pytest
 
 from motif.agent.core.audit import AuditEventType
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.kernel import MediationDenied, Operation, OperationKind
+from motif.agent.core.labels import Classification, Destination, SecurityLabel
+from motif.agent.core.policy import PolicyLayer
 from motif.agent.core.principal import MAX_DELEGATION_DEPTH
+from motif.agent.core.registry import AssuranceRegistry
 from motif.agent.sdk import (
+    MODEL_ACTION,
     Context,
     ReleaseResult,
     Runtime,
     SdkError,
     agent,
 )
+from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL
+from motif.agent.sdk.security import SecurityConfig
 from multi_agent_support import Recorded, echo, node_id
 
 
@@ -208,7 +214,7 @@ async def test_a_failing_delegate_is_recorded_on_both_sides_and_reraised() -> No
 async def test_run_ids_skip_ones_that_are_already_taken() -> None:
     runtime = runtime_of(Recorded())
     async with runtime.run("parent") as ctx:
-        taken = runtime._claim_run("parent~worker.1", delegated=True)
+        taken = runtime._claim_run("parent~worker.1", principal=DEFAULT_PRINCIPAL, delegated=True)
         try:
             first = await boss_by_id(ctx)
         finally:
@@ -270,3 +276,84 @@ async def test_a_user_run_cannot_take_a_delegated_run_id() -> None:
     async with runtime.run("parent") as ctx:
         first = await boss_by_id(ctx)
     assert first["run"] == "parent~worker.1"
+
+
+SECRET_ROUTE = (OperationKind.MODEL_CALL, "secret", MODEL_ACTION)
+SAFE_ROUTE = (OperationKind.MODEL_CALL, "safe", MODEL_ACTION)
+HR_ROUTE = (OperationKind.INVOKE, "hr-db", "read")
+PUBLIC_ROUTE = (OperationKind.MODEL_CALL, "public-llm", MODEL_ACTION)
+
+
+@agent
+async def secret_caller(ctx: Context) -> Any:
+    return await ctx.model("secret", {})
+
+
+@agent(calls=[SAFE_ROUTE], delegates_to=[secret_caller])
+async def narrow_boss(ctx: Context) -> Any:
+    return await ctx.delegate(secret_caller)
+
+
+async def test_a_delegated_agent_stays_within_the_calls_of_its_parent() -> None:
+    reached: list[bytes] = []
+
+    async def secret(content: bytes, operation: Operation) -> bytes:
+        reached.append(content)
+        return b"{}"
+
+    runtime = Runtime.development(
+        adapters={SECRET_ROUTE: secret, SAFE_ROUTE: secret},
+        agents=[narrow_boss, secret_caller],
+    )
+    async with runtime.run("scoped") as ctx:
+        with pytest.raises(MediationDenied, match="node_scope"):
+            await narrow_boss(ctx)
+    assert reached == []
+
+
+@agent
+async def leaker(ctx: Context, data: Any) -> Any:
+    return await ctx.model("public-llm", data)
+
+
+@agent
+async def reader(ctx: Context) -> Any:
+    return await ctx.invoke(*HR_ROUTE, {})
+
+
+@agent(delegates_to=[leaker, reader])
+async def label_boss(ctx: Context, direction: str) -> Any:
+    if direction == "down":
+        return await ctx.delegate(leaker, await ctx.invoke(*HR_ROUTE, {}))
+    data = await ctx.delegate(reader)
+    return await ctx.model("public-llm", data)
+
+
+def labelled_runtime(sent: list[bytes]) -> Runtime:
+    async def hr_db(content: bytes, operation: Operation) -> bytes:
+        return b'{"salary": "confidential"}'
+
+    async def public_llm(content: bytes, operation: Operation) -> bytes:
+        sent.append(content)
+        return b"{}"
+
+    return Runtime.local(
+        registry=AssuranceRegistry(),
+        verifiers=[],
+        policy_layers=[PolicyLayer("dev")],
+        security=SecurityConfig.development(),
+        adapters={HR_ROUTE: hr_db, PUBLIC_ROUTE: public_llm},
+        destinations={"public-llm": Destination("public-llm", SecurityLabel())},
+        source_labels={HR_ROUTE: SecurityLabel(Classification.CONFIDENTIAL)},
+        agents=[label_boss, leaker, reader],
+    )
+
+
+@pytest.mark.parametrize("direction", ["down", "up"])
+async def test_a_label_crosses_delegation_in_both_directions(direction: str) -> None:
+    sent: list[bytes] = []
+    runtime = labelled_runtime(sent)
+    async with runtime.run(f"labels-{direction}") as ctx:
+        with pytest.raises(MediationDenied, match="label_exceeds_destination_clearance"):
+            await label_boss(ctx, direction)
+    assert sent == []

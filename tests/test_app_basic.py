@@ -424,7 +424,7 @@ def test_runtime_options_reach_runtime_local_and_reserved_ones_are_refused() -> 
         ({"nonsense": 1}, "are not Runtime.local options"),
     ):
         with pytest.raises(SdkError, match=message):
-            _ = development(runtime_options=options).runtime
+            development(runtime_options=options)
 
 
 def test_extra_adapters_and_registry_come_through_runtime_options() -> None:
@@ -454,6 +454,49 @@ def test_production_environment_refuses_development(monkeypatch: pytest.MonkeyPa
     App.development(audit=None, banner=False)
     monkeypatch.delenv("MOTIF_ENV")
     assert "MOTIF_ENV" not in os.environ
+
+
+def test_production_environment_refuses_the_development_runtime_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from motif.agent.sdk import Runtime, SecurityConfigurationError, SecurityPosture
+
+    monkeypatch.setenv("MOTIF_ENV", "production")
+    with pytest.raises(SecurityConfigurationError, match="MOTIF_ENV=production"):
+        Runtime.development()
+    monkeypatch.setenv("MOTIF_ENV", "staging")
+    assert Runtime.development().posture is SecurityPosture.DEVELOPMENT
+
+
+def test_production_environment_refuses_every_development_posture_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from motif.agent.sdk import (
+        AssuranceRegistry,
+        GateMode,
+        OutputGate,
+        Runtime,
+        SecurityConfig,
+        SecurityConfigurationError,
+        Verdict,
+        verifier,
+    )
+
+    @verifier("demo.ok")
+    def ok(subject: Any, evidence: Any) -> Verdict:
+        return Verdict.PASS
+
+    monkeypatch.setenv("MOTIF_ENV", "production")
+    builds = (
+        lambda: Runtime.local(
+            registry=AssuranceRegistry(), verifiers=[], security=SecurityConfig.development()
+        ),
+        lambda: OutputGate(verifiers=[ok]),
+        lambda: OutputGate(verifiers=[ok], mode=GateMode.REPORT),
+    )
+    for build in builds:
+        with pytest.raises(SecurityConfigurationError, match="OutputGate\\(runtime=...\\)"):
+            build()
 
 
 def test_the_requires_of_an_agent_build_the_release_policy() -> None:

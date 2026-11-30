@@ -275,3 +275,104 @@ def test_sqlite_sink_reports_corrupt_rows_and_query_failures(tmp_path: Path) -> 
             other.close()
         with pytest.raises(AuditUnavailable, match="events_for_run: .*no such table"):
             sink.events_for_run("run")
+
+
+@pytest.mark.parametrize(
+    "field", [{"run_id": "run\ud800"}, {"target": "\udfff"}, {"attributes": {"k": "\ud800"}}]
+)
+def test_an_event_that_cannot_be_encoded_is_refused_when_it_is_made(
+    field: dict[str, object],
+) -> None:
+    fields: dict[str, object] = {
+        "event_id": "e",
+        "timestamp": datetime(2026, 1, 1, tzinfo=UTC),
+        "event_type": AuditEventType.RUN_STARTED,
+        "run_id": "run",
+        **field,
+    }
+    with pytest.raises(AuditRecordInvalid, match="UTF-8"):
+        AuditEvent(**fields)  # type: ignore[arg-type]
+
+
+def test_a_write_that_fails_halfway_leaves_no_part_of_the_event(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import errno
+
+    from motif.agent.ext import audit_jsonl
+
+    path = tmp_path / "audit.jsonl"
+    sink = JsonlAuditSink(path)
+    sink.append(event(0))
+
+    def half_then_full(descriptor: int, data: bytes) -> None:
+        os.write(descriptor, data[: len(data) // 2])
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(audit_jsonl, "write_fully", half_then_full)
+    with pytest.raises(AuditUnavailable):
+        sink.append(event(1))
+    monkeypatch.undo()
+    read = read_audit_log(path)
+    assert [e.event_id for e in read.events] == ["e0"]
+    assert not read.torn_tail
+
+
+def test_a_lock_held_elsewhere_fails_the_write_after_the_bound(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import fcntl
+
+    from motif.agent.ext import audit_jsonl
+
+    monkeypatch.setattr(audit_jsonl, "LOCK_WAIT_SECONDS", 0.1)
+    path = tmp_path / "audit.jsonl"
+    sink = JsonlAuditSink(path)
+    sink.append(event(0))
+    holder = os.open(path, os.O_WRONLY)
+    try:
+        fcntl.flock(holder, fcntl.LOCK_EX)
+        with pytest.raises(AuditUnavailable, match="held the lock"):
+            sink.append(event(1))
+    finally:
+        os.close(holder)
+    sink.append(event(2))
+    assert [e.event_id for e in read_audit_log(path).events] == ["e0", "e2"]
+
+
+def test_asynchronous_sinks_bound_each_write_by_default(tmp_path: Path) -> None:
+    from motif.agent.ext.audit_async import (
+        DEFAULT_WRITE_TIMEOUT_SECONDS,
+        AsyncJsonlAuditSink,
+        ThreadedAuditSink,
+    )
+
+    sink = AsyncJsonlAuditSink(tmp_path / "audit.jsonl")
+    try:
+        assert sink._write_timeout == DEFAULT_WRITE_TIMEOUT_SECONDS == 30.0
+    finally:
+        sink.close()
+    unbounded = ThreadedAuditSink(JsonlAuditSink(tmp_path / "other.jsonl"), write_timeout=None)
+    try:
+        assert unbounded._write_timeout is None
+    finally:
+        unbounded.close()
+
+
+def test_a_forked_child_writes_through_its_own_sqlite_connection(tmp_path: Path) -> None:
+    from forking_support import in_forked_child
+
+    path = tmp_path / "audit.db"
+    sink = SqliteAuditSink(path)
+    sink.append(event(0))
+    parent_connection = sink._connection
+
+    def child() -> str:
+        sink.append(event(1, run_id="child"))
+        return f"{sink._connection is not parent_connection}:{len(sink.events_for_run('child'))}"
+
+    assert in_forked_child(child) == "True:1"
+    sink.append(event(2))
+    assert [e.event_id for e in sink.events_for_run("run")] == ["e0", "e2"]
+    assert [e.event_id for e in sink.events_for_run("child")] == ["e1"]
+    sink.close()

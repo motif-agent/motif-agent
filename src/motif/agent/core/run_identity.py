@@ -187,7 +187,9 @@ class OpenRuns:
                 raise RunAdmissionRefused(RUN_ID_ACTIVE, f"'{external_id}' is already open")
             if same and not resumes_suspended:
                 raise RunAdmissionRefused(
-                    RUN_ID_SUSPENDED, f"'{external_id}' is suspended; resume or abandon it"
+                    RUN_ID_SUSPENDED,
+                    f"'{external_id}' is suspended because its end was not audited; resume it "
+                    "through its backend or release it with runtime.abandon_suspended(run_id)",
                 )
             active = len(self._scopes) - self._suspended
             if active >= max_open:

@@ -1,8 +1,10 @@
 import asyncio
+import dataclasses
 import inspect
 import logging
 import threading
 import uuid
+import weakref
 from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
@@ -121,6 +123,10 @@ def _trace_ids(value: object) -> tuple[str, str] | None:
     return None
 
 
+UNRECORDED_ATTRIBUTE = "audit.unrecorded"
+RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
+
+
 class AuditEmitter:
     def __init__(
         self,
@@ -135,7 +141,9 @@ class AuditEmitter:
         self._sink = sink
         self._asynchronous = sink is not None and inspect.iscoroutinefunction(sink.append)
         self._deferred_policy_changes: deque[tuple[str | None, datetime]] = deque()
-        self._policy_lock = asyncio.Lock()
+        self._policy_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+            weakref.WeakKeyDictionary()
+        )
         self._clock = clock
         self._fail_closed = fail_closed
         self._policy_version = policy_version
@@ -241,6 +249,15 @@ class AuditEmitter:
                 f"sdk/audit.py: emit: {event_type}: the audit sink is asynchronous and only "
                 "the awaited path records to it"
             )
+        if (
+            self._fail_closed
+            and self._policy_unrecorded
+            and event_type is not AuditEventType.POLICY_CHANGED
+            and not self._record_policy_change()
+        ):
+            raise AuditWriteFailed(
+                f"sdk/audit.py: append: the policy change before {event_type} was not recorded"
+            )
         event = self._event(
             event_type,
             run_id,
@@ -258,7 +275,11 @@ class AuditEmitter:
                 policy_version or self._policy_version,
             ),
         )
-        self._append(event)
+        try:
+            self._append(event)
+        except AuditWriteFailed:
+            self._observe_unrecorded_end(event)
+            raise
         self._observe(event)
 
     async def aemit(
@@ -278,8 +299,12 @@ class AuditEmitter:
         replayed: bool = False,
         policy_version: str | None = None,
     ) -> None:
-        if self._deferred_policy_changes and event_type is not AuditEventType.POLICY_CHANGED:
-            await self._arecord_policy_changes()
+        if event_type is not AuditEventType.POLICY_CHANGED:
+            recorded = await self._apolicy_recorded()
+            if self._fail_closed and not recorded:
+                raise AuditWriteFailed(
+                    f"sdk/audit.py: append: the policy change before {event_type} was not recorded"
+                )
         event = self._event(
             event_type,
             run_id,
@@ -297,8 +322,18 @@ class AuditEmitter:
                 policy_version or self._policy_version,
             ),
         )
-        await self._aappend(event)
+        try:
+            await self._aappend(event)
+        except AuditWriteFailed:
+            self._observe_unrecorded_end(event)
+            raise
         self._observe(event)
+
+    def _observe_unrecorded_end(self, event: AuditEvent) -> None:
+        if event.event_type not in RUN_END_EVENTS:
+            return
+        attributes = {**event.attributes, UNRECORDED_ATTRIBUTE: "true"}
+        self._observe(dataclasses.replace(event, attributes=attributes))
 
     def _observe(self, event: AuditEvent) -> None:
         for observer in self._observers:
@@ -384,15 +419,17 @@ class AuditEmitter:
             self._failures.record(EXCHANGE_SITE, subject_of(link), error)
 
     def authorization_guard(self, operation: Operation) -> str | None:
-        if self._fail_closed and self._policy_unrecorded and not self._record_policy_change():
-            return AUDIT_UNAVAILABLE
         return self._record_operation(AuditEventType.OPERATION_AUTHORIZED, operation)
 
     async def aauthorization_guard(self, operation: Operation) -> str | None:
-        if self._fail_closed and (self._policy_unrecorded or self._deferred_policy_changes):
-            if not await self._arecord_policy_changes():
-                return AUDIT_UNAVAILABLE
         return await self._arecord_operation(AuditEventType.OPERATION_AUTHORIZED, operation)
+
+    async def _apolicy_recorded(self) -> bool:
+        if self._deferred_policy_changes:
+            return await self._arecord_policy_changes()
+        if self._policy_unrecorded:
+            return self._record_policy_change()
+        return True
 
     def approval_consumed(self, operation: Operation) -> str | None:
         return self._record_operation(
@@ -472,7 +509,11 @@ class AuditEmitter:
         return True
 
     async def _arecord_policy_changes(self) -> bool:
-        async with self._policy_lock:
+        loop = asyncio.get_running_loop()
+        lock = self._policy_locks.get(loop)
+        if lock is None:
+            lock = self._policy_locks[loop] = asyncio.Lock()
+        async with lock:
             while self._deferred_policy_changes:
                 previous, at = self._deferred_policy_changes[0]
                 event = self._event(
@@ -543,9 +584,21 @@ class AuditEmitter:
         if sink is None:
             return
         try:
-            sink.append(event)
+            outcome = sink.append(event)
         except Exception as error:
             self._write_failed(event, error)
+            return
+        if inspect.isawaitable(outcome):
+            if inspect.iscoroutine(outcome):
+                outcome.close()
+            self._write_failed(
+                event,
+                TypeError(
+                    f"sdk/audit.py: append: {type(sink).__name__}.append returned an awaitable "
+                    "to a synchronous caller, so the event was not written; declare it "
+                    "'async def append' so the runtime awaits it"
+                ),
+            )
 
     async def _aappend(self, event: AuditEvent) -> None:
         sink = self._sink
@@ -557,6 +610,18 @@ class AuditEmitter:
                 await outcome
         except Exception as error:
             self._write_failed(event, error)
+
+    async def aclose(self) -> None:
+        sink = self._sink
+        closing = getattr(sink, "aclose", None)
+        if callable(closing):
+            await closing()
+            return
+        closing = getattr(sink, "close", None)
+        if callable(closing):
+            closed = closing()
+            if inspect.isawaitable(closed):
+                await closed
 
     def _write_failed(self, event: AuditEvent, error: Exception) -> None:
         self._write_failures += 1

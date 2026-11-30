@@ -9,7 +9,7 @@ from inspect import iscoroutinefunction
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from motif.agent.app_build import AppParts, build_runtime
+from motif.agent.app_build import AppParts, build_runtime, check_settings
 from motif.agent.app_http import HttpHandle, ProviderClients, attach
 from motif.agent.app_posture import (
     DEVELOPMENT_AUDIT_PATH,
@@ -73,6 +73,7 @@ class App(Registrar):
         self._configure(replace(settings, trace=secure_trace(trace, settings.runtime_options)))
 
     def _configure(self, settings: AppSettings) -> None:
+        check_settings(settings)
         Registrar.__init__(self)
         self._settings = settings
         self._runtime: Runtime | None = None
@@ -253,6 +254,14 @@ class App(Registrar):
             attach(runtime, ProviderClients(self._providers))
             self._runtime = runtime
         return self._runtime
+
+    async def aclose(self) -> None:
+        try:
+            for provider in self._providers.values():
+                await provider.aclose()
+        finally:
+            if self._runtime is not None:
+                await self._runtime.aclose()
 
     def agent_app(
         self,

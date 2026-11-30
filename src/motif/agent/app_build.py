@@ -174,6 +174,12 @@ def build_secure(settings: AppSettings, parts: AppParts) -> Runtime:
     )
 
 
+def check_settings(settings: AppSettings) -> None:
+    _checked_options(settings.runtime_options)
+    if not settings.development:
+        _checked_security(settings.security_options)
+
+
 def build_runtime(settings: AppSettings, parts: AppParts) -> Runtime:
     if settings.development:
         return build_development(settings, parts)

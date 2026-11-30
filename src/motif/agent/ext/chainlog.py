@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -116,6 +117,7 @@ class ChainLog:
         self._tail_needs_cleanup = False
         self._recovered_partial_tail = False
         self._closed = False
+        self._mutating = threading.RLock()
         self._owner_pid = os.getpid()
         self._descriptor = self._open_locked()
         try:
@@ -136,8 +138,13 @@ class ChainLog:
         return
 
     def after_fork_in_child(self) -> None:
+        self._mutating = threading.RLock()
         if not self._closed:
             self._release()
+
+    @property
+    def owner_pid(self) -> int:
+        return self._owner_pid
 
     @property
     def path(self) -> Path:

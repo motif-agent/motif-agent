@@ -15,12 +15,13 @@ from motif.agent.ext.fileio import (
     OWNER_ONLY_MODE,
     fsync_directory,
     group_or_other_access,
-    lock_exclusive,
+    lock_exclusive_within,
     lock_shared,
     write_fully,
 )
 
 LINE_END = b"\n"
+LOCK_WAIT_SECONDS = 30.0
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,11 @@ class JsonlAuditSink:
         created = not self._path.exists()
         descriptor = os.open(self._path, os.O_RDWR | os.O_CREAT | os.O_APPEND, OWNER_ONLY_MODE)
         try:
-            lock_exclusive(descriptor, wait=True)
+            if not lock_exclusive_within(descriptor, LOCK_WAIT_SECONDS):
+                raise AuditUnavailable(
+                    f"ext/audit_jsonl.py: {action}: {self._path}: another writer held the lock "
+                    f"for {LOCK_WAIT_SECONDS:g}s"
+                )
             exposure = group_or_other_access(descriptor)
             if exposure is not None:
                 raise AuditUnavailable(f"ext/audit_jsonl.py: {action}: {self._path}: {exposure}")
@@ -68,11 +73,23 @@ class JsonlAuditSink:
             size = os.fstat(descriptor).st_size
             if size and os.pread(descriptor, 1, size - 1) != LINE_END:
                 data = LINE_END + data
-            write_fully(descriptor, data)
-            if self._durable:
-                os.fsync(descriptor)
+            try:
+                write_fully(descriptor, data)
+                if self._durable:
+                    os.fsync(descriptor)
+            except OSError:
+                _truncate_quietly(descriptor, size)
+                raise
         finally:
             os.close(descriptor)
+
+
+def _truncate_quietly(descriptor: int, size: int) -> None:
+    try:
+        os.ftruncate(descriptor, size)
+        os.fsync(descriptor)
+    except OSError:
+        return
 
 
 def _encoded(event: AuditEvent) -> bytes:

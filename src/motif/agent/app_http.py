@@ -36,8 +36,14 @@ class ProviderClients:
         return client
 
     async def close_run(self, run_id: str) -> None:
+        failures: list[BaseException] = []
         for client in self._open.pop(run_id, ()):
-            await client.aclose()
+            try:
+                await client.aclose()
+            except BaseException as failure:
+                failures.append(failure)
+        if failures:
+            raise failures[0]
 
     def open_count(self, run_id: str) -> int:
         return len(self._open.get(run_id, ()))

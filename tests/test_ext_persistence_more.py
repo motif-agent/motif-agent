@@ -584,3 +584,47 @@ def test_state_log_anchor_failure_marks_the_log_failed(tmp_path: Path) -> None:
     with pytest.raises(StateLogFailed, match="an earlier write failed"):
         log.append({"x": 2})
     log.close()
+
+
+def test_writes_from_several_threads_keep_one_valid_chain(tmp_path: Path) -> None:
+    import threading
+
+    from motif.agent.core.effects import JournalWrite
+
+    path = tmp_path / "journal.jsonl"
+    journal = FileEffectJournal(path)
+    start = threading.Barrier(4)
+
+    def write(worker: int) -> None:
+        start.wait()
+        for index in range(50):
+            effect_id = f"w{worker}-{index}"
+            if worker % 2:
+                journal.write_many([JournalWrite(effect_id, EffectState.INTENT_RECORDED, META)])
+            else:
+                journal.begin(effect_id, META)
+            journal.append(effect_id, EffectState.ABANDONED)
+
+    threads = [threading.Thread(target=write, args=(worker,)) for worker in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    journal.close()
+    reopened = FileEffectJournal(path)
+    assert reopened.unfinished() == ()
+    assert reopened.state_of("w3-49") is EffectState.ABANDONED
+    reopened.close()
+
+
+def test_a_replaced_file_is_followed_by_a_directory_sync(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from motif.agent.ext import fileio
+
+    synced: list[Path] = []
+    monkeypatch.setattr(fileio, "fsync_directory", synced.append)
+    target = tmp_path / "offset"
+    fileio.replace_file(target, b"42", ".tmp-")
+    assert target.read_bytes() == b"42"
+    assert synced == [tmp_path]

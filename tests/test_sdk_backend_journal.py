@@ -32,17 +32,18 @@ from motif.agent.sdk import (
 from motif.agent.sdk.backend import AgentFunction, RunState
 from motif.agent.sdk.development import DEVELOPMENT_LAYER, declared_registry
 from motif.agent.sdk.testing import RecordedEvents
+from motif.agent.sdk.tool_keys import key_digest
 
 charged: list[tuple[str, int]] = []
 
 
-@register("pay", "charge", key="order", key_scope="global", key_plain=True)
+@register("pay", "charge", key="order", key_scope="global")
 async def charge_once(order: str, amount: int) -> dict[str, int]:
     charged.append((order, amount))
     return {"charged": amount}
 
 
-@register("pay", "reserve", key="order", key_plain=True)
+@register("pay", "reserve", key="order")
 async def reserve_in_run(order: str, amount: int) -> dict[str, int]:
     charged.append((order, amount))
     return {"reserved": amount}
@@ -55,8 +56,8 @@ async def refund(order: str) -> dict[str, str]:
 
 
 REGISTERED = [charge_once, reserve_in_run, refund]
-GLOBAL_ID = "g:pay.charge:o1"
-RUN_SCOPED_ID = "r:run-1:pay.reserve:o1"
+GLOBAL_ID = f"g:pay.charge:{key_digest('o1')}"
+RUN_SCOPED_ID = f"r:run-1:pay.reserve:{key_digest('o1')}"
 
 
 async def global_agent(ctx: Context, amount: int = 5) -> Any:
@@ -84,7 +85,7 @@ async def explicit_agent(ctx: Context) -> Any:
 
 
 async def reserved_agent(ctx: Context) -> Any:
-    return await ctx.call("pay", "refund", {"order": "o1"}, effect_id="g:pay.charge:o1")
+    return await ctx.call("pay", "refund", {"order": "o1"}, effect_id=GLOBAL_ID)
 
 
 async def many_agent(ctx: Context, count: int) -> Any:
@@ -265,7 +266,7 @@ async def test_an_explicit_id_with_a_reserved_prefix_is_refused() -> None:
     assert "reserved" in result.error
     assert charged == []
     assert journal.unfinished() == ()
-    assert journal.state_of("g:pay.charge:o1") is None
+    assert journal.state_of(GLOBAL_ID) is None
 
 
 class SlowReadJournal(InMemoryJournal):

@@ -23,25 +23,18 @@ if TYPE_CHECKING:
 KeyScope = Literal["global", "run", "explicit", "call"]
 UNKEYED_SCOPES = ("explicit", "call")
 CALL_TOKEN_BYTES = 16
-PLAIN_ESCAPES = {"#": "%23", "%": "%25"}
 KeySource = str | Callable[[dict[str, Any]], str | int]
 DIGEST_HEX_LENGTH = 32
 
 
 class ToolKey:
-    def __init__(
-        self, source: KeySource | None, scope: KeyScope | None, plain: bool = False
-    ) -> None:
+    def __init__(self, source: KeySource | None, scope: KeyScope | None) -> None:
         self.source = source
         self.scope = scope
-        self.plain = plain
 
 
 def validate_tool_key(
-    key: object,
-    key_scope: object,
-    signature: inspect.Signature | None,
-    key_plain: bool = False,
+    key: object, key_scope: object, signature: inspect.Signature | None
 ) -> ToolKey:
     if key_scope is not None and key_scope not in get_args(KeyScope):
         raise SdkError(
@@ -55,8 +48,6 @@ def validate_tool_key(
                 f"sdk/decorators.py: register: key_scope '{key_scope}' needs a key; "
                 "only 'explicit' and 'call' may be given without one"
             )
-        if key_plain:
-            raise SdkError("sdk/decorators.py: register: key_plain needs a key")
         return ToolKey(None, scope)
     if key_scope == "explicit":
         raise SdkError(
@@ -74,7 +65,7 @@ def validate_tool_key(
             raise SdkError(f"sdk/decorators.py: register: key '{key}' is not a parameter")
     elif not callable(key):
         raise SdkError("sdk/decorators.py: register: key must be a parameter name or a callable")
-    return ToolKey(cast(KeySource, key), scope or "run", bool(key_plain))
+    return ToolKey(cast(KeySource, key), scope or "run")
 
 
 def _key_value(label: str, value: object) -> str | int:
@@ -88,12 +79,6 @@ def _key_value(label: str, value: object) -> str | int:
 def key_digest(value: str | int) -> str:
     tagged = f"i:{value}" if isinstance(value, int) else f"s:{value}"
     return hashlib.sha256(tagged.encode("utf-8")).hexdigest()[:DIGEST_HEX_LENGTH]
-
-
-def plain_key(value: str | int) -> str:
-    if isinstance(value, int):
-        return f"#{value}"
-    return PLAIN_ESCAPES.get(value[0], value[0]) + value[1:]
 
 
 def route_label(resource: str, action: str) -> str:
@@ -147,7 +132,7 @@ def tool_effect_id(
     bound = registered._signature.bind(*args, **kwargs)
     bound.apply_defaults()
     value = _key_value(label, _key_of(label, tool_key, dict(bound.arguments)))
-    text = plain_key(value) if tool_key.plain else key_digest(value)
+    text = key_digest(value)
     routed = route_label(resource, action)
     if tool_key.scope == "global":
         return GeneratedEffectId(f"{GLOBAL_EFFECT_PREFIX}{routed}:{text}")

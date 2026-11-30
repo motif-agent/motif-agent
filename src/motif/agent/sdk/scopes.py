@@ -1,5 +1,4 @@
 from collections import OrderedDict
-from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from motif.agent.core.receipt import Receipt
@@ -10,21 +9,11 @@ SUBJECT_LIMIT = 1024
 
 
 class ReceiptShelf:
-    def __init__(self, limit: int = SUBJECT_LIMIT) -> None:
-        if limit < 1:
-            raise ValueError("sdk/scopes.py: receipt_shelf: limit must be at least 1")
-        self._limit = limit
-        self._subjects: OrderedDict[str, dict[str, Receipt]] = OrderedDict()
+    def __init__(self) -> None:
+        self._subjects: dict[str, dict[str, Receipt]] = {}
 
     def add(self, receipt: Receipt) -> None:
-        held = self._subjects.get(receipt.subject_digest)
-        if held is None:
-            held = self._subjects[receipt.subject_digest] = {}
-            while len(self._subjects) > self._limit:
-                self._subjects.popitem(last=False)
-        else:
-            self._subjects.move_to_end(receipt.subject_digest)
-        held[receipt.tag] = receipt
+        self._subjects.setdefault(receipt.subject_digest, {})[receipt.tag] = receipt
 
     def about(self, subject_digest: str) -> list[Receipt]:
         held = self._subjects.get(subject_digest)
@@ -37,12 +26,6 @@ class ReceiptShelf:
         held.pop(receipt.tag, None)
         if not held:
             del self._subjects[receipt.subject_digest]
-
-    def __iter__(self) -> Iterator[Receipt]:
-        return iter([r for held in self._subjects.values() for r in held.values()])
-
-    def __len__(self) -> int:
-        return sum(len(held) for held in self._subjects.values())
 
 
 class RecentDigests:

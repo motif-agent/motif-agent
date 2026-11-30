@@ -27,7 +27,7 @@ from motif.agent.sdk import (
 from motif.agent.sdk.agent_calls import MAX_RESULT_DEPTH, adopt_receipts
 from motif.agent.sdk.development import declared_registry
 from motif.agent.sdk.runtime import wall_clock
-from motif.agent.sdk.scopes import SUBJECT_LIMIT, ReceiptShelf, RecentDigests
+from motif.agent.sdk.scopes import ReceiptShelf, RecentDigests
 from multi_agent_support import Recorded, counting
 
 Pair = namedtuple("Pair", ["first", "second"])
@@ -337,7 +337,7 @@ async def numbered_child(ctx: Context, index: int, held: list[Context]) -> Relea
     return await ctx.release({"index": index})
 
 
-async def adoption_seconds(children: int) -> tuple[float, int, ReleaseDecision]:
+async def adoption_seconds(children: int) -> tuple[float, ReleaseDecision]:
     measured: dict[str, Any] = {}
 
     @agent(requires=["x.ok"])
@@ -349,23 +349,19 @@ async def adoption_seconds(children: int) -> tuple[float, int, ReleaseDecision]:
         for _ in range(300):
             adopt_receipts(ctx, held[0])
         measured["seconds"] = time.perf_counter() - started
-        scope = ctx._invocation
-        measured["kept"] = len(scope.adopted) + len(scope.stale)
-        return await ctx.release({"index": children - 1})
+        return await ctx.release({"index": 0})
 
     calls: list[str] = []
     runtime = runtime_of([numbered_child, parent], [counting("x.ok", calls)], clock=wall_clock)
     async with runtime.run("run-1") as ctx:
         result = await parent(ctx)
     assert len(calls) == children
-    return measured["seconds"], measured["kept"], result.decision
+    return measured["seconds"], result.decision
 
 
-async def test_receipts_taken_from_children_stay_bounded_and_cheap_to_take() -> None:
-    few_seconds, few_kept, few_decision = await adoption_seconds(8)
-    many_seconds, many_kept, many_decision = await adoption_seconds(4000)
-    assert few_kept == 8
-    assert many_kept == SUBJECT_LIMIT
+async def test_the_oldest_child_receipt_is_reused_and_taking_receipts_stays_cheap() -> None:
+    few_seconds, few_decision = await adoption_seconds(8)
+    many_seconds, many_decision = await adoption_seconds(4000)
     assert few_decision is ReleaseDecision.RELEASE
     assert many_decision is ReleaseDecision.RELEASE
     assert many_seconds < few_seconds * 25 + 0.02
@@ -388,21 +384,20 @@ def receipt_about(subject: str, tag: str) -> Receipt:
     )
 
 
-def test_a_shelf_keeps_the_most_recently_added_subjects() -> None:
-    shelf = ReceiptShelf(limit=2)
+def test_a_shelf_finds_receipts_by_subject() -> None:
+    shelf = ReceiptShelf()
     shelf.add(receipt_about("s1", "t1"))
     shelf.add(receipt_about("s2", "t2"))
     shelf.add(receipt_about("s1", "t1"))
     shelf.add(receipt_about("s1", "t1b"))
-    shelf.add(receipt_about("s3", "t3"))
-    assert shelf.about("s2") == []
     assert [r.tag for r in shelf.about("s1")] == ["t1", "t1b"]
-    assert len(shelf) == 3
+    assert shelf.about("s9") == []
     shelf.discard(receipt_about("s1", "t1"))
     shelf.discard(receipt_about("s9", "t9"))
-    assert sorted(r.tag for r in shelf) == ["t1b", "t3"]
-    with pytest.raises(ValueError, match="receipt_shelf"):
-        ReceiptShelf(limit=0)
+    assert [r.tag for r in shelf.about("s1")] == ["t1b"]
+    assert [r.tag for r in shelf.about("s2")] == ["t2"]
+    shelf.discard(receipt_about("s1", "t1b"))
+    assert shelf.about("s1") == []
 
 
 def test_recent_digests_forget_the_oldest_first() -> None:

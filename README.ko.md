@@ -598,8 +598,7 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 | `"call"` | `c:` | 없음: 호출마다 별개의 효과이며 key를 주지 않습니다 |
 | `"explicit"` | 없음 | 호출하는 쪽이 `effect_id=`를 직접 넘깁니다 |
 
-- key 값은 해시로 effect id에 들어가므로 사용자 입력이 감사 로그와 span에 남지 않습니다. 거기서 원문을 읽고 싶다면 `key_plain=True`로 원문을 그대로 둡니다.
-- `key_plain=True`에서 정수 key는 `#7`로 적혀 `7`과 `"7"`이 구분됩니다.
+- key 값은 해시로 effect id에 들어가므로 사용자 입력이 감사 로그와 span에 남지 않습니다.
 - 이전 버전이 기록한 effect id는 형식이 다릅니다. 업그레이드 후에는 옛 id로 기록된 효과를 같은 효과로 인식하지 못합니다.
 - 해시는 값을 가릴 뿐 선택지를 가리지는 않습니다. key의 후보가 적으면(예/아니오, 작은 열거형) effect id를 본 사람이 후보를 대입해 값을 알아낼 수 있습니다. 해시된 key를 비밀로 취급하지 마십시오.
 - `key_scope="call"`은 호출마다 저널과 감사 로그에서 조회할 수 있는 id를 줍니다. 중복은 막지 않습니다. 재시도는 새 효과입니다.
@@ -617,7 +616,6 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 - `"agent"` 범위에서 에이전트는 자기 `requires`만 검증합니다. 다른 에이전트만 요구하는 차원은 이 에이전트의 송출을 막지 않습니다.
 - `requires`가 있는 에이전트가 자신이 부르거나 위임한 에이전트의 송출 결과를 반환하면, 그 값은 반환하는 에이전트 자신의 정책으로 다시 검증됩니다. 안쪽 송출이 그대로 넘어오지 않습니다. 직접 반환하거나 list, tuple, dict 안에 든 `ReleaseResult`가 대상입니다. 거기서 꺼낸 일반 값(`result.value`)은 검증되지 않으므로, `ReleaseResult`를 반환하거나 직접 `ctx.release`를 부르십시오. 두 번째 검증에는 evidence가 없습니다. 요구된 검증이 evidence를 필요로 하면 반환하는 에이전트에서 `ctx.release(value, evidence=...)`를 부르십시오.
 - `require_released_returns=True`(기본은 꺼짐)는 그런 일반 값을 거부합니다. 켜면 `requires`가 있는 에이전트는 `None`, 이 에이전트 호출에서(`"union"` 범위에서는 이 run에서) `ctx.release`가 결정한 `ReleaseResult`, 그리고 그것들만 담은 list, tuple, dict만 반환할 수 있습니다. 그 밖의 값은 `UnreleasedReturn`(`SdkError`)을 일으키고, 에이전트의 `block.failed` 감사 이벤트에 사유 코드 `UnreleasedReturn`이 남습니다. `Runtime.local(require_released_returns=True)`, `Runtime.development(...)`, `App(..., runtime_options={"require_released_returns": True})`로 지정합니다.
-- 에이전트는 자신이 부른 에이전트의 Receipt를 최근 값 1024개까지 보관합니다. 그보다 오래된 값을 송출하면 `abstain`으로 끝납니다.
 - Receipt는 같은 대상에 대해 재사용됩니다. evidence가 필요한 검증기의 Receipt는 evidence까지 같을 때만 재사용됩니다.
 - `Runtime.local(policy_scope=...)`, `Runtime.development(policy_scope=...)`, `App(..., runtime_options={"policy_scope": ...})`로 지정합니다.
 

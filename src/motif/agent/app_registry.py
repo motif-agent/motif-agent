@@ -163,7 +163,6 @@ class Registrar:
         name: str | None = None,
         key: KeySource | None = None,
         key_scope: KeyScope | None = None,
-        key_plain: bool = False,
         encode: Callable[[Any], Any] | None = None,
         decode: Callable[[Any], Any] | None = None,
         recovery: RecoveryMode | None = None,
@@ -178,7 +177,6 @@ class Registrar:
         name: str | None = None,
         key: KeySource | None = None,
         key_scope: KeyScope | None = None,
-        key_plain: bool = False,
         encode: Callable[[Any], Any] | None = None,
         decode: Callable[[Any], Any] | None = None,
         recovery: RecoveryMode | None = None,
@@ -187,7 +185,6 @@ class Registrar:
         options: dict[str, Any] = {
             "key": key,
             "key_scope": key_scope,
-            "key_plain": key_plain,
             "encode": encode,
             "decode": decode,
             "recovery": recovery,

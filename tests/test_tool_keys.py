@@ -44,11 +44,6 @@ async def global_charge(order: str) -> dict[str, str]:
     return {"order": order}
 
 
-@register("pay", "readable", key="order", key_scope="global", key_plain=True)
-async def readable(order: str) -> dict[str, str]:
-    return {"order": order}
-
-
 @register("pay", "run_charge", key="order", key_scope="run")
 async def run_charge(order: str) -> dict[str, str]:
     charged.append(order)
@@ -96,8 +91,7 @@ def runtime(
         security=security,
         adapters={},
         journal=journal if journal is not None else InMemoryJournal(),
-        registered=registered
-        or [global_charge, readable, run_charge, computed, numbered, unkeyed, manual],
+        registered=registered or [global_charge, run_charge, computed, numbered, unkeyed, manual],
         limits=limits or DEFAULT_LIMITS,
     )
 
@@ -294,18 +288,6 @@ async def test_generated_effect_ids_do_not_contain_the_key_text() -> None:
     assert secret not in key_digest(secret)
 
 
-async def test_key_plain_keeps_the_readable_key_in_the_effect_id() -> None:
-    rt = runtime()
-    async with rt.run("r1") as ctx:
-        await ctx.tool(readable, "A-1")
-        assert rt.effects.journal.state_of("g:pay.readable:A-1") is not None
-
-
-def test_key_plain_needs_a_key() -> None:
-    with pytest.raises(SdkError, match="key_plain needs a key"):
-        register("pay", "x", key_plain=True)
-
-
 lookups: list[str] = []
 
 
@@ -335,11 +317,6 @@ async def dotted_resource(order: str) -> dict[str, str]:
 @register("a", "b.c", key="order", key_scope="global")
 async def dotted_action(order: str) -> dict[str, str]:
     return {"order": order}
-
-
-@register("pay", "plain_number", key="n", key_scope="global", key_plain=True)
-async def plain_number(n: Any) -> dict[str, Any]:
-    return {"n": n}
 
 
 @register("pay", "any_number", key="n", key_scope="global")
@@ -464,18 +441,14 @@ def test_the_unkeyed_message_names_the_call_scope(tmp_path: Path) -> None:
 
 
 async def test_int_and_str_keys_do_not_collide() -> None:
-    rt = runtime(registered=[any_number, plain_number])
+    rt = runtime(registered=[any_number])
     async with rt.run("r1") as ctx:
         await ctx.tool(any_number, 7)
         await ctx.tool(any_number, "7")
-        await ctx.tool(plain_number, 7)
-        await ctx.tool(plain_number, "7")
-        await ctx.tool(plain_number, "#7")
-        await ctx.tool(plain_number, "%237")
     journal = rt.effects.journal
     assert key_digest(7) != key_digest("7")
-    for key in ("#7", "7", "%237", "%25237"):
-        assert journal.state_of(f"g:pay.plain_number:{key}") is not None
+    for key in (7, "7"):
+        assert journal.state_of(f"g:pay.any_number:{key_digest(key)}") is not None
 
 
 async def test_a_failing_key_function_names_the_tool() -> None:

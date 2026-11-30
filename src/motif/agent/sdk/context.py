@@ -52,6 +52,7 @@ from motif.agent.core.run_identity import (
 )
 from motif.agent.sdk._run_lifecycle import RunLifecycle
 from motif.agent.sdk._run_lifecycle import RunNotActive as RunNotActive
+from motif.agent.sdk.adapters import MODEL_ACTION
 from motif.agent.sdk.audit import (
     AUDIT_UNAVAILABLE,
     RUN_EVENTS,
@@ -616,11 +617,15 @@ class Context:
     def _expired(self, receipt: Receipt) -> bool:
         return self._runtime.clock() >= receipt.expires_at
 
+    async def model(self, name: str, value: Any) -> Any:
+        return await self.invoke(OperationKind.MODEL_CALL, name, MODEL_ACTION, value)
+
     @leased
-    async def release(self, value: Any) -> ReleaseResult:
+    async def release(self, value: Any, evidence: Sequence[Any] = ()) -> ReleaseResult:
         subject = snapshot_of(value)
+        evidence_snapshots = tuple(snapshot_of(item) for item in evidence)
         try:
-            judgement = await self._judge_release(subject)
+            judgement = await self._judge_release(subject, evidence_snapshots)
             judged = judgement.result
             unenforced = not self._runtime.release_enforced and _is_shortfall(judged)
             policy = judgement.basis.policy
@@ -655,7 +660,9 @@ class Context:
             self._lifecycle.last_release = result
         return result
 
-    async def _judge_release(self, subject: Snapshot) -> _ReleaseJudgement:
+    async def _judge_release(
+        self, subject: Snapshot, evidence: Sequence[Snapshot] = ()
+    ) -> _ReleaseJudgement:
         version, basis = self._runtime.release_state(self._agent_node_id)
         disclosure_denial = self._runtime.release_disclosure_denial(self._run_id, subject.digest)
         if disclosure_denial is not None:
@@ -666,7 +673,7 @@ class Context:
             if policy is None or basis.denial is not None:
                 return _ReleaseJudgement(_blocked_by(basis), basis, version)
             if self._runtime.receipts_in_use:
-                await self._issue_missing_receipts(subject, policy)
+                await self._issue_missing_receipts(subject, policy, evidence)
             judged = (version, basis)
             version, basis = self._runtime.release_state(self._agent_node_id)
             if (version, basis) == judged:
@@ -687,7 +694,9 @@ class Context:
             return ReleaseResult(ReleaseDecision.ABSTAIN, None, reason)
         return self._runtime.gate.release_sealed(subject, sealed, policy, run_id=self._run_id)
 
-    async def _issue_missing_receipts(self, subject: Snapshot, policy: ReleasePolicy) -> None:
+    async def _issue_missing_receipts(
+        self, subject: Snapshot, policy: ReleasePolicy, evidence: Sequence[Snapshot] = ()
+    ) -> None:
         covered = {
             r.verifier_identity for r in self._receipts if r.subject_digest == subject.digest
         }
@@ -695,7 +704,7 @@ class Context:
             for verifier in self._runtime.verifiers_for(dimension_id):
                 identity = _identity_of(verifier)
                 if identity not in covered:
-                    self._remember_receipt(await self._issue_receipt(verifier, subject, ()))
+                    self._remember_receipt(await self._issue_receipt(verifier, subject, evidence))
 
     async def _issue_receipt(
         self, verifier: Verifier, subject: Snapshot, evidence: Sequence[Snapshot]

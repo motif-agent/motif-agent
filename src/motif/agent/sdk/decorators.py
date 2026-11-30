@@ -12,7 +12,12 @@ from motif.agent.core.effects import DefinitelyNotExecuted, EffectState, Recover
 from motif.agent.core.effects import ToolOutcomeUnconfirmed as UnconfirmedToolOutcome
 from motif.agent.core.kernel import Operation, OperationKind, Route, json_bytes
 from motif.agent.core.permission_value import Permission
-from motif.agent.core.receipt import Verdict, VerificationCalls, VerificationResult
+from motif.agent.core.receipt import (
+    Diagnostic,
+    Verdict,
+    VerificationCalls,
+    VerificationResult,
+)
 from motif.agent.sdk.context import Context, failure_reason
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.nodes import (
@@ -25,13 +30,15 @@ from motif.agent.sdk.nodes import (
 )
 from motif.agent.sdk.observation import ResultKind
 from motif.agent.sdk.scopes import AGENT_UNIT_ATTRIBUTES
+from motif.agent.sdk.verifier_shape import is_mediated
 
 type ContextFunction[**P, R] = Callable[Concatenate[Context, P], Awaitable[R]]
 VerifierOutcome = Verdict | VerificationResult
 MediatedCheck = Callable[
-    [VerificationCalls, Snapshot, tuple[Snapshot, ...]], Awaitable[VerifierOutcome]
+    [VerificationCalls, Snapshot, tuple[Snapshot, ...]],
+    VerifierOutcome | Awaitable[VerifierOutcome],
 ]
-RuleCheck = Callable[[Snapshot, tuple[Snapshot, ...]], VerifierOutcome]
+RuleCheck = Callable[[Snapshot, tuple[Snapshot, ...]], VerifierOutcome | Awaitable[VerifierOutcome]]
 
 
 class VerificationFailed(SdkError):
@@ -428,13 +435,18 @@ class FunctionVerifier:
         verifier_id: str,
         version: str,
         description: str | None = None,
+        *,
+        mediated: bool | None = None,
+        needs_evidence: bool = False,
     ) -> None:
+        self._mediated = is_mediated(function, mediated)
         functools.update_wrapper(cast(Any, self), function)
         self.verifier_id = verifier_id
         self.verifier_version = version
         self.dimension_id = dimension
+        self.mediated = self._mediated
+        self.needs_evidence = needs_evidence
         self._function = function
-        self._mediated = inspect.iscoroutinefunction(function)
         _mark(
             self,
             NodeSpec(
@@ -452,9 +464,17 @@ class FunctionVerifier:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: tuple[Snapshot, ...]
     ) -> VerifierOutcome:
+        if self.needs_evidence and not evidence:
+            return VerificationResult(
+                Verdict.UNKNOWN, (Diagnostic("evidence_missing", target=self.dimension_id),)
+            )
         if self._mediated:
-            return await cast(MediatedCheck, self._function)(calls, subject, evidence)
-        return cast(RuleCheck, self._function)(subject, evidence)
+            produced = cast(MediatedCheck, self._function)(calls, subject, evidence)
+        else:
+            produced = cast(RuleCheck, self._function)(subject, evidence)
+        if inspect.isawaitable(produced):
+            return await produced
+        return produced
 
 
 def verifier(
@@ -463,10 +483,18 @@ def verifier(
     verifier_id: str | None = None,
     version: str = "1",
     description: str | None = None,
+    mediated: bool | None = None,
+    needs_evidence: bool = False,
 ) -> Callable[[MediatedCheck | RuleCheck], FunctionVerifier]:
     def decorate(function: MediatedCheck | RuleCheck) -> FunctionVerifier:
         return FunctionVerifier(
-            function, dimension, verifier_id or function.__name__, version, description
+            function,
+            dimension,
+            verifier_id or function.__name__,
+            version,
+            description,
+            mediated=mediated,
+            needs_evidence=needs_evidence,
         )
 
     return decorate

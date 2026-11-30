@@ -46,7 +46,7 @@ from motif.agent.sdk.decorators import (
     verifier,
 )
 from motif.agent.sdk.development import FaultProfile, VirtualClock
-from motif.agent.sdk.errors import SdkError, SdkWarning
+from motif.agent.sdk.errors import SdkError, SdkWarning, VerifierSignatureError
 from motif.agent.sdk.gate import GateMode, GateResult, OutputGate
 from motif.agent.sdk.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.observation import ResultKind, ResultObservation, ResultObserver
@@ -96,6 +96,7 @@ __all__ = [
     "Runtime",
     "SdkError",
     "SdkWarning",
+    "VerifierSignatureError",
     "GateMode",
     "GateResult",
     "OutputGate",

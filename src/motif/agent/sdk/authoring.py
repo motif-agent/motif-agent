@@ -198,8 +198,12 @@ async def _outcome_of(
             return VerificationResult(outcome)
         if type(outcome) is VerificationResult:
             return VerificationResult(outcome.verdict, outcome.diagnostics)
-    except Exception:
+    except Exception as error:
         logging.getLogger(__name__).warning(
             "sdk/authoring.py: outcome_of: verifier failed", exc_info=True
         )
+        failure = Diagnostic(
+            "verifier_error", target=verifier.verifier_id, detail=type(error).__name__
+        )
+        return VerificationResult(Verdict.UNKNOWN, (failure,))
     return VerificationResult(Verdict.UNKNOWN)

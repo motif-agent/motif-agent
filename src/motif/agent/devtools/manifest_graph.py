@@ -206,5 +206,5 @@ class Builder:
 def _verification_check(verifier: Any) -> Any:
     if isinstance(verifier, FunctionVerifier):
         check = inspect.unwrap(cast(Callable[..., Any], verifier))
-        return check if inspect.iscoroutinefunction(check) else None
+        return check if verifier.mediated else None
     return getattr(verifier, "verify", None)

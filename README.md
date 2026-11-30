@@ -124,7 +124,7 @@ motif agent puts a contract between the agent and the outside world:
 <td valign="top">
 
 **Developer tools**<br>
-<sub>`motif-agent run` tries an agent once in the development posture, `trace` rebuilds a run from the audit log, `manifest` writes the structure for the motif viewer, and `dev` serves that viewer with a run button. `--replay` reruns from recordings.</sub>
+<sub>`motif-agent run` tries an agent once in the development posture, `trace` prints a run's OpenTelemetry span tree, `manifest` writes the structure for the motif viewer, and `dev` serves that viewer with a run button. `--replay` reruns from recordings.</sub>
 
 </td>
 <td valign="top">
@@ -238,6 +238,7 @@ from collections.abc import Sequence
 
 from motif.agent.devtools import AgentApp
 from motif.agent.ext.audit_jsonl import JsonlAuditSink
+from motif.agent.ext.otel import OtelBridge, span_file_provider
 from motif.agent.sdk import (
     Context,
     Diagnostic,
@@ -309,14 +310,21 @@ async def answer_model(content: bytes, operation: Operation) -> bytes:
 
 
 def app() -> AgentApp:
+    bridge = OtelBridge(span_file_provider("spans.jsonl"), capture_bodies=False)
     runtime = Runtime.development(
         adapters={ANSWER_ROUTE: answer_model},
         registered=[search_documents],
         agents=[support_agent],
         verifiers=[sources_cited],
         audit=JsonlAuditSink("audit.jsonl"),
+        observers=[bridge],
     )
-    return AgentApp(runtime=runtime, agents=[support_agent], audit_path="audit.jsonl")
+    return AgentApp(
+        runtime=runtime,
+        agents=[support_agent],
+        audit_path="audit.jsonl",
+        span_path="spans.jsonl",
+    )
 ```
 
 </details>
@@ -332,7 +340,7 @@ decision: release
 reason: ok
 content: {"answer":"Unused items can be refunded within 14 days.","sources":["refund.md#2"]}
 run_id: run-1
-view the run: motif-agent trace --audit audit.jsonl --run run-1
+view the run: motif-agent trace --spans spans.jsonl --run run-1
 ```
 
 ```bash
@@ -344,34 +352,43 @@ decision: block
 reason: failed:answer.sources_cited
 diagnostic: sources_missing
 run_id: run-2
-view the run: motif-agent trace --audit audit.jsonl --run run-2
+view the run: motif-agent trace --spans spans.jsonl --run run-2
 ```
 
-The second question finds no source, the verifier fails, and the gate blocks the answer. The last line suggests the `trace` command for the run. `run` works only when the runtime posture is development.
+The second question finds no source, the verifier fails, and the gate blocks the answer. The last line suggests the `trace --spans` command for the run. `run` works only when the runtime posture is development. The example app writes the audit log for the record and the spans for the trace; the spans come from `OtelBridge` and `span_file_provider`, which need `pip install 'motif-agent[otel-file]'`.
 
-### Rebuild a run from the audit log
+### See a run as an OpenTelemetry span tree
 
 ```bash
-motif-agent trace --audit audit.jsonl --run run-2 --format mermaid
+motif-agent trace --spans spans.jsonl --run run-2 --format tree
 ```
 
 ```text
-flowchart TD
-  run_root["run: run-2<br/>run.started, release.decided:block, run.completed:block"]
-  op0["c46a069d334f4f7aa8ead442c4d03185<br/>support_app.retrieve<br/>block.started, block.completed"]
-  op1["588373dc9c084afcbf8a1661eac421bd<br/>support_app.search_documents<br/>effect.transitioned:intent_recorded, effect.transitioned:authorized, effect.transitioned:dispatched, operation.authorized, effect.transitioned:confirmed, operation.completed"]
-  op2["53280b5798e04171a511ff0efac7cb2c<br/>support_app.draft<br/>block.started, block.completed"]
-  op3["50ebd67f39bc4009a929f98f26b9e41d<br/>support_app.draft<br/>operation.authorized, operation.completed"]
-  op4["f54ae9df4af14c72952bf9c3054fe56d<br/>support_app.support_agent<br/>verification.completed:fail"]
-  run_root --> op0
-  run_root --> op2
-  run_root --> op4
-  op0 --> op1
-  op2 --> op3
-  classDef unknown stroke-dasharray: 4 4
+run run-2 [ERROR block]
+`-- agent.invoke support_app.support_agent [OK]
+      * release.decided: decision=block reason_code=failed:answer.sources_cited required_dimensions=answer.sources_cited
+    |-- agent.block support_app.retrieve [OK]
+    |   `-- agent.operation tool_call:documents.search [OK]
+    |-- agent.block support_app.draft [OK]
+    |   `-- agent.operation model_call:answer-model.complete [OK]
+    `-- agent.verification answer.sources_cited [ERROR sources_missing] verifier_id=sources-cited decision=fail diagnostic_codes=sources_missing
 ```
 
-Operations are grouped by `operation_id` and `parent_operation_id`. Without `--format mermaid` the same tree is printed as JSON.
+The run span is the root. The agent call (`agent.invoke`), its blocks (`agent.block`), their model and tool calls (`agent.operation`) and each verification (`agent.verification`) hang below it by `parent_operation_id`. The release decision is a `release.decided` event on the agent span with `decision`, `reason_code` and `required_dimensions`, and a blocked run ends with status `ERROR`. A delegated run (`agent.delegate`) is shown under its delegate span and is linked to it by a span link and `motif.parent_run`. The status description holds reason codes only, never message text, and the example passes `capture_bodies=False` so no input or output bodies are recorded. `--format mermaid` draws the same tree as a flowchart with failed spans marked, and the default `--format json` prints it as JSON.
+
+`trace` uses the spans first and falls back to the audit log when there are none (no span file, for example without `opentelemetry-sdk`, or no spans for that run). The audit log carries the same `parent_operation_id` tree, so the fallback prints the same tree, mermaid and json forms and says so on stderr: `devtools/cli.py: trace: no spans for run <id> in <path>; rebuilt from the audit log <path>`. Without `--spans` and `--audit` it looks for `spans.jsonl` and `audit.jsonl` in the current directory and then in `.motif/`. `trace --audit` alone reads the audit log directly, in the older operation-grouped json and mermaid forms, and also supports `--format tree`.
+
+A run id can be run more than once, for example after a restart or on a retry. Every audit event carries the `run_identity` of its execution (start time, run id and a sequence number), and `trace` does not merge two executions into one tree. It lists them on stderr and exits `2`:
+
+```text
+devtools/cli.py: trace: run 'run-2' has 2 executions in the span file spans.jsonl; choose one with --execution <number or run_identity>
+  1  20260101T000000.000000Z_run-2_1  started 2026-03-01T09:00:00.120431Z
+  2  20260101T000000.000000Z_run-2_1#2  started 2026-03-01T09:05:12.480772Z
+```
+
+The example app uses `Runtime.development`, whose clock is fixed, so both executions have the same `run_identity` text and the later one is listed with `#2`; with `App.development()` or a SECURE runtime the text holds the real start time. Pick one with `--execution 2` or `--execution <run_identity>`. With one execution the output is the same as before, with or without the option. An audit log written before `run_identity` existed is read as one execution.
+
+To send the same spans to a backend instead, pass a `TracerProvider` (for example one with an OTLP exporter) to `OtelBridge`, or `App.development(trace=provider)`.
 
 ### Try agents from the viewer
 
@@ -532,6 +549,100 @@ deferred required_dimension_deferred
 
 `proven` means the call is present in the code. `deferred` means the release gate will enforce it at runtime. The static result never replaces runtime enforcement.
 
+### Declare agent calls and delegation on an `App`
+
+`App.agent` (and `Module.agent`) takes the same two declarations as the SDK `agent` decorator: `calls_agents` names the agents this agent may call directly with `ctx`, and `delegates_to` names the agents it may hand work to with `ctx.delegate`.
+
+```python
+from motif.agent import App
+from motif.agent.sdk import Context, ReleaseResult
+
+app = App.development(banner=False, summary=False)
+
+
+@app.agent
+async def summarize(ctx: Context, text: str) -> ReleaseResult:
+    return await ctx.release({"summary": text[:20]})
+
+
+@app.agent
+async def translate(ctx: Context, text: str) -> str:
+    return text.upper()
+
+
+@app.agent(calls_agents=[translate], delegates_to=[summarize])
+async def lead(ctx: Context, text: str) -> ReleaseResult:
+    loud = await translate(ctx, text)
+    summary = await ctx.delegate(summarize, loud)
+    return await ctx.release({"lead": summary.value["summary"]})
+
+
+result = app.run(lead, run_id="report-1", text="quarterly numbers are up")
+print(result.decision, result.value)
+```
+
+```text
+release {'lead': 'QUARTERLY NUMBERS AR'}
+```
+
+- Without `calls_agents` an agent may call any agent. With it, a call to an agent that is not listed is denied with `agent_not_declared`. Cycles and the depth limit are checked either way.
+- `ctx.delegate` is denied with `delegation_not_declared` unless the target is listed in `delegates_to`. A delegation opens a child run under the same principal. Its run id is `<parent>~<name>.<N>`, the parent records it as an `agent.delegate` unit (`unit=delegate` in the audit log), and the child's `run.started` carries `parent_run`. A run id you pass yourself must not contain `~`.
+- Do not call `app.arun(...)` or `app.run(...)` from inside an agent. A run started that way would not be linked to its parent, would run as the default principal and would skip the cycle, depth and `calls_agents` checks, so it is refused with `SdkError`: `app.py: arun: run '<id>' is already in progress in this flow ...; call the agent directly with ctx, or use ctx.delegate`. This also holds inside a run opened with `runtime.run(...)`, for example a FastAPI request using `motif_context`. Independent runs in separate tasks, such as `asyncio.gather(app.arun(a), app.arun(b))` outside any run, are fine.
+- A run closes the provider HTTP clients it opened (`app.http(name).client(ctx)`) when it ends, whether it was started with `app.arun`, `runtime.run` or `motif_context`, and whether it failed or not.
+
+### Effect ids and tool keys
+
+Every tool call is recorded in the effect journal under an effect id, and a second call with the same effect id is not executed again. A registered tool builds the id from its `key`:
+
+| `key_scope` | Effect id prefix | The same key means the same effect |
+|---|---|---|
+| `"global"` | `g:` | everywhere one journal reaches |
+| `"run"` (default with a `key`) | `r:` | inside one run |
+| `"call"` | `c:` | never: every call is its own effect and no key is given |
+| `"explicit"` | none | the caller passes `effect_id=` itself |
+
+- The key value goes into the effect id as a hash, so user input does not end up in the audit log or in spans.
+- Effect ids written by an earlier version have another format. After an upgrade, an effect recorded under the old id is not recognized as the same effect.
+- A hash hides the value, not the choice: when a key has few possible values (a yes/no flag, a small enumeration), anyone who sees the effect id can find the value by trying the candidates. Do not treat a hashed key as secret.
+- `key_scope="call"` gives each call an id you can look up in the journal and the audit log. It does not prevent a duplicate: a retry is a new effect.
+- A tool declared with `key="query"` runs once per run for each query; calling it again with the same key in the same run raises `EffectIdConflict`. For a side-effect-free lookup that may repeat, declare `key_scope="call"` instead of a key. The conflict message for a run-scoped (`r:`) id says so; the message for a `"global"` key does not, because that advice is wrong for a tool with side effects.
+- An `effect_id=` you pass yourself must not start with a reserved prefix (`g:`, `r:`, `c:`).
+- When an effect ends with an unknown outcome (`ToolOutcomeUnconfirmed`), the tool may have run. Do not retry it under a different key: that runs it a second time. Resolve it first (recovery, or a check against the system the tool wrote to) and retry under the same key.
+- The SECURE posture of `App` refuses a tool without `key=...`, `key_scope="explicit"` or `key_scope="call"`.
+- A conflict on an effect id (`EffectIdConflict`) is a `409` in the FastAPI extension, with the state of the existing effect in `"state"` when it is known.
+
+### Policy scope
+
+`policy_scope` decides which requirements a release is checked against.
+
+- The default is `"agent"`: each agent's release is checked against its own `requires` (plus the static policy layers). With a `policy_holder` the default is `"union"`: the signed bundle defines one release policy for every agent, and `"agent"` is refused.
+- In the `"agent"` scope an agent verifies only its own `requires`. A dimension that only another agent requires does not hold up this agent's release.
+- When an agent that has `requires` returns the released result of an agent it called or delegated to, that value is checked again against the returning agent's own policy. The inner release does not carry over. This applies to a `ReleaseResult` returned directly or inside a list, tuple or dict. A plain value taken out of it (`result.value`) is not checked, so return the `ReleaseResult` or call `ctx.release` yourself. The second check has no evidence: when a required verifier needs evidence, call `ctx.release(value, evidence=...)` in the returning agent.
+- `require_released_returns=True` (off by default) refuses that plain value: an agent that has `requires` may then return only `None`, a `ReleaseResult` that `ctx.release` decided in this agent call (in the `"union"` scope: in this run), or a list, tuple or dict holding only those. Anything else raises `UnreleasedReturn` (an `SdkError`) and the agent's `block.failed` audit event carries the reason code `UnreleasedReturn`. Set it with `Runtime.local(require_released_returns=True)`, `Runtime.development(...)` or `App(..., runtime_options={"require_released_returns": True})`.
+- A receipt is reused for the same subject. For a verifier that needs evidence, it is reused only when the evidence is the same too.
+- Set it with `Runtime.local(policy_scope=...)`, `Runtime.development(policy_scope=...)` or `App(..., runtime_options={"policy_scope": ...})`.
+
+### Deploy with several workers or replicas
+
+The kernel keeps its state in the process. What is shared between workers is what you put in a shared store.
+
+| Effect journal | Use it for |
+|---|---|
+| In memory (the development default) | One process. Every worker has its own journal, so the same key runs once per worker. |
+| `FileEffectJournal` | One writer. A second process that opens the same file gets `JournalLocked`. |
+| `PostgresEffectJournal` | Several workers or replicas. |
+
+- A `"global"` key is global to one journal. With an in-memory journal that is one process, and `motif-agent check` prints a warning when an app combines an in-memory journal with a `key_scope="global"` tool.
+- `RunIdActive`, the limit on open runs (`max_open_runs`) and the limit on outstanding permits apply per process. Two workers can run the same run id at the same time; use a shared journal and `"global"` keys for what must not happen twice.
+- The approval ledger and suspended runs live in process memory. Route the follow-up request (the approval, the resume or `abandon_suspended`) to the process that holds them, for example with sticky routing.
+- `PostgresEffectJournal(owner_id=...)` must be unique per replica. The default is generated for each process; if you set it, do not share one value between replicas.
+- With a fork-based server such as `gunicorn --preload` the runtime is built before the fork. The asynchronous audit sinks, the Postgres journal and the run sequence domain reset their thread state in each child. An in-memory journal and a `FileEffectJournal` that were created before the fork refuse to write in the child: build the runtime in each worker, or use a shared journal.
+- `PostgresEffectJournal.unfinished()` lists only effects whose lease has ended (30 seconds by default), so a process that restarts cannot recover the effects of the process before it right away. Call `recover_interrupted()` again after the lease time, or on a schedule.
+- `FileEffectJournal` groups concurrent writes into one chain record with one `fsync` and one anchor update (`max_batch`, 64 by default). The effect still runs only after its record is durable, and a write that is refused (an effect id that already has a record) fails alone. A batch record is a new record format: a library version before this one cannot open such a journal, so pass `max_batch=1` when an older version shares the file or you may roll back. A slow journal of your own gets the same treatment when it declares `blocking = True` and implements `write_many`.
+- An in-memory journal drops the per-call records (`c:`) of a run when the run ends. Records under `g:` and `r:` exist to stop a repeat, so they stay for the life of the process; a long-running service should use a durable journal.
+- `InMemoryJournal(max_settled=N)` bounds that growth: when more than `N` records are settled (`confirmed`, `failed` or `abandoned`), the ones settled longest ago are dropped. Records that are in progress, `unknown` or `human_review` are never dropped. A dropped effect id can be begun again, so duplicate protection for it ends; choose `N` larger than the number of effects that must stay protected, or use a durable journal. The default (`None`) keeps everything, and the cap does not apply to `FileEffectJournal`. Pass it with `App.development(journal=InMemoryJournal(max_settled=N))`.
+- `App.development()` uses the real clock, so permits (30 seconds) and receipts (5 minutes) expire as they would in production. Pass `runtime_options={"clock": ...}` to control time in a test.
+
 <br>
 
 ## Architecture
@@ -548,7 +659,7 @@ deferred required_dimension_deferred
 | `motif.agent.blocks` | 22 standard blocks, one folder each, with paired verifiers and provider contracts in `repository`. |
 | `motif.agent.bridge` | Seams that put provider SDKs and external processes behind the kernel: HTTP transport, model proxy, Claude Agent SDK tools, request rule sets. |
 | `motif.agent.ext` | Extensions: Ed25519 signing, durable logs and journals, JSONL / SQLite / outbox audit sinks, Postgres effect journal, MCP, LangChain, OpenTelemetry, human review, record and replay, the static analyzer, the OpenAI-compatible provider. |
-| `motif.agent.devtools` | `AgentApp`, the manifest builder, slot compatibility checks, the `trace` reader and the `motif-agent` CLI. It takes no part in enforcement. |
+| `motif.agent.devtools` | `AgentApp`, the manifest builder, slot compatibility checks, the span-tree `trace` reader and the `motif-agent` CLI. It takes no part in enforcement. |
 | `motif.viewer` | Separate package ([motif-viewer](https://github.com/motif-agent/motif-viewer)) that motif-agent depends on: manifest schema, call analysis and the viewer page. Dependencies point one way, `motif.agent` to `motif.viewer`. |
 
 <br>
@@ -588,10 +699,11 @@ The motif agent column holds for calls made through `ctx` or `motif.agent.bridge
 
 - Values that are verified or released, evidence, and model requests and responses must be JSON: keys are strings, and `NaN` or objects such as dates are refused (`OutputGate` takes `normalize=`).
 - A receipt keeps at most 10 diagnostics of up to 200 characters per field, and audit events keep only the diagnostic codes.
-- In the SECURE posture a failed audit write blocks the release with `audit_unavailable` and suspends the run (at most 1024 suspended runs, cleared with `abandon_suspended`). An outbox sink refuses new events once `max_pending_bytes` is reached, with the same result. The audit store is on the availability path.
+- In the SECURE posture a failed audit write blocks the release with `audit_unavailable`. The run is suspended only when its closing event (`run.completed` or `run.failed`) could not be recorded (at most 1024 suspended runs, cleared with `abandon_suspended`). With `write_timeout`, an event still waiting in the queue when its timeout passes is withdrawn and never recorded; the one write already in progress may still reach the log after its caller got the error. A failing observer or trace link never stops a run: read the counts from `runtime.audit.observer_failures`, `runtime.audit.trace_link_failures` and `OtelBridge.failures`. The warning names only the types and is logged on the 1st, 2nd, 4th, 8th... failure. An outbox sink refuses new events once `max_pending_bytes` is reached, with the same result. The audit store is on the availability path.
 - Audit sinks are synchronous. The bundled sinks make each event durable on the calling thread: the JSONL and outbox sinks call `fsync`, and the SQLite sink writes with `synchronous=FULL`.
+- To keep the event loop free, pass an asynchronous sink: `AsyncJsonlAuditSink`, `AsyncSqliteAuditSink` or `AsyncOutboxAuditSink` (`motif.agent.ext.audit_async`), or any object with `async def append`. One writer thread performs the same durable write, and the run awaits it before the next step, so a failed write still ends as `audit_unavailable` in the SECURE posture. Close it with `await sink.aclose()`. Under concurrent load the JSONL and SQLite writers group the events that are waiting at that moment into one write with one `fsync` (`max_batch`, 256 by default); the outbox sink writes one event at a time. Every caller wakes only after the batch that holds its event is durable. When a batch fails, every caller in it gets `AuditUnavailable`; an event that got the error may still be in the log, but an event that succeeded is always there. With an asynchronous sink the synchronous `ManagedEffect.recover` and `JournaledBackend.recover_interrupted` refuse to run; use `arecover` and `arecover_interrupted`.
 - `VerifiedStream` buffers the whole output (1 MiB by default) and sends it only after the release; there is no token-by-token verified streaming.
-- The kernel, open runs and permits are local to one process, so runs and receipts are not shared between processes or hosts.
+- The kernel, open runs and permits are local to one process, so runs and receipts are not shared between processes or hosts. See [Deploy with several workers or replicas](#deploy-with-several-workers-or-replicas).
 - Audit storage is not tamper-proof.
 
 The [developer docs](https://motif-agent.github.io/motif-doc) describe these limits and the reasons behind them.
@@ -652,7 +764,7 @@ Optional features are installed as extras, for example `motif-agent[sql,otel]`. 
 |---|---|---|
 | `asymmetric` | `cryptography` | Ed25519 signing, `motif.agent.ext.asymmetric` |
 | `otel` | `opentelemetry-api` | OpenTelemetry bridge, `motif.agent.ext.otel` |
-| `otel-file` | `opentelemetry-api`, `opentelemetry-sdk` | Span file output, `span_file_provider` |
+| `otel-file` | `opentelemetry-api`, `opentelemetry-sdk` | Span file output, `span_file_provider`, the default `spans.jsonl` of `App.development()` and `motif-agent trace --spans` input |
 | `postgres` | `psycopg[binary]` | Shared effect journal, `motif.agent.ext.effects_postgres` |
 | `mcp` | `mcp`, `jsonschema` | External MCP server tools, `motif.agent.ext.mcp` |
 | `langchain` | `langchain-core` | LangChain extension, `motif.agent.ext.langchain` |
@@ -676,17 +788,23 @@ The packages each extra installs and where they are used are listed in the insta
 
 ```text
 motif-agent manifest --app module:function [-o manifest.json]
-motif-agent trace --audit audit.jsonl --run RUN_ID [--format json|mermaid]
-motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR]
+motif-agent trace --run RUN_ID [--spans spans.jsonl] [--audit audit.jsonl] [--execution N|RUN_IDENTITY] [--format json|mermaid|tree]
+motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR] [--fail-on-block]
 motif-agent run --app module:function --json [--run-id ID] [--replay DIR] < request.json
 motif-agent dev --app module:function [--host 127.0.0.1] [--port 8000] [--allow-host HOST ...] [--replay DIR] [--timeout 300]
+motif-agent check --app module:function [--posture secure|development] [--forbid-development] [--format text|json]
 ```
 
 - `--app` names a function that returns an `AgentApp`. The module is also looked up in the current working directory.
-- Exit codes: `0` success, `2` usage error, `1` failure. A release that is blocked is still a successful run and exits `0`. Failures are written to stderr as `devtools/cli.py: <command>: <exception type>: <message>`.
+- Exit codes: `0` success, `2` usage error, `1` failure, `3` a blocked release with `run --fail-on-block`, `4` a failed `check`. A release that is blocked is still a successful run and exits `0` unless `--fail-on-block` is given. Failures are written to stderr as `devtools/cli.py: <command>: <exception type>: <message>`.
 - `run` refuses a runtime whose posture is not development. It prints the decision, reason, content and diagnostic codes of a `ReleaseResult`, or the JSON value an agent returns, followed by the `run_id`. A report-only release adds a line `unenforced: <decision>`.
 - `run --replay DIR` replaces every registered adapter with recordings from a `FileRecordVault` directory. A call with no recording fails instead of reaching a real model or tool.
-- `trace` groups the audit events of one run by `operation_id`, marks a report-only release as `release.decided:<decision>[unenforced]`, and warns on stderr about unreadable lines.
+- `run --fail-on-block` exits `3` when the emitted decision is not `release`. A report-only release is emitted as `release`, so it exits `0`, and a warning line on stderr names the decision enforcement would have given.
+- `check` loads the app and prints `runtime.security_report()`: the posture, whether it is weakened, and every `DISABLED` or `NOT_DECLARED` protection with its detail (`--format json` prints the same as JSON). `--forbid-development` exits `4` when the posture is development. `--posture secure` exits `4` for a development runtime, listing the protections it lacks, and for a SECURE runtime that is weakened. `--posture development` only prints the report. A `warnings:` list (also `"warnings"` in the JSON and `warning:` lines on stderr) names combinations that do not fail the check, such as a `key_scope="global"` tool on an in-memory effect journal; warnings do not change the exit code.
+- `trace --spans` rebuilds one run's span tree from a JSON Lines file written by `span_file_provider` (run, `agent.invoke`, `agent.block`, `agent.operation`, `agent.verification`, release decisions, `ERROR` status) and warns on stderr about unreadable lines. `--format tree` prints an indented tree, `mermaid` a flowchart and `json` the full records. With both `--spans` and `--audit` the spans win, and the audit log is used only when the span file is missing or has no spans for the run; the fallback prints a one-line notice on stderr and the same `json`, `mermaid` and `tree` shapes as the spans (agent calls as `agent.invoke`, delegations as `agent.delegate`, failed operations and verifications as `ERROR`). With neither, it looks for `spans.jsonl` and `audit.jsonl` in the current directory and `.motif/`, and exits `1` listing the paths if it finds none.
+- `trace --execution` chooses one execution when the run id was run more than once: its number in the listed order or its `run_identity`. Without it, a run id with several executions exits `2` and lists them on stderr; this holds for the span file, the audit log and the fallback. In the span file a child run belongs to the execution whose span it hangs under or links to. Two executions whose `run_identity` text is the same (a fixed clock) are still listed separately, the later one with a `#2` suffix.
+- `trace --audit` alone is not deprecated. It groups the audit events of one run by `operation_id` and marks a report-only release as `release.decided:<decision>[unenforced]` (`--format tree` prints the span-shaped tree).
+- `App.development(...)` records spans to `spans.jsonl` beside the audit log by default (`trace=True`; a path, a `TracerProvider` or `None` change that) and `run` then suggests `trace --spans`. Without `opentelemetry-sdk` it prints `pip install 'motif-agent[otel-file]'` once on stderr, adds that `trace` can still show a run from the audit log, and goes on without spans. `App.secure(trace=provider)` takes a `TracerProvider` only.
 - `run --json` reads `{"agent": NAME, "input": {...}}` from stdin and writes one JSON object to stdout: `run_id`, `status` (`ok` or `error`), `outcome`, `reason`, `output`, `diagnostics`, `trace_id` and `message`, the run endpoint contract of `motif.viewer.schema`. A released JSON value is parsed into `output`; other content stays text. Errors are answered in the same shape with the exit code of the text mode. What the agent prints goes to stderr.
 - `dev` serves the viewer page through `motif.viewer.server`: `/manifest.json` is rebuilt with `motif-agent manifest` when a `.py` file changes, and `POST /run` hands each request to `motif-agent run --json` in a new process, one at a time, within `--timeout` seconds. It binds only loopback addresses, refuses a runtime whose posture is not development, and passes `--replay` to every run. The run endpoint checks `Host`, `Origin` and a token made at start.
 - The manifest lists each agent's `inputs`: the parameters after the context argument that a run can pass by name.
@@ -704,6 +822,7 @@ motif-agent dev --app module:function [--host 127.0.0.1] [--port 8000] [--allow-
 - `SecurityConfig.allow_unenforced_release` releases values whose verification fell short and records the real decision with `enforced=false`. It is only permitted with the development posture and is reported as `release_enforcement: disabled`.
 - `runtime.security_report()` reports every protection as `ACTIVE`, `NOT_DECLARED` or `DISABLED`. Any `DISABLED` entry makes `weakened` true.
 - Runs are opened only with `async with runtime.run(external_id) as ctx:`. Using a `ctx` after its block has ended raises `RunNotActive`.
+- `Runtime.development(...)` keeps a virtual clock fixed at 2026-01-01 so tests are deterministic. `App.development()` uses the real clock unless `runtime_options={"clock": ...}` is given.
 
 </details>
 

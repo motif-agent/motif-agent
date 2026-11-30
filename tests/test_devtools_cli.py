@@ -209,7 +209,7 @@ def test_the_module_entry_point_exits_with_the_cli_status(
     with pytest.raises(SystemExit) as exit_request:
         runpy.run_module("motif.agent.devtools", run_name="__main__")
     assert exit_request.value.code == 2
-    assert "--audit" in capsys.readouterr().err
+    assert "--run is required" in capsys.readouterr().err
 
 
 # --- manifest -------------------------------------------------------------------------------
@@ -223,9 +223,12 @@ def test_manifest_writes_json_to_standard_output(
     validate_manifest(manifest)
     assert manifest["version"] == "v1"
     assert [entry["id"] for entry in manifest["agents"]] == ["chat", "explode", "plain"]
-    assert {"from": f"{chat_app}.chat", "to": f"{chat_app}.draft", "certainty": "confirmed"} in (
-        manifest["edges"]
-    )
+    assert {
+        "from": f"{chat_app}.chat",
+        "to": f"{chat_app}.draft",
+        "certainty": "confirmed",
+        "kinds": [],
+    } in (manifest["edges"])
 
 
 def test_manifest_writes_the_output_file(
@@ -506,9 +509,12 @@ def test_trace_rebuilds_a_run_written_by_the_run_command(
     assert record["torn_tail"] is False
     assert record["invalid_lines"] == []
     [root] = record["operations"]
-    assert root["node_ids"] == [f"{chat_app}.draft"]
-    assert [event["event_type"] for event in root["events"]][0] == "block.started"
-    [model_call] = root["children"]
+    assert root["node_ids"] == [f"{chat_app}.chat"]
+    assert [event["event_type"] for event in root["events"]] == ["block.started", "block.completed"]
+    [block] = root["children"]
+    assert block["node_ids"] == [f"{chat_app}.draft"]
+    assert [event["event_type"] for event in block["events"]][0] == "block.started"
+    [model_call] = block["children"]
     targets = {event["target"] for event in model_call["events"]}
     assert targets == {"model_call:chat-model.complete"}
     run_events = [event["event_type"] for event in record["events_without_operation"]]

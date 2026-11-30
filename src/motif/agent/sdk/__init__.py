@@ -1,4 +1,11 @@
-from motif.agent.core.audit import AuditEvent, AuditEventType, AuditSink, EventObserver, TraceLink
+from motif.agent.core.audit import (
+    AsyncAuditSink,
+    AuditEvent,
+    AuditEventType,
+    AuditSink,
+    EventObserver,
+    TraceLink,
+)
 from motif.agent.core.digest import Snapshot
 from motif.agent.core.effects import EffectOutcome, EffectState
 from motif.agent.core.kernel import Adapter, Operation, OperationKind
@@ -14,7 +21,7 @@ from motif.agent.core.receipt import (
 from motif.agent.core.registry import AssuranceRegistry
 from motif.agent.core.release import ReleaseDecision, ReleaseResult
 from motif.agent.sdk.adapters import MODEL_ACTION, json_adapter
-from motif.agent.sdk.audit import AuditWriteFailed, current_operation_id
+from motif.agent.sdk.audit import AuditAsyncRequired, AuditWriteFailed, current_operation_id
 from motif.agent.sdk.backend import (
     AgentRegistry,
     BackendCapability,
@@ -35,6 +42,7 @@ from motif.agent.sdk.backend import (
     UnknownRun,
     UnsupportedOperation,
 )
+from motif.agent.sdk.context import Context
 from motif.agent.sdk.decorators import (
     Registered,
     ToolOutcomeUnconfirmed,
@@ -45,12 +53,20 @@ from motif.agent.sdk.decorators import (
     verifier,
 )
 from motif.agent.sdk.development import FaultProfile, VirtualClock
-from motif.agent.sdk.errors import SdkError, SdkWarning
+from motif.agent.sdk.errors import (
+    EffectIdConflict,
+    RunCapacityExceeded,
+    RunIdActive,
+    SdkError,
+    SdkWarning,
+    VerifierSignatureError,
+)
 from motif.agent.sdk.gate import GateMode, GateResult, OutputGate
 from motif.agent.sdk.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.observation import ResultKind, ResultObservation, ResultObserver
-from motif.agent.sdk.runtime import Context, RunNotActive, Runtime, wall_clock
+from motif.agent.sdk.runtime import RunNotActive, Runtime, wall_clock
 from motif.agent.sdk.security import (
+    EffectKeyRequired,
     Protection,
     ProtectionState,
     ProtectionStatus,
@@ -93,8 +109,13 @@ __all__ = [
     "MODEL_ACTION",
     "RunNotActive",
     "Runtime",
+    "EffectIdConflict",
+    "EffectKeyRequired",
+    "RunCapacityExceeded",
+    "RunIdActive",
     "SdkError",
     "SdkWarning",
+    "VerifierSignatureError",
     "GateMode",
     "GateResult",
     "OutputGate",
@@ -117,6 +138,8 @@ __all__ = [
     "node_spec_of",
     "register",
     "verifier",
+    "AsyncAuditSink",
+    "AuditAsyncRequired",
     "AuditEvent",
     "AuditEventType",
     "AuditSink",

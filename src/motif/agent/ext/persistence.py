@@ -1,7 +1,7 @@
 import hmac
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, fields, is_dataclass
 from datetime import datetime
 from pathlib import Path
@@ -13,6 +13,7 @@ from motif.agent.core.effects import (
     EffectState,
     IllegalTransition,
     InMemoryJournal,
+    JournalWrite,
     RecoveryMode,
 )
 from motif.agent.core.kernel import OperationKind
@@ -35,7 +36,11 @@ ANCHOR_FIELDS = frozenset({"sequence", "head_hash", "previous_mac", "mac"})
 RECORD_AUTH_LABEL = "record-auth"
 ANCHOR_TEMPORARY_PREFIX = ".tmp-anchor-"
 TEMPORARY_PREFIX = ".tmp-"
-JOURNAL_BODY_FIELDS = CHAIN_FIELDS | {"kind", "effect_id", "state", "meta"}
+JOURNAL_ENTRY_FIELDS = frozenset({"kind", "effect_id", "state", "meta"})
+JOURNAL_BODY_FIELDS = CHAIN_FIELDS | JOURNAL_ENTRY_FIELDS
+JOURNAL_BATCH_KIND = "batch"
+JOURNAL_BATCH_FIELDS = CHAIN_FIELDS | {"kind", "entries"}
+DEFAULT_JOURNAL_MAX_BATCH = 64
 SUPPORTED_RECOVERY_MODES = frozenset(mode.value for mode in RecoveryMode)
 
 
@@ -145,13 +150,19 @@ def persistence_policy(subject: str, body_fields: frozenset[str]) -> ChainPolicy
 
 class FileEffectJournal(ChainLog):
     replay_errors = (IllegalTransition, KeyError, ValueError, TypeError)
+    blocking = True
 
     def __init__(
         self,
         path: Path | str,
         anchor: HeadAnchor | None = None,
         require_anchor: bool = False,
+        *,
+        max_batch: int = DEFAULT_JOURNAL_MAX_BATCH,
     ) -> None:
+        if max_batch < 1:
+            raise ValueError(f"ext/persistence.py: {path}: max_batch must be at least 1")
+        self._max_batch = max_batch
         self._effects = InMemoryJournal()
         super().__init__(
             path,
@@ -160,17 +171,67 @@ class FileEffectJournal(ChainLog):
             require_anchor=require_anchor,
         )
 
+    @property
+    def max_batch(self) -> int:
+        return self._max_batch
+
     def begin(self, effect_id: str, meta: EffectMeta) -> None:
         self._require_open()
         self._effects.check_begin(effect_id)
-        self._commit_effect("begin", effect_id, EffectState.INTENT_RECORDED, encode_meta(meta))
+        self._commit_record(_entry_of(JournalWrite(effect_id, EffectState.INTENT_RECORDED, meta)))
         self._effects.begin(effect_id, meta)
 
     def append(self, effect_id: str, state: EffectState) -> None:
         self._require_open()
         self._effects.check_append(effect_id, state)
-        self._commit_effect("append", effect_id, state, None)
+        self._commit_record(_entry_of(JournalWrite(effect_id, state)))
         self._effects.append(effect_id, state)
+
+    def write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]:
+        self._require_open()
+        outcomes: list[Exception | None] = []
+        accepted: list[JournalWrite] = []
+        preview = InMemoryJournal()
+        for write in writes:
+            try:
+                self._preview(preview, write)
+            except (IllegalTransition, KeyError) as refusal:
+                outcomes.append(refusal)
+            else:
+                outcomes.append(None)
+                accepted.append(write)
+        for start in range(0, len(accepted), self._max_batch):
+            self._commit_writes(accepted[start : start + self._max_batch])
+        return outcomes
+
+    def _preview(self, preview: InMemoryJournal, write: JournalWrite) -> None:
+        effect_id = write.effect_id
+        if write.meta is not None:
+            self._effects.check_begin(effect_id)
+            preview.begin(effect_id, write.meta)
+            return
+        if preview.state_of(effect_id) is None:
+            history = self._effects.history(effect_id)
+            preview.begin(effect_id, self._effects.meta_of(effect_id))
+            for state in history[1:]:
+                preview.append(effect_id, state)
+        preview.append(effect_id, write.state)
+
+    def _commit_writes(self, writes: Sequence[JournalWrite]) -> None:
+        if len(writes) == 1:
+            self._commit_record(_entry_of(writes[0]))
+        else:
+            self._commit_record(
+                {"kind": JOURNAL_BATCH_KIND, "entries": [_entry_of(write) for write in writes]}
+            )
+        for write in writes:
+            self._apply(write)
+
+    def _apply(self, write: JournalWrite) -> None:
+        if write.meta is not None:
+            self._effects.begin(write.effect_id, write.meta)
+        else:
+            self._effects.append(write.effect_id, write.state)
 
     def state_of(self, effect_id: str) -> EffectState | None:
         return self._effects.state_of(effect_id)
@@ -184,28 +245,47 @@ class FileEffectJournal(ChainLog):
     def unfinished(self) -> tuple[str, ...]:
         return self._effects.unfinished()
 
+    def _body_fields_of(self, record: Mapping[str, Any]) -> frozenset[str]:
+        if record.get("kind") == JOURNAL_BATCH_KIND:
+            return JOURNAL_BATCH_FIELDS
+        return JOURNAL_BODY_FIELDS
+
     def _apply_replayed(self, body: Mapping[str, Any]) -> None:
-        effect_id = body["effect_id"]
+        if body["kind"] != JOURNAL_BATCH_KIND:
+            self._apply_entry(body)
+            return
+        entries = body["entries"]
+        if not isinstance(entries, list) or len(entries) < 2:
+            raise ValueError("batch must carry at least two entries")
+        for entry in entries:
+            if not isinstance(entry, dict) or set(entry) != JOURNAL_ENTRY_FIELDS:
+                raise ValueError("batch entry has unexpected fields")
+            self._apply_entry(entry)
+
+    def _apply_entry(self, entry: Mapping[str, Any]) -> None:
+        effect_id = entry["effect_id"]
         if not isinstance(effect_id, str):
             raise ValueError("effect id is not a string")
-        state = EffectState(body["state"])
-        if body["kind"] == "begin":
+        state = EffectState(entry["state"])
+        if entry["kind"] == "begin":
             if state is not EffectState.INTENT_RECORDED:
                 raise ValueError("begin must record the intent state")
-            self._effects.begin(effect_id, decode_meta(body["meta"]))
-        elif body["kind"] == "append":
-            if body["meta"] is not None:
+            self._effects.begin(effect_id, decode_meta(entry["meta"]))
+        elif entry["kind"] == "append":
+            if entry["meta"] is not None:
                 raise ValueError("append must not carry meta")
             self._effects.append(effect_id, state)
         else:
             raise ValueError("unknown record kind")
 
-    def _commit_effect(
-        self, kind: str, effect_id: str, state: EffectState, meta: dict[str, Any] | None
-    ) -> None:
-        self._commit_record(
-            {"kind": kind, "effect_id": effect_id, "state": state.value, "meta": meta}
-        )
+
+def _entry_of(write: JournalWrite) -> dict[str, Any]:
+    return {
+        "kind": "append" if write.meta is None else "begin",
+        "effect_id": write.effect_id,
+        "state": write.state.value,
+        "meta": None if write.meta is None else encode_meta(write.meta),
+    }
 
 
 class MonotonicCounter(Protocol):

@@ -13,6 +13,7 @@ from motif.agent.ext.analyzer_facts import (
     CallFact,
     CallSite,
     Certainty,
+    EdgeKind,
     FactKind,
     call_graph_facts,
 )
@@ -20,18 +21,30 @@ from motif.agent.sdk.decorators import FunctionVerifier
 from motif.agent.sdk.nodes import NodeKind, NodeSpec, node_spec_of, route_text
 
 FOLLOWED_KINDS = frozenset({NodeKind.AGENT, NodeKind.BLOCK})
+TARGET_FACT_KINDS = frozenset({FactKind.TOOL, FactKind.DELEGATE})
+DECLARED_API_KINDS = frozenset(
+    {FactKind.TOOL, FactKind.MODEL, FactKind.PARALLEL, FactKind.DELEGATE}
+)
 
 
 @dataclass
 class Graph:
     nodes: dict[str, tuple[NodeSpec, Any]] = field(default_factory=dict)
     edges: dict[tuple[str, str], Certainty] = field(default_factory=dict)
+    edge_kinds: dict[tuple[str, str], set[EdgeKind]] = field(default_factory=dict)
     routes: dict[Route, set[str]] = field(default_factory=dict)
     dimensions: dict[str, set[str]] = field(default_factory=dict)
     diagnostics: set[Diagnostic] = field(default_factory=set)
 
     def edge(self, source: str, target: str, certainty: Certainty) -> None:
         strengthen_edge(self.edges, source, target, certainty)
+
+    def node_edge(
+        self, source: str, target: NodeSpec, certainty: Certainty, kind: EdgeKind
+    ) -> None:
+        self.edge(source, target.node_id, certainty)
+        if target.kind is NodeKind.AGENT:
+            self.edge_kinds.setdefault((source, target.node_id), set()).add(kind)
 
     def route(self, source: str, route: Route, certainty: Certainty) -> None:
         self.routes.setdefault(route, set()).add(source)
@@ -146,7 +159,7 @@ class Builder:
 
     def _site(self, caller: NodeSpec, function: Any, site: CallSite) -> None:
         if site.fact is not None:
-            self._context_site(caller.node_id, site, site.fact)
+            self._context_site(caller.node_id, site, site.fact, function)
             return
         resolved, value = resolve(function, site.dotted_path)
         if resolved:
@@ -155,7 +168,7 @@ class Builder:
                 return
             certainty = _positional(site)
             self.add(spec, value)
-            self.graph.edge(caller.node_id, spec.node_id, certainty)
+            self.graph.node_edge(caller.node_id, spec, certainty, EdgeKind.CALL)
             for route in _routes_passed(function, site):
                 self.graph.route(caller.node_id, route, certainty)
             if certainty is Certainty.POSSIBLE:
@@ -181,14 +194,19 @@ class Builder:
         self.graph.edge(caller_id, target, Certainty.UNRESOLVED)
         self.graph.report("warning", code, message, caller_id)
 
-    def _context_site(self, caller_id: str, site: CallSite, fact: CallFact) -> None:
+    def _context_site(
+        self, caller_id: str, site: CallSite, fact: CallFact, function: Any = None
+    ) -> None:
         if fact.unresolved_reason is not None:
-            detail = (
-                "it uses the context in a way the analyser does not follow"
-                if fact.kind is FactKind.CONTEXT_USE
-                else "its arguments are not string literals or module constants, "
-                "so the target is unknown"
-            )
+            if fact.kind in DECLARED_API_KINDS:
+                detail = fact.unresolved_reason
+            elif fact.kind is FactKind.CONTEXT_USE:
+                detail = "it uses the context in a way the analyser does not follow"
+            else:
+                detail = (
+                    "its arguments are not string literals or module constants, "
+                    "so the target is unknown"
+                )
             self._unresolved(
                 caller_id,
                 site,
@@ -197,14 +215,44 @@ class Builder:
             )
             return
         certainty = _positional(site)
-        if fact.route is not None:
+        if fact.kind in TARGET_FACT_KINDS and function is not None:
+            self._target_site(caller_id, site, fact, function, certainty)
+        elif fact.route is not None:
             self.graph.route(caller_id, fact.route, certainty)
         elif fact.dimension is not None:
             self.graph.dimension(caller_id, fact.dimension, certainty)
+
+    def _target_site(
+        self, caller_id: str, site: CallSite, fact: CallFact, function: Any, certainty: Certainty
+    ) -> None:
+        resolved, value = resolve(function, fact.target)
+        spec = node_spec_of(value) if resolved else None
+        if spec is None:
+            return
+        self.add(spec, value)
+        if fact.kind is FactKind.DELEGATE:
+            self.graph.node_edge(caller_id, spec, certainty, EdgeKind.DELEGATE)
+            self._check_delegation(caller_id, spec, site)
+        else:
+            self.graph.edge(caller_id, spec.node_id, certainty)
+
+    def _check_delegation(self, caller_id: str, target: NodeSpec, site: CallSite) -> None:
+        caller = self.graph.nodes.get(caller_id)
+        if caller is None or caller[0].kind is not NodeKind.AGENT:
+            return
+        if target.node_id not in (caller[0].delegates_to or frozenset()):
+            self.graph.report(
+                "warning",
+                "delegation_not_declared",
+                f"{caller[0].name} delegates to {target.name} but does not list it in "
+                f"delegates_to, so the delegation is refused at run time "
+                f"({_site_location(site)}).",
+                caller_id,
+            )
 
 
 def _verification_check(verifier: Any) -> Any:
     if isinstance(verifier, FunctionVerifier):
         check = inspect.unwrap(cast(Callable[..., Any], verifier))
-        return check if inspect.iscoroutinefunction(check) else None
+        return check if verifier.mediated else None
     return getattr(verifier, "verify", None)

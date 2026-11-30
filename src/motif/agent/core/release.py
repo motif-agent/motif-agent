@@ -1,8 +1,10 @@
+import json
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
+from typing import Any
 
 from motif.agent.core.digest import Snapshot, digest_of_bytes
 from motif.agent.core.receipt import (
@@ -99,6 +101,15 @@ class ReleasePolicy:
         return self.required_dimensions.union(*(dimensions_of(node) for node in self.requirements))
 
 
+DEFAULT_STATUS_MAP: Mapping[ReleaseDecision, int] = {
+    ReleaseDecision.RELEASE: 200,
+    ReleaseDecision.REVISE: 422,
+    ReleaseDecision.BLOCK: 422,
+    ReleaseDecision.ABSTAIN: 422,
+    ReleaseDecision.HUMAN_REVIEW: 202,
+}
+
+
 @dataclass(frozen=True)
 class ReleaseResult:
     decision: ReleaseDecision
@@ -106,6 +117,23 @@ class ReleaseResult:
     reason: str
     diagnostics: tuple[Diagnostic, ...] = ()
     unenforced: ReleaseDecision | None = None
+
+    @property
+    def value(self) -> Any:
+        return None if self.content is None else json.loads(self.content)
+
+    def to_response(
+        self, status_map: Mapping[ReleaseDecision, int] | None = None
+    ) -> tuple[int, dict[str, Any]]:
+        statuses = (
+            DEFAULT_STATUS_MAP if status_map is None else {**DEFAULT_STATUS_MAP, **status_map}
+        )
+        body: dict[str, Any] = {"decision": self.decision.value, "reason": self.reason}
+        if self.decision is ReleaseDecision.RELEASE:
+            body["value"] = self.value
+        elif self.decision is not ReleaseDecision.HUMAN_REVIEW:
+            body["diagnostics"] = [diagnostic.code for diagnostic in self.diagnostics]
+        return statuses[self.decision], body
 
 
 @dataclass(frozen=True)

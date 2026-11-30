@@ -1,0 +1,304 @@
+import re
+from collections.abc import Awaitable, Callable, Iterable
+from dataclasses import dataclass, field
+from typing import Any, cast, overload
+
+from motif.agent.app_checks import CheckFunction, adapt_check
+from motif.agent.core.effects import RecoveryMode
+from motif.agent.core.kernel import Route
+from motif.agent.sdk.agent_calls import AgentRef
+from motif.agent.sdk.decorators import FunctionVerifier, Registered, agent, block, register
+from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.nodes import NodeKind, node_spec_of, route_text
+from motif.agent.sdk.tool_keys import KeyScope, KeySource
+
+MODULE = "app_registry.py"
+DEFAULT_ACTION = "call"
+KEYED_SCOPES = frozenset({"explicit", "call"})
+NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+@dataclass(frozen=True)
+class ToolDeclaration:
+    registered: Registered[..., Any]
+    named: bool
+    keyed: bool
+
+    @property
+    def label(self) -> str:
+        spec = node_spec_of(self.registered)
+        assert spec is not None and spec.route is not None
+        return route_text(spec.route)
+
+
+@dataclass
+class Declarations:
+    tools: list[ToolDeclaration] = field(default_factory=list)
+    checks: list[FunctionVerifier] = field(default_factory=list)
+    agents: list[Callable[..., Any]] = field(default_factory=list)
+    blocks: list[Callable[..., Any]] = field(default_factory=list)
+
+    def copy(self) -> "Declarations":
+        return Declarations(
+            list(self.tools), list(self.checks), list(self.agents), list(self.blocks)
+        )
+
+    def add_tool(self, declaration: ToolDeclaration, owner: str) -> None:
+        route = declaration.registered.route
+        for held in self.tools:
+            if held.registered.route == route:
+                raise SdkError(f"{MODULE}: {owner}: tool {declaration.label} is already registered")
+        self.tools.append(declaration)
+
+    def add_check(self, check: FunctionVerifier, owner: str) -> None:
+        identity = _identity(check)
+        if any(_identity(held) == identity for held in self.checks):
+            raise SdkError(
+                f"{MODULE}: {owner}: check '{check.verifier_id}' for dimension "
+                f"'{check.dimension_id}' is already registered"
+            )
+        self.checks.append(check)
+
+    def add_agent(self, function: Callable[..., Any], owner: str) -> None:
+        spec = node_spec_of(function)
+        assert spec is not None
+        if any(_spec_name(held) == spec.name for held in self.agents):
+            raise SdkError(f"{MODULE}: {owner}: agent '{spec.name}' is already registered")
+        self.agents.append(function)
+
+    def add_block(self, function: Callable[..., Any]) -> None:
+        self.blocks.append(function)
+
+
+def _identity(check: FunctionVerifier) -> tuple[str, str, str]:
+    return check.dimension_id, check.verifier_id, check.verifier_version
+
+
+def _spec_name(function: Callable[..., Any]) -> str:
+    spec = node_spec_of(function)
+    assert spec is not None
+    return spec.name
+
+
+def routes_of(calls: Iterable[Any] | None) -> list[Route] | None:
+    if calls is None:
+        return None
+    routes: list[Route] = []
+    for item in calls:
+        spec = node_spec_of(item)
+        if spec is not None and spec.kind is NodeKind.REGISTERED and spec.route is not None:
+            routes.append(spec.route)
+        else:
+            routes.append(item)
+    return routes
+
+
+def split_name(name: str) -> tuple[str, str]:
+    resource, separator, action = name.rpartition(".")
+    if not separator or not resource or not action:
+        raise SdkError(f"{MODULE}: tool: name '{name}' must be 'resource.action'")
+    return resource, action
+
+
+def declares_key(tool_key: Any) -> bool:
+    return tool_key.source is not None or str(tool_key.scope) in KEYED_SCOPES
+
+
+class ToolDecorator:
+    def __init__(self, registrar: "Registrar", name: str | None, options: dict[str, Any]) -> None:
+        self._registrar = registrar
+        self._name = name
+        self._options = options
+
+    def __call__[**P, R](self, function: Callable[P, Awaitable[R]], /) -> Registered[P, R]:
+        registrar = self._registrar
+        if self._name is None:
+            resource, action = function.__name__, DEFAULT_ACTION
+        else:
+            resource, action = split_name(self._name)
+        if registrar.namespace:
+            resource = f"{registrar.namespace}.{resource}"
+        registered = cast(Registered[P, R], register(resource, action, **self._options)(function))
+        keyed = declares_key(registered.tool_key)
+        registrar._declare_tool(ToolDeclaration(registered, self._name is not None, keyed))
+        return registered
+
+
+class Registrar:
+    def __init__(
+        self,
+        namespace: str = "",
+        *,
+        requires: Iterable[str] = (),
+        calls: Iterable[Any] | None = None,
+    ) -> None:
+        self.namespace = namespace
+        self._requires = tuple(dict.fromkeys(requires))
+        self._calls = routes_of(calls)
+        self._declarations = Declarations()
+
+    def _owner(self) -> str:
+        return self.namespace or "app"
+
+    def _ensure_open(self, what: str) -> None:
+        return None
+
+    def _admit_tool(self, declaration: ToolDeclaration) -> None:
+        return None
+
+    def _declare_tool(self, declaration: ToolDeclaration) -> None:
+        self._ensure_open("tool")
+        self._admit_tool(declaration)
+        self._declarations.add_tool(declaration, self._owner())
+
+    @overload
+    def tool[**P, R](self, function: Callable[P, Awaitable[R]], /) -> Registered[P, R]: ...
+
+    @overload
+    def tool[**P, R](
+        self,
+        function: None = None,
+        /,
+        *,
+        name: str | None = None,
+        key: KeySource | None = None,
+        key_scope: KeyScope | None = None,
+        encode: Callable[[Any], Any] | None = None,
+        decode: Callable[[Any], Any] | None = None,
+        recovery: RecoveryMode | None = None,
+        description: str | None = None,
+    ) -> Callable[[Callable[P, Awaitable[R]]], Registered[P, R]]: ...
+
+    def tool[**P, R](
+        self,
+        function: Callable[P, Awaitable[R]] | None = None,
+        /,
+        *,
+        name: str | None = None,
+        key: KeySource | None = None,
+        key_scope: KeyScope | None = None,
+        encode: Callable[[Any], Any] | None = None,
+        decode: Callable[[Any], Any] | None = None,
+        recovery: RecoveryMode | None = None,
+        description: str | None = None,
+    ) -> Any:
+        options: dict[str, Any] = {
+            "key": key,
+            "key_scope": key_scope,
+            "encode": encode,
+            "decode": decode,
+            "recovery": recovery,
+            "description": description,
+        }
+        decorator = ToolDecorator(self, name, options)
+        return decorator if function is None else decorator(function)
+
+    def check(
+        self,
+        dimension: str,
+        *,
+        verifier_id: str | None = None,
+        version: str = "1",
+        description: str | None = None,
+        needs_evidence: bool = False,
+    ) -> Callable[[CheckFunction], FunctionVerifier]:
+        def decorate(function: CheckFunction) -> FunctionVerifier:
+            self._ensure_open("check")
+            check = FunctionVerifier(
+                adapt_check(function, dimension),
+                dimension,
+                verifier_id or function.__name__,
+                version,
+                description,
+                mediated=False,
+                needs_evidence=needs_evidence,
+            )
+            self._declarations.add_check(check, self._owner())
+            return check
+
+        return decorate
+
+    @overload
+    def agent[**P, R](
+        self, function: Callable[P, Awaitable[R]], /
+    ) -> Callable[P, Awaitable[R]]: ...
+
+    @overload
+    def agent[**P, R](
+        self,
+        function: None = None,
+        /,
+        *,
+        requires: Iterable[str] = (),
+        description: str | None = None,
+        calls: Iterable[Any] | None = None,
+        calls_agents: Iterable[AgentRef] | None = None,
+        delegates_to: Iterable[AgentRef] | None = None,
+    ) -> Callable[[Callable[P, Awaitable[R]]], Callable[P, Awaitable[R]]]: ...
+
+    def agent[**P, R](
+        self,
+        function: Callable[P, Awaitable[R]] | None = None,
+        /,
+        *,
+        requires: Iterable[str] = (),
+        description: str | None = None,
+        calls: Iterable[Any] | None = None,
+        calls_agents: Iterable[AgentRef] | None = None,
+        delegates_to: Iterable[AgentRef] | None = None,
+    ) -> Any:
+        def decorate(target: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
+            self._ensure_open("agent")
+            declared = routes_of(calls)
+            wrapped = agent(
+                requires=(*self._requires, *requires),
+                description=description,
+                calls=self._calls if declared is None else declared,
+                calls_agents=calls_agents,
+                delegates_to=delegates_to,
+            )(target)
+            self._declarations.add_agent(wrapped, self._owner())
+            return wrapped
+
+        return decorate if function is None else decorate(function)
+
+    @overload
+    def block[**P, R](
+        self, function: Callable[P, Awaitable[R]], /
+    ) -> Callable[P, Awaitable[R]]: ...
+
+    @overload
+    def block[**P, R](
+        self,
+        function: None = None,
+        /,
+        *,
+        grants: Iterable[str] = (),
+        role: str | None = None,
+        description: str | None = None,
+        calls: Iterable[Any] | None = None,
+    ) -> Callable[[Callable[P, Awaitable[R]]], Callable[P, Awaitable[R]]]: ...
+
+    def block[**P, R](
+        self,
+        function: Callable[P, Awaitable[R]] | None = None,
+        /,
+        *,
+        grants: Iterable[str] = (),
+        role: str | None = None,
+        description: str | None = None,
+        calls: Iterable[Any] | None = None,
+    ) -> Any:
+        def decorate(target: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
+            self._ensure_open("block")
+            declared = routes_of(calls)
+            wrapped = block(
+                grants=grants,
+                role=role,
+                description=description,
+                calls=self._calls if declared is None else declared,
+            )(target)
+            self._declarations.add_block(wrapped)
+            return wrapped
+
+        return decorate if function is None else decorate(function)

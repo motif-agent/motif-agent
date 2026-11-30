@@ -8,12 +8,32 @@ from typing import Any, Concatenate, cast, overload
 
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.digest import Snapshot
-from motif.agent.core.effects import DefinitelyNotExecuted, EffectState, RecoveryMode
+from motif.agent.core.effects import (
+    RUN_EFFECT_PREFIX,
+    DefinitelyNotExecuted,
+    EffectState,
+    IllegalTransition,
+    RecoveryMode,
+)
 from motif.agent.core.effects import ToolOutcomeUnconfirmed as UnconfirmedToolOutcome
 from motif.agent.core.kernel import Operation, OperationKind, Route, json_bytes
 from motif.agent.core.permission_value import Permission
-from motif.agent.core.receipt import Verdict, VerificationCalls, VerificationResult
-from motif.agent.sdk.errors import SdkError
+from motif.agent.core.receipt import (
+    Diagnostic,
+    Verdict,
+    VerificationCalls,
+    VerificationResult,
+)
+from motif.agent.sdk.agent_calls import (
+    AgentRef,
+    adopt_receipts,
+    declared_agents,
+    enter_agent,
+    own_releases,
+    require_released_return,
+)
+from motif.agent.sdk.context import Context, failure_reason
+from motif.agent.sdk.errors import EffectIdConflict, SdkError
 from motif.agent.sdk.nodes import (
     NODE_SPEC_ATTRIBUTE,
     NodeKind,
@@ -23,14 +43,23 @@ from motif.agent.sdk.nodes import (
     node_spec_of,
 )
 from motif.agent.sdk.observation import ResultKind
-from motif.agent.sdk.runtime import Context, failure_reason
+from motif.agent.sdk.scopes import AGENT_UNIT_ATTRIBUTES
+from motif.agent.sdk.tool_keys import (
+    KeyScope,
+    KeySource,
+    ToolKey,
+    accepted_effect_id,
+    validate_tool_key,
+)
+from motif.agent.sdk.verifier_shape import is_mediated
 
 type ContextFunction[**P, R] = Callable[Concatenate[Context, P], Awaitable[R]]
 VerifierOutcome = Verdict | VerificationResult
 MediatedCheck = Callable[
-    [VerificationCalls, Snapshot, tuple[Snapshot, ...]], Awaitable[VerifierOutcome]
+    [VerificationCalls, Snapshot, tuple[Snapshot, ...]],
+    VerifierOutcome | Awaitable[VerifierOutcome],
 ]
-RuleCheck = Callable[[Snapshot, tuple[Snapshot, ...]], VerifierOutcome]
+RuleCheck = Callable[[Snapshot, tuple[Snapshot, ...]], VerifierOutcome | Awaitable[VerifierOutcome]]
 
 
 class VerificationFailed(SdkError):
@@ -58,7 +87,8 @@ def _require_policy(ctx: Context, node_id: str, requires: tuple[str, ...]) -> No
     if missing:
         raise SdkError(
             f"sdk/decorators.py: requires: agent '{node_id}' requires {missing} but the "
-            "runtime release policy does not; register it with Runtime.local(agents=[...])"
+            "runtime release policy does not; register it with Runtime.development(agents=[...]) "
+            "or Runtime.local(agents=[...])"
         )
 
 
@@ -102,6 +132,8 @@ def _wrap_agent[**P, R](
     requires: tuple[str, ...],
     description: str | None,
     calls: frozenset[Route] | None = None,
+    calls_agents: frozenset[str] | None = None,
+    delegates_to: frozenset[str] | None = None,
 ) -> ContextFunction[P, R]:
     _refuse_registered_tool(function, "agent")
     _require_async(function, "agent")
@@ -109,11 +141,36 @@ def _wrap_agent[**P, R](
 
     @functools.wraps(function)
     async def run_agent(ctx: Context, /, *args: P.args, **kwargs: P.kwargs) -> R:
+        operation_id = uuid.uuid4().hex
+        entered = await enter_agent(ctx, node_id, calls_agents, delegates_to)
         bound = ctx._for_agent(function.__name__, node_id=node_id)._within(calls)
-        bound._open_run()
+        bound = bound._enter_invocation(entered).scoped(operation_id)
+        await bound._open_run()
         _require_policy(bound, node_id, requires)
-        with bound._trace_scope():
-            return await function(bound, *args, **kwargs)
+        unit = {
+            "operation_id": operation_id,
+            "parent_operation_id": ctx.scope_operation_id,
+        }
+        await bound._audit(AuditEventType.BLOCK_STARTED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
+        try:
+            with bound._trace_scope(operation_id):
+                result = await function(bound, *args, **kwargs)
+                if requires and bound._isolated:
+                    result = await own_releases(bound, result)
+                if requires and bound._runtime.require_released_returns:
+                    require_released_return(bound, node_id, result)
+        except BaseException as error:
+            await bound._audit(
+                AuditEventType.BLOCK_FAILED,
+                reason_code=failure_reason(error),
+                attributes=AGENT_UNIT_ATTRIBUTES,
+                **unit,
+            )
+            raise
+        if bound._isolated:
+            adopt_receipts(ctx, bound)
+        await bound._audit(AuditEventType.BLOCK_COMPLETED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
+        return result
 
     _mark(
         run_agent,
@@ -125,6 +182,8 @@ def _wrap_agent[**P, R](
             requires=requires,
             location=location_of(function),
             calls=calls,
+            calls_agents=calls_agents,
+            delegates_to=delegates_to,
         ),
     )
     return run_agent
@@ -140,6 +199,8 @@ def agent[**P, R](
     requires: Iterable[str] = (),
     description: str | None = None,
     calls: Iterable[Route] | None = None,
+    calls_agents: Iterable[AgentRef] | None = None,
+    delegates_to: Iterable[AgentRef] | None = None,
 ) -> Callable[[ContextFunction[P, R]], ContextFunction[P, R]]: ...
 
 
@@ -150,12 +211,25 @@ def agent[**P, R](
     requires: Iterable[str] = (),
     description: str | None = None,
     calls: Iterable[Route] | None = None,
+    calls_agents: Iterable[AgentRef] | None = None,
+    delegates_to: Iterable[AgentRef] | None = None,
 ) -> ContextFunction[P, R] | Callable[[ContextFunction[P, R]], ContextFunction[P, R]]:
     required = tuple(dict.fromkeys(requires))
     scope = _call_scope(calls)
+    callable_agents = declared_agents(calls_agents, "calls_agents")
+    delegable_agents = declared_agents(delegates_to, "delegates_to")
     if function is not None:
-        return _wrap_agent(function, required, description, scope)
-    return functools.partial(_wrap_agent, requires=required, description=description, calls=scope)
+        return _wrap_agent(
+            function, required, description, scope, callable_agents, delegable_agents
+        )
+    return functools.partial(
+        _wrap_agent,
+        requires=required,
+        description=description,
+        calls=scope,
+        calls_agents=callable_agents,
+        delegates_to=delegable_agents,
+    )
 
 
 def _wrap_block[**P, R](
@@ -180,19 +254,19 @@ def _wrap_block[**P, R](
             "operation_id": operation_id,
             "parent_operation_id": ctx.scope_operation_id,
         }
-        scoped._audit(AuditEventType.BLOCK_STARTED, attributes=attributes, **unit)
+        await scoped._audit(AuditEventType.BLOCK_STARTED, attributes=attributes, **unit)
         try:
             with scoped._trace_scope(operation_id):
                 result = await function(scoped, *args, **kwargs)
         except BaseException as error:
-            scoped._audit(
+            await scoped._audit(
                 AuditEventType.BLOCK_FAILED,
                 reason_code=failure_reason(error),
                 attributes={**attributes, **annotations},
                 **unit,
             )
             raise
-        scoped._audit(
+        await scoped._audit(
             AuditEventType.BLOCK_COMPLETED, attributes={**attributes, **annotations}, **unit
         )
         scoped._observe_result(ResultKind.BLOCK, result, **unit)
@@ -250,6 +324,46 @@ def block[**P, R](
     )
 
 
+LOOKUP_HINT = (
+    "; if the tool only reads and repeating it is harmless, there is nothing to protect or "
+    "reconcile: for a side-effect-free lookup declare key_scope='call' instead of a key"
+)
+NOT_EXECUTED_STATES = frozenset({EffectState.FAILED, EffectState.ABANDONED})
+
+
+def _recorded_state(ctx: Context, effect_id: str) -> EffectState | None:
+    try:
+        return ctx._runtime.effects.journal.state_of(ctx._journal_effect_id(effect_id))
+    except Exception:
+        return None
+
+
+def _conflict(ctx: Context, effect_id: str) -> EffectIdConflict:
+    state = _recorded_state(ctx, effect_id)
+    prefix = f"sdk/decorators.py: tool: effect '{effect_id}'"
+    if state is EffectState.CONFIRMED:
+        message = (
+            f"{prefix} already completed (state {state.value}) and was not run again; "
+            "repeat it only as a separate effect, with a distinguishing value in the key"
+        )
+    elif state in NOT_EXECUTED_STATES:
+        message = (
+            f"{prefix} has a recorded attempt that did not execute (state "
+            f"{EffectState(state).value}) and was not run again; a new attempt needs a "
+            "distinguishing value in the key"
+        )
+    else:
+        name = "not readable" if state is None else state.value
+        message = (
+            f"{prefix} is in progress or its outcome is unknown (state {name}) and was not "
+            "run again; outcome unknown; do not retry with a different key; reconcile with "
+            "the provider first"
+        )
+    if effect_id.startswith(RUN_EFFECT_PREFIX):
+        message += LOOKUP_HINT
+    return EffectIdConflict(message, effect_id=effect_id, state=state)
+
+
 class Registered[**P, R]:
     def __init__(
         self,
@@ -260,9 +374,11 @@ class Registered[**P, R]:
         decode: Callable[[Any], Any] | None,
         recovery: RecoveryMode | None,
         description: str | None = None,
+        tool_key: ToolKey | None = None,
     ) -> None:
         functools.update_wrapper(cast(Any, self), implementation)
         self.implementation = implementation
+        self.tool_key = tool_key or ToolKey(None, None)
         self.route = route
         self.recovery = recovery
         self._encode = encode
@@ -287,10 +403,16 @@ class Registered[**P, R]:
         bound = self._signature.bind(*args, **kwargs)
         bound.apply_defaults()
         _, resource, action = self.route
+        accepted_effect_id(effect_id)
         tool_context = ctx._at_node(self._node_id)
-        outcome = await tool_context.call(
-            resource, action, dict(bound.arguments), effect_id=effect_id
-        )
+        try:
+            outcome = await tool_context.call(
+                resource, action, dict(bound.arguments), effect_id=effect_id
+            )
+        except IllegalTransition as error:
+            if isinstance(error, EffectIdConflict) or "already has a record" not in str(error):
+                raise
+            raise _conflict(ctx, effect_id) from error
         if outcome.state is not EffectState.CONFIRMED or outcome.result is None:
             raise ToolOutcomeUnconfirmed(effect_id, outcome.state)
         value = json.loads(outcome.result)
@@ -331,8 +453,10 @@ class _Registration:
         decode: Callable[[Any], Any] | None,
         recovery: RecoveryMode | None,
         description: str | None,
+        tool_key: ToolKey,
     ) -> None:
         self._permission = permission
+        self._tool_key = tool_key
         self._encode = encode
         self._decode = decode
         self._recovery = recovery
@@ -357,24 +481,29 @@ class _Registration:
             decode=self._decode,
             recovery=self._recovery,
             description=self._description,
+            tool_key=validate_tool_key(
+                self._tool_key.source, self._tool_key.scope, inspect.signature(target)
+            ),
         )
 
     def _register_node(self, node: Any, spec: NodeSpec) -> Any:
-        if (self._encode, self._decode, self._recovery, self._description) != (
-            None,
-            None,
-            None,
-            None,
-        ):
+        if (
+            self._encode,
+            self._decode,
+            self._recovery,
+            self._description,
+            self._tool_key.source,
+            self._tool_key.scope,
+        ) != (None, None, None, None, None, None):
             raise SdkError(
-                "sdk/decorators.py: register: encode, decode, recovery and description apply "
-                f"to tool functions, not to {spec.kind.value} '{spec.name}'"
+                "sdk/decorators.py: register: encode, decode, recovery, description, key and "
+                f"key_scope apply to tool functions, not to {spec.kind.value} '{spec.name}'"
             )
         permission = self._permission
 
         @functools.wraps(node)
         async def run_registered(ctx: Context, /, *args: Any, **kwargs: Any) -> Any:
-            ctx._require_permission(permission)
+            await ctx._require_permission(permission)
             return await node(ctx, *args, **kwargs)
 
         _mark(run_registered, replace(spec, permission=permission))
@@ -385,6 +514,8 @@ def register(
     resource: str,
     action: str,
     *,
+    key: KeySource | None = None,
+    key_scope: KeyScope | None = None,
     encode: Callable[[Any], Any] | None = None,
     decode: Callable[[Any], Any] | None = None,
     recovery: RecoveryMode | None = None,
@@ -398,6 +529,7 @@ def register(
         decode=decode,
         recovery=recovery,
         description=description,
+        tool_key=validate_tool_key(key, key_scope, None),
     )
 
 
@@ -409,13 +541,18 @@ class FunctionVerifier:
         verifier_id: str,
         version: str,
         description: str | None = None,
+        *,
+        mediated: bool | None = None,
+        needs_evidence: bool = False,
     ) -> None:
+        self._mediated = is_mediated(function, mediated)
         functools.update_wrapper(cast(Any, self), function)
         self.verifier_id = verifier_id
         self.verifier_version = version
         self.dimension_id = dimension
+        self.mediated = self._mediated
+        self.needs_evidence = needs_evidence
         self._function = function
-        self._mediated = inspect.iscoroutinefunction(function)
         _mark(
             self,
             NodeSpec(
@@ -433,9 +570,17 @@ class FunctionVerifier:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: tuple[Snapshot, ...]
     ) -> VerifierOutcome:
+        if self.needs_evidence and not evidence:
+            return VerificationResult(
+                Verdict.UNKNOWN, (Diagnostic("evidence_missing", target=self.dimension_id),)
+            )
         if self._mediated:
-            return await cast(MediatedCheck, self._function)(calls, subject, evidence)
-        return cast(RuleCheck, self._function)(subject, evidence)
+            produced = cast(MediatedCheck, self._function)(calls, subject, evidence)
+        else:
+            produced = cast(RuleCheck, self._function)(subject, evidence)
+        if inspect.isawaitable(produced):
+            return await produced
+        return produced
 
 
 def verifier(
@@ -444,10 +589,18 @@ def verifier(
     verifier_id: str | None = None,
     version: str = "1",
     description: str | None = None,
+    mediated: bool | None = None,
+    needs_evidence: bool = False,
 ) -> Callable[[MediatedCheck | RuleCheck], FunctionVerifier]:
     def decorate(function: MediatedCheck | RuleCheck) -> FunctionVerifier:
         return FunctionVerifier(
-            function, dimension, verifier_id or function.__name__, version, description
+            function,
+            dimension,
+            verifier_id or function.__name__,
+            version,
+            description,
+            mediated=mediated,
+            needs_evidence=needs_evidence,
         )
 
     return decorate

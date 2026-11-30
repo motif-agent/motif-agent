@@ -53,6 +53,9 @@ class SecurityPosture(StrEnum):
 class SecurityConfigurationError(Exception): ...
 
 
+class EffectKeyRequired(SecurityConfigurationError): ...
+
+
 class Protection(StrEnum):
     POLICY_BUNDLE = "policy_bundle"
     RISK_TIERING = "risk_tiering"
@@ -820,7 +823,7 @@ class SecurityAssembly:
     def protect(self, route: Route, adapter: Adapter) -> Adapter:
         ledger = self._ledger
         if ledger is not None and ledger.requirements.requires(route):
-            hook = None if self._audit is None else self._audit.approval_consumed
+            hook = None if self._audit is None else self._audit.consumption_hook
             return approved(adapter, ledger, route, hook)
         return adapter
 
@@ -832,7 +835,7 @@ class SecurityAssembly:
         if self._audit is not None:
             if self._holder is not None:
                 self._holder.attach(self._audit)
-            kernel.add_execution_guard(self._audit.authorization_guard)
+            kernel.add_execution_guard(self._audit.execution_guard)
 
     def protection_facts(self) -> ProtectionFacts:
         holder = self._holder

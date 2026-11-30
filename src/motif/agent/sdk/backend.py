@@ -1,26 +1,35 @@
+import asyncio
 import json
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from enum import StrEnum
+from functools import partial
 from typing import Any, Protocol
 
 from motif.agent.core.digest import UnverifiableValue, snapshot_of
 from motif.agent.core.effects import (
+    GLOBAL_EFFECT_PREFIX,
     EffectJournal,
+    EffectMeta,
     EffectOutcome,
     EffectState,
+    GeneratedEffectId,
     RecoveryMode,
     RetryNotSafe,
+    effect_id_part,
 )
 from motif.agent.core.kernel import Operation, OperationKind
 from motif.agent.core.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.run_identity import RunIdentity
 from motif.agent.sdk.audit import AuditWriteFailed
+from motif.agent.sdk.context import Context, leased
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.limits import DEFAULT_CLOSING_SECONDS
 from motif.agent.sdk.nodes import node_spec_of
-from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL, Context, Runtime, leased
+from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL, Runtime
 from motif.agent.sdk.security import SecurityPosture
+from motif.agent.sdk.tool_keys import accepted_effect_id
 
 AgentFunction = Callable[..., Awaitable[Any]]
 
@@ -269,6 +278,7 @@ class _TrackingContext(Context):
         self._seen: set[str] = set()
         self.outcomes: dict[str, EffectOutcome] = {}
         self.results_lost: set[str] = set()
+        self.cancelled: set[str] = set()
 
     @leased
     async def call(
@@ -276,7 +286,11 @@ class _TrackingContext(Context):
     ) -> EffectOutcome:
         first_use = effect_id not in self._seen
         self._seen.add(effect_id)
-        outcome = await self._dispatch(resource, action, value, effect_id, first_use)
+        try:
+            outcome = await self._dispatch(resource, action, value, effect_id, first_use)
+        except asyncio.CancelledError:
+            self.cancelled.add(effect_id)
+            raise
         self.outcomes[effect_id] = outcome
         return outcome
 
@@ -286,11 +300,13 @@ class _TrackingContext(Context):
         return await Context.call(self, resource, action, value, effect_id=effect_id)
 
     def effects_needing_review(self) -> tuple[str, ...]:
-        return tuple(
+        unresolved = [
             effect_id
             for effect_id, outcome in self.outcomes.items()
             if outcome.state in REVIEW_EFFECT_STATES or effect_id in self.results_lost
-        )
+        ]
+        unresolved.extend(sorted(self.cancelled.difference(unresolved)))
+        return tuple(unresolved)
 
 
 @dataclass(frozen=True)
@@ -306,18 +322,34 @@ def agent_id_of(agent: AgentFunction, name: str) -> str:
     return name if spec is None else spec.name
 
 
+async def _drain_run(context: _TrackingContext, closing_seconds: float) -> None:
+    lifecycle = context._lifecycle
+    if lifecycle.finished:
+        return
+    lifecycle.begin_closing()
+    await lifecycle.drain(closing_seconds)
+
+
 async def _run_agent(
     agent: AgentFunction,
     request: ExecutionRequest,
     context: _TrackingContext,
+    closing_seconds: float,
     attributes: Mapping[str, str] | None = None,
 ) -> _AgentRun:
     run_id = request.run_id
     owned = False
+    raw_output: Any = None
+    raised: Exception | None = None
     try:
-        owned = context._open_run(attributes)
+        owned = await context._open_run(attributes)
         raw_output = await agent(context, **request.input)
-    except Exception as error:
+    except Exception as failure:
+        raised = failure
+    if owned:
+        await _drain_run(context, closing_seconds)
+    if raised is not None:
+        error = raised
         summary = f"{type(error).__name__}: {error}"
         review = context.effects_needing_review()
         if review:
@@ -376,9 +408,9 @@ async def _run_agent(
     )
 
 
-def _close_run(context: _TrackingContext, run: _AgentRun) -> ExecutionResult:
+async def _close_run(context: _TrackingContext, run: _AgentRun) -> ExecutionResult:
     if run.owned:
-        context._close_run(run.output, failure=run.failure)
+        await context._close_run(run.output, failure=run.failure)
     return run.result
 
 
@@ -389,9 +421,16 @@ def _agent_context(
 
 
 class NativeBackend:
-    def __init__(self, runtime: Runtime, agents: AgentRegistry) -> None:
+    def __init__(
+        self,
+        runtime: Runtime,
+        agents: AgentRegistry,
+        *,
+        closing_seconds: float = DEFAULT_CLOSING_SECONDS,
+    ) -> None:
         self._runtime = runtime
         self._agents = agents
+        self._closing_seconds = closing_seconds
 
     @property
     def capabilities(self) -> frozenset[BackendCapability]:
@@ -404,7 +443,8 @@ class NativeBackend:
             context = _agent_context(
                 _TrackingContext(self._runtime, identity, request.principal), agent, request
             )
-            return _close_run(context, await _run_agent(agent, request, context))
+            run = await _run_agent(agent, request, context, self._closing_seconds)
+            return await _close_run(context, run)
         finally:
             self._runtime._unclaim_run(identity)
 
@@ -414,37 +454,74 @@ class NativeBackend:
         )
 
 
+@dataclass(frozen=True)
+class _JournalSlot:
+    journal_id: str
+    state: EffectState | None
+    meta: EffectMeta | None
+
+
+def _slot_in(journal: EffectJournal, candidates: Sequence[str], first_use: bool) -> _JournalSlot:
+    latest_id, latest_state = candidates[-1], None
+    for candidate in candidates:
+        recorded = journal.state_of(candidate)
+        if recorded is not None:
+            latest_id, latest_state = candidate, recorded
+            break
+    base = latest_id
+    generation = 0
+    while latest_state is not None:
+        successor = f"{base}{GENERATION_SEPARATOR}{generation + 1}"
+        successor_state = journal.state_of(successor)
+        if successor_state is None:
+            break
+        generation += 1
+        latest_id, latest_state = successor, successor_state
+    if latest_state is EffectState.ABANDONED and first_use:
+        return _JournalSlot(f"{base}{GENERATION_SEPARATOR}{generation + 1}", None, None)
+    meta = None if latest_state is None else journal.meta_of(latest_id)
+    return _JournalSlot(latest_id, latest_state, meta)
+
+
 class _JournaledContext(_TrackingContext):
     def __init__(
         self,
         runtime: Runtime,
-        journal: EffectJournal,
         store: RunStore,
         request: ExecutionRequest,
         identity: RunIdentity,
         prior: Mapping[str, EffectEntry],
     ) -> None:
         super().__init__(runtime, identity, request.principal)
-        self._journal = journal
         self._store = store
         self._prior = prior
+        self._journal_ids: dict[str, str] = {}
 
     async def _dispatch(
         self, resource: str, action: str, value: Any, effect_id: str, first_use: bool
     ) -> EffectOutcome:
+        generated = isinstance(effect_id, GeneratedEffectId)
+        effect_id = accepted_effect_id(effect_id)
         payload = snapshot_of(value)
         operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
         await self._refuse_out_of_scope(operation, effect_id)
-        journal_id, state = self._journal_slot(effect_id, first_use)
         effects = self._runtime.effects
-        if state is None or not first_use:
+        slot = await effects.read_journal(
+            partial(
+                _slot_in,
+                candidates=self._journal_candidates(effect_id, generated),
+                first_use=first_use,
+            )
+        )
+        journal_id, state, meta = slot.journal_id, slot.state, slot.meta
+        self._journal_ids[effect_id] = journal_id
+        if state is None or meta is None or not first_use:
             outcome = await self._audited_effect(
                 operation,
                 effect_id,
                 lambda: effects.run(operation, payload, effect_id=journal_id),
             )
         else:
-            meta = self._journal.meta_of(journal_id)
             if meta.payload_digest != payload.digest or meta.route != operation.route:
                 raise RetryNotSafe(
                     f"sdk/backend.py: effect: '{effect_id}' differs from its recorded intent"
@@ -457,13 +534,21 @@ class _JournaledContext(_TrackingContext):
                     effect_id,
                     lambda: effects.retry(operation, payload, effect_id=journal_id),
                 )
+            elif self._recorded_outside_this_run(effect_id, generated):
+                if state in REVIEW_EFFECT_STATES:
+                    self.outcomes[effect_id] = EffectOutcome(effect_id, state, None)
+                outcome = await self._audited_effect(
+                    operation,
+                    effect_id,
+                    lambda: effects.run(operation, payload, effect_id=journal_id),
+                )
             else:
-                outcome = self._replayed(operation, journal_id, state, effect_id)
+                outcome = await self._replayed(operation, journal_id, state, effect_id)
         outcome = replace(outcome, effect_id=effect_id)
         self._remember(effect_id, outcome)
         return outcome
 
-    def _replayed(
+    async def _replayed(
         self, operation: Operation, journal_id: str, state: EffectState, effect_id: str
     ) -> EffectOutcome:
         self._runtime.observe_replayed_source(operation.route, self._run_id)
@@ -474,23 +559,25 @@ class _JournaledContext(_TrackingContext):
             if result is None:
                 self.results_lost.add(effect_id)
         outcome = EffectOutcome(journal_id, state, result)
-        self._record_replayed(operation, outcome, effect_id)
+        await self._record_replayed(operation, outcome, effect_id)
         return outcome
 
-    def _journal_slot(self, effect_id: str, first_use: bool) -> tuple[str, EffectState | None]:
-        base = f"{self.run_id}{SCOPE_SEPARATOR}{effect_id}"
-        latest_id, latest_state = base, self._journal.state_of(base)
-        generation = 0
-        while latest_state is not None:
-            successor = f"{base}{GENERATION_SEPARATOR}{generation + 1}"
-            successor_state = self._journal.state_of(successor)
-            if successor_state is None:
-                break
-            generation += 1
-            latest_id, latest_state = successor, successor_state
-        if latest_state is EffectState.ABANDONED and first_use:
-            return f"{base}{GENERATION_SEPARATOR}{generation + 1}", None
-        return latest_id, latest_state
+    def _journal_candidates(self, effect_id: str, generated: bool) -> tuple[str, ...]:
+        earlier = f"{self.run_id}{SCOPE_SEPARATOR}{effect_id}"
+        current = (
+            effect_id if generated else f"{effect_id_part(self.run_id)}{SCOPE_SEPARATOR}{effect_id}"
+        )
+        return (earlier,) if earlier == current else (earlier, current)
+
+    def _recorded_outside_this_run(self, effect_id: str, generated: bool) -> bool:
+        return (
+            generated
+            and effect_id.startswith(GLOBAL_EFFECT_PREFIX)
+            and effect_id not in self._prior
+        )
+
+    def _journal_effect_id(self, effect_id: str) -> str:
+        return self._journal_ids.get(effect_id, effect_id)
 
     def _remember(self, effect_id: str, outcome: EffectOutcome) -> None:
         record = self._store.load(self.run_id)
@@ -509,6 +596,7 @@ class JournaledBackend:
         journal: EffectJournal,
         store: RunStore,
         require_secure: bool = False,
+        closing_seconds: float = DEFAULT_CLOSING_SECONDS,
     ) -> None:
         if require_secure and (
             runtime.posture is not SecurityPosture.SECURE or runtime.security_report().weakened
@@ -523,6 +611,7 @@ class JournaledBackend:
         self._agents = agents
         self._journal = journal
         self._store = store
+        self._closing_seconds = closing_seconds
 
     @property
     def capabilities(self) -> frozenset[BackendCapability]:
@@ -573,6 +662,22 @@ class JournaledBackend:
             self._runtime.effects.recover()
         except AuditWriteFailed as failure:
             unrecorded = failure
+        return self._interrupted(running, unrecorded)
+
+    async def arecover_interrupted(self) -> tuple[str, ...]:
+        running = sorted(self._store.running())
+        if not running:
+            return ()
+        unrecorded: AuditWriteFailed | None = None
+        try:
+            await self._runtime.effects.arecover()
+        except AuditWriteFailed as failure:
+            unrecorded = failure
+        return self._interrupted(running, unrecorded)
+
+    def _interrupted(
+        self, running: Sequence[str], unrecorded: AuditWriteFailed | None
+    ) -> tuple[str, ...]:
         marked: list[str] = []
         for run_id in running:
             record = self._store.load(run_id)
@@ -610,7 +715,6 @@ class JournaledBackend:
             context = _agent_context(
                 _JournaledContext(
                     self._runtime,
-                    self._journal,
                     self._store,
                     request,
                     record.identity,
@@ -624,12 +728,12 @@ class JournaledBackend:
                 if resumed_from is None
                 else {"resumed": "true", "resumed_from": resumed_from.trail_text}
             )
-            run = await _run_agent(agent, request, context, attributes)
+            run = await _run_agent(agent, request, context, self._closing_seconds, attributes)
             stored = self._store.load(request.run_id)
             if stored is None:
                 raise BackendError(f"sdk/backend.py: run: '{request.run_id}' has no stored record")
             try:
-                result = _close_run(context, run)
+                result = await _close_run(context, run)
             except AuditWriteFailed:
                 unrecorded = ExecutionResult(
                     request.run_id,

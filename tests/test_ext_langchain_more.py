@@ -169,14 +169,14 @@ async def test_mediated_tool_returns_confirmed_results_and_refuses_others() -> N
     wrapped = LangChainTool(add, "calc", "add").mediated(confirmed)
     assert wrapped.name == "add" and wrapped.description == add.description
     assert await wrapped.ainvoke({"a": 1, "b": 2}) == {"sum": 3}
-    assert confirmed.calls == [("calc", "add", {"a": 1, "b": 2}, "run-9:add:1")]
+    assert confirmed.calls == [("calc", "add", {"a": 1, "b": 2}, "c:=run-9:add:1")]
     for outcome in (
         EffectOutcome("x", EffectState.UNKNOWN, b"1"),
         EffectOutcome("x", EffectState.CONFIRMED, None),
     ):
         context = Context(outcome=outcome)
         with pytest.raises(
-            ToolOutcomeUnconfirmed, match="effect 'run-9:add:1' ended in state"
+            ToolOutcomeUnconfirmed, match="effect 'c:=run-9:add:1' ended in state"
         ) as raised:
             await LangChainTool(add, "calc", "add").mediated(context).ainvoke({"a": 1, "b": 2})
         assert raised.value.state is outcome.state

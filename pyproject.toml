@@ -43,6 +43,10 @@ mistral = ["mistralai>=3.9", "httpx2>=2,<3"]
 cohere = ["cohere>=5.0", "httpx>=0.28", "httpx2>=2,<3"]
 bedrock = ["boto3>=1.35"]
 ollama = ["ollama>=0.4.7", "httpx>=0.28", "httpx2>=2,<3"]
+fastapi = ["fastapi>=0.110"]
+
+[tool.uv.sources]
+motif-viewer = { git = "https://github.com/motif-agent/motif-viewer", rev = "1ff261feb143dbcd10d911684444e9355a28c970" }
 
 [dependency-groups]
 dev = [
@@ -68,6 +72,7 @@ dev = [
     "boto3>=1.35",
     "ollama>=0.4.7",
     "psycopg[binary]>=3.2",
+    "fastapi>=0.110",
 ]
 
 [build-system]
@@ -102,6 +107,14 @@ python_version = "3.12"
 files = ["src", "tests", "scripts"]
 mypy_path = ["src", "tests"]
 explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["fastapi", "fastapi.*", "starlette", "starlette.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["test_ext_fastapi"]
+disallow_untyped_decorators = false
 
 [tool.coverage.run]
 source = ["motif.agent"]

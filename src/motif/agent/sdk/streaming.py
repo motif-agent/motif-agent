@@ -7,7 +7,7 @@ from typing import Protocol
 
 from motif.agent.core.digest import snapshot_of
 from motif.agent.core.release import ReleaseDecision, ReleaseResult
-from motif.agent.sdk.runtime import Context
+from motif.agent.sdk.context import Context
 
 DEFAULT_CHUNK_SIZE = 4096
 DEFAULT_MAX_BUFFER_BYTES = 1_048_576

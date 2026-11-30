@@ -1,0 +1,204 @@
+import copy
+import uuid
+from collections.abc import Callable, Iterable
+from typing import TYPE_CHECKING, Any
+
+from motif.agent.core.audit import AuditEventType
+from motif.agent.core.digest import digest_of_bytes
+from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.release import ReleaseDecision, ReleaseResult
+from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.nodes import NodeKind, node_spec_of
+from motif.agent.sdk.scopes import InvocationScope
+
+if TYPE_CHECKING:
+    from motif.agent.sdk.context import Context
+
+AGENT_NOT_DECLARED = "agent_not_declared"
+AGENT_CYCLE = "agent_cycle"
+AGENT_DEPTH_EXCEEDED = "agent_depth_exceeded"
+MAX_RESULT_DEPTH = 64
+
+type AgentRef = Callable[..., Any] | str
+
+
+def declared_agents(items: Iterable[AgentRef] | None, option: str) -> frozenset[str] | None:
+    if items is None:
+        return None
+    if isinstance(items, str):
+        raise SdkError(f"sdk/agent_calls: {option}: expects a list of agents, not a string")
+    node_ids: set[str] = set()
+    for item in items:
+        if isinstance(item, str) and item:
+            node_ids.add(item)
+            continue
+        spec = None if isinstance(item, str) else node_spec_of(item)
+        if spec is None or spec.kind is not NodeKind.AGENT:
+            raise SdkError(
+                f"sdk/agent_calls: {option}: {item!r} must be an @agent function or a node id"
+            )
+        node_ids.add(spec.node_id)
+    return frozenset(node_ids)
+
+
+async def deny(ctx: "Context", target: str, reason: str) -> MediationDenied:
+    await ctx._audit(
+        AuditEventType.OPERATION_DENIED,
+        operation_id=uuid.uuid4().hex,
+        parent_operation_id=ctx.scope_operation_id,
+        target=target,
+        reason_code=reason,
+    )
+    return MediationDenied(reason)
+
+
+def _violation(ctx: "Context", node_id: str) -> str | None:
+    caller = ctx._invocation
+    runtime = ctx._runtime
+    if caller.calls_agents is not None and node_id not in caller.calls_agents:
+        return AGENT_NOT_DECLARED
+    if node_id in caller.stack and not runtime.allow_agent_cycles:
+        return AGENT_CYCLE
+    if len(caller.stack) + 1 > runtime.max_agent_depth:
+        return AGENT_DEPTH_EXCEEDED
+    return None
+
+
+async def enter_agent(
+    ctx: "Context",
+    node_id: str,
+    calls_agents: frozenset[str] | None,
+    delegates_to: frozenset[str] | None,
+) -> InvocationScope:
+    reason = _violation(ctx, node_id)
+    if reason is not None:
+        raise await deny(ctx, f"agent:{node_id}", reason)
+    return InvocationScope(
+        stack=(*ctx._invocation.stack, node_id),
+        calls_agents=calls_agents,
+        delegates_to=delegates_to,
+    )
+
+
+def adopt_receipts(parent: "Context", child: "Context") -> None:
+    scope = child._invocation
+    subject = scope.last_subject
+    if subject is None:
+        return
+    destination = parent._invocation
+    for shelf in (scope.issued, scope.adopted, scope.stale):
+        for receipt in shelf.about(subject):
+            if parent._expired(receipt):
+                destination.adopted.discard(receipt)
+                destination.stale.add(receipt)
+            else:
+                destination.adopted.add(receipt)
+
+
+class _OwnReleases:
+    def __init__(self, ctx: "Context") -> None:
+        self._ctx = ctx
+        self._judged: dict[str, ReleaseResult] = {}
+        self._open: set[int] = set()
+
+    async def of(self, value: Any, depth: int = 0) -> Any:
+        if isinstance(value, ReleaseResult):
+            return await self._own(value)
+        if not isinstance(value, list | tuple | dict) or id(value) in self._open:
+            return value
+        if depth >= MAX_RESULT_DEPTH:
+            raise SdkError(
+                "sdk/agent_calls.py: agent result: nested deeper than "
+                f"{MAX_RESULT_DEPTH} containers; it cannot be checked for release results"
+            )
+        self._open.add(id(value))
+        try:
+            if isinstance(value, dict):
+                return await self._mapping(value, depth)
+            return await self._sequence(value, depth)
+        finally:
+            self._open.discard(id(value))
+
+    async def _mapping(self, value: dict[Any, Any], depth: int) -> Any:
+        items = {key: await self.of(item, depth + 1) for key, item in value.items()}
+        if all(items[key] is item for key, item in value.items()):
+            return value
+        rebuilt = copy.copy(value)
+        rebuilt.update(items)
+        return rebuilt
+
+    async def _sequence(self, value: list[Any] | tuple[Any, ...], depth: int) -> Any:
+        items = [await self.of(item, depth + 1) for item in value]
+        if all(new is old for new, old in zip(items, value, strict=True)):
+            return value
+        if isinstance(value, list):
+            rebuilt = copy.copy(value)
+            rebuilt[:] = items
+            return rebuilt
+        if type(value) is tuple:
+            return tuple(items)
+        return type(value)(*items) if hasattr(value, "_fields") else type(value)(items)
+
+    async def _own(self, result: ReleaseResult) -> ReleaseResult:
+        if result.decision is not ReleaseDecision.RELEASE or result.content is None:
+            return result
+        digest = digest_of_bytes(result.content)
+        if digest in self._ctx._invocation.released:
+            return result
+        if digest not in self._judged:
+            self._judged[digest] = await self._ctx.release(result.value)
+        return self._judged[digest]
+
+
+async def own_releases(ctx: "Context", value: Any) -> Any:
+    return await _OwnReleases(ctx).of(value)
+
+
+class UnreleasedReturn(SdkError): ...
+
+
+class _ReleasedOnly:
+    def __init__(self, ctx: "Context", node_id: str) -> None:
+        isolated = ctx._isolated
+        self._decided = ctx._invocation.released if isolated else ctx._lifecycle.released
+        self._span = "agent call" if isolated else "run"
+        self._node_id = node_id
+        self._open: set[int] = set()
+
+    def _refuse(self, what: str) -> UnreleasedReturn:
+        return UnreleasedReturn(
+            f"sdk/agent_calls.py: agent '{self._node_id}': require_released_returns is on "
+            f"and the agent returned {what}; return the ReleaseResult from ctx.release, "
+            "None, or a list, tuple or dict holding only those"
+        )
+
+    def check(self, value: Any, depth: int = 0) -> None:
+        if value is None:
+            return
+        if isinstance(value, ReleaseResult):
+            self._decided_here(value)
+            return
+        if not isinstance(value, list | tuple | dict):
+            raise self._refuse(f"a {type(value).__name__} that did not pass ctx.release")
+        if id(value) in self._open:
+            return
+        if depth >= MAX_RESULT_DEPTH:
+            raise self._refuse(f"a result nested deeper than {MAX_RESULT_DEPTH} containers")
+        self._open.add(id(value))
+        try:
+            for item in value.values() if isinstance(value, dict) else value:
+                self.check(item, depth + 1)
+        finally:
+            self._open.discard(id(value))
+
+    def _decided_here(self, result: ReleaseResult) -> None:
+        if result.decision is not ReleaseDecision.RELEASE:
+            if result.content is not None:
+                raise self._refuse("a withheld ReleaseResult that carries content")
+            return
+        if result.content is None or digest_of_bytes(result.content) not in self._decided:
+            raise self._refuse(f"a ReleaseResult that this {self._span} did not decide")
+
+
+def require_released_return(ctx: "Context", node_id: str, value: Any) -> None:
+    _ReleasedOnly(ctx, node_id).check(value)

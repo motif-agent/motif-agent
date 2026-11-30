@@ -20,6 +20,10 @@ class Snapshot:
         if digest_of_bytes(self.content) != self.digest:
             raise UnverifiableValue("core/digest.py: snapshot: digest does not match content")
 
+    @property
+    def value(self) -> Any:
+        return json.loads(self.content)
+
 
 def _require_string_keys(value: Any, path: str) -> None:
     if isinstance(value, dict):

@@ -5,7 +5,8 @@ import json
 import re
 import sys
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -24,10 +25,27 @@ from motif.viewer.server import (
     viewer_url,
 )
 
-from motif.agent.core.release import ReleaseResult
+from motif.agent.core.release import ReleaseDecision, ReleaseResult
 from motif.agent.devtools.app import AgentApp, load_app
+from motif.agent.devtools.audit_spans import trace_audit_as_spans
+from motif.agent.devtools.checks import evaluate, render_record, render_text, runtime_warnings
 from motif.agent.devtools.manifest import agent_spec, build_manifest
-from motif.agent.devtools.trace import trace_mermaid, trace_record, trace_run
+from motif.agent.devtools.span_trace import (
+    SpanFileUnavailable,
+    SpanTrace,
+    span_trace_mermaid,
+    span_trace_record,
+    span_trace_tree,
+    trace_spans,
+)
+from motif.agent.devtools.trace import (
+    Execution,
+    ExecutionAmbiguous,
+    ExecutionNotFound,
+    trace_mermaid,
+    trace_record,
+    trace_run,
+)
 from motif.agent.ext.audit_jsonl import events_for_run
 from motif.agent.ext.replay import FileRecordVault, Replayer
 from motif.agent.sdk.runtime import Runtime, wall_clock
@@ -35,9 +53,12 @@ from motif.agent.sdk.security import Protection, SecurityPosture
 
 USAGE_ERROR = 2
 FAILURE = 1
+BLOCKED = 3
 REPLAY_READER = "replay"
 REPLAY_ADAPTER_ID = "replay"
 LOCATED_MESSAGE = re.compile(r"^[\w./-]+\.py: ")
+SPAN_CANDIDATES = ("spans.jsonl", ".motif/spans.jsonl")
+AUDIT_CANDIDATES = ("audit.jsonl", ".motif/audit.jsonl")
 DEVTOOLS_MODULE = "motif.agent.devtools"
 DEFAULT_RUN_TIMEOUT_SECONDS = 300.0
 
@@ -72,23 +93,144 @@ def _manifest(arguments: argparse.Namespace) -> int:
     return 0
 
 
-def _trace(arguments: argparse.Namespace) -> int:
-    trace = trace_run(arguments.audit, arguments.run)
-    if not trace.operations and not trace.events_without_operation:
-        raise CliFailure(
-            f"devtools/cli.py: trace: run '{arguments.run}' has no events in {arguments.audit}"
-        )
-    if trace.torn_tail or trace.invalid_lines:
+def _unreadable_warning(source: str, torn_tail: bool, invalid_lines: Sequence[int]) -> None:
+    if torn_tail or invalid_lines:
         print(
-            f"warning: the audit log has unreadable lines (torn last line: {trace.torn_tail}, "
-            f"invalid lines: {list(trace.invalid_lines)}).",
+            f"warning: the {source} has unreadable lines (torn last line: {torn_tail}, "
+            f"invalid lines: {list(invalid_lines)}).",
             file=sys.stderr,
         )
-    if arguments.format == "mermaid":
-        sys.stdout.write(trace_mermaid(trace))
+
+
+def _emit_span_trace(trace: SpanTrace, output: str) -> None:
+    if output == "mermaid":
+        sys.stdout.write(span_trace_mermaid(trace))
+    elif output == "tree":
+        sys.stdout.write(span_trace_tree(trace))
     else:
-        sys.stdout.write(_json_text(trace_record(trace)))
+        sys.stdout.write(_json_text(span_trace_record(trace)))
+
+
+def _has_spans(trace: SpanTrace) -> bool:
+    return bool(trace.roots or trace.orphans)
+
+
+def _first_existing(names: Sequence[str]) -> str | None:
+    return next((name for name in names if Path(name).is_file()), None)
+
+
+def _trace_sources(arguments: argparse.Namespace) -> tuple[str | None, str | None]:
+    if arguments.spans is not None or arguments.audit is not None:
+        return arguments.spans, arguments.audit
+    spans = _first_existing(SPAN_CANDIDATES)
+    audit = _first_existing(AUDIT_CANDIDATES)
+    if spans is None and audit is None:
+        searched = ", ".join((*SPAN_CANDIDATES, *AUDIT_CANDIDATES))
+        raise CliFailure(
+            f"devtools/cli.py: trace: no span file or audit log found; looked for {searched}; "
+            "give --spans or --audit"
+        )
+    return spans, audit
+
+
+def _execution_lines(executions: Sequence[Execution]) -> str:
+    return "\n".join(
+        f"  {e.number}  {e.run_identity or '(no run_identity)'}  "
+        f"started {e.started_at or 'unknown'}"
+        for e in executions
+    )
+
+
+@contextmanager
+def _executions_in(source: str) -> Iterator[None]:
+    try:
+        yield
+    except ExecutionAmbiguous as error:
+        raise CliUsageError(
+            f"devtools/cli.py: trace: run '{error.run_id}' has {len(error.executions)} "
+            f"executions in the {source}; choose one with --execution <number or run_identity>\n"
+            + _execution_lines(error.executions)
+        ) from error
+    except ExecutionNotFound as error:
+        raise CliUsageError(
+            f"devtools/cli.py: trace: --execution: run '{error.run_id}' has no execution "
+            f"'{error.wanted}' in the {source}; available:\n" + _execution_lines(error.executions)
+        ) from error
+
+
+def _audit_spans(audit: str, arguments: argparse.Namespace) -> SpanTrace:
+    with _executions_in(f"audit log {audit}"):
+        return trace_audit_as_spans(audit, arguments.run, arguments.execution)
+
+
+def _no_events(run_id: str, audit: str) -> CliFailure:
+    return CliFailure(f"devtools/cli.py: trace: run '{run_id}' has no events in {audit}")
+
+
+def _trace_audit_only(audit: str, arguments: argparse.Namespace) -> int:
+    if arguments.format == "tree":
+        trace = _audit_spans(audit, arguments)
+        if not _has_spans(trace):
+            raise _no_events(arguments.run, audit)
+        _unreadable_warning("audit log", trace.torn_tail, trace.invalid_lines)
+        _emit_span_trace(trace, "tree")
+        return 0
+    with _executions_in(f"audit log {audit}"):
+        legacy = trace_run(audit, arguments.run, arguments.execution)
+    if not legacy.operations and not legacy.events_without_operation:
+        raise _no_events(arguments.run, audit)
+    _unreadable_warning("audit log", legacy.torn_tail, legacy.invalid_lines)
+    if arguments.format == "mermaid":
+        sys.stdout.write(trace_mermaid(legacy))
+    else:
+        sys.stdout.write(_json_text(trace_record(legacy)))
     return 0
+
+
+def _spans_or_reason(
+    spans: str, audit: str | None, run_id: str, execution: str | None
+) -> SpanTrace | str:
+    try:
+        with _executions_in(f"span file {spans}"):
+            trace = trace_spans(spans, run_id, execution)
+    except SpanFileUnavailable:
+        if audit is None:
+            raise
+        return f"span file {spans} is unavailable"
+    _unreadable_warning("span file", trace.torn_tail, trace.invalid_lines)
+    if _has_spans(trace):
+        return trace
+    if audit is None:
+        raise CliFailure(f"devtools/cli.py: trace: run '{run_id}' has no spans in {spans}")
+    return f"no spans for run {run_id} in {spans}"
+
+
+def _trace_spans_first(spans: str, audit: str | None, arguments: argparse.Namespace) -> int:
+    found = _spans_or_reason(spans, audit, arguments.run, arguments.execution)
+    if isinstance(found, SpanTrace):
+        _emit_span_trace(found, arguments.format)
+        return 0
+    assert audit is not None
+    rebuilt = _audit_spans(audit, arguments)
+    if not _has_spans(rebuilt):
+        raise CliFailure(
+            f"devtools/cli.py: trace: run '{arguments.run}' has no spans in {spans} "
+            f"and no events in {audit}"
+        )
+    print(f"devtools/cli.py: trace: {found}; rebuilt from the audit log {audit}", file=sys.stderr)
+    _unreadable_warning("audit log", rebuilt.torn_tail, rebuilt.invalid_lines)
+    _emit_span_trace(rebuilt, arguments.format)
+    return 0
+
+
+def _trace(arguments: argparse.Namespace) -> int:
+    if arguments.run is None:
+        raise CliUsageError("devtools/cli.py: trace: --run is required")
+    spans, audit = _trace_sources(arguments)
+    if spans is not None:
+        return _trace_spans_first(spans, audit, arguments)
+    assert audit is not None
+    return _trace_audit_only(audit, arguments)
 
 
 def _agent_named(app: AgentApp, name: str) -> Callable[..., Any]:
@@ -209,13 +351,57 @@ def _run(arguments: argparse.Namespace) -> int:
     result, replayer = _execute(app, agent, arguments.agent, keywords, run_id, arguments.replay)
     _print_result(result)
     print(f"run_id: {run_id}")
+    blocked = _blocked(result)
     if replayer is not None:
         print(
             f"replay: recording {arguments.replay}, hits {replayer.hits}, misses {replayer.misses}"
         )
-    if app.audit_path is not None:
+    if app.span_path is not None:
+        print(f"view the run: motif-agent trace --spans {app.span_path} --run {run_id}")
+    elif app.audit_path is not None:
         print(f"view the run: motif-agent trace --audit {app.audit_path} --run {run_id}")
+    if arguments.fail_on_block and blocked:
+        print(
+            f"devtools/cli.py: run: {arguments.agent} (run {run_id}): "
+            f"the release decision is {result.decision}",
+            file=sys.stderr,
+        )
+        return BLOCKED
+    if arguments.fail_on_block and _unenforced(result):
+        print(
+            f"warning: devtools/cli.py: run: {arguments.agent} (run {run_id}): "
+            f"released unenforced; enforcement would have given {result.unenforced}",
+            file=sys.stderr,
+        )
     return 0
+
+
+def _blocked(result: Any) -> bool:
+    return isinstance(result, ReleaseResult) and result.decision is not ReleaseDecision.RELEASE
+
+
+def _unenforced(result: Any) -> bool:
+    return isinstance(result, ReleaseResult) and result.unenforced is not None
+
+
+def _check(arguments: argparse.Namespace) -> int:
+    app = _app(arguments.app)
+    required = None if arguments.posture is None else SecurityPosture(arguments.posture)
+    outcome = evaluate(
+        app.runtime.security_report(),
+        required,
+        arguments.forbid_development,
+        warnings=runtime_warnings(app.runtime),
+    )
+    if arguments.format == "json":
+        sys.stdout.write(_json_text(render_record(outcome)))
+    else:
+        sys.stdout.write(render_text(outcome))
+    for warning in outcome.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    for problem in outcome.problems:
+        print(problem, file=sys.stderr)
+    return outcome.exit_code
 
 
 def _run_request(text: str) -> dict[str, Any]:
@@ -359,10 +545,22 @@ def _parser() -> argparse.ArgumentParser:
     manifest.add_argument("--app", required=True, help="module:function that returns an AgentApp")
     manifest.add_argument("-o", "--output", help="output file (standard output if omitted)")
     manifest.set_defaults(handler=_manifest)
-    trace = commands.add_parser("trace", help="rebuild one run's tree from an audit log")
-    trace.add_argument("--audit", required=True, help="audit log JSONL file")
-    trace.add_argument("--run", required=True, help="run_id")
-    trace.add_argument("--format", choices=("json", "mermaid"), default="json")
+    trace = commands.add_parser(
+        "trace", help="show one run's span tree (spans first, audit log as fallback)"
+    )
+    trace.add_argument(
+        "--spans", help="span file (JSON Lines written by span_file_provider); default: spans.jsonl"
+    )
+    trace.add_argument(
+        "--audit", help="audit log JSONL file, read when there are no spans (default: audit.jsonl)"
+    )
+    trace.add_argument("--run", help="run_id")
+    trace.add_argument(
+        "--execution",
+        help="which execution to show when the run_id was run more than once: "
+        "its number in the listed order or its run_identity",
+    )
+    trace.add_argument("--format", choices=("json", "mermaid", "tree"), default="json")
     trace.set_defaults(handler=_trace)
     run = commands.add_parser(
         "run", help="run an agent once in the development configuration (try it out)"
@@ -377,12 +575,27 @@ def _parser() -> argparse.ArgumentParser:
         "instead of calling them",
     )
     run.add_argument(
+        "--fail-on-block",
+        action="store_true",
+        help="exit with 3 when the release decision is not release",
+    )
+    run.add_argument(
         "--json",
         action="store_true",
         help="read {agent, input} from standard input and write one JSON response "
         "(the viewer's run endpoint contract)",
     )
     run.set_defaults(handler=_run)
+    check = commands.add_parser("check", help="report the runtime's protection state")
+    check.add_argument("--app", required=True, help="module:function that returns an AgentApp")
+    check.add_argument("--posture", choices=("secure", "development"))
+    check.add_argument(
+        "--forbid-development",
+        action="store_true",
+        help="exit with 4 when the runtime posture is development",
+    )
+    check.add_argument("--format", choices=("text", "json"), default="text")
+    check.set_defaults(handler=_check)
     dev = commands.add_parser(
         "dev", help="serve the viewer with a run button that runs agents in the development runtime"
     )

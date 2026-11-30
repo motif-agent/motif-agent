@@ -1,9 +1,13 @@
 import logging
+import os
+import secrets
+import socket
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any, TypeVar
 
+from motif.agent.core import forking
 from motif.agent.core.effects import (
     LEGAL_TRANSITIONS,
     UNFINISHED_STATES,
@@ -20,6 +24,7 @@ INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[p
 DEFAULT_LEASE_SECONDS = 30.0
 DEFAULT_MAX_LISTED = 1000
 DEFAULT_CONNECT_TIMEOUT_SECONDS = 5
+OWNER_TOKEN_BYTES = 8
 
 try:
     import psycopg
@@ -54,6 +59,11 @@ CREATE TABLE IF NOT EXISTS agent_effect_transitions (
 UNFINISHED_VALUES = sorted(state.value for state in UNFINISHED_STATES)
 
 Result = TypeVar("Result")
+_INHERITED_CONNECTIONS: list[Any] = []
+
+
+def generated_owner_id() -> str:
+    return f"{socket.gethostname()}:{os.getpid()}:{secrets.token_hex(OWNER_TOKEN_BYTES)}"
 
 
 def create_schema(dsn: str) -> None:
@@ -62,17 +72,19 @@ def create_schema(dsn: str) -> None:
 
 
 class PostgresEffectJournal:
+    blocking = True
+
     def __init__(
         self,
         dsn: str,
         *,
-        owner_id: str,
+        owner_id: str | None = None,
         lease_seconds: float = DEFAULT_LEASE_SECONDS,
         max_listed: int = DEFAULT_MAX_LISTED,
         connect_timeout_seconds: int = DEFAULT_CONNECT_TIMEOUT_SECONDS,
         renew_interval_seconds: float | None = None,
     ) -> None:
-        if not owner_id:
+        if owner_id is not None and not owner_id:
             raise ValueError(f"{MODULE}: owner_id: must not be empty")
         if lease_seconds <= 0:
             raise ValueError(f"{MODULE}: lease_seconds: must be positive")
@@ -86,7 +98,8 @@ class PostgresEffectJournal:
         if max_listed < 1:
             raise ValueError(f"{MODULE}: max_listed: must be at least 1")
         self._dsn = dsn
-        self._owner_id = owner_id
+        self._owner_generated = owner_id is None
+        self._owner_id = generated_owner_id() if owner_id is None else owner_id
         self._lease_seconds = lease_seconds
         self._max_listed = max_listed
         self._connect_timeout_seconds = connect_timeout_seconds
@@ -96,6 +109,9 @@ class PostgresEffectJournal:
         self._renewer: threading.Thread | None = None
         self._renewal_stop = threading.Event()
         self._connection: psycopg.Connection[Any] | None = None
+        self._held: set[str] = set()
+        self._held_lock = threading.Lock()
+        forking.track(self)
 
     @property
     def owner_id(self) -> str:
@@ -128,6 +144,7 @@ class PostgresEffectJournal:
             self._record_step(cursor, effect_id, 1, EffectState.INTENT_RECORDED)
 
         self._transaction(write)
+        self._hold(effect_id, True)
         self._keep_leases_renewed()
 
     def append(self, effect_id: str, state: EffectState) -> None:
@@ -166,6 +183,7 @@ class PostgresEffectJournal:
             self._record_step(cursor, effect_id, steps + 1, state)
 
         self._transaction(write)
+        self._hold(effect_id, state in UNFINISHED_STATES)
         if state in UNFINISHED_STATES:
             self._keep_leases_renewed()
 
@@ -196,22 +214,53 @@ class PostgresEffectJournal:
     def unfinished(self) -> tuple[str, ...]:
         rows = self._all(
             "SELECT effect_id FROM agent_effects WHERE state = ANY(%s)"
-            " AND (owner_id = %s OR lease_until IS NULL OR lease_until <= now())"
+            " AND (lease_until IS NULL OR lease_until <= now())"
             " ORDER BY effect_id LIMIT %s",
-            (UNFINISHED_VALUES, self._owner_id, self._max_listed),
+            (UNFINISHED_VALUES, self._max_listed),
         )
         return tuple(str(row[0]) for row in rows)
 
     def renew_leases(self) -> int:
+        with self._held_lock:
+            held = sorted(self._held)
+        if not held:
+            return 0
+
         def write(cursor: psycopg.Cursor[Any]) -> int:
             cursor.execute(
                 "UPDATE agent_effects SET lease_until = now() + make_interval(secs => %s)"
-                " WHERE owner_id = %s AND state = ANY(%s)",
-                (self._lease_seconds, self._owner_id, UNFINISHED_VALUES),
+                " WHERE owner_id = %s AND state = ANY(%s) AND effect_id = ANY(%s)",
+                (self._lease_seconds, self._owner_id, UNFINISHED_VALUES, held),
             )
             return int(cursor.rowcount)
 
         return self._transaction(write)
+
+    def before_fork(self) -> None:
+        return
+
+    def after_fork_in_parent(self) -> None:
+        return
+
+    def after_fork_in_child(self) -> None:
+        if self._connection is not None:
+            _INHERITED_CONNECTIONS.append(self._connection)
+        self._connection = None
+        self._lock = threading.Lock()
+        self._renewal_lock = threading.Lock()
+        self._held_lock = threading.Lock()
+        self._renewer = None
+        self._renewal_stop = threading.Event()
+        self._held = set()
+        if self._owner_generated:
+            self._owner_id = generated_owner_id()
+
+    def _hold(self, effect_id: str, unfinished: bool) -> None:
+        with self._held_lock:
+            if unfinished:
+                self._held.add(effect_id)
+            else:
+                self._held.discard(effect_id)
 
     @property
     def renewing_leases(self) -> bool:

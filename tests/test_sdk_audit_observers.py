@@ -1,0 +1,174 @@
+import logging
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager
+from datetime import UTC, datetime
+from typing import Any, cast
+
+import pytest
+
+from motif.agent.core.audit import AuditEvent, AuditEventType
+from motif.agent.sdk.audit import (
+    AuditEmitter,
+    FailureTally,
+    OperationAudit,
+)
+from motif.agent.sdk.testing import RecordedEvents
+
+T = AuditEventType
+AUDIT_LOGGER = "motif.agent.sdk.audit"
+SECRET = "user-secret-4242"
+
+
+def fixed_clock() -> datetime:
+    return datetime(2026, 1, 1, tzinfo=UTC)
+
+
+class Kept:
+    def __init__(self) -> None:
+        self.events: list[AuditEvent] = []
+
+    def append(self, event: AuditEvent) -> None:
+        self.events.append(event)
+
+
+class AsyncKept(Kept):
+    async def append(self, event: AuditEvent) -> None:  # type: ignore[override]
+        self.events.append(event)
+
+
+class BrokenObserver:
+    def observe(self, event: AuditEvent) -> None:
+        raise RuntimeError(f"exporter down while handling {SECRET}")
+
+
+class OtherBrokenObserver:
+    def observe(self, event: AuditEvent) -> None:
+        raise KeyError(SECRET)
+
+
+def emitter_with(sink: Any, **options: Any) -> AuditEmitter:
+    return AuditEmitter(
+        sink=sink, clock=fixed_clock, fail_closed=True, policy_version="v1", **options
+    )
+
+
+def warnings_of(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.name == AUDIT_LOGGER]
+
+
+def test_a_failing_observer_is_counted_and_warned_at_powers_of_two(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    sink, seen = Kept(), RecordedEvents()
+    emitter = emitter_with(sink, observers=[BrokenObserver(), seen])
+    with caplog.at_level(logging.WARNING, logger=AUDIT_LOGGER):
+        for _ in range(9):
+            emitter.emit(T.BLOCK_STARTED, "run-1", attributes={"note": SECRET})
+    assert len(sink.events) == len(seen.events) == 9
+    assert emitter.observer_failures == {"BrokenObserver": 9}
+    messages = warnings_of(caplog)
+    assert [m.split("(failure ")[1].split(";")[0] for m in messages] == ["1", "2", "4", "8"]
+    assert messages[0].startswith("sdk/audit.py: observe: BrokenObserver: failed with RuntimeError")
+    assert SECRET not in caplog.text
+    assert all(record.exc_info is None for record in caplog.records)
+
+
+async def test_the_awaited_path_counts_each_observer_separately(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    sink = AsyncKept()
+    emitter = emitter_with(sink, observers=[BrokenObserver(), OtherBrokenObserver()])
+    emitter.set_policy_version("v2")
+    with caplog.at_level(logging.WARNING, logger=AUDIT_LOGGER):
+        await emitter.aemit(T.BLOCK_STARTED, "run-1")
+        await emitter.aemit(T.BLOCK_COMPLETED, "run-1")
+    assert [str(e.event_type) for e in sink.events] == [
+        "policy.changed",
+        "block.started",
+        "block.completed",
+    ]
+    assert emitter.observer_failures == {"BrokenObserver": 3, "OtherBrokenObserver": 3}
+    assert len(warnings_of(caplog)) == 4
+    assert SECRET not in caplog.text
+
+
+def test_a_healthy_emitter_reports_no_failures() -> None:
+    emitter = emitter_with(Kept(), observers=[RecordedEvents()])
+    emitter.emit(T.BLOCK_STARTED, "run-1")
+    assert emitter.observer_failures == {}
+    assert emitter.trace_link_failures == {}
+
+
+class BrokenTrace:
+    def __init__(self, *, exit_fails: bool = False) -> None:
+        self._exit_fails = exit_fails
+
+    def link(self, run_id: str, operation_id: str, parent: str | None) -> tuple[str, str] | None:
+        raise ValueError(SECRET)
+
+    def activate(self, run_id: str, operation_id: str) -> AbstractContextManager[object]:
+        if not self._exit_fails:
+            raise LookupError(SECRET)
+        return self._scope()
+
+    @contextmanager
+    def _scope(self) -> Iterator[None]:
+        try:
+            yield
+        finally:
+            raise OSError(SECRET)
+
+    def record_exchange(self, *args: object) -> None:
+        raise TypeError(SECRET)
+
+
+def unit(run_id: str = "run-1", **fields: Any) -> OperationAudit:
+    return OperationAudit(run_id, "op-1", None, None, None, None, **fields)
+
+
+async def test_trace_link_failures_are_counted_and_do_not_reach_the_adapter_caller(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    sink = Kept()
+    emitter = emitter_with(sink, trace_link=BrokenTrace())
+
+    async def adapter(content: bytes, operation: Any) -> bytes:
+        return content.upper()
+
+    traced = emitter.traced(adapter)
+    with caplog.at_level(logging.WARNING, logger=AUDIT_LOGGER):
+        for _ in range(3):
+            emitter.emit(T.BLOCK_STARTED, "run-1", operation_id="op-1")
+            with emitter.operation(unit()):
+                assert await traced(b"abc", cast(Any, None)) == b"ABC"
+    assert len(sink.events) == 3
+    assert sink.events[0].trace_id is None
+    assert emitter.trace_link_failures == {
+        "link: BrokenTrace": 3,
+        "activate: BrokenTrace": 3,
+        "record_exchange: BrokenTrace": 3,
+    }
+    assert len(warnings_of(caplog)) == 6
+    assert SECRET not in caplog.text
+
+
+async def test_a_trace_scope_that_fails_on_exit_keeps_the_result_and_the_original_error() -> None:
+    emitter = emitter_with(Kept(), trace_link=BrokenTrace(exit_fails=True))
+    with emitter.trace_scope("run-1", "op-1"):
+        kept = "result"
+    assert kept == "result"
+    with pytest.raises(ZeroDivisionError):
+        with emitter.trace_scope("run-1", "op-1"):
+            raise ZeroDivisionError
+    assert emitter.trace_link_failures == {"activate: BrokenTrace": 2}
+
+
+def test_the_tally_merges_sites_and_is_safe_to_read_while_counting() -> None:
+    tally = FailureTally("sdk/audit.py", AUDIT_LOGGER)
+    tally.record("observe", "A", ValueError())
+    tally.record("link", "A", KeyError())
+    assert tally.counts() == {"observe: A": 1, "link: A": 1}
+    assert tally.counts("observe") == {"A": 1}
+    counted = tally.counts()
+    counted["observe: A"] = 99
+    assert tally.counts("observe") == {"A": 1}

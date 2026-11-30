@@ -124,7 +124,7 @@ motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 <td valign="top">
 
 **개발 도구**<br>
-<sub>`motif-agent run`은 개발 구성에서 에이전트를 한 번 실행하고, `trace`는 감사 로그에서 실행을 재구성하며, `manifest`는 motif viewer용 구조를 쓰고, `dev`는 실행 버튼이 달린 뷰어를 띄웁니다. `--replay`로 녹화본에서 다시 실행합니다.</sub>
+<sub>`motif-agent run`은 개발 구성에서 에이전트를 한 번 실행하고, `trace`는 실행의 OpenTelemetry span 트리를 출력하며, `manifest`는 motif viewer용 구조를 쓰고, `dev`는 실행 버튼이 달린 뷰어를 띄웁니다. `--replay`로 녹화본에서 다시 실행합니다.</sub>
 
 </td>
 <td valign="top">
@@ -238,6 +238,7 @@ from collections.abc import Sequence
 
 from motif.agent.devtools import AgentApp
 from motif.agent.ext.audit_jsonl import JsonlAuditSink
+from motif.agent.ext.otel import OtelBridge, span_file_provider
 from motif.agent.sdk import (
     Context,
     Diagnostic,
@@ -309,14 +310,21 @@ async def answer_model(content: bytes, operation: Operation) -> bytes:
 
 
 def app() -> AgentApp:
+    bridge = OtelBridge(span_file_provider("spans.jsonl"), capture_bodies=False)
     runtime = Runtime.development(
         adapters={ANSWER_ROUTE: answer_model},
         registered=[search_documents],
         agents=[support_agent],
         verifiers=[sources_cited],
         audit=JsonlAuditSink("audit.jsonl"),
+        observers=[bridge],
     )
-    return AgentApp(runtime=runtime, agents=[support_agent], audit_path="audit.jsonl")
+    return AgentApp(
+        runtime=runtime,
+        agents=[support_agent],
+        audit_path="audit.jsonl",
+        span_path="spans.jsonl",
+    )
 ```
 
 </details>
@@ -332,7 +340,7 @@ decision: release
 reason: ok
 content: {"answer":"Unused items can be refunded within 14 days.","sources":["refund.md#2"]}
 run_id: run-1
-view the run: motif-agent trace --audit audit.jsonl --run run-1
+view the run: motif-agent trace --spans spans.jsonl --run run-1
 ```
 
 ```bash
@@ -344,34 +352,43 @@ decision: block
 reason: failed:answer.sources_cited
 diagnostic: sources_missing
 run_id: run-2
-view the run: motif-agent trace --audit audit.jsonl --run run-2
+view the run: motif-agent trace --spans spans.jsonl --run run-2
 ```
 
-두 번째 질문은 출처를 찾지 못해 검증기가 실패하고, 게이트가 답변을 막습니다. 마지막 줄은 그 실행을 볼 `trace` 명령을 알려 줍니다. `run`은 런타임 posture가 개발용일 때만 실행됩니다.
+두 번째 질문은 출처를 찾지 못해 검증기가 실패하고, 게이트가 답변을 막습니다. 마지막 줄은 그 실행을 볼 `trace --spans` 명령을 알려 줍니다. `run`은 런타임 posture가 개발용일 때만 실행됩니다. 예제 앱은 기록용으로 감사 로그를, 추적용으로 span을 씁니다. span은 `OtelBridge`와 `span_file_provider`가 만들며 `pip install 'motif-agent[otel-file]'`이 필요합니다.
 
-### 감사 로그에서 실행 재구성하기
+### 실행을 OpenTelemetry span 트리로 보기
 
 ```bash
-motif-agent trace --audit audit.jsonl --run run-2 --format mermaid
+motif-agent trace --spans spans.jsonl --run run-2 --format tree
 ```
 
 ```text
-flowchart TD
-  run_root["run: run-2<br/>run.started, release.decided:block, run.completed:block"]
-  op0["c46a069d334f4f7aa8ead442c4d03185<br/>support_app.retrieve<br/>block.started, block.completed"]
-  op1["588373dc9c084afcbf8a1661eac421bd<br/>support_app.search_documents<br/>effect.transitioned:intent_recorded, effect.transitioned:authorized, effect.transitioned:dispatched, operation.authorized, effect.transitioned:confirmed, operation.completed"]
-  op2["53280b5798e04171a511ff0efac7cb2c<br/>support_app.draft<br/>block.started, block.completed"]
-  op3["50ebd67f39bc4009a929f98f26b9e41d<br/>support_app.draft<br/>operation.authorized, operation.completed"]
-  op4["f54ae9df4af14c72952bf9c3054fe56d<br/>support_app.support_agent<br/>verification.completed:fail"]
-  run_root --> op0
-  run_root --> op2
-  run_root --> op4
-  op0 --> op1
-  op2 --> op3
-  classDef unknown stroke-dasharray: 4 4
+run run-2 [ERROR block]
+`-- agent.invoke support_app.support_agent [OK]
+      * release.decided: decision=block reason_code=failed:answer.sources_cited required_dimensions=answer.sources_cited
+    |-- agent.block support_app.retrieve [OK]
+    |   `-- agent.operation tool_call:documents.search [OK]
+    |-- agent.block support_app.draft [OK]
+    |   `-- agent.operation model_call:answer-model.complete [OK]
+    `-- agent.verification answer.sources_cited [ERROR sources_missing] verifier_id=sources-cited decision=fail diagnostic_codes=sources_missing
 ```
 
-연산은 `operation_id`와 `parent_operation_id`로 묶입니다. `--format mermaid`를 빼면 같은 트리를 JSON으로 출력합니다.
+run span이 뿌리입니다. 에이전트 호출(`agent.invoke`), 그 블록(`agent.block`), 모델·도구 호출(`agent.operation`), 각 검증(`agent.verification`)이 `parent_operation_id`를 따라 아래에 매달립니다. 송출 결정은 에이전트 span의 `release.decided` 이벤트에 `decision`, `reason_code`, `required_dimensions`로 남고, 차단된 실행은 상태 `ERROR`로 끝납니다. 위임된 실행(`agent.delegate`)은 위임 span 아래에 보이며 span link와 `motif.parent_run`으로 이어집니다. 상태 설명에는 사유 코드만 들어가고 메시지 본문은 넣지 않으며, 예제는 `capture_bodies=False`를 넘기므로 입력·출력 본문을 기록하지 않습니다. `--format mermaid`는 같은 트리를 실패한 span을 표시한 순서도로, 기본값 `--format json`은 JSON으로 출력합니다.
+
+`trace`는 span을 우선 쓰고, span이 없으면(예를 들어 `opentelemetry-sdk`가 없어 span 파일이 없거나 해당 실행의 span이 없을 때) 감사 로그로 폴백합니다. 감사 로그에도 같은 `parent_operation_id` 트리가 있으므로 폴백도 같은 tree, mermaid, json 형태로 출력하고 표준 오류에 `devtools/cli.py: trace: no spans for run <id> in <path>; rebuilt from the audit log <path>`를 남깁니다. `--spans`와 `--audit`을 모두 생략하면 현재 디렉터리와 `.motif/`에서 `spans.jsonl`, `audit.jsonl`을 찾습니다. `trace --audit`만 주면 감사 로그를 직접 읽어 기존의 연산 묶음 json·mermaid 형태로 출력하며 `--format tree`도 지원합니다.
+
+같은 run id가 두 번 이상 실행될 수 있습니다(재시작 뒤나 재시도 등). 모든 감사 이벤트에는 그 실행의 `run_identity`(시작 시각, run id, 순번)가 실리고, `trace`는 두 실행을 한 트리로 합치지 않습니다. 실행 목록을 표준 오류에 보이고 `2`로 끝납니다.
+
+```text
+devtools/cli.py: trace: run 'run-2' has 2 executions in the span file spans.jsonl; choose one with --execution <number or run_identity>
+  1  20260101T000000.000000Z_run-2_1  started 2026-03-01T09:00:00.120431Z
+  2  20260101T000000.000000Z_run-2_1#2  started 2026-03-01T09:05:12.480772Z
+```
+
+예제 앱은 시계가 고정된 `Runtime.development`를 쓰므로 두 실행의 `run_identity` 문자열이 같고 뒤의 것이 `#2`로 나열됩니다. `App.development()`나 SECURE 런타임에서는 실제 시작 시각이 들어갑니다. `--execution 2`나 `--execution <run_identity>`로 하나를 고릅니다. 실행이 하나면 옵션이 있든 없든 출력은 이전과 같습니다. `run_identity`가 생기기 전에 쓴 감사 로그는 실행 하나로 읽습니다.
+
+같은 span을 백엔드로 보내려면 `OtelBridge`에, 또는 `App.development(trace=provider)`에 `TracerProvider`(예: OTLP 내보내기를 붙인 것)를 넘깁니다.
 
 ### 뷰어에서 에이전트 실행해 보기
 
@@ -532,6 +549,101 @@ deferred required_dimension_deferred
 
 `proven`은 그 호출이 코드에 있다는 뜻이고, `deferred`는 송출 게이트가 실행 시점에 강제한다는 뜻입니다. 정적 결과는 런타임 강제를 대체하지 않습니다.
 
+### `App`에서 에이전트 호출과 위임 선언하기
+
+`App.agent`(와 `Module.agent`)는 SDK `agent` 데코레이터와 같은 두 선언을 받습니다. `calls_agents`는 이 에이전트가 `ctx`로 직접 부를 수 있는 에이전트를, `delegates_to`는 `ctx.delegate`로 일을 넘길 수 있는 에이전트를 지정합니다.
+
+```python
+from motif.agent import App
+from motif.agent.sdk import Context, ReleaseResult
+
+app = App.development(banner=False, summary=False)
+
+
+@app.agent
+async def summarize(ctx: Context, text: str) -> ReleaseResult:
+    return await ctx.release({"summary": text[:20]})
+
+
+@app.agent
+async def translate(ctx: Context, text: str) -> str:
+    return text.upper()
+
+
+@app.agent(calls_agents=[translate], delegates_to=[summarize])
+async def lead(ctx: Context, text: str) -> ReleaseResult:
+    loud = await translate(ctx, text)
+    summary = await ctx.delegate(summarize, loud)
+    return await ctx.release({"lead": summary.value["summary"]})
+
+
+result = app.run(lead, run_id="report-1", text="quarterly numbers are up")
+print(result.decision, result.value)
+```
+
+```text
+release {'lead': 'QUARTERLY NUMBERS AR'}
+```
+
+- `calls_agents`가 없으면 어떤 에이전트든 부를 수 있습니다. 있으면 목록에 없는 에이전트 호출은 `agent_not_declared`로 거부됩니다. 순환과 깊이 제한은 어느 쪽이든 검사합니다.
+- `ctx.delegate`는 대상이 `delegates_to`에 없으면 `delegation_not_declared`로 거부됩니다. 위임은 같은 principal로 자식 run을 엽니다. 자식 run id는 `<부모>~<이름>.<N>`이고, 부모는 이를 `agent.delegate` 단위(감사 로그의 `unit=delegate`)로 기록하며, 자식의 `run.started`에는 `parent_run`이 실립니다. 직접 넘기는 run id에는 `~`를 쓸 수 없습니다.
+- 에이전트 안에서 `app.arun(...)`이나 `app.run(...)`을 부르지 마십시오. 그렇게 시작한 run은 부모와 연결되지 않고, 기본 principal로 돌며, 순환·깊이·`calls_agents` 검사를 건너뛰므로 `SdkError`로 거부됩니다: `app.py: arun: run '<id>' is already in progress in this flow ...; call the agent directly with ctx, or use ctx.delegate`. `runtime.run(...)`으로 연 run 안에서도 같습니다(예: `motif_context`를 쓰는 FastAPI 요청). run 밖에서 `asyncio.gather(app.arun(a), app.arun(b))`처럼 서로 다른 task로 도는 독립 run은 허용됩니다.
+- run은 자신이 연 provider HTTP 클라이언트(`app.http(name).client(ctx)`)를 끝날 때 닫습니다. `app.arun`, `runtime.run`, `motif_context` 중 무엇으로 시작했든, 실패했든 아니든 같습니다.
+
+### effect id와 도구 key
+
+모든 도구 호출은 effect id로 효과 저널에 기록되고, 같은 effect id의 두 번째 호출은 다시 실행되지 않습니다. 등록된 도구는 `key`로 id를 만듭니다.
+
+| `key_scope` | effect id 접두어 | 같은 key가 같은 효과인 범위 |
+|---|---|---|
+| `"global"` | `g:` | 저널 하나가 닿는 전체 |
+| `"run"`(`key`가 있을 때 기본) | `r:` | run 하나 안 |
+| `"call"` | `c:` | 없음: 호출마다 별개의 효과이며 key를 주지 않습니다 |
+| `"explicit"` | 없음 | 호출하는 쪽이 `effect_id=`를 직접 넘깁니다 |
+
+- key 값은 해시로 effect id에 들어가므로 사용자 입력이 감사 로그와 span에 남지 않습니다.
+- 이전 버전이 기록한 effect id는 형식이 다릅니다. 업그레이드 후에는 옛 id로 기록된 효과를 같은 효과로 인식하지 못합니다.
+- 해시는 값을 가릴 뿐 선택지를 가리지는 않습니다. key의 후보가 적으면(예/아니오, 작은 열거형) effect id를 본 사람이 후보를 대입해 값을 알아낼 수 있습니다. 해시된 key를 비밀로 취급하지 마십시오.
+- `key_scope="call"`은 호출마다 저널과 감사 로그에서 조회할 수 있는 id를 줍니다. 중복은 막지 않습니다. 재시도는 새 효과입니다.
+- `key="query"`로 선언한 도구는 run 하나에서 query마다 한 번만 실행됩니다. 같은 run에서 같은 key로 다시 부르면 `EffectIdConflict`가 납니다. 반복해도 되는, 부작용 없는 조회라면 key 대신 `key_scope="call"`로 선언하십시오. run 범위(`r:`) id의 충돌 메시지는 이 안내를 담습니다. `"global"` key의 메시지에는 없습니다. 부작용이 있는 도구에는 틀린 안내이기 때문입니다.
+- 직접 넘기는 `effect_id=`는 예약 접두어(`g:`, `r:`, `c:`)로 시작할 수 없습니다.
+- 효과가 결과 불명(`ToolOutcomeUnconfirmed`)으로 끝났다면 도구가 실행됐을 수 있습니다. 다른 key로 재시도하지 마십시오. 한 번 더 실행됩니다. 먼저 결과를 확정하고(복구, 또는 도구가 쓴 시스템에서 확인) 같은 key로 재시도합니다.
+- `App`의 SECURE posture는 `key=...`, `key_scope="explicit"`, `key_scope="call"` 중 어느 것도 없는 도구를 거부합니다.
+- effect id 충돌(`EffectIdConflict`)은 FastAPI 확장에서 `409`이고, 기존 효과의 상태를 알 수 있으면 `"state"`에 담습니다.
+
+### 정책 범위
+
+`policy_scope`는 송출을 어떤 요구 사항에 비추어 검사할지 정합니다.
+
+- 기본값은 `"agent"`입니다. 각 에이전트의 송출은 그 에이전트 자신의 `requires`(와 정적 정책 레이어)로 검사합니다. `policy_holder`가 있으면 기본값은 `"union"`입니다. 서명된 번들이 모든 에이전트의 송출 정책 하나를 정하며 `"agent"`는 거부됩니다.
+- `"agent"` 범위에서 에이전트는 자기 `requires`만 검증합니다. 다른 에이전트만 요구하는 차원은 이 에이전트의 송출을 막지 않습니다.
+- `requires`가 있는 에이전트가 자신이 부르거나 위임한 에이전트의 송출 결과를 반환하면, 그 값은 반환하는 에이전트 자신의 정책으로 다시 검증됩니다. 안쪽 송출이 그대로 넘어오지 않습니다. 직접 반환하거나 list, tuple, dict 안에 든 `ReleaseResult`가 대상입니다. 거기서 꺼낸 일반 값(`result.value`)은 검증되지 않으므로, `ReleaseResult`를 반환하거나 직접 `ctx.release`를 부르십시오. 두 번째 검증에는 evidence가 없습니다. 요구된 검증이 evidence를 필요로 하면 반환하는 에이전트에서 `ctx.release(value, evidence=...)`를 부르십시오.
+- `require_released_returns=True`(기본은 꺼짐)는 그런 일반 값을 거부합니다. 켜면 `requires`가 있는 에이전트는 `None`, 이 에이전트 호출에서(`"union"` 범위에서는 이 run에서) `ctx.release`가 결정한 `ReleaseResult`, 그리고 그것들만 담은 list, tuple, dict만 반환할 수 있습니다. 그 밖의 값은 `UnreleasedReturn`(`SdkError`)을 일으키고, 에이전트의 `block.failed` 감사 이벤트에 사유 코드 `UnreleasedReturn`이 남습니다. `Runtime.local(require_released_returns=True)`, `Runtime.development(...)`, `App(..., runtime_options={"require_released_returns": True})`로 지정합니다.
+- Receipt는 같은 대상에 대해 재사용됩니다. evidence가 필요한 검증기의 Receipt는 evidence까지 같을 때만 재사용됩니다.
+- `Runtime.local(policy_scope=...)`, `Runtime.development(policy_scope=...)`, `App(..., runtime_options={"policy_scope": ...})`로 지정합니다.
+
+### 워커나 레플리카를 여러 개 두고 배포하기
+
+커널은 상태를 프로세스 안에 둡니다. 워커 사이에 공유되는 것은 공유 저장소에 둔 것뿐입니다.
+
+| 효과 저널 | 쓸 곳 |
+|---|---|
+| 메모리(개발용 기본값) | 프로세스 하나. 워커마다 저널이 따로라서 같은 key가 워커마다 한 번씩 실행됩니다. |
+| `FileEffectJournal` | writer 하나. 같은 파일을 여는 두 번째 프로세스는 `JournalLocked`를 받습니다. |
+| `PostgresEffectJournal` | 워커나 레플리카 여러 개. |
+
+- `"global"` key는 저널 하나의 범위에서 전역입니다. 메모리 저널이면 프로세스 하나이고, 앱이 메모리 저널과 `key_scope="global"` 도구를 함께 쓰면 `motif-agent check`가 경고를 출력합니다.
+- `RunIdActive`, 열린 run 상한(`max_open_runs`), 미결 Permit 상한은 프로세스 단위입니다. 두 워커가 같은 run id를 동시에 실행할 수 있으므로, 두 번 일어나면 안 되는 일에는 공유 저널과 `"global"` key를 쓰십시오.
+- 승인 원장과 suspended run은 프로세스 메모리에 있습니다. 뒤따르는 요청(승인, 재개, `abandon_suspended`)이 그것을 가진 프로세스로 가도록 고정 라우팅 등을 쓰십시오.
+- `PostgresEffectJournal(owner_id=...)`는 레플리카마다 고유해야 합니다. 기본값은 프로세스마다 자동으로 생성됩니다. 직접 지정한다면 레플리카끼리 같은 값을 쓰지 마십시오.
+- `gunicorn --preload` 같은 fork 기반 서버에서는 런타임이 fork 전에 만들어집니다. 비동기 감사 sink, Postgres 저널, run sequence 도메인은 각 자식에서 스레드 상태를 초기화합니다. fork 전에 만든 메모리 저널과 `FileEffectJournal`은 자식에서 쓰기를 거부합니다. 워커마다 런타임을 만들거나 공유 저널을 쓰십시오.
+- `PostgresEffectJournal.unfinished()`는 임대가 끝난 효과만 돌려줍니다(기본 30초). 그래서 재시작한 프로세스는 직전 프로세스의 효과를 바로 복구할 수 없습니다. 임대 시간이 지난 뒤 `recover_interrupted()`를 다시 부르거나 주기적으로 부르십시오.
+- 비동기 감사 sink 가운데 `AsyncJsonlAuditSink`와 `AsyncSqliteAuditSink`는 동시 부하에서 그 순간 대기 중인 이벤트를 한 번의 쓰기와 한 번의 `fsync`로 묶습니다(`max_batch` 기본 256). `AsyncOutboxAuditSink`는 이벤트를 하나씩 씁니다. 각 호출자는 자기 이벤트가 든 묶음이 내구적으로 기록된 뒤에만 깨어납니다. 묶음이 실패하면 그 묶음의 모든 호출자가 `AuditUnavailable`을 받습니다. 오류를 받은 이벤트가 로그에 남아 있을 수는 있어도, 성공한 이벤트가 없는 일은 없습니다.
+- `FileEffectJournal`은 동시 쓰기를 체인 레코드 하나로 묶어 `fsync`와 앵커 갱신을 한 번만 합니다(`max_batch` 기본 64). 효과는 여전히 자기 기록이 내구적으로 남은 뒤에만 실행되고, 거부되는 쓰기(이미 기록이 있는 effect id)는 그것만 실패합니다. 묶음 레코드는 새 레코드 형식이라 이전 버전 라이브러리는 그런 저널을 열지 못합니다. 이전 버전과 파일을 공유하거나 되돌릴 가능성이 있으면 `max_batch=1`을 주십시오. 직접 만든 느린 저널도 `blocking = True`를 선언하고 `write_many`를 구현하면 같은 처리를 받습니다.
+- 메모리 저널은 run이 끝나면 그 run의 호출별 기록(`c:`)을 지웁니다. `g:`와 `r:` 기록은 반복을 막기 위한 것이라 프로세스가 살아 있는 동안 남습니다. 오래 실행하는 서비스는 영속 저널을 쓰십시오.
+- `InMemoryJournal(max_settled=N)`은 그 증가에 상한을 둡니다. 종결된(`confirmed`, `failed`, `abandoned`) 기록이 `N`개를 넘으면 가장 오래 전에 종결된 것부터 버립니다. 진행 중이거나 `unknown`, `human_review`인 기록은 버리지 않습니다. 버려진 effect id는 다시 시작할 수 있으므로 그 id의 중복 방지는 거기서 끝납니다. `N`을 보호가 유지되어야 하는 효과 수보다 크게 잡거나 영속 저널을 쓰십시오. 기본값(`None`)은 모두 보관하며, 이 상한은 `FileEffectJournal`에는 적용되지 않습니다. `App.development(journal=InMemoryJournal(max_settled=N))`로 넘깁니다.
+- `App.development()`는 실제 시계를 쓰므로 Permit(30초)과 Receipt(5분)이 운영에서처럼 만료됩니다. 시험에서 시간을 다루려면 `runtime_options={"clock": ...}`를 넘깁니다.
+
 <br>
 
 ## 아키텍처
@@ -548,7 +660,7 @@ deferred required_dimension_deferred
 | `motif.agent.blocks` | 표준 블록 22종. 블록마다 폴더 하나이고, 짝 검증기와 `repository`의 프로바이더 규약을 둡니다. |
 | `motif.agent.bridge` | 공급자 SDK와 외부 프로세스를 커널 뒤에 두는 이음새: HTTP 전송, 모델 프록시, Claude Agent SDK 도구, 요청 규칙 집합. |
 | `motif.agent.ext` | 확장: Ed25519 서명, 영속 로그와 저널, JSONL·SQLite·outbox 감사 저장소, Postgres 효과 저널, MCP, LangChain, OpenTelemetry, 사람 검증, 기록·재생, 정적 분석기, OpenAI 호환 공급자. |
-| `motif.agent.devtools` | `AgentApp`, 매니페스트 생성, 슬롯 호환성 진단, `trace` 읽기, `motif-agent` CLI. 실행 통제에는 관여하지 않습니다. |
+| `motif.agent.devtools` | `AgentApp`, 매니페스트 생성, 슬롯 호환성 진단, span 트리 `trace` 읽기, `motif-agent` CLI. 실행 통제에는 관여하지 않습니다. |
 | `motif.viewer` | motif-agent가 의존하는 별도 패키지([motif-viewer](https://github.com/motif-agent/motif-viewer)): 매니페스트 스키마, 호출 분석, 뷰어 페이지. 의존 방향은 `motif.agent`에서 `motif.viewer` 한쪽뿐입니다. |
 
 <br>
@@ -588,10 +700,10 @@ motif agent 열은 `ctx`나 `motif.agent.bridge`를 거친 호출에 해당하�
 
 - 검증하거나 내보내는 값, 근거, 모델 요청과 응답은 JSON이어야 합니다. 키는 문자열이어야 하고 `NaN`이나 날짜 같은 객체는 거부됩니다(`OutputGate`는 `normalize=`를 받습니다).
 - Receipt 하나는 진단을 최대 10개, 필드당 200자까지 담고, 감사 이벤트에는 진단 코드만 남습니다.
-- SECURE posture에서 감사 기록에 실패하면 송출이 `audit_unavailable`로 막히고 실행은 suspended 상태가 됩니다(최대 1024개, `abandon_suspended`로 정리). outbox 저장소는 `max_pending_bytes`에 닿으면 새 이벤트를 거부해 같은 결과가 됩니다. 감사 저장소가 가용성 경로에 있습니다.
+- SECURE posture에서 감사 기록에 실패하면 송출이 `audit_unavailable`로 막힙니다. 실행이 suspended 상태가 되는 것은 종료 이벤트(`run.completed` 또는 `run.failed`)를 기록하지 못했을 때뿐입니다(최대 1024개, `abandon_suspended`로 정리). `write_timeout`을 쓰면, 제한 시간이 지났을 때 아직 큐에서 기다리던 이벤트는 철회되어 기록되지 않습니다. 이미 쓰는 중이던 한 건은 호출자가 오류를 받은 뒤에도 로그에 남을 수 있습니다. observer나 trace link의 실패는 실행을 막지 않습니다. 횟수는 `runtime.audit.observer_failures`, `runtime.audit.trace_link_failures`, `OtelBridge.failures`에서 읽습니다. 경고는 타입만 싣고 1, 2, 4, 8…번째 실패에만 남습니다. outbox 저장소는 `max_pending_bytes`에 닿으면 새 이벤트를 거부해 같은 결과가 됩니다. 감사 저장소가 가용성 경로에 있습니다.
 - 감사 저장소 인터페이스는 동기입니다. 함께 든 저장소는 호출한 스레드에서 이벤트마다 내구성을 확보합니다. JSONL·outbox 저장소는 `fsync`를 부르고, SQLite 저장소는 `synchronous=FULL`로 씁니다.
 - `VerifiedStream`은 출력 전체(기본 1 MiB)를 버퍼에 담았다가 송출 뒤에 보냅니다. 토큰 단위로 검증하며 내보내는 스트리밍은 없습니다.
-- 커널, 열린 실행, Permit은 한 프로세스 안에 있으므로 실행과 Receipt는 프로세스나 호스트 사이에서 공유되지 않습니다.
+- 커널, 열린 실행, Permit은 한 프로세스 안에 있으므로 실행과 Receipt는 프로세스나 호스트 사이에서 공유되지 않습니다. [워커나 레플리카를 여러 개 두고 배포하기](#워커나-레플리카를-여러-개-두고-배포하기)를 보십시오.
 - 감사 저장소는 위변조를 막지 않습니다.
 
 이 한계와 그 이유는 [개발자 문서](https://motif-agent.github.io/motif-doc)에 설명되어 있습니다.
@@ -652,7 +764,7 @@ make quality
 |---|---|---|
 | `asymmetric` | `cryptography` | Ed25519 비대칭 서명 `motif.agent.ext.asymmetric` |
 | `otel` | `opentelemetry-api` | OpenTelemetry 연결 `motif.agent.ext.otel` |
-| `otel-file` | `opentelemetry-api`, `opentelemetry-sdk` | span 파일 저장 `span_file_provider` |
+| `otel-file` | `opentelemetry-api`, `opentelemetry-sdk` | span 파일 저장 `span_file_provider`, `App.development()`의 기본 `spans.jsonl`, `motif-agent trace --spans` 입력 |
 | `postgres` | `psycopg[binary]` | 공유 효과 저널 `motif.agent.ext.effects_postgres` |
 | `mcp` | `mcp`, `jsonschema` | 외부 MCP 서버 도구 `motif.agent.ext.mcp` |
 | `langchain` | `langchain-core` | LangChain 확장 `motif.agent.ext.langchain` |
@@ -676,17 +788,23 @@ extra별로 설치되는 패키지와 쓰는 곳은 [개발자 문서](https://m
 
 ```text
 motif-agent manifest --app module:function [-o manifest.json]
-motif-agent trace --audit audit.jsonl --run RUN_ID [--format json|mermaid]
-motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR]
+motif-agent trace --run RUN_ID [--spans spans.jsonl] [--audit audit.jsonl] [--execution N|RUN_IDENTITY] [--format json|mermaid|tree]
+motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR] [--fail-on-block]
 motif-agent run --app module:function --json [--run-id ID] [--replay DIR] < request.json
 motif-agent dev --app module:function [--host 127.0.0.1] [--port 8000] [--allow-host HOST ...] [--replay DIR] [--timeout 300]
+motif-agent check --app module:function [--posture secure|development] [--forbid-development] [--format text|json]
 ```
 
 - `--app`은 `AgentApp`을 돌려주는 함수를 가리킵니다. 모듈은 현재 작업 디렉터리에서도 찾습니다.
-- 종료 코드: `0` 성공, `2` 사용법 오류, `1` 실패. 송출이 막혀도 실행 자체는 성공이므로 `0`으로 끝납니다. 실패는 표준 오류에 `devtools/cli.py: <명령>: <예외 타입>: <메시지>` 형식으로 씁니다.
+- 종료 코드: `0` 성공, `2` 사용법 오류, `1` 실패, `3` `run --fail-on-block`에서 송출이 막힘, `4` `check` 실패. 송출이 막혀도 실행 자체는 성공이므로 `--fail-on-block`이 없으면 `0`으로 끝납니다. 실패는 표준 오류에 `devtools/cli.py: <명령>: <예외 타입>: <메시지>` 형식으로 씁니다.
 - `run`은 posture가 개발용이 아닌 런타임을 거부합니다. `ReleaseResult`의 결정·사유·내용·진단 코드 또는 에이전트가 돌려준 JSON 값을 출력하고, 이어서 `run_id`를 출력합니다. 기록 전용 송출이면 `unenforced: <결정>` 줄이 더해집니다.
 - `run --replay DIR`은 등록된 모든 어댑터를 `FileRecordVault` 디렉터리의 녹화본으로 바꿉니다. 녹화본이 없는 호출은 실제 모델이나 도구로 가지 않고 실패합니다.
-- `trace`는 한 실행의 감사 이벤트를 `operation_id`로 묶고, 기록 전용 송출을 `release.decided:<결정>[unenforced]`로 표시하며, 읽지 못한 줄은 표준 오류로 경고합니다.
+- `run --fail-on-block`은 실제로 내보내진 결정이 `release`가 아니면 `3`으로 끝납니다. 기록 전용 송출은 `release`로 내보내지므로 `0`이고, 강제했다면 나왔을 결정을 표준 오류의 경고 한 줄로 알립니다.
+- `check`는 앱을 불러와 `runtime.security_report()`를 출력합니다. posture, 약화 여부, `DISABLED`나 `NOT_DECLARED`인 보호와 그 detail을 보이며 `--format json`은 같은 내용을 JSON으로 냅니다. `--forbid-development`는 posture가 development면 `4`로 끝납니다. `--posture secure`는 development 런타임이면 부족한 보호 목록과 함께 `4`, 약화된 SECURE 런타임이어도 `4`입니다. `--posture development`는 보고만 합니다. `warnings:` 목록(JSON의 `"warnings"`, 표준 오류의 `warning:` 줄)은 검사를 실패시키지 않는 조합을 알립니다. 예를 들어 메모리 효과 저널에 `key_scope="global"` 도구를 쓰는 경우이며, 경고는 종료 코드를 바꾸지 않습니다.
+- `trace --spans`는 `span_file_provider`가 쓴 JSON Lines 파일에서 한 실행의 span 트리(run, `agent.invoke`, `agent.block`, `agent.operation`, `agent.verification`, 송출 결정, `ERROR` 상태)를 재구성하고, 읽지 못한 줄은 표준 오류로 경고합니다. `--format tree`는 들여쓴 트리, `mermaid`는 순서도, `json`은 전체 기록을 출력합니다. `--spans`와 `--audit`을 함께 주면 span이 우선이고, span 파일이 없거나 해당 실행의 span이 없을 때만 감사 로그를 씁니다. 폴백은 표준 오류에 한 줄 안내를 남기고 span과 같은 `json`, `mermaid`, `tree` 형태(에이전트 호출은 `agent.invoke`, 위임은 `agent.delegate`, 실패한 연산·검증은 `ERROR`)로 출력합니다. 둘 다 생략하면 현재 디렉터리와 `.motif/`에서 `spans.jsonl`, `audit.jsonl`을 찾고, 하나도 없으면 찾아본 경로를 나열하며 `1`로 끝납니다.
+- `trace --execution`은 같은 run id가 두 번 이상 실행됐을 때 실행 하나를 고릅니다. 목록에 나온 순번이나 `run_identity`를 줍니다. 이 옵션 없이 실행이 여러 개인 run id를 주면 `2`로 끝나며 표준 오류에 목록을 보입니다. span 파일, 감사 로그, 폴백 모두 같습니다. span 파일에서 자식 run은 그 span이 매달리거나 link로 가리키는 실행에 속합니다. `run_identity` 문자열이 같은 두 실행(고정된 시계)도 따로 나열되며 뒤의 것에 `#2`가 붙습니다.
+- `trace --audit`만 주는 방식은 폐기되지 않습니다. 한 실행의 감사 이벤트를 `operation_id`로 묶고 기록 전용 송출을 `release.decided:<결정>[unenforced]`로 표시합니다(`--format tree`는 span 형태의 트리를 출력합니다).
+- `App.development(...)`는 기본(`trace=True`)으로 감사 로그 옆 `spans.jsonl`에 span을 기록하고(경로, `TracerProvider`, `None`으로 바꿀 수 있음) `run`은 그때 `trace --spans`를 안내합니다. `opentelemetry-sdk`가 없으면 `pip install 'motif-agent[otel-file]'`를 표준 오류에 한 번 안내하고(감사 로그로 `trace`를 볼 수 있다는 문장이 덧붙습니다) span 없이 계속합니다. `App.secure(trace=provider)`는 `TracerProvider`만 받습니다.
 - `run --json`은 표준 입력에서 `{"agent": 이름, "input": {...}}`를 읽고 표준 출력에 JSON 객체 하나를 씁니다. 필드는 `run_id`, `status`(`ok` 또는 `error`), `outcome`, `reason`, `output`, `diagnostics`, `trace_id`, `message`로, `motif.viewer.schema`의 실행 경로 계약입니다. 송출된 JSON 값은 `output`에 풀어 넣고, 다른 내용은 텍스트로 둡니다. 오류도 같은 모양으로 답하며 종료 코드는 텍스트 모드와 같습니다. 에이전트가 출력하는 내용은 표준 오류로 갑니다.
 - `dev`는 `motif.viewer.server`로 뷰어 페이지를 띄웁니다. `.py` 파일이 바뀌면 `/manifest.json`을 `motif-agent manifest`로 다시 만들고, `POST /run` 요청은 하나씩 새 프로세스의 `motif-agent run --json`에 넘기며 `--timeout`초를 넘기지 않습니다. loopback 주소에만 바인딩하고, posture가 개발용이 아닌 런타임은 거부하며, `--replay`를 모든 실행에 넘깁니다. 실행 경로는 `Host`, `Origin`, 시작할 때 만든 토큰을 검사합니다.
 - 매니페스트는 에이전트마다 `inputs`를 적습니다. 컨텍스트 인자 다음의, 실행이 이름으로 넘길 수 있는 파라미터입니다.
@@ -704,6 +822,7 @@ motif-agent dev --app module:function [--host 127.0.0.1] [--port 8000] [--allow-
 - `SecurityConfig.allow_unenforced_release`는 검증이 부족한 값도 내보내고 실제 결정을 `enforced=false`와 함께 기록합니다. 개발용 posture에서만 허용되며 `release_enforcement: disabled`로 보고됩니다.
 - `runtime.security_report()`는 보호마다 `ACTIVE`, `NOT_DECLARED`, `DISABLED`를 보고합니다. `DISABLED`가 하나라도 있으면 `weakened`가 참입니다.
 - 실행은 `async with runtime.run(external_id) as ctx:`로만 엽니다. 블록이 끝난 `ctx`를 쓰면 `RunNotActive`가 납니다.
+- `Runtime.development(...)`는 시험의 결정성을 위해 2026-01-01에 고정된 가상 시계를 유지합니다. `App.development()`는 `runtime_options={"clock": ...}`가 없으면 실제 시계를 씁니다.
 
 </details>
 

@@ -598,7 +598,8 @@ Every tool call is recorded in the effect journal under an effect id, and a seco
 | `"call"` | `c:` | never: every call is its own effect and no key is given |
 | `"explicit"` | none | the caller passes `effect_id=` itself |
 
-- The key value goes into the effect id as a hash, so user input does not end up in the audit log or in spans. `key_plain=True` keeps the original text when you want to read it there.
+- The key value goes into the effect id as a hash, so user input does not end up in the audit log or in spans. `key_plain=True` keeps the original text when you want to read it there (an integer key is written as `#7`, so `7` and `"7"` stay different).
+- Effect ids written by an earlier version have another format. After an upgrade, an effect recorded under the old id is not recognized as the same effect.
 - A hash hides the value, not the choice: when a key has few possible values (a yes/no flag, a small enumeration), anyone who sees the effect id can find the value by trying the candidates. Do not treat a hashed key as secret.
 - `key_scope="call"` gives each call an id you can look up in the journal and the audit log. It does not prevent a duplicate: a retry is a new effect.
 - An `effect_id=` you pass yourself must not start with a reserved prefix (`g:`, `r:`, `c:`).
@@ -612,7 +613,8 @@ Every tool call is recorded in the effect journal under an effect id, and a seco
 
 - The default is `"agent"`: each agent's release is checked against its own `requires` (plus the static policy layers). With a `policy_holder` the default is `"union"`: the signed bundle defines one release policy for every agent, and `"agent"` is refused.
 - In the `"agent"` scope an agent verifies only its own `requires`. A dimension that only another agent requires does not hold up this agent's release.
-- When an agent that has `requires` returns the released result of an agent it called or delegated to, that value is checked again against the returning agent's own policy. The inner release does not carry over.
+- When an agent that has `requires` returns the released result of an agent it called or delegated to, that value is checked again against the returning agent's own policy. The inner release does not carry over. This applies to a `ReleaseResult` returned directly or inside a list, tuple or dict. A plain value taken out of it (`result.value`) is not checked, so return the `ReleaseResult` or call `ctx.release` yourself. The second check has no evidence: when a required verifier needs evidence, call `ctx.release(value, evidence=...)` in the returning agent.
+- An agent keeps the receipts of the agents it called for the 1024 most recent values. Releasing an older value after that ends in `abstain`.
 - A receipt is reused for the same subject. For a verifier that needs evidence, it is reused only when the evidence is the same too.
 - Set it with `Runtime.local(policy_scope=...)`, `Runtime.development(policy_scope=...)` or `App(..., runtime_options={"policy_scope": ...})`.
 
@@ -630,7 +632,9 @@ The kernel keeps its state in the process. What is shared between workers is wha
 - `RunIdActive`, the limit on open runs (`max_open_runs`) and the limit on outstanding permits apply per process. Two workers can run the same run id at the same time; use a shared journal and `"global"` keys for what must not happen twice.
 - The approval ledger and suspended runs live in process memory. Route the follow-up request (the approval, the resume or `abandon_suspended`) to the process that holds them, for example with sticky routing.
 - `PostgresEffectJournal(owner_id=...)` must be unique per replica. The default is generated for each process; if you set it, do not share one value between replicas.
-- With a fork-based server such as `gunicorn --preload` the runtime is built before the fork. The thread state (locks, background threads and the run sequence domain) is reset in each child after the fork, so every worker starts with its own.
+- With a fork-based server such as `gunicorn --preload` the runtime is built before the fork. The asynchronous audit sinks, the Postgres journal and the run sequence domain reset their thread state in each child. An in-memory journal and a `FileEffectJournal` that were created before the fork refuse to write in the child: build the runtime in each worker, or use a shared journal.
+- `PostgresEffectJournal.unfinished()` lists only effects whose lease has ended (30 seconds by default), so a process that restarts cannot recover the effects of the process before it right away. Call `recover_interrupted()` again after the lease time, or on a schedule.
+- An in-memory journal drops the per-call records (`c:`) of a run when the run ends. Records under `g:` and `r:` exist to stop a repeat, so they stay for the life of the process; a long-running service should use a durable journal.
 - `App.development()` uses the real clock, so permits (30 seconds) and receipts (5 minutes) expire as they would in production. Pass `runtime_options={"clock": ...}` to control time in a test.
 
 <br>

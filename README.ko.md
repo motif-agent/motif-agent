@@ -599,6 +599,8 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 | `"explicit"` | 없음 | 호출하는 쪽이 `effect_id=`를 직접 넘깁니다 |
 
 - key 값은 해시로 effect id에 들어가므로 사용자 입력이 감사 로그와 span에 남지 않습니다. 거기서 원문을 읽고 싶다면 `key_plain=True`로 원문을 그대로 둡니다.
+- `key_plain=True`에서 정수 key는 `#7`로 적혀 `7`과 `"7"`이 구분됩니다.
+- 이전 버전이 기록한 effect id는 형식이 다릅니다. 업그레이드 후에는 옛 id로 기록된 효과를 같은 효과로 인식하지 못합니다.
 - 해시는 값을 가릴 뿐 선택지를 가리지는 않습니다. key의 후보가 적으면(예/아니오, 작은 열거형) effect id를 본 사람이 후보를 대입해 값을 알아낼 수 있습니다. 해시된 key를 비밀로 취급하지 마십시오.
 - `key_scope="call"`은 호출마다 저널과 감사 로그에서 조회할 수 있는 id를 줍니다. 중복은 막지 않습니다. 재시도는 새 효과입니다.
 - 직접 넘기는 `effect_id=`는 예약 접두어(`g:`, `r:`, `c:`)로 시작할 수 없습니다.
@@ -612,7 +614,8 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 
 - 기본값은 `"agent"`입니다. 각 에이전트의 송출은 그 에이전트 자신의 `requires`(와 정적 정책 레이어)로 검사합니다. `policy_holder`가 있으면 기본값은 `"union"`입니다. 서명된 번들이 모든 에이전트의 송출 정책 하나를 정하며 `"agent"`는 거부됩니다.
 - `"agent"` 범위에서 에이전트는 자기 `requires`만 검증합니다. 다른 에이전트만 요구하는 차원은 이 에이전트의 송출을 막지 않습니다.
-- `requires`가 있는 에이전트가 자신이 부르거나 위임한 에이전트의 송출 결과를 반환하면, 그 값은 반환하는 에이전트 자신의 정책으로 다시 검증됩니다. 안쪽 송출이 그대로 넘어오지 않습니다.
+- `requires`가 있는 에이전트가 자신이 부르거나 위임한 에이전트의 송출 결과를 반환하면, 그 값은 반환하는 에이전트 자신의 정책으로 다시 검증됩니다. 안쪽 송출이 그대로 넘어오지 않습니다. 직접 반환하거나 list, tuple, dict 안에 든 `ReleaseResult`가 대상입니다. 거기서 꺼낸 일반 값(`result.value`)은 검증되지 않으므로, `ReleaseResult`를 반환하거나 직접 `ctx.release`를 부르십시오. 두 번째 검증에는 evidence가 없습니다. 요구된 검증이 evidence를 필요로 하면 반환하는 에이전트에서 `ctx.release(value, evidence=...)`를 부르십시오.
+- 에이전트는 자신이 부른 에이전트의 Receipt를 최근 값 1024개까지 보관합니다. 그보다 오래된 값을 송출하면 `abstain`으로 끝납니다.
 - Receipt는 같은 대상에 대해 재사용됩니다. evidence가 필요한 검증기의 Receipt는 evidence까지 같을 때만 재사용됩니다.
 - `Runtime.local(policy_scope=...)`, `Runtime.development(policy_scope=...)`, `App(..., runtime_options={"policy_scope": ...})`로 지정합니다.
 
@@ -630,7 +633,9 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 - `RunIdActive`, 열린 run 상한(`max_open_runs`), 미결 Permit 상한은 프로세스 단위입니다. 두 워커가 같은 run id를 동시에 실행할 수 있으므로, 두 번 일어나면 안 되는 일에는 공유 저널과 `"global"` key를 쓰십시오.
 - 승인 원장과 suspended run은 프로세스 메모리에 있습니다. 뒤따르는 요청(승인, 재개, `abandon_suspended`)이 그것을 가진 프로세스로 가도록 고정 라우팅 등을 쓰십시오.
 - `PostgresEffectJournal(owner_id=...)`는 레플리카마다 고유해야 합니다. 기본값은 프로세스마다 자동으로 생성됩니다. 직접 지정한다면 레플리카끼리 같은 값을 쓰지 마십시오.
-- `gunicorn --preload` 같은 fork 기반 서버에서는 런타임이 fork 전에 만들어집니다. fork 후 각 자식에서 스레드 상태(잠금, 백그라운드 스레드, run sequence 도메인)가 초기화되므로 워커마다 자기 것으로 시작합니다.
+- `gunicorn --preload` 같은 fork 기반 서버에서는 런타임이 fork 전에 만들어집니다. 비동기 감사 sink, Postgres 저널, run sequence 도메인은 각 자식에서 스레드 상태를 초기화합니다. fork 전에 만든 메모리 저널과 `FileEffectJournal`은 자식에서 쓰기를 거부합니다. 워커마다 런타임을 만들거나 공유 저널을 쓰십시오.
+- `PostgresEffectJournal.unfinished()`는 임대가 끝난 효과만 돌려줍니다(기본 30초). 그래서 재시작한 프로세스는 직전 프로세스의 효과를 바로 복구할 수 없습니다. 임대 시간이 지난 뒤 `recover_interrupted()`를 다시 부르거나 주기적으로 부르십시오.
+- 메모리 저널은 run이 끝나면 그 run의 호출별 기록(`c:`)을 지웁니다. `g:`와 `r:` 기록은 반복을 막기 위한 것이라 프로세스가 살아 있는 동안 남습니다. 오래 실행하는 서비스는 영속 저널을 쓰십시오.
 - `App.development()`는 실제 시계를 쓰므로 Permit(30초)과 Receipt(5분)이 운영에서처럼 만료됩니다. 시험에서 시간을 다루려면 `runtime_options={"clock": ...}`를 넘깁니다.
 
 <br>

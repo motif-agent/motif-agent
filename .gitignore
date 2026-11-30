@@ -9,3 +9,4 @@ coverage.xml
 dist/
 build/
 .venv-examples/
+.motif/

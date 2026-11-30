@@ -1,11 +1,13 @@
 import asyncio
 import json
+import os
 import sys
 import uuid
 from collections.abc import Awaitable, Callable, Iterable, Mapping
+from dataclasses import replace
 from inspect import iscoroutinefunction
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from motif.agent.app_build import AppParts, build_runtime
 from motif.agent.app_http import HttpHandle, ProviderClients, attach, close_run
@@ -20,6 +22,7 @@ from motif.agent.app_posture import (
     secure_settings,
 )
 from motif.agent.app_registry import Registrar, ToolDeclaration
+from motif.agent.app_trace import development_trace, secure_trace
 from motif.agent.core.audit import AuditSink
 from motif.agent.core.bundle import PolicyHolder
 from motif.agent.core.effects import EffectJournal
@@ -33,6 +36,9 @@ from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.nodes import node_spec_of
 from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL, Runtime
 from motif.agent.sdk.security import SecurityPosture
+
+if TYPE_CHECKING:
+    from opentelemetry.trace import TracerProvider
 
 __all__ = ["App", "Module", "PostureRefused", "SigningKeys"]
 
@@ -50,20 +56,20 @@ class App(Registrar):
         security_options: Mapping[str, Any] | None = None,
         mode: str = "enforce",
         summary: bool = True,
+        trace: "TracerProvider | None" = None,
     ) -> None:
-        self._configure(
-            secure_settings(
-                policy=policy,
-                principals=principals,
-                keys=keys,
-                audit=audit,
-                journal=journal,
-                mode=mode,
-                runtime_options=runtime_options,
-                security_options=security_options,
-                summary=summary,
-            )
+        settings = secure_settings(
+            policy=policy,
+            principals=principals,
+            keys=keys,
+            audit=audit,
+            journal=journal,
+            mode=mode,
+            runtime_options=runtime_options,
+            security_options=security_options,
+            summary=summary,
         )
+        self._configure(replace(settings, trace=secure_trace(trace, settings.runtime_options)))
 
     def _configure(self, settings: AppSettings) -> None:
         Registrar.__init__(self)
@@ -86,6 +92,7 @@ class App(Registrar):
         security_options: Mapping[str, Any] | None = None,
         mode: str = "enforce",
         summary: bool = True,
+        trace: "TracerProvider | None" = None,
     ) -> "App":
         return cls(
             policy=policy,
@@ -97,6 +104,7 @@ class App(Registrar):
             security_options=security_options,
             mode=mode,
             summary=summary,
+            trace=trace,
         )
 
     @classmethod
@@ -111,6 +119,7 @@ class App(Registrar):
         runtime_options: Mapping[str, Any] | None = None,
         banner: bool = True,
         summary: bool = True,
+        trace: "bool | str | os.PathLike[str] | TracerProvider | None" = True,
     ) -> "App":
         settings = development_settings(
             audit=audit,
@@ -121,6 +130,13 @@ class App(Registrar):
             runtime_options=runtime_options,
             summary=summary,
         )
+        setup = development_trace(
+            trace,
+            audit_path=settings.audit_path,
+            audit_given=audit is not None,
+            runtime_options=settings.runtime_options,
+        )
+        settings = replace(settings, trace=setup)
         app = cls.__new__(cls)
         app._configure(settings)
         if banner:
@@ -134,6 +150,10 @@ class App(Registrar):
     @property
     def audit_path(self) -> Path | None:
         return self._settings.audit_path
+
+    @property
+    def span_path(self) -> Path | None:
+        return self._settings.trace.path
 
     @property
     def agents(self) -> tuple[Callable[..., Any], ...]:
@@ -244,6 +264,7 @@ class App(Registrar):
             candidates=candidates or {},
             version=version,
             audit_path=self.audit_path,
+            span_path=self.span_path,
             catalog=tuple(self._declarations.blocks),
         )
 
@@ -310,5 +331,7 @@ class App(Registrar):
                 print(f"diagnostic: {diagnostic.code}")
         else:
             print(f"result: {json.dumps(result, ensure_ascii=False, default=repr)}")
-        if self.audit_path is not None:
+        if self.span_path is not None:
+            print(f"trace: motif-agent trace --spans {self.span_path} --run {run_id}")
+        elif self.audit_path is not None:
             print(f"trace: motif-agent trace --audit {self.audit_path} --run {run_id}")

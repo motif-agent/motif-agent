@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from motif.agent.app_posture import MODULE, AppSettings, SigningKeys
+from motif.agent.app_trace import with_trace
 from motif.agent.core.effects import InMemoryJournal
 from motif.agent.core.kernel import Adapter, Route
 from motif.agent.core.policy import PolicyLayer
@@ -100,7 +101,7 @@ def _warn_unrequired(parts: AppParts, demanded: set[str]) -> None:
 
 
 def build_development(settings: AppSettings, parts: AppParts) -> Runtime:
-    options = _checked_options(settings.runtime_options)
+    options = with_trace(_checked_options(settings.runtime_options), settings.trace)
     required = settings.require
     revisable = settings.revisable
     _warn_unrequired(parts, set(required | revisable))
@@ -146,7 +147,7 @@ def _secure_config(settings: AppSettings) -> SecurityConfig:
 
 
 def build_secure(settings: AppSettings, parts: AppParts) -> Runtime:
-    options = _checked_options(settings.runtime_options)
+    options = with_trace(_checked_options(settings.runtime_options), settings.trace)
     adapters = _adapters(parts, options.pop("adapters", None))
     registry = options.pop("registry", None) or declared_registry(parts.agents, parts.checks)
     options.setdefault("policy_scope", SECURE_POLICY_SCOPE)

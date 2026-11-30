@@ -13,6 +13,12 @@ from motif.agent.core.release import ReleaseDecision, ReleaseResult
 from motif.agent.devtools.app import AgentApp, load_app
 from motif.agent.devtools.checks import evaluate, render_record, render_text
 from motif.agent.devtools.manifest import agent_spec, build_manifest
+from motif.agent.devtools.span_trace import (
+    span_trace_mermaid,
+    span_trace_record,
+    span_trace_tree,
+    trace_spans,
+)
 from motif.agent.devtools.trace import trace_mermaid, trace_record, trace_run
 from motif.agent.ext.replay import FileRecordVault, Replayer
 from motif.agent.sdk.runtime import Runtime, wall_clock
@@ -24,6 +30,7 @@ BLOCKED = 3
 REPLAY_READER = "replay"
 REPLAY_ADAPTER_ID = "replay"
 LOCATED_MESSAGE = re.compile(r"^[\w./-]+\.py: ")
+AUDIT_DEPRECATION = "trace --audit is deprecated; record spans and use trace --spans"
 
 
 class CliUsageError(Exception): ...
@@ -56,23 +63,56 @@ def _manifest(arguments: argparse.Namespace) -> int:
     return 0
 
 
-def _trace(arguments: argparse.Namespace) -> int:
+def _unreadable_warning(source: str, torn_tail: bool, invalid_lines: Sequence[int]) -> None:
+    if torn_tail or invalid_lines:
+        print(
+            f"warning: the {source} has unreadable lines (torn last line: {torn_tail}, "
+            f"invalid lines: {list(invalid_lines)}).",
+            file=sys.stderr,
+        )
+
+
+def _trace_spans(arguments: argparse.Namespace) -> int:
+    trace = trace_spans(arguments.spans, arguments.run)
+    if not trace.roots and not trace.orphans:
+        raise CliFailure(
+            f"devtools/cli.py: trace: run '{arguments.run}' has no spans in {arguments.spans}"
+        )
+    _unreadable_warning("span file", trace.torn_tail, trace.invalid_lines)
+    if arguments.format == "mermaid":
+        sys.stdout.write(span_trace_mermaid(trace))
+    elif arguments.format == "tree":
+        sys.stdout.write(span_trace_tree(trace))
+    else:
+        sys.stdout.write(_json_text(span_trace_record(trace)))
+    return 0
+
+
+def _trace_audit(arguments: argparse.Namespace) -> int:
+    if arguments.format == "tree":
+        raise CliUsageError("devtools/cli.py: trace: --format tree needs --spans")
+    print(AUDIT_DEPRECATION, file=sys.stderr)
     trace = trace_run(arguments.audit, arguments.run)
     if not trace.operations and not trace.events_without_operation:
         raise CliFailure(
             f"devtools/cli.py: trace: run '{arguments.run}' has no events in {arguments.audit}"
         )
-    if trace.torn_tail or trace.invalid_lines:
-        print(
-            f"warning: the audit log has unreadable lines (torn last line: {trace.torn_tail}, "
-            f"invalid lines: {list(trace.invalid_lines)}).",
-            file=sys.stderr,
-        )
+    _unreadable_warning("audit log", trace.torn_tail, trace.invalid_lines)
     if arguments.format == "mermaid":
         sys.stdout.write(trace_mermaid(trace))
     else:
         sys.stdout.write(_json_text(trace_record(trace)))
     return 0
+
+
+def _trace(arguments: argparse.Namespace) -> int:
+    if (arguments.spans is None) == (arguments.audit is None):
+        raise CliUsageError("devtools/cli.py: trace: give exactly one of --spans or --audit")
+    if arguments.run is None:
+        raise CliUsageError("devtools/cli.py: trace: --run is required")
+    if arguments.spans is not None:
+        return _trace_spans(arguments)
+    return _trace_audit(arguments)
 
 
 def _agent_named(app: AgentApp, name: str) -> Callable[..., Any]:
@@ -170,7 +210,9 @@ def _run(arguments: argparse.Namespace) -> int:
         print(
             f"replay: recording {arguments.replay}, hits {replayer.hits}, misses {replayer.misses}"
         )
-    if app.audit_path is not None:
+    if app.span_path is not None:
+        print(f"view the run: motif-agent trace --spans {app.span_path} --run {run_id}")
+    elif app.audit_path is not None:
         print(f"view the run: motif-agent trace --audit {app.audit_path} --run {run_id}")
     if arguments.fail_on_block and blocked:
         print(
@@ -216,10 +258,11 @@ def _parser() -> argparse.ArgumentParser:
     manifest.add_argument("--app", required=True, help="module:function that returns an AgentApp")
     manifest.add_argument("-o", "--output", help="output file (standard output if omitted)")
     manifest.set_defaults(handler=_manifest)
-    trace = commands.add_parser("trace", help="rebuild one run's tree from an audit log")
-    trace.add_argument("--audit", required=True, help="audit log JSONL file")
-    trace.add_argument("--run", required=True, help="run_id")
-    trace.add_argument("--format", choices=("json", "mermaid"), default="json")
+    trace = commands.add_parser("trace", help="show one run's span tree from a span file")
+    trace.add_argument("--spans", help="span file (JSON Lines written by span_file_provider)")
+    trace.add_argument("--audit", help="audit log JSONL file (deprecated; use --spans)")
+    trace.add_argument("--run", help="run_id")
+    trace.add_argument("--format", choices=("json", "mermaid", "tree"), default="json")
     trace.set_defaults(handler=_trace)
     run = commands.add_parser(
         "run", help="run an agent once in the development configuration (try it out)"

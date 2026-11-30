@@ -364,6 +364,7 @@ async def test_an_httpx_request_to_another_origin_is_refused() -> None:
 
 def test_each_event_loop_gets_its_own_connection_pool(monkeypatch: pytest.MonkeyPatch) -> None:
     import asyncio
+    import gc
     import threading
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -395,5 +396,11 @@ def test_each_event_loop_gets_its_own_connection_pool(monkeypatch: pytest.Monkey
         assert [asyncio.run(fetch()) for _ in range(3)] == [200, 200, 200]
         asyncio.run(transport.aclose())
     finally:
+        del transport
+        gc.collect()
         server.shutdown()
         server.server_close()
+    handlers = [t for t in threading.enumerate() if t.name.endswith("(process_request_thread)")]
+    for handler in handlers:
+        handler.join(timeout=5)
+    assert not any(handler.is_alive() for handler in handlers)

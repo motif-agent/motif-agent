@@ -36,6 +36,7 @@ ROLES = {
     "parse_document",
     "normalize",
     "pack_context",
+    "reconcile",
     "render_template",
     "resolve_date",
     "retrieve",

@@ -18,7 +18,7 @@ def examples(name: str) -> list[tuple[str, str | None]]:
 def test_every_recipe_guide_example_runs_and_prints_what_the_guide_shows() -> None:
     namespace: dict[str, object] = {"__name__": "recipe_guide"}
     found = examples(GUIDES[0])
-    assert len(found) == 6
+    assert len(found) == 10
     for number, (code, expected) in enumerate(found):
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):

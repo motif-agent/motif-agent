@@ -159,6 +159,7 @@
  },
  "motif.agent.blocks.dispatch_tool": {
   "MAX_DISPATCH_DEPTH": "int",
+  "Offered": "TypeAliasType",
   "ToolDispatchInvalid": "callable",
   "dispatch_tool": [
    "ctx:positional_or_keyword",
@@ -431,6 +432,37 @@
    "parameters:keyword_only="
   ]
  },
+ "motif.agent.blocks.reconcile": {
+  "Mismatch": [
+   "key:positional_or_keyword",
+   "field:positional_or_keyword",
+   "left:positional_or_keyword",
+   "right:positional_or_keyword"
+  ],
+  "Reconciliation": [
+   "matched:positional_or_keyword",
+   "mismatched:positional_or_keyword",
+   "only_left:positional_or_keyword",
+   "only_right:positional_or_keyword",
+   "duplicated:positional_or_keyword"
+  ],
+  "ReconciliationVerifier": [
+   "dimension_id:positional_or_keyword",
+   "key:keyword_only",
+   "fields:keyword_only=",
+   "tolerance:keyword_only=",
+   "field:keyword_only=",
+   "verifier_id:keyword_only="
+  ],
+  "reconcile": [
+   "ctx:positional_or_keyword",
+   "left:positional_or_keyword",
+   "right:positional_or_keyword",
+   "key:keyword_only",
+   "fields:keyword_only=",
+   "tolerance:keyword_only="
+  ]
+ },
  "motif.agent.blocks.render_template": {
   "TemplateInvalid": "callable",
   "placeholders": [
@@ -673,6 +705,35 @@
    "options:keyword_only="
   ]
  },
+ "motif.agent.recipes.document_comparison": {
+  "Comparison": [
+   "fields:positional_or_keyword",
+   "left:positional_or_keyword",
+   "right:positional_or_keyword"
+  ],
+  "FieldComparison": [
+   "field:positional_or_keyword",
+   "status:positional_or_keyword",
+   "left:positional_or_keyword",
+   "right:positional_or_keyword"
+  ],
+  "FieldStatus": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "compare_documents": [
+   "ctx:positional_or_keyword",
+   "left:positional_or_keyword",
+   "right:positional_or_keyword",
+   "fields:positional_or_keyword",
+   "model:keyword_only=",
+   "multiple:keyword_only=",
+   "left_id:keyword_only=",
+   "right_id:keyword_only=",
+   "concurrency:keyword_only=",
+   "attempts:keyword_only="
+  ]
+ },
  "motif.agent.recipes.document_extraction": {
   "DocumentFields": [
    "values:positional_or_keyword",
@@ -761,6 +822,20 @@
    "require_all:keyword_only="
   ]
  },
+ "motif.agent.recipes.iterative_refinement": {
+  "Draft": "TypeAliasType",
+  "Refined": [
+   "release:positional_or_keyword",
+   "rounds:positional_or_keyword",
+   "feedback:positional_or_keyword"
+  ],
+  "revise_until_released": [
+   "ctx:positional_or_keyword",
+   "draft:positional_or_keyword",
+   "evidence:keyword_only=",
+   "attempts:keyword_only="
+  ]
+ },
  "motif.agent.recipes.safe_sql": {
   "QueryAnswer": [
    "sql:positional_or_keyword",
@@ -801,6 +876,48 @@
    "readers:keyword_only=",
    "limit:keyword_only=",
    "attempts:keyword_only="
+  ]
+ },
+ "motif.agent.recipes.summarization": {
+  "Summary": [
+   "text:positional_or_keyword",
+   "parts:positional_or_keyword",
+   "sources:positional_or_keyword",
+   "rounds:positional_or_keyword"
+  ],
+  "summarize_document": [
+   "ctx:positional_or_keyword",
+   "source:positional_or_keyword",
+   "model:keyword_only",
+   "maximum_length:keyword_only=",
+   "document_id:keyword_only=",
+   "chunk_size:keyword_only=",
+   "overlap:keyword_only=",
+   "group_size:keyword_only=",
+   "concurrency:keyword_only=",
+   "attempts:keyword_only="
+  ]
+ },
+ "motif.agent.recipes.tool_execution": {
+  "ToolOutcome": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "ToolRun": [
+   "name:positional_or_keyword",
+   "outcome:positional_or_keyword",
+   "result:positional_or_keyword=",
+   "input_check:positional_or_keyword=",
+   "output_check:positional_or_keyword="
+  ],
+  "run_tool": [
+   "ctx:positional_or_keyword",
+   "tools:positional_or_keyword",
+   "name:positional_or_keyword",
+   "arguments:positional_or_keyword",
+   "effect_id:keyword_only",
+   "input_checks:keyword_only=",
+   "output_checks:keyword_only="
   ]
  },
  "motif.agent.sdk": {

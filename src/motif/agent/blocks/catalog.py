@@ -17,6 +17,7 @@ from motif.agent.blocks.merge_ranked import merge_ranked
 from motif.agent.blocks.normalize import normalize
 from motif.agent.blocks.pack_context import pack_context
 from motif.agent.blocks.parse_document import parse_document
+from motif.agent.blocks.reconcile import reconcile
 from motif.agent.blocks.render_template import render_template
 from motif.agent.blocks.rerank import rerank
 from motif.agent.blocks.resolve_date import resolve_date
@@ -47,6 +48,7 @@ CORE_BLOCKS: tuple[Callable[..., Any], ...] = (
     parse_document,
     normalize,
     pack_context,
+    reconcile,
     render_template,
     resolve_date,
     retrieve,

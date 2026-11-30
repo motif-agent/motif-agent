@@ -16,6 +16,11 @@
 | 긴 문서에서 항목을 읽고 각 값을 찾은 위치를 남긴다 | `document_extraction.extract_document` |
 | 여러 대화 턴에 걸쳐 필수 값을 모은다 | `slot_filling.fill_slots` |
 | 정책이 허용하는 읽기 전용 SQL로 질문에 답한다 | `safe_sql.ask_database` |
+| 도구를 앞뒤로 검사하며 한 번만 실행한다 | `tool_execution.run_tool` |
+| 모델 호출 한 번에 담기지 않는 문서를 요약한다 | `summarization.summarize_document` |
+| 두 문서에서 어떤 항목이 다른지 말한다 | `document_comparison.compare_documents` |
+| 릴리스 게이트가 revise라고 하는 동안 다시 작성한다 | `iterative_refinement.revise_until_released` |
+| 두 레코드 집합을 맞춰 보고 모든 차이를 나열한다 | `reconcile` 블록 |
 
 레시피마다 작은 결과 타입을 따로 돌려줍니다. 모두 릴리스할 JSON 값인 `value`와 권장 검증기가 확인에
 쓰는 `evidence`를 가지므로 릴리스는 늘 같은 한 줄입니다.
@@ -46,6 +51,7 @@ import sqlite3
 from collections.abc import Mapping
 from typing import Any
 
+from motif.agent.blocks import json_value
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
 
@@ -371,6 +377,192 @@ release [['paid', 2], ['refunded', 1]] truncated: False
 **검증.** `SqlPolicyVerifier(dimension, POLICY)`가 릴리스된 SQL을 다시 검사합니다. 합계는 `calculate`로
 계산하고 `CalculationVerifier`를 더하세요.
 
+## Controlled Tool Execution
+
+**문제.** 부작용이 있는 도구는 실행 전에 검사하고, 같은 효과 id로는 한 번만 실행하고, 결과를 알 수
+없으면 그대로 알리고, 에이전트나 모델이 보기 전에 출력을 검사해야 합니다.
+
+```python
+from motif.agent.blocks.guardrail import GuardrailDecision, pattern_check
+from motif.agent.recipes.tool_execution import run_tool
+from motif.agent.sdk import register
+
+
+@register("payments", "refund", key_scope="explicit")
+async def refund(order_id: str, amount: str) -> dict[str, str]:
+    return {"order_id": order_id, "refunded": amount}
+
+
+LARGE_AMOUNT = pattern_check(
+    "large-amount", [r"^\d{4,}$"], reason_code="needs_approval", decision=GuardrailDecision.REVIEW
+)
+
+
+async def main() -> None:
+    async with Runtime.development(registered=[refund]).run("refunds") as ctx:
+        for order_id, amount in [("A-1", "30"), ("A-2", "5000")]:
+            run = await run_tool(
+                ctx,
+                {"refund": refund},
+                "refund",
+                {"order_id": order_id, "amount": amount},
+                effect_id=f"refund-{order_id}",
+                input_checks=[LARGE_AMOUNT],
+            )
+            print(run.outcome, run.value["result"], run.value["findings"])
+
+
+asyncio.run(main())
+```
+
+```text
+completed {'order_id': 'A-1', 'refunded': '30'} []
+not_run None [{'check': 'large-amount', 'reason': 'needs_approval', 'stage': 'tool_input'}]
+```
+
+**흐름.** 도구 이름과 인자에 `guardrail(stage="tool_input")` → 효과 저널을 거치는 `dispatch_tool` →
+결과에 `guardrail(stage="tool_output")`.
+
+**결과.** `ToolRun`의 `outcome`: `completed`, `not_run`(입력 검사가 막음: block, revise, review),
+`unconfirmed`(`ToolOutcomeUnconfirmed`: 실행됐을 수 있으니 같은 효과 id로 다시 시도하기 전에 해결),
+`withheld`(실행됐지만 출력 검사가 결과를 막음. 결과는 `result`에 남고 `value`에서는 빠짐).
+`may_have_run`은 `not_run`을 뺀 모든 경우에 참입니다.
+
+**하지 않는 일.** 허가, 승인, 효과 저널은 코어에 남습니다. 정책이 금지한 경로는 거부되고, 같은 효과 id를
+두 번 쓰면 `EffectIdConflict`입니다. `review` 결과는 아무것도 승인하지 않으니 승인 흐름으로 넘기세요.
+
+## Document Summarization
+
+`summarize_document(ctx, source, *, model, maximum_length=None, chunk_size=4000,
+group_size=8, concurrency=4, attempts=2)`는 조각마다 요약하고(`concurrency`로 제한), 부분 요약을 순서대로
+`group_size`개씩 합치기를 하나가 남을 때까지 되풀이합니다. `maximum_length`는 마지막 단계에 적용됩니다.
+`Summary`에는 `text`, `parts`, `sources`(조각), `rounds`, `value`, `evidence`가 있습니다. 요약은 자유
+텍스트이므로 조각을 근거로 `GroundingVerifier(dimension, judge, field="text")`를 권합니다. 호출 수는 조각마다
+한 번에 부분 요약 `group_size`개마다 약 한 번을 더한 값입니다.
+
+## Document Comparison
+
+```python
+from motif.agent.recipes.document_comparison import compare_documents
+
+RATE = EntityType("rate", "interest rate", patterns=[r"\d+(?:\.\d+)?%"])
+TERM = EntityType("term", "loan term", patterns=[r"\d+ months"])
+
+
+async def main() -> None:
+    draft = "The loan runs 12 months at 4.5% interest."
+    signed = "The loan runs 12 months at 5% interest."
+    async with Runtime.development().run("compare-1") as ctx:
+        compared = await compare_documents(ctx, draft, signed, [RATE, TERM])
+    for field in compared.fields:
+        print(field.field, field.status, field.left, field.right)
+
+
+asyncio.run(main())
+```
+
+```text
+rate different ('4.5%',) ('5%',)
+term same ('12 months',) ('12 months',)
+```
+
+`compare_documents`는 두 문서에서 같은 항목을 `extract_document`로 (병렬로) 읽고 항목마다 서로 다른 값을
+비교합니다: `same`, `different`, `only_left`, `only_right`, `missing`. `value`에는 양쪽 위치가, `evidence`에는
+두 문서가 담기므로 `SpanInSourceVerifier(dimension, source_field=None)`가 인용한 모든 값을 확인합니다.
+
+## Iterative Refinement
+
+```python
+import json
+from collections.abc import Sequence
+
+from motif.agent.recipes.iterative_refinement import revise_until_released
+from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationResult, verifier
+
+
+@verifier("reply.short", uses_evidence=False)
+def short_reply(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
+    if len(json.loads(subject.content)["text"]) <= 20:
+        return VerificationResult(Verdict.PASS)
+    return VerificationResult(Verdict.FAIL, (Diagnostic("too_long", "text"),))
+
+
+async def draft_reply(feedback: tuple[Diagnostic, ...]) -> dict[str, str]:
+    if any(diagnostic.code == "too_long" for diagnostic in feedback):
+        return {"text": "Refunds: 14 days."}
+    return {"text": "Unused items can be refunded within 14 days of delivery."}
+
+
+runtime = Runtime.development(
+    verifiers=[short_reply], require=["reply.short"], revisable=["reply.short"]
+)
+
+
+async def main() -> None:
+    async with runtime.run("reply-1") as ctx:
+        refined = await revise_until_released(ctx, draft_reply, attempts=3)
+    print(refined.release.decision, refined.rounds, refined.feedback, refined.release.value)
+
+
+asyncio.run(main())
+```
+
+```text
+release 2 (('too_long',),) {'text': 'Refunds: 14 days.'}
+```
+
+`revise_until_released(ctx, draft, *, evidence=(), attempts=3)`는 초안마다 `ctx.release`를 부릅니다.
+`revise` 결정(정책이 수정 가능하다고 둔 차원의 실패)일 때만 진단을 넘겨 다시 작성하고, `release`, `block`,
+`abstain`, `human_review`는 곧바로 끝냅니다. 마지막 시도는 그 결정을 그대로 돌려줍니다. 릴리스 결정을 두고
+반복하는 일이므로 `ctx.release`를 부르는 유일한 레시피입니다. 무엇이 필요하고 무엇이 수정 가능한지는 여전히
+정책이 정합니다.
+
+## Data Reconciliation (`reconcile` 블록)
+
+두 레코드 집합을 맞춰 보는 일은 결정적이고 모델이 없으므로 레시피가 아니라 표준 블록입니다.
+
+```python
+from motif.agent.blocks.reconcile import ReconciliationVerifier, reconcile
+
+LEDGER = [{"id": 1, "amount": "19.99"}, {"id": 2, "amount": "5.00"}, {"id": 3, "amount": "7.50"}]
+BANK = [{"id": 1, "amount": 19.99}, {"id": 2, "amount": "5.01"}, {"id": 4, "amount": "1.00"}]
+
+
+@agent(requires=["ledger.reconciled"])
+async def check_ledger(ctx: Context) -> ReleaseResult:
+    result = await reconcile(ctx, LEDGER, BANK, key="id", tolerance={"amount": "0.001"})
+    return await ctx.release(json_value(result), evidence=[LEDGER, BANK])
+
+
+runtime = Runtime.development(
+    agents=[check_ledger],
+    verifiers=[
+        ReconciliationVerifier("ledger.reconciled", key="id", tolerance={"amount": "0.001"})
+    ],
+)
+
+
+async def main() -> None:
+    async with runtime.run("ledger-1") as ctx:
+        result = await check_ledger(ctx)
+    print(result.decision, result.value["mismatched"])
+    print("only_left:", result.value["only_left"], "only_right:", result.value["only_right"])
+
+
+asyncio.run(main())
+```
+
+```text
+release [{'field': 'amount', 'key': [2], 'left': '5.00', 'right': '5.01'}]
+only_left: [[3]] only_right: [[4]]
+```
+
+`reconcile(ctx, left, right, *, key, fields=None, tolerance=None)`는 `matched`, `mismatched`(키, 항목,
+양쪽 값), `only_left`, `only_right`, `duplicated`(한쪽에서 두 번 나온 키는 추측하지 않고 알림),
+`consistent`를 돌려줍니다. 숫자는 값으로 비교하고, 항목별 `tolerance`를 주면 텍스트로 쓴 숫자도 받습니다.
+`ReconciliationVerifier`는 근거로 받은 두 레코드 집합으로 결과를 다시 계산합니다. 위 릴리스는 레코드가
+일치해서가 아니라 대조 결과가 맞아서 통과합니다. 일치가 필요하면 `consistent`를 보고 릴리스하세요.
+
 ## 레시피 조합하기
 
 레시피는 함수이므로 에이전트는 평범한 파이썬으로 조합합니다. `tests/test_recipes_scenarios.py`가 다음을
@@ -389,6 +581,9 @@ release [['paid', 2], ['refunded', 1]] truncated: False
 자기 문서를 인용해야 하고 SQL은 정책을 통과해야 함)는 블록 안에서 일어나고, 독립 검증기는 릴리스 때 돌며
 정책이 요구할 수 있는 것은 이쪽입니다. 실패나 알 수 없음 판정은 여전히 막습니다.
 
+`hybrid_search`는 공급자 장애(연결 오류, 시간 초과, 잘못된 응답)만 실패한 소스로 셉니다. 거부, 라벨 위반,
+감사, 실행 상태, 보안 오류는 부분 결과로 바꾸지 않고 그대로 올립니다.
+
 ## 카탈로그와 우선순위
 
 | 우선순위 | 후보 | 상태 | 이유 |
@@ -401,14 +596,18 @@ release [['paid', 2], ['refunded', 1]] truncated: False
 | P0 | Structured Generation | 레시피 아님 | 데이터클래스를 넘긴 `structured_output`과 `SchemaVerifier`가 곧 그것 |
 | P0 | Intent Routing | 레시피 아님 | `classify`(규칙, 임베딩, 모델)와 `minimum_confidence`를 쓴 `route` |
 | P0 | Rule-first Decision | 레시피 아님 | 규칙은 업무 코드이고, `classify`와 `route`가 이미 규칙을 먼저 본다 |
-| P0 | Controlled Tool Execution | 아직 아님 | 허가, 승인, 효과 저널은 코어에 있고 나머지는 `dispatch_tool`과 `guardrail` |
+| P0 | Controlled Tool Execution | 구현 | 저널에 남는 호출 앞뒤의 입력·출력 검사, 알 수 없는 결과를 정직하게 보고 |
 | P1 | Multi-document QA | 포함됨 | 여러 소스에 대한 Grounded RAG |
 | P1 | Entity Resolution | 포함됨 | `link_entity`와 `MasterCodeVerifier` |
 | P1 | Template Generation, Privacy Processing | 포함됨 | `render_template`, `mask_pii`와 `PiiVerifier` |
 | P1 | Batch Processing | 포함됨 | `classify_batch`, `ctx.parallel(..., limit=n)` |
 | P1 | Human Approval | 포함됨 | 코어 승인 원장과 `ext.human_review` |
-| P1 | Summarization, Comparison, Reconciliation | 나중 | 실제 모델로 평가해야 하고, 반복되는 블록 접착 코드를 아직 찾지 못했다 |
-| P2 | Parallel Analysis, Multi-agent Review, Iterative Refinement, Task Decomposition | 나중 | `ctx.parallel`, `ctx.delegate`, `revise` 결정이 동작을 이미 제공한다 |
+| P1 | Document Summarization | 구현 | 조각별 요약과 순서를 지키는 트리 결합, 동시성 제한 |
+| P1 | Document Comparison | 구현 | 양쪽 모두 Document Extraction을 재사용 |
+| P1 | Data Reconciliation | 새 블록 `reconcile` | 결정적이고 독립적이므로 짝 검증기를 가진 블록 |
+| P2 | Iterative Refinement | 구현 | `revise` 결정과 진단을 두고 반복 |
+| P2 | Parallel Analysis, Multi-agent Review | 레시피 아님 | `ctx.parallel(..., limit=n)`과 `ctx.delegate`. 결과를 모으는 규칙은 업무 로직 |
+| P2 | Task Decomposition | 레시피 아님 | 모델이 만든 계획에는 아직 검증 가능한 계약이 없고, 에이전트가 에이전트를 부르면 된다 |
 
 ## 레시피를 만들며 블록에서 바뀐 것
 
@@ -419,6 +618,9 @@ release [['paid', 2], ['refunded', 1]] truncated: False
 - `SpanInSourceVerifier(..., source_field=None)`은 릴리스 값 안의 전체 텍스트 대신, `CitationVerifier`처럼
   `evidence_id`로 근거 문서와 위치를 대조합니다.
 - `text_to_sql`은 `schema=`가 없으면 정책의 테이블과 컬럼을 모델에 알려 줍니다.
+- `reconcile` 블록을 새로 두었고, 레시피가 블록 내부 모듈을 읽지 않도록 `extract.FoundBy`,
+  `rerank.MAX_DOCUMENTS`, `dispatch_tool.Offered`를 공개했습니다.
+- `answer(prompt=None)`은 다른 모델 블록처럼 기본 지시문을 씁니다.
 - `json_value`와 코어 스냅숏은 실패할 때만 오류 경로를 만듭니다. 큰 결과에서 `json_value`가 같은 출력으로
   약 세 배 빨라졌습니다.
 
@@ -433,8 +635,17 @@ RAG 400회, 동시성 32)로 실행합니다.
 | 실행당 모델 / 검색 호출 | 1 / 2 | 1 / 2 | 10 / 0 | 10 / 0 |
 | 실행당 감사 이벤트 | 22 | 28 | 48 | 50 |
 
-동시성 32에서 Grounded RAG 레시피는 중첩된 구간 세 개 때문에 p50 지연과 처리량이 5~10% 나빴습니다.
-추출 레시피는 값마다 출처(`field`, `found_by`, `confidence`)를 더 내보내므로 15~20% 느렸습니다. 레시피는 모델 호출, 두 번째
-검증, 실행 계층을 더하지 않습니다. 레시피 함수마다 자기 구간의 감사 이벤트 두 개를 더하므로
-`hybrid_search`와 `answer_from_documents`를 품은 Grounded RAG는 여섯 개를 더합니다. 이 수치는 가짜 공급자에서 나온
-것이며 답의 품질은 말해 주지 않습니다. 품질은 실제 모델로 평가해야 합니다.
+Grounded RAG의 지연과 처리량은 오차 범위 안에서 같았습니다. 추출 레시피는 값마다 출처(`field`,
+`found_by`, `confidence`)를 더 내보내므로 동시성 32에서 10~20% 느렸습니다. 레시피는 모델 호출, 두 번째
+검증, 실행 계층을 더하지 않고, 자기 구간의 감사 이벤트 두 개를 더합니다. 이 수치는 가짜 공급자에서 나온
+것이며 답의 품질은 말해 주지 않습니다.
+
+용량 계획 벤치마크 `scripts/bench_verification_extended.py`도 소스 세 개에 대한 Grounded RAG를 동시성
+32로, 모두 정상일 때와 하나가 내려갔을 때 실행해 다른 시나리오와 같은 형식으로 보고합니다.
+
+## 품질 평가
+
+`scripts/eval_recipes.py --chat module:function`은 여러분의 모델(`chat_model`로 감싼 비동기 프롬프트→응답
+함수)로 레시피를 정답이 있는 사례에 돌려 인용 유효성, 답변 보류, 항목 정확도, 누락 탐지, SQL 정책 준수와 결과
+정확도, 슬롯 정확도와 질문 수를 보고합니다. `--chat` 없이는 하네스만 확인하는 오프라인 참조 모델을 쓰고
+`"quality_measured": false`라고 표시합니다.

@@ -17,6 +17,11 @@ leaves, exactly as for code you write by hand.
 | read fields out of a long document and keep where each was found | `document_extraction.extract_document` |
 | collect required values over several conversation turns | `slot_filling.fill_slots` |
 | answer a question with read-only SQL your policy allows | `safe_sql.ask_database` |
+| run a tool once, with checks before and after | `tool_execution.run_tool` |
+| summarize a document longer than one model call | `summarization.summarize_document` |
+| say which fields differ between two documents | `document_comparison.compare_documents` |
+| draft again while the release gate says revise | `iterative_refinement.revise_until_released` |
+| match two record sets and list every difference | the `reconcile` block |
 
 Every recipe returns its own small result type. Each one has `value`, the JSON value to
 release, and `evidence`, what the recommended verifier needs to check it, so releasing is
@@ -49,6 +54,7 @@ import sqlite3
 from collections.abc import Mapping
 from typing import Any
 
+from motif.agent.blocks import json_value
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
 
@@ -383,6 +389,201 @@ raised as is, never turned into an empty answer.
 **Verification.** `SqlPolicyVerifier(dimension, POLICY)` re-checks the released SQL. For totals,
 compute with `calculate` and add `CalculationVerifier`.
 
+## Controlled Tool Execution
+
+**Problem.** A tool with side effects must be checked before it runs, run at most once for a
+given effect id, reported honestly when its outcome is unknown, and its output checked before
+an agent or a model sees it.
+
+```python
+from motif.agent.blocks.guardrail import GuardrailDecision, pattern_check
+from motif.agent.recipes.tool_execution import run_tool
+from motif.agent.sdk import register
+
+
+@register("payments", "refund", key_scope="explicit")
+async def refund(order_id: str, amount: str) -> dict[str, str]:
+    return {"order_id": order_id, "refunded": amount}
+
+
+LARGE_AMOUNT = pattern_check(
+    "large-amount", [r"^\d{4,}$"], reason_code="needs_approval", decision=GuardrailDecision.REVIEW
+)
+
+
+async def main() -> None:
+    async with Runtime.development(registered=[refund]).run("refunds") as ctx:
+        for order_id, amount in [("A-1", "30"), ("A-2", "5000")]:
+            run = await run_tool(
+                ctx,
+                {"refund": refund},
+                "refund",
+                {"order_id": order_id, "amount": amount},
+                effect_id=f"refund-{order_id}",
+                input_checks=[LARGE_AMOUNT],
+            )
+            print(run.outcome, run.value["result"], run.value["findings"])
+
+
+asyncio.run(main())
+```
+
+```text
+completed {'order_id': 'A-1', 'refunded': '30'} []
+not_run None [{'check': 'large-amount', 'reason': 'needs_approval', 'stage': 'tool_input'}]
+```
+
+**Flow.** `guardrail(stage="tool_input")` on the tool name and arguments → `dispatch_tool`
+through the effect journal → `guardrail(stage="tool_output")` on the result.
+
+**Result.** `ToolRun` with `outcome`: `completed`; `not_run` (an input check withheld it: block,
+revise or review); `unconfirmed` (`ToolOutcomeUnconfirmed`: the tool may have run, resolve it
+before retrying under the same effect id); `withheld` (it ran, but an output check withheld the
+result, which stays on `result` and is left out of `value`). `may_have_run` is true for every
+outcome except `not_run`.
+
+**What it does not do.** Permits, approvals and the effect journal stay in the core: a route
+the policy forbids is denied, and the same effect id twice raises `EffectIdConflict`. A
+`review` finding does not approve anything; route it to your approval flow.
+
+## Document Summarization
+
+`summarize_document(ctx, source, *, model, maximum_length=None, chunk_size=4000,
+group_size=8, concurrency=4, attempts=2)` summarizes each chunk (bounded by `concurrency`),
+then combines the partial summaries in order, `group_size` at a time, until one remains;
+`maximum_length` applies to the last step. `Summary` has `text`, `parts`, `sources` (the
+chunks), `rounds`, `value` and `evidence`. A summary is free text, so the recommended check is
+`GroundingVerifier(dimension, judge, field="text")` with the chunks as evidence. The call count
+is one per chunk plus about one per `group_size` partial summaries.
+
+## Document Comparison
+
+```python
+from motif.agent.recipes.document_comparison import compare_documents
+
+RATE = EntityType("rate", "interest rate", patterns=[r"\d+(?:\.\d+)?%"])
+TERM = EntityType("term", "loan term", patterns=[r"\d+ months"])
+
+
+async def main() -> None:
+    draft = "The loan runs 12 months at 4.5% interest."
+    signed = "The loan runs 12 months at 5% interest."
+    async with Runtime.development().run("compare-1") as ctx:
+        compared = await compare_documents(ctx, draft, signed, [RATE, TERM])
+    for field in compared.fields:
+        print(field.field, field.status, field.left, field.right)
+
+
+asyncio.run(main())
+```
+
+```text
+rate different ('4.5%',) ('5%',)
+term same ('12 months',) ('12 months',)
+```
+
+`compare_documents` reads the same fields from both documents with `extract_document` (in
+parallel) and compares the distinct values per field: `same`, `different`, `only_left`,
+`only_right` or `missing`. Its `value` carries the spans of both sides and its `evidence` both
+documents, so `SpanInSourceVerifier(dimension, source_field=None)` checks every value it cites.
+
+## Iterative Refinement
+
+```python
+import json
+from collections.abc import Sequence
+
+from motif.agent.recipes.iterative_refinement import revise_until_released
+from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationResult, verifier
+
+
+@verifier("reply.short", uses_evidence=False)
+def short_reply(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
+    if len(json.loads(subject.content)["text"]) <= 20:
+        return VerificationResult(Verdict.PASS)
+    return VerificationResult(Verdict.FAIL, (Diagnostic("too_long", "text"),))
+
+
+async def draft_reply(feedback: tuple[Diagnostic, ...]) -> dict[str, str]:
+    if any(diagnostic.code == "too_long" for diagnostic in feedback):
+        return {"text": "Refunds: 14 days."}
+    return {"text": "Unused items can be refunded within 14 days of delivery."}
+
+
+runtime = Runtime.development(
+    verifiers=[short_reply], require=["reply.short"], revisable=["reply.short"]
+)
+
+
+async def main() -> None:
+    async with runtime.run("reply-1") as ctx:
+        refined = await revise_until_released(ctx, draft_reply, attempts=3)
+    print(refined.release.decision, refined.rounds, refined.feedback, refined.release.value)
+
+
+asyncio.run(main())
+```
+
+```text
+release 2 (('too_long',),) {'text': 'Refunds: 14 days.'}
+```
+
+`revise_until_released(ctx, draft, *, evidence=(), attempts=3)` calls `ctx.release` with each
+draft. Only a `revise` decision (a failure on a dimension the policy lists as revisable) leads to
+another draft, which receives the diagnostics; `release`, `block`, `abstain` and `human_review`
+end the loop at once, and the last attempt keeps its decision. This is the one recipe that calls
+`ctx.release`, because the release decision is what it iterates on; the policy still decides
+what is required and what is revisable.
+
+## Data Reconciliation (the `reconcile` block)
+
+Matching two record sets is deterministic and has no model in it, so it is a standard block,
+not a recipe.
+
+```python
+from motif.agent.blocks.reconcile import ReconciliationVerifier, reconcile
+
+LEDGER = [{"id": 1, "amount": "19.99"}, {"id": 2, "amount": "5.00"}, {"id": 3, "amount": "7.50"}]
+BANK = [{"id": 1, "amount": 19.99}, {"id": 2, "amount": "5.01"}, {"id": 4, "amount": "1.00"}]
+
+
+@agent(requires=["ledger.reconciled"])
+async def check_ledger(ctx: Context) -> ReleaseResult:
+    result = await reconcile(ctx, LEDGER, BANK, key="id", tolerance={"amount": "0.001"})
+    return await ctx.release(json_value(result), evidence=[LEDGER, BANK])
+
+
+runtime = Runtime.development(
+    agents=[check_ledger],
+    verifiers=[
+        ReconciliationVerifier("ledger.reconciled", key="id", tolerance={"amount": "0.001"})
+    ],
+)
+
+
+async def main() -> None:
+    async with runtime.run("ledger-1") as ctx:
+        result = await check_ledger(ctx)
+    print(result.decision, result.value["mismatched"])
+    print("only_left:", result.value["only_left"], "only_right:", result.value["only_right"])
+
+
+asyncio.run(main())
+```
+
+```text
+release [{'field': 'amount', 'key': [2], 'left': '5.00', 'right': '5.01'}]
+only_left: [[3]] only_right: [[4]]
+```
+
+`reconcile(ctx, left, right, *, key, fields=None, tolerance=None)` returns `matched`,
+`mismatched` (key, field, both values), `only_left`, `only_right` and `duplicated` (a key seen
+twice on one side is reported, never guessed), and `consistent`. Numbers compare by value;
+`tolerance` per field also accepts numbers written as text. `ReconciliationVerifier` recomputes
+the result from the two record sets given as evidence: the release above passes because the
+reconciliation is correct, not because the records agree. Release on `consistent` if that is
+what your application needs.
+
 ## Combining recipes
 
 Recipes are functions, so an agent combines them with plain Python. `tests/test_recipes_scenarios.py`
@@ -405,6 +606,10 @@ is required. Validation of block inputs and outputs (a citation must quote its d
 must pass the policy) happens inside the blocks; the independent verifiers run at release and
 are what the policy can require. A failed or unknown verdict still blocks.
 
+`hybrid_search` treats only provider failures (connection errors, timeouts, malformed
+responses) as a failed source. Denials, label violations, audit, run state and security
+errors are raised, never turned into a partial result.
+
 ## Catalog and priorities
 
 | Priority | Candidate | Status | Why |
@@ -417,14 +622,18 @@ are what the policy can require. A failed or unknown verdict still blocks.
 | P0 | Structured Generation | not a recipe | `structured_output` with a dataclass and `SchemaVerifier` already is it |
 | P0 | Intent Routing | not a recipe | `classify` (rules, embedding, model) plus `route` with `minimum_confidence` |
 | P0 | Rule-first Decision | not a recipe | rules are business code; `classify` and `route` already go rules first |
-| P0 | Controlled Tool Execution | not a recipe yet | permits, approvals and the effect journal are in the core; `dispatch_tool` and `guardrail` cover the rest |
+| P0 | Controlled Tool Execution | implemented | input and output checks around a journaled call, honest unknown outcomes |
 | P1 | Multi-document QA | covered | Grounded RAG over several sources |
 | P1 | Entity Resolution | covered | `link_entity` with `MasterCodeVerifier` |
 | P1 | Template Generation, Privacy Processing | covered | `render_template`; `mask_pii` with `PiiVerifier` |
 | P1 | Batch Processing | covered | `classify_batch`, `ctx.parallel(..., limit=n)` |
 | P1 | Human Approval | covered | the core approval ledger and `ext.human_review` |
-| P1 | Summarization, Comparison, Reconciliation | later | need a real model to evaluate; no repeated block glue found yet |
-| P2 | Parallel Analysis, Multi-agent Review, Iterative Refinement, Task Decomposition | later | `ctx.parallel`, `ctx.delegate` and the `revise` decision cover the mechanics |
+| P1 | Document Summarization | implemented | chunked map and ordered tree reduce with bounded concurrency |
+| P1 | Document Comparison | implemented | reuses Document Extraction for both sides |
+| P1 | Data Reconciliation | new block `reconcile` | deterministic and independent, so a block with a paired verifier |
+| P2 | Iterative Refinement | implemented | loops on the `revise` decision and its diagnostics |
+| P2 | Parallel Analysis, Multi-agent Review | not a recipe | `ctx.parallel(..., limit=n)` and `ctx.delegate`; the aggregation rule is business logic |
+| P2 | Task Decomposition | not a recipe | a model-made plan has no verifiable contract yet; plain agents calling agents cover it |
 
 ## What building the recipes changed in the blocks
 
@@ -435,6 +644,9 @@ are what the policy can require. A failed or unknown verdict still blocks.
 - `SpanInSourceVerifier(..., source_field=None)` checks spans against evidence documents by
   `evidence_id`, like `CitationVerifier`, instead of the full text inside the released value.
 - `text_to_sql` tells the model the policy's tables and columns when `schema=` is not given.
+- `reconcile` is a new block, and `extract.FoundBy`, `rerank.MAX_DOCUMENTS` and
+  `dispatch_tool.Offered` are public so recipes never import a block's internal modules.
+- `answer(prompt=None)` uses the default instruction, like the other model blocks.
 - `json_value` and the core snapshot build error paths only on failure: `json_value` is about
   three times faster on large results with the same output.
 
@@ -449,9 +661,20 @@ work against the same fake providers (5 ms latency, 400 RAG runs at concurrency 
 | model / search calls per run | 1 / 2 | 1 / 2 | 10 / 0 | 10 / 0 |
 | audit events per run | 22 | 28 | 48 | 50 |
 
-At concurrency 32 the Grounded RAG recipe was about 5 to 10 percent slower in p50 latency and
-throughput, the cost of its three nested spans. The extraction recipe was about 15 to 20 percent
-slower because it releases more provenance per value (`field`, `found_by`, `confidence`). A recipe adds no model call, no second verification and no
-execution layer; each recipe function adds two audit events for its own span, so
-Grounded RAG, which nests `hybrid_search` and `answer_from_documents`, adds six. These numbers come from fake providers
-and say nothing about answer quality, which needs a real model to evaluate.
+Latency and throughput were the same within noise for Grounded RAG; the extraction recipe was
+about 10 to 20 percent slower at concurrency 32 because it releases more provenance per value
+(`field`, `found_by`, `confidence`). A recipe adds no model call, no second verification and no
+execution layer; it adds two audit events (its own span). These numbers come from fake providers
+and say nothing about answer quality.
+
+`scripts/bench_verification_extended.py`, the capacity planning benchmark, also runs Grounded
+RAG at concurrency 32 over three sources, with all of them up and with one of them down, and
+reports it in the same form as its other scenarios.
+
+## Evaluating quality
+
+`scripts/eval_recipes.py --chat module:function` runs the recipes over labelled cases with your
+model (an async prompt-to-reply function wrapped with `chat_model`) and reports citation
+validity, abstention, field accuracy, missing-field detection, SQL policy compliance and result
+accuracy, slot accuracy and the number of questions asked. Without `--chat` it runs an offline
+reference model that only proves the harness, and says `"quality_measured": false`.

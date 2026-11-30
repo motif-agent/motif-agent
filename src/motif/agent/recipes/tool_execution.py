@@ -1,0 +1,97 @@
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, Literal
+
+from motif.agent.blocks.dispatch_tool import Offered, dispatch_tool
+from motif.agent.blocks.guardrail import GuardrailCheck, GuardrailResult, guardrail
+from motif.agent.blocks.values import json_value
+from motif.agent.sdk import Context, ToolOutcomeUnconfirmed, block
+
+__all__ = ["ToolOutcome", "ToolRun", "run_tool"]
+
+MODULE = "recipes/tool_execution.py"
+
+ToolOutcome = Literal["completed", "not_run", "unconfirmed", "withheld"]
+
+
+@dataclass(frozen=True)
+class ToolRun:
+    name: str
+    outcome: ToolOutcome
+    result: Any = None
+    input_check: GuardrailResult | None = None
+    output_check: GuardrailResult | None = None
+
+    @property
+    def completed(self) -> bool:
+        return self.outcome == "completed"
+
+    @property
+    def may_have_run(self) -> bool:
+        return self.outcome != "not_run"
+
+    @property
+    def value(self) -> Any:
+        checks = [check for check in (self.input_check, self.output_check) if check is not None]
+        return {
+            "tool": self.name,
+            "outcome": self.outcome,
+            "result": json_value(self.result) if self.completed else None,
+            "findings": [
+                {"check": finding.check_id, "reason": finding.reason_code, "stage": check.stage}
+                for check in checks
+                for finding in check.findings
+            ],
+        }
+
+    @property
+    def evidence(self) -> tuple[Any, ...]:
+        return ()
+
+
+def require_consistent_arguments(
+    tools: Mapping[str, Offered], name: str, effect_id: str, arguments: Mapping[str, Any]
+) -> None:
+    if name not in tools:
+        raise ValueError(f"{MODULE}: name: '{name}' is not one of the offered tools")
+    if not isinstance(effect_id, str) or not effect_id:
+        raise ValueError(f"{MODULE}: effect_id: give the id that makes a repeat a no-op")
+    if not isinstance(arguments, Mapping):
+        raise ValueError(f"{MODULE}: arguments: must be a mapping of argument names")
+
+
+@block(
+    role="tool_execution",
+    description="Check a tool call, run it once through the journal and check what it returned",
+)
+async def run_tool(
+    ctx: Context,
+    tools: Mapping[str, Offered],
+    name: str,
+    arguments: Mapping[str, Any],
+    *,
+    effect_id: str,
+    input_checks: Sequence[GuardrailCheck] = (),
+    output_checks: Sequence[GuardrailCheck] = (),
+) -> ToolRun:
+    require_consistent_arguments(tools, name, effect_id, arguments)
+    asked = None
+    if input_checks:
+        subject = {"tool": name, "arguments": json_value(arguments)}
+        asked = await guardrail(ctx, subject, input_checks, stage="tool_input")
+        if not asked.allowed:
+            ctx.annotate("tool", "not_run")
+            return ToolRun(name, "not_run", None, asked)
+    try:
+        result = await dispatch_tool(ctx, tools, name, effect_id, arguments)
+    except ToolOutcomeUnconfirmed:
+        ctx.annotate("tool", "unconfirmed")
+        return ToolRun(name, "unconfirmed", None, asked)
+    answered = None
+    if output_checks:
+        answered = await guardrail(ctx, json_value(result), output_checks, stage="tool_output")
+        if not answered.allowed:
+            ctx.annotate("tool", "withheld")
+            return ToolRun(name, "withheld", result, asked, answered)
+    ctx.annotate("tool", "completed")
+    return ToolRun(name, "completed", result, asked, answered)

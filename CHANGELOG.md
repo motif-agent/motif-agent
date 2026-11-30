@@ -73,16 +73,23 @@
   - `document_extraction`: `extract_document`(조각별 병렬 추출, 페이지 위치, 누락·충돌 항목)
   - `slot_filling`: `fill_slots`(여러 턴 슬롯 채우기, 충돌·해석 불가 값은 다시 물음)
   - `safe_sql`: `ask_database`(정책 두 번 검사, 정확한 잘림 판정; `sql` extra 필요)
+  - `tool_execution`: `run_tool`(입력·출력 가드레일, 효과 저널, 결과 불명은 `unconfirmed`로 보고)
+  - `summarization`: `summarize_document`(조각별 요약과 순서를 지키는 트리 결합)
+  - `document_comparison`: `compare_documents`(두 문서의 같은 항목 비교, 문서 추출 재사용)
+  - `iterative_refinement`: `revise_until_released`(`revise` 결정의 진단으로 다시 작성)
+- 새 표준 블록 `reconcile`과 `ReconciliationVerifier`: 두 레코드 집합을 키로 맞춰 차이를 나열
 - 레시피를 만들며 보강한 블록과 SDK
   - `ctx.parallel(*calls, limit=n)`: 동시에 진행하는 호출 수 제한
   - `EntityType(patterns=...)`: 항목에 패턴을 함께 둠
   - `SpanInSourceVerifier(source_field=None)`: `evidence_id`로 근거 문서와 위치를 대조
   - `text_to_sql`: `schema`가 없으면 정책의 테이블과 컬럼을 모델에 알림(이전에는 빈 `{}`)
   - `json_value`와 코어 스냅숏: 실패할 때만 오류 경로를 만듦(출력·오류 메시지는 같음)
-  - 레시피가 블록 내부 모듈을 읽지 않도록 공개함: `blocks.extract.FoundBy`, `blocks.rerank.MAX_DOCUMENTS`
+  - 레시피가 블록 내부 모듈을 읽지 않도록 공개함: `blocks.extract.FoundBy`, `blocks.rerank.MAX_DOCUMENTS`, `blocks.dispatch_tool.Offered`
   - `answer(prompt=None)`: 다른 모델 블록처럼 `None`이면 기본 지시문을 씀(동작은 같음)
 - `SpanInSourceVerifier.verifier_version`이 `"2"`가 되어 이전 버전이 발급한 Receipt는 재사용되지 않습니다.
 - `scripts/bench_recipes.py`: 레시피와 블록 직접 조합의 코드량, 호출 수, 지연, 메모리 비교
+- `scripts/bench_verification_extended.py`: Grounded RAG 부하 시나리오(정상, 소스 하나 장애) 추가
+- `scripts/eval_recipes.py`: 실제 모델로 레시피 품질을 재는 평가 하네스(모델 없이는 하네스만 확인)
 
 ### 호환성
 

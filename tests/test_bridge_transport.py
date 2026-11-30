@@ -384,19 +384,19 @@ def test_each_event_loop_gets_its_own_connection_pool(monkeypatch: pytest.Monkey
     server = ThreadingHTTPServer(("127.0.0.1", 0), KeepAlive)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/"
-    transport = EnvironmentTransport()
+    held = [EnvironmentTransport()]
 
     async def fetch() -> int:
-        response = await transport.handle_async_request(httpx2.Request("GET", url))
+        response = await held[0].handle_async_request(httpx2.Request("GET", url))
         await response.aread()
         await response.aclose()
         return response.status_code
 
     try:
         assert [asyncio.run(fetch()) for _ in range(3)] == [200, 200, 200]
-        asyncio.run(transport.aclose())
+        asyncio.run(held[0].aclose())
     finally:
-        del transport
+        held.clear()
         gc.collect()
         server.shutdown()
         server.server_close()

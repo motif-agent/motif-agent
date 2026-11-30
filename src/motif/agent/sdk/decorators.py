@@ -426,7 +426,10 @@ class _Registration:
             recovery=self._recovery,
             description=self._description,
             tool_key=validate_tool_key(
-                self._tool_key.source, self._tool_key.scope, inspect.signature(target)
+                self._tool_key.source,
+                self._tool_key.scope,
+                inspect.signature(target),
+                self._tool_key.plain,
             ),
         )
 
@@ -460,6 +463,7 @@ def register(
     *,
     key: KeySource | None = None,
     key_scope: KeyScope | None = None,
+    key_plain: bool = False,
     encode: Callable[[Any], Any] | None = None,
     decode: Callable[[Any], Any] | None = None,
     recovery: RecoveryMode | None = None,
@@ -473,7 +477,7 @@ def register(
         decode=decode,
         recovery=recovery,
         description=description,
-        tool_key=validate_tool_key(key, key_scope, None),
+        tool_key=validate_tool_key(key, key_scope, None, key_plain),
     )
 
 

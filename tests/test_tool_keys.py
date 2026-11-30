@@ -23,6 +23,7 @@ from motif.agent.sdk import (
 )
 from motif.agent.sdk.development import DEVELOPMENT_LAYER, declared_registry
 from motif.agent.sdk.limits import DEFAULT_LIMITS, RuntimeLimits
+from motif.agent.sdk.tool_keys import key_digest
 
 charged: list[str] = []
 
@@ -30,6 +31,11 @@ charged: list[str] = []
 @register("pay", "global_charge", key="order", key_scope="global")
 async def global_charge(order: str) -> dict[str, str]:
     charged.append(order)
+    return {"order": order}
+
+
+@register("pay", "readable", key="order", key_scope="global", key_plain=True)
+async def readable(order: str) -> dict[str, str]:
     return {"order": order}
 
 
@@ -80,7 +86,8 @@ def runtime(
         security=security,
         adapters={},
         journal=journal if journal is not None else InMemoryJournal(),
-        registered=registered or [global_charge, run_charge, computed, numbered, unkeyed, manual],
+        registered=registered
+        or [global_charge, readable, run_charge, computed, numbered, unkeyed, manual],
         limits=limits or DEFAULT_LIMITS,
     )
 
@@ -94,7 +101,7 @@ async def test_global_scope_ignores_the_run() -> None:
             await ctx.tool(global_charge, "A-1")
         await ctx.tool(global_charge, "A-2")
     assert charged == ["A-1", "A-2"]
-    assert rt.effects.journal.state_of("pay.global_charge:A-1") is not None
+    assert rt.effects.journal.state_of(f"pay.global_charge:{key_digest('A-1')}") is not None
 
 
 async def test_run_scope_prefixes_the_run_id() -> None:
@@ -106,7 +113,7 @@ async def test_run_scope_prefixes_the_run_id() -> None:
             await first.tool(run_charge, "A-1")
     async with rt.run("r2") as second:
         await second.tool(run_charge, "A-1")
-    assert rt.effects.journal.state_of(f"{run_id}:pay.run_charge:A-1") is not None
+    assert rt.effects.journal.state_of(f"{run_id}:pay.run_charge:{key_digest('A-1')}") is not None
     assert charged == ["A-1", "A-1"]
 
 
@@ -115,8 +122,11 @@ async def test_callable_keys_and_int_keys_are_stringified() -> None:
     async with rt.run("r1") as ctx:
         await ctx.tool(computed, "A")
         await ctx.tool(numbered, 7)
-        assert rt.effects.journal.state_of(f"{ctx.run_id}:pay.computed:A-1") is not None
-        assert rt.effects.journal.state_of("pay.numbered:7") is not None
+        assert (
+            rt.effects.journal.state_of(f"{ctx.run_id}:pay.computed:{key_digest('A-1')}")
+            is not None
+        )
+        assert rt.effects.journal.state_of(f"pay.numbered:{key_digest('7')}") is not None
 
 
 async def test_empty_and_wrongly_typed_key_values_are_refused() -> None:
@@ -261,3 +271,25 @@ async def test_too_many_open_runs_raises_run_capacity_exceeded() -> None:
         with pytest.raises(RunCapacityExceeded, match="run_capacity_exceeded"):
             async with rt.run("two"):
                 pass
+
+
+async def test_generated_effect_ids_do_not_contain_the_key_text() -> None:
+    rt = runtime()
+    secret = "Do you sell gift cards?"
+    async with rt.run("r1") as ctx:
+        await ctx.tool(global_charge, secret)
+        assert rt.effects.journal.state_of(f"pay.global_charge:{secret}") is None
+        assert rt.effects.journal.state_of(f"pay.global_charge:{key_digest(secret)}") is not None
+    assert secret not in key_digest(secret)
+
+
+async def test_key_plain_keeps_the_readable_key_in_the_effect_id() -> None:
+    rt = runtime()
+    async with rt.run("r1") as ctx:
+        await ctx.tool(readable, "A-1")
+        assert rt.effects.journal.state_of("pay.readable:A-1") is not None
+
+
+def test_key_plain_needs_a_key() -> None:
+    with pytest.raises(SdkError, match="key_plain needs a key"):
+        register("pay", "x", key_plain=True)

@@ -67,7 +67,13 @@ class RunLifecycle:
         others = {task for task in self.holders if task is not asyncio.current_task()}
         if not others:
             return
-        _, pending = await asyncio.wait(others, timeout=seconds)
+        try:
+            _, pending = await asyncio.wait(others, timeout=seconds)
+        except asyncio.CancelledError:
+            for task in others:
+                task.cancel()
+            await asyncio.wait(others, timeout=seconds)
+            raise
         for task in pending:
             task.cancel()
         if pending:

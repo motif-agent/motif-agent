@@ -194,3 +194,17 @@ async def test_a_refused_duplicate_run_leaves_the_active_run_clients_open() -> N
                 pass
         assert not client.is_closed
     assert client.is_closed
+
+
+async def test_one_client_that_fails_to_close_does_not_keep_the_others_open() -> None:
+    app = app_with_provider([])
+    opened: list[httpx2.AsyncClient] = []
+    async with app.runtime.run("closing") as ctx:
+        failing = app.http("anthropic").client(ctx)
+        opened.append(app.http("anthropic").client(ctx))
+
+        async def refuse() -> None:
+            raise OSError("socket gone")
+
+        failing.aclose = refuse  # type: ignore[method-assign]
+    assert opened[0].is_closed

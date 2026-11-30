@@ -395,8 +395,15 @@ class Context:
         if lifecycle.finished:
             return
         lifecycle.begin_closing()
-        await lifecycle.drain(closing_seconds)
-        closing = self._close_run(lifecycle.last_release, failure=failure)
+        try:
+            await lifecycle.drain(closing_seconds)
+        except BaseException as error:
+            await self._record_end(failure or failure_reason(error))
+            raise
+        await self._record_end(failure)
+
+    async def _record_end(self, failure: str | None) -> None:
+        closing = self._close_run(self._lifecycle.last_release, failure=failure)
         if self._runtime.audit.asynchronous:
             await asyncio.shield(closing)
         else:

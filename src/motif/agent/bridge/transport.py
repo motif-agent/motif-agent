@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import ipaddress
 import json
@@ -198,8 +199,18 @@ def _ip_address(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | No
 
 class EnvironmentTransport(httpx2.AsyncBaseTransport):
     def __init__(self) -> None:
+        self._loop: asyncio.AbstractEventLoop | None = None
         self._direct = httpx2.AsyncHTTPTransport()
         self._proxied: dict[str, httpx2.AsyncHTTPTransport] = {}
+
+    def _bind_to_running_loop(self) -> None:
+        loop = asyncio.get_running_loop()
+        if self._loop is loop:
+            return
+        if self._loop is not None:
+            self._direct = httpx2.AsyncHTTPTransport()
+            self._proxied = {}
+        self._loop = loop
 
     def _for(self, url: httpx2.URL) -> httpx2.AsyncBaseTransport:
         proxies = urllib.request.getproxies()
@@ -216,9 +227,11 @@ class EnvironmentTransport(httpx2.AsyncBaseTransport):
         return found
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        self._bind_to_running_loop()
         return await self._for(request.url).handle_async_request(request)
 
     async def aclose(self) -> None:
+        self._bind_to_running_loop()
         for transport in (self._direct, *self._proxied.values()):
             await transport.aclose()
 

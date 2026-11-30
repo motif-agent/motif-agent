@@ -360,3 +360,40 @@ async def test_an_httpx_request_to_another_origin_is_refused() -> None:
             with pytest.raises(RequestRefused, match="origin"):
                 await client.get("https://evil.example/v1/models")
     assert upstream.requests == []
+
+
+def test_each_event_loop_gets_its_own_connection_pool(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class KeepAlive(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+    clear_proxies(monkeypatch)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), KeepAlive)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}/"
+    transport = EnvironmentTransport()
+
+    async def fetch() -> int:
+        response = await transport.handle_async_request(httpx2.Request("GET", url))
+        await response.aread()
+        await response.aclose()
+        return response.status_code
+
+    try:
+        assert [asyncio.run(fetch()) for _ in range(3)] == [200, 200, 200]
+        asyncio.run(transport.aclose())
+    finally:
+        server.shutdown()
+        server.server_close()

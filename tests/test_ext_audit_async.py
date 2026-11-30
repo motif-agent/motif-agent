@@ -817,13 +817,17 @@ def test_a_forked_child_opens_its_own_sqlite_connection(tmp_path: Path) -> None:
     sink = AsyncSqliteAuditSink(tmp_path / "audit.db")
     asyncio.run(sink.append(event(1)))
     inherited = sink.inner
+    assert isinstance(inherited, SqliteAuditSink)
+    parent_connection = inherited._connection
 
     def child() -> str:
-        asyncio.run(asyncio.wait_for(sink.append(event(2)), 5))
-        assert isinstance(inherited, SqliteAuditSink)
-        return f"{sink.inner is inherited}:{inherited._connection is None}"
+        from motif.agent.ext import audit_sqlite
 
-    assert in_forked_child(child) == "False:False"
+        asyncio.run(asyncio.wait_for(sink.append(event(2)), 5))
+        kept = any(c is parent_connection for c in audit_sqlite._INHERITED_CONNECTIONS)
+        return f"{sink.inner is inherited}:{kept}"
+
+    assert in_forked_child(child) == "False:True"
     assert sink.inner is inherited
     asyncio.run(sink.append(event(3)))
     assert [e.event_id for e in sink.events_for_run("run")] == ["e1", "e2", "e3"]
@@ -868,3 +872,29 @@ def test_forked_children_append_through_the_outbox_sink(tmp_path: Path) -> None:
     assert in_forked_child(child) == "ok"
     assert [e.event_id for e in read_audit_log(sink.path).events] == ["e1", "e2"]
     sink.close()
+
+
+async def test_a_second_close_after_a_timed_out_one_closes_the_inner_sink() -> None:
+    import time as clock
+
+    from motif.agent.core.audit import AuditEvent, AuditEventType
+
+    class Slow:
+        closed = 0
+
+        def append(self, event: AuditEvent) -> None:
+            clock.sleep(0.3)
+
+        def close(self) -> None:
+            Slow.closed += 1
+
+    sink = ThreadedAuditSink(Slow())
+    event = AuditEvent("e", datetime.now(UTC), AuditEventType.RUN_STARTED, "r")
+    pending = asyncio.create_task(sink.append(event))
+    await asyncio.sleep(0.05)
+    sink.close(timeout=0.05)
+    assert Slow.closed == 0
+    await pending
+    sink.close()
+    sink.close()
+    assert Slow.closed == 1

@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import uuid
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
@@ -6,6 +7,7 @@ from enum import StrEnum
 from typing import Any
 
 from motif.agent.core.audit import AuditSink
+from motif.agent.core.digest import snapshot_of
 from motif.agent.core.policy import PolicyLayer
 from motif.agent.core.principal import PrincipalContext
 from motif.agent.core.receipt import Diagnostic, Verifier
@@ -88,6 +90,7 @@ class OutputGate:
     ) -> GateResult:
         runtime = self._runtime
         external_id = run_id or uuid.uuid4().hex
+        checked = _copy_of(value)
         subject = self._normalized(value)
         documents = [self._normalized(item) for item in evidence]
         dimensions = sorted(runtime.release_policy.referenced_dimensions)
@@ -104,7 +107,7 @@ class OutputGate:
             diagnostics=result.diagnostics,
             run_id=external_id,
             enforced=result.unenforced is None,
-            value=value if released else None,
+            value=self._released_value(checked, result) if released else None,
             release=result,
         )
 
@@ -126,8 +129,22 @@ class OutputGate:
             "sdk/gate.py: check: an event loop is running in this thread; await acheck(...)"
         )
 
+    def _released_value(self, checked: Any, result: ReleaseResult) -> Any:
+        try:
+            same = snapshot_of(self._normalized(checked)).content == result.content
+        except Exception:
+            same = False
+        return checked if same else result.value
+
     def _normalized(self, value: Any) -> Any:
         return value if self._normalize is None else self._normalize(value)
+
+
+def _copy_of(value: Any) -> Any:
+    try:
+        return copy.deepcopy(value)
+    except Exception:
+        return value
 
 
 def _refuse_with_runtime(**given: bool) -> None:

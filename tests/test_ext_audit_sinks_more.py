@@ -357,3 +357,22 @@ def test_asynchronous_sinks_bound_each_write_by_default(tmp_path: Path) -> None:
         assert unbounded._write_timeout is None
     finally:
         unbounded.close()
+
+
+def test_a_forked_child_writes_through_its_own_sqlite_connection(tmp_path: Path) -> None:
+    from forking_support import in_forked_child
+
+    path = tmp_path / "audit.db"
+    sink = SqliteAuditSink(path)
+    sink.append(event(0))
+    parent_connection = sink._connection
+
+    def child() -> str:
+        sink.append(event(1, run_id="child"))
+        return f"{sink._connection is not parent_connection}:{len(sink.events_for_run('child'))}"
+
+    assert in_forked_child(child) == "True:1"
+    sink.append(event(2))
+    assert [e.event_id for e in sink.events_for_run("run")] == ["e0", "e2"]
+    assert [e.event_id for e in sink.events_for_run("child")] == ["e1"]
+    sink.close()

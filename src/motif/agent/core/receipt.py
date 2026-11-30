@@ -324,6 +324,7 @@ def _signed_fingerprint(receipt: Receipt) -> tuple[object, ...] | None:
     )
 
 
+_GENUINE_STANDINGS = frozenset({ReceiptState.VALID, ReceiptState.POLICY_MISMATCH})
 _STATES_BEFORE_EXPIRY = frozenset(
     {ReceiptState.FORGED, ReceiptState.POLICY_MISMATCH, ReceiptState.UNQUALIFIED}
 )
@@ -405,7 +406,7 @@ class ReceiptAuthority:
     def supersede(self, run_id: str, held: Receipt, newer: Receipt) -> None:
         if held.tag == newer.tag:
             return
-        if self.standing_of(held) is not ReceiptState.VALID:
+        if self.standing_of(held) not in _GENUINE_STANDINGS:
             raise ReceiptRecordRefused("held_not_genuine")
         if self.standing_of(newer) is not ReceiptState.VALID:
             raise ReceiptRecordRefused("newer_not_genuine")
@@ -415,7 +416,12 @@ class ReceiptAuthority:
         )
         if not same_check or newer.issued_at < held.issued_at:
             raise ReceiptRecordRefused("not_a_newer_check")
-        if held.verdict is not Verdict.UNKNOWN and self._clock() < held.expires_at:
+        replaceable = (
+            held.verdict is Verdict.UNKNOWN
+            or self._clock() >= held.expires_at
+            or held.policy_version != self._policy_version
+        )
+        if not replaceable:
             raise ReceiptRecordRefused("still_standing")
         with self._ledger_lock:
             ledger = self._ledger_of(run_id, ReceiptRecordRefused)
@@ -514,6 +520,9 @@ class ReceiptAuthority:
 
     def now(self) -> datetime:
         return self._clock()
+
+    def set_policy_version(self, policy_version: str) -> None:
+        self._policy_version = policy_version
 
     def ignores_evidence(self, receipt: Receipt) -> bool:
         return (

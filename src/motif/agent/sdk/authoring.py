@@ -131,6 +131,9 @@ class ReceiptIssuer:
         self._keep_diagnostics(receipt, outcome.diagnostics)
         return receipt
 
+    def set_policy_version(self, policy_version: str) -> None:
+        self._policy_version = policy_version
+
     def _uses_evidence(self, verifier: Verifier, identity: tuple[str, str, str]) -> bool:
         if self._evidence_blind is None:
             return declared_evidence_use(verifier)

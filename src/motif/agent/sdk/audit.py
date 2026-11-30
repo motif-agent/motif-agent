@@ -1,4 +1,5 @@
 import asyncio
+import dataclasses
 import inspect
 import logging
 import threading
@@ -120,6 +121,10 @@ def _trace_ids(value: object) -> tuple[str, str] | None:
     ):
         return (value[0], value[1])
     return None
+
+
+UNRECORDED_ATTRIBUTE = "audit.unrecorded"
+RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
 
 
 class AuditEmitter:
@@ -270,7 +275,11 @@ class AuditEmitter:
                 policy_version or self._policy_version,
             ),
         )
-        self._append(event)
+        try:
+            self._append(event)
+        except AuditWriteFailed:
+            self._observe_unrecorded_end(event)
+            raise
         self._observe(event)
 
     async def aemit(
@@ -313,8 +322,18 @@ class AuditEmitter:
                 policy_version or self._policy_version,
             ),
         )
-        await self._aappend(event)
+        try:
+            await self._aappend(event)
+        except AuditWriteFailed:
+            self._observe_unrecorded_end(event)
+            raise
         self._observe(event)
+
+    def _observe_unrecorded_end(self, event: AuditEvent) -> None:
+        if event.event_type not in RUN_END_EVENTS:
+            return
+        attributes = {**event.attributes, UNRECORDED_ATTRIBUTE: "true"}
+        self._observe(dataclasses.replace(event, attributes=attributes))
 
     def _observe(self, event: AuditEvent) -> None:
         for observer in self._observers:

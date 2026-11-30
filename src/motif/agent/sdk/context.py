@@ -38,6 +38,7 @@ from motif.agent.core.principal import PrincipalContext
 from motif.agent.core.receipt import (
     Receipt,
     ReceiptSetRefused,
+    ReceiptState,
     Verdict,
     Verifier,
     context_digest_of,
@@ -698,7 +699,11 @@ class Context:
             return False
         if held.verifier_identity != newer.verifier_identity:
             return False
-        return held.verdict is Verdict.UNKNOWN or self._expired(held)
+        return (
+            held.verdict is Verdict.UNKNOWN
+            or self._expired(held)
+            or self._runtime.authority.standing_of(held) is ReceiptState.POLICY_MISMATCH
+        )
 
     def _expired(self, receipt: Receipt) -> bool:
         return self._runtime.clock() >= receipt.expires_at
@@ -819,7 +824,8 @@ class Context:
         covered = {
             r.verifier_identity
             for r in self._own_receipts(subject.digest)
-            if declared is None or bound(r)
+            if (declared is None or bound(r))
+            and authority.standing_of(r) is not ReceiptState.POLICY_MISMATCH
         }
         covered.update(
             r.verifier_identity for r in self._adopted_receipts(subject.digest) if bound(r)
@@ -892,6 +898,10 @@ class _MediatedVerificationCalls:
         self._operation_id = _new_operation_id()
         self._parent_operation_id = context.scope_operation_id
         self._verification = context.scoped(self._operation_id)._outside_call_scopes()
+
+    @property
+    def principal(self) -> PrincipalContext:
+        return self._verification.principal
 
     @property
     def operation_id(self) -> str:

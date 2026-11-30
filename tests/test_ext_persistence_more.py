@@ -615,3 +615,16 @@ def test_writes_from_several_threads_keep_one_valid_chain(tmp_path: Path) -> Non
     assert reopened.unfinished() == ()
     assert reopened.state_of("w3-49") is EffectState.ABANDONED
     reopened.close()
+
+
+def test_a_replaced_file_is_followed_by_a_directory_sync(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from motif.agent.ext import fileio
+
+    synced: list[Path] = []
+    monkeypatch.setattr(fileio, "fsync_directory", synced.append)
+    target = tmp_path / "offset"
+    fileio.replace_file(target, b"42", ".tmp-")
+    assert target.read_bytes() == b"42"
+    assert synced == [tmp_path]

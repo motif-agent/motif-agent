@@ -7,6 +7,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Self
 
+from motif.agent.core import forking
 from motif.agent.core.audit import (
     AuditEvent,
     AuditRecordInvalid,
@@ -92,6 +93,9 @@ def _row_of(event: AuditEvent) -> tuple[object, ...]:
     )
 
 
+_INHERITED_CONNECTIONS: list[sqlite3.Connection] = []
+
+
 class SqliteAuditSink:
     def __init__(self, path: str | Path) -> None:
         self._path = Path(path)
@@ -105,12 +109,35 @@ class SqliteAuditSink:
             self._connection: sqlite3.Connection | None = _open_connection(self._path)
         except sqlite3.Error as error:
             raise AuditUnavailable(f"ext/audit_sqlite.py: open: {self._path}: {error}") from error
+        self._reopen = False
+        forking.track(self)
+
+    def before_fork(self) -> None:
+        return
+
+    def after_fork_in_parent(self) -> None:
+        return
+
+    def after_fork_in_child(self) -> None:
+        self._lock = threading.Lock()
+        if self._connection is not None:
+            _INHERITED_CONNECTIONS.append(self._connection)
+            self._connection = None
+            self._reopen = True
 
     @property
     def path(self) -> Path:
         return self._path
 
     def _open(self, action: str) -> sqlite3.Connection:
+        if self._reopen:
+            try:
+                self._connection = _open_connection(self._path)
+            except sqlite3.Error as error:
+                raise AuditUnavailable(
+                    f"ext/audit_sqlite.py: {action}: {self._path}: reopen after fork: {error}"
+                ) from error
+            self._reopen = False
         if self._connection is None:
             raise AuditUnavailable(f"ext/audit_sqlite.py: {action}: {self._path}: sink is closed")
         return self._connection
@@ -169,6 +196,7 @@ class SqliteAuditSink:
 
     def close(self) -> None:
         with self._lock:
+            self._reopen = False
             connection, self._connection = self._connection, None
         if connection is not None:
             connection.close()

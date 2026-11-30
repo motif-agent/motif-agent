@@ -259,3 +259,26 @@ def test_policy_changes_are_recorded_from_one_event_loop_after_another() -> None
         sink.close()
     changes = [e.policy_version for e in inner.events if e.event_type is T.POLICY_CHANGED]
     assert changes == ["v1", "v2"]
+
+
+class RefusesEverything(Kept):
+    def append(self, event: AuditEvent) -> None:
+        raise OSError("disk full")
+
+
+def test_a_run_end_that_was_not_recorded_still_reaches_observers_marked_as_such() -> None:
+    from motif.agent.sdk.audit import UNRECORDED_ATTRIBUTE, AuditWriteFailed
+
+    seen = RecordedEvents()
+    emitter = AuditEmitter(
+        sink=RefusesEverything(),
+        clock=fixed_clock,
+        fail_closed=True,
+        policy_version="v",
+        observers=[seen],
+    )
+    for event_type in (T.OPERATION_AUTHORIZED, T.RUN_FAILED):
+        with pytest.raises(AuditWriteFailed):
+            emitter.emit(event_type, "r")
+    assert seen.types() == [T.RUN_FAILED]
+    assert seen.events[0].attributes[UNRECORDED_ATTRIBUTE] == "true"

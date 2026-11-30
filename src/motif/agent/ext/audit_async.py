@@ -78,6 +78,7 @@ class ThreadedAuditSink:
         self._thread: threading.Thread | None = None
         self._failure: BaseException | None = None
         self._closed = False
+        self._inner_closed = False
         self._quiesce = forking.Quiesce()
         forking.track(self)
 
@@ -291,15 +292,19 @@ class ThreadedAuditSink:
 
     def close(self, timeout: float | None = None) -> None:
         with self._lock:
-            already = self._closed
+            first = not self._closed
             self._closed = True
             thread = self._thread
-            if not already:
+            if first:
                 self._queue.put(None)
         if thread is not None:
             thread.join(timeout)
-        if already or (thread is not None and thread.is_alive()):
-            return
+            if thread.is_alive():
+                return
+        with self._lock:
+            if self._inner_closed:
+                return
+            self._inner_closed = True
         closer = getattr(self._inner, "close", None)
         if callable(closer):
             closer()

@@ -331,3 +331,34 @@ def test_a_given_runtime_owns_the_policy() -> None:
         OutputGate(runtime=runtime, require=[GROUNDED], mode=GateMode.REPORT)
     gate = OutputGate(runtime=runtime)
     assert gate.check({"answer": "a"}, evidence=[{"text": "a"}]).released
+
+
+async def test_a_released_gate_value_is_what_was_checked_not_the_callers_object() -> None:
+    import asyncio
+
+    from motif.agent.sdk import OutputGate, Verdict
+
+    class Slow:
+        verifier_id = "slow"
+        verifier_version = "1"
+        dimension_id = "answer.safe"
+
+        async def verify(self, calls: Any, subject: Any, evidence: Any) -> Verdict:
+            await asyncio.sleep(0.05)
+            return Verdict.PASS
+
+    gate = OutputGate(verifiers=[Slow()])
+    value = {"answer": "hello"}
+    result = await gate.acheck(value)
+    value["answer"] = "changed later"
+    assert result.value == {"answer": "hello"}
+    assert result.value is not value
+
+    async def change_during_check() -> None:
+        await asyncio.sleep(0.02)
+        value["answer"] = "changed during the check"
+
+    changing = asyncio.create_task(change_during_check())
+    during = await gate.acheck(value)
+    await changing
+    assert during.value == during.release.value

@@ -550,6 +550,9 @@ class Runtime:
             open_runs=open_runs,
             max_evidence_records=limits.max_evidence_records,
         )
+        if config.policy_holder is not None:
+            config.policy_holder.attach(authority)
+            config.policy_holder.attach(issuer)
         labels, label_issuer = _label_services(assembly, declassifiers or {}, open_runs)
         tracker = LabelTracker(open_runs)
         disclosure = _disclosure_rule(destinations, tracker, labels)

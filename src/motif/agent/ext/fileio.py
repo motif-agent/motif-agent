@@ -70,3 +70,4 @@ def replace_file(path: Path, data: bytes, temporary_prefix: str) -> None:
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise
+    fsync_directory(path.parent)

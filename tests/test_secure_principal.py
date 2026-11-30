@@ -109,3 +109,50 @@ async def test_the_development_posture_keeps_the_default_principal() -> None:
         return 1
 
     assert await app.arun("plain") == 1
+
+
+async def test_a_new_policy_bundle_reverifies_instead_of_trusting_older_receipts(
+    tmp_path: Path,
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from app_support import BUNDLE_KEY
+    from motif.agent.core.bundle import PolicyBundle, RiskTier
+    from motif.agent.core.policy import PolicyLayer
+    from motif.agent.core.receipt import ReceiptState
+    from motif.agent.ext.authoring import seal
+    from motif.agent.sdk.authoring import HmacSigner
+
+    kwargs = secure_kwargs(tmp_path, required=frozenset({GROUNDED}))
+    app = App.secure(**kwargs)
+    calls: list[int] = []
+
+    @app.check(GROUNDED)
+    def grounded(value: Any, evidence: list[Any]) -> Verdict:
+        calls.append(1)
+        return Verdict.PASS
+
+    holder = kwargs["policy"]
+    runtime = app.runtime
+    now = datetime.now(UTC)
+    async with runtime.run("r1", TEST_PRINCIPAL) as ctx:
+        await ctx.verify(GROUNDED, {"a": 1})
+        first = ctx._receipts[-1]
+        holder.offer(
+            seal(
+                HmacSigner(BUNDLE_KEY),
+                PolicyBundle(
+                    bundle_id="central",
+                    version=2,
+                    issued_at=now,
+                    soft_expires_at=now + timedelta(hours=1),
+                    hard_expires_at=now + timedelta(hours=4),
+                    layers=(PolicyLayer("org", required_dimensions=frozenset({GROUNDED})),),
+                    default_risk=RiskTier.LOW,
+                ),
+            )
+        )
+        assert runtime.authority.standing_of(first) is ReceiptState.POLICY_MISMATCH
+        result = await ctx.release({"a": 1})
+    assert result.decision is ReleaseDecision.RELEASE
+    assert len(calls) == 2

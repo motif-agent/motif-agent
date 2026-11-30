@@ -73,6 +73,43 @@ async def test_extract_by_model_reads_spans_and_locates_unpositioned_text() -> N
     ]
 
 
+async def test_extract_by_model_places_repeated_unpositioned_mentions_on_each_occurrence() -> None:
+    text = "서울에서 출발해 부산을 거쳐 서울로 돌아온다"
+    model = scripted(
+        {
+            "entities": [
+                {"type": "city", "text": "서울"},
+                {"type": "city", "text": "부산"},
+                {"type": "city", "text": "서울"},
+            ]
+        }
+    )
+    async with running(model.provider) as ctx:
+        found = await extract(ctx, text, (EntityType("city"),), model=model.provider)
+    assert [(entity.text, entity.start, entity.end) for entity in found.entities] == [
+        ("서울", 0, 2),
+        ("부산", 9, 11),
+        ("서울", 16, 18),
+    ]
+
+
+async def test_extract_by_model_skips_positions_already_claimed_and_merges_extra_mentions() -> None:
+    text = "서울 서울"
+    model = scripted(
+        {
+            "entities": [
+                {"type": "city", "text": "서울"},
+                {"type": "city", "text": "서울", "start": 0, "end": 2},
+                {"type": "city", "text": "서울"},
+                {"type": "city", "text": "서울"},
+            ]
+        }
+    )
+    async with running(model.provider) as ctx:
+        found = await extract(ctx, text, (EntityType("city"),), model=model.provider)
+    assert [(entity.start, entity.end) for entity in found.entities] == [(0, 2), (3, 5)]
+
+
 async def test_extract_combines_patterns_and_model_and_prefers_the_first_finding() -> None:
     model = scripted(
         {

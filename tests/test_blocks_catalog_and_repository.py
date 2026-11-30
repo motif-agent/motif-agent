@@ -20,7 +20,9 @@ from motif.agent.blocks.repository.provider import JsonProvider
 from motif.agent.sdk import MODEL_ACTION, NodeKind, OperationKind, node_spec_of
 
 ROLES = {
+    "answer",
     "calculate",
+    "chunk",
     "clarify",
     "classify",
     "classify_batch",
@@ -33,6 +35,7 @@ ROLES = {
     "merge_ranked",
     "parse_document",
     "normalize",
+    "pack_context",
     "render_template",
     "resolve_date",
     "retrieve",

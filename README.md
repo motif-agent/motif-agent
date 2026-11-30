@@ -109,8 +109,8 @@ motif agent puts a contract between the agent and the outside world:
 <tr>
 <td valign="top">
 
-**22 standard blocks**<br>
-<sub>`classify`, `extract`, `retrieve`, `rerank`, `text_to_sql`, `query_sql`, `guardrail`, `mask_pii`, `structured_output` and more, with paired verifiers and provider contracts for models, search, master data and SQL.</sub>
+**25 standard blocks**<br>
+<sub>`classify`, `extract`, `retrieve`, `rerank`, `chunk`, `pack_context`, `answer`, `text_to_sql`, `query_sql`, `guardrail`, `mask_pii`, `structured_output` and more, with paired verifiers, provider contracts for models, search, master data and SQL that providers can `probe`, and `json_value` to hand block results to `ctx.verify` and `ctx.release`.</sub>
 
 </td>
 <td valign="top">
@@ -656,7 +656,7 @@ The kernel keeps its state in the process. What is shared between workers is wha
 |---|---|
 | `motif.agent.core` | Mediation kernel and permits, policy layers and bundles, permissions and delegation, approval ledger, receipt verification and the release gate, effect journal contract, information labels. |
 | `motif.agent.sdk` | Public API: `Runtime`, `Context`, `OutputGate`, `SecurityConfig` and `SecurityReport`, the `agent` / `block` / `register` / `verifier` decorators, audit contracts, backends and `VerifiedStream`. |
-| `motif.agent.blocks` | 22 standard blocks, one folder each, with paired verifiers and provider contracts in `repository`. |
+| `motif.agent.blocks` | 25 standard blocks, one folder each, with paired verifiers, provider contracts in `repository`, the citation rules shared by `answer` and `CitationVerifier`, and `json_value`. |
 | `motif.agent.bridge` | Seams that put provider SDKs and external processes behind the kernel: HTTP transport, model proxy, Claude Agent SDK tools, request rule sets. |
 | `motif.agent.ext` | Extensions: Ed25519 signing, durable logs and journals, JSONL / SQLite / outbox audit sinks, Postgres effect journal, MCP, LangChain, OpenTelemetry, human review, record and replay, the static analyzer, the OpenAI-compatible provider. |
 | `motif.agent.devtools` | `AgentApp`, the manifest builder, slot compatibility checks, the span-tree `trace` reader and the `motif-agent` CLI. It takes no part in enforcement. |
@@ -690,7 +690,7 @@ The motif agent column holds for calls made through `ctx` or `motif.agent.bridge
 - [x] `OutputGate` for outputs of existing code, and report-only releases in the development posture
 - [x] Effect journal for tool calls (memory, file, Postgres)
 - [x] Audit events with JSONL, SQLite and outbox sinks, and an OpenTelemetry bridge
-- [x] 22 standard blocks with paired verifiers
+- [x] 25 standard blocks with paired verifiers
 - [x] Bridges for provider SDKs, LangChain (also inside LangGraph graphs), MCP
 - [x] `motif-agent manifest`, `trace`, `run` and `dev`, and the static analyzer
 - [x] CI on Python 3.12, 3.13 and 3.14, and a tag-triggered publish workflow

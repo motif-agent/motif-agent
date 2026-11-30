@@ -7,6 +7,7 @@ from typing import Any
 
 from motif.agent.core.audit import AuditSink
 from motif.agent.core.policy import PolicyLayer
+from motif.agent.core.principal import PrincipalContext
 from motif.agent.core.receipt import Diagnostic, Verifier
 from motif.agent.core.release import ReleaseDecision, ReleaseResult
 from motif.agent.sdk.development import declared_registry
@@ -78,7 +79,12 @@ class OutputGate:
         return self._runtime
 
     async def acheck(
-        self, value: Any, *, evidence: Sequence[Any] = (), run_id: str | None = None
+        self,
+        value: Any,
+        *,
+        evidence: Sequence[Any] = (),
+        run_id: str | None = None,
+        principal: PrincipalContext = DEFAULT_PRINCIPAL,
     ) -> GateResult:
         runtime = self._runtime
         external_id = run_id or uuid.uuid4().hex
@@ -86,7 +92,7 @@ class OutputGate:
         documents = [self._normalized(item) for item in evidence]
         dimensions = sorted(runtime.release_policy.referenced_dimensions)
         async with runtime._run_scope(
-            external_id, DEFAULT_PRINCIPAL, DEFAULT_CLOSING_SECONDS, entry=GATE_ENTRY
+            external_id, principal, DEFAULT_CLOSING_SECONDS, entry=GATE_ENTRY
         ) as ctx:
             for dimension in dimensions:
                 if runtime.verifiers_for(dimension):
@@ -105,12 +111,19 @@ class OutputGate:
         )
 
     def check(
-        self, value: Any, *, evidence: Sequence[Any] = (), run_id: str | None = None
+        self,
+        value: Any,
+        *,
+        evidence: Sequence[Any] = (),
+        run_id: str | None = None,
+        principal: PrincipalContext = DEFAULT_PRINCIPAL,
     ) -> GateResult:
         try:
             asyncio.get_running_loop()
         except RuntimeError:
-            return asyncio.run(self.acheck(value, evidence=evidence, run_id=run_id))
+            return asyncio.run(
+                self.acheck(value, evidence=evidence, run_id=run_id, principal=principal)
+            )
         raise SdkError(
             "sdk/gate.py: check: an event loop is running in this thread; await acheck(...)"
         )

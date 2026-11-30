@@ -14,6 +14,7 @@ from motif.agent.sdk.context import Context
 from motif.agent.sdk.decorators import ToolOutcomeUnconfirmed
 from motif.agent.sdk.errors import EffectIdConflict, RunCapacityExceeded, RunIdActive, SdkError
 from motif.agent.sdk.runtime import Runtime
+from motif.agent.sdk.security import SecurityConfigurationError, SecurityPosture
 
 MODULE = "ext/fastapi.py"
 INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[fastapi]'"
@@ -116,6 +117,12 @@ def install(
     audit_sink: Any = None,
 ) -> Runtime:
     runtime = _runtime_of(target)
+    if principal is None and runtime.posture is SecurityPosture.SECURE:
+        raise SecurityConfigurationError(
+            f"{MODULE}: install: the SECURE posture needs principal=, a function that builds "
+            "the PrincipalContext of each request (for example from its verified token); "
+            "without it every request would run as the default principal"
+        )
     inner = api.router.lifespan_context
 
     @asynccontextmanager

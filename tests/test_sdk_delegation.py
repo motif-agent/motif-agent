@@ -16,6 +16,7 @@ from motif.agent.sdk import (
     SdkError,
     agent,
 )
+from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL
 from motif.agent.sdk.security import SecurityConfig
 from multi_agent_support import Recorded, echo, node_id
 
@@ -213,7 +214,7 @@ async def test_a_failing_delegate_is_recorded_on_both_sides_and_reraised() -> No
 async def test_run_ids_skip_ones_that_are_already_taken() -> None:
     runtime = runtime_of(Recorded())
     async with runtime.run("parent") as ctx:
-        taken = runtime._claim_run("parent~worker.1", delegated=True)
+        taken = runtime._claim_run("parent~worker.1", principal=DEFAULT_PRINCIPAL, delegated=True)
         try:
             first = await boss_by_id(ctx)
         finally:

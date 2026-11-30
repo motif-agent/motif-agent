@@ -4,6 +4,7 @@ from typing import Any
 
 from app_support import (
     MODEL_PERMISSION,
+    TEST_PRINCIPAL,
     Recorded,
     secure_kwargs,
     security_for,
@@ -60,7 +61,7 @@ def _agent_body(search: Any) -> Callable[[Context, str], Awaitable[ReleaseResult
 
 
 async def run_on(runtime: Runtime, entry: Any, message: str) -> ReleaseResult:
-    async with runtime.run("equivalence") as ctx:
+    async with runtime.run("equivalence", TEST_PRINCIPAL) as ctx:
         result: ReleaseResult = await entry(ctx, message=message)
     return result
 
@@ -85,7 +86,9 @@ async def test_a_development_app_and_runtime_development_emit_the_same_events() 
             policy_scope="agent",
         )
 
-        left = await app.arun(chat_app, run_id="equivalence", message=message)
+        left = await app.arun(
+            chat_app, run_id="equivalence", principal=TEST_PRINCIPAL, message=message
+        )
         right = await run_on(runtime, chat_runtime, message)
         assert left.decision == right.decision
         assert left.decision is (ReleaseDecision.BLOCK if message == "nothing" else RELEASE)
@@ -122,7 +125,9 @@ async def test_a_secure_app_and_runtime_local_emit_the_same_events(tmp_path: Pat
             policy_scope="union",
         )
 
-        left = await app.arun(chat_app, run_id="equivalence", message=message)
+        left = await app.arun(
+            chat_app, run_id="equivalence", principal=TEST_PRINCIPAL, message=message
+        )
         right = await run_on(runtime, chat_runtime, message)
         assert left.decision == right.decision
         assert left.decision is (ReleaseDecision.BLOCK if message == "nothing" else RELEASE)

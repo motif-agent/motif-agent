@@ -438,7 +438,7 @@ class NativeBackend:
 
     async def run(self, request: ExecutionRequest) -> ExecutionResult:
         agent = self._agents.get(request.agent)
-        identity = self._runtime._claim_run(request.run_id)
+        identity = self._runtime._claim_run(request.run_id, principal=request.principal)
         try:
             context = _agent_context(
                 _TrackingContext(self._runtime, identity, request.principal), agent, request
@@ -621,7 +621,7 @@ class JournaledBackend:
         agent = self._agents.get(request.agent)
         existing = self._store.load(request.run_id)
         if existing is None:
-            identity = self._runtime._claim_run(request.run_id)
+            identity = self._runtime._claim_run(request.run_id, principal=request.principal)
             record = RunRecord.started(request, identity)
             try:
                 self._store.save(record)
@@ -643,7 +643,10 @@ class JournaledBackend:
             return self._finished_result(record)
         agent = self._agents.get(record.request.agent)
         identity = self._runtime._claim_run(
-            run_id, resumes_suspended=True, started_at=record.identity.external.started_at
+            run_id,
+            principal=record.request.principal,
+            resumes_suspended=True,
+            started_at=record.identity.external.started_at,
         )
         restarted = replace(record, identity=identity, state=RunState.RUNNING, result=None)
         try:

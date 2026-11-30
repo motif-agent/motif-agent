@@ -9,9 +9,14 @@ from motif.agent.core.bundle import PolicyHolder
 from motif.agent.core.effects import EffectJournal, InMemoryJournal
 from motif.agent.core.permission import PrincipalDirectory
 from motif.agent.core.signing import SignatureVerifier, Signer
-from motif.agent.sdk.development import ENVIRONMENT_VARIABLE, PRODUCTION, production_environment
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.security import SecurityConfigurationError, SecurityPosture
+from motif.agent.sdk.security import (
+    ENVIRONMENT_VARIABLE,
+    PRODUCTION,
+    SecurityConfigurationError,
+    SecurityPosture,
+    production_environment,
+)
 
 if TYPE_CHECKING:
     from motif.agent.ext.otel import OtelBridge

@@ -96,15 +96,12 @@ from motif.agent.sdk.context import leased as leased
 from motif.agent.sdk.delegation import DELEGATED_RUN_SEPARATOR
 from motif.agent.sdk.development import (
     DEVELOPMENT_LAYER,
-    ENVIRONMENT_VARIABLE,
-    PRODUCTION,
     FaultProfile,
     FaultyTransport,
     Fidelity,
     VirtualClock,
     declared_registry,
     development_adapters,
-    production_environment,
 )
 from motif.agent.sdk.errors import RunCapacityExceeded, RunIdActive, SdkWarning
 from motif.agent.sdk.errors import SdkError as SdkError
@@ -622,12 +619,6 @@ class Runtime:
         allow_agent_cycles: bool = False,
         require_released_returns: bool = False,
     ) -> "Runtime":
-        if production_environment():
-            raise SecurityConfigurationError(
-                f"sdk/runtime.py: development: {ENVIRONMENT_VARIABLE}={PRODUCTION} does not allow "
-                "Runtime.development(); use Runtime.local(security=SecurityConfig(...)) or "
-                "App.secure(...)"
-            )
         required = frozenset(require)
         revisable_dimensions = frozenset(revisable)
         _warn_unrequired_verifiers(verifiers, agents, required)
@@ -770,14 +761,25 @@ class Runtime:
     ) -> "Context":
         return Context(self, identity or self._issue_identity(external_id), principal)
 
+    def _require_principal(self, principal: PrincipalContext) -> None:
+        if self.posture is SecurityPosture.SECURE and principal == DEFAULT_PRINCIPAL:
+            raise SecurityConfigurationError(
+                "sdk/runtime.py: run: the SECURE posture needs the principal of the caller; "
+                "the default principal would run every caller as one user and tenant. Pass "
+                "principal=PrincipalContext(...) to app.arun, runtime.run, ExecutionRequest or "
+                "OutputGate.check, or principal= to motif.agent.ext.fastapi.install"
+            )
+
     def _claim_run(
         self,
         external_id: str,
         *,
+        principal: PrincipalContext,
         resumes_suspended: bool = False,
         started_at: datetime | None = None,
         delegated: bool = False,
     ) -> RunIdentity:
+        self._require_principal(principal)
         if (
             not delegated
             and isinstance(external_id, str)
@@ -874,7 +876,7 @@ class Runtime:
         attributes: Mapping[str, str] | None = None,
         delegated: bool = False,
     ) -> AsyncIterator["Context"]:
-        identity = self._claim_run(external_id, delegated=delegated)
+        identity = self._claim_run(external_id, principal=principal, delegated=delegated)
         try:
             context = self._context(external_id, principal, identity)
             context._entry = entry

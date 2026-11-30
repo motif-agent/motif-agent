@@ -10,7 +10,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from app_support import MODEL_PERMISSION, Recorded, secure_kwargs
+from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwargs
 from devtools_support import ModuleWriter, module_writer
 from motif.agent import App, PostureRefused, app_trace
 from motif.agent.core.audit import AuditEventType
@@ -211,7 +211,7 @@ def test_secure_accepts_a_tracer_provider_only(tmp_path: Path) -> None:
     provider, exporter = memory_provider()
     kwargs = secure_kwargs(tmp_path, permissions=(MODEL_PERMISSION,))
     app = chat_app_secure(App.secure(trace=provider, **kwargs))
-    app.run("plain", run_id="s1")
+    app.run("plain", run_id="s1", principal=TEST_PRINCIPAL)
     assert exporter.get_finished_spans()
     assert app.span_path is None
     with pytest.raises(PostureRefused, match="only a TracerProvider"):

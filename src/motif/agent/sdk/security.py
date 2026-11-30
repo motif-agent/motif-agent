@@ -1,3 +1,4 @@
+import os
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -175,6 +176,25 @@ class SecurityConfig:
 
 def fail(item: str, reason: str) -> NoReturn:
     raise SecurityConfigurationError(f"sdk/security.py: {item}: {reason}")
+
+
+ENVIRONMENT_VARIABLE = "MOTIF_ENV"
+PRODUCTION = "production"
+
+
+def production_environment() -> bool:
+    return os.environ.get(ENVIRONMENT_VARIABLE, "").strip().lower() == PRODUCTION
+
+
+def refuse_development_in_production(config: "SecurityConfig") -> None:
+    if config.posture is SecurityPosture.DEVELOPMENT and production_environment():
+        fail(
+            "posture",
+            f"{ENVIRONMENT_VARIABLE}={PRODUCTION} does not allow the DEVELOPMENT posture "
+            "(App.development, Runtime.development, SecurityConfig.development, OutputGate "
+            "without runtime=); build a SECURE runtime with App.secure(...) or "
+            "Runtime.local(security=SecurityConfig(...)) and pass it to OutputGate(runtime=...)",
+        )
 
 
 def environment_capabilities(config: SecurityConfig) -> dict[Route, frozenset[Capability]]:
@@ -732,6 +752,7 @@ class SecurityAssembly:
         source_labels: Mapping[Route, object] | None = None,
         audit: AuditEmitter | None = None,
     ) -> None:
+        refuse_development_in_production(config)
         _validate_declarations(config, adapters, policy_layers, journal)
         self._release = _release_source(config, registry, policy_layers)
         self._labels_in_use = bool(destinations or declassifiers or source_labels)

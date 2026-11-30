@@ -1,0 +1,47 @@
+# 변경 기록
+
+## Unreleased
+
+기존 동작을 바꾸는 변경이 있어 다음 버전은 0.2.0을 권합니다. 공개 이름과 시그니처는 `tests/public_surface.json`이 고정하며, 이 브랜치에서 삭제되거나 바뀐 공개 이름은 없습니다.
+
+### 깨지는 변경
+
+- SECURE posture의 run은 기본 principal(`local-user`, `local-tenant`)을 거부합니다(`SecurityConfigurationError`).
+  - 해당 입구: `app.arun`, `app.run`, `runtime.run`, `ExecutionRequest`, `OutputGate.check`, `OutputGate.acheck`
+  - 할 일: 호출자의 `PrincipalContext`를 넘깁니다. backend는 run 기록을 저장하기 전에 거부합니다.
+- `motif.agent.ext.fastapi.install`은 SECURE 런타임을 `principal=` 없이 받으면 거부합니다.
+- `MOTIF_ENV=production`이면 DEVELOPMENT posture의 런타임은 만들 때 모두 거부됩니다.
+  - 해당 경로: `App.development()`, `Runtime.development()`, `Runtime.local(security=SecurityConfig.development())`, `runtime=` 없는 `OutputGate`
+  - 할 일: 운영에서는 SECURE 런타임을 만들어 `OutputGate(runtime=...)`로 넘깁니다.
+- 일시중지된 run의 run id를 다시 쓰면 `RunIdActive`(FastAPI에서 409)입니다. 이전에는 일반 `SdkError`(500)였습니다.
+- `App`의 `runtime_options`, `security_options` 이름 오류는 첫 실행이 아니라 `App`을 만들 때 납니다.
+- UTF-8로 인코딩할 수 없는 문자열이 든 감사 이벤트는 만들 때 `AuditRecordInvalid`로 거부됩니다.
+
+### 보안
+
+- `ctx.delegate`로 시작한 자식 run이 부모의 `calls` 범위와 정보 흐름 라벨을 이어받습니다. 자식이 읽은 라벨은 부모에 합쳐집니다.
+- 동기 감사 `append`가 awaitable을 돌려주면 기록 실패로 처리합니다. fail_closed에서는 작업을 거부합니다.
+- 정책 변경을 기록하지 못하면 fail_closed에서 이후 감사 이벤트를 거부해 release가 `audit_unavailable`로 막힙니다.
+- `@observe`가 활성 `OtelBridge`의 `redact`를 함께 적용합니다.
+
+### 효과 저널
+
+- 디스패치 뒤 종결 상태를 기록하지 못한 효과는 결과 불명(`ToolOutcomeUnconfirmed`)으로 보고합니다.
+- `recover_interrupted`는 실행 중인 run이 없어도 효과를 복구하고, 이 프로세스에서 실행 중인 run은 중단됨으로 표시하지 않습니다.
+- 파일 저널의 쓰기를 재진입 락으로 직렬화해 해시 체인 손상을 막습니다.
+- Postgres 저널에 대한 변경:
+  - 연결에 `lock_timeout`과 `statement_timeout`(lease 갱신 주기)을 설정합니다.
+  - 커밋에 실패한 전이는 lease 갱신 대상에서 뺍니다.
+  - 동시 복구에서 이미 닫힌 효과는 건너뜁니다.
+
+### 실행 생명주기
+
+- run 종료 대기가 취소되거나 실패해도 `run.failed`를 기록합니다.
+- run 자원 정리는 run 점유가 성공한 뒤, 점유를 풀기 전에만 실행합니다.
+- MCP 연결 중 취소되면 연결 작업을 멈춥니다.
+- provider 연결 풀을 이벤트 루프마다 새로 만듭니다.
+
+### 호환성
+
+- v0.1.1이 쓴 파일 저널과 JSONL 감사 로그를 읽고 복구할 수 있습니다(`tests/test_data_compatibility.py`).
+- 동시 쓰기를 묶은 저널 batch 기록은 v0.1.1이 열지 못합니다. 롤백할 수 있어야 하면 `FileEffectJournal(max_batch=1)`을 씁니다.

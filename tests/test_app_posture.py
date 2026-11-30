@@ -6,6 +6,7 @@ import pytest
 
 from app_support import (
     MODEL_PERMISSION,
+    TEST_PRINCIPAL,
     Recorded,
     secure_kwargs,
 )
@@ -203,7 +204,7 @@ def test_a_secure_app_runs_with_signed_policy_and_a_durable_journal(
         sources = await ctx.tool(search, message)
         return await ctx.release({"answer": reply["text"]}, evidence=sources)
 
-    result = app.run(chat, message="hi")
+    result = app.run(chat, principal=TEST_PRINCIPAL, message="hi")
     assert result.decision is ReleaseDecision.RELEASE
     report = app.runtime.security_report()
     assert Protection.POLICY_BUNDLE in report.active
@@ -226,7 +227,7 @@ def test_a_secure_app_blocks_when_the_required_check_fails(tmp_path: Path) -> No
         reply = await ctx.model("chat-model", {"message": "x"})
         return await ctx.release({"answer": reply["text"]}, evidence=[])
 
-    result = app.run(chat)
+    result = app.run(chat, principal=TEST_PRINCIPAL)
     assert result.decision is ReleaseDecision.BLOCK
 
 
@@ -266,7 +267,7 @@ def test_secure_agent_requirements_must_be_in_the_bundle(tmp_path: Path) -> None
         return 1
 
     with pytest.raises(SdkError, match="requires"):
-        app.run(chat)
+        app.run(chat, principal=TEST_PRINCIPAL)
 
 
 def test_the_production_environment_leaves_secure_untouched(

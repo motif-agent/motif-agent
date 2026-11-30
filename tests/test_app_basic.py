@@ -468,6 +468,37 @@ def test_production_environment_refuses_the_development_runtime_too(
     assert Runtime.development().posture is SecurityPosture.DEVELOPMENT
 
 
+def test_production_environment_refuses_every_development_posture_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from motif.agent.sdk import (
+        AssuranceRegistry,
+        GateMode,
+        OutputGate,
+        Runtime,
+        SecurityConfig,
+        SecurityConfigurationError,
+        Verdict,
+        verifier,
+    )
+
+    @verifier("demo.ok")
+    def ok(subject: Any, evidence: Any) -> Verdict:
+        return Verdict.PASS
+
+    monkeypatch.setenv("MOTIF_ENV", "production")
+    builds = (
+        lambda: Runtime.local(
+            registry=AssuranceRegistry(), verifiers=[], security=SecurityConfig.development()
+        ),
+        lambda: OutputGate(verifiers=[ok]),
+        lambda: OutputGate(verifiers=[ok], mode=GateMode.REPORT),
+    )
+    for build in builds:
+        with pytest.raises(SecurityConfigurationError, match="OutputGate\\(runtime=...\\)"):
+            build()
+
+
 def test_the_requires_of_an_agent_build_the_release_policy() -> None:
     app = development()
 

@@ -46,7 +46,7 @@ def _free_run_id(ctx: "Context", name: str, state: _Delegations) -> str:
         state.issued += 1
         candidate = f"{ctx.run_id}{DELEGATED_RUN_SEPARATOR}{name}.{state.issued}"
         try:
-            identity = runtime._claim_run(candidate, delegated=True)
+            identity = runtime._claim_run(candidate, principal=ctx.principal, delegated=True)
         except RunCapacityExceeded:
             raise
         except SdkError:

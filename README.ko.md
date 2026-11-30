@@ -524,6 +524,7 @@ SECURE 런타임은 다음이 없으면 시작을 거부합니다.
 - Receipt를 쓰면 비대칭 `receipt_signer`와 `receipt_verifier`(Ed25519는 `motif-agent[asymmetric]` 설치). 대칭 키는 `allow_symmetric_receipts=True`가 필요합니다.
 - 도구 경로가 등록되면 내구성 있는 효과 저널
 - 영속 상태를 쓰면 `state_mode` bootstrap 또는 restore
+- 호출자의 principal. SECURE run은 기본 principal을 거부하므로 `app.arun`, `runtime.run`, `ExecutionRequest`, `OutputGate.check`에 `principal=PrincipalContext(...)`를 넘깁니다. `motif.agent.ext.fastapi.install`은 요청마다 principal을 만드는 함수(`principal=`) 없이 SECURE 런타임을 받으면 거부합니다. 개발 posture는 기본 principal을 그대로 씁니다.
 
 기능별로 무엇을 공급해야 하는지는 [개발자 문서](https://motif-agent.github.io/motif-doc)에 있습니다.
 
@@ -645,7 +646,7 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 - 메모리 저널은 run이 끝나면 그 run의 호출별 기록(`c:`)을 지웁니다. `g:`와 `r:` 기록은 반복을 막기 위한 것이라 프로세스가 살아 있는 동안 남습니다. 오래 실행하는 서비스는 영속 저널을 쓰십시오.
 - `InMemoryJournal(max_settled=N)`은 그 증가에 상한을 둡니다. 종결된(`confirmed`, `failed`, `abandoned`) 기록이 `N`개를 넘으면 가장 오래 전에 종결된 것부터 버립니다. 진행 중이거나 `unknown`, `human_review`인 기록은 버리지 않습니다. 버려진 effect id는 다시 시작할 수 있으므로 그 id의 중복 방지는 거기서 끝납니다. `N`을 보호가 유지되어야 하는 효과 수보다 크게 잡거나 영속 저널을 쓰십시오. 기본값(`None`)은 모두 보관하며, 이 상한은 `FileEffectJournal`에는 적용되지 않습니다. `App.development(journal=InMemoryJournal(max_settled=N))`로 넘깁니다.
 - `App.development()`는 실제 시계를 쓰므로 Permit(30초)과 Receipt(5분)이 운영에서처럼 만료됩니다. 시험에서 시간을 다루려면 `runtime_options={"clock": ...}`를 넘깁니다.
-- `MOTIF_ENV=production`이면 `App.development()`와 `Runtime.development()`는 시작을 거부합니다(`PostureRefused`, `SecurityConfigurationError`). `Runtime.local(...)`과 `OutputGate`는 이 변수를 읽지 않습니다.
+- `MOTIF_ENV=production`이면 DEVELOPMENT posture의 런타임은 만들 때 모두 거부됩니다(`SecurityConfigurationError`, `App.development()`는 `PostureRefused`). `App.development()`, `Runtime.development()`, `Runtime.local(security=SecurityConfig.development())`, `runtime=` 없는 `OutputGate`가 해당합니다. 운영에서는 SECURE 런타임을 만들어 `OutputGate(runtime=...)`로 넘깁니다. 판단 근거는 이 변수뿐이라, 변수를 설정하지 않은 운영 배포는 감지하지 못합니다. 배포 설정에서 직접 지정하십시오.
 - 일시중지된 run의 run id는 backend로 재개하거나 `runtime.abandon_suspended(run_id)`로 풀 때까지 `RunIdActive`(FastAPI 확장에서 `409`)로 거부됩니다.
 
 <br>

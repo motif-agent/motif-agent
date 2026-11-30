@@ -524,6 +524,7 @@ A SECURE runtime refuses to start without what it needs:
 - an asymmetric `receipt_signer` and `receipt_verifier` once receipts are in use (install `motif-agent[asymmetric]` for Ed25519); a symmetric key needs `allow_symmetric_receipts=True`
 - a durable effect journal when tool routes are registered
 - `state_mode` bootstrap or restore when durable state is used
+- the principal of each caller: a SECURE run refuses the default principal, so pass `principal=PrincipalContext(...)` to `app.arun`, `runtime.run`, `ExecutionRequest` or `OutputGate.check`. `motif.agent.ext.fastapi.install` refuses a SECURE runtime without `principal=`, a function that builds the principal of each request. The development posture keeps the default principal.
 
 The [developer docs](https://motif-agent.github.io/motif-doc) describe what each feature requires.
 
@@ -644,7 +645,7 @@ The kernel keeps its state in the process. What is shared between workers is wha
 - An in-memory journal drops the per-call records (`c:`) of a run when the run ends. Records under `g:` and `r:` exist to stop a repeat, so they stay for the life of the process; a long-running service should use a durable journal.
 - `InMemoryJournal(max_settled=N)` bounds that growth: when more than `N` records are settled (`confirmed`, `failed` or `abandoned`), the ones settled longest ago are dropped. Records that are in progress, `unknown` or `human_review` are never dropped. A dropped effect id can be begun again, so duplicate protection for it ends; choose `N` larger than the number of effects that must stay protected, or use a durable journal. The default (`None`) keeps everything, and the cap does not apply to `FileEffectJournal`. Pass it with `App.development(journal=InMemoryJournal(max_settled=N))`.
 - `App.development()` uses the real clock, so permits (30 seconds) and receipts (5 minutes) expire as they would in production. Pass `runtime_options={"clock": ...}` to control time in a test.
-- With `MOTIF_ENV=production`, `App.development()` and `Runtime.development()` refuse to start (`PostureRefused` and `SecurityConfigurationError`). `Runtime.local(...)` and `OutputGate` do not read the variable.
+- With `MOTIF_ENV=production`, every runtime in the DEVELOPMENT posture is refused when it is built (`SecurityConfigurationError`; `PostureRefused` from `App.development()`): `App.development()`, `Runtime.development()`, `Runtime.local(security=SecurityConfig.development())` and an `OutputGate` without `runtime=`. In production, build a SECURE runtime and pass it as `OutputGate(runtime=...)`. The variable is the only signal: a production deployment that does not set it is not detected, so set it in the deployment itself.
 - A run id whose run is suspended is refused with `RunIdActive` (`409` in the FastAPI extension) until the run is resumed through its backend or released with `runtime.abandon_suspended(run_id)`.
 
 <br>

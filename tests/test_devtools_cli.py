@@ -219,9 +219,12 @@ def test_manifest_writes_json_to_standard_output(
     validate_manifest(manifest)
     assert manifest["version"] == "v1"
     assert [entry["id"] for entry in manifest["agents"]] == ["chat", "explode", "plain"]
-    assert {"from": f"{chat_app}.chat", "to": f"{chat_app}.draft", "certainty": "confirmed"} in (
-        manifest["edges"]
-    )
+    assert {
+        "from": f"{chat_app}.chat",
+        "to": f"{chat_app}.draft",
+        "certainty": "confirmed",
+        "kinds": ["call"],
+    } in (manifest["edges"])
 
 
 def test_manifest_writes_the_output_file(

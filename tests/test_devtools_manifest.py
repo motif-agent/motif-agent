@@ -106,8 +106,18 @@ def test_the_manifest_describes_agents_nodes_slots_and_policy(chat: ModuleType) 
         }
     ]
     assert manifest["edges"] == [
-        {"from": f"{name}.chat", "to": f"{name}.draft", "certainty": "confirmed"},
-        {"from": f"{name}.draft", "to": "model_call:chat-model.complete", "certainty": "confirmed"},
+        {
+            "from": f"{name}.chat",
+            "to": f"{name}.draft",
+            "certainty": "confirmed",
+            "kinds": ["call"],
+        },
+        {
+            "from": f"{name}.draft",
+            "to": "model_call:chat-model.complete",
+            "certainty": "confirmed",
+            "kinds": ["route"],
+        },
     ]
     assert manifest["policy"] == {
         "required_dimensions": [],
@@ -482,9 +492,12 @@ def build() -> AgentApp:
         "verifier:demo.facts",
         "verifier:demo.tone",
     }
-    assert {"from": f"{name}.draft", "to": "verifier:demo.tone", "certainty": "confirmed"} in (
-        manifest["edges"]
-    )
+    assert {
+        "from": f"{name}.draft",
+        "to": "verifier:demo.tone",
+        "certainty": "confirmed",
+        "kinds": ["dimension"],
+    } in (manifest["edges"])
 
 
 def test_a_policy_dimension_without_a_verifier_withholds_releases(

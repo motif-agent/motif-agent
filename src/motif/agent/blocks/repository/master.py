@@ -3,14 +3,14 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
-from motif.agent.blocks.repository.provider import JsonProvider
-from motif.agent.sdk import Context, OperationKind, SdkError, VerificationCalls
+from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
+from motif.agent.sdk import Context, OperationKind, VerificationCalls
 
 MASTER_ACTION = "lookup"
 RECORDS_FIELD = "records"
 
 
-class MasterResponseInvalid(SdkError): ...
+class MasterResponseInvalid(ResponseInvalid): ...
 
 
 @dataclass(frozen=True)
@@ -42,6 +42,9 @@ class MasterProvider(JsonProvider):
         return await self.lookup(
             MasterQuery(payload["kind"], payload["mention"], payload["parameters"])
         )
+
+    async def probe(self, query: MasterQuery) -> tuple[MasterRecord, ...]:
+        return records_of(await self.answer_as_runtime(query_payload(query)))
 
 
 def score_of(value: Any) -> float | None:

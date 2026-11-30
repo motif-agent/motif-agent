@@ -32,7 +32,7 @@ def passing(records: tuple[MasterRecord, ...], minimum_score: float) -> tuple[Ma
 
 
 def only_candidate(candidates: tuple[MasterRecord, ...]) -> Linked:
-    if len(candidates) != 1:
+    if len({candidate.code for candidate in candidates}) != 1:
         return Linked(None, None, candidates)
     return Linked(candidates[0].code, candidates[0].name, candidates)
 

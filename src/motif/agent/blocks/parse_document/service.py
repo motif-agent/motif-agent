@@ -3,7 +3,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from motif.agent.sdk import SdkError
+from motif.agent.blocks.repository.provider import ResponseInvalid
 
 MAX_BYTES = 4 * 1024 * 1024
 MAX_PAGES = 100
@@ -11,7 +11,7 @@ MAX_PAGE_CHARS = 100000
 MEDIA_TYPES = frozenset({"application/pdf", "image/png", "image/jpeg"})
 
 
-class ParseResponseInvalid(SdkError): ...
+class ParseResponseInvalid(ResponseInvalid): ...
 
 
 @dataclass(frozen=True)

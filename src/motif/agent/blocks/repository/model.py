@@ -4,11 +4,13 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
-from motif.agent.blocks.repository.provider import JsonProvider
-from motif.agent.sdk import MODEL_ACTION, Context, OperationKind, SdkError
+from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
+from motif.agent.sdk import MODEL_ACTION, Context, OperationKind
+
+EMBED_TASK = "embed"
 
 
-class ModelResponseInvalid(SdkError): ...
+class ModelResponseInvalid(ResponseInvalid): ...
 
 
 @dataclass(frozen=True)
@@ -19,6 +21,7 @@ class ModelRequest:
 
 
 Completion = Callable[[ModelRequest], Awaitable[Mapping[str, Any]]]
+Embed = Callable[[tuple[str, ...]], Awaitable[Sequence[Sequence[float]]]]
 
 
 @dataclass(frozen=True)
@@ -33,6 +36,9 @@ class ModelProvider(JsonProvider):
         return await self.complete(
             ModelRequest(payload["instruction"], payload["input"], payload["parameters"])
         )
+
+    async def probe(self, request: ModelRequest) -> Mapping[str, Any]:
+        return model_response(await self.answer_as_runtime(request_payload(request)))
 
 
 def request_payload(request: ModelRequest) -> dict[str, Any]:
@@ -86,6 +92,23 @@ async def read_within_attempts[Answer](
     return read(await call_model(ctx, model, request))
 
 
+def embedding_request(texts: Sequence[str]) -> ModelRequest:
+    return ModelRequest("", list(texts), {"task": EMBED_TASK})
+
+
+def embedding_model(name: str, embed: Embed) -> ModelProvider:
+    async def complete(request: ModelRequest) -> Mapping[str, Any]:
+        if request.parameters.get("task") != EMBED_TASK or not isinstance(request.input, list):
+            raise ValueError(
+                "blocks/repository/model.py: embedding_model: answers only embedding requests; "
+                "pass it as an embedder, not as a model"
+            )
+        vectors = await embed(tuple(str(text) for text in request.input))
+        return {"vectors": [list(vector) for vector in vectors]}
+
+    return ModelProvider(name, complete)
+
+
 def embedded_vector(value: Any) -> tuple[float, ...]:
     if not isinstance(value, list) or not value:
         raise ModelResponseInvalid(
@@ -103,7 +126,7 @@ def embedded_vector(value: Any) -> tuple[float, ...]:
 async def embed_texts(
     ctx: Context, embedder: ModelProvider, texts: Sequence[str]
 ) -> tuple[tuple[float, ...], ...]:
-    response = await call_model(ctx, embedder, ModelRequest("", list(texts), {"task": "embed"}))
+    response = await call_model(ctx, embedder, embedding_request(texts))
     vectors = response.get("vectors")
     if not isinstance(vectors, list) or len(vectors) != len(texts):
         raise ModelResponseInvalid(

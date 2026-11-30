@@ -21,7 +21,7 @@ from motif.agent.sdk.security import (
 if TYPE_CHECKING:
     from motif.agent.ext.otel import OtelBridge
 
-MODULE = "app.py"
+MODULE = "app/posture.py"
 DEVELOPMENT_BANNER = "[motif] development posture: not a production protection level"
 DEVELOPMENT_AUDIT_PATH = ".motif/audit.jsonl"
 LOCAL_HINT = "for local work use App.development()"

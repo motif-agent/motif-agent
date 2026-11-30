@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from motif.agent.bridge.transport import MediatedHttp
     from motif.agent.sdk.runtime import Runtime
 
-MODULE = "app_http.py"
+MODULE = "app/http.py"
 ANTHROPIC_PROVIDER = "anthropic"
 ANTHROPIC_HINT = "install the anthropic extra: pip install 'motif-agent[anthropic]'"
 

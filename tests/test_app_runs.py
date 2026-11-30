@@ -8,7 +8,7 @@ import pytest
 
 from app_support import Recorded
 from motif.agent import App, Module
-from motif.agent.app_registry import declares_key
+from motif.agent.app.registry import declares_key
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.kernel import MediationDenied
 from motif.agent.sdk import Context, ReleaseResult, SdkError
@@ -121,7 +121,7 @@ async def test_arun_inside_a_running_agent_is_refused() -> None:
         return await inner(ctx)
 
     assert await app.arun(outer, run_id="outer-run") == "inner"
-    assert seen[0].startswith("app.py: arun: run 'outer-run' is already in progress")
+    assert seen[0].startswith("app/application.py: arun: run 'outer-run' is already in progress")
     assert "call the agent directly with ctx, or use ctx.delegate" in seen[0]
     assert {e.run_id for e in sink.events} == {"outer-run"}
 
@@ -135,7 +135,8 @@ async def test_run_from_a_thread_of_a_running_agent_is_refused() -> None:
 
     @app.agent
     async def outer(ctx: Context) -> str:
-        with pytest.raises(SdkError, match="app.py: run: run 'threaded' is already in progress"):
+        refused = "app/application.py: run: run 'threaded' is already in progress"
+        with pytest.raises(SdkError, match=refused):
             await asyncio.to_thread(app.run, "inner")
         return "outer"
 

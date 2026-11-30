@@ -721,7 +721,7 @@ class Context:
         return await self.invoke(OperationKind.MODEL_CALL, name, MODEL_ACTION, value)
 
     def anthropic(self, provider: str = "anthropic", **options: Any) -> Any:
-        from motif.agent.app_http import anthropic_client
+        from motif.agent.app.http import anthropic_client
 
         return anthropic_client(self, provider, **options)
 

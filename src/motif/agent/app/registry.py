@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any, cast, overload
 
-from motif.agent.app_checks import CheckFunction, adapt_check
+from motif.agent.app.checks import CheckFunction, adapt_check
 from motif.agent.core.effects import RecoveryMode
 from motif.agent.core.kernel import Route
 from motif.agent.sdk.agent_calls import AgentRef
@@ -12,7 +12,7 @@ from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.nodes import NodeKind, node_spec_of, route_text
 from motif.agent.sdk.tool_keys import KeyScope, KeySource
 
-MODULE = "app_registry.py"
+MODULE = "app/registry.py"
 DEFAULT_ACTION = "call"
 KEYED_SCOPES = frozenset({"explicit", "call"})
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")

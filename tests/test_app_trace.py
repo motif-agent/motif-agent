@@ -12,7 +12,8 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwargs
 from devtools_support import ModuleWriter, module_writer
-from motif.agent import App, PostureRefused, app_trace
+from motif.agent import App, PostureRefused
+from motif.agent.app import trace as app_trace
 from motif.agent.core.audit import AuditEventType
 from motif.agent.devtools.cli import main
 from motif.agent.devtools.span_trace import read_spans
@@ -152,7 +153,7 @@ def test_an_audit_sink_without_a_path_uses_the_motif_directory(tmp_path: Path) -
 
 
 def test_an_unusable_trace_value_is_refused() -> None:
-    with pytest.raises(SdkError, match=r"app.py: trace: 42 must be one of True, False, None"):
+    with pytest.raises(SdkError, match=r"app/trace.py: trace: 42 must be one of True, False, None"):
         App.development(audit=None, banner=False, trace=42)  # type: ignore[arg-type]
 
 
@@ -198,7 +199,7 @@ def test_a_missing_sdk_prints_one_hint_and_the_run_still_works(
     second = development(tmp_path, trace=tmp_path / "again.jsonl")
     err = capsys.readouterr().err
     assert err.count("pip install 'motif-agent[otel-file]'") == 1
-    assert err.startswith("app.py: trace: opentelemetry-sdk is not installed")
+    assert err.startswith("app/trace.py: trace: opentelemetry-sdk is not installed")
     assert "motif-agent trace can still show a run from the audit log." in err
     result = first.run("chat", run_id="r1", message="hi")
     assert result.decision.value == "release"

@@ -143,7 +143,7 @@ async def test_a_context_outside_an_app_has_no_providers() -> None:
 
 
 async def test_a_run_opened_on_the_runtime_closes_its_clients_too() -> None:
-    from motif.agent.app_http import clients_of
+    from motif.agent.app.http import clients_of
 
     app = app_with_provider([])
     opened: list[httpx2.AsyncClient] = []

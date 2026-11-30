@@ -6,8 +6,8 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Any
 
-from motif.agent.app_posture import MODULE, AppSettings, SigningKeys
-from motif.agent.app_trace import with_trace
+from motif.agent.app.posture import AppSettings, SigningKeys
+from motif.agent.app.trace import with_trace
 from motif.agent.core.effects import InMemoryJournal
 from motif.agent.core.kernel import Adapter, Route
 from motif.agent.core.policy import PolicyLayer
@@ -37,6 +37,8 @@ RESERVED_SECURITY = frozenset(
         "receipt_verifier",
     }
 )
+
+MODULE = "app/build.py"
 
 
 @dataclass(frozen=True)

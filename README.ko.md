@@ -591,7 +591,7 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 - `calls_agents`가 없으면 어떤 에이전트든 부를 수 있습니다. 있으면 목록에 없는 에이전트 호출은 `agent_not_declared`로 거부됩니다. 순환과 깊이 제한은 어느 쪽이든 검사합니다.
 - `ctx.delegate`는 대상이 `delegates_to`에 없으면 `delegation_not_declared`로 거부됩니다. 위임은 같은 principal로 자식 run을 엽니다. 자식 run id는 `<부모>~<이름>.<N>`이고, 부모는 이를 `agent.delegate` 단위(감사 로그의 `unit=delegate`)로 기록하며, 자식의 `run.started`에는 `parent_run`이 실립니다. 직접 넘기는 run id에는 `~`를 쓸 수 없습니다.
 - 위임된 에이전트는 직접 호출한 에이전트처럼 그 위 에이전트와 블록의 `calls` 범위 안에서만 호출합니다. 자식은 부모 run의 정보 흐름 라벨을 이어받아 시작하고, 자식이 읽은 라벨은 돌아올 때 부모 라벨에 더해집니다. 그래서 위임을 거쳐 데이터를 목적지로 보낼 수 없습니다.
-- 에이전트 안에서 `app.arun(...)`이나 `app.run(...)`을 부르지 마십시오. 그렇게 시작한 run은 부모와 연결되지 않고, 기본 principal로 돌며, 순환·깊이·`calls_agents` 검사를 건너뛰므로 `SdkError`로 거부됩니다: `app.py: arun: run '<id>' is already in progress in this flow ...; call the agent directly with ctx, or use ctx.delegate`. `runtime.run(...)`으로 연 run 안에서도 같습니다(예: `motif_context`를 쓰는 FastAPI 요청). run 밖에서 `asyncio.gather(app.arun(a), app.arun(b))`처럼 서로 다른 task로 도는 독립 run은 허용됩니다.
+- 에이전트 안에서 `app.arun(...)`이나 `app.run(...)`을 부르지 마십시오. 그렇게 시작한 run은 부모와 연결되지 않고, 기본 principal로 돌며, 순환·깊이·`calls_agents` 검사를 건너뛰므로 `SdkError`로 거부됩니다: `app/application.py: arun: run '<id>' is already in progress in this flow ...; call the agent directly with ctx, or use ctx.delegate`. `runtime.run(...)`으로 연 run 안에서도 같습니다(예: `motif_context`를 쓰는 FastAPI 요청). run 밖에서 `asyncio.gather(app.arun(a), app.arun(b))`처럼 서로 다른 task로 도는 독립 run은 허용됩니다.
 - run은 자신이 연 provider HTTP 클라이언트(`app.http(name).client(ctx)`)를 끝날 때 닫습니다. `app.arun`, `runtime.run`, `motif_context` 중 무엇으로 시작했든, 실패했든 아니든 같습니다.
 
 ### effect id와 도구 key

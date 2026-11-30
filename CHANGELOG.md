@@ -91,6 +91,11 @@
 - `scripts/bench_verification_extended.py`: Grounded RAG 부하 시나리오(정상, 소스 하나 장애) 추가
 - `scripts/eval_recipes.py`: 실제 모델로 레시피 품질을 재는 평가 하네스(모델 없이는 하네스만 확인)
 
+### 구조 정리
+
+- 루트에 흩어져 있던 App 계층(`app.py`, `app_*.py`, `module.py`)을 `motif.agent.app` 패키지로 모았습니다. `from motif.agent import App, Module`과 `motif.agent.app`의 공개 이름은 그대로입니다. 내부 모듈 경로는 `motif.agent.app.build`, `.checks`, `.http`, `.posture`, `.registry`, `.trace`, `.module`로 바뀌었고, 오류 메시지 앞의 경로도 새 파일을 가리킵니다(예: `app/application.py: arun: ...`).
+- `blocks/text_to_sql`은 `vocabulary.py`(문법 표), `policy.py`(정책 검사), `service.py`(모델 호출)로, `ext/analyzer_facts.py`는 `analyzer_flow.py`, `analyzer_calls.py`로 나뉘었습니다. `call_graph_facts`, `call_sites_from_source`, `CallSite`는 `motif.agent.ext.analyzer_calls`에서 가져옵니다.
+
 ### 호환성
 
 - main에서 들어온 표준 블록 보강(PR #12, #13)은 공개 API를 깨지 않습니다.

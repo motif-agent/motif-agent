@@ -1,10 +1,10 @@
 from collections.abc import Iterable
 from typing import Any
 
-from motif.agent.app_registry import NAME_PATTERN, Declarations, Registrar
+from motif.agent.app.registry import NAME_PATTERN, Declarations, Registrar
 from motif.agent.sdk.errors import SdkError
 
-MODULE = "module.py"
+MODULE = "app/module.py"
 
 
 class Module(Registrar):

@@ -4,17 +4,19 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from motif.agent.app_posture import MODULE, PostureRefused, TraceSetup
+from motif.agent.app.posture import PostureRefused, TraceSetup
 from motif.agent.ext.otel import OtelBridge, OtelUnavailable, span_file_provider
 from motif.agent.sdk.errors import SdkError
 
 SPAN_FILE_NAME = "spans.jsonl"
+MODULE = "app/trace.py"
 FALLBACK_SPAN_PATH = ".motif/spans.jsonl"
 SDK_HINT = (
     f"{MODULE}: trace: opentelemetry-sdk is not installed, so spans are not recorded; "
     "pip install 'motif-agent[otel-file]'. "
     "motif-agent trace can still show a run from the audit log."
 )
+
 EXPECTED = "True, False, None, a file path or a TracerProvider"
 
 

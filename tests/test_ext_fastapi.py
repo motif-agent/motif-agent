@@ -427,7 +427,7 @@ def provider_app() -> Any:
 
 
 async def test_provider_clients_are_closed_when_the_request_run_ends() -> None:
-    from motif.agent.app_http import clients_of
+    from motif.agent.app.http import clients_of
 
     app = provider_app()
     api = FastAPI()

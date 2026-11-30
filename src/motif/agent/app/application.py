@@ -9,20 +9,20 @@ from inspect import iscoroutinefunction
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from motif.agent.app_build import AppParts, build_runtime, check_settings
-from motif.agent.app_http import HttpHandle, ProviderClients, attach
-from motif.agent.app_posture import (
+from motif.agent.app.build import AppParts, build_runtime, check_settings
+from motif.agent.app.http import HttpHandle, ProviderClients, attach
+from motif.agent.app.module import Module
+from motif.agent.app.posture import (
     DEVELOPMENT_AUDIT_PATH,
     DEVELOPMENT_BANNER,
-    MODULE,
     AppSettings,
     PostureRefused,
     SigningKeys,
     development_settings,
     secure_settings,
 )
-from motif.agent.app_registry import Registrar, ToolDeclaration
-from motif.agent.app_trace import development_trace, secure_trace
+from motif.agent.app.registry import Registrar, ToolDeclaration
+from motif.agent.app.trace import development_trace, secure_trace
 from motif.agent.core.audit import AuditSink
 from motif.agent.core.bundle import PolicyHolder
 from motif.agent.core.effects import EffectJournal
@@ -30,7 +30,6 @@ from motif.agent.core.permission import PrincipalDirectory
 from motif.agent.core.principal import PrincipalContext
 from motif.agent.core.release import ReleaseResult
 from motif.agent.devtools.app import AgentApp
-from motif.agent.module import Module
 from motif.agent.sdk._run_lifecycle import current_run
 from motif.agent.sdk.adapters import JsonFunction
 from motif.agent.sdk.errors import SdkError
@@ -38,10 +37,10 @@ from motif.agent.sdk.nodes import node_spec_of
 from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL, Runtime
 from motif.agent.sdk.security import SecurityPosture
 
+MODULE = "app/application.py"
+
 if TYPE_CHECKING:
     from opentelemetry.trace import TracerProvider
-
-__all__ = ["App", "Module", "PostureRefused", "SigningKeys"]
 
 
 class App(Registrar):

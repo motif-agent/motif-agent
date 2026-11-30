@@ -106,7 +106,7 @@ async def test_an_unsupported_return_type_never_releases() -> None:
 
 
 def test_the_outcome_conversion_names_the_check() -> None:
-    from motif.agent.app_checks import outcome_of
+    from motif.agent.app.checks import outcome_of
 
     with pytest.raises(SdkError, match="'oops' returned NoneType"):
         outcome_of(None, "answer.cited", "oops")

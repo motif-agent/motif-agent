@@ -519,6 +519,9 @@ class Context:
             )
         return outcome
 
+    def _journal_effect_id(self, effect_id: str) -> str:
+        return effect_id
+
     async def _record_replayed(
         self, operation: Operation, outcome: EffectOutcome, effect_id: str
     ) -> None:

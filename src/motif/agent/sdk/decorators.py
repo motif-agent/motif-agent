@@ -333,7 +333,7 @@ NOT_EXECUTED_STATES = frozenset({EffectState.FAILED, EffectState.ABANDONED})
 
 def _recorded_state(ctx: Context, effect_id: str) -> EffectState | None:
     try:
-        return ctx._runtime.effects.journal.state_of(effect_id)
+        return ctx._runtime.effects.journal.state_of(ctx._journal_effect_id(effect_id))
     except Exception:
         return None
 

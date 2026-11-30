@@ -209,8 +209,16 @@ def test_link_returns_hex_ids_and_handles_noop_and_failures(
         assert broken.link("run", "op", None) is None
         broken.observe(event(T.RUN_STARTED))
     messages = [r.getMessage() for r in caplog.records]
-    assert "ext/otel.py: link: trace link failed" in messages
-    assert "ext/otel.py: observe: span recording failed" in messages
+    assert any(
+        m.startswith("ext/otel.py: link: OtelBridge: failed with RuntimeError") for m in messages
+    )
+    assert any(
+        m.startswith("ext/otel.py: observe.span: OtelBridge: failed with RuntimeError")
+        for m in messages
+    )
+    assert "tracer down" not in caplog.text
+    assert broken.failures == {"link": 1, "observe.span": 1}
+    assert broken.failure_types == {"link": "RuntimeError", "observe.span": "RuntimeError"}
 
 
 def test_a_failing_counter_does_not_stop_span_recording(caplog: pytest.LogCaptureFixture) -> None:
@@ -224,7 +232,10 @@ def test_a_failing_counter_does_not_stop_span_recording(caplog: pytest.LogCaptur
     with caplog.at_level(logging.WARNING, logger="motif.agent.ext.otel"):
         h.bridge.observe(event(T.RUN_STARTED))
         h.bridge.observe(event(T.RUN_COMPLETED))
-    assert "ext/otel.py: observe: event counter failed" in [r.getMessage() for r in caplog.records]
+    messages = [r.getMessage() for r in caplog.records]
+    assert any(
+        m.startswith("ext/otel.py: observe.counter: OtelBridge: failed with") for m in messages
+    )
     assert set(h.spans()) == {"agent.run"}
 
 
@@ -340,7 +351,9 @@ async def test_observe_decorator_async_errors_and_unrecordable_values(
     assert spans["fail"].status.status_code is StatusCode.ERROR
     assert spans["fail"].status.description == "KeyError"
     assert INPUT_ATTRIBUTE not in (spans["loop"].attributes or {})
-    assert "input.value could not be recorded" in caplog.text
+    assert "ext/otel.py: observe: loop: input.value: failed with ValueError" in caplog.text
+    assert otel.observe_failures(loop) == {"observe: loop: input.value": 1}
+    assert otel.observe_failures(unhashable) == {}
     assert (spans["unhashable"].attributes or {})[OUTPUT_ATTRIBUTE] == '{"1": 2, "a": "{3}"}'
     with pytest.raises(ValueError, match="max_chars: must be at least 1"):
         otel.observe(max_chars=0)

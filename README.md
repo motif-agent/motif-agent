@@ -110,7 +110,7 @@ motif agent puts a contract between the agent and the outside world:
 <td valign="top">
 
 **25 standard blocks**<br>
-<sub>`classify`, `extract`, `retrieve`, `rerank`, `chunk`, `pack_context`, `answer`, `text_to_sql`, `query_sql`, `guardrail`, `mask_pii`, `structured_output` and more, with paired verifiers, provider contracts for models, search, master data and SQL that providers can `probe`, and `json_value` to hand block results to `ctx.verify` and `ctx.release`.</sub>
+<sub>`classify`, `extract`, `retrieve`, `rerank`, `chunk`, `pack_context`, `answer`, `text_to_sql`, `query_sql`, `guardrail`, `mask_pii`, `structured_output` and more, with paired verifiers, provider contracts for models, search, master data and SQL that providers can `probe`, and `json_value` to hand block results to `ctx.verify` and `ctx.release`. Wrap any text-in, text-out LLM function with `chat_model` and every model block sends its own instruction and response JSON Schema.</sub>
 
 </td>
 <td valign="top">

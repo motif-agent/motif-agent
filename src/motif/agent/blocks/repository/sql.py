@@ -25,7 +25,7 @@ class Rows:
     rows: tuple[tuple[Any, ...], ...]
 
 
-Query = Callable[[SqlQuery], Awaitable[Mapping[str, Any]]]
+Query = Callable[[SqlQuery], Awaitable[Mapping[str, Any] | Rows]]
 
 
 @dataclass(frozen=True)
@@ -37,9 +37,12 @@ class SqlProvider(JsonProvider):
     action: ClassVar[str] = SQL_ACTION
 
     async def respond(self, payload: Any) -> Any:
-        return await self.query(
+        found = await self.query(
             SqlQuery(payload["sql"], payload["maximum_rows"], payload["parameters"])
         )
+        if isinstance(found, Rows):
+            return {"columns": list(found.columns), "rows": [list(row) for row in found.rows]}
+        return found
 
     async def probe(self, query: SqlQuery) -> Rows:
         return rows_of(await self.answer_as_runtime(query_payload(query)), query.maximum_rows)

@@ -14,6 +14,12 @@ from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.sdk import Context, block
 
 
+def types_of(types: Sequence[EntityType | str]) -> tuple[EntityType, ...]:
+    if isinstance(types, str):
+        raise ValueError("blocks/extract/block.py: types: must be a sequence, not one string")
+    return tuple(EntityType(name) if isinstance(name, str) else name for name in types)
+
+
 def require_compilable(patterns: Patterns) -> None:
     for name, expressions in patterns.items():
         for expression in expressions:
@@ -50,13 +56,14 @@ def require_consistent_arguments(
 async def extract(
     ctx: Context,
     text: str,
-    types: Sequence[EntityType],
+    types: Sequence[EntityType | str],
     *,
     patterns: Patterns | None = None,
     model: ModelProvider | None = None,
     prompt: str | None = None,
     attempts: int = 1,
 ) -> Extraction:
+    types = types_of(types)
     require_consistent_arguments(types, patterns, model, prompt, attempts)
     found: tuple[Entity, ...] = ()
     if patterns is not None:

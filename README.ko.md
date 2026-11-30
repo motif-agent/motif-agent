@@ -110,7 +110,7 @@ motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 <td valign="top">
 
 **표준 블록 25종**<br>
-<sub>`classify`, `extract`, `retrieve`, `rerank`, `chunk`, `pack_context`, `answer`, `text_to_sql`, `query_sql`, `guardrail`, `mask_pii`, `structured_output` 등과 짝 검증기, 프로바이더가 `probe`로 미리 점검할 수 있는 모델·검색·마스터·SQL 규약, 블록 결과를 `ctx.verify`와 `ctx.release`에 넘기는 `json_value`를 제공합니다.</sub>
+<sub>`classify`, `extract`, `retrieve`, `rerank`, `chunk`, `pack_context`, `answer`, `text_to_sql`, `query_sql`, `guardrail`, `mask_pii`, `structured_output` 등과 짝 검증기, 프로바이더가 `probe`로 미리 점검할 수 있는 모델·검색·마스터·SQL 규약, 블록 결과를 `ctx.verify`와 `ctx.release`에 넘기는 `json_value`를 제공합니다. 문자열을 받아 문자열을 돌려주는 LLM 함수를 `chat_model`로 감싸면 모델 블록이 지시문과 응답 JSON Schema를 스스로 보냅니다.</sub>
 
 </td>
 <td valign="top">

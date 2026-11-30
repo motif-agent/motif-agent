@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from block_fakes import EventLog, running, scripted
+from block_fakes import EventLog, plain, running, scripted
 from motif.agent.blocks import json_value
 from motif.agent.blocks.answer import Answer, AnswerInvalid, Citation, Claim, answer
 from motif.agent.blocks.generate import CitationVerifier
@@ -103,7 +103,7 @@ async def test_answer_passes_on_the_model_abstention() -> None:
             parameters={"temperature": 0, "task": "x"},
         )
     assert result.abstained
-    assert model.requests[0] == ModelRequest(
+    assert plain(model.requests)[0] == ModelRequest(
         "p", model.requests[0].input, {"temperature": 0, "task": "answer"}
     )
 

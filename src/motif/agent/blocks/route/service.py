@@ -6,12 +6,14 @@ from motif.agent.blocks.classify import Classification
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
+    object_schema,
     read_within_attempts,
 )
 from motif.agent.sdk import Context, SdkError
 
 RouteReason = Literal["rule", "label", "model", "no_label", "low_confidence", "unrouted_label"]
 DESTINATION_FIELD = "destination"
+ROUTE_PROMPT = "Choose the one destination from the settings that should handle the input."
 FALLBACK_REASONS: frozenset[RouteReason] = frozenset(
     {"no_label", "low_confidence", "unrouted_label"}
 )
@@ -92,7 +94,8 @@ async def route_by_model(
     candidates: Sequence[str],
     attempts: int,
 ) -> RoutingResult:
-    request = ModelRequest(prompt, text, {"destinations": list(candidates)})
+    schema = object_schema({DESTINATION_FIELD: {"enum": list(candidates)}}, [DESTINATION_FIELD])
+    request = ModelRequest(prompt or ROUTE_PROMPT, text, {"destinations": list(candidates)}, schema)
     destination = await read_within_attempts(
         ctx,
         model,

@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from block_fakes import EventLog, codes, running, scripted, verified
+from block_fakes import EventLog, codes, plain, running, scripted, verified
 from motif.agent.blocks.classify import (
     AllowedLabelVerifier,
     Choice,
@@ -49,7 +49,7 @@ async def test_classify_falls_back_from_rules_to_the_model() -> None:
         )
     assert by_rules.decided_by == "rules"
     assert by_model == Classification((Choice("other", 0.7),), "model")
-    assert model.requests == [
+    assert plain(model.requests) == [
         ModelRequest(
             "intent?",
             "hello",

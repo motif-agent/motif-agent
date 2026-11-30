@@ -1,9 +1,10 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
 from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
+from motif.agent.blocks.values import json_value
 from motif.agent.sdk import Context, OperationKind, VerificationCalls
 
 MASTER_ACTION = "lookup"
@@ -27,7 +28,7 @@ class MasterRecord:
     score: float | None = None
 
 
-Lookup = Callable[[MasterQuery], Awaitable[Mapping[str, Any]]]
+Lookup = Callable[[MasterQuery], Awaitable[Mapping[str, Any] | Sequence[MasterRecord]]]
 
 
 @dataclass(frozen=True)
@@ -39,9 +40,12 @@ class MasterProvider(JsonProvider):
     action: ClassVar[str] = MASTER_ACTION
 
     async def respond(self, payload: Any) -> Any:
-        return await self.lookup(
+        found = await self.lookup(
             MasterQuery(payload["kind"], payload["mention"], payload["parameters"])
         )
+        if not isinstance(found, list | tuple):
+            return found
+        return {RECORDS_FIELD: json_value(list(found))}
 
     async def probe(self, query: MasterQuery) -> tuple[MasterRecord, ...]:
         return records_of(await self.answer_as_runtime(query_payload(query)))

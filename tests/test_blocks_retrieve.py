@@ -71,7 +71,7 @@ async def test_retrieve_validates_its_arguments_before_searching() -> None:
 @pytest.mark.parametrize(
     ("response", "message"),
     [
-        ([], "must be a JSON object"),
+        ("documents", "must be a JSON object"),
         ({}, "documents: must be a list"),
         ({"documents": {"id": "x"}}, "documents: must be a list"),
         ({"documents": ["d1"]}, "every entry must be a JSON object"),

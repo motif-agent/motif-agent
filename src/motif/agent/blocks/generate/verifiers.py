@@ -9,7 +9,12 @@ from motif.agent.blocks.citations import (
     evidence_documents,
 )
 from motif.agent.blocks.common import part_of
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, request_payload
+from motif.agent.blocks.repository.model import (
+    ModelProvider,
+    ModelRequest,
+    object_schema,
+    request_payload,
+)
 from motif.agent.sdk import (
     MODEL_ACTION,
     Diagnostic,
@@ -20,6 +25,11 @@ from motif.agent.sdk import (
 )
 
 GROUNDED_FIELD = "grounded"
+GROUNDING_PROMPT = (
+    "Decide whether every statement in the subject is supported by the evidence. "
+    "Answer grounded true only when nothing in the subject goes beyond the evidence."
+)
+GROUNDING_SCHEMA = object_schema({GROUNDED_FIELD: {"type": "boolean"}}, [GROUNDED_FIELD])
 
 
 class CitationVerifier:
@@ -82,7 +92,7 @@ class GroundingVerifier:
         self,
         dimension_id: str,
         judge: ModelProvider,
-        prompt: str,
+        prompt: str = GROUNDING_PROMPT,
         *,
         field: str | None = None,
         verifier_id: str = "grounding",
@@ -102,7 +112,8 @@ class GroundingVerifier:
             "subject": part_of(json.loads(subject.content), self._field),
             "evidence": [json.loads(snapshot.content) for snapshot in evidence],
         }
-        payload = request_payload(ModelRequest(self._prompt, judged))
+        request = ModelRequest(self._prompt or GROUNDING_PROMPT, judged, {}, GROUNDING_SCHEMA)
+        payload = request_payload(request)
         judgement = await calls.invoke(self._judge.name, MODEL_ACTION, payload)
         grounded = judgement.get(GROUNDED_FIELD) if isinstance(judgement, dict) else None
         if not isinstance(grounded, bool):

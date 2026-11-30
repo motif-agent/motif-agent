@@ -3,13 +3,36 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks.citations import citation_problem, comparable_documents
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, read_within_attempts
+from motif.agent.blocks.repository.model import (
+    ModelProvider,
+    ModelRequest,
+    object_schema,
+    read_within_attempts,
+)
 from motif.agent.blocks.repository.search import Document
 from motif.agent.sdk import Context, SdkError
 
 TEXT_FIELD = "text"
 CLAIMS_FIELD = "claims"
 ANSWER_TASK = "answer"
+CITATION_SCHEMA = object_schema(
+    {"evidence_id": {"type": "string"}, "quote": {"type": "string", "minLength": 1}},
+    ["evidence_id", "quote"],
+)
+CLAIM_SCHEMA = object_schema(
+    {
+        "text": {"type": "string", "minLength": 1},
+        "citations": {"type": "array", "items": CITATION_SCHEMA, "minItems": 1},
+    },
+    ["text", "citations"],
+)
+ANSWER_SCHEMA = object_schema(
+    {
+        TEXT_FIELD: {"type": ["string", "null"]},
+        CLAIMS_FIELD: {"type": "array", "items": CLAIM_SCHEMA},
+    },
+    [TEXT_FIELD, CLAIMS_FIELD],
+)
 
 
 class AnswerInvalid(SdkError): ...
@@ -106,7 +129,10 @@ def answer_request(
 ) -> ModelRequest:
     shown = [{"id": document.id, "text": document.text} for document in documents]
     return ModelRequest(
-        prompt, {"question": question, "documents": shown}, {**parameters, "task": ANSWER_TASK}
+        prompt,
+        {"question": question, "documents": shown},
+        {**parameters, "task": ANSWER_TASK},
+        ANSWER_SCHEMA,
     )
 
 

@@ -7,6 +7,7 @@ from motif.agent.blocks.common import comparable
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
+    object_schema,
     read_within_attempts,
     unit_confidence,
 )
@@ -15,6 +16,10 @@ from motif.agent.sdk import Context, SdkError
 FoundBy = Literal["patterns", "model"]
 Patterns = Mapping[str, Sequence[str]]
 ENTITIES_FIELD = "entities"
+EXTRACT_PROMPT = (
+    "Find every entity of the given types in the input text. Copy each entity's text exactly "
+    "as it appears; give start and end character offsets when you know them."
+)
 
 
 class ExtractionInvalid(SdkError): ...
@@ -176,6 +181,20 @@ def answered_entities(
     return placed(source, [answered_mention(answer, candidates) for answer in answers])
 
 
+def entities_schema(types: Sequence[EntityType]) -> dict[str, Any]:
+    entity = object_schema(
+        {
+            "type": {"enum": [entity_type.name for entity_type in types]},
+            "text": {"type": "string", "minLength": 1},
+            "start": {"type": ["integer", "null"], "minimum": 0},
+            "end": {"type": ["integer", "null"], "minimum": 0},
+            "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        },
+        ["type", "text"],
+    )
+    return object_schema({ENTITIES_FIELD: {"type": "array", "items": entity}}, [ENTITIES_FIELD])
+
+
 async def extract_by_model(
     ctx: Context,
     model: ModelProvider,
@@ -188,7 +207,9 @@ async def extract_by_model(
     described = [
         {"name": entity_type.name, "description": entity_type.description} for entity_type in types
     ]
-    request = ModelRequest(prompt, text, {"types": described})
+    request = ModelRequest(
+        prompt or EXTRACT_PROMPT, text, {"types": described}, entities_schema(types)
+    )
     candidates = {comparable(entity_type.name): entity_type.name for entity_type in types}
     return await read_within_attempts(
         ctx,

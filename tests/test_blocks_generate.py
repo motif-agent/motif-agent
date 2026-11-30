@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from block_fakes import FakeCalls, codes, running, scripted, verified
+from block_fakes import FakeCalls, codes, plain, plain_asked, running, scripted, verified
 from motif.agent.blocks.generate import (
     CitationVerifier,
     GenerationInvalid,
@@ -26,7 +26,7 @@ async def test_generate_returns_the_model_text() -> None:
             ctx, model.provider, "summarize", {"doc": "long"}, parameters={"temperature": 0}
         )
     assert text == "A short summary."
-    assert model.requests == [ModelRequest("summarize", {"doc": "long"}, {"temperature": 0})]
+    assert plain(model.requests) == [ModelRequest("summarize", {"doc": "long"}, {"temperature": 0})]
 
 
 @pytest.mark.parametrize(
@@ -182,7 +182,7 @@ async def test_grounding_verifier_asks_the_judge_with_subject_and_evidence() -> 
     calls = FakeCalls(invoked={"grounded": True})
     result = await verified(verifier, {"a": "answer", "b": "ignored"}, [{"doc": 1}], calls)
     assert result.verdict is Verdict.PASS
-    assert calls.asked == [
+    assert plain_asked(calls.asked) == [
         (
             "invoke",
             "judge",

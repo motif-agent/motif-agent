@@ -1,9 +1,10 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
 from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
+from motif.agent.blocks.values import json_value
 from motif.agent.sdk import Context, OperationKind
 
 SEARCH_ACTION = "search"
@@ -27,7 +28,7 @@ class Document:
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
 
-Search = Callable[[SearchRequest], Awaitable[Mapping[str, Any]]]
+Search = Callable[[SearchRequest], Awaitable[Mapping[str, Any] | Sequence[Document]]]
 
 
 @dataclass(frozen=True)
@@ -39,9 +40,12 @@ class SearchProvider(JsonProvider):
     action: ClassVar[str] = SEARCH_ACTION
 
     async def respond(self, payload: Any) -> Any:
-        return await self.search(
+        found = await self.search(
             SearchRequest(payload["query"], payload["limit"], payload["parameters"])
         )
+        if not isinstance(found, list | tuple):
+            return found
+        return {"documents": json_value(list(found))}
 
     async def probe(self, request: SearchRequest) -> tuple[Document, ...]:
         return documents_of(await self.answer_as_runtime(search_payload(request)))

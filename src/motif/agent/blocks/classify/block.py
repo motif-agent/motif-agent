@@ -20,6 +20,12 @@ from motif.agent.sdk import Context, block
 DECIDED_BY = "decided_by"
 
 
+def labels_of(labels: Sequence[Label | str]) -> tuple[Label, ...]:
+    if isinstance(labels, str):
+        raise ValueError("blocks/classify/block.py: labels: must be a sequence, not one string")
+    return tuple(Label(label) if isinstance(label, str) else label for label in labels)
+
+
 def require_compilable(rules: Rules) -> None:
     for name, patterns in rules.items():
         for pattern in patterns:
@@ -113,7 +119,7 @@ def no_method() -> ValueError:
 async def classify(
     ctx: Context,
     text: str | Mapping[str, Any],
-    labels: Sequence[Label],
+    labels: Sequence[Label | str],
     *,
     rules: Rules | None = None,
     embedder: ModelProvider | None = None,
@@ -124,6 +130,7 @@ async def classify(
     multiple: bool = False,
     attempts: int = 1,
 ) -> Classification:
+    labels = labels_of(labels)
     require_consistent_arguments((text,), labels, rules, model, prompt, attempts)
     require_consistent_embedding(
         text, labels, embedder, label_vectors, minimum_similarity, multiple
@@ -177,7 +184,7 @@ def batches[T](items: Sequence[T], size: int | None) -> list[Sequence[T]]:
 async def classify_batch(
     ctx: Context,
     texts: Sequence[str | Mapping[str, Any]],
-    labels: Sequence[Label],
+    labels: Sequence[Label | str],
     *,
     rules: Rules | None = None,
     model: ModelProvider | None = None,
@@ -185,6 +192,7 @@ async def classify_batch(
     attempts: int = 1,
     batch_size: int | None = None,
 ) -> tuple[Classification, ...]:
+    labels = labels_of(labels)
     require_consistent_arguments(texts, labels, rules, model, prompt, attempts)
     if rules is None and model is None:
         raise no_method()

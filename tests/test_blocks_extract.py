@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from block_fakes import codes, running, scripted, verified
+from block_fakes import codes, plain, running, scripted, verified
 from motif.agent.blocks.extract import (
     Entity,
     EntityType,
@@ -59,7 +59,7 @@ async def test_extract_by_model_reads_spans_and_locates_unpositioned_text() -> N
             Entity("email", "kim@example.com", 27, 42, None, "model"),
         )
     )
-    assert model.requests == [
+    assert plain(model.requests) == [
         ModelRequest(
             "find them",
             TEXT,
@@ -128,7 +128,7 @@ async def test_extract_combines_patterns_and_model_and_prefers_the_first_finding
         ("kim@example.com", "model"),
         ("010-9999-0000", "patterns"),
     ]
-    assert model.requests[0].instruction == ""
+    assert model.requests[0].instruction.startswith("Find every entity")
 
 
 @pytest.mark.parametrize(

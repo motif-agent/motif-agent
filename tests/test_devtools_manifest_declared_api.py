@@ -296,3 +296,89 @@ async def maybe(ctx: Context, question: str, flag: bool) -> ReleaseResult:
     manifest = manifest_of(module)
     key = (f"{module.__name__}.maybe", f"{module.__name__}.search_documents")
     assert edges(manifest)[key] == "possible"
+
+
+def edge_kinds(manifest: dict[str, Any]) -> dict[tuple[str, str], list[str]]:
+    return {(e["from"], e["to"]): e["kinds"] for e in manifest["edges"]}
+
+
+BOTH = """
+@agent(delegates_to=[worker])
+async def both(ctx: Context, topic: str) -> ReleaseResult:
+    first = await worker(ctx, topic)
+    return await ctx.release(first + await ctx.delegate(worker, topic))
+
+
+AGENTS = [both, """
+
+
+def test_delegation_and_direct_call_edges_have_different_kinds(modules: ModuleWriter) -> None:
+    module = modules.load(DELEGATION.replace("AGENTS = [", BOTH))
+    manifest = build_manifest(module.agent_app)
+    validate_manifest(manifest)
+    name = module.__name__
+    found = edge_kinds(manifest)
+    assert found[(f"{name}.boss", f"{name}.worker")] == ["delegate"]
+    assert found[(f"{name}.careless", f"{name}.worker")] == ["delegate"]
+    assert found[(f"{name}.caller", f"{name}.worker")] == ["call"]
+    assert found[(f"{name}.both", f"{name}.worker")] == ["call", "delegate"]
+    assert found[(f"{name}.dynamic", "unresolved:ctx.delegate")] == ["delegate"]
+
+
+def test_every_edge_names_its_kinds(modules: ModuleWriter) -> None:
+    module = load(modules, RESEARCH)
+    manifest = manifest_of(module)
+    name = module.__name__
+    found = edge_kinds(manifest)
+    assert found[(f"{name}.research", f"{name}.draft")] == ["call"]
+    assert found[(f"{name}.research", f"{name}.search_documents")] == ["tool"]
+    assert found[(f"{name}.draft", "model_call:answer-model.complete")] == ["route"]
+    assert all(found.values())
+
+
+def test_calls_held_in_variables_reach_parallel_without_a_warning(modules: ModuleWriter) -> None:
+    module = load(
+        modules,
+        """
+@app.block
+async def child(ctx: Context, ident: str) -> str:
+    return await ctx.tool(fetch_document, ident)
+
+
+@app.agent
+async def fan(ctx: Context, question: str) -> ReleaseResult:
+    a = child(ctx, question)
+    b = ctx.tool(search_documents, question)
+    calls = [ctx.model("answer-model", {"n": n}) for n in range(3)]
+    results = await ctx.parallel(a, b, *calls)
+    return await ctx.release(results)
+""",
+    )
+    manifest = manifest_of(module)
+    name = module.__name__
+    found = edges(manifest)
+    assert found[(f"{name}.fan", f"{name}.child")] == "confirmed"
+    assert found[(f"{name}.fan", f"{name}.search_documents")] == "confirmed"
+    assert (f"{name}.fan", "model_call:answer-model.complete") in found
+    assert manifest["diagnostics"] == []
+    assert len(manifest["edges"]) == len(found)
+
+
+def test_a_reassigned_variable_passed_to_parallel_warns(modules: ModuleWriter) -> None:
+    module = load(
+        modules,
+        """
+@app.agent
+async def fan(ctx: Context, question: str, flag: bool) -> ReleaseResult:
+    pending = ctx.tool(search_documents, question)
+    if flag:
+        pending = ctx.tool(fetch_document, question)
+    results = await ctx.parallel(pending)
+    return await ctx.release(results)
+""",
+    )
+    manifest = manifest_of(module)
+    warnings = [d for d in manifest["diagnostics"] if d["code"] == "unresolved_parallel"]
+    assert len(warnings) == 1
+    assert "parallel argument 'pending' is not assigned exactly once" in warnings[0]["message"]
+    assert edge_kinds(manifest)[(f"{module.__name__}.fan", "unresolved:ctx.parallel")] == ["call"]

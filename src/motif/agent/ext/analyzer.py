@@ -25,6 +25,9 @@ ANALYSIS_ASSUMPTIONS = (
     f"ext/analyzer.py: scope: understood calls are {UNDERSTOOD_CALLS_TEXT}; "
     "read and reading run_id are ignored",
     "ext/analyzer.py: await: only a call that is the direct operand of await counts as executed",
+    "ext/analyzer.py: variables: a call assigned to a name exactly once and used exactly once, "
+    "by await or as a parallel argument, counts as executed; lists, tuples and comprehensions "
+    "assigned the same way are followed through a starred parallel argument",
     "ext/analyzer.py: arguments: string literals, module-level string constants and "
     "OperationKind members are resolved",
     "ext/analyzer.py: paths: "
@@ -34,7 +37,8 @@ ANALYSIS_ASSUMPTIONS = (
     "ext/analyzer.py: escapes: any other use of the context is recorded as unresolved",
     f"ext/analyzer.py: declared API: {', '.join(DECLARED_API_METHODS)} are understood when their "
     "target is a registered tool, an agent or a literal model name that resolves statically; "
-    "parallel runs the calls and lambdas it is given",
+    "parallel runs the calls and lambdas it is given; a direct call of an agent with the "
+    "context is recorded as agent_call and stays in the same run, delegate opens a child run",
     "ext/analyzer.py: runtime: static results do not replace runtime enforcement",
 )
 

@@ -188,7 +188,12 @@ def build_manifest(app: AgentApp, *, generated_at: datetime | None = None) -> di
         "nodes": [_node_record(*graph.nodes[node_id]) for node_id in sorted(graph.nodes)],
         "slots": [_slot_record(app, slots[slot_id]) for slot_id in sorted(slots)],
         "edges": [
-            {"from": source, "to": target, "certainty": str(certainty)}
+            {
+                "from": source,
+                "to": target,
+                "certainty": str(certainty),
+                "kinds": graph.kinds_of(source, target),
+            }
             for (source, target), certainty in sorted(graph.edges.items())
         ],
         "policy": _policy_record(app.runtime),

@@ -1,7 +1,8 @@
 import ast
 import inspect
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,15 @@ class FactKind(StrEnum):
     MODEL = "model"
     PARALLEL = "parallel"
     DELEGATE = "delegate"
+    AGENT_CALL = "agent_call"
+
+
+class EdgeKind(StrEnum):
+    CALL = "call"
+    DELEGATE = "delegate"
+    TOOL = "tool"
+    ROUTE = "route"
+    DIMENSION = "dimension"
 
 
 @dataclass(frozen=True)
@@ -87,10 +97,22 @@ AWAITABLE_FACT_KINDS = frozenset(
         FactKind.MODEL,
         FactKind.PARALLEL,
         FactKind.DELEGATE,
+        FactKind.AGENT_CALL,
     }
 )
 ROUTE_FACT_KINDS = frozenset({FactKind.INVOKE, FactKind.CALL, FactKind.TOOL, FactKind.MODEL})
 PARALLEL_METHOD = "parallel"
+PARALLEL_ARGUMENT_REASON = "parallel arguments must be call expressions, lambdas or plain names"
+SPREADABLE_NODES = (ast.List, ast.Tuple, ast.ListComp, ast.GeneratorExp)
+
+FACT_EDGE_KINDS = {
+    FactKind.DELEGATE: EdgeKind.DELEGATE,
+    FactKind.TOOL: EdgeKind.TOOL,
+    FactKind.VERIFY: EdgeKind.DIMENSION,
+    FactKind.INVOKE: EdgeKind.ROUTE,
+    FactKind.CALL: EdgeKind.ROUTE,
+    FactKind.MODEL: EdgeKind.ROUTE,
+}
 
 Resolver = Callable[[tuple[str, ...]], object | None]
 
@@ -104,43 +126,184 @@ def _is_parallel_call(node: ast.Call) -> bool:
     )
 
 
-def _parallel_operands(node: ast.expr) -> list[ast.expr] | None:
-    if isinstance(node, ast.Starred):
-        inner = node.value
-        if isinstance(inner, ast.ListComp | ast.GeneratorExp):
-            return [inner.elt]
-        if isinstance(inner, ast.List | ast.Tuple):
-            return list(inner.elts)
-        return None
-    return [node]
+@dataclass(frozen=True)
+class _Binding:
+    value: ast.expr
+    visible: Mapping[str, "_Binding"]
 
 
-def _run_by_parallel(node: ast.expr) -> ast.Call | None:
-    if isinstance(node, ast.Lambda):
-        node = node.body
-    return node if isinstance(node, ast.Call) else None
+@dataclass
+class Execution:
+    awaited: set[int] = field(default_factory=set)
+    parallel_reasons: dict[int, str] = field(default_factory=dict)
 
 
-def _parallel_run_calls(tree: ast.AST) -> set[int]:
-    run: set[int] = set()
-    for node in ast.walk(tree):
-        if not (isinstance(node, ast.Call) and _is_parallel_call(node)):
+class _Undetermined(Exception):
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _own_expressions(node: ast.AST) -> list[ast.AST]:
+    found: list[ast.AST] = []
+    pending = [child for child in ast.iter_child_nodes(node) if not isinstance(child, ast.stmt)]
+    while pending:
+        current = pending.pop()
+        found.append(current)
+        pending.extend(
+            child for child in ast.iter_child_nodes(current) if not isinstance(child, ast.stmt)
+        )
+    return found
+
+
+def _blocks(node: ast.AST) -> list[list[ast.stmt]]:
+    blocks: list[list[ast.stmt]] = []
+    for _, value in ast.iter_fields(node):
+        if not isinstance(value, list) or not value:
             continue
-        for argument in node.args:
-            for operand in _parallel_operands(argument) or ():
-                call = _run_by_parallel(operand)
-                if call is not None:
-                    run.add(id(call))
-    return run
+        if isinstance(value[0], ast.stmt):
+            blocks.append(value)
+        elif isinstance(value[0], ast.ExceptHandler | ast.match_case):
+            for item in value:
+                blocks.extend(_blocks(item))
+    return blocks
 
 
-def _awaited_calls(tree: ast.AST) -> set[int]:
-    awaited = {
-        id(node.value)
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Await) and isinstance(node.value, ast.Call)
-    }
-    return awaited | _parallel_run_calls(tree)
+def _simple_assignment(statement: ast.stmt) -> tuple[str, ast.expr] | None:
+    if isinstance(statement, ast.Assign) and len(statement.targets) == 1:
+        target, value = statement.targets[0], statement.value
+    elif isinstance(statement, ast.AnnAssign) and statement.value is not None:
+        target, value = statement.target, statement.value
+    else:
+        return None
+    return (target.id, value) if isinstance(target, ast.Name) else None
+
+
+def _other_bound_names(node: ast.AST) -> list[str | None]:
+    if isinstance(node, ast.ExceptHandler | ast.MatchAs | ast.MatchStar):
+        return [node.name]
+    if isinstance(node, ast.MatchMapping):
+        return [node.rest]
+    if isinstance(node, ast.alias):
+        return [(node.asname or node.name).split(".")[0]]
+    if isinstance(node, ast.Global | ast.Nonlocal):
+        return [*node.names]
+    if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+        return [node.name]
+    return []
+
+
+class _Scope:
+    def __init__(self, root: ast.AST, execution: Execution) -> None:
+        self._execution = execution
+        self._stores: Counter[str] = Counter()
+        self._loads: Counter[str] = Counter()
+        for node in ast.walk(root):
+            if isinstance(node, ast.Name):
+                counter = self._loads if isinstance(node.ctx, ast.Load) else self._stores
+                counter[node.id] += 1
+            for name in _other_bound_names(node):
+                if name is not None:
+                    self._stores[name] += 2
+
+    def run(self, statements: Sequence[ast.stmt], visible: Mapping[str, _Binding]) -> None:
+        known = dict(visible)
+        for statement in statements:
+            if isinstance(statement, ast.FunctionDef | ast.AsyncFunctionDef):
+                continue
+            for node in _own_expressions(statement):
+                self._use(node, known)
+            for block in _blocks(statement):
+                self.run(block, known)
+            assignment = _simple_assignment(statement)
+            if assignment is not None:
+                known[assignment[0]] = _Binding(assignment[1], dict(known))
+
+    def _lookup(self, name: str, visible: Mapping[str, _Binding]) -> _Binding | None:
+        if not self._stores[name]:
+            return None
+        binding = visible.get(name)
+        if binding is None or self._stores[name] != 1 or self._loads[name] != 1:
+            raise _Undetermined(
+                f"parallel argument '{name}' is not assigned exactly once before its only use, "
+                "so what it runs cannot be determined"
+            )
+        return binding
+
+    def _use(self, node: ast.AST, visible: Mapping[str, _Binding]) -> None:
+        if isinstance(node, ast.Await) and isinstance(node.value, ast.Name):
+            try:
+                binding = self._lookup(node.value.id, visible)
+            except _Undetermined:
+                return
+            if binding is not None and isinstance(binding.value, ast.Call):
+                self._execution.awaited.add(id(binding.value))
+        elif isinstance(node, ast.Call) and _is_parallel_call(node):
+            for argument in node.args:
+                try:
+                    self._operand(argument, visible)
+                except _Undetermined as undetermined:
+                    self._execution.parallel_reasons.setdefault(id(node), undetermined.reason)
+
+    def _spread(
+        self, node: ast.expr, visible: Mapping[str, _Binding]
+    ) -> tuple[list[ast.expr], Mapping[str, _Binding]]:
+        if isinstance(node, ast.Name):
+            binding = self._lookup(node.id, visible)
+            if binding is None:
+                raise _Undetermined(PARALLEL_ARGUMENT_REASON)
+            if not isinstance(binding.value, SPREADABLE_NODES):
+                raise _Undetermined(_unfollowed_reason(node.id))
+            return self._spread(binding.value, binding.visible)
+        if isinstance(node, ast.ListComp | ast.GeneratorExp):
+            return [node.elt], visible
+        if isinstance(node, ast.List | ast.Tuple):
+            return node.elts, visible
+        raise _Undetermined(PARALLEL_ARGUMENT_REASON)
+
+    def _operand(self, node: ast.expr, visible: Mapping[str, _Binding]) -> None:
+        if isinstance(node, ast.Starred):
+            elements, known = self._spread(node.value, visible)
+            reasons: list[str] = []
+            for element in elements:
+                try:
+                    self._operand(element, known)
+                except _Undetermined as undetermined:
+                    reasons.append(undetermined.reason)
+            if reasons:
+                raise _Undetermined(reasons[0])
+            return
+        name: str | None = None
+        if isinstance(node, ast.Name):
+            binding = self._lookup(node.id, visible)
+            if binding is None:
+                return
+            name, node = node.id, binding.value
+        elif isinstance(node, ast.Attribute):
+            return
+        if isinstance(node, ast.Lambda):
+            node = node.body
+        if isinstance(node, ast.Call):
+            self._execution.awaited.add(id(node))
+            return
+        raise _Undetermined(PARALLEL_ARGUMENT_REASON if name is None else _unfollowed_reason(name))
+
+
+def _unfollowed_reason(name: str) -> str:
+    return (
+        f"parallel argument '{name}' holds a value that is not a call, a lambda, "
+        "a list or tuple literal or a comprehension"
+    )
+
+
+def execution_of(tree: ast.AST) -> Execution:
+    execution = Execution()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Await) and isinstance(node.value, ast.Call):
+            execution.awaited.add(id(node.value))
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            _Scope(node, execution).run(node.body, {})
+    return execution
 
 
 def resolver_for(function: object) -> Resolver:
@@ -223,13 +386,14 @@ class _Collector:
         file: str,
         helpers: dict[str, FunctionNode],
         constants: dict[str, str],
-        awaited: set[int],
+        execution: Execution,
         resolver: Resolver | None = None,
     ) -> None:
         self._file = file
         self._constants = constants
         self._helpers = helpers
-        self._awaited = awaited
+        self._awaited = execution.awaited
+        self._parallel_reasons = execution.parallel_reasons
         self._resolver = resolver
 
     def collect(
@@ -282,9 +446,32 @@ class _Collector:
         ):
             handled.add(id(function.value))
             return self.context_method_facts(call, function.attr, via)
+        facts = self._agent_call_facts(call, context_name, via)
         if isinstance(function, ast.Name) and function.id in self._helpers:
-            return self._helper_facts(call, function.id, context_name, depth, via, handled)
-        return []
+            facts += self._helper_facts(call, function.id, context_name, depth, via, handled)
+        return facts
+
+    def _agent_call_facts(
+        self, call: ast.Call, context_name: str, via: tuple[str, ...]
+    ) -> list[CallFact]:
+        context = call.args[0] if call.args else None
+        if not isinstance(context, ast.Name) or context.id != context_name:
+            return []
+        path, value = self._resolved_target(call.func)
+        helper = self._helpers.get(path[0]) if len(path) == 1 else None
+        spec = node_spec_of(value)
+        declared = helper is not None and AGENT_DECORATOR in _decorator_names(helper)
+        if not declared and (spec is None or spec.kind is not NodeKind.AGENT):
+            return []
+        return [
+            CallFact(
+                FactKind.AGENT_CALL,
+                self._location(call),
+                via=via,
+                awaited=id(call) in self._awaited,
+                target=path,
+            )
+        ]
 
     def context_method_facts(
         self, call: ast.Call, method: str, via: tuple[str, ...]
@@ -356,18 +543,10 @@ class _Collector:
         )
 
     def _parallel_fact(self, call: ast.Call, via: tuple[str, ...]) -> CallFact:
-        for argument in call.args:
-            operands = _parallel_operands(argument)
-            understood = operands is not None and all(
-                _run_by_parallel(operand) is not None
-                or isinstance(operand, ast.Name | ast.Attribute)
-                for operand in operands
-            )
-            if not understood:
-                reason = "parallel arguments must be call expressions, lambdas or plain names"
-                return self._unresolved(FactKind.PARALLEL, call, reason, via)
-        if call.keywords:
+        reason = self._parallel_reasons.get(id(call))
+        if reason is None and call.keywords:
             reason = "parallel does not take keyword arguments"
+        if reason is not None:
             return self._unresolved(FactKind.PARALLEL, call, reason, via)
         return CallFact(FactKind.PARALLEL, self._location(call), via=via)
 
@@ -517,9 +696,15 @@ def _decorator_name(decorator: ast.expr) -> str | None:
     return None
 
 
+AGENT_DECORATOR = "agent"
+
+
+def _decorator_names(helper: FunctionNode) -> set[str | None]:
+    return {_decorator_name(decorator) for decorator in helper.decorator_list}
+
+
 def _tool_decorator(helper: FunctionNode) -> ast.Call | None:
-    names = {_decorator_name(decorator) for decorator in helper.decorator_list}
-    if names & {"agent", "block"}:
+    if _decorator_names(helper) & {AGENT_DECORATOR, "block"}:
         return None
     for decorator in helper.decorator_list:
         if isinstance(decorator, ast.Call) and _decorator_name(decorator) == "register":
@@ -550,7 +735,7 @@ def facts_from_source(
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name != agent_name
     }
     collector = _Collector(
-        file, helpers, _module_string_constants(tree), _awaited_calls(tree), resolver
+        file, helpers, _module_string_constants(tree), execution_of(tree), resolver
     )
     facts = collector.collect(agent, parameters[0].arg, 0, ())
     ordered = tuple(sorted(facts, key=lambda fact: fact.location.line))
@@ -583,6 +768,12 @@ class CallSite:
     fact: CallFact | None = None
     argument_paths: tuple[tuple[str, ...], ...] = ()
 
+    @property
+    def edge_kind(self) -> EdgeKind:
+        if self.fact is None:
+            return EdgeKind.CALL
+        return FACT_EDGE_KINDS.get(self.fact.kind, EdgeKind.CALL)
+
 
 def _argument_paths(call: ast.Call) -> tuple[tuple[str, ...], ...]:
     values = [*call.args, *(keyword.value for keyword in call.keywords)]
@@ -595,15 +786,15 @@ class _CallSiteCollector:
         file: str,
         context_name: str | None,
         constants: dict[str, str],
-        awaited: set[int],
+        execution: Execution,
         verification_calls: bool,
         resolver: Resolver | None = None,
     ) -> None:
         self._file = file
         self._context_name = context_name
         self._verification_calls = verification_calls
-        self._facts = _Collector(file, {}, constants, awaited, resolver)
-        self._awaited = awaited
+        self._facts = _Collector(file, {}, constants, execution, resolver)
+        self._awaited = execution.awaited
         self.sites: list[tuple[int, int, CallSite]] = []
 
     def record(self, call: ast.Call, conditional: bool) -> None:
@@ -679,7 +870,7 @@ def call_sites_from_source(
         file,
         parameters[0].arg if parameters else None,
         _module_string_constants(tree),
-        _awaited_calls(function),
+        execution_of(function),
         verification_calls,
         resolver,
     )

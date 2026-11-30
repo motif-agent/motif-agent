@@ -146,7 +146,7 @@ def test_unawaited_calls_are_marked_not_awaited() -> None:
     )
     assert [(f.kind, f.awaited) for f in result.facts] == [
         (FactKind.VERIFY, False),
-        (FactKind.RELEASE, False),
+        (FactKind.RELEASE, True),
     ]
 
 

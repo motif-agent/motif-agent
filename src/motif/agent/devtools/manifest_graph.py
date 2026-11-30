@@ -13,6 +13,7 @@ from motif.agent.ext.analyzer_facts import (
     CallFact,
     CallSite,
     Certainty,
+    EdgeKind,
     FactKind,
     call_graph_facts,
 )
@@ -30,20 +31,27 @@ DECLARED_API_KINDS = frozenset(
 class Graph:
     nodes: dict[str, tuple[NodeSpec, Any]] = field(default_factory=dict)
     edges: dict[tuple[str, str], Certainty] = field(default_factory=dict)
+    edge_kinds: dict[tuple[str, str], set[EdgeKind]] = field(default_factory=dict)
     routes: dict[Route, set[str]] = field(default_factory=dict)
     dimensions: dict[str, set[str]] = field(default_factory=dict)
     diagnostics: set[Diagnostic] = field(default_factory=set)
 
-    def edge(self, source: str, target: str, certainty: Certainty) -> None:
+    def edge(
+        self, source: str, target: str, certainty: Certainty, kind: EdgeKind = EdgeKind.CALL
+    ) -> None:
         strengthen_edge(self.edges, source, target, certainty)
+        self.edge_kinds.setdefault((source, target), set()).add(kind)
+
+    def kinds_of(self, source: str, target: str) -> list[str]:
+        return sorted(map(str, self.edge_kinds.get((source, target), {EdgeKind.CALL})))
 
     def route(self, source: str, route: Route, certainty: Certainty) -> None:
         self.routes.setdefault(route, set()).add(source)
-        self.edge(source, route_text(route), certainty)
+        self.edge(source, route_text(route), certainty, EdgeKind.ROUTE)
 
     def dimension(self, source: str, dimension: str, certainty: Certainty) -> None:
         self.dimensions.setdefault(dimension, set()).add(source)
-        self.edge(source, f"{VERIFIER_SLOT_PREFIX}{dimension}", certainty)
+        self.edge(source, f"{VERIFIER_SLOT_PREFIX}{dimension}", certainty, EdgeKind.DIMENSION)
 
     def report(self, level: str, code: str, message: str, node_id: str | None) -> None:
         self.diagnostics.add(Diagnostic(level, code, message, node_id))
@@ -182,7 +190,7 @@ class Builder:
 
     def _unresolved(self, caller_id: str, site: CallSite, code: str, message: str) -> None:
         target = f"{UNRESOLVED_TARGET_PREFIX}{site.expression}"
-        self.graph.edge(caller_id, target, Certainty.UNRESOLVED)
+        self.graph.edge(caller_id, target, Certainty.UNRESOLVED, site.edge_kind)
         self.graph.report("warning", code, message, caller_id)
 
     def _context_site(
@@ -221,7 +229,7 @@ class Builder:
         if spec is None:
             return
         self.add(spec, value)
-        self.graph.edge(caller_id, spec.node_id, certainty)
+        self.graph.edge(caller_id, spec.node_id, certainty, site.edge_kind)
         if fact.kind is FactKind.DELEGATE:
             self._check_delegation(caller_id, spec, site)
 

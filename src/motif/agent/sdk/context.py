@@ -60,9 +60,13 @@ from motif.agent.sdk.audit import (
     AuditWriteFailed,
     OperationAudit,
 )
+from motif.agent.sdk.delegation import delegate_run
 from motif.agent.sdk.errors import SdkError as SdkError
+from motif.agent.sdk.failures import CANCELLED as CANCELLED
+from motif.agent.sdk.failures import failure_reason as failure_reason
 from motif.agent.sdk.nodes import route_text
 from motif.agent.sdk.observation import ResultKind, ResultObservation
+from motif.agent.sdk.parallel import run_parallel
 from motif.agent.sdk.scopes import InvocationScope
 from motif.agent.sdk.security import (
     ReleaseBasis,
@@ -79,7 +83,6 @@ EFFECT_FAILED = "effect_failed"
 UNKNOWN_OUTCOME = "unknown_outcome"
 COMPLETED = "completed"
 POLICY_CHANGED = "policy_changed"
-CANCELLED = "cancelled"
 RELEASE_POLICY_UNAVAILABLE = "release_policy_unavailable"
 UNENFORCED_REASON_PREFIX = "unenforced:"
 ENFORCED_ATTRIBUTE = "enforced"
@@ -95,10 +98,6 @@ MAX_RELEASE_EVALUATIONS = 3
 ANNOTATION_CODE = re.compile(r"[a-z][a-z0-9_.-]{0,63}")
 MAX_BLOCK_ANNOTATIONS = 8
 RESERVED_ANNOTATIONS = frozenset({"role"})
-
-
-def failure_reason(error: BaseException) -> str:
-    return CANCELLED if isinstance(error, asyncio.CancelledError) else type(error).__name__
 
 
 def _identity_of(verifier: Verifier) -> tuple[str, str, str]:
@@ -283,12 +282,12 @@ class Context:
             child._agent_node_id = node_id
         return child
 
-    def _enter_invocation(self) -> Self:
+    def _enter_invocation(self, scope: InvocationScope | None = None) -> Self:
         child = copy.copy(self)
         isolated = self._runtime.policy_scope == "agent"
         child._nested = isolated and self._isolated
         child._isolated = isolated
-        child._invocation = InvocationScope()
+        child._invocation = scope or InvocationScope()
         return child
 
     def _within(self, calls: frozenset[Route] | None) -> Self:
@@ -626,6 +625,22 @@ class Context:
             else:
                 kept.append(held)
         self._receipts = [*kept, receipt]
+        self._supersede_stale(receipt)
+        if self._isolated:
+            self._invocation.issued.append(receipt)
+
+    def _supersede_stale(self, receipt: Receipt) -> None:
+        stale = self._invocation.stale
+        for old in [r for r in stale if self._superseded_by(r, receipt)]:
+            self._runtime.supersede_receipt(self._run_id, old, receipt)
+            stale.remove(old)
+
+    def _held_receipts(self) -> list[Receipt]:
+        adopted = self._invocation.adopted
+        if any(self._expired(r) for r in adopted):
+            self._invocation.stale.extend(r for r in adopted if self._expired(r))
+            adopted[:] = [r for r in adopted if not self._expired(r)]
+        return [*self._receipts, *self._invocation.adopted]
 
     def _superseded_by(self, held: Receipt, newer: Receipt) -> bool:
         if held.tag == newer.tag:
@@ -639,6 +654,15 @@ class Context:
     def _expired(self, receipt: Receipt) -> bool:
         return self._runtime.clock() >= receipt.expires_at
 
+    async def parallel(self, *calls: Any) -> list[Any]:
+        return await run_parallel(calls)
+
+    @leased
+    async def delegate(
+        self, agent: Callable[..., Awaitable[Any]], /, *args: Any, **kwargs: Any
+    ) -> Any:
+        return await delegate_run(self, agent, args, kwargs)
+
     async def model(self, name: str, value: Any) -> Any:
         return await self.invoke(OperationKind.MODEL_CALL, name, MODEL_ACTION, value)
 
@@ -646,6 +670,7 @@ class Context:
     async def release(self, value: Any, evidence: Sequence[Any] = ()) -> ReleaseResult:
         subject = snapshot_of(value)
         evidence_snapshots = tuple(snapshot_of(item) for item in evidence)
+        self._invocation.last_subject = subject.digest
         try:
             judgement = await self._judge_release(subject, evidence_snapshots)
             judged = judgement.result
@@ -708,7 +733,7 @@ class Context:
     def _gate_release(self, subject: Snapshot, policy: ReleasePolicy) -> ReleaseResult:
         if not self._runtime.receipts_in_use:
             return self._runtime.gate.release(subject, (), policy)
-        members = [r for r in self._receipts if r.subject_digest == subject.digest]
+        members = [r for r in self._held_receipts() if r.subject_digest == subject.digest]
         try:
             sealed = self._runtime.seal_receipts(self._run_id, subject.digest, members)
         except ReceiptSetRefused as refusal:
@@ -720,7 +745,7 @@ class Context:
         self, subject: Snapshot, policy: ReleasePolicy, evidence: Sequence[Snapshot] = ()
     ) -> None:
         covered = {
-            r.verifier_identity for r in self._receipts if r.subject_digest == subject.digest
+            r.verifier_identity for r in self._held_receipts() if r.subject_digest == subject.digest
         }
         for dimension_id in sorted(policy.referenced_dimensions):
             for verifier in self._runtime.verifiers_for(dimension_id):

@@ -415,8 +415,11 @@ class Runtime:
         open_runs: OpenRuns,
         agent_scope: AgentPolicyScope | None = None,
         policy_scope: PolicyScopeMode = "union",
+        allow_agent_cycles: bool = False,
     ) -> None:
         self._agent_scope = agent_scope
+        self.allow_agent_cycles = allow_agent_cycles
+        self.max_agent_depth = limits.max_agent_depth
         self.policy_scope = policy_scope
         self._max_open_runs = limits.max_open_runs
         self._max_suspended_runs = limits.max_suspended_runs
@@ -478,6 +481,7 @@ class Runtime:
         limits: RuntimeLimits = DEFAULT_LIMITS,
         run_sequence: RunSequence | None = None,
         policy_scope: PolicyScopeMode = "union",
+        allow_agent_cycles: bool = False,
     ) -> "Runtime":
         require_policy_scope_mode(policy_scope)
         config = security if security is not None else SecurityConfig()
@@ -561,6 +565,7 @@ class Runtime:
             open_runs=open_runs,
             agent_scope=agent_scope,
             policy_scope=policy_scope,
+            allow_agent_cycles=allow_agent_cycles,
             clock=clock,
             registry=registry,
             components=RuntimeComponents(
@@ -592,6 +597,7 @@ class Runtime:
         revisable: Iterable[str] = (),
         enforce: bool = True,
         policy_scope: PolicyScopeMode = "union",
+        allow_agent_cycles: bool = False,
     ) -> "Runtime":
         required = frozenset(require)
         revisable_dimensions = frozenset(revisable)
@@ -617,6 +623,7 @@ class Runtime:
             agents=agents,
             registered=registered,
             policy_scope=policy_scope,
+            allow_agent_cycles=allow_agent_cycles,
         )
 
     @property
@@ -788,12 +795,14 @@ class Runtime:
         principal: PrincipalContext,
         closing_seconds: float,
         entry: str | None = None,
+        attributes: Mapping[str, str] | None = None,
     ) -> AsyncIterator["Context"]:
         identity = self._claim_run(external_id)
         try:
             context = self._context(external_id, principal, identity)
             context._entry = entry
-            await context._open_run(None if entry is None else {ENTRY_ATTRIBUTE: entry})
+            opened = {**({} if entry is None else {ENTRY_ATTRIBUTE: entry}), **(attributes or {})}
+            await context._open_run(opened or None)
             failure: str | None = None
             try:
                 yield context

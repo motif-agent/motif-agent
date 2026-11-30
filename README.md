@@ -57,7 +57,7 @@
 |---|---|
 | [motif-agent](https://github.com/motif-agent/motif-agent) | 이 README 전체, 가이드 사이트의 `배우기`·`런타임`·`레퍼런스` |
 | [examples](https://github.com/motif-agent/examples) | [4. 예제](#4-예제), 가이드 사이트의 `예제 모음`과 `Docker Compose로 보안 구성 실행하기` |
-| [motif-viewer](https://github.com/motif-agent/motif-viewer) | [구조 뷰어: motif-viewer](#구조-뷰어-motif-viewer), 가이드 사이트의 `뷰어로 구조와 실행 살펴보기` |
+| [motif-viewer](https://github.com/motif-agent/motif-viewer) | [구조 뷰어: motif-viewer](#구조-뷰어-motif-viewer), 가이드 사이트의 `뷰어로 구조 보고 실행해 보기` |
 | [motif-evaluation](https://github.com/motif-agent/motif-evaluation) | 가이드 사이트의 `실행 평가와 회귀 확인하기`(`motif-evaluation` CLI 기준) |
 
 <br>
@@ -1512,12 +1512,17 @@ def app() -> AgentApp:
 
 ```
 motif-agent manifest --app app_module:app [-o manifest.json]
-motif-viewer page -o site [--manifest manifest.json] [--audit audit.jsonl]
+motif-agent dev --app app_module:app [--host 127.0.0.1] [--port 8000] [--allow-host HOST ...] [--replay DIR] [--timeout 300]
+motif-viewer page -o site [--manifest manifest.json]
 motif-agent trace --audit audit.jsonl --run RUN_ID [--format json|mermaid]
 motif-agent run --app app_module:app --agent rag --input '{"question": "..."}' [--run-id ID] [--replay DIR]
+motif-agent run --app app_module:app --json [--run-id ID] [--replay DIR] < request.json
 ```
 
-- 뷰어 페이지는 `motif-agent`가 아니라 motif-viewer 패키지의 `motif-viewer page` 명령으로 만든다(`motif-agent`의 하위 명령은 `manifest`·`trace`·`run`뿐이다). 이 명령은 `index.html`과 넘긴 파일을 같은 디렉터리에 두고 `index.html?manifest=...&audit=...` 주소와 `python -m http.server --bind 127.0.0.1 --directory <디렉터리> 8000` 안내(디렉터리는 셸 인용)를 출력한다. 출력 디렉터리의 `index.html`이나 복사 대상이 심볼릭 링크면 쓰지 않고 사용법 오류로 끝낸다. 뷰어는 같은 출처의 상대 경로만 불러온다.
+- `dev`는 motif-viewer의 `motif.viewer.server`로 뷰어 페이지를 loopback 주소에 띄운다. `.py` 파일이 바뀌면 `/manifest.json`을 `motif-agent manifest`로 다시 만들고, 페이지의 실행 패널이 보낸 `POST /run`은 새 프로세스의 `motif-agent run --json`에 하나씩 넘긴다(`--timeout`초 제한, 동시 실행 1건). 실행 경로는 `Host`, `Origin`, 시작할 때 만든 토큰을 검사하며, posture가 DEVELOPMENT가 아닌 런타임이면 시작하지 않는다. `--replay DIR`은 모든 실행에 그대로 넘긴다. 실행 결과의 상세 기록은 뷰어가 그리지 않고 `trace`나 OpenTelemetry 백엔드에서 본다.
+- `run --json`은 표준 입력의 `{"agent": 이름, "input": {...}}`를 받아 표준 출력에 JSON 객체 하나(`run_id`, `status`, `outcome`, `reason`, `output`, `diagnostics`, `trace_id`, `message`)를 쓴다. motif-viewer `schema`의 실행 경로 계약이다. 송출된 JSON 값은 `output`에 풀어 넣고, `trace_id`는 `audit_path`의 감사 로그에 있으면 채운다. 오류도 같은 모양으로 답하며 에이전트가 출력한 내용은 표준 오류로 보낸다.
+- 매니페스트의 `agents[]`에는 `inputs`가 있다. 컨텍스트 인자를 뺀, 실행이 이름으로 넘길 수 있는 파라미터 목록(`name`, `annotation`, `default`)이다.
+- 정적 뷰어 페이지는 motif-viewer 패키지의 `motif-viewer page` 명령으로 만든다. 이 명령은 `index.html`과 매니페스트를 같은 디렉터리에 두고 `index.html?manifest=...` 주소와 `python -m http.server --bind 127.0.0.1 --directory <디렉터리> 8000` 안내(디렉터리는 셸 인용)를 출력한다. 출력 디렉터리의 `index.html`이나 복사 대상이 심볼릭 링크면 쓰지 않고 사용법 오류로 끝낸다. 뷰어는 같은 출처의 상대 경로만 불러온다.
 - `trace`는 한 실행의 감사 이벤트를 `operation_id`·`parent_operation_id`로 묶어 트리로 재구성한다. 기록되지 않은 부모는 `unknown_parents`(Mermaid에서는 `unknown parent` 점선)로, 서로를 부모로 가리키는 연산은 `cyclic`으로, `operation_id`가 없는 이벤트는 따로 보여 준다. Mermaid에서는 실행 자체(`run_id`)가 루트 노드이고 `operation_id`가 없는 `run.*`·`release.decided` 이벤트를 그 노드에 표시하며, `parent_operation_id`가 없는 최상위 연산만 루트에 잇는다. 그 밖의 `operation_id` 없는 이벤트는 별도 노드로 둔다. 기록에 없는 간선은 이 루트 연결 외에는 만들지 않는다. Mermaid 라벨의 제어 문자는 `?`로 바꾼다. 손상된 줄이 있으면 표준 오류로 경고한다.
 - `run`(Try it out)은 런타임 posture가 DEVELOPMENT일 때만 실행하고 SECURE이면 거부한다. `runtime.run(run_id)`로 에이전트를 한 번 실행해 `ReleaseResult`의 결정·이유·내용·진단 코드 또는 JSON 값을 출력하고 `run_id`를 알려 준다. `audit_path`가 있으면 볼 `motif-agent trace` 명령을 함께 출력한다. 감사 기록을 남기는지는 런타임 구성에 달려 있으며 이 명령은 기록을 켜지 않는다.
 - `run --replay DIR`은 같은 실행을 실제 모델·도구 없이 녹화본으로 다시 돌린다. `DIR`은 `FileRecordVault` 디렉터리이고, 녹화는 앱이 자기 어댑터를 `Recorder(FileRecordVault(DIR, ...), ...).wrap(adapter)`로 감싸 `Runtime.local(adapters=...)`에 넘겨서 남긴다(CLI는 녹화하지 않는다). 재생은 런타임 커널에 등록된 모든 경로의 어댑터를 `reader` `replay`로 읽는 `Replayer` 하나로 바꾸므로 녹화본 금고가 `replay` 독자를 허용하는지와 상관없이 CLI가 `replay` 독자로 연다. `Replayer`는 `call_id`가 아니라 요청 바이트의 다이제스트와 그 다이제스트의 등장 순서로 응답을 찾는다. 어댑터가 받는 요청 바이트는 호출 값의 정규 JSON이고 `run_id`·`operation_id`(uuid4)·`effect_id`는 들어가지 않으므로, 같은 입력과 같은 프롬프트로 다시 돌리면 다른 `run_id`로도 맞는다. 입력이나 프롬프트가 바뀌어 녹화본에 없는 호출은 실제 어댑터로 가지 않고 `ReplayMiss`가 된다. 모델 호출(`ctx.invoke`)은 바로 실패하고, 도구 호출(`ctx.call`)은 효과가 `unknown`으로 끝나 에이전트가 계속 진행할 수 있으므로 실행이 끝난 뒤 누락이 하나라도 있으면 결과를 출력하지 않고 실패(1)로 끝낸다. 성공하면 결과 뒤에 `replay: recording DIR, hits N, misses 0`을 출력하고, 감사 이벤트는 평소처럼 남아 `motif-agent trace`로 본다. 녹화된 실패는 `RecordedFailure`로 다시 일어난다. 디렉터리가 없으면 사용법 오류(2)다. 커널 어댑터를 통째로 바꾸므로 `Runtime.local`이 경로마다 씌우는 승인 확인·출처 라벨 관측·장애 주입(`faults`)·트레이스 연결도 함께 빠진다. 그래서 승인 장부나 정보 라벨을 쓰는 런타임에서는 재생을 거부하고, SECURE posture는 `run`과 같이 거부한다. 녹화본의 만료는 실제 시계로 따지므로 만료된 녹화본은 누락이 된다. 같은 요청 바이트가 여러 경로로 가면 경로를 가리지 않고 녹화 순서대로 맞춘다.
@@ -1566,7 +1571,7 @@ async with runtime.run("parse-1") as ctx:
 
 ## 구조 뷰어: motif-viewer
 
-[motif-viewer](https://github.com/motif-agent/motif-viewer)는 motif-agent에 의존하지 않는 별도 배포본(`pip install motif-viewer`, import 이름 `motif.viewer`)이다. motif-agent는 `motif-viewer>=0.1,<0.2`로 의존하고 이 패키지의 뷰어 페이지, 호출 분석 공통 부분(`motif.viewer.analysis`), 매니페스트 스키마 계약(`motif.viewer.schema`), `module:attr` 해석(`motif.viewer.loader.load_reference`)을 가져다 쓴다. 표시용 데코레이터·CLI·매니페스트 계약·공개 API 전체는 [motif-viewer README](https://github.com/motif-agent/motif-viewer#readme)에 있다.
+[motif-viewer](https://github.com/motif-agent/motif-viewer)는 motif-agent에 의존하지 않는 별도 배포본(`pip install motif-viewer`, import 이름 `motif.viewer`)이다. motif-agent는 `motif-viewer>=0.2,<0.3`로 의존하고 이 패키지의 뷰어 페이지와 로컬 서버(`motif.viewer.server`), 호출 분석 공통 부분(`motif.viewer.analysis`), 매니페스트 스키마 계약(`motif.viewer.schema`), `module:attr` 해석(`motif.viewer.loader.load_reference`)을 가져다 쓴다. 표시용 데코레이터·CLI·매니페스트 계약·공개 API 전체는 [motif-viewer README](https://github.com/motif-agent/motif-viewer#readme)에 있다.
 
 ## 가이드 사이트
 

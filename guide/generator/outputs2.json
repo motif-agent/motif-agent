@@ -530,12 +530,8 @@
   "code": 0,
   "text": "flowchart TD\n  run_root[\"run: req-f3a9a29afdc64d5fbcdea2632edbd30b<br/>run.started, release.decided:release, run.completed:release\"]\n  op0[\"e6573ff97bda4b11aa166bd3534cfddc<br/>motif.agent.blocks.mask_pii.block.mask_pii<br/>block.started, block.completed\"]\n  op1[\"7774c72aee9c438eba7c76ed2310595d<br/>support_agent.draft_answer<br/>block.started, block.completed\"]\n  op2[\"950ac258d3b04592b517c35afaa92514<br/>support_agent.search_handbook<br/>effect.transitioned:intent_recorded, effect.transitioned:authorized, effect.transitioned:dispatched, operation.authorized, effect.transitioned:confirmed, operation.completed\"]\n  op3[\"fda31e513760404391acabda9a9190ba<br/>support_agent.draft_answer<br/>operation.authorized, operation.completed\"]\n  op4[\"dcf352e65ca54b03a2da2434eb08cca1<br/>support_agent.support_agent<br/>verification.completed:pass\"]\n  run_root --> op0\n  run_root --> op1\n  run_root --> op4\n  op1 --> op2\n  op1 --> op3\n  classDef unknown stroke-dasharray: 4 4"
  },
- "f8_manifest": {
-  "code": 0,
-  "text": "wrote the manifest to manifest.json"
- },
  "f8_viewer": {
   "code": 0,
-  "text": "뷰어를 site에 썼습니다.\n열 주소: index.html?manifest=manifest.json&audit=audit.jsonl\n로컬 서버: python -m http.server --bind 127.0.0.1 --directory site 8000\n브라우저: http://localhost:8000/index.html?manifest=manifest.json&audit=audit.jsonl"
+  "text": "agent viewer: http://127.0.0.1:8000/index.html?manifest=manifest.json&watch=1&run=run&token=<token>\nruns use the development runtime; press Ctrl+C to stop"
  }
 }

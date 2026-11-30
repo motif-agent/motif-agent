@@ -66,7 +66,7 @@ from motif.agent.sdk.failures import CANCELLED as CANCELLED
 from motif.agent.sdk.failures import failure_reason as failure_reason
 from motif.agent.sdk.nodes import route_text
 from motif.agent.sdk.observation import ResultKind, ResultObservation
-from motif.agent.sdk.parallel import run_parallel
+from motif.agent.sdk.parallel import run_bounded, run_parallel
 from motif.agent.sdk.scopes import InvocationScope
 from motif.agent.sdk.security import (
     ReleaseBasis,
@@ -615,15 +615,37 @@ class Context:
                 )
         subject = snapshot_of(value)
         evidence_snapshots = [snapshot_of(item) for item in evidence]
-        receipts = tuple(
-            [
-                await self._issue_receipt(verifier, subject, evidence_snapshots)
-                for verifier in verifiers
-            ]
-        )
-        for receipt in receipts:
+        return await self._issue_receipts(verifiers, subject, evidence_snapshots)
+
+    @leased
+    async def _verify_dimensions(
+        self, dimension_ids: Sequence[str], value: Any, evidence: Sequence[Any] = ()
+    ) -> None:
+        verifiers = [v for d in dimension_ids for v in self._runtime.verifiers_for(d)]
+        if not verifiers:
+            return
+        subject = snapshot_of(value)
+        evidence_snapshots = [snapshot_of(item) for item in evidence]
+        await self._issue_receipts(verifiers, subject, evidence_snapshots)
+
+    async def _issue_receipts(
+        self, verifiers: Sequence[Verifier], subject: Snapshot, evidence: Sequence[Snapshot]
+    ) -> tuple[Receipt, ...]:
+        limit = self._runtime.max_parallel_verifications
+        if len(verifiers) == 1 or limit == 1:
+            issued = []
+            for verifier in verifiers:
+                receipt = await self._issue_receipt(verifier, subject, evidence)
+                self._remember_receipt(receipt)
+                issued.append(receipt)
+            return tuple(issued)
+
+        async def issue(verifier: Verifier) -> Receipt:
+            receipt = await self._issue_receipt(verifier, subject, evidence)
             self._remember_receipt(receipt)
-        return receipts
+            return receipt
+
+        return tuple(await run_bounded([functools.partial(issue, v) for v in verifiers], limit))
 
     def _remember_receipt(self, receipt: Receipt) -> None:
         kept: list[Receipt] = []
@@ -778,11 +800,14 @@ class Context:
             for r in self._adopted_receipts(subject.digest)
             if r.context_digest == context
         )
-        for dimension_id in sorted(policy.referenced_dimensions):
-            for verifier in self._runtime.verifiers_for(dimension_id):
-                identity = _identity_of(verifier)
-                if identity not in covered:
-                    self._remember_receipt(await self._issue_receipt(verifier, subject, evidence))
+        missing = [
+            verifier
+            for dimension_id in sorted(policy.referenced_dimensions)
+            for verifier in self._runtime.verifiers_for(dimension_id)
+            if _identity_of(verifier) not in covered
+        ]
+        if missing:
+            await self._issue_receipts(missing, subject, evidence)
 
     async def _issue_receipt(
         self, verifier: Verifier, subject: Snapshot, evidence: Sequence[Snapshot]

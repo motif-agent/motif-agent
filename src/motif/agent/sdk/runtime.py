@@ -433,6 +433,7 @@ class Runtime:
         self._agent_scope = agent_scope
         self.allow_agent_cycles = allow_agent_cycles
         self.max_agent_depth = limits.max_agent_depth
+        self.max_parallel_verifications = limits.max_parallel_verifications
         self.policy_scope = policy_scope
         self._max_open_runs = limits.max_open_runs
         self._max_suspended_runs = limits.max_suspended_runs

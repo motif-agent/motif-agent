@@ -88,9 +88,7 @@ class OutputGate:
         async with runtime._run_scope(
             external_id, DEFAULT_PRINCIPAL, DEFAULT_CLOSING_SECONDS, entry=GATE_ENTRY
         ) as ctx:
-            for dimension in dimensions:
-                if runtime.verifiers_for(dimension):
-                    await ctx.verify(dimension, subject, documents)
+            await ctx._verify_dimensions(dimensions, subject, documents)
             result = await ctx.release(subject)
         released = result.decision is ReleaseDecision.RELEASE
         return GateResult(

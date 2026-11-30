@@ -255,7 +255,11 @@ class _Evaluation:
         self._candidate = candidate
         self._receipts = receipts
         self._policy = policy
-        self._states: dict[Receipt, ReceiptState] = {}
+        self._states: dict[int, ReceiptState] = {}
+        self._standings: dict[int, ReceiptState] = {}
+        self._by_dimension: dict[str, list[Receipt]] = {}
+        for receipt in receipts:
+            self._by_dimension.setdefault(receipt.dimension_id, []).append(receipt)
 
     def unmet(self) -> list[_Unmet]:
         roots: list[RequirementNode] = [
@@ -299,15 +303,22 @@ class _Evaluation:
             return
 
     def _state_of(self, receipt: Receipt) -> ReceiptState:
-        if receipt not in self._states:
-            self._states[receipt] = self._authority.state_of(receipt)
-        return self._states[receipt]
+        key = id(receipt)
+        if key not in self._states:
+            self._states[key] = self._authority.state_of(receipt)
+        return self._states[key]
+
+    def _standing_of(self, receipt: Receipt) -> ReceiptState:
+        key = id(receipt)
+        if key not in self._standings:
+            self._standings[key] = self._authority.standing_of(receipt)
+        return self._standings[key]
 
     def _about_candidate_in(self, dimension: str) -> list[Receipt]:
         return [
             r
-            for r in self._receipts
-            if r.dimension_id == dimension and r.subject_digest == self._candidate.digest
+            for r in self._by_dimension.get(dimension, ())
+            if r.subject_digest == self._candidate.digest
         ]
 
     def _valid_in(self, dimension: str) -> list[Receipt]:
@@ -321,7 +332,7 @@ class _Evaluation:
         return [
             r
             for r in self._about_candidate_in(dimension)
-            if r.verdict is verdict and self._authority.standing_of(r) is ReceiptState.VALID
+            if r.verdict is verdict and self._standing_of(r) is ReceiptState.VALID
         ]
 
     def _failure_of(self, dimension: str) -> _Unmet | None:
@@ -358,7 +369,7 @@ class _Evaluation:
 
     def _requirement_unmet(self, requirement: Requirement) -> _Unmet | None:
         dimension = requirement.dimension
-        in_dimension = [r for r in self._receipts if r.dimension_id == dimension]
+        in_dimension = self._by_dimension.get(dimension, [])
         matching = self._about_candidate_in(dimension)
         needs_human = (
             requirement.requires_human and dimension in self._policy.human_review_dimensions

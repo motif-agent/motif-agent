@@ -26,6 +26,13 @@ Completion = Callable[[ModelRequest], Awaitable[Mapping[str, Any]]]
 Embed = Callable[[tuple[str, ...]], Awaitable[Sequence[Sequence[float]]]]
 Chat = Callable[[str], Awaitable[str]]
 MAXIMUM_JSON_STARTS = 32
+TASKS_NOT_FOR_CHAT = {
+    EMBED_TASK: "cannot answer embedding requests; pass an embedding_model as the embedder",
+    "parse_document": (
+        "cannot read document bytes as text; pass a ParserProvider such as pymupdf_provider() "
+        "or a ModelProvider for a model that reads documents"
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -101,11 +108,9 @@ def reply_object(reply: str) -> dict[str, Any]:
 
 def chat_model(name: str, chat: Chat) -> ModelProvider:
     async def complete(request: ModelRequest) -> Mapping[str, Any]:
-        if request.parameters.get("task") == EMBED_TASK:
-            raise ValueError(
-                "blocks/repository/model.py: chat_model: cannot answer embedding requests; "
-                "pass an embedding_model as the embedder"
-            )
+        task = request.parameters.get("task")
+        if task in TASKS_NOT_FOR_CHAT:
+            raise ValueError(f"blocks/repository/model.py: chat_model: {TASKS_NOT_FOR_CHAT[task]}")
         reply = await chat(chat_prompt(request))
         if not isinstance(reply, str):
             raise ModelResponseInvalid("blocks/repository/model.py: chat: must return a string")

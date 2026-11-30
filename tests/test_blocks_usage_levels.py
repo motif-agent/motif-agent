@@ -294,6 +294,9 @@ async def test_chat_model_refuses_embedding_requests_and_non_text_replies() -> N
 
     with pytest.raises(ValueError, match="cannot answer embedding requests"):
         await chat_model("llm", replying("{}")[0]).probe(ModelRequest("", ["t"], {"task": "embed"}))
+    pdf = ModelRequest("", {"data_base64": "JVBERg=="}, {"task": "parse_document"})
+    with pytest.raises(ValueError, match="cannot read document bytes as text"):
+        await chat_model("llm", replying("{}")[0]).probe(pdf)
     with pytest.raises(ModelResponseInvalid, match="chat: must return a string"):
         await chat_model("llm", number).probe(ModelRequest("i", "x"))
 

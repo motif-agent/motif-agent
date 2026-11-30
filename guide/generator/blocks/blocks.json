@@ -1,5 +1,36 @@
 [
   {
+    "name": "answer",
+    "role": "answer",
+    "description": "주어진 문서의 원문 인용으로 모든 주장을 뒷받침하는 답변(인용은 결정적으로 확인)",
+    "signature": "answer(ctx: motif.agent.sdk.runtime.Context, model: motif.agent.blocks.repository.model.ModelProvider, question: str, documents: collections.abc.Sequence[motif.agent.blocks.repository.search.Document], *, prompt: str = \"Answer the question using only the given documents. Return a JSON object with 'text', the answer or null when the documents do not contain it, and 'claims', a list of objects with 'text' and 'citations'. Each citation names a document 'evidence_id' and a 'quote' copied word for word from that document.\", parameters: collections.abc.Mapping[str, typing.Any] | None = None, attempts: int = 1) -> motif.agent.blocks.answer.service.Answer",
+    "external_call": "모델",
+    "response_contract": {
+      "text": "문자열|null",
+      "claims": [
+        {
+          "text": "문자열",
+          "citations": [
+            {
+              "evidence_id": "문서 id",
+              "quote": "문서 원문 그대로"
+            }
+          ]
+        }
+      ]
+    },
+    "verifiers": [
+      {
+        "name": "CitationVerifier",
+        "signature": "CitationVerifier(dimension_id: str, documents: collections.abc.Mapping[str, str] | None = None, *, field: str = 'claims', verifier_id: str = 'citation') -> None"
+      }
+    ],
+    "failure": "AnswerInvalid: text 필드 없음·주장 없는 답변·인용 없는 주장·없는 문서 id·단어 문자 6자 미만 인용·문서에 없는 인용. 문서가 없으면 모델을 부르지 않고 보류(text=None)",
+    "example": "import asyncio\n\nfrom motif.agent.blocks import json_value\nfrom motif.agent.blocks.answer import answer\nfrom motif.agent.blocks.generate import CitationVerifier\nfrom motif.agent.blocks.repository.model import ModelProvider\nfrom motif.agent.blocks.repository.search import Document\nfrom motif.agent.sdk import Runtime, agent\nfrom motif.agent.sdk.testing import Scripted\n\nDOCUMENTS = [\n    Document(\"faq-1\", \"환불은 결제 후 7일 이내에 가능합니다.\", 0.93),\n    Document(\"faq-2\", \"교환은 고객센터로 문의하세요.\", 0.81),\n]\nMADE_UP = {\n    \"text\": \"30일 이내 환불됩니다.\",\n    \"claims\": [{\"text\": \"30일\", \"citations\": [{\"evidence_id\": \"faq-1\", \"quote\": \"결제 후 30일 이내\"}]}],\n}\nCITED = {\n    \"text\": \"결제 후 7일 이내라면 환불할 수 있습니다.\",\n    \"claims\": [\n        {\"text\": \"7일 이내 환불\", \"citations\": [{\"evidence_id\": \"faq-1\", \"quote\": \"결제 후 7일 이내에 가능\"}]}\n    ],\n}\nllm = ModelProvider(\"answer-llm\", Scripted(MADE_UP, CITED))\n\n\n@agent(requires=[\"answer.cited\"])\nasync def support(ctx, question):\n    found = await answer(ctx, llm, question, DOCUMENTS, attempts=2)\n    print(\"answer:\", found.text, \"| cited:\", found.cited_ids)\n    released = json_value(found)\n    await ctx.verify(\"answer.cited\", released, [json_value(DOCUMENTS)])\n    return await ctx.release(released)\n\n\nasync def main() -> None:\n    runtime = Runtime.development(\n        providers=[llm], agents=[support], verifiers=[CitationVerifier(\"answer.cited\")]\n    )\n    async with runtime.run(\"run-1\") as ctx:\n        result = await support(ctx, \"환불 되나요?\")\n        print(\"model calls:\", len(llm.complete.requests))\n        print(\"release:\", result.decision.value)\n        nothing = await answer(ctx, llm, \"환불 되나요?\", [])\n        print(\"no documents:\", nothing.abstained, \"| model calls:\", len(llm.complete.requests))\n\n\nasyncio.run(main())\n",
+    "output": "answer: 결제 후 7일 이내라면 환불할 수 있습니다. | cited: ('faq-1',)\nmodel calls: 2\nrelease: release\nno documents: True | model calls: 2\n",
+    "exit_code": 0
+  },
+  {
     "name": "calculate",
     "role": "calculate",
     "description": "산술식 계산(`Decimal`)",
@@ -15,6 +46,19 @@
     "failure": "CalculationInvalid: 허용 밖 문법·0으로 나누기·미정의 변수·float 변수·500자 초과·64단계 초과 중첩",
     "example": "import asyncio\n\nfrom motif.agent.blocks.calculate import CalculationVerifier, calculate\nfrom motif.agent.sdk import Runtime, agent\n\nEXPRESSION = \"round(price * quantity * (1 - fee_rate), 0)\"\nVARIABLES = {\"price\": 12900, \"quantity\": 3, \"fee_rate\": \"0.1\"}\n\n\n@agent(requires=[\"billing.amount\"])\nasync def refund(ctx):\n    amount = await calculate(ctx, EXPRESSION, VARIABLES)\n    calculation = {\"expression\": EXPRESSION, \"variables\": VARIABLES, \"result\": str(amount)}\n    return amount, await ctx.release({\"calculation\": calculation})\n\n\nasync def main() -> None:\n    runtime = Runtime.development(\n        agents=[refund], verifiers=[CalculationVerifier(\"billing.amount\")]\n    )\n    async with runtime.run(\"run-1\") as ctx:\n        amount, released = await refund(ctx)\n        forged = {\"calculation\": {\"expression\": EXPRESSION, \"variables\": VARIABLES, \"result\": \"1\"}}\n        print(\"amount:\", amount)\n        print(\"release:\", released.decision.value)\n        print(\"verify forged:\", (await ctx.verify(\"billing.amount\", forged)).value)\n\n\nasyncio.run(main())\n",
     "output": "amount: 34830\nrelease: release\nverify forged: fail\n",
+    "exit_code": 0
+  },
+  {
+    "name": "chunk",
+    "role": "chunk",
+    "description": "문서를 출처(페이지·오프셋·부모 id)를 보존한 겹침 조각으로 나누기",
+    "signature": "chunk(ctx: motif.agent.sdk.runtime.Context, document: str | motif.agent.blocks.repository.search.Document | motif.agent.blocks.parse_document.service.ParsedDocument, *, size: int = 1000, overlap: int = 100, document_id: str | None = None) -> tuple[motif.agent.blocks.repository.search.Document, ...]",
+    "external_call": "없음",
+    "response_contract": null,
+    "verifiers": [],
+    "failure": "전용 예외 없음: size<1, overlap이 0~size/2 밖, document_id 없는 일반 텍스트면 ValueError",
+    "example": "import asyncio\n\nfrom motif.agent.blocks.chunk import chunk\nfrom motif.agent.blocks.parse_document import ParsedDocument, ParsedPage\nfrom motif.agent.sdk import Runtime\n\nPOLICY = ParsedDocument(\n    \"sha256-of-the-pdf\",\n    (\n        ParsedPage(1, \"환불 규정\\n\\n결제 후 7일 이내에는 전액 환불됩니다. 7일이 지나면 수수료 10%를 뺍니다.\"),\n        ParsedPage(2, \"교환 규정\\n\\n교환은 고객센터로 문의하세요.\"),\n    ),\n)\n\n\nasync def main() -> None:\n    runtime = Runtime.development()\n    async with runtime.run(\"run-1\") as ctx:\n        pieces = await chunk(ctx, POLICY, size=40, overlap=10, document_id=\"refund-policy\")\n        for piece in pieces:\n            meta = piece.metadata\n            print(piece.id, f\"page={meta['page']}\", f\"[{meta['start']}:{meta['end']}]\", repr(piece.text))\n        page = POLICY.pages[0].text\n        first = pieces[0].metadata\n        print(\"same as source:\", page[first[\"start\"] : first[\"end\"]] == pieces[0].text)\n\n\nasyncio.run(main())\n",
+    "output": "refund-policy#1 page=1 [0:29] '환불 규정\\n\\n결제 후 7일 이내에는 전액 환불됩니다.'\nrefund-policy#2 page=1 [20:51] '전액 환불됩니다. 7일이 지나면 수수료 10%를 뺍니다.'\nrefund-policy#3 page=2 [0:23] '교환 규정\\n\\n교환은 고객센터로 문의하세요.'\nsame as source: True\n",
     "exit_code": 0
   },
   {
@@ -34,7 +78,7 @@
     "name": "classify",
     "role": "classify",
     "description": "후보 라벨 중 고르기(의도, 감정, 범위 밖 탐지)",
-    "signature": "classify(ctx: motif.agent.sdk.runtime.Context, text: str | collections.abc.Mapping[str, typing.Any], labels: collections.abc.Sequence[motif.agent.blocks.classify.service.Label], *, rules: collections.abc.Mapping[str, collections.abc.Sequence[str]] | None = None, embedder: motif.agent.blocks.repository.model.ModelProvider | None = None, label_vectors: collections.abc.Mapping[str, collections.abc.Sequence[collections.abc.Sequence[float]]] | None = None, minimum_similarity: float | None = None, model: motif.agent.blocks.repository.model.ModelProvider | None = None, prompt: str | None = None, multiple: bool = False, attempts: int = 1) -> motif.agent.blocks.classify.service.Classification",
+    "signature": "classify(ctx: motif.agent.sdk.runtime.Context, text: str | collections.abc.Mapping[str, typing.Any], labels: collections.abc.Sequence[motif.agent.blocks.classify.service.Label | str], *, rules: collections.abc.Mapping[str, collections.abc.Sequence[str]] | None = None, embedder: motif.agent.blocks.repository.model.ModelProvider | None = None, label_vectors: collections.abc.Mapping[str, collections.abc.Sequence[collections.abc.Sequence[float]]] | None = None, minimum_similarity: float | None = None, model: motif.agent.blocks.repository.model.ModelProvider | None = None, prompt: str | None = None, multiple: bool = False, attempts: int = 1) -> motif.agent.blocks.classify.service.Classification",
     "external_call": "모델(선택), 임베딩 모델(선택)",
     "response_contract": {
       "single": {
@@ -68,8 +112,8 @@
   {
     "name": "classify_batch",
     "role": "classify_batch",
-    "description": "여러 입력을 규칙 우선으로 분류하고 남은 입력을 모델 호출 한 번에 묻기",
-    "signature": "classify_batch(ctx: motif.agent.sdk.runtime.Context, texts: collections.abc.Sequence[str | collections.abc.Mapping[str, typing.Any]], labels: collections.abc.Sequence[motif.agent.blocks.classify.service.Label], *, rules: collections.abc.Mapping[str, collections.abc.Sequence[str]] | None = None, model: motif.agent.blocks.repository.model.ModelProvider | None = None, prompt: str | None = None, attempts: int = 1) -> tuple[motif.agent.blocks.classify.service.Classification, ...]",
+    "description": "여러 입력을 규칙 우선으로 분류하고 남은 입력은 중복 없이 batch_size 단위로 모델에 묻기",
+    "signature": "classify_batch(ctx: motif.agent.sdk.runtime.Context, texts: collections.abc.Sequence[str | collections.abc.Mapping[str, typing.Any]], labels: collections.abc.Sequence[motif.agent.blocks.classify.service.Label | str], *, rules: collections.abc.Mapping[str, collections.abc.Sequence[str]] | None = None, model: motif.agent.blocks.repository.model.ModelProvider | None = None, prompt: str | None = None, attempts: int = 1, batch_size: int | None = None) -> tuple[motif.agent.blocks.classify.service.Classification, ...]",
     "external_call": "모델(선택)",
     "response_contract": {
       "results": [
@@ -107,7 +151,7 @@
     "name": "extract",
     "role": "extract",
     "description": "개체·슬롯 추출(위치 포함)",
-    "signature": "extract(ctx: motif.agent.sdk.runtime.Context, text: str, types: collections.abc.Sequence[motif.agent.blocks.extract.service.EntityType], *, patterns: collections.abc.Mapping[str, collections.abc.Sequence[str]] | None = None, model: motif.agent.blocks.repository.model.ModelProvider | None = None, prompt: str | None = None, attempts: int = 1) -> motif.agent.blocks.extract.service.Extraction",
+    "signature": "extract(ctx: motif.agent.sdk.runtime.Context, text: str, types: collections.abc.Sequence[motif.agent.blocks.extract.service.EntityType | str], *, patterns: collections.abc.Mapping[str, collections.abc.Sequence[str]] | None = None, model: motif.agent.blocks.repository.model.ModelProvider | None = None, prompt: str | None = None, attempts: int = 1) -> motif.agent.blocks.extract.service.Extraction",
     "external_call": "모델(선택)",
     "response_contract": {
       "entities": [
@@ -143,11 +187,11 @@
     "verifiers": [
       {
         "name": "CitationVerifier",
-        "signature": "CitationVerifier(dimension_id: str, documents: collections.abc.Mapping[str, str], *, field: str = 'claims', verifier_id: str = 'citation') -> None"
+        "signature": "CitationVerifier(dimension_id: str, documents: collections.abc.Mapping[str, str] | None = None, *, field: str = 'claims', verifier_id: str = 'citation') -> None"
       },
       {
         "name": "GroundingVerifier",
-        "signature": "GroundingVerifier(dimension_id: str, judge: motif.agent.blocks.repository.model.ModelProvider, prompt: str, *, field: str | None = None, verifier_id: str = 'grounding') -> None"
+        "signature": "GroundingVerifier(dimension_id: str, judge: motif.agent.blocks.repository.model.ModelProvider, prompt: str = 'Decide whether every statement in the subject is supported by the evidence. Answer grounded true only when nothing in the subject goes beyond the evidence.', *, field: str | None = None, verifier_id: str = 'grounding') -> None"
       }
     ],
     "failure": "GenerationInvalid: text가 문자열이 아니거나 공백뿐이거나 maximum_length 초과",
@@ -206,13 +250,13 @@
     "name": "mask_pii",
     "role": "mask_pii",
     "description": "형식이 분명한 개인정보 탐지·마스킹",
-    "signature": "mask_pii(ctx: motif.agent.sdk.runtime.Context, text: str, *, patterns: Patterns = mappingproxy({'mobile_phone': ('(?<!\\\\d)(?:\\\\+82[-.\\\\s]?1[016789]|01[016789])[-.\\\\s]?\\\\d{3,4}[-.\\\\s]?\\\\d{4}(?!\\\\d)',), 'resident_number': ('(?<!\\\\d)\\\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\\\d|3[01])[-\\\\s]?[1-8]\\\\d{6}(?!\\\\d)',), 'email': ('[A-Za-z0-9._%+-]+@(?:[\\\\w-]+\\\\.)+[A-Za-z]{2,}',), 'card_number': ('(?<!\\\\d)\\\\d{4}[-\\\\s]?\\\\d{4}[-\\\\s]?\\\\d{4}[-\\\\s]?\\\\d{4}(?!\\\\d)',)}), mask: str = '[{kind}]') -> motif.agent.blocks.mask_pii.service.Masked",
+    "signature": "mask_pii(ctx: motif.agent.sdk.runtime.Context, text: str, *, patterns: Patterns = mappingproxy({'mobile_phone': ('(?<!\\\\d)(?:\\\\+82[-.\\\\s]?1[016789]|01[016789])[-.\\\\s]?\\\\d{3,4}[-.\\\\s]?\\\\d{4}(?!\\\\d)',), 'resident_number': ('(?<!\\\\d)\\\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\\\d|3[01])[-\\\\s]?[1-8]\\\\d{6}(?!\\\\d)',), 'email': ('(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[\\\\w-]+\\\\.)+[A-Za-z]{2,}',), 'landline_phone': ('(?<!\\\\d)(?:\\\\+82[-.\\\\s]?|0)(?:2|[3-6][1-5]|70)[-.\\\\s]?\\\\d{3,4}[-.\\\\s]?\\\\d{4}(?!\\\\d)',), 'card_number': ('(?<!\\\\d)(?:\\\\d{4}[-\\\\s]?\\\\d{4}[-\\\\s]?\\\\d{4}[-\\\\s]?\\\\d{4}|3[47]\\\\d{2}[-\\\\s]?\\\\d{6}[-\\\\s]?\\\\d{5}|3(?:0[0-5]|[68]\\\\d)\\\\d[-\\\\s]?\\\\d{6}[-\\\\s]?\\\\d{4})(?!\\\\d)',)}), mask: str = '[{kind}]') -> motif.agent.blocks.mask_pii.service.Masked",
     "external_call": "없음",
     "response_contract": null,
     "verifiers": [
       {
         "name": "PiiVerifier",
-        "signature": "PiiVerifier(dimension_id: str, *, patterns: Patterns = mappingproxy({'mobile_phone': ('(?<!\\\\d)(?:\\\\+82[-.\\\\s]?1[016789]|01[016789])[-.\\\\s]?\\\\d{3,4}[-.\\\\s]?\\\\d{4}(?!\\\\d)',), 'resident_number': ('(?<!\\\\d)\\\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\\\d|3[01])[-\\\\s]?[1-8]\\\\d{6}(?!\\\\d)',), 'email': ('[A-Za-z0-9._%+-]+@(?:[\\\\w-]+\\\\.)+[A-Za-z]{2,}',), 'card_number': ('(?<!\\\\d)\\\\d{4}[-\\\\s]?\\\\d{4}[-\\\\s]?\\\\d{4}[-\\\\s]?\\\\d{4}(?!\\\\d)',)}), fields: collections.abc.Sequence[str] | None = None, verifier_id: str = 'no-pii') -> None"
+        "signature": "PiiVerifier(dimension_id: str, *, patterns: Patterns = mappingproxy({'mobile_phone': ('(?<!\\\\d)(?:\\\\+82[-.\\\\s]?1[016789]|01[016789])[-.\\\\s]?\\\\d{3,4}[-.\\\\s]?\\\\d{4}(?!\\\\d)',), 'resident_number': ('(?<!\\\\d)\\\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\\\d|3[01])[-\\\\s]?[1-8]\\\\d{6}(?!\\\\d)',), 'email': ('(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[\\\\w-]+\\\\.)+[A-Za-z]{2,}',), 'landline_phone': ('(?<!\\\\d)(?:\\\\+82[-.\\\\s]?|0)(?:2|[3-6][1-5]|70)[-.\\\\s]?\\\\d{3,4}[-.\\\\s]?\\\\d{4}(?!\\\\d)',), 'card_number': ('(?<!\\\\d)(?:\\\\d{4}[-\\\\s]?\\\\d{4}[-\\\\s]?\\\\d{4}[-\\\\s]?\\\\d{4}|3[47]\\\\d{2}[-\\\\s]?\\\\d{6}[-\\\\s]?\\\\d{5}|3(?:0[0-5]|[68]\\\\d)\\\\d[-\\\\s]?\\\\d{6}[-\\\\s]?\\\\d{4})(?!\\\\d)',)}), fields: collections.abc.Sequence[str] | None = None, verifier_id: str = 'no-pii') -> None"
       }
     ],
     "failure": "전용 예외 없음: 문자열이 아닌 입력·잘못된 patterns/mask는 ValueError",
@@ -224,11 +268,11 @@
     "name": "merge_ranked",
     "role": "merge_ranked",
     "description": "여러 순위 목록 병합(RRF)",
-    "signature": "merge_ranked(ctx: motif.agent.sdk.runtime.Context, rankings: collections.abc.Sequence[collections.abc.Sequence[motif.agent.blocks.repository.search.Document]], *, limit: int | None = None, k: int = 60) -> tuple[motif.agent.blocks.repository.search.Document, ...]",
+    "signature": "merge_ranked(ctx: motif.agent.sdk.runtime.Context, rankings: collections.abc.Sequence[collections.abc.Sequence[motif.agent.blocks.repository.search.Document]], *, limit: int | None = None, k: int = 60, weights: collections.abc.Sequence[float] | None = None) -> tuple[motif.agent.blocks.repository.search.Document, ...]",
     "external_call": "없음",
     "response_contract": null,
     "verifiers": [],
-    "failure": "전용 예외 없음: k<1·limit<1이면 ValueError",
+    "failure": "전용 예외 없음: k<1·limit<1, 순위 목록 수와 다른 weights나 음수·무한 weight, Document가 아닌 항목이면 ValueError",
     "example": "import asyncio\n\nfrom motif.agent.blocks.merge_ranked import merge_ranked\nfrom motif.agent.blocks.repository.search import Document\nfrom motif.agent.sdk import Runtime\n\nVECTOR = [Document(\"a\", \"환불 규정\"), Document(\"b\", \"배송 안내\"), Document(\"c\", \"교환 절차\")]\nKEYWORD = [Document(\"c\", \"교환 절차\"), Document(\"a\", \"환불 규정\"), Document(\"d\", \"회원 등급\")]\n\n\nasync def main() -> None:\n    runtime = Runtime.development()\n    async with runtime.run(\"run-1\") as ctx:\n        merged = await merge_ranked(ctx, [VECTOR, KEYWORD], limit=3)\n        for document in merged:\n            print(document.id, round(document.score, 5))\n\n\nasyncio.run(main())\n",
     "output": "a 0.03252\nc 0.03227\nb 0.01613\n",
     "exit_code": 0
@@ -264,6 +308,19 @@
     "failure": "전용 예외 없음: 문자열이 아닌 입력이나 단계 반환값이면 ValueError",
     "example": "import asyncio\n\nfrom motif.agent.blocks.normalize import collapse_whitespace, normalize\nfrom motif.agent.sdk import Runtime\n\n\nasync def main() -> None:\n    runtime = Runtime.development()\n    async with runtime.run(\"run-1\") as ctx:\n        cleaned = await normalize(ctx, \"  ＶＩＰ　고객님,\\n\\n 환불\\x07  요청 ㅋㅋ \")\n        print(repr(cleaned))\n        custom = await normalize(ctx, \"A  b\\tC\", steps=[collapse_whitespace, str.lower])\n        print(repr(custom))\n\n\nasyncio.run(main())\n",
     "output": "'VIP 고객님, 환불 요청 ㅋㅋ'\n'a b c'\n",
+    "exit_code": 0
+  },
+  {
+    "name": "pack_context",
+    "role": "pack_context",
+    "description": "순위 문서를 컨텍스트 예산에 맞추기(중복 제거, 빠진 사유 기록)",
+    "signature": "pack_context(ctx: motif.agent.sdk.runtime.Context, documents: collections.abc.Sequence[motif.agent.blocks.repository.search.Document], *, budget: int, measure: Measure = <built-in function len>, per_document: int = 0, limit: int | None = None) -> motif.agent.blocks.pack_context.service.Packed",
+    "external_call": "없음",
+    "response_contract": null,
+    "verifiers": [],
+    "failure": "전용 예외 없음: budget<1·per_document<0·limit<1, Document가 아닌 항목, measure가 음이 아닌 정수를 내지 않으면 ValueError",
+    "example": "import asyncio\n\nfrom motif.agent.blocks.pack_context import pack_context\nfrom motif.agent.blocks.repository.search import Document\nfrom motif.agent.sdk import Runtime\n\nRANKED = [\n    Document(\"faq-1\", \"환불은 결제 후 7일 이내에 가능합니다.\", 0.93),\n    Document(\"faq-1-copy\", \"환불은 결제 후  7일 이내에 가능합니다.\", 0.90),\n    Document(\"faq-2\", \"교환은 고객센터로 문의하세요.\", 0.81),\n    Document(\"faq-3\", \"배송은 2~3일 걸리며 도서 산간 지역은 하루 이틀 더 걸릴 수 있습니다.\", 0.42),\n    Document(\"faq-4\", \"영수증은 마이페이지에서 받습니다.\", 0.40),\n]\n\n\ndef words(text: str) -> int:\n    return len(text.split())\n\n\nasync def main() -> None:\n    runtime = Runtime.development()\n    async with runtime.run(\"run-1\") as ctx:\n        packed = await pack_context(ctx, RANKED, budget=12, measure=words, per_document=1)\n        print(\"kept:\", [document.id for document in packed.documents])\n        print(\"dropped:\", [(item.id, item.reason) for item in packed.dropped])\n        print(\"used:\", packed.used, \"remaining:\", packed.remaining)\n\n\nasyncio.run(main())\n",
+    "output": "kept: ['faq-1', 'faq-2']\ndropped: [('faq-1-copy', 'duplicate'), ('faq-3', 'over_budget'), ('faq-4', 'over_budget')]\nused: 11 remaining: 1\n",
     "exit_code": 0
   },
   {
@@ -316,7 +373,7 @@
       ]
     },
     "verifiers": [],
-    "failure": "SearchResponseInvalid: 검색 응답이 계약 밖일 때",
+    "failure": "SearchResponseInvalid: 검색 응답이 계약 밖이거나 같은 id가 두 번 올 때",
     "example": "import asyncio\n\nfrom motif.agent.blocks.repository.search import SearchProvider, SearchRequest\nfrom motif.agent.blocks.retrieve import retrieve\nfrom motif.agent.sdk import Runtime\n\nFAQ = [\n    {\"id\": \"faq-1\", \"text\": \"환불은 7일 이내 가능합니다.\", \"score\": 0.93},\n    {\"id\": \"faq-2\", \"text\": \"교환은 고객센터로 문의하세요.\", \"score\": 0.81},\n    {\"id\": \"faq-3\", \"text\": \"배송은 2~3일 걸립니다.\", \"score\": 0.42},\n]\n\n\nasync def search(request: SearchRequest) -> dict:\n    return {\"documents\": FAQ[: request.limit]}\n\n\nfaq = SearchProvider(\"faq-search\", search)\n\n\nasync def main() -> None:\n    runtime = Runtime.development(providers=[faq])\n    async with runtime.run(\"run-1\") as ctx:\n        found = await retrieve(ctx, \"환불 되나요\", source=faq, limit=3, minimum_score=0.8)\n        print(\"kept:\", [(d.id, d.score) for d in found])\n\n\nasyncio.run(main())\n",
     "output": "kept: [('faq-1', 0.93), ('faq-2', 0.81)]\n",
     "exit_code": 0
@@ -357,13 +414,13 @@
     "name": "structured_output",
     "role": "structured_output",
     "description": "타입 있는 모델 호출",
-    "signature": "structured_output(ctx: motif.agent.sdk.runtime.Context, model: motif.agent.blocks.repository.model.ModelProvider, input: Any, parse: Parse[T], *, prompt: str | None = None, parameters: collections.abc.Mapping[str, typing.Any] | None = None, attempts: int = 1) -> T",
+    "signature": "structured_output(ctx: motif.agent.sdk.runtime.Context, model: motif.agent.blocks.repository.model.ModelProvider, input: Any, parse: Parse[T] | type[T], *, prompt: str | None = None, parameters: collections.abc.Mapping[str, typing.Any] | None = None, attempts: int = 1, response_schema: collections.abc.Mapping[str, typing.Any] | None = None) -> T",
     "external_call": "모델",
     "response_contract": "앱의 parse가 정함(응답 JSON 객체 전체를 parse에 전달)",
     "verifiers": [
       {
         "name": "SchemaVerifier",
-        "signature": "SchemaVerifier(dimension_id: str, parse: Parse[T], *, field: str | None = None, verifier_id: str = 'schema') -> None"
+        "signature": "SchemaVerifier(dimension_id: str, parse: Parse[T] | type[T], *, field: str | None = None, verifier_id: str = 'schema') -> None"
       }
     ],
     "failure": "StructuredOutputInvalid: parse가 ValueError·TypeError·KeyError를 던지고 attempts를 소진할 때",
@@ -388,7 +445,7 @@
     "name": "text_to_sql",
     "role": "text_to_sql",
     "description": "질문을 읽기 전용 SQL로, 정책 검사",
-    "signature": "text_to_sql(ctx: motif.agent.sdk.runtime.Context, question: str, *, model: motif.agent.blocks.repository.model.ModelProvider, prompt: str, policy: motif.agent.blocks.text_to_sql.service.SqlPolicy, schema: collections.abc.Mapping[str, typing.Any] | None = None, attempts: int = 1) -> str",
+    "signature": "text_to_sql(ctx: motif.agent.sdk.runtime.Context, question: str, *, model: motif.agent.blocks.repository.model.ModelProvider, prompt: str | None = None, policy: motif.agent.blocks.text_to_sql.service.SqlPolicy, schema: collections.abc.Mapping[str, typing.Any] | None = None, attempts: int = 1) -> str",
     "external_call": "모델",
     "response_contract": {
       "sql": "문자열"

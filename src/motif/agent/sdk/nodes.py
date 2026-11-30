@@ -38,6 +38,8 @@ class NodeSpec:
     location: SourceLocation | None = None
     calls: frozenset[Route] | None = None
     permission: Permission | None = None
+    calls_agents: frozenset[str] | None = None
+    delegates_to: frozenset[str] | None = None
 
 
 def node_id_of(function: Any) -> str:

@@ -23,6 +23,7 @@ from motif.agent.core.receipt import (
     VerificationCalls,
     VerificationResult,
 )
+from motif.agent.sdk.agent_calls import AgentRef, adopt_receipts, declared_agents, enter_agent
 from motif.agent.sdk.context import Context, failure_reason
 from motif.agent.sdk.errors import EffectIdConflict, SdkError
 from motif.agent.sdk.nodes import (
@@ -117,6 +118,8 @@ def _wrap_agent[**P, R](
     requires: tuple[str, ...],
     description: str | None,
     calls: frozenset[Route] | None = None,
+    calls_agents: frozenset[str] | None = None,
+    delegates_to: frozenset[str] | None = None,
 ) -> ContextFunction[P, R]:
     _refuse_registered_tool(function, "agent")
     _require_async(function, "agent")
@@ -125,8 +128,9 @@ def _wrap_agent[**P, R](
     @functools.wraps(function)
     async def run_agent(ctx: Context, /, *args: P.args, **kwargs: P.kwargs) -> R:
         operation_id = uuid.uuid4().hex
+        entered = enter_agent(ctx, node_id, calls_agents, delegates_to)
         bound = ctx._for_agent(function.__name__, node_id=node_id)._within(calls)
-        bound = bound._enter_invocation().scoped(operation_id)
+        bound = bound._enter_invocation(entered).scoped(operation_id)
         bound._open_run()
         _require_policy(bound, node_id, requires)
         unit = {
@@ -145,6 +149,8 @@ def _wrap_agent[**P, R](
                 **unit,
             )
             raise
+        if bound._isolated:
+            adopt_receipts(ctx, bound)
         bound._audit(AuditEventType.BLOCK_COMPLETED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
         return result
 
@@ -158,6 +164,8 @@ def _wrap_agent[**P, R](
             requires=requires,
             location=location_of(function),
             calls=calls,
+            calls_agents=calls_agents,
+            delegates_to=delegates_to,
         ),
     )
     return run_agent
@@ -173,6 +181,8 @@ def agent[**P, R](
     requires: Iterable[str] = (),
     description: str | None = None,
     calls: Iterable[Route] | None = None,
+    calls_agents: Iterable[AgentRef] | None = None,
+    delegates_to: Iterable[AgentRef] | None = None,
 ) -> Callable[[ContextFunction[P, R]], ContextFunction[P, R]]: ...
 
 
@@ -183,12 +193,25 @@ def agent[**P, R](
     requires: Iterable[str] = (),
     description: str | None = None,
     calls: Iterable[Route] | None = None,
+    calls_agents: Iterable[AgentRef] | None = None,
+    delegates_to: Iterable[AgentRef] | None = None,
 ) -> ContextFunction[P, R] | Callable[[ContextFunction[P, R]], ContextFunction[P, R]]:
     required = tuple(dict.fromkeys(requires))
     scope = _call_scope(calls)
+    callable_agents = declared_agents(calls_agents, "calls_agents")
+    delegable_agents = declared_agents(delegates_to, "delegates_to")
     if function is not None:
-        return _wrap_agent(function, required, description, scope)
-    return functools.partial(_wrap_agent, requires=required, description=description, calls=scope)
+        return _wrap_agent(
+            function, required, description, scope, callable_agents, delegable_agents
+        )
+    return functools.partial(
+        _wrap_agent,
+        requires=required,
+        description=description,
+        calls=scope,
+        calls_agents=callable_agents,
+        delegates_to=delegable_agents,
+    )
 
 
 def _wrap_block[**P, R](

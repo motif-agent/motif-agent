@@ -2,7 +2,8 @@ from collections.abc import Mapping
 from typing import Any
 
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
-from motif.agent.blocks.text_to_sql.service import SqlPolicy, schema_of_policy, sql_by_model
+from motif.agent.blocks.text_to_sql.policy import SqlPolicy, schema_of_policy
+from motif.agent.blocks.text_to_sql.service import sql_by_model
 from motif.agent.sdk import Context, block
 
 

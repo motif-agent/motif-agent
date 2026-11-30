@@ -14,6 +14,8 @@ from motif.agent.blocks.repository.search import Document
 from motif.agent.blocks.values import json_value
 from motif.agent.sdk import Context, block
 
+__all__ = ["DocumentFields", "FieldValue", "extract_document"]
+
 MODULE = "recipes/document_extraction.py"
 DEFAULT_DOCUMENT_ID = "document"
 

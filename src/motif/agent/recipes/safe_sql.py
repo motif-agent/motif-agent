@@ -8,6 +8,8 @@ from motif.agent.blocks.repository.sql import Rows, SqlProvider
 from motif.agent.blocks.text_to_sql import SqlPolicy, text_to_sql
 from motif.agent.sdk import Context, block
 
+__all__ = ["QueryAnswer", "ask_database"]
+
 MODULE = "recipes/safe_sql.py"
 
 

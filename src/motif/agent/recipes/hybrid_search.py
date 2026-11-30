@@ -13,6 +13,8 @@ from motif.agent.blocks.retrieve import retrieve
 from motif.agent.core.kernel import MediationDenied
 from motif.agent.sdk import AuditWriteFailed, Context, SdkError, block
 
+__all__ = ["SearchFailed", "SearchResults", "SourceFailure", "hybrid_search"]
+
 MODULE = "recipes/hybrid_search.py"
 CANDIDATES_PER_RESULT = 4
 NEVER_TOLERATED: tuple[type[BaseException], ...] = (MediationDenied, AuditWriteFailed)

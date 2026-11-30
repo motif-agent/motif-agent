@@ -179,7 +179,8 @@
   ],
   "EntityType": [
    "name:positional_or_keyword",
-   "description:positional_or_keyword="
+   "description:positional_or_keyword=",
+   "patterns:positional_or_keyword="
   ],
   "Extraction": [
    "entities:positional_or_keyword"
@@ -665,6 +666,136 @@
    "client:positional_or_keyword",
    "model:positional_or_keyword",
    "options:keyword_only="
+  ]
+ },
+ "motif.agent.recipes.document_extraction": {
+  "DocumentFields": [
+   "values:positional_or_keyword",
+   "found:positional_or_keyword",
+   "missing:positional_or_keyword",
+   "conflicting:positional_or_keyword",
+   "sources:positional_or_keyword"
+  ],
+  "FieldValue": [
+   "field:positional_or_keyword",
+   "text:positional_or_keyword",
+   "evidence_id:positional_or_keyword",
+   "start:positional_or_keyword",
+   "end:positional_or_keyword",
+   "found_by:positional_or_keyword",
+   "confidence:positional_or_keyword="
+  ],
+  "extract_document": [
+   "ctx:positional_or_keyword",
+   "source:positional_or_keyword",
+   "fields:positional_or_keyword",
+   "model:keyword_only=",
+   "required:keyword_only=",
+   "multiple:keyword_only=",
+   "document_id:keyword_only=",
+   "chunk_size:keyword_only=",
+   "overlap:keyword_only=",
+   "concurrency:keyword_only=",
+   "attempts:keyword_only="
+  ]
+ },
+ "motif.agent.recipes.grounded_rag": {
+  "GroundedAnswer": [
+   "answer:positional_or_keyword",
+   "documents:positional_or_keyword",
+   "dropped:positional_or_keyword=",
+   "failures:positional_or_keyword="
+  ],
+  "answer_from_documents": [
+   "ctx:positional_or_keyword",
+   "question:positional_or_keyword",
+   "documents:positional_or_keyword",
+   "model:keyword_only",
+   "budget:keyword_only=",
+   "measure:keyword_only=",
+   "attempts:keyword_only=",
+   "prompt:keyword_only=",
+   "parameters:keyword_only="
+  ],
+  "answer_from_sources": [
+   "ctx:positional_or_keyword",
+   "question:positional_or_keyword",
+   "sources:positional_or_keyword",
+   "model:keyword_only",
+   "limit:keyword_only=",
+   "reranker:keyword_only=",
+   "weights:keyword_only=",
+   "budget:keyword_only=",
+   "attempts:keyword_only=",
+   "timeout:keyword_only=",
+   "require_all:keyword_only="
+  ]
+ },
+ "motif.agent.recipes.hybrid_search": {
+  "SearchFailed": [
+   "failures:positional_or_keyword"
+  ],
+  "SearchResults": [
+   "documents:positional_or_keyword",
+   "failures:positional_or_keyword="
+  ],
+  "SourceFailure": [
+   "source:positional_or_keyword",
+   "reason:positional_or_keyword"
+  ],
+  "hybrid_search": [
+   "ctx:positional_or_keyword",
+   "query:positional_or_keyword",
+   "sources:positional_or_keyword",
+   "limit:keyword_only=",
+   "candidates:keyword_only=",
+   "weights:keyword_only=",
+   "reranker:keyword_only=",
+   "minimum_score:keyword_only=",
+   "timeout:keyword_only=",
+   "require_all:keyword_only="
+  ]
+ },
+ "motif.agent.recipes.safe_sql": {
+  "QueryAnswer": [
+   "sql:positional_or_keyword",
+   "rows:positional_or_keyword",
+   "truncated:positional_or_keyword"
+  ],
+  "ask_database": [
+   "ctx:positional_or_keyword",
+   "question:positional_or_keyword",
+   "model:keyword_only",
+   "source:keyword_only",
+   "policy:keyword_only",
+   "schema:keyword_only=",
+   "maximum_rows:keyword_only=",
+   "prompt:keyword_only=",
+   "attempts:keyword_only="
+  ]
+ },
+ "motif.agent.recipes.slot_filling": {
+  "Reader": "TypeAliasType",
+  "SlotTurn": [
+   "state:positional_or_keyword",
+   "updated:positional_or_keyword",
+   "unresolved:positional_or_keyword",
+   "clarification:positional_or_keyword"
+  ],
+  "UnresolvedReason": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "fill_slots": [
+   "ctx:positional_or_keyword",
+   "message:positional_or_keyword",
+   "state:positional_or_keyword",
+   "fields:keyword_only",
+   "required:keyword_only",
+   "model:keyword_only=",
+   "readers:keyword_only=",
+   "limit:keyword_only=",
+   "attempts:keyword_only="
   ]
  },
  "motif.agent.sdk": {

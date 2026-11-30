@@ -65,6 +65,23 @@
 - bridge 문맥 밖의 `observe`는 가장 엄격한 살아 있는 `OtelBridge` 정책을 따릅니다.
 - `OutputGate`의 `GateResult.value`는 검사한 값의 복사본입니다.
 
+### 표준 레시피
+
+- 새 패키지 `motif.agent.recipes`: 블록과 `ctx`만 조합한 `@block` 함수입니다. 결과마다 release할 `value`와 권장 검증기용 `evidence`를 줍니다. 안내는 `docs/recipes.md`, `docs/recipes.ko.md`.
+  - `hybrid_search`: 여러 소스 병렬 검색, RRF 융합, 선택적 재순위, 부분 실패·시간 제한(`SearchFailed`, `SourceFailure`)
+  - `grounded_rag`: `answer_from_sources`, `answer_from_documents`(인용 검증용 근거를 함께 돌려줌)
+  - `document_extraction`: `extract_document`(조각별 병렬 추출, 페이지 위치, 누락·충돌 항목)
+  - `slot_filling`: `fill_slots`(여러 턴 슬롯 채우기, 충돌·해석 불가 값은 다시 물음)
+  - `safe_sql`: `ask_database`(정책 두 번 검사, 정확한 잘림 판정; `sql` extra 필요)
+- 레시피를 만들며 보강한 블록과 SDK
+  - `ctx.parallel(*calls, limit=n)`: 동시에 진행하는 호출 수 제한
+  - `EntityType(patterns=...)`: 항목에 패턴을 함께 둠
+  - `SpanInSourceVerifier(source_field=None)`: `evidence_id`로 근거 문서와 위치를 대조
+  - `text_to_sql`: `schema`가 없으면 정책의 테이블과 컬럼을 모델에 알림(이전에는 빈 `{}`)
+  - `json_value`와 코어 스냅숏: 실패할 때만 오류 경로를 만듦(출력·오류 메시지는 같음)
+- `SpanInSourceVerifier.verifier_version`이 `"2"`가 되어 이전 버전이 발급한 Receipt는 재사용되지 않습니다.
+- `scripts/bench_recipes.py`: 레시피와 블록 직접 조합의 코드량, 호출 수, 지연, 메모리 비교
+
 ### 호환성
 
 - main에서 들어온 표준 블록 보강(PR #12, #13)은 공개 API를 깨지 않습니다.

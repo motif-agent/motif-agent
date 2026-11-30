@@ -11,6 +11,8 @@ from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.track_state import DialogueState, track_state
 from motif.agent.sdk import Context, block
 
+__all__ = ["Reader", "SlotTurn", "UnresolvedReason", "fill_slots"]
+
 MODULE = "recipes/slot_filling.py"
 
 type Reader = Callable[[Context, str], Awaitable[Any]]

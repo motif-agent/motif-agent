@@ -598,7 +598,7 @@ Every tool call is recorded in the effect journal under an effect id, and a seco
 | `"call"` | `c:` | never: every call is its own effect and no key is given |
 | `"explicit"` | none | the caller passes `effect_id=` itself |
 
-- The key value goes into the effect id as a hash, so user input does not end up in the audit log or in spans. `key_plain=True` keeps the original text when you want to read it there (an integer key is written as `#7`, so `7` and `"7"` stay different).
+- The key value goes into the effect id as a hash, so user input does not end up in the audit log or in spans.
 - Effect ids written by an earlier version have another format. After an upgrade, an effect recorded under the old id is not recognized as the same effect.
 - A hash hides the value, not the choice: when a key has few possible values (a yes/no flag, a small enumeration), anyone who sees the effect id can find the value by trying the candidates. Do not treat a hashed key as secret.
 - `key_scope="call"` gives each call an id you can look up in the journal and the audit log. It does not prevent a duplicate: a retry is a new effect.
@@ -616,7 +616,6 @@ Every tool call is recorded in the effect journal under an effect id, and a seco
 - In the `"agent"` scope an agent verifies only its own `requires`. A dimension that only another agent requires does not hold up this agent's release.
 - When an agent that has `requires` returns the released result of an agent it called or delegated to, that value is checked again against the returning agent's own policy. The inner release does not carry over. This applies to a `ReleaseResult` returned directly or inside a list, tuple or dict. A plain value taken out of it (`result.value`) is not checked, so return the `ReleaseResult` or call `ctx.release` yourself. The second check has no evidence: when a required verifier needs evidence, call `ctx.release(value, evidence=...)` in the returning agent.
 - `require_released_returns=True` (off by default) refuses that plain value: an agent that has `requires` may then return only `None`, a `ReleaseResult` that `ctx.release` decided in this agent call (in the `"union"` scope: in this run), or a list, tuple or dict holding only those. Anything else raises `UnreleasedReturn` (an `SdkError`) and the agent's `block.failed` audit event carries the reason code `UnreleasedReturn`. Set it with `Runtime.local(require_released_returns=True)`, `Runtime.development(...)` or `App(..., runtime_options={"require_released_returns": True})`.
-- An agent keeps the receipts of the agents it called for the 1024 most recent values. Releasing an older value after that ends in `abstain`.
 - A receipt is reused for the same subject. For a verifier that needs evidence, it is reused only when the evidence is the same too.
 - Set it with `Runtime.local(policy_scope=...)`, `Runtime.development(policy_scope=...)` or `App(..., runtime_options={"policy_scope": ...})`.
 

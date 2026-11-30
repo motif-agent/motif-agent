@@ -79,6 +79,8 @@
   - `SpanInSourceVerifier(source_field=None)`: `evidence_id`로 근거 문서와 위치를 대조
   - `text_to_sql`: `schema`가 없으면 정책의 테이블과 컬럼을 모델에 알림(이전에는 빈 `{}`)
   - `json_value`와 코어 스냅숏: 실패할 때만 오류 경로를 만듦(출력·오류 메시지는 같음)
+  - 레시피가 블록 내부 모듈을 읽지 않도록 공개함: `blocks.extract.FoundBy`, `blocks.rerank.MAX_DOCUMENTS`
+  - `answer(prompt=None)`: 다른 모델 블록처럼 `None`이면 기본 지시문을 씀(동작은 같음)
 - `SpanInSourceVerifier.verifier_version`이 `"2"`가 되어 이전 버전이 발급한 Receipt는 재사용되지 않습니다.
 - `scripts/bench_recipes.py`: 레시피와 블록 직접 조합의 코드량, 호출 수, 지연, 메모리 비교
 

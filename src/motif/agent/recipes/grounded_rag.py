@@ -3,9 +3,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks.answer import Answer, answer
-from motif.agent.blocks.answer.block import DEFAULT_PROMPT
 from motif.agent.blocks.pack_context import Dropped, Measure, pack_context
-from motif.agent.blocks.pack_context.block import require_consistent_arguments as require_packable
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.rerank import RerankProvider
@@ -61,7 +59,7 @@ async def answer_from_documents(
     budget: int = DEFAULT_BUDGET,
     measure: Measure = len,
     attempts: int = DEFAULT_ATTEMPTS,
-    prompt: str = DEFAULT_PROMPT,
+    prompt: str | None = None,
     parameters: Mapping[str, Any] | None = None,
 ) -> GroundedAnswer:
     context = await pack_context(ctx, documents, budget=budget, measure=measure)
@@ -95,7 +93,8 @@ async def answer_from_sources(
     timeout: float | None = None,
     require_all: bool = False,
 ) -> GroundedAnswer:
-    require_packable((), budget, 0, None)
+    if isinstance(budget, bool) or not isinstance(budget, int) or budget < 1:
+        raise ValueError("recipes/grounded_rag.py: budget: must be a positive integer")
     require_attempts(attempts, "recipes/grounded_rag.py")
     found = await hybrid_search(
         ctx,

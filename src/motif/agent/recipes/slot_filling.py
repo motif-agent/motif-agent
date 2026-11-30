@@ -2,13 +2,11 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from motif.agent.blocks.citations import comparable_text
 from motif.agent.blocks.clarify import Clarification, Slot, clarify
-from motif.agent.blocks.common import comparable
 from motif.agent.blocks.extract import EntityType, extract
-from motif.agent.blocks.extract.block import types_of
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.track_state import DialogueState, track_state
+from motif.agent.recipes._fields import field_types, same_text
 from motif.agent.sdk import Context, block
 
 __all__ = ["Reader", "SlotTurn", "UnresolvedReason", "fill_slots"]
@@ -49,8 +47,6 @@ def require_consistent_arguments(
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
         raise ValueError(f"{MODULE}: limit: must be at least 1")
     names = {field.name for field in fields}
-    if not names or len(names) != len(fields):
-        raise ValueError(f"{MODULE}: fields: give at least one field and unique names")
     if isinstance(required, Slot) or not {slot.name for slot in required} <= names:
         raise ValueError(f"{MODULE}: required: every slot must name one of the fields")
     if not set(readers) <= names:
@@ -64,7 +60,7 @@ def require_consistent_arguments(
 
 
 def distinct(texts: Iterable[str]) -> list[str]:
-    return list(dict.fromkeys(comparable(comparable_text(text)) for text in texts))
+    return list(dict.fromkeys(same_text(text) for text in texts))
 
 
 def asked_first(required: Sequence[Slot], unresolved: Mapping[str, str]) -> list[Slot]:
@@ -89,18 +85,14 @@ async def fill_slots(
     limit: int = 1,
     attempts: int = 2,
 ) -> SlotTurn:
-    types = types_of(fields)
+    types = field_types(fields, MODULE)
     readers = readers or {}
     require_consistent_arguments(types, required, model, readers, limit)
     found = await extract(ctx, message, types, model=model, attempts=attempts)
     updates: dict[str, Any] = {}
     unresolved: dict[str, UnresolvedReason] = {}
     for field in types:
-        texts = list(
-            dict.fromkeys(
-                comparable(comparable_text(entity.text)) for entity in found.of(field.name)
-            )
-        )
+        texts = distinct(entity.text for entity in found.of(field.name))
         if len(texts) > 1:
             unresolved[field.name] = "conflicting_values"
             continue

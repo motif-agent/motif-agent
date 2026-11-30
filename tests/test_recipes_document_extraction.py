@@ -195,3 +195,9 @@ async def test_inconsistent_arguments_are_refused_before_any_work(
     async with running() as ctx:
         with pytest.raises(ValueError, match=message):
             await extract_document(ctx, "INV-0001", fields, **options)
+
+
+async def test_field_errors_name_the_recipe() -> None:
+    async with running() as ctx:
+        with pytest.raises(ValueError, match=r"recipes/document_extraction.py: fields: must be"):
+            await extract_document(ctx, "INV-0001", "invoice")

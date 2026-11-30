@@ -1,10 +1,12 @@
 import dataclasses
+import functools
 from collections.abc import Mapping
 from datetime import date, datetime, time
 from decimal import Decimal
 from enum import Enum
 from typing import Any
 
+MAX_CACHED_CLASSES = 256
 JSON_SCALARS = (str, int, float, bool, type(None))
 
 
@@ -27,15 +29,9 @@ def json_value(value: Any) -> Any:
         raise refused(path, refusal.reason) from refusal.__cause__
 
 
-INIT_FIELDS: dict[type, tuple[str, ...]] = {}
-
-
-def init_fields(cls: type) -> tuple[str, ...]:
-    names = INIT_FIELDS.get(cls)
-    if names is None:
-        names = tuple(field.name for field in dataclasses.fields(cls) if field.init)
-        INIT_FIELDS[cls] = names
-    return names
+@functools.lru_cache(maxsize=MAX_CACHED_CLASSES)
+def init_fields(cls: Any) -> tuple[str, ...]:
+    return tuple(field.name for field in dataclasses.fields(cls) if field.init)
 
 
 def within(segment: str, refusal: Refused) -> Refused:
@@ -44,7 +40,7 @@ def within(segment: str, refusal: Refused) -> Refused:
 
 
 def converted(value: Any) -> Any:
-    kind = type(value)
+    kind: Any = type(value)
     if kind is str or kind is int or kind is float or kind is bool or value is None:
         return value
     if kind is dict:

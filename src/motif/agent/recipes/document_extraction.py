@@ -3,15 +3,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks.chunk import chunk
-from motif.agent.blocks.citations import comparable_text
-from motif.agent.blocks.common import comparable
-from motif.agent.blocks.extract import EntityType, Extraction, extract
-from motif.agent.blocks.extract.block import types_of
-from motif.agent.blocks.extract.service import FoundBy
+from motif.agent.blocks.extract import EntityType, Extraction, FoundBy, extract
 from motif.agent.blocks.parse_document import ParsedDocument
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.search import Document
 from motif.agent.blocks.values import json_value
+from motif.agent.recipes._fields import field_types, same_text
 from motif.agent.sdk import Context, block
 
 __all__ = ["DocumentFields", "FieldValue", "extract_document"]
@@ -63,10 +60,6 @@ class DocumentFields:
         return ({source.id: source.text for source in self.sources},)
 
 
-def same_value(text: str) -> str:
-    return comparable(comparable_text(text))
-
-
 def require_consistent_arguments(
     fields: Sequence[EntityType],
     model: ModelProvider | None,
@@ -75,8 +68,6 @@ def require_consistent_arguments(
     concurrency: int,
 ) -> None:
     names = [field.name for field in fields]
-    if not names or len(set(names)) != len(names):
-        raise ValueError(f"{MODULE}: fields: give at least one field and unique names")
     for target, named in (("required", required), ("multiple", multiple)):
         if isinstance(named, str) or not set(named) <= set(names):
             raise ValueError(f"{MODULE}: {target}: must name fields from fields")
@@ -141,7 +132,7 @@ def distinct_texts(found: Sequence[FieldValue], field: str) -> tuple[str, ...]:
     texts: dict[str, str] = {}
     for value in found:
         if value.field == field:
-            texts.setdefault(same_value(value.text), value.text)
+            texts.setdefault(same_text(value.text), value.text)
     return tuple(texts.values())
 
 
@@ -163,7 +154,7 @@ async def extract_document(
     concurrency: int = 4,
     attempts: int = 2,
 ) -> DocumentFields:
-    types = types_of(fields)
+    types = field_types(fields, MODULE)
     names = [field.name for field in types]
     wanted = names if required is None else list(required)
     require_consistent_arguments(types, model, wanted, multiple, concurrency)

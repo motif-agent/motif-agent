@@ -8,8 +8,7 @@ from motif.agent.blocks.merge_ranked import merge_ranked
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.provider import ResponseInvalid
 from motif.agent.blocks.repository.search import Document, SearchProvider
-from motif.agent.blocks.rerank import RerankProvider, rerank
-from motif.agent.blocks.rerank.service import MAX_DOCUMENTS
+from motif.agent.blocks.rerank import MAX_DOCUMENTS, RerankProvider, rerank
 from motif.agent.blocks.retrieve import retrieve
 from motif.agent.core.audit import AuditRecordInvalid, AuditUnavailable
 from motif.agent.core.authorization import ApprovalError, ApprovalStateInvalid

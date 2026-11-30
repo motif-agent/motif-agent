@@ -167,3 +167,16 @@ async def test_inconsistent_arguments_are_refused_before_any_work(
     async with running() as ctx:
         with pytest.raises(ValueError, match=message):
             await fill_slots(ctx, "hello", DialogueState({}), **arguments)
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ("name", r"recipes/slot_filling.py: fields: must be a sequence of fields, not one string"),
+        ([42], r"recipes/slot_filling.py: fields: every field must be an EntityType or a name"),
+    ],
+)
+async def test_field_errors_name_the_recipe(fields: Any, message: str) -> None:
+    async with running() as ctx:
+        with pytest.raises(ValueError, match=message):
+            await fill_slots(ctx, "hello", DialogueState({}), fields=fields, required=[])

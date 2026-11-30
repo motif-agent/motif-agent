@@ -36,7 +36,7 @@ async def answer(
     question: str,
     documents: Sequence[Document],
     *,
-    prompt: str = DEFAULT_PROMPT,
+    prompt: str | None = None,
     parameters: Mapping[str, Any] | None = None,
     attempts: int = 1,
 ) -> Answer:
@@ -44,7 +44,7 @@ async def answer(
     if not documents:
         ctx.annotate("outcome", "abstained")
         return Answer(None, ())
-    request = answer_request(prompt, question, documents, parameters or {})
+    request = answer_request(prompt or DEFAULT_PROMPT, question, documents, parameters or {})
     answered = await answer_by_model(ctx, model, request, documents, attempts)
     ctx.annotate("outcome", "abstained" if answered.abstained else "answered")
     return answered

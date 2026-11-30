@@ -186,6 +186,10 @@
    "entities:positional_or_keyword"
   ],
   "ExtractionInvalid": "callable",
+  "FoundBy": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
   "SpanInSourceVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
@@ -439,6 +443,7 @@
   ]
  },
  "motif.agent.blocks.rerank": {
+  "MAX_DOCUMENTS": "int",
   "RerankProvider": [
    "name:positional_or_keyword",
    "rank:positional_or_keyword"

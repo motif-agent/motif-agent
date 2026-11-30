@@ -423,3 +423,27 @@ def test_missing_opentelemetry_raises_unavailable(monkeypatch: pytest.MonkeyPatc
         otel.observe()
     with pytest.raises(OtelUnavailable, match=r"opentelemetry-sdk: .*motif-agent\[otel-file\]"):
         span_file_provider("x")
+
+
+def test_a_held_span_file_lock_fails_the_export_instead_of_waiting(tmp_path: Path) -> None:
+    import fcntl
+    import os
+    import time
+
+    exporter_provider = TracerProvider()
+    memory = InMemorySpanExporter()
+    exporter_provider.add_span_processor(SimpleSpanProcessor(memory))
+    with exporter_provider.get_tracer("t").start_as_current_span("s"):
+        pass
+    path = tmp_path / "spans.jsonl"
+    holder = os.open(path, os.O_WRONLY | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(holder, fcntl.LOCK_EX)
+        started = time.monotonic()
+        result = SpanFileExporter(path).export(memory.get_finished_spans())
+        waited = time.monotonic() - started
+    finally:
+        os.close(holder)
+    assert result is SpanExportResult.FAILURE
+    assert waited < otel.SPAN_LOCK_SECONDS + 1
+    assert SpanFileExporter(path).export(memory.get_finished_spans()) is SpanExportResult.SUCCESS

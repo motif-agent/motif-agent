@@ -19,7 +19,7 @@ from motif.agent.core.release import ReleaseDecision
 from motif.agent.ext.fileio import (
     OWNER_ONLY_MODE,
     group_or_other_access,
-    lock_exclusive,
+    lock_exclusive_within,
     write_fully,
 )
 from motif.agent.sdk.audit import FailureTally
@@ -36,6 +36,7 @@ INITIAL_SPAN_NAME = "agent.unit"
 EVENTS_COUNTER = "agent.events"
 DURATION_HISTOGRAM = "agent.operation.duration"
 ATTRIBUTE_PREFIX = "agent."
+SPAN_LOCK_SECONDS = 0.25
 EVENT_ATTRIBUTE_PREFIX = "agent.attr."
 UNFINISHED = "unfinished"
 DEFAULT_MAX_OPEN_RUNS = 1024
@@ -657,7 +658,11 @@ class SpanFileExporter:
     def _append(self, lines: bytes) -> None:
         descriptor = os.open(self._path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, OWNER_ONLY_MODE)
         try:
-            lock_exclusive(descriptor, wait=True)
+            if not lock_exclusive_within(descriptor, SPAN_LOCK_SECONDS):
+                raise BlockingIOError(
+                    f"ext/otel.py: export: {self._path}: another writer held the lock for "
+                    f"{SPAN_LOCK_SECONDS:g}s"
+                )
             exposure = group_or_other_access(descriptor)
             if exposure is not None:
                 raise PermissionError(f"ext/otel.py: export: {self._path}: {exposure}")

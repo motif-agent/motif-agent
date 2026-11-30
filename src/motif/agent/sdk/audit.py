@@ -543,9 +543,21 @@ class AuditEmitter:
         if sink is None:
             return
         try:
-            sink.append(event)
+            outcome = sink.append(event)
         except Exception as error:
             self._write_failed(event, error)
+            return
+        if inspect.isawaitable(outcome):
+            if inspect.iscoroutine(outcome):
+                outcome.close()
+            self._write_failed(
+                event,
+                TypeError(
+                    f"sdk/audit.py: append: {type(sink).__name__}.append returned an awaitable "
+                    "to a synchronous caller, so the event was not written; declare it "
+                    "'async def append' so the runtime awaits it"
+                ),
+            )
 
     async def _aappend(self, event: AuditEvent) -> None:
         sink = self._sink

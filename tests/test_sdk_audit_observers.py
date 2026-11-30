@@ -172,3 +172,31 @@ def test_the_tally_merges_sites_and_is_safe_to_read_while_counting() -> None:
     counted = tally.counts()
     counted["observe: A"] = 99
     assert tally.counts("observe") == {"A": 1}
+
+
+class Forwarding:
+    def __init__(self, inner: AsyncKept) -> None:
+        self.inner = inner
+
+    def append(self, event: AuditEvent) -> Any:
+        return self.inner.append(event)
+
+
+@pytest.mark.parametrize("fail_closed", [True, False])
+def test_a_synchronous_append_that_returns_an_awaitable_is_not_counted_as_written(
+    fail_closed: bool,
+) -> None:
+    from motif.agent.sdk.audit import AuditWriteFailed
+
+    inner = AsyncKept()
+    emitter = AuditEmitter(
+        sink=Forwarding(inner), clock=fixed_clock, fail_closed=fail_closed, policy_version="v"
+    )
+    assert emitter.asynchronous is False
+    if fail_closed:
+        with pytest.raises(AuditWriteFailed):
+            emitter.emit(T.RUN_STARTED, "r")
+    else:
+        emitter.emit(T.RUN_STARTED, "r")
+    assert emitter.write_failures == 1
+    assert inner.events == []

@@ -1,5 +1,6 @@
 import os
 import stat
+import time
 import uuid
 from pathlib import Path
 
@@ -10,11 +11,24 @@ except ImportError:  # pragma: no cover
 
 OWNER_ONLY_MODE = 0o600
 GROUP_AND_OTHER_BITS = 0o077
+LOCK_POLL_SECONDS = 0.005
 
 
 def lock_exclusive(descriptor: int, *, wait: bool) -> None:
     operation = fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB
     fcntl.flock(descriptor, operation)
+
+
+def lock_exclusive_within(descriptor: int, seconds: float) -> bool:
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(LOCK_POLL_SECONDS)
 
 
 def lock_shared(descriptor: int) -> None:

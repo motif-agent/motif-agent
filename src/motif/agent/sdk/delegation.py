@@ -101,7 +101,13 @@ async def delegate_run(
                 delegated=True,
             ) as child:
                 _state_of(child).depth = state.depth + 1
-                result = await agent(child, *args, **kwargs)
+                child._call_scopes = ctx._call_scopes
+                tracker = ctx._runtime.tracker
+                tracker.observe(child._run_id, tracker.current(ctx._run_id))
+                try:
+                    result = await agent(child, *args, **kwargs)
+                finally:
+                    tracker.observe(ctx._run_id, tracker.current(child._run_id))
     except BaseException as error:
         await _audit_unit(
             scoped, AuditEventType.BLOCK_FAILED, unit, attributes, failure_reason(error)

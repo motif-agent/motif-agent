@@ -12,7 +12,8 @@ SPAN_FILE_NAME = "spans.jsonl"
 FALLBACK_SPAN_PATH = ".motif/spans.jsonl"
 SDK_HINT = (
     f"{MODULE}: trace: opentelemetry-sdk is not installed, so spans are not recorded; "
-    "pip install 'motif-agent[otel-file]'"
+    "pip install 'motif-agent[otel-file]'. "
+    "motif-agent trace can still show a run from the audit log."
 )
 EXPECTED = "True, False, None, a file path or a TracerProvider"
 

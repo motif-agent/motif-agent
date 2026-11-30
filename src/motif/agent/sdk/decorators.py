@@ -59,7 +59,8 @@ def _require_policy(ctx: Context, node_id: str, requires: tuple[str, ...]) -> No
     if missing:
         raise SdkError(
             f"sdk/decorators.py: requires: agent '{node_id}' requires {missing} but the "
-            "runtime release policy does not; register it with Runtime.local(agents=[...])"
+            "runtime release policy does not; register it with Runtime.development(agents=[...]) "
+            "or Runtime.local(agents=[...])"
         )
 
 

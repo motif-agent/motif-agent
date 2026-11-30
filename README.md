@@ -674,13 +674,16 @@ The packages each extra installs and where they are used are listed in the insta
 ```text
 motif-agent manifest --app module:function [-o manifest.json]
 motif-agent trace --audit audit.jsonl --run RUN_ID [--format json|mermaid]
-motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR]
+motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR] [--fail-on-block]
+motif-agent check --app module:function [--posture secure|development] [--forbid-development] [--format text|json]
 ```
 
 - `--app` names a function that returns an `AgentApp`. The module is also looked up in the current working directory.
-- Exit codes: `0` success, `2` usage error, `1` failure. A release that is blocked is still a successful run and exits `0`. Failures are written to stderr as `devtools/cli.py: <command>: <exception type>: <message>`.
+- Exit codes: `0` success, `2` usage error, `1` failure, `3` a blocked release with `run --fail-on-block`, `4` a failed `check`. A release that is blocked is still a successful run and exits `0` unless `--fail-on-block` is given. Failures are written to stderr as `devtools/cli.py: <command>: <exception type>: <message>`.
 - `run` refuses a runtime whose posture is not development. It prints the decision, reason, content and diagnostic codes of a `ReleaseResult`, or the JSON value an agent returns, followed by the `run_id`. A report-only release adds a line `unenforced: <decision>`.
 - `run --replay DIR` replaces every registered adapter with recordings from a `FileRecordVault` directory. A call with no recording fails instead of reaching a real model or tool.
+- `run --fail-on-block` exits `3` when the emitted decision is not `release`. A report-only release is emitted as `release`, so it exits `0`, and a warning line on stderr names the decision enforcement would have given.
+- `check` loads the app and prints `runtime.security_report()`: the posture, whether it is weakened, and every `DISABLED` or `NOT_DECLARED` protection with its detail (`--format json` prints the same as JSON). `--forbid-development` exits `4` when the posture is development. `--posture secure` exits `4` for a development runtime, listing the protections it lacks, and for a SECURE runtime that is weakened. `--posture development` only prints the report.
 - `trace` groups the audit events of one run by `operation_id`, marks a report-only release as `release.decided:<decision>[unenforced]`, and warns on stderr about unreadable lines.
 - The viewer page is built by `motif-viewer page`, from the [motif-viewer](https://github.com/motif-agent/motif-viewer) package.
 

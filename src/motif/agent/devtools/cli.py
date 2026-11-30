@@ -9,8 +9,9 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from motif.agent.core.release import ReleaseResult
+from motif.agent.core.release import ReleaseDecision, ReleaseResult
 from motif.agent.devtools.app import AgentApp, load_app
+from motif.agent.devtools.checks import evaluate, render_record, render_text
 from motif.agent.devtools.manifest import agent_spec, build_manifest
 from motif.agent.devtools.trace import trace_mermaid, trace_record, trace_run
 from motif.agent.ext.replay import FileRecordVault, Replayer
@@ -19,6 +20,7 @@ from motif.agent.sdk.security import Protection, SecurityPosture
 
 USAGE_ERROR = 2
 FAILURE = 1
+BLOCKED = 3
 REPLAY_READER = "replay"
 REPLAY_ADAPTER_ID = "replay"
 LOCATED_MESSAGE = re.compile(r"^[\w./-]+\.py: ")
@@ -163,13 +165,48 @@ def _run(arguments: argparse.Namespace) -> int:
         )
     _print_result(result)
     print(f"run_id: {run_id}")
+    blocked = _blocked(result)
     if replayer is not None:
         print(
             f"replay: recording {arguments.replay}, hits {replayer.hits}, misses {replayer.misses}"
         )
     if app.audit_path is not None:
         print(f"view the run: motif-agent trace --audit {app.audit_path} --run {run_id}")
+    if arguments.fail_on_block and blocked:
+        print(
+            f"devtools/cli.py: run: {arguments.agent} (run {run_id}): "
+            f"the release decision is {result.decision}",
+            file=sys.stderr,
+        )
+        return BLOCKED
+    if arguments.fail_on_block and _unenforced(result):
+        print(
+            f"warning: devtools/cli.py: run: {arguments.agent} (run {run_id}): "
+            f"released unenforced; enforcement would have given {result.unenforced}",
+            file=sys.stderr,
+        )
     return 0
+
+
+def _blocked(result: Any) -> bool:
+    return isinstance(result, ReleaseResult) and result.decision is not ReleaseDecision.RELEASE
+
+
+def _unenforced(result: Any) -> bool:
+    return isinstance(result, ReleaseResult) and result.unenforced is not None
+
+
+def _check(arguments: argparse.Namespace) -> int:
+    app = _app(arguments.app)
+    required = None if arguments.posture is None else SecurityPosture(arguments.posture)
+    outcome = evaluate(app.runtime.security_report(), required, arguments.forbid_development)
+    if arguments.format == "json":
+        sys.stdout.write(_json_text(render_record(outcome)))
+    else:
+        sys.stdout.write(render_text(outcome))
+    for problem in outcome.problems:
+        print(problem, file=sys.stderr)
+    return outcome.exit_code
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -196,7 +233,22 @@ def _parser() -> argparse.ArgumentParser:
         help="recording directory (FileRecordVault); replays models and tools "
         "instead of calling them",
     )
+    run.add_argument(
+        "--fail-on-block",
+        action="store_true",
+        help="exit with 3 when the release decision is not release",
+    )
     run.set_defaults(handler=_run)
+    check = commands.add_parser("check", help="report the runtime's protection state")
+    check.add_argument("--app", required=True, help="module:function that returns an AgentApp")
+    check.add_argument("--posture", choices=("secure", "development"))
+    check.add_argument(
+        "--forbid-development",
+        action="store_true",
+        help="exit with 4 when the runtime posture is development",
+    )
+    check.add_argument("--format", choices=("text", "json"), default="text")
+    check.set_defaults(handler=_check)
     return parser
 
 

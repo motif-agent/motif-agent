@@ -674,13 +674,16 @@ extra별로 설치되는 패키지와 쓰는 곳은 [개발자 문서](https://m
 ```text
 motif-agent manifest --app module:function [-o manifest.json]
 motif-agent trace --audit audit.jsonl --run RUN_ID [--format json|mermaid]
-motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR]
+motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR] [--fail-on-block]
+motif-agent check --app module:function [--posture secure|development] [--forbid-development] [--format text|json]
 ```
 
 - `--app`은 `AgentApp`을 돌려주는 함수를 가리킵니다. 모듈은 현재 작업 디렉터리에서도 찾습니다.
-- 종료 코드: `0` 성공, `2` 사용법 오류, `1` 실패. 송출이 막혀도 실행 자체는 성공이므로 `0`으로 끝납니다. 실패는 표준 오류에 `devtools/cli.py: <명령>: <예외 타입>: <메시지>` 형식으로 씁니다.
+- 종료 코드: `0` 성공, `2` 사용법 오류, `1` 실패, `3` `run --fail-on-block`에서 송출이 막힘, `4` `check` 실패. 송출이 막혀도 실행 자체는 성공이므로 `--fail-on-block`이 없으면 `0`으로 끝납니다. 실패는 표준 오류에 `devtools/cli.py: <명령>: <예외 타입>: <메시지>` 형식으로 씁니다.
 - `run`은 posture가 개발용이 아닌 런타임을 거부합니다. `ReleaseResult`의 결정·사유·내용·진단 코드 또는 에이전트가 돌려준 JSON 값을 출력하고, 이어서 `run_id`를 출력합니다. 기록 전용 송출이면 `unenforced: <결정>` 줄이 더해집니다.
 - `run --replay DIR`은 등록된 모든 어댑터를 `FileRecordVault` 디렉터리의 녹화본으로 바꿉니다. 녹화본이 없는 호출은 실제 모델이나 도구로 가지 않고 실패합니다.
+- `run --fail-on-block`은 실제로 내보내진 결정이 `release`가 아니면 `3`으로 끝납니다. 기록 전용 송출은 `release`로 내보내지므로 `0`이고, 강제했다면 나왔을 결정을 표준 오류의 경고 한 줄로 알립니다.
+- `check`는 앱을 불러와 `runtime.security_report()`를 출력합니다. posture, 약화 여부, `DISABLED`나 `NOT_DECLARED`인 보호와 그 detail을 보이며 `--format json`은 같은 내용을 JSON으로 냅니다. `--forbid-development`는 posture가 development면 `4`로 끝납니다. `--posture secure`는 development 런타임이면 부족한 보호 목록과 함께 `4`, 약화된 SECURE 런타임이어도 `4`입니다. `--posture development`는 보고만 합니다.
 - `trace`는 한 실행의 감사 이벤트를 `operation_id`로 묶고, 기록 전용 송출을 `release.decided:<결정>[unenforced]`로 표시하며, 읽지 못한 줄은 표준 오류로 경고합니다.
 - 뷰어 페이지는 [motif-viewer](https://github.com/motif-agent/motif-viewer) 패키지의 `motif-viewer page`로 만듭니다.
 

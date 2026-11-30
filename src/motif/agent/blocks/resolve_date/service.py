@@ -80,6 +80,12 @@ class ResolvedDate:
     value: date | None
     decided_by: DecidedBy
 
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            DATE_FIELD: None if self.value is None else self.value.isoformat(),
+            "decided_by": self.decided_by,
+        }
+
 
 def month_after(today: date, months: int) -> tuple[int, int]:
     year, month_index = divmod(today.year * 12 + today.month - 1 + months, 12)

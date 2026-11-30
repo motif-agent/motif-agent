@@ -54,6 +54,17 @@ class Classification:
     def labels(self) -> tuple[str, ...]:
         return tuple(choice.name for choice in self.choices)
 
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "label": self.label,
+            "labels": list(self.labels),
+            "confidence": self.confidence,
+            "choices": [
+                {"name": choice.name, "confidence": choice.confidence} for choice in self.choices
+            ],
+            "decided_by": self.decided_by,
+        }
+
 
 def classify_by_rules(
     text: str, labels: Sequence[Label], rules: Rules, *, multiple: bool

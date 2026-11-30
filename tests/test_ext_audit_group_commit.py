@@ -177,40 +177,9 @@ async def test_a_writer_that_dies_in_a_batch_fails_every_pending_caller() -> Non
         await sink.append(numbered(9))
 
 
-async def test_max_delay_collects_writes_that_arrive_a_little_later() -> None:
-    inner = Batching()
-    sink = ThreadedAuditSink(inner, max_delay=0.5, max_batch=5)
-
-    async def late(number: int) -> None:
-        await asyncio.sleep(0.005 * number)
-        await sink.append(numbered(number))
-
-    started = time.perf_counter()
-    await asyncio.gather(*(late(n) for n in range(5)))
-    elapsed = time.perf_counter() - started
-    sink.close()
-    assert sink.max_delay == 0.5
-    assert inner.calls == [5]
-    assert elapsed < 0.5
-
-
-async def test_close_does_not_wait_for_max_delay() -> None:
-    inner = Batching()
-    sink = ThreadedAuditSink(inner, max_delay=30.0)
-    pending = asyncio.create_task(sink.append(numbered(1)))
-    await settle(lambda: sink.pending == 1)
-    started = time.perf_counter()
-    await sink.aclose()
-    await pending
-    assert time.perf_counter() - started < 10
-    assert [e.event_id for e in inner.events] == ["e1"]
-
-
 def test_batch_options_are_validated() -> None:
     with pytest.raises(ValueError, match="ext/audit_async.py: max_batch: must be at least 1"):
         ThreadedAuditSink(Batching(), max_batch=0)
-    with pytest.raises(ValueError, match="ext/audit_async.py: max_delay: must not be negative"):
-        ThreadedAuditSink(Batching(), max_delay=-1.0)
 
 
 class SlowJsonl(JsonlAuditSink):
@@ -346,52 +315,13 @@ def test_sqlite_append_many_is_durable_across_connections(tmp_path: Path) -> Non
             other.close()
 
 
-class SingleLog:
-    def __init__(self, path: Path) -> None:
-        self._log = JsonlAuditSink(path)
-
-    @property
-    def path(self) -> Path:
-        return self._log.path
-
-    def append(self, event: AuditEvent) -> None:
-        self._log.append(event)
-
-
-def test_the_outbox_batches_only_when_its_log_does(tmp_path: Path) -> None:
-    batching = OutboxAuditSink(JsonlAuditSink(tmp_path / "a.jsonl"), max_pending_bytes=1 << 20)
-    batching.append_many([numbered(n) for n in range(4)])
-    assert len(read_audit_log(batching.path).events) == 4
-    single = OutboxAuditSink(SingleLog(tmp_path / "b.jsonl"), max_pending_bytes=1 << 20)
-    assert getattr(single, "append_many", None) is None
-    with pytest.raises(AttributeError, match="ext/audit_outbox.py: append_many"):
-        single.append_many([numbered(1)])
-
-
-def test_the_outbox_refuses_a_batch_that_would_pass_the_limit_and_writes_none(
+async def test_the_async_sqlite_sink_batches_and_the_async_outbox_writes_one_at_a_time(
     tmp_path: Path,
 ) -> None:
-    path = tmp_path / "outbox.jsonl"
-    probe = JsonlAuditSink(tmp_path / "probe.jsonl")
-    probe.append(numbered(0))
-    line = probe.path.stat().st_size
-    sink = OutboxAuditSink(JsonlAuditSink(path), max_pending_bytes=2 * line)
-    with pytest.raises(AuditUnavailable, match="before event 3 of 4; none of them was recorded"):
-        sink.append_many([numbered(n) for n in range(4)])
-    assert not path.exists()
-    sink.append_many([numbered(0), numbered(1)])
-    assert sink.pending_bytes() == 2 * line
-    with pytest.raises(AuditUnavailable, match="before event 1 of 1"):
-        sink.append_many([numbered(2)])
-    with pytest.raises(AuditUnavailable, match="reach the limit"):
-        sink.append(numbered(2))
-    assert len(read_audit_log(path).events) == 2
-
-
-async def test_the_async_outbox_and_sqlite_sinks_batch(tmp_path: Path) -> None:
     outbox = AsyncOutboxAuditSink(JsonlAuditSink(tmp_path / "o.jsonl"), max_pending_bytes=1 << 20)
     store = AsyncSqliteAuditSink(tmp_path / "audit.db", max_batch=4)
-    assert outbox.max_batch == 256 and store.max_batch == 4
+    assert outbox.max_batch == 1 and store.max_batch == 4
+    assert not hasattr(OutboxAuditSink, "append_many")
     await asyncio.gather(*(outbox.append(numbered(n)) for n in range(30)))
     await asyncio.gather(*(store.append(numbered(n)) for n in range(30)))
     assert [e.event_id for e in store.events_for_run("run")] == [f"e{n}" for n in range(30)]

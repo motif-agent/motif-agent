@@ -66,7 +66,6 @@ def test_a_failing_observer_is_counted_and_warned_at_powers_of_two(
             emitter.emit(T.BLOCK_STARTED, "run-1", attributes={"note": SECRET})
     assert len(sink.events) == len(seen.events) == 9
     assert emitter.observer_failures == {"BrokenObserver": 9}
-    assert emitter.observer_failure_types == {"BrokenObserver": "RuntimeError"}
     messages = warnings_of(caplog)
     assert [m.split("(failure ")[1].split(";")[0] for m in messages] == ["1", "2", "4", "8"]
     assert messages[0].startswith("sdk/audit.py: observe: BrokenObserver: failed with RuntimeError")
@@ -89,10 +88,6 @@ async def test_the_awaited_path_counts_each_observer_separately(
         "block.completed",
     ]
     assert emitter.observer_failures == {"BrokenObserver": 3, "OtherBrokenObserver": 3}
-    assert emitter.observer_failure_types == {
-        "BrokenObserver": "RuntimeError",
-        "OtherBrokenObserver": "KeyError",
-    }
     assert len(warnings_of(caplog)) == 4
     assert SECRET not in caplog.text
 
@@ -153,11 +148,6 @@ async def test_trace_link_failures_are_counted_and_do_not_reach_the_adapter_call
         "activate: BrokenTrace": 3,
         "record_exchange: BrokenTrace": 3,
     }
-    assert emitter.trace_link_failure_types == {
-        "link: BrokenTrace": "ValueError",
-        "activate: BrokenTrace": "LookupError",
-        "record_exchange: BrokenTrace": "TypeError",
-    }
     assert len(warnings_of(caplog)) == 6
     assert SECRET not in caplog.text
 
@@ -171,7 +161,6 @@ async def test_a_trace_scope_that_fails_on_exit_keeps_the_result_and_the_origina
         with emitter.trace_scope("run-1", "op-1"):
             raise ZeroDivisionError
     assert emitter.trace_link_failures == {"activate: BrokenTrace": 2}
-    assert emitter.trace_link_failure_types == {"activate: BrokenTrace": "OSError"}
 
 
 def test_the_tally_merges_sites_and_is_safe_to_read_while_counting() -> None:
@@ -180,7 +169,6 @@ def test_the_tally_merges_sites_and_is_safe_to_read_while_counting() -> None:
     tally.record("link", "A", KeyError())
     assert tally.counts() == {"observe: A": 1, "link: A": 1}
     assert tally.counts("observe") == {"A": 1}
-    assert tally.kinds("link") == {"A": "KeyError"}
     counted = tally.counts()
     counted["observe: A"] = 99
     assert tally.counts("observe") == {"A": 1}

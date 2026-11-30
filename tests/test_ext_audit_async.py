@@ -178,7 +178,7 @@ async def test_the_event_loop_keeps_ticking_while_slow_writes_are_awaited() -> N
     stopped = True
     await watcher
     assert elapsed > 0.1
-    assert worst < 0.1
+    assert worst < elapsed / 4
     assert len(TOOL_CALLS) == 50
     by_run: dict[str, list[AuditEventType]] = {}
     for recorded in sink.events:

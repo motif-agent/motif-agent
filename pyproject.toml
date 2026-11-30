@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-dependencies = ["motif-viewer>=0.1,<0.2"]
+dependencies = ["motif-viewer>=0.2,<0.3"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -44,6 +44,9 @@ cohere = ["cohere>=5.0", "httpx>=0.28", "httpx2>=2,<3"]
 bedrock = ["boto3>=1.35"]
 ollama = ["ollama>=0.4.7", "httpx>=0.28", "httpx2>=2,<3"]
 fastapi = ["fastapi>=0.110"]
+
+[tool.uv.sources]
+motif-viewer = { git = "https://github.com/motif-agent/motif-viewer", rev = "1ff261feb143dbcd10d911684444e9355a28c970" }
 
 [dependency-groups]
 dev = [

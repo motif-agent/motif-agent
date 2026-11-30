@@ -96,6 +96,8 @@ def _print_result(result: Any) -> None:
     if isinstance(result, ReleaseResult):
         print(f"decision: {result.decision}")
         print(f"reason: {result.reason}")
+        if result.unenforced is not None:
+            print(f"unenforced: {result.unenforced}")
         if result.content is not None:
             print(f"content: {result.content.decode('utf-8', errors='replace')}")
         for diagnostic in result.diagnostics:

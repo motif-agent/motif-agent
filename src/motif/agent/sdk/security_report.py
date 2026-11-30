@@ -53,6 +53,13 @@ def _protection_states(facts: ProtectionFacts) -> tuple[ProtectionState, ...]:
         _label_asymmetric(facts),
         _information_flow(facts),
         _audit_state(facts),
+        _gated(
+            Protection.RELEASE_ENFORCEMENT,
+            facts.release_enforced,
+            "release decisions are enforced",
+            "allow_unenforced_release is set: a verification shortfall is recorded but the "
+            "value is released",
+        ),
     )
 
 

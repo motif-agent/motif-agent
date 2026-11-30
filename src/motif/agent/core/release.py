@@ -105,6 +105,7 @@ class ReleaseResult:
     content: bytes | None
     reason: str
     diagnostics: tuple[Diagnostic, ...] = ()
+    unenforced: ReleaseDecision | None = None
 
 
 @dataclass(frozen=True)

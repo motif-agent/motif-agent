@@ -1,5 +1,5 @@
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -81,9 +81,11 @@ class FaultyTransport:
 
 
 def declared_registry(
-    agents: Sequence[Callable[..., Any]], verifiers: Sequence[Verifier]
+    agents: Sequence[Callable[..., Any]],
+    verifiers: Sequence[Verifier],
+    dimensions: Iterable[str] = (),
 ) -> AssuranceRegistry:
-    declared: set[str] = {v.dimension_id for v in verifiers}
+    declared: set[str] = {v.dimension_id for v in verifiers} | set(dimensions)
     for agent in agents:
         spec = node_spec_of(agent)
         if spec is not None:
@@ -95,7 +97,9 @@ def declared_registry(
 
 
 def development_adapters(
-    models: Mapping[str, JsonFunction], providers: Sequence[Any]
+    models: Mapping[str, JsonFunction],
+    providers: Sequence[Any],
+    extra: Mapping[Route, Adapter] | None = None,
 ) -> dict[Route, Adapter]:
     adapters: dict[Route, Adapter] = {
         (OperationKind.MODEL_CALL, name, MODEL_ACTION): json_adapter(function)
@@ -112,5 +116,9 @@ def development_adapters(
             raise SdkError(
                 f"sdk/development.py: providers: {route_text(route)} is registered twice"
             )
+        adapters[route] = adapter
+    for route, adapter in (extra or {}).items():
+        if route in adapters:
+            raise SdkError(f"sdk/development.py: adapters: {route_text(route)} is registered twice")
         adapters[route] = adapter
     return adapters

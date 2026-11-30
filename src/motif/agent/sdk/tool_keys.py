@@ -1,9 +1,18 @@
 import hashlib
 import inspect
+import secrets
 from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, Any, Literal, cast, get_args
 
-from motif.agent.core.effects import effect_ids_for
+from motif.agent.core.effects import (
+    GLOBAL_EFFECT_PREFIX,
+    RESERVED_EFFECT_PREFIXES,
+    RUN_EFFECT_PREFIX,
+    GeneratedEffectId,
+    call_effect_prefix,
+    effect_id_part,
+    effect_ids_for,
+)
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.nodes import node_spec_of
 from motif.agent.sdk.security import EffectKeyRequired
@@ -11,7 +20,10 @@ from motif.agent.sdk.security import EffectKeyRequired
 if TYPE_CHECKING:
     from motif.agent.sdk.context import Context
 
-KeyScope = Literal["global", "run", "explicit"]
+KeyScope = Literal["global", "run", "explicit", "call"]
+UNKEYED_SCOPES = ("explicit", "call")
+CALL_TOKEN_BYTES = 16
+PLAIN_ESCAPES = {"#": "%23", "%": "%25"}
 KeySource = str | Callable[[dict[str, Any]], str | int]
 DIGEST_HEX_LENGTH = 32
 
@@ -38,10 +50,10 @@ def validate_tool_key(
         )
     scope = cast(KeyScope | None, key_scope)
     if key is None:
-        if key_scope not in (None, "explicit"):
+        if key_scope is not None and key_scope not in UNKEYED_SCOPES:
             raise SdkError(
                 f"sdk/decorators.py: register: key_scope '{key_scope}' needs a key; "
-                "only 'explicit' may be given without one"
+                "only 'explicit' and 'call' may be given without one"
             )
         if key_plain:
             raise SdkError("sdk/decorators.py: register: key_plain needs a key")
@@ -51,6 +63,12 @@ def validate_tool_key(
             "sdk/decorators.py: register: key_scope 'explicit' contradicts a key; "
             "drop the key or choose 'global' or 'run'"
         )
+    if key_scope == "call":
+        raise SdkError(
+            "sdk/decorators.py: register: key_scope 'call' contradicts a key; every call is "
+            "a separate effect with no duplicate protection, so drop the key or choose "
+            "'global' or 'run'"
+        )
     if isinstance(key, str):
         if signature is not None and key not in signature.parameters:
             raise SdkError(f"sdk/decorators.py: register: key '{key}' is not a parameter")
@@ -59,17 +77,52 @@ def validate_tool_key(
     return ToolKey(cast(KeySource, key), scope or "run", bool(key_plain))
 
 
-def _key_text(label: str, value: object) -> str:
+def _key_value(label: str, value: object) -> str | int:
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         raise SdkError(f"sdk/context.py: tool: {label}: key value must be str or int")
-    text = str(value)
-    if not text:
+    if value == "":
         raise SdkError(f"sdk/context.py: tool: {label}: key value must not be empty")
-    return text
+    return value
 
 
-def key_digest(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:DIGEST_HEX_LENGTH]
+def key_digest(value: str | int) -> str:
+    tagged = f"i:{value}" if isinstance(value, int) else f"s:{value}"
+    return hashlib.sha256(tagged.encode("utf-8")).hexdigest()[:DIGEST_HEX_LENGTH]
+
+
+def plain_key(value: str | int) -> str:
+    if isinstance(value, int):
+        return f"#{value}"
+    return PLAIN_ESCAPES.get(value[0], value[0]) + value[1:]
+
+
+def route_label(resource: str, action: str) -> str:
+    return ".".join(effect_id_part(part).replace(".", "%2E") for part in (resource, action))
+
+
+def accepted_effect_id(effect_id: str) -> str:
+    if isinstance(effect_id, GeneratedEffectId):
+        return str.__str__(effect_id)
+    if isinstance(effect_id, str) and effect_id.startswith(RESERVED_EFFECT_PREFIXES):
+        raise SdkError(
+            f"sdk/context.py: tool: effect_id '{effect_id}' starts with a prefix reserved "
+            f"for generated ids {list(RESERVED_EFFECT_PREFIXES)}; choose another id"
+        )
+    return effect_id
+
+
+def _key_of(label: str, tool_key: ToolKey, arguments: dict[str, Any]) -> object:
+    source = tool_key.source
+    if isinstance(source, str):
+        return arguments[source]
+    if source is None:
+        raise SdkError(f"sdk/context.py: tool: {label}: declares no key")
+    try:
+        return source(arguments)
+    except Exception as error:
+        raise SdkError(
+            f"sdk/context.py: tool: {label}: key function raised {type(error).__name__}"
+        ) from error
 
 
 def tool_effect_id(
@@ -83,28 +136,30 @@ def tool_effect_id(
     tool_key: ToolKey = registered.tool_key
     if tool_key.scope == "explicit":
         raise SdkError(f"sdk/context.py: tool: {label}: key_scope 'explicit' needs effect_id=")
+    if tool_key.scope == "call":
+        prefix = call_effect_prefix(ctx._identity.key)
+        token = secrets.token_hex(CALL_TOKEN_BYTES)
+        return GeneratedEffectId(f"{prefix}{route_label(resource, action)}:{token}")
     if tool_key.source is None:
         if ctx._runtime._security.journal_in_use and not ctx._runtime._security.volatile_journal:
             raise EffectKeyRequired(unkeyed_message("sdk/context.py: tool", [label]))
         return next(effect_ids_for(ctx, label))
     bound = registered._signature.bind(*args, **kwargs)
     bound.apply_defaults()
-    arguments = dict(bound.arguments)
-    source = tool_key.source
-    value = arguments[source] if isinstance(source, str) else source(arguments)
-    text = _key_text(label, value)
-    if not tool_key.plain:
-        text = key_digest(text)
+    value = _key_value(label, _key_of(label, tool_key, dict(bound.arguments)))
+    text = plain_key(value) if tool_key.plain else key_digest(value)
+    routed = route_label(resource, action)
     if tool_key.scope == "global":
-        return f"{label}:{text}"
-    return f"{ctx.run_id}:{label}:{text}"
+        return GeneratedEffectId(f"{GLOBAL_EFFECT_PREFIX}{routed}:{text}")
+    return GeneratedEffectId(f"{RUN_EFFECT_PREFIX}{effect_id_part(ctx.run_id)}:{routed}:{text}")
 
 
 def unkeyed_message(prefix: str, labels: Iterable[str]) -> str:
     return (
-        f"{prefix}: {', '.join(labels)} declare no key or key_scope='explicit' "
-        "but the effect journal is durable; declare register(..., key=...) or "
-        "key_scope='explicit' and pass effect_id="
+        f"{prefix}: {', '.join(labels)} declare no key and no key_scope but the effect "
+        "journal is durable; declare register(..., key=...) to prevent duplicates, "
+        "key_scope='explicit' and pass effect_id=, or key_scope='call' for a side-effect-free "
+        "lookup where every call is a separate effect with no duplicate protection"
     )
 
 

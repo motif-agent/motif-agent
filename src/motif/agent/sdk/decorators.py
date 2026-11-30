@@ -36,7 +36,13 @@ from motif.agent.sdk.nodes import (
 )
 from motif.agent.sdk.observation import ResultKind
 from motif.agent.sdk.scopes import AGENT_UNIT_ATTRIBUTES
-from motif.agent.sdk.tool_keys import KeyScope, KeySource, ToolKey, validate_tool_key
+from motif.agent.sdk.tool_keys import (
+    KeyScope,
+    KeySource,
+    ToolKey,
+    accepted_effect_id,
+    validate_tool_key,
+)
 from motif.agent.sdk.verifier_shape import is_mediated
 
 type ContextFunction[**P, R] = Callable[Concatenate[Context, P], Awaitable[R]]
@@ -306,6 +312,40 @@ def block[**P, R](
     )
 
 
+NOT_EXECUTED_STATES = frozenset({EffectState.FAILED, EffectState.ABANDONED})
+
+
+def _recorded_state(ctx: Context, effect_id: str) -> EffectState | None:
+    try:
+        return ctx._runtime.effects.journal.state_of(effect_id)
+    except Exception:
+        return None
+
+
+def _conflict(ctx: Context, effect_id: str) -> EffectIdConflict:
+    state = _recorded_state(ctx, effect_id)
+    prefix = f"sdk/decorators.py: tool: effect '{effect_id}'"
+    if state is EffectState.CONFIRMED:
+        message = (
+            f"{prefix} already completed (state {state.value}) and was not run again; "
+            "repeat it only as a separate effect, with a distinguishing value in the key"
+        )
+    elif state in NOT_EXECUTED_STATES:
+        message = (
+            f"{prefix} has a recorded attempt that did not execute (state "
+            f"{EffectState(state).value}) and was not run again; a new attempt needs a "
+            "distinguishing value in the key"
+        )
+    else:
+        name = "not readable" if state is None else state.value
+        message = (
+            f"{prefix} is in progress or its outcome is unknown (state {name}) and was not "
+            "run again; outcome unknown; do not retry with a different key; reconcile with "
+            "the provider first"
+        )
+    return EffectIdConflict(message, effect_id=effect_id, state=state)
+
+
 class Registered[**P, R]:
     def __init__(
         self,
@@ -345,6 +385,7 @@ class Registered[**P, R]:
         bound = self._signature.bind(*args, **kwargs)
         bound.apply_defaults()
         _, resource, action = self.route
+        accepted_effect_id(effect_id)
         tool_context = ctx._at_node(self._node_id)
         try:
             outcome = await tool_context.call(
@@ -353,10 +394,7 @@ class Registered[**P, R]:
         except IllegalTransition as error:
             if isinstance(error, EffectIdConflict) or "already has a record" not in str(error):
                 raise
-            raise EffectIdConflict(
-                f"sdk/decorators.py: tool: effect '{effect_id}' already has a record; if the "
-                "repeat is intended, put a distinguishing value in the key"
-            ) from error
+            raise _conflict(ctx, effect_id) from error
         if outcome.state is not EffectState.CONFIRMED or outcome.result is None:
             raise ToolOutcomeUnconfirmed(effect_id, outcome.state)
         value = json.loads(outcome.result)

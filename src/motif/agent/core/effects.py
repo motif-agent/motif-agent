@@ -1,5 +1,6 @@
 import inspect
 import itertools
+import os
 import secrets
 import threading
 import weakref
@@ -104,12 +105,55 @@ UNFINISHED_STATES = frozenset(
 )
 
 
+GLOBAL_EFFECT_PREFIX = "g:"
+RUN_EFFECT_PREFIX = "r:"
+CALL_EFFECT_PREFIX = "c:"
+RESERVED_EFFECT_PREFIXES = (GLOBAL_EFFECT_PREFIX, RUN_EFFECT_PREFIX, CALL_EFFECT_PREFIX)
+STABLE_RUN_MARK = "="
+DISCARDABLE_CALL_STATES = frozenset(
+    {EffectState.CONFIRMED, EffectState.FAILED, EffectState.ABANDONED}
+)
+
+
+class GeneratedEffectId(str):
+    __slots__ = ()
+
+
+def effect_id_part(text: str) -> str:
+    return text.replace("%", "%25").replace(":", "%3A")
+
+
+def call_effect_prefix(run_key: str) -> str:
+    if not run_key or ":" in run_key:
+        raise ValueError("core/effects.py: effect_ids: run key must be non-empty without ':'")
+    return f"{CALL_EFFECT_PREFIX}{run_key}:"
+
+
+def _call_run_key(effect_id: str) -> str | None:
+    if not effect_id.startswith(CALL_EFFECT_PREFIX):
+        return None
+    return effect_id[len(CALL_EFFECT_PREFIX) :].split(":", 1)[0]
+
+
 class InMemoryJournal:
     def __init__(self) -> None:
         self._histories: dict[str, list[EffectState]] = {}
         self._meta: dict[str, EffectMeta] = {}
+        self._call_ids: dict[str, set[str]] = {}
+        self._owner_pid = os.getpid()
+
+    def _require_owner_process(self) -> None:
+        if os.getpid() != self._owner_pid:
+            raise JournalUnavailable(
+                "core/effects.py: InMemoryJournal: created in process "
+                f"{self._owner_pid} but used in process {os.getpid()}; a forked copy cannot "
+                "see effects recorded by other processes, so duplicates would not be "
+                "detected; build the runtime after the fork or configure a shared durable "
+                "journal"
+            )
 
     def check_begin(self, effect_id: str) -> None:
+        self._require_owner_process()
         if effect_id in self._histories:
             raise IllegalTransition(f"core/effects.py: effect: '{effect_id}' already has a record")
 
@@ -124,6 +168,27 @@ class InMemoryJournal:
         self.check_begin(effect_id)
         self._histories[effect_id] = [EffectState.INTENT_RECORDED]
         self._meta[effect_id] = meta
+        run_key = _call_run_key(effect_id)
+        if run_key is not None:
+            self._call_ids.setdefault(run_key, set()).add(effect_id)
+
+    def discard_settled_calls(self, run_key: str) -> int:
+        effect_ids = self._call_ids.pop(run_key, None)
+        if not effect_ids:
+            return 0
+        kept: set[str] = set()
+        for effect_id in effect_ids:
+            history = self._histories.get(effect_id)
+            if history is None:
+                continue
+            if history[-1] in DISCARDABLE_CALL_STATES:
+                del self._histories[effect_id]
+                self._meta.pop(effect_id, None)
+            else:
+                kept.add(effect_id)
+        if kept:
+            self._call_ids.setdefault(run_key, set()).update(kept)
+        return len(effect_ids) - len(kept)
 
     def append(self, effect_id: str, state: EffectState) -> None:
         self.check_append(effect_id, state)
@@ -170,14 +235,15 @@ class MediatedContext(Protocol):
 
 
 class EffectIds:
-    def __init__(self, run_id: str, label: str) -> None:
+    def __init__(self, run_id: str, label: str, *, run_key: str | None = None) -> None:
         if not run_id or not label:
             raise ValueError("core/effects.py: effect_ids: run_id and label must be non-empty")
-        self._prefix = f"{run_id}:{label}"
+        key = STABLE_RUN_MARK + effect_id_part(run_id) if run_key is None else run_key
+        self._prefix = f"{call_effect_prefix(key)}{effect_id_part(label)}"
         self._count = itertools.count(1)
 
-    def __next__(self) -> str:
-        return f"{self._prefix}:{next(self._count)}"
+    def __next__(self) -> GeneratedEffectId:
+        return GeneratedEffectId(f"{self._prefix}:{next(self._count)}")
 
 
 _EFFECT_IDS: "weakref.WeakKeyDictionary[Any, dict[str, EffectIds]]" = weakref.WeakKeyDictionary()
@@ -186,6 +252,7 @@ _EFFECT_IDS_LOCK = threading.Lock()
 
 def effect_ids_for(context: Any, label: str) -> EffectIds:
     scope = getattr(context, "effect_id_scope", context)
+    run_key = getattr(context, "effect_run_key", None)
     with _EFFECT_IDS_LOCK:
         try:
             per_context = _EFFECT_IDS.setdefault(scope, {})
@@ -195,7 +262,9 @@ def effect_ids_for(context: Any, label: str) -> EffectIds:
             ) from None
         effect_ids = per_context.get(label)
         if effect_ids is None:
-            effect_ids = per_context[label] = EffectIds(context.run_id, label)
+            effect_ids = per_context[label] = EffectIds(
+                context.run_id, label, run_key=run_key if isinstance(run_key, str) else None
+            )
         return effect_ids
 
 

@@ -21,6 +21,7 @@ DELEGATE_UNIT = "delegate"
 DELEGATION_NOT_DECLARED = "delegation_not_declared"
 DELEGATION_DEPTH_EXCEEDED = "delegation_depth_exceeded"
 MAX_RUN_ID_ATTEMPTS = 1000
+DELEGATED_RUN_SEPARATOR = "~"
 
 
 @dataclass
@@ -43,9 +44,9 @@ def _free_run_id(ctx: "Context", name: str, state: _Delegations) -> str:
     runtime = ctx._runtime
     for _ in range(MAX_RUN_ID_ATTEMPTS):
         state.issued += 1
-        candidate = f"{ctx.run_id}/{name}.{state.issued}"
+        candidate = f"{ctx.run_id}{DELEGATED_RUN_SEPARATOR}{name}.{state.issued}"
         try:
-            identity = runtime._claim_run(candidate)
+            identity = runtime._claim_run(candidate, delegated=True)
         except RunCapacityExceeded:
             raise
         except SdkError:
@@ -97,6 +98,7 @@ async def delegate_run(
                 ctx.principal,
                 DEFAULT_CLOSING_SECONDS,
                 attributes={PARENT_RUN_ATTRIBUTE: ctx.run_id},
+                delegated=True,
             ) as child:
                 _state_of(child).depth = state.depth + 1
                 result = await agent(child, *args, **kwargs)

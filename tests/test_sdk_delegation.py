@@ -71,8 +71,8 @@ async def test_a_delegated_agent_runs_in_its_own_run_and_its_value_comes_back() 
         first, second = await boss(ctx, "t")
 
     assert first["topic"] == "t" and first["times"] == 2
-    assert first["run"] == "parent/worker.1"
-    assert second["run"] == "parent/worker.2"
+    assert first["run"] == "parent~worker.1"
+    assert second["run"] == "parent~worker.2"
     assert first["principal"] is ctx.principal
 
 
@@ -83,10 +83,10 @@ async def test_the_child_run_records_its_parent_run() -> None:
         await boss(ctx, "t")
 
     started = {e.run_id: e for e in recorded.of(AuditEventType.RUN_STARTED)}
-    assert set(started) == {"parent", "parent/worker.1", "parent/worker.2"}
+    assert set(started) == {"parent", "parent~worker.1", "parent~worker.2"}
     assert "parent_run" not in started["parent"].attributes
-    assert started["parent/worker.1"].attributes["parent_run"] == "parent"
-    assert started["parent/worker.2"].attributes["parent_run"] == "parent"
+    assert started["parent~worker.1"].attributes["parent_run"] == "parent"
+    assert started["parent~worker.2"].attributes["parent_run"] == "parent"
     completed = {e.run_id for e in recorded.of(AuditEventType.RUN_COMPLETED)}
     assert completed == set(started)
 
@@ -108,8 +108,8 @@ async def test_the_parent_trace_shows_each_delegation_as_a_delegate_unit() -> No
     )
     assert {e.parent_operation_id for e in parent_blocks} == {entry.operation_id}
     assert [e.attributes["child_run"] for e in parent_blocks] == [
-        "parent/worker.1",
-        "parent/worker.2",
+        "parent~worker.1",
+        "parent~worker.2",
     ]
     completed = [
         e
@@ -117,7 +117,7 @@ async def test_the_parent_trace_shows_each_delegation_as_a_delegate_unit() -> No
         if e.attributes["unit"] == "delegate"
     ]
     assert {e.operation_id for e in completed} == {e.operation_id for e in parent_blocks}
-    child_events = [e for e in recorded.events if e.run_id == "parent/worker.1"]
+    child_events = [e for e in recorded.events if e.run_id == "parent~worker.1"]
     assert child_events and all(e.run_id != "parent" for e in child_events)
 
 
@@ -201,16 +201,19 @@ async def test_a_failing_delegate_is_recorded_on_both_sides_and_reraised() -> No
         if e.attributes["unit"] == "delegate"
     ]
     assert delegate_failed.reason_code == "ValueError"
-    [child_failed] = recorded.of(AuditEventType.RUN_FAILED, "parent/exploding.1")
+    [child_failed] = recorded.of(AuditEventType.RUN_FAILED, "parent~exploding.1")
     assert child_failed.reason_code == "ValueError"
 
 
 async def test_run_ids_skip_ones_that_are_already_taken() -> None:
     runtime = runtime_of(Recorded())
     async with runtime.run("parent") as ctx:
-        async with runtime.run("parent/worker.1"):
+        taken = runtime._claim_run("parent~worker.1", delegated=True)
+        try:
             first = await boss_by_id(ctx)
-    assert first["run"] == "parent/worker.2"
+        finally:
+            runtime._unclaim_run(taken)
+    assert first["run"] == "parent~worker.2"
 
 
 async def test_delegation_chains_stop_at_the_principal_depth_limit() -> None:
@@ -255,3 +258,15 @@ async def test_a_chain_within_the_limit_runs_to_the_end() -> None:
     runtime = Runtime.development(agents=levels)
     async with runtime.run("root") as ctx:
         assert await levels[0](ctx) == "end"
+
+
+async def test_a_user_run_cannot_take_a_delegated_run_id() -> None:
+    runtime = runtime_of(Recorded())
+    with pytest.raises(SdkError, match="reserved for delegated runs"):
+        async with runtime.run("parent~worker.1"):
+            pass
+    async with runtime.run("parent/worker.1"):
+        pass
+    async with runtime.run("parent") as ctx:
+        first = await boss_by_id(ctx)
+    assert first["run"] == "parent~worker.1"

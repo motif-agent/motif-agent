@@ -114,7 +114,7 @@ def test_the_audit_log_alone_supports_the_tree_format(
     lines = captured.out.splitlines()
     assert lines[0] == "run demo [OK]"
     assert lines[1] == "`-- agent.invoke otel_support.top [OK]"
-    assert any("run demo/leaf.1 [OK] parent_run=demo" in line for line in lines)
+    assert any("run demo~leaf.1 [OK] parent_run=demo" in line for line in lines)
     assert any("* release.decided: decision=release" in line for line in lines)
 
 
@@ -282,7 +282,7 @@ def test_delegation_and_nesting_are_rebuilt_from_the_audit_log(both: tuple[Path,
     assert "agent.delegate otel_support.leaf" in names
     delegate = next(n for n in walk(run) if n["unit"] == "delegate")
     [child_run] = delegate["children"]
-    assert child_run["attributes"]["motif.run_id"] == "demo/leaf.1"
+    assert child_run["attributes"]["motif.run_id"] == "demo~leaf.1"
     assert child_run["attributes"]["motif.parent_run"] == "demo"
     assert child_run["links"] == [
         {"trace_id": delegate["trace_id"], "span_id": delegate["span_id"]}
@@ -298,8 +298,8 @@ def test_delegation_and_nesting_are_rebuilt_from_the_audit_log(both: tuple[Path,
 
 def test_the_fallback_can_trace_a_child_run_on_its_own(both: tuple[Path, Path]) -> None:
     _, audit = both
-    trace = trace_audit_as_spans(audit, "demo/leaf.1")
-    assert span_trace_tree(trace).splitlines()[0] == "run demo/leaf.1 [OK] parent_run=demo"
+    trace = trace_audit_as_spans(audit, "demo~leaf.1")
+    assert span_trace_tree(trace).splitlines()[0] == "run demo~leaf.1 [OK] parent_run=demo"
 
 
 def test_unreadable_audit_lines_are_reported_in_the_fallback(

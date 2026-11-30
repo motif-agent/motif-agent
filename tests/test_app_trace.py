@@ -314,7 +314,7 @@ def test_the_audit_log_and_the_span_tree_describe_the_same_operations(tmp_path: 
             await top(ctx)
 
     asyncio.run(go())
-    for run_id in ("same", "same/leaf.1"):
+    for run_id in ("same", "same~leaf.1"):
         events = [e for e in audit.events if e.run_id == run_id]
         operations = build_trace(events, run_id).operations
         spans = [n for n in read_spans(path).spans if n.run_id == run_id]

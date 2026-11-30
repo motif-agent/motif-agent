@@ -70,7 +70,7 @@ def test_json_output_is_the_span_tree_of_the_run(
     ]
     delegate = entry["children"][1]
     [child_run] = delegate["children"]
-    assert child_run["attributes"]["motif.run_id"] == "demo/leaf.1"
+    assert child_run["attributes"]["motif.run_id"] == "demo~leaf.1"
     assert child_run["attributes"]["motif.parent_run"] == "demo"
     assert record["span_count"] == 17
     assert "input.value" not in json.dumps(record)
@@ -90,7 +90,7 @@ def test_tree_output_is_an_indented_hierarchy_with_the_release_decision(
         line.endswith("agent.operation tool_call:search.lookup [OK]") and "|   |   " in line
         for line in lines
     )
-    assert any("run demo/leaf.1 [OK] parent_run=demo" in line for line in lines)
+    assert any("run demo~leaf.1 [OK] parent_run=demo" in line for line in lines)
     assert any("verifier_id=tree-ok decision=pass" in line for line in lines)
 
 
@@ -132,10 +132,10 @@ def test_the_child_run_can_be_read_on_its_own(
     spans_file: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert (
-        main(["trace", "--spans", str(spans_file), "--run", "demo/leaf.1", "--format", "tree"]) == 0
+        main(["trace", "--spans", str(spans_file), "--run", "demo~leaf.1", "--format", "tree"]) == 0
     )
     lines = capsys.readouterr().out.splitlines()
-    assert lines[0] == "run demo/leaf.1 [OK] parent_run=demo"
+    assert lines[0] == "run demo~leaf.1 [OK] parent_run=demo"
     assert lines[1] == "`-- agent.invoke otel_support.leaf [OK]"
 
 

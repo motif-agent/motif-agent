@@ -1,4 +1,3 @@
-import asyncio
 import logging
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
@@ -8,20 +7,7 @@ from typing import Any, cast
 import pytest
 
 from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.sdk import (
-    MODEL_ACTION,
-    AgentRegistry,
-    Context,
-    ExecutionRequest,
-    ExecutionStatus,
-    NativeBackend,
-    OperationKind,
-    Runtime,
-)
 from motif.agent.sdk.audit import (
-    _RUN_TRAIL,
-    MAX_CONTEXT_RUNS,
-    RUN_IDENTITY_ATTRIBUTE,
     AuditEmitter,
     FailureTally,
     OperationAudit,
@@ -198,125 +184,3 @@ def test_the_tally_merges_sites_and_is_safe_to_read_while_counting() -> None:
     counted = tally.counts()
     counted["observe: A"] = 99
     assert tally.counts("observe") == {"A": 1}
-
-
-async def slow_model_runtime(gate: asyncio.Event, events: RecordedEvents) -> Runtime:
-    async def slow(request: dict[str, Any]) -> dict[str, Any]:
-        if request["message"] == "late":
-            await gate.wait()
-        return {"text": "x"}
-
-    return Runtime.development(models={"m": slow}, observers=[BrokenObserver(), events])
-
-
-def registry(**agents: Any) -> AgentRegistry:
-    held = AgentRegistry()
-    for name, function in agents.items():
-        held.register(name, function)
-    return held
-
-
-def identities(events: RecordedEvents, event_type: AuditEventType) -> list[str | None]:
-    return [
-        e.attributes.get(RUN_IDENTITY_ATTRIBUTE)
-        for e in events.events
-        if e.event_type is event_type
-    ]
-
-
-async def test_an_event_after_the_run_end_keeps_its_own_run_identity() -> None:
-    gate, events = asyncio.Event(), RecordedEvents()
-    runtime = await slow_model_runtime(gate, events)
-    background: list[asyncio.Task[Any]] = []
-
-    async def leaves_work_behind(ctx: Context) -> int:
-        call = ctx.invoke(OperationKind.MODEL_CALL, "m", MODEL_ACTION, {"message": "late"})
-        background.append(asyncio.create_task(call))
-        await asyncio.sleep(0.01)
-        return 1
-
-    backend = NativeBackend(runtime, registry(a=leaves_work_behind))
-    result = await backend.run(ExecutionRequest("run-1", "a"))
-    assert result.status is ExecutionStatus.COMPLETED
-    gate.set()
-    await asyncio.gather(*background)
-    order = [str(e.event_type) for e in events.events]
-    assert order.index("run.completed") < order.index("operation.completed")
-    started = identities(events, T.RUN_STARTED)
-    assert started[0] is not None
-    assert identities(events, T.OPERATION_COMPLETED) == started
-    assert runtime.audit.observer_failures == {"BrokenObserver": len(events.events)}
-
-
-async def test_a_late_event_is_never_attributed_to_a_later_execution_of_the_same_run_id() -> None:
-    gate, events = asyncio.Event(), RecordedEvents()
-    runtime = await slow_model_runtime(gate, events)
-    background: list[asyncio.Task[Any]] = []
-
-    async def leaves_work_behind(ctx: Context) -> int:
-        call = ctx.invoke(OperationKind.MODEL_CALL, "m", MODEL_ACTION, {"message": "late"})
-        background.append(asyncio.create_task(call))
-        await asyncio.sleep(0.01)
-        return 1
-
-    released = asyncio.Event()
-
-    async def second(ctx: Context) -> int:
-        await ctx.invoke(OperationKind.MODEL_CALL, "m", MODEL_ACTION, {"message": "now"})
-        gate.set()
-        await asyncio.gather(*background)
-        released.set()
-        return 2
-
-    backend = NativeBackend(runtime, registry(a=leaves_work_behind, b=second))
-    await backend.run(ExecutionRequest("run-1", "a"))
-    await asyncio.create_task(backend.run(ExecutionRequest("run-1", "b")))
-    assert released.is_set()
-    first, later = identities(events, T.RUN_STARTED)
-    assert first != later
-    completed = [
-        (e.attributes.get(RUN_IDENTITY_ATTRIBUTE), e.operation_id)
-        for e in events.events
-        if e.event_type is T.OPERATION_COMPLETED
-    ]
-    authorized = {
-        e.operation_id: e.attributes.get(RUN_IDENTITY_ATTRIBUTE)
-        for e in events.events
-        if e.event_type is T.OPERATION_AUTHORIZED
-    }
-    assert len(completed) == 2
-    for identity, operation_id in completed:
-        assert identity in (None, authorized[operation_id])
-    assert (later, next(o for o, i in authorized.items() if i == later)) in completed
-
-
-def test_an_operation_that_carries_its_run_identity_wins_over_the_tracked_one() -> None:
-    sink = Kept()
-    emitter = emitter_with(sink)
-    emitter.emit(T.RUN_STARTED, "run-1", attributes={RUN_IDENTITY_ATTRIBUTE: "second"})
-    with emitter.operation(unit(run_identity="first")):
-        emitter.emit(T.OPERATION_COMPLETED, "run-1", operation_id="op-1")
-        emitter.emit(T.OPERATION_COMPLETED, "run-2", operation_id="op-9")
-    emitter.emit(T.OPERATION_COMPLETED, "run-1", operation_id="op-2")
-    assert [e.attributes.get(RUN_IDENTITY_ATTRIBUTE) for e in sink.events[1:]] == [
-        "first",
-        None,
-        "second",
-    ]
-
-
-def test_two_emitters_do_not_share_run_identities_and_the_context_trail_is_bounded() -> None:
-    one, other = Kept(), Kept()
-    first, second = emitter_with(one), emitter_with(other)
-    for number in range(MAX_CONTEXT_RUNS * 3):
-        first.emit(
-            T.RUN_STARTED, f"run-{number}", attributes={RUN_IDENTITY_ATTRIBUTE: f"i{number}"}
-        )
-    first.emit(T.RUN_COMPLETED, "run-0", attributes={RUN_IDENTITY_ATTRIBUTE: "i0"})
-    first.emit(T.BLOCK_STARTED, "run-0")
-    first.emit(T.BLOCK_STARTED, "run-1")
-    second.emit(T.BLOCK_STARTED, "run-1")
-    assert RUN_IDENTITY_ATTRIBUTE not in one.events[-2].attributes
-    assert one.events[-1].attributes[RUN_IDENTITY_ATTRIBUTE] == "i1"
-    assert RUN_IDENTITY_ATTRIBUTE not in other.events[-1].attributes
-    assert len(_RUN_TRAIL.get()) <= MAX_CONTEXT_RUNS

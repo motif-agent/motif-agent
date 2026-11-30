@@ -36,9 +36,7 @@ RUN_EVENTS = frozenset(
     {AuditEventType.RUN_STARTED, AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED}
 )
 RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
-MAX_TRACKED_RUNS = 65536
 PRE_DISPATCH_TRANSITIONS = frozenset({EffectState.INTENT_RECORDED, EffectState.AUTHORIZED})
-MAX_CONTEXT_RUNS = 32
 OBSERVE_SITE = "observe"
 LINK_SITE = "link"
 ACTIVATE_SITE = "activate"
@@ -118,11 +116,6 @@ class OperationAudit:
     run_identity: str | None = None
 
 
-_RUN_TRAIL: ContextVar[tuple[tuple[object, str, str], ...]] = ContextVar(
-    "agent_audit_run_trail", default=()
-)
-
-
 _CURRENT_OPERATION: ContextVar[OperationAudit | None] = ContextVar(
     "agent_current_operation_audit", default=None
 )
@@ -167,8 +160,6 @@ class AuditEmitter:
         self._observers = tuple(observers)
         self._trace_link = trace_link
         self._write_failures = 0
-        self._run_identities: dict[str, str] = {}
-        self._trail_owner = object()
         self._failures = FailureTally("sdk/audit.py", __name__)
 
     def _identified(
@@ -179,51 +170,6 @@ class AuditEmitter:
         current = _CURRENT_OPERATION.get()
         if current is not None and current.run_id == run_id and current.run_identity:
             attributes[RUN_IDENTITY_ATTRIBUTE] = current.run_identity
-            return
-        held = self._run_identities.get(run_id)
-        local = self._local_identity(run_id)
-        if local is None:
-            chosen = held
-        elif held is None or held == local:
-            chosen = local
-        else:
-            return
-        if chosen is not None:
-            attributes[RUN_IDENTITY_ATTRIBUTE] = chosen
-
-    def _local_identity(self, run_id: str) -> str | None:
-        owner = self._trail_owner
-        for holder, held_run, identity in _RUN_TRAIL.get():
-            if holder is owner and held_run == run_id:
-                return identity
-        return None
-
-    def _without_local(self, run_id: str) -> tuple[tuple[object, str, str], ...]:
-        owner = self._trail_owner
-        return tuple(
-            entry for entry in _RUN_TRAIL.get() if entry[0] is not owner or entry[1] != run_id
-        )
-
-    def _track_run(self, event: AuditEvent) -> None:
-        identity = event.attributes.get(RUN_IDENTITY_ATTRIBUTE)
-        if event.event_type is not AuditEventType.RUN_STARTED or identity is None:
-            return
-        tracked = self._run_identities
-        tracked.pop(event.run_id, None)
-        tracked[event.run_id] = identity
-        while len(tracked) > MAX_TRACKED_RUNS:
-            del tracked[next(iter(tracked))]
-        entry = (self._trail_owner, event.run_id, identity)
-        _RUN_TRAIL.set((*self._without_local(event.run_id), entry)[-MAX_CONTEXT_RUNS:])
-
-    def _untrack_run(self, event: AuditEvent) -> None:
-        if event.event_type not in RUN_END_EVENTS:
-            return
-        identity = event.attributes.get(RUN_IDENTITY_ATTRIBUTE)
-        if self._run_identities.get(event.run_id) == identity:
-            self._run_identities.pop(event.run_id, None)
-        if self._local_identity(event.run_id) == identity:
-            _RUN_TRAIL.set(self._without_local(event.run_id))
 
     @property
     def observer_failures(self) -> dict[str, int]:
@@ -335,11 +281,7 @@ class AuditEmitter:
                 policy_version or self._policy_version,
             ),
         )
-        try:
-            self._append(event)
-        finally:
-            self._untrack_run(event)
-        self._track_run(event)
+        self._append(event)
         self._observe(event)
 
     async def aemit(
@@ -378,11 +320,7 @@ class AuditEmitter:
                 policy_version or self._policy_version,
             ),
         )
-        try:
-            await self._aappend(event)
-        finally:
-            self._untrack_run(event)
-        self._track_run(event)
+        await self._aappend(event)
         self._observe(event)
 
     def _observe(self, event: AuditEvent) -> None:

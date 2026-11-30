@@ -21,8 +21,6 @@ from motif.agent.devtools.trace import (
 )
 from motif.agent.ext.audit_jsonl import JsonlAuditSink, read_audit_log
 from motif.agent.sdk import Context, ReleaseResult
-from motif.agent.sdk.audit import AuditEmitter, AuditWriteFailed
-from motif.agent.sdk.runtime import wall_clock
 from test_trace_fallback import record_both
 
 RUN_IDENTITY = "run_identity"
@@ -122,35 +120,6 @@ async def test_every_event_of_a_run_carries_its_run_identity() -> None:
     child_kinds = {e.event_type for e in recorded.events if e.run_id == "demo~worker.1"}
     assert AuditEventType.VERIFICATION_COMPLETED in child_kinds
     assert app.runtime.audit._run_identities == {}
-
-
-def test_a_run_whose_start_or_end_was_not_recorded_is_not_tracked() -> None:
-    class Sink:
-        def __init__(self) -> None:
-            self.failing = True
-            self.events: list[AuditEvent] = []
-
-        def append(self, event: AuditEvent) -> None:
-            if self.failing:
-                raise OSError("disk full")
-            self.events.append(event)
-
-    sink = Sink()
-    emitter = AuditEmitter(sink=sink, clock=wall_clock, fail_closed=True, policy_version="policy-1")
-    identity = {RUN_IDENTITY: "20260101T000000.000000Z_lost_1"}
-    with pytest.raises(AuditWriteFailed):
-        emitter.emit(AuditEventType.RUN_STARTED, "lost", attributes=identity)
-    assert emitter._run_identities == {}
-    sink.failing = False
-    emitter.emit(AuditEventType.RUN_STARTED, "lost", attributes=identity)
-    emitter.emit(AuditEventType.OPERATION_COMPLETED, "lost", operation_id="op-1")
-    emitter.emit(AuditEventType.OPERATION_COMPLETED, "other", operation_id="op-2")
-    assert sink.events[1].attributes == identity
-    assert sink.events[2].attributes == {}
-    sink.failing = True
-    with pytest.raises(AuditWriteFailed):
-        emitter.emit(AuditEventType.RUN_COMPLETED, "lost", attributes=identity)
-    assert emitter._run_identities == {}
 
 
 def test_two_executions_of_one_run_id_are_listed_instead_of_merged(

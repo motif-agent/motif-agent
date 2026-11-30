@@ -295,7 +295,7 @@ class IssuanceLedger(Protocol):
     def supersede(self, run_id: str, held: Receipt, newer: Receipt) -> None: ...
 
 
-AUTHENTICATED_CACHE_SIZE = 4096
+AUTHENTICATED_CACHE_SIZE = 1024
 _PLAIN_ZONES = (timezone, type(None))
 
 

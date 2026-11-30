@@ -140,3 +140,44 @@ async def test_a_context_outside_an_app_has_no_providers() -> None:
     async with runtime.run("loose") as ctx:
         with pytest.raises(SdkError, match="does not belong to an App"):
             ctx.anthropic()
+
+
+async def test_a_run_opened_on_the_runtime_closes_its_clients_too() -> None:
+    from motif.agent.app_http import clients_of
+
+    app = app_with_provider([])
+    opened: list[httpx2.AsyncClient] = []
+    for index in range(3):
+        async with app.runtime.run(f"request-{index}") as ctx:
+            opened.append(app.http("anthropic").client(ctx))
+            held = clients_of(ctx)
+            assert held.open_count(f"request-{index}") == 1
+    assert all(client.is_closed for client in opened)
+    assert held._open == {}
+
+
+async def test_a_failed_run_closes_its_clients() -> None:
+    app = app_with_provider([])
+    opened: list[httpx2.AsyncClient] = []
+    with pytest.raises(ValueError, match="boom"):
+        async with app.runtime.run("failing") as ctx:
+            opened.append(app.http("anthropic").client(ctx))
+            raise ValueError("boom")
+    assert opened[0].is_closed
+
+
+async def test_a_delegated_run_closes_the_clients_it_opened() -> None:
+    app = app_with_provider([])
+    opened: list[httpx2.AsyncClient] = []
+
+    @app.agent
+    async def worker(ctx: Context) -> str:
+        opened.append(app.http("anthropic").client(ctx))
+        return "done"
+
+    @app.agent(delegates_to=[worker])
+    async def boss(ctx: Context) -> bool:
+        await ctx.delegate(worker)
+        return opened[0].is_closed
+
+    assert await app.arun(boss) is True

@@ -48,6 +48,7 @@ _BY_RUNTIME: "weakref.WeakKeyDictionary[Runtime, ProviderClients]" = weakref.Wea
 
 def attach(runtime: "Runtime", clients: ProviderClients) -> None:
     _BY_RUNTIME[runtime] = clients
+    runtime.add_run_closer(clients.close_run)
 
 
 async def close_run(runtime: "Runtime", run_id: str) -> None:

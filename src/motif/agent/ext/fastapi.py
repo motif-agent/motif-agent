@@ -54,7 +54,11 @@ async def _run_id_active(request: Request, error: Exception) -> "JSONResponse":
 
 
 async def _effect_conflict(request: Request, error: Exception) -> "JSONResponse":
-    return _error(409, "effect_id_conflict", error)
+    body = {"error": "effect_id_conflict", "type": type(error).__name__}
+    state = getattr(error, "state", None)
+    if state is not None:
+        body["state"] = str(getattr(state, "value", state))
+    return JSONResponse(body, status_code=409)
 
 
 async def _capacity(request: Request, error: Exception) -> "JSONResponse":

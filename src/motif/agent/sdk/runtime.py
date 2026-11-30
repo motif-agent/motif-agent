@@ -1,7 +1,9 @@
 import asyncio
+import logging
 import warnings
 from collections.abc import (
     AsyncIterator,
+    Awaitable,
     Callable,
     Iterable,
     Mapping,
@@ -70,6 +72,7 @@ from motif.agent.core.run_identity import (
 )
 from motif.agent.core.signing import HmacVerifier, SignatureVerifier, Signer
 from motif.agent.sdk._run_lifecycle import RunNotActive as RunNotActive
+from motif.agent.sdk._run_lifecycle import enter_run, leave_run
 from motif.agent.sdk.adapters import JsonFunction
 from motif.agent.sdk.analysis import AnalysisSnapshot, KnownDimensions
 from motif.agent.sdk.audit import (
@@ -805,8 +808,44 @@ class Runtime:
         async with self._run_scope(external_id, principal, closing_seconds) as context:
             yield context
 
+    _run_closers: tuple[Callable[[str], Awaitable[None]], ...] = ()
+
+    def add_run_closer(self, closer: Callable[[str], Awaitable[None]]) -> None:
+        self._run_closers = (*self._run_closers, closer)
+
+    async def _close_run_resources(self, external_id: str) -> None:
+        for closer in self._run_closers:
+            try:
+                await closer(external_id)
+            except Exception:
+                logging.getLogger(__name__).warning(
+                    f"sdk/runtime.py: run: '{external_id}': a run closer failed", exc_info=True
+                )
+
     @asynccontextmanager
     async def _run_scope(
+        self,
+        external_id: str,
+        principal: PrincipalContext,
+        closing_seconds: float,
+        entry: str | None = None,
+        attributes: Mapping[str, str] | None = None,
+        delegated: bool = False,
+    ) -> AsyncIterator["Context"]:
+        try:
+            async with self._claimed_run_scope(
+                external_id, principal, closing_seconds, entry, attributes, delegated
+            ) as context:
+                previous = enter_run(context._lifecycle)
+                try:
+                    yield context
+                finally:
+                    leave_run(context._lifecycle, previous)
+        finally:
+            await self._close_run_resources(external_id)
+
+    @asynccontextmanager
+    async def _claimed_run_scope(
         self,
         external_id: str,
         principal: PrincipalContext,

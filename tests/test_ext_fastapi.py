@@ -383,3 +383,105 @@ def test_the_status_map_can_be_overridden_without_mutating_the_default() -> None
     assert isinstance(response, JSONResponse)
     assert response.status_code == 403
     assert json.loads(bytes(response.body))["decision"] == "block"
+
+
+class _StatefulConflict(EffectIdConflict):
+    def __init__(self, message: str, state: Any) -> None:
+        super().__init__(message)
+        self.state = state
+
+
+@pytest.mark.parametrize(
+    ("error", "state"),
+    [
+        (_StatefulConflict("secret detail", "unknown"), "unknown"),
+        (_StatefulConflict("secret detail", None), None),
+        (EffectIdConflict("secret detail"), None),
+    ],
+)
+async def test_an_effect_conflict_reports_the_effect_state_when_it_is_known(
+    error: Exception, state: str | None
+) -> None:
+    api = make_app(make_runtime())
+
+    @api.get("/conflict")
+    async def conflict() -> Any:
+        raise error
+
+    async with client(api) as http:
+        response = await http.get("/conflict")
+    assert response.status_code == 409
+    expected = {"error": "effect_id_conflict", "type": type(error).__name__}
+    assert response.json() == (expected if state is None else {**expected, "state": state})
+
+
+def provider_app() -> Any:
+    import httpx2
+
+    from motif.agent import App
+
+    app = App.development(audit=None, banner=False, summary=False)
+    transport = httpx2.MockTransport(lambda request: httpx2.Response(200, json={}))
+    app.provider("svc", origins=["https://svc.example"], transport=transport)
+    return app
+
+
+async def test_provider_clients_are_closed_when_the_request_run_ends() -> None:
+    from motif.agent.app_http import clients_of
+
+    app = provider_app()
+    api = FastAPI()
+    install(api, app)
+    opened: list[Any] = []
+
+    @api.get("/fetch")
+    async def fetch(ctx: Annotated[Context, Depends(motif_context)]) -> dict[str, int]:
+        handle = app.http("svc").client(ctx)
+        opened.append((clients_of(ctx), handle))
+        response = await handle.get("https://svc.example/ping")
+        return {"status": response.status_code}
+
+    @api.get("/broken")
+    async def broken(ctx: Annotated[Context, Depends(motif_context)]) -> dict[str, int]:
+        opened.append((clients_of(ctx), app.http("svc").client(ctx)))
+        raise SdkError("secret detail")
+
+    async with client(api) as http:
+        assert (await http.get("/fetch")).json() == {"status": 200}
+        assert (await http.get("/fetch")).status_code == 200
+        assert (await http.get("/broken")).status_code == 500
+    assert len(opened) == 3
+    assert all(handle.is_closed for _, handle in opened)
+    assert opened[0][0]._open == {}
+
+
+async def test_an_app_run_inside_a_request_run_is_refused() -> None:
+    app = provider_app()
+
+    @app.agent
+    async def inner(ctx: Context) -> str:
+        return "inner"
+
+    api = FastAPI()
+    install(api, app)
+    refusals: list[str] = []
+
+    @api.get("/nested")
+    async def nested(ctx: Annotated[Context, Depends(motif_context)]) -> dict[str, str]:
+        try:
+            await app.arun(inner)
+        except SdkError as error:
+            refusals.append(str(error))
+            raise
+        return {"result": "unexpected"}
+
+    @api.get("/direct")
+    async def direct(ctx: Annotated[Context, Depends(motif_context)]) -> dict[str, str]:
+        return {"result": await inner(ctx)}
+
+    async with client(api) as http:
+        response = await http.get("/nested")
+        assert response.status_code == 500
+        assert response.json()["error"] == "sdk_error"
+        assert (await http.get("/direct")).json() == {"result": "inner"}
+    assert "call the agent directly with ctx, or use ctx.delegate" in refusals[0]

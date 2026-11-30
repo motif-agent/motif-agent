@@ -6,6 +6,7 @@ from typing import Any, cast, overload
 from motif.agent.app_checks import CheckFunction, adapt_check
 from motif.agent.core.effects import RecoveryMode
 from motif.agent.core.kernel import Route
+from motif.agent.sdk.agent_calls import AgentRef
 from motif.agent.sdk.decorators import FunctionVerifier, Registered, agent, block, register
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.nodes import NodeKind, node_spec_of, route_text
@@ -13,6 +14,7 @@ from motif.agent.sdk.tool_keys import KeyScope, KeySource
 
 MODULE = "app_registry.py"
 DEFAULT_ACTION = "call"
+KEYED_SCOPES = frozenset({"explicit", "call"})
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
@@ -98,6 +100,10 @@ def split_name(name: str) -> tuple[str, str]:
     return resource, action
 
 
+def declares_key(tool_key: Any) -> bool:
+    return tool_key.source is not None or str(tool_key.scope) in KEYED_SCOPES
+
+
 class ToolDecorator:
     def __init__(self, registrar: "Registrar", name: str | None, options: dict[str, Any]) -> None:
         self._registrar = registrar
@@ -113,8 +119,7 @@ class ToolDecorator:
         if registrar.namespace:
             resource = f"{registrar.namespace}.{resource}"
         registered = cast(Registered[P, R], register(resource, action, **self._options)(function))
-        tool_key = registered.tool_key
-        keyed = tool_key.source is not None or tool_key.scope == "explicit"
+        keyed = declares_key(registered.tool_key)
         registrar._declare_tool(ToolDeclaration(registered, self._name is not None, keyed))
         return registered
 
@@ -230,6 +235,8 @@ class Registrar:
         requires: Iterable[str] = (),
         description: str | None = None,
         calls: Iterable[Any] | None = None,
+        calls_agents: Iterable[AgentRef] | None = None,
+        delegates_to: Iterable[AgentRef] | None = None,
     ) -> Callable[[Callable[P, Awaitable[R]]], Callable[P, Awaitable[R]]]: ...
 
     def agent[**P, R](
@@ -240,6 +247,8 @@ class Registrar:
         requires: Iterable[str] = (),
         description: str | None = None,
         calls: Iterable[Any] | None = None,
+        calls_agents: Iterable[AgentRef] | None = None,
+        delegates_to: Iterable[AgentRef] | None = None,
     ) -> Any:
         def decorate(target: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
             self._ensure_open("agent")
@@ -248,6 +257,8 @@ class Registrar:
                 requires=(*self._requires, *requires),
                 description=description,
                 calls=self._calls if declared is None else declared,
+                calls_agents=calls_agents,
+                delegates_to=delegates_to,
             )(target)
             self._declarations.add_agent(wrapped, self._owner())
             return wrapped

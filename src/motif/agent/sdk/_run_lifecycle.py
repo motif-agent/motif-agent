@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from motif.agent.core.release import ReleaseResult
@@ -74,3 +75,24 @@ class RunLifecycle:
                 f"sdk/_run_lifecycle.py: run: '{self.run_id}' still has {self.snapshot.leases} "
                 "operations after they were cancelled"
             )
+
+
+_CURRENT_RUN: ContextVar[RunLifecycle | None] = ContextVar("agent_current_run", default=None)
+
+
+def current_run() -> RunLifecycle | None:
+    lifecycle = _CURRENT_RUN.get()
+    if lifecycle is None or lifecycle.finished:
+        return None
+    return lifecycle
+
+
+def enter_run(lifecycle: RunLifecycle) -> RunLifecycle | None:
+    previous = _CURRENT_RUN.get()
+    _CURRENT_RUN.set(lifecycle)
+    return previous
+
+
+def leave_run(lifecycle: RunLifecycle, previous: RunLifecycle | None) -> None:
+    if _CURRENT_RUN.get() is lifecycle:
+        _CURRENT_RUN.set(previous)

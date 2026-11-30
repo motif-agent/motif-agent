@@ -256,3 +256,64 @@ def test_check_rejects_an_unknown_posture(capsys: pytest.CaptureFixture[str]) ->
 def test_check_requires_an_app(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["check"]) == 2
     assert "--app" in capsys.readouterr().err
+
+
+GLOBAL_KEY_APP = """
+from motif.agent.devtools import AgentApp
+from motif.agent.sdk import Context, Runtime, agent, register
+
+
+@register("payments", "charge", key="order_id", key_scope="global")
+async def charge(order_id: str) -> str:
+    return order_id
+
+
+@register("notes", "save", key="note_id", key_scope="run")
+async def save(note_id: str) -> str:
+    return note_id
+
+
+@agent
+async def pay(ctx: Context, order_id: str) -> str:
+    return await ctx.tool(charge, order_id)
+
+
+def build() -> AgentApp:
+    return AgentApp(
+        runtime=Runtime.development(agents=[pay], registered=[charge, save]), agents=[pay]
+    )
+
+
+def build_run_scoped() -> AgentApp:
+    return AgentApp(runtime=Runtime.development(agents=[pay], registered=[save]), agents=[pay])
+"""
+
+
+def test_check_warns_about_a_global_key_on_the_in_memory_journal(
+    modules: ModuleWriter, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(GLOBAL_KEY_APP, "global_key")
+    assert main(["check", "--app", f"{name}:build"]) == 0
+    captured = capsys.readouterr()
+    out = captured.out.splitlines()
+    warning = out[out.index("warnings:") + 1]
+    assert warning.startswith("  devtools/checks.py: journal: the effect journal is in memory")
+    assert "payments.charge" in warning and "notes.save" not in warning
+    assert out[-1] == "result: ok"
+    assert captured.err.startswith("warning: devtools/checks.py: journal: ")
+    assert main(["check", "--app", f"{name}:build", "--format", "json"]) == 0
+    record = json.loads(capsys.readouterr().out)
+    assert record["ok"] is True and record["problems"] == []
+    assert len(record["warnings"]) == 1
+
+
+def test_check_has_no_journal_warning_without_a_global_key(
+    modules: ModuleWriter, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(GLOBAL_KEY_APP, "global_key")
+    assert main(["check", "--app", f"{name}:build_run_scoped"]) == 0
+    captured = capsys.readouterr()
+    assert "warnings:" not in captured.out
+    assert captured.err == ""
+    assert main(["check", "--app", f"{name}:build_run_scoped", "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["warnings"] == []

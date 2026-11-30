@@ -16,7 +16,12 @@ from motif.agent.devtools.span_trace import (
     SpanTrace,
     build_span_trace,
 )
-from motif.agent.devtools.trace import RunTrace, TracedOperation, build_trace
+from motif.agent.devtools.trace import (
+    RunTrace,
+    TracedOperation,
+    build_trace,
+    execution_events,
+)
 from motif.agent.ext.audit_jsonl import read_audit_log
 from motif.agent.ext.otel import (
     ATTRIBUTE_PREFIX,
@@ -218,9 +223,10 @@ def audit_span_trace(
     *,
     torn_tail: bool = False,
     invalid_lines: Sequence[int] = (),
+    execution: str | None = None,
 ) -> SpanTrace:
     by_run: dict[str, list[AuditEvent]] = defaultdict(list)
-    for event in events:
+    for event in execution_events(events, run_id, execution):
         by_run[event.run_id].append(event)
     nodes: list[SpanNode] = []
     for name, group in by_run.items():
@@ -230,8 +236,12 @@ def audit_span_trace(
     return build_span_trace(read, run_id)
 
 
-def trace_audit_as_spans(path: str | Path, run_id: str) -> SpanTrace:
+def trace_audit_as_spans(path: str | Path, run_id: str, execution: str | None = None) -> SpanTrace:
     log = read_audit_log(path)
     return audit_span_trace(
-        log.events, run_id, torn_tail=log.torn_tail, invalid_lines=log.invalid_lines
+        log.events,
+        run_id,
+        torn_tail=log.torn_tail,
+        invalid_lines=log.invalid_lines,
+        execution=execution,
     )

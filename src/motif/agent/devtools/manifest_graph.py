@@ -20,6 +20,10 @@ from motif.agent.sdk.decorators import FunctionVerifier
 from motif.agent.sdk.nodes import NodeKind, NodeSpec, node_spec_of, route_text
 
 FOLLOWED_KINDS = frozenset({NodeKind.AGENT, NodeKind.BLOCK})
+TARGET_FACT_KINDS = frozenset({FactKind.TOOL, FactKind.DELEGATE})
+DECLARED_API_KINDS = frozenset(
+    {FactKind.TOOL, FactKind.MODEL, FactKind.PARALLEL, FactKind.DELEGATE}
+)
 
 
 @dataclass
@@ -146,7 +150,7 @@ class Builder:
 
     def _site(self, caller: NodeSpec, function: Any, site: CallSite) -> None:
         if site.fact is not None:
-            self._context_site(caller.node_id, site, site.fact)
+            self._context_site(caller.node_id, site, site.fact, function)
             return
         resolved, value = resolve(function, site.dotted_path)
         if resolved:
@@ -181,14 +185,19 @@ class Builder:
         self.graph.edge(caller_id, target, Certainty.UNRESOLVED)
         self.graph.report("warning", code, message, caller_id)
 
-    def _context_site(self, caller_id: str, site: CallSite, fact: CallFact) -> None:
+    def _context_site(
+        self, caller_id: str, site: CallSite, fact: CallFact, function: Any = None
+    ) -> None:
         if fact.unresolved_reason is not None:
-            detail = (
-                "it uses the context in a way the analyser does not follow"
-                if fact.kind is FactKind.CONTEXT_USE
-                else "its arguments are not string literals or module constants, "
-                "so the target is unknown"
-            )
+            if fact.kind in DECLARED_API_KINDS:
+                detail = fact.unresolved_reason
+            elif fact.kind is FactKind.CONTEXT_USE:
+                detail = "it uses the context in a way the analyser does not follow"
+            else:
+                detail = (
+                    "its arguments are not string literals or module constants, "
+                    "so the target is unknown"
+                )
             self._unresolved(
                 caller_id,
                 site,
@@ -197,10 +206,38 @@ class Builder:
             )
             return
         certainty = _positional(site)
-        if fact.route is not None:
+        if fact.kind in TARGET_FACT_KINDS and function is not None:
+            self._target_site(caller_id, site, fact, function, certainty)
+        elif fact.route is not None:
             self.graph.route(caller_id, fact.route, certainty)
         elif fact.dimension is not None:
             self.graph.dimension(caller_id, fact.dimension, certainty)
+
+    def _target_site(
+        self, caller_id: str, site: CallSite, fact: CallFact, function: Any, certainty: Certainty
+    ) -> None:
+        resolved, value = resolve(function, fact.target)
+        spec = node_spec_of(value) if resolved else None
+        if spec is None:
+            return
+        self.add(spec, value)
+        self.graph.edge(caller_id, spec.node_id, certainty)
+        if fact.kind is FactKind.DELEGATE:
+            self._check_delegation(caller_id, spec, site)
+
+    def _check_delegation(self, caller_id: str, target: NodeSpec, site: CallSite) -> None:
+        caller = self.graph.nodes.get(caller_id)
+        if caller is None or caller[0].kind is not NodeKind.AGENT:
+            return
+        if target.node_id not in (caller[0].delegates_to or frozenset()):
+            self.graph.report(
+                "warning",
+                "delegation_not_declared",
+                f"{caller[0].name} delegates to {target.name} but does not list it in "
+                f"delegates_to, so the delegation is refused at run time "
+                f"({_site_location(site)}).",
+                caller_id,
+            )
 
 
 def _verification_check(verifier: Any) -> Any:

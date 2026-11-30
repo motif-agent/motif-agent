@@ -6,15 +6,17 @@ from typing import Protocol
 from motif.agent.core.kernel import Route
 from motif.agent.ext.analyzer_facts import (
     AWAITABLE_FACT_KINDS,
+    CORE_CONTEXT_METHODS,
+    DECLARED_API_METHODS,
     FOLLOWED_HELPER_DEPTH,
-    UNDERSTOOD_CONTEXT_METHODS,
+    ROUTE_FACT_KINDS,
     AgentFacts,
     CallFact,
     FactKind,
     SourceLocation,
 )
 
-_UNDERSTOOD_NAMES = tuple(UNDERSTOOD_CONTEXT_METHODS)
+_UNDERSTOOD_NAMES = CORE_CONTEXT_METHODS
 UNDERSTOOD_CALLS_TEXT = f"{', '.join(_UNDERSTOOD_NAMES[:-1])} and {_UNDERSTOOD_NAMES[-1]}"
 
 ANALYSIS_ASSUMPTIONS = (
@@ -30,6 +32,9 @@ ANALYSIS_ASSUMPTIONS = (
     f"ext/analyzer.py: helpers: module-level functions receiving the context are followed "
     f"to depth {FOLLOWED_HELPER_DEPTH}",
     "ext/analyzer.py: escapes: any other use of the context is recorded as unresolved",
+    f"ext/analyzer.py: declared API: {', '.join(DECLARED_API_METHODS)} are understood when their "
+    "target is a registered tool, an agent or a literal model name that resolves statically; "
+    "parallel runs the calls and lambdas it is given",
     "ext/analyzer.py: runtime: static results do not replace runtime enforcement",
 )
 
@@ -172,7 +177,7 @@ def _fact_finding(fact: CallFact, configuration: AnalysisConfiguration) -> Findi
         )
     if fact.kind is FactKind.VERIFY:
         return _verify_finding(fact, configuration)
-    if fact.kind in (FactKind.INVOKE, FactKind.CALL):
+    if fact.kind in ROUTE_FACT_KINDS:
         return _route_finding(fact, configuration)
     return None
 

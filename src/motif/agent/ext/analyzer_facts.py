@@ -14,9 +14,11 @@ from motif.viewer.analysis import (
     conditional_calls,
     dotted_path,
     find_function,
+    resolve,
 )
 
 from motif.agent.core.kernel import MODEL_ACTION, OperationKind, Route
+from motif.agent.sdk.nodes import NodeKind, node_spec_of
 
 FOLLOWED_HELPER_DEPTH = 1
 
@@ -30,6 +32,10 @@ class FactKind(StrEnum):
     CALL = "call"
     RELEASE = "release"
     CONTEXT_USE = "context_use"
+    TOOL = "tool"
+    MODEL = "model"
+    PARALLEL = "parallel"
+    DELEGATE = "delegate"
 
 
 @dataclass(frozen=True)
@@ -52,6 +58,7 @@ class CallFact:
     unresolved_reason: str | None = None
     via: tuple[str, ...] = ()
     awaited: bool = True
+    target: tuple[str, ...] = ()
 
     @property
     def route(self) -> Route | None:
@@ -71,16 +78,77 @@ OPERATION_KIND_NAMES = frozenset(OperationKind.__members__)
 IGNORED_CONTEXT_METHODS = frozenset({"read", "annotate"})
 IGNORED_CONTEXT_ATTRIBUTES = frozenset({"run_id"})
 AWAITABLE_FACT_KINDS = frozenset(
-    {FactKind.VERIFY, FactKind.INVOKE, FactKind.CALL, FactKind.RELEASE}
+    {
+        FactKind.VERIFY,
+        FactKind.INVOKE,
+        FactKind.CALL,
+        FactKind.RELEASE,
+        FactKind.TOOL,
+        FactKind.MODEL,
+        FactKind.PARALLEL,
+        FactKind.DELEGATE,
+    }
 )
+ROUTE_FACT_KINDS = frozenset({FactKind.INVOKE, FactKind.CALL, FactKind.TOOL, FactKind.MODEL})
+PARALLEL_METHOD = "parallel"
+
+Resolver = Callable[[tuple[str, ...]], object | None]
+
+
+def _is_parallel_call(node: ast.Call) -> bool:
+    function = node.func
+    return (
+        isinstance(function, ast.Attribute)
+        and function.attr == PARALLEL_METHOD
+        and isinstance(function.value, ast.Name)
+    )
+
+
+def _parallel_operands(node: ast.expr) -> list[ast.expr] | None:
+    if isinstance(node, ast.Starred):
+        inner = node.value
+        if isinstance(inner, ast.ListComp | ast.GeneratorExp):
+            return [inner.elt]
+        if isinstance(inner, ast.List | ast.Tuple):
+            return list(inner.elts)
+        return None
+    return [node]
+
+
+def _run_by_parallel(node: ast.expr) -> ast.Call | None:
+    if isinstance(node, ast.Lambda):
+        node = node.body
+    return node if isinstance(node, ast.Call) else None
+
+
+def _parallel_run_calls(tree: ast.AST) -> set[int]:
+    run: set[int] = set()
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and _is_parallel_call(node)):
+            continue
+        for argument in node.args:
+            for operand in _parallel_operands(argument) or ():
+                call = _run_by_parallel(operand)
+                if call is not None:
+                    run.add(id(call))
+    return run
 
 
 def _awaited_calls(tree: ast.AST) -> set[int]:
-    return {
+    awaited = {
         id(node.value)
         for node in ast.walk(tree)
         if isinstance(node, ast.Await) and isinstance(node.value, ast.Call)
     }
+    return awaited | _parallel_run_calls(tree)
+
+
+def resolver_for(function: object) -> Resolver:
+    def resolver(path: tuple[str, ...]) -> object | None:
+        resolved, value = resolve(function, path)
+        return value if resolved else None
+
+    return resolver
 
 
 def _string_literal(node: ast.expr | None, constants: dict[str, str]) -> str | None:
@@ -156,11 +224,13 @@ class _Collector:
         helpers: dict[str, FunctionNode],
         constants: dict[str, str],
         awaited: set[int],
+        resolver: Resolver | None = None,
     ) -> None:
         self._file = file
         self._constants = constants
         self._helpers = helpers
         self._awaited = awaited
+        self._resolver = resolver
 
     def collect(
         self, function: FunctionNode, context_name: str, depth: int, via: tuple[str, ...]
@@ -245,6 +315,75 @@ class _Collector:
                 action=action,
             )
         ]
+
+    def _resolved_target(self, node: ast.expr | None) -> tuple[tuple[str, ...], object | None]:
+        path = () if node is None else dotted_path(node)
+        if not path or self._resolver is None:
+            return path, None
+        return path, self._resolver(path)
+
+    def _tool_fact(self, call: ast.Call, via: tuple[str, ...]) -> CallFact:
+        path, value = self._resolved_target(_operand(call, 0, "registered"))
+        spec = node_spec_of(value)
+        if spec is None or spec.kind is not NodeKind.REGISTERED or spec.route is None:
+            reason = "tool target is not a registered tool that can be resolved statically"
+            return CallFact(
+                FactKind.TOOL, self._location(call), unresolved_reason=reason, via=via, target=path
+            )
+        kind, resource, action = spec.route
+        return CallFact(
+            FactKind.TOOL,
+            self._location(call),
+            operation_kind=kind,
+            resource=resource,
+            action=action,
+            via=via,
+            target=path,
+        )
+
+    def _model_fact(self, call: ast.Call, via: tuple[str, ...]) -> CallFact:
+        name = _string_literal(_operand(call, 0, "name"), self._constants)
+        if name is None:
+            reason = "model name is not a string literal"
+            return self._unresolved(FactKind.MODEL, call, reason, via)
+        return CallFact(
+            FactKind.MODEL,
+            self._location(call),
+            operation_kind=OperationKind.MODEL_CALL,
+            resource=name,
+            action=MODEL_ACTION,
+            via=via,
+        )
+
+    def _parallel_fact(self, call: ast.Call, via: tuple[str, ...]) -> CallFact:
+        for argument in call.args:
+            operands = _parallel_operands(argument)
+            understood = operands is not None and all(
+                _run_by_parallel(operand) is not None
+                or isinstance(operand, ast.Name | ast.Attribute)
+                for operand in operands
+            )
+            if not understood:
+                reason = "parallel arguments must be call expressions, lambdas or plain names"
+                return self._unresolved(FactKind.PARALLEL, call, reason, via)
+        if call.keywords:
+            reason = "parallel does not take keyword arguments"
+            return self._unresolved(FactKind.PARALLEL, call, reason, via)
+        return CallFact(FactKind.PARALLEL, self._location(call), via=via)
+
+    def _delegate_fact(self, call: ast.Call, via: tuple[str, ...]) -> CallFact:
+        path, value = self._resolved_target(_operand(call, 0, "agent"))
+        spec = node_spec_of(value)
+        if spec is None or spec.kind is not NodeKind.AGENT:
+            reason = "delegate target is not an agent that can be resolved statically"
+            return CallFact(
+                FactKind.DELEGATE,
+                self._location(call),
+                unresolved_reason=reason,
+                via=via,
+                target=path,
+            )
+        return CallFact(FactKind.DELEGATE, self._location(call), via=via, target=path)
 
     def _release_fact(self, call: ast.Call, via: tuple[str, ...]) -> CallFact:
         return CallFact(FactKind.RELEASE, self._location(call), via=via)
@@ -351,7 +490,13 @@ UNDERSTOOD_CONTEXT_METHODS = {
     "invoke": _Collector._invoke_fact,
     "call": _Collector._call_fact,
     "release": _Collector._release_fact,
+    "tool": _Collector._tool_fact,
+    "model": _Collector._model_fact,
+    "parallel": _Collector._parallel_fact,
+    "delegate": _Collector._delegate_fact,
 }
+CORE_CONTEXT_METHODS = ("verify", "invoke", "call", "release")
+DECLARED_API_METHODS = ("tool", "model", "parallel", "delegate")
 
 
 def _reads_ignored_attribute(node: ast.Attribute, context_name: str) -> bool:
@@ -389,7 +534,9 @@ def _find_agent(tree: ast.Module, agent_name: str, file: str) -> FunctionNode:
     raise AnalysisError(f"ext/analyzer_facts.py: {file}: agent function '{agent_name}' not found")
 
 
-def facts_from_source(source: str, file: str, agent_name: str) -> AgentFacts:
+def facts_from_source(
+    source: str, file: str, agent_name: str, resolver: Resolver | None = None
+) -> AgentFacts:
     tree = ast.parse(source, filename=file)
     agent = _find_agent(tree, agent_name, file)
     parameters = [*agent.args.posonlyargs, *agent.args.args]
@@ -402,9 +549,10 @@ def facts_from_source(source: str, file: str, agent_name: str) -> AgentFacts:
         for node in tree.body
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name != agent_name
     }
-    facts = _Collector(file, helpers, _module_string_constants(tree), _awaited_calls(tree)).collect(
-        agent, parameters[0].arg, 0, ()
+    collector = _Collector(
+        file, helpers, _module_string_constants(tree), _awaited_calls(tree), resolver
     )
+    facts = collector.collect(agent, parameters[0].arg, 0, ())
     ordered = tuple(sorted(facts, key=lambda fact: fact.location.line))
     return AgentFacts(agent_name, SourceLocation(file, agent.lineno), ordered)
 
@@ -420,7 +568,7 @@ def facts_of(agent: Callable[..., Any]) -> AgentFacts:
             f"ext/analyzer_facts.py: {agent.__name__}: source file is not available"
         )
     source = Path(file).read_text(encoding="utf-8")
-    return facts_from_source(source, file, agent.__name__)
+    return facts_from_source(source, file, agent.__name__, resolver_for(agent))
 
 
 @dataclass(frozen=True)
@@ -449,11 +597,12 @@ class _CallSiteCollector:
         constants: dict[str, str],
         awaited: set[int],
         verification_calls: bool,
+        resolver: Resolver | None = None,
     ) -> None:
         self._file = file
         self._context_name = context_name
         self._verification_calls = verification_calls
-        self._facts = _Collector(file, {}, constants, awaited)
+        self._facts = _Collector(file, {}, constants, awaited, resolver)
         self._awaited = awaited
         self.sites: list[tuple[int, int, CallSite]] = []
 
@@ -519,6 +668,7 @@ def call_sites_from_source(
     first_line: int | None = None,
     *,
     verification_calls: bool = False,
+    resolver: Resolver | None = None,
 ) -> tuple[CallSite, ...]:
     tree = ast.parse(source, filename=file)
     function = _find_function(tree, function_name, first_line, file)
@@ -531,6 +681,7 @@ def call_sites_from_source(
         _module_string_constants(tree),
         _awaited_calls(function),
         verification_calls,
+        resolver,
     )
     for call, conditional in conditional_calls(function.body):
         collector.record(call, conditional)
@@ -556,4 +707,5 @@ def call_graph_facts(
         target.__name__,
         code.co_firstlineno,
         verification_calls=verification_calls,
+        resolver=resolver_for(target),
     )

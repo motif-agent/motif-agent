@@ -181,3 +181,16 @@ async def test_a_delegated_run_closes_the_clients_it_opened() -> None:
         return opened[0].is_closed
 
     assert await app.arun(boss) is True
+
+
+async def test_a_refused_duplicate_run_leaves_the_active_run_clients_open() -> None:
+    from motif.agent.sdk import RunIdActive
+
+    app = app_with_provider([])
+    async with app.runtime.run("shared-id") as ctx:
+        client = app.http("anthropic").client(ctx)
+        with pytest.raises(RunIdActive):
+            async with app.runtime.run("shared-id"):
+                pass
+        assert not client.is_closed
+    assert client.is_closed

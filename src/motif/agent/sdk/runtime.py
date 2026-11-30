@@ -95,12 +95,15 @@ from motif.agent.sdk.context import leased as leased
 from motif.agent.sdk.delegation import DELEGATED_RUN_SEPARATOR
 from motif.agent.sdk.development import (
     DEVELOPMENT_LAYER,
+    ENVIRONMENT_VARIABLE,
+    PRODUCTION,
     FaultProfile,
     FaultyTransport,
     Fidelity,
     VirtualClock,
     declared_registry,
     development_adapters,
+    production_environment,
 )
 from motif.agent.sdk.errors import RunCapacityExceeded, RunIdActive, SdkWarning
 from motif.agent.sdk.errors import SdkError as SdkError
@@ -617,6 +620,12 @@ class Runtime:
         allow_agent_cycles: bool = False,
         require_released_returns: bool = False,
     ) -> "Runtime":
+        if production_environment():
+            raise SecurityConfigurationError(
+                f"sdk/runtime.py: development: {ENVIRONMENT_VARIABLE}={PRODUCTION} does not allow "
+                "Runtime.development(); use Runtime.local(security=SecurityConfig(...)) or "
+                "App.secure(...)"
+            )
         required = frozenset(require)
         revisable_dimensions = frozenset(revisable)
         _warn_unrequired_verifiers(verifiers, agents, required)
@@ -844,17 +853,14 @@ class Runtime:
         attributes: Mapping[str, str] | None = None,
         delegated: bool = False,
     ) -> AsyncIterator["Context"]:
-        try:
-            async with self._claimed_run_scope(
-                external_id, principal, closing_seconds, entry, attributes, delegated
-            ) as context:
-                previous = enter_run(context._lifecycle)
-                try:
-                    yield context
-                finally:
-                    leave_run(context._lifecycle, previous)
-        finally:
-            await self._close_run_resources(external_id)
+        async with self._claimed_run_scope(
+            external_id, principal, closing_seconds, entry, attributes, delegated
+        ) as context:
+            previous = enter_run(context._lifecycle)
+            try:
+                yield context
+            finally:
+                leave_run(context._lifecycle, previous)
 
     @asynccontextmanager
     async def _claimed_run_scope(
@@ -884,7 +890,10 @@ class Runtime:
             finally:
                 await context._finish(failure, closing_seconds)
         finally:
-            self._unclaim_run(identity)
+            try:
+                await self._close_run_resources(external_id)
+            finally:
+                self._unclaim_run(identity)
 
     def analysis_configuration(self) -> AnalysisSnapshot:
         return AnalysisSnapshot(

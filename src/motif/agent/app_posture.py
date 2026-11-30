@@ -9,6 +9,7 @@ from motif.agent.core.bundle import PolicyHolder
 from motif.agent.core.effects import EffectJournal, InMemoryJournal
 from motif.agent.core.permission import PrincipalDirectory
 from motif.agent.core.signing import SignatureVerifier, Signer
+from motif.agent.sdk.development import ENVIRONMENT_VARIABLE, PRODUCTION, production_environment
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.security import SecurityConfigurationError, SecurityPosture
 
@@ -16,8 +17,6 @@ if TYPE_CHECKING:
     from motif.agent.ext.otel import OtelBridge
 
 MODULE = "app.py"
-PRODUCTION = "production"
-ENVIRONMENT_VARIABLE = "MOTIF_ENV"
 DEVELOPMENT_BANNER = "[motif] development posture: not a production protection level"
 DEVELOPMENT_AUDIT_PATH = ".motif/audit.jsonl"
 LOCAL_HINT = "for local work use App.development()"
@@ -79,10 +78,6 @@ class AppSettings:
     @property
     def development(self) -> bool:
         return self.posture is SecurityPosture.DEVELOPMENT
-
-
-def production_environment() -> bool:
-    return os.environ.get(ENVIRONMENT_VARIABLE, "").strip().lower() == PRODUCTION
 
 
 def require_not_production() -> None:

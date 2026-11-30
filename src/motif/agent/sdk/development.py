@@ -1,4 +1,5 @@
 import json
+import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -17,6 +18,12 @@ Fidelity = Literal["fast", "remote"]
 
 DEVELOPMENT_LAYER = "development"
 DEVELOPMENT_OWNER = "development"
+ENVIRONMENT_VARIABLE = "MOTIF_ENV"
+PRODUCTION = "production"
+
+
+def production_environment() -> bool:
+    return os.environ.get(ENVIRONMENT_VARIABLE, "").strip().lower() == PRODUCTION
 
 
 class RemoteContractViolation(Exception): ...

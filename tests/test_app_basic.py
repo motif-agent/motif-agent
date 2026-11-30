@@ -456,6 +456,18 @@ def test_production_environment_refuses_development(monkeypatch: pytest.MonkeyPa
     assert "MOTIF_ENV" not in os.environ
 
 
+def test_production_environment_refuses_the_development_runtime_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from motif.agent.sdk import Runtime, SecurityConfigurationError, SecurityPosture
+
+    monkeypatch.setenv("MOTIF_ENV", "production")
+    with pytest.raises(SecurityConfigurationError, match="MOTIF_ENV=production"):
+        Runtime.development()
+    monkeypatch.setenv("MOTIF_ENV", "staging")
+    assert Runtime.development().posture is SecurityPosture.DEVELOPMENT
+
+
 def test_the_requires_of_an_agent_build_the_release_policy() -> None:
     app = development()
 

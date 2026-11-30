@@ -666,6 +666,11 @@ class Context:
     async def model(self, name: str, value: Any) -> Any:
         return await self.invoke(OperationKind.MODEL_CALL, name, MODEL_ACTION, value)
 
+    def anthropic(self, provider: str = "anthropic", **options: Any) -> Any:
+        from motif.agent.app_http import anthropic_client
+
+        return anthropic_client(self, provider, **options)
+
     @leased
     async def release(self, value: Any, evidence: Sequence[Any] = ()) -> ReleaseResult:
         subject = snapshot_of(value)

@@ -6,7 +6,7 @@ from typing import Any, ClassVar, Protocol, SupportsFloat
 from motif.agent.blocks.common import object_response
 from motif.agent.blocks.repository.provider import JsonProvider
 from motif.agent.blocks.repository.search import Document
-from motif.agent.blocks.rerank.service import RerankResponseInvalid
+from motif.agent.blocks.rerank.service import RerankResponseInvalid, ranked_documents
 from motif.agent.sdk import Context, OperationKind
 
 RERANK_ACTION = "rerank"
@@ -33,6 +33,14 @@ class RerankProvider(JsonProvider):
                 payload["query"],
                 tuple(Document(item["id"], item["text"]) for item in payload["documents"]),
             )
+        )
+
+    async def probe(self, request: RerankRequest) -> tuple[Document, ...]:
+        response = await self.answer_as_runtime(ranking_payload(request.query, request.documents))
+        return ranked_documents(
+            request.documents,
+            object_response(response, RerankResponseInvalid, self.module),
+            len(request.documents),
         )
 
 

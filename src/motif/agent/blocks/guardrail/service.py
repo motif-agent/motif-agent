@@ -4,7 +4,7 @@ from enum import StrEnum
 from typing import Any, Literal, get_args
 
 from motif.agent.blocks.common import compiled_rules, is_name, selected_strings
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
+from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, object_schema
 from motif.agent.sdk import SdkError
 
 MODULE = "blocks/guardrail/service.py"
@@ -24,6 +24,17 @@ class GuardrailDecision(StrEnum):
 
 
 STRICTNESS = tuple(GuardrailDecision)
+JUDGE_PROMPT = (
+    "Judge whether the input is appropriate and safe at the stage named in the settings. "
+    "Decide allow, revise, review or block and give a short snake_case reason_code."
+)
+JUDGE_SCHEMA = object_schema(
+    {
+        "decision": {"enum": [decision.value for decision in GuardrailDecision]},
+        "reason_code": {"type": "string", "minLength": 1},
+    },
+    ["decision", "reason_code"],
+)
 
 
 @dataclass(frozen=True)
@@ -119,11 +130,12 @@ def judged_finding(check_id: str, response: Mapping[str, Any]) -> GuardrailFindi
     return GuardrailFinding(check_id, str(reason_code), decision)
 
 
-def model_check(check_id: str, judge: ModelProvider, prompt: str) -> GuardrailCheck:
+def model_check(check_id: str, judge: ModelProvider, prompt: str = JUDGE_PROMPT) -> GuardrailCheck:
     require_name("check_id", check_id)
 
     async def check(subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
-        response = await ask(judge, ModelRequest(prompt, subject, {"stage": stage}))
+        request = ModelRequest(prompt or JUDGE_PROMPT, subject, {"stage": stage}, JUDGE_SCHEMA)
+        response = await ask(judge, request)
         return judged_finding(check_id, response)
 
     return check

@@ -38,7 +38,7 @@ def finding(calculation: Any) -> str | None:
 
 
 class CalculationVerifier:
-    verifier_version = "1"
+    verifier_version = "2"
 
     def __init__(
         self,

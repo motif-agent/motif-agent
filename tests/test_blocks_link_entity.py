@@ -54,6 +54,15 @@ async def test_link_entity_leaves_ambiguous_or_empty_results_unlinked() -> None:
     assert nothing == Linked(None, None, ())
 
 
+async def test_link_entity_links_aliases_that_share_one_code() -> None:
+    alias = {"code": "D001", "name": "Acetaminophen", "score": 0.88}
+    provider = Master(TYLENOL, alias).provider()
+    async with running(provider) as ctx:
+        linked = await link_entity(ctx, "타이레놀", "drug", master=provider)
+    assert (linked.code, linked.name) == ("D001", "Tylenol")
+    assert [record.name for record in linked.candidates] == ["Tylenol", "Acetaminophen"]
+
+
 async def test_link_entity_minimum_score_narrows_the_candidates() -> None:
     provider = Master(TYLENOL, TYLOX).provider()
     async with running(provider) as ctx:

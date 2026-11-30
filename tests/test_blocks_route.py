@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from block_fakes import EventLog, running, scripted
+from block_fakes import EventLog, plain, running, scripted
 from motif.agent.blocks.classify import Choice, Classification
 from motif.agent.blocks.repository.model import ModelRequest
 from motif.agent.blocks.route import RouteRule, RoutingInvalid, RoutingResult, route
@@ -93,7 +93,7 @@ async def test_route_asks_the_model_only_when_it_falls_back() -> None:
         )
     assert decided == RoutingResult("refund_agent", "label")
     assert asked == RoutingResult("delivery_agent", "model")
-    assert model.requests == [
+    assert plain(model.requests) == [
         ModelRequest(
             "where?",
             {"message": "parcel"},
@@ -159,7 +159,6 @@ def always(classification: Classification) -> bool:
         ({"minimum_confidence": 1.5}, "minimum_confidence: must be from 0 to 1"),
         ({"prompt": "p"}, "prompt: is only used with a model"),
         ({"text": "t"}, "text: is only used with a model"),
-        ({"model": True, "text": "t"}, "prompt: a model needs a prompt"),
         ({"model": True, "prompt": "p"}, "text: a model needs the text to route"),
         ({"attempts": 0}, "attempts: must be at least 1"),
         ({"destinations": {"refund_agent", "human"}}, "leads outside the allowed destinations"),

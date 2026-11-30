@@ -9,7 +9,12 @@ from io import BytesIO
 from typing import Any, ClassVar
 
 from motif.agent.blocks.common import object_response
-from motif.agent.blocks.parse_document.service import MAX_PAGES, ParseResponseInvalid
+from motif.agent.blocks.parse_document.service import (
+    MAX_PAGES,
+    ParsedDocument,
+    ParseResponseInvalid,
+    parsed_document,
+)
 from motif.agent.blocks.repository.provider import JsonProvider
 from motif.agent.sdk import Context, OperationKind
 
@@ -37,6 +42,13 @@ class ParserProvider(JsonProvider):
                 base64.b64decode(payload["data_base64"], validate=True),
                 payload["media_type"],
             )
+        )
+
+    async def probe(self, request: ParseRequest) -> ParsedDocument:
+        payload = document_payload(request.source, request.media_type)
+        response = await self.answer_as_runtime(payload)
+        return parsed_document(
+            request.source, object_response(response, ParseResponseInvalid, self.module)
         )
 
 

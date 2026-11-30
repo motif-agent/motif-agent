@@ -43,8 +43,6 @@ def require_consistent_arguments(
         raise ValueError("blocks/route/block.py: prompt: is only used with a model")
     if model is None and text is not None:
         raise ValueError("blocks/route/block.py: text: is only used with a model")
-    if model is not None and prompt is None:
-        raise ValueError("blocks/route/block.py: prompt: a model needs a prompt")
     if model is not None and text is None:
         raise ValueError("blocks/route/block.py: text: a model needs the text to route")
     require_attempts(attempts, "blocks/route/block.py")
@@ -83,9 +81,9 @@ async def route(
         attempts,
     )
     routing = chosen_route(classification, routes, fallback, rules, minimum_confidence)
-    if model is not None and routing.fell_back and prompt is not None and text is not None:
+    if model is not None and routing.fell_back and text is not None:
         candidates = sorted({*routes.values(), fallback})
-        routing = await route_by_model(ctx, model, text, prompt, candidates, attempts)
+        routing = await route_by_model(ctx, model, text, prompt or "", candidates, attempts)
     ctx.annotate("destination", routing.destination)
     ctx.annotate("route_reason", routing.reason)
     if routing.matched_rule is not None:

@@ -4,8 +4,8 @@ from dataclasses import replace
 from typing import Any
 
 from motif.agent.blocks.common import float_of
+from motif.agent.blocks.repository.provider import ResponseInvalid
 from motif.agent.blocks.repository.search import Document
-from motif.agent.sdk import SdkError
 
 MAX_QUERY_CHARS = 4096
 MAX_DOCUMENTS = 100
@@ -13,7 +13,7 @@ MAX_DOCUMENT_ID_CHARS = 256
 MAX_DOCUMENT_TEXT_CHARS = 32768
 
 
-class RerankResponseInvalid(SdkError): ...
+class RerankResponseInvalid(ResponseInvalid): ...
 
 
 def valid_documents(query: str, documents: Sequence[Document], limit: int) -> None:

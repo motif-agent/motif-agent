@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from block_fakes import FakeCalls, codes, running, scripted, verified
+from block_fakes import FakeCalls, codes, plain, plain_asked, running, scripted, verified
 from motif.agent.blocks.generate import (
     CitationVerifier,
     GenerationInvalid,
@@ -26,7 +26,7 @@ async def test_generate_returns_the_model_text() -> None:
             ctx, model.provider, "summarize", {"doc": "long"}, parameters={"temperature": 0}
         )
     assert text == "A short summary."
-    assert model.requests == [ModelRequest("summarize", {"doc": "long"}, {"temperature": 0})]
+    assert plain(model.requests) == [ModelRequest("summarize", {"doc": "long"}, {"temperature": 0})]
 
 
 @pytest.mark.parametrize(
@@ -139,13 +139,50 @@ async def test_citation_verifier_names_the_claim_and_evidence() -> None:
     ]
 
 
+async def test_citation_verifier_reads_documents_from_the_evidence() -> None:
+    subject = cited({"evidence_id": "faq-2", "quote": "교환은 고객센터로 문의하세요"})
+    as_documents = [{"id": "faq-2", "text": "교환은 고객센터로 문의하세요.", "score": 0.8}]
+    verifier = CitationVerifier("blocks.citation")
+    assert (await verified(verifier, subject, [as_documents])).verdict is Verdict.PASS
+    assert (await verified(verifier, subject, [as_documents[0]])).verdict is Verdict.PASS
+    as_mapping = {"faq-2": "교환은 고객센터로 문의하세요."}
+    assert (await verified(verifier, subject, [as_mapping])).verdict is Verdict.PASS
+    other = await verified(verifier, subject, [{"id": "faq-1", "text": "환불은 7일 이내"}])
+    assert codes(other) == ("evidence_not_found",)
+
+
+async def test_citation_verifier_without_any_documents_cannot_judge() -> None:
+    result = await verified(CitationVerifier("blocks.citation"), cited("d1"))
+    assert result.verdict is Verdict.UNKNOWN
+    assert codes(result) == ("evidence_missing",)
+
+
+async def test_citation_verifier_does_not_judge_conflicting_evidence() -> None:
+    subject = cited({"evidence_id": "d1", "quote": "revenue grew by 12 percent"})
+    evidence = [{"id": "d1", "text": "revenue grew by 12 percent"}, {"d1": "revenue fell"}]
+    result = await verified(CitationVerifier("blocks.citation"), subject, evidence)
+    assert result.verdict is Verdict.UNKNOWN
+    assert codes(result) == ("evidence_conflict",)
+
+
+async def test_citation_verifier_ignores_whitespace_and_normalization_differences() -> None:
+    documents = {"d1": "환불은 결제 후\n7일   이내에 가능합니다.", "d2": "Cafe\u0301 menu prices"}
+    verifier = CitationVerifier("blocks.citation", documents)
+    spread = cited({"evidence_id": "d1", "quote": " 결제 후 7일 이내에 "})
+    composed = cited({"evidence_id": "d2", "quote": "Caf\u00e9 menu"})
+    assert (await verified(verifier, spread)).verdict is Verdict.PASS
+    assert (await verified(verifier, composed)).verdict is Verdict.PASS
+    changed = await verified(verifier, cited({"evidence_id": "d1", "quote": "결제 후 3일 이내에"}))
+    assert codes(changed) == ("quote_mismatch",)
+
+
 async def test_grounding_verifier_asks_the_judge_with_subject_and_evidence() -> None:
     judge = scripted({"grounded": True}, name="judge")
     verifier = GroundingVerifier("blocks.grounded", judge.provider, "is it grounded?", field="a")
     calls = FakeCalls(invoked={"grounded": True})
     result = await verified(verifier, {"a": "answer", "b": "ignored"}, [{"doc": 1}], calls)
     assert result.verdict is Verdict.PASS
-    assert calls.asked == [
+    assert plain_asked(calls.asked) == [
         (
             "invoke",
             "judge",

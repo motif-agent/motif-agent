@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, cast
 
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
@@ -40,6 +40,24 @@ class ScriptedModel:
     @property
     def calls(self) -> int:
         return len(self.requests)
+
+
+def plain(requests: Sequence[ModelRequest]) -> list[ModelRequest]:
+    return [replace(request, response_schema=None) for request in requests]
+
+
+def plain_asked(asked: Sequence[tuple[str, str, str, Any]]) -> list[tuple[str, str, str, Any]]:
+    return [
+        (
+            kind,
+            resource,
+            action,
+            {key: item for key, item in value.items() if key != "response_schema"}
+            if isinstance(value, dict)
+            else value,
+        )
+        for kind, resource, action, value in asked
+    ]
 
 
 def scripted(*responses: Any, name: str = "model") -> ScriptedModel:

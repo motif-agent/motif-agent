@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from block_fakes import codes, running, scripted, verified
+from block_fakes import codes, plain, running, scripted, verified
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
 from motif.agent.blocks.resolve_date import DateInvalid, DateVerifier, ResolvedDate, resolve_date
 from motif.agent.core.kernel import MediationDenied
@@ -35,7 +35,7 @@ async def test_resolve_date_asks_the_model_when_rules_do_not_decide() -> None:
             ctx, "크리스마스 이브", today=TODAY, model=model.provider, prompt="resolve"
         )
     assert answered == ResolvedDate(date(2026, 12, 24), "model")
-    assert model.requests == [
+    assert plain(model.requests) == [
         ModelRequest("resolve", "크리스마스 이브", {"today": "2026-11-29", "weekday": 6})
     ]
 
@@ -45,7 +45,7 @@ async def test_resolve_date_accepts_a_model_that_cannot_resolve() -> None:
     async with running(model.provider) as ctx:
         answered = await resolve_date(ctx, "언젠가", today=TODAY, model=model.provider)
     assert answered == ResolvedDate(None, "model")
-    assert model.requests[0].instruction == ""
+    assert model.requests[0].instruction.startswith("Resolve the date")
 
 
 @pytest.mark.parametrize(

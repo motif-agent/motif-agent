@@ -2,6 +2,9 @@ import ast
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import (
+    ROUND_CEILING,
+    ROUND_DOWN,
+    ROUND_FLOOR,
     ROUND_HALF_UP,
     Context,
     Decimal,
@@ -56,12 +59,20 @@ def exact_variables(variables: Mapping[str, Any], arithmetic: Context) -> dict[s
     return numbers
 
 
-def rounded(arithmetic: Context, arguments: Sequence[Decimal]) -> Decimal:
-    if not 1 <= len(arguments) <= 2:
-        raise refused("expression", "round takes a number and an optional number of places")
-    places = arguments[1] if len(arguments) == 2 else Decimal(0)
-    unit = arithmetic.scaleb(Decimal(1), arithmetic.minus(places))
-    return arithmetic.quantize(arguments[0], unit)
+type Function = Callable[[Context, Sequence[Decimal]], Decimal]
+
+
+def rounding_to_places(name: str, rounding: str) -> Function:
+    def rounded(arithmetic: Context, arguments: Sequence[Decimal]) -> Decimal:
+        if not 1 <= len(arguments) <= 2:
+            raise refused("expression", f"{name} takes a number and an optional number of places")
+        places = arguments[1] if len(arguments) == 2 else Decimal(0)
+        if places != places.to_integral_value():
+            raise refused("expression", f"{name} takes a whole number of places")
+        unit = arithmetic.scaleb(Decimal(1), arithmetic.minus(places))
+        return arguments[0].quantize(unit, rounding=rounding, context=arithmetic)
+
+    return rounded
 
 
 def absolute(arithmetic: Context, arguments: Sequence[Decimal]) -> Decimal:
@@ -82,18 +93,28 @@ def largest(arithmetic: Context, arguments: Sequence[Decimal]) -> Decimal:
     return max(arguments)
 
 
+def raised(arithmetic: Context, base: Decimal, exponent: Decimal) -> Decimal:
+    if base.is_zero() and exponent < 0:
+        raise DivisionByZero
+    return arithmetic.power(base, exponent)
+
+
 BINARY_OPERATIONS: Mapping[type[ast.operator], Callable[[Context, Decimal, Decimal], Decimal]] = {
     ast.Add: Context.add,
     ast.Sub: Context.subtract,
     ast.Mult: Context.multiply,
     ast.Div: Context.divide,
+    ast.Pow: raised,
 }
 UNARY_OPERATIONS: Mapping[type[ast.unaryop], Callable[[Context, Decimal], Decimal]] = {
     ast.UAdd: Context.plus,
     ast.USub: Context.minus,
 }
-FUNCTIONS: Mapping[str, Callable[[Context, Sequence[Decimal]], Decimal]] = {
-    "round": rounded,
+FUNCTIONS: Mapping[str, Function] = {
+    "round": rounding_to_places("round", ROUND_HALF_UP),
+    "floor": rounding_to_places("floor", ROUND_FLOOR),
+    "ceil": rounding_to_places("ceil", ROUND_CEILING),
+    "trunc": rounding_to_places("trunc", ROUND_DOWN),
     "abs": absolute,
     "min": smallest,
     "max": largest,
@@ -116,7 +137,7 @@ def variable(node: ast.Name, scope: Scope) -> Decimal:
 
 def function_result(node: ast.Call, scope: Scope, depth: int) -> Decimal:
     if not isinstance(node.func, ast.Name) or node.func.id not in FUNCTIONS or node.keywords:
-        raise refused("expression", "only round, min, max and abs may be called")
+        raise refused("expression", f"only {', '.join(FUNCTIONS)} may be called")
     arguments = [number_of(argument, scope, depth) for argument in node.args]
     return FUNCTIONS[node.func.id](scope.arithmetic, arguments)
 

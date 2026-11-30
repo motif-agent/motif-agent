@@ -62,3 +62,33 @@ async def test_merge_ranked_block_limits_and_validates() -> None:
             await merge_ranked(ctx, rankings, k=0)
         with pytest.raises(ValueError, match="limit: must be at least 1"):
             await merge_ranked(ctx, rankings, limit=0)
+
+
+async def test_merge_ranked_weights_let_one_ranking_count_more() -> None:
+    keyword = (doc("a"), doc("b"))
+    vector = (doc("b"), doc("a"))
+    async with running() as ctx:
+        even = await merge_ranked(ctx, [keyword, vector], k=1)
+        favour_vector = await merge_ranked(ctx, [keyword, vector], k=1, weights=[0.3, 0.7])
+        only_keyword = await merge_ranked(ctx, [keyword, vector], k=1, weights=[1, 0])
+    assert ids(even) == ["a", "b"]
+    assert ids(favour_vector) == ["b", "a"]
+    assert favour_vector[0].score == pytest.approx(0.7 / 2 + 0.3 / 3)
+    assert ids(only_keyword) == ["a", "b"] and only_keyword[1].score == pytest.approx(1 / 3)
+
+
+@pytest.mark.parametrize(
+    ("weights", "message"),
+    [
+        ([1.0], "give one weight per ranking"),
+        ([1.0, -0.1], "finite non-negative"),
+        ([1.0, float("nan")], "finite non-negative"),
+        ([1.0, True], "finite non-negative"),
+    ],
+)
+async def test_merge_ranked_refuses_unusable_weights(weights: list[float], message: str) -> None:
+    async with running() as ctx:
+        with pytest.raises(ValueError, match=message):
+            await merge_ranked(ctx, [(doc("a"),), (doc("b"),)], weights=weights)
+        with pytest.raises(ValueError, match="every item must be a Document"):
+            await merge_ranked(ctx, [[{"id": "a"}]])  # type: ignore[list-item]

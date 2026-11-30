@@ -8,7 +8,7 @@ from typing import Any, cast
 
 import pytest
 
-from block_fakes import running, scripted
+from block_fakes import plain, running, scripted
 from motif.agent.blocks.parse_document import (
     ParsedDocument,
     ParsedPage,
@@ -58,7 +58,7 @@ async def test_parse_document_with_a_model_sends_base64_and_limits() -> None:
         parsed = await parse_document(ctx, image, provider=model.provider, media_type="image/png")
     assert parsed.pages == (ParsedPage(1, "scanned"),)
     assert parsed.source_digest == hashlib.sha256(image).hexdigest()
-    assert model.requests == [
+    assert plain(model.requests) == [
         ModelRequest(
             DEFAULT_PROMPT,
             {"data_base64": base64.b64encode(image).decode("ascii"), "media_type": "image/png"},

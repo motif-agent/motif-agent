@@ -1,10 +1,20 @@
 import json
-import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from motif.agent.blocks.citations import (
+    EvidenceConflict,
+    citation_problem,
+    comparable_documents,
+    evidence_documents,
+)
 from motif.agent.blocks.common import part_of
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, request_payload
+from motif.agent.blocks.repository.model import (
+    ModelProvider,
+    ModelRequest,
+    object_schema,
+    request_payload,
+)
 from motif.agent.sdk import (
     MODEL_ACTION,
     Diagnostic,
@@ -15,28 +25,27 @@ from motif.agent.sdk import (
 )
 
 GROUNDED_FIELD = "grounded"
-MINIMUM_QUOTE_WORD_CHARACTERS = 6
-WORD_CHARACTER = re.compile(r"\w")
-
-
-def is_substantial(quote: str) -> bool:
-    return len(WORD_CHARACTER.findall(quote)) >= MINIMUM_QUOTE_WORD_CHARACTERS
+GROUNDING_PROMPT = (
+    "Decide whether every statement in the subject is supported by the evidence. "
+    "Answer grounded true only when nothing in the subject goes beyond the evidence."
+)
+GROUNDING_SCHEMA = object_schema({GROUNDED_FIELD: {"type": "boolean"}}, [GROUNDED_FIELD])
 
 
 class CitationVerifier:
-    verifier_version = "1"
+    verifier_version = "2"
 
     def __init__(
         self,
         dimension_id: str,
-        documents: Mapping[str, str],
+        documents: Mapping[str, str] | None = None,
         *,
         field: str = "claims",
         verifier_id: str = "citation",
     ) -> None:
         self.dimension_id = dimension_id
         self.verifier_id = verifier_id
-        self._documents = dict(documents)
+        self._documents = None if documents is None else dict(documents)
         self._field = field
 
     async def verify(
@@ -45,14 +54,21 @@ class CitationVerifier:
         claims = part_of(json.loads(subject.content), self._field)
         if not isinstance(claims, list) or not claims:
             return VerificationResult(Verdict.FAIL, (Diagnostic("claims_missing", self._field),))
+        try:
+            given = evidence_documents(json.loads(snapshot.content) for snapshot in evidence)
+        except EvidenceConflict:
+            return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_conflict"),))
+        if self._documents is None and not given:
+            return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_missing"),))
+        documents = comparable_documents({**given, **(self._documents or {})})
         diagnostics = [
             diagnostic
             for number, claim in enumerate(claims, start=1)
-            for diagnostic in self._diagnose(f"claim {number}", claim)
+            for diagnostic in self._diagnose(f"claim {number}", claim, documents)
         ]
         return VerificationResult(Verdict.FAIL if diagnostics else Verdict.PASS, tuple(diagnostics))
 
-    def _diagnose(self, target: str, claim: Any) -> list[Diagnostic]:
+    def _diagnose(self, target: str, claim: Any, documents: Mapping[str, str]) -> list[Diagnostic]:
         citations = claim.get("citations") if isinstance(claim, dict) else None
         if not isinstance(citations, list) or not citations:
             return [Diagnostic("citation_missing", target)]
@@ -61,13 +77,11 @@ class CitationVerifier:
             cited = citation if isinstance(citation, dict) else {}
             evidence_id = str(cited.get("evidence_id"))
             quote = cited.get("quote")
-            quote = quote.strip() if isinstance(quote, str) else ""
-            if evidence_id not in self._documents:
-                found.append(Diagnostic("evidence_not_found", target, f"evidence {evidence_id}"))
-            elif not is_substantial(quote):
-                found.append(Diagnostic("quote_too_short", target, f"evidence {evidence_id}"))
-            elif quote not in self._documents[evidence_id]:
-                found.append(Diagnostic("quote_mismatch", target, f"evidence {evidence_id}"))
+            problem = citation_problem(
+                evidence_id, quote if isinstance(quote, str) else "", documents
+            )
+            if problem is not None:
+                found.append(Diagnostic(problem, target, f"evidence {evidence_id}"))
         return found
 
 
@@ -78,7 +92,7 @@ class GroundingVerifier:
         self,
         dimension_id: str,
         judge: ModelProvider,
-        prompt: str,
+        prompt: str = GROUNDING_PROMPT,
         *,
         field: str | None = None,
         verifier_id: str = "grounding",
@@ -98,7 +112,8 @@ class GroundingVerifier:
             "subject": part_of(json.loads(subject.content), self._field),
             "evidence": [json.loads(snapshot.content) for snapshot in evidence],
         }
-        payload = request_payload(ModelRequest(self._prompt, judged))
+        request = ModelRequest(self._prompt or GROUNDING_PROMPT, judged, {}, GROUNDING_SCHEMA)
+        payload = request_payload(request)
         judgement = await calls.invoke(self._judge.name, MODEL_ACTION, payload)
         grounded = judgement.get(GROUNDED_FIELD) if isinstance(judgement, dict) else None
         if not isinstance(grounded, bool):

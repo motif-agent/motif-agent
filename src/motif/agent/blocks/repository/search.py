@@ -1,15 +1,16 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
-from motif.agent.blocks.repository.provider import JsonProvider
-from motif.agent.sdk import Context, OperationKind, SdkError
+from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
+from motif.agent.blocks.values import json_value
+from motif.agent.sdk import Context, OperationKind
 
 SEARCH_ACTION = "search"
 
 
-class SearchResponseInvalid(SdkError): ...
+class SearchResponseInvalid(ResponseInvalid): ...
 
 
 @dataclass(frozen=True)
@@ -27,7 +28,7 @@ class Document:
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
 
-Search = Callable[[SearchRequest], Awaitable[Mapping[str, Any]]]
+Search = Callable[[SearchRequest], Awaitable[Mapping[str, Any] | Sequence[Document]]]
 
 
 @dataclass(frozen=True)
@@ -39,9 +40,15 @@ class SearchProvider(JsonProvider):
     action: ClassVar[str] = SEARCH_ACTION
 
     async def respond(self, payload: Any) -> Any:
-        return await self.search(
+        found = await self.search(
             SearchRequest(payload["query"], payload["limit"], payload["parameters"])
         )
+        if not isinstance(found, list | tuple):
+            return found
+        return {"documents": json_value(list(found))}
+
+    async def probe(self, request: SearchRequest) -> tuple[Document, ...]:
+        return documents_of(await self.answer_as_runtime(search_payload(request)))
 
 
 def document_from(entry: Any) -> Document:
@@ -62,17 +69,34 @@ def document_from(entry: Any) -> Document:
     return Document(identifier, text, None if score is None else float(score), metadata)
 
 
-async def search_documents(
-    ctx: Context, provider: SearchProvider, request: SearchRequest
-) -> tuple[Document, ...]:
-    payload = {
+def search_payload(request: SearchRequest) -> dict[str, Any]:
+    return {
         "query": request.query,
         "limit": request.limit,
         "parameters": dict(request.parameters),
     }
-    response = await ctx.invoke(OperationKind.INVOKE, provider.name, SEARCH_ACTION, payload)
+
+
+def documents_of(response: Any) -> tuple[Document, ...]:
     response = object_response(response, SearchResponseInvalid, "blocks/repository/search.py")
     entries = response.get("documents")
     if not isinstance(entries, list):
         raise SearchResponseInvalid("blocks/repository/search.py: documents: must be a list")
-    return tuple(document_from(entry) for entry in entries)
+    documents = tuple(document_from(entry) for entry in entries)
+    seen: set[str] = set()
+    for document in documents:
+        if document.id in seen:
+            raise SearchResponseInvalid(
+                f"blocks/repository/search.py: id: '{document.id}' appears more than once"
+            )
+        seen.add(document.id)
+    return documents
+
+
+async def search_documents(
+    ctx: Context, provider: SearchProvider, request: SearchRequest
+) -> tuple[Document, ...]:
+    response = await ctx.invoke(
+        OperationKind.INVOKE, provider.name, SEARCH_ACTION, search_payload(request)
+    )
+    return documents_of(response)

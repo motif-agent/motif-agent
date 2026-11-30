@@ -39,9 +39,9 @@
 ## 미리 보기
 
 <div align="center">
-<img src=".github/assets/demo.gif" alt="터미널에서 motif-agent run으로 작은 고객 지원 에이전트를 두 번 실행합니다. 출처를 인용한 첫 답변은 송출되고, 출처가 없는 두 번째 답변은 진단 sources_missing과 함께 차단됩니다. 이어서 motif-agent trace가 감사 로그에서 차단된 실행을 재구성하고, motif viewer가 두 실행을 에이전트 구조 위에 겹쳐 보여 줍니다." width="100%">
+<img src=".github/assets/demo.gif" alt="터미널에서 motif-agent run으로 작은 고객 지원 에이전트를 두 번 실행합니다. 출처를 인용한 첫 답변은 송출되고, 출처가 없는 두 번째 답변은 진단 sources_missing과 함께 차단됩니다. 이어서 motif-agent trace가 감사 로그에서 차단된 실행을 재구성하고, motif-agent dev로 연 뷰어의 실행 패널에서 같은 두 질문을 실행합니다." width="100%">
 <br>
-<sub><a href="#명령줄에서-에이전트-실행해-보기">아래 고객 지원 에이전트</a>를 실제로 실행한 출력입니다. 터미널 화면은 캡처한 표준 출력을 그대로 그린 것이고, 뷰어 화면은 <code>motif-viewer page</code>의 스크린숏입니다.</sub>
+<sub><a href="#명령줄에서-에이전트-실행해-보기">아래 고객 지원 에이전트</a>를 실제로 실행한 출력입니다. 터미널 화면은 캡처한 표준 출력을 그대로 그린 것이고, 뷰어 화면은 <code>motif-agent dev</code>가 띄운 페이지의 스크린숏입니다.</sub>
 </div>
 
 <br>

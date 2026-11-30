@@ -8,13 +8,18 @@ from typing import Any, Concatenate, cast, overload
 
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.digest import Snapshot
-from motif.agent.core.effects import DefinitelyNotExecuted, EffectState, RecoveryMode
+from motif.agent.core.effects import (
+    DefinitelyNotExecuted,
+    EffectState,
+    IllegalTransition,
+    RecoveryMode,
+)
 from motif.agent.core.effects import ToolOutcomeUnconfirmed as UnconfirmedToolOutcome
 from motif.agent.core.kernel import Operation, OperationKind, Route, json_bytes
 from motif.agent.core.permission_value import Permission
 from motif.agent.core.receipt import Verdict, VerificationCalls, VerificationResult
 from motif.agent.sdk.context import Context, failure_reason
-from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.errors import EffectIdConflict, SdkError
 from motif.agent.sdk.nodes import (
     NODE_SPEC_ATTRIBUTE,
     NodeKind,
@@ -25,6 +30,7 @@ from motif.agent.sdk.nodes import (
 )
 from motif.agent.sdk.observation import ResultKind
 from motif.agent.sdk.scopes import AGENT_UNIT_ATTRIBUTES
+from motif.agent.sdk.tool_keys import KeyScope, KeySource, ToolKey, validate_tool_key
 
 type ContextFunction[**P, R] = Callable[Concatenate[Context, P], Awaitable[R]]
 VerifierOutcome = Verdict | VerificationResult
@@ -280,9 +286,11 @@ class Registered[**P, R]:
         decode: Callable[[Any], Any] | None,
         recovery: RecoveryMode | None,
         description: str | None = None,
+        tool_key: ToolKey | None = None,
     ) -> None:
         functools.update_wrapper(cast(Any, self), implementation)
         self.implementation = implementation
+        self.tool_key = tool_key or ToolKey(None, None)
         self.route = route
         self.recovery = recovery
         self._encode = encode
@@ -308,9 +316,17 @@ class Registered[**P, R]:
         bound.apply_defaults()
         _, resource, action = self.route
         tool_context = ctx._at_node(self._node_id)
-        outcome = await tool_context.call(
-            resource, action, dict(bound.arguments), effect_id=effect_id
-        )
+        try:
+            outcome = await tool_context.call(
+                resource, action, dict(bound.arguments), effect_id=effect_id
+            )
+        except IllegalTransition as error:
+            if isinstance(error, EffectIdConflict) or "already has a record" not in str(error):
+                raise
+            raise EffectIdConflict(
+                f"sdk/decorators.py: tool: effect '{effect_id}' already has a record; if the "
+                "repeat is intended, put a distinguishing value in the key"
+            ) from error
         if outcome.state is not EffectState.CONFIRMED or outcome.result is None:
             raise ToolOutcomeUnconfirmed(effect_id, outcome.state)
         value = json.loads(outcome.result)
@@ -351,8 +367,10 @@ class _Registration:
         decode: Callable[[Any], Any] | None,
         recovery: RecoveryMode | None,
         description: str | None,
+        tool_key: ToolKey,
     ) -> None:
         self._permission = permission
+        self._tool_key = tool_key
         self._encode = encode
         self._decode = decode
         self._recovery = recovery
@@ -377,18 +395,23 @@ class _Registration:
             decode=self._decode,
             recovery=self._recovery,
             description=self._description,
+            tool_key=validate_tool_key(
+                self._tool_key.source, self._tool_key.scope, inspect.signature(target)
+            ),
         )
 
     def _register_node(self, node: Any, spec: NodeSpec) -> Any:
-        if (self._encode, self._decode, self._recovery, self._description) != (
-            None,
-            None,
-            None,
-            None,
-        ):
+        if (
+            self._encode,
+            self._decode,
+            self._recovery,
+            self._description,
+            self._tool_key.source,
+            self._tool_key.scope,
+        ) != (None, None, None, None, None, None):
             raise SdkError(
-                "sdk/decorators.py: register: encode, decode, recovery and description apply "
-                f"to tool functions, not to {spec.kind.value} '{spec.name}'"
+                "sdk/decorators.py: register: encode, decode, recovery, description, key and "
+                f"key_scope apply to tool functions, not to {spec.kind.value} '{spec.name}'"
             )
         permission = self._permission
 
@@ -405,6 +428,8 @@ def register(
     resource: str,
     action: str,
     *,
+    key: KeySource | None = None,
+    key_scope: KeyScope | None = None,
     encode: Callable[[Any], Any] | None = None,
     decode: Callable[[Any], Any] | None = None,
     recovery: RecoveryMode | None = None,
@@ -418,6 +443,7 @@ def register(
         decode=decode,
         recovery=recovery,
         description=description,
+        tool_key=validate_tool_key(key, key_scope, None),
     )
 
 

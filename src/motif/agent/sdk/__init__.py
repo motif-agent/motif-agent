@@ -46,12 +46,19 @@ from motif.agent.sdk.decorators import (
     verifier,
 )
 from motif.agent.sdk.development import FaultProfile, VirtualClock
-from motif.agent.sdk.errors import SdkError, SdkWarning
+from motif.agent.sdk.errors import (
+    EffectIdConflict,
+    RunCapacityExceeded,
+    RunIdActive,
+    SdkError,
+    SdkWarning,
+)
 from motif.agent.sdk.gate import GateMode, GateResult, OutputGate
 from motif.agent.sdk.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.observation import ResultKind, ResultObservation, ResultObserver
 from motif.agent.sdk.runtime import RunNotActive, Runtime, wall_clock
 from motif.agent.sdk.security import (
+    EffectKeyRequired,
     Protection,
     ProtectionState,
     ProtectionStatus,
@@ -94,6 +101,10 @@ __all__ = [
     "MODEL_ACTION",
     "RunNotActive",
     "Runtime",
+    "EffectIdConflict",
+    "EffectKeyRequired",
+    "RunCapacityExceeded",
+    "RunIdActive",
     "SdkError",
     "SdkWarning",
     "GateMode",

@@ -66,8 +66,10 @@ from motif.agent.sdk.scopes import InvocationScope
 from motif.agent.sdk.security import (
     ReleaseBasis,
 )
+from motif.agent.sdk.tool_keys import tool_effect_id
 
 if TYPE_CHECKING:
+    from motif.agent.sdk.decorators import Registered
     from motif.agent.sdk.runtime import Runtime
 
 
@@ -453,6 +455,17 @@ class Context:
             return await effects.run(operation, payload, effect_id=effect_id)
 
         return await self._audited_effect(operation, effect_id, dispatch)
+
+    async def tool[R](
+        self,
+        registered: "Registered[..., R]",
+        *args: Any,
+        effect_id: str | None = None,
+        **kwargs: Any,
+    ) -> R:
+        if effect_id is None:
+            effect_id = tool_effect_id(self, registered, args, kwargs)
+        return await registered(self, effect_id, *args, **kwargs)
 
     async def _audited_effect(
         self,

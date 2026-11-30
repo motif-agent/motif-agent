@@ -370,6 +370,9 @@ class ManagedEffect:
     def journal(self) -> EffectJournal:
         return self._journal
 
+    async def read_journal[R](self, read: Callable[[EffectJournal], R]) -> R:
+        return await self._journaled(partial(read, self._journal))
+
     async def run(
         self, operation: Operation, payload: Snapshot, *, effect_id: str
     ) -> EffectOutcome:

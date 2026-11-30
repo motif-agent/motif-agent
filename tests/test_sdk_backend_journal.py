@@ -452,3 +452,43 @@ async def test_work_that_outlives_the_closing_time_is_cancelled_and_puts_the_run
     late_gate[0].set()
     await asyncio.sleep(0.05)
     assert events.types() == types
+
+
+class LosesConfirmation(InMemoryJournal):
+    def append(self, effect_id: str, state: EffectState) -> None:
+        if state is EffectState.CONFIRMED:
+            raise OSError("disk full")
+        super().append(effect_id, state)
+
+
+async def test_an_effect_whose_confirmation_is_not_recorded_is_unknown_and_recovered() -> None:
+    journal = LosesConfirmation()
+    store = InMemoryRunStore()
+    backend = backend_on(journal, store)
+    result = await backend.run(ExecutionRequest("run-1", "global", {}))
+    assert charged == [("o1", 5)]
+    assert result.status is ExecutionStatus.REVIEW_REQUIRED
+    assert journal.state_of(GLOBAL_ID) is EffectState.DISPATCHED
+    assert store.running() == ()
+    assert await backend.arecover_interrupted() == ()
+    assert journal.state_of(GLOBAL_ID) is EffectState.UNKNOWN
+
+
+async def test_recovery_leaves_a_run_that_is_still_executing_alone() -> None:
+    release = asyncio.Event()
+    entered = asyncio.Event()
+
+    async def slow_agent(ctx: Context) -> Any:
+        entered.set()
+        await release.wait()
+        return {"done": True}
+
+    journal = InMemoryJournal()
+    store = InMemoryRunStore()
+    backend = backend_on(journal, store)
+    backend._agents.register("slow", slow_agent)
+    running = asyncio.create_task(backend.run(ExecutionRequest("run-1", "slow", {})))
+    await entered.wait()
+    assert await backend.arecover_interrupted() == ()
+    release.set()
+    assert (await running).status is ExecutionStatus.COMPLETED

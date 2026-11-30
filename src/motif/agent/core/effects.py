@@ -1,5 +1,6 @@
 import inspect
 import itertools
+import logging
 import os
 import secrets
 import threading
@@ -476,24 +477,39 @@ class ManagedEffect:
                 permit.permit_id, payload, executor=executor
             )
         except MediationDenied:
-            await self._append(effect_id, EffectState.FAILED, route)
-            return EffectOutcome(effect_id, EffectState.FAILED, None)
+            return await self._settle(effect_id, EffectState.FAILED, route)
         except BaseException:
-            await self._append(effect_id, EffectState.UNKNOWN, route)
+            await self._settle(effect_id, EffectState.UNKNOWN, route)
             raise
         try:
             result = await pending
         except (DefinitelyNotExecuted, DeniedBeforeDispatch):
-            await self._append(effect_id, EffectState.FAILED, route)
-            return EffectOutcome(effect_id, EffectState.FAILED, None)
+            return await self._settle(effect_id, EffectState.FAILED, route)
         except Exception:
-            await self._append(effect_id, EffectState.UNKNOWN, route)
-            return EffectOutcome(effect_id, EffectState.UNKNOWN, None)
+            return await self._settle(effect_id, EffectState.UNKNOWN, route)
         except BaseException:
-            await self._append(effect_id, EffectState.UNKNOWN, route)
+            await self._settle(effect_id, EffectState.UNKNOWN, route)
             raise
-        await self._append(effect_id, EffectState.CONFIRMED, route)
-        return EffectOutcome(effect_id, EffectState.CONFIRMED, result)
+        return await self._settle(effect_id, EffectState.CONFIRMED, route, result)
+
+    async def _settle(
+        self, effect_id: str, state: EffectState, route: Route, result: bytes | None = None
+    ) -> EffectOutcome:
+        try:
+            await self._write(JournalWrite(effect_id, state))
+        except IllegalTransition:
+            raise
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "core/effects.py: effect: '%s' ended %s after dispatch but the journal did not "
+                "record it; it stays dispatched and is reported as unknown",
+                effect_id,
+                state.value,
+                exc_info=True,
+            )
+            return EffectOutcome(effect_id, EffectState.UNKNOWN, None)
+        await self._transitioned(effect_id, state, route)
+        return EffectOutcome(effect_id, state, result)
 
     async def _append(self, effect_id: str, state: EffectState, route: Route) -> None:
         await self._write(JournalWrite(effect_id, state))

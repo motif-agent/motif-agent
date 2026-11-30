@@ -655,8 +655,6 @@ class JournaledBackend:
 
     def recover_interrupted(self) -> tuple[str, ...]:
         running = sorted(self._store.running())
-        if not running:
-            return ()
         unrecorded: AuditWriteFailed | None = None
         try:
             self._runtime.effects.recover()
@@ -666,8 +664,6 @@ class JournaledBackend:
 
     async def arecover_interrupted(self) -> tuple[str, ...]:
         running = sorted(self._store.running())
-        if not running:
-            return ()
         unrecorded: AuditWriteFailed | None = None
         try:
             await self._runtime.effects.arecover()
@@ -681,7 +677,7 @@ class JournaledBackend:
         marked: list[str] = []
         for run_id in running:
             record = self._store.load(run_id)
-            if record is None:
+            if record is None or self._runtime._open_runs.is_open(record.identity.key):
                 continue
             result = ExecutionResult(
                 run_id,

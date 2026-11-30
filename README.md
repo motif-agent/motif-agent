@@ -659,6 +659,7 @@ The kernel keeps its state in the process. What is shared between workers is wha
 | `motif.agent.core` | Mediation kernel and permits, policy layers and bundles, permissions and delegation, approval ledger, receipt verification and the release gate, effect journal contract, information labels. |
 | `motif.agent.sdk` | Public API: `Runtime`, `Context`, `OutputGate`, `SecurityConfig` and `SecurityReport`, the `agent` / `block` / `register` / `verifier` decorators, audit contracts, backends and `VerifiedStream`. |
 | `motif.agent.blocks` | 25 standard blocks, one folder each, with paired verifiers, provider contracts in `repository`, the citation rules shared by `answer` and `CitationVerifier`, and `json_value`. |
+| `motif.agent.recipes` | Standard recipes built only from blocks and `ctx`: grounded RAG, hybrid search, document extraction, slot filling and safe text-to-SQL. See the [recipe guide](https://github.com/motif-agent/motif-agent/blob/main/docs/recipes.md). |
 | `motif.agent.bridge` | Seams that put provider SDKs and external processes behind the kernel: HTTP transport, model proxy, Claude Agent SDK tools, request rule sets. |
 | `motif.agent.ext` | Extensions: Ed25519 signing, durable logs and journals, JSONL / SQLite / outbox audit sinks, Postgres effect journal, MCP, LangChain, OpenTelemetry, human review, record and replay, the static analyzer, the OpenAI-compatible provider. |
 | `motif.agent.devtools` | `AgentApp`, the manifest builder, slot compatibility checks, the span-tree `trace` reader and the `motif-agent` CLI. It takes no part in enforcement. |
@@ -770,7 +771,7 @@ Optional features are installed as extras, for example `motif-agent[sql,otel]`. 
 | `postgres` | `psycopg[binary]` | Shared effect journal, `motif.agent.ext.effects_postgres` |
 | `mcp` | `mcp`, `jsonschema` | External MCP server tools, `motif.agent.ext.mcp` |
 | `langchain` | `langchain-core` | LangChain extension, `motif.agent.ext.langchain` |
-| `sql` | `sqlglot` (`>=30,<31`) | SQL blocks `text_to_sql` and `query_sql` |
+| `sql` | `sqlglot` (`>=30,<31`) | SQL blocks `text_to_sql` and `query_sql`, and the `safe_sql` recipe |
 | `openai` | `openai`, `httpx2` | OpenAI-compatible provider, `motif.agent.ext.providers.openai` |
 | `openai-agents` | `openai-agents`, `httpx2` | OpenAI Agents SDK behind the HTTP seam, `motif.agent.bridge.transport_httpx` |
 | `claude-agent-sdk` | `claude-agent-sdk`, `httpx2` | Claude Agent SDK tools and model proxy, `motif.agent.bridge.claude_agent` and `motif.agent.bridge.proxy` |

@@ -89,6 +89,7 @@ include = [
     "scripts",
     "README.md",
     "README.ko.md",
+    "docs",
     "LICENSE",
     "pyproject.toml",
 ]

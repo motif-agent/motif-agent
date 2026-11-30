@@ -36,6 +36,8 @@ SDIST_REQUIRED = (
     "pyproject.toml",
     "README.md",
     "README.ko.md",
+    "docs/recipes.md",
+    "docs/recipes.ko.md",
     "LICENSE",
     "PKG-INFO",
     "scripts/check_dist.py",

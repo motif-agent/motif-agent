@@ -660,6 +660,7 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 | `motif.agent.core` | 중재 커널과 Permit, 정책 레이어와 번들, 권한과 위임, 승인 장부, Receipt 검증과 송출 게이트, 효과 저널 계약, 정보 라벨. |
 | `motif.agent.sdk` | 공개 API: `Runtime`, `Context`, `OutputGate`, `SecurityConfig`와 `SecurityReport`, `agent`·`block`·`register`·`verifier` 데코레이터, 감사 계약, 백엔드, `VerifiedStream`. |
 | `motif.agent.blocks` | 표준 블록 25종. 블록마다 폴더 하나이고, 짝 검증기, `repository`의 프로바이더 규약, `answer`와 `CitationVerifier`가 함께 쓰는 인용 규칙, `json_value`를 둡니다. |
+| `motif.agent.recipes` | 블록과 `ctx`만으로 만든 표준 레시피: grounded RAG, 하이브리드 검색, 문서 추출, 슬롯 채우기, 안전한 text-to-SQL. [레시피 안내](https://github.com/motif-agent/motif-agent/blob/main/docs/recipes.ko.md)를 보세요. |
 | `motif.agent.bridge` | 공급자 SDK와 외부 프로세스를 커널 뒤에 두는 이음새: HTTP 전송, 모델 프록시, Claude Agent SDK 도구, 요청 규칙 집합. |
 | `motif.agent.ext` | 확장: Ed25519 서명, 영속 로그와 저널, JSONL·SQLite·outbox 감사 저장소, Postgres 효과 저널, MCP, LangChain, OpenTelemetry, 사람 검증, 기록·재생, 정적 분석기, OpenAI 호환 공급자. |
 | `motif.agent.devtools` | `AgentApp`, 매니페스트 생성, 슬롯 호환성 진단, span 트리 `trace` 읽기, `motif-agent` CLI. 실행 통제에는 관여하지 않습니다. |
@@ -770,7 +771,7 @@ make quality
 | `postgres` | `psycopg[binary]` | 공유 효과 저널 `motif.agent.ext.effects_postgres` |
 | `mcp` | `mcp`, `jsonschema` | 외부 MCP 서버 도구 `motif.agent.ext.mcp` |
 | `langchain` | `langchain-core` | LangChain 확장 `motif.agent.ext.langchain` |
-| `sql` | `sqlglot`(`>=30,<31`) | SQL 블록 `text_to_sql`, `query_sql` |
+| `sql` | `sqlglot`(`>=30,<31`) | SQL 블록 `text_to_sql`, `query_sql`, `safe_sql` 레시피 |
 | `openai` | `openai`, `httpx2` | OpenAI 호환 공급자 `motif.agent.ext.providers.openai` |
 | `openai-agents` | `openai-agents`, `httpx2` | HTTP 이음새 뒤의 OpenAI Agents SDK `motif.agent.bridge.transport_httpx` |
 | `claude-agent-sdk` | `claude-agent-sdk`, `httpx2` | Claude Agent SDK 도구와 모델 프록시 `motif.agent.bridge.claude_agent`, `motif.agent.bridge.proxy` |

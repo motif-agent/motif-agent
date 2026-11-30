@@ -27,6 +27,7 @@ from motif.agent.core.receipt import (
     VerificationResult,
     Verifier,
     context_digest_of,
+    declared_evidence_use,
     declared_independence,
     declared_method,
     diagnostic_record_key,
@@ -62,6 +63,7 @@ class ReceiptIssuer:
         *,
         diagnostic_records: DiagnosticRecords | None = None,
         max_diagnostic_entries: int = DEFAULT_MAX_DIAGNOSTIC_ENTRIES,
+        evidence_blind: frozenset[tuple[str, str, str]] | None = None,
     ) -> None:
         if max_diagnostic_entries < 1:
             raise ValueError("sdk/authoring.py: max_diagnostic_entries: must be at least 1")
@@ -72,6 +74,7 @@ class ReceiptIssuer:
         self._ttl = ttl
         self._policy_version = policy_version
         self._qualified = qualified
+        self._evidence_blind = evidence_blind
         self._diagnostics: dict[Receipt, tuple[Diagnostic, ...]] = {}
         self._diagnostics_lock = threading.Lock()
         self._max_diagnostic_entries = max_diagnostic_entries
@@ -102,6 +105,8 @@ class ReceiptIssuer:
         identity = (verifier.verifier_id, verifier.verifier_version, verifier.dimension_id)
         if identity not in self._qualified:
             raise UnqualifiedVerifier(f"sdk/authoring.py: verifier: {identity} is not qualified")
+        if not self._uses_evidence(verifier, identity):
+            evidence = ()
         outcome = await _outcome_of(verifier, calls, subject, tuple(evidence))
         verdict = outcome.verdict
         issued_at = self._clock()
@@ -125,6 +130,11 @@ class ReceiptIssuer:
         self._ledger.record_issued(receipt, tuple(item.digest for item in evidence), run_id)
         self._keep_diagnostics(receipt, outcome.diagnostics)
         return receipt
+
+    def _uses_evidence(self, verifier: Verifier, identity: tuple[str, str, str]) -> bool:
+        if self._evidence_blind is None:
+            return declared_evidence_use(verifier)
+        return identity not in self._evidence_blind
 
     def _retain_diagnostics(self, receipt: Receipt, diagnostics: tuple[Diagnostic, ...]) -> None:
         if self._diagnostic_records is not None and diagnostics:

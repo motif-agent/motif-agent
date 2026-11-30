@@ -158,6 +158,8 @@ SetRejectionObserver = Callable[[str, str], None]
 DiagnosticsByReceipt = Mapping[Receipt, tuple[Diagnostic, ...]]
 
 UNSEALED_REASON = "receipt_set_unsealed"
+EVIDENCE_MISMATCH_PREFIX = "evidence_mismatch:"
+_SATISFYING = frozenset({Verdict.PASS, Verdict.NOT_APPLICABLE})
 FORGED_OUTSIDE_POLICY_REASON = "forged_receipt:unreferenced_dimension"
 UNAUTHENTICATED_REASON_PREFIX = "receipt_set_unauthenticated:"
 
@@ -185,22 +187,28 @@ class ReleaseGate:
         policy: ReleasePolicy,
         *,
         run_id: str | None = None,
+        context_digest: str | None = None,
     ) -> ReleaseResult:
         if digest_of_bytes(candidate.content) != candidate.digest:
             return _withheld(ReleaseDecision.BLOCK, "snapshot_corrupt")
         state = self._authority.check_sealed(sealed, run_id=run_id, subject_digest=candidate.digest)
         if state is not SealedSetState.VALID:
             return self._reject_set(UNAUTHENTICATED_REASON_PREFIX + str(state), candidate)
-        return self._evaluate(candidate, sealed.receipts, policy, sealed=True)
+        return self._evaluate(candidate, sealed.receipts, policy, True, context_digest)
 
     def release(
-        self, candidate: Snapshot, receipts: Sequence[Receipt], policy: ReleasePolicy
+        self,
+        candidate: Snapshot,
+        receipts: Sequence[Receipt],
+        policy: ReleasePolicy,
+        *,
+        context_digest: str | None = None,
     ) -> ReleaseResult:
         if digest_of_bytes(candidate.content) != candidate.digest:
             return _withheld(ReleaseDecision.BLOCK, "snapshot_corrupt")
         if self._require_sealed:
             return self._reject_set(UNSEALED_REASON, candidate)
-        return self._evaluate(candidate, receipts, policy, sealed=False)
+        return self._evaluate(candidate, receipts, policy, False, context_digest)
 
     def _reject_set(self, reason: str, candidate: Snapshot) -> ReleaseResult:
         if self._on_set_rejected is not None:
@@ -217,8 +225,8 @@ class ReleaseGate:
         candidate: Snapshot,
         receipts: Sequence[Receipt],
         policy: ReleasePolicy,
-        *,
         sealed: bool,
+        context_digest: str | None,
     ) -> ReleaseResult:
         evaluation = _Evaluation(
             self._authority,
@@ -228,6 +236,7 @@ class ReleaseGate:
             self._on_forgery,
             self._diagnostics,
             every_member_must_be_authentic=sealed,
+            context_digest=context_digest,
         )
         unmet = evaluation.unmet()
         if unmet:
@@ -247,7 +256,9 @@ class _Evaluation:
         diagnostics: DiagnosticsByReceipt | None = None,
         *,
         every_member_must_be_authentic: bool = False,
+        context_digest: str | None = None,
     ) -> None:
+        self._context_digest = context_digest
         self._every_member_must_be_authentic = every_member_must_be_authentic
         self._on_forgery = on_forgery
         self._diagnostics = diagnostics
@@ -255,7 +266,11 @@ class _Evaluation:
         self._candidate = candidate
         self._receipts = receipts
         self._policy = policy
-        self._states: dict[Receipt, ReceiptState] = {}
+        self._states: dict[int, ReceiptState] = {}
+        self._standings: dict[int, ReceiptState] = {}
+        self._by_dimension: dict[str, list[Receipt]] = {}
+        for receipt in receipts:
+            self._by_dimension.setdefault(receipt.dimension_id, []).append(receipt)
 
     def unmet(self) -> list[_Unmet]:
         roots: list[RequirementNode] = [
@@ -299,15 +314,22 @@ class _Evaluation:
             return
 
     def _state_of(self, receipt: Receipt) -> ReceiptState:
-        if receipt not in self._states:
-            self._states[receipt] = self._authority.state_of(receipt)
-        return self._states[receipt]
+        key = id(receipt)
+        if key not in self._states:
+            self._states[key] = self._authority.state_of(receipt)
+        return self._states[key]
+
+    def _standing_of(self, receipt: Receipt) -> ReceiptState:
+        key = id(receipt)
+        if key not in self._standings:
+            self._standings[key] = self._authority.standing_of(receipt)
+        return self._standings[key]
 
     def _about_candidate_in(self, dimension: str) -> list[Receipt]:
         return [
             r
-            for r in self._receipts
-            if r.dimension_id == dimension and r.subject_digest == self._candidate.digest
+            for r in self._by_dimension.get(dimension, ())
+            if r.subject_digest == self._candidate.digest
         ]
 
     def _valid_in(self, dimension: str) -> list[Receipt]:
@@ -321,7 +343,7 @@ class _Evaluation:
         return [
             r
             for r in self._about_candidate_in(dimension)
-            if r.verdict is verdict and self._authority.standing_of(r) is ReceiptState.VALID
+            if r.verdict is verdict and self._standing_of(r) is ReceiptState.VALID
         ]
 
     def _failure_of(self, dimension: str) -> _Unmet | None:
@@ -358,7 +380,7 @@ class _Evaluation:
 
     def _requirement_unmet(self, requirement: Requirement) -> _Unmet | None:
         dimension = requirement.dimension
-        in_dimension = [r for r in self._receipts if r.dimension_id == dimension]
+        in_dimension = self._by_dimension.get(dimension, [])
         matching = self._about_candidate_in(dimension)
         needs_human = (
             requirement.requires_human and dimension in self._policy.human_review_dimensions
@@ -374,14 +396,24 @@ class _Evaluation:
         if not valid:
             states = sorted({str(self._state_of(r)) for r in matching})
             return _Unmet(ReleaseDecision.ABSTAIN, f"invalid_receipt:{dimension}:{states}")
-        eligible = [r for r in valid if self._meets_attributes(r, requirement)]
+        qualifying = [r for r in valid if self._meets_attributes(r, requirement)]
+        eligible = [r for r in qualifying if self._about_release_evidence(r)]
         if any(r.verdict is Verdict.PASS for r in eligible):
             return None
         if any(r.verdict is Verdict.NOT_APPLICABLE for r in eligible):
             if dimension in self._policy.accepted_not_applicable:
                 return None
             return self._shortfall(dimension, escalate_undecided, f"unknown:{dimension}")
+        if any(r.verdict in _SATISFYING for r in qualifying):
+            return _Unmet(ReleaseDecision.ABSTAIN, f"{EVIDENCE_MISMATCH_PREFIX}{dimension}")
         return self._shortfall(dimension, needs_human, f"insufficient_assurance:{dimension}")
+
+    def _about_release_evidence(self, receipt: Receipt) -> bool:
+        if self._context_digest is None:
+            return True
+        if receipt.context_digest == self._context_digest:
+            return True
+        return self._authority.ignores_evidence(receipt)
 
     def _shortfall(self, dimension: str, escalate: bool, reason: str) -> _Unmet:
         if escalate:

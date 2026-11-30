@@ -50,4 +50,7 @@ def snapshot_of(value: Any) -> Snapshot:
         content = canonical_json(value).encode("utf-8")
     except (TypeError, ValueError) as error:
         raise UnverifiableValue(f"core/digest.py: value: {error}") from error
-    return Snapshot(content, digest_of_bytes(content))
+    snapshot = object.__new__(Snapshot)
+    object.__setattr__(snapshot, "content", content)
+    object.__setattr__(snapshot, "digest", digest_of_bytes(content))
+    return snapshot

@@ -54,6 +54,7 @@ from motif.agent.core.receipt import (
     SealedReceiptSet,
     VerificationCalls,
     Verifier,
+    declared_evidence_use,
 )
 from motif.agent.core.registry import AssuranceRegistry
 from motif.agent.core.release import (
@@ -110,6 +111,7 @@ from motif.agent.sdk.limits import DEFAULT_MAX_OPEN_RUNS as DEFAULT_MAX_OPEN_RUN
 from motif.agent.sdk.limits import DEFAULT_MAX_SUSPENDED_RUNS as DEFAULT_MAX_SUSPENDED_RUNS
 from motif.agent.sdk.nodes import NodeKind, node_spec_of, route_text
 from motif.agent.sdk.observation import ResultObserver
+from motif.agent.sdk.parallel import SharedSlots
 from motif.agent.sdk.policy_scope import (
     AgentPolicyScope,
     PolicyScopeMode,
@@ -318,6 +320,7 @@ def _receipt_services(
     max_evidence_records: int,
 ) -> tuple[ReceiptAuthority, ReceiptIssuer]:
     qualified = frozenset(_identity_of(v) for v in verifiers)
+    evidence_blind = frozenset(_identity_of(v) for v in verifiers if not declared_evidence_use(v))
     signer, receipt_verifier = _signing_pair(
         assembly.receipt_signing, in_use=assembly.receipts_in_use
     )
@@ -329,6 +332,7 @@ def _receipt_services(
         policy_version=policy_version,
         open_runs=open_runs,
         max_evidence_records=max_evidence_records,
+        evidence_blind=evidence_blind,
     )
     issuer = ReceiptIssuer(
         LOCAL_ISSUER,
@@ -339,6 +343,7 @@ def _receipt_services(
         policy_version,
         qualified,
         diagnostic_records=diagnostic_records,
+        evidence_blind=evidence_blind,
     )
     return authority, issuer
 
@@ -433,6 +438,8 @@ class Runtime:
         self._agent_scope = agent_scope
         self.allow_agent_cycles = allow_agent_cycles
         self.max_agent_depth = limits.max_agent_depth
+        self.max_parallel_verifications = limits.max_parallel_verifications
+        self.verification_slots = SharedSlots(limits.max_verifications_in_flight)
         self.policy_scope = policy_scope
         self._max_open_runs = limits.max_open_runs
         self._max_suspended_runs = limits.max_suspended_runs

@@ -1,7 +1,7 @@
 import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from enum import StrEnum
 from typing import Any, Protocol
 
@@ -267,9 +267,16 @@ def declared_independence(verifier: object) -> bool:
     return getattr(verifier, "independent_of_generator", None) is True
 
 
+def declared_evidence_use(verifier: object) -> bool:
+    return getattr(verifier, "uses_evidence", None) is not False
+
+
 def context_digest_of(evidence: Sequence[Snapshot]) -> str:
-    joined = canonical_json(sorted(item.digest for item in evidence)).encode("utf-8")
+    joined = canonical_json([item.digest for item in evidence]).encode("utf-8")
     return digest_of_bytes(joined)
+
+
+EMPTY_CONTEXT = context_digest_of(())
 
 
 class IssuanceLedger(Protocol):
@@ -286,6 +293,35 @@ class IssuanceLedger(Protocol):
     ) -> SealedReceiptSet: ...
 
     def supersede(self, run_id: str, held: Receipt, newer: Receipt) -> None: ...
+
+
+AUTHENTICATED_CACHE_SIZE = 1024
+_PLAIN_ZONES = (timezone, type(None))
+
+
+def _signed_fingerprint(receipt: Receipt) -> tuple[object, ...] | None:
+    texts = (
+        receipt.tag,
+        receipt.subject_digest,
+        receipt.context_digest,
+        receipt.verifier_id,
+        receipt.verifier_version,
+        receipt.dimension_id,
+        receipt.issuer_id,
+        receipt.policy_version,
+    )
+    if any(type(text) is not str for text in texts):
+        return None
+    times = (receipt.issued_at, receipt.expires_at)
+    if any(type(at) is not datetime or type(at.tzinfo) not in _PLAIN_ZONES for at in times):
+        return None
+    return (
+        *texts,
+        receipt.verdict,
+        receipt.method,
+        receipt.independent_of_generator,
+        *((at, at.utcoffset()) for at in times),
+    )
 
 
 _STATES_BEFORE_EXPIRY = frozenset(
@@ -322,6 +358,7 @@ class ReceiptAuthority:
         evidence_view: EvidenceView | None = None,
         open_runs: OpenRuns | None = None,
         max_evidence_records: int = DEFAULT_MAX_EVIDENCE_RECORDS,
+        evidence_blind: frozenset[tuple[str, str, str]] = frozenset(),
     ) -> None:
         if max_evidence_records < 1:
             raise ValueError("core/receipt.py: max_evidence_records: must be at least 1")
@@ -331,11 +368,14 @@ class ReceiptAuthority:
         self._verifier = verifier
         self._clock = clock
         self._qualified = qualified
+        self._evidence_blind = evidence_blind
         self._policy_version = policy_version
         self._revocations: RevocationView = revocations or NoRevocations()
         self._evidence_view = evidence_view
         self._evidence_by_tag: dict[str, _EvidenceRecord] = {}
         self._ledger_lock = threading.Lock()
+        self._authenticated: dict[str, tuple[object, ...]] = {}
+        self._authenticated_lock = threading.Lock()
         self._sequence = 0
 
     def record_issued(
@@ -475,6 +515,12 @@ class ReceiptAuthority:
     def now(self) -> datetime:
         return self._clock()
 
+    def ignores_evidence(self, receipt: Receipt) -> bool:
+        return (
+            receipt.verifier_identity in self._evidence_blind
+            and receipt.context_digest == EMPTY_CONTEXT
+        )
+
     def state_of(self, receipt: Receipt) -> ReceiptState:
         standing = self.standing_of(receipt)
         if standing in _STATES_BEFORE_EXPIRY:
@@ -512,9 +558,20 @@ class ReceiptAuthority:
         return any(view.status_of(digest) is not EvidenceStatus.FRESH for digest in record.digests)
 
     def _signature_holds(self, receipt: Receipt) -> bool:
-        return payload_signature_holds(
+        fingerprint = _signed_fingerprint(receipt)
+        if fingerprint is not None:
+            with self._authenticated_lock:
+                if self._authenticated.get(receipt.tag) == fingerprint:
+                    return True
+        holds = payload_signature_holds(
             self._verifier, lambda: signed_receipt_bytes(receipt), receipt.tag
         )
+        if holds and fingerprint is not None:
+            with self._authenticated_lock:
+                if len(self._authenticated) >= AUTHENTICATED_CACHE_SIZE:
+                    del self._authenticated[next(iter(self._authenticated))]
+                self._authenticated[receipt.tag] = fingerprint
+        return holds
 
     def _set_signature_holds(self, sealed: SealedReceiptSet) -> bool:
         return payload_signature_holds(self._verifier, lambda: signed_set_bytes(sealed), sealed.tag)

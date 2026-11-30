@@ -66,7 +66,7 @@ from motif.agent.sdk.failures import CANCELLED as CANCELLED
 from motif.agent.sdk.failures import failure_reason as failure_reason
 from motif.agent.sdk.nodes import route_text
 from motif.agent.sdk.observation import ResultKind, ResultObservation
-from motif.agent.sdk.parallel import run_parallel
+from motif.agent.sdk.parallel import run_bounded, run_parallel
 from motif.agent.sdk.scopes import InvocationScope
 from motif.agent.sdk.security import (
     ReleaseBasis,
@@ -102,6 +102,10 @@ RESERVED_ANNOTATIONS = frozenset({"role"})
 
 def _identity_of(verifier: Verifier) -> tuple[str, str, str]:
     return (verifier.verifier_id, verifier.verifier_version, verifier.dimension_id)
+
+
+def _declared_context(evidence: Sequence[Snapshot]) -> str | None:
+    return context_digest_of(evidence) if evidence else None
 
 
 def combine_verdicts(verdicts: Sequence[Verdict]) -> Verdict:
@@ -615,15 +619,37 @@ class Context:
                 )
         subject = snapshot_of(value)
         evidence_snapshots = [snapshot_of(item) for item in evidence]
-        receipts = tuple(
-            [
-                await self._issue_receipt(verifier, subject, evidence_snapshots)
-                for verifier in verifiers
-            ]
-        )
-        for receipt in receipts:
+        return await self._issue_receipts(verifiers, subject, evidence_snapshots)
+
+    @leased
+    async def _verify_dimensions(
+        self, dimension_ids: Sequence[str], value: Any, evidence: Sequence[Any] = ()
+    ) -> None:
+        verifiers = [v for d in dimension_ids for v in self._runtime.verifiers_for(d)]
+        if not verifiers:
+            return
+        subject = snapshot_of(value)
+        evidence_snapshots = [snapshot_of(item) for item in evidence]
+        await self._issue_receipts(verifiers, subject, evidence_snapshots)
+
+    async def _issue_receipts(
+        self, verifiers: Sequence[Verifier], subject: Snapshot, evidence: Sequence[Snapshot]
+    ) -> tuple[Receipt, ...]:
+        limit = self._runtime.max_parallel_verifications
+        if len(verifiers) == 1 or limit == 1:
+            issued = []
+            for verifier in verifiers:
+                receipt = await self._issue_receipt(verifier, subject, evidence)
+                self._remember_receipt(receipt)
+                issued.append(receipt)
+            return tuple(issued)
+
+        async def issue(verifier: Verifier) -> Receipt:
+            receipt = await self._issue_receipt(verifier, subject, evidence)
             self._remember_receipt(receipt)
-        return receipts
+            return receipt
+
+        return tuple(await run_bounded([functools.partial(issue, v) for v in verifiers], limit))
 
     def _remember_receipt(self, receipt: Receipt) -> None:
         kept: list[Receipt] = []
@@ -748,15 +774,18 @@ class Context:
             judged = (version, basis)
             version, basis = self._runtime.release_state(self._agent_node_id)
             if (version, basis) == judged:
-                return _ReleaseJudgement(self._gate_release(subject, policy), basis, version)
+                gated = self._gate_release(subject, policy, _declared_context(evidence))
+                return _ReleaseJudgement(gated, basis, version)
         if basis.policy is None or basis.denial is not None:
             return _ReleaseJudgement(_blocked_by(basis), basis, version)
         changed = ReleaseResult(ReleaseDecision.BLOCK, None, POLICY_CHANGED)
         return _ReleaseJudgement(changed, basis, version)
 
-    def _gate_release(self, subject: Snapshot, policy: ReleasePolicy) -> ReleaseResult:
+    def _gate_release(
+        self, subject: Snapshot, policy: ReleasePolicy, context: str | None
+    ) -> ReleaseResult:
         if not self._runtime.receipts_in_use:
-            return self._runtime.gate.release(subject, (), policy)
+            return self._runtime.gate.release(subject, (), policy, context_digest=context)
         members = [
             *self._own_receipts(subject.digest),
             *self._adopted_receipts(subject.digest),
@@ -766,32 +795,46 @@ class Context:
         except ReceiptSetRefused as refusal:
             reason = UNAUTHENTICATED_REASON_PREFIX + refusal.reason
             return ReleaseResult(ReleaseDecision.ABSTAIN, None, reason)
-        return self._runtime.gate.release_sealed(subject, sealed, policy, run_id=self._run_id)
+        return self._runtime.gate.release_sealed(
+            subject, sealed, policy, run_id=self._run_id, context_digest=context
+        )
 
     async def _issue_missing_receipts(
         self, subject: Snapshot, policy: ReleasePolicy, evidence: Sequence[Snapshot] = ()
     ) -> None:
         context = context_digest_of(evidence)
-        covered = {r.verifier_identity for r in self._own_receipts(subject.digest)}
-        covered.update(
+        declared = _declared_context(evidence)
+        authority = self._runtime.authority
+
+        def bound(receipt: Receipt) -> bool:
+            return receipt.context_digest == context or authority.ignores_evidence(receipt)
+
+        covered = {
             r.verifier_identity
-            for r in self._adopted_receipts(subject.digest)
-            if r.context_digest == context
+            for r in self._own_receipts(subject.digest)
+            if declared is None or bound(r)
+        }
+        covered.update(
+            r.verifier_identity for r in self._adopted_receipts(subject.digest) if bound(r)
         )
-        for dimension_id in sorted(policy.referenced_dimensions):
-            for verifier in self._runtime.verifiers_for(dimension_id):
-                identity = _identity_of(verifier)
-                if identity not in covered:
-                    self._remember_receipt(await self._issue_receipt(verifier, subject, evidence))
+        missing = [
+            verifier
+            for dimension_id in sorted(policy.referenced_dimensions)
+            for verifier in self._runtime.verifiers_for(dimension_id)
+            if _identity_of(verifier) not in covered
+        ]
+        if missing:
+            await self._issue_receipts(missing, subject, evidence)
 
     async def _issue_receipt(
         self, verifier: Verifier, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> Receipt:
         await self._open_run()
         calls = _MediatedVerificationCalls(self)
-        receipt = await self._runtime.issue_receipt(
-            verifier, calls, subject, evidence, run_id=self._run_id
-        )
+        async with self._runtime.verification_slots.held():
+            receipt = await self._runtime.issue_receipt(
+                verifier, calls, subject, evidence, run_id=self._run_id
+            )
         diagnostic_codes = ",".join(d.code for d in self._runtime.diagnostics_of(receipt))
         await self._audit(
             AuditEventType.VERIFICATION_COMPLETED,

@@ -699,7 +699,7 @@ motif agent 열은 `ctx`나 `motif.agent.bridge`를 거친 호출에 해당하�
 
 - 검증하거나 내보내는 값, 근거, 모델 요청과 응답은 JSON이어야 합니다. 키는 문자열이어야 하고 `NaN`이나 날짜 같은 객체는 거부됩니다(`OutputGate`는 `normalize=`를 받습니다).
 - Receipt 하나는 진단을 최대 10개, 필드당 200자까지 담고, 감사 이벤트에는 진단 코드만 남습니다.
-- SECURE posture에서 감사 기록에 실패하면 송출이 `audit_unavailable`로 막히고 실행은 suspended 상태가 됩니다(최대 1024개, `abandon_suspended`로 정리). outbox 저장소는 `max_pending_bytes`에 닿으면 새 이벤트를 거부해 같은 결과가 됩니다. 감사 저장소가 가용성 경로에 있습니다.
+- SECURE posture에서 감사 기록에 실패하면 송출이 `audit_unavailable`로 막힙니다. 실행이 suspended 상태가 되는 것은 종료 이벤트(`run.completed` 또는 `run.failed`)를 기록하지 못했을 때뿐입니다(최대 1024개, `abandon_suspended`로 정리). `write_timeout`을 쓰면, 제한 시간이 지났을 때 아직 큐에서 기다리던 이벤트는 철회되어 기록되지 않습니다. 이미 쓰는 중이던 한 건은 호출자가 오류를 받은 뒤에도 로그에 남을 수 있습니다. observer나 trace link의 실패는 실행을 막지 않습니다. 횟수는 `runtime.audit.observer_failures`, `runtime.audit.trace_link_failures`, `OtelBridge.failures`에서 읽습니다. 경고는 타입만 싣고 1, 2, 4, 8…번째 실패에만 남습니다. outbox 저장소는 `max_pending_bytes`에 닿으면 새 이벤트를 거부해 같은 결과가 됩니다. 감사 저장소가 가용성 경로에 있습니다.
 - 감사 저장소 인터페이스는 동기입니다. 함께 든 저장소는 호출한 스레드에서 이벤트마다 내구성을 확보합니다. JSONL·outbox 저장소는 `fsync`를 부르고, SQLite 저장소는 `synchronous=FULL`로 씁니다.
 - `VerifiedStream`은 출력 전체(기본 1 MiB)를 버퍼에 담았다가 송출 뒤에 보냅니다. 토큰 단위로 검증하며 내보내는 스트리밍은 없습니다.
 - 커널, 열린 실행, Permit은 한 프로세스 안에 있으므로 실행과 Receipt는 프로세스나 호스트 사이에서 공유되지 않습니다. [워커나 레플리카를 여러 개 두고 배포하기](#워커나-레플리카를-여러-개-두고-배포하기)를 보십시오.

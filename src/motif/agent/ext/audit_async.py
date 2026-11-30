@@ -27,6 +27,8 @@ class _Write:
     loop: asyncio.AbstractEventLoop
     slots: asyncio.Semaphore
     future: "asyncio.Future[None]" = field(init=False)
+    claimed: bool = False
+    withdrawn: bool = False
 
     def __post_init__(self) -> None:
         self.future = self.loop.create_future()
@@ -110,14 +112,39 @@ class ThreadedAuditSink:
 
     async def append(self, event: AuditEvent) -> None:
         self._require_usable()
+        write: _Write | None = None
         try:
             async with asyncio.timeout(self._write_timeout):
                 write = await self._submit(event)
                 await asyncio.shield(write.future)
         except TimeoutError as error:
+            self._withdraw(write)
             raise AuditUnavailable(
                 f"{MODULE}: append: the write did not finish within {self._write_timeout}s"
             ) from error
+
+    def _withdraw(self, write: _Write | None) -> None:
+        if write is None:
+            return
+        with self._lock:
+            if not write.claimed:
+                write.withdrawn = True
+
+    def _claim(self, batch: list[_Write]) -> list[_Write]:
+        with self._lock:
+            kept = [write for write in batch if not write.withdrawn]
+            for write in kept:
+                write.claimed = True
+        for write in batch:
+            if write.withdrawn:
+                self._complete(
+                    write,
+                    AuditUnavailable(
+                        f"{MODULE}: append: event {write.event.event_id}: withdrawn after its "
+                        "write timeout and not recorded"
+                    ),
+                )
+        return kept
 
     def _require_usable(self) -> None:
         with self._lock:
@@ -193,6 +220,7 @@ class ThreadedAuditSink:
         return writer if callable(writer) else None
 
     def _write_batch(self, batch: list[_Write]) -> None:
+        batch = self._claim(batch)
         writer = self._batch_writer() if len(batch) > 1 else None
         if writer is None:
             for write in batch:

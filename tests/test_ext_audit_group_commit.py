@@ -468,3 +468,19 @@ async def test_a_batch_waiting_at_a_fork_is_written_once_by_the_parent_only() ->
     sink.close()
     assert inner.calls == [1, 5]
     assert [e.event_id for e in inner.events] == [f"e{n}" for n in range(6)]
+
+
+async def test_a_write_that_timed_out_while_queued_is_not_recorded_later() -> None:
+    inner = OneAtATime()
+    inner.gate.clear()
+    sink = ThreadedAuditSink(inner, write_timeout=0.05, max_batch=1)
+    events = [numbered(0), numbered(1)]
+    first = asyncio.ensure_future(sink.append(events[0]))
+    await settle(inner.entered.is_set)
+    with pytest.raises(AuditUnavailable, match="did not finish"):
+        await sink.append(events[1])
+    inner.gate.set()
+    await asyncio.gather(first, return_exceptions=True)
+    await settle(lambda: sink.pending == 0)
+    assert [event.event_id for event in inner.events] == [events[0].event_id]
+    sink.close()

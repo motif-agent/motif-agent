@@ -56,7 +56,6 @@ from motif.agent.sdk._run_lifecycle import RunNotActive as RunNotActive
 from motif.agent.sdk.adapters import MODEL_ACTION
 from motif.agent.sdk.audit import (
     AUDIT_UNAVAILABLE,
-    RUN_EVENTS,
     RUN_IDENTITY_ATTRIBUTE,
     AuditWriteFailed,
     OperationAudit,
@@ -344,11 +343,10 @@ class Context:
     async def _audit(self, event_type: AuditEventType, **fields: Any) -> None:
         if event_type is not AuditEventType.RUN_STARTED:
             await self._open_run()
-        if event_type in RUN_EVENTS:
-            fields["attributes"] = {
-                **(fields.get("attributes") or {}),
-                RUN_IDENTITY_ATTRIBUTE: self._identity.trail_text,
-            }
+        fields["attributes"] = {
+            **(fields.get("attributes") or {}),
+            RUN_IDENTITY_ATTRIBUTE: self._identity.trail_text,
+        }
         await self._runtime.audit.aemit(
             event_type,
             self.run_id,
@@ -412,6 +410,7 @@ class Context:
             agent_id=self._agent_id,
             node_id=self._node_id,
             principal_id=self._principal.requester.id,
+            run_identity=self._identity.trail_text,
         )
 
     async def _audit_operation(

@@ -9,6 +9,8 @@ from typing import Any
 
 import pytest
 
+from forking_support import in_forked_child
+from motif.agent.core import forking
 from motif.agent.core.audit import AuditEvent, AuditEventType, AuditUnavailable, audit_record
 from motif.agent.core.authorization import ApprovalLedger, ApprovalRequirements, approved
 from motif.agent.core.digest import digest_of_bytes, snapshot_of
@@ -724,3 +726,145 @@ async def test_a_journaled_backend_recovers_through_the_awaited_variant() -> Non
     assert TOOL_CALLS == [5]
     assert AuditEventType.OPERATION_COMPLETED in {e.event_type for e in inner.events}
     assert await backend.arecover_interrupted() == ()
+
+
+FORKING = pytest.mark.filterwarnings("ignore::DeprecationWarning")
+
+
+@FORKING
+def test_a_forked_child_appends_through_a_new_writer_thread(tmp_path: Path) -> None:
+    sink = AsyncJsonlAuditSink(tmp_path / "audit.jsonl")
+    asyncio.run(sink.append(event(1)))
+
+    def child() -> str:
+        async def append() -> None:
+            await asyncio.wait_for(sink.append(event(2)), 5)
+
+        asyncio.run(append())
+        return f"{sink.pending}"
+
+    assert in_forked_child(child) == "0"
+    asyncio.run(sink.append(event(3)))
+    sink.close()
+    assert [e.event_id for e in read_audit_log(sink.path).events] == ["e1", "e2", "e3"]
+
+
+@FORKING
+async def test_writes_pending_at_a_fork_are_written_once_by_the_parent_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(forking, "QUIESCE_SECONDS", 0.05)
+    inner = RecordingInner()
+    inner.gate.clear()
+    sink = ThreadedAuditSink(inner, max_pending=2)
+    first = asyncio.create_task(sink.append(event(1)))
+    second = asyncio.create_task(sink.append(event(2)))
+    await asyncio.to_thread(inner.entered.wait, 5)
+    await settle(lambda: sink.pending == 2)
+    orphans = tuple(sink._pending)
+    slots = orphans[0].slots
+
+    def child() -> str:
+        inner.gate.set()
+        time.sleep(0.1)
+        failures = sorted(str(orphan.future.exception()) for orphan in orphans)
+        asyncio.run(asyncio.wait_for(sink.append(event(3)), 5))
+        return json.dumps(
+            {
+                "failures": failures,
+                "pending": sink.pending,
+                "written": [e.event_id for e in inner.events],
+                "slots_locked": slots.locked(),
+            }
+        )
+
+    report = json.loads(in_forked_child(child))
+    abandoned = (
+        "ext/audit_async.py: append: queued before a fork and not written in the child process"
+    )
+    assert report == {
+        "failures": [abandoned, abandoned],
+        "pending": 0,
+        "written": ["e3"],
+        "slots_locked": False,
+    }
+    inner.gate.set()
+    await first
+    await second
+    assert [e.event_id for e in inner.events] == ["e1", "e2"]
+    sink.close()
+
+
+@FORKING
+async def test_a_fork_waits_for_the_write_in_flight() -> None:
+    inner = RecordingInner()
+    inner.gate.clear()
+    sink = ThreadedAuditSink(inner)
+    pending = asyncio.create_task(sink.append(event(1)))
+    await asyncio.to_thread(inner.entered.wait, 5)
+    threading.Timer(0.2, inner.gate.set).start()
+
+    def child() -> str:
+        return f"{[e.event_id for e in inner.events]}:{sink.pending}"
+
+    assert in_forked_child(child) == "['e1']:0"
+    await pending
+    sink.close()
+
+
+@FORKING
+def test_a_forked_child_opens_its_own_sqlite_connection(tmp_path: Path) -> None:
+    sink = AsyncSqliteAuditSink(tmp_path / "audit.db")
+    asyncio.run(sink.append(event(1)))
+    inherited = sink.inner
+
+    def child() -> str:
+        asyncio.run(asyncio.wait_for(sink.append(event(2)), 5))
+        assert isinstance(inherited, SqliteAuditSink)
+        return f"{sink.inner is inherited}:{inherited._connection is None}"
+
+    assert in_forked_child(child) == "False:False"
+    assert sink.inner is inherited
+    asyncio.run(sink.append(event(3)))
+    assert [e.event_id for e in sink.events_for_run("run")] == ["e1", "e2", "e3"]
+    sink.close()
+
+
+@FORKING
+def test_a_child_that_cannot_reopen_sqlite_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sink = AsyncSqliteAuditSink(tmp_path / "audit.db")
+    asyncio.run(sink.append(event(1)))
+
+    def child() -> str:
+        try:
+            asyncio.run(sink.append(event(2)))
+        except AuditUnavailable as error:
+            return f"{sink.failed}:{error}"
+        return "appended"
+
+    def refuse(path: Path) -> None:
+        raise AuditUnavailable("cannot reopen")
+
+    monkeypatch.setattr("motif.agent.ext.audit_async.SqliteAuditSink", refuse)
+    report = in_forked_child(child)
+    assert report.startswith("True:ext/audit_async.py: append: the writer thread stopped")
+    assert "cannot reopen" in report
+    asyncio.run(sink.append(event(3)))
+    assert [e.event_id for e in sink.events_for_run("run")] == ["e1", "e3"]
+    sink.close()
+
+
+@FORKING
+def test_forked_children_append_through_the_outbox_sink(tmp_path: Path) -> None:
+    sink = AsyncOutboxAuditSink(JsonlAuditSink(tmp_path / "outbox.jsonl"), max_pending_bytes=10**6)
+    asyncio.run(sink.append(event(1)))
+
+    def child() -> str:
+        asyncio.run(asyncio.wait_for(sink.append(event(2)), 5))
+        return "ok"
+
+    assert in_forked_child(child) == "ok"
+    assert [e.event_id for e in read_audit_log(sink.path).events] == ["e1", "e2"]
+    sink.close()

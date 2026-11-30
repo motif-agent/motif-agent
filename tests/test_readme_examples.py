@@ -32,7 +32,8 @@ def test_the_output_gate_example_prints_what_the_readme_shows(name: str) -> None
     printed = io.StringIO()
     with contextlib.redirect_stdout(printed):
         code = fenced_after(name, heading, "python")
-        exec(compile(code, name, "exec"), {"__name__": "output_gate_example"})
+        # A real file name would make inspect read the README itself as Python source.
+        exec(compile(code, f"<{name} example>", "exec"), {"__name__": "output_gate_example"})
     assert printed.getvalue() == fenced_after(name, heading, "text")
 
 

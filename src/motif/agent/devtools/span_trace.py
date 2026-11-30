@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -234,12 +235,12 @@ def _identity(node: SpanNode) -> str | None:
 
 
 def span_executions(roots: Sequence[SpanNode]) -> tuple[Execution, ...]:
-    seen: dict[str, int] = {}
+    seen: Counter[str] = Counter()
     executions: list[Execution] = []
     for number, root in enumerate(roots, start=1):
         identity = _identity(root)
         if identity is not None:
-            seen[identity] = seen.get(identity, 0) + 1
+            seen[identity] += 1
             if seen[identity] > 1:
                 identity = f"{identity}#{seen[identity]}"
         executions.append(Execution(number, identity, root.start_time or None))

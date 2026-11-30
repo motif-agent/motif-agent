@@ -1,3 +1,4 @@
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -71,7 +72,7 @@ def _assign_executions(events: Sequence[AuditEvent]) -> _Assigned:
     assigned = _Assigned()
     current: dict[str, str] = {}
     labels: dict[ExecutionKey, str] = {}
-    starts: dict[ExecutionKey, int] = {}
+    starts: Counter[ExecutionKey] = Counter()
     for event in events:
         identity = event.attributes.get(RUN_IDENTITY)
         started = event.event_type is AuditEventType.RUN_STARTED
@@ -79,7 +80,7 @@ def _assign_executions(events: Sequence[AuditEvent]) -> _Assigned:
             label = current.get(event.run_id)
         elif started:
             known = (event.run_id, identity)
-            starts[known] = starts.get(known, 0) + 1
+            starts[known] += 1
             label = identity if starts[known] == 1 else f"{identity}#{starts[known]}"
             labels[known] = current[event.run_id] = label
         else:

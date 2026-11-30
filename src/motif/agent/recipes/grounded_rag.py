@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks.answer import Answer, answer
+from motif.agent.blocks.common import require_at_least
 from motif.agent.blocks.pack_context import Dropped, Measure, pack_context
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.repository.search import Document, SearchProvider
@@ -93,8 +94,7 @@ async def answer_from_sources(
     timeout: float | None = None,
     require_all: bool = False,
 ) -> GroundedAnswer:
-    if isinstance(budget, bool) or not isinstance(budget, int) or budget < 1:
-        raise ValueError("recipes/grounded_rag.py: budget: must be a positive integer")
+    require_at_least(budget, 1, "recipes/grounded_rag.py", "budget")
     require_attempts(attempts, "recipes/grounded_rag.py")
     found = await hybrid_search(
         ctx,

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from motif.agent.blocks.clarify import Clarification, Slot, clarify
+from motif.agent.blocks.common import require_at_least
 from motif.agent.blocks.extract import EntityType, extract
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.track_state import DialogueState, track_state
@@ -44,8 +45,7 @@ def require_consistent_arguments(
     readers: Mapping[str, Reader],
     limit: int,
 ) -> None:
-    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
-        raise ValueError(f"{MODULE}: limit: must be at least 1")
+    require_at_least(limit, 1, MODULE, "limit")
     names = {field.name for field in fields}
     if isinstance(required, Slot) or not {slot.name for slot in required} <= names:
         raise ValueError(f"{MODULE}: required: every slot must name one of the fields")

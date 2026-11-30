@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks.chunk import chunk
+from motif.agent.blocks.common import require_at_least
 from motif.agent.blocks.extract import EntityType, Extraction, FoundBy, extract
 from motif.agent.blocks.parse_document import ParsedDocument
 from motif.agent.blocks.repository.model import ModelProvider
@@ -75,8 +76,7 @@ def require_consistent_arguments(
         raise ValueError(
             f"{MODULE}: model: give a model, or patterns on the fields, to find values"
         )
-    if isinstance(concurrency, bool) or not isinstance(concurrency, int) or concurrency < 1:
-        raise ValueError(f"{MODULE}: concurrency: must be at least 1")
+    require_at_least(concurrency, 1, MODULE, "concurrency")
 
 
 def sources_of(source: str | Document | ParsedDocument, document_id: str) -> tuple[Document, ...]:

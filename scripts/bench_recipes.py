@@ -14,6 +14,7 @@ import json
 import statistics
 import time
 import tracemalloc
+from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -43,18 +44,18 @@ CORPUS = tuple(
 
 
 @dataclass
-class Counter:
-    calls: dict[str, int] = field(default_factory=dict)
+class Tally:
+    calls: Counter[str] = field(default_factory=Counter)
     events: int = 0
 
     def count(self, name: str) -> None:
-        self.calls[name] = self.calls.get(name, 0) + 1
+        self.calls[name] += 1
 
     def observe(self, event: AuditEvent) -> None:
         self.events += 1
 
 
-def search_provider(name: str, counter: Counter, latency: float, offset: int) -> SearchProvider:
+def search_provider(name: str, counter: Tally, latency: float, offset: int) -> SearchProvider:
     async def search(request: SearchRequest) -> list[Document]:
         counter.count(name)
         await asyncio.sleep(latency)
@@ -63,7 +64,7 @@ def search_provider(name: str, counter: Counter, latency: float, offset: int) ->
     return SearchProvider(name, search)
 
 
-def writer(counter: Counter, latency: float) -> ModelProvider:
+def writer(counter: Tally, latency: float) -> ModelProvider:
     async def complete(request: ModelRequest) -> Mapping[str, Any]:
         counter.count("writer")
         await asyncio.sleep(latency)
@@ -75,7 +76,7 @@ def writer(counter: Counter, latency: float) -> ModelProvider:
     return ModelProvider("writer", complete)
 
 
-def reader(counter: Counter, latency: float) -> ModelProvider:
+def reader(counter: Tally, latency: float) -> ModelProvider:
     async def complete(request: ModelRequest) -> Mapping[str, Any]:
         counter.count("reader")
         await asyncio.sleep(latency)
@@ -158,8 +159,7 @@ def code_lines(function: Callable[..., Any]) -> int:
 
 
 def percentile(samples: Sequence[float], share: float) -> float:
-    ordered = sorted(samples)
-    return ordered[min(len(ordered) - 1, round(share * (len(ordered) - 1)))]
+    return statistics.quantiles(samples, n=100, method="inclusive")[round(share * 100) - 1]
 
 
 async def measured(
@@ -198,7 +198,7 @@ async def measured(
 async def scenario_rag(runs: int, concurrency: int, latency: float) -> dict[str, Any]:
     report: dict[str, Any] = {}
     for variant in VARIANTS:
-        counter = Counter()
+        counter = Tally()
         sources = [search_provider(f"index-{n}", counter, latency, n * 3) for n in range(2)]
         model = writer(counter, latency)
         agents = dict(zip(("with_recipe", "with_blocks"), rag_agents(sources, model), strict=True))
@@ -222,7 +222,7 @@ async def scenario_extraction(runs: int, concurrency: int, latency: float) -> di
     text = " ".join(f"Clause {n}: customers return within {n % 30 + 1} days." for n in range(800))
     report: dict[str, Any] = {"document_chars": len(text)}
     for variant in VARIANTS:
-        counter = Counter()
+        counter = Tally()
         model = reader(counter, latency)
         agents = dict(
             zip(("with_recipe", "with_blocks"), extraction_agents(model, text), strict=True)

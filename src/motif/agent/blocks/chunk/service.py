@@ -3,6 +3,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from motif.agent.blocks.common import is_count
 from motif.agent.blocks.parse_document.service import ParsedDocument
 from motif.agent.blocks.repository.search import Document
 
@@ -19,9 +20,9 @@ class Section:
 
 
 def require_sizes(size: int, overlap: int) -> None:
-    if isinstance(size, bool) or not isinstance(size, int) or size < 1:
+    if not is_count(size) or size < 1:
         raise ValueError("blocks/chunk/service.py: size: must be a positive integer")
-    if isinstance(overlap, bool) or not isinstance(overlap, int) or not 0 <= overlap <= size // 2:
+    if not is_count(overlap) or not 0 <= overlap <= size // 2:
         raise ValueError("blocks/chunk/service.py: overlap: must be from 0 to half of size")
 
 

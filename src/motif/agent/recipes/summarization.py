@@ -1,8 +1,9 @@
-from collections.abc import Sequence
+import itertools
 from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks.chunk import chunk
+from motif.agent.blocks.common import require_at_least
 from motif.agent.blocks.generate import generate
 from motif.agent.blocks.parse_document import ParsedDocument
 from motif.agent.blocks.repository.model import ModelProvider
@@ -40,16 +41,8 @@ class Summary:
 
 
 def require_consistent_arguments(group_size: int, concurrency: int) -> None:
-    for target, number, smallest in (
-        ("group_size", group_size, 2),
-        ("concurrency", concurrency, 1),
-    ):
-        if isinstance(number, bool) or not isinstance(number, int) or number < smallest:
-            raise ValueError(f"{MODULE}: {target}: must be at least {smallest}")
-
-
-def groups_of(texts: Sequence[str], size: int) -> list[list[str]]:
-    return [list(texts[start : start + size]) for start in range(0, len(texts), size)]
+    require_at_least(group_size, 2, MODULE, "group_size")
+    require_at_least(concurrency, 1, MODULE, "concurrency")
 
 
 @block(
@@ -92,8 +85,10 @@ async def summarize_document(
         last = maximum_length if len(texts) <= group_size else None
         texts = await ctx.parallel(
             *(
-                generate(ctx, model, COMBINE_PROMPT, group, maximum_length=last, attempts=attempts)
-                for group in groups_of(texts, group_size)
+                generate(
+                    ctx, model, COMBINE_PROMPT, list(group), maximum_length=last, attempts=attempts
+                )
+                for group in itertools.batched(texts, group_size)
             ),
             limit=concurrency,
         )

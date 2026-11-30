@@ -195,7 +195,7 @@ async def test_empty_documents_abstain_and_an_abstention_fails_the_citation_chec
 
 @pytest.mark.parametrize(
     ("options", "message"),
-    [({"budget": 0}, "budget: must be a positive integer"), ({"attempts": 0}, "attempts")],
+    [({"budget": 0}, "budget: must be at least 1"), ({"attempts": 0}, "attempts")],
 )
 async def test_bad_arguments_are_refused_before_any_source_is_searched(
     options: dict[str, Any], message: str

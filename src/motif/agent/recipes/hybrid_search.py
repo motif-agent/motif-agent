@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from motif.agent.blocks.common import require_at_least
 from motif.agent.blocks.merge_ranked import merge_ranked
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.provider import ResponseInvalid
@@ -83,8 +84,7 @@ def require_consistent_arguments(
         raise ValueError(f"{MODULE}: sources: give at least one SearchProvider")
     if len({source.name for source in sources}) != len(sources):
         raise ValueError(f"{MODULE}: sources: names must be unique")
-    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
-        raise ValueError(f"{MODULE}: limit: must be at least 1")
+    require_at_least(limit, 1, MODULE, "limit")
     if candidates is not None and (isinstance(candidates, bool) or candidates < limit):
         raise ValueError(f"{MODULE}: candidates: must be at least limit")
     if weights is not None and len(weights) != len(sources):
@@ -104,6 +104,24 @@ async def tolerated[T](
         if require_all or not is_source_failure(error):
             raise
         return SourceFailure(name, type(error).__name__)
+
+
+async def fused_rankings(
+    ctx: Context,
+    answered: Sequence[tuple[Document, ...] | SourceFailure],
+    weights: Sequence[float] | None,
+) -> tuple[Document, ...]:
+    rankings = [found for found in answered if not isinstance(found, SourceFailure)]
+    if len(answered) == 1:
+        return rankings[0]
+    kept = None
+    if weights is not None:
+        kept = [
+            weight
+            for weight, found in zip(weights, answered, strict=True)
+            if not isinstance(found, SourceFailure)
+        ]
+    return await merge_ranked(ctx, rankings, weights=kept)
 
 
 @block(
@@ -139,19 +157,7 @@ async def hybrid_search(
     failures = [found for found in answered if isinstance(found, SourceFailure)]
     if len(failures) == len(sources):
         raise SearchFailed(tuple(failures))
-    rankings = [found for found in answered if not isinstance(found, SourceFailure)]
-    fused: tuple[Document, ...] = rankings[0]
-    if len(sources) > 1:
-        kept = (
-            None
-            if weights is None
-            else [
-                weight
-                for weight, found in zip(weights, answered, strict=True)
-                if not isinstance(found, SourceFailure)
-            ]
-        )
-        fused = await merge_ranked(ctx, rankings, weights=kept)
+    fused = await fused_rankings(ctx, answered, weights)
     documents = fused[:limit]
     if reranker is not None and fused:
         reranked = await tolerated(

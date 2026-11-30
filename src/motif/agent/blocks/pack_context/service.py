@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from motif.agent.blocks.citations import comparable_text
+from motif.agent.blocks.common import is_count
 from motif.agent.blocks.repository.search import Document
 
 type Measure = Callable[[str], int]
@@ -29,7 +30,7 @@ class Packed:
 
 def measured(measure: Measure, text: str) -> int:
     size = measure(text)
-    if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+    if not is_count(size) or size < 0:
         raise ValueError("blocks/pack_context/service.py: measure: must return a non-negative int")
     return size
 

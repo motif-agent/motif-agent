@@ -1,4 +1,5 @@
 import hmac
+import itertools
 import json
 import re
 from collections.abc import Mapping, Sequence
@@ -207,8 +208,8 @@ class FileEffectJournal(ChainLog):
             else:
                 outcomes.append(None)
                 accepted.append(write)
-        for start in range(0, len(accepted), self._max_batch):
-            self._commit_writes(accepted[start : start + self._max_batch])
+        for batch in itertools.batched(accepted, self._max_batch):
+            self._commit_writes(batch)
         return outcomes
 
     def _preview(self, preview: InMemoryJournal, write: JournalWrite) -> None:

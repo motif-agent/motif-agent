@@ -16,6 +16,7 @@ import statistics
 import time
 import tracemalloc
 import warnings
+from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import fields
 from pathlib import Path
@@ -130,13 +131,16 @@ def runtime(
         )
 
 
+PERCENTILES = {"p50_ms": 50, "p95_ms": 95, "p99_ms": 99}
+
+
 def percentiles(latencies: list[float]) -> dict[str, float]:
-    ordered = sorted(latencies)
-
-    def at(q: float) -> float:
-        return round(ordered[min(len(ordered) - 1, int(q * len(ordered)))], 2)
-
-    return {"p50_ms": round(statistics.median(ordered), 2), "p95_ms": at(0.95), "p99_ms": at(0.99)}
+    cuts = statistics.quantiles(latencies, n=100, method="inclusive")
+    return {
+        "p50_ms": round(cuts[49], 2),
+        "p95_ms": round(cuts[94], 2),
+        "p99_ms": round(cuts[98], 2),
+    }
 
 
 async def timed(
@@ -158,10 +162,7 @@ async def timed(
 
 
 def decisions(results: Sequence[ReleaseResult]) -> dict[str, int]:
-    counted: dict[str, int] = {}
-    for result in results:
-        counted[result.decision.value] = counted.get(result.decision.value, 0) + 1
-    return counted
+    return dict(Counter(result.decision.value for result in results))
 
 
 NESTED_DIMENSIONS = [f"bench.judge_{i}" for i in range(4)]

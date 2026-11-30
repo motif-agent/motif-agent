@@ -19,6 +19,7 @@ import tempfile
 import time
 import tracemalloc
 import warnings
+from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -220,7 +221,7 @@ async def measure(scenario: Scenario) -> Measurement:
                 audit=sink,
             )
         latencies: list[float] = []
-        decisions: dict[str, int] = {}
+        decisions: Counter[str] = Counter()
         wrong = 0
         wrong_blocks = 0
         defective = 0
@@ -237,7 +238,7 @@ async def measure(scenario: Scenario) -> Measurement:
                     for _ in range(scenario.releases_per_run):
                         result = await ctx.release(value)
                 latencies.append((time.perf_counter() - started) * 1000)
-                decisions[result.decision.value] = decisions.get(result.decision.value, 0) + 1
+                decisions[result.decision.value] += 1
                 released = result.decision is ReleaseDecision.RELEASE
                 should_withhold = bool(scenario.failing or _defects(scenario, request))
                 defective += should_withhold
@@ -286,7 +287,7 @@ async def measure(scenario: Scenario) -> Measurement:
         peak_model_concurrency=counters.peak_in_flight,
         loop_lag_max_ms=round(lag[0], 2),
         peak_traced_kb=round(peak / 1024, 1),
-        decisions=decisions,
+        decisions=dict(decisions),
         wrong_releases=wrong,
         wrong_blocks=wrong_blocks,
         defective=defective,

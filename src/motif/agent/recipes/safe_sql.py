@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from motif.agent.blocks.common import require_at_least
 from motif.agent.blocks.query_sql import query_sql
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.sql import Rows, SqlProvider
@@ -56,8 +57,7 @@ async def ask_database(
     prompt: str | None = None,
     attempts: int = 2,
 ) -> QueryAnswer:
-    if isinstance(maximum_rows, bool) or not isinstance(maximum_rows, int) or maximum_rows < 1:
-        raise ValueError(f"{MODULE}: maximum_rows: must be at least 1")
+    require_at_least(maximum_rows, 1, MODULE, "maximum_rows")
     if not isinstance(question, str) or not question.strip():
         raise ValueError(f"{MODULE}: question: must be a non-empty string")
     sql = await text_to_sql(

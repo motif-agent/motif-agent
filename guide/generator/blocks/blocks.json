@@ -78,7 +78,7 @@
     "name": "classify",
     "role": "classify",
     "description": "후보 라벨 중 고르기(의도, 감정, 범위 밖 탐지)",
-    "signature": "classify(ctx: motif.agent.sdk.runtime.Context, text: str | collections.abc.Mapping[str, typing.Any], labels: collections.abc.Sequence[motif.agent.blocks.classify.service.Label], *, rules: collections.abc.Mapping[str, collections.abc.Sequence[str]] | None = None, embedder: motif.agent.blocks.repository.model.ModelProvider | None = None, label_vectors: collections.abc.Mapping[str, collections.abc.Sequence[collections.abc.Sequence[float]]] | None = None, minimum_similarity: float | None = None, model: motif.agent.blocks.repository.model.ModelProvider | None = None, prompt: str | None = None, multiple: bool = False, attempts: int = 1) -> motif.agent.blocks.classify.service.Classification",
+    "signature": "classify(ctx: motif.agent.sdk.runtime.Context, text: str | collections.abc.Mapping[str, typing.Any], labels: collections.abc.Sequence[motif.agent.blocks.classify.service.Label | str], *, rules: collections.abc.Mapping[str, collections.abc.Sequence[str]] | None = None, embedder: motif.agent.blocks.repository.model.ModelProvider | None = None, label_vectors: collections.abc.Mapping[str, collections.abc.Sequence[collections.abc.Sequence[float]]] | None = None, minimum_similarity: float | None = None, model: motif.agent.blocks.repository.model.ModelProvider | None = None, prompt: str | None = None, multiple: bool = False, attempts: int = 1) -> motif.agent.blocks.classify.service.Classification",
     "external_call": "모델(선택), 임베딩 모델(선택)",
     "response_contract": {
       "single": {
@@ -113,7 +113,7 @@
     "name": "classify_batch",
     "role": "classify_batch",
     "description": "여러 입력을 규칙 우선으로 분류하고 남은 입력은 중복 없이 batch_size 단위로 모델에 묻기",
-    "signature": "classify_batch(ctx: motif.agent.sdk.runtime.Context, texts: collections.abc.Sequence[str | collections.abc.Mapping[str, typing.Any]], labels: collections.abc.Sequence[motif.agent.blocks.classify.service.Label], *, rules: collections.abc.Mapping[str, collections.abc.Sequence[str]] | None = None, model: motif.agent.blocks.repository.model.ModelProvider | None = None, prompt: str | None = None, attempts: int = 1, batch_size: int | None = None) -> tuple[motif.agent.blocks.classify.service.Classification, ...]",
+    "signature": "classify_batch(ctx: motif.agent.sdk.runtime.Context, texts: collections.abc.Sequence[str | collections.abc.Mapping[str, typing.Any]], labels: collections.abc.Sequence[motif.agent.blocks.classify.service.Label | str], *, rules: collections.abc.Mapping[str, collections.abc.Sequence[str]] | None = None, model: motif.agent.blocks.repository.model.ModelProvider | None = None, prompt: str | None = None, attempts: int = 1, batch_size: int | None = None) -> tuple[motif.agent.blocks.classify.service.Classification, ...]",
     "external_call": "모델(선택)",
     "response_contract": {
       "results": [
@@ -151,7 +151,7 @@
     "name": "extract",
     "role": "extract",
     "description": "개체·슬롯 추출(위치 포함)",
-    "signature": "extract(ctx: motif.agent.sdk.runtime.Context, text: str, types: collections.abc.Sequence[motif.agent.blocks.extract.service.EntityType], *, patterns: collections.abc.Mapping[str, collections.abc.Sequence[str]] | None = None, model: motif.agent.blocks.repository.model.ModelProvider | None = None, prompt: str | None = None, attempts: int = 1) -> motif.agent.blocks.extract.service.Extraction",
+    "signature": "extract(ctx: motif.agent.sdk.runtime.Context, text: str, types: collections.abc.Sequence[motif.agent.blocks.extract.service.EntityType | str], *, patterns: collections.abc.Mapping[str, collections.abc.Sequence[str]] | None = None, model: motif.agent.blocks.repository.model.ModelProvider | None = None, prompt: str | None = None, attempts: int = 1) -> motif.agent.blocks.extract.service.Extraction",
     "external_call": "모델(선택)",
     "response_contract": {
       "entities": [
@@ -191,7 +191,7 @@
       },
       {
         "name": "GroundingVerifier",
-        "signature": "GroundingVerifier(dimension_id: str, judge: motif.agent.blocks.repository.model.ModelProvider, prompt: str, *, field: str | None = None, verifier_id: str = 'grounding') -> None"
+        "signature": "GroundingVerifier(dimension_id: str, judge: motif.agent.blocks.repository.model.ModelProvider, prompt: str = 'Decide whether every statement in the subject is supported by the evidence. Answer grounded true only when nothing in the subject goes beyond the evidence.', *, field: str | None = None, verifier_id: str = 'grounding') -> None"
       }
     ],
     "failure": "GenerationInvalid: text가 문자열이 아니거나 공백뿐이거나 maximum_length 초과",
@@ -414,13 +414,13 @@
     "name": "structured_output",
     "role": "structured_output",
     "description": "타입 있는 모델 호출",
-    "signature": "structured_output(ctx: motif.agent.sdk.runtime.Context, model: motif.agent.blocks.repository.model.ModelProvider, input: Any, parse: Parse[T], *, prompt: str | None = None, parameters: collections.abc.Mapping[str, typing.Any] | None = None, attempts: int = 1) -> T",
+    "signature": "structured_output(ctx: motif.agent.sdk.runtime.Context, model: motif.agent.blocks.repository.model.ModelProvider, input: Any, parse: Parse[T] | type[T], *, prompt: str | None = None, parameters: collections.abc.Mapping[str, typing.Any] | None = None, attempts: int = 1, response_schema: collections.abc.Mapping[str, typing.Any] | None = None) -> T",
     "external_call": "모델",
     "response_contract": "앱의 parse가 정함(응답 JSON 객체 전체를 parse에 전달)",
     "verifiers": [
       {
         "name": "SchemaVerifier",
-        "signature": "SchemaVerifier(dimension_id: str, parse: Parse[T], *, field: str | None = None, verifier_id: str = 'schema') -> None"
+        "signature": "SchemaVerifier(dimension_id: str, parse: Parse[T] | type[T], *, field: str | None = None, verifier_id: str = 'schema') -> None"
       }
     ],
     "failure": "StructuredOutputInvalid: parse가 ValueError·TypeError·KeyError를 던지고 attempts를 소진할 때",
@@ -445,7 +445,7 @@
     "name": "text_to_sql",
     "role": "text_to_sql",
     "description": "질문을 읽기 전용 SQL로, 정책 검사",
-    "signature": "text_to_sql(ctx: motif.agent.sdk.runtime.Context, question: str, *, model: motif.agent.blocks.repository.model.ModelProvider, prompt: str, policy: motif.agent.blocks.text_to_sql.service.SqlPolicy, schema: collections.abc.Mapping[str, typing.Any] | None = None, attempts: int = 1) -> str",
+    "signature": "text_to_sql(ctx: motif.agent.sdk.runtime.Context, question: str, *, model: motif.agent.blocks.repository.model.ModelProvider, prompt: str | None = None, policy: motif.agent.blocks.text_to_sql.service.SqlPolicy, schema: collections.abc.Mapping[str, typing.Any] | None = None, attempts: int = 1) -> str",
     "external_call": "모델",
     "response_contract": {
       "sql": "문자열"

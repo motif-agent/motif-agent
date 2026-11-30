@@ -592,6 +592,18 @@ class AuditEmitter:
         except Exception as error:
             self._write_failed(event, error)
 
+    async def aclose(self) -> None:
+        sink = self._sink
+        closing = getattr(sink, "aclose", None)
+        if callable(closing):
+            await closing()
+            return
+        closing = getattr(sink, "close", None)
+        if callable(closing):
+            closed = closing()
+            if inspect.isawaitable(closed):
+                await closed
+
     def _write_failed(self, event: AuditEvent, error: Exception) -> None:
         self._write_failures += 1
         if self._fail_closed:

@@ -15,6 +15,7 @@ from motif.agent.ext.audit_outbox import LocalAuditLog, OutboxAuditSink
 from motif.agent.ext.audit_sqlite import IN_MEMORY_DATABASE, SqliteAuditSink
 
 MODULE = "ext/audit_async.py"
+DEFAULT_WRITE_TIMEOUT_SECONDS = 30.0
 DEFAULT_MAX_PENDING = 1024
 DEFAULT_MAX_BATCH = 256
 _INHERITED_STORES: list[SqliteAuditSink] = []
@@ -55,7 +56,7 @@ class ThreadedAuditSink:
         inner: AuditSink,
         *,
         max_pending: int = DEFAULT_MAX_PENDING,
-        write_timeout: float | None = None,
+        write_timeout: float | None = DEFAULT_WRITE_TIMEOUT_SECONDS,
         max_batch: int = DEFAULT_MAX_BATCH,
     ) -> None:
         if max_pending < 1:
@@ -336,7 +337,7 @@ class AsyncJsonlAuditSink(ThreadedAuditSink):
         *,
         durable: bool = True,
         max_pending: int = DEFAULT_MAX_PENDING,
-        write_timeout: float | None = None,
+        write_timeout: float | None = DEFAULT_WRITE_TIMEOUT_SECONDS,
         max_batch: int = DEFAULT_MAX_BATCH,
     ) -> None:
         self._log = JsonlAuditSink(path, durable=durable)
@@ -358,7 +359,7 @@ class AsyncSqliteAuditSink(ThreadedAuditSink):
         path: str | Path,
         *,
         max_pending: int = DEFAULT_MAX_PENDING,
-        write_timeout: float | None = None,
+        write_timeout: float | None = DEFAULT_WRITE_TIMEOUT_SECONDS,
         max_batch: int = DEFAULT_MAX_BATCH,
     ) -> None:
         self._store = SqliteAuditSink(path)
@@ -397,7 +398,7 @@ class AsyncOutboxAuditSink(ThreadedAuditSink):
         *,
         max_pending_bytes: int,
         max_pending: int = DEFAULT_MAX_PENDING,
-        write_timeout: float | None = None,
+        write_timeout: float | None = DEFAULT_WRITE_TIMEOUT_SECONDS,
     ) -> None:
         self._outbox = OutboxAuditSink(log, max_pending_bytes=max_pending_bytes)
         super().__init__(

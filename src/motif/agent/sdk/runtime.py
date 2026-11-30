@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import warnings
 from collections.abc import (
     AsyncIterator,
@@ -21,6 +22,7 @@ from motif.agent.core.digest import Snapshot, canonical_json, snapshot_of
 from motif.agent.core.effects import (
     EffectJournal,
     InMemoryJournal,
+    JournalUnavailable,
     ManagedEffect,
     RecoveryMode,
 )
@@ -777,6 +779,36 @@ class Runtime:
                 "OutputGate.check, or principal= to motif.agent.ext.fastapi.install"
             )
 
+    _closed = False
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    async def aclose(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            await self.audit.aclose()
+        finally:
+            closing = getattr(self._security.journal, "close", None)
+            if callable(closing):
+                await self.effects.read_journal(lambda journal: closing())
+
+    def _require_journal_in_this_process(self) -> None:
+        if not self._security.journal_in_use:
+            return
+        journal = self._security.journal
+        owner = getattr(journal, "owner_pid", None)
+        if isinstance(owner, int) and owner != os.getpid():
+            raise JournalUnavailable(
+                f"sdk/runtime.py: run: the effect journal {type(journal).__name__} was opened "
+                f"in process {owner} and this run is in forked process {os.getpid()}; it "
+                "cannot see effects recorded by other processes. Build the runtime in each "
+                "worker (for example in the FastAPI lifespan) or use PostgresEffectJournal"
+            )
+
     def _claim_run(
         self,
         external_id: str,
@@ -786,7 +818,12 @@ class Runtime:
         started_at: datetime | None = None,
         delegated: bool = False,
     ) -> RunIdentity:
+        if self._closed:
+            raise SdkError(
+                "sdk/runtime.py: run: the runtime is closed; build a new one to start runs"
+            )
         self._require_principal(principal)
+        self._require_journal_in_this_process()
         if (
             not delegated
             and isinstance(external_id, str)

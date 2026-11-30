@@ -1,3 +1,4 @@
+import inspect
 import logging
 import uuid
 from collections.abc import AsyncIterator, Callable, Mapping
@@ -95,18 +96,27 @@ HANDLERS: tuple[tuple[type[Exception], Callable[..., Any]], ...] = (
 )
 
 
-def _shutdown(runtime: Runtime, sink: Any) -> None:
+async def _shutdown(target: Any, runtime: Runtime, sink: Any) -> None:
     log = logging.getLogger(__name__)
-    for name in ("flush", "close"):
-        method = getattr(sink, name, None)
-        if callable(method):
-            try:
-                method()
-            except Exception:
-                log.warning(f"{MODULE}: shutdown: audit sink {name} failed", exc_info=True)
     suspended = runtime.suspended_runs()
     if suspended:
         log.warning(f"{MODULE}: shutdown: {len(suspended)} suspended runs remain")
+    for name in ("flush", "aclose", "close"):
+        method = getattr(sink, name, None)
+        if callable(method):
+            try:
+                done = method()
+                if inspect.isawaitable(done):
+                    await done
+            except Exception:
+                log.warning(f"{MODULE}: shutdown: audit sink {name} failed", exc_info=True)
+            if name == "aclose":
+                break
+    closing = getattr(target, "aclose", None)
+    try:
+        await (closing() if callable(closing) else runtime.aclose())
+    except Exception:
+        log.warning(f"{MODULE}: shutdown: closing the runtime failed", exc_info=True)
 
 
 def install(
@@ -132,7 +142,7 @@ def install(
             async with inner(app) as state:
                 yield state
         finally:
-            _shutdown(runtime, audit_sink)
+            await _shutdown(target, runtime, audit_sink)
 
     api.router.lifespan_context = lifespan
     api.state.motif_principal = principal

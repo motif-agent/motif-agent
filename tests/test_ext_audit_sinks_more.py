@@ -316,3 +316,44 @@ def test_a_write_that_fails_halfway_leaves_no_part_of_the_event(
     read = read_audit_log(path)
     assert [e.event_id for e in read.events] == ["e0"]
     assert not read.torn_tail
+
+
+def test_a_lock_held_elsewhere_fails_the_write_after_the_bound(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import fcntl
+
+    from motif.agent.ext import audit_jsonl
+
+    monkeypatch.setattr(audit_jsonl, "LOCK_WAIT_SECONDS", 0.1)
+    path = tmp_path / "audit.jsonl"
+    sink = JsonlAuditSink(path)
+    sink.append(event(0))
+    holder = os.open(path, os.O_WRONLY)
+    try:
+        fcntl.flock(holder, fcntl.LOCK_EX)
+        with pytest.raises(AuditUnavailable, match="held the lock"):
+            sink.append(event(1))
+    finally:
+        os.close(holder)
+    sink.append(event(2))
+    assert [e.event_id for e in read_audit_log(path).events] == ["e0", "e2"]
+
+
+def test_asynchronous_sinks_bound_each_write_by_default(tmp_path: Path) -> None:
+    from motif.agent.ext.audit_async import (
+        DEFAULT_WRITE_TIMEOUT_SECONDS,
+        AsyncJsonlAuditSink,
+        ThreadedAuditSink,
+    )
+
+    sink = AsyncJsonlAuditSink(tmp_path / "audit.jsonl")
+    try:
+        assert sink._write_timeout == DEFAULT_WRITE_TIMEOUT_SECONDS == 30.0
+    finally:
+        sink.close()
+    unbounded = ThreadedAuditSink(JsonlAuditSink(tmp_path / "other.jsonl"), write_timeout=None)
+    try:
+        assert unbounded._write_timeout is None
+    finally:
+        unbounded.close()

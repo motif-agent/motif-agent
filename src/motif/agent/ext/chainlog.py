@@ -143,6 +143,10 @@ class ChainLog:
             self._release()
 
     @property
+    def owner_pid(self) -> int:
+        return self._owner_pid
+
+    @property
     def path(self) -> Path:
         return self._path
 

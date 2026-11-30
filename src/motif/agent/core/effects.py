@@ -172,6 +172,10 @@ class InMemoryJournal:
         self._call_ids: dict[str, set[str]] = {}
         self._owner_pid = os.getpid()
 
+    @property
+    def owner_pid(self) -> int:
+        return self._owner_pid
+
     def _require_owner_process(self) -> None:
         if os.getpid() != self._owner_pid:
             raise JournalUnavailable(
@@ -626,7 +630,7 @@ class ManagedEffect:
     async def _record(self, write: JournalWrite) -> None:
         try:
             await self._write(write)
-        except IllegalTransition:
+        except (IllegalTransition, JournalUnavailable):
             raise
         except Exception as error:
             raise JournalUnavailable(f"core/effects.py: journal: {error}") from error

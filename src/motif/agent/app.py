@@ -255,6 +255,14 @@ class App(Registrar):
             self._runtime = runtime
         return self._runtime
 
+    async def aclose(self) -> None:
+        try:
+            for provider in self._providers.values():
+                await provider.aclose()
+        finally:
+            if self._runtime is not None:
+                await self._runtime.aclose()
+
     def agent_app(
         self,
         *,

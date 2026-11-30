@@ -466,3 +466,32 @@ def test_observe_applies_the_redaction_of_the_active_bridge() -> None:
     attributes = dict(observed[0].attributes or {})
     assert "sk-SECRET" not in json.dumps(attributes)
     assert "[REDACTED]" in str(attributes["input.value"])
+
+
+def test_observe_outside_the_bridge_context_follows_the_strictest_live_bridge() -> None:
+    import gc
+    from concurrent.futures import ThreadPoolExecutor
+
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+
+    @otel.observe(tracer_provider=provider)
+    def build_prompt(api_key: str) -> str:
+        return f"key={api_key}"
+
+    def captured() -> Any:
+        exporter.clear()
+        with ThreadPoolExecutor(1) as pool:
+            pool.submit(build_prompt, "sk-SECRET").result()
+        return dict(exporter.get_finished_spans()[0].attributes or {}).get(INPUT_ATTRIBUTE)
+
+    gc.collect()
+    assert "sk-SECRET" in str(captured())
+    quiet = OtelBridge(provider, capture_bodies=False)
+    assert captured() is None
+    del quiet
+    gc.collect()
+    redacting = OtelBridge(provider, redact=lambda text: text.replace("sk-SECRET", "[R]"))
+    assert "[R]" in str(captured())
+    del redacting

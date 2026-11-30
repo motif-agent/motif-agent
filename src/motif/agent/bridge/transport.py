@@ -116,6 +116,11 @@ class MediatedHttp:
     def client(self, ctx: MediatedContext, **options: Any) -> httpx2.AsyncClient:
         return httpx2.AsyncClient(transport=_SeamTransport(self, ctx), **options)
 
+    async def aclose(self) -> None:
+        closing = getattr(self._upstream, "aclose", None)
+        if callable(closing):
+            await closing()
+
     def allows(self, url: "httpx2.URL | str") -> bool:
         try:
             return origin_of(url) in self.origins

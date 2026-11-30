@@ -5,6 +5,7 @@ import logging
 import os
 import threading
 import time
+import weakref
 from collections import OrderedDict
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
@@ -135,6 +136,21 @@ class _ActiveBridge:
 _ACTIVE_BRIDGE: ContextVar[_ActiveBridge | None] = ContextVar(
     "agent_otel_active_bridge", default=None
 )
+_LIVE_POLICIES: "weakref.WeakValueDictionary[int, _ActiveBridge]" = weakref.WeakValueDictionary()
+
+
+def _policy_without_context() -> tuple[bool, Callable[[str], str] | None]:
+    policies = list(_LIVE_POLICIES.values())
+    if not policies:
+        return True, None
+    redactors = [policy.redact for policy in policies if policy.redact is not None]
+
+    def redact_all(text: str) -> str:
+        for redactor in redactors:
+            text = redactor(text)
+        return text
+
+    return all(policy.capture_bodies for policy in policies), redact_all if redactors else None
 
 
 class OtelUnavailable(Exception):
@@ -267,6 +283,7 @@ class OtelBridge:
         self._ended_runs: OrderedDict[str, None] = OrderedDict()
         self._delegations: OrderedDict[str, SpanContext] = OrderedDict()
         self._active = _ActiveBridge(self._tracer, capture_bodies, redact)
+        _LIVE_POLICIES[id(self._active)] = self._active
         self._max_open_runs = max_open_runs
         self._lock = threading.Lock()
         self._failures = FailureTally(MODULE, __name__)
@@ -575,8 +592,10 @@ def observe[**P, R](
                 tracer = active.tracer
             else:
                 tracer = trace.get_tracer(INSTRUMENTATION_NAME)
-            bodies_allowed = active is None or active.capture_bodies
-            bridge_redact = None if active is None else active.redact
+            if active is None:
+                bodies_allowed, bridge_redact = _policy_without_context()
+            else:
+                bodies_allowed, bridge_redact = active.capture_bodies, active.redact
             with tracer.start_as_current_span(
                 observed_name, record_exception=False, set_status_on_exception=False
             ) as span:

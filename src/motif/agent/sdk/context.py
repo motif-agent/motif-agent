@@ -104,6 +104,10 @@ def _identity_of(verifier: Verifier) -> tuple[str, str, str]:
     return (verifier.verifier_id, verifier.verifier_version, verifier.dimension_id)
 
 
+def _declared_context(evidence: Sequence[Snapshot]) -> str | None:
+    return context_digest_of(evidence) if evidence else None
+
+
 def combine_verdicts(verdicts: Sequence[Verdict]) -> Verdict:
     if Verdict.FAIL in verdicts:
         return Verdict.FAIL
@@ -770,15 +774,18 @@ class Context:
             judged = (version, basis)
             version, basis = self._runtime.release_state(self._agent_node_id)
             if (version, basis) == judged:
-                return _ReleaseJudgement(self._gate_release(subject, policy), basis, version)
+                gated = self._gate_release(subject, policy, _declared_context(evidence))
+                return _ReleaseJudgement(gated, basis, version)
         if basis.policy is None or basis.denial is not None:
             return _ReleaseJudgement(_blocked_by(basis), basis, version)
         changed = ReleaseResult(ReleaseDecision.BLOCK, None, POLICY_CHANGED)
         return _ReleaseJudgement(changed, basis, version)
 
-    def _gate_release(self, subject: Snapshot, policy: ReleasePolicy) -> ReleaseResult:
+    def _gate_release(
+        self, subject: Snapshot, policy: ReleasePolicy, context: str | None
+    ) -> ReleaseResult:
         if not self._runtime.receipts_in_use:
-            return self._runtime.gate.release(subject, (), policy)
+            return self._runtime.gate.release(subject, (), policy, context_digest=context)
         members = [
             *self._own_receipts(subject.digest),
             *self._adopted_receipts(subject.digest),
@@ -788,17 +795,27 @@ class Context:
         except ReceiptSetRefused as refusal:
             reason = UNAUTHENTICATED_REASON_PREFIX + refusal.reason
             return ReleaseResult(ReleaseDecision.ABSTAIN, None, reason)
-        return self._runtime.gate.release_sealed(subject, sealed, policy, run_id=self._run_id)
+        return self._runtime.gate.release_sealed(
+            subject, sealed, policy, run_id=self._run_id, context_digest=context
+        )
 
     async def _issue_missing_receipts(
         self, subject: Snapshot, policy: ReleasePolicy, evidence: Sequence[Snapshot] = ()
     ) -> None:
         context = context_digest_of(evidence)
-        covered = {r.verifier_identity for r in self._own_receipts(subject.digest)}
-        covered.update(
+        declared = _declared_context(evidence)
+        authority = self._runtime.authority
+
+        def bound(receipt: Receipt) -> bool:
+            return receipt.context_digest == context or authority.ignores_evidence(receipt)
+
+        covered = {
             r.verifier_identity
-            for r in self._adopted_receipts(subject.digest)
-            if r.context_digest == context
+            for r in self._own_receipts(subject.digest)
+            if declared is None or bound(r)
+        }
+        covered.update(
+            r.verifier_identity for r in self._adopted_receipts(subject.digest) if bound(r)
         )
         missing = [
             verifier
@@ -814,9 +831,10 @@ class Context:
     ) -> Receipt:
         await self._open_run()
         calls = _MediatedVerificationCalls(self)
-        receipt = await self._runtime.issue_receipt(
-            verifier, calls, subject, evidence, run_id=self._run_id
-        )
+        async with self._runtime.verification_slots.held():
+            receipt = await self._runtime.issue_receipt(
+                verifier, calls, subject, evidence, run_id=self._run_id
+            )
         diagnostic_codes = ",".join(d.code for d in self._runtime.diagnostics_of(receipt))
         await self._audit(
             AuditEventType.VERIFICATION_COMPLETED,

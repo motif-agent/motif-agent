@@ -1,6 +1,10 @@
 import asyncio
+import contextvars
 import inspect
-from collections.abc import Callable, Coroutine, Sequence
+import threading
+import weakref
+from collections.abc import AsyncIterator, Callable, Coroutine, Sequence
+from contextlib import asynccontextmanager
 from typing import Any, cast
 
 from motif.agent.sdk.errors import SdkError
@@ -110,3 +114,52 @@ async def run_bounded[T](
             )
         raise first
     return [task.result() for task in tasks]
+
+
+_HOLDING_SLOT: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "motif_holding_verification_slot", default=False
+)
+
+
+class SharedSlots:
+    """A process-wide bound on work in flight, one FIFO semaphore per event loop.
+
+    Work started while holding a slot (for example a nested run that a verifier's call
+    leads to) does not wait for another one, so a full pool cannot deadlock itself.
+    """
+
+    def __init__(self, limit: int) -> None:
+        self.limit = limit
+        self.in_flight = 0
+        self.peak = 0
+        self._lock = threading.Lock()
+        self._slots: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
+            weakref.WeakKeyDictionary()
+        )
+
+    def _for(self, loop: asyncio.AbstractEventLoop) -> asyncio.Semaphore:
+        with self._lock:
+            slots = self._slots.get(loop)
+            if slots is None:
+                slots = asyncio.Semaphore(self.limit)
+                self._slots[loop] = slots
+            return slots
+
+    @asynccontextmanager
+    async def held(self) -> AsyncIterator[None]:
+        if _HOLDING_SLOT.get():
+            yield
+            return
+        async with self._for(asyncio.get_running_loop()):
+            token = _HOLDING_SLOT.set(True)
+            self._count(1)
+            try:
+                yield
+            finally:
+                self._count(-1)
+                _HOLDING_SLOT.reset(token)
+
+    def _count(self, change: int) -> None:
+        with self._lock:
+            self.in_flight += change
+            self.peak = max(self.peak, self.in_flight)

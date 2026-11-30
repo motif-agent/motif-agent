@@ -544,7 +544,13 @@ class FunctionVerifier:
         *,
         mediated: bool | None = None,
         needs_evidence: bool = False,
+        uses_evidence: bool = True,
     ) -> None:
+        if needs_evidence and not uses_evidence:
+            raise SdkError(
+                f"sdk/decorators.py: verifier: '{verifier_id}' cannot need evidence and "
+                "declare uses_evidence=False"
+            )
         self._mediated = is_mediated(function, mediated)
         functools.update_wrapper(cast(Any, self), function)
         self.verifier_id = verifier_id
@@ -552,6 +558,7 @@ class FunctionVerifier:
         self.dimension_id = dimension
         self.mediated = self._mediated
         self.needs_evidence = needs_evidence
+        self.uses_evidence = uses_evidence
         self._function = function
         _mark(
             self,
@@ -591,6 +598,7 @@ def verifier(
     description: str | None = None,
     mediated: bool | None = None,
     needs_evidence: bool = False,
+    uses_evidence: bool = True,
 ) -> Callable[[MediatedCheck | RuleCheck], FunctionVerifier]:
     def decorate(function: MediatedCheck | RuleCheck) -> FunctionVerifier:
         return FunctionVerifier(
@@ -601,6 +609,7 @@ def verifier(
             description,
             mediated=mediated,
             needs_evidence=needs_evidence,
+            uses_evidence=uses_evidence,
         )
 
     return decorate

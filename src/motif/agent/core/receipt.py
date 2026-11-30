@@ -267,9 +267,16 @@ def declared_independence(verifier: object) -> bool:
     return getattr(verifier, "independent_of_generator", None) is True
 
 
+def declared_evidence_use(verifier: object) -> bool:
+    return getattr(verifier, "uses_evidence", None) is not False
+
+
 def context_digest_of(evidence: Sequence[Snapshot]) -> str:
-    joined = canonical_json(sorted(item.digest for item in evidence)).encode("utf-8")
+    joined = canonical_json([item.digest for item in evidence]).encode("utf-8")
     return digest_of_bytes(joined)
+
+
+EMPTY_CONTEXT = context_digest_of(())
 
 
 class IssuanceLedger(Protocol):
@@ -351,6 +358,7 @@ class ReceiptAuthority:
         evidence_view: EvidenceView | None = None,
         open_runs: OpenRuns | None = None,
         max_evidence_records: int = DEFAULT_MAX_EVIDENCE_RECORDS,
+        evidence_blind: frozenset[tuple[str, str, str]] = frozenset(),
     ) -> None:
         if max_evidence_records < 1:
             raise ValueError("core/receipt.py: max_evidence_records: must be at least 1")
@@ -360,6 +368,7 @@ class ReceiptAuthority:
         self._verifier = verifier
         self._clock = clock
         self._qualified = qualified
+        self._evidence_blind = evidence_blind
         self._policy_version = policy_version
         self._revocations: RevocationView = revocations or NoRevocations()
         self._evidence_view = evidence_view
@@ -505,6 +514,12 @@ class ReceiptAuthority:
 
     def now(self) -> datetime:
         return self._clock()
+
+    def ignores_evidence(self, receipt: Receipt) -> bool:
+        return (
+            receipt.verifier_identity in self._evidence_blind
+            and receipt.context_digest == EMPTY_CONTEXT
+        )
 
     def state_of(self, receipt: Receipt) -> ReceiptState:
         standing = self.standing_of(receipt)

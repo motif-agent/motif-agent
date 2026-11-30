@@ -89,7 +89,7 @@ class OutputGate:
             external_id, DEFAULT_PRINCIPAL, DEFAULT_CLOSING_SECONDS, entry=GATE_ENTRY
         ) as ctx:
             await ctx._verify_dimensions(dimensions, subject, documents)
-            result = await ctx.release(subject)
+            result = await ctx.release(subject, documents)
         released = result.decision is ReleaseDecision.RELEASE
         return GateResult(
             decision=result.decision,

@@ -8,6 +8,7 @@ DEFAULT_MAX_OPEN_RUNS = 1024
 DEFAULT_MAX_SUSPENDED_RUNS = 1024
 DEFAULT_MAX_AGENT_DEPTH = 200
 DEFAULT_MAX_PARALLEL_VERIFICATIONS = 8
+DEFAULT_MAX_VERIFICATIONS_IN_FLIGHT = 64
 
 DEFAULT_CLOSING_SECONDS = 30.0
 
@@ -20,6 +21,7 @@ class RuntimeLimits:
     max_evidence_records: int = DEFAULT_MAX_EVIDENCE_RECORDS
     max_agent_depth: int = DEFAULT_MAX_AGENT_DEPTH
     max_parallel_verifications: int = DEFAULT_MAX_PARALLEL_VERIFICATIONS
+    max_verifications_in_flight: int = DEFAULT_MAX_VERIFICATIONS_IN_FLIGHT
 
     def __post_init__(self) -> None:
         if self.max_open_runs < 1:
@@ -30,6 +32,8 @@ class RuntimeLimits:
             raise SdkError("sdk/limits.py: max_agent_depth: must be at least 1")
         if self.max_parallel_verifications < 1:
             raise SdkError("sdk/limits.py: max_parallel_verifications: must be at least 1")
+        if self.max_verifications_in_flight < 1:
+            raise SdkError("sdk/limits.py: max_verifications_in_flight: must be at least 1")
 
 
 DEFAULT_LIMITS = RuntimeLimits()

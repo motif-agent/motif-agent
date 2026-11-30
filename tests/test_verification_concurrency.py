@@ -1,6 +1,7 @@
 import asyncio
 import gc
 import json
+import threading
 import warnings
 from collections.abc import Sequence
 from dataclasses import replace
@@ -12,7 +13,9 @@ import pytest
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.core.digest import Snapshot, digest_of_bytes, snapshot_of
 from motif.agent.core.kernel import Operation, OperationKind
+from motif.agent.core.policy import PolicyLayer
 from motif.agent.core.receipt import (
+    AUTHENTICATED_CACHE_SIZE,
     Receipt,
     ReceiptAuthority,
     ReceiptState,
@@ -29,15 +32,20 @@ from motif.agent.core.release import (
 from motif.agent.core.signing import HmacVerifier
 from motif.agent.sdk import (
     MODEL_ACTION,
+    Context,
     OutputGate,
+    ReleaseResult,
     Runtime,
     SdkError,
     SdkWarning,
+    SecurityConfig,
     VerificationCalls,
     VerificationResult,
+    agent,
     verifier,
 )
 from motif.agent.sdk.authoring import HmacSigner
+from motif.agent.sdk.development import declared_registry
 from motif.agent.sdk.limits import RuntimeLimits
 from motif.agent.sdk.parallel import run_bounded
 
@@ -480,3 +488,175 @@ async def test_an_output_gate_checks_its_dimensions_together_with_the_evidence()
     assert result.decision is ReleaseDecision.RELEASE
     assert in_flight[1] == 3
     assert sorted(seen) == [("a", 1), ("b", 1), ("c", 1)]
+
+
+def test_the_authentication_cache_stays_within_its_bound() -> None:
+    counting = CountingVerifier()
+    checker = authority(counting)
+    receipts = [signed(subject_digest=f"{i:064x}") for i in range(AUTHENTICATED_CACHE_SIZE + 50)]
+    for receipt in receipts:
+        assert checker.state_of(receipt) is ReceiptState.VALID
+    assert len(checker._authenticated) == AUTHENTICATED_CACHE_SIZE
+    checks = counting.checks
+    assert checker.state_of(receipts[0]) is ReceiptState.VALID
+    assert counting.checks == checks + 1
+    assert checker.state_of(receipts[-1]) is ReceiptState.VALID
+    assert counting.checks == checks + 1
+
+
+def test_a_receipt_changed_in_place_after_authentication_is_forged() -> None:
+    checker = authority()
+    receipt = signed()
+    assert checker.state_of(receipt) is ReceiptState.VALID
+    object.__setattr__(receipt, "verdict", Verdict.FAIL)
+    assert checker.state_of(receipt) is ReceiptState.FORGED
+    object.__setattr__(receipt, "verdict", Verdict.PASS)
+    object.__setattr__(receipt, "expires_at", START + timedelta(days=30))
+    assert checker.state_of(receipt) is ReceiptState.FORGED
+
+
+def test_the_gate_judges_a_recycled_object_on_its_own_fields() -> None:
+    candidate = snapshot_of({"answer": 1})
+    gate = ReleaseGate(authority())
+    policy = ReleasePolicy(frozenset({"core.a"}))
+    for _ in range(50):
+        genuine = signed(subject_digest=candidate.digest)
+        assert gate.release(candidate, [genuine], policy).decision is ReleaseDecision.RELEASE
+        del genuine
+        gc.collect()
+        forged = replace(signed(subject_digest=candidate.digest), verdict=Verdict.FAIL)
+        result = gate.release(candidate, [forged], policy)
+        assert result.reason == "forged_receipt:core.a"
+        del forged
+
+
+def test_concurrent_checks_never_accept_a_forged_copy() -> None:
+    checker = authority()
+    genuine = [signed(subject_digest=f"{i:064x}") for i in range(64)]
+    forged = [replace(r, verdict=Verdict.FAIL) for r in genuine]
+    failures: list[str] = []
+
+    def hammer(offset: int) -> None:
+        for step in range(400):
+            index = (offset + step) % len(genuine)
+            if checker.state_of(genuine[index]) is not ReceiptState.VALID:
+                failures.append("genuine")
+            if checker.state_of(forged[index]) is not ReceiptState.FORGED:
+                failures.append("forged")
+
+    threads = [threading.Thread(target=hammer, args=(n * 7,)) for n in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert failures == []
+    assert len(checker._authenticated) <= AUTHENTICATED_CACHE_SIZE
+
+
+def bounded_runtime(
+    verifiers: Sequence[Any], judge: Any, in_flight: int, **options: Any
+) -> Runtime:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SdkWarning)
+        return Runtime.local(
+            registry=declared_registry(options.get("agents", ()), verifiers),
+            verifiers=verifiers,
+            policy_layers=[
+                PolicyLayer(
+                    "bench",
+                    required_dimensions=frozenset(options.get("require", ())),
+                )
+            ],
+            security=SecurityConfig.development(),
+            adapters={JUDGE_ROUTE: judge},
+            agents=options.get("agents", ()),
+            limits=RuntimeLimits(max_verifications_in_flight=in_flight),
+        )
+
+
+async def test_verifications_across_runs_share_the_runtime_bound() -> None:
+    judge = Judge()
+    verifiers = [judged(i) for i in range(4)]
+    runtime = bounded_runtime(verifiers, judge, 3, require=[v.dimension_id for v in verifiers])
+
+    async def one(name: str) -> ReleaseResult:
+        async with runtime.run(name) as ctx:
+            return await ctx.release({"answer": name})
+
+    results = await asyncio.gather(*(one(f"r{i}") for i in range(6)))
+    assert all(r.decision is ReleaseDecision.RELEASE for r in results)
+    assert judge.peak == 3
+    assert runtime.verification_slots.peak == 3
+    assert runtime.verification_slots.in_flight == 0
+    assert len(judge.calls) == 24
+
+
+async def test_a_release_cancelled_while_waiting_for_a_slot_leaks_nothing() -> None:
+    judge = Judge()
+    judge.gate.clear()
+    verifiers = [judged(0)]
+    runtime = bounded_runtime(verifiers, judge, 1, require=["bench.judge_0"])
+    async with runtime.run("holder") as holder, runtime.run("waiter") as waiter:
+        held = asyncio.create_task(holder.release({"answer": 1}))
+        while judge.in_flight == 0:
+            await asyncio.sleep(0)
+        waiting = asyncio.create_task(waiter.release({"answer": 2}))
+        for _ in range(5):
+            await asyncio.sleep(0)
+        assert judge.in_flight == 1
+        waiting.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiting
+        judge.gate.set()
+        assert (await held).decision is ReleaseDecision.RELEASE
+        assert runtime.verification_slots.in_flight == 0
+        assert (await waiter.release({"answer": 2})).decision is ReleaseDecision.RELEASE
+
+
+INNER = "bench.inner"
+
+
+@agent(requires=[INNER])
+async def inner_agent(ctx: Context) -> ReleaseResult:
+    return await ctx.release({"inner": True})
+
+
+@agent(requires=["bench.judge_0"])
+async def outer_agent(ctx: Context) -> ReleaseResult:
+    return await ctx.release({"outer": True})
+
+
+async def test_a_verifier_whose_call_runs_a_nested_release_does_not_deadlock_a_full_pool() -> None:
+    order: list[str] = []
+    holder: list[Runtime] = []
+
+    async def judge_running_an_agent(content: bytes, operation: Operation) -> bytes:
+        async with holder[0].run(f"inner-{len(order)}") as ctx:
+            result = await inner_agent(ctx)
+        order.append(result.decision.value)
+        return json.dumps({"verdict": "pass"}).encode()
+
+    inner_rule = verifier(INNER, verifier_id="inner", mediated=False)(
+        lambda subject, evidence: VerificationResult(Verdict.PASS)
+    )
+    agents: list[Any] = [inner_agent, outer_agent]
+    runtime = bounded_runtime([judged(0), inner_rule], judge_running_an_agent, 1, agents=agents)
+    holder.append(runtime)
+    async with asyncio.timeout(5), runtime.run("outer") as ctx:
+        result = await outer_agent(ctx)
+    assert result.decision is ReleaseDecision.RELEASE
+    assert order == ["release"]
+
+
+def test_an_output_gate_checked_on_new_event_loops_keeps_working() -> None:
+    def rule_pass(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
+        return VerificationResult(Verdict.PASS)
+
+    gate = OutputGate(verifiers=[verifier("gate.ok", mediated=False)(rule_pass)])
+    for _ in range(3):
+        assert gate.check({"answer": 1}).decision is ReleaseDecision.RELEASE
+
+
+def test_the_in_flight_bound_must_be_positive() -> None:
+    with pytest.raises(SdkError, match="max_verifications_in_flight"):
+        RuntimeLimits(max_verifications_in_flight=0)

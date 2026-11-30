@@ -35,6 +35,7 @@ from motif.agent.sdk.backend import (
     UnknownRun,
     UnsupportedOperation,
 )
+from motif.agent.sdk.context import Context
 from motif.agent.sdk.decorators import (
     Registered,
     ToolOutcomeUnconfirmed,
@@ -49,7 +50,7 @@ from motif.agent.sdk.errors import SdkError, SdkWarning
 from motif.agent.sdk.gate import GateMode, GateResult, OutputGate
 from motif.agent.sdk.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.observation import ResultKind, ResultObservation, ResultObserver
-from motif.agent.sdk.runtime import Context, RunNotActive, Runtime, wall_clock
+from motif.agent.sdk.runtime import RunNotActive, Runtime, wall_clock
 from motif.agent.sdk.security import (
     Protection,
     ProtectionState,

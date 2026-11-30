@@ -1,41 +1,29 @@
 import asyncio
-import copy
-import functools
-import json
-import logging
-import re
-import uuid
 import warnings
 from collections.abc import (
     AsyncIterator,
-    Awaitable,
     Callable,
-    Coroutine,
     Iterable,
     Mapping,
     Sequence,
 )
-from contextlib import AbstractContextManager, asynccontextmanager
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
-from typing import Any, Concatenate, Self
+from typing import Any
 
-from motif.agent.core.audit import AuditEventType, AuditSink, EventObserver, TraceLink
+from motif.agent.core.audit import AuditSink, EventObserver, TraceLink
 from motif.agent.core.bundle import layer_to_json
 from motif.agent.core.clock import Clock
 from motif.agent.core.digest import Snapshot, canonical_json, snapshot_of
 from motif.agent.core.effects import (
     EffectJournal,
-    EffectOutcome,
-    EffectState,
     ManagedEffect,
     RecoveryMode,
 )
 from motif.agent.core.kernel import (
-    DEFAULT_MAX_OUTSTANDING_PERMITS,
     Adapter,
     Kernel,
-    MediationDenied,
     Operation,
     OperationKind,
     Route,
@@ -56,24 +44,18 @@ from motif.agent.core.permission_value import Permission
 from motif.agent.core.policy import PolicyLayer
 from motif.agent.core.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.receipt import (
-    DEFAULT_MAX_EVIDENCE_RECORDS,
     Diagnostic,
     DiagnosticRecords,
     Receipt,
     ReceiptAuthority,
-    ReceiptSetRefused,
     SealedReceiptSet,
-    Verdict,
     VerificationCalls,
     Verifier,
 )
 from motif.agent.core.registry import AssuranceRegistry
 from motif.agent.core.release import (
-    UNAUTHENTICATED_REASON_PREFIX,
-    ReleaseDecision,
     ReleaseGate,
     ReleasePolicy,
-    ReleaseResult,
 )
 from motif.agent.core.run_identity import (
     ExternalRunId,
@@ -83,19 +65,26 @@ from motif.agent.core.run_identity import (
     RunSequence,
 )
 from motif.agent.core.signing import HmacVerifier, SignatureVerifier, Signer
-from motif.agent.sdk._run_lifecycle import RunLifecycle
 from motif.agent.sdk._run_lifecycle import RunNotActive as RunNotActive
 from motif.agent.sdk.adapters import JsonFunction
 from motif.agent.sdk.analysis import AnalysisSnapshot, KnownDimensions
 from motif.agent.sdk.audit import (
-    AUDIT_UNAVAILABLE,
-    RUN_EVENTS,
-    RUN_IDENTITY_ATTRIBUTE,
     AuditEmitter,
-    AuditWriteFailed,
-    OperationAudit,
 )
 from motif.agent.sdk.authoring import HmacSigner, LabelIssuer, ReceiptIssuer
+from motif.agent.sdk.context import (
+    CANCELLED,
+    ENTRY_ATTRIBUTE,
+    RELEASE_TARGET,
+    _identity_of,
+)
+from motif.agent.sdk.context import NODE_SCOPE_DENIAL as NODE_SCOPE_DENIAL
+from motif.agent.sdk.context import Context as Context
+from motif.agent.sdk.context import _is_shortfall as _is_shortfall
+from motif.agent.sdk.context import _MediatedVerificationCalls as _MediatedVerificationCalls
+from motif.agent.sdk.context import combine_verdicts as combine_verdicts
+from motif.agent.sdk.context import failure_reason as failure_reason
+from motif.agent.sdk.context import leased as leased
 from motif.agent.sdk.development import (
     DEVELOPMENT_LAYER,
     FaultProfile,
@@ -107,8 +96,12 @@ from motif.agent.sdk.development import (
 )
 from motif.agent.sdk.errors import SdkError as SdkError
 from motif.agent.sdk.errors import SdkWarning
+from motif.agent.sdk.limits import DEFAULT_CLOSING_SECONDS as DEFAULT_CLOSING_SECONDS
+from motif.agent.sdk.limits import DEFAULT_LIMITS, RuntimeLimits
+from motif.agent.sdk.limits import DEFAULT_MAX_OPEN_RUNS as DEFAULT_MAX_OPEN_RUNS
+from motif.agent.sdk.limits import DEFAULT_MAX_SUSPENDED_RUNS as DEFAULT_MAX_SUSPENDED_RUNS
 from motif.agent.sdk.nodes import NodeKind, node_spec_of, route_text
-from motif.agent.sdk.observation import ResultKind, ResultObservation, ResultObserver
+from motif.agent.sdk.observation import ResultObserver
 from motif.agent.sdk.security import (
     DISCLOSURE_KINDS,
     OUTBOUND_SOURCE_KINDS,
@@ -132,33 +125,6 @@ RECEIPT_TTL = timedelta(minutes=5)
 
 def wall_clock() -> datetime:
     return datetime.now(UTC)
-
-
-RELEASE_TARGET = "release"
-EFFECT_FAILED = "effect_failed"
-UNKNOWN_OUTCOME = "unknown_outcome"
-COMPLETED = "completed"
-POLICY_CHANGED = "policy_changed"
-CANCELLED = "cancelled"
-RELEASE_POLICY_UNAVAILABLE = "release_policy_unavailable"
-UNENFORCED_REASON_PREFIX = "unenforced:"
-ENFORCED_ATTRIBUTE = "enforced"
-ENTRY_ATTRIBUTE = "entry"
-SHORTFALL_REASON_PREFIXES = (
-    "failed:",
-    "unknown:",
-    "missing_receipt:",
-    "insufficient_assurance:",
-    "human_review:",
-)
-MAX_RELEASE_EVALUATIONS = 3
-ANNOTATION_CODE = re.compile(r"[a-z][a-z0-9_.-]{0,63}")
-MAX_BLOCK_ANNOTATIONS = 8
-RESERVED_ANNOTATIONS = frozenset({"role"})
-
-
-def failure_reason(error: BaseException) -> str:
-    return CANCELLED if isinstance(error, asyncio.CancelledError) else type(error).__name__
 
 
 @dataclass(frozen=True)
@@ -283,10 +249,6 @@ def local_policy_version(layers: Sequence[PolicyLayer] | None) -> str:
     return f"{LOCAL_POLICY_VERSION}:{snapshot_of(composition).digest[:16]}"
 
 
-def _identity_of(verifier: Verifier) -> tuple[str, str, str]:
-    return (verifier.verifier_id, verifier.verifier_version, verifier.dimension_id)
-
-
 def _group_by_dimension(verifiers: Sequence[Verifier]) -> dict[str, tuple[Verifier, ...]]:
     seen: set[tuple[str, str, str]] = set()
     grouped: dict[str, list[Verifier]] = {}
@@ -298,20 +260,6 @@ def _group_by_dimension(verifiers: Sequence[Verifier]) -> dict[str, tuple[Verifi
         grouped.setdefault(verifier.dimension_id, []).append(verifier)
     return {dimension_id: tuple(group) for dimension_id, group in grouped.items()}
 
-
-def combine_verdicts(verdicts: Sequence[Verdict]) -> Verdict:
-    if Verdict.FAIL in verdicts:
-        return Verdict.FAIL
-    if Verdict.UNKNOWN in verdicts:
-        return Verdict.UNKNOWN
-    if Verdict.NOT_APPLICABLE in verdicts:
-        return Verdict.NOT_APPLICABLE
-    return Verdict.PASS
-
-
-DEFAULT_MAX_OPEN_RUNS = 1024
-DEFAULT_MAX_SUSPENDED_RUNS = 1024
-DEFAULT_CLOSING_SECONDS = 30.0
 
 DEFAULT_PRINCIPAL = PrincipalContext(
     requester=PrincipalRef("user", "local-user"),
@@ -365,23 +313,6 @@ def _label_services(
     )
     labels = LabelAuthority(LOCAL_LABEL_ISSUER, label_verifier, declassifiers, open_runs)
     return labels, LabelIssuer(LOCAL_LABEL_ISSUER, label_signer, labels)
-
-
-NODE_SCOPE_DENIAL = "node_scope"
-
-
-@dataclass(frozen=True)
-class RuntimeLimits:
-    max_open_runs: int = DEFAULT_MAX_OPEN_RUNS
-    max_suspended_runs: int = DEFAULT_MAX_SUSPENDED_RUNS
-    max_outstanding_permits: int = DEFAULT_MAX_OUTSTANDING_PERMITS
-    max_evidence_records: int = DEFAULT_MAX_EVIDENCE_RECORDS
-
-    def __post_init__(self) -> None:
-        if self.max_open_runs < 1:
-            raise SdkError("sdk/runtime.py: max_open_runs: must be at least 1")
-        if self.max_suspended_runs < 1:
-            raise SdkError("sdk/runtime.py: max_suspended_runs: must be at least 1")
 
 
 def _resolve_clock(clock: Clock | None, config: SecurityConfig) -> Clock:
@@ -446,7 +377,7 @@ class Runtime:
         audit: AuditEmitter | None = None,
         result_observers: tuple[ResultObserver, ...] = (),
         disclosure: DisclosureRule | None = None,
-        limits: RuntimeLimits = RuntimeLimits(),
+        limits: RuntimeLimits = DEFAULT_LIMITS,
         run_sequence: RunSequence | None = None,
         open_runs: OpenRuns,
     ) -> None:
@@ -507,7 +438,7 @@ class Runtime:
         agents: Sequence[Callable[..., Any]] = (),
         registered: Sequence[Any] = (),
         diagnostic_records: DiagnosticRecords | None = None,
-        limits: RuntimeLimits = RuntimeLimits(),
+        limits: RuntimeLimits = DEFAULT_LIMITS,
         run_sequence: RunSequence | None = None,
     ) -> "Runtime":
         config = security if security is not None else SecurityConfig()
@@ -834,48 +765,6 @@ class Runtime:
         )
 
 
-def _new_operation_id() -> str:
-    return uuid.uuid4().hex
-
-
-@dataclass
-class _RunAudit:
-    started: bool = False
-
-
-def leased[C: Context, **P, R](
-    method: Callable[Concatenate[C, P], Coroutine[Any, Any, R]],
-) -> Callable[Concatenate[C, P], Coroutine[Any, Any, R]]:
-    async def guarded(self: C, /, *args: P.args, **kwargs: P.kwargs) -> R:
-        with self._lifecycle.lease():
-            return await method(self, *args, **kwargs)
-
-    functools.update_wrapper(guarded, method)
-    return guarded
-
-
-def _active[**P, R](
-    method: Callable[Concatenate["Context", P], R],
-) -> Callable[Concatenate["Context", P], R]:
-    def guarded(self: "Context", /, *args: P.args, **kwargs: P.kwargs) -> R:
-        self._lifecycle.require_active()
-        return method(self, *args, **kwargs)
-
-    functools.update_wrapper(guarded, method)
-    return guarded
-
-
-@dataclass(frozen=True)
-class _ReleaseJudgement:
-    result: ReleaseResult
-    basis: ReleaseBasis
-    policy_version: str
-
-
-def _blocked_by(basis: ReleaseBasis) -> ReleaseResult:
-    return ReleaseResult(ReleaseDecision.BLOCK, None, basis.denial or RELEASE_POLICY_UNAVAILABLE)
-
-
 def _warn_unrequired_verifiers(
     verifiers: Sequence[Verifier], agents: Sequence[Callable[..., Any]], required: frozenset[str]
 ) -> None:
@@ -893,596 +782,3 @@ def _warn_unrequired_verifiers(
                 SdkWarning,
                 stacklevel=3,
             )
-
-
-def _is_shortfall(result: ReleaseResult) -> bool:
-    if result.decision is ReleaseDecision.RELEASE:
-        return False
-    return result.reason.startswith(SHORTFALL_REASON_PREFIXES)
-
-
-def _released_unenforced(judged: ReleaseResult, subject: Snapshot) -> ReleaseResult:
-    return ReleaseResult(
-        ReleaseDecision.RELEASE,
-        subject.content,
-        UNENFORCED_REASON_PREFIX + judged.reason,
-        judged.diagnostics,
-        unenforced=judged.decision,
-    )
-
-
-def _run_decision(output: Any) -> str:
-    return output.decision.value if isinstance(output, ReleaseResult) else COMPLETED
-
-
-class Context:
-    def __init__(
-        self, runtime: Runtime, identity: RunIdentity, principal: PrincipalContext
-    ) -> None:
-        self._runtime = runtime
-        self._identity = identity
-        self._run_id = identity.key
-        self._principal = principal
-        self._receipts: list[Receipt] = []
-        self._scope_operation_id: str | None = None
-        self._node_id: str | None = None
-        self._agent_id: str | None = None
-        self._annotations: dict[str, str] | None = None
-        self._call_scopes: tuple[frozenset[Route], ...] = ()
-        self._entry: str | None = None
-        self._run_audit = _RunAudit()
-        self._lifecycle = RunLifecycle(identity.external.external_id)
-
-    @property
-    def run_id(self) -> str:
-        return self._identity.external.external_id
-
-    @property
-    def last_release(self) -> ReleaseResult | None:
-        return self._lifecycle.last_release
-
-    @property
-    def principal(self) -> PrincipalContext:
-        return self._principal
-
-    @property
-    def scope_operation_id(self) -> str | None:
-        return self._scope_operation_id
-
-    @property
-    def node_id(self) -> str | None:
-        return self._node_id
-
-    @property
-    def agent_id(self) -> str | None:
-        return self._agent_id
-
-    def scoped(self, operation_id: str, *, node_id: str | None = None) -> Self:
-        if not operation_id:
-            raise SdkError("sdk/runtime.py: scoped: operation_id must be non-empty")
-        child = copy.copy(self)
-        child._scope_operation_id = operation_id
-        if node_id is not None:
-            child._node_id = node_id
-        return child
-
-    def _observe_result(self, kind: ResultKind, value: Any, **fields: Any) -> None:
-        for observer in self._runtime.result_observers:
-            try:
-                observation = ResultObservation(
-                    kind,
-                    self.run_id,
-                    copy.deepcopy(value),
-                    agent_id=self._agent_id,
-                    node_id=self._node_id,
-                    **fields,
-                )
-                observer.observe_result(observation)
-            except Exception:
-                logging.getLogger(__name__).warning(
-                    "sdk/runtime.py: result observer failed", exc_info=True
-                )
-
-    @_active
-    def annotate(self, name: str, value: str) -> None:
-        held = self._annotations
-        if held is None:
-            raise SdkError("sdk/runtime.py: annotate: is only available inside a @block")
-        codes = isinstance(name, str) and isinstance(value, str)
-        if not codes or not ANNOTATION_CODE.fullmatch(name) or not ANNOTATION_CODE.fullmatch(value):
-            raise SdkError("sdk/runtime.py: annotate: name and value must be short lowercase codes")
-        if name in RESERVED_ANNOTATIONS:
-            raise SdkError(f"sdk/runtime.py: annotate: '{name}' is reserved")
-        if name not in held and len(held) >= MAX_BLOCK_ANNOTATIONS:
-            raise SdkError(
-                f"sdk/runtime.py: annotate: a block holds at most {MAX_BLOCK_ANNOTATIONS}"
-            )
-        held[name] = value
-
-    def _for_agent(self, agent_id: str, *, node_id: str | None = None) -> Self:
-        child = copy.copy(self)
-        child._agent_id = agent_id
-        if node_id is not None:
-            child._node_id = node_id
-        return child
-
-    def _within(self, calls: frozenset[Route] | None) -> Self:
-        if calls is None:
-            return self
-        child = copy.copy(self)
-        child._call_scopes = (*self._call_scopes, calls)
-        return child
-
-    def _outside_call_scopes(self) -> Self:
-        child = copy.copy(self)
-        child._call_scopes = ()
-        return child
-
-    def _require_in_scope(self, operation: Operation) -> None:
-        if any(operation.route not in scope for scope in self._call_scopes):
-            raise MediationDenied(NODE_SCOPE_DENIAL)
-
-    async def _refuse_out_of_scope(self, operation: Operation, effect_id: str) -> None:
-        if all(operation.route in scope for scope in self._call_scopes):
-            return
-
-        async def refuse() -> EffectOutcome:
-            raise MediationDenied(NODE_SCOPE_DENIAL)
-
-        await self._audited_effect(operation, effect_id, refuse)
-
-    def _require_permission(self, permission: Permission) -> None:
-        denial = self._runtime.permission_denial(permission)
-        if denial is None:
-            return
-        self._audit(
-            AuditEventType.OPERATION_DENIED,
-            operation_id=_new_operation_id(),
-            parent_operation_id=self._scope_operation_id,
-            target=f"permission:{permission.resource}.{permission.action}",
-            reason_code=denial,
-        )
-        raise MediationDenied(denial)
-
-    def _at_node(self, node_id: str) -> Self:
-        child = copy.copy(self)
-        child._node_id = node_id
-        return child
-
-    def _trace_scope(self, unit_id: str | None = None) -> AbstractContextManager[None]:
-        return self._runtime.audit.trace_scope(self.run_id, unit_id or self.run_id)
-
-    def _audit(self, event_type: AuditEventType, **fields: Any) -> None:
-        if event_type is not AuditEventType.RUN_STARTED:
-            self._open_run()
-        if event_type in RUN_EVENTS:
-            fields["attributes"] = {
-                **(fields.get("attributes") or {}),
-                RUN_IDENTITY_ATTRIBUTE: self._identity.trail_text,
-            }
-        self._runtime.audit.emit(
-            event_type,
-            self.run_id,
-            agent_id=self._agent_id,
-            principal_id=self._principal.requester.id,
-            node_id=self._node_id,
-            **fields,
-        )
-
-    def _open_run(self, attributes: Mapping[str, str] | None = None) -> bool:
-        if self._run_audit.started:
-            return False
-        self._audit(AuditEventType.RUN_STARTED, attributes=attributes)
-        self._run_audit.started = True
-        return True
-
-    def _close_run(self, output: Any = None, *, failure: str | None = None) -> None:
-        lifecycle = self._lifecycle
-        if lifecycle.finished:
-            return
-        lifecycle.begin_closing()
-        try:
-            if failure is not None:
-                self._audit(AuditEventType.RUN_FAILED, reason_code=failure)
-            else:
-                self._audit(AuditEventType.RUN_COMPLETED, decision=_run_decision(output))
-        except AuditWriteFailed:
-            lifecycle.end(recorded=False)
-            self._runtime._open_runs.suspend(self._identity.key)
-            self._release_run_references()
-            raise
-        lifecycle.end(recorded=True)
-        self._runtime._open_runs.retire(self._identity.key)
-        self._release_run_references()
-
-    def _release_run_references(self) -> None:
-        self._receipts.clear()
-        self._lifecycle.last_release = None
-
-    async def _finish(self, failure: str | None, closing_seconds: float) -> None:
-        lifecycle = self._lifecycle
-        if lifecycle.finished:
-            return
-        lifecycle.begin_closing()
-        await lifecycle.drain(closing_seconds)
-        self._close_run(lifecycle.last_release, failure=failure)
-
-    def _operation_audit(self, operation: Operation) -> OperationAudit:
-        return OperationAudit(
-            run_id=self.run_id,
-            operation_id=operation.operation_id,
-            parent_operation_id=operation.parent_operation_id,
-            agent_id=self._agent_id,
-            node_id=self._node_id,
-            principal_id=self._principal.requester.id,
-        )
-
-    def _audit_operation(
-        self,
-        event_type: AuditEventType,
-        operation: Operation,
-        *,
-        reason_code: str | None = None,
-        attributes: Mapping[str, str] | None = None,
-        replayed: bool = False,
-    ) -> None:
-        self._audit(
-            event_type,
-            operation_id=operation.operation_id,
-            parent_operation_id=operation.parent_operation_id,
-            target=route_text(operation.route),
-            reason_code=reason_code,
-            attributes=attributes,
-            replayed=replayed,
-        )
-
-    def _audit_effect_outcome(
-        self, operation: Operation, outcome: EffectOutcome, effect_id: str, *, replayed: bool
-    ) -> None:
-        attributes = {"effect_id": effect_id, "effect_state": outcome.state.value}
-        if outcome.state is EffectState.CONFIRMED:
-            self._audit_operation(
-                AuditEventType.OPERATION_COMPLETED,
-                operation,
-                attributes=attributes,
-                replayed=replayed,
-            )
-            return
-        reason = {EffectState.FAILED: EFFECT_FAILED, EffectState.UNKNOWN: UNKNOWN_OUTCOME}.get(
-            outcome.state, outcome.state.value
-        )
-        self._audit_operation(
-            AuditEventType.OPERATION_FAILED,
-            operation,
-            reason_code=reason,
-            attributes=attributes,
-            replayed=replayed,
-        )
-
-    @leased
-    async def call(
-        self, resource: str, action: str, value: Any, *, effect_id: str
-    ) -> EffectOutcome:
-        payload = snapshot_of(value)
-        operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
-        effects = self._runtime.effects
-
-        async def dispatch() -> EffectOutcome:
-            self._require_in_scope(operation)
-            return await effects.run(operation, payload, effect_id=effect_id)
-
-        return await self._audited_effect(operation, effect_id, dispatch)
-
-    async def _audited_effect(
-        self,
-        operation: Operation,
-        effect_id: str,
-        dispatch: Callable[[], Awaitable[EffectOutcome]],
-    ) -> EffectOutcome:
-        self._open_run()
-        attributes = {"effect_id": effect_id}
-        with self._runtime.audit.operation(self._operation_audit(operation)) as unit:
-            try:
-                outcome = await dispatch()
-            except MediationDenied as denial:
-                self._audit_operation(
-                    AuditEventType.OPERATION_DENIED,
-                    operation,
-                    reason_code=denial.reason,
-                    attributes=attributes,
-                )
-                raise
-            except AuditWriteFailed:
-                raise
-            except BaseException as error:
-                self._audit_operation(
-                    AuditEventType.OPERATION_FAILED,
-                    operation,
-                    reason_code=failure_reason(error),
-                    attributes=attributes,
-                )
-                raise
-        self._audit_effect_outcome(operation, outcome, effect_id, replayed=False)
-        if unit.unrecorded:
-            raise AuditWriteFailed(
-                f"sdk/runtime.py: call: effect '{effect_id}' ended {outcome.state} but a "
-                "transition was not recorded"
-            )
-        return outcome
-
-    def _record_replayed(
-        self, operation: Operation, outcome: EffectOutcome, effect_id: str
-    ) -> None:
-        self._audit_effect_outcome(operation, outcome, effect_id, replayed=True)
-
-    @leased
-    async def invoke(self, kind: OperationKind, resource: str, action: str, value: Any) -> Any:
-        if kind is OperationKind.TOOL_CALL:
-            raise SdkError(
-                f"sdk/runtime.py: invoke: tool call '{resource}.{action}' is not journaled "
-                "through invoke; use ctx.call with an effect_id"
-            )
-        payload = snapshot_of(value)
-        operation = self._operation(kind, resource, action, payload)
-        kernel = self._runtime.kernel
-        self._open_run()
-        with self._runtime.audit.operation(self._operation_audit(operation)):
-            try:
-                self._require_in_scope(operation)
-                permit = kernel.authorize(operation)
-                content = await kernel.execute(permit.permit_id, payload)
-            except MediationDenied as denial:
-                self._audit_operation(
-                    AuditEventType.OPERATION_DENIED, operation, reason_code=denial.reason
-                )
-                raise
-            except BaseException as error:
-                self._audit_operation(
-                    AuditEventType.OPERATION_FAILED, operation, reason_code=failure_reason(error)
-                )
-                raise
-        self._audit_operation(AuditEventType.OPERATION_COMPLETED, operation)
-        return json.loads(content)
-
-    def _operation(
-        self, kind: OperationKind, resource: str, action: str, payload: Snapshot
-    ) -> Operation:
-        return Operation(
-            kind=kind,
-            principal=self._principal,
-            resource=resource,
-            action=action,
-            payload_digest=payload.digest,
-            run_id=self._run_id,
-            operation_id=_new_operation_id(),
-            parent_operation_id=self._scope_operation_id,
-        )
-
-    @property
-    def release_policy(self) -> ReleasePolicy:
-        return self._runtime.release_policy
-
-    @leased
-    async def verify(
-        self,
-        dimension_id: str,
-        value: Any,
-        evidence: Sequence[Any] = (),
-        *,
-        verifier_id: str | None = None,
-    ) -> Verdict:
-        receipts = await self._verify_receipts(dimension_id, value, evidence, verifier_id)
-        return combine_verdicts([receipt.verdict for receipt in receipts])
-
-    async def _verify_with_codes(
-        self, dimension_id: str, value: Any
-    ) -> tuple[Verdict, tuple[str, ...]]:
-        receipts = await self._verify_receipts(dimension_id, value)
-        codes = tuple(
-            diagnostic.code
-            for receipt in receipts
-            for diagnostic in self._runtime.diagnostics_of(receipt)
-        )
-        return combine_verdicts([receipt.verdict for receipt in receipts]), codes
-
-    async def _verify_receipts(
-        self,
-        dimension_id: str,
-        value: Any,
-        evidence: Sequence[Any] = (),
-        verifier_id: str | None = None,
-    ) -> tuple[Receipt, ...]:
-        verifiers = self._runtime.verifiers_for(dimension_id)
-        if not verifiers:
-            raise SdkError(f"sdk/runtime.py: verifier: none registered for '{dimension_id}'")
-        if verifier_id is not None:
-            verifiers = tuple(v for v in verifiers if v.verifier_id == verifier_id)
-            if not verifiers:
-                raise SdkError(
-                    f"sdk/runtime.py: verifier: '{verifier_id}' is not registered "
-                    f"for '{dimension_id}'"
-                )
-        subject = snapshot_of(value)
-        evidence_snapshots = [snapshot_of(item) for item in evidence]
-        receipts = tuple(
-            [
-                await self._issue_receipt(verifier, subject, evidence_snapshots)
-                for verifier in verifiers
-            ]
-        )
-        for receipt in receipts:
-            self._remember_receipt(receipt)
-        return receipts
-
-    def _remember_receipt(self, receipt: Receipt) -> None:
-        kept: list[Receipt] = []
-        for held in self._receipts:
-            if self._superseded_by(held, receipt):
-                self._runtime.supersede_receipt(self._run_id, held, receipt)
-            else:
-                kept.append(held)
-        self._receipts = [*kept, receipt]
-
-    def _superseded_by(self, held: Receipt, newer: Receipt) -> bool:
-        if held.tag == newer.tag:
-            return False
-        if held.subject_digest != newer.subject_digest:
-            return False
-        if held.verifier_identity != newer.verifier_identity:
-            return False
-        return held.verdict is Verdict.UNKNOWN or self._expired(held)
-
-    def _expired(self, receipt: Receipt) -> bool:
-        return self._runtime.clock() >= receipt.expires_at
-
-    @leased
-    async def release(self, value: Any) -> ReleaseResult:
-        subject = snapshot_of(value)
-        try:
-            judgement = await self._judge_release(subject)
-            judged = judgement.result
-            unenforced = not self._runtime.release_enforced and _is_shortfall(judged)
-            policy = judgement.basis.policy
-            required = () if policy is None else sorted(policy.referenced_dimensions)
-            attributes = {"required_dimensions": ",".join(required)}
-            if unenforced:
-                attributes[ENFORCED_ATTRIBUTE] = "false"
-            if self._entry is not None:
-                attributes[ENTRY_ATTRIBUTE] = self._entry
-            self._audit(
-                AuditEventType.RELEASE_DECIDED,
-                parent_operation_id=self._scope_operation_id,
-                target=RELEASE_TARGET,
-                decision=judged.decision.value,
-                reason_code=judged.reason,
-                attributes=attributes,
-                policy_version=judgement.policy_version,
-            )
-        except AuditWriteFailed:
-            return ReleaseResult(ReleaseDecision.BLOCK, None, AUDIT_UNAVAILABLE)
-        self._observe_result(
-            ResultKind.RELEASE,
-            value,
-            parent_operation_id=self._scope_operation_id,
-            decision=judged.decision.value,
-            reason_code=judged.reason,
-            diagnostic_codes=tuple(d.code for d in judged.diagnostics),
-        )
-        result = _released_unenforced(judged, subject) if unenforced else judged
-        self._lifecycle.last_release = result
-        return result
-
-    async def _judge_release(self, subject: Snapshot) -> _ReleaseJudgement:
-        version, basis = self._runtime.release_state()
-        disclosure_denial = self._runtime.release_disclosure_denial(self._run_id, subject.digest)
-        if disclosure_denial is not None:
-            blocked = ReleaseResult(ReleaseDecision.BLOCK, None, disclosure_denial)
-            return _ReleaseJudgement(blocked, basis, version)
-        for _ in range(MAX_RELEASE_EVALUATIONS):
-            policy = basis.policy
-            if policy is None or basis.denial is not None:
-                return _ReleaseJudgement(_blocked_by(basis), basis, version)
-            if self._runtime.receipts_in_use:
-                await self._issue_missing_receipts(subject, policy)
-            judged = (version, basis)
-            version, basis = self._runtime.release_state()
-            if (version, basis) == judged:
-                return _ReleaseJudgement(self._gate_release(subject, policy), basis, version)
-        if basis.policy is None or basis.denial is not None:
-            return _ReleaseJudgement(_blocked_by(basis), basis, version)
-        changed = ReleaseResult(ReleaseDecision.BLOCK, None, POLICY_CHANGED)
-        return _ReleaseJudgement(changed, basis, version)
-
-    def _gate_release(self, subject: Snapshot, policy: ReleasePolicy) -> ReleaseResult:
-        if not self._runtime.receipts_in_use:
-            return self._runtime.gate.release(subject, (), policy)
-        members = [r for r in self._receipts if r.subject_digest == subject.digest]
-        try:
-            sealed = self._runtime.seal_receipts(self._run_id, subject.digest, members)
-        except ReceiptSetRefused as refusal:
-            reason = UNAUTHENTICATED_REASON_PREFIX + refusal.reason
-            return ReleaseResult(ReleaseDecision.ABSTAIN, None, reason)
-        return self._runtime.gate.release_sealed(subject, sealed, policy, run_id=self._run_id)
-
-    async def _issue_missing_receipts(self, subject: Snapshot, policy: ReleasePolicy) -> None:
-        covered = {
-            r.verifier_identity for r in self._receipts if r.subject_digest == subject.digest
-        }
-        for dimension_id in sorted(policy.referenced_dimensions):
-            for verifier in self._runtime.verifiers_for(dimension_id):
-                identity = _identity_of(verifier)
-                if identity not in covered:
-                    self._remember_receipt(await self._issue_receipt(verifier, subject, ()))
-
-    async def _issue_receipt(
-        self, verifier: Verifier, subject: Snapshot, evidence: Sequence[Snapshot]
-    ) -> Receipt:
-        self._open_run()
-        calls = _MediatedVerificationCalls(self)
-        receipt = await self._runtime.issue_receipt(
-            verifier, calls, subject, evidence, run_id=self._run_id
-        )
-        diagnostic_codes = ",".join(d.code for d in self._runtime.diagnostics_of(receipt))
-        self._audit(
-            AuditEventType.VERIFICATION_COMPLETED,
-            operation_id=calls.operation_id,
-            parent_operation_id=calls.parent_operation_id,
-            target=verifier.dimension_id,
-            decision=receipt.verdict.value,
-            attributes={
-                "verifier_id": verifier.verifier_id,
-                "verifier_version": verifier.verifier_version,
-                "receipt_id": receipt.tag,
-                "diagnostic_codes": diagnostic_codes,
-            },
-        )
-        return receipt
-
-    @_active
-    def read(self, label: SecurityLabel) -> None:
-        self._runtime.require_labels()
-        self._runtime.tracker.observe(self._run_id, label)
-
-    @_active
-    def label(self, value: Any, label: SecurityLabel) -> SignedLabel:
-        return self._runtime.issue_label(self._run_id, snapshot_of(value), label)
-
-    @_active
-    def read_signed(self, value: Any, signed: SignedLabel) -> None:
-        self._runtime.require_labels()
-        label = self._runtime.labels.admit(signed, self._run_id, snapshot_of(value).digest)
-        self._runtime.tracker.observe(self._run_id, label)
-
-    @_active
-    def declassify(self, declassifier_id: str, value: Any) -> Any:
-        self._runtime.require_labels()
-        input_label = self._runtime.tracker.current(self._run_id)
-        declassifier = self._runtime.labels.declassifier_for(declassifier_id, input_label)
-        if declassifier.transform is None:
-            raise LabelError(f"sdk/runtime.py: declassifier: '{declassifier_id}' has no transform")
-        output = declassifier.transform(value)
-        self._runtime.issue_declassification(
-            self._run_id, declassifier_id, input_label, snapshot_of(output)
-        )
-        return output
-
-
-class _MediatedVerificationCalls:
-    def __init__(self, context: Context) -> None:
-        self._operation_id = _new_operation_id()
-        self._parent_operation_id = context.scope_operation_id
-        self._verification = context.scoped(self._operation_id)._outside_call_scopes()
-
-    @property
-    def operation_id(self) -> str:
-        return self._operation_id
-
-    @property
-    def parent_operation_id(self) -> str | None:
-        return self._parent_operation_id
-
-    async def invoke(self, resource: str, action: str, value: Any) -> Any:
-        return await self._verification.invoke(OperationKind.MODEL_CALL, resource, action, value)
-
-    async def lookup(self, resource: str, action: str, value: Any) -> Any:
-        return await self._verification.invoke(OperationKind.INVOKE, resource, action, value)

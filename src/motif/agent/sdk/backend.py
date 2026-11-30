@@ -17,9 +17,10 @@ from motif.agent.core.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.run_identity import RunIdentity
 from motif.agent.sdk.audit import AuditWriteFailed
+from motif.agent.sdk.context import Context, leased
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.nodes import node_spec_of
-from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL, Context, Runtime, leased
+from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL, Runtime
 from motif.agent.sdk.security import SecurityPosture
 
 AgentFunction = Callable[..., Awaitable[Any]]

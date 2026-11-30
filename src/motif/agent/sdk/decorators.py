@@ -13,6 +13,7 @@ from motif.agent.core.effects import ToolOutcomeUnconfirmed as UnconfirmedToolOu
 from motif.agent.core.kernel import Operation, OperationKind, Route, json_bytes
 from motif.agent.core.permission_value import Permission
 from motif.agent.core.receipt import Verdict, VerificationCalls, VerificationResult
+from motif.agent.sdk.context import Context, failure_reason
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.nodes import (
     NODE_SPEC_ATTRIBUTE,
@@ -23,7 +24,6 @@ from motif.agent.sdk.nodes import (
     node_spec_of,
 )
 from motif.agent.sdk.observation import ResultKind
-from motif.agent.sdk.runtime import Context, failure_reason
 
 type ContextFunction[**P, R] = Callable[Concatenate[Context, P], Awaitable[R]]
 VerifierOutcome = Verdict | VerificationResult

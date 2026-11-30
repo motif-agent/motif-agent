@@ -55,15 +55,12 @@ class FailureTally:
         self._module = module
         self._logger = logging.getLogger(logger)
         self._counts: dict[tuple[str, str], int] = {}
-        self._kinds: dict[tuple[str, str], str] = {}
         self._lock = threading.Lock()
 
     def record(self, site: str, subject: str, error: BaseException) -> None:
         key = (site, subject)
-        kind = type(error).__name__
         with self._lock:
             count = self._counts[key] = self._counts.get(key, 0) + 1
-            self._kinds[key] = kind
         if count & (count - 1) == 0:
             self._logger.warning(
                 "%s: %s: %s: failed with %s (failure %d; later failures are logged at "
@@ -71,7 +68,7 @@ class FailureTally:
                 self._module,
                 site,
                 subject,
-                kind,
+                type(error).__name__,
                 count,
             )
 
@@ -79,23 +76,11 @@ class FailureTally:
         with self._lock:
             return tuple(self._counts.items())
 
-    def kind_items(self) -> tuple[tuple[tuple[str, str], str], ...]:
-        with self._lock:
-            return tuple(self._kinds.items())
-
     def counts(self, *sites: str) -> dict[str, int]:
-        with self._lock:
-            return self._merged(self._counts, sites)
-
-    def kinds(self, *sites: str) -> dict[str, str]:
-        with self._lock:
-            return self._merged(self._kinds, sites)
-
-    def _merged[V](self, held: Mapping[tuple[str, str], V], sites: tuple[str, ...]) -> dict[str, V]:
         single = len(sites) == 1
         return {
-            (subject if single else f"{site}: {subject}"): value
-            for (site, subject), value in held.items()
+            (subject if single else f"{site}: {subject}"): count
+            for (site, subject), count in self.items()
             if not sites or site in sites
         }
 
@@ -176,16 +161,8 @@ class AuditEmitter:
         return self._failures.counts(OBSERVE_SITE)
 
     @property
-    def observer_failure_types(self) -> dict[str, str]:
-        return self._failures.kinds(OBSERVE_SITE)
-
-    @property
     def trace_link_failures(self) -> dict[str, int]:
         return self._failures.counts(*TRACE_SITES)
-
-    @property
-    def trace_link_failure_types(self) -> dict[str, str]:
-        return self._failures.kinds(*TRACE_SITES)
 
     @property
     def recording(self) -> bool:

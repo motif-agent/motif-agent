@@ -1,7 +1,6 @@
 import asyncio
 import queue
 import threading
-import time
 import weakref
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -58,7 +57,6 @@ class ThreadedAuditSink:
         max_pending: int = DEFAULT_MAX_PENDING,
         write_timeout: float | None = None,
         max_batch: int = DEFAULT_MAX_BATCH,
-        max_delay: float = 0.0,
     ) -> None:
         if max_pending < 1:
             raise ValueError(f"{MODULE}: max_pending: must be at least 1")
@@ -66,13 +64,10 @@ class ThreadedAuditSink:
             raise ValueError(f"{MODULE}: write_timeout: must be positive")
         if max_batch < 1:
             raise ValueError(f"{MODULE}: max_batch: must be at least 1")
-        if max_delay < 0:
-            raise ValueError(f"{MODULE}: max_delay: must not be negative")
         self._inner = inner
         self._max_pending = max_pending
         self._write_timeout = write_timeout
         self._max_batch = max_batch
-        self._max_delay = max_delay
         self._lock = threading.Lock()
         self._queue: queue.SimpleQueue[_Write | None] = queue.SimpleQueue()
         self._pending: set[_Write] = set()
@@ -92,10 +87,6 @@ class ThreadedAuditSink:
     @property
     def max_batch(self) -> int:
         return self._max_batch
-
-    @property
-    def max_delay(self) -> float:
-        return self._max_delay
 
     @property
     def failed(self) -> bool:
@@ -201,13 +192,9 @@ class ThreadedAuditSink:
 
     def _gather(self, first: _Write) -> tuple[list[_Write], bool]:
         batch = [first]
-        deadline = time.monotonic() + self._max_delay if self._max_delay > 0 else None
         while len(batch) < self._max_batch:
             try:
-                if deadline is None:
-                    write = self._queue.get_nowait()
-                else:
-                    write = self._queue.get(timeout=max(0.0, deadline - time.monotonic()))
+                write = self._queue.get_nowait()
             except queue.Empty:
                 break
             if write is None:
@@ -351,7 +338,6 @@ class AsyncJsonlAuditSink(ThreadedAuditSink):
         max_pending: int = DEFAULT_MAX_PENDING,
         write_timeout: float | None = None,
         max_batch: int = DEFAULT_MAX_BATCH,
-        max_delay: float = 0.0,
     ) -> None:
         self._log = JsonlAuditSink(path, durable=durable)
         super().__init__(
@@ -359,7 +345,6 @@ class AsyncJsonlAuditSink(ThreadedAuditSink):
             max_pending=max_pending,
             write_timeout=write_timeout,
             max_batch=max_batch,
-            max_delay=max_delay,
         )
 
     @property
@@ -375,7 +360,6 @@ class AsyncSqliteAuditSink(ThreadedAuditSink):
         max_pending: int = DEFAULT_MAX_PENDING,
         write_timeout: float | None = None,
         max_batch: int = DEFAULT_MAX_BATCH,
-        max_delay: float = 0.0,
     ) -> None:
         self._store = SqliteAuditSink(path)
         super().__init__(
@@ -383,7 +367,6 @@ class AsyncSqliteAuditSink(ThreadedAuditSink):
             max_pending=max_pending,
             write_timeout=write_timeout,
             max_batch=max_batch,
-            max_delay=max_delay,
         )
 
     @property
@@ -415,16 +398,10 @@ class AsyncOutboxAuditSink(ThreadedAuditSink):
         max_pending_bytes: int,
         max_pending: int = DEFAULT_MAX_PENDING,
         write_timeout: float | None = None,
-        max_batch: int = DEFAULT_MAX_BATCH,
-        max_delay: float = 0.0,
     ) -> None:
         self._outbox = OutboxAuditSink(log, max_pending_bytes=max_pending_bytes)
         super().__init__(
-            self._outbox,
-            max_pending=max_pending,
-            write_timeout=write_timeout,
-            max_batch=max_batch,
-            max_delay=max_delay,
+            self._outbox, max_pending=max_pending, write_timeout=write_timeout, max_batch=1
         )
 
     @property

@@ -2,12 +2,10 @@ import json
 import logging
 import os
 from collections.abc import Callable, Mapping, Sequence
-from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 
-from motif.agent.core.audit import AuditEvent, AuditUnavailable, audit_record
-from motif.agent.core.digest import canonical_json
+from motif.agent.core.audit import AuditEvent, AuditUnavailable
 from motif.agent.ext.fileio import (
     OWNER_ONLY_MODE,
     fsync_directory,
@@ -96,27 +94,6 @@ class OutboxAuditSink:
                 f"{self._max_pending_bytes}"
             )
         self._log.append(event)
-
-    @property
-    def append_many(self) -> Callable[[Sequence[AuditEvent]], None]:
-        write = getattr(self._log, "append_many", None)
-        if not callable(write):
-            raise AttributeError(f"{MODULE}: append_many: the local log writes one event at a time")
-        return partial(self._append_many, write)
-
-    def _append_many(
-        self, write: Callable[[Sequence[AuditEvent]], None], events: Sequence[AuditEvent]
-    ) -> None:
-        pending = self.pending_bytes()
-        for position, event in enumerate(events):
-            if pending >= self._max_pending_bytes:
-                raise AuditUnavailable(
-                    f"{MODULE}: append_many: {self._path}: {pending} unshipped bytes would reach "
-                    f"the limit {self._max_pending_bytes} before event {position + 1} of "
-                    f"{len(events)}; none of them was recorded"
-                )
-            pending += len(canonical_json(audit_record(event)).encode("utf-8")) + len(LINE_END)
-        write(events)
 
 
 class OutboxShipper:

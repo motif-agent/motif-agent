@@ -56,14 +56,6 @@ LINK_SITE = "link"
 COUNTER_SITE = "observe.counter"
 SPAN_SITE = "observe.span"
 DECORATOR_SITE = "observe"
-FAILURES_ATTRIBUTE = "observe_failures"
-
-
-def observe_failures(function: Callable[..., Any]) -> dict[str, int]:
-    counts = getattr(function, FAILURES_ATTRIBUTE, None)
-    return counts() if callable(counts) else {}
-
-
 RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
 RUN_EVENTS = RUN_END_EVENTS | {AuditEventType.RUN_STARTED}
 UNIT_ATTRIBUTE = "unit"
@@ -280,10 +272,6 @@ class OtelBridge:
     @property
     def failures(self) -> dict[str, int]:
         return {site: count for (site, _), count in self._failures.items()}
-
-    @property
-    def failure_types(self) -> dict[str, str]:
-        return {site: kind for (site, _), kind in self._failures.kind_items()}
 
     def open_span_count(self) -> int:
         with self._lock:
@@ -604,7 +592,6 @@ def observe[**P, R](
                     finish(result)
                     return result
 
-            setattr(run_async, FAILURES_ATTRIBUTE, failures.counts)
             return cast(Callable[P, R], run_async)
 
         @functools.wraps(function)
@@ -614,7 +601,6 @@ def observe[**P, R](
                 finish(result)
                 return result
 
-        setattr(run, FAILURES_ATTRIBUTE, failures.counts)
         return run
 
     return decorate

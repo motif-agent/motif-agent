@@ -43,9 +43,6 @@ class FactKind(StrEnum):
 class EdgeKind(StrEnum):
     CALL = "call"
     DELEGATE = "delegate"
-    TOOL = "tool"
-    ROUTE = "route"
-    DIMENSION = "dimension"
 
 
 @dataclass(frozen=True)
@@ -104,15 +101,6 @@ ROUTE_FACT_KINDS = frozenset({FactKind.INVOKE, FactKind.CALL, FactKind.TOOL, Fac
 PARALLEL_METHOD = "parallel"
 PARALLEL_ARGUMENT_REASON = "parallel arguments must be call expressions, lambdas or plain names"
 SPREADABLE_NODES = (ast.List, ast.Tuple, ast.ListComp, ast.GeneratorExp)
-
-FACT_EDGE_KINDS = {
-    FactKind.DELEGATE: EdgeKind.DELEGATE,
-    FactKind.TOOL: EdgeKind.TOOL,
-    FactKind.VERIFY: EdgeKind.DIMENSION,
-    FactKind.INVOKE: EdgeKind.ROUTE,
-    FactKind.CALL: EdgeKind.ROUTE,
-    FactKind.MODEL: EdgeKind.ROUTE,
-}
 
 Resolver = Callable[[tuple[str, ...]], object | None]
 
@@ -767,12 +755,6 @@ class CallSite:
     location: SourceLocation
     fact: CallFact | None = None
     argument_paths: tuple[tuple[str, ...], ...] = ()
-
-    @property
-    def edge_kind(self) -> EdgeKind:
-        if self.fact is None:
-            return EdgeKind.CALL
-        return FACT_EDGE_KINDS.get(self.fact.kind, EdgeKind.CALL)
 
 
 def _argument_paths(call: ast.Call) -> tuple[tuple[str, ...], ...]:

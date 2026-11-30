@@ -36,22 +36,23 @@ class Graph:
     dimensions: dict[str, set[str]] = field(default_factory=dict)
     diagnostics: set[Diagnostic] = field(default_factory=set)
 
-    def edge(
-        self, source: str, target: str, certainty: Certainty, kind: EdgeKind = EdgeKind.CALL
-    ) -> None:
+    def edge(self, source: str, target: str, certainty: Certainty) -> None:
         strengthen_edge(self.edges, source, target, certainty)
-        self.edge_kinds.setdefault((source, target), set()).add(kind)
 
-    def kinds_of(self, source: str, target: str) -> list[str]:
-        return sorted(map(str, self.edge_kinds.get((source, target), {EdgeKind.CALL})))
+    def node_edge(
+        self, source: str, target: NodeSpec, certainty: Certainty, kind: EdgeKind
+    ) -> None:
+        self.edge(source, target.node_id, certainty)
+        if target.kind is NodeKind.AGENT:
+            self.edge_kinds.setdefault((source, target.node_id), set()).add(kind)
 
     def route(self, source: str, route: Route, certainty: Certainty) -> None:
         self.routes.setdefault(route, set()).add(source)
-        self.edge(source, route_text(route), certainty, EdgeKind.ROUTE)
+        self.edge(source, route_text(route), certainty)
 
     def dimension(self, source: str, dimension: str, certainty: Certainty) -> None:
         self.dimensions.setdefault(dimension, set()).add(source)
-        self.edge(source, f"{VERIFIER_SLOT_PREFIX}{dimension}", certainty, EdgeKind.DIMENSION)
+        self.edge(source, f"{VERIFIER_SLOT_PREFIX}{dimension}", certainty)
 
     def report(self, level: str, code: str, message: str, node_id: str | None) -> None:
         self.diagnostics.add(Diagnostic(level, code, message, node_id))
@@ -167,7 +168,7 @@ class Builder:
                 return
             certainty = _positional(site)
             self.add(spec, value)
-            self.graph.edge(caller.node_id, spec.node_id, certainty)
+            self.graph.node_edge(caller.node_id, spec, certainty, EdgeKind.CALL)
             for route in _routes_passed(function, site):
                 self.graph.route(caller.node_id, route, certainty)
             if certainty is Certainty.POSSIBLE:
@@ -190,7 +191,7 @@ class Builder:
 
     def _unresolved(self, caller_id: str, site: CallSite, code: str, message: str) -> None:
         target = f"{UNRESOLVED_TARGET_PREFIX}{site.expression}"
-        self.graph.edge(caller_id, target, Certainty.UNRESOLVED, site.edge_kind)
+        self.graph.edge(caller_id, target, Certainty.UNRESOLVED)
         self.graph.report("warning", code, message, caller_id)
 
     def _context_site(
@@ -229,9 +230,11 @@ class Builder:
         if spec is None:
             return
         self.add(spec, value)
-        self.graph.edge(caller_id, spec.node_id, certainty, site.edge_kind)
         if fact.kind is FactKind.DELEGATE:
+            self.graph.node_edge(caller_id, spec, certainty, EdgeKind.DELEGATE)
             self._check_delegation(caller_id, spec, site)
+        else:
+            self.graph.edge(caller_id, spec.node_id, certainty)
 
     def _check_delegation(self, caller_id: str, target: NodeSpec, site: CallSite) -> None:
         caller = self.graph.nodes.get(caller_id)

@@ -192,7 +192,7 @@ def build_manifest(app: AgentApp, *, generated_at: datetime | None = None) -> di
                 "from": source,
                 "to": target,
                 "certainty": str(certainty),
-                "kinds": graph.kinds_of(source, target),
+                "kinds": sorted(graph.edge_kinds.get((source, target), ())),
             }
             for (source, target), certainty in sorted(graph.edges.items())
         ],

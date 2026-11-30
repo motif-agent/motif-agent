@@ -322,18 +322,12 @@ def test_delegation_and_direct_call_edges_have_different_kinds(modules: ModuleWr
     assert found[(f"{name}.careless", f"{name}.worker")] == ["delegate"]
     assert found[(f"{name}.caller", f"{name}.worker")] == ["call"]
     assert found[(f"{name}.both", f"{name}.worker")] == ["call", "delegate"]
-    assert found[(f"{name}.dynamic", "unresolved:ctx.delegate")] == ["delegate"]
+    assert found[(f"{name}.dynamic", "unresolved:ctx.delegate")] == []
 
 
-def test_every_edge_names_its_kinds(modules: ModuleWriter) -> None:
-    module = load(modules, RESEARCH)
-    manifest = manifest_of(module)
-    name = module.__name__
-    found = edge_kinds(manifest)
-    assert found[(f"{name}.research", f"{name}.draft")] == ["call"]
-    assert found[(f"{name}.research", f"{name}.search_documents")] == ["tool"]
-    assert found[(f"{name}.draft", "model_call:answer-model.complete")] == ["route"]
-    assert all(found.values())
+def test_only_edges_into_agents_carry_kinds(modules: ModuleWriter) -> None:
+    manifest = manifest_of(load(modules, RESEARCH))
+    assert not any(edge_kinds(manifest).values())
 
 
 def test_calls_held_in_variables_reach_parallel_without_a_warning(modules: ModuleWriter) -> None:
@@ -381,4 +375,3 @@ async def fan(ctx: Context, question: str, flag: bool) -> ReleaseResult:
     warnings = [d for d in manifest["diagnostics"] if d["code"] == "unresolved_parallel"]
     assert len(warnings) == 1
     assert "parallel argument 'pending' is not assigned exactly once" in warnings[0]["message"]
-    assert edge_kinds(manifest)[(f"{module.__name__}.fan", "unresolved:ctx.parallel")] == ["call"]

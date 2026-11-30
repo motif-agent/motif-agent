@@ -223,7 +223,7 @@ def test_manifest_writes_json_to_standard_output(
         "from": f"{chat_app}.chat",
         "to": f"{chat_app}.draft",
         "certainty": "confirmed",
-        "kinds": ["call"],
+        "kinds": [],
     } in (manifest["edges"])
 
 

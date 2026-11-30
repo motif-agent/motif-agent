@@ -110,13 +110,13 @@ def test_the_manifest_describes_agents_nodes_slots_and_policy(chat: ModuleType) 
             "from": f"{name}.chat",
             "to": f"{name}.draft",
             "certainty": "confirmed",
-            "kinds": ["call"],
+            "kinds": [],
         },
         {
             "from": f"{name}.draft",
             "to": "model_call:chat-model.complete",
             "certainty": "confirmed",
-            "kinds": ["route"],
+            "kinds": [],
         },
     ]
     assert manifest["policy"] == {
@@ -496,7 +496,7 @@ def build() -> AgentApp:
         "from": f"{name}.draft",
         "to": "verifier:demo.tone",
         "certainty": "confirmed",
-        "kinds": ["dimension"],
+        "kinds": [],
     } in (manifest["edges"])
 
 

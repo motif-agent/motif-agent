@@ -277,7 +277,7 @@ def test_executions_with_the_same_run_identity_text_are_still_separate(tmp_path:
     expected = span_trace_tree(trace_audit_as_spans(single / "audit.jsonl", "demo"))
     for chosen in ("1", "2", listed[1].run_identity):
         assert span_trace_tree(trace_audit_as_spans(audit, "demo", chosen)) == expected
-    for chosen in ("1", "2"):
+    for chosen in ("1", "2", listed[1].run_identity):
         assert span_trace_tree(trace_spans(spans, "demo", chosen)) == expected
     with pytest.raises(ExecutionAmbiguous):
         trace_spans(spans, "demo")

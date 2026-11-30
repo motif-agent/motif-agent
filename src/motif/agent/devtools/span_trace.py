@@ -234,10 +234,16 @@ def _identity(node: SpanNode) -> str | None:
 
 
 def span_executions(roots: Sequence[SpanNode]) -> tuple[Execution, ...]:
-    return tuple(
-        Execution(number, _identity(root), root.start_time or None)
-        for number, root in enumerate(roots, start=1)
-    )
+    seen: dict[str, int] = {}
+    executions: list[Execution] = []
+    for number, root in enumerate(roots, start=1):
+        identity = _identity(root)
+        if identity is not None:
+            seen[identity] = seen.get(identity, 0) + 1
+            if seen[identity] > 1:
+                identity = f"{identity}#{seen[identity]}"
+        executions.append(Execution(number, identity, root.start_time or None))
+    return tuple(executions)
 
 
 def _of_other_execution(node: SpanNode, chosen: SpanNode, roots: Sequence[SpanNode]) -> bool:

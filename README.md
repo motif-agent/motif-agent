@@ -378,6 +378,16 @@ The run span is the root. The agent call (`agent.invoke`), its blocks (`agent.bl
 
 `trace` uses the spans first and falls back to the audit log when there are none (no span file, for example without `opentelemetry-sdk`, or no spans for that run). The audit log carries the same `parent_operation_id` tree, so the fallback prints the same tree, mermaid and json forms and says so on stderr: `devtools/cli.py: trace: no spans for run <id> in <path>; rebuilt from the audit log <path>`. Without `--spans` and `--audit` it looks for `spans.jsonl` and `audit.jsonl` in the current directory and then in `.motif/`. `trace --audit` alone reads the audit log directly, in the older operation-grouped json and mermaid forms, and also supports `--format tree`.
 
+A run id can be run more than once, for example after a restart or on a retry. Every audit event carries the `run_identity` of its execution (start time, run id and a sequence number), and `trace` does not merge two executions into one tree. It lists them on stderr and exits `2`:
+
+```text
+devtools/cli.py: trace: run 'run-2' has 2 executions in the span file spans.jsonl; choose one with --execution <number or run_identity>
+  1  20260101T000000.000000Z_run-2_1  started 2026-03-01T09:00:00.120431Z
+  2  20260101T000000.000000Z_run-2_1#2  started 2026-03-01T09:05:12.480772Z
+```
+
+The example app uses `Runtime.development`, whose clock is fixed, so both executions have the same `run_identity` text and the later one is listed with `#2`; with `App.development()` or a SECURE runtime the text holds the real start time. Pick one with `--execution 2` or `--execution <run_identity>`. With one execution the output is the same as before, with or without the option. An audit log written before `run_identity` existed is read as one execution.
+
 To send the same spans to a backend instead, pass a `TracerProvider` (for example one with an OTLP exporter) to `OtelBridge`, or `App.development(trace=provider)`.
 
 ### See the structure in the viewer
@@ -536,6 +546,93 @@ deferred required_dimension_deferred
 
 `proven` means the call is present in the code. `deferred` means the release gate will enforce it at runtime. The static result never replaces runtime enforcement.
 
+### Declare agent calls and delegation on an `App`
+
+`App.agent` (and `Module.agent`) takes the same two declarations as the SDK `agent` decorator: `calls_agents` names the agents this agent may call directly with `ctx`, and `delegates_to` names the agents it may hand work to with `ctx.delegate`.
+
+```python
+from motif.agent import App
+from motif.agent.sdk import Context, ReleaseResult
+
+app = App.development(banner=False, summary=False)
+
+
+@app.agent
+async def summarize(ctx: Context, text: str) -> ReleaseResult:
+    return await ctx.release({"summary": text[:20]})
+
+
+@app.agent
+async def translate(ctx: Context, text: str) -> str:
+    return text.upper()
+
+
+@app.agent(calls_agents=[translate], delegates_to=[summarize])
+async def lead(ctx: Context, text: str) -> ReleaseResult:
+    loud = await translate(ctx, text)
+    summary = await ctx.delegate(summarize, loud)
+    return await ctx.release({"lead": summary.value["summary"]})
+
+
+result = app.run(lead, run_id="report-1", text="quarterly numbers are up")
+print(result.decision, result.value)
+```
+
+```text
+release {'lead': 'QUARTERLY NUMBERS AR'}
+```
+
+- Without `calls_agents` an agent may call any agent. With it, a call to an agent that is not listed is denied with `agent_not_declared`. Cycles and the depth limit are checked either way.
+- `ctx.delegate` is denied with `delegation_not_declared` unless the target is listed in `delegates_to`. A delegation opens a child run under the same principal. Its run id is `<parent>~<name>.<N>`, the parent records it as an `agent.delegate` unit (`unit=delegate` in the audit log), and the child's `run.started` carries `parent_run`. A run id you pass yourself must not contain `~`.
+- Do not call `app.arun(...)` or `app.run(...)` from inside an agent. A run started that way would not be linked to its parent, would run as the default principal and would skip the cycle, depth and `calls_agents` checks, so it is refused with `SdkError`: `app.py: arun: run '<id>' is already in progress in this flow ...; call the agent directly with ctx, or use ctx.delegate`. This also holds inside a run opened with `runtime.run(...)`, for example a FastAPI request using `motif_context`. Independent runs in separate tasks, such as `asyncio.gather(app.arun(a), app.arun(b))` outside any run, are fine.
+- A run closes the provider HTTP clients it opened (`app.http(name).client(ctx)`) when it ends, whether it was started with `app.arun`, `runtime.run` or `motif_context`, and whether it failed or not.
+
+### Effect ids and tool keys
+
+Every tool call is recorded in the effect journal under an effect id, and a second call with the same effect id is not executed again. A registered tool builds the id from its `key`:
+
+| `key_scope` | Effect id prefix | The same key means the same effect |
+|---|---|---|
+| `"global"` | `g:` | everywhere one journal reaches |
+| `"run"` (default with a `key`) | `r:` | inside one run |
+| `"call"` | `c:` | never: every call is its own effect and no key is given |
+| `"explicit"` | none | the caller passes `effect_id=` itself |
+
+- The key value goes into the effect id as a hash, so user input does not end up in the audit log or in spans. `key_plain=True` keeps the original text when you want to read it there.
+- A hash hides the value, not the choice: when a key has few possible values (a yes/no flag, a small enumeration), anyone who sees the effect id can find the value by trying the candidates. Do not treat a hashed key as secret.
+- `key_scope="call"` gives each call an id you can look up in the journal and the audit log. It does not prevent a duplicate: a retry is a new effect.
+- An `effect_id=` you pass yourself must not start with a reserved prefix (`g:`, `r:`, `c:`).
+- When an effect ends with an unknown outcome (`ToolOutcomeUnconfirmed`), the tool may have run. Do not retry it under a different key: that runs it a second time. Resolve it first (recovery, or a check against the system the tool wrote to) and retry under the same key.
+- The SECURE posture of `App` refuses a tool without `key=...`, `key_scope="explicit"` or `key_scope="call"`.
+- A conflict on an effect id (`EffectIdConflict`) is a `409` in the FastAPI extension, with the state of the existing effect in `"state"` when it is known.
+
+### Policy scope
+
+`policy_scope` decides which requirements a release is checked against.
+
+- The default is `"agent"`: each agent's release is checked against its own `requires` (plus the static policy layers). With a `policy_holder` the default is `"union"`: the signed bundle defines one release policy for every agent, and `"agent"` is refused.
+- In the `"agent"` scope an agent verifies only its own `requires`. A dimension that only another agent requires does not hold up this agent's release.
+- When an agent that has `requires` returns the released result of an agent it called or delegated to, that value is checked again against the returning agent's own policy. The inner release does not carry over.
+- A receipt is reused for the same subject. For a verifier that needs evidence, it is reused only when the evidence is the same too.
+- Set it with `Runtime.local(policy_scope=...)`, `Runtime.development(policy_scope=...)` or `App(..., runtime_options={"policy_scope": ...})`.
+
+### Deploy with several workers or replicas
+
+The kernel keeps its state in the process. What is shared between workers is what you put in a shared store.
+
+| Effect journal | Use it for |
+|---|---|
+| In memory (the development default) | One process. Every worker has its own journal, so the same key runs once per worker. |
+| `FileEffectJournal` | One writer. A second process that opens the same file gets `JournalLocked`. |
+| `PostgresEffectJournal` | Several workers or replicas. |
+
+- A `"global"` key is global to one journal. With an in-memory journal that is one process, and `motif-agent check` prints a warning when an app combines an in-memory journal with a `key_scope="global"` tool.
+- `RunIdActive`, the limit on open runs (`max_open_runs`) and the limit on outstanding permits apply per process. Two workers can run the same run id at the same time; use a shared journal and `"global"` keys for what must not happen twice.
+- The approval ledger and suspended runs live in process memory. Route the follow-up request (the approval, the resume or `abandon_suspended`) to the process that holds them, for example with sticky routing.
+- `PostgresEffectJournal(owner_id=...)` must be unique per replica. The default is generated for each process; if you set it, do not share one value between replicas.
+- With a fork-based server such as `gunicorn --preload` the runtime is built before the fork. The thread state (locks, background threads and the run sequence domain) is reset in each child after the fork, so every worker starts with its own.
+- `App.development()` uses the real clock, so permits (30 seconds) and receipts (5 minutes) expire as they would in production. Pass `runtime_options={"clock": ...}` to control time in a test.
+
 <br>
 
 ## Architecture
@@ -596,7 +693,7 @@ The motif agent column holds for calls made through `ctx` or `motif.agent.bridge
 - Audit sinks are synchronous. The bundled sinks make each event durable on the calling thread: the JSONL and outbox sinks call `fsync`, and the SQLite sink writes with `synchronous=FULL`.
 - To keep the event loop free, pass an asynchronous sink: `AsyncJsonlAuditSink`, `AsyncSqliteAuditSink` or `AsyncOutboxAuditSink` (`motif.agent.ext.audit_async`), or any object with `async def append`. One writer thread performs the same durable write, and the run awaits it before the next step, so a failed write still ends as `audit_unavailable` in the SECURE posture. Close it with `await sink.aclose()`. Throughput stays bounded by that one writer. With an asynchronous sink the synchronous `ManagedEffect.recover` and `JournaledBackend.recover_interrupted` refuse to run; use `arecover` and `arecover_interrupted`.
 - `VerifiedStream` buffers the whole output (1 MiB by default) and sends it only after the release; there is no token-by-token verified streaming.
-- The kernel, open runs and permits are local to one process, so runs and receipts are not shared between processes or hosts.
+- The kernel, open runs and permits are local to one process, so runs and receipts are not shared between processes or hosts. See [Deploy with several workers or replicas](#deploy-with-several-workers-or-replicas).
 - Audit storage is not tamper-proof.
 
 The [developer docs](https://motif-agent.github.io/motif-doc) describe these limits and the reasons behind them.
@@ -681,7 +778,7 @@ The packages each extra installs and where they are used are listed in the insta
 
 ```text
 motif-agent manifest --app module:function [-o manifest.json]
-motif-agent trace --run RUN_ID [--spans spans.jsonl] [--audit audit.jsonl] [--format json|mermaid|tree]
+motif-agent trace --run RUN_ID [--spans spans.jsonl] [--audit audit.jsonl] [--execution N|RUN_IDENTITY] [--format json|mermaid|tree]
 motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR] [--fail-on-block]
 motif-agent check --app module:function [--posture secure|development] [--forbid-development] [--format text|json]
 ```
@@ -691,8 +788,9 @@ motif-agent check --app module:function [--posture secure|development] [--forbid
 - `run` refuses a runtime whose posture is not development. It prints the decision, reason, content and diagnostic codes of a `ReleaseResult`, or the JSON value an agent returns, followed by the `run_id`. A report-only release adds a line `unenforced: <decision>`.
 - `run --replay DIR` replaces every registered adapter with recordings from a `FileRecordVault` directory. A call with no recording fails instead of reaching a real model or tool.
 - `run --fail-on-block` exits `3` when the emitted decision is not `release`. A report-only release is emitted as `release`, so it exits `0`, and a warning line on stderr names the decision enforcement would have given.
-- `check` loads the app and prints `runtime.security_report()`: the posture, whether it is weakened, and every `DISABLED` or `NOT_DECLARED` protection with its detail (`--format json` prints the same as JSON). `--forbid-development` exits `4` when the posture is development. `--posture secure` exits `4` for a development runtime, listing the protections it lacks, and for a SECURE runtime that is weakened. `--posture development` only prints the report.
+- `check` loads the app and prints `runtime.security_report()`: the posture, whether it is weakened, and every `DISABLED` or `NOT_DECLARED` protection with its detail (`--format json` prints the same as JSON). `--forbid-development` exits `4` when the posture is development. `--posture secure` exits `4` for a development runtime, listing the protections it lacks, and for a SECURE runtime that is weakened. `--posture development` only prints the report. A `warnings:` list (also `"warnings"` in the JSON and `warning:` lines on stderr) names combinations that do not fail the check, such as a `key_scope="global"` tool on an in-memory effect journal; warnings do not change the exit code.
 - `trace --spans` rebuilds one run's span tree from a JSON Lines file written by `span_file_provider` (run, `agent.invoke`, `agent.block`, `agent.operation`, `agent.verification`, release decisions, `ERROR` status) and warns on stderr about unreadable lines. `--format tree` prints an indented tree, `mermaid` a flowchart and `json` the full records. With both `--spans` and `--audit` the spans win, and the audit log is used only when the span file is missing or has no spans for the run; the fallback prints a one-line notice on stderr and the same `json`, `mermaid` and `tree` shapes as the spans (agent calls as `agent.invoke`, delegations as `agent.delegate`, failed operations and verifications as `ERROR`). With neither, it looks for `spans.jsonl` and `audit.jsonl` in the current directory and `.motif/`, and exits `1` listing the paths if it finds none.
+- `trace --execution` chooses one execution when the run id was run more than once: its number in the listed order or its `run_identity`. Without it, a run id with several executions exits `2` and lists them on stderr; this holds for the span file, the audit log and the fallback. In the span file a child run belongs to the execution whose span it hangs under or links to. Two executions whose `run_identity` text is the same (a fixed clock) are still listed separately, the later one with a `#2` suffix.
 - `trace --audit` alone is not deprecated. It groups the audit events of one run by `operation_id` and marks a report-only release as `release.decided:<decision>[unenforced]` (`--format tree` prints the span-shaped tree).
 - `App.development(...)` records spans to `spans.jsonl` beside the audit log by default (`trace=True`; a path, a `TracerProvider` or `None` change that) and `run` then suggests `trace --spans`. Without `opentelemetry-sdk` it prints `pip install 'motif-agent[otel-file]'` once on stderr, adds that `trace` can still show a run from the audit log, and goes on without spans. `App.secure(trace=provider)` takes a `TracerProvider` only.
 - The viewer page is built by `motif-viewer page`, from the [motif-viewer](https://github.com/motif-agent/motif-viewer) package.
@@ -709,6 +807,7 @@ motif-agent check --app module:function [--posture secure|development] [--forbid
 - `SecurityConfig.allow_unenforced_release` releases values whose verification fell short and records the real decision with `enforced=false`. It is only permitted with the development posture and is reported as `release_enforcement: disabled`.
 - `runtime.security_report()` reports every protection as `ACTIVE`, `NOT_DECLARED` or `DISABLED`. Any `DISABLED` entry makes `weakened` true.
 - Runs are opened only with `async with runtime.run(external_id) as ctx:`. Using a `ctx` after its block has ended raises `RunNotActive`.
+- `Runtime.development(...)` keeps a virtual clock fixed at 2026-01-01 so tests are deterministic. `App.development()` uses the real clock unless `runtime_options={"clock": ...}` is given.
 
 </details>
 

@@ -200,3 +200,30 @@ def test_a_synchronous_append_that_returns_an_awaitable_is_not_counted_as_writte
         emitter.emit(T.RUN_STARTED, "r")
     assert emitter.write_failures == 1
     assert inner.events == []
+
+
+class RefusesPolicyChanges(Kept):
+    def append(self, event: AuditEvent) -> None:
+        if event.event_type is T.POLICY_CHANGED:
+            raise OSError("disk full")
+        super().append(event)
+
+
+@pytest.mark.parametrize("threaded", [False, True])
+async def test_an_unrecorded_policy_change_stops_the_next_fail_closed_event(
+    threaded: bool,
+) -> None:
+    from motif.agent.ext.audit_async import ThreadedAuditSink
+    from motif.agent.sdk.audit import AuditWriteFailed
+
+    inner = RefusesPolicyChanges()
+    sink: Any = ThreadedAuditSink(inner) if threaded else inner
+    emitter = AuditEmitter(sink=sink, clock=fixed_clock, fail_closed=True, policy_version="v1")
+    try:
+        emitter.set_policy_version("v2")
+        with pytest.raises(AuditWriteFailed, match="policy change"):
+            await emitter.aemit(T.RELEASE_DECIDED, "r", decision="release")
+        assert inner.events == []
+    finally:
+        if threaded:
+            sink.close()

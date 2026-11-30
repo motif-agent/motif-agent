@@ -68,11 +68,23 @@ class JsonlAuditSink:
             size = os.fstat(descriptor).st_size
             if size and os.pread(descriptor, 1, size - 1) != LINE_END:
                 data = LINE_END + data
-            write_fully(descriptor, data)
-            if self._durable:
-                os.fsync(descriptor)
+            try:
+                write_fully(descriptor, data)
+                if self._durable:
+                    os.fsync(descriptor)
+            except OSError:
+                _truncate_quietly(descriptor, size)
+                raise
         finally:
             os.close(descriptor)
+
+
+def _truncate_quietly(descriptor: int, size: int) -> None:
+    try:
+        os.ftruncate(descriptor, size)
+        os.fsync(descriptor)
+    except OSError:
+        return
 
 
 def _encoded(event: AuditEvent) -> bytes:

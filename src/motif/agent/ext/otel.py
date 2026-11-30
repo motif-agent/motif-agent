@@ -129,6 +129,7 @@ EVENT_FIELDS = (
 class _ActiveBridge:
     tracer: "Tracer"
     capture_bodies: bool
+    redact: Callable[[str], str] | None = None
 
 
 _ACTIVE_BRIDGE: ContextVar[_ActiveBridge | None] = ContextVar(
@@ -265,7 +266,7 @@ class OtelBridge:
         self._runs: dict[str, dict[str, _OpenSpan]] = {}
         self._ended_runs: OrderedDict[str, None] = OrderedDict()
         self._delegations: OrderedDict[str, SpanContext] = OrderedDict()
-        self._active = _ActiveBridge(self._tracer, capture_bodies)
+        self._active = _ActiveBridge(self._tracer, capture_bodies, redact)
         self._max_open_runs = max_open_runs
         self._lock = threading.Lock()
         self._failures = FailureTally(MODULE, __name__)
@@ -544,9 +545,17 @@ def observe[**P, R](
         observed_name = name or function.__name__
         failures = FailureTally(MODULE, __name__)
 
-        def record(span: "Span", key: str, value: Callable[[], object]) -> None:
+        def record(
+            span: "Span",
+            key: str,
+            value: Callable[[], object],
+            bridge_redact: Callable[[str], str] | None,
+        ) -> None:
             try:
-                span.set_attribute(key, _value_text(value(), redact, max_chars))
+                text = _value_text(value(), redact, max_chars)
+                if bridge_redact is not None:
+                    text = _bounded_text(text, bridge_redact, max_chars)
+                span.set_attribute(key, text)
             except Exception as error:
                 failures.record(f"{DECORATOR_SITE}: {observed_name}", key, error)
 
@@ -567,16 +576,17 @@ def observe[**P, R](
             else:
                 tracer = trace.get_tracer(INSTRUMENTATION_NAME)
             bodies_allowed = active is None or active.capture_bodies
+            bridge_redact = None if active is None else active.redact
             with tracer.start_as_current_span(
                 observed_name, record_exception=False, set_status_on_exception=False
             ) as span:
                 span.set_attributes(fixed_attributes)
                 if capture_input and bodies_allowed:
-                    record(span, INPUT_ATTRIBUTE, lambda: arguments(args, kwargs))
+                    record(span, INPUT_ATTRIBUTE, lambda: arguments(args, kwargs), bridge_redact)
 
                 def finish(result: object) -> None:
                     if capture_output and bodies_allowed:
-                        record(span, OUTPUT_ATTRIBUTE, lambda: result)
+                        record(span, OUTPUT_ATTRIBUTE, lambda: result, bridge_redact)
 
                 try:
                     yield finish

@@ -58,6 +58,20 @@ class AuditEvent:
             raise AuditRecordInvalid("core/audit.py: timestamp: must be timezone aware")
         if any(not isinstance(v, str) for v in self.attributes.values()):
             raise AuditRecordInvalid("core/audit.py: attributes: values must be str")
+        texts = [
+            self.event_id,
+            self.run_id,
+            *(getattr(self, name) or "" for name in _OPTIONAL_TEXT_FIELDS),
+            *self.attributes.keys(),
+            *self.attributes.values(),
+        ]
+        for text in texts:
+            try:
+                text.encode("utf-8")
+            except UnicodeEncodeError:
+                raise AuditRecordInvalid(
+                    "core/audit.py: text: a field is not valid UTF-8 (lone surrogate)"
+                ) from None
 
 
 _OPTIONAL_TEXT_FIELDS = (

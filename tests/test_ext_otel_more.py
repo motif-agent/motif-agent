@@ -447,3 +447,22 @@ def test_a_held_span_file_lock_fails_the_export_instead_of_waiting(tmp_path: Pat
     assert result is SpanExportResult.FAILURE
     assert waited < otel.SPAN_LOCK_SECONDS + 1
     assert SpanFileExporter(path).export(memory.get_finished_spans()) is SpanExportResult.SUCCESS
+
+
+def test_observe_applies_the_redaction_of_the_active_bridge() -> None:
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    bridge = OtelBridge(provider, redact=lambda text: text.replace("sk-SECRET", "[REDACTED]"))
+
+    @otel.observe()
+    def build_prompt(api_key: str) -> str:
+        return f"key={api_key}"
+
+    bridge.link("run-1", "op-1", None)
+    with bridge.activate("run-1", "op-1"):
+        build_prompt("sk-SECRET")
+    observed = [span for span in exporter.get_finished_spans() if span.name == "build_prompt"]
+    attributes = dict(observed[0].attributes or {})
+    assert "sk-SECRET" not in json.dumps(attributes)
+    assert "[REDACTED]" in str(attributes["input.value"])

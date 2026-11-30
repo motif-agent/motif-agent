@@ -275,3 +275,44 @@ def test_sqlite_sink_reports_corrupt_rows_and_query_failures(tmp_path: Path) -> 
             other.close()
         with pytest.raises(AuditUnavailable, match="events_for_run: .*no such table"):
             sink.events_for_run("run")
+
+
+@pytest.mark.parametrize(
+    "field", [{"run_id": "run\ud800"}, {"target": "\udfff"}, {"attributes": {"k": "\ud800"}}]
+)
+def test_an_event_that_cannot_be_encoded_is_refused_when_it_is_made(
+    field: dict[str, object],
+) -> None:
+    fields: dict[str, object] = {
+        "event_id": "e",
+        "timestamp": datetime(2026, 1, 1, tzinfo=UTC),
+        "event_type": AuditEventType.RUN_STARTED,
+        "run_id": "run",
+        **field,
+    }
+    with pytest.raises(AuditRecordInvalid, match="UTF-8"):
+        AuditEvent(**fields)  # type: ignore[arg-type]
+
+
+def test_a_write_that_fails_halfway_leaves_no_part_of_the_event(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import errno
+
+    from motif.agent.ext import audit_jsonl
+
+    path = tmp_path / "audit.jsonl"
+    sink = JsonlAuditSink(path)
+    sink.append(event(0))
+
+    def half_then_full(descriptor: int, data: bytes) -> None:
+        os.write(descriptor, data[: len(data) // 2])
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(audit_jsonl, "write_fully", half_then_full)
+    with pytest.raises(AuditUnavailable):
+        sink.append(event(1))
+    monkeypatch.undo()
+    read = read_audit_log(path)
+    assert [e.event_id for e in read.events] == ["e0"]
+    assert not read.torn_tail

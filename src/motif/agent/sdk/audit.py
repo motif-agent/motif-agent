@@ -241,6 +241,15 @@ class AuditEmitter:
                 f"sdk/audit.py: emit: {event_type}: the audit sink is asynchronous and only "
                 "the awaited path records to it"
             )
+        if (
+            self._fail_closed
+            and self._policy_unrecorded
+            and event_type is not AuditEventType.POLICY_CHANGED
+            and not self._record_policy_change()
+        ):
+            raise AuditWriteFailed(
+                f"sdk/audit.py: append: the policy change before {event_type} was not recorded"
+            )
         event = self._event(
             event_type,
             run_id,
@@ -278,8 +287,12 @@ class AuditEmitter:
         replayed: bool = False,
         policy_version: str | None = None,
     ) -> None:
-        if self._deferred_policy_changes and event_type is not AuditEventType.POLICY_CHANGED:
-            await self._arecord_policy_changes()
+        if event_type is not AuditEventType.POLICY_CHANGED:
+            recorded = await self._apolicy_recorded()
+            if self._fail_closed and not recorded:
+                raise AuditWriteFailed(
+                    f"sdk/audit.py: append: the policy change before {event_type} was not recorded"
+                )
         event = self._event(
             event_type,
             run_id,
@@ -384,15 +397,17 @@ class AuditEmitter:
             self._failures.record(EXCHANGE_SITE, subject_of(link), error)
 
     def authorization_guard(self, operation: Operation) -> str | None:
-        if self._fail_closed and self._policy_unrecorded and not self._record_policy_change():
-            return AUDIT_UNAVAILABLE
         return self._record_operation(AuditEventType.OPERATION_AUTHORIZED, operation)
 
     async def aauthorization_guard(self, operation: Operation) -> str | None:
-        if self._fail_closed and (self._policy_unrecorded or self._deferred_policy_changes):
-            if not await self._arecord_policy_changes():
-                return AUDIT_UNAVAILABLE
         return await self._arecord_operation(AuditEventType.OPERATION_AUTHORIZED, operation)
+
+    async def _apolicy_recorded(self) -> bool:
+        if self._deferred_policy_changes:
+            return await self._arecord_policy_changes()
+        if self._policy_unrecorded:
+            return self._record_policy_change()
+        return True
 
     def approval_consumed(self, operation: Operation) -> str | None:
         return self._record_operation(

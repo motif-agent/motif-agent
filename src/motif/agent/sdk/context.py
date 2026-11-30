@@ -188,6 +188,7 @@ class Context:
         self._scope_operation_id: str | None = None
         self._node_id: str | None = None
         self._agent_id: str | None = None
+        self._agent_node_id: str | None = None
         self._annotations: dict[str, str] | None = None
         self._call_scopes: tuple[frozenset[Route], ...] = ()
         self._entry: str | None = None
@@ -265,6 +266,7 @@ class Context:
         child._agent_id = agent_id
         if node_id is not None:
             child._node_id = node_id
+            child._agent_node_id = node_id
         return child
 
     def _within(self, calls: frozenset[Route] | None) -> Self:
@@ -634,7 +636,7 @@ class Context:
         return result
 
     async def _judge_release(self, subject: Snapshot) -> _ReleaseJudgement:
-        version, basis = self._runtime.release_state()
+        version, basis = self._runtime.release_state(self._agent_node_id)
         disclosure_denial = self._runtime.release_disclosure_denial(self._run_id, subject.digest)
         if disclosure_denial is not None:
             blocked = ReleaseResult(ReleaseDecision.BLOCK, None, disclosure_denial)
@@ -646,7 +648,7 @@ class Context:
             if self._runtime.receipts_in_use:
                 await self._issue_missing_receipts(subject, policy)
             judged = (version, basis)
-            version, basis = self._runtime.release_state()
+            version, basis = self._runtime.release_state(self._agent_node_id)
             if (version, basis) == judged:
                 return _ReleaseJudgement(self._gate_release(subject, policy), basis, version)
         if basis.policy is None or basis.denial is not None:

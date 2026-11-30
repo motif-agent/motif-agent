@@ -102,6 +102,14 @@ from motif.agent.sdk.limits import DEFAULT_MAX_OPEN_RUNS as DEFAULT_MAX_OPEN_RUN
 from motif.agent.sdk.limits import DEFAULT_MAX_SUSPENDED_RUNS as DEFAULT_MAX_SUSPENDED_RUNS
 from motif.agent.sdk.nodes import NodeKind, node_spec_of, route_text
 from motif.agent.sdk.observation import ResultObserver
+from motif.agent.sdk.policy_scope import (
+    AgentPolicyScope,
+    PolicyScopeMode,
+    agent_layers_of,
+    build_agent_scope,
+    require_policy_scope_mode,
+    warn_when_union_mixes_requirements,
+)
 from motif.agent.sdk.security import (
     DISCLOSURE_KINDS,
     OUTBOUND_SOURCE_KINDS,
@@ -230,16 +238,30 @@ def _with_agent_layers(
     policy_layers: Sequence[PolicyLayer] | None,
     agents: Sequence[Callable[..., Any]],
 ) -> list[PolicyLayer] | None:
-    layers: dict[str, PolicyLayer] = {}
-    for agent in agents:
-        spec = node_spec_of(agent)
-        if spec is None or spec.kind is not NodeKind.AGENT:
-            raise SdkError(f"sdk/runtime.py: agents: {agent!r} is not decorated with @agent")
-        name = f"agent:{spec.node_id}"
-        layers[name] = PolicyLayer(name, required_dimensions=frozenset(spec.requires))
+    layers = agent_layers_of(agents)
     if config.policy_holder is not None or (policy_layers is None and not layers):
         return None if policy_layers is None else list(policy_layers)
     return [*(policy_layers or ()), *layers.values()]
+
+
+def _resolve_agent_scope(
+    mode: PolicyScopeMode,
+    config: SecurityConfig,
+    registry: AssuranceRegistry,
+    policy_layers: Sequence[PolicyLayer] | None,
+    agents: Sequence[Callable[..., Any]],
+) -> AgentPolicyScope | None:
+    if mode != "agent":
+        return None
+    if config.policy_holder is not None:
+        raise SecurityConfigurationError(
+            "sdk/runtime.py: policy_scope: 'agent' needs static policy layers; the signed "
+            "bundle of a policy_holder defines the release policy of every agent"
+        )
+    layers = agent_layers_of(agents)
+    if not layers:
+        return None
+    return build_agent_scope(registry, list(policy_layers or ()), layers)
 
 
 def local_policy_version(layers: Sequence[PolicyLayer] | None) -> str:
@@ -380,7 +402,9 @@ class Runtime:
         limits: RuntimeLimits = DEFAULT_LIMITS,
         run_sequence: RunSequence | None = None,
         open_runs: OpenRuns,
+        agent_scope: AgentPolicyScope | None = None,
     ) -> None:
+        self._agent_scope = agent_scope
         self._max_open_runs = limits.max_open_runs
         self._max_suspended_runs = limits.max_suspended_runs
         self._run_sequence = run_sequence or RunSequence()
@@ -440,12 +464,17 @@ class Runtime:
         diagnostic_records: DiagnosticRecords | None = None,
         limits: RuntimeLimits = DEFAULT_LIMITS,
         run_sequence: RunSequence | None = None,
+        policy_scope: PolicyScopeMode = "union",
     ) -> "Runtime":
+        require_policy_scope_mode(policy_scope)
         config = security if security is not None else SecurityConfig()
         clock = _resolve_clock(clock, config)
         grouped = _group_by_dimension(verifiers)
         adapters, recovery = _resolve_routes(adapters, recovery, registered)
         layers = _with_agent_layers(config, policy_layers, agents)
+        agent_scope = _resolve_agent_scope(policy_scope, config, registry, policy_layers, agents)
+        if policy_scope == "union" and config.policy_holder is None:
+            warn_when_union_mixes_requirements(agents)
         open_runs = OpenRuns()
         policy_version = local_policy_version(layers)
         emitter = AuditEmitter(
@@ -515,6 +544,7 @@ class Runtime:
             limits=limits,
             run_sequence=run_sequence,
             open_runs=open_runs,
+            agent_scope=agent_scope,
             clock=clock,
             registry=registry,
             components=RuntimeComponents(
@@ -545,6 +575,7 @@ class Runtime:
         require: Iterable[str] = (),
         revisable: Iterable[str] = (),
         enforce: bool = True,
+        policy_scope: PolicyScopeMode = "union",
     ) -> "Runtime":
         required = frozenset(require)
         revisable_dimensions = frozenset(revisable)
@@ -569,6 +600,7 @@ class Runtime:
             result_observers=result_observers,
             agents=agents,
             registered=registered,
+            policy_scope=policy_scope,
         )
 
     @property
@@ -592,8 +624,11 @@ class Runtime:
     def release_basis(self) -> ReleaseBasis:
         return self._security.release_basis()
 
-    def release_state(self) -> tuple[str, ReleaseBasis]:
-        return self.policy_version, self._security.release_basis()
+    def release_state(self, agent_node_id: str | None = None) -> tuple[str, ReleaseBasis]:
+        basis = self._security.release_basis()
+        if self._agent_scope is not None and agent_node_id is not None:
+            basis = self._agent_scope.basis_for(agent_node_id)
+        return self.policy_version, basis
 
     def permission_denial(self, permission: Permission) -> str | None:
         return self._security.permission_denial(permission)

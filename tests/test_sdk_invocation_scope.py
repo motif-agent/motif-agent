@@ -132,7 +132,7 @@ async def test_in_union_scope_a_child_release_stays_the_runs_last_release() -> N
         seen["child"] = result
         return result
 
-    runtime = Runtime.development(agents=[child, parent])
+    runtime = Runtime.development(agents=[child, parent], policy_scope="union")
     async with runtime.run("run-1") as ctx:
         await parent(ctx)
 

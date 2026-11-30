@@ -480,11 +480,13 @@ class Runtime:
         diagnostic_records: DiagnosticRecords | None = None,
         limits: RuntimeLimits = DEFAULT_LIMITS,
         run_sequence: RunSequence | None = None,
-        policy_scope: PolicyScopeMode = "union",
+        policy_scope: PolicyScopeMode | None = None,
         allow_agent_cycles: bool = False,
     ) -> "Runtime":
-        require_policy_scope_mode(policy_scope)
         config = security if security is not None else SecurityConfig()
+        if policy_scope is None:
+            policy_scope = "union" if config.policy_holder is not None else "agent"
+        require_policy_scope_mode(policy_scope)
         clock = _resolve_clock(clock, config)
         grouped = _group_by_dimension(verifiers)
         adapters, recovery = _resolve_routes(adapters, recovery, registered)
@@ -596,7 +598,7 @@ class Runtime:
         require: Iterable[str] = (),
         revisable: Iterable[str] = (),
         enforce: bool = True,
-        policy_scope: PolicyScopeMode = "union",
+        policy_scope: PolicyScopeMode | None = None,
         allow_agent_cycles: bool = False,
     ) -> "Runtime":
         required = frozenset(require)

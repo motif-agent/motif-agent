@@ -214,8 +214,8 @@ def test_union_scope_warns_only_when_agents_declare_different_requirements() -> 
         counting_verifier("b.ok", Verdict.PASS, []),
     ]
     with pytest.warns(SdkWarning, match=r"policy_scope: 'union'"):
-        Runtime.development(agents=different, verifiers=verifiers)
+        Runtime.development(agents=different, verifiers=verifiers, policy_scope="union")
     with warnings.catch_warnings():
         warnings.simplefilter("error", SdkWarning)
-        Runtime.development(agents=different[:1], verifiers=verifiers[:1])
+        Runtime.development(agents=different[:1], verifiers=verifiers[:1], policy_scope="union")
         Runtime.development(agents=different, verifiers=verifiers, policy_scope="agent")

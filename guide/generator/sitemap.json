@@ -180,8 +180,8 @@
         },
         {
           "id": "viewer",
-          "en": "Inspect structure and runs with the viewer",
-          "ko": "뷰어로 구조와 실행 살펴보기",
+          "en": "See the structure and try runs in the viewer",
+          "ko": "뷰어로 구조 보고 실행해 보기",
           "icon": "grid",
           "source": "guide/generator/tools_pages.py"
         },

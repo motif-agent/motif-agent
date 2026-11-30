@@ -253,17 +253,17 @@ PARTS.append(dict(
     id="a8", title="A8. 기록 확인하기", reqs=["R4"],
     question="한 번의 요청에서 무슨 일이 있었는지 나중에 어떻게 확인하는가?",
     why="문제가 생기면 \"이 답은 어떤 검색 결과로, 어떤 검사를 거쳐 나갔는가\"를 답할 수 있어야 합니다. 런타임은 모든 단계를 감사 이벤트로 남기고, CLI가 응답의 <code>run_id</code>로 그 요청의 호출 트리를 보여 줍니다.",
-    learn=["관측자(<code>observe(event)</code>)로 감사 이벤트를 파일에 쓰기", "<code>AgentApp</code>으로 앱을 CLI에 알리기", "<code>motif-agent trace</code>로 응답의 <code>run_id</code>를 호출 트리로 보기", "<code>motif-agent manifest</code>·<code>motif-viewer page</code>로 에이전트 구조 보기"],
+    learn=["관측자(<code>observe(event)</code>)로 감사 이벤트를 파일에 쓰기", "<code>AgentApp</code>으로 앱을 CLI에 알리기", "<code>motif-agent trace</code>로 응답의 <code>run_id</code>를 호출 트리로 보기", "<code>motif-agent dev</code>로 에이전트 구조를 보고 실행해 보기"],
     success="<code>motif-agent trace</code>가 <code>mask_pii</code>, <code>draft_answer</code>, 검색 도구(효과 기록 4단계), 모델 호출, 검증을 하나의 트리로 보여 줍니다.",
     files=[("app.py", "python", "f8", "f7")],
-    outputs=[("요청", *ask("f8")), ("호출 트리", f"uv run motif-agent trace --audit audit.jsonl --run {OUT2['f8_rid']} --format mermaid", OUT2["f8_trace"]["text"]), ("매니페스트", "uv run motif-agent manifest --app app:agent_app -o manifest.json", OUT2["f8_manifest"]["text"]), ("뷰어", "uv run motif-viewer page -o site --manifest manifest.json --audit audit.jsonl", OUT2["f8_viewer"]["text"])],
+    outputs=[("요청", *ask("f8")), ("호출 트리", f"uv run motif-agent trace --audit audit.jsonl --run {OUT2['f8_rid']} --format mermaid", OUT2["f8_trace"]["text"]), ("뷰어", "uv run motif-agent dev --app app:agent_app", OUT2["f8_viewer"]["text"])],
     steps=[
         dict(html="감사 이벤트를 <code>audit.jsonl</code>에 한 줄씩 쓰는 관측자를 만듭니다.", file="app.py", find="AUDIT_PATH =", n=8),
         dict(html="런타임 구성을 <code>build_runtime</code>으로 묶어 서버와 CLI가 같은 구성을 쓰게 합니다.", file="app.py", find="def build_runtime", n=8),
         dict(html="<code>agent_app</code>이 런타임과 에이전트 목록을 CLI에 알려 줍니다.", file="app.py", find="def agent_app", n=6),
         dict(html=RESTART + " 응답의 <code>run_id</code>를 복사합니다." + verify(ask("f8"), "<code>release</code>와 <code>run_id</code>가 나오면 성공입니다. 실행 ID는 매번 다릅니다."), file="출력"),
         dict(html="그 실행 ID로 호출 트리를 봅니다." + verify(("uv run motif-agent trace --audit audit.jsonl --run <RUN_ID> --format mermaid", OUT2["f8_trace"]["text"]), "트리에 <code>mask_pii</code>, <code>draft_answer</code> 아래의 <code>search_handbook</code>(효과 기록 4단계)와 모델 호출, 그리고 <code>verification.completed:pass</code>가 보이면 R4가 지켜진 것입니다."), file="출력"),
-        dict(html="에이전트 구조를 매니페스트와 뷰어로 만듭니다. 안내된 서버 명령으로 띄운 뒤 브라우저 주소를 엽니다." + shell("uv run motif-agent manifest --app app:agent_app -o manifest.json\nuv run motif-viewer page -o site --manifest manifest.json --audit audit.jsonl", OUT2["f8_manifest"]["text"] + "\n" + OUT2["f8_viewer"]["text"])),
+        dict(html="뷰어로 에이전트 구조를 보고 실행해 봅니다. 출력된 주소를 열고 에이전트를 고르면 질문을 넣어 실행할 수 있습니다." + shell("uv run motif-agent dev --app app:agent_app", OUT2["f8_viewer"]["text"])),
     ],
     recap=["감사 이벤트에는 프롬프트·응답·도구 인자가 없습니다. 무엇이 일어났는지만 남습니다(<a href='#audit'>감사 이벤트</a>).", "응답에 <code>run_id</code>를 실어 두면 고객 문의 한 건을 감사 기록 한 묶음으로 바로 찾을 수 있습니다.", "운영에서는 감사 저장소가 실패하면 실행이 막힙니다. 다음은 SECURE 구성을 docker compose로 띄워 보는 <a href='#quickstart'>퀵스타트</a>입니다."],
     next=("quickstart", "Docker Compose로 보안 구성 실행하기"),
@@ -311,7 +311,7 @@ TOC_LABELS = {
     "a5": ["블록으로 묶기", "호출 범위 선언", "범위 강제 확인", "다시 요청하고 확인"],
     "a6": ["표준 블록 가져오기", "입력 가리기", "출력 검사 교체", "가짜 모델 바꾸기", "R1 확인", "R3 확인"],
     "a7": ["model.py 분리", "앱 팩토리", "R1 시험", "R3 시험", "실행하고 확인"],
-    "a8": ["감사 파일 관측자", "build_runtime", "agent_app", "요청하고 run_id 얻기", "호출 트리 확인", "매니페스트와 뷰어"],
+    "a8": ["감사 파일 관측자", "build_runtime", "agent_app", "요청하고 run_id 얻기", "호출 트리 확인", "뷰어에서 실행해 보기"],
 }
 for _part in PARTS:
     _labels = TOC_LABELS[_part["id"]]

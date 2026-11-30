@@ -50,26 +50,29 @@ def golden_view():
 
 KEY_METRICS = ["case_count", "runtime_pass_rate", "execution_failures", "duplicate_effect_count"]
 
-VIEWER = doc("tool", "운영", "뷰어로 구조와 실행 살펴보기", "에이전트의 선언된 구조와 실행 기록을 한 화면에서 봅니다. 읽기 전용이며 실행 통제에는 관여하지 않습니다.",
-    "<h2>만드는 법</h2>"
-    + "<p>앱 정의(<code>AgentApp</code>)에서 <code>motif-agent manifest</code>로 매니페스트를 만들고, motif-viewer 패키지의 <code>motif-viewer page</code>로 감사 로그와 함께 정적 사이트로 내보냅니다. A8의 <code>app.py</code>를 그대로 씁니다.</p>"
-    + shell("uv run motif-agent manifest --app app:agent_app -o manifest.json\nuv run motif-viewer page -o site --manifest manifest.json --audit audit.jsonl\npython -m http.server --bind 127.0.0.1 --directory site 8000",
-            "wrote the manifest to manifest.json\n뷰어를 site에 썼습니다.\n열 주소: index.html?manifest=manifest.json&audit=audit.jsonl\n로컬 서버: python -m http.server --bind 127.0.0.1 --directory site 8000\n브라우저: http://localhost:8000/index.html?manifest=manifest.json&audit=audit.jsonl")
-    + "<p>브라우저에서 <code>http://localhost:8000/index.html?manifest=manifest.json&amp;audit=audit.jsonl</code>을 엽니다. 아래 화면은 <a href=\"#eval\">평가</a> 예제의 감사 로그(실행 2건)로 실제로 만든 것입니다.</p>"
+VIEWER = doc("tool", "운영", "뷰어로 구조 보고 실행해 보기", "에이전트의 선언된 구조를 그래프로 보고, 같은 화면에서 개발용 런타임으로 에이전트를 실행해 봅니다. 실행 기록은 추적 도구에서 봅니다.",
+    "<h2>띄우는 법</h2>"
+    + "<p>A8의 <code>app.py</code>를 그대로 씁니다. <code>motif-agent dev</code>가 뷰어 페이지를 로컬에서 띄우고, <code>.py</code> 파일을 저장하면 그래프를 다시 그립니다.</p>"
+    + shell("uv run motif-agent dev --app app:agent_app",
+            "agent viewer: http://127.0.0.1:8000/index.html?manifest=manifest.json&watch=1&run=run&token=<token>\nruns use the development runtime; press Ctrl+C to stop")
+    + "<p>출력된 주소를 그대로 엽니다. 주소의 <code>token</code>은 서버를 시작할 때마다 새로 만들어지며, 이 값이 없는 실행 요청은 거부됩니다. 아래 화면은 A8 앱으로 실제로 만든 것입니다.</p>"
     + "<h2>화면 1. 선언된 구조</h2>"
     + image("viewer_1.jpg", "뷰어의 구조 그래프", "에이전트 → 블록 → 도구·모델 슬롯. 실선은 확정 호출, 점선 테두리는 교체 가능한 슬롯, 오른쪽은 매니페스트 개요와 정책입니다.")
-    + table(["표시", "뜻"], [["실선 테두리", "코드로 정해진 노드(에이전트·블록·등록 함수)"], ["점선 테두리", "슬롯: 런타임에 등록한 모델·도구·검증기 구현. 교체 가능"], ["Core · release gate", "송출 판정. 교체 불가"], ["완료·실패·차단 표시", "실행 오버레이를 켰을 때 그 실행의 결과"]])
-    + "<h2>화면 2. 막힌 실행 겹쳐 보기</h2>"
-    + image("viewer_3.jpg", "차단된 실행을 겹친 구조 그래프", "실행 <code>case-contact-leak</code>을 고른 화면. 검증기 <code>PiiVerifier</code>가 실패해 에이전트가 실패로 표시됩니다.")
-    + "<p>실행 오버레이에서 <code>run_id</code>를 고르면 그 실행의 결과가 노드 위에 칠해집니다. 어느 단계에서 막혔는지 그래프에서 바로 찾습니다.</p>"
-    + "<h2>화면 3. 실행 트리와 타임라인</h2>"
-    + image("viewer_2.jpg", "실행 트리와 이벤트 타임라인", "왼쪽은 <code>operation_id</code>로 묶은 호출 트리, 오른쪽은 이벤트 순서. 도구 효과의 4단계 기록이 보입니다.")
+    + table(["표시", "뜻"], [["실선 테두리", "코드로 정해진 노드(에이전트·블록·등록 함수)"], ["점선 테두리", "슬롯: 런타임에 등록한 모델·도구·검증기 구현. 교체 가능"], ["Core · release gate", "송출 판정. 교체 불가"]])
+    + "<h2>화면 2. 에이전트 실행해 보기</h2>"
+    + image("viewer_2.jpg", "에이전트 상세의 실행 패널", "<code>support_agent</code>를 두 번 실행한 화면. 첫 질문은 송출되고, 담당자 메일을 묻는 두 번째 질문은 검증기 <code>support.no_pii</code>가 실패해 <code>block</code>됩니다.")
+    + "<p>에이전트 노드를 고르면 입력 목록과 JSON 입력란이 나옵니다. 실행은 매번 새 프로세스의 <code>motif-agent run --json</code>으로 하므로 정책·검증기·송출 게이트가 명령줄과 똑같이 적용됩니다. 결과에는 결정, 사유, 출력, 진단 코드, <code>run_id</code>가 나오고, 감사 로그에 있으면 <code>trace_id</code>도 나옵니다.</p>"
+    + "<h2>실행 안을 보려면</h2><ul class='plain'>"
+    "<li><b>터미널에서:</b> 결과의 <code>run_id</code>로 <code>motif-agent trace --audit audit.jsonl --run &lt;RUN_ID&gt;</code>(A8).</li>"
+    "<li><b>추적 백엔드에서:</b> <a href=\"#e3\">OpenTelemetry</a> 브리지를 켜면 결과의 <code>trace_id</code>로 span 트리를 엽니다. 뷰어는 실행 기록을 그리지 않습니다.</li></ul>"
     + "<h2>알아둘 점</h2><ul class='plain'>"
-    "<li><b>node_id 없는 이벤트:</b> <code>run.started</code>·<code>release.decided</code>는 특정 노드에 속하지 않아 그래프 대신 트리와 타임라인에만 나옵니다. 화면 위 안내 문구가 이것입니다.</li>"
+    "<li><b>개발용 전용:</b> posture가 개발용이 아닌 런타임이면 <code>dev</code>가 시작하지 않고, loopback 주소에만 띄웁니다.</li>"
+    "<li><b>한 번에 하나:</b> 실행 중에 다시 누르면 거부됩니다. 한 실행은 <code>--timeout</code>(기본 300초)을 넘기지 못합니다.</li>"
+    "<li><b>실제 모델 대신 녹화본:</b> <code>--replay DIR</code>을 주면 모든 실행이 녹화본으로 답합니다.</li>"
     "<li><b>블록 카탈로그:</b> 앱 정의에 <code>catalog=standard_blocks()</code>를 넘기면 표준 블록 22종이 함께 보입니다.</li>"
-    "<li><b>터미널로 한 실행만 볼 때:</b> <code>motif-agent trace --audit audit.jsonl --run &lt;RUN_ID&gt;</code>(A8).</li></ul>"
+    "<li><b>실행 없이 공유할 때:</b> <code>motif-agent manifest --app app:agent_app -o manifest.json</code> 뒤에 <code>motif-viewer page -o site --manifest manifest.json</code>로 정적 페이지를 만듭니다. 이 페이지에는 실행 패널이 없습니다.</li></ul>"
     + "<h2>프레임워크 없이 쓰기: motif-viewer</h2>"
-    + "<p><a href=\"https://github.com/motif-agent/motif-viewer\" target=\"_blank\" rel=\"noopener\"><code>motif-viewer</code></a>는 별도 저장소의 패키지(<code>pip install motif-viewer</code>)이고 motif-agent를 설치하면 함께 설치됩니다. 런타임 없이 일반 함수에 표시용 데코레이터만 붙이면 구조 그래프를 봅니다. 정책·슬롯 정보는 없습니다.</p>"
+    + "<p><a href=\"https://github.com/motif-agent/motif-viewer\" target=\"_blank\" rel=\"noopener\"><code>motif-viewer</code></a>는 별도 저장소의 패키지(<code>pip install motif-viewer</code>)이고 motif-agent를 설치하면 함께 설치됩니다. 런타임 없이 일반 함수에 표시용 데코레이터만 붙이면 구조 그래프를 봅니다. 정책·슬롯 정보와 실행 패널은 없습니다.</p>"
     + snippet('from motif.viewer import agent, model, step, tool\n\n\n@tool\ndef search(query: str) -> list[str]: ...\n\n\n@model(name="claude-sonnet")\ndef llm(prompt: str) -> str: ...\n\n\n@step\ndef draft(question: str) -> str:\n    return llm(f"{question} {search(question)}")\n\n\n@agent(description="질문에 답한다")\ndef rag(question: str) -> str:\n    return draft(question)', "python", "my_agent.py")
     + shell("motif-viewer dev my_agent:rag --port 8000")
     + "<p><code>dev</code>는 파일이 바뀔 때마다 매니페스트를 다시 만들고 뷰어가 1초마다 다시 읽습니다.</p>")

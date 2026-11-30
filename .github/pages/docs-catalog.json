@@ -28,7 +28,7 @@
     ["quickstart", "Run the secure Docker Compose demo", "Docker Compose로 보안 구성 실행하기", "guide/generator/quickstart_page.py"],
     ["e2", "Persist effects and audit events in PostgreSQL", "PostgreSQL에 효과와 감사 이벤트 저장하기", "guide/generator/extra_pages.py"],
     ["e3", "Export traces with OpenTelemetry", "OpenTelemetry로 트레이스 내보내기", "guide/generator/extra_pages.py"],
-    ["viewer", "Inspect structure and runs with the viewer", "뷰어로 구조와 실행 살펴보기", "guide/generator/tools_pages.py"],
+    ["viewer", "See the structure and try runs in the viewer", "뷰어로 구조 보고 실행해 보기", "guide/generator/tools_pages.py"],
     ["eval", "Evaluate runs and detect regressions", "실행 평가와 회귀 확인하기", "guide/generator/tools_pages.py"],
     ["ts", "Troubleshoot an execution", "실행 오류 해결하기", "guide/generator/build.py"]
   ]],

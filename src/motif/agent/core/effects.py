@@ -5,7 +5,7 @@ import secrets
 import threading
 import weakref
 from collections import OrderedDict
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import partial
@@ -101,6 +101,27 @@ class EffectJournal(Protocol):
     def history(self, effect_id: str) -> tuple[EffectState, ...]: ...
 
     def unfinished(self) -> tuple[str, ...]: ...
+
+
+@dataclass(frozen=True)
+class JournalWrite:
+    effect_id: str
+    state: EffectState
+    meta: EffectMeta | None = None
+
+    @property
+    def begins(self) -> bool:
+        return self.meta is not None
+
+
+JournalWriteMany = Callable[[Sequence[JournalWrite]], Sequence[Exception | None]]
+
+
+class BatchEffectJournal(EffectJournal, Protocol):
+    @property
+    def max_batch(self) -> int: ...
+
+    def write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]: ...
 
 
 UNFINISHED_STATES = frozenset(
@@ -309,6 +330,14 @@ class ToolOutcomeUnconfirmed(Exception):
         self.state = state
 
 
+def _batch_interface(journal: EffectJournal) -> tuple[JournalWriteMany | None, int]:
+    write_many = getattr(journal, "write_many", None)
+    max_batch = getattr(journal, "max_batch", 1)
+    if not callable(write_many) or type(max_batch) is not int or max_batch < 2:
+        return None, 1
+    return write_many, max_batch
+
+
 Lookup = Callable[[str], Awaitable[LookupResult]]
 TransitionHook = Callable[[str, Route, EffectState], None]
 AsyncTransitionHook = Callable[[str, Route, EffectState], Awaitable[None]]
@@ -331,6 +360,7 @@ class ManagedEffect:
         self._offload: SerialThread | None = (
             serial_thread_for(journal) if getattr(journal, "blocking", False) is True else None
         )
+        self._write_many, self._max_batch = _batch_interface(journal)
 
     @property
     def executor_id(self) -> str:
@@ -348,7 +378,7 @@ class ManagedEffect:
             operation.payload_digest,
             self._recovery.get(operation.route, RecoveryMode.NONE),
         )
-        await self._record(lambda: self._journal.begin(effect_id, meta))
+        await self._record(JournalWrite(effect_id, EffectState.INTENT_RECORDED, meta))
         await self._transitioned(effect_id, EffectState.INTENT_RECORDED, meta.route)
         return await self._authorize_and_dispatch(operation, payload, effect_id)
 
@@ -434,9 +464,9 @@ class ManagedEffect:
             if not resume:
                 await self._append(effect_id, EffectState.ABANDONED, route)
             raise
-        await self._record(lambda: self._journal.append(effect_id, EffectState.AUTHORIZED))
+        await self._record(JournalWrite(effect_id, EffectState.AUTHORIZED))
         await self._transitioned(effect_id, EffectState.AUTHORIZED, route)
-        await self._record(lambda: self._journal.append(effect_id, EffectState.DISPATCHED))
+        await self._record(JournalWrite(effect_id, EffectState.DISPATCHED))
         await self._transitioned(effect_id, EffectState.DISPATCHED, route)
         try:
             pending = await self._kernel.start_awaiting_guards(
@@ -463,7 +493,7 @@ class ManagedEffect:
         return EffectOutcome(effect_id, EffectState.CONFIRMED, result)
 
     async def _append(self, effect_id: str, state: EffectState, route: Route) -> None:
-        await self._journaled(lambda: self._journal.append(effect_id, state))
+        await self._write(JournalWrite(effect_id, state))
         await self._transitioned(effect_id, state, route)
 
     async def _transitioned(self, effect_id: str, state: EffectState, route: Route) -> None:
@@ -497,9 +527,24 @@ class ManagedEffect:
         except WorkAbandoned as error:
             raise JournalUnavailable(f"core/effects.py: journal: {error}") from error
 
-    async def _record(self, write: Callable[[], None]) -> None:
+    def _write_one(self, write: JournalWrite) -> None:
+        if write.meta is not None:
+            self._journal.begin(write.effect_id, write.meta)
+        else:
+            self._journal.append(write.effect_id, write.state)
+
+    async def _write(self, write: JournalWrite) -> None:
+        if self._offload is None or self._write_many is None:
+            await self._journaled(partial(self._write_one, write))
+            return
         try:
-            await self._journaled(write)
+            await self._offload.call_grouped(self._write_many, write, limit=self._max_batch)
+        except WorkAbandoned as error:
+            raise JournalUnavailable(f"core/effects.py: journal: {error}") from error
+
+    async def _record(self, write: JournalWrite) -> None:
+        try:
+            await self._write(write)
         except IllegalTransition:
             raise
         except Exception as error:

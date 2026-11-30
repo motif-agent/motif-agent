@@ -8,6 +8,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Protocol, Self, runtime_checkable
 
+from motif.agent.core import forking
 from motif.agent.core.digest import canonical_json, digest_of_bytes
 from motif.agent.ext.fileio import (
     OWNER_ONLY_MODE,
@@ -115,6 +116,7 @@ class ChainLog:
         self._tail_needs_cleanup = False
         self._recovered_partial_tail = False
         self._closed = False
+        self._owner_pid = os.getpid()
         self._descriptor = self._open_locked()
         try:
             self._pinned = None if self._anchor is None else self._anchor.load()
@@ -125,6 +127,17 @@ class ChainLog:
         except BaseException:
             self._release()
             raise
+        forking.track(self)
+
+    def before_fork(self) -> None:
+        return
+
+    def after_fork_in_parent(self) -> None:
+        return
+
+    def after_fork_in_child(self) -> None:
+        if not self._closed:
+            self._release()
 
     @property
     def path(self) -> Path:
@@ -192,6 +205,14 @@ class ChainLog:
         os.close(self._descriptor)
 
     def _require_open(self) -> None:
+        if os.getpid() != self._owner_pid:
+            raise self._policy.errors.closed(
+                self._message(
+                    f"{self._policy.subject} was opened in process {self._owner_pid} and cannot "
+                    f"be written from forked process {os.getpid()}: the fork shares the file "
+                    "lock and a stale copy of the chain; open it again in this process"
+                )
+            )
         if self._closed:
             raise self._policy.errors.closed(self._message(f"{self._policy.subject} is closed"))
 
@@ -220,13 +241,18 @@ class ChainLog:
             self._recovered_partial_tail = True
             self._tail_needs_cleanup = True
 
+    def _body_fields_of(self, record: Mapping[str, Any]) -> frozenset[str]:
+        return self._policy.body_fields
+
     def _replay_line(self, line_number: int, raw: bytes) -> None:
-        body_fields = self._policy.body_fields
         try:
             record = json.loads(raw.decode("utf-8"))
         except (ValueError, RecursionError):
             raise self._corrupt(line_number, "line is not valid JSON") from None
-        if not isinstance(record, dict) or set(record) - {"auth"} != body_fields | {"hash"}:
+        if not isinstance(record, dict):
+            raise self._corrupt(line_number, "record has unexpected fields")
+        body_fields = self._body_fields_of(record)
+        if set(record) - {"auth"} != body_fields | {"hash"}:
             raise self._corrupt(line_number, "record has unexpected fields")
         body = {name: record[name] for name in body_fields}
         sequence = record["seq"]

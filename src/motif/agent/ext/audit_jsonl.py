@@ -1,5 +1,6 @@
 import json
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,30 +40,43 @@ class JsonlAuditSink:
         return self._path
 
     def append(self, event: AuditEvent) -> None:
-        line = canonical_json(audit_record(event)).encode("utf-8") + LINE_END
-        try:
-            self._append_line(line)
-        except OSError as error:
-            raise AuditUnavailable(f"ext/audit_jsonl.py: append: {self._path}: {error}") from error
+        self._append_durably("append", (_encoded(event),))
 
-    def _append_line(self, line: bytes) -> None:
+    def append_many(self, events: Sequence[AuditEvent]) -> None:
+        lines = tuple(_encoded(event) for event in events)
+        if lines:
+            self._append_durably("append_many", lines)
+
+    def _append_durably(self, action: str, lines: Sequence[bytes]) -> None:
+        try:
+            self._append_lines(action, b"".join(lines))
+        except OSError as error:
+            raise AuditUnavailable(
+                f"ext/audit_jsonl.py: {action}: {self._path}: {error}"
+            ) from error
+
+    def _append_lines(self, action: str, data: bytes) -> None:
         created = not self._path.exists()
         descriptor = os.open(self._path, os.O_RDWR | os.O_CREAT | os.O_APPEND, OWNER_ONLY_MODE)
         try:
             lock_exclusive(descriptor, wait=True)
             exposure = group_or_other_access(descriptor)
             if exposure is not None:
-                raise AuditUnavailable(f"ext/audit_jsonl.py: append: {self._path}: {exposure}")
+                raise AuditUnavailable(f"ext/audit_jsonl.py: {action}: {self._path}: {exposure}")
             if created and self._durable:
                 fsync_directory(self._path.resolve().parent)
             size = os.fstat(descriptor).st_size
             if size and os.pread(descriptor, 1, size - 1) != LINE_END:
-                line = LINE_END + line
-            write_fully(descriptor, line)
+                data = LINE_END + data
+            write_fully(descriptor, data)
             if self._durable:
                 os.fsync(descriptor)
         finally:
             os.close(descriptor)
+
+
+def _encoded(event: AuditEvent) -> bytes:
+    return canonical_json(audit_record(event)).encode("utf-8") + LINE_END
 
 
 def _read_locked(path: Path) -> bytes:

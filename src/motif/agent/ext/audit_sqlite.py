@@ -2,6 +2,7 @@ import json
 import os
 import sqlite3
 import threading
+from collections.abc import Sequence
 from pathlib import Path
 from types import TracebackType
 from typing import Self
@@ -78,6 +79,19 @@ def _open_connection(path: Path) -> sqlite3.Connection:
     return connection
 
 
+def _row_of(event: AuditEvent) -> tuple[object, ...]:
+    record = audit_record(event)
+    return (
+        record["event_id"],
+        record["run_id"],
+        record["event_type"],
+        record["operation_id"],
+        record["parent_operation_id"],
+        record["timestamp"],
+        canonical_json(record),
+    )
+
+
 class SqliteAuditSink:
     def __init__(self, path: str | Path) -> None:
         self._path = Path(path)
@@ -102,16 +116,7 @@ class SqliteAuditSink:
         return self._connection
 
     def append(self, event: AuditEvent) -> None:
-        record = audit_record(event)
-        row = (
-            record["event_id"],
-            record["run_id"],
-            record["event_type"],
-            record["operation_id"],
-            record["parent_operation_id"],
-            record["timestamp"],
-            canonical_json(record),
-        )
+        row = _row_of(event)
         with self._lock:
             connection = self._open("append")
             try:
@@ -120,6 +125,27 @@ class SqliteAuditSink:
                 raise AuditUnavailable(
                     f"ext/audit_sqlite.py: append: {self._path}: "
                     f"event {event.event_id} not recorded: {error}"
+                ) from error
+
+    def append_many(self, events: Sequence[AuditEvent]) -> None:
+        rows = [_row_of(event) for event in events]
+        if not rows:
+            return
+        with self._lock:
+            connection = self._open("append_many")
+            try:
+                connection.execute("BEGIN IMMEDIATE")
+                try:
+                    connection.executemany(INSERT_EVENT, rows)
+                    connection.execute("COMMIT")
+                except BaseException:
+                    if connection.in_transaction:
+                        connection.execute("ROLLBACK")
+                    raise
+            except sqlite3.Error as error:
+                raise AuditUnavailable(
+                    f"ext/audit_sqlite.py: append_many: {self._path}: "
+                    f"none of {len(rows)} events recorded: {error}"
                 ) from error
 
     def events_for_run(self, run_id: str) -> tuple[AuditEvent, ...]:

@@ -2,7 +2,7 @@ import asyncio
 import queue
 import threading
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,6 +11,9 @@ from motif.agent.core import forking
 MODULE = "core/offload.py"
 IDLE_SECONDS = 2.0
 THREAD_NAME = "motif-journal-writer"
+DEFAULT_GROUP_LIMIT = 64
+
+GroupWork = Callable[[Sequence[Any]], Sequence[Any]]
 
 
 class WorkAbandoned(Exception): ...
@@ -18,9 +21,12 @@ class WorkAbandoned(Exception): ...
 
 @dataclass(eq=False)
 class _Call:
-    work: Callable[[], Any]
+    work: Callable[[], Any] | None
     loop: asyncio.AbstractEventLoop
     future: "asyncio.Future[Any]"
+    group: GroupWork | None = None
+    item: Any = None
+    limit: int = 1
 
 
 def _consume_outcome(future: "asyncio.Future[Any]") -> None:
@@ -72,18 +78,35 @@ class SerialThread:
 
     async def call[R](self, work: Callable[[], R]) -> R:
         loop = asyncio.get_running_loop()
-        call = _Call(work, loop, loop.create_future())
+        result: R = await self._submit(_Call(work, loop, loop.create_future()))
+        return result
+
+    async def call_grouped[T, R](
+        self,
+        group: Callable[[Sequence[T]], Sequence[R | BaseException]],
+        item: T,
+        *,
+        limit: int = DEFAULT_GROUP_LIMIT,
+    ) -> R:
+        if limit < 1:
+            raise ValueError(f"{MODULE}: limit: must be at least 1")
+        loop = asyncio.get_running_loop()
+        result: R = await self._submit(
+            _Call(None, loop, loop.create_future(), group=group, item=item, limit=limit)
+        )
+        return result
+
+    async def _submit(self, call: _Call) -> Any:
         call.future.add_done_callback(_consume_outcome)
         with self._lock:
             self._pending.add(call)
             self._queue.put(call)
             self._ensure_thread()
         try:
-            result: R = await asyncio.shield(call.future)
+            return await asyncio.shield(call.future)
         except asyncio.CancelledError:
             await _settled(call.future)
             raise
-        return result
 
     def _ensure_thread(self) -> None:
         if self._thread is not None:
@@ -92,25 +115,74 @@ class SerialThread:
         self._thread.start()
 
     def _run(self) -> None:
+        held: _Call | None = None
         while True:
-            try:
-                call = self._queue.get(timeout=self._idle_seconds)
-            except queue.Empty:
-                with self._lock:
-                    if self._queue.empty():
-                        self._thread = None
-                        return
+            if held is None:
+                try:
+                    call = self._queue.get(timeout=self._idle_seconds)
+                except queue.Empty:
+                    with self._lock:
+                        if self._queue.empty():
+                            self._thread = None
+                            return
+                    continue
+            else:
+                call, held = held, None
+            if call.group is None:
+                with self._quiesce:
+                    self._perform(call)
                 continue
+            batch, held = self._gather(call)
             with self._quiesce:
-                self._perform(call)
+                self._perform_group(batch)
+
+    def _gather(self, first: _Call) -> tuple[list[_Call], _Call | None]:
+        batch = [first]
+        while len(batch) < first.limit:
+            try:
+                following = self._queue.get_nowait()
+            except queue.Empty:
+                break
+            if following.group != first.group:
+                return batch, following
+            batch.append(following)
+        return batch, None
 
     def _perform(self, call: _Call) -> None:
         result: Any = None
         error: BaseException | None = None
         try:
+            if call.work is None:
+                raise RuntimeError(f"{MODULE}: call: no work was given")
             result = call.work()
         except BaseException as failure:
             error = failure
+        self._finish(call, result, error)
+
+    def _perform_group(self, batch: list[_Call]) -> None:
+        group = batch[0].group
+        outcomes: Sequence[Any] = ()
+        error: BaseException | None = None
+        try:
+            if group is None:
+                raise RuntimeError(f"{MODULE}: call_grouped: no group work was given")
+            outcomes = group(tuple(call.item for call in batch))
+            if len(outcomes) != len(batch):
+                raise RuntimeError(
+                    f"{MODULE}: call_grouped: {len(outcomes)} outcomes returned for "
+                    f"{len(batch)} items"
+                )
+        except BaseException as failure:
+            error = failure
+        for position, call in enumerate(batch):
+            if error is not None:
+                self._finish(call, None, error)
+            elif isinstance(outcomes[position], BaseException):
+                self._finish(call, None, outcomes[position])
+            else:
+                self._finish(call, outcomes[position], None)
+
+    def _finish(self, call: _Call, result: Any, error: BaseException | None) -> None:
         with self._lock:
             self._pending.discard(call)
         try:

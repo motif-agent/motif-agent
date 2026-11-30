@@ -58,6 +58,9 @@ from motif.agent.core.release import (
     ReleasePolicy,
 )
 from motif.agent.core.run_identity import (
+    RUN_CAPACITY_EXCEEDED,
+    RUN_ID_ACTIVE,
+    SUSPENDED_CAPACITY_EXCEEDED,
     ExternalRunId,
     OpenRuns,
     RunAdmissionRefused,
@@ -94,8 +97,8 @@ from motif.agent.sdk.development import (
     declared_registry,
     development_adapters,
 )
+from motif.agent.sdk.errors import RunCapacityExceeded, RunIdActive, SdkWarning
 from motif.agent.sdk.errors import SdkError as SdkError
-from motif.agent.sdk.errors import SdkWarning
 from motif.agent.sdk.limits import DEFAULT_CLOSING_SECONDS as DEFAULT_CLOSING_SECONDS
 from motif.agent.sdk.limits import DEFAULT_LIMITS, RuntimeLimits
 from motif.agent.sdk.limits import DEFAULT_MAX_OPEN_RUNS as DEFAULT_MAX_OPEN_RUNS
@@ -123,6 +126,7 @@ from motif.agent.sdk.security import (
     unavailable_release_policy,
 )
 from motif.agent.sdk.security_report import build_security_report
+from motif.agent.sdk.tool_keys import require_tool_keys
 
 LOCAL_ISSUER = "local-authority"
 LOCAL_POLICY_VERSION = "local-policy"
@@ -210,6 +214,13 @@ def _merge_routes(
     if clashing:
         raise SdkError(f"sdk/runtime.py: {name}: {clashing} are also declared by a @register")
     return {**declared, **decorated}
+
+
+_RUN_REFUSALS: dict[str, type[SdkError]] = {
+    RUN_ID_ACTIVE: RunIdActive,
+    RUN_CAPACITY_EXCEEDED: RunCapacityExceeded,
+    SUSPENDED_CAPACITY_EXCEEDED: RunCapacityExceeded,
+}
 
 
 def _registered_routes(
@@ -524,6 +535,8 @@ class Runtime:
             max_outstanding_permits=limits.max_outstanding_permits,
         )
         assembly.bind(kernel)
+        if assembly.journal_in_use and not assembly.volatile_journal:
+            require_tool_keys(registered)
         return cls(
             authority=authority,
             issuer=issuer,
@@ -738,7 +751,8 @@ class Runtime:
                 resumes_suspended=resumes_suspended,
             )
         except RunAdmissionRefused as refused:
-            raise SdkError(f"sdk/runtime.py: run: {refused.reason}: {refused.detail}") from refused
+            refusal = _RUN_REFUSALS.get(refused.reason, SdkError)
+            raise refusal(f"sdk/runtime.py: run: {refused.reason}: {refused.detail}") from refused
         return identity
 
     def _unclaim_run(self, identity: RunIdentity) -> None:

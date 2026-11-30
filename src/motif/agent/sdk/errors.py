@@ -1,4 +1,16 @@
+from motif.agent.core.effects import IllegalTransition
+
+
 class SdkError(Exception): ...
 
 
 class SdkWarning(UserWarning): ...
+
+
+class EffectIdConflict(IllegalTransition, SdkError): ...
+
+
+class RunIdActive(SdkError): ...
+
+
+class RunCapacityExceeded(SdkError): ...

@@ -53,6 +53,9 @@ class SecurityPosture(StrEnum):
 class SecurityConfigurationError(Exception): ...
 
 
+class EffectKeyRequired(SecurityConfigurationError): ...
+
+
 class Protection(StrEnum):
     POLICY_BUNDLE = "policy_bundle"
     RISK_TIERING = "risk_tiering"

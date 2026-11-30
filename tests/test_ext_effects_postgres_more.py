@@ -1,4 +1,8 @@
+import json
 import logging
+import os
+import re
+import socket
 import threading
 import time
 from collections.abc import Iterator
@@ -9,11 +13,13 @@ from typing import Any
 import psycopg
 import pytest
 
+from forking_support import in_forked_child
 from motif.agent.core.effects import (
     EffectMeta,
     EffectState,
     IllegalTransition,
     JournalUnavailable,
+    ManagedEffect,
     RecoveryMode,
 )
 from motif.agent.core.kernel import OperationKind
@@ -87,7 +93,11 @@ class FakeCursor:
             self.rowcount = (
                 result
                 if result is not None
-                else sum(1 for r in db.rows.values() if r.owner == p[1] and r.state in p[2])
+                else sum(
+                    1
+                    for effect_id, r in db.rows.items()
+                    if r.owner == p[1] and r.state in p[2] and effect_id in p[3]
+                )
             )
         elif query.startswith("SELECT state FROM agent_effects"):
             row = db.rows.get(p[0])
@@ -103,11 +113,9 @@ class FakeCursor:
             steps = sorted((s, state) for e, s, state, _ in db.transitions if e == p[0])
             self._rows = [(state,) for _, state in steps]
         elif query.startswith("SELECT effect_id FROM agent_effects"):
-            states, owner, limit = p
+            states, limit = p
             ids = sorted(
-                effect_id
-                for effect_id, r in db.rows.items()
-                if r.state in states and (r.owner == owner or not r.leased)
+                effect_id for effect_id, r in db.rows.items() if r.state in states and not r.leased
             )
             self._rows = [(effect_id,) for effect_id in ids[:limit]]
         else:
@@ -205,6 +213,8 @@ def test_begin_append_and_reads(database: FakeDatabase) -> None:
         assert journal.state_of("missing") is None
         assert journal.meta_of("e1") == META
         assert journal.history("e1") == (S.INTENT_RECORDED, S.AUTHORIZED, S.DISPATCHED)
+        assert journal.unfinished() == ()
+        database.rows["e1"].leased = False
         assert journal.unfinished() == ("e1",)
         journal.append("e1", S.CONFIRMED)
         assert journal.unfinished() == ()
@@ -234,16 +244,23 @@ def test_begin_append_and_reads(database: FakeDatabase) -> None:
     assert database.connections[0].closed is True
 
 
-def test_unfinished_query_passes_states_owner_and_limit(database: FakeDatabase) -> None:
+def test_unfinished_query_passes_states_and_limit_and_ignores_the_owner(
+    database: FakeDatabase,
+) -> None:
     with opened(max_listed=2) as journal:
         for effect_id in ("c", "a", "b"):
             journal.begin(effect_id, META)
+        assert journal.unfinished() == ()
+        for row in database.rows.values():
+            row.leased = False
         assert journal.unfinished() == ("a", "b")
     query, parameters = next(
         (q, p) for q, p in database.queries if q.startswith("SELECT effect_id")
     )
-    assert parameters == (["authorized", "dispatched", "intent_recorded"], "w1", 2)
+    assert parameters == (["authorized", "dispatched", "intent_recorded"], 2)
     assert "LIMIT %s" in query
+    assert "owner_id" not in query
+    assert "lease_until IS NULL OR lease_until <= now()" in query
 
 
 def test_refusals_for_duplicates_missing_and_illegal_transitions(database: FakeDatabase) -> None:
@@ -333,3 +350,113 @@ def test_background_renewal_survives_failures_and_stops_when_idle(
     finally:
         journal.close()
     assert journal.renewing_leases is False
+
+
+FORKING = pytest.mark.filterwarnings("ignore::DeprecationWarning")
+
+
+def test_the_default_owner_id_is_unique_per_journal_and_explicit_ones_are_kept() -> None:
+    first = PostgresEffectJournal("x")
+    second = PostgresEffectJournal("x")
+    pattern = re.escape(f"{socket.gethostname()}:{os.getpid()}:") + "[0-9a-f]{16}"
+    assert re.fullmatch(pattern, first.owner_id)
+    assert re.fullmatch(pattern, second.owner_id)
+    assert first.owner_id != second.owner_id
+    assert PostgresEffectJournal("x", owner_id="replica").owner_id == "replica"
+    assert first.blocking is True
+
+
+def test_recovery_leaves_effects_with_a_live_lease_alone_even_under_the_same_owner_id(
+    database: FakeDatabase,
+) -> None:
+    with opened(owner_id="shared") as running, opened(owner_id="shared") as restarted:
+        running.begin("e1", META)
+        running.append("e1", S.AUTHORIZED)
+        running.append("e1", S.DISPATCHED)
+        recovering: Any = None
+        effects = ManagedEffect(recovering, restarted, {})
+        assert restarted.unfinished() == ()
+        assert effects.recover() == {}
+        running.append("e1", S.CONFIRMED)
+        assert running.state_of("e1") is S.CONFIRMED
+        running.begin("e2", META)
+        database.rows["e2"].leased = False
+        assert effects.recover() == {"e2": S.ABANDONED}
+
+
+async def test_arecover_leaves_effects_with_a_live_lease_alone(database: FakeDatabase) -> None:
+    with opened(owner_id="shared") as running, opened(owner_id="shared") as restarted:
+        running.begin("e1", META)
+        recovering: Any = None
+        effects = ManagedEffect(recovering, restarted, {})
+        assert await effects.arecover() == {}
+        database.rows["e1"].leased = False
+        assert await effects.arecover() == {"e1": S.ABANDONED}
+
+
+def test_renewal_covers_only_the_effects_this_journal_is_working_on(
+    database: FakeDatabase,
+) -> None:
+    with opened(owner_id="shared") as first, opened(owner_id="shared") as second:
+        first.begin("e1", META)
+        second.begin("e2", META)
+        second.begin("e3", META)
+        second.append("e3", S.ABANDONED)
+        assert first.renew_leases() == 1
+        assert second.renew_leases() == 1
+        second.append("e2", S.ABANDONED)
+        assert second.renew_leases() == 0
+    renewals = [p for q, p in database.queries if q.startswith("UPDATE agent_effects SET lease")]
+    assert [p[3] for p in renewals] == [["e1"], ["e2"]]
+
+
+@FORKING
+@pytest.mark.parametrize("explicit", [True, False])
+def test_a_forked_child_drops_the_connection_and_restarts_lease_renewal(
+    database: FakeDatabase, explicit: bool
+) -> None:
+    journal = PostgresEffectJournal(
+        "postgresql://fake", owner_id="replica" if explicit else None, lease_seconds=3600
+    )
+    try:
+        journal.begin("e1", META)
+        assert journal.renewing_leases is True
+        parent_owner = journal.owner_id
+
+        def child() -> str:
+            before = journal.renewing_leases
+            inherited = database.connections[0]
+            dropped = journal._connection is None
+            held = journal.renew_leases()
+            journal.begin("e2", META)
+            report = {
+                "renewing_before": before,
+                "dropped": dropped,
+                "inherited_closed": inherited.closed,
+                "held": held,
+                "connects": len(database.connects),
+                "renewing_after": journal.renewing_leases,
+                "same_owner": journal.owner_id == parent_owner,
+                "recorded_owner": database.rows["e2"].owner == journal.owner_id,
+                "pid_in_owner": f":{os.getpid()}:" in journal.owner_id,
+            }
+            return json.dumps(report)
+
+        assert json.loads(in_forked_child(child)) == {
+            "renewing_before": False,
+            "dropped": True,
+            "inherited_closed": False,
+            "held": 0,
+            "connects": 2,
+            "renewing_after": True,
+            "same_owner": explicit,
+            "recorded_owner": True,
+            "pid_in_owner": not explicit,
+        }
+        assert journal.owner_id == parent_owner
+        assert journal.renewing_leases is True
+        assert journal.renew_leases() == 1
+        assert len(database.connects) == 1
+        assert database.connections[0].closed is False
+    finally:
+        journal.close()

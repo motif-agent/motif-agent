@@ -7,13 +7,15 @@ from pathlib import Path
 from types import TracebackType
 from typing import Self
 
+from motif.agent.core import forking
 from motif.agent.core.audit import AuditEvent, AuditSink, AuditUnavailable
 from motif.agent.ext.audit_jsonl import JsonlAuditSink
 from motif.agent.ext.audit_outbox import LocalAuditLog, OutboxAuditSink
-from motif.agent.ext.audit_sqlite import SqliteAuditSink
+from motif.agent.ext.audit_sqlite import IN_MEMORY_DATABASE, SqliteAuditSink
 
 MODULE = "ext/audit_async.py"
 DEFAULT_MAX_PENDING = 1024
+_INHERITED_STORES: list[SqliteAuditSink] = []
 
 
 @dataclass(eq=False)
@@ -67,6 +69,8 @@ class ThreadedAuditSink:
         self._thread: threading.Thread | None = None
         self._failure: BaseException | None = None
         self._closed = False
+        self._quiesce = forking.Quiesce()
+        forking.track(self)
 
     @property
     def inner(self) -> AuditSink:
@@ -141,14 +145,47 @@ class ThreadedAuditSink:
     def _run(self) -> None:
         try:
             while (write := self._queue.get()) is not None:
-                try:
-                    self._inner.append(write.event)
-                except Exception as error:
-                    self._complete(write, error)
-                else:
-                    self._complete(write, None)
+                with self._quiesce:
+                    self._write(write)
         except BaseException as error:
             self._die(error)
+
+    def _write(self, write: _Write) -> None:
+        try:
+            self._inner.append(write.event)
+        except Exception as error:
+            self._complete(write, error)
+        else:
+            self._complete(write, None)
+
+    def before_fork(self) -> None:
+        self._quiesce.hold_for_fork()
+
+    def after_fork_in_parent(self) -> None:
+        self._quiesce.release_in_parent()
+
+    def after_fork_in_child(self) -> None:
+        orphaned = tuple(self._pending)
+        self._quiesce.renew_in_child()
+        self._lock = threading.Lock()
+        self._queue = queue.SimpleQueue()
+        self._pending = set()
+        self._thread = None
+        for write in orphaned:
+            try:
+                _resolve(
+                    write,
+                    AuditUnavailable(
+                        f"{MODULE}: append: queued before a fork and not written in the "
+                        "child process"
+                    ),
+                )
+            except RuntimeError:
+                continue
+        self._renew_inner_in_child()
+
+    def _renew_inner_in_child(self) -> None:
+        return
 
     def _complete(self, write: _Write, error: BaseException | None) -> None:
         with self._lock:
@@ -249,6 +286,19 @@ class AsyncSqliteAuditSink(ThreadedAuditSink):
 
     def events_for_run(self, run_id: str) -> tuple[AuditEvent, ...]:
         return self._store.events_for_run(run_id)
+
+    def _renew_inner_in_child(self) -> None:
+        inherited = self._store
+        if self._closed or str(inherited.path) == IN_MEMORY_DATABASE:
+            return
+        _INHERITED_STORES.append(inherited)
+        try:
+            store = SqliteAuditSink(inherited.path)
+        except AuditUnavailable as error:
+            self._failure = error
+            return
+        self._store = store
+        self._inner = store
 
 
 class AsyncOutboxAuditSink(ThreadedAuditSink):

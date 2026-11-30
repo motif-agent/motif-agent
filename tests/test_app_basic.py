@@ -368,7 +368,9 @@ def test_development_writes_the_audit_log_to_the_default_path(
     log = tmp_path / ".motif" / "audit.jsonl"
     lines = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
     assert {line["run_id"] for line in lines} == {"logged"}
-    assert f"--audit {Path('.motif/audit.jsonl')} --run logged" in capsys.readouterr().out
+    assert f"--spans {Path('.motif/spans.jsonl')} --run logged" in capsys.readouterr().out
+    assert (tmp_path / ".motif" / "spans.jsonl").is_file()
+    assert app.span_path == Path(".motif/spans.jsonl")
     assert app.audit_path == Path(".motif/audit.jsonl")
 
 

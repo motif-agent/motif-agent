@@ -19,6 +19,7 @@ class AgentApp:
     version: str | None = None
     audit_path: str | Path | None = None
     catalog: Sequence[Callable[..., Any]] = ()
+    span_path: str | Path | None = None
 
 
 def load_app(reference: str) -> AgentApp:

@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from opentelemetry.sdk.trace import ReadableSpan
     from opentelemetry.sdk.trace import TracerProvider as SdkTracerProvider
     from opentelemetry.sdk.trace.export import SpanExportResult
-    from opentelemetry.trace import Span, Tracer, TracerProvider
+    from opentelemetry.trace import Span, SpanContext, Tracer, TracerProvider
 
 INSTRUMENTATION_NAME = "motif-agent"
 INITIAL_SPAN_NAME = "agent.unit"
@@ -52,21 +52,44 @@ SPAN_CONTEXT_IDS = ("trace_id", "span_id")
 
 RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
 RUN_EVENTS = RUN_END_EVENTS | {AuditEventType.RUN_STARTED}
+UNIT_ATTRIBUTE = "unit"
+AGENT_UNIT = "agent"
+DELEGATE_UNIT = "delegate"
+PARENT_RUN_ATTRIBUTE = "parent_run"
+CHILD_RUN_ATTRIBUTE = "child_run"
+MOTIF_PREFIX = "motif."
+MOTIF_UNIT = f"{MOTIF_PREFIX}unit"
+MOTIF_PARENT_RUN = f"{MOTIF_PREFIX}parent_run"
+RELEASE_EVENT_ATTRIBUTES = ("decision", "reason_code", "required_dimensions")
+RUN_SPAN = "agent.run"
+INVOKE_SPAN = "agent.invoke"
+BLOCK_SPAN = "agent.block"
+DELEGATE_SPAN = "agent.delegate"
+OPERATION_SPAN = "agent.operation"
+VERIFICATION_SPAN = "agent.verification"
+BLOCK_SPAN_NAMES = {AGENT_UNIT: INVOKE_SPAN, DELEGATE_UNIT: DELEGATE_SPAN}
+BLOCK_UNITS = {INVOKE_SPAN: AGENT_UNIT, DELEGATE_SPAN: DELEGATE_UNIT, BLOCK_SPAN: "block"}
 START_SPAN_NAMES = {
-    AuditEventType.RUN_STARTED: "agent.run",
-    AuditEventType.BLOCK_STARTED: "agent.block",
-    AuditEventType.OPERATION_AUTHORIZED: "agent.operation",
+    AuditEventType.RUN_STARTED: RUN_SPAN,
+    AuditEventType.BLOCK_STARTED: BLOCK_SPAN,
+    AuditEventType.OPERATION_AUTHORIZED: OPERATION_SPAN,
 }
 END_SPAN_NAMES = {
-    AuditEventType.RUN_COMPLETED: "agent.run",
-    AuditEventType.RUN_FAILED: "agent.run",
-    AuditEventType.BLOCK_COMPLETED: "agent.block",
-    AuditEventType.BLOCK_FAILED: "agent.block",
-    AuditEventType.OPERATION_COMPLETED: "agent.operation",
-    AuditEventType.OPERATION_FAILED: "agent.operation",
-    AuditEventType.OPERATION_DENIED: "agent.operation",
-    AuditEventType.VERIFICATION_COMPLETED: "agent.verification",
+    AuditEventType.RUN_COMPLETED: RUN_SPAN,
+    AuditEventType.RUN_FAILED: RUN_SPAN,
+    AuditEventType.BLOCK_COMPLETED: BLOCK_SPAN,
+    AuditEventType.BLOCK_FAILED: BLOCK_SPAN,
+    AuditEventType.OPERATION_COMPLETED: OPERATION_SPAN,
+    AuditEventType.OPERATION_FAILED: OPERATION_SPAN,
+    AuditEventType.OPERATION_DENIED: OPERATION_SPAN,
+    AuditEventType.VERIFICATION_COMPLETED: VERIFICATION_SPAN,
 }
+SPAN_UNITS = {
+    RUN_SPAN: "run",
+    OPERATION_SPAN: "operation",
+    VERIFICATION_SPAN: "verification",
+}
+OPENED_AT_END = frozenset({AuditEventType.VERIFICATION_COMPLETED, AuditEventType.OPERATION_DENIED})
 FAILED_END_EVENTS = frozenset(
     {
         AuditEventType.RUN_FAILED,
@@ -81,7 +104,7 @@ DECISION_JUDGED_END_EVENTS = frozenset(
 SUCCESSFUL_DECISIONS = frozenset(
     {Verdict.PASS, Verdict.NOT_APPLICABLE, ReleaseDecision.RELEASE, "completed", "approved"}
 )
-SPAN_LABEL_FIELDS = {"agent.block": "node_id"}
+SPAN_LABEL_FIELDS = {BLOCK_SPAN: "node_id", INVOKE_SPAN: "node_id"}
 EVENT_FIELDS = (
     "run_id",
     "operation_id",
@@ -135,9 +158,62 @@ def metric_attributes(event: AuditEvent) -> dict[str, str]:
     return attributes
 
 
+def span_family(event: AuditEvent) -> str | None:
+    family = START_SPAN_NAMES.get(event.event_type) or END_SPAN_NAMES.get(event.event_type)
+    if family == BLOCK_SPAN:
+        return BLOCK_SPAN_NAMES.get(event.attributes.get(UNIT_ATTRIBUTE, ""), BLOCK_SPAN)
+    return family
+
+
 def span_name(family: str, event: AuditEvent) -> str:
-    label = getattr(event, SPAN_LABEL_FIELDS.get(family, "target"))
+    if family == DELEGATE_SPAN:
+        label: str | None = event.attributes.get(DELEGATE_UNIT, event.node_id)
+    else:
+        label = getattr(event, SPAN_LABEL_FIELDS.get(family, "target"))
     return family if label is None else f"{family} {label}"
+
+
+def motif_attributes(event: AuditEvent) -> dict[str, str]:
+    attributes = {f"{MOTIF_PREFIX}run_id": event.run_id}
+    family = span_family(event)
+    if family is not None:
+        attributes[MOTIF_UNIT] = BLOCK_UNITS.get(family) or SPAN_UNITS[family]
+    for name in ("node_id", "agent_id"):
+        value = getattr(event, name)
+        if value is not None:
+            attributes[f"{MOTIF_PREFIX}{name}"] = value
+    parent_run = event.attributes.get(PARENT_RUN_ATTRIBUTE)
+    if event.event_type is AuditEventType.RUN_STARTED and parent_run is not None:
+        attributes[MOTIF_PARENT_RUN] = parent_run
+    if event.event_type is AuditEventType.VERIFICATION_COMPLETED:
+        for name in ("verifier_id", "diagnostic_codes"):
+            if name in event.attributes:
+                attributes[f"{MOTIF_PREFIX}{name}"] = event.attributes[name]
+    if event.event_type in END_SPAN_NAMES:
+        if event.decision is not None:
+            attributes[f"{MOTIF_PREFIX}decision"] = event.decision
+        if event.reason_code is not None:
+            attributes[f"{MOTIF_PREFIX}reason_code"] = event.reason_code
+    return attributes
+
+
+def release_attributes(event: AuditEvent) -> dict[str, str]:
+    attributes = span_attributes(event)
+    values = {
+        "decision": event.decision,
+        "reason_code": event.reason_code,
+        "required_dimensions": event.attributes.get("required_dimensions"),
+    }
+    attributes.update({f"{MOTIF_PREFIX}{k}": v for k, v in values.items() if v is not None})
+    return attributes
+
+
+def error_description(event: AuditEvent) -> str:
+    if event.event_type is AuditEventType.VERIFICATION_COMPLETED:
+        codes = event.attributes.get("diagnostic_codes")
+        if codes:
+            return codes
+    return event.reason_code or event.decision or str(event.event_type)
 
 
 def is_error_outcome(event: AuditEvent) -> bool:
@@ -181,6 +257,7 @@ class OtelBridge:
         self._durations = meter.create_histogram(DURATION_HISTOGRAM, unit="s")
         self._runs: dict[str, dict[str, _OpenSpan]] = {}
         self._ended_runs: OrderedDict[str, None] = OrderedDict()
+        self._delegations: OrderedDict[str, SpanContext] = OrderedDict()
         self._active = _ActiveBridge(self._tracer, capture_bodies)
         self._max_open_runs = max_open_runs
         self._lock = threading.Lock()
@@ -335,21 +412,51 @@ class OtelBridge:
     def _start(self, event: AuditEvent, unit_id: str) -> None:
         parent_id = None if unit_id == event.run_id else event.parent_operation_id
         span = self._open(event.run_id, unit_id, parent_id).span
-        span.update_name(span_name(START_SPAN_NAMES[event.event_type], event))
+        family = span_family(event) or START_SPAN_NAMES[event.event_type]
+        span.update_name(span_name(family, event))
         span.set_attributes(span_attributes(event))
+        span.set_attributes(motif_attributes(event))
+        if event.event_type is AuditEventType.RUN_STARTED:
+            self._link_parent_run(span, event)
+        elif family == DELEGATE_SPAN:
+            self._remember_delegation(span, event)
+
+    def _remember_delegation(self, span: "Span", event: AuditEvent) -> None:
+        child = event.attributes.get(CHILD_RUN_ATTRIBUTE)
+        context = span.get_span_context()
+        if child is None or not context.is_valid:
+            return
+        self._delegations[child] = context
+        while len(self._delegations) > self._max_open_runs * ENDED_RUNS_PER_OPEN_RUN:
+            self._delegations.popitem(last=False)
+
+    def _link_parent_run(self, span: "Span", event: AuditEvent) -> None:
+        parent_run = event.attributes.get(PARENT_RUN_ATTRIBUTE)
+        if parent_run is None:
+            return
+        context = self._delegations.pop(event.run_id, None)
+        if context is None:
+            parent = self._runs.get(parent_run, {}).get(parent_run)
+            context = None if parent is None else parent.span.get_span_context()
+        if context is not None and context.is_valid:
+            span.add_link(context, {MOTIF_PARENT_RUN: parent_run})
 
     def _end(self, event: AuditEvent, unit_id: str) -> float | None:
         from opentelemetry.trace import StatusCode
 
         open_span = self._runs.get(event.run_id, {}).pop(unit_id, None)
+        if open_span is None and event.event_type in OPENED_AT_END:
+            self._open(event.run_id, unit_id, event.parent_operation_id)
+            open_span = self._runs[event.run_id].pop(unit_id)
         if open_span is None:
             return None
         span = open_span.span
-        span.update_name(span_name(END_SPAN_NAMES[event.event_type], event))
+        family = span_family(event) or END_SPAN_NAMES[event.event_type]
+        span.update_name(span_name(family, event))
         span.set_attributes(span_attributes(event))
+        span.set_attributes(motif_attributes(event))
         if is_error_outcome(event):
-            description = event.reason_code or event.decision or str(event.event_type)
-            span.set_status(StatusCode.ERROR, description)
+            span.set_status(StatusCode.ERROR, error_description(event))
         else:
             span.set_status(StatusCode.OK)
         span.end()
@@ -368,8 +475,22 @@ class OtelBridge:
             (spans[unit] for unit in candidates if unit is not None and unit in spans),
             spans.get(event.run_id),
         )
-        if owner is not None:
+        if owner is None:
+            return
+        if event.event_type is not AuditEventType.RELEASE_DECIDED:
             owner.span.add_event(str(event.event_type), span_attributes(event))
+            return
+        recorded = release_attributes(event)
+        owner.span.add_event(str(event.event_type), recorded)
+        summary = {
+            k.replace(MOTIF_PREFIX, f"{MOTIF_PREFIX}release_"): v
+            for k, v in recorded.items()
+            if k.startswith(MOTIF_PREFIX)
+        }
+        owner.span.set_attributes(summary)
+        root = spans.get(event.run_id)
+        if root is not None and root is not owner:
+            root.span.set_attributes(summary)
 
     def _close_unfinished(self, run_id: str, *, including_root: bool = False) -> None:
         from opentelemetry.trace import StatusCode

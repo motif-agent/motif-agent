@@ -94,7 +94,7 @@ def test_the_cli_runs_traces_and_checks_an_app(
     out = capsys.readouterr().out
     assert code == 0
     assert "decision: release" in out
-    assert f"--audit {tmp_path / 'audit.jsonl'} --run cli-run" in out
+    assert f"--spans {tmp_path / 'spans.jsonl'} --run cli-run" in out
     assert main(["trace", "--audit", str(tmp_path / "audit.jsonl"), "--run", "cli-run"]) == 0
     trace = json.loads(capsys.readouterr().out)
     assert trace["run_id"] == "cli-run"

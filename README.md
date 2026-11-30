@@ -39,9 +39,9 @@ and releases only results that pass the checks their policy requires.
 ## Preview
 
 <div align="center">
-<img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/demo.gif" alt="A terminal runs a small support agent twice with motif-agent run: the first answer cites a source and is released, the second has no source and is blocked with the diagnostic sources_missing. motif-agent trace then rebuilds the blocked run from the audit log, and the motif viewer shows both runs laid over the agent's structure." width="100%">
+<img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/demo.gif" alt="A terminal runs a small support agent twice with motif-agent run: the first answer cites a source and is released, the second has no source and is blocked with the diagnostic sources_missing. motif-agent trace then prints the blocked run as a span tree, and the motif viewer draws the agent's structure." width="100%">
 <br>
-<sub>Real output from the <a href="#try-an-agent-from-the-command-line">support agent below</a>. The terminal frames are rendered from captured stdout, the viewer frames are screenshots of <code>motif-viewer page</code>. CLI messages are in English; motif-viewer messages are in Korean.</sub>
+<sub>Real output from the <a href="#try-an-agent-from-the-command-line">support agent below</a>. The terminal frames are rendered from captured stdout, the viewer frames are screenshots of <code>motif-viewer page</code>. CLI messages are in English; motif-viewer messages are in Korean. The recording predates `trace --spans`: its trace and viewer frames show the audit-log trace and the run overlay that the commands below replace.</sub>
 </div>
 
 <br>
@@ -124,7 +124,7 @@ motif agent puts a contract between the agent and the outside world:
 <td valign="top">
 
 **Developer tools**<br>
-<sub>`motif-agent run` tries an agent once in the development posture, `trace` rebuilds a run from the audit log, and `manifest` writes the structure for the motif viewer. `--replay` reruns from recordings.</sub>
+<sub>`motif-agent run` tries an agent once in the development posture, `trace` prints a run's OpenTelemetry span tree, and `manifest` writes the structure for the motif viewer. `--replay` reruns from recordings.</sub>
 
 </td>
 <td valign="top">
@@ -238,6 +238,7 @@ from collections.abc import Sequence
 
 from motif.agent.devtools import AgentApp
 from motif.agent.ext.audit_jsonl import JsonlAuditSink
+from motif.agent.ext.otel import OtelBridge, span_file_provider
 from motif.agent.sdk import (
     Context,
     Diagnostic,
@@ -309,14 +310,21 @@ async def answer_model(content: bytes, operation: Operation) -> bytes:
 
 
 def app() -> AgentApp:
+    bridge = OtelBridge(span_file_provider("spans.jsonl"), capture_bodies=False)
     runtime = Runtime.development(
         adapters={ANSWER_ROUTE: answer_model},
         registered=[search_documents],
         agents=[support_agent],
         verifiers=[sources_cited],
         audit=JsonlAuditSink("audit.jsonl"),
+        observers=[bridge],
     )
-    return AgentApp(runtime=runtime, agents=[support_agent], audit_path="audit.jsonl")
+    return AgentApp(
+        runtime=runtime,
+        agents=[support_agent],
+        audit_path="audit.jsonl",
+        span_path="spans.jsonl",
+    )
 ```
 
 </details>
@@ -332,7 +340,7 @@ decision: release
 reason: ok
 content: {"answer":"Unused items can be refunded within 14 days.","sources":["refund.md#2"]}
 run_id: run-1
-view the run: motif-agent trace --audit audit.jsonl --run run-1
+view the run: motif-agent trace --spans spans.jsonl --run run-1
 ```
 
 ```bash
@@ -344,51 +352,50 @@ decision: block
 reason: failed:answer.sources_cited
 diagnostic: sources_missing
 run_id: run-2
-view the run: motif-agent trace --audit audit.jsonl --run run-2
+view the run: motif-agent trace --spans spans.jsonl --run run-2
 ```
 
-The second question finds no source, the verifier fails, and the gate blocks the answer. The last line suggests the `trace` command for the run. `run` works only when the runtime posture is development.
+The second question finds no source, the verifier fails, and the gate blocks the answer. The last line suggests the `trace --spans` command for the run. `run` works only when the runtime posture is development. The example app writes the audit log for the record and the spans for the trace; the spans come from `OtelBridge` and `span_file_provider`, which need `pip install 'motif-agent[otel-file]'`.
 
-### Rebuild a run from the audit log
+### See a run as an OpenTelemetry span tree
 
 ```bash
-motif-agent trace --audit audit.jsonl --run run-2 --format mermaid
+motif-agent trace --spans spans.jsonl --run run-2 --format tree
 ```
 
 ```text
-flowchart TD
-  run_root["run: run-2<br/>run.started, release.decided:block, run.completed:block"]
-  op0["c46a069d334f4f7aa8ead442c4d03185<br/>support_app.retrieve<br/>block.started, block.completed"]
-  op1["588373dc9c084afcbf8a1661eac421bd<br/>support_app.search_documents<br/>effect.transitioned:intent_recorded, effect.transitioned:authorized, effect.transitioned:dispatched, operation.authorized, effect.transitioned:confirmed, operation.completed"]
-  op2["53280b5798e04171a511ff0efac7cb2c<br/>support_app.draft<br/>block.started, block.completed"]
-  op3["50ebd67f39bc4009a929f98f26b9e41d<br/>support_app.draft<br/>operation.authorized, operation.completed"]
-  op4["f54ae9df4af14c72952bf9c3054fe56d<br/>support_app.support_agent<br/>verification.completed:fail"]
-  run_root --> op0
-  run_root --> op2
-  run_root --> op4
-  op0 --> op1
-  op2 --> op3
-  classDef unknown stroke-dasharray: 4 4
+run run-2 [ERROR block]
+`-- agent.invoke support_app.support_agent [OK]
+      * release.decided: decision=block reason_code=failed:answer.sources_cited required_dimensions=answer.sources_cited
+    |-- agent.block support_app.retrieve [OK]
+    |   `-- agent.operation tool_call:documents.search [OK]
+    |-- agent.block support_app.draft [OK]
+    |   `-- agent.operation model_call:answer-model.complete [OK]
+    `-- agent.verification answer.sources_cited [ERROR sources_missing] verifier_id=sources-cited decision=fail diagnostic_codes=sources_missing
 ```
 
-Operations are grouped by `operation_id` and `parent_operation_id`. Without `--format mermaid` the same tree is printed as JSON.
+The run span is the root. The agent call (`agent.invoke`), its blocks (`agent.block`), their model and tool calls (`agent.operation`) and each verification (`agent.verification`) hang below it by `parent_operation_id`. The release decision is a `release.decided` event on the agent span with `decision`, `reason_code` and `required_dimensions`, and a blocked run ends with status `ERROR`. A delegated run (`agent.delegate`) is shown under its delegate span and is linked to it by a span link and `motif.parent_run`. The status description holds reason codes only, never message text, and the example passes `capture_bodies=False` so no input or output bodies are recorded. `--format mermaid` draws the same tree as a flowchart with failed spans marked, and the default `--format json` prints it as JSON.
 
-### See the structure and the run in the viewer
+The audit log stays the record for compliance. To read it directly, `trace --audit` still rebuilds the operations of a run from it, but it is deprecated and prints `trace --audit is deprecated; record spans and use trace --spans` on stderr.
+
+To send the same spans to a backend instead, pass a `TracerProvider` (for example one with an OTLP exporter) to `OtelBridge`, or `App.development(trace=provider)`.
+
+### See the structure in the viewer
 
 ```bash
 motif-agent manifest --app support_app:app -o manifest.json
-motif-viewer page -o viewer --manifest manifest.json --audit audit.jsonl
+motif-viewer page -o viewer --manifest manifest.json
 ```
 
 ```text
 wrote the manifest to manifest.json
 뷰어를 viewer에 썼습니다.
-열 주소: index.html?manifest=manifest.json&audit=audit.jsonl
+열 주소: index.html?manifest=manifest.json
 로컬 서버: python -m http.server --bind 127.0.0.1 --directory viewer 8000
-브라우저: http://localhost:8000/index.html?manifest=manifest.json&audit=audit.jsonl
+브라우저: http://localhost:8000/index.html?manifest=manifest.json
 ```
 
-The first line confirms the manifest file. `motif-viewer` comes with motif-agent and prints the page address, a local server command and the browser URL. The page draws agents, blocks, tools, verifier slots and the release gate, and colours each node by what the selected run did.
+The first line confirms the manifest file. `motif-viewer` comes with motif-agent and prints the page address, a local server command and the browser URL. The page draws agents, blocks, tools, verifier slots and the release gate. It shows the structure only; to see what a run did, read its span tree with `trace --spans` or open the spans in an OpenTelemetry backend.
 
 ### Unregistered calls are denied
 
@@ -545,7 +552,7 @@ deferred required_dimension_deferred
 | `motif.agent.blocks` | 22 standard blocks, one folder each, with paired verifiers and provider contracts in `repository`. |
 | `motif.agent.bridge` | Seams that put provider SDKs and external processes behind the kernel: HTTP transport, model proxy, Claude Agent SDK tools, request rule sets. |
 | `motif.agent.ext` | Extensions: Ed25519 signing, durable logs and journals, JSONL / SQLite / outbox audit sinks, Postgres effect journal, MCP, LangChain, OpenTelemetry, human review, record and replay, the static analyzer, the OpenAI-compatible provider. |
-| `motif.agent.devtools` | `AgentApp`, the manifest builder, slot compatibility checks, the `trace` reader and the `motif-agent` CLI. It takes no part in enforcement. |
+| `motif.agent.devtools` | `AgentApp`, the manifest builder, slot compatibility checks, the span-tree `trace` reader and the `motif-agent` CLI. It takes no part in enforcement. |
 | `motif.viewer` | Separate package ([motif-viewer](https://github.com/motif-agent/motif-viewer)) that motif-agent depends on: manifest schema, call analysis and the viewer page. Dependencies point one way, `motif.agent` to `motif.viewer`. |
 
 <br>
@@ -650,7 +657,7 @@ Optional features are installed as extras, for example `motif-agent[sql,otel]`. 
 |---|---|---|
 | `asymmetric` | `cryptography` | Ed25519 signing, `motif.agent.ext.asymmetric` |
 | `otel` | `opentelemetry-api` | OpenTelemetry bridge, `motif.agent.ext.otel` |
-| `otel-file` | `opentelemetry-api`, `opentelemetry-sdk` | Span file output, `span_file_provider` |
+| `otel-file` | `opentelemetry-api`, `opentelemetry-sdk` | Span file output, `span_file_provider`, the default `spans.jsonl` of `App.development()` and `motif-agent trace --spans` input |
 | `postgres` | `psycopg[binary]` | Shared effect journal, `motif.agent.ext.effects_postgres` |
 | `mcp` | `mcp`, `jsonschema` | External MCP server tools, `motif.agent.ext.mcp` |
 | `langchain` | `langchain-core` | LangChain extension, `motif.agent.ext.langchain` |
@@ -674,7 +681,8 @@ The packages each extra installs and where they are used are listed in the insta
 
 ```text
 motif-agent manifest --app module:function [-o manifest.json]
-motif-agent trace --audit audit.jsonl --run RUN_ID [--format json|mermaid]
+motif-agent trace --spans spans.jsonl --run RUN_ID [--format json|mermaid|tree]
+motif-agent trace --audit audit.jsonl --run RUN_ID [--format json|mermaid]   # deprecated
 motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR] [--fail-on-block]
 motif-agent check --app module:function [--posture secure|development] [--forbid-development] [--format text|json]
 ```
@@ -685,7 +693,9 @@ motif-agent check --app module:function [--posture secure|development] [--forbid
 - `run --replay DIR` replaces every registered adapter with recordings from a `FileRecordVault` directory. A call with no recording fails instead of reaching a real model or tool.
 - `run --fail-on-block` exits `3` when the emitted decision is not `release`. A report-only release is emitted as `release`, so it exits `0`, and a warning line on stderr names the decision enforcement would have given.
 - `check` loads the app and prints `runtime.security_report()`: the posture, whether it is weakened, and every `DISABLED` or `NOT_DECLARED` protection with its detail (`--format json` prints the same as JSON). `--forbid-development` exits `4` when the posture is development. `--posture secure` exits `4` for a development runtime, listing the protections it lacks, and for a SECURE runtime that is weakened. `--posture development` only prints the report.
-- `trace` groups the audit events of one run by `operation_id`, marks a report-only release as `release.decided:<decision>[unenforced]`, and warns on stderr about unreadable lines.
+- `trace --spans` rebuilds one run's span tree from a JSON Lines file written by `span_file_provider` (run, `agent.invoke`, `agent.block`, `agent.operation`, `agent.verification`, release decisions, `ERROR` status) and warns on stderr about unreadable lines. `--format tree` prints an indented tree, `mermaid` a flowchart and `json` the full records. Give exactly one of `--spans` and `--audit`, otherwise it exits `2`.
+- `trace --audit` groups the audit events of one run by `operation_id` and marks a report-only release as `release.decided:<decision>[unenforced]`. It is deprecated: it prints `trace --audit is deprecated; record spans and use trace --spans` on stderr.
+- `App.development(...)` records spans to `spans.jsonl` beside the audit log by default (`trace=True`; a path, a `TracerProvider` or `None` change that) and `run` then suggests `trace --spans`. Without `opentelemetry-sdk` it prints `pip install 'motif-agent[otel-file]'` once on stderr and goes on without spans. `App.secure(trace=provider)` takes a `TracerProvider` only.
 - The viewer page is built by `motif-viewer page`, from the [motif-viewer](https://github.com/motif-agent/motif-viewer) package.
 
 </details>

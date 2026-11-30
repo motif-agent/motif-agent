@@ -2,7 +2,7 @@ import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from motif.agent.core.audit import AuditSink
 from motif.agent.core.bundle import PolicyHolder
@@ -11,6 +11,9 @@ from motif.agent.core.permission import PrincipalDirectory
 from motif.agent.core.signing import SignatureVerifier, Signer
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.security import SecurityConfigurationError, SecurityPosture
+
+if TYPE_CHECKING:
+    from motif.agent.ext.otel import OtelBridge
 
 MODULE = "app.py"
 PRODUCTION = "production"
@@ -24,6 +27,12 @@ MODES: tuple[str, ...] = ("enforce", "report")
 
 
 class PostureRefused(SecurityConfigurationError): ...
+
+
+@dataclass(frozen=True)
+class TraceSetup:
+    bridge: "OtelBridge | None" = None
+    path: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -65,6 +74,7 @@ class AppSettings:
     require: frozenset[str]
     revisable: frozenset[str]
     summary: bool
+    trace: TraceSetup = field(default_factory=TraceSetup)
 
     @property
     def development(self) -> bool:

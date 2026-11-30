@@ -39,9 +39,9 @@
 ## 미리 보기
 
 <div align="center">
-<img src=".github/assets/demo.gif" alt="터미널에서 motif-agent run으로 작은 고객 지원 에이전트를 두 번 실행합니다. 출처를 인용한 첫 답변은 송출되고, 출처가 없는 두 번째 답변은 진단 sources_missing과 함께 차단됩니다. 이어서 motif-agent trace가 감사 로그에서 차단된 실행을 재구성하고, motif viewer가 두 실행을 에이전트 구조 위에 겹쳐 보여 줍니다." width="100%">
+<img src=".github/assets/demo.gif" alt="터미널에서 motif-agent run으로 작은 고객 지원 에이전트를 두 번 실행합니다. 출처를 인용한 첫 답변은 송출되고, 출처가 없는 두 번째 답변은 진단 sources_missing과 함께 차단됩니다. 이어서 motif-agent trace가 차단된 실행을 span 트리로 출력하고, motif viewer가 에이전트 구조를 그립니다." width="100%">
 <br>
-<sub><a href="#명령줄에서-에이전트-실행해-보기">아래 고객 지원 에이전트</a>를 실제로 실행한 출력입니다. 터미널 화면은 캡처한 표준 출력을 그대로 그린 것이고, 뷰어 화면은 <code>motif-viewer page</code>의 스크린숏입니다.</sub>
+<sub><a href="#명령줄에서-에이전트-실행해-보기">아래 고객 지원 에이전트</a>를 실제로 실행한 출력입니다. 터미널 화면은 캡처한 표준 출력을 그대로 그린 것이고, 뷰어 화면은 <code>motif-viewer page</code>의 스크린숏입니다. 이 녹화는 <code>trace --spans</code> 이전의 것이라 trace와 뷰어 화면은 아래 명령이 대체한 감사 로그 trace와 실행 겹침을 보여 줍니다.</sub>
 </div>
 
 <br>
@@ -124,7 +124,7 @@ motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 <td valign="top">
 
 **개발 도구**<br>
-<sub>`motif-agent run`은 개발 구성에서 에이전트를 한 번 실행하고, `trace`는 감사 로그에서 실행을 재구성하며, `manifest`는 motif viewer용 구조를 씁니다. `--replay`로 녹화본에서 다시 실행합니다.</sub>
+<sub>`motif-agent run`은 개발 구성에서 에이전트를 한 번 실행하고, `trace`는 실행의 OpenTelemetry span 트리를 출력하며, `manifest`는 motif viewer용 구조를 씁니다. `--replay`로 녹화본에서 다시 실행합니다.</sub>
 
 </td>
 <td valign="top">
@@ -238,6 +238,7 @@ from collections.abc import Sequence
 
 from motif.agent.devtools import AgentApp
 from motif.agent.ext.audit_jsonl import JsonlAuditSink
+from motif.agent.ext.otel import OtelBridge, span_file_provider
 from motif.agent.sdk import (
     Context,
     Diagnostic,
@@ -309,14 +310,21 @@ async def answer_model(content: bytes, operation: Operation) -> bytes:
 
 
 def app() -> AgentApp:
+    bridge = OtelBridge(span_file_provider("spans.jsonl"), capture_bodies=False)
     runtime = Runtime.development(
         adapters={ANSWER_ROUTE: answer_model},
         registered=[search_documents],
         agents=[support_agent],
         verifiers=[sources_cited],
         audit=JsonlAuditSink("audit.jsonl"),
+        observers=[bridge],
     )
-    return AgentApp(runtime=runtime, agents=[support_agent], audit_path="audit.jsonl")
+    return AgentApp(
+        runtime=runtime,
+        agents=[support_agent],
+        audit_path="audit.jsonl",
+        span_path="spans.jsonl",
+    )
 ```
 
 </details>
@@ -332,7 +340,7 @@ decision: release
 reason: ok
 content: {"answer":"Unused items can be refunded within 14 days.","sources":["refund.md#2"]}
 run_id: run-1
-view the run: motif-agent trace --audit audit.jsonl --run run-1
+view the run: motif-agent trace --spans spans.jsonl --run run-1
 ```
 
 ```bash
@@ -344,51 +352,50 @@ decision: block
 reason: failed:answer.sources_cited
 diagnostic: sources_missing
 run_id: run-2
-view the run: motif-agent trace --audit audit.jsonl --run run-2
+view the run: motif-agent trace --spans spans.jsonl --run run-2
 ```
 
-두 번째 질문은 출처를 찾지 못해 검증기가 실패하고, 게이트가 답변을 막습니다. 마지막 줄은 그 실행을 볼 `trace` 명령을 알려 줍니다. `run`은 런타임 posture가 개발용일 때만 실행됩니다.
+두 번째 질문은 출처를 찾지 못해 검증기가 실패하고, 게이트가 답변을 막습니다. 마지막 줄은 그 실행을 볼 `trace --spans` 명령을 알려 줍니다. `run`은 런타임 posture가 개발용일 때만 실행됩니다. 예제 앱은 기록용으로 감사 로그를, 추적용으로 span을 씁니다. span은 `OtelBridge`와 `span_file_provider`가 만들며 `pip install 'motif-agent[otel-file]'`이 필요합니다.
 
-### 감사 로그에서 실행 재구성하기
+### 실행을 OpenTelemetry span 트리로 보기
 
 ```bash
-motif-agent trace --audit audit.jsonl --run run-2 --format mermaid
+motif-agent trace --spans spans.jsonl --run run-2 --format tree
 ```
 
 ```text
-flowchart TD
-  run_root["run: run-2<br/>run.started, release.decided:block, run.completed:block"]
-  op0["c46a069d334f4f7aa8ead442c4d03185<br/>support_app.retrieve<br/>block.started, block.completed"]
-  op1["588373dc9c084afcbf8a1661eac421bd<br/>support_app.search_documents<br/>effect.transitioned:intent_recorded, effect.transitioned:authorized, effect.transitioned:dispatched, operation.authorized, effect.transitioned:confirmed, operation.completed"]
-  op2["53280b5798e04171a511ff0efac7cb2c<br/>support_app.draft<br/>block.started, block.completed"]
-  op3["50ebd67f39bc4009a929f98f26b9e41d<br/>support_app.draft<br/>operation.authorized, operation.completed"]
-  op4["f54ae9df4af14c72952bf9c3054fe56d<br/>support_app.support_agent<br/>verification.completed:fail"]
-  run_root --> op0
-  run_root --> op2
-  run_root --> op4
-  op0 --> op1
-  op2 --> op3
-  classDef unknown stroke-dasharray: 4 4
+run run-2 [ERROR block]
+`-- agent.invoke support_app.support_agent [OK]
+      * release.decided: decision=block reason_code=failed:answer.sources_cited required_dimensions=answer.sources_cited
+    |-- agent.block support_app.retrieve [OK]
+    |   `-- agent.operation tool_call:documents.search [OK]
+    |-- agent.block support_app.draft [OK]
+    |   `-- agent.operation model_call:answer-model.complete [OK]
+    `-- agent.verification answer.sources_cited [ERROR sources_missing] verifier_id=sources-cited decision=fail diagnostic_codes=sources_missing
 ```
 
-연산은 `operation_id`와 `parent_operation_id`로 묶입니다. `--format mermaid`를 빼면 같은 트리를 JSON으로 출력합니다.
+run span이 뿌리입니다. 에이전트 호출(`agent.invoke`), 그 블록(`agent.block`), 모델·도구 호출(`agent.operation`), 각 검증(`agent.verification`)이 `parent_operation_id`를 따라 아래에 매달립니다. 송출 결정은 에이전트 span의 `release.decided` 이벤트에 `decision`, `reason_code`, `required_dimensions`로 남고, 차단된 실행은 상태 `ERROR`로 끝납니다. 위임된 실행(`agent.delegate`)은 위임 span 아래에 보이며 span link와 `motif.parent_run`으로 이어집니다. 상태 설명에는 사유 코드만 들어가고 메시지 본문은 넣지 않으며, 예제는 `capture_bodies=False`를 넘기므로 입력·출력 본문을 기록하지 않습니다. `--format mermaid`는 같은 트리를 실패한 span을 표시한 순서도로, 기본값 `--format json`은 JSON으로 출력합니다.
 
-### 뷰어에서 구조와 실행 함께 보기
+감사 로그는 규정 준수용 기록으로 남습니다. 직접 읽으려면 `trace --audit`가 아직 실행의 연산을 재구성하지만 폐기 예정이며, 표준 오류에 `trace --audit is deprecated; record spans and use trace --spans`를 출력합니다.
+
+같은 span을 백엔드로 보내려면 `OtelBridge`에, 또는 `App.development(trace=provider)`에 `TracerProvider`(예: OTLP 내보내기를 붙인 것)를 넘깁니다.
+
+### 뷰어에서 구조 보기
 
 ```bash
 motif-agent manifest --app support_app:app -o manifest.json
-motif-viewer page -o viewer --manifest manifest.json --audit audit.jsonl
+motif-viewer page -o viewer --manifest manifest.json
 ```
 
 ```text
 wrote the manifest to manifest.json
 뷰어를 viewer에 썼습니다.
-열 주소: index.html?manifest=manifest.json&audit=audit.jsonl
+열 주소: index.html?manifest=manifest.json
 로컬 서버: python -m http.server --bind 127.0.0.1 --directory viewer 8000
-브라우저: http://localhost:8000/index.html?manifest=manifest.json&audit=audit.jsonl
+브라우저: http://localhost:8000/index.html?manifest=manifest.json
 ```
 
-`motif-viewer`는 motif-agent와 함께 설치되며 페이지 주소, 로컬 서버 명령, 브라우저 주소를 출력합니다. 페이지는 에이전트, 블록, 도구, 검증기 슬롯, 송출 게이트를 그리고, 고른 실행에서 각 노드가 어떻게 됐는지 색으로 보여 줍니다.
+`motif-viewer`는 motif-agent와 함께 설치되며 페이지 주소, 로컬 서버 명령, 브라우저 주소를 출력합니다. 페이지는 에이전트, 블록, 도구, 검증기 슬롯, 송출 게이트를 그립니다. 구조만 보여 주므로, 실행이 무엇을 했는지는 `trace --spans`로 span 트리를 읽거나 OpenTelemetry 백엔드에서 span을 열어 봅니다.
 
 ### 등록되지 않은 호출은 거부됩니다
 
@@ -545,7 +552,7 @@ deferred required_dimension_deferred
 | `motif.agent.blocks` | 표준 블록 22종. 블록마다 폴더 하나이고, 짝 검증기와 `repository`의 프로바이더 규약을 둡니다. |
 | `motif.agent.bridge` | 공급자 SDK와 외부 프로세스를 커널 뒤에 두는 이음새: HTTP 전송, 모델 프록시, Claude Agent SDK 도구, 요청 규칙 집합. |
 | `motif.agent.ext` | 확장: Ed25519 서명, 영속 로그와 저널, JSONL·SQLite·outbox 감사 저장소, Postgres 효과 저널, MCP, LangChain, OpenTelemetry, 사람 검증, 기록·재생, 정적 분석기, OpenAI 호환 공급자. |
-| `motif.agent.devtools` | `AgentApp`, 매니페스트 생성, 슬롯 호환성 진단, `trace` 읽기, `motif-agent` CLI. 실행 통제에는 관여하지 않습니다. |
+| `motif.agent.devtools` | `AgentApp`, 매니페스트 생성, 슬롯 호환성 진단, span 트리 `trace` 읽기, `motif-agent` CLI. 실행 통제에는 관여하지 않습니다. |
 | `motif.viewer` | motif-agent가 의존하는 별도 패키지([motif-viewer](https://github.com/motif-agent/motif-viewer)): 매니페스트 스키마, 호출 분석, 뷰어 페이지. 의존 방향은 `motif.agent`에서 `motif.viewer` 한쪽뿐입니다. |
 
 <br>
@@ -649,7 +656,7 @@ make quality
 |---|---|---|
 | `asymmetric` | `cryptography` | Ed25519 비대칭 서명 `motif.agent.ext.asymmetric` |
 | `otel` | `opentelemetry-api` | OpenTelemetry 연결 `motif.agent.ext.otel` |
-| `otel-file` | `opentelemetry-api`, `opentelemetry-sdk` | span 파일 저장 `span_file_provider` |
+| `otel-file` | `opentelemetry-api`, `opentelemetry-sdk` | span 파일 저장 `span_file_provider`, `App.development()`의 기본 `spans.jsonl`, `motif-agent trace --spans` 입력 |
 | `postgres` | `psycopg[binary]` | 공유 효과 저널 `motif.agent.ext.effects_postgres` |
 | `mcp` | `mcp`, `jsonschema` | 외부 MCP 서버 도구 `motif.agent.ext.mcp` |
 | `langchain` | `langchain-core` | LangChain 확장 `motif.agent.ext.langchain` |
@@ -673,7 +680,8 @@ extra별로 설치되는 패키지와 쓰는 곳은 [개발자 문서](https://m
 
 ```text
 motif-agent manifest --app module:function [-o manifest.json]
-motif-agent trace --audit audit.jsonl --run RUN_ID [--format json|mermaid]
+motif-agent trace --spans spans.jsonl --run RUN_ID [--format json|mermaid|tree]
+motif-agent trace --audit audit.jsonl --run RUN_ID [--format json|mermaid]   # 폐기 예정
 motif-agent run --app module:function --agent NAME [--input JSON] [--run-id ID] [--replay DIR] [--fail-on-block]
 motif-agent check --app module:function [--posture secure|development] [--forbid-development] [--format text|json]
 ```
@@ -684,7 +692,9 @@ motif-agent check --app module:function [--posture secure|development] [--forbid
 - `run --replay DIR`은 등록된 모든 어댑터를 `FileRecordVault` 디렉터리의 녹화본으로 바꿉니다. 녹화본이 없는 호출은 실제 모델이나 도구로 가지 않고 실패합니다.
 - `run --fail-on-block`은 실제로 내보내진 결정이 `release`가 아니면 `3`으로 끝납니다. 기록 전용 송출은 `release`로 내보내지므로 `0`이고, 강제했다면 나왔을 결정을 표준 오류의 경고 한 줄로 알립니다.
 - `check`는 앱을 불러와 `runtime.security_report()`를 출력합니다. posture, 약화 여부, `DISABLED`나 `NOT_DECLARED`인 보호와 그 detail을 보이며 `--format json`은 같은 내용을 JSON으로 냅니다. `--forbid-development`는 posture가 development면 `4`로 끝납니다. `--posture secure`는 development 런타임이면 부족한 보호 목록과 함께 `4`, 약화된 SECURE 런타임이어도 `4`입니다. `--posture development`는 보고만 합니다.
-- `trace`는 한 실행의 감사 이벤트를 `operation_id`로 묶고, 기록 전용 송출을 `release.decided:<결정>[unenforced]`로 표시하며, 읽지 못한 줄은 표준 오류로 경고합니다.
+- `trace --spans`는 `span_file_provider`가 쓴 JSON Lines 파일에서 한 실행의 span 트리(run, `agent.invoke`, `agent.block`, `agent.operation`, `agent.verification`, 송출 결정, `ERROR` 상태)를 재구성하고, 읽지 못한 줄은 표준 오류로 경고합니다. `--format tree`는 들여쓴 트리, `mermaid`는 순서도, `json`은 전체 기록을 출력합니다. `--spans`와 `--audit` 중 정확히 하나만 주어야 하며, 아니면 `2`로 끝납니다.
+- `trace --audit`는 한 실행의 감사 이벤트를 `operation_id`로 묶고 기록 전용 송출을 `release.decided:<결정>[unenforced]`로 표시합니다. 폐기 예정이며 표준 오류에 `trace --audit is deprecated; record spans and use trace --spans`를 출력합니다.
+- `App.development(...)`는 기본(`trace=True`)으로 감사 로그 옆 `spans.jsonl`에 span을 기록하고(경로, `TracerProvider`, `None`으로 바꿀 수 있음) `run`은 그때 `trace --spans`를 안내합니다. `opentelemetry-sdk`가 없으면 `pip install 'motif-agent[otel-file]'`를 표준 오류에 한 번 안내하고 span 없이 계속합니다. `App.secure(trace=provider)`는 `TracerProvider`만 받습니다.
 - 뷰어 페이지는 [motif-viewer](https://github.com/motif-agent/motif-viewer) 패키지의 `motif-viewer page`로 만듭니다.
 
 </details>

@@ -221,3 +221,24 @@ async def test_malformed_review_evidence_is_undecided(fields: object) -> None:
         Verdict.UNKNOWN,
         ("human_review_malformed",),
     )
+
+
+class CallsAs(NoCalls):
+    def __init__(self, principal: PrincipalContext) -> None:
+        self.principal = principal
+
+
+async def test_an_approval_is_used_only_by_a_run_of_the_same_requester_and_tenant() -> None:
+    harness = Harness()
+    value = {"reply": "thanks"}
+    request_id = harness.approve(value)
+    mallory = PrincipalContext(PrincipalRef("user", "mallory"), REQUESTER, REQUESTER, "tenant-b")
+    stolen = await harness.verifier.verify(
+        CallsAs(mallory), snapshot_of(value), (evidence_for(request_id),)
+    )
+    assert stolen.verdict is Verdict.UNKNOWN
+    assert [d.code for d in stolen.diagnostics] == ["human_review_principal_mismatch"]
+    own = await harness.verifier.verify(
+        CallsAs(PRINCIPAL), snapshot_of(value), (evidence_for(request_id),)
+    )
+    assert own.verdict is Verdict.PASS

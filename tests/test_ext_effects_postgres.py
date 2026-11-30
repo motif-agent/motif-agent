@@ -36,7 +36,7 @@ class FakeCursor:
             state, steps, owner = effects[parameters[0]]
             self._row = (state, steps, owner, True)
         elif query.startswith("UPDATE agent_effects SET state"):
-            effects[parameters[5]] = [parameters[0], parameters[1], parameters[2]]
+            effects[parameters[7]] = [parameters[0], parameters[1], parameters[2]]
         elif query.startswith("UPDATE agent_effects SET lease_until"):
             with self._database.lock:
                 self._database.renewals += 1
@@ -61,6 +61,10 @@ class FakeConnection:
 
     def __init__(self, database: FakeDatabase) -> None:
         self._database = database
+        self.settings: list[str] = []
+
+    def execute(self, query: str) -> None:
+        self.settings.append(query)
 
     def transaction(self) -> "nullcontext[None]":
         return nullcontext()

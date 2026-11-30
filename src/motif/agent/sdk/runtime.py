@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import warnings
 from collections.abc import (
     AsyncIterator,
@@ -21,6 +22,7 @@ from motif.agent.core.digest import Snapshot, canonical_json, snapshot_of
 from motif.agent.core.effects import (
     EffectJournal,
     InMemoryJournal,
+    JournalUnavailable,
     ManagedEffect,
     RecoveryMode,
 )
@@ -64,6 +66,7 @@ from motif.agent.core.release import (
 from motif.agent.core.run_identity import (
     RUN_CAPACITY_EXCEEDED,
     RUN_ID_ACTIVE,
+    RUN_ID_SUSPENDED,
     SUSPENDED_CAPACITY_EXCEEDED,
     ExternalRunId,
     OpenRuns,
@@ -225,6 +228,7 @@ def _merge_routes(
 
 _RUN_REFUSALS: dict[str, type[SdkError]] = {
     RUN_ID_ACTIVE: RunIdActive,
+    RUN_ID_SUSPENDED: RunIdActive,
     RUN_CAPACITY_EXCEEDED: RunCapacityExceeded,
     SUSPENDED_CAPACITY_EXCEEDED: RunCapacityExceeded,
 }
@@ -546,6 +550,9 @@ class Runtime:
             open_runs=open_runs,
             max_evidence_records=limits.max_evidence_records,
         )
+        if config.policy_holder is not None:
+            config.policy_holder.attach(authority)
+            config.policy_holder.attach(issuer)
         labels, label_issuer = _label_services(assembly, declassifiers or {}, open_runs)
         tracker = LabelTracker(open_runs)
         disclosure = _disclosure_rule(destinations, tracker, labels)
@@ -766,14 +773,60 @@ class Runtime:
     ) -> "Context":
         return Context(self, identity or self._issue_identity(external_id), principal)
 
+    def _require_principal(self, principal: PrincipalContext) -> None:
+        if self.posture is SecurityPosture.SECURE and principal == DEFAULT_PRINCIPAL:
+            raise SecurityConfigurationError(
+                "sdk/runtime.py: run: the SECURE posture needs the principal of the caller; "
+                "the default principal would run every caller as one user and tenant. Pass "
+                "principal=PrincipalContext(...) to app.arun, runtime.run, ExecutionRequest or "
+                "OutputGate.check, or principal= to motif.agent.ext.fastapi.install"
+            )
+
+    _closed = False
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    async def aclose(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            await self.audit.aclose()
+        finally:
+            closing = getattr(self._security.journal, "close", None)
+            if callable(closing):
+                await self.effects.read_journal(lambda journal: closing())
+
+    def _require_journal_in_this_process(self) -> None:
+        if not self._security.journal_in_use:
+            return
+        journal = self._security.journal
+        owner = getattr(journal, "owner_pid", None)
+        if isinstance(owner, int) and owner != os.getpid():
+            raise JournalUnavailable(
+                f"sdk/runtime.py: run: the effect journal {type(journal).__name__} was opened "
+                f"in process {owner} and this run is in forked process {os.getpid()}; it "
+                "cannot see effects recorded by other processes. Build the runtime in each "
+                "worker (for example in the FastAPI lifespan) or use PostgresEffectJournal"
+            )
+
     def _claim_run(
         self,
         external_id: str,
         *,
+        principal: PrincipalContext,
         resumes_suspended: bool = False,
         started_at: datetime | None = None,
         delegated: bool = False,
     ) -> RunIdentity:
+        if self._closed:
+            raise SdkError(
+                "sdk/runtime.py: run: the runtime is closed; build a new one to start runs"
+            )
+        self._require_principal(principal)
+        self._require_journal_in_this_process()
         if (
             not delegated
             and isinstance(external_id, str)
@@ -851,17 +904,14 @@ class Runtime:
         attributes: Mapping[str, str] | None = None,
         delegated: bool = False,
     ) -> AsyncIterator["Context"]:
-        try:
-            async with self._claimed_run_scope(
-                external_id, principal, closing_seconds, entry, attributes, delegated
-            ) as context:
-                previous = enter_run(context._lifecycle)
-                try:
-                    yield context
-                finally:
-                    leave_run(context._lifecycle, previous)
-        finally:
-            await self._close_run_resources(external_id)
+        async with self._claimed_run_scope(
+            external_id, principal, closing_seconds, entry, attributes, delegated
+        ) as context:
+            previous = enter_run(context._lifecycle)
+            try:
+                yield context
+            finally:
+                leave_run(context._lifecycle, previous)
 
     @asynccontextmanager
     async def _claimed_run_scope(
@@ -873,7 +923,7 @@ class Runtime:
         attributes: Mapping[str, str] | None = None,
         delegated: bool = False,
     ) -> AsyncIterator["Context"]:
-        identity = self._claim_run(external_id, delegated=delegated)
+        identity = self._claim_run(external_id, principal=principal, delegated=delegated)
         try:
             context = self._context(external_id, principal, identity)
             context._entry = entry
@@ -891,7 +941,10 @@ class Runtime:
             finally:
                 await context._finish(failure, closing_seconds)
         finally:
-            self._unclaim_run(identity)
+            try:
+                await self._close_run_resources(external_id)
+            finally:
+                self._unclaim_run(identity)
 
     def analysis_configuration(self) -> AnalysisSnapshot:
         return AnalysisSnapshot(

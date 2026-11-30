@@ -5,6 +5,7 @@ import logging
 import os
 import threading
 import time
+import weakref
 from collections import OrderedDict
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
@@ -19,7 +20,7 @@ from motif.agent.core.release import ReleaseDecision
 from motif.agent.ext.fileio import (
     OWNER_ONLY_MODE,
     group_or_other_access,
-    lock_exclusive,
+    lock_exclusive_within,
     write_fully,
 )
 from motif.agent.sdk.audit import FailureTally
@@ -36,6 +37,7 @@ INITIAL_SPAN_NAME = "agent.unit"
 EVENTS_COUNTER = "agent.events"
 DURATION_HISTOGRAM = "agent.operation.duration"
 ATTRIBUTE_PREFIX = "agent."
+SPAN_LOCK_SECONDS = 0.25
 EVENT_ATTRIBUTE_PREFIX = "agent.attr."
 UNFINISHED = "unfinished"
 DEFAULT_MAX_OPEN_RUNS = 1024
@@ -128,11 +130,27 @@ EVENT_FIELDS = (
 class _ActiveBridge:
     tracer: "Tracer"
     capture_bodies: bool
+    redact: Callable[[str], str] | None = None
 
 
 _ACTIVE_BRIDGE: ContextVar[_ActiveBridge | None] = ContextVar(
     "agent_otel_active_bridge", default=None
 )
+_LIVE_POLICIES: "weakref.WeakValueDictionary[int, _ActiveBridge]" = weakref.WeakValueDictionary()
+
+
+def _policy_without_context() -> tuple[bool, Callable[[str], str] | None]:
+    policies = list(_LIVE_POLICIES.values())
+    if not policies:
+        return True, None
+    redactors = [policy.redact for policy in policies if policy.redact is not None]
+
+    def redact_all(text: str) -> str:
+        for redactor in redactors:
+            text = redactor(text)
+        return text
+
+    return all(policy.capture_bodies for policy in policies), redact_all if redactors else None
 
 
 class OtelUnavailable(Exception):
@@ -264,7 +282,8 @@ class OtelBridge:
         self._runs: dict[str, dict[str, _OpenSpan]] = {}
         self._ended_runs: OrderedDict[str, None] = OrderedDict()
         self._delegations: OrderedDict[str, SpanContext] = OrderedDict()
-        self._active = _ActiveBridge(self._tracer, capture_bodies)
+        self._active = _ActiveBridge(self._tracer, capture_bodies, redact)
+        _LIVE_POLICIES[id(self._active)] = self._active
         self._max_open_runs = max_open_runs
         self._lock = threading.Lock()
         self._failures = FailureTally(MODULE, __name__)
@@ -543,9 +562,17 @@ def observe[**P, R](
         observed_name = name or function.__name__
         failures = FailureTally(MODULE, __name__)
 
-        def record(span: "Span", key: str, value: Callable[[], object]) -> None:
+        def record(
+            span: "Span",
+            key: str,
+            value: Callable[[], object],
+            bridge_redact: Callable[[str], str] | None,
+        ) -> None:
             try:
-                span.set_attribute(key, _value_text(value(), redact, max_chars))
+                text = _value_text(value(), redact, max_chars)
+                if bridge_redact is not None:
+                    text = _bounded_text(text, bridge_redact, max_chars)
+                span.set_attribute(key, text)
             except Exception as error:
                 failures.record(f"{DECORATOR_SITE}: {observed_name}", key, error)
 
@@ -565,17 +592,20 @@ def observe[**P, R](
                 tracer = active.tracer
             else:
                 tracer = trace.get_tracer(INSTRUMENTATION_NAME)
-            bodies_allowed = active is None or active.capture_bodies
+            if active is None:
+                bodies_allowed, bridge_redact = _policy_without_context()
+            else:
+                bodies_allowed, bridge_redact = active.capture_bodies, active.redact
             with tracer.start_as_current_span(
                 observed_name, record_exception=False, set_status_on_exception=False
             ) as span:
                 span.set_attributes(fixed_attributes)
                 if capture_input and bodies_allowed:
-                    record(span, INPUT_ATTRIBUTE, lambda: arguments(args, kwargs))
+                    record(span, INPUT_ATTRIBUTE, lambda: arguments(args, kwargs), bridge_redact)
 
                 def finish(result: object) -> None:
                     if capture_output and bodies_allowed:
-                        record(span, OUTPUT_ATTRIBUTE, lambda: result)
+                        record(span, OUTPUT_ATTRIBUTE, lambda: result, bridge_redact)
 
                 try:
                     yield finish
@@ -657,7 +687,11 @@ class SpanFileExporter:
     def _append(self, lines: bytes) -> None:
         descriptor = os.open(self._path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, OWNER_ONLY_MODE)
         try:
-            lock_exclusive(descriptor, wait=True)
+            if not lock_exclusive_within(descriptor, SPAN_LOCK_SECONDS):
+                raise BlockingIOError(
+                    f"ext/otel.py: export: {self._path}: another writer held the lock for "
+                    f"{SPAN_LOCK_SECONDS:g}s"
+                )
             exposure = group_or_other_access(descriptor)
             if exposure is not None:
                 raise PermissionError(f"ext/otel.py: export: {self._path}: {exposure}")

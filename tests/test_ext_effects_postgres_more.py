@@ -84,7 +84,7 @@ class FakeCursor:
             row = db.rows.get(p[0])
             self._rows = [] if row is None else [(row.state, row.steps, row.owner, row.leased)]
         elif query.startswith("UPDATE agent_effects SET state"):
-            row = db.rows[p[5]]
+            row = db.rows[p[7]]
             row.state, row.steps, row.owner, row.leased = p[0], p[1], p[2], bool(p[3])
         elif query.startswith("UPDATE agent_effects SET lease_until"):
             result = db.renew_results.pop(0) if db.renew_results else None

@@ -172,3 +172,113 @@ def test_the_tally_merges_sites_and_is_safe_to_read_while_counting() -> None:
     counted = tally.counts()
     counted["observe: A"] = 99
     assert tally.counts("observe") == {"A": 1}
+
+
+class Forwarding:
+    def __init__(self, inner: AsyncKept) -> None:
+        self.inner = inner
+
+    def append(self, event: AuditEvent) -> Any:
+        return self.inner.append(event)
+
+
+@pytest.mark.parametrize("fail_closed", [True, False])
+def test_a_synchronous_append_that_returns_an_awaitable_is_not_counted_as_written(
+    fail_closed: bool,
+) -> None:
+    from motif.agent.sdk.audit import AuditWriteFailed
+
+    inner = AsyncKept()
+    emitter = AuditEmitter(
+        sink=Forwarding(inner), clock=fixed_clock, fail_closed=fail_closed, policy_version="v"
+    )
+    assert emitter.asynchronous is False
+    if fail_closed:
+        with pytest.raises(AuditWriteFailed):
+            emitter.emit(T.RUN_STARTED, "r")
+    else:
+        emitter.emit(T.RUN_STARTED, "r")
+    assert emitter.write_failures == 1
+    assert inner.events == []
+
+
+class RefusesPolicyChanges(Kept):
+    def append(self, event: AuditEvent) -> None:
+        if event.event_type is T.POLICY_CHANGED:
+            raise OSError("disk full")
+        super().append(event)
+
+
+@pytest.mark.parametrize("threaded", [False, True])
+async def test_an_unrecorded_policy_change_stops_the_next_fail_closed_event(
+    threaded: bool,
+) -> None:
+    from motif.agent.ext.audit_async import ThreadedAuditSink
+    from motif.agent.sdk.audit import AuditWriteFailed
+
+    inner = RefusesPolicyChanges()
+    sink: Any = ThreadedAuditSink(inner) if threaded else inner
+    emitter = AuditEmitter(sink=sink, clock=fixed_clock, fail_closed=True, policy_version="v1")
+    try:
+        emitter.set_policy_version("v2")
+        with pytest.raises(AuditWriteFailed, match="policy change"):
+            await emitter.aemit(T.RELEASE_DECIDED, "r", decision="release")
+        assert inner.events == []
+    finally:
+        if threaded:
+            sink.close()
+
+
+def test_policy_changes_are_recorded_from_one_event_loop_after_another() -> None:
+    import asyncio
+    import time
+
+    from motif.agent.core.kernel import Operation, OperationKind
+    from motif.agent.ext.audit_async import ThreadedAuditSink
+    from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL
+
+    class Slow(Kept):
+        def append(self, event: AuditEvent) -> None:
+            time.sleep(0.02)
+            super().append(event)
+
+    inner = Slow()
+    sink = ThreadedAuditSink(inner)
+    emitter = AuditEmitter(sink=sink, clock=fixed_clock, fail_closed=True, policy_version="v0")
+    operation = Operation(OperationKind.TOOL_CALL, DEFAULT_PRINCIPAL, "b", "read", "d", run_id="r")
+
+    async def burst(version: str) -> list[Any]:
+        emitter.set_policy_version(version)
+        guards = (emitter.aauthorization_guard(operation) for _ in range(3))
+        return await asyncio.gather(*guards, return_exceptions=True)
+
+    try:
+        assert asyncio.run(burst("v1")) == [None, None, None]
+        assert asyncio.run(burst("v2")) == [None, None, None]
+    finally:
+        sink.close()
+    changes = [e.policy_version for e in inner.events if e.event_type is T.POLICY_CHANGED]
+    assert changes == ["v1", "v2"]
+
+
+class RefusesEverything(Kept):
+    def append(self, event: AuditEvent) -> None:
+        raise OSError("disk full")
+
+
+def test_a_run_end_that_was_not_recorded_still_reaches_observers_marked_as_such() -> None:
+    from motif.agent.sdk.audit import UNRECORDED_ATTRIBUTE, AuditWriteFailed
+
+    seen = RecordedEvents()
+    emitter = AuditEmitter(
+        sink=RefusesEverything(),
+        clock=fixed_clock,
+        fail_closed=True,
+        policy_version="v",
+        observers=[seen],
+    )
+    for event_type in (T.OPERATION_AUTHORIZED, T.RUN_FAILED):
+        with pytest.raises(AuditWriteFailed):
+            emitter.emit(event_type, "r")
+    assert seen.types() == [T.RUN_FAILED]
+    assert seen.events[0].attributes[UNRECORDED_ATTRIBUTE] == "true"

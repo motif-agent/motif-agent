@@ -176,18 +176,25 @@ class FileEffectJournal(ChainLog):
         return self._max_batch
 
     def begin(self, effect_id: str, meta: EffectMeta) -> None:
-        self._require_open()
-        self._effects.check_begin(effect_id)
-        self._commit_record(_entry_of(JournalWrite(effect_id, EffectState.INTENT_RECORDED, meta)))
-        self._effects.begin(effect_id, meta)
+        with self._mutating:
+            self._require_open()
+            self._effects.check_begin(effect_id)
+            entry = _entry_of(JournalWrite(effect_id, EffectState.INTENT_RECORDED, meta))
+            self._commit_record(entry)
+            self._effects.begin(effect_id, meta)
 
     def append(self, effect_id: str, state: EffectState) -> None:
-        self._require_open()
-        self._effects.check_append(effect_id, state)
-        self._commit_record(_entry_of(JournalWrite(effect_id, state)))
-        self._effects.append(effect_id, state)
+        with self._mutating:
+            self._require_open()
+            self._effects.check_append(effect_id, state)
+            self._commit_record(_entry_of(JournalWrite(effect_id, state)))
+            self._effects.append(effect_id, state)
 
     def write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]:
+        with self._mutating:
+            return self._write_many(writes)
+
+    def _write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]:
         self._require_open()
         outcomes: list[Exception | None] = []
         accepted: list[JournalWrite] = []
@@ -478,9 +485,10 @@ class FileRecordingLedger[E](ChainLog):
         )
 
     def append(self, entry: E) -> None:
-        self._require_open()
-        self._commit_record({"entry": encode_entry(entry)})
-        self._entries.append(entry)
+        with self._mutating:
+            self._require_open()
+            self._commit_record({"entry": encode_entry(entry)})
+            self._entries.append(entry)
 
     def entries(self) -> tuple[E, ...]:
         return tuple(self._entries)

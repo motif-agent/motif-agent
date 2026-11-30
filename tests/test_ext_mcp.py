@@ -74,6 +74,15 @@ async def test_connect_times_out_when_the_session_open_hangs() -> None:
             await connection.__aenter__()
 
 
+async def test_a_caller_cancelled_while_connecting_leaves_no_connection_task() -> None:
+    connection = McpConnection(hanging_open, connect_timeout_seconds=30)
+    with pytest.raises(TimeoutError):
+        async with asyncio.timeout(0.05):
+            await connection.__aenter__()
+    owners = [task for task in asyncio.all_tasks() if "McpConnection._own" in repr(task)]
+    assert owners == []
+
+
 class ErroringSession(CachingSession):
     def __init__(self, error: Exception) -> None:
         super().__init__()

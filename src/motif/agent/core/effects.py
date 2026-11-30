@@ -1,12 +1,15 @@
+import asyncio
 import inspect
 import itertools
+import logging
 import os
 import secrets
 import threading
+import time
 import weakref
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import partial
 from typing import Any, Protocol
@@ -168,6 +171,10 @@ class InMemoryJournal:
         self._meta: dict[str, EffectMeta] = {}
         self._call_ids: dict[str, set[str]] = {}
         self._owner_pid = os.getpid()
+
+    @property
+    def owner_pid(self) -> int:
+        return self._owner_pid
 
     def _require_owner_process(self) -> None:
         if os.getpid() != self._owner_pid:
@@ -343,6 +350,24 @@ TransitionHook = Callable[[str, Route, EffectState], None]
 AsyncTransitionHook = Callable[[str, Route, EffectState], Awaitable[None]]
 
 
+def _dispatch_limit_of(journal: EffectJournal) -> float | None:
+    limit = getattr(journal, "max_dispatch_seconds", None)
+    if limit is None:
+        return None
+    if isinstance(limit, bool) or not isinstance(limit, int | float) or limit <= 0:
+        raise ValueError(
+            "core/effects.py: max_dispatch_seconds: the journal must declare a positive number"
+        )
+    return float(limit)
+
+
+async def _within(pending: Awaitable[bytes], dispatch_by: float | None) -> bytes:
+    if dispatch_by is None:
+        return await pending
+    async with asyncio.timeout(max(0.0, dispatch_by - time.monotonic())):
+        return await pending
+
+
 class ManagedEffect:
     def __init__(
         self,
@@ -361,6 +386,8 @@ class ManagedEffect:
             serial_thread_for(journal) if getattr(journal, "blocking", False) is True else None
         )
         self._write_many, self._max_batch = _batch_interface(journal)
+        self._dispatch_limit = _dispatch_limit_of(journal)
+        self._in_flight: set[str] = set()
 
     @property
     def executor_id(self) -> str:
@@ -381,9 +408,13 @@ class ManagedEffect:
             operation.payload_digest,
             self._recovery.get(operation.route, RecoveryMode.NONE),
         )
-        await self._record(JournalWrite(effect_id, EffectState.INTENT_RECORDED, meta))
-        await self._transitioned(effect_id, EffectState.INTENT_RECORDED, meta.route)
-        return await self._authorize_and_dispatch(operation, payload, effect_id)
+        self._in_flight.add(effect_id)
+        try:
+            await self._record(JournalWrite(effect_id, EffectState.INTENT_RECORDED, meta))
+            await self._transitioned(effect_id, EffectState.INTENT_RECORDED, meta.route)
+            return await self._authorize_and_dispatch(operation, payload, effect_id)
+        finally:
+            self._in_flight.discard(effect_id)
 
     async def retry(
         self, operation: Operation, payload: Snapshot, *, effect_id: str
@@ -401,7 +432,16 @@ class ManagedEffect:
             raise RetryNotSafe(
                 f"core/effects.py: effect: '{effect_id}' retry differs from the intent"
             )
-        return await self._authorize_and_dispatch(operation, payload, effect_id, resume=True)
+        if state is EffectState.UNKNOWN and not await self._dispatch_settled(effect_id):
+            raise RetryNotSafe(
+                f"core/effects.py: effect: '{effect_id}' may still be in flight until its "
+                "dispatch deadline; retry after it"
+            )
+        self._in_flight.add(effect_id)
+        try:
+            return await self._authorize_and_dispatch(operation, payload, effect_id, resume=True)
+        finally:
+            self._in_flight.discard(effect_id)
 
     async def reconcile(self, effect_id: str, lookup: Lookup) -> EffectState:
         state, meta = await self._journaled(lambda: self._read(effect_id))
@@ -412,6 +452,8 @@ class ManagedEffect:
         try:
             found = await lookup(effect_id)
         except Exception:
+            return EffectState.UNKNOWN
+        if found is LookupResult.NOT_APPLIED and not await self._dispatch_settled(effect_id):
             return EffectState.UNKNOWN
         target = {
             LookupResult.APPLIED: EffectState.CONFIRMED,
@@ -430,7 +472,11 @@ class ManagedEffect:
         recovered: dict[str, EffectState] = {}
         hook_failures: list[Exception] = []
         for effect_id in self._journal.unfinished():
+            if effect_id in self._in_flight:
+                continue
             target = self._close_unfinished(effect_id)
+            if target is None:
+                continue
             recovered[effect_id] = target
             try:
                 self._notify(effect_id, target)
@@ -444,7 +490,11 @@ class ManagedEffect:
         recovered: dict[str, EffectState] = {}
         hook_failures: list[Exception] = []
         for effect_id in await self._journaled(self._journal.unfinished):
+            if effect_id in self._in_flight:
+                continue
             target = await self._journaled(partial(self._close_unfinished, effect_id))
+            if target is None:
+                continue
             recovered[effect_id] = target
             try:
                 if self._on_transition is not None:
@@ -460,6 +510,7 @@ class ManagedEffect:
         self, operation: Operation, payload: Snapshot, effect_id: str, *, resume: bool = False
     ) -> EffectOutcome:
         executor = f"{self._executor_id}/{operation.run_id}/{effect_id}"
+        operation = replace(operation, effect_id=effect_id)
         route = operation.route
         try:
             permit = self._kernel.authorize(operation, executor=executor)
@@ -469,31 +520,49 @@ class ManagedEffect:
             raise
         await self._record(JournalWrite(effect_id, EffectState.AUTHORIZED))
         await self._transitioned(effect_id, EffectState.AUTHORIZED, route)
+        dispatch_by = (
+            None if self._dispatch_limit is None else time.monotonic() + self._dispatch_limit
+        )
         await self._record(JournalWrite(effect_id, EffectState.DISPATCHED))
         await self._transitioned(effect_id, EffectState.DISPATCHED, route)
         try:
             pending = await self._kernel.start_awaiting_guards(
-                permit.permit_id, payload, executor=executor
+                permit.permit_id, payload, executor=executor, dispatch_by=dispatch_by
             )
         except MediationDenied:
-            await self._append(effect_id, EffectState.FAILED, route)
-            return EffectOutcome(effect_id, EffectState.FAILED, None)
+            return await self._settle(effect_id, EffectState.FAILED, route)
         except BaseException:
-            await self._append(effect_id, EffectState.UNKNOWN, route)
+            await self._settle(effect_id, EffectState.UNKNOWN, route)
             raise
         try:
-            result = await pending
+            result = await _within(pending, dispatch_by)
         except (DefinitelyNotExecuted, DeniedBeforeDispatch):
-            await self._append(effect_id, EffectState.FAILED, route)
-            return EffectOutcome(effect_id, EffectState.FAILED, None)
+            return await self._settle(effect_id, EffectState.FAILED, route)
         except Exception:
-            await self._append(effect_id, EffectState.UNKNOWN, route)
-            return EffectOutcome(effect_id, EffectState.UNKNOWN, None)
+            return await self._settle(effect_id, EffectState.UNKNOWN, route)
         except BaseException:
-            await self._append(effect_id, EffectState.UNKNOWN, route)
+            await self._settle(effect_id, EffectState.UNKNOWN, route)
             raise
-        await self._append(effect_id, EffectState.CONFIRMED, route)
-        return EffectOutcome(effect_id, EffectState.CONFIRMED, result)
+        return await self._settle(effect_id, EffectState.CONFIRMED, route, result)
+
+    async def _settle(
+        self, effect_id: str, state: EffectState, route: Route, result: bytes | None = None
+    ) -> EffectOutcome:
+        try:
+            await self._write(JournalWrite(effect_id, state))
+        except IllegalTransition:
+            raise
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "core/effects.py: effect: '%s' ended %s after dispatch but the journal did not "
+                "record it; it stays dispatched and is reported as unknown",
+                effect_id,
+                state.value,
+                exc_info=True,
+            )
+            return EffectOutcome(effect_id, EffectState.UNKNOWN, None)
+        await self._transitioned(effect_id, state, route)
+        return EffectOutcome(effect_id, state, result)
 
     async def _append(self, effect_id: str, state: EffectState, route: Route) -> None:
         await self._write(JournalWrite(effect_id, state))
@@ -513,13 +582,26 @@ class ManagedEffect:
         result = self._on_transition(effect_id, route, state)
         return result if inspect.isawaitable(result) else None
 
+    async def _dispatch_settled(self, effect_id: str) -> bool:
+        settled = getattr(self._journal, "dispatch_settled", None)
+        if settled is None:
+            return True
+        return bool(await self._journaled(partial(settled, effect_id)))
+
     def _read(self, effect_id: str) -> tuple[EffectState | None, EffectMeta]:
         return self._journal.state_of(effect_id), self._journal.meta_of(effect_id)
 
-    def _close_unfinished(self, effect_id: str) -> EffectState:
-        dispatched = self._journal.state_of(effect_id) is EffectState.DISPATCHED
-        target = EffectState.UNKNOWN if dispatched else EffectState.ABANDONED
-        self._journal.append(effect_id, target)
+    def _close_unfinished(self, effect_id: str) -> EffectState | None:
+        current = self._journal.state_of(effect_id)
+        if current not in UNFINISHED_STATES:
+            return None
+        target = EffectState.UNKNOWN if current is EffectState.DISPATCHED else EffectState.ABANDONED
+        try:
+            self._journal.append(effect_id, target)
+        except IllegalTransition:
+            if self._journal.state_of(effect_id) in UNFINISHED_STATES:
+                raise
+            return None
         return target
 
     async def _journaled[R](self, work: Callable[[], R]) -> R:
@@ -548,7 +630,7 @@ class ManagedEffect:
     async def _record(self, write: JournalWrite) -> None:
         try:
             await self._write(write)
-        except IllegalTransition:
+        except (IllegalTransition, JournalUnavailable):
             raise
         except Exception as error:
             raise JournalUnavailable(f"core/effects.py: journal: {error}") from error

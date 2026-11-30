@@ -46,7 +46,7 @@ def _free_run_id(ctx: "Context", name: str, state: _Delegations) -> str:
         state.issued += 1
         candidate = f"{ctx.run_id}{DELEGATED_RUN_SEPARATOR}{name}.{state.issued}"
         try:
-            identity = runtime._claim_run(candidate, delegated=True)
+            identity = runtime._claim_run(candidate, principal=ctx.principal, delegated=True)
         except RunCapacityExceeded:
             raise
         except SdkError:
@@ -101,7 +101,13 @@ async def delegate_run(
                 delegated=True,
             ) as child:
                 _state_of(child).depth = state.depth + 1
-                result = await agent(child, *args, **kwargs)
+                child._call_scopes = ctx._call_scopes
+                tracker = ctx._runtime.tracker
+                tracker.observe(child._run_id, tracker.current(ctx._run_id))
+                try:
+                    result = await agent(child, *args, **kwargs)
+                finally:
+                    tracker.observe(ctx._run_id, tracker.current(child._run_id))
     except BaseException as error:
         await _audit_unit(
             scoped, AuditEventType.BLOCK_FAILED, unit, attributes, failure_reason(error)

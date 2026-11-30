@@ -173,6 +173,9 @@ def delegation_violation(
     return None
 
 
+REPLAY_KEY_SEPARATOR = ":"
+
+
 class DelegationProofVerifier:
     def __init__(
         self,
@@ -181,6 +184,12 @@ class DelegationProofVerifier:
         roots: Iterable[PrincipalRef] | None = None,
         replay_guard: ReplayGuard | None = None,
     ) -> None:
+        ambiguous = sorted(issuer for issuer in issuers if REPLAY_KEY_SEPARATOR in issuer)
+        if ambiguous:
+            raise ValueError(
+                f"core/principal.py: issuers: {ambiguous} contain '{REPLAY_KEY_SEPARATOR}', "
+                "which separates the issuer from the nonce in replay keys; rename them"
+            )
         self._issuers = dict(issuers)
         self._clock = clock
         self._roots = None if roots is None else frozenset(roots)
@@ -248,7 +257,7 @@ class DelegationProofVerifier:
         if self._replay_guard is None:
             return None
         for proof in proofs:
-            key = f"{proof.issuer_id}:{proof.nonce}"
+            key = f"{proof.issuer_id}{REPLAY_KEY_SEPARATOR}{proof.nonce}"
             refusal = self._replay_guard.admit(key, run_id, proof.expires_at)
             if refusal is AdmitRefusal.CAPACITY:
                 return "delegation_replay_capacity_exceeded"

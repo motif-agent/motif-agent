@@ -423,3 +423,75 @@ def test_missing_opentelemetry_raises_unavailable(monkeypatch: pytest.MonkeyPatc
         otel.observe()
     with pytest.raises(OtelUnavailable, match=r"opentelemetry-sdk: .*motif-agent\[otel-file\]"):
         span_file_provider("x")
+
+
+def test_a_held_span_file_lock_fails_the_export_instead_of_waiting(tmp_path: Path) -> None:
+    import fcntl
+    import os
+    import time
+
+    exporter_provider = TracerProvider()
+    memory = InMemorySpanExporter()
+    exporter_provider.add_span_processor(SimpleSpanProcessor(memory))
+    with exporter_provider.get_tracer("t").start_as_current_span("s"):
+        pass
+    path = tmp_path / "spans.jsonl"
+    holder = os.open(path, os.O_WRONLY | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(holder, fcntl.LOCK_EX)
+        started = time.monotonic()
+        result = SpanFileExporter(path).export(memory.get_finished_spans())
+        waited = time.monotonic() - started
+    finally:
+        os.close(holder)
+    assert result is SpanExportResult.FAILURE
+    assert waited < otel.SPAN_LOCK_SECONDS + 1
+    assert SpanFileExporter(path).export(memory.get_finished_spans()) is SpanExportResult.SUCCESS
+
+
+def test_observe_applies_the_redaction_of_the_active_bridge() -> None:
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    bridge = OtelBridge(provider, redact=lambda text: text.replace("sk-SECRET", "[REDACTED]"))
+
+    @otel.observe()
+    def build_prompt(api_key: str) -> str:
+        return f"key={api_key}"
+
+    bridge.link("run-1", "op-1", None)
+    with bridge.activate("run-1", "op-1"):
+        build_prompt("sk-SECRET")
+    observed = [span for span in exporter.get_finished_spans() if span.name == "build_prompt"]
+    attributes = dict(observed[0].attributes or {})
+    assert "sk-SECRET" not in json.dumps(attributes)
+    assert "[REDACTED]" in str(attributes["input.value"])
+
+
+def test_observe_outside_the_bridge_context_follows_the_strictest_live_bridge() -> None:
+    import gc
+    from concurrent.futures import ThreadPoolExecutor
+
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+
+    @otel.observe(tracer_provider=provider)
+    def build_prompt(api_key: str) -> str:
+        return f"key={api_key}"
+
+    def captured() -> Any:
+        exporter.clear()
+        with ThreadPoolExecutor(1) as pool:
+            pool.submit(build_prompt, "sk-SECRET").result()
+        return dict(exporter.get_finished_spans()[0].attributes or {}).get(INPUT_ATTRIBUTE)
+
+    gc.collect()
+    assert "sk-SECRET" in str(captured())
+    quiet = OtelBridge(provider, capture_bodies=False)
+    assert captured() is None
+    del quiet
+    gc.collect()
+    redacting = OtelBridge(provider, redact=lambda text: text.replace("sk-SECRET", "[R]"))
+    assert "[R]" in str(captured())
+    del redacting

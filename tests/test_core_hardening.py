@@ -277,3 +277,18 @@ def test_a_receipt_with_no_evidence_record_is_not_valid_when_evidence_is_checked
 def test_an_unserialisable_receipt_is_forged_rather_than_a_crash() -> None:
     receipt = replace(signed_receipt(), verifier_id="\ud800")
     assert authority().state_of(receipt) is ReceiptState.FORGED
+
+
+def test_delegation_issuers_cannot_contain_the_replay_key_separator() -> None:
+    from datetime import UTC, datetime
+
+    from motif.agent.core.principal import DelegationProofVerifier
+    from motif.agent.core.signing import HmacVerifier
+
+    def clock() -> datetime:
+        return datetime(2026, 1, 1, tzinfo=UTC)
+
+    verifier = HmacVerifier(b"k" * 32)
+    with pytest.raises(ValueError, match="contain ':'"):
+        DelegationProofVerifier({"org:team": verifier}, clock)
+    DelegationProofVerifier({"org-team": verifier}, clock)

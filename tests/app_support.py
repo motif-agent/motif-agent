@@ -10,14 +10,14 @@ from motif.agent.core.bundle import PolicyBundle, PolicyHolder, RiskTier
 from motif.agent.core.permission import StaticDirectory
 from motif.agent.core.permission_value import Permission
 from motif.agent.core.policy import PolicyLayer
-from motif.agent.core.principal import PrincipalRef
+from motif.agent.core.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.signing import HmacVerifier
 from motif.agent.ext.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
 from motif.agent.ext.authoring import seal
 from motif.agent.ext.persistence import FileEffectJournal
 from motif.agent.sdk import MODEL_ACTION, SecurityConfig
 from motif.agent.sdk.authoring import HmacSigner
-from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL, wall_clock
+from motif.agent.sdk.runtime import wall_clock
 
 BUNDLE_KEY = b"b" * 32
 JOURNALS = itertools.count()
@@ -66,9 +66,17 @@ def policy_holder(required: frozenset[str]) -> PolicyHolder:
     return holder
 
 
+TEST_PRINCIPAL = PrincipalContext(
+    requester=PrincipalRef("user", "test-user"),
+    actor=PrincipalRef("agent", "test-agent"),
+    service=PrincipalRef("service", "test-service"),
+    tenant_id="test-tenant",
+)
+
+
 def open_directory(*permissions: Permission) -> StaticDirectory:
     held = frozenset(permissions)
-    principal = DEFAULT_PRINCIPAL
+    principal = TEST_PRINCIPAL
     refs: list[PrincipalRef] = [principal.requester, principal.actor, principal.service]
     return StaticDirectory({ref: held for ref in refs})
 

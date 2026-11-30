@@ -8,7 +8,7 @@ from domain_blocks import keyword_search
 from motif.agent.blocks.answer import AnswerInvalid
 from motif.agent.blocks.generate import CitationVerifier, GroundingVerifier
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.blocks.repository.search import Document
+from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.recipes.grounded_rag import answer_from_documents, answer_from_sources
 from motif.agent.recipes.hybrid_search import SourceFailure, hybrid_search
 from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult, Runtime, agent
@@ -191,3 +191,24 @@ async def test_empty_documents_abstain_and_an_abstention_fails_the_citation_chec
         result = await ask(ctx)
     assert result.decision is ReleaseDecision.BLOCK
     assert [d.code for d in result.diagnostics] == ["claims_missing"]
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [({"budget": 0}, "budget: must be a positive integer"), ({"attempts": 0}, "attempts")],
+)
+async def test_bad_arguments_are_refused_before_any_source_is_searched(
+    options: dict[str, Any], message: str
+) -> None:
+    searched: list[str] = []
+
+    async def search(request: Any) -> list[Document]:
+        searched.append(request.query)
+        return list(FAQ)
+
+    index = SearchProvider("index", search)
+    writer = quoting_model()
+    async with running(index, writer) as ctx:
+        with pytest.raises(ValueError, match=message):
+            await answer_from_sources(ctx, "refund?", [index], model=writer, **options)
+    assert searched == []

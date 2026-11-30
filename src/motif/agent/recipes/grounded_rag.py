@@ -5,7 +5,8 @@ from typing import Any
 from motif.agent.blocks.answer import Answer, answer
 from motif.agent.blocks.answer.block import DEFAULT_PROMPT
 from motif.agent.blocks.pack_context import Dropped, Measure, pack_context
-from motif.agent.blocks.repository.model import ModelProvider
+from motif.agent.blocks.pack_context.block import require_consistent_arguments as require_packable
+from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.rerank import RerankProvider
 from motif.agent.blocks.values import json_value
@@ -94,6 +95,8 @@ async def answer_from_sources(
     timeout: float | None = None,
     require_all: bool = False,
 ) -> GroundedAnswer:
+    require_packable((), budget, 0, None)
+    require_attempts(attempts, "recipes/grounded_rag.py")
     found = await hybrid_search(
         ctx,
         question,

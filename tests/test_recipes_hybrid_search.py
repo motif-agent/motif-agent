@@ -8,13 +8,16 @@ from block_fakes import EventLog, running, scripted
 from domain_blocks import keyword_search
 from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
 from motif.agent.blocks.rerank import RerankProvider, RerankRequest
+from motif.agent.core.audit import AuditUnavailable
 from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.labels import LabelError
 from motif.agent.recipes.hybrid_search import (
     SearchFailed,
     SearchResults,
     SourceFailure,
     hybrid_search,
 )
+from motif.agent.sdk import RunNotActive, SdkError, SecurityConfigurationError
 from recipe_fakes import FAQ, failing_source, fixed_source, slow_source
 
 REFUND, SHIPPING, EXCHANGE = FAQ
@@ -163,3 +166,35 @@ async def test_inconsistent_arguments_are_refused_before_any_search(
     async with running(index) as ctx:
         with pytest.raises(ValueError, match=message):
             await hybrid_search(ctx, query, sources, **options)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        LabelError("flow"),
+        AuditUnavailable("down"),
+        RunNotActive("closed"),
+        SecurityConfigurationError("x"),
+        SdkError("runtime"),
+    ],
+)
+async def test_runtime_and_policy_errors_are_raised_not_counted_as_a_failed_source(
+    error: Exception,
+) -> None:
+    index = keyword_search("index", FAQ)
+    bad = failing_source("bad", error)
+    async with running(index, bad) as ctx:
+        with pytest.raises(type(error)):
+            await hybrid_search(ctx, "refunded", [bad, index])
+
+
+async def test_a_malformed_provider_response_is_a_failed_source() -> None:
+    index = keyword_search("index", FAQ)
+
+    async def malformed(request: SearchRequest) -> Mapping[str, Any]:
+        return {"documents": "not a list"}
+
+    bad = SearchProvider("bad", malformed)
+    async with running(index, bad) as ctx:
+        found = await hybrid_search(ctx, "refunded", [bad, index])
+    assert found.failures == (SourceFailure("bad", "SearchResponseInvalid"),)

@@ -157,6 +157,7 @@ async def noop(ctx: Context, text: str) -> str:
         ({"readers": {"email": noop}}, "readers: name a slot that is not one of the fields"),
         ({"readers": {"name": "upper"}}, "readers: every reader must be an async function"),
         ({"fields": ["name"], "required": []}, "model: give a model, or patterns"),
+        ({"limit": 0}, "limit: must be at least 1"),
     ],
 )
 async def test_inconsistent_arguments_are_refused_before_any_work(

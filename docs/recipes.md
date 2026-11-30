@@ -449,9 +449,9 @@ work against the same fake providers (5 ms latency, 400 RAG runs at concurrency 
 | model / search calls per run | 1 / 2 | 1 / 2 | 10 / 0 | 10 / 0 |
 | audit events per run | 22 | 28 | 48 | 50 |
 
-Latency and throughput were the same within noise for Grounded RAG; the extraction recipe was
-about 10 to 20 percent slower at concurrency 32 because it releases more provenance per value
-(`field`, `found_by`, `confidence`). A recipe adds no model call, no second verification and no
+At concurrency 32 the Grounded RAG recipe was about 5 to 10 percent slower in p50 latency and
+throughput, the cost of its three nested spans. The extraction recipe was about 15 to 20 percent
+slower because it releases more provenance per value (`field`, `found_by`, `confidence`). A recipe adds no model call, no second verification and no
 execution layer; each recipe function adds two audit events for its own span, so
 Grounded RAG, which nests `hybrid_search` and `answer_from_documents`, adds six. These numbers come from fake providers
 and say nothing about answer quality, which needs a real model to evaluate.

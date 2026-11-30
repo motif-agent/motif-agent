@@ -44,7 +44,10 @@ def require_consistent_arguments(
     required: Sequence[Slot],
     model: ModelProvider | None,
     readers: Mapping[str, Reader],
+    limit: int,
 ) -> None:
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+        raise ValueError(f"{MODULE}: limit: must be at least 1")
     names = {field.name for field in fields}
     if not names or len(names) != len(fields):
         raise ValueError(f"{MODULE}: fields: give at least one field and unique names")
@@ -88,7 +91,7 @@ async def fill_slots(
 ) -> SlotTurn:
     types = types_of(fields)
     readers = readers or {}
-    require_consistent_arguments(types, required, model, readers)
+    require_consistent_arguments(types, required, model, readers, limit)
     found = await extract(ctx, message, types, model=model, attempts=attempts)
     updates: dict[str, Any] = {}
     unresolved: dict[str, UnresolvedReason] = {}

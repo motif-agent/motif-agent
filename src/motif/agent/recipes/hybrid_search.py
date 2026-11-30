@@ -6,18 +6,45 @@ from typing import Any
 
 from motif.agent.blocks.merge_ranked import merge_ranked
 from motif.agent.blocks.repository.model import ModelProvider
+from motif.agent.blocks.repository.provider import ResponseInvalid
 from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.rerank import RerankProvider, rerank
 from motif.agent.blocks.rerank.service import MAX_DOCUMENTS
 from motif.agent.blocks.retrieve import retrieve
+from motif.agent.core.audit import AuditRecordInvalid, AuditUnavailable
+from motif.agent.core.authorization import ApprovalError, ApprovalStateInvalid
+from motif.agent.core.bundle import PolicyStateInvalid
+from motif.agent.core.digest import UnverifiableValue
 from motif.agent.core.kernel import MediationDenied
-from motif.agent.sdk import AuditWriteFailed, Context, SdkError, block
+from motif.agent.core.labels import LabelError
+from motif.agent.core.principal import DelegationError
+from motif.agent.core.run_identity import RunAdmissionRefused, RunNotOpen
+from motif.agent.sdk import Context, SdkError, SecurityConfigurationError, block
 
 __all__ = ["SearchFailed", "SearchResults", "SourceFailure", "hybrid_search"]
 
 MODULE = "recipes/hybrid_search.py"
 CANDIDATES_PER_RESULT = 4
-NEVER_TOLERATED: tuple[type[BaseException], ...] = (MediationDenied, AuditWriteFailed)
+RUNTIME_FAILURES: tuple[type[BaseException], ...] = (
+    MediationDenied,
+    AuditUnavailable,
+    AuditRecordInvalid,
+    LabelError,
+    DelegationError,
+    ApprovalError,
+    ApprovalStateInvalid,
+    PolicyStateInvalid,
+    SecurityConfigurationError,
+    RunNotOpen,
+    RunAdmissionRefused,
+    UnverifiableValue,
+)
+
+
+def is_source_failure(error: Exception) -> bool:
+    if isinstance(error, RUNTIME_FAILURES):
+        return False
+    return not isinstance(error, SdkError) or isinstance(error, ResponseInvalid)
 
 
 @dataclass(frozen=True)
@@ -74,10 +101,8 @@ async def tolerated[T](
         async with asyncio.timeout(timeout):
             result: T = await call
             return result
-    except NEVER_TOLERATED:
-        raise
     except Exception as error:
-        if require_all:
+        if require_all or not is_source_failure(error):
             raise
         return SourceFailure(name, type(error).__name__)
 

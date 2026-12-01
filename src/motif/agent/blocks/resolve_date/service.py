@@ -5,13 +5,14 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Literal
 
+from motif.agent.blocks.common import BlockInvalid
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
     object_schema,
     read_within_attempts,
 )
-from motif.agent.sdk import Context, SdkError
+from motif.agent.sdk import Context
 
 DecidedBy = Literal["rules", "model"]
 DATE_FIELD = "date"
@@ -80,7 +81,7 @@ RELATIVE_MENTION = re.compile(
 )
 
 
-class DateInvalid(SdkError): ...
+class DateInvalid(BlockInvalid): ...
 
 
 @dataclass(frozen=True)

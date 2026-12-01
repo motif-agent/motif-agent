@@ -3,7 +3,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from motif.agent.blocks.common import comparable
+from motif.agent.blocks.common import BlockInvalid, comparable
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
@@ -11,7 +11,7 @@ from motif.agent.blocks.repository.model import (
     read_within_attempts,
     unit_confidence,
 )
-from motif.agent.sdk import Context, SdkError
+from motif.agent.sdk import Context
 
 FoundBy = Literal["patterns", "model"]
 Patterns = Mapping[str, Sequence[str]]
@@ -22,7 +22,7 @@ EXTRACT_PROMPT = (
 )
 
 
-class ExtractionInvalid(SdkError): ...
+class ExtractionInvalid(BlockInvalid): ...
 
 
 @dataclass(frozen=True)

@@ -54,6 +54,21 @@ def user_content(request: ModelRequestLike) -> str:
     return json.dumps(body, ensure_ascii=False, sort_keys=True)
 
 
+def schema_instruction(instruction: str, schema: Mapping[str, Any] | None) -> str:
+    """The system instruction, plus the JSON Schema the reply must match when one is given.
+
+    Blocks such as ``extract``, ``classify`` and ``text_to_sql`` read named fields from the
+    reply; without the schema a real model cannot know which fields to return.
+    """
+    if schema is None:
+        return instruction
+    rendered = json.dumps(dict(schema), ensure_ascii=False, sort_keys=True)
+    rule = (
+        f"Reply with one JSON object and nothing else. It must match this JSON Schema: {rendered}"
+    )
+    return f"{instruction}\n\n{rule}" if instruction else rule
+
+
 def reply_object(text: str) -> dict[str, Any]:
     stripped = text.strip()
     if stripped.startswith("```") and stripped.endswith("```"):

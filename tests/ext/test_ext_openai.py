@@ -37,3 +37,46 @@ async def test_a_refusal_is_still_raised() -> None:
     response = SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=None)
     with pytest.raises(ModelRefused):
         await openai_completion(client_replying(response), "m")(Request())
+
+
+class SchemaRequest:
+    instruction = "Extract the fields."
+    input: Any = "Policy P-1, premium 12.50"
+    parameters: dict[str, Any] = {}
+    response_schema: dict[str, Any] = {
+        "type": "object",
+        "properties": {"premium": {"type": "string"}},
+        "required": ["premium"],
+    }
+
+
+async def test_a_response_schema_reaches_the_model_as_instruction_and_response_format() -> None:
+    sent: list[dict[str, Any]] = []
+    message = SimpleNamespace(content='{"premium": "12.50"}')
+    response = SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=None)
+
+    async def create(**kwargs: Any) -> Any:
+        sent.append(kwargs)
+        return response
+
+    client: Any = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    assert await openai_completion(client, "m")(SchemaRequest()) == {"premium": "12.50"}
+    system = sent[0]["messages"][0]
+    assert system["role"] == "system" and '"premium"' in system["content"]
+    assert system["content"].startswith("Extract the fields.")
+    assert sent[0]["response_format"]["json_schema"]["schema"] == SchemaRequest.response_schema
+
+
+async def test_a_caller_chosen_response_format_is_kept() -> None:
+    sent: list[dict[str, Any]] = []
+    message = SimpleNamespace(content='{"premium": "1"}')
+    response = SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=None)
+
+    async def create(**kwargs: Any) -> Any:
+        sent.append(kwargs)
+        return response
+
+    client: Any = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    chosen = {"type": "json_object"}
+    await openai_completion(client, "m", options={"response_format": chosen})(SchemaRequest())
+    assert sent[0]["response_format"] == chosen

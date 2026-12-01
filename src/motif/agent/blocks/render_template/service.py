@@ -1,10 +1,10 @@
 from collections.abc import Mapping
 from string import Template
 
-from motif.agent.sdk import SdkError
+from motif.agent.blocks.common import BlockInvalid
 
 
-class TemplateInvalid(SdkError): ...
+class TemplateInvalid(BlockInvalid): ...
 
 
 def parsed(template: str) -> Template:

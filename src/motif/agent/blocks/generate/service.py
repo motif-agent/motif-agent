@@ -2,13 +2,14 @@ from collections.abc import Mapping
 from functools import partial
 from typing import Any
 
+from motif.agent.blocks.common import BlockInvalid
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, read_within_attempts
-from motif.agent.sdk import Context, SdkError
+from motif.agent.sdk import Context
 
 TEXT_FIELD = "text"
 
 
-class GenerationInvalid(SdkError): ...
+class GenerationInvalid(BlockInvalid): ...
 
 
 def generated_text(response: Mapping[str, Any], *, maximum_length: int | None) -> str:

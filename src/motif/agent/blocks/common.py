@@ -2,6 +2,18 @@ import re
 from collections.abc import Iterable, Iterator, Sequence
 from typing import Any
 
+from motif.agent.sdk import SdkError
+
+
+class BlockInvalid(SdkError):
+    """A standard block could not produce a valid result.
+
+    Every block-specific error (``GenerationInvalid``, ``ExtractionInvalid``,
+    ``ResponseInvalid`` for a provider reply, ...) derives from it, so
+    ``except BlockInvalid`` handles any of them. The block made no external change: decide
+    whether to retry with other input or attempts, ask the user, or fail the request.
+    """
+
 
 def comparable(name: str) -> str:
     return name.strip().casefold()

@@ -1,6 +1,7 @@
 from collections.abc import Iterator, Mapping
 from dataclasses import KW_ONLY, dataclass, field
 
+from motif.agent.blocks.common import BlockInvalid
 from motif.agent.blocks.text_to_sql.vocabulary import (
     ALIAS_KEY,
     ALWAYS_ALLOWED_FUNCTIONS,
@@ -33,7 +34,6 @@ from motif.agent.blocks.text_to_sql.vocabulary import (
     SqlglotError,
     exp,
 )
-from motif.agent.sdk import SdkError
 
 SQL_MISSING = "sql_missing"
 NOT_PARSABLE = "not_parsable"
@@ -55,7 +55,7 @@ REPORTING_ORDER = (
 )
 
 
-class SqlInvalid(SdkError):
+class SqlInvalid(BlockInvalid):
     def __init__(
         self, violations: tuple[str, ...], *, module: str = "blocks/text_to_sql/policy.py"
     ) -> None:

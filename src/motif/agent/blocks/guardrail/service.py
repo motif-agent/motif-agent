@@ -3,9 +3,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Literal, get_args
 
-from motif.agent.blocks.common import compiled_rules, is_name, selected_strings
+from motif.agent.blocks.common import BlockInvalid, compiled_rules, is_name, selected_strings
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, object_schema
-from motif.agent.sdk import SdkError
 
 MODULE = "blocks/guardrail/service.py"
 
@@ -13,7 +12,7 @@ Stage = Literal["input", "retrieval", "tool_input", "tool_output", "output"]
 STAGES: frozenset[str] = frozenset(get_args(Stage))
 
 
-class GuardrailInvalid(SdkError): ...
+class GuardrailInvalid(BlockInvalid): ...
 
 
 class GuardrailDecision(StrEnum):

@@ -3,13 +3,14 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from motif.agent.blocks.classify import Classification
+from motif.agent.blocks.common import BlockInvalid
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
     object_schema,
     read_within_attempts,
 )
-from motif.agent.sdk import Context, SdkError
+from motif.agent.sdk import Context
 
 RouteReason = Literal["rule", "label", "model", "no_label", "low_confidence", "unrouted_label"]
 DESTINATION_FIELD = "destination"
@@ -19,7 +20,7 @@ FALLBACK_REASONS: frozenset[RouteReason] = frozenset(
 )
 
 
-class RoutingInvalid(SdkError): ...
+class RoutingInvalid(BlockInvalid): ...
 
 
 @dataclass(frozen=True)

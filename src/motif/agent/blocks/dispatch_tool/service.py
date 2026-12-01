@@ -2,14 +2,15 @@ import inspect
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
-from motif.agent.sdk import Context, NodeKind, Registered, SdkError, node_spec_of
+from motif.agent.blocks.common import BlockInvalid
+from motif.agent.sdk import Context, NodeKind, Registered, node_spec_of
 
 MAX_DISPATCH_DEPTH = 4
 
 type Offered = Callable[..., Awaitable[Any]]
 
 
-class ToolDispatchInvalid(SdkError): ...
+class ToolDispatchInvalid(BlockInvalid): ...
 
 
 def is_offerable(value: object) -> bool:

@@ -1,6 +1,7 @@
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from motif.agent.blocks.common import BlockInvalid
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
@@ -8,14 +9,14 @@ from motif.agent.blocks.repository.model import (
     read_within_attempts,
 )
 from motif.agent.blocks.structured_output.typed import is_dataclass_type, parser_of, schema_of
-from motif.agent.sdk import Context, SdkError
+from motif.agent.sdk import Context
 
 type Parse[T] = Callable[[Mapping[str, Any]], T]
 PARSE_REJECTIONS = (ValueError, TypeError, KeyError)
 STRUCTURED_PROMPT = "Produce the requested output for the input as one JSON object."
 
 
-class StructuredOutputInvalid(SdkError): ...
+class StructuredOutputInvalid(BlockInvalid): ...
 
 
 def parse_and_schema[T](

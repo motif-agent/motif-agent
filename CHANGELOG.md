@@ -2,9 +2,57 @@
 
 ## Unreleased
 
-기존 동작을 바꾸는 변경이 있어 다음 버전은 0.2.0을 권합니다. 공개 이름과 시그니처는 `tests/public_surface.json`이 고정하며, 이 브랜치에서 삭제되거나 바뀐 공개 이름은 없습니다.
+기존 동작을 바꾸는 변경이 있어 다음 버전은 0.2.0을 권합니다. 공개 이름과 시그니처는 `tests/project/public_surface.json`이 고정하며, 이 브랜치에서 삭제되거나 바뀐 공개 이름은 없습니다.
+
+### 효과 실행 안전성 (도입 감사 후속)
+
+- 복구가 효과의 현재 상태가 아니라 이력을 보고 닫습니다. 이전 시도가 디스패치된 적이 있는 기록은 더 이상 `abandoned`(실행 안 됨)로 닫히지 않고 `unknown`을 유지하므로, 새 세대 id로 다시 실행되거나 원격 멱등 키가 바뀌지 않습니다.
+- `unknown`인 효과를 재시도하다 디스패치 시점에 거부되면 `failed`가 아니라 `unknown`으로 남습니다.
+- 디스패치 전에 저널 쓰기가 실패한 호출은 실행되지 않은 것으로 판정되어 같은 키로 다시 시작할 수 있습니다(새 세대 `id#N`은 디스패치된 적이 없는 기록에만 만들어지며, 그 규칙은 `core/effects.py` 한 곳에 있습니다). Postgres 저널에서는 살아 있는 lease를 가로채지 않습니다.
+- 같은 효과 id의 동시 실행이 서로의 in-flight 표시를 지우던 결함을 고쳤습니다(복구가 실행 중인 효과를 `unknown`으로 닫을 수 있었음).
+- 세대 체인에 속한 기록은 `InMemoryJournal(max_settled)`가 지우지 않습니다. 세대는 원래 기록과 경로·payload가 같을 때만 이어지며, 호출자가 넘기는 `effect_id`에는 세대 구분자 `#`을 쓸 수 없습니다(깨지는 변경).
+- `JournaledBackend`: 확정된 효과 뒤 run 저장이 실패하거나, 결과가 불확실한 효과에서 저널이 실패하면 run이 `failed`가 아니라 `review_required`가 됩니다.
+- 모든 저널 구현에 같은 계약 테스트(`tests/journal_contract.py`)를 적용합니다. Postgres는 `MOTIF_TEST_POSTGRES_DSN`이 있을 때 실행됩니다.
+- 저장 형식과 `LEGAL_TRANSITIONS`는 바뀌지 않았습니다. 이전 버전으로 되돌려도 저널을 읽을 수 있습니다.
+
+### 실패 결과 계약
+
+- 효과에 관한 예외(`ToolOutcomeUnconfirmed`, `EffectIdConflict`, 효과 뒤의 `AuditWriteFailed`)는 `EffectError`이고, `JournalUnavailable`과 함께 `effect_id`, `state`, `certainty`(`EffectCertainty`), `retry_safe`를 가집니다. `effect_fields(error)`가 이를 JSON 필드로 돌려줍니다.
+- 도구가 던진 원래 예외는 `__cause__`로 보존됩니다. 공개 메시지와 HTTP 본문에는 그 내용이 들어가지 않습니다. 실행되지 않았음을 아는 도구는 `DefinitelyNotExecuted`를 던집니다(이제 `motif.agent.sdk`에서 가져옵니다).
+- 새 API: `ctx.retry(resource, action, value, effect_id=...)`, `await runtime.resolve_effect(effect_id, "confirmed" | "failed" | "human_review", operator=...)`. 둘 다 기존 실행 경로와 감사를 거치며, `resolve_effect`는 `unknown`인 효과만 받습니다.
+- 요청 단위 재시도 판단: 같은 run에서 다른 효과에 이미 도달했다면 그 요청은 재시도 안전하지 않습니다(`ctx.effects_reached`, `retry_safe_of_error(error, context=ctx)`). FastAPI 본문의 `retry_safe`는 이 요청 단위 값입니다.
+- `ctx.retry`와 `resolve_effect`가 보고하는 `certainty`는 저널 이력으로 계산합니다.
+- FastAPI: 실행됐을 수 있는 효과 뒤의 감사 실패는 `503`이 아니라 `502 effect_unaudited`(Retry-After 없음)입니다. 실행되지 않았음이 확인된 저널 장애만 `503`+Retry-After입니다. `409`/`502`/`503` 본문에 `effect_id`, `state`, `certainty`, `retry_safe`가 들어갑니다.
+- `ctx.invoke`와 도구 결과는 float로 정확히 담을 수 없는 숫자 리터럴(예: `12345678901234567.89`)을 조용히 바꾸지 않고 `UnverifiableValue`로 거부합니다. 금액은 문자열로 보내세요. 정규 직렬화와 digest는 바뀌지 않았습니다.
+
+### 런타임 수명주기
+
+- `Runtime.aclose(drain_seconds=...)`와 `App.aclose(drain_seconds=...)`: 새 run을 즉시 거부(`RuntimeClosed`, FastAPI `503`)하고 진행 중인 run을 기다린 뒤 저널과 감사 sink를 닫습니다. 인자가 없으면 이전처럼 즉시 닫습니다. `App.aclose`는 이제 런타임을 먼저 닫고 provider 연결을 닫습니다.
+- `aclose`가 동시에 불리면 진행 중인 drain이 끝난 뒤에 자원을 닫습니다.
+- `Runtime.health()`와 `RuntimeHealth.ready`, `motif-agent check --live`(준비되지 않으면 exit 5). 파일 기반 감사 sink는 쓸 수 있는 경로인지도 확인합니다. `--live` 없이 `--posture secure` 검사가 통과하면 저장소에 접속하지 않았다는 안내를 stderr에 출력합니다.
+- `App.provider(..., transport=...)`로 넘긴 transport는 앱이 닫지 않습니다. 앱이 만든 연결만, 한 번만 닫습니다.
+
+### 보안과 정책
+
+- `StaticDirectory(tenants={tenant: grants, SHARED_TENANT: shared})`로 tenant별 권한을 둡니다. 디렉터리는 선택적으로 `permissions_for(ref, tenant_id)`를 구현할 수 있고, 모든 권한 검사가 요청의 tenant로 이를 호출합니다. tenant를 모르는 디렉터리는 모든 tenant에 같은 권한을 주며, `security_report()`가 이를 알립니다.
+- `PolicyHolder.offer`는 결합된 런타임에 검증기가 없는 차원을 요구하는 번들을 활성화 전에 거부합니다(`BundleRejection.INVALID_POLICY`, 차원 이름 포함). 이전 번들이 계속 쓰입니다. 이미 활성인 번들을 다시 제출하면 아무 일도 하지 않습니다(재시작 시 rollback 거부가 나던 문제). 단조성과 완화 승인 규칙은 그대로입니다. `PolicyHolder`의 `clock`은 생략하면 시스템 시계를 씁니다.
+- `require_secure_posture(app_or_runtime)`: 자세가 SECURE가 아니거나 약화된 보호가 있으면 시작을 거부합니다. 서버 프로세스나 `MOTIF_ENV=prod` 같은 환경에서 개발 런타임을 만들면 `SdkWarning`을 냅니다.
+
+### 관측과 재현
+
+- `observe`는 명시적으로 켰을 때만 인자와 반환값을 기록합니다(이전 기본값은 기록). 기록되는 본문은 base64를 풀어 `redact`를 적용한 뒤 기록되고, 텍스트가 아닌 본문, 허용 목록 밖의 헤더, 자격증명 같은 query 값은 기록되지 않습니다. `redact`가 실패하면 원문 대신 `[withheld: redaction failed]`가 남습니다. Recorder의 오류 텍스트에도 같은 redaction이 적용됩니다(`Recorder(redact=...)`).
+- 녹화는 경로와 호출 순번(호출 시작 시점 기준)을 함께 저장합니다(format 2). 같은 payload를 다른 경로로 보낸 호출이나 동시 호출이 서로의 응답을 받지 않습니다. 경로가 없는 이전 녹화는 `Replayer(legacy_route=...)`로 지정한 한 경로에서만 재생됩니다.
+- `VerifiedStream`은 UTF-8 문자를 쪼개지 않습니다.
+
+### 개발자 경험
+
+- SECURE 구성에 필요한 이름을 `motif.agent.app`에서 모두 가져옵니다(`PolicyBundle`, `PolicyHolder`, `PolicyLayer`, `StaticDirectory`, `Permission`, `FileEffectJournal`, `PostgresEffectJournal`, `JsonlAuditSink`, `Ed25519Signer` 등). 선택 의존성이 필요한 이름은 처음 쓸 때 불러옵니다. `MediationDenied`, `EffectCertainty`, `EffectRecordExists`는 `motif.agent.sdk`에서 가져옵니다.
+- 블록의 오류 클래스(`GenerationInvalid`, `ExtractionInvalid` 등)는 모두 `motif.agent.blocks.BlockInvalid`를 상속합니다. 모든 표준 블록에 같은 계약 테스트가 적용됩니다.
+- OpenAI provider가 블록의 `response_schema`를 system 지시와 `response_format`으로 전달합니다. 직접 지정한 `response_format`은 그대로 둡니다.
 
 ### 깨지는 변경
+
+- 이번 후속 작업에서 동작이 바뀐 것: `observe`의 기본 기록 해제, FastAPI의 효과 뒤 감사 실패 상태 코드(`503` → `502`), 정밀도를 잃는 숫자 거부, 경로 없는 이전 녹화의 재생 제한, `App.aclose`가 주입받은 transport를 닫지 않음, 명시적 `effect_id`의 `#` 거부. 위 각 절을 보세요.
 
 - SECURE posture의 run은 기본 principal(`local-user`, `local-tenant`)을 거부합니다(`SecurityConfigurationError`).
   - 해당 입구: `app.arun`, `app.run`, `runtime.run`, `ExecutionRequest`, `OutputGate.check`, `OutputGate.acheck`

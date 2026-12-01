@@ -15,7 +15,7 @@ from decimal import (
 )
 from typing import Any
 
-from motif.agent.sdk import SdkError
+from motif.agent.blocks.common import BlockInvalid
 
 type Number = Decimal | int | str
 MAX_EXPRESSION_LENGTH = 500
@@ -23,7 +23,7 @@ MAX_DEPTH = 64
 PRECISION = 28
 
 
-class CalculationInvalid(SdkError): ...
+class CalculationInvalid(BlockInvalid): ...
 
 
 @dataclass(frozen=True)

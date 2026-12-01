@@ -9,6 +9,7 @@ from motif.agent.ext.integrations.providers.contract import (
     install_hint,
     positive_timeout,
     reply_object,
+    schema_instruction,
     texts_of,
     user_content,
     with_usage,
@@ -70,10 +71,18 @@ def openai_completion(
 
     async def complete(request: ModelRequestLike) -> dict[str, Any]:
         messages: list[ChatCompletionMessageParam] = []
-        if request.instruction:
-            messages.append({"role": "system", "content": request.instruction})
+        schema = getattr(request, "response_schema", None)
+        instruction = schema_instruction(request.instruction, schema)
+        if instruction:
+            messages.append({"role": "system", "content": instruction})
         messages.append({"role": "user", "content": user_content(request)})
-        response = await client.chat.completions.create(model=model, messages=messages, **chosen)
+        options = dict(chosen)
+        if schema is not None and "response_format" not in options:
+            options["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {"name": "response", "schema": dict(schema), "strict": False},
+            }
+        response = await client.chat.completions.create(model=model, messages=messages, **options)
         if not response.choices:
             raise ValueError(f"{MODULE}: reply: the response has no choices")
         message = response.choices[0].message

@@ -1,12 +1,13 @@
 import json
 from typing import Any, ClassVar
 
-from motif.agent.sdk import Adapter, OperationKind, SdkError, json_adapter
+from motif.agent.blocks.common import BlockInvalid
+from motif.agent.sdk import Adapter, OperationKind, json_adapter
 
 type Route = tuple[OperationKind, str, str]
 
 
-class ResponseInvalid(SdkError): ...
+class ResponseInvalid(BlockInvalid): ...
 
 
 def json_copy(value: Any, module: str, target: str) -> Any:

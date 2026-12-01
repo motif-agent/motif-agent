@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from motif.agent.blocks.common import comparable
+from motif.agent.blocks.common import BlockInvalid, comparable
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
@@ -13,7 +13,7 @@ from motif.agent.blocks.repository.model import (
     read_within_attempts,
     unit_confidence,
 )
-from motif.agent.sdk import Context, SdkError
+from motif.agent.sdk import Context
 
 DecidedBy = Literal["rules", "embedding", "model"]
 Rules = Mapping[str, Sequence[str]]
@@ -33,7 +33,7 @@ BATCH_PROMPT = (
 CONFIDENCE_SCHEMA = {"type": ["number", "null"], "minimum": 0, "maximum": 1}
 
 
-class ClassificationInvalid(SdkError): ...
+class ClassificationInvalid(BlockInvalid): ...
 
 
 @dataclass(frozen=True)

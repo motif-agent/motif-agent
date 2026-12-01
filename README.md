@@ -57,7 +57,7 @@ motif agent puts a contract between the agent and the outside world:
 - **A release is bound to its evidence.** `ctx.release(value, evidence=...)` accepts a pass only from a check of that exact evidence list (same items in the same order); any other list, including one with an item added, removed or moved, runs the verifier again with the release's evidence. A failed or unknown verdict for the value under earlier evidence still blocks it. `ctx.release(value)` without evidence is judged on every receipt for the value in this agent call, so call `ctx.verify(dimension, value, evidence=...)` first or pass the evidence to the release; verifications that the release itself runs then get no evidence. A verifier that does not read evidence can say so with `@verifier(..., uses_evidence=False)`: it is never given evidence, and its receipt stands for any evidence. A verifier that does not say so is treated as reading evidence.
 - **Verification runs in parallel within limits.** The verifiers a release or `ctx.verify` has to run are started together: a check that never waits finishes on the spot, and checks that wait on a model or service overlap, at most `max_parallel_verifications` (8) per release and `max_verifications_in_flight` (64) across the runtime per event loop, set through `RuntimeLimits`. A verification over the runtime bound waits its turn instead of failing. Every required verifier still runs, and a verifier that raises or times out counts as `unknown`.
 - **Tool side effects are journaled.** `ctx.call` records each effect before it is dispatched, so an outcome that was never confirmed is reported as unknown instead of silently retried.
-- **Every decision leaves an audit event.** Runs, operations, verifications and release decisions are written as events with reason codes, without prompts, payloads or model output. The OpenTelemetry bridge is separate: functions wrapped in `observe` record their arguments and return values by default, and mediated call bodies are recorded with `record_calls=True`.
+- **Every decision leaves an audit event.** Runs, operations, verifications and release decisions are written as events with reason codes, without prompts, payloads or model output. The OpenTelemetry bridge is separate: functions wrapped in `observe` record their arguments and return values only when you opt in, and mediated call bodies are recorded with `record_calls=True`. Recorded bodies are decoded before your `redact` runs; a body that is not text, a header outside a small allowlist and a credential query value are never recorded, and a failing `redact` leaves `[withheld: redaction failed]` instead of the original.
 - **Your agent stays a plain `async` function.** There is no agent class to inherit. Decorators are optional, and the same controls apply to code that uses `Context` directly. Agents, blocks, tools and adapters must be `async`. A verifier may be a plain function, and it then runs on the event loop. A synchronous client can sit behind an adapter through `asyncio.to_thread`.
 - **Existing code can start with its outputs.** `OutputGate` checks a value your code already produced, from synchronous code, and `GateMode.REPORT` records what it would have blocked without blocking it.
 
@@ -98,7 +98,7 @@ motif agent puts a contract between the agent and the outside world:
 <td valign="top">
 
 **Audit trail with data minimisation**<br>
-<sub>JSON Lines and SQLite audit sinks, a local-first outbox, and an OpenTelemetry bridge. Audit events carry reason codes and IDs, not prompts or payloads. Spans can carry bodies: `observe` records arguments and return values unless the bridge has `capture_bodies=False`, and `record_calls=True` adds mediated call bodies.</sub>
+<sub>JSON Lines and SQLite audit sinks, a local-first outbox, and an OpenTelemetry bridge. Audit events carry reason codes and IDs, not prompts or payloads. Spans carry bodies only on request: `observe(capture_input=True, capture_output=True)` or a bridge context whose `capture_bodies` is not False, and `record_calls=True` for mediated call bodies, always decoded and redacted first.</sub>
 
 </td>
 <td valign="top">
@@ -611,9 +611,64 @@ Every tool call is recorded in the effect journal under an effect id, and a seco
 - `key_scope="call"` gives each call an id you can look up in the journal and the audit log. It does not prevent a duplicate: a retry is a new effect.
 - A tool declared with `key="query"` runs once per run for each query; calling it again with the same key in the same run raises `EffectIdConflict`. For a side-effect-free lookup that may repeat, declare `key_scope="call"` instead of a key. The conflict message for a run-scoped (`r:`) id says so; the message for a `"global"` key does not, because that advice is wrong for a tool with side effects.
 - An `effect_id=` you pass yourself must not start with a reserved prefix (`g:`, `r:`, `c:`).
-- When an effect ends with an unknown outcome (`ToolOutcomeUnconfirmed`), the tool may have run. Do not retry it under a different key: that runs it a second time. Resolve it first (recovery, or a check against the system the tool wrote to) and retry under the same key. An effect whose result the journal could not record after the tool was dispatched is reported the same way: its record stays `dispatched`, and recovery turns it into `unknown`.
+- When an effect ends with an unknown outcome (`ToolOutcomeUnconfirmed`), the tool may have run. Do not retry it under a different key: that runs it a second time. See [Handle a failed effect](#handle-a-failed-effect). An effect whose result the journal could not record after the tool was dispatched is reported the same way: its record stays `dispatched`, and recovery turns it into `unknown`.
 - The SECURE posture of `App` refuses a tool without `key=...`, `key_scope="explicit"` or `key_scope="call"`.
-- A conflict on an effect id (`EffectIdConflict`) is a `409` in the FastAPI extension, with the state of the existing effect in `"state"` when it is known.
+- A conflict on an effect id (`EffectIdConflict`) is a `409` in the FastAPI extension, with `effect_id`, `state`, `certainty` and `retry_safe` in the body.
+
+### Handle a failed effect
+
+Every exception about a tool effect is an `EffectError` (`ToolOutcomeUnconfirmed`, `EffectIdConflict`, and an `AuditWriteFailed` raised after an effect) or a `JournalUnavailable`, and each carries the same facts: `effect_id`, `state`, `certainty` and `retry_safe`. Decide the next step from `certainty`, never from the exception type alone:
+
+| `certainty` | What happened | Next step |
+|---|---|---|
+| `not_executed` | It did not run (`retry_safe` is true) | Retry; the same key is accepted again |
+| `failed` | It did not take effect: a refusal before dispatch, `DefinitelyNotExecuted`, or a lookup that found nothing | `await ctx.retry(...)` with the same arguments |
+| `confirmed` | It ran | Do not retry |
+| `in_progress` | Another call holds it right now | Wait, then read the state again |
+| `unknown` | It may have run | Check the system the tool wrote to, then `await runtime.resolve_effect(effect_id, "confirmed" / "failed" / "human_review", operator=...)`; with `RecoveryMode.IDEMPOTENT_KEY`, `ctx.retry(...)` resends under the same key after the dispatch deadline |
+
+- A tool that knows it did not send anything raises `DefinitelyNotExecuted`; every other exception from a tool is treated as "may have run". The original exception is kept as `__cause__` for your logs; messages and HTTP bodies never include its text.
+- `effect_fields(error)` returns those facts as a JSON-ready dict for your own HTTP handlers, CLIs and log formatters. The FastAPI extension uses it: an outcome that may have run is a `502` without `Retry-After`; only a failure that proves nothing ran is a `503` with `Retry-After`.
+- `resolve_effect` records an operator decision and audits it; it runs nothing and grants no approval. It only accepts an `unknown` effect.
+- A retry never changes the effect id, so an adapter on an `IDEMPOTENT_KEY` route sends the same `operation.effect_id` to the remote API every time. Motif cannot make a remote call happen exactly once by itself: that needs the remote side to deduplicate by that key, or a status lookup.
+
+### Run in production (SECURE)
+
+Everything the SECURE posture needs is importable from `motif.agent.app` (Ed25519 needs `motif-agent[asymmetric]`, `PostgresEffectJournal` needs `motif-agent[postgres]`):
+
+```python
+from datetime import UTC, datetime, timedelta
+
+from motif.agent.app import (
+    App, Ed25519Signer, Ed25519Verifier, FileEffectJournal, JsonlAuditSink, Permission,
+    PolicyBundle, PolicyHolder, PolicyLayer, PrincipalRef, SigningKeys, StaticDirectory,
+    require_secure_posture, seal,
+)
+from motif.agent.sdk import MODEL_ACTION
+
+# policy_key and receipt_key: Ed25519 keys from your secret store (private_key_from_pem).
+policy = PolicyHolder(Ed25519Verifier("policy", policy_key.public_key()))
+now = datetime.now(UTC)
+layer = PolicyLayer("prod", required_dimensions=frozenset({"answer.safe"}))
+bundle = PolicyBundle("prod", 1, now, now + timedelta(days=1), now + timedelta(days=7), (layer,))
+policy.offer(seal(Ed25519Signer("policy", policy_key), bundle))
+held = frozenset({Permission("chat-model", MODEL_ACTION)})
+service, agent = PrincipalRef("service", "api"), PrincipalRef("agent", "assistant")
+app = App.secure(
+    policy=policy,
+    principals=StaticDirectory(tenants={"acme": {service: held, agent: held}}),
+    keys=SigningKeys(Ed25519Signer("receipt", receipt_key), Ed25519Verifier("receipt", receipt_key.public_key())),
+    audit=JsonlAuditSink("audit.jsonl"),
+    journal=FileEffectJournal("effects.journal"),
+)
+# ... register models, checks and agents, then at startup:
+require_secure_posture(app)  # raises unless the posture is SECURE and nothing is weakened
+```
+
+- The policy bundle is signed by a key that the running service should not need; sign bundles where you author them and ship the signed bundle. Offering the bundle that is already active is a no-op, so a restart can offer it again.
+- `PolicyHolder.offer` refuses a bundle that names a dimension no bound runtime has a verifier for (`BundleRejection.INVALID_POLICY`, naming the dimension); the previous bundle stays active.
+- `StaticDirectory(tenants={...})` isolates tenants: a principal holds only the grants listed under the tenant of the request, plus those under `SHARED_TENANT`. `StaticDirectory(grants)` and a directory without `permissions_for(ref, tenant_id)` apply the same grants in every tenant, which suits a single-tenant deployment only; `security_report()` says which one is in use.
+- `MOTIF_ENV=production` refuses a development runtime; `require_secure_posture(app)` refuses one whatever the environment says.
 
 ### Policy scope
 
@@ -644,7 +699,8 @@ The kernel keeps its state in the process. What is shared between workers is wha
 - `PostgresEffectJournal.unfinished()` lists only effects whose lease has ended (30 seconds by default), so a process that restarts cannot recover the effects of the process before it right away. Call `recover_interrupted()` again after the lease time, or on a schedule. It recovers unfinished effects even when no run is marked running, and it does not mark a run that is still executing in this process as interrupted. Several replicas may recover at the same time; an effect another replica closed first is skipped.
 - `PostgresEffectJournal` records a dispatch deadline when an effect is dispatched (`max_dispatch_seconds`, `lease_seconds` by default). The call must finish within that time or it ends `unknown`, and an effect whose deadline passed before the adapter was called is not sent (`failed`). Another replica recovers a dispatched effect only after both its lease and its deadline have passed, an `IDEMPOTENT_KEY` retry waits for the deadline (`RetryNotSafe`), and a `STATUS_LOOKUP` that finds nothing settles as `failed` only after it. A late request that the remote side receives after the deadline cannot be stopped here: an adapter on an `IDEMPOTENT_KEY` route should send `operation.effect_id` as the idempotency key of the remote API, and a tool whose API has no idempotency key should use `RecoveryMode.NONE`, which sends unknown outcomes to human review.
 - After an upgrade, run `create_schema(dsn)` once: it adds the `dispatch_deadline` column (`ADD COLUMN IF NOT EXISTS`). Until then the journal fails closed with `JournalUnavailable` naming the fix. Rows written before keep the lease rule, and the guarantee holds once every replica runs the new version.
-- `await runtime.aclose()` closes the audit sink and the effect journal the runtime was given and refuses later runs; `await app.aclose()` also closes the connection pools of its providers. The FastAPI extension calls it when the server shuts down.
+- `await runtime.aclose()` closes the audit sink and the effect journal the runtime was given and refuses later runs (`RuntimeClosed`, `503` with `Retry-After` in the FastAPI extension). Pass `drain_seconds=` to refuse new runs at once, give the runs in progress that long to finish and only then close the journal and the audit sink. `await app.aclose(drain_seconds=...)` does the same and then closes the connection pools that the app created for its providers; a transport you pass with `app.provider(..., transport=...)` stays yours and is never closed. The FastAPI extension calls it when the server shuts down.
+- `await runtime.health()` reads the journal once and the audit sink's state; route no traffic to a runtime whose `RuntimeHealth.ready` is False. `motif-agent check --live` does the same from the command line and exits with `5` when the stores are not ready; without `--live` the check covers the declared configuration only.
 - `PostgresEffectJournal` sets `lock_timeout` and `statement_timeout` on its connection to the lease renewal interval (a third of `lease_seconds` by default). A statement blocked by another session fails with `JournalUnavailable` instead of holding up the writes and the lease renewal. A transition that fails to commit is no longer renewed, so another replica can recover the effect after its lease.
 - `FileEffectJournal` groups concurrent writes into one chain record with one `fsync` and one anchor update (`max_batch`, 64 by default). The effect still runs only after its record is durable, and a write that is refused (an effect id that already has a record) fails alone. A batch record is a new record format: a library version before this one cannot open such a journal, so pass `max_batch=1` when an older version shares the file or you may roll back. A slow journal of your own gets the same treatment when it declares `blocking = True` and implements `write_many`.
 - An in-memory journal drops the per-call records (`c:`) of a run when the run ends. Records under `g:` and `r:` exist to stop a repeat, so they stay for the life of the process; a long-running service should use a durable journal.
@@ -713,13 +769,13 @@ The motif agent column holds for calls made through `ctx` or `motif.agent.bridge
 - In the SECURE posture a failed audit write blocks the release with `audit_unavailable`. The run is suspended only when its closing event (`run.completed` or `run.failed`) could not be recorded (at most 1024 suspended runs, cleared with `abandon_suspended`). With `write_timeout`, an event still waiting in the queue when its timeout passes is withdrawn and never recorded; the one write already in progress may still reach the log after its caller got the error. A failing observer or trace link never stops a run: read the counts from `runtime.audit.observer_failures`, `runtime.audit.trace_link_failures` and `OtelBridge.failures`. The warning names only the types and is logged on the 1st, 2nd, 4th, 8th... failure. An outbox sink refuses new events once `max_pending_bytes` is reached, with the same result. The audit store is on the availability path.
 - The asynchronous sinks wait at most 30 seconds for each write by default (`write_timeout`; pass `None` for no bound), and the JSONL sink waits at most 30 seconds for its file lock, so a stalled audit store ends as `audit_unavailable` instead of a hang. A `run.completed` or `run.failed` event that could not be recorded still reaches the observers with the attribute `audit.unrecorded=true`, so the run span is closed.
 - The outbox delivers at least once: a crash between shipping and recording the offset ships the same events again, so the receiving side should drop duplicates by `event_id`.
-- Outside a bridge's own context, for example in `loop.run_in_executor`, `observe` follows the strictest live `OtelBridge`: no bodies if any bridge has `capture_bodies=False`, and every bridge's `redact` applied.
+- Outside a bridge's own context, for example in `loop.run_in_executor`, `observe` records nothing unless you set `capture_input=True` / `capture_output=True`; it then follows the strictest live `OtelBridge`: no bodies if any bridge has `capture_bodies=False`, and every bridge's `redact` applied.
 - `OutputGate` returns a copy of the checked value in `GateResult.value`, or the released JSON value when the value changed during the check. A value that cannot be copied is returned as it is.
 - `HumanReviewVerifier` accepts an approval only in a run of the same requester and tenant that asked for it (`human_review_principal_mismatch` otherwise).
 - With a policy bundle, receipts carry the bundle version. A receipt issued under an earlier bundle is not trusted after the bundle changes; the release verifies again.
 - Audit sinks are synchronous. The bundled sinks make each event durable on the calling thread: the JSONL and outbox sinks call `fsync`, and the SQLite sink writes with `synchronous=FULL`.
 - To keep the event loop free, pass an asynchronous sink: `AsyncJsonlAuditSink`, `AsyncSqliteAuditSink` or `AsyncOutboxAuditSink` (`motif.agent.ext.audit.asynchronous`), or any object with `async def append`. One writer thread performs the same durable write, and the run awaits it before the next step, so a failed write still ends as `audit_unavailable` in the SECURE posture. Close it with `await sink.aclose()`. Under concurrent load the JSONL and SQLite writers group the events that are waiting at that moment into one write with one `fsync` (`max_batch`, 256 by default); the outbox sink writes one event at a time. Every caller wakes only after the batch that holds its event is durable. When a batch fails, every caller in it gets `AuditUnavailable`; an event that got the error may still be in the log, but an event that succeeded is always there. With an asynchronous sink the synchronous `ManagedEffect.recover` and `JournaledBackend.recover_interrupted` refuse to run; use `arecover` and `arecover_interrupted`.
-- `VerifiedStream` buffers the whole output (1 MiB by default) and sends it only after the release; there is no token-by-token verified streaming.
+- `VerifiedStream` buffers the whole output (1 MiB by default) and sends it only after the release; there is no token-by-token verified streaming. Every chunk it sends is valid UTF-8 on its own.
 - The kernel, open runs and permits are local to one process, so runs and receipts are not shared between processes or hosts. See [Deploy with several workers or replicas](#deploy-with-several-workers-or-replicas).
 - Audit storage is not tamper-proof.
 
@@ -815,7 +871,7 @@ motif-agent check --app module:function [--posture secure|development] [--forbid
 - `--app` names a function that returns an `AgentApp`. The module is also looked up in the current working directory.
 - Exit codes: `0` success, `2` usage error, `1` failure, `3` a blocked release with `run --fail-on-block`, `4` a failed `check`. A release that is blocked is still a successful run and exits `0` unless `--fail-on-block` is given. Failures are written to stderr as `devtools/cli.py: <command>: <exception type>: <message>`.
 - `run` refuses a runtime whose posture is not development. It prints the decision, reason, content and diagnostic codes of a `ReleaseResult`, or the JSON value an agent returns, followed by the `run_id`. A report-only release adds a line `unenforced: <decision>`.
-- `run --replay DIR` replaces every registered adapter with recordings from a `FileRecordVault` directory. A call with no recording fails instead of reaching a real model or tool.
+- `run --replay DIR` replaces every registered adapter with recordings from a `FileRecordVault` directory. A call with no recording fails instead of reaching a real model or tool. A recording is matched by its route, its payload digest and its position among calls with that route and digest, counted when each call starts, so concurrent calls replay deterministically and two routes never answer for each other. Recordings written before format 2 carry no route and replay only for the one route named as `Replayer(legacy_route=...)`; `--replay` names it when the app has a single route.
 - `run --fail-on-block` exits `3` when the emitted decision is not `release`. A report-only release is emitted as `release`, so it exits `0`, and a warning line on stderr names the decision enforcement would have given.
 - `check` loads the app and prints `runtime.security_report()`: the posture, whether it is weakened, and every `DISABLED` or `NOT_DECLARED` protection with its detail (`--format json` prints the same as JSON). `--forbid-development` exits `4` when the posture is development. `--posture secure` exits `4` for a development runtime, listing the protections it lacks, and for a SECURE runtime that is weakened. `--posture development` only prints the report. A `warnings:` list (also `"warnings"` in the JSON and `warning:` lines on stderr) names combinations that do not fail the check, such as a `key_scope="global"` tool on an in-memory effect journal; warnings do not change the exit code.
 - `trace --spans` rebuilds one run's span tree from a JSON Lines file written by `span_file_provider` (run, `agent.invoke`, `agent.block`, `agent.operation`, `agent.verification`, release decisions, `ERROR` status) and warns on stderr about unreadable lines. `--format tree` prints an indented tree, `mermaid` a flowchart and `json` the full records. With both `--spans` and `--audit` the spans win, and the audit log is used only when the span file is missing or has no spans for the run; the fallback prints a one-line notice on stderr and the same `json`, `mermaid` and `tree` shapes as the spans (agent calls as `agent.invoke`, delegations as `agent.delegate`, failed operations and verifications as `ERROR`). With neither, it looks for `spans.jsonl` and `audit.jsonl` in the current directory and `.motif/`, and exits `1` listing the paths if it finds none.

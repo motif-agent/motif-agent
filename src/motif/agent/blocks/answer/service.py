@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks.citations import citation_problem, comparable_documents
+from motif.agent.blocks.common import BlockInvalid
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
@@ -10,7 +11,7 @@ from motif.agent.blocks.repository.model import (
     read_within_attempts,
 )
 from motif.agent.blocks.repository.search import Document
-from motif.agent.sdk import Context, SdkError
+from motif.agent.sdk import Context
 
 TEXT_FIELD = "text"
 CLAIMS_FIELD = "claims"
@@ -35,7 +36,7 @@ ANSWER_SCHEMA = object_schema(
 )
 
 
-class AnswerInvalid(SdkError): ...
+class AnswerInvalid(BlockInvalid): ...
 
 
 @dataclass(frozen=True)

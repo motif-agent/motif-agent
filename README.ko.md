@@ -57,7 +57,7 @@ motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 - **송출은 근거(evidence)에 묶입니다.** `ctx.release(값, evidence=...)`는 정확히 그 근거 목록(같은 항목, 같은 순서)으로 검사한 통과만 인정합니다. 항목을 더하거나 빼거나 순서를 바꾼 목록을 포함해 다른 목록이면, 송출의 근거로 검증기를 다시 실행합니다. 이전 근거로 받은 실패나 알 수 없는 판정은 여전히 그 값을 막습니다. 근거 없이 `ctx.release(값)`을 부르면 이 에이전트 호출에서 그 값에 대해 받은 모든 Receipt로 판정하므로, 먼저 `ctx.verify(차원, 값, evidence=...)`를 부르거나 송출에 근거를 넘기십시오. 이때 송출이 직접 실행하는 검증에는 근거가 전달되지 않습니다. 근거를 읽지 않는 검증기는 `@verifier(..., uses_evidence=False)`로 밝힐 수 있습니다. 그런 검증기에는 근거가 전달되지 않고, 그 Receipt는 어떤 근거에도 유효합니다. 밝히지 않은 검증기는 근거를 읽는 것으로 취급합니다.
 - **검증은 한도 안에서 병렬로 실행됩니다.** 송출이나 `ctx.verify`가 실행해야 하는 검증기들은 함께 시작합니다. 기다리지 않는 검사는 그 자리에서 끝나고, 모델이나 서비스를 기다리는 검사는 송출 하나당 `max_parallel_verifications`(8)개, 런타임 전체에서 이벤트 루프마다 `max_verifications_in_flight`(64)개까지 겹쳐 실행됩니다. 둘 다 `RuntimeLimits`로 정합니다. 런타임 한도를 넘는 검증은 실패하지 않고 차례를 기다립니다. 요구된 검증기는 모두 실행되며, 예외를 내거나 시간 초과된 검증기는 `unknown`으로 처리됩니다.
 - **도구의 부수 효과는 저널에 남습니다.** `ctx.call`은 효과를 디스패치하기 전에 기록하므로, 확정되지 않은 결과는 조용히 재시도되지 않고 알 수 없음(unknown)으로 보고됩니다.
-- **모든 결정이 감사 이벤트로 남습니다.** 실행, 연산, 검증, 송출 결정이 사유 코드와 함께 기록되며, 프롬프트·payload·모델 출력은 담지 않습니다. OpenTelemetry 연결은 이와 별개입니다. `observe`로 감싼 함수는 기본으로 인자와 반환값을 기록하고, 중재된 호출의 본문은 `record_calls=True`일 때 기록됩니다.
+- **모든 결정이 감사 이벤트로 남습니다.** 실행, 연산, 검증, 송출 결정이 사유 코드와 함께 기록되며, 프롬프트·payload·모델 출력은 담지 않습니다. OpenTelemetry 연결은 이와 별개입니다. `observe`로 감싼 함수는 직접 켰을 때만 인자와 반환값을 기록하고, 중재된 호출의 본문은 `record_calls=True`일 때 기록됩니다. 기록되는 본문은 `redact`가 실행되기 전에 디코딩됩니다. 텍스트가 아닌 본문, 작은 허용 목록 밖의 헤더, 자격 증명 query 값은 기록하지 않으며, `redact`가 실패하면 원래 값 대신 `[withheld: redaction failed]`를 남깁니다.
 - **에이전트는 평범한 `async` 함수로 남습니다.** 상속할 에이전트 클래스가 없습니다. 데코레이터는 선택이고, `Context`를 직접 쓰는 코드에도 같은 통제가 적용됩니다. 에이전트, 블록, 도구, 어댑터는 `async`여야 합니다. 검증기는 일반 함수여도 되며, 그 경우 이벤트 루프 위에서 실행됩니다. 동기 클라이언트는 `asyncio.to_thread`로 어댑터 뒤에 둘 수 있습니다.
 - **기존 코드는 출력부터 시작할 수 있습니다.** `OutputGate`는 코드가 이미 만든 값을 동기 코드에서 검사하고, `GateMode.REPORT`는 막았을 결정을 기록만 하고 막지는 않습니다.
 
@@ -98,7 +98,7 @@ motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 <td valign="top">
 
 **데이터를 최소화한 감사 기록**<br>
-<sub>JSON Lines·SQLite 감사 저장소, 로컬에 먼저 쓰는 outbox, OpenTelemetry 연결을 제공합니다. 감사 이벤트에는 프롬프트나 payload가 아니라 사유 코드와 ID가 담깁니다. span에는 본문이 담길 수 있습니다. 연결에 `capture_bodies=False`를 주지 않으면 `observe`가 인자와 반환값을 기록하고, `record_calls=True`이면 중재된 호출의 본문도 더합니다.</sub>
+<sub>JSON Lines·SQLite 감사 저장소, 로컬에 먼저 쓰는 outbox, OpenTelemetry 연결을 제공합니다. 감사 이벤트에는 프롬프트나 payload가 아니라 사유 코드와 ID가 담깁니다. span에는 요청했을 때만 본문이 담깁니다. `observe(capture_input=True, capture_output=True)`나 `capture_bodies`가 False가 아닌 bridge 문맥이 필요하고, 중재된 호출의 본문은 `record_calls=True`일 때 담기며, 언제나 먼저 디코딩하고 redact합니다.</sub>
 
 </td>
 <td valign="top">
@@ -611,9 +611,64 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 - `key_scope="call"`은 호출마다 저널과 감사 로그에서 조회할 수 있는 id를 줍니다. 중복은 막지 않습니다. 재시도는 새 효과입니다.
 - `key="query"`로 선언한 도구는 run 하나에서 query마다 한 번만 실행됩니다. 같은 run에서 같은 key로 다시 부르면 `EffectIdConflict`가 납니다. 반복해도 되는, 부작용 없는 조회라면 key 대신 `key_scope="call"`로 선언하십시오. run 범위(`r:`) id의 충돌 메시지는 이 안내를 담습니다. `"global"` key의 메시지에는 없습니다. 부작용이 있는 도구에는 틀린 안내이기 때문입니다.
 - 직접 넘기는 `effect_id=`는 예약 접두어(`g:`, `r:`, `c:`)로 시작할 수 없습니다.
-- 효과가 결과 불명(`ToolOutcomeUnconfirmed`)으로 끝났다면 도구가 실행됐을 수 있습니다. 다른 key로 재시도하지 마십시오. 한 번 더 실행됩니다. 먼저 결과를 확정하고(복구, 또는 도구가 쓴 시스템에서 확인) 같은 key로 재시도합니다. 도구를 디스패치한 뒤 저널이 결과를 기록하지 못한 효과도 같은 방식으로 보고됩니다. 그 기록은 `dispatched`로 남고, 복구가 `unknown`으로 바꿉니다.
+- 효과가 결과 불명(`ToolOutcomeUnconfirmed`)으로 끝났다면 도구가 실행됐을 수 있습니다. 다른 key로 재시도하지 마십시오. 한 번 더 실행됩니다. [실패한 효과 처리하기](#실패한-효과-처리하기)를 보십시오. 도구를 디스패치한 뒤 저널이 결과를 기록하지 못한 효과도 같은 방식으로 보고됩니다. 그 기록은 `dispatched`로 남고, 복구가 `unknown`으로 바꿉니다.
 - `App`의 SECURE posture는 `key=...`, `key_scope="explicit"`, `key_scope="call"` 중 어느 것도 없는 도구를 거부합니다.
-- effect id 충돌(`EffectIdConflict`)은 FastAPI 확장에서 `409`이고, 기존 효과의 상태를 알 수 있으면 `"state"`에 담습니다.
+- effect id 충돌(`EffectIdConflict`)은 FastAPI 확장에서 `409`이고, 본문에 `effect_id`, `state`, `certainty`, `retry_safe`를 담습니다.
+
+### 실패한 효과 처리하기
+
+도구 효과에 관한 예외는 모두 `EffectError`(`ToolOutcomeUnconfirmed`, `EffectIdConflict`, 효과 뒤에 일어난 `AuditWriteFailed`)이거나 `JournalUnavailable`이며, 모두 같은 사실을 담습니다. `effect_id`, `state`, `certainty`, `retry_safe`입니다. 다음 단계는 예외 타입만 보고 정하지 말고 `certainty`로 정하십시오.
+
+| `certainty` | 일어난 일 | 다음 단계 |
+|---|---|---|
+| `not_executed` | 실행되지 않았습니다(`retry_safe`가 참) | 재시도합니다. 같은 key를 다시 받아들입니다 |
+| `failed` | 효과가 나지 않았습니다: 디스패치 전 거부, `DefinitelyNotExecuted`, 또는 아무것도 찾지 못한 조회 | 같은 인자로 `await ctx.retry(...)` |
+| `confirmed` | 실행됐습니다 | 재시도하지 않습니다 |
+| `in_progress` | 지금 다른 호출이 쥐고 있습니다 | 기다렸다가 상태를 다시 읽습니다 |
+| `unknown` | 실행됐을 수 있습니다 | 도구가 쓴 시스템에서 확인한 뒤 `await runtime.resolve_effect(effect_id, "confirmed" / "failed" / "human_review", operator=...)`. `RecoveryMode.IDEMPOTENT_KEY`이면 디스패치 기한 뒤에 `ctx.retry(...)`가 같은 key로 다시 보냅니다 |
+
+- 아무것도 보내지 않았음을 아는 도구는 `DefinitelyNotExecuted`를 일으킵니다. 도구에서 나온 그 밖의 예외는 모두 "실행됐을 수 있음"으로 다룹니다. 원래 예외는 로그용으로 `__cause__`에 남고, 메시지와 HTTP 본문에는 그 내용이 들어가지 않습니다.
+- `effect_fields(error)`는 그 사실들을 JSON으로 바로 쓸 수 있는 dict로 돌려주므로, 직접 만든 HTTP 핸들러, CLI, 로그 포매터에서 쓸 수 있습니다. FastAPI 확장도 이를 씁니다. 실행됐을 수 있는 결과는 `Retry-After` 없는 `502`이고, 아무것도 실행되지 않았음이 증명된 실패만 `Retry-After`가 붙은 `503`입니다.
+- `resolve_effect`는 운영자의 결정을 기록하고 감사 로그에 남깁니다. 아무것도 실행하지 않으며 승인을 주지도 않습니다. `unknown`인 효과만 받습니다.
+- 재시도는 effect id를 바꾸지 않으므로, `IDEMPOTENT_KEY` 경로의 어댑터는 매번 같은 `operation.effect_id`를 외부 API에 보냅니다. Motif 혼자서는 외부 호출이 정확히 한 번 일어나게 할 수 없습니다. 외부 쪽이 그 key로 중복을 걸러 내거나 상태 조회가 있어야 합니다.
+
+### 운영 환경에서 실행하기(SECURE)
+
+SECURE posture에 필요한 것은 모두 `motif.agent.app`에서 가져올 수 있습니다(Ed25519에는 `motif-agent[asymmetric]`, `PostgresEffectJournal`에는 `motif-agent[postgres]`가 필요합니다).
+
+```python
+from datetime import UTC, datetime, timedelta
+
+from motif.agent.app import (
+    App, Ed25519Signer, Ed25519Verifier, FileEffectJournal, JsonlAuditSink, Permission,
+    PolicyBundle, PolicyHolder, PolicyLayer, PrincipalRef, SigningKeys, StaticDirectory,
+    require_secure_posture, seal,
+)
+from motif.agent.sdk import MODEL_ACTION
+
+# policy_key and receipt_key: Ed25519 keys from your secret store (private_key_from_pem).
+policy = PolicyHolder(Ed25519Verifier("policy", policy_key.public_key()))
+now = datetime.now(UTC)
+layer = PolicyLayer("prod", required_dimensions=frozenset({"answer.safe"}))
+bundle = PolicyBundle("prod", 1, now, now + timedelta(days=1), now + timedelta(days=7), (layer,))
+policy.offer(seal(Ed25519Signer("policy", policy_key), bundle))
+held = frozenset({Permission("chat-model", MODEL_ACTION)})
+service, agent = PrincipalRef("service", "api"), PrincipalRef("agent", "assistant")
+app = App.secure(
+    policy=policy,
+    principals=StaticDirectory(tenants={"acme": {service: held, agent: held}}),
+    keys=SigningKeys(Ed25519Signer("receipt", receipt_key), Ed25519Verifier("receipt", receipt_key.public_key())),
+    audit=JsonlAuditSink("audit.jsonl"),
+    journal=FileEffectJournal("effects.journal"),
+)
+# ... register models, checks and agents, then at startup:
+require_secure_posture(app)  # raises unless the posture is SECURE and nothing is weakened
+```
+
+- 정책 번들은 실행 중인 서비스에는 필요 없어야 할 키로 서명합니다. 번들을 작성하는 곳에서 서명하고 서명된 번들을 배포하십시오. 이미 활성인 번들을 다시 제공하면 아무 일도 하지 않으므로, 재시작할 때 다시 제공해도 됩니다.
+- `PolicyHolder.offer`는 연결된 어느 런타임에도 검증기가 없는 차원을 지정한 번들을 거부합니다(`BundleRejection.INVALID_POLICY`, 그 차원을 명시). 이전 번들은 활성 상태로 남습니다.
+- `StaticDirectory(tenants={...})`는 테넌트를 격리합니다. principal은 요청한 테넌트 아래 나열된 권한과 `SHARED_TENANT` 아래 권한만 가집니다. `StaticDirectory(grants)`와 `permissions_for(ref, tenant_id)`가 없는 디렉터리는 모든 테넌트에 같은 권한을 적용하므로 단일 테넌트 배포에만 맞습니다. 어느 쪽을 쓰는지는 `security_report()`가 알려 줍니다.
+- `MOTIF_ENV=production`은 개발용 런타임을 거부합니다. `require_secure_posture(app)`는 환경 변수와 상관없이 거부합니다.
 
 ### 정책 범위
 
@@ -644,7 +699,8 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 - `PostgresEffectJournal.unfinished()`는 임대가 끝난 효과만 돌려줍니다(기본 30초). 그래서 재시작한 프로세스는 직전 프로세스의 효과를 바로 복구할 수 없습니다. 임대 시간이 지난 뒤 `recover_interrupted()`를 다시 부르거나 주기적으로 부르십시오. 실행 중으로 표시된 run이 없어도 끝나지 않은 효과를 복구하고, 이 프로세스에서 아직 실행 중인 run은 중단됨으로 표시하지 않습니다. 여러 레플리카가 동시에 복구해도 됩니다. 다른 레플리카가 먼저 닫은 효과는 건너뜁니다.
 - `PostgresEffectJournal`은 효과를 디스패치할 때 디스패치 기한을 기록합니다(`max_dispatch_seconds`, 기본값은 `lease_seconds`). 호출은 그 안에 끝나야 하고, 넘으면 `unknown`이 됩니다. 어댑터를 부르기 전에 기한이 지났으면 보내지 않습니다(`failed`). 다른 레플리카는 임대와 기한이 모두 지난 뒤에만 디스패치된 효과를 복구하고, `IDEMPOTENT_KEY` 재시도는 기한까지 기다리며(`RetryNotSafe`), `STATUS_LOOKUP`이 아무것도 찾지 못한 결과는 기한 뒤에만 `failed`로 확정됩니다. 기한을 넘겨 상대편에 도착하는 늦은 요청은 여기서 막을 수 없습니다. `IDEMPOTENT_KEY` 경로의 어댑터는 `operation.effect_id`를 외부 API의 멱등 키로 보내고, 멱등 키가 없는 API의 도구는 결과 불명을 사람 검토로 넘기는 `RecoveryMode.NONE`을 쓰십시오.
 - 업그레이드 뒤 `create_schema(dsn)`를 한 번 실행하십시오. `dispatch_deadline` 컬럼을 추가합니다(`ADD COLUMN IF NOT EXISTS`). 실행 전에는 저널이 해결 방법을 담은 `JournalUnavailable`로 fail-closed합니다. 이전에 쓴 행은 임대 규칙을 따르며, 모든 레플리카가 새 버전으로 바뀐 뒤에 보장이 생깁니다.
-- `await runtime.aclose()`는 런타임이 받은 감사 sink와 효과 저널을 닫고 이후 run을 거부합니다. `await app.aclose()`는 provider의 연결 풀도 닫습니다. FastAPI 확장은 서버가 종료될 때 이를 부릅니다.
+- `await runtime.aclose()`는 런타임이 받은 감사 sink와 효과 저널을 닫고 이후 run을 거부합니다(`RuntimeClosed`, FastAPI 확장에서는 `Retry-After`가 붙은 `503`). `drain_seconds=`를 주면 새 run은 바로 거부하고, 진행 중인 run에 그 시간만큼 끝날 여유를 준 뒤에야 저널과 감사 sink를 닫습니다. `await app.aclose(drain_seconds=...)`도 같은 일을 한 뒤 앱이 provider용으로 만든 연결 풀을 닫습니다. `app.provider(..., transport=...)`로 넘긴 transport는 호출한 쪽의 것으로 남아 닫히지 않습니다. FastAPI 확장은 서버가 종료될 때 이를 부릅니다.
+- `await runtime.health()`는 저널을 한 번 읽고 감사 sink의 상태를 확인합니다. `RuntimeHealth.ready`가 False인 런타임에는 트래픽을 보내지 마십시오. `motif-agent check --live`는 명령줄에서 같은 일을 하며, 저장소가 준비되지 않았으면 `5`로 끝납니다. `--live` 없이는 선언된 구성만 검사합니다.
 - `PostgresEffectJournal`은 연결의 `lock_timeout`과 `statement_timeout`을 임대 갱신 주기(기본값은 `lease_seconds`의 3분의 1)로 설정합니다. 다른 세션에 막힌 문장은 쓰기와 임대 갱신을 붙잡지 않고 `JournalUnavailable`로 실패합니다. 커밋에 실패한 전이는 더 이상 갱신하지 않으므로, 임대가 끝나면 다른 레플리카가 그 효과를 복구할 수 있습니다.
 - 비동기 감사 sink 가운데 `AsyncJsonlAuditSink`와 `AsyncSqliteAuditSink`는 동시 부하에서 그 순간 대기 중인 이벤트를 한 번의 쓰기와 한 번의 `fsync`로 묶습니다(`max_batch` 기본 256). `AsyncOutboxAuditSink`는 이벤트를 하나씩 씁니다. 각 호출자는 자기 이벤트가 든 묶음이 내구적으로 기록된 뒤에만 깨어납니다. 묶음이 실패하면 그 묶음의 모든 호출자가 `AuditUnavailable`을 받습니다. 오류를 받은 이벤트가 로그에 남아 있을 수는 있어도, 성공한 이벤트가 없는 일은 없습니다.
 - `FileEffectJournal`은 동시 쓰기를 체인 레코드 하나로 묶어 `fsync`와 앵커 갱신을 한 번만 합니다(`max_batch` 기본 64). 효과는 여전히 자기 기록이 내구적으로 남은 뒤에만 실행되고, 거부되는 쓰기(이미 기록이 있는 effect id)는 그것만 실패합니다. 묶음 레코드는 새 레코드 형식이라 이전 버전 라이브러리는 그런 저널을 열지 못합니다. 이전 버전과 파일을 공유하거나 되돌릴 가능성이 있으면 `max_batch=1`을 주십시오. 직접 만든 느린 저널도 `blocking = True`를 선언하고 `write_many`를 구현하면 같은 처리를 받습니다.
@@ -714,12 +770,12 @@ motif agent 열은 `ctx`나 `motif.agent.bridge`를 거친 호출에 해당하�
 - SECURE posture에서 감사 기록에 실패하면 송출이 `audit_unavailable`로 막힙니다. 실행이 suspended 상태가 되는 것은 종료 이벤트(`run.completed` 또는 `run.failed`)를 기록하지 못했을 때뿐입니다(최대 1024개, `abandon_suspended`로 정리). `write_timeout`을 쓰면, 제한 시간이 지났을 때 아직 큐에서 기다리던 이벤트는 철회되어 기록되지 않습니다. 이미 쓰는 중이던 한 건은 호출자가 오류를 받은 뒤에도 로그에 남을 수 있습니다. observer나 trace link의 실패는 실행을 막지 않습니다. 횟수는 `runtime.audit.observer_failures`, `runtime.audit.trace_link_failures`, `OtelBridge.failures`에서 읽습니다. 경고는 타입만 싣고 1, 2, 4, 8…번째 실패에만 남습니다. outbox 저장소는 `max_pending_bytes`에 닿으면 새 이벤트를 거부해 같은 결과가 됩니다. 감사 저장소가 가용성 경로에 있습니다.
 - 비동기 sink는 기본적으로 쓰기 하나를 최대 30초 기다립니다(`write_timeout`, `None`이면 무제한). JSONL sink도 파일 잠금을 최대 30초 기다립니다. 그래서 감사 저장소가 멈추면 무기한 대기 대신 `audit_unavailable`이 됩니다. 기록하지 못한 `run.completed`, `run.failed` 이벤트도 `audit.unrecorded=true` 속성을 달고 observer에 전달되어 run span이 닫힙니다.
 - outbox는 최소 한 번(at-least-once) 전달합니다. 전송과 offset 기록 사이에 프로세스가 죽으면 같은 이벤트를 다시 보내므로, 받는 쪽에서 `event_id`로 중복을 제거해야 합니다.
-- bridge 문맥 밖(예: `loop.run_in_executor`)의 `observe`는 살아 있는 `OtelBridge` 가운데 가장 엄격한 정책을 따릅니다. 하나라도 `capture_bodies=False`면 본문을 기록하지 않고, 모든 bridge의 `redact`를 적용합니다.
+- bridge 문맥 밖(예: `loop.run_in_executor`)의 `observe`는 `capture_input=True` / `capture_output=True`를 주지 않으면 아무것도 기록하지 않습니다. 주었다면 살아 있는 `OtelBridge` 가운데 가장 엄격한 정책을 따릅니다. 하나라도 `capture_bodies=False`면 본문을 기록하지 않고, 모든 bridge의 `redact`를 적용합니다.
 - `OutputGate`는 `GateResult.value`로 검사한 값의 복사본을 돌려줍니다. 검사 중 값이 바뀌었으면 실제로 release된 JSON 값을 돌려줍니다. 복사할 수 없는 값은 그대로 돌려줍니다.
 - `HumanReviewVerifier`는 승인을 요청한 요청자·테넌트와 같은 run에서만 승인을 받아들입니다(다르면 `human_review_principal_mismatch`).
 - 정책 번들을 쓰면 Receipt에 번들 버전이 실립니다. 번들이 바뀐 뒤에는 이전 번들에서 발급한 Receipt를 믿지 않고 release가 다시 검증합니다.
 - 감사 저장소 인터페이스는 동기입니다. 함께 든 저장소는 호출한 스레드에서 이벤트마다 내구성을 확보합니다. JSONL·outbox 저장소는 `fsync`를 부르고, SQLite 저장소는 `synchronous=FULL`로 씁니다.
-- `VerifiedStream`은 출력 전체(기본 1 MiB)를 버퍼에 담았다가 송출 뒤에 보냅니다. 토큰 단위로 검증하며 내보내는 스트리밍은 없습니다.
+- `VerifiedStream`은 출력 전체(기본 1 MiB)를 버퍼에 담았다가 송출 뒤에 보냅니다. 토큰 단위로 검증하며 내보내는 스트리밍은 없습니다. 내보내는 청크는 하나하나가 그 자체로 올바른 UTF-8입니다.
 - 커널, 열린 실행, Permit은 한 프로세스 안에 있으므로 실행과 Receipt는 프로세스나 호스트 사이에서 공유되지 않습니다. [워커나 레플리카를 여러 개 두고 배포하기](#워커나-레플리카를-여러-개-두고-배포하기)를 보십시오.
 - 감사 저장소는 위변조를 막지 않습니다.
 
@@ -815,7 +871,7 @@ motif-agent check --app module:function [--posture secure|development] [--forbid
 - `--app`은 `AgentApp`을 돌려주는 함수를 가리킵니다. 모듈은 현재 작업 디렉터리에서도 찾습니다.
 - 종료 코드: `0` 성공, `2` 사용법 오류, `1` 실패, `3` `run --fail-on-block`에서 송출이 막힘, `4` `check` 실패. 송출이 막혀도 실행 자체는 성공이므로 `--fail-on-block`이 없으면 `0`으로 끝납니다. 실패는 표준 오류에 `devtools/cli.py: <명령>: <예외 타입>: <메시지>` 형식으로 씁니다.
 - `run`은 posture가 개발용이 아닌 런타임을 거부합니다. `ReleaseResult`의 결정·사유·내용·진단 코드 또는 에이전트가 돌려준 JSON 값을 출력하고, 이어서 `run_id`를 출력합니다. 기록 전용 송출이면 `unenforced: <결정>` 줄이 더해집니다.
-- `run --replay DIR`은 등록된 모든 어댑터를 `FileRecordVault` 디렉터리의 녹화본으로 바꿉니다. 녹화본이 없는 호출은 실제 모델이나 도구로 가지 않고 실패합니다.
+- `run --replay DIR`은 등록된 모든 어댑터를 `FileRecordVault` 디렉터리의 녹화본으로 바꿉니다. 녹화본이 없는 호출은 실제 모델이나 도구로 가지 않고 실패합니다. 녹화본은 경로, payload 다이제스트, 그리고 같은 경로와 다이제스트를 가진 호출 가운데의 순서로 대응시키며, 순서는 각 호출이 시작될 때 셉니다. 그래서 동시 호출도 결정적으로 재생되고, 한 경로의 녹화본이 다른 경로에 응답하는 일은 없습니다. 형식 2 이전에 쓴 녹화본에는 경로가 없어서 `Replayer(legacy_route=...)`로 지정한 경로 하나에서만 재생됩니다. 앱의 경로가 하나뿐이면 `--replay`가 그 경로를 지정합니다.
 - `run --fail-on-block`은 실제로 내보내진 결정이 `release`가 아니면 `3`으로 끝납니다. 기록 전용 송출은 `release`로 내보내지므로 `0`이고, 강제했다면 나왔을 결정을 표준 오류의 경고 한 줄로 알립니다.
 - `check`는 앱을 불러와 `runtime.security_report()`를 출력합니다. posture, 약화 여부, `DISABLED`나 `NOT_DECLARED`인 보호와 그 detail을 보이며 `--format json`은 같은 내용을 JSON으로 냅니다. `--forbid-development`는 posture가 development면 `4`로 끝납니다. `--posture secure`는 development 런타임이면 부족한 보호 목록과 함께 `4`, 약화된 SECURE 런타임이어도 `4`입니다. `--posture development`는 보고만 합니다. `warnings:` 목록(JSON의 `"warnings"`, 표준 오류의 `warning:` 줄)은 검사를 실패시키지 않는 조합을 알립니다. 예를 들어 메모리 효과 저널에 `key_scope="global"` 도구를 쓰는 경우이며, 경고는 종료 코드를 바꾸지 않습니다.
 - `trace --spans`는 `span_file_provider`가 쓴 JSON Lines 파일에서 한 실행의 span 트리(run, `agent.invoke`, `agent.block`, `agent.operation`, `agent.verification`, 송출 결정, `ERROR` 상태)를 재구성하고, 읽지 못한 줄은 표준 오류로 경고합니다. `--format tree`는 들여쓴 트리, `mermaid`는 순서도, `json`은 전체 기록을 출력합니다. `--spans`와 `--audit`을 함께 주면 span이 우선이고, span 파일이 없거나 해당 실행의 span이 없을 때만 감사 로그를 씁니다. 폴백은 표준 오류에 한 줄 안내를 남기고 span과 같은 `json`, `mermaid`, `tree` 형태(에이전트 호출은 `agent.invoke`, 위임은 `agent.delegate`, 실패한 연산·검증은 `ERROR`)로 출력합니다. 둘 다 생략하면 현재 디렉터리와 `.motif/`에서 `spans.jsonl`, `audit.jsonl`을 찾고, 하나도 없으면 찾아본 경로를 나열하며 `1`로 끝납니다.

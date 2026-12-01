@@ -12,20 +12,126 @@
    "summary:keyword_only=",
    "trace:keyword_only="
   ],
+  "AsyncJsonlAuditSink": [
+   "path:positional_or_keyword",
+   "durable:keyword_only=",
+   "max_pending:keyword_only=",
+   "write_timeout:keyword_only=",
+   "max_batch:keyword_only="
+  ],
+  "Ed25519Signer": [
+   "key_id:positional_or_keyword",
+   "private_key:positional_or_keyword"
+  ],
+  "Ed25519Verifier": [
+   "key_id:positional_or_keyword",
+   "public_key:positional_or_keyword"
+  ],
+  "FileEffectJournal": [
+   "path:positional_or_keyword",
+   "anchor:positional_or_keyword=",
+   "require_anchor:positional_or_keyword=",
+   "max_batch:keyword_only="
+  ],
+  "FileStateLog": [
+   "path:positional_or_keyword",
+   "anchor:keyword_only="
+  ],
+  "JsonlAuditSink": [
+   "path:positional_or_keyword",
+   "durable:keyword_only="
+  ],
   "Module": [
    "name:positional_or_keyword",
    "requires:keyword_only=",
    "calls:keyword_only="
   ],
+  "Permission": [
+   "resource:positional_or_keyword",
+   "action:positional_or_keyword"
+  ],
+  "PolicyBundle": [
+   "bundle_id:positional_or_keyword",
+   "version:positional_or_keyword",
+   "issued_at:positional_or_keyword",
+   "soft_expires_at:positional_or_keyword",
+   "hard_expires_at:positional_or_keyword",
+   "layers:positional_or_keyword",
+   "route_risks:positional_or_keyword=",
+   "default_risk:positional_or_keyword=",
+   "tag:positional_or_keyword="
+  ],
+  "PolicyHolder": [
+   "verifier:positional_or_keyword",
+   "clock:positional_or_keyword=",
+   "relaxation_verifier:keyword_only=",
+   "minimum_version:keyword_only=",
+   "state_log:keyword_only=",
+   "state_mode:keyword_only=",
+   "expected_log_id:keyword_only="
+  ],
+  "PolicyLayer": [
+   "name:positional_or_keyword",
+   "required_dimensions:positional_or_keyword=",
+   "allowed_permissions:positional_or_keyword=",
+   "forbidden_permissions:positional_or_keyword=",
+   "requirements:positional_or_keyword=",
+   "revisable_dimensions:positional_or_keyword=",
+   "human_review_dimensions:positional_or_keyword="
+  ],
+  "PostgresEffectJournal": [
+   "dsn:positional_or_keyword",
+   "owner_id:keyword_only=",
+   "lease_seconds:keyword_only=",
+   "max_listed:keyword_only=",
+   "connect_timeout_seconds:keyword_only=",
+   "renew_interval_seconds:keyword_only=",
+   "max_dispatch_seconds:keyword_only="
+  ],
   "PostureRefused": "callable",
+  "PrincipalContext": [
+   "requester:positional_or_keyword",
+   "actor:positional_or_keyword",
+   "service:positional_or_keyword",
+   "tenant_id:positional_or_keyword",
+   "delegation_chain:positional_or_keyword=",
+   "delegation_proofs:positional_or_keyword="
+  ],
+  "PrincipalRef": [
+   "kind:positional_or_keyword",
+   "id:positional_or_keyword"
+  ],
+  "RiskTier": [
+   "values:var_positional"
+  ],
+  "SHARED_TENANT": "str",
   "SigningKeys": [
    "receipt_signer:positional_or_keyword",
    "receipt_verifier:positional_or_keyword",
    "label_signer:positional_or_keyword=",
    "label_verifier:positional_or_keyword="
+  ],
+  "StateMode": [
+   "values:var_positional"
+  ],
+  "StaticDirectory": [
+   "grants:positional_or_keyword=",
+   "tenants:keyword_only="
+  ],
+  "generate_private_key": [],
+  "private_key_from_pem": [
+   "pem:positional_or_keyword"
+  ],
+  "require_secure_posture": [
+   "target:positional_or_keyword"
+  ],
+  "seal": [
+   "signer:positional_or_keyword",
+   "bundle:positional_or_keyword"
   ]
  },
  "motif.agent.blocks": {
+  "BlockInvalid": "callable",
   "json_value": [
    "value:positional_or_keyword"
   ]
@@ -969,21 +1075,34 @@
    "identity:positional_or_keyword",
    "principal:positional_or_keyword"
   ],
+  "DefinitelyNotExecuted": "callable",
   "Diagnostic": [
    "code:positional_or_keyword",
    "target:positional_or_keyword=",
    "detail:positional_or_keyword="
   ],
+  "EffectCertainty": [
+   "values:var_positional"
+  ],
+  "EffectError": "callable",
   "EffectIdConflict": [
    "message:positional_or_keyword",
    "effect_id:keyword_only=",
-   "state:keyword_only="
+   "state:keyword_only=",
+   "certainty:keyword_only="
   ],
   "EffectKeyRequired": "callable",
   "EffectOutcome": [
    "effect_id:positional_or_keyword",
    "state:positional_or_keyword",
-   "result:positional_or_keyword"
+   "result:positional_or_keyword",
+   "cause:positional_or_keyword="
+  ],
+  "EffectRecordExists": [
+   "effect_id:positional_or_keyword",
+   "journal_id:keyword_only",
+   "state:keyword_only",
+   "certainty:keyword_only"
   ],
   "EffectState": [
    "values:var_positional"
@@ -1030,6 +1149,7 @@
    "release:positional_or_keyword"
   ],
   "InMemoryRunStore": [],
+  "JournalUnavailable": "callable",
   "JournaledBackend": [
    "runtime:positional_or_keyword",
    "agents:positional_or_keyword",
@@ -1040,6 +1160,10 @@
   ],
   "ListSink": [],
   "MODEL_ACTION": "str",
+  "MediationDenied": [
+   "reason:positional_or_keyword",
+   "detail:positional_or_keyword="
+  ],
   "NativeBackend": [
    "runtime:positional_or_keyword",
    "agents:positional_or_keyword",
@@ -1189,6 +1313,15 @@
    "allow_agent_cycles:keyword_only=",
    "require_released_returns:keyword_only="
   ],
+  "RuntimeClosed": "callable",
+  "RuntimeHealth": [
+   "closed:positional_or_keyword",
+   "open_runs:positional_or_keyword",
+   "journal_ok:positional_or_keyword",
+   "audit_ok:positional_or_keyword",
+   "audit_pending:positional_or_keyword=",
+   "detail:positional_or_keyword="
+  ],
   "SdkError": "callable",
   "SdkWarning": "callable",
   "SecurityConfig": [
@@ -1308,6 +1441,9 @@
    "calls:keyword_only="
   ],
   "current_operation_id": [],
+  "effect_fields": [
+   "error:positional_or_keyword"
+  ],
   "json_adapter": [
    "function:positional_or_keyword"
   ],

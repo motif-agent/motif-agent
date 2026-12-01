@@ -1,4 +1,5 @@
 from collections.abc import Callable, Mapping
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -18,15 +19,112 @@ POLICY_DENIED = "policy_denied"
 
 
 class PrincipalDirectory(Protocol):
+    """Answers which permissions a principal holds.
+
+    ``permissions_of(principal)`` is the required, tenant-blind lookup. A directory may also
+    define ``permissions_for(principal, tenant_id)``; when it does, every permission check
+    calls that method with the tenant of the authenticated ``PrincipalContext`` and never
+    calls ``permissions_of``. A directory without ``permissions_for`` grants the same
+    permissions to a user id in every tenant, so it fits a single-tenant deployment only;
+    ``Runtime.security_report()`` says so in the ``permission_policy`` detail.
+    """
+
     def permissions_of(self, principal: PrincipalRef) -> frozenset[Permission]: ...
 
 
+Grants = Mapping[PrincipalRef, frozenset[Permission]]
+
+
 class StaticDirectory:
-    def __init__(self, grants: Mapping[PrincipalRef, frozenset[Permission]]) -> None:
-        self._grants = dict(grants)
+    """A fixed, in-process ``PrincipalDirectory``.
+
+    ``StaticDirectory(grants)`` is single-tenant: every grant applies whatever the caller's
+    tenant is. ``StaticDirectory(tenants={tenant_id: grants, ...})`` is multi-tenant: a
+    principal holds only the grants listed under its own tenant, plus the grants listed under
+    ``SHARED_TENANT`` (meant for service and agent principals that serve every tenant). An
+    unknown, empty or ``SHARED_TENANT`` caller tenant holds nothing, and so does the
+    tenant-blind ``permissions_of``. The two forms cannot be mixed.
+    """
+
+    def __init__(
+        self,
+        grants: Grants | None = None,
+        *,
+        tenants: Mapping[str, Grants] | None = None,
+    ) -> None:
+        if tenants is not None and grants is not None:
+            raise ValueError(
+                "core/mediation/permission.py: StaticDirectory: pass grants (single tenant) or "
+                "tenants (multi-tenant), not both; put shared grants under "
+                f"tenants['{SHARED_TENANT}']"
+            )
+        for tenant_id in tenants or {}:
+            if not isinstance(tenant_id, str) or not tenant_id:
+                raise ValueError(
+                    "core/mediation/permission.py: StaticDirectory: tenant ids must be "
+                    "non-empty strings"
+                )
+        self._grants = dict(grants or {})
+        self._tenants = (
+            None
+            if tenants is None
+            else {tenant_id: dict(scoped) for tenant_id, scoped in tenants.items()}
+        )
+
+    @property
+    def tenant_scoped(self) -> bool:
+        """True when grants were given per tenant through ``tenants=``."""
+        return self._tenants is not None
 
     def permissions_of(self, principal: PrincipalRef) -> frozenset[Permission]:
+        """Tenant-blind lookup: all grants when single-tenant, nothing when tenant-scoped."""
+        if self._tenants is not None:
+            return frozenset()
         return self._grants.get(principal, frozenset())
+
+    def permissions_for(self, principal: PrincipalRef, tenant_id: str) -> frozenset[Permission]:
+        """The grants ``principal`` holds when acting in ``tenant_id``.
+
+        A single-tenant directory answers through ``permissions_of``, so a subclass that
+        overrides ``permissions_of`` keeps working.
+        """
+        if self._tenants is None:
+            return self.permissions_of(principal)
+        if not tenant_id or tenant_id == SHARED_TENANT:
+            return frozenset()
+        own = self._tenants.get(tenant_id, {}).get(principal, frozenset())
+        shared = self._tenants.get(SHARED_TENANT, {}).get(principal, frozenset())
+        return own | shared
+
+
+def permissions_in_tenant(
+    directory: PrincipalDirectory, principal: PrincipalRef, tenant_id: str
+) -> frozenset[Permission]:
+    """The single tenant-aware permission lookup used by every permission check."""
+    scoped = getattr(directory, "permissions_for", None)
+    held: object = (
+        scoped(principal, tenant_id) if callable(scoped) else directory.permissions_of(principal)
+    )
+    if not isinstance(held, AbstractSet):
+        _discard(held)
+        raise TypeError(
+            "core/mediation/permission.py: directory: lookups must be synchronous and return "
+            "a set of permissions"
+        )
+    return frozenset(held)
+
+
+def _discard(pending: object) -> None:
+    close = getattr(pending, "close", None)
+    if callable(close):
+        close()
+
+
+def isolates_tenants(directory: PrincipalDirectory) -> bool:
+    """Whether ``directory`` scopes grants by tenant, as reported by ``security_report()``."""
+    if not callable(getattr(directory, "permissions_for", None)):
+        return False
+    return getattr(directory, "tenant_scoped", True) is True
 
 
 @dataclass(frozen=True)
@@ -66,15 +164,16 @@ class PermissionRule:
                 return proof_violation
         elif principal.delegation_chain and self._allowed_delegations is None:
             return "delegation_unverified"
-        held = self._directory.permissions_of(principal.service)
+        tenant_id = principal.tenant_id
+        held = permissions_in_tenant(self._directory, principal.service, tenant_id)
         for agent in principal.agents:
-            held = held & self._directory.permissions_of(agent)
+            held = held & permissions_in_tenant(self._directory, agent, tenant_id)
         if self._delegation_proofs is not None:
             delegated_scope = self._delegation_proofs.scope_of(principal)
             if delegated_scope is not None:
                 held = held & delegated_scope
         if operation.mode is ExecutionMode.DELEGATED:
-            held = held & self._directory.permissions_of(principal.requester)
+            held = held & permissions_in_tenant(self._directory, principal.requester, tenant_id)
             return None if permission in held else "permission_denied"
         purpose = self._purposes.get(operation.purpose_id or "")
         if purpose is None:

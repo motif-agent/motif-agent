@@ -1,0 +1,85 @@
+"""DX-009: opt-in assertion of the SECURE posture and development-in-server warnings."""
+
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from app_support import Recorded, secure_kwargs, security_for
+from motif.agent import App
+from motif.agent.core.assurance.registry import AssuranceRegistry
+from motif.agent.core.effects import InMemoryJournal
+from motif.agent.sdk import Runtime, SdkWarning
+from motif.agent.sdk.security.config import SecurityConfigurationError, require_secure_posture
+
+
+def test_development_runtime_is_refused() -> None:
+    with pytest.raises(SecurityConfigurationError, match="posture"):
+        require_secure_posture(Runtime.development())
+
+
+def test_development_app_is_refused() -> None:
+    with pytest.raises(SecurityConfigurationError, match="posture"):
+        require_secure_posture(App.development(summary=False))
+
+
+def test_secure_app_passes_and_returns_report(tmp_path: Path) -> None:
+    app = App.secure(**{**secure_kwargs(tmp_path), "summary": False})
+    report = require_secure_posture(app)
+    assert report.weakened is False
+    assert require_secure_posture(app.runtime) == report
+
+
+def test_weakened_secure_runtime_is_refused(tmp_path: Path) -> None:
+    weakened = _weakened_runtime(tmp_path)
+    assert weakened.security_report().weakened is True
+    with pytest.raises(SecurityConfigurationError, match="weakened"):
+        require_secure_posture(weakened)
+
+
+def test_object_without_report_is_refused() -> None:
+    with pytest.raises(SecurityConfigurationError):
+        require_secure_posture(object())
+
+
+@pytest.mark.parametrize("value", ["prod", "PRD", " live "])
+def test_production_like_environment_warns(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    monkeypatch.setenv("MOTIF_ENV", value)
+    with pytest.warns(SdkWarning, match="MOTIF_ENV"):
+        Runtime.development()
+
+
+def test_server_launcher_warns_without_declared_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("MOTIF_ENV", raising=False)
+    monkeypatch.setattr("sys.argv", ["/srv/venv/bin/gunicorn", "app:api"])
+    with pytest.warns(SdkWarning, match="server"):
+        assert App.development(summary=False).runtime is not None
+
+
+def test_declared_development_environment_does_not_warn(
+    monkeypatch: pytest.MonkeyPatch, recwarn: pytest.WarningsRecorder
+) -> None:
+    monkeypatch.setenv("MOTIF_ENV", "development")
+    monkeypatch.setattr("sys.argv", ["/srv/venv/bin/uvicorn", "app:api"])
+    Runtime.development()
+    assert not [w for w in recwarn if issubclass(w.category, SdkWarning)]
+
+
+def test_production_still_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MOTIF_ENV", "production")
+    with pytest.raises(SecurityConfigurationError):
+        Runtime.development()
+
+
+def _weakened_runtime(tmp_path: Path) -> Runtime:
+    kwargs = secure_kwargs(tmp_path)
+    security = replace(security_for(kwargs), allow_volatile_effect_journal=True)
+    return Runtime.local(
+        registry=AssuranceRegistry(),
+        verifiers=[],
+        security=security,
+        journal=InMemoryJournal(),
+        audit=Recorded(),
+    )

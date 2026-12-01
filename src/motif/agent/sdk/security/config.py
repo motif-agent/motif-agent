@@ -1,12 +1,15 @@
 import os
+import sys
+import warnings
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
 from typing import NoReturn
 
+from motif.agent.core.assurance.receipt import Diagnostic
 from motif.agent.core.assurance.registry import AssuranceRegistry, RegistryError
-from motif.agent.core.assurance.release import ReleasePolicy
+from motif.agent.core.assurance.release import ReleasePolicy, dimensions_of
 from motif.agent.core.effects import EffectJournal, InMemoryJournal, JournalUnavailable
 from motif.agent.core.mediation.authorization import (
     ApprovalLedger,
@@ -31,7 +34,12 @@ from motif.agent.core.mediation.kernel import (
     Route,
     Rule,
 )
-from motif.agent.core.mediation.permission import POLICY_DENIED, PrincipalDirectory, ServicePurpose
+from motif.agent.core.mediation.permission import (
+    POLICY_DENIED,
+    PrincipalDirectory,
+    ServicePurpose,
+    isolates_tenants,
+)
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import (
     AllowedDelegations,
@@ -42,12 +50,14 @@ from motif.agent.core.policy.bundle import (
     BundlePermissionRule,
     BundlePhase,
     BundleRule,
+    PolicyBundle,
     PolicyHolder,
 )
 from motif.agent.core.policy.genesis import StateMode
 from motif.agent.core.policy.layers import EffectivePolicy, PolicyLayer, combine
 from motif.agent.core.signing import SignatureVerifier, Signer, is_symmetric
 from motif.agent.sdk.audit.emitter import AuditEmitter
+from motif.agent.sdk.errors import SdkWarning
 
 EnvironmentRequirement = frozenset[Capability] | EnvironmentProfile
 
@@ -55,6 +65,8 @@ RELEASE_ROUTE: Route = (OperationKind.RELEASE, "release", "release")
 DISCLOSURE_KINDS = frozenset({OperationKind.MODEL_CALL, OperationKind.RELEASE})
 OUTBOUND_SOURCE_KINDS = frozenset({OperationKind.TOOL_CALL, OperationKind.INVOKE})
 UNAVAILABLE_DIMENSION = "security.release_policy_unavailable"
+RELEASE_POLICY_INVALID = "release_policy_invalid"
+UNKNOWN_DIMENSION = "unknown_dimension"
 DEVELOPMENT_RECEIPT_KEY = b"local-development-key-not-secret"
 DEVELOPMENT_LABEL_KEY = b"local-development-label-key-not-secret"
 MIN_SIGNING_KEY_BYTES = 32
@@ -200,8 +212,40 @@ def production_environment() -> bool:
     return os.environ.get(ENVIRONMENT_VARIABLE, "").strip().lower() == PRODUCTION
 
 
+PRODUCTION_ALIASES = frozenset({"prod", "prd", "live"})
+DECLARED_NON_PRODUCTION = frozenset({"development", "dev", "local", "test", "testing", "ci"})
+SERVER_LAUNCHERS = frozenset({"gunicorn", "uvicorn", "hypercorn", "daphne", "granian"})
+
+
+def _development_risk() -> str | None:
+    value = os.environ.get(ENVIRONMENT_VARIABLE, "").strip().lower()
+    if value in PRODUCTION_ALIASES:
+        return f"{ENVIRONMENT_VARIABLE}={value!r} looks like production"
+    if value in DECLARED_NON_PRODUCTION:
+        return None
+    launcher = os.path.basename(sys.argv[0]) if sys.argv else ""
+    if launcher in SERVER_LAUNCHERS:
+        return (
+            f"the process looks like a {launcher} server and {ENVIRONMENT_VARIABLE} does not "
+            "declare a development environment"
+        )
+    return None
+
+
 def refuse_development_in_production(config: "SecurityConfig") -> None:
-    if config.posture is SecurityPosture.DEVELOPMENT and production_environment():
+    if config.posture is not SecurityPosture.DEVELOPMENT:
+        return
+    risk = None if production_environment() else _development_risk()
+    if risk is not None:
+        warnings.warn(
+            f"sdk/security/config.py: posture: DEVELOPMENT posture while {risk}; it is not a "
+            f"production protection level. Set {ENVIRONMENT_VARIABLE}={PRODUCTION} to refuse it, "
+            f"{ENVIRONMENT_VARIABLE}=development to silence this, and call "
+            "require_secure_posture(app) at startup to fail fast",
+            SdkWarning,
+            stacklevel=3,
+        )
+    if production_environment():
         fail(
             "posture",
             f"{ENVIRONMENT_VARIABLE}={PRODUCTION} does not allow the DEVELOPMENT posture "
@@ -209,6 +253,31 @@ def refuse_development_in_production(config: "SecurityConfig") -> None:
             "without runtime=); build a SECURE runtime with App.secure(...) or "
             "Runtime.local(security=SecurityConfig(...)) and pass it to OutputGate(runtime=...)",
         )
+
+
+def require_secure_posture(target: object) -> SecurityReport:
+    """Raise unless ``target`` runs in the SECURE posture with no protection disabled.
+
+    ``target`` is a ``Runtime`` or an ``App`` (its ``runtime`` is built if needed). Call it
+    once at service startup: it raises ``SecurityConfigurationError`` when the posture is
+    DEVELOPMENT or ``security_report().weakened`` is true (an ``allow_*`` opt-out turned a
+    protection off), and otherwise returns the report. It checks configuration only; it
+    does not check that a policy bundle is fresh, which the runtime enforces per operation.
+    """
+    report_of = getattr(target, "security_report", None)
+    if not callable(report_of):
+        report_of = getattr(getattr(target, "runtime", None), "security_report", None)
+    if not callable(report_of):
+        fail("require_secure_posture", f"{type(target).__name__} is not a Runtime or an App")
+    report = report_of()
+    if not isinstance(report, SecurityReport):
+        fail("require_secure_posture", "security_report() did not return a SecurityReport")
+    if report.posture is not SecurityPosture.SECURE:
+        fail("posture", f"is {report.posture.value}; the SECURE posture is required")
+    if report.weakened:
+        disabled = sorted(protection.value for protection in report.disabled)
+        fail("security_report", f"is weakened; disabled protections: {disabled}")
+    return report
 
 
 def environment_capabilities(config: SecurityConfig) -> dict[Route, frozenset[Capability]]:
@@ -589,8 +658,15 @@ def _validate_audit(config: SecurityConfig, audit: AuditEmitter | None) -> None:
 
 @dataclass(frozen=True)
 class ReleaseBasis:
+    """The release policy in force, or the reason (``denial``) every release is blocked.
+
+    ``diagnostics`` explains a denial when it can, for example one ``unknown_dimension``
+    diagnostic per dimension behind ``release_policy_invalid``.
+    """
+
     policy: ReleasePolicy | None
     denial: str | None
+    diagnostics: tuple[Diagnostic, ...] = ()
 
 
 class FailClosedRule:
@@ -605,10 +681,34 @@ class FailClosedRule:
             return f"{self._name}_unavailable"
 
 
+def release_basis_of(effective: EffectivePolicy, registry: AssuranceRegistry) -> ReleaseBasis:
+    """The one check that a policy fits a registry, shared by construction, release and offer."""
+    try:
+        return ReleaseBasis(effective.release_policy(registry), None)
+    except RegistryError:
+        referenced = effective.required_dimensions.union(
+            effective.revisable_dimensions,
+            effective.human_review_dimensions,
+            *(dimensions_of(node) for node in effective.requirements),
+        )
+        unknown = sorted(referenced - registry.known_dimensions())
+        found = tuple(Diagnostic(UNKNOWN_DIMENSION, dimension) for dimension in unknown)
+        return ReleaseBasis(None, RELEASE_POLICY_INVALID, found)
+
+
+def _invalid_detail(basis: ReleaseBasis) -> str:
+    unknown = [d.target for d in basis.diagnostics if d.code == UNKNOWN_DIMENSION]
+    return f"unregistered dimensions {unknown}" if unknown else "invalid release policy"
+
+
 class _HolderRelease:
     def __init__(self, holder: PolicyHolder, registry: AssuranceRegistry) -> None:
         self._holder = holder
         self._registry = registry
+
+    def problem(self, bundle: PolicyBundle) -> str | None:
+        basis = release_basis_of(bundle.effective_policy(), self._registry)
+        return None if basis.denial is None else _invalid_detail(basis)
 
     def basis(self) -> ReleaseBasis:
         denial = self._holder.denial_reason(RELEASE_ROUTE)
@@ -617,10 +717,7 @@ class _HolderRelease:
         effective = self._holder.effective_policy()
         if effective is None:
             return ReleaseBasis(None, "no_policy_bundle")
-        try:
-            return ReleaseBasis(effective.release_policy(self._registry), None)
-        except RegistryError:
-            return ReleaseBasis(None, "release_policy_invalid")
+        return release_basis_of(effective, self._registry)
 
     def permission_denial(self, permission: Permission) -> str | None:
         effective = self._holder.effective_policy()
@@ -652,8 +749,9 @@ def _release_source(
             fail("policy_layers", "are required without a policy_holder")
         return _StaticRelease(combine(list(policy_layers)), registry)
     release = _HolderRelease(holder, registry)
-    if release.basis().denial == "release_policy_invalid":
-        fail("policy_holder", "the current bundle references unregistered dimensions")
+    current = release.basis()
+    if current.denial == RELEASE_POLICY_INVALID:
+        fail("policy_holder", f"the current bundle references {_invalid_detail(current)}")
     return release
 
 
@@ -750,6 +848,7 @@ class ProtectionFacts:
     audit_write_failures: bool
     audit_fail_closed: bool
     release_enforced: bool = True
+    directory_isolates_tenants: bool = False
 
 
 class SecurityAssembly:
@@ -865,6 +964,8 @@ class SecurityAssembly:
 
     def bind(self, kernel: Kernel) -> None:
         if self._holder is not None:
+            if isinstance(self._release, _HolderRelease):
+                self._holder.add_validator(self._release.problem)
             self._holder.attach(kernel)
             if self._ledger is not None:
                 self._holder.attach(self._ledger)
@@ -903,6 +1004,10 @@ class SecurityAssembly:
             audit_write_failures=audit is not None and bool(audit.write_failures),
             audit_fail_closed=audit is not None and audit.fail_closed,
             release_enforced=self.release_enforced,
+            directory_isolates_tenants=(
+                config.principal_directory is not None
+                and isolates_tenants(config.principal_directory)
+            ),
         )
 
     @property

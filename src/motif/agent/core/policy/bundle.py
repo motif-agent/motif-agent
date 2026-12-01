@@ -1,8 +1,8 @@
 import json
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any, Protocol
 
@@ -54,12 +54,22 @@ class BundleRejection(StrEnum):
     ROLLBACK = "rollback"
     RELAXATION_NOT_APPROVED = "relaxation_not_approved"
     STATE_UNAVAILABLE = "state_unavailable"
+    INVALID_POLICY = "invalid_policy"
+    """A validator bound to the holder (each runtime's registry check) refused the bundle."""
 
 
 class BundleRejected(Exception):
-    def __init__(self, reason: BundleRejection) -> None:
-        super().__init__(f"core/policy/bundle.py: rejection: {reason.value}")
+    """``PolicyHolder.offer`` refused a bundle; the active bundle is unchanged.
+
+    ``reason`` is the stable code; ``detail`` explains it when there is more to say, such as
+    the unknown dimensions behind ``INVALID_POLICY``.
+    """
+
+    def __init__(self, reason: BundleRejection, detail: str = "") -> None:
+        suffix = f": {detail}" if detail else ""
+        super().__init__(f"core/policy/bundle.py: rejection: {reason.value}{suffix}")
         self.reason = reason
+        self.detail = detail
 
 
 class RevocationNotDurable(BundleRejected):
@@ -70,6 +80,7 @@ class RevocationNotDurable(BundleRejected):
             "durable",
         )
         self.reason = BundleRejection.STATE_UNAVAILABLE
+        self.detail = ""
 
 
 @dataclass(frozen=True)
@@ -359,11 +370,26 @@ def _label_of(bundle: PolicyBundle | None, revoked: bool) -> str:
     return f"bundle:{bundle.bundle_id}@{bundle.version}{suffix}"
 
 
+BundleValidator = Callable[[PolicyBundle], str | None]
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
 class PolicyHolder:
+    """The active, signed policy bundle of one or more runtimes.
+
+    ``PolicyHolder(verifier)`` checks offered bundles with ``verifier`` and reads the time
+    from the system clock (pass ``clock`` to control time in tests). ``offer(bundle)``
+    activates a newer signed bundle or raises ``BundleRejected`` and keeps the current one.
+    With ``state_log`` the accepted bundle and revocations survive a restart.
+    """
+
     def __init__(
         self,
         verifier: SignatureVerifier,
-        clock: Clock,
+        clock: Clock | None = None,
         *,
         relaxation_verifier: SignatureVerifier | None = None,
         minimum_version: int = 0,
@@ -374,12 +400,13 @@ class PolicyHolder:
         check_state_arguments("core/policy/bundle.py", state_log, state_mode, expected_log_id)
         self._verifier = verifier
         self._relaxation_verifier = relaxation_verifier
-        self._clock = clock
+        self._clock: Clock = clock if clock is not None else _utc_now
         self._highest_version = minimum_version - 1
         self._current: PolicyBundle | None = None
         self._revoked: set[tuple[str, int]] = set()
         self._pending_durable: set[tuple[str, int]] = set()
         self._sinks: list[PolicyVersionSink] = []
+        self._validators: list[BundleValidator] = []
         self._lock = threading.Lock()
         self._minimum_version = minimum_version
         self._state: DurableStateLog | None = None
@@ -437,6 +464,18 @@ class PolicyHolder:
             if register_guard is not None:
                 register_guard(self.execution_guard)
 
+    def add_validator(self, validator: BundleValidator) -> None:
+        """Make ``offer`` refuse bundles that ``validator`` finds invalid.
+
+        ``validator(bundle)`` returns ``None`` for a valid bundle or a short description of
+        the problem. Each runtime bound to this holder registers its registry check, so an
+        offered bundle is accepted only when every bound runtime accepts it; otherwise
+        ``offer`` raises ``BundleRejected(INVALID_POLICY)`` and nothing changes. A validator
+        that raises counts as a refusal. It must not call back into the holder.
+        """
+        with self._lock:
+            self._validators.append(validator)
+
     def phase(self) -> BundlePhase:
         with self._lock:
             return self._phase()
@@ -491,8 +530,20 @@ class PolicyHolder:
             raise RevocationNotDurable() from error.__cause__
 
     def offer(self, bundle: PolicyBundle, approval: RelaxationApproval | None = None) -> None:
+        """Activate ``bundle`` or raise ``BundleRejected`` and keep the current one.
+
+        Checks run in this order, all before anything is written or activated: signature,
+        form, expiry, revocation, bundle id, rollback, then the bound validators
+        (``INVALID_POLICY``), then relaxation approval.
+
+        Offering the bundle that is already active (same id, version and signature, for
+        example on every restart after a restore) is a no-op, not a rollback.
+        """
         with self._lock:
+            if self._is_active(bundle):
+                return
             self._check_acceptable(bundle)
+            self._check_valid(bundle)
             previous = self._current
             if previous is not None and relaxes(previous, bundle):
                 self._check_approval(previous, bundle, approval)
@@ -507,6 +558,12 @@ class PolicyHolder:
             self._current = bundle
             self._highest_version = bundle.version
             self._notify()
+
+    def _is_active(self, bundle: PolicyBundle) -> bool:
+        current = self._current
+        if current is None or self._phase() in (BundlePhase.REVOKED, BundlePhase.EXPIRED):
+            return False
+        return encode_bundle(current) == encode_bundle(bundle)
 
     def _append(self, record: Mapping[str, Any]) -> None:
         if self._state is None:
@@ -593,6 +650,15 @@ class PolicyHolder:
             raise BundleRejected(BundleRejection.WRONG_BUNDLE)
         if bundle.version <= self._highest_version:
             raise BundleRejected(BundleRejection.ROLLBACK)
+
+    def _check_valid(self, bundle: PolicyBundle) -> None:
+        for validator in self._validators:
+            try:
+                problem = validator(bundle)
+            except Exception as error:
+                problem = f"validator failed: {type(error).__name__}"
+            if problem is not None:
+                raise BundleRejected(BundleRejection.INVALID_POLICY, problem)
 
     def _check_approval(
         self, previous: PolicyBundle, bundle: PolicyBundle, approval: RelaxationApproval | None

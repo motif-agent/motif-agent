@@ -58,7 +58,8 @@ def combine_verdicts(verdicts: Sequence[Verdict]) -> Verdict:
 
 
 def blocked_by(basis: ReleaseBasis) -> ReleaseResult:
-    return ReleaseResult(ReleaseDecision.BLOCK, None, basis.denial or RELEASE_POLICY_UNAVAILABLE)
+    reason = basis.denial or RELEASE_POLICY_UNAVAILABLE
+    return ReleaseResult(ReleaseDecision.BLOCK, None, reason, basis.diagnostics)
 
 
 def is_shortfall(result: ReleaseResult) -> bool:

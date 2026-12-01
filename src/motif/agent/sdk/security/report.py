@@ -37,9 +37,7 @@ def _protection_states(facts: ProtectionFacts) -> tuple[ProtectionState, ...]:
         _gated(Protection.POLICY_BUNDLE, bundle, f"bundle attached{denial}", absent),
         _gated(Protection.RISK_TIERING, bundle, "unclassified routes are high risk", absent),
         _gated(Protection.EXECUTION_GUARD, bundle, "bundle guard runs at execute time", absent),
-        _gated(
-            Protection.PERMISSION_POLICY, bundle, "bundle policy and directory enforced", absent
-        ),
+        _gated(Protection.PERMISSION_POLICY, bundle, _permission_detail(facts), absent),
         _gated(Protection.DELEGATION_CONTROL, bundle, _delegation_detail(facts), absent),
         _signed_delegation(facts),
         _sealed_release(facts),
@@ -87,6 +85,17 @@ def _audit_state(facts: ProtectionFacts) -> ProtectionState:
         Protection.AUDIT,
         ProtectionStatus.DISABLED,
         "audit_write_failed: the development posture continued without the record",
+    )
+
+
+def _permission_detail(facts: ProtectionFacts) -> str:
+    if facts.directory_isolates_tenants:
+        return "bundle policy and directory enforced; tenant isolation enforced by the directory"
+    return (
+        "bundle policy and directory enforced; the directory has no permissions_for, so "
+        "tenant isolation is not enforced by the directory (single-tenant semantics: a user "
+        "id holds the same grants in every tenant; use StaticDirectory(tenants=...) for "
+        "multi-tenant deployments)"
     )
 
 

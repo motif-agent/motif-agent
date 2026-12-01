@@ -8,6 +8,7 @@ from devtools_support import CHAT_APP, ModuleWriter, module_writer
 from motif.agent.devtools.cli import main
 from motif.agent.sdk import Runtime
 from motif.agent.sdk.security.config import (
+    ClosedEffectJournal,
     Protection,
     ProtectionState,
     ProtectionStatus,
@@ -317,3 +318,38 @@ def test_check_has_no_journal_warning_without_a_global_key(
     assert captured.err == ""
     assert main(["check", "--app", f"{name}:build_run_scoped", "--format", "json"]) == 0
     assert json.loads(capsys.readouterr().out)["warnings"] == []
+
+
+def test_a_static_check_says_it_did_not_contact_the_stores(
+    modules: ModuleWriter, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(CHAT_APP, "chat")
+    force_report(
+        monkeypatch, report(SecurityPosture.SECURE, (Protection.AUDIT, ProtectionStatus.ACTIVE))
+    )
+    assert main(["check", "--app", f"{name}:build", "--posture", "secure"]) == 0
+    assert "not contacted (add --live" in capsys.readouterr().err
+
+
+def test_live_check_reports_ready(
+    modules: ModuleWriter, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(CHAT_APP, "chat")
+    assert main(["check", "--app", f"{name}:build", "--live"]) == 0
+    assert "live: ready" in capsys.readouterr().err
+
+
+def test_live_check_exits_five_when_the_journal_cannot_be_read(
+    modules: ModuleWriter, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(CHAT_APP, "chat")
+
+    def unreachable(self: object) -> tuple[str, ...]:
+        raise ConnectionRefusedError("journal host unreachable")
+
+    monkeypatch.setattr(ClosedEffectJournal, "unfinished", unreachable)
+    assert main(["check", "--app", f"{name}:build", "--live"]) == 5
+    err = capsys.readouterr().err
+    assert "live: journal_unavailable:ConnectionRefusedError" in err
+    assert "live: not ready" in err
+    assert "unreachable" not in err.replace("journal host", "")

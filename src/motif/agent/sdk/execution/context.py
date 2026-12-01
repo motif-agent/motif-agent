@@ -1,7 +1,6 @@
 import asyncio
 import copy
 import functools
-import json
 import logging
 import re
 import uuid
@@ -29,10 +28,13 @@ from motif.agent.core.assurance.release import (
     ReleaseResult,
 )
 from motif.agent.core.audit import AuditEventType
-from motif.agent.core.digest import Snapshot, snapshot_of
+from motif.agent.core.digest import Snapshot, json_value_of, snapshot_of
 from motif.agent.core.effects import (
+    RESERVED_EFFECT_PREFIXES,
     EffectOutcome,
     EffectState,
+    GeneratedEffectId,
+    RetryNotSafe,
 )
 from motif.agent.core.mediation.kernel import (
     MediationDenied,
@@ -60,6 +62,7 @@ from motif.agent.sdk.audit.emitter import (
     OperationAudit,
 )
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
+from motif.agent.sdk.errors import EffectError, EffectIdConflict, certainty_of_state
 from motif.agent.sdk.errors import SdkError as SdkError
 from motif.agent.sdk.execution.adapters import MODEL_ACTION
 from motif.agent.sdk.execution.lifecycle import RunLifecycle
@@ -99,6 +102,55 @@ RESERVED_ANNOTATIONS = frozenset({"role"})
 
 
 NODE_SCOPE_DENIAL = "node_scope"
+EFFECT_RETRY_ATTRIBUTE = "effect_retry"
+
+
+class EffectAuditWriteFailed(AuditWriteFailed, EffectError):
+    """An ``AuditWriteFailed`` raised after an effect reached a journal state.
+
+    It is both an ``AuditWriteFailed`` (the audit store is unavailable, so nothing of the
+    run is released) and an ``EffectError``: ``effect_id``, ``state`` and ``executed`` say
+    what happened to the side effect. When ``executed`` is not ``"no"`` do not retry the
+    request: the effect may already have run. The journal holds its state; repair the audit
+    store and inspect the effect before acting again.
+    """
+
+    def __init__(
+        self,
+        effect_id: str,
+        state: EffectState | None,
+        missing: str = "the audit sink did not record it",
+    ) -> None:
+        name = "not readable" if state is None else state.value
+        super().__init__(
+            f"sdk/execution/context.py: audit: effect '{effect_id}' reached state {name} "
+            f"(certainty: {certainty_of_state(state)}) but {missing}; the journal holds the effect "
+            "state; do not retry before inspecting it"
+        )
+        self.effect_id = effect_id
+        self.state = state
+
+
+def effect_unaudited(
+    in_flight: BaseException | None, failure: AuditWriteFailed
+) -> EffectAuditWriteFailed | None:
+    """Return the error to raise when auditing the failure ``in_flight`` also failed.
+
+    Without this a later audit failure (of ``block.failed`` or ``run.failed``) replaces the
+    effect error and the caller loses ``effect_id`` and ``state``. None means re-raise
+    ``failure`` unchanged; otherwise raise the result ``from failure``.
+    """
+    if isinstance(failure, EffectError) or not isinstance(in_flight, EffectError):
+        return None
+    if in_flight.effect_id is None:
+        return None
+    return EffectAuditWriteFailed(in_flight.effect_id, in_flight.state)
+
+
+def _retried_effect_id(effect_id: str) -> str:
+    if isinstance(effect_id, str) and effect_id.startswith(RESERVED_EFFECT_PREFIXES):
+        return accepted_effect_id(GeneratedEffectId(effect_id))
+    return accepted_effect_id(effect_id)
 
 
 def _new_operation_id() -> str:
@@ -158,6 +210,18 @@ class Context:
         self._invocation = InvocationScope()
         self._isolated = False
         self._nested = False
+        self._effects_reached: set[str] = set()
+
+    @property
+    def effects_reached(self) -> frozenset[str]:
+        """Effect ids this run has tried to start (``call``, ``tool`` or ``retry``).
+
+        A request is safe to send again as a whole only when no effect other than the one
+        that failed was reached: an earlier tool call in the same request may have run, and a
+        new request gets a new run id, so run-scoped keys would not stop it from running
+        again. ``retry_safe_of_error(error, context=ctx)`` applies this rule.
+        """
+        return frozenset(self._effects_reached)
 
     @property
     def run_id(self) -> str:
@@ -349,7 +413,12 @@ class Context:
         self._receipts.clear()
         self._lifecycle.last_release = None
 
-    async def _finish(self, failure: str | None, closing_seconds: float) -> None:
+    async def _finish(
+        self,
+        failure: str | None,
+        closing_seconds: float,
+        in_flight: BaseException | None = None,
+    ) -> None:
         lifecycle = self._lifecycle
         if lifecycle.finished:
             return
@@ -357,16 +426,22 @@ class Context:
         try:
             await lifecycle.drain(closing_seconds)
         except BaseException as error:
-            await self._record_end(failure or failure_reason(error))
+            await self._record_end(failure or failure_reason(error), in_flight or error)
             raise
-        await self._record_end(failure)
+        await self._record_end(failure, in_flight)
 
-    async def _record_end(self, failure: str | None) -> None:
+    async def _record_end(self, failure: str | None, in_flight: BaseException | None) -> None:
         closing = self._close_run(self._lifecycle.last_release, failure=failure)
-        if self._runtime.audit.asynchronous:
-            await asyncio.shield(closing)
-        else:
-            await closing
+        try:
+            if self._runtime.audit.asynchronous:
+                await asyncio.shield(closing)
+            else:
+                await closing
+        except AuditWriteFailed as unrecorded:
+            kept = effect_unaudited(in_flight, unrecorded)
+            if kept is None:
+                raise
+            raise kept from unrecorded
 
     def _operation_audit(self, operation: Operation) -> OperationAudit:
         return OperationAudit(
@@ -399,9 +474,17 @@ class Context:
         )
 
     async def _audit_effect_outcome(
-        self, operation: Operation, outcome: EffectOutcome, effect_id: str, *, replayed: bool
+        self,
+        operation: Operation,
+        outcome: EffectOutcome,
+        effect_id: str,
+        *,
+        replayed: bool,
+        retried: bool = False,
     ) -> None:
         attributes = {"effect_id": effect_id, "effect_state": outcome.state.value}
+        if retried:
+            attributes[EFFECT_RETRY_ATTRIBUTE] = "true"
         if outcome.state is EffectState.CONFIRMED:
             await self._audit_operation(
                 AuditEventType.OPERATION_COMPLETED,
@@ -425,6 +508,12 @@ class Context:
     async def call(
         self, resource: str, action: str, value: Any, *, effect_id: str
     ) -> EffectOutcome:
+        """Run one journaled tool effect through mediation and return its outcome.
+
+        ``effect_id`` must be new. A recorded id raises ``EffectIdConflict`` and nothing
+        runs again; its ``executed`` attribute says what to do next, and ``ctx.retry``
+        re-runs a recorded effect when that is safe.
+        """
         effect_id = accepted_effect_id(effect_id)
         payload = snapshot_of(value)
         operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
@@ -435,6 +524,54 @@ class Context:
             return await effects.run(operation, payload, effect_id=effect_id)
 
         return await self._audited_effect(operation, effect_id, dispatch)
+
+    @leased
+    async def retry(
+        self, resource: str, action: str, value: Any, *, effect_id: str
+    ) -> EffectOutcome:
+        """Run an effect that is already recorded under ``effect_id`` again, when safe.
+
+        Pass the same ``resource``, ``action`` and ``value`` as the first ``ctx.call`` and
+        the ``effect_id`` from the error you got (generated ``r:...``/``g:...`` ids
+        included). The effect is authorized, dispatched, journaled and audited exactly like
+        ``ctx.call``; the audit events carry ``effect_retry=true``.
+
+        It runs only when that is safe: the state is FAILED (it did not run), or UNKNOWN
+        and the route declares ``RecoveryMode.IDEMPOTENT_KEY`` (the provider deduplicates
+        by key) and its dispatch deadline has passed. Otherwise it raises
+        ``EffectIdConflict``: read ``executed``; for an UNKNOWN effect check the provider and
+        settle it with ``runtime.resolve_effect``. An id with no record raises ``SdkError``;
+        start it with ``ctx.call``.
+        """
+        effect_id = _retried_effect_id(effect_id)
+        payload = snapshot_of(value)
+        operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
+        effects = self._runtime.effects
+
+        async def redispatch() -> EffectOutcome:
+            self._require_in_scope(operation)
+            slot = await effects.latest_slot(self._journal_effect_id(effect_id))
+            journal_id, state = slot.journal_id, slot.state
+            if state is None:
+                raise SdkError(
+                    f"sdk/execution/context.py: retry: effect '{effect_id}' has no record to "
+                    "retry; start it with ctx.call"
+                )
+            try:
+                return await effects.retry(operation, payload, effect_id=journal_id)
+            except RetryNotSafe as refused:
+                raise EffectIdConflict(
+                    f"sdk/execution/context.py: retry: effect '{effect_id}' in state "
+                    f"{state.value} (certainty: {slot.certainty.value}) is not safe to retry: "
+                    "a retry needs state failed, or state unknown with recovery "
+                    "idempotent_key after its dispatch deadline, and the same route and "
+                    "value; settle an unknown effect with runtime.resolve_effect",
+                    effect_id=effect_id,
+                    state=state,
+                    certainty=slot.certainty.value,
+                ) from refused
+
+        return await self._audited_effect(operation, effect_id, redispatch, retried=True)
 
     async def tool[R](
         self,
@@ -452,9 +589,14 @@ class Context:
         operation: Operation,
         effect_id: str,
         dispatch: Callable[[], Awaitable[EffectOutcome]],
+        *,
+        retried: bool = False,
     ) -> EffectOutcome:
         await self._open_run()
         attributes = {"effect_id": effect_id}
+        if retried:
+            attributes[EFFECT_RETRY_ATTRIBUTE] = "true"
+        self._effects_reached.add(effect_id)
         with self._runtime.audit.operation(self._operation_audit(operation)) as unit:
             try:
                 outcome = await dispatch()
@@ -469,19 +611,27 @@ class Context:
             except AuditWriteFailed:
                 raise
             except BaseException as error:
-                await self._audit_operation(
-                    AuditEventType.OPERATION_FAILED,
-                    operation,
-                    reason_code=failure_reason(error),
-                    attributes=attributes,
-                )
+                try:
+                    await self._audit_operation(
+                        AuditEventType.OPERATION_FAILED,
+                        operation,
+                        reason_code=failure_reason(error),
+                        attributes=attributes,
+                    )
+                except AuditWriteFailed as unrecorded:
+                    kept = effect_unaudited(error, unrecorded)
+                    if kept is None:
+                        raise
+                    raise kept from unrecorded
                 raise
-        await self._audit_effect_outcome(operation, outcome, effect_id, replayed=False)
-        if unit.unrecorded:
-            raise AuditWriteFailed(
-                f"sdk/execution/context.py: call: effect '{effect_id}' ended {outcome.state} but a "
-                "transition was not recorded"
+        try:
+            await self._audit_effect_outcome(
+                operation, outcome, effect_id, replayed=False, retried=retried
             )
+        except AuditWriteFailed as unrecorded:
+            raise EffectAuditWriteFailed(effect_id, outcome.state) from unrecorded
+        if unit.unrecorded:
+            raise EffectAuditWriteFailed(effect_id, outcome.state, "a transition was not recorded")
         return outcome
 
     def _journal_effect_id(self, effect_id: str) -> str:
@@ -520,7 +670,7 @@ class Context:
                 )
                 raise
         await self._audit_operation(AuditEventType.OPERATION_COMPLETED, operation)
-        return json.loads(content)
+        return json_value_of(content)
 
     def _operation(
         self, kind: OperationKind, resource: str, action: str, payload: Snapshot

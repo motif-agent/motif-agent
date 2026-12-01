@@ -433,6 +433,26 @@ def test_replay_answers_from_a_recording(
     ]
 
 
+def test_replay_reads_a_recording_made_before_routes_were_stored(
+    recording_app: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    recordings = tmp_path / "recordings"
+    assert run_chat(f"{recording_app}:recording", "record-1") == 0
+    (path,) = recordings.iterdir()
+    document = json.loads(path.read_bytes())
+    assert document["route"] == ["model_call", "chat-model", "complete"]
+    for field in ("format", "route", "occurrence"):
+        del document[field]
+    path.write_bytes(json.dumps(document).encode())
+    capsys.readouterr()
+
+    # The app has one adapter route, so a recording without a route can only be its own.
+    assert run_chat(f"{recording_app}:live", "replay-1", "--replay", str(recordings)) == 0
+    assert capsys.readouterr().out.splitlines()[-1] == (
+        f"replay: recording {recordings}, hits 1, misses 0"
+    )
+
+
 def test_replay_needs_an_existing_directory(
     recording_app: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -455,8 +455,9 @@ async def test_two_concurrent_runs_of_one_effect_id_execute_it_once(tmp_path: Pa
     assert journal.batches[0] == 5
     assert sorted(type(outcome).__name__ for outcome in outcomes[:2]) == [
         "EffectOutcome",
-        "IllegalTransition",
+        "EffectRecordExists",
     ]
+    assert sum(isinstance(outcome, IllegalTransition) for outcome in outcomes[:2]) == 1
     assert all(getattr(outcome, "state", None) is EffectState.CONFIRMED for outcome in outcomes[2:])
     assert len(executed) == 4
     assert len([op for op in executed if op.startswith("op-same")]) == 1

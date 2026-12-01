@@ -1,4 +1,3 @@
-import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -6,6 +5,7 @@ from typing import Any, Literal
 
 from motif.agent.core.assurance.receipt import Verifier
 from motif.agent.core.assurance.registry import AssuranceRegistry
+from motif.agent.core.digest import UnverifiableValue, canonical_json, json_value_of
 from motif.agent.core.effects import DefinitelyNotExecuted
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
 from motif.agent.core.runs.clock import Clock
@@ -78,8 +78,8 @@ class FaultyTransport:
 
     def _require_serializable(self, result: bytes) -> None:
         try:
-            json.loads(result)
-        except ValueError as error:
+            json_value_of(result)
+        except (ValueError, UnverifiableValue) as error:
             raise RemoteContractViolation(
                 "sdk/execution/development.py: transport: result is not serializable JSON"
             ) from error
@@ -101,13 +101,36 @@ def declared_registry(
     return registry
 
 
+def exact_json_function(function: JsonFunction) -> JsonFunction:
+    """Make a JSON model function refuse values canonical JSON cannot hold exactly.
+
+    A return value such as ``Decimal`` or ``datetime`` raises ``UnverifiableValue`` naming
+    the problem instead of a bare ``TypeError`` from the encoder; return amounts as strings.
+    The bytes the adapter produces are unchanged.
+    """
+
+    async def checked(value: Any) -> Any:
+        result = await function(value)
+        try:
+            canonical_json(result)
+        except TypeError as error:
+            raise UnverifiableValue(
+                "sdk/execution/development.py: model: the function returned a value JSON "
+                f"cannot hold exactly ({error}); return plain JSON values and amounts as "
+                "strings"
+            ) from error
+        return result
+
+    return checked
+
+
 def development_adapters(
     models: Mapping[str, JsonFunction],
     providers: Sequence[Any],
     extra: Mapping[Route, Adapter] | None = None,
 ) -> dict[Route, Adapter]:
     adapters: dict[Route, Adapter] = {
-        (OperationKind.MODEL_CALL, name, MODEL_ACTION): json_adapter(function)
+        (OperationKind.MODEL_CALL, name, MODEL_ACTION): json_adapter(exact_json_function(function))
         for name, function in models.items()
     }
     for provider in providers:

@@ -54,6 +54,7 @@ from motif.agent.sdk.security.config import Protection, SecurityPosture
 USAGE_ERROR = 2
 FAILURE = 1
 BLOCKED = 3
+LIVE_NOT_READY = 5
 REPLAY_READER = "replay"
 REPLAY_ADAPTER_ID = "replay"
 LOCATED_MESSAGE = re.compile(r"^[\w./-]+\.py: ")
@@ -284,9 +285,13 @@ def _replay_into(runtime: Runtime, directory: str) -> Replayer:
             "on adapter routes, which a replay would bypass"
         )
     vault = FileRecordVault(directory, wall_clock, timedelta(0), frozenset({REPLAY_READER}))
-    replayer = Replayer(vault, reader=REPLAY_READER)
+    routes = runtime.kernel.registered_routes()
+    # A recording made before routes were stored can be matched only when one route
+    # could have produced it: the runtime has a single adapter route.
+    legacy_route = next(iter(routes)) if len(routes) == 1 else None
+    replayer = Replayer(vault, reader=REPLAY_READER, legacy_route=legacy_route)
     replayed = replayer.adapter()
-    for route in runtime.kernel.registered_routes():
+    for route in routes:
         runtime.kernel.replace_adapter(route, replayed, REPLAY_ADAPTER_ID)
     return replayer
 
@@ -401,6 +406,21 @@ def _check(arguments: argparse.Namespace) -> int:
         print(f"warning: {warning}", file=sys.stderr)
     for problem in outcome.problems:
         print(problem, file=sys.stderr)
+    if not arguments.live:
+        if required is SecurityPosture.SECURE and outcome.exit_code == 0:
+            print(
+                "note: checked the declared configuration only; the journal and audit store "
+                "were not contacted (add --live to check them)",
+                file=sys.stderr,
+            )
+        return outcome.exit_code
+    health = asyncio.run(app.runtime.health())
+    for code in health.detail:
+        print(f"live: {code}", file=sys.stderr)
+    if not health.ready:
+        print("live: not ready", file=sys.stderr)
+        return outcome.exit_code or LIVE_NOT_READY
+    print("live: ready", file=sys.stderr)
     return outcome.exit_code
 
 
@@ -595,6 +615,11 @@ def _parser() -> argparse.ArgumentParser:
         help="exit with 4 when the runtime posture is development",
     )
     check.add_argument("--format", choices=("text", "json"), default="text")
+    check.add_argument(
+        "--live",
+        action="store_true",
+        help="also read the journal and audit store once; exit with 5 when they are not ready",
+    )
     check.set_defaults(handler=_check)
     dev = commands.add_parser(
         "dev", help="serve the viewer with a run button that runs agents in the development runtime"

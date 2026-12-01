@@ -13,7 +13,7 @@ from motif.agent.core.assurance.receipt import (
     VerificationResult,
 )
 from motif.agent.core.audit import AuditEventType
-from motif.agent.core.digest import Snapshot
+from motif.agent.core.digest import Snapshot, UnverifiableValue, json_value_of
 from motif.agent.core.effects import (
     RUN_EFFECT_PREFIX,
     DefinitelyNotExecuted,
@@ -48,9 +48,18 @@ from motif.agent.sdk.agents.tool_keys import (
     validate_tool_key,
 )
 from motif.agent.sdk.agents.verifier_shape import is_mediated
+from motif.agent.sdk.audit.emitter import AuditWriteFailed
 from motif.agent.sdk.audit.observation import ResultKind
-from motif.agent.sdk.errors import EffectIdConflict, SdkError
-from motif.agent.sdk.execution.context import Context, failure_reason
+from motif.agent.sdk.errors import (
+    CONFIRMED,
+    RETRY_SAFE_CERTAINTIES,
+    EffectError,
+    EffectIdConflict,
+    SdkError,
+    certainty_of_error,
+    certainty_of_state,
+)
+from motif.agent.sdk.execution.context import Context, effect_unaudited, failure_reason
 from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
 
 type ContextFunction[**P, R] = Callable[Concatenate[Context, P], Awaitable[R]]
@@ -74,7 +83,18 @@ class VerificationFailed(SdkError):
         self.reason_codes = reason_codes
 
 
-class ToolOutcomeUnconfirmed(UnconfirmedToolOutcome, SdkError):
+class ToolOutcomeUnconfirmed(UnconfirmedToolOutcome, EffectError):
+    """A registered tool's effect did not end CONFIRMED with a result.
+
+    Read ``executed`` (see ``EffectError``): ``"no"`` means it did not run and
+    ``ctx.retry`` may run it again; ``"unknown"`` means it may have run, so do not call it
+    under a new key. When the tool or adapter raised, that exception is ``__cause__``
+    (for logs only; it is never put in messages or HTTP bodies).
+    """
+
+    effect_id: str
+    state: EffectState
+
     def __init__(self, effect_id: str, state: EffectState) -> None:
         super().__init__(effect_id, state, module="sdk/agents/decorators.py")
 
@@ -164,12 +184,18 @@ def _wrap_agent[**P, R](
                 if requires and bound._runtime.require_released_returns:
                     require_released_return(bound, node_id, result)
         except BaseException as error:
-            await bound._audit(
-                AuditEventType.BLOCK_FAILED,
-                reason_code=failure_reason(error),
-                attributes=AGENT_UNIT_ATTRIBUTES,
-                **unit,
-            )
+            try:
+                await bound._audit(
+                    AuditEventType.BLOCK_FAILED,
+                    reason_code=failure_reason(error),
+                    attributes=AGENT_UNIT_ATTRIBUTES,
+                    **unit,
+                )
+            except AuditWriteFailed as unrecorded:
+                kept = effect_unaudited(error, unrecorded)
+                if kept is None:
+                    raise
+                raise kept from unrecorded
             raise
         if bound._isolated:
             adopt_receipts(ctx, bound)
@@ -263,12 +289,18 @@ def _wrap_block[**P, R](
             with scoped._trace_scope(operation_id):
                 result = await function(scoped, *args, **kwargs)
         except BaseException as error:
-            await scoped._audit(
-                AuditEventType.BLOCK_FAILED,
-                reason_code=failure_reason(error),
-                attributes={**attributes, **annotations},
-                **unit,
-            )
+            try:
+                await scoped._audit(
+                    AuditEventType.BLOCK_FAILED,
+                    reason_code=failure_reason(error),
+                    attributes={**attributes, **annotations},
+                    **unit,
+                )
+            except AuditWriteFailed as unrecorded:
+                kept = effect_unaudited(error, unrecorded)
+                if kept is None:
+                    raise
+                raise kept from unrecorded
             raise
         await scoped._audit(
             AuditEventType.BLOCK_COMPLETED, attributes={**attributes, **annotations}, **unit
@@ -332,7 +364,13 @@ LOOKUP_HINT = (
     "; if the tool only reads and repeating it is harmless, there is nothing to protect or "
     "reconcile: for a side-effect-free lookup declare key_scope='call' instead of a key"
 )
-NOT_EXECUTED_STATES = frozenset({EffectState.FAILED, EffectState.ABANDONED})
+
+
+def _cause_of(outcome: object) -> BaseException | None:
+    # EffectOutcome.cause is added by the core effects change; read it defensively so this
+    # works on both sides of that merge.
+    cause = getattr(outcome, "cause", None)
+    return cause if isinstance(cause, BaseException) else None
 
 
 def _recorded_state(ctx: Context, effect_id: str) -> EffectState | None:
@@ -342,22 +380,33 @@ def _recorded_state(ctx: Context, effect_id: str) -> EffectState | None:
         return None
 
 
-def _conflict(ctx: Context, effect_id: str) -> EffectIdConflict:
-    state = _recorded_state(ctx, effect_id)
+def _is_record_conflict(error: IllegalTransition) -> bool:
+    return hasattr(error, "certainty") or "already has a record" in str(error)
+
+
+def _conflict(ctx: Context, effect_id: str, error: IllegalTransition) -> EffectIdConflict:
+    if hasattr(error, "state"):
+        # core's EffectRecordExists names the generation that conflicted; a lookup by the
+        # base id could read an older generation.
+        state = getattr(error, "state", None)
+        certainty = certainty_of_error(error) or certainty_of_state(state)
+    else:
+        state = _recorded_state(ctx, effect_id)
+        certainty = certainty_of_state(state)
     prefix = f"sdk/agents/decorators.py: tool: effect '{effect_id}'"
-    if state is EffectState.CONFIRMED:
+    name = "not readable" if state is None else str(getattr(state, "value", state))
+    if certainty == CONFIRMED:
         message = (
-            f"{prefix} already completed (state {state.value}) and was not run again; "
+            f"{prefix} already completed (state {name}) and was not run again; "
             "repeat it only as a separate effect, with a distinguishing value in the key"
         )
-    elif state in NOT_EXECUTED_STATES:
+    elif certainty in RETRY_SAFE_CERTAINTIES:
         message = (
             f"{prefix} has a recorded attempt that did not execute (state "
-            f"{EffectState(state).value}) and was not run again; a new attempt needs a "
-            "distinguishing value in the key"
+            f"{name}) and was not run again; a new attempt needs a "
+            "distinguishing value in the key, or ctx.retry under this one"
         )
     else:
-        name = "not readable" if state is None else state.value
         message = (
             f"{prefix} is in progress or its outcome is unknown (state {name}) and was not "
             "run again; outcome unknown; do not retry with a different key; reconcile with "
@@ -365,7 +414,12 @@ def _conflict(ctx: Context, effect_id: str) -> EffectIdConflict:
         )
     if effect_id.startswith(RUN_EFFECT_PREFIX):
         message += LOOKUP_HINT
-    return EffectIdConflict(message, effect_id=effect_id, state=state)
+    return EffectIdConflict(
+        message,
+        effect_id=effect_id,
+        state=state if isinstance(state, EffectState) else None,
+        certainty=certainty,
+    )
 
 
 class Registered[**P, R]:
@@ -414,12 +468,19 @@ class Registered[**P, R]:
                 resource, action, dict(bound.arguments), effect_id=effect_id
             )
         except IllegalTransition as error:
-            if isinstance(error, EffectIdConflict) or "already has a record" not in str(error):
+            if isinstance(error, EffectIdConflict) or not _is_record_conflict(error):
                 raise
-            raise _conflict(ctx, effect_id) from error
+            raise _conflict(ctx, effect_id, error) from error
         if outcome.state is not EffectState.CONFIRMED or outcome.result is None:
-            raise ToolOutcomeUnconfirmed(effect_id, outcome.state)
-        value = json.loads(outcome.result)
+            raise ToolOutcomeUnconfirmed(effect_id, outcome.state) from _cause_of(outcome)
+        try:
+            value = json_value_of(outcome.result)
+        except UnverifiableValue as lossy:
+            raise UnverifiableValue(
+                f"sdk/agents/decorators.py: tool: effect '{effect_id}' ran (state confirmed) "
+                "but its result holds a number a float cannot represent exactly; do not run "
+                "it again; return such amounts as strings from the tool"
+            ) from lossy
         return cast(R, value if self._decode is None else self._decode(value))
 
     async def adapter(self, content: bytes, operation: Operation) -> bytes:

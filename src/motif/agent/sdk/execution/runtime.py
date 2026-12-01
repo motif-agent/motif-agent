@@ -1,6 +1,8 @@
 import asyncio
 import logging
+import math
 import os
+import uuid
 import warnings
 from collections.abc import (
     AsyncIterator,
@@ -13,7 +15,8 @@ from collections.abc import (
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from pathlib import Path
+from typing import Any, Literal
 
 from motif.agent.core.assurance.receipt import (
     Diagnostic,
@@ -30,14 +33,24 @@ from motif.agent.core.assurance.release import (
     ReleaseGate,
     ReleasePolicy,
 )
-from motif.agent.core.audit import AsyncAuditSink, AuditSink, EventObserver, TraceLink
+from motif.agent.core.audit import (
+    AsyncAuditSink,
+    AuditEventType,
+    AuditSink,
+    EventObserver,
+    TraceLink,
+)
 from motif.agent.core.digest import Snapshot, canonical_json, snapshot_of
 from motif.agent.core.effects import (
+    EffectCertainty,
     EffectJournal,
+    EffectState,
+    IllegalTransition,
     InMemoryJournal,
     JournalUnavailable,
     ManagedEffect,
     RecoveryMode,
+    RetryNotSafe,
 )
 from motif.agent.core.mediation.kernel import (
     Adapter,
@@ -87,16 +100,25 @@ from motif.agent.sdk.agents.policy_scope import (
 )
 from motif.agent.sdk.agents.tool_keys import require_tool_keys
 from motif.agent.sdk.audit.emitter import (
+    RUNTIME_RUN_ID,
     AuditEmitter,
+    OperationAudit,
 )
 from motif.agent.sdk.audit.observation import ResultObserver
-from motif.agent.sdk.errors import RunCapacityExceeded, RunIdActive, SdkWarning
+from motif.agent.sdk.errors import (
+    EffectIdConflict,
+    RunCapacityExceeded,
+    RunIdActive,
+    RuntimeClosed,
+    SdkWarning,
+)
 from motif.agent.sdk.errors import SdkError as SdkError
 from motif.agent.sdk.execution.adapters import JsonFunction
 from motif.agent.sdk.execution.analysis import AnalysisSnapshot, KnownDimensions
 from motif.agent.sdk.execution.context import (
     CANCELLED,
     ENTRY_ATTRIBUTE,
+    EffectAuditWriteFailed,
 )
 from motif.agent.sdk.execution.context import NODE_SCOPE_DENIAL as NODE_SCOPE_DENIAL
 from motif.agent.sdk.execution.context import Context as Context
@@ -145,6 +167,41 @@ LOCAL_ISSUER = "local-authority"
 LOCAL_POLICY_VERSION = "local-policy"
 LOCAL_LABEL_ISSUER = "local-label-authority"
 PERMIT_TTL = timedelta(seconds=30)
+CANCELLED_RUN_GRACE_SECONDS = 5.0
+OPERATOR_RESOLUTION = "operator_resolution"
+RESOLVE_TARGET = "effect:resolve"
+EffectResolution = Literal["confirmed", "failed", "human_review"]
+RESOLUTIONS: Mapping[str, EffectState] = {
+    "confirmed": EffectState.CONFIRMED,
+    "failed": EffectState.FAILED,
+    "human_review": EffectState.HUMAN_REVIEW,
+}
+
+
+@dataclass(frozen=True)
+class RuntimeHealth:
+    """A read-only snapshot of whether this runtime can take work; from ``Runtime.health()``.
+
+    Use ``ready`` for a readiness probe: route no traffic here when it is False.
+    ``closed``: the runtime refuses new runs (it is closing or closed); replace it.
+    ``open_runs``: runs in progress now. ``journal_ok``: a cheap journal read succeeded.
+    ``audit_ok``: the audit sink reports no failure and is not closed. ``audit_pending``:
+    audit writes still queued, or None when the sink does not report it. ``detail``: short
+    codes with exception type names only, never messages, for logs.
+    """
+
+    closed: bool
+    open_runs: int
+    journal_ok: bool
+    audit_ok: bool
+    audit_pending: int | None = None
+    detail: tuple[str, ...] = ()
+
+    @property
+    def ready(self) -> bool:
+        return not self.closed and self.journal_ok and self.audit_ok
+
+
 RECEIPT_TTL = timedelta(minutes=5)
 
 
@@ -461,6 +518,7 @@ class Runtime:
         self._max_suspended_runs = limits.max_suspended_runs
         self._run_sequence = run_sequence or RunSequence()
         self._open_runs = open_runs
+        self._run_tasks = {}
         if result_observers and security.posture is SecurityPosture.SECURE:
             raise SecurityConfigurationError(
                 "sdk/execution/runtime.py: result_observers: block results and release candidates "
@@ -798,21 +856,217 @@ class Runtime:
             )
 
     _closed = False
+    _released = False
+    _draining: "asyncio.Future[None] | None" = None
+    _run_tasks: dict[str, "asyncio.Task[Any] | None"]
+    _idle_waiter: tuple[asyncio.AbstractEventLoop, asyncio.Event] | None = None
 
     @property
     def closed(self) -> bool:
+        """True once ``aclose`` started: new runs raise ``RuntimeClosed``."""
         return self._closed
 
-    async def aclose(self) -> None:
-        if self._closed:
-            return
+    async def aclose(self, *, drain_seconds: float | None = None) -> None:
+        """Refuse new runs, optionally drain the runs in flight, then close journal and audit.
+
+        New runs raise ``RuntimeClosed`` from the moment this is called.
+
+        ``drain_seconds=None`` (the default) closes at once without waiting: a run still in
+        flight may then end with its effect UNKNOWN. Pass a number in production shutdown:
+        runs in flight get up to that many seconds to finish; those still running are then
+        cancelled and given a few seconds to record their end. Only then are the journal
+        and the audit sink closed. It never waits longer than ``drain_seconds`` plus that
+        short grace. Calling it again does nothing once the resources are closed; a call made
+        while another call is draining waits for that drain before anything is closed.
+        """
+        if drain_seconds is not None:
+            _require_drain_seconds(drain_seconds)
         self._closed = True
+        if drain_seconds is not None and self._draining is None:
+            self._draining = asyncio.ensure_future(self._drain(drain_seconds))
+        if self._draining is not None:
+            await asyncio.shield(self._draining)
+        if self._released:
+            return
+        self._released = True
         try:
             await self.audit.aclose()
         finally:
             closing = getattr(self._security.journal, "close", None)
             if callable(closing):
                 await self.effects.read_journal(lambda journal: closing())
+
+    async def _drain(self, seconds: float) -> None:
+        self._closed = True
+        if await self._runs_finished(seconds):
+            return
+        current = asyncio.current_task()
+        tasks = {task for task in self._other_run_tasks() if task is not current}
+        for task in tasks:
+            loop = task.get_loop()
+            if loop is asyncio.get_running_loop():
+                task.cancel()
+            else:
+                loop.call_soon_threadsafe(task.cancel)
+        if not await self._runs_finished(CANCELLED_RUN_GRACE_SECONDS):
+            logging.getLogger(__name__).warning(
+                "sdk/execution/runtime.py: aclose: %d runs did not end after they were "
+                "cancelled; closing anyway",
+                len(self._other_run_tasks()),
+            )
+
+    def _other_run_tasks(self) -> list["asyncio.Task[Any]"]:
+        current = asyncio.current_task()
+        return [
+            task
+            for task in self._run_tasks.values()
+            if task is not None and task is not current and not task.done()
+        ]
+
+    async def _runs_finished(self, seconds: float) -> bool:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + seconds
+        while self._other_run_tasks():
+            event = asyncio.Event()
+            self._idle_waiter = (loop, event)
+            try:
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    return False
+                try:
+                    await asyncio.wait_for(event.wait(), remaining)
+                except TimeoutError:
+                    return not self._other_run_tasks()
+            finally:
+                self._idle_waiter = None
+        return True
+
+    def _run_ended(self) -> None:
+        waiter = self._idle_waiter
+        if waiter is None:
+            return
+        loop, event = waiter
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is loop:
+            event.set()
+        else:
+            loop.call_soon_threadsafe(event.set)
+
+    async def health(self) -> "RuntimeHealth":
+        """Report whether this runtime can take work, without changing anything.
+
+        Reads the journal once (a list of unfinished effects, through the same offload as
+        effect writes) and the audit sink's ``failed``, ``closed`` and ``pending``
+        attributes when it has them. Use ``RuntimeHealth.ready`` for a readiness probe.
+        """
+        detail: list[str] = []
+        journal_ok = True
+        try:
+            await self.effects.read_journal(lambda journal: journal.unfinished())
+        except Exception as error:
+            journal_ok = False
+            detail.append(f"journal_unavailable:{type(error).__name__}")
+        sink = getattr(self.audit, "_sink", None)
+        audit_ok = True
+        pending: int | None = None
+        if sink is not None:
+            if _flag_of(sink, "failed"):
+                audit_ok = False
+                detail.append("audit_failed")
+            if _flag_of(sink, "closed"):
+                audit_ok = False
+                detail.append("audit_closed")
+            if not _audit_path_writable(sink):
+                audit_ok = False
+                detail.append("audit_path_unwritable")
+            queued = _attribute_of(sink, "pending")
+            if isinstance(queued, int) and not isinstance(queued, bool):
+                pending = queued
+        if self._closed:
+            detail.append("runtime_closed")
+        return RuntimeHealth(
+            closed=self._closed,
+            open_runs=len(self._run_tasks),
+            journal_ok=journal_ok,
+            audit_ok=audit_ok,
+            audit_pending=pending,
+            detail=tuple(detail),
+        )
+
+    async def resolve_effect(
+        self, effect_id: str, outcome: EffectResolution, *, operator: str
+    ) -> EffectState:
+        """Settle an UNKNOWN effect from evidence found outside the runtime; operator use.
+
+        After checking the provider, record what happened: ``"confirmed"`` (it ran),
+        ``"failed"`` (it did not run; ``ctx.retry`` may then run it again) or
+        ``"human_review"`` (still unclear; it stays blocked). ``operator`` names who decided
+        and is recorded as the principal of the audit events.
+
+        Only an UNKNOWN effect can be resolved; any other state raises ``EffectIdConflict``
+        with ``state`` and ``executed`` set, and nothing changes. ``"failed"`` is refused
+        until the effect's dispatch deadline has passed, as for an automatic status lookup.
+        The decision is audited before the journal changes, and the transition itself is
+        audited by the same hook as every effect transition; when the audit store fails it
+        raises ``AuditWriteFailed`` (an ``EffectError`` once the journal has changed).
+        This records a decision only: it runs nothing and grants no approval. Returns the
+        new state.
+        """
+        target = RESOLUTIONS.get(outcome) if isinstance(outcome, str) else None
+        if target is None:
+            raise SdkError(
+                f"sdk/execution/runtime.py: resolve_effect: outcome must be one of "
+                f"{sorted(RESOLUTIONS)}"
+            )
+        if not isinstance(operator, str) or not operator:
+            raise SdkError("sdk/execution/runtime.py: resolve_effect: operator must be named")
+        if self._released:
+            raise RuntimeClosed(
+                "sdk/execution/runtime.py: resolve_effect: the runtime is closed; resolve "
+                "it from a running one"
+            )
+        effects = self.effects
+        slot = await effects.latest_slot(effect_id)
+        if slot.state is None:
+            raise SdkError(
+                f"sdk/execution/runtime.py: resolve_effect: effect '{effect_id}' has no record"
+            )
+        if slot.state is not EffectState.UNKNOWN:
+            raise _unresolvable(
+                effect_id, slot.state, "only an unknown effect can be resolved", slot.certainty
+            )
+        meta = await effects.read_journal(lambda journal: journal.meta_of(slot.journal_id))
+        operation_id = uuid.uuid4().hex
+        await self.audit.aemit(
+            AuditEventType.OPERATION_AUTHORIZED,
+            RUNTIME_RUN_ID,
+            operation_id=operation_id,
+            principal_id=operator,
+            target=RESOLVE_TARGET,
+            decision=target.value,
+            reason_code=OPERATOR_RESOLUTION,
+            attributes={"effect_id": slot.journal_id, "effect_route": route_text(meta.route)},
+        )
+        unit = OperationAudit(
+            run_id=RUNTIME_RUN_ID,
+            operation_id=operation_id,
+            parent_operation_id=None,
+            agent_id=None,
+            node_id=None,
+            principal_id=operator,
+        )
+        with self.audit.operation(unit):
+            try:
+                await effects.resolve(effect_id, target)
+            except (RetryNotSafe, IllegalTransition) as refused:
+                now = await effects.latest_slot(effect_id)
+                raise _unresolvable(effect_id, now.state, str(refused), now.certainty) from refused
+        if unit.unrecorded:
+            raise EffectAuditWriteFailed(effect_id, target)
+        return target
 
     def _require_journal_in_this_process(self) -> None:
         if not self._security.journal_in_use:
@@ -838,7 +1092,7 @@ class Runtime:
         delegated: bool = False,
     ) -> RunIdentity:
         if self._closed:
-            raise SdkError(
+            raise RuntimeClosed(
                 "sdk/execution/runtime.py: run: the runtime is closed; build a new one to start "
                 "runs"
             )
@@ -868,9 +1122,12 @@ class Runtime:
             raise refusal(
                 f"sdk/execution/runtime.py: run: {refused.reason}: {refused.detail}"
             ) from refused
+        self._run_tasks[identity.key] = _current_task()
         return identity
 
     def _unclaim_run(self, identity: RunIdentity) -> None:
+        if self._run_tasks.pop(identity.key, None) is not None or not self._run_tasks:
+            self._run_ended()
         scope = self._open_runs.peek(identity.key)
         if scope is not None and not scope.suspended:
             self._open_runs.retire(identity.key)
@@ -950,16 +1207,17 @@ class Runtime:
             opened = {**({} if entry is None else {ENTRY_ATTRIBUTE: entry}), **(attributes or {})}
             await context._open_run(opened or None)
             failure: str | None = None
+            in_flight: BaseException | None = None
             try:
                 yield context
-            except asyncio.CancelledError:
-                failure = CANCELLED
+            except asyncio.CancelledError as error:
+                failure, in_flight = CANCELLED, error
                 raise
             except Exception as error:
-                failure = type(error).__name__
+                failure, in_flight = type(error).__name__, error
                 raise
             finally:
-                await context._finish(failure, closing_seconds)
+                await context._finish(failure, closing_seconds, in_flight)
         finally:
             try:
                 await self._close_run_resources(external_id)
@@ -973,6 +1231,58 @@ class Runtime:
             registered_routes=self.kernel.registered_routes(),
             registry=KnownDimensions(self._registry.known_dimensions()),
         )
+
+
+def _require_drain_seconds(seconds: float) -> None:
+    number = not isinstance(seconds, bool) and isinstance(seconds, int | float)
+    if not number or not math.isfinite(seconds) or seconds < 0:
+        raise SdkError(
+            "sdk/execution/runtime.py: aclose: drain_seconds must be a finite number of "
+            "seconds, zero or more"
+        )
+
+
+def _current_task() -> "asyncio.Task[Any] | None":
+    try:
+        return asyncio.current_task()
+    except RuntimeError:
+        return None
+
+
+def _attribute_of(target: object, name: str) -> object:
+    try:
+        return getattr(target, name, None)
+    except Exception:
+        return None
+
+
+def _audit_path_writable(sink: object) -> bool:
+    """For a file-backed sink: its file, or the folder it would be created in, is writable."""
+    path = _attribute_of(sink, "path")
+    if not isinstance(path, (str, os.PathLike)):
+        return True
+    target = Path(path)
+    if target.exists():
+        return target.is_file() and os.access(target, os.W_OK)
+    parent = target.parent
+    return parent.is_dir() and os.access(parent, os.W_OK | os.X_OK)
+
+
+def _flag_of(target: object, name: str) -> bool:
+    return _attribute_of(target, name) is True
+
+
+def _unresolvable(
+    effect_id: str, state: EffectState | None, why: str, certainty: EffectCertainty
+) -> EffectIdConflict:
+    name = "not readable" if state is None else state.value
+    return EffectIdConflict(
+        f"sdk/execution/runtime.py: resolve_effect: effect '{effect_id}' in state {name} "
+        f"(certainty: {certainty.value}) was not changed: {why}",
+        effect_id=effect_id,
+        state=state,
+        certainty=certainty.value,
+    )
 
 
 def _warn_unrequired_verifiers(

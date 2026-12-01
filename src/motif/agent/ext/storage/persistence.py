@@ -152,6 +152,7 @@ def persistence_policy(subject: str, body_fields: frozenset[str]) -> ChainPolicy
 class FileEffectJournal(ChainLog):
     replay_errors = (IllegalTransition, KeyError, ValueError, TypeError)
     blocking = True
+    process_local = True
 
     def __init__(
         self,

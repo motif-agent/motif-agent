@@ -5,13 +5,23 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from typing import Any
 
+from motif.agent.core import effects as core_effects
 from motif.agent.core.assurance.release import DEFAULT_STATUS_MAP, ReleaseDecision, ReleaseResult
+from motif.agent.core.effects import JournalUnavailable
 from motif.agent.core.effects import ToolOutcomeUnconfirmed as CoreToolOutcomeUnconfirmed
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.sdk.agents.decorators import ToolOutcomeUnconfirmed
 from motif.agent.sdk.audit.emitter import AuditWriteFailed
-from motif.agent.sdk.errors import EffectIdConflict, RunCapacityExceeded, RunIdActive, SdkError
+from motif.agent.sdk.errors import (
+    EffectIdConflict,
+    RunCapacityExceeded,
+    RunIdActive,
+    RuntimeClosed,
+    SdkError,
+    effect_fields,
+    retry_safe_of_error,
+)
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.lifecycle import RunNotActive
 from motif.agent.sdk.execution.runtime import Runtime
@@ -21,6 +31,7 @@ MODULE = "ext/integrations/fastapi.py"
 INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[fastapi]'"
 STATE_KEY = "motif_runtime"
 RETRY_AFTER_SECONDS = "1"
+CONTEXT_KEY = "motif_context"
 
 try:
     from fastapi import FastAPI, Request
@@ -39,11 +50,20 @@ def _runtime_of(target: Any) -> Runtime:
 
 
 def _error(
-    status: int, code: str, error: Exception, headers: dict[str, str] | None = None
+    status: int,
+    code: str,
+    error: Exception,
+    headers: dict[str, str] | None = None,
+    *,
+    request: Request | None = None,
 ) -> "JSONResponse":
-    return JSONResponse(
-        {"error": code, "type": type(error).__name__}, status_code=status, headers=headers
-    )
+    body: dict[str, Any] = {"error": code, "type": type(error).__name__}
+    facts = effect_fields(error)
+    if facts is not None:
+        if request is not None:
+            facts["retry_safe"] = _request_retry_safe(request, error)
+        body.update(facts)
+    return JSONResponse(body, status_code=status, headers=headers)
 
 
 async def _denied(request: Request, error: Exception) -> "JSONResponse":
@@ -56,23 +76,42 @@ async def _run_id_active(request: Request, error: Exception) -> "JSONResponse":
 
 
 async def _effect_conflict(request: Request, error: Exception) -> "JSONResponse":
-    body = {"error": "effect_id_conflict", "type": type(error).__name__}
-    state = getattr(error, "state", None)
-    if state is not None:
-        body["state"] = str(getattr(state, "value", state))
-    return JSONResponse(body, status_code=409)
+    return _error(409, "effect_id_conflict", error, request=request)
 
 
 async def _capacity(request: Request, error: Exception) -> "JSONResponse":
     return _error(503, "run_capacity_exceeded", error, {"Retry-After": RETRY_AFTER_SECONDS})
 
 
+def _request_retry_safe(request: Request, error: Exception) -> bool:
+    context = getattr(request.state, CONTEXT_KEY, None)
+    return retry_safe_of_error(error, context=context)
+
+
 async def _audit_failed(request: Request, error: Exception) -> "JSONResponse":
-    return _error(503, "audit_unavailable", error)
+    if effect_fields(error) is not None and not _request_retry_safe(request, error):
+        return _error(502, "effect_unaudited", error, request=request)
+    return _error(503, "audit_unavailable", error, request=request)
+
+
+async def _journal_unavailable(request: Request, error: Exception) -> "JSONResponse":
+    if _request_retry_safe(request, error):
+        return _error(
+            503,
+            "journal_unavailable",
+            error,
+            {"Retry-After": RETRY_AFTER_SECONDS},
+            request=request,
+        )
+    return _error(502, "journal_unavailable", error, request=request)
+
+
+async def _runtime_closed(request: Request, error: Exception) -> "JSONResponse":
+    return _error(503, "runtime_closed", error, {"Retry-After": RETRY_AFTER_SECONDS})
 
 
 async def _unconfirmed(request: Request, error: Exception) -> "JSONResponse":
-    return _error(502, "tool_outcome_unconfirmed", error)
+    return _error(502, "tool_outcome_unconfirmed", error, request=request)
 
 
 async def _run_not_active(request: Request, error: Exception) -> "JSONResponse":
@@ -90,10 +129,15 @@ HANDLERS: tuple[tuple[type[Exception], Callable[..., Any]], ...] = (
     (RunIdActive, _run_id_active),
     (EffectIdConflict, _effect_conflict),
     (RunCapacityExceeded, _capacity),
+    (RuntimeClosed, _runtime_closed),
     (AuditWriteFailed, _audit_failed),
     (CoreToolOutcomeUnconfirmed, _unconfirmed),
     (ToolOutcomeUnconfirmed, _unconfirmed),
+    (JournalUnavailable, _journal_unavailable),
 )
+_RECORD_EXISTS: Any = getattr(core_effects, "EffectRecordExists", None)
+if isinstance(_RECORD_EXISTS, type) and issubclass(_RECORD_EXISTS, Exception):
+    HANDLERS = (*HANDLERS, (_RECORD_EXISTS, _effect_conflict))
 
 
 async def _shutdown(target: Any, runtime: Runtime, sink: Any) -> None:
@@ -159,9 +203,11 @@ async def motif_context(request: Request) -> AsyncIterator[Context]:
     run_id = uuid.uuid4().hex
     if factory is None:
         async with runtime.run(run_id) as context:
+            setattr(request.state, CONTEXT_KEY, context)
             yield context
     else:
         async with runtime.run(run_id, factory(request)) as context:
+            setattr(request.state, CONTEXT_KEY, context)
             yield context
 
 

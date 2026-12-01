@@ -1,0 +1,45 @@
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from journal_contract import JournalContract, JournalHarness
+from motif.agent.core.effects import InMemoryJournal
+from motif.agent.ext.storage.persistence import FileEffectJournal
+
+
+def _no_leases() -> None:
+    return None
+
+
+class TestInMemoryJournalContract(JournalContract):
+    @pytest.fixture
+    def harness(self) -> JournalHarness:
+        return JournalHarness(InMemoryJournal(), expire=_no_leases)
+
+
+class TestFileEffectJournalContract(JournalContract):
+    @pytest.fixture
+    def harness(self, tmp_path: Path) -> Iterator[JournalHarness]:
+        journal = FileEffectJournal(tmp_path / "effects.log")
+        yield JournalHarness(journal, expire=_no_leases)
+        journal.close()
+
+
+def test_a_reopened_file_journal_replays_the_histories_recovery_wrote(tmp_path: Path) -> None:
+    from journal_contract import META, S, recorded, rig
+
+    path = tmp_path / "effects.log"
+    journal = FileEffectJournal(path)
+    recorded(journal, "retry", S.AUTHORIZED, S.DISPATCHED, S.UNKNOWN, S.AUTHORIZED)
+    recorded(journal, "failed", S.AUTHORIZED, S.DISPATCHED, S.FAILED, S.AUTHORIZED)
+    assert rig(journal).effects.recover() == {"retry": S.UNKNOWN, "failed": S.FAILED}
+    journal.close()
+    reopened = FileEffectJournal(path)
+    try:
+        assert reopened.history("retry")[-3:] == (S.AUTHORIZED, S.DISPATCHED, S.UNKNOWN)
+        assert reopened.history("failed")[-3:] == (S.AUTHORIZED, S.DISPATCHED, S.FAILED)
+        assert reopened.meta_of("retry") == META
+        assert reopened.unfinished() == ()
+    finally:
+        reopened.close()

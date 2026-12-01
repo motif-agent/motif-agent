@@ -74,6 +74,7 @@ def create_schema(dsn: str) -> None:
 
 class PostgresEffectJournal:
     blocking = True
+    process_local = False
 
     def __init__(
         self,

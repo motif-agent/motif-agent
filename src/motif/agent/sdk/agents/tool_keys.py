@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, Any, Literal, cast, get_args
 
 from motif.agent.core.effects import (
+    GENERATION_SEPARATOR,
     GLOBAL_EFFECT_PREFIX,
     RESERVED_EFFECT_PREFIXES,
     RUN_EFFECT_PREFIX,
@@ -95,6 +96,12 @@ def accepted_effect_id(effect_id: str) -> str:
             f"sdk/execution/context.py: tool: effect_id '{effect_id}' starts with a prefix "
             "reserved "
             f"for generated ids {list(RESERVED_EFFECT_PREFIXES)}; choose another id"
+        )
+    if isinstance(effect_id, str) and GENERATION_SEPARATOR in effect_id:
+        raise SdkError(
+            f"sdk/execution/context.py: tool: effect_id '{effect_id}' contains "
+            f"'{GENERATION_SEPARATOR}', which marks retry generations of an effect; choose "
+            "another id"
         )
     return effect_id
 

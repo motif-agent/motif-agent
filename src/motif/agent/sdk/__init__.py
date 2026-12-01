@@ -16,8 +16,15 @@ from motif.agent.core.audit import (
     TraceLink,
 )
 from motif.agent.core.digest import Snapshot
-from motif.agent.core.effects import EffectOutcome, EffectState
-from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind
+from motif.agent.core.effects import (
+    DefinitelyNotExecuted,
+    EffectCertainty,
+    EffectOutcome,
+    EffectRecordExists,
+    EffectState,
+    JournalUnavailable,
+)
+from motif.agent.core.mediation.kernel import Adapter, MediationDenied, Operation, OperationKind
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.sdk.agents.decorators import (
@@ -37,12 +44,15 @@ from motif.agent.sdk.audit.emitter import (
 )
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation, ResultObserver
 from motif.agent.sdk.errors import (
+    EffectError,
     EffectIdConflict,
     RunCapacityExceeded,
     RunIdActive,
+    RuntimeClosed,
     SdkError,
     SdkWarning,
     VerifierSignatureError,
+    effect_fields,
 )
 from motif.agent.sdk.execution.adapters import MODEL_ACTION, json_adapter
 from motif.agent.sdk.execution.backend import (
@@ -67,7 +77,7 @@ from motif.agent.sdk.execution.backend import (
 )
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.development import FaultProfile, VirtualClock
-from motif.agent.sdk.execution.runtime import RunNotActive, Runtime, wall_clock
+from motif.agent.sdk.execution.runtime import RunNotActive, Runtime, RuntimeHealth, wall_clock
 from motif.agent.sdk.release.gate import GateMode, GateResult, OutputGate
 from motif.agent.sdk.release.streaming import (
     ListSink,
@@ -93,9 +103,14 @@ from motif.agent.sdk.security.config import (
 __all__ = [
     "Adapter",
     "AssuranceRegistry",
+    "DefinitelyNotExecuted",
+    "EffectCertainty",
+    "EffectRecordExists",
     "Diagnostic",
     "EffectOutcome",
     "EffectState",
+    "JournalUnavailable",
+    "MediationDenied",
     "Operation",
     "OperationKind",
     "PolicyLayer",
@@ -113,6 +128,9 @@ __all__ = [
     "MODEL_ACTION",
     "RunNotActive",
     "Runtime",
+    "RuntimeClosed",
+    "RuntimeHealth",
+    "EffectError",
     "EffectIdConflict",
     "EffectKeyRequired",
     "RunCapacityExceeded",
@@ -120,6 +138,7 @@ __all__ = [
     "SdkError",
     "SdkWarning",
     "VerifierSignatureError",
+    "effect_fields",
     "GateMode",
     "GateResult",
     "OutputGate",

@@ -7,9 +7,9 @@ import secrets
 import threading
 import time
 import weakref
-from collections import OrderedDict
-from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections import Counter, OrderedDict
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from functools import partial
 from typing import Any, Protocol
@@ -77,13 +77,54 @@ class EffectMeta:
     recovery: RecoveryMode
 
 
+class EffectCertainty(StrEnum):
+    NOT_EXECUTED = "not_executed"
+    IN_PROGRESS = "in_progress"
+    FAILED = "failed"
+    CONFIRMED = "confirmed"
+    UNKNOWN = "unknown"
+
+
 class IllegalTransition(Exception): ...
+
+
+class EffectRecordExists(IllegalTransition):
+    def __init__(
+        self,
+        effect_id: str,
+        *,
+        journal_id: str,
+        state: EffectState | None,
+        certainty: EffectCertainty,
+    ) -> None:
+        shown = "none" if state is None else state.value
+        # Callers that look the state up again by effect_id would read an older generation,
+        # so the "already has a record" wording is kept only when the id is the journal id.
+        recorded = (
+            "already has a record"
+            if journal_id == effect_id
+            else f"is recorded in a later generation '{journal_id}'"
+        )
+        super().__init__(
+            f"core/effects.py: effect: '{effect_id}' {recorded} in state {shown} "
+            f"({certainty.value})"
+        )
+        self.effect_id = effect_id
+        self.journal_id = journal_id
+        self.state = state
+        self.certainty = certainty
 
 
 class AsyncHookRefused(Exception): ...
 
 
-class JournalUnavailable(Exception): ...
+class JournalUnavailable(Exception):
+    effect_id: str | None = None
+    certainty: "EffectCertainty | None" = None
+
+    @property
+    def retry_safe(self) -> bool:
+        return self.certainty == EffectCertainty.NOT_EXECUTED
 
 
 class RetryNotSafe(Exception): ...
@@ -130,6 +171,180 @@ class BatchEffectJournal(EffectJournal, Protocol):
 UNFINISHED_STATES = frozenset(
     {EffectState.INTENT_RECORDED, EffectState.AUTHORIZED, EffectState.DISPATCHED}
 )
+PRE_DISPATCH_STATES = frozenset({EffectState.INTENT_RECORDED, EffectState.AUTHORIZED})
+UNCERTAIN_STATES = frozenset({EffectState.UNKNOWN, EffectState.HUMAN_REVIEW})
+GENERATION_SEPARATOR = "#"
+
+
+def may_have_executed(history: Iterable[EffectState]) -> bool:
+    """True when an attempt may have reached the remote side and no later evidence settled it.
+
+    DISPATCHED, UNKNOWN and HUMAN_REVIEW keep the effect uncertain; CONFIRMED means it ran;
+    FAILED is written only with trustworthy evidence that it did not, so it clears the doubt.
+    """
+    uncertain = False
+    for state in history:
+        if state is EffectState.FAILED:
+            uncertain = False
+        elif state not in PRE_DISPATCH_STATES and state is not EffectState.ABANDONED:
+            uncertain = True
+    return uncertain
+
+
+def _settled_before_attempt(history: Sequence[EffectState]) -> EffectState | None:
+    for state in reversed(history):
+        if state not in PRE_DISPATCH_STATES:
+            return state
+    return None
+
+
+def closing_path(history: Sequence[EffectState]) -> tuple[EffectState, ...]:
+    """The legal transitions recovery appends to close an unfinished record.
+
+    The decision reads the whole history, not only the current state: a retry that stopped
+    before its own dispatch still carries the doubt of the attempt before it (UNKNOWN), or its
+    evidence of non-execution (FAILED). Only a record that never dispatched is ABANDONED.
+    """
+    if not history:
+        return ()
+    current = history[-1]
+    if current is EffectState.DISPATCHED:
+        return (EffectState.UNKNOWN,)
+    if current not in PRE_DISPATCH_STATES:
+        return ()
+    before = _settled_before_attempt(history)
+    if before in UNCERTAIN_STATES:
+        return (EffectState.DISPATCHED, EffectState.UNKNOWN)
+    if before is EffectState.FAILED:
+        return (EffectState.DISPATCHED, EffectState.FAILED)
+    return (EffectState.ABANDONED,)
+
+
+def restartable(history: Sequence[EffectState]) -> bool:
+    """A record that closed without ever being dispatched may start again in a new generation."""
+    return (
+        bool(history)
+        and history[-1] is EffectState.ABANDONED
+        and EffectState.DISPATCHED not in history
+    )
+
+
+def certainty_of(history: Sequence[EffectState]) -> EffectCertainty:
+    if not history:
+        return EffectCertainty.NOT_EXECUTED
+    current = history[-1]
+    if current is EffectState.CONFIRMED:
+        return EffectCertainty.CONFIRMED
+    if current is EffectState.FAILED:
+        return EffectCertainty.FAILED
+    if current is EffectState.ABANDONED:
+        if EffectState.DISPATCHED not in history:
+            return EffectCertainty.NOT_EXECUTED
+        return (
+            EffectCertainty.UNKNOWN if may_have_executed(history[:-1]) else EffectCertainty.FAILED
+        )
+    if current in PRE_DISPATCH_STATES:
+        if _settled_before_attempt(history) in UNCERTAIN_STATES:
+            return EffectCertainty.UNKNOWN
+        return EffectCertainty.IN_PROGRESS
+    return EffectCertainty.UNKNOWN
+
+
+STATE_CERTAINTY: Mapping[EffectState, EffectCertainty] = {
+    EffectState.INTENT_RECORDED: EffectCertainty.IN_PROGRESS,
+    EffectState.AUTHORIZED: EffectCertainty.IN_PROGRESS,
+    EffectState.DISPATCHED: EffectCertainty.IN_PROGRESS,
+    EffectState.ABANDONED: EffectCertainty.NOT_EXECUTED,
+    EffectState.FAILED: EffectCertainty.FAILED,
+    EffectState.CONFIRMED: EffectCertainty.CONFIRMED,
+    EffectState.UNKNOWN: EffectCertainty.UNKNOWN,
+    EffectState.HUMAN_REVIEW: EffectCertainty.UNKNOWN,
+}
+
+
+def certainty_of_state(state: EffectState) -> EffectCertainty:
+    """The certainty of an effect known only by its latest state.
+
+    Use ``certainty_of(history)`` when the history is at hand: it can tell an ABANDONED
+    record that was dispatched before (still uncertain) from one that never ran. From the
+    state alone a pending record is IN_PROGRESS, since another worker may be dispatching it.
+    """
+    return STATE_CERTAINTY[state]
+
+
+RESOLUTION_TARGETS = (EffectState.CONFIRMED, EffectState.FAILED, EffectState.HUMAN_REVIEW)
+
+
+def generation_id(base_id: str, generation: int) -> str:
+    return base_id if generation == 0 else f"{base_id}{GENERATION_SEPARATOR}{generation}"
+
+
+@dataclass(frozen=True)
+class EffectSlot:
+    """The latest generation recorded for an effect id, and whether a new one may start."""
+
+    base_id: str
+    generation: int
+    state: EffectState | None
+    history: tuple[EffectState, ...]
+
+    @property
+    def journal_id(self) -> str:
+        return generation_id(self.base_id, self.generation)
+
+    @property
+    def restartable(self) -> bool:
+        return restartable(self.history)
+
+    @property
+    def next_id(self) -> str:
+        return generation_id(self.base_id, self.generation + 1)
+
+    @property
+    def certainty(self) -> EffectCertainty:
+        return certainty_of(self.history)
+
+
+def effect_slot(journal: "EffectJournal", base_id: str) -> EffectSlot:
+    """The latest generation of ``base_id``; generations must share the base's intent.
+
+    A successor whose route or payload differs from the base is not part of the chain (an
+    unrelated id that happens to end in ``#N``), so the walk stops before it.
+    """
+    state = journal.state_of(base_id)
+    if state is None:
+        return EffectSlot(base_id, 0, None, ())
+    intent = _intent_of(journal, base_id)
+    generation = 0
+    while True:
+        candidate = generation_id(base_id, generation + 1)
+        successor = journal.state_of(candidate)
+        if successor is None or _intent_of(journal, candidate) != intent:
+            break
+        generation, state = generation + 1, successor
+    latest = generation_id(base_id, generation)
+    return EffectSlot(base_id, generation, state, journal.history(latest))
+
+
+def _intent_of(journal: "EffectJournal", effect_id: str) -> tuple[Route, str]:
+    meta = journal.meta_of(effect_id)
+    return meta.route, meta.payload_digest
+
+
+def is_process_local(journal: object) -> bool:
+    return getattr(journal, "process_local", False) is True
+
+
+_IN_FLIGHT: "weakref.WeakKeyDictionary[Any, Counter[str]]" = weakref.WeakKeyDictionary()
+_IN_FLIGHT_LOCK = threading.Lock()
+
+
+def _in_flight_for(journal: object) -> "Counter[str]":
+    with _IN_FLIGHT_LOCK:
+        try:
+            return _IN_FLIGHT.setdefault(journal, Counter())
+        except TypeError:
+            return Counter()
 
 
 GLOBAL_EFFECT_PREFIX = "g:"
@@ -162,6 +377,8 @@ def _call_run_key(effect_id: str) -> str | None:
 
 
 class InMemoryJournal:
+    process_local = True
+
     def __init__(self, max_settled: int | None = None) -> None:
         if max_settled is not None and (isinstance(max_settled, bool) or max_settled < 1):
             raise ValueError("core/effects.py: InMemoryJournal: max_settled must be at least 1")
@@ -239,6 +456,11 @@ class InMemoryJournal:
     def max_settled(self) -> int | None:
         return self._max_settled
 
+    def _in_generation_chain(self, effect_id: str) -> bool:
+        """A record that has, or is, a later generation stays: forgetting it would let the
+        chain be walked from the wrong place and an uncertain effect be started again."""
+        return GENERATION_SEPARATOR in effect_id or (generation_id(effect_id, 1) in self._histories)
+
     def _forget(self, effect_id: str) -> None:
         del self._histories[effect_id]
         self._meta.pop(effect_id, None)
@@ -247,6 +469,8 @@ class InMemoryJournal:
     def _drop_oldest_settled(self, limit: int) -> None:
         while len(self._settled) > limit:
             effect_id, _ = self._settled.popitem(last=False)
+            if self._in_generation_chain(effect_id):
+                continue
             self._forget(effect_id)
             run_key = _call_run_key(effect_id)
             held = self._call_ids.get(run_key) if run_key is not None else None
@@ -279,6 +503,7 @@ class EffectOutcome:
     effect_id: str
     state: EffectState
     result: bytes | None
+    cause: BaseException | None = field(default=None, compare=False, repr=False)
 
     @property
     def succeeded(self) -> bool:
@@ -368,6 +593,17 @@ async def _within(pending: Awaitable[bytes], dispatch_by: float | None) -> bytes
         return await pending
 
 
+def _certainty_before(prior: EffectState | None) -> EffectCertainty:
+    if prior is None:
+        return EffectCertainty.NOT_EXECUTED
+    return EffectCertainty.FAILED if prior is EffectState.FAILED else EffectCertainty.UNKNOWN
+
+
+def _annotate(error: JournalUnavailable, effect_id: str, certainty: EffectCertainty) -> None:
+    error.effect_id = effect_id
+    error.certainty = certainty
+
+
 class ManagedEffect:
     def __init__(
         self,
@@ -387,7 +623,7 @@ class ManagedEffect:
         )
         self._write_many, self._max_batch = _batch_interface(journal)
         self._dispatch_limit = _dispatch_limit_of(journal)
-        self._in_flight: set[str] = set()
+        self._in_flight = _in_flight_for(journal)
 
     @property
     def executor_id(self) -> str:
@@ -408,13 +644,16 @@ class ManagedEffect:
             operation.payload_digest,
             self._recovery.get(operation.route, RecoveryMode.NONE),
         )
-        self._in_flight.add(effect_id)
+        held = [effect_id]
+        self._in_flight[effect_id] += 1
         try:
-            await self._record(JournalWrite(effect_id, EffectState.INTENT_RECORDED, meta))
-            await self._transitioned(effect_id, EffectState.INTENT_RECORDED, meta.route)
-            return await self._authorize_and_dispatch(operation, payload, effect_id)
+            journal_id = await self._begin(effect_id, meta, held)
+            await self._transitioned(journal_id, EffectState.INTENT_RECORDED, meta.route)
+            outcome = await self._authorize_and_dispatch(operation, payload, journal_id)
         finally:
-            self._in_flight.discard(effect_id)
+            for held_id in held:
+                self._release(held_id)
+        return outcome if journal_id == effect_id else replace(outcome, effect_id=effect_id)
 
     async def retry(
         self, operation: Operation, payload: Snapshot, *, effect_id: str
@@ -437,11 +676,43 @@ class ManagedEffect:
                 f"core/effects.py: effect: '{effect_id}' may still be in flight until its "
                 "dispatch deadline; retry after it"
             )
-        self._in_flight.add(effect_id)
+        self._in_flight[effect_id] += 1
         try:
-            return await self._authorize_and_dispatch(operation, payload, effect_id, resume=True)
+            return await self._authorize_and_dispatch(operation, payload, effect_id, prior=state)
         finally:
-            self._in_flight.discard(effect_id)
+            self._release(effect_id)
+
+    async def latest_slot(self, effect_id: str) -> EffectSlot:
+        """The latest generation recorded for ``effect_id`` (``id``, ``id#1``, ...)."""
+        return await self._journaled(partial(effect_slot, self._journal, effect_id))
+
+    async def resolve(self, effect_id: str, target: EffectState) -> tuple[str, EffectState]:
+        """Record an operator decision for an UNKNOWN effect; the one rule for manual settling.
+
+        Acts on the latest generation of ``effect_id`` and returns its journal id with the new
+        state. ``target`` is CONFIRMED, FAILED or HUMAN_REVIEW. Raises ``RetryNotSafe`` and
+        changes nothing when the record is not UNKNOWN, is being dispatched right now, or
+        ``target`` is FAILED before the dispatch deadline has passed.
+        """
+        if target not in RESOLUTION_TARGETS:
+            raise ValueError(
+                f"core/effects.py: resolve: target must be one of {RESOLUTION_TARGETS}"
+            )
+        slot = await self.latest_slot(effect_id)
+        journal_id = slot.journal_id
+        if slot.state is not EffectState.UNKNOWN or self._in_flight[journal_id] > 0:
+            raise RetryNotSafe(
+                f"core/effects.py: effect: '{journal_id}' in state {slot.state} cannot be "
+                "resolved; only an unknown effect that is not being retried can"
+            )
+        if target is EffectState.FAILED and not await self._dispatch_settled(journal_id):
+            raise RetryNotSafe(
+                f"core/effects.py: effect: '{journal_id}' may still be in flight until its "
+                "dispatch deadline"
+            )
+        meta = await self._journaled(partial(self._journal.meta_of, journal_id))
+        await self._append(journal_id, target, meta.route)
+        return journal_id, target
 
     async def reconcile(self, effect_id: str, lookup: Lookup) -> EffectState:
         state, meta = await self._journaled(lambda: self._read(effect_id))
@@ -472,7 +743,7 @@ class ManagedEffect:
         recovered: dict[str, EffectState] = {}
         hook_failures: list[Exception] = []
         for effect_id in self._journal.unfinished():
-            if effect_id in self._in_flight:
+            if self._in_flight[effect_id] > 0:
                 continue
             target = self._close_unfinished(effect_id)
             if target is None:
@@ -490,7 +761,7 @@ class ManagedEffect:
         recovered: dict[str, EffectState] = {}
         hook_failures: list[Exception] = []
         for effect_id in await self._journaled(self._journal.unfinished):
-            if effect_id in self._in_flight:
+            if self._in_flight[effect_id] > 0:
                 continue
             target = await self._journaled(partial(self._close_unfinished, effect_id))
             if target is None:
@@ -506,53 +777,158 @@ class ManagedEffect:
             raise hook_failures[0]
         return recovered
 
+    async def _begin(self, effect_id: str, meta: EffectMeta, held: list[str]) -> str:
+        try:
+            await self._record(JournalWrite(effect_id, EffectState.INTENT_RECORDED, meta))
+            return effect_id
+        except EffectRecordExists:
+            raise
+        except IllegalTransition:
+            pass
+        except JournalUnavailable as error:
+            _annotate(error, effect_id, EffectCertainty.NOT_EXECUTED)
+            raise
+        slot, abandoned = await self._journaled(partial(self._claim_generation, effect_id, meta))
+        if abandoned:
+            await self._transitioned(slot.journal_id, EffectState.ABANDONED, meta.route)
+        journal_id = slot.next_id
+        held.append(journal_id)
+        self._in_flight[journal_id] += 1
+        try:
+            await self._record(JournalWrite(journal_id, EffectState.INTENT_RECORDED, meta))
+        except EffectRecordExists:
+            raise
+        except IllegalTransition as error:
+            raise EffectRecordExists(
+                effect_id,
+                journal_id=journal_id,
+                state=EffectState.INTENT_RECORDED,
+                certainty=EffectCertainty.IN_PROGRESS,
+            ) from error
+        except JournalUnavailable as error:
+            _annotate(error, effect_id, EffectCertainty.NOT_EXECUTED)
+            raise
+        return journal_id
+
+    def _claim_generation(self, effect_id: str, meta: EffectMeta) -> tuple[EffectSlot, bool]:
+        """Decide, on the journal's thread, whether a recorded effect id may start again.
+
+        Only a record that never dispatched starts again, in a new generation ``id#N``, so the
+        remote side never saw the earlier key. A pending record of a process-local journal that
+        no caller in this process holds is closed as ABANDONED first (it never dispatched: its
+        DISPATCHED write never landed). Shared journals leave pending records to their lease
+        and to ``recover``. Everything else conflicts.
+        """
+        slot = effect_slot(self._journal, effect_id)
+        conflict = EffectRecordExists(
+            effect_id, journal_id=slot.journal_id, state=slot.state, certainty=slot.certainty
+        )
+        if slot.state is None:
+            raise conflict
+        recorded = self._journal.meta_of(slot.journal_id)
+        if recorded.route != meta.route or recorded.payload_digest != meta.payload_digest:
+            raise conflict
+        if slot.restartable:
+            return slot, False
+        holders = self._in_flight[slot.journal_id] - (slot.journal_id == effect_id)
+        if (
+            closing_path(slot.history) != (EffectState.ABANDONED,)
+            or not is_process_local(self._journal)
+            or holders > 0
+        ):
+            raise conflict
+        self._journal.append(slot.journal_id, EffectState.ABANDONED)
+        return slot, True
+
+    def _release(self, effect_id: str) -> None:
+        self._in_flight[effect_id] -= 1
+        if self._in_flight[effect_id] <= 0:
+            del self._in_flight[effect_id]
+
     async def _authorize_and_dispatch(
-        self, operation: Operation, payload: Snapshot, effect_id: str, *, resume: bool = False
+        self,
+        operation: Operation,
+        payload: Snapshot,
+        effect_id: str,
+        *,
+        prior: EffectState | None = None,
     ) -> EffectOutcome:
         executor = f"{self._executor_id}/{operation.run_id}/{effect_id}"
         operation = replace(operation, effect_id=effect_id)
         route = operation.route
+        before = _certainty_before(prior)
+        not_applied = EffectState.UNKNOWN if prior in UNCERTAIN_STATES else EffectState.FAILED
         try:
             permit = self._kernel.authorize(operation, executor=executor)
         except Exception:
-            if not resume:
-                await self._append(effect_id, EffectState.ABANDONED, route)
+            if prior is None:
+                await self._abandon_after_denial(effect_id, route)
             raise
-        await self._record(JournalWrite(effect_id, EffectState.AUTHORIZED))
+        await self._record_before_dispatch(effect_id, EffectState.AUTHORIZED, before)
         await self._transitioned(effect_id, EffectState.AUTHORIZED, route)
         dispatch_by = (
             None if self._dispatch_limit is None else time.monotonic() + self._dispatch_limit
         )
-        await self._record(JournalWrite(effect_id, EffectState.DISPATCHED))
+        await self._record_before_dispatch(effect_id, EffectState.DISPATCHED, before)
         await self._transitioned(effect_id, EffectState.DISPATCHED, route)
         try:
             pending = await self._kernel.start_awaiting_guards(
                 permit.permit_id, payload, executor=executor, dispatch_by=dispatch_by
             )
-        except MediationDenied:
-            return await self._settle(effect_id, EffectState.FAILED, route)
-        except BaseException:
-            await self._settle(effect_id, EffectState.UNKNOWN, route)
+        except MediationDenied as denial:
+            return await self._settle(effect_id, not_applied, route, cause=denial)
+        except BaseException as error:
+            await self._settle(effect_id, EffectState.UNKNOWN, route, cause=error)
             raise
         try:
             result = await _within(pending, dispatch_by)
-        except (DefinitelyNotExecuted, DeniedBeforeDispatch):
-            return await self._settle(effect_id, EffectState.FAILED, route)
-        except Exception:
-            return await self._settle(effect_id, EffectState.UNKNOWN, route)
-        except BaseException:
-            await self._settle(effect_id, EffectState.UNKNOWN, route)
+        except (DefinitelyNotExecuted, DeniedBeforeDispatch) as refusal:
+            return await self._settle(effect_id, not_applied, route, cause=refusal)
+        except Exception as error:
+            return await self._settle(effect_id, EffectState.UNKNOWN, route, cause=error)
+        except BaseException as error:
+            await self._settle(effect_id, EffectState.UNKNOWN, route, cause=error)
             raise
         return await self._settle(effect_id, EffectState.CONFIRMED, route, result)
 
+    async def _abandon_after_denial(self, effect_id: str, route: Route) -> None:
+        try:
+            await self._write(JournalWrite(effect_id, EffectState.ABANDONED))
+        except IllegalTransition:
+            raise
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "core/effects.py: effect: '%s' was refused before dispatch but the journal did "
+                "not record it as abandoned; recovery closes it",
+                effect_id,
+                exc_info=True,
+            )
+            return
+        await self._transitioned(effect_id, EffectState.ABANDONED, route)
+
+    async def _record_before_dispatch(
+        self, effect_id: str, state: EffectState, certainty: EffectCertainty
+    ) -> None:
+        try:
+            await self._record(JournalWrite(effect_id, state))
+        except JournalUnavailable as error:
+            _annotate(error, effect_id, certainty)
+            raise
+
     async def _settle(
-        self, effect_id: str, state: EffectState, route: Route, result: bytes | None = None
+        self,
+        effect_id: str,
+        state: EffectState,
+        route: Route,
+        result: bytes | None = None,
+        *,
+        cause: BaseException | None = None,
     ) -> EffectOutcome:
         try:
             await self._write(JournalWrite(effect_id, state))
         except IllegalTransition:
             raise
-        except Exception:
+        except Exception as failure:
             logging.getLogger(__name__).warning(
                 "core/effects.py: effect: '%s' ended %s after dispatch but the journal did not "
                 "record it; it stays dispatched and is reported as unknown",
@@ -560,9 +936,9 @@ class ManagedEffect:
                 state.value,
                 exc_info=True,
             )
-            return EffectOutcome(effect_id, EffectState.UNKNOWN, None)
+            return EffectOutcome(effect_id, EffectState.UNKNOWN, None, cause=failure)
         await self._transitioned(effect_id, state, route)
-        return EffectOutcome(effect_id, state, result)
+        return EffectOutcome(effect_id, state, result, cause=cause)
 
     async def _append(self, effect_id: str, state: EffectState, route: Route) -> None:
         await self._write(JournalWrite(effect_id, state))
@@ -592,17 +968,20 @@ class ManagedEffect:
         return self._journal.state_of(effect_id), self._journal.meta_of(effect_id)
 
     def _close_unfinished(self, effect_id: str) -> EffectState | None:
-        current = self._journal.state_of(effect_id)
-        if current not in UNFINISHED_STATES:
+        history = self._journal.history(effect_id)
+        path = closing_path(history)
+        if not path:
             return None
-        target = EffectState.UNKNOWN if current is EffectState.DISPATCHED else EffectState.ABANDONED
-        try:
-            self._journal.append(effect_id, target)
-        except IllegalTransition:
-            if self._journal.state_of(effect_id) in UNFINISHED_STATES:
-                raise
-            return None
-        return target
+        expected = history[-1]
+        for state in path:
+            try:
+                self._journal.append(effect_id, state)
+            except IllegalTransition:
+                if self._journal.state_of(effect_id) is expected:
+                    raise
+                return None
+            expected = state
+        return path[-1]
 
     async def _journaled[R](self, work: Callable[[], R]) -> R:
         if self._offload is None:

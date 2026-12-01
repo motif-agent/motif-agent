@@ -10,14 +10,19 @@ from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.digest import UnverifiableValue, snapshot_of
 from motif.agent.core.effects import (
     GLOBAL_EFFECT_PREFIX,
+    PRE_DISPATCH_STATES,
+    EffectCertainty,
     EffectJournal,
-    EffectMeta,
     EffectOutcome,
+    EffectRecordExists,
+    EffectSlot,
     EffectState,
     GeneratedEffectId,
+    JournalUnavailable,
     RecoveryMode,
     RetryNotSafe,
     effect_id_part,
+    effect_slot,
 )
 from motif.agent.core.mediation.kernel import Operation, OperationKind
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
@@ -75,7 +80,7 @@ class RunState(StrEnum):
 FINISHED_STATES = frozenset({RunState.COMPLETED, RunState.FAILED, RunState.REVIEW_REQUIRED})
 FOREIGN_RELEASE = "foreign_release"
 REVIEW_EFFECT_STATES = frozenset({EffectState.UNKNOWN, EffectState.HUMAN_REVIEW})
-GENERATION_SEPARATOR = "#"
+UNRESOLVED_CERTAINTIES = frozenset({EffectCertainty.UNKNOWN, EffectCertainty.IN_PROGRESS})
 SCOPE_SEPARATOR = "/"
 
 
@@ -281,6 +286,7 @@ class _TrackingContext(Context):
         self._seen: set[str] = set()
         self.outcomes: dict[str, EffectOutcome] = {}
         self.results_lost: set[str] = set()
+        self.unresolved: set[str] = set()
         self.cancelled: set[str] = set()
 
     @leased
@@ -308,6 +314,7 @@ class _TrackingContext(Context):
             for effect_id, outcome in self.outcomes.items()
             if outcome.state in REVIEW_EFFECT_STATES or effect_id in self.results_lost
         ]
+        unresolved.extend(sorted(self.unresolved.difference(unresolved)))
         unresolved.extend(sorted(self.cancelled.difference(unresolved)))
         return tuple(unresolved)
 
@@ -458,33 +465,12 @@ class NativeBackend:
         )
 
 
-@dataclass(frozen=True)
-class _JournalSlot:
-    journal_id: str
-    state: EffectState | None
-    meta: EffectMeta | None
-
-
-def _slot_in(journal: EffectJournal, candidates: Sequence[str], first_use: bool) -> _JournalSlot:
-    latest_id, latest_state = candidates[-1], None
-    for candidate in candidates:
-        recorded = journal.state_of(candidate)
-        if recorded is not None:
-            latest_id, latest_state = candidate, recorded
-            break
-    base = latest_id
-    generation = 0
-    while latest_state is not None:
-        successor = f"{base}{GENERATION_SEPARATOR}{generation + 1}"
-        successor_state = journal.state_of(successor)
-        if successor_state is None:
-            break
-        generation += 1
-        latest_id, latest_state = successor, successor_state
-    if latest_state is EffectState.ABANDONED and first_use:
-        return _JournalSlot(f"{base}{GENERATION_SEPARATOR}{generation + 1}", None, None)
-    meta = None if latest_state is None else journal.meta_of(latest_id)
-    return _JournalSlot(latest_id, latest_state, meta)
+def _slot_in(journal: EffectJournal, candidates: Sequence[str]) -> EffectSlot:
+    """Pick the recorded spelling of an effect id; core's ``effect_slot`` owns the generations."""
+    for candidate in candidates[:-1]:
+        if journal.state_of(candidate) is not None:
+            return effect_slot(journal, candidate)
+    return effect_slot(journal, candidates[-1])
 
 
 class _JournaledContext(_TrackingContext):
@@ -511,21 +497,18 @@ class _JournaledContext(_TrackingContext):
         await self._refuse_out_of_scope(operation, effect_id)
         effects = self._runtime.effects
         slot = await effects.read_journal(
-            partial(
-                _slot_in,
-                candidates=self._journal_candidates(effect_id, generated),
-                first_use=first_use,
-            )
+            partial(_slot_in, candidates=self._journal_candidates(effect_id, generated))
         )
-        journal_id, state, meta = slot.journal_id, slot.state, slot.meta
-        self._journal_ids[effect_id] = journal_id
-        if state is None or meta is None or not first_use:
-            outcome = await self._audited_effect(
+        state = slot.state
+        self._journal_ids[effect_id] = slot.next_id if slot.restartable else slot.journal_id
+        if state is None or slot.restartable or state in PRE_DISPATCH_STATES or not first_use:
+            outcome = await self._started(
                 operation,
                 effect_id,
-                lambda: effects.run(operation, payload, effect_id=journal_id),
+                lambda: effects.run(operation, payload, effect_id=slot.base_id),
             )
         else:
+            meta = await effects.read_journal(lambda journal: journal.meta_of(slot.journal_id))
             if meta.payload_digest != payload.digest or meta.route != operation.route:
                 raise RetryNotSafe(
                     f"sdk/execution/backend.py: effect: '{effect_id}' differs from its recorded "
@@ -534,24 +517,47 @@ class _JournaledContext(_TrackingContext):
             if state is EffectState.FAILED or (
                 state is EffectState.UNKNOWN and meta.recovery is RecoveryMode.IDEMPOTENT_KEY
             ):
-                outcome = await self._audited_effect(
+                outcome = await self._started(
                     operation,
                     effect_id,
-                    lambda: effects.retry(operation, payload, effect_id=journal_id),
+                    lambda: effects.retry(operation, payload, effect_id=slot.journal_id),
                 )
             elif self._recorded_outside_this_run(effect_id, generated):
                 if state in REVIEW_EFFECT_STATES:
                     self.outcomes[effect_id] = EffectOutcome(effect_id, state, None)
-                outcome = await self._audited_effect(
+                outcome = await self._started(
                     operation,
                     effect_id,
-                    lambda: effects.run(operation, payload, effect_id=journal_id),
+                    lambda: effects.run(operation, payload, effect_id=slot.base_id),
                 )
             else:
-                outcome = await self._replayed(operation, journal_id, state, effect_id)
+                outcome = await self._replayed(operation, slot.journal_id, state, effect_id)
         outcome = replace(outcome, effect_id=effect_id)
-        self._remember(effect_id, outcome)
+        self.outcomes[effect_id] = outcome
+        try:
+            self._remember(effect_id, outcome)
+        except BaseException:
+            self.unresolved.add(effect_id)
+            raise
         return outcome
+
+    async def _started(
+        self,
+        operation: Operation,
+        effect_id: str,
+        start: Callable[[], Awaitable[EffectOutcome]],
+    ) -> EffectOutcome:
+        try:
+            return await self._audited_effect(operation, effect_id, start)
+        except EffectRecordExists as conflict:
+            self._journal_ids[effect_id] = conflict.journal_id
+            if conflict.certainty in UNRESOLVED_CERTAINTIES:
+                self.unresolved.add(effect_id)
+            raise
+        except JournalUnavailable as failure:
+            if failure.certainty in UNRESOLVED_CERTAINTIES:
+                self.unresolved.add(effect_id)
+            raise
 
     async def _replayed(
         self, operation: Operation, journal_id: str, state: EffectState, effect_id: str

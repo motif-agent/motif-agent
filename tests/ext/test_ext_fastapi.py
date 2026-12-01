@@ -341,7 +341,7 @@ async def test_audit_failure_run_not_active_and_unconfirmed_outcomes() -> None:
     errors: dict[str, Exception] = {
         "audit": AuditWriteFailed("secret detail"),
         "closed": RunNotActive("secret detail"),
-        "unconfirmed": ToolOutcomeUnconfirmed("secret detail", next(iter(EffectState))),
+        "unconfirmed": ToolOutcomeUnconfirmed("fx-1", EffectState.UNKNOWN),
     }
 
     for name, error in errors.items():
@@ -356,6 +356,14 @@ async def test_audit_failure_run_not_active_and_unconfirmed_outcomes() -> None:
         502,
         "tool_outcome_unconfirmed",
     )
+    assert unconfirmed.json() == {
+        "error": "tool_outcome_unconfirmed",
+        "type": "ToolOutcomeUnconfirmed",
+        "effect_id": "fx-1",
+        "state": "unknown",
+        "certainty": "unknown",
+        "retry_safe": False,
+    }
     assert "secret detail" not in audit.text + closed.text + unconfirmed.text
 
 
@@ -411,8 +419,15 @@ async def test_an_effect_conflict_reports_the_effect_state_when_it_is_known(
     async with client(api) as http:
         response = await http.get("/conflict")
     assert response.status_code == 409
-    expected = {"error": "effect_id_conflict", "type": type(error).__name__}
-    assert response.json() == (expected if state is None else {**expected, "state": state})
+    assert response.json() == {
+        "error": "effect_id_conflict",
+        "type": type(error).__name__,
+        "effect_id": None,
+        "state": state,
+        "certainty": "unknown",
+        "retry_safe": False,
+    }
+    assert "secret detail" not in response.text
 
 
 def provider_app() -> Any:

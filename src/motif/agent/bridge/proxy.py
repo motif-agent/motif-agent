@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from http import HTTPStatus
 from urllib.parse import urlsplit
 
-from motif.agent.bridge.contract import RequestRefused
+from motif.agent.bridge.contract import Owned, RequestRefused
 from motif.agent.bridge.transport import MediatedHttp
 from motif.agent.core.effects import MediatedContext
 from motif.agent.core.mediation.kernel import MediationDenied
@@ -236,6 +236,7 @@ class _ModelProxy:
         self._read_timeout = read_timeout
         self._max_connections = max_connections
         self._client = seam.client(ctx, timeout=timeout)
+        self._ownership = Owned(self._client, owned=True)
         self._api_key = api_key
         self._upstream = upstream
         self.token = secrets.token_urlsafe(32)
@@ -369,7 +370,7 @@ class _ModelProxy:
         for connection in list(self._connections):
             connection.cancel()
         await asyncio.gather(*self._connections, return_exceptions=True)
-        await self._client.aclose()
+        await self._ownership.aclose()
 
 
 def _checked_upstream(upstream: str) -> str:

@@ -266,7 +266,7 @@ async def test_recorder_uses_given_call_ids_and_replayer_falls_back() -> None:
     await wrapped(b"b", OPERATION)
     assert vault.read("auditor", "given") is not None
     assert vault.read("auditor", "tool-2") is not None
-    vault.store("empty", b"z", None, None)
+    vault.store("empty", b"z", None, None, route=OPERATION.route, occurrence=0)
 
     replayer = Replayer(vault, reader="auditor", fallback=echo)
     adapter = replayer.adapter()

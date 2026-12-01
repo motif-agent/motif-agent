@@ -1,5 +1,5 @@
 import codecs
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from types import TracebackType
@@ -11,6 +11,30 @@ from motif.agent.sdk.execution.context import Context
 
 DEFAULT_CHUNK_SIZE = 4096
 DEFAULT_MAX_BUFFER_BYTES = 1_048_576
+
+
+UTF8_CONTINUATION_MASK = 0xC0
+UTF8_CONTINUATION = 0x80
+
+
+def _utf8_chunks(content: bytes, chunk_size: int) -> Iterator[bytes]:
+    # Cuts only between characters, so each chunk decodes on its own; a character longer
+    # than chunk_size goes out whole in a chunk of its own.
+    start = 0
+    while start < len(content):
+        end = min(start + chunk_size, len(content))
+        while end > start and end < len(content) and _continues(content[end]):
+            end -= 1
+        if end == start:
+            end = start + 1
+            while end < len(content) and _continues(content[end]):
+                end += 1
+        yield content[start:end]
+        start = end
+
+
+def _continues(byte: int) -> bool:
+    return byte & UTF8_CONTINUATION_MASK == UTF8_CONTINUATION
 
 
 class StreamError(Exception): ...
@@ -176,8 +200,8 @@ class VerifiedStream:
     async def _emit(self, content: bytes) -> None:
         self._state = StreamState.FINISHED
         try:
-            for start in range(0, len(content), self._chunk_size):
-                await self._sink.write(content[start : start + self._chunk_size])
+            for chunk in _utf8_chunks(content, self._chunk_size):
+                await self._sink.write(chunk)
             await self._sink.close()
         except BaseException:
             self._state = StreamState.ABORTED

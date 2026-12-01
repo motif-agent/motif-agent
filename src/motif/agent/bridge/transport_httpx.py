@@ -1,5 +1,6 @@
 from typing import Any
 
+from motif.agent.bridge.contract import Owned
 from motif.agent.bridge.transport import MediatedHttp
 from motif.agent.core.effects import MediatedContext
 
@@ -27,6 +28,7 @@ def _extensions_of(request: httpx.Request) -> dict[str, Any]:
 class HttpxBridge(httpx.AsyncBaseTransport):
     def __init__(self, http: MediatedHttp, ctx: MediatedContext, **options: Any) -> None:
         self._client = http.client(ctx, **options)
+        self._ownership = Owned(self._client, owned=True)
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         await request.aread()
@@ -47,7 +49,7 @@ class HttpxBridge(httpx.AsyncBaseTransport):
         )
 
     async def aclose(self) -> None:
-        await self._client.aclose()
+        await self._ownership.aclose()
 
 
 def httpx_transport(http: MediatedHttp, ctx: MediatedContext, **options: Any) -> HttpxBridge:

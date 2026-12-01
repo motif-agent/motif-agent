@@ -36,21 +36,30 @@ async def test_closing_a_runtime_closes_its_sink_and_journal_and_refuses_new_run
         await app.arun("plain", principal=TEST_PRINCIPAL)
 
 
-async def test_closing_an_app_closes_its_provider_connections() -> None:
+async def test_closing_an_app_closes_the_provider_connections_it_owns(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from motif.agent.bridge import transport
+
     closed: list[str] = []
 
     class Upstream:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
         async def handle_async_request(self, request: Any) -> Any:
             raise AssertionError("not called")
 
         async def aclose(self) -> None:
-            closed.append("upstream")
+            closed.append(self.name)
 
+    monkeypatch.setattr(transport, "EnvironmentTransport", lambda: Upstream("owned"))
     app = App.development(audit=None, banner=False, summary=False, trace=False)
-    app.provider("anthropic", origins=["https://api.anthropic.com"], transport=Upstream())
+    app.provider("anthropic", origins=["https://api.anthropic.com"])
+    app.provider("shared", origins=["https://api.openai.com"], transport=Upstream("borrowed"))
     _ = app.runtime
     await app.aclose()
-    assert closed == ["upstream"]
+    assert closed == ["owned"]
     assert app.runtime.closed
 
 

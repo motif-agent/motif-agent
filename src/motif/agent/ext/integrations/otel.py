@@ -23,6 +23,7 @@ from motif.agent.ext.fileio import (
     lock_exclusive_within,
     write_fully,
 )
+from motif.agent.ext.redaction import Redactor, observable
 from motif.agent.sdk.audit.emitter import FailureTally
 
 if TYPE_CHECKING:
@@ -48,7 +49,6 @@ INPUT_ATTRIBUTE = "input.value"
 OUTPUT_ATTRIBUTE = "output.value"
 DEFAULT_MAX_VALUE_CHARS = 4096
 CONTEXT_PARAMETER = "ctx"
-TRUNCATION_MARK = "…"
 HEX_PREFIX = "0x"
 CALL_FAILURE_ATTRIBUTE = "agent.call.failure"
 SPAN_CONTEXT_IDS = ("trace_id", "span_id")
@@ -139,18 +139,14 @@ _ACTIVE_BRIDGE: ContextVar[_ActiveBridge | None] = ContextVar(
 _LIVE_POLICIES: "weakref.WeakValueDictionary[int, _ActiveBridge]" = weakref.WeakValueDictionary()
 
 
-def _policy_without_context() -> tuple[bool, Callable[[str], str] | None]:
+def _policy_without_context() -> tuple[bool, tuple[Redactor | None, ...]]:
+    # Outside a bridge's context the strictest live bridge decides: values are allowed only
+    # if every live bridge allows them, and every live bridge's redaction applies. With no
+    # live bridge, nothing forbids values; whether they are captured at all is up to the
+    # explicit capture_input / capture_output opt-in of observe.
     policies = list(_LIVE_POLICIES.values())
-    if not policies:
-        return True, None
-    redactors = [policy.redact for policy in policies if policy.redact is not None]
-
-    def redact_all(text: str) -> str:
-        for redactor in redactors:
-            text = redactor(text)
-        return text
-
-    return all(policy.capture_bodies for policy in policies), redact_all if redactors else None
+    allowed = all(policy.capture_bodies for policy in policies)
+    return allowed, tuple(policy.redact for policy in policies)
 
 
 class OtelUnavailable(Exception):
@@ -362,12 +358,10 @@ class OtelBridge:
         if response is not None:
             span.set_attribute(OUTPUT_ATTRIBUTE, self._call_text(response))
         if failure is not None:
-            span.set_attribute(CALL_FAILURE_ATTRIBUTE, failure)
+            span.set_attribute(CALL_FAILURE_ATTRIBUTE, self._call_text(failure))
 
-    def _call_text(self, raw: bytes) -> str:
-        return _bounded_text(
-            raw.decode("utf-8", errors="replace"), self._redact, self._max_value_chars
-        )
+    def _call_text(self, raw: bytes | str) -> str:
+        return observable(raw, self._redact, max_chars=self._max_value_chars)
 
     def observe(self, event: AuditEvent) -> None:
         try:
@@ -528,22 +522,18 @@ class OtelBridge:
             span.end()
 
 
-def _bounded_text(text: str, redact: Callable[[str], str] | None, max_chars: int) -> str:
-    if redact is not None:
-        text = redact(text)
-    return text if len(text) <= max_chars else text[: max_chars - 1] + TRUNCATION_MARK
-
-
-def _value_text(value: object, redact: Callable[[str], str] | None, max_chars: int) -> str:
-    return _bounded_text(json.dumps(value, ensure_ascii=False, default=repr), redact, max_chars)
+def _value_text(value: object, redactors: tuple[Redactor | None, ...], max_chars: int) -> str:
+    return observable(
+        json.dumps(value, ensure_ascii=False, default=repr), *redactors, max_chars=max_chars
+    )
 
 
 def observe[**P, R](
     name: str | None = None,
     *,
     attributes: Mapping[str, str] | None = None,
-    capture_input: bool = True,
-    capture_output: bool = True,
+    capture_input: bool | None = None,
+    capture_output: bool | None = None,
     redact: Callable[[str], str] | None = None,
     max_chars: int = DEFAULT_MAX_VALUE_CHARS,
     tracer_provider: "TracerProvider | None" = None,
@@ -566,12 +556,10 @@ def observe[**P, R](
             span: "Span",
             key: str,
             value: Callable[[], object],
-            bridge_redact: Callable[[str], str] | None,
+            bridge_redactors: tuple[Redactor | None, ...],
         ) -> None:
             try:
-                text = _value_text(value(), redact, max_chars)
-                if bridge_redact is not None:
-                    text = _bounded_text(text, bridge_redact, max_chars)
+                text = _value_text(value(), (redact, *bridge_redactors), max_chars)
                 span.set_attribute(key, text)
             except Exception as error:
                 failures.record(f"{DECORATOR_SITE}: {observed_name}", key, error)
@@ -593,19 +581,25 @@ def observe[**P, R](
             else:
                 tracer = trace.get_tracer(INSTRUMENTATION_NAME)
             if active is None:
-                bodies_allowed, bridge_redact = _policy_without_context()
+                bodies_allowed, bridge_redactors = _policy_without_context()
             else:
-                bodies_allowed, bridge_redact = active.capture_bodies, active.redact
+                bodies_allowed, bridge_redactors = active.capture_bodies, (active.redact,)
+            # Values are captured only when asked for: explicitly through capture_input /
+            # capture_output, or by default inside an active bridge's context. A bridge with
+            # capture_bodies=False forbids them either way.
+            by_default = active is not None
+            inputs = bodies_allowed and (by_default if capture_input is None else capture_input)
+            outputs = bodies_allowed and (by_default if capture_output is None else capture_output)
             with tracer.start_as_current_span(
                 observed_name, record_exception=False, set_status_on_exception=False
             ) as span:
                 span.set_attributes(fixed_attributes)
-                if capture_input and bodies_allowed:
-                    record(span, INPUT_ATTRIBUTE, lambda: arguments(args, kwargs), bridge_redact)
+                if inputs:
+                    record(span, INPUT_ATTRIBUTE, lambda: arguments(args, kwargs), bridge_redactors)
 
                 def finish(result: object) -> None:
-                    if capture_output and bodies_allowed:
-                        record(span, OUTPUT_ATTRIBUTE, lambda: result, bridge_redact)
+                    if outputs:
+                        record(span, OUTPUT_ATTRIBUTE, lambda: result, bridge_redactors)
 
                 try:
                     yield finish

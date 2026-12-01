@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 from collections.abc import Callable, Mapping
@@ -9,6 +10,32 @@ Inspect = Callable[[Mapping[str, Any]], None]
 
 
 class RequestRefused(Exception): ...
+
+
+class Owned:
+    """The one close rule every bridge class uses for a resource it holds.
+
+    A resource the bridge created is owned: ``aclose`` closes it exactly once, however often
+    or concurrently it is called, and every caller waits for that one close. A resource the
+    caller passed in is borrowed: ``aclose`` never touches it, because its owner may still
+    share it with other components.
+    """
+
+    def __init__(self, resource: object, *, owned: bool) -> None:
+        self._resource: object | None = resource if owned else None
+        self._closing: asyncio.Future[None] | None = None
+
+    async def aclose(self) -> None:
+        if self._closing is None:
+            resource, self._resource = self._resource, None
+            self._closing = asyncio.ensure_future(_close(resource))
+        await asyncio.shield(self._closing)
+
+
+async def _close(resource: object | None) -> None:
+    closing = getattr(resource, "aclose", None)
+    if callable(closing):
+        await closing()
 
 
 def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

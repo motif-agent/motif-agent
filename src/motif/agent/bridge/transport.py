@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Iterable
 from typing import Any
 
-from motif.agent.bridge.contract import HTTP_ACTION, Inspect, RequestRefused, strict_json
+from motif.agent.bridge.contract import HTTP_ACTION, Inspect, Owned, RequestRefused, strict_json
 from motif.agent.core.effects import MediatedContext
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
 
@@ -102,6 +102,7 @@ class MediatedHttp:
         self.resource = resource
         self.origins = _checked_origins(origins)
         self._upstream = transport or EnvironmentTransport()
+        self._ownership = Owned(self._upstream, owned=transport is None)
         self._inspect = inspect
         self._pending: dict[str, httpx2.Request] = {}
 
@@ -117,9 +118,7 @@ class MediatedHttp:
         return httpx2.AsyncClient(transport=_SeamTransport(self, ctx), **options)
 
     async def aclose(self) -> None:
-        closing = getattr(self._upstream, "aclose", None)
-        if callable(closing):
-            await closing()
+        await self._ownership.aclose()
 
     def allows(self, url: "httpx2.URL | str") -> bool:
         try:

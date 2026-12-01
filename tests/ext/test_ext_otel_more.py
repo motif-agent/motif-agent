@@ -302,7 +302,7 @@ def test_record_exchange_redacts_and_truncates() -> None:
     by_input = {a[INPUT_ATTRIBUTE]: a for a in recorded}
     assert by_input["***!"][OUTPUT_ATTRIBUTE] == "0123456…"
     assert by_input["***!"][CALL_FAILURE_ATTRIBUTE] == "timeout"
-    assert OUTPUT_ATTRIBUTE not in by_input["�"]
+    assert OUTPUT_ATTRIBUTE not in by_input["[withhe…"]
     off = Harness()
     assert off.bridge.link("run", "op", None) is not None
     off.bridge.record_exchange("run", "op", b"req", b"resp", "f")
@@ -320,15 +320,21 @@ async def test_observe_decorator_async_errors_and_unrecordable_values(
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
 
-    @otel.observe(tracer_provider=provider, max_chars=10, redact=str.upper)
+    @otel.observe(
+        tracer_provider=provider,
+        max_chars=10,
+        redact=str.upper,
+        capture_input=True,
+        capture_output=True,
+    )
     async def fetch(item: object) -> str:
         return "abcdefghijklmnop"
 
-    @otel.observe(tracer_provider=provider, capture_output=False)
+    @otel.observe(tracer_provider=provider, capture_input=True, capture_output=False)
     async def fail() -> None:
         raise KeyError("x")
 
-    @otel.observe(tracer_provider=provider, capture_input=False)
+    @otel.observe(tracer_provider=provider, capture_input=False, capture_output=True)
     def unhashable() -> object:
         return {1: 2, "a": {3}}
 
@@ -338,7 +344,7 @@ async def test_observe_decorator_async_errors_and_unrecordable_values(
     circular: list[object] = []
     circular.append(circular)
 
-    @otel.observe(tracer_provider=provider)
+    @otel.observe(tracer_provider=provider, capture_input=True)
     def loop(value: object) -> None:
         return None
 
@@ -481,7 +487,7 @@ def test_observe_outside_the_bridge_context_follows_the_strictest_live_bridge() 
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
 
-    @otel.observe(tracer_provider=provider)
+    @otel.observe(tracer_provider=provider, capture_input=True)
     def build_prompt(api_key: str) -> str:
         return f"key={api_key}"
 

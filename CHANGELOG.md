@@ -93,6 +93,8 @@
 
 ### 구조 정리
 
+- CI에서 examples 저장소의 통합 시험 작업(`integration`)을 뺐습니다. `make integration`, `scripts/run_examples.sh`, `EXAMPLES_READ_TOKEN` 비밀 값도 더는 쓰지 않습니다. 레시피와 블록을 조합한 시나리오는 `make quality`의 `tests/recipes/`가 계속 실행합니다.
+
 - `motif.agent.sdk`, `motif.agent.core`, `motif.agent.ext`를 책임별 하위 패키지로 나눴습니다. **모듈 경로를 직접 import하는 코드는 아래 표대로 바꿔야 합니다.** `from motif.agent.sdk import ...`, `from motif.agent import App`, 블록·레시피 경로는 그대로입니다. 오류 메시지 앞의 경로도 새 파일을 가리킵니다(예: `sdk/execution/runtime.py: ...`).
   - `core`: `mediation/`(커널, 권한, 주체, 승인, 환경, 라벨), `assurance/`(Receipt, 송출, 등록, 근거), `policy/`(레이어, 번들, 정책 상태), `runs/`(실행 식별, 생명주기, fork, offload, 시계). `audit`, `digest`, `effects`, `signing`은 그대로입니다.
   - `sdk`: `execution/`, `agents/`, `release/`, `security/`, `audit/`. `basic`, `errors`, `failures`, `testing`은 그대로입니다.

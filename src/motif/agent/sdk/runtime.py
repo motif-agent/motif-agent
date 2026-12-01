@@ -86,14 +86,10 @@ from motif.agent.sdk.authoring import HmacSigner, LabelIssuer, ReceiptIssuer
 from motif.agent.sdk.context import (
     CANCELLED,
     ENTRY_ATTRIBUTE,
-    RELEASE_TARGET,
-    _identity_of,
 )
 from motif.agent.sdk.context import NODE_SCOPE_DENIAL as NODE_SCOPE_DENIAL
 from motif.agent.sdk.context import Context as Context
-from motif.agent.sdk.context import _is_shortfall as _is_shortfall
 from motif.agent.sdk.context import _MediatedVerificationCalls as _MediatedVerificationCalls
-from motif.agent.sdk.context import combine_verdicts as combine_verdicts
 from motif.agent.sdk.context import failure_reason as failure_reason
 from motif.agent.sdk.context import leased as leased
 from motif.agent.sdk.delegation import DELEGATED_RUN_SEPARATOR
@@ -137,6 +133,9 @@ from motif.agent.sdk.security import (
 )
 from motif.agent.sdk.security_report import build_security_report
 from motif.agent.sdk.tool_keys import require_tool_keys
+from motif.agent.sdk.verification import RELEASE_TARGET
+from motif.agent.sdk.verification import combine_verdicts as combine_verdicts
+from motif.agent.sdk.verification import identity_of as _identity_of
 
 LOCAL_ISSUER = "local-authority"
 LOCAL_POLICY_VERSION = "local-policy"

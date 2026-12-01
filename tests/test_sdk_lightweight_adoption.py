@@ -35,7 +35,7 @@ from motif.agent.sdk import (
     VerificationResult,
     verifier,
 )
-from motif.agent.sdk.runtime import _is_shortfall
+from motif.agent.sdk.verification import is_shortfall
 
 GROUNDED = "answer.grounded"
 
@@ -181,7 +181,7 @@ def test_the_secure_posture_refuses_unenforced_release() -> None:
     ["failed:d", "unknown:d", "missing_receipt:d", "insufficient_assurance:d", "human_review:d"],
 )
 def test_verification_shortfalls_may_go_unenforced(reason: str) -> None:
-    assert _is_shortfall(ReleaseResult(ReleaseDecision.BLOCK, None, reason))
+    assert is_shortfall(ReleaseResult(ReleaseDecision.BLOCK, None, reason))
 
 
 @pytest.mark.parametrize(
@@ -197,7 +197,7 @@ def test_verification_shortfalls_may_go_unenforced(reason: str) -> None:
     ],
 )
 def test_integrity_failures_stay_enforced(reason: str) -> None:
-    assert not _is_shortfall(ReleaseResult(ReleaseDecision.BLOCK, None, reason))
+    assert not is_shortfall(ReleaseResult(ReleaseDecision.BLOCK, None, reason))
 
 
 def test_the_cli_prints_the_unenforced_decision(capsys: pytest.CaptureFixture[str]) -> None:

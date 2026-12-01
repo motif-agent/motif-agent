@@ -38,10 +38,8 @@ from motif.agent.core.principal import PrincipalContext
 from motif.agent.core.receipt import (
     Receipt,
     ReceiptSetRefused,
-    ReceiptState,
     Verdict,
     Verifier,
-    context_digest_of,
 )
 from motif.agent.core.release import (
     UNAUTHENTICATED_REASON_PREFIX,
@@ -69,54 +67,35 @@ from motif.agent.sdk.nodes import route_text
 from motif.agent.sdk.observation import ResultKind, ResultObservation
 from motif.agent.sdk.parallel import run_bounded, run_parallel
 from motif.agent.sdk.scopes import InvocationScope
-from motif.agent.sdk.security import (
-    ReleaseBasis,
-)
 from motif.agent.sdk.tool_keys import accepted_effect_id, tool_effect_id
+from motif.agent.sdk.verification import (
+    MAX_RELEASE_EVALUATIONS,
+    POLICY_CHANGED,
+    RELEASE_TARGET,
+    ReleaseJudgement,
+    blocked_by,
+    combine_verdicts,
+    declared_context,
+    is_expired,
+    is_shortfall,
+    is_superseded,
+    released_unenforced,
+    uncovered_verifiers,
+)
 
 if TYPE_CHECKING:
     from motif.agent.sdk.decorators import Registered
     from motif.agent.sdk.runtime import Runtime
 
 
-RELEASE_TARGET = "release"
 EFFECT_FAILED = "effect_failed"
 UNKNOWN_OUTCOME = "unknown_outcome"
 COMPLETED = "completed"
-POLICY_CHANGED = "policy_changed"
-RELEASE_POLICY_UNAVAILABLE = "release_policy_unavailable"
-UNENFORCED_REASON_PREFIX = "unenforced:"
 ENFORCED_ATTRIBUTE = "enforced"
 ENTRY_ATTRIBUTE = "entry"
-SHORTFALL_REASON_PREFIXES = (
-    "failed:",
-    "unknown:",
-    "missing_receipt:",
-    "insufficient_assurance:",
-    "human_review:",
-)
-MAX_RELEASE_EVALUATIONS = 3
 ANNOTATION_CODE = re.compile(r"[a-z][a-z0-9_.-]{0,63}")
 MAX_BLOCK_ANNOTATIONS = 8
 RESERVED_ANNOTATIONS = frozenset({"role"})
-
-
-def _identity_of(verifier: Verifier) -> tuple[str, str, str]:
-    return (verifier.verifier_id, verifier.verifier_version, verifier.dimension_id)
-
-
-def _declared_context(evidence: Sequence[Snapshot]) -> str | None:
-    return context_digest_of(evidence) if evidence else None
-
-
-def combine_verdicts(verdicts: Sequence[Verdict]) -> Verdict:
-    if Verdict.FAIL in verdicts:
-        return Verdict.FAIL
-    if Verdict.UNKNOWN in verdicts:
-        return Verdict.UNKNOWN
-    if Verdict.NOT_APPLICABLE in verdicts:
-        return Verdict.NOT_APPLICABLE
-    return Verdict.PASS
 
 
 NODE_SCOPE_DENIAL = "node_scope"
@@ -152,33 +131,6 @@ def _active[**P, R](
 
     functools.update_wrapper(guarded, method)
     return guarded
-
-
-@dataclass(frozen=True)
-class _ReleaseJudgement:
-    result: ReleaseResult
-    basis: ReleaseBasis
-    policy_version: str
-
-
-def _blocked_by(basis: ReleaseBasis) -> ReleaseResult:
-    return ReleaseResult(ReleaseDecision.BLOCK, None, basis.denial or RELEASE_POLICY_UNAVAILABLE)
-
-
-def _is_shortfall(result: ReleaseResult) -> bool:
-    if result.decision is ReleaseDecision.RELEASE:
-        return False
-    return result.reason.startswith(SHORTFALL_REASON_PREFIXES)
-
-
-def _released_unenforced(judged: ReleaseResult, subject: Snapshot) -> ReleaseResult:
-    return ReleaseResult(
-        ReleaseDecision.RELEASE,
-        subject.content,
-        UNENFORCED_REASON_PREFIX + judged.reason,
-        judged.diagnostics,
-        unenforced=judged.decision,
-    )
 
 
 def _run_decision(output: Any) -> str:
@@ -662,7 +614,7 @@ class Context:
     def _remember_receipt(self, receipt: Receipt) -> None:
         kept: list[Receipt] = []
         for held in self._receipts:
-            if self._superseded_by(held, receipt):
+            if is_superseded(self._runtime, held, receipt):
                 self._runtime.supersede_receipt(self._run_id, held, receipt)
             else:
                 kept.append(held)
@@ -674,7 +626,7 @@ class Context:
     def _supersede_stale(self, receipt: Receipt) -> None:
         stale = self._invocation.stale
         for old in stale.about(receipt.subject_digest):
-            if self._superseded_by(old, receipt):
+            if is_superseded(self._runtime, old, receipt):
                 self._runtime.supersede_receipt(self._run_id, old, receipt)
                 stale.discard(old)
 
@@ -685,28 +637,12 @@ class Context:
         scope = self._invocation
         fresh: list[Receipt] = []
         for receipt in scope.adopted.about(subject_digest):
-            if self._expired(receipt):
+            if is_expired(self._runtime, receipt):
                 scope.adopted.discard(receipt)
                 scope.stale.add(receipt)
             else:
                 fresh.append(receipt)
         return fresh
-
-    def _superseded_by(self, held: Receipt, newer: Receipt) -> bool:
-        if held.tag == newer.tag:
-            return False
-        if held.subject_digest != newer.subject_digest:
-            return False
-        if held.verifier_identity != newer.verifier_identity:
-            return False
-        return (
-            held.verdict is Verdict.UNKNOWN
-            or self._expired(held)
-            or self._runtime.authority.standing_of(held) is ReceiptState.POLICY_MISMATCH
-        )
-
-    def _expired(self, receipt: Receipt) -> bool:
-        return self._runtime.clock() >= receipt.expires_at
 
     async def parallel(self, *calls: Any, limit: int | None = None) -> list[Any]:
         return await run_parallel(calls, limit)
@@ -733,7 +669,7 @@ class Context:
         try:
             judgement = await self._judge_release(subject, evidence_snapshots)
             judged = judgement.result
-            unenforced = not self._runtime.release_enforced and _is_shortfall(judged)
+            unenforced = not self._runtime.release_enforced and is_shortfall(judged)
             policy = judgement.basis.policy
             required = () if policy is None else sorted(policy.referenced_dimensions)
             attributes = {"required_dimensions": ",".join(required)}
@@ -760,7 +696,7 @@ class Context:
             reason_code=judged.reason,
             diagnostic_codes=tuple(d.code for d in judged.diagnostics),
         )
-        result = _released_unenforced(judged, subject) if unenforced else judged
+        result = released_unenforced(judged, subject) if unenforced else judged
         if result.decision is ReleaseDecision.RELEASE:
             self._invocation.released.add(subject.digest)
             self._lifecycle.released.add(subject.digest)
@@ -771,27 +707,27 @@ class Context:
 
     async def _judge_release(
         self, subject: Snapshot, evidence: Sequence[Snapshot] = ()
-    ) -> _ReleaseJudgement:
+    ) -> ReleaseJudgement:
         version, basis = self._runtime.release_state(self._agent_node_id)
         disclosure_denial = self._runtime.release_disclosure_denial(self._run_id, subject.digest)
         if disclosure_denial is not None:
             blocked = ReleaseResult(ReleaseDecision.BLOCK, None, disclosure_denial)
-            return _ReleaseJudgement(blocked, basis, version)
+            return ReleaseJudgement(blocked, basis, version)
         for _ in range(MAX_RELEASE_EVALUATIONS):
             policy = basis.policy
             if policy is None or basis.denial is not None:
-                return _ReleaseJudgement(_blocked_by(basis), basis, version)
+                return ReleaseJudgement(blocked_by(basis), basis, version)
             if self._runtime.receipts_in_use:
                 await self._issue_missing_receipts(subject, policy, evidence)
             judged = (version, basis)
             version, basis = self._runtime.release_state(self._agent_node_id)
             if (version, basis) == judged:
-                gated = self._gate_release(subject, policy, _declared_context(evidence))
-                return _ReleaseJudgement(gated, basis, version)
+                gated = self._gate_release(subject, policy, declared_context(evidence))
+                return ReleaseJudgement(gated, basis, version)
         if basis.policy is None or basis.denial is not None:
-            return _ReleaseJudgement(_blocked_by(basis), basis, version)
+            return ReleaseJudgement(blocked_by(basis), basis, version)
         changed = ReleaseResult(ReleaseDecision.BLOCK, None, POLICY_CHANGED)
-        return _ReleaseJudgement(changed, basis, version)
+        return ReleaseJudgement(changed, basis, version)
 
     def _gate_release(
         self, subject: Snapshot, policy: ReleasePolicy, context: str | None
@@ -814,28 +750,9 @@ class Context:
     async def _issue_missing_receipts(
         self, subject: Snapshot, policy: ReleasePolicy, evidence: Sequence[Snapshot] = ()
     ) -> None:
-        context = context_digest_of(evidence)
-        declared = _declared_context(evidence)
-        authority = self._runtime.authority
-
-        def bound(receipt: Receipt) -> bool:
-            return receipt.context_digest == context or authority.ignores_evidence(receipt)
-
-        covered = {
-            r.verifier_identity
-            for r in self._own_receipts(subject.digest)
-            if (declared is None or bound(r))
-            and authority.standing_of(r) is not ReceiptState.POLICY_MISMATCH
-        }
-        covered.update(
-            r.verifier_identity for r in self._adopted_receipts(subject.digest) if bound(r)
-        )
-        missing = [
-            verifier
-            for dimension_id in sorted(policy.referenced_dimensions)
-            for verifier in self._runtime.verifiers_for(dimension_id)
-            if _identity_of(verifier) not in covered
-        ]
+        own = self._own_receipts(subject.digest)
+        adopted = self._adopted_receipts(subject.digest)
+        missing = uncovered_verifiers(self._runtime, policy, evidence, own, adopted)
         if missing:
             await self._issue_receipts(missing, subject, evidence)
 

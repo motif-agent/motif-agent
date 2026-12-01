@@ -10,6 +10,7 @@ from motif.agent.core.release import ReleaseDecision, ReleaseResult
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.scopes import InvocationScope
+from motif.agent.sdk.verification import is_expired
 
 if TYPE_CHECKING:
     from motif.agent.sdk.context import Context
@@ -88,7 +89,7 @@ def adopt_receipts(parent: "Context", child: "Context") -> None:
     destination = parent._invocation
     for shelf in (scope.issued, scope.adopted, scope.stale):
         for receipt in shelf.about(subject):
-            if parent._expired(receipt):
+            if is_expired(parent._runtime, receipt):
                 destination.adopted.discard(receipt)
                 destination.stale.add(receipt)
             else:

@@ -21,7 +21,7 @@ from motif.agent.devtools.trace import (
 )
 from motif.agent.ext.audit_jsonl import JsonlAuditSink, read_audit_log
 from motif.agent.sdk import Context, ReleaseResult
-from test_trace_fallback import record_both
+from otel_support import record_both
 
 RUN_IDENTITY = "run_identity"
 

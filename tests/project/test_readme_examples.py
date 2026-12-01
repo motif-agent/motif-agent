@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 GATE_SECTIONS = {
     "README.md": "### Check an output from existing code",
     "README.ko.md": "### 기존 코드의 출력 검사하기",

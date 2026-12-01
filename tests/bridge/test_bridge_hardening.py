@@ -16,7 +16,7 @@ from motif.agent.bridge.tools import mediated_function
 from motif.agent.bridge.transport import EnvironmentTransport, MediatedHttp
 from motif.agent.sdk import Runtime, register
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 ANTHROPIC = "https://api.anthropic.com"
 BEDROCK_DESCRIPTION = {
     "token": "t",

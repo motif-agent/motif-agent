@@ -744,10 +744,10 @@ make quality
 
 다음 프로젝트 규칙을 지켜 주세요.
 
-- **필수 의존성 하나.** `[project] dependencies`는 `motif-viewer`뿐이며 `tests/test_packaging.py`가 고정합니다. 나머지는 모두 extra입니다.
+- **필수 의존성 하나.** `[project] dependencies`는 `motif-viewer`뿐이며 `tests/project/test_packaging.py`가 고정합니다. 나머지는 모두 extra입니다.
 - **한 방향 의존.** `motif.agent`는 `motif.viewer`를 가져올 수 있지만 반대는 안 됩니다.
 - **공용 네임스페이스.** `motif`는 PEP 420 네임스페이스 패키지이므로 `src/motif/__init__.py`가 없습니다.
-- **퀵스타트는 하나.** `tests/test_quick_start.py`가 `README.md`와 `README.ko.md`의 퀵스타트를 실행해 `release`를 확인하고, 두 코드가 같은지 검사합니다.
+- **퀵스타트는 하나.** `tests/project/test_quick_start.py`가 `README.md`와 `README.ko.md`의 퀵스타트를 실행해 `release`를 확인하고, 두 코드가 같은지 검사합니다.
 - **오류 메시지**는 `<모듈 경로>: <대상>: <사유>` 형식이며 경로는 `motif/agent` 아래 상대 경로입니다(예: `devtools/cli.py: run: ...`).
 
 변경 종류별 시작 위치와 표준 블록 추가 방법은 개발자 문서의 "저장소에서 개발하기"에 있습니다.
@@ -849,8 +849,8 @@ motif-agent check --app module:function [--posture secure|development] [--forbid
 <br>
 
 - `tests/`는 SDK·core 강화 시험, 표준 블록, bridge, 확장, devtools, 패키지 구성, README 퀵스타트를 다룹니다.
-- `.github/workflows/ci.yml`은 모든 풀 리퀘스트와 `main` 푸시에서 Python 3.12, 3.13, 3.14로 `uv sync --frozen` 뒤 `make quality`와 `make dist-check`를 실행합니다. 세 번째 작업은 `EXAMPLES_READ_TOKEN` 비밀 값이 있을 때 examples 저장소의 통합 시험을 실행하고, 없으면 건너뜁니다. 네 번째 작업은 `postgres:16` 서비스 컨테이너를 상대로 `tests/test_ext_effects_postgres_live.py`를 실행합니다.
-- `tests/test_ext_effects_postgres_live.py`는 실제 데이터베이스로 `PostgresEffectJournal`을 검사합니다. 연결을 바꿔도 남는 기록, 임대 소유, 임대가 끝난 뒤의 복구, 동시에 복구하는 레플리카, 끊긴 연결, 다른 세션이 잠근 행을 다룹니다. `MOTIF_TEST_POSTGRES_DSN`이 스키마를 만들 수 있는 데이터베이스를 가리킬 때만 실행됩니다. 예: `MOTIF_TEST_POSTGRES_DSN=postgresql://postgres@localhost/postgres uv run pytest tests/test_ext_effects_postgres_live.py`. 시험마다 자기 스키마를 만들고 끝나면 지웁니다.
+- `.github/workflows/ci.yml`은 모든 풀 리퀘스트와 `main` 푸시에서 Python 3.12, 3.13, 3.14로 `uv sync --frozen` 뒤 `make quality`와 `make dist-check`를 실행합니다. 세 번째 작업은 `EXAMPLES_READ_TOKEN` 비밀 값이 있을 때 examples 저장소의 통합 시험을 실행하고, 없으면 건너뜁니다. 네 번째 작업은 `postgres:16` 서비스 컨테이너를 상대로 `tests/ext/test_ext_effects_postgres_live.py`를 실행합니다.
+- `tests/ext/test_ext_effects_postgres_live.py`는 실제 데이터베이스로 `PostgresEffectJournal`을 검사합니다. 연결을 바꿔도 남는 기록, 임대 소유, 임대가 끝난 뒤의 복구, 동시에 복구하는 레플리카, 끊긴 연결, 다른 세션이 잠근 행을 다룹니다. `MOTIF_TEST_POSTGRES_DSN`이 스키마를 만들 수 있는 데이터베이스를 가리킬 때만 실행됩니다. 예: `MOTIF_TEST_POSTGRES_DSN=postgresql://postgres@localhost/postgres uv run pytest tests/ext/test_ext_effects_postgres_live.py`. 시험마다 자기 스키마를 만들고 끝나면 지웁니다.
 - `.github/workflows/publish.yml`은 `v*` 태그에서 실행됩니다. 태그가 `pyproject.toml`의 버전과 같은지 확인하고, `make release-check`(`make quality`와 `make dist-check`)를 실행하고, `dist/`에 그 버전만 있는지 확인한 뒤 Trusted Publishing으로 TestPyPI와 PyPI에 올립니다.
 - sdist에는 `src/motif`, `tests`, `scripts`, `README.md`, `README.ko.md`, `LICENSE`, `pyproject.toml`이 들어가고, wheel에는 `motif/agent`가 들어갑니다.
 

@@ -94,6 +94,7 @@
 ### 구조 정리
 
 - 루트에 흩어져 있던 App 계층(`app.py`, `app_*.py`, `module.py`)을 `motif.agent.app` 패키지로 모았습니다. `from motif.agent import App, Module`과 `motif.agent.app`의 공개 이름은 그대로입니다. 내부 모듈 경로는 `motif.agent.app.build`, `.checks`, `.http`, `.posture`, `.registry`, `.trace`, `.module`로 바뀌었고, 오류 메시지 앞의 경로도 새 파일을 가리킵니다(예: `app/application.py: arun: ...`).
+- 시험을 `src`와 같은 패키지 단위로 나눴습니다: `tests/{app,blocks,bridge,core,devtools,ext,recipes,sdk}/`, 저장소 단위 시험은 `tests/project/`. 공용 fake와 support 모듈은 `tests/` 바로 아래에 둡니다.
 - `blocks/text_to_sql`은 `vocabulary.py`(문법 표), `policy.py`(정책 검사), `service.py`(모델 호출)로, `ext/analyzer_facts.py`는 `analyzer_flow.py`, `analyzer_calls.py`로 나뉘었습니다. `call_graph_facts`, `call_sites_from_source`, `CallSite`는 `motif.agent.ext.analyzer_calls`에서 가져옵니다.
 
 ### 호환성
@@ -103,5 +104,5 @@
   - 필수 인자에 기본값이 생김: `CitationVerifier(documents=)`, `GroundingVerifier(prompt=)`, `model_check(prompt=)`
   - 새 공개 모듈: `blocks`, `blocks.answer`, `blocks.chunk`, `blocks.pack_context`
 
-- v0.1.1이 쓴 파일 저널과 JSONL 감사 로그를 읽고 복구할 수 있습니다(`tests/test_data_compatibility.py`).
+- v0.1.1이 쓴 파일 저널과 JSONL 감사 로그를 읽고 복구할 수 있습니다(`tests/project/test_data_compatibility.py`).
 - 동시 쓰기를 묶은 저널 batch 기록은 v0.1.1이 열지 못합니다. 롤백할 수 있어야 하면 `FileEffectJournal(max_batch=1)`을 씁니다.

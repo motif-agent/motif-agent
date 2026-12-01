@@ -4,7 +4,7 @@ from types import ModuleType
 
 from motif.agent.blocks.values import MAX_CACHED_CLASSES, init_fields
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def bench() -> ModuleType:

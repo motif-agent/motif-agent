@@ -744,10 +744,10 @@ To use a checkout from another environment, install it by path, for example `pip
 
 Please keep these project rules in mind:
 
-- **One required dependency.** `[project] dependencies` is `motif-viewer` only, pinned by `tests/test_packaging.py`. Everything else is an extra.
+- **One required dependency.** `[project] dependencies` is `motif-viewer` only, pinned by `tests/project/test_packaging.py`. Everything else is an extra.
 - **One-way dependency.** `motif.agent` may import `motif.viewer`, never the reverse.
 - **Shared namespace.** `motif` is a PEP 420 namespace package, so there is no `src/motif/__init__.py`.
-- **One quick start.** `tests/test_quick_start.py` runs the quick start in `README.md` and `README.ko.md`, expects `release`, and checks that both are identical.
+- **One quick start.** `tests/project/test_quick_start.py` runs the quick start in `README.md` and `README.ko.md`, expects `release`, and checks that both are identical.
 - **Error messages** use the form `<module path>: <subject>: <reason>`, with the path relative to `motif/agent` (for example `devtools/cli.py: run: ...`).
 
 Where to start for each kind of change, and how to add a standard block, is in the developer docs under "Developing in this repository" (저장소에서 개발하기).
@@ -849,8 +849,8 @@ motif-agent check --app module:function [--posture secure|development] [--forbid
 <br>
 
 - `tests/` covers the SDK and core hardening, the standard blocks, bridges, extensions, devtools, packaging and the README quick start.
-- `.github/workflows/ci.yml` runs `uv sync --frozen` with `make quality` and with `make dist-check` on Python 3.12, 3.13 and 3.14 for every pull request and every push to `main`. A third job runs the integration tests of the examples repository when the `EXAMPLES_READ_TOKEN` secret is set, and is skipped otherwise. A fourth job runs `tests/test_ext_effects_postgres_live.py` against a `postgres:16` service container.
-- `tests/test_ext_effects_postgres_live.py` checks `PostgresEffectJournal` against a real database: records across connections, lease ownership, recovery after a lease ends, replicas recovering at once, a lost connection, and a row locked by another session. It runs only when `MOTIF_TEST_POSTGRES_DSN` names a database it may create schemas in, for example `MOTIF_TEST_POSTGRES_DSN=postgresql://postgres@localhost/postgres uv run pytest tests/test_ext_effects_postgres_live.py`; each test uses its own schema and drops it afterwards.
+- `.github/workflows/ci.yml` runs `uv sync --frozen` with `make quality` and with `make dist-check` on Python 3.12, 3.13 and 3.14 for every pull request and every push to `main`. A third job runs the integration tests of the examples repository when the `EXAMPLES_READ_TOKEN` secret is set, and is skipped otherwise. A fourth job runs `tests/ext/test_ext_effects_postgres_live.py` against a `postgres:16` service container.
+- `tests/ext/test_ext_effects_postgres_live.py` checks `PostgresEffectJournal` against a real database: records across connections, lease ownership, recovery after a lease ends, replicas recovering at once, a lost connection, and a row locked by another session. It runs only when `MOTIF_TEST_POSTGRES_DSN` names a database it may create schemas in, for example `MOTIF_TEST_POSTGRES_DSN=postgresql://postgres@localhost/postgres uv run pytest tests/ext/test_ext_effects_postgres_live.py`; each test uses its own schema and drops it afterwards.
 - `.github/workflows/publish.yml` runs on `v*` tags. It checks that the tag matches the version in `pyproject.toml`, runs `make release-check` (`make quality` and `make dist-check`), checks that `dist/` holds only that version, then uploads to TestPyPI and PyPI with Trusted Publishing.
 - The sdist contains `src/motif`, `tests`, `scripts`, `README.md`, `README.ko.md`, `LICENSE` and `pyproject.toml`. The wheel contains `motif/agent`.
 

@@ -6,7 +6,7 @@ import pytest
 
 from motif.agent.sdk import Runtime, SecurityPosture
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 READMES = {"README.md": "## Quick start", "README.ko.md": "## 퀵스타트"}
 
 

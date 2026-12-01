@@ -586,7 +586,7 @@ what your application needs.
 
 ## Combining recipes
 
-Recipes are functions, so an agent combines them with plain Python. `tests/test_recipes_scenarios.py`
+Recipes are functions, so an agent combines them with plain Python. `tests/recipes/test_recipes_scenarios.py`
 runs these end to end through the release gate:
 
 - a support agent that masks personal data, classifies and routes the message, answers policy

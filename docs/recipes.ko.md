@@ -565,7 +565,7 @@ only_left: [[3]] only_right: [[4]]
 
 ## 레시피 조합하기
 
-레시피는 함수이므로 에이전트는 평범한 파이썬으로 조합합니다. `tests/test_recipes_scenarios.py`가 다음을
+레시피는 함수이므로 에이전트는 평범한 파이썬으로 조합합니다. `tests/recipes/test_recipes_scenarios.py`가 다음을
 릴리스 게이트까지 끝에서 끝으로 실행합니다.
 
 - 개인정보를 가리고, 메시지를 분류해 경로를 정하고, 규정 질문은 `answer_from_sources`로 답하고 방문 예약은

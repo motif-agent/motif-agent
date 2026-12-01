@@ -18,19 +18,7 @@ from motif.agent.devtools.span_trace import (
 )
 from motif.agent.ext.audit_jsonl import JsonlAuditSink
 from motif.agent.sdk.decorators import ToolOutcomeUnconfirmed
-from otel_support import crashing, file_runtime, top
-
-
-def record_both(spans: Path, audit: Path, run_id: str, *, failing_check: bool = False) -> None:
-    async def go() -> list[AuditEvent]:
-        runtime, recorded = file_runtime(spans, failing_check=failing_check)
-        async with runtime.run(run_id) as ctx:
-            await top(ctx)
-        return recorded.events
-
-    sink = JsonlAuditSink(audit)
-    for event in asyncio.run(go()):
-        sink.append(event)
+from otel_support import crashing, file_runtime, record_both
 
 
 def record_crash(spans: Path, audit: Path, run_id: str) -> None:

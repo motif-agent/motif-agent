@@ -16,8 +16,8 @@ from motif.agent.core.effects import (
     JournalUnavailable,
     RecoveryMode,
 )
-from motif.agent.core.kernel import OperationKind
-from motif.agent.ext.persistence import FileEffectJournal
+from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.ext.storage.persistence import FileEffectJournal
 from motif.agent.sdk import (
     Context,
     EffectIdConflict,
@@ -31,9 +31,9 @@ from motif.agent.sdk import (
     SecurityConfigurationError,
     register,
 )
-from motif.agent.sdk.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.limits import DEFAULT_LIMITS, RuntimeLimits
-from motif.agent.sdk.tool_keys import key_digest
+from motif.agent.sdk.agents.tool_keys import key_digest
+from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from motif.agent.sdk.execution.limits import DEFAULT_LIMITS, RuntimeLimits
 
 charged: list[str] = []
 
@@ -197,7 +197,7 @@ def test_a_key_must_name_a_parameter() -> None:
     [("order", "weird"), (None, "global"), (None, "run"), ("order", "explicit"), (3, None)],
 )
 def test_invalid_key_and_scope_combinations_are_refused(key: Any, scope: Any) -> None:
-    with pytest.raises(SdkError, match="sdk/decorators.py: register"):
+    with pytest.raises(SdkError, match="sdk/agents/decorators.py: register"):
 
         @register("pay", "bad", key=key, key_scope=scope)
         async def bad(order: str) -> None: ...
@@ -263,7 +263,7 @@ async def test_the_same_run_id_twice_raises_run_id_active() -> None:
 
     task = asyncio.create_task(hold())
     await started.wait()
-    with pytest.raises(RunIdActive, match="sdk/runtime.py: run: run_id_active"):
+    with pytest.raises(RunIdActive, match="sdk/execution/runtime.py: run: run_id_active"):
         async with rt.run("same"):
             pass
     release.set()

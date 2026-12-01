@@ -12,7 +12,7 @@ import pytest
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.devtools.cli import _print_result
 from motif.agent.devtools.trace import trace_mermaid, trace_record, trace_run
-from motif.agent.ext.audit_jsonl import JsonlAuditSink
+from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.sdk import (
     MODEL_ACTION,
     AssuranceRegistry,
@@ -35,7 +35,7 @@ from motif.agent.sdk import (
     VerificationResult,
     verifier,
 )
-from motif.agent.sdk.verification import is_shortfall
+from motif.agent.sdk.release.verification import is_shortfall
 
 GROUNDED = "answer.grounded"
 

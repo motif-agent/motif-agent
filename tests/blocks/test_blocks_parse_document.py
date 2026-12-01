@@ -22,7 +22,7 @@ from motif.agent.blocks.parse_document import (
 from motif.agent.blocks.parse_document.block import DEFAULT_PROMPT
 from motif.agent.blocks.parse_document.service import MAX_BYTES, MAX_PAGE_CHARS, MAX_PAGES
 from motif.agent.blocks.repository.model import ModelRequest
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 
 PDF = b"%PDF-1.7 fake document bytes"
 DIGEST = hashlib.sha256(PDF).hexdigest()

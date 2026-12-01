@@ -132,7 +132,7 @@ motif agent puts a contract between the agent and the outside world:
 <td valign="top">
 
 **Static check before running**<br>
-<sub>`motif.agent.ext.analyzer` reads an agent's calls and reports unregistered routes, missing releases and unawaited calls, and states the assumptions it made.</sub>
+<sub>`motif.agent.ext.analysis.analyzer` reads an agent's calls and reports unregistered routes, missing releases and unawaited calls, and states the assumptions it made.</sub>
 
 </td>
 </tr>
@@ -239,8 +239,8 @@ import json
 from collections.abc import Sequence
 
 from motif.agent.devtools import AgentApp
-from motif.agent.ext.audit_jsonl import JsonlAuditSink
-from motif.agent.ext.otel import OtelBridge, span_file_provider
+from motif.agent.ext.audit.jsonl import JsonlAuditSink
+from motif.agent.ext.integrations.otel import OtelBridge, span_file_provider
 from motif.agent.sdk import (
     Context,
     Diagnostic,
@@ -417,7 +417,7 @@ motif-viewer page -o viewer --manifest manifest.json
 ```python
 import asyncio
 
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import MODEL_ACTION, OperationKind, Runtime
 
 
@@ -526,15 +526,15 @@ A SECURE runtime refuses to start without what it needs:
 - an asymmetric `receipt_signer` and `receipt_verifier` once receipts are in use (install `motif-agent[asymmetric]` for Ed25519); a symmetric key needs `allow_symmetric_receipts=True`
 - a durable effect journal when tool routes are registered
 - `state_mode` bootstrap or restore when durable state is used
-- the principal of each caller: a SECURE run refuses the default principal, so pass `principal=PrincipalContext(...)` to `app.arun`, `runtime.run`, `ExecutionRequest` or `OutputGate.check`. `motif.agent.ext.fastapi.install` refuses a SECURE runtime without `principal=`, a function that builds the principal of each request. The development posture keeps the default principal.
+- the principal of each caller: a SECURE run refuses the default principal, so pass `principal=PrincipalContext(...)` to `app.arun`, `runtime.run`, `ExecutionRequest` or `OutputGate.check`. `motif.agent.ext.integrations.fastapi.install` refuses a SECURE runtime without `principal=`, a function that builds the principal of each request. The development posture keeps the default principal.
 
 The [developer docs](https://motif-agent.github.io/motif-doc) describe what each feature requires.
 
 ### Check an agent before it runs
 
 ```python
-from motif.agent.ext.analyzer import check
-from motif.agent.ext.analyzer_facts import facts_of
+from motif.agent.ext.analysis.analyzer import check
+from motif.agent.ext.analysis.facts import facts_of
 
 from support_app import app, support_agent
 
@@ -664,12 +664,12 @@ The kernel keeps its state in the process. What is shared between workers is wha
 
 | Package | Responsibility |
 |---|---|
-| `motif.agent.core` | Mediation kernel and permits, policy layers and bundles, permissions and delegation, approval ledger, receipt verification and the release gate, effect journal contract, information labels. |
-| `motif.agent.sdk` | Public API: `Runtime`, `Context`, `OutputGate`, `SecurityConfig` and `SecurityReport`, the `agent` / `block` / `register` / `verifier` decorators, audit contracts, backends and `VerifiedStream`. |
+| `motif.agent.core` | `mediation/`: kernel and permits, permissions, principals and delegation, approval ledger, environment, information labels. `assurance/`: receipts, the release gate, the assurance registry. `policy/`: policy layers, signed bundles and their state log. `runs/`: run identity and lifecycle, fork and offload support. At the top: audit events, value digests, the effect journal contract and signing. |
+| `motif.agent.sdk` | Public API, imported from `motif.agent.sdk`: `Runtime`, `Context`, `OutputGate`, `SecurityConfig` and `SecurityReport`, the `agent` / `block` / `register` / `verifier` decorators, audit contracts, backends and `VerifiedStream`. Inside: `execution/` (runtime, context, backends), `agents/` (decorators, nodes, delegation, tool keys), `release/` (verification, gate, streaming), `security/`, `audit/`. |
 | `motif.agent.blocks` | 26 standard blocks, one folder each, with paired verifiers, provider contracts in `repository`, the citation rules shared by `answer` and `CitationVerifier`, and `json_value`. |
 | `motif.agent.recipes` | Standard recipes built only from blocks and `ctx`: grounded RAG, hybrid search, document extraction and comparison, summarization, slot filling, safe text-to-SQL, controlled tool execution and iterative refinement. See the [recipe guide](https://github.com/motif-agent/motif-agent/blob/main/docs/recipes.md). |
 | `motif.agent.bridge` | Seams that put provider SDKs and external processes behind the kernel: HTTP transport, model proxy, Claude Agent SDK tools, request rule sets. |
-| `motif.agent.ext` | Extensions: Ed25519 signing, durable logs and journals, JSONL / SQLite / outbox audit sinks, Postgres effect journal, MCP, LangChain, OpenTelemetry, human review, record and replay, the static analyzer, the OpenAI-compatible provider. |
+| `motif.agent.ext` | Extensions: `audit/` (JSONL, SQLite, outbox and asynchronous sinks), `storage/` (file and Postgres effect journals, chain and state logs), `replay/` (record and replay, replay guard), `analysis/` (the static analyzer), `integrations/` (FastAPI, LangChain, MCP, OpenTelemetry, the OpenAI-compatible provider), `trust/` (Ed25519 signing, approval and delegation issuers, human review). |
 | `motif.agent.devtools` | `AgentApp`, the manifest builder, slot compatibility checks, the span-tree `trace` reader and the `motif-agent` CLI. It takes no part in enforcement. |
 | `motif.viewer` | Separate package ([motif-viewer](https://github.com/motif-agent/motif-viewer)) that motif-agent depends on: manifest schema, call analysis and the viewer page. Dependencies point one way, `motif.agent` to `motif.viewer`. |
 
@@ -718,7 +718,7 @@ The motif agent column holds for calls made through `ctx` or `motif.agent.bridge
 - `HumanReviewVerifier` accepts an approval only in a run of the same requester and tenant that asked for it (`human_review_principal_mismatch` otherwise).
 - With a policy bundle, receipts carry the bundle version. A receipt issued under an earlier bundle is not trusted after the bundle changes; the release verifies again.
 - Audit sinks are synchronous. The bundled sinks make each event durable on the calling thread: the JSONL and outbox sinks call `fsync`, and the SQLite sink writes with `synchronous=FULL`.
-- To keep the event loop free, pass an asynchronous sink: `AsyncJsonlAuditSink`, `AsyncSqliteAuditSink` or `AsyncOutboxAuditSink` (`motif.agent.ext.audit_async`), or any object with `async def append`. One writer thread performs the same durable write, and the run awaits it before the next step, so a failed write still ends as `audit_unavailable` in the SECURE posture. Close it with `await sink.aclose()`. Under concurrent load the JSONL and SQLite writers group the events that are waiting at that moment into one write with one `fsync` (`max_batch`, 256 by default); the outbox sink writes one event at a time. Every caller wakes only after the batch that holds its event is durable. When a batch fails, every caller in it gets `AuditUnavailable`; an event that got the error may still be in the log, but an event that succeeded is always there. With an asynchronous sink the synchronous `ManagedEffect.recover` and `JournaledBackend.recover_interrupted` refuse to run; use `arecover` and `arecover_interrupted`.
+- To keep the event loop free, pass an asynchronous sink: `AsyncJsonlAuditSink`, `AsyncSqliteAuditSink` or `AsyncOutboxAuditSink` (`motif.agent.ext.audit.asynchronous`), or any object with `async def append`. One writer thread performs the same durable write, and the run awaits it before the next step, so a failed write still ends as `audit_unavailable` in the SECURE posture. Close it with `await sink.aclose()`. Under concurrent load the JSONL and SQLite writers group the events that are waiting at that moment into one write with one `fsync` (`max_batch`, 256 by default); the outbox sink writes one event at a time. Every caller wakes only after the batch that holds its event is durable. When a batch fails, every caller in it gets `AuditUnavailable`; an event that got the error may still be in the log, but an event that succeeded is always there. With an asynchronous sink the synchronous `ManagedEffect.recover` and `JournaledBackend.recover_interrupted` refuse to run; use `arecover` and `arecover_interrupted`.
 - `VerifiedStream` buffers the whole output (1 MiB by default) and sends it only after the release; there is no token-by-token verified streaming.
 - The kernel, open runs and permits are local to one process, so runs and receipts are not shared between processes or hosts. See [Deploy with several workers or replicas](#deploy-with-several-workers-or-replicas).
 - Audit storage is not tamper-proof.
@@ -779,14 +779,14 @@ Optional features are installed as extras, for example `motif-agent[sql,otel]`. 
 
 | Extra | Installs | Used by |
 |---|---|---|
-| `asymmetric` | `cryptography` | Ed25519 signing, `motif.agent.ext.asymmetric` |
-| `otel` | `opentelemetry-api` | OpenTelemetry bridge, `motif.agent.ext.otel` |
+| `asymmetric` | `cryptography` | Ed25519 signing, `motif.agent.ext.trust.asymmetric` |
+| `otel` | `opentelemetry-api` | OpenTelemetry bridge, `motif.agent.ext.integrations.otel` |
 | `otel-file` | `opentelemetry-api`, `opentelemetry-sdk` | Span file output, `span_file_provider`, the default `spans.jsonl` of `App.development()` and `motif-agent trace --spans` input |
-| `postgres` | `psycopg[binary]` | Shared effect journal, `motif.agent.ext.effects_postgres` |
-| `mcp` | `mcp`, `jsonschema` | External MCP server tools, `motif.agent.ext.mcp` |
-| `langchain` | `langchain-core` | LangChain extension, `motif.agent.ext.langchain` |
+| `postgres` | `psycopg[binary]` | Shared effect journal, `motif.agent.ext.storage.postgres` |
+| `mcp` | `mcp`, `jsonschema` | External MCP server tools, `motif.agent.ext.integrations.mcp` |
+| `langchain` | `langchain-core` | LangChain extension, `motif.agent.ext.integrations.langchain` |
 | `sql` | `sqlglot` (`>=30,<31`) | SQL blocks `text_to_sql` and `query_sql`, and the `safe_sql` recipe |
-| `openai` | `openai`, `httpx2` | OpenAI-compatible provider, `motif.agent.ext.providers.openai` |
+| `openai` | `openai`, `httpx2` | OpenAI-compatible provider, `motif.agent.ext.integrations.providers.openai` |
 | `openai-agents` | `openai-agents`, `httpx2` | OpenAI Agents SDK behind the HTTP seam, `motif.agent.bridge.transport_httpx` |
 | `claude-agent-sdk` | `claude-agent-sdk`, `httpx2` | Claude Agent SDK tools and model proxy, `motif.agent.bridge.claude_agent` and `motif.agent.bridge.proxy` |
 | `anthropic`, `gemini`, `mistral` | Each provider's SDK, `httpx2` | Provider SDK behind the HTTP seam, `motif.agent.bridge.transport_httpx` |

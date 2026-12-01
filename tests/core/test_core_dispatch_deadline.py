@@ -14,10 +14,10 @@ from motif.agent.core.effects import (
     RecoveryMode,
     RetryNotSafe,
 )
-from motif.agent.core.kernel import Kernel, Operation, OperationKind
-from motif.agent.core.run_identity import ExternalRunId, OpenRuns, RunSequence
-from motif.agent.sdk.development import VirtualClock
-from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL
+from motif.agent.core.mediation.kernel import Kernel, Operation, OperationKind
+from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from motif.agent.sdk.execution.development import VirtualClock
+from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
 
 ROUTE = (OperationKind.TOOL_CALL, "pay", "charge")
 PAYLOAD = {"order": "o1"}

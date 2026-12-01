@@ -13,8 +13,8 @@ import httpx  # noqa: E402
 from fastapi import Depends, FastAPI, Request  # noqa: E402
 from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
 
-from motif.agent.core.release import DEFAULT_STATUS_MAP  # noqa: E402
-from motif.agent.ext.fastapi import (  # noqa: E402
+from motif.agent.core.assurance.release import DEFAULT_STATUS_MAP  # noqa: E402
+from motif.agent.ext.integrations.fastapi import (  # noqa: E402
     install,
     motif_context,
     release_response,
@@ -32,15 +32,15 @@ from motif.agent.sdk import (  # noqa: E402
     register,
     verifier,
 )
-from motif.agent.sdk.context import Context  # noqa: E402
-from motif.agent.sdk.development import DEVELOPMENT_LAYER, declared_registry  # noqa: E402
 from motif.agent.sdk.errors import (  # noqa: E402
     EffectIdConflict,
     RunCapacityExceeded,
     RunIdActive,
     SdkError,
 )
-from motif.agent.sdk.limits import RuntimeLimits  # noqa: E402
+from motif.agent.sdk.execution.context import Context  # noqa: E402
+from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry  # noqa: E402
+from motif.agent.sdk.execution.limits import RuntimeLimits  # noqa: E402
 
 SECRET = "TOP-SECRET-VALUE"
 
@@ -278,13 +278,13 @@ async def test_a_target_with_a_runtime_attribute_is_accepted() -> None:
 
 
 def test_a_target_without_a_runtime_is_refused() -> None:
-    with pytest.raises(TypeError, match="ext/fastapi.py: target"):
+    with pytest.raises(TypeError, match="ext/integrations/fastapi.py: target"):
         install(FastAPI(), object())
 
 
 async def test_the_principal_factory_runs_per_request() -> None:
     seen: list[str] = []
-    from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL
+    from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
 
     def factory(request: Request) -> Any:
         seen.append(request.headers["x-user"])
@@ -333,9 +333,9 @@ def raiser_of(error: Exception) -> Callable[[], Any]:
 
 async def test_audit_failure_run_not_active_and_unconfirmed_outcomes() -> None:
     from motif.agent.core.effects import EffectState
-    from motif.agent.sdk._run_lifecycle import RunNotActive
-    from motif.agent.sdk.audit import AuditWriteFailed
-    from motif.agent.sdk.decorators import ToolOutcomeUnconfirmed
+    from motif.agent.sdk.agents.decorators import ToolOutcomeUnconfirmed
+    from motif.agent.sdk.audit.emitter import AuditWriteFailed
+    from motif.agent.sdk.execution.lifecycle import RunNotActive
 
     api = make_app(make_runtime())
     errors: dict[str, Exception] = {

@@ -29,10 +29,10 @@ from motif.agent.sdk import (
     SecurityConfig,
     register,
 )
-from motif.agent.sdk.backend import AgentFunction, RunState
-from motif.agent.sdk.development import DEVELOPMENT_LAYER, declared_registry
+from motif.agent.sdk.agents.tool_keys import key_digest
+from motif.agent.sdk.execution.backend import AgentFunction, RunState
+from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 from motif.agent.sdk.testing import RecordedEvents
-from motif.agent.sdk.tool_keys import key_digest
 
 charged: list[tuple[str, int]] = []
 

@@ -6,8 +6,8 @@ import pytest
 from app_support import TEST_PRINCIPAL, secure_kwargs
 from motif.agent import App
 from motif.agent.core.effects import EffectMeta, RecoveryMode
-from motif.agent.core.kernel import OperationKind
-from motif.agent.ext.audit_async import AsyncJsonlAuditSink
+from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink
 from motif.agent.sdk import Context, Runtime, SdkError
 
 
@@ -58,7 +58,7 @@ def test_the_fastapi_lifespan_closes_the_runtime_when_the_server_stops() -> None
     fastapi = pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
 
-    from motif.agent.ext.fastapi import install
+    from motif.agent.ext.integrations.fastapi import install
 
     runtime = Runtime.development()
     api = fastapi.FastAPI()

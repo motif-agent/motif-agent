@@ -5,7 +5,7 @@ import pytest
 from block_fakes import running
 from motif.agent.blocks.calculate import calculate
 from motif.agent.blocks.dispatch_tool import MAX_DISPATCH_DEPTH, ToolDispatchInvalid, dispatch_tool
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Context, agent, block, register
 
 forecasts: list[tuple[str, str]] = []

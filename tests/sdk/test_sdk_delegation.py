@@ -2,12 +2,12 @@ from typing import Any
 
 import pytest
 
+from motif.agent.core.assurance.registry import AssuranceRegistry
 from motif.agent.core.audit import AuditEventType
-from motif.agent.core.kernel import MediationDenied, Operation, OperationKind
-from motif.agent.core.labels import Classification, Destination, SecurityLabel
-from motif.agent.core.policy import PolicyLayer
-from motif.agent.core.principal import MAX_DELEGATION_DEPTH
-from motif.agent.core.registry import AssuranceRegistry
+from motif.agent.core.mediation.kernel import MediationDenied, Operation, OperationKind
+from motif.agent.core.mediation.labels import Classification, Destination, SecurityLabel
+from motif.agent.core.mediation.principal import MAX_DELEGATION_DEPTH
+from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.sdk import (
     MODEL_ACTION,
     Context,
@@ -16,8 +16,8 @@ from motif.agent.sdk import (
     SdkError,
     agent,
 )
-from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL
-from motif.agent.sdk.security import SecurityConfig
+from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
+from motif.agent.sdk.security.config import SecurityConfig
 from multi_agent_support import Recorded, echo, node_id
 
 
@@ -181,7 +181,7 @@ async def test_only_agents_can_be_delegated_to() -> None:
         await ctx.delegate(plain)
 
     runtime = Runtime.development(agents=[caller, worker])
-    with pytest.raises(SdkError, match=r"sdk/delegation.py: delegate: .* is not decorated"):
+    with pytest.raises(SdkError, match=r"sdk/agents/delegation.py: delegate: .* is not decorated"):
         async with runtime.run("parent") as ctx:
             await caller(ctx)
 

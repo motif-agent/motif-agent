@@ -72,7 +72,7 @@ def test_the_fastapi_extension_needs_a_principal_function_in_the_secure_posture(
     tmp_path: Path,
 ) -> None:
     fastapi = pytest.importorskip("fastapi")
-    from motif.agent.ext.fastapi import install
+    from motif.agent.ext.integrations.fastapi import install
 
     runtime = secure_app(tmp_path).runtime
     with pytest.raises(SecurityConfigurationError, match="install: the SECURE posture"):
@@ -117,11 +117,11 @@ async def test_a_new_policy_bundle_reverifies_instead_of_trusting_older_receipts
     from datetime import UTC, datetime, timedelta
 
     from app_support import BUNDLE_KEY
-    from motif.agent.core.bundle import PolicyBundle, RiskTier
-    from motif.agent.core.policy import PolicyLayer
-    from motif.agent.core.receipt import ReceiptState
-    from motif.agent.ext.authoring import seal
-    from motif.agent.sdk.authoring import HmacSigner
+    from motif.agent.core.assurance.receipt import ReceiptState
+    from motif.agent.core.policy.bundle import PolicyBundle, RiskTier
+    from motif.agent.core.policy.layers import PolicyLayer
+    from motif.agent.ext.trust.authoring import seal
+    from motif.agent.sdk.security.signing import HmacSigner
 
     kwargs = secure_kwargs(tmp_path, required=frozenset({GROUNDED}))
     app = App.secure(**kwargs)

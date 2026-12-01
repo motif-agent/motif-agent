@@ -2,9 +2,9 @@ import shutil
 from pathlib import Path
 
 from motif.agent.core.effects import EffectState, ManagedEffect
-from motif.agent.core.kernel import Kernel
-from motif.agent.ext.audit_jsonl import JsonlAuditSink, read_audit_log
-from motif.agent.ext.persistence import FileEffectJournal
+from motif.agent.core.mediation.kernel import Kernel
+from motif.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
+from motif.agent.ext.storage.persistence import FileEffectJournal
 
 FIXTURES = Path(__file__).with_name("fixtures") / "v0_1_1"
 NO_KERNEL: Kernel = None  # type: ignore[assignment]

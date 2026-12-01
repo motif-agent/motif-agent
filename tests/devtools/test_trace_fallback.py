@@ -16,8 +16,8 @@ from motif.agent.devtools.span_trace import (
     span_trace_tree,
     trace_spans,
 )
-from motif.agent.ext.audit_jsonl import JsonlAuditSink
-from motif.agent.sdk.decorators import ToolOutcomeUnconfirmed
+from motif.agent.ext.audit.jsonl import JsonlAuditSink
+from motif.agent.sdk.agents.decorators import ToolOutcomeUnconfirmed
 from otel_support import crashing, file_runtime, record_both
 
 
@@ -320,7 +320,7 @@ def test_unreadable_span_lines_are_reported_before_a_fallback(
 
 
 def test_events_of_a_run_without_a_start_still_form_a_tree(both: tuple[Path, Path]) -> None:
-    from motif.agent.ext.audit_jsonl import read_audit_log
+    from motif.agent.ext.audit.jsonl import read_audit_log
 
     _, audit = both
     events = [e for e in read_audit_log(audit).events if e.event_type != "run.started"]
@@ -333,7 +333,7 @@ def test_events_of_a_run_without_a_start_still_form_a_tree(both: tuple[Path, Pat
 def test_operations_with_unknown_parents_become_orphans(both: tuple[Path, Path]) -> None:
     from dataclasses import replace
 
-    from motif.agent.ext.audit_jsonl import read_audit_log
+    from motif.agent.ext.audit.jsonl import read_audit_log
 
     _, audit = both
     events = [
@@ -347,7 +347,7 @@ def test_operations_with_unknown_parents_become_orphans(both: tuple[Path, Path])
 
 
 def test_an_unfinished_operation_is_an_error_once_the_run_ended(both: tuple[Path, Path]) -> None:
-    from motif.agent.ext.audit_jsonl import read_audit_log
+    from motif.agent.ext.audit.jsonl import read_audit_log
 
     _, audit = both
     events = [

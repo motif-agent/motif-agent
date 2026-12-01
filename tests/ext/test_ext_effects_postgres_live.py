@@ -17,8 +17,8 @@ from motif.agent.core.effects import (  # noqa: E402
     ManagedEffect,
     RecoveryMode,
 )
-from motif.agent.core.kernel import OperationKind  # noqa: E402
-from motif.agent.ext.effects_postgres import PostgresEffectJournal, create_schema  # noqa: E402
+from motif.agent.core.mediation.kernel import OperationKind  # noqa: E402
+from motif.agent.ext.storage.postgres import PostgresEffectJournal, create_schema  # noqa: E402
 
 DSN_VARIABLE = "MOTIF_TEST_POSTGRES_DSN"
 LIVE_DSN = os.environ.get(DSN_VARIABLE, "")

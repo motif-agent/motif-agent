@@ -9,9 +9,9 @@ import pytest
 
 from motif.agent.core.digest import canonical_json, digest_of_bytes
 from motif.agent.core.effects import EffectMeta, EffectState, IllegalTransition, RecoveryMode
-from motif.agent.core.kernel import OperationKind
-from motif.agent.ext.chainlog import GENESIS_HASH, Anchor, AnchorStatus
-from motif.agent.ext.persistence import (
+from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.ext.storage.chainlog import GENESIS_HASH, Anchor, AnchorStatus
+from motif.agent.ext.storage.persistence import (
     AnchorCorrupt,
     AnchorMismatch,
     AnchorMissing,
@@ -31,7 +31,7 @@ from motif.agent.ext.persistence import (
     decode_meta,
     encode_meta,
 )
-from motif.agent.ext.state_log import (
+from motif.agent.ext.storage.state_log import (
     FileStateLog,
     StateLogClosed,
     StateLogCorrupt,

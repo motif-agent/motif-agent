@@ -601,7 +601,7 @@ only_left: [[3]] only_right: [[4]]
 | P1 | Entity Resolution | 포함됨 | `link_entity`와 `MasterCodeVerifier` |
 | P1 | Template Generation, Privacy Processing | 포함됨 | `render_template`, `mask_pii`와 `PiiVerifier` |
 | P1 | Batch Processing | 포함됨 | `classify_batch`, `ctx.parallel(..., limit=n)` |
-| P1 | Human Approval | 포함됨 | 코어 승인 원장과 `ext.human_review` |
+| P1 | Human Approval | 포함됨 | 코어 승인 원장과 `ext.trust.human_review` |
 | P1 | Document Summarization | 구현 | 조각별 요약과 순서를 지키는 트리 결합, 동시성 제한 |
 | P1 | Document Comparison | 구현 | 양쪽 모두 Document Extraction을 재사용 |
 | P1 | Data Reconciliation | 새 블록 `reconcile` | 결정적이고 독립적이므로 짝 검증기를 가진 블록 |

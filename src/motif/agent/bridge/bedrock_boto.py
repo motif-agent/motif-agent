@@ -8,7 +8,7 @@ from typing import Any, cast
 
 from motif.agent.bridge.contract import HTTP_ACTION, Inspect, RequestRefused, strict_json
 from motif.agent.core.effects import MediatedContext
-from motif.agent.core.kernel import Adapter, Operation, OperationKind, Route
+from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
 
 MODULE = "bridge/bedrock_boto.py"
 

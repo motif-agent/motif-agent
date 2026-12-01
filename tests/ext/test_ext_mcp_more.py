@@ -10,8 +10,8 @@ import pytest
 from mcp.types import TextContent
 
 from motif.agent.core.effects import DefinitelyNotExecuted
-from motif.agent.core.permission_value import Permission
-from motif.agent.ext.mcp import (
+from motif.agent.core.mediation.permission_value import Permission
+from motif.agent.ext.integrations.mcp import (
     MAX_LIST_PAGES,
     CacheMode,
     McpConnection,
@@ -182,7 +182,7 @@ async def test_refresh_marks_changed_and_removed_tools_and_load_clears(
     toolset = await mcp_toolset(session, "calc", {"add": None, "other": None})
     assert await toolset.refresh() == ()
     session.pages = [[Listed("add", {**ADD_SCHEMA, "required": ["a", "b"]})]]
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.mcp"):
+    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.integrations.mcp"):
         assert await toolset.refresh() == ("add", "other")
         assert await toolset.refresh() == ("add", "other")
     warnings = [r for r in caplog.records if "blocked after a server change" in r.getMessage()]
@@ -231,7 +231,7 @@ async def test_follow_tool_changes_refreshes_on_push_and_poll(
     task = asyncio.create_task(follow_tool_changes(toolset, session, poll_seconds=0.001))
     await wait_for(lambda: len(session.cursors) >= listed_before + 4)
     session.list_error = RuntimeError("list down")
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.mcp"):
+    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.integrations.mcp"):
         await wait_for(lambda: "refresh failed: RuntimeError" in caplog.text)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
@@ -244,7 +244,7 @@ async def test_follow_tool_changes_tolerates_missing_or_broken_push(
 ) -> None:
     broken = ListeningSession(events=0, fail=True)
     toolset = await mcp_toolset(broken, "calc", {"add": None})
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.mcp"):
+    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.integrations.mcp"):
         task = asyncio.create_task(follow_tool_changes(toolset, broken, poll_seconds=0.001))
         await wait_for(lambda: "push is unavailable: RuntimeError" in caplog.text)
         task.cancel()
@@ -311,7 +311,7 @@ async def test_a_lost_session_refuses_calls_until_reconnected(
         await connection.__aenter__()
         with pytest.raises(ConnectionResetError):
             await connection.list_tools(cache_mode="refresh")
-        with caplog.at_level(logging.WARNING, logger="motif.agent.ext.mcp"):
+        with caplog.at_level(logging.WARNING, logger="motif.agent.ext.integrations.mcp"):
             await wait_for(lambda: opened >= 2)
             with pytest.raises(DefinitelyNotExecuted, match="not connected; nothing was sent"):
                 await connection.call_tool("add", {})

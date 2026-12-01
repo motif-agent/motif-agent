@@ -18,7 +18,7 @@ from motif.agent.bridge.bedrock_boto import (
     _session_send_of,
 )
 from motif.agent.bridge.contract import HTTP_ACTION, RequestRefused
-from motif.agent.core.kernel import OperationKind
+from motif.agent.core.mediation.kernel import OperationKind
 
 HOST = "bedrock-runtime.us-east-1.amazonaws.com"
 MODEL = "anthropic.claude-3-sonnet-20240229-v1:0"

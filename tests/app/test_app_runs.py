@@ -10,11 +10,11 @@ from app_support import Recorded
 from motif.agent import App, Module
 from motif.agent.app.registry import declares_key
 from motif.agent.core.audit import AuditEventType
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Context, ReleaseResult, SdkError
-from motif.agent.sdk.development import FaultProfile, VirtualClock
-from motif.agent.sdk.nodes import node_spec_of
-from motif.agent.sdk.runtime import wall_clock
+from motif.agent.sdk.agents.nodes import node_spec_of
+from motif.agent.sdk.execution.development import FaultProfile, VirtualClock
+from motif.agent.sdk.execution.runtime import wall_clock
 
 
 def development(**options: Any) -> App:
@@ -211,7 +211,7 @@ async def test_a_failing_run_closer_is_logged_and_does_not_change_the_result(
     with caplog.at_level(logging.WARNING):
         assert await app.arun(echo, run_id="closing") == "ok"
     assert closed == ["closing"]
-    assert "sdk/runtime.py: run: 'closing': a run closer failed" in caplog.text
+    assert "sdk/execution/runtime.py: run: 'closing': a run closer failed" in caplog.text
 
 
 def test_the_development_app_uses_the_real_clock() -> None:

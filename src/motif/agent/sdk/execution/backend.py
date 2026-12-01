@@ -1,0 +1,760 @@
+import asyncio
+import json
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field, replace
+from enum import StrEnum
+from functools import partial
+from typing import Any, Protocol
+
+from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
+from motif.agent.core.digest import UnverifiableValue, snapshot_of
+from motif.agent.core.effects import (
+    GLOBAL_EFFECT_PREFIX,
+    EffectJournal,
+    EffectMeta,
+    EffectOutcome,
+    EffectState,
+    GeneratedEffectId,
+    RecoveryMode,
+    RetryNotSafe,
+    effect_id_part,
+)
+from motif.agent.core.mediation.kernel import Operation, OperationKind
+from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
+from motif.agent.core.runs.run_identity import RunIdentity
+from motif.agent.sdk.agents.nodes import node_spec_of
+from motif.agent.sdk.agents.tool_keys import accepted_effect_id
+from motif.agent.sdk.audit.emitter import AuditWriteFailed
+from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.execution.context import Context, leased
+from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
+from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL, Runtime
+from motif.agent.sdk.security.config import SecurityPosture
+
+AgentFunction = Callable[..., Awaitable[Any]]
+
+
+class BackendError(SdkError): ...
+
+
+class UnknownAgent(BackendError): ...
+
+
+class UnsupportedOperation(BackendError): ...
+
+
+class RunConflict(BackendError): ...
+
+
+class RunNotFinished(BackendError): ...
+
+
+class UnknownRun(BackendError): ...
+
+
+class BackendCapability(StrEnum):
+    IDEMPOTENT_RUN = "idempotent_run"
+    RESUMABLE = "resumable"
+
+
+class ExecutionStatus(StrEnum):
+    COMPLETED = "completed"
+    FAILED = "failed"
+    INTERRUPTED = "interrupted"
+    REVIEW_REQUIRED = "review_required"
+
+
+class RunState(StrEnum):
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    INTERRUPTED = "interrupted"
+    REVIEW_REQUIRED = "review_required"
+
+
+FINISHED_STATES = frozenset({RunState.COMPLETED, RunState.FAILED, RunState.REVIEW_REQUIRED})
+FOREIGN_RELEASE = "foreign_release"
+REVIEW_EFFECT_STATES = frozenset({EffectState.UNKNOWN, EffectState.HUMAN_REVIEW})
+GENERATION_SEPARATOR = "#"
+SCOPE_SEPARATOR = "/"
+
+
+def _principal_from(data: Mapping[str, Any]) -> PrincipalContext:
+    return PrincipalContext(
+        requester=PrincipalRef(**data["requester"]),
+        actor=PrincipalRef(**data["actor"]),
+        service=PrincipalRef(**data["service"]),
+        tenant_id=data["tenant_id"],
+    )
+
+
+@dataclass(frozen=True)
+class ExecutionRequest:
+    run_id: str
+    agent: str
+    input: Mapping[str, Any] = field(default_factory=dict)
+    principal: PrincipalContext = DEFAULT_PRINCIPAL
+
+    def __post_init__(self) -> None:
+        if not self.run_id or SCOPE_SEPARATOR in self.run_id:
+            raise BackendError(
+                f"sdk/execution/backend.py: run_id: '{self.run_id}' must be non-empty and contain "
+                "no "
+                f"'{SCOPE_SEPARATOR}'"
+            )
+        if not isinstance(self.input, dict):
+            raise BackendError("sdk/execution/backend.py: input: must be a dict of JSON values")
+        snapshot_of(self.input)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "run_id": self.run_id,
+            "agent": self.agent,
+            "input": self.input,
+            "principal": asdict(self.principal),
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "ExecutionRequest":
+        return cls(
+            run_id=data["run_id"],
+            agent=data["agent"],
+            input=data["input"],
+            principal=_principal_from(data["principal"]),
+        )
+
+    @property
+    def digest(self) -> str:
+        return snapshot_of(
+            {"agent": self.agent, "input": self.input, "principal": asdict(self.principal)}
+        ).digest
+
+
+@dataclass(frozen=True)
+class ExecutionResult:
+    run_id: str
+    status: ExecutionStatus
+    output: Any = None
+    error: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "run_id": self.run_id,
+            "status": self.status.value,
+            "output": self.output,
+            "error": self.error,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "ExecutionResult":
+        return cls(data["run_id"], ExecutionStatus(data["status"]), data["output"], data["error"])
+
+
+@dataclass(frozen=True)
+class EffectEntry:
+    state: EffectState
+    result_hex: str | None
+
+    @property
+    def result(self) -> bytes | None:
+        return None if self.result_hex is None else bytes.fromhex(self.result_hex)
+
+
+@dataclass(frozen=True)
+class RunRecord:
+    request: ExecutionRequest
+    identity: RunIdentity
+    state: RunState
+    result: ExecutionResult | None = None
+    effects: Mapping[str, EffectEntry] = field(default_factory=dict)
+
+    @classmethod
+    def started(cls, request: ExecutionRequest, identity: RunIdentity) -> "RunRecord":
+        return cls(request, identity, RunState.RUNNING)
+
+    @property
+    def run_id(self) -> str:
+        return self.request.run_id
+
+    @property
+    def request_digest(self) -> str:
+        return self.request.digest
+
+    def to_json(self) -> str:
+        return json.dumps(
+            {
+                "request": self.request.to_dict(),
+                "identity": self.identity.to_record(),
+                "request_digest": self.request_digest,
+                "state": self.state.value,
+                "result": None if self.result is None else self.result.to_dict(),
+                "effects": {
+                    effect_id: {"state": entry.state.value, "result_hex": entry.result_hex}
+                    for effect_id, entry in self.effects.items()
+                },
+            },
+            sort_keys=True,
+        )
+
+    @classmethod
+    def from_json(cls, text: str) -> "RunRecord":
+        data = json.loads(text)
+        record = cls(
+            request=ExecutionRequest.from_dict(data["request"]),
+            identity=RunIdentity.from_record(data["identity"]),
+            state=RunState(data["state"]),
+            result=None if data["result"] is None else ExecutionResult.from_dict(data["result"]),
+            effects={
+                effect_id: EffectEntry(EffectState(entry["state"]), entry["result_hex"])
+                for effect_id, entry in data["effects"].items()
+            },
+        )
+        if record.request_digest != data["request_digest"]:
+            raise BackendError(
+                "sdk/execution/backend.py: run record: request digest does not match request"
+            )
+        return record
+
+
+class RunStore(Protocol):
+    def save(self, record: RunRecord) -> None: ...
+
+    def load(self, run_id: str) -> RunRecord | None: ...
+
+    def running(self) -> tuple[str, ...]: ...
+
+
+class InMemoryRunStore:
+    def __init__(self) -> None:
+        self._documents: dict[str, str] = {}
+
+    def save(self, record: RunRecord) -> None:
+        self._documents[record.run_id] = record.to_json()
+
+    def load(self, run_id: str) -> RunRecord | None:
+        document = self._documents.get(run_id)
+        return None if document is None else RunRecord.from_json(document)
+
+    def running(self) -> tuple[str, ...]:
+        return tuple(
+            run_id
+            for run_id, document in self._documents.items()
+            if RunRecord.from_json(document).state is RunState.RUNNING
+        )
+
+    def raw(self, run_id: str) -> str:
+        return self._documents[run_id]
+
+
+class AgentRegistry:
+    def __init__(self) -> None:
+        self._agents: dict[str, AgentFunction] = {}
+
+    def register(self, name: str, agent: AgentFunction) -> None:
+        if not name:
+            raise BackendError("sdk/execution/backend.py: agent: name must be non-empty")
+        if name in self._agents:
+            raise BackendError(f"sdk/execution/backend.py: agent: '{name}' is already registered")
+        self._agents[name] = agent
+
+    def get(self, name: str) -> AgentFunction:
+        agent = self._agents.get(name)
+        if agent is None:
+            raise UnknownAgent(f"sdk/execution/backend.py: agent: '{name}' is not registered")
+        return agent
+
+
+class ExecutionBackend(Protocol):
+    @property
+    def capabilities(self) -> frozenset[BackendCapability]: ...
+
+    async def run(self, request: ExecutionRequest) -> ExecutionResult: ...
+
+    async def resume(self, run_id: str) -> ExecutionResult: ...
+
+
+class _TrackingContext(Context):
+    def __init__(
+        self, runtime: Runtime, identity: RunIdentity, principal: PrincipalContext
+    ) -> None:
+        super().__init__(runtime, identity, principal)
+        self._seen: set[str] = set()
+        self.outcomes: dict[str, EffectOutcome] = {}
+        self.results_lost: set[str] = set()
+        self.cancelled: set[str] = set()
+
+    @leased
+    async def call(
+        self, resource: str, action: str, value: Any, *, effect_id: str
+    ) -> EffectOutcome:
+        first_use = effect_id not in self._seen
+        self._seen.add(effect_id)
+        try:
+            outcome = await self._dispatch(resource, action, value, effect_id, first_use)
+        except asyncio.CancelledError:
+            self.cancelled.add(effect_id)
+            raise
+        self.outcomes[effect_id] = outcome
+        return outcome
+
+    async def _dispatch(
+        self, resource: str, action: str, value: Any, effect_id: str, first_use: bool
+    ) -> EffectOutcome:
+        return await Context.call(self, resource, action, value, effect_id=effect_id)
+
+    def effects_needing_review(self) -> tuple[str, ...]:
+        unresolved = [
+            effect_id
+            for effect_id, outcome in self.outcomes.items()
+            if outcome.state in REVIEW_EFFECT_STATES or effect_id in self.results_lost
+        ]
+        unresolved.extend(sorted(self.cancelled.difference(unresolved)))
+        return tuple(unresolved)
+
+
+@dataclass(frozen=True)
+class _AgentRun:
+    result: ExecutionResult
+    output: Any = None
+    failure: str | None = None
+    owned: bool = False
+
+
+def agent_id_of(agent: AgentFunction, name: str) -> str:
+    spec = node_spec_of(agent)
+    return name if spec is None else spec.name
+
+
+async def _drain_run(context: _TrackingContext, closing_seconds: float) -> None:
+    lifecycle = context._lifecycle
+    if lifecycle.finished:
+        return
+    lifecycle.begin_closing()
+    await lifecycle.drain(closing_seconds)
+
+
+async def _run_agent(
+    agent: AgentFunction,
+    request: ExecutionRequest,
+    context: _TrackingContext,
+    closing_seconds: float,
+    attributes: Mapping[str, str] | None = None,
+) -> _AgentRun:
+    run_id = request.run_id
+    owned = False
+    raw_output: Any = None
+    raised: Exception | None = None
+    try:
+        owned = await context._open_run(attributes)
+        raw_output = await agent(context, **request.input)
+    except Exception as failure:
+        raised = failure
+    if owned:
+        await _drain_run(context, closing_seconds)
+    if raised is not None:
+        error = raised
+        summary = f"{type(error).__name__}: {error}"
+        review = context.effects_needing_review()
+        if review:
+            summary = (
+                f"{summary}; effects with unresolved outcome need human review: {', '.join(review)}"
+            )
+        status = ExecutionStatus.REVIEW_REQUIRED if review else ExecutionStatus.FAILED
+        result = ExecutionResult(run_id, status, None, summary)
+        return _AgentRun(result, failure=type(error).__name__, owned=owned)
+    last_release = context.last_release
+    if isinstance(raw_output, ReleaseResult) and raw_output is not last_release:
+        result = ExecutionResult(
+            run_id,
+            ExecutionStatus.FAILED,
+            None,
+            "agent returned a ReleaseResult that ctx.release did not decide in this run",
+        )
+        return _AgentRun(result, failure=FOREIGN_RELEASE, owned=owned)
+    release = last_release
+    if release is not None and release.decision is not ReleaseDecision.RELEASE:
+        status = (
+            ExecutionStatus.REVIEW_REQUIRED
+            if release.decision is ReleaseDecision.HUMAN_REVIEW
+            else ExecutionStatus.FAILED
+        )
+        summary = f"release withheld: {release.decision.value}: {release.reason}"
+        return _AgentRun(ExecutionResult(run_id, status, None, summary), release, owned=owned)
+    if isinstance(raw_output, ReleaseResult):
+        content = raw_output.content
+        output = None if content is None else json.loads(content)
+        raw_output_for_audit: Any = raw_output
+    else:
+        try:
+            snapshot = snapshot_of(raw_output)
+        except UnverifiableValue as error:
+            result = ExecutionResult(
+                run_id, ExecutionStatus.FAILED, None, f"output is not JSON serializable: {error}"
+            )
+            return _AgentRun(result, failure=type(error).__name__, owned=owned)
+        output = json.loads(snapshot.content)
+        released_as_is = release is not None and release.content == snapshot.content
+        raw_output_for_audit = release if released_as_is else raw_output
+    review = context.effects_needing_review()
+    if review:
+        result = ExecutionResult(
+            run_id,
+            ExecutionStatus.REVIEW_REQUIRED,
+            output,
+            f"effects with unresolved outcome need human review: {', '.join(review)}",
+        )
+        return _AgentRun(result, raw_output_for_audit, owned=owned)
+    return _AgentRun(
+        ExecutionResult(run_id, ExecutionStatus.COMPLETED, output),
+        raw_output_for_audit,
+        owned=owned,
+    )
+
+
+async def _close_run(context: _TrackingContext, run: _AgentRun) -> ExecutionResult:
+    if run.owned:
+        await context._close_run(run.output, failure=run.failure)
+    return run.result
+
+
+def _agent_context(
+    context: _TrackingContext, agent: AgentFunction, request: ExecutionRequest
+) -> _TrackingContext:
+    return context._for_agent(agent_id_of(agent, request.agent))
+
+
+class NativeBackend:
+    def __init__(
+        self,
+        runtime: Runtime,
+        agents: AgentRegistry,
+        *,
+        closing_seconds: float = DEFAULT_CLOSING_SECONDS,
+    ) -> None:
+        self._runtime = runtime
+        self._agents = agents
+        self._closing_seconds = closing_seconds
+
+    @property
+    def capabilities(self) -> frozenset[BackendCapability]:
+        return frozenset()
+
+    async def run(self, request: ExecutionRequest) -> ExecutionResult:
+        agent = self._agents.get(request.agent)
+        identity = self._runtime._claim_run(request.run_id, principal=request.principal)
+        try:
+            context = _agent_context(
+                _TrackingContext(self._runtime, identity, request.principal), agent, request
+            )
+            run = await _run_agent(agent, request, context, self._closing_seconds)
+            return await _close_run(context, run)
+        finally:
+            self._runtime._unclaim_run(identity)
+
+    async def resume(self, run_id: str) -> ExecutionResult:
+        raise UnsupportedOperation(
+            "sdk/execution/backend.py: resume: native backend keeps no state to resume run "
+            f"'{run_id}'"
+        )
+
+
+@dataclass(frozen=True)
+class _JournalSlot:
+    journal_id: str
+    state: EffectState | None
+    meta: EffectMeta | None
+
+
+def _slot_in(journal: EffectJournal, candidates: Sequence[str], first_use: bool) -> _JournalSlot:
+    latest_id, latest_state = candidates[-1], None
+    for candidate in candidates:
+        recorded = journal.state_of(candidate)
+        if recorded is not None:
+            latest_id, latest_state = candidate, recorded
+            break
+    base = latest_id
+    generation = 0
+    while latest_state is not None:
+        successor = f"{base}{GENERATION_SEPARATOR}{generation + 1}"
+        successor_state = journal.state_of(successor)
+        if successor_state is None:
+            break
+        generation += 1
+        latest_id, latest_state = successor, successor_state
+    if latest_state is EffectState.ABANDONED and first_use:
+        return _JournalSlot(f"{base}{GENERATION_SEPARATOR}{generation + 1}", None, None)
+    meta = None if latest_state is None else journal.meta_of(latest_id)
+    return _JournalSlot(latest_id, latest_state, meta)
+
+
+class _JournaledContext(_TrackingContext):
+    def __init__(
+        self,
+        runtime: Runtime,
+        store: RunStore,
+        request: ExecutionRequest,
+        identity: RunIdentity,
+        prior: Mapping[str, EffectEntry],
+    ) -> None:
+        super().__init__(runtime, identity, request.principal)
+        self._store = store
+        self._prior = prior
+        self._journal_ids: dict[str, str] = {}
+
+    async def _dispatch(
+        self, resource: str, action: str, value: Any, effect_id: str, first_use: bool
+    ) -> EffectOutcome:
+        generated = isinstance(effect_id, GeneratedEffectId)
+        effect_id = accepted_effect_id(effect_id)
+        payload = snapshot_of(value)
+        operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
+        await self._refuse_out_of_scope(operation, effect_id)
+        effects = self._runtime.effects
+        slot = await effects.read_journal(
+            partial(
+                _slot_in,
+                candidates=self._journal_candidates(effect_id, generated),
+                first_use=first_use,
+            )
+        )
+        journal_id, state, meta = slot.journal_id, slot.state, slot.meta
+        self._journal_ids[effect_id] = journal_id
+        if state is None or meta is None or not first_use:
+            outcome = await self._audited_effect(
+                operation,
+                effect_id,
+                lambda: effects.run(operation, payload, effect_id=journal_id),
+            )
+        else:
+            if meta.payload_digest != payload.digest or meta.route != operation.route:
+                raise RetryNotSafe(
+                    f"sdk/execution/backend.py: effect: '{effect_id}' differs from its recorded "
+                    "intent"
+                )
+            if state is EffectState.FAILED or (
+                state is EffectState.UNKNOWN and meta.recovery is RecoveryMode.IDEMPOTENT_KEY
+            ):
+                outcome = await self._audited_effect(
+                    operation,
+                    effect_id,
+                    lambda: effects.retry(operation, payload, effect_id=journal_id),
+                )
+            elif self._recorded_outside_this_run(effect_id, generated):
+                if state in REVIEW_EFFECT_STATES:
+                    self.outcomes[effect_id] = EffectOutcome(effect_id, state, None)
+                outcome = await self._audited_effect(
+                    operation,
+                    effect_id,
+                    lambda: effects.run(operation, payload, effect_id=journal_id),
+                )
+            else:
+                outcome = await self._replayed(operation, journal_id, state, effect_id)
+        outcome = replace(outcome, effect_id=effect_id)
+        self._remember(effect_id, outcome)
+        return outcome
+
+    async def _replayed(
+        self, operation: Operation, journal_id: str, state: EffectState, effect_id: str
+    ) -> EffectOutcome:
+        self._runtime.observe_replayed_source(operation.route, self._run_id)
+        result = None
+        if state is EffectState.CONFIRMED:
+            entry = self._prior.get(effect_id)
+            result = None if entry is None else entry.result
+            if result is None:
+                self.results_lost.add(effect_id)
+        outcome = EffectOutcome(journal_id, state, result)
+        await self._record_replayed(operation, outcome, effect_id)
+        return outcome
+
+    def _journal_candidates(self, effect_id: str, generated: bool) -> tuple[str, ...]:
+        earlier = f"{self.run_id}{SCOPE_SEPARATOR}{effect_id}"
+        current = (
+            effect_id if generated else f"{effect_id_part(self.run_id)}{SCOPE_SEPARATOR}{effect_id}"
+        )
+        return (earlier,) if earlier == current else (earlier, current)
+
+    def _recorded_outside_this_run(self, effect_id: str, generated: bool) -> bool:
+        return (
+            generated
+            and effect_id.startswith(GLOBAL_EFFECT_PREFIX)
+            and effect_id not in self._prior
+        )
+
+    def _journal_effect_id(self, effect_id: str) -> str:
+        return self._journal_ids.get(effect_id, effect_id)
+
+    def _remember(self, effect_id: str, outcome: EffectOutcome) -> None:
+        record = self._store.load(self.run_id)
+        if record is None:
+            raise BackendError(
+                f"sdk/execution/backend.py: run: '{self.run_id}' has no stored record"
+            )
+        entry = EffectEntry(outcome.state, None if outcome.result is None else outcome.result.hex())
+        self._store.save(replace(record, effects={**record.effects, effect_id: entry}))
+
+
+class JournaledBackend:
+    def __init__(
+        self,
+        runtime: Runtime,
+        agents: AgentRegistry,
+        *,
+        journal: EffectJournal,
+        store: RunStore,
+        require_secure: bool = False,
+        closing_seconds: float = DEFAULT_CLOSING_SECONDS,
+    ) -> None:
+        if require_secure and (
+            runtime.posture is not SecurityPosture.SECURE or runtime.security_report().weakened
+        ):
+            raise BackendError(
+                "sdk/execution/backend.py: runtime: a secure, unweakened runtime is required "
+                f"but the runtime is {runtime.posture} with disabled protections"
+            )
+        if runtime.effects.journal is not journal:
+            raise BackendError(
+                "sdk/execution/backend.py: journal: runtime was not built with this journal"
+            )
+        self._runtime = runtime
+        self._agents = agents
+        self._journal = journal
+        self._store = store
+        self._closing_seconds = closing_seconds
+
+    @property
+    def capabilities(self) -> frozenset[BackendCapability]:
+        return frozenset({BackendCapability.IDEMPOTENT_RUN, BackendCapability.RESUMABLE})
+
+    async def run(self, request: ExecutionRequest) -> ExecutionResult:
+        agent = self._agents.get(request.agent)
+        existing = self._store.load(request.run_id)
+        if existing is None:
+            identity = self._runtime._claim_run(request.run_id, principal=request.principal)
+            record = RunRecord.started(request, identity)
+            try:
+                self._store.save(record)
+            except BaseException:
+                self._runtime._unclaim_run(identity)
+                raise
+            return await self._execute(agent, record)
+        if existing.request_digest != request.digest:
+            raise RunConflict(
+                f"sdk/execution/backend.py: run: '{request.run_id}' was started with different "
+                "content"
+            )
+        return self._finished_result(existing)
+
+    async def resume(self, run_id: str) -> ExecutionResult:
+        record = self._store.load(run_id)
+        if record is None:
+            raise UnknownRun(f"sdk/execution/backend.py: resume: '{run_id}' has no stored record")
+        if record.state is not RunState.INTERRUPTED:
+            return self._finished_result(record)
+        agent = self._agents.get(record.request.agent)
+        identity = self._runtime._claim_run(
+            run_id,
+            principal=record.request.principal,
+            resumes_suspended=True,
+            started_at=record.identity.external.started_at,
+        )
+        restarted = replace(record, identity=identity, state=RunState.RUNNING, result=None)
+        try:
+            self._store.save(restarted)
+        except BaseException:
+            self._runtime._unclaim_run(identity)
+            raise
+        return await self._execute(agent, restarted, resumed_from=record.identity)
+
+    def recover_interrupted(self) -> tuple[str, ...]:
+        running = sorted(self._store.running())
+        unrecorded: AuditWriteFailed | None = None
+        try:
+            self._runtime.effects.recover()
+        except AuditWriteFailed as failure:
+            unrecorded = failure
+        return self._interrupted(running, unrecorded)
+
+    async def arecover_interrupted(self) -> tuple[str, ...]:
+        running = sorted(self._store.running())
+        unrecorded: AuditWriteFailed | None = None
+        try:
+            await self._runtime.effects.arecover()
+        except AuditWriteFailed as failure:
+            unrecorded = failure
+        return self._interrupted(running, unrecorded)
+
+    def _interrupted(
+        self, running: Sequence[str], unrecorded: AuditWriteFailed | None
+    ) -> tuple[str, ...]:
+        marked: list[str] = []
+        for run_id in running:
+            record = self._store.load(run_id)
+            if record is None or self._runtime._open_runs.is_open(record.identity.key):
+                continue
+            result = ExecutionResult(
+                run_id,
+                ExecutionStatus.INTERRUPTED,
+                None,
+                "run ended before completion; resume re-executes the agent from the start",
+            )
+            self._store.save(replace(record, state=RunState.INTERRUPTED, result=result))
+            marked.append(run_id)
+        if unrecorded is not None:
+            raise unrecorded
+        return tuple(marked)
+
+    def _finished_result(self, record: RunRecord) -> ExecutionResult:
+        if record.state in FINISHED_STATES and record.result is not None:
+            return record.result
+        next_step = (
+            "call resume"
+            if record.state is RunState.INTERRUPTED
+            else "call recover_interrupted and then resume"
+        )
+        raise RunNotFinished(
+            f"sdk/execution/backend.py: run: '{record.run_id}' is {record.state}; {next_step}"
+        )
+
+    async def _execute(
+        self, agent: AgentFunction, record: RunRecord, *, resumed_from: RunIdentity | None = None
+    ) -> ExecutionResult:
+        request = record.request
+        try:
+            context = _agent_context(
+                _JournaledContext(
+                    self._runtime,
+                    self._store,
+                    request,
+                    record.identity,
+                    record.effects,
+                ),
+                agent,
+                request,
+            )
+            attributes = (
+                None
+                if resumed_from is None
+                else {"resumed": "true", "resumed_from": resumed_from.trail_text}
+            )
+            run = await _run_agent(agent, request, context, self._closing_seconds, attributes)
+            stored = self._store.load(request.run_id)
+            if stored is None:
+                raise BackendError(
+                    f"sdk/execution/backend.py: run: '{request.run_id}' has no stored record"
+                )
+            try:
+                result = await _close_run(context, run)
+            except AuditWriteFailed:
+                unrecorded = ExecutionResult(
+                    request.run_id,
+                    ExecutionStatus.INTERRUPTED,
+                    None,
+                    "run end was not recorded; resume re-executes the agent from the start",
+                )
+                self._store.save(replace(stored, state=RunState.INTERRUPTED, result=unrecorded))
+                raise
+            self._store.save(replace(stored, state=RunState(result.status.value), result=result))
+            return result
+        finally:
+            self._runtime._unclaim_run(record.identity)

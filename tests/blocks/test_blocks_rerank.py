@@ -14,7 +14,7 @@ from motif.agent.blocks.rerank import (
     rerank,
 )
 from motif.agent.blocks.rerank.block import DEFAULT_PROMPT
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 
 DOCUMENTS = (
     Document("a", "apples", 0.1, {"src": "bm25"}),

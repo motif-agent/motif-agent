@@ -12,7 +12,7 @@ from motif.agent.blocks.structured_output import (
     structured_output,
 )
 from motif.agent.blocks.structured_output.service import STRUCTURED_PROMPT
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Verdict
 
 

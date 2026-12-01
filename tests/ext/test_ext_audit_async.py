@@ -10,9 +10,7 @@ from typing import Any
 import pytest
 
 from forking_support import in_forked_child
-from motif.agent.core import forking
 from motif.agent.core.audit import AuditEvent, AuditEventType, AuditUnavailable, audit_record
-from motif.agent.core.authorization import ApprovalLedger, ApprovalRequirements, approved
 from motif.agent.core.digest import digest_of_bytes, snapshot_of
 from motif.agent.core.effects import (
     AsyncHookRefused,
@@ -21,21 +19,23 @@ from motif.agent.core.effects import (
     InMemoryJournal,
     RecoveryMode,
 )
-from motif.agent.core.kernel import (
+from motif.agent.core.mediation.authorization import ApprovalLedger, ApprovalRequirements, approved
+from motif.agent.core.mediation.kernel import (
     DeniedBeforeDispatch,
     MediationDenied,
     Operation,
     OperationKind,
 )
-from motif.agent.ext.asymmetric import Ed25519Verifier, generate_private_key
-from motif.agent.ext.audit_async import (
+from motif.agent.core.runs import forking
+from motif.agent.ext.audit.asynchronous import (
     AsyncJsonlAuditSink,
     AsyncOutboxAuditSink,
     AsyncSqliteAuditSink,
     ThreadedAuditSink,
 )
-from motif.agent.ext.audit_jsonl import JsonlAuditSink, read_audit_log
-from motif.agent.ext.audit_sqlite import SqliteAuditSink
+from motif.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
+from motif.agent.ext.audit.sqlite import SqliteAuditSink
+from motif.agent.ext.trust.asymmetric import Ed25519Verifier, generate_private_key
 from motif.agent.sdk import (
     AgentRegistry,
     AuditAsyncRequired,
@@ -53,9 +53,9 @@ from motif.agent.sdk import (
     block,
     register,
 )
-from motif.agent.sdk.audit import AUDIT_UNAVAILABLE, AuditEmitter
-from motif.agent.sdk.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL
+from motif.agent.sdk.audit.emitter import AUDIT_UNAVAILABLE, AuditEmitter
+from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
 
 TOOL_CALLS: list[int] = []
 
@@ -780,7 +780,8 @@ async def test_writes_pending_at_a_fork_are_written_once_by_the_parent_only(
 
     report = json.loads(in_forked_child(child))
     abandoned = (
-        "ext/audit_async.py: append: queued before a fork and not written in the child process"
+        "ext/audit/asynchronous.py: append: queued before a fork "
+        "and not written in the child process"
     )
     assert report == {
         "failures": [abandoned, abandoned],
@@ -821,7 +822,7 @@ def test_a_forked_child_opens_its_own_sqlite_connection(tmp_path: Path) -> None:
     parent_connection = inherited._connection
 
     def child() -> str:
-        from motif.agent.ext import audit_sqlite
+        from motif.agent.ext.audit import sqlite as audit_sqlite
 
         asyncio.run(asyncio.wait_for(sink.append(event(2)), 5))
         kept = any(c is parent_connection for c in audit_sqlite._INHERITED_CONNECTIONS)
@@ -851,9 +852,9 @@ def test_a_child_that_cannot_reopen_sqlite_fails_closed(
     def refuse(path: Path) -> None:
         raise AuditUnavailable("cannot reopen")
 
-    monkeypatch.setattr("motif.agent.ext.audit_async.SqliteAuditSink", refuse)
+    monkeypatch.setattr("motif.agent.ext.audit.asynchronous.SqliteAuditSink", refuse)
     report = in_forked_child(child)
-    assert report.startswith("True:ext/audit_async.py: append: the writer thread stopped")
+    assert report.startswith("True:ext/audit/asynchronous.py: append: the writer thread stopped")
     assert "cannot reopen" in report
     asyncio.run(sink.append(event(3)))
     assert [e.event_id for e in sink.events_for_run("run")] == ["e1", "e3"]

@@ -16,7 +16,7 @@ from motif.agent.bridge.transport import (
     origin_of,
 )
 from motif.agent.bridge.transport_httpx import HttpxBridge, httpx_transport
-from motif.agent.core.kernel import OperationKind
+from motif.agent.core.mediation.kernel import OperationKind
 
 
 def test_strict_json_parses_plain_json() -> None:

@@ -8,7 +8,6 @@ from typing import Any
 import pytest
 
 from forking_support import in_forked_child
-from motif.agent.core import forking
 from motif.agent.core.digest import snapshot_of
 from motif.agent.core.effects import (
     EffectMeta,
@@ -20,11 +19,12 @@ from motif.agent.core.effects import (
     ManagedEffect,
     RecoveryMode,
 )
-from motif.agent.core.kernel import Kernel, Operation, OperationKind
-from motif.agent.core.offload import SerialThread, WorkAbandoned, serial_thread_for
-from motif.agent.core.run_identity import ExternalRunId, OpenRuns, RunSequence
-from motif.agent.sdk.development import VirtualClock
-from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL
+from motif.agent.core.mediation.kernel import Kernel, Operation, OperationKind
+from motif.agent.core.runs import forking
+from motif.agent.core.runs.offload import SerialThread, WorkAbandoned, serial_thread_for
+from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from motif.agent.sdk.execution.development import VirtualClock
+from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
 
 ROUTE = (OperationKind.TOOL_CALL, "mail", "send")
 START = datetime(2026, 1, 1, tzinfo=UTC)
@@ -256,7 +256,7 @@ async def test_the_writer_thread_stops_when_idle_and_starts_again() -> None:
         await asyncio.sleep(0.005)
     assert await thread.call(lambda: 7) == 7
     assert thread.pending == 0
-    with pytest.raises(ValueError, match="core/offload.py: idle_seconds: must be positive"):
+    with pytest.raises(ValueError, match="core/runs/offload.py: idle_seconds: must be positive"):
         SerialThread(idle_seconds=0)
 
 
@@ -313,7 +313,7 @@ async def test_a_write_queued_before_a_fork_is_not_run_in_the_child(
 async def test_an_abandoned_write_is_reported_as_journal_unavailable() -> None:
     class Abandoning(SerialThread):
         async def call[R](self, work: Callable[[], R]) -> R:
-            raise WorkAbandoned("core/offload.py: call: queued before a fork")
+            raise WorkAbandoned("core/runs/offload.py: call: queued before a fork")
 
     journal = BlockingJournal()
     effects, key = managed(journal, echo)

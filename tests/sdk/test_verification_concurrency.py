@@ -10,11 +10,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.core.digest import Snapshot, digest_of_bytes, snapshot_of
-from motif.agent.core.kernel import Operation, OperationKind
-from motif.agent.core.policy import PolicyLayer
-from motif.agent.core.receipt import (
+from motif.agent.core.assurance.receipt import (
     AUTHENTICATED_CACHE_SIZE,
     Receipt,
     ReceiptAuthority,
@@ -23,12 +19,16 @@ from motif.agent.core.receipt import (
     VerificationMethod,
     signed_receipt_bytes,
 )
-from motif.agent.core.release import (
+from motif.agent.core.assurance.release import (
     ReleaseDecision,
     ReleaseGate,
     ReleasePolicy,
     Requirement,
 )
+from motif.agent.core.audit import AuditEvent, AuditEventType
+from motif.agent.core.digest import Snapshot, digest_of_bytes, snapshot_of
+from motif.agent.core.mediation.kernel import Operation, OperationKind
+from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.signing import HmacVerifier
 from motif.agent.sdk import (
     MODEL_ACTION,
@@ -44,10 +44,10 @@ from motif.agent.sdk import (
     agent,
     verifier,
 )
-from motif.agent.sdk.authoring import HmacSigner
-from motif.agent.sdk.development import declared_registry
-from motif.agent.sdk.limits import RuntimeLimits
-from motif.agent.sdk.parallel import run_bounded
+from motif.agent.sdk.execution.development import declared_registry
+from motif.agent.sdk.execution.limits import RuntimeLimits
+from motif.agent.sdk.execution.parallel import run_bounded
+from motif.agent.sdk.security.signing import HmacSigner
 
 JUDGE = "judge-model"
 JUDGE_ROUTE = (OperationKind.MODEL_CALL, JUDGE, MODEL_ACTION)

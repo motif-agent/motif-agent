@@ -11,7 +11,7 @@ from motif.agent.blocks.repository.search import (
     SearchResponseInvalid,
 )
 from motif.agent.blocks.retrieve import retrieve
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 
 FOUND = [
     {"id": "d1", "text": "alpha", "score": 0.9, "metadata": {"page": 1}},

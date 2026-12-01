@@ -12,7 +12,7 @@ from motif.agent.blocks.extract import (
     extract,
 )
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Verdict
 
 TEXT = "Call 010-1234-5678 or mail kim@example.com, then 010-9999-0000."

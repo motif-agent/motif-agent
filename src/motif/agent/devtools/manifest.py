@@ -26,7 +26,7 @@ from motif.agent.devtools.slots import (
     verifier_slot,
     version_of,
 )
-from motif.agent.sdk.nodes import (
+from motif.agent.sdk.agents.nodes import (
     NodeKind,
     NodeSpec,
     SourceLocation,
@@ -35,7 +35,7 @@ from motif.agent.sdk.nodes import (
     node_spec_of,
     route_text,
 )
-from motif.agent.sdk.runtime import Runtime
+from motif.agent.sdk.execution.runtime import Runtime
 
 AGENT_LAYER_PREFIX = "agent:"
 CONTEXT_PARAMETER_KINDS = frozenset({"positional_only", "positional"})

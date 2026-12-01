@@ -9,8 +9,8 @@ from domain_blocks import keyword_search
 from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
 from motif.agent.blocks.rerank import RerankProvider, RerankRequest
 from motif.agent.core.audit import AuditUnavailable
-from motif.agent.core.kernel import MediationDenied
-from motif.agent.core.labels import LabelError
+from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.core.mediation.labels import LabelError
 from motif.agent.recipes.hybrid_search import (
     SearchFailed,
     SearchResults,

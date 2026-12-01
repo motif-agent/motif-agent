@@ -11,7 +11,7 @@ from app_support import (
 )
 from motif.agent import App
 from motif.agent.core.digest import Snapshot
-from motif.agent.core.permission_value import Permission
+from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.sdk import (
     MODEL_ACTION,
     Context,
@@ -25,7 +25,7 @@ from motif.agent.sdk import (
     register,
     verifier,
 )
-from motif.agent.sdk.development import declared_registry
+from motif.agent.sdk.execution.development import declared_registry
 
 RELEASE = ReleaseDecision.RELEASE
 CITED = frozenset({"answer.cited"})

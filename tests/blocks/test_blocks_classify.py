@@ -13,7 +13,7 @@ from motif.agent.blocks.classify import (
     classify_batch,
 )
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Verdict
 
 LABELS = (Label("refund", "money back"), Label("delivery"), Label("other"))

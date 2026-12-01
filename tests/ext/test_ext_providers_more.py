@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from openai import AsyncOpenAI
 
-from motif.agent.ext.providers.contract import (
+from motif.agent.ext.integrations.providers.contract import (
     checked_options,
     install_hint,
     positive_timeout,
@@ -15,7 +15,7 @@ from motif.agent.ext.providers.contract import (
     user_content,
     with_usage,
 )
-from motif.agent.ext.providers.openai import (
+from motif.agent.ext.integrations.providers.openai import (
     openai_client,
     openai_completion,
     openai_embedding,

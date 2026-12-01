@@ -23,19 +23,19 @@ from motif.agent.app.posture import (
 )
 from motif.agent.app.registry import Registrar, ToolDeclaration
 from motif.agent.app.trace import development_trace, secure_trace
+from motif.agent.core.assurance.release import ReleaseResult
 from motif.agent.core.audit import AuditSink
-from motif.agent.core.bundle import PolicyHolder
 from motif.agent.core.effects import EffectJournal
-from motif.agent.core.permission import PrincipalDirectory
-from motif.agent.core.principal import PrincipalContext
-from motif.agent.core.release import ReleaseResult
+from motif.agent.core.mediation.permission import PrincipalDirectory
+from motif.agent.core.mediation.principal import PrincipalContext
+from motif.agent.core.policy.bundle import PolicyHolder
 from motif.agent.devtools.app import AgentApp
-from motif.agent.sdk._run_lifecycle import current_run
-from motif.agent.sdk.adapters import JsonFunction
+from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.nodes import node_spec_of
-from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL, Runtime
-from motif.agent.sdk.security import SecurityPosture
+from motif.agent.sdk.execution.adapters import JsonFunction
+from motif.agent.sdk.execution.lifecycle import current_run
+from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL, Runtime
+from motif.agent.sdk.security.config import SecurityPosture
 
 MODULE = "app/application.py"
 

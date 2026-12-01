@@ -8,7 +8,7 @@ import pytest
 
 from app_support import Recorded
 from motif.agent import App, Module, PostureRefused
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import (
     Context,
     EffectKeyRequired,
@@ -18,7 +18,7 @@ from motif.agent.sdk import (
     SdkWarning,
     SecurityPosture,
 )
-from motif.agent.sdk.nodes import node_spec_of
+from motif.agent.sdk.agents.nodes import node_spec_of
 
 
 async def echo_model(request: dict[str, Any]) -> dict[str, Any]:
@@ -399,7 +399,7 @@ def test_the_banner_can_be_suppressed(capsys: pytest.CaptureFixture[str]) -> Non
 
 
 def test_development_with_a_durable_journal_requires_tool_keys(tmp_path: Path) -> None:
-    from motif.agent.ext.persistence import FileEffectJournal
+    from motif.agent.ext.storage.persistence import FileEffectJournal
 
     app = development(journal=FileEffectJournal(tmp_path / "j.log"))
 
@@ -428,7 +428,7 @@ def test_runtime_options_reach_runtime_local_and_reserved_ones_are_refused() -> 
 
 
 def test_extra_adapters_and_registry_come_through_runtime_options() -> None:
-    from motif.agent.core.kernel import OperationKind
+    from motif.agent.core.mediation.kernel import OperationKind
     from motif.agent.sdk import MODEL_ACTION, AssuranceRegistry, json_adapter
 
     route = (OperationKind.MODEL_CALL, "raw", MODEL_ACTION)

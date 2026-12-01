@@ -3,8 +3,8 @@ from typing import Any
 from langchain_core.tools import tool
 
 from motif.agent.core.effects import EffectOutcome, EffectState
-from motif.agent.core.kernel import OperationKind
-from motif.agent.ext.langchain import LangChainTool
+from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.ext.integrations.langchain import LangChainTool
 
 
 @tool

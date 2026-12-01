@@ -4,8 +4,8 @@ from typing import Any
 
 import pytest
 
+from motif.agent.core.assurance.receipt import VerificationCalls
 from motif.agent.core.digest import Snapshot, snapshot_of
-from motif.agent.core.receipt import VerificationCalls
 from motif.agent.sdk import (
     MODEL_ACTION,
     Context,
@@ -79,7 +79,9 @@ def test_a_mismatched_explicit_declaration_is_refused() -> None:
     def three(calls: Any, subject: Snapshot, evidence: Evidence) -> Verdict:
         return Verdict.PASS
 
-    with pytest.raises(VerifierSignatureError, match=r"^sdk/verifier_shape.py: verifier: 'two'"):
+    with pytest.raises(
+        VerifierSignatureError, match=r"^sdk/agents/verifier_shape.py: verifier: 'two'"
+    ):
         verifier("v.bad", mediated=True)(two)
     with pytest.raises(VerifierSignatureError, match="'three'"):
         verifier("v.bad", mediated=False)(three)

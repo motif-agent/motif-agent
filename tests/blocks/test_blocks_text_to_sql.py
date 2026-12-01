@@ -11,7 +11,7 @@ from motif.agent.blocks.text_to_sql import (
     text_to_sql,
     violations,
 )
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Verdict
 
 POLICY = SqlPolicy(

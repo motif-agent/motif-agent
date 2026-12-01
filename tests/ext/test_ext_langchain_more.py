@@ -16,9 +16,9 @@ from motif.agent.core.effects import (
     EffectState,
     ToolOutcomeUnconfirmed,
 )
-from motif.agent.core.kernel import MODEL_ACTION, Operation, OperationKind
-from motif.agent.core.principal import PrincipalContext, PrincipalRef
-from motif.agent.ext.langchain import (
+from motif.agent.core.mediation.kernel import MODEL_ACTION, Operation, OperationKind
+from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
+from motif.agent.ext.integrations.langchain import (
     LangChainModel,
     LangChainTool,
     MediatedChatModel,

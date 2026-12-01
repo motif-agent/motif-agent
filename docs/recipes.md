@@ -627,7 +627,7 @@ errors are raised, never turned into a partial result.
 | P1 | Entity Resolution | covered | `link_entity` with `MasterCodeVerifier` |
 | P1 | Template Generation, Privacy Processing | covered | `render_template`; `mask_pii` with `PiiVerifier` |
 | P1 | Batch Processing | covered | `classify_batch`, `ctx.parallel(..., limit=n)` |
-| P1 | Human Approval | covered | the core approval ledger and `ext.human_review` |
+| P1 | Human Approval | covered | the core approval ledger and `ext.trust.human_review` |
 | P1 | Document Summarization | implemented | chunked map and ordered tree reduce with bounded concurrency |
 | P1 | Document Comparison | implemented | reuses Document Extraction for both sides |
 | P1 | Data Reconciliation | new block `reconcile` | deterministic and independent, so a block with a paired verifier |

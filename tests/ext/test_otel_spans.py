@@ -5,8 +5,8 @@ from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.trace import StatusCode
 
 from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.core.kernel import MediationDenied
-from motif.agent.ext.otel import OtelBridge, span_family, span_name
+from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.ext.integrations.otel import OtelBridge, span_family, span_name
 from otel_support import SECRET, SpanHarness, attributes, crashing, top, undeclared
 
 T = AuditEventType

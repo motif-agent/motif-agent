@@ -14,8 +14,8 @@ from motif.agent.core.audit import (
     AuditUnavailable,
 )
 from motif.agent.ext import fileio
-from motif.agent.ext.audit_jsonl import JsonlAuditSink, events_for_run, read_audit_log
-from motif.agent.ext.audit_sqlite import SqliteAuditSink
+from motif.agent.ext.audit.jsonl import JsonlAuditSink, events_for_run, read_audit_log
+from motif.agent.ext.audit.sqlite import SqliteAuditSink
 
 
 def event(number: int, run_id: str = "run", **extra: object) -> AuditEvent:
@@ -118,7 +118,7 @@ def test_jsonl_sink_refuses_a_file_exposed_to_group(tmp_path: Path) -> None:
 
 def test_jsonl_sink_maps_os_errors_to_audit_unavailable(tmp_path: Path) -> None:
     sink = JsonlAuditSink(tmp_path / "missing-dir" / "audit.jsonl")
-    with pytest.raises(AuditUnavailable, match="ext/audit_jsonl.py: append"):
+    with pytest.raises(AuditUnavailable, match="ext/audit/jsonl.py: append"):
         sink.append(event(1))
     with pytest.raises(AuditUnavailable, match="read_audit_log"):
         read_audit_log(tmp_path / "nope.jsonl")
@@ -211,7 +211,7 @@ def test_sqlite_sink_refuses_exposed_main_file_and_sidecars(tmp_path: Path) -> N
 
 
 def test_sqlite_sink_maps_open_failures(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    with pytest.raises(AuditUnavailable, match="ext/audit_sqlite.py: open"):
+    with pytest.raises(AuditUnavailable, match="ext/audit/sqlite.py: open"):
         SqliteAuditSink(tmp_path / "no-dir" / "audit.db")
 
     real_connect = sqlite3.connect
@@ -299,7 +299,7 @@ def test_a_write_that_fails_halfway_leaves_no_part_of_the_event(
 ) -> None:
     import errno
 
-    from motif.agent.ext import audit_jsonl
+    from motif.agent.ext.audit import jsonl as audit_jsonl
 
     path = tmp_path / "audit.jsonl"
     sink = JsonlAuditSink(path)
@@ -323,7 +323,7 @@ def test_a_lock_held_elsewhere_fails_the_write_after_the_bound(
 ) -> None:
     import fcntl
 
-    from motif.agent.ext import audit_jsonl
+    from motif.agent.ext.audit import jsonl as audit_jsonl
 
     monkeypatch.setattr(audit_jsonl, "LOCK_WAIT_SECONDS", 0.1)
     path = tmp_path / "audit.jsonl"
@@ -341,7 +341,7 @@ def test_a_lock_held_elsewhere_fails_the_write_after_the_bound(
 
 
 def test_asynchronous_sinks_bound_each_write_by_default(tmp_path: Path) -> None:
-    from motif.agent.ext.audit_async import (
+    from motif.agent.ext.audit.asynchronous import (
         DEFAULT_WRITE_TIMEOUT_SECONDS,
         AsyncJsonlAuditSink,
         ThreadedAuditSink,

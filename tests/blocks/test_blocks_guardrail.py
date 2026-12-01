@@ -17,7 +17,7 @@ from motif.agent.blocks.guardrail import (
     pattern_check,
 )
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import MODEL_ACTION, Verdict
 
 PHONE = pattern_check("pii", [r"010-\d{4}-\d{4}"], reason_code="phone")

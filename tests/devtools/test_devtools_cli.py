@@ -13,7 +13,7 @@ from motif.viewer.schema import validate_manifest, validate_run_response
 from motif.viewer.server import RunCommand
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
-from motif.agent.core.release import ReleaseDecision, ReleaseResult
+from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.devtools import cli
 from motif.agent.devtools.cli import main
 from motif.agent.sdk import Protection, Runtime, SecurityPosture
@@ -41,9 +41,9 @@ import os
 from datetime import timedelta
 from typing import Any
 
-from motif.agent.core.labels import Destination, SecurityLabel
+from motif.agent.core.mediation.labels import Destination, SecurityLabel
 from motif.agent.devtools import AgentApp
-from motif.agent.ext.replay import FileRecordVault, Recorder, RecordingLedger
+from motif.agent.ext.replay.recording import FileRecordVault, Recorder, RecordingLedger
 from motif.agent.sdk import (
     MODEL_ACTION,
     AssuranceRegistry,
@@ -562,7 +562,7 @@ def test_trace_reports_a_missing_audit_file(
 ) -> None:
     missing = tmp_path / "absent.jsonl"
     assert main(["trace", "--audit", str(missing), "--run", "r1"]) == 1
-    assert capsys.readouterr().err.startswith(f"ext/audit_jsonl.py: read_audit_log: {missing}: ")
+    assert capsys.readouterr().err.startswith(f"ext/audit/jsonl.py: read_audit_log: {missing}: ")
 
 
 def test_trace_reports_a_log_without_the_run(

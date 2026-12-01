@@ -9,7 +9,7 @@ from motif.viewer.analysis import display_path
 from devtools_support import ModuleWriter, module_writer
 from motif.agent.devtools import AgentApp, build_manifest
 from motif.agent.devtools.manifest_graph import Builder, Graph
-from motif.agent.ext.analyzer_facts import Certainty
+from motif.agent.ext.analysis.facts import Certainty
 from motif.agent.sdk import OperationKind, Verdict, node_spec_of, verifier
 
 

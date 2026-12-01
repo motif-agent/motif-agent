@@ -16,7 +16,7 @@ from motif.agent.bridge.claude_agent import (
 )
 from motif.agent.bridge.contract import RequestRefused
 from motif.agent.bridge.tools import ExternalToolRoute, ExternalTools, mediated_function
-from motif.agent.core.kernel import OperationKind
+from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.sdk import register
 
 

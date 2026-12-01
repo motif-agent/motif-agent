@@ -22,9 +22,9 @@ from motif.agent.core.effects import (
     ManagedEffect,
     RecoveryMode,
 )
-from motif.agent.core.kernel import OperationKind
-from motif.agent.ext import effects_postgres
-from motif.agent.ext.effects_postgres import SCHEMA_SQL, PostgresEffectJournal, create_schema
+from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.ext.storage import postgres as effects_postgres
+from motif.agent.ext.storage.postgres import SCHEMA_SQL, PostgresEffectJournal, create_schema
 
 META = EffectMeta((OperationKind.TOOL_CALL, "crm", "update"), "d" * 64, RecoveryMode.IDEMPOTENT_KEY)
 S = EffectState
@@ -299,7 +299,7 @@ def test_database_errors_become_journal_unavailable_and_reconnect(database: Fake
     with opened() as journal:
         journal.begin("e1", META)
         database.fail_next = psycopg.OperationalError("server closed the connection")
-        with pytest.raises(JournalUnavailable, match="ext/effects_postgres.py: OperationalError"):
+        with pytest.raises(JournalUnavailable, match="ext/storage/postgres.py: OperationalError"):
             journal.state_of("e1")
         assert database.connections[0].closed is True
         assert journal.state_of("e1") is S.INTENT_RECORDED
@@ -340,7 +340,7 @@ def test_background_renewal_survives_failures_and_stops_when_idle(
             journal.begin("e1", META)
             wait_until(lambda: not journal.renewing_leases)
         assert database.renew_results == []
-        assert "renew_leases: failed: ext/effects_postgres.py: OperationalError" in caplog.text
+        assert "renew_leases: failed: ext/storage/postgres.py: OperationalError" in caplog.text
         renewals = [
             q for q, _ in database.queries if q.startswith("UPDATE agent_effects SET lease")
         ]

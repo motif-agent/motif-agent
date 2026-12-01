@@ -5,12 +5,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from motif.agent.core.audit import AuditSink
-from motif.agent.core.bundle import PolicyHolder
 from motif.agent.core.effects import EffectJournal, InMemoryJournal
-from motif.agent.core.permission import PrincipalDirectory
+from motif.agent.core.mediation.permission import PrincipalDirectory
+from motif.agent.core.policy.bundle import PolicyHolder
 from motif.agent.core.signing import SignatureVerifier, Signer
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.security import (
+from motif.agent.sdk.security.config import (
     ENVIRONMENT_VARIABLE,
     PRODUCTION,
     SecurityConfigurationError,
@@ -19,7 +19,7 @@ from motif.agent.sdk.security import (
 )
 
 if TYPE_CHECKING:
-    from motif.agent.ext.otel import OtelBridge
+    from motif.agent.ext.integrations.otel import OtelBridge
 
 MODULE = "app/posture.py"
 DEVELOPMENT_BANNER = "[motif] development posture: not a production protection level"
@@ -108,7 +108,7 @@ def _audit_of(audit: object, *, development: bool) -> tuple[AuditSink | None, Pa
                 f"{MODULE}: audit: an AuditSink object is required in the secure posture "
                 "(for example JsonlAuditSink(path))"
             )
-        from motif.agent.ext.audit_jsonl import JsonlAuditSink
+        from motif.agent.ext.audit.jsonl import JsonlAuditSink
 
         path = Path(audit)
         path.parent.mkdir(parents=True, exist_ok=True)

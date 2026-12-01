@@ -7,10 +7,8 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.digest import Snapshot, snapshot_of
-from motif.agent.core.evidence import EvidenceStatus
-from motif.agent.core.policy import PolicyLayer
-from motif.agent.core.receipt import (
+from motif.agent.core.assurance.evidence import EvidenceStatus
+from motif.agent.core.assurance.receipt import (
     EMPTY_CONTEXT,
     Receipt,
     ReceiptAuthority,
@@ -20,13 +18,15 @@ from motif.agent.core.receipt import (
     context_digest_of,
     signed_receipt_bytes,
 )
-from motif.agent.core.release import (
+from motif.agent.core.assurance.release import (
     ReleaseDecision,
     ReleaseGate,
     ReleasePolicy,
     ReleaseResult,
     Requirement,
 )
+from motif.agent.core.digest import Snapshot, snapshot_of
+from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.signing import HmacVerifier
 from motif.agent.sdk import (
     Context,
@@ -39,8 +39,8 @@ from motif.agent.sdk import (
     agent,
     verifier,
 )
-from motif.agent.sdk.authoring import HmacSigner
-from motif.agent.sdk.development import declared_registry
+from motif.agent.sdk.execution.development import declared_registry
+from motif.agent.sdk.security.signing import HmacSigner
 
 GROUNDED = "answer.grounded"
 FORMAT = "answer.format"

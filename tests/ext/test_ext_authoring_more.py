@@ -2,7 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from motif.agent.core.authorization import (
+from motif.agent.core.digest import digest_of_bytes
+from motif.agent.core.mediation.authorization import (
     ApprovalError,
     ApprovalLedger,
     ApprovalRequirement,
@@ -10,20 +11,19 @@ from motif.agent.core.authorization import (
     Decision,
     grant_payload,
 )
-from motif.agent.core.bundle import (
+from motif.agent.core.mediation.environment import Capability, EnvironmentVerifier, evidence_payload
+from motif.agent.core.mediation.kernel import Operation, OperationKind
+from motif.agent.core.mediation.permission_value import Permission
+from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef, delegation_payload
+from motif.agent.core.policy.bundle import (
     PolicyBundle,
     RelaxationApproval,
     RiskTier,
     relaxation_payload,
     signed_bytes,
 )
-from motif.agent.core.digest import digest_of_bytes
-from motif.agent.core.environment import Capability, EnvironmentVerifier, evidence_payload
-from motif.agent.core.kernel import Operation, OperationKind
-from motif.agent.core.permission_value import Permission
-from motif.agent.core.principal import PrincipalContext, PrincipalRef, delegation_payload
-from motif.agent.ext.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
-from motif.agent.ext.authoring import (
+from motif.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
+from motif.agent.ext.trust.authoring import (
     ApprovalIssuer,
     DelegationIssuer,
     PlatformAttestor,

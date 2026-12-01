@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from motif.agent.bridge.contract import RequestRefused
 from motif.agent.bridge.transport import MediatedHttp
 from motif.agent.core.effects import MediatedContext
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 
 MODULE = "bridge/proxy.py"
 LOOPBACK = "127.0.0.1"

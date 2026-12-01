@@ -14,7 +14,7 @@ from motif.agent.blocks.repository.sql import (
     SqlResponseInvalid,
 )
 from motif.agent.blocks.text_to_sql import SqlInvalid, SqlPolicy
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import OperationKind
 
 POLICY = SqlPolicy(

@@ -10,11 +10,15 @@ import pytest
 from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, secure_kwargs
 from motif.agent import App
 from motif.agent.core.audit import AuditEvent
-from motif.agent.core.permission_value import Permission
-from motif.agent.ext.audit_async import AsyncJsonlAuditSink, ThreadedAuditSink
-from motif.agent.ext.audit_jsonl import JsonlAuditSink
+from motif.agent.core.mediation.permission_value import Permission
+from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink, ThreadedAuditSink
+from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult
-from motif.agent.sdk.audit import AUDIT_UNAVAILABLE, RUN_IDENTITY_ATTRIBUTE, AuditWriteFailed
+from motif.agent.sdk.audit.emitter import (
+    AUDIT_UNAVAILABLE,
+    RUN_IDENTITY_ATTRIBUTE,
+    AuditWriteFailed,
+)
 
 TOOL_PERMISSION = Permission("documents", "search")
 CITED = frozenset({"answer.cited"})

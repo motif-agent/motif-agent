@@ -27,10 +27,10 @@ from typing import Any
 
 from motif.agent.core.audit import AuditEvent
 from motif.agent.core.digest import Snapshot
-from motif.agent.core.kernel import Operation, OperationKind
-from motif.agent.ext.audit_async import AsyncJsonlAuditSink
-from motif.agent.ext.audit_jsonl import JsonlAuditSink
-from motif.agent.ext.audit_sqlite import SqliteAuditSink
+from motif.agent.core.mediation.kernel import Operation, OperationKind
+from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink
+from motif.agent.ext.audit.jsonl import JsonlAuditSink
+from motif.agent.ext.audit.sqlite import SqliteAuditSink
 from motif.agent.sdk import (
     MODEL_ACTION,
     ReleaseDecision,
@@ -422,7 +422,7 @@ async def main_async(quick: bool, only: str | None) -> list[Measurement]:
 
 
 def main() -> None:
-    logging.getLogger("motif.agent.sdk.authoring").setLevel(logging.ERROR)
+    logging.getLogger("motif.agent.sdk.security.signing").setLevel(logging.ERROR)
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--only")

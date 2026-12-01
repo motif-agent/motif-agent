@@ -19,7 +19,7 @@ from motif.agent.devtools.trace import (
     run_executions,
     trace_run,
 )
-from motif.agent.ext.audit_jsonl import JsonlAuditSink, read_audit_log
+from motif.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
 from motif.agent.sdk import Context, ReleaseResult
 from otel_support import record_both
 

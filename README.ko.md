@@ -132,7 +132,7 @@ motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 <td valign="top">
 
 **실행 전 정적 검사**<br>
-<sub>`motif.agent.ext.analyzer`는 에이전트의 호출을 읽어 등록되지 않은 경로, 빠진 송출, `await`하지 않은 호출을 보고하고, 어떤 가정을 했는지 함께 밝힙니다.</sub>
+<sub>`motif.agent.ext.analysis.analyzer`는 에이전트의 호출을 읽어 등록되지 않은 경로, 빠진 송출, `await`하지 않은 호출을 보고하고, 어떤 가정을 했는지 함께 밝힙니다.</sub>
 
 </td>
 </tr>
@@ -239,8 +239,8 @@ import json
 from collections.abc import Sequence
 
 from motif.agent.devtools import AgentApp
-from motif.agent.ext.audit_jsonl import JsonlAuditSink
-from motif.agent.ext.otel import OtelBridge, span_file_provider
+from motif.agent.ext.audit.jsonl import JsonlAuditSink
+from motif.agent.ext.integrations.otel import OtelBridge, span_file_provider
 from motif.agent.sdk import (
     Context,
     Diagnostic,
@@ -417,7 +417,7 @@ motif-viewer page -o viewer --manifest manifest.json
 ```python
 import asyncio
 
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import MODEL_ACTION, OperationKind, Runtime
 
 
@@ -526,15 +526,15 @@ SECURE 런타임은 다음이 없으면 시작을 거부합니다.
 - Receipt를 쓰면 비대칭 `receipt_signer`와 `receipt_verifier`(Ed25519는 `motif-agent[asymmetric]` 설치). 대칭 키는 `allow_symmetric_receipts=True`가 필요합니다.
 - 도구 경로가 등록되면 내구성 있는 효과 저널
 - 영속 상태를 쓰면 `state_mode` bootstrap 또는 restore
-- 호출자의 principal. SECURE run은 기본 principal을 거부하므로 `app.arun`, `runtime.run`, `ExecutionRequest`, `OutputGate.check`에 `principal=PrincipalContext(...)`를 넘깁니다. `motif.agent.ext.fastapi.install`은 요청마다 principal을 만드는 함수(`principal=`) 없이 SECURE 런타임을 받으면 거부합니다. 개발 posture는 기본 principal을 그대로 씁니다.
+- 호출자의 principal. SECURE run은 기본 principal을 거부하므로 `app.arun`, `runtime.run`, `ExecutionRequest`, `OutputGate.check`에 `principal=PrincipalContext(...)`를 넘깁니다. `motif.agent.ext.integrations.fastapi.install`은 요청마다 principal을 만드는 함수(`principal=`) 없이 SECURE 런타임을 받으면 거부합니다. 개발 posture는 기본 principal을 그대로 씁니다.
 
 기능별로 무엇을 공급해야 하는지는 [개발자 문서](https://motif-agent.github.io/motif-doc)에 있습니다.
 
 ### 실행 전에 에이전트 검사하기
 
 ```python
-from motif.agent.ext.analyzer import check
-from motif.agent.ext.analyzer_facts import facts_of
+from motif.agent.ext.analysis.analyzer import check
+from motif.agent.ext.analysis.facts import facts_of
 
 from support_app import app, support_agent
 
@@ -665,12 +665,12 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 
 | 패키지 | 책임 |
 |---|---|
-| `motif.agent.core` | 중재 커널과 Permit, 정책 레이어와 번들, 권한과 위임, 승인 장부, Receipt 검증과 송출 게이트, 효과 저널 계약, 정보 라벨. |
-| `motif.agent.sdk` | 공개 API: `Runtime`, `Context`, `OutputGate`, `SecurityConfig`와 `SecurityReport`, `agent`·`block`·`register`·`verifier` 데코레이터, 감사 계약, 백엔드, `VerifiedStream`. |
+| `motif.agent.core` | `mediation/`: 중재 커널과 Permit, 권한, 주체와 위임, 승인 장부, 환경, 정보 라벨. `assurance/`: Receipt, 송출 게이트, 보증 등록부. `policy/`: 정책 레이어, 서명된 번들과 그 상태 로그. `runs/`: 실행 식별과 생명주기, fork·offload 지원. 최상위: 감사 이벤트, 값 다이제스트, 효과 저널 계약, 서명. |
+| `motif.agent.sdk` | `motif.agent.sdk`에서 가져오는 공개 API: `Runtime`, `Context`, `OutputGate`, `SecurityConfig`와 `SecurityReport`, `agent`·`block`·`register`·`verifier` 데코레이터, 감사 계약, 백엔드, `VerifiedStream`. 내부: `execution/`(런타임, 컨텍스트, 백엔드), `agents/`(데코레이터, 노드, 위임, 도구 키), `release/`(검증, 게이트, 스트리밍), `security/`, `audit/`. |
 | `motif.agent.blocks` | 표준 블록 26종. 블록마다 폴더 하나이고, 짝 검증기, `repository`의 프로바이더 규약, `answer`와 `CitationVerifier`가 함께 쓰는 인용 규칙, `json_value`를 둡니다. |
 | `motif.agent.recipes` | 블록과 `ctx`만으로 만든 표준 레시피: grounded RAG, 하이브리드 검색, 문서 추출과 비교, 요약, 슬롯 채우기, 안전한 text-to-SQL, 통제된 도구 실행, 반복 수정. [레시피 안내](https://github.com/motif-agent/motif-agent/blob/main/docs/recipes.ko.md)를 보세요. |
 | `motif.agent.bridge` | 공급자 SDK와 외부 프로세스를 커널 뒤에 두는 이음새: HTTP 전송, 모델 프록시, Claude Agent SDK 도구, 요청 규칙 집합. |
-| `motif.agent.ext` | 확장: Ed25519 서명, 영속 로그와 저널, JSONL·SQLite·outbox 감사 저장소, Postgres 효과 저널, MCP, LangChain, OpenTelemetry, 사람 검증, 기록·재생, 정적 분석기, OpenAI 호환 공급자. |
+| `motif.agent.ext` | 확장: `audit/`(JSONL·SQLite·outbox·비동기 감사 저장소), `storage/`(파일·Postgres 효과 저널, 체인·상태 로그), `replay/`(기록·재생, 재생 방지), `analysis/`(정적 분석기), `integrations/`(FastAPI, LangChain, MCP, OpenTelemetry, OpenAI 호환 공급자), `trust/`(Ed25519 서명, 승인·위임 발급, 사람 검증). |
 | `motif.agent.devtools` | `AgentApp`, 매니페스트 생성, 슬롯 호환성 진단, span 트리 `trace` 읽기, `motif-agent` CLI. 실행 통제에는 관여하지 않습니다. |
 | `motif.viewer` | motif-agent가 의존하는 별도 패키지([motif-viewer](https://github.com/motif-agent/motif-viewer)): 매니페스트 스키마, 호출 분석, 뷰어 페이지. 의존 방향은 `motif.agent`에서 `motif.viewer` 한쪽뿐입니다. |
 
@@ -779,14 +779,14 @@ make quality
 
 | extra | 설치되는 패키지 | 쓰는 곳 |
 |---|---|---|
-| `asymmetric` | `cryptography` | Ed25519 비대칭 서명 `motif.agent.ext.asymmetric` |
-| `otel` | `opentelemetry-api` | OpenTelemetry 연결 `motif.agent.ext.otel` |
+| `asymmetric` | `cryptography` | Ed25519 비대칭 서명 `motif.agent.ext.trust.asymmetric` |
+| `otel` | `opentelemetry-api` | OpenTelemetry 연결 `motif.agent.ext.integrations.otel` |
 | `otel-file` | `opentelemetry-api`, `opentelemetry-sdk` | span 파일 저장 `span_file_provider`, `App.development()`의 기본 `spans.jsonl`, `motif-agent trace --spans` 입력 |
-| `postgres` | `psycopg[binary]` | 공유 효과 저널 `motif.agent.ext.effects_postgres` |
-| `mcp` | `mcp`, `jsonschema` | 외부 MCP 서버 도구 `motif.agent.ext.mcp` |
-| `langchain` | `langchain-core` | LangChain 확장 `motif.agent.ext.langchain` |
+| `postgres` | `psycopg[binary]` | 공유 효과 저널 `motif.agent.ext.storage.postgres` |
+| `mcp` | `mcp`, `jsonschema` | 외부 MCP 서버 도구 `motif.agent.ext.integrations.mcp` |
+| `langchain` | `langchain-core` | LangChain 확장 `motif.agent.ext.integrations.langchain` |
 | `sql` | `sqlglot`(`>=30,<31`) | SQL 블록 `text_to_sql`, `query_sql`, `safe_sql` 레시피 |
-| `openai` | `openai`, `httpx2` | OpenAI 호환 공급자 `motif.agent.ext.providers.openai` |
+| `openai` | `openai`, `httpx2` | OpenAI 호환 공급자 `motif.agent.ext.integrations.providers.openai` |
 | `openai-agents` | `openai-agents`, `httpx2` | HTTP 이음새 뒤의 OpenAI Agents SDK `motif.agent.bridge.transport_httpx` |
 | `claude-agent-sdk` | `claude-agent-sdk`, `httpx2` | Claude Agent SDK 도구와 모델 프록시 `motif.agent.bridge.claude_agent`, `motif.agent.bridge.proxy` |
 | `anthropic`, `gemini`, `mistral` | 각 공급자 SDK, `httpx2` | HTTP 이음새 뒤의 공급자 SDK `motif.agent.bridge.transport_httpx` |

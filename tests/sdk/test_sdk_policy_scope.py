@@ -6,7 +6,7 @@ from typing import Any, cast
 import pytest
 
 from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.core.policy import PolicyLayer
+from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.sdk import (
     AssuranceRegistry,
     Context,

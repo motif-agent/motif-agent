@@ -21,11 +21,11 @@ from motif.agent.core.effects import (
     ManagedEffect,
     RecoveryMode,
 )
-from motif.agent.core.kernel import Kernel, Operation, OperationKind
-from motif.agent.core.offload import SerialThread, WorkAbandoned, serial_thread_for
-from motif.agent.core.run_identity import ExternalRunId, OpenRuns, RunSequence
-from motif.agent.ext.chainlog import AnchorStatus
-from motif.agent.ext.persistence import (
+from motif.agent.core.mediation.kernel import Kernel, Operation, OperationKind
+from motif.agent.core.runs.offload import SerialThread, WorkAbandoned, serial_thread_for
+from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from motif.agent.ext.storage.chainlog import AnchorStatus
+from motif.agent.ext.storage.persistence import (
     FileEffectJournal,
     FileHeadAnchor,
     FileRecordingLedger,
@@ -34,8 +34,8 @@ from motif.agent.ext.persistence import (
     JournalLocked,
     TailTruncated,
 )
-from motif.agent.sdk.development import VirtualClock
-from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL
+from motif.agent.sdk.execution.development import VirtualClock
+from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
 
 ROUTE = (OperationKind.TOOL_CALL, "mail", "send")
 META = EffectMeta(ROUTE, "0" * 64, RecoveryMode.NONE)
@@ -578,7 +578,7 @@ async def test_grouped_calls_respect_the_limit_and_fail_together() -> None:
     work.short = True
     with pytest.raises(RuntimeError, match="0 outcomes returned for 1 items"):
         await thread.call_grouped(work.many, "k")
-    with pytest.raises(ValueError, match="core/offload.py: limit: must be at least 1"):
+    with pytest.raises(ValueError, match="core/runs/offload.py: limit: must be at least 1"):
         await thread.call_grouped(work.many, "k", limit=0)
 
 
@@ -630,7 +630,7 @@ def test_a_forked_child_cannot_write_the_parents_journal(tmp_path: Path) -> None
     seen = json.loads(in_forked_child(child))
     assert len(seen) == 4
     for refusal in seen[:3]:
-        assert refusal.startswith("JournalClosed: ext/persistence.py: ")
+        assert refusal.startswith("JournalClosed: ext/storage/persistence.py: ")
         assert f"journal was opened in process {os.getpid()} and cannot be written" in refusal
     assert seen[3].startswith("JournalLocked: ")
     journal.begin("p2", META)

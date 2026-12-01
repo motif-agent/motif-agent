@@ -99,7 +99,7 @@ def adding(name: str) -> Callable[[Files], None]:
     ("change", "message"),
     [
         (without("motif/agent/py.typed"), "missing source files"),
-        (without("motif/agent/sdk/runtime.py"), "missing source files"),
+        (without("motif/agent/sdk/execution/runtime.py"), "missing source files"),
         (adding("motif/__init__.py"), "not package sources"),
         (adding("tests/project/test_packaging.py"), "not package sources"),
         (without(f"{INFO}/licenses/LICENSE"), "LICENSE"),

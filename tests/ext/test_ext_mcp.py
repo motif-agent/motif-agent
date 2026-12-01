@@ -8,7 +8,7 @@ import pytest
 from mcp import MCPError
 
 from motif.agent.core.effects import DefinitelyNotExecuted
-from motif.agent.ext.mcp import CacheMode, McpConnection, mcp_toolset
+from motif.agent.ext.integrations.mcp import CacheMode, McpConnection, mcp_toolset
 
 
 @dataclass
@@ -151,7 +151,7 @@ async def test_closing_does_not_wait_out_the_reconnect_delay() -> None:
 def test_a_terminated_session_counts_as_lost_but_other_invalid_requests_do_not() -> None:
     from mcp import MCPError
 
-    from motif.agent.ext.mcp import _session_lost
+    from motif.agent.ext.integrations.mcp import _session_lost
 
     assert _session_lost(MCPError(-32600, "Session terminated"))
     assert not _session_lost(MCPError(-32600, "Invalid request: bad params"))

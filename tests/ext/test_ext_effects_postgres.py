@@ -8,8 +8,8 @@ import psycopg
 import pytest
 
 from motif.agent.core.effects import EffectMeta, EffectState, RecoveryMode
-from motif.agent.core.kernel import OperationKind
-from motif.agent.ext.effects_postgres import PostgresEffectJournal
+from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.ext.storage.postgres import PostgresEffectJournal
 
 META = EffectMeta((OperationKind.TOOL_CALL, "r", "a"), "0" * 64, RecoveryMode.NONE)
 

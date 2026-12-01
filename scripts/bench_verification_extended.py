@@ -26,8 +26,8 @@ from motif.agent.blocks.generate import CitationVerifier
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
 from motif.agent.core.digest import Snapshot
-from motif.agent.core.kernel import Operation, OperationKind
-from motif.agent.core.policy import PolicyLayer
+from motif.agent.core.mediation.kernel import Operation, OperationKind
+from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.recipes.grounded_rag import answer_from_sources
 from motif.agent.sdk import (
     MODEL_ACTION,
@@ -43,8 +43,8 @@ from motif.agent.sdk import (
     agent,
     verifier,
 )
-from motif.agent.sdk.development import declared_registry
-from motif.agent.sdk.limits import RuntimeLimits
+from motif.agent.sdk.execution.development import declared_registry
+from motif.agent.sdk.execution.limits import RuntimeLimits
 
 JUDGE = "judge-model"
 JUDGE_ROUTE = (OperationKind.MODEL_CALL, JUDGE, MODEL_ACTION)
@@ -427,7 +427,7 @@ async def main_async(quick: bool) -> list[dict[str, Any]]:
 
 
 def main() -> None:
-    logging.getLogger("motif.agent.sdk.authoring").setLevel(logging.CRITICAL)
+    logging.getLogger("motif.agent.sdk.security.signing").setLevel(logging.CRITICAL)
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--json", type=Path)

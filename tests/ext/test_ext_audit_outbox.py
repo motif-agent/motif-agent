@@ -7,9 +7,9 @@ from typing import Any
 import pytest
 
 from motif.agent.core.audit import AuditEvent, AuditEventType, AuditUnavailable
-from motif.agent.ext import audit_outbox
-from motif.agent.ext.audit_jsonl import JsonlAuditSink
-from motif.agent.ext.audit_outbox import OutboxShipper, offset_path, quarantine_path
+from motif.agent.ext.audit import outbox as audit_outbox
+from motif.agent.ext.audit.jsonl import JsonlAuditSink
+from motif.agent.ext.audit.outbox import OutboxShipper, offset_path, quarantine_path
 
 
 def event(number: int) -> AuditEvent:

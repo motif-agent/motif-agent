@@ -8,8 +8,8 @@ from typing import Any
 import pytest
 
 from motif.agent.core.audit import AuditEvent, AuditEventType, AuditUnavailable
-from motif.agent.ext.audit_jsonl import JsonlAuditSink
-from motif.agent.ext.audit_outbox import (
+from motif.agent.ext.audit.jsonl import JsonlAuditSink
+from motif.agent.ext.audit.outbox import (
     OutboxAuditSink,
     OutboxShipper,
     offset_path,
@@ -84,7 +84,7 @@ def test_records_without_event_ids_are_quarantined(
     path.write_bytes(b'{"event_id": 1}\n[1]\n' + b"[" * 50_000 + b"\n")
     quarantine_path(path).write_bytes(b"old\n")
     collected = Collector()
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.audit_outbox"):
+    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.audit.outbox"):
         assert OutboxShipper(path, collected).ship_once() == 0
     assert collected.batches == []
     assert quarantine_path(path).read_bytes().splitlines()[:3] == [
@@ -116,7 +116,7 @@ def test_offset_recovery_rules(tmp_path: Path, caplog: pytest.LogCaptureFixture)
     offset_path(path).write_text("", encoding="ascii")
     assert shipped_offset(path) == 0
     offset_path(path).write_text("abc", encoding="ascii")
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.audit_outbox"):
+    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.audit.outbox"):
         assert shipped_offset(path) == 0
     assert "unreadable offset, shipping from the start" in caplog.text
     offset_path(path).write_text("999999", encoding="ascii")

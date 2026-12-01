@@ -671,7 +671,7 @@
    "reference:positional_or_keyword"
   ]
  },
- "motif.agent.ext.fastapi": {
+ "motif.agent.ext.integrations.fastapi": {
   "DEFAULT_STATUS_MAP": "dict",
   "install": [
    "api:positional_or_keyword",
@@ -687,7 +687,7 @@
    "status_map:keyword_only="
   ]
  },
- "motif.agent.ext.providers.openai": {
+ "motif.agent.ext.integrations.providers.openai": {
   "ModelRefused": "callable",
   "openai_client": [
    "base_url:keyword_only=",

@@ -12,7 +12,7 @@ from devtools_support import CHAT_APP, ModuleWriter, module_writer
 from motif.agent.devtools import AgentApp, build_manifest
 from motif.agent.devtools.manifest import agent_spec
 from motif.agent.sdk import NodeKind, Runtime
-from motif.agent.sdk.security import ReleaseBasis
+from motif.agent.sdk.security.config import ReleaseBasis
 
 MOMENT = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 
@@ -111,7 +111,9 @@ def test_the_manifest_describes_agents_nodes_slots_and_policy(chat: ModuleType) 
             "target": "model_call:chat-model.complete",
             "active": [
                 {
-                    "implementation": "motif.agent.sdk.adapters.json_adapter.<locals>.adapter",
+                    "implementation": (
+                        "motif.agent.sdk.execution.adapters.json_adapter.<locals>.adapter"
+                    ),
                     "version": None,
                 }
             ],

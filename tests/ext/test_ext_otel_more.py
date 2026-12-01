@@ -16,8 +16,8 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import NoOpTracerProvider, StatusCode
 
 from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.ext import otel
-from motif.agent.ext.otel import (
+from motif.agent.ext.integrations import otel
+from motif.agent.ext.integrations.otel import (
     CALL_FAILURE_ATTRIBUTE,
     INPUT_ATTRIBUTE,
     OUTPUT_ATTRIBUTE,
@@ -205,15 +205,16 @@ def test_link_returns_hex_ids_and_handles_noop_and_failures(
 
     broken = OtelBridge(h.provider)
     broken._tracer = Broken()  # type: ignore[assignment]
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.otel"):
+    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.integrations.otel"):
         assert broken.link("run", "op", None) is None
         broken.observe(event(T.RUN_STARTED))
     messages = [r.getMessage() for r in caplog.records]
     assert any(
-        m.startswith("ext/otel.py: link: OtelBridge: failed with RuntimeError") for m in messages
+        m.startswith("ext/integrations/otel.py: link: OtelBridge: failed with RuntimeError")
+        for m in messages
     )
     assert any(
-        m.startswith("ext/otel.py: observe.span: OtelBridge: failed with RuntimeError")
+        m.startswith("ext/integrations/otel.py: observe.span: OtelBridge: failed with RuntimeError")
         for m in messages
     )
     assert "tracer down" not in caplog.text
@@ -228,12 +229,13 @@ def test_a_failing_counter_does_not_stop_span_recording(caplog: pytest.LogCaptur
             raise RuntimeError("meter down")
 
     h.bridge._events = BrokenCounter()  # type: ignore[assignment]
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.otel"):
+    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.integrations.otel"):
         h.bridge.observe(event(T.RUN_STARTED))
         h.bridge.observe(event(T.RUN_COMPLETED))
     messages = [r.getMessage() for r in caplog.records]
     assert any(
-        m.startswith("ext/otel.py: observe.counter: OtelBridge: failed with") for m in messages
+        m.startswith("ext/integrations/otel.py: observe.counter: OtelBridge: failed with")
+        for m in messages
     )
     assert set(h.spans()) == {"agent.run"}
 
@@ -340,7 +342,7 @@ async def test_observe_decorator_async_errors_and_unrecordable_values(
     def loop(value: object) -> None:
         return None
 
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.otel"):
+    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.integrations.otel"):
         loop(circular)
     unhashable()
     spans = {s.name: s for s in exporter.get_finished_spans()}
@@ -350,7 +352,10 @@ async def test_observe_decorator_async_errors_and_unrecordable_values(
     assert spans["fail"].status.status_code is StatusCode.ERROR
     assert spans["fail"].status.description == "KeyError"
     assert INPUT_ATTRIBUTE not in (spans["loop"].attributes or {})
-    assert "ext/otel.py: observe: loop: input.value: failed with ValueError" in caplog.text
+    assert (
+        "ext/integrations/otel.py: observe: loop: input.value: failed with ValueError"
+        in caplog.text
+    )
     assert (spans["unhashable"].attributes or {})[OUTPUT_ATTRIBUTE] == '{"1": 2, "a": "{3}"}'
     with pytest.raises(ValueError, match="max_chars: must be at least 1"):
         otel.observe(max_chars=0)
@@ -398,7 +403,7 @@ def test_span_file_exporter_refuses_exposed_or_missing_files(
     path.chmod(0o644)
     exporter = SpanFileExporter(path)
     assert exporter.path == path
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.otel"):
+    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.integrations.otel"):
         assert exporter.export(finished) is SpanExportResult.FAILURE
         missing = SpanFileExporter(tmp_path / "no" / "spans.jsonl")
         assert missing.export(finished) is SpanExportResult.FAILURE

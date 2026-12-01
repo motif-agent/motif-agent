@@ -7,7 +7,7 @@ import pytest
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
 from motif.agent.devtools.cli import main
 from motif.agent.sdk import Runtime
-from motif.agent.sdk.security import (
+from motif.agent.sdk.security.config import (
     Protection,
     ProtectionState,
     ProtectionStatus,

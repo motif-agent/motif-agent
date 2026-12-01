@@ -4,19 +4,19 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.authorization import (
+from motif.agent.core.assurance.receipt import Diagnostic, Verdict, VerificationMethod
+from motif.agent.core.digest import Snapshot, digest_of_bytes, snapshot_of
+from motif.agent.core.mediation.authorization import (
     ApprovalLedger,
     ApprovalRequirement,
     ApprovalRequirements,
     Decision,
     grant_payload,
 )
-from motif.agent.core.digest import Snapshot, digest_of_bytes, snapshot_of
-from motif.agent.core.kernel import OperationKind
-from motif.agent.core.principal import PrincipalContext, PrincipalRef
-from motif.agent.core.receipt import Diagnostic, Verdict, VerificationMethod
-from motif.agent.ext.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
-from motif.agent.ext.human_review import (
+from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
+from motif.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
+from motif.agent.ext.trust.human_review import (
     EVIDENCE_KEY,
     REVIEW_ACTION,
     HumanReviewVerifier,

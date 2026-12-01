@@ -51,7 +51,7 @@ from motif.agent.blocks.structured_output import SchemaVerifier, structured_outp
 from motif.agent.blocks.structured_output.typed import schema_of
 from motif.agent.blocks.text_to_sql import SqlPolicy, text_to_sql
 from motif.agent.blocks.track_state import DialogueState, track_state
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Verdict, block
 
 type Chat = Callable[[str], Awaitable[str]]

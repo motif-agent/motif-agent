@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.kernel import Route
+from motif.agent.core.mediation.kernel import Route
 from motif.agent.devtools import CandidateReport, Slot, check_candidate
 from motif.agent.devtools.slots import (
     SEMANTIC_EQUIVALENCE_NOTE,
@@ -23,7 +23,7 @@ from motif.agent.sdk import (
     register,
     verifier,
 )
-from motif.agent.sdk.nodes import NODE_SPEC_ATTRIBUTE, NodeKind, NodeSpec
+from motif.agent.sdk.agents.nodes import NODE_SPEC_ATTRIBUTE, NodeKind, NodeSpec
 
 TONE = "demo.tone"
 MODEL_ROUTE: Route = (OperationKind.MODEL_CALL, "chat-model", MODEL_ACTION)

@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from motif.agent.core.effects import InMemoryJournal
-from motif.agent.sdk.nodes import node_spec_of, route_text
-from motif.agent.sdk.security import (
+from motif.agent.sdk.agents.nodes import node_spec_of, route_text
+from motif.agent.sdk.security.config import (
     ProtectionState,
     ProtectionStatus,
     SecurityPosture,
@@ -12,7 +12,7 @@ from motif.agent.sdk.security import (
 )
 
 if TYPE_CHECKING:
-    from motif.agent.sdk.runtime import Runtime
+    from motif.agent.sdk.execution.runtime import Runtime
 
 CHECK_FAILED = 4
 GLOBAL_KEY_SCOPE = "global"

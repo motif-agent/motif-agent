@@ -5,12 +5,12 @@ from typing import Any, cast, overload
 
 from motif.agent.app.checks import CheckFunction, adapt_check
 from motif.agent.core.effects import RecoveryMode
-from motif.agent.core.kernel import Route
-from motif.agent.sdk.agent_calls import AgentRef
-from motif.agent.sdk.decorators import FunctionVerifier, Registered, agent, block, register
+from motif.agent.core.mediation.kernel import Route
+from motif.agent.sdk.agents.agent_calls import AgentRef
+from motif.agent.sdk.agents.decorators import FunctionVerifier, Registered, agent, block, register
+from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of, route_text
+from motif.agent.sdk.agents.tool_keys import KeyScope, KeySource
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.nodes import NodeKind, node_spec_of, route_text
-from motif.agent.sdk.tool_keys import KeyScope, KeySource
 
 MODULE = "app/registry.py"
 DEFAULT_ACTION = "call"

@@ -7,7 +7,7 @@ from typing import Any, cast
 import pytest
 
 from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.sdk.audit import (
+from motif.agent.sdk.audit.emitter import (
     AuditEmitter,
     FailureTally,
     OperationAudit,
@@ -15,7 +15,7 @@ from motif.agent.sdk.audit import (
 from motif.agent.sdk.testing import RecordedEvents
 
 T = AuditEventType
-AUDIT_LOGGER = "motif.agent.sdk.audit"
+AUDIT_LOGGER = "motif.agent.sdk.audit.emitter"
 SECRET = "user-secret-4242"
 
 
@@ -68,7 +68,9 @@ def test_a_failing_observer_is_counted_and_warned_at_powers_of_two(
     assert emitter.observer_failures == {"BrokenObserver": 9}
     messages = warnings_of(caplog)
     assert [m.split("(failure ")[1].split(";")[0] for m in messages] == ["1", "2", "4", "8"]
-    assert messages[0].startswith("sdk/audit.py: observe: BrokenObserver: failed with RuntimeError")
+    assert messages[0].startswith(
+        "sdk/audit/emitter.py: observe: BrokenObserver: failed with RuntimeError"
+    )
     assert SECRET not in caplog.text
     assert all(record.exc_info is None for record in caplog.records)
 
@@ -164,7 +166,7 @@ async def test_a_trace_scope_that_fails_on_exit_keeps_the_result_and_the_origina
 
 
 def test_the_tally_merges_sites_and_is_safe_to_read_while_counting() -> None:
-    tally = FailureTally("sdk/audit.py", AUDIT_LOGGER)
+    tally = FailureTally("sdk/audit/emitter.py", AUDIT_LOGGER)
     tally.record("observe", "A", ValueError())
     tally.record("link", "A", KeyError())
     assert tally.counts() == {"observe: A": 1, "link: A": 1}
@@ -186,7 +188,7 @@ class Forwarding:
 def test_a_synchronous_append_that_returns_an_awaitable_is_not_counted_as_written(
     fail_closed: bool,
 ) -> None:
-    from motif.agent.sdk.audit import AuditWriteFailed
+    from motif.agent.sdk.audit.emitter import AuditWriteFailed
 
     inner = AsyncKept()
     emitter = AuditEmitter(
@@ -213,8 +215,8 @@ class RefusesPolicyChanges(Kept):
 async def test_an_unrecorded_policy_change_stops_the_next_fail_closed_event(
     threaded: bool,
 ) -> None:
-    from motif.agent.ext.audit_async import ThreadedAuditSink
-    from motif.agent.sdk.audit import AuditWriteFailed
+    from motif.agent.ext.audit.asynchronous import ThreadedAuditSink
+    from motif.agent.sdk.audit.emitter import AuditWriteFailed
 
     inner = RefusesPolicyChanges()
     sink: Any = ThreadedAuditSink(inner) if threaded else inner
@@ -233,9 +235,9 @@ def test_policy_changes_are_recorded_from_one_event_loop_after_another() -> None
     import asyncio
     import time
 
-    from motif.agent.core.kernel import Operation, OperationKind
-    from motif.agent.ext.audit_async import ThreadedAuditSink
-    from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL
+    from motif.agent.core.mediation.kernel import Operation, OperationKind
+    from motif.agent.ext.audit.asynchronous import ThreadedAuditSink
+    from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
 
     class Slow(Kept):
         def append(self, event: AuditEvent) -> None:
@@ -267,7 +269,7 @@ class RefusesEverything(Kept):
 
 
 def test_a_run_end_that_was_not_recorded_still_reaches_observers_marked_as_such() -> None:
-    from motif.agent.sdk.audit import UNRECORDED_ATTRIBUTE, AuditWriteFailed
+    from motif.agent.sdk.audit.emitter import UNRECORDED_ATTRIBUTE, AuditWriteFailed
 
     seen = RecordedEvents()
     emitter = AuditEmitter(

@@ -14,15 +14,15 @@ import pytest
 from audit_batch_support import numbered, write_from_a_process
 from forking_support import in_forked_child
 from motif.agent.core.audit import AuditEvent, AuditUnavailable
-from motif.agent.ext.audit_async import (
+from motif.agent.ext.audit.asynchronous import (
     AsyncJsonlAuditSink,
     AsyncOutboxAuditSink,
     AsyncSqliteAuditSink,
     ThreadedAuditSink,
 )
-from motif.agent.ext.audit_jsonl import JsonlAuditSink, read_audit_log
-from motif.agent.ext.audit_outbox import OutboxAuditSink
-from motif.agent.ext.audit_sqlite import SqliteAuditSink
+from motif.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
+from motif.agent.ext.audit.outbox import OutboxAuditSink
+from motif.agent.ext.audit.sqlite import SqliteAuditSink
 
 FORKING = pytest.mark.filterwarnings("ignore::DeprecationWarning")
 
@@ -178,7 +178,9 @@ async def test_a_writer_that_dies_in_a_batch_fails_every_pending_caller() -> Non
 
 
 def test_batch_options_are_validated() -> None:
-    with pytest.raises(ValueError, match="ext/audit_async.py: max_batch: must be at least 1"):
+    with pytest.raises(
+        ValueError, match="ext/audit/asynchronous.py: max_batch: must be at least 1"
+    ):
         ThreadedAuditSink(Batching(), max_batch=0)
 
 
@@ -268,7 +270,7 @@ def test_jsonl_append_many_reports_a_failed_write(
         raise OSError(28, "No space left on device")
 
     monkeypatch.setattr(os, "fsync", failing)
-    with pytest.raises(AuditUnavailable, match="ext/audit_jsonl.py: append_many: .*No space"):
+    with pytest.raises(AuditUnavailable, match="ext/audit/jsonl.py: append_many: .*No space"):
         sink.append_many([numbered(1), numbered(2)])
 
 

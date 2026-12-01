@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.ext.audit_jsonl import read_audit_log
+from motif.agent.ext.audit.jsonl import read_audit_log
 
 RUN_LEVEL_EVENTS = frozenset(
     {

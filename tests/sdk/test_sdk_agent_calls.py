@@ -3,8 +3,8 @@ from typing import Any, cast
 import pytest
 
 from motif.agent.core.audit import AuditEventType
-from motif.agent.core.kernel import MediationDenied
-from motif.agent.core.policy import PolicyLayer
+from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.sdk import (
     AssuranceRegistry,
     Context,
@@ -13,7 +13,7 @@ from motif.agent.sdk import (
     SecurityConfig,
     agent,
 )
-from motif.agent.sdk.limits import RuntimeLimits
+from motif.agent.sdk.execution.limits import RuntimeLimits
 from multi_agent_support import Recorded, node_id
 
 

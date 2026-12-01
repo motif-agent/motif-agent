@@ -6,7 +6,7 @@ import pytest
 from block_fakes import codes, plain, running, scripted, verified
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
 from motif.agent.blocks.resolve_date import DateInvalid, DateVerifier, ResolvedDate, resolve_date
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Verdict
 
 TODAY = date(2026, 11, 29)

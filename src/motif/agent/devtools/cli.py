@@ -25,7 +25,7 @@ from motif.viewer.server import (
     viewer_url,
 )
 
-from motif.agent.core.release import ReleaseDecision, ReleaseResult
+from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.devtools.app import AgentApp, load_app
 from motif.agent.devtools.audit_spans import trace_audit_as_spans
 from motif.agent.devtools.checks import evaluate, render_record, render_text, runtime_warnings
@@ -46,10 +46,10 @@ from motif.agent.devtools.trace import (
     trace_record,
     trace_run,
 )
-from motif.agent.ext.audit_jsonl import events_for_run
-from motif.agent.ext.replay import FileRecordVault, Replayer
-from motif.agent.sdk.runtime import Runtime, wall_clock
-from motif.agent.sdk.security import Protection, SecurityPosture
+from motif.agent.ext.audit.jsonl import events_for_run
+from motif.agent.ext.replay.recording import FileRecordVault, Replayer
+from motif.agent.sdk.execution.runtime import Runtime, wall_clock
+from motif.agent.sdk.security.config import Protection, SecurityPosture
 
 USAGE_ERROR = 2
 FAILURE = 1

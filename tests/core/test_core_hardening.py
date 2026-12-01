@@ -6,7 +6,26 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.bundle import (
+from motif.agent.core.assurance.evidence import EvidenceStatus
+from motif.agent.core.assurance.receipt import (
+    Receipt,
+    ReceiptAuthority,
+    ReceiptState,
+    Verdict,
+    signed_receipt_bytes,
+)
+from motif.agent.core.assurance.registry import AssuranceRegistry, RegistryError
+from motif.agent.core.assurance.release import Requirement
+from motif.agent.core.digest import snapshot_of
+from motif.agent.core.effects import EffectState, InMemoryJournal, ManagedEffect
+from motif.agent.core.mediation.kernel import (
+    DeniedBeforeDispatch,
+    Kernel,
+    MediationDenied,
+    Operation,
+    OperationKind,
+)
+from motif.agent.core.policy.bundle import (
     BundleRejected,
     BundleRejection,
     PolicyBundle,
@@ -15,27 +34,8 @@ from motif.agent.core.bundle import (
     decode_bundle,
     encode_bundle,
 )
-from motif.agent.core.digest import snapshot_of
-from motif.agent.core.effects import EffectState, InMemoryJournal, ManagedEffect
-from motif.agent.core.evidence import EvidenceStatus
-from motif.agent.core.kernel import (
-    DeniedBeforeDispatch,
-    Kernel,
-    MediationDenied,
-    Operation,
-    OperationKind,
-)
-from motif.agent.core.policy import EffectivePolicy, PolicyLayer
-from motif.agent.core.receipt import (
-    Receipt,
-    ReceiptAuthority,
-    ReceiptState,
-    Verdict,
-    signed_receipt_bytes,
-)
-from motif.agent.core.registry import AssuranceRegistry, RegistryError
-from motif.agent.core.release import Requirement
-from motif.agent.core.run_identity import (
+from motif.agent.core.policy.layers import EffectivePolicy, PolicyLayer
+from motif.agent.core.runs.run_identity import (
     ExternalRunId,
     OpenRuns,
     RunAdmissionRefused,
@@ -43,10 +43,10 @@ from motif.agent.core.run_identity import (
     RunSequence,
 )
 from motif.agent.core.signing import HmacVerifier
-from motif.agent.ext.authoring import seal
-from motif.agent.sdk.authoring import HmacSigner
-from motif.agent.sdk.development import VirtualClock
-from motif.agent.sdk.runtime import DEFAULT_PRINCIPAL
+from motif.agent.ext.trust.authoring import seal
+from motif.agent.sdk.execution.development import VirtualClock
+from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
+from motif.agent.sdk.security.signing import HmacSigner
 
 KEY = b"k" * 32
 ROUTE = (OperationKind.TOOL_CALL, "mail", "send")
@@ -282,7 +282,7 @@ def test_an_unserialisable_receipt_is_forged_rather_than_a_crash() -> None:
 def test_delegation_issuers_cannot_contain_the_replay_key_separator() -> None:
     from datetime import UTC, datetime
 
-    from motif.agent.core.principal import DelegationProofVerifier
+    from motif.agent.core.mediation.principal import DelegationProofVerifier
     from motif.agent.core.signing import HmacVerifier
 
     def clock() -> datetime:

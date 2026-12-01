@@ -12,8 +12,8 @@ from cryptography.hazmat.primitives.serialization import (
     PublicFormat,
 )
 
-from motif.agent.ext import asymmetric
-from motif.agent.ext.asymmetric import (
+from motif.agent.ext.trust import asymmetric
+from motif.agent.ext.trust.asymmetric import (
     DOMAIN_PREFIX,
     ED25519_V1,
     AsymmetricUnavailable,

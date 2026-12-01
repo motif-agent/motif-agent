@@ -46,7 +46,7 @@ import os
 from typing import Any
 
 from motif.agent.devtools import AgentApp
-from motif.agent.ext.audit_jsonl import JsonlAuditSink
+from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.sdk import (
     MODEL_ACTION,
     AssuranceRegistry,

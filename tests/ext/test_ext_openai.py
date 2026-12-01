@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.ext.providers.openai import ModelRefused, openai_completion
+from motif.agent.ext.integrations.providers.openai import ModelRefused, openai_completion
 
 
 class Request:

@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     import httpx2
 
     from motif.agent.bridge.transport import MediatedHttp
-    from motif.agent.sdk.runtime import Runtime
+    from motif.agent.sdk.execution.runtime import Runtime
 
 MODULE = "app/http.py"
 ANTHROPIC_PROVIDER = "anthropic"

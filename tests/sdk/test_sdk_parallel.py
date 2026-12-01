@@ -40,7 +40,7 @@ async def test_parallel_rejects_arguments_that_are_not_awaitable_or_callable() -
             return 1
 
         coroutine = fine()
-        with pytest.raises(SdkError, match=r"sdk/parallel.py: parallel: argument 1"):
+        with pytest.raises(SdkError, match=r"sdk/execution/parallel.py: parallel: argument 1"):
             await ctx.parallel(coroutine, 42)
         assert inspect.getcoroutinestate(coroutine) == inspect.CORO_CLOSED
 
@@ -48,7 +48,7 @@ async def test_parallel_rejects_arguments_that_are_not_awaitable_or_callable() -
 async def test_parallel_rejects_a_callable_that_does_not_return_an_awaitable() -> None:
     runtime = Runtime.development()
     async with runtime.run("run-1") as ctx:
-        with pytest.raises(SdkError, match=r"sdk/parallel.py: parallel: .* returned int"):
+        with pytest.raises(SdkError, match=r"sdk/execution/parallel.py: parallel: .* returned int"):
             await ctx.parallel(lambda: 1)
 
 

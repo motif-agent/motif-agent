@@ -16,9 +16,9 @@ from motif.agent.core.effects import (
     InMemoryJournal,
     RecoveryMode,
 )
-from motif.agent.core.kernel import OperationKind
-from motif.agent.core.policy import PolicyLayer
-from motif.agent.ext.persistence import FileEffectJournal
+from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.core.policy.layers import PolicyLayer
+from motif.agent.ext.storage.persistence import FileEffectJournal
 from motif.agent.sdk import (
     Context,
     EffectIdConflict,
@@ -32,8 +32,8 @@ from motif.agent.sdk import (
     agent,
     register,
 )
-from motif.agent.sdk.agent_calls import UnreleasedReturn
-from motif.agent.sdk.development import DEVELOPMENT_LAYER, declared_registry
+from motif.agent.sdk.agents.agent_calls import UnreleasedReturn
+from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 from multi_agent_support import Recorded, counting, node_id
 
 Pair = namedtuple("Pair", ["first", "second"])
@@ -166,7 +166,7 @@ async def test_strict_returns_refuse_what_did_not_pass_release(entry: Any, scope
             await entry(ctx)
     assert isinstance(e.value, SdkError)
     assert f"agent '{node_id(entry)}'" in str(e.value)
-    assert str(e.value).startswith("sdk/agent_calls.py: agent ")
+    assert str(e.value).startswith("sdk/agents/agent_calls.py: agent ")
     failed = [
         event for event in audit.of(AuditEventType.BLOCK_FAILED) if event.node_id == node_id(entry)
     ]

@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -6,7 +7,9 @@ from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from motif.agent.ext.otel import OtelBridge, span_file_provider
+from motif.agent.core.audit import AuditEvent
+from motif.agent.ext.audit.jsonl import JsonlAuditSink
+from motif.agent.ext.integrations.otel import OtelBridge, span_file_provider
 from motif.agent.sdk import (
     Context,
     Diagnostic,
@@ -134,3 +137,15 @@ def file_runtime(path: Path, *, failing_check: bool = False) -> tuple[Runtime, R
         policy_scope="agent",
     )
     return runtime, audit
+
+
+def record_both(spans: Path, audit: Path, run_id: str, *, failing_check: bool = False) -> None:
+    async def go() -> list[AuditEvent]:
+        runtime, recorded = file_runtime(spans, failing_check=failing_check)
+        async with runtime.run(run_id) as ctx:
+            await top(ctx)
+        return recorded.events
+
+    sink = JsonlAuditSink(audit)
+    for event in asyncio.run(go()):
+        sink.append(event)

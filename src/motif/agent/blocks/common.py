@@ -34,6 +34,15 @@ def float_of(value: object) -> float | None:
         return None
 
 
+def is_count(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def require_at_least(value: object, smallest: int, module: str, target: str) -> None:
+    if not is_count(value) or value < smallest:  # type: ignore[operator]
+        raise ValueError(f"{module}: {target}: must be at least {smallest}")
+
+
 def is_empty(value: object) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 

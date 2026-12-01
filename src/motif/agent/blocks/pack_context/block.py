@@ -1,12 +1,9 @@
 from collections.abc import Sequence
 
+from motif.agent.blocks.common import is_count
 from motif.agent.blocks.pack_context.service import Measure, Packed, packed
 from motif.agent.blocks.repository.search import Document
 from motif.agent.sdk import Context, block
-
-
-def is_count(value: object) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def require_consistent_arguments(

@@ -1,6 +1,4 @@
-.PHONY: lint typecheck test coverage quality build dist-check release-check integration
-
-EXAMPLES_DIR ?= ../examples
+.PHONY: lint typecheck test coverage quality build dist-check release-check
 
 lint:
 	uv run ruff check src tests scripts
@@ -25,6 +23,3 @@ dist-check: build
 	uv run python scripts/check_dist.py --extras
 
 release-check: quality dist-check
-
-integration:
-	scripts/run_examples.sh "$(EXAMPLES_DIR)"

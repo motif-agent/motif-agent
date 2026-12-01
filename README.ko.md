@@ -111,7 +111,7 @@ motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 <tr>
 <td valign="top">
 
-**표준 블록 25종**<br>
+**표준 블록 26종**<br>
 <sub>`classify`, `extract`, `retrieve`, `rerank`, `chunk`, `pack_context`, `answer`, `text_to_sql`, `query_sql`, `guardrail`, `mask_pii`, `structured_output` 등과 짝 검증기, 프로바이더가 `probe`로 미리 점검할 수 있는 모델·검색·마스터·SQL 규약, 블록 결과를 `ctx.verify`와 `ctx.release`에 넘기는 `json_value`를 제공합니다. 문자열을 받아 문자열을 돌려주는 LLM 함수를 `chat_model`로 감싸면 모델 블록이 지시문과 응답 JSON Schema를 스스로 보냅니다.</sub>
 
 </td>
@@ -132,7 +132,7 @@ motif agent는 에이전트와 바깥 세계 사이에 계약을 둡니다.
 <td valign="top">
 
 **실행 전 정적 검사**<br>
-<sub>`motif.agent.ext.analyzer`는 에이전트의 호출을 읽어 등록되지 않은 경로, 빠진 송출, `await`하지 않은 호출을 보고하고, 어떤 가정을 했는지 함께 밝힙니다.</sub>
+<sub>`motif.agent.ext.analysis.analyzer`는 에이전트의 호출을 읽어 등록되지 않은 경로, 빠진 송출, `await`하지 않은 호출을 보고하고, 어떤 가정을 했는지 함께 밝힙니다.</sub>
 
 </td>
 </tr>
@@ -239,8 +239,8 @@ import json
 from collections.abc import Sequence
 
 from motif.agent.devtools import AgentApp
-from motif.agent.ext.audit_jsonl import JsonlAuditSink
-from motif.agent.ext.otel import OtelBridge, span_file_provider
+from motif.agent.ext.audit.jsonl import JsonlAuditSink
+from motif.agent.ext.integrations.otel import OtelBridge, span_file_provider
 from motif.agent.sdk import (
     Context,
     Diagnostic,
@@ -417,7 +417,7 @@ motif-viewer page -o viewer --manifest manifest.json
 ```python
 import asyncio
 
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import MODEL_ACTION, OperationKind, Runtime
 
 
@@ -526,15 +526,15 @@ SECURE 런타임은 다음이 없으면 시작을 거부합니다.
 - Receipt를 쓰면 비대칭 `receipt_signer`와 `receipt_verifier`(Ed25519는 `motif-agent[asymmetric]` 설치). 대칭 키는 `allow_symmetric_receipts=True`가 필요합니다.
 - 도구 경로가 등록되면 내구성 있는 효과 저널
 - 영속 상태를 쓰면 `state_mode` bootstrap 또는 restore
-- 호출자의 principal. SECURE run은 기본 principal을 거부하므로 `app.arun`, `runtime.run`, `ExecutionRequest`, `OutputGate.check`에 `principal=PrincipalContext(...)`를 넘깁니다. `motif.agent.ext.fastapi.install`은 요청마다 principal을 만드는 함수(`principal=`) 없이 SECURE 런타임을 받으면 거부합니다. 개발 posture는 기본 principal을 그대로 씁니다.
+- 호출자의 principal. SECURE run은 기본 principal을 거부하므로 `app.arun`, `runtime.run`, `ExecutionRequest`, `OutputGate.check`에 `principal=PrincipalContext(...)`를 넘깁니다. `motif.agent.ext.integrations.fastapi.install`은 요청마다 principal을 만드는 함수(`principal=`) 없이 SECURE 런타임을 받으면 거부합니다. 개발 posture는 기본 principal을 그대로 씁니다.
 
 기능별로 무엇을 공급해야 하는지는 [개발자 문서](https://motif-agent.github.io/motif-doc)에 있습니다.
 
 ### 실행 전에 에이전트 검사하기
 
 ```python
-from motif.agent.ext.analyzer import check
-from motif.agent.ext.analyzer_facts import facts_of
+from motif.agent.ext.analysis.analyzer import check
+from motif.agent.ext.analysis.facts import facts_of
 
 from support_app import app, support_agent
 
@@ -591,7 +591,7 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 - `calls_agents`가 없으면 어떤 에이전트든 부를 수 있습니다. 있으면 목록에 없는 에이전트 호출은 `agent_not_declared`로 거부됩니다. 순환과 깊이 제한은 어느 쪽이든 검사합니다.
 - `ctx.delegate`는 대상이 `delegates_to`에 없으면 `delegation_not_declared`로 거부됩니다. 위임은 같은 principal로 자식 run을 엽니다. 자식 run id는 `<부모>~<이름>.<N>`이고, 부모는 이를 `agent.delegate` 단위(감사 로그의 `unit=delegate`)로 기록하며, 자식의 `run.started`에는 `parent_run`이 실립니다. 직접 넘기는 run id에는 `~`를 쓸 수 없습니다.
 - 위임된 에이전트는 직접 호출한 에이전트처럼 그 위 에이전트와 블록의 `calls` 범위 안에서만 호출합니다. 자식은 부모 run의 정보 흐름 라벨을 이어받아 시작하고, 자식이 읽은 라벨은 돌아올 때 부모 라벨에 더해집니다. 그래서 위임을 거쳐 데이터를 목적지로 보낼 수 없습니다.
-- 에이전트 안에서 `app.arun(...)`이나 `app.run(...)`을 부르지 마십시오. 그렇게 시작한 run은 부모와 연결되지 않고, 기본 principal로 돌며, 순환·깊이·`calls_agents` 검사를 건너뛰므로 `SdkError`로 거부됩니다: `app.py: arun: run '<id>' is already in progress in this flow ...; call the agent directly with ctx, or use ctx.delegate`. `runtime.run(...)`으로 연 run 안에서도 같습니다(예: `motif_context`를 쓰는 FastAPI 요청). run 밖에서 `asyncio.gather(app.arun(a), app.arun(b))`처럼 서로 다른 task로 도는 독립 run은 허용됩니다.
+- 에이전트 안에서 `app.arun(...)`이나 `app.run(...)`을 부르지 마십시오. 그렇게 시작한 run은 부모와 연결되지 않고, 기본 principal로 돌며, 순환·깊이·`calls_agents` 검사를 건너뛰므로 `SdkError`로 거부됩니다: `app/application.py: arun: run '<id>' is already in progress in this flow ...; call the agent directly with ctx, or use ctx.delegate`. `runtime.run(...)`으로 연 run 안에서도 같습니다(예: `motif_context`를 쓰는 FastAPI 요청). run 밖에서 `asyncio.gather(app.arun(a), app.arun(b))`처럼 서로 다른 task로 도는 독립 run은 허용됩니다.
 - run은 자신이 연 provider HTTP 클라이언트(`app.http(name).client(ctx)`)를 끝날 때 닫습니다. `app.arun`, `runtime.run`, `motif_context` 중 무엇으로 시작했든, 실패했든 아니든 같습니다.
 
 ### effect id와 도구 key
@@ -665,11 +665,12 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 
 | 패키지 | 책임 |
 |---|---|
-| `motif.agent.core` | 중재 커널과 Permit, 정책 레이어와 번들, 권한과 위임, 승인 장부, Receipt 검증과 송출 게이트, 효과 저널 계약, 정보 라벨. |
-| `motif.agent.sdk` | 공개 API: `Runtime`, `Context`, `OutputGate`, `SecurityConfig`와 `SecurityReport`, `agent`·`block`·`register`·`verifier` 데코레이터, 감사 계약, 백엔드, `VerifiedStream`. |
-| `motif.agent.blocks` | 표준 블록 25종. 블록마다 폴더 하나이고, 짝 검증기, `repository`의 프로바이더 규약, `answer`와 `CitationVerifier`가 함께 쓰는 인용 규칙, `json_value`를 둡니다. |
+| `motif.agent.core` | `mediation/`: 중재 커널과 Permit, 권한, 주체와 위임, 승인 장부, 환경, 정보 라벨. `assurance/`: Receipt, 송출 게이트, 보증 등록부. `policy/`: 정책 레이어, 서명된 번들과 그 상태 로그. `runs/`: 실행 식별과 생명주기, fork·offload 지원. 최상위: 감사 이벤트, 값 다이제스트, 효과 저널 계약, 서명. |
+| `motif.agent.sdk` | `motif.agent.sdk`에서 가져오는 공개 API: `Runtime`, `Context`, `OutputGate`, `SecurityConfig`와 `SecurityReport`, `agent`·`block`·`register`·`verifier` 데코레이터, 감사 계약, 백엔드, `VerifiedStream`. 내부: `execution/`(런타임, 컨텍스트, 백엔드), `agents/`(데코레이터, 노드, 위임, 도구 키), `release/`(검증, 게이트, 스트리밍), `security/`, `audit/`. |
+| `motif.agent.blocks` | 표준 블록 26종. 블록마다 폴더 하나이고, 짝 검증기, `repository`의 프로바이더 규약, `answer`와 `CitationVerifier`가 함께 쓰는 인용 규칙, `json_value`를 둡니다. |
+| `motif.agent.recipes` | 블록과 `ctx`만으로 만든 표준 레시피: grounded RAG, 하이브리드 검색, 문서 추출과 비교, 요약, 슬롯 채우기, 안전한 text-to-SQL, 통제된 도구 실행, 반복 수정. [레시피 안내](https://github.com/motif-agent/motif-agent/blob/main/docs/recipes.ko.md)를 보세요. |
 | `motif.agent.bridge` | 공급자 SDK와 외부 프로세스를 커널 뒤에 두는 이음새: HTTP 전송, 모델 프록시, Claude Agent SDK 도구, 요청 규칙 집합. |
-| `motif.agent.ext` | 확장: Ed25519 서명, 영속 로그와 저널, JSONL·SQLite·outbox 감사 저장소, Postgres 효과 저널, MCP, LangChain, OpenTelemetry, 사람 검증, 기록·재생, 정적 분석기, OpenAI 호환 공급자. |
+| `motif.agent.ext` | 확장: `audit/`(JSONL·SQLite·outbox·비동기 감사 저장소), `storage/`(파일·Postgres 효과 저널, 체인·상태 로그), `replay/`(기록·재생, 재생 방지), `analysis/`(정적 분석기), `integrations/`(FastAPI, LangChain, MCP, OpenTelemetry, OpenAI 호환 공급자), `trust/`(Ed25519 서명, 승인·위임 발급, 사람 검증). |
 | `motif.agent.devtools` | `AgentApp`, 매니페스트 생성, 슬롯 호환성 진단, span 트리 `trace` 읽기, `motif-agent` CLI. 실행 통제에는 관여하지 않습니다. |
 | `motif.viewer` | motif-agent가 의존하는 별도 패키지([motif-viewer](https://github.com/motif-agent/motif-viewer)): 매니페스트 스키마, 호출 분석, 뷰어 페이지. 의존 방향은 `motif.agent`에서 `motif.viewer` 한쪽뿐입니다. |
 
@@ -701,7 +702,7 @@ motif agent 열은 `ctx`나 `motif.agent.bridge`를 거친 호출에 해당하�
 - [x] 기존 코드의 출력을 검사하는 `OutputGate`와 개발용 posture의 기록 전용 송출
 - [x] 도구 호출의 효과 저널(메모리, 파일, Postgres)
 - [x] JSONL·SQLite·outbox 감사 저장소와 OpenTelemetry 연결
-- [x] 짝 검증기를 갖춘 표준 블록 25종
+- [x] 짝 검증기를 갖춘 표준 블록 26종
 - [x] 공급자 SDK, LangChain(LangGraph 그래프 안에서도 사용), MCP 연결
 - [x] `motif-agent manifest`·`trace`·`run`·`dev`와 정적 분석기
 - [x] Python 3.12·3.13·3.14 CI와 태그로 실행되는 배포 워크플로
@@ -743,10 +744,10 @@ make quality
 
 다음 프로젝트 규칙을 지켜 주세요.
 
-- **필수 의존성 하나.** `[project] dependencies`는 `motif-viewer`뿐이며 `tests/test_packaging.py`가 고정합니다. 나머지는 모두 extra입니다.
+- **필수 의존성 하나.** `[project] dependencies`는 `motif-viewer`뿐이며 `tests/project/test_packaging.py`가 고정합니다. 나머지는 모두 extra입니다.
 - **한 방향 의존.** `motif.agent`는 `motif.viewer`를 가져올 수 있지만 반대는 안 됩니다.
 - **공용 네임스페이스.** `motif`는 PEP 420 네임스페이스 패키지이므로 `src/motif/__init__.py`가 없습니다.
-- **퀵스타트는 하나.** `tests/test_quick_start.py`가 `README.md`와 `README.ko.md`의 퀵스타트를 실행해 `release`를 확인하고, 두 코드가 같은지 검사합니다.
+- **퀵스타트는 하나.** `tests/project/test_quick_start.py`가 `README.md`와 `README.ko.md`의 퀵스타트를 실행해 `release`를 확인하고, 두 코드가 같은지 검사합니다.
 - **오류 메시지**는 `<모듈 경로>: <대상>: <사유>` 형식이며 경로는 `motif/agent` 아래 상대 경로입니다(예: `devtools/cli.py: run: ...`).
 
 변경 종류별 시작 위치와 표준 블록 추가 방법은 개발자 문서의 "저장소에서 개발하기"에 있습니다.
@@ -778,14 +779,14 @@ make quality
 
 | extra | 설치되는 패키지 | 쓰는 곳 |
 |---|---|---|
-| `asymmetric` | `cryptography` | Ed25519 비대칭 서명 `motif.agent.ext.asymmetric` |
-| `otel` | `opentelemetry-api` | OpenTelemetry 연결 `motif.agent.ext.otel` |
+| `asymmetric` | `cryptography` | Ed25519 비대칭 서명 `motif.agent.ext.trust.asymmetric` |
+| `otel` | `opentelemetry-api` | OpenTelemetry 연결 `motif.agent.ext.integrations.otel` |
 | `otel-file` | `opentelemetry-api`, `opentelemetry-sdk` | span 파일 저장 `span_file_provider`, `App.development()`의 기본 `spans.jsonl`, `motif-agent trace --spans` 입력 |
-| `postgres` | `psycopg[binary]` | 공유 효과 저널 `motif.agent.ext.effects_postgres` |
-| `mcp` | `mcp`, `jsonschema` | 외부 MCP 서버 도구 `motif.agent.ext.mcp` |
-| `langchain` | `langchain-core` | LangChain 확장 `motif.agent.ext.langchain` |
-| `sql` | `sqlglot`(`>=30,<31`) | SQL 블록 `text_to_sql`, `query_sql` |
-| `openai` | `openai`, `httpx2` | OpenAI 호환 공급자 `motif.agent.ext.providers.openai` |
+| `postgres` | `psycopg[binary]` | 공유 효과 저널 `motif.agent.ext.storage.postgres` |
+| `mcp` | `mcp`, `jsonschema` | 외부 MCP 서버 도구 `motif.agent.ext.integrations.mcp` |
+| `langchain` | `langchain-core` | LangChain 확장 `motif.agent.ext.integrations.langchain` |
+| `sql` | `sqlglot`(`>=30,<31`) | SQL 블록 `text_to_sql`, `query_sql`, `safe_sql` 레시피 |
+| `openai` | `openai`, `httpx2` | OpenAI 호환 공급자 `motif.agent.ext.integrations.providers.openai` |
 | `openai-agents` | `openai-agents`, `httpx2` | HTTP 이음새 뒤의 OpenAI Agents SDK `motif.agent.bridge.transport_httpx` |
 | `claude-agent-sdk` | `claude-agent-sdk`, `httpx2` | Claude Agent SDK 도구와 모델 프록시 `motif.agent.bridge.claude_agent`, `motif.agent.bridge.proxy` |
 | `anthropic`, `gemini`, `mistral` | 각 공급자 SDK, `httpx2` | HTTP 이음새 뒤의 공급자 SDK `motif.agent.bridge.transport_httpx` |
@@ -848,8 +849,8 @@ motif-agent check --app module:function [--posture secure|development] [--forbid
 <br>
 
 - `tests/`는 SDK·core 강화 시험, 표준 블록, bridge, 확장, devtools, 패키지 구성, README 퀵스타트를 다룹니다.
-- `.github/workflows/ci.yml`은 모든 풀 리퀘스트와 `main` 푸시에서 Python 3.12, 3.13, 3.14로 `uv sync --frozen` 뒤 `make quality`와 `make dist-check`를 실행합니다. 세 번째 작업은 `EXAMPLES_READ_TOKEN` 비밀 값이 있을 때 examples 저장소의 통합 시험을 실행하고, 없으면 건너뜁니다. 네 번째 작업은 `postgres:16` 서비스 컨테이너를 상대로 `tests/test_ext_effects_postgres_live.py`를 실행합니다.
-- `tests/test_ext_effects_postgres_live.py`는 실제 데이터베이스로 `PostgresEffectJournal`을 검사합니다. 연결을 바꿔도 남는 기록, 임대 소유, 임대가 끝난 뒤의 복구, 동시에 복구하는 레플리카, 끊긴 연결, 다른 세션이 잠근 행을 다룹니다. `MOTIF_TEST_POSTGRES_DSN`이 스키마를 만들 수 있는 데이터베이스를 가리킬 때만 실행됩니다. 예: `MOTIF_TEST_POSTGRES_DSN=postgresql://postgres@localhost/postgres uv run pytest tests/test_ext_effects_postgres_live.py`. 시험마다 자기 스키마를 만들고 끝나면 지웁니다.
+- `.github/workflows/ci.yml`은 모든 풀 리퀘스트와 `main` 푸시에서 Python 3.12, 3.13, 3.14로 `uv sync --frozen` 뒤 `make quality`와 `make dist-check`를 실행합니다. 세 번째 작업은 `postgres:16` 서비스 컨테이너를 상대로 `tests/ext/test_ext_effects_postgres_live.py`를 실행합니다.
+- `tests/ext/test_ext_effects_postgres_live.py`는 실제 데이터베이스로 `PostgresEffectJournal`을 검사합니다. 연결을 바꿔도 남는 기록, 임대 소유, 임대가 끝난 뒤의 복구, 동시에 복구하는 레플리카, 끊긴 연결, 다른 세션이 잠근 행을 다룹니다. `MOTIF_TEST_POSTGRES_DSN`이 스키마를 만들 수 있는 데이터베이스를 가리킬 때만 실행됩니다. 예: `MOTIF_TEST_POSTGRES_DSN=postgresql://postgres@localhost/postgres uv run pytest tests/ext/test_ext_effects_postgres_live.py`. 시험마다 자기 스키마를 만들고 끝나면 지웁니다.
 - `.github/workflows/publish.yml`은 `v*` 태그에서 실행됩니다. 태그가 `pyproject.toml`의 버전과 같은지 확인하고, `make release-check`(`make quality`와 `make dist-check`)를 실행하고, `dist/`에 그 버전만 있는지 확인한 뒤 Trusted Publishing으로 TestPyPI와 PyPI에 올립니다.
 - sdist에는 `src/motif`, `tests`, `scripts`, `README.md`, `README.ko.md`, `LICENSE`, `pyproject.toml`이 들어가고, wheel에는 `motif/agent`가 들어갑니다.
 

@@ -4,7 +4,7 @@ import sys
 from datetime import UTC, datetime
 
 from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.ext.audit_async import AsyncJsonlAuditSink
+from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink
 
 
 def numbered(number: int, prefix: str = "e") -> AuditEvent:

@@ -29,6 +29,17 @@ def require_compilable(patterns: Patterns) -> None:
             )
 
 
+def declared_patterns(types: Sequence[EntityType], patterns: Patterns | None) -> Patterns | None:
+    if patterns is not None and not set(patterns) <= {entity_type.name for entity_type in types}:
+        raise ValueError("blocks/extract/block.py: patterns: name a type that is not a candidate")
+    merged = {
+        entity_type.name: (*entity_type.patterns, *(patterns or {}).get(entity_type.name, ()))
+        for entity_type in types
+    }
+    found = {name: expressions for name, expressions in merged.items() if expressions}
+    return found if found or patterns is not None else None
+
+
 def require_consistent_arguments(
     types: Sequence[EntityType],
     patterns: Patterns | None,
@@ -41,14 +52,15 @@ def require_consistent_arguments(
         raise ValueError("blocks/extract/block.py: types: must not be empty")
     if len({comparable(name) for name in names}) != len(names):
         raise ValueError("blocks/extract/block.py: types: names must be unique")
-    if patterns is not None and not set(patterns) <= set(names):
-        raise ValueError("blocks/extract/block.py: patterns: name a type that is not a candidate")
     if patterns is not None:
         require_compilable(patterns)
     if prompt is not None and model is None:
         raise ValueError("blocks/extract/block.py: prompt: is only used with a model")
     if patterns is None and model is None:
-        raise ValueError("blocks/extract/block.py: method: give patterns, a model, or both")
+        raise ValueError(
+            "blocks/extract/block.py: method: give patterns (on the types or as patterns=), "
+            "a model, or both"
+        )
     require_attempts(attempts, "blocks/extract/block.py")
 
 
@@ -64,6 +76,7 @@ async def extract(
     attempts: int = 1,
 ) -> Extraction:
     types = types_of(types)
+    patterns = declared_patterns(types, patterns)
     require_consistent_arguments(types, patterns, model, prompt, attempts)
     found: tuple[Entity, ...] = ()
     if patterns is not None:

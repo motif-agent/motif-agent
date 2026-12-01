@@ -7,7 +7,7 @@ from typing import Any, NotRequired, TypedDict, cast
 
 from motif.agent.bridge.rules import ToolCheck, refusal
 from motif.agent.bridge.tools import ExternalTools, MediatedContext, MediatedTool, mediated_function
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 
 MODULE = "bridge/claude_agent.py"
 PRE_TOOL_USE = "PreToolUse"

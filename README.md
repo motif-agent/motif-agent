@@ -111,7 +111,7 @@ motif agent puts a contract between the agent and the outside world:
 <tr>
 <td valign="top">
 
-**25 standard blocks**<br>
+**26 standard blocks**<br>
 <sub>`classify`, `extract`, `retrieve`, `rerank`, `chunk`, `pack_context`, `answer`, `text_to_sql`, `query_sql`, `guardrail`, `mask_pii`, `structured_output` and more, with paired verifiers, provider contracts for models, search, master data and SQL that providers can `probe`, and `json_value` to hand block results to `ctx.verify` and `ctx.release`. Wrap any text-in, text-out LLM function with `chat_model` and every model block sends its own instruction and response JSON Schema.</sub>
 
 </td>
@@ -132,7 +132,7 @@ motif agent puts a contract between the agent and the outside world:
 <td valign="top">
 
 **Static check before running**<br>
-<sub>`motif.agent.ext.analyzer` reads an agent's calls and reports unregistered routes, missing releases and unawaited calls, and states the assumptions it made.</sub>
+<sub>`motif.agent.ext.analysis.analyzer` reads an agent's calls and reports unregistered routes, missing releases and unawaited calls, and states the assumptions it made.</sub>
 
 </td>
 </tr>
@@ -239,8 +239,8 @@ import json
 from collections.abc import Sequence
 
 from motif.agent.devtools import AgentApp
-from motif.agent.ext.audit_jsonl import JsonlAuditSink
-from motif.agent.ext.otel import OtelBridge, span_file_provider
+from motif.agent.ext.audit.jsonl import JsonlAuditSink
+from motif.agent.ext.integrations.otel import OtelBridge, span_file_provider
 from motif.agent.sdk import (
     Context,
     Diagnostic,
@@ -417,7 +417,7 @@ motif-viewer page -o viewer --manifest manifest.json
 ```python
 import asyncio
 
-from motif.agent.core.kernel import MediationDenied
+from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import MODEL_ACTION, OperationKind, Runtime
 
 
@@ -526,15 +526,15 @@ A SECURE runtime refuses to start without what it needs:
 - an asymmetric `receipt_signer` and `receipt_verifier` once receipts are in use (install `motif-agent[asymmetric]` for Ed25519); a symmetric key needs `allow_symmetric_receipts=True`
 - a durable effect journal when tool routes are registered
 - `state_mode` bootstrap or restore when durable state is used
-- the principal of each caller: a SECURE run refuses the default principal, so pass `principal=PrincipalContext(...)` to `app.arun`, `runtime.run`, `ExecutionRequest` or `OutputGate.check`. `motif.agent.ext.fastapi.install` refuses a SECURE runtime without `principal=`, a function that builds the principal of each request. The development posture keeps the default principal.
+- the principal of each caller: a SECURE run refuses the default principal, so pass `principal=PrincipalContext(...)` to `app.arun`, `runtime.run`, `ExecutionRequest` or `OutputGate.check`. `motif.agent.ext.integrations.fastapi.install` refuses a SECURE runtime without `principal=`, a function that builds the principal of each request. The development posture keeps the default principal.
 
 The [developer docs](https://motif-agent.github.io/motif-doc) describe what each feature requires.
 
 ### Check an agent before it runs
 
 ```python
-from motif.agent.ext.analyzer import check
-from motif.agent.ext.analyzer_facts import facts_of
+from motif.agent.ext.analysis.analyzer import check
+from motif.agent.ext.analysis.facts import facts_of
 
 from support_app import app, support_agent
 
@@ -591,7 +591,7 @@ release {'lead': 'QUARTERLY NUMBERS AR'}
 - Without `calls_agents` an agent may call any agent. With it, a call to an agent that is not listed is denied with `agent_not_declared`. Cycles and the depth limit are checked either way.
 - `ctx.delegate` is denied with `delegation_not_declared` unless the target is listed in `delegates_to`. A delegation opens a child run under the same principal. Its run id is `<parent>~<name>.<N>`, the parent records it as an `agent.delegate` unit (`unit=delegate` in the audit log), and the child's `run.started` carries `parent_run`. A run id you pass yourself must not contain `~`.
 - A delegated agent stays within the `calls` of the agents and blocks above it, as a directly called agent does. It starts with the information-flow label of the parent run, and what it reads is added to the parent's label when it returns, so data cannot reach a destination by passing through a delegation.
-- Do not call `app.arun(...)` or `app.run(...)` from inside an agent. A run started that way would not be linked to its parent, would run as the default principal and would skip the cycle, depth and `calls_agents` checks, so it is refused with `SdkError`: `app.py: arun: run '<id>' is already in progress in this flow ...; call the agent directly with ctx, or use ctx.delegate`. This also holds inside a run opened with `runtime.run(...)`, for example a FastAPI request using `motif_context`. Independent runs in separate tasks, such as `asyncio.gather(app.arun(a), app.arun(b))` outside any run, are fine.
+- Do not call `app.arun(...)` or `app.run(...)` from inside an agent. A run started that way would not be linked to its parent, would run as the default principal and would skip the cycle, depth and `calls_agents` checks, so it is refused with `SdkError`: `app/application.py: arun: run '<id>' is already in progress in this flow ...; call the agent directly with ctx, or use ctx.delegate`. This also holds inside a run opened with `runtime.run(...)`, for example a FastAPI request using `motif_context`. Independent runs in separate tasks, such as `asyncio.gather(app.arun(a), app.arun(b))` outside any run, are fine.
 - A run closes the provider HTTP clients it opened (`app.http(name).client(ctx)`) when it ends, whether it was started with `app.arun`, `runtime.run` or `motif_context`, and whether it failed or not.
 
 ### Effect ids and tool keys
@@ -664,11 +664,12 @@ The kernel keeps its state in the process. What is shared between workers is wha
 
 | Package | Responsibility |
 |---|---|
-| `motif.agent.core` | Mediation kernel and permits, policy layers and bundles, permissions and delegation, approval ledger, receipt verification and the release gate, effect journal contract, information labels. |
-| `motif.agent.sdk` | Public API: `Runtime`, `Context`, `OutputGate`, `SecurityConfig` and `SecurityReport`, the `agent` / `block` / `register` / `verifier` decorators, audit contracts, backends and `VerifiedStream`. |
-| `motif.agent.blocks` | 25 standard blocks, one folder each, with paired verifiers, provider contracts in `repository`, the citation rules shared by `answer` and `CitationVerifier`, and `json_value`. |
+| `motif.agent.core` | `mediation/`: kernel and permits, permissions, principals and delegation, approval ledger, environment, information labels. `assurance/`: receipts, the release gate, the assurance registry. `policy/`: policy layers, signed bundles and their state log. `runs/`: run identity and lifecycle, fork and offload support. At the top: audit events, value digests, the effect journal contract and signing. |
+| `motif.agent.sdk` | Public API, imported from `motif.agent.sdk`: `Runtime`, `Context`, `OutputGate`, `SecurityConfig` and `SecurityReport`, the `agent` / `block` / `register` / `verifier` decorators, audit contracts, backends and `VerifiedStream`. Inside: `execution/` (runtime, context, backends), `agents/` (decorators, nodes, delegation, tool keys), `release/` (verification, gate, streaming), `security/`, `audit/`. |
+| `motif.agent.blocks` | 26 standard blocks, one folder each, with paired verifiers, provider contracts in `repository`, the citation rules shared by `answer` and `CitationVerifier`, and `json_value`. |
+| `motif.agent.recipes` | Standard recipes built only from blocks and `ctx`: grounded RAG, hybrid search, document extraction and comparison, summarization, slot filling, safe text-to-SQL, controlled tool execution and iterative refinement. See the [recipe guide](https://github.com/motif-agent/motif-agent/blob/main/docs/recipes.md). |
 | `motif.agent.bridge` | Seams that put provider SDKs and external processes behind the kernel: HTTP transport, model proxy, Claude Agent SDK tools, request rule sets. |
-| `motif.agent.ext` | Extensions: Ed25519 signing, durable logs and journals, JSONL / SQLite / outbox audit sinks, Postgres effect journal, MCP, LangChain, OpenTelemetry, human review, record and replay, the static analyzer, the OpenAI-compatible provider. |
+| `motif.agent.ext` | Extensions: `audit/` (JSONL, SQLite, outbox and asynchronous sinks), `storage/` (file and Postgres effect journals, chain and state logs), `replay/` (record and replay, replay guard), `analysis/` (the static analyzer), `integrations/` (FastAPI, LangChain, MCP, OpenTelemetry, the OpenAI-compatible provider), `trust/` (Ed25519 signing, approval and delegation issuers, human review). |
 | `motif.agent.devtools` | `AgentApp`, the manifest builder, slot compatibility checks, the span-tree `trace` reader and the `motif-agent` CLI. It takes no part in enforcement. |
 | `motif.viewer` | Separate package ([motif-viewer](https://github.com/motif-agent/motif-viewer)) that motif-agent depends on: manifest schema, call analysis and the viewer page. Dependencies point one way, `motif.agent` to `motif.viewer`. |
 
@@ -700,7 +701,7 @@ The motif agent column holds for calls made through `ctx` or `motif.agent.bridge
 - [x] `OutputGate` for outputs of existing code, and report-only releases in the development posture
 - [x] Effect journal for tool calls (memory, file, Postgres)
 - [x] Audit events with JSONL, SQLite and outbox sinks, and an OpenTelemetry bridge
-- [x] 25 standard blocks with paired verifiers
+- [x] 26 standard blocks with paired verifiers
 - [x] Bridges for provider SDKs, LangChain (also inside LangGraph graphs), MCP
 - [x] `motif-agent manifest`, `trace`, `run` and `dev`, and the static analyzer
 - [x] CI on Python 3.12, 3.13 and 3.14, and a tag-triggered publish workflow
@@ -717,7 +718,7 @@ The motif agent column holds for calls made through `ctx` or `motif.agent.bridge
 - `HumanReviewVerifier` accepts an approval only in a run of the same requester and tenant that asked for it (`human_review_principal_mismatch` otherwise).
 - With a policy bundle, receipts carry the bundle version. A receipt issued under an earlier bundle is not trusted after the bundle changes; the release verifies again.
 - Audit sinks are synchronous. The bundled sinks make each event durable on the calling thread: the JSONL and outbox sinks call `fsync`, and the SQLite sink writes with `synchronous=FULL`.
-- To keep the event loop free, pass an asynchronous sink: `AsyncJsonlAuditSink`, `AsyncSqliteAuditSink` or `AsyncOutboxAuditSink` (`motif.agent.ext.audit_async`), or any object with `async def append`. One writer thread performs the same durable write, and the run awaits it before the next step, so a failed write still ends as `audit_unavailable` in the SECURE posture. Close it with `await sink.aclose()`. Under concurrent load the JSONL and SQLite writers group the events that are waiting at that moment into one write with one `fsync` (`max_batch`, 256 by default); the outbox sink writes one event at a time. Every caller wakes only after the batch that holds its event is durable. When a batch fails, every caller in it gets `AuditUnavailable`; an event that got the error may still be in the log, but an event that succeeded is always there. With an asynchronous sink the synchronous `ManagedEffect.recover` and `JournaledBackend.recover_interrupted` refuse to run; use `arecover` and `arecover_interrupted`.
+- To keep the event loop free, pass an asynchronous sink: `AsyncJsonlAuditSink`, `AsyncSqliteAuditSink` or `AsyncOutboxAuditSink` (`motif.agent.ext.audit.asynchronous`), or any object with `async def append`. One writer thread performs the same durable write, and the run awaits it before the next step, so a failed write still ends as `audit_unavailable` in the SECURE posture. Close it with `await sink.aclose()`. Under concurrent load the JSONL and SQLite writers group the events that are waiting at that moment into one write with one `fsync` (`max_batch`, 256 by default); the outbox sink writes one event at a time. Every caller wakes only after the batch that holds its event is durable. When a batch fails, every caller in it gets `AuditUnavailable`; an event that got the error may still be in the log, but an event that succeeded is always there. With an asynchronous sink the synchronous `ManagedEffect.recover` and `JournaledBackend.recover_interrupted` refuse to run; use `arecover` and `arecover_interrupted`.
 - `VerifiedStream` buffers the whole output (1 MiB by default) and sends it only after the release; there is no token-by-token verified streaming.
 - The kernel, open runs and permits are local to one process, so runs and receipts are not shared between processes or hosts. See [Deploy with several workers or replicas](#deploy-with-several-workers-or-replicas).
 - Audit storage is not tamper-proof.
@@ -743,10 +744,10 @@ To use a checkout from another environment, install it by path, for example `pip
 
 Please keep these project rules in mind:
 
-- **One required dependency.** `[project] dependencies` is `motif-viewer` only, pinned by `tests/test_packaging.py`. Everything else is an extra.
+- **One required dependency.** `[project] dependencies` is `motif-viewer` only, pinned by `tests/project/test_packaging.py`. Everything else is an extra.
 - **One-way dependency.** `motif.agent` may import `motif.viewer`, never the reverse.
 - **Shared namespace.** `motif` is a PEP 420 namespace package, so there is no `src/motif/__init__.py`.
-- **One quick start.** `tests/test_quick_start.py` runs the quick start in `README.md` and `README.ko.md`, expects `release`, and checks that both are identical.
+- **One quick start.** `tests/project/test_quick_start.py` runs the quick start in `README.md` and `README.ko.md`, expects `release`, and checks that both are identical.
 - **Error messages** use the form `<module path>: <subject>: <reason>`, with the path relative to `motif/agent` (for example `devtools/cli.py: run: ...`).
 
 Where to start for each kind of change, and how to add a standard block, is in the developer docs under "Developing in this repository" (저장소에서 개발하기).
@@ -778,14 +779,14 @@ Optional features are installed as extras, for example `motif-agent[sql,otel]`. 
 
 | Extra | Installs | Used by |
 |---|---|---|
-| `asymmetric` | `cryptography` | Ed25519 signing, `motif.agent.ext.asymmetric` |
-| `otel` | `opentelemetry-api` | OpenTelemetry bridge, `motif.agent.ext.otel` |
+| `asymmetric` | `cryptography` | Ed25519 signing, `motif.agent.ext.trust.asymmetric` |
+| `otel` | `opentelemetry-api` | OpenTelemetry bridge, `motif.agent.ext.integrations.otel` |
 | `otel-file` | `opentelemetry-api`, `opentelemetry-sdk` | Span file output, `span_file_provider`, the default `spans.jsonl` of `App.development()` and `motif-agent trace --spans` input |
-| `postgres` | `psycopg[binary]` | Shared effect journal, `motif.agent.ext.effects_postgres` |
-| `mcp` | `mcp`, `jsonschema` | External MCP server tools, `motif.agent.ext.mcp` |
-| `langchain` | `langchain-core` | LangChain extension, `motif.agent.ext.langchain` |
-| `sql` | `sqlglot` (`>=30,<31`) | SQL blocks `text_to_sql` and `query_sql` |
-| `openai` | `openai`, `httpx2` | OpenAI-compatible provider, `motif.agent.ext.providers.openai` |
+| `postgres` | `psycopg[binary]` | Shared effect journal, `motif.agent.ext.storage.postgres` |
+| `mcp` | `mcp`, `jsonschema` | External MCP server tools, `motif.agent.ext.integrations.mcp` |
+| `langchain` | `langchain-core` | LangChain extension, `motif.agent.ext.integrations.langchain` |
+| `sql` | `sqlglot` (`>=30,<31`) | SQL blocks `text_to_sql` and `query_sql`, and the `safe_sql` recipe |
+| `openai` | `openai`, `httpx2` | OpenAI-compatible provider, `motif.agent.ext.integrations.providers.openai` |
 | `openai-agents` | `openai-agents`, `httpx2` | OpenAI Agents SDK behind the HTTP seam, `motif.agent.bridge.transport_httpx` |
 | `claude-agent-sdk` | `claude-agent-sdk`, `httpx2` | Claude Agent SDK tools and model proxy, `motif.agent.bridge.claude_agent` and `motif.agent.bridge.proxy` |
 | `anthropic`, `gemini`, `mistral` | Each provider's SDK, `httpx2` | Provider SDK behind the HTTP seam, `motif.agent.bridge.transport_httpx` |
@@ -848,8 +849,8 @@ motif-agent check --app module:function [--posture secure|development] [--forbid
 <br>
 
 - `tests/` covers the SDK and core hardening, the standard blocks, bridges, extensions, devtools, packaging and the README quick start.
-- `.github/workflows/ci.yml` runs `uv sync --frozen` with `make quality` and with `make dist-check` on Python 3.12, 3.13 and 3.14 for every pull request and every push to `main`. A third job runs the integration tests of the examples repository when the `EXAMPLES_READ_TOKEN` secret is set, and is skipped otherwise. A fourth job runs `tests/test_ext_effects_postgres_live.py` against a `postgres:16` service container.
-- `tests/test_ext_effects_postgres_live.py` checks `PostgresEffectJournal` against a real database: records across connections, lease ownership, recovery after a lease ends, replicas recovering at once, a lost connection, and a row locked by another session. It runs only when `MOTIF_TEST_POSTGRES_DSN` names a database it may create schemas in, for example `MOTIF_TEST_POSTGRES_DSN=postgresql://postgres@localhost/postgres uv run pytest tests/test_ext_effects_postgres_live.py`; each test uses its own schema and drops it afterwards.
+- `.github/workflows/ci.yml` runs `uv sync --frozen` with `make quality` and with `make dist-check` on Python 3.12, 3.13 and 3.14 for every pull request and every push to `main`. A third job runs `tests/ext/test_ext_effects_postgres_live.py` against a `postgres:16` service container.
+- `tests/ext/test_ext_effects_postgres_live.py` checks `PostgresEffectJournal` against a real database: records across connections, lease ownership, recovery after a lease ends, replicas recovering at once, a lost connection, and a row locked by another session. It runs only when `MOTIF_TEST_POSTGRES_DSN` names a database it may create schemas in, for example `MOTIF_TEST_POSTGRES_DSN=postgresql://postgres@localhost/postgres uv run pytest tests/ext/test_ext_effects_postgres_live.py`; each test uses its own schema and drops it afterwards.
 - `.github/workflows/publish.yml` runs on `v*` tags. It checks that the tag matches the version in `pyproject.toml`, runs `make release-check` (`make quality` and `make dist-check`), checks that `dist/` holds only that version, then uploads to TestPyPI and PyPI with Trusted Publishing.
 - The sdist contains `src/motif`, `tests`, `scripts`, `README.md`, `README.ko.md`, `LICENSE` and `pyproject.toml`. The wheel contains `motif/agent`.
 

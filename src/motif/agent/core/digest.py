@@ -25,17 +25,33 @@ class Snapshot:
         return json.loads(self.content)
 
 
+def _has_only_string_keys(value: Any) -> bool:
+    if isinstance(value, dict):
+        return all(
+            isinstance(key, str) and _has_only_string_keys(item) for key, item in value.items()
+        )
+    if isinstance(value, list | tuple):
+        return all(_has_only_string_keys(item) for item in value)
+    return True
+
+
 def _require_string_keys(value: Any, path: str) -> None:
+    if _has_only_string_keys(value):
+        return
+    _locate_non_string_key(value, path)
+
+
+def _locate_non_string_key(value: Any, path: str) -> None:
     if isinstance(value, dict):
         for key, item in value.items():
             if not isinstance(key, str):
                 raise UnverifiableValue(
                     f"core/digest.py: {path}: dict keys must be str, got {type(key).__name__}"
                 )
-            _require_string_keys(item, f"{path}.{key}")
+            _locate_non_string_key(item, f"{path}.{key}")
     elif isinstance(value, list | tuple):
         for index, item in enumerate(value):
-            _require_string_keys(item, f"{path}[{index}]")
+            _locate_non_string_key(item, f"{path}[{index}]")
 
 
 def canonical_json(value: object) -> str:

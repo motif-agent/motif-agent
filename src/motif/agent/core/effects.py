@@ -15,7 +15,7 @@ from functools import partial
 from typing import Any, Protocol
 
 from motif.agent.core.digest import Snapshot
-from motif.agent.core.kernel import (
+from motif.agent.core.mediation.kernel import (
     DeniedBeforeDispatch,
     Kernel,
     MediationDenied,
@@ -23,7 +23,7 @@ from motif.agent.core.kernel import (
     OperationKind,
     Route,
 )
-from motif.agent.core.offload import SerialThread, WorkAbandoned, serial_thread_for
+from motif.agent.core.runs.offload import SerialThread, WorkAbandoned, serial_thread_for
 
 
 class EffectState(StrEnum):

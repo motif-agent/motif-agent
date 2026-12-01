@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from motif.agent.blocks.common import part_of
-from motif.agent.blocks.text_to_sql.service import SQL_MISSING, SqlPolicy, violations
+from motif.agent.blocks.text_to_sql.policy import SQL_MISSING, SqlPolicy, violations
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
 
 

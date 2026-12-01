@@ -5,7 +5,7 @@ from typing import Any
 
 from motif.viewer.loader import ReferenceLoadError, load_reference
 
-from motif.agent.sdk.runtime import Runtime
+from motif.agent.sdk.execution.runtime import Runtime
 
 
 class AppLoadError(Exception): ...

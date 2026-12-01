@@ -1,0 +1,406 @@
+import json
+import os
+import re
+import threading
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+from types import TracebackType
+from typing import Any, Protocol, Self, runtime_checkable
+
+from motif.agent.core.digest import canonical_json, digest_of_bytes
+from motif.agent.core.runs import forking
+from motif.agent.ext.fileio import (
+    OWNER_ONLY_MODE,
+    fsync_directory,
+    group_or_other_access,
+    lock_exclusive,
+    write_fully,
+)
+
+GENESIS_HASH = "0" * 64
+HASH_PATTERN = re.compile(r"^[0-9a-f]{64}$")
+CHAIN_FIELDS = frozenset({"seq", "prev"})
+READ_CHUNK = 1 << 20
+
+
+@dataclass(frozen=True)
+class Anchor:
+    sequence: int
+    head_hash: str
+
+
+class HeadAnchor(Protocol):
+    def record(self, sequence: int, head_hash: str) -> None: ...
+
+    def load(self) -> Anchor | None: ...
+
+
+@runtime_checkable
+class RecordAuthenticator(Protocol):
+    def authenticate_record(self, sequence: int, previous_auth: str, record_hash: str) -> str: ...
+
+    def record_is_authentic(
+        self, sequence: int, previous_auth: str, record_hash: str, tag: str
+    ) -> bool: ...
+
+
+class AnchorStatus(StrEnum):
+    DISABLED = "disabled"
+    VERIFIED = "verified"
+    INITIALIZED = "initialized"
+    CAUGHT_UP = "caught_up"
+
+
+class AnchorFault(StrEnum):
+    TRUNCATED = "truncated"
+    MISMATCH = "mismatch"
+    AHEAD = "ahead"
+    MISSING = "missing"
+    UNAUTHENTICATED = "unauthenticated"
+
+
+@dataclass(frozen=True)
+class ChainErrors:
+    corrupt: type[Exception]
+    locked: type[Exception]
+    closed: type[Exception]
+    anchor_fault: Callable[[AnchorFault, str], Exception]
+
+
+@dataclass(frozen=True)
+class ChainPolicy:
+    module: str
+    subject: str
+    body_fields: frozenset[str]
+    errors: ChainErrors
+    max_records_ahead_of_anchor: int | None
+    adopt_unanchored_records: bool
+    catch_up_anchor_on_open: bool
+
+
+@dataclass(frozen=True)
+class SealedLine:
+    data: bytes
+    record_hash: str
+    chain_auth: str
+
+
+class ChainLog:
+    replay_errors: tuple[type[Exception], ...] = (KeyError, ValueError, TypeError)
+
+    def __init__(
+        self,
+        path: Path | str,
+        policy: ChainPolicy,
+        *,
+        anchor: HeadAnchor | None,
+        require_anchor: bool,
+    ) -> None:
+        if require_anchor and anchor is None:
+            raise ValueError(f"{policy.module}: {path}: require_anchor needs an anchor")
+        self._path = Path(path)
+        self._policy = policy
+        self._anchor = anchor
+        self._authenticator = (
+            self._anchor if isinstance(self._anchor, RecordAuthenticator) else None
+        )
+        self._require_anchor = require_anchor
+        self._anchor_status = AnchorStatus.DISABLED
+        self._pinned: Anchor | None = None
+        self._hash_at_pinned: str | None = None
+        self._last_hash = GENESIS_HASH
+        self._last_auth = GENESIS_HASH
+        self._next_sequence = 0
+        self._valid_end = 0
+        self._tail_needs_cleanup = False
+        self._recovered_partial_tail = False
+        self._closed = False
+        self._mutating = threading.RLock()
+        self._owner_pid = os.getpid()
+        self._descriptor = self._open_locked()
+        try:
+            self._pinned = None if self._anchor is None else self._anchor.load()
+            if self._pinned is not None and self._pinned.sequence == 0:
+                self._hash_at_pinned = GENESIS_HASH
+            self._replay(self._read_everything())
+            self._reconcile_with_anchor()
+        except BaseException:
+            self._release()
+            raise
+        forking.track(self)
+
+    def before_fork(self) -> None:
+        return
+
+    def after_fork_in_parent(self) -> None:
+        return
+
+    def after_fork_in_child(self) -> None:
+        self._mutating = threading.RLock()
+        if not self._closed:
+            self._release()
+
+    @property
+    def owner_pid(self) -> int:
+        return self._owner_pid
+
+    @property
+    def path(self) -> Path:
+        return self._path
+
+    @property
+    def recovered_partial_tail(self) -> bool:
+        return self._recovered_partial_tail
+
+    @property
+    def anchor_status(self) -> AnchorStatus:
+        return self._anchor_status
+
+    def close(self) -> None:
+        if not self._closed:
+            self._release()
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        error_type: type[BaseException] | None,
+        error: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    def _apply_replayed(self, body: Mapping[str, Any]) -> None:
+        raise NotImplementedError
+
+    def _on_anchor_write_failed(self) -> None:
+        self._release()
+
+    def _message(self, reason: str) -> str:
+        return f"{self._policy.module}: {self._path}: {reason}"
+
+    def _open_locked(self) -> int:
+        policy = self._policy
+        existed = self._path.exists()
+        descriptor = os.open(self._path, os.O_RDWR | os.O_CREAT | os.O_APPEND, OWNER_ONLY_MODE)
+        try:
+            lock_exclusive(descriptor, wait=False)
+        except BlockingIOError:
+            os.close(descriptor)
+            raise policy.errors.locked(
+                self._message(f"{policy.subject} is already open elsewhere")
+            ) from None
+        except BaseException:
+            os.close(descriptor)
+            raise
+        try:
+            exposure = group_or_other_access(descriptor)
+            if exposure is not None:
+                raise policy.errors.corrupt(self._message(exposure))
+            if not existed:
+                fsync_directory(self._path.resolve().parent)
+        except BaseException:
+            os.close(descriptor)
+            raise
+        return descriptor
+
+    def _release(self) -> None:
+        self._closed = True
+        os.close(self._descriptor)
+
+    def _require_open(self) -> None:
+        if os.getpid() != self._owner_pid:
+            raise self._policy.errors.closed(
+                self._message(
+                    f"{self._policy.subject} was opened in process {self._owner_pid} and cannot "
+                    f"be written from forked process {os.getpid()}: the fork shares the file "
+                    "lock and a stale copy of the chain; open it again in this process"
+                )
+            )
+        if self._closed:
+            raise self._policy.errors.closed(self._message(f"{self._policy.subject} is closed"))
+
+    def _read_everything(self) -> bytes:
+        chunks: list[bytes] = []
+        offset = 0
+        while True:
+            chunk = os.pread(self._descriptor, READ_CHUNK, offset)
+            if not chunk:
+                return b"".join(chunks)
+            chunks.append(chunk)
+            offset += len(chunk)
+
+    def _corrupt(self, line_number: int, reason: str) -> Exception:
+        return self._policy.errors.corrupt(self._message(f"line {line_number}: {reason}"))
+
+    def _replay(self, data: bytes) -> None:
+        lines = data.split(b"\n")
+        partial_tail = lines.pop()
+        offset = 0
+        for index, raw in enumerate(lines):
+            self._replay_line(index + 1, raw)
+            offset += len(raw) + 1
+        self._valid_end = offset
+        if partial_tail:
+            self._recovered_partial_tail = True
+            self._tail_needs_cleanup = True
+
+    def _body_fields_of(self, record: Mapping[str, Any]) -> frozenset[str]:
+        return self._policy.body_fields
+
+    def _replay_line(self, line_number: int, raw: bytes) -> None:
+        try:
+            record = json.loads(raw.decode("utf-8"))
+        except (ValueError, RecursionError):
+            raise self._corrupt(line_number, "line is not valid JSON") from None
+        if not isinstance(record, dict):
+            raise self._corrupt(line_number, "record has unexpected fields")
+        body_fields = self._body_fields_of(record)
+        if set(record) - {"auth"} != body_fields | {"hash"}:
+            raise self._corrupt(line_number, "record has unexpected fields")
+        body = {name: record[name] for name in body_fields}
+        sequence = record["seq"]
+        if type(sequence) is not int or sequence != self._next_sequence:
+            raise self._corrupt(line_number, "sequence number is out of order")
+        if record["prev"] != self._last_hash:
+            raise self._corrupt(line_number, "hash chain is broken")
+        try:
+            expected_hash = digest_of_bytes(canonical_json(body).encode("utf-8"))
+        except ValueError:
+            raise self._corrupt(line_number, "record is not canonically encodable") from None
+        if record["hash"] != expected_hash:
+            raise self._corrupt(line_number, "record hash does not match its content")
+        self._check_authenticator(line_number, record)
+        try:
+            self._apply_replayed(body)
+        except self.replay_errors as error:
+            raise self._corrupt(line_number, f"record is not applicable: {error}") from None
+        self._next_sequence += 1
+        self._last_hash = record["hash"]
+        if self._pinned is not None and self._next_sequence == self._pinned.sequence:
+            self._hash_at_pinned = self._last_hash
+
+    def _check_authenticator(self, line_number: int, record: Mapping[str, Any]) -> None:
+        authenticator = self._authenticator
+        if authenticator is None:
+            if "auth" in record:
+                raise self._corrupt(
+                    line_number, "record is authenticated but no anchor key is configured"
+                )
+            return
+        tag = record.get("auth")
+        if isinstance(tag, str) and authenticator.record_is_authentic(
+            self._next_sequence, self._last_auth, record["hash"], tag
+        ):
+            self._last_auth = tag
+            return
+        reason = (
+            "record has no authenticator although an anchor key is configured: the log "
+            "predates authenticated records or was not written by the key holder"
+            if tag is None
+            else "record authenticator does not verify"
+        )
+        pinned = self._pinned
+        if pinned is not None and line_number > pinned.sequence:
+            raise self._anchor_fault(
+                AnchorFault.UNAUTHENTICATED,
+                f"record {line_number} ahead of the anchor has no valid authenticator: "
+                f"refusing to adopt it ({reason})",
+            )
+        raise self._corrupt(line_number, reason)
+
+    def _anchor_fault(self, fault: AnchorFault, reason: str) -> Exception:
+        return self._policy.errors.anchor_fault(fault, self._message(reason))
+
+    def _reconcile_with_anchor(self) -> None:
+        if self._anchor is None:
+            return
+        pinned = self._pinned
+        if pinned is None:
+            self._adopt_unanchored_records(self._anchor)
+            return
+        records_after_anchor = self._next_sequence - pinned.sequence
+        if records_after_anchor < 0:
+            raise self._anchor_fault(
+                AnchorFault.TRUNCATED,
+                f"{self._next_sequence} records found but the anchor vouches for {pinned.sequence}",
+            )
+        if self._hash_at_pinned != pinned.head_hash:
+            raise self._anchor_fault(
+                AnchorFault.MISMATCH,
+                f"head hash at record {pinned.sequence} differs from the anchor",
+            )
+        limit = self._policy.max_records_ahead_of_anchor
+        if limit is not None and records_after_anchor > limit:
+            raise self._anchor_fault(
+                AnchorFault.AHEAD,
+                f"{records_after_anchor} records are ahead of the anchor, at most {limit} "
+                "is a crash window",
+            )
+        if records_after_anchor > 0 and self._policy.catch_up_anchor_on_open:
+            self._anchor.record(self._next_sequence, self._last_hash)
+            self._anchor_status = AnchorStatus.CAUGHT_UP
+        else:
+            self._anchor_status = AnchorStatus.VERIFIED
+
+    def _adopt_unanchored_records(self, anchor: HeadAnchor) -> None:
+        if self._next_sequence == 0:
+            anchor.record(0, GENESIS_HASH)
+            self._pinned = Anchor(0, GENESIS_HASH)
+            self._hash_at_pinned = GENESIS_HASH
+            self._anchor_status = AnchorStatus.VERIFIED
+            return
+        adopts = self._policy.adopt_unanchored_records
+        if self._require_anchor or not adopts or self._authenticator is not None:
+            raise self._anchor_fault(
+                AnchorFault.MISSING,
+                f"{self._next_sequence} records found but no anchor exists",
+            )
+        anchor.record(self._next_sequence, self._last_hash)
+        self._anchor_status = AnchorStatus.INITIALIZED
+
+    def _seal(self, fields: Mapping[str, Any]) -> SealedLine:
+        body = {"seq": self._next_sequence, "prev": self._last_hash, **fields}
+        record_hash = digest_of_bytes(canonical_json(body).encode("utf-8"))
+        sealed = {**body, "hash": record_hash}
+        chain_auth = self._last_auth
+        if self._authenticator is not None:
+            chain_auth = self._authenticator.authenticate_record(
+                self._next_sequence, self._last_auth, record_hash
+            )
+            sealed["auth"] = chain_auth
+        line = (canonical_json(sealed) + "\n").encode("utf-8")
+        return SealedLine(line, record_hash, chain_auth)
+
+    def _commit_sealed(self, sealed: SealedLine) -> None:
+        self._write_durably(sealed.data)
+        self._next_sequence += 1
+        self._last_hash = sealed.record_hash
+        self._last_auth = sealed.chain_auth
+        self._valid_end += len(sealed.data)
+
+    def _advance_anchor(self) -> None:
+        if self._anchor is None:
+            return
+        try:
+            self._anchor.record(self._next_sequence, self._last_hash)
+        except BaseException:
+            self._on_anchor_write_failed()
+            raise
+
+    def _commit_record(self, fields: Mapping[str, Any]) -> None:
+        self._commit_sealed(self._seal(fields))
+        self._advance_anchor()
+
+    def _write_durably(self, line: bytes) -> None:
+        if self._tail_needs_cleanup:
+            os.ftruncate(self._descriptor, self._valid_end)
+            os.fsync(self._descriptor)
+            self._tail_needs_cleanup = False
+        self._tail_needs_cleanup = True
+        write_fully(self._descriptor, line)
+        os.fsync(self._descriptor)
+        self._tail_needs_cleanup = False

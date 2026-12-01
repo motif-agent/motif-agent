@@ -1,11 +1,20 @@
 import dataclasses
+import functools
 from collections.abc import Mapping
 from datetime import date, datetime, time
 from decimal import Decimal
 from enum import Enum
 from typing import Any
 
+MAX_CACHED_CLASSES = 256
 JSON_SCALARS = (str, int, float, bool, type(None))
+
+
+class Refused(TypeError):
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.located: list[str] = []
 
 
 def refused(path: str, reason: str) -> TypeError:
@@ -13,12 +22,33 @@ def refused(path: str, reason: str) -> TypeError:
 
 
 def json_value(value: Any) -> Any:
-    return converted(value, "value")
+    try:
+        return converted(value)
+    except Refused as refusal:
+        path = "value" + "".join(reversed(refusal.located))
+        raise refused(path, refusal.reason) from refusal.__cause__
 
 
-def converted(value: Any, path: str) -> Any:
+@functools.lru_cache(maxsize=MAX_CACHED_CLASSES)
+def init_fields(cls: Any) -> tuple[str, ...]:
+    return tuple(field.name for field in dataclasses.fields(cls) if field.init)
+
+
+def within(segment: str, refusal: Refused) -> Refused:
+    refusal.located.append(segment)
+    return refusal
+
+
+def converted(value: Any) -> Any:
+    kind: Any = type(value)
+    if kind is str or kind is int or kind is float or kind is bool or value is None:
+        return value
+    if kind is dict:
+        return converted_mapping(value)
+    if kind is list or kind is tuple:
+        return converted_items(value)
     if isinstance(value, Enum):
-        return converted(value.value, path)
+        return converted(value.value)
     if isinstance(value, JSON_SCALARS):
         return value
     if isinstance(value, Decimal):
@@ -27,27 +57,45 @@ def converted(value: Any, path: str) -> Any:
         return value.isoformat()
     to_dict = getattr(value, "to_dict", None)
     if callable(to_dict):
-        return converted(to_dict(), path)
+        return converted(to_dict())
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        return {
-            field.name: converted(getattr(value, field.name), f"{path}.{field.name}")
-            for field in dataclasses.fields(value)
-            if field.init
-        }
+        converted_fields: dict[str, Any] = {}
+        for name in init_fields(kind):
+            try:
+                converted_fields[name] = converted(getattr(value, name))
+            except Refused as refusal:
+                raise within(f".{name}", refusal) from refusal.__cause__
+        return converted_fields
     if isinstance(value, Mapping):
-        return {key_of(key, path): converted(item, f"{path}.{key}") for key, item in value.items()}
+        return converted_mapping(value)
     if isinstance(value, list | tuple):
-        return [converted(item, f"{path}[{index}]") for index, item in enumerate(value)]
+        return converted_items(value)
     if isinstance(value, set | frozenset):
         try:
             ordered = sorted(value)
         except TypeError as error:
-            raise refused(path, "a set must hold mutually comparable items") from error
-        return [converted(item, f"{path}[{index}]") for index, item in enumerate(ordered)]
-    raise refused(path, f"{type(value).__name__} has no JSON form")
+            raise Refused("a set must hold mutually comparable items") from error
+        return converted_items(ordered)
+    raise Refused(f"{kind.__name__} has no JSON form")
 
 
-def key_of(key: Any, path: str) -> str:
-    if not isinstance(key, str):
-        raise refused(path, f"keys must be strings, not {type(key).__name__}")
-    return key
+def converted_mapping(value: Mapping[Any, Any]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, item in value.items():
+        if not isinstance(key, str):
+            raise Refused(f"keys must be strings, not {type(key).__name__}")
+        try:
+            result[key] = converted(item)
+        except Refused as refusal:
+            raise within(f".{key}", refusal) from refusal.__cause__
+    return result
+
+
+def converted_items(value: Any) -> list[Any]:
+    result: list[Any] = []
+    for index, item in enumerate(value):
+        try:
+            result.append(converted(item))
+        except Refused as refusal:
+            raise within(f"[{index}]", refusal) from refusal.__cause__
+    return result

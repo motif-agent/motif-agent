@@ -16,14 +16,19 @@ import statistics
 import time
 import tracemalloc
 import warnings
+from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
+from motif.agent.blocks.generate import CitationVerifier
+from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
+from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
 from motif.agent.core.digest import Snapshot
-from motif.agent.core.kernel import Operation, OperationKind
-from motif.agent.core.policy import PolicyLayer
+from motif.agent.core.mediation.kernel import Operation, OperationKind
+from motif.agent.core.policy.layers import PolicyLayer
+from motif.agent.recipes.grounded_rag import answer_from_sources
 from motif.agent.sdk import (
     MODEL_ACTION,
     Context,
@@ -38,8 +43,8 @@ from motif.agent.sdk import (
     agent,
     verifier,
 )
-from motif.agent.sdk.development import declared_registry
-from motif.agent.sdk.limits import RuntimeLimits
+from motif.agent.sdk.execution.development import declared_registry
+from motif.agent.sdk.execution.limits import RuntimeLimits
 
 JUDGE = "judge-model"
 JUDGE_ROUTE = (OperationKind.MODEL_CALL, JUDGE, MODEL_ACTION)
@@ -126,13 +131,16 @@ def runtime(
         )
 
 
+PERCENTILES = {"p50_ms": 50, "p95_ms": 95, "p99_ms": 99}
+
+
 def percentiles(latencies: list[float]) -> dict[str, float]:
-    ordered = sorted(latencies)
-
-    def at(q: float) -> float:
-        return round(ordered[min(len(ordered) - 1, int(q * len(ordered)))], 2)
-
-    return {"p50_ms": round(statistics.median(ordered), 2), "p95_ms": at(0.95), "p99_ms": at(0.99)}
+    cuts = statistics.quantiles(latencies, n=100, method="inclusive")
+    return {
+        "p50_ms": round(cuts[49], 2),
+        "p95_ms": round(cuts[94], 2),
+        "p99_ms": round(cuts[98], 2),
+    }
 
 
 async def timed(
@@ -154,10 +162,7 @@ async def timed(
 
 
 def decisions(results: Sequence[ReleaseResult]) -> dict[str, int]:
-    counted: dict[str, int] = {}
-    for result in results:
-        counted[result.decision.value] = counted.get(result.decision.value, 0) + 1
-    return counted
+    return dict(Counter(result.decision.value for result in results))
 
 
 NESTED_DIMENSIONS = [f"bench.judge_{i}" for i in range(4)]
@@ -341,6 +346,65 @@ async def cancellation(quick: bool) -> dict[str, Any]:
     }
 
 
+RAG_CORPUS = tuple(
+    Document(f"doc-{n}", f"Policy {n}: items of kind {n} can be returned within {n} days.")
+    for n in range(50)
+)
+
+
+def rag_search(name: str, latency_ms: float, down: bool, calls: list[str]) -> SearchProvider:
+    async def search(request: SearchRequest) -> list[Document]:
+        calls.append(name)
+        await asyncio.sleep(latency_ms / 1000)
+        if down:
+            raise ConnectionError(f"{name} is down")
+        return list(RAG_CORPUS[: request.limit])
+
+    return SearchProvider(name, search)
+
+
+def rag_writer(latency_ms: float, calls: list[str]) -> ModelProvider:
+    async def complete(request: ModelRequest) -> dict[str, Any]:
+        calls.append("writer")
+        await asyncio.sleep(latency_ms / 1000)
+        first = request.input["documents"][0]
+        quote = first["text"].split(":")[1].strip()
+        citation = {"evidence_id": first["id"], "quote": quote}
+        return {"text": quote, "claims": [{"text": quote, "citations": [citation]}]}
+
+    return ModelProvider("writer", complete)
+
+
+async def recipe_rag(name: str, down_sources: int, quick: bool) -> dict[str, Any]:
+    calls: list[str] = []
+    sources = [rag_search(f"index-{n}", 10, n < down_sources, calls) for n in range(3)]
+    writer = rag_writer(20, calls)
+
+    @agent(requires=["answer.cited"])
+    async def ask(ctx: Context, question: str) -> ReleaseResult:
+        found = await answer_from_sources(ctx, question, sources, model=writer)
+        return await ctx.release(found.value, evidence=found.evidence)
+
+    rt = Runtime.development(
+        providers=[*sources, writer], agents=[ask], verifiers=[CitationVerifier("answer.cited")]
+    )
+    count = 40 if quick else 400
+
+    async def one(index: int) -> ReleaseResult:
+        async with rt.run(f"{name}-{index}") as ctx:
+            return await ask(ctx, "return policy?")
+
+    latencies, results, elapsed = await timed(count, 32, one)
+    return {
+        "scenario": name,
+        **percentiles(latencies),
+        "rps": round(count / elapsed, 1),
+        "model_calls_per_request": calls.count("writer") / count,
+        "search_calls_per_request": (len(calls) - calls.count("writer")) / count,
+        "decisions": decisions(results),
+    }
+
+
 async def main_async(quick: bool) -> list[dict[str, Any]]:
     runs: list[Callable[[], Awaitable[dict[str, Any]]]] = [
         lambda: agents_scenario("nested-agents-4llm-20ms", nested_parent, quick),
@@ -351,6 +415,8 @@ async def main_async(quick: bool) -> list[dict[str, Any]]:
         lambda: rate_limited("rate-limit-cap32-default", None, quick),
         lambda: rate_limited("rate-limit-cap32-in-flight-32", 32, quick),
         lambda: cancellation(quick),
+        lambda: recipe_rag("recipe-rag-3sources-cap32", 0, quick),
+        lambda: recipe_rag("recipe-rag-1of3-sources-down-cap32", 1, quick),
     ]
     results = []
     for run in runs:
@@ -361,7 +427,7 @@ async def main_async(quick: bool) -> list[dict[str, Any]]:
 
 
 def main() -> None:
-    logging.getLogger("motif.agent.sdk.authoring").setLevel(logging.CRITICAL)
+    logging.getLogger("motif.agent.sdk.security.signing").setLevel(logging.CRITICAL)
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--json", type=Path)

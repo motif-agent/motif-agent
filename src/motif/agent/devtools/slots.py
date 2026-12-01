@@ -6,9 +6,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from motif.agent.core.kernel import OperationKind, Route
-from motif.agent.sdk.nodes import NodeKind, NodeSpec, node_spec_of, route_text
-from motif.agent.sdk.runtime import Runtime
+from motif.agent.core.mediation.kernel import OperationKind, Route
+from motif.agent.sdk.agents.nodes import NodeKind, NodeSpec, node_spec_of, route_text
+from motif.agent.sdk.execution.runtime import Runtime
 
 VERIFIER_SLOT_PREFIX = "verifier:"
 SEMANTIC_EQUIVALENCE_NOTE = (

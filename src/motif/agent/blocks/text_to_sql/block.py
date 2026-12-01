@@ -2,7 +2,8 @@ from collections.abc import Mapping
 from typing import Any
 
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
-from motif.agent.blocks.text_to_sql.service import SqlPolicy, sql_by_model
+from motif.agent.blocks.text_to_sql.policy import SqlPolicy, schema_of_policy
+from motif.agent.blocks.text_to_sql.service import sql_by_model
 from motif.agent.sdk import Context, block
 
 
@@ -22,5 +23,11 @@ async def text_to_sql(
 ) -> str:
     require_attempts(attempts, "blocks/text_to_sql/block.py")
     return await sql_by_model(
-        ctx, model, question, prompt or "", policy, schema or {}, attempts=attempts
+        ctx,
+        model,
+        question,
+        prompt or "",
+        policy,
+        schema_of_policy(policy) if schema is None else schema,
+        attempts=attempts,
     )

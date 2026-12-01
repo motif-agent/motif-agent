@@ -1,3 +1,4 @@
+import itertools
 import json
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -174,7 +175,7 @@ def key_of(subject: str | Mapping[str, Any]) -> str:
 def batches[T](items: Sequence[T], size: int | None) -> list[Sequence[T]]:
     if size is None or not items:
         return [items] if items else []
-    return [items[start : start + size] for start in range(0, len(items), size)]
+    return list(itertools.batched(items, size))
 
 
 @block(

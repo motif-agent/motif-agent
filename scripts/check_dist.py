@@ -36,9 +36,12 @@ SDIST_REQUIRED = (
     "pyproject.toml",
     "README.md",
     "README.ko.md",
+    "docs/recipes.md",
+    "docs/recipes.ko.md",
     "LICENSE",
     "PKG-INFO",
     "scripts/check_dist.py",
+    "tests/conftest.py",
 )
 QUICK_START_HEADING = "## Quick start"
 
@@ -155,8 +158,10 @@ def check_sdist(sdist: Path, version: str) -> None:
     missing = [name for name in SDIST_REQUIRED if name not in names]
     sources = {f"src/{name}" for name in source_files()}
     missing += sorted(sources - names)[:10]
-    tests = sorted(path.name for path in (ROOT / "tests").glob("test_*.py"))
-    missing += [f"tests/{name}" for name in tests if f"tests/{name}" not in names]
+    tests = sorted(
+        path.relative_to(ROOT).as_posix() for path in (ROOT / "tests").rglob("test_*.py")
+    )
+    missing += [name for name in tests if name not in names]
     if missing:
         fail(f"sdist is missing {missing}")
 

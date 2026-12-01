@@ -6,7 +6,7 @@ from typing import Any, Protocol
 
 from motif.agent.core.effects import MediatedContext as MediatedContext
 from motif.agent.core.effects import effect_ids_for
-from motif.agent.core.kernel import Adapter, Operation, OperationKind, Route, json_bytes
+from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route, json_bytes
 
 MODULE = "bridge/tools.py"
 AUTHORIZED = {"authorized": True}

@@ -9,7 +9,7 @@
 - SECURE posture의 run은 기본 principal(`local-user`, `local-tenant`)을 거부합니다(`SecurityConfigurationError`).
   - 해당 입구: `app.arun`, `app.run`, `runtime.run`, `ExecutionRequest`, `OutputGate.check`, `OutputGate.acheck`
   - 할 일: 호출자의 `PrincipalContext`를 넘깁니다. backend는 run 기록을 저장하기 전에 거부합니다.
-- `motif.agent.ext.fastapi.install`은 SECURE 런타임을 `principal=` 없이 받으면 거부합니다.
+- `motif.agent.ext.integrations.fastapi.install`은 SECURE 런타임을 `principal=` 없이 받으면 거부합니다.
 - `MOTIF_ENV=production`이면 DEVELOPMENT posture의 런타임은 만들 때 모두 거부됩니다.
   - 해당 경로: `App.development()`, `Runtime.development()`, `Runtime.local(security=SecurityConfig.development())`, `runtime=` 없는 `OutputGate`
   - 할 일: 운영에서는 SECURE 런타임을 만들어 `OutputGate(runtime=...)`로 넘깁니다.
@@ -65,6 +65,120 @@
 - bridge 문맥 밖의 `observe`는 가장 엄격한 살아 있는 `OtelBridge` 정책을 따릅니다.
 - `OutputGate`의 `GateResult.value`는 검사한 값의 복사본입니다.
 
+### 표준 레시피
+
+- 새 패키지 `motif.agent.recipes`: 블록과 `ctx`만 조합한 `@block` 함수입니다. 결과마다 release할 `value`와 권장 검증기용 `evidence`를 줍니다. 안내는 `docs/recipes.md`, `docs/recipes.ko.md`.
+  - `hybrid_search`: 여러 소스 병렬 검색, RRF 융합, 선택적 재순위, 부분 실패·시간 제한(`SearchFailed`, `SourceFailure`)
+  - `grounded_rag`: `answer_from_sources`, `answer_from_documents`(인용 검증용 근거를 함께 돌려줌)
+  - `document_extraction`: `extract_document`(조각별 병렬 추출, 페이지 위치, 누락·충돌 항목)
+  - `slot_filling`: `fill_slots`(여러 턴 슬롯 채우기, 충돌·해석 불가 값은 다시 물음)
+  - `safe_sql`: `ask_database`(정책 두 번 검사, 정확한 잘림 판정; `sql` extra 필요)
+  - `tool_execution`: `run_tool`(입력·출력 가드레일, 효과 저널, 결과 불명은 `unconfirmed`로 보고)
+  - `summarization`: `summarize_document`(조각별 요약과 순서를 지키는 트리 결합)
+  - `document_comparison`: `compare_documents`(두 문서의 같은 항목 비교, 문서 추출 재사용)
+  - `iterative_refinement`: `revise_until_released`(`revise` 결정의 진단으로 다시 작성)
+- 새 표준 블록 `reconcile`과 `ReconciliationVerifier`: 두 레코드 집합을 키로 맞춰 차이를 나열
+- 레시피를 만들며 보강한 블록과 SDK
+  - `ctx.parallel(*calls, limit=n)`: 동시에 진행하는 호출 수 제한
+  - `EntityType(patterns=...)`: 항목에 패턴을 함께 둠
+  - `SpanInSourceVerifier(source_field=None)`: `evidence_id`로 근거 문서와 위치를 대조
+  - `text_to_sql`: `schema`가 없으면 정책의 테이블과 컬럼을 모델에 알림(이전에는 빈 `{}`)
+  - `json_value`와 코어 스냅숏: 실패할 때만 오류 경로를 만듦(출력·오류 메시지는 같음)
+  - 레시피가 블록 내부 모듈을 읽지 않도록 공개함: `blocks.extract.FoundBy`, `blocks.rerank.MAX_DOCUMENTS`, `blocks.dispatch_tool.Offered`
+  - `answer(prompt=None)`: 다른 모델 블록처럼 `None`이면 기본 지시문을 씀(동작은 같음)
+- `SpanInSourceVerifier.verifier_version`이 `"2"`가 되어 이전 버전이 발급한 Receipt는 재사용되지 않습니다.
+- `scripts/bench_recipes.py`: 레시피와 블록 직접 조합의 코드량, 호출 수, 지연, 메모리 비교
+- `scripts/bench_verification_extended.py`: Grounded RAG 부하 시나리오(정상, 소스 하나 장애) 추가
+- `scripts/eval_recipes.py`: 실제 모델로 레시피 품질을 재는 평가 하네스(모델 없이는 하네스만 확인)
+
+### 구조 정리
+
+- CI에서 examples 저장소의 통합 시험 작업(`integration`)을 뺐습니다. `make integration`, `scripts/run_examples.sh`, `EXAMPLES_READ_TOKEN` 비밀 값도 더는 쓰지 않습니다. 레시피와 블록을 조합한 시나리오는 `make quality`의 `tests/recipes/`가 계속 실행합니다.
+
+- `motif.agent.sdk`, `motif.agent.core`, `motif.agent.ext`를 책임별 하위 패키지로 나눴습니다. **모듈 경로를 직접 import하는 코드는 아래 표대로 바꿔야 합니다.** `from motif.agent.sdk import ...`, `from motif.agent import App`, 블록·레시피 경로는 그대로입니다. 오류 메시지 앞의 경로도 새 파일을 가리킵니다(예: `sdk/execution/runtime.py: ...`).
+  - `core`: `mediation/`(커널, 권한, 주체, 승인, 환경, 라벨), `assurance/`(Receipt, 송출, 등록, 근거), `policy/`(레이어, 번들, 정책 상태), `runs/`(실행 식별, 생명주기, fork, offload, 시계). `audit`, `digest`, `effects`, `signing`은 그대로입니다.
+  - `sdk`: `execution/`, `agents/`, `release/`, `security/`, `audit/`. `basic`, `errors`, `failures`, `testing`은 그대로입니다.
+  - `ext`: `audit/`, `storage/`, `replay/`, `analysis/`, `integrations/`(providers 포함), `trust/`. `fileio`는 그대로입니다.
+
+<details>
+<summary>모듈 경로 이전표</summary>
+
+| 이전 경로 | 새 경로 |
+|---|---|
+| `motif.agent.core.authorization` | `motif.agent.core.mediation.authorization` |
+| `motif.agent.core.bundle` | `motif.agent.core.policy.bundle` |
+| `motif.agent.core.clock` | `motif.agent.core.runs.clock` |
+| `motif.agent.core.environment` | `motif.agent.core.mediation.environment` |
+| `motif.agent.core.evidence` | `motif.agent.core.assurance.evidence` |
+| `motif.agent.core.forking` | `motif.agent.core.runs.forking` |
+| `motif.agent.core.genesis` | `motif.agent.core.policy.genesis` |
+| `motif.agent.core.kernel` | `motif.agent.core.mediation.kernel` |
+| `motif.agent.core.labels` | `motif.agent.core.mediation.labels` |
+| `motif.agent.core.offload` | `motif.agent.core.runs.offload` |
+| `motif.agent.core.permission` | `motif.agent.core.mediation.permission` |
+| `motif.agent.core.permission_value` | `motif.agent.core.mediation.permission_value` |
+| `motif.agent.core.policy` | `motif.agent.core.policy.layers` |
+| `motif.agent.core.principal` | `motif.agent.core.mediation.principal` |
+| `motif.agent.core.receipt` | `motif.agent.core.assurance.receipt` |
+| `motif.agent.core.registry` | `motif.agent.core.assurance.registry` |
+| `motif.agent.core.release` | `motif.agent.core.assurance.release` |
+| `motif.agent.core.run_identity` | `motif.agent.core.runs.run_identity` |
+| `motif.agent.core.run_lifecycle` | `motif.agent.core.runs.run_lifecycle` |
+| `motif.agent.ext.analyzer` | `motif.agent.ext.analysis.analyzer` |
+| `motif.agent.ext.analyzer_calls` | `motif.agent.ext.analysis.calls` |
+| `motif.agent.ext.analyzer_facts` | `motif.agent.ext.analysis.facts` |
+| `motif.agent.ext.analyzer_flow` | `motif.agent.ext.analysis.flow` |
+| `motif.agent.ext.asymmetric` | `motif.agent.ext.trust.asymmetric` |
+| `motif.agent.ext.audit_async` | `motif.agent.ext.audit.asynchronous` |
+| `motif.agent.ext.audit_jsonl` | `motif.agent.ext.audit.jsonl` |
+| `motif.agent.ext.audit_outbox` | `motif.agent.ext.audit.outbox` |
+| `motif.agent.ext.audit_sqlite` | `motif.agent.ext.audit.sqlite` |
+| `motif.agent.ext.authoring` | `motif.agent.ext.trust.authoring` |
+| `motif.agent.ext.chainlog` | `motif.agent.ext.storage.chainlog` |
+| `motif.agent.ext.effects_postgres` | `motif.agent.ext.storage.postgres` |
+| `motif.agent.ext.fastapi` | `motif.agent.ext.integrations.fastapi` |
+| `motif.agent.ext.human_review` | `motif.agent.ext.trust.human_review` |
+| `motif.agent.ext.langchain` | `motif.agent.ext.integrations.langchain` |
+| `motif.agent.ext.mcp` | `motif.agent.ext.integrations.mcp` |
+| `motif.agent.ext.otel` | `motif.agent.ext.integrations.otel` |
+| `motif.agent.ext.persistence` | `motif.agent.ext.storage.persistence` |
+| `motif.agent.ext.replay` | `motif.agent.ext.replay.recording` |
+| `motif.agent.ext.replay_guard` | `motif.agent.ext.replay.guard` |
+| `motif.agent.ext.state_log` | `motif.agent.ext.storage.state_log` |
+| `motif.agent.sdk._run_lifecycle` | `motif.agent.sdk.execution.lifecycle` |
+| `motif.agent.sdk.adapters` | `motif.agent.sdk.execution.adapters` |
+| `motif.agent.sdk.agent_calls` | `motif.agent.sdk.agents.agent_calls` |
+| `motif.agent.sdk.analysis` | `motif.agent.sdk.execution.analysis` |
+| `motif.agent.sdk.audit` | `motif.agent.sdk.audit.emitter` |
+| `motif.agent.sdk.authoring` | `motif.agent.sdk.security.signing` |
+| `motif.agent.sdk.backend` | `motif.agent.sdk.execution.backend` |
+| `motif.agent.sdk.context` | `motif.agent.sdk.execution.context` |
+| `motif.agent.sdk.decorators` | `motif.agent.sdk.agents.decorators` |
+| `motif.agent.sdk.delegation` | `motif.agent.sdk.agents.delegation` |
+| `motif.agent.sdk.development` | `motif.agent.sdk.execution.development` |
+| `motif.agent.sdk.gate` | `motif.agent.sdk.release.gate` |
+| `motif.agent.sdk.limits` | `motif.agent.sdk.execution.limits` |
+| `motif.agent.sdk.nodes` | `motif.agent.sdk.agents.nodes` |
+| `motif.agent.sdk.observation` | `motif.agent.sdk.audit.observation` |
+| `motif.agent.sdk.parallel` | `motif.agent.sdk.execution.parallel` |
+| `motif.agent.sdk.policy_scope` | `motif.agent.sdk.agents.policy_scope` |
+| `motif.agent.sdk.runtime` | `motif.agent.sdk.execution.runtime` |
+| `motif.agent.sdk.scopes` | `motif.agent.sdk.execution.scopes` |
+| `motif.agent.sdk.security` | `motif.agent.sdk.security.config` |
+| `motif.agent.sdk.security_report` | `motif.agent.sdk.security.report` |
+| `motif.agent.sdk.streaming` | `motif.agent.sdk.release.streaming` |
+| `motif.agent.sdk.tool_keys` | `motif.agent.sdk.agents.tool_keys` |
+| `motif.agent.sdk.verification` | `motif.agent.sdk.release.verification` |
+| `motif.agent.sdk.verifier_shape` | `motif.agent.sdk.agents.verifier_shape` |
+| `motif.agent.ext.providers.*` | `motif.agent.ext.integrations.providers.*` |
+
+</details>
+
+
+- 루트에 흩어져 있던 App 계층(`app.py`, `app_*.py`, `module.py`)을 `motif.agent.app` 패키지로 모았습니다. `from motif.agent import App, Module`과 `motif.agent.app`의 공개 이름은 그대로입니다. 내부 모듈 경로는 `motif.agent.app.build`, `.checks`, `.http`, `.posture`, `.registry`, `.trace`, `.module`로 바뀌었고, 오류 메시지 앞의 경로도 새 파일을 가리킵니다(예: `app/application.py: arun: ...`).
+- 시험을 `src`와 같은 패키지 단위로 나눴습니다: `tests/{app,blocks,bridge,core,devtools,ext,recipes,sdk}/`, 저장소 단위 시험은 `tests/project/`. 공용 fake와 support 모듈은 `tests/` 바로 아래에 둡니다.
+- `blocks/text_to_sql`은 `vocabulary.py`(문법 표), `policy.py`(정책 검사), `service.py`(모델 호출)로, `ext/analysis/facts.py`는 `analyzer_flow.py`, `analyzer_calls.py`로 나뉘었습니다. `call_graph_facts`, `call_sites_from_source`, `CallSite`는 `motif.agent.ext.analysis.calls`에서 가져옵니다.
+
 ### 호환성
 
 - main에서 들어온 표준 블록 보강(PR #12, #13)은 공개 API를 깨지 않습니다.
@@ -72,5 +186,5 @@
   - 필수 인자에 기본값이 생김: `CitationVerifier(documents=)`, `GroundingVerifier(prompt=)`, `model_check(prompt=)`
   - 새 공개 모듈: `blocks`, `blocks.answer`, `blocks.chunk`, `blocks.pack_context`
 
-- v0.1.1이 쓴 파일 저널과 JSONL 감사 로그를 읽고 복구할 수 있습니다(`tests/test_data_compatibility.py`).
+- v0.1.1이 쓴 파일 저널과 JSONL 감사 로그를 읽고 복구할 수 있습니다(`tests/project/test_data_compatibility.py`).
 - 동시 쓰기를 묶은 저널 batch 기록은 v0.1.1이 열지 못합니다. 롤백할 수 있어야 하면 `FileEffectJournal(max_batch=1)`을 씁니다.

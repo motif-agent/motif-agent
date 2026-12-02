@@ -1,5 +1,3 @@
-"""Check documentation facts against a motif-agent source checkout."""
-
 import argparse
 import ast
 import re

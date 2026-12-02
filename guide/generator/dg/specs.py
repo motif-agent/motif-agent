@@ -1,5 +1,3 @@
-"""Diagram definitions. Coordinates are hand-placed; labels are bilingual."""
-
 from .kit import Diagram, Sequence, tw
 
 REGISTRY = {}
@@ -141,7 +139,6 @@ def release_decision(lang):
 
 
 def _stages(d, x, y, w, items, pitch=64):
-    """Vertical stack of check stages; each shows the reason it can raise."""
     boxes = []
     for index, (title, reasons, kind) in enumerate(items):
         yy = y + index * pitch

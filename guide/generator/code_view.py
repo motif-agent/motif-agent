@@ -1,5 +1,3 @@
-"""Render the published code blocks without changing their text."""
-
 import re
 import tokenize
 from html import escape, unescape

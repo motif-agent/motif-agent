@@ -1,5 +1,3 @@
-"""Assemble the branded Pages entry and the existing single-file guide."""
-
 import json
 import sys
 from pathlib import Path

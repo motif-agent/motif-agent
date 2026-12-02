@@ -1,5 +1,3 @@
-"""Design tokens and stylesheet shared by every Motif technical diagram."""
-
 import re
 
 LIGHT = {
@@ -81,7 +79,6 @@ RULES = """
 
 
 def docs_css():
-    """Stylesheet for inline diagrams that follow the host page theme."""
     light_palette = {k: v for k, v in LIGHT.items() if k != "bg"}
     dark_palette = {k: v for k, v in DARK.items() if k != "bg"}
     light = variables(light_palette, ".dg")
@@ -112,6 +109,5 @@ def docs_css():
 
 
 def standalone_css(palette):
-    """Stylesheet for a self-contained SVG asset with literal colors."""
     root = variables({**palette}, "svg") + f"svg{{--dg-mono:{FONT_MONO};font-family:{FONT_SANS}}}"
     return root + "\n" + RULES

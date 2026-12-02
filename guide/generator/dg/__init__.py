@@ -1,5 +1,3 @@
-"""Custom SVG technical diagrams for the Motif documentation."""
-
 import re
 import xml.etree.ElementTree as ET
 from html import escape, unescape
@@ -23,7 +21,6 @@ def build(name, lang):
 
 
 def figure(name, lang):
-    """Theme-linked inline figure used in the guide."""
     diagram = build(name, lang)
     caption = f"<figcaption>{escape(diagram.title)}</figcaption>"
     label = escape(diagram.title, quote=True)
@@ -32,7 +29,6 @@ def figure(name, lang):
 
 
 def standalone(name, lang, theme):
-    """Self-contained SVG asset with literal colors, for GitHub README."""
     palette = tokens.DARK if theme == "dark" else tokens.LIGHT
     diagram = build(name, lang)
     return diagram.svg(extra_style=tokens.standalone_css(palette), standalone=True, bg=True)
@@ -42,7 +38,6 @@ TEXT = re.compile(r"(<(?:text|title|desc)\b[^>]*)(>)(.*?)(</(?:text|title|desc)>
 
 
 def bilingual(name):
-    """Inline SVG for a page that switches language in place: English text carries data-ko."""
     english, korean = build(name, "en").svg(), build(name, "ko").svg()
     translated = [match.group(3) for match in TEXT.finditer(korean)]
     counter = iter(translated)
@@ -58,7 +53,6 @@ def bilingual(name):
 
 
 def validate():
-    """Parse every diagram in both languages and both themes; raise on malformed SVG."""
     for name in names():
         for lang in ("en", "ko"):
             ET.fromstring(build(name, lang).svg(standalone=True))

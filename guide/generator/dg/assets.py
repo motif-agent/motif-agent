@@ -1,5 +1,3 @@
-"""Write the standalone README diagram assets: python3 -m dg.assets OUTPUT_DIR."""
-
 import sys
 from pathlib import Path
 

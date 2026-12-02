@@ -1,10 +1,3 @@
-"""Small SVG drawing kit for Motif technical diagrams.
-
-Every diagram is laid out by hand with explicit coordinates. The kit only supplies
-shared shapes, orthogonal edges, arrow markers and text metrics so that all
-diagrams use one visual system.
-"""
-
 from html import escape
 
 NARROW = set("ijlft.,:;|!'()[]/\\ I`")
@@ -12,7 +5,6 @@ WIDE = set("mwMW@%")
 
 
 def tw(text, size=13, mono=False):
-    """Approximate rendered width of ``text`` in px."""
     if mono:
         return sum(size * (1.0 if ord(c) > 0x2E80 else 0.6) for c in text)
     total = 0.0
@@ -40,7 +32,6 @@ def pts(points):
 
 
 def rounded(points, radius=8):
-    """Orthogonal polyline with rounded corners."""
     if len(points) < 2:
         return ""
     d = [f"M{num(points[0][0])} {num(points[0][1])}"]
@@ -218,7 +209,6 @@ class Diagram:
         self.text(x, y, value, "dg-l" + (f" {tone}" if tone else ""), anchor, mono, halo=halo, layer="label")
 
     def legend(self, x, y, items, gap=22):
-        """items: (kind, text). Draws a one-line legend of edge styles."""
         cx = x
         for kind, text in items:
             cls = "dg-e" + ("" if kind == "flow" else f" {kind}")
@@ -276,7 +266,6 @@ def _longest(points):
 
 
 class Sequence:
-    """Sequence diagram with lifelines, activations and fragments."""
 
     def __init__(self, diagram, lanes, left, pitch, top=16, head_h=44, head_w=None, bottom=None):
         self.d = diagram
@@ -328,7 +317,6 @@ class Sequence:
 
 
 class _Group:
-    """Wrap everything drawn inside the block in <g class=...> on each layer."""
 
     def __init__(self, diagram, cls):
         self.d, self.cls = diagram, cls

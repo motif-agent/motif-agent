@@ -1,5 +1,3 @@
-"""Build the standalone bilingual guide from its content and navigation."""
-
 import argparse
 import html
 import json
@@ -15,7 +13,6 @@ LANGUAGES = ("ko", "en")
 
 
 class Content(HTMLParser):
-    """Collect section identifiers and local links for build-time validation."""
 
     def __init__(self, source):
         super().__init__()

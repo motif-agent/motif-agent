@@ -49,8 +49,6 @@
 
     if (!isHome && source.isConnected) {
       const fragment = source.content.cloneNode(true);
-      // Cloned template scripts run as soon as they are inserted. Hold them back
-      // so each runs exactly once, after the docs shell is initialized.
       const pending = [];
       for (const original of fragment.querySelectorAll("script")) {
         if (original.type && original.type !== "text/javascript") continue;
@@ -81,8 +79,6 @@
 
     if (!isHome && event && changedPage) docs.querySelector("#main").focus({ preventScroll: true });
 
-    // The guide's hash handler scrolls to the top. Restore a landing anchor
-    // after both route handlers have run.
     if (isHome) {
       requestAnimationFrame(() => {
         if (location.hash !== hash) return;
@@ -135,8 +131,6 @@
   const eventLabels = diagram.querySelectorAll("[data-runtime-event]");
   let traceTimer;
 
-  // Reveal the audit events one at a time so the order of decisions is visible.
-  // With reduced motion the complete trace is shown at once.
   function showTrace(text) {
     clearInterval(traceTimer);
     const steps = text.split(" / ");
@@ -172,7 +166,6 @@
     option.addEventListener("click", () => setScenario(option.dataset.scenario));
   }
 
-  // Play the trace once when the diagram first scrolls into view.
   if ("IntersectionObserver" in window) {
     const seen = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;

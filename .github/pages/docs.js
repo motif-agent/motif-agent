@@ -35,7 +35,7 @@
     const [id, raw = ""] = location.hash.slice(1).split("/", 2);
     if (!id) return { page: "home" };
     let anchor = raw;
-    try { anchor = decodeURIComponent(raw); } catch { /* Keep malformed anchors inert. */ }
+    try { anchor = decodeURIComponent(raw); } catch {}
     if (id === "home") return { page: id, anchor };
     return window.resolveDocRoute(id, anchor);
   }
@@ -369,7 +369,6 @@
       }
     });
     ui.dialog.addEventListener("keydown", (event) => {
-      // A search field clears itself on Escape before the dialog can cancel; close at once instead.
       if (event.key === "Escape") { event.preventDefault(); ui.dialog.close(); return; }
       const results = [...ui.results.querySelectorAll("a")];
       if (!results.length) return;

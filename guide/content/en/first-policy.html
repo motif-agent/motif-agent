@@ -1,4 +1,5 @@
 <p class="lead">Register two local routes and let the agent call only <code>local</code>. A request to the other registered route is denied before its model function runs.</p>
+%%DIAGRAM:scope_decision%%
 <h2 id="scope">Declare a call scope</h2>
 <p>Save this as <code>first_policy.py</code> in the same directory as <a href="#getting-started/run">first_agent.py</a>.</p>
 <div class="snip"><div class="snip-head"><span>first_policy.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%FIRST_POLICY_CODE%%</code></pre></div>
@@ -6,11 +7,5 @@
 <pre class="code" data-language="bash" tabindex="0"><code>python first_policy.py</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>release refunds
 out-of-scope call denied</code></pre>
-<figure class="doc-flow doc-decision"><figcaption>Call-scope decision</figcaption>
-<div class="doc-question">Is the registered route in <code>calls</code>?</div>
-<ul>
-<li><strong>Yes · <code>local</code></strong><span>Run the model, then evaluate the candidate.</span></li>
-<li><strong>No · <code>backup</code></strong><span>Raise <code>MediationDenied</code> before dispatch.</span></li>
-</ul></figure>
 <p>A route is a tuple of operation kind, resource and action. For <code>ctx.model("local", …)</code>, use <code>(OperationKind.MODEL_CALL, "local", MODEL_ACTION)</code>. <code>MODEL_ACTION</code> is <code>"complete"</code>. In SECURE posture, the route also needs authorization under the active policy and principal grants.</p>
 <p>Next, <a href="#first-verification">require a check on the value returned by the allowed call</a>.</p>

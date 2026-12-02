@@ -4,12 +4,11 @@
 from motif.agent.blocks.chunk import chunk
 
 total = evaluate(&quot;price * quantity&quot;, {&quot;price&quot;: 12, &quot;quantity&quot;: 3})
-print(total)  # 36 (Decimal)
+print(total)
 
-# Inside an active run:
 parts = await chunk(ctx, &quot;Returns within 30 days.&quot;, document_id=&quot;returns-v1&quot;,
                     size=120, overlap=20)
-print(parts[0].text)  # Returns within 30 days.</code></pre>
+print(parts[0].text)</code></pre>
 <ul>
 <li><strong>Service function.</strong> Use the provider-independent logic without a run when the block exposes a service function. If you supply a direct provider, its calls stay under application control.</li>
 <li><strong>Managed block.</strong> Register a provider adapter on the runtime and call the block with <code>ctx</code>. Its provider calls use the runtime’s routes.</li>

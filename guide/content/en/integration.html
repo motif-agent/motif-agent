@@ -25,6 +25,7 @@ block failed:answer.present</code></pre>
 {"decision":"release","reason":"ok","value":{"greeting":"Hello"}}</code></pre>
 
 <h2 id="bridges">Reuse an SDK client or framework</h2>
+%%DIAGRAM:bridges%%
 <table><thead><tr><th scope="col">Integration</th><th scope="col">Managed path</th></tr></thead><tbody>
 <tr><th scope="row">HTTP and provider SDKs</th><td>Register a provider with <code>app.provider(name, origins=[...])</code>. Within the run, <code>app.http(name).client(ctx)</code> gives an HTTP client over the managed transport. <code>ctx.anthropic(...)</code> uses the registered Anthropic provider. Allow only the upstream origins your app needs.</td></tr>
 <tr><th scope="row">LangChain</th><td>The <code>langchain</code> extra exposes <code>chat_model_adapter</code> and <code>MediatedChatModel</code> in <code>motif.agent.ext.integrations.langchain</code>. Use <code>ainvoke</code> with the mediated model and register the matching model route.</td></tr>

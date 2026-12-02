@@ -1,13 +1,7 @@
 <p class="lead">Motif makes two decisions independently. Mediation authorizes a managed operation before it reaches the adapter. Release decides whether a specific candidate may leave the run.</p>
 
 <h2 id="architecture">Components and responsibilities</h2>
-<figure class="doc-flow doc-decision"><figcaption>How runtime components connect</figcaption>
-<div class="doc-question">App / Module configure Runtime. Each run gives the agent a Context.</div>
-<ul>
-<li><strong>Managed call</strong><span>Context → mediation kernel → adapter. The adapter receives the approved operation and returns data.</span></li>
-<li><strong>Candidate release</strong><span>Context → verifiers and receipt store → release gate. The application receives the decision.</span></li>
-<li><strong>Runtime records</strong><span>The effect journal records tool state. The audit sink receives execution and decision events.</span></li>
-</ul></figure>
+%%DIAGRAM:architecture%%
 <table><thead><tr><th scope="col">Component</th><th scope="col">Responsibility</th></tr></thead><tbody>
 <tr><th scope="row"><code>App</code> and <code>Module</code></th><td>Assemble agents, tools, models and checks. A module groups declarations for inclusion in an app.</td></tr>
 <tr><th scope="row"><code>Runtime</code> and <code>Context</code></th><td>The runtime owns configuration and run lifecycle. Each active context carries run identity, principal and operations for that run.</td></tr>
@@ -18,24 +12,13 @@
 <p>Integrations connect the SDK to provider clients, web frameworks and storage. Extensions run with the privileges of the host application.</p>
 
 <h2 id="flow">Follow a run</h2>
-<figure class="doc-flow"><figcaption>Run lifecycle</figcaption>
-<ol class="doc-flow-steps">
-<li><strong>Application</strong><span>Open a run with a principal</span></li>
-<li><strong>Agent</strong><span>Use Context for managed operations</span></li>
-<li><strong>Release gate</strong><span>Evaluate the candidate and evidence</span></li>
-<li><strong>Application</strong><span>Deliver a released value and exit the run</span></li>
-</ol></figure>
+%%DIAGRAM:run_lifecycle%%
 <h2 id="layers">Policy layers</h2>
 <p>A <strong>contract</strong> is the combination of declared routes and scopes, the policy that decides what is allowed, and the verification requirements for release. Operation checks and output requirements address different risks. A release decision does not reverse an authorized write.</p>
 <p>In SECURE posture you can deliver policy as a signed bundle. The application supplies identity, trusted keys, adapters, verifiers and durable storage according to its deployment.</p>
 
 <h2 id="boundaries">Trust and enforcement boundaries</h2>
-<figure class="doc-flow doc-decision"><figcaption>Enforcement boundary</figcaption>
-<div class="doc-question">Which path carries the operation or value?</div>
-<ul>
-<li><strong>Through Context or a configured bridge</strong><span>Motif applies the configured controls to the managed path.</span></li>
-<li><strong>Direct Python, SDK or HTTP access</strong><span>The host owns process isolation, credentials and egress.</span></li>
-</ul></figure>
+%%DIAGRAM:trust_boundary%%
 <table><thead><tr><th scope="col">Motif enforces</th><th scope="col">Application owns</th></tr></thead><tbody>
 <tr><td>Registered operations sent through the context or a configured bridge.</td><td>Direct SDK calls, arbitrary Python, process isolation, network access and credentials.</td></tr>
 <tr><td>Policy conditions on candidates submitted to the gate.</td><td>Whether every delivery path uses the gate and whether the selected verifiers cover the relevant risks.</td></tr>

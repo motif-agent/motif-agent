@@ -45,39 +45,7 @@
         </div>
       </div>
       <div class="runtime-grid">
-        <svg class="runtime-map" viewBox="0 0 1090 332" role="img" aria-labelledby="runtime-map-title runtime-map-description">
-          <title id="runtime-map-title" data-ko="호출 중재와 결과 송출">Mediated calls and controlled release</title>
-          <desc id="runtime-map-description" data-ko="커널은 요청을 평가한 뒤 어댑터 호출용 Permit을 발급합니다. 저널을 사용하는 도구의 실행 의도는 호출 전에 기록됩니다. 송출 게이트는 후보 결과가 요구되는 검증 근거를 갖췄는지 평가합니다. 각 경로에서 감사 이벤트를 기록합니다.">The kernel evaluates an agent request before issuing a Permit for an adapter call. Journaled tool calls record intent before dispatch. Separately, the Release Gate checks required verification evidence for a proposed output. Each path emits audit events.</desc>
-          <defs><marker id="runtime-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1l5 3-5 3" fill="none" stroke="#737373"/></marker></defs>
-          <text class="map-label" x="25" y="34" data-ko="호출 중재">CALL MEDIATION</text>
-          <text class="map-label" x="25" y="188" data-ko="결과 송출">OUTPUT RELEASE</text>
-          <path class="map-arrow deny-edge" d="M336 56V42H990V54"/>
-          <path class="map-arrow" d="M203 80H244"/><path class="map-arrow map-after-policy" d="M425 80H466 M647 80H688"/>
-          <path class="map-arrow map-after-policy" d="M869 80H908"/>
-          <path class="map-arrow journal-edge map-after-policy" d="M556 104v14 M647 136h133v-32"/>
-          <path class="map-arrow" d="M203 234H244 M425 234H466 M647 234H688 M869 234H908"/>
-          <path class="map-tap" d="M112 104v46h956 M990 104v46 M112 258v34h878v-34 M778 258v34 M555 258v34"/>
-          <path class="map-tap" d="M1068 150v142H990"/>
-          <g class="map-node" transform="translate(25 56)"><rect width="178" height="48"/><text x="89" y="29" data-ko="에이전트 요청">Agent request</text></g>
-          <g class="map-node" transform="translate(247 56)"><rect width="178" height="48"/><text x="89" y="29" data-ko="정책 평가">Policy evaluation</text></g>
-          <g class="map-node map-after-policy" transform="translate(469 56)"><rect width="178" height="48"/><text x="89" y="29">Permit</text></g>
-          <g class="map-node map-after-policy" transform="translate(691 56)"><rect width="178" height="48"/><text x="89" y="29" data-ko="중재 실행">Mediated execution</text></g>
-          <g class="map-node map-state call-state" transform="translate(911 56)"><rect width="154" height="48"/><text x="77" y="29" data-runtime-call>Authorized</text></g>
-          <g class="map-node map-after-policy" transform="translate(469 118)"><rect width="178" height="36"/><text x="89" y="23" data-ko="효과 저널">Effect Journal</text></g>
-          <text class="map-label journal-label" x="797" y="130" data-ko="도구 효과 상태">TOOL EFFECT STATE</text>
-          <g class="map-node" transform="translate(25 210)"><rect width="178" height="48"/><text x="89" y="29" data-ko="후보 결과">Output candidate</text></g>
-          <g class="map-node" transform="translate(247 210)"><rect width="178" height="48"/><text x="89" y="29" data-ko="검증">Verification</text></g>
-          <g class="map-node" transform="translate(469 210)"><rect width="178" height="48"/><text x="89" y="29" data-runtime-receipt>Receipt / PASS</text></g>
-          <g class="map-node" transform="translate(691 210)"><rect width="178" height="48"/><text x="89" y="29" data-ko="송출 게이트">Release Gate</text></g>
-          <g class="map-node map-state release-state" transform="translate(911 210)"><rect width="154" height="48"/><text x="77" y="29" data-runtime-result>Released</text></g>
-          <text class="map-label" x="25" y="315" data-ko="감사 추적">AUDIT TRACE</text>
-          <text class="map-event" x="149" y="315" data-runtime-event>operation.authorized  /  verification.completed  /  release.decided</text>
-        </svg>
-        <div class="runtime-compact">
-          <div><h3 data-ko="호출 중재">Call mediation</h3><p><span data-ko="에이전트 요청 → 정책 평가">Agent request → Policy evaluation</span> <span class="compact-after-policy" data-ko=" → Permit → 중재 실행"> → Permit → Mediated execution</span></p><p class="runtime-note" data-ko="도구를 호출하기 전에 저널에 실행 의도를 기록합니다.">The journal records tool intent before dispatch.</p><strong class="call-state" data-runtime-call>Authorized</strong></div>
-          <div><h3 data-ko="결과 송출">Output release</h3><p data-ko="후보 결과 → 검증 → Receipt → 송출 게이트">Output candidate → Verification → Receipt → Release Gate</p><p class="runtime-note" data-runtime-receipt>Receipt / PASS</p><strong class="release-state" data-runtime-result>Released</strong></div>
-          <div><h3 data-ko="감사 추적">Audit trace</h3><p class="runtime-note" data-runtime-event>operation.authorized / verification.completed / release.decided</p></div>
-        </div>
+        <div class="runtime-scroll dg" tabindex="0" role="group" aria-labelledby="runtime-title">%%RUNTIME_MAP%%</div>
       </div>
       <figcaption class="runtime-caption" aria-live="polite">A permitted call can run. The gate releases the output after the required verification passes.</figcaption>
     </figure>

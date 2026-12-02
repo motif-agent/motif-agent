@@ -1,6 +1,5 @@
-"""Assemble the branded Pages entry and the existing single-file guide."""
-
 import json
+import sys
 from pathlib import Path
 from runpy import run_path
 from shutil import copyfile, copytree
@@ -11,6 +10,9 @@ GUIDE = ROOT / "guide/generator"
 
 
 def build():
+    sys.path.insert(0, str(GUIDE))
+    import dg
+
     target = ROOT / "_site"
     target.mkdir(exist_ok=True)
     head = (PAGES / "head.html").read_text(encoding="utf-8")
@@ -19,7 +21,7 @@ def build():
     build_guide = run_path(str(GUIDE / "build.py"))["build"]
     guide = build_guide(embed_code_styles=False)
     code_view = run_path(str(GUIDE / "code_view.py"))
-    home = code_view["highlight_blocks"](home)
+    home = code_view["highlight_blocks"](home).replace("%%RUNTIME_MAP%%", dg.bilingual("home_runtime"))
     sitemap = json.loads((GUIDE / "sitemap.json").read_text(encoding="utf-8"))
     catalog_json = json.dumps(sitemap, ensure_ascii=False).replace("<", "\\u003c")
     (target / "index.html").write_text(
@@ -33,6 +35,7 @@ def build():
     for name in ("home.css", "home.js", "docs.css", "docs.js", "navigation.css"):
         copyfile(PAGES / name, target / name)
     copyfile(GUIDE / "code_view.css", target / "code-view.css")
+    (target / "diagrams.css").write_text(dg.css() + "\n", encoding="utf-8")
     copyfile(ROOT / ".github/assets/social-preview.png", target / "social-preview.png")
     copyfile(ROOT / ".github/assets/logo.svg", target / "favicon.svg")
     copytree(ROOT / ".github/assets", target / "assets", dirs_exist_ok=True)

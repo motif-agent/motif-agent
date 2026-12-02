@@ -1,4 +1,5 @@
 <p class="lead"><code>answer.present</code>를 필수 검사로 지정합니다. 두 호출 모두 허용된 모델에서 실행되지만, 빈 답변은 송출 게이트를 통과하지 못합니다.</p>
+%%DIAGRAM:release_decision%%
 <h2 id="require">필수 검사 등록하기</h2>
 <p><a href="#getting-started/run">first_agent.py</a>와 같은 디렉터리에 <code>first_verification.py</code>로 저장하세요.</p>
 <div class="snip"><div class="snip-head"><span>first_verification.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%FIRST_VERIFICATION_CODE%%</code></pre></div>
@@ -6,12 +7,6 @@
 <pre class="code" data-language="bash" tabindex="0"><code>python first_verification.py</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>release ok refunds
 block failed:answer.present None</code></pre>
-<figure class="doc-flow doc-decision"><figcaption>강제 모드의 송출 판정</figcaption>
-<div class="doc-question">후보 결과가 <code>answer.present</code>를 충족하나요?</div>
-<ul>
-<li><strong>예 · <code>release</code></strong><span>애플리케이션이 <code>result.value</code>를 사용할 수 있습니다.</span></li>
-<li><strong>아니요 · <code>block</code></strong><span><code>reason</code>으로 원인을 확인합니다. 후보 값은 공개되지 않습니다.</span></li>
-</ul></figure>
 <p><code>@app.check</code>로 검사를 등록합니다. <code>requires</code>에는 이 에이전트에 적용할 필수 검사를 지정합니다. 두 이름이 일치해야 합니다. 적합한 검증 기록이 없으면 <code>ctx.release</code>가 필수 검사를 실행합니다.</p>
 <h2 id="next">프로젝트에 적용하기</h2>
 <ul>

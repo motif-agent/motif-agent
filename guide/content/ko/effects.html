@@ -23,13 +23,7 @@ async def record_ticket() -&gt; None:
 <p><code>ctx.call(resource, action, value, effect_id=...)</code>은 디스패치 전에 실행 의도를 기록합니다. 같은 작업과 페이로드에는 같은 ID를 사용하고 <code>#</code>은 저널에 예약해 둡니다. 이미 기록된 ID로 다시 호출하면 도구를 실행하지 않고 <code>EffectIdConflict</code>를 발생시킵니다. 외부 API가 멱등성을 지원한다면 어댑터에서 <code>Operation.effect_id</code>를 외부 요청의 멱등 키로 전달하세요.</p>
 
 <h2 id="states">저널 상태 읽기</h2>
-<figure class="doc-flow"><figcaption>새 효과의 실행 흐름</figcaption>
-<ol class="doc-flow-steps">
-<li><strong>intent_recorded</strong><span>경로와 입력 해시 기록</span></li>
-<li><strong>authorized</strong><span>중재에서 Permit 발급</span></li>
-<li><strong>dispatched</strong><span>호출이 프로바이더에 도달할 수 있음</span></li>
-<li><strong>confirmed / failed / unknown</strong><span>확인된 실행 결과 기록</span></li>
-</ol></figure>
+%%DIAGRAM:effect_states%%
 <table><thead><tr><th scope="col">상태</th><th scope="col">의미와 대응</th></tr></thead><tbody>
 <tr><th scope="row"><code>intent_recorded</code>, <code>authorized</code></th><td>이번 시도에서 디스패치가 기록되지 않았습니다. 복구 과정은 한 번도 실행되지 않았다고 확정하기 전에 이전 디스패치 이력을 확인합니다.</td></tr>
 <tr><th scope="row"><code>dispatched</code></th><td>저널이 디스패치 경계를 넘었습니다. 중단된 호출은 이미 적용되었을 가능성을 고려합니다.</td></tr>

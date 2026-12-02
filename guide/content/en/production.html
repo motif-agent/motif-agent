@@ -1,12 +1,6 @@
 <p class="lead">Build a SECURE app from a signed policy, authenticated identity, receipt keys, audit and an effect journal.</p>
 <h2 id="configure">Assemble a SECURE app</h2>
-<figure class="doc-flow"><figcaption>Configuration order</figcaption>
-<ol class="doc-flow-steps">
-<li><strong>Policy issuer</strong><span>Sign the bundle offline</span></li>
-<li><strong>PolicyHolder</strong><span>Verify and activate the bundle</span></li>
-<li><strong>App.secure</strong><span>Attach adapters, checks and stores</span></li>
-<li><strong>Request</strong><span>Authenticate and pass PrincipalContext</span></li>
-</ol></figure>
+%%DIAGRAM:production%%
 <pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[asymmetric]==0.2.0&quot;</code></pre>
 <h3 id="sign-policy">1. Sign the policy where you manage policy keys</h3>
 <p>Call <code>sign_policy</code> with the policy Ed25519 signer and <code>version=1</code> for the first deployment. Transfer the returned bundle bytes and distribute the trusted public key through your deployment configuration. Keep the policy private key with the issuer.</p><div class="snip"><div class="snip-head"><span>policy_bundle.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%POLICY_BUNDLE_CODE%%</code></pre></div><table><thead><tr><th scope="col">Policy field</th><th scope="col">Choose a value</th></tr></thead><tbody>

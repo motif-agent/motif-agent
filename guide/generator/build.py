@@ -1,8 +1,7 @@
-"""Build the standalone bilingual guide from its content and navigation."""
-
 import argparse
 import html
 import json
+import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from runpy import run_path
@@ -14,7 +13,6 @@ LANGUAGES = ("ko", "en")
 
 
 class Content(HTMLParser):
-    """Collect section identifiers and local links for build-time validation."""
 
     def __init__(self, source):
         super().__init__()
@@ -39,6 +37,9 @@ def script_json(value):
 
 
 def build(*, embed_code_styles=True):
+    sys.path.insert(0, str(HERE))
+    import dg
+
     highlight_blocks = run_path(str(HERE / "code_view.py"))["highlight_blocks"]
     catalog = json.loads(read(HERE / "sitemap.json"))
     items = [item for group in catalog["categories"] for item in group["items"]]
@@ -66,6 +67,8 @@ def build(*, embed_code_styles=True):
             body = read(path)
             for name, snippet in code.items():
                 body = body.replace(f"%%{name}_CODE%%", snippet)
+            for name in dg.names():
+                body = body.replace(f"%%DIAGRAM:{name}%%", dg.figure(name, language))
             content = Content(body)
             if len(content.anchors) != len(set(content.anchors)):
                 raise ValueError(f"{path}: duplicate section ID")
@@ -106,6 +109,7 @@ def build(*, embed_code_styles=True):
 
     replacements = {
         "CODE_STYLES": read(HERE / "code_view.css") if embed_code_styles else "",
+        "DIAGRAM_STYLES": dg.css(),
         "NAV": "".join(nav),
         "VIEWS": "\n".join(pages),
         "I18N": script_json(translations),
@@ -129,6 +133,10 @@ def main():
         + build() + '</body>\n</html>\n'
     )
     if args.check:
+        sys.path.insert(0, str(HERE))
+        import dg
+
+        dg.validate()
         if read(OUTPUT) != page:
             parser.error("guide/index.html is stale. Run guide/generator/build.py")
     else:

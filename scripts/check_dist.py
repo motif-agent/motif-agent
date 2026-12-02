@@ -27,7 +27,7 @@ SDIST_REQUIRED = (
     "scripts/check_dist.py",
     "tests/conftest.py",
 )
-QUICK_START_HEADING = "## Quick start"
+QUICK_START_HEADING = "## Quick Start"
 
 IMPORT_EVERY_MODULE = """
 import importlib, json, pkgutil, sys
@@ -177,10 +177,11 @@ def _missing_extra(reason: str) -> bool:
     return reason.startswith(("ImportError", "ModuleNotFoundError")) and INSTALL_HINT in reason
 
 
-def quick_start() -> str:
+def quick_start(language: str = "python") -> str:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     section = readme[readme.index(QUICK_START_HEADING) :]
-    start = section.index("```python\n") + len("```python\n")
+    fence = f"```{language}\n"
+    start = section.index(fence) + len(fence)
     return section[start : section.index("```", start)]
 
 
@@ -194,8 +195,9 @@ def check_base_install(wheel: Path, python: str) -> str:
             fail(f"motif-agent --help printed {usage[:80]!r}")
         run([str(interpreter), "-I", "-m", "motif.agent.devtools", "--help"], cwd=workdir)
         printed = run([str(interpreter), "-I", "-c", quick_start()], cwd=workdir).stdout
-        if printed.strip() != "release":
-            fail(f"README quick start printed {printed!r}, expected 'release'")
+        expected = quick_start("text")
+        if printed != expected:
+            fail(f"README quick start printed {printed!r}, expected {expected!r}")
     return f"base install: {modules} modules, CLI and README quick start ok"
 
 

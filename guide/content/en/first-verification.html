@@ -1,0 +1,22 @@
+<p class="lead">Require a check called <code>answer.present</code>. Both calls reach the allowed model, and the release gate withholds its empty answer.</p>
+<h2 id="require">Register and require a check</h2>
+<p>Use the same directory as <a href="#getting-started/run">first_agent.py</a>. Save the script as <code>first_verification.py</code>.</p>
+<div class="snip"><div class="snip-head"><span>first_verification.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%FIRST_VERIFICATION_CODE%%</code></pre></div>
+<h2 id="release">Read the release decision</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>python first_verification.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>release ok refunds
+block failed:answer.present None</code></pre>
+<figure class="doc-flow doc-decision"><figcaption>Release with enforcement enabled</figcaption>
+<div class="doc-question">Does the candidate satisfy <code>answer.present</code>?</div>
+<ul>
+<li><strong>Yes · <code>release</code></strong><span>The application can use <code>result.value</code>.</span></li>
+<li><strong>No · <code>block</code></strong><span>Read <code>reason</code>. The value is withheld.</span></li>
+</ul></figure>
+<p><code>@app.check</code> registers the check. <code>requires</code> makes it mandatory for this agent. The two strings must match. <code>ctx.release</code> runs the required check when suitable verification is missing.</p>
+<h2 id="next">Apply Motif to your project</h2>
+<ul>
+<li><a href="#a1/output">Check the output of an existing workflow</a> with <code>OutputGate</code>.</li>
+<li><a href="#a1/fastapi">Return a gated response from FastAPI</a>.</li>
+<li><a href="#c4/evidence">Attach evidence</a> when a check depends on source documents.</li>
+<li><a href="#quickstart">Configure a SECURE runtime</a> for authenticated production requests.</li>
+</ul>

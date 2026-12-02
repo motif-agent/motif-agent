@@ -1,9 +1,35 @@
 <p class="lead">외부에 부수 효과를 남기는 작업은 저널에 기록하는 호출로 실행하세요. 시간이 초과되거나 응답을 잃으면 실행을 종료한 뒤에도 도구가 작업을 적용했는지 알 수 없을 수 있습니다.</p>
 
 <h2 id="identity">업무 작업마다 안정적인 키 지정하기</h2>
+<p>이 코드는 외부 서비스 없이 효과를 기록합니다. 비동기 코드에서 <code>await record_ticket()</code>을 실행하면 <code>confirmed True</code>가 출력됩니다.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime, register
+
+
+@register(&quot;ticket&quot;, &quot;create&quot;)
+async def create_ticket(ticket_id: str) -&gt; dict:
+    return {&quot;ticket_id&quot;: ticket_id, &quot;status&quot;: &quot;created&quot;}
+
+
+async def record_ticket() -&gt; None:
+    runtime = Runtime.development(registered=[create_ticket])
+    try:
+        async with runtime.run(&quot;request-42&quot;) as ctx:
+            result = await ctx.call(
+                &quot;ticket&quot;, &quot;create&quot;, {&quot;ticket_id&quot;: &quot;T-42&quot;}, effect_id=&quot;ticket-T-42&quot;
+            )
+            print(result.state, result.succeeded)
+    finally:
+        await runtime.aclose()</code></pre>
 <p><code>ctx.call(resource, action, value, effect_id=...)</code>은 디스패치 전에 실행 의도를 기록합니다. 같은 작업과 페이로드에는 같은 ID를 사용하고 <code>#</code>은 저널에 예약해 둡니다. 이미 기록된 ID로 다시 호출하면 도구를 실행하지 않고 <code>EffectIdConflict</code>를 발생시킵니다. 외부 API가 멱등성을 지원한다면 어댑터에서 <code>Operation.effect_id</code>를 외부 요청의 멱등 키로 전달하세요.</p>
 
 <h2 id="states">저널 상태 읽기</h2>
+<figure class="doc-flow"><figcaption>새 효과의 실행 흐름</figcaption>
+<ol class="doc-flow-steps">
+<li><strong>intent_recorded</strong><span>경로와 입력 해시 기록</span></li>
+<li><strong>authorized</strong><span>중재에서 Permit 발급</span></li>
+<li><strong>dispatched</strong><span>호출이 프로바이더에 도달할 수 있음</span></li>
+<li><strong>confirmed / failed / unknown</strong><span>확인된 실행 결과 기록</span></li>
+</ol></figure>
 <table><thead><tr><th scope="col">상태</th><th scope="col">의미와 대응</th></tr></thead><tbody>
 <tr><th scope="row"><code>intent_recorded</code>, <code>authorized</code></th><td>이번 시도에서 디스패치가 기록되지 않았습니다. 복구 과정은 한 번도 실행되지 않았다고 확정하기 전에 이전 디스패치 이력을 확인합니다.</td></tr>
 <tr><th scope="row"><code>dispatched</code></th><td>저널이 디스패치 경계를 넘었습니다. 중단된 호출은 이미 적용되었을 가능성을 고려합니다.</td></tr>
@@ -14,9 +40,14 @@
 <p><code>effect_fields(error)</code>에서 <code>effect_id</code>, <code>state</code>, <code>certainty</code>, <code>retry_safe</code>를 확인합니다. 효과 단위의 재시도 안전성은 해당 효과에만 적용됩니다. 같은 요청에서 다른 효과까지 도달했을 수 있어 FastAPI 통합은 요청 전체를 기준으로 재시도 안전성을 반환합니다.</p>
 
 <h2 id="recovery">결과를 알 수 없는 효과 복구하기</h2>
+<table><thead><tr><th scope="col">RecoveryMode 값</th><th scope="col">선택 기준</th></tr></thead><tbody>
+<tr><th scope="row"><code>idempotent_key</code></th><td>프로바이더가 같은 효과 키의 중복 실행을 막습니다.</td></tr>
+<tr><th scope="row"><code>status_lookup</code></th><td>프로바이더에서 적용 여부를 조회할 수 있습니다. <code>unknown</code> 효과는 재시도 전에 대사합니다.</td></tr>
+<tr><th scope="row"><code>none</code></th><td>복구 계약을 지정하지 않았을 때의 기본값입니다. 불확실한 효과는 대사 대상으로 보냅니다.</td></tr>
+</tbody></table>
 <ol>
-<li>기존 ID로 효과를 조회하세요. 리소스, 작업, 페이로드는 원래 값으로 유지합니다.</li>
-<li>복구 방식을 설정한 도구는 권한이 있는 실행 안에서 <code>ctx.retry(..., effect_id=...)</code>를 사용합니다. 공급자가 보장하는 멱등 키나 구성된 상태 조회를 이용할 수 있습니다. 런타임이 재시도를 거부할 수도 있습니다.</li>
-<li>운영자가 런타임 외부에서 <code>unknown</code> 효과를 대조했다면 <code>await runtime.resolve_effect(effect_id, outcome, operator=...)</code>으로 결과를 기록합니다. 적용 확인은 <code>confirmed</code>, 미적용 확인은 <code>failed</code>, 판단 보류는 <code>human_review</code>입니다. 디스패치 기한이 남아 있으면 <code>failed</code> 확정을 거부할 수 있습니다.</li>
+<li>기존 효과 ID를 찾고 최초 호출의 경로와 페이로드를 유지합니다.</li>
+<li><code>failed</code> 효과는 <code>ctx.retry</code>로 재시도할 수 있습니다. <code>unknown</code> 상태라면 프로바이더가 실제로 멱등 키로 중복을 제거하고 호출 기한이 지난 경우에만 재시도할 수 있습니다.</li>
+<li>안전하게 재시도할 수 없는 효과는 프로바이더에서 확인한 뒤 <code>runtime.resolve_effect</code>로 판정 결과를 기록합니다. 호출 기한이 지나기 전에는 <code>failed</code>로 판정할 수 없습니다.</li>
 </ol>
 <p>수동 확정은 결정만 기록하고 외부 작업을 수행하지 않습니다. 이 API는 운영자 권한 검사 뒤에 두세요. 저널만으로 임의의 외부 호출을 정확히 한 번 실행하도록 보장할 수는 없습니다. <a href="#quickstart/storage">워커 구성에 맞는 저널</a>을 선택하세요.</p>

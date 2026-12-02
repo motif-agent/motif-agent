@@ -5,7 +5,9 @@
   let currentLang, activeView, scrollFrame, searchEntries, searchLanguage;
   const repo = "https://github.com/motif-agent/motif-doc";
   const related = {
-    "getting-started": ["a1", "c1", "d1"], a1: ["c2", "quickstart", "blocks"],
+    "getting-started": ["first-policy", "first-verification"],
+    "first-policy": ["first-verification", "c2"], "first-verification": ["a1", "c4"],
+    configuration: ["quickstart", "d1"], a1: ["c2", "quickstart", "blocks"],
     quickstart: ["c1", "c3", "audit"], ts: ["c3", "c4", "audit"],
     c1: ["c2", "c4", "quickstart"], c2: ["a1", "c3"],
     c4: ["getting-started", "d1", "ts"], c3: ["quickstart", "ts"],
@@ -58,7 +60,7 @@
     for (const category of groups) {
       const group = element("details", "docs-nav-group");
       group.dataset.category = category.en;
-      group.open = category.en === "Get Started";
+      group.open = category === categories[0];
       group.append(element("summary", "", tr(category.en, category.ko)));
       const list = element("ul");
       for (const item of category.items || category.links) {
@@ -105,12 +107,10 @@
       const li = element("li", target.matches("h3") ? "docs-toc-sub" : "");
       li.append(link(sectionLabel(target, index), hash(page, anchor)));
       li.firstChild.dataset.anchor = id;
-      if (target.matches("h2, h3") && !target.previousElementSibling?.matches(".docs-heading-link")) {
-        const permalink = link("#", hash(page, anchor), "docs-heading-link");
-        target.before(permalink);
-      }
-      if (target.previousElementSibling?.matches(".docs-heading-link")) {
-        target.previousElementSibling.setAttribute("aria-label", tr("Link to ", "섹션 링크 ") + sectionLabel(target, index));
+      if (target.matches("h2, h3") && !target.querySelector(".docs-heading-link")) {
+        const permalink = link("", hash(page, anchor), "docs-heading-link");
+        permalink.setAttribute("aria-label", tr("Link to ", "섹션 링크 ") + sectionLabel(target, index));
+        target.append(permalink);
       }
       ui.outlineList.append(li);
     });
@@ -445,7 +445,6 @@
     ui.bar.querySelector(".crumb").hidden = true;
     ui.bar.firstElementChild.append(brand, links);
     container.prepend(ui.bar);
-    // The page outline is a fixed button that opens a panel, not a column.
     ui.outline = element("div", "docs-outline docs-actions notranslate");
     ui.topButton = element("button", "docs-top-button");
     ui.topButton.type = "button";
@@ -472,8 +471,7 @@
     ui.outlineList = element("ol");
     ui.outlinePanel.append(ui.outlineList);
     ui.outline.append(ui.outlinePanel, ui.topButton, ui.outlineButton);
-    container.append(ui.outline);
-    ui.main.prepend(ui.crumb);
+    ui.main.prepend(ui.crumb, ui.outline);
     setupOutline();
     window.addEventListener("scroll", () => {
       if (!activeView || scrollFrame) return;

@@ -58,3 +58,13 @@ def build_app(
 
     require_secure_posture(app)
     return app
+
+
+def load_policy(bundle_bytes: bytes, public_key_pem: bytes) -> PolicyHolder:
+    from motif.agent.core.policy.bundle import decode_bundle
+    from motif.agent.ext.trust.asymmetric import public_key_from_pem
+
+    trusted_key = public_key_from_pem(public_key_pem)
+    holder = PolicyHolder(Ed25519Verifier("policy", trusted_key), minimum_version=1)
+    holder.offer(decode_bundle(bundle_bytes))
+    return holder

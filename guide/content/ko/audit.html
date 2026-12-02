@@ -11,10 +11,18 @@
 <p><code>run_id</code>, <code>operation_id</code>, <code>parent_operation_id</code>로 이벤트를 연결합니다. 결정 이벤트에는 <code>policy_version</code>, <code>decision</code>, <code>reason_code</code>가 포함될 수 있습니다. 요청 본문과 검증기 진단은 민감한 데이터로 다루세요.</p>
 
 <h2 id="storage">감사 로그 저장소 구성하기</h2>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import JsonlAuditSink
+from motif.agent.sdk import Runtime
+
+runtime = Runtime.development(audit=JsonlAuditSink(&quot;audit.jsonl&quot;))</code></pre>
 <p><code>JsonlAuditSink</code>로 JSON Lines 파일에 기록합니다. 배포 환경에 맞춰 접근 권한, 로그 보존 기간, 전송 방법을 설정하세요. 옵저버에 이벤트가 전달되는 것과 영속 저장은 별개입니다. 예를 들어 기록하지 못한 실행 종료 이벤트는 <code>audit.unrecorded=true</code>가 붙어 옵저버에 전달될 수 있습니다.</p>
 <p>기록 실패 시 작업을 차단하도록 설정했다면 관리 대상 호출이 중단되거나 <code>audit_unavailable</code> 사유로 송출이 보류될 수 있습니다. 도구 디스패치 이후의 실패는 효과 상태를 함께 확인해야 합니다. 감사 로그에 대한 위변조 방지는 배포한 저장소와 접근 제어에 달려 있습니다.</p>
 
 <h2 id="tracing">민감한 입력을 제외하고 트레이스 내보내기</h2>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.ext.integrations.otel import span_file_provider
+from motif.agent.app import App
+
+app = App.development(trace=span_file_provider(&quot;spans.jsonl&quot;))</code></pre>
 <p><code>motif.agent.ext.integrations.otel</code>의 <code>OtelBridge</code>를 OpenTelemetry 트레이서 공급자와 함께 사용합니다. <code>span_file_provider(path)</code>는 JSON Lines로 기록하며 <code>otel-file</code> 추가 의존성이 필요합니다. <code>@observe</code>는 기본적으로 인자와 반환값을 생략합니다. 값 수집을 켠다면 내보내기 전에 민감한 정보를 가리도록 설정하세요.</p>
 
 <h2 id="cli">로컬에서 실행 살펴보기</h2>

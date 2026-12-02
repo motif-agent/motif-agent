@@ -5,6 +5,12 @@
 <p>A low-level adapter receives canonical JSON bytes and an <code>Operation</code>, and returns JSON bytes. <code>json_adapter</code> adapts a Python JSON function to that interface. A route without an adapter fails with <code>MediationDenied</code> and reason <code>unregistered_operation</code>.</p>
 
 <h2 id="permits">Authorization and dispatch</h2>
+<figure class="doc-flow doc-decision"><figcaption>Before dispatch</figcaption>
+<div class="doc-question">Registered route + scope + applicable policy allow dispatch?</div>
+<ul>
+<li><strong>Allowed</strong><span>Issue a single-use permit → consume it at dispatch → invoke adapter.</span></li>
+<li><strong>Denied</strong><span>Raise MediationDenied. The adapter is never called.</span></li>
+</ul></figure>
 <p>An operation describes the route, principal, run, and payload digest. Configured checks can include permissions, call scope, active policy and information-flow rules. For an approved operation the kernel issues a short-lived, single-use <strong>permit</strong> for that operation. The kernel checks it at dispatch.</p>
 <p>When a managed request is denied, fix the route or the applicable grant. Retrying the same unauthorized request leaves the authorization decision unchanged. See <a href="#c3">effect recovery</a> once a tool may have been dispatched.</p>
 

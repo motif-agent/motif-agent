@@ -1,0 +1,126 @@
+<p class="lead">먼저 런타임 모드를 선택하세요. 이후 정책 범위와 용량을 정하고, 필요한 연동만 설치합니다.</p>
+<h2 id="app">App 설정</h2>
+<table><thead><tr><th scope="col">설정</th><th scope="col">타입 / 기본값</th><th scope="col">선택 기준</th></tr></thead><tbody>
+<pre class="code" data-language="python" tabindex="0"><code># from motif.agent.app import App
+App.development(*, audit=&quot;.motif/audit.jsonl&quot;, journal=None, mode=&quot;enforce&quot;,
+                require=(), revisable=(), runtime_options=None,
+                banner=True, summary=True, trace=True) -&gt; App
+
+App.secure(*, policy=None, principals=None, keys=None, audit=None, journal=None,
+           runtime_options=None, security_options=None, mode=&quot;enforce&quot;,
+           summary=True, trace=None) -&gt; App</code></pre>
+<tr><th scope="row"><code>mode</code></th><td><code>str</code><br><code>&quot;enforce&quot;</code></td><td>실제 송출에는 <code>"enforce"</code>를 사용합니다. 개발 환경의 <code>"report"</code>로 검증 미충족 상태를 관찰할 수 있습니다.</td></tr>
+<tr><th scope="row"><code>require</code></th><td><code>Iterable[str]</code><br><code>()</code></td><td>개발 전용. 모든 엔트리에 같은 검사를 적용하려면 <code>["answer.present"]</code>처럼 등록된 차원을 지정합니다.</td></tr>
+<tr><th scope="row"><code>revisable</code></th><td><code>Iterable[str]</code><br><code>()</code></td><td>개발 전용. 검사 실패 시 수정을 요청할 필수 차원을 지정합니다.</td></tr>
+<tr><th scope="row"><code>audit</code></th><td><code>AuditSink | str | Path | None</code><br><code>Development: &quot;.motif/audit.jsonl&quot;</code></td><td>개발 중에는 쓰기 가능한 경로나 싱크를 사용합니다. <code>None</code>으로 끌 수 있습니다. SECURE에는 싱크가 필요합니다.</td></tr>
+<tr><th scope="row"><code>journal</code></th><td><code>EffectJournal | None</code><br><code>Development: None</code></td><td>개발 시 생략하면 메모리 저널을 사용합니다. SECURE에는 영속 저널이 필요합니다.</td></tr>
+<tr><th scope="row"><code>banner / summary</code></th><td><code>bool</code><br><code>True</code></td><td><code>banner</code>는 stderr의 개발 모드 안내를, <code>summary</code>는 송출 값이 포함될 수 있는 실행 요약을 제어합니다. 민감한 결과를 다루는 서비스에서는 <code>summary=False</code>를 사용하세요.</td></tr>
+<tr><th scope="row"><code>trace</code></th><td><code>bool | path | TracerProvider | None</code><br><code>Development: True; SECURE: None</code></td><td>개발 환경의 <code>True</code>는 필요한 의존성이 있을 때 파일 추적을 자동으로 설정합니다. 경로로 스팬 파일을 지정하거나 <code>False</code>로 끌 수 있습니다. SECURE에서 추적하려면 프로바이더를 전달합니다.</td></tr>
+</tbody></table>
+<p>위 개발용 설정은 모두 선택 사항입니다. SECURE에 필요한 <a href="#quickstart/configure">정책, 서명 키, 신원, 저장소 설정</a>은 운영 가이드를 참고하세요. <code>runtime_options</code>와 SECURE의 <code>security_options</code>에는 매핑을 전달할 수 있으며 기본값은 <code>None</code>입니다. <code>runtime_options</code>에서 <code>audit</code>, <code>journal</code>, <code>security</code>처럼 App이 관리하는 설정을 넘기면 <code>SdkError</code>가 발생합니다.</p>
+<h2 id="runtime">Runtime.development 직접 구성하기</h2>
+<pre class="code" data-language="python" tabindex="0"><code># from motif.agent.sdk import Runtime
+Runtime.development(*, models=None, providers=(), agents=(), registered=(),
+                    verifiers=(), registry=None, observers=(), result_observers=(),
+                    adapters=None, audit=None, require=(), revisable=(),
+                    enforce=True, policy_scope=None, allow_agent_cycles=False,
+                    require_released_returns=False) -&gt; Runtime</code></pre>
+<table><thead><tr><th scope="col">파라미터</th><th scope="col">타입 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>models / adapters</code></th><td><code>Mapping | None = None</code></td><td>비동기 JSON 함수는 <code>{"local": local_model}</code>처럼 지정합니다. 저수준 어댑터의 키에는 경로 튜플을 씁니다.</td></tr>
+<tr><th scope="row"><code>agents / registered / verifiers</code></th><td><code>Sequence = ()</code></td><td>SDK 데코레이터로 선언한 에이전트, 등록 도구, 검증기를 각각 전달합니다.</td></tr>
+<tr><th scope="row"><code>registry / providers</code></th><td><code>AssuranceRegistry | None = None</code> / <code>Sequence = ()</code></td><td>registry를 생략하면 선언에서 차원을 추론합니다. 호출을 브리지로 보낼 경우 구성된 프로바이더 전송 객체를 전달합니다.</td></tr>
+<tr><th scope="row"><code>observers / result_observers</code></th><td><code>Sequence = ()</code></td><td>런타임 이벤트 옵저버와 결과 옵저버를 각각 연결합니다.</td></tr>
+<tr><th scope="row"><code>audit</code></th><td><code>AuditSink | AsyncAuditSink | None = None</code></td><td>이벤트를 기록할 선택 싱크.</td></tr>
+<tr><th scope="row"><code>require / revisable</code></th><td><code>Iterable[str] = ()</code></td><td>App과 같은 방식으로 필수 차원과 수정 가능 차원의 이름을 지정합니다.</td></tr>
+<tr><th scope="row"><code>enforce</code></th><td><code>bool = True</code></td><td>개발 시 보고 모드 동작을 사용하려면 <code>False</code>를 지정합니다.</td></tr>
+<tr><th scope="row"><code>policy_scope</code></th><td><code>PolicyScopeMode | None = None</code></td><td>생략하면 <code>"agent"</code>를 사용합니다. 아래 정책 범위를 참고하세요.</td></tr>
+<tr><th scope="row"><code>allow_agent_cycles / require_released_returns</code></th><td><code>bool = False</code></td><td>선언한 에이전트 그래프의 순환을 허용하거나, 에이전트가 송출된 값을 반환하도록 요구합니다.</td></tr>
+</tbody></table>
+<h2 id="runtime-local">Runtime.local 직접 구성하기</h2>
+<p>App보다 낮은 수준에서 런타임을 구성할 때 사용합니다. 필수 레지스트리와 검증기를 전달한 뒤 정적 계층을 적용한 개발 설정 또는 PolicyHolder를 적용한 SECURE 설정을 선택하세요.</p>
+<pre class="code" data-language="python" tabindex="0"><code>Runtime.local(
+    cls,
+    *,
+    registry: AssuranceRegistry,
+    verifiers: Sequence[Verifier],
+    policy_layers: Sequence[PolicyLayer] | None = None,
+    security: SecurityConfig | None = None,
+    adapters: Mapping[Route, Adapter] | None = None,
+    recovery: Mapping[Route, RecoveryMode] | None = None,
+    rules: Sequence[Rule] = (),
+    fidelity: Fidelity = &quot;fast&quot;,
+    faults: FaultProfile | None = None,
+    clock: Clock | None = None,
+    audit_clock: Clock | None = None,
+    journal: EffectJournal | None = None,
+    destinations: Mapping[str, Destination] | None = None,
+    declassifiers: Mapping[str, Declassifier] | None = None,
+    source_labels: Mapping[Route, SecurityLabel] | None = None,
+    audit: AuditSink | AsyncAuditSink | None = None,
+    observers: Sequence[EventObserver] = (),
+    result_observers: Sequence[ResultObserver] = (),
+    trace_link: TraceLink | None = None,
+    agents: Sequence[Callable[..., Any]] = (),
+    registered: Sequence[Any] = (),
+    diagnostic_records: DiagnosticRecords | None = None,
+    limits: RuntimeLimits = DEFAULT_LIMITS,
+    run_sequence: RunSequence | None = None,
+    policy_scope: PolicyScopeMode | None = None,
+    allow_agent_cycles: bool = False,
+    require_released_returns: bool = False,
+) -&gt; Runtime</code></pre>
+<table><thead><tr><th scope="col">입력</th><th scope="col">전달할 때</th></tr></thead><tbody>
+<tr><th scope="row"><code>registry</code>, <code>verifiers</code></th><td>필수. 각 검증기의 차원을 검증 레지스트리에 정의합니다.</td></tr>
+<tr><th scope="row"><code>security</code>, <code>policy_layers</code></th><td>security를 생략하면 SECURE 모드의 <code>SecurityConfig()</code>를 사용하므로 Holder와 주체 디렉터리가 필요합니다. 로컬에서 직접 구성할 때는 <code>SecurityConfig.development()</code>와 정적 계층을 사용하세요. Holder와 정적 계층을 함께 지정하면 <code>SecurityConfigurationError</code>가 발생합니다.</td></tr>
+<tr><th scope="row"><code>adapters</code>, <code>recovery</code>, <code>rules</code></th><td>경로 튜플에 어댑터 또는 복구 모드를 매핑합니다. 권한 판정 단계에 사용자 정의 규칙을 추가할 수 있습니다.</td></tr>
+<tr><th scope="row"><code>fidelity</code>, <code>faults</code>, <code>clock</code>, <code>audit_clock</code></th><td>일반적인 프로세스 내 개발에는 <code>"fast"</code>를, 개발 중 원격 오류 시뮬레이션에는 <code>"remote"</code>를 사용합니다. 테스트에서 시각을 제어하려면 Clock을 지정하세요.</td></tr>
+<tr><th scope="row"><code>destinations</code>, <code>declassifiers</code>, <code>source_labels</code></th><td>정보 흐름을 강제할 때 관리 데이터의 목적지, 등급 해제, 출처 라벨을 구성합니다.</td></tr>
+<tr><th scope="row"><code>audit</code>, <code>observers</code>, <code>result_observers</code>, <code>trace_link</code></th><td>감사 기록과 관찰 콜백 또는 트레이스 연계를 구성합니다. SECURE에서는 감사 실패 시 동작이 차단됩니다.</td></tr>
+<tr><th scope="row"><code>agents</code>, <code>registered</code></th><td>실행을 열기 전에 SDK 선언과 등록 도구 래퍼를 전달합니다.</td></tr>
+<tr><th scope="row"><code>journal</code>, <code>diagnostic_records</code>, <code>run_sequence</code></th><td>효과 저널, 검증기 진단 저장소 또는 실행 신원 할당용 시퀀스를 제공합니다.</td></tr>
+<tr><th scope="row"><code>limits</code>, <code>policy_scope</code></th><td>아래 설명에 따라 용량과 정책 범위를 지정합니다.</td></tr>
+</tbody></table>
+<h2 id="scope">정책 적용 범위</h2>
+<table><thead><tr><th scope="col">값</th><th scope="col">선택 기준</th></tr></thead><tbody>
+<tr><th scope="row"><code>&quot;agent&quot;</code></th><td>개발 모드 기본값. 정적 송출 요구사항을 에이전트별로 적용합니다.</td></tr>
+<tr><th scope="row"><code>&quot;union&quot;</code></th><td>SECURE 기본값이며 <code>PolicyHolder</code> 사용 시 필수입니다. 정적 정책에서는 선언을 합치고, Holder를 쓰면 활성 번들이 송출 요구사항을 결정합니다.</td></tr>
+</tbody></table>
+<p><code>App</code>에는 <code>runtime_options={"policy_scope": "agent"}</code>를 전달하고, <code>Runtime.local</code>이나 <code>Runtime.development</code>에는 <code>policy_scope</code>를 직접 지정합니다. <code>PolicyHolder</code>와 <code>"agent"</code>는 함께 사용할 수 없습니다.</p>
+<h2 id="capacity">런타임 용량</h2>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
+from motif.agent.sdk.execution.limits import RuntimeLimits
+
+limits = RuntimeLimits(max_open_runs=128, max_verifications_in_flight=16)
+app = App.development(runtime_options={&quot;limits&quot;: limits})</code></pre>
+<p><code>Runtime.local</code>을 사용할 때는 같은 객체를 <code>limits=limits</code>로 전달합니다. 각 필드는 선택 사항이며 양의 정수를 사용합니다. 동시 요청 수에 맞춰 실행 한도를, 검증 처리량이나 외부 서비스 할당량에 맞춰 검증 한도를 설정하세요.</p>
+<table><thead><tr><th scope="col">설정</th><th scope="col">기본값</th><th scope="col">제어 대상</th></tr></thead><tbody>
+<tr><th scope="row"><code>max_open_runs</code></th><td>1,024</td><td>런타임 하나에서 활성 상태인 실행 수.</td></tr>
+<tr><th scope="row"><code>max_suspended_runs</code></th><td>1,024</td><td>런타임 하나에서 일시 중단된 실행 수.</td></tr>
+<tr><th scope="row"><code>max_outstanding_permits</code></th><td>4,096</td><td>발급 후 아직 사용되지 않은 Permit 수.</td></tr>
+<tr><th scope="row"><code>max_evidence_records</code></th><td>65,536</td><td>Receipt 저장소의 근거 기록 수.</td></tr>
+<tr><th scope="row"><code>max_agent_depth</code></th><td>200</td><td>중첩 에이전트 호출 깊이.</td></tr>
+<tr><th scope="row"><code>max_parallel_verifications</code></th><td>8</td><td>한 검증 배치에서 동시에 처리하는 작업 수.</td></tr>
+<tr><th scope="row"><code>max_verifications_in_flight</code></th><td>64</td><td>런타임 내 모든 실행에서 동시에 처리하는 검증 작업 수.</td></tr>
+</tbody></table>
+<p>Permit은 30초 후 만료됩니다. Receipt의 기본 유효 기간은 5분이며, 송출 조건에 더 짧은 최대 경과 시간을 지정할 수 있습니다.</p>
+<h2 id="extras">선택 의존성</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[asymmetric,fastapi]==0.2.0&quot;</code></pre>
+<table><thead><tr><th scope="col">패키지 extra</th><th scope="col">설치 목적</th></tr></thead><tbody>
+<tr><th scope="row"><code>asymmetric</code></th><td>Ed25519 서명 및 검증</td></tr>
+<tr><th scope="row"><code>fastapi</code></th><td>FastAPI 연동. HTTP 요청을 처리하려면 Uvicorn 등의 ASGI 서버를 추가합니다.</td></tr>
+<tr><th scope="row"><code>postgres</code></th><td>여러 워커가 PostgreSQL을 공유할 때 사용하는 효과 저널</td></tr>
+<tr><th scope="row"><code>otel</code></th><td>OpenTelemetry 트레이서 연결</td></tr>
+<tr><th scope="row"><code>otel-file</code></th><td>스팬을 로컬 JSON Lines 파일로 기록. OpenTelemetry SDK 포함.</td></tr>
+<tr><th scope="row"><code>sql</code></th><td>SQLGlot으로 SQL 구문 분석 및 검증. 쿼리 실행에는 DB 프로바이더가 필요합니다.</td></tr>
+<tr><th scope="row"><code>pymupdf, docling</code></th><td>선택한 문서 파서에 해당하는 extra를 설치합니다.</td></tr>
+<tr><th scope="row"><code>mcp, langchain</code></th><td>MCP 도구와 LangChain 연동</td></tr>
+<tr><th scope="row"><code>openai, openai-agents, claude-agent-sdk</code></th><td>OpenAI 및 에이전트 SDK 연동</td></tr>
+<tr><th scope="row"><code>anthropic, gemini, bedrock</code></th><td>Anthropic, Gemini, Amazon Bedrock 클라이언트</td></tr>
+<tr><th scope="row"><code>mistral, cohere, ollama</code></th><td>Mistral, Cohere 클라이언트 또는 Ollama 엔드포인트</td></tr>
+</tbody></table>
+<h2 id="environment">환경 변수와 자격 증명</h2>
+<table><thead><tr><th scope="col">입력</th><th scope="col">설정 시점</th></tr></thead><tbody>
+<tr><th scope="row"><code>MOTIF_ENV=production</code></th><td>운영 배포에서 개발용 런타임 생성을 차단합니다. 로컬 ASGI 서버에서는 <code>MOTIF_ENV=development</code>를 지정합니다.</td></tr>
+<tr><th scope="row">프로바이더 자격 증명</th><td>사용하는 SDK에서 설정합니다. 예를 들어 OpenAI 클라이언트는 <code>OPENAI_API_KEY</code>를 사용합니다. 로컬 모델 함수에는 필요하지 않습니다.</td></tr>
+<tr><th scope="row">데이터베이스 DSN</th><td><code>postgres</code> extra를 사용할 때 PostgreSQL 연결 문자열을 저널에 전달합니다. 스키마를 초기화하고 DSN은 서비스의 시크릿 저장소에서 관리하세요.</td></tr>
+</tbody></table>

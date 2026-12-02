@@ -1,13 +1,15 @@
 <p class="lead">먼저 예외 타입이나 송출 사유를 확인하세요. 권한 거부, 응답 보류, 효과 결과 불명은 각각 대응 방법이 다릅니다.</p>
 
 <h2 id="reasons">증상에 맞는 조치 선택하기</h2>
-<table><thead><tr><th scope="col">증상</th><th scope="col">조치</th></tr></thead><tbody>
-<tr><th scope="row"><code>unregistered_operation</code></th><td>작업 종류, 리소스, 작업 이름이 현재 런타임에 등록된 경로와 일치하는지 확인합니다.</td></tr>
-<tr><th scope="row"><code>failed:&lt;dimension&gt;</code></th><td>진단 정보를 보고 후보나 입력을 수정합니다. 수정한 후보에 같은 정책을 다시 적용하세요.</td></tr>
-<tr><th scope="row"><code>audit_unavailable</code></th><td>감사 싱크의 준비 상태, 권한, 저장소를 확인합니다. 도구가 이미 실행되었을 가능성이 있으면 요청을 다시 보내기 전에 저널을 확인하세요.</td></tr>
-<tr><th scope="row"><code>RunIdActive</code></th><td>해당 실행이 진행 중이거나 일시 중지되었는지 확인합니다. 별개 실행에는 새 실행 ID를 사용하되 같은 업무 작업에는 기존 효과 ID를 유지합니다.</td></tr>
-<tr><th scope="row"><code>RuntimeClosed</code> 또는 <code>RunCapacityExceeded</code></th><td>새 작업을 보내기 전에 준비 상태, 종료 여부, 동시 실행 한도를 확인합니다.</td></tr>
-<tr><th scope="row">시작 시 <code>SecurityConfigurationError</code></th><td>SECURE 설정과 FastAPI 주체 팩터리를 확인합니다. 구성이 완료되면 <code>security_report()</code>를 사용합니다.</td></tr>
+<table><thead><tr><th scope="col">오류 또는 사유</th><th scope="col">발생 조건</th><th scope="col">해결 방법</th></tr></thead><tbody>
+<tr><th scope="row"><code>unregistered_operation</code></th><td>관리 호출과 일치하는 어댑터 경로가 없습니다.</td><td>등록한 작업 종류, 리소스, 액션과 비교합니다.</td></tr>
+<tr><th scope="row"><code>MediationDenied</code></th><td>등록, 범위 또는 권한 규칙으로 인해 호출이 거부됩니다.</td><td><code>reason</code>을 확인하고 경로 또는 권한을 수정합니다.</td></tr>
+<tr><th scope="row"><code>failed:&lt;dimension&gt;</code></th><td>필수 검증에 실패했습니다.</td><td>진단 정보를 확인하고 수정한 후보 결과를 평가합니다.</td></tr>
+<tr><th scope="row"><code>audit_unavailable</code></th><td>필수 감사 기록을 쓰지 못했습니다.</td><td>싱크 준비 상태와 권한을 확인합니다. 도구가 실행됐을 가능성이 있으면 재시도 전 저널을 확인합니다.</td></tr>
+<tr><th scope="row"><code>RunIdActive</code></th><td>ID가 활성 또는 일시 중단 상태입니다.</td><td>별개 실행에는 새 실행 ID를 사용합니다. 같은 업무 작업의 효과 ID는 유지합니다.</td></tr>
+<tr><th scope="row"><code>RunCapacityExceeded</code></th><td>활성 또는 일시 중단 실행이 한도에 도달했습니다.</td><td>여유가 생길 때까지 기다리거나 <a href="#configuration/capacity">런타임 용량</a>을 조정합니다.</td></tr>
+<tr><th scope="row"><code>RuntimeClosed</code></th><td>종료 중이거나 종료된 런타임이 새 작업을 거부합니다.</td><td>준비된 인스턴스로 새 요청을 전달합니다.</td></tr>
+<tr><th scope="row"><code>EffectIdConflict</code></th><td>효과가 이미 기록됐거나 재시도 조건을 충족하지 않습니다.</td><td><a href="#c3/recovery">현재 저널 상태</a>를 확인합니다.</td></tr>
 </tbody></table>
 
 <h2 id="http">FastAPI 효과 오류 해석하기</h2>

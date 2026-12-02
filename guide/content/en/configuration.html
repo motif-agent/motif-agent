@@ -1,0 +1,126 @@
+<p class="lead">Choose a posture first. Then configure policy scope, capacity and only the integrations the application uses.</p>
+<h2 id="app">App settings</h2>
+<table><thead><tr><th scope="col">Setting</th><th scope="col">Type / default</th><th scope="col">Use</th></tr></thead><tbody>
+<pre class="code" data-language="python" tabindex="0"><code># from motif.agent.app import App
+App.development(*, audit=&quot;.motif/audit.jsonl&quot;, journal=None, mode=&quot;enforce&quot;,
+                require=(), revisable=(), runtime_options=None,
+                banner=True, summary=True, trace=True) -&gt; App
+
+App.secure(*, policy=None, principals=None, keys=None, audit=None, journal=None,
+           runtime_options=None, security_options=None, mode=&quot;enforce&quot;,
+           summary=True, trace=None) -&gt; App</code></pre>
+<tr><th scope="row"><code>mode</code></th><td><code>str</code><br><code>&quot;enforce&quot;</code></td><td>Use <code>"enforce"</code> for delivery. <code>"report"</code> is available in development for observing verification shortfalls.</td></tr>
+<tr><th scope="row"><code>require</code></th><td><code>Iterable[str]</code><br><code>()</code></td><td>Development only. Use registered dimensions such as <code>["answer.present"]</code> when every entry should require the same check.</td></tr>
+<tr><th scope="row"><code>revisable</code></th><td><code>Iterable[str]</code><br><code>()</code></td><td>Development only. Name required dimensions for which a failed check should request revision.</td></tr>
+<tr><th scope="row"><code>audit</code></th><td><code>AuditSink | str | Path | None</code><br><code>Development: &quot;.motif/audit.jsonl&quot;</code></td><td>Use a writable path or sink in development. <code>None</code> disables it. SECURE requires a sink.</td></tr>
+<tr><th scope="row"><code>journal</code></th><td><code>EffectJournal | None</code><br><code>Development: None</code></td><td>Development supplies an in-memory journal when omitted. SECURE requires a durable journal.</td></tr>
+<tr><th scope="row"><code>banner / summary</code></th><td><code>bool</code><br><code>True</code></td><td><code>banner</code> controls the development warning on stderr. <code>summary</code> controls execution output, including released values. Set it to <code>False</code> for services handling sensitive results.</td></tr>
+<tr><th scope="row"><code>trace</code></th><td><code>bool | path | TracerProvider | None</code><br><code>Development: True; SECURE: None</code></td><td>In development <code>True</code> enables automatic file tracing when available. A path selects a span file, and <code>False</code> disables tracing. For SECURE, supply an explicit provider.</td></tr>
+</tbody></table>
+<p>All development settings above are optional. For SECURE, see the <a href="#quickstart/configure">required policy, signing, identity and storage inputs</a>. <code>runtime_options</code> and SECURE’s <code>security_options</code> accept mappings and default to <code>None</code>. App-managed arguments such as <code>audit</code>, <code>journal</code> and <code>security</code> in <code>runtime_options</code> raise <code>SdkError</code>.</p>
+<h2 id="runtime">Compose Runtime.development directly</h2>
+<pre class="code" data-language="python" tabindex="0"><code># from motif.agent.sdk import Runtime
+Runtime.development(*, models=None, providers=(), agents=(), registered=(),
+                    verifiers=(), registry=None, observers=(), result_observers=(),
+                    adapters=None, audit=None, require=(), revisable=(),
+                    enforce=True, policy_scope=None, allow_agent_cycles=False,
+                    require_released_returns=False) -&gt; Runtime</code></pre>
+<table><thead><tr><th scope="col">Parameter</th><th scope="col">Type / default</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><code>models / adapters</code></th><td><code>Mapping | None = None</code></td><td>Use <code>{"local": local_model}</code> for async JSON functions. Key low-level adapters by a route tuple.</td></tr>
+<tr><th scope="row"><code>agents / registered / verifiers</code></th><td><code>Sequence = ()</code></td><td>Pass SDK-decorated agents, registered tools and verifiers respectively.</td></tr>
+<tr><th scope="row"><code>registry / providers</code></th><td><code>AssuranceRegistry | None = None</code> / <code>Sequence = ()</code></td><td>Omit registry to infer dimensions from declarations. Pass configured provider transport objects when bridging calls.</td></tr>
+<tr><th scope="row"><code>observers / result_observers</code></th><td><code>Sequence = ()</code></td><td>Attach runtime event observers or result observers, respectively.</td></tr>
+<tr><th scope="row"><code>audit</code></th><td><code>AuditSink | AsyncAuditSink | None = None</code></td><td>Optional sink for recorded events.</td></tr>
+<tr><th scope="row"><code>require / revisable</code></th><td><code>Iterable[str] = ()</code></td><td>Name required and revisable dimensions as in the App settings.</td></tr>
+<tr><th scope="row"><code>enforce</code></th><td><code>bool = True</code></td><td>Set <code>False</code> for development report behavior.</td></tr>
+<tr><th scope="row"><code>policy_scope</code></th><td><code>PolicyScopeMode | None = None</code></td><td>Uses <code>"agent"</code> when omitted. See below.</td></tr>
+<tr><th scope="row"><code>allow_agent_cycles / require_released_returns</code></th><td><code>bool = False</code></td><td>Allow cycles in the declared agent graph or require agents to return released values.</td></tr>
+</tbody></table>
+<h2 id="runtime-local">Compose Runtime.local directly</h2>
+<p>Use this constructor when you need to configure the runtime below the App layer. Pass the required registry and verifiers, then choose either an explicit development configuration with static layers or a SECURE configuration with a policy holder.</p>
+<pre class="code" data-language="python" tabindex="0"><code>Runtime.local(
+    cls,
+    *,
+    registry: AssuranceRegistry,
+    verifiers: Sequence[Verifier],
+    policy_layers: Sequence[PolicyLayer] | None = None,
+    security: SecurityConfig | None = None,
+    adapters: Mapping[Route, Adapter] | None = None,
+    recovery: Mapping[Route, RecoveryMode] | None = None,
+    rules: Sequence[Rule] = (),
+    fidelity: Fidelity = &quot;fast&quot;,
+    faults: FaultProfile | None = None,
+    clock: Clock | None = None,
+    audit_clock: Clock | None = None,
+    journal: EffectJournal | None = None,
+    destinations: Mapping[str, Destination] | None = None,
+    declassifiers: Mapping[str, Declassifier] | None = None,
+    source_labels: Mapping[Route, SecurityLabel] | None = None,
+    audit: AuditSink | AsyncAuditSink | None = None,
+    observers: Sequence[EventObserver] = (),
+    result_observers: Sequence[ResultObserver] = (),
+    trace_link: TraceLink | None = None,
+    agents: Sequence[Callable[..., Any]] = (),
+    registered: Sequence[Any] = (),
+    diagnostic_records: DiagnosticRecords | None = None,
+    limits: RuntimeLimits = DEFAULT_LIMITS,
+    run_sequence: RunSequence | None = None,
+    policy_scope: PolicyScopeMode | None = None,
+    allow_agent_cycles: bool = False,
+    require_released_returns: bool = False,
+) -&gt; Runtime</code></pre>
+<table><thead><tr><th scope="col">Inputs</th><th scope="col">When to supply them</th></tr></thead><tbody>
+<tr><th scope="row"><code>registry</code>, <code>verifiers</code></th><td>Required. Define each verifier’s dimension in the assurance registry.</td></tr>
+<tr><th scope="row"><code>security</code>, <code>policy_layers</code></th><td>Omitting security uses <code>SecurityConfig()</code> with SECURE posture, which needs a holder and principal directory. Use <code>SecurityConfig.development()</code> with static layers for explicit local assembly. Supplying static layers with a holder raises <code>SecurityConfigurationError</code>.</td></tr>
+<tr><th scope="row"><code>adapters</code>, <code>recovery</code>, <code>rules</code></th><td>Map exact route tuples to adapters or recovery modes. Add custom rules to the authorization path.</td></tr>
+<tr><th scope="row"><code>fidelity</code>, <code>faults</code>, <code>clock</code>, <code>audit_clock</code></th><td>Use <code>"fast"</code> for normal in-process development or <code>"remote"</code> for development fault simulation. Use clocks for controlled time in tests.</td></tr>
+<tr><th scope="row"><code>destinations</code>, <code>declassifiers</code>, <code>source_labels</code></th><td>Configure information-flow destinations, declassification and labels for managed sources when enforcing data flow.</td></tr>
+<tr><th scope="row"><code>audit</code>, <code>observers</code>, <code>result_observers</code>, <code>trace_link</code></th><td>Attach durable event output, callbacks or trace correlation. Use a fail-closed audit sink in SECURE.</td></tr>
+<tr><th scope="row"><code>agents</code>, <code>registered</code></th><td>Pass SDK declarations and registered tool wrappers before any runs open.</td></tr>
+<tr><th scope="row"><code>journal</code>, <code>diagnostic_records</code>, <code>run_sequence</code></th><td>Supply an effect journal, a store for verifier diagnostics, or a sequence for run identity allocation.</td></tr>
+<tr><th scope="row"><code>limits</code>, <code>policy_scope</code></th><td>Set capacity and scope as shown below.</td></tr>
+</tbody></table>
+<h2 id="scope">Policy scope</h2>
+<table><thead><tr><th scope="col">Value</th><th scope="col">Choose when</th></tr></thead><tbody>
+<tr><th scope="row"><code>&quot;agent&quot;</code></th><td>Development default. Apply static release declarations per agent.</td></tr>
+<tr><th scope="row"><code>&quot;union&quot;</code></th><td>SECURE default and required with <code>PolicyHolder</code>. With static policy, combine declarations. With a holder, the active bundle supplies the release requirements.</td></tr>
+</tbody></table>
+<p>Set <code>runtime_options={"policy_scope": "agent"}</code> on <code>App</code> or pass <code>policy_scope</code> directly to <code>Runtime.local</code> or <code>Runtime.development</code>. An agent-scoped runtime rejects a policy holder.</p>
+<h2 id="capacity">Runtime capacity</h2>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
+from motif.agent.sdk.execution.limits import RuntimeLimits
+
+limits = RuntimeLimits(max_open_runs=128, max_verifications_in_flight=16)
+app = App.development(runtime_options={&quot;limits&quot;: limits})</code></pre>
+<p>Pass the same object as <code>limits=limits</code> to <code>Runtime.local</code>. All fields are optional positive integers. Size run limits for concurrent requests and verification limits for your verifier throughput or upstream quota.</p>
+<table><thead><tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">Controls</th></tr></thead><tbody>
+<tr><th scope="row"><code>max_open_runs</code></th><td>1,024</td><td>Active runs on one runtime.</td></tr>
+<tr><th scope="row"><code>max_suspended_runs</code></th><td>1,024</td><td>Suspended runs on one runtime.</td></tr>
+<tr><th scope="row"><code>max_outstanding_permits</code></th><td>4,096</td><td>Issued permits awaiting dispatch.</td></tr>
+<tr><th scope="row"><code>max_evidence_records</code></th><td>65,536</td><td>Evidence records in the receipt store.</td></tr>
+<tr><th scope="row"><code>max_agent_depth</code></th><td>200</td><td>Maximum nested agent depth.</td></tr>
+<tr><th scope="row"><code>max_parallel_verifications</code></th><td>8</td><td>Concurrency within a verification batch.</td></tr>
+<tr><th scope="row"><code>max_verifications_in_flight</code></th><td>64</td><td>Concurrent verifier work across runs.</td></tr>
+</tbody></table>
+<p>Permits expire after 30 seconds. The default receipt lifetime is five minutes. A release requirement can specify a shorter maximum age.</p>
+<h2 id="extras">Optional dependencies</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[asymmetric,fastapi]==0.2.0&quot;</code></pre>
+<table><thead><tr><th scope="col">Package extra</th><th scope="col">Install to use</th></tr></thead><tbody>
+<tr><th scope="row"><code>asymmetric</code></th><td>Ed25519 signing and verification</td></tr>
+<tr><th scope="row"><code>fastapi</code></th><td>FastAPI integration. Add an ASGI server such as Uvicorn to serve requests.</td></tr>
+<tr><th scope="row"><code>postgres</code></th><td>Effect journal for workers sharing a PostgreSQL database</td></tr>
+<tr><th scope="row"><code>otel</code></th><td>Connect an OpenTelemetry tracer</td></tr>
+<tr><th scope="row"><code>otel-file</code></th><td>Write spans to a local JSON Lines file. Includes the OpenTelemetry SDK.</td></tr>
+<tr><th scope="row"><code>sql</code></th><td>SQL parsing and validation with SQLGlot. A query still needs a database provider.</td></tr>
+<tr><th scope="row"><code>pymupdf, docling</code></th><td>Optional document parsers. Install the parser you select.</td></tr>
+<tr><th scope="row"><code>mcp, langchain</code></th><td>MCP tool and LangChain integrations</td></tr>
+<tr><th scope="row"><code>openai, openai-agents, claude-agent-sdk</code></th><td>OpenAI or agent SDK integrations</td></tr>
+<tr><th scope="row"><code>anthropic, gemini, bedrock</code></th><td>Anthropic, Gemini or Amazon Bedrock clients</td></tr>
+<tr><th scope="row"><code>mistral, cohere, ollama</code></th><td>Mistral or Cohere clients, or an Ollama endpoint</td></tr>
+</tbody></table>
+<h2 id="environment">Environment and credentials</h2>
+<table><thead><tr><th scope="col">Input</th><th scope="col">When to supply it</th></tr></thead><tbody>
+<tr><th scope="row"><code>MOTIF_ENV=production</code></th><td>Set in deployments to refuse development runtime construction. For a local ASGI server, declare <code>MOTIF_ENV=development</code>.</td></tr>
+<tr><th scope="row">Provider credentials</th><td>Configure credentials with the SDK you use, for example <code>OPENAI_API_KEY</code> with the OpenAI client. A local model function needs none.</td></tr>
+<tr><th scope="row">Database DSN</th><td>Pass a PostgreSQL connection string to the journal when using the <code>postgres</code> extra. Initialize the schema and store the DSN with your service secrets.</td></tr>
+</tbody></table>

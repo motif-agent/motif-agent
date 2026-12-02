@@ -1,13 +1,15 @@
 <p class="lead">Start with the error type or the release reason. An authorization denial, a withheld response and an uncertain effect call for different actions.</p>
 
 <h2 id="reasons">Match the symptom to a recovery action</h2>
-<table><thead><tr><th scope="col">Symptom</th><th scope="col">Action</th></tr></thead><tbody>
-<tr><th scope="row"><code>unregistered_operation</code></th><td>Check operation kind, resource and action against the route registered on this runtime.</td></tr>
-<tr><th scope="row"><code>failed:&lt;dimension&gt;</code></th><td>Read diagnostics and correct the candidate or its input. Run the same policy against the corrected candidate.</td></tr>
-<tr><th scope="row"><code>audit_unavailable</code></th><td>Check sink readiness, permissions and storage. If a tool may have run, check its journal before retrying the request.</td></tr>
-<tr><th scope="row"><code>RunIdActive</code></th><td>Check whether the run is active or suspended. Choose a new run ID for a distinct execution. Retain the existing effect ID for the same business action.</td></tr>
-<tr><th scope="row"><code>RuntimeClosed</code> or <code>RunCapacityExceeded</code></th><td>Check readiness, shutdown state and concurrency limits before routing new work.</td></tr>
-<tr><th scope="row"><code>SecurityConfigurationError</code> at startup</th><td>Check SECURE configuration and the principal factory for FastAPI. Use <code>security_report()</code> after successful assembly.</td></tr>
+<table><thead><tr><th scope="col">Error or reason</th><th scope="col">When it occurs</th><th scope="col">What to do</th></tr></thead><tbody>
+<tr><th scope="row"><code>unregistered_operation</code></th><td>No adapter matches the managed route.</td><td>Compare kind, resource and action with registration.</td></tr>
+<tr><th scope="row"><code>MediationDenied</code></th><td>Registration, scope or an authorization rule prevents dispatch.</td><td>Inspect <code>reason</code> and correct the route or grant.</td></tr>
+<tr><th scope="row"><code>failed:&lt;dimension&gt;</code></th><td>A required verification fails.</td><td>Read diagnostics and evaluate a corrected candidate.</td></tr>
+<tr><th scope="row"><code>audit_unavailable</code></th><td>A required audit write fails.</td><td>Check sink readiness and permissions. If a tool may have run, consult its journal before retrying.</td></tr>
+<tr><th scope="row"><code>RunIdActive</code></th><td>The ID is active or suspended.</td><td>Use a new run ID for an independent execution. Keep the effect ID for the same business operation.</td></tr>
+<tr><th scope="row"><code>RunCapacityExceeded</code></th><td>A run or suspension limit is reached.</td><td>Wait for capacity or adjust <a href="#configuration/capacity">runtime limits</a>.</td></tr>
+<tr><th scope="row"><code>RuntimeClosed</code></th><td>The runtime refuses new work during or after shutdown.</td><td>Route new requests to a ready instance.</td></tr>
+<tr><th scope="row"><code>EffectIdConflict</code></th><td>An effect is already recorded or a retry is unsafe.</td><td>Inspect <a href="#c3/recovery">the current journal state</a>.</td></tr>
 </tbody></table>
 
 <h2 id="http">Interpret FastAPI effect errors</h2>

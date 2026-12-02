@@ -1,9 +1,41 @@
 <p class="lead">검증은 결과 후보가 이름 붙은 조건을 충족하는지 평가합니다. 송출 게이트는 활성 정책에 따라 해당 후보의 검증 근거가 충분한지 판단합니다.</p>
 
 <h2 id="evidence">후보와 근거 연결하기</h2>
+<figure class="doc-flow"><figcaption>근거에서 송출 판정까지</figcaption>
+<ol class="doc-flow-steps">
+<li><strong>스냅샷</strong><span>후보 결과와 근거</span></li>
+<li><strong>검증기</strong><span>지정한 차원의 검증 판정</span></li>
+<li><strong>Receipt</strong><span>판정과 검증 맥락을 기록</span></li>
+<li><strong>송출 게이트</strong><span>적합한 Receipt에 정책 적용</span></li>
+</ol></figure>
 <p><strong>검증 차원</strong>은 ‘인용한 문장이 제공된 문서에 있는가’처럼 검사할 조건을 가리킵니다. 검증기는 후보의 <code>Snapshot</code>과 근거 스냅샷 목록을 받습니다. <code>VerificationResult</code>에 <code>PASS</code>, <code>FAIL</code>, <code>UNKNOWN</code>, <code>NOT_APPLICABLE</code> 중 하나와 선택적인 진단 정보를 반환합니다.</p>
 <p><strong>검증 영수증</strong>(receipt)은 런타임이 서명한 판정 기록입니다. 검사는 후보 다이제스트, 실행, 정책 근거, 제출된 근거의 문맥에 영수증을 결속합니다. <code>ctx.verify</code>를 직접 호출한다면 <code>ctx.release</code>에도 같은 근거를 전달하세요. 후보나 근거를 고쳤다면 새 값을 게이트에 제출합니다. 런타임은 필요한 검사 중 빠진 것을 실행하고 사용할 영수증을 검증합니다.</p>
 <p>검증기의 조건도 점검하세요. 인용문 검사는 제공된 텍스트에 해당 문장이 있는지 확인할 수 있습니다. 출처를 신뢰할 수 있는지, 그 인용이 주장을 뒷받침하는지는 별도의 판단이 필요합니다.</p>
+
+<h3 id="attach">출처 텍스트 첨부하기</h3>
+<p>후보 결과를 출처와 비교하는 필수 검사를 등록합니다. 비동기 코드에서 <code>await app.arun("answer")</code>를 실행하면 사유가 <code>ok</code>인 <code>release</code> 판정을 받습니다. 종료할 때 <code>await app.aclose()</code>를 호출하세요.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
+from motif.agent.sdk import Context, ReleaseResult
+
+app = App.development(trace=False)
+
+
+@app.check(&quot;answer.quoted&quot;, needs_evidence=True)
+def quote_present(candidate: str, sources: list[str]) -&gt; bool:
+    return bool(candidate.strip()) and any(candidate in source for source in sources)
+
+
+@app.agent(requires=[&quot;answer.quoted&quot;])
+async def answer(ctx: Context) -&gt; ReleaseResult:
+    candidate = &quot;within 30 days&quot;
+    sources = [&quot;Refund requests are accepted within 30 days of purchase.&quot;]
+    return await ctx.release(candidate, evidence=sources)</code></pre>
+<table><thead><tr><th scope="col">검증 판정</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>PASS</code></th><td>후보 결과가 검사를 통과했습니다.</td></tr>
+<tr><th scope="row"><code>FAIL</code></th><td>후보 결과가 검사 조건을 위반했습니다.</td></tr>
+<tr><th scope="row"><code>UNKNOWN</code></th><td>필수 근거 누락 등의 이유로 검증기가 결과를 판단할 수 없습니다.</td></tr>
+<tr><th scope="row"><code>NOT_APPLICABLE</code></th><td>검사 조건을 적용할 수 없습니다. 정책에서 해당 차원에 이 판정을 허용해야 합니다.</td></tr>
+</tbody></table>
 
 <h2 id="decisions">송출 결정 처리하기</h2>
 <table><thead><tr><th scope="col">결정</th><th scope="col">애플리케이션 대응</th></tr></thead><tbody>
@@ -16,5 +48,21 @@
 <p>복구 방법은 <code>reason</code>과 진단 내용을 함께 보고 결정하세요. 정책은 검증 방법, 최신성, 독립성에 조건을 두거나 특정 차원에서 <code>NOT_APPLICABLE</code>을 명시적으로 허용할 수 있습니다.</p>
 
 <h2 id="delivery">결과 전송 경계 정하기</h2>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import ListSink, VerifiedStream
+
+# Inside an active run whose required verifiers accept text:
+sink = ListSink()
+async with VerifiedStream.for_context(sink, ctx, max_buffer_bytes=16_384) as stream:
+    await stream.feed(&quot;Returns within 30 days.&quot;.encode(&quot;utf-8&quot;))
+    outcome = await stream.finish()
+
+if outcome.released:
+    print(sink.content.decode(&quot;utf-8&quot;))</code></pre>
 <p><code>ctx.release</code>는 실행 안에서 값을 평가합니다. <code>OutputGate</code>는 기존 코드에 송출 검사를 붙이는 진입점입니다. 사용자나 다른 서비스로 데이터를 보내는 경로는 애플리케이션이 관리합니다. 텍스트를 스트리밍할 때 <code>VerifiedStream.for_context(sink, ctx)</code>는 UTF-8 바이트를 <code>max_buffer_bytes</code>까지 버퍼에 모읍니다. <code>finish()</code>는 전체 텍스트를 검사한 뒤 싱크에 씁니다. 송출을 거부하면 후보를 전송하지 않고 중단합니다. 전송 시작 후 싱크가 실패하면 일부만 전달될 수 있습니다.</p>
 <p>개발용 보고 모드는 검증 조건을 충족하지 못해도 송출하고 원래 판정을 남깁니다. 무결성 검사 실패, 정책을 확인할 수 없는 경우, 감사 실패 시 차단하도록 설정된 경우에는 결과를 보류합니다. SECURE 모드는 송출 정책을 강제합니다.</p>
+
+<table><thead><tr><th scope="col">사유 / 오류</th><th scope="col">발생 조건</th><th scope="col">해결 방법</th></tr></thead><tbody>
+<tr><th scope="row"><code>invalid_utf8</code></th><td>유효하지 않거나 끝이 잘린 UTF-8 시퀀스.</td><td>생성 측 인코딩을 고친 뒤 새 스트림을 사용합니다.</td></tr>
+<tr><th scope="row"><code>buffer_limit_exceeded</code></th><td>누적 입력이 바이트 한도를 초과합니다.</td><td>응답 크기를 줄이거나 워크로드에 맞는 한도를 설정합니다.</td></tr>
+<tr><th scope="row"><code>StreamAborted</code></th><td>버퍼 또는 UTF-8 오류로 스트림이 중단됩니다.</td><td>사유를 확인하고 해당 스트림에 입력을 중단합니다.</td></tr>
+</tbody></table>

@@ -1,18 +1,43 @@
-<p class="lead">Run a local Python agent twice. Its model call uses a registered route, and the same verifier releases one answer and blocks the other.</p>
+<p class="lead">Use Motif to authorize Python agent calls and check results before your application delivers them.</p>
+<p><a href="#getting-started/install">Install Motif</a> · <a href="#getting-started/run">Run local code</a></p>
+<h2 id="introduction">Introduction</h2>
+<figure class="doc-flow"><figcaption>From a request to a response</figcaption>
+<ol class="doc-flow-steps">
+<li><strong>Python agent</strong><span>Selects calls and builds the candidate</span></li>
+<li><strong>Managed call</strong><span>Policy authorizes dispatch</span></li>
+<li><strong>Release gate</strong><span>Checks the candidate</span></li>
+<li><strong>Application</strong><span>Delivers the released value</span></li>
+</ol></figure>
+<p>Start with a local model function. Then restrict which routes the agent can use and require a non-empty answer before release.</p>
 
-<h2 id="install">Install Motif</h2>
-<p>Use Python 3.12 or later on Linux or macOS. Once v0.2.0 is published, install that release in a virtual environment.</p>
-<pre class="code" data-language="bash" tabindex="0"><code>python3 -m venv .venv
+<h2 id="install">Installation</h2>
+<p>Use Python 3.12 or later. The package lists Python 3.12, 3.13 and 3.14. These commands use a POSIX shell and Python 3.12.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install motif-agent==0.2.0</code></pre>
+python -m pip install &quot;motif-agent==0.2.0&quot;</code></pre>
+<table><thead><tr><th scope="col">Requirement</th><th scope="col">For the first run</th></tr></thead><tbody>
+<tr><th scope="row">Base dependency</th><td><code>motif-viewer&gt;=0.2,&lt;0.3</code>, installed by pip</td></tr>
+<tr><th scope="row">Environment variables</th><td>None. If the shell inherits <code>MOTIF_ENV=production</code>, use a local development shell.</td></tr>
+<tr><th scope="row">External services</th><td>None at runtime. Package installation needs access to your package index.</td></tr>
+<tr><th scope="row">Optional extras</th><td>Install extras only for integrations you use. See <a href="#configuration/extras">the extras table</a>.</td></tr>
+</tbody></table>
 
-<h2 id="run">Run an agent with a verifier</h2>
-<p>Save the script as <code>first_agent.py</code> and run <code>python first_agent.py</code> in the activated environment. The local function stands in for a model. It needs no network access or API key.</p>
-<div class="snip"><div class="snip-head"><span>first_agent.py</span><button class="copy" type="button" aria-label="Copy Python code">Copy</button></div>
-<pre class="code" data-language="python" tabindex="0"><code>%%DEMO_CODE%%</code></pre></div>
-<pre class="code" data-language="txt" tabindex="0"><code>release ok
-block failed:answer.present</code></pre>
+<h2 id="run">Quick Start</h2>
+<p>Save this as <code>first_agent.py</code>. The async model function echoes the topic and runs locally.</p>
+<div class="snip"><div class="snip-head"><span>first_agent.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%FIRST_AGENT_CODE%%</code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code>python first_agent.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>refunds</code></pre>
 
-<h2 id="decision">Read the decision</h2>
-<p><code>ctx.model</code> routes the request to the registered <code>local</code> adapter. When <code>ctx.release</code> evaluates the candidate, it runs the verifier required by <code>answer.present</code>. The second run produces an empty answer, so the result contains a reason and no candidate content.</p>
-<p>In application code, forward the released <code>result.value</code> when <code>result.decision</code> is <code>ReleaseDecision.RELEASE</code>. Continue with <a href="#a1">application integration</a> or set up <a href="#quickstart">SECURE posture</a> before serving production traffic.</p>
+<h2 id="agent">First Agent</h2>
+<table><thead><tr><th scope="col">Code</th><th scope="col">What happens</th></tr></thead><tbody>
+<tr><th scope="row"><code>app.model("local", local_model)</code></th><td>Registers the async function under the name <code>local</code>.</td></tr>
+<tr><th scope="row"><code>app.arun("answer", topic="refunds")</code></th><td>Opens a run and passes the context and topic to the registered <code>answer</code> agent.</td></tr>
+<tr><th scope="row"><code>ctx.model("local", …)</code></th><td>Mediates the registered call. The decoded response is <code>{{"answer": "refunds"}}</code>.</td></tr>
+<tr><th scope="row"><code>ctx.release(candidate)</code></th><td>Evaluates the candidate. This initial app has no required verification dimensions.</td></tr>
+</tbody></table>
+
+<h2 id="decision">Next Steps</h2>
+<ol>
+<li><a href="#first-policy">First Policy</a> limits the agent to one route and demonstrates a call denial.</li>
+<li><a href="#first-verification">First Verification</a> selects a required check and compares a released answer with a blocked answer.</li>
+</ol>

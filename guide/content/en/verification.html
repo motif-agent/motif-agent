@@ -1,9 +1,41 @@
 <p class="lead">Verification evaluates a candidate against a named condition. Release uses the active policy to decide whether the evidence for that candidate is sufficient.</p>
 
 <h2 id="evidence">Bind evidence to a candidate</h2>
+<figure class="doc-flow"><figcaption>From evidence to a decision</figcaption>
+<ol class="doc-flow-steps">
+<li><strong>Snapshot</strong><span>Candidate plus evidence</span></li>
+<li><strong>Verifier</strong><span>Verdict for a named dimension</span></li>
+<li><strong>Receipt</strong><span>Records the verdict and its context</span></li>
+<li><strong>Release gate</strong><span>Apply policy to suitable receipts</span></li>
+</ol></figure>
 <p>A <strong>dimension</strong> names a condition such as “each quoted passage appears in the supplied documents.” A verifier takes a <code>Snapshot</code> of the candidate and a sequence of evidence snapshots. It returns a <code>VerificationResult</code> with <code>PASS</code>, <code>FAIL</code>, <code>UNKNOWN</code> or <code>NOT_APPLICABLE</code> and optional diagnostics.</p>
 <p>A <strong>receipt</strong> is the runtime’s signed record of a verifier verdict. Relevant checks bind it to the candidate digest, run, policy basis and declared evidence context. Pass the same evidence to explicit <code>ctx.verify</code> and <code>ctx.release</code>. If you revise the candidate or evidence, submit updated values to the gate. The runtime runs missing required checks and validates the receipts it uses.</p>
 <p>Validate the verifier itself. A citation check can establish that a quotation exists in the supplied text. The application still needs a trusted source and a check that connects the citation to the claim.</p>
+
+<h3 id="attach">Attach source text</h3>
+<p>Register a required check that compares the candidate with the source. Run <code>await app.arun("answer")</code> from async code to get <code>release</code> with reason <code>ok</code>. Close the app with <code>await app.aclose()</code> at shutdown.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
+from motif.agent.sdk import Context, ReleaseResult
+
+app = App.development(trace=False)
+
+
+@app.check(&quot;answer.quoted&quot;, needs_evidence=True)
+def quote_present(candidate: str, sources: list[str]) -&gt; bool:
+    return bool(candidate.strip()) and any(candidate in source for source in sources)
+
+
+@app.agent(requires=[&quot;answer.quoted&quot;])
+async def answer(ctx: Context) -&gt; ReleaseResult:
+    candidate = &quot;within 30 days&quot;
+    sources = [&quot;Refund requests are accepted within 30 days of purchase.&quot;]
+    return await ctx.release(candidate, evidence=sources)</code></pre>
+<table><thead><tr><th scope="col">Verdict</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><code>PASS</code></th><td>The candidate satisfies this check.</td></tr>
+<tr><th scope="row"><code>FAIL</code></th><td>The candidate violates this check.</td></tr>
+<tr><th scope="row"><code>UNKNOWN</code></th><td>The verifier cannot establish the result, for example because required evidence is missing.</td></tr>
+<tr><th scope="row"><code>NOT_APPLICABLE</code></th><td>The condition does not apply. Policy must allow it for the dimension.</td></tr>
+</tbody></table>
 
 <h2 id="decisions">Handle a release decision</h2>
 <table><thead><tr><th scope="col">Decision</th><th scope="col">Application action</th></tr></thead><tbody>
@@ -16,5 +48,21 @@
 <p>Use <code>reason</code> and diagnostics when choosing a recovery action. Policy can require certain methods, freshness or independence, and can explicitly accept <code>NOT_APPLICABLE</code> for a dimension.</p>
 
 <h2 id="delivery">Choose a delivery boundary</h2>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import ListSink, VerifiedStream
+
+# Inside an active run whose required verifiers accept text:
+sink = ListSink()
+async with VerifiedStream.for_context(sink, ctx, max_buffer_bytes=16_384) as stream:
+    await stream.feed(&quot;Returns within 30 days.&quot;.encode(&quot;utf-8&quot;))
+    outcome = await stream.finish()
+
+if outcome.released:
+    print(sink.content.decode(&quot;utf-8&quot;))</code></pre>
 <p><code>ctx.release</code> evaluates a value inside a run. <code>OutputGate</code> provides a release check around existing code. The application owns every path that sends data to a user or another service. For streamed text, <code>VerifiedStream.for_context(sink, ctx)</code> buffers UTF-8 bytes up to <code>max_buffer_bytes</code>. Call <code>finish()</code> to gate the complete text before writing it to the sink. On denial it aborts without emitting the candidate. A sink failure after emission begins can leave a partial delivery.</p>
 <p>Development report mode allows release for verification shortfalls and preserves the judgement. Integrity failures, an unavailable policy and fail-closed audit errors still withhold the result. SECURE posture requires enforcement.</p>
+
+<table><thead><tr><th scope="col">Reason / error</th><th scope="col">Condition</th><th scope="col">Action</th></tr></thead><tbody>
+<tr><th scope="row"><code>invalid_utf8</code></th><td>An invalid sequence or an incomplete final sequence.</td><td>Fix producer encoding. A new stream is needed.</td></tr>
+<tr><th scope="row"><code>buffer_limit_exceeded</code></th><td>Accumulated input exceeds the byte cap.</td><td>Reduce the response size or set a suitable cap for the workload.</td></tr>
+<tr><th scope="row"><code>StreamAborted</code></th><td>A buffer or UTF-8 error aborts the stream.</td><td>Inspect the reason and stop feeding this stream.</td></tr>
+</tbody></table>

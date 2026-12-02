@@ -588,10 +588,79 @@ td, th { padding: 9px 12px; }
 .langpop button[aria-checked="true"] { font-weight: 700; }
 .langpop button[aria-checked="true"]::after { content: ""; width: 9px; height: 5px; border-left: 2px solid var(--brand); border-bottom: 2px solid var(--brand); transform: rotate(-45deg) translateY(-2px); }
 @media (prefers-reduced-motion: reduce) { .sidebar, .pg-node, .pg-edge, .fab, .motion .node rect.box, .motion path.edge { transition: none; } }
+/* Shared diagrams and reading surfaces for the guide and Pages. */
+.doc { min-width: 0; }
+.doc[lang="ko"] { word-break: keep-all; overflow-wrap: anywhere; }
+.doc :is(p, li, td, th) > code { overflow-wrap: anywhere; word-break: normal; }
+.doc > pre.code { padding-inline: 14px; border-radius: var(--radius); margin-block: 10px 16px; }
+.doc .snip pre.code { max-height: none; padding-inline: 14px; }
+.doc .tablewrap { max-width: 100%; }
+.doc .tablewrap :is(th, td) { overflow-wrap: anywhere; }
+.doc-flow {
+  margin: 14px 0 20px;
+  padding: clamp(12px, 2vw, 19px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  container-type: inline-size;
+}
+.doc-flow figcaption { margin-bottom: 12px; color: var(--ink); font-weight: 700; }
+.doc .doc-flow :is(ol, ul) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 23px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.doc .doc-flow li, .doc-question {
+  position: relative;
+  padding: 10px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.doc-flow li > span { display: block; margin-top: 3px; color: var(--muted); font-size: .9em; }
+.doc-flow-steps li:not(:last-child)::after {
+  content: "→" / "";
+  position: absolute;
+  inset-inline-end: -20px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--muted);
+}
+.doc-question { margin-bottom: 12px; font-weight: 650; }
+.doc .doc-decision ul { gap: 10px; }
+.doc .doc-decision li { border-inline-start: 3px solid var(--muted); }
+@container (max-width: 540px) {
+  .doc .doc-flow :is(ol, ul) { grid-auto-flow: row; grid-auto-columns: auto; }
+  .doc-flow-steps li:not(:last-child)::after {
+    content: "↓" / "";
+    inset-inline-end: auto;
+    inset-inline-start: 13px;
+    top: auto;
+    bottom: -25px;
+    translate: none;
+  }
+}
+@media (max-width: 680px) {
+  .doc table { table-layout: auto; }
+  .doc .tablewrap :is(th, td) { padding-inline: 8px; }
+  .fab-fixed, .tocpop { display: none; }
+}
 </style>
 
-<script>var LANG = "ko";
-try { LANG = localStorage.getItem("guide-lang") === "en" ? "en" : "ko"; } catch (e) {}
+<script>var LANG = document.getElementById("project-home")?.lang || "ko";
+try {
+  var savedLanguage = localStorage.getItem("guide-lang");
+  if (savedLanguage === "en" || savedLanguage === "ko") LANG = savedLanguage;
+  var savedTheme = localStorage.getItem("guide-theme");
+  if (savedTheme === "light" || savedTheme === "dark") document.documentElement.dataset.theme = savedTheme;
+} catch (e) {}
 document.documentElement.lang = LANG;</script>
 <a class="skip" href="#main">본문으로 이동</a>
 <div class="shell">
@@ -790,7 +859,7 @@ document.getElementById("main").addEventListener("click", async function (event)
   var button = event.target.closest(".snip button.copy");
   if (!button) return;
   var pre = button.closest(".snip").querySelector("pre");
-  var label = button.getAttribute("aria-label");
+  var label = tr("복사");
   try {
     await navigator.clipboard.writeText(pre.textContent);
     button.textContent = tr("복사됨");
@@ -865,6 +934,17 @@ function localizeViews() {
     var template = view.querySelector('template[data-language="' + LANG + '"]');
     article.replaceChildren(template.content.cloneNode(true));
     article.lang = LANG;
+    article.querySelectorAll("table").forEach(function (table) {
+      var wrapper = document.createElement("div");
+      var heading = table.previousElementSibling;
+      while (heading && !heading.matches("h2, h3")) heading = heading.previousElementSibling;
+      wrapper.className = "tablewrap";
+      wrapper.tabIndex = 0;
+      wrapper.setAttribute("role", "region");
+      wrapper.setAttribute("aria-label", heading?.textContent || tr("표"));
+      table.before(wrapper);
+      wrapper.append(table);
+    });
     view.dataset.title = article.querySelector("h1").textContent;
   });
 }
@@ -911,6 +991,7 @@ document.querySelectorAll("#themebtn, .themetoggle").forEach(function (btn) { bt
   var root = document.documentElement, t = root.getAttribute("data-theme");
   var dark = t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches);
   root.setAttribute("data-theme", dark ? "light" : "dark");
+  try { localStorage.setItem("guide-theme", root.dataset.theme); } catch (e) {}
 }); });
 
 var tocfab = document.getElementById("tocfab"), tocpop = document.getElementById("tocpop");

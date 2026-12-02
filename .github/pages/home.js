@@ -3,6 +3,16 @@
   const home = document.getElementById("project-home");
   const docs = document.getElementById("documentation");
   const source = document.getElementById("documentation-source");
+  const languageButton = home.querySelector("#home-language");
+  const themeButton = home.querySelector("#home-theme");
+  const translations = [...home.querySelectorAll("[data-ko]")].map((node) => [node, node.textContent]);
+  const labels = [...home.querySelectorAll("[data-ko-label]")].map((node) => [node, node.getAttribute("aria-label")]);
+  let language = "en";
+  try {
+    if (localStorage.getItem("guide-lang") === "ko") language = "ko";
+  } catch {}
+
+  const tr = (en, ko) => language === "ko" ? ko : en;
 
   function openRoute(event) {
     const hash = location.hash;
@@ -36,7 +46,10 @@
       });
     }
 
-    if (isHome) root.lang = "en";
+    if (isHome) {
+      language = window.LANG || language;
+      renderPreferences();
+    }
     else if (window.LANG) root.lang = window.LANG;
 
     if (!isHome && event && changedPage) docs.querySelector("#main").focus({ preventScroll: true });
@@ -63,16 +76,28 @@
     release: {
       call: "Authorized", receipt: "Receipt / PASS", result: "Released",
       event: "operation.authorized / verification.completed / release.decided",
+      ko: {
+        call: "승인됨", result: "송출됨",
+        caption: "승인된 호출을 실행합니다. 필수 검증을 통과하면 게이트에서 결과 송출을 허용합니다.",
+      },
       caption: "A permitted call can run. The gate releases the output after the required verification passes.",
     },
     deny: {
       call: "Denied", receipt: "Receipt / PASS", result: "Released",
       event: "operation.denied / verification.completed / release.decided",
+      ko: {
+        call: "거부됨", result: "송출됨",
+        caption: "거부된 호출에는 Permit이 발급되지 않아 어댑터가 실행되지 않습니다. 애플리케이션이 대체 결과를 제출하면 게이트가 별도로 평가합니다. 이 경우 대체 결과가 검증을 통과했습니다.",
+      },
       caption: "The denied call receives no Permit and its adapter never runs. If the application handles the denial and proposes a fallback, the gate evaluates that output separately. Here the fallback passes.",
     },
     block: {
       call: "Authorized", receipt: "Receipt / FAIL", result: "Blocked",
       event: "operation.authorized / verification.completed / release.decided",
+      ko: {
+        call: "승인됨", result: "차단됨",
+        caption: "승인된 호출은 실행되지만 후보 결과가 필수 검증에 실패해 송출이 차단됩니다. 이미 발생한 도구 효과는 그대로 남습니다.",
+      },
       caption: "The authorized call can run, but the proposed output fails required verification. The gate withholds that output. The release decision does not undo a tool effect.",
     },
   };
@@ -100,8 +125,9 @@
     }, 280);
   }
 
-  function setScenario(key) {
-    const state = scenarios[key];
+  function setScenario(key, animate = true) {
+    const scenario = scenarios[key];
+    const state = language === "ko" ? { ...scenario, ...scenario.ko } : scenario;
     diagram.dataset.scenario = key;
     for (const button of options) {
       button.setAttribute("aria-pressed", String(button.dataset.scenario === key));
@@ -111,7 +137,7 @@
         label.textContent = state[field];
       }
     }
-    showTrace(state.event);
+    if (animate) showTrace(state.event);
     diagram.querySelector("figcaption").textContent = state.caption;
   }
 
@@ -137,21 +163,56 @@
     clearTimeout(reset);
     try {
       await navigator.clipboard.writeText(code.textContent);
-      copy.textContent = "Copied";
-      status.textContent = "Python example copied to clipboard.";
+      copy.textContent = tr("Copied", "복사됨");
+      status.textContent = tr("Python example copied to clipboard.", "Python 예제를 클립보드에 복사했습니다.");
     } catch {
       const selection = window.getSelection();
       const range = document.createRange();
       range.selectNodeContents(code);
       selection.removeAllRanges();
       selection.addRange(range);
-      copy.textContent = "Selected";
-      status.textContent = "Python example selected. Use your keyboard to copy it.";
+      copy.textContent = tr("Selected", "선택됨");
+      status.textContent = tr("Python example selected. Use your keyboard to copy it.", "Python 예제를 선택했습니다. 키보드 단축키로 복사하세요.");
     }
     reset = setTimeout(() => {
-      copy.textContent = "Copy";
+      copy.textContent = tr("Copy", "복사");
       status.textContent = "";
     }, 2200);
+  });
+
+  function renderTheme() {
+    themeButton.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
+    const label = tr("Dark mode", "다크 모드");
+    themeButton.setAttribute("aria-label", label);
+    themeButton.title = label;
+  }
+
+  function renderPreferences() {
+    root.lang = home.lang = language;
+    document.title = tr("Motif — Runtime for Python agents", "Motif — Python 에이전트 런타임");
+    for (const [node, en] of translations) node.textContent = tr(en, node.dataset.ko);
+    for (const [node, en] of labels) node.setAttribute("aria-label", tr(en, node.dataset.koLabel));
+    const label = tr("한국어로 전환", "Switch to English");
+    languageButton.textContent = tr("한국어", "English");
+    languageButton.lang = tr("ko", "en");
+    languageButton.setAttribute("aria-label", label);
+    languageButton.title = label;
+    renderTheme();
+    setScenario(diagram.dataset.scenario, false);
+  }
+
+  languageButton.addEventListener("click", () => {
+    language = tr("ko", "en");
+    if (window.setLang) window.setLang(language);
+    else {
+      try { localStorage.setItem("guide-lang", language); } catch {}
+    }
+    renderPreferences();
+  });
+  themeButton.addEventListener("click", () => {
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("guide-theme", root.dataset.theme); } catch {}
+    renderTheme();
   });
 
   window.addEventListener("hashchange", openRoute);

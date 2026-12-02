@@ -1,46 +1,52 @@
-<div id="project-home" lang="en">
-  <a class="home-skip" href="#home-main">Skip to content</a>
+<div id="project-home" class="notranslate" lang="en">
+  <a class="home-skip" href="#home-main" data-ko="본문으로 건너뛰기">Skip to content</a>
   <header class="home-header">
     <div class="home-wrap home-header-inner">
-      <a class="home-brand" href="#home" aria-label="motif-agent home">
+      <a class="home-brand" href="#home" aria-label="motif-agent home" data-ko-label="motif-agent 홈">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 18V9a4 4 0 0 1 8 0v9m0-9a4 4 0 0 1 8 0v9"/><path d="M2 18h4m4 0h4m4 0h4"/></svg>
         motif-agent
       </a>
-      <nav class="home-nav" aria-label="Primary">
-        <a href="#getting-started">Documentation</a>
-        <a href="#c1">Runtime</a>
+      <nav class="home-nav" aria-label="Primary" data-ko-label="주 메뉴">
+        <a href="#getting-started" data-ko="문서">Documentation</a>
+        <a href="#c1" data-ko="런타임">Runtime</a>
         <a href="https://github.com/motif-agent/motif-agent">GitHub ↗</a>
-        <a class="home-button outline" href="#home-start">Get started <span aria-hidden="true">↗</span></a>
+        <a class="home-button outline" href="#home-start"><span data-ko="시작하기">Get started</span> <span aria-hidden="true">↗</span></a>
       </nav>
+      <div class="home-preferences">
+        <button id="home-language" type="button" class="home-preference" lang="ko" aria-label="한국어로 전환" title="한국어로 전환">한국어</button>
+        <button id="home-theme" type="button" class="home-preference" aria-label="Dark mode" aria-pressed="true" title="Dark mode">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20.5 15a8.5 8.5 0 0 1-11.5-11.5A8.5 8.5 0 1 0 20.5 15Z"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
   <main id="home-main" class="home-wrap" tabindex="-1">
     <section class="home-hero" aria-labelledby="home-title">
-      <h1 id="home-title">Control agent calls.<br><span>Verify results before release.</span></h1>
-      <p class="home-lede">Motif is a contract-based runtime for Python agents. Register the operations your agent can call, then define the checks a result needs before your application delivers it.</p>
+      <h1 id="home-title"><span class="home-title-primary" data-ko="에이전트 호출을 제어합니다.">Control agent calls.</span><br><span data-ko="결과를 검증한 뒤 송출합니다.">Verify results before release.</span></h1>
+      <p class="home-lede" data-ko="Motif는 Python 에이전트를 위한 계약 기반 런타임입니다. 에이전트가 호출할 작업을 등록하고, 애플리케이션이 결과를 전달하기 전에 통과해야 할 검사를 지정할 수 있습니다.">Motif is a contract-based runtime for Python agents. Register the operations your agent can call, then define the checks a result needs before your application delivers it.</p>
       <div class="home-actions">
-        <a class="home-button solid" href="#home-start">Get started <span aria-hidden="true">→</span></a>
-        <a class="home-button outline" href="#c1">Explore the runtime <span aria-hidden="true">↗</span></a>
+        <a class="home-button solid" href="#home-start"><span data-ko="시작하기">Get started</span> <span aria-hidden="true">→</span></a>
+        <a class="home-button outline" href="#c1"><span data-ko="런타임 살펴보기">Explore the runtime</span> <span aria-hidden="true">↗</span></a>
       </div>
     </section>
 
     <figure class="home-runtime" data-scenario="release" aria-labelledby="runtime-title">
       <div class="runtime-toolbar">
-        <h2 id="runtime-title"><span class="runtime-mark" aria-hidden="true">⊞</span> Runtime execution model</h2>
-        <div class="runtime-options" role="group" aria-label="Execution scenario">
-          <button type="button" data-scenario="release" aria-pressed="true">Allowed</button>
-          <button type="button" data-scenario="deny" aria-pressed="false">Call denied</button>
-          <button type="button" data-scenario="block" aria-pressed="false">Release blocked</button>
+        <h2 id="runtime-title"><span class="runtime-mark" aria-hidden="true">⊞</span> <span data-ko="런타임 실행 모델">Runtime execution model</span></h2>
+        <div class="runtime-options" role="group" aria-label="Execution scenario" data-ko-label="실행 시나리오">
+          <button type="button" data-scenario="release" aria-pressed="true" data-ko="호출 허용">Allowed</button>
+          <button type="button" data-scenario="deny" aria-pressed="false" data-ko="호출 거부">Call denied</button>
+          <button type="button" data-scenario="block" aria-pressed="false" data-ko="송출 차단">Release blocked</button>
         </div>
       </div>
       <div class="runtime-grid">
         <svg class="runtime-map" viewBox="0 0 1090 332" role="img" aria-labelledby="runtime-map-title runtime-map-description">
-          <title id="runtime-map-title">Mediated calls and controlled release</title>
-          <desc id="runtime-map-description">The kernel evaluates an agent request before issuing a Permit for an adapter call. Journaled tool calls record intent before dispatch. Separately, the Release Gate checks required verification evidence for a proposed output. Each path emits audit events.</desc>
+          <title id="runtime-map-title" data-ko="호출 중재와 결과 송출">Mediated calls and controlled release</title>
+          <desc id="runtime-map-description" data-ko="커널은 요청을 평가한 뒤 어댑터 호출용 Permit을 발급합니다. 저널을 사용하는 도구의 실행 의도는 호출 전에 기록됩니다. 송출 게이트는 후보 결과가 요구되는 검증 근거를 갖췄는지 평가합니다. 각 경로에서 감사 이벤트를 기록합니다.">The kernel evaluates an agent request before issuing a Permit for an adapter call. Journaled tool calls record intent before dispatch. Separately, the Release Gate checks required verification evidence for a proposed output. Each path emits audit events.</desc>
           <defs><marker id="runtime-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1l5 3-5 3" fill="none" stroke="#737373"/></marker></defs>
-          <text class="map-label" x="25" y="34">CALL MEDIATION</text>
-          <text class="map-label" x="25" y="188">OUTPUT RELEASE</text>
+          <text class="map-label" x="25" y="34" data-ko="호출 중재">CALL MEDIATION</text>
+          <text class="map-label" x="25" y="188" data-ko="결과 송출">OUTPUT RELEASE</text>
           <path class="map-arrow deny-edge" d="M336 56V42H990V54"/>
           <path class="map-arrow" d="M203 80H244"/><path class="map-arrow map-after-policy" d="M425 80H466 M647 80H688"/>
           <path class="map-arrow map-after-policy" d="M869 80H908"/>
@@ -48,70 +54,70 @@
           <path class="map-arrow" d="M203 234H244 M425 234H466 M647 234H688 M869 234H908"/>
           <path class="map-tap" d="M112 104v46h956 M990 104v46 M112 258v34h878v-34 M778 258v34 M555 258v34"/>
           <path class="map-tap" d="M1068 150v142H990"/>
-          <g class="map-node" transform="translate(25 56)"><rect width="178" height="48"/><text x="89" y="29">Agent request</text></g>
-          <g class="map-node" transform="translate(247 56)"><rect width="178" height="48"/><text x="89" y="29">Policy evaluation</text></g>
+          <g class="map-node" transform="translate(25 56)"><rect width="178" height="48"/><text x="89" y="29" data-ko="에이전트 요청">Agent request</text></g>
+          <g class="map-node" transform="translate(247 56)"><rect width="178" height="48"/><text x="89" y="29" data-ko="정책 평가">Policy evaluation</text></g>
           <g class="map-node map-after-policy" transform="translate(469 56)"><rect width="178" height="48"/><text x="89" y="29">Permit</text></g>
-          <g class="map-node map-after-policy" transform="translate(691 56)"><rect width="178" height="48"/><text x="89" y="29">Mediated execution</text></g>
+          <g class="map-node map-after-policy" transform="translate(691 56)"><rect width="178" height="48"/><text x="89" y="29" data-ko="중재 실행">Mediated execution</text></g>
           <g class="map-node map-state call-state" transform="translate(911 56)"><rect width="154" height="48"/><text x="77" y="29" data-runtime-call>Authorized</text></g>
-          <g class="map-node map-after-policy" transform="translate(469 118)"><rect width="178" height="36"/><text x="89" y="23">Effect Journal</text></g>
-          <text class="map-label journal-label" x="797" y="130">TOOL EFFECT STATE</text>
-          <g class="map-node" transform="translate(25 210)"><rect width="178" height="48"/><text x="89" y="29">Output candidate</text></g>
-          <g class="map-node" transform="translate(247 210)"><rect width="178" height="48"/><text x="89" y="29">Verification</text></g>
+          <g class="map-node map-after-policy" transform="translate(469 118)"><rect width="178" height="36"/><text x="89" y="23" data-ko="효과 저널">Effect Journal</text></g>
+          <text class="map-label journal-label" x="797" y="130" data-ko="도구 효과 상태">TOOL EFFECT STATE</text>
+          <g class="map-node" transform="translate(25 210)"><rect width="178" height="48"/><text x="89" y="29" data-ko="후보 결과">Output candidate</text></g>
+          <g class="map-node" transform="translate(247 210)"><rect width="178" height="48"/><text x="89" y="29" data-ko="검증">Verification</text></g>
           <g class="map-node" transform="translate(469 210)"><rect width="178" height="48"/><text x="89" y="29" data-runtime-receipt>Receipt / PASS</text></g>
-          <g class="map-node" transform="translate(691 210)"><rect width="178" height="48"/><text x="89" y="29">Release Gate</text></g>
+          <g class="map-node" transform="translate(691 210)"><rect width="178" height="48"/><text x="89" y="29" data-ko="송출 게이트">Release Gate</text></g>
           <g class="map-node map-state release-state" transform="translate(911 210)"><rect width="154" height="48"/><text x="77" y="29" data-runtime-result>Released</text></g>
-          <text class="map-label" x="25" y="315">AUDIT TRACE</text>
+          <text class="map-label" x="25" y="315" data-ko="감사 추적">AUDIT TRACE</text>
           <text class="map-event" x="149" y="315" data-runtime-event>operation.authorized  /  verification.completed  /  release.decided</text>
         </svg>
         <div class="runtime-compact">
-          <div><h3>Call mediation</h3><p>Agent request → Policy evaluation <span class="compact-after-policy"> → Permit → Mediated execution</span></p><p class="runtime-note">The journal records tool intent before dispatch.</p><strong class="call-state" data-runtime-call>Authorized</strong></div>
-          <div><h3>Output release</h3><p>Output candidate → Verification → Receipt → Release Gate</p><p class="runtime-note" data-runtime-receipt>Receipt / PASS</p><strong class="release-state" data-runtime-result>Released</strong></div>
-          <div><h3>Audit trace</h3><p class="runtime-note" data-runtime-event>operation.authorized / verification.completed / release.decided</p></div>
+          <div><h3 data-ko="호출 중재">Call mediation</h3><p><span data-ko="에이전트 요청 → 정책 평가">Agent request → Policy evaluation</span> <span class="compact-after-policy" data-ko=" → Permit → 중재 실행"> → Permit → Mediated execution</span></p><p class="runtime-note" data-ko="도구를 호출하기 전에 저널에 실행 의도를 기록합니다.">The journal records tool intent before dispatch.</p><strong class="call-state" data-runtime-call>Authorized</strong></div>
+          <div><h3 data-ko="결과 송출">Output release</h3><p data-ko="후보 결과 → 검증 → Receipt → 송출 게이트">Output candidate → Verification → Receipt → Release Gate</p><p class="runtime-note" data-runtime-receipt>Receipt / PASS</p><strong class="release-state" data-runtime-result>Released</strong></div>
+          <div><h3 data-ko="감사 추적">Audit trace</h3><p class="runtime-note" data-runtime-event>operation.authorized / verification.completed / release.decided</p></div>
         </div>
       </div>
       <figcaption class="runtime-caption" aria-live="polite">A permitted call can run. The gate releases the output after the required verification passes.</figcaption>
     </figure>
 
     <section class="home-section" aria-labelledby="home-guarantees">
-      <h2 id="home-guarantees">What the runtime controls</h2>
+      <h2 id="home-guarantees" data-ko="런타임이 제어하는 것"><span data-ko="런타임이 제어하는 것">What the runtime controls</span></h2>
       <dl class="home-contracts">
-        <div><dt>Permit</dt><dd>A mediated call runs only with a single-use Permit bound to the request that was authorized.</dd><dd><a href="#c2">Permit and the kernel ↗</a></dd></div>
-        <div><dt>Effect Journal</dt><dd>Journaled tools record intent before dispatch. Uncertain outcomes require recovery.</dd><dd><a href="#c3">Effect Journal ↗</a></dd></div>
-        <div><dt>Receipt</dt><dd>A receipt binds a verifier verdict to the candidate and its verification context.</dd><dd><a href="#c4">Verification and Receipt ↗</a></dd></div>
-        <div><dt>Release Gate</dt><dd>In enforcement mode the gate releases a candidate when it meets the active release policy.</dd><dd><a href="#c5">Release Gate ↗</a></dd></div>
-        <div><dt>Audit</dt><dd>Audit events report what Motif authorized, verified, and decided.</dd><dd><a href="#audit">Audit events ↗</a></dd></div>
+        <div><dt>Permit</dt><dd data-ko="중재 호출에는 승인된 요청에 연결된 일회용 Permit이 필요합니다.">A mediated call runs only with a single-use Permit bound to the request that was authorized.</dd><dd><a href="#c2" data-ko="Permit과 커널 ↗">Permit and the kernel ↗</a></dd></div>
+        <div><dt data-ko="효과 저널">Effect Journal</dt><dd data-ko="저널을 사용하는 도구는 호출 전에 실행 의도를 기록합니다. 결과가 불확실하면 복구 절차를 따릅니다.">Journaled tools record intent before dispatch. Uncertain outcomes require recovery.</dd><dd><a href="#c3" data-ko="효과 저널 ↗">Effect Journal ↗</a></dd></div>
+        <div><dt>Receipt</dt><dd data-ko="Receipt는 검증 판정을 후보 결과와 검증 맥락에 연결합니다.">A receipt binds a verifier verdict to the candidate and its verification context.</dd><dd><a href="#c4" data-ko="검증과 Receipt ↗">Verification and Receipt ↗</a></dd></div>
+        <div><dt data-ko="송출 게이트">Release Gate</dt><dd data-ko="강제 모드에서는 후보 결과가 활성 송출 정책을 충족해야 전달할 수 있습니다.">In enforcement mode the gate releases a candidate when it meets the active release policy.</dd><dd><a href="#c5" data-ko="송출 게이트 ↗">Release Gate ↗</a></dd></div>
+        <div><dt data-ko="감사">Audit</dt><dd data-ko="감사 이벤트에는 Motif의 호출 승인, 검증, 송출 판정이 기록됩니다.">Audit events report what Motif authorized, verified, and decided.</dd><dd><a href="#audit" data-ko="감사 이벤트 ↗">Audit events ↗</a></dd></div>
       </dl>
-      <p class="home-note">The application chooses which calls to mediate and which verification dimensions to require. Direct SDK or HTTP calls outside the runtime remain under application control. <a class="home-text-link" href="#c1/boundaries">Runtime boundaries ↗</a></p>
+      <p class="home-note"><span data-ko="애플리케이션에서 중재할 호출과 필수 검증 차원을 선택합니다. 런타임을 거치지 않는 SDK 및 HTTP 호출도 애플리케이션이 관리합니다.">The application chooses which calls to mediate and which verification dimensions to require. Direct SDK or HTTP calls outside the runtime remain under application control.</span> <a class="home-text-link" href="#c1/boundaries" data-ko="런타임의 적용 범위 ↗">Runtime boundaries ↗</a></p>
     </section>
 
     <section class="home-section home-developer" id="home-start" tabindex="-1" aria-labelledby="home-python">
       <div>
-        <p class="home-kicker">Getting started</p>
-        <h2 id="home-python">Run your first agent</h2>
-        <p>Use a plain Python function as the model adapter. A verifier checks the proposed answer, and the runtime makes the release decision.</p>
-        <p class="home-note">Python 3.12+ on Linux or macOS. Install v0.2.0 with pip once it is available on PyPI.</p>
+        <p class="home-kicker" data-ko="시작하기">Getting started</p>
+        <h2 id="home-python" data-ko="첫 에이전트 실행하기"><span data-ko="첫 에이전트 실행하기">Run your first agent</span></h2>
+        <p data-ko="일반 Python 함수를 모델 어댑터로 사용합니다. 검증기가 후보 답변을 검사하면 런타임이 송출 여부를 결정합니다.">Use a plain Python function as the model adapter. A verifier checks the proposed answer, and the runtime makes the release decision.</p>
+        <p class="home-note" data-ko="Linux 또는 macOS에서 Python 3.12 이상을 사용합니다. 가상 환경에 설치하세요.">Python 3.12+ on Linux or macOS. Use a virtual environment for the installation.</p>
         <pre class="home-install"><code>python -m pip install motif-agent==0.2.0
 python demo.py</code></pre>
-        <p class="home-note">Save the script as <code>demo.py</code>. It uses the development runtime and a local model stand-in.</p>
-        <a class="home-text-link" href="#getting-started">Install and run step by step ↗</a>
+        <p class="home-note"><span data-ko="스크립트를 ">Save the script as </span><code>demo.py</code><span data-ko="로 저장하세요. 개발용 런타임과 로컬 모델 대체 함수를 사용합니다.">. It uses the development runtime and a local model stand-in.</span></p>
+        <a class="home-text-link" href="#getting-started" data-ko="단계별 설치 및 실행 ↗">Install and run step by step ↗</a>
       </div>
       <div class="home-code">
-        <div class="home-code-bar"><span>demo.py</span><button id="home-copy" type="button">Copy</button></div>
+        <div class="home-code-bar"><span>demo.py</span><button id="home-copy" type="button" data-ko="복사">Copy</button></div>
         <pre tabindex="0"><code id="home-demo-code">%%DEMO_CODE%%</code></pre>
-        <div class="home-output"><span>Expected output</span><code><span class="home-released">release ok</span><br>block failed:answer.present</code></div>
+        <div class="home-output"><span data-ko="예상 출력">Expected output</span><code><span class="home-released">release ok</span><br>block failed:answer.present</code></div>
         <span class="home-visually-hidden" id="home-copy-status" role="status"></span>
       </div>
     </section>
 
     <section class="home-section" aria-labelledby="home-docs-title">
-      <p class="home-kicker">Documentation</p>
-      <h2 id="home-docs-title">Understand the runtime.</h2>
-      <nav class="home-doc-links" aria-label="Documentation entry points">
-        <a href="#getting-started"><strong>Get Started <span aria-hidden="true">↗</span></strong><span>Install it and run a verifier locally.</span></a>
-        <a href="#a1"><strong>Integration <span aria-hidden="true">↗</span></strong><span>Add a release check or manage calls in existing code.</span></a>
-        <a href="#c1"><strong>Runtime <span aria-hidden="true">↗</span></strong><span>How calls, effects, and releases are decided.</span></a>
-        <a href="#quickstart"><strong>Operations <span aria-hidden="true">↗</span></strong><span>Configure identity, policy, readiness, and storage.</span></a>
-        <a href="#d1"><strong>Reference <span aria-hidden="true">↗</span></strong><span>Find Python entry points, defaults, and result types.</span></a>
+      <p class="home-kicker" data-ko="문서">Documentation</p>
+      <h2 id="home-docs-title" data-ko="런타임 알아보기"><span data-ko="런타임 알아보기">Understand the runtime.</span></h2>
+      <nav class="home-doc-links" aria-label="Documentation entry points" data-ko-label="문서 바로가기">
+        <a href="#getting-started"><strong><span data-ko="시작하기">Get Started</span> <span aria-hidden="true">↗</span></strong><span data-ko="로컬 에이전트를 실행하고 호출 범위와 결과를 확인합니다.">Run a local agent, restrict calls, and check its output.</span></a>
+        <a href="#a1"><strong><span data-ko="연동">Integration</span> <span aria-hidden="true">↗</span></strong><span data-ko="기존 코드에 송출 검사를 추가하거나 호출을 중재합니다.">Add a release check or manage calls in existing code.</span></a>
+        <a href="#c1"><strong><span data-ko="런타임">Runtime</span> <span aria-hidden="true">↗</span></strong><span data-ko="호출과 효과, 송출이 처리되는 원리를 살펴봅니다.">How calls, effects, and releases are decided.</span></a>
+        <a href="#quickstart"><strong><span data-ko="운영">Operations</span> <span aria-hidden="true">↗</span></strong><span data-ko="신원, 정책, 준비 상태, 저장소를 구성합니다.">Configure identity, policy, readiness, and storage.</span></a>
+        <a href="#d1"><strong><span data-ko="레퍼런스">Reference</span> <span aria-hidden="true">↗</span></strong><span data-ko="Python API와 기본값, 결과 타입을 찾아봅니다.">Find Python entry points, defaults, and result types.</span></a>
       </nav>
     </section>
 
@@ -120,8 +126,8 @@ python demo.py</code></pre>
   <footer class="home-footer">
     <div class="home-wrap home-footer-inner">
       <a class="home-brand" href="#home">motif-agent</a>
-      <nav aria-label="Project links"><a href="#getting-started">Documentation</a><a href="#c1">Runtime</a><a href="https://github.com/motif-agent/motif-agent">GitHub</a><a href="https://github.com/motif-agent/motif-doc/blob/main/LICENSE" aria-label="Documentation license, Apache 2.0">Docs license</a></nav>
-      <span class="home-kicker">Guide for v0.2.0</span>
+      <nav aria-label="Project links" data-ko-label="프로젝트 링크"><a href="#getting-started" data-ko="문서">Documentation</a><a href="#c1" data-ko="런타임">Runtime</a><a href="https://github.com/motif-agent/motif-agent">GitHub</a><a href="https://github.com/motif-agent/motif-doc/blob/main/LICENSE" aria-label="Documentation license, Apache 2.0" data-ko-label="문서 라이선스 Apache 2.0" data-ko="문서 라이선스">Docs license</a></nav>
+      <span class="home-kicker" data-ko="v0.2.0 가이드">Guide for v0.2.0</span>
     </div>
   </footer>
 </div>

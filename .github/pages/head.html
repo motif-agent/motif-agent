@@ -18,6 +18,11 @@
   <link rel="stylesheet" href="./docs.css">
   <style>body{margin:0}[hidden]:not([hidden=until-found i]){display:none!important}</style>
   <script>
+    const siteRoot = document.documentElement;
+    siteRoot.dataset.theme = "dark";
+    try {
+      if (localStorage.getItem("guide-theme") === "light") siteRoot.dataset.theme = "light";
+    } catch {}
     document.documentElement.isProjectHome = () => /^(?:#home(?:-start|-main)?)?$/.test(location.hash);
     if (!document.documentElement.isProjectHome()) document.documentElement.dataset.page = "docs";
   </script>

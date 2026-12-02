@@ -1,5 +1,15 @@
 <p class="lead">개별 단계는 재사용 가능한 블록으로 조합합니다. 근거 기반 답변, 문서 추출, 슬롯 채우기처럼 정형화된 흐름에는 레시피를 사용할 수 있습니다. 결과 송출은 에이전트가 결정 요청을 맡습니다.</p>
 <h2 id="usage">조합 수준 선택하기</h2>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.calculate import evaluate
+from motif.agent.blocks.chunk import chunk
+
+total = evaluate(&quot;price * quantity&quot;, {&quot;price&quot;: 12, &quot;quantity&quot;: 3})
+print(total)  # 36 (Decimal)
+
+# Inside an active run:
+parts = await chunk(ctx, &quot;Returns within 30 days.&quot;, document_id=&quot;returns-v1&quot;,
+                    size=120, overlap=20)
+print(parts[0].text)  # Returns within 30 days.</code></pre>
 <ul>
 <li><strong>서비스 함수.</strong> 블록이 서비스 함수를 제공하면 실행을 열지 않고 독립 로직을 사용할 수 있습니다. 공급자를 직접 전달해 호출하면 해당 호출은 애플리케이션이 관리합니다.</li>
 <li><strong>관리 블록.</strong> 런타임에 공급자 어댑터를 등록하고 <code>ctx</code>로 블록을 호출합니다. 공급자 호출은 런타임 경로를 사용합니다.</li>
@@ -7,6 +17,7 @@
 </ul>
 <p>블록은 <code>motif.agent.blocks.&lt;block&gt;</code>에서 가져옵니다. <code>classify_batch</code>는 <code>classify</code>에서 제공합니다. 블록 계약 오류는 <code>motif.agent.blocks.BlockInvalid</code>를 상속합니다. SQL 블록에는 <code>sql</code> 추가 의존성이 필요합니다.</p>
 <h2 id="documents">문서와 검색</h2>
+<p><code>await chunk(ctx, document, *, size=1000, overlap=100, document_id=None)</code>은 <code>Document</code> 청크의 튜플을 반환합니다. 문자 수 한도는 양수여야 하며 <code>0 &lt;= overlap &lt;= size // 2</code> 조건을 만족해야 합니다. 문자열에는 비어 있지 않은 <code>document_id</code>를 전달하세요. <code>Document</code>와 <code>ParsedDocument</code>는 자체 식별자를 사용합니다. 입력이 잘못되면 <code>ValueError</code>가 발생합니다.</p>
 <table><thead><tr><th scope="col">블록</th><th scope="col">용도</th></tr></thead><tbody>
 <tr id="parse_document"><th scope="row"><code>parse_document</code></th><td>파서 공급자로 입력 문서를 변환합니다.</td></tr>
 <tr id="chunk"><th scope="row"><code>chunk</code></th><td>텍스트를 지정한 범위의 조각으로 나눕니다.</td></tr>

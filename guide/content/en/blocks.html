@@ -1,5 +1,15 @@
 <p class="lead">Compose reusable blocks for individual steps. Use recipes for workflows that already fit your task, such as grounded answers, extraction or slot filling. Your agent retains responsibility for release.</p>
 <h2 id="usage">Choose a composition level</h2>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.calculate import evaluate
+from motif.agent.blocks.chunk import chunk
+
+total = evaluate(&quot;price * quantity&quot;, {&quot;price&quot;: 12, &quot;quantity&quot;: 3})
+print(total)  # 36 (Decimal)
+
+# Inside an active run:
+parts = await chunk(ctx, &quot;Returns within 30 days.&quot;, document_id=&quot;returns-v1&quot;,
+                    size=120, overlap=20)
+print(parts[0].text)  # Returns within 30 days.</code></pre>
 <ul>
 <li><strong>Service function.</strong> Use the provider-independent logic without a run when the block exposes a service function. If you supply a direct provider, its calls stay under application control.</li>
 <li><strong>Managed block.</strong> Register a provider adapter on the runtime and call the block with <code>ctx</code>. Its provider calls use the runtime’s routes.</li>
@@ -7,6 +17,7 @@
 </ul>
 <p>Import a block from <code>motif.agent.blocks.&lt;block&gt;</code>. <code>classify_batch</code> is exported from <code>classify</code>. Block-specific contract errors derive from <code>motif.agent.blocks.BlockInvalid</code>. Use the <code>sql</code> extra for the SQL blocks.</p>
 <h2 id="documents">Documents and retrieval</h2>
+<p><code>await chunk(ctx, document, *, size=1000, overlap=100, document_id=None)</code> returns a tuple of <code>Document</code> chunks. Use a positive character limit and <code>0 &lt;= overlap &lt;= size // 2</code>. Supply a non-empty <code>document_id</code> for a string. Existing <code>Document</code> and <code>ParsedDocument</code> objects provide their own identity. Invalid values raise <code>ValueError</code>.</p>
 <table><thead><tr><th scope="col">Block</th><th scope="col">Purpose</th></tr></thead><tbody>
 <tr id="parse_document"><th scope="row"><code>parse_document</code></th><td>Convert an input document with a parser provider.</td></tr>
 <tr id="chunk"><th scope="row"><code>chunk</code></th><td>Split text into bounded chunks.</td></tr>

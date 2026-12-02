@@ -1,0 +1,16 @@
+<p class="lead">로컬 경로를 두 개 등록하고 에이전트는 <code>local</code>만 호출하도록 제한합니다. 등록된 다른 경로로 요청을 보내면 모델 함수가 실행되기 전에 호출이 거부됩니다.</p>
+<h2 id="scope">호출 범위 선언하기</h2>
+<p><a href="#getting-started/run">first_agent.py</a>와 같은 디렉터리에 <code>first_policy.py</code>로 저장하세요.</p>
+<div class="snip"><div class="snip-head"><span>first_policy.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%FIRST_POLICY_CODE%%</code></pre></div>
+<h2 id="compare">두 호출의 결과 비교하기</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>python first_policy.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>release refunds
+out-of-scope call denied</code></pre>
+<figure class="doc-flow doc-decision"><figcaption>호출 범위 판정</figcaption>
+<div class="doc-question">등록된 경로가 <code>calls</code>에 포함되나요?</div>
+<ul>
+<li><strong>예 · <code>local</code></strong><span>모델을 실행한 뒤 후보 결과를 평가합니다.</span></li>
+<li><strong>아니요 · <code>backup</code></strong><span>호출을 전달하기 전에 <code>MediationDenied</code>가 발생합니다.</span></li>
+</ul></figure>
+<p>경로는 작업 종류, 리소스, 액션으로 구성된 튜플입니다. <code>ctx.model("local", …)</code>의 경로는 <code>(OperationKind.MODEL_CALL, "local", MODEL_ACTION)</code>입니다. <code>MODEL_ACTION</code>의 값은 <code>"complete"</code>입니다. SECURE 모드에서는 활성 정책과 주체의 권한도 해당 호출을 허용해야 합니다.</p>
+<p>다음 단계에서는 <a href="#first-verification">허용된 호출이 반환한 값에 필수 검사를 적용합니다</a>.</p>

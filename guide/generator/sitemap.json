@@ -1,7 +1,7 @@
 {
   "categories": [
     {
-      "en": "Get Started",
+      "en": "Getting Started",
       "ko": "시작하기",
       "items": [
         {
@@ -10,47 +10,27 @@
           "ko": "첫 에이전트 실행하기",
           "icon": "flag",
           "source": "guide/content/{lang}/first-agent.html"
+        },
+        {
+          "id": "first-policy",
+          "en": "First Policy",
+          "ko": "첫 정책",
+          "icon": "lock",
+          "source": "guide/content/{lang}/first-policy.html"
+        },
+        {
+          "id": "first-verification",
+          "en": "First Verification",
+          "ko": "첫 검증",
+          "icon": "check",
+          "source": "guide/content/{lang}/first-verification.html"
         }
       ]
     },
     {
-      "en": "Guides",
-      "ko": "가이드",
+      "en": "Core Concepts",
+      "ko": "핵심 개념",
       "items": [
-        {
-          "id": "a1",
-          "en": "Integrate Motif into an application",
-          "ko": "애플리케이션에 Motif 적용하기",
-          "icon": "plug",
-          "source": "guide/content/{lang}/integration.html"
-        },
-        {
-          "id": "quickstart",
-          "en": "Configure a production runtime",
-          "ko": "운영 런타임 구성하기",
-          "icon": "box",
-          "source": "guide/content/{lang}/production.html"
-        },
-        {
-          "id": "ts",
-          "en": "Troubleshoot a run",
-          "ko": "실행 문제 해결하기",
-          "icon": "alert",
-          "source": "guide/content/{lang}/troubleshooting.html"
-        }
-      ]
-    },
-    {
-      "en": "Runtime",
-      "ko": "런타임",
-      "items": [
-        {
-          "id": "c1",
-          "en": "Runtime architecture and boundaries",
-          "ko": "런타임 아키텍처와 책임 범위",
-          "icon": "spark",
-          "source": "guide/content/{lang}/architecture.html"
-        },
         {
           "id": "c2",
           "en": "Control model and tool calls",
@@ -64,6 +44,19 @@
           "ko": "결과 검증과 송출",
           "icon": "check",
           "source": "guide/content/{lang}/verification.html"
+        }
+      ]
+    },
+    {
+      "en": "Guides",
+      "ko": "가이드",
+      "items": [
+        {
+          "id": "a1",
+          "en": "Integrate Motif into an application",
+          "ko": "애플리케이션에 Motif 적용하기",
+          "icon": "plug",
+          "source": "guide/content/{lang}/integration.html"
         },
         {
           "id": "c3",
@@ -82,8 +75,34 @@
       ]
     },
     {
-      "en": "Reference",
-      "ko": "레퍼런스",
+      "en": "Architecture",
+      "ko": "아키텍처",
+      "items": [
+        {
+          "id": "c1",
+          "en": "Runtime architecture and boundaries",
+          "ko": "런타임 아키텍처와 책임 범위",
+          "icon": "spark",
+          "source": "guide/content/{lang}/architecture.html"
+        }
+      ]
+    },
+    {
+      "en": "Security",
+      "ko": "보안",
+      "items": [
+        {
+          "id": "quickstart",
+          "en": "Configure a production runtime",
+          "ko": "운영 런타임 구성하기",
+          "icon": "box",
+          "source": "guide/content/{lang}/production.html"
+        }
+      ]
+    },
+    {
+      "en": "API Reference",
+      "ko": "API 레퍼런스",
       "items": [
         {
           "id": "d1",
@@ -98,6 +117,32 @@
           "ko": "표준 블록과 레시피",
           "icon": "grid",
           "source": "guide/content/{lang}/blocks.html"
+        }
+      ]
+    },
+    {
+      "en": "Configuration",
+      "ko": "설정",
+      "items": [
+        {
+          "id": "configuration",
+          "en": "Runtime settings and extras",
+          "ko": "런타임 설정과 선택 의존성",
+          "icon": "box",
+          "source": "guide/content/{lang}/configuration.html"
+        }
+      ]
+    },
+    {
+      "en": "Troubleshooting",
+      "ko": "문제 해결",
+      "items": [
+        {
+          "id": "ts",
+          "en": "Troubleshoot a run",
+          "ko": "실행 문제 해결하기",
+          "icon": "alert",
+          "source": "guide/content/{lang}/troubleshooting.html"
         }
       ]
     }

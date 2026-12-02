@@ -46,7 +46,12 @@ def build():
 
     snippets = {
         "DEMO": HERE / "start/demo.py",
+        "FIRST_AGENT": HERE / "snippets/first_agent.py",
+        "FIRST_POLICY": HERE / "snippets/first_policy.py",
+        "FIRST_VERIFICATION": HERE / "snippets/first_verification.py",
         "SERVICE": HERE / "snippets/service.py",
+        "OUTPUT_GATE": HERE / "snippets/output_gate.py",
+        "POLICY_BUNDLE": HERE / "snippets/policy_bundle.py",
         "SECURE": HERE / "snippets/secure_app.py",
     }
     code = {name: html.escape(read(path).rstrip()) for name, path in snippets.items()}

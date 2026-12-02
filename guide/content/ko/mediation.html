@@ -5,6 +5,12 @@
 <p>저수준 어댑터는 정규화된 JSON 바이트와 <code>Operation</code>을 받고 JSON 바이트를 반환합니다. Python JSON 함수를 이 인터페이스에 연결하려면 <code>json_adapter</code>를 사용하세요. 등록된 어댑터가 없으면 <code>unregistered_operation</code> 사유로 <code>MediationDenied</code>가 발생합니다.</p>
 
 <h2 id="permits">권한 확인과 디스패치</h2>
+<figure class="doc-flow doc-decision"><figcaption>어댑터 호출 전</figcaption>
+<div class="doc-question">등록 경로, 호출 범위, 적용 정책이 호출을 허용하나요?</div>
+<ul>
+<li><strong>허용</strong><span>일회용 Permit 발급 → 호출 시 소비 → 어댑터 실행.</span></li>
+<li><strong>거부</strong><span>MediationDenied 발생. 어댑터는 호출되지 않습니다.</span></li>
+</ul></figure>
 <p>작업에는 호출 경로, 주체, 실행 식별자, 페이로드 다이제스트가 포함됩니다. 설정에 따라 권한, 호출 범위, 활성 정책, 정보 흐름 규칙을 검사합니다. 커널은 승인된 작업에 수명이 짧은 일회용 <strong>허가증</strong>(permit)을 발급하고 디스패치 시 확인합니다.</p>
 <p>호출이 거부되면 경로와 해당 주체에 부여된 권한을 확인하세요. 같은 요청을 반복해도 권한 결정은 그대로입니다. 도구가 이미 디스패치되었을 가능성이 있다면 <a href="#c3">효과 복구 절차</a>를 따르세요.</p>
 

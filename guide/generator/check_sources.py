@@ -47,11 +47,11 @@ def check(agent):
         documented_events = set(re.findall(r"<code>([a-z]+\.[a-z]+)</code>", audit))
         if documented_events != audit_events:
             errors.append(f"{language}/audit.html: event names differ from AuditEventType")
-        api = (CONTENT / language / "api.html").read_text(encoding="utf-8")
+        config = (CONTENT / language / "configuration.html").read_text(encoding="utf-8")
         for option, default in limits.items():
-            rows = [row for row in re.findall(r"<tr>.*?</tr>", api) if f"<code>{option}</code>" in row]
+            rows = [row for row in re.findall(r"<tr>.*?</tr>", config) if f"<code>{option}</code>" in row]
             if len(rows) != 1 or not re.search(rf"(?<![0-9,]){default:,}(?![0-9,])", rows[0]):
-                errors.append(f"{language}/api.html: {option} default differs from the runtime")
+                errors.append(f"{language}/configuration.html: {option} default differs from the runtime")
     return errors
 
 

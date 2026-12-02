@@ -1,12 +1,3 @@
-"""Assemble an agent application: ``App``, ``Module``, and what a SECURE deployment needs.
-
-Everything a production (SECURE) setup uses can be imported from here, so an application
-never has to import from ``motif.agent.core`` or ``motif.agent.ext`` directly. Names that
-need an optional dependency load on first use and say which extra to install when it is
-missing: the Ed25519 helpers need ``motif-agent[asymmetric]`` and ``PostgresEffectJournal``
-needs ``motif-agent[postgres]``.
-"""
-
 from importlib import import_module
 from typing import TYPE_CHECKING, Any
 

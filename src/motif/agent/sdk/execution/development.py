@@ -102,12 +102,6 @@ def declared_registry(
 
 
 def exact_json_function(function: JsonFunction) -> JsonFunction:
-    """Make a JSON model function refuse values canonical JSON cannot hold exactly.
-
-    A return value such as ``Decimal`` or ``datetime`` raises ``UnverifiableValue`` naming
-    the problem instead of a bare ``TypeError`` from the encoder; return amounts as strings.
-    The bytes the adapter produces are unchanged.
-    """
 
     async def checked(value: Any) -> Any:
         result = await function(value)

@@ -1,5 +1,3 @@
-"""Offering the bundle that is already active is a no-op (restart after restore), never a bypass."""
-
 from datetime import UTC, datetime, timedelta
 
 import pytest

@@ -84,14 +84,6 @@ class VerificationFailed(SdkError):
 
 
 class ToolOutcomeUnconfirmed(UnconfirmedToolOutcome, EffectError):
-    """A registered tool's effect did not end CONFIRMED with a result.
-
-    Read ``executed`` (see ``EffectError``): ``"no"`` means it did not run and
-    ``ctx.retry`` may run it again; ``"unknown"`` means it may have run, so do not call it
-    under a new key. When the tool or adapter raised, that exception is ``__cause__``
-    (for logs only; it is never put in messages or HTTP bodies).
-    """
-
     effect_id: str
     state: EffectState
 

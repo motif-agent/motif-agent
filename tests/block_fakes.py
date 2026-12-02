@@ -1,5 +1,3 @@
-"""Small fakes shared by the standard-block tests (not collected: no test_ prefix)."""
-
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
@@ -12,12 +10,6 @@ from motif.agent.sdk import AuditEvent, AuditEventType, Context, Runtime, Verifi
 
 @dataclass
 class ScriptedModel:
-    """A model provider that answers from a script and records every request.
-
-    Each call takes the next scripted response; the last one repeats. A scripted
-    exception is raised instead of answered.
-    """
-
     name: str
     responses: Sequence[Any]
     requests: list[ModelRequest] = field(default_factory=list)
@@ -93,8 +85,6 @@ async def running(
 
 @dataclass
 class FakeCalls:
-    """Verification calls that answer from fixed values and record what was asked."""
-
     invoked: Any = None
     looked_up: Any = None
     asked: list[tuple[str, str, str, Any]] = field(default_factory=list)

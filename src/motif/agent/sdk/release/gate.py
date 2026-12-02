@@ -43,11 +43,6 @@ class GateResult:
 
 
 class OutputGate:
-    """Checks a value that was produced elsewhere and decides whether it may be released.
-
-    Only the value is checked: model and tool calls that produced it are not mediated.
-    """
-
     def __init__(
         self,
         *,

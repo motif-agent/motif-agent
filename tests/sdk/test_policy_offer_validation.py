@@ -1,5 +1,3 @@
-"""DX-008: a hot-loaded bundle is validated against every bound runtime's registry."""
-
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 

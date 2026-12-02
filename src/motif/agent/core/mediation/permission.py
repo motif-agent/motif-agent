@@ -19,16 +19,6 @@ POLICY_DENIED = "policy_denied"
 
 
 class PrincipalDirectory(Protocol):
-    """Answers which permissions a principal holds.
-
-    ``permissions_of(principal)`` is the required, tenant-blind lookup. A directory may also
-    define ``permissions_for(principal, tenant_id)``; when it does, every permission check
-    calls that method with the tenant of the authenticated ``PrincipalContext`` and never
-    calls ``permissions_of``. A directory without ``permissions_for`` grants the same
-    permissions to a user id in every tenant, so it fits a single-tenant deployment only;
-    ``Runtime.security_report()`` says so in the ``permission_policy`` detail.
-    """
-
     def permissions_of(self, principal: PrincipalRef) -> frozenset[Permission]: ...
 
 
@@ -36,16 +26,6 @@ Grants = Mapping[PrincipalRef, frozenset[Permission]]
 
 
 class StaticDirectory:
-    """A fixed, in-process ``PrincipalDirectory``.
-
-    ``StaticDirectory(grants)`` is single-tenant: every grant applies whatever the caller's
-    tenant is. ``StaticDirectory(tenants={tenant_id: grants, ...})`` is multi-tenant: a
-    principal holds only the grants listed under its own tenant, plus the grants listed under
-    ``SHARED_TENANT`` (meant for service and agent principals that serve every tenant). An
-    unknown, empty or ``SHARED_TENANT`` caller tenant holds nothing, and so does the
-    tenant-blind ``permissions_of``. The two forms cannot be mixed.
-    """
-
     def __init__(
         self,
         grants: Grants | None = None,
@@ -73,21 +53,14 @@ class StaticDirectory:
 
     @property
     def tenant_scoped(self) -> bool:
-        """True when grants were given per tenant through ``tenants=``."""
         return self._tenants is not None
 
     def permissions_of(self, principal: PrincipalRef) -> frozenset[Permission]:
-        """Tenant-blind lookup: all grants when single-tenant, nothing when tenant-scoped."""
         if self._tenants is not None:
             return frozenset()
         return self._grants.get(principal, frozenset())
 
     def permissions_for(self, principal: PrincipalRef, tenant_id: str) -> frozenset[Permission]:
-        """The grants ``principal`` holds when acting in ``tenant_id``.
-
-        A single-tenant directory answers through ``permissions_of``, so a subclass that
-        overrides ``permissions_of`` keeps working.
-        """
         if self._tenants is None:
             return self.permissions_of(principal)
         if not tenant_id or tenant_id == SHARED_TENANT:
@@ -100,7 +73,6 @@ class StaticDirectory:
 def permissions_in_tenant(
     directory: PrincipalDirectory, principal: PrincipalRef, tenant_id: str
 ) -> frozenset[Permission]:
-    """The single tenant-aware permission lookup used by every permission check."""
     scoped = getattr(directory, "permissions_for", None)
     held: object = (
         scoped(principal, tenant_id) if callable(scoped) else directory.permissions_of(principal)
@@ -121,7 +93,6 @@ def _discard(pending: object) -> None:
 
 
 def isolates_tenants(directory: PrincipalDirectory) -> bool:
-    """Whether ``directory`` scopes grants by tenant, as reported by ``security_report()``."""
     if not callable(getattr(directory, "permissions_for", None)):
         return False
     return getattr(directory, "tenant_scoped", True) is True

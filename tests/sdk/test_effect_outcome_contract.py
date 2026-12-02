@@ -602,8 +602,6 @@ async def test_health_reports_a_closed_audit_sink() -> None:
 
 
 class RecordExists(IllegalTransition):
-    """Shape of core's EffectRecordExists: it names the generation that conflicted."""
-
     def __init__(self, effect_id: str, journal_id: str, state: EffectState) -> None:
         super().__init__("core/effects.py: effect: record exists")
         self.effect_id = effect_id

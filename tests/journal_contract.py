@@ -1,21 +1,3 @@
-"""Shared contract every EffectJournal backend must satisfy (INV-EFFECT-01..07).
-
-A backend opts in by subclassing ``JournalContract`` in a test module and providing a
-``harness`` fixture that returns a ``JournalHarness`` for a fresh, empty journal:
-
-    class TestMyJournal(JournalContract):
-        @pytest.fixture
-        def harness(self, tmp_path: Path) -> Iterator[JournalHarness]:
-            journal = MyJournal(...)
-            yield JournalHarness(journal, expire=lambda: None)
-            journal.close()
-
-``expire`` must make every lease and dispatch deadline of the journal lapse (a no-op for
-journals without leases), so recovery can see the records the test left unfinished.
-The module depends only on ``motif.agent.core`` and pytest, so a third-party journal package can
-copy it or import it from a motif-agent checkout.
-"""
-
 import asyncio
 import itertools
 from collections.abc import Callable, Sequence
@@ -79,8 +61,6 @@ class InjectedFault(Exception): ...
 
 
 class FaultyJournal:
-    """Delegates to a real journal and fails chosen writes once, before they reach it."""
-
     def __init__(self, inner: EffectJournal) -> None:
         self.inner = inner
         self.process_local = getattr(inner, "process_local", False) is True
@@ -123,8 +103,6 @@ class Behaviour(StrEnum):
 
 @dataclass
 class Remote:
-    """A fake remote side that deduplicates by idempotency key, as a payment API would."""
-
     behaviours: list[Behaviour] = field(default_factory=list)
     calls: list[str] = field(default_factory=list)
     applied: set[str] = field(default_factory=set)
@@ -196,12 +174,6 @@ def recorded(journal: EffectJournal, effect_id: str, *states: EffectState) -> No
 
 
 def has_trustworthy_evidence(history: Sequence[EffectState], refusals: Sequence[bool]) -> bool:
-    """FAILED is trustworthy only when the attempt that wrote it had no unresolved earlier one.
-
-    ``refusals`` lists, per dispatched attempt, whether the adapter refused before applying.
-    A DISPATCHED beyond that list was written by recovery for an attempt that never reached the
-    adapter, so it carries the evidence of the record before it.
-    """
     attempt = -1
     uncertain = False
     for index, state in enumerate(history):
@@ -236,7 +208,6 @@ def _cases() -> list[tuple[str, Behaviour, Any, bool]]:
 def _expected_final(
     phase: str, behaviour: Behaviour, fault: Any
 ) -> tuple[EffectState | None, bool]:
-    """The state after recovery, and whether the adapter is called in the faulted attempt."""
     prior = {"first": None, "after_unknown": S.UNKNOWN, "after_failed": S.FAILED}[phase]
     if fault is S.INTENT_RECORDED:
         return None, False
@@ -254,8 +225,6 @@ def _expected_final(
 
 
 class JournalContract:
-    """Subclass and provide a ``harness`` fixture; see the module docstring."""
-
     def test_begin_records_the_intent_and_a_second_begin_is_refused(
         self, harness: JournalHarness
     ) -> None:

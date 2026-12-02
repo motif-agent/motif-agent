@@ -255,14 +255,6 @@ class App(Registrar):
         return self._runtime
 
     async def aclose(self, *, drain_seconds: float | None = None) -> None:
-        """Shut the app down: the runtime first, then the provider connections it created.
-
-        With ``drain_seconds`` new runs are refused at once (``RuntimeClosed``), runs in
-        progress get up to that long to finish, and only then are the journal, the audit sink
-        and the providers closed, so a run never loses its connection mid-call. Without it the
-        runtime closes immediately, as before. Transports passed to ``provider(...,
-        transport=...)`` stay open: they belong to the caller.
-        """
         try:
             if self._runtime is not None:
                 await self._runtime.aclose(drain_seconds=drain_seconds)

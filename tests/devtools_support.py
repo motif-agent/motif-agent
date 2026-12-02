@@ -1,5 +1,3 @@
-"""Helpers shared by the devtools tests: throwaway application modules on sys.path."""
-
 import importlib
 import itertools
 import sys

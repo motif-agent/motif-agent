@@ -1,19 +1,3 @@
-"""The one redaction step for every observability path.
-
-Span attributes written by the OpenTelemetry bridge (``observe`` values and recorded call
-exchanges) and the failure text a replay Recorder keeps all go through ``redacted`` or
-``observable`` here, so they are treated the same way:
-
-- the caller's ``redact`` functions run on text, never on an encoded form of it: a bridge
-  reply carries its body base64-encoded, and ``observable`` decodes it first;
-- a value that cannot be shown as text (a body that is not UTF-8) is replaced by a marker
-  giving its size and content type;
-- headers are kept only when they are on ``SAFE_HEADERS``, and query parameters whose name
-  looks like a credential lose their value;
-- when a ``redact`` function raises or returns something other than text, the whole value
-  is replaced by ``REDACTION_FAILED``: the original is never emitted.
-"""
-
 import base64
 import binascii
 import json

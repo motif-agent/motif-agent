@@ -1,12 +1,3 @@
-"""Recipe benchmark: the same agents written with recipes and with standard blocks only.
-
-Each pair does the same work against the same in-process fake providers, so the numbers
-show what a recipe adds or saves: lines the developer writes, model and search calls,
-latency (p50/p95/p99), runs per second under concurrency and peak traced memory. The fake
-model answers after a fixed delay; it says nothing about answer quality.
-Run with ``uv run python scripts/bench_recipes.py [--quick] [--json PATH]``.
-"""
-
 import argparse
 import asyncio
 import inspect

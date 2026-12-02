@@ -36,9 +36,8 @@ OPERATION = Operation(
 )
 
 
-@tool
+@tool(description="Add two numbers.")
 def add(a: int, b: int) -> int:
-    """Add two numbers."""
     return a + b
 
 

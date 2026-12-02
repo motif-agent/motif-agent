@@ -256,14 +256,6 @@ def refuse_development_in_production(config: "SecurityConfig") -> None:
 
 
 def require_secure_posture(target: object) -> SecurityReport:
-    """Raise unless ``target`` runs in the SECURE posture with no protection disabled.
-
-    ``target`` is a ``Runtime`` or an ``App`` (its ``runtime`` is built if needed). Call it
-    once at service startup: it raises ``SecurityConfigurationError`` when the posture is
-    DEVELOPMENT or ``security_report().weakened`` is true (an ``allow_*`` opt-out turned a
-    protection off), and otherwise returns the report. It checks configuration only; it
-    does not check that a policy bundle is fresh, which the runtime enforces per operation.
-    """
     report_of = getattr(target, "security_report", None)
     if not callable(report_of):
         report_of = getattr(getattr(target, "runtime", None), "security_report", None)
@@ -658,12 +650,6 @@ def _validate_audit(config: SecurityConfig, audit: AuditEmitter | None) -> None:
 
 @dataclass(frozen=True)
 class ReleaseBasis:
-    """The release policy in force, or the reason (``denial``) every release is blocked.
-
-    ``diagnostics`` explains a denial when it can, for example one ``unknown_dimension``
-    diagnostic per dimension behind ``release_policy_invalid``.
-    """
-
     policy: ReleasePolicy | None
     denial: str | None
     diagnostics: tuple[Diagnostic, ...] = ()
@@ -682,7 +668,6 @@ class FailClosedRule:
 
 
 def release_basis_of(effective: EffectivePolicy, registry: AssuranceRegistry) -> ReleaseBasis:
-    """The one check that a policy fits a registry, shared by construction, release and offer."""
     try:
         return ReleaseBasis(effective.release_policy(registry), None)
     except RegistryError:

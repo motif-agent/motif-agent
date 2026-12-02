@@ -13,7 +13,6 @@ from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult, Runtime, ag
 
 
 def counting() -> tuple[ModelProvider, list[ModelRequest]]:
-    """Summarizes a part as its first word and a combination as the words joined by '+'."""
     seen: list[ModelRequest] = []
 
     async def complete(request: ModelRequest) -> Mapping[str, Any]:

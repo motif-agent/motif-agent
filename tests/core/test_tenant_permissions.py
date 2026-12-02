@@ -1,5 +1,3 @@
-"""DX-010: permission lookups are scoped by tenant (INV-SECURITY-01)."""
-
 import itertools
 from pathlib import Path
 

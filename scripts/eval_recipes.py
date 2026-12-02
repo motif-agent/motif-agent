@@ -1,17 +1,3 @@
-"""Quality evaluation of the recipes against a model you choose.
-
-Each recipe runs over a small labelled case set and the script reports what the recipe's
-purpose calls for: citation validity and abstention for grounded RAG, field accuracy for
-document extraction, policy compliance and result accuracy for safe text-to-SQL, and slot
-accuracy and questions asked for slot filling.
-
-Pass a real model with ``--chat module:function``, an async function that takes a prompt and
-returns the model's reply text; it is wrapped with ``chat_model``. Without it the script runs an
-offline reference model that only proves the harness works: the report then says
-``"quality_measured": false`` and its numbers say nothing about any model.
-Run with ``uv run python scripts/eval_recipes.py [--chat module:function] [--json PATH]``.
-"""
-
 import argparse
 import asyncio
 import importlib

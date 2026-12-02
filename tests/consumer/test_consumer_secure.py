@@ -1,7 +1,3 @@
-"""Consumer contract: a SECURE app built from public imports only runs, isolates tenants and
-fails fast when weakened. Only ``motif.agent``, ``motif.agent.app`` and ``motif.agent.sdk`` are
-imported here and in ``secure_app.py``."""
-
 import ast
 from pathlib import Path
 from typing import Any

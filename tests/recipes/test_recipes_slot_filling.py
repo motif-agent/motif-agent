@@ -26,7 +26,6 @@ DATES = ("tomorrow", "next Friday", "내일", "모레", "the 32nd")
 
 
 def listening() -> ModelProvider:
-    """Finds known names and date words that occur in the message."""
 
     async def complete(request: ModelRequest) -> Mapping[str, Any]:
         message = request.input

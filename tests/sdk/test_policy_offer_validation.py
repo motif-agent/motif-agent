@@ -63,7 +63,7 @@ async def test_typo_bundle_is_rejected_and_previous_policy_keeps_releasing(
     tmp_path: Path,
 ) -> None:
     app, holder = build_app(tmp_path)
-    assert app.runtime is not None  # binds the holder to the runtime
+    assert app.runtime is not None
     holder.offer(bundle(2, {"answer.grounded", "answer.safe"}))
     assert holder.policy_version == "bundle:central@2"
 

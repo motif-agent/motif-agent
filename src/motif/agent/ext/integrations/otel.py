@@ -140,10 +140,6 @@ _LIVE_POLICIES: "weakref.WeakValueDictionary[int, _ActiveBridge]" = weakref.Weak
 
 
 def _policy_without_context() -> tuple[bool, tuple[Redactor | None, ...]]:
-    # Outside a bridge's context the strictest live bridge decides: values are allowed only
-    # if every live bridge allows them, and every live bridge's redaction applies. With no
-    # live bridge, nothing forbids values; whether they are captured at all is up to the
-    # explicit capture_input / capture_output opt-in of observe.
     policies = list(_LIVE_POLICIES.values())
     allowed = all(policy.capture_bodies for policy in policies)
     return allowed, tuple(policy.redact for policy in policies)
@@ -584,9 +580,6 @@ def observe[**P, R](
                 bodies_allowed, bridge_redactors = _policy_without_context()
             else:
                 bodies_allowed, bridge_redactors = active.capture_bodies, (active.redact,)
-            # Values are captured only when asked for: explicitly through capture_input /
-            # capture_output, or by default inside an active bridge's context. A bridge with
-            # capture_bodies=False forbids them either way.
             by_default = active is not None
             inputs = bodies_allowed and (by_default if capture_input is None else capture_input)
             outputs = bodies_allowed and (by_default if capture_output is None else capture_output)

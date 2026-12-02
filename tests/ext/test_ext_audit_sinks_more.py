@@ -34,9 +34,6 @@ def mode_of(path: Path) -> int:
     return stat.S_IMODE(path.stat().st_mode)
 
 
-# --- fileio -----------------------------------------------------------------
-
-
 def test_group_or_other_access_reports_open_modes(tmp_path: Path) -> None:
     path = tmp_path / "f"
     path.write_bytes(b"")
@@ -87,9 +84,6 @@ def test_write_fully_handles_short_writes(monkeypatch: pytest.MonkeyPatch, tmp_p
         os.close(descriptor)
     assert path.read_bytes() == b"abc"
     assert chunks == [3, 2, 1]
-
-
-# --- jsonl ------------------------------------------------------------------
 
 
 def test_jsonl_sink_appends_owner_only_and_reads_back(tmp_path: Path) -> None:
@@ -152,9 +146,6 @@ def test_jsonl_reader_accepts_a_complete_unterminated_tail_and_flags_non_objects
     assert read.invalid_lines == (1, 2)
     assert read.torn_tail is False
     assert [e.event_id for e in read.events] == ["e1"]
-
-
-# --- sqlite -----------------------------------------------------------------
 
 
 def test_sqlite_sink_persists_events_across_reopen(tmp_path: Path) -> None:

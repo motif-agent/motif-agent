@@ -24,13 +24,6 @@ RECORDING_FORMAT = 2
 LEGACY_FORMAT = 1
 ROUTE_PARTS = 3
 
-# One call is identified by its route (operation kind, resource, action), the digest of
-# its payload and its occurrence: the position of the call among calls with the same route
-# and digest, counted when the call starts, before it awaits anything. Recorder and Replayer
-# both take identities from _CallSequence, so live and replayed runs number concurrent calls
-# the same way. A recording with no route (format 1, or stored without one) is a legacy
-# recording: it matches by digest and position only, and only for the one route a Replayer
-# names as legacy_route.
 type RouteKey = tuple[str, str, str]
 
 

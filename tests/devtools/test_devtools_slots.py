@@ -63,9 +63,6 @@ def problems(report: CandidateReport) -> list[str]:
     return list(report.diagnostics[:-1])
 
 
-# --- slots ----------------------------------------------------------------------------------
-
-
 def test_route_slots_are_named_after_the_route() -> None:
     assert route_slot(MODEL_ROUTE) == Slot(
         "model_call:chat-model.complete",
@@ -93,9 +90,6 @@ def test_implementations_and_versions_are_named() -> None:
     assert version_of(Versioned()) == "7"
     assert version_of(Blank()) is None
     assert version_of(echo) is None
-
-
-# --- adapters -------------------------------------------------------------------------------
 
 
 async def good_adapter(content: bytes, operation: Operation) -> bytes:
@@ -228,9 +222,6 @@ def test_a_partial_adapter_snippet_is_usable(runtime: Runtime) -> None:
     assert "partial()" not in report.snippet
 
 
-# --- registered tools -----------------------------------------------------------------------
-
-
 @register("documents", "search")
 async def search(query: str) -> dict[str, Any]:
     return {"hits": [query]}
@@ -270,9 +261,6 @@ def test_a_tool_node_without_an_adapter_is_checked_for_its_route(runtime: Runtim
     assert problems(other) == [
         "The declared route tool_call:documents.search differs from the slot route tool_call:x.y."
     ]
-
-
-# --- verifiers ------------------------------------------------------------------------------
 
 
 class Kinder(Polite):

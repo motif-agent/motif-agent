@@ -80,9 +80,6 @@ async def accepted(content: bytes, operation: Operation) -> bytes:
     return b'"done"'
 
 
-# Classification: computed in one place and shared by every effect error.
-
-
 @pytest.mark.parametrize(
     ("state", "certainty", "retry_safe"),
     [
@@ -156,9 +153,6 @@ def test_every_effect_error_exposes_the_same_attributes() -> None:
     assert effect_fields(ValueError("x")) is None
 
 
-# DX-002: an audit failure after the effect keeps the effect facts.
-
-
 class FailsAfterTheEffect:
     def __init__(self) -> None:
         self.sent: list[str] = []
@@ -204,9 +198,6 @@ async def test_an_audit_failure_after_the_effect_carries_its_id_and_state(
     assert "do not retry" in str(error)
     assert "secret disk detail" not in str(error)
     assert isinstance(error.__cause__, AuditWriteFailed)
-
-
-# DX-003: the original exception is kept as __cause__; DefinitelyNotExecuted is public.
 
 
 @dataclass(frozen=True)
@@ -261,9 +252,6 @@ async def test_a_tool_that_raises_definitely_not_executed_is_reported_as_not_run
             await ctx.tool(refuse, "a")
     assert caught.value.state is EffectState.FAILED
     assert (caught.value.certainty, caught.value.retry_safe) == ("failed", True)
-
-
-# DX-004: retry through mediation and operator resolution.
 
 
 async def test_retry_runs_an_unknown_idempotent_effect_again_through_mediation() -> None:
@@ -355,9 +343,6 @@ async def test_resolving_failed_lets_the_effect_be_retried() -> None:
     assert retried.state is EffectState.CONFIRMED
 
 
-# DX-006: drain, cancel and RuntimeClosed.
-
-
 async def test_draining_waits_for_a_run_in_flight_and_its_effect_stays_confirmed() -> None:
     started, release = asyncio.Event(), asyncio.Event()
 
@@ -419,9 +404,6 @@ async def test_aclose_rejects_a_drain_that_is_not_a_finite_number() -> None:
     assert not runtime.closed
 
 
-# DX-029: health.
-
-
 class BrokenJournal(InMemoryJournal):
     def unfinished(self) -> tuple[str, ...]:
         raise OSError("secret database detail")
@@ -459,9 +441,6 @@ async def test_health_reports_runs_the_audit_queue_and_closing() -> None:
     await runtime.aclose()
     closed = await runtime.health()
     assert closed.closed and not closed.ready and "runtime_closed" in closed.detail
-
-
-# DX-007: exact number decoding; canonical digests unchanged.
 
 
 def test_json_value_of_keeps_exact_numbers_and_refuses_lossy_ones() -> None:
@@ -527,9 +506,6 @@ async def test_a_model_function_returning_a_decimal_raises_unverifiable_value() 
     async with runtime.run("model") as ctx:
         with pytest.raises(UnverifiableValue, match="Decimal"):
             await ctx.invoke(OperationKind.MODEL_CALL, "pricer", MODEL_ACTION, {"c": 1})
-
-
-# Edge cases of the same contracts.
 
 
 async def test_an_audit_failure_inside_a_block_keeps_the_effect_facts(tmp_path: Path) -> None:

@@ -18,8 +18,6 @@ UTF8_CONTINUATION = 0x80
 
 
 def _utf8_chunks(content: bytes, chunk_size: int) -> Iterator[bytes]:
-    # Cuts only between characters, so each chunk decodes on its own; a character longer
-    # than chunk_size goes out whole in a chunk of its own.
     start = 0
     while start < len(content):
         end = min(start + chunk_size, len(content))

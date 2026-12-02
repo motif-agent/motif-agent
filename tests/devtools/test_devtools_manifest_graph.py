@@ -61,9 +61,6 @@ def line_of(module: ModuleType, text: str) -> str:
     return f"{display_path(file)}:{number}"
 
 
-# --- edges ----------------------------------------------------------------------------------
-
-
 def test_calls_to_blocks_tools_and_routes_become_edges(modules: ModuleWriter) -> None:
     module = modules.load(
         HEADER
@@ -229,15 +226,11 @@ def build() -> AgentApp:
     )
     name = module.__name__
     manifest = manifest_of(module)
-    # Only the plain handle carries a route; a passed @register tool is a node, not a handle.
     assert edges(manifest) == {
         (f"{name}.chat", f"{name}.use"): "confirmed",
         (f"{name}.chat", "tool_call:mail.send"): "confirmed",
     }
     assert [d["node_id"] for d in found(manifest, "route_unregistered")] == [f"{name}.chat"]
-
-
-# --- what cannot be followed ----------------------------------------------------------------
 
 
 def test_dynamic_dispatch_is_an_unresolved_edge(modules: ModuleWriter) -> None:
@@ -355,9 +348,6 @@ def build() -> AgentApp:
     ]
     [node] = manifest["nodes"]
     assert (node["location"], node["interface"]) == (None, None)
-
-
-# --- verifiers ------------------------------------------------------------------------------
 
 
 def test_verifier_calls_are_followed(modules: ModuleWriter) -> None:

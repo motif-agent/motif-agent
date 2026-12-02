@@ -15,6 +15,13 @@ Motif는 Python 에이전트 런타임입니다. Motif를 거치는 모델·도�
 
 [**Quick Start**](#quick-start) · [개발자 문서](https://motif-agent.github.io/motif-doc/#getting-started) · [CLI 데모](#cli-데모)
 
+## 작동 방식
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/architecture-dark.ko.svg">
+  <img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/architecture.ko.svg" alt="Motif 런타임: 에이전트 호출은 어댑터가 제공자에 닿기 전에 중재 커널과 permit을 통과합니다. 후보 결과는 receipt가 되고 송출 게이트가 송출하거나 차단합니다. 감사 추적과 효과 저널이 두 경로를 기록합니다." width="100%">
+</picture>
+
 ## CLI 데모
 
 근거가 있는 답변은 송출하고, 근거가 없는 답변은 차단한 뒤 실행을 추적합니다.
@@ -79,16 +86,6 @@ block None
 ## 기존 에이전트에 적용하기
 
 기존 출력은 `OutputGate`로 검증하세요. 권한 확인이 필요한 호출은 실행 컨텍스트나 SDK 브리지로 연결할 수 있습니다. 직접 SDK를 호출하는 경로와 결과 전달은 앱이 담당합니다. [통합 가이드](https://motif-agent.github.io/motif-doc/#a1) · [런타임 경계](https://motif-agent.github.io/motif-doc/#c1) · [운영 설정](https://motif-agent.github.io/motif-doc/#quickstart)
-
-<details>
-<summary>런타임 아키텍처 (라이트·다크 모드)</summary>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/architecture-dark.svg">
-  <img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/architecture.svg" alt="호출 제어, 검증, 송출, 감사를 보여주는 Motif 런타임 구조." width="100%">
-</picture>
-
-</details>
 
 ## 프로젝트 참여
 

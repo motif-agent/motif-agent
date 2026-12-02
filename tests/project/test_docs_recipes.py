@@ -22,7 +22,6 @@ def test_every_recipe_guide_example_runs_and_prints_what_the_guide_shows() -> No
     for number, (code, expected) in enumerate(found):
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
-            # A real file name would make inspect read the guide itself as Python source.
             exec(compile(code, f"<recipe guide example {number}>", "exec"), namespace)
         assert printed.getvalue() == (expected or "")
 

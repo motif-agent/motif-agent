@@ -98,8 +98,6 @@ class EffectRecordExists(IllegalTransition):
         certainty: EffectCertainty,
     ) -> None:
         shown = "none" if state is None else state.value
-        # Callers that look the state up again by effect_id would read an older generation,
-        # so the "already has a record" wording is kept only when the id is the journal id.
         recorded = (
             "already has a record"
             if journal_id == effect_id

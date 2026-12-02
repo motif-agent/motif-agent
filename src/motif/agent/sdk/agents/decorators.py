@@ -367,8 +367,6 @@ LOOKUP_HINT = (
 
 
 def _cause_of(outcome: object) -> BaseException | None:
-    # EffectOutcome.cause is added by the core effects change; read it defensively so this
-    # works on both sides of that merge.
     cause = getattr(outcome, "cause", None)
     return cause if isinstance(cause, BaseException) else None
 
@@ -386,8 +384,6 @@ def _is_record_conflict(error: IllegalTransition) -> bool:
 
 def _conflict(ctx: Context, effect_id: str, error: IllegalTransition) -> EffectIdConflict:
     if hasattr(error, "state"):
-        # core's EffectRecordExists names the generation that conflicted; a lookup by the
-        # base id could read an older generation.
         state = getattr(error, "state", None)
         certainty = certainty_of_error(error) or certainty_of_state(state)
     else:

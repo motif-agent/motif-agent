@@ -45,7 +45,6 @@ async def test_chunks_stay_within_the_size_unless_one_character_is_larger() -> N
 
 
 async def test_a_boundary_inside_a_korean_character_moves_back_to_the_character_start() -> None:
-    # "안녕" is 6 bytes; a 4-byte chunk would end inside the second character.
     chunks = await _emitted("안녕", 4)
     assert chunks == ["안".encode(), "녕".encode()]
     ascii_chunks = await _emitted("abcdef", 4)

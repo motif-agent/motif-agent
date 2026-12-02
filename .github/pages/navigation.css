@@ -1,0 +1,30 @@
+/* Shared navigation scale and interaction colors for the Pages shell. */
+:root {
+  --nav-control: 40px;
+  --nav-radius: 8px;
+  --nav-gap: 8px;
+  --nav-ink: #151d2a;
+  --nav-muted: #4d5b6d;
+  --nav-line: #dce3ed;
+  --nav-surface: #f7f9fc;
+  --nav-hover: #edf1f7;
+  --nav-selected: #e7effd;
+  --nav-accent: #1b53a5;
+  --nav-focus: #2363c6;
+}
+
+:root[data-theme="dark"] {
+  --nav-ink: #eef3fb;
+  --nav-muted: #a8b5c8;
+  --nav-line: #2b3648;
+  --nav-surface: #141a24;
+  --nav-hover: #212b3c;
+  --nav-selected: #1b3150;
+  --nav-accent: #9bc8ff;
+  --nav-focus: #8bbcff;
+}
+
+:is(#project-home .home-header, #documentation .bar, #documentation .sidebar) :focus-visible {
+  outline: 2px solid var(--nav-focus);
+  outline-offset: 2px;
+}

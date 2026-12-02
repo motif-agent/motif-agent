@@ -5,6 +5,32 @@
   const source = document.getElementById("documentation-source");
   const languageButton = home.querySelector("#home-language");
   const themeButton = home.querySelector("#home-theme");
+  const header = home.querySelector(".home-header");
+  const menuButton = header.querySelector(".home-menu-toggle");
+  const navigation = header.querySelector(".home-nav");
+  const narrow = matchMedia("(max-width: 760px)");
+
+  function closeNavigation(restoreFocus = false) {
+    menuButton.setAttribute("aria-expanded", "false");
+    if (restoreFocus) menuButton.focus();
+  }
+
+  menuButton.addEventListener("click", () => {
+    const open = menuButton.getAttribute("aria-expanded") === "true";
+    menuButton.setAttribute("aria-expanded", String(!open));
+  });
+  navigation.addEventListener("click", (event) => {
+    const link = event.target.closest("a");
+    if (link) closeNavigation(narrow.matches && link.hash === location.hash);
+  });
+  header.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && menuButton.getAttribute("aria-expanded") === "true") {
+      closeNavigation(true);
+    }
+  });
+  narrow.addEventListener("change", () => {
+    closeNavigation(narrow.matches && navigation.contains(document.activeElement));
+  });
   const translations = [...home.querySelectorAll("[data-ko]")].map((node) => [node, node.textContent]);
   const labels = [...home.querySelectorAll("[data-ko-label]")].map((node) => [node, node.getAttribute("aria-label")]);
   let language = "en";
@@ -17,6 +43,7 @@
   function openRoute(event) {
     const hash = location.hash;
     const isHome = root.isProjectHome();
+    closeNavigation();
     const changedPage = root.dataset.page !== (isHome ? "home" : "docs");
     root.dataset.page = isHome ? "home" : "docs";
 

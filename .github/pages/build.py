@@ -30,7 +30,7 @@ def build():
         + '\n</body></html>\n',
         encoding="utf-8",
     )
-    for name in ("home.css", "home.js", "docs.css", "docs.js"):
+    for name in ("home.css", "home.js", "docs.css", "docs.js", "navigation.css"):
         copyfile(PAGES / name, target / name)
     copyfile(GUIDE / "code_view.css", target / "code-view.css")
     copyfile(ROOT / ".github/assets/social-preview.png", target / "social-preview.png")

@@ -91,7 +91,12 @@
     ui.searchInput.setAttribute("aria-label", ui.searchHeading.textContent);
     ui.results.setAttribute("aria-label", tr("Search results", "검색 결과"));
     ui.crumb.setAttribute("aria-label", tr("Breadcrumb", "문서 경로"));
-    ui.drawerClose.textContent = tr("Close menu", "메뉴 닫기");
+    ui.sidebarTitle.textContent = tr("Documentation", "문서");
+    ui.drawerClose.setAttribute("aria-label", tr("Close menu", "메뉴 닫기"));
+    ui.drawerClose.title = ui.drawerClose.getAttribute("aria-label");
+    ui.globalLinks.setAttribute("aria-label", tr("Project navigation", "프로젝트 탐색"));
+    ui.globalLinks.firstElementChild.textContent = tr("Documentation", "문서");
+    ui.globalLinks.lastElementChild.textContent = tr("Runtime", "런타임");
   }
 
   function updateOutline(view, page) {
@@ -326,6 +331,7 @@
     ui.searchButton = element("button", "docs-search-button");
     ui.searchButton.type = "button";
     const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
+    ui.searchButton.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.8" cy="10.8" r="5.8"/><path d="m15 15 4 4"/></svg>';
     ui.searchButton.append(element("span"), element("kbd", "", modifier + " K"));
     ui.bar.lastElementChild.prepend(ui.searchButton);
     ui.dialog = element("dialog", "docs-search-dialog notranslate");
@@ -394,7 +400,12 @@
     ui.drawerClose = element("button", "docs-drawer-close notranslate");
     ui.drawerClose.type = "button";
     ui.drawerClose.addEventListener("click", () => window.setMenu(false));
-    ui.sidebar.prepend(ui.drawerClose);
+    ui.drawerClose.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+    ui.sidebarTitle = element("strong", "docs-sidebar-title notranslate");
+    ui.sidebarTitle.id = "docs-sidebar-title";
+    const header = element("div", "docs-sidebar-header");
+    header.append(ui.sidebarTitle, ui.drawerClose);
+    ui.sidebar.prepend(header);
     let wasOpen = false;
     function sync() {
       const open = narrow.matches && ui.sidebar.classList.contains("open");
@@ -405,10 +416,12 @@
       if (open) {
         ui.sidebar.setAttribute("role", "dialog");
         ui.sidebar.setAttribute("aria-modal", "true");
+        ui.sidebar.setAttribute("aria-labelledby", ui.sidebarTitle.id);
         if (!wasOpen && !ui.dialog.open) ui.drawerClose.focus();
       } else {
         ui.sidebar.removeAttribute("role");
         ui.sidebar.removeAttribute("aria-modal");
+        ui.sidebar.removeAttribute("aria-labelledby");
         if (wasOpen && document.documentElement.dataset.page === "docs" && !ui.dialog.open) menu.focus();
       }
       wasOpen = open;
@@ -438,12 +451,10 @@
     ui.crumb.setAttribute("aria-label", "Breadcrumb");
     const brand = document.querySelector("#project-home .home-brand").cloneNode(true);
     brand.classList.add("docs-brand");
-    const links = element("nav", "docs-global-links notranslate");
-    links.setAttribute("aria-label", "Project");
-    links.append(link("Documentation", "#getting-started"), link("Runtime", "#c1"));
-    for (const a of links.children) a.lang = "en";
+    ui.globalLinks = element("nav", "docs-global-links notranslate");
+    ui.globalLinks.append(link("Documentation", "#getting-started"), link("Runtime", "#c1"));
     ui.bar.querySelector(".crumb").hidden = true;
-    ui.bar.firstElementChild.append(brand, links);
+    ui.bar.firstElementChild.append(brand, ui.globalLinks);
     container.prepend(ui.bar);
     ui.outline = element("div", "docs-outline docs-actions notranslate");
     ui.topButton = element("button", "docs-top-button");

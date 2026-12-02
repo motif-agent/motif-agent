@@ -34,25 +34,49 @@ html:not([data-theme="light"]) #documentation {
   background: var(--bg);
 }
 #documentation .docs-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-size: 18px; font-weight: 650; letter-spacing: -.045em; white-space: nowrap; }
-#documentation .docs-global-links { display: flex; gap: 24px; margin-inline-start: 28px; }
-#documentation .docs-global-links a { color: var(--muted); font-size: 13px; text-decoration: none; }
-#documentation .docs-global-links a:hover { color: var(--ink); }
-#documentation .shell { grid-template-columns: 260px minmax(0, 1fr); min-height: calc(100dvh - var(--docs-header)); }
+#documentation .docs-global-links { display: flex; gap: 4px; margin-inline-start: 20px; }
+#documentation .docs-global-links a {
+  display: flex; align-items: center; min-height: var(--nav-control); padding-inline: 12px;
+  border-radius: var(--nav-radius); color: var(--nav-muted); font-size: 14px; text-decoration: none;
+}
+#documentation .docs-global-links a:hover { color: var(--nav-ink); background: var(--nav-hover); }
+#documentation .bar .iconbtn { width: var(--nav-control); height: var(--nav-control); border-radius: var(--nav-radius); color: var(--nav-muted); }
+#documentation .bar .iconbtn:hover { color: var(--nav-ink); background: var(--nav-hover); }
+#documentation .shell { grid-template-columns: 280px minmax(0, 1fr); min-height: calc(100dvh - var(--docs-header)); }
 #documentation .sidebar {
   position: sticky;
   top: var(--docs-header);
   z-index: 10;
   height: calc(100dvh - var(--docs-header));
-  padding: 22px 16px;
-  background: var(--rail);
+  padding: 16px 12px;
+  border-color: var(--nav-line);
+  background: var(--nav-surface);
 }
 #documentation .sidebar .brand { display: none; }
-#documentation .navigation { margin: 0; height: 100%; overscroll-behavior: contain; }
-#documentation .docs-nav-group { border-bottom: 1px solid var(--line); padding: 5px 0; }
-#documentation .docs-nav-group summary { padding: 7px 9px; cursor: pointer; font-weight: 650; font-size: 13px; }
-#documentation .docs-nav-group summary::marker { color: var(--muted); }
-#documentation .nav-link { padding: 6px 9px 6px 16px; font-size: 13px; font-weight: 520; border-radius: 3px; line-height: 1.4; }
-#documentation .nav-link[aria-current] { color: var(--ink); background: var(--active); box-shadow: inset 2px 0 var(--ink); font-weight: 650; }
+#documentation .docs-sidebar-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--nav-control); margin-bottom: 8px; padding-inline: 12px 4px; }
+#documentation .docs-sidebar-title { color: var(--nav-ink); font-size: 15px; font-weight: 700; }
+#documentation .navigation { margin: 0; min-height: 0; padding: 4px; overscroll-behavior: contain; }
+#documentation .docs-nav-group + .docs-nav-group { margin-top: 3px; }
+#documentation .docs-nav-group summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: var(--nav-control); padding: 8px 10px;
+  border-radius: var(--nav-radius); color: var(--nav-muted); cursor: pointer;
+  list-style: none; font-weight: 650; font-size: 13px;
+}
+#documentation .docs-nav-group summary::-webkit-details-marker { display: none; }
+#documentation .docs-nav-group summary::after {
+  content: ""; flex: none; width: 7px; height: 7px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg);
+}
+#documentation .docs-nav-group[open] summary::after { transform: rotate(45deg); }
+#documentation .docs-nav-group:has([aria-current="page"]) summary { color: var(--nav-accent); }
+#documentation .docs-nav-group summary:hover, #documentation .nav-link:hover { color: var(--nav-ink); background: var(--nav-hover); }
+#documentation .docs-nav-group ul { margin: 3px 0 6px 12px; padding-inline-start: 7px; border-inline-start: 1px solid var(--nav-line); gap: 3px; }
+#documentation .nav-link {
+  display: flex; align-items: center; min-height: var(--nav-control); padding: 7px 10px;
+  color: var(--nav-muted); font-size: 13px; font-weight: 500; border-radius: var(--nav-radius); line-height: 1.4;
+}
+#documentation .nav-link[aria-current="page"] { color: var(--nav-accent); background: var(--nav-selected); box-shadow: inset 3px 0 var(--nav-accent); font-weight: 650; }
 #documentation .docs-drawer-close { display: none; }
 
 #documentation #main {
@@ -144,8 +168,8 @@ html:not([data-theme="light"]) #documentation {
 #documentation .docs-neighbors span, #documentation .docs-edit { color: var(--muted); }
 #documentation .docs-related { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 15px; margin-bottom: 11px; }
 
-#documentation .docs-search-button { display: inline-flex; align-items: center; gap: 12px; padding: 6px 10px; margin-inline-end: 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--rail); color: var(--ink); font-size: 13px; white-space: nowrap; }
-#documentation .docs-search-button:hover { background: var(--hover); }
+#documentation .docs-search-button { display: inline-flex; align-items: center; gap: 8px; min-height: var(--nav-control); padding: 6px 10px; border: 1px solid var(--nav-line); border-radius: var(--nav-radius); background: var(--nav-surface); color: var(--nav-muted); font-size: 13px; white-space: nowrap; }
+#documentation .docs-search-button:hover { color: var(--nav-ink); background: var(--nav-hover); }
 #documentation .docs-search-button kbd { color: var(--muted); font: 11px var(--font-mono); }
 #documentation .docs-search-dialog { width: min(660px, calc(100% - 28px)); max-height: min(720px, 85dvh); overflow: auto; padding: 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--ink); box-shadow: 0 15px 50px #0005; }
 #documentation .docs-search-dialog::backdrop { background: #0009; }
@@ -165,11 +189,17 @@ html:not([data-theme="light"]) #documentation {
 }
 @media (max-width: 900px) {
   #documentation .shell { grid-template-columns: minmax(0, 1fr); }
-  #documentation .sidebar { position: fixed; inset: var(--docs-header) auto 0 0; width: min(300px, 88vw); z-index: 50; transform: translateX(-100%); transition: transform .18s ease; visibility: hidden; }
+  html[data-page="docs"]:has(#documentation .sidebar.open) { overflow-y: hidden; }
+  #documentation .sidebar { position: fixed; inset: 0 auto 0 0; width: min(340px, 88vw); height: 100dvh; z-index: 50; transform: translateX(-100%); transition: transform .18s ease; visibility: hidden; padding-block: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom)); }
   #documentation .sidebar.open { transform: none; visibility: visible; }
   #documentation .scrim.on { display: block; position: fixed; inset: 0; z-index: 40; background: var(--scrim); }
   #documentation .menu-button { display: inline-grid; }
-  #documentation .docs-drawer-close { display: block; align-self: start; margin-bottom: 12px; padding: 6px 9px; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; }
+  #documentation .docs-drawer-close {
+    display: grid; place-items: center; width: var(--nav-control); height: var(--nav-control);
+    border: 1px solid var(--nav-line); border-radius: var(--nav-radius); background: var(--nav-surface); color: var(--nav-ink);
+  }
+  #documentation .docs-drawer-close:hover { background: var(--nav-hover); }
+  #documentation .docs-nav-group :is(summary, .nav-link) { min-height: 44px; }
 }
 @media (max-width: 680px) {
   #documentation #main { grid-template-areas: "crumb" "outline" "body"; grid-template-rows: auto auto 1fr; }
@@ -183,8 +213,8 @@ html:not([data-theme="light"]) #documentation {
   #documentation .docs-brand { font-size: 15px; }
   #documentation .docs-brand svg { width: 19px; }
   #documentation .bar { padding-inline: 9px; }
-  #documentation .docs-search-button { padding-inline: 6px; margin-inline-end: 2px; font-size: 12px; }
-  #documentation .bar .iconbtn { width: 26px; }
+  #documentation .docs-search-button { justify-content: center; width: var(--nav-control); padding: 0; }
+  #documentation .docs-search-button > span { display: none; }
   #documentation #main { padding-inline: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -193,3 +223,7 @@ html:not([data-theme="light"]) #documentation {
 #documentation .snip-head > span:first-child { margin-inline-end: auto; }
 #documentation .docs-code-lang, #documentation .docs-panel-lang { padding-inline: 6px; color: var(--cp-muted); font: 11px/1.5 var(--font-mono); white-space: nowrap; }
 #documentation .docs-panel-lang { align-self: center; }
+
+@media (max-width: 380px) {
+  #documentation .bar a.iconbtn { display: none; }
+}

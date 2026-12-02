@@ -6,11 +6,15 @@
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 18V9a4 4 0 0 1 8 0v9m0-9a4 4 0 0 1 8 0v9"/><path d="M2 18h4m4 0h4m4 0h4"/></svg>
         motif-agent
       </a>
-      <nav class="home-nav" aria-label="Primary" data-ko-label="주 메뉴">
+      <button class="home-preference home-menu-toggle" type="button" aria-expanded="false" aria-controls="home-navigation">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path class="home-menu-icon" d="M4 7h16M4 12h16M4 17h16"/><path class="home-close-icon" d="m6 6 12 12M18 6 6 18"/></svg>
+        <span class="home-visually-hidden" data-ko="메뉴">Menu</span>
+      </button>
+      <nav id="home-navigation" class="home-nav" aria-label="Primary" data-ko-label="주 메뉴">
         <a href="#getting-started" data-ko="문서">Documentation</a>
         <a href="#c1" data-ko="런타임">Runtime</a>
-        <a href="https://github.com/motif-agent/motif-agent">GitHub ↗</a>
-        <a class="home-button outline" href="#home-start"><span data-ko="시작하기">Get started</span> <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/motif-agent/motif-agent">GitHub <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+        <a class="home-button solid" href="#home-start"><span data-ko="시작하기">Get started</span> <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
       </nav>
       <div class="home-preferences">
         <button id="home-language" type="button" class="home-preference" lang="ko" aria-label="한국어로 전환" title="한국어로 전환">한국어</button>

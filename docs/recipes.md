@@ -2,13 +2,7 @@
 
 <p align="right"><b>English</b> · <a href="recipes.ko.md">한국어</a></p>
 
-A recipe is a tested composition of [standard blocks](../README.md#features) for a task
-that agents need again and again: answer from documents, read fields out of a long document,
-collect what a conversation still lacks, query a database safely. A recipe is not a new
-runtime. It is a plain `async` function decorated with `@block`, so every call it makes
-still goes through the kernel, shows up in the trace under the recipe's span, and ends at
-your `ctx.release`. The release gate, the policy and the verifiers you require decide what
-leaves, exactly as for code you write by hand.
+Recipes compose [standard blocks](https://motif-agent.github.io/motif-doc/#blocks) for common tasks such as document extraction and grounded answers. Call them as async functions inside an agent. Provider calls use the active context, while your code submits the result and its evidence to the release gate.
 
 | You want to | Use |
 |---|---|
@@ -33,8 +27,7 @@ return await ctx.release(result.value, evidence=result.evidence)
 
 ## Three ways to use them
 
-1. **Use the recipe.** One call with the inputs and providers; the defaults are the ones the
-   tests prove.
+1. **Use the recipe.** One call with the inputs and providers; use the supplied defaults as a starting point.
 2. **Reuse part of it.** `hybrid_search` and `answer_from_documents` are the two halves of
    `answer_from_sources`. Put your own filtering, ranking or business rule between them.
 3. **Compose blocks yourself.** Every recipe is a few block calls. Read its source as an
@@ -598,78 +591,11 @@ runs these end to end through the release gate:
 - many questions over several sources in one run with `ctx.parallel(..., limit=4)` and across
   concurrent runs
 
-## Safety
+## Block checks and release policy
 
-Recipes call only blocks and `ctx`, so they cannot bypass routes, permits, policy, the effect
-journal or the release gate. They never call `ctx.release` and never decide which verification
-is required. Validation of block inputs and outputs (a citation must quote its document, SQL
-must pass the policy) happens inside the blocks; the independent verifiers run at release and
-are what the policy can require. A failed or unknown verdict still blocks.
+Each block checks its inputs and outputs. For example, a quote must appear in its cited document and a SQL query must satisfy the configured policy. The release gate separately evaluates the dimensions required by the active policy. Insufficient verification withholds the candidate. The policy and the reason determine the decision.
 
-`hybrid_search` treats only provider failures (connection errors, timeouts, malformed
-responses) as a failed source. Denials, label violations, audit, run state and security
-errors are raised, never turned into a partial result.
-
-## Catalog and priorities
-
-| Priority | Candidate | Status | Why |
-|---|---|---|---|
-| P0 | Grounded RAG | implemented | the most repeated flow; evidence binding is easy to get wrong by hand |
-| P0 | Hybrid Search | implemented | partial failure, timeouts and fusion; reused by Grounded RAG |
-| P0 | Document Extraction | implemented | chunking, offsets, conflicts and provenance are all glue code |
-| P0 | Slot Filling | implemented | four blocks with per-turn rules that every conversation repeats |
-| P0 | Safe Text-to-SQL | implemented | two checks with one policy, exact truncation, verifiable value |
-| P0 | Structured Generation | not a recipe | `structured_output` with a dataclass and `SchemaVerifier` already is it |
-| P0 | Intent Routing | not a recipe | `classify` (rules, embedding, model) plus `route` with `minimum_confidence` |
-| P0 | Rule-first Decision | not a recipe | rules are business code; `classify` and `route` already go rules first |
-| P0 | Controlled Tool Execution | implemented | input and output checks around a journaled call, honest unknown outcomes |
-| P1 | Multi-document QA | covered | Grounded RAG over several sources |
-| P1 | Entity Resolution | covered | `link_entity` with `MasterCodeVerifier` |
-| P1 | Template Generation, Privacy Processing | covered | `render_template`; `mask_pii` with `PiiVerifier` |
-| P1 | Batch Processing | covered | `classify_batch`, `ctx.parallel(..., limit=n)` |
-| P1 | Human Approval | covered | the core approval ledger and `ext.trust.human_review` |
-| P1 | Document Summarization | implemented | chunked map and ordered tree reduce with bounded concurrency |
-| P1 | Document Comparison | implemented | reuses Document Extraction for both sides |
-| P1 | Data Reconciliation | new block `reconcile` | deterministic and independent, so a block with a paired verifier |
-| P2 | Iterative Refinement | implemented | loops on the `revise` decision and its diagnostics |
-| P2 | Parallel Analysis, Multi-agent Review | not a recipe | `ctx.parallel(..., limit=n)` and `ctx.delegate`; the aggregation rule is business logic |
-| P2 | Task Decomposition | not a recipe | a model-made plan has no verifiable contract yet; plain agents calling agents cover it |
-
-## What building the recipes changed in the blocks
-
-- `ctx.parallel(*calls, limit=n)` bounds how many calls are in flight. Document extraction
-  needed it; recipes must not own semaphores.
-- `EntityType(name, description, patterns=...)` keeps a field's patterns with the field, so
-  extraction and slot filling describe a field once.
-- `SpanInSourceVerifier(..., source_field=None)` checks spans against evidence documents by
-  `evidence_id`, like `CitationVerifier`, instead of the full text inside the released value.
-- `text_to_sql` tells the model the policy's tables and columns when `schema=` is not given.
-- `reconcile` is a new block, and `extract.FoundBy`, `rerank.MAX_DOCUMENTS` and
-  `dispatch_tool.Offered` are public so recipes never import a block's internal modules.
-- `answer(prompt=None)` uses the default instruction, like the other model blocks.
-- `json_value` and the core snapshot build error paths only on failure: `json_value` is about
-  three times faster on large results with the same output.
-
-## Measured cost
-
-`scripts/bench_recipes.py` runs each recipe and a hand-written block composition doing the same
-work against the same fake providers (5 ms latency, 400 RAG runs at concurrency 32).
-
-| | Grounded RAG, blocks | Grounded RAG, recipe | Extraction, blocks | Extraction, recipe |
-|---|---|---|---|---|
-| lines in the agent | 9 | 3 | 28 | 3 |
-| model / search calls per run | 1 / 2 | 1 / 2 | 10 / 0 | 10 / 0 |
-| audit events per run | 22 | 28 | 48 | 50 |
-
-Latency and throughput were the same within noise for Grounded RAG; the extraction recipe was
-about 10 to 20 percent slower at concurrency 32 because it releases more provenance per value
-(`field`, `found_by`, `confidence`). A recipe adds no model call, no second verification and no
-execution layer; it adds two audit events (its own span). These numbers come from fake providers
-and say nothing about answer quality.
-
-`scripts/bench_verification_extended.py`, the capacity planning benchmark, also runs Grounded
-RAG at concurrency 32 over three sources, with all of them up and with one of them down, and
-reports it in the same form as its other scenarios.
+`hybrid_search` treats connection errors, timeouts and malformed responses as source failures. It propagates denials, label violations, audit, run-state and security errors.
 
 ## Evaluating quality
 

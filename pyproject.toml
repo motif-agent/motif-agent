@@ -19,6 +19,7 @@ classifiers = [
 ]
 
 [project.urls]
+Documentation = "https://motif-agent.github.io/motif-doc/"
 Repository = "https://github.com/motif-agent/motif-agent"
 
 [project.scripts]

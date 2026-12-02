@@ -23,13 +23,7 @@ async def record_ticket() -&gt; None:
 <p><code>ctx.call(resource, action, value, effect_id=...)</code> records intent before dispatch. Use a stable ID for that action and payload, and reserve <code>#</code> for the journal. Reusing an ID for a recorded effect raises <code>EffectIdConflict</code> without running it again. For a remote API with idempotency support, pass <code>Operation.effect_id</code> from the adapter as the remote key.</p>
 
 <h2 id="states">Read the journal state</h2>
-<figure class="doc-flow"><figcaption>New effect dispatch</figcaption>
-<ol class="doc-flow-steps">
-<li><strong>intent_recorded</strong><span>Persist the route and input digest</span></li>
-<li><strong>authorized</strong><span>Mediation granted a permit</span></li>
-<li><strong>dispatched</strong><span>Execution may reach the provider</span></li>
-<li><strong>confirmed / failed / unknown</strong><span>Record what is known about the effect</span></li>
-</ol></figure>
+%%DIAGRAM:effect_states%%
 <table><thead><tr><th scope="col">State</th><th scope="col">Meaning and response</th></tr></thead><tbody>
 <tr><th scope="row"><code>intent_recorded</code>, <code>authorized</code></th><td>Dispatch has not been recorded in this attempt. Recovery checks prior dispatch history before deciding the effect was never executed.</td></tr>
 <tr><th scope="row"><code>dispatched</code></th><td>The journal has crossed the dispatch boundary. Treat an interrupted call as potentially applied.</td></tr>

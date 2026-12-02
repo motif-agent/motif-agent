@@ -1,13 +1,7 @@
 <p class="lead">Motif로 Python 에이전트의 호출 권한을 확인하고, 애플리케이션이 응답을 보내기 전에 결과를 검증할 수 있습니다.</p>
 <p><a href="#getting-started/install">Motif 설치</a> · <a href="#getting-started/run">로컬 코드 실행</a></p>
 <h2 id="introduction">소개</h2>
-<figure class="doc-flow"><figcaption>요청에서 응답까지</figcaption>
-<ol class="doc-flow-steps">
-<li><strong>Python 에이전트</strong><span>호출을 선택하고 후보 결과 생성</span></li>
-<li><strong>관리 호출</strong><span>정책에 따라 실행 승인</span></li>
-<li><strong>송출 게이트</strong><span>후보 결과 평가</span></li>
-<li><strong>애플리케이션</strong><span>송출이 허용된 값 전달</span></li>
-</ol></figure>
+%%DIAGRAM:first_run%%
 <p>먼저 로컬 모델 함수로 실행해 보세요. 이어서 에이전트가 호출할 수 있는 경로를 제한하고, 빈 답변은 송출되지 않도록 검사합니다.</p>
 
 <h2 id="install">설치</h2>
@@ -32,7 +26,7 @@ python -m pip install &quot;motif-agent==0.2.0&quot;</code></pre>
 <table><thead><tr><th scope="col">코드</th><th scope="col">동작</th></tr></thead><tbody>
 <tr><th scope="row"><code>app.model("local", local_model)</code></th><td>비동기 함수를 <code>local</code>이라는 이름으로 등록합니다.</td></tr>
 <tr><th scope="row"><code>app.arun("answer", topic="refunds")</code></th><td>실행을 열고 등록된 <code>answer</code> 에이전트에 컨텍스트와 주제를 전달합니다.</td></tr>
-<tr><th scope="row"><code>ctx.model("local", …)</code></th><td>등록된 호출을 중재합니다. 디코딩된 응답은 <code>{{"answer": "refunds"}}</code>입니다.</td></tr>
+<tr><th scope="row"><code>ctx.model("local", …)</code></th><td>등록된 호출을 중재합니다. 디코딩된 응답은 <code>{"answer": "refunds"}</code>입니다.</td></tr>
 <tr><th scope="row"><code>ctx.release(candidate)</code></th><td>후보 결과를 평가합니다. 이 단계에서는 필수 검증 차원을 지정하지 않았습니다.</td></tr>
 </tbody></table>
 

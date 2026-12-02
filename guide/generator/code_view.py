@@ -58,7 +58,6 @@ def highlight(source, language):
         try:
             tokens = list(python_tokens(source))
         except (tokenize.TokenError, SyntaxError):
-            # A displayed fragment can begin or end inside a Python statement.
             return escape(source)
     else:
         pattern = SHELL_TOKEN if language == "bash" else OUTPUT_TOKEN
@@ -67,7 +66,6 @@ def highlight(source, language):
     if language != "python":
         return render_tokens(source, tokens)
 
-    # Each physical line can wrap independently while retaining its original text.
     lines = []
     line_start = 0
     token_index = 0

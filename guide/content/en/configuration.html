@@ -1,7 +1,7 @@
 <p class="lead">Choose a posture first. Then configure policy scope, capacity and only the integrations the application uses.</p>
 <h2 id="app">App settings</h2>
-<table><thead><tr><th scope="col">Setting</th><th scope="col">Type / default</th><th scope="col">Use</th></tr></thead><tbody>
-<pre class="code" data-language="python" tabindex="0"><code># from motif.agent.app import App
+%%DIAGRAM:config_objects%%
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
 App.development(*, audit=&quot;.motif/audit.jsonl&quot;, journal=None, mode=&quot;enforce&quot;,
                 require=(), revisable=(), runtime_options=None,
                 banner=True, summary=True, trace=True) -&gt; App
@@ -9,6 +9,7 @@ App.development(*, audit=&quot;.motif/audit.jsonl&quot;, journal=None, mode=&quo
 App.secure(*, policy=None, principals=None, keys=None, audit=None, journal=None,
            runtime_options=None, security_options=None, mode=&quot;enforce&quot;,
            summary=True, trace=None) -&gt; App</code></pre>
+<table><thead><tr><th scope="col">Setting</th><th scope="col">Type / default</th><th scope="col">Use</th></tr></thead><tbody>
 <tr><th scope="row"><code>mode</code></th><td><code>str</code><br><code>&quot;enforce&quot;</code></td><td>Use <code>"enforce"</code> for delivery. <code>"report"</code> is available in development for observing verification shortfalls.</td></tr>
 <tr><th scope="row"><code>require</code></th><td><code>Iterable[str]</code><br><code>()</code></td><td>Development only. Use registered dimensions such as <code>["answer.present"]</code> when every entry should require the same check.</td></tr>
 <tr><th scope="row"><code>revisable</code></th><td><code>Iterable[str]</code><br><code>()</code></td><td>Development only. Name required dimensions for which a failed check should request revision.</td></tr>
@@ -19,7 +20,7 @@ App.secure(*, policy=None, principals=None, keys=None, audit=None, journal=None,
 </tbody></table>
 <p>All development settings above are optional. For SECURE, see the <a href="#quickstart/configure">required policy, signing, identity and storage inputs</a>. <code>runtime_options</code> and SECURE’s <code>security_options</code> accept mappings and default to <code>None</code>. App-managed arguments such as <code>audit</code>, <code>journal</code> and <code>security</code> in <code>runtime_options</code> raise <code>SdkError</code>.</p>
 <h2 id="runtime">Compose Runtime.development directly</h2>
-<pre class="code" data-language="python" tabindex="0"><code># from motif.agent.sdk import Runtime
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime
 Runtime.development(*, models=None, providers=(), agents=(), registered=(),
                     verifiers=(), registry=None, observers=(), result_observers=(),
                     adapters=None, audit=None, require=(), revisable=(),

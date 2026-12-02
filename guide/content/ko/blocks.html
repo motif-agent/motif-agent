@@ -4,12 +4,11 @@
 from motif.agent.blocks.chunk import chunk
 
 total = evaluate(&quot;price * quantity&quot;, {&quot;price&quot;: 12, &quot;quantity&quot;: 3})
-print(total)  # 36 (Decimal)
+print(total)
 
-# Inside an active run:
 parts = await chunk(ctx, &quot;Returns within 30 days.&quot;, document_id=&quot;returns-v1&quot;,
                     size=120, overlap=20)
-print(parts[0].text)  # Returns within 30 days.</code></pre>
+print(parts[0].text)</code></pre>
 <ul>
 <li><strong>서비스 함수.</strong> 블록이 서비스 함수를 제공하면 실행을 열지 않고 독립 로직을 사용할 수 있습니다. 공급자를 직접 전달해 호출하면 해당 호출은 애플리케이션이 관리합니다.</li>
 <li><strong>관리 블록.</strong> 런타임에 공급자 어댑터를 등록하고 <code>ctx</code>로 블록을 호출합니다. 공급자 호출은 런타임 경로를 사용합니다.</li>

@@ -25,6 +25,7 @@ block failed:answer.present</code></pre>
 {"decision":"release","reason":"ok","value":{"greeting":"Hello"}}</code></pre>
 
 <h2 id="bridges">기존 SDK와 프레임워크 연결하기</h2>
+%%DIAGRAM:bridges%%
 <table><thead><tr><th scope="col">통합 대상</th><th scope="col">관리 경로</th></tr></thead><tbody>
 <tr><th scope="row">HTTP와 공급자 SDK</th><td><code>app.provider(name, origins=[...])</code>로 공급자를 등록합니다. 실행 안에서 <code>app.http(name).client(ctx)</code>로 관리 전송 계층을 사용하는 HTTP 클라이언트를 얻습니다. <code>ctx.anthropic(...)</code>은 등록된 Anthropic 공급자를 사용합니다. 애플리케이션에 필요한 업스트림 오리진만 허용하세요.</td></tr>
 <tr><th scope="row">LangChain</th><td><code>langchain</code> 추가 의존성을 설치하면 <code>motif.agent.ext.integrations.langchain</code>의 <code>chat_model_adapter</code>와 <code>MediatedChatModel</code>을 사용할 수 있습니다. 대응하는 모델 경로를 등록하고 중재 모델의 <code>ainvoke</code>를 사용하세요.</td></tr>

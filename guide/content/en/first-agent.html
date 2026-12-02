@@ -1,13 +1,7 @@
 <p class="lead">Use Motif to authorize Python agent calls and check results before your application delivers them.</p>
 <p><a href="#getting-started/install">Install Motif</a> · <a href="#getting-started/run">Run local code</a></p>
 <h2 id="introduction">Introduction</h2>
-<figure class="doc-flow"><figcaption>From a request to a response</figcaption>
-<ol class="doc-flow-steps">
-<li><strong>Python agent</strong><span>Selects calls and builds the candidate</span></li>
-<li><strong>Managed call</strong><span>Policy authorizes dispatch</span></li>
-<li><strong>Release gate</strong><span>Checks the candidate</span></li>
-<li><strong>Application</strong><span>Delivers the released value</span></li>
-</ol></figure>
+%%DIAGRAM:first_run%%
 <p>Start with a local model function. Then restrict which routes the agent can use and require a non-empty answer before release.</p>
 
 <h2 id="install">Installation</h2>
@@ -32,7 +26,7 @@ python -m pip install &quot;motif-agent==0.2.0&quot;</code></pre>
 <table><thead><tr><th scope="col">Code</th><th scope="col">What happens</th></tr></thead><tbody>
 <tr><th scope="row"><code>app.model("local", local_model)</code></th><td>Registers the async function under the name <code>local</code>.</td></tr>
 <tr><th scope="row"><code>app.arun("answer", topic="refunds")</code></th><td>Opens a run and passes the context and topic to the registered <code>answer</code> agent.</td></tr>
-<tr><th scope="row"><code>ctx.model("local", …)</code></th><td>Mediates the registered call. The decoded response is <code>{{"answer": "refunds"}}</code>.</td></tr>
+<tr><th scope="row"><code>ctx.model("local", …)</code></th><td>Mediates the registered call. The decoded response is <code>{"answer": "refunds"}</code>.</td></tr>
 <tr><th scope="row"><code>ctx.release(candidate)</code></th><td>Evaluates the candidate. This initial app has no required verification dimensions.</td></tr>
 </tbody></table>
 

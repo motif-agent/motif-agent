@@ -1,7 +1,7 @@
 <p class="lead">먼저 런타임 모드를 선택하세요. 이후 정책 범위와 용량을 정하고, 필요한 연동만 설치합니다.</p>
 <h2 id="app">App 설정</h2>
-<table><thead><tr><th scope="col">설정</th><th scope="col">타입 / 기본값</th><th scope="col">선택 기준</th></tr></thead><tbody>
-<pre class="code" data-language="python" tabindex="0"><code># from motif.agent.app import App
+%%DIAGRAM:config_objects%%
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
 App.development(*, audit=&quot;.motif/audit.jsonl&quot;, journal=None, mode=&quot;enforce&quot;,
                 require=(), revisable=(), runtime_options=None,
                 banner=True, summary=True, trace=True) -&gt; App
@@ -9,6 +9,7 @@ App.development(*, audit=&quot;.motif/audit.jsonl&quot;, journal=None, mode=&quo
 App.secure(*, policy=None, principals=None, keys=None, audit=None, journal=None,
            runtime_options=None, security_options=None, mode=&quot;enforce&quot;,
            summary=True, trace=None) -&gt; App</code></pre>
+<table><thead><tr><th scope="col">설정</th><th scope="col">타입 / 기본값</th><th scope="col">선택 기준</th></tr></thead><tbody>
 <tr><th scope="row"><code>mode</code></th><td><code>str</code><br><code>&quot;enforce&quot;</code></td><td>실제 송출에는 <code>"enforce"</code>를 사용합니다. 개발 환경의 <code>"report"</code>로 검증 미충족 상태를 관찰할 수 있습니다.</td></tr>
 <tr><th scope="row"><code>require</code></th><td><code>Iterable[str]</code><br><code>()</code></td><td>개발 전용. 모든 엔트리에 같은 검사를 적용하려면 <code>["answer.present"]</code>처럼 등록된 차원을 지정합니다.</td></tr>
 <tr><th scope="row"><code>revisable</code></th><td><code>Iterable[str]</code><br><code>()</code></td><td>개발 전용. 검사 실패 시 수정을 요청할 필수 차원을 지정합니다.</td></tr>
@@ -19,7 +20,7 @@ App.secure(*, policy=None, principals=None, keys=None, audit=None, journal=None,
 </tbody></table>
 <p>위 개발용 설정은 모두 선택 사항입니다. SECURE에 필요한 <a href="#quickstart/configure">정책, 서명 키, 신원, 저장소 설정</a>은 운영 가이드를 참고하세요. <code>runtime_options</code>와 SECURE의 <code>security_options</code>에는 매핑을 전달할 수 있으며 기본값은 <code>None</code>입니다. <code>runtime_options</code>에서 <code>audit</code>, <code>journal</code>, <code>security</code>처럼 App이 관리하는 설정을 넘기면 <code>SdkError</code>가 발생합니다.</p>
 <h2 id="runtime">Runtime.development 직접 구성하기</h2>
-<pre class="code" data-language="python" tabindex="0"><code># from motif.agent.sdk import Runtime
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime
 Runtime.development(*, models=None, providers=(), agents=(), registered=(),
                     verifiers=(), registry=None, observers=(), result_observers=(),
                     adapters=None, audit=None, require=(), revisable=(),

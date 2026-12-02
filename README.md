@@ -23,15 +23,11 @@ Release a sourced answer, block an unsupported one, then inspect the run.
 
 ## Quick Start
 
-Python 3.12+. Install with `python -m pip install motif-agent==0.2.0` once published. Before release, use the source checkout with [uv](https://docs.astral.sh/uv/).
-
 ```bash
-git clone https://github.com/motif-agent/motif-agent.git
-cd motif-agent
-uv sync --frozen
+python -m pip install motif-agent==0.2.0
 ```
 
-Save as `first_run.py` and run `python first_run.py` (or `uv run --frozen python first_run.py` from the source checkout). No API key needed.
+Save as `first_run.py` and run `python first_run.py`. No API key needed.
 
 ```python
 import asyncio

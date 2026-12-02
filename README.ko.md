@@ -23,15 +23,11 @@ Motif는 Python 에이전트 런타임입니다. Motif를 거치는 모델·도�
 
 ## Quick Start
 
-Python 3.12 이상이 필요합니다. v0.2.0 공개 후에는 `python -m pip install motif-agent==0.2.0`으로 설치하세요. 공개 전에는 [uv](https://docs.astral.sh/uv/)로 소스에서 실행하세요.
-
 ```bash
-git clone https://github.com/motif-agent/motif-agent.git
-cd motif-agent
-uv sync --frozen
+python -m pip install motif-agent==0.2.0
 ```
 
-`first_run.py`로 저장한 뒤 `python first_run.py`를 실행하세요. 소스를 받았다면 `uv run --frozen python first_run.py`를 사용하세요. API 키는 필요 없습니다.
+`first_run.py`로 저장한 뒤 `python first_run.py`를 실행하세요. API 키는 필요 없습니다.
 
 ```python
 import asyncio

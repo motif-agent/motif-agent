@@ -72,13 +72,6 @@ def _exact_float(literal: str) -> float:
 
 
 def json_value_of(content: bytes | str) -> Any:
-    """Decode JSON like ``json.loads`` but refuse numbers that a float would change.
-
-    A number literal is accepted when the float it becomes prints back as the same decimal
-    value (``0.1``, ``1.10`` and ``1e5`` pass); ``12345678901234567.89`` or ``1e400`` raise
-    ``UnverifiableValue`` instead of losing precision. Integers are exact. Invalid JSON
-    raises ``ValueError`` as before. The message never contains the literal itself.
-    """
     return json.loads(content, parse_float=_exact_float)
 
 

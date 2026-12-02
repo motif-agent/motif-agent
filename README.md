@@ -15,6 +15,13 @@ A Python agent runtime that authorizes managed model and tool calls before they 
 
 [**Quick Start**](#quick-start) · [Developer docs](https://motif-agent.github.io/motif-doc/#getting-started) · [CLI demo](#cli-demo)
 
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/architecture-dark.svg">
+  <img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/architecture.svg" alt="Motif runtime: agent calls pass the mediation kernel and its permit before an adapter reaches a provider. Candidate results become receipts and the release gate releases or blocks them. The audit trail and effect journal record both paths." width="100%">
+</picture>
+
 ## CLI demo
 
 Release a sourced answer, block an unsupported one, then inspect the run.
@@ -79,16 +86,6 @@ Same draft, different evidence. Motif withholds the quote when the source doesn�
 ## Add Motif to your agent
 
 Start with `OutputGate` for existing outputs. Use the run context or a configured SDK bridge for calls you want Motif to authorize. Your app owns delivery and direct SDK calls. [Integration](https://motif-agent.github.io/motif-doc/#a1) · [Runtime boundaries](https://motif-agent.github.io/motif-doc/#c1) · [Production setup](https://motif-agent.github.io/motif-doc/#quickstart)
-
-<details>
-<summary>Runtime architecture (light and dark)</summary>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/architecture-dark.svg">
-  <img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/architecture.svg" alt="Motif runtime architecture showing call mediation, verification, release and audit." width="100%">
-</picture>
-
-</details>
 
 ## Get involved
 

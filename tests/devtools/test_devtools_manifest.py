@@ -59,9 +59,6 @@ async def echo(request: dict[str, Any]) -> dict[str, Any]:
 """
 
 
-# --- structure ------------------------------------------------------------------------------
-
-
 @pytest.fixture
 def chat(modules: ModuleWriter) -> ModuleType:
     return modules.load(CHAT_APP, "chat")
@@ -317,9 +314,6 @@ def build() -> AgentApp:
     assert kinder["version"] == "2"
     assert kinder["compatible"] is True
     assert kinder["snippet"] == "verifiers=[Kinder()]"
-
-
-# --- diagnostics ----------------------------------------------------------------------------
 
 
 def test_an_unregistered_route_is_an_error_at_each_caller(modules: ModuleWriter) -> None:

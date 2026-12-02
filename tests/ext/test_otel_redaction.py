@@ -96,7 +96,6 @@ async def test_a_bridge_reply_is_decoded_before_redaction_and_never_recorded_enc
     ]
     reply = json.loads(output)
     assert reply["body"] == {"content": "patient [name] has ***"}
-    # The bridge drops content-length itself, since it re-frames the decoded body.
     assert sorted(name for name, _ in reply["headers"]) == ["content-type", "x-request-id"]
 
 
@@ -179,9 +178,6 @@ def _event(kind: str) -> Any:
     )
 
 
-# --- observe --------------------------------------------------------------------------------
-
-
 def test_observe_without_a_bridge_does_not_capture_values_by_default() -> None:
     provider, exporter = memory()
 
@@ -259,9 +255,6 @@ def test_observe_records_only_the_exception_type_as_status() -> None:
     (span,) = exporter.get_finished_spans()
     assert span.status.description == "ValueError"
     assert span.events == ()
-
-
-# --- recordings -----------------------------------------------------------------------------
 
 
 ME = PrincipalRef("user", "u")

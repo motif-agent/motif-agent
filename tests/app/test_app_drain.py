@@ -1,5 +1,3 @@
-"""App.aclose(drain_seconds=...) lets an in-flight run finish before anything is closed."""
-
 import asyncio
 from typing import Any
 

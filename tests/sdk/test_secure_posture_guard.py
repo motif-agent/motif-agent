@@ -1,5 +1,3 @@
-"""DX-009: opt-in assertion of the SECURE posture and development-in-server warnings."""
-
 from dataclasses import replace
 from pathlib import Path
 

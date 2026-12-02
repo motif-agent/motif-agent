@@ -1,19 +1,3 @@
-"""배포 전 빌드 검사: dist/의 wheel·sdist를 사용자가 설치하는 방식 그대로 확인한다.
-
-    uv run python scripts/check_dist.py [--tag v0.1.0] [--extras] [--python 3.12]
-    RELEASE_TAG=v0.1.0 make release-check
-
-검사 항목
-- dist/에 현재 버전의 wheel과 sdist가 하나씩만 있고, --tag(또는 RELEASE_TAG)가 있으면
-  버전과 일치한다.
-- wheel: src/motif/agent의 파일이 모두 들어 있고 그 밖의 패키지(motif/__init__.py, tests)는 없다.
-- wheel METADATA: 이름·버전·Python 하한·필수 의존성·extras·진입점이 pyproject.toml과 같다.
-- sdist: 소스, 시험, README, LICENSE, pyproject.toml이 들어 있다.
-- 기본 설치(필수 의존성만): 모든 모듈을 가져오고, 실패는 설치 안내가 있는 선택 의존성뿐이다.
-  motif-agent 명령, python -m motif.agent.devtools, README 퀵스타트가 동작한다.
-- --extras: 무거운 docling을 뺀 모든 extra로 설치해 모든 모듈을 가져온다.
-"""
-
 import argparse
 import email.parser
 import json
@@ -43,7 +27,7 @@ SDIST_REQUIRED = (
     "scripts/check_dist.py",
     "tests/conftest.py",
 )
-QUICK_START_HEADING = "## Quick start"
+QUICK_START_HEADING = "## Quick Start"
 
 IMPORT_EVERY_MODULE = """
 import importlib, json, pkgutil, sys
@@ -193,10 +177,11 @@ def _missing_extra(reason: str) -> bool:
     return reason.startswith(("ImportError", "ModuleNotFoundError")) and INSTALL_HINT in reason
 
 
-def quick_start() -> str:
+def quick_start(language: str = "python") -> str:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     section = readme[readme.index(QUICK_START_HEADING) :]
-    start = section.index("```python\n") + len("```python\n")
+    fence = f"```{language}\n"
+    start = section.index(fence) + len(fence)
     return section[start : section.index("```", start)]
 
 
@@ -210,8 +195,9 @@ def check_base_install(wheel: Path, python: str) -> str:
             fail(f"motif-agent --help printed {usage[:80]!r}")
         run([str(interpreter), "-I", "-m", "motif.agent.devtools", "--help"], cwd=workdir)
         printed = run([str(interpreter), "-I", "-c", quick_start()], cwd=workdir).stdout
-        if printed.strip() != "release":
-            fail(f"README quick start printed {printed!r}, expected 'release'")
+        expected = quick_start("text")
+        if printed != expected:
+            fail(f"README quick start printed {printed!r}, expected {expected!r}")
     return f"base install: {modules} modules, CLI and README quick start ok"
 
 

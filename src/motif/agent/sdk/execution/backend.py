@@ -466,7 +466,6 @@ class NativeBackend:
 
 
 def _slot_in(journal: EffectJournal, candidates: Sequence[str]) -> EffectSlot:
-    """Pick the recorded spelling of an effect id; core's ``effect_slot`` owns the generations."""
     for candidate in candidates[:-1]:
         if journal.state_of(candidate) is not None:
             return effect_slot(journal, candidate)

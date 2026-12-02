@@ -1,5 +1,3 @@
-"""Fakes shared by the recipe tests (not collected: no test_ prefix)."""
-
 import asyncio
 from collections.abc import Mapping
 from typing import Any
@@ -37,7 +35,6 @@ def fixed_source(name: str, *documents: Document) -> SearchProvider:
 
 
 def quoting_model(name: str = "writer", *, quote: str | None = None) -> ModelProvider:
-    """Answers with the first sentence of the first shown document, quoted verbatim."""
 
     async def complete(request: ModelRequest) -> Mapping[str, Any]:
         shown = request.input["documents"]

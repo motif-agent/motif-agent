@@ -180,16 +180,6 @@ RESOLUTIONS: Mapping[str, EffectState] = {
 
 @dataclass(frozen=True)
 class RuntimeHealth:
-    """A read-only snapshot of whether this runtime can take work; from ``Runtime.health()``.
-
-    Use ``ready`` for a readiness probe: route no traffic here when it is False.
-    ``closed``: the runtime refuses new runs (it is closing or closed); replace it.
-    ``open_runs``: runs in progress now. ``journal_ok``: a cheap journal read succeeded.
-    ``audit_ok``: the audit sink reports no failure and is not closed. ``audit_pending``:
-    audit writes still queued, or None when the sink does not report it. ``detail``: short
-    codes with exception type names only, never messages, for logs.
-    """
-
     closed: bool
     open_runs: int
     journal_ok: bool
@@ -863,22 +853,9 @@ class Runtime:
 
     @property
     def closed(self) -> bool:
-        """True once ``aclose`` started: new runs raise ``RuntimeClosed``."""
         return self._closed
 
     async def aclose(self, *, drain_seconds: float | None = None) -> None:
-        """Refuse new runs, optionally drain the runs in flight, then close journal and audit.
-
-        New runs raise ``RuntimeClosed`` from the moment this is called.
-
-        ``drain_seconds=None`` (the default) closes at once without waiting: a run still in
-        flight may then end with its effect UNKNOWN. Pass a number in production shutdown:
-        runs in flight get up to that many seconds to finish; those still running are then
-        cancelled and given a few seconds to record their end. Only then are the journal
-        and the audit sink closed. It never waits longer than ``drain_seconds`` plus that
-        short grace. Calling it again does nothing once the resources are closed; a call made
-        while another call is draining waits for that drain before anything is closed.
-        """
         if drain_seconds is not None:
             _require_drain_seconds(drain_seconds)
         self._closed = True
@@ -956,12 +933,6 @@ class Runtime:
             loop.call_soon_threadsafe(event.set)
 
     async def health(self) -> "RuntimeHealth":
-        """Report whether this runtime can take work, without changing anything.
-
-        Reads the journal once (a list of unfinished effects, through the same offload as
-        effect writes) and the audit sink's ``failed``, ``closed`` and ``pending``
-        attributes when it has them. Use ``RuntimeHealth.ready`` for a readiness probe.
-        """
         detail: list[str] = []
         journal_ok = True
         try:
@@ -999,22 +970,6 @@ class Runtime:
     async def resolve_effect(
         self, effect_id: str, outcome: EffectResolution, *, operator: str
     ) -> EffectState:
-        """Settle an UNKNOWN effect from evidence found outside the runtime; operator use.
-
-        After checking the provider, record what happened: ``"confirmed"`` (it ran),
-        ``"failed"`` (it did not run; ``ctx.retry`` may then run it again) or
-        ``"human_review"`` (still unclear; it stays blocked). ``operator`` names who decided
-        and is recorded as the principal of the audit events.
-
-        Only an UNKNOWN effect can be resolved; any other state raises ``EffectIdConflict``
-        with ``state`` and ``executed`` set, and nothing changes. ``"failed"`` is refused
-        until the effect's dispatch deadline has passed, as for an automatic status lookup.
-        The decision is audited before the journal changes, and the transition itself is
-        audited by the same hook as every effect transition; when the audit store fails it
-        raises ``AuditWriteFailed`` (an ``EffectError`` once the journal has changed).
-        This records a decision only: it runs nothing and grants no approval. Returns the
-        new state.
-        """
         target = RESOLUTIONS.get(outcome) if isinstance(outcome, str) else None
         if target is None:
             raise SdkError(
@@ -1257,7 +1212,6 @@ def _attribute_of(target: object, name: str) -> object:
 
 
 def _audit_path_writable(sink: object) -> bool:
-    """For a file-backed sink: its file, or the folder it would be created in, is writable."""
     path = _attribute_of(sink, "path")
     if not isinstance(path, (str, os.PathLike)):
         return True

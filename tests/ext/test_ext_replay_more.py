@@ -46,9 +46,6 @@ class Clock:
         return self.now
 
 
-# --- in-memory vault --------------------------------------------------------------
-
-
 def test_memory_vault_store_read_find_and_access_control() -> None:
     clock = Clock()
     vault = RecordVault(clock, timedelta(hours=1), READERS)
@@ -89,9 +86,6 @@ def test_memory_vault_enforces_count_and_byte_limits() -> None:
     vault.store("c", b"1", b"2", None)
     with pytest.raises(VaultCapacityExceeded, match="limits 2 and 100"):
         vault.store("big", b"x" * 100, None, None)
-
-
-# --- file vault ------------------------------------------------------------------
 
 
 def test_file_vault_persists_recordings_owner_only(tmp_path: Path) -> None:
@@ -208,9 +202,6 @@ def test_file_vault_reports_corrupt_recordings(tmp_path: Path, document: bytes) 
     assert reopened._next == 8
 
 
-# --- recorder / replayer -------------------------------------------------------------
-
-
 async def test_recorder_records_successes_and_failures_and_replayer_reproduces_them() -> None:
     clock = Clock()
     vault = RecordVault(clock, timedelta(hours=1), READERS)
@@ -276,9 +267,6 @@ async def test_recorder_uses_given_call_ids_and_replayer_falls_back() -> None:
     assert (replayer.hits, replayer.misses, replayer.live_calls) == (1, 1, 1)
     with pytest.raises(VaultAccessDenied):
         await Replayer(vault, reader="nobody").adapter()(b"a", OPERATION)
-
-
-# --- replay guard --------------------------------------------------------------------
 
 
 class MemoryLog:

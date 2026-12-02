@@ -286,8 +286,6 @@ def _replay_into(runtime: Runtime, directory: str) -> Replayer:
         )
     vault = FileRecordVault(directory, wall_clock, timedelta(0), frozenset({REPLAY_READER}))
     routes = runtime.kernel.registered_routes()
-    # A recording made before routes were stored can be matched only when one route
-    # could have produced it: the runtime has a single adapter route.
     legacy_route = next(iter(routes)) if len(routes) == 1 else None
     replayer = Replayer(vault, reader=REPLAY_READER, legacy_route=legacy_route)
     replayed = replayer.adapter()

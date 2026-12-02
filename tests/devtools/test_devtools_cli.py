@@ -157,9 +157,6 @@ def run_chat(app: str, run_id: str, *extra: str) -> int:
     )
 
 
-# --- parsing and help -----------------------------------------------------------------------
-
-
 def test_help_names_every_command(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--help"]) == 0
     out = capsys.readouterr().out
@@ -210,9 +207,6 @@ def test_the_module_entry_point_exits_with_the_cli_status(
         runpy.run_module("motif.agent.devtools", run_name="__main__")
     assert exit_request.value.code == 2
     assert "--run is required" in capsys.readouterr().err
-
-
-# --- manifest -------------------------------------------------------------------------------
 
 
 def test_manifest_writes_json_to_standard_output(
@@ -310,9 +304,6 @@ def test_a_located_failure_message_is_printed_unchanged(
     assert capsys.readouterr().err == "my/app.py: settings: missing\n"
 
 
-# --- run ------------------------------------------------------------------------------------
-
-
 def test_run_prints_the_release_result(chat_app: str, capsys: pytest.CaptureFixture[str]) -> None:
     assert run_chat(f"{chat_app}:build", "try-fixed") == 0
     assert capsys.readouterr().out.splitlines() == [
@@ -406,9 +397,6 @@ def test_run_refuses_a_runtime_without_the_development_posture(
     assert "only with the development posture" in err
 
 
-# --- run --replay ---------------------------------------------------------------------------
-
-
 @pytest.fixture
 def recording_app(modules: ModuleWriter, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setenv("DEVTOOLS_RECORDINGS", str(tmp_path / "recordings"))
@@ -446,7 +434,6 @@ def test_replay_reads_a_recording_made_before_routes_were_stored(
     path.write_bytes(json.dumps(document).encode())
     capsys.readouterr()
 
-    # The app has one adapter route, so a recording without a route can only be its own.
     assert run_chat(f"{recording_app}:live", "replay-1", "--replay", str(recordings)) == 0
     assert capsys.readouterr().out.splitlines()[-1] == (
         f"replay: recording {recordings}, hits 1, misses 0"
@@ -510,9 +497,6 @@ def test_replay_is_refused_when_approval_protects_the_routes(
     monkeypatch.setattr(Runtime, "security_report", lambda self: report)
     assert run_chat(f"{recording_app}:live", "r5", "--replay", str(tmp_path)) == 1
     assert "the runtime enforces approval on adapter routes" in capsys.readouterr().err
-
-
-# --- trace ----------------------------------------------------------------------------------
 
 
 def test_trace_rebuilds_a_run_written_by_the_run_command(
@@ -603,9 +587,6 @@ def test_trace_reports_a_run_that_is_not_in_the_log(
     capsys.readouterr()
     assert main(["trace", "--audit", str(audit_file), "--run", "absent"]) == 1
     assert "run 'absent' has no events" in capsys.readouterr().err
-
-
-# --- run --json -----------------------------------------------------------------------------
 
 
 def run_json(
@@ -778,9 +759,6 @@ def test_an_unenforced_release_and_text_content_are_reported() -> None:
 def test_run_without_json_still_needs_an_agent(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["run", "--app", "x:y"]) == 2
     assert capsys.readouterr().err == "devtools/cli.py: run: --agent: is required without --json\n"
-
-
-# --- dev ------------------------------------------------------------------------------------
 
 
 class StoppedServer:

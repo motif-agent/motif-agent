@@ -1,8 +1,3 @@
-"""Regression tests for the effect-journal safety defects (DX-001, DX-005, DX-020).
-
-They use only the API that existed before the fix, so they also run against the old code.
-"""
-
 import asyncio
 import itertools
 from datetime import UTC, datetime, timedelta

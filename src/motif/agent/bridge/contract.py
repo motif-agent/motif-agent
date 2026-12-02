@@ -13,14 +13,6 @@ class RequestRefused(Exception): ...
 
 
 class Owned:
-    """The one close rule every bridge class uses for a resource it holds.
-
-    A resource the bridge created is owned: ``aclose`` closes it exactly once, however often
-    or concurrently it is called, and every caller waits for that one close. A resource the
-    caller passed in is borrowed: ``aclose`` never touches it, because its owner may still
-    share it with other components.
-    """
-
     def __init__(self, resource: object, *, owned: bool) -> None:
         self._resource: object | None = resource if owned else None
         self._closing: asyncio.Future[None] | None = None
@@ -70,11 +62,6 @@ def _check_depth(text: str) -> None:
 
 
 def strict_json(raw: bytes | str) -> Any:
-    """Parse JSON, refusing duplicate keys, NaN/Infinity and nesting deeper than MAXIMUM_DEPTH.
-
-    The depth limit is checked here rather than left to the parser, whose limit depends on
-    the interpreter version and the stack size.
-    """
     text = raw.decode("utf-8") if isinstance(raw, bytes | bytearray) else raw
     _check_depth(text)
     try:

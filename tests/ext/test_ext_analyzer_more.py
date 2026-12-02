@@ -73,9 +73,6 @@ def codes(report: AnalysisReport) -> list[tuple[str, str]]:
     return [(finding.status.value, finding.code) for finding in report.findings]
 
 
-# --- facts ------------------------------------------------------------------
-
-
 def test_understood_calls_and_constant_resolution() -> None:
     result = facts(
         """
@@ -245,9 +242,6 @@ def test_facts_of_reads_the_source_of_a_decorated_function(tmp_path: Path) -> No
         facts_of(len)
 
 
-# --- call sites -------------------------------------------------------------
-
-
 def test_call_sites_record_certainty_awaiting_and_facts() -> None:
     source = textwrap.dedent(
         """
@@ -343,9 +337,6 @@ def test_call_graph_facts_uses_first_line_to_pick_the_function(tmp_path: Path) -
     assert [s.awaited for s in call_graph_facts(module.step2)] == [False]
     with pytest.raises(AnalysisError, match="source file is not available"):
         call_graph_facts(len)
-
-
-# --- report -----------------------------------------------------------------
 
 
 def test_report_for_a_well_formed_agent_is_proven() -> None:

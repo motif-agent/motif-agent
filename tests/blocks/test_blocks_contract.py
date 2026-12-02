@@ -1,13 +1,3 @@
-"""One contract every standard block meets, so a new block is checked without new test code.
-
-A block added under ``motif.agent.blocks`` is covered as soon as it is in the catalog:
-- it is registered as a block with a role and a description;
-- it is a coroutine function whose first parameter is the ``Context`` (every model, search or
-  tool call it makes therefore goes through the mediation kernel);
-- every error class it defines for an invalid result derives from ``BlockInvalid``.
-The catalog itself must list every block package, so a block cannot be shipped unlisted.
-"""
-
 import importlib
 import inspect
 import pkgutil

@@ -1,21 +1,3 @@
-"""Shared contract every EffectJournal backend must satisfy (INV-EFFECT-01..07).
-
-A backend opts in by subclassing ``JournalContract`` in a test module and providing a
-``harness`` fixture that returns a ``JournalHarness`` for a fresh, empty journal:
-
-    class TestMyJournal(JournalContract):
-        @pytest.fixture
-        def harness(self, tmp_path: Path) -> Iterator[JournalHarness]:
-            journal = MyJournal(...)
-            yield JournalHarness(journal, expire=lambda: None)
-            journal.close()
-
-``expire`` must make every lease and dispatch deadline of the journal lapse (a no-op for
-journals without leases), so recovery can see the records the test left unfinished.
-The module depends only on ``motif.agent.core`` and pytest, so a third-party journal package can
-copy it or import it from a motif-agent checkout.
-"""
-
 import asyncio
 import itertools
 from collections.abc import Callable, Sequence
@@ -79,8 +61,6 @@ class InjectedFault(Exception): ...
 
 
 class FaultyJournal:
-    """Delegates to a real journal and fails chosen writes once, before they reach it."""
-
     def __init__(self, inner: EffectJournal) -> None:
         self.inner = inner
         self.process_local = getattr(inner, "process_local", False) is True
@@ -123,8 +103,6 @@ class Behaviour(StrEnum):
 
 @dataclass
 class Remote:
-    """A fake remote side that deduplicates by idempotency key, as a payment API would."""
-
     behaviours: list[Behaviour] = field(default_factory=list)
     calls: list[str] = field(default_factory=list)
     applied: set[str] = field(default_factory=set)
@@ -196,12 +174,6 @@ def recorded(journal: EffectJournal, effect_id: str, *states: EffectState) -> No
 
 
 def has_trustworthy_evidence(history: Sequence[EffectState], refusals: Sequence[bool]) -> bool:
-    """FAILED is trustworthy only when the attempt that wrote it had no unresolved earlier one.
-
-    ``refusals`` lists, per dispatched attempt, whether the adapter refused before applying.
-    A DISPATCHED beyond that list was written by recovery for an attempt that never reached the
-    adapter, so it carries the evidence of the record before it.
-    """
     attempt = -1
     uncertain = False
     for index, state in enumerate(history):
@@ -236,7 +208,6 @@ def _cases() -> list[tuple[str, Behaviour, Any, bool]]:
 def _expected_final(
     phase: str, behaviour: Behaviour, fault: Any
 ) -> tuple[EffectState | None, bool]:
-    """The state after recovery, and whether the adapter is called in the faulted attempt."""
     prior = {"first": None, "after_unknown": S.UNKNOWN, "after_failed": S.FAILED}[phase]
     if fault is S.INTENT_RECORDED:
         return None, False
@@ -254,10 +225,6 @@ def _expected_final(
 
 
 class JournalContract:
-    """Subclass and provide a ``harness`` fixture; see the module docstring."""
-
-    # Transition rules (INV-EFFECT-07)
-
     def test_begin_records_the_intent_and_a_second_begin_is_refused(
         self, harness: JournalHarness
     ) -> None:
@@ -308,8 +275,6 @@ class JournalContract:
         harness.expire()
         assert set(journal.unfinished()) == {"u-intent", "u-auth", "u-sent"}
 
-    # Recovery decides from history (INV-EFFECT-01, root cause 1)
-
     @pytest.mark.parametrize("asynchronous", [False, True], ids=["recover", "arecover"])
     @pytest.mark.parametrize(
         ("prefix", "closed", "certainty"),
@@ -349,8 +314,6 @@ class JournalContract:
         assert certainty_of(history) is certainty
         if S.DISPATCHED in prefix and S.FAILED not in prefix:
             assert closed not in (S.ABANDONED, S.FAILED)
-
-    # Generations (INV-EFFECT-03): one rule for every caller
 
     async def test_an_effect_that_never_dispatched_starts_again_in_a_new_generation(
         self, harness: JournalHarness
@@ -415,8 +378,6 @@ class JournalContract:
         assert subject.remote.calls == ["p1#1"]
         assert harness.journal.history("p1")[-1] is S.ABANDONED
 
-    # Concurrency: one effect id begun concurrently runs once
-
     async def test_the_same_effect_id_begun_concurrently_runs_once(
         self, harness: JournalHarness
     ) -> None:
@@ -446,8 +407,6 @@ class JournalContract:
         assert len(outcomes) == 1 and len(conflicts) == 3
         assert subject.remote.calls == ["c2"]
 
-    # Retry never re-dispatches FAILED as FAILED on doubt (root cause 2)
-
     async def test_a_refusal_on_a_retry_after_unknown_stays_unknown(
         self, harness: JournalHarness
     ) -> None:
@@ -473,8 +432,6 @@ class JournalContract:
 
         assert await subject.effects.reconcile("l1", not_applied) is S.FAILED
         assert certainty_of(harness.journal.history("l1")) is EffectCertainty.FAILED
-
-    # Fault-injection matrix and property (INV-EFFECT-01..04, 06)
 
     @pytest.mark.parametrize(("phase", "behaviour", "fault", "sync"), _cases())
     async def test_fault_matrix(
@@ -543,12 +500,10 @@ class JournalContract:
         else:
             history = harness.journal.history("e1")
             assert history[-1] is expected
-        # property: doubt is never closed without trustworthy evidence
         if subject.remote.applied:
             assert history[-1] not in (S.ABANDONED, S.FAILED)
         if S.DISPATCHED in history and history[-1] in (S.ABANDONED, S.FAILED):
             assert has_trustworthy_evidence(history, refusals), history
-        # a later attempt under the same id runs only when nothing may have executed
         certainty = certainty_of(history)
         before = len(subject.remote.calls)
         try:

@@ -98,8 +98,6 @@ class EffectRecordExists(IllegalTransition):
         certainty: EffectCertainty,
     ) -> None:
         shown = "none" if state is None else state.value
-        # Callers that look the state up again by effect_id would read an older generation,
-        # so the "already has a record" wording is kept only when the id is the journal id.
         recorded = (
             "already has a record"
             if journal_id == effect_id
@@ -177,11 +175,6 @@ GENERATION_SEPARATOR = "#"
 
 
 def may_have_executed(history: Iterable[EffectState]) -> bool:
-    """True when an attempt may have reached the remote side and no later evidence settled it.
-
-    DISPATCHED, UNKNOWN and HUMAN_REVIEW keep the effect uncertain; CONFIRMED means it ran;
-    FAILED is written only with trustworthy evidence that it did not, so it clears the doubt.
-    """
     uncertain = False
     for state in history:
         if state is EffectState.FAILED:
@@ -199,12 +192,6 @@ def _settled_before_attempt(history: Sequence[EffectState]) -> EffectState | Non
 
 
 def closing_path(history: Sequence[EffectState]) -> tuple[EffectState, ...]:
-    """The legal transitions recovery appends to close an unfinished record.
-
-    The decision reads the whole history, not only the current state: a retry that stopped
-    before its own dispatch still carries the doubt of the attempt before it (UNKNOWN), or its
-    evidence of non-execution (FAILED). Only a record that never dispatched is ABANDONED.
-    """
     if not history:
         return ()
     current = history[-1]
@@ -221,7 +208,6 @@ def closing_path(history: Sequence[EffectState]) -> tuple[EffectState, ...]:
 
 
 def restartable(history: Sequence[EffectState]) -> bool:
-    """A record that closed without ever being dispatched may start again in a new generation."""
     return (
         bool(history)
         and history[-1] is EffectState.ABANDONED
@@ -263,12 +249,6 @@ STATE_CERTAINTY: Mapping[EffectState, EffectCertainty] = {
 
 
 def certainty_of_state(state: EffectState) -> EffectCertainty:
-    """The certainty of an effect known only by its latest state.
-
-    Use ``certainty_of(history)`` when the history is at hand: it can tell an ABANDONED
-    record that was dispatched before (still uncertain) from one that never ran. From the
-    state alone a pending record is IN_PROGRESS, since another worker may be dispatching it.
-    """
     return STATE_CERTAINTY[state]
 
 
@@ -281,8 +261,6 @@ def generation_id(base_id: str, generation: int) -> str:
 
 @dataclass(frozen=True)
 class EffectSlot:
-    """The latest generation recorded for an effect id, and whether a new one may start."""
-
     base_id: str
     generation: int
     state: EffectState | None
@@ -306,11 +284,6 @@ class EffectSlot:
 
 
 def effect_slot(journal: "EffectJournal", base_id: str) -> EffectSlot:
-    """The latest generation of ``base_id``; generations must share the base's intent.
-
-    A successor whose route or payload differs from the base is not part of the chain (an
-    unrelated id that happens to end in ``#N``), so the walk stops before it.
-    """
     state = journal.state_of(base_id)
     if state is None:
         return EffectSlot(base_id, 0, None, ())
@@ -457,8 +430,6 @@ class InMemoryJournal:
         return self._max_settled
 
     def _in_generation_chain(self, effect_id: str) -> bool:
-        """A record that has, or is, a later generation stays: forgetting it would let the
-        chain be walked from the wrong place and an uncertain effect be started again."""
         return GENERATION_SEPARATOR in effect_id or (generation_id(effect_id, 1) in self._histories)
 
     def _forget(self, effect_id: str) -> None:
@@ -683,17 +654,9 @@ class ManagedEffect:
             self._release(effect_id)
 
     async def latest_slot(self, effect_id: str) -> EffectSlot:
-        """The latest generation recorded for ``effect_id`` (``id``, ``id#1``, ...)."""
         return await self._journaled(partial(effect_slot, self._journal, effect_id))
 
     async def resolve(self, effect_id: str, target: EffectState) -> tuple[str, EffectState]:
-        """Record an operator decision for an UNKNOWN effect; the one rule for manual settling.
-
-        Acts on the latest generation of ``effect_id`` and returns its journal id with the new
-        state. ``target`` is CONFIRMED, FAILED or HUMAN_REVIEW. Raises ``RetryNotSafe`` and
-        changes nothing when the record is not UNKNOWN, is being dispatched right now, or
-        ``target`` is FAILED before the dispatch deadline has passed.
-        """
         if target not in RESOLUTION_TARGETS:
             raise ValueError(
                 f"core/effects.py: resolve: target must be one of {RESOLUTION_TARGETS}"
@@ -811,14 +774,6 @@ class ManagedEffect:
         return journal_id
 
     def _claim_generation(self, effect_id: str, meta: EffectMeta) -> tuple[EffectSlot, bool]:
-        """Decide, on the journal's thread, whether a recorded effect id may start again.
-
-        Only a record that never dispatched starts again, in a new generation ``id#N``, so the
-        remote side never saw the earlier key. A pending record of a process-local journal that
-        no caller in this process holds is closed as ABANDONED first (it never dispatched: its
-        DISPATCHED write never landed). Shared journals leave pending records to their lease
-        and to ``recover``. Everything else conflicts.
-        """
         slot = effect_slot(self._journal, effect_id)
         conflict = EffectRecordExists(
             effect_id, journal_id=slot.journal_id, state=slot.state, certainty=slot.certainty

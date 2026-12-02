@@ -1,12 +1,3 @@
-"""Extended verification benchmark: nested and parallel agents, long runs, large
-evidence, provider rate limits, cancellation and evidence-bound re-verification.
-
-Like ``bench_verification.py`` it uses in-process fake providers only. Options that
-exist only in newer versions (``uses_evidence``, ``max_verifications_in_flight``) are
-detected, so the same script compares older and newer code.
-Run with ``uv run python scripts/bench_verification_extended.py [--quick] [--json PATH]``.
-"""
-
 import argparse
 import asyncio
 import gc

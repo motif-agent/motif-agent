@@ -84,14 +84,6 @@ class VerificationFailed(SdkError):
 
 
 class ToolOutcomeUnconfirmed(UnconfirmedToolOutcome, EffectError):
-    """A registered tool's effect did not end CONFIRMED with a result.
-
-    Read ``executed`` (see ``EffectError``): ``"no"`` means it did not run and
-    ``ctx.retry`` may run it again; ``"unknown"`` means it may have run, so do not call it
-    under a new key. When the tool or adapter raised, that exception is ``__cause__``
-    (for logs only; it is never put in messages or HTTP bodies).
-    """
-
     effect_id: str
     state: EffectState
 
@@ -367,8 +359,6 @@ LOOKUP_HINT = (
 
 
 def _cause_of(outcome: object) -> BaseException | None:
-    # EffectOutcome.cause is added by the core effects change; read it defensively so this
-    # works on both sides of that merge.
     cause = getattr(outcome, "cause", None)
     return cause if isinstance(cause, BaseException) else None
 
@@ -386,8 +376,6 @@ def _is_record_conflict(error: IllegalTransition) -> bool:
 
 def _conflict(ctx: Context, effect_id: str, error: IllegalTransition) -> EffectIdConflict:
     if hasattr(error, "state"):
-        # core's EffectRecordExists names the generation that conflicted; a lookup by the
-        # base id could read an older generation.
         state = getattr(error, "state", None)
         certainty = certainty_of_error(error) or certainty_of_state(state)
     else:

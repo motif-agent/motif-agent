@@ -92,12 +92,6 @@ def _failed(task: "asyncio.Task[Any]") -> bool:
 async def run_bounded[T](
     calls: Sequence[Callable[[], Coroutine[Any, Any, T]]], limit: int
 ) -> list[T]:
-    """Run calls with at most ``limit`` in flight, each starting eagerly.
-
-    A call runs inline until it first waits, so calls that never wait (rule checks)
-    finish in order without being scheduled, and only waiting calls overlap. The
-    first failure cancels the rest and is raised as is.
-    """
     loop = asyncio.get_running_loop()
     slots = asyncio.Semaphore(limit)
 
@@ -138,12 +132,6 @@ _HOLDING_SLOT: contextvars.ContextVar[bool] = contextvars.ContextVar(
 
 
 class SharedSlots:
-    """A process-wide bound on work in flight, one FIFO semaphore per event loop.
-
-    Work started while holding a slot (for example a nested run that a verifier's call
-    leads to) does not wait for another one, so a full pool cannot deadlock itself.
-    """
-
     def __init__(self, limit: int) -> None:
         self.limit = limit
         self.in_flight = 0

@@ -1,14 +1,3 @@
-"""Verification-path benchmark.
-
-Runs the same release contract under different verifier counts, subject sizes,
-provider latencies, audit sinks and concurrency, and reports latency percentiles,
-throughput, model calls, verifier executions and release correctness.
-
-It uses only in-process fake providers: model latency is simulated with
-``asyncio.sleep`` so the numbers separate runtime overhead from provider cost.
-Run with ``uv run python scripts/bench_verification.py [--quick] [--json PATH]``.
-"""
-
 import argparse
 import asyncio
 import gc

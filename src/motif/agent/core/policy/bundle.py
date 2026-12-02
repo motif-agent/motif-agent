@@ -59,12 +59,6 @@ class BundleRejection(StrEnum):
 
 
 class BundleRejected(Exception):
-    """``PolicyHolder.offer`` refused a bundle; the active bundle is unchanged.
-
-    ``reason`` is the stable code; ``detail`` explains it when there is more to say, such as
-    the unknown dimensions behind ``INVALID_POLICY``.
-    """
-
     def __init__(self, reason: BundleRejection, detail: str = "") -> None:
         suffix = f": {detail}" if detail else ""
         super().__init__(f"core/policy/bundle.py: rejection: {reason.value}{suffix}")
@@ -378,14 +372,6 @@ def _utc_now() -> datetime:
 
 
 class PolicyHolder:
-    """The active, signed policy bundle of one or more runtimes.
-
-    ``PolicyHolder(verifier)`` checks offered bundles with ``verifier`` and reads the time
-    from the system clock (pass ``clock`` to control time in tests). ``offer(bundle)``
-    activates a newer signed bundle or raises ``BundleRejected`` and keeps the current one.
-    With ``state_log`` the accepted bundle and revocations survive a restart.
-    """
-
     def __init__(
         self,
         verifier: SignatureVerifier,
@@ -465,14 +451,6 @@ class PolicyHolder:
                 register_guard(self.execution_guard)
 
     def add_validator(self, validator: BundleValidator) -> None:
-        """Make ``offer`` refuse bundles that ``validator`` finds invalid.
-
-        ``validator(bundle)`` returns ``None`` for a valid bundle or a short description of
-        the problem. Each runtime bound to this holder registers its registry check, so an
-        offered bundle is accepted only when every bound runtime accepts it; otherwise
-        ``offer`` raises ``BundleRejected(INVALID_POLICY)`` and nothing changes. A validator
-        that raises counts as a refusal. It must not call back into the holder.
-        """
         with self._lock:
             self._validators.append(validator)
 
@@ -530,15 +508,6 @@ class PolicyHolder:
             raise RevocationNotDurable() from error.__cause__
 
     def offer(self, bundle: PolicyBundle, approval: RelaxationApproval | None = None) -> None:
-        """Activate ``bundle`` or raise ``BundleRejected`` and keep the current one.
-
-        Checks run in this order, all before anything is written or activated: signature,
-        form, expiry, revocation, bundle id, rollback, then the bound validators
-        (``INVALID_POLICY``), then relaxation approval.
-
-        Offering the bundle that is already active (same id, version and signature, for
-        example on every restart after a restore) is a no-op, not a rollback.
-        """
         with self._lock:
             if self._is_active(bundle):
                 return

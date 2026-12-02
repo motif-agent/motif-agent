@@ -106,15 +106,6 @@ EFFECT_RETRY_ATTRIBUTE = "effect_retry"
 
 
 class EffectAuditWriteFailed(AuditWriteFailed, EffectError):
-    """An ``AuditWriteFailed`` raised after an effect reached a journal state.
-
-    It is both an ``AuditWriteFailed`` (the audit store is unavailable, so nothing of the
-    run is released) and an ``EffectError``: ``effect_id``, ``state`` and ``executed`` say
-    what happened to the side effect. When ``executed`` is not ``"no"`` do not retry the
-    request: the effect may already have run. The journal holds its state; repair the audit
-    store and inspect the effect before acting again.
-    """
-
     def __init__(
         self,
         effect_id: str,
@@ -134,12 +125,6 @@ class EffectAuditWriteFailed(AuditWriteFailed, EffectError):
 def effect_unaudited(
     in_flight: BaseException | None, failure: AuditWriteFailed
 ) -> EffectAuditWriteFailed | None:
-    """Return the error to raise when auditing the failure ``in_flight`` also failed.
-
-    Without this a later audit failure (of ``block.failed`` or ``run.failed``) replaces the
-    effect error and the caller loses ``effect_id`` and ``state``. None means re-raise
-    ``failure`` unchanged; otherwise raise the result ``from failure``.
-    """
     if isinstance(failure, EffectError) or not isinstance(in_flight, EffectError):
         return None
     if in_flight.effect_id is None:
@@ -214,13 +199,6 @@ class Context:
 
     @property
     def effects_reached(self) -> frozenset[str]:
-        """Effect ids this run has tried to start (``call``, ``tool`` or ``retry``).
-
-        A request is safe to send again as a whole only when no effect other than the one
-        that failed was reached: an earlier tool call in the same request may have run, and a
-        new request gets a new run id, so run-scoped keys would not stop it from running
-        again. ``retry_safe_of_error(error, context=ctx)`` applies this rule.
-        """
         return frozenset(self._effects_reached)
 
     @property
@@ -508,12 +486,6 @@ class Context:
     async def call(
         self, resource: str, action: str, value: Any, *, effect_id: str
     ) -> EffectOutcome:
-        """Run one journaled tool effect through mediation and return its outcome.
-
-        ``effect_id`` must be new. A recorded id raises ``EffectIdConflict`` and nothing
-        runs again; its ``executed`` attribute says what to do next, and ``ctx.retry``
-        re-runs a recorded effect when that is safe.
-        """
         effect_id = accepted_effect_id(effect_id)
         payload = snapshot_of(value)
         operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
@@ -529,20 +501,6 @@ class Context:
     async def retry(
         self, resource: str, action: str, value: Any, *, effect_id: str
     ) -> EffectOutcome:
-        """Run an effect that is already recorded under ``effect_id`` again, when safe.
-
-        Pass the same ``resource``, ``action`` and ``value`` as the first ``ctx.call`` and
-        the ``effect_id`` from the error you got (generated ``r:...``/``g:...`` ids
-        included). The effect is authorized, dispatched, journaled and audited exactly like
-        ``ctx.call``; the audit events carry ``effect_retry=true``.
-
-        It runs only when that is safe: the state is FAILED (it did not run), or UNKNOWN
-        and the route declares ``RecoveryMode.IDEMPOTENT_KEY`` (the provider deduplicates
-        by key) and its dispatch deadline has passed. Otherwise it raises
-        ``EffectIdConflict``: read ``executed``; for an UNKNOWN effect check the provider and
-        settle it with ``runtime.resolve_effect``. An id with no record raises ``SdkError``;
-        start it with ``ctx.call``.
-        """
         effect_id = _retried_effect_id(effect_id)
         payload = snapshot_of(value)
         operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)

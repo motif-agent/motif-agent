@@ -102,9 +102,6 @@ class Counter:
         self.value = value
 
 
-# --- effect journal -----------------------------------------------------------
-
-
 def test_journal_persists_effects_and_restores_them(tmp_path: Path) -> None:
     path = tmp_path / "journal.log"
     with FileEffectJournal(path) as journal:
@@ -240,9 +237,6 @@ def test_decode_meta_round_trip_and_messages() -> None:
         decode_meta({"route": [1, 2, 3], "payload_digest": "d", "recovery": "none"})
     with pytest.raises(ValueError, match="recovery mode is not supported: 'x'"):
         decode_meta({"route": ["invoke", "r", "a"], "payload_digest": "d", "recovery": "x"})
-
-
-# --- anchors -----------------------------------------------------------------
 
 
 def anchored(tmp_path: Path, name: str = "j", **options: Any) -> FileEffectJournal:
@@ -431,9 +425,6 @@ def test_record_authenticators_are_keyed_and_domain_separated(tmp_path: Path) ->
     )
 
 
-# --- recording ledger ----------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Entry:
     name: str
@@ -481,9 +472,6 @@ def test_recording_ledger_rejects_bad_types_and_entries(tmp_path: Path) -> None:
         FileRecordingLedger(path, Entry)
 
 
-# --- record store -----------------------------------------------------------
-
-
 def test_record_store_round_trip_and_keys(tmp_path: Path) -> None:
     store = JsonRecordStore(tmp_path / "records" / "nested")
     assert store.directory == tmp_path / "records" / "nested"
@@ -524,9 +512,6 @@ def test_record_store_detects_corruption(tmp_path: Path, content: bytes, message
     (tmp_path / "k.json").write_bytes(content)
     with pytest.raises(RecordCorrupt, match=f"k: {message}"):
         store.get("k")
-
-
-# --- state log -----------------------------------------------------------------
 
 
 def test_state_log_round_trip_and_anchor(tmp_path: Path) -> None:

@@ -89,7 +89,7 @@ async def test_concurrent_same_digest_calls_replay_in_call_start_order(
     first = asyncio.ensure_future(wrapped(b"same", CRM))
     second = asyncio.ensure_future(wrapped(b"same", CRM))
     await asyncio.sleep(0)
-    gates[1].set()  # the second call completes (and is stored) first
+    gates[1].set()
     await second
     gates[0].set()
     live = [await first, await second]
@@ -143,7 +143,6 @@ async def test_an_old_recording_is_read_in_legacy_digest_only_mode_for_one_named
     write_legacy(tmp_path, 2, b"q", b"second")
     vault = file_vault(tmp_path)
 
-    # Without a named route, a recording with no route is never matched to any call.
     unnamed = Replayer(vault)
     with pytest.raises(ReplayMiss, match="legacy_route"):
         await unnamed.adapter()(b"q", CRM)
@@ -152,7 +151,6 @@ async def test_an_old_recording_is_read_in_legacy_digest_only_mode_for_one_named
     replay = legacy.adapter()
     assert await replay(b"q", CRM) == b"first"
     assert await replay(b"q", CRM) == b"second"
-    # Another route never receives an answer recorded without a route.
     with pytest.raises(ReplayMiss):
         await replay(b"q", BILLING)
     assert (legacy.hits, legacy.misses) == (2, 1)

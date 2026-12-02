@@ -1,5 +1,3 @@
-"""Small fakes shared by the bridge tests (not collected: no test_ prefix)."""
-
 import asyncio
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
@@ -23,8 +21,6 @@ def json_reply(request: httpx2.Request) -> httpx2.Response:
 
 
 class Upstream:
-    """A mock upstream that records every request it is sent."""
-
     def __init__(self, answer: Answer = json_reply) -> None:
         self.requests: list[httpx2.Request] = []
         self._answer = answer
@@ -38,8 +34,6 @@ class Upstream:
 
 
 class Inspections:
-    """An inspector that records each described request, then optionally judges it."""
-
     def __init__(self, judge: Inspect | None = None) -> None:
         self.described: list[dict[str, Any]] = []
         self._judge = judge

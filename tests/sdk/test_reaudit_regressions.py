@@ -1,5 +1,3 @@
-"""Regressions found by the independent re-audit of the remediation (N1-N5, R1, DX-015 probe)."""
-
 import asyncio
 from pathlib import Path
 from typing import Any

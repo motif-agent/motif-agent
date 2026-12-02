@@ -1,8 +1,3 @@
-"""Backend and App-path regressions for DX-001, DX-005, DX-021 and DX-023.
-
-Only the API that existed before the fix is used, so these also run against the old code.
-"""
-
 from typing import Any
 
 import pytest

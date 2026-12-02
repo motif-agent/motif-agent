@@ -7,9 +7,8 @@ from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.ext.integrations.langchain import LangChainTool
 
 
-@tool
+@tool(description="Add two numbers.")
 def add(a: int, b: int) -> int:
-    """Add two numbers."""
     return a + b
 
 

@@ -72,9 +72,6 @@ async def release_once(runtime: Runtime, value: Any = None) -> ReleaseResult:
         return await ctx.release(value if value is not None else {"answer": "x"})
 
 
-# Runtime.development: require, revisable, enforce, audit, adapters
-
-
 def test_an_unrequired_verifier_warns_that_release_will_not_run_it() -> None:
     with pytest.warns(SdkWarning, match="'always-fail' .* is never required"):
         runtime = Runtime.development(verifiers=[always_fail])
@@ -129,9 +126,6 @@ def test_an_adapter_route_that_a_model_already_uses_is_refused() -> None:
     route = (OperationKind.MODEL_CALL, "chat", MODEL_ACTION)
     with pytest.raises(SdkError, match="registered twice"):
         Runtime.development(models={"chat": model}, adapters={route: complete})
-
-
-# Unenforced (report-only) release
 
 
 def test_unenforced_release_hands_the_value_back_and_keeps_the_judgement() -> None:
@@ -229,9 +223,6 @@ def test_trace_marks_an_unenforced_release(tmp_path: Path) -> None:
     events = trace_record(trace)["events_without_operation"]
     decided = [e for e in events if e["event_type"] == "release.decided"]
     assert decided[0]["unenforced"] is True
-
-
-# OutputGate
 
 
 def test_the_gate_passes_evidence_to_the_verifier() -> None:

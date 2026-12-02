@@ -1,5 +1,3 @@
-"""Agents built from several recipes, checked end to end through the release gate."""
-
 import asyncio
 import sqlite3
 from collections.abc import Mapping

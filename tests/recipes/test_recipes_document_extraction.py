@@ -25,7 +25,6 @@ CONTRACT = ParsedDocument(
 
 
 def finding(*mentions: tuple[str, str]) -> ModelProvider:
-    """A model that finds the given (type, text) pairs when they occur in the shown text."""
 
     async def complete(request: ModelRequest) -> Mapping[str, Any]:
         return {

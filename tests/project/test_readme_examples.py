@@ -1,45 +1,39 @@
-import contextlib
-import io
+import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-GATE_SECTIONS = {
-    "README.md": "### Check an output from existing code",
-    "README.ko.md": "### 기존 코드의 출력 검사하기",
-}
-SUPPORT_APP = "from motif.agent.devtools import AgentApp"
+READMES = ("README.md", "README.ko.md")
+ASSET_URL = re.compile(
+    r"raw\.githubusercontent\.com/motif-agent/motif-agent/main/(\.github/assets/[\w.-]+)"
+)
 
 
-def fenced_after(name: str, heading: str, language: str) -> str:
+def asset_paths(name: str) -> list[Path]:
     readme = (ROOT / name).read_text(encoding="utf-8")
-    section = readme[readme.index(heading) :]
-    fence = f"```{language}\n"
-    start = section.index(fence) + len(fence)
-    return section[start : section.index("```", start)]
+    return [ROOT / match for match in ASSET_URL.findall(readme)]
 
 
-def support_app_block(name: str) -> str:
-    readme = (ROOT / name).read_text(encoding="utf-8")
-    start = readme.index(SUPPORT_APP)
-    return readme[start : readme.index("```", start)]
+@pytest.mark.parametrize("name", READMES)
+def test_readme_images_exist(name: str) -> None:
+    paths = asset_paths(name)
+    assert paths
+    assert all(path.is_file() for path in paths)
 
 
-@pytest.mark.parametrize("name", GATE_SECTIONS)
-def test_the_output_gate_example_prints_what_the_readme_shows(name: str) -> None:
-    heading = GATE_SECTIONS[name]
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed):
-        code = fenced_after(name, heading, "python")
-        # A real file name would make inspect read the README itself as Python source.
-        exec(compile(code, f"<{name} example>", "exec"), {"__name__": "output_gate_example"})
-    assert printed.getvalue() == fenced_after(name, heading, "text")
+@pytest.mark.parametrize("name", READMES)
+def test_readme_architecture_is_a_standalone_text_svg(name: str) -> None:
+    architecture = [path for path in asset_paths(name) if "architecture" in path.name]
+    assert len(architecture) == 2
+    for path in architecture:
+        root = ET.fromstring(path.read_text(encoding="utf-8"))
+        names = {element.tag.rsplit("}", 1)[-1] for element in root.iter()}
+        assert "text" in names and "path" in names
+        assert not names & {"script", "image", "foreignObject"}
 
 
-def test_the_readmes_share_the_examples() -> None:
-    english, korean = GATE_SECTIONS.values()
-    assert fenced_after("README.md", english, "python") == fenced_after(
-        "README.ko.md", korean, "python"
-    )
-    assert support_app_block("README.md") == support_app_block("README.ko.md")
+def test_the_readmes_share_the_architecture_layout() -> None:
+    english, korean = (len(asset_paths(name)) for name in READMES)
+    assert english == korean

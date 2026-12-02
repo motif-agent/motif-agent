@@ -1,0 +1,51 @@
+<svg viewBox="0 0 900 392" role="img" aria-labelledby="dg-readme-t dg-readme-d" xmlns="http://www.w3.org/2000/svg" width="900" height="392"><title id="dg-readme-t">Motif 런타임: 모든 호출을 중재하고, 통과한 결과만 송출</title><desc id="dg-readme-d">에이전트 호출은 어댑터가 제공자에 닿기 전에 중재 커널과 permit을 통과하고, 거부된 호출은 MediationDenied가 됩니다. 후보 결과는 검증되어 receipt가 되고 송출 게이트가 송출하거나 차단합니다. 감사 추적과 효과 저널이 두 경로를 기록합니다.</desc><style>svg{--dg-bg:#ffffff;--dg-surface:#ffffff;--dg-region:#f8f8f7;--dg-line:#dedcd7;--dg-stroke:#a9a8a2;--dg-ink:#171717;--dg-ink2:#5b5a55;--dg-ink3:#8b8a84;--dg-accent:#0b6ec5;--dg-accent-tint:#eaf3fc;--dg-ok:#1c6b45;--dg-ok-tint:#e8f4ed;--dg-bad:#b42318;--dg-bad-tint:#fdecea;--dg-warn:#8a4b0c;--dg-warn-tint:#fcf1dc}svg{--dg-mono:ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;font-family:system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", Helvetica, Arial, sans-serif}
+.dg-canvas{fill:var(--dg-bg);stroke:var(--dg-line);stroke-width:1}
+.dg-region{fill:var(--dg-region);stroke:var(--dg-line);stroke-width:1}
+.dg-region.trust{stroke:var(--dg-ink3);stroke-width:1.25}
+.dg-region.group{fill:none;stroke-dasharray:4 4}
+.dg-region.ext{fill:none;stroke-dasharray:1.5 4;stroke-linecap:round}
+.dg-region.flat{fill:var(--dg-bg)}
+.dg-node{fill:var(--dg-surface);stroke:var(--dg-stroke);stroke-width:1.25}
+.dg-node.core{stroke:var(--dg-ink);stroke-width:1.5}
+.dg-node.gate{fill:var(--dg-accent-tint);stroke:var(--dg-accent);stroke-width:1.5}
+.dg-node.app{fill:var(--dg-region);stroke:var(--dg-ink3)}
+.dg-node.ext{fill:none;stroke:var(--dg-ink3);stroke-dasharray:4 3}
+.dg-node.store{fill:var(--dg-region);stroke:var(--dg-stroke)}
+.dg-node.ok{fill:var(--dg-ok-tint);stroke:var(--dg-ok)}
+.dg-node.bad{fill:var(--dg-bad-tint);stroke:var(--dg-bad)}
+.dg-node.warn{fill:var(--dg-warn-tint);stroke:var(--dg-warn)}
+.dg-node.info{fill:var(--dg-accent-tint);stroke:var(--dg-accent)}
+.dg-node.quiet{fill:var(--dg-region);stroke:var(--dg-stroke)}
+.dg-bar{fill:var(--dg-accent)}
+.dg-bar.ok{fill:var(--dg-ok)}.dg-bar.bad{fill:var(--dg-bad)}.dg-bar.warn{fill:var(--dg-warn)}.dg-bar.ink{fill:var(--dg-ink)}
+.dg-cap{fill:var(--dg-ink3);font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase}
+.dg-cap.ink{fill:var(--dg-ink2)}
+.dg-t{fill:var(--dg-ink);font-size:13.5px;font-weight:600}
+.dg-t.m{font-size:13px;font-weight:600}
+.dg-s{fill:var(--dg-ink2);font-size:12px}
+.dg-l{fill:var(--dg-ink2);font-size:12px}
+.dg-l.ink{fill:var(--dg-ink)}
+.dg-l.ok{fill:var(--dg-ok)}.dg-l.bad{fill:var(--dg-bad)}.dg-l.warn{fill:var(--dg-warn)}.dg-l.accent{fill:var(--dg-accent)}
+.dg-tone-ok{fill:var(--dg-ok)}.dg-tone-bad{fill:var(--dg-bad)}.dg-tone-warn{fill:var(--dg-warn)}.dg-tone-accent{fill:var(--dg-accent)}
+.m{font-family:var(--dg-mono)}
+.dg-halo{stroke:var(--dg-bg);stroke-width:5px;paint-order:stroke;stroke-linejoin:round}
+.dg-halo.on-region{stroke:var(--dg-region)}
+.dg-e{fill:none;stroke:var(--dg-ink2);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.dg-e.data{stroke:var(--dg-accent)}
+.dg-e.ok{stroke:var(--dg-ok)}
+.dg-e.deny{stroke:var(--dg-bad);stroke-dasharray:5 3.5}
+.dg-e.warn{stroke:var(--dg-warn)}
+.dg-e.rec{stroke:var(--dg-ink3);stroke-width:1.1;stroke-dasharray:1.5 3.5}
+.dg-e.reply{stroke-dasharray:4.5 3.5;stroke-width:1.2}
+.dg-e.thin{stroke-width:1.1;stroke:var(--dg-ink3)}
+.dg-ah{fill:var(--dg-ink2)}.dg-ah.data{fill:var(--dg-accent)}.dg-ah.ok{fill:var(--dg-ok)}.dg-ah.deny{fill:var(--dg-bad)}.dg-ah.warn{fill:var(--dg-warn)}.dg-ah.rec{fill:var(--dg-ink3)}
+.dg-life{stroke:var(--dg-line);stroke-width:1.25;stroke-dasharray:3 4;fill:none}
+.dg-act{fill:var(--dg-surface);stroke:var(--dg-stroke);stroke-width:1.1}
+.dg-act.core{fill:var(--dg-accent-tint);stroke:var(--dg-accent)}
+.dg-frame{fill:none;stroke:var(--dg-ink3);stroke-width:1;stroke-dasharray:none}
+.dg-frame-tag{fill:var(--dg-region);stroke:var(--dg-ink3);stroke-width:1}
+.dg-div{stroke:var(--dg-ink3);stroke-width:1;stroke-dasharray:4 3}
+.dg-badge{fill:var(--dg-ink);stroke:none}
+.dg-badge-t{fill:var(--dg-bg);font-size:10.5px;font-weight:700}
+.dg-pill{fill:var(--dg-region);stroke:var(--dg-line);stroke-width:1}
+.dg-dot{fill:var(--dg-ink2)}</style><defs><marker id="dg-readme-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1.5L9 5L1 8.5Z" class="dg-ah"/></marker><marker id="dg-readme-ah-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1.5L9 5L1 8.5Z" class="dg-ah data"/></marker><marker id="dg-readme-ah-deny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1.5L9 5L1 8.5Z" class="dg-ah deny"/></marker><marker id="dg-readme-ah-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1.5L9 5L1 8.5Z" class="dg-ah ok"/></marker><marker id="dg-readme-ah-rec" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1.5L9 5L1 8.5Z" class="dg-ah rec"/></marker></defs><rect x=".5" y=".5" width="899" height="391" rx="12" class="dg-canvas"/><rect x="176" y="32" width="556" height="332" rx="10" class="dg-region trust"/><text x="190" y="50" class="dg-cap ink">MOTIF RUNTIME</text><path d="M148 124L200 124" class="dg-e" marker-end="url(#dg-readme-ah)"/><path d="M340 124L416 124" class="dg-e" marker-end="url(#dg-readme-ah)"/><path d="M516 124L776 124" class="dg-e" marker-end="url(#dg-readme-ah)"/><path d="M270 150L270 172" class="dg-e deny" marker-end="url(#dg-readme-ah-deny)"/><path d="M148 244L356 244" class="dg-e data" marker-end="url(#dg-readme-ah-data)"/><path d="M452 244L484 244" class="dg-e data" marker-end="url(#dg-readme-ah-data)"/><path d="M568 244L600 244" class="dg-e data" marker-end="url(#dg-readme-ah-data)"/><path d="M656 218L656 200" class="dg-e deny" marker-end="url(#dg-readme-ah-deny)"/><path d="M712 244L776 244" class="dg-e ok" marker-end="url(#dg-readme-ah-ok)"/><path d="M270 200L270 300" class="dg-e rec" marker-end="url(#dg-readme-ah-rec)"/><path d="M526 270L526 300" class="dg-e rec" marker-end="url(#dg-readme-ah-rec)"/><path d="M656 270L656 300" class="dg-e rec" marker-end="url(#dg-readme-ah-rec)"/><rect x="16" y="96" width="132" height="196" rx="6" class="dg-node app"/><text x="82" y="190" class="dg-t" text-anchor="middle">에이전트 코드</text><text x="82" y="206" class="dg-s" text-anchor="middle">내 Python</text><rect x="200" y="98" width="140" height="52" rx="6" class="dg-node core"/><text x="270" y="120" class="dg-t" text-anchor="middle">중재 커널</text><text x="270" y="136" class="dg-s" text-anchor="middle">호출마다 permit</text><rect x="416" y="98" width="100" height="52" rx="6" class="dg-node"/><text x="466" y="128.5" class="dg-t" text-anchor="middle">어댑터</text><rect x="200" y="172" width="140" height="28" rx="14" class="dg-node bad"/><text x="270" y="190.5" class="dg-t m" text-anchor="middle">MediationDenied</text><rect x="356" y="218" width="96" height="52" rx="6" class="dg-node"/><text x="404" y="248.5" class="dg-t" text-anchor="middle">검증기</text><rect x="484" y="218" width="84" height="52" rx="6" class="dg-node"/><text x="526" y="248.5" class="dg-t" text-anchor="middle">Receipt</text><rect x="600" y="218" width="112" height="52" rx="6" class="dg-node gate"/><text x="656" y="248.5" class="dg-t" text-anchor="middle">송출 게이트</text><rect x="600" y="172" width="112" height="28" rx="14" class="dg-node bad"/><text x="656" y="190.5" class="dg-t m" text-anchor="middle">block</text><rect x="200" y="300" width="512" height="38" rx="6" class="dg-node store"/><text x="456" y="323.5" class="dg-t" text-anchor="middle">감사 추적 · 효과 저널</text><rect x="776" y="98" width="108" height="52" rx="6" class="dg-node ext"/><text x="830" y="120" class="dg-t" text-anchor="middle">제공자</text><text x="830" y="136" class="dg-s" text-anchor="middle">모델 · 도구</text><rect x="776" y="218" width="108" height="52" rx="6" class="dg-node app"/><text x="830" y="240" class="dg-t" text-anchor="middle">애플리케이션</text><text x="830" y="256" class="dg-s" text-anchor="middle">전달</text><text x="200" y="88" class="dg-cap ink">모든 호출을 중재</text><text x="356" y="210" class="dg-cap ink">통과한 결과만 송출</text><text x="164" y="116" class="dg-l dg-halo" text-anchor="middle">호출</text><text x="378" y="117" class="dg-l m dg-halo" text-anchor="middle">permit</text><text x="214" y="236" class="dg-l dg-halo" text-anchor="middle">후보</text><text x="744" y="237" class="dg-l ok m dg-halo" text-anchor="middle">release</text><path d="M16 380H44" class="dg-e" marker-end="url(#dg-readme-ah)"/><text x="52" y="384" class="dg-s">관리되는 호출</text><path d="M145.1 380H173.1" class="dg-e data" marker-end="url(#dg-readme-ah-data)"/><text x="181.1" y="384" class="dg-s">후보</text><path d="M225.6 380H253.6" class="dg-e ok" marker-end="url(#dg-readme-ah-ok)"/><text x="261.6" y="384" class="dg-s">송출</text><path d="M306.1 380H334.1" class="dg-e deny" marker-end="url(#dg-readme-ah-deny)"/><text x="342.1" y="384" class="dg-s">차단</text><path d="M386.7 380H414.7" class="dg-e rec" marker-end="url(#dg-readme-ah-rec)"/><text x="422.7" y="384" class="dg-s">기록</text></svg>

@@ -1,5 +1,3 @@
-"""A SECURE production assembly written against public imports only (measured in the DX report)."""
-
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 

@@ -66,9 +66,6 @@ def event(
     )
 
 
-# --- from a real run ------------------------------------------------------------------------
-
-
 def test_a_real_run_rebuilds_into_a_block_with_its_model_call(
     audited: tuple[ModuleType, AgentApp, Path],
 ) -> None:
@@ -133,9 +130,6 @@ def test_a_real_run_renders_as_mermaid(audited: tuple[ModuleType, AgentApp, Path
         "  op1 --> op2",
         "  classDef unknown stroke-dasharray: 4 4",
     ]
-
-
-# --- unusual shapes -------------------------------------------------------------------------
 
 
 def test_operations_with_unknown_parents_are_kept() -> None:

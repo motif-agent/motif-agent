@@ -460,10 +460,9 @@
     ui.topButton = element("button", "docs-top-button");
     ui.topButton.type = "button";
     ui.topButton.hidden = true;
-    const topIcon = element("span", "docs-toc-icon", "↑");
-    topIcon.setAttribute("aria-hidden", "true");
-    ui.topButton.append(topIcon);
+    ui.topButton.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>';
     ui.topButton.addEventListener("click", () => {
+      toggleOutline(false, false);
       const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
       window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
       activeView?.querySelector("h1")?.focus({ preventScroll: true });
@@ -472,10 +471,9 @@
     ui.outlineButton.type = "button";
     ui.outlineButton.setAttribute("aria-expanded", "false");
     ui.outlineButton.setAttribute("aria-controls", "docs-toc-panel");
-    const tocIcon = element("span", "docs-toc-icon", "≡");
-    tocIcon.setAttribute("aria-hidden", "true");
+    ui.outlineButton.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h1m-1 6h1m-1 6h1"/></svg>';
     ui.outlineSummary = element("span");
-    ui.outlineButton.append(tocIcon, ui.outlineSummary);
+    ui.outlineButton.append(ui.outlineSummary);
     ui.outlinePanel = element("nav", "docs-toc-panel");
     ui.outlinePanel.id = "docs-toc-panel";
     ui.outlinePanel.hidden = true;

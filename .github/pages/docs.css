@@ -97,35 +97,34 @@ html:not([data-theme="light"]) #documentation {
 #documentation .docs-outline { font-size: 13px; }
 #documentation .docs-actions {
   position: fixed;
-  right: max(16px, env(safe-area-inset-right, 0px));
-  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   z-index: 30;
   display: flex;
   align-items: center;
   gap: 8px;
 }
-#documentation .docs-top-button { justify-content: center; width: 41px; padding: 10px 0; }
 #documentation .docs-toc-button, #documentation .docs-top-button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: var(--raised);
-  color: var(--ink);
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--nav-line);
+  border-radius: var(--nav-radius);
+  background: var(--nav-surface);
+  color: var(--nav-ink);
   font: 600 13px/1.2 var(--font-body);
   cursor: pointer;
   box-shadow: 0 6px 24px #0006;
 }
-#documentation .docs-toc-button:hover, #documentation .docs-top-button:hover, #documentation .docs-toc-button[aria-expanded="true"] { background: var(--active); }
-#documentation .docs-toc-icon { font: 17px/1 var(--font-mono); }
+#documentation .docs-top-button { justify-content: center; width: 44px; padding-inline: 0; }
+#documentation .docs-toc-button:hover, #documentation .docs-top-button:hover, #documentation .docs-toc-button[aria-expanded="true"] { background: var(--nav-hover); }
 #documentation .docs-toc-panel {
-  position: fixed;
-  right: max(16px, env(safe-area-inset-right, 0px));
-  bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 52px);
-  z-index: 30;
-  width: min(340px, calc(100vw - 32px));
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: min(340px, calc(100vw - 32px - env(safe-area-inset-right, 0px) - env(safe-area-inset-left, 0px)));
   max-height: min(62dvh, 520px);
   overflow: auto;
   overscroll-behavior: contain;
@@ -202,11 +201,7 @@ html:not([data-theme="light"]) #documentation {
   #documentation .docs-nav-group :is(summary, .nav-link) { min-height: 44px; }
 }
 @media (max-width: 680px) {
-  #documentation #main { grid-template-areas: "crumb" "outline" "body"; grid-template-rows: auto auto 1fr; }
-  #documentation .docs-actions { grid-area: outline; position: static; display: flex; flex-direction: column; align-items: start; }
-  #documentation .docs-toc-panel { position: static; width: 100%; box-shadow: none; max-height: 50dvh; order: 1; }
-  #documentation .docs-top-button { display: none; }
-  #documentation .docs-toc-button { box-shadow: none; }
+  #documentation .docs-toc-panel { max-height: 50dvh; }
   #documentation .doc table { font-size: 12.5px; }
   #documentation .doc pre.code { font-size: 13px; }
   #documentation .docs-global-links, #documentation .docs-search-button kbd { display: none; }

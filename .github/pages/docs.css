@@ -177,7 +177,8 @@ html:not([data-theme="light"]) #documentation {
   #documentation .docs-toc-panel { position: static; width: 100%; box-shadow: none; max-height: 50dvh; order: 1; }
   #documentation .docs-top-button { display: none; }
   #documentation .docs-toc-button { box-shadow: none; }
-  #documentation .doc table, #documentation .doc pre { font-size: 12.5px; }
+  #documentation .doc table { font-size: 12.5px; }
+  #documentation .doc pre.code { font-size: 13px; }
   #documentation .docs-global-links, #documentation .docs-search-button kbd { display: none; }
   #documentation .docs-brand { font-size: 15px; }
   #documentation .docs-brand svg { width: 19px; }

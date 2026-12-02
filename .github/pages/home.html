@@ -96,7 +96,7 @@
         <h2 id="home-python" data-ko="첫 에이전트 실행하기"><span data-ko="첫 에이전트 실행하기">Run your first agent</span></h2>
         <p data-ko="일반 Python 함수를 모델 어댑터로 사용합니다. 검증기가 후보 답변을 검사하면 런타임이 송출 여부를 결정합니다.">Use a plain Python function as the model adapter. A verifier checks the proposed answer, and the runtime makes the release decision.</p>
         <p class="home-note" data-ko="Linux 또는 macOS에서 Python 3.12 이상을 사용합니다. 가상 환경에 설치하세요.">Python 3.12+ on Linux or macOS. Use a virtual environment for the installation.</p>
-        <pre class="home-install"><code>python -m pip install motif-agent==0.2.0
+        <pre class="home-install" data-language="bash"><code>python -m pip install motif-agent==0.2.0
 python demo.py</code></pre>
         <p class="home-note"><span data-ko="스크립트를 ">Save the script as </span><code>demo.py</code><span data-ko="로 저장하세요. 개발용 런타임과 로컬 모델 대체 함수를 사용합니다.">. It uses the development runtime and a local model stand-in.</span></p>
         <a class="home-text-link" href="#getting-started" data-ko="단계별 설치 및 실행 ↗">Install and run step by step ↗</a>
@@ -104,7 +104,7 @@ python demo.py</code></pre>
       <div class="home-code">
         <div class="home-code-bar"><span>demo.py</span><button id="home-copy" type="button" data-ko="복사">Copy</button></div>
         <pre tabindex="0"><code id="home-demo-code">%%DEMO_CODE%%</code></pre>
-        <div class="home-output"><span data-ko="예상 출력">Expected output</span><code><span class="home-released">release ok</span><br>block failed:answer.present</code></div>
+        <div class="home-output"><span data-ko="예상 출력">Expected output</span><code><span class="home-released">release ok</span><br><span class="home-blocked">block failed:answer.present</span></code></div>
         <span class="home-visually-hidden" id="home-copy-status" role="status"></span>
       </div>
     </section>

@@ -1,4 +1,5 @@
 <style>
+%%CODE_STYLES%%
 :root {
   --ink: #37352f; --muted: #6f6e69; --brand: #0b6ec5; --primary: #1f78d1; --primary-hover: #1a67b3; --on-accent: #ffffff;
   --bg: #ffffff; --rail: #f7f7f5; --white: #ffffff; --raised: #f7f7f5; --line: #e3e2de; --line-weak: #edece9;
@@ -589,10 +590,20 @@ td, th { padding: 9px 12px; }
 .langpop button[aria-checked="true"]::after { content: ""; width: 9px; height: 5px; border-left: 2px solid var(--brand); border-bottom: 2px solid var(--brand); transform: rotate(-45deg) translateY(-2px); }
 @media (prefers-reduced-motion: reduce) { .sidebar, .pg-node, .pg-edge, .fab, .motion .node rect.box, .motion path.edge { transition: none; } }
 /* Shared diagrams and reading surfaces for the guide and Pages. */
-.doc { min-width: 0; }
+.doc {
+  min-width: 0;
+  --cp-bg: var(--code-bg);
+  --cp-head: var(--code-head);
+  --cp-line: var(--code-line);
+  --cp-fg: var(--code-fg);
+  --cp-muted: var(--code-muted);
+}
 .doc[lang="ko"] { word-break: keep-all; overflow-wrap: anywhere; }
 .doc :is(p, li, td, th) > code { overflow-wrap: anywhere; word-break: normal; }
-.doc > pre.code { padding-inline: 14px; border-radius: var(--radius); margin-block: 10px 16px; }
+.doc > pre.code { padding-inline: 14px; border: 1px solid var(--cp-line); border-radius: var(--radius); margin-block: 10px 16px; }
+.doc :is(pre.code, .snip) { min-width: 0; max-width: 100%; }
+.doc .snip { color-scheme: inherit; }
+.doc .snip pre.code code, .doc > pre.code code { font-variant-ligatures: none; }
 .doc .snip pre.code { max-height: none; padding-inline: 14px; }
 .doc .tablewrap { max-width: 100%; }
 .doc .tablewrap :is(th, td) { overflow-wrap: anywhere; }
@@ -648,6 +659,13 @@ td, th { padding: 9px 12px; }
   }
 }
 @media (max-width: 680px) {
+  .doc .snip pre.code code, .doc > pre.code code {
+    display: block;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .doc pre.code code:has(> .syntax-line) { white-space: normal; }
   .doc table { table-layout: auto; }
   .doc .tablewrap :is(th, td) { padding-inline: 8px; }
   .fab-fixed, .tocpop { display: none; }
@@ -661,6 +679,9 @@ try {
   var savedTheme = localStorage.getItem("guide-theme");
   if (savedTheme === "light" || savedTheme === "dark") document.documentElement.dataset.theme = savedTheme;
 } catch (e) {}
+if (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches) {
+  document.documentElement.dataset.theme = "dark";
+}
 document.documentElement.lang = LANG;</script>
 <a class="skip" href="#main">본문으로 이동</a>
 <div class="shell">

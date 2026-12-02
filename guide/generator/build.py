@@ -5,6 +5,7 @@ import html
 import json
 from html.parser import HTMLParser
 from pathlib import Path
+from runpy import run_path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -37,7 +38,8 @@ def script_json(value):
     return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c")
 
 
-def build():
+def build(*, embed_code_styles=True):
+    highlight_blocks = run_path(str(HERE / "code_view.py"))["highlight_blocks"]
     catalog = json.loads(read(HERE / "sitemap.json"))
     items = [item for group in catalog["categories"] for item in group["items"]]
     order = [item["id"] for item in items]
@@ -74,7 +76,7 @@ def build():
                 body = body.replace(f'id="{anchor}"', f'id="v-{page_id}-{anchor}"')
             localized.append(
                 f'<template data-language="{language}"><h1>{html.escape(item[language])}</h1>'
-                f"{body}</template>"
+                f"{highlight_blocks(body)}</template>"
             )
         pages.append(
             f'<section class="view" id="v-{page_id}" data-nav="{page_id}">'
@@ -103,6 +105,7 @@ def build():
                    f'<ul>{"".join(entries)}</ul></li>')
 
     replacements = {
+        "CODE_STYLES": read(HERE / "code_view.css") if embed_code_styles else "",
         "NAV": "".join(nav),
         "VIEWS": "\n".join(pages),
         "I18N": script_json(translations),

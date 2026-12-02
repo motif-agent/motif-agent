@@ -1,26 +1,37 @@
+<p align="right"><a href="https://github.com/motif-agent/motif-agent/blob/main/README.md">English</a></p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/banner.svg" alt="Motif — 호출은 실행 전에, 결과는 송출 전에." width="100%">
+</p>
+
 # Motif
 
-[English](README.md) · [개발자 문서](https://motif-agent.github.io/motif-doc/#getting-started)
+Motif는 Python 에이전트 런타임입니다. Motif를 거치는 모델·도구 호출에 권한을 적용하고, 앱이 내보낼 결과를 검증합니다.
 
-Motif는 실행 계약을 적용하는 Python 에이전트 런타임입니다. 모델이나 도구를 호출하기 전에 정책상 허용된 요청인지 판단하고, 결과를 내보내기 전에 필요한 검증 조건을 확인합니다. 무엇을 호출할지, 실패에 어떻게 대응할지, 송출이 허용된 값을 어디로 보낼지는 애플리케이션 코드가 결정합니다.
+[![CI](https://github.com/motif-agent/motif-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/motif-agent/motif-agent/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/motif-agent)](https://pypi.org/project/motif-agent/)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](https://pypi.org/project/motif-agent/)
+[![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/motif-agent/motif-agent/blob/main/LICENSE)
 
-서비스가 **이 호출을 실행해도 되는가?**와 **이 결과를 내보내도 되는가?**를 따로 판단해야 할 때 Motif를 사용하세요. 예를 들어 상담 에이전트가 허용된 경로로 규정 문서를 읽게 하고, 인용문이 제공된 근거에 있는지 검증한 뒤 답변을 내보낼 수 있습니다.
+[**Quick Start**](#quick-start) · [개발자 문서](https://motif-agent.github.io/motif-doc/#getting-started) · [CLI 데모](#cli-데모)
 
-## 실행 방식
+## CLI 데모
 
-1. **호출 경로를 등록합니다.** 모델, 도구, SDK 어댑터마다 경로를 정합니다. 실행 컨텍스트나 구성된 브리지를 거치는 호출은 어댑터가 실행되기 전에 정책 검사를 거칩니다.
-2. **검증 조건을 선언합니다.** 송출 정책은 결과가 충족해야 할 검증 차원을 지정합니다. 검증기는 결과 후보와 제공된 근거의 스냅샷을 검사합니다.
-3. **송출 결정을 처리합니다.** `ctx.release`는 결정과 사유를 반환합니다. 애플리케이션에서 송출이 허용된 값을 전송하세요. 송출이 보류되면 결과에 후보 값이 담기지 않습니다.
+근거가 있는 답변은 송출하고, 근거가 없는 답변은 차단한 뒤 실행을 추적합니다.
 
-## 퀵스타트
+<img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/demo.gif" alt="이전 CLI 데모에서 출처가 있는 답변은 송출하고 출처가 없는 답변은 차단한 뒤 trace와 뷰어로 실행을 확인하는 화면." width="100%">
 
-Python 3.12 이상이 필요합니다. v0.2.0이 PyPI에 배포되면 pip로 설치합니다.
+## Quick Start
+
+Python 3.12 이상이 필요합니다. v0.2.0 공개 후에는 `python -m pip install motif-agent==0.2.0`으로 설치하세요. 공개 전에는 [uv](https://docs.astral.sh/uv/)로 소스에서 실행하세요.
 
 ```bash
-python -m pip install motif-agent==0.2.0
+git clone https://github.com/motif-agent/motif-agent.git
+cd motif-agent
+uv sync --frozen
 ```
 
-다음 코드를 `first_run.py`에 저장하고 `python first_run.py`를 실행합니다. 모델을 대신하는 로컬 Python 함수에는 자격 증명이 필요하지 않습니다. 검증기는 답변에 텍스트가 있는지 검사합니다.
+`first_run.py`로 저장한 뒤 `python first_run.py`를 실행하세요. 소스를 받았다면 `uv run --frozen python first_run.py`를 사용하세요. API 키는 필요 없습니다.
 
 ```python
 import asyncio
@@ -30,26 +41,31 @@ from collections.abc import Sequence
 from motif.agent.sdk import Runtime, Snapshot, Verdict, VerificationResult, verifier
 
 
-async def local_model(request: dict) -> dict:
-    return {"answer": request["topic"]}
+async def draft_quote(request: dict) -> dict:
+    return {"quote": "Refunds are available for 30 days."}
 
 
-@verifier("answer.present", verifier_id="nonempty")
-def nonempty(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
-    answer = json.loads(subject.content)["answer"]
-    return VerificationResult(Verdict.PASS if answer.strip() else Verdict.FAIL)
+@verifier("quote.in_source", verifier_id="exact-quote")
+def exact_quote(
+    candidate: Snapshot, evidence: Sequence[Snapshot]
+) -> VerificationResult:
+    quote = json.loads(candidate.content)["quote"]
+    found = any(quote in json.loads(source.content) for source in evidence)
+    return VerificationResult(Verdict.PASS if quote and found else Verdict.FAIL)
 
 
 async def main() -> None:
     runtime = Runtime.development(
-        models={"local": local_model},
-        verifiers=[nonempty],
-        require=["answer.present"],
+        models={"draft": draft_quote},
+        verifiers=[exact_quote],
+        require=["quote.in_source"],
     )
     try:
-        async with runtime.run("first-run") as ctx:
-            candidate = await ctx.model("local", {"topic": "refunds"})
-            print((await ctx.release(candidate)).decision)
+        async with runtime.run("refund-policy") as ctx:
+            draft = await ctx.model("draft", {"question": "What is the refund window?"})
+            for source in ("Refunds are available for 30 days.", "All sales are final."):
+                result = await ctx.release(draft, evidence=[source])
+                print(result.decision.value, result.value)
     finally:
         await runtime.aclose()
 
@@ -58,76 +74,28 @@ asyncio.run(main())
 ```
 
 ```text
-release
+release {'quote': 'Refunds are available for 30 days.'}
+block None
 ```
 
-`"refunds"`를 `""`로 바꾸면 `block`이 출력됩니다. 이 코드는 개발 모드를 사용합니다. 운영 환경의 SECURE 구성은 [배포 가이드](https://motif-agent.github.io/motif-doc/#quickstart)를 참고하세요.
+같은 초안도 근거에 따라 결과가 달라집니다. 출처에 없는 인용문은 보류됩니다.
 
-## 기존 코드에 적용하기
+## 기존 에이전트에 적용하기
 
-### 기존 코드의 출력 검사하기
+기존 출력은 `OutputGate`로 검증하세요. 권한 확인이 필요한 호출은 실행 컨텍스트나 SDK 브리지로 연결할 수 있습니다. 직접 SDK를 호출하는 경로와 결과 전달은 앱이 담당합니다. [통합 가이드](https://motif-agent.github.io/motif-doc/#a1) · [런타임 경계](https://motif-agent.github.io/motif-doc/#c1) · [운영 설정](https://motif-agent.github.io/motif-doc/#quickstart)
 
-이미 결과 후보를 생성하는 코드에는 `OutputGate`를 붙일 수 있습니다. `result.released`가 참일 때만 반환된 `result.value`를 전송하세요. 실행 중인 이벤트 루프에서는 `await gate.acheck(...)`를 사용합니다.
+<details>
+<summary>런타임 아키텍처 (라이트·다크 모드)</summary>
 
-```python
-import json
-from collections.abc import Sequence
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/architecture-dark.svg">
+  <img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/architecture.svg" alt="호출 제어, 검증, 송출, 감사를 보여주는 Motif 런타임 구조." width="100%">
+</picture>
 
-from motif.agent.sdk import OutputGate, Snapshot, Verdict, VerificationResult, verifier
+</details>
 
+## 프로젝트 참여
 
-@verifier("answer.present", verifier_id="nonempty")
-def nonempty(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
-    answer = json.loads(subject.content)["answer"]
-    return VerificationResult(Verdict.PASS if answer.strip() else Verdict.FAIL)
+[Star 누르기](https://github.com/motif-agent/motif-agent) · [이슈 등록](https://github.com/motif-agent/motif-agent/issues) · [변경 기록](https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md)
 
-
-gate = OutputGate(verifiers=[nonempty])
-print(gate.check({"answer": "refunds"}).decision)
-print(gate.check({"answer": ""}).decision)
-```
-
-```text
-release
-block
-```
-
-### 호출을 관리하고 에이전트 실행하기
-
-런타임에서 권한을 확인해야 하는 호출은 `Context`나 [구성한 SDK 브리지](https://motif-agent.github.io/motif-doc/#a1/bridges)로 옮기세요. `App`에서는 에이전트, 모델, 도구, 검증기를 한곳에 등록할 수 있습니다. 다음 CLI 진입점은 외부 서비스 없이 에이전트를 실행합니다.
-
-`local_app.py`에 저장하고 같은 디렉터리에서 명령을 실행합니다.
-
-```python
-from motif.agent.devtools import AgentApp
-from motif.agent import App
-from motif.agent.sdk import Context, ReleaseResult
-
-
-def create_app() -> AgentApp:
-    app = App.development(banner=False, summary=False, trace=False)
-
-    @app.agent()
-    async def greet(ctx: Context, name: str) -> ReleaseResult:
-        return await ctx.release({"greeting": f"Hello, {name}"})
-
-    return app.agent_app()
-```
-
-```bash
-motif-agent run --app local_app:create_app --agent greet --input '{"name":"Ada"}'
-```
-
-## 보장 범위와 책임
-
-Motif는 관리 대상 호출에 정책을 적용하고, 송출 요청을 받은 값이 설정된 검증 조건을 충족하는지 판단합니다. Python 코드가 직접 수행하는 호출은 애플리케이션 책임입니다. 검증 통과는 해당 검증기가 구현한 조건을 충족했다는 뜻입니다. 응답을 보류해도 이미 실행된 도구의 효과는 남습니다.
-
-세부 계약은 [런타임 가이드](https://motif-agent.github.io/motif-doc/#c1), [효과 복구 가이드](https://motif-agent.github.io/motif-doc/#c3), [API 레퍼런스](https://motif-agent.github.io/motif-doc/#d1)에서 확인할 수 있습니다. [표준 레시피](docs/recipes.ko.md)는 재사용 가능한 블록을 조합하는 방법을 보여줍니다.
-
-## 개발 및 기여
-
-런타임 개발에는 [uv](https://docs.astral.sh/uv/)와 Make가 필요합니다. `make quality`로 린트, 타입 검사, 테스트를 실행하고 `make build`로 배포 패키지를 빌드합니다. 호환성 변경은 [변경 기록](CHANGELOG.md)을 참고하세요.
-
-## 라이선스
-
-[Apache 2.0](LICENSE)
+코드에 기여한다면 PR을 열기 전에 `make quality`를 실행해 주세요.

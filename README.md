@@ -1,26 +1,37 @@
+<p align="right"><a href="https://github.com/motif-agent/motif-agent/blob/main/README.ko.md">한국어</a></p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/banner.svg" alt="Motif — Mediate every call. Release what passes." width="100%">
+</p>
+
 # Motif
 
-[한국어](https://github.com/motif-agent/motif-agent/blob/main/README.ko.md) · [Developer documentation](https://motif-agent.github.io/motif-doc/#getting-started)
+A Python agent runtime that authorizes managed model and tool calls before they run and verifies results before your app sends them.
 
-Motif is a contract-based runtime for Python agents. It checks whether a model or tool call is allowed before dispatch and whether an agent’s proposed output meets policy before release. Your Python code still decides what to call, how to handle failures, and where to send a released result.
+[![CI](https://github.com/motif-agent/motif-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/motif-agent/motif-agent/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/motif-agent)](https://pypi.org/project/motif-agent/)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](https://pypi.org/project/motif-agent/)
+[![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/motif-agent/motif-agent/blob/main/LICENSE)
 
-Use Motif when a service needs to answer two questions independently: **may this call run?** and **may this result leave the agent?** For example, an assistant can read a policy document through an authorized route and release its answer only after a verifier checks the cited passage against the supplied evidence.
+[**Quick Start**](#quick-start) · [Developer docs](https://motif-agent.github.io/motif-doc/#getting-started) · [CLI demo](#cli-demo)
 
-## How it works
+## CLI demo
 
-1. **Register calls.** A model, tool, or SDK adapter has a route. Calls through the run context or a configured bridge are checked against the runtime’s rules before the adapter runs.
-2. **Declare checks.** A release policy names the verification dimensions a result must satisfy. Verifiers judge a snapshot of the candidate and the supplied evidence.
-3. **Use the release decision.** `ctx.release` returns the decision and reason. Send the released value from your application. A withholding decision leaves the candidate out of the result.
+Release a sourced answer, block an unsupported one, then inspect the run.
 
-## Quick start
+<img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/demo.gif" alt="Earlier CLI recording showing a sourced answer released, an answer without a source blocked, and the blocked run inspected with trace and the viewer." width="100%">
 
-Use Python 3.12 or later. Once v0.2.0 is available on PyPI, install it with pip.
+## Quick Start
+
+Python 3.12+. Install with `python -m pip install motif-agent==0.2.0` once published. Before release, use the source checkout with [uv](https://docs.astral.sh/uv/).
 
 ```bash
-python -m pip install motif-agent==0.2.0
+git clone https://github.com/motif-agent/motif-agent.git
+cd motif-agent
+uv sync --frozen
 ```
 
-Save this as `first_run.py` and run `python first_run.py`. The local model is a Python stand-in and needs no credentials. The verifier checks that the answer contains text.
+Save as `first_run.py` and run `python first_run.py` (or `uv run --frozen python first_run.py` from the source checkout). No API key needed.
 
 ```python
 import asyncio
@@ -30,26 +41,31 @@ from collections.abc import Sequence
 from motif.agent.sdk import Runtime, Snapshot, Verdict, VerificationResult, verifier
 
 
-async def local_model(request: dict) -> dict:
-    return {"answer": request["topic"]}
+async def draft_quote(request: dict) -> dict:
+    return {"quote": "Refunds are available for 30 days."}
 
 
-@verifier("answer.present", verifier_id="nonempty")
-def nonempty(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
-    answer = json.loads(subject.content)["answer"]
-    return VerificationResult(Verdict.PASS if answer.strip() else Verdict.FAIL)
+@verifier("quote.in_source", verifier_id="exact-quote")
+def exact_quote(
+    candidate: Snapshot, evidence: Sequence[Snapshot]
+) -> VerificationResult:
+    quote = json.loads(candidate.content)["quote"]
+    found = any(quote in json.loads(source.content) for source in evidence)
+    return VerificationResult(Verdict.PASS if quote and found else Verdict.FAIL)
 
 
 async def main() -> None:
     runtime = Runtime.development(
-        models={"local": local_model},
-        verifiers=[nonempty],
-        require=["answer.present"],
+        models={"draft": draft_quote},
+        verifiers=[exact_quote],
+        require=["quote.in_source"],
     )
     try:
-        async with runtime.run("first-run") as ctx:
-            candidate = await ctx.model("local", {"topic": "refunds"})
-            print((await ctx.release(candidate)).decision)
+        async with runtime.run("refund-policy") as ctx:
+            draft = await ctx.model("draft", {"question": "What is the refund window?"})
+            for source in ("Refunds are available for 30 days.", "All sales are final."):
+                result = await ctx.release(draft, evidence=[source])
+                print(result.decision.value, result.value)
     finally:
         await runtime.aclose()
 
@@ -58,76 +74,28 @@ asyncio.run(main())
 ```
 
 ```text
-release
+release {'quote': 'Refunds are available for 30 days.'}
+block None
 ```
 
-Change `"refunds"` to `""` to see `block`. This run uses development posture. The [deployment guide](https://motif-agent.github.io/motif-doc/#quickstart) explains how to configure SECURE posture.
+Same draft, different evidence. Motif withholds the quote when the source doesn’t contain it.
 
-## Adopt Motif in existing code
+## Add Motif to your agent
 
-### Check an output from existing code
+Start with `OutputGate` for existing outputs. Use the run context or a configured SDK bridge for calls you want Motif to authorize. Your app owns delivery and direct SDK calls. [Integration](https://motif-agent.github.io/motif-doc/#a1) · [Runtime boundaries](https://motif-agent.github.io/motif-doc/#c1) · [Production setup](https://motif-agent.github.io/motif-doc/#quickstart)
 
-Use `OutputGate` when the caller already has a candidate. Send the returned `result.value` only when `result.released` is true. Use `await gate.acheck(...)` inside an event loop.
+<details>
+<summary>Runtime architecture (light and dark)</summary>
 
-```python
-import json
-from collections.abc import Sequence
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/architecture-dark.svg">
+  <img src="https://raw.githubusercontent.com/motif-agent/motif-agent/main/.github/assets/architecture.svg" alt="Motif runtime architecture showing call mediation, verification, release and audit." width="100%">
+</picture>
 
-from motif.agent.sdk import OutputGate, Snapshot, Verdict, VerificationResult, verifier
+</details>
 
+## Get involved
 
-@verifier("answer.present", verifier_id="nonempty")
-def nonempty(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
-    answer = json.loads(subject.content)["answer"]
-    return VerificationResult(Verdict.PASS if answer.strip() else Verdict.FAIL)
+[Star Motif](https://github.com/motif-agent/motif-agent) · [Open an issue](https://github.com/motif-agent/motif-agent/issues) · [Changelog](https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md)
 
-
-gate = OutputGate(verifiers=[nonempty])
-print(gate.check({"answer": "refunds"}).decision)
-print(gate.check({"answer": ""}).decision)
-```
-
-```text
-release
-block
-```
-
-### Manage calls and run agents
-
-Move calls that need runtime authorization to `Context` or a [configured SDK bridge](https://motif-agent.github.io/motif-doc/#a1/bridges). Use `App` to assemble agents, models, tools, and verifiers. This small CLI entry point shows app registration with no external service.
-
-Save as `local_app.py` and run the command from its directory.
-
-```python
-from motif.agent.devtools import AgentApp
-from motif.agent import App
-from motif.agent.sdk import Context, ReleaseResult
-
-
-def create_app() -> AgentApp:
-    app = App.development(banner=False, summary=False, trace=False)
-
-    @app.agent()
-    async def greet(ctx: Context, name: str) -> ReleaseResult:
-        return await ctx.release({"greeting": f"Hello, {name}"})
-
-    return app.agent_app()
-```
-
-```bash
-motif-agent run --app local_app:create_app --agent greet --input '{"name":"Ada"}'
-```
-
-## Guarantees and boundaries
-
-Motif enforces policy for managed calls and checks the configured conditions on values submitted for release. Direct calls made by your Python code remain under application control. A passing verifier attests to the condition it implements. Withholding a response leaves any earlier tool effects in place.
-
-The [runtime guide](https://motif-agent.github.io/motif-doc/#c1), [effect recovery guide](https://motif-agent.github.io/motif-doc/#c3), and [API reference](https://motif-agent.github.io/motif-doc/#d1) cover the contracts behind these decisions. [Standard recipes](https://github.com/motif-agent/motif-agent/blob/main/docs/recipes.md) show how to compose the reusable blocks.
-
-## Development and contributing
-
-Contributors need [uv](https://docs.astral.sh/uv/) and Make. Run `make quality` to lint, type-check, and test the runtime. Run `make build` to build the distribution. See the [change log](https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md) for compatibility changes.
-
-## License
-
-[Apache 2.0](https://github.com/motif-agent/motif-agent/blob/main/LICENSE)
+Contributing code? Run `make quality` before opening a pull request.

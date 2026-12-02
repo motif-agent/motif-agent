@@ -1,0 +1,18 @@
+<p class="lead">로컬 Python 에이전트를 두 번 실행합니다. 모델은 등록한 경로로 호출되고, 같은 검증기가 첫 답변은 통과시키고 두 번째 답변은 차단합니다.</p>
+
+<h2 id="install">Motif 설치하기</h2>
+<p>Linux 또는 macOS에서 Python 3.12 이상을 사용합니다. v0.2.0이 배포되면 가상 환경에 해당 버전을 설치합니다.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install motif-agent==0.2.0</code></pre>
+
+<h2 id="run">검증기를 붙여 에이전트 실행하기</h2>
+<p>스크립트를 <code>first_agent.py</code>로 저장하고 활성화한 가상 환경에서 <code>python first_agent.py</code>를 실행합니다. 로컬 함수가 모델을 대신하므로 네트워크와 API 키가 필요 없습니다.</p>
+<div class="snip"><div class="snip-head"><span>first_agent.py</span><button class="copy" type="button" aria-label="Python 코드 복사">복사</button></div>
+<pre class="code" data-language="python" tabindex="0"><code>%%DEMO_CODE%%</code></pre></div>
+<pre class="code" data-language="txt" tabindex="0"><code>release ok
+block failed:answer.present</code></pre>
+
+<h2 id="decision">송출 결정 읽기</h2>
+<p><code>ctx.model</code>은 요청을 등록된 <code>local</code> 어댑터로 보냅니다. <code>ctx.release</code>는 후보를 평가할 때 <code>answer.present</code>에 필요한 검증기를 실행합니다. 두 번째 답변은 빈 문자열이므로 결과에 차단 사유만 남고 후보는 담기지 않습니다.</p>
+<p>애플리케이션은 <code>result.decision</code>이 <code>ReleaseDecision.RELEASE</code>일 때 반환된 <code>result.value</code>를 전달하세요. 이어서 <a href="#a1">애플리케이션에 적용하는 방법</a>을 살펴보고, 운영 트래픽을 받기 전에 <a href="#quickstart">SECURE 구성</a>을 설정합니다.</p>

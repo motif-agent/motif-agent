@@ -29,7 +29,6 @@
         marker.replaceWith(script);
       }
       source.remove();
-      window.motifDocs.ready();
       const skip = docs.querySelector('.skip[href="#main"]');
       skip.addEventListener("click", (event) => {
         event.preventDefault();

@@ -1,0 +1,52 @@
+<p class="lead">Import the main application API from <code>motif.agent.app</code> and runtime operations from <code>motif.agent.sdk</code>. <code>App</code> and <code>Module</code> are also available from <code>motif.agent</code>.</p>
+
+<h2 id="runtime">Runtime and application</h2>
+<table><thead><tr><th scope="col">Entry point</th><th scope="col">Contract</th></tr></thead><tbody>
+<tr><th scope="row"><code>App.development(...)</code></th><td>Local composition. Defaults include enforced release, summary output, development audit at <code>.motif/audit.jsonl</code> and conditional tracing when its optional dependencies are available. Use <code>audit=None</code> or <code>trace=False</code> to disable those outputs.</td></tr>
+<tr><th scope="row"><code>App.secure(...)</code></th><td>Application with explicit production policy, principals, keys, audit and journal. See <a href="#quickstart/configure">configuration</a>.</td></tr>
+<tr><th scope="row"><code>App.run(entry, *, run_id=None, principal=..., **kwargs)</code><br><code>await App.arun(...)</code></th><td>Run a registered name or async callable and return its result. The sync variant requires a thread without an active event loop. Supply an authenticated principal in SECURE posture.</td></tr>
+<tr><th scope="row"><code>Runtime.development(...)</code></th><td>Direct composition with <code>models</code>, <code>registered</code>, <code>verifiers</code>, <code>adapters</code> and optional <code>audit</code>. <code>require</code> and <code>revisable</code> default to empty. <code>enforce</code> defaults to <code>True</code>.</td></tr>
+<tr><th scope="row"><code>Runtime.run(external_id, principal=..., *, closing_seconds=30.0)</code></th><td>Async context manager yielding <code>Context</code>. An active or suspended ID can raise <code>RunIdActive</code>. A closing runtime refuses new runs with <code>RuntimeClosed</code>.</td></tr>
+</tbody></table>
+
+<h2 id="context">Context operations</h2>
+<table><thead><tr><th scope="col">Async method</th><th scope="col">Result</th></tr></thead><tbody>
+<tr><th scope="row"><code>model(name, value)</code><br><code>invoke(kind, resource, action, value)</code></th><td>Decoded JSON result from a managed call. Policy or route denial raises <code>MediationDenied</code>.</td></tr>
+<tr><th scope="row"><code>call(resource, action, value, *, effect_id)</code><br><code>retry(resource, action, value, *, effect_id)</code></th><td><code>EffectOutcome</code> for a journaled call. <code>call</code> is for a new effect and <code>retry</code> checks recovery eligibility for a recorded one.</td></tr>
+<tr><th scope="row"><code>verify(dimension_id, value, evidence=(), *, verifier_id=None)</code></th><td><code>Verdict</code>. Records the verdicts from eligible verifiers. An unknown dimension or verifier ID raises <code>SdkError</code>.</td></tr>
+<tr><th scope="row"><code>release(value, evidence=())</code></th><td><code>ReleaseResult</code> for the candidate and supplied evidence.</td></tr>
+</tbody></table>
+
+<h2 id="decorators">Declare components</h2>
+<ul>
+<li><code>@agent</code> marks an async entry point that takes <code>Context</code>. It can declare <code>requires</code>, <code>calls</code>, <code>calls_agents</code> and <code>delegates_to</code>.</li>
+<li><code>@block</code> identifies a reusable step. <code>@register(resource, action)</code> wraps an async tool and binds it to a managed route. Register the wrapped tool with the runtime before calling it.</li>
+<li><code>@verifier(dimension_id, verifier_id=...)</code> wraps a verifier on snapshots. <code>@app.check(...)</code> takes a decoded candidate and a list of decoded evidence. Return a boolean, a diagnostic code string, a <code>Verdict</code> or a <code>VerificationResult</code>.</li>
+</ul>
+
+<h2 id="results">Results and HTTP mapping</h2>
+<p><code>ReleaseResult</code> contains <code>decision</code>, <code>reason</code>, <code>diagnostics</code> and optional <code>content</code> and <code>unenforced</code>. <code>value</code> decodes content as JSON. <code>GateResult</code> also exposes <code>released</code>, <code>judged</code>, <code>enforced</code> and <code>run_id</code>.</p>
+<p><code>ReleaseResult.to_response()</code> and FastAPI’s <code>release_response</code> default to HTTP 200 for <code>release</code>, 202 for <code>human_review</code> and 422 for <code>block</code>, <code>abstain</code> and <code>revise</code>. Pass a <code>status_map</code> to override individual decisions. Exceptions use a <a href="#ts/http">separate mapping</a>.</p>
+
+<h2 id="configuration">Policy scope and capacity</h2>
+<p>With static policy layers, <code>policy_scope="agent"</code> scopes local requirements to each agent. <code>policy_scope="union"</code> combines declarations for static policy and is the mode for an active <code>PolicyHolder</code>, whose bundle defines the release requirements. Development defaults to <code>agent</code>.</p>
+<p><code>Runtime.local(..., limits=...)</code> accepts <code>RuntimeLimits</code> from <code>motif.agent.sdk.execution.limits</code>. With <code>App</code>, set <code>runtime_options={"limits": limits}</code>.</p>
+<table><thead><tr><th scope="col">Limit</th><th scope="col">Default</th></tr></thead><tbody>
+<tr><th scope="row"><code>max_open_runs</code>, <code>max_suspended_runs</code></th><td>1,024 each</td></tr>
+<tr><th scope="row"><code>max_outstanding_permits</code></th><td>4,096</td></tr>
+<tr><th scope="row"><code>max_evidence_records</code></th><td>65,536</td></tr>
+<tr><th scope="row"><code>max_agent_depth</code></th><td>200</td></tr>
+<tr><th scope="row"><code>max_parallel_verifications</code>, <code>max_verifications_in_flight</code></th><td>8 per verification batch, 64 across the runtime</td></tr>
+</tbody></table>
+<p>Permits expire after 30 seconds. Receipts have a default lifetime of five minutes. Policy can require fresher verification.</p>
+
+<h2 id="extensions">Extension interfaces</h2>
+<ul>
+<li><code>Adapter</code> and <code>Verifier</code> extend managed execution and verification. Use <code>Operation</code> for request metadata and <code>Snapshot</code> for verifier input.</li>
+<li><code>AuditSink</code>, <code>AsyncAuditSink</code> and <code>EventObserver</code> cover writes and observation. Connect a provider or framework through the <a href="#a1/bridges">integration interfaces</a>.</li>
+<li><code>ExecutionBackend</code> and <code>ExecutionRequest</code> define a separate run boundary. <code>NativeBackend</code> executes registered agents locally. <code>JournaledBackend</code> also records run state in a <code>RunStore</code>. Check <code>BackendCapability</code> before using backend-specific features.</li>
+</ul>
+
+<h2 id="upgrade">Upgrade from v0.1</h2>
+<p>Import SDK entry points from <code>motif.agent.sdk</code> and production assembly from <code>motif.agent.app</code>. If you imported directly from a module such as <code>motif.agent.sdk.runtime</code> or <code>motif.agent.ext.otel</code>, update the path. The OpenTelemetry integration is now at <code>motif.agent.ext.integrations.otel</code>.</p>
+<p>Pass an explicit principal to SECURE runs. Update clients that retried HTTP 503 after an audit failure to handle <code>502 effect_unaudited</code> and inspect effect certainty. For applications that record provider calls, route-less recordings require <code>Replayer(legacy_route=...)</code>. See the <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">change log</a> for other compatibility changes.</p>

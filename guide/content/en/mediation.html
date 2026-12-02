@@ -1,0 +1,13 @@
+<p class="lead">Register the calls your agent may attempt, then run them through the context. Motif can deny a managed operation before invoking its adapter.</p>
+
+<h2 id="routes">Routes and adapters</h2>
+<p>A <strong>route</strong> identifies an adapter by <code>(OperationKind, resource, action)</code>. <code>ctx.model(name, value)</code> targets <code>(MODEL_CALL, name, MODEL_ACTION)</code>, where <code>MODEL_ACTION</code> is <code>"complete"</code>. Use <code>ctx.invoke</code> for an explicit operation kind and route, and <code>ctx.call</code> or a registered tool for journaled execution. Passing <code>TOOL_CALL</code> to <code>invoke</code> raises <code>SdkError</code>.</p>
+<p>A low-level adapter receives canonical JSON bytes and an <code>Operation</code>, and returns JSON bytes. <code>json_adapter</code> adapts a Python JSON function to that interface. A route without an adapter fails with <code>MediationDenied</code> and reason <code>unregistered_operation</code>.</p>
+
+<h2 id="permits">Authorization and dispatch</h2>
+<p>An operation describes the route, principal, run, and payload digest. Configured checks can include permissions, call scope, active policy and information-flow rules. For an approved operation the kernel issues a short-lived, single-use <strong>permit</strong> for that operation. The kernel checks it at dispatch.</p>
+<p>When a managed request is denied, fix the route or the applicable grant. Retrying the same unauthorized request leaves the authorization decision unchanged. See <a href="#c3">effect recovery</a> once a tool may have been dispatched.</p>
+
+<h2 id="scopes">Scope calls to an agent</h2>
+<p>Use an agent’s <code>calls=</code> declaration to constrain the routes it can use. Service authorization still applies inside that scope. Pass the existing context for an in-run agent call. Use <code>ctx.delegate</code> when the child needs its own run identity. Delegation carries the caller’s route constraints and information-flow labels into the child and merges labels read by the child back into the parent.</p>
+<p>In a multi-tenant service, resolve permissions for the tenant of the authenticated request. See <a href="#quickstart/principals">tenant-aware principals</a> for directory configuration.</p>

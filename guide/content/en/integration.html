@@ -1,0 +1,25 @@
+<p class="lead">Add a release check to existing code, or bring selected calls under runtime authorization. The rest of your application can keep its Python control flow and existing clients.</p>
+
+<h2 id="output">Check a value from existing code</h2>
+<p>Construct <code>OutputGate(verifiers=[...])</code> with checks for your output. Call <code>gate.check(value, evidence=...)</code> from synchronous code or await <code>gate.acheck(...)</code> in an event loop. Deliver <code>result.value</code> only if <code>result.released</code>. Earlier calls that produced the candidate stay under application control.</p>
+<p>By default a standalone gate requires the dimensions of all supplied verifiers. Pass <code>require=</code> to select a subset. In production, pass <code>OutputGate(runtime=runtime)</code> and supply the authenticated principal when checking. Configure requirements and verifiers on that runtime.</p>
+
+<h2 id="app">Manage calls with an app</h2>
+<p>Use <code>App.development()</code> for local work. Register model functions with <code>app.model</code>, effectful tools with <code>@app.tool</code> and checks with <code>@app.check</code>. Inside <code>@app.agent</code>, call the model with the active <code>ctx</code> and submit the result to <code>ctx.release</code>. Use <code>app.run</code> from a synchronous entry point and <code>await app.arun</code> from async code.</p>
+<p>Complete registration before first access to <code>app.runtime</code>. Group declarations with <code>Module</code> and include them with <code>app.include</code>. Use <code>await app.aclose()</code> to release runtime resources and connections owned by the app.</p>
+
+<h2 id="fastapi">Expose a release decision over HTTP</h2>
+<p>Install the <code>fastapi</code> extra. This local endpoint opens one run per request and sends a response through the release-result adapter.</p>
+<pre class="code" data-language="python" tabindex="0"><code>%%SERVICE_CODE%%</code></pre>
+<p>Save as <code>service.py</code>. Serve it with an ASGI server, for example <code>uvicorn service:api</code> with Uvicorn installed, then request <code>GET /greeting</code>. A SECURE runtime requires <code>install(api, runtime, principal=...)</code>. Build the principal from verified request identity and use the release result in each response path.</p>
+
+<h2 id="bridges">Reuse an SDK client or framework</h2>
+<table><thead><tr><th scope="col">Integration</th><th scope="col">Managed path</th></tr></thead><tbody>
+<tr><th scope="row">HTTP and provider SDKs</th><td>Register a provider with <code>app.provider(name, origins=[...])</code>. Within the run, <code>app.http(name).client(ctx)</code> gives an HTTP client over the managed transport. <code>ctx.anthropic(...)</code> uses the registered Anthropic provider. Allow only the upstream origins your app needs.</td></tr>
+<tr><th scope="row">LangChain</th><td>The <code>langchain</code> extra exposes <code>chat_model_adapter</code> and <code>MediatedChatModel</code> in <code>motif.agent.ext.integrations.langchain</code>. Use <code>ainvoke</code> with the mediated model and register the matching model route.</td></tr>
+<tr><th scope="row">MCP</th><td>The <code>mcp</code> extra supports MCP connections and tools in <code>motif.agent.ext.integrations.mcp</code>. Register the configured tool as a managed route and assign recovery behavior appropriate to its side effects.</td></tr>
+</tbody></table>
+<p>Only operations sent through the configured transport or wrapper are mediated. For adapters you own, verify both the input and the output contract. Model and tool values must be representable in Motif’s JSON snapshot format. Use strings for exact decimal amounts that a float would round.</p>
+
+<h2 id="testing">Test both decisions</h2>
+<p>Use <code>motif.agent.sdk.testing.Scripted</code> to return predetermined model responses, and <code>RecordedEvents</code> as a runtime observer. Test an authorized route, a denied route that never calls its adapter, and a gate that withholds an invalid candidate. For effectful tools, add a test where dispatch may have happened and the provider response is lost.</p>

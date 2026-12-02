@@ -1,5 +1,3 @@
-<title>motif-agent 개발 가이드</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <style>
 :root {
   --ink: #37352f; --muted: #6f6e69; --brand: #0b6ec5; --primary: #1f78d1; --primary-hover: #1a67b3; --on-accent: #ffffff;
@@ -613,7 +611,7 @@ document.documentElement.lang = LANG;</script>
   <div class="langmenu notranslate"><button class="iconbtn langbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Language / 언어" title="Language / 언어"><svg class="ico" viewBox="0 0 24 24" data-ico="globe"></svg></button><div class="langpop" role="menu" hidden><button type="button" role="menuitemradio" data-lang="ko">한국어</button><button type="button" role="menuitemradio" data-lang="en">English</button></div></div></div>
 </header>
 <main id="main" tabindex="-1">%%VIEWS%%</main>
-<footer class="site-foot"><span>motif-agent 0.1.0 개발자 가이드</span><nav aria-label="바닥글"><a href="#a0">튜토리얼</a><a href="#play">플레이그라운드</a><a href="#ts">문제 해결</a></nav></footer>
+<footer class="site-foot"><span>Motif v0.2.0 개발자 가이드</span><nav aria-label="바닥글"><a href="#getting-started">시작하기</a><a href="#c1">런타임</a><a href="#ts">문제 해결</a></nav></footer>
 <div class="fab-fixed"><button class="fab sm" id="topbtn" type="button" aria-label="맨 위로" hidden><svg class="ico" viewBox="0 0 24 24" data-ico="up"></svg></button><button class="fab" id="tocfab" type="button" aria-label="이 페이지 목차 열기" aria-expanded="false" aria-controls="tocpop"><svg class="ico" viewBox="0 0 24 24" data-ico="toc"></svg></button></div>
 <div class="tocpop" id="tocpop" hidden></div>
 </div>
@@ -694,7 +692,6 @@ function i18nRevert() {
   i18nRecords = [];
   i18nBusy = false;
 }
-var ORDER = %%ORDER%%;
 var GLYPHS = {
   spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
   home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>',
@@ -789,30 +786,23 @@ var observer = "IntersectionObserver" in window ? new IntersectionObserver(funct
 }, { rootMargin: "-35% 0px -55% 0px" }) : null;
 if (observer) document.querySelectorAll("ol.steps > li[data-file]").forEach(function (li) { observer.observe(li); });
 
-function copyText(text, btn) {
-  function done() { setIcon(btn, "check", "복사됨"); setTimeout(function () { setIcon(btn, "copy", "복사"); }, 1400); }
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { setIcon(btn, "alert", "복사 안 됨"); });
-}
-function codeText(pre) { return Array.prototype.map.call(pre.querySelectorAll(".ln"), function (l) { return l.textContent === " " ? "" : l.textContent; }).join("\n"); }
-document.querySelectorAll("button.copy").forEach(function (btn) {
-  btn.addEventListener("click", function () {
-    var pre = btn.hasAttribute("data-copy-active") ? btn.closest(".codepanel").querySelector("pre.code.on") : btn.closest(".snip").querySelector("pre.code");
-    if (pre) copyText(codeText(pre), btn);
-  });
+document.getElementById("main").addEventListener("click", async function (event) {
+  var button = event.target.closest(".snip button.copy");
+  if (!button) return;
+  var pre = button.closest(".snip").querySelector("pre");
+  var label = button.getAttribute("aria-label");
+  try {
+    await navigator.clipboard.writeText(pre.textContent);
+    button.textContent = tr("복사됨");
+  } catch {
+    button.textContent = tr("복사 안 됨");
+  }
+  button.setAttribute("aria-label", button.textContent);
+  setTimeout(function () {
+    button.textContent = tr("복사");
+    button.setAttribute("aria-label", label);
+  }, 1400);
 });
-
-function filterBy(inputId, selector) {
-  var input = document.getElementById(inputId);
-  if (!input) return;
-  input.addEventListener("input", function () {
-    var q = input.value.trim().toLowerCase();
-    document.querySelectorAll(selector).forEach(function (el) { el.hidden = q && el.getAttribute("data-q").indexOf(q) < 0; });
-  });
-}
-filterBy("rq", ".rtable tbody tr");
-filterBy("tq", ".issue");
-filterBy("bq", "#btable tbody tr");
-
 
 function buildToc(view) {
   if (view.getAttribute("data-toc")) return;
@@ -825,7 +815,7 @@ function buildToc(view) {
     var outside = function (list) { return Array.prototype.filter.call(list, function (h) { return !h.closest("details"); }); };
     var heads = outside(docEl.querySelectorAll("h2"));
     if (heads.length < 2) heads = outside(docEl.querySelectorAll("h3"));
-    heads.forEach(function (h, i) { h.id = view.id + "-s" + i; items.push([h.id, h.textContent]); });
+    heads.forEach(function (h, i) { if (!h.id) h.id = view.id + "-s" + i; items.push([h.id, h.textContent]); });
   } else if (tutText) {
     tutText.querySelectorAll("ol.steps > li").forEach(function (li, i) {
       li.id = view.id + "-s" + i;
@@ -865,32 +855,56 @@ function buildToc(view) {
 }
 
 var ALIASES = %%ALIASES%%;
+var ANCHORS = %%ANCHORS%%;
+var viewLanguage;
+function localizeViews() {
+  if (viewLanguage === LANG) return;
+  viewLanguage = LANG;
+  document.querySelectorAll(".view").forEach(function (view) {
+    var article = view.querySelector(".doc");
+    var template = view.querySelector('template[data-language="' + LANG + '"]');
+    article.replaceChildren(template.content.cloneNode(true));
+    article.lang = LANG;
+    view.dataset.title = article.querySelector("h1").textContent;
+  });
+}
+function resolveDocRoute(page, anchor) {
+  var positional = page.match(/^v-(.+?)-(s\d+|h\d+|cp|rc)$/);
+  if (positional) { page = positional[1]; anchor = positional[2]; }
+  var alias = Object.hasOwn(ALIASES, page) ? ALIASES[page].split("/") : [];
+  page = alias[0] || page;
+  if (!Object.hasOwn(ANCHORS, page)) return { page: "getting-started", anchor: "" };
+  if (anchor.startsWith("v-" + page + "-")) anchor = anchor.slice(page.length + 3);
+  if (!ANCHORS[page].includes(anchor)) anchor = alias[1] || "";
+  return { page: page, anchor: anchor };
+}
 function resolveRoute() {
   var parts = (location.hash || "#getting-started").slice(1).split("/"), page = parts[0], anchor = "";
   try { anchor = decodeURIComponent(parts[1] || ""); } catch (e) {}
-  if (ALIASES[page]) { var alias = ALIASES[page].split("/"); page = alias[0]; anchor = anchor || alias[1] || ""; }
-  if (ORDER.indexOf(page) < 0) { page = "getting-started"; anchor = ""; }
-  return { page: page, anchor: anchor };
+  return resolveDocRoute(page, anchor);
 }
 function revealRoute(view, target) {
   var el = target.anchor && document.getElementById(view.id + "-" + target.anchor);
   if (el) { var d = el.closest("details"); if (d) d.open = true; el.scrollIntoView(); } else window.scrollTo(0, 0);
 }
 function route() {
-  var target = resolveRoute(), h = target.page;
+  var shell = window.motifDocs;
+  var target = shell ? shell.parseRoute() : resolveRoute(), h = target.page;
+  if (!document.getElementById("v-" + h)) return;
+  localizeViews();
   document.querySelectorAll(".view").forEach(function (v) { v.classList.toggle("on", v.id === "v-" + h); });
   var view = document.getElementById("v-" + h);
   var navKey = view.getAttribute("data-nav") || h;
   document.querySelectorAll(".nav-link").forEach(function (a) {
     if (a.getAttribute("data-v") === navKey) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  buildToc(view);
-  openNavFor(navKey);
+  if (!shell) buildToc(view);
   document.getElementById("crumb").textContent = view.getAttribute("data-title");
   var firstStep = view.querySelector("ol.steps > li[data-file]");
   if (firstStep) focusStep(firstStep);
   setMenu(false);
-  revealRoute(view, target);
+  if (shell) shell.onRoute(view);
+  else revealRoute(view, target);
 }
 window.addEventListener("hashchange", route);
 document.querySelectorAll("#themebtn, .themetoggle").forEach(function (btn) { btn.addEventListener("click", function () {
@@ -934,8 +948,6 @@ function rebuildDynamic() {
   });
   document.querySelectorAll("nav.toc").forEach(function (n) { n.remove(); });
   document.querySelectorAll(".view[data-toc]").forEach(function (v) { v.removeAttribute("data-toc"); });
-  if (window.pgRerender) window.pgRerender();
-  if (window.moReload) window.moReload();
   route();
 }
 function setLang(lang) {
@@ -981,104 +993,7 @@ function syncTop() { topbtn.hidden = window.scrollY < 320; }
 window.addEventListener("scroll", syncTop, { passive: true });
 topbtn.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
 
-document.querySelectorAll(".nav-section").forEach(function (sec) {
-  var label = sec.querySelector(":scope > span");
-  if (!label || label.textContent !== "README") return;
-  sec.classList.add("fold");
-  var b = document.createElement("button");
-  b.type = "button";
-  b.innerHTML = '<span>README</span><svg class="ico" viewBox="0 0 24 24">' + GLYPHS.chev + "</svg>";
-  b.setAttribute("aria-expanded", "false");
-  b.addEventListener("click", function () { var o = sec.classList.toggle("open"); b.setAttribute("aria-expanded", o ? "true" : "false"); });
-  sec.replaceChild(b, label);
-});
-function openNavFor(navKey) {
-  var link = document.querySelector('.nav-link[data-v="' + navKey + '"]');
-  var sec = link && link.closest(".nav-section.fold");
-  if (sec && !sec.classList.contains("open")) { sec.classList.add("open"); sec.querySelector("button").setAttribute("aria-expanded", "true"); }
-}
 
-
-(function () {
-  var dataEl = document.getElementById("pg-data");
-  if (!dataEl) return;
-  var data = JSON.parse(dataEl.textContent);
-  var nodes = {}; data.nodes.forEach(function (n) { nodes[n.id] = n; });
-  var canvas = document.querySelector(".pg-canvas");
-  var stepsEl = document.getElementById("pg-steps"), eventsEl = document.getElementById("pg-events");
-  var scn = data.scenarios[0], idx = 0, timer = null, picked = null;
-  function esc(t) { var d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
-  function showNode(id) {
-    picked = id;
-    var n = nodes[id];
-    document.querySelectorAll(".pg-node").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-node") === id ? "true" : "false"); });
-    document.getElementById("pg-node-body").innerHTML =
-      '<b style="font-size:15px">' + esc(n.title) + '</b> <span class="tag t-mute">' + esc(n.layer) + "</span>" +
-      '<p style="margin:8px 0 4px;font-size:13.5px">' + esc(n.role) + "</p>" +
-      '<dl class="nd-k"><dt>코드 위치</dt><dd><code>' + esc(n.file) + '</code></dd></dl>' +
-      '<b style="font-size:12px;color:var(--muted)">보장과 한계</b><ul class="nd-g">' + n.guard.map(function (g) { return "<li>" + esc(g) + "</li>"; }).join("") + "</ul>" +
-      '<a href="#' + n.link[0] + '">' + esc(tr(n.link[1])) + tr(" 자세히 →") + "</a>";
-  }
-  function render() {
-    var bad = false;
-    document.querySelectorAll(".pg-node").forEach(function (b) { b.classList.remove("cur", "visited", "bad"); });
-    document.querySelectorAll(".pg-edge").forEach(function (p) { p.classList.remove("on", "bad"); });
-    for (var i = 0; i <= idx; i++) {
-      var s = scn.steps[i], el = canvas.querySelector('[data-node="' + s.node + '"]');
-      if (i < idx) el.classList.add("visited");
-      if (s.status === "bad") el.classList.add("bad");
-    }
-    var cur = scn.steps[idx];
-    var curEl = canvas.querySelector('[data-node="' + cur.node + '"]');
-    curEl.classList.add("cur"); curEl.classList.toggle("bad", cur.status === "bad");
-    var wrapEl = canvas.parentNode;
-    if (wrapEl.scrollWidth > wrapEl.clientWidth) wrapEl.scrollTo({ left: Math.max(0, curEl.offsetLeft + canvas.offsetLeft - wrapEl.clientWidth / 2 + curEl.offsetWidth / 2), behavior: "smooth" });
-    cur.edges.forEach(function (e) { var p = canvas.querySelector('[data-edge="' + e + '"]'); if (p) { p.classList.add("on"); if (cur.status === "bad") p.classList.add("bad"); } });
-    canvas.classList.add("playing");
-    stepsEl.innerHTML = scn.steps.map(function (s, i) {
-      var cls = (i < idx ? "done" : i === idx ? "cur" : "") + (s.status === "bad" && i <= idx ? " bad" : "");
-      return '<li class="' + cls + '" data-i="' + i + '"' + (i === idx ? ' aria-current="step"' : "") + '><span class="vs-dot">' + (i < idx ? (s.status === "bad" ? "!" : "✓") : i + 1) + "</span><span><b>" + esc(nodes[s.node].title) + "</b><small>" + esc(s.text) + "</small>" + (s.code && i === idx ? '<code class="vs-code">' + esc(s.code) + "</code>" : "") + "</span></li>";
-    }).join("");
-    var rows = [];
-    for (var j = 0; j <= idx; j++) { var ev = scn.steps[j].event; if (ev) rows.push([ev, scn.steps[j].status]); }
-    eventsEl.innerHTML = rows.length ? rows.map(function (r, k) { var parts = r[0].split(":"); return "<tr><td>" + (k + 1) + "</td><td><code>" + esc(parts[0]) + "</code></td><td>" + (parts[1] ? '<span class="tag ' + (r[1] === "bad" ? "t-bad" : "t-ok") + '">' + esc(parts[1]) + "</span>" : '<span class="tag t-mute">기록</span>') + "</td></tr>"; }).join("") : '<tr><td colspan="3" class="muted">아직 기록된 이벤트가 없습니다</td></tr>';
-    document.getElementById("pg-count").textContent = tr(scn.title) + " · " + (idx + 1) + " / " + scn.steps.length + tr(" 단계");
-    document.getElementById("pg-sum").textContent = scn.summary;
-    document.getElementById("pg-prev").disabled = idx === 0;
-    document.getElementById("pg-next").disabled = idx === scn.steps.length - 1;
-    showNode(cur.node);
-  }
-  function stop() { if (timer) { clearInterval(timer); timer = null; setIcon(document.getElementById("pg-play"), "play", "자동 재생"); } }
-  function go(i) { idx = Math.max(0, Math.min(scn.steps.length - 1, i)); render(); }
-  function pick(id) {
-    stop();
-    scn = data.scenarios.filter(function (s) { return s.id === id; })[0]; idx = 0;
-    document.querySelectorAll(".pg-bar .chip").forEach(function (c) { c.classList.toggle("on", c.getAttribute("data-scn") === id); });
-    render();
-  }
-  document.querySelectorAll(".pg-bar .chip").forEach(function (c) { c.addEventListener("click", function () { pick(c.getAttribute("data-scn")); }); });
-  document.getElementById("pg-prev").addEventListener("click", function () { stop(); go(idx - 1); });
-  document.getElementById("pg-next").addEventListener("click", function () { stop(); go(idx + 1); });
-  document.getElementById("pg-reset").addEventListener("click", function () { stop(); go(0); });
-  document.getElementById("pg-play").addEventListener("click", function () {
-    if (timer) { stop(); return; }
-    if (idx === scn.steps.length - 1) go(0);
-    setIcon(this, "pause", "멈춤");
-    timer = setInterval(function () { if (idx >= scn.steps.length - 1) stop(); else go(idx + 1); }, 1400);
-  });
-  stepsEl.addEventListener("click", function (e) { var li = e.target.closest("li[data-i]"); if (li) { stop(); go(+li.getAttribute("data-i")); } });
-  canvas.querySelectorAll(".pg-node").forEach(function (b) { b.addEventListener("click", function () { showNode(b.getAttribute("data-node")); document.getElementById("pg-node").scrollIntoView({ behavior: "smooth", block: "nearest" }); }); });
-  document.querySelector(".pg-canvas-wrap").addEventListener("keydown", function (e) {
-    if (e.key === "ArrowRight") { e.preventDefault(); stop(); go(idx + 1); }
-    if (e.key === "ArrowLeft") { e.preventDefault(); stop(); go(idx - 1); }
-  });
-  window.addEventListener("hashchange", stop);
-  window.pgRerender = function () { var keep = idx; pick(scn.id); go(keep); };
-  pick(data.scenarios[0].id);
-})();
 route();
 syncTop();
-</script>
-<script>
-%%MOTION%%
 </script>

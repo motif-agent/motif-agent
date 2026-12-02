@@ -1,0 +1,27 @@
+<p class="lead">Use <code>App.secure</code> to assemble a production runtime with signed policy, authenticated principals, receipt signing, audit and a durable effect journal.</p>
+
+<h2 id="configure">Assemble a SECURE app</h2>
+<ol>
+<li>Install the <code>asymmetric</code> extra for Ed25519. Author and sign a <code>PolicyBundle</code> where you manage policy keys, using <code>seal</code>. Configure a <code>PolicyHolder</code> with the trusted verification key and offer the signed bundle before startup. Keep the policy signing key out of the serving process.</li>
+<li>Set a policy layer with <code>required_dimensions=frozenset({"answer.present"})</code> for the configuration below. Securely load a separate receipt signing key and supply an async model adapter. Create the data directory on durable storage writable by the service.</li>
+<li>Register handlers and checks before calling <code>require_secure_posture(app)</code>. It rejects development posture and weakened protections. Check readiness before routing traffic.</li>
+</ol>
+<p>This configuration function takes the accepted policy, receipt key and provider adapter from the host service. Its file journal is for a single process. The verifier checks the shape of the answer and whether it contains text.</p>
+<div class="snip"><div class="snip-head"><span>secure_app.py</span><button class="copy" type="button" aria-label="Copy Python code">Copy</button></div>
+<pre class="code" data-language="python" tabindex="0"><code>%%SECURE_CODE%%</code></pre></div>
+
+<h2 id="principals">Resolve identity and grants per request</h2>
+<p>Construct a <code>PrincipalContext</code> with the authenticated requester, the agent acting on the request, the service identity and the tenant ID. Pass it to <code>app.arun("answer", principal=principal, topic=...)</code>. For the configuration above the tenant is <code>workspace</code> and the three identities must match the grants. The default local principal is refused in SECURE posture.</p>
+<p><code>StaticDirectory(tenants=...)</code> looks up only the request tenant’s grants plus any grants under <code>SHARED_TENANT</code>. <code>StaticDirectory(grants)</code> provides the same grants across tenants. Implement <code>permissions_for(ref, tenant_id)</code> on a custom directory to make lookup tenant-aware.</p>
+
+<h2 id="storage">Choose storage for your workers</h2>
+<p>Use a file journal in a single process or a <code>PostgresEffectJournal</code> across workers or replicas. Install the <code>postgres</code> extra and call <code>motif.agent.ext.storage.postgres.create_schema(dsn)</code> before starting workers, including when upgrading an earlier schema. Its leases fence competing recovery attempts. <code>max_dispatch_seconds</code> defaults to <code>lease_seconds</code>, which defaults to 30 seconds. An attempt that exceeds the dispatch deadline has an uncertain outcome.</p>
+<p>Coordinate audit and policy state storage separately from the journal. Configure file paths and any rollback floor appropriate to your deployment. A file journal opened by a parent process must not be reused in a forked worker.</p>
+
+<h2 id="lifecycle">Check readiness and drain on shutdown</h2>
+<p>Read <code>app.runtime.security_report()</code> for configured protections and <code>(await app.runtime.health()).ready</code> for store readiness. <code>motif-agent check --app module:factory --posture secure --live</code> checks both for an <code>AgentApp</code> entry point. Exit code <code>5</code> indicates a failed live check.</p>
+<p><code>await app.aclose(drain_seconds=30)</code> refuses new runs, waits for in-flight runs up to the budget and closes resources. With the argument omitted it closes immediately. Close injected provider transports separately because they belong to their caller.</p>
+
+<h2 id="updates">Update active policy</h2>
+<p>Offer a newly signed bundle to the holder. The holder checks validity and version or rollback rules. A bound runtime also rejects a bundle that requires an unavailable verifier dimension. A rejected update leaves the active bundle in place, and offering the already active bundle is a no-op.</p>
+<p><code>MOTIF_ENV=production</code> rejects development runtime construction. Development report mode is for observing verification shortfalls. Use SECURE posture for enforced release in production.</p>

@@ -1,0 +1,25 @@
+<p class="lead">기존 코드에 결과 검사를 붙이거나, 권한을 확인할 호출을 골라 런타임에 연결할 수 있습니다. 애플리케이션의 나머지 부분에서는 기존 Python 제어 흐름과 클라이언트를 그대로 사용할 수 있습니다.</p>
+
+<h2 id="output">기존 코드의 결과 검사하기</h2>
+<p>출력 검증기를 <code>OutputGate(verifiers=[...])</code>에 등록합니다. 동기 코드에서는 <code>gate.check(value, evidence=...)</code>를 호출하고 이벤트 루프 안에서는 <code>gate.acheck(...)</code>를 기다립니다. <code>result.released</code>가 참일 때만 <code>result.value</code>를 전달하세요. 후보를 생성한 앞선 호출은 애플리케이션이 관리합니다.</p>
+<p>독립형 게이트는 기본적으로 전달한 모든 검증 차원을 요구합니다. 일부만 요구하려면 <code>require=</code>를 지정하세요. 운영에서는 <code>OutputGate(runtime=runtime)</code>을 사용하고 검사할 때 인증된 주체를 넘깁니다. 검증기와 요구사항은 해당 런타임에 구성합니다.</p>
+
+<h2 id="app">앱에서 호출 관리하기</h2>
+<p>로컬 개발에는 <code>App.development()</code>를 사용합니다. 모델 함수는 <code>app.model</code>, 효과를 일으키는 도구는 <code>@app.tool</code>, 검증기는 <code>@app.check</code>로 등록합니다. <code>@app.agent</code> 내부에서는 활성 <code>ctx</code>로 모델을 호출하고 <code>ctx.release</code>에 결과를 제출합니다. 동기 진입점에서는 <code>app.run</code>, 비동기 코드에서는 <code>await app.arun</code>을 사용하세요.</p>
+<p><code>app.runtime</code>에 처음 접근하기 전에 등록을 마칩니다. 관련 선언은 <code>Module</code>로 묶어 <code>app.include</code>로 추가할 수 있습니다. 런타임과 앱이 소유한 연결을 정리하려면 <code>await app.aclose()</code>를 호출합니다.</p>
+
+<h2 id="fastapi">HTTP로 송출 결정 전달하기</h2>
+<p><code>fastapi</code> 추가 의존성을 설치합니다. 아래 로컬 엔드포인트는 요청마다 실행을 하나 열고 송출 결정을 HTTP 응답으로 변환합니다.</p>
+<pre class="code" data-language="python" tabindex="0"><code>%%SERVICE_CODE%%</code></pre>
+<p><code>service.py</code>로 저장합니다. Uvicorn을 설치했다면 <code>uvicorn service:api</code>와 같이 ASGI 서버로 실행한 뒤 <code>GET /greeting</code>을 요청합니다. SECURE 런타임에는 <code>install(api, runtime, principal=...)</code>이 필요합니다. 검증된 요청 신원에서 주체를 만들고 각 응답 경로에서 송출 결정을 사용하세요.</p>
+
+<h2 id="bridges">기존 SDK와 프레임워크 연결하기</h2>
+<table><thead><tr><th scope="col">통합 대상</th><th scope="col">관리 경로</th></tr></thead><tbody>
+<tr><th scope="row">HTTP와 공급자 SDK</th><td><code>app.provider(name, origins=[...])</code>로 공급자를 등록합니다. 실행 안에서 <code>app.http(name).client(ctx)</code>로 관리 전송 계층을 사용하는 HTTP 클라이언트를 얻습니다. <code>ctx.anthropic(...)</code>은 등록된 Anthropic 공급자를 사용합니다. 애플리케이션에 필요한 업스트림 오리진만 허용하세요.</td></tr>
+<tr><th scope="row">LangChain</th><td><code>langchain</code> 추가 의존성을 설치하면 <code>motif.agent.ext.integrations.langchain</code>의 <code>chat_model_adapter</code>와 <code>MediatedChatModel</code>을 사용할 수 있습니다. 대응하는 모델 경로를 등록하고 중재 모델의 <code>ainvoke</code>를 사용하세요.</td></tr>
+<tr><th scope="row">MCP</th><td><code>mcp</code> 추가 의존성을 설치하면 <code>motif.agent.ext.integrations.mcp</code>에서 MCP 연결과 도구를 사용할 수 있습니다. 구성한 도구를 관리 경로에 등록하고 부수 효과에 맞는 복구 방식을 지정합니다.</td></tr>
+</tbody></table>
+<p>구성한 전송 계층이나 래퍼를 거친 작업이 중재 대상입니다. 직접 작성한 어댑터에서는 입력과 출력의 계약을 모두 검사하세요. 모델과 도구 값은 Motif의 JSON 스냅샷으로 표현할 수 있어야 합니다. 부동소수점으로 반올림될 수 있는 정확한 소수 값은 문자열로 전달합니다.</p>
+
+<h2 id="testing">호출과 송출 결정 테스트하기</h2>
+<p><code>motif.agent.sdk.testing.Scripted</code>로 모델 응답을 고정하고 <code>RecordedEvents</code>를 런타임 옵저버로 연결합니다. 허용된 호출, 어댑터를 실행하기 전에 거부되는 호출, 유효하지 않은 후보를 보류하는 송출을 각각 테스트하세요. 효과가 있는 도구는 디스패치했을 수 있으나 공급자의 응답을 잃은 경우도 확인합니다.</p>

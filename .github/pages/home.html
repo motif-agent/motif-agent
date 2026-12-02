@@ -17,9 +17,8 @@
 
   <main id="home-main" class="home-wrap" tabindex="-1">
     <section class="home-hero" aria-labelledby="home-title">
-      <p class="home-kicker">The Governed Agent Runtime</p>
-      <h1 id="home-title">Trust is not a prompt.<br><span>It's a runtime property.</span></h1>
-      <p class="home-lede">Build AI agents with explicit authority, verifiable execution, and controlled release.</p>
+      <h1 id="home-title">Control agent calls.<br><span>Verify results before release.</span></h1>
+      <p class="home-lede">Motif is a contract-based runtime for Python agents. Register the operations your agent can call, then define the checks a result needs before your application delivers it.</p>
       <div class="home-actions">
         <a class="home-button solid" href="#home-start">Get started <span aria-hidden="true">→</span></a>
         <a class="home-button outline" href="#c1">Explore the runtime <span aria-hidden="true">↗</span></a>
@@ -38,14 +37,14 @@
       <div class="runtime-grid">
         <svg class="runtime-map" viewBox="0 0 1090 332" role="img" aria-labelledby="runtime-map-title runtime-map-description">
           <title id="runtime-map-title">Mediated calls and controlled release</title>
-          <desc id="runtime-map-description">The kernel evaluates an agent request before issuing a Permit for an adapter call. Tool calls also track effects in the journal. Separately, the Release Gate checks required verification evidence for a proposed output. Each path emits audit events.</desc>
+          <desc id="runtime-map-description">The kernel evaluates an agent request before issuing a Permit for an adapter call. Journaled tool calls record intent before dispatch. Separately, the Release Gate checks required verification evidence for a proposed output. Each path emits audit events.</desc>
           <defs><marker id="runtime-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1l5 3-5 3" fill="none" stroke="#737373"/></marker></defs>
           <text class="map-label" x="25" y="34">CALL MEDIATION</text>
           <text class="map-label" x="25" y="188">OUTPUT RELEASE</text>
           <path class="map-arrow deny-edge" d="M336 56V42H990V54"/>
           <path class="map-arrow" d="M203 80H244"/><path class="map-arrow map-after-policy" d="M425 80H466 M647 80H688"/>
           <path class="map-arrow map-after-policy" d="M869 80H908"/>
-          <path class="map-arrow journal-edge map-after-policy" d="M780 104v33H648"/>
+          <path class="map-arrow journal-edge map-after-policy" d="M556 104v14 M647 136h133v-32"/>
           <path class="map-arrow" d="M203 234H244 M425 234H466 M647 234H688 M869 234H908"/>
           <path class="map-tap" d="M112 104v46h956 M990 104v46 M112 258v34h878v-34 M778 258v34 M555 258v34"/>
           <path class="map-tap" d="M1068 150v142H990"/>
@@ -65,7 +64,7 @@
           <text class="map-event" x="149" y="315" data-runtime-event>operation.authorized  /  verification.completed  /  release.decided</text>
         </svg>
         <div class="runtime-compact">
-          <div><h3>Call mediation</h3><p>Agent request → Policy evaluation <span class="compact-after-policy"> → Permit → Mediated execution</span></p><p class="runtime-note">Effect Journal tracks tool effects.</p><strong class="call-state" data-runtime-call>Authorized</strong></div>
+          <div><h3>Call mediation</h3><p>Agent request → Policy evaluation <span class="compact-after-policy"> → Permit → Mediated execution</span></p><p class="runtime-note">The journal records tool intent before dispatch.</p><strong class="call-state" data-runtime-call>Authorized</strong></div>
           <div><h3>Output release</h3><p>Output candidate → Verification → Receipt → Release Gate</p><p class="runtime-note" data-runtime-receipt>Receipt / PASS</p><strong class="release-state" data-runtime-result>Released</strong></div>
           <div><h3>Audit trace</h3><p class="runtime-note" data-runtime-event>operation.authorized / verification.completed / release.decided</p></div>
         </div>
@@ -74,33 +73,32 @@
     </figure>
 
     <section class="home-section" aria-labelledby="home-guarantees">
-      <p class="home-kicker">Core guarantees</p>
-      <h2 id="home-guarantees">Prompts guide behavior.<br>Runtimes enforce boundaries.</h2>
+      <h2 id="home-guarantees">What the runtime controls</h2>
       <dl class="home-contracts">
         <div><dt>Permit</dt><dd>A mediated call runs only with a single-use Permit bound to the request that was authorized.</dd><dd><a href="#c2">Permit and the kernel ↗</a></dd></div>
-        <div><dt>Effect Journal</dt><dd>Tool intent is recorded before dispatch. An uncertain outcome is never retried automatically.</dd><dd><a href="#c3">Effect Journal ↗</a></dd></div>
-        <div><dt>Receipt</dt><dd>Each verifier verdict is signed evidence tied to the digest of the candidate it judged.</dd><dd><a href="#c4">Verification and Receipt ↗</a></dd></div>
-        <div><dt>Release Gate</dt><dd>Output is released only with valid passing evidence for every dimension the policy requires.</dd><dd><a href="#c5">Release Gate ↗</a></dd></div>
-        <div><dt>Audit</dt><dd>Every mediated call and decision is recorded as an audit event.</dd><dd><a href="#audit">Audit events ↗</a></dd></div>
+        <div><dt>Effect Journal</dt><dd>Journaled tools record intent before dispatch. Uncertain outcomes require recovery.</dd><dd><a href="#c3">Effect Journal ↗</a></dd></div>
+        <div><dt>Receipt</dt><dd>A receipt binds a verifier verdict to the candidate and its verification context.</dd><dd><a href="#c4">Verification and Receipt ↗</a></dd></div>
+        <div><dt>Release Gate</dt><dd>In enforcement mode the gate releases a candidate when it meets the active release policy.</dd><dd><a href="#c5">Release Gate ↗</a></dd></div>
+        <div><dt>Audit</dt><dd>Audit events report what Motif authorized, verified, and decided.</dd><dd><a href="#audit">Audit events ↗</a></dd></div>
       </dl>
-      <p class="home-note">The application chooses which calls to mediate and which verification dimensions to require. Direct SDK or HTTP calls outside the runtime remain under application control. <a class="home-text-link" href="#c1/boundaries">What is and is not guaranteed ↗</a></p>
+      <p class="home-note">The application chooses which calls to mediate and which verification dimensions to require. Direct SDK or HTTP calls outside the runtime remain under application control. <a class="home-text-link" href="#c1/boundaries">Runtime boundaries ↗</a></p>
     </section>
 
     <section class="home-section home-developer" id="home-start" tabindex="-1" aria-labelledby="home-python">
       <div>
         <p class="home-kicker">Getting started</p>
-        <h2 id="home-python">Python is enough.</h2>
+        <h2 id="home-python">Run your first agent</h2>
         <p>Use a plain Python function as the model adapter. A verifier checks the proposed answer, and the runtime makes the release decision.</p>
-        <p class="home-note">Python 3.12+ · Linux or macOS · No model API key. Install from PyPI.</p>
-        <pre class="home-install"><code>python -m pip install motif-agent
+        <p class="home-note">Python 3.12+ on Linux or macOS. Install v0.2.0 with pip once it is available on PyPI.</p>
+        <pre class="home-install"><code>python -m pip install motif-agent==0.2.0
 python demo.py</code></pre>
-        <p class="home-note">This example uses the development runtime and a single rule for phone numbers.</p>
+        <p class="home-note">Save the script as <code>demo.py</code>. It uses the development runtime and a local model stand-in.</p>
         <a class="home-text-link" href="#getting-started">Install and run step by step ↗</a>
       </div>
       <div class="home-code">
         <div class="home-code-bar"><span>demo.py</span><button id="home-copy" type="button">Copy</button></div>
         <pre tabindex="0"><code id="home-demo-code">%%DEMO_CODE%%</code></pre>
-        <div class="home-output"><span>Expected output</span><code><span class="home-released">release ok</span><br>block failed:support.no_phone_number</code></div>
+        <div class="home-output"><span>Expected output</span><code><span class="home-released">release ok</span><br>block failed:answer.present</code></div>
         <span class="home-visually-hidden" id="home-copy-status" role="status"></span>
       </div>
     </section>
@@ -110,24 +108,20 @@ python demo.py</code></pre>
       <h2 id="home-docs-title">Understand the runtime.</h2>
       <nav class="home-doc-links" aria-label="Documentation entry points">
         <a href="#getting-started"><strong>Get Started <span aria-hidden="true">↗</span></strong><span>Install it and run a verifier locally.</span></a>
-        <a href="#a0"><strong>Learn <span aria-hidden="true">↗</span></strong><span>Build a governed FastAPI agent.</span></a>
+        <a href="#a1"><strong>Integration <span aria-hidden="true">↗</span></strong><span>Add a release check or manage calls in existing code.</span></a>
         <a href="#c1"><strong>Runtime <span aria-hidden="true">↗</span></strong><span>How calls, effects, and releases are decided.</span></a>
-        <a href="#quickstart"><strong>Operations <span aria-hidden="true">↗</span></strong><span>Run it with a gateway, audit store, and evaluation.</span></a>
-        <a href="#d1"><strong>Reference <span aria-hidden="true">↗</span></strong><span>The API, reason codes, and standard blocks.</span></a>
+        <a href="#quickstart"><strong>Operations <span aria-hidden="true">↗</span></strong><span>Configure identity, policy, readiness, and storage.</span></a>
+        <a href="#d1"><strong>Reference <span aria-hidden="true">↗</span></strong><span>Find Python entry points, defaults, and result types.</span></a>
       </nav>
     </section>
 
-    <section class="home-final" aria-labelledby="home-final-title">
-      <h2 id="home-final-title">Build with explicit guarantees.</h2>
-      <div class="home-actions"><a class="home-button solid" href="#home-start">Get started <span aria-hidden="true">→</span></a><a class="home-button outline" href="https://github.com/motif-agent/motif-agent">View on GitHub <span aria-hidden="true">↗</span></a></div>
-    </section>
   </main>
 
   <footer class="home-footer">
     <div class="home-wrap home-footer-inner">
       <a class="home-brand" href="#home">motif-agent</a>
       <nav aria-label="Project links"><a href="#getting-started">Documentation</a><a href="#c1">Runtime</a><a href="https://github.com/motif-agent/motif-agent">GitHub</a><a href="https://github.com/motif-agent/motif-doc/blob/main/LICENSE" aria-label="Documentation license, Apache 2.0">Docs license</a></nav>
-      <span class="home-kicker">Guide for v0.1.0</span>
+      <span class="home-kicker">Guide for v0.2.0</span>
     </div>
   </footer>
 </div>

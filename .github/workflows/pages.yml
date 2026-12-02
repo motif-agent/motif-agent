@@ -8,8 +8,8 @@ on:
       - ".github/workflows/pages.yml"
       - ".github/pages/**"
       - ".github/assets/**"
-      - "guide/generator/sitemap.json"
-      - "guide/generator/start/demo.py"
+      - "guide/content/**"
+      - "guide/generator/**"
   workflow_dispatch:
 
 permissions:
@@ -31,7 +31,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Prepare site
-        run: python3 .github/pages/build.py
+        run: |
+          python3 guide/generator/build.py --check
+          python3 .github/pages/build.py
 
       - uses: actions/configure-pages@v5
 

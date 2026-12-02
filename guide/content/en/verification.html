@@ -1,0 +1,20 @@
+<p class="lead">Verification evaluates a candidate against a named condition. Release uses the active policy to decide whether the evidence for that candidate is sufficient.</p>
+
+<h2 id="evidence">Bind evidence to a candidate</h2>
+<p>A <strong>dimension</strong> names a condition such as “each quoted passage appears in the supplied documents.” A verifier takes a <code>Snapshot</code> of the candidate and a sequence of evidence snapshots. It returns a <code>VerificationResult</code> with <code>PASS</code>, <code>FAIL</code>, <code>UNKNOWN</code> or <code>NOT_APPLICABLE</code> and optional diagnostics.</p>
+<p>A <strong>receipt</strong> is the runtime’s signed record of a verifier verdict. Relevant checks bind it to the candidate digest, run, policy basis and declared evidence context. Pass the same evidence to explicit <code>ctx.verify</code> and <code>ctx.release</code>. If you revise the candidate or evidence, submit updated values to the gate. The runtime runs missing required checks and validates the receipts it uses.</p>
+<p>Validate the verifier itself. A citation check can establish that a quotation exists in the supplied text. The application still needs a trusted source and a check that connects the citation to the claim.</p>
+
+<h2 id="decisions">Handle a release decision</h2>
+<table><thead><tr><th scope="col">Decision</th><th scope="col">Application action</th></tr></thead><tbody>
+<tr><th scope="row"><code>release</code></th><td>Use the released value. In development report mode, inspect <code>unenforced</code> or <code>GateResult.enforced</code> to distinguish a reported shortfall.</td></tr>
+<tr><th scope="row"><code>revise</code></th><td>Build a new candidate from the diagnostics and submit it for release.</td></tr>
+<tr><th scope="row"><code>abstain</code></th><td>Withhold the candidate. Inspect the reason for missing or insufficient verification.</td></tr>
+<tr><th scope="row"><code>block</code></th><td>Withhold the candidate. Inspect the reason for a failed check, a policy denial, or unavailable audit.</td></tr>
+<tr><th scope="row"><code>human_review</code></th><td>Withhold the candidate and route the case to the application’s review process.</td></tr>
+</tbody></table>
+<p>Use <code>reason</code> and diagnostics when choosing a recovery action. Policy can require certain methods, freshness or independence, and can explicitly accept <code>NOT_APPLICABLE</code> for a dimension.</p>
+
+<h2 id="delivery">Choose a delivery boundary</h2>
+<p><code>ctx.release</code> evaluates a value inside a run. <code>OutputGate</code> provides a release check around existing code. The application owns every path that sends data to a user or another service. For streamed text, <code>VerifiedStream.for_context(sink, ctx)</code> buffers UTF-8 bytes up to <code>max_buffer_bytes</code>. Call <code>finish()</code> to gate the complete text before writing it to the sink. On denial it aborts without emitting the candidate. A sink failure after emission begins can leave a partial delivery.</p>
+<p>Development report mode allows release for verification shortfalls and preserves the judgement. Integrity failures, an unavailable policy and fail-closed audit errors still withhold the result. SECURE posture requires enforcement.</p>

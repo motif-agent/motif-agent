@@ -5,6 +5,7 @@ from html import escape
 from io import StringIO
 from keyword import iskeyword
 from pathlib import Path
+from runpy import run_path
 from shutil import copyfile, copytree
 from tokenize import NAME, STRING, generate_tokens
 
@@ -48,19 +49,8 @@ def build():
     head = (PAGES / "head.html").read_text(encoding="utf-8")
     home = (PAGES / "home.html").read_text(encoding="utf-8")
     demo = (GUIDE / "start/demo.py").read_text(encoding="utf-8")
-    guide = (ROOT / "guide/index.html").read_text(encoding="utf-8")
-    # The checked-in guide routes by itself. Hand its route() to docs.js so the
-    # Pages shell owns navigation, the outline, and the page footer.
-    changes = {
-        "var target = resolveRoute(), h = target.page;":
-            'var target = window.motifDocs.parseRoute(), h = target.page;\n  if (!document.getElementById("v-" + h)) return;',
-        "  buildToc(view);\n": "",
-        "  revealRoute(view, target);\n": "  window.motifDocs.onRoute(view);\n",
-    }
-    for original, replacement in changes.items():
-        if guide.count(original) != 1:
-            raise ValueError(f"Checked-in guide no longer matches Pages integration: {original!r}")
-        guide = guide.replace(original, replacement, 1)
+    build_guide = run_path(str(GUIDE / "build.py"))["build"]
+    guide = build_guide()
     sitemap = json.loads((GUIDE / "sitemap.json").read_text(encoding="utf-8"))
     catalog_json = json.dumps(sitemap, ensure_ascii=False).replace("<", "\\u003c")
     (target / "index.html").write_text(

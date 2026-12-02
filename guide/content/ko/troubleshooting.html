@@ -1,0 +1,21 @@
+<p class="lead">먼저 예외 타입이나 송출 사유를 확인하세요. 권한 거부, 응답 보류, 효과 결과 불명은 각각 대응 방법이 다릅니다.</p>
+
+<h2 id="reasons">증상에 맞는 조치 선택하기</h2>
+<table><thead><tr><th scope="col">증상</th><th scope="col">조치</th></tr></thead><tbody>
+<tr><th scope="row"><code>unregistered_operation</code></th><td>작업 종류, 리소스, 작업 이름이 현재 런타임에 등록된 경로와 일치하는지 확인합니다.</td></tr>
+<tr><th scope="row"><code>failed:&lt;dimension&gt;</code></th><td>진단 정보를 보고 후보나 입력을 수정합니다. 수정한 후보에 같은 정책을 다시 적용하세요.</td></tr>
+<tr><th scope="row"><code>audit_unavailable</code></th><td>감사 싱크의 준비 상태, 권한, 저장소를 확인합니다. 도구가 이미 실행되었을 가능성이 있으면 요청을 다시 보내기 전에 저널을 확인하세요.</td></tr>
+<tr><th scope="row"><code>RunIdActive</code></th><td>해당 실행이 진행 중이거나 일시 중지되었는지 확인합니다. 별개 실행에는 새 실행 ID를 사용하되 같은 업무 작업에는 기존 효과 ID를 유지합니다.</td></tr>
+<tr><th scope="row"><code>RuntimeClosed</code> 또는 <code>RunCapacityExceeded</code></th><td>새 작업을 보내기 전에 준비 상태, 종료 여부, 동시 실행 한도를 확인합니다.</td></tr>
+<tr><th scope="row">시작 시 <code>SecurityConfigurationError</code></th><td>SECURE 설정과 FastAPI 주체 팩터리를 확인합니다. 구성이 완료되면 <code>security_report()</code>를 사용합니다.</td></tr>
+</tbody></table>
+
+<h2 id="http">FastAPI 효과 오류 해석하기</h2>
+<table><thead><tr><th scope="col">응답</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>403</code></th><td>관리 대상 작업이 거부되었습니다.</td></tr>
+<tr><th scope="row"><code>409 effect_id_conflict</code></th><td>이미 저널에 같은 효과 ID의 기록이 있습니다. 기존 상태를 확인하세요.</td></tr>
+<tr><th scope="row"><code>502 tool_outcome_unconfirmed</code><br><code>502 effect_unaudited</code></th><td>요청이 이미 효과를 일으켰을 수 있습니다. 다음 쓰기 작업을 보내기 전에 실제 상태를 대조합니다.</td></tr>
+<tr><th scope="row"><code>502 journal_unavailable</code></th><td>통합 모듈이 요청을 안전하게 재시도할 수 있는지 확인하지 못했습니다.</td></tr>
+<tr><th scope="row"><code>503 journal_unavailable</code></th><td>해당 요청은 재시도해도 안전하다고 판정했습니다. 응답에 <code>Retry-After</code>가 포함됩니다.</td></tr>
+</tbody></table>
+<p>응답에 포함된 <code>certainty</code>와 <code>retry_safe</code>를 함께 확인합니다. <code>retry_safe</code>에는 같은 요청에서 도달한 다른 효과도 반영됩니다. 결과가 불확실하면 <a href="#c3/recovery">효과 복구</a>를, 실행을 조사하려면 <a href="#audit/cli">트레이스 복원</a>을 참고하세요.</p>

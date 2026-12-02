@@ -1,0 +1,18 @@
+<p class="lead">Run a local Python agent twice. Its model call uses a registered route, and the same verifier releases one answer and blocks the other.</p>
+
+<h2 id="install">Install Motif</h2>
+<p>Use Python 3.12 or later on Linux or macOS. Once v0.2.0 is published, install that release in a virtual environment.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install motif-agent==0.2.0</code></pre>
+
+<h2 id="run">Run an agent with a verifier</h2>
+<p>Save the script as <code>first_agent.py</code> and run <code>python first_agent.py</code> in the activated environment. The local function stands in for a model. It needs no network access or API key.</p>
+<div class="snip"><div class="snip-head"><span>first_agent.py</span><button class="copy" type="button" aria-label="Copy Python code">Copy</button></div>
+<pre class="code" data-language="python" tabindex="0"><code>%%DEMO_CODE%%</code></pre></div>
+<pre class="code" data-language="txt" tabindex="0"><code>release ok
+block failed:answer.present</code></pre>
+
+<h2 id="decision">Read the decision</h2>
+<p><code>ctx.model</code> routes the request to the registered <code>local</code> adapter. When <code>ctx.release</code> evaluates the candidate, it runs the verifier required by <code>answer.present</code>. The second run produces an empty answer, so the result contains a reason and no candidate content.</p>
+<p>In application code, forward the released <code>result.value</code> when <code>result.decision</code> is <code>ReleaseDecision.RELEASE</code>. Continue with <a href="#a1">application integration</a> or set up <a href="#quickstart">SECURE posture</a> before serving production traffic.</p>

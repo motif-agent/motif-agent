@@ -1,0 +1,21 @@
+<p class="lead">Start with the error type or the release reason. An authorization denial, a withheld response and an uncertain effect call for different actions.</p>
+
+<h2 id="reasons">Match the symptom to a recovery action</h2>
+<table><thead><tr><th scope="col">Symptom</th><th scope="col">Action</th></tr></thead><tbody>
+<tr><th scope="row"><code>unregistered_operation</code></th><td>Check operation kind, resource and action against the route registered on this runtime.</td></tr>
+<tr><th scope="row"><code>failed:&lt;dimension&gt;</code></th><td>Read diagnostics and correct the candidate or its input. Run the same policy against the corrected candidate.</td></tr>
+<tr><th scope="row"><code>audit_unavailable</code></th><td>Check sink readiness, permissions and storage. If a tool may have run, check its journal before retrying the request.</td></tr>
+<tr><th scope="row"><code>RunIdActive</code></th><td>Check whether the run is active or suspended. Choose a new run ID for a distinct execution. Retain the existing effect ID for the same business action.</td></tr>
+<tr><th scope="row"><code>RuntimeClosed</code> or <code>RunCapacityExceeded</code></th><td>Check readiness, shutdown state and concurrency limits before routing new work.</td></tr>
+<tr><th scope="row"><code>SecurityConfigurationError</code> at startup</th><td>Check SECURE configuration and the principal factory for FastAPI. Use <code>security_report()</code> after successful assembly.</td></tr>
+</tbody></table>
+
+<h2 id="http">Interpret FastAPI effect errors</h2>
+<table><thead><tr><th scope="col">Response</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><code>403</code></th><td>A managed operation was denied.</td></tr>
+<tr><th scope="row"><code>409 effect_id_conflict</code></th><td>The effect ID collides with a journal record. Inspect the existing state.</td></tr>
+<tr><th scope="row"><code>502 tool_outcome_unconfirmed</code><br><code>502 effect_unaudited</code></th><td>The request may have produced an effect. Reconcile it before issuing another write.</td></tr>
+<tr><th scope="row"><code>502 journal_unavailable</code></th><td>The integration cannot establish that a request retry is safe.</td></tr>
+<tr><th scope="row"><code>503 journal_unavailable</code></th><td>The request is classified as safe to retry. The response includes <code>Retry-After</code>.</td></tr>
+</tbody></table>
+<p>Use <code>certainty</code> and <code>retry_safe</code> where the response includes them. The latter considers other effects reached by the request. See <a href="#c3/recovery">effect recovery</a> for uncertain outcomes and <a href="#audit/cli">trace reconstruction</a> to investigate a run.</p>

@@ -89,3 +89,24 @@ async def test_app_aclose_keeps_providers_open_when_drain_seconds_is_invalid() -
     assert not app.runtime.closed
     await app.aclose()
     assert provider.closed_calls
+
+
+async def test_app_aclose_closes_every_provider_even_when_one_fails() -> None:
+    app = App.development(audit=None, trace=None, banner=False, summary=False)
+    first = app.provider("a", origins=["https://a.example.test"])
+    second = app.provider("b", origins=["https://b.example.test"])
+    closed: list[str] = []
+    original = second.aclose
+
+    async def broken() -> None:
+        raise RuntimeError("close failed")
+
+    async def watched() -> None:
+        closed.append("b")
+        await original()
+
+    first.aclose = broken
+    second.aclose = watched
+    with pytest.raises(RuntimeError, match="close failed"):
+        await app.aclose()
+    assert closed == ["b"]

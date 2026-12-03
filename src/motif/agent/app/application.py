@@ -255,12 +255,26 @@ class App(Registrar):
         return self._runtime
 
     async def aclose(self, *, drain_seconds: float | None = None) -> None:
+        runtime = self._runtime
         try:
-            if self._runtime is not None:
-                await self._runtime.aclose(drain_seconds=drain_seconds)
-        finally:
-            for provider in self._providers.values():
+            if runtime is not None:
+                await runtime.aclose(drain_seconds=drain_seconds)
+        except BaseException:
+            if runtime is not None and not runtime.released:
+                raise
+            await self._close_providers()
+            raise
+        await self._close_providers()
+
+    async def _close_providers(self) -> None:
+        failures: list[BaseException] = []
+        for provider in self._providers.values():
+            try:
                 await provider.aclose()
+            except Exception as error:
+                failures.append(error)
+        if failures:
+            raise failures[0]
 
     def agent_app(
         self,

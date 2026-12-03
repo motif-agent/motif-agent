@@ -42,6 +42,8 @@
 
 - `observe`는 명시적으로 켰을 때만 인자와 반환값을 기록합니다(이전 기본값은 기록). 기록되는 본문은 base64를 풀어 `redact`를 적용한 뒤 기록되고, 텍스트가 아닌 본문, 허용 목록 밖의 헤더, 자격증명 같은 query 값은 기록되지 않습니다. `redact`가 실패하면 원문 대신 `[withheld: redaction failed]`가 남습니다. Recorder의 오류 텍스트에도 같은 redaction이 적용됩니다(`Recorder(redact=...)`).
 - 녹화는 경로와 호출 순번(호출 시작 시점 기준)을 함께 저장합니다(format 2). 같은 payload를 다른 경로로 보낸 호출이나 동시 호출이 서로의 응답을 받지 않습니다. 경로가 없는 이전 녹화는 `Replayer(legacy_route=...)`로 지정한 한 경로에서만 재생됩니다.
+- `VerifiedStream`: `finish()`가 검증을 기다리는 동안 `cancel()`을 호출하면 `finished`로 되돌아가 데이터를 보내던 결함을 고쳤습니다(v0.1.1에도 있었음). 이제 아무것도 쓰지 않고 `StreamOutcome(False, 취소 사유)`를 돌려주며, 쓰는 도중의 취소도 다음 청크부터 쓰기를 멈춥니다. `finish()` 도중의 `feed()`/두 번째 `finish()`는 `StreamClosed`입니다.
+- `App.aclose()`: 종료 대기 도중 취소되거나 `drain_seconds`가 잘못돼 런타임이 아직 닫히지 않았다면 provider 연결을 닫지 않습니다. 다시 호출하면 정상 종료합니다. provider 하나의 `aclose` 실패가 나머지 닫기를 막지 않습니다.
 - `VerifiedStream`은 UTF-8 문자를 쪼개지 않습니다.
 
 ### 개발자 경험

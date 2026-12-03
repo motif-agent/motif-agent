@@ -108,6 +108,7 @@ class VerifiedStream:
         self._buffered_bytes = 0
         self._state = StreamState.OPEN
         self._abort_reason = ""
+        self._finishing = False
 
     @classmethod
     def for_context(
@@ -148,6 +149,7 @@ class VerifiedStream:
 
     async def finish(self) -> StreamOutcome:
         self._require_open()
+        self._finishing = True
         if not self._requires_assurance:
             self._state = StreamState.FINISHED
             await self._sink.close()
@@ -161,13 +163,17 @@ class VerifiedStream:
         try:
             result = await self._release_fn(text)
         except BaseException:
-            await self._abort("release_error")
+            if self._state is StreamState.OPEN:
+                await self._abort("release_error")
             raise
+        if self._state is StreamState.ABORTED:
+            return StreamOutcome(False, self._abort_reason)
         verified = self._verified_content(result, text)
         if isinstance(verified, str):
             await self._abort(verified)
             return StreamOutcome(False, verified)
-        await self._emit(verified)
+        if not await self._emit(verified):
+            return StreamOutcome(False, self._abort_reason)
         return StreamOutcome(True, result.reason)
 
     async def cancel(self, reason: str = "cancelled") -> None:
@@ -195,19 +201,27 @@ class VerifiedStream:
             return "released_content_mismatch"
         return text.encode("utf-8")
 
-    async def _emit(self, content: bytes) -> None:
-        self._state = StreamState.FINISHED
+    async def _emit(self, content: bytes) -> bool:
         try:
             for chunk in _utf8_chunks(content, self._chunk_size):
+                if self._state is StreamState.ABORTED:
+                    return False
                 await self._sink.write(chunk)
+            if self._state is StreamState.ABORTED:
+                return False
+            self._state = StreamState.FINISHED
             await self._sink.close()
         except BaseException:
-            self._state = StreamState.ABORTED
-            self._abort_reason = "sink_error"
-            await self._sink.abort("sink_error")
+            if self._state is not StreamState.ABORTED:
+                self._state = StreamState.ABORTED
+                self._abort_reason = "sink_error"
+                await self._sink.abort("sink_error")
             raise
+        return True
 
     def _require_open(self) -> None:
+        if self._finishing and self._state is StreamState.OPEN:
+            raise StreamClosed("sdk/release/streaming.py: stream: already finishing")
         if self._state is StreamState.ABORTED:
             raise StreamAborted(f"sdk/release/streaming.py: stream: aborted: {self._abort_reason}")
         if self._state is StreamState.FINISHED:

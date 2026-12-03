@@ -23,6 +23,7 @@ from motif.agent.sdk import (
     Runtime,
     SdkError,
     SecurityConfig,
+    StreamState,
     VerifiedStream,
     agent,
     block,
@@ -292,3 +293,48 @@ async def test_output_other_than_the_released_content_is_not_audited_as_released
     await NativeBackend(runtime, registry_of("s", sneaky)).run(ExecutionRequest("run-1", "s"))
     completed = [e.decision for e in events.events if e.event_type.value == "run.completed"]
     assert completed == ["completed"]
+
+
+async def test_a_verified_stream_cancelled_during_release_sends_nothing() -> None:
+    entered, proceed = asyncio.Event(), asyncio.Event()
+    runtime = Runtime.development(models={"chat-model": echo_model})
+    async with runtime.run("run-1") as ctx:
+
+        async def slow_release(text: str) -> Any:
+            entered.set()
+            await proceed.wait()
+            return await ctx.release(text)
+
+        sink = ListSink()
+        stream = VerifiedStream(sink, slow_release)
+        await stream.feed(b"secret")
+        finishing = asyncio.create_task(stream.finish())
+        await entered.wait()
+        await stream.cancel("client_gone")
+        proceed.set()
+        outcome = await finishing
+    assert not outcome.released
+    assert outcome.reason == "client_gone"
+    assert stream.state is StreamState.ABORTED
+    assert sink.chunks == [] and not sink.closed
+    assert sink.abort_reasons == ["client_gone"]
+
+
+async def test_a_verified_stream_cancelled_while_writing_stops_writing() -> None:
+    runtime = Runtime.development(models={"chat-model": echo_model})
+
+    class CancellingSink(ListSink):
+        stream: VerifiedStream
+
+        async def write(self, chunk: bytes) -> None:
+            await super().write(chunk)
+            await self.stream.cancel("client_gone")
+
+    async with runtime.run("run-1") as ctx:
+        sink = CancellingSink()
+        stream = VerifiedStream.for_context(sink, ctx, chunk_size=2)
+        sink.stream = stream
+        await stream.feed(b"abcdef")
+        outcome = await stream.finish()
+    assert not outcome.released
+    assert sink.chunks == [b"ab"] and not sink.closed

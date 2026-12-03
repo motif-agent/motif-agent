@@ -855,6 +855,10 @@ class Runtime:
     def closed(self) -> bool:
         return self._closed
 
+    @property
+    def released(self) -> bool:
+        return self._released
+
     async def aclose(self, *, drain_seconds: float | None = None) -> None:
         if drain_seconds is not None:
             _require_drain_seconds(drain_seconds)

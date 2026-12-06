@@ -894,3 +894,36 @@ def test_dev_commands_build_the_manifest_and_run_agents_in_subprocesses(
     assert status == 200
     response = json.loads(body)
     assert response["status"] == "ok" and response["output"] == {"n": 4, "doubled": 8}
+
+
+PACK_MODULE = """
+from motif.agent import Pack
+
+pack = Pack("ko", group="language", languages=["ko"], license="Apache-2.0")
+wrong = Pack("zh", group="language")
+"""
+
+
+def test_pack_list_shows_installed_packs_and_loads_them_only_when_asked(
+    modules: ModuleWriter, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from importlib.metadata import EntryPoint
+
+    from motif.agent.app import pack as pack_module
+
+    name = modules.write(PACK_MODULE, "pack")
+    points = (
+        EntryPoint("ko", f"{name}:pack", "motif.packs"),
+        EntryPoint("ja", f"{name}:wrong", "motif.packs"),
+    )
+    monkeypatch.setattr(pack_module, "entry_points", lambda group: points)
+
+    assert main(["pack", "list"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        f"ja  {name}:wrong  (unknown)",
+        f"ko  {name}:pack  (unknown)",
+    ]
+    assert main(["pack", "list", "--load", "--format", "json"]) == 1
+    ja, ko = json.loads(capsys.readouterr().out)
+    assert (ko["group"], ko["release"], ko["languages"]) == ("language", "public", ["ko"])
+    assert "is the pack 'zh', not the one its entry point names" in ja["error"]

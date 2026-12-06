@@ -3,6 +3,7 @@
 lint:
 	uv run ruff check src tests scripts
 	uv run ruff format --check src tests scripts
+	uv run python scripts/check_naming.py
 
 typecheck:
 	uv run mypy

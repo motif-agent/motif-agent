@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, Any
 
 from motif.agent.app.application import App
 from motif.agent.app.module import Module
+from motif.agent.app.pack import Pack
 from motif.agent.app.posture import PostureRefused, SigningKeys
 
 if TYPE_CHECKING:
@@ -52,7 +53,7 @@ PRODUCTION_NAMES = {
     "seal": "motif.agent.ext.trust.authoring",
 }
 
-__all__ = ["App", "Module", "PostureRefused", "SigningKeys", *sorted(PRODUCTION_NAMES)]
+__all__ = ["App", "Module", "Pack", "PostureRefused", "SigningKeys", *sorted(PRODUCTION_NAMES)]
 
 
 def __getattr__(name: str) -> Any:

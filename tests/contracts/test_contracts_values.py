@@ -1,0 +1,75 @@
+from datetime import date
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from motif.agent.contracts import Money, ParsedDate, ParsedNumber, ParsedPeriod, ParsedQuantity
+
+
+def unchecked(value: object) -> Any:
+    return value
+
+
+def test_one_number_contract_serves_every_language() -> None:
+    readings = [
+        ParsedNumber(Decimal("350000000"), True, "삼억 오천만", 0, 6),
+        ParsedNumber(Decimal("350000000"), True, "叁亿伍仟万", 0, 5),
+        ParsedNumber(Decimal("350000000"), True, "Three hundred fifty million", 0, 27),
+    ]
+    assert {reading.to_dict()["value"] for reading in readings} == {"350000000"}
+    assert readings[0].to_dict() == {
+        "value": "350000000",
+        "exact": True,
+        "text": "삼억 오천만",
+        "start": 0,
+        "end": 6,
+    }
+
+
+def test_dates_periods_quantities_and_money_serialize_as_text() -> None:
+    assert ParsedDate(date(2026, 12, 1), "month", "2026년 12월", 3, 12).to_dict()["value"] == (
+        "2026-12-01"
+    )
+    assert ParsedPeriod(1, 2, 0, "1년 2개월", 0, 6).iso == "P1Y2M"
+    assert ParsedPeriod(0, 0, 10, "ten days", 0, 8).to_dict()["value"] == "P10D"
+    weight = ParsedQuantity(Decimal("2.5"), "kg", True, "2.5킬로", 0, 5)
+    assert weight.to_dict()["value"] == "2.5"
+    assert Money(Decimal("12345678901234567.89"), "KRW").to_dict() == {
+        "amount": "12345678901234567.89",
+        "currency": "KRW",
+    }
+
+
+@pytest.mark.parametrize(
+    ("build", "message"),
+    [
+        (
+            lambda: ParsedNumber(unchecked(1.5), True, "1.5", 0, 3),
+            r"number.py: value: must be a finite",
+        ),
+        (lambda: ParsedNumber(Decimal("NaN"), True, "x", 0, 1), r"value: must be a finite"),
+        (
+            lambda: ParsedNumber(Decimal(1), unchecked(1), "1", 0, 1),
+            r"exact: must be True or False",
+        ),
+        (lambda: ParsedNumber(Decimal(1), True, "", 0, 0), r"text: must be the non-empty"),
+        (lambda: ParsedNumber(Decimal(1), True, "1", 2, 1), r"span: start 2 is after end 1"),
+        (lambda: ParsedNumber(Decimal(1), True, "1", True, 1), r"start: must be a non-negative"),
+        (
+            lambda: ParsedDate(date(2026, 1, 1), unchecked("week"), "x", 0, 1),
+            r"precision: must be one of",
+        ),
+        (
+            lambda: ParsedDate(unchecked("2026-01-01"), "day", "x", 0, 1),
+            r"date.py: value: must be a date",
+        ),
+        (lambda: ParsedPeriod(0, 0, 0, "x", 0, 1), r"period: must not be empty"),
+        (lambda: ParsedPeriod(-1, 0, 0, "x", 0, 1), r"years: must be a non-negative"),
+        (lambda: ParsedQuantity(Decimal(1), "k g", True, "x", 0, 1), r"unit: must be a unit"),
+        (lambda: Money(Decimal(1), "krw"), r"currency: must be a three-letter ISO 4217"),
+    ],
+)
+def test_values_outside_the_contract_are_refused(build: Any, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        build()

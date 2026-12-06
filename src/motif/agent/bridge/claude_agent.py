@@ -3,11 +3,13 @@ import re
 import typing
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, NotRequired, TypedDict, cast
+from typing import Any, Literal, NotRequired, TypedDict, cast
 
 from motif.agent.bridge.rules import ToolCheck, refusal
 from motif.agent.bridge.tools import ExternalTools, MediatedContext, MediatedTool, mediated_function
 from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.naming import encode_name
 
 MODULE = "bridge/claude_agent.py"
 PRE_TOOL_USE = "PreToolUse"
@@ -15,17 +17,41 @@ DESCRIBABLE = frozenset({inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parame
 
 McpHandler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 HookGate = Callable[[Any, str | None, Any], Awaitable[Any]]
+ToolNames = Literal["function", "route"]
 
 
-def _name_of(tool: MediatedTool) -> str:
-    return tool.implementation.__name__
+def _name_of(tool: MediatedTool, names: ToolNames) -> str:
+    if names == "function":
+        return tool.implementation.__name__
+    if names != "route":
+        raise ValueError(f"{MODULE}: names: {names!r} must be 'function' or 'route'")
+    _, resource, action = tool.route
+    try:
+        return encode_name(f"{resource}.{action}")
+    except SdkError as error:
+        raise ValueError(
+            f"{MODULE}: tools: route {resource}.{action} has no reversible tool name ({error})"
+        ) from None
 
 
-def mcp_names(server: str, tools: Iterable[MediatedTool]) -> frozenset[str]:
-    return frozenset(f"mcp__{server}__{_name_of(tool)}" for tool in tools)
+def tool_names(tools: Iterable[MediatedTool], *, names: ToolNames = "function") -> list[str]:
+    named = [_name_of(tool, names) for tool in tools]
+    repeated = sorted({name for name in named if named.count(name) > 1})
+    if repeated:
+        raise ValueError(
+            f"{MODULE}: tools: more than one tool is named {repeated}; "
+            "rename the functions or pass names='route'"
+        )
+    return named
 
 
-def _input_schema(function: Callable[..., Any]) -> Any:
+def mcp_names(
+    server: str, tools: Iterable[MediatedTool], *, names: ToolNames = "function"
+) -> frozenset[str]:
+    return frozenset(f"mcp__{server}__{name}" for name in tool_names(tools, names=names))
+
+
+def _input_schema(function: Callable[..., Any], tool_name: str) -> Any:
     hints = typing.get_type_hints(function, include_extras=True)
     fields: dict[str, Any] = {}
     for name, parameter in inspect.signature(function).parameters.items():
@@ -36,7 +62,7 @@ def _input_schema(function: Callable[..., Any]) -> Any:
         hint = hints.get(name, Any)
         optional = parameter.default is not inspect.Parameter.empty
         fields[name] = cast(Any, NotRequired)[hint] if optional else hint
-    return cast(Any, TypedDict)(f"{function.__name__}_input", fields)
+    return cast(Any, TypedDict)(f"{tool_name}_input", fields)
 
 
 def _handler(run: Callable[..., Awaitable[str]]) -> McpHandler:
@@ -50,14 +76,14 @@ def claude_tools[T](
     ctx: MediatedContext,
     tools: Sequence[MediatedTool],
     make: Callable[[str, str, Any, McpHandler], T],
+    *,
+    names: ToolNames = "function",
 ) -> list[T]:
     made: list[T] = []
-    for tool in tools:
-        schema = _input_schema(tool.implementation)
-        description = inspect.getdoc(tool.implementation) or _name_of(tool)
-        made.append(
-            make(_name_of(tool), description, schema, _handler(mediated_function(ctx, tool)))
-        )
+    for tool, name in zip(tools, tool_names(tools, names=names), strict=True):
+        schema = _input_schema(tool.implementation, name)
+        description = inspect.getdoc(tool.implementation) or name
+        made.append(make(name, description, schema, _handler(mediated_function(ctx, tool))))
     return made
 
 

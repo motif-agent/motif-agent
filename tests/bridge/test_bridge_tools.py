@@ -87,6 +87,50 @@ async def test_a_tool_with_variadic_parameters_has_no_json_shape() -> None:
             claude_tools(ctx, [bulk], make_sdk_tool)
 
 
+@register("mail", "send")
+async def send(to: str) -> str:
+    return to
+
+
+@register("notes", "send")
+async def send_note(to: str) -> str:
+    return to
+
+
+@register("notes", "save_draft")
+async def save_draft(text: str) -> str:
+    return text
+
+
+def test_two_tools_with_one_function_name_are_refused() -> None:
+    with pytest.raises(ValueError, match=r"more than one tool is named \['send'\]"):
+        mcp_names("mail", [send, send])
+
+
+def test_route_names_are_the_encoded_canonical_names() -> None:
+    assert mcp_names("motif", [send_mail, send_note], names="route") == {
+        "mcp__motif__mail_send",
+        "mcp__motif__notes_send",
+    }
+
+
+def test_a_route_with_underscores_has_no_route_name() -> None:
+    with pytest.raises(ValueError, match=r"route notes.save_draft has no reversible tool name"):
+        mcp_names("motif", [save_draft], names="route")
+
+
+def test_an_unknown_naming_mode_is_refused() -> None:
+    with pytest.raises(ValueError, match=r"names: 'module' must be 'function' or 'route'"):
+        mcp_names("mail", [send_mail], names=cast(Any, "module"))
+
+
+async def test_claude_tools_can_be_named_by_route() -> None:
+    async with running(registered=[send_mail, send_note]) as ctx:
+        mail, note = claude_tools(ctx, [send_mail, send_note], make_sdk_tool, names="route")
+    assert (mail.name, note.name) == ("mail_send", "notes_send")
+    assert cast(Any, note.input_schema).__name__ == "notes_send_input"
+
+
 def no_secrets(value: Any) -> None:
     if "secret" in json.dumps(value):
         raise RequestRefused("test: input: mentions a secret")

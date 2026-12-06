@@ -146,6 +146,9 @@ class Registrar:
     def _admit_tool(self, declaration: ToolDeclaration) -> None:
         return None
 
+    def _admit_block(self, wrapped: Callable[..., Any]) -> None:
+        return None
+
     def _declare_tool(self, declaration: ToolDeclaration) -> None:
         self._ensure_open("tool")
         self._admit_tool(declaration)
@@ -298,6 +301,7 @@ class Registrar:
                 description=description,
                 calls=self._calls if declared is None else declared,
             )(target)
+            self._admit_block(wrapped)
             self._declarations.add_block(wrapped)
             return wrapped
 

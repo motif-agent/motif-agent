@@ -25,6 +25,7 @@ from motif.viewer.server import (
     viewer_url,
 )
 
+from motif.agent.app.pack import find_packs, load_pack
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.devtools.app import AgentApp, load_app
 from motif.agent.devtools.audit_spans import trace_audit_as_spans
@@ -387,6 +388,44 @@ def _unenforced(result: Any) -> bool:
     return isinstance(result, ReleaseResult) and result.unenforced is not None
 
 
+def _pack_list(arguments: argparse.Namespace) -> int:
+    records: list[dict[str, Any]] = []
+    failed = False
+    for found in find_packs():
+        record: dict[str, Any] = {
+            "name": found.name,
+            "target": found.target,
+            "distribution": found.distribution,
+        }
+        if arguments.load:
+            try:
+                pack = load_pack(found)
+            except Exception as error:
+                failed = True
+                record["error"] = str(error)
+            else:
+                record.update(
+                    group=pack.group,
+                    release=pack.distribution,
+                    license=pack.license,
+                    languages=list(pack.languages),
+                    locales=list(pack.locales),
+                )
+        records.append(record)
+    if arguments.format == "json":
+        print(json.dumps(records, ensure_ascii=False, indent=2))
+    elif not records:
+        print("no packs installed")
+    for record in records if arguments.format == "text" else ():
+        line = f"{record['name']}  {record['target']}  ({record['distribution'] or 'unknown'})"
+        if "group" in record:
+            line += f"  group={record['group']} release={record['release']}"
+        if "error" in record:
+            line += f"  FAIL {record['error']}"
+        print(line)
+    return FAILURE if failed else 0
+
+
 def _check(arguments: argparse.Namespace) -> int:
     app = _app(arguments.app)
     required = None if arguments.posture is None else SecurityPosture(arguments.posture)
@@ -634,6 +673,16 @@ def _parser() -> argparse.ArgumentParser:
         help="seconds one run may take",
     )
     dev.set_defaults(handler=_dev)
+    pack = commands.add_parser("pack", help="installed extension packs")
+    pack_commands = pack.add_subparsers(dest="pack_command", required=True)
+    listing = pack_commands.add_parser(
+        "list", help="list packs from their motif.packs entry points (nothing is imported)"
+    )
+    listing.add_argument(
+        "--load", action="store_true", help="also import each pack and check its declaration"
+    )
+    listing.add_argument("--format", choices=("text", "json"), default="text")
+    listing.set_defaults(handler=_pack_list)
     return parser
 
 

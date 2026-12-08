@@ -18,6 +18,7 @@ members = [
     "motif-agent",
     "motif-pack-en",
     "motif-pack-finance",
+    "motif-pack-hwpx",
     "motif-pack-ko",
     "motif-pack-kr",
     "motif-pack-zh",
@@ -1955,6 +1956,7 @@ dependencies = [
 all = [
     { name = "motif-pack-en" },
     { name = "motif-pack-finance" },
+    { name = "motif-pack-hwpx" },
     { name = "motif-pack-ko" },
     { name = "motif-pack-kr" },
     { name = "motif-pack-zh" },
@@ -1993,6 +1995,9 @@ finance = [
 gemini = [
     { name = "google-genai" },
     { name = "httpx2" },
+]
+hwpx = [
+    { name = "motif-pack-hwpx" },
 ]
 ko = [
     { name = "motif-pack-ko" },
@@ -2059,6 +2064,7 @@ dev = [
     { name = "mistralai" },
     { name = "motif-pack-en" },
     { name = "motif-pack-finance" },
+    { name = "motif-pack-hwpx" },
     { name = "motif-pack-ko" },
     { name = "motif-pack-kr" },
     { name = "motif-pack-zh" },
@@ -2104,6 +2110,8 @@ requires-dist = [
     { name = "motif-pack-en", marker = "extra == 'en'", editable = "packs/language/en" },
     { name = "motif-pack-finance", marker = "extra == 'all'", editable = "packs/domain/finance" },
     { name = "motif-pack-finance", marker = "extra == 'finance'", editable = "packs/domain/finance" },
+    { name = "motif-pack-hwpx", marker = "extra == 'all'", editable = "packs/format/hwpx" },
+    { name = "motif-pack-hwpx", marker = "extra == 'hwpx'", editable = "packs/format/hwpx" },
     { name = "motif-pack-ko", marker = "extra == 'all'", editable = "packs/language/ko" },
     { name = "motif-pack-ko", marker = "extra == 'ko'", editable = "packs/language/ko" },
     { name = "motif-pack-kr", marker = "extra == 'all'", editable = "packs/locale/kr" },
@@ -2121,7 +2129,7 @@ requires-dist = [
     { name = "pymupdf", marker = "extra == 'pymupdf'", specifier = ">=1.24" },
     { name = "sqlglot", marker = "extra == 'sql'", specifier = ">=30,<31" },
 ]
-provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "en", "zh", "ko", "kr", "finance", "all"]
+provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "en", "zh", "ko", "kr", "finance", "hwpx", "all"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2138,6 +2146,7 @@ dev = [
     { name = "mistralai", specifier = ">=3.9" },
     { name = "motif-pack-en", editable = "packs/language/en" },
     { name = "motif-pack-finance", editable = "packs/domain/finance" },
+    { name = "motif-pack-hwpx", editable = "packs/format/hwpx" },
     { name = "motif-pack-ko", editable = "packs/language/ko" },
     { name = "motif-pack-kr", editable = "packs/locale/kr" },
     { name = "motif-pack-zh", editable = "packs/language/zh" },
@@ -2170,6 +2179,17 @@ requires-dist = [{ name = "motif-agent", editable = "." }]
 name = "motif-pack-finance"
 version = "0.2.0"
 source = { editable = "packs/domain/finance" }
+dependencies = [
+    { name = "motif-agent" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "motif-agent", editable = "." }]
+
+[[package]]
+name = "motif-pack-hwpx"
+version = "0.2.0"
+source = { editable = "packs/format/hwpx" }
 dependencies = [
     { name = "motif-agent" },
 ]

@@ -27,7 +27,6 @@ motif-agent = "motif.agent.devtools.cli:main"
 
 [project.entry-points."motif.packs"]
 dart = "motif.packs.dart:pack"
-hwpx = "motif.packs.hwpx:pack"
 
 [project.optional-dependencies]
 pymupdf = ["pymupdf>=1.24"]
@@ -54,13 +53,15 @@ zh = ["motif-pack-zh==0.2.0"]
 ko = ["motif-pack-ko==0.2.0"]
 kr = ["motif-pack-kr==0.2.0"]
 finance = ["motif-pack-finance==0.2.0"]
-all = ["motif-pack-en==0.2.0", "motif-pack-zh==0.2.0", "motif-pack-ko==0.2.0", "motif-pack-kr==0.2.0", "motif-pack-finance==0.2.0"]
+hwpx = ["motif-pack-hwpx==0.2.0"]
+all = ["motif-pack-en==0.2.0", "motif-pack-zh==0.2.0", "motif-pack-ko==0.2.0", "motif-pack-kr==0.2.0", "motif-pack-finance==0.2.0", "motif-pack-hwpx==0.2.0"]
 
 [tool.uv.workspace]
 members = ["packs/*/*"]
 
 [tool.uv.sources]
 motif-agent = { workspace = true }
+motif-pack-hwpx = { workspace = true }
 motif-pack-finance = { workspace = true }
 motif-pack-kr = { workspace = true }
 motif-pack-ko = { workspace = true }
@@ -98,6 +99,7 @@ dev = [
     "motif-pack-ko",
     "motif-pack-kr",
     "motif-pack-finance",
+    "motif-pack-hwpx",
 ]
 
 [build-system]
@@ -143,7 +145,7 @@ ban-relative-imports = "all"
 strict = true
 python_version = "3.12"
 files = ["src", "tests", "scripts", "packs"]
-mypy_path = ["src", "tests", "scripts", "packs/language/en/src", "packs/language/zh/src", "packs/language/ko/src", "packs/locale/kr/src", "packs/domain/finance/src"]
+mypy_path = ["src", "tests", "scripts", "packs/language/en/src", "packs/language/zh/src", "packs/language/ko/src", "packs/locale/kr/src", "packs/domain/finance/src", "packs/format/hwpx/src"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]

@@ -13,6 +13,24 @@ app.include(ko.pack)  # tools ko.number.parse, ko.period.parse, ...
 
 우선순위는 항상 호출 인자, Profile, 블록 기본값 순입니다.
 
+## 설치
+
+팩은 각각 별도 배포본이고, 코어와 같은 버전으로 함께 릴리스됩니다. 코어의 extra로 고르며,
+import 경로는 `motif.packs.<팩>` 그대로입니다.
+
+| 팩 | 설치 | 배포본 |
+|---|---|---|
+| `ko` | `pip install "motif-agent[ko]"` | `motif-pack-ko` |
+| `zh` | `pip install "motif-agent[zh]"` | `motif-pack-zh` |
+| `en` | `pip install "motif-agent[en]"` | `motif-pack-en` |
+| `kr` | `pip install "motif-agent[kr]"` | `motif-pack-kr` |
+| `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
+| `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
+| `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
+
+여러 팩은 `motif-agent[ko,kr,finance]`처럼 함께 고르고, `motif-agent[all]`은 모든 팩을 설치합니다.
+`motif-agent pack list`로 설치된 팩을 확인합니다.
+
 ## 언어: `ko`, `zh`, `en`
 
 ```python

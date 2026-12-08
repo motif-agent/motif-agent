@@ -14,6 +14,24 @@ app.include(ko.pack)  # tools ko.number.parse, ko.period.parse, ...
 
 The order is always: the caller's argument, then the profile, then the block's default.
 
+## Install
+
+Each pack is its own distribution, released with the core at the same version. Pick packs as
+extras of the core; the import path stays `motif.packs.<pack>`.
+
+| Pack | Install | Distribution |
+|---|---|---|
+| `ko` | `pip install "motif-agent[ko]"` | `motif-pack-ko` |
+| `zh` | `pip install "motif-agent[zh]"` | `motif-pack-zh` |
+| `en` | `pip install "motif-agent[en]"` | `motif-pack-en` |
+| `kr` | `pip install "motif-agent[kr]"` | `motif-pack-kr` |
+| `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
+| `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
+| `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
+
+Combine them (`motif-agent[ko,kr,finance]`) or take every pack with `motif-agent[all]`.
+`motif-agent pack list` shows the installed packs.
+
 ## Languages: `ko`, `zh`, `en`
 
 ```python

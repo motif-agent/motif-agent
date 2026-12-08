@@ -34,6 +34,10 @@ Release a sourced answer, block an unsupported one, then inspect the run.
 python -m pip install motif-agent==0.2.0
 ```
 
+This installs the core only. Add packs as extras, for example
+`python -m pip install "motif-agent[ko,finance]==0.2.0"`, or `[all]` for every pack
+(see [docs/packs.md](docs/packs.md)).
+
 Save as `first_run.py` and run `python first_run.py`. No API key needed.
 
 ```python

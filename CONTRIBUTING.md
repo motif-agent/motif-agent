@@ -37,7 +37,7 @@
   - 다른 Pack을 import하기. 여러 Pack이 함께 쓸 것은 계약으로 만들어 표준 블록으로 올립니다.
 - 의존은 한 방향입니다. Pack은 표준 블록을 쓰고, 표준 블록은 Pack을 import하지 않습니다.
 - 승격과 강등:
-  - 세 개 이상의 Pack이 같은 모양을 필요로 하면 그 계약을 표준 블록으로 올립니다.
+  - 두 개 이상의 Pack이 같은 모양의 결과를 주고받아야 하면 그 계약을 표준 블록으로 올립니다. 구현이 비슷할 뿐인 중복은 그대로 둡니다.
   - 표준 블록에 있던 것을 Pack으로 옮기는 일은 메이저 릴리스에서만 합니다.
 
 ### 검사
@@ -83,12 +83,20 @@
 
 기계로 판단하기 어려워 리뷰에서 확인합니다.
 
+리뷰는 아래 다섯 가지를 먼저 봅니다. 나머지 항목은 그 뒤에 봅니다.
+
+1. 모호한 입력은 추측하지 않고 `None`을 돌려주거나 거부하는가
+2. 부수 효과(외부 호출, 시각, 난수)는 `ctx`나 clock을 통하는가
+3. 금액과 비율은 `Decimal`이고 반올림이 명시되어 있는가
+4. 외부 입력에 크기·개수·깊이 상한이 있고 정규식이 선형 시간인가
+5. 비밀값이 로그, 감사 기록, 에러, `repr`에 남지 않는가
+
 **설계**
 - 모호하면 추측하지 않습니다. `None`을 돌려주거나 거부합니다.
 - 확장은 코어를 고치지 않고 정해진 지점으로 합니다: Profile/Setting, Provider, `Pack(extends=)`, `ctx.http`.
 - 하나의 모듈과 함수는 한 가지 일을 합니다. 블록은 `block.py`·`service.py`·`verifiers.py`로, 팩은 주제당 파일 하나로 나눕니다. Profile 설정(`Setting`)은 블록의 `service.py`에 둡니다.
 - 확장 지점은 작은 Protocol로 정의하고, 블록은 구현이 아니라 Protocol에 의존합니다. 구현은 런타임이 주입합니다.
-- 팩 사이의 중복은 허용합니다. 세 팩 이상이 같은 모양을 필요로 하면 계약으로 만들어 코어로 올립니다.
+- 팩 사이의 중복은 허용합니다. 두 팩 이상이 같은 모양의 결과를 주고받아야 하면 계약으로 만들어 코어로 올립니다.
 - 함수가 50줄을 넘거나 키워드 인자가 6개를 넘으면 나누거나 설정 객체로 묶을지 검토합니다.
 
 **공개 API**
@@ -121,6 +129,29 @@
 - 에러 경로마다 테스트를 둡니다. 팩은 커버리지 100%를 유지합니다.
 - 테스트에서 네트워크를 쓰지 않습니다. 외부 연동은 가짜 transport로 시험합니다.
 - 기대값은 근사가 아니라 정확한 값으로 적습니다.
+
+## 성장 기준
+
+구조는 커질 때 정한 자리로만 늘어납니다. 한 폴더의 항목은 8개 안팎을 넘기지 않습니다.
+
+| 상황 | 하는 일 |
+|---|---|
+| 새 팩이 필요함 | `scripts/new_pack.py <이름> --group <그룹>`으로 `packs/<그룹>/<팩>/`에 만듭니다. 그룹은 `language`, `locale`, `domain`, `format`, `protocol`, `integration`, `governance`입니다. |
+| 팩 안의 주제가 늘어남 | 주제당 모듈 하나를 둡니다. 모듈이 300줄을 넘으면 주제를 나눕니다. |
+| 팩 폴더의 항목이 8개를 넘음 | 영역 폴더로 묶고 import 경로에 드러냅니다(`motif.packs.finance.loan`, `.valuation`). 도구 ID(`<팩>.<주제>.<동사>`)는 바꾸지 않습니다. |
+| 팩에 외부 연동이 필요함 | 네트워크 호출은 `integration` 그룹의 팩에만 둡니다. `ctx.http`와 `CredentialTransport`로 호출하고, 실제 서비스 테스트는 별도 CI 작업으로 둡니다. |
+| 두 팩이 같은 모양의 결과를 주고받음 | 그 계약을 `motif.agent.contracts`로 올립니다. |
+| 팩을 없앰 | 메이저 릴리스에서 extra와 배포본을 함께 내리고 CHANGELOG에 적습니다. |
+| 외부 팩 | 이 저장소 밖의 팩은 `motif-agent>=V,<다음 메이저`처럼 범위로 의존합니다. 이름(`<팩>`)과 도구 ID가 설치된 팩과 겹치면 `app.include`가 거부합니다. |
+
+### 새 팩 체크리스트
+
+1. `uv run python scripts/new_pack.py <이름> --group <그룹>`
+2. 주제 모듈, `_tools.py`, `profile`을 채우고 `packs/<그룹>/<팩>/tests/`에 테스트를 둡니다(커버리지 100%).
+3. `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`로 스냅샷을 갱신하고, 패키징 테스트의 팩 목록에 추가합니다.
+4. `make quality`, `uv run python scripts/test_pack.py <이름>`, `make dist-check`가 통과하는지 확인합니다.
+5. 첫 릴리스 전에 PyPI와 TestPyPI에 `motif-pack-<이름>` 프로젝트의 pending trusted publisher(저장소 `motif-agent/motif-agent`, 워크플로 `publish.yml`, 환경 `pypi`/`testpypi`)를 등록합니다.
+6. `docs/packs.md`, `docs/packs.ko.md`, CHANGELOG에 설치와 사용 예를 적습니다.
 
 ## 이름
 

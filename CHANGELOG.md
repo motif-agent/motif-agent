@@ -24,7 +24,7 @@
 - `quantity.parse("2.5킬로")` → `ParsedQuantity`(단위는 UCUM 코드 `kg`). 무게, 길이, 넓이, 부피, 퍼센트를 읽습니다.
 - `hangul.decompose("한글")` → `ㅎㅏㄴㄱㅡㄹ`, `hangul.decompose("한글", initials=True)` → `ㅎㄱ`, `hangul.compose`는 그 역입니다.
 - 앱이 `app.include(pack)`을 하면 Agent가 같은 기능을 도구 `ko.number.parse`, `ko.number.extract`, `ko.period.parse`, `ko.quantity.parse`, `ko.hangul.decompose`, `ko.hangul.compose`로 씁니다.
-- 날짜는 표준 블록 `date.resolve`가, 텍스트 정리는 `normalize`가 이미 한국어를 처리하므로 `ko`에 두지 않았습니다.
+- 한국어 날짜 규칙은 `ko.date.resolve`로 표준 블록 `date.resolve`에 넘깁니다(아래 "표준 블록과 Pack의 경계"). 텍스트 정리는 표준 블록 `normalize`가 합니다.
 - 공개 API 스냅샷과 coverage가 `motif.packs`도 포함합니다.
 
 ### Pack: `kr` (대한민국)
@@ -51,6 +51,16 @@
 - `number.extract`: 문장 속에서 수로 읽히는 가장 긴 낱말 묶음을 찾습니다. `the one`, `no one`처럼 대명사로 쓰인 `one`과 관사 `a`는 수로 읽지 않고, `COVID-19`의 19처럼 이름에 붙은 숫자도 찾지 않습니다.
 - `period.parse("2 years and 3 months")` → `P2Y3M`. `three weeks`, `a fortnight`, `1 year, 2 months`도 읽습니다.
 - `quantity.parse`: 미터법 단위(영국·미국 철자)와 파운드, 온스, 마일, 피트, 인치, 제곱피트(UCUM `[lb_av]` 등), 퍼센트. `ton`과 `gallon`은 미국과 영국에서 크기가 달라 읽지 않습니다.
+
+### 표준 블록과 Pack의 경계
+
+- 원칙: 표준 블록(`motif.agent`)은 처리 방식, 공통 계약, 표준의 **형식**을 담고, Pack(`motif.packs`)은 한 언어·국가·도메인·포맷·프로토콜·서비스에만 맞는 낱말, 코드 목록, 할당표, 법·규정을 담습니다. 판정 기준과 연결 방식은 `CONTRIBUTING.md`에 있습니다.
+- `scripts/check_boundary.py`가 `make lint`에서 검사합니다: 표준 블록은 Pack을 import하지 않고, Pack은 `motif.agent`의 공개 경로만 쓰며 다른 Pack을 import하지 않고, 표준 블록의 문자열(독스트링·주석 제외)에는 한글·한자·가나와 국가 전화 코드(`+82` 등)가 없습니다. 예외는 사유와 함께 목록에 적고, 대상이 없어진 예외도 실패로 보고합니다.
+- `date.resolve(..., rules=...)`: 날짜 규칙을 인자로 받습니다. `rules=ko.date.resolve`(한국어), `rules=date.resolve_by_iso`(어느 언어에서나 `2026-03-01` 한 개). 빼면 이전처럼 한국어 규칙을 씁니다.
+- `motif.packs.ko.date.resolve`: 한국어 날짜 규칙의 공개 위치입니다. 코드는 1.0까지 표준 블록에 남고 예외 목록에 올라 있습니다.
+- `pii.GLOBAL_PATTERNS`: 국가와 무관한 패턴(`email`, `card_number`). `DEFAULT_PATTERNS`는 바뀌지 않으며, 한국 휴대전화·지역번호·주민등록번호 패턴도 그대로 기본으로 가립니다. 빼면 기본 마스킹이 조용히 약해지기 때문입니다.
+- `kr.patterns.KOREAN_PATTERNS`에 `mobile_phone`, `resident_number`, `landline_phone`이 들어가고, `kr.patterns.PATTERNS`는 `GLOBAL_PATTERNS`와 `KOREAN_PATTERNS`의 합입니다. 담긴 패턴은 이전과 같습니다.
+- `resolve_date` 블록의 설명을 "Resolve a date expression to a date"로 바꿨습니다. role은 그대로입니다.
 
 ## 0.2.0 - 2026-12-03
 

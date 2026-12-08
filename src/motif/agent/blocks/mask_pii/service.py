@@ -9,6 +9,16 @@ from motif.agent.blocks.common import compiled_pattern
 type Patterns = Mapping[str, Sequence[str]]
 
 DEFAULT_MASK = "[{kind}]"
+EMAIL = (r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}",)
+CARD_NUMBER = (
+    r"(?<!\d)(?:\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}"
+    r"|3[47]\d{2}[-\s]?\d{6}[-\s]?\d{5}"
+    r"|3(?:0[0-5]|[68]\d)\d[-\s]?\d{6}[-\s]?\d{4})(?!\d)",
+)
+# Patterns that hold in every country. Country patterns come from locale packs.
+GLOBAL_PATTERNS: Patterns = MappingProxyType({"email": EMAIL, "card_number": CARD_NUMBER})
+# The default since before packs, Korean numbers included. Their public home is
+# motif.packs.kr.patterns; they stay here, listed in scripts/check_boundary.py, until 1.0.
 DEFAULT_PATTERNS: Patterns = MappingProxyType(
     {
         "mobile_phone": (
@@ -17,15 +27,11 @@ DEFAULT_PATTERNS: Patterns = MappingProxyType(
         "resident_number": (
             r"(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[-\s]?[1-8]\d{6}(?!\d)",
         ),
-        "email": (r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}",),
+        "email": EMAIL,
         "landline_phone": (
             r"(?<!\d)(?:\+82[-.\s]?|0)(?:2|[3-6][1-5]|70)[-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)",
         ),
-        "card_number": (
-            r"(?<!\d)(?:\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}"
-            r"|3[47]\d{2}[-\s]?\d{6}[-\s]?\d{5}"
-            r"|3(?:0[0-5]|[68]\d)\d[-\s]?\d{6}[-\s]?\d{4})(?!\d)",
-        ),
+        "card_number": CARD_NUMBER,
     }
 )
 

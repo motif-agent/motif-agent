@@ -1,0 +1,113 @@
+import ast
+import importlib.util
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+from motif.agent.blocks import pii
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load_checker() -> ModuleType:
+    spec = importlib.util.spec_from_file_location(
+        "check_boundary", ROOT / "scripts" / "check_boundary.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+checker = load_checker()
+CORE_FILE = checker.CORE / "blocks" / "example.py"
+PACK_FILE = checker.PACKS / "ko" / "example.py"
+
+
+def problems_in(source: str, path: Path, pack: str | None = None) -> list[str]:
+    module = ast.parse(source)
+    found = list(checker.import_problems(path, module, pack))
+    if pack is None:
+        found += checker.literal_problems(path, module)
+    return found
+
+
+def test_the_repository_passes(capsys: pytest.CaptureFixture[str]) -> None:
+    assert checker.main() == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert "moves to motif.packs.ko.date by 1.0" in captured.out
+
+
+@pytest.mark.parametrize(
+    ("source", "problem"),
+    [
+        ("import motif.packs.ko", "import the pack module motif.packs.ko"),
+        ("from motif.packs.kr import patterns", "import the pack module motif.packs.kr"),
+        ('WORDS = ("내일", "모레")', "Hangul, Han or kana"),
+        ('UNITS = {"万": 10000}', "Hangul, Han or kana"),
+        ('KANA = "きょう"', "Hangul, Han or kana"),
+        (r'PHONE = r"(?:\+82|0)10"', "country calling code"),
+        ('PHONE = "+1 555 0100"', "country calling code"),
+    ],
+)
+def test_the_standard_blocks_hold_no_pack_import_or_language_data(
+    source: str, problem: str
+) -> None:
+    [reported] = problems_in(source, CORE_FILE)
+    assert problem in reported
+    assert reported.startswith("agent/blocks/example.py:1:")
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        '"""Read 내일 and 三万五 in docstrings."""',
+        'def read() -> None:\n    """내일."""',
+        "# 내일 in a comment",
+        'SENTENCE_END = r"[.!?。！？](?=\\s)"',
+        'VERSION = "a+b" + "1+2"',
+        "from motif.agent.contracts import ParsedNumber",
+    ],
+)
+def test_docstrings_comments_punctuation_and_arithmetic_pass(source: str) -> None:
+    assert problems_in(source, CORE_FILE) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "problem"),
+    [
+        ("from motif.agent.blocks._internal import rules", "internal path"),
+        ("import motif.agent.app._private", "internal path"),
+        ("from motif.packs.kr import patterns", "imports another pack"),
+    ],
+)
+def test_a_pack_uses_only_public_paths_and_no_other_pack(source: str, problem: str) -> None:
+    [reported] = problems_in(source, PACK_FILE, "ko")
+    assert problem in reported
+
+
+def test_a_pack_may_import_public_paths_and_itself() -> None:
+    source = "from motif.agent.blocks.pii import Patterns\nfrom motif.packs.ko import number"
+    assert problems_in(source, PACK_FILE, "ko") == []
+
+
+def test_stale_and_missing_exceptions_are_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    allowed = {
+        **checker.ALLOWED,
+        "agent/blocks/chunk/service.py": checker.Allowed("nothing to allow"),
+        "agent/blocks/gone.py": checker.Allowed("removed"),
+    }
+    monkeypatch.setattr(checker, "ALLOWED", allowed)
+    assert checker.problems() == [
+        "agent/blocks/chunk/service.py: is allowed but has nothing left to allow",
+        "agent/blocks/gone.py: is allowed but does not exist",
+    ]
+
+
+def test_global_patterns_hold_no_country_data() -> None:
+    assert set(pii.GLOBAL_PATTERNS) == {"email", "card_number"}
+    assert all(
+        pii.DEFAULT_PATTERNS[kind] == pii.GLOBAL_PATTERNS[kind] for kind in pii.GLOBAL_PATTERNS
+    )

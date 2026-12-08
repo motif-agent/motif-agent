@@ -342,6 +342,7 @@
  },
  "motif.agent.blocks.date": {
   "DateInvalid": "callable",
+  "DateRules": "TypeAliasType",
   "DateVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
@@ -359,7 +360,12 @@
    "today:keyword_only",
    "model:keyword_only=",
    "prompt:keyword_only=",
-   "attempts:keyword_only="
+   "attempts:keyword_only=",
+   "rules:keyword_only="
+  ],
+  "resolve_by_iso": [
+   "expression:positional_or_keyword",
+   "today:positional_or_keyword"
   ],
   "resolve_by_rules": [
    "expression:positional_or_keyword",
@@ -578,6 +584,7 @@
  "motif.agent.blocks.mask_pii": {
   "DEFAULT_MASK": "str",
   "DEFAULT_PATTERNS": "mappingproxy",
+  "GLOBAL_PATTERNS": "mappingproxy",
   "Masked": [
    "text:positional_or_keyword",
    "findings:positional_or_keyword"
@@ -721,6 +728,7 @@
  "motif.agent.blocks.pii": {
   "DEFAULT_MASK": "str",
   "DEFAULT_PATTERNS": "mappingproxy",
+  "GLOBAL_PATTERNS": "mappingproxy",
   "Masked": [
    "text:positional_or_keyword",
    "findings:positional_or_keyword"
@@ -835,6 +843,7 @@
  },
  "motif.agent.blocks.resolve_date": {
   "DateInvalid": "callable",
+  "DateRules": "TypeAliasType",
   "DateVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
@@ -846,6 +855,10 @@
    "value:positional_or_keyword",
    "decided_by:positional_or_keyword"
   ],
+  "resolve_by_iso": [
+   "expression:positional_or_keyword",
+   "today:positional_or_keyword"
+  ],
   "resolve_by_rules": [
    "expression:positional_or_keyword",
    "today:positional_or_keyword"
@@ -856,7 +869,8 @@
    "today:keyword_only",
    "model:keyword_only=",
    "prompt:keyword_only=",
-   "attempts:keyword_only="
+   "attempts:keyword_only=",
+   "rules:keyword_only="
   ]
  },
  "motif.agent.blocks.retrieve": {
@@ -2042,11 +2056,18 @@
   ]
  },
  "motif.packs.ko": {
+  "date": "module",
   "hangul": "module",
   "number": "module",
   "pack": "Pack",
   "period": "module",
   "quantity": "module"
+ },
+ "motif.packs.ko.date": {
+  "resolve": [
+   "expression:positional_or_keyword",
+   "today:positional_or_keyword"
+  ]
  },
  "motif.packs.ko.hangul": {
   "compose": [

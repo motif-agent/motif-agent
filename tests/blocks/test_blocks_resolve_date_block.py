@@ -5,9 +5,17 @@ import pytest
 
 from block_fakes import codes, plain, running, scripted, verified
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.blocks.resolve_date import DateInvalid, DateVerifier, ResolvedDate, resolve_date
+from motif.agent.blocks.resolve_date import (
+    DateInvalid,
+    DateVerifier,
+    ResolvedDate,
+    resolve_by_iso,
+    resolve_by_rules,
+    resolve_date,
+)
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Verdict
+from motif.packs import ko
 
 TODAY = date(2026, 11, 29)
 
@@ -26,6 +34,30 @@ async def test_resolve_date_decides_by_rules_without_asking_the_model() -> None:
     assert month_end == ResolvedDate(None, "rules")
     assert end_only == ResolvedDate(date(2026, 11, 30), "rules")
     assert model.calls == 0
+
+
+async def test_resolve_date_reads_with_the_rules_it_is_given() -> None:
+    model = scripted({"date": "2026-12-24"})
+    async with running(model.provider) as ctx:
+        korean = await resolve_date(ctx, "내일", today=TODAY, rules=ko.date.resolve)
+        iso = await resolve_date(ctx, " 2026-12-25 ", today=TODAY, rules=resolve_by_iso)
+        passed = await resolve_date(
+            ctx, "내일", today=TODAY, model=model.provider, rules=resolve_by_iso
+        )
+    assert korean == ResolvedDate(date(2026, 11, 30), "rules")
+    assert iso == ResolvedDate(date(2026, 12, 25), "rules")
+    assert passed == ResolvedDate(date(2026, 12, 24), "model")
+    assert model.calls == 1
+
+
+@pytest.mark.parametrize("expression", ["2026-02-30", "2026-1-5", "on 2026-12-25", "내일"])
+def test_iso_rules_read_only_one_whole_existing_iso_date(expression: str) -> None:
+    assert resolve_by_iso(expression, TODAY) is None
+
+
+def test_the_ko_pack_rules_are_the_default_rules() -> None:
+    for expression in ("내일", "다음 주 금요일", "3개월 후", "2026-12-25", "언젠가"):
+        assert ko.date.resolve(expression, TODAY) == resolve_by_rules(expression, TODAY)
 
 
 async def test_resolve_date_asks_the_model_when_rules_do_not_decide() -> None:
@@ -85,6 +117,7 @@ async def test_resolve_date_refuses_non_object_answers_and_unregistered_models()
         ("내일", datetime(2026, 11, 29, 9), {}, "today: must be a date without a time"),
         ("내일", TODAY, {"prompt": "p"}, "prompt: is only used with a model"),
         ("내일", TODAY, {"attempts": 0}, "attempts: must be at least 1"),
+        ("내일", TODAY, {"rules": "ko"}, "rules: must be a function"),
     ],
 )
 async def test_resolve_date_refuses_inconsistent_arguments(

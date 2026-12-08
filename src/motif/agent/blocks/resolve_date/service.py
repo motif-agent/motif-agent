@@ -1,6 +1,6 @@
 import re
 from calendar import monthrange
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Literal
@@ -15,6 +15,8 @@ from motif.agent.blocks.repository.model import (
 from motif.agent.sdk import Context
 
 DecidedBy = Literal["rules", "model"]
+# Rules read an expression on their own, without a model: a date, or None to pass it on.
+type DateRules = Callable[[str, date], date | None]
 DATE_FIELD = "date"
 ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 RESOLVE_PROMPT = (
@@ -25,6 +27,8 @@ DATE_SCHEMA = object_schema(
     {DATE_FIELD: {"type": ["string", "null"], "format": "date"}}, [DATE_FIELD]
 )
 
+# Korean rules, the default of date.resolve since before packs. Their public home is
+# motif.packs.ko.date; they stay here, listed in scripts/check_boundary.py, until 1.0.
 WEEKDAYS = "월화수목금토일"
 DAY_OFFSETS = {
     "그저께": -2,
@@ -155,6 +159,20 @@ def resolve_by_rules(expression: str, today: date) -> date | None:
     try:
         return date_of(found[0].groupdict(), today)
     except (ValueError, OverflowError):
+        return None
+
+
+ISO_EXPRESSION = re.compile(r"\s*([0-9]{4})-([0-9]{2})-([0-9]{2})\s*")
+
+
+def resolve_by_iso(expression: str, today: date) -> date | None:
+    """Rules for any language: the expression is one ISO 8601 date such as 2026-03-01."""
+    found = ISO_EXPRESSION.fullmatch(expression)
+    if found is None:
+        return None
+    try:
+        return date(*(int(part) for part in found.groups()))
+    except ValueError:
         return None
 
 

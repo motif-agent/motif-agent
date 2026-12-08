@@ -238,6 +238,10 @@
 - `scripts/new_pack.py`가 `language`·`locale` Pack에 코드를 적고, `locale`·`domain`·`governance` Pack에 `glossary.py`와 그 테스트를 만듭니다.
 - 규칙에 맞춰 팩 코드를 정리했습니다: `en`·`zh`의 수 읽기는 상태 객체와 낱말별 처리 함수로 나눠 비공개 모듈(`en/_walk.py`, `zh/_hanzi.py`)로 옮겼고, `ko`의 날짜 읽기는 읽기 함수 표를 씁니다. 상환표 검증, IRR 구간, 한국어 단위어는 튜플 대신 dataclass를 씁니다. 관례 숫자(한 해의 달 수, 30/360 일수, 검증번호 자리, 전화번호 자리)는 이름 붙은 상수입니다.
 - `kr`, `finance`에 `glossary.py`를 더했습니다.
+- `scripts/check_boundary.py`가 `motif.agent` 안의 층도 검사합니다: `contracts`·`core` → `sdk` → `blocks`·`bridge`·`ext` → `devtools`·`recipes` → `app`. 각 부분은 아래층만 import하고, 예외(`ALLOWED_UPWARD`)는 사유와 함께 두며 쓰이지 않는 예외는 실패로 보고합니다.
+- `docs/packs.md`와 `docs/packs.ko.md`의 예제를 테스트가 실행합니다. 모든 이름이 있는지, 주석에 적은 값이 실제 결과와 같은지, 두 문서의 코드가 같은지 확인합니다.
+- CI의 postgres 작업이 Postgres 저널 계약 테스트도 실행합니다.
+- 어디서도 쓰지 않던 내부 코드를 지웠습니다: `InMemoryReplayGuard`, `DelegationRule`, `TenantBoundary`, `BatchEffectJournal`, `validate_security_config`, `profile_requirements`, `LEGACY_FORMAT`, `RELEASE_EVENT_ATTRIBUTES`, `sdk.execution.runtime`의 재수출.
 
 **호환되지 않는 변경**: 선택 인자를 키워드 전용으로 바꿨습니다.
 

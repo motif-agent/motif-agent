@@ -55,7 +55,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --frozen
-      - run: uv run pytest -q tests/ext/test_ext_effects_postgres_live.py
+      - run: uv run pytest -q tests/ext/test_ext_effects_postgres_live.py tests/ext/test_ext_journal_contract_postgres.py
   dist:
     runs-on: ubuntu-latest
     strategy:

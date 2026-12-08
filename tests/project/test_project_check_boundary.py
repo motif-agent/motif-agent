@@ -5,6 +5,7 @@ from types import ModuleType
 
 import pytest
 
+import workspace
 from motif.agent.blocks import pii
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -80,7 +81,7 @@ def test_docstrings_comments_punctuation_and_arithmetic_pass(source: str) -> Non
     [
         ("from motif.agent.blocks._internal import rules", "internal path"),
         ("import motif.agent.app._private", "internal path"),
-        ("from motif.packs.kr import patterns", "imports another pack"),
+        ("from motif.packs.kr import patterns", "imports only lower-layer packs"),
     ],
 )
 def test_a_pack_uses_only_public_paths_and_no_other_pack(source: str, problem: str) -> None:
@@ -269,3 +270,53 @@ def test_fullwidth_calling_codes_are_reported(text: str) -> None:
 
 def test_halfwidth_punctuation_passes() -> None:
     assert problems_in('END = "\\uff61\\uff62\\uff63\\uff64\\uff65"', CORE_FILE) == []
+
+
+def project(root: Path, group: str, name: str, dependencies: list[str]) -> workspace.PackProject:
+    directory = root / "packs" / group / name
+    directory.mkdir(parents=True)
+    listed = ", ".join(f'"{item}"' for item in dependencies)
+    (directory / "pyproject.toml").write_text(
+        f'[project]\nname = "motif-pack-{name}"\ndependencies = [{listed}]\n', "utf-8"
+    )
+    return workspace.PackProject(directory)
+
+
+def test_a_pack_may_import_a_lower_layer_it_declares(tmp_path: Path) -> None:
+    ko = project(tmp_path, "language", "ko", ["motif-agent==0.2.0"])
+    kr = project(tmp_path, "locale", "kr", ["motif-agent==0.2.0", "motif-pack-ko>=0.2"])
+    tax = project(tmp_path, "domain", "tax", ["motif-pack-kr==0.2.0", "motif-pack-labor"])
+    labor = project(tmp_path, "domain", "labor", [])
+    projects = (ko, kr, tax, labor)
+    assert checker.lower_layers(kr, projects) == frozenset({"ko"})
+    assert checker.lower_layers(tax, projects) == frozenset({"kr"})
+    assert checker.lower_layers(ko, projects) == frozenset()
+
+
+def test_an_allowed_pack_import_passes_and_others_still_fail() -> None:
+    path = ROOT / "packs" / "domain" / "tax" / "src" / "motif" / "packs" / "tax" / "income.py"
+    module = ast.parse("from motif.packs.ko import number\nfrom motif.packs.labor import pay\n")
+    found = list(checker.import_problems(path, module, "tax", allowed=frozenset({"ko"})))
+    assert len(found) == 1
+    assert "pack tax imports motif.packs.labor.pay" in found[0]
+
+
+def test_pack_tests_may_import_the_packs_their_pack_depends_on() -> None:
+    path = ROOT / "packs" / "domain" / "tax" / "tests" / "test_tax_income.py"
+    module = ast.parse("from motif.packs.ko import number\n")
+    assert list(checker.pack_test_problems(path, module, "tax", allowed=frozenset({"ko"}))) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "reported"),
+    [
+        ("from motif.agent.contracts import Money", 1),
+        ("from motif.agent.contracts.money import Money", 1),
+        ("from motif.agent.contracts import Validation", 0),
+    ],
+)
+def test_a_locale_pack_does_not_deal_in_money(source: str, reported: int) -> None:
+    path = ROOT / "packs" / "locale" / "kr" / "src" / "motif" / "packs" / "kr" / "amount.py"
+    found = list(checker.locale_problems(path, ast.parse(source)))
+    assert len(found) == reported
+    assert all("amounts of money belong in a domain pack" in problem for problem in found)

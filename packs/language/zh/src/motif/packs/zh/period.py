@@ -35,12 +35,12 @@ HALVES = MappingProxyType(
         "半個月": (("月", "天"), "days", HALF_MONTH_DAYS),
     }
 )
-MONTHS_AND_A_HALF = ("个半月", "個半月")
+MONTHS_PLUS_HALF = ("个半月", "個半月")
 HALF_DAYS = ("半天", "半日")
 HALF = "半"
 LINK = "零"
 UNIT = re.compile(
-    "|".join(sorted((*UNITS, *HALVES, *MONTHS_AND_A_HALF, *HALF_DAYS), key=len, reverse=True))
+    "|".join(sorted((*UNITS, *HALVES, *MONTHS_PLUS_HALF, *HALF_DAYS), key=len, reverse=True))
 )
 
 
@@ -75,7 +75,7 @@ def _halved(tally: _Tally, spelling: str, count: str) -> None:
     tally.add(keys, field, amount)
 
 
-def _months_and_a_half(tally: _Tally, spelling: str, count: str) -> None:
+def _months_plus_half(tally: _Tally, spelling: str, count: str) -> None:
     tally.add(("月",), "months", _count(count, tally.text))
     tally.add(("天",), "days", HALF_MONTH_DAYS)
 
@@ -87,7 +87,7 @@ def _half_days(tally: _Tally, spelling: str, count: str) -> None:
 HALF_STEPS = MappingProxyType(
     {
         **dict.fromkeys(HALVES, _halved),
-        **dict.fromkeys(MONTHS_AND_A_HALF, _months_and_a_half),
+        **dict.fromkeys(MONTHS_PLUS_HALF, _months_plus_half),
         **dict.fromkeys(HALF_DAYS, _half_days),
     }
 )

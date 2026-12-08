@@ -16,6 +16,7 @@ resolution-markers = [
 [manifest]
 members = [
     "motif-agent",
+    "motif-pack-dart",
     "motif-pack-en",
     "motif-pack-finance",
     "motif-pack-hwpx",
@@ -1954,6 +1955,7 @@ dependencies = [
 
 [package.optional-dependencies]
 all = [
+    { name = "motif-pack-dart" },
     { name = "motif-pack-en" },
     { name = "motif-pack-finance" },
     { name = "motif-pack-hwpx" },
@@ -1979,6 +1981,9 @@ cohere = [
     { name = "cohere" },
     { name = "httpx" },
     { name = "httpx2" },
+]
+dart = [
+    { name = "motif-pack-dart" },
 ]
 docling = [
     { name = "docling" },
@@ -2062,6 +2067,7 @@ dev = [
     { name = "httpx2" },
     { name = "langchain-core" },
     { name = "mistralai" },
+    { name = "motif-pack-dart" },
     { name = "motif-pack-en" },
     { name = "motif-pack-finance" },
     { name = "motif-pack-hwpx" },
@@ -2106,6 +2112,8 @@ requires-dist = [
     { name = "langchain-core", marker = "extra == 'langchain'", specifier = ">=1.0" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.3,<3" },
     { name = "mistralai", marker = "extra == 'mistral'", specifier = ">=3.9" },
+    { name = "motif-pack-dart", marker = "extra == 'all'", editable = "packs/integration/dart" },
+    { name = "motif-pack-dart", marker = "extra == 'dart'", editable = "packs/integration/dart" },
     { name = "motif-pack-en", marker = "extra == 'all'", editable = "packs/language/en" },
     { name = "motif-pack-en", marker = "extra == 'en'", editable = "packs/language/en" },
     { name = "motif-pack-finance", marker = "extra == 'all'", editable = "packs/domain/finance" },
@@ -2129,7 +2137,7 @@ requires-dist = [
     { name = "pymupdf", marker = "extra == 'pymupdf'", specifier = ">=1.24" },
     { name = "sqlglot", marker = "extra == 'sql'", specifier = ">=30,<31" },
 ]
-provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "en", "zh", "ko", "kr", "finance", "hwpx", "all"]
+provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "en", "zh", "ko", "kr", "finance", "hwpx", "dart", "all"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2144,6 +2152,7 @@ dev = [
     { name = "httpx2", specifier = ">=2,<3" },
     { name = "langchain-core", specifier = ">=1.0" },
     { name = "mistralai", specifier = ">=3.9" },
+    { name = "motif-pack-dart", editable = "packs/integration/dart" },
     { name = "motif-pack-en", editable = "packs/language/en" },
     { name = "motif-pack-finance", editable = "packs/domain/finance" },
     { name = "motif-pack-hwpx", editable = "packs/format/hwpx" },
@@ -2162,6 +2171,21 @@ dev = [
     { name = "pytest-cov", specifier = ">=5" },
     { name = "ruff", specifier = ">=0.6" },
     { name = "sqlglot", specifier = ">=30,<31" },
+]
+
+[[package]]
+name = "motif-pack-dart"
+version = "0.2.0"
+source = { editable = "packs/integration/dart" }
+dependencies = [
+    { name = "httpx2" },
+    { name = "motif-agent" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx2", specifier = ">=2,<3" },
+    { name = "motif-agent", editable = "." },
 ]
 
 [[package]]

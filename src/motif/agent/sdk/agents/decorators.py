@@ -61,6 +61,7 @@ from motif.agent.sdk.errors import (
 )
 from motif.agent.sdk.execution.context import Context, effect_unaudited, failure_reason
 from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
+from motif.agent.sdk.profile import Setting
 
 type ContextFunction[**P, R] = Callable[Concatenate[Context, P], Awaitable[R]]
 VerifierOutcome = Verdict | VerificationResult
@@ -254,20 +255,63 @@ def agent[**P, R](
     )
 
 
+def _settings_of(
+    function: Callable[..., Any], settings: Iterable[Setting[Any]]
+) -> tuple[Setting[Any], ...]:
+    """The settings, each naming a keyword-only parameter of ``function`` once."""
+    held = tuple(settings)
+    parameters = inspect.signature(function).parameters
+    seen: set[str] = set()
+    for setting in held:
+        if not isinstance(setting, Setting):
+            raise SdkError("sdk/agents/decorators.py: block: settings: must be Setting objects")
+        parameter = parameters.get(setting.parameter)
+        if parameter is None or parameter.kind is not inspect.Parameter.KEYWORD_ONLY:
+            raise SdkError(
+                f"sdk/agents/decorators.py: block: settings: {setting.name} needs a keyword-only "
+                f"parameter '{setting.parameter}' on {function.__name__}"
+            )
+        if setting.parameter in seen:
+            raise SdkError(
+                f"sdk/agents/decorators.py: block: settings: '{setting.parameter}' is set twice"
+            )
+        seen.add(setting.parameter)
+    return held
+
+
+def _from_profile(
+    ctx: Context, settings: tuple[Setting[Any], ...], kwargs: dict[str, Any]
+) -> str | None:
+    """Fill the arguments the caller left out from the runtime's profile; its name, if used."""
+    profile = ctx._runtime.profile
+    if profile is None:
+        return None
+    filled = False
+    for setting in settings:
+        if setting.parameter not in kwargs and setting in profile:
+            kwargs[setting.parameter] = profile.get(setting)
+            filled = True
+    return profile.name if filled else None
+
+
 def _wrap_block[**P, R](
     function: ContextFunction[P, R],
     grants: tuple[str, ...],
     role: str | None,
     description: str | None,
     calls: frozenset[Route] | None = None,
+    settings: Iterable[Setting[Any]] = (),
 ) -> ContextFunction[P, R]:
     _refuse_registered_tool(function, "block")
     _require_async(function, "block")
     node_id = node_id_of(function)
-    attributes = {} if role is None else {"role": role}
+    declared = _settings_of(function, settings)
+    role_attributes = {} if role is None else {"role": role}
 
     @functools.wraps(function)
     async def run_block(ctx: Context, /, *args: P.args, **kwargs: P.kwargs) -> R:
+        profile = _from_profile(ctx, declared, kwargs) if declared else None
+        attributes = role_attributes if profile is None else {**role_attributes, "profile": profile}
         operation_id = uuid.uuid4().hex
         scoped = ctx.scoped(operation_id, node_id=node_id)._within(calls)
         annotations: dict[str, str] = {}
@@ -331,6 +375,7 @@ def block[**P, R](
     role: str | None = None,
     description: str | None = None,
     calls: Iterable[Route] | None = None,
+    settings: Iterable[Setting[Any]] = (),
 ) -> Callable[[ContextFunction[P, R]], ContextFunction[P, R]]: ...
 
 
@@ -342,13 +387,25 @@ def block[**P, R](
     role: str | None = None,
     description: str | None = None,
     calls: Iterable[Route] | None = None,
+    settings: Iterable[Setting[Any]] = (),
 ) -> ContextFunction[P, R] | Callable[[ContextFunction[P, R]], ContextFunction[P, R]]:
+    """Wrap a block: audit, scope and verify it.
+
+    ``settings`` name keyword arguments the runtime's profile fills when the caller leaves them
+    out; the profile's name is then recorded on the block's audit events.
+    """
     granted = tuple(dict.fromkeys(grants))
     scope = _call_scope(calls)
+    declared = tuple(settings)
     if function is not None:
-        return _wrap_block(function, granted, role, description, scope)
+        return _wrap_block(function, granted, role, description, scope, declared)
     return functools.partial(
-        _wrap_block, grants=granted, role=role, description=description, calls=scope
+        _wrap_block,
+        grants=granted,
+        role=role,
+        description=description,
+        calls=scope,
+        settings=declared,
     )
 
 

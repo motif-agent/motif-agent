@@ -145,6 +145,7 @@ from motif.agent.sdk.execution.limits import (
     DEFAULT_MAX_SUSPENDED_RUNS as DEFAULT_MAX_SUSPENDED_RUNS,
 )
 from motif.agent.sdk.execution.parallel import SharedSlots
+from motif.agent.sdk.profile import Profile, configured
 from motif.agent.sdk.release.verification import RELEASE_TARGET
 from motif.agent.sdk.release.verification import combine_verdicts as combine_verdicts
 from motif.agent.sdk.release.verification import identity_of as _identity_of
@@ -176,6 +177,9 @@ RESOLUTIONS: Mapping[str, EffectState] = {
     "failed": EffectState.FAILED,
     "human_review": EffectState.HUMAN_REVIEW,
 }
+
+
+PROFILE_ATTRIBUTE = "profile"
 
 
 @dataclass(frozen=True)
@@ -496,7 +500,11 @@ class Runtime:
         policy_scope: PolicyScopeMode = "union",
         allow_agent_cycles: bool = False,
         require_released_returns: bool = False,
+        profile: Profile | None = None,
     ) -> None:
+        if profile is not None and not isinstance(profile, Profile):
+            raise SdkError("sdk/execution/runtime.py: profile: must be a Profile")
+        self.profile = profile
         self.require_released_returns = _flag("require_released_returns", require_released_returns)
         self._agent_scope = agent_scope
         self.allow_agent_cycles = allow_agent_cycles
@@ -567,7 +575,9 @@ class Runtime:
         policy_scope: PolicyScopeMode | None = None,
         allow_agent_cycles: bool = False,
         require_released_returns: bool = False,
+        profile: Profile | None = None,
     ) -> "Runtime":
+        verifiers = configured(verifiers, profile)
         config = security if security is not None else SecurityConfig()
         if policy_scope is None:
             policy_scope = "union" if config.policy_holder is not None else "agent"
@@ -657,6 +667,7 @@ class Runtime:
             policy_scope=policy_scope,
             allow_agent_cycles=allow_agent_cycles,
             require_released_returns=require_released_returns,
+            profile=profile,
             clock=clock,
             registry=registry,
             components=RuntimeComponents(
@@ -690,6 +701,7 @@ class Runtime:
         policy_scope: PolicyScopeMode | None = None,
         allow_agent_cycles: bool = False,
         require_released_returns: bool = False,
+        profile: Profile | None = None,
     ) -> "Runtime":
         required = frozenset(require)
         revisable_dimensions = frozenset(revisable)
@@ -717,6 +729,7 @@ class Runtime:
             policy_scope=policy_scope,
             allow_agent_cycles=allow_agent_cycles,
             require_released_returns=require_released_returns,
+            profile=profile,
         )
 
     @property
@@ -1163,7 +1176,11 @@ class Runtime:
         try:
             context = self._context(external_id, principal, identity)
             context._entry = entry
-            opened = {**({} if entry is None else {ENTRY_ATTRIBUTE: entry}), **(attributes or {})}
+            opened = {
+                **({} if entry is None else {ENTRY_ATTRIBUTE: entry}),
+                **({} if self.profile is None else {PROFILE_ATTRIBUTE: self.profile.name}),
+                **(attributes or {}),
+            }
             await context._open_run(opened or None)
             failure: str | None = None
             in_flight: BaseException | None = None

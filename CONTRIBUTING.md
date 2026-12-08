@@ -28,6 +28,8 @@
 ### Pack이 표준 블록과 이어지는 방법
 
 - 블록에 인자로 넘깁니다: `pii.mask(ctx, text, patterns=kr.patterns.PATTERNS)`, `date.resolve(ctx, text, today=today, rules=ko.date.resolve)`, `normalize(ctx, text, steps=ko.text.STEPS)`, `provider=`, `prompt=`. 표준 블록의 기본값은 어느 언어·국가에서나 맞는 것만 씁니다.
+- 같은 설정을 앱 전체에 쓸 때는 Pack이 `Profile`을 제공하고 앱이 한 번 고릅니다: `App.development(profile=Profile.merge(ko.profile, kr.profile))`. 블록은 `@block(settings=[...])`로 Profile이 채울 인자를 선언하고, 본문에서는 Profile을 읽지 않습니다. 우선순위는 호출 인자, Profile, 블록 기본값 순입니다.
+- `ctx`는 권한(principal, 호출 범위, 효과 저널)을 나르므로 블록과 효과에는 명시적으로 넘깁니다. 감사, 추적, Profile 같은 공통 관심사는 `@block` 래퍼가 처리하고, 입력만으로 결과가 정해지는 순수 함수는 `ctx`를 받지 않습니다.
 - 자기 도구와 블록을 `<pack>.<주제>.<동사>` 이름으로 등록합니다. 앱은 `app.include(pack)`로 명시한 Pack만 씁니다.
 - 하지 않는 것:
   - 표준 블록의 상태를 바꾸거나 몽키패치하기

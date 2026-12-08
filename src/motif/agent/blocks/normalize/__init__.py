@@ -6,6 +6,7 @@ from motif.agent.blocks.normalize.service import (
     normalize_unicode,
     remove_control_characters,
 )
+from motif.agent.blocks.normalize.settings import steps
 
 __all__ = [
     "DEFAULT_STEPS",
@@ -14,4 +15,5 @@ __all__ = [
     "normalize",
     "normalize_unicode",
     "remove_control_characters",
+    "steps",
 ]

@@ -1,5 +1,6 @@
 import json
 from collections.abc import Sequence
+from typing import Self
 
 from motif.agent.blocks.common import missing_fields, selected_strings
 from motif.agent.blocks.mask_pii.service import (
@@ -10,7 +11,15 @@ from motif.agent.blocks.mask_pii.service import (
     masked_text,
     require_usable_patterns,
 )
-from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
+from motif.agent.blocks.mask_pii.settings import patterns as patterns_setting
+from motif.agent.sdk import (
+    Diagnostic,
+    Profile,
+    Snapshot,
+    Verdict,
+    VerificationCalls,
+    VerificationResult,
+)
 
 
 class PiiVerifier:
@@ -20,15 +29,30 @@ class PiiVerifier:
         self,
         dimension_id: str,
         *,
-        patterns: Patterns = DEFAULT_PATTERNS,
+        patterns: Patterns | None = None,
         fields: Sequence[str] | None = None,
         verifier_id: str = "no-pii",
     ) -> None:
-        require_usable_patterns(patterns)
+        """``patterns`` left out come from the runtime's profile (``pii.patterns``), as for
+        ``pii.mask``, and otherwise are ``DEFAULT_PATTERNS``."""
+        if patterns is not None:
+            require_usable_patterns(patterns)
         self.dimension_id = dimension_id
         self.verifier_id = verifier_id
-        self._patterns = patterns
+        self._given = patterns
+        self._patterns = DEFAULT_PATTERNS if patterns is None else patterns
         self._fields = None if fields is None else tuple(fields)
+
+    def with_profile(self, profile: Profile) -> Self:
+        """This verifier with the profile's patterns, unless patterns were given to it."""
+        if self._given is not None or patterns_setting not in profile:
+            return self
+        return type(self)(
+            self.dimension_id,
+            patterns=profile.get(patterns_setting),
+            fields=self._fields,
+            verifier_id=self.verifier_id,
+        )
 
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]

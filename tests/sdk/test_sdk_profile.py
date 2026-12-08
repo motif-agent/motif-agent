@@ -1,0 +1,140 @@
+import datetime
+from typing import Any
+
+import pytest
+
+from block_fakes import EventLog, running, verified
+from motif.agent.blocks import date, normalize, pii
+from motif.agent.core.audit import AuditEventType
+from motif.agent.sdk import Context, Profile, Runtime, SdkError, Setting, Verdict, block
+from motif.agent.sdk.profile import configured
+
+greeting: Setting[str] = Setting("greet.word", check=lambda value: _require_text(value))
+
+
+def _require_text(value: str) -> None:
+    if not isinstance(value, str) or not value:
+        raise ValueError("must be a non-empty string")
+
+
+@block(role="greet", settings=[greeting])
+async def greet(ctx: Context, name: str, *, word: str = "hello") -> str:
+    return f"{word} {name}"
+
+
+def test_a_setting_is_named_subject_dot_parameter() -> None:
+    assert (greeting.name, greeting.parameter) == ("greet.word", "word")
+    assert repr(greeting) == "Setting('greet.word')"
+    with pytest.raises(SdkError, match="must be '<subject>.<parameter>'"):
+        Setting("word")
+    with pytest.raises(SdkError):
+        Setting("greet.the_word")
+
+
+def test_a_profile_checks_its_values_when_it_is_made() -> None:
+    profile = Profile("polite", {greeting: "good day"})
+    assert Profile("loose", {Setting("greet.tone"): 3}).get(Setting("greet.tone")) == 3
+    assert profile.get(greeting) == "good day"
+    assert greeting in profile and profile.settings == {"greet.word"}
+    assert repr(profile) == "Profile('polite', settings=['greet.word'])"
+    with pytest.raises(SdkError, match="setting greet.word: must be a non-empty string"):
+        Profile("polite", {greeting: ""})
+    with pytest.raises(SdkError, match="setting pii.patterns: .*patterns: must not be empty"):
+        Profile("kr", {pii.patterns: {}})
+    with pytest.raises(SdkError, match="keys must be Setting objects"):
+        Profile("polite", {"greet.word": "hi"})  # type: ignore[dict-item]
+    with pytest.raises(SdkError, match="greet.word is given twice"):
+        Profile("polite", {greeting: "hi", Setting("greet.word"): "yo"})
+    with pytest.raises(SdkError, match="profile name"):
+        Profile("Polite", {})
+    with pytest.raises(SdkError, match="has no date.rules"):
+        profile.get(date.rules)
+
+
+def test_profiles_merge_when_they_set_different_things() -> None:
+    merged = Profile.merge(Profile("polite", {greeting: "hi"}), Profile("iso", {}))
+    assert merged.name == "polite+iso"
+    assert merged.get(greeting) == "hi"
+    Profile("polite+iso", {})
+    with pytest.raises(SdkError, match="greet.word is set by both polite and casual"):
+        Profile.merge(Profile("polite", {greeting: "hi"}), Profile("casual", {greeting: "yo"}))
+    with pytest.raises(SdkError, match="at least one profile"):
+        Profile.merge()
+
+
+async def test_a_block_takes_left_out_arguments_from_the_runtime_profile() -> None:
+    log = EventLog()
+    async with running(log=log, profile=Profile("polite", {greeting: "good day"})) as ctx:
+        assert await greet(ctx, "Kim") == "good day Kim"
+        assert await greet(ctx, "Lee", word="hey") == "hey Lee"
+    started = [event.attributes for event in log.of(AuditEventType.BLOCK_STARTED)]
+    assert [attributes.get("profile") for attributes in started] == ["polite", None]
+    assert [attributes["role"] for attributes in started] == ["greet", "greet"]
+    [run] = log.of(AuditEventType.RUN_STARTED)
+    assert run.attributes["profile"] == "polite"
+
+
+async def test_without_a_profile_the_block_default_holds() -> None:
+    log = EventLog()
+    async with running(log=log) as ctx:
+        assert await greet(ctx, "Kim") == "hello Kim"
+    async with running(profile=Profile("empty", {})) as ctx:
+        assert await greet(ctx, "Kim") == "hello Kim"
+    [run] = log.of(AuditEventType.RUN_STARTED)
+    assert "profile" not in run.attributes
+
+
+@pytest.mark.parametrize(
+    ("settings", "message"),
+    [
+        ([Setting("greet.tone")], "needs a keyword-only parameter 'tone'"),
+        ([Setting("greet.name")], "needs a keyword-only parameter 'name'"),
+        ([greeting, Setting("other.word")], "'word' is set twice"),
+        (["greet.word"], "must be Setting objects"),
+    ],
+)
+def test_a_block_declares_only_its_own_keyword_only_parameters(
+    settings: list[Any], message: str
+) -> None:
+    async def greet_again(ctx: Context, name: str, *, word: str = "hi") -> str:
+        return word
+
+    with pytest.raises(SdkError, match=message):
+        block(role="greet_again", settings=settings)(greet_again)
+
+
+def test_a_runtime_refuses_a_profile_that_is_not_one() -> None:
+    with pytest.raises(SdkError, match="profile: must be a Profile"):
+        Runtime.development(profile="ko")  # type: ignore[arg-type]
+
+
+async def test_the_pii_verifier_takes_patterns_from_the_profile_unless_given() -> None:
+    orders = Profile("orders", {pii.patterns: {"order": (r"ORD-\d+",)}})
+    plain, explicit = pii.PiiVerifier("pii"), pii.PiiVerifier("pii", patterns={"x": ("X",)})
+    profiled, kept = configured([plain, explicit], orders)
+    assert kept is explicit
+    assert configured([plain], None) == (plain,)
+    assert configured([plain], Profile("empty", {})) == (plain,)
+    assert (await verified(profiled, {"text": "ORD-12"})).verdict is Verdict.FAIL
+    assert (await verified(plain, {"text": "ORD-12"})).verdict is Verdict.PASS
+    assert (await verified(plain, {"text": "a@b.co"})).verdict is Verdict.FAIL
+
+
+async def test_standard_blocks_take_their_settings_from_the_profile() -> None:
+    profile = Profile(
+        "test",
+        {
+            pii.patterns: {"order": (r"ORD-\d+",)},
+            date.rules: lambda expression, today: today if expression == "now" else None,
+            normalize.steps: (str.upper,),
+        },
+    )
+    async with running(profile=profile) as ctx:
+        assert (await pii.mask(ctx, "ORD-12 a@b.co")).text == "[order] a@b.co"
+        today = datetime.date(2026, 1, 1)
+        assert (await date.resolve(ctx, "now", today=today)).value == today
+        assert await normalize.normalize(ctx, "abc") == "ABC"
+    with pytest.raises(SdkError, match="date.rules: must be a function"):
+        Profile("bad", {date.rules: "ko"})
+    with pytest.raises(SdkError, match="normalize.steps: must be a sequence of functions"):
+        Profile("bad", {normalize.steps: "upper"})

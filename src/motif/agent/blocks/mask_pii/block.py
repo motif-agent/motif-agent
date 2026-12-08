@@ -8,10 +8,15 @@ from motif.agent.blocks.mask_pii.service import (
     require_usable_mask,
     require_usable_patterns,
 )
+from motif.agent.blocks.mask_pii.settings import patterns as patterns_setting
 from motif.agent.sdk import Context, block
 
 
-@block(role="mask_pii", description="Detect and mask personal data with a clear format")
+@block(
+    role="mask_pii",
+    description="Detect and mask personal data with a clear format",
+    settings=[patterns_setting],
+)
 async def mask_pii(
     ctx: Context, text: str, *, patterns: Patterns = DEFAULT_PATTERNS, mask: str = DEFAULT_MASK
 ) -> Masked:

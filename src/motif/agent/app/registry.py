@@ -11,6 +11,7 @@ from motif.agent.sdk.agents.decorators import FunctionVerifier, Registered, agen
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of, route_text
 from motif.agent.sdk.agents.tool_keys import KeyScope, KeySource
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.profile import Setting
 
 MODULE = "app/registry.py"
 DEFAULT_ACTION = "call"
@@ -280,6 +281,7 @@ class Registrar:
         role: str | None = None,
         description: str | None = None,
         calls: Iterable[Any] | None = None,
+        settings: Iterable[Setting[Any]] = (),
     ) -> Callable[[Callable[P, Awaitable[R]]], Callable[P, Awaitable[R]]]: ...
 
     def block[**P, R](
@@ -291,6 +293,7 @@ class Registrar:
         role: str | None = None,
         description: str | None = None,
         calls: Iterable[Any] | None = None,
+        settings: Iterable[Setting[Any]] = (),
     ) -> Any:
         def decorate(target: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
             self._ensure_open("block")
@@ -300,6 +303,7 @@ class Registrar:
                 role=role,
                 description=description,
                 calls=self._calls if declared is None else declared,
+                settings=settings,
             )(target)
             self._admit_block(wrapped)
             self._declarations.add_block(wrapped)

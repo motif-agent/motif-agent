@@ -8,6 +8,7 @@ from motif.agent.blocks.mask_pii import (
     find_pii,
 )
 from motif.agent.blocks.mask_pii import mask_pii as mask
+from motif.agent.blocks.mask_pii.settings import patterns
 
 __all__ = [
     "DEFAULT_MASK",
@@ -18,4 +19,5 @@ __all__ = [
     "PiiVerifier",
     "find_pii",
     "mask",
+    "patterns",
 ]

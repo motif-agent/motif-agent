@@ -52,6 +52,16 @@
 - `period.parse("2 years and 3 months")` → `P2Y3M`. `three weeks`, `a fortnight`, `1 year, 2 months`도 읽습니다.
 - `quantity.parse`: 미터법 단위(영국·미국 철자)와 파운드, 온스, 마일, 피트, 인치, 제곱피트(UCUM `[lb_av]` 등), 퍼센트. `ton`과 `gallon`은 미국과 영국에서 크기가 달라 읽지 않습니다.
 
+### Profile: 블록 설정을 런타임에 한 번 지정
+
+- `Profile(name, {setting: value})`: 블록과 검증기가 기본값 대신 쓸 설정의 이름 붙은 묶음입니다. `Runtime.development(profile=...)`, `Runtime.local(profile=...)`, `App(...)`·`App.secure(...)`·`App.development(...)`의 `profile=`로 지정합니다.
+- 우선순위는 호출 인자 → 런타임의 Profile → 블록 기본값입니다. 블록 본문은 Profile을 모릅니다. `@block(..., settings=[...])`로 Profile이 채울 수 있는 keyword-only 인자를 선언하면, `@block` 래퍼가 호출자가 넘기지 않은 인자만 채웁니다. `Registrar.block`(앱·모듈·Pack)에도 같은 `settings=`가 있습니다.
+- 설정 키(`Setting`)는 블록이 소유하고 `<주제>.<인자>`로 이름 붙입니다: `pii.patterns`, `date.rules`, `normalize.steps`. 값은 Profile을 만들 때 검사하므로, 잘못된 값은 블록이 처음 실행될 때가 아니라 Profile을 만들 때 거부됩니다.
+- `Profile.merge(ko.profile, kr.profile)`는 이름이 `ko+kr`인 Profile을 만듭니다. 두 Profile이 같은 설정을 가지면 거부합니다.
+- 감사 기록: Profile이 있으면 RUN_STARTED에 `profile` 속성이 붙고, Profile에서 인자를 채운 블록의 BLOCK_STARTED에도 `profile` 속성이 붙습니다.
+- `PiiVerifier`는 `patterns`를 받지 않았으면 런타임의 Profile에서 `pii.patterns`를 가져옵니다. 그래서 마스킹과 검증이 같은 패턴을 씁니다. 검증기는 런타임을 만들 때 한 번 설정됩니다. 같은 검증기가 실행마다 다른 결과를 내지 않도록 실행 단위 Profile은 두지 않았습니다.
+- Pack Profile: `ko.profile`(`date.rules`, `normalize.steps`), `kr.profile`(`pii.patterns`).
+
 ### 표준 블록과 Pack의 경계
 
 - 원칙: 표준 블록(`motif.agent`)은 처리 방식, 공통 계약, 표준의 **형식**을 담고, Pack(`motif.packs`)은 한 언어·국가·도메인·포맷·프로토콜·서비스에만 맞는 낱말, 코드 목록, 할당표, 법·규정을 담습니다. 판정 기준과 연결 방식은 `CONTRIBUTING.md`에 있습니다.

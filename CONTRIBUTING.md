@@ -83,7 +83,7 @@
 **설계**
 - 모호하면 추측하지 않습니다. `None`을 돌려주거나 거부합니다.
 - 확장은 코어를 고치지 않고 정해진 지점으로 합니다: Profile/Setting, Provider, `Pack(extends=)`, `ctx.http`.
-- 하나의 모듈과 함수는 한 가지 일을 합니다. 블록은 `block.py`·`service.py`·`verifiers.py`로, 팩은 주제당 파일 하나로 나눕니다.
+- 하나의 모듈과 함수는 한 가지 일을 합니다. 블록은 `block.py`·`service.py`·`verifiers.py`로, 팩은 주제당 파일 하나로 나눕니다. Profile 설정(`Setting`)은 블록의 `service.py`에 둡니다.
 - 확장 지점은 작은 Protocol로 정의하고, 블록은 구현이 아니라 Protocol에 의존합니다. 구현은 런타임이 주입합니다.
 - 팩 사이의 중복은 허용합니다. 세 팩 이상이 같은 모양을 필요로 하면 계약으로 만들어 코어로 올립니다.
 - 함수가 50줄을 넘거나 키워드 인자가 6개를 넘으면 나누거나 설정 객체로 묶을지 검토합니다.
@@ -122,3 +122,5 @@
 ## 이름
 
 공개 이름 규칙은 `motif.agent.sdk.naming`과 `scripts/check_naming.py`를 따릅니다. 이름의 각 부분은 밑줄 없는 소문자와 숫자로 쓰고, 동작은 `VERBS`에 있는 동사로 씁니다.
+
+표준 블록은 경로가 하나입니다. `<주제>.<동사>` 블록은 `motif.agent.blocks.<주제>` 패키지에 두고 함수 이름을 동사로 씁니다(`pii.mask`는 `blocks/pii/block.py`의 `mask`). 한 단어 블록은 같은 이름의 패키지에 둡니다(`classify`). 한 주제에 블록이 여럿이면 같은 패키지의 `block.py`에 나란히 둡니다(`sql.generate`, `sql.query`). `@block(role=...)`은 이 공개 이름이고, 표준 블록 목록은 `motif.agent.blocks.catalog`가 가집니다.

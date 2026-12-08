@@ -122,6 +122,12 @@
 - docstring은 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 한 줄로 남겼습니다. 비공개 함수와 시그니처를 되풀이하는 docstring은 지웠습니다. 모델에 도구 설명으로 전달되는 `_tools.py`의 docstring은 그대로 둡니다.
 - 지워진 사용 예는 `docs/packs.md`와 `docs/packs.ko.md`로 옮겼습니다.
 
+### 공통 처리 방식을 코어로
+
+- `motif.agent.bridge.transport.CredentialTransport`: 인자나 환경 변수에서 API 키를 읽어, 중재를 거친 뒤 upstream 요청에만 쿼리 파라미터나 헤더(`prefix=` 지원)로 붙입니다. 응답 본문 크기를 제한하고, upstream 오류와 `repr`에서 키를 `<hidden>`으로 가립니다. 크기 초과는 `ResponseTooLarge`, 그 밖의 upstream 오류는 `UpstreamError`입니다. 연동 팩은 보안 로직을 다시 짜지 않고 이 장치를 설정해 씁니다.
+- `dart.KeyTransport`는 `CredentialTransport` 설정으로 바뀌었습니다. 동작(`DART_API_KEY`, `crtfc_key`, 10 MiB 제한, `ResponseError`)은 그대로입니다.
+- `motif.agent.contracts.number`: 숫자 읽기 공통 함수 `convert`(자릿수 상한이 있는 아라비아 숫자 읽기), `normalize`(읽은 값 정규화), `search`(위치 앞 제한된 구간에서만 패턴 찾기)와 상수 `MAX_DIGITS`, `PRECISION`, `WINDOW`를 추가했습니다. ko·zh·en 팩이 이 함수를 쓰고, 낱말 목록과 경계 규칙은 팩에 남습니다. 결과는 바뀌지 않습니다(무작위 입력 약 45만 건 비교).
+
 ### 표준 블록 경로 일원화
 
 호환용 별칭은 두지 않습니다.

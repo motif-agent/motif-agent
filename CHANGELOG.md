@@ -122,6 +122,19 @@
 - docstring은 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 한 줄로 남겼습니다. 비공개 함수와 시그니처를 되풀이하는 docstring은 지웠습니다. 모델에 도구 설명으로 전달되는 `_tools.py`의 docstring은 그대로 둡니다.
 - 지워진 사용 예는 `docs/packs.md`와 `docs/packs.ko.md`로 옮겼습니다.
 
+### 배포 분리: 릴리스는 한 번에, 설치는 골라서
+
+- 한 태그로 `motif-agent`(코어)와 `motif-pack-{ko,kr,zh,en,finance,hwpx,dart}` 8개 배포본을 같은 버전으로 함께 릴리스합니다.
+- `pip install motif-agent`는 코어만 설치합니다. 팩은 `pip install "motif-agent[ko,finance]"`처럼 extra로 고르고, `[all]`은 일곱 팩을 모두 설치합니다.
+- 팩은 `packs/<그룹>/<팩>/`에서 각자의 pyproject, README, 테스트를 가진 배포본이 되었습니다. import 경로(`motif.packs.<팩>`)는 그대로입니다.
+- finance 팩에 영역이 생겼습니다: `motif.packs.finance.loan`(interest, repayment, schedule, verifiers)과 `motif.packs.finance.valuation`(npv, irr). 도구 ID(`finance.<주제>.<동사>`)는 바뀌지 않습니다.
+- `motif.agent.sdk.testing`에 `running()`과 `verified()`를 공개 테스트 도우미로 추가했습니다.
+- 코어 테스트는 팩을 import하지 않고, 팩 테스트는 다른 팩을 import하지 않습니다. `scripts/check_boundary.py`가 이를 검사합니다.
+- `scripts/set_version.py`로 코어와 모든 팩의 버전과 정확한 고정(`==`)을 한 번에 바꾸고 일치를 검사합니다.
+- `scripts/check_dist.py`가 8개 배포본의 내용, 진입점, 라이선스, 테스트 포함 여부를 검사하고, `--install`로 코어만 설치, `[ko]`, `[all]` 설치를 새 가상환경에서 확인합니다.
+- `scripts/test_pack.py`로 각 팩을 코어와 그 팩만 설치한 환경에서 커버리지 100%로 시험하고, CI가 팩마다 이를 실행합니다.
+- `scripts/new_pack.py <이름> --group <그룹>`으로 새 팩의 뼈대를 만들고 코어의 extra, 작업 공간, 개발 의존성에 등록합니다.
+
 ### 공통 처리 방식을 코어로
 
 - `motif.agent.bridge.transport.CredentialTransport`: 인자나 환경 변수에서 API 키를 읽어, 중재를 거친 뒤 upstream 요청에만 쿼리 파라미터나 헤더(`prefix=` 지원)로 붙입니다. 응답 본문 크기를 제한하고, upstream 오류와 `repr`에서 키를 `<hidden>`으로 가립니다. 크기 초과는 `ResponseTooLarge`, 그 밖의 upstream 오류는 `UpstreamError`입니다. 연동 팩은 보안 로직을 다시 짜지 않고 이 장치를 설정해 씁니다.

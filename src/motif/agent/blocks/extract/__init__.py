@@ -6,6 +6,7 @@ from motif.agent.blocks.extract.service import (
     ExtractionInvalid,
     FoundBy,
 )
+from motif.agent.blocks.extract.settings import library
 from motif.agent.blocks.extract.verifiers import SpanInSourceVerifier
 
 __all__ = [
@@ -16,4 +17,5 @@ __all__ = [
     "FoundBy",
     "SpanInSourceVerifier",
     "extract",
+    "library",
 ]

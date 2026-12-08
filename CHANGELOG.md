@@ -61,6 +61,9 @@
 - 감사 기록: Profile이 있으면 RUN_STARTED에 `profile` 속성이 붙고, Profile에서 인자를 채운 블록의 BLOCK_STARTED에도 `profile` 속성이 붙습니다.
 - `PiiVerifier`는 `patterns`를 받지 않았으면 런타임의 Profile에서 `pii.patterns`를 가져옵니다. 그래서 마스킹과 검증이 같은 패턴을 씁니다. 검증기는 런타임을 만들 때 한 번 설정됩니다. 같은 검증기가 실행마다 다른 결과를 내지 않도록 실행 단위 Profile은 두지 않았습니다.
 - Pack Profile: `ko.profile`(`date.rules`, `normalize.steps`), `kr.profile`(`pii.patterns`).
+- `extract.library`: 여러 개체 유형의 패턴을 유형 이름별로 모은 묶음입니다. 호출에서 요청한 유형의 패턴만 가져다 쓰고, 나머지 유형은 무시합니다. `extract(..., library=...)`로 직접 넘기거나 Profile로 줄 수 있습니다.
+- `guardrail.baseline`: 주어진 `checks` 뒤에 항상 실행되는 검사입니다. `guardrail(..., baseline=...)`로 직접 넘기거나 Profile로 줄 수 있습니다.
+- 공개 API 스냅샷이 Pack의 group, 도구 ID, 블록 role, 검증기와 Profile의 설정 이름도 기록합니다. Pack에 새 기능이 생기면 리뷰에서 스냅샷 변경으로 드러납니다.
 
 ### 표준 블록과 Pack의 경계
 

@@ -476,8 +476,13 @@
    "patterns:keyword_only=",
    "model:keyword_only=",
    "prompt:keyword_only=",
-   "attempts:keyword_only="
-  ]
+   "attempts:keyword_only=",
+   "library:keyword_only="
+  ],
+  "library": "Setting"
+ },
+ "motif.agent.blocks.extract.settings": {
+  "library": "Setting"
  },
  "motif.agent.blocks.generate": {
   "CitationVerifier": [
@@ -538,11 +543,13 @@
    "args:var_positional",
    "kwargs:var_keyword"
   ],
+  "baseline": "Setting",
   "guardrail": [
    "ctx:positional_or_keyword",
    "subject:positional_or_keyword",
    "checks:positional_or_keyword",
-   "stage:keyword_only"
+   "stage:keyword_only",
+   "baseline:keyword_only="
   ],
   "length_check": [
    "maximum:keyword_only",
@@ -560,6 +567,9 @@
    "reason_code:keyword_only",
    "decision:keyword_only="
   ]
+ },
+ "motif.agent.blocks.guardrail.settings": {
+  "baseline": "Setting"
  },
  "motif.agent.blocks.link_entity": {
   "Linked": [

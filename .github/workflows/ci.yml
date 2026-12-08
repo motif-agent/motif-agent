@@ -55,3 +55,31 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: uv sync --frozen
       - run: make dist-check
+  pack-list:
+    runs-on: ubuntu-latest
+    outputs:
+      packs: ${{ steps.list.outputs.packs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: list
+        run: echo "packs=$(python3 scripts/test_pack.py --list)" >> "$GITHUB_OUTPUT"
+  packs:
+    needs: pack-list
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pack: ${{ fromJSON(needs.pack-list.outputs.packs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          python-version: "3.12"
+      - name: Test the pack with only the core installed
+        env:
+          PACK: ${{ matrix.pack }}
+        run: python3 scripts/test_pack.py --python 3.12 "$PACK"

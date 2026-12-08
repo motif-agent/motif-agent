@@ -10,6 +10,9 @@ import pytest
 
 import motif.agent
 import motif.packs
+from motif.agent.app.pack import Pack
+from motif.agent.sdk import Profile
+from motif.agent.sdk.agents.nodes import node_spec_of
 
 SNAPSHOT = Path(__file__).with_name("public_surface.json")
 UPDATE_VARIABLE = "MOTIF_UPDATE_PUBLIC_SURFACE"
@@ -34,7 +37,31 @@ def public_modules() -> dict[str, Any]:
     return found
 
 
+def pack_shape(pack: Pack) -> list[str]:
+    """What a pack publishes: its canonical tool IDs, block roles, checks and agents.
+
+    A pack registers tools in private modules, so names alone would not show them.
+    """
+    declared = pack.declarations
+    tools = [".".join(d.registered.route[1:]) for d in declared.tools]
+    blocks = [getattr(node_spec_of(b), "role", None) or b.__name__ for b in declared.blocks]
+    agents = [getattr(node_spec_of(a), "name", None) or a.__name__ for a in declared.agents]
+    return sorted(
+        [
+            f"group:{pack.group}",
+            *(f"tool:{name}" for name in tools),
+            *(f"block:{name}" for name in blocks),
+            *(f"check:{c.dimension_id}/{c.verifier_id}" for c in declared.checks),
+            *(f"agent:{name}" for name in agents),
+        ]
+    )
+
+
 def shape_of(target: object) -> list[str] | str:
+    if isinstance(target, Pack):
+        return pack_shape(target)
+    if isinstance(target, Profile):
+        return sorted(f"setting:{name}" for name in target.settings)
     if not callable(target):
         return type(target).__name__
     try:
@@ -87,3 +114,18 @@ def test_the_published_names_and_parameters_are_fixed(module_name: str) -> None:
         f"{[(name, expected[name], current[name]) for name in changed]}; "
         f"a deliberate change is recorded with {UPDATE_VARIABLE}=1"
     )
+
+
+def test_a_new_pack_tool_or_profile_setting_changes_the_recorded_shape() -> None:
+    from motif.agent.blocks import pii
+
+    probe = Pack("probe", group="domain")
+    before = shape_of(probe)
+
+    @probe.tool(name="value.validate")
+    async def validate(text: str) -> bool:
+        return bool(text)
+
+    assert before == ["group:domain"]
+    assert shape_of(probe) == ["group:domain", "tool:probe.value.validate"]
+    assert shape_of(Profile("probe", {pii.patterns: {"x": ("x",)}})) == ["setting:pii.patterns"]

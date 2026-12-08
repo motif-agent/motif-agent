@@ -2080,7 +2080,11 @@
   "amount": "module",
   "corporation": "module",
   "filing": "module",
-  "pack": "Pack",
+  "pack": [
+   "block:dart.filing.fetch",
+   "block:dart.statement.fetch",
+   "group:integration"
+  ],
   "response": "module",
   "statement": "module",
   "transport": "module"
@@ -2208,9 +2212,17 @@
  "motif.packs.en": {
   "date": "module",
   "number": "module",
-  "pack": "Pack",
+  "pack": [
+   "group:language",
+   "tool:en.number.extract",
+   "tool:en.number.parse",
+   "tool:en.period.parse",
+   "tool:en.quantity.parse"
+  ],
   "period": "module",
-  "profile": "Profile",
+  "profile": [
+   "setting:date.rules"
+  ],
   "quantity": "module"
  },
  "motif.packs.en.date": {
@@ -2251,7 +2263,14 @@
   "interest": "module",
   "irr": "module",
   "npv": "module",
-  "pack": "Pack",
+  "pack": [
+   "group:domain",
+   "tool:finance.interest.calculate",
+   "tool:finance.irr.calculate",
+   "tool:finance.npv.calculate",
+   "tool:finance.repayment.calculate",
+   "tool:finance.schedule.generate"
+  ],
   "repayment": "module",
   "schedule": "module"
  },
@@ -2359,7 +2378,11 @@
   "HwpxParser": [
    "name:positional_or_keyword="
   ],
-  "pack": "Pack",
+  "pack": [
+   "group:format",
+   "tool:hwpx.table.extract",
+   "tool:hwpx.text.extract"
+  ],
   "table": "module",
   "text": "module"
  },
@@ -2384,9 +2407,20 @@
   "date": "module",
   "hangul": "module",
   "number": "module",
-  "pack": "Pack",
+  "pack": [
+   "group:language",
+   "tool:ko.hangul.compose",
+   "tool:ko.hangul.decompose",
+   "tool:ko.number.extract",
+   "tool:ko.number.parse",
+   "tool:ko.period.parse",
+   "tool:ko.quantity.parse"
+  ],
   "period": "module",
-  "profile": "Profile",
+  "profile": [
+   "setting:date.rules",
+   "setting:normalize.steps"
+  ],
   "quantity": "module",
   "text": "module"
  },
@@ -2431,10 +2465,18 @@
  },
  "motif.packs.kr": {
   "identifier": "module",
-  "pack": "Pack",
+  "pack": [
+   "group:locale",
+   "tool:kr.identifier.detect",
+   "tool:kr.identifier.validate",
+   "tool:kr.phone.normalize",
+   "tool:kr.phone.validate"
+  ],
   "patterns": "module",
   "phone": "module",
-  "profile": "Profile"
+  "profile": [
+   "setting:pii.patterns"
+  ]
  },
  "motif.packs.kr.identifier": {
   "Identifier": [
@@ -2472,9 +2514,17 @@
  "motif.packs.zh": {
   "date": "module",
   "number": "module",
-  "pack": "Pack",
+  "pack": [
+   "group:language",
+   "tool:zh.number.extract",
+   "tool:zh.number.parse",
+   "tool:zh.period.parse",
+   "tool:zh.quantity.parse"
+  ],
   "period": "module",
-  "profile": "Profile",
+  "profile": [
+   "setting:date.rules"
+  ],
   "quantity": "module"
  },
  "motif.packs.zh.date": {

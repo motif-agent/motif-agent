@@ -1,0 +1,189 @@
+"""Scaffold packs/<group>/<name>/ as a new distribution and register it with the core."""
+
+import argparse
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+from typing import NoReturn
+
+from motif.agent.app.pack import Pack
+from motif.agent.sdk.errors import SdkError
+from workspace import pack_projects
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULE = "scripts/new_pack.py"
+
+PYPROJECT = """[project]
+name = "motif-pack-{name}"
+version = "{version}"
+description = "{description}"
+readme = "README.md"
+requires-python = "{python}"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = ["motif-agent=={version}"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Documentation = "https://motif-agent.github.io/motif-doc/"
+Repository = "https://github.com/motif-agent/motif-agent"
+
+[project.entry-points."motif.packs"]
+{name} = "motif.packs.{name}:pack"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/motif"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--strict-markers"
+"""
+
+README = """# motif-pack-{name}
+
+{description}.
+
+```bash
+pip install "motif-agent[{name}]"
+```
+
+```python
+from motif.packs import {name}
+```
+
+The pack is released together with `motif-agent` and requires the same version.
+"""
+
+INIT = '''"""The {name} pack."""
+
+from motif.agent.app.pack import Pack
+
+pack = Pack("{name}", group="{group}", license="Apache-2.0")
+
+__all__ = ["pack"]
+'''
+
+TEST = """from motif.packs import {name}
+
+
+def test_the_pack_declares_its_name_and_group() -> None:
+    assert ({name}.pack.name, {name}.pack.group) == ("{name}", "{group}")
+"""
+
+
+def refuse(field: str, problem: str) -> NoReturn:
+    raise ValueError(f"{MODULE}: {field}: {problem}")
+
+
+def insert_after_last(text: str, pattern: str, line: str, where: str) -> str:
+    found = list(re.finditer(pattern, text, re.MULTILINE))
+    if not found:
+        refuse("pyproject", f"cannot find {where} in the root pyproject.toml")
+    end = found[-1].end()
+    return f"{text[:end]}\n{line}{text[end:]}"
+
+
+def registered(text: str, name: str, group: str, version: str) -> str:
+    """The root pyproject with the pack's extra, all entry, source, dev entry and mypy path."""
+    pin = f'"motif-pack-{name}=={version}"'
+    if re.search(rf"^{name} = \[", text, re.MULTILINE):
+        refuse("name", f"the core already has an extra named {name!r}")
+    text = insert_after_last(
+        text, r"^[a-z0-9-]+ = \[\"motif-pack-[^\n]*$", f"{name} = [{pin}]", "the pack extras"
+    )
+    text = insert_after_last(
+        text, r'^all = \[(?:\n    "motif-pack-[^\n]*",)*', f"    {pin},", "the all extra"
+    )
+    text = insert_after_last(
+        text,
+        r"^motif-(?:agent|pack-[a-z0-9]+) = \{ workspace = true \}$",
+        f"motif-pack-{name} = {{ workspace = true }}",
+        "the workspace sources",
+    )
+    text = insert_after_last(
+        text, r'^    "motif-pack-[a-z0-9]+",$', f'    "motif-pack-{name}",', "the dev packs"
+    )
+    return insert_after_last(
+        text,
+        r'^    "packs/[a-z]+/[a-z0-9]+/src",$',
+        f'    "packs/{group}/{name}/src",',
+        "the mypy path",
+    )
+
+
+def scaffold(root: Path, name: str, group: str, description: str | None) -> Path:
+    """Write the pack project and register it in the root pyproject; returns its folder."""
+    try:
+        Pack(name, group=group)
+    except SdkError as error:
+        refuse("pack", str(error))
+    if any(project.name == name for project in pack_projects(root)):
+        refuse("name", f"the pack {name!r} already exists")
+    path = root / "pyproject.toml"
+    text = path.read_text(encoding="utf-8")
+    core = tomllib.loads(text)["project"]
+    version = str(core["version"])
+    updated = registered(text, name, group, version)
+    project = root / "packs" / group / name
+    source = project / "src" / "motif" / "packs" / name
+    source.mkdir(parents=True)
+    (project / "tests").mkdir()
+    fields = {
+        "name": name,
+        "group": group,
+        "version": version,
+        "python": core["requires-python"],
+        "description": description or f"The {name} pack for motif-agent",
+    }
+    (project / "pyproject.toml").write_text(PYPROJECT.format(**fields), encoding="utf-8")
+    (project / "README.md").write_text(README.format(**fields), encoding="utf-8")
+    shutil.copyfile(root / "LICENSE", project / "LICENSE")
+    (source / "__init__.py").write_text(INIT.format(**fields), encoding="utf-8")
+    (source / "py.typed").write_text("", encoding="utf-8")
+    (project / "tests" / f"test_{name}_pack.py").write_text(TEST.format(**fields), "utf-8")
+    path.write_text(updated, encoding="utf-8")
+    return project
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("name", help="the pack name, such as ja or iso20022")
+    parser.add_argument("--group", required=True, help="language, locale, domain, format, ...")
+    parser.add_argument("--description", help="one line for the pyproject and README")
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--no-lock", action="store_true", help="do not run uv lock and uv sync")
+    options = parser.parse_args(argv)
+    try:
+        project = scaffold(options.root, options.name, options.group, options.description)
+    except ValueError as error:
+        print(f"FAIL {error}", file=sys.stderr)
+        return 1
+    print(f"ok  created {project.relative_to(options.root).as_posix()}")
+    print(f"ok  added the {options.name} extra, all, workspace source, dev dependency, mypy path")
+    if not options.no_lock:
+        subprocess.run(["uv", "lock"], cwd=options.root, check=True)
+        subprocess.run(["uv", "sync"], cwd=options.root, check=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

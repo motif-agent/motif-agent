@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 import test_pack
+import workspace
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -21,12 +22,6 @@ def test_a_pack_is_found_by_name_and_an_unknown_one_is_refused() -> None:
 
 def test_the_list_is_the_json_matrix_for_ci(capsys: pytest.CaptureFixture[str]) -> None:
     assert test_pack.main(["--list"]) == 0
-    assert json.loads(capsys.readouterr().out) == [
-        "finance",
-        "hwpx",
-        "dart",
-        "en",
-        "ko",
-        "zh",
-        "kr",
-    ]
+    names = [project.name for project in workspace.pack_projects(ROOT)]
+    assert json.loads(capsys.readouterr().out) == names
+    assert "ko" in names and "dart" in names

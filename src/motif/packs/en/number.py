@@ -4,12 +4,10 @@ from decimal import Decimal, localcontext
 from types import MappingProxyType
 
 from motif.agent.contracts import ParsedNumber
+from motif.agent.contracts.number import MAX_DIGITS, PRECISION, WINDOW, convert, normalize, search
 
 MODULE = "packs/en/number.py"
-MAX_DIGITS = 40
-PRECISION = 2 * MAX_DIGITS
 MAX_RUN = 32
-WINDOW = 32
 ONES = MappingProxyType(
     {
         word: value
@@ -67,16 +65,6 @@ TOKEN = re.compile(
 JOINER = re.compile(r"[\s-]+")
 
 
-def _integral(value: Decimal) -> Decimal:
-    return value.quantize(Decimal(1)) if value == value.to_integral_value() else value.normalize()
-
-
-def _arabic(word: str) -> Decimal | None:
-    if len(word) - word.count(",") - word.count(".") > MAX_DIGITS:
-        return None
-    return Decimal(word.replace(",", ""))
-
-
 def _walk(words: Sequence[str]) -> tuple[int, Decimal, str]:
     """The longest prefix that reads as one number, its value, and why reading stopped there."""
     total = small = Decimal(0)
@@ -115,7 +103,7 @@ def _walk(words: Sequence[str]) -> tuple[int, Decimal, str]:
             rest = words[index + 1 :]
             if last and not (last == "scale" and any(w == HUNDRED or w in SCALES for w in rest)):
                 return longest, value, "has two numbers in a row"
-            reading = _arabic(word)
+            reading = convert(word)
             if reading is None:
                 return longest, value, f"has more than {MAX_DIGITS} digits"
             small, complete, last = reading, last != "scale", "arabic"
@@ -176,7 +164,7 @@ def parse(text: str) -> ParsedNumber:
         start = len(text) - len(text.lstrip())
         end = len(text.rstrip())
         return ParsedNumber(
-            _integral(sign * value), exact and not after, text[start:end], start, end
+            normalize(sign * value), exact and not after, text[start:end], start, end
         )
 
 
@@ -212,11 +200,11 @@ def _reading(
     start, stop = span
     if ORDINAL_AFTER.match(text, stop):
         return None
-    sign = SIGN_BEFORE.search(text, max(after or 0, start - WINDOW), start)
+    sign = search(SIGN_BEFORE, text, start)
     if sign is not None and (after is None or text[after : sign.start()].strip()):
         start, value = sign.start(), -value
     exact = not _approximate_before(text, start) and not APPROXIMATE_AFTER.match(text, stop)
-    return ParsedNumber(_integral(value), exact, text[start:stop], start, stop)
+    return ParsedNumber(normalize(value), exact, text[start:stop], start, stop)
 
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
@@ -236,7 +224,7 @@ def extract(text: str) -> tuple[ParsedNumber, ...]:
                 start, stop = run[index].start(), run[index + longest - 1].end()
                 index += longest
                 pronoun = longest == 1 and words[index - 1] == "one"
-                if pronoun and PRONOUN_BEFORE.search(text, max(0, start - WINDOW), start):
+                if pronoun and search(PRONOUN_BEFORE, text, start):
                     continue
                 after = found[-1].end if found else None
                 reading = _reading(text, (start, stop), value, after)

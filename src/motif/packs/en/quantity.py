@@ -3,6 +3,7 @@ from decimal import Decimal
 from types import MappingProxyType
 
 from motif.agent.contracts import ParsedQuantity
+from motif.agent.contracts.number import search
 from motif.packs.en import number
 
 MODULE = "packs/en/quantity.py"
@@ -93,7 +94,6 @@ CASED_SYMBOLS = MappingProxyType({"g": "g", "t": "t", "m": "m", "L": "L", "l": "
 SYMBOL_ORDER = tuple(sorted((*SYMBOLS, *CASED_SYMBOLS), key=len, reverse=True))
 SQUARE = MappingProxyType({"ft": "[sft_i]", "km": "km2", "m": "m2"})
 ARTICLES = frozenset({"a", "an"})
-WINDOW = 32
 NOT_AFTER_LETTER = r"(?<![^\W\d_])"
 UNIT = re.compile(
     NOT_AFTER_LETTER
@@ -115,11 +115,10 @@ def _symbol(body: str) -> tuple[str, str] | None:
 
 
 def _unit(body: str) -> tuple[str, str] | None:
-    low = max(0, len(body) - WINDOW)
-    word = UNIT.search(body, low)
+    word = search(UNIT, body, len(body))
     if word is not None:
         return word.group(), WORDS[word.group().lower()]
-    square = SQUARE_UNIT.search(body, low)
+    square = search(SQUARE_UNIT, body, len(body))
     if square is not None:
         return square.group(), SQUARE[square.group("unit").lower()]
     return _symbol(body)

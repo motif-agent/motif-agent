@@ -866,12 +866,28 @@
   ]
  },
  "motif.agent.contracts.number": {
+  "MAX_DIGITS": "int",
+  "PRECISION": "int",
   "ParsedNumber": [
    "value:positional_or_keyword",
    "exact:positional_or_keyword",
    "text:positional_or_keyword",
    "start:positional_or_keyword",
    "end:positional_or_keyword"
+  ],
+  "WINDOW": "int",
+  "convert": [
+   "numeral:positional_or_keyword",
+   "max_digits:keyword_only="
+  ],
+  "normalize": [
+   "value:positional_or_keyword"
+  ],
+  "search": [
+   "pattern:positional_or_keyword",
+   "text:positional_or_keyword",
+   "end:positional_or_keyword",
+   "window:keyword_only="
   ]
  },
  "motif.agent.contracts.period": {

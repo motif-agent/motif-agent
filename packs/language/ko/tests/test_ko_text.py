@@ -2,7 +2,7 @@ import unicodedata
 
 import pytest
 
-from motif.agent.blocks.normalize import normalize, normalize_unicode
+from motif.agent.blocks.normalize import STEPS, normalize
 from motif.agent.sdk.testing import running
 from motif.packs.ko import text
 
@@ -25,7 +25,7 @@ def test_korean_normalization_is_nfkc_that_keeps_compatibility_jamo(
 
 
 def test_plain_nfkc_would_change_the_jamo() -> None:
-    assert normalize_unicode("ㅋ") == unicodedata.normalize("NFKC", "ㅋ") != "ㅋ"
+    assert STEPS["unicode"]("ㅋ") == unicodedata.normalize("NFKC", "ㅋ") != "ㅋ"
 
 
 async def test_the_standard_block_runs_the_korean_steps() -> None:

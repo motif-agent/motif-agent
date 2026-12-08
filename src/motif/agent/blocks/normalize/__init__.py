@@ -1,19 +1,10 @@
 from motif.agent.blocks.normalize.block import normalize
-from motif.agent.blocks.normalize.service import (
-    DEFAULT_STEPS,
-    NormalizeStep,
-    collapse_whitespace,
-    normalize_unicode,
-    remove_control_characters,
-    steps,
-)
+from motif.agent.blocks.normalize.service import DEFAULT_STEPS, STEPS, NormalizeStep, steps
 
 __all__ = [
     "DEFAULT_STEPS",
+    "STEPS",
     "NormalizeStep",
-    "collapse_whitespace",
     "normalize",
-    "normalize_unicode",
-    "remove_control_characters",
     "steps",
 ]

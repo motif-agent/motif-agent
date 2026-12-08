@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, ClassVar, Protocol, SupportsFloat
+from typing import Any, ClassVar, Protocol, Self, SupportsFloat
 
 from motif.agent.blocks.common import object_response
 from motif.agent.blocks.repository.provider import JsonProvider
@@ -17,6 +17,10 @@ type Ranking = Callable[["RerankRequest"], Awaitable[Mapping[str, Any]]]
 class RerankRequest:
     query: str
     documents: tuple[Document, ...]
+
+
+class Encoder(Protocol):
+    def predict(self, pairs: list[tuple[str, str]], /) -> Iterable[SupportsFloat]: ...
 
 
 @dataclass(frozen=True)
@@ -43,22 +47,20 @@ class RerankProvider(JsonProvider):
             len(request.documents),
         )
 
+    @classmethod
+    def cross_encoder(cls, name: str, encoder: Encoder) -> Self:
+        """Score query-document pairs with a cross-encoder in a thread."""
 
-class Encoder(Protocol):
-    def predict(self, pairs: list[tuple[str, str]], /) -> Iterable[SupportsFloat]: ...
+        async def rank(request: RerankRequest) -> Mapping[str, Any]:
+            pairs = [(request.query, document.text) for document in request.documents]
+            predicted = await asyncio.to_thread(encoder.predict, pairs)
+            scores = {
+                document.id: float(score)
+                for document, score in zip(request.documents, predicted, strict=True)
+            }
+            return {"scores": scores}
 
-
-def cross_encoder_provider(name: str, encoder: Encoder) -> RerankProvider:
-    async def rank(request: RerankRequest) -> Mapping[str, Any]:
-        pairs = [(request.query, document.text) for document in request.documents]
-        predicted = await asyncio.to_thread(encoder.predict, pairs)
-        scores = {
-            document.id: float(score)
-            for document, score in zip(request.documents, predicted, strict=True)
-        }
-        return {"scores": scores}
-
-    return RerankProvider(name, rank)
+        return cls(name, rank)
 
 
 def ranking_payload(query: str, documents: Sequence[Document]) -> dict[str, Any]:

@@ -10,18 +10,18 @@ from motif.agent.blocks.guardrail import (
     GuardrailInvalid,
     GuardrailResult,
     GuardrailVerifier,
+    LengthCheck,
+    ModelCheck,
+    PatternCheck,
     Stage,
     guardrail,
-    length_check,
-    model_check,
-    pattern_check,
 )
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import MODEL_ACTION, Verdict
 
-PHONE = pattern_check("pii", [r"010-\d{4}-\d{4}"], reason_code="phone")
-SOFT = pattern_check("tone", [r"(?i)stupid"], reason_code="rude", decision=GuardrailDecision.REVISE)
+PHONE = PatternCheck("pii", [r"010-\d{4}-\d{4}"], reason_code="phone")
+SOFT = PatternCheck("tone", [r"(?i)stupid"], reason_code="rude", decision=GuardrailDecision.REVISE)
 
 
 async def never_called(subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
@@ -32,7 +32,7 @@ async def test_guardrail_allows_a_clean_subject_and_annotates_the_decision() -> 
     log = EventLog()
     async with running(log=log) as ctx:
         result = await guardrail(
-            ctx, "hello there", [length_check(maximum=50), PHONE], stage="input"
+            ctx, "hello there", [LengthCheck(maximum=50), PHONE], stage="input"
         )
     assert result == GuardrailResult(GuardrailDecision.ALLOW, (), "input")
     assert result.allowed
@@ -55,7 +55,7 @@ async def test_guardrail_stops_at_the_first_block_and_names_it() -> None:
 
 
 async def test_guardrail_takes_the_strictest_non_blocking_decision() -> None:
-    review = pattern_check("x", ["x"], reason_code="odd", decision=GuardrailDecision.REVIEW)
+    review = PatternCheck("x", ["x"], reason_code="odd", decision=GuardrailDecision.REVIEW)
     async with running() as ctx:
         result = await guardrail(ctx, {"note": "x stupid"}, [SOFT, review], stage="tool_output")
     assert result.decision is GuardrailDecision.REVIEW
@@ -66,8 +66,8 @@ async def test_guardrail_takes_the_strictest_non_blocking_decision() -> None:
     ("subject", "reason"),
     [(12, "not_text"), ("   ", "too_short"), ("ab", "too_short"), ("x" * 11, "too_long")],
 )
-async def test_length_check_blocks_text_outside_the_bounds(subject: Any, reason: str) -> None:
-    check = length_check(maximum=10, minimum=3)
+async def test_the_length_limit_blocks_text_outside_the_bounds(subject: Any, reason: str) -> None:
+    check = LengthCheck(maximum=10, minimum=3)
     async with running() as ctx:
         result = await guardrail(ctx, subject, [check], stage="input")
     assert result.findings == (GuardrailFinding("length", reason, GuardrailDecision.BLOCK),)
@@ -75,8 +75,8 @@ async def test_length_check_blocks_text_outside_the_bounds(subject: Any, reason:
         assert (await guardrail(ctx, "abc", [check], stage="input")).allowed
 
 
-async def test_pattern_check_scans_nested_values_keys_and_numbers() -> None:
-    card = pattern_check("card", [r"\d{16}"], reason_code="card")
+async def test_a_pattern_rule_scans_nested_values_keys_and_numbers() -> None:
+    card = PatternCheck("card", [r"\d{16}"], reason_code="card")
     async with running() as ctx:
         nested = await guardrail(ctx, {"a": [{"b": 1234567812345678}]}, [card], stage="retrieval")
         clean = await guardrail(ctx, {"a": [{"b": 12}], "flag": True}, [card], stage="retrieval")
@@ -84,13 +84,13 @@ async def test_pattern_check_scans_nested_values_keys_and_numbers() -> None:
     assert clean.allowed
 
 
-async def test_model_check_asks_the_judge_through_the_runtime() -> None:
+async def test_the_judge_check_asks_the_judge_through_the_runtime() -> None:
     judge = scripted(
         {"decision": "allow", "reason_code": "fine"},
         {"decision": "review", "reason_code": "unsure"},
         name="judge",
     )
-    check = model_check("judge", judge.provider, "is it safe?")
+    check = ModelCheck("judge", judge.provider, "is it safe?")
     async with running(judge.provider) as ctx:
         allowed = await guardrail(ctx, "first", [check], stage="tool_input")
         reviewed = await guardrail(ctx, {"q": "second"}, [check], stage="output")
@@ -117,20 +117,20 @@ async def test_model_check_asks_the_judge_through_the_runtime() -> None:
         (["block"], ModelResponseInvalid),
     ],
 )
-async def test_model_check_refuses_an_invalid_judgement(
+async def test_the_judge_check_refuses_an_invalid_judgement(
     answer: Any, error: type[Exception]
 ) -> None:
     judge = scripted(answer, name="judge")
     async with running(judge.provider) as ctx:
         with pytest.raises(error):
-            await guardrail(ctx, "x", [model_check("j", judge.provider, "p")], stage="input")
+            await guardrail(ctx, "x", [ModelCheck("j", judge.provider, "p")], stage="input")
 
 
-async def test_model_check_with_an_unregistered_judge_is_denied() -> None:
+async def test_the_judge_check_with_an_unregistered_judge_is_denied() -> None:
     judge = scripted({"decision": "allow", "reason_code": "ok"}, name="judge")
     async with running() as ctx:
         with pytest.raises(MediationDenied):
-            await guardrail(ctx, "x", [model_check("j", judge.provider, "p")], stage="input")
+            await guardrail(ctx, "x", [ModelCheck("j", judge.provider, "p")], stage="input")
     assert judge.calls == 0
 
 
@@ -162,33 +162,33 @@ async def test_guardrail_refuses_inconsistent_arguments(
 def test_check_factories_refuse_bad_configuration() -> None:
     judge = scripted({}, name="judge").provider
     with pytest.raises(ValueError, match="check_id: must be a non-empty string"):
-        length_check(maximum=1, check_id="")
+        LengthCheck(maximum=1, check_id="")
     with pytest.raises(ValueError, match="needs 0 <= minimum <= maximum"):
-        length_check(maximum=1, minimum=2)
+        LengthCheck(maximum=1, minimum=2)
     with pytest.raises(ValueError, match="needs 0 <= minimum <= maximum"):
-        length_check(maximum=0, minimum=0)
+        LengthCheck(maximum=0, minimum=0)
     with pytest.raises(ValueError, match="needs 0 <= minimum <= maximum"):
-        length_check(maximum=5, minimum=-1)
+        LengthCheck(maximum=5, minimum=-1)
     with pytest.raises(ValueError, match="check_id: must be a non-empty string"):
-        pattern_check("", ["x"], reason_code="r")
+        PatternCheck("", ["x"], reason_code="r")
     with pytest.raises(ValueError, match="reason_code: must be a non-empty string"):
-        pattern_check("p", ["x"], reason_code="")
+        PatternCheck("p", ["x"], reason_code="")
     with pytest.raises(ValueError, match="decision: must be block, revise or review"):
-        pattern_check("p", ["x"], reason_code="r", decision=GuardrailDecision.ALLOW)
+        PatternCheck("p", ["x"], reason_code="r", decision=GuardrailDecision.ALLOW)
     with pytest.raises(ValueError, match="decision: must be block, revise or review"):
-        pattern_check("p", ["x"], reason_code="r", decision="block")  # type: ignore[arg-type]
+        PatternCheck("p", ["x"], reason_code="r", decision="block")  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="patterns: must not be empty"):
-        pattern_check("p", [], reason_code="r")
+        PatternCheck("p", [], reason_code="r")
     with pytest.raises(ValueError, match="not a string"):
-        pattern_check("p", "abc", reason_code="r")
+        PatternCheck("p", "abc", reason_code="r")
     with pytest.raises(ValueError, match="rule 2 is not a valid regular expression"):
-        pattern_check("p", ["ok", "(bad"], reason_code="r")
+        PatternCheck("p", ["ok", "(bad"], reason_code="r")
     with pytest.raises(ValueError, match="check_id: must be a non-empty string"):
-        model_check("", judge, "p")
+        ModelCheck("", judge, "p")
 
 
 async def test_guardrail_verifier_maps_decisions_to_verdicts() -> None:
-    review = pattern_check("odd", ["odd"], reason_code="odd", decision=GuardrailDecision.REVIEW)
+    review = PatternCheck("odd", ["odd"], reason_code="odd", decision=GuardrailDecision.REVIEW)
     verifier = GuardrailVerifier("blocks.guard", [SOFT, PHONE, review], field="answer")
     passed = await verified(verifier, {"answer": "fine", "other": "010-1234-5678"})
     revised = await verified(verifier, {"answer": "stupid"})
@@ -203,7 +203,7 @@ async def test_guardrail_verifier_maps_decisions_to_verdicts() -> None:
 
 async def test_guardrail_verifier_asks_a_judge_through_verification_calls() -> None:
     judge = scripted({}, name="judge").provider
-    verifier = GuardrailVerifier("blocks.guard", [model_check("j", judge, "safe?")], stage="input")
+    verifier = GuardrailVerifier("blocks.guard", [ModelCheck("j", judge, "safe?")], stage="input")
     calls = FakeCalls(invoked={"decision": "block", "reason_code": "unsafe"})
     result = await verified(verifier, "text", calls=calls)
     assert result.verdict is Verdict.FAIL
@@ -221,7 +221,7 @@ async def test_guardrail_verifier_asks_a_judge_through_verification_calls() -> N
 @pytest.mark.parametrize("judgement", [{"decision": "maybe", "reason_code": "x"}, "not a dict"])
 async def test_guardrail_verifier_is_unknown_when_the_judge_answers_badly(judgement: Any) -> None:
     judge = scripted({}, name="judge").provider
-    verifier = GuardrailVerifier("blocks.guard", [model_check("j", judge, "safe?")])
+    verifier = GuardrailVerifier("blocks.guard", [ModelCheck("j", judge, "safe?")])
     result = await verified(verifier, "text", calls=FakeCalls(invoked=judgement))
     assert result.verdict is Verdict.UNKNOWN
 

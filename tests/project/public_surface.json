@@ -506,6 +506,22 @@
    "field:keyword_only=",
    "verifier_id:keyword_only="
   ],
+  "LengthCheck": [
+   "maximum:keyword_only",
+   "minimum:keyword_only=",
+   "check_id:keyword_only="
+  ],
+  "ModelCheck": [
+   "check_id:positional_or_keyword",
+   "judge:positional_or_keyword",
+   "prompt:positional_or_keyword="
+  ],
+  "PatternCheck": [
+   "check_id:positional_or_keyword",
+   "patterns:positional_or_keyword",
+   "reason_code:keyword_only",
+   "decision:keyword_only="
+  ],
   "Stage": [
    "args:var_positional",
    "kwargs:var_keyword"
@@ -517,40 +533,16 @@
    "checks:positional_or_keyword",
    "stage:keyword_only",
    "baseline:keyword_only="
-  ],
-  "length_check": [
-   "maximum:keyword_only",
-   "minimum:keyword_only=",
-   "check_id:keyword_only="
-  ],
-  "model_check": [
-   "check_id:positional_or_keyword",
-   "judge:positional_or_keyword",
-   "prompt:positional_or_keyword="
-  ],
-  "pattern_check": [
-   "check_id:positional_or_keyword",
-   "patterns:positional_or_keyword",
-   "reason_code:keyword_only",
-   "decision:keyword_only="
   ]
  },
  "motif.agent.blocks.normalize": {
   "DEFAULT_STEPS": "tuple",
   "NormalizeStep": "TypeAliasType",
-  "collapse_whitespace": [
-   "text:positional_or_keyword"
-  ],
+  "STEPS": "mappingproxy",
   "normalize": [
    "ctx:positional_or_keyword",
    "text:positional_or_keyword",
    "steps:keyword_only="
-  ],
-  "normalize_unicode": [
-   "text:positional_or_keyword"
-  ],
-  "remove_control_characters": [
-   "text:positional_or_keyword"
   ],
   "steps": "Setting"
  },
@@ -655,10 +647,6 @@
    "documents:positional_or_keyword"
   ],
   "RerankResponseInvalid": "callable",
-  "cross_encoder_provider": [
-   "name:positional_or_keyword",
-   "encoder:positional_or_keyword"
-  ],
   "rerank": [
    "ctx:positional_or_keyword",
    "query:positional_or_keyword",

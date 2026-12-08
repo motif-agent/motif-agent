@@ -17,7 +17,7 @@ from motif.agent.blocks.document import (
 )
 from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier
 from motif.agent.blocks.generate import CitationVerifier
-from motif.agent.blocks.guardrail import guardrail, length_check
+from motif.agent.blocks.guardrail import LengthCheck, guardrail
 from motif.agent.blocks.pii import PiiVerifier
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
 from motif.agent.blocks.route import route
@@ -61,7 +61,7 @@ async def test_support_agent_answers_questions_and_books_visits_without_leaking_
         if not turn.complete:
             return await ctx.release({"reply": turn.questions[0]})
         reply = await template.render(ctx, "Booked. We will call ${phone}.", turn.slots)
-        checked = await guardrail(ctx, reply, [length_check(maximum=200)], stage="output")
+        checked = await guardrail(ctx, reply, [LengthCheck(maximum=200)], stage="output")
         assert checked.allowed
         return await ctx.release({"reply": (await pii.mask(ctx, reply)).text})
 

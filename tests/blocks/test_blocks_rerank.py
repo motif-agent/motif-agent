@@ -10,7 +10,6 @@ from motif.agent.blocks.rerank import (
     RerankProvider,
     RerankRequest,
     RerankResponseInvalid,
-    cross_encoder_provider,
     rerank,
 )
 from motif.agent.blocks.rerank.block import DEFAULT_PROMPT
@@ -90,17 +89,17 @@ class Encoder:
         return list(self.scores)
 
 
-async def test_cross_encoder_provider_scores_query_document_pairs() -> None:
+async def test_a_cross_encoder_scores_query_document_pairs() -> None:
     encoder = Encoder([0.1, 0.7, 0.4])
-    provider = cross_encoder_provider("cross", encoder)
+    provider = RerankProvider.cross_encoder("cross", encoder)
     async with running(provider) as ctx:
         ranked = await rerank(ctx, "fruit", DOCUMENTS, provider=provider, limit=3)
     assert ids(ranked) == ["b", "c", "a"]
     assert encoder.pairs == [("fruit", "apples"), ("fruit", "bananas"), ("fruit", "cherries")]
 
 
-async def test_cross_encoder_provider_refuses_a_short_prediction() -> None:
-    provider = cross_encoder_provider("cross", Encoder([0.1]))
+async def test_a_cross_encoder_refuses_a_short_prediction() -> None:
+    provider = RerankProvider.cross_encoder("cross", Encoder([0.1]))
     async with running(provider) as ctx:
         with pytest.raises(ValueError):
             await rerank(ctx, "fruit", DOCUMENTS, provider=provider)

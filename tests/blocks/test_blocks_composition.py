@@ -30,12 +30,12 @@ from motif.agent.blocks.document import (
 )
 from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier, extract
 from motif.agent.blocks.generate import CitationVerifier, generate
-from motif.agent.blocks.guardrail import guardrail, length_check
+from motif.agent.blocks.guardrail import LengthCheck, guardrail
 from motif.agent.blocks.pii import PiiVerifier
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
-from motif.agent.blocks.rerank import cross_encoder_provider, rerank
+from motif.agent.blocks.rerank import RerankProvider, rerank
 from motif.agent.blocks.retrieve import retrieve
 from motif.agent.blocks.sql import (
     SqlPolicy,
@@ -90,7 +90,7 @@ async def test_document_question_answering_keeps_sources_from_page_to_release() 
     index = keyword_search("index", await ingested(parser))
     seen: list[list[str]] = []
     writer = answering_from(seen)
-    reranker = cross_encoder_provider("reranker", Overlap())
+    reranker = RerankProvider.cross_encoder("reranker", Overlap())
 
     @agent(requires=["answer.cited"])
     async def ask_policy(ctx: Any, question: str) -> Any:
@@ -165,7 +165,7 @@ async def test_multi_turn_support_triages_tracks_state_and_guards_the_reply() ->
             {**state.slots, "date": json_value(due)["date"]},
         )
         checked = await guardrail(
-            ctx, reply, [length_check(maximum=200), order_number_check()], stage="output"
+            ctx, reply, [LengthCheck(maximum=200), order_number_check()], stage="output"
         )
     assert asked == [("desk",), ()]
     assert state.turn == 2 and state.slots["desk"] == "logistics_desk"

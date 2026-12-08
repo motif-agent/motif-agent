@@ -1,11 +1,8 @@
 import re
 import unicodedata
 
-from motif.agent.blocks.normalize import (
-    NormalizeStep,
-    collapse_whitespace,
-    remove_control_characters,
-)
+from motif.agent.blocks.normalize import STEPS as STANDARD_STEPS
+from motif.agent.blocks.normalize import NormalizeStep
 
 MODULE = "packs/ko/text.py"
 COMPATIBILITY_JAMO = re.compile("[\u3130-\u318f]+")
@@ -23,6 +20,10 @@ def normalize(text: str) -> str:
     return "".join(pieces)
 
 
-STEPS: tuple[NormalizeStep, ...] = (normalize, remove_control_characters, collapse_whitespace)
+STEPS: tuple[NormalizeStep, ...] = (
+    normalize,
+    STANDARD_STEPS["control"],
+    STANDARD_STEPS["whitespace"],
+)
 
 __all__ = ["STEPS", "normalize"]

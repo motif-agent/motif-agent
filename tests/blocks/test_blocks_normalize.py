@@ -3,13 +3,7 @@ from typing import Any
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks.normalize import (
-    DEFAULT_STEPS,
-    collapse_whitespace,
-    normalize,
-    normalize_unicode,
-    remove_control_characters,
-)
+from motif.agent.blocks.normalize import DEFAULT_STEPS, STEPS, normalize
 
 
 @pytest.mark.parametrize(
@@ -22,23 +16,28 @@ from motif.agent.blocks.normalize import (
         ("", ""),
     ],
 )
-def test_normalize_unicode_is_nfkc(text: str, expected: str) -> None:
-    assert normalize_unicode(text) == expected
+def test_the_unicode_step_is_nfkc(text: str, expected: str) -> None:
+    assert STEPS["unicode"](text) == expected
 
 
-def test_remove_control_characters_keeps_whitespace() -> None:
-    assert remove_control_characters("a\x00b\x07c\td\ne\x7f") == "abc\td\ne"
+def test_the_control_step_keeps_whitespace() -> None:
+    assert STEPS["control"]("a\x00b\x07c\td\ne\x7f") == "abc\td\ne"
 
 
-def test_collapse_whitespace_joins_runs_into_single_spaces() -> None:
-    assert collapse_whitespace("  a \t\n b　c  ") == "a b c"
+def test_the_whitespace_step_joins_runs_into_single_spaces() -> None:
+    assert STEPS["whitespace"]("  a \t\n b　c  ") == "a b c"
 
 
 async def test_normalize_block_applies_the_default_steps_in_order() -> None:
     async with running() as ctx:
         assert await normalize(ctx, "  ＨＥＬＬＯ\x00\t  ① 　 world ") == "HELLO 1 world"
         assert await normalize(ctx, "") == ""
-    assert DEFAULT_STEPS == (normalize_unicode, remove_control_characters, collapse_whitespace)
+    assert DEFAULT_STEPS == (STEPS["unicode"], STEPS["control"], STEPS["whitespace"])
+
+
+def test_the_steps_are_read_only() -> None:
+    with pytest.raises(TypeError):
+        STEPS["extra"] = str.strip  # type: ignore[index]
 
 
 async def test_normalize_block_runs_custom_steps() -> None:

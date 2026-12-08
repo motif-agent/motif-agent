@@ -1,5 +1,6 @@
 import hashlib
 import importlib.util
+import sys
 from pathlib import Path
 from types import ModuleType
 
@@ -164,10 +165,51 @@ def test_exported_functions_are_one_approved_verb() -> None:
     assert checker.function_problems(module, frozenset({"find_things"})) == []
 
 
-def test_the_subject_block_packages_export_only_verbs_as_functions() -> None:
+def test_the_block_packages_export_only_verbs_as_functions() -> None:
     assert "motif.agent.blocks.pii" in checker.block_modules()
+    assert "motif.agent.blocks.normalize" in checker.block_modules()
     assert checker.export_problems(checker.block_modules()) == []
     assert "detect" in pii.__all__
+
+
+def guardrail() -> None:
+    return None
+
+
+def test_a_one_word_block_package_exporting_a_non_verb_function_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    widget = ModuleType("motif.agent.blocks.widget")
+    widget.find_things = find_things  # type: ignore[attr-defined]
+    widget.parse = parse  # type: ignore[attr-defined]
+    widget.__all__ = ["find_things", "parse"]  # type: ignore[attr-defined]
+    noun = ModuleType("motif.agent.blocks.guardrail")
+    noun.guardrail = guardrail  # type: ignore[attr-defined]
+    noun.__all__ = ["guardrail"]  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, widget.__name__, widget)
+    monkeypatch.setitem(sys.modules, noun.__name__, noun)
+    monkeypatch.setattr(checker, "standard_names", lambda: frozenset({"widget", "guardrail"}))
+    assert checker.block_modules() == ("motif.agent.blocks.guardrail", "motif.agent.blocks.widget")
+    assert checker.export_problems(checker.block_modules()) == [
+        "motif.agent.blocks.widget.find_things: an exported function is named by one approved verb"
+    ]
+
+
+def test_the_noun_block_is_allowed_only_in_block_packages() -> None:
+    module = ModuleType("demo")
+    module.guardrail = guardrail  # type: ignore[attr-defined]
+    module.__all__ = ["guardrail"]  # type: ignore[attr-defined]
+    assert checker.function_problems(module, nouns=checker.NOUN_BLOCKS) == []
+    assert checker.function_problems(module) == [
+        "demo.guardrail: an exported function is named by one approved verb"
+    ]
+
+
+def test_every_contract_module_is_checked() -> None:
+    modules = checker.contract_modules()
+    assert {"motif.agent.contracts", "motif.agent.contracts.money"} <= set(modules)
+    assert not any("._" in module for module in modules)
+    assert checker.export_problems(modules) == []
 
 
 def test_stale_and_unchecked_exemptions_are_reported(monkeypatch: pytest.MonkeyPatch) -> None:

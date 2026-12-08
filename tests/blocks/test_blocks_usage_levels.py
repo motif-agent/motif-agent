@@ -36,7 +36,7 @@ from motif.agent.blocks.classify import (
 from motif.agent.blocks.document import ParserProvider
 from motif.agent.blocks.extract import extract
 from motif.agent.blocks.generate import GroundingVerifier, generate
-from motif.agent.blocks.guardrail import guardrail, length_check, model_check
+from motif.agent.blocks.guardrail import LengthCheck, ModelCheck, guardrail
 from motif.agent.blocks.normalize import normalize
 from motif.agent.blocks.output import SchemaVerifier
 from motif.agent.blocks.output.typed import schema_of
@@ -51,7 +51,7 @@ from motif.agent.blocks.repository.model import (
 )
 from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
 from motif.agent.blocks.repository.sql import Rows, SqlProvider, SqlQuery
-from motif.agent.blocks.rerank import cross_encoder_provider, rerank
+from motif.agent.blocks.rerank import RerankProvider, rerank
 from motif.agent.blocks.retrieve import retrieve
 from motif.agent.blocks.route import route
 from motif.agent.blocks.sql import SqlPolicy
@@ -128,7 +128,7 @@ async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
     master = MasterProvider("master", lookup)
     source = SqlProvider("warehouse", warehouse)
     parser = ParserProvider("parser", pages)
-    reranker = cross_encoder_provider("reranker", Overlap())
+    reranker = RerankProvider.cross_encoder("reranker", Overlap())
     providers = (
         llm,
         batch_model,
@@ -172,7 +172,7 @@ async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
             ctx, Classification((), "rules"), {"refund": "billing"}, fallback="human"
         )
         assert routed.destination == "human"
-        assert (await guardrail(ctx, "안녕", [length_check(maximum=10)], stage="input")).allowed
+        assert (await guardrail(ctx, "안녕", [LengthCheck(maximum=10)], stage="input")).allowed
         assert (await entity.link(ctx, "타이레놀", "drug", master=master)).code == "D001"
         assert (await document.parse(ctx, b"%PDF", provider=parser)).pages[0].text == "환불 규정"
         assert await tool.dispatch(ctx, {"refund": refund_tool}, "refund", "e-1", {"order_id": "1"})
@@ -373,7 +373,7 @@ CASES: list[tuple[str, Any, Callable[[Any, ModelProvider], Awaitable[Any]]]] = [
     (
         "guardrail",
         {"decision": "allow", "reason_code": "ok"},
-        lambda c, m: guardrail(c, "x", [model_check("judge", m)], stage="input"),
+        lambda c, m: guardrail(c, "x", [ModelCheck("judge", m)], stage="input"),
     ),
     (
         "answer",

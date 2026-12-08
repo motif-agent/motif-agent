@@ -1,5 +1,6 @@
 import unicodedata
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from types import MappingProxyType
 
 from motif.agent.sdk.profile import Setting
 
@@ -8,12 +9,12 @@ type NormalizeStep = Callable[[str], str]
 CONTROL_CATEGORY = "Cc"
 
 
-def normalize_unicode(text: str) -> str:
+def _normalize_unicode(text: str) -> str:
     """NFKC only; a language whose letters NFKC changes brings its own step."""
     return unicodedata.normalize("NFKC", text)
 
 
-def remove_control_characters(text: str) -> str:
+def _remove_control_characters(text: str) -> str:
     return "".join(
         character
         for character in text
@@ -21,15 +22,18 @@ def remove_control_characters(text: str) -> str:
     )
 
 
-def collapse_whitespace(text: str) -> str:
+def _collapse_whitespace(text: str) -> str:
     return " ".join(text.split())
 
 
-DEFAULT_STEPS: tuple[NormalizeStep, ...] = (
-    normalize_unicode,
-    remove_control_characters,
-    collapse_whitespace,
+STEPS: Mapping[str, NormalizeStep] = MappingProxyType(
+    {
+        "unicode": _normalize_unicode,
+        "control": _remove_control_characters,
+        "whitespace": _collapse_whitespace,
+    }
 )
+DEFAULT_STEPS: tuple[NormalizeStep, ...] = (STEPS["unicode"], STEPS["control"], STEPS["whitespace"])
 
 
 def require_steps(value: Sequence[NormalizeStep]) -> None:

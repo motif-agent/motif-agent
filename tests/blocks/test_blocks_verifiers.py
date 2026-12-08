@@ -5,7 +5,7 @@ import pytest
 
 from motif.agent.blocks.assurance import ComplianceVerifier, InjectionVerifier
 from motif.agent.blocks.generate import CitationVerifier
-from motif.agent.blocks.guardrail.service import pattern_check
+from motif.agent.blocks.guardrail.service import PatternCheck
 from motif.agent.blocks.pii import PiiVerifier
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.core.digest import snapshot_of
@@ -98,8 +98,8 @@ async def test_pii_with_an_absent_field_is_not_a_pass() -> None:
     assert await verdict_of(PiiVerifier("pii"), {"flag": True, "n": 3}) is Verdict.PASS
 
 
-async def test_guardrail_pattern_check_scans_keys_and_numbers() -> None:
-    check = pattern_check("pii", [r"\d{13}"], reason_code="pii")
+async def test_a_guardrail_pattern_rule_scans_keys_and_numbers() -> None:
+    check = PatternCheck("pii", [r"\d{13}"], reason_code="pii")
 
     async def ask(model: ModelProvider, request: ModelRequest) -> dict[str, Any]:
         raise AssertionError("pattern check must not ask a model")

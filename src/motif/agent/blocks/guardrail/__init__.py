@@ -6,11 +6,11 @@ from motif.agent.blocks.guardrail.service import (
     GuardrailFinding,
     GuardrailInvalid,
     GuardrailResult,
+    LengthCheck,
+    ModelCheck,
+    PatternCheck,
     Stage,
     baseline,
-    length_check,
-    model_check,
-    pattern_check,
 )
 from motif.agent.blocks.guardrail.verifiers import GuardrailVerifier
 
@@ -22,10 +22,10 @@ __all__ = [
     "GuardrailInvalid",
     "GuardrailResult",
     "GuardrailVerifier",
+    "LengthCheck",
+    "ModelCheck",
+    "PatternCheck",
     "Stage",
     "baseline",
     "guardrail",
-    "length_check",
-    "model_check",
-    "pattern_check",
 ]

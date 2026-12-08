@@ -90,7 +90,7 @@
 - `pii.DEFAULT_PATTERNS`는 국가와 무관한 `email`과 `card_number`뿐입니다. `mobile_phone`, `resident_number`, `landline_phone`은 `kr.patterns.KOREAN_PATTERNS`로 옮겼습니다.
   - `kr.patterns.PATTERNS`는 `DEFAULT_PATTERNS`와 `KOREAN_PATTERNS`를 합친 것이며, 이전 기본값과 같은 번호를 가립니다.
   - 한국 데이터를 다루는 앱이 `patterns`를 넘기지 않으면 주민등록번호가 가려지지 않으니 꼭 확인하세요.
-- `normalize_unicode`는 이제 NFKC 그대로입니다. 호환 자모를 지키는 정규화는 `ko.text.normalize`이고, `ko.text.STEPS`는 이를 넣은 표준 단계 묶음입니다.
+- 표준 유니코드 단계(`normalize.STEPS["unicode"]`)는 이제 NFKC 그대로입니다. 호환 자모를 지키는 정규화는 `ko.text.normalize`이고, `ko.text.STEPS`는 이를 넣은 표준 단계 묶음입니다.
 - `ko` Pack에 `date`와 `text` 모듈이 추가됐습니다.
 
 ### Pack: en·zh 날짜 규칙
@@ -152,6 +152,10 @@
 - 파서 provider의 action과 문서 모델 요청의 `task`가 `"parse_document"`에서 `"parse"`로 바뀌었습니다.
 - `motif.agent.blocks.names`를 없앴습니다. 표준 블록 이름은 `motif.agent.blocks.catalog.standard_names()`로 얻습니다.
 - 블록별 `settings` 모듈을 각 블록의 `service` 모듈로 합쳤습니다. 설정은 패키지에서 같은 이름(`pii.patterns`, `date.rules` 등)으로 가져옵니다.
+- `rerank.cross_encoder_provider(name, encoder)`는 `RerankProvider.cross_encoder(name, encoder)`입니다.
+- guardrail 검사 함수 `length_check`·`pattern_check`·`model_check`는 호출 가능한 frozen dataclass `LengthCheck`·`PatternCheck`·`ModelCheck`입니다. 인자와 검사 동작은 같고, 잘못된 인자는 생성할 때 거부합니다.
+- `normalize.normalize_unicode`·`remove_control_characters`·`collapse_whitespace`는 공개 이름에서 빠졌습니다. 같은 단계는 읽기 전용 `normalize.STEPS["unicode"]`·`STEPS["control"]`·`STEPS["whitespace"]`로 가져오고, `DEFAULT_STEPS`는 이 세 단계를 차례로 담습니다.
+- `scripts/check_naming.py`는 한 단어 블록을 포함한 모든 표준 블록 패키지와 `motif.agent.contracts`의 모든 모듈에서 내보낸 함수 이름이 승인된 동사인지 검사합니다. 명사 블록 `guardrail`만 예외입니다.
 
 ### 전체 점검 결함 수정
 

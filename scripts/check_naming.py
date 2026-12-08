@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import importlib
 import inspect
+import pkgutil
 import re
 import sys
 from collections.abc import Iterable, Iterator, Mapping
@@ -49,6 +50,7 @@ RESERVED_DIGESTS = frozenset(
 STANDARD_NUMBER = re.compile(r"^(base|crc|iso|md|sha|utf)\d+$")
 PACKS_PACKAGE = "motif.packs"
 BLOCKS_PACKAGE = "motif.agent.blocks"
+CONTRACTS_PACKAGE = "motif.agent.contracts"
 SDK_MODULES = ("motif.agent.sdk.naming", "motif.agent.sdk.profile")
 
 
@@ -199,8 +201,17 @@ def pack_modules() -> tuple[str, ...]:
 
 
 def block_modules() -> tuple[str, ...]:
-    subjects = {name.split(".")[0] for name in standard_names() if "." in name}
+    subjects = {name.split(".")[0] for name in standard_names()}
     return tuple(f"{BLOCKS_PACKAGE}.{subject}" for subject in sorted(subjects))
+
+
+def contract_modules() -> tuple[str, ...]:
+    package = importlib.import_module(CONTRACTS_PACKAGE)
+    found = [CONTRACTS_PACKAGE]
+    for module in pkgutil.walk_packages(package.__path__, f"{CONTRACTS_PACKAGE}."):
+        if not any(part.startswith("_") for part in module.name.split(".")):
+            found.append(module.name)
+    return tuple(sorted(found))
 
 
 def exported(module: ModuleType) -> Iterator[tuple[str, Any]]:
@@ -208,11 +219,16 @@ def exported(module: ModuleType) -> Iterator[tuple[str, Any]]:
         yield name, getattr(module, name)
 
 
-def function_problems(module: ModuleType, exempt: frozenset[str] = frozenset()) -> list[str]:
+def function_problems(
+    module: ModuleType,
+    exempt: frozenset[str] = frozenset(),
+    *,
+    nouns: frozenset[str] = frozenset(),
+) -> list[str]:
     return [
         f"{module.__name__}.{name}: an exported function is named by one approved verb"
         for name, value in exported(module)
-        if inspect.isfunction(value) and name not in VERBS and name not in exempt
+        if inspect.isfunction(value) and name not in VERBS | exempt | nouns
     ]
 
 
@@ -233,7 +249,9 @@ def profile_problems(module: ModuleType) -> list[str]:
 
 def export_problems(modules: Iterable[str] | None = None) -> list[str]:
     targets = (
-        (*pack_modules(), *block_modules(), *SDK_MODULES) if modules is None else tuple(modules)
+        (*pack_modules(), *block_modules(), *contract_modules(), *SDK_MODULES)
+        if modules is None
+        else tuple(modules)
     )
     found: list[str] = []
     used: set[str] = set()
@@ -248,7 +266,8 @@ def export_problems(modules: Iterable[str] | None = None) -> list[str]:
                 f"{target}.{name}: is exempt but is not an exported function"
                 for name in sorted(names - held)
             ]
-        found += function_problems(module, names)
+        nouns = NOUN_BLOCKS if target.startswith(f"{BLOCKS_PACKAGE}.") else frozenset()
+        found += function_problems(module, names, nouns=nouns)
         found += profile_problems(module)
     if modules is None:
         found += [

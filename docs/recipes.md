@@ -390,7 +390,7 @@ given effect id, reported honestly when its outcome is unknown, and its output c
 an agent or a model sees it.
 
 ```python
-from motif.agent.blocks.guardrail import GuardrailDecision, pattern_check
+from motif.agent.blocks.guardrail import GuardrailDecision, PatternCheck
 from motif.agent.recipes.tool_execution import run_tool
 from motif.agent.sdk import register
 
@@ -400,7 +400,7 @@ async def refund(order_id: str, amount: str) -> dict[str, str]:
     return {"order_id": order_id, "refunded": amount}
 
 
-LARGE_AMOUNT = pattern_check(
+LARGE_AMOUNT = PatternCheck(
     "large-amount", [r"^\d{4,}$"], reason_code="needs_approval", decision=GuardrailDecision.REVIEW
 )
 

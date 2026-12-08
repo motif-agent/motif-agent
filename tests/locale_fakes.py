@@ -4,11 +4,7 @@ import unicodedata
 from datetime import date, timedelta
 from types import MappingProxyType
 
-from motif.agent.blocks.normalize import (
-    NormalizeStep,
-    collapse_whitespace,
-    remove_control_characters,
-)
+from motif.agent.blocks.normalize import STEPS, NormalizeStep
 from motif.agent.blocks.pii import DEFAULT_PATTERNS, Patterns
 
 DAY_WORDS = MappingProxyType({"오늘": 0, "내일": 1, "모레": 2})
@@ -40,6 +36,6 @@ def fold_width(text: str) -> str:
 
 WIDTH_STEPS: tuple[NormalizeStep, ...] = (
     fold_width,
-    remove_control_characters,
-    collapse_whitespace,
+    STEPS["control"],
+    STEPS["whitespace"],
 )

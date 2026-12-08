@@ -1,0 +1,108 @@
+import pytest
+
+from motif.packs.zh import pack, period, quantity
+
+
+@pytest.mark.parametrize(
+    ("text", "iso"),
+    [
+        ("三个月", "P3M"),
+        ("3個月", "P3M"),
+        ("一年两个月", "P1Y2M"),
+        ("两周", "P14D"),
+        ("3个星期", "P21D"),
+        ("10天", "P10D"),
+        ("30日", "P30D"),
+        ("一年半", "P1Y6M"),
+        ("半年", "P6M"),
+        ("两年三个月十天", "P2Y3M10D"),
+    ],
+)
+def test_a_length_of_time_is_read(text: str, iso: str) -> None:
+    assert period.parse(text).iso == iso
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("三月", "is not a length of time"),
+        ("", "is not a length of time"),
+        ("3个月3个月", "gives 月 twice"),
+        ("两天半", "has a half that is not a year"),
+        ("一年半三个月", "gives 月 twice"),
+        ("一年半半年", "gives 月 twice"),
+        ("1.5年", "needs whole counts"),
+        ("苹果天", "has no count in '苹果'"),
+    ],
+)
+def test_text_that_is_not_a_length_of_time_is_refused(text: str, message: str) -> None:
+    with pytest.raises(ValueError, match=rf"^packs/zh/period.py: text: .*{message}"):
+        period.parse(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "value", "unit"),
+    [
+        ("2.5公斤", "2.5", "kg"),
+        ("3千克", "3", "kg"),
+        ("500克", "500", "g"),
+        ("3吨", "3", "t"),
+        ("十公里", "10", "km"),
+        ("3平方公里", "3", "km2"),
+        ("30平方米", "30", "m2"),
+        ("30平米", "30", "m2"),
+        ("5米", "5", "m"),
+        ("500毫升", "500", "mL"),
+        ("2升", "2", "L"),
+        ("百分之三十", "30", "%"),
+        ("20％", "20", "%"),
+    ],
+)
+def test_an_amount_with_a_unit_is_read(text: str, value: str, unit: str) -> None:
+    reading = quantity.parse(text)
+    assert (str(reading.value), reading.unit) == (value, unit)
+
+
+def test_a_quantity_keeps_its_span_and_approximation() -> None:
+    reading = quantity.parse(" 约3吨 ")
+    assert (reading.exact, reading.text, reading.start, reading.end) == (False, "约3吨", 1, 4)
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("苹果", "ends in no known unit"),
+        ("三斤", "ends in no known unit"),
+        ("百分之", "has no number in ''"),
+        ("3 cm2", "has no number before 'm2'"),
+    ],
+)
+def test_text_without_a_number_and_unit_is_refused(text: str, message: str) -> None:
+    with pytest.raises(ValueError, match=rf"^packs/zh/quantity.py: text: .*{message}"):
+        quantity.parse(text)
+
+
+def test_only_text_is_read() -> None:
+    for function in (period.parse, quantity.parse):
+        with pytest.raises(ValueError, match=r"text: must be a string"):
+            function(3)  # type: ignore[arg-type]
+
+
+def test_the_pack_declares_its_canonical_tools() -> None:
+    assert (pack.name, pack.group, pack.languages) == ("zh", "language", ("zh",))
+    routes = {f"{d.registered.route[1]}.{d.registered.route[2]}" for d in pack.declarations.tools}
+    assert routes == {
+        "zh.number.parse",
+        "zh.number.extract",
+        "zh.period.parse",
+        "zh.quantity.parse",
+    }
+
+
+async def test_the_tools_return_json_ready_values() -> None:
+    from motif.packs.zh import _tools
+
+    assert (await _tools.parse_number("三亿"))["value"] == "300000000"
+    assert [item["value"] for item in await _tools.extract_numbers("150万元")] == ["1500000"]
+    assert (await _tools.parse_period("三个月"))["value"] == "P3M"
+    assert (await _tools.parse_quantity("2.5公斤"))["unit"] == "kg"

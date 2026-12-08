@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -84,11 +85,12 @@ def test_a_validation_carries_a_reason_only_when_invalid() -> None:
         "reason": None,
     }
     assert Validation(False, "x", "too short").reason == "too short"
-    for build, message in (
+    cases: list[tuple[Callable[[], object], str]] = [
         (lambda: Validation(True, "x", "why"), r"a valid value has no reason"),
         (lambda: Validation(False, "x"), r"an invalid value needs a reason"),
         (lambda: Validation(unchecked(1), "x"), r"valid: must be True or False"),
         (lambda: Validation(True, unchecked(1)), r"value: must be a string"),
-    ):
+    ]
+    for build, message in cases:
         with pytest.raises(ValueError, match=message):
             build()

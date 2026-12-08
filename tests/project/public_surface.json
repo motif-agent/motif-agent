@@ -2089,5 +2089,29 @@
   "validate": [
    "text:positional_or_keyword"
   ]
+ },
+ "motif.packs.zh": {
+  "number": "module",
+  "pack": "Pack",
+  "period": "module",
+  "quantity": "module"
+ },
+ "motif.packs.zh.number": {
+  "extract": [
+   "text:positional_or_keyword"
+  ],
+  "parse": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.zh.period": {
+  "parse": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.zh.quantity": {
+  "parse": [
+   "text:positional_or_keyword"
+  ]
  }
 }

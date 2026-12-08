@@ -44,8 +44,8 @@
 
 `make lint`가 `scripts/check_boundary.py`를 실행합니다. 이 스크립트는 다음을 확인합니다.
 
-- 표준 블록이 Pack을 import하지 않는지
-- Pack이 공개 경로만 쓰고 다른 Pack을 import하지 않는지
+- 표준 블록과 코어 테스트(`tests/`)가 Pack을 import하지 않는지
+- Pack이 공개 경로만 쓰고 다른 Pack을 import하지 않는지, Pack 테스트가 다른 Pack을 import하지 않는지
 - 표준 블록의 문자열에 한글·한자·가나와 국가 전화 코드(`+82` 등)가 없는지. 독스트링과 주석, 전각·CJK 문장 부호는 검사하지 않습니다.
 
 예외 목록(`ALLOWED`)은 비어 있습니다. 언어나 국가 자료는 예외로 두지 말고 Pack에 두세요. 예외는 언어 자료가 아닌데 검사에 걸리는 경우에만, 사유를 적어 추가합니다. 대상이 사라진 예외는 검사가 실패로 보고합니다.
@@ -70,7 +70,8 @@
 | 에러 메시지는 `src/motif`의 모듈 경로(또는 `{MODULE}:`처럼 계산된 경로)로 시작 | `scripts/check_style.py` |
 | 팩에서 `float()` 금지 | `scripts/check_style.py` |
 | 현재 시각은 clock 모듈에서만 읽음(`datetime.now`, `date.today`, `time.time`) | `scripts/check_style.py` |
-| 테스트 파일 이름은 `tests/<영역>/test_<영역>_<주제>.py` | `scripts/check_style.py` |
+| 테스트 파일 이름은 `tests/<영역>/test_<영역>_<주제>.py`, 팩은 `packs/<그룹>/<팩>/tests/test_<팩>_<주제>.py` | `scripts/check_style.py` |
+| 팩 폴더의 그룹이 `Pack(group=...)`과 같음 | `scripts/check_naming.py` |
 | 공개 이름 문법과 동사, 팩 이름 | `scripts/check_naming.py` |
 | 표준 블록과 Pack의 경계 | `scripts/check_boundary.py` |
 | 공개 이름, 시그니처, 팩 도구 ID, Profile 설정이 바뀌면 스냅샷 갱신 | `tests/project/test_project_public_surface.py` |

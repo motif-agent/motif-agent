@@ -234,7 +234,7 @@ def problems() -> list[str]:
         found += docstring_problems(path)
         found += clock_problems(path)
         found += message_problems(path, known)
-    for path in python_files(*(directory for _, directory in pack_sources(ROOT, SOURCE))):
+    for path in python_files(*(directory for _, directory in pack_sources(ROOT))):
         found += pack_problems(path)
         found += mutable_problems(path)
     for path in python_files(ROOT / "tests", *(project.tests for project in projects)):

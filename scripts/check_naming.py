@@ -17,7 +17,7 @@ from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.naming import PART, VERBS, split_name
 from motif.agent.sdk.profile import Profile, Setting
-from workspace import motif_roots, pack_sources
+from workspace import PackProject, motif_roots, pack_projects, pack_sources
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
@@ -142,9 +142,22 @@ def declared_problems(pack: Pack) -> list[str]:
     return found
 
 
+def placement_problems(pack: Pack, project: PackProject | None) -> list[str]:
+    if project is None:
+        return []
+    if project.group != pack.group:
+        return [f"lives in packs/{project.group}/ but its group is {pack.group!r}"]
+    return []
+
+
 def pack_problems() -> tuple[int, list[str]]:
     found = find_packs()
-    problems: list[str] = []
+    projects = {project.name: project for project in pack_projects(ROOT)}
+    problems = [
+        f"pack {name}: packs/{project.group}/{name} is not installed; run uv sync"
+        for name, project in sorted(projects.items())
+        if name not in {pack.name for pack in found}
+    ]
     for pack in found:
         problems += [f"pack {pack.name}: {problem}" for problem in part_problems(pack.name)]
         try:
@@ -153,12 +166,14 @@ def pack_problems() -> tuple[int, list[str]]:
             problems.append(f"pack {pack.name}: {error}")
             continue
         problems += [f"pack {pack.name}: {problem}" for problem in declared_problems(loaded)]
+        placed = placement_problems(loaded, projects.get(pack.name))
+        problems += [f"pack {pack.name}: {problem}" for problem in placed]
     return len(found), problems
 
 
 def pack_modules() -> tuple[str, ...]:
     found: list[str] = []
-    for _, directory in pack_sources(ROOT, SOURCE):
+    for _, directory in pack_sources(ROOT):
         for path in sorted(directory.rglob("*.py")):
             relative = path.relative_to(directory.parent).with_suffix("")
             parts = [part for part in relative.parts if part != "__init__"]
@@ -251,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
         count, packs = pack_problems()
         failures += packs
         if not packs:
-            print(f"ok  {count} installed packs, their tool IDs and block roles are well named")
+            print(f"ok  {count} installed packs are well named and sit in their group's folder")
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     return 1 if failures else 0

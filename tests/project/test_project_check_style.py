@@ -60,7 +60,7 @@ def test_docstrings_are_one_line_except_tool_descriptions(rooted: Path) -> None:
 def test_error_messages_start_with_a_module_path(rooted: Path) -> None:
     path = write(
         rooted,
-        "src/motif/packs/demo/rate.py",
+        "packs/domain/demo/src/motif/packs/demo/rate.py",
         'MODULE = "packs/demo/rate.py"\n'
         "def a(x):\n"
         '    raise ValueError(f"{MODULE}: x: bad")\n'
@@ -78,14 +78,18 @@ def test_error_messages_start_with_a_module_path(rooted: Path) -> None:
     known = frozenset({"packs/demo/rate.py", "blocks/other.py"})
     found = list(checker.message_problems(path, known))
     assert [problem.split(": ")[0] for problem in found] == [
-        "src/motif/packs/demo/rate.py:9",
-        "src/motif/packs/demo/rate.py:11",
+        "packs/domain/demo/src/motif/packs/demo/rate.py:9",
+        "packs/domain/demo/src/motif/packs/demo/rate.py:11",
     ]
+    assert "packs/demo/rate.py" not in checker.module_paths()
+    write(rooted, "packs/domain/demo/pyproject.toml", "")
     assert "packs/demo/rate.py" in checker.module_paths()
 
 
 def test_packs_take_no_float(rooted: Path) -> None:
-    path = write(rooted, "src/motif/packs/demo/rate.py", "def d(x):\n    return float(x)\n")
+    path = write(
+        rooted, "packs/domain/demo/src/motif/packs/demo/rate.py", "def d(x):\n    return float(x)\n"
+    )
     assert "float() in a pack" in next(iter(checker.pack_problems(path)))
 
 
@@ -203,7 +207,7 @@ def test_monotonic_timers_strings_and_injected_clocks_pass(rooted: Path, source:
 def test_computed_prefixes_are_known_module_names(rooted: Path) -> None:
     path = write(
         rooted,
-        "src/motif/packs/demo/rate.py",
+        "packs/domain/demo/src/motif/packs/demo/rate.py",
         'SOURCE = "packs/demo/rate.py"\n'
         'LABEL = "rate"\n'
         "def a(x):\n"
@@ -220,15 +224,15 @@ def test_computed_prefixes_are_known_module_names(rooted: Path) -> None:
     known = frozenset({"packs/demo/rate.py"})
     found = list(checker.message_problems(path, known))
     assert [problem.split(": ")[0] for problem in found] == [
-        "src/motif/packs/demo/rate.py:8",
-        "src/motif/packs/demo/rate.py:10",
+        "packs/domain/demo/src/motif/packs/demo/rate.py:8",
+        "packs/domain/demo/src/motif/packs/demo/rate.py:10",
     ]
 
 
 def test_pack_constants_are_read_only(rooted: Path) -> None:
     path = write(
         rooted,
-        "src/motif/packs/demo/words.py",
+        "packs/domain/demo/src/motif/packs/demo/words.py",
         'NAMES = {"a": 1}\n'
         "ITEMS = [1]\n"
         "SEEN = {1}\n"
@@ -246,6 +250,6 @@ def test_pack_constants_are_read_only(rooted: Path) -> None:
     )
     found = list(checker.mutable_problems(path))
     assert [problem.split(": ")[0] for problem in found] == [
-        f"src/motif/packs/demo/words.py:{line}" for line in range(1, 8)
+        f"packs/domain/demo/src/motif/packs/demo/words.py:{line}" for line in range(1, 8)
     ]
     assert "NAMES is a mutable constant; use MappingProxyType, tuple or frozenset" in found[0]

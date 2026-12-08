@@ -10,13 +10,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
-from workspace import pack_sources
+from workspace import pack_projects
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
 CORE = SOURCE / "agent"
 CORE_TESTS = ROOT / "tests"
-PACK_TESTS = CORE_TESTS / "packs"
 CORE_PACKAGE = "motif.agent"
 PACKS_PACKAGE = "motif.packs"
 DYNAMIC_IMPORTS = frozenset({"__import__", "import_module"})
@@ -96,12 +95,21 @@ def test_problems(path: Path, module: ast.Module) -> Iterator[str]:
     yield from dynamic_problems(path, module)
 
 
+def pack_test_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:
+    where = relative(path)
+    for line, name in imported(module):
+        parts = name.split(".")
+        if parts[:2] == ["motif", "packs"] and len(parts) > 2 and parts[2] != pack:
+            yield (
+                f"{where}:{line}: the tests of pack {pack} import another pack, {name}; "
+                "each pack is tested with only the core installed"
+            )
+
+
 def core_test_problems() -> list[str]:
     found: list[str] = []
     listed: set[str] = set()
     for path, module in modules(CORE_TESTS):
-        if path.is_relative_to(PACK_TESTS):
-            continue
         reported = list(test_problems(path, module))
         if relative(path) in ALLOWED_TESTS:
             listed.add(relative(path))
@@ -224,10 +232,14 @@ def problems() -> list[str]:
         found += literals
     found += [f"{where}: is allowed but does not exist" for where in sorted(set(ALLOWED) - listed)]
     found += core_test_problems()
-    for pack, directory in pack_sources(ROOT, SOURCE):
-        for path, module in modules(directory):
-            found += import_problems(path, module, pack)
-            found += public_problems(path, module, pack)
+    if any((SOURCE / "packs").rglob("*.py")):
+        found.append("packs: the core holds no pack; a pack lives in packs/<group>/<pack>/")
+    for project in pack_projects(ROOT):
+        for path, module in modules(project.source):
+            found += import_problems(path, module, project.name)
+            found += public_problems(path, module, project.name)
+        for path, module in modules(project.tests):
+            found += pack_test_problems(path, module, project.name)
     return found
 
 
@@ -235,7 +247,7 @@ def main() -> int:
     failures = problems()
     if not failures:
         print("ok  the standard blocks import no pack and hold no language or country data")
-        print("ok  core tests import no pack")
+        print("ok  core tests import no pack; pack tests import no other pack")
         for where, allowed in {**ALLOWED, **ALLOWED_TESTS}.items():
             print(f"    allowed: {where}: {allowed.reason}")
     for failure in failures:

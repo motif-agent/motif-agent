@@ -49,15 +49,9 @@ def motif_roots(root: Path = ROOT, core: Path | None = None) -> tuple[Path, ...]
     return (root / CORE_SOURCE if core is None else core, *(p.motif for p in pack_projects(root)))
 
 
-def pack_sources(root: Path = ROOT, core: Path | None = None) -> tuple[tuple[str, Path], ...]:
-    """Each pack's name and source folder, wherever under the motif roots it lives."""
-    return tuple(
-        (directory.name, directory)
-        for motif in motif_roots(root, core)
-        if (motif / "packs").is_dir()
-        for directory in sorted((motif / "packs").iterdir())
-        if directory.is_dir() and directory.name != "__pycache__"
-    )
+def pack_sources(root: Path = ROOT) -> tuple[tuple[str, Path], ...]:
+    """Each pack's name and its source folder, src/motif/packs/<name>, in path order."""
+    return tuple((project.name, project.source) for project in pack_projects(root))
 
 
 def motif_relative(path: Path, root: Path = ROOT, core: Path | None = None) -> str | None:

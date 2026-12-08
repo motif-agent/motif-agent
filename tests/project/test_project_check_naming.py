@@ -4,6 +4,7 @@ from types import ModuleType
 
 import pytest
 
+import workspace
 from motif.agent.app.pack import Pack
 from motif.agent.blocks import pii
 from motif.agent.sdk.profile import Profile, Setting
@@ -171,3 +172,26 @@ def test_failures_are_reported(
     monkeypatch.setattr(checker, "export_problems", lambda: ["demo.find: bad"])
     assert checker.main(["--no-packs"]) == 1
     assert "FAIL demo.find: bad" in capsys.readouterr().err
+
+
+def test_a_pack_sits_in_the_folder_of_its_group(tmp_path: Path) -> None:
+    project = workspace.PackProject(tmp_path / "packs" / "language" / "acme")
+    assert checker.placement_problems(Pack("acme", group="language"), project) == []
+    assert checker.placement_problems(Pack("acme", group="domain"), None) == []
+    assert checker.placement_problems(Pack("acme", group="domain"), project) == [
+        "lives in packs/language/ but its group is 'domain'"
+    ]
+
+
+def test_a_pack_project_that_is_not_installed_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = tmp_path / "packs" / "domain" / "acme"
+    project.mkdir(parents=True)
+    (project / "pyproject.toml").write_text("", "utf-8")
+    monkeypatch.setattr(checker, "ROOT", tmp_path)
+    monkeypatch.setattr(checker, "find_packs", lambda: ())
+    assert checker.pack_problems() == (
+        0,
+        ["pack acme: packs/domain/acme is not installed; run uv sync"],
+    )

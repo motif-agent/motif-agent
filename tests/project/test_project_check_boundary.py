@@ -140,6 +140,42 @@ def test_core_tests_may_import_the_standard_blocks() -> None:
     assert list(checker.test_problems(path, ast.parse(source))) == []
 
 
+@pytest.mark.parametrize(
+    ("source", "reported"),
+    [
+        ("from motif.packs import ko", []),
+        ("from motif.packs.ko import number", []),
+        (
+            "from motif.packs.kr import patterns",
+            [
+                "packs/language/ko/tests/test_ko_x.py:1: the tests of pack ko import another "
+                "pack, motif.packs.kr.patterns; each pack is tested with only the core installed"
+            ],
+        ),
+    ],
+)
+def test_pack_tests_import_no_other_pack(source: str, reported: list[str]) -> None:
+    path = ROOT / "packs" / "language" / "ko" / "tests" / "test_ko_x.py"
+    assert list(checker.pack_test_problems(path, ast.parse(source), "ko")) == reported
+
+
+def test_the_core_holds_no_pack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    core = tmp_path / "src" / "motif"
+    (core / "agent").mkdir(parents=True)
+    (core / "packs" / "__pycache__").mkdir(parents=True)
+    monkeypatch.setattr(checker, "ROOT", tmp_path)
+    monkeypatch.setattr(checker, "SOURCE", core)
+    monkeypatch.setattr(checker, "CORE", core / "agent")
+    monkeypatch.setattr(checker, "CORE_TESTS", tmp_path / "tests")
+    monkeypatch.setattr(checker, "ALLOWED_TESTS", {})
+    assert checker.problems() == []
+    (core / "packs" / "ko").mkdir()
+    (core / "packs" / "ko" / "__init__.py").write_text("", "utf-8")
+    assert checker.problems() == [
+        "packs: the core holds no pack; a pack lives in packs/<group>/<pack>/"
+    ]
+
+
 def test_the_standard_pii_patterns_hold_no_country_data() -> None:
     assert set(pii.DEFAULT_PATTERNS) == {"email", "card_number"}
 

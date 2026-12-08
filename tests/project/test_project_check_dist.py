@@ -101,7 +101,7 @@ def adding(name: str) -> Callable[[Files], None]:
         (without("motif/agent/py.typed"), "missing source files"),
         (without("motif/agent/sdk/execution/runtime.py"), "missing source files"),
         (adding("motif/__init__.py"), "not package sources"),
-        (adding("tests/project/test_packaging.py"), "not package sources"),
+        (adding("tests/project/test_project_packaging.py"), "not package sources"),
         (without(f"{INFO}/licenses/LICENSE"), "LICENSE"),
     ],
 )
@@ -133,7 +133,9 @@ def test_a_wheel_whose_metadata_drifts_from_pyproject_fails(
         checker.check_wheel(write_wheel(tmp_path, files), META, VERSION)
 
 
-@pytest.mark.parametrize("missing", ["README.ko.md", "LICENSE", "tests/project/test_packaging.py"])
+@pytest.mark.parametrize(
+    "missing", ["README.ko.md", "LICENSE", "tests/project/test_project_packaging.py"]
+)
 def test_an_sdist_without_its_files_fails(tmp_path: Path, missing: str) -> None:
     names = [name for name in sdist_names() if name != missing]
     with pytest.raises(checker.CheckFailed, match="sdist is missing"):

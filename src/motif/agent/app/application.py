@@ -286,7 +286,7 @@ class App(Registrar):
         for provider in self._providers.values():
             try:
                 await provider.aclose()
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001
                 failures.append(error)
         if failures:
             raise failures[0]

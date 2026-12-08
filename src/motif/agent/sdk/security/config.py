@@ -663,7 +663,7 @@ class FailClosedRule:
     def __call__(self, operation: Operation) -> str | None:
         try:
             return self._rule(operation)
-        except Exception:
+        except Exception:  # noqa: BLE001
             return f"{self._name}_unavailable"
 
 

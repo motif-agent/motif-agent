@@ -122,6 +122,14 @@
 - docstring은 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 한 줄로 남겼습니다. 비공개 함수와 시그니처를 되풀이하는 docstring은 지웠습니다. 모델에 도구 설명으로 전달되는 `_tools.py`의 docstring은 그대로 둡니다.
 - 지워진 사용 예는 `docs/packs.md`와 `docs/packs.ko.md`로 옮겼습니다.
 
+### 코드 스타일 검사
+
+- ruff 규칙 추가: `BLE`(넓은 except), `T20`(print), `TID`(상대 import 금지). 기존의 의도된 넓은 except 53곳에는 `noqa: BLE001`을 붙였습니다.
+- `scripts/check_style.py`를 `make lint`에 추가했습니다. 주석, 여러 줄 docstring, 팩의 에러 메시지 형식과 `float()`, clock 밖의 현재 시각 읽기, 테스트 파일 이름을 검사합니다.
+- 테스트 파일 33개의 이름을 `test_<영역>_<주제>.py`로 바꿨습니다.
+- 에러 메시지의 경로 두 곳(`sdk/agents/agent_calls.py`, `app/checks.py`)을 고치고, `ext/storage/postgres.py`의 `TypeVar`를 PEP 695 문법으로 바꿨습니다.
+- CONTRIBUTING에 "코드 스타일" 절을 추가해, CI가 검사하는 규칙과 리뷰로 지키는 규칙을 나눴습니다.
+
 ### Pack: `finance`
 
 - 이자, 대출 상환, NPV, IRR을 `Decimal`로 결정적으로 계산합니다. 모델이나 네트워크를 부르지 않습니다.

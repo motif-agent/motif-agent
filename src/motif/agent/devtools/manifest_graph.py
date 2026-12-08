@@ -66,7 +66,7 @@ def _carried_route(value: object) -> Route | None:
         return None
     try:
         route = getattr(value, "route", None)
-    except Exception:
+    except Exception:  # noqa: BLE001
         return None
     carried = (
         isinstance(route, tuple)

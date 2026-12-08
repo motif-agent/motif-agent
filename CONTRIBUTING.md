@@ -50,6 +50,74 @@
 
 예외 목록(`ALLOWED`)은 비어 있습니다. 언어나 국가 자료는 예외로 두지 말고 Pack에 두세요. 예외는 언어 자료가 아닌데 검사에 걸리는 경우에만, 사유를 적어 추가합니다. 대상이 사라진 예외는 검사가 실패로 보고합니다.
 
+## 코드 스타일
+
+### CI가 검사하는 규칙
+
+`make lint`(CI의 `make quality`)가 검사합니다. 어기면 CI가 실패합니다.
+
+| 규칙 | 검사 |
+|---|---|
+| PEP 8 이름, import 순서, 줄 길이 100, 포맷 | ruff `E`, `N`, `I`, `ruff format` |
+| 변경 가능한 기본 인자, 흔한 버그 패턴 금지 | ruff `B` |
+| 최신 문법(`X \| None`, PEP 695 제네릭) | ruff `UP` |
+| 상대 import 금지 | ruff `TID` (`ban-relative-imports = "all"`) |
+| `print` 금지. CLI, 앱 배너, trace, fork 보고, scripts, tests만 예외 | ruff `T20` |
+| `except Exception`은 다시 raise하거나 로그를 남기거나, `noqa: BLE001`로 안전한 값으로 바꾸는 경계임을 표시 | ruff `BLE` |
+| 타입 검사 | mypy strict |
+| 주석 금지. 도구 지시(`type:`, `noqa`, `pragma`, `fmt:`)만 허용 | `scripts/check_style.py` |
+| docstring은 한 줄. 모델에 가는 도구 설명(`_tools.py`)만 예외 | `scripts/check_style.py` |
+| 팩의 에러 메시지는 `<경로>: <인자>: <문제>`, 팩에서 `float()` 금지 | `scripts/check_style.py` |
+| 현재 시각은 clock 모듈에서만 읽음(`datetime.now`, `date.today`, `time.time`) | `scripts/check_style.py` |
+| 테스트 파일 이름은 `tests/<영역>/test_<영역>_<주제>.py` | `scripts/check_style.py` |
+| 공개 이름 문법과 동사, 팩 이름 | `scripts/check_naming.py` |
+| 표준 블록과 Pack의 경계 | `scripts/check_boundary.py` |
+| 공개 이름, 시그니처, 팩 도구 ID, Profile 설정이 바뀌면 스냅샷 갱신 | `tests/project/test_project_public_surface.py` |
+| 커버리지 85% 이상 | pytest-cov |
+
+### 리뷰로 지키는 규칙
+
+기계로 판단하기 어려워 리뷰에서 확인합니다.
+
+**설계**
+- 모호하면 추측하지 않습니다. `None`을 돌려주거나 거부합니다.
+- 확장은 코어를 고치지 않고 정해진 지점으로 합니다: Profile/Setting, Provider, `Pack(extends=)`, `ctx.http`.
+- 하나의 모듈과 함수는 한 가지 일을 합니다. 블록은 `block.py`·`service.py`·`verifiers.py`로, 팩은 주제당 파일 하나로 나눕니다.
+- 확장 지점은 작은 Protocol로 정의하고, 블록은 구현이 아니라 Protocol에 의존합니다. 구현은 런타임이 주입합니다.
+- 팩 사이의 중복은 허용합니다. 세 팩 이상이 같은 모양을 필요로 하면 계약으로 만들어 코어로 올립니다.
+- 함수가 50줄을 넘거나 키워드 인자가 6개를 넘으면 나누거나 설정 객체로 묶을지 검토합니다.
+
+**공개 API**
+- 처리 대상은 위치 인자로, 옵션은 키워드 전용 인자(`*` 뒤)로 받습니다.
+- 에러 메시지는 고칠 방법까지 적습니다. 메시지 앞의 경로는 사용자가 호출한 공개 API 위치를 가리켜도 됩니다.
+- 공개 이름에 등급 단어(`pro`, `premium` 등)를 쓰지 않습니다.
+
+**데이터**
+- 금액은 `Decimal`로 다루고 float는 받지 않습니다. 반올림 방식과 자릿수는 명시합니다.
+- 결과 값은 frozen dataclass(`to_dict` 포함)로, 상수는 읽기 전용(`MappingProxyType`, tuple)으로 둡니다.
+- 모듈 전역의 변경 가능한 상태는 두지 않습니다. 프로세스 단위 등록부는 weakref로만 둡니다.
+- 입력은 공개 함수 입구에서, 설정값은 만들 때 검사합니다.
+
+**부수 효과와 보안**
+- 외부 호출은 `ctx`를 통해서만 합니다. 입력만으로 결과가 정해지는 순수 함수는 `ctx`를 받지 않습니다.
+- 팩 코드는 `ctx`의 비공개 속성(`ctx._runtime` 등)에 접근하지 않습니다.
+- 외부 입력에는 크기·개수·깊이의 상한을 둡니다. 신뢰할 수 없는 텍스트에 쓰는 정규식은 선형 시간이어야 하고, 긴 입력 테스트를 둡니다.
+- 비밀값은 감사 기록, 로그, 에러 메시지, `repr` 어디에도 남기지 않습니다.
+- XML은 DOCTYPE·ENTITY를 거부하고, 압축은 풀기 전에 크기를 확인합니다.
+- 선택 의존성은 쓰는 함수 안에서 import합니다.
+
+**문서**
+- docstring에는 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 적습니다. 사용 예는 `docs/`에 둡니다.
+- `_tools.py`의 docstring은 모델이 읽는 도구 설명입니다. 받는 값, 돌려주는 값, 값의 형식을 적습니다.
+- 코드와 메시지는 영어로, CHANGELOG와 `*.ko.md`는 한국어로 씁니다.
+- 코드, docstring, 커밋 메시지에 사업이나 상품 정보를 적지 않습니다.
+
+**테스트**
+- 테스트 함수 이름은 동작을 서술하는 문장으로 씁니다.
+- 에러 경로마다 테스트를 둡니다. 팩은 커버리지 100%를 유지합니다.
+- 테스트에서 네트워크를 쓰지 않습니다. 외부 연동은 가짜 transport로 시험합니다.
+- 기대값은 근사가 아니라 정확한 값으로 적습니다.
+
 ## 이름
 
 공개 이름 규칙은 `motif.agent.sdk.naming`과 `scripts/check_naming.py`를 따릅니다. 이름의 각 부분은 밑줄 없는 소문자와 숫자로 쓰고, 동작은 `VERBS`에 있는 동사로 씁니다.

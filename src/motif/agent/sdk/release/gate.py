@@ -127,7 +127,7 @@ class OutputGate:
     def _released_value(self, checked: Any, result: ReleaseResult) -> Any:
         try:
             same = snapshot_of(self._normalized(checked)).content == result.content
-        except Exception:
+        except Exception:  # noqa: BLE001
             same = False
         return checked if same else result.value
 
@@ -138,7 +138,7 @@ class OutputGate:
 def _copy_of(value: Any) -> Any:
     try:
         return copy.deepcopy(value)
-    except Exception:
+    except Exception:  # noqa: BLE001
         return value
 
 

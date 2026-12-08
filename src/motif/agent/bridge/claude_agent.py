@@ -118,7 +118,7 @@ def tool_gate(
             return _decision("allow", f"{MODULE}: tools: '{name}' is mediated by ctx.call")
         try:
             await builtins.authorize(ctx, name, tool_input)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             told = error.reason if isinstance(error, MediationDenied) else error
             reason = f"{type(error).__name__}: {told}"
             return _decision("deny", f"{MODULE}: tools: '{name}' is not authorized ({reason})")

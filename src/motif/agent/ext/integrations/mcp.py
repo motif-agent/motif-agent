@@ -242,7 +242,7 @@ async def mcp_tools(
 async def _refresh_quietly(toolset: McpToolset) -> None:
     try:
         await toolset.refresh()
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001
         logging.getLogger(__name__).warning(
             "%s: follow_tool_changes: refresh failed: %s", MODULE, type(error).__name__
         )
@@ -264,7 +264,7 @@ async def _listen(toolset: McpToolset, session: Any) -> None:
                 await _refresh_quietly(toolset)
     except asyncio.CancelledError:
         raise
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001
         logging.getLogger(__name__).warning(
             "%s: follow_tool_changes: push is unavailable: %s", MODULE, type(error).__name__
         )
@@ -375,7 +375,7 @@ class McpConnection:
                     self._session = session
                     self._ready.set()
                     await self._broken.wait()
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001
                 logging.getLogger(__name__).warning(
                     "%s: connect: session ended: %s", MODULE, type(error).__name__
                 )

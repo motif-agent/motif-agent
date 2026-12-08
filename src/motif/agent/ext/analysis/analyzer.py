@@ -116,7 +116,7 @@ class AnalysisReport:
 def _dimension_is_registered(configuration: AnalysisConfiguration, dimension: str) -> bool:
     try:
         configuration.registry.require_known([dimension])
-    except Exception:
+    except Exception:  # noqa: BLE001
         return False
     return True
 

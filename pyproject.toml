@@ -109,8 +109,19 @@ line-length = 100
 src = ["src", "tests", "scripts"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "N"]
+select = ["E", "F", "I", "B", "UP", "N", "BLE", "T20", "TID"]
 ignore = ["N818"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["T20"]
+"tests/*" = ["T20", "BLE"]
+"src/motif/agent/devtools/cli.py" = ["T20"]
+"src/motif/agent/app/application.py" = ["T20"]
+"src/motif/agent/app/trace.py" = ["T20"]
+"src/motif/agent/core/runs/forking.py" = ["T20"]
 
 [tool.mypy]
 strict = true

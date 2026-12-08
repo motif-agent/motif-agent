@@ -954,7 +954,7 @@ class Runtime:
         journal_ok = True
         try:
             await self.effects.read_journal(lambda journal: journal.unfinished())
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             journal_ok = False
             detail.append(f"journal_unavailable:{type(error).__name__}")
         sink = getattr(self.audit, "_sink", None)
@@ -1228,7 +1228,7 @@ def _current_task() -> "asyncio.Task[Any] | None":
 def _attribute_of(target: object, name: str) -> object:
     try:
         return getattr(target, name, None)
-    except Exception:
+    except Exception:  # noqa: BLE001
         return None
 
 

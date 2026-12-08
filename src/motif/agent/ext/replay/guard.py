@@ -138,7 +138,7 @@ class FileReplayGuard:
             }
             try:
                 self._state_log.append(record)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 self._failed = True
                 return AdmitRefusal.STATE_FAILED
             except BaseException:

@@ -189,7 +189,7 @@ class ThreadedAuditSink:
                     self._write_batch(batch)
                 if last:
                     return
-        except BaseException as error:
+        except BaseException as error:  # noqa: BLE001
             self._die(error)
 
     def _gather(self, first: _Write) -> tuple[list[_Write], bool]:
@@ -217,7 +217,7 @@ class ThreadedAuditSink:
             return
         try:
             writer(tuple(write.event for write in batch))
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             for write in batch:
                 failure = AuditUnavailable(
                     f"{MODULE}: append: event {write.event.event_id}: a batch of {len(batch)} "
@@ -232,7 +232,7 @@ class ThreadedAuditSink:
     def _write(self, write: _Write) -> None:
         try:
             self._inner.append(write.event)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             self._complete(write, error)
         else:
             self._complete(write, None)

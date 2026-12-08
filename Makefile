@@ -5,6 +5,7 @@ lint:
 	uv run ruff format --check src tests scripts
 	uv run python scripts/check_naming.py
 	uv run python scripts/check_boundary.py
+	uv run python scripts/check_style.py
 
 typecheck:
 	uv run mypy

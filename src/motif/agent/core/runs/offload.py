@@ -49,7 +49,7 @@ async def _settled(future: "asyncio.Future[Any]") -> None:
             await asyncio.shield(future)
         except asyncio.CancelledError:
             continue
-        except Exception:
+        except Exception:  # noqa: BLE001
             return
 
 
@@ -155,7 +155,7 @@ class SerialThread:
             if call.work is None:
                 raise RuntimeError(f"{MODULE}: call: no work was given")
             result = call.work()
-        except BaseException as failure:
+        except BaseException as failure:  # noqa: BLE001
             error = failure
         self._finish(call, result, error)
 
@@ -172,7 +172,7 @@ class SerialThread:
                     f"{MODULE}: call_grouped: {len(outcomes)} outcomes returned for "
                     f"{len(batch)} items"
                 )
-        except BaseException as failure:
+        except BaseException as failure:  # noqa: BLE001
             error = failure
         for position, call in enumerate(batch):
             if error is not None:

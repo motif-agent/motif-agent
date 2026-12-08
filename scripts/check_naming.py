@@ -92,7 +92,7 @@ def pack_problems() -> tuple[int, list[str]]:
         problems += [f"pack {pack.name}: {problem}" for problem in part_problems(pack.name)]
         try:
             load_pack(pack)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             problems.append(f"pack {pack.name}: {error}")
     return len(found), problems
 

@@ -157,6 +157,14 @@
 - `normalize.normalize_unicode`·`remove_control_characters`·`collapse_whitespace`는 공개 이름에서 빠졌습니다. 같은 단계는 읽기 전용 `normalize.STEPS["unicode"]`·`STEPS["control"]`·`STEPS["whitespace"]`로 가져오고, `DEFAULT_STEPS`는 이 세 단계를 차례로 담습니다.
 - `scripts/check_naming.py`는 한 단어 블록을 포함한 모든 표준 블록 패키지와 `motif.agent.contracts`의 모든 모듈에서 내보낸 함수 이름이 승인된 동사인지 검사합니다. 명사 블록 `guardrail`만 예외입니다.
 
+### 마지막 점검 결함 수정
+
+- `CredentialTransport`: upstream 응답 헤더(`Location` 등)에 키가 되돌아오면 `<hidden>`으로 가립니다. 리다이렉트를 따라갈 때 키가 에이전트 코드나 중재 기록으로 들어가지 않습니다. 공백이 `+`로 인코딩된 키도 가립니다.
+- `contracts.number.convert`: `1,5`, `12,34,5`처럼 세 자리씩 묶이지 않은 쉼표는 천 단위 구분자로 읽지 않고 거부합니다.
+- `contracts.number.normalize`: `PRECISION` 자리 이상의 큰 정수 값에서 `InvalidOperation`이 나던 문제를 고쳤습니다. 이런 값은 가장 짧은 형태로 돌려줍니다.
+- `Pack(extends=base)`: 언어·로케일 코드가 잘못되어 만들기가 실패해도 기반 팩이 닫히지 않습니다.
+- `Profile`: 프로필이 가진 `Setting`이 살아 있는 동안 같은 이름의 `Setting`을 다시 정의할 수 없습니다. `+`는 `Profile.merge`가 만든 이름에만 쓰입니다.
+
 ### 전체 점검 결함 수정
 
 **보안**

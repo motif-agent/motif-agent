@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 
@@ -135,6 +135,8 @@ def test_only_a_string_and_a_date_are_read() -> None:
         resolve("내일", None)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match=r"^packs/ko/date.py: today: must be a date"):
         resolve("x", "2024-01-31")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match=r"^packs/ko/date.py: today: must be a date"):
+        resolve("3주 후", datetime(2024, 1, 31, 9))
 
 
 @pytest.mark.parametrize(
@@ -191,3 +193,34 @@ def test_date_tables_are_read_only() -> None:
 
     with pytest.raises(TypeError):
         dates.DAY_OFFSETS["오늘"] = 1  # type: ignore[index]
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "약 3주 후",
+        "대략 3주 후",
+        "약3주 후",
+        "3주쯤 후",
+        "3주 정도 후",
+        "3주 후 정도",
+        "3주 후 쯤",
+        "약 삼주 후",
+        "대략 한 달 후",
+        "얼추 보름 뒤",
+        "내일 정도에",
+    ],
+)
+def test_an_approximate_count_is_left_to_the_model(expression: str) -> None:
+    assert resolve(expression, TODAY) is None
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ("계약 3주 후", date(2024, 2, 21)),
+        ("내일 약 3시", date(2024, 2, 1)),
+    ],
+)
+def test_an_approximation_word_elsewhere_keeps_the_date(expression: str, expected: date) -> None:
+    assert resolve(expression, TODAY) == expected

@@ -1,7 +1,7 @@
 import re
 from calendar import monthrange
 from collections.abc import Iterable, Mapping
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from types import MappingProxyType
 from typing import Any
 
@@ -69,6 +69,8 @@ DATE_EXPRESSION = re.compile(
 )
 
 
+APPROXIMATE_BEFORE = re.compile(rf"{NOT_AFTER_HANGUL}(?:{_one_of(number.APPROXIMATE)})\s*$")
+APPROXIMATE_AFTER = re.compile(rf"\s*(?:{_one_of(number.APPROXIMATE_AFTER)}){WORD_END}")
 RELATIVE_MENTION = re.compile(
     rf"{NOT_AFTER_HANGUL}(?:{_one_of(DAY_OFFSETS)})"
     rf"|(?:{NOT_AFTER_DIGIT}\d+\s*(?:{UNITS})|{WORD_COUNTED})"
@@ -137,10 +139,14 @@ def resolve(expression: str, today: date) -> date | None:
     """The one date the expression names, or None to leave it to the model."""
     if not isinstance(expression, str):
         raise ValueError(f"{MODULE}: expression: must be a string")
-    if not isinstance(today, date):
+    if not isinstance(today, date) or isinstance(today, datetime):
         raise ValueError(f"{MODULE}: today: must be a date")
     found = list(DATE_EXPRESSION.finditer(expression))
     if len(found) != 1 or UNMODELLED_QUALIFIER.match(expression, found[0].end()):
+        return None
+    if APPROXIMATE_BEFORE.search(expression, 0, found[0].start()):
+        return None
+    if APPROXIMATE_AFTER.match(expression, found[0].end()):
         return None
     if len(RELATIVE_MENTION.findall(expression)) > 1:
         return None

@@ -25,6 +25,9 @@ Repository = "https://github.com/motif-agent/motif-agent"
 [project.scripts]
 motif-agent = "motif.agent.devtools.cli:main"
 
+[project.entry-points."motif.packs"]
+ko = "motif.packs.ko:pack"
+
 [project.optional-dependencies]
 pymupdf = ["pymupdf>=1.24"]
 docling = ["docling>=2"]
@@ -119,7 +122,7 @@ module = ["ext.test_ext_fastapi"]
 disallow_untyped_decorators = false
 
 [tool.coverage.run]
-source = ["motif.agent"]
+source = ["motif.agent", "motif.packs"]
 branch = true
 
 [tool.coverage.report]

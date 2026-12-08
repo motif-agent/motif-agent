@@ -2004,5 +2004,39 @@
   "split_name": [
    "name:positional_or_keyword"
   ]
+ },
+ "motif.packs.ko": {
+  "hangul": "module",
+  "number": "module",
+  "pack": "Pack",
+  "period": "module",
+  "quantity": "module"
+ },
+ "motif.packs.ko.hangul": {
+  "compose": [
+   "text:positional_or_keyword"
+  ],
+  "decompose": [
+   "text:positional_or_keyword",
+   "initials:keyword_only="
+  ]
+ },
+ "motif.packs.ko.number": {
+  "extract": [
+   "text:positional_or_keyword"
+  ],
+  "parse": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.ko.period": {
+  "parse": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.ko.quantity": {
+  "parse": [
+   "text:positional_or_keyword"
+  ]
  }
 }

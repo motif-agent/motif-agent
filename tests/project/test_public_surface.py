@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 import motif.agent
+import motif.packs
 
 SNAPSHOT = Path(__file__).with_name("public_surface.json")
 UPDATE_VARIABLE = "MOTIF_UPDATE_PUBLIC_SURFACE"
@@ -17,7 +18,11 @@ SKIPPED_MODULES = ("__main__",)
 
 def public_modules() -> dict[str, Any]:
     found: dict[str, Any] = {}
-    for info in pkgutil.walk_packages(motif.agent.__path__, "motif.agent."):
+    infos = [
+        *pkgutil.walk_packages(motif.agent.__path__, "motif.agent."),
+        *pkgutil.walk_packages(motif.packs.__path__, "motif.packs."),
+    ]
+    for info in infos:
         if info.name.rsplit(".", 1)[-1] in SKIPPED_MODULES:
             continue
         try:

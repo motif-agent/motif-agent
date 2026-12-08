@@ -1,0 +1,20 @@
+"""The Korean language pack.
+
+``from motif.packs.ko import number; number.parse("삼억 오천만")``. Agents get the same
+functions as tools once an app includes ``pack``: ``ko.number.parse``, ``ko.number.extract``,
+``ko.period.parse``, ``ko.quantity.parse``, ``ko.hangul.decompose``, ``ko.hangul.compose``.
+Dates are read by the standard ``date.resolve`` block and text is cleaned by ``normalize``.
+"""
+
+from motif.agent.app.pack import Pack
+from motif.packs.ko import _tools, hangul, number, period, quantity
+
+pack = Pack("ko", group="language", languages=["ko"], license="Apache-2.0")
+pack.tool(name="number.parse")(_tools.parse_number)
+pack.tool(name="number.extract")(_tools.extract_numbers)
+pack.tool(name="period.parse")(_tools.parse_period)
+pack.tool(name="quantity.parse")(_tools.parse_quantity)
+pack.tool(name="hangul.decompose")(_tools.decompose_hangul)
+pack.tool(name="hangul.compose")(_tools.compose_hangul)
+
+__all__ = ["hangul", "number", "pack", "period", "quantity"]

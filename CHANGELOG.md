@@ -15,6 +15,18 @@
 - Claude Agent 브리지: 이름이 같은 도구 두 개를 넘기면 조용히 덮어쓰지 않고 거부합니다. `claude_tools(..., names="route")`와 `mcp_names(..., names="route")`는 함수 이름 대신 정식 이름(`mail.send` → `mail_send`)을 씁니다. 기본값은 이전처럼 함수 이름입니다.
 - `scripts/check_naming.py`가 `make lint`에서 공개 import 경로, 표준 블록 이름, 설치된 Pack을 검사합니다.
 
+### 첫 Pack: `ko` (한국어)
+
+- `from motif.packs.ko import number, period, quantity, hangul`. 모두 결정론적이며 모델을 부르지 않습니다. `motif-agent`에 함께 설치되고 `motif.packs` entry point로 찾을 수 있습니다.
+- `number.parse("삼억 오천만")`, `number.parse("3억 5천만")`, `number.parse("스물다섯")` → `ParsedNumber`. `약 3억`은 `exact=False`입니다.
+- `number.extract(text)`는 문장 속 숫자를 위치와 함께 찾습니다. 아라비아 숫자가 들어간 수(`1,500만 이상`, `3억이`)는 항상 찾고, 한글로만 쓴 수(`이천 명`, `삼억 오천만 원`)는 뒤에 단위어(원, 명, 개 등)가 올 때만 찾습니다. `구조`, `이천에`, `만약` 같은 낱말을 숫자로 읽지 않기 위해서입니다.
+- `period.parse("1년 2개월")` → `ParsedPeriod`(`P1Y2M`). `두 달`, `2주`, `열흘`, `보름`도 읽습니다. 주는 7일로 셉니다.
+- `quantity.parse("2.5킬로")` → `ParsedQuantity`(단위는 UCUM 코드 `kg`). 무게, 길이, 넓이, 부피, 퍼센트를 읽습니다.
+- `hangul.decompose("한글")` → `ㅎㅏㄴㄱㅡㄹ`, `hangul.decompose("한글", initials=True)` → `ㅎㄱ`, `hangul.compose`는 그 역입니다.
+- 앱이 `app.include(pack)`을 하면 Agent가 같은 기능을 도구 `ko.number.parse`, `ko.number.extract`, `ko.period.parse`, `ko.quantity.parse`, `ko.hangul.decompose`, `ko.hangul.compose`로 씁니다.
+- 날짜는 표준 블록 `date.resolve`가, 텍스트 정리는 `normalize`가 이미 한국어를 처리하므로 `ko`에 두지 않았습니다.
+- 공개 API 스냅샷과 coverage가 `motif.packs`도 포함합니다.
+
 ## 0.2.0 - 2026-12-03
 
 기존 동작을 바꾸는 변경이 있어 마이너 버전을 올렸습니다. 공개 이름과 시그니처는 `tests/project/public_surface.json`이 고정하며, 이 브랜치에서 삭제되거나 바뀐 공개 이름은 없습니다.

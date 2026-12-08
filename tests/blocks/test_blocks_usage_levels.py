@@ -9,7 +9,18 @@ from typing import Any, Literal
 import pytest
 
 from block_fakes import FakeCalls, running, verified
-from motif.agent.blocks import batch, document, output, pii, sql, template
+from motif.agent.blocks import (
+    batch,
+    context,
+    document,
+    entity,
+    output,
+    pii,
+    ranking,
+    sql,
+    template,
+    tool,
+)
 from motif.agent.blocks import date as dates
 from motif.agent.blocks import state as states
 from motif.agent.blocks.answer import answer
@@ -22,17 +33,13 @@ from motif.agent.blocks.classify import (
     ClassificationInvalid,
     classify,
 )
-from motif.agent.blocks.dispatch_tool import dispatch_tool
 from motif.agent.blocks.document import ParserProvider
 from motif.agent.blocks.extract import extract
 from motif.agent.blocks.generate import GroundingVerifier, generate
 from motif.agent.blocks.guardrail import guardrail, length_check, model_check
-from motif.agent.blocks.link_entity import link_entity
-from motif.agent.blocks.merge_ranked import merge_ranked
 from motif.agent.blocks.normalize import normalize
 from motif.agent.blocks.output import SchemaVerifier
 from motif.agent.blocks.output.typed import schema_of
-from motif.agent.blocks.pack_context import pack_context
 from motif.agent.blocks.repository.master import MasterProvider, MasterQuery, MasterRecord
 from motif.agent.blocks.repository.model import (
     ModelProvider,
@@ -149,8 +156,8 @@ async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
         assert (await answer(ctx, cited, "환불?", documents)).cited_ids == ("faq-1",)
         assert await calculate(ctx, "price * 3", {"price": "1.10"}) == Decimal("3.30")
         assert (await chunk(ctx, "긴 문서 본문", document_id="doc"))[0].id == "doc#1"
-        assert (await pack_context(ctx, documents, budget=100)).documents == documents
-        assert (await merge_ranked(ctx, [documents, documents]))[0].id == "faq-1"
+        assert (await context.pack(ctx, documents, budget=100)).documents == documents
+        assert (await ranking.merge(ctx, [documents, documents]))[0].id == "faq-1"
         assert (await rerank(ctx, "환불", documents, provider=reranker, limit=1))[0].score == 1.0
         assert (await pii.mask(ctx, "kim@example.com")).text == "[email]"
         assert await normalize(ctx, " a　 b ") == "a b"
@@ -166,9 +173,9 @@ async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
         )
         assert routed.destination == "human"
         assert (await guardrail(ctx, "안녕", [length_check(maximum=10)], stage="input")).allowed
-        assert (await link_entity(ctx, "타이레놀", "drug", master=master)).code == "D001"
+        assert (await entity.link(ctx, "타이레놀", "drug", master=master)).code == "D001"
         assert (await document.parse(ctx, b"%PDF", provider=parser)).pages[0].text == "환불 규정"
-        assert await dispatch_tool(ctx, {"refund": refund_tool}, "refund", "e-1", {"order_id": "1"})
+        assert await tool.dispatch(ctx, {"refund": refund_tool}, "refund", "e-1", {"order_id": "1"})
         written = await sql.generate(ctx, "주문 id", model=sql_model, policy=POLICY)
         assert (await sql.query(ctx, written, source=source, policy=POLICY)).rows == ((1,),)
 

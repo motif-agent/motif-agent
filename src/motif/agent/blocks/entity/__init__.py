@@ -1,8 +1,5 @@
-from motif.agent.blocks.link_entity import Linked, MasterCodeVerifier
-from motif.agent.blocks.link_entity import link_entity as link
+from motif.agent.blocks.entity.block import link
+from motif.agent.blocks.entity.service import Linked
+from motif.agent.blocks.entity.verifiers import MasterCodeVerifier
 
-__all__ = [
-    "Linked",
-    "MasterCodeVerifier",
-    "link",
-]
+__all__ = ["Linked", "MasterCodeVerifier", "link"]

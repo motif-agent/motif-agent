@@ -81,16 +81,18 @@ def test_tier_words_are_reported(part: str) -> None:
     assert "names a tier" in reported
 
 
-def test_legacy_paths_pass_only_under_the_standard_blocks(
+def test_underscored_paths_are_reported_under_the_standard_blocks_and_packs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for folder in ("agent/blocks/link_entity", "packs/demo/mask_pii"):
+    for folder in ("agent/blocks/mask_pii", "packs/demo/mask_pii"):
         (tmp_path / folder).mkdir(parents=True)
         (tmp_path / folder / "__init__.py").write_text("", "utf-8")
     monkeypatch.setattr(checker, "SOURCE", tmp_path)
     assert checker.path_problems(["agent/blocks", "packs"]) == [
+        "motif.agent.blocks.mask_pii: 'mask_pii' is not lowercase letters and digits "
+        "without underscores",
         "motif.packs.demo.mask_pii: 'mask_pii' is not lowercase letters and digits "
-        "without underscores"
+        "without underscores",
     ]
 
 

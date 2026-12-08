@@ -1,5 +1,3 @@
-from motif.agent.blocks.merge_ranked import merge_ranked as merge
+from motif.agent.blocks.ranking.block import merge
 
-__all__ = [
-    "merge",
-]
+__all__ = ["merge"]

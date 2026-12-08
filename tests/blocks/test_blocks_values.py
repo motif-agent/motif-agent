@@ -11,8 +11,8 @@ from motif.agent.blocks import json_value
 from motif.agent.blocks.calculate import CalculationVerifier, calculate
 from motif.agent.blocks.classify import AllowedLabelVerifier, Choice, Classification
 from motif.agent.blocks.date import DateVerifier, ResolvedDate
+from motif.agent.blocks.entity import Linked, MasterCodeVerifier
 from motif.agent.blocks.guardrail import GuardrailDecision, GuardrailFinding, GuardrailResult
-from motif.agent.blocks.link_entity import Linked, MasterCodeVerifier
 from motif.agent.blocks.repository.master import MasterProvider, MasterQuery, MasterRecord
 from motif.agent.blocks.repository.search import Document
 from motif.agent.blocks.state import DialogueState

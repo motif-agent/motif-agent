@@ -2,8 +2,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from motif.agent.blocks.dispatch_tool import Offered, dispatch_tool
+from motif.agent.blocks import tool
 from motif.agent.blocks.guardrail import GuardrailCheck, GuardrailResult, guardrail
+from motif.agent.blocks.tool import Offered
 from motif.agent.blocks.values import json_value
 from motif.agent.sdk import Context, ToolOutcomeUnconfirmed, block
 
@@ -83,7 +84,7 @@ async def run_tool(
             ctx.annotate("tool", "not_run")
             return ToolRun(name, "not_run", None, asked)
     try:
-        result = await dispatch_tool(ctx, tools, name, effect_id, arguments)
+        result = await tool.dispatch(ctx, tools, name, effect_id, arguments)
     except ToolOutcomeUnconfirmed:
         ctx.annotate("tool", "unconfirmed")
         return ToolRun(name, "unconfirmed", None, asked)

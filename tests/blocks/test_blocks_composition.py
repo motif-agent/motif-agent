@@ -15,8 +15,8 @@ from domain_blocks import (
     order_number_check,
     triage,
 )
+from motif.agent.blocks import context, document, json_value, ranking, sql, template
 from motif.agent.blocks import date as dates
-from motif.agent.blocks import document, json_value, sql, template
 from motif.agent.blocks import state as states
 from motif.agent.blocks.answer import answer
 from motif.agent.blocks.calculate import CalculationVerifier, calculate
@@ -30,8 +30,6 @@ from motif.agent.blocks.document import (
 from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier, extract
 from motif.agent.blocks.generate import CitationVerifier, generate
 from motif.agent.blocks.guardrail import guardrail, length_check
-from motif.agent.blocks.merge_ranked import merge_ranked
-from motif.agent.blocks.pack_context import pack_context
 from motif.agent.blocks.pii import PiiVerifier
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.repository.search import Document, SearchProvider
@@ -98,13 +96,13 @@ async def test_document_question_answering_keeps_sources_from_page_to_release() 
     async def ask_policy(ctx: Any, question: str) -> Any:
         by_words = await retrieve(ctx, question, source=index, limit=4)
         by_topic = await retrieve(ctx, "환불 규정", source=index, limit=4)
-        fused = await merge_ranked(ctx, [by_words, by_topic], weights=[0.7, 0.3])
+        fused = await ranking.merge(ctx, [by_words, by_topic], weights=[0.7, 0.3])
         ranked = await rerank(ctx, question, fused, provider=reranker, limit=3)
-        context = await pack_context(ctx, ranked, budget=120)
-        found = await answer(ctx, writer, question, context.documents)
+        packed = await context.pack(ctx, ranked, budget=120)
+        found = await answer(ctx, writer, question, packed.documents)
         released = json_value(found)
-        await ctx.verify("answer.cited", released, [json_value(context.documents)])
-        return found, context, await ctx.release(released)
+        await ctx.verify("answer.cited", released, [json_value(packed.documents)])
+        return found, packed, await ctx.release(released)
 
     runtime = Runtime.development(
         providers=[index, writer, reranker],
@@ -112,13 +110,13 @@ async def test_document_question_answering_keeps_sources_from_page_to_release() 
         verifiers=[CitationVerifier("answer.cited")],
     )
     async with runtime.run("rag") as ctx:
-        found, context, release = await ask_policy(ctx, "7일 이내 환불 되나요?")
+        found, packed, release = await ask_policy(ctx, "7일 이내 환불 되나요?")
     assert release.decision is ReleaseDecision.RELEASE
-    cited = {document.id: document for document in context.documents}[found.cited_ids[0]]
+    cited = {document.id: document for document in packed.documents}[found.cited_ids[0]]
     assert cited.metadata["page"] == 1 and cited.metadata["parent_id"] == "policy"
     start, end = cited.metadata["start"], cited.metadata["end"]
     assert PAGES[0][start:end] == cited.text
-    assert context.used <= 120 and seen == [[document.id for document in context.documents]]
+    assert packed.used <= 120 and seen == [[document.id for document in packed.documents]]
 
 
 async def test_chunk_provenance_is_checked_by_a_custom_verifier() -> None:

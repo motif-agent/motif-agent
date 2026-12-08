@@ -3,8 +3,8 @@ from fractions import Fraction
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks.merge_ranked import merge_ranked
-from motif.agent.blocks.merge_ranked.service import fuse_by_reciprocal_rank
+from motif.agent.blocks import ranking
+from motif.agent.blocks.ranking.service import fuse_by_reciprocal_rank
 from motif.agent.blocks.repository.search import Document
 
 
@@ -51,26 +51,26 @@ def test_rrf_of_nothing_is_empty() -> None:
     assert fuse_by_reciprocal_rank([[], []], k=60) == ()
 
 
-async def test_merge_ranked_block_limits_and_validates() -> None:
+async def test_ranking_merge_block_limits_and_validates() -> None:
     rankings = [[doc("a"), doc("b"), doc("c")], [doc("d"), doc("c")]]
     async with running() as ctx:
-        assert ids(await merge_ranked(ctx, rankings)) == ["c", "a", "d", "b"]
-        assert ids(await merge_ranked(ctx, rankings, limit=2)) == ["c", "a"]
-        assert ids(await merge_ranked(ctx, rankings, limit=10, k=1)) == ["c", "a", "d", "b"]
-        assert await merge_ranked(ctx, []) == ()
+        assert ids(await ranking.merge(ctx, rankings)) == ["c", "a", "d", "b"]
+        assert ids(await ranking.merge(ctx, rankings, limit=2)) == ["c", "a"]
+        assert ids(await ranking.merge(ctx, rankings, limit=10, k=1)) == ["c", "a", "d", "b"]
+        assert await ranking.merge(ctx, []) == ()
         with pytest.raises(ValueError, match="k: must be at least 1"):
-            await merge_ranked(ctx, rankings, k=0)
+            await ranking.merge(ctx, rankings, k=0)
         with pytest.raises(ValueError, match="limit: must be at least 1"):
-            await merge_ranked(ctx, rankings, limit=0)
+            await ranking.merge(ctx, rankings, limit=0)
 
 
-async def test_merge_ranked_weights_let_one_ranking_count_more() -> None:
+async def test_ranking_merge_weights_let_one_ranking_count_more() -> None:
     keyword = (doc("a"), doc("b"))
     vector = (doc("b"), doc("a"))
     async with running() as ctx:
-        even = await merge_ranked(ctx, [keyword, vector], k=1)
-        favour_vector = await merge_ranked(ctx, [keyword, vector], k=1, weights=[0.3, 0.7])
-        only_keyword = await merge_ranked(ctx, [keyword, vector], k=1, weights=[1, 0])
+        even = await ranking.merge(ctx, [keyword, vector], k=1)
+        favour_vector = await ranking.merge(ctx, [keyword, vector], k=1, weights=[0.3, 0.7])
+        only_keyword = await ranking.merge(ctx, [keyword, vector], k=1, weights=[1, 0])
     assert ids(even) == ["a", "b"]
     assert ids(favour_vector) == ["b", "a"]
     assert favour_vector[0].score == pytest.approx(0.7 / 2 + 0.3 / 3)
@@ -86,9 +86,9 @@ async def test_merge_ranked_weights_let_one_ranking_count_more() -> None:
         ([1.0, True], "finite non-negative"),
     ],
 )
-async def test_merge_ranked_refuses_unusable_weights(weights: list[float], message: str) -> None:
+async def test_ranking_merge_refuses_unusable_weights(weights: list[float], message: str) -> None:
     async with running() as ctx:
         with pytest.raises(ValueError, match=message):
-            await merge_ranked(ctx, [(doc("a"),), (doc("b"),)], weights=weights)
+            await ranking.merge(ctx, [(doc("a"),), (doc("b"),)], weights=weights)
         with pytest.raises(ValueError, match="every item must be a Document"):
-            await merge_ranked(ctx, [[{"id": "a"}]])  # type: ignore[list-item]
+            await ranking.merge(ctx, [[{"id": "a"}]])  # type: ignore[list-item]

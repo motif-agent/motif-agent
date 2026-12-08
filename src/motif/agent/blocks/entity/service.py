@@ -24,7 +24,7 @@ def passing(records: tuple[MasterRecord, ...], minimum_score: float) -> tuple[Ma
     for record in records:
         if record.score is None:
             raise MasterResponseInvalid(
-                "blocks/link_entity/service.py: score: minimum_score needs a score on every record"
+                "blocks/entity/service.py: score: minimum_score needs a score on every record"
             )
         if record.score >= minimum_score:
             passed.append(record)

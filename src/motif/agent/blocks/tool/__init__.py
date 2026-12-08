@@ -1,9 +1,4 @@
-from motif.agent.blocks.dispatch_tool import MAX_DISPATCH_DEPTH, Offered, ToolDispatchInvalid
-from motif.agent.blocks.dispatch_tool import dispatch_tool as dispatch
+from motif.agent.blocks.tool.block import dispatch
+from motif.agent.blocks.tool.service import MAX_DISPATCH_DEPTH, Offered, ToolDispatchInvalid
 
-__all__ = [
-    "MAX_DISPATCH_DEPTH",
-    "Offered",
-    "ToolDispatchInvalid",
-    "dispatch",
-]
+__all__ = ["MAX_DISPATCH_DEPTH", "Offered", "ToolDispatchInvalid", "dispatch"]

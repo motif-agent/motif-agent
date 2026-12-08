@@ -24,9 +24,7 @@ def dispatchable(
     offered: Mapping[str, Offered], name: str, ctx: Context, arguments: Mapping[str, Any]
 ) -> Offered:
     if name not in offered:
-        raise ToolDispatchInvalid(
-            f"blocks/dispatch_tool/service.py: name: '{name}' is not an offered tool"
-        )
+        raise ToolDispatchInvalid(f"blocks/tool/service.py: name: '{name}' is not an offered tool")
     chosen = offered[name]
     try:
         if isinstance(chosen, Registered):
@@ -35,7 +33,7 @@ def dispatchable(
             inspect.signature(chosen).bind(ctx, **arguments)
     except TypeError as error:
         raise ToolDispatchInvalid(
-            f"blocks/dispatch_tool/service.py: arguments: do not fit tool '{name}': {error}"
+            f"blocks/tool/service.py: arguments: do not fit tool '{name}': {error}"
         ) from error
     return chosen
 
@@ -43,6 +41,6 @@ def dispatchable(
 def require_depth_below_limit(depth: int) -> None:
     if depth >= MAX_DISPATCH_DEPTH:
         raise ToolDispatchInvalid(
-            f"blocks/dispatch_tool/service.py: depth: nested dispatch is limited to "
+            f"blocks/tool/service.py: depth: nested dispatch is limited to "
             f"{MAX_DISPATCH_DEPTH} levels"
         )

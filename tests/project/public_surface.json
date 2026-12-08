@@ -363,18 +363,6 @@
  "motif.agent.blocks.date.settings": {
   "rules": "Setting"
  },
- "motif.agent.blocks.dispatch_tool": {
-  "MAX_DISPATCH_DEPTH": "int",
-  "Offered": "TypeAliasType",
-  "ToolDispatchInvalid": "callable",
-  "dispatch_tool": [
-   "ctx:positional_or_keyword",
-   "tools:positional_or_keyword",
-   "name:positional_or_keyword",
-   "effect_id:positional_or_keyword",
-   "arguments:positional_or_keyword"
-  ]
- },
  "motif.agent.blocks.document": {
   "MAX_PAGES": "int",
   "MAX_PAGE_CHARS": "int",
@@ -556,37 +544,6 @@
  "motif.agent.blocks.guardrail.settings": {
   "baseline": "Setting"
  },
- "motif.agent.blocks.link_entity": {
-  "Linked": [
-   "code:positional_or_keyword",
-   "name:positional_or_keyword",
-   "candidates:positional_or_keyword"
-  ],
-  "MasterCodeVerifier": [
-   "dimension_id:positional_or_keyword",
-   "master:positional_or_keyword",
-   "kind:positional_or_keyword",
-   "field:keyword_only=",
-   "verifier_id:keyword_only="
-  ],
-  "link_entity": [
-   "ctx:positional_or_keyword",
-   "mention:positional_or_keyword",
-   "kind:positional_or_keyword",
-   "master:keyword_only",
-   "minimum_score:keyword_only=",
-   "parameters:keyword_only="
-  ]
- },
- "motif.agent.blocks.merge_ranked": {
-  "merge_ranked": [
-   "ctx:positional_or_keyword",
-   "rankings:positional_or_keyword",
-   "limit:keyword_only=",
-   "k:keyword_only=",
-   "weights:keyword_only="
-  ]
- },
  "motif.agent.blocks.names": {
   "PUBLIC_NAMES": "mappingproxy",
   "ROLES": "mappingproxy",
@@ -639,27 +596,6 @@
    "parameters:keyword_only=",
    "attempts:keyword_only=",
    "response_schema:keyword_only="
-  ]
- },
- "motif.agent.blocks.pack_context": {
-  "Dropped": [
-   "id:positional_or_keyword",
-   "reason:positional_or_keyword"
-  ],
-  "Measure": "TypeAliasType",
-  "Packed": [
-   "documents:positional_or_keyword",
-   "dropped:positional_or_keyword",
-   "used:positional_or_keyword",
-   "budget:positional_or_keyword"
-  ],
-  "pack_context": [
-   "ctx:positional_or_keyword",
-   "documents:positional_or_keyword",
-   "budget:keyword_only",
-   "measure:keyword_only=",
-   "per_document:keyword_only=",
-   "limit:keyword_only="
   ]
  },
  "motif.agent.blocks.pii": {

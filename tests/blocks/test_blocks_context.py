@@ -4,8 +4,12 @@ import time
 import pytest
 
 from block_fakes import EventLog, running
-from motif.agent.blocks.pack_context import Dropped, Packed, pack_context
-from motif.agent.blocks.pack_context.service import packed
+from motif.agent.blocks import context
+from motif.agent.blocks.context import (
+    Dropped,
+    Packed,
+)
+from motif.agent.blocks.context.service import packed
 from motif.agent.blocks.repository.search import Document
 
 RANKED = (
@@ -18,10 +22,10 @@ RANKED = (
 )
 
 
-async def test_pack_context_keeps_rank_order_within_the_budget_and_says_why_others_left() -> None:
+async def test_context_pack_keeps_rank_order_within_the_budget_and_says_why_others_left() -> None:
     log = EventLog()
     async with running(log=log) as ctx:
-        result = await pack_context(ctx, RANKED, budget=24)
+        result = await context.pack(ctx, RANKED, budget=24)
     assert [document.id for document in result.documents] == ["a", "b", "e"]
     assert result.documents[0] is RANKED[0]
     assert result.dropped == (
@@ -30,10 +34,10 @@ async def test_pack_context_keeps_rank_order_within_the_budget_and_says_why_othe
         Dropped("d", "over_budget"),
     )
     assert (result.used, result.remaining) == (len("환불은 7일 이내") + 8 + 2, 5)
-    assert log.block_annotations() == [{"role": "pack_context", "budget": "exhausted"}]
+    assert log.block_annotations() == [{"role": "context.pack", "budget": "exhausted"}]
 
 
-async def test_pack_context_counts_with_a_custom_measure_and_overhead() -> None:
+async def test_context_pack_counts_with_a_custom_measure_and_overhead() -> None:
     words: list[str] = []
 
     def by_words(text: str) -> int:
@@ -41,7 +45,7 @@ async def test_pack_context_counts_with_a_custom_measure_and_overhead() -> None:
         return len(text.split())
 
     async with running() as ctx:
-        result = await pack_context(
+        result = await context.pack(
             ctx, RANKED, budget=8, measure=by_words, per_document=1, limit=2
         )
     assert [document.id for document in result.documents] == ["a", "b"]
@@ -55,12 +59,12 @@ async def test_pack_context_counts_with_a_custom_measure_and_overhead() -> None:
     assert len(words) == 2
 
 
-async def test_pack_context_of_nothing_is_empty_and_not_annotated() -> None:
+async def test_context_pack_of_nothing_is_empty_and_not_annotated() -> None:
     log = EventLog()
     async with running(log=log) as ctx:
-        result = await pack_context(ctx, (), budget=10)
+        result = await context.pack(ctx, (), budget=10)
     assert result == Packed((), (), 0, 10)
-    assert log.block_annotations() == [{"role": "pack_context"}]
+    assert log.block_annotations() == [{"role": "context.pack"}]
 
 
 @pytest.mark.parametrize(
@@ -74,18 +78,18 @@ async def test_pack_context_of_nothing_is_empty_and_not_annotated() -> None:
         ({"budget": 5, "measure": lambda text: 1.5}, "measure: must return a non-negative int"),
     ],
 )
-async def test_pack_context_refuses_inconsistent_arguments(
+async def test_context_pack_refuses_inconsistent_arguments(
     arguments: dict[str, object], message: str
 ) -> None:
     async with running() as ctx:
         with pytest.raises(ValueError, match=message):
-            await pack_context(ctx, RANKED, **arguments)  # type: ignore[arg-type]
+            await context.pack(ctx, RANKED, **arguments)  # type: ignore[arg-type]
         with pytest.raises(ValueError, match="every item must be a Document"):
-            await pack_context(ctx, [{"id": "a", "text": "x"}], budget=5)  # type: ignore[list-item]
+            await context.pack(ctx, [{"id": "a", "text": "x"}], budget=5)  # type: ignore[list-item]
 
 
 @pytest.mark.parametrize("seed", range(30))
-def test_pack_context_never_exceeds_the_budget_and_accounts_for_every_document(seed: int) -> None:
+def test_context_pack_never_exceeds_the_budget_and_accounts_for_every_document(seed: int) -> None:
     generator = random.Random(seed)
     documents = [
         Document(f"d{generator.randrange(20)}", "x" * generator.randrange(0, 30))
@@ -101,7 +105,7 @@ def test_pack_context_never_exceeds_the_budget_and_accounts_for_every_document(s
     assert kept == [document.id for document in documents if id(document) in identities]
 
 
-def test_pack_context_scales_to_many_candidates() -> None:
+def test_context_pack_scales_to_many_candidates() -> None:
     documents = [Document(f"d{n}", f"문서 {n} 본문 " * 20) for n in range(50_000)]
     started = time.perf_counter()
     result = packed(documents, 100_000, len, 0, None)

@@ -124,8 +124,8 @@ block failed:answer.cited None
 `claims`는 빈 목록), `CitationVerifier`는 주장이 없는 답을 실패로 판정하므로 게이트가 막습니다.
 "찾지 못했습니다" 응답이 필요하면 애플리케이션이 직접 송출하세요. 레시피가 대신 정하지 않습니다.
 
-**흐름.** `hybrid_search`(소스별 `retrieve` 병렬 실행, `merge_ranked`, 선택적 `rerank`) →
-`pack_context` → `answer`.
+**흐름.** `hybrid_search`(소스별 `retrieve` 병렬 실행, `ranking.merge`, 선택적 `rerank`) →
+`context.pack` → `answer`.
 
 **입력과 기본값.** `question`, `sources`, `model`은 필수입니다. 문서 `limit=5`개, 컨텍스트
 `budget=6000`자(`answer_from_documents`에서는 `measure=`로 토큰을 셀 수 있음), 인용이 틀린 답을 한 번
@@ -416,7 +416,7 @@ completed {'order_id': 'A-1', 'refunded': '30'} []
 not_run None [{'check': 'large-amount', 'reason': 'needs_approval', 'stage': 'tool_input'}]
 ```
 
-**흐름.** 도구 이름과 인자에 `guardrail(stage="tool_input")` → 효과 저널을 거치는 `dispatch_tool` →
+**흐름.** 도구 이름과 인자에 `guardrail(stage="tool_input")` → 효과 저널을 거치는 `tool.dispatch` →
 결과에 `guardrail(stage="tool_output")`.
 
 **결과.** `ToolRun`의 `outcome`: `completed`, `not_run`(입력 검사가 막음: block, revise, review),

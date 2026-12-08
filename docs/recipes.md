@@ -128,8 +128,8 @@ The second question finds nothing. The recipe abstains without calling the model
 so the gate blocks it. Release an abstention yourself if your application wants a "not found"
 reply; the recipe does not decide that for you.
 
-**Flow.** `hybrid_search` (`retrieve` per source in parallel, `merge_ranked`, optional
-`rerank`) → `pack_context` → `answer`.
+**Flow.** `hybrid_search` (`retrieve` per source in parallel, `ranking.merge`, optional
+`rerank`) → `context.pack` → `answer`.
 
 **Inputs and defaults.** `question`, `sources`, `model` are required. `limit=5` documents,
 `budget=6000` characters of context (`measure=` counts tokens instead in
@@ -427,7 +427,7 @@ completed {'order_id': 'A-1', 'refunded': '30'} []
 not_run None [{'check': 'large-amount', 'reason': 'needs_approval', 'stage': 'tool_input'}]
 ```
 
-**Flow.** `guardrail(stage="tool_input")` on the tool name and arguments → `dispatch_tool`
+**Flow.** `guardrail(stage="tool_input")` on the tool name and arguments → `tool.dispatch`
 through the effect journal → `guardrail(stage="tool_output")` on the result.
 
 **Result.** `ToolRun` with `outcome`: `completed`; `not_run` (an input check withheld it: block,

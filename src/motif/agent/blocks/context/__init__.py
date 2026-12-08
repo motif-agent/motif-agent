@@ -1,9 +1,4 @@
-from motif.agent.blocks.pack_context import Dropped, Measure, Packed
-from motif.agent.blocks.pack_context import pack_context as pack
+from motif.agent.blocks.context.block import pack
+from motif.agent.blocks.context.service import Dropped, Measure, Packed
 
-__all__ = [
-    "Dropped",
-    "Measure",
-    "Packed",
-    "pack",
-]
+__all__ = ["Dropped", "Measure", "Packed", "pack"]

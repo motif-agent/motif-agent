@@ -19,15 +19,10 @@ from motif.agent.blocks.normalize import (
         ("ﬁle", "file"),
         ("①", "1"),
         ("한", "한"),
-        ("ㄱㄴ 키보드", "ㄱㄴ 키보드"),
-        ("ＡㅋＢ", "AㅋB"),
-        ("ㅋ", "ㅋ"),
         ("", ""),
     ],
 )
-def test_normalize_unicode_folds_compatibility_forms_but_keeps_jamo(
-    text: str, expected: str
-) -> None:
+def test_normalize_unicode_is_nfkc(text: str, expected: str) -> None:
     assert normalize_unicode(text) == expected
 
 
@@ -41,7 +36,7 @@ def test_collapse_whitespace_joins_runs_into_single_spaces() -> None:
 
 async def test_normalize_block_applies_the_default_steps_in_order() -> None:
     async with running() as ctx:
-        assert await normalize(ctx, "  ＨＥＬＬＯ\x00\t  ㅎㅎ 　 world ") == "HELLO ㅎㅎ world"
+        assert await normalize(ctx, "  ＨＥＬＬＯ\x00\t  ① 　 world ") == "HELLO 1 world"
         assert await normalize(ctx, "") == ""
     assert DEFAULT_STEPS == (normalize_unicode, remove_control_characters, collapse_whitespace)
 

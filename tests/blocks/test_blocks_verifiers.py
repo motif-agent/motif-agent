@@ -83,7 +83,7 @@ async def test_injection_with_an_absent_field_skips_the_judge() -> None:
 
 
 @pytest.mark.parametrize(
-    "subject", [{"rrn": 9001011234567}, {"card": 1234567890123456}, {"010-1234-5678": "x"}]
+    "subject", [{"amex": 378282246310005}, {"card": 1234567890123456}, {"kim@example.com": "x"}]
 )
 async def test_pii_in_numbers_and_keys_is_found(subject: Any) -> None:
     assert await verdict_of(PiiVerifier("pii"), subject) is Verdict.FAIL
@@ -91,10 +91,10 @@ async def test_pii_in_numbers_and_keys_is_found(subject: Any) -> None:
 
 async def test_pii_with_an_absent_field_is_not_a_pass() -> None:
     verifier = PiiVerifier("pii", fields=["text"])
-    assert await verdict_of(verifier, {"txt": "call 010-1234-5678"}) is Verdict.UNKNOWN
-    assert await verdict_of(verifier, "call 010-1234-5678") is Verdict.UNKNOWN
+    assert await verdict_of(verifier, {"txt": "mail kim@example.com"}) is Verdict.UNKNOWN
+    assert await verdict_of(verifier, "mail kim@example.com") is Verdict.UNKNOWN
     assert await verdict_of(verifier, {"text": "call me"}) is Verdict.PASS
-    assert await verdict_of(verifier, {"text": "call 010-1234-5678"}) is Verdict.FAIL
+    assert await verdict_of(verifier, {"text": "mail kim@example.com"}) is Verdict.FAIL
     assert await verdict_of(PiiVerifier("pii"), {"flag": True, "n": 3}) is Verdict.PASS
 
 

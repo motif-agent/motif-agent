@@ -10,7 +10,6 @@ from motif.agent.blocks.resolve_date import (
     DateVerifier,
     ResolvedDate,
     resolve_by_iso,
-    resolve_by_rules,
     resolve_date,
 )
 from motif.agent.core.mediation.kernel import MediationDenied
@@ -23,16 +22,16 @@ TODAY = date(2026, 11, 29)
 async def test_resolve_date_decides_by_rules_without_asking_the_model() -> None:
     model = scripted({"date": "2000-01-01"})
     async with running(model.provider) as ctx:
-        tomorrow = await resolve_date(ctx, "내일", today=TODAY, model=model.provider)
-        iso = await resolve_date(ctx, "2026-12-25", today=TODAY)
-        unknown = await resolve_date(ctx, "언젠가", today=TODAY)
-        month_end = await resolve_date(ctx, "월말까지는 아니고 월말", today=TODAY)
-        end_only = await resolve_date(ctx, "월말", today=TODAY)
-    assert tomorrow == ResolvedDate(date(2026, 11, 30), "rules")
+        iso = await resolve_date(ctx, "2026-12-25", today=TODAY, model=model.provider)
+        unknown = await resolve_date(ctx, "tomorrow", today=TODAY)
+        tomorrow = await resolve_date(ctx, "내일", today=TODAY, rules=ko.date.resolve)
+        month_end = await resolve_date(
+            ctx, "월말까지는 아니고 월말", today=TODAY, rules=ko.date.resolve
+        )
     assert iso == ResolvedDate(date(2026, 12, 25), "rules")
     assert unknown == ResolvedDate(None, "rules")
+    assert tomorrow == ResolvedDate(date(2026, 11, 30), "rules")
     assert month_end == ResolvedDate(None, "rules")
-    assert end_only == ResolvedDate(date(2026, 11, 30), "rules")
     assert model.calls == 0
 
 
@@ -53,11 +52,6 @@ async def test_resolve_date_reads_with_the_rules_it_is_given() -> None:
 @pytest.mark.parametrize("expression", ["2026-02-30", "2026-1-5", "on 2026-12-25", "내일"])
 def test_iso_rules_read_only_one_whole_existing_iso_date(expression: str) -> None:
     assert resolve_by_iso(expression, TODAY) is None
-
-
-def test_the_ko_pack_rules_are_the_default_rules() -> None:
-    for expression in ("내일", "다음 주 금요일", "3개월 후", "2026-12-25", "언젠가"):
-        assert ko.date.resolve(expression, TODAY) == resolve_by_rules(expression, TODAY)
 
 
 async def test_resolve_date_asks_the_model_when_rules_do_not_decide() -> None:

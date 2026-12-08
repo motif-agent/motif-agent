@@ -37,7 +37,7 @@ def test_the_repository_passes(capsys: pytest.CaptureFixture[str]) -> None:
     assert checker.main() == 0
     captured = capsys.readouterr()
     assert captured.err == ""
-    assert "moves to motif.packs.ko.date by 1.0" in captured.out
+    assert checker.ALLOWED == {}
 
 
 @pytest.mark.parametrize(
@@ -106,8 +106,5 @@ def test_stale_and_missing_exceptions_are_reported(monkeypatch: pytest.MonkeyPat
     ]
 
 
-def test_global_patterns_hold_no_country_data() -> None:
-    assert set(pii.GLOBAL_PATTERNS) == {"email", "card_number"}
-    assert all(
-        pii.DEFAULT_PATTERNS[kind] == pii.GLOBAL_PATTERNS[kind] for kind in pii.GLOBAL_PATTERNS
-    )
+def test_the_standard_pii_patterns_hold_no_country_data() -> None:
+    assert set(pii.DEFAULT_PATTERNS) == {"email", "card_number"}

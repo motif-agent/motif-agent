@@ -24,7 +24,7 @@ def test_the_pack_declares_its_metadata_and_canonical_tools() -> None:
 
 def test_korean_patterns_extend_the_standard_ones() -> None:
     assert set(pii.DEFAULT_PATTERNS) < set(patterns.PATTERNS)
-    assert set(patterns.PATTERNS) == set(pii.GLOBAL_PATTERNS) | set(patterns.KOREAN_PATTERNS)
+    assert set(patterns.PATTERNS) == set(pii.DEFAULT_PATTERNS) | set(patterns.KOREAN_PATTERNS)
     assert set(patterns.KOREAN_PATTERNS) == {
         "mobile_phone",
         "resident_number",

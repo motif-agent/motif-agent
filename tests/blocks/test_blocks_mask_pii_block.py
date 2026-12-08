@@ -13,15 +13,15 @@ from motif.agent.blocks.mask_pii import (
 )
 from motif.agent.sdk import Verdict
 
-TEXT = "Call 010-1234-5678 or mail kim@example.com"
+TEXT = "Pay 4111 1111 1111 1111 or mail kim@example.com"
 
 
 async def test_mask_pii_block_masks_every_finding_with_its_kind() -> None:
     async with running() as ctx:
         masked = await mask_pii(ctx, TEXT)
     assert masked == Masked(
-        "Call [mobile_phone] or mail [email]",
-        (PiiFinding("mobile_phone", 5, 18), PiiFinding("email", 27, 42)),
+        "Pay [card_number] or mail [email]",
+        (PiiFinding("card_number", 4, 23), PiiFinding("email", 32, 47)),
     )
 
 
@@ -32,7 +32,7 @@ async def test_mask_pii_block_uses_a_custom_mask_and_patterns() -> None:
         constant = await mask_pii(ctx, TEXT, mask="***")
         clean = await mask_pii(ctx, "nothing here")
     assert masked.text == "<order> by <phone>"
-    assert constant.text == "Call *** or mail ***"
+    assert constant.text == "Pay *** or mail ***"
     assert clean == Masked("nothing here", ())
 
 
@@ -88,7 +88,7 @@ async def test_pii_verifier_reports_masked_paths_and_kinds() -> None:
     assert result.verdict is Verdict.FAIL
     assert set(codes(result)) == {"pii_found"}
     assert {(item.target, item.detail) for item in result.diagnostics} == {
-        ("note", "mobile_phone"),
+        ("note", "card_number"),
         ("note", "email"),
         ("[email]", "email"),
     }

@@ -38,6 +38,7 @@ from motif.agent.blocks.retrieve import retrieve
 from motif.agent.blocks.text_to_sql import SqlPolicy, SqlPolicyVerifier, text_to_sql
 from motif.agent.blocks.track_state import DialogueState, track_state
 from motif.agent.sdk import NodeKind, ReleaseDecision, Runtime, Verdict, agent, node_spec_of
+from motif.packs import ko, kr
 
 PAGES = [
     "환불 규정\n\n결제 후 7일 이내에는 전액 환불됩니다. 7일이 지나면 수수료 10%를 뺍니다.",
@@ -153,7 +154,7 @@ async def test_multi_turn_support_triages_tracks_state_and_guards_the_reply() ->
                 updates["desk"] = triaged.routing.destination
             state = await track_state(ctx, state, updates, known=["name", "desk"])
             asked.append((await clarify(ctx, required, state.slots)).missing)
-        due = await resolve_date(ctx, "내일", today=date(2026, 11, 30))
+        due = await resolve_date(ctx, "내일", today=date(2026, 11, 30), rules=ko.date.resolve)
         reply = await render_template(
             ctx,
             SUPPORT_TEMPLATE,
@@ -179,7 +180,9 @@ async def test_released_support_reply_passes_pii_span_and_date_verifiers() -> No
     async def reply(ctx: Any, message: str) -> Any:
         triaged = await triage(ctx, message)
         found = await extract(ctx, triaged.masked.text, [EntityType("city")], model=ner.provider)
-        due = await resolve_date(ctx, "다음 주 월요일", today=date(2026, 11, 30))
+        due = await resolve_date(
+            ctx, "다음 주 월요일", today=date(2026, 11, 30), rules=ko.date.resolve
+        )
         return await ctx.release(
             {
                 "text": triaged.masked.text,
@@ -193,7 +196,7 @@ async def test_released_support_reply_passes_pii_span_and_date_verifiers() -> No
         providers=[ner.provider],
         agents=[reply],
         verifiers=[
-            PiiVerifier("reply.no_pii"),
+            PiiVerifier("reply.no_pii", patterns=kr.patterns.PATTERNS),
             SpanInSourceVerifier("reply.spans"),
             DateVerifier("reply.date", earliest=date(2026, 11, 30)),
         ],

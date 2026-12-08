@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from motif.agent.blocks.resolve_date import resolve_by_rules
+from motif.packs.ko.date import resolve
 
 TODAY = date(2024, 1, 31)
 
@@ -38,7 +38,7 @@ TODAY = date(2024, 1, 31)
     ],
 )
 def test_unmodelled_expressions_are_left_to_the_model(expression: str) -> None:
-    assert resolve_by_rules(expression, TODAY) is None
+    assert resolve(expression, TODAY) is None
 
 
 @pytest.mark.parametrize(
@@ -73,10 +73,8 @@ def test_unmodelled_expressions_are_left_to_the_model(expression: str) -> None:
         ("1월 1일", date(2024, 12, 31), date(2024, 1, 1)),
     ],
 )
-def test_modelled_expressions_resolve_by_rules(
-    expression: str, today: date, expected: date
-) -> None:
-    assert resolve_by_rules(expression, today) == expected
+def test_modelled_expressions_resolve(expression: str, today: date, expected: date) -> None:
+    assert resolve(expression, today) == expected
 
 
 @pytest.mark.parametrize(
@@ -91,4 +89,4 @@ def test_modelled_expressions_resolve_by_rules(
     ],
 )
 def test_impossible_dates_resolve_to_nothing(expression: str, today: date) -> None:
-    assert resolve_by_rules(expression, today) is None
+    assert resolve(expression, today) is None

@@ -4,7 +4,6 @@ from motif.agent.blocks.resolve_date import (
     DateVerifier,
     ResolvedDate,
     resolve_by_iso,
-    resolve_by_rules,
 )
 from motif.agent.blocks.resolve_date import resolve_date as resolve
 
@@ -15,5 +14,4 @@ __all__ = [
     "ResolvedDate",
     "resolve",
     "resolve_by_iso",
-    "resolve_by_rules",
 ]

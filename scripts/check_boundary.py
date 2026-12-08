@@ -11,9 +11,7 @@ service: words, code lists, allocation tables, legal rules. So:
    aside), and no country calling code such as ``+82``. Full-width and CJK punctuation are
    Unicode and allowed.
 
-``ALLOWED`` lists the exceptions. A Unicode range is not language data and stays. What was in
-the standard blocks before packs names the pack that is its public home, and stays until the
-release named there.
+``ALLOWED`` lists exceptions with their reason; it is empty, and language data goes to a pack.
 """
 
 import ast
@@ -36,23 +34,10 @@ CALLING_CODE = re.compile(r"(?<![\w+])\\?\+[1-9][0-9]{0,2}(?![0-9])")
 @dataclass(frozen=True)
 class Allowed:
     reason: str
-    home: str | None = None
-    until: str | None = None
 
 
-ALLOWED = {
-    "agent/blocks/normalize/service.py": Allowed(
-        "the Unicode range of compatibility jamo, which NFKC would fold"
-    ),
-    "agent/blocks/resolve_date/service.py": Allowed(
-        "Korean date rules, the default before packs", "motif.packs.ko.date", "1.0"
-    ),
-    "agent/blocks/mask_pii/service.py": Allowed(
-        "Korean phone and resident numbers, the default before packs",
-        "motif.packs.kr.patterns",
-        "1.0",
-    ),
-}
+# Files allowed to break rule 3, with the reason. Language data belongs in a pack instead.
+ALLOWED: dict[str, Allowed] = {}
 
 
 def relative(path: Path) -> str:
@@ -142,8 +127,7 @@ def main() -> int:
     if not failures:
         print("ok  the standard blocks import no pack and hold no language or country data")
         for where, allowed in ALLOWED.items():
-            moving = f"; moves to {allowed.home} by {allowed.until}" if allowed.home else ""
-            print(f"    allowed: {where}: {allowed.reason}{moving}")
+            print(f"    allowed: {where}: {allowed.reason}")
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     return 1 if failures else 0

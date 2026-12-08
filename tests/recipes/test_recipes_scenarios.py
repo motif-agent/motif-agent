@@ -33,6 +33,7 @@ from motif.agent.sdk import (
     agent,
     node_spec_of,
 )
+from motif.packs import kr
 from recipe_fakes import FAQ, quoting_model
 
 PHONE = EntityType("phone", patterns=(r"01\d-\d{3,4}-\d{4}",))
@@ -59,11 +60,12 @@ async def test_support_agent_answers_questions_and_books_visits_without_leaking_
         reply = await render_template(ctx, "Booked. We will call ${phone}.", turn.slots)
         checked = await guardrail(ctx, reply, [length_check(maximum=200)], stage="output")
         assert checked.allowed
-        return await ctx.release({"reply": (await mask_pii(ctx, reply)).text})
+        masked = await mask_pii(ctx, reply, patterns=kr.patterns.PATTERNS)
+        return await ctx.release({"reply": masked.text})
 
     @agent(calls_agents=[answer_question, book_visit])
     async def support(ctx: Context, message: str, state: DialogueState) -> ReleaseResult:
-        masked = await mask_pii(ctx, message)
+        masked = await mask_pii(ctx, message, patterns=kr.patterns.PATTERNS)
         intent = await classify(ctx, masked.text, INTENTS, rules=INTENT_RULES)
         routed = await route(
             ctx, intent, {"booking": "book", "question": "answer"}, fallback="answer"
@@ -75,7 +77,10 @@ async def test_support_agent_answers_questions_and_books_visits_without_leaking_
     runtime = Runtime.development(
         providers=[index, writer],
         agents=[support, answer_question, book_visit],
-        verifiers=[CitationVerifier("reply.cited"), PiiVerifier("reply.no_pii")],
+        verifiers=[
+            CitationVerifier("reply.cited"),
+            PiiVerifier("reply.no_pii", patterns=kr.patterns.PATTERNS),
+        ],
     )
     async with runtime.run("question") as ctx:
         answered = await support(ctx, "Can unused items be refunded?", DialogueState({}))

@@ -12,6 +12,7 @@ from motif.agent.blocks.resolve_date import resolve_date
 from motif.agent.blocks.track_state import DialogueState
 from motif.agent.recipes.slot_filling import fill_slots
 from motif.agent.sdk import Context
+from motif.packs import ko
 
 TODAY = date(2026, 11, 30)
 PHONE = EntityType("phone", "mobile number", patterns=(r"01\d-\d{3,4}-\d{4}",))
@@ -37,7 +38,7 @@ def listening() -> ModelProvider:
 
 
 async def visit_day(ctx: Context, text: str) -> str | None:
-    resolved = await resolve_date(ctx, text, today=TODAY)
+    resolved = await resolve_date(ctx, text, today=TODAY, rules=ko.date.resolve)
     return None if resolved.value is None else resolved.value.isoformat()
 
 

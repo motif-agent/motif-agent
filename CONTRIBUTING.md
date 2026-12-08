@@ -27,7 +27,7 @@
 
 ### Pack이 표준 블록과 이어지는 방법
 
-- 블록에 인자로 넘깁니다: `pii.mask(ctx, text, patterns=kr.patterns.PATTERNS)`, `date.resolve(ctx, text, today=today, rules=ko.date.resolve)`, `provider=`, `prompt=`.
+- 블록에 인자로 넘깁니다: `pii.mask(ctx, text, patterns=kr.patterns.PATTERNS)`, `date.resolve(ctx, text, today=today, rules=ko.date.resolve)`, `normalize(ctx, text, steps=ko.text.STEPS)`, `provider=`, `prompt=`. 표준 블록의 기본값은 어느 언어·국가에서나 맞는 것만 씁니다.
 - 자기 도구와 블록을 `<pack>.<주제>.<동사>` 이름으로 등록합니다. 앱은 `app.include(pack)`로 명시한 Pack만 씁니다.
 - 하지 않는 것:
   - 표준 블록의 상태를 바꾸거나 몽키패치하기
@@ -46,15 +46,7 @@
 - Pack이 공개 경로만 쓰고 다른 Pack을 import하지 않는지
 - 표준 블록의 문자열에 한글·한자·가나와 국가 전화 코드(`+82` 등)가 없는지. 독스트링과 주석, 전각·CJK 문장 부호는 검사하지 않습니다.
 
-Pack 이전부터 표준 블록에 있던 언어 자료는 `ALLOWED`에 사유와 함께 올라 있습니다. 공개 위치가 따로 있는 항목은 그 위치와 옮길 릴리스도 함께 적혀 있습니다.
-
-| 파일 | 사유 | 공개 위치 | 기한 |
-|---|---|---|---|
-| `blocks/resolve_date/service.py` | 한국어 날짜 규칙(이전 기본값) | `motif.packs.ko.date` | 1.0 |
-| `blocks/mask_pii/service.py` | 한국 전화·주민등록번호 패턴(이전 기본값) | `motif.packs.kr.patterns` | 1.0 |
-| `blocks/normalize/service.py` | NFKC가 바꾸지 않도록 둔 호환 자모의 Unicode 범위 | 없음 | 없음 |
-
-새 예외는 사유가 분명할 때만 추가합니다. 옮길 수 있는 자료라면 Pack에 두세요.
+예외 목록(`ALLOWED`)은 비어 있습니다. 언어나 국가 자료는 예외로 두지 말고 Pack에 두세요. 예외는 언어 자료가 아닌데 검사에 걸리는 경우에만, 사유를 적어 추가합니다. 대상이 사라진 예외는 검사가 실패로 보고합니다.
 
 ## 이름
 

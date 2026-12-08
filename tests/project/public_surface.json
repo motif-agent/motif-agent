@@ -366,10 +366,6 @@
   "resolve_by_iso": [
    "expression:positional_or_keyword",
    "today:positional_or_keyword"
-  ],
-  "resolve_by_rules": [
-   "expression:positional_or_keyword",
-   "today:positional_or_keyword"
   ]
  },
  "motif.agent.blocks.dispatch_tool": {
@@ -584,7 +580,6 @@
  "motif.agent.blocks.mask_pii": {
   "DEFAULT_MASK": "str",
   "DEFAULT_PATTERNS": "mappingproxy",
-  "GLOBAL_PATTERNS": "mappingproxy",
   "Masked": [
    "text:positional_or_keyword",
    "findings:positional_or_keyword"
@@ -728,7 +723,6 @@
  "motif.agent.blocks.pii": {
   "DEFAULT_MASK": "str",
   "DEFAULT_PATTERNS": "mappingproxy",
-  "GLOBAL_PATTERNS": "mappingproxy",
   "Masked": [
    "text:positional_or_keyword",
    "findings:positional_or_keyword"
@@ -856,10 +850,6 @@
    "decided_by:positional_or_keyword"
   ],
   "resolve_by_iso": [
-   "expression:positional_or_keyword",
-   "today:positional_or_keyword"
-  ],
-  "resolve_by_rules": [
    "expression:positional_or_keyword",
    "today:positional_or_keyword"
   ],
@@ -2061,7 +2051,8 @@
   "number": "module",
   "pack": "Pack",
   "period": "module",
-  "quantity": "module"
+  "quantity": "module",
+  "text": "module"
  },
  "motif.packs.ko.date": {
   "resolve": [
@@ -2093,6 +2084,12 @@
  },
  "motif.packs.ko.quantity": {
   "parse": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.ko.text": {
+  "STEPS": "tuple",
+  "normalize": [
    "text:positional_or_keyword"
   ]
  },

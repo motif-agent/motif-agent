@@ -141,10 +141,11 @@ async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
         assert (await pack_context(ctx, documents, budget=100)).documents == documents
         assert (await merge_ranked(ctx, [documents, documents]))[0].id == "faq-1"
         assert (await rerank(ctx, "환불", documents, provider=reranker, limit=1))[0].score == 1.0
-        assert (await mask_pii(ctx, "010-1234-5678")).text == "[mobile_phone]"
+        assert (await mask_pii(ctx, "kim@example.com")).text == "[email]"
         assert await normalize(ctx, " a　 b ") == "a b"
         assert await render_template(ctx, "${name}님", {"name": "김"}) == "김님"
-        assert (await resolve_date(ctx, "내일", today=date(2026, 1, 1))).value == date(2026, 1, 2)
+        resolved = await resolve_date(ctx, "2026-01-02", today=date(2026, 1, 1))
+        assert resolved.value == date(2026, 1, 2)
         assert (await clarify(ctx, [Slot("order", "주문 번호는요?")], {})).questions
         assert (await track_state(ctx, DialogueState({}), {"order": "A-1"})).slots == {
             "order": "A-1"

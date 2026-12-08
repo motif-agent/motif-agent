@@ -1,20 +1,15 @@
-import re
 import unicodedata
 from collections.abc import Callable
 
 type NormalizeStep = Callable[[str], str]
 
 CONTROL_CATEGORY = "Cc"
-COMPATIBILITY_JAMO = re.compile("[\u3130-\u318f]+")
 
 
 def normalize_unicode(text: str) -> str:
-    kept = COMPATIBILITY_JAMO.findall(text)
-    folded = [unicodedata.normalize("NFKC", part) for part in COMPATIBILITY_JAMO.split(text)]
-    pieces = [folded[0]]
-    for jamo, rest in zip(kept, folded[1:], strict=True):
-        pieces += [jamo, rest]
-    return "".join(pieces)
+    """NFKC. A language whose letters NFKC changes brings its own step, such as
+    ``motif.packs.ko.text.normalize``."""
+    return unicodedata.normalize("NFKC", text)
 
 
 def remove_control_characters(text: str) -> str:

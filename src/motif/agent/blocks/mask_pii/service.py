@@ -15,25 +15,9 @@ CARD_NUMBER = (
     r"|3[47]\d{2}[-\s]?\d{6}[-\s]?\d{5}"
     r"|3(?:0[0-5]|[68]\d)\d[-\s]?\d{6}[-\s]?\d{4})(?!\d)",
 )
-# Patterns that hold in every country. Country patterns come from locale packs.
-GLOBAL_PATTERNS: Patterns = MappingProxyType({"email": EMAIL, "card_number": CARD_NUMBER})
-# The default since before packs, Korean numbers included. Their public home is
-# motif.packs.kr.patterns; they stay here, listed in scripts/check_boundary.py, until 1.0.
-DEFAULT_PATTERNS: Patterns = MappingProxyType(
-    {
-        "mobile_phone": (
-            r"(?<!\d)(?:\+82[-.\s]?1[016789]|01[016789])[-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)",
-        ),
-        "resident_number": (
-            r"(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[-\s]?[1-8]\d{6}(?!\d)",
-        ),
-        "email": EMAIL,
-        "landline_phone": (
-            r"(?<!\d)(?:\+82[-.\s]?|0)(?:2|[3-6][1-5]|70)[-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)",
-        ),
-        "card_number": CARD_NUMBER,
-    }
-)
+# Patterns that hold in every country. Country patterns come from locale packs, such as
+# motif.packs.kr.patterns.PATTERNS.
+DEFAULT_PATTERNS: Patterns = MappingProxyType({"email": EMAIL, "card_number": CARD_NUMBER})
 
 
 @dataclass(frozen=True)

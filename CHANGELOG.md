@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-삭제되거나 바뀐 공개 이름은 없습니다. 아래는 모두 추가입니다.
+호환되지 않는 변경은 "표준 블록과 Pack의 경계"에 모아 두었습니다. 나머지는 모두 추가입니다.
 
 ### 공개 이름 규칙과 확장 Pack 기반
 
@@ -24,7 +24,7 @@
 - `quantity.parse("2.5킬로")` → `ParsedQuantity`(단위는 UCUM 코드 `kg`). 무게, 길이, 넓이, 부피, 퍼센트를 읽습니다.
 - `hangul.decompose("한글")` → `ㅎㅏㄴㄱㅡㄹ`, `hangul.decompose("한글", initials=True)` → `ㅎㄱ`, `hangul.compose`는 그 역입니다.
 - 앱이 `app.include(pack)`을 하면 Agent가 같은 기능을 도구 `ko.number.parse`, `ko.number.extract`, `ko.period.parse`, `ko.quantity.parse`, `ko.hangul.decompose`, `ko.hangul.compose`로 씁니다.
-- 한국어 날짜 규칙은 `ko.date.resolve`로 표준 블록 `date.resolve`에 넘깁니다(아래 "표준 블록과 Pack의 경계"). 텍스트 정리는 표준 블록 `normalize`가 합니다.
+- 한국어 날짜 규칙(`ko.date.resolve`)과 한국어 텍스트 정규화(`ko.text.STEPS`)는 표준 블록 `date.resolve`와 `normalize`에 인자로 넘깁니다(아래 "표준 블록과 Pack의 경계").
 - 공개 API 스냅샷과 coverage가 `motif.packs`도 포함합니다.
 
 ### Pack: `kr` (대한민국)
@@ -32,7 +32,7 @@
 - `identifier.validate(value, kind)`: 사업자등록번호(`business`)와 법인등록번호(`corporate`)는 검증 숫자까지, 주민·외국인등록번호(`resident`)는 생년월일과 성별 숫자를 확인합니다. 2020년 10월 이후 주민등록번호에는 검증 숫자가 없어서 검증 숫자는 보지 않습니다. 결과는 공통 계약 `Validation`(`valid`, 표준 형식의 `value`, `reason`)입니다. 형식만 확인하며 실제로 발급된 번호인지는 알 수 없습니다.
 - `identifier.detect(text)`는 하이픈으로 쓴 주민·사업자·법인등록번호를 찾고 각각 검증합니다.
 - `phone.normalize("+82 10 1234 5678") == "010-1234-5678"`, `phone.validate`. 휴대전화, 지역번호, 070, 080, 15xx·16xx·18xx 대표번호를 읽습니다.
-- `patterns.PATTERNS`는 표준 `pii.mask` 패턴에 사업자·법인등록번호, 여권번호, 운전면허번호를 더합니다: `pii.mask(ctx, text, patterns=patterns.PATTERNS)`.
+- `patterns.PATTERNS`는 표준 `pii.mask` 패턴에 휴대전화·지역번호, 주민·사업자·법인등록번호, 여권번호, 운전면허번호를 더합니다: `pii.mask(ctx, text, patterns=patterns.PATTERNS)`.
 - Agent 도구: `kr.identifier.validate`, `kr.identifier.detect`, `kr.phone.validate`, `kr.phone.normalize`.
 - 영업일 계산은 넣지 않았습니다. 설·추석 같은 음력 공휴일과 임시공휴일은 공식 특일 정보가 필요해서, 그 자료를 가져오는 연동 Pack과 함께 만드는 편이 정확합니다.
 - 공통 계약에 `Validation`을 추가했습니다.
@@ -55,12 +55,30 @@
 ### 표준 블록과 Pack의 경계
 
 - 원칙: 표준 블록(`motif.agent`)은 처리 방식, 공통 계약, 표준의 **형식**을 담고, Pack(`motif.packs`)은 한 언어·국가·도메인·포맷·프로토콜·서비스에만 맞는 낱말, 코드 목록, 할당표, 법·규정을 담습니다. 판정 기준과 연결 방식은 `CONTRIBUTING.md`에 있습니다.
-- `scripts/check_boundary.py`가 `make lint`에서 검사합니다: 표준 블록은 Pack을 import하지 않고, Pack은 `motif.agent`의 공개 경로만 쓰며 다른 Pack을 import하지 않고, 표준 블록의 문자열(독스트링·주석 제외)에는 한글·한자·가나와 국가 전화 코드(`+82` 등)가 없습니다. 예외는 사유와 함께 목록에 적고, 대상이 없어진 예외도 실패로 보고합니다.
-- `date.resolve(..., rules=...)`: 날짜 규칙을 인자로 받습니다. `rules=ko.date.resolve`(한국어), `rules=date.resolve_by_iso`(어느 언어에서나 `2026-03-01` 한 개). 빼면 이전처럼 한국어 규칙을 씁니다.
-- `motif.packs.ko.date.resolve`: 한국어 날짜 규칙의 공개 위치입니다. 코드는 1.0까지 표준 블록에 남고 예외 목록에 올라 있습니다.
-- `pii.GLOBAL_PATTERNS`: 국가와 무관한 패턴(`email`, `card_number`). `DEFAULT_PATTERNS`는 바뀌지 않으며, 한국 휴대전화·지역번호·주민등록번호 패턴도 그대로 기본으로 가립니다. 빼면 기본 마스킹이 조용히 약해지기 때문입니다.
-- `kr.patterns.KOREAN_PATTERNS`에 `mobile_phone`, `resident_number`, `landline_phone`이 들어가고, `kr.patterns.PATTERNS`는 `GLOBAL_PATTERNS`와 `KOREAN_PATTERNS`의 합입니다. 담긴 패턴은 이전과 같습니다.
-- `resolve_date` 블록의 설명을 "Resolve a date expression to a date"로 바꿨습니다. role은 그대로입니다.
+- `scripts/check_boundary.py`가 `make lint`에서 다음을 검사합니다.
+  - 표준 블록은 Pack을 import하지 않습니다.
+  - Pack은 `motif.agent`의 공개 경로만 쓰고 다른 Pack을 import하지 않습니다.
+  - 표준 블록의 문자열(독스트링·주석 제외)에는 한글·한자·가나와 국가 전화 코드(`+82` 등)가 없습니다. 예외 목록은 비어 있습니다.
+
+**호환되지 않는 변경**: 표준 블록에 있던 한국어·한국 자료를 모두 Pack으로 옮겼습니다. 한국어를 다루던 코드는 아래처럼 Pack을 인자로 넘기세요.
+
+| 이전 | 이후 |
+|---|---|
+| `resolve_date(ctx, "내일", today=...)` | `date.resolve(ctx, "내일", today=..., rules=ko.date.resolve)` |
+| `resolve_date.resolve_by_rules(...)` | `motif.packs.ko.date.resolve(...)` |
+| `mask_pii(ctx, text)`가 한국 휴대전화·지역번호·주민등록번호를 가림 | `pii.mask(ctx, text, patterns=kr.patterns.PATTERNS)` |
+| `normalize(ctx, text)`가 호환 자모(`ㅋ`, `ㄱ`)를 그대로 둠 | `normalize(ctx, text, steps=ko.text.STEPS)` |
+
+- `date.resolve`
+  - `rules=` 인자로 날짜 규칙을 받습니다.
+  - `rules`를 빼면 `2026-03-01` 같은 ISO 8601 날짜 하나만 규칙으로 읽고(`date.resolve_by_iso`), 나머지는 `model`이 있으면 모델에 묻습니다.
+  - `resolve_by_rules`는 없어졌습니다.
+  - 블록 설명은 "Resolve a date expression to a date"로 바꿨습니다. role은 그대로입니다.
+- `pii.DEFAULT_PATTERNS`는 국가와 무관한 `email`과 `card_number`뿐입니다. `mobile_phone`, `resident_number`, `landline_phone`은 `kr.patterns.KOREAN_PATTERNS`로 옮겼습니다.
+  - `kr.patterns.PATTERNS`는 `DEFAULT_PATTERNS`와 `KOREAN_PATTERNS`를 합친 것이며, 이전 기본값과 같은 번호를 가립니다.
+  - 한국 데이터를 다루는 앱이 `patterns`를 넘기지 않으면 주민등록번호가 가려지지 않으니 꼭 확인하세요.
+- `normalize_unicode`는 이제 NFKC 그대로입니다. 호환 자모를 지키는 정규화는 `ko.text.normalize`이고, `ko.text.STEPS`는 이를 넣은 표준 단계 묶음입니다.
+- `ko` Pack에 `date`와 `text` 모듈이 추가됐습니다.
 
 ## 0.2.0 - 2026-12-03
 

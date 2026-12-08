@@ -4,8 +4,8 @@ from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.resolve_date.service import (
     DateRules,
     ResolvedDate,
+    resolve_by_iso,
     resolve_by_model,
-    resolve_by_rules,
 )
 from motif.agent.sdk import Context, block
 
@@ -44,12 +44,11 @@ async def resolve_date(
 ) -> ResolvedDate:
     """Read ``expression`` with ``rules`` first, then ask ``model`` if the rules pass.
 
-    ``rules`` come from a language pack, such as ``motif.packs.ko.date.resolve``, or
-    ``resolve_by_iso`` for ISO dates in any language. Left out, the Korean rules are used,
-    as before packs.
+    ``rules`` come from a language pack, such as ``motif.packs.ko.date.resolve``. Left out,
+    only an ISO 8601 date such as 2026-03-01 is read by rules (``resolve_by_iso``).
     """
     require_consistent_arguments(expression, today, model, prompt, attempts, rules)
-    resolved = (rules or resolve_by_rules)(expression, today)
+    resolved = (rules or resolve_by_iso)(expression, today)
     if resolved is not None or model is None:
         return ResolvedDate(resolved, "rules")
     answered = await resolve_by_model(

@@ -26,6 +26,7 @@ TENS = MappingProxyType(
     }
 )
 HUNDRED = "hundred"
+HALF = "half"
 SCALES = MappingProxyType(
     {"thousand": 10**3, "million": 10**6, "billion": 10**9, "trillion": 10**12}
 )
@@ -45,6 +46,8 @@ APPROXIMATE = (
 APPROXIMATE_AFTER = re.compile(r"\s*(?:or so|odd)\b", re.IGNORECASE)
 APPROXIMATE_ENDINGS = ("or so", "odd")
 CURRENCIES = "$€£¥"
+SUFFIXES = MappingProxyType({"k": 10**3, "m": 10**6, "mn": 10**6, "bn": 10**9, "tn": 10**12})
+SUFFIX = re.compile(r"(?:k|mn|m|bn|tn)(?![^\W\d_])", re.IGNORECASE)
 NEGATIVE = ("minus", "negative", "-", "−")
 SIGN_BEFORE = re.compile(r"(?:(?<![^\W_])[-−]|\b(?:minus|negative)\s+)$", re.IGNORECASE)
 PRONOUN_BEFORE = re.compile(
@@ -57,7 +60,9 @@ ORDINAL_AFTER = re.compile(
     re.IGNORECASE,
 )
 ARABIC = r"(?>\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?>\.\d+)?(?!\.\d)(?!(?:st|nd|rd|th)(?![^\W\d_]))"
-WORDS = "|".join(sorted((*ONES, *TENS, HUNDRED, *SCALES, *ARTICLES, "and"), key=len, reverse=True))
+WORDS = "|".join(
+    sorted((*ONES, *TENS, HUNDRED, *SCALES, *ARTICLES, "and", HALF), key=len, reverse=True)
+)
 TOKEN = re.compile(
     rf"(?<![\w.])(?<![^\W\d_]-)(?P<arabic>{ARABIC})|(?<![\w.,])(?P<word>(?:{WORDS}))(?!\w)",
     re.IGNORECASE,
@@ -68,25 +73,41 @@ JOINER = re.compile(r"[\s-]+")
 def _walk(words: Sequence[str]) -> tuple[int, Decimal, str]:
     """The longest prefix that reads as one number, its value, and why reading stopped there."""
     total = small = Decimal(0)
-    last, last_scale = "", 10**15
+    last, last_scale, before = "", 10**15, ""
     longest, value = 0, Decimal(0)
     for index, word in enumerate(words):
         following = words[index + 1] if index + 1 < len(words) else ""
         complete = True
         if word == "and":
-            if last not in ("hundred", "scale") or not (following in ONES or following in TENS):
+            halved = list(words[index + 1 : index + 3]) == ["a", HALF]
+            if halved and last in ("ones", "tens", "arabic", "hundred", "scale"):
+                before, last = last, "and"
+            elif last not in ("hundred", "scale") or not (following in ONES or following in TENS):
                 return longest, value, "has a misplaced 'and'"
             complete = False
+        elif word == HALF:
+            if last != "and a":
+                return longest, value, "has a misplaced 'half'"
+            if before == "scale":
+                total, last = total + Decimal(last_scale) / 2, "half"
+            elif before == "hundred":
+                small, last = small + 50, "half"
+            else:
+                small, last = small + Decimal("0.5"), "fraction"
+        elif word in ARTICLES and last == "and":
+            last, complete = "and a", False
         elif word in ARTICLES:
             if last or not (following == HUNDRED or following in SCALES):
                 return longest, value, f"has a misplaced {word!r}"
             small, last, complete = Decimal(1), "article", False
         elif word in ONES:
-            if last in ("ones", "arabic", "article") or (last == "tens" and ONES[word] >= 10):
+            if last in ("ones", "arabic", "article", "half", "fraction") or (
+                last == "tens" and ONES[word] >= 10
+            ):
                 return longest, value, "has two numbers in a row"
             small, last = small + ONES[word], "ones"
         elif word in TENS:
-            if last in ("ones", "tens", "arabic", "article"):
+            if last in ("ones", "tens", "arabic", "article", "half", "fraction"):
                 return longest, value, "has two numbers in a row"
             small, last = small + TENS[word], "tens"
         elif word == HUNDRED:
@@ -95,7 +116,7 @@ def _walk(words: Sequence[str]) -> tuple[int, Decimal, str]:
             small, last = (small if last else Decimal(1)) * 100, "hundred"
         elif word in SCALES:
             scale = SCALES[word]
-            if scale >= last_scale or last == "scale":
+            if scale >= last_scale or last in ("scale", "half"):
                 return longest, value, f"misplaces {word!r}"
             total += (small if last else Decimal(1)) * scale
             small, last, last_scale = Decimal(0), "scale", scale
@@ -194,16 +215,28 @@ def _approximate_before(text: str, start: int) -> bool:
     return False
 
 
+def _suffixed(text: str, start: int, stop: int, value: Decimal) -> tuple[int, Decimal, bool]:
+    suffix = SUFFIX.match(text, stop)
+    if suffix is None:
+        return stop, value, True
+    if start > 0 and text[start - 1] in CURRENCIES:
+        return suffix.end(), value * SUFFIXES[suffix.group().lower()], True
+    return stop, value, suffix.group().lower() == "m"
+
+
 def _reading(
     text: str, span: tuple[int, int], value: Decimal, after: int | None
 ) -> ParsedNumber | None:
     start, stop = span
     if ORDINAL_AFTER.match(text, stop):
         return None
+    stop, value, plain = _suffixed(text, start, stop, value)
     sign = search(SIGN_BEFORE, text, start)
     if sign is not None and (after is None or text[after : sign.start()].strip()):
         start, value = sign.start(), -value
-    exact = not _approximate_before(text, start) and not APPROXIMATE_AFTER.match(text, stop)
+    exact = (
+        plain and not _approximate_before(text, start) and not APPROXIMATE_AFTER.match(text, stop)
+    )
     return ParsedNumber(normalize(value), exact, text[start:stop], start, stop)
 
 

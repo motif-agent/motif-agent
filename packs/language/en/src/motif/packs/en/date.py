@@ -81,10 +81,13 @@ def _count(text: str) -> int | None:
     if text in ("a", "an"):
         return 1
     try:
-        value = number.parse(text).value
+        reading = number.parse(text)
     except ValueError:
         return None
-    return int(value) if value == value.to_integral_value() and value >= 0 else None
+    value = reading.value
+    if not reading.exact or value != value.to_integral_value() or value < 0:
+        return None
+    return int(value)
 
 
 def _relative(found: dict[str, str], today: date, sign: int) -> date | None:

@@ -167,7 +167,7 @@ def test_extracted_numbers_keep_their_sign(
         ("weighs 2.5kg", [("2.5", "2.5", True)]),
         ("12,345kg", [("12,345", "12345", True)]),
         ("1,234,567km", [("1,234,567", "1234567", True)]),
-        ("$3.5bn deal", [("3.5", "3.5", True)]),
+        ("$3.5bn deal", [("3.5bn", "3500000000", True)]),
         ("1.5x faster", [("1.5", "1.5", True)]),
         ("the 21st century and the 3rd day", []),
         ("1,2,3", [("1", "1", True), ("2", "2", True), ("3", "3", True)]),
@@ -215,3 +215,59 @@ def test_ordinals_fractions_and_no_one_are_not_numbers(text: str) -> None:
 def test_a_compound_word_that_is_not_an_ordinal_still_counts() -> None:
     assert found("a twenty-five-year plan") == [("twenty-five", "25", True)]
     assert found("a five-month course") == [("five", "5", True)]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("€2.1m, 5k", [("2.1m", "2100000", True), ("5", "5", False)]),
+        ("$5K.", [("5K", "5000", True)]),
+        ("£2tn budget", [("2tn", "2000000000000", True)]),
+        ("¥3Mn", [("3Mn", "3000000", True)]),
+        ("$4mn and $1 bn", [("4mn", "4000000", True), ("1", "1", True)]),
+        ("5bn", [("5", "5", False)]),
+        ("ran 5k", [("5", "5", False)]),
+        ("5m tall", [("5", "5", True)]),
+        ("5km and $5kg", [("5", "5", True), ("5", "5", True)]),
+    ],
+)
+def test_a_glued_suffix_scales_only_after_a_currency_symbol(
+    text: str, expected: list[tuple[str, str, bool]]
+) -> None:
+    assert found(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("a million and a half dollars", [("a million and a half", "1500000", True)]),
+        ("one and a half", [("one and a half", "1.5", True)]),
+        ("twenty and a half", [("twenty and a half", "20.5", True)]),
+        ("3 and a half million", [("3 and a half million", "3500000", True)]),
+        ("a hundred and a half", [("a hundred and a half", "150", True)]),
+        (
+            "a million and a half five",
+            [("a million and a half", "1500000", True), ("five", "5", True)],
+        ),
+        (
+            "a million and a half twenty",
+            [("a million and a half", "1500000", True), ("twenty", "20", True)],
+        ),
+        (
+            "a million and a half thousand",
+            [("a million and a half", "1500000", True), ("thousand", "1000", True)],
+        ),
+        ("half a million", [("a million", "1000000", True)]),
+        ("one and a hundred", [("one", "1", True), ("a hundred", "100", True)]),
+    ],
+)
+def test_and_a_half_adds_half_of_the_word_before_it(
+    text: str, expected: list[tuple[str, str, bool]]
+) -> None:
+    assert found(text) == expected
+
+
+def test_a_half_on_its_own_is_refused() -> None:
+    with pytest.raises(ValueError, match="has a misplaced 'half'"):
+        number.parse("half")
+    assert number.parse("a million and a half").value == 1500000

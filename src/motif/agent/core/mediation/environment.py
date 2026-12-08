@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -37,13 +37,6 @@ PROFILE_CAPABILITIES: Mapping[EnvironmentProfile, frozenset[Capability]] = Mappi
 
 def capabilities_of(profile: EnvironmentProfile) -> frozenset[Capability]:
     return PROFILE_CAPABILITIES[profile]
-
-
-def profile_requirements(
-    profile: EnvironmentProfile, routes: Iterable[Route]
-) -> dict[Route, frozenset[Capability]]:
-    required = capabilities_of(profile)
-    return {route: required for route in routes}
 
 
 @dataclass(frozen=True)

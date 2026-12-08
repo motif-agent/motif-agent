@@ -21,7 +21,6 @@ DEFAULT_MAX_SINGLE_RECORDING_BYTES = 8 * 1024 * 1024
 RECORDING_SUFFIX = ".recording.json"
 TEMPORARY_PREFIX = ".recording-"
 RECORDING_FORMAT = 2
-LEGACY_FORMAT = 1
 ROUTE_PARTS = 3
 
 type RouteKey = tuple[str, str, str]

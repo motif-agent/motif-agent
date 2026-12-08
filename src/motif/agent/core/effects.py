@@ -159,13 +159,6 @@ class JournalWrite:
 JournalWriteMany = Callable[[Sequence[JournalWrite]], Sequence[Exception | None]]
 
 
-class BatchEffectJournal(EffectJournal, Protocol):
-    @property
-    def max_batch(self) -> int: ...
-
-    def write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]: ...
-
-
 UNFINISHED_STATES = frozenset(
     {EffectState.INTENT_RECORDED, EffectState.AUTHORIZED, EffectState.DISPATCHED}
 )

@@ -68,7 +68,6 @@ CHILD_RUN_ATTRIBUTE = "child_run"
 MOTIF_PREFIX = "motif."
 MOTIF_UNIT = f"{MOTIF_PREFIX}unit"
 MOTIF_PARENT_RUN = f"{MOTIF_PREFIX}parent_run"
-RELEASE_EVENT_ATTRIBUTES = ("decision", "reason_code", "required_dimensions")
 RUN_SPAN = "agent.run"
 INVOKE_SPAN = "agent.invoke"
 BLOCK_SPAN = "agent.block"

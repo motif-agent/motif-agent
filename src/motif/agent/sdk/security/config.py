@@ -282,19 +282,6 @@ def environment_capabilities(config: SecurityConfig) -> dict[Route, frozenset[Ca
     return resolved
 
 
-def validate_security_config(
-    config: SecurityConfig,
-    *,
-    adapters: Mapping[Route, object],
-    policy_layers: Sequence[PolicyLayer] | None,
-    journal: EffectJournal | None,
-    labels_in_use: bool = True,
-    receipts_in_use: bool = True,
-) -> None:
-    _validate_declarations(config, adapters, policy_layers, journal)
-    _validate_signing(config, receipts_in_use=receipts_in_use, labels_in_use=labels_in_use)
-
-
 def _validate_declarations(
     config: SecurityConfig,
     adapters: Mapping[Route, object],

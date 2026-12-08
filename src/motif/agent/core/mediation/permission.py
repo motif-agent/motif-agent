@@ -1,4 +1,4 @@
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Protocol
@@ -8,7 +8,6 @@ from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import (
     AllowedDelegations,
     DelegationProofVerifier,
-    PrincipalContext,
     PrincipalRef,
     delegation_violation,
 )
@@ -156,43 +155,3 @@ class PermissionRule:
         if permission not in purpose.permissions:
             return "purpose_does_not_cover_operation"
         return None if permission in held else "permission_denied"
-
-
-class DelegationRule:
-    def __init__(
-        self,
-        allowed: AllowedDelegations,
-        delegation_proofs: DelegationProofVerifier | None = None,
-    ) -> None:
-        self._allowed = allowed
-        self._delegation_proofs = delegation_proofs
-
-    def __call__(self, operation: Operation) -> str | None:
-        violation = delegation_violation(operation.principal, self._allowed)
-        if violation is not None or self._delegation_proofs is None:
-            return violation
-        return self._delegation_proofs.violation(operation.principal, operation.run_id)
-
-
-TenantOf = Mapping[str, str] | Callable[[str], str | None]
-
-
-class TenantBoundary:
-    def __init__(self, tenant_of: TenantOf) -> None:
-        self._tenant_of = tenant_of
-
-    def __call__(self, operation: Operation) -> str | None:
-        principal: PrincipalContext = operation.principal
-        if not principal.tenant_id or principal.tenant_id == SHARED_TENANT:
-            return "tenant_unspecified"
-        owner = self._owner_of(operation.resource)
-        if not owner:
-            return "tenant_unspecified"
-        if owner == SHARED_TENANT or owner == principal.tenant_id:
-            return None
-        return "cross_tenant"
-
-    def _owner_of(self, resource: str) -> str | None:
-        if callable(self._tenant_of):
-            return self._tenant_of(resource)
-        return self._tenant_of.get(resource)

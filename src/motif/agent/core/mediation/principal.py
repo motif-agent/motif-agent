@@ -1,4 +1,3 @@
-import threading
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -99,37 +98,6 @@ class ReplayGuard(Protocol):
     durable: bool
 
     def admit(self, key: str, run_id: str, expires_at: datetime) -> AdmitRefusal | None: ...
-
-
-class InMemoryReplayGuard:
-    durable = False
-
-    def __init__(
-        self,
-        clock: Clock,
-        *,
-        max_entries: int = DEFAULT_REPLAY_MAX_ENTRIES,
-    ) -> None:
-        require_replay_limits("core/mediation/principal.py", max_entries)
-        self._clock = clock
-        self._max_entries = max_entries
-        self._bound: dict[str, tuple[str, datetime]] = {}
-        self._lock = threading.Lock()
-
-    def admit(self, key: str, run_id: str, expires_at: datetime) -> AdmitRefusal | None:
-        with self._lock:
-            if not replay_entry_fits(key, run_id):
-                return AdmitRefusal.ENTRY_TOO_LARGE
-            now = self._clock()
-            bound = self._bound.get(key)
-            if bound is not None and now < bound[1]:
-                return None if bound[0] == run_id else AdmitRefusal.REPLAYED
-            if bound is None and len(self._bound) >= self._max_entries:
-                self._bound = {k: v for k, v in self._bound.items() if now < v[1]}
-                if len(self._bound) >= self._max_entries:
-                    return AdmitRefusal.CAPACITY
-            self._bound[key] = (run_id, expires_at)
-            return None
 
 
 @dataclass(frozen=True)

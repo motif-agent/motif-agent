@@ -218,7 +218,7 @@ async def test_a_relabelled_failure_cannot_be_superseded() -> None:
 
     from motif.agent.core.assurance.receipt import ReceiptRecordRefused
     from motif.agent.core.digest import snapshot_of
-    from motif.agent.sdk.execution.runtime import _MediatedVerificationCalls
+    from motif.agent.sdk.execution.context import _MediatedVerificationCalls
 
     calls = {"count": 0}
 

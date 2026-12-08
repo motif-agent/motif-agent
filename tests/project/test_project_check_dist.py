@@ -1,29 +1,26 @@
-import importlib.util
 import io
 import tarfile
 import zipfile
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 import pytest
 
+import check_dist as checker
+
 ROOT = Path(__file__).resolve().parents[2]
+FOUND = checker.distributions()
+CORE = FOUND[0]
+PACKS = {str(item.pack): item for item in FOUND[1:]}
+VERSION = str(CORE.meta["version"])
+
+Files = dict[str, bytes]
 
 
-def load_checker() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("check_dist", ROOT / "scripts" / "check_dist.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-checker = load_checker()
-META: dict[str, Any] = checker.project()
-VERSION = str(META["version"])
-INFO = f"motif_agent-{VERSION}.dist-info"
+def info(distribution: checker.Distribution) -> str:
+    return f"{distribution.stem}-{VERSION}.dist-info"
 
 
 def metadata(meta: dict[str, Any]) -> str:
@@ -32,56 +29,80 @@ def metadata(meta: dict[str, Any]) -> str:
         f"Name: {meta['name']}",
         f"Version: {meta['version']}",
         f"Requires-Python: {meta['requires-python']}",
+        f"License-Expression: {meta['license']}",
     ]
     lines += [f"Requires-Dist: {requirement}" for requirement in meta["dependencies"]]
-    for extra, requirements in meta["optional-dependencies"].items():
+    for extra, requirements in meta.get("optional-dependencies", {}).items():
         lines.append(f"Provides-Extra: {extra}")
         lines += [f"Requires-Dist: {item}; extra == '{extra}'" for item in requirements]
     return "\n".join(lines) + "\n"
 
 
-def entry_points(meta: dict[str, Any]) -> str:
-    scripts = "".join(f"{name} = {target}\n" for name, target in meta["scripts"].items())
-    return f"[console_scripts]\n{scripts}"
+def entry_points(distribution: checker.Distribution) -> str:
+    if distribution.pack is None:
+        scripts = "".join(f"{n} = {t}\n" for n, t in distribution.meta["scripts"].items())
+        return f"[console_scripts]\n{scripts}"
+    return f"[motif.packs]\n{distribution.pack} = motif.packs.{distribution.pack}:pack\n"
 
 
-Files = dict[str, bytes]
-
-
-def wheel_files(meta: dict[str, Any] = META) -> Files:
-    files = {name: b"" for name in checker.source_files()}
-    files[f"{INFO}/METADATA"] = metadata(meta).encode()
-    files[f"{INFO}/entry_points.txt"] = entry_points(meta).encode()
-    files[f"{INFO}/licenses/LICENSE"] = b"license"
+def wheel_files(distribution: checker.Distribution, meta: dict[str, Any] | None = None) -> Files:
+    files = {name: b"" for name in checker.source_files(distribution)}
+    files[f"{info(distribution)}/METADATA"] = metadata(meta or distribution.meta).encode()
+    files[f"{info(distribution)}/entry_points.txt"] = entry_points(distribution).encode()
+    files[f"{info(distribution)}/licenses/LICENSE"] = b"license"
     return files
 
 
-def write_wheel(dist: Path, files: Files) -> Path:
-    path = dist / f"motif_agent-{VERSION}-py3-none-any.whl"
+def write_wheel(dist: Path, distribution: checker.Distribution, files: Files) -> Path:
+    path = dist / checker.file_names(distribution, VERSION)[0]
     with zipfile.ZipFile(path, "w") as archive:
         for name, content in files.items():
             archive.writestr(name, content)
     return path
 
 
-def write_sdist(dist: Path, names: list[str]) -> Path:
-    path = dist / f"motif_agent-{VERSION}.tar.gz"
+def sdist_names(distribution: checker.Distribution) -> list[str]:
+    required = (
+        checker.CORE_SDIST_REQUIRED if distribution.pack is None else checker.PACK_SDIST_REQUIRED
+    )
+    sources = [f"src/{name}" for name in checker.source_files(distribution)]
+    tests = [
+        path.relative_to(distribution.directory).as_posix()
+        for path in (distribution.directory / "tests").rglob("test_*.py")
+    ]
+    return [*required, *sources, *tests]
+
+
+def write_sdist(dist: Path, distribution: checker.Distribution, names: list[str]) -> Path:
+    path = dist / checker.file_names(distribution, VERSION)[1]
     with tarfile.open(path, "w:gz") as archive:
         for name in names:
-            info = tarfile.TarInfo(f"motif_agent-{VERSION}/{name}")
-            archive.addfile(info, io.BytesIO(b""))
+            archive.addfile(tarfile.TarInfo(f"{distribution.stem}-{VERSION}/{name}"), io.BytesIO())
     return path
 
 
-def sdist_names() -> list[str]:
-    sources = [f"src/{name}" for name in checker.source_files()]
-    tests = [path.relative_to(ROOT).as_posix() for path in (ROOT / "tests").rglob("test_*.py")]
-    return [*checker.SDIST_REQUIRED, *sources, *tests]
+def write_all(dist: Path) -> None:
+    for distribution in FOUND:
+        write_wheel(dist, distribution, wheel_files(distribution))
+        write_sdist(dist, distribution, sdist_names(distribution))
 
 
-def test_a_complete_wheel_and_sdist_pass(tmp_path: Path) -> None:
-    checker.check_wheel(write_wheel(tmp_path, wheel_files()), META, VERSION)
-    checker.check_sdist(write_sdist(tmp_path, sdist_names()), VERSION)
+def test_the_workspace_has_the_core_and_seven_packs() -> None:
+    assert CORE.name == "motif-agent" and CORE.package_prefix == "motif/agent/"
+    assert sorted(PACKS) == ["dart", "en", "finance", "hwpx", "ko", "kr", "zh"]
+    assert PACKS["ko"].stem == "motif_pack_ko"
+    assert PACKS["ko"].package_prefix == "motif/packs/ko/"
+    assert all(not name.startswith("motif/packs/") for name in checker.source_files(CORE))
+
+
+def test_complete_wheels_and_sdists_of_every_distribution_pass(tmp_path: Path) -> None:
+    write_all(tmp_path)
+    files = checker.artifacts(tmp_path, VERSION, FOUND)
+    assert len(files) == 8
+    for distribution in FOUND:
+        wheel, sdist = files[distribution.name]
+        checker.check_wheel(wheel, distribution, VERSION)
+        checker.check_sdist(sdist, distribution, VERSION)
 
 
 def without(name: str) -> Callable[[Files], None]:
@@ -95,62 +116,124 @@ def adding(name: str) -> Callable[[Files], None]:
     return lambda files: files.update({name: b""})
 
 
+def without_license(files: Files) -> None:
+    del files[next(name for name in files if name.endswith("/licenses/LICENSE"))]
+
+
 @pytest.mark.parametrize(
-    ("change", "message"),
+    ("pack", "change", "message"),
     [
-        (without("motif/agent/py.typed"), "missing source files"),
-        (without("motif/agent/sdk/execution/runtime.py"), "missing source files"),
-        (adding("motif/__init__.py"), "namespace packages"),
-        (adding("motif/packs/__init__.py"), "namespace packages"),
-        (adding("tests/project/test_project_packaging.py"), "not package sources"),
-        (without(f"{INFO}/licenses/LICENSE"), "LICENSE"),
+        (None, without("motif/agent/py.typed"), "missing source files"),
+        (None, without("motif/agent/sdk/execution/runtime.py"), "missing source files"),
+        (None, adding("motif/__init__.py"), "namespace packages without motif/__init__.py"),
+        (None, adding("motif/packs/__init__.py"), "without motif/packs/__init__.py"),
+        (None, adding("motif/packs/ko/number.py"), "outside motif/agent/"),
+        (None, adding("tests/project/test_project_packaging.py"), "outside motif/agent/"),
+        (None, adding("motif/agent/notes.txt"), "not package sources"),
+        (None, without_license, "LICENSE"),
+        ("dart", without_license, "LICENSE"),
+        ("ko", without("motif/packs/ko/py.typed"), "missing source files"),
+        ("ko", adding("motif/packs/kr/patterns.py"), "outside motif/packs/ko/"),
+        ("ko", adding("motif/agent/app/pack.py"), "outside motif/packs/ko/"),
+        ("ko", adding("motif/packs/__init__.py"), "namespace packages"),
     ],
 )
 def test_a_wheel_with_the_wrong_contents_fails(
-    tmp_path: Path, change: Callable[[Files], None], message: str
+    tmp_path: Path, pack: str | None, change: Callable[[Files], None], message: str
 ) -> None:
-    files = wheel_files()
+    distribution = CORE if pack is None else PACKS[pack]
+    files = wheel_files(distribution)
     change(files)
     with pytest.raises(checker.CheckFailed, match=message):
-        checker.check_wheel(write_wheel(tmp_path, files), META, VERSION)
+        checker.check_wheel(write_wheel(tmp_path, distribution, files), distribution, VERSION)
 
 
 @pytest.mark.parametrize(
     ("change", "message"),
     [
         ({"version": "9.9.9"}, "Version"),
+        ({"license": "MIT"}, "License-Expression"),
         ({"dependencies": []}, "requires"),
         ({"optional-dependencies": {"sql": ["sqlglot"]}}, "extras"),
-        ({"scripts": {}}, "console script"),
     ],
 )
 def test_a_wheel_whose_metadata_drifts_from_pyproject_fails(
     tmp_path: Path, change: dict[str, Any], message: str
 ) -> None:
-    files = wheel_files({**META, **change})
-    if message == "console script":
-        files[f"{INFO}/entry_points.txt"] = b"[console_scripts]\n"
+    files = wheel_files(CORE, {**CORE.meta, **change})
     with pytest.raises(checker.CheckFailed, match=message):
-        checker.check_wheel(write_wheel(tmp_path, files), META, VERSION)
+        checker.check_wheel(write_wheel(tmp_path, CORE, files), CORE, VERSION)
 
 
 @pytest.mark.parametrize(
-    "missing", ["README.ko.md", "LICENSE", "tests/project/test_project_packaging.py"]
+    ("pack", "text", "message"),
+    [
+        (None, "[console_scripts]\n", "console script"),
+        (None, "[motif.packs]\nko = motif.packs.ko:pack\n", "must not declare packs"),
+        ("ko", "", "only its own pack"),
+        ("ko", "[motif.packs]\nko = motif.packs.ko:pack\nkr = x:pack\n", "only its own pack"),
+        ("ko", "[motif.packs]\nko = motif.packs.kr:pack\n", "only its own pack"),
+    ],
 )
-def test_an_sdist_without_its_files_fails(tmp_path: Path, missing: str) -> None:
-    names = [name for name in sdist_names() if name != missing]
-    with pytest.raises(checker.CheckFailed, match="sdist is missing"):
-        checker.check_sdist(write_sdist(tmp_path, names), VERSION)
+def test_entry_points_name_only_the_wheels_own_pack(
+    tmp_path: Path, pack: str | None, text: str, message: str
+) -> None:
+    distribution = CORE if pack is None else PACKS[pack]
+    files = wheel_files(distribution)
+    files[f"{info(distribution)}/entry_points.txt"] = text.encode()
+    with pytest.raises(checker.CheckFailed, match=message):
+        checker.check_wheel(write_wheel(tmp_path, distribution, files), distribution, VERSION)
 
 
-def test_dist_must_hold_exactly_one_wheel_and_one_sdist(tmp_path: Path) -> None:
-    write_wheel(tmp_path, wheel_files())
-    with pytest.raises(checker.CheckFailed, match="exactly"):
-        checker.artifacts(tmp_path, VERSION)
-    write_sdist(tmp_path, sdist_names())
-    (tmp_path / "motif_agent-0.0.1-py3-none-any.whl").write_bytes(b"")
-    with pytest.raises(checker.CheckFailed, match="exactly"):
-        checker.artifacts(tmp_path, VERSION)
+def test_entry_point_groups_are_read_per_section() -> None:
+    text = "[console_scripts]\nmotif-agent = a:b\n\n[motif.packs]\n ko = motif.packs.ko:pack \n"
+    assert checker.entry_point_groups(text) == {
+        "console_scripts": {"motif-agent": "a:b"},
+        "motif.packs": {"ko": "motif.packs.ko:pack"},
+    }
+
+
+@pytest.mark.parametrize(
+    ("pack", "missing"),
+    [
+        (None, "README.ko.md"),
+        (None, "LICENSE"),
+        (None, "tests/project/test_project_packaging.py"),
+        ("ko", "README.md"),
+        ("ko", "tests/test_ko_number.py"),
+        ("dart", "src/motif/packs/dart/transport.py"),
+    ],
+)
+def test_an_sdist_without_its_files_fails(tmp_path: Path, pack: str | None, missing: str) -> None:
+    distribution = CORE if pack is None else PACKS[pack]
+    names = [name for name in sdist_names(distribution) if name != missing]
+    with pytest.raises(checker.CheckFailed, match="is missing"):
+        checker.check_sdist(write_sdist(tmp_path, distribution, names), distribution, VERSION)
+
+
+def test_an_sdist_without_tests_fails(tmp_path: Path) -> None:
+    bare = replace(PACKS["ko"], directory=tmp_path / "bare")
+    (tmp_path / "bare" / "src").mkdir(parents=True)
+    with pytest.raises(checker.CheckFailed, match="its tests"):
+        names = list(checker.PACK_SDIST_REQUIRED)
+        checker.check_sdist(write_sdist(tmp_path, bare, names), bare, VERSION)
+
+
+def test_a_pack_sdist_with_another_packs_sources_fails(tmp_path: Path) -> None:
+    names = [*sdist_names(PACKS["ko"]), "src/motif/packs/kr/patterns.py"]
+    with pytest.raises(checker.CheckFailed, match="sources of another distribution"):
+        checker.check_sdist(write_sdist(tmp_path, PACKS["ko"], names), PACKS["ko"], VERSION)
+
+
+def test_dist_must_hold_exactly_the_sixteen_files_of_one_version(tmp_path: Path) -> None:
+    write_all(tmp_path)
+    (tmp_path / checker.file_names(PACKS["ko"], VERSION)[0]).unlink()
+    with pytest.raises(checker.CheckFailed, match="motif_pack_ko"):
+        checker.artifacts(tmp_path, VERSION, FOUND)
+    write_all(tmp_path)
+    (tmp_path / "motif_pack_ko-0.0.1-py3-none-any.whl").write_bytes(b"")
+    with pytest.raises(checker.CheckFailed, match="exactly 16 files"):
+        checker.artifacts(tmp_path, VERSION, FOUND)
 
 
 def test_a_tag_that_does_not_match_the_version_fails(
@@ -158,6 +241,25 @@ def test_a_tag_that_does_not_match_the_version_fails(
 ) -> None:
     assert checker.main(["--dist", str(tmp_path), "--tag", "v9.9.9"]) == 1
     assert "does not match the package version" in capsys.readouterr().err
+
+
+def test_versions_and_pins_that_disagree_fail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(checker, "version_problems", lambda: ["packs/x: version 0.1 differs"])
+    assert checker.main(["--dist", str(tmp_path)]) == 1
+    assert "versions and pins disagree:\n  packs/x: version 0.1 differs" in capsys.readouterr().err
+
+
+def test_an_extra_selects_the_core_and_its_packs() -> None:
+    assert [item.name for item in checker.selected("", FOUND)] == ["motif-agent"]
+    assert [item.name for item in checker.selected("ko", FOUND)] == ["motif-agent", "motif-pack-ko"]
+    assert len(checker.selected("all", FOUND)) == 8
+
+
+def test_only_requirements_outside_the_project_come_from_the_index() -> None:
+    assert checker.outside_requirements(FOUND) == ["httpx2>=2,<3", "motif-viewer>=0.2,<0.3"]
+    assert checker.outside_requirements([PACKS["ko"]]) == []
 
 
 def test_requirements_compare_regardless_of_specifier_order() -> None:

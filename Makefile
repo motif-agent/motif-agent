@@ -19,10 +19,10 @@ quality: lint typecheck test
 
 build:
 	rm -rf dist
-	uv build
+	uv build --all-packages -o dist
 
 dist-check: build
 	uv run --with 'twine>=6' twine check --strict dist/*
-	uv run python scripts/check_dist.py --extras
+	uv run python scripts/check_dist.py --extras --install
 
 release-check: quality dist-check

@@ -11,6 +11,7 @@ from motif.packs.dart._pack import pack
 from motif.packs.dart.transport import PROVIDER
 
 MODULE = "packs/dart/statement.py"
+MAX_QUOTED = 20
 PATH = "/api/fnlttSinglAcnt.json"
 YEAR = re.compile(r"[0-9]{4}")
 ORDER = re.compile(r"[0-9]{1,9}")
@@ -98,7 +99,9 @@ def _text(row: Mapping[str, Any], name: str) -> str:
 def _account(row: Mapping[str, Any]) -> Account:
     order = _text(row, "ord")
     if order and not ORDER.fullmatch(order):
-        raise ValueError(f"{MODULE}: ord: {order[:20]!r} is not a whole number of 1 to 9 digits")
+        raise ValueError(
+            f"{MODULE}: ord: {order[:MAX_QUOTED]!r} is not a whole number of 1 to 9 digits"
+        )
     return Account(
         receipt_number=_text(row, "rcept_no"),
         year=_text(row, "bsns_year"),
@@ -119,7 +122,7 @@ def _account(row: Mapping[str, Any]) -> Account:
     )
 
 
-def parse(payload: Any, division: str | None = None) -> tuple[Account, ...]:
+def parse(payload: Any, *, division: str | None = None) -> tuple[Account, ...]:
     """Read a ``fnlttSinglAcnt.json`` response; status ``013`` gives no accounts."""
     wanted = _division(division)
     accounts = (_account(row) for row in response.extract(payload))
@@ -134,14 +137,14 @@ async def fetch(
     corp_code: str,
     year: str | int,
     report: str,
-    division: str | None = None,
     *,
+    division: str | None = None,
     provider: str = PROVIDER,
 ) -> tuple[Account, ...]:
     """Block ``dart.statement.fetch``: report 11011 annual, 11012 half-year, 11013 Q1, 11014 Q3."""
     query = encode(corp_code, year, report)
     wanted = _division(division)
-    return parse(await _http.get(ctx, provider, PATH, query), wanted)
+    return parse(await _http.get(ctx, provider, PATH, query), division=wanted)
 
 
 __all__ = [

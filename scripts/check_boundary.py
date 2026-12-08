@@ -4,13 +4,14 @@ import ast
 import importlib
 import re
 import sys
+import tomllib
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
-from workspace import pack_projects
+from workspace import PackProject, pack_projects
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
@@ -19,6 +20,18 @@ CORE_TESTS = ROOT / "tests"
 CORE_PACKAGE = "motif.agent"
 PACKS_PACKAGE = "motif.packs"
 DYNAMIC_IMPORTS = frozenset({"__import__", "import_module"})
+LAYERS = {
+    "language": 1,
+    "locale": 2,
+    "format": 3,
+    "protocol": 3,
+    "integration": 4,
+    "domain": 5,
+    "governance": 6,
+}
+DISTRIBUTION = "motif-pack-{}"
+MONEY = frozenset({"motif.agent.contracts.Money", "motif.agent.contracts.money.Money"})
+LAYER_RULE = "a pack imports only lower-layer packs that its pyproject lists as dependencies"
 SCRIPT = re.compile(
     "["
     "\u1100-\u11ff"
@@ -70,7 +83,9 @@ def imported(module: ast.Module) -> Iterator[tuple[int, str]]:
                 yield node.lineno, f"{node.module}.{alias.name}"
 
 
-def import_problems(path: Path, module: ast.Module, pack: str | None) -> Iterator[str]:
+def import_problems(
+    path: Path, module: ast.Module, pack: str | None, *, allowed: frozenset[str] = frozenset()
+) -> Iterator[str]:
     where = relative(path)
     for line, name in imported(module):
         parts = name.split(".")
@@ -81,7 +96,8 @@ def import_problems(path: Path, module: ast.Module, pack: str | None) -> Iterato
         if parts[:2] == ["motif", "agent"] and any(part.startswith("_") for part in parts):
             yield f"{where}:{line}: pack {pack} imports the internal path {name}"
         if parts[:2] == ["motif", "packs"] and len(parts) > 2 and parts[2] != pack:
-            yield f"{where}:{line}: pack {pack} imports another pack, {name}"
+            if parts[2] not in allowed:
+                yield f"{where}:{line}: pack {pack} imports {name}; {LAYER_RULE}"
 
 
 def test_problems(path: Path, module: ast.Module) -> Iterator[str]:
@@ -95,14 +111,41 @@ def test_problems(path: Path, module: ast.Module) -> Iterator[str]:
     yield from dynamic_problems(path, module)
 
 
-def pack_test_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:
+def pack_test_problems(
+    path: Path, module: ast.Module, pack: str, *, allowed: frozenset[str] = frozenset()
+) -> Iterator[str]:
     where = relative(path)
     for line, name in imported(module):
         parts = name.split(".")
-        if parts[:2] == ["motif", "packs"] and len(parts) > 2 and parts[2] != pack:
+        if parts[:2] == ["motif", "packs"] and len(parts) > 2 and parts[2] not in {pack, *allowed}:
             yield (
                 f"{where}:{line}: the tests of pack {pack} import another pack, {name}; "
                 "each pack is tested with only the core installed"
+            )
+
+
+def dependencies(project: PackProject) -> frozenset[str]:
+    with (project.directory / "pyproject.toml").open("rb") as file:
+        listed = tomllib.load(file).get("project", {}).get("dependencies", [])
+    return frozenset(re.split(r"[\s<>=!~;\[]", item, maxsplit=1)[0] for item in listed)
+
+
+def lower_layers(project: PackProject, projects: Sequence[PackProject]) -> frozenset[str]:
+    rank = LAYERS.get(project.group, 0)
+    declared = dependencies(project)
+    return frozenset(
+        other.name
+        for other in projects
+        if LAYERS.get(other.group, rank) < rank and DISTRIBUTION.format(other.name) in declared
+    )
+
+
+def locale_problems(path: Path, module: ast.Module) -> Iterator[str]:
+    for line, name in imported(module):
+        if name in MONEY:
+            yield (
+                f"{relative(path)}:{line}: a locale pack identifies and writes things; "
+                "amounts of money belong in a domain pack"
             )
 
 
@@ -234,12 +277,16 @@ def problems() -> list[str]:
     found += core_test_problems()
     if any((SOURCE / "packs").rglob("*.py")):
         found.append("packs: the core holds no pack; a pack lives in packs/<group>/<pack>/")
-    for project in pack_projects(ROOT):
+    projects = pack_projects(ROOT)
+    for project in projects:
+        allowed = lower_layers(project, projects)
         for path, module in modules(project.source):
-            found += import_problems(path, module, project.name)
+            found += import_problems(path, module, project.name, allowed=allowed)
             found += public_problems(path, module, project.name)
+            if project.group == "locale":
+                found += locale_problems(path, module)
         for path, module in modules(project.tests):
-            found += pack_test_problems(path, module, project.name)
+            found += pack_test_problems(path, module, project.name, allowed=allowed)
     return found
 
 
@@ -247,7 +294,7 @@ def main() -> int:
     failures = problems()
     if not failures:
         print("ok  the standard blocks import no pack and hold no language or country data")
-        print("ok  core tests import no pack; pack tests import no other pack")
+        print("ok  core tests import no pack; packs import only lower layers they depend on")
         for where, allowed in {**ALLOWED, **ALLOWED_TESTS}.items():
             print(f"    allowed: {where}: {allowed.reason}")
     for failure in failures:

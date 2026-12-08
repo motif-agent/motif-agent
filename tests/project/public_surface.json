@@ -1876,7 +1876,7 @@
    "corp_code:positional_or_keyword",
    "start:positional_or_keyword",
    "end:positional_or_keyword",
-   "kind:positional_or_keyword=",
+   "kind:keyword_only=",
    "page:keyword_only=",
    "count:keyword_only="
   ],
@@ -1885,7 +1885,7 @@
    "corp_code:positional_or_keyword",
    "start:positional_or_keyword",
    "end:positional_or_keyword",
-   "kind:positional_or_keyword=",
+   "kind:keyword_only=",
    "page:keyword_only=",
    "count:keyword_only=",
    "provider:keyword_only="
@@ -1943,12 +1943,12 @@
    "corp_code:positional_or_keyword",
    "year:positional_or_keyword",
    "report:positional_or_keyword",
-   "division:positional_or_keyword=",
+   "division:keyword_only=",
    "provider:keyword_only="
   ],
   "parse": [
    "payload:positional_or_keyword",
-   "division:positional_or_keyword="
+   "division:keyword_only="
   ]
  },
  "motif.packs.dart.transport": {
@@ -2012,6 +2012,10 @@
    "tool:finance.schedule.generate"
   ],
   "valuation": "module"
+ },
+ "motif.packs.finance.glossary": {
+  "AVOID": "mappingproxy",
+  "TERMS": "mappingproxy"
  },
  "motif.packs.finance.loan": {
   "InterestVerifier": [
@@ -2236,6 +2240,10 @@
   "profile": [
    "setting:pii.patterns"
   ]
+ },
+ "motif.packs.kr.glossary": {
+  "AVOID": "mappingproxy",
+  "TERMS": "mappingproxy"
  },
  "motif.packs.kr.identifier": {
   "Identifier": [

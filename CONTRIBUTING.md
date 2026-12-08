@@ -34,7 +34,7 @@
 - 하지 않는 것:
   - 표준 블록의 상태를 바꾸거나 몽키패치하기
   - `motif.agent`의 `_`로 시작하는 내부 경로를 import하기
-  - 다른 Pack을 import하기. 여러 Pack이 함께 쓸 것은 계약으로 만들어 표준 블록으로 올립니다.
+  - 같은 층이나 위층의 Pack을 import하기. 아래층 Pack은 자기 `pyproject.toml`의 의존성에 `motif-pack-<이름>`으로 적었을 때만 import합니다. 같은 층의 여러 Pack이 함께 쓸 것은 계약으로 만들어 표준 블록으로 올립니다.
 - 의존은 한 방향입니다. Pack은 표준 블록을 쓰고, 표준 블록은 Pack을 import하지 않습니다.
 - 승격과 강등:
   - 두 개 이상의 Pack이 같은 모양의 결과를 주고받아야 하면 그 계약을 표준 블록으로 올립니다. 구현이 비슷할 뿐인 중복은 그대로 둡니다.
@@ -45,10 +45,46 @@
 `make lint`가 `scripts/check_boundary.py`를 실행합니다. 이 스크립트는 다음을 확인합니다.
 
 - 표준 블록과 코어 테스트(`tests/`)가 Pack을 import하지 않는지
-- Pack이 공개 경로만 쓰고 다른 Pack을 import하지 않는지, Pack 테스트가 다른 Pack을 import하지 않는지
+- Pack과 Pack 테스트가 공개 경로만 쓰고, 아래층이면서 의존성으로 적은 Pack만 import하는지
+- `locale` Pack이 금액(`Money`)을 다루지 않는지
 - 표준 블록의 문자열에 한글·한자·가나와 국가 전화 코드(`+82` 등)가 없는지. 독스트링과 주석, 전각·CJK 문장 부호는 검사하지 않습니다.
 
 예외 목록(`ALLOWED`)은 비어 있습니다. 언어나 국가 자료는 예외로 두지 말고 Pack에 두세요. 예외는 언어 자료가 아닌데 검사에 걸리는 경우에만, 사유를 적어 추가합니다. 대상이 사라진 예외는 검사가 실패로 보고합니다.
+
+## Pack의 층과 자리
+
+### 층
+
+Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 않습니다.
+
+| 층 | 그룹 | 담는 것 |
+|---|---|---|
+| 1 | `language` | 한 언어의 표현: 수사, 날짜 표현, 문자 정규화 |
+| 2 | `locale` | 한 나라에서 무언가를 식별하고 표기하는 형식: 식별번호, 전화, 주소, 공휴일 |
+| 3 | `format`, `protocol` | 파일과 메시지의 구조 |
+| 4 | `integration` | 외부 서비스 연동 |
+| 5 | `domain` | 금액, 권리, 의무를 판정하는 업무 규칙 |
+| 6 | `governance` | 통제와 규제 |
+
+### 어느 그룹에 둘지
+
+위에서부터 처음 "예"가 나오는 곳에 둡니다.
+
+1. 금액, 비율, 자격, 의무를 계산하거나 판정하나요? → `domain`
+2. 한 나라에서 사람·물건·장소·날짜를 식별하거나 표기하는 형식인가요? → 두 도메인 이상에서 쓰거나 도메인 밖에서도 쓰이면 `locale`, 한 도메인 안에서만 의미가 있으면 그 `domain`
+3. 파일이나 메시지의 구조인가요? → `format`, `protocol`
+4. 외부 서비스 연동인가요? → `integration`
+5. 한 언어의 표현인가요? → `language`
+
+### Pack과 식별자의 이름
+
+| 대상 | 규칙 |
+|---|---|
+| `language` Pack | ISO 639-1 코드(`ko`, `en`)로 짓고 `languages`에 그 코드를 적습니다. |
+| `locale` Pack | ISO 3166-1 코드의 소문자(`kr`)로 짓고 `locales`에 대문자 코드를 적습니다. 도구 동사는 `validate`, `detect`, `normalize`, `parse`, `format`, `mask`, `extract`, `match`, `resolve`만 씁니다. |
+| 그 밖의 Pack | 포맷, 표준, 서비스, 도메인의 낱말로 짓습니다. 나라 이름을 붙이지 않습니다. |
+| 식별자 | ASCII 영어, 세 단어 이하. 공개 이름(`<팩>.<주제>.<동사>`)이 맥락을 주므로 함수 이름에 되풀이하지 않습니다. |
+| 원어 용어 | 식별자로 쓰지 않습니다. `locale`, `domain`, `governance` Pack은 `glossary.py`의 `TERMS`에 원어 용어와 식별자를, `AVOID`에 쓰지 않을 낱말과 대신 쓸 식별자를 적습니다. |
 
 ## 코드 스타일
 
@@ -65,7 +101,7 @@
 | `print` 금지. CLI, 앱 배너, trace, fork 보고, scripts, tests만 예외 | ruff `T20` |
 | `except Exception`은 다시 raise하거나 로그를 남기거나, `noqa: BLE001`로 안전한 값으로 바꾸는 경계임을 표시 | ruff `BLE` |
 | 타입 검사 | mypy strict |
-| 주석 금지. 도구 지시(`type:`, `noqa`, `pragma`, `fmt:`)만 허용 | `scripts/check_style.py` |
+| 주석 금지. 도구 지시(`type:`, `noqa`, `pragma`, `fmt:`)만 허용. `noqa`에는 `# noqa: CODE -- 사유`로 사유를 붙일 수 있음 | `scripts/check_style.py` |
 | docstring은 한 줄. 모델에 가는 도구 설명(`_tools.py`)만 예외 | `scripts/check_style.py` |
 | 에러 메시지는 `src/motif`의 모듈 경로(또는 `{MODULE}:`처럼 계산된 경로)로 시작 | `scripts/check_style.py` |
 | 팩에서 `float()` 금지 | `scripts/check_style.py` |
@@ -73,9 +109,26 @@
 | 테스트 파일 이름은 `tests/<영역>/test_<영역>_<주제>.py`, 팩은 `packs/<그룹>/<팩>/tests/test_<팩>_<주제>.py` | `scripts/check_style.py` |
 | 팩 폴더의 그룹이 `Pack(group=...)`과 같음 | `scripts/check_naming.py` |
 | 공개 이름 문법과 동사, 팩 이름 | `scripts/check_naming.py` |
-| 표준 블록과 Pack의 경계 | `scripts/check_boundary.py` |
+| 표준 블록과 Pack의 경계, Pack의 층 | `scripts/check_boundary.py` |
+| 팩 소스: 순환 복잡도 10 이하, 인자 6개 이하, 위치 인자 4개 이하(`ctx` 포함), bool은 키워드 전용, ASCII 이름, 쓰이지 않는 `noqa` 금지 | ruff `C90`, `PLR0912`, `PLR0913`, `PLR0917`, `FBT001`, `FBT002`, `PLC2401`, `PLC2403`, `RUF100` |
+| 팩 함수의 모양(아래 표) | `scripts/check_shape.py` |
+| 팩 식별자는 세 단어 이하, 약어와 용어표가 피하는 낱말 금지. 언어·국가 Pack 이름과 `locale` 동사 | `scripts/check_naming.py` |
+| 공개 글(추적 파일, 커밋 메시지, PR 제목과 설명)은 코드가 하는 일만 설명 | `scripts/check_wording.py`, CI `wording` 작업 |
 | 공개 이름, 시그니처, 팩 도구 ID, Profile 설정이 바뀌면 스냅샷 갱신 | `tests/project/test_project_public_surface.py` |
 | 커버리지 85% 이상 | pytest-cov |
+
+`scripts/check_shape.py`가 팩 소스에서 검사하는 모양입니다. 정당한 예외는 그 줄에 `# noqa: MOTnnn -- 사유`를 붙입니다. 사유 없는 `noqa`는 실패합니다.
+
+| 코드 | 규칙 |
+|---|---|
+| `MOT101` | 기본값이 있는 인자는 키워드 전용(`*` 뒤) |
+| `MOT102` | 세 개 이상의 고정 길이 튜플을 돌려주지 않음. frozen dataclass로 돌려줌 |
+| `MOT103` | 함수 본문의 숫자는 0, 1, 2, 10, 100만. 나머지는 이름 붙은 모듈 상수 |
+| `MOT104` | 같은 변수를 세 가지 이상의 문자열과 비교하지 않음. 상태는 enum으로 |
+| `MOT105` | 루프 안에서 바뀌는 이름은 10개 이하. 상태는 객체 하나에 |
+| `MOT106` | 다섯 번 이상 이어지는 분기 대신 경우별 함수 표 |
+| `MOT107` | `noqa`에는 사유 |
+| `MOT108` | 숫자 낱말로 지은 상수 이름 금지(`TWELVE`) |
 
 `scripts/check_style.py`는 CI를 실패시키지 않는 경고(`warn`)도 출력합니다. 팩 모듈이 300줄을 넘을 때, 팩의 `_tools.py`가 150줄을 넘을 때, 팩 안의 한 폴더에 서로 다른 모듈과 폴더가 8개를 넘을 때입니다. 경고가 나오면 주제를 나누거나 영역 폴더로 묶을지 검토합니다.
 
@@ -122,13 +175,24 @@
 - docstring에는 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 적습니다. 사용 예는 `docs/`에 둡니다.
 - `_tools.py`의 docstring은 모델이 읽는 도구 설명입니다. 받는 값, 돌려주는 값, 값의 형식을 적습니다.
 - 코드와 메시지는 영어로, CHANGELOG와 `*.ko.md`는 한국어로 씁니다.
-- 코드, docstring, 커밋 메시지에 사업이나 상품 정보를 적지 않습니다.
+- 코드, docstring, 문서, 커밋 메시지, PR에 사업이나 상품 정보를 적지 않습니다. 걸러낼 표현은 `scripts/wording.sha256`에 해시로만 둡니다.
 
 **테스트**
 - 테스트 함수 이름은 동작을 서술하는 문장으로 씁니다.
 - 에러 경로마다 테스트를 둡니다. 팩은 커버리지 100%를 유지합니다.
 - 테스트에서 네트워크를 쓰지 않습니다. 외부 연동은 가짜 transport로 시험합니다.
 - 기대값은 근사가 아니라 정확한 값으로 적습니다.
+
+### 규정 기반 Pack
+
+법이나 규정의 수치로 계산하는 Pack(세무, 노무, 보상 기준 등)은 아래를 따릅니다. 검사는 처음 규정 기반 Pack을 들일 때 CI에 더합니다.
+
+- 규정 수치와 항목은 `_rules/y<연도>/<주제>.py`에 둡니다. 이 모듈에는 frozen dataclass 인스턴스와 상수만 두고, 함수, 분기, 입출력은 두지 않습니다.
+- 규칙 항목은 `id`(ASCII), `term`(원어 용어), `source`(근거 조문), `effective`(적용 기간)를 가집니다.
+- 로직 모듈은 규정 수치를 직접 쓰지 않고 규칙 데이터를 읽습니다. 항목별 처리는 분기 대신 규칙 표를 읽는 엔진 하나로 합니다.
+- 연도가 바뀌면 연도 폴더를 더합니다. 지난 연도는 오류만 고치고 CHANGELOG에 적습니다.
+- 계산 결과는 `applied`(적용한 규칙 id)를 담고, Verifier는 같은 규칙 데이터로 다시 계산합니다.
+- 규칙 id마다 테스트가 하나 이상 있고, 기대값은 공식 계산 사례에서 가져옵니다.
 
 ## 성장 기준
 
@@ -147,7 +211,7 @@
 ### 새 팩 체크리스트
 
 1. `uv run python scripts/new_pack.py <이름> --group <그룹>`
-2. 주제 모듈, `_tools.py`, `profile`을 채우고 `packs/<그룹>/<팩>/tests/`에 테스트를 둡니다(커버리지 100%).
+2. 주제 모듈, `_tools.py`, `profile`을 채우고 `packs/<그룹>/<팩>/tests/`에 테스트를 둡니다(커버리지 100%). `locale`, `domain`, `governance` Pack은 생성된 `glossary.py`에 원어 용어를 적습니다.
 3. `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`로 스냅샷을 갱신하고, 패키징 테스트의 팩 목록에 추가합니다.
 4. `make quality`, `uv run python scripts/test_pack.py <이름>`, `make dist-check`가 통과하는지 확인합니다.
 5. 첫 릴리스 전에 PyPI와 TestPyPI에 `motif-pack-<이름>` 프로젝트의 pending trusted publisher(저장소 `motif-agent/motif-agent`, 워크플로 `publish.yml`, 환경 `pypi`/`testpypi`)를 등록합니다.

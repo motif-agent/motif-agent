@@ -20,6 +20,21 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: uv sync --frozen
       - run: make quality
+  wording:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 scripts/check_wording.py --commits "origin/${BASE_REF}..HEAD" --env PULL_TEXT
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PULL_TEXT: |
+            ${{ github.event.pull_request.title }}
+
+            ${{ github.event.pull_request.body }}
   postgres:
     runs-on: ubuntu-latest
     services:

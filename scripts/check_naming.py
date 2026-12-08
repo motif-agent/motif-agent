@@ -1,6 +1,7 @@
 """Check public names: import paths, standard block names and installed packs."""
 
 import argparse
+import ast
 import hashlib
 import importlib
 import inspect
@@ -27,6 +28,12 @@ PUBLIC_TREES = ("agent/blocks", "agent/contracts", "packs")
 NOUN_BLOCKS = frozenset({"guardrail"})
 ABBREVIATIONS = {
     "amt": "amount",
+    "cnt": "count",
+    "idx": "index",
+    "msg": "message",
+    "num": "number",
+    "tmp": "temporary",
+    "val": "value",
     "calc": "calculate",
     "cfg": "configuration",
     "doc": "document",
@@ -49,6 +56,14 @@ RESERVED_DIGESTS = frozenset(
 )
 STANDARD_NUMBER = re.compile(r"^(base|crc|iso|md|sha|utf)\d+$")
 PACKS_PACKAGE = "motif.packs"
+MAX_WORDS = 3
+CODE = re.compile(r"^[a-z]{2}$")
+WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z]|[0-9]|$)|[A-Z]?[a-z]+|[0-9]+")
+GLOSSARY = "glossary.py"
+GLOSSARY_GROUPS = frozenset({"locale", "domain", "governance"})
+LOCALE_VERBS = frozenset(
+    {"detect", "extract", "format", "mask", "match", "normalize", "parse", "resolve", "validate"}
+)
 BLOCKS_PACKAGE = "motif.agent.blocks"
 CONTRACTS_PACKAGE = "motif.agent.contracts"
 SDK_MODULES = ("motif.agent.sdk.naming", "motif.agent.sdk.profile")
@@ -168,6 +183,90 @@ def placement_problems(pack: Pack, project: PackProject | None) -> list[str]:
     return []
 
 
+def group_problems(pack: Pack) -> list[str]:
+    found: list[str] = []
+    if pack.group == "language" and not (CODE.fullmatch(pack.name) and pack.name in pack.languages):
+        found.append("a language pack is named by its ISO 639-1 code and lists it in languages")
+    if pack.group != "locale":
+        return found
+    if not (CODE.fullmatch(pack.name) and pack.name.upper() in pack.locales):
+        found.append("a locale pack is named by its ISO 3166-1 code and lists it in locales")
+    routes = [declaration.registered.route for declaration in pack.declarations.tools]
+    for _, resource, action in routes:
+        if action not in LOCALE_VERBS:
+            found.append(
+                f"tool {resource}.{action}: a locale pack identifies and writes things; "
+                f"{action!r} decides, so it belongs in a domain pack"
+            )
+    return found
+
+
+def identifier_words(name: str) -> list[str]:
+    bare = name.strip("_")
+    if "_" in bare or bare.islower() or bare.isupper():
+        return [word.lower() for word in bare.split("_") if word]
+    return [word.lower() for word in WORD.findall(bare)]
+
+
+def identifiers(tree: ast.AST) -> Iterator[tuple[int, str]]:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            yield node.lineno, node.name
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            yield node.lineno, node.id
+        elif isinstance(node, ast.arg):
+            yield node.lineno, node.arg
+        elif isinstance(node, ast.TypeAlias):
+            yield node.lineno, node.name.id
+
+
+def glossary_table(path: Path, table: str) -> dict[str, str]:
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign) and [getattr(t, "id", None) for t in node.targets] == [
+            table
+        ]:
+            value = node.value.args[0] if isinstance(node.value, ast.Call) else node.value
+            found = ast.literal_eval(value)
+            if isinstance(found, dict):
+                return {str(key): str(name) for key, name in found.items()}
+    return {}
+
+
+def identifier_problems(path: Path, avoided: Mapping[str, str]) -> Iterator[str]:
+    seen: set[str] = set()
+    for line, name in identifiers(ast.parse(path.read_text(encoding="utf-8"))):
+        words = identifier_words(name)
+        if name in seen or name.startswith("__"):
+            continue
+        seen.add(name)
+        where = f"{path.relative_to(ROOT).as_posix()}:{line}: {name}"
+        if len(words) > MAX_WORDS:
+            yield f"{where}: {len(words)} words; the pack, module and verb carry the rest"
+        for word in words:
+            if word in ABBREVIATIONS:
+                yield f"{where}: {word!r} is an abbreviation; write {ABBREVIATIONS[word]!r}"
+            if word in avoided:
+                yield f"{where}: the glossary names this {avoided[word]!r}, not {word!r}"
+
+
+def source_problems() -> list[str]:
+    found: list[str] = []
+    for project in pack_projects(ROOT):
+        glossary = project.source / GLOSSARY
+        avoided: dict[str, str] = {}
+        if project.group in GLOSSARY_GROUPS:
+            if not glossary.is_file():
+                found.append(
+                    f"pack {project.name}: a {project.group} pack keeps its terms in {GLOSSARY}"
+                )
+            else:
+                avoided = glossary_table(glossary, "AVOID")
+        for path in sorted(project.source.rglob("*.py")):
+            if path != glossary:
+                found += identifier_problems(path, avoided)
+    return found
+
+
 def pack_problems() -> tuple[int, list[str]]:
     found = find_packs()
     projects = {project.name: project for project in pack_projects(ROOT)}
@@ -186,6 +285,7 @@ def pack_problems() -> tuple[int, list[str]]:
         problems += [f"pack {pack.name}: {problem}" for problem in declared_problems(loaded)]
         placed = placement_problems(loaded, projects.get(pack.name))
         problems += [f"pack {pack.name}: {problem}" for problem in placed]
+        problems += [f"pack {pack.name}: {problem}" for problem in group_problems(loaded)]
     return len(found), problems
 
 
@@ -302,6 +402,10 @@ def main(argv: list[str] | None = None) -> int:
         failures += packs
         if not packs:
             print(f"ok  {count} installed packs are well named and sit in their group's folder")
+    sources = source_problems()
+    failures += sources
+    if not sources:
+        print("ok  pack identifiers are short, spelled out and follow each pack's glossary")
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     return 1 if failures else 0

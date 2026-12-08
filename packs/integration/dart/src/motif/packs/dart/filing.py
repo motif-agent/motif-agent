@@ -66,7 +66,7 @@ class FilingPage:
         }
 
 
-def _day(value: str | date, field: str = "date") -> date:
+def _day(value: str | date, field: str) -> date:
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
@@ -83,8 +83,8 @@ def encode(
     corp_code: str,
     start: str | date,
     end: str | date,
-    kind: str | None = None,
     *,
+    kind: str | None = None,
     page: int = 1,
     count: int = MAX_COUNT,
 ) -> dict[str, str]:
@@ -155,19 +155,19 @@ def parse(payload: Any) -> FilingPage:
 
 
 @pack.block(role="dart.filing.fetch", description="List a company's filings in a date range.")
-async def fetch(
+async def fetch(  # noqa: PLR0913 -- mirrors the OpenDART list query parameters
     ctx: Context,
     corp_code: str,
     start: str | date,
     end: str | date,
-    kind: str | None = None,
     *,
+    kind: str | None = None,
     page: int = 1,
     count: int = MAX_COUNT,
     provider: str = PROVIDER,
 ) -> FilingPage:
     """Block ``dart.filing.fetch``: one page of filings, through the app's ``dart`` provider."""
-    query = encode(corp_code, start, end, kind, page=page, count=count)
+    query = encode(corp_code, start, end, kind=kind, page=page, count=count)
     return parse(await _http.get(ctx, provider, PATH, query))
 
 

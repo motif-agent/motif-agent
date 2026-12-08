@@ -1,36 +1,14 @@
 import re
-from collections.abc import Sequence
+from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from types import MappingProxyType
 
 from motif.agent.contracts import ParsedNumber
-from motif.agent.contracts.number import MAX_DIGITS, PRECISION, WINDOW, convert, normalize, search
+from motif.agent.contracts.number import PRECISION, WINDOW, normalize, search
+from motif.packs.en._walk import ARTICLES, HALF, HUNDRED, ONES, SCALES, TENS, walk
 
 MODULE = "packs/en/number.py"
 MAX_RUN = 32
-ONES = MappingProxyType(
-    {
-        word: value
-        for value, word in enumerate(
-            "zero one two three four five six seven eight nine ten eleven twelve thirteen "
-            "fourteen fifteen sixteen seventeen eighteen nineteen".split()
-        )
-    }
-)
-TENS = MappingProxyType(
-    {
-        word: value * 10
-        for value, word in enumerate(
-            "twenty thirty forty fifty sixty seventy eighty ninety".split(), start=2
-        )
-    }
-)
-HUNDRED = "hundred"
-HALF = "half"
-SCALES = MappingProxyType(
-    {"thousand": 10**3, "million": 10**6, "billion": 10**9, "trillion": 10**12}
-)
-ARTICLES = frozenset({"a", "an"})
 APPROXIMATE = (
     "approximately",
     "approx.",
@@ -70,69 +48,6 @@ TOKEN = re.compile(
     re.IGNORECASE,
 )
 JOINER = re.compile(r"[\s-]+")
-
-
-def _walk(words: Sequence[str]) -> tuple[int, Decimal, str]:
-    """The longest prefix that reads as one number, its value, and why reading stopped there."""
-    total = small = Decimal(0)
-    last, last_scale, before = "", 10**15, ""
-    longest, value = 0, Decimal(0)
-    for index, word in enumerate(words):
-        following = words[index + 1] if index + 1 < len(words) else ""
-        complete = True
-        if word == "and":
-            halved = list(words[index + 1 : index + 3]) == ["a", HALF]
-            if halved and last in ("ones", "tens", "arabic", "hundred", "scale"):
-                before, last = last, "and"
-            elif last not in ("hundred", "scale") or not (following in ONES or following in TENS):
-                return longest, value, "has a misplaced 'and'"
-            complete = False
-        elif word == HALF:
-            if last != "and a":
-                return longest, value, "has a misplaced 'half'"
-            if before == "scale":
-                total, last = total + Decimal(last_scale) / 2, "half"
-            elif before == "hundred":
-                small, last = small + 50, "half"
-            else:
-                small, last = small + Decimal("0.5"), "fraction"
-        elif word in ARTICLES and last == "and":
-            last, complete = "and a", False
-        elif word in ARTICLES:
-            if last or not (following == HUNDRED or following in SCALES):
-                return longest, value, f"has a misplaced {word!r}"
-            small, last, complete = Decimal(1), "article", False
-        elif word in ONES:
-            if last in ("ones", "arabic", "article", "half", "fraction") or (
-                last == "tens" and ONES[word] >= 10
-            ):
-                return longest, value, "has two numbers in a row"
-            small, last = small + ONES[word], "ones"
-        elif word in TENS:
-            if last in ("ones", "tens", "arabic", "article", "half", "fraction"):
-                return longest, value, "has two numbers in a row"
-            small, last = small + TENS[word], "tens"
-        elif word == HUNDRED:
-            if last not in ("ones", "article", "arabic", "") or small >= 100:
-                return longest, value, "misplaces 'hundred'"
-            small, last = (small if last else Decimal(1)) * 100, "hundred"
-        elif word in SCALES:
-            scale = SCALES[word]
-            if scale >= last_scale or last in ("scale", "half"):
-                return longest, value, f"misplaces {word!r}"
-            total += (small if last else Decimal(1)) * scale
-            small, last, last_scale = Decimal(0), "scale", scale
-        else:
-            rest = words[index + 1 :]
-            if last and not (last == "scale" and any(w == HUNDRED or w in SCALES for w in rest)):
-                return longest, value, "has two numbers in a row"
-            reading = convert(word)
-            if reading is None:
-                return longest, value, f"has more than {MAX_DIGITS} digits"
-            small, complete, last = reading, last != "scale", "arabic"
-        if complete:
-            longest, value = index + 1, total + small
-    return longest, value, ""
 
 
 def _words(text: str) -> list[str] | None:
@@ -181,9 +96,10 @@ def parse(text: str) -> ParsedNumber:
     if words is None:
         raise ValueError(f"{MODULE}: text: {text!r} is not an English number")
     with localcontext(prec=PRECISION):
-        _, value, problem = _walk(words)
-        if problem:
-            raise ValueError(f"{MODULE}: text: {text!r} {problem}")
+        walked = walk(words)
+        if walked.problem:
+            raise ValueError(f"{MODULE}: text: {text!r} {walked.problem}")
+        value = walked.value
         start = len(text) - len(text.lstrip())
         end = len(text.rstrip())
         return ParsedNumber(
@@ -217,13 +133,20 @@ def _approximate_before(text: str, start: int) -> bool:
     return False
 
 
-def _suffixed(text: str, start: int, stop: int, value: Decimal) -> tuple[int, Decimal, bool]:
+@dataclass(frozen=True)
+class _Suffixed:
+    stop: int
+    value: Decimal
+    plain: bool
+
+
+def _suffixed(text: str, start: int, stop: int, value: Decimal) -> _Suffixed:
     suffix = SUFFIX.match(text, stop)
     if suffix is None:
-        return stop, value, True
+        return _Suffixed(stop, value, plain=True)
     if start > 0 and text[start - 1] in CURRENCIES:
-        return suffix.end(), value * SUFFIXES[suffix.group().lower()], True
-    return stop, value, suffix.group().lower() == "m"
+        return _Suffixed(suffix.end(), value * SUFFIXES[suffix.group().lower()], plain=True)
+    return _Suffixed(stop, value, plain=suffix.group().lower() == "m")
 
 
 def _reading(
@@ -232,7 +155,8 @@ def _reading(
     start, stop = span
     if ORDINAL_AFTER.match(text, stop):
         return None
-    stop, value, plain = _suffixed(text, start, stop, value)
+    suffixed = _suffixed(text, start, stop, value)
+    stop, value, plain = suffixed.stop, suffixed.value, suffixed.plain
     sign = search(SIGN_BEFORE, text, start)
     if sign is not None and (after is None or text[after : sign.start()].strip()):
         start, value = sign.start(), -value
@@ -252,7 +176,8 @@ def extract(text: str) -> tuple[ParsedNumber, ...]:
             words = [match.group().lower() for match in run]
             index = 0
             while index < len(run):
-                longest, value, _ = _walk(words[index : index + MAX_RUN])
+                walked = walk(words[index : index + MAX_RUN])
+                longest, value = walked.length, walked.value
                 if longest == 0:
                     index += 1
                     continue

@@ -1,4 +1,5 @@
 import re
+from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from types import MappingProxyType
 
@@ -6,6 +7,8 @@ from motif.agent.contracts import ParsedNumber
 from motif.agent.contracts.number import MAX_DIGITS, PRECISION, WINDOW, convert, normalize, search
 
 MODULE = "packs/ko/number.py"
+MYRIAD = 10**4
+ORDINAL_WINDOW = 3
 MAX_LENGTH = 100
 DIGITS = MappingProxyType(
     {
@@ -204,7 +207,7 @@ def _advance(state: State, kind: str | None, token: str) -> State | str:
     if current is None and not section and total:
         return f"needs a count before {token}"
     section += Decimal(0) if current is None else current
-    return total + (section or Decimal(1)) * unit, Decimal(0), None, 10**4, unit
+    return total + (section or Decimal(1)) * unit, Decimal(0), None, MYRIAD, unit
 
 
 def _value(state: State) -> Decimal:
@@ -295,7 +298,15 @@ def _word_ends(text: str, end: int) -> bool:
     return not HANGUL.fullmatch(following) or text.startswith(PARTICLES, end)
 
 
-def _counter_at(text: str, end: int) -> tuple[str, int, bool, bool] | None:
+@dataclass(frozen=True)
+class _Counter:
+    word: str
+    end: int
+    spaced: bool
+    approximate: bool
+
+
+def _counter_at(text: str, end: int) -> _Counter | None:
     position = end
     approximate = text.startswith("여", position)
     position += approximate
@@ -304,16 +315,15 @@ def _counter_at(text: str, end: int) -> tuple[str, int, bool, bool] | None:
     counter = COUNTER.match(text, position)
     if counter is None:
         return None
-    return counter.group(), counter.end(), spaced, approximate
+    return _Counter(counter.group(), counter.end(), spaced, approximate)
 
 
-def _hangul_counted(text: str, end: int, single: bool, last: str) -> bool:
+def _hangul_counted(text: str, end: int, *, single: bool, last: str) -> bool:
     found = _counter_at(text, end)
     if found is None:
         return False
-    counter, after, spaced, approximate = found
-    loose = single or last in LOOSE_UNITS or counter not in ATTACHED_COUNTERS
-    return (spaced or approximate or not loose) and _word_ends(text, after)
+    loose = single or last in LOOSE_UNITS or found.word not in ATTACHED_COUNTERS
+    return (found.spaced or found.approximate or not loose) and _word_ends(text, found.end)
 
 
 def _approximate_after(text: str, end: int) -> bool:
@@ -326,7 +336,7 @@ def _approximate_after(text: str, end: int) -> bool:
     found = _counter_at(text, end)
     if found is None:
         return False
-    after = found[1]
+    after = found.end
     return text.startswith(COUNTED_APPROXIMATE, after) or (
         text[after : after + 1].isspace() and text.startswith(SPACED_APPROXIMATE, after + 1)
     )
@@ -342,7 +352,7 @@ def _digits_end(text: str, end: int, last: re.Match[str]) -> bool:
     return last.lastgroup == "arabic" or joined or not HANGUL.fullmatch(following)
 
 
-def _prefixes(text: str, start: int, hangul_only: bool) -> list[tuple[re.Match[str], State]]:
+def _prefixes(text: str, start: int, *, hangul_only: bool) -> list[tuple[re.Match[str], State]]:
     found: list[tuple[re.Match[str], State]] = []
     state = START_STATE
     position = start
@@ -373,7 +383,7 @@ def _sign_start(text: str, start: int) -> int:
 
 
 def _numbered(text: str, start: int) -> bool:
-    before = text[max(0, start - 3) : start]
+    before = text[max(0, start - ORDINAL_WINDOW) : start]
     if "제" not in before:
         return False
     if before[-1:].isspace():
@@ -383,7 +393,7 @@ def _numbered(text: str, start: int) -> bool:
 
 def _reading(text: str, start: int) -> ParsedNumber | None:
     hangul_only = not text[start].isdigit()
-    prefixes = _prefixes(text, start, hangul_only)
+    prefixes = _prefixes(text, start, hangul_only=hangul_only)
     for count in range(len(prefixes), 0, -1):
         last, state = prefixes[count - 1]
         end = last.end()
@@ -391,7 +401,7 @@ def _reading(text: str, start: int) -> ParsedNumber | None:
         if hangul_only:
             if single and last.group() not in LONE_UNITS:
                 continue
-            if not _hangul_counted(text, end, single, last.group()):
+            if not _hangul_counted(text, end, single=single, last=last.group()):
                 continue
         elif not _digits_end(text, end, last):
             continue

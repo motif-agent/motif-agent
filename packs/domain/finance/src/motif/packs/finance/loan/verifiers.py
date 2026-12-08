@@ -2,15 +2,27 @@
 
 import json
 from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any
 
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
-from motif.packs.finance._common import MAX_TEXT, PRECISION, bounded, rounded
+from motif.packs.finance._common import MAX_TEXT, MONTHS_PER_YEAR, PRECISION, bounded, rounded
 from motif.packs.finance.loan import interest, schedule
 
 MODULE = "packs/finance/loan/verifiers.py"
 ROW_FIELDS = ("period", "payment", "interest", "principal", "balance")
+
+
+@dataclass(frozen=True)
+class _Row:
+    period: int
+    payment: Decimal
+    interest: Decimal
+    principal: Decimal
+    balance: Decimal
+
+
 DEFAULT_PLACES = 2
 
 
@@ -121,52 +133,44 @@ class RepaymentVerifier:
             yield Diagnostic("schedule_mismatch", at("rows"), f"{len(read)} rows for {months}")
         balance = loan
         with localcontext(prec=PRECISION):
-            for index, (period, payment, charged, part, left) in enumerate(read):
-                row = f"rows.{index}"
-                yield from self._row_problems(
-                    row, index, period, payment, charged, part, left, balance, yearly, places
-                )
-                if index < min(len(read), months) - 1 and part != expected.rows[index].principal:
+            for index, current in enumerate(read):
+                yield from self._row_problems(index, current, balance, yearly=yearly, places=places)
+                last = index >= min(len(read), months) - 1
+                if not last and current.principal != expected.rows[index].principal:
                     yield Diagnostic(
                         "method_mismatch",
-                        at(f"{row}.principal"),
-                        f"{method} repays {expected.rows[index].principal}, not {part}",
+                        at(f"rows.{index}.principal"),
+                        f"{method} repays {expected.rows[index].principal}, "
+                        f"not {current.principal}",
                     )
-                balance = left
+                balance = current.balance
         if balance != 0:
             yield Diagnostic("balance_unpaid", at("rows"), f"{balance} is left")
-        repaid = sum((row[3] for row in read), Decimal(0))
+        repaid = sum((row.principal for row in read), Decimal(0))
         if repaid != loan:
             yield Diagnostic("principal_mismatch", at("rows"), f"{repaid} repaid of {loan}")
 
     def _row_problems(
-        self,
-        row: str,
-        index: int,
-        period: int,
-        payment: Decimal,
-        charged: Decimal,
-        part: Decimal,
-        left: Decimal,
-        balance: Decimal,
-        yearly: Decimal,
-        places: int,
+        self, index: int, current: _Row, balance: Decimal, *, yearly: Decimal, places: int
     ) -> Iterator[Diagnostic]:
         at = self._target
-        if period != index + 1:
+        row = f"rows.{index}"
+        if current.period != index + 1:
             yield Diagnostic("schedule_mismatch", at(f"{row}.period"), f"expected {index + 1}")
         try:
-            owed = rounded(balance * yearly / 12, places)
+            owed = rounded(balance * yearly / MONTHS_PER_YEAR, places)
         except ValueError as error:
             raise _invalid(at(f"{row}.interest"), str(error)) from None
-        if charged != owed:
+        if current.interest != owed:
             yield Diagnostic("interest_mismatch", at(f"{row}.interest"), f"expected {owed}")
-        if payment != charged + part:
-            yield Diagnostic("payment_mismatch", at(f"{row}.payment"), f"expected {charged + part}")
-        if left != balance - part:
-            yield Diagnostic("balance_mismatch", at(f"{row}.balance"), f"expected {balance - part}")
+        paid = current.interest + current.principal
+        if current.payment != paid:
+            yield Diagnostic("payment_mismatch", at(f"{row}.payment"), f"expected {paid}")
+        remaining = balance - current.principal
+        if current.balance != remaining:
+            yield Diagnostic("balance_mismatch", at(f"{row}.balance"), f"expected {remaining}")
 
-    def _row(self, row: Any, index: int) -> tuple[int, Decimal, Decimal, Decimal, Decimal]:
+    def _row(self, row: Any, index: int) -> _Row:
         target = self._target(f"rows.{index}")
         values = [_entry(row, key, f"{target}.{key}") for key in ROW_FIELDS]
         period = _whole(values[0], f"{target}.period")
@@ -174,7 +178,7 @@ class RepaymentVerifier:
             _number(value, f"{target}.{key}")
             for key, value in zip(ROW_FIELDS[1:], values[1:], strict=True)
         )
-        return period, payment, charged, part, left
+        return _Row(period, payment, charged, part, left)
 
     def _target(self, path: str) -> str:
         return _within(path, self._field)

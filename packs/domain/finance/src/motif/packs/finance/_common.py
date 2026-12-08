@@ -12,6 +12,7 @@ from decimal import (
 )
 
 PRECISION = 50
+MONTHS_PER_YEAR = 12
 MAX_MONTHS = 1200
 MAX_PLACES = 12
 MAX_DIGITS = 50

@@ -228,6 +228,26 @@
 - 에러 메시지의 경로 두 곳(`sdk/agents/agent_calls.py`, `app/checks.py`)을 고치고, `ext/storage/postgres.py`의 `TypeVar`를 PEP 695 문법으로 바꿨습니다.
 - CONTRIBUTING에 "코드 스타일" 절을 추가해, CI가 검사하는 규칙과 리뷰로 지키는 규칙을 나눴습니다.
 
+### Pack 층과 구현 규칙 검사
+
+- Pack은 층을 가집니다: `language` → `locale` → `format`·`protocol` → `integration` → `domain` → `governance`. Pack은 아래층 Pack만, 자기 `pyproject.toml`의 의존성에 `motif-pack-<이름>`으로 적었을 때 import할 수 있습니다. `scripts/check_boundary.py`가 검사하고, `locale` Pack이 금액(`Money`)을 다루는지도 검사합니다.
+- 팩 소스에 ruff 규칙을 더했습니다: 순환 복잡도 10(`C90`), 인자 6개와 위치 인자 4개(`PLR0913`, `PLR0917`), 분기 수(`PLR0912`), bool 위치 인자 금지(`FBT001`, `FBT002`), ASCII 이름(`PLC2401`, `PLC2403`), 쓰이지 않는 `noqa`(`RUF100`). `noqa`에는 `# noqa: CODE -- 사유`로 사유를 붙일 수 있습니다.
+- `scripts/check_shape.py`(`make lint`): 기본값 있는 인자는 키워드 전용, 세 개 이상의 튜플 대신 dataclass, 함수 본문의 숫자는 이름 붙은 상수, 문자열 상태 대신 enum, 루프 안의 상태는 객체 하나, 긴 분기 사슬 대신 경우별 함수 표, 사유 없는 `noqa` 금지(`MOT101`–`MOT108`).
+- `scripts/check_naming.py`: 팩 식별자는 세 단어 이하이고 약어를 쓰지 않습니다. `locale`, `domain`, `governance` Pack은 `glossary.py`(원어 용어와 식별자, 피하는 낱말)를 두고, 식별자는 그 낱말을 쓰지 않습니다. `language` Pack은 ISO 639-1 코드, `locale` Pack은 ISO 3166-1 코드로 짓고, `locale` Pack의 도구는 식별·표기 동사만 씁니다.
+- `scripts/check_wording.py`(`make lint`와 PR CI): 추적 파일, PR의 커밋 메시지와 제목·설명이 코드가 하는 일만 설명하는지 해시로 검사합니다.
+- `scripts/new_pack.py`가 `language`·`locale` Pack에 코드를 적고, `locale`·`domain`·`governance` Pack에 `glossary.py`와 그 테스트를 만듭니다.
+- 규칙에 맞춰 팩 코드를 정리했습니다: `en`·`zh`의 수 읽기는 상태 객체와 낱말별 처리 함수로 나눠 비공개 모듈(`en/_walk.py`, `zh/_hanzi.py`)로 옮겼고, `ko`의 날짜 읽기는 읽기 함수 표를 씁니다. 상환표 검증, IRR 구간, 한국어 단위어는 튜플 대신 dataclass를 씁니다. 관례 숫자(한 해의 달 수, 30/360 일수, 검증번호 자리, 전화번호 자리)는 이름 붙은 상수입니다.
+- `kr`, `finance`에 `glossary.py`를 더했습니다.
+
+**호환되지 않는 변경**: 선택 인자를 키워드 전용으로 바꿨습니다.
+
+| 이전 | 이후 |
+|---|---|
+| `dart.filing.fetch(ctx, corp, start, end, "A")`, `filing.encode(corp, start, end, "A")` | `kind="A"` |
+| `dart.statement.fetch(ctx, corp, year, report, "CFS")`, `statement.parse(payload, "CFS")` | `division="CFS"` |
+| `finance` 도구 함수의 `convention`, `method`, `places` | 키워드로 넘김 |
+| `ko` 도구 `decompose_hangul(text, True)` | `initials=True` |
+
 ### Pack: `finance`
 
 - 이자, 대출 상환, NPV, IRR을 `Decimal`로 결정적으로 계산합니다. 모델이나 네트워크를 부르지 않습니다.

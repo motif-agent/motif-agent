@@ -23,7 +23,7 @@ async def parse_quantity(text: str) -> dict[str, Any]:
     return quantity.parse(text).to_dict()
 
 
-async def decompose_hangul(text: str, initials: bool = False) -> str:
+async def decompose_hangul(text: str, *, initials: bool = False) -> str:
     """Split Hangul syllables into letters; with initials, keep only each first consonant."""
     return hangul.decompose(text, initials=initials)
 

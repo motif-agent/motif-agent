@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
 ONE_DIRECTIVE = (
     r"#\s*(?:"
-    r"noqa(?::\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?"
+    r"noqa(?::\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*(?:\s+--\s+\S[^#]*)?)?"
     r"|type:\s*ignore(?:\[[a-z0-9_-]+(?:\s*,\s*[a-z0-9_-]+)*\])?"
     r"|pragma:\s*no\s+(?:cover|branch)"
     r"|fmt:\s*(?:off|on|skip)"

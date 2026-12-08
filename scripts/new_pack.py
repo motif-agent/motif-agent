@@ -15,6 +15,7 @@ from workspace import pack_projects
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = "scripts/new_pack.py"
+CODES = {"language": ', languages=["{name}"]', "locale": ', locales=["{code}"]'}
 
 PYPROJECT = """[project]
 name = "motif-pack-{name}"
@@ -77,10 +78,28 @@ INIT = '''"""The {name} pack."""
 
 from motif.agent.app.pack import Pack
 
-pack = Pack("{name}", group="{group}", license="Apache-2.0")
+pack = Pack("{name}", group="{group}"{codes}, license="Apache-2.0")
 
 __all__ = ["pack"]
 '''
+
+GLOSSARY_GROUPS = frozenset({"locale", "domain", "governance"})
+GLOSSARY = '''"""The source terms behind the {name} pack's names, and the words its names avoid."""
+
+from types import MappingProxyType
+
+TERMS: MappingProxyType[str, str] = MappingProxyType({{}})
+AVOID: MappingProxyType[str, str] = MappingProxyType({{}})
+
+__all__ = ["AVOID", "TERMS"]
+'''
+
+GLOSSARY_TEST = """from motif.packs.{name} import glossary
+
+
+def test_every_avoided_word_points_to_a_glossary_name() -> None:
+    assert set(glossary.AVOID.values()) <= set(glossary.TERMS.values())
+"""
 
 TEST = """from motif.packs import {name}
 
@@ -153,6 +172,7 @@ def scaffold(root: Path, name: str, group: str, description: str | None) -> Path
         "version": version,
         "python": core["requires-python"],
         "description": description or f"The {name} pack for motif-agent",
+        "codes": CODES.get(group, "").format(name=name, code=name.upper()),
     }
     (project / "pyproject.toml").write_text(PYPROJECT.format(**fields), encoding="utf-8")
     (project / "README.md").write_text(README.format(**fields), encoding="utf-8")
@@ -160,6 +180,10 @@ def scaffold(root: Path, name: str, group: str, description: str | None) -> Path
     (source / "__init__.py").write_text(INIT.format(**fields), encoding="utf-8")
     (source / "py.typed").write_text("", encoding="utf-8")
     (project / "tests" / f"test_{name}_pack.py").write_text(TEST.format(**fields), "utf-8")
+    if group in GLOSSARY_GROUPS:
+        (source / "glossary.py").write_text(GLOSSARY.format(**fields), encoding="utf-8")
+        test = project / "tests" / f"test_{name}_glossary.py"
+        test.write_text(GLOSSARY_TEST.format(**fields), encoding="utf-8")
     path.write_text(updated, encoding="utf-8")
     return project
 

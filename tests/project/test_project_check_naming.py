@@ -255,3 +255,88 @@ def test_a_pack_project_that_is_not_installed_is_reported(
         0,
         ["pack acme: packs/domain/acme is not installed; run uv sync"],
     )
+
+
+def test_language_and_locale_packs_are_named_by_their_codes() -> None:
+    assert checker.group_problems(Pack("ko", group="language", languages=["ko"])) == []
+    assert checker.group_problems(Pack("kr", group="locale", locales=["KR"])) == []
+    assert checker.group_problems(Pack("korean", group="language", languages=["ko"])) == [
+        "a language pack is named by its ISO 639-1 code and lists it in languages"
+    ]
+    assert checker.group_problems(Pack("jp", group="locale", locales=["KR"])) == [
+        "a locale pack is named by its ISO 3166-1 code and lists it in locales"
+    ]
+
+
+def test_a_locale_pack_only_identifies_and_writes() -> None:
+    pack = Pack("kr", group="locale", locales=["KR"])
+    pack.tool(name="identifier.validate")(parse_text)
+    pack.tool(name="income.calculate")(parse_text)
+    assert checker.group_problems(pack) == [
+        "tool kr.income.calculate: a locale pack identifies and writes things; "
+        "'calculate' decides, so it belongs in a domain pack"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "words"),
+    [
+        ("calculate", ["calculate"]),
+        ("_row_problems", ["row", "problems"]),
+        ("MONTHS_PER_YEAR", ["months", "per", "year"]),
+        ("ParsedNumber", ["parsed", "number"]),
+        ("HTTPReply", ["http", "reply"]),
+    ],
+)
+def test_identifiers_split_into_words(name: str, words: list[str]) -> None:
+    assert checker.identifier_words(name) == words
+
+
+def write_pack(root: Path, group: str, files: dict[str, str]) -> Path:
+    project = root / "packs" / group / "acme"
+    source = project / "src" / "motif" / "packs" / "acme"
+    source.mkdir(parents=True)
+    (project / "pyproject.toml").write_text("", "utf-8")
+    for name, text in files.items():
+        (source / name).write_text(text, "utf-8")
+    return source
+
+
+def test_long_abbreviated_and_avoided_identifiers_are_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(checker, "ROOT", tmp_path)
+    glossary = (
+        "from types import MappingProxyType\n\n"
+        'TERMS = MappingProxyType({"주민등록번호": "resident"})\n'
+        'AVOID = MappingProxyType({"rrn": "resident"})\n'
+    )
+    code = "def check_rrn(idx):\n    months_and_a_half = idx\n    return months_and_a_half\n"
+    write_pack(tmp_path, "locale", {"glossary.py": glossary, "number.py": code})
+    found = [problem.split(": ", 2)[1:] for problem in checker.source_problems()]
+    assert found == [
+        ["check_rrn", "the glossary names this 'resident', not 'rrn'"],
+        ["idx", "'idx' is an abbreviation; write 'index'"],
+        ["months_and_a_half", "4 words; the pack, module and verb carry the rest"],
+    ]
+
+
+def test_a_locale_domain_or_governance_pack_needs_a_glossary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(checker, "ROOT", tmp_path)
+    write_pack(tmp_path, "domain", {"rates.py": "RATE = 1\n"})
+    assert checker.source_problems() == ["pack acme: a domain pack keeps its terms in glossary.py"]
+
+
+def test_a_language_pack_needs_no_glossary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(checker, "ROOT", tmp_path)
+    write_pack(tmp_path, "language", {"number.py": "def parse(text):\n    return text\n"})
+    assert checker.source_problems() == []
+
+
+def test_a_glossary_table_is_read_without_importing_it(tmp_path: Path) -> None:
+    path = tmp_path / "glossary.py"
+    path.write_text('AVOID = {"tel": "phone"}\nOTHER = 1\n', "utf-8")
+    assert checker.glossary_table(path, "AVOID") == {"tel": "phone"}
+    assert checker.glossary_table(path, "TERMS") == {}

@@ -9,6 +9,7 @@ from types import MappingProxyType
 from motif.packs.zh import number
 
 MODULE = "packs/zh/date.py"
+MONTHS_PER_YEAR = 12
 MAX_LENGTH = 64
 DAY_WORDS = MappingProxyType(
     {
@@ -119,7 +120,7 @@ PATTERNS = (
 
 
 def _month_after(today: date, months: int) -> tuple[int, int]:
-    year, index = divmod(today.year * 12 + today.month - 1 + months, 12)
+    year, index = divmod(today.year * MONTHS_PER_YEAR + today.month - 1 + months, MONTHS_PER_YEAR)
     return year, index + 1
 
 

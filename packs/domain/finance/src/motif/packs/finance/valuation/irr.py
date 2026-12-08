@@ -1,6 +1,7 @@
 """The lowest rate in [-0.99, 1000] where the value changes sign, on a 0.2% grid, or ValueError."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from decimal import Decimal, localcontext
 
 from motif.packs.finance._common import (
@@ -40,11 +41,18 @@ def _sign(rate: Decimal, flows: Sequence[Decimal]) -> int:
     return (value > 0) - (value < 0)
 
 
-def _bracket(flows: Sequence[Decimal]) -> tuple[Decimal, Decimal, int]:
+@dataclass(frozen=True)
+class _Bracket:
+    low: Decimal
+    high: Decimal
+    below: int
+
+
+def _bracket(flows: Sequence[Decimal]) -> _Bracket:
     low, below = GRID[0], _sign(GRID[0], flows)
     for high in GRID:
         if _sign(high, flows) != below:
-            return low, high, below
+            return _Bracket(low, high, below)
         low = high
     raise ValueError(
         f"{MODULE}: flows: no rate from {LOWEST} to {HIGHEST} makes the net present value 0"
@@ -52,7 +60,8 @@ def _bracket(flows: Sequence[Decimal]) -> tuple[Decimal, Decimal, int]:
 
 
 def _bisected(flows: Sequence[Decimal], digits: int) -> Decimal:
-    low, high, below = _bracket(flows)
+    bracket = _bracket(flows)
+    low, high, below = bracket.low, bracket.high, bracket.below
     tolerance = Decimal(1).scaleb(-(digits + 2))
     while high - low > tolerance:
         middle = (low + high) / 2

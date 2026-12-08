@@ -19,6 +19,7 @@ MAX_PART_BYTES = 16 * 1024 * 1024
 MAX_TOTAL_BYTES = 64 * 1024 * 1024
 MAX_SECTIONS = 1024
 MAX_ELEMENTS = 500_000
+MAX_MIMETYPE_BYTES = 256
 SECTION = re.compile(r"(?:^|/)section[0-9]+\.xml$", re.IGNORECASE)
 OPEN_ERRORS = (zipfile.BadZipFile, ValueError, NotImplementedError, OSError, EOFError)
 ZIP_ERRORS = (*OPEN_ERRORS, zlib.error, lzma.LZMAError, RuntimeError)
@@ -39,7 +40,7 @@ class _Reader:
         self.total = 0
         self.elements = 0
 
-    def read(self, name: str, limit: int | None = None) -> bytes:
+    def read(self, name: str, *, limit: int | None = None) -> bytes:
         limit = MAX_PART_BYTES if limit is None else limit
         info = self.archive.getinfo(name)
         if info.file_size > limit:
@@ -139,7 +140,9 @@ def sections(data: bytes) -> tuple[ElementTree.Element, ...]:
         reader = _Reader(archive)
         if "mimetype" not in reader.names:
             raise ValueError(f"{MODULE}: mimetype: missing part; not an HWPX document")
-        mimetype = reader.read("mimetype", 256).decode("ascii", "replace").strip()
+        mimetype = (
+            reader.read("mimetype", limit=MAX_MIMETYPE_BYTES).decode("ascii", "replace").strip()
+        )
         if mimetype != MIMETYPE:
             raise ValueError(f"{MODULE}: mimetype: {mimetype!r} is not {MIMETYPE!r}")
         return tuple(reader.xml(name) for name in _section_names(reader))

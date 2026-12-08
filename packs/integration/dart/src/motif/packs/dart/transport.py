@@ -16,7 +16,9 @@ MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 class KeyTransport:
     """Key from the argument or ``DART_API_KEY``; bodies over 10 MiB are refused; caller closes."""
 
-    def __init__(self, key: str | None = None, *, upstream: Any = None) -> None:
+    def __init__(  # noqa: MOT101 -- the key is what the transport holds
+        self, key: str | None = None, *, upstream: Any = None
+    ) -> None:
         from motif.agent.bridge.transport import CredentialTransport
 
         self._keyed = CredentialTransport(

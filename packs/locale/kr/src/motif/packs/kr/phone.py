@@ -27,25 +27,28 @@ PREFIXES: MappingProxyType[str, tuple[int, ...]] = MappingProxyType(
     }
 )
 REPRESENTATIVE = re.compile(r"^1[568]\d{6}$")
+COUNTRY_CODE = "+82"
+INTERNATIONAL_CODE = "0082"
+LINE_DIGITS = 4
 
 
 def _digits(text: str) -> str:
     digits = SEPARATORS.sub("", text)
-    if digits.startswith("+82"):
-        rest = digits[3:]
+    if digits.startswith(COUNTRY_CODE):
+        rest = digits[len(COUNTRY_CODE) :]
         digits = rest if rest.startswith("0") else "0" + rest
-    elif digits.startswith("0082"):
-        digits = "0" + digits[4:].removeprefix("0")
+    elif digits.startswith(INTERNATIONAL_CODE):
+        digits = "0" + digits[len(INTERNATIONAL_CODE) :].removeprefix("0")
     return digits
 
 
 def _formatted(digits: str) -> str | None:
     if REPRESENTATIVE.fullmatch(digits):
-        return f"{digits[:4]}-{digits[4:]}"
+        return f"{digits[:LINE_DIGITS]}-{digits[LINE_DIGITS:]}"
     for prefix in sorted(PREFIXES, key=len, reverse=True):
         rest = digits[len(prefix) :]
         if digits.startswith(prefix) and len(rest) in PREFIXES[prefix] and rest.isdigit():
-            middle = len(rest) - 4
+            middle = len(rest) - LINE_DIGITS
             return f"{prefix}-{rest[:middle]}-{rest[middle:]}"
     return None
 

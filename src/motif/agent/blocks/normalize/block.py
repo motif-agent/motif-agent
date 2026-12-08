@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 
 from motif.agent.blocks.normalize.service import DEFAULT_STEPS, NormalizeStep
-from motif.agent.blocks.normalize.settings import steps as steps_setting
+from motif.agent.blocks.normalize.service import steps as steps_setting
 from motif.agent.sdk import Context, block
 
 

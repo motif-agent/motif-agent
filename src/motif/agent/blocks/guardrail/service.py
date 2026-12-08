@@ -5,6 +5,7 @@ from typing import Any, Literal, get_args
 
 from motif.agent.blocks.common import BlockInvalid, compiled_rules, is_name, selected_strings
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, object_schema
+from motif.agent.sdk.profile import Setting
 
 MODULE = "blocks/guardrail/service.py"
 
@@ -165,3 +166,13 @@ async def checked(
         if finding.decision is GuardrailDecision.BLOCK:
             break
     return GuardrailResult(strictest(findings), tuple(findings), stage)
+
+
+def require_checks(value: Sequence[GuardrailCheck]) -> None:
+    if isinstance(value, str) or not all(callable(check) for check in value):
+        raise ValueError("blocks/guardrail/service.py: must be a sequence of guardrail checks")
+
+
+baseline: Setting[Sequence[GuardrailCheck]] = Setting(
+    "guardrail.baseline", check=require_checks, append=True
+)

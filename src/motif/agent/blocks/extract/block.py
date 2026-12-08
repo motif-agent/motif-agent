@@ -10,7 +10,7 @@ from motif.agent.blocks.extract.service import (
     extract_by_model,
     extract_by_patterns,
 )
-from motif.agent.blocks.extract.settings import library as library_setting
+from motif.agent.blocks.extract.service import library as library_setting
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.sdk import Context, block
 

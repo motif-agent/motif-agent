@@ -6,7 +6,7 @@ from motif.agent.blocks.date.service import (
     resolve_by_iso,
     resolve_by_model,
 )
-from motif.agent.blocks.date.settings import rules as rules_setting
+from motif.agent.blocks.date.service import rules as rules_setting
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.sdk import Context, block
 

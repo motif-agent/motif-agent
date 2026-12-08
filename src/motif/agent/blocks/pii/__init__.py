@@ -6,8 +6,8 @@ from motif.agent.blocks.pii.service import (
     Patterns,
     PiiFinding,
     detect,
+    patterns,
 )
-from motif.agent.blocks.pii.settings import patterns
 from motif.agent.blocks.pii.verifiers import PiiVerifier
 
 __all__ = [

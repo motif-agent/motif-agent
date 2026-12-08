@@ -360,9 +360,6 @@
   ],
   "rules": "Setting"
  },
- "motif.agent.blocks.date.settings": {
-  "rules": "Setting"
- },
  "motif.agent.blocks.document": {
   "MAX_PAGES": "int",
   "MAX_PAGE_CHARS": "int",
@@ -454,9 +451,6 @@
   ],
   "library": "Setting"
  },
- "motif.agent.blocks.extract.settings": {
-  "library": "Setting"
- },
  "motif.agent.blocks.generate": {
   "CitationVerifier": [
    "dimension_id:positional_or_keyword",
@@ -541,9 +535,6 @@
    "decision:keyword_only="
   ]
  },
- "motif.agent.blocks.guardrail.settings": {
-  "baseline": "Setting"
- },
  "motif.agent.blocks.normalize": {
   "DEFAULT_STEPS": "tuple",
   "NormalizeStep": "TypeAliasType",
@@ -561,9 +552,6 @@
   "remove_control_characters": [
    "text:positional_or_keyword"
   ],
-  "steps": "Setting"
- },
- "motif.agent.blocks.normalize.settings": {
   "steps": "Setting"
  },
  "motif.agent.blocks.output": {
@@ -614,9 +602,6 @@
    "patterns:keyword_only=",
    "mask:keyword_only="
   ],
-  "patterns": "Setting"
- },
- "motif.agent.blocks.pii.settings": {
   "patterns": "Setting"
  },
  "motif.agent.blocks.ranking": {

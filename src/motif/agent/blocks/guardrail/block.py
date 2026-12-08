@@ -9,7 +9,7 @@ from motif.agent.blocks.guardrail.service import (
     Stage,
     checked,
 )
-from motif.agent.blocks.guardrail.settings import baseline as baseline_setting
+from motif.agent.blocks.guardrail.service import baseline as baseline_setting
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, call_model
 from motif.agent.sdk import Context, block
 

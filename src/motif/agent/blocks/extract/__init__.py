@@ -5,8 +5,8 @@ from motif.agent.blocks.extract.service import (
     Extraction,
     ExtractionInvalid,
     FoundBy,
+    library,
 )
-from motif.agent.blocks.extract.settings import library
 from motif.agent.blocks.extract.verifiers import SpanInSourceVerifier
 
 __all__ = [

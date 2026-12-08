@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from motif.agent.blocks.common import compiled_pattern
+from motif.agent.sdk.profile import Setting
 
 type Patterns = Mapping[str, Sequence[str]]
 
@@ -88,3 +89,6 @@ def masked_text(text: str, findings: Sequence[PiiFinding], mask: str) -> str:
         copied_until = finding.end
     pieces.append(text[copied_until:])
     return "".join(pieces)
+
+
+patterns: Setting[Patterns] = Setting("pii.patterns", check=require_usable_patterns)

@@ -11,7 +11,7 @@ from motif.agent.blocks.pii.service import (
     masked_text,
     require_usable_patterns,
 )
-from motif.agent.blocks.pii.settings import patterns as patterns_setting
+from motif.agent.blocks.pii.service import patterns as patterns_setting
 from motif.agent.sdk import (
     Diagnostic,
     Profile,

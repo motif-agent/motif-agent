@@ -1,5 +1,7 @@
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+
+from motif.agent.sdk.profile import Setting
 
 type NormalizeStep = Callable[[str], str]
 
@@ -28,3 +30,13 @@ DEFAULT_STEPS: tuple[NormalizeStep, ...] = (
     remove_control_characters,
     collapse_whitespace,
 )
+
+
+def require_steps(value: Sequence[NormalizeStep]) -> None:
+    if isinstance(value, str) or not all(callable(step) for step in value):
+        raise ValueError(
+            "blocks/normalize/service.py: must be a sequence of functions from text to text"
+        )
+
+
+steps: Setting[Sequence[NormalizeStep]] = Setting("normalize.steps", check=require_steps)

@@ -7,11 +7,11 @@ from motif.agent.blocks.guardrail.service import (
     GuardrailInvalid,
     GuardrailResult,
     Stage,
+    baseline,
     length_check,
     model_check,
     pattern_check,
 )
-from motif.agent.blocks.guardrail.settings import baseline
 from motif.agent.blocks.guardrail.verifiers import GuardrailVerifier
 
 __all__ = [

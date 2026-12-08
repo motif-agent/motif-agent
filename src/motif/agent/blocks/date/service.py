@@ -12,6 +12,7 @@ from motif.agent.blocks.repository.model import (
     read_within_attempts,
 )
 from motif.agent.sdk import Context
+from motif.agent.sdk.profile import Setting
 
 DecidedBy = Literal["rules", "model"]
 type DateRules = Callable[[str, date], date | None]
@@ -89,3 +90,11 @@ async def resolve_by_model(
     reference = {"today": today.isoformat(), "weekday": today.weekday()}
     request = ModelRequest(prompt or RESOLVE_PROMPT, expression, reference, DATE_SCHEMA)
     return await read_within_attempts(ctx, model, request, answered_date, (DateInvalid,), attempts)
+
+
+def require_rules(value: DateRules) -> None:
+    if not callable(value):
+        raise ValueError("blocks/date/service.py: must be a function of the expression and today")
+
+
+rules: Setting[DateRules] = Setting("date.rules", check=require_rules)

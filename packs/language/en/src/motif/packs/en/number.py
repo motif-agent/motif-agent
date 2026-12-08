@@ -49,7 +49,9 @@ CURRENCIES = "$€£¥"
 SUFFIXES = MappingProxyType({"k": 10**3, "m": 10**6, "mn": 10**6, "bn": 10**9, "tn": 10**12})
 SUFFIX = re.compile(r"(?:k|mn|m|bn|tn)(?![^\W\d_])", re.IGNORECASE)
 NEGATIVE = ("minus", "negative", "-", "−")
-SIGN_BEFORE = re.compile(r"(?:(?<![^\W_])[-−]|\b(?:minus|negative)\s+)$", re.IGNORECASE)
+SIGN_BEFORE = re.compile(
+    rf"(?:(?<![^\W_])[-−]|\b(?:minus|negative)\s+)[{re.escape(CURRENCIES)}]?$", re.IGNORECASE
+)
 PRONOUN_BEFORE = re.compile(
     r"(?:\b(?:the|this|that|no|any|every|each|which|some)\s+|\bno-)$", re.IGNORECASE
 )

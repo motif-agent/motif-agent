@@ -164,6 +164,10 @@
 - `contracts.number.normalize`: `PRECISION` 자리 이상의 큰 정수 값에서 `InvalidOperation`이 나던 문제를 고쳤습니다. 이런 값은 가장 짧은 형태로 돌려줍니다.
 - `Pack(extends=base)`: 언어·로케일 코드가 잘못되어 만들기가 실패해도 기반 팩이 닫히지 않습니다.
 - `Profile`: 프로필이 가진 `Setting`이 살아 있는 동안 같은 이름의 `Setting`을 다시 정의할 수 없습니다. `+`는 `Profile.merge`가 만든 이름에만 쓰입니다.
+- en: 통화 기호 뒤에 붙은 `k`·`m`·`mn`·`bn`·`tn`을 배수로 읽습니다(`$3.5bn` → 3500000000). 통화 기호가 없으면 값은 그대로 두고 근사(`exact=False`)로 표시합니다. 단독 `m`은 미터와 구분할 수 없어 그대로 둡니다. "and a half"를 읽습니다(`a million and a half` → 1500000). 통화 기호 앞의 부호를 적용합니다(`-$5` → -5).
+- zh: `第3条`처럼 `第` 바로 뒤의 숫자는 서수이므로 `extract`가 건너뜁니다.
+- ko: `date.resolve`가 `today`로 `datetime`을 받으면 en·zh처럼 거부합니다.
+- en·ko: `in about three weeks`, `약 3주 후`처럼 어림한 개수로 표현한 날짜는 정확한 날짜로 바꾸지 않고 `None`을 돌려줍니다.
 
 ### 전체 점검 결함 수정
 

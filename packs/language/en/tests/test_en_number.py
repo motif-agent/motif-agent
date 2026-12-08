@@ -271,3 +271,8 @@ def test_a_half_on_its_own_is_refused() -> None:
     with pytest.raises(ValueError, match="has a misplaced 'half'"):
         number.parse("half")
     assert number.parse("a million and a half").value == 1500000
+
+
+def test_a_sign_before_a_currency_symbol_negates_the_amount() -> None:
+    read = [(found.text, found.value) for found in number.extract("-$2bn loss, minus €5")]
+    assert read == [("-$2bn", Decimal("-2000000000")), ("minus €5", Decimal("-5"))]

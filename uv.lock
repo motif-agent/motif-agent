@@ -18,6 +18,7 @@ members = [
     "motif-agent",
     "motif-pack-en",
     "motif-pack-ko",
+    "motif-pack-kr",
     "motif-pack-zh",
 ]
 
@@ -1953,6 +1954,7 @@ dependencies = [
 all = [
     { name = "motif-pack-en" },
     { name = "motif-pack-ko" },
+    { name = "motif-pack-kr" },
     { name = "motif-pack-zh" },
 ]
 anthropic = [
@@ -1989,6 +1991,9 @@ gemini = [
 ]
 ko = [
     { name = "motif-pack-ko" },
+]
+kr = [
+    { name = "motif-pack-kr" },
 ]
 langchain = [
     { name = "langchain-core" },
@@ -2049,6 +2054,7 @@ dev = [
     { name = "mistralai" },
     { name = "motif-pack-en" },
     { name = "motif-pack-ko" },
+    { name = "motif-pack-kr" },
     { name = "motif-pack-zh" },
     { name = "mypy" },
     { name = "ollama" },
@@ -2092,6 +2098,8 @@ requires-dist = [
     { name = "motif-pack-en", marker = "extra == 'en'", editable = "packs/language/en" },
     { name = "motif-pack-ko", marker = "extra == 'all'", editable = "packs/language/ko" },
     { name = "motif-pack-ko", marker = "extra == 'ko'", editable = "packs/language/ko" },
+    { name = "motif-pack-kr", marker = "extra == 'all'", editable = "packs/locale/kr" },
+    { name = "motif-pack-kr", marker = "extra == 'kr'", editable = "packs/locale/kr" },
     { name = "motif-pack-zh", marker = "extra == 'all'", editable = "packs/language/zh" },
     { name = "motif-pack-zh", marker = "extra == 'zh'", editable = "packs/language/zh" },
     { name = "motif-viewer", git = "https://github.com/motif-agent/motif-viewer?rev=1ff261feb143dbcd10d911684444e9355a28c970" },
@@ -2105,7 +2113,7 @@ requires-dist = [
     { name = "pymupdf", marker = "extra == 'pymupdf'", specifier = ">=1.24" },
     { name = "sqlglot", marker = "extra == 'sql'", specifier = ">=30,<31" },
 ]
-provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "en", "zh", "ko", "all"]
+provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "en", "zh", "ko", "kr", "all"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2122,6 +2130,7 @@ dev = [
     { name = "mistralai", specifier = ">=3.9" },
     { name = "motif-pack-en", editable = "packs/language/en" },
     { name = "motif-pack-ko", editable = "packs/language/ko" },
+    { name = "motif-pack-kr", editable = "packs/locale/kr" },
     { name = "motif-pack-zh", editable = "packs/language/zh" },
     { name = "mypy", specifier = ">=1.11" },
     { name = "ollama", specifier = ">=0.4.7" },
@@ -2152,6 +2161,17 @@ requires-dist = [{ name = "motif-agent", editable = "." }]
 name = "motif-pack-ko"
 version = "0.2.0"
 source = { editable = "packs/language/ko" }
+dependencies = [
+    { name = "motif-agent" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "motif-agent", editable = "." }]
+
+[[package]]
+name = "motif-pack-kr"
+version = "0.2.0"
+source = { editable = "packs/locale/kr" }
 dependencies = [
     { name = "motif-agent" },
 ]

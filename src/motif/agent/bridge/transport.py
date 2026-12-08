@@ -328,8 +328,13 @@ class CredentialTransport(httpx2.AsyncBaseTransport):
         return self._upstream
 
     def _hidden(self, text: str) -> str:
-        quoted = urllib.parse.quote(self._key, safe="")
-        return text.replace(self._key, HIDDEN).replace(quoted, HIDDEN)
+        for form in (
+            self._key,
+            urllib.parse.quote(self._key, safe=""),
+            urllib.parse.quote_plus(self._key, safe=""),
+        ):
+            text = text.replace(form, HIDDEN)
+        return text
 
     def _keyed(self, request: httpx2.Request) -> httpx2.Request:
         url = request.url
@@ -362,7 +367,7 @@ class CredentialTransport(httpx2.AsyncBaseTransport):
         finally:
             await reply.aclose()
         headers = [
-            (name, value)
+            (name, self._hidden(value))
             for name, value in reply.headers.multi_items()
             if name.lower() not in DECODED_BODY_HEADERS
         ]

@@ -54,11 +54,10 @@ class Setting[T]:
 class Profile:
     """Named setting values; the name is recorded in audit events."""
 
-    __slots__ = ("_values", "name")
+    __slots__ = ("_held", "_values", "name")
 
     def __init__(self, name: str, values: Mapping[Setting[Any], Any]) -> None:
-        for part in name.split(JOIN):
-            require_part(part, "profile name")
+        require_part(name, "profile name")
         held: dict[str, Any] = {}
         for setting, value in values.items():
             if not isinstance(setting, Setting):
@@ -67,6 +66,7 @@ class Profile:
             held[setting.name] = value
         self.name = name
         self._values = MappingProxyType(held)
+        self._held = tuple(values)
 
     @property
     def settings(self) -> frozenset[str]:
@@ -100,6 +100,7 @@ class Profile:
         merged = cls.__new__(cls)
         merged.name = JOIN.join(profile.name for profile in profiles)
         merged._values = MappingProxyType(values)
+        merged._held = tuple(setting for profile in profiles for setting in profile._held)
         return merged
 
     def __repr__(self) -> str:

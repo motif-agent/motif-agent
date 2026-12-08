@@ -65,6 +65,7 @@ class Pack(Module):
             raise SdkError(f"{MODULE}: license: {license!r} must be an SPDX expression")
         if extends is not None:
             _require_base(extends, name, group)
+        codes = _codes(languages, LANGUAGE, "languages"), _codes(locales, LOCALE, "locales")
         super().__init__(name, requires=requires, calls=calls)
         self._extended = False
         if extends is not None:
@@ -72,8 +73,7 @@ class Pack(Module):
             extends._extended = True
         self.extends = extends
         self.group = group
-        self.languages = _codes(languages, LANGUAGE, "languages")
-        self.locales = _codes(locales, LOCALE, "locales")
+        self.languages, self.locales = codes
         self.license = license
 
     def _ensure_open(self, what: str) -> None:

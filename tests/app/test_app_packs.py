@@ -280,3 +280,15 @@ def test_installed_packs_are_listed_without_being_imported(
 def test_a_pack_must_be_the_one_its_entry_point_names(target: str, message: str) -> None:
     with pytest.raises(SdkError, match=message):
         load_pack(FoundPack("ko", target, None))
+
+
+def test_a_refused_extension_leaves_the_base_open() -> None:
+    base, _ = base_finance()
+    with pytest.raises(SdkError, match="languages"):
+        Pack("finance", group="domain", extends=base, languages=["EN"])
+
+    @base.tool(name="irr.calculate")
+    async def irr(flows: str) -> str:
+        return flows
+
+    assert len(base.declarations.tools) == 2

@@ -63,7 +63,8 @@ def test_profiles_merge_when_they_set_different_things() -> None:
     merged = Profile.merge(Profile("polite", {greeting: "hi"}), Profile("iso", {}))
     assert merged.name == "polite+iso"
     assert merged.get(greeting) == "hi"
-    Profile("polite+iso", {})
+    with pytest.raises(SdkError, match="profile name"):
+        Profile("polite+iso", {})
     with pytest.raises(SdkError, match="greet.word is set by both polite and casual"):
         Profile.merge(Profile("polite", {greeting: "hi"}), Profile("casual", {greeting: "yo"}))
     with pytest.raises(SdkError, match="at least one profile"):
@@ -186,3 +187,16 @@ def test_an_output_gate_takes_the_profile_for_its_verifiers() -> None:
     assert OutputGate(verifiers=[pii.PiiVerifier("demo.pii")]).check({"text": "ORD-12"}).released
     with pytest.raises(SdkError, match="profile come from the given runtime"):
         OutputGate(runtime=gate.runtime, profile=orders)
+
+
+def test_a_setting_held_by_a_profile_cannot_be_defined_again() -> None:
+    profile = Profile("held", {Setting("held.limit", check=lambda value: None): 5})
+    with pytest.raises(SdkError, match="'held.limit' is already defined"):
+        Setting("held.limit")
+    assert profile.settings == frozenset({"held.limit"})
+
+
+def test_only_a_merge_joins_profile_names() -> None:
+    with pytest.raises(SdkError, match="profile name: 'a\\+b' must be lowercase"):
+        Profile("a+b", {})
+    assert Profile.merge(Profile("a", {}), Profile("b", {})).name == "a+b"

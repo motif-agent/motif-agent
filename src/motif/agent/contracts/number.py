@@ -9,7 +9,7 @@ MODULE = "contracts/number.py"
 MAX_DIGITS = 40
 PRECISION = 2 * MAX_DIGITS
 WINDOW = 32
-NUMERAL = re.compile(r"\d+(?:,\d+)*(?:\.\d+)?")
+NUMERAL = re.compile(r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
 
 
 @dataclass(frozen=True)
@@ -52,9 +52,11 @@ def convert(numeral: str, *, max_digits: int = MAX_DIGITS) -> Decimal | None:
 
 
 def normalize(value: Decimal) -> Decimal:
-    """Whole values get exponent 0, others their shortest form; computed at ``PRECISION`` digits."""
+    """Whole values under ``PRECISION`` digits get exponent 0; others get their shortest form."""
     require_decimal(MODULE, "value", value)
     with localcontext(prec=PRECISION):
+        if value.adjusted() >= PRECISION:
+            return value.normalize()
         if value == value.to_integral_value():
             return value.quantize(Decimal(1))
         return value.normalize()

@@ -241,3 +241,22 @@ async def test_a_url_quoted_key_is_hidden_too() -> None:
     with pytest.raises(UpstreamError) as caught:
         await keyed.handle_async_request(httpx2.Request("GET", URL))
     assert caught.value.detail == "<hidden> / <hidden>"
+
+
+async def test_a_form_encoded_key_is_hidden_too() -> None:
+    plus = CredentialTransport(
+        key="a b", query="k", upstream=failing(httpx2.ConnectError("failed /p?k=a+b"))
+    )
+    with pytest.raises(httpx2.ConnectError) as caught:
+        await plus.handle_async_request(httpx2.Request("GET", URL))
+    assert str(caught.value) == "failed /p?k=<hidden>"
+
+
+async def test_a_reply_header_that_echoes_the_key_is_hidden() -> None:
+    def redirect(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(301, headers={"location": str(request.url), "x-note": KEY})
+
+    keyed = CredentialTransport(key=KEY, query="k", upstream=recording([], redirect))
+    reply = await keyed.handle_async_request(httpx2.Request("GET", URL))
+    assert reply.headers["location"] == "https://api.example.test/v1/items?page=2&k=<hidden>"
+    assert reply.headers["x-note"] == "<hidden>"

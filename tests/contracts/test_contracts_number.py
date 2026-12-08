@@ -39,7 +39,9 @@ def test_a_numeral_over_the_digit_cap_reads_as_none(numeral: str, max_digits: in
     assert convert(numeral, max_digits=max_digits) is None
 
 
-@pytest.mark.parametrize("numeral", ["", "1.2.3", ",1", "1,", "-1", "1e5", " 1", "١٢x", 12])
+@pytest.mark.parametrize(
+    "numeral", ["", "1.2.3", ",1", "1,", "-1", "1e5", " 1", "١٢x", 12, "1,5", "12,34,5", "1,2345"]
+)
 def test_a_numeral_that_is_not_plain_digits_is_refused(numeral: object) -> None:
     with pytest.raises(ValueError, match="^contracts/number.py: numeral: .* is not digits"):
         convert(numeral)  # type: ignore[arg-type]
@@ -62,6 +64,8 @@ def test_the_digit_cap_must_be_a_positive_integer(max_digits: object) -> None:
         (Decimal("12.3400"), "12.34"),
         (Decimal("1" + "0" * 50), "1" + "0" * 50),
         (Decimal("1" * 60 + ".5"), "1" * 60 + ".5"),
+        (Decimal("1E+100"), "1E+100"),
+        (Decimal("1.50E+90"), "1.5E+90"),
     ],
 )
 def test_a_read_value_is_normalized_at_full_precision(value: Decimal, text: str) -> None:

@@ -92,6 +92,20 @@ def _words(text: str) -> list[str] | None:
     return words if words and not text[position:].strip() else None
 
 
+def _starts_with_word(body: str, word: str) -> bool:
+    rest = body[len(word) :]
+    if not body.lower().startswith(word) or not rest.strip():
+        return False
+    return not word.isalpha() or rest[0].isspace()
+
+
+def _approximate_before(before: str) -> bool:
+    return any(
+        before.endswith(word) and not (word.isalpha() and before[: -len(word)][-1:].isalpha())
+        for word in APPROXIMATE
+    )
+
+
 def parse(text: str) -> ParsedNumber:
     """Read the whole text as one number; ``about`` or ``or so`` make it inexact."""
     if not isinstance(text, str):
@@ -99,7 +113,7 @@ def parse(text: str) -> ParsedNumber:
     body = text.strip()
     exact = True
     for word in APPROXIMATE:
-        if body.lower().startswith(word) and body.lower() != word:
+        if _starts_with_word(body, word):
             body, exact = body[len(word) :].lstrip(), False
             break
     after = re.search(r"\s+(?:or so|odd)$", body, re.IGNORECASE)
@@ -107,7 +121,7 @@ def parse(text: str) -> ParsedNumber:
         body, exact = body[: after.start()], False
     sign = Decimal(1)
     for word in NEGATIVE:
-        if body.lower().startswith(word) and body.lower() != word:
+        if _starts_with_word(body, word):
             body, sign = body[len(word) :].lstrip(), Decimal(-1)
             break
     words = _words(body)
@@ -152,9 +166,7 @@ def extract(text: str) -> tuple[ParsedNumber, ...]:
                 if words == ["one"] and PRONOUN_BEFORE.search(text[:start]):
                     break
                 before = text[:start].rstrip().lower()
-                exact = not before.endswith(APPROXIMATE) and not APPROXIMATE_AFTER.match(
-                    text[stop:]
-                )
+                exact = not _approximate_before(before) and not APPROXIMATE_AFTER.match(text[stop:])
                 found.append(ParsedNumber(_integral(value), exact, text[start:stop], start, stop))
                 index = end - 1
                 break

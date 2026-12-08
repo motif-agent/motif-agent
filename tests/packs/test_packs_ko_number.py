@@ -125,3 +125,20 @@ def test_particles_and_counters_end_a_number(
 )
 def test_words_that_only_look_like_numbers_are_not_found(text: str) -> None:
     assert found(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "exact"),
+    [
+        ("계약 3건", True),
+        ("예약 5건", True),
+        ("요약 2건", True),
+        ("약 3건", False),
+        ("약3억", False),
+    ],
+)
+def test_only_a_whole_word_of_approximation_makes_a_found_number_inexact(
+    text: str, exact: bool
+) -> None:
+    [found] = number.extract(text)
+    assert found.exact is exact

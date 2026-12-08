@@ -90,3 +90,7 @@ def test_modelled_expressions_resolve(expression: str, today: date, expected: da
 )
 def test_impossible_dates_resolve_to_nothing(expression: str, today: date) -> None:
     assert resolve(expression, today) is None
+
+
+def test_month_end_alone_is_the_last_day_of_this_month() -> None:
+    assert resolve("월말", date(2026, 2, 3)) == date(2026, 2, 28)

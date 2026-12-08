@@ -61,3 +61,8 @@ def test_exact_and_bracketed_rates(flows: list[object], rate: str) -> None:
 def test_bad_arguments_are_refused(call: object, message: str) -> None:
     with pytest.raises(ValueError, match=f"^packs/finance/{message}"):
         call()  # type: ignore[operator]
+
+
+def test_a_flow_too_large_to_round_is_a_value_error() -> None:
+    with pytest.raises(ValueError, match="too many digits"):
+        npv.calculate("0", ["1e60"], places=12)

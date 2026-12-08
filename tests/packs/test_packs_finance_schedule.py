@@ -131,3 +131,11 @@ def test_bad_arguments_are_refused(
         schedule.generate(*arguments, **options)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match=f"^packs/finance/repayment.py: {message}"):
         repayment.calculate(*arguments, **options)  # type: ignore[arg-type]
+
+
+def test_an_amount_too_large_to_round_is_a_value_error() -> None:
+    assert schedule.generate("1e20", "0.05", 12, places=12).rows[-1].balance == 0
+    with pytest.raises(ValueError, match="too many digits for 12 decimal places"):
+        schedule.generate("1e60", "0.05", 12, places=12)
+    with pytest.raises(ValueError, match="too many digits"):
+        repayment.calculate("1e60", "0.05", 12, places=12)

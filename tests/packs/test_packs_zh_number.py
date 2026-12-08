@@ -115,3 +115,29 @@ def test_numbers_before_measure_words_are_found(
 )
 def test_words_that_only_look_like_numbers_are_not_found(text: str) -> None:
     assert found(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("五万三万", "repeats 万"),
+        ("五万三亿", "misplaces 亿"),
+        ("一万亿五千万三亿", "misplaces 亿"),
+    ],
+)
+def test_a_big_unit_repeated_or_out_of_order_is_refused(text: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        number.parse(text)
+
+
+def test_wan_yi_multiplies_only_right_after_the_first_unit() -> None:
+    assert number.parse("五万亿").value == Decimal("5000000000000")
+    assert number.parse("一万亿五千万").value == Decimal("1000050000000")
+
+
+@pytest.mark.parametrize(
+    ("text", "exact"), [("预约三个", True), ("合约5个", True), ("约三个", False)]
+)
+def test_agreements_ending_in_yue_are_not_approximation(text: str, exact: bool) -> None:
+    [found] = number.extract(text)
+    assert found.exact is exact

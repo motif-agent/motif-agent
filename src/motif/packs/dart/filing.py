@@ -65,6 +65,8 @@ class FilingPage:
 
 
 def _day(value: str | date, field: str = "date") -> date:
+    if isinstance(value, datetime):
+        return value.date()
     if isinstance(value, date):
         return value
     if not isinstance(value, str) or not DAY.fullmatch(value):

@@ -113,4 +113,10 @@ def table_grid(table: Element) -> Grid:
 
 
 def tables(section: Element) -> Iterator[Element]:
-    return (element for element in section.iter() if local(element.tag) == "tbl")
+    pending = list(reversed(section))
+    while pending:
+        element = pending.pop()
+        if local(element.tag) == "tbl":
+            yield element
+        else:
+            pending.extend(reversed(element))

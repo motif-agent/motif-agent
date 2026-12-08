@@ -122,6 +122,17 @@
 - docstring은 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 한 줄로 남겼습니다. 비공개 함수와 시그니처를 되풀이하는 docstring은 지웠습니다. 모델에 도구 설명으로 전달되는 `_tools.py`의 docstring은 그대로 둡니다.
 - 지워진 사용 예는 `docs/packs.md`와 `docs/packs.ko.md`로 옮겼습니다.
 
+### Pack 점검 수정
+
+- `ko.number.extract`, `zh.number.extract`, `en.number.extract`: 낱말 안에 든 어림 표시어를 어림수로 읽지 않습니다. 예: 계약 3건, 예약 5건, 预约三个, 合约5个, roundabout 5. 중국어는 띄어쓰기가 없어 '约'로 끝나는 합성어(预约, 合约, 条约 등)를 따로 제외합니다.
+- `en.number.parse`: `about`, `minus` 같은 낱말 접두어 뒤에는 공백이 있어야 합니다(`aboutfive`는 거부).
+- `ko.period.parse`: 숫자 '일'이 들어간 한자어 수를 읽습니다(`십일개월`, `이십일 년`, `삼십일일`). 입력은 100자로 제한합니다.
+- `zh.number.parse`: 같은 큰 단위의 반복(`五万三万`)과 순서가 맞지 않는 단위(`五万三亿`)를 거부합니다. `万亿` 곱셈은 첫 큰 단위 바로 뒤에서만 허용합니다(`一万亿五千万`은 그대로 읽음).
+- `finance`: 반올림할 수 없을 만큼 큰 금액은 `decimal.InvalidOperation` 대신 `ValueError`를 냅니다. `RepaymentVerifier`는 예외로 멈추지 않고 `field_invalid`로 FAIL을 냅니다.
+- `finance.interest.calculate`, `dart.filing`: `datetime`을 받으면 날짜만 씁니다. 이전에는 `date`와 섞으면 `TypeError`가 났습니다.
+- `hwpx.table.extract`: 최상위 표만 돌려줍니다. 안쪽 표는 바깥 셀의 내용으로 한 번만 나옵니다.
+- `ko.date.resolve`의 닿지 않는 분기를 정리했고, Pack 커버리지를 다시 100%로 맞췄습니다.
+
 ### 코드 스타일 검사
 
 - ruff 규칙 추가: `BLE`(넓은 except), `T20`(print), `TID`(상대 import 금지). 기존의 의도된 넓은 except 53곳에는 `noqa: BLE001`을 붙였습니다.

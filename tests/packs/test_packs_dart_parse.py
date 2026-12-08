@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -331,3 +331,8 @@ def test_accounts_are_kept_for_one_division_when_asked() -> None:
 def test_a_malformed_account_row_is_refused(changes: dict[str, Any], message: str) -> None:
     with pytest.raises(ValueError, match=message):
         statement.parse({"status": "000", "list": [account_row(**changes)]})
+
+
+def test_a_datetime_is_taken_as_its_date() -> None:
+    query = filing.encode(SAMSUNG, datetime(2024, 1, 1, 9), date(2024, 2, 1))
+    assert (query["bgn_de"], query["end_de"]) == ("20240101", "20240201")

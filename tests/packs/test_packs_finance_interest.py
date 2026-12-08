@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 import pytest
@@ -92,3 +92,8 @@ def test_bad_arguments_are_refused(
 ) -> None:
     with pytest.raises(ValueError, match=f"^packs/finance/interest.py: {message}"):
         interest.calculate(*arguments, **options)  # type: ignore[arg-type]
+
+
+def test_a_datetime_is_taken_as_its_date() -> None:
+    read = interest.calculate("1000000", "0.05", datetime(2026, 1, 1, 9), date(2026, 7, 1))
+    assert (read.start, read.days) == (date(2026, 1, 1), 181)

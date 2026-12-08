@@ -115,3 +115,14 @@ def test_numbers_in_running_text(text: str, expected: list[tuple[str, str, bool]
 @pytest.mark.parametrize("text", ["the one I like", "no one", "a cat and a dog", "someone"])
 def test_pronouns_and_articles_are_not_numbers(text: str) -> None:
     assert found(text) == []
+
+
+@pytest.mark.parametrize("text", ["aboutfive", "minustwo"])
+def test_a_word_prefix_needs_a_space_after_it(text: str) -> None:
+    with pytest.raises(ValueError, match="is not an English number"):
+        number.parse(text)
+
+
+def test_symbols_and_whole_words_still_mark_a_number() -> None:
+    assert (number.parse("~5").exact, number.parse("-5").value) == (False, Decimal(-5))
+    assert [found.exact for found in number.extract("roundabout 5 and about 6")] == [True, False]

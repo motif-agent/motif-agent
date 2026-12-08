@@ -83,6 +83,12 @@ PARTICLES = (
 )
 
 
+def _approximate_before(before: str) -> bool:
+    return any(
+        before.endswith(word) and not before[: -len(word)][-1:].isalnum() for word in APPROXIMATE
+    )
+
+
 def _decimal(text: str) -> Decimal:
     return Decimal(text.replace(",", ""))
 
@@ -201,7 +207,7 @@ def _reading(text: str, start: int, pieces: list[re.Match[str]]) -> ParsedNumber
             value = _sino(span)
         except ValueError:
             continue
-        exact = not text[:start].rstrip().endswith(APPROXIMATE) and not text.startswith(
+        exact = not _approximate_before(text[:start].rstrip()) and not text.startswith(
             APPROXIMATE_AFTER, end
         )
         return ParsedNumber(_integral(value), exact, span, start, end)

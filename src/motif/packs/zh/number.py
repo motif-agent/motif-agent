@@ -25,6 +25,11 @@ SMALL_UNITS = {
 BIG_UNITS = {**dict.fromkeys("万萬", 10**4), **dict.fromkeys("亿億", 10**8)}
 APPROXIMATE = ("大约", "大概", "将近", "約", "约")
 APPROXIMATE_AFTER = ("多", "余", "餘", "左右", "上下")
+AGREEMENTS = tuple(
+    first + last
+    for first in "预預合条條契节節公制签簽违違履邀特和婚赴守失解租立誓爽"
+    for last in "约約"
+)
 NEGATIVE = ("负", "負", "-", "−")
 HALF_WIDTH = str.maketrans("０１２３４５６７８９，．", "0123456789,.")
 ARABIC = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
@@ -74,7 +79,7 @@ def _hanzi(text: str) -> Decimal:
     current: Decimal | None = None
     after_zero = False
     last_small = 10**4
-    last_big = 10**20
+    scales: list[int] = []
     last_unit: int | None = None
     position = 0
     for match in TOKEN.finditer(text):
@@ -104,12 +109,18 @@ def _hanzi(text: str) -> Decimal:
         else:
             unit = BIG_UNITS[token]
             section += Decimal(0) if current is None else current
-            if unit > last_big:
-                total = (total + section) * unit
+            if scales and unit == scales[-1]:
+                raise ValueError(f"{MODULE}: text: {text!r} repeats {token}")
+            if scales and unit > scales[-1]:
+                if len(scales) > 1 or section:
+                    raise ValueError(f"{MODULE}: text: {text!r} misplaces {token}")
+                total *= unit
+                scales[-1] *= unit
             else:
                 total += (section or Decimal(1)) * unit
+                scales.append(unit)
             section, current, after_zero, last_small = Decimal(0), None, False, 10**4
-            last_big, last_unit = min(last_big, unit), unit
+            last_unit = unit
     if position != len(text) or not text:
         raise ValueError(f"{MODULE}: text: {text!r} is not a Chinese number")
     if current is not None and not after_zero and last_unit is not None and last_unit > 10:
@@ -163,9 +174,9 @@ def extract(text: str) -> tuple[ParsedNumber, ...]:
                 value = _hanzi(span)
             except ValueError:
                 continue
-            exact = not plain[:start].endswith(APPROXIMATE) and not plain.startswith(
-                APPROXIMATE_AFTER, end
-            )
+            before = plain[:start]
+            approximate = before.endswith(APPROXIMATE) and not before.endswith(AGREEMENTS)
+            exact = not approximate and not plain.startswith(APPROXIMATE_AFTER, end)
             found.append(ParsedNumber(_integral(value), exact, text[start:end], start, end))
             break
     return tuple(found)

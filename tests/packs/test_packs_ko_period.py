@@ -53,3 +53,25 @@ def test_text_that_is_not_a_length_of_time_is_refused(text: str, message: str) -
 def test_only_text_is_read() -> None:
     with pytest.raises(ValueError, match=r"text: must be a string"):
         period.parse(3)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("text", "iso"),
+    [("십일개월", "P11M"), ("이십일 년", "P21Y"), ("삼십일일", "P31D"), ("삼 년 일 개월", "P3Y1M")],
+)
+def test_counts_with_the_digit_il_are_read_before_their_unit(text: str, iso: str) -> None:
+    assert period.parse(text).iso == iso
+
+
+def test_overlong_text_is_refused() -> None:
+    with pytest.raises(ValueError, match="longer than 100 characters"):
+        period.parse("일" * 101)
+
+
+def test_a_unit_given_twice_or_trailing_text_is_explained() -> None:
+    with pytest.raises(ValueError, match="gives 년 twice"):
+        period.parse("1년 2년")
+    with pytest.raises(ValueError, match="gives 일 twice"):
+        period.parse("하루 이틀")
+    with pytest.raises(ValueError, match="is not a length of time"):
+        period.parse("3년 그리고")

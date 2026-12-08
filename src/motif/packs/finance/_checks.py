@@ -1,6 +1,6 @@
 from collections.abc import Sequence
-from datetime import date
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 
 PRECISION = 50
 MAX_MONTHS = 1200
@@ -60,6 +60,8 @@ def require_date(module: str, field: str, value: object) -> date:
             return date.fromisoformat(value)
         except ValueError:
             raise ValueError(f"{module}: {field}: {value!r} is not an ISO 8601 date") from None
+    if isinstance(value, datetime):
+        return value.date()
     if not isinstance(value, date):
         raise ValueError(f"{module}: {field}: must be a date or ISO 8601 text")
     return value
@@ -74,4 +76,11 @@ def require_flows(module: str, value: object) -> tuple[Decimal, ...]:
 
 
 def rounded(value: Decimal, places: int) -> Decimal:
-    return value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP) + 0
+    with localcontext(prec=PRECISION):
+        try:
+            return value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP) + 0
+        except InvalidOperation:
+            raise ValueError(
+                f"packs/finance/_checks.py: amount: {value} has too many digits for {places} "
+                f"decimal places (at most {PRECISION} digits)"
+            ) from None

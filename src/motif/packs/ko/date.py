@@ -106,9 +106,7 @@ def _date_of(part: Mapping[str, Any], today: date) -> date | None:
         return _day_in_month(today, PERIOD_OFFSETS[part["month"]], part["month_day"])
     if part["this_month_end"]:
         return _day_in_month(today, 0, None)
-    if part["day_word"]:
-        return today + timedelta(days=DAY_OFFSETS[part["day_word"]])
-    return None
+    return today + timedelta(days=DAY_OFFSETS[part["day_word"]])
 
 
 def resolve(expression: str, today: date) -> date | None:

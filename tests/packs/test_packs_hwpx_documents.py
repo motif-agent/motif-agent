@@ -170,11 +170,11 @@ def test_without_cell_addresses_cells_fill_the_next_free_column() -> None:
     assert table.extract(data) == ((("A", "B"), ("", "C"), ("D", "E")),)
 
 
-def test_nested_tables_come_after_their_parent_and_render_as_rows_in_the_cell() -> None:
+def test_a_nested_table_is_read_once_as_rows_in_its_parent_cell() -> None:
     inner = tabled(cell(para("i1")) + cell(para("i2")))
-    data = make(section(tabled(cell(para("outer") + inner))))
-    assert table.extract(data) == ((("outer\ni1\ti2",),), (("i1", "i2"),))
-    assert text.extract(data) == "outer i1 i2"
+    data = make(section(tabled(cell(para("outer") + inner)) + tabled(cell(para("next")))))
+    assert table.extract(data) == ((("outer\ni1\ti2",),), (("next",),))
+    assert text.extract(data) == "outer i1 i2\nnext"
 
 
 def test_a_document_without_tables_has_none() -> None:

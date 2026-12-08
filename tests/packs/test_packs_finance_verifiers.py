@@ -213,3 +213,11 @@ async def test_unreadable_interest_is_not_passed() -> None:
     late = interest_released()
     late["end"] = "2025-01-01"
     assert codes(await verified(InterestVerifier("i"), late)) == [("field_invalid", "")]
+
+
+async def test_a_schedule_too_large_to_recompute_is_invalid_not_a_crash() -> None:
+    plan = released()
+    plan.update(principal="1e60", places=12)
+    result = await verified(RepaymentVerifier("loan.schedule"), plan)
+    assert result.verdict is Verdict.FAIL
+    assert ("field_invalid", "rows") in codes(result)

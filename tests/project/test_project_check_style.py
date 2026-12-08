@@ -121,6 +121,47 @@ def test_pack_test_files_are_named_after_their_pack(rooted: Path) -> None:
     )
 
 
+def test_long_pack_modules_and_tool_files_are_warned_about(rooted: Path) -> None:
+    source = "packs/domain/demo/src/motif/packs/demo"
+    write(rooted, "packs/domain/demo/pyproject.toml", "")
+    write(rooted, f"{source}/rate.py", "x = 1\n" * 301)
+    write(rooted, f"{source}/short.py", "x = 1\n" * 300)
+    write(rooted, f"{source}/_tools.py", "x = 1\n" * 151)
+    write(rooted, f"{source}/area/_tools.py", "x = 1\n" * 150)
+    assert checker.warnings() == [
+        f"{source}/_tools.py: 151 lines of tool wrappers (over 150); "
+        "keep each tool a thin call into its topic module",
+        f"{source}/rate.py: 301 lines (over 300); consider splitting the topic",
+    ]
+
+
+def test_a_pack_folder_with_many_kinds_of_entries_is_warned_about(rooted: Path) -> None:
+    source = "packs/domain/demo/src/motif/packs/demo"
+    write(rooted, "packs/domain/demo/pyproject.toml", "")
+    for name in ("a", "b", "c", "d", "e", "f", "_g"):
+        write(rooted, f"{source}/{name}.py", "")
+    for number in range(12):
+        write(rooted, f"{source}/rates/rate_{number}.py", "")
+    write(rooted, f"{source}/py.typed", "")
+    write(rooted, f"{source}/__init__.py", "")
+    assert checker.warnings() == []
+    write(rooted, f"{source}/area/__init__.py", "")
+    assert checker.warnings() == [
+        f"{source}: 9 different modules and folders (over 8); consider grouping them into areas"
+    ]
+
+
+def test_warnings_are_printed_without_failing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(checker, "warnings", lambda: ["x.py: 301 lines"])
+    monkeypatch.setattr(checker, "problems", lambda: [])
+    assert checker.main() == 0
+    captured = capsys.readouterr()
+    assert captured.out.startswith("warn x.py: 301 lines\nok  ")
+    assert captured.err == ""
+
+
 def test_failures_are_reported(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

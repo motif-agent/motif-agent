@@ -36,6 +36,9 @@ CLOCK_OWNERS = frozenset(
     }
 )
 RAISED = frozenset({"ValueError", "TypeError", "SdkError"})
+MAX_PACK_MODULE_LINES = 300
+MAX_TOOLS_LINES = 150
+MAX_PACK_DIRECTORY_KINDS = 8
 
 
 def relative(path: Path) -> str:
@@ -224,6 +227,55 @@ def test_name_problems(path: Path) -> Iterator[str]:
             yield f"{relative(path)}: tests in tests/{folder} are named test_{folder}_<topic>.py"
 
 
+def line_count(path: Path) -> int:
+    return len(path.read_text(encoding="utf-8").splitlines())
+
+
+def size_warnings(path: Path) -> Iterator[str]:
+    lines = line_count(path)
+    if path.name == TOOL_DESCRIPTIONS and lines > MAX_TOOLS_LINES:
+        yield (
+            f"{relative(path)}: {lines} lines of tool wrappers (over {MAX_TOOLS_LINES}); "
+            "keep each tool a thin call into its topic module"
+        )
+    elif lines > MAX_PACK_MODULE_LINES:
+        yield (
+            f"{relative(path)}: {lines} lines (over {MAX_PACK_MODULE_LINES}); "
+            "consider splitting the topic"
+        )
+
+
+def entry_kind(entry: Path) -> str:
+    return entry.stem.lstrip("_").split("_")[0]
+
+
+def directory_warnings(directory: Path) -> Iterator[str]:
+    for folder in sorted([directory, *(p for p in directory.rglob("*") if p.is_dir())]):
+        if folder.name == "__pycache__":
+            continue
+        entries = [
+            entry
+            for entry in folder.iterdir()
+            if entry.name not in {"__init__.py", "__pycache__", "py.typed"}
+            and (entry.is_dir() or entry.suffix == ".py")
+        ]
+        kinds = sorted({entry_kind(entry) for entry in entries})
+        if len(kinds) > MAX_PACK_DIRECTORY_KINDS:
+            yield (
+                f"{relative(folder)}: {len(kinds)} different modules and folders (over "
+                f"{MAX_PACK_DIRECTORY_KINDS}); consider grouping them into areas"
+            )
+
+
+def warnings() -> list[str]:
+    found: list[str] = []
+    for _, directory in pack_sources(ROOT):
+        for path in python_files(directory):
+            found += size_warnings(path)
+        found += directory_warnings(directory)
+    return found
+
+
 def problems() -> list[str]:
     found: list[str] = []
     projects = pack_projects(ROOT)
@@ -243,6 +295,8 @@ def problems() -> list[str]:
 
 
 def main() -> int:
+    for warning in warnings():
+        print(f"warn {warning}")
     failures = problems()
     if not failures:
         print(

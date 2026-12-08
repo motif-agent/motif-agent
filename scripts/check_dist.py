@@ -12,6 +12,8 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from set_version import version_problems
+
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_ROOT = ROOT / "src"
 SKIPPED_EXTRAS = frozenset({"docling"})
@@ -226,6 +228,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if options.tag is not None and options.tag != f"v{version}":
             fail(f"tag {options.tag} does not match the package version {version}")
+        drifted = version_problems()
+        if drifted:
+            fail("versions and pins disagree:\n" + "\n".join(f"  {item}" for item in drifted))
+        print(f"ok  every pyproject has version {version} and exact pins")
         wheel, sdist = artifacts(options.dist, version)
         check_wheel(wheel, meta, version)
         print(f"ok  wheel {wheel.name}: contents and metadata match pyproject.toml")

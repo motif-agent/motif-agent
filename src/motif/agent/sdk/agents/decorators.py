@@ -2,7 +2,7 @@ import functools
 import inspect
 import json
 import uuid
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import replace
 from typing import Any, Concatenate, cast, overload
 
@@ -61,6 +61,7 @@ from motif.agent.sdk.errors import (
 )
 from motif.agent.sdk.execution.context import Context, effect_unaudited, failure_reason
 from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
+from motif.agent.sdk.profile import Setting
 
 type ContextFunction[**P, R] = Callable[Concatenate[Context, P], Awaitable[R]]
 VerifierOutcome = Verdict | VerificationResult
@@ -254,20 +255,92 @@ def agent[**P, R](
     )
 
 
+def _settings_of(
+    function: Callable[..., Any], settings: Iterable[Setting[Any]]
+) -> tuple[Setting[Any], ...]:
+    held = tuple(settings)
+    parameters = inspect.signature(function).parameters
+    seen: set[str] = set()
+    for setting in held:
+        if not isinstance(setting, Setting):
+            raise SdkError("sdk/agents/decorators.py: block: settings: must be Setting objects")
+        parameter = parameters.get(setting.parameter)
+        if parameter is None or parameter.kind is not inspect.Parameter.KEYWORD_ONLY:
+            raise SdkError(
+                f"sdk/agents/decorators.py: block: settings: {setting.name} needs a keyword-only "
+                f"parameter '{setting.parameter}' on {function.__name__}"
+            )
+        if setting.parameter in seen:
+            raise SdkError(
+                f"sdk/agents/decorators.py: block: settings: '{setting.parameter}' is set twice"
+            )
+        seen.add(setting.parameter)
+    return held
+
+
+def _none_by_default(
+    function: Callable[..., Any], settings: tuple[Setting[Any], ...]
+) -> frozenset[str]:
+    parameters = inspect.signature(function).parameters
+    return frozenset(
+        setting.parameter for setting in settings if parameters[setting.parameter].default is None
+    )
+
+
+def _appended(setting: Setting[Any], given: Any, held: Any) -> tuple[Any, ...]:
+    if isinstance(given, str | bytes) or not isinstance(given, Sequence):
+        raise SdkError(
+            f"sdk/agents/decorators.py: block: {setting.parameter}: must be a sequence, to which "
+            f"the profile's {setting.name} is added"
+        )
+    given = tuple(given)
+    return (*given, *(item for item in held if not any(item is seen for seen in given)))
+
+
+def _from_profile(
+    ctx: Context,
+    settings: tuple[Setting[Any], ...],
+    kwargs: dict[str, Any],
+    none_by_default: frozenset[str],
+) -> str | None:
+    profile = ctx._runtime.profile
+    if profile is None:
+        return None
+    filled = False
+    for setting in settings:
+        if setting not in profile:
+            continue
+        name = setting.parameter
+        given = kwargs.get(name)
+        if name not in kwargs or (given is None and name in none_by_default):
+            kwargs[name] = profile.get(setting)
+        elif setting.append:
+            kwargs[name] = _appended(setting, given, profile.get(setting))
+        else:
+            continue
+        filled = True
+    return profile.name if filled else None
+
+
 def _wrap_block[**P, R](
     function: ContextFunction[P, R],
     grants: tuple[str, ...],
     role: str | None,
     description: str | None,
     calls: frozenset[Route] | None = None,
+    settings: Iterable[Setting[Any]] = (),
 ) -> ContextFunction[P, R]:
     _refuse_registered_tool(function, "block")
     _require_async(function, "block")
     node_id = node_id_of(function)
-    attributes = {} if role is None else {"role": role}
+    declared = _settings_of(function, settings)
+    none_by_default = _none_by_default(function, declared)
+    role_attributes = {} if role is None else {"role": role}
 
     @functools.wraps(function)
     async def run_block(ctx: Context, /, *args: P.args, **kwargs: P.kwargs) -> R:
+        profile = _from_profile(ctx, declared, kwargs, none_by_default) if declared else None
+        attributes = role_attributes if profile is None else {**role_attributes, "profile": profile}
         operation_id = uuid.uuid4().hex
         scoped = ctx.scoped(operation_id, node_id=node_id)._within(calls)
         annotations: dict[str, str] = {}
@@ -331,6 +404,7 @@ def block[**P, R](
     role: str | None = None,
     description: str | None = None,
     calls: Iterable[Route] | None = None,
+    settings: Iterable[Setting[Any]] = (),
 ) -> Callable[[ContextFunction[P, R]], ContextFunction[P, R]]: ...
 
 
@@ -342,13 +416,21 @@ def block[**P, R](
     role: str | None = None,
     description: str | None = None,
     calls: Iterable[Route] | None = None,
+    settings: Iterable[Setting[Any]] = (),
 ) -> ContextFunction[P, R] | Callable[[ContextFunction[P, R]], ContextFunction[P, R]]:
+    """Audit, scope and verify a block; settings left out (or None) come from the profile."""
     granted = tuple(dict.fromkeys(grants))
     scope = _call_scope(calls)
+    declared = tuple(settings)
     if function is not None:
-        return _wrap_block(function, granted, role, description, scope)
+        return _wrap_block(function, granted, role, description, scope, declared)
     return functools.partial(
-        _wrap_block, grants=granted, role=role, description=description, calls=scope
+        _wrap_block,
+        grants=granted,
+        role=role,
+        description=description,
+        calls=scope,
+        settings=declared,
     )
 
 
@@ -366,7 +448,7 @@ def _cause_of(outcome: object) -> BaseException | None:
 def _recorded_state(ctx: Context, effect_id: str) -> EffectState | None:
     try:
         return ctx._runtime.effects.journal.state_of(ctx._journal_effect_id(effect_id))
-    except Exception:
+    except Exception:  # noqa: BLE001
         return None
 
 

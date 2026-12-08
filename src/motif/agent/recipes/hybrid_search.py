@@ -4,8 +4,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from motif.agent.blocks import ranking
 from motif.agent.blocks.common import require_at_least
-from motif.agent.blocks.merge_ranked import merge_ranked
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.provider import ResponseInvalid
 from motif.agent.blocks.repository.search import Document, SearchProvider
@@ -121,7 +121,7 @@ async def fused_rankings(
             for weight, found in zip(weights, answered, strict=True)
             if not isinstance(found, SourceFailure)
         ]
-    return await merge_ranked(ctx, rankings, weights=kept)
+    return await ranking.merge(ctx, rankings, weights=kept)
 
 
 @block(

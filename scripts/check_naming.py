@@ -1,0 +1,311 @@
+"""Check public names: import paths, standard block names and installed packs."""
+
+import argparse
+import hashlib
+import importlib
+import inspect
+import pkgutil
+import re
+import sys
+from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from types import MappingProxyType, ModuleType
+from typing import Any
+
+from motif.agent.app.pack import Pack, find_packs, load_pack
+from motif.agent.blocks.catalog import standard_names
+from motif.agent.sdk.agents.nodes import node_spec_of
+from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.naming import PART, VERBS, split_name
+from motif.agent.sdk.profile import Profile, Setting
+from workspace import PackProject, motif_roots, pack_projects, pack_sources
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "src" / "motif"
+PUBLIC_TREES = ("agent/blocks", "agent/contracts", "packs")
+NOUN_BLOCKS = frozenset({"guardrail"})
+ABBREVIATIONS = {
+    "amt": "amount",
+    "calc": "calculate",
+    "cfg": "configuration",
+    "doc": "document",
+    "eval": "evaluation",
+    "expr": "expression",
+    "fin": "finance",
+    "norm": "normalize",
+}
+RESERVED_DIGESTS = frozenset(
+    {
+        "07ed400759a0f606a8b5bfa84712aabe7d1b1c45cb6536c8a5727446b6647b84",
+        "268ad70eb5bc4737a2ae28162cbca30118cc94520e49ef1ac5f72c85d3f2caa9",
+        "870dc23d21836b97b58a7753922edc8512764e83c02586f3d8f14c11f760550b",
+        "9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0",
+        "ad95d5fa651ba86d8923fe1238d24a4f1988a752acfe426ac72ac7c04471bc17",
+        "c5df50f999eb649abc0cd48c40907fe29c5ba71e4534a5cc63ae6e3d26234f1d",
+        "d21f85ea38166303ce58e06134b5cc4a5c900c409ab2a500ff7c9225109a09bb",
+        "fbb7b5bf4ca348eeeebf8cc3660712859a5a1fbf18e83217a57ce203fb51d5c2",
+    }
+)
+STANDARD_NUMBER = re.compile(r"^(base|crc|iso|md|sha|utf)\d+$")
+PACKS_PACKAGE = "motif.packs"
+BLOCKS_PACKAGE = "motif.agent.blocks"
+CONTRACTS_PACKAGE = "motif.agent.contracts"
+SDK_MODULES = ("motif.agent.sdk.naming", "motif.agent.sdk.profile")
+
+
+@dataclass(frozen=True)
+class Exempt:
+    names: frozenset[str]
+    reason: str
+
+
+EXEMPT_FUNCTIONS: Mapping[str, Exempt] = MappingProxyType(
+    {
+        "motif.agent.sdk.naming": Exempt(
+            frozenset(
+                {
+                    "decode_name",
+                    "encode_name",
+                    "join_name",
+                    "require_part",
+                    "require_verb",
+                    "split_name",
+                }
+            ),
+            "internal helpers of the name grammar for the app, the bridge and scripts",
+        ),
+    }
+)
+
+
+def is_reserved(part: str) -> bool:
+    return hashlib.sha256(part.encode()).hexdigest() in RESERVED_DIGESTS
+
+
+def part_problems(part: str) -> Iterator[str]:
+    if not PART.fullmatch(part):
+        yield f"{part!r} is not lowercase letters and digits without underscores"
+        return
+    if part in ABBREVIATIONS:
+        yield f"{part!r} is an abbreviation; write {ABBREVIATIONS[part]!r}"
+    if is_reserved(part):
+        yield f"{part!r} is a reserved word; name what it does"
+    if any(character.isdigit() for character in part) and not STANDARD_NUMBER.fullmatch(part):
+        yield f"{part!r} has digits but is not a standard name such as iso20022"
+
+
+def module_parts(tree: Path, motif: Path) -> Iterator[tuple[str, str]]:
+    for path in sorted(tree.rglob("*.py")):
+        relative = path.relative_to(motif).with_suffix("")
+        parts = [part for part in relative.parts if part != "__init__"]
+        for index, part in enumerate(parts):
+            if part.startswith("_"):
+                break
+            yield ".".join(parts[: index + 1]), part
+
+
+def path_problems(trees: Iterable[str] = PUBLIC_TREES) -> list[str]:
+    problems: dict[str, str] = {}
+    for motif in motif_roots(ROOT, SOURCE):
+        for tree in trees:
+            directory = motif / tree
+            if not directory.is_dir():
+                continue
+            for dotted, part in module_parts(directory, motif):
+                if dotted in problems:
+                    continue
+                for problem in part_problems(part):
+                    problems[dotted] = f"motif.{dotted}: {problem}"
+    return sorted(problems.values())
+
+
+def name_problems(name: str, *, nouns: frozenset[str] = frozenset()) -> list[str]:
+    try:
+        parts = split_name(name)
+    except SdkError as error:
+        return [f"{name}: {error}"]
+    found = [f"{name}: {problem}" for part in parts for problem in part_problems(part)]
+    if parts[-1] not in VERBS and name not in nouns:
+        found.append(f"{name}: {parts[-1]!r} is not an approved verb")
+    return found
+
+
+def setting_problems(name: str) -> list[str]:
+    try:
+        parts = split_name(name)
+    except SdkError as error:
+        return [f"setting {name}: {error}"]
+    return [f"setting {name}: {problem}" for part in parts for problem in part_problems(part)]
+
+
+def block_problems() -> list[str]:
+    return [
+        problem
+        for name in sorted(standard_names())
+        for problem in name_problems(name, nouns=NOUN_BLOCKS)
+    ]
+
+
+def declared_problems(pack: Pack) -> list[str]:
+    found: list[str] = []
+    for declaration in pack.declarations.tools:
+        _, resource, action = declaration.registered.route
+        name = f"{resource}.{action}"
+        found += [f"tool {problem}" for problem in name_problems(name)]
+    for block in pack.declarations.blocks:
+        spec = node_spec_of(block)
+        if spec is not None and spec.role is not None:
+            found += [f"block {problem}" for problem in name_problems(spec.role)]
+    return found
+
+
+def placement_problems(pack: Pack, project: PackProject | None) -> list[str]:
+    if project is None:
+        return []
+    if project.group != pack.group:
+        return [f"lives in packs/{project.group}/ but its group is {pack.group!r}"]
+    return []
+
+
+def pack_problems() -> tuple[int, list[str]]:
+    found = find_packs()
+    projects = {project.name: project for project in pack_projects(ROOT)}
+    problems = [
+        f"pack {name}: packs/{project.group}/{name} is not installed; run uv sync"
+        for name, project in sorted(projects.items())
+        if name not in {pack.name for pack in found}
+    ]
+    for pack in found:
+        problems += [f"pack {pack.name}: {problem}" for problem in part_problems(pack.name)]
+        try:
+            loaded = load_pack(pack)
+        except Exception as error:  # noqa: BLE001
+            problems.append(f"pack {pack.name}: {error}")
+            continue
+        problems += [f"pack {pack.name}: {problem}" for problem in declared_problems(loaded)]
+        placed = placement_problems(loaded, projects.get(pack.name))
+        problems += [f"pack {pack.name}: {problem}" for problem in placed]
+    return len(found), problems
+
+
+def pack_modules() -> tuple[str, ...]:
+    found: list[str] = []
+    for _, directory in pack_sources(ROOT):
+        for path in sorted(directory.rglob("*.py")):
+            relative = path.relative_to(directory.parent).with_suffix("")
+            parts = [part for part in relative.parts if part != "__init__"]
+            if parts and not any(part.startswith("_") for part in parts):
+                found.append(".".join([PACKS_PACKAGE, *parts]))
+    return tuple(found)
+
+
+def block_modules() -> tuple[str, ...]:
+    subjects = {name.split(".")[0] for name in standard_names()}
+    return tuple(f"{BLOCKS_PACKAGE}.{subject}" for subject in sorted(subjects))
+
+
+def contract_modules() -> tuple[str, ...]:
+    package = importlib.import_module(CONTRACTS_PACKAGE)
+    found = [CONTRACTS_PACKAGE]
+    for module in pkgutil.walk_packages(package.__path__, f"{CONTRACTS_PACKAGE}."):
+        if not any(part.startswith("_") for part in module.name.split(".")):
+            found.append(module.name)
+    return tuple(sorted(found))
+
+
+def exported(module: ModuleType) -> Iterator[tuple[str, Any]]:
+    for name in getattr(module, "__all__", ()):
+        yield name, getattr(module, name)
+
+
+def function_problems(
+    module: ModuleType,
+    exempt: frozenset[str] = frozenset(),
+    *,
+    nouns: frozenset[str] = frozenset(),
+) -> list[str]:
+    return [
+        f"{module.__name__}.{name}: an exported function is named by one approved verb"
+        for name, value in exported(module)
+        if inspect.isfunction(value) and name not in VERBS | exempt | nouns
+    ]
+
+
+def profile_problems(module: ModuleType) -> list[str]:
+    found: list[str] = []
+    for name, value in vars(module).items():
+        if isinstance(value, Profile):
+            names: Iterable[str] = sorted(value.settings)
+        elif isinstance(value, Setting):
+            names = [value.name]
+        else:
+            continue
+        found += [
+            f"{module.__name__}.{name}: {problem}" for n in names for problem in setting_problems(n)
+        ]
+    return found
+
+
+def export_problems(modules: Iterable[str] | None = None) -> list[str]:
+    targets = (
+        (*pack_modules(), *block_modules(), *contract_modules(), *SDK_MODULES)
+        if modules is None
+        else tuple(modules)
+    )
+    found: list[str] = []
+    used: set[str] = set()
+    for target in targets:
+        module = importlib.import_module(target)
+        exempt = EXEMPT_FUNCTIONS.get(target)
+        names = frozenset() if exempt is None else exempt.names
+        if exempt is not None:
+            held = {name for name, value in exported(module) if inspect.isfunction(value)}
+            used.add(target)
+            found += [
+                f"{target}.{name}: is exempt but is not an exported function"
+                for name in sorted(names - held)
+            ]
+        nouns = NOUN_BLOCKS if target.startswith(f"{BLOCKS_PACKAGE}.") else frozenset()
+        found += function_problems(module, names, nouns=nouns)
+        found += profile_problems(module)
+    if modules is None:
+        found += [
+            f"{target}: is exempt but not checked"
+            for target in EXEMPT_FUNCTIONS
+            if target not in used
+        ]
+    return sorted(dict.fromkeys(found))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="check public names")
+    parser.add_argument(
+        "--no-packs", action="store_true", help="skip packs installed through entry points"
+    )
+    options = parser.parse_args(argv)
+    failures = path_problems()
+    if not failures:
+        print("ok  public import paths have no underscores, abbreviations or reserved words")
+    blocks = block_problems()
+    failures += blocks
+    if not blocks:
+        print(f"ok  {len(standard_names())} standard blocks are named <subject>.<verb> or <verb>")
+    exports = export_problems()
+    failures += exports
+    if not exports:
+        print("ok  exported functions are approved verbs; profile settings are well named")
+        for target, exempt in EXEMPT_FUNCTIONS.items():
+            print(f"    exempt: {target}: {', '.join(sorted(exempt.names))}: {exempt.reason}")
+    if not options.no_packs:
+        count, packs = pack_problems()
+        failures += packs
+        if not packs:
+            print(f"ok  {count} installed packs are well named and sit in their group's folder")
+    for failure in failures:
+        print(f"FAIL {failure}", file=sys.stderr)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

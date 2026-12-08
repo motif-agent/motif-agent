@@ -1,0 +1,81 @@
+import shutil
+import sys
+import tomllib
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+import new_pack
+import set_version
+import workspace
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture
+def copy(tmp_path: Path) -> Path:
+    for name in ("pyproject.toml", "LICENSE"):
+        shutil.copyfile(ROOT / name, tmp_path / name)
+    for project in workspace.pack_projects(ROOT):
+        target = tmp_path / project.directory.relative_to(ROOT)
+        target.mkdir(parents=True)
+        shutil.copyfile(project.directory / "pyproject.toml", target / "pyproject.toml")
+    return tmp_path
+
+
+def test_a_new_pack_is_scaffolded_and_registered_with_the_core(
+    copy: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert new_pack.main(["acme", "--group", "domain", "--root", str(copy), "--no-lock"]) == 0
+    project = copy / "packs" / "domain" / "acme"
+    source = project / "src" / "motif" / "packs" / "acme"
+    assert (project / "README.md").is_file() and (source / "py.typed").is_file()
+    assert (project / "LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
+    root = tomllib.loads((copy / "pyproject.toml").read_text(encoding="utf-8"))
+    pack = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    version = root["project"]["version"]
+    pin = f"motif-pack-acme=={version}"
+    assert pack["name"] == "motif-pack-acme" and pack["version"] == version
+    assert pack["dependencies"] == [f"motif-agent=={version}"]
+    assert pack["entry-points"] == {"motif.packs": {"acme": "motif.packs.acme:pack"}}
+    assert root["project"]["optional-dependencies"]["acme"] == [pin]
+    assert root["project"]["optional-dependencies"]["all"][-1] == pin
+    assert root["tool"]["uv"]["sources"]["motif-pack-acme"] == {"workspace": True}
+    assert root["dependency-groups"]["dev"][-1] == "motif-pack-acme"
+    assert root["tool"]["mypy"]["mypy_path"][-1] == "packs/domain/acme/src"
+    assert set_version.version_problems(copy) == []
+    monkeypatch.syspath_prepend(str(project / "src"))
+    test = (project / "tests" / "test_acme_pack.py").read_text(encoding="utf-8")
+    namespace: dict[str, Any] = {}
+    try:
+        exec(compile(test, "test_acme_pack.py", "exec"), namespace)
+        namespace["test_the_pack_declares_its_name_and_group"]()
+    finally:
+        sys.modules.pop("motif.packs.acme", None)
+    assert namespace["acme"].pack.group == "domain"
+
+
+@pytest.mark.parametrize(
+    ("arguments", "problem"),
+    [
+        (["ko", "--group", "language"], "the pack 'ko' already exists"),
+        (["acme", "--group", "tier"], "group: 'tier' must be one of"),
+        (["Acme", "--group", "domain"], "pack: sdk/naming.py: pack: 'Acme'"),
+        (["pii", "--group", "domain"], "is the name of a standard block"),
+    ],
+)
+def test_a_name_or_group_outside_the_rules_is_refused(
+    copy: Path, capsys: pytest.CaptureFixture[str], arguments: list[str], problem: str
+) -> None:
+    before = (copy / "pyproject.toml").read_text(encoding="utf-8")
+    assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 1
+    assert problem in capsys.readouterr().err
+    assert (copy / "pyproject.toml").read_text(encoding="utf-8") == before
+
+
+def test_a_root_pyproject_without_pack_entries_is_refused() -> None:
+    with pytest.raises(ValueError, match="cannot find the pack extras"):
+        new_pack.registered("[project]\n", "acme", "domain", "1.0.0")
+    with pytest.raises(ValueError, match="already has an extra named 'sql'"):
+        new_pack.registered('sql = ["sqlglot"]\n', "sql", "domain", "1.0.0")

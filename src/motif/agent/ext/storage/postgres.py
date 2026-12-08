@@ -5,7 +5,7 @@ import socket
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any, TypeVar
+from typing import Any
 
 from motif.agent.core.effects import (
     LEGAL_TRANSITIONS,
@@ -59,7 +59,6 @@ ALTER TABLE agent_effects ADD COLUMN IF NOT EXISTS dispatch_deadline timestamptz
 """
 UNFINISHED_VALUES = sorted(state.value for state in UNFINISHED_STATES)
 
-Result = TypeVar("Result")
 _INHERITED_CONNECTIONS: list[Any] = []
 
 
@@ -357,7 +356,7 @@ class PostgresEffectJournal:
 
         return self._transaction(read)
 
-    def _transaction(self, work: Callable[[psycopg.Cursor[Any]], Result]) -> Result:
+    def _transaction[Result](self, work: Callable[[psycopg.Cursor[Any]], Result]) -> Result:
         with self._lock:
             try:
                 with self._cursor() as cursor:

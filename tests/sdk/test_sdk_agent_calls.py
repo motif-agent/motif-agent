@@ -122,9 +122,13 @@ async def test_the_declaration_binds_only_direct_calls() -> None:
 async def test_a_bad_declaration_is_refused_when_the_agent_is_defined() -> None:
     async def plain(ctx: Context) -> None: ...
 
-    with pytest.raises(SdkError, match=r"sdk/agent_calls: calls_agents: .* must be an @agent"):
+    with pytest.raises(
+        SdkError, match=r"sdk/agents/agent_calls.py: calls_agents: .* must be an @agent"
+    ):
         agent(calls_agents=[plain])
-    with pytest.raises(SdkError, match=r"sdk/agent_calls: delegates_to: .* must be an @agent"):
+    with pytest.raises(
+        SdkError, match=r"sdk/agents/agent_calls.py: delegates_to: .* must be an @agent"
+    ):
         agent(delegates_to=[cast(Any, 3)])
     with pytest.raises(SdkError, match=r"expects a list of agents"):
         agent(calls_agents="leaf")

@@ -87,7 +87,10 @@ E0 = r"ruleset.endpoints\[0\]"
     ("text", "message"),
     [
         ("{", "ruleset: not valid JSON"),
-        ('{"version": 1, "version": 1, "endpoints": []}', "ruleset: not valid JSON: duplicate"),
+        (
+            '{"version": 1, "version": 1, "endpoints": []}',
+            "ruleset: not valid JSON: bridge/contract.py: duplicate",
+        ),
         ("[]", "ruleset: must be a JSON object"),
         (text_of(extra=1), r"ruleset: unknown keys \['extra'\]"),
         ('{"endpoints": []}', "ruleset.version: must be 1"),

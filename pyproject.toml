@@ -45,8 +45,35 @@ cohere = ["cohere>=5.0", "httpx>=0.28", "httpx2>=2,<3"]
 bedrock = ["boto3>=1.35"]
 ollama = ["ollama>=0.4.7", "httpx>=0.28", "httpx2>=2,<3"]
 fastapi = ["fastapi>=0.110"]
+ko = ["motif-pack-ko==0.2.0"]
+kr = ["motif-pack-kr==0.2.0"]
+zh = ["motif-pack-zh==0.2.0"]
+en = ["motif-pack-en==0.2.0"]
+finance = ["motif-pack-finance==0.2.0"]
+hwpx = ["motif-pack-hwpx==0.2.0"]
+dart = ["motif-pack-dart==0.2.0"]
+all = [
+    "motif-pack-ko==0.2.0",
+    "motif-pack-kr==0.2.0",
+    "motif-pack-zh==0.2.0",
+    "motif-pack-en==0.2.0",
+    "motif-pack-finance==0.2.0",
+    "motif-pack-hwpx==0.2.0",
+    "motif-pack-dart==0.2.0",
+]
+
+[tool.uv.workspace]
+members = ["packs/*/*"]
 
 [tool.uv.sources]
+motif-agent = { workspace = true }
+motif-pack-ko = { workspace = true }
+motif-pack-kr = { workspace = true }
+motif-pack-zh = { workspace = true }
+motif-pack-en = { workspace = true }
+motif-pack-finance = { workspace = true }
+motif-pack-hwpx = { workspace = true }
+motif-pack-dart = { workspace = true }
 motif-viewer = { git = "https://github.com/motif-agent/motif-viewer", rev = "1ff261feb143dbcd10d911684444e9355a28c970" }
 
 [dependency-groups]
@@ -74,6 +101,13 @@ dev = [
     "ollama>=0.4.7",
     "psycopg[binary]>=3.2",
     "fastapi>=0.110",
+    "motif-pack-ko",
+    "motif-pack-kr",
+    "motif-pack-zh",
+    "motif-pack-en",
+    "motif-pack-finance",
+    "motif-pack-hwpx",
+    "motif-pack-dart",
 ]
 
 [build-system]
@@ -97,17 +131,40 @@ include = [
 
 [tool.ruff]
 line-length = 100
-src = ["src", "tests", "scripts"]
+src = ["src", "tests", "scripts", "packs/*/*/src", "packs/*/*/tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "N"]
+select = ["E", "F", "I", "B", "UP", "N", "BLE", "T20", "TID"]
 ignore = ["N818"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["T20"]
+"tests/*" = ["T20", "BLE"]
+"packs/*/*/tests/*" = ["T20", "BLE"]
+"src/motif/agent/devtools/cli.py" = ["T20"]
+"src/motif/agent/app/application.py" = ["T20"]
+"src/motif/agent/app/trace.py" = ["T20"]
+"src/motif/agent/core/runs/forking.py" = ["T20"]
 
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["src", "tests", "scripts"]
-mypy_path = ["src", "tests"]
+files = ["src", "tests", "scripts", "packs"]
+mypy_path = [
+    "src",
+    "tests",
+    "scripts",
+    "packs/language/ko/src",
+    "packs/locale/kr/src",
+    "packs/language/zh/src",
+    "packs/language/en/src",
+    "packs/domain/finance/src",
+    "packs/format/hwpx/src",
+    "packs/integration/dart/src",
+]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
@@ -119,7 +176,7 @@ module = ["ext.test_ext_fastapi"]
 disallow_untyped_decorators = false
 
 [tool.coverage.run]
-source = ["motif.agent"]
+source = ["motif.agent", "motif.packs"]
 branch = true
 
 [tool.coverage.report]
@@ -130,5 +187,6 @@ fail_under = 85
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-testpaths = ["tests"]
+testpaths = ["tests", "packs"]
+pythonpath = ["scripts"]
 addopts = "--strict-markers"

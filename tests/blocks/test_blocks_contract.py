@@ -15,7 +15,7 @@ BLOCKS = catalog.standard_blocks()
 
 
 def block_id(block: Callable[..., Any]) -> str:
-    return getattr(block, "__name__", repr(block))
+    return catalog.role_of(block)
 
 
 def block_packages() -> set[str]:
@@ -30,7 +30,7 @@ def test_the_catalog_lists_every_block_package() -> None:
     listed = {block.__module__.split(".")[3] for block in BLOCKS}
     missing = block_packages() - listed
     if "sqlglot" not in {m.name for m in pkgutil.iter_modules()}:
-        missing -= {"text_to_sql", "query_sql"}
+        missing -= {"sql"}
     assert not missing, f"block packages missing from catalog.standard_blocks(): {missing}"
 
 

@@ -124,8 +124,8 @@ block failed:answer.cited None
 `claims`는 빈 목록), `CitationVerifier`는 주장이 없는 답을 실패로 판정하므로 게이트가 막습니다.
 "찾지 못했습니다" 응답이 필요하면 애플리케이션이 직접 송출하세요. 레시피가 대신 정하지 않습니다.
 
-**흐름.** `hybrid_search`(소스별 `retrieve` 병렬 실행, `merge_ranked`, 선택적 `rerank`) →
-`pack_context` → `answer`.
+**흐름.** `hybrid_search`(소스별 `retrieve` 병렬 실행, `ranking.merge`, 선택적 `rerank`) →
+`context.pack` → `answer`.
 
 **입력과 기본값.** `question`, `sources`, `model`은 필수입니다. 문서 `limit=5`개, 컨텍스트
 `budget=6000`자(`answer_from_documents`에서는 `measure=`로 토큰을 셀 수 있음), 인용이 틀린 답을 한 번
@@ -229,8 +229,8 @@ missing: ['due'] conflicting: ['total']
 **흐름.** `chunk` → 조각별 `extract`(`ctx.parallel(..., limit=concurrency)`) → 위치를 페이지 기준으로
 변환 → 중복 제거 → 빠진 항목과 충돌 항목 정리.
 
-**입력과 기본값.** `source`는 텍스트, 검색 `Document`, `parse_document`가 만든 `ParsedDocument`입니다
-(바이트라면 먼저 `parse_document`를 부르세요). `fields`는 `EntityType`이며, 항목에 붙인 패턴은 모델보다
+**입력과 기본값.** `source`는 텍스트, 검색 `Document`, `document.parse`가 만든 `ParsedDocument`입니다
+(바이트라면 먼저 `document.parse`를 부르세요). `fields`는 `EntityType`이며, 항목에 붙인 패턴은 모델보다
 먼저 결정적으로 맞춰 보고, 모든 항목에 패턴이 있으면 모델이 없어도 됩니다. `required=None`(전부),
 `multiple=()`(값이 여러 개일 수 있는 항목), `chunk_size=4000`, `overlap=200`, `concurrency=4`,
 `attempts=2`.
@@ -256,9 +256,10 @@ missing: ['due'] conflicting: ['total']
 from datetime import date
 
 from motif.agent.blocks.clarify import Slot
-from motif.agent.blocks.resolve_date import resolve_date
-from motif.agent.blocks.track_state import DialogueState
+from motif.agent.blocks import date as dates
+from motif.agent.blocks.state import DialogueState
 from motif.agent.recipes.slot_filling import fill_slots
+from motif.packs import ko
 
 FIELDS = [
     EntityType("phone", "mobile number", patterns=[r"01\d-\d{3,4}-\d{4}"]),
@@ -268,7 +269,7 @@ REQUIRED = [Slot("phone", "Which number can we call?"), Slot("visit", "Which day
 
 
 async def visit_day(ctx: Context, text: str) -> str | None:
-    resolved = await resolve_date(ctx, text, today=date(2026, 11, 30))
+    resolved = await dates.resolve(ctx, text, today=date(2026, 11, 30), rules=ko.date.resolve)
     return None if resolved.value is None else resolved.value.isoformat()
 
 
@@ -292,7 +293,7 @@ True () {'phone': '010-1234-5678', 'visit': '2026-12-01'}
 ```
 
 **흐름.** 메시지에 `extract` → 슬롯마다 값 하나(서로 다른 값 두 개면 미해결 `conflicting_values`) →
-슬롯별 선택적 reader(`None`을 돌려주면 미해결 `unreadable`) → `track_state` → 미해결 슬롯을 먼저 묻는
+슬롯별 선택적 reader(`None`을 돌려주면 미해결 `unreadable`) → `state.track` → 미해결 슬롯을 먼저 묻는
 `clarify`.
 
 **입력과 기본값.** `fields`(`EntityType`), `required`(물을 질문을 담은 `clarify`의 `Slot`), 패턴으로
@@ -309,7 +310,7 @@ True () {'phone': '010-1234-5678', 'visit': '2026-12-01'}
 
 ```python
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
-from motif.agent.blocks.text_to_sql import SqlPolicy, SqlPolicyVerifier
+from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
 from motif.agent.recipes.safe_sql import ask_database
 
 POLICY = SqlPolicy(
@@ -359,7 +360,7 @@ database.close()
 release [['paid', 2], ['refunded', 1]] truncated: False
 ```
 
-**흐름.** `text_to_sql`(정책 검사, `attempts=2`번 재시도) → `query_sql`(정책 재검사, 잘림 여부를 정확히
+**흐름.** `sql.generate`(정책 검사, `attempts=2`번 재시도) → `sql.query`(정책 재검사, 잘림 여부를 정확히
 알도록 `maximum_rows + 1`행 조회) → `QueryAnswer`.
 
 **입력과 기본값.** `model`, `source`, `policy`는 필수입니다. `schema=`가 없으면 정책의 테이블과 컬럼을
@@ -378,7 +379,7 @@ release [['paid', 2], ['refunded', 1]] truncated: False
 없으면 그대로 알리고, 에이전트나 모델이 보기 전에 출력을 검사해야 합니다.
 
 ```python
-from motif.agent.blocks.guardrail import GuardrailDecision, pattern_check
+from motif.agent.blocks.guardrail import GuardrailDecision, PatternCheck
 from motif.agent.recipes.tool_execution import run_tool
 from motif.agent.sdk import register
 
@@ -388,7 +389,7 @@ async def refund(order_id: str, amount: str) -> dict[str, str]:
     return {"order_id": order_id, "refunded": amount}
 
 
-LARGE_AMOUNT = pattern_check(
+LARGE_AMOUNT = PatternCheck(
     "large-amount", [r"^\d{4,}$"], reason_code="needs_approval", decision=GuardrailDecision.REVIEW
 )
 
@@ -415,7 +416,7 @@ completed {'order_id': 'A-1', 'refunded': '30'} []
 not_run None [{'check': 'large-amount', 'reason': 'needs_approval', 'stage': 'tool_input'}]
 ```
 
-**흐름.** 도구 이름과 인자에 `guardrail(stage="tool_input")` → 효과 저널을 거치는 `dispatch_tool` →
+**흐름.** 도구 이름과 인자에 `guardrail(stage="tool_input")` → 효과 저널을 거치는 `tool.dispatch` →
 결과에 `guardrail(stage="tool_output")`.
 
 **결과.** `ToolRun`의 `outcome`: `completed`, `not_run`(입력 검사가 막음: block, revise, review),
@@ -565,8 +566,8 @@ only_left: [[3]] only_right: [[4]]
 
 - 개인정보를 가리고, 메시지를 분류해 경로를 정하고, 규정 질문은 `answer_from_sources`로 답하고 방문 예약은
   `fill_slots`로 받으며, 개인정보 없이 가드레일을 거쳐 송출하는 상담 에이전트
-- `parse_document` → `extract_document` → `calculate`로 위치와 계산을 검증해 송출하는 청구서 에이전트
-- `ask_database` → `calculate` → `render_template` 보고서 에이전트
+- `document.parse` → `extract_document` → `calculate`로 위치와 계산을 검증해 송출하는 청구서 에이전트
+- `ask_database` → `calculate` → `template.render` 보고서 에이전트
 - 한 실행 안에서 `ctx.parallel(..., limit=4)`로, 그리고 동시 실행 여러 개에 걸쳐 여러 소스에 여러 질문하기
 
 ## 블록 검사와 송출 정책

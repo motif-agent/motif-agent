@@ -128,8 +128,8 @@ The second question finds nothing. The recipe abstains without calling the model
 so the gate blocks it. Release an abstention yourself if your application wants a "not found"
 reply; the recipe does not decide that for you.
 
-**Flow.** `hybrid_search` (`retrieve` per source in parallel, `merge_ranked`, optional
-`rerank`) → `pack_context` → `answer`.
+**Flow.** `hybrid_search` (`retrieve` per source in parallel, `ranking.merge`, optional
+`rerank`) → `context.pack` → `answer`.
 
 **Inputs and defaults.** `question`, `sources`, `model` are required. `limit=5` documents,
 `budget=6000` characters of context (`measure=` counts tokens instead in
@@ -239,7 +239,7 @@ missing: ['due'] conflicting: ['total']
 mapped to the page → duplicates removed → missing and conflicting fields listed.
 
 **Inputs and defaults.** `source` is text, a search `Document` or a `ParsedDocument` from
-`parse_document` (bytes: call `parse_document` first). `fields` are `EntityType`s; patterns on
+`document.parse` (bytes: call `document.parse` first). `fields` are `EntityType`s; patterns on
 a field are matched deterministically before the model is asked, and a field list with
 patterns needs no model. `required=None` (all), `multiple=()` (fields that may hold several
 values), `chunk_size=4000`, `overlap=200`, `concurrency=4`, `attempts=2`.
@@ -265,9 +265,10 @@ only for what is still missing, and not silently pick one of two values the user
 from datetime import date
 
 from motif.agent.blocks.clarify import Slot
-from motif.agent.blocks.resolve_date import resolve_date
-from motif.agent.blocks.track_state import DialogueState
+from motif.agent.blocks import date as dates
+from motif.agent.blocks.state import DialogueState
 from motif.agent.recipes.slot_filling import fill_slots
+from motif.packs import ko
 
 FIELDS = [
     EntityType("phone", "mobile number", patterns=[r"01\d-\d{3,4}-\d{4}"]),
@@ -277,7 +278,7 @@ REQUIRED = [Slot("phone", "Which number can we call?"), Slot("visit", "Which day
 
 
 async def visit_day(ctx: Context, text: str) -> str | None:
-    resolved = await resolve_date(ctx, text, today=date(2026, 11, 30))
+    resolved = await dates.resolve(ctx, text, today=date(2026, 11, 30), rules=ko.date.resolve)
     return None if resolved.value is None else resolved.value.isoformat()
 
 
@@ -302,7 +303,7 @@ True () {'phone': '010-1234-5678', 'visit': '2026-12-01'}
 
 **Flow.** `extract` on the message → one value per slot (two different values: unresolved
 `conflicting_values`) → optional reader per slot (returns `None`: unresolved `unreadable`) →
-`track_state` → `clarify`, asking unresolved slots first.
+`state.track` → `clarify`, asking unresolved slots first.
 
 **Inputs and defaults.** `fields` (`EntityType`s), `required` (`Slot`s from `clarify`, with the
 question to ask), `model=None` when patterns suffice, `readers={}` (async
@@ -319,7 +320,7 @@ so the policy can be verified at release.
 
 ```python
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
-from motif.agent.blocks.text_to_sql import SqlPolicy, SqlPolicyVerifier
+from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
 from motif.agent.recipes.safe_sql import ask_database
 
 POLICY = SqlPolicy(
@@ -369,7 +370,7 @@ database.close()
 release [['paid', 2], ['refunded', 1]] truncated: False
 ```
 
-**Flow.** `text_to_sql` (policy check, retried `attempts=2` times) → `query_sql` (policy checked
+**Flow.** `sql.generate` (policy check, retried `attempts=2` times) → `sql.query` (policy checked
 again, `maximum_rows + 1` fetched so truncation is known exactly) → `QueryAnswer`.
 
 **Inputs and defaults.** `model`, `source`, `policy` are required. Without `schema=`, the model
@@ -389,7 +390,7 @@ given effect id, reported honestly when its outcome is unknown, and its output c
 an agent or a model sees it.
 
 ```python
-from motif.agent.blocks.guardrail import GuardrailDecision, pattern_check
+from motif.agent.blocks.guardrail import GuardrailDecision, PatternCheck
 from motif.agent.recipes.tool_execution import run_tool
 from motif.agent.sdk import register
 
@@ -399,7 +400,7 @@ async def refund(order_id: str, amount: str) -> dict[str, str]:
     return {"order_id": order_id, "refunded": amount}
 
 
-LARGE_AMOUNT = pattern_check(
+LARGE_AMOUNT = PatternCheck(
     "large-amount", [r"^\d{4,}$"], reason_code="needs_approval", decision=GuardrailDecision.REVIEW
 )
 
@@ -426,7 +427,7 @@ completed {'order_id': 'A-1', 'refunded': '30'} []
 not_run None [{'check': 'large-amount', 'reason': 'needs_approval', 'stage': 'tool_input'}]
 ```
 
-**Flow.** `guardrail(stage="tool_input")` on the tool name and arguments → `dispatch_tool`
+**Flow.** `guardrail(stage="tool_input")` on the tool name and arguments → `tool.dispatch`
 through the effect journal → `guardrail(stage="tool_output")` on the result.
 
 **Result.** `ToolRun` with `outcome`: `completed`; `not_run` (an input check withheld it: block,
@@ -585,9 +586,9 @@ runs these end to end through the release gate:
 - a support agent that masks personal data, classifies and routes the message, answers policy
   questions with `answer_from_sources` and books visits with `fill_slots`, guarded and released
   without personal data
-- an invoice agent: `parse_document` → `extract_document` → `calculate`, released with the
+- an invoice agent: `document.parse` → `extract_document` → `calculate`, released with the
   spans and the arithmetic verified
-- a report agent: `ask_database` → `calculate` → `render_template`
+- a report agent: `ask_database` → `calculate` → `template.render`
 - many questions over several sources in one run with `ctx.parallel(..., limit=4)` and across
   concurrent runs
 

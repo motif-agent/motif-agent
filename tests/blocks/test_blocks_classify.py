@@ -3,6 +3,7 @@ from typing import Any
 import pytest
 
 from block_fakes import EventLog, codes, plain, running, scripted, verified
+from motif.agent.blocks import batch
 from motif.agent.blocks.classify import (
     AllowedLabelVerifier,
     Choice,
@@ -10,7 +11,6 @@ from motif.agent.blocks.classify import (
     ClassificationInvalid,
     Label,
     classify,
-    classify_batch,
 )
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
 from motif.agent.core.mediation.kernel import MediationDenied
@@ -252,15 +252,15 @@ async def test_classify_with_an_unregistered_model_is_denied() -> None:
     assert model.calls == 0
 
 
-async def test_classify_batch_uses_rules_first_and_one_model_call_for_the_rest() -> None:
+async def test_batch_classify_uses_rules_first_and_one_model_call_for_the_rest() -> None:
     model = scripted(
         {"results": [{"label": "other", "confidence": 0.3}, {"label": None}]},
         {"results": [{"label": "Refund"}]},
     )
     texts = ["환불해 주세요", "hello", "배송 언제", "?"]
     async with running(model.provider) as ctx:
-        results = await classify_batch(ctx, texts, LABELS, rules=RULES, model=model.provider)
-        structured = await classify_batch(ctx, [{"subject": "money"}], LABELS, model=model.provider)
+        results = await batch.classify(ctx, texts, LABELS, rules=RULES, model=model.provider)
+        structured = await batch.classify(ctx, [{"subject": "money"}], LABELS, model=model.provider)
     assert results == (
         Classification((Choice("refund"),), "rules"),
         Classification((Choice("other", 0.3),), "model"),
@@ -281,7 +281,7 @@ async def test_classify_batch_uses_rules_first_and_one_model_call_for_the_rest()
     assert structured == (Classification((Choice("refund"),), "model"),)
 
 
-async def test_classify_batch_asks_once_per_distinct_input_and_splits_large_batches() -> None:
+async def test_batch_classify_asks_once_per_distinct_input_and_splits_large_batches() -> None:
     model = scripted(
         {"results": [{"label": "other"}, {"label": "delivery"}]},
         {"results": [{"label": "refund"}]},
@@ -289,10 +289,10 @@ async def test_classify_batch_asks_once_per_distinct_input_and_splits_large_batc
     texts = ["hi", "where?", "hi", "환불", "where?", "money?"]
     structured = scripted({"results": [{"label": "other"}]}, name="structured")
     async with running(model.provider, structured.provider) as ctx:
-        results = await classify_batch(
+        results = await batch.classify(
             ctx, texts, LABELS, rules=RULES, model=model.provider, batch_size=2
         )
-        same = await classify_batch(
+        same = await batch.classify(
             ctx, [{"q": 1, "r": 2}, {"r": 2, "q": 1}], LABELS, model=structured.provider
         )
     assert [request.input for request in model.requests] == [["hi", "where?"], ["money?"]]
@@ -309,24 +309,24 @@ async def test_classify_batch_asks_once_per_distinct_input_and_splits_large_batc
 
 
 @pytest.mark.parametrize("batch_size", [0, -1, True])
-async def test_classify_batch_refuses_a_batch_size_below_one(batch_size: int) -> None:
+async def test_batch_classify_refuses_a_batch_size_below_one(batch_size: int) -> None:
     model = scripted({"results": []})
     async with running(model.provider) as ctx:
         with pytest.raises(ValueError, match="batch_size: must be at least 1"):
-            await classify_batch(ctx, ["x"], LABELS, model=model.provider, batch_size=batch_size)
+            await batch.classify(ctx, ["x"], LABELS, model=model.provider, batch_size=batch_size)
         with pytest.raises(ValueError, match="every input must be a JSON value"):
-            await classify_batch(ctx, [{"x": {1, 2}}], LABELS, model=model.provider)
+            await batch.classify(ctx, [{"x": {1, 2}}], LABELS, model=model.provider)
     assert model.calls == 0
 
 
-async def test_classify_batch_skips_the_model_when_rules_decide_everything() -> None:
+async def test_batch_classify_skips_the_model_when_rules_decide_everything() -> None:
     model = scripted({"results": []})
     async with running(model.provider) as ctx:
-        decided_by_rules = await classify_batch(
+        decided_by_rules = await batch.classify(
             ctx, ["refund", "deliver"], LABELS, rules=RULES, model=model.provider
         )
-        rules_only = await classify_batch(ctx, ["refund", "hi"], LABELS, rules=RULES)
-        empty = await classify_batch(ctx, [], LABELS, model=model.provider)
+        rules_only = await batch.classify(ctx, ["refund", "hi"], LABELS, rules=RULES)
+        empty = await batch.classify(ctx, [], LABELS, model=model.provider)
     assert [result.label for result in decided_by_rules] == ["refund", "delivery"]
     assert rules_only == (
         Classification((Choice("refund"),), "rules"),
@@ -346,30 +346,30 @@ async def test_classify_batch_skips_the_model_when_rules_decide_everything() -> 
         {"results": [{}, {"label": "other"}]},
     ],
 )
-async def test_classify_batch_retries_then_refuses_invalid_answers(bad: Any) -> None:
+async def test_batch_classify_retries_then_refuses_invalid_answers(bad: Any) -> None:
     good = {"results": [{"label": "other"}, {"label": "other"}]}
     retried = scripted(bad, good)
     async with running(retried.provider) as ctx:
-        results = await classify_batch(ctx, ["a", "b"], LABELS, model=retried.provider, attempts=2)
+        results = await batch.classify(ctx, ["a", "b"], LABELS, model=retried.provider, attempts=2)
     assert [result.label for result in results] == ["other", "other"]
     assert retried.calls == 2
 
     exhausted = scripted(bad)
     async with running(exhausted.provider) as ctx:
         with pytest.raises(ClassificationInvalid):
-            await classify_batch(ctx, ["a", "b"], LABELS, model=exhausted.provider, attempts=2)
+            await batch.classify(ctx, ["a", "b"], LABELS, model=exhausted.provider, attempts=2)
     assert exhausted.calls == 2
 
 
-async def test_classify_batch_refuses_inconsistent_arguments() -> None:
+async def test_batch_classify_refuses_inconsistent_arguments() -> None:
     model = scripted({"results": []})
     async with running(model.provider) as ctx:
         with pytest.raises(ValueError, match="give rules, an embedder, or a model"):
-            await classify_batch(ctx, ["a"], LABELS)
+            await batch.classify(ctx, ["a"], LABELS)
         with pytest.raises(ValueError, match="rules need a string input"):
-            await classify_batch(ctx, ["a", {"t": "b"}], LABELS, rules=RULES)
+            await batch.classify(ctx, ["a", {"t": "b"}], LABELS, rules=RULES)
         with pytest.raises(ValueError, match="prompt: is only used with a model"):
-            await classify_batch(ctx, ["a"], LABELS, rules=RULES, prompt="p")
+            await batch.classify(ctx, ["a"], LABELS, rules=RULES, prompt="p")
 
 
 @pytest.mark.parametrize(

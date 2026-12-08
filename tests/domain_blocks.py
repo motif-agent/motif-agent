@@ -4,6 +4,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from locale_fakes import PHONE_PATTERNS, WIDTH_STEPS
+from motif.agent.blocks import pii
 from motif.agent.blocks.classify import Classification, Label, classify
 from motif.agent.blocks.guardrail import (
     Ask,
@@ -12,8 +14,8 @@ from motif.agent.blocks.guardrail import (
     GuardrailFinding,
     Stage,
 )
-from motif.agent.blocks.mask_pii import DEFAULT_PATTERNS, Masked, mask_pii
-from motif.agent.blocks.normalize import DEFAULT_STEPS, normalize
+from motif.agent.blocks.normalize import normalize
+from motif.agent.blocks.pii import Masked
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
 from motif.agent.blocks.route import RouteRule, RoutingResult, route
@@ -28,7 +30,7 @@ from motif.agent.sdk import (
 )
 
 WORD = re.compile(r"\w+")
-ORDER_PATTERNS = {**DEFAULT_PATTERNS, "order_id": (r"\bORD-\d{6}\b",)}
+ORDER_PATTERNS = {**PHONE_PATTERNS, "order_id": (r"\bORD-\d{6}\b",)}
 SUPPORT_LABELS = (Label("refund", "money back"), Label("delivery", "where is my parcel"))
 SUPPORT_RULES = {"refund": (r"환불", r"refund"), "delivery": (r"배송", r"택배")}
 SUPPORT_ROUTES = {"refund": "billing_desk", "delivery": "logistics_desk"}
@@ -38,7 +40,7 @@ def strip_emoji(text: str) -> str:
     return "".join(character for character in text if ord(character) < 0x1F000)
 
 
-SUPPORT_STEPS = (*DEFAULT_STEPS, strip_emoji)
+SUPPORT_STEPS = (*WIDTH_STEPS, strip_emoji)
 
 
 def keyword_search(name: str, documents: Sequence[Document]) -> SearchProvider:
@@ -98,7 +100,7 @@ async def triage(
     minimum_confidence: float = 0.6,
 ) -> Triage:
     cleaned = await normalize(ctx, message, steps=SUPPORT_STEPS)
-    masked = await mask_pii(ctx, cleaned, patterns=ORDER_PATTERNS)
+    masked = await pii.mask(ctx, cleaned, patterns=ORDER_PATTERNS)
     classification = await classify(
         ctx, masked.text, SUPPORT_LABELS, rules=SUPPORT_RULES, model=model
     )

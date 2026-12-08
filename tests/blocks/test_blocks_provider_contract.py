@@ -6,7 +6,7 @@ import pytest
 
 from block_fakes import running
 from motif.agent.blocks.classify import Label, classify
-from motif.agent.blocks.parse_document import (
+from motif.agent.blocks.document import (
     ParsedDocument,
     ParsedPage,
     ParseRequest,

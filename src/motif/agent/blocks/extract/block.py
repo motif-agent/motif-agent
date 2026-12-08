@@ -10,6 +10,7 @@ from motif.agent.blocks.extract.service import (
     extract_by_model,
     extract_by_patterns,
 )
+from motif.agent.blocks.extract.service import library as library_setting
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.sdk import Context, block
 
@@ -29,11 +30,17 @@ def require_compilable(patterns: Patterns) -> None:
             )
 
 
-def declared_patterns(types: Sequence[EntityType], patterns: Patterns | None) -> Patterns | None:
+def declared_patterns(
+    types: Sequence[EntityType], patterns: Patterns | None, library: Patterns | None = None
+) -> Patterns | None:
     if patterns is not None and not set(patterns) <= {entity_type.name for entity_type in types}:
         raise ValueError("blocks/extract/block.py: patterns: name a type that is not a candidate")
     merged = {
-        entity_type.name: (*entity_type.patterns, *(patterns or {}).get(entity_type.name, ()))
+        entity_type.name: (
+            *entity_type.patterns,
+            *(patterns or {}).get(entity_type.name, ()),
+            *(library or {}).get(entity_type.name, ()),
+        )
         for entity_type in types
     }
     found = {name: expressions for name, expressions in merged.items() if expressions}
@@ -64,7 +71,11 @@ def require_consistent_arguments(
     require_attempts(attempts, "blocks/extract/block.py")
 
 
-@block(role="extract", description="Extract entities and slots (with positions)")
+@block(
+    role="extract",
+    description="Extract entities and slots (with positions)",
+    settings=[library_setting],
+)
 async def extract(
     ctx: Context,
     text: str,
@@ -74,9 +85,13 @@ async def extract(
     model: ModelProvider | None = None,
     prompt: str | None = None,
     attempts: int = 1,
+    library: Patterns | None = None,
 ) -> Extraction:
+    """Find ``types`` with patterns, a model or both; ``library`` adds patterns by type name."""
     types = types_of(types)
-    patterns = declared_patterns(types, patterns)
+    if library is not None:
+        require_compilable(library)
+    patterns = declared_patterns(types, patterns, library)
     require_consistent_arguments(types, patterns, model, prompt, attempts)
     found: tuple[Entity, ...] = ()
     if patterns is not None:

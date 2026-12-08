@@ -685,7 +685,7 @@ class ManagedEffect:
             )
         try:
             found = await lookup(effect_id)
-        except Exception:
+        except Exception:  # noqa: BLE001
             return EffectState.UNKNOWN
         if found is LookupResult.NOT_APPLIED and not await self._dispatch_settled(effect_id):
             return EffectState.UNKNOWN
@@ -714,7 +714,7 @@ class ManagedEffect:
             recovered[effect_id] = target
             try:
                 self._notify(effect_id, target)
-            except Exception as failure:
+            except Exception as failure:  # noqa: BLE001
                 hook_failures.append(failure)
         if hook_failures:
             raise hook_failures[0]
@@ -734,7 +734,7 @@ class ManagedEffect:
                 if self._on_transition is not None:
                     meta = await self._journaled(partial(self._journal.meta_of, effect_id))
                     await self._transitioned(effect_id, target, meta.route)
-            except Exception as failure:
+            except Exception as failure:  # noqa: BLE001
                 hook_failures.append(failure)
         if hook_failures:
             raise hook_failures[0]
@@ -839,7 +839,7 @@ class ManagedEffect:
             result = await _within(pending, dispatch_by)
         except (DefinitelyNotExecuted, DeniedBeforeDispatch) as refusal:
             return await self._settle(effect_id, not_applied, route, cause=refusal)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             return await self._settle(effect_id, EffectState.UNKNOWN, route, cause=error)
         except BaseException as error:
             await self._settle(effect_id, EffectState.UNKNOWN, route, cause=error)

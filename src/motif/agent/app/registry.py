@@ -11,6 +11,7 @@ from motif.agent.sdk.agents.decorators import FunctionVerifier, Registered, agen
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of, route_text
 from motif.agent.sdk.agents.tool_keys import KeyScope, KeySource
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.profile import Setting
 
 MODULE = "app/registry.py"
 DEFAULT_ACTION = "call"
@@ -66,12 +67,20 @@ class Declarations:
             raise SdkError(f"{MODULE}: {owner}: agent '{spec.name}' is already registered")
         self.agents.append(function)
 
-    def add_block(self, function: Callable[..., Any]) -> None:
+    def add_block(self, function: Callable[..., Any], owner: str) -> None:
+        role = _role_of(function)
+        if role is not None and any(_role_of(held) == role for held in self.blocks):
+            raise SdkError(f"{MODULE}: {owner}: block role '{role}' is already registered")
         self.blocks.append(function)
 
 
 def _identity(check: FunctionVerifier) -> tuple[str, str, str]:
     return check.dimension_id, check.verifier_id, check.verifier_version
+
+
+def _role_of(function: Callable[..., Any]) -> str | None:
+    spec = node_spec_of(function)
+    return None if spec is None else spec.role
 
 
 def _spec_name(function: Callable[..., Any]) -> str:
@@ -144,6 +153,9 @@ class Registrar:
         return None
 
     def _admit_tool(self, declaration: ToolDeclaration) -> None:
+        return None
+
+    def _admit_block(self, wrapped: Callable[..., Any]) -> None:
         return None
 
     def _declare_tool(self, declaration: ToolDeclaration) -> None:
@@ -277,6 +289,7 @@ class Registrar:
         role: str | None = None,
         description: str | None = None,
         calls: Iterable[Any] | None = None,
+        settings: Iterable[Setting[Any]] = (),
     ) -> Callable[[Callable[P, Awaitable[R]]], Callable[P, Awaitable[R]]]: ...
 
     def block[**P, R](
@@ -288,6 +301,7 @@ class Registrar:
         role: str | None = None,
         description: str | None = None,
         calls: Iterable[Any] | None = None,
+        settings: Iterable[Setting[Any]] = (),
     ) -> Any:
         def decorate(target: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
             self._ensure_open("block")
@@ -297,8 +311,10 @@ class Registrar:
                 role=role,
                 description=description,
                 calls=self._calls if declared is None else declared,
+                settings=settings,
             )(target)
-            self._declarations.add_block(wrapped)
+            self._admit_block(wrapped)
+            self._declarations.add_block(wrapped, self._owner())
             return wrapped
 
         return decorate if function is None else decorate(function)

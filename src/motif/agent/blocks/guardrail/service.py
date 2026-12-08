@@ -1,10 +1,17 @@
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Literal, get_args
 
-from motif.agent.blocks.common import BlockInvalid, compiled_rules, is_name, selected_strings
+from motif.agent.blocks.common import (
+    BlockInvalid,
+    Rules,
+    compiled_rules,
+    is_name,
+    selected_strings,
+)
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, object_schema
+from motif.agent.sdk.profile import Setting
 
 MODULE = "blocks/guardrail/service.py"
 
@@ -68,47 +75,53 @@ def require_withholding(decision: GuardrailDecision) -> None:
         raise ValueError("blocks/guardrail/service.py: decision: must be block, revise or review")
 
 
-def length_check(*, maximum: int, minimum: int = 1, check_id: str = "length") -> GuardrailCheck:
-    require_name("check_id", check_id)
-    if not 0 <= minimum <= maximum or maximum < 1:
-        raise ValueError(
-            "blocks/guardrail/service.py: length_check: needs 0 <= minimum <= maximum and "
-            "maximum >= 1"
-        )
+@dataclass(frozen=True, kw_only=True)
+class LengthCheck:
+    maximum: int
+    minimum: int = 1
+    check_id: str = "length"
 
-    async def check(subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
+    def __post_init__(self) -> None:
+        require_name("check_id", self.check_id)
+        if not 0 <= self.minimum <= self.maximum or self.maximum < 1:
+            raise ValueError(
+                "blocks/guardrail/service.py: LengthCheck: needs 0 <= minimum <= maximum and "
+                "maximum >= 1"
+            )
+
+    async def __call__(self, subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
         if not isinstance(subject, str):
-            return GuardrailFinding(check_id, "not_text", GuardrailDecision.BLOCK)
-        if len(subject.strip()) < minimum:
-            return GuardrailFinding(check_id, "too_short", GuardrailDecision.BLOCK)
-        if len(subject) > maximum:
-            return GuardrailFinding(check_id, "too_long", GuardrailDecision.BLOCK)
+            return GuardrailFinding(self.check_id, "not_text", GuardrailDecision.BLOCK)
+        if len(subject.strip()) < self.minimum:
+            return GuardrailFinding(self.check_id, "too_short", GuardrailDecision.BLOCK)
+        if len(subject) > self.maximum:
+            return GuardrailFinding(self.check_id, "too_long", GuardrailDecision.BLOCK)
         return None
 
-    return check
 
+@dataclass(frozen=True)
+class PatternCheck:
+    check_id: str
+    patterns: Sequence[str]
+    reason_code: str = field(kw_only=True)
+    decision: GuardrailDecision = field(default=GuardrailDecision.BLOCK, kw_only=True)
+    rules: Rules = field(init=False, repr=False, compare=False)
 
-def pattern_check(
-    check_id: str,
-    patterns: Sequence[str],
-    *,
-    reason_code: str,
-    decision: GuardrailDecision = GuardrailDecision.BLOCK,
-) -> GuardrailCheck:
-    require_name("check_id", check_id)
-    require_name("reason_code", reason_code)
-    require_withholding(decision)
-    rules = compiled_rules(MODULE, "patterns", patterns)
-    if not rules:
-        raise ValueError("blocks/guardrail/service.py: patterns: must not be empty")
+    def __post_init__(self) -> None:
+        require_name("check_id", self.check_id)
+        require_name("reason_code", self.reason_code)
+        require_withholding(self.decision)
+        rules = compiled_rules(MODULE, "patterns", self.patterns)
+        if not rules:
+            raise ValueError("blocks/guardrail/service.py: patterns: must not be empty")
+        object.__setattr__(self, "patterns", tuple(self.patterns))
+        object.__setattr__(self, "rules", rules)
 
-    async def check(subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
+    async def __call__(self, subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
         for _, text in selected_strings(subject, None, ""):
-            if any(rule.search(text) for rule in rules):
-                return GuardrailFinding(check_id, reason_code, decision)
+            if any(rule.search(text) for rule in self.rules):
+                return GuardrailFinding(self.check_id, self.reason_code, self.decision)
         return None
-
-    return check
 
 
 def judged_finding(check_id: str, response: Mapping[str, Any]) -> GuardrailFinding | None:
@@ -129,15 +142,19 @@ def judged_finding(check_id: str, response: Mapping[str, Any]) -> GuardrailFindi
     return GuardrailFinding(check_id, str(reason_code), decision)
 
 
-def model_check(check_id: str, judge: ModelProvider, prompt: str = JUDGE_PROMPT) -> GuardrailCheck:
-    require_name("check_id", check_id)
+@dataclass(frozen=True)
+class ModelCheck:
+    check_id: str
+    judge: ModelProvider
+    prompt: str = JUDGE_PROMPT
 
-    async def check(subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
-        request = ModelRequest(prompt or JUDGE_PROMPT, subject, {"stage": stage}, JUDGE_SCHEMA)
-        response = await ask(judge, request)
-        return judged_finding(check_id, response)
+    def __post_init__(self) -> None:
+        require_name("check_id", self.check_id)
 
-    return check
+    async def __call__(self, subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
+        request = ModelRequest(self.prompt or JUDGE_PROMPT, subject, {"stage": stage}, JUDGE_SCHEMA)
+        response = await ask(self.judge, request)
+        return judged_finding(self.check_id, response)
 
 
 def strictest(findings: Sequence[GuardrailFinding]) -> GuardrailDecision:
@@ -165,3 +182,13 @@ async def checked(
         if finding.decision is GuardrailDecision.BLOCK:
             break
     return GuardrailResult(strictest(findings), tuple(findings), stage)
+
+
+def require_checks(value: Sequence[GuardrailCheck]) -> None:
+    if isinstance(value, str) or not all(callable(check) for check in value):
+        raise ValueError("blocks/guardrail/service.py: must be a sequence of guardrail checks")
+
+
+baseline: Setting[Sequence[GuardrailCheck]] = Setting(
+    "guardrail.baseline", check=require_checks, append=True
+)

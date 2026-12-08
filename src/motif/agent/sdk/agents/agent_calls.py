@@ -27,7 +27,9 @@ def declared_agents(items: Iterable[AgentRef] | None, option: str) -> frozenset[
     if items is None:
         return None
     if isinstance(items, str):
-        raise SdkError(f"sdk/agent_calls: {option}: expects a list of agents, not a string")
+        raise SdkError(
+            f"sdk/agents/agent_calls.py: {option}: expects a list of agents, not a string"
+        )
     node_ids: set[str] = set()
     for item in items:
         if isinstance(item, str) and item:
@@ -36,7 +38,8 @@ def declared_agents(items: Iterable[AgentRef] | None, option: str) -> frozenset[
         spec = None if isinstance(item, str) else node_spec_of(item)
         if spec is None or spec.kind is not NodeKind.AGENT:
             raise SdkError(
-                f"sdk/agent_calls: {option}: {item!r} must be an @agent function or a node id"
+                f"sdk/agents/agent_calls.py: {option}: {item!r} must be an @agent function "
+                "or a node id"
             )
         node_ids.add(spec.node_id)
     return frozenset(node_ids)

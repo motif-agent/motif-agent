@@ -15,28 +15,33 @@ from domain_blocks import (
     order_number_check,
     triage,
 )
-from motif.agent.blocks import json_value
+from locale_fakes import PHONE_PATTERNS, resolve_day_words
+from motif.agent.blocks import context, document, json_value, ranking, sql, template
+from motif.agent.blocks import date as dates
+from motif.agent.blocks import state as states
 from motif.agent.blocks.answer import answer
 from motif.agent.blocks.calculate import CalculationVerifier, calculate
 from motif.agent.blocks.chunk import chunk
 from motif.agent.blocks.clarify import Slot, clarify
+from motif.agent.blocks.date import DateVerifier
+from motif.agent.blocks.document import (
+    ParseRequest,
+    ParserProvider,
+)
 from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier, extract
 from motif.agent.blocks.generate import CitationVerifier, generate
-from motif.agent.blocks.guardrail import guardrail, length_check
-from motif.agent.blocks.mask_pii import PiiVerifier
-from motif.agent.blocks.merge_ranked import merge_ranked
-from motif.agent.blocks.pack_context import pack_context
-from motif.agent.blocks.parse_document import ParseRequest, ParserProvider, parse_document
-from motif.agent.blocks.query_sql import query_sql
-from motif.agent.blocks.render_template import render_template
+from motif.agent.blocks.guardrail import LengthCheck, guardrail
+from motif.agent.blocks.pii import PiiVerifier
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
-from motif.agent.blocks.rerank import cross_encoder_provider, rerank
-from motif.agent.blocks.resolve_date import DateVerifier, resolve_date
+from motif.agent.blocks.rerank import RerankProvider, rerank
 from motif.agent.blocks.retrieve import retrieve
-from motif.agent.blocks.text_to_sql import SqlPolicy, SqlPolicyVerifier, text_to_sql
-from motif.agent.blocks.track_state import DialogueState, track_state
+from motif.agent.blocks.sql import (
+    SqlPolicy,
+    SqlPolicyVerifier,
+)
+from motif.agent.blocks.state import DialogueState
 from motif.agent.sdk import NodeKind, ReleaseDecision, Runtime, Verdict, agent, node_spec_of
 
 PAGES = [
@@ -76,7 +81,7 @@ def answering_from(documents_seen: list[list[str]]) -> ModelProvider:
 
 async def ingested(parser: ParserProvider) -> tuple[Document, ...]:
     async with running(parser) as ctx:
-        parsed = await parse_document(ctx, b"%PDF-1.7", provider=parser)
+        parsed = await document.parse(ctx, b"%PDF-1.7", provider=parser)
         return await chunk(ctx, parsed, size=40, overlap=10, document_id="policy")
 
 
@@ -85,19 +90,19 @@ async def test_document_question_answering_keeps_sources_from_page_to_release() 
     index = keyword_search("index", await ingested(parser))
     seen: list[list[str]] = []
     writer = answering_from(seen)
-    reranker = cross_encoder_provider("reranker", Overlap())
+    reranker = RerankProvider.cross_encoder("reranker", Overlap())
 
     @agent(requires=["answer.cited"])
     async def ask_policy(ctx: Any, question: str) -> Any:
         by_words = await retrieve(ctx, question, source=index, limit=4)
         by_topic = await retrieve(ctx, "환불 규정", source=index, limit=4)
-        fused = await merge_ranked(ctx, [by_words, by_topic], weights=[0.7, 0.3])
+        fused = await ranking.merge(ctx, [by_words, by_topic], weights=[0.7, 0.3])
         ranked = await rerank(ctx, question, fused, provider=reranker, limit=3)
-        context = await pack_context(ctx, ranked, budget=120)
-        found = await answer(ctx, writer, question, context.documents)
+        packed = await context.pack(ctx, ranked, budget=120)
+        found = await answer(ctx, writer, question, packed.documents)
         released = json_value(found)
-        await ctx.verify("answer.cited", released, [json_value(context.documents)])
-        return found, context, await ctx.release(released)
+        await ctx.verify("answer.cited", released, [json_value(packed.documents)])
+        return found, packed, await ctx.release(released)
 
     runtime = Runtime.development(
         providers=[index, writer, reranker],
@@ -105,13 +110,13 @@ async def test_document_question_answering_keeps_sources_from_page_to_release() 
         verifiers=[CitationVerifier("answer.cited")],
     )
     async with runtime.run("rag") as ctx:
-        found, context, release = await ask_policy(ctx, "7일 이내 환불 되나요?")
+        found, packed, release = await ask_policy(ctx, "7일 이내 환불 되나요?")
     assert release.decision is ReleaseDecision.RELEASE
-    cited = {document.id: document for document in context.documents}[found.cited_ids[0]]
+    cited = {document.id: document for document in packed.documents}[found.cited_ids[0]]
     assert cited.metadata["page"] == 1 and cited.metadata["parent_id"] == "policy"
     start, end = cited.metadata["start"], cited.metadata["end"]
     assert PAGES[0][start:end] == cited.text
-    assert context.used <= 120 and seen == [[document.id for document in context.documents]]
+    assert packed.used <= 120 and seen == [[document.id for document in packed.documents]]
 
 
 async def test_chunk_provenance_is_checked_by_a_custom_verifier() -> None:
@@ -151,16 +156,16 @@ async def test_multi_turn_support_triages_tracks_state_and_guards_the_reply() ->
             updates: dict[str, Any] = {"name": None if name is None else name.text}
             if triaged.classification.label is not None:
                 updates["desk"] = triaged.routing.destination
-            state = await track_state(ctx, state, updates, known=["name", "desk"])
+            state = await states.track(ctx, state, updates, known=["name", "desk"])
             asked.append((await clarify(ctx, required, state.slots)).missing)
-        due = await resolve_date(ctx, "내일", today=date(2026, 11, 30))
-        reply = await render_template(
+        due = await dates.resolve(ctx, "내일", today=date(2026, 11, 30), rules=resolve_day_words)
+        reply = await template.render(
             ctx,
             SUPPORT_TEMPLATE,
             {**state.slots, "date": json_value(due)["date"]},
         )
         checked = await guardrail(
-            ctx, reply, [length_check(maximum=200), order_number_check()], stage="output"
+            ctx, reply, [LengthCheck(maximum=200), order_number_check()], stage="output"
         )
     assert asked == [("desk",), ()]
     assert state.turn == 2 and state.slots["desk"] == "logistics_desk"
@@ -179,7 +184,9 @@ async def test_released_support_reply_passes_pii_span_and_date_verifiers() -> No
     async def reply(ctx: Any, message: str) -> Any:
         triaged = await triage(ctx, message)
         found = await extract(ctx, triaged.masked.text, [EntityType("city")], model=ner.provider)
-        due = await resolve_date(ctx, "다음 주 월요일", today=date(2026, 11, 30))
+        due = await dates.resolve(
+            ctx, "다음 주 월요일", today=date(2026, 11, 30), rules=resolve_day_words
+        )
         return await ctx.release(
             {
                 "text": triaged.masked.text,
@@ -193,7 +200,7 @@ async def test_released_support_reply_passes_pii_span_and_date_verifiers() -> No
         providers=[ner.provider],
         agents=[reply],
         verifiers=[
-            PiiVerifier("reply.no_pii"),
+            PiiVerifier("reply.no_pii", patterns=PHONE_PATTERNS),
             SpanInSourceVerifier("reply.spans"),
             DateVerifier("reply.date", earliest=date(2026, 11, 30)),
         ],
@@ -232,17 +239,17 @@ class Warehouse:
 
 
 async def test_question_to_sql_to_exact_sum_is_released_with_policy_and_math_checked() -> None:
-    sql = "SELECT total FROM orders WHERE status = 'paid' LIMIT 100"
-    writer = scripted({"sql": "SELECT password FROM users LIMIT 1"}, {"sql": sql}, name="sql")
+    statement = "SELECT total FROM orders WHERE status = 'paid' LIMIT 100"
+    writer = scripted({"sql": "SELECT password FROM users LIMIT 1"}, {"sql": statement}, name="sql")
     database = Warehouse()
     warehouse = SqlProvider("warehouse", database.query)
 
     @agent(requires=["report.sql", "report.math"])
     async def report(ctx: Any) -> Any:
-        written = await text_to_sql(
+        written = await sql.generate(
             ctx, "결제된 주문 합계", model=writer.provider, prompt="SQL", policy=POLICY, attempts=2
         )
-        rows = await query_sql(ctx, written, source=warehouse, policy=POLICY)
+        rows = await sql.query(ctx, written, source=warehouse, policy=POLICY)
         names = [f"t{index}" for index in range(len(rows.rows))]
         variables = {name: row[0] for name, row in zip(names, rows.rows, strict=True)}
         expression = " + ".join(names)

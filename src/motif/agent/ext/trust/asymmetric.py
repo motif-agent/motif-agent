@@ -169,7 +169,7 @@ def _signature_holds(public_key: "Ed25519PublicKey", parsed: ParsedTag, payload:
     try:
         message = signed_message(parsed.algorithm, parsed.key_id, payload)
         public_key.verify(parsed.signature, message)
-    except Exception:
+    except Exception:  # noqa: BLE001
         return False
     return True
 
@@ -288,7 +288,7 @@ class KeyRingVerifier:
     def verify(self, payload: bytes, tag: str) -> bool:
         try:
             return self._verify(payload, tag)
-        except Exception:
+        except Exception:  # noqa: BLE001
             return False
 
     def _verify(self, payload: bytes, tag: str) -> bool:

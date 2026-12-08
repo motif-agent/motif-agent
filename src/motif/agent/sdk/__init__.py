@@ -78,6 +78,7 @@ from motif.agent.sdk.execution.backend import (
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.development import FaultProfile, VirtualClock
 from motif.agent.sdk.execution.runtime import RunNotActive, Runtime, RuntimeHealth, wall_clock
+from motif.agent.sdk.profile import Profile, Setting
 from motif.agent.sdk.release.gate import GateMode, GateResult, OutputGate
 from motif.agent.sdk.release.streaming import (
     ListSink,
@@ -118,6 +119,7 @@ __all__ = [
     "PrincipalRef",
     "ReleaseDecision",
     "ReleaseResult",
+    "Setting",
     "Snapshot",
     "Verdict",
     "VerificationCalls",
@@ -127,6 +129,7 @@ __all__ = [
     "FaultProfile",
     "MODEL_ACTION",
     "RunNotActive",
+    "Profile",
     "Runtime",
     "RuntimeClosed",
     "RuntimeHealth",

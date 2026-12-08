@@ -2,6 +2,7 @@ import asyncio
 import base64
 import ipaddress
 import json
+import os
 import urllib.parse
 import urllib.request
 import uuid
@@ -15,7 +16,21 @@ from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind,
 MODULE = "bridge/transport.py"
 DECODED_BODY_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding"})
 DEFAULT_PORTS = {"http": 80, "https": 443}
+MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+HIDDEN = "<hidden>"
 INSTALL_HINT = "install a model SDK extra such as: pip install 'motif-agent[anthropic]'"
+CLIENT_OPTIONS = frozenset(
+    {
+        "auth",
+        "base_url",
+        "cookies",
+        "follow_redirects",
+        "headers",
+        "max_redirects",
+        "params",
+        "timeout",
+    }
+)
 
 try:
     import httpx2
@@ -115,7 +130,15 @@ class MediatedHttp:
         return self._send
 
     def client(self, ctx: MediatedContext, **options: Any) -> httpx2.AsyncClient:
-        return httpx2.AsyncClient(transport=_SeamTransport(self, ctx), **options)
+        """A client whose every request is mediated; only ``CLIENT_OPTIONS`` may be given."""
+        refused = sorted(set(options) - CLIENT_OPTIONS)
+        if refused:
+            raise ValueError(
+                f"{MODULE}: client: {', '.join(refused)} cannot be set on a mediated client, "
+                "whose transport and proxy stay fixed so that no request bypasses mediation; "
+                f"use only {sorted(CLIENT_OPTIONS)}"
+            )
+        return httpx2.AsyncClient(**options, transport=_SeamTransport(self, ctx), trust_env=False)
 
     async def aclose(self) -> None:
         await self._ownership.aclose()
@@ -240,6 +263,138 @@ class EnvironmentTransport(httpx2.AsyncBaseTransport):
             await transport.aclose()
 
 
+class ResponseTooLarge(RuntimeError):
+    def __init__(self, limit: int) -> None:
+        super().__init__(f"{MODULE}: response: larger than {limit} bytes")
+        self.limit = limit
+
+
+class UpstreamError(RuntimeError):
+    def __init__(self, kind: str, detail: str) -> None:
+        super().__init__(f"{MODULE}: upstream: {kind}: {detail}")
+        self.kind = kind
+        self.detail = detail
+
+
+def _credential(key: str | None, variable: str | None) -> str:
+    if key is None and variable is not None:
+        key = os.environ.get(variable, "")
+    if not isinstance(key, str) or not key.strip():
+        source = "" if variable is None else f" or in the {variable} environment variable"
+        raise ValueError(f"{MODULE}: key: give the key as key={source}")
+    return key.strip()
+
+
+def _placement(query: str | None, header: str | None, prefix: str | None) -> None:
+    if (query is None) == (header is None):
+        raise ValueError(f"{MODULE}: query: give exactly one of query= or header=")
+    for argument, name in (("query", query), ("header", header)):
+        if name is not None and not name.strip():
+            raise ValueError(f"{MODULE}: {argument}: must be a non-empty name")
+    if prefix is not None and (header is None or not prefix.strip()):
+        raise ValueError(f"{MODULE}: prefix: give a non-empty prefix only together with header=")
+
+
+class CredentialTransport(httpx2.AsyncBaseTransport):
+    """Key from ``key`` or ``variable``, added only upstream; bodies over max_bytes are refused."""
+
+    def __init__(
+        self,
+        *,
+        key: str | None = None,
+        variable: str | None = None,
+        query: str | None = None,
+        header: str | None = None,
+        prefix: str | None = None,
+        max_bytes: int = MAX_RESPONSE_BYTES,
+        upstream: httpx2.AsyncBaseTransport | None = None,
+    ) -> None:
+        _placement(query, header, prefix)
+        if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
+            raise ValueError(f"{MODULE}: max_bytes: must be a positive whole number of bytes")
+        self._key = _credential(key, variable)
+        self._query = query
+        self._header = header
+        self._value = self._key if prefix is None else f"{prefix.strip()} {self._key}"
+        self._max_bytes = max_bytes
+        self._upstream = upstream
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}(key={HIDDEN})"
+
+    def _sender(self) -> httpx2.AsyncBaseTransport:
+        if self._upstream is None:
+            self._upstream = EnvironmentTransport()
+        return self._upstream
+
+    def _hidden(self, text: str) -> str:
+        for form in (
+            self._key,
+            urllib.parse.quote(self._key, safe=""),
+            urllib.parse.quote_plus(self._key, safe=""),
+        ):
+            text = text.replace(form, HIDDEN)
+        return text
+
+    def _keyed(self, request: httpx2.Request) -> httpx2.Request:
+        url = request.url
+        headers = request.headers.copy()
+        if self._query is not None:
+            url = url.copy_set_param(self._query, self._key)
+        if self._header is not None:
+            headers[self._header] = self._value
+        return httpx2.Request(
+            request.method,
+            url,
+            headers=headers,
+            content=request.content,
+            extensions=request.extensions,
+        )
+
+    async def _sent(self, request: httpx2.Request) -> httpx2.Response:
+        reply = await self._sender().handle_async_request(self._keyed(request))
+        try:
+            declared = reply.headers.get("content-length", "").strip().lstrip("0")
+            digits = declared.isascii() and declared.isdigit()
+            longest = len(str(self._max_bytes))
+            if digits and (len(declared) > longest or int(declared) > self._max_bytes):
+                raise ResponseTooLarge(self._max_bytes)
+            body = bytearray()
+            async for chunk in reply.aiter_bytes():
+                body += chunk
+                if len(body) > self._max_bytes:
+                    raise ResponseTooLarge(self._max_bytes)
+        finally:
+            await reply.aclose()
+        headers = [
+            (name, self._hidden(value))
+            for name, value in reply.headers.multi_items()
+            if name.lower() not in DECODED_BODY_HEADERS
+        ]
+        return httpx2.Response(
+            reply.status_code, headers=headers, content=bytes(body), request=request
+        )
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        """Upstream errors are raised again as new ones with the key hidden and no keyed request."""
+        failure: Exception | None = None
+        try:
+            return await self._sent(request)
+        except ResponseTooLarge as error:
+            failure = ResponseTooLarge(error.limit)
+        except httpx2.RequestError as error:
+            failure = type(error)(self._hidden(str(error)))
+        except ValueError as error:
+            failure = ValueError(self._hidden(str(error)))
+        except Exception as error:  # noqa: BLE001
+            failure = UpstreamError(type(error).__name__, self._hidden(str(error)))
+        raise failure
+
+    async def aclose(self) -> None:
+        if self._upstream is not None:
+            await self._upstream.aclose()
+
+
 class _SeamTransport(httpx2.AsyncBaseTransport):
     def __init__(self, seam: MediatedHttp, ctx: MediatedContext) -> None:
         self._seam = seam
@@ -248,3 +403,13 @@ class _SeamTransport(httpx2.AsyncBaseTransport):
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         await request.aread()
         return await self._seam._mediate(self._ctx, request)
+
+
+__all__ = [
+    "CredentialTransport",
+    "EnvironmentTransport",
+    "MediatedHttp",
+    "ResponseTooLarge",
+    "UpstreamError",
+    "origin_of",
+]

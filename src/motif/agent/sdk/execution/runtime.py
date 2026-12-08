@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Literal
 
 from motif.agent.core.assurance.receipt import (
@@ -145,6 +146,7 @@ from motif.agent.sdk.execution.limits import (
     DEFAULT_MAX_SUSPENDED_RUNS as DEFAULT_MAX_SUSPENDED_RUNS,
 )
 from motif.agent.sdk.execution.parallel import SharedSlots
+from motif.agent.sdk.profile import Profile, _configured
 from motif.agent.sdk.release.verification import RELEASE_TARGET
 from motif.agent.sdk.release.verification import combine_verdicts as combine_verdicts
 from motif.agent.sdk.release.verification import identity_of as _identity_of
@@ -176,6 +178,9 @@ RESOLUTIONS: Mapping[str, EffectState] = {
     "failed": EffectState.FAILED,
     "human_review": EffectState.HUMAN_REVIEW,
 }
+
+
+PROFILE_ATTRIBUTE = "profile"
 
 
 @dataclass(frozen=True)
@@ -462,6 +467,24 @@ def _disclosure_rule(
     )
 
 
+def _http_providers(providers: Sequence[Any]) -> Mapping[str, Any]:
+    return MappingProxyType(
+        {
+            provider.resource: provider
+            for provider in providers
+            if isinstance(getattr(provider, "resource", None), str)
+            and callable(getattr(provider, "client", None))
+        }
+    )
+
+
+def _require_profile(profile: object) -> None:
+    if profile is not None and not isinstance(profile, Profile):
+        raise SdkError(
+            "sdk/execution/runtime.py: profile: must be a Profile, such as one a pack provides"
+        )
+
+
 def _flag(name: str, value: object) -> bool:
     if not isinstance(value, bool):
         raise SdkError(f"sdk/execution/runtime.py: {name}: must be True or False")
@@ -496,7 +519,10 @@ class Runtime:
         policy_scope: PolicyScopeMode = "union",
         allow_agent_cycles: bool = False,
         require_released_returns: bool = False,
+        profile: Profile | None = None,
     ) -> None:
+        _require_profile(profile)
+        self.profile = profile
         self.require_released_returns = _flag("require_released_returns", require_released_returns)
         self._agent_scope = agent_scope
         self.allow_agent_cycles = allow_agent_cycles
@@ -526,7 +552,7 @@ class Runtime:
         self.gate = gate
         self._security = security
         self.verifiers: dict[str, tuple[Verifier, ...]] = {
-            dimension_id: tuple(group) for dimension_id, group in verifiers.items()
+            dimension_id: _configured(group, profile) for dimension_id, group in verifiers.items()
         }
         self.effects = effects
         self.kernel = kernel
@@ -567,7 +593,10 @@ class Runtime:
         policy_scope: PolicyScopeMode | None = None,
         allow_agent_cycles: bool = False,
         require_released_returns: bool = False,
+        profile: Profile | None = None,
     ) -> "Runtime":
+        _require_profile(profile)
+        verifiers = _configured(verifiers, profile)
         config = security if security is not None else SecurityConfig()
         if policy_scope is None:
             policy_scope = "union" if config.policy_holder is not None else "agent"
@@ -657,6 +686,7 @@ class Runtime:
             policy_scope=policy_scope,
             allow_agent_cycles=allow_agent_cycles,
             require_released_returns=require_released_returns,
+            profile=profile,
             clock=clock,
             registry=registry,
             components=RuntimeComponents(
@@ -690,6 +720,7 @@ class Runtime:
         policy_scope: PolicyScopeMode | None = None,
         allow_agent_cycles: bool = False,
         require_released_returns: bool = False,
+        profile: Profile | None = None,
     ) -> "Runtime":
         required = frozenset(require)
         revisable_dimensions = frozenset(revisable)
@@ -702,7 +733,7 @@ class Runtime:
             required_dimensions=required,
             revisable_dimensions=revisable_dimensions or None,
         )
-        return cls.local(
+        runtime = cls.local(
             registry=registry
             or declared_registry(agents, verifiers, required | revisable_dimensions),
             verifiers=verifiers,
@@ -717,7 +748,10 @@ class Runtime:
             policy_scope=policy_scope,
             allow_agent_cycles=allow_agent_cycles,
             require_released_returns=require_released_returns,
+            profile=profile,
         )
+        runtime._http_providers = _http_providers(providers)
+        return runtime
 
     @property
     def posture(self) -> SecurityPosture:
@@ -941,7 +975,7 @@ class Runtime:
         journal_ok = True
         try:
             await self.effects.read_journal(lambda journal: journal.unfinished())
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             journal_ok = False
             detail.append(f"journal_unavailable:{type(error).__name__}")
         sink = getattr(self.audit, "_sink", None)
@@ -1116,6 +1150,7 @@ class Runtime:
             yield context
 
     _run_closers: tuple[Callable[[str], Awaitable[None]], ...] = ()
+    _http_providers: Mapping[str, Any] = MappingProxyType({})
 
     def add_run_closer(self, closer: Callable[[str], Awaitable[None]]) -> None:
         self._run_closers = (*self._run_closers, closer)
@@ -1163,7 +1198,11 @@ class Runtime:
         try:
             context = self._context(external_id, principal, identity)
             context._entry = entry
-            opened = {**({} if entry is None else {ENTRY_ATTRIBUTE: entry}), **(attributes or {})}
+            opened = {
+                **({} if entry is None else {ENTRY_ATTRIBUTE: entry}),
+                **({} if self.profile is None else {PROFILE_ATTRIBUTE: self.profile.name}),
+                **(attributes or {}),
+            }
             await context._open_run(opened or None)
             failure: str | None = None
             in_flight: BaseException | None = None
@@ -1211,7 +1250,7 @@ def _current_task() -> "asyncio.Task[Any] | None":
 def _attribute_of(target: object, name: str) -> object:
     try:
         return getattr(target, name, None)
-    except Exception:
+    except Exception:  # noqa: BLE001
         return None
 
 

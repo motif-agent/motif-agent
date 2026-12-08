@@ -1,23 +1,20 @@
-import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
+from types import MappingProxyType
+
+from motif.agent.sdk.profile import Setting
 
 type NormalizeStep = Callable[[str], str]
 
 CONTROL_CATEGORY = "Cc"
-COMPATIBILITY_JAMO = re.compile("[\u3130-\u318f]+")
 
 
-def normalize_unicode(text: str) -> str:
-    kept = COMPATIBILITY_JAMO.findall(text)
-    folded = [unicodedata.normalize("NFKC", part) for part in COMPATIBILITY_JAMO.split(text)]
-    pieces = [folded[0]]
-    for jamo, rest in zip(kept, folded[1:], strict=True):
-        pieces += [jamo, rest]
-    return "".join(pieces)
+def _normalize_unicode(text: str) -> str:
+    """NFKC only; a language whose letters NFKC changes brings its own step."""
+    return unicodedata.normalize("NFKC", text)
 
 
-def remove_control_characters(text: str) -> str:
+def _remove_control_characters(text: str) -> str:
     return "".join(
         character
         for character in text
@@ -25,12 +22,25 @@ def remove_control_characters(text: str) -> str:
     )
 
 
-def collapse_whitespace(text: str) -> str:
+def _collapse_whitespace(text: str) -> str:
     return " ".join(text.split())
 
 
-DEFAULT_STEPS: tuple[NormalizeStep, ...] = (
-    normalize_unicode,
-    remove_control_characters,
-    collapse_whitespace,
+STEPS: Mapping[str, NormalizeStep] = MappingProxyType(
+    {
+        "unicode": _normalize_unicode,
+        "control": _remove_control_characters,
+        "whitespace": _collapse_whitespace,
+    }
 )
+DEFAULT_STEPS: tuple[NormalizeStep, ...] = (STEPS["unicode"], STEPS["control"], STEPS["whitespace"])
+
+
+def require_steps(value: Sequence[NormalizeStep]) -> None:
+    if isinstance(value, str) or not all(callable(step) for step in value):
+        raise ValueError(
+            "blocks/normalize/service.py: must be a sequence of functions from text to text"
+        )
+
+
+steps: Setting[Sequence[NormalizeStep]] = Setting("normalize.steps", check=require_steps)

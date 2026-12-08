@@ -6,20 +6,23 @@ from typing import Any
 
 from block_fakes import running, scripted
 from domain_blocks import keyword_search
-from motif.agent.blocks import json_value
+from locale_fakes import PHONE_PATTERNS
+from motif.agent.blocks import document, json_value, pii, template
 from motif.agent.blocks.calculate import CalculationVerifier, calculate
 from motif.agent.blocks.clarify import Slot
 from motif.agent.blocks.classify import Label, classify
+from motif.agent.blocks.document import (
+    ParseRequest,
+    ParserProvider,
+)
 from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier
 from motif.agent.blocks.generate import CitationVerifier
-from motif.agent.blocks.guardrail import guardrail, length_check
-from motif.agent.blocks.mask_pii import PiiVerifier, mask_pii
-from motif.agent.blocks.parse_document import ParseRequest, ParserProvider, parse_document
-from motif.agent.blocks.render_template import render_template
+from motif.agent.blocks.guardrail import LengthCheck, guardrail
+from motif.agent.blocks.pii import PiiVerifier
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
 from motif.agent.blocks.route import route
-from motif.agent.blocks.text_to_sql import SqlPolicy, SqlPolicyVerifier
-from motif.agent.blocks.track_state import DialogueState
+from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
+from motif.agent.blocks.state import DialogueState
 from motif.agent.recipes.document_extraction import extract_document
 from motif.agent.recipes.grounded_rag import answer_from_sources
 from motif.agent.recipes.safe_sql import ask_database
@@ -27,6 +30,7 @@ from motif.agent.recipes.slot_filling import fill_slots
 from motif.agent.sdk import (
     Context,
     NodeKind,
+    Profile,
     ReleaseDecision,
     ReleaseResult,
     Runtime,
@@ -56,14 +60,14 @@ async def test_support_agent_answers_questions_and_books_visits_without_leaking_
         )
         if not turn.complete:
             return await ctx.release({"reply": turn.questions[0]})
-        reply = await render_template(ctx, "Booked. We will call ${phone}.", turn.slots)
-        checked = await guardrail(ctx, reply, [length_check(maximum=200)], stage="output")
+        reply = await template.render(ctx, "Booked. We will call ${phone}.", turn.slots)
+        checked = await guardrail(ctx, reply, [LengthCheck(maximum=200)], stage="output")
         assert checked.allowed
-        return await ctx.release({"reply": (await mask_pii(ctx, reply)).text})
+        return await ctx.release({"reply": (await pii.mask(ctx, reply)).text})
 
     @agent(calls_agents=[answer_question, book_visit])
     async def support(ctx: Context, message: str, state: DialogueState) -> ReleaseResult:
-        masked = await mask_pii(ctx, message)
+        masked = await pii.mask(ctx, message)
         intent = await classify(ctx, masked.text, INTENTS, rules=INTENT_RULES)
         routed = await route(
             ctx, intent, {"booking": "book", "question": "answer"}, fallback="answer"
@@ -75,7 +79,11 @@ async def test_support_agent_answers_questions_and_books_visits_without_leaking_
     runtime = Runtime.development(
         providers=[index, writer],
         agents=[support, answer_question, book_visit],
-        verifiers=[CitationVerifier("reply.cited"), PiiVerifier("reply.no_pii")],
+        profile=Profile("phones", {pii.patterns: PHONE_PATTERNS}),
+        verifiers=[
+            CitationVerifier("reply.cited"),
+            PiiVerifier("reply.no_pii"),
+        ],
     )
     async with runtime.run("question") as ctx:
         answered = await support(ctx, "Can unused items be refunded?", DialogueState({}))
@@ -107,7 +115,7 @@ async def test_invoice_agent_extracts_amounts_from_pages_and_proves_the_total() 
 
     @agent(requires=["invoice.in_source", "invoice.math"])
     async def read_invoice(ctx: Context, pdf: bytes) -> ReleaseResult:
-        parsed = await parse_document(ctx, pdf, provider=parser)
+        parsed = await document.parse(ctx, pdf, provider=parser)
         fields = await extract_document(
             ctx, parsed, [invoice, amount], multiple=["amount"], document_id="inv"
         )
@@ -176,7 +184,7 @@ async def test_report_agent_turns_a_question_into_checked_sql_and_an_exact_sum()
         variables = {f"t{n}": row[0] for n, row in enumerate(found.rows.rows)}
         expression = " + ".join(variables)
         total = await calculate(ctx, expression, variables)
-        text = await render_template(ctx, "Paid total: ${total}", {"total": total})
+        text = await template.render(ctx, "Paid total: ${total}", {"total": total})
         calculation = {"expression": expression, "variables": variables, "result": total}
         return await ctx.release(
             json_value({**found.value, "calculation": calculation, "text": text})

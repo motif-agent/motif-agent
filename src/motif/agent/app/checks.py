@@ -27,7 +27,7 @@ def outcome_of(produced: object, dimension: str, name: str) -> Outcome:
         code = produced or failed_code(dimension)
     else:
         raise SdkError(
-            f"app_checks.py: check: '{name}' returned {type(produced).__name__}; "
+            f"app/checks.py: check: '{name}' returned {type(produced).__name__}; "
             "return bool, str, Verdict or VerificationResult"
         )
     return VerificationResult(Verdict.FAIL, (Diagnostic(code, target=dimension),))

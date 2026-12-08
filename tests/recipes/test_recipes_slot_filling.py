@@ -5,11 +5,12 @@ from typing import Any
 import pytest
 
 from block_fakes import EventLog, running
+from locale_fakes import resolve_day_words
+from motif.agent.blocks import date as dates
 from motif.agent.blocks.clarify import Slot
 from motif.agent.blocks.extract import EntityType
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.blocks.resolve_date import resolve_date
-from motif.agent.blocks.track_state import DialogueState
+from motif.agent.blocks.state import DialogueState
 from motif.agent.recipes.slot_filling import fill_slots
 from motif.agent.sdk import Context
 
@@ -37,7 +38,7 @@ def listening() -> ModelProvider:
 
 
 async def visit_day(ctx: Context, text: str) -> str | None:
-    resolved = await resolve_date(ctx, text, today=TODAY)
+    resolved = await dates.resolve(ctx, text, today=TODAY, rules=resolve_day_words)
     return None if resolved.value is None else resolved.value.isoformat()
 
 

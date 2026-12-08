@@ -9,6 +9,7 @@ from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
 from motif.agent.sdk import MODEL_ACTION, Context, OperationKind
 
 EMBED_TASK = "embed"
+PARSE_TASK = "parse"
 
 
 class ModelResponseInvalid(ResponseInvalid): ...
@@ -28,8 +29,9 @@ Chat = Callable[[str], Awaitable[str]]
 MAXIMUM_JSON_STARTS = 32
 TASKS_NOT_FOR_CHAT = {
     EMBED_TASK: "cannot answer embedding requests; pass an embedding_model as the embedder",
-    "parse_document": (
-        "cannot read document bytes as text; pass a ParserProvider such as pymupdf_provider() "
+    PARSE_TASK: (
+        "cannot read document bytes as text; pass a ParserProvider such as "
+        "ParserProvider.pymupdf() "
         "or a ModelProvider for a model that reads documents"
     ),
 }

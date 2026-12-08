@@ -3,8 +3,8 @@ from typing import Any
 import pytest
 
 from block_fakes import EventLog, running
-from motif.agent.blocks.guardrail import GuardrailDecision, length_check, pattern_check
-from motif.agent.blocks.mask_pii import PiiVerifier
+from motif.agent.blocks.guardrail import GuardrailDecision, LengthCheck, PatternCheck
+from motif.agent.blocks.pii import PiiVerifier
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.recipes.tool_execution import run_tool
 from motif.agent.sdk import (
@@ -35,13 +35,13 @@ async def lookup(order_id: str) -> dict[str, Any]:
 
 
 TOOLS: dict[str, Any] = {"refund": refund, "lookup": lookup}
-NO_BIG_AMOUNTS = pattern_check(
+NO_BIG_AMOUNTS = PatternCheck(
     "amount-limit",
     [r"^\d{4,}$"],
     reason_code="needs_approval",
     decision=GuardrailDecision.REVIEW,
 )
-NO_EMAIL = pattern_check("no-email", [r"@example\.com"], reason_code="pii_in_output")
+NO_EMAIL = PatternCheck("no-email", [r"@example\.com"], reason_code="pii_in_output")
 
 
 async def test_an_allowed_call_runs_once_and_its_result_is_released() -> None:
@@ -101,7 +101,7 @@ async def test_an_output_check_withholds_the_result_but_reports_that_the_tool_ra
             "refund",
             {"order_id": "A-3", "amount": "10"},
             effect_id="refund-A-3",
-            output_checks=[NO_EMAIL, length_check(maximum=10_000)],
+            output_checks=[NO_EMAIL, LengthCheck(maximum=10_000)],
         )
     assert run.outcome == "withheld" and run.may_have_run and refunds == ["A-3"]
     assert run.value["result"] is None

@@ -9,13 +9,14 @@ from motif.agent.blocks.guardrail.service import (
     Stage,
     checked,
 )
+from motif.agent.blocks.guardrail.service import baseline as baseline_setting
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, call_model
 from motif.agent.sdk import Context, block
 
 
 def require_consistent_arguments(checks: Sequence[GuardrailCheck], stage: Stage) -> None:
     if not checks:
-        raise ValueError("blocks/guardrail/block.py: checks: must not be empty")
+        raise ValueError("blocks/guardrail/block.py: checks: must not be empty (with baseline)")
     if not all(callable(check) for check in checks):
         raise ValueError("blocks/guardrail/block.py: checks: every check must be callable")
     if stage not in STAGES:
@@ -24,13 +25,29 @@ def require_consistent_arguments(checks: Sequence[GuardrailCheck], stage: Stage)
         )
 
 
+def _distinct(checks: Sequence[GuardrailCheck]) -> tuple[GuardrailCheck, ...]:
+    kept: list[GuardrailCheck] = []
+    for check in checks:
+        if not any(check is held for held in kept):
+            kept.append(check)
+    return tuple(kept)
+
+
 @block(
     role="guardrail",
     description="Judge whether a step is appropriate and safe (ALLOW/REVISE/REVIEW/BLOCK)",
+    settings=[baseline_setting],
 )
 async def guardrail(
-    ctx: Context, subject: Any, checks: Sequence[GuardrailCheck], *, stage: Stage
+    ctx: Context,
+    subject: Any,
+    checks: Sequence[GuardrailCheck],
+    *,
+    stage: Stage,
+    baseline: Sequence[GuardrailCheck] = (),
 ) -> GuardrailResult:
+    """Run ``checks``, ``baseline`` and then ``guardrail.baseline``, which a caller cannot drop."""
+    checks = _distinct((*checks, *baseline))
     require_consistent_arguments(checks, stage)
 
     async def ask(judge: ModelProvider, request: ModelRequest) -> Mapping[str, Any]:

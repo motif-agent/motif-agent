@@ -1,0 +1,445 @@
+import re
+from decimal import Decimal, localcontext
+from types import MappingProxyType
+
+from motif.agent.contracts import ParsedNumber
+from motif.agent.contracts.number import MAX_DIGITS, PRECISION, WINDOW, convert, normalize, search
+
+MODULE = "packs/ko/number.py"
+MAX_LENGTH = 100
+DIGITS = MappingProxyType(
+    {
+        "영": 0,
+        "공": 0,
+        "일": 1,
+        "이": 2,
+        "삼": 3,
+        "사": 4,
+        "오": 5,
+        "육": 6,
+        "륙": 6,
+        "칠": 7,
+        "팔": 8,
+        "구": 9,
+    }
+)
+SMALL_UNITS = MappingProxyType({"십": 10, "백": 100, "천": 1000})
+BIG_UNITS = MappingProxyType({"만": 10**4, "억": 10**8, "조": 10**12, "경": 10**16})
+NATIVE_TENS = MappingProxyType(
+    {
+        "열": 10,
+        "스물": 20,
+        "서른": 30,
+        "마흔": 40,
+        "쉰": 50,
+        "예순": 60,
+        "일흔": 70,
+        "여든": 80,
+        "아흔": 90,
+    }
+)
+NATIVE_ONES = MappingProxyType(
+    {
+        "하나": 1,
+        "한": 1,
+        "둘": 2,
+        "두": 2,
+        "셋": 3,
+        "세": 3,
+        "석": 3,
+        "넷": 4,
+        "네": 4,
+        "넉": 4,
+        "다섯": 5,
+        "여섯": 6,
+        "일곱": 7,
+        "여덟": 8,
+        "아홉": 9,
+    }
+)
+NATIVE_ALONE = MappingProxyType({"스무": 20})
+LONE_UNITS = frozenset("십백천만")
+LOOSE_UNITS = frozenset("조경")
+POINT = "점"
+APPROXIMATE = ("약", "대략", "대충", "얼추")
+APPROXIMATE_AFTER = ("여", "가량", "정도", "쯤", "남짓", "안팎")
+SPACED_APPROXIMATE = ("정도", "남짓", "안팎")
+COUNTED_APPROXIMATE = ("가량", "정도", "쯤", "남짓", "안팎")
+NEGATIVE = ("마이너스", "-", "−")
+SIGNS = ("-", "−")
+SPOKEN_SIGN = re.compile(r"(?<![가-힣A-Za-z0-9])마이너스\s?$")
+ARABIC = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
+SINO = "".join((*DIGITS, *SMALL_UNITS, *BIG_UNITS))
+TOKEN = re.compile(rf"(?P<arabic>{ARABIC})|(?P<sino>[{SINO}])|(?P<space>\s+)")
+PIECE = re.compile(rf"(?P<arabic>{ARABIC})|(?P<sino>[{SINO}])")
+HANGUL = re.compile("[가-힣]")
+START = re.compile(rf"(?<![\d.,])\d|(?<![가-힣\d])[{SINO}]")
+COUNTERS = (
+    "원",
+    "달러",
+    "명",
+    "개",
+    "건",
+    "대",
+    "장",
+    "권",
+    "회",
+    "번",
+    "주",
+    "세대",
+    "가구",
+)
+ATTACHED_COUNTERS = frozenset({"원", "달러", "명", "개", "건", "가구"})
+NATIVE_COUNTERS = (
+    "개",
+    "명",
+    "살",
+    "마리",
+    "번",
+    "사람",
+    "분",
+    "권",
+    "장",
+    "대",
+    "잔",
+    "병",
+    "가지",
+    "시간",
+    "달",
+    "군데",
+    "그릇",
+    "켤레",
+    "벌",
+    "채",
+)
+NATIVE_ATTACHED_COUNTERS = frozenset({"개", "명", "살", "마리"})
+PARTICLES = (
+    "은",
+    "는",
+    "이",
+    "가",
+    "을",
+    "를",
+    "에",
+    "의",
+    "도",
+    "로",
+    "으로",
+    "와",
+    "과",
+    "씩",
+    "부터",
+    "까지",
+    "만큼",
+    "만",
+    "보다",
+    "밖에",
+    "마다",
+    "인",
+    "입니다",
+    "짜리",
+    "대",
+    *APPROXIMATE_AFTER,
+)
+
+
+def _one_of(words: tuple[str, ...] | frozenset[str]) -> str:
+    return "|".join(sorted(words, key=len, reverse=True))
+
+
+COUNTER = re.compile(_one_of(COUNTERS))
+NATIVE_WORD = (
+    rf"(?:{_one_of(tuple(NATIVE_TENS))})(?:\s?(?:{_one_of(tuple(NATIVE_ONES))}))?"
+    rf"|{_one_of((*NATIVE_ONES, *NATIVE_ALONE))}"
+)
+NATIVE_FOUND = re.compile(
+    rf"(?<![가-힣\d])(?P<word>{NATIVE_WORD})(?P<space>\s?)(?P<counter>{_one_of(NATIVE_COUNTERS)})"
+)
+
+type State = tuple[Decimal, Decimal, Decimal | None, int, int]
+START_STATE: State = (Decimal(0), Decimal(0), None, 10**4, 10**20)
+
+
+def _approximate_before(before: str) -> bool:
+    return before.endswith(APPROXIMATE) and any(
+        before.endswith(word) and not before[: -len(word)][-1:].isalnum() for word in APPROXIMATE
+    )
+
+
+def _native(text: str) -> int | None:
+    if text in NATIVE_ALONE:
+        return NATIVE_ALONE[text]
+    for tens, base in (*NATIVE_TENS.items(), ("", 0)):
+        if text.startswith(tens):
+            rest = text[len(tens) :]
+            if not rest and base:
+                return base
+            if base and rest[:1].isspace():
+                rest = rest[1:]
+            if rest in NATIVE_ONES:
+                return base + NATIVE_ONES[rest]
+    return None
+
+
+def _advance(state: State, kind: str | None, token: str) -> State | str:
+    total, section, current, last_small, last_big = state
+    if kind == "arabic" or token in DIGITS:
+        if current is not None:
+            return "has two numbers in a row"
+        if kind != "arabic":
+            return total, section, Decimal(DIGITS[token]), last_small, last_big
+        value = convert(token)
+        if value is None:
+            return f"has a number longer than {MAX_DIGITS} digits"
+        return total, section, value, last_small, last_big
+    if token in SMALL_UNITS:
+        unit = SMALL_UNITS[token]
+        if unit >= last_small:
+            return f"repeats or reverses {token}"
+        count = Decimal(1) if current is None else current
+        return total, section + count * unit, None, unit, last_big
+    unit = BIG_UNITS[token]
+    if unit >= last_big:
+        return f"repeats or reverses {token}"
+    if current is None and not section and total:
+        return f"needs a count before {token}"
+    section += Decimal(0) if current is None else current
+    return total + (section or Decimal(1)) * unit, Decimal(0), None, 10**4, unit
+
+
+def _value(state: State) -> Decimal:
+    total, section, current, _, _ = state
+    return total + section + (current or Decimal(0))
+
+
+def _sino(text: str) -> Decimal:
+    state = START_STATE
+    position = 0
+    for match in TOKEN.finditer(text):
+        if match.start() != position:
+            break
+        position = match.end()
+        if match.lastgroup != "space":
+            advanced = _advance(state, match.lastgroup, match.group())
+            if isinstance(advanced, str):
+                raise ValueError(f"{MODULE}: text: {text!r} {advanced}")
+            state = advanced
+    if position != len(text):
+        raise ValueError(f"{MODULE}: text: {text!r} is not a Korean number")
+    return _value(state)
+
+
+def _spoken_decimal(body: str, text: str) -> Decimal:
+    whole, _, fraction = body.partition(POINT)
+    if not whole.strip() or not fraction or any(digit not in DIGITS for digit in fraction):
+        raise ValueError(f"{MODULE}: text: {text!r} needs digits such as 삼점일사 around 점")
+    integer = _sino(whole.strip())
+    if integer != integer.to_integral_value():
+        raise ValueError(f"{MODULE}: text: {text!r} needs a whole number before 점")
+    return integer + Decimal("0." + "".join(str(DIGITS[digit]) for digit in fraction))
+
+
+def _without_suffix(body: str) -> str | None:
+    for word in APPROXIMATE_AFTER:
+        rest = body[: -len(word)]
+        if body.endswith(word) and rest.strip():
+            if not rest[-1].isspace():
+                return rest
+            if word in SPACED_APPROXIMATE and not rest[-2:-1].isspace():
+                return rest.rstrip()
+    return None
+
+
+def _read(text: str) -> tuple[Decimal, bool]:
+    body = text.strip()
+    exact = True
+    for word in APPROXIMATE:
+        if body.startswith(word) and body != word:
+            body, exact = body[len(word) :].lstrip(), False
+            break
+    trimmed = _without_suffix(body)
+    if trimmed is not None:
+        body, exact = trimmed, False
+    sign = Decimal(1)
+    for word in NEGATIVE:
+        if body.startswith(word) and body != word:
+            body, sign = body[len(word) :].lstrip(), Decimal(-1)
+            break
+    if not body:
+        raise ValueError(f"{MODULE}: text: {text!r} has no number")
+    native = _native(body)
+    if native is not None:
+        value = Decimal(native)
+    elif POINT in body:
+        value = _spoken_decimal(body, text)
+    else:
+        value = _sino(body)
+    return normalize(sign * value), exact
+
+
+def parse(text: str) -> ParsedNumber:
+    """Read the whole text as one number; ``약`` before or ``여`` after makes it inexact."""
+    if not isinstance(text, str):
+        raise ValueError(f"{MODULE}: text: must be a string")
+    if len(text) > MAX_LENGTH:
+        raise ValueError(f"{MODULE}: text: longer than {MAX_LENGTH} characters")
+    with localcontext(prec=PRECISION):
+        value, exact = _read(text)
+    start = len(text) - len(text.lstrip())
+    end = len(text.rstrip())
+    return ParsedNumber(value, exact, text[start:end], start, end)
+
+
+def _word_ends(text: str, end: int) -> bool:
+    following = text[end : end + 1]
+    return not HANGUL.fullmatch(following) or text.startswith(PARTICLES, end)
+
+
+def _counter_at(text: str, end: int) -> tuple[str, int, bool, bool] | None:
+    position = end
+    approximate = text.startswith("여", position)
+    position += approximate
+    spaced = text[position : position + 1].isspace()
+    position += spaced
+    counter = COUNTER.match(text, position)
+    if counter is None:
+        return None
+    return counter.group(), counter.end(), spaced, approximate
+
+
+def _hangul_counted(text: str, end: int, single: bool, last: str) -> bool:
+    found = _counter_at(text, end)
+    if found is None:
+        return False
+    counter, after, spaced, approximate = found
+    loose = single or last in LOOSE_UNITS or counter not in ATTACHED_COUNTERS
+    return (spaced or approximate or not loose) and _word_ends(text, after)
+
+
+def _approximate_after(text: str, end: int) -> bool:
+    if text.startswith(APPROXIMATE_AFTER, end):
+        return True
+    if text[end : end + 1].isspace() and text.startswith(SPACED_APPROXIMATE, end + 1):
+        return True
+    if not HANGUL.match(text, end) and not HANGUL.match(text, end + 1):
+        return False
+    found = _counter_at(text, end)
+    if found is None:
+        return False
+    after = found[1]
+    return text.startswith(COUNTED_APPROXIMATE, after) or (
+        text[after : after + 1].isspace() and text.startswith(SPACED_APPROXIMATE, after + 1)
+    )
+
+
+def _digits_end(text: str, end: int, last: re.Match[str]) -> bool:
+    if last.group() in DIGITS:
+        return False
+    following = text[end : end + 1]
+    joined = text.startswith(PARTICLES, end) or COUNTER.match(text, end) is not None
+    if (following.isdigit() or following in SMALL_UNITS or following in BIG_UNITS) and not joined:
+        return False
+    return last.lastgroup == "arabic" or joined or not HANGUL.fullmatch(following)
+
+
+def _prefixes(text: str, start: int, hangul_only: bool) -> list[tuple[re.Match[str], State]]:
+    found: list[tuple[re.Match[str], State]] = []
+    state = START_STATE
+    position = start
+    while True:
+        piece = PIECE.match(text, position)
+        if piece is None and found and text[position : position + 1].isspace():
+            piece = PIECE.match(text, position + 1)
+        if piece is None or (hangul_only and piece.lastgroup == "arabic"):
+            break
+        advanced = _advance(state, piece.lastgroup, piece.group())
+        if isinstance(advanced, str):
+            break
+        state = advanced
+        found.append((piece, state))
+        position = piece.end()
+    return found
+
+
+def _sign_start(text: str, start: int) -> int:
+    before = text[max(0, start - 2) : start]
+    if before.endswith(SIGNS):
+        guard = before[:-1]
+        return start if guard.isalnum() or guard in (".", ",") else start - 1
+    if "스" not in before:
+        return start
+    spoken = search(SPOKEN_SIGN, text, start)
+    return start if spoken is None else spoken.start()
+
+
+def _numbered(text: str, start: int) -> bool:
+    before = text[max(0, start - 3) : start]
+    if "제" not in before:
+        return False
+    if before[-1:].isspace():
+        before = before[:-1]
+    return before.endswith("제") and not HANGUL.fullmatch(before[-2:-1])
+
+
+def _reading(text: str, start: int) -> ParsedNumber | None:
+    hangul_only = not text[start].isdigit()
+    prefixes = _prefixes(text, start, hangul_only)
+    for count in range(len(prefixes), 0, -1):
+        last, state = prefixes[count - 1]
+        end = last.end()
+        single = count == 1
+        if hangul_only:
+            if single and last.group() not in LONE_UNITS:
+                continue
+            if not _hangul_counted(text, end, single, last.group()):
+                continue
+        elif not _digits_end(text, end, last):
+            continue
+        begin = _sign_start(text, start)
+        value = _value(state) if begin == start else -_value(state)
+        before = text[max(0, begin - WINDOW) : begin].rstrip()
+        exact = not _approximate_before(before) and not _approximate_after(text, end)
+        return ParsedNumber(normalize(value), exact, text[begin:end], begin, end)
+    return None
+
+
+def _natives(text: str) -> list[ParsedNumber]:
+    found = []
+    for match in NATIVE_FOUND.finditer(text):
+        attached = not match.group("space")
+        if attached and match.group("counter") not in NATIVE_ATTACHED_COUNTERS:
+            continue
+        if not _word_ends(text, match.end()):
+            continue
+        word = match.group("word")
+        start, end = match.start(), match.start() + len(word)
+        before = text[max(0, start - WINDOW) : start].rstrip()
+        exact = not _approximate_before(before) and not _approximate_after(text, end)
+        found.append(ParsedNumber(Decimal(_native(word) or 0), exact, word, start, end))
+    return found
+
+
+def _sinos(text: str) -> list[ParsedNumber]:
+    found: list[ParsedNumber] = []
+    position = 0
+    while (match := START.search(text, position)) is not None:
+        start = match.start()
+        reading = None if _numbered(text, start) else _reading(text, start)
+        if reading is None:
+            position = match.end()
+            continue
+        found.append(reading)
+        position = reading.end
+    return found
+
+
+def extract(text: str) -> tuple[ParsedNumber, ...]:
+    """Find numbers in running text; a Hangul-only number needs a counter such as 원 after it."""
+    if not isinstance(text, str):
+        raise ValueError(f"{MODULE}: text: must be a string")
+    with localcontext(prec=PRECISION):
+        sinos = _sinos(text)
+    return tuple(sorted((*sinos, *_natives(text)), key=lambda item: item.start))
+
+
+__all__ = ["extract", "parse"]

@@ -493,7 +493,7 @@ class ApprovalLedger:
         if kind == "request":
             request = _request_from_record(record)
             if request.request_id in self._requests:
-                raise ValueError("request recorded twice")
+                raise ValueError("core/mediation/authorization.py: request recorded twice")
             self._register_request(request)
         elif kind == "decision":
             self._restore_decision(record)
@@ -502,10 +502,12 @@ class ApprovalLedger:
         elif kind == "consume":
             request_id = _text(record["request_id"])
             if request_id not in self._requests or request_id in self._consumed:
-                raise ValueError("consumption does not match an open approval")
+                raise ValueError(
+                    "core/mediation/authorization.py: consumption does not match an open approval"
+                )
             self._close_grant(request_id)
         else:
-            raise ValueError("unknown record type")
+            raise ValueError("core/mediation/authorization.py: unknown record type")
 
     def _restore_decision(self, record: Mapping[str, Any]) -> None:
         request_id = _text(record["request_id"])

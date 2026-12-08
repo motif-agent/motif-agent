@@ -1,8 +1,11 @@
 .PHONY: lint typecheck test coverage quality build dist-check release-check
 
 lint:
-	uv run ruff check src tests scripts
-	uv run ruff format --check src tests scripts
+	uv run ruff check src tests scripts $(wildcard packs)
+	uv run ruff format --check src tests scripts $(wildcard packs)
+	uv run python scripts/check_naming.py
+	uv run python scripts/check_boundary.py
+	uv run python scripts/check_style.py
 
 typecheck:
 	uv run mypy
@@ -16,10 +19,10 @@ quality: lint typecheck test
 
 build:
 	rm -rf dist
-	uv build
+	uv build --all-packages -o dist
 
 dist-check: build
 	uv run --with 'twine>=6' twine check --strict dist/*
-	uv run python scripts/check_dist.py --extras
+	uv run python scripts/check_dist.py --extras --install
 
 release-check: quality dist-check

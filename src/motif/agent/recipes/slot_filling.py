@@ -2,11 +2,12 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from motif.agent.blocks import state as states
 from motif.agent.blocks.clarify import Clarification, Slot, clarify
 from motif.agent.blocks.common import require_at_least
 from motif.agent.blocks.extract import EntityType, extract
 from motif.agent.blocks.repository.model import ModelProvider
-from motif.agent.blocks.track_state import DialogueState, track_state
+from motif.agent.blocks.state import DialogueState
 from motif.agent.recipes._fields import field_types, same_text
 from motif.agent.sdk import Context, block
 
@@ -106,7 +107,7 @@ async def fill_slots(
         else:
             updates[field.name] = value
     names = [field.name for field in types]
-    state = await track_state(ctx, state, updates, known=names)
+    state = await states.track(ctx, state, updates, known=names)
     filled = {name: value for name, value in state.slots.items() if name not in unresolved}
     clarification = await clarify(ctx, asked_first(required, unresolved), filled, limit=limit)
     ctx.annotate("slots", "complete" if not clarification.needed else "asking")

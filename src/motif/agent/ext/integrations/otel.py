@@ -306,7 +306,7 @@ class OtelBridge:
             if not context.is_valid:
                 return None
             return format_trace_id(context.trace_id), format_span_id(context.span_id)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             self._failures.record(LINK_SITE, BRIDGE_SUBJECT, error)
             return None
 
@@ -362,14 +362,14 @@ class OtelBridge:
     def observe(self, event: AuditEvent) -> None:
         try:
             self._events.add(1, metric_attributes(event))
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             self._failures.record(COUNTER_SITE, BRIDGE_SUBJECT, error)
         try:
             with self._lock:
                 elapsed = self._record_span(event)
             if elapsed is not None:
                 self._durations.record(elapsed, {"event_type": str(event.event_type)})
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             self._failures.record(SPAN_SITE, BRIDGE_SUBJECT, error)
 
     def _record_span(self, event: AuditEvent) -> float | None:
@@ -557,7 +557,7 @@ def observe[**P, R](
             try:
                 text = _value_text(value(), (redact, *bridge_redactors), max_chars)
                 span.set_attribute(key, text)
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001
                 failures.record(f"{DECORATOR_SITE}: {observed_name}", key, error)
 
         def arguments(args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:

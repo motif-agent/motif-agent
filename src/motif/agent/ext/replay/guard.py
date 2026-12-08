@@ -138,7 +138,7 @@ class FileReplayGuard:
             }
             try:
                 self._state_log.append(record)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 self._failed = True
                 return AdmitRefusal.STATE_FAILED
             except BaseException:
@@ -170,20 +170,25 @@ class FileReplayGuard:
 
     def _restore_record(self, record: Mapping[str, Any]) -> None:
         if record.get("type") != CONSUME_RECORD:
-            raise ValueError("unknown record shape")
+            raise ValueError("ext/replay/guard.py: unknown record shape")
         if set(record) == CONSUME_FIELDS - {"observed_at"}:
-            raise ValueError("consume record has no observed_at: the log predates clock tracking")
+            raise ValueError(
+                "ext/replay/guard.py: consume record has no observed_at: "
+                "the log predates clock tracking"
+            )
         if set(record) != CONSUME_FIELDS:
-            raise ValueError("unknown record shape")
+            raise ValueError("ext/replay/guard.py: unknown record shape")
         key = _text(record["key"])
         if not replay_entry_fits(key, _text(record["run_id"])):
-            raise ValueError("consume record entry exceeds the replay entry bound")
+            raise ValueError(
+                "ext/replay/guard.py: consume record entry exceeds the replay entry bound"
+            )
         observed_at = _aware(datetime.fromisoformat(_text(record["observed_at"])))
         earlier = self._consumed.get(key)
         if earlier is not None and self._is_live(earlier, observed_at):
-            raise ValueError("proof consumed twice")
+            raise ValueError("ext/replay/guard.py: proof consumed twice")
         if self._high_water is not None and observed_at < self._high_water:
-            raise ValueError("observed_at decreases along the log")
+            raise ValueError("ext/replay/guard.py: observed_at decreases along the log")
         self._high_water = observed_at
         self._consumed[key] = Consumption(
             _text(record["run_id"]), _aware(datetime.fromisoformat(_text(record["expires_at"])))

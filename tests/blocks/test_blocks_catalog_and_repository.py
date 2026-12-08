@@ -25,27 +25,27 @@ ROLES = {
     "chunk",
     "clarify",
     "classify",
-    "classify_batch",
-    "dispatch_tool",
+    "batch.classify",
+    "tool.dispatch",
     "extract",
     "generate",
     "guardrail",
-    "link_entity",
-    "mask_pii",
-    "merge_ranked",
-    "parse_document",
+    "entity.link",
+    "pii.mask",
+    "ranking.merge",
+    "document.parse",
     "normalize",
-    "pack_context",
+    "context.pack",
     "reconcile",
-    "render_template",
-    "resolve_date",
+    "template.render",
+    "date.resolve",
     "retrieve",
     "rerank",
     "route",
-    "structured_output",
-    "track_state",
-    "text_to_sql",
-    "query_sql",
+    "output.generate",
+    "state.track",
+    "sql.generate",
+    "sql.query",
 }
 
 
@@ -63,7 +63,7 @@ def test_sql_blocks_are_left_out_without_sqlglot(monkeypatch: pytest.MonkeyPatch
     real = importlib.import_module
 
     def without_sqlglot(name: str, package: str | None = None) -> Any:
-        if name in {module for module, _ in catalog.SQL_BLOCKS}:
+        if name == catalog.SQL_PACKAGE:
             raise ModuleNotFoundError("No module named 'sqlglot'", name="sqlglot")
         return real(name, package)
 

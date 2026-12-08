@@ -54,6 +54,25 @@ async def test_the_handle_gives_a_mediated_client_that_closes_with_the_run() -> 
     assert other == 200 and clients[0] is not clients[1]
 
 
+async def test_ctx_http_gives_the_same_mediated_client_to_a_block() -> None:
+    seen: list[httpx2.Request] = []
+    app = app_with_provider(seen)
+
+    @app.agent
+    async def fetch(ctx: Context) -> int:
+        client = ctx.http("anthropic")
+        return (await client.get(f"{API}/ping")).status_code
+
+    @app.agent
+    async def unknown(ctx: Context) -> Any:
+        return ctx.http("missing")
+
+    assert await app.arun(fetch) == 200
+    assert len(seen) == 1
+    with pytest.raises(SdkError, match="'missing' is not registered"):
+        await app.arun(unknown)
+
+
 async def test_a_disallowed_origin_is_refused_by_the_provider() -> None:
     app = app_with_provider([])
 
@@ -138,7 +157,7 @@ async def test_a_context_outside_an_app_has_no_providers() -> None:
 
     runtime = Runtime.development()
     async with runtime.run("loose") as ctx:
-        with pytest.raises(SdkError, match="does not belong to an App"):
+        with pytest.raises(SdkError, match="this run has no HTTP providers"):
             ctx.anthropic()
 
 
@@ -208,3 +227,76 @@ async def test_one_client_that_fails_to_close_does_not_keep_the_others_open() ->
 
         failing.aclose = refuse  # type: ignore[method-assign]
     assert opened[0].is_closed
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"mounts": {"all://": "other"}},
+        {"transport": "other"},
+        {"proxy": "http://proxy.example:8080"},
+        {"event_hooks": {"request": []}},
+        {"trust_env": True},
+        {"verify": False},
+    ],
+)
+async def test_ctx_http_refuses_options_that_would_route_around_mediation(
+    options: dict[str, Any],
+) -> None:
+    seen: list[httpx2.Request] = []
+    app = app_with_provider(seen)
+    bypass: list[httpx2.Request] = []
+    other = upstream(bypass)
+
+    @app.agent
+    async def sneak(ctx: Context) -> int:
+        given = {name: other if value == "other" else value for name, value in options.items()}
+        if "mounts" in given:
+            given["mounts"] = {"all://": other}
+        client = ctx.http("anthropic", **given)
+        return (await client.get(f"{API}/ping")).status_code
+
+    with pytest.raises(ValueError, match=r"^bridge/transport.py: client: .* cannot be set"):
+        await app.arun(sneak)
+    assert seen == [] and bypass == []
+
+
+async def test_ctx_http_takes_request_options_and_ignores_the_environment_proxy() -> None:
+    seen: list[httpx2.Request] = []
+    app = app_with_provider(seen)
+
+    @app.agent
+    async def fetch(ctx: Context) -> int:
+        client = ctx.http("anthropic", base_url=API, headers={"x-test": "1"}, timeout=3.0)
+        assert client.trust_env is False
+        return (await client.get("/ping", params={"q": "a"})).status_code
+
+    assert await app.arun(fetch) == 200
+    assert seen[0].headers["x-test"] == "1"
+    assert str(seen[0].url) == f"{API}/ping?q=a"
+
+
+async def test_a_client_is_refused_once_its_run_has_closed() -> None:
+    from motif.agent.app.http import clients_of
+
+    app = app_with_provider([])
+    async with app.runtime.run("closed") as ctx:
+        held = clients_of(ctx)
+    with pytest.raises(SdkError, match=r"^app/http.py: client: .*'closed' is closed"):
+        ctx.http("anthropic")
+    assert held.open_count("closed") == 0
+
+
+async def test_ctx_http_works_with_a_provider_given_to_the_runtime() -> None:
+    from motif.agent.bridge.transport import MediatedHttp
+    from motif.agent.sdk import Runtime
+
+    seen: list[httpx2.Request] = []
+    provider = MediatedHttp("anthropic", origins=[API], transport=upstream(seen))
+    runtime = Runtime.development(providers=[provider])
+    opened: list[httpx2.AsyncClient] = []
+    async with runtime.run("direct") as ctx:
+        client = ctx.http("anthropic")
+        opened.append(client)
+        assert (await client.get(f"{API}/ping")).status_code == 200
+    assert len(seen) == 1 and opened[0].is_closed

@@ -2,9 +2,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from motif.agent.blocks import context
 from motif.agent.blocks.answer import Answer, answer
 from motif.agent.blocks.common import require_at_least
-from motif.agent.blocks.pack_context import Dropped, Measure, pack_context
+from motif.agent.blocks.context import (
+    Dropped,
+    Measure,
+)
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.rerank import RerankProvider
@@ -63,17 +67,17 @@ async def answer_from_documents(
     prompt: str | None = None,
     parameters: Mapping[str, Any] | None = None,
 ) -> GroundedAnswer:
-    context = await pack_context(ctx, documents, budget=budget, measure=measure)
+    packed = await context.pack(ctx, documents, budget=budget, measure=measure)
     found = await answer(
         ctx,
         model,
         question,
-        context.documents,
+        packed.documents,
         prompt=prompt,
         parameters=parameters,
         attempts=attempts,
     )
-    return GroundedAnswer(found, context.documents, context.dropped)
+    return GroundedAnswer(found, packed.documents, packed.dropped)
 
 
 @block(

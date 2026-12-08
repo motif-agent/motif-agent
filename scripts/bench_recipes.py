@@ -11,13 +11,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from motif.agent.blocks import json_value
+from motif.agent.blocks import context, json_value, ranking
 from motif.agent.blocks.answer import answer
 from motif.agent.blocks.chunk import chunk
 from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier, extract
 from motif.agent.blocks.generate import CitationVerifier
-from motif.agent.blocks.merge_ranked import merge_ranked
-from motif.agent.blocks.pack_context import pack_context
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
 from motif.agent.blocks.retrieve import retrieve
@@ -89,10 +87,10 @@ def rag_agents(
         rankings = await ctx.parallel(
             *(retrieve(ctx, question, source=source, limit=20) for source in sources)
         )
-        fused = await merge_ranked(ctx, rankings, limit=5)
-        context = await pack_context(ctx, fused, budget=6000)
-        found = await answer(ctx, model, question, context.documents, attempts=2)
-        evidence = [json_value(context.documents)]
+        fused = await ranking.merge(ctx, rankings, limit=5)
+        packed = await context.pack(ctx, fused, budget=6000)
+        found = await answer(ctx, model, question, packed.documents, attempts=2)
+        evidence = [json_value(packed.documents)]
         return await ctx.release(json_value(found), evidence=evidence)
 
     return with_recipe, with_blocks

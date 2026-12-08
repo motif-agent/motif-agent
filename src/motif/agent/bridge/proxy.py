@@ -306,7 +306,7 @@ class _ModelProxy:
                 "permission_error",
                 f"{MODULE}: request: refused by mediation: {refusal}",
             )
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             return _error_answer(
                 HTTPStatus.BAD_GATEWAY,
                 "api_error",

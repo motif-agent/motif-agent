@@ -35,12 +35,23 @@ from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.adapters import JsonFunction
 from motif.agent.sdk.execution.lifecycle import current_run
 from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL, Runtime
+from motif.agent.sdk.profile import Profile
 from motif.agent.sdk.security.config import SecurityPosture
 
 MODULE = "app/application.py"
 
 if TYPE_CHECKING:
     from opentelemetry.trace import TracerProvider
+
+
+def with_profile(
+    runtime_options: Mapping[str, Any] | None, profile: Profile | None
+) -> Mapping[str, Any] | None:
+    if profile is None:
+        return runtime_options
+    if runtime_options and "profile" in runtime_options:
+        raise SdkError(f"{MODULE}: profile: give it as profile=, not also in runtime_options")
+    return {**(runtime_options or {}), "profile": profile}
 
 
 class App(Registrar):
@@ -54,6 +65,7 @@ class App(Registrar):
         journal: EffectJournal | None = None,
         runtime_options: Mapping[str, Any] | None = None,
         security_options: Mapping[str, Any] | None = None,
+        profile: Profile | None = None,
         mode: str = "enforce",
         summary: bool = True,
         trace: "TracerProvider | None" = None,
@@ -65,7 +77,7 @@ class App(Registrar):
             audit=audit,
             journal=journal,
             mode=mode,
-            runtime_options=runtime_options,
+            runtime_options=with_profile(runtime_options, profile),
             security_options=security_options,
             summary=summary,
         )
@@ -91,6 +103,7 @@ class App(Registrar):
         journal: EffectJournal | None = None,
         runtime_options: Mapping[str, Any] | None = None,
         security_options: Mapping[str, Any] | None = None,
+        profile: Profile | None = None,
         mode: str = "enforce",
         summary: bool = True,
         trace: "TracerProvider | None" = None,
@@ -103,6 +116,7 @@ class App(Registrar):
             journal=journal,
             runtime_options=runtime_options,
             security_options=security_options,
+            profile=profile,
             mode=mode,
             summary=summary,
             trace=trace,
@@ -118,6 +132,7 @@ class App(Registrar):
         require: Iterable[str] = (),
         revisable: Iterable[str] = (),
         runtime_options: Mapping[str, Any] | None = None,
+        profile: Profile | None = None,
         banner: bool = True,
         summary: bool = True,
         trace: "bool | str | os.PathLike[str] | TracerProvider | None" = True,
@@ -128,7 +143,7 @@ class App(Registrar):
             mode=mode,
             require=require,
             revisable=revisable,
-            runtime_options=runtime_options,
+            runtime_options=with_profile(runtime_options, profile),
             summary=summary,
         )
         setup = development_trace(
@@ -233,7 +248,8 @@ class App(Registrar):
             staged.add_check(check, owner)
         for function in module.declarations.agents:
             staged.add_agent(function, owner)
-        staged.blocks.extend(module.declarations.blocks)
+        for function in module.declarations.blocks:
+            staged.add_block(function, owner)
         self._declarations = staged
         self._modules[module.name] = module
 
@@ -271,7 +287,7 @@ class App(Registrar):
         for provider in self._providers.values():
             try:
                 await provider.aclose()
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001
                 failures.append(error)
         if failures:
             raise failures[0]

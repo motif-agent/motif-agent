@@ -1,0 +1,271 @@
+import ast
+import importlib.util
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+from motif.agent.blocks import pii
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load_checker() -> ModuleType:
+    spec = importlib.util.spec_from_file_location(
+        "check_boundary", ROOT / "scripts" / "check_boundary.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+checker = load_checker()
+CORE_FILE = checker.CORE / "blocks" / "example.py"
+PACK_FILE = ROOT / "packs" / "language" / "ko" / "src" / "motif" / "packs" / "ko" / "example.py"
+
+
+def problems_in(source: str, path: Path, pack: str | None = None) -> list[str]:
+    module = ast.parse(source)
+    found = list(checker.import_problems(path, module, pack))
+    if pack is None:
+        found += checker.literal_problems(path, module)
+    return found
+
+
+def test_the_repository_passes(capsys: pytest.CaptureFixture[str]) -> None:
+    assert checker.main() == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert checker.ALLOWED == {}
+
+
+@pytest.mark.parametrize(
+    ("source", "problem"),
+    [
+        ("import motif.packs.ko", "import the pack module motif.packs.ko"),
+        ("from motif.packs.kr import patterns", "import the pack module motif.packs.kr"),
+        ('WORDS = ("내일", "모레")', "Hangul, Han or kana"),
+        ('UNITS = {"万": 10000}', "Hangul, Han or kana"),
+        ('KANA = "きょう"', "Hangul, Han or kana"),
+        (r'PHONE = r"(?:\+82|0)10"', "country calling code"),
+        ('PHONE = "+1 555 0100"', "country calling code"),
+    ],
+)
+def test_the_standard_blocks_hold_no_pack_import_or_language_data(
+    source: str, problem: str
+) -> None:
+    [reported] = problems_in(source, CORE_FILE)
+    assert problem in reported
+    assert reported.startswith("agent/blocks/example.py:1:")
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        '"""Read 내일 and 三万五 in docstrings."""',
+        'def read() -> None:\n    """내일."""',
+        "# 내일 in a comment",
+        'SENTENCE_END = r"[.!?。！？](?=\\s)"',
+        'VERSION = "a+b" + "1+2"',
+        "from motif.agent.contracts import ParsedNumber",
+    ],
+)
+def test_docstrings_comments_punctuation_and_arithmetic_pass(source: str) -> None:
+    assert problems_in(source, CORE_FILE) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "problem"),
+    [
+        ("from motif.agent.blocks._internal import rules", "internal path"),
+        ("import motif.agent.app._private", "internal path"),
+        ("from motif.packs.kr import patterns", "imports another pack"),
+    ],
+)
+def test_a_pack_uses_only_public_paths_and_no_other_pack(source: str, problem: str) -> None:
+    [reported] = problems_in(source, PACK_FILE, "ko")
+    assert problem in reported
+
+
+def test_a_pack_may_import_public_paths_and_itself() -> None:
+    source = "from motif.agent.blocks.pii import Patterns\nfrom motif.packs.ko import number"
+    assert problems_in(source, PACK_FILE, "ko") == []
+
+
+def test_stale_and_missing_exceptions_are_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    allowed = {
+        **checker.ALLOWED,
+        "agent/blocks/chunk/service.py": checker.Allowed("nothing to allow"),
+        "agent/blocks/gone.py": checker.Allowed("removed"),
+    }
+    monkeypatch.setattr(checker, "ALLOWED", allowed)
+    assert checker.problems() == [
+        "agent/blocks/chunk/service.py: is allowed but has nothing left to allow",
+        "agent/blocks/gone.py: is allowed but does not exist",
+    ]
+
+
+def test_stale_and_missing_test_exceptions_are_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    allowed = {
+        **checker.ALLOWED_TESTS,
+        "tests/conftest.py": checker.Allowed("nothing to allow"),
+        "tests/gone.py": checker.Allowed("removed"),
+    }
+    monkeypatch.setattr(checker, "ALLOWED_TESTS", allowed)
+    assert checker.core_test_problems() == [
+        "tests/conftest.py: is allowed but has nothing left to allow",
+        "tests/gone.py: is allowed but does not exist",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("source", "problem"),
+    [
+        ("from motif.packs import ko", "a core test imports the pack module motif.packs.ko"),
+        ("import motif.packs.kr.patterns", "a core test imports the pack module motif.packs.kr"),
+        ('import_module("motif.packs.zh")', "import the pack module motif.packs.zh at run time"),
+    ],
+)
+def test_core_tests_import_no_pack(source: str, problem: str) -> None:
+    path = checker.CORE_TESTS / "blocks" / "test_blocks_example.py"
+    [reported] = checker.test_problems(path, ast.parse(source))
+    assert reported.startswith("tests/blocks/test_blocks_example.py:1: ")
+    assert problem in reported
+
+
+def test_core_tests_may_import_the_standard_blocks() -> None:
+    path = checker.CORE_TESTS / "blocks" / "test_blocks_example.py"
+    source = "from motif.agent.blocks import pii\nimport motif.agent"
+    assert list(checker.test_problems(path, ast.parse(source))) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "reported"),
+    [
+        ("from motif.packs import ko", []),
+        ("from motif.packs.ko import number", []),
+        (
+            "from motif.packs.kr import patterns",
+            [
+                "packs/language/ko/tests/test_ko_x.py:1: the tests of pack ko import another "
+                "pack, motif.packs.kr.patterns; each pack is tested with only the core installed"
+            ],
+        ),
+    ],
+)
+def test_pack_tests_import_no_other_pack(source: str, reported: list[str]) -> None:
+    path = ROOT / "packs" / "language" / "ko" / "tests" / "test_ko_x.py"
+    assert list(checker.pack_test_problems(path, ast.parse(source), "ko")) == reported
+
+
+def test_the_core_holds_no_pack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    core = tmp_path / "src" / "motif"
+    (core / "agent").mkdir(parents=True)
+    (core / "packs" / "__pycache__").mkdir(parents=True)
+    monkeypatch.setattr(checker, "ROOT", tmp_path)
+    monkeypatch.setattr(checker, "SOURCE", core)
+    monkeypatch.setattr(checker, "CORE", core / "agent")
+    monkeypatch.setattr(checker, "CORE_TESTS", tmp_path / "tests")
+    monkeypatch.setattr(checker, "ALLOWED_TESTS", {})
+    assert checker.problems() == []
+    (core / "packs" / "ko").mkdir()
+    (core / "packs" / "ko" / "__init__.py").write_text("", "utf-8")
+    assert checker.problems() == [
+        "packs: the core holds no pack; a pack lives in packs/<group>/<pack>/"
+    ]
+
+
+def test_the_standard_pii_patterns_hold_no_country_data() -> None:
+    assert set(pii.DEFAULT_PATTERNS) == {"email", "card_number"}
+
+
+@pytest.mark.parametrize(
+    ("source", "problem"),
+    [
+        (
+            "from motif.agent.blocks.pii import find_pii",
+            "imports motif.agent.blocks.pii.find_pii, which is not in the __all__",
+        ),
+        (
+            "from motif.agent.app.pack import RESERVED",
+            "imports motif.agent.app.pack.RESERVED, which is not in the __all__",
+        ),
+        (
+            "import motif.agent.blocks.pii.service",
+            "imports motif.agent.blocks.pii.service, a module without __all__",
+        ),
+        (
+            "from motif.agent.blocks.missing import thing",
+            "imports motif.agent.blocks.missing.thing, which is not in the __all__",
+        ),
+    ],
+)
+def test_a_pack_imports_only_names_in_the_target_all(source: str, problem: str) -> None:
+    [reported] = checker.public_problems(PACK_FILE, ast.parse(source), "ko")
+    assert problem in reported
+    assert reported.startswith("packs/language/ko/src/motif/packs/ko/example.py:1: pack ko")
+
+
+def test_a_pack_may_import_exported_names_and_public_submodules() -> None:
+    source = (
+        "from motif.agent.blocks import date as dates\n"
+        "from motif.agent.blocks.pii import Patterns, detect\n"
+        "import motif.agent.blocks.pii\n"
+        "from motif.packs.ko import number\n"
+    )
+    assert list(checker.public_problems(PACK_FILE, ast.parse(source), "ko")) == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'importlib.import_module("motif.packs.ko")',
+        'import_module("motif.packs.kr.patterns")',
+        '__import__("motif.packs")',
+        'importlib.import_module(f"motif.packs.{name}")',
+    ],
+)
+def test_the_standard_blocks_import_no_pack_at_run_time(source: str) -> None:
+    [reported] = checker.dynamic_problems(CORE_FILE, ast.parse(source))
+    assert "at run time" in reported
+    assert reported.startswith("agent/blocks/example.py:1:")
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'importlib.import_module("motif.agent.blocks.pii")',
+        "importlib.import_module(name)",
+        'getattr(module, "motif.packs.ko")',
+    ],
+)
+def test_other_dynamic_imports_pass(source: str) -> None:
+    assert list(checker.dynamic_problems(CORE_FILE, ast.parse(source))) == []
+
+
+@pytest.mark.parametrize(
+    "character",
+    [
+        "ｶ",
+        "ﾡ",
+        "ꥠ",
+        "ힰ",
+        "豈",
+        "\U00020000",
+        "\U0003134f",
+    ],
+)
+def test_halfwidth_extended_and_compatibility_scripts_are_reported(character: str) -> None:
+    [reported] = problems_in(f"WORD = {character!r}", CORE_FILE)
+    assert "Hangul, Han or kana" in reported
+
+
+@pytest.mark.parametrize("text", ["＋82 10", "＋８２", "+８２"])
+def test_fullwidth_calling_codes_are_reported(text: str) -> None:
+    [reported] = problems_in(f"PHONE = {text!r}", CORE_FILE)
+    assert "country calling code" in reported
+
+
+def test_halfwidth_punctuation_passes() -> None:
+    assert problems_in('END = "\\uff61\\uff62\\uff63\\uff64\\uff65"', CORE_FILE) == []

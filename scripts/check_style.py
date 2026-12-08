@@ -1,0 +1,311 @@
+"""Check the code style rules that ruff does not cover (see CONTRIBUTING)."""
+
+import ast
+import io
+import re
+import sys
+import tokenize
+from collections.abc import Iterator
+from pathlib import Path
+
+from workspace import motif_relative, motif_roots, pack_projects, pack_sources
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "src" / "motif"
+ONE_DIRECTIVE = (
+    r"#\s*(?:"
+    r"noqa(?::\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?"
+    r"|type:\s*ignore(?:\[[a-z0-9_-]+(?:\s*,\s*[a-z0-9_-]+)*\])?"
+    r"|pragma:\s*no\s+(?:cover|branch)"
+    r"|fmt:\s*(?:off|on|skip)"
+    r")"
+)
+DIRECTIVE = re.compile(rf"{ONE_DIRECTIVE}(?:\s+{ONE_DIRECTIVE})*\s*")
+TOOL_DESCRIPTIONS = "_tools.py"
+CLOCK_READS = frozenset({"now", "today", "utcnow"})
+CLOCK_CLASSES = frozenset({"date", "datetime"})
+TIME_READS = frozenset({"time", "time_ns"})
+MUTABLE = (ast.Dict, ast.List, ast.Set, ast.DictComp, ast.ListComp, ast.SetComp)
+MUTABLE_CALLS = frozenset({"dict", "list", "set"})
+CONSTANT = re.compile(r"^[A-Z][A-Z0-9_]*$")
+CLOCK_OWNERS = frozenset(
+    {
+        "agent/core/policy/bundle.py",
+        "agent/devtools/manifest.py",
+        "agent/sdk/execution/runtime.py",
+    }
+)
+RAISED = frozenset({"ValueError", "TypeError", "SdkError"})
+MAX_PACK_MODULE_LINES = 300
+MAX_TOOLS_LINES = 150
+MAX_PACK_DIRECTORY_KINDS = 8
+
+
+def relative(path: Path) -> str:
+    return path.relative_to(ROOT).as_posix()
+
+
+def python_files(*trees: Path) -> Iterator[Path]:
+    for tree in trees:
+        yield from sorted(tree.rglob("*.py"))
+
+
+def comment_problems(path: Path) -> Iterator[str]:
+    source = path.read_text(encoding="utf-8")
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        if token.type == tokenize.COMMENT and not DIRECTIVE.fullmatch(token.string):
+            yield f"{relative(path)}:{token.start[0]}: a comment; name and structure explain code"
+
+
+def docstring_problems(path: Path) -> Iterator[str]:
+    if path.name == TOOL_DESCRIPTIONS:
+        return
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+            text = ast.get_docstring(node)
+            if text is not None and len(text.splitlines()) > 1:
+                line = node.body[0].lineno
+                yield f"{relative(path)}:{line}: a docstring longer than one line"
+
+
+def message_of(node: ast.expr) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        parts = []
+        for value in node.values:
+            if isinstance(value, ast.Constant):
+                parts.append(str(value.value))
+            elif isinstance(value, ast.FormattedValue):
+                parts.append("{" + ast.unparse(value.value) + "}")
+        return "".join(parts)
+    return None
+
+
+def module_paths() -> frozenset[str]:
+    found = {
+        path.relative_to(motif).as_posix()
+        for motif in motif_roots(ROOT, SOURCE)
+        for path in motif.rglob("*.py")
+    }
+    return frozenset(found | {path.removeprefix("agent/") for path in found})
+
+
+COMPUTED_PREFIX = re.compile(r"^\{([^{}]+)\}:")
+COMPUTED_PATHS = frozenset(
+    {"BLOCK", "MODULE", "module", "policy.module", "self.module", "source_file"}
+)
+
+
+def path_constants(tree: ast.Module, known: frozenset[str]) -> frozenset[str]:
+    found: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, value = [node.target], node.value
+        else:
+            continue
+        if isinstance(value, ast.Constant) and value.value in known:
+            found.update(target.id for target in targets if isinstance(target, ast.Name))
+    return frozenset(found)
+
+
+def computed_path(message: str, constants: frozenset[str]) -> bool:
+    match = COMPUTED_PREFIX.match(message)
+    return match is not None and (match.group(1) in COMPUTED_PATHS or match.group(1) in constants)
+
+
+def message_problems(path: Path, known: frozenset[str]) -> Iterator[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    constants = path_constants(tree, known)
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call)):
+            continue
+        name = getattr(node.exc.func, "id", getattr(node.exc.func, "attr", None))
+        if name not in RAISED or not node.exc.args:
+            continue
+        message = message_of(node.exc.args[0])
+        if message is None or computed_path(message, constants):
+            continue
+        if message.split(": ", 1)[0] not in known:
+            yield f"{relative(path)}:{node.lineno}: an error message starts with '<module path>: '"
+
+
+def pack_problems(path: Path) -> Iterator[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "float":
+            yield f"{relative(path)}:{node.lineno}: float() in a pack; amounts are Decimal"
+
+
+def mutable_problems(path: Path) -> Iterator[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, value = [node.target], node.value
+        else:
+            continue
+        names = [t.id for t in targets if isinstance(t, ast.Name) and CONSTANT.fullmatch(t.id)]
+        called = isinstance(value, ast.Call) and getattr(value.func, "id", None) in MUTABLE_CALLS
+        if names and (isinstance(value, MUTABLE) or called):
+            yield (
+                f"{relative(path)}:{node.lineno}: {names[0]} is a mutable constant; "
+                "use MappingProxyType, tuple or frozenset"
+            )
+
+
+def clock_names(tree: ast.Module) -> tuple[set[str], set[str], set[str], set[str]]:
+    modules, classes, times, functions = {"datetime"}, set(CLOCK_CLASSES), {"time"}, set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "datetime":
+                    modules.add(alias.asname or alias.name)
+                elif alias.name == "time":
+                    times.add(alias.asname or alias.name)
+        elif isinstance(node, ast.ImportFrom) and node.module in {"datetime", "time"}:
+            for alias in node.names:
+                if node.module == "datetime" and alias.name in CLOCK_CLASSES:
+                    classes.add(alias.asname or alias.name)
+                elif node.module == "time" and alias.name in TIME_READS:
+                    functions.add(alias.asname or alias.name)
+    return modules, classes, times, functions
+
+
+def reads_clock(call: ast.Call, names: tuple[set[str], set[str], set[str], set[str]]) -> bool:
+    modules, classes, times, functions = names
+    function = call.func
+    if isinstance(function, ast.Name):
+        return function.id in functions
+    if not isinstance(function, ast.Attribute):
+        return False
+    owner = function.value
+    if function.attr in CLOCK_READS:
+        if isinstance(owner, ast.Name):
+            return owner.id in classes
+        return (
+            isinstance(owner, ast.Attribute)
+            and owner.attr in CLOCK_CLASSES
+            and isinstance(owner.value, ast.Name)
+            and owner.value.id in modules
+        )
+    return function.attr in TIME_READS and isinstance(owner, ast.Name) and owner.id in times
+
+
+def clock_problems(path: Path) -> Iterator[str]:
+    if motif_relative(path, ROOT, SOURCE) in CLOCK_OWNERS:
+        return
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    names = clock_names(tree)
+    lines = sorted(
+        {
+            node.lineno
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and reads_clock(node, names)
+        }
+    )
+    for number in lines:
+        yield f"{relative(path)}:{number}: read the time from an injected clock or argument"
+
+
+def test_name_problems(path: Path) -> Iterator[str]:
+    folder = path.parent.name
+    project = path.parent.parent
+    if folder == "tests" and project.parent.parent == ROOT / "packs":
+        if path.name.startswith("test_") and not path.name.startswith(f"test_{project.name}_"):
+            yield (
+                f"{relative(path)}: tests of the pack {project.name} are named "
+                f"test_{project.name}_<topic>.py"
+            )
+        return
+    if path.name.startswith("test_") and folder != "tests":
+        if not path.name.startswith(f"test_{folder}_"):
+            yield f"{relative(path)}: tests in tests/{folder} are named test_{folder}_<topic>.py"
+
+
+def line_count(path: Path) -> int:
+    return len(path.read_text(encoding="utf-8").splitlines())
+
+
+def size_warnings(path: Path) -> Iterator[str]:
+    lines = line_count(path)
+    if path.name == TOOL_DESCRIPTIONS and lines > MAX_TOOLS_LINES:
+        yield (
+            f"{relative(path)}: {lines} lines of tool wrappers (over {MAX_TOOLS_LINES}); "
+            "keep each tool a thin call into its topic module"
+        )
+    elif lines > MAX_PACK_MODULE_LINES:
+        yield (
+            f"{relative(path)}: {lines} lines (over {MAX_PACK_MODULE_LINES}); "
+            "consider splitting the topic"
+        )
+
+
+def entry_kind(entry: Path) -> str:
+    return entry.stem.lstrip("_").split("_")[0]
+
+
+def directory_warnings(directory: Path) -> Iterator[str]:
+    for folder in sorted([directory, *(p for p in directory.rglob("*") if p.is_dir())]):
+        if folder.name == "__pycache__":
+            continue
+        entries = [
+            entry
+            for entry in folder.iterdir()
+            if entry.name not in {"__init__.py", "__pycache__", "py.typed"}
+            and (entry.is_dir() or entry.suffix == ".py")
+        ]
+        kinds = sorted({entry_kind(entry) for entry in entries})
+        if len(kinds) > MAX_PACK_DIRECTORY_KINDS:
+            yield (
+                f"{relative(folder)}: {len(kinds)} different modules and folders (over "
+                f"{MAX_PACK_DIRECTORY_KINDS}); consider grouping them into areas"
+            )
+
+
+def warnings() -> list[str]:
+    found: list[str] = []
+    for _, directory in pack_sources(ROOT):
+        for path in python_files(directory):
+            found += size_warnings(path)
+        found += directory_warnings(directory)
+    return found
+
+
+def problems() -> list[str]:
+    found: list[str] = []
+    projects = pack_projects(ROOT)
+    for path in python_files(ROOT / "src", ROOT / "scripts", ROOT / "tests", ROOT / "packs"):
+        found += comment_problems(path)
+    known = module_paths()
+    for path in python_files(ROOT / "src", *(project.directory / "src" for project in projects)):
+        found += docstring_problems(path)
+        found += clock_problems(path)
+        found += message_problems(path, known)
+    for path in python_files(*(directory for _, directory in pack_sources(ROOT))):
+        found += pack_problems(path)
+        found += mutable_problems(path)
+    for path in python_files(ROOT / "tests", *(project.tests for project in projects)):
+        found += test_name_problems(path)
+    return found
+
+
+def main() -> int:
+    for warning in warnings():
+        print(f"warn {warning}")
+    failures = problems()
+    if not failures:
+        print(
+            "ok  no comments, one-line docstrings, error prefixes, clocks, floats, constants, tests"
+        )
+    for failure in failures:
+        print(f"FAIL {failure}", file=sys.stderr)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

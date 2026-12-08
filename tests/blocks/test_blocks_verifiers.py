@@ -5,8 +5,8 @@ import pytest
 
 from motif.agent.blocks.assurance import ComplianceVerifier, InjectionVerifier
 from motif.agent.blocks.generate import CitationVerifier
-from motif.agent.blocks.guardrail.service import pattern_check
-from motif.agent.blocks.mask_pii import PiiVerifier
+from motif.agent.blocks.guardrail.service import PatternCheck
+from motif.agent.blocks.pii import PiiVerifier
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.core.digest import snapshot_of
 from motif.agent.sdk import Verdict, VerificationResult
@@ -83,7 +83,7 @@ async def test_injection_with_an_absent_field_skips_the_judge() -> None:
 
 
 @pytest.mark.parametrize(
-    "subject", [{"rrn": 9001011234567}, {"card": 1234567890123456}, {"010-1234-5678": "x"}]
+    "subject", [{"amex": 378282246310005}, {"card": 1234567890123456}, {"kim@example.com": "x"}]
 )
 async def test_pii_in_numbers_and_keys_is_found(subject: Any) -> None:
     assert await verdict_of(PiiVerifier("pii"), subject) is Verdict.FAIL
@@ -91,15 +91,15 @@ async def test_pii_in_numbers_and_keys_is_found(subject: Any) -> None:
 
 async def test_pii_with_an_absent_field_is_not_a_pass() -> None:
     verifier = PiiVerifier("pii", fields=["text"])
-    assert await verdict_of(verifier, {"txt": "call 010-1234-5678"}) is Verdict.UNKNOWN
-    assert await verdict_of(verifier, "call 010-1234-5678") is Verdict.UNKNOWN
+    assert await verdict_of(verifier, {"txt": "mail kim@example.com"}) is Verdict.UNKNOWN
+    assert await verdict_of(verifier, "mail kim@example.com") is Verdict.UNKNOWN
     assert await verdict_of(verifier, {"text": "call me"}) is Verdict.PASS
-    assert await verdict_of(verifier, {"text": "call 010-1234-5678"}) is Verdict.FAIL
+    assert await verdict_of(verifier, {"text": "mail kim@example.com"}) is Verdict.FAIL
     assert await verdict_of(PiiVerifier("pii"), {"flag": True, "n": 3}) is Verdict.PASS
 
 
-async def test_guardrail_pattern_check_scans_keys_and_numbers() -> None:
-    check = pattern_check("pii", [r"\d{13}"], reason_code="pii")
+async def test_a_guardrail_pattern_rule_scans_keys_and_numbers() -> None:
+    check = PatternCheck("pii", [r"\d{13}"], reason_code="pii")
 
     async def ask(model: ModelProvider, request: ModelRequest) -> dict[str, Any]:
         raise AssertionError("pattern check must not ask a model")

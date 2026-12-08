@@ -1,5 +1,257 @@
 # 변경 기록
 
+## Unreleased
+
+호환되지 않는 변경은 "표준 블록과 Pack의 경계"에 모아 두었습니다. 나머지는 모두 추가입니다.
+
+### 공개 이름 규칙과 확장 Pack 기반
+
+- 공개 이름 문법: `motif.agent.sdk.naming`. 이름의 각 부분은 `[a-z][a-z0-9]*`(밑줄 없음)이고, 동작은 `VERBS`에 있는 동사입니다. `encode_name("ko.number.parse") == "ko_number_parse"`이며 `decode_name`으로 되돌릴 수 있습니다.
+- 표준 블록을 `<주제>.<동사>` 경로로도 가져올 수 있습니다: `from motif.agent.blocks import pii; pii.mask(...)`. 새 경로는 `pii.mask`, `document.parse`, `date.resolve`, `tool.dispatch`, `entity.link`, `context.pack`, `template.render`, `state.track`, `ranking.merge`, `sql.query`, `sql.generate`, `output.generate`, `batch.classify`입니다. 기존 경로(`motif.agent.blocks.mask_pii` 등)는 그대로 쓸 수 있습니다.
+- 블록의 `role`(감사 이벤트와 manifest에 기록되는 값)은 바뀌지 않습니다. `motif.agent.blocks.names`의 `PUBLIC_NAMES`/`ROLES`가 기존 role과 새 공개 이름을 잇고, `public_block("pii.mask")`가 블록을 돌려줍니다.
+- `Pack(name, group=..., languages=..., locales=..., license=..., extends=...)`: 이름 규칙을 지키는 `Module`입니다. 도구 이름과 블록 role은 `<pack>.<주제>.<동사>`여야 하고, 표준 블록 이름(`pii`, `sql`, `classify` 등)은 Pack 이름으로 쓸 수 없습니다. 앱은 `app.include(pack)`로 명시한 Pack만 씁니다. 같은 정식 이름을 두 Pack이 등록하면 지금처럼 거부됩니다.
+- `motif.packs` entry point로 설치된 Pack을 찾습니다: `find_packs()`는 아무것도 import하지 않고 목록만 돌려주며, `load_pack()`은 Pack이 entry point 이름과 같은지 확인합니다. CLI: `motif-agent pack list [--load] [--format json]`.
+- 공통 계약 타입 `motif.agent.contracts`: `ParsedNumber`, `ParsedDate`, `ParsedPeriod`, `ParsedQuantity`, `Money`. 숫자는 `Decimal`이고 JSON에서는 문자열입니다. 언어별 Pack이 서로 의존하지 않고 같은 결과 계약을 쓰기 위한 것입니다.
+- Claude Agent 브리지: 이름이 같은 도구 두 개를 넘기면 조용히 덮어쓰지 않고 거부합니다. `claude_tools(..., names="route")`와 `mcp_names(..., names="route")`는 함수 이름 대신 정식 이름(`mail.send` → `mail_send`)을 씁니다. 기본값은 이전처럼 함수 이름입니다.
+- `scripts/check_naming.py`가 `make lint`에서 공개 import 경로, 표준 블록 이름, 설치된 Pack을 검사합니다.
+
+### 첫 Pack: `ko` (한국어)
+
+- `from motif.packs.ko import number, period, quantity, hangul`. 모두 결정론적이며 모델을 부르지 않습니다. `motif-agent`에 함께 설치되고 `motif.packs` entry point로 찾을 수 있습니다.
+- `number.parse("삼억 오천만")`, `number.parse("3억 5천만")`, `number.parse("스물다섯")` → `ParsedNumber`. `약 3억`은 `exact=False`입니다.
+- `number.extract(text)`는 문장 속 숫자를 위치와 함께 찾습니다. 아라비아 숫자가 들어간 수(`1,500만 이상`, `3억이`)는 항상 찾고, 한글로만 쓴 수(`이천 명`, `삼억 오천만 원`)는 뒤에 단위어(원, 명, 개 등)가 올 때만 찾습니다. `구조`, `이천에`, `만약` 같은 낱말을 숫자로 읽지 않기 위해서입니다.
+- `period.parse("1년 2개월")` → `ParsedPeriod`(`P1Y2M`). `두 달`, `2주`, `열흘`, `보름`도 읽습니다. 주는 7일로 셉니다.
+- `quantity.parse("2.5킬로")` → `ParsedQuantity`(단위는 UCUM 코드 `kg`). 무게, 길이, 넓이, 부피, 퍼센트를 읽습니다.
+- `hangul.decompose("한글")` → `ㅎㅏㄴㄱㅡㄹ`, `hangul.decompose("한글", initials=True)` → `ㅎㄱ`, `hangul.compose`는 그 역입니다.
+- 앱이 `app.include(pack)`을 하면 Agent가 같은 기능을 도구 `ko.number.parse`, `ko.number.extract`, `ko.period.parse`, `ko.quantity.parse`, `ko.hangul.decompose`, `ko.hangul.compose`로 씁니다.
+- 한국어 날짜 규칙(`ko.date.resolve`)과 한국어 텍스트 정규화(`ko.text.STEPS`)는 표준 블록 `date.resolve`와 `normalize`에 인자로 넘깁니다(아래 "표준 블록과 Pack의 경계").
+- 공개 API 스냅샷과 coverage가 `motif.packs`도 포함합니다.
+
+### Pack: `kr` (대한민국)
+
+- `identifier.validate(value, kind)`: 사업자등록번호(`business`)와 법인등록번호(`corporate`)는 검증 숫자까지, 주민·외국인등록번호(`resident`)는 생년월일과 성별 숫자를 확인합니다. 2020년 10월 이후 주민등록번호에는 검증 숫자가 없어서 검증 숫자는 보지 않습니다. 결과는 공통 계약 `Validation`(`valid`, 표준 형식의 `value`, `reason`)입니다. 형식만 확인하며 실제로 발급된 번호인지는 알 수 없습니다.
+- `identifier.detect(text)`는 하이픈으로 쓴 주민·사업자·법인등록번호를 찾고 각각 검증합니다.
+- `phone.normalize("+82 10 1234 5678") == "010-1234-5678"`, `phone.validate`. 휴대전화, 지역번호, 070, 080, 15xx·16xx·18xx 대표번호를 읽습니다.
+- `patterns.PATTERNS`는 표준 `pii.mask` 패턴에 휴대전화·지역번호, 주민·사업자·법인등록번호, 여권번호, 운전면허번호를 더합니다: `pii.mask(ctx, text, patterns=patterns.PATTERNS)`.
+- Agent 도구: `kr.identifier.validate`, `kr.identifier.detect`, `kr.phone.validate`, `kr.phone.normalize`.
+- 영업일 계산은 넣지 않았습니다. 설·추석 같은 음력 공휴일과 임시공휴일은 공식 특일 정보가 필요해서, 그 자료를 가져오는 연동 Pack과 함께 만드는 편이 정확합니다.
+- 공통 계약에 `Validation`을 추가했습니다.
+
+### Pack: `zh` (중국어)
+
+- `number.parse`: 간체·번체·갖은자(`三亿五千万`, `參億伍仟萬`, `叁亿伍仟万`), 아라비아 숫자와 단위(`3.5亿`, `1,500万`), 전각 숫자, `零` 자리 표시(`一千零五`, `一千零十`), 구어 생략(`三万五` = 35000, `一千五` = 1500), `万亿`을 읽습니다. `约`, `多`, `余`, `左右`는 어림수로 표시합니다. `兆`는 지역마다 뜻이 달라 읽지 않습니다.
+- `number.extract`: 아라비아 숫자가 들어간 수는 항상 찾고, 한자로만 쓴 수는 뒤에 양사(个, 元, 人 등)가 올 때만 찾습니다. `一起`, `统一`, `万一`, `千万`을 숫자로 읽지 않기 위해서입니다.
+- `period.parse("一年两个月")` → `P1Y2M`. `两周`, `10天`, `半年`, `一年半`도 읽습니다. `三月`처럼 `个` 없는 `月`은 달 이름이라 기간으로 읽지 않습니다.
+- `quantity.parse("2.5公斤")` → `kg`, `百分之三十` → 30 `%`. `斤`, `两`은 지역마다 크기가 달라 읽지 않습니다.
+- 간체·번체 변환과 병음은 넣지 않았습니다. 정확하려면 사전 자료가 필요해서, 일부만 담은 표로 만들지 않았습니다.
+
+### Pack: `en` (영어)
+
+- `number.parse`: `three hundred fifty million`, `350 million`, `3.5 billion`, `twenty-five`, `a hundred and five`, `3 million 500 thousand`. `about`, `around`, `or so`, `odd`는 어림수로 표시합니다.
+- `number.extract`: 문장 속에서 수로 읽히는 가장 긴 낱말 묶음을 찾습니다. `the one`, `no one`처럼 대명사로 쓰인 `one`과 관사 `a`는 수로 읽지 않고, `COVID-19`의 19처럼 이름에 붙은 숫자도 찾지 않습니다.
+- `period.parse("2 years and 3 months")` → `P2Y3M`. `three weeks`, `a fortnight`, `1 year, 2 months`도 읽습니다.
+- `quantity.parse`: 미터법 단위(영국·미국 철자)와 파운드, 온스, 마일, 피트, 인치, 제곱피트(UCUM `[lb_av]` 등), 퍼센트. `ton`과 `gallon`은 미국과 영국에서 크기가 달라 읽지 않습니다.
+
+### Profile: 블록 설정을 런타임에 한 번 지정
+
+- `Profile(name, {setting: value})`: 블록과 검증기가 기본값 대신 쓸 설정의 이름 붙은 묶음입니다. `Runtime.development(profile=...)`, `Runtime.local(profile=...)`, `App(...)`·`App.secure(...)`·`App.development(...)`의 `profile=`로 지정합니다.
+- 우선순위는 호출 인자 → 런타임의 Profile → 블록 기본값입니다. 블록 본문은 Profile을 모릅니다. `@block(..., settings=[...])`로 Profile이 채울 수 있는 keyword-only 인자를 선언하면, `@block` 래퍼가 호출자가 넘기지 않은 인자만 채웁니다. `Registrar.block`(앱·모듈·Pack)에도 같은 `settings=`가 있습니다.
+- 설정 키(`Setting`)는 블록이 소유하고 `<주제>.<인자>`로 이름 붙입니다: `pii.patterns`, `date.rules`, `normalize.steps`. 값은 Profile을 만들 때 검사하므로, 잘못된 값은 블록이 처음 실행될 때가 아니라 Profile을 만들 때 거부됩니다.
+- `Profile.merge(ko.profile, kr.profile)`는 이름이 `ko+kr`인 Profile을 만듭니다. 두 Profile이 같은 설정을 가지면 거부합니다.
+- 감사 기록: Profile이 있으면 RUN_STARTED에 `profile` 속성이 붙고, Profile에서 인자를 채운 블록의 BLOCK_STARTED에도 `profile` 속성이 붙습니다.
+- `PiiVerifier`는 `patterns`를 받지 않았으면 런타임의 Profile에서 `pii.patterns`를 가져옵니다. 그래서 마스킹과 검증이 같은 패턴을 씁니다. 검증기는 런타임을 만들 때 한 번 설정됩니다. 같은 검증기가 실행마다 다른 결과를 내지 않도록 실행 단위 Profile은 두지 않았습니다.
+- Pack Profile: `ko.profile`(`date.rules`, `normalize.steps`), `kr.profile`(`pii.patterns`).
+- `extract.library`: 여러 개체 유형의 패턴을 유형 이름별로 모은 묶음입니다. 호출에서 요청한 유형의 패턴만 가져다 쓰고, 나머지 유형은 무시합니다. `extract(..., library=...)`로 직접 넘기거나 Profile로 줄 수 있습니다.
+- `guardrail.baseline`: 주어진 `checks` 뒤에 항상 실행되는 검사입니다. `guardrail(..., baseline=...)`로 직접 넘기거나 Profile로 줄 수 있습니다.
+- 공개 API 스냅샷이 Pack의 group, 도구 ID, 블록 role, 검증기와 Profile의 설정 이름도 기록합니다. Pack에 새 기능이 생기면 리뷰에서 스냅샷 변경으로 드러납니다.
+
+### 표준 블록과 Pack의 경계
+
+- 원칙: 표준 블록(`motif.agent`)은 처리 방식, 공통 계약, 표준의 **형식**을 담고, Pack(`motif.packs`)은 한 언어·국가·도메인·포맷·프로토콜·서비스에만 맞는 낱말, 코드 목록, 할당표, 법·규정을 담습니다. 판정 기준과 연결 방식은 `CONTRIBUTING.md`에 있습니다.
+- `scripts/check_boundary.py`가 `make lint`에서 다음을 검사합니다.
+  - 표준 블록은 Pack을 import하지 않습니다.
+  - Pack은 `motif.agent`의 공개 경로만 쓰고 다른 Pack을 import하지 않습니다.
+  - 표준 블록의 문자열(독스트링·주석 제외)에는 한글·한자·가나와 국가 전화 코드(`+82` 등)가 없습니다. 예외 목록은 비어 있습니다.
+
+**호환되지 않는 변경**: 표준 블록에 있던 한국어·한국 자료를 모두 Pack으로 옮겼습니다. 한국어를 다루던 코드는 아래처럼 Pack을 인자로 넘기세요.
+
+| 이전 | 이후 |
+|---|---|
+| `resolve_date(ctx, "내일", today=...)` | `date.resolve(ctx, "내일", today=..., rules=ko.date.resolve)` |
+| `resolve_date.resolve_by_rules(...)` | `motif.packs.ko.date.resolve(...)` |
+| `mask_pii(ctx, text)`가 한국 휴대전화·지역번호·주민등록번호를 가림 | `pii.mask(ctx, text, patterns=kr.patterns.PATTERNS)` |
+| `normalize(ctx, text)`가 호환 자모(`ㅋ`, `ㄱ`)를 그대로 둠 | `normalize(ctx, text, steps=ko.text.STEPS)` |
+
+- `date.resolve`
+  - `rules=` 인자로 날짜 규칙을 받습니다.
+  - `rules`를 빼면 `2026-03-01` 같은 ISO 8601 날짜 하나만 규칙으로 읽고(`resolve_date.resolve_by_iso`), 나머지는 `model`이 있으면 모델에 묻습니다.
+  - `resolve_by_rules`는 없어졌습니다.
+  - 블록 설명은 "Resolve a date expression to a date"로 바꿨습니다. role은 그대로입니다.
+- `pii.DEFAULT_PATTERNS`는 국가와 무관한 `email`과 `card_number`뿐입니다. `mobile_phone`, `resident_number`, `landline_phone`은 `kr.patterns.KOREAN_PATTERNS`로 옮겼습니다.
+  - `kr.patterns.PATTERNS`는 `DEFAULT_PATTERNS`와 `KOREAN_PATTERNS`를 합친 것이며, 이전 기본값과 같은 번호를 가립니다.
+  - 한국 데이터를 다루는 앱이 `patterns`를 넘기지 않으면 주민등록번호가 가려지지 않으니 꼭 확인하세요.
+- 표준 유니코드 단계(`normalize.STEPS["unicode"]`)는 이제 NFKC 그대로입니다. 호환 자모를 지키는 정규화는 `ko.text.normalize`이고, `ko.text.STEPS`는 이를 넣은 표준 단계 묶음입니다.
+- `ko` Pack에 `date`와 `text` 모듈이 추가됐습니다.
+
+### Pack: en·zh 날짜 규칙
+
+- `en.date.resolve`, `zh.date.resolve`: 표준 블록 `date.resolve`에 넘기는 날짜 규칙입니다. 표현 전체가 날짜 하나일 때만 읽습니다.
+  - 영어: `tomorrow`, `in two weeks`, `3 days ago`, `Friday next week`, `March 5th, 2027`, `end of next month`
+  - 중국어: `明天`, `三天后`, `下周五`, `2027年3月5号`, `下个月底`
+- 범위, 기한, 그리고 뜻이 갈리는 표현(`next Friday`, `3/5`, `星期五`)은 `None`을 돌려줘 모델에 넘깁니다.
+- `en.profile`, `zh.profile`이 `date.rules`를 설정합니다.
+
+### Pack 확장
+
+- `Pack(name, ..., extends=base)`: 같은 이름의 다른 Pack을 바탕으로 도구·블록·검증기·에이전트를 이어받고 자기 것을 더합니다. 이름과 group은 바탕 Pack과 같아야 하고, 바탕 Pack의 도구를 다시 등록하면 거부됩니다. 앱은 둘 중 하나만 `include`합니다.
+- `Pack`의 `distribution` 인자를 없앴습니다. `motif-agent pack list`는 entry point가 속한 설치 배포 이름을 계속 보여 줍니다.
+
+### 문서 파싱: Provider가 읽는 형식
+
+- `ParserProvider.media_types`: Provider가 읽는 미디어 타입입니다. 기본값은 이전과 같은 PDF·PNG·JPEG이고, 포맷 Pack의 Provider는 자기 형식을 선언합니다. `document.parse`는 모델에는 이전 목록을, Parser Provider에는 그 Provider의 목록을 적용합니다.
+
+### 외부 호출: `ctx.http(provider)`
+
+- `app.provider(name, origins=[...])`로 등록한 provider의 HTTP 클라이언트를 블록 안에서 얻습니다. 앱 객체 없이 `ctx`만 있으면 됩니다.
+- 모든 요청은 권한 검사를 받고, 허용된 origin으로만 나가며, `model_call:<provider>.http`로 감사됩니다. 클라이언트는 실행이 끝나면 닫힙니다.
+- 연동 Pack은 이 API로 외부 서비스를 부릅니다. provider의 transport가 붙이는 인증 정보는 중재가 끝난 뒤에 더해지므로 감사 기록에 남지 않습니다.
+
+### 주석과 docstring 정리
+
+- 코드 주석을 지웠습니다. 도구 지시 주석(`type: ignore`, `noqa`, `pragma`)은 남겼습니다.
+- docstring은 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 한 줄로 남겼습니다. 비공개 함수와 시그니처를 되풀이하는 docstring은 지웠습니다. 모델에 도구 설명으로 전달되는 `_tools.py`의 docstring은 그대로 둡니다.
+- 지워진 사용 예는 `docs/packs.md`와 `docs/packs.ko.md`로 옮겼습니다.
+
+### 배포 분리: 릴리스는 한 번에, 설치는 골라서
+
+- 한 태그로 `motif-agent`(코어)와 `motif-pack-{ko,kr,zh,en,finance,hwpx,dart}` 8개 배포본을 같은 버전으로 함께 릴리스합니다.
+- `pip install motif-agent`는 코어만 설치합니다. 팩은 `pip install "motif-agent[ko,finance]"`처럼 extra로 고르고, `[all]`은 일곱 팩을 모두 설치합니다.
+- 팩은 `packs/<그룹>/<팩>/`에서 각자의 pyproject, README, 테스트를 가진 배포본이 되었습니다. import 경로(`motif.packs.<팩>`)는 그대로입니다.
+- finance 팩에 영역이 생겼습니다: `motif.packs.finance.loan`(interest, repayment, schedule, verifiers)과 `motif.packs.finance.valuation`(npv, irr). 도구 ID(`finance.<주제>.<동사>`)는 바뀌지 않습니다.
+- `motif.agent.sdk.testing`에 `running()`과 `verified()`를 공개 테스트 도우미로 추가했습니다.
+- 코어 테스트는 팩을 import하지 않고, 팩 테스트는 다른 팩을 import하지 않습니다. `scripts/check_boundary.py`가 이를 검사합니다.
+- `scripts/set_version.py`로 코어와 모든 팩의 버전과 정확한 고정(`==`)을 한 번에 바꾸고 일치를 검사합니다.
+- `scripts/check_dist.py`가 8개 배포본의 내용, 진입점, 라이선스, 테스트 포함 여부를 검사하고, `--install`로 코어만 설치, `[ko]`, `[all]` 설치를 새 가상환경에서 확인합니다.
+- `scripts/test_pack.py`로 각 팩을 코어와 그 팩만 설치한 환경에서 커버리지 100%로 시험하고, CI가 팩마다 이를 실행합니다.
+- `scripts/new_pack.py <이름> --group <그룹>`으로 새 팩의 뼈대를 만들고 코어의 extra, 작업 공간, 개발 의존성에 등록합니다.
+- README와 `docs/packs.md`·`docs/packs.ko.md`에 팩별 설치 방법을, CONTRIBUTING에 성장 기준, 리뷰 다섯 원칙, 새 팩 체크리스트를 적었습니다. 계약을 코어로 올리는 기준은 "두 팩 이상이 같은 모양의 결과를 주고받을 때"로 바꿨습니다.
+
+### 공통 처리 방식을 코어로
+
+- `motif.agent.bridge.transport.CredentialTransport`: 인자나 환경 변수에서 API 키를 읽어, 중재를 거친 뒤 upstream 요청에만 쿼리 파라미터나 헤더(`prefix=` 지원)로 붙입니다. 응답 본문 크기를 제한하고, upstream 오류와 `repr`에서 키를 `<hidden>`으로 가립니다. 크기 초과는 `ResponseTooLarge`, 그 밖의 upstream 오류는 `UpstreamError`입니다. 연동 팩은 보안 로직을 다시 짜지 않고 이 장치를 설정해 씁니다.
+- `dart.KeyTransport`는 `CredentialTransport` 설정으로 바뀌었습니다. 동작(`DART_API_KEY`, `crtfc_key`, 10 MiB 제한, `ResponseError`)은 그대로입니다.
+- `motif.agent.contracts.number`: 숫자 읽기 공통 함수 `convert`(자릿수 상한이 있는 아라비아 숫자 읽기), `normalize`(읽은 값 정규화), `search`(위치 앞 제한된 구간에서만 패턴 찾기)와 상수 `MAX_DIGITS`, `PRECISION`, `WINDOW`를 추가했습니다. ko·zh·en 팩이 이 함수를 쓰고, 낱말 목록과 경계 규칙은 팩에 남습니다. 결과는 바뀌지 않습니다(무작위 입력 약 45만 건 비교).
+
+### 표준 블록 경로 일원화
+
+호환용 별칭은 두지 않습니다.
+
+- 표준 블록마다 경로가 하나입니다. 옛 패키지 `mask_pii`, `resolve_date`, `parse_document`, `dispatch_tool`, `link_entity`, `pack_context`, `render_template`, `track_state`, `merge_ranked`, `query_sql`, `text_to_sql`, `structured_output`를 없애고 구현을 `pii`, `date`, `document`, `tool`, `entity`, `context`, `template`, `state`, `ranking`, `sql`, `output` 패키지로 옮겼습니다. `classify_batch`는 `batch.classify`입니다.
+- 블록 함수 이름은 동사입니다(`pii.mask`는 `mask`). `@block` role은 공개 이름(`pii.mask`, `date.resolve`, `sql.generate` 등)이라 감사 기록, 매니페스트, trace의 role 값이 바뀝니다.
+- `pymupdf_provider()`·`docling_provider()`는 `document.ParserProvider.pymupdf()`·`ParserProvider.docling()`입니다. `resolve_by_iso`, `placeholders`, `next_state`, `violations`는 공개 이름에서 빠졌습니다.
+- 파서 provider의 action과 문서 모델 요청의 `task`가 `"parse_document"`에서 `"parse"`로 바뀌었습니다.
+- `motif.agent.blocks.names`를 없앴습니다. 표준 블록 이름은 `motif.agent.blocks.catalog.standard_names()`로 얻습니다.
+- 블록별 `settings` 모듈을 각 블록의 `service` 모듈로 합쳤습니다. 설정은 패키지에서 같은 이름(`pii.patterns`, `date.rules` 등)으로 가져옵니다.
+- `rerank.cross_encoder_provider(name, encoder)`는 `RerankProvider.cross_encoder(name, encoder)`입니다.
+- guardrail 검사 함수 `length_check`·`pattern_check`·`model_check`는 호출 가능한 frozen dataclass `LengthCheck`·`PatternCheck`·`ModelCheck`입니다. 인자와 검사 동작은 같고, 잘못된 인자는 생성할 때 거부합니다.
+- `normalize.normalize_unicode`·`remove_control_characters`·`collapse_whitespace`는 공개 이름에서 빠졌습니다. 같은 단계는 읽기 전용 `normalize.STEPS["unicode"]`·`STEPS["control"]`·`STEPS["whitespace"]`로 가져오고, `DEFAULT_STEPS`는 이 세 단계를 차례로 담습니다.
+- `scripts/check_naming.py`는 한 단어 블록을 포함한 모든 표준 블록 패키지와 `motif.agent.contracts`의 모든 모듈에서 내보낸 함수 이름이 승인된 동사인지 검사합니다. 명사 블록 `guardrail`만 예외입니다.
+
+### 마지막 점검 결함 수정
+
+- `CredentialTransport`: upstream 응답 헤더(`Location` 등)에 키가 되돌아오면 `<hidden>`으로 가립니다. 리다이렉트를 따라갈 때 키가 에이전트 코드나 중재 기록으로 들어가지 않습니다. 공백이 `+`로 인코딩된 키도 가립니다.
+- `contracts.number.convert`: `1,5`, `12,34,5`처럼 세 자리씩 묶이지 않은 쉼표는 천 단위 구분자로 읽지 않고 거부합니다.
+- `contracts.number.normalize`: `PRECISION` 자리 이상의 큰 정수 값에서 `InvalidOperation`이 나던 문제를 고쳤습니다. 이런 값은 가장 짧은 형태로 돌려줍니다.
+- `Pack(extends=base)`: 언어·로케일 코드가 잘못되어 만들기가 실패해도 기반 팩이 닫히지 않습니다.
+- `Profile`: 프로필이 가진 `Setting`이 살아 있는 동안 같은 이름의 `Setting`을 다시 정의할 수 없습니다. `+`는 `Profile.merge`가 만든 이름에만 쓰입니다.
+- en: 통화 기호 뒤에 붙은 `k`·`m`·`mn`·`bn`·`tn`을 배수로 읽습니다(`$3.5bn` → 3500000000). 통화 기호가 없으면 값은 그대로 두고 근사(`exact=False`)로 표시합니다. 단독 `m`은 미터와 구분할 수 없어 그대로 둡니다. "and a half"를 읽습니다(`a million and a half` → 1500000). 통화 기호 앞의 부호를 적용합니다(`-$5` → -5).
+- zh: `第3条`처럼 `第` 바로 뒤의 숫자는 서수이므로 `extract`가 건너뜁니다.
+- ko: `date.resolve`가 `today`로 `datetime`을 받으면 en·zh처럼 거부합니다.
+- en·ko: `in about three weeks`, `약 3주 후`처럼 어림한 개수로 표현한 날짜는 정확한 날짜로 바꾸지 않고 `None`을 돌려줍니다.
+
+### 전체 점검 결함 수정
+
+**보안**
+- `ctx.http(...)`·`MediatedHttp.client`: 중재를 우회할 수 있는 옵션(`transport`, `mounts`, `proxy`, `event_hooks`, `trust_env` 등)을 거부하고 허용 목록(headers, timeout, params, base_url, cookies, auth, follow_redirects, max_redirects)만 받습니다. 환경 프록시는 항상 무시합니다.
+- `guardrail`: 호출자가 `baseline=()`을 넘겨도 Profile의 `guardrail.baseline`이 빠지지 않습니다(`Setting(append=True)`).
+- `OutputGate(profile=)`: 출력 검증기도 Profile 설정을 씁니다.
+- `hwpx`: XML 파서 자체에서 DOCTYPE·ENTITY를 거부하고 NUL 바이트(BOM 없는 UTF-16)를 막습니다. 요소 수, 표 개수, 문서 전체 표 셀 수에 상한을 두고, 같은 구역 파일은 한 번만 읽습니다.
+- `dart`: 응답 본문을 10 MiB로 제한하고, upstream 예외에서 키가 든 요청을 지운 뒤 다시 발생시킵니다.
+
+**코어**
+- 기본값이 `None`인 인자에 `None`을 명시해도 Profile 값을 씁니다. 같은 이름의 `Setting`을 두 번 만들면 거부합니다. `Runtime`은 `profile` 타입을 먼저 검사합니다. `sdk.profile.configured`는 공개 API에서 뺐습니다.
+- `Pack`·`App`은 같은 블록 role의 중복 등록을 거부하고, `Pack(extends=base)` 뒤에는 `base`에 더 등록할 수 없습니다.
+- 닫힌 실행에서는 `ctx.http` 클라이언트를 만들 수 없습니다. `Runtime.development(providers=[MediatedHttp(...)])`로 만든 런타임에서도 `ctx.http`를 씁니다.
+- `document.parse`는 `ModelProvider`·`ParserProvider`만 받고 `media_types`를 검사합니다.
+- 기본 카드 번호 패턴에서 발급사 번호 범위를 뺐습니다. 구분자 없는 연속 숫자는 15~16자리만 카드 번호로 봅니다(13자리 바코드·주민등록번호·타임스탬프 오인 방지).
+- 공개 묶음 정리: `pii.find_pii` → `pii.detect`. `date.resolve_by_iso`, `sql.violations`, `state.next_state`, `template.placeholders`, `document.docling_provider`, `document.pymupdf_provider`는 공개 묶음에서 빠졌습니다.
+
+**검사 스크립트**
+- `check_naming`: Pack의 도구 ID·블록 role·Profile 설정 이름과, 팩·표준 블록 묶음이 내보내는 함수 이름(동사 하나)을 검사합니다. 공개 이름에 쓸 수 없는 단어를 원문 대신 해시로 검사합니다.
+- `check_boundary`: Pack은 코어 모듈의 `__all__`에 있는 이름만 import합니다. `importlib`로 Pack을 불러오는 것도 찾고, 반각 가나·한글, 한글 자모 확장, CJK 호환·확장 한자, 전각 국가번호도 찾습니다.
+- `check_style`: 도구 지시 주석 뒤의 설명을 막고, 현재 시각 읽기를 AST로 별칭까지 찾습니다. 계산된 에러 경로는 알려진 이름만 받고, 팩의 대문자 상수는 읽기 전용이어야 합니다.
+
+**ko**
+- `date.resolve`: 주를 밝히지 않은 요일은 KeyError 대신 `None`입니다. "다다음 주"·"저번 주"·"담주", "1년 후", "한 달 후", "일주일 후", "이틀 후", "2026. 12. 25."를 읽습니다.
+- `number.extract`: 단위 뒤에 다른 말이 와도 끝까지 읽습니다("2조 4천억원으로" → 2.4조). "제3조"·"구조대"는 숫자로 보지 않습니다. 부호("-", "마이너스"), 고유어 수("다섯 개", "스무 살"), "백여 명", "100만 원 정도"를 읽습니다.
+- `number.parse`: "300여", "100만 정도", "서른 셋", "영점오"를 읽고, 40자리를 넘는 수와 100자를 넘는 입력은 `ValueError`입니다. `extract`는 선형 시간입니다.
+- `period.parse`: "반년", "1년 반", "6개월 반", "3년간", "2개월 동안"을 읽고, 0이거나 어림인 기간은 거부합니다. `quantity.parse`: 제곱킬로미터, 호환 단위 기호(㎏ ㎞ ㎝ ㎜ ㎖ ℓ), 대문자 단위를 읽습니다. `hangul.compose`가 겹받침·겹모음을 합칩니다.
+
+**zh·en**
+- 28자리가 넘는 수의 `InvalidOperation`을 고쳤습니다(40자리 초과는 `ValueError`). `extract`가 부호를 유지하고, 숫자 바로 뒤 하이픈은 범위로 봅니다. 긴 입력에서 선형 시간입니다.
+- en: 단위가 붙은 수(`2.5kg`), `1,2,3`, `about $5 million`, `approx. 300`, `Sept`, `in a fortnight`, `end of month`, `a year and a half`, `5 KG`, `100 sq. ft.`를 읽고, 절 번호·`twenty-first`·`two-thirds`·`no-one`은 숫자로 보지 않습니다. `this Friday`가 지난 날이면 `None`입니다.
+- zh: `一千多万`, `三十多岁`, `三点一四`, `二〇二四年`, `十二月二十五日`, `2026/12/25`, `两个礼拜`, `一个半月`, `一年零三个月`, `5㎏`, `10公分`을 읽고, `近300`·`约合人民币700亿元`을 어림수로 봅니다.
+
+**finance·kr·dart**
+- finance: 이자를 `잔액 × 연이율 / 12`로 계산한 뒤 한 번만 반올림해, 상환표가 자기 검증기에서 실패하던 문제를 고쳤습니다. IRR은 0.2% 간격으로 훑어 가장 낮은 근을 찾습니다(현금흐름 1000개까지). 입력 크기에 상한을 두고 decimal 신호를 `ValueError`로 바꾸며, 아주 작은 이율도 정확히 계산합니다. `InterestVerifier`(버전 2)는 `places` 기본 2자리, `basis` 등 형식을 검사합니다.
+- kr: 880으로 시작하는 13자리 바코드를 주민등록번호로 보지 않습니다. 지역번호를 실제 번호 체계에서 만들고, 080·060·050x 안심번호·15xx/16xx/18xx와 구분자 앞뒤 공백을 인식합니다. 주민·법인 양쪽으로 유효한 번호는 둘 다 보고합니다.
+- dart: 숫자는 ASCII만 받고, 빈 목록에서도 페이지 정보를 유지합니다. 너무 깊은 JSON은 `ResponseError("invalid")`입니다.
+- 모든 팩의 모듈 상수는 읽기 전용(`MappingProxyType`, tuple, frozenset)입니다.
+
+### Pack 점검 수정
+
+- `ko.number.extract`, `zh.number.extract`, `en.number.extract`: 낱말 안에 든 어림 표시어를 어림수로 읽지 않습니다. 예: 계약 3건, 예약 5건, 预约三个, 合约5个, roundabout 5. 중국어는 띄어쓰기가 없어 '约'로 끝나는 합성어(预约, 合约, 条约 등)를 따로 제외합니다.
+- `en.number.parse`: `about`, `minus` 같은 낱말 접두어 뒤에는 공백이 있어야 합니다(`aboutfive`는 거부).
+- `ko.period.parse`: 숫자 '일'이 들어간 한자어 수를 읽습니다(`십일개월`, `이십일 년`, `삼십일일`). 입력은 100자로 제한합니다.
+- `zh.number.parse`: 같은 큰 단위의 반복(`五万三万`)과 순서가 맞지 않는 단위(`五万三亿`)를 거부합니다. `万亿` 곱셈은 첫 큰 단위 바로 뒤에서만 허용합니다(`一万亿五千万`은 그대로 읽음).
+- `finance`: 반올림할 수 없을 만큼 큰 금액은 `decimal.InvalidOperation` 대신 `ValueError`를 냅니다. `RepaymentVerifier`는 예외로 멈추지 않고 `field_invalid`로 FAIL을 냅니다.
+- `finance.interest.calculate`, `dart.filing`: `datetime`을 받으면 날짜만 씁니다. 이전에는 `date`와 섞으면 `TypeError`가 났습니다.
+- `hwpx.table.extract`: 최상위 표만 돌려줍니다. 안쪽 표는 바깥 셀의 내용으로 한 번만 나옵니다.
+- `ko.date.resolve`의 닿지 않는 분기를 정리했고, Pack 커버리지를 다시 100%로 맞췄습니다.
+
+### 코드 스타일 검사
+
+- ruff 규칙 추가: `BLE`(넓은 except), `T20`(print), `TID`(상대 import 금지). 기존의 의도된 넓은 except 53곳에는 `noqa: BLE001`을 붙였습니다.
+- `scripts/check_style.py`를 `make lint`에 추가했습니다. 주석, 여러 줄 docstring, 에러 메시지의 경로(코어와 팩 전체), 팩의 `float()`, clock 밖의 현재 시각 읽기, 테스트 파일 이름을 검사합니다.
+- 경로 없이 나가던 내부 오류 메시지 42곳(기록 해석, replay, 정책 번들, 설정 검사 등)에 자기 파일 경로를 붙였습니다. 다른 오류를 감싸는 메시지에는 안쪽 경로가 이어서 나옵니다(예: `...: not valid JSON: bridge/contract.py: duplicate key 'version'`).
+- 테스트 파일 33개의 이름을 `test_<영역>_<주제>.py`로 바꿨습니다.
+- 에러 메시지의 경로 두 곳(`sdk/agents/agent_calls.py`, `app/checks.py`)을 고치고, `ext/storage/postgres.py`의 `TypeVar`를 PEP 695 문법으로 바꿨습니다.
+- CONTRIBUTING에 "코드 스타일" 절을 추가해, CI가 검사하는 규칙과 리뷰로 지키는 규칙을 나눴습니다.
+
+### Pack: `finance`
+
+- 이자, 대출 상환, NPV, IRR을 `Decimal`로 결정적으로 계산합니다. 모델이나 네트워크를 부르지 않습니다.
+- `interest.calculate`: 기간 단리 이자. 일수 계산 방식은 `act365`, `act360`, `thirty360`(30/360 US)입니다.
+- `repayment.calculate`, `schedule.generate`: 원리금균등(`annuity`)·원금균등(`principal`)·만기일시(`bullet`) 상환 요약과 월별 상환표입니다. `places` 자리에서 ROUND_HALF_UP으로 반올림하고, 마지막 회차에서 잔액을 정확히 0으로 맞춥니다.
+- `npv.calculate`, `irr.calculate`: 순현재가치와 내부수익률입니다. IRR은 구간을 탐색한 뒤 이분법으로 구하고, 근이 없으면 `ValueError`를 냅니다.
+- `RepaymentVerifier`, `InterestVerifier`: 공개된 상환표와 이자 금액을 다시 계산해 검증합니다(`schedule_mismatch`, `interest_mismatch` 등).
+
+### Pack: `hwpx`
+
+- HWPX(한컴오피스 OWPML) 포맷 Pack입니다. 표준 라이브러리만 씁니다.
+- `HwpxParser`: `document.parse`의 Provider입니다. 구역 하나를 한 페이지로 읽습니다.
+- `text.extract`: 문단마다 한 줄로, 구역은 매니페스트 순서로 읽습니다. `table.extract`: 병합 셀의 내용은 왼쪽 위 칸에 두고, 병합된 나머지 칸은 빈 문자열입니다.
+- ZIP 폭탄(크기·항목 수 제한)과 XML 엔티티 확장(DOCTYPE·ENTITY 거부)을 막습니다. 본문의 문단과 표만 읽고, 머리말, 각주, 글상자, 그림은 읽지 않습니다.
+
+### Pack: `dart`
+
+- 금융감독원 OpenDART 전자공시 API 연동 Pack입니다.
+- `dart.filing.fetch`: 고유번호, 기간, 공시 유형으로 공시 목록을 조회합니다.
+- `dart.statement.fetch`: 사업연도, 보고서 코드(11011~11014), 연결·별도(CFS·OFS)로 주요 계정을 조회합니다. 금액은 `Decimal`이고 `-`는 `None`입니다.
+- 두 조회는 `ctx`가 필요해서 블록으로 만들었습니다. 요청은 `ctx.http("dart")`로 앱에 등록한 `dart` provider를 거쳐 권한 검사와 감사를 받습니다.
+- API 키(`DART_API_KEY`)는 중재가 끝난 뒤 `KeyTransport`가 붙이므로 감사 기록에 남지 않습니다.
+- 상태 코드 000은 정상, 013은 빈 결과로 읽고, 그 밖의 코드는 `ResponseError`로 처리합니다.
+
 ## 0.2.0 - 2026-12-03
 
 기존 동작을 바꾸는 변경이 있어 마이너 버전을 올렸습니다. 공개 이름과 시그니처는 `tests/project/public_surface.json`이 고정하며, 이 브랜치에서 삭제되거나 바뀐 공개 이름은 없습니다.

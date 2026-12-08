@@ -1,0 +1,58 @@
+from datetime import date, datetime
+
+from motif.agent.blocks.date.service import (
+    DateRules,
+    ResolvedDate,
+    resolve_by_iso,
+    resolve_by_model,
+)
+from motif.agent.blocks.date.service import rules as rules_setting
+from motif.agent.blocks.repository.model import ModelProvider, require_attempts
+from motif.agent.sdk import Context, block
+
+
+def require_consistent_arguments(
+    expression: str,
+    today: date,
+    model: ModelProvider | None,
+    prompt: str | None,
+    attempts: int,
+    rules: DateRules | None = None,
+) -> None:
+    if not expression.strip():
+        raise ValueError("blocks/date/block.py: expression: must not be empty")
+    if isinstance(today, datetime):
+        raise ValueError("blocks/date/block.py: today: must be a date without a time")
+    if prompt is not None and model is None:
+        raise ValueError("blocks/date/block.py: prompt: is only used with a model")
+    if rules is not None and not callable(rules):
+        raise ValueError(
+            "blocks/date/block.py: rules: must be a function of the expression and today"
+        )
+    require_attempts(attempts, "blocks/date/block.py")
+
+
+@block(
+    role="date.resolve",
+    description="Resolve a date expression to a date",
+    settings=[rules_setting],
+)
+async def resolve(
+    ctx: Context,
+    expression: str,
+    *,
+    today: date,
+    model: ModelProvider | None = None,
+    prompt: str | None = None,
+    attempts: int = 1,
+    rules: DateRules | None = None,
+) -> ResolvedDate:
+    """Rules first (``rules``, ``date.rules`` or ISO dates), then ``model`` if they give None."""
+    require_consistent_arguments(expression, today, model, prompt, attempts, rules)
+    resolved = (rules or resolve_by_iso)(expression, today)
+    if resolved is not None or model is None:
+        return ResolvedDate(resolved, "rules")
+    answered = await resolve_by_model(
+        ctx, model, expression, today, prompt or "", attempts=attempts
+    )
+    return ResolvedDate(answered, "model")

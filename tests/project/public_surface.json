@@ -778,12 +778,28 @@
   ]
  },
  "motif.agent.bridge.transport": {
+  "CredentialTransport": [
+   "key:keyword_only=",
+   "variable:keyword_only=",
+   "query:keyword_only=",
+   "header:keyword_only=",
+   "prefix:keyword_only=",
+   "max_bytes:keyword_only=",
+   "upstream:keyword_only="
+  ],
   "EnvironmentTransport": [],
   "MediatedHttp": [
    "resource:positional_or_keyword",
    "origins:keyword_only",
    "transport:keyword_only=",
    "inspect:keyword_only="
+  ],
+  "ResponseTooLarge": [
+   "limit:positional_or_keyword"
+  ],
+  "UpstreamError": [
+   "kind:positional_or_keyword",
+   "detail:positional_or_keyword"
   ],
   "origin_of": [
    "url:positional_or_keyword"

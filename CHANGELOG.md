@@ -122,6 +122,17 @@
 - docstring은 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 한 줄로 남겼습니다. 비공개 함수와 시그니처를 되풀이하는 docstring은 지웠습니다. 모델에 도구 설명으로 전달되는 `_tools.py`의 docstring은 그대로 둡니다.
 - 지워진 사용 예는 `docs/packs.md`와 `docs/packs.ko.md`로 옮겼습니다.
 
+### 표준 블록 경로 일원화
+
+호환용 별칭은 두지 않습니다.
+
+- 표준 블록마다 경로가 하나입니다. 옛 패키지 `mask_pii`, `resolve_date`, `parse_document`, `dispatch_tool`, `link_entity`, `pack_context`, `render_template`, `track_state`, `merge_ranked`, `query_sql`, `text_to_sql`, `structured_output`를 없애고 구현을 `pii`, `date`, `document`, `tool`, `entity`, `context`, `template`, `state`, `ranking`, `sql`, `output` 패키지로 옮겼습니다. `classify_batch`는 `batch.classify`입니다.
+- 블록 함수 이름은 동사입니다(`pii.mask`는 `mask`). `@block` role은 공개 이름(`pii.mask`, `date.resolve`, `sql.generate` 등)이라 감사 기록, 매니페스트, trace의 role 값이 바뀝니다.
+- `pymupdf_provider()`·`docling_provider()`는 `document.ParserProvider.pymupdf()`·`ParserProvider.docling()`입니다. `resolve_by_iso`, `placeholders`, `next_state`, `violations`는 공개 이름에서 빠졌습니다.
+- 파서 provider의 action과 문서 모델 요청의 `task`가 `"parse_document"`에서 `"parse"`로 바뀌었습니다.
+- `motif.agent.blocks.names`를 없앴습니다. 표준 블록 이름은 `motif.agent.blocks.catalog.standard_names()`로 얻습니다.
+- 블록별 `settings` 모듈을 각 블록의 `service` 모듈로 합쳤습니다. 설정은 패키지에서 같은 이름(`pii.patterns`, `date.rules` 등)으로 가져옵니다.
+
 ### 전체 점검 결함 수정
 
 **보안**

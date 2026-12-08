@@ -45,6 +45,13 @@
 - `quantity.parse("2.5公斤")` → `kg`, `百分之三十` → 30 `%`. `斤`, `两`은 지역마다 크기가 달라 읽지 않습니다.
 - 간체·번체 변환과 병음은 넣지 않았습니다. 정확하려면 사전 자료가 필요해서, 일부만 담은 표로 만들지 않았습니다.
 
+### Pack: `en` (영어)
+
+- `number.parse`: `three hundred fifty million`, `350 million`, `3.5 billion`, `twenty-five`, `a hundred and five`, `3 million 500 thousand`. `about`, `around`, `or so`, `odd`는 어림수로 표시합니다.
+- `number.extract`: 문장 속에서 수로 읽히는 가장 긴 낱말 묶음을 찾습니다. `the one`, `no one`처럼 대명사로 쓰인 `one`과 관사 `a`는 수로 읽지 않고, `COVID-19`의 19처럼 이름에 붙은 숫자도 찾지 않습니다.
+- `period.parse("2 years and 3 months")` → `P2Y3M`. `three weeks`, `a fortnight`, `1 year, 2 months`도 읽습니다.
+- `quantity.parse`: 미터법 단위(영국·미국 철자)와 파운드, 온스, 마일, 피트, 인치, 제곱피트(UCUM `[lb_av]` 등), 퍼센트. `ton`과 `gallon`은 미국과 영국에서 크기가 달라 읽지 않습니다.
+
 ## 0.2.0 - 2026-12-03
 
 기존 동작을 바꾸는 변경이 있어 마이너 버전을 올렸습니다. 공개 이름과 시그니처는 `tests/project/public_surface.json`이 고정하며, 이 브랜치에서 삭제되거나 바뀐 공개 이름은 없습니다.

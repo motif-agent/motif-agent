@@ -2017,6 +2017,30 @@
    "name:positional_or_keyword"
   ]
  },
+ "motif.packs.en": {
+  "number": "module",
+  "pack": "Pack",
+  "period": "module",
+  "quantity": "module"
+ },
+ "motif.packs.en.number": {
+  "extract": [
+   "text:positional_or_keyword"
+  ],
+  "parse": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.en.period": {
+  "parse": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.en.quantity": {
+  "parse": [
+   "text:positional_or_keyword"
+  ]
+ },
  "motif.packs.ko": {
   "hangul": "module",
   "number": "module",

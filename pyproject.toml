@@ -26,6 +26,7 @@ Repository = "https://github.com/motif-agent/motif-agent"
 motif-agent = "motif.agent.devtools.cli:main"
 
 [project.entry-points."motif.packs"]
+en = "motif.packs.en:pack"
 ko = "motif.packs.ko:pack"
 kr = "motif.packs.kr:pack"
 zh = "motif.packs.zh:pack"

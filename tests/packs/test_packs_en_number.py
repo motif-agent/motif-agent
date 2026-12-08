@@ -1,0 +1,117 @@
+from decimal import Decimal
+
+import pytest
+
+from motif.packs.en import number
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("three hundred fifty million", "350000000"),
+        ("Three hundred and fifty million", "350000000"),
+        ("350 million", "350000000"),
+        ("3.5 billion", "3500000000"),
+        ("1,234", "1234"),
+        ("3.25", "3.25"),
+        ("twenty-five", "25"),
+        ("ninety-nine", "99"),
+        ("a hundred", "100"),
+        ("an hundred", "100"),
+        ("a million", "1000000"),
+        ("one thousand and five", "1005"),
+        ("two thousand twenty-six", "2026"),
+        ("twelve hundred", "1200"),
+        ("3 million 500 thousand", "3500000"),
+        ("one hundred thousand", "100000"),
+        ("zero", "0"),
+        ("minus 5", "-5"),
+        ("negative twelve", "-12"),
+        ("-12", "-12"),
+    ],
+)
+def test_an_english_number_is_read_exactly(text: str, value: str) -> None:
+    reading = number.parse(text)
+    assert (reading.value, str(reading.value), reading.exact) == (Decimal(value), value, True)
+
+
+@pytest.mark.parametrize("text", ["about 3 million", "Around 40", "30 or so", "forty odd", "~5"])
+def test_words_of_approximation_make_a_reading_inexact(text: str) -> None:
+    assert number.parse(text).exact is False
+
+
+def test_the_reading_keeps_its_span() -> None:
+    reading = number.parse(" five hundred ")
+    assert (reading.text, reading.start, reading.end) == ("five hundred", 1, 13)
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("one one", "has two numbers in a row"),
+        ("twenty twelve", "has two numbers in a row"),
+        ("5 five", "has two numbers in a row"),
+        ("twenty thirty", "has two numbers in a row"),
+        ("hundred hundred", "misplaces 'hundred'"),
+        ("five hundred twenty hundred", "misplaces 'hundred'"),
+        ("million thousand", "misplaces 'million'"),
+        ("thousand", "misplaces 'thousand'"),
+        ("and five", "has a misplaced 'and'"),
+        ("five and", "has a misplaced 'and'"),
+        ("a", "has a misplaced 'a'"),
+        ("a five", "has a misplaced 'a'"),
+        ("the", "is not an English number"),
+        ("five apples", "is not an English number"),
+        ("five x six", "is not an English number"),
+        ("five 5", "has two numbers in a row"),
+        ("1 million 500", "has two numbers in a row"),
+        ("fivesix", "is not an English number"),
+        ("", "is not an English number"),
+    ],
+)
+def test_text_that_is_not_one_number_is_refused(text: str, message: str) -> None:
+    with pytest.raises(ValueError, match=rf"^packs/en/number.py: text: .*{message}"):
+        number.parse(text)
+
+
+def test_only_text_is_read() -> None:
+    with pytest.raises(ValueError, match=r"text: must be a string"):
+        number.parse(3)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match=r"text: must be a string"):
+        number.extract(None)  # type: ignore[arg-type]
+
+
+def found(text: str) -> list[tuple[str, str, bool]]:
+    return [(item.text, str(item.value), item.exact) for item in number.extract(text)]
+
+
+def test_numbers_are_found_in_running_text_with_their_positions() -> None:
+    text = "Rent is 1.5 million a year, deposit three hundred fifty thousand."
+    readings = number.extract(text)
+    assert [(item.text, str(item.value)) for item in readings] == [
+        ("1.5 million", "1500000"),
+        ("three hundred fifty thousand", "350000"),
+    ]
+    assert all(text[item.start : item.end] == item.text for item in readings)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("No one came, but twenty-five people left.", [("twenty-five", "25", True)]),
+        ("He has one of them", [("one", "1", True)]),
+        ("a hundred and five dogs", [("a hundred and five", "105", True)]),
+        ("about 30 or so", [("30", "30", False)]),
+        ("in 2026 we hired 3,500 people", [("2026", "2026", True), ("3,500", "3500", True)]),
+        ("COVID-19 cases rose by 5 and then six", [("5", "5", True), ("six", "6", True)]),
+        ("five six", [("five", "5", True), ("six", "6", True)]),
+        ("1.5 million 2026 budget", [("1.5 million", "1500000", True), ("2026", "2026", True)]),
+    ],
+)
+def test_numbers_in_running_text(text: str, expected: list[tuple[str, str, bool]]) -> None:
+    assert found(text) == expected
+
+
+@pytest.mark.parametrize("text", ["the one I like", "no one", "a cat and a dog", "someone"])
+def test_pronouns_and_articles_are_not_numbers(text: str) -> None:
+    assert found(text) == []

@@ -1,0 +1,54 @@
+from typing import Any
+
+from motif.packs.finance import interest, irr, npv, repayment, schedule
+
+
+async def calculate_interest(
+    principal: str,
+    rate: str,
+    start: str,
+    end: str,
+    convention: interest.Convention = "act365",
+    places: int = 2,
+) -> dict[str, Any]:
+    """Simple interest on a principal at an annual rate (0.05 is 5%) between two ISO dates,
+    with the act365, act360 or thirty360 day count. Amounts are text."""
+    return interest.calculate(
+        principal, rate, start, end, convention=convention, places=places
+    ).to_dict()
+
+
+async def calculate_repayment(
+    principal: str,
+    annual_rate: str,
+    months: int,
+    method: schedule.Method = "annuity",
+    places: int = 2,
+) -> dict[str, Any]:
+    """A loan's first and last monthly payments and its totals, repaid in equal payments
+    (annuity), equal principal (principal) or all at the end (bullet). Amounts are text."""
+    return repayment.calculate(
+        principal, annual_rate, months, method=method, places=places
+    ).to_dict()
+
+
+async def generate_schedule(
+    principal: str,
+    annual_rate: str,
+    months: int,
+    method: schedule.Method = "annuity",
+    places: int = 2,
+) -> dict[str, Any]:
+    """A loan's month-by-month repayment schedule: payment, interest, principal and balance.
+    Amounts are text."""
+    return schedule.generate(principal, annual_rate, months, method=method, places=places).to_dict()
+
+
+async def calculate_npv(rate: str, flows: list[str], places: int = 2) -> str:
+    """The net present value of cash flows, one per period from t=0, at a rate a period."""
+    return str(npv.calculate(rate, flows, places=places))
+
+
+async def calculate_irr(flows: list[str], places: int = irr.DEFAULT_PLACES) -> str:
+    """The rate a period at which cash flows, one per period from t=0, are worth 0 today."""
+    return str(irr.calculate(flows, places=places))

@@ -5,6 +5,7 @@ from motif.agent.blocks.parse_document.provider import (
 )
 from motif.agent.blocks.parse_document.service import (
     MAX_PAGES,
+    MEDIA_TYPES,
     ParsedDocument,
     parsed_document,
     valid_source,
@@ -39,7 +40,13 @@ async def parse_document(
     media_type: str = "application/pdf",
     prompt: str = DEFAULT_PROMPT,
 ) -> ParsedDocument:
-    valid_source(source, media_type)
+    """Read page text with a model, or with a parser provider for the formats it names.
+
+    A model reads PDF, PNG and JPEG. A parser provider reads its ``media_types``: a format
+    pack's provider, such as ``motif.packs.hwpx.HwpxParser``, adds its own formats.
+    """
+    accepted = MEDIA_TYPES if isinstance(provider, ModelProvider) else provider.media_types
+    valid_source(source, media_type, accepted)
     if isinstance(provider, ModelProvider):
         response = await call_model(
             ctx,

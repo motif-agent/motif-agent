@@ -26,10 +26,10 @@ class ParsedDocument:
     pages: tuple[ParsedPage, ...]
 
 
-def valid_source(source: bytes, media_type: str) -> None:
+def valid_source(source: bytes, media_type: str, accepted: frozenset[str] = MEDIA_TYPES) -> None:
     if not isinstance(source, bytes) or not 0 < len(source) <= MAX_BYTES:
         raise ValueError("blocks/parse_document/service.py: source: invalid byte size")
-    if media_type not in MEDIA_TYPES:
+    if media_type not in accepted:
         raise ValueError("blocks/parse_document/service.py: media_type: unsupported type")
 
 

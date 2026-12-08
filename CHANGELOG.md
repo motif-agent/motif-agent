@@ -90,6 +90,47 @@
 - `normalize_unicode`는 이제 NFKC 그대로입니다. 호환 자모를 지키는 정규화는 `ko.text.normalize`이고, `ko.text.STEPS`는 이를 넣은 표준 단계 묶음입니다.
 - `ko` Pack에 `date`와 `text` 모듈이 추가됐습니다.
 
+### Pack: en·zh 날짜 규칙
+
+- `en.date.resolve`, `zh.date.resolve`: 표준 블록 `date.resolve`에 넘기는 날짜 규칙입니다. 표현 전체가 날짜 하나일 때만 읽습니다.
+  - 영어: `tomorrow`, `in two weeks`, `3 days ago`, `Friday next week`, `March 5th, 2027`, `end of next month`
+  - 중국어: `明天`, `三天后`, `下周五`, `2027年3月5号`, `下个月底`
+- 범위, 기한, 그리고 뜻이 갈리는 표현(`next Friday`, `3/5`, `星期五`)은 `None`을 돌려줘 모델에 넘깁니다.
+- `en.profile`, `zh.profile`이 `date.rules`를 설정합니다.
+
+### Pack 확장
+
+- `Pack(name, ..., extends=base)`: 같은 이름의 다른 Pack을 바탕으로 도구·블록·검증기·에이전트를 이어받고 자기 것을 더합니다. 이름과 group은 바탕 Pack과 같아야 하고, 바탕 Pack의 도구를 다시 등록하면 거부됩니다. 앱은 둘 중 하나만 `include`합니다.
+- `Pack`의 `distribution` 인자를 없앴습니다. `motif-agent pack list`는 entry point가 속한 설치 배포 이름을 계속 보여 줍니다.
+
+### 문서 파싱: Provider가 읽는 형식
+
+- `ParserProvider.media_types`: Provider가 읽는 미디어 타입입니다. 기본값은 이전과 같은 PDF·PNG·JPEG이고, 포맷 Pack의 Provider는 자기 형식을 선언합니다. `document.parse`는 모델에는 이전 목록을, Parser Provider에는 그 Provider의 목록을 적용합니다.
+
+### Pack: `finance`
+
+- 이자, 대출 상환, NPV, IRR을 `Decimal`로 결정적으로 계산합니다. 모델이나 네트워크를 부르지 않습니다.
+- `interest.calculate`: 기간 단리 이자. 일수 계산 방식은 `act365`, `act360`, `thirty360`(30/360 US)입니다.
+- `repayment.calculate`, `schedule.generate`: 원리금균등(`annuity`)·원금균등(`principal`)·만기일시(`bullet`) 상환 요약과 월별 상환표입니다. `places` 자리에서 ROUND_HALF_UP으로 반올림하고, 마지막 회차에서 잔액을 정확히 0으로 맞춥니다.
+- `npv.calculate`, `irr.calculate`: 순현재가치와 내부수익률입니다. IRR은 구간을 탐색한 뒤 이분법으로 구하고, 근이 없으면 `ValueError`를 냅니다.
+- `RepaymentVerifier`, `InterestVerifier`: 공개된 상환표와 이자 금액을 다시 계산해 검증합니다(`schedule_mismatch`, `interest_mismatch` 등).
+
+### Pack: `hwpx`
+
+- HWPX(한컴오피스 OWPML) 포맷 Pack입니다. 표준 라이브러리만 씁니다.
+- `HwpxParser`: `document.parse`의 Provider입니다. 구역 하나를 한 페이지로 읽습니다.
+- `text.extract`: 문단마다 한 줄로, 구역은 매니페스트 순서로 읽습니다. `table.extract`: 병합 셀의 내용은 왼쪽 위 칸에 두고, 병합된 나머지 칸은 빈 문자열입니다.
+- ZIP 폭탄(크기·항목 수 제한)과 XML 엔티티 확장(DOCTYPE·ENTITY 거부)을 막습니다. 본문의 문단과 표만 읽고, 머리말, 각주, 글상자, 그림은 읽지 않습니다.
+
+### Pack: `dart`
+
+- 금융감독원 OpenDART 전자공시 API 연동 Pack입니다.
+- `dart.filing.fetch`: 고유번호, 기간, 공시 유형으로 공시 목록을 조회합니다.
+- `dart.statement.fetch`: 사업연도, 보고서 코드(11011~11014), 연결·별도(CFS·OFS)로 주요 계정을 조회합니다. 금액은 `Decimal`이고 `-`는 `None`입니다.
+- 두 조회는 `ctx`가 필요해서 블록으로 만들었습니다. 요청은 앱에 등록한 `dart` provider를 거쳐 권한 검사와 감사를 받습니다.
+- API 키(`DART_API_KEY`)는 중재가 끝난 뒤 `KeyTransport`가 붙이므로 감사 기록에 남지 않습니다.
+- 상태 코드 000은 정상, 013은 빈 결과로 읽고, 그 밖의 코드는 `ResponseError`로 처리합니다.
+
 ## 0.2.0 - 2026-12-03
 
 기존 동작을 바꾸는 변경이 있어 마이너 버전을 올렸습니다. 공개 이름과 시그니처는 `tests/project/public_surface.json`이 고정하며, 이 브랜치에서 삭제되거나 바뀐 공개 이름은 없습니다.

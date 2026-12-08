@@ -2070,6 +2070,141 @@
    "profile:positional_or_keyword"
   ]
  },
+ "motif.packs.dart": {
+  "KeyTransport": [
+   "key:positional_or_keyword=",
+   "upstream:keyword_only="
+  ],
+  "ORIGIN": "str",
+  "PROVIDER": "str",
+  "amount": "module",
+  "corporation": "module",
+  "filing": "module",
+  "pack": "Pack",
+  "response": "module",
+  "statement": "module",
+  "transport": "module"
+ },
+ "motif.packs.dart.amount": {
+  "parse": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.dart.corporation": {
+  "validate": [
+   "code:positional_or_keyword"
+  ]
+ },
+ "motif.packs.dart.filing": {
+  "Filing": [
+   "corp_code:positional_or_keyword",
+   "corp_name:positional_or_keyword",
+   "corp_class:positional_or_keyword",
+   "stock_code:positional_or_keyword",
+   "report_name:positional_or_keyword",
+   "receipt_number:positional_or_keyword",
+   "filer:positional_or_keyword",
+   "receipt_date:positional_or_keyword",
+   "remark:positional_or_keyword"
+  ],
+  "FilingPage": [
+   "filings:positional_or_keyword",
+   "page:positional_or_keyword",
+   "total_pages:positional_or_keyword",
+   "total_count:positional_or_keyword"
+  ],
+  "KINDS": "frozenset",
+  "MAX_COUNT": "int",
+  "PATH": "str",
+  "encode": [
+   "corp_code:positional_or_keyword",
+   "start:positional_or_keyword",
+   "end:positional_or_keyword",
+   "kind:positional_or_keyword=",
+   "page:keyword_only=",
+   "count:keyword_only="
+  ],
+  "fetch": [
+   "ctx:positional_or_keyword",
+   "corp_code:positional_or_keyword",
+   "start:positional_or_keyword",
+   "end:positional_or_keyword",
+   "kind:positional_or_keyword=",
+   "page:keyword_only=",
+   "count:keyword_only=",
+   "provider:keyword_only="
+  ],
+  "parse": [
+   "payload:positional_or_keyword"
+  ]
+ },
+ "motif.packs.dart.response": {
+  "NO_DATA": "str",
+  "OK": "str",
+  "ResponseError": [
+   "status:positional_or_keyword",
+   "message:positional_or_keyword"
+  ],
+  "STATUSES": "dict",
+  "extract": [
+   "payload:positional_or_keyword"
+  ]
+ },
+ "motif.packs.dart.statement": {
+  "Account": [
+   "receipt_number:positional_or_keyword",
+   "year:positional_or_keyword",
+   "report:positional_or_keyword",
+   "division:positional_or_keyword",
+   "statement:positional_or_keyword",
+   "name:positional_or_keyword",
+   "order:positional_or_keyword",
+   "currency:positional_or_keyword",
+   "current_term:positional_or_keyword",
+   "current:positional_or_keyword",
+   "current_cumulative:positional_or_keyword",
+   "previous_term:positional_or_keyword",
+   "previous:positional_or_keyword",
+   "previous_cumulative:positional_or_keyword",
+   "earlier_term:positional_or_keyword",
+   "earlier:positional_or_keyword"
+  ],
+  "DIVISIONS": "frozenset",
+  "Division": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "FIRST_YEAR": "int",
+  "PATH": "str",
+  "REPORTS": "dict",
+  "encode": [
+   "corp_code:positional_or_keyword",
+   "year:positional_or_keyword",
+   "report:positional_or_keyword"
+  ],
+  "fetch": [
+   "ctx:positional_or_keyword",
+   "corp_code:positional_or_keyword",
+   "year:positional_or_keyword",
+   "report:positional_or_keyword",
+   "division:positional_or_keyword=",
+   "provider:keyword_only="
+  ],
+  "parse": [
+   "payload:positional_or_keyword",
+   "division:positional_or_keyword="
+  ]
+ },
+ "motif.packs.dart.transport": {
+  "ENVIRONMENT": "str",
+  "KEY_PARAMETER": "str",
+  "KeyTransport": [
+   "key:positional_or_keyword=",
+   "upstream:keyword_only="
+  ],
+  "ORIGIN": "str",
+  "PROVIDER": "str"
+ },
  "motif.packs.en": {
   "date": "module",
   "number": "module",
@@ -2100,6 +2235,149 @@
  "motif.packs.en.quantity": {
   "parse": [
    "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.finance": {
+  "InterestVerifier": [
+   "dimension_id:positional_or_keyword",
+   "field:keyword_only=",
+   "verifier_id:keyword_only="
+  ],
+  "RepaymentVerifier": [
+   "dimension_id:positional_or_keyword",
+   "field:keyword_only=",
+   "verifier_id:keyword_only="
+  ],
+  "interest": "module",
+  "irr": "module",
+  "npv": "module",
+  "pack": "Pack",
+  "repayment": "module",
+  "schedule": "module"
+ },
+ "motif.packs.finance.interest": {
+  "CONVENTIONS": "tuple",
+  "Convention": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "Interest": [
+   "principal:positional_or_keyword",
+   "rate:positional_or_keyword",
+   "start:positional_or_keyword",
+   "end:positional_or_keyword",
+   "convention:positional_or_keyword",
+   "days:positional_or_keyword",
+   "basis:positional_or_keyword",
+   "amount:positional_or_keyword",
+   "places:positional_or_keyword"
+  ],
+  "calculate": [
+   "principal:positional_or_keyword",
+   "rate:positional_or_keyword",
+   "start:positional_or_keyword",
+   "end:positional_or_keyword",
+   "convention:keyword_only=",
+   "places:keyword_only="
+  ]
+ },
+ "motif.packs.finance.irr": {
+  "DEFAULT_PLACES": "int",
+  "calculate": [
+   "flows:positional_or_keyword",
+   "places:keyword_only="
+  ]
+ },
+ "motif.packs.finance.npv": {
+  "calculate": [
+   "rate:positional_or_keyword",
+   "flows:positional_or_keyword",
+   "places:keyword_only="
+  ]
+ },
+ "motif.packs.finance.repayment": {
+  "Repayment": [
+   "method:positional_or_keyword",
+   "principal:positional_or_keyword",
+   "annual_rate:positional_or_keyword",
+   "months:positional_or_keyword",
+   "payment:positional_or_keyword",
+   "last_payment:positional_or_keyword",
+   "total_payment:positional_or_keyword",
+   "total_interest:positional_or_keyword"
+  ],
+  "calculate": [
+   "principal:positional_or_keyword",
+   "annual_rate:positional_or_keyword",
+   "months:positional_or_keyword",
+   "method:keyword_only=",
+   "places:keyword_only="
+  ]
+ },
+ "motif.packs.finance.schedule": {
+  "Installment": [
+   "period:positional_or_keyword",
+   "payment:positional_or_keyword",
+   "interest:positional_or_keyword",
+   "principal:positional_or_keyword",
+   "balance:positional_or_keyword"
+  ],
+  "METHODS": "tuple",
+  "Method": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "Schedule": [
+   "method:positional_or_keyword",
+   "principal:positional_or_keyword",
+   "annual_rate:positional_or_keyword",
+   "months:positional_or_keyword",
+   "places:positional_or_keyword",
+   "rows:positional_or_keyword"
+  ],
+  "generate": [
+   "principal:positional_or_keyword",
+   "annual_rate:positional_or_keyword",
+   "months:positional_or_keyword",
+   "method:keyword_only=",
+   "places:keyword_only="
+  ]
+ },
+ "motif.packs.finance.verifiers": {
+  "InterestVerifier": [
+   "dimension_id:positional_or_keyword",
+   "field:keyword_only=",
+   "verifier_id:keyword_only="
+  ],
+  "RepaymentVerifier": [
+   "dimension_id:positional_or_keyword",
+   "field:keyword_only=",
+   "verifier_id:keyword_only="
+  ]
+ },
+ "motif.packs.hwpx": {
+  "HwpxParser": [
+   "name:positional_or_keyword="
+  ],
+  "pack": "Pack",
+  "table": "module",
+  "text": "module"
+ },
+ "motif.packs.hwpx.parser": {
+  "HwpxParser": [
+   "name:positional_or_keyword="
+  ],
+  "MEDIA_TYPES": "frozenset"
+ },
+ "motif.packs.hwpx.table": {
+  "Table": "TypeAliasType",
+  "extract": [
+   "data:positional_or_keyword"
+  ]
+ },
+ "motif.packs.hwpx.text": {
+  "extract": [
+   "data:positional_or_keyword"
   ]
  },
  "motif.packs.ko": {

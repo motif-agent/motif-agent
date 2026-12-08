@@ -11,6 +11,7 @@ from typing import Any, ClassVar
 from motif.agent.blocks.common import object_response
 from motif.agent.blocks.parse_document.service import (
     MAX_PAGES,
+    MEDIA_TYPES,
     ParsedDocument,
     ParseResponseInvalid,
     parsed_document,
@@ -33,6 +34,8 @@ class ParserProvider(JsonProvider):
     name: str
     parse: Parsing
     module: ClassVar[str] = "blocks/parse_document/provider.py"
+    # The media types this provider reads; a format pack's provider names its own.
+    media_types: ClassVar[frozenset[str]] = MEDIA_TYPES
     kind: ClassVar[OperationKind] = OperationKind.INVOKE
     action: ClassVar[str] = PARSE_ACTION
 

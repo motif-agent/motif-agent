@@ -27,7 +27,6 @@ motif-agent = "motif.agent.devtools.cli:main"
 
 [project.entry-points."motif.packs"]
 dart = "motif.packs.dart:pack"
-en = "motif.packs.en:pack"
 finance = "motif.packs.finance:pack"
 hwpx = "motif.packs.hwpx:pack"
 ko = "motif.packs.ko:pack"
@@ -54,12 +53,15 @@ cohere = ["cohere>=5.0", "httpx>=0.28", "httpx2>=2,<3"]
 bedrock = ["boto3>=1.35"]
 ollama = ["ollama>=0.4.7", "httpx>=0.28", "httpx2>=2,<3"]
 fastapi = ["fastapi>=0.110"]
+en = ["motif-pack-en==0.2.0"]
+all = ["motif-pack-en==0.2.0"]
 
 [tool.uv.workspace]
 members = ["packs/*/*"]
 
 [tool.uv.sources]
 motif-agent = { workspace = true }
+motif-pack-en = { workspace = true }
 motif-viewer = { git = "https://github.com/motif-agent/motif-viewer", rev = "1ff261feb143dbcd10d911684444e9355a28c970" }
 
 [dependency-groups]
@@ -87,6 +89,7 @@ dev = [
     "ollama>=0.4.7",
     "psycopg[binary]>=3.2",
     "fastapi>=0.110",
+    "motif-pack-en",
 ]
 
 [build-system]
@@ -131,8 +134,8 @@ ban-relative-imports = "all"
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["src", "tests", "scripts"]
-mypy_path = ["src", "tests", "scripts"]
+files = ["src", "tests", "scripts", "packs"]
+mypy_path = ["src", "tests", "scripts", "packs/language/en/src"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]

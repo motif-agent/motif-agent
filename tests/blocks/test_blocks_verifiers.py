@@ -6,7 +6,7 @@ import pytest
 from motif.agent.blocks.assurance import ComplianceVerifier, InjectionVerifier
 from motif.agent.blocks.generate import CitationVerifier
 from motif.agent.blocks.guardrail.service import pattern_check
-from motif.agent.blocks.mask_pii import PiiVerifier
+from motif.agent.blocks.pii import PiiVerifier
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.core.digest import snapshot_of
 from motif.agent.sdk import Verdict, VerificationResult

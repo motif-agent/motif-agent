@@ -1,13 +1,13 @@
 from datetime import date, datetime
 
-from motif.agent.blocks.repository.model import ModelProvider, require_attempts
-from motif.agent.blocks.resolve_date.service import (
+from motif.agent.blocks.date.service import (
     DateRules,
     ResolvedDate,
     resolve_by_iso,
     resolve_by_model,
 )
-from motif.agent.blocks.resolve_date.settings import rules as rules_setting
+from motif.agent.blocks.date.settings import rules as rules_setting
+from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.sdk import Context, block
 
 
@@ -20,24 +20,24 @@ def require_consistent_arguments(
     rules: DateRules | None = None,
 ) -> None:
     if not expression.strip():
-        raise ValueError("blocks/resolve_date/block.py: expression: must not be empty")
+        raise ValueError("blocks/date/block.py: expression: must not be empty")
     if isinstance(today, datetime):
-        raise ValueError("blocks/resolve_date/block.py: today: must be a date without a time")
+        raise ValueError("blocks/date/block.py: today: must be a date without a time")
     if prompt is not None and model is None:
-        raise ValueError("blocks/resolve_date/block.py: prompt: is only used with a model")
+        raise ValueError("blocks/date/block.py: prompt: is only used with a model")
     if rules is not None and not callable(rules):
         raise ValueError(
-            "blocks/resolve_date/block.py: rules: must be a function of the expression and today"
+            "blocks/date/block.py: rules: must be a function of the expression and today"
         )
-    require_attempts(attempts, "blocks/resolve_date/block.py")
+    require_attempts(attempts, "blocks/date/block.py")
 
 
 @block(
-    role="resolve_date",
+    role="date.resolve",
     description="Resolve a date expression to a date",
     settings=[rules_setting],
 )
-async def resolve_date(
+async def resolve(
     ctx: Context,
     expression: str,
     *,

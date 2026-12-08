@@ -6,7 +6,6 @@ import pytest
 
 from motif.agent.app.pack import Pack
 from motif.agent.blocks import pii
-from motif.agent.blocks.mask_pii import find_pii
 from motif.agent.sdk.profile import Profile, Setting
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -85,7 +84,7 @@ def test_tier_words_are_reported(part: str) -> None:
 def test_legacy_paths_pass_only_under_the_standard_blocks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for folder in ("agent/blocks/mask_pii", "packs/demo/mask_pii"):
+    for folder in ("agent/blocks/link_entity", "packs/demo/mask_pii"):
         (tmp_path / folder).mkdir(parents=True)
         (tmp_path / folder / "__init__.py").write_text("", "utf-8")
     monkeypatch.setattr(checker, "SOURCE", tmp_path)
@@ -144,8 +143,7 @@ def test_exported_functions_are_one_approved_verb() -> None:
 
 def test_the_block_facades_export_verbs_and_keep_helpers_in_legacy_packages() -> None:
     assert checker.export_problems(checker.FACADES) == []
-    assert pii.detect is find_pii
-    assert "find_pii" not in pii.__all__
+    assert "detect" in pii.__all__
 
 
 def test_stale_and_unchecked_exemptions_are_reported(monkeypatch: pytest.MonkeyPatch) -> None:

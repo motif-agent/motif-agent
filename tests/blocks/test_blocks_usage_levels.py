@@ -9,6 +9,8 @@ from typing import Any, Literal
 import pytest
 
 from block_fakes import FakeCalls, running, verified
+from motif.agent.blocks import date as dates
+from motif.agent.blocks import pii
 from motif.agent.blocks.answer import answer
 from motif.agent.blocks.assurance import InjectionVerifier
 from motif.agent.blocks.calculate import calculate
@@ -25,7 +27,6 @@ from motif.agent.blocks.extract import extract
 from motif.agent.blocks.generate import GroundingVerifier, generate
 from motif.agent.blocks.guardrail import guardrail, length_check, model_check
 from motif.agent.blocks.link_entity import link_entity
-from motif.agent.blocks.mask_pii import mask_pii
 from motif.agent.blocks.merge_ranked import merge_ranked
 from motif.agent.blocks.normalize import normalize
 from motif.agent.blocks.pack_context import pack_context
@@ -44,7 +45,6 @@ from motif.agent.blocks.repository.model import (
 from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
 from motif.agent.blocks.repository.sql import Rows, SqlProvider, SqlQuery
 from motif.agent.blocks.rerank import cross_encoder_provider, rerank
-from motif.agent.blocks.resolve_date import resolve_date
 from motif.agent.blocks.retrieve import retrieve
 from motif.agent.blocks.route import route
 from motif.agent.blocks.structured_output import SchemaVerifier, structured_output
@@ -141,10 +141,10 @@ async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
         assert (await pack_context(ctx, documents, budget=100)).documents == documents
         assert (await merge_ranked(ctx, [documents, documents]))[0].id == "faq-1"
         assert (await rerank(ctx, "환불", documents, provider=reranker, limit=1))[0].score == 1.0
-        assert (await mask_pii(ctx, "kim@example.com")).text == "[email]"
+        assert (await pii.mask(ctx, "kim@example.com")).text == "[email]"
         assert await normalize(ctx, " a　 b ") == "a b"
         assert await render_template(ctx, "${name}님", {"name": "김"}) == "김님"
-        resolved = await resolve_date(ctx, "2026-01-02", today=date(2026, 1, 1))
+        resolved = await dates.resolve(ctx, "2026-01-02", today=date(2026, 1, 1))
         assert resolved.value == date(2026, 1, 2)
         assert (await clarify(ctx, [Slot("order", "주문 번호는요?")], {})).questions
         assert (await track_state(ctx, DialogueState({}), {"order": "A-1"})).slots == {
@@ -336,9 +336,9 @@ CASES: list[tuple[str, Any, Callable[[Any, ModelProvider], Awaitable[Any]]]] = [
     ),
     ("generate", {"text": "hi"}, lambda c, m: generate(c, m, "say hi", None, maximum_length=10)),
     (
-        "resolve_date",
+        "date.resolve",
         {"date": "2026-12-25"},
-        lambda c, m: resolve_date(c, "크리스마스", today=date(2026, 1, 1), model=m),
+        lambda c, m: dates.resolve(c, "크리스마스", today=date(2026, 1, 1), model=m),
     ),
     (
         "route",

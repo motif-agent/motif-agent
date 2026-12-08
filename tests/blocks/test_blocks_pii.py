@@ -2,15 +2,16 @@ import time
 
 import pytest
 
-from motif.agent.blocks.mask_pii import DEFAULT_PATTERNS, find_pii
-from motif.agent.blocks.mask_pii.service import masked_text
+from motif.agent.blocks import pii
+from motif.agent.blocks.pii import DEFAULT_PATTERNS
+from motif.agent.blocks.pii.service import masked_text
 
 BLOB_LENGTH = 200_000
 TIME_LIMIT_SECONDS = 2.0
 
 
 def masked(text: str) -> str:
-    return masked_text(text, find_pii(text, DEFAULT_PATTERNS), "[{kind}]")
+    return masked_text(text, pii.detect(text, DEFAULT_PATTERNS), "[{kind}]")
 
 
 @pytest.mark.parametrize(
@@ -26,7 +27,7 @@ def masked(text: str) -> str:
 )
 def test_default_patterns_scan_a_long_blob_in_linear_time(blob: str) -> None:
     started = time.perf_counter()
-    find_pii(blob, DEFAULT_PATTERNS)
+    pii.detect(blob, DEFAULT_PATTERNS)
     assert time.perf_counter() - started < TIME_LIMIT_SECONDS
 
 

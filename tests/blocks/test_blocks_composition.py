@@ -15,25 +15,26 @@ from domain_blocks import (
     order_number_check,
     triage,
 )
+from motif.agent.blocks import date as dates
 from motif.agent.blocks import json_value
 from motif.agent.blocks.answer import answer
 from motif.agent.blocks.calculate import CalculationVerifier, calculate
 from motif.agent.blocks.chunk import chunk
 from motif.agent.blocks.clarify import Slot, clarify
+from motif.agent.blocks.date import DateVerifier
 from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier, extract
 from motif.agent.blocks.generate import CitationVerifier, generate
 from motif.agent.blocks.guardrail import guardrail, length_check
-from motif.agent.blocks.mask_pii import PiiVerifier
 from motif.agent.blocks.merge_ranked import merge_ranked
 from motif.agent.blocks.pack_context import pack_context
 from motif.agent.blocks.parse_document import ParseRequest, ParserProvider, parse_document
+from motif.agent.blocks.pii import PiiVerifier
 from motif.agent.blocks.query_sql import query_sql
 from motif.agent.blocks.render_template import render_template
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
 from motif.agent.blocks.rerank import cross_encoder_provider, rerank
-from motif.agent.blocks.resolve_date import DateVerifier, resolve_date
 from motif.agent.blocks.retrieve import retrieve
 from motif.agent.blocks.text_to_sql import SqlPolicy, SqlPolicyVerifier, text_to_sql
 from motif.agent.blocks.track_state import DialogueState, track_state
@@ -154,7 +155,7 @@ async def test_multi_turn_support_triages_tracks_state_and_guards_the_reply() ->
                 updates["desk"] = triaged.routing.destination
             state = await track_state(ctx, state, updates, known=["name", "desk"])
             asked.append((await clarify(ctx, required, state.slots)).missing)
-        due = await resolve_date(ctx, "내일", today=date(2026, 11, 30), rules=ko.date.resolve)
+        due = await dates.resolve(ctx, "내일", today=date(2026, 11, 30), rules=ko.date.resolve)
         reply = await render_template(
             ctx,
             SUPPORT_TEMPLATE,
@@ -180,7 +181,7 @@ async def test_released_support_reply_passes_pii_span_and_date_verifiers() -> No
     async def reply(ctx: Any, message: str) -> Any:
         triaged = await triage(ctx, message)
         found = await extract(ctx, triaged.masked.text, [EntityType("city")], model=ner.provider)
-        due = await resolve_date(
+        due = await dates.resolve(
             ctx, "다음 주 월요일", today=date(2026, 11, 30), rules=ko.date.resolve
         )
         return await ctx.release(

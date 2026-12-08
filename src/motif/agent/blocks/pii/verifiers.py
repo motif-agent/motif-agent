@@ -3,15 +3,15 @@ from collections.abc import Sequence
 from typing import Self
 
 from motif.agent.blocks.common import missing_fields, selected_strings
-from motif.agent.blocks.mask_pii.service import (
+from motif.agent.blocks.pii.service import (
     DEFAULT_MASK,
     DEFAULT_PATTERNS,
     Patterns,
-    find_pii,
+    detect,
     masked_text,
     require_usable_patterns,
 )
-from motif.agent.blocks.mask_pii.settings import patterns as patterns_setting
+from motif.agent.blocks.pii.settings import patterns as patterns_setting
 from motif.agent.sdk import (
     Diagnostic,
     Profile,
@@ -60,7 +60,7 @@ class PiiVerifier:
         found = dict.fromkeys(
             (self._without_pii(path), finding.kind)
             for path, text in selected_strings(released, self._fields, "")
-            for finding in find_pii(text, self._patterns)
+            for finding in detect(text, self._patterns)
         )
         absent = missing_fields(released, self._fields)
         if not found and absent:
@@ -74,4 +74,4 @@ class PiiVerifier:
         )
 
     def _without_pii(self, path: str) -> str:
-        return masked_text(path, find_pii(path, self._patterns), DEFAULT_MASK)
+        return masked_text(path, detect(path, self._patterns), DEFAULT_MASK)

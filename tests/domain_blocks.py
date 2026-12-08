@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from motif.agent.blocks import pii
 from motif.agent.blocks.classify import Classification, Label, classify
 from motif.agent.blocks.guardrail import (
     Ask,
@@ -12,8 +13,8 @@ from motif.agent.blocks.guardrail import (
     GuardrailFinding,
     Stage,
 )
-from motif.agent.blocks.mask_pii import Masked, mask_pii
 from motif.agent.blocks.normalize import normalize
+from motif.agent.blocks.pii import Masked
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
 from motif.agent.blocks.route import RouteRule, RoutingResult, route
@@ -99,7 +100,7 @@ async def triage(
     minimum_confidence: float = 0.6,
 ) -> Triage:
     cleaned = await normalize(ctx, message, steps=SUPPORT_STEPS)
-    masked = await mask_pii(ctx, cleaned, patterns=ORDER_PATTERNS)
+    masked = await pii.mask(ctx, cleaned, patterns=ORDER_PATTERNS)
     classification = await classify(
         ctx, masked.text, SUPPORT_LABELS, rules=SUPPORT_RULES, model=model
     )

@@ -4,14 +4,14 @@ from typing import Any
 import pytest
 
 from block_fakes import codes, plain, running, scripted, verified
-from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.blocks.resolve_date import (
+from motif.agent.blocks import date as dates
+from motif.agent.blocks.date import (
     DateInvalid,
     DateVerifier,
     ResolvedDate,
-    resolve_by_iso,
-    resolve_date,
 )
+from motif.agent.blocks.date.service import resolve_by_iso
+from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Verdict
 from motif.packs import ko
@@ -19,13 +19,13 @@ from motif.packs import ko
 TODAY = date(2026, 11, 29)
 
 
-async def test_resolve_date_decides_by_rules_without_asking_the_model() -> None:
+async def test_date_resolve_decides_by_rules_without_asking_the_model() -> None:
     model = scripted({"date": "2000-01-01"})
     async with running(model.provider) as ctx:
-        iso = await resolve_date(ctx, "2026-12-25", today=TODAY, model=model.provider)
-        unknown = await resolve_date(ctx, "tomorrow", today=TODAY)
-        tomorrow = await resolve_date(ctx, "내일", today=TODAY, rules=ko.date.resolve)
-        month_end = await resolve_date(
+        iso = await dates.resolve(ctx, "2026-12-25", today=TODAY, model=model.provider)
+        unknown = await dates.resolve(ctx, "tomorrow", today=TODAY)
+        tomorrow = await dates.resolve(ctx, "내일", today=TODAY, rules=ko.date.resolve)
+        month_end = await dates.resolve(
             ctx, "월말까지는 아니고 월말", today=TODAY, rules=ko.date.resolve
         )
     assert iso == ResolvedDate(date(2026, 12, 25), "rules")
@@ -35,12 +35,12 @@ async def test_resolve_date_decides_by_rules_without_asking_the_model() -> None:
     assert model.calls == 0
 
 
-async def test_resolve_date_reads_with_the_rules_it_is_given() -> None:
+async def test_date_resolve_reads_with_the_rules_it_is_given() -> None:
     model = scripted({"date": "2026-12-24"})
     async with running(model.provider) as ctx:
-        korean = await resolve_date(ctx, "내일", today=TODAY, rules=ko.date.resolve)
-        iso = await resolve_date(ctx, " 2026-12-25 ", today=TODAY, rules=resolve_by_iso)
-        passed = await resolve_date(
+        korean = await dates.resolve(ctx, "내일", today=TODAY, rules=ko.date.resolve)
+        iso = await dates.resolve(ctx, " 2026-12-25 ", today=TODAY, rules=resolve_by_iso)
+        passed = await dates.resolve(
             ctx, "내일", today=TODAY, model=model.provider, rules=resolve_by_iso
         )
     assert korean == ResolvedDate(date(2026, 11, 30), "rules")
@@ -54,10 +54,10 @@ def test_iso_rules_read_only_one_whole_existing_iso_date(expression: str) -> Non
     assert resolve_by_iso(expression, TODAY) is None
 
 
-async def test_resolve_date_asks_the_model_when_rules_do_not_decide() -> None:
+async def test_date_resolve_asks_the_model_when_rules_do_not_decide() -> None:
     model = scripted({"date": "2026-12-24"})
     async with running(model.provider) as ctx:
-        answered = await resolve_date(
+        answered = await dates.resolve(
             ctx, "크리스마스 이브", today=TODAY, model=model.provider, prompt="resolve"
         )
     assert answered == ResolvedDate(date(2026, 12, 24), "model")
@@ -66,10 +66,10 @@ async def test_resolve_date_asks_the_model_when_rules_do_not_decide() -> None:
     ]
 
 
-async def test_resolve_date_accepts_a_model_that_cannot_resolve() -> None:
+async def test_date_resolve_accepts_a_model_that_cannot_resolve() -> None:
     model = scripted({"date": None})
     async with running(model.provider) as ctx:
-        answered = await resolve_date(ctx, "언젠가", today=TODAY, model=model.provider)
+        answered = await dates.resolve(ctx, "언젠가", today=TODAY, model=model.provider)
     assert answered == ResolvedDate(None, "model")
     assert model.requests[0].instruction.startswith("Resolve the date")
 
@@ -78,10 +78,10 @@ async def test_resolve_date_accepts_a_model_that_cannot_resolve() -> None:
     "bad",
     [{}, {"date": "2026-02-30"}, {"date": "2026/12/24"}, {"date": "26-12-24"}, {"date": 20261224}],
 )
-async def test_resolve_date_retries_then_refuses_invalid_model_dates(bad: Any) -> None:
+async def test_date_resolve_retries_then_refuses_invalid_model_dates(bad: Any) -> None:
     retried = scripted(bad, {"date": "2026-12-24"})
     async with running(retried.provider) as ctx:
-        answered = await resolve_date(
+        answered = await dates.resolve(
             ctx, "언젠가", today=TODAY, model=retried.provider, attempts=2
         )
     assert answered.value == date(2026, 12, 24)
@@ -90,18 +90,18 @@ async def test_resolve_date_retries_then_refuses_invalid_model_dates(bad: Any) -
     exhausted = scripted(bad)
     async with running(exhausted.provider) as ctx:
         with pytest.raises(DateInvalid):
-            await resolve_date(ctx, "언젠가", today=TODAY, model=exhausted.provider, attempts=2)
+            await dates.resolve(ctx, "언젠가", today=TODAY, model=exhausted.provider, attempts=2)
     assert exhausted.calls == 2
 
 
-async def test_resolve_date_refuses_non_object_answers_and_unregistered_models() -> None:
+async def test_date_resolve_refuses_non_object_answers_and_unregistered_models() -> None:
     model = scripted(["2026-12-24"])
     async with running(model.provider) as ctx:
         with pytest.raises(ModelResponseInvalid):
-            await resolve_date(ctx, "언젠가", today=TODAY, model=model.provider)
+            await dates.resolve(ctx, "언젠가", today=TODAY, model=model.provider)
     async with running() as ctx:
         with pytest.raises(MediationDenied):
-            await resolve_date(ctx, "언젠가", today=TODAY, model=model.provider)
+            await dates.resolve(ctx, "언젠가", today=TODAY, model=model.provider)
 
 
 @pytest.mark.parametrize(
@@ -114,12 +114,12 @@ async def test_resolve_date_refuses_non_object_answers_and_unregistered_models()
         ("내일", TODAY, {"rules": "ko"}, "rules: must be a function"),
     ],
 )
-async def test_resolve_date_refuses_inconsistent_arguments(
+async def test_date_resolve_refuses_inconsistent_arguments(
     expression: str, today: date, options: dict[str, Any], message: str
 ) -> None:
     async with running() as ctx:
         with pytest.raises(ValueError, match=message):
-            await resolve_date(ctx, expression, today=today, **options)
+            await dates.resolve(ctx, expression, today=today, **options)
 
 
 async def test_date_verifier_passes_a_date_in_range() -> None:

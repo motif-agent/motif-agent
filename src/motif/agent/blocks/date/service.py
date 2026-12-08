@@ -66,15 +66,13 @@ def iso_date(value: Any) -> date | None:
 
 def answered_date(response: Mapping[str, Any]) -> date | None:
     if DATE_FIELD not in response:
-        raise DateInvalid(
-            f"blocks/resolve_date/service.py: date: response has no '{DATE_FIELD}' field"
-        )
+        raise DateInvalid(f"blocks/date/service.py: date: response has no '{DATE_FIELD}' field")
     if response[DATE_FIELD] is None:
         return None
     answered = iso_date(response[DATE_FIELD])
     if answered is None:
         raise DateInvalid(
-            "blocks/resolve_date/service.py: date: must be an existing date written as YYYY-MM-DD"
+            "blocks/date/service.py: date: must be an existing date written as YYYY-MM-DD"
         )
     return answered
 

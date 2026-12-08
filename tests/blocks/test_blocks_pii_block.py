@@ -3,43 +3,42 @@ from typing import Any
 import pytest
 
 from block_fakes import codes, running, verified
-from motif.agent.blocks.mask_pii import (
+from motif.agent.blocks import pii
+from motif.agent.blocks.pii import (
     DEFAULT_PATTERNS,
     Masked,
     PiiFinding,
     PiiVerifier,
-    find_pii,
-    mask_pii,
 )
 from motif.agent.sdk import Verdict
 
 TEXT = "Pay 4111 1111 1111 1111 or mail kim@example.com"
 
 
-async def test_mask_pii_block_masks_every_finding_with_its_kind() -> None:
+async def test_pii_mask_block_masks_every_finding_with_its_kind() -> None:
     async with running() as ctx:
-        masked = await mask_pii(ctx, TEXT)
+        masked = await pii.mask(ctx, TEXT)
     assert masked == Masked(
         "Pay [card_number] or mail [email]",
         (PiiFinding("card_number", 4, 23), PiiFinding("email", 32, 47)),
     )
 
 
-async def test_mask_pii_block_uses_a_custom_mask_and_patterns() -> None:
+async def test_pii_mask_block_uses_a_custom_mask_and_patterns() -> None:
     patterns = {"order": [r"ORD-\d+"], "phone": [r"010-\d{4}-\d{4}"]}
     async with running() as ctx:
-        masked = await mask_pii(ctx, "ORD-77 by 010-1234-5678", patterns=patterns, mask="<{kind}>")
-        constant = await mask_pii(ctx, TEXT, mask="***")
-        clean = await mask_pii(ctx, "nothing here")
+        masked = await pii.mask(ctx, "ORD-77 by 010-1234-5678", patterns=patterns, mask="<{kind}>")
+        constant = await pii.mask(ctx, TEXT, mask="***")
+        clean = await pii.mask(ctx, "nothing here")
     assert masked.text == "<order> by <phone>"
     assert constant.text == "Pay *** or mail ***"
     assert clean == Masked("nothing here", ())
 
 
-def test_find_pii_prefers_the_longest_overlapping_match() -> None:
+def test_pii_detect_prefers_the_longest_overlapping_match() -> None:
     patterns = {"short": [r"\d{3}"], "long": [r"\d{3}-\d{4}"], "empty": [r"x*"]}
-    assert find_pii("123-4567 89", patterns) == (PiiFinding("long", 0, 8),)
-    assert find_pii("", DEFAULT_PATTERNS) == ()
+    assert pii.detect("123-4567 89", patterns) == (PiiFinding("long", 0, 8),)
+    assert pii.detect("", DEFAULT_PATTERNS) == ()
 
 
 @pytest.mark.parametrize(
@@ -55,30 +54,30 @@ def test_find_pii_prefers_the_longest_overlapping_match() -> None:
         ({"mask": "{kind[0]}"}, "may only use the {kind} placeholder"),
     ],
 )
-async def test_mask_pii_block_refuses_unusable_patterns_and_masks(
+async def test_pii_mask_block_refuses_unusable_patterns_and_masks(
     options: dict[str, Any], message: str
 ) -> None:
     async with running() as ctx:
         with pytest.raises(ValueError, match=message):
-            await mask_pii(ctx, TEXT, **options)
+            await pii.mask(ctx, TEXT, **options)
 
 
-async def test_mask_pii_block_refuses_non_text() -> None:
+async def test_pii_mask_block_refuses_non_text() -> None:
     async with running() as ctx:
         with pytest.raises(ValueError, match="text: must be a string"):
-            await mask_pii(ctx, 1234)  # type: ignore[arg-type]
+            await pii.mask(ctx, 1234)  # type: ignore[arg-type]
 
 
 async def test_a_mask_with_attribute_access_is_refused_as_a_value_error() -> None:
     async with running() as ctx:
         with pytest.raises(ValueError, match="may only use the {kind} placeholder"):
-            await mask_pii(ctx, TEXT, mask="{kind.nope}")
+            await pii.mask(ctx, TEXT, mask="{kind.nope}")
 
 
 async def test_a_mask_naming_an_attribute_of_kind_is_refused() -> None:
     async with running() as ctx:
         with pytest.raises(ValueError, match="may only use the {kind} placeholder"):
-            await mask_pii(ctx, TEXT, mask="{kind.upper}")
+            await pii.mask(ctx, TEXT, mask="{kind.upper}")
 
 
 async def test_pii_verifier_reports_masked_paths_and_kinds() -> None:

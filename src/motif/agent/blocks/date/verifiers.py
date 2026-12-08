@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from datetime import date
 
 from motif.agent.blocks.common import part_of
-from motif.agent.blocks.resolve_date.service import iso_date
+from motif.agent.blocks.date.service import iso_date
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
 
 

@@ -33,16 +33,16 @@ class Masked:
 
 def require_usable_patterns(patterns: Patterns) -> None:
     if not patterns:
-        raise ValueError("blocks/mask_pii/service.py: patterns: must not be empty")
+        raise ValueError("blocks/pii/service.py: patterns: must not be empty")
     for kind, expressions in patterns.items():
         if not kind:
-            raise ValueError("blocks/mask_pii/service.py: patterns: kind must not be empty")
+            raise ValueError("blocks/pii/service.py: patterns: kind must not be empty")
         if not expressions:
-            raise ValueError(f"blocks/mask_pii/service.py: patterns: kind '{kind}' has no pattern")
+            raise ValueError(f"blocks/pii/service.py: patterns: kind '{kind}' has no pattern")
         for expression in expressions:
             compiled_pattern(
                 expression,
-                f"blocks/mask_pii/service.py: patterns: kind '{kind}' has an invalid pattern",
+                f"blocks/pii/service.py: patterns: kind '{kind}' has an invalid pattern",
             )
 
 
@@ -55,13 +55,13 @@ def require_usable_mask(mask: str) -> None:
         ]
     except ValueError as error:
         raise ValueError(
-            "blocks/mask_pii/service.py: mask: may only use the {kind} placeholder"
+            "blocks/pii/service.py: mask: may only use the {kind} placeholder"
         ) from error
     if any(field != ("kind", None, "") for field in fields):
-        raise ValueError("blocks/mask_pii/service.py: mask: may only use the {kind} placeholder")
+        raise ValueError("blocks/pii/service.py: mask: may only use the {kind} placeholder")
 
 
-def find_pii(text: str, patterns: Patterns) -> tuple[PiiFinding, ...]:
+def detect(text: str, patterns: Patterns) -> tuple[PiiFinding, ...]:
     candidates = [
         PiiFinding(kind, match.start(), match.end())
         for kind, expressions in patterns.items()

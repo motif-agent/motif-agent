@@ -38,11 +38,10 @@ def test_a_public_name_imports_the_block_that_keeps_its_role(role: str) -> None:
 def test_the_new_import_paths_read_as_subject_and_verb() -> None:
     from motif.agent.blocks import batch, document, output, pii
     from motif.agent.blocks.classify import classify_batch
-    from motif.agent.blocks.mask_pii import mask_pii
     from motif.agent.blocks.parse_document import parse_document
     from motif.agent.blocks.structured_output import structured_output
 
-    assert pii.mask is mask_pii
+    assert pii.mask.__name__ == "mask"
     assert document.parse is parse_document
     assert output.generate is structured_output
     assert batch.classify is classify_batch

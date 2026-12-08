@@ -2,8 +2,8 @@ import time
 
 import pytest
 
-from motif.agent.blocks.mask_pii import find_pii
-from motif.agent.blocks.mask_pii.service import masked_text
+from motif.agent.blocks import pii
+from motif.agent.blocks.pii.service import masked_text
 from motif.packs.kr.patterns import KOREAN_PATTERNS, PATTERNS
 
 BLOB_LENGTH = 200_000
@@ -11,7 +11,7 @@ TIME_LIMIT_SECONDS = 2.0
 
 
 def masked(text: str) -> str:
-    return masked_text(text, find_pii(text, PATTERNS), "[{kind}]")
+    return masked_text(text, pii.detect(text, PATTERNS), "[{kind}]")
 
 
 @pytest.mark.parametrize(
@@ -30,7 +30,7 @@ def masked(text: str) -> str:
 )
 def test_korean_patterns_scan_a_long_blob_in_linear_time(blob: str) -> None:
     started = time.perf_counter()
-    find_pii(blob, PATTERNS)
+    pii.detect(blob, PATTERNS)
     assert time.perf_counter() - started < TIME_LIMIT_SECONDS
 
 
@@ -83,7 +83,7 @@ def test_korean_patterns_follow_the_numbering_plan(text: str, expected: str) -> 
 
 def test_a_korean_barcode_is_not_a_resident_number() -> None:
     text = "상품 바코드 8801043014809 입니다"
-    assert find_pii(text, KOREAN_PATTERNS) == ()
-    assert [finding.kind for finding in find_pii("8801011234567", KOREAN_PATTERNS)] == []
-    found = find_pii("880101-1234567", KOREAN_PATTERNS)
+    assert pii.detect(text, KOREAN_PATTERNS) == ()
+    assert [finding.kind for finding in pii.detect("8801011234567", KOREAN_PATTERNS)] == []
+    found = pii.detect("880101-1234567", KOREAN_PATTERNS)
     assert [finding.kind for finding in found] == ["resident_number"]

@@ -122,8 +122,8 @@ def test_the_standard_pii_patterns_hold_no_country_data() -> None:
             "imports motif.agent.app.pack.RESERVED, which is not in the __all__",
         ),
         (
-            "import motif.agent.blocks.mask_pii.service",
-            "imports motif.agent.blocks.mask_pii.service, a module without __all__",
+            "import motif.agent.blocks.pii.service",
+            "imports motif.agent.blocks.pii.service, a module without __all__",
         ),
         (
             "from motif.agent.blocks.missing import thing",

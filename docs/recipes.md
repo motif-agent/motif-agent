@@ -265,7 +265,7 @@ only for what is still missing, and not silently pick one of two values the user
 from datetime import date
 
 from motif.agent.blocks.clarify import Slot
-from motif.agent.blocks.resolve_date import resolve_date
+from motif.agent.blocks import date as dates
 from motif.agent.blocks.track_state import DialogueState
 from motif.agent.recipes.slot_filling import fill_slots
 from motif.packs import ko
@@ -278,7 +278,7 @@ REQUIRED = [Slot("phone", "Which number can we call?"), Slot("visit", "Which day
 
 
 async def visit_day(ctx: Context, text: str) -> str | None:
-    resolved = await resolve_date(ctx, text, today=date(2026, 11, 30), rules=ko.date.resolve)
+    resolved = await dates.resolve(ctx, text, today=date(2026, 11, 30), rules=ko.date.resolve)
     return None if resolved.value is None else resolved.value.isoformat()
 
 

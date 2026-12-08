@@ -6,15 +6,15 @@ from typing import Any
 
 from block_fakes import running, scripted
 from domain_blocks import keyword_search
-from motif.agent.blocks import json_value
+from motif.agent.blocks import json_value, pii
 from motif.agent.blocks.calculate import CalculationVerifier, calculate
 from motif.agent.blocks.clarify import Slot
 from motif.agent.blocks.classify import Label, classify
 from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier
 from motif.agent.blocks.generate import CitationVerifier
 from motif.agent.blocks.guardrail import guardrail, length_check
-from motif.agent.blocks.mask_pii import PiiVerifier, mask_pii
 from motif.agent.blocks.parse_document import ParseRequest, ParserProvider, parse_document
+from motif.agent.blocks.pii import PiiVerifier
 from motif.agent.blocks.render_template import render_template
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
 from motif.agent.blocks.route import route
@@ -60,11 +60,11 @@ async def test_support_agent_answers_questions_and_books_visits_without_leaking_
         reply = await render_template(ctx, "Booked. We will call ${phone}.", turn.slots)
         checked = await guardrail(ctx, reply, [length_check(maximum=200)], stage="output")
         assert checked.allowed
-        return await ctx.release({"reply": (await mask_pii(ctx, reply)).text})
+        return await ctx.release({"reply": (await pii.mask(ctx, reply)).text})
 
     @agent(calls_agents=[answer_question, book_visit])
     async def support(ctx: Context, message: str, state: DialogueState) -> ReleaseResult:
-        masked = await mask_pii(ctx, message)
+        masked = await pii.mask(ctx, message)
         intent = await classify(ctx, masked.text, INTENTS, rules=INTENT_RULES)
         routed = await route(
             ctx, intent, {"booking": "book", "question": "answer"}, fallback="answer"

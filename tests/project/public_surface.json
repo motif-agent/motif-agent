@@ -370,6 +370,9 @@
   ],
   "rules": "Setting"
  },
+ "motif.agent.blocks.date.settings": {
+  "rules": "Setting"
+ },
  "motif.agent.blocks.dispatch_tool": {
   "MAX_DISPATCH_DEPTH": "int",
   "Offered": "TypeAliasType",
@@ -585,40 +588,6 @@
    "parameters:keyword_only="
   ]
  },
- "motif.agent.blocks.mask_pii": {
-  "DEFAULT_MASK": "str",
-  "DEFAULT_PATTERNS": "mappingproxy",
-  "Masked": [
-   "text:positional_or_keyword",
-   "findings:positional_or_keyword"
-  ],
-  "Patterns": "TypeAliasType",
-  "PiiFinding": [
-   "kind:positional_or_keyword",
-   "start:positional_or_keyword",
-   "end:positional_or_keyword"
-  ],
-  "PiiVerifier": [
-   "dimension_id:positional_or_keyword",
-   "patterns:keyword_only=",
-   "fields:keyword_only=",
-   "verifier_id:keyword_only="
-  ],
-  "find_pii": [
-   "text:positional_or_keyword",
-   "patterns:positional_or_keyword"
-  ],
-  "mask_pii": [
-   "ctx:positional_or_keyword",
-   "text:positional_or_keyword",
-   "patterns:keyword_only=",
-   "mask:keyword_only="
-  ],
-  "patterns": "Setting"
- },
- "motif.agent.blocks.mask_pii.settings": {
-  "patterns": "Setting"
- },
  "motif.agent.blocks.merge_ranked": {
   "merge_ranked": [
    "ctx:positional_or_keyword",
@@ -770,6 +739,9 @@
   ],
   "patterns": "Setting"
  },
+ "motif.agent.blocks.pii.settings": {
+  "patterns": "Setting"
+ },
  "motif.agent.blocks.query_sql": {
   "query_sql": [
    "ctx:positional_or_keyword",
@@ -854,38 +826,6 @@
    "limit:keyword_only=",
    "prompt:keyword_only="
   ]
- },
- "motif.agent.blocks.resolve_date": {
-  "DateInvalid": "callable",
-  "DateRules": "TypeAliasType",
-  "DateVerifier": [
-   "dimension_id:positional_or_keyword",
-   "field:keyword_only=",
-   "earliest:keyword_only=",
-   "latest:keyword_only=",
-   "verifier_id:keyword_only="
-  ],
-  "ResolvedDate": [
-   "value:positional_or_keyword",
-   "decided_by:positional_or_keyword"
-  ],
-  "resolve_by_iso": [
-   "expression:positional_or_keyword",
-   "today:positional_or_keyword"
-  ],
-  "resolve_date": [
-   "ctx:positional_or_keyword",
-   "expression:positional_or_keyword",
-   "today:keyword_only",
-   "model:keyword_only=",
-   "prompt:keyword_only=",
-   "attempts:keyword_only=",
-   "rules:keyword_only="
-  ],
-  "rules": "Setting"
- },
- "motif.agent.blocks.resolve_date.settings": {
-  "rules": "Setting"
  },
  "motif.agent.blocks.retrieve": {
   "retrieve": [

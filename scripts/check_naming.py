@@ -222,10 +222,14 @@ def identifiers(tree: ast.AST) -> Iterator[tuple[int, str]]:
 
 def glossary_table(path: Path, table: str) -> dict[str, str]:
     for node in ast.parse(path.read_text(encoding="utf-8")).body:
-        if isinstance(node, ast.Assign) and [getattr(t, "id", None) for t in node.targets] == [
-            table
-        ]:
-            value = node.value.args[0] if isinstance(node.value, ast.Call) else node.value
+        if isinstance(node, ast.Assign):
+            names, value = [getattr(t, "id", None) for t in node.targets], node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            names, value = [getattr(node.target, "id", None)], node.value
+        else:
+            continue
+        if names == [table]:
+            value = value.args[0] if isinstance(value, ast.Call) else value
             found = ast.literal_eval(value)
             if isinstance(found, dict):
                 return {str(key): str(name) for key, name in found.items()}

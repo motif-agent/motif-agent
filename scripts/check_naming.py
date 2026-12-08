@@ -12,7 +12,7 @@ from types import MappingProxyType, ModuleType
 from typing import Any
 
 from motif.agent.app.pack import Pack, find_packs, load_pack
-from motif.agent.blocks.names import PUBLIC_NAMES
+from motif.agent.blocks.catalog import standard_names
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.naming import PART, VERBS, split_name
@@ -21,8 +21,6 @@ from motif.agent.sdk.profile import Profile, Setting
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
 PUBLIC_TREES = ("agent/blocks", "agent/contracts", "packs")
-LEGACY_TREE = "agent.blocks"
-LEGACY_PATHS = frozenset(role for role in PUBLIC_NAMES if "_" in role)
 NOUN_BLOCKS = frozenset({"guardrail"})
 ABBREVIATIONS = {
     "amt": "amount",
@@ -37,24 +35,8 @@ ABBREVIATIONS = {
 TIERS = frozenset({"advanced", "basic", "enterprise", "free", "lite", "paid", "premium", "pro"})
 STANDARD_NUMBER = re.compile(r"^(base|crc|iso|md|sha|utf)\d+$")
 PACKS_PACKAGE = "motif.packs"
-FACADES = tuple(
-    f"motif.agent.blocks.{name}"
-    for name in (
-        "batch",
-        "context",
-        "date",
-        "document",
-        "entity",
-        "output",
-        "pii",
-        "ranking",
-        "sql",
-        "state",
-        "template",
-        "tool",
-    )
-)
-SDK_MODULES = ("motif.agent.blocks.names", "motif.agent.sdk.naming", "motif.agent.sdk.profile")
+BLOCKS_PACKAGE = "motif.agent.blocks"
+SDK_MODULES = ("motif.agent.sdk.naming", "motif.agent.sdk.profile")
 
 
 @dataclass(frozen=True)
@@ -65,10 +47,6 @@ class Exempt:
 
 EXEMPT_FUNCTIONS: Mapping[str, Exempt] = MappingProxyType(
     {
-        "motif.agent.blocks.names": Exempt(
-            frozenset({"block_role", "public_block", "public_name"}),
-            "lookups between legacy roles and public block names, used by the app and scripts",
-        ),
         "motif.agent.sdk.naming": Exempt(
             frozenset(
                 {
@@ -108,10 +86,6 @@ def module_parts(tree: Path) -> Iterator[tuple[str, str]]:
             yield ".".join(parts[: index + 1]), part
 
 
-def is_legacy(dotted: str, part: str) -> bool:
-    return part in LEGACY_PATHS and dotted == f"{LEGACY_TREE}.{part}"
-
-
 def path_problems(trees: Iterable[str] = PUBLIC_TREES) -> list[str]:
     problems: dict[str, str] = {}
     for tree in trees:
@@ -119,7 +93,7 @@ def path_problems(trees: Iterable[str] = PUBLIC_TREES) -> list[str]:
         if not directory.is_dir():
             continue
         for dotted, part in module_parts(directory):
-            if is_legacy(dotted, part) or dotted in problems:
+            if dotted in problems:
                 continue
             for problem in part_problems(part):
                 problems[dotted] = f"motif.{dotted}: {problem}"
@@ -148,7 +122,7 @@ def setting_problems(name: str) -> list[str]:
 def block_problems() -> list[str]:
     return [
         problem
-        for name in sorted(PUBLIC_NAMES.values())
+        for name in sorted(standard_names())
         for problem in name_problems(name, nouns=NOUN_BLOCKS)
     ]
 
@@ -191,6 +165,11 @@ def pack_modules() -> tuple[str, ...]:
     return tuple(found)
 
 
+def block_modules() -> tuple[str, ...]:
+    subjects = {name.split(".")[0] for name in standard_names() if "." in name}
+    return tuple(f"{BLOCKS_PACKAGE}.{subject}" for subject in sorted(subjects))
+
+
 def exported(module: ModuleType) -> Iterator[tuple[str, Any]]:
     for name in getattr(module, "__all__", ()):
         yield name, getattr(module, name)
@@ -220,7 +199,9 @@ def profile_problems(module: ModuleType) -> list[str]:
 
 
 def export_problems(modules: Iterable[str] | None = None) -> list[str]:
-    targets = (*pack_modules(), *FACADES, *SDK_MODULES) if modules is None else tuple(modules)
+    targets = (
+        (*pack_modules(), *block_modules(), *SDK_MODULES) if modules is None else tuple(modules)
+    )
     found: list[str] = []
     used: set[str] = set()
     for target in targets:
@@ -257,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
     blocks = block_problems()
     failures += blocks
     if not blocks:
-        print(f"ok  {len(PUBLIC_NAMES)} standard blocks are named <subject>.<verb> or <verb>")
+        print(f"ok  {len(standard_names())} standard blocks are named <subject>.<verb> or <verb>")
     exports = export_problems()
     failures += exports
     if not exports:

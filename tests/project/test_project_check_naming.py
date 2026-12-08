@@ -143,8 +143,9 @@ def test_exported_functions_are_one_approved_verb() -> None:
     assert checker.function_problems(module, frozenset({"find_things"})) == []
 
 
-def test_the_block_facades_export_verbs_and_keep_helpers_in_legacy_packages() -> None:
-    assert checker.export_problems(checker.FACADES) == []
+def test_the_subject_block_packages_export_only_verbs_as_functions() -> None:
+    assert "motif.agent.blocks.pii" in checker.block_modules()
+    assert checker.export_problems(checker.block_modules()) == []
     assert "detect" in pii.__all__
 
 

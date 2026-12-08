@@ -28,49 +28,61 @@ from motif.agent.blocks.reconcile import reconcile
 from motif.agent.blocks.rerank import rerank
 from motif.agent.blocks.retrieve import retrieve
 from motif.agent.blocks.route import route
+from motif.agent.sdk.agents.nodes import node_spec_of
 
 SQL_DEPENDENCY = "sqlglot"
-SQL_BLOCKS = (
-    ("motif.agent.blocks.sql", "generate"),
-    ("motif.agent.blocks.sql", "query"),
-)
+SQL_PACKAGE = "motif.agent.blocks.sql"
+SQL_BLOCKS = ("generate", "query")
 CORE_BLOCKS: tuple[Callable[..., Any], ...] = (
     answer,
+    batch.classify,
     calculate,
     chunk,
     clarify,
     classify,
-    batch.classify,
-    tool.dispatch,
+    context.pack,
+    dates.resolve,
+    document.parse,
+    entity.link,
     extract,
     generate,
     guardrail,
-    entity.link,
+    normalize,
+    output.generate,
     pii.mask,
     ranking.merge,
-    document.parse,
-    normalize,
-    context.pack,
     reconcile,
-    template.render,
-    dates.resolve,
-    retrieve,
     rerank,
+    retrieve,
     route,
-    output.generate,
     states.track,
+    template.render,
+    tool.dispatch,
 )
 
 
 def sql_blocks() -> tuple[Callable[..., Any], ...]:
     try:
-        modules = [(importlib.import_module(module), name) for module, name in SQL_BLOCKS]
+        module = importlib.import_module(SQL_PACKAGE)
     except ModuleNotFoundError as error:
         if error.name != SQL_DEPENDENCY:
             raise
         return ()
-    return tuple(getattr(module, name) for module, name in modules)
+    return tuple(getattr(module, name) for name in SQL_BLOCKS)
 
 
 def standard_blocks() -> tuple[Callable[..., Any], ...]:
     return (*CORE_BLOCKS, *sql_blocks())
+
+
+def role_of(block: Callable[..., Any]) -> str:
+    spec = node_spec_of(block)
+    if spec is None or spec.role is None:
+        raise ValueError(f"blocks/catalog.py: block: {block!r} is not a standard block")
+    return spec.role
+
+
+def standard_names() -> tuple[str, ...]:
+    """Every standard block's role, the SQL blocks included even without sqlglot."""
+    subject = SQL_PACKAGE.rsplit(".", 1)[1]
+    return (*map(role_of, CORE_BLOCKS), *(f"{subject}.{name}" for name in SQL_BLOCKS))

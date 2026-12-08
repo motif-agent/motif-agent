@@ -63,7 +63,7 @@ def test_sql_blocks_are_left_out_without_sqlglot(monkeypatch: pytest.MonkeyPatch
     real = importlib.import_module
 
     def without_sqlglot(name: str, package: str | None = None) -> Any:
-        if name in {module for module, _ in catalog.SQL_BLOCKS}:
+        if name == catalog.SQL_PACKAGE:
             raise ModuleNotFoundError("No module named 'sqlglot'", name="sqlglot")
         return real(name, package)
 

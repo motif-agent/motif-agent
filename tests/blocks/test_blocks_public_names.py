@@ -1,52 +1,36 @@
+import importlib
+from collections.abc import Callable
+from typing import Any
+
 import pytest
 
-from motif.agent.blocks import names
-from motif.agent.blocks.catalog import standard_blocks
-from motif.agent.blocks.names import (
-    PUBLIC_NAMES,
-    block_role,
-    public_block,
-    public_name,
-)
-from motif.agent.sdk.agents.nodes import node_spec_of
+from motif.agent.blocks import catalog
 from motif.agent.sdk.naming import split_name
 
-
-def role_of(block: object) -> str:
-    spec = node_spec_of(block)
-    assert spec is not None and spec.role is not None
-    return spec.role
+BLOCKS_PACKAGE = "motif.agent.blocks"
 
 
-def test_every_standard_block_has_a_public_name() -> None:
-    roles = {role_of(block) for block in standard_blocks()}
-    assert roles <= set(PUBLIC_NAMES)
+def role_id(block: Callable[..., Any]) -> str:
+    return catalog.role_of(block)
 
 
-@pytest.mark.parametrize("role", sorted(PUBLIC_NAMES))
-def test_a_public_name_imports_the_block_that_keeps_its_role(role: str) -> None:
-    name = public_name(role)
-    split_name(name)
-    if name.startswith("sql."):
-        pytest.importorskip("sqlglot")
-    block = public_block(name)
-    assert role_of(block) == role
-    assert block_role(name) == role
-    assert block_role(role) == role
+@pytest.mark.parametrize("block", catalog.standard_blocks(), ids=role_id)
+def test_a_block_role_is_its_import_path_and_function_name(block: Callable[..., Any]) -> None:
+    role = catalog.role_of(block)
+    *subject, verb = split_name(role)
+    package = importlib.import_module(".".join([BLOCKS_PACKAGE, *(subject or [verb])]))
+    assert getattr(package, verb) is block
+    assert block.__name__ == verb
+    assert block.__module__.startswith(package.__name__ + ".")
 
 
-def test_the_new_import_paths_read_as_subject_and_verb() -> None:
-    from motif.agent.blocks import batch, document, output, pii
-
-    assert pii.mask.__name__ == "mask"
-    assert document.parse.__name__ == "parse"
-    assert output.generate.__name__ == "generate"
-    assert batch.classify.__name__ == "classify"
+def test_the_standard_names_list_every_block_role() -> None:
+    names = catalog.standard_names()
+    assert len(set(names)) == len(names)
+    assert {catalog.role_of(block) for block in catalog.standard_blocks()} <= set(names)
+    assert {"pii.mask", "date.resolve", "sql.generate", "sql.query", "classify"} <= set(names)
 
 
-def test_an_unknown_name_is_refused() -> None:
-    with pytest.raises(KeyError, match=r"blocks/names.py: name: 'pii.redact'"):
-        block_role("pii.redact")
-    with pytest.raises(KeyError, match=r"blocks/names.py: role: 'grounded_rag'"):
-        public_name("grounded_rag")
-    assert names.ROLES["sql.generate"] == "sql.generate"
+def test_a_function_that_is_not_a_block_has_no_role() -> None:
+    with pytest.raises(ValueError, match=r"^blocks/catalog.py: block: .* is not a standard block"):
+        catalog.role_of(len)

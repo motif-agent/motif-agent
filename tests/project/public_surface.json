@@ -544,19 +544,6 @@
  "motif.agent.blocks.guardrail.settings": {
   "baseline": "Setting"
  },
- "motif.agent.blocks.names": {
-  "PUBLIC_NAMES": "mappingproxy",
-  "ROLES": "mappingproxy",
-  "block_role": [
-   "name:positional_or_keyword"
-  ],
-  "public_block": [
-   "name:positional_or_keyword"
-  ],
-  "public_name": [
-   "role:positional_or_keyword"
-  ]
- },
  "motif.agent.blocks.normalize": {
   "DEFAULT_STEPS": "tuple",
   "NormalizeStep": "TypeAliasType",

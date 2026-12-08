@@ -6,7 +6,7 @@ from typing import Any
 
 from motif.agent.app.module import Module
 from motif.agent.app.registry import ToolDeclaration
-from motif.agent.blocks.names import ROLES
+from motif.agent.blocks.catalog import standard_names
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.naming import require_part, require_verb, split_name
@@ -18,7 +18,7 @@ GROUPS = frozenset(
 )
 LANGUAGE = re.compile(r"^[a-z]{2}$")
 LOCALE = re.compile(r"^[A-Z]{2}$")
-RESERVED = frozenset(name.split(".")[0] for name in ROLES)
+RESERVED = frozenset(name.split(".")[0] for name in standard_names())
 
 
 def _codes(values: Iterable[str], pattern: re.Pattern[str], what: str) -> tuple[str, ...]:

@@ -8,23 +8,21 @@ import pytest
 
 import motif.agent.blocks as blocks_package
 from motif.agent.blocks import BlockInvalid, catalog
-from motif.agent.blocks.names import PUBLIC_NAMES
 from motif.agent.sdk import Context, NodeKind, SdkError, node_spec_of
 
 SHARED_PACKAGES = {"assurance", "repository"}
-PUBLIC_PATHS = {name.split(".")[0] for name in PUBLIC_NAMES.values() if "." in name}
 BLOCKS = catalog.standard_blocks()
 
 
 def block_id(block: Callable[..., Any]) -> str:
-    return getattr(block, "__name__", repr(block))
+    return catalog.role_of(block)
 
 
 def block_packages() -> set[str]:
     return {
         info.name
         for info in pkgutil.iter_modules(blocks_package.__path__)
-        if info.ispkg and info.name not in SHARED_PACKAGES | PUBLIC_PATHS
+        if info.ispkg and info.name not in SHARED_PACKAGES
     }
 
 

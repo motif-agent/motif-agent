@@ -9,6 +9,7 @@ async def calculate_interest(
     rate: str,
     start: str,
     end: str,
+    *,
     convention: interest.Convention = "act365",
     places: int = 2,
 ) -> dict[str, Any]:
@@ -23,6 +24,7 @@ async def calculate_repayment(
     principal: str,
     annual_rate: str,
     months: int,
+    *,
     method: schedule.Method = "annuity",
     places: int = 2,
 ) -> dict[str, Any]:
@@ -37,6 +39,7 @@ async def generate_schedule(
     principal: str,
     annual_rate: str,
     months: int,
+    *,
     method: schedule.Method = "annuity",
     places: int = 2,
 ) -> dict[str, Any]:
@@ -45,11 +48,11 @@ async def generate_schedule(
     return schedule.generate(principal, annual_rate, months, method=method, places=places).to_dict()
 
 
-async def calculate_npv(rate: str, flows: list[str], places: int = 2) -> str:
+async def calculate_npv(rate: str, flows: list[str], *, places: int = 2) -> str:
     """The net present value of cash flows, one per period from t=0, at a rate a period."""
     return str(npv.calculate(rate, flows, places=places))
 
 
-async def calculate_irr(flows: list[str], places: int = irr.DEFAULT_PLACES) -> str:
+async def calculate_irr(flows: list[str], *, places: int = irr.DEFAULT_PLACES) -> str:
     """The rate a period at which cash flows, one per period from t=0, are worth 0 today."""
     return str(irr.calculate(flows, places=places))

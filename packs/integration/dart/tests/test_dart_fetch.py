@@ -127,7 +127,7 @@ async def test_filings_are_fetched_through_the_mediated_provider() -> None:
 
     @setup.app.agent
     async def recent(ctx: Context) -> filing.FilingPage:
-        return await dart.filing.fetch(ctx, SAMSUNG, "20240101", "20240630", "A", count=50)
+        return await dart.filing.fetch(ctx, SAMSUNG, "20240101", "20240630", kind="A", count=50)
 
     page = await setup.app.arun(recent)
     assert [found.report_name for found in page.filings] == ["분기보고서 (2024.03)"]
@@ -157,7 +157,7 @@ async def test_statement_accounts_are_fetched_for_one_division() -> None:
 
     @setup.app.agent
     async def revenue(ctx: Context) -> tuple[statement.Account, ...]:
-        return await dart.statement.fetch(ctx, SAMSUNG, 2023, "11011", "OFS")
+        return await dart.statement.fetch(ctx, SAMSUNG, 2023, "11011", division="OFS")
 
     (account,) = await setup.app.arun(revenue)
     assert (account.name, account.division, account.current, account.previous) == (
@@ -222,7 +222,7 @@ async def test_a_bad_query_is_refused_before_any_request() -> None:
 
     @setup.app.agent
     async def wrong(ctx: Context) -> tuple[statement.Account, ...]:
-        return await dart.statement.fetch(ctx, SAMSUNG, 2023, "11011", "XFS")
+        return await dart.statement.fetch(ctx, SAMSUNG, 2023, "11011", division="XFS")
 
     with pytest.raises(ValueError, match="division"):
         await setup.app.arun(wrong)

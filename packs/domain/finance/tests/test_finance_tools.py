@@ -45,7 +45,12 @@ def test_agents_call_the_pack_tools() -> None:
             ),
             await ctx.tool(tools["finance.repayment.calculate"], "100000000", "0.05", 12),
             await ctx.tool(
-                tools["finance.schedule.generate"], "100000000", "0.05", 12, "principal", 0
+                tools["finance.schedule.generate"],
+                "100000000",
+                "0.05",
+                12,
+                method="principal",
+                places=0,
             ),
             await ctx.tool(tools["finance.npv.calculate"], "0.1", ["-1000", "500", "400", "300"]),
             await ctx.tool(tools["finance.irr.calculate"], ["-1000", "300", "400", "500"]),
@@ -75,13 +80,15 @@ async def test_tool_functions_describe_themselves() -> None:
         assert tool.__doc__
     assert await _tools.calculate_irr(["-1", "2"], places=2) == "1.00"
     assert (
-        await _tools.calculate_interest("1000", "0.1", "2026-01-01", "2026-01-31", "act360", 0)
+        await _tools.calculate_interest(
+            "1000", "0.1", "2026-01-01", "2026-01-31", convention="act360", places=0
+        )
     )["amount"] == "8"
-    assert (await _tools.calculate_repayment("1200", "0", 12, "bullet", 0))[
+    assert (await _tools.calculate_repayment("1200", "0", 12, method="bullet", places=0))[
         "last_payment"
     ] == "1200"
     assert len((await _tools.generate_schedule("1200", "0", 12))["rows"]) == 12
-    assert await _tools.calculate_npv("0", ["1", "2"], 0) == "3"
+    assert await _tools.calculate_npv("0", ["1", "2"], places=0) == "3"
 
 
 async def test_tool_inputs_beyond_the_bounds_are_prefixed_value_errors() -> None:

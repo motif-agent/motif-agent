@@ -119,7 +119,7 @@ def _account(row: Mapping[str, Any]) -> Account:
     )
 
 
-def parse(payload: Any, division: str | None = None) -> tuple[Account, ...]:
+def parse(payload: Any, *, division: str | None = None) -> tuple[Account, ...]:
     """Read a ``fnlttSinglAcnt.json`` response; status ``013`` gives no accounts."""
     wanted = _division(division)
     accounts = (_account(row) for row in response.extract(payload))
@@ -134,14 +134,14 @@ async def fetch(
     corp_code: str,
     year: str | int,
     report: str,
-    division: str | None = None,
     *,
+    division: str | None = None,
     provider: str = PROVIDER,
 ) -> tuple[Account, ...]:
     """Block ``dart.statement.fetch``: report 11011 annual, 11012 half-year, 11013 Q1, 11014 Q3."""
     query = encode(corp_code, year, report)
     wanted = _division(division)
-    return parse(await _http.get(ctx, provider, PATH, query), wanted)
+    return parse(await _http.get(ctx, provider, PATH, query), division=wanted)
 
 
 __all__ = [

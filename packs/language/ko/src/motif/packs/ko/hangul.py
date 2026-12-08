@@ -60,7 +60,7 @@ def decompose(text: str, *, initials: bool = False) -> str:
     return "".join(letters)
 
 
-def _syllable(initial: str, vowel: str, final: str = "") -> str:
+def _syllable(initial: str, vowel: str, final: str) -> str:
     index = INITIALS.index(initial) * VOWEL_COUNT + VOWELS.index(vowel)
     return chr(FIRST_SYLLABLE + index * FINAL_COUNT + (FINALS.index(final) if final else 0))
 

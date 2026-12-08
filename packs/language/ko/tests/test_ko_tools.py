@@ -50,7 +50,7 @@ def test_an_app_that_includes_the_pack_lets_agents_call_its_tools() -> None:
             await ctx.tool(tools["ko.number.extract"], "월세 150만 원"),
             await ctx.tool(tools["ko.period.parse"], "1년 2개월"),
             await ctx.tool(tools["ko.quantity.parse"], "2.5킬로"),
-            await ctx.tool(tools["ko.hangul.decompose"], "한글", True),
+            await ctx.tool(tools["ko.hangul.decompose"], "한글", initials=True),
             await ctx.tool(tools["ko.hangul.compose"], "ㅎㅏㄴㄱㅡㄹ"),
         ]
 

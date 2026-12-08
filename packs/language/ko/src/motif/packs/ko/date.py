@@ -1,6 +1,6 @@
 import re
 from calendar import monthrange
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime, timedelta
 from types import MappingProxyType
 from typing import Any
@@ -8,6 +8,7 @@ from typing import Any
 from motif.packs.ko import number, period
 
 MODULE = "packs/ko/date.py"
+MONTHS_PER_YEAR = 12
 WEEKDAYS = "월화수목금토일"
 DAY_OFFSETS = MappingProxyType(
     {
@@ -79,7 +80,9 @@ RELATIVE_MENTION = re.compile(
 
 
 def _month_after(today: date, months: int) -> tuple[int, int]:
-    year, month_index = divmod(today.year * 12 + today.month - 1 + months, 12)
+    year, month_index = divmod(
+        today.year * MONTHS_PER_YEAR + today.month - 1 + months, MONTHS_PER_YEAR
+    )
     return year, month_index + 1
 
 
@@ -102,37 +105,81 @@ def _weekday_in_week(today: date, weeks: int, weekday: int) -> date:
     return monday + timedelta(weeks=weeks, days=weekday)
 
 
-def _date_of(part: Mapping[str, Any], today: date) -> date | None:
-    if part["iso_year"]:
-        return date(int(part["iso_year"]), int(part["iso_month"]), int(part["iso_day"]))
-    if part["full_year"]:
-        return date(int(part["full_year"]), int(part["full_month"]), int(part["full_day"]))
-    if part["named_month"]:
-        return date(today.year, int(part["named_month"]), int(part["named_day"]))
-    if part["slash_month"]:
-        return date(today.year, int(part["slash_month"]), int(part["slash_day"]))
-    if part["count"]:
-        amount = int(part["count"]) * DIRECTIONS[part["direction"]]
-        if part["unit"] in YEAR_UNITS:
-            return _shifted_by_months(today, amount * 12)
-        if part["unit"] in MONTH_UNITS:
-            return _shifted_by_months(today, amount)
-        return today + timedelta(days=amount * DAYS_PER_UNIT[part["unit"]])
-    if part["word_count"]:
-        length = period.parse(part["word_count"])
-        sign = DIRECTIONS[part["word_direction"]]
-        shifted = _shifted_by_months(today, sign * (length.years * 12 + length.months))
-        return shifted + timedelta(days=sign * length.days)
-    if part["unanchored_weekday"]:
-        return None
-    if part["week"]:
-        weekday = WEEKDAYS.index(part["week_day"])
-        return _weekday_in_week(today, PERIOD_OFFSETS[part["week"]], weekday)
-    if part["month"]:
-        return _day_in_month(today, PERIOD_OFFSETS[part["month"]], part["month_day"])
-    if part["this_month_end"]:
-        return _day_in_month(today, 0, None)
+type Reader = Callable[[Mapping[str, Any], date], date | None]
+
+
+def _iso(part: Mapping[str, Any], today: date) -> date:
+    return date(int(part["iso_year"]), int(part["iso_month"]), int(part["iso_day"]))
+
+
+def _full(part: Mapping[str, Any], today: date) -> date:
+    return date(int(part["full_year"]), int(part["full_month"]), int(part["full_day"]))
+
+
+def _named(part: Mapping[str, Any], today: date) -> date:
+    return date(today.year, int(part["named_month"]), int(part["named_day"]))
+
+
+def _slashed(part: Mapping[str, Any], today: date) -> date:
+    return date(today.year, int(part["slash_month"]), int(part["slash_day"]))
+
+
+def _counted(part: Mapping[str, Any], today: date) -> date:
+    amount = int(part["count"]) * DIRECTIONS[part["direction"]]
+    if part["unit"] in YEAR_UNITS:
+        return _shifted_by_months(today, amount * MONTHS_PER_YEAR)
+    if part["unit"] in MONTH_UNITS:
+        return _shifted_by_months(today, amount)
+    return today + timedelta(days=amount * DAYS_PER_UNIT[part["unit"]])
+
+
+def _worded(part: Mapping[str, Any], today: date) -> date:
+    length = period.parse(part["word_count"])
+    sign = DIRECTIONS[part["word_direction"]]
+    months = length.years * MONTHS_PER_YEAR + length.months
+    return _shifted_by_months(today, sign * months) + timedelta(days=sign * length.days)
+
+
+def _unanchored(part: Mapping[str, Any], today: date) -> None:
+    return None
+
+
+def _in_week(part: Mapping[str, Any], today: date) -> date:
+    weekday = WEEKDAYS.index(part["week_day"])
+    return _weekday_in_week(today, PERIOD_OFFSETS[part["week"]], weekday)
+
+
+def _in_month(part: Mapping[str, Any], today: date) -> date:
+    return _day_in_month(today, PERIOD_OFFSETS[part["month"]], part["month_day"])
+
+
+def _month_end(part: Mapping[str, Any], today: date) -> date:
+    return _day_in_month(today, 0, None)
+
+
+def _day_word(part: Mapping[str, Any], today: date) -> date:
     return today + timedelta(days=DAY_OFFSETS[part["day_word"]])
+
+
+READERS: tuple[tuple[str, Reader], ...] = (
+    ("iso_year", _iso),
+    ("full_year", _full),
+    ("named_month", _named),
+    ("slash_month", _slashed),
+    ("count", _counted),
+    ("word_count", _worded),
+    ("unanchored_weekday", _unanchored),
+    ("week", _in_week),
+    ("month", _in_month),
+    ("this_month_end", _month_end),
+)
+
+
+def _date_of(part: Mapping[str, Any], today: date) -> date | None:
+    for group, read in READERS:
+        if part[group]:
+            return read(part, today)
+    return _day_word(part, today)
 
 
 def resolve(expression: str, today: date) -> date | None:

@@ -1,10 +1,14 @@
 import re
+from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from motif.agent.contracts import ParsedPeriod
 from motif.packs.zh import number
 
 MODULE = "packs/zh/period.py"
+FIELDS = ("years", "months", "days")
+HALF_YEAR_MONTHS = 6
+HALF_MONTH_DAYS = 15
 WEEK = ("周", "days", 7)
 UNITS = MappingProxyType(
     {
@@ -26,9 +30,9 @@ UNITS = MappingProxyType(
 )
 HALVES = MappingProxyType(
     {
-        "半年": (("月", "年"), "months", 6),
-        "半个月": (("月", "天"), "days", 15),
-        "半個月": (("月", "天"), "days", 15),
+        "半年": (("月", "年"), "months", HALF_YEAR_MONTHS),
+        "半个月": (("月", "天"), "days", HALF_MONTH_DAYS),
+        "半個月": (("月", "天"), "days", HALF_MONTH_DAYS),
     }
 )
 MONTHS_AND_A_HALF = ("个半月", "個半月")
@@ -50,19 +54,60 @@ def _count(text: str, whole: str) -> int:
     return int(value)
 
 
-def _see(seen: set[str], keys: tuple[str, ...], text: str) -> None:
-    for key in keys:
-        if key in seen:
-            raise ValueError(f"{MODULE}: text: {text!r} gives {key} twice")
-        seen.add(key)
+@dataclass
+class _Tally:
+    text: str
+    seen: set[str] = field(default_factory=set)
+    totals: dict[str, int] = field(default_factory=lambda: dict.fromkeys(FIELDS, 0))
+
+    def add(self, keys: tuple[str, ...], field: str, amount: int) -> None:
+        for key in keys:
+            if key in self.seen:
+                raise ValueError(f"{MODULE}: text: {self.text!r} gives {key} twice")
+            self.seen.add(key)
+        self.totals[field] += amount
+
+
+def _halved(tally: _Tally, spelling: str, count: str) -> None:
+    if count:
+        raise ValueError(f"{MODULE}: text: {tally.text!r} has a number before {spelling}")
+    keys, field, amount = HALVES[spelling]
+    tally.add(keys, field, amount)
+
+
+def _months_and_a_half(tally: _Tally, spelling: str, count: str) -> None:
+    tally.add(("月",), "months", _count(count, tally.text))
+    tally.add(("天",), "days", HALF_MONTH_DAYS)
+
+
+def _half_days(tally: _Tally, spelling: str, count: str) -> None:
+    raise ValueError(f"{MODULE}: text: {tally.text!r} has half a day; give whole days")
+
+
+HALF_STEPS = MappingProxyType(
+    {
+        **dict.fromkeys(HALVES, _halved),
+        **dict.fromkeys(MONTHS_AND_A_HALF, _months_and_a_half),
+        **dict.fromkeys(HALF_DAYS, _half_days),
+    }
+)
+
+
+def _counted(tally: _Tally, spelling: str, count: str, *, halved: bool) -> None:
+    key, field, size = UNITS[spelling]
+    amount = _count(count, tally.text) * size
+    if halved:
+        if key != "年":
+            raise ValueError(f"{MODULE}: text: {tally.text!r} has a half that is not a year")
+        tally.add(("月",), "months", HALF_YEAR_MONTHS)
+    tally.add((key,), field, amount)
 
 
 def parse(text: str) -> ParsedPeriod:
     """A week is seven days and half a month fifteen; 一年半 is one year and six months."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
-    totals = {"years": 0, "months": 0, "days": 0}
-    seen: set[str] = set()
+    tally = _Tally(text)
     start = len(text) - len(text.lstrip())
     end = len(text.rstrip())
     position = start
@@ -71,35 +116,18 @@ def parse(text: str) -> ParsedPeriod:
         if unit is None:
             raise ValueError(f"{MODULE}: text: {text!r} is not a length of time")
         count = text[position : unit.start()].strip()
-        if seen and count.startswith(LINK) and len(count) > 1:
+        if tally.seen and count.startswith(LINK) and len(count) > 1:
             count = count[len(LINK) :]
         spelling, position = unit.group(), unit.end()
-        if spelling in HALF_DAYS:
-            raise ValueError(f"{MODULE}: text: {text!r} has half a day; give whole days")
-        if spelling in HALVES:
-            if count:
-                raise ValueError(f"{MODULE}: text: {text!r} has a number before {spelling}")
-            keys, field, amount = HALVES[spelling]
-            _see(seen, keys, text)
-            totals[field] += amount
+        if spelling in HALF_STEPS:
+            HALF_STEPS[spelling](tally, spelling, count)
             continue
-        if spelling in MONTHS_AND_A_HALF:
-            _see(seen, ("月", "天"), text)
-            totals["months"] += _count(count, text)
-            totals["days"] += 15
-            continue
-        key, field, size = UNITS[spelling]
-        total = _count(count, text) * size
-        if text.startswith(HALF, position) and UNIT.match(text, position, end) is None:
-            if key != "年":
-                raise ValueError(f"{MODULE}: text: {text!r} has a half that is not a year")
-            _see(seen, ("月",), text)
-            totals["months"] += 6
-            position += len(HALF)
-        _see(seen, (key,), text)
-        totals[field] += total
-    if not seen:
+        halved = text.startswith(HALF, position) and UNIT.match(text, position, end) is None
+        _counted(tally, spelling, count, halved=halved)
+        position += len(HALF) if halved else 0
+    if not tally.seen:
         raise ValueError(f"{MODULE}: text: {text!r} is not a length of time")
+    totals = tally.totals
     return ParsedPeriod(
         totals["years"], totals["months"], totals["days"], text[start:end], start, end
     )

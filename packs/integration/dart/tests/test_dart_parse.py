@@ -157,7 +157,7 @@ def test_a_filing_query_is_built_and_checked() -> None:
         "page_no": "1",
         "page_count": "100",
     }
-    query = filing.encode(SAMSUNG, date(2024, 1, 1), date(2024, 1, 1), "A", page=2, count=10)
+    query = filing.encode(SAMSUNG, date(2024, 1, 1), date(2024, 1, 1), kind="A", page=2, count=10)
     assert query["pblntf_ty"] == "A"
     assert (query["bgn_de"], query["page_no"], query["page_count"]) == ("20240101", "2", "10")
 
@@ -170,13 +170,13 @@ def test_a_filing_query_is_built_and_checked() -> None:
         ((SAMSUNG, "20240101", "20240230"), {}, "end: '20240230' is not a calendar date"),
         ((SAMSUNG, 20240101, "20240131"), {}, "start: 20240101 must be YYYYMMDD"),
         ((SAMSUNG, "20240201", "20240131"), {}, "start: 20240201 is after end 20240131"),
-        ((SAMSUNG, "20240101", "20240131", "K"), {}, "kind: 'K' must be one of ABCDEFGHIJ"),
+        ((SAMSUNG, "20240101", "20240131"), {"kind": "K"}, "kind: 'K' must be one of ABCDEFGHIJ"),
         ((SAMSUNG, "20240101", "20240131"), {"page": 0}, "page"),
         ((SAMSUNG, "20240101", "20240131"), {"page": True}, "page"),
         ((SAMSUNG, "20240101", "20240131"), {"count": 101}, "count"),
         ((SAMSUNG, "20240101", "20240131"), {"count": "10"}, "count"),
         ((SAMSUNG, "20240101", "20240131"), {"page": 10**5000}, "page: must be a whole"),
-        ((SAMSUNG, "20240101", "20240131", []), {}, "kind: \\[\\] must be one of"),
+        ((SAMSUNG, "20240101", "20240131"), {"kind": []}, "kind: \\[\\] must be one of"),
         ((SAMSUNG, "٢٠٢٤٠١٠١", "20240131"), {}, "start: .* must be YYYYMMDD"),
         (("١٢٣٤٥٦٧٨", "20240101", "20240131"), {}, "corp_code"),
     ],
@@ -317,11 +317,11 @@ def test_accounts_are_read_with_decimal_amounts() -> None:
 
 
 def test_accounts_are_kept_for_one_division_when_asked() -> None:
-    assert [found.division for found in statement.parse(ACCOUNTS, "OFS")] == ["OFS"]
-    assert len(statement.parse(ACCOUNTS, "CFS")) == 2
+    assert [found.division for found in statement.parse(ACCOUNTS, division="OFS")] == ["OFS"]
+    assert len(statement.parse(ACCOUNTS, division="CFS")) == 2
     assert statement.parse({"status": "013", "message": "조회된 데이타가 없습니다."}) == ()
     with pytest.raises(ValueError, match="division: 'XFS' must be CFS or OFS"):
-        statement.parse(ACCOUNTS, "XFS")
+        statement.parse(ACCOUNTS, division="XFS")
 
 
 @pytest.mark.parametrize(
@@ -376,7 +376,7 @@ def test_an_account_order_is_a_bounded_ascii_whole_number(order: str) -> None:
     [
         (lambda: statement.encode(SAMSUNG, "٢٠٢٤", "11011"), "year: '٢٠٢٤' must be a year"),
         (lambda: statement.encode(SAMSUNG, 2023, []), r"report: \[\] must be one of"),  # type: ignore[arg-type]
-        (lambda: statement.parse({"status": "013"}, []), r"division: \[\] must be CFS"),  # type: ignore[arg-type]
+        (lambda: statement.parse({"status": "013"}, division=[]), r"division: \[\] must be CFS"),  # type: ignore[arg-type]
     ],
 )
 def test_bad_statement_arguments_are_value_errors(call: Any, message: str) -> None:

@@ -35,7 +35,7 @@ def _items(paragraph: Element) -> Iterator[Element]:
             yield child
 
 
-def paragraph_lines(paragraph: Element, depth: int = 0) -> list[str]:
+def paragraph_lines(paragraph: Element, *, depth: int = 0) -> list[str]:
     lines: list[str] = []
     buffer: list[str] = []
     pending = True
@@ -63,7 +63,7 @@ def cell_text(cell: Element, depth: int) -> str:
         line
         for sublist in _children(cell, "subList")
         for p in _children(sublist, "p")
-        for line in paragraph_lines(p, depth)
+        for line in paragraph_lines(p, depth=depth)
     ]
     return "\n".join(lines)
 

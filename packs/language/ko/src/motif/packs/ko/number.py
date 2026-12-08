@@ -307,7 +307,7 @@ def _counter_at(text: str, end: int) -> tuple[str, int, bool, bool] | None:
     return counter.group(), counter.end(), spaced, approximate
 
 
-def _hangul_counted(text: str, end: int, single: bool, last: str) -> bool:
+def _hangul_counted(text: str, end: int, *, single: bool, last: str) -> bool:
     found = _counter_at(text, end)
     if found is None:
         return False
@@ -342,7 +342,7 @@ def _digits_end(text: str, end: int, last: re.Match[str]) -> bool:
     return last.lastgroup == "arabic" or joined or not HANGUL.fullmatch(following)
 
 
-def _prefixes(text: str, start: int, hangul_only: bool) -> list[tuple[re.Match[str], State]]:
+def _prefixes(text: str, start: int, *, hangul_only: bool) -> list[tuple[re.Match[str], State]]:
     found: list[tuple[re.Match[str], State]] = []
     state = START_STATE
     position = start
@@ -383,7 +383,7 @@ def _numbered(text: str, start: int) -> bool:
 
 def _reading(text: str, start: int) -> ParsedNumber | None:
     hangul_only = not text[start].isdigit()
-    prefixes = _prefixes(text, start, hangul_only)
+    prefixes = _prefixes(text, start, hangul_only=hangul_only)
     for count in range(len(prefixes), 0, -1):
         last, state = prefixes[count - 1]
         end = last.end()
@@ -391,7 +391,7 @@ def _reading(text: str, start: int) -> ParsedNumber | None:
         if hangul_only:
             if single and last.group() not in LONE_UNITS:
                 continue
-            if not _hangul_counted(text, end, single, last.group()):
+            if not _hangul_counted(text, end, single=single, last=last.group()):
                 continue
         elif not _digits_end(text, end, last):
             continue

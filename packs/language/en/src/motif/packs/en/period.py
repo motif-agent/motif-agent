@@ -5,6 +5,7 @@ from motif.agent.contracts import ParsedPeriod
 from motif.packs.en import number
 
 MODULE = "packs/en/period.py"
+HALF_YEAR_MONTHS = 6
 UNITS = MappingProxyType(
     {
         "year": ("years", 1),
@@ -51,6 +52,15 @@ def _part(text: str, tokens: list[re.Match[str]], first: int, unit: int) -> tupl
     return _count(text[tokens[first].start() : tokens[unit - 1].end()], text), False
 
 
+def _half_year(text: str, unit: str, seen: set[str]) -> int:
+    if unit != "year":
+        raise ValueError(f"{MODULE}: text: {text!r} has a half that is not a year")
+    if "month" in seen:
+        raise ValueError(f"{MODULE}: text: {text!r} gives months twice")
+    seen.add("month")
+    return HALF_YEAR_MONTHS
+
+
 def parse(text: str) -> ParsedPeriod:
     """Read the whole text as a length of time. Weeks are seven days and fortnights fourteen."""
     if not isinstance(text, str):
@@ -77,12 +87,7 @@ def parse(text: str) -> ParsedPeriod:
             raise ValueError(f"{MODULE}: text: {text!r} gives {unit}s twice")
         seen.add(unit)
         if half:
-            if unit != "year":
-                raise ValueError(f"{MODULE}: text: {text!r} has a half that is not a year")
-            if "month" in seen:
-                raise ValueError(f"{MODULE}: text: {text!r} gives months twice")
-            seen.add("month")
-            totals["months"] += 6
+            totals["months"] += _half_year(text, unit, seen)
         field, size = UNITS[unit]
         totals[field] += count * size
     if not seen:

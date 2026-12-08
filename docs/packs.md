@@ -122,8 +122,8 @@ app.include(dart.pack)
 
 @app.agent
 async def recent(ctx):
-    page = await dart.filing.fetch(ctx, "00126380", "20240101", "20240331", "A")
-    accounts = await dart.statement.fetch(ctx, "00126380", 2023, "11011", "CFS")
+    page = await dart.filing.fetch(ctx, "00126380", "20240101", "20240331", kind="A")
+    accounts = await dart.statement.fetch(ctx, "00126380", 2023, "11011", division="CFS")
     return [filing.report_name for filing in page.filings]
 ```
 

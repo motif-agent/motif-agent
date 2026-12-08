@@ -5,6 +5,7 @@ from decimal import Decimal, localcontext
 from typing import Any, Literal, cast, get_args
 
 from motif.packs.finance._common import (
+    MONTHS_PER_YEAR,
     PRECISION,
     require_choice,
     require_months,
@@ -69,7 +70,7 @@ def _level(principal: Decimal, yearly: Decimal, months: int, places: int) -> Dec
     if yearly == 0:
         return rounded(principal / months, places)
     with localcontext(prec=PRECISION + PRECISION - yearly.adjusted()):
-        rate = yearly / 12
+        rate = yearly / MONTHS_PER_YEAR
         level = principal * rate / (1 - (1 + rate) ** -months)
     return rounded(level, places)
 
@@ -104,7 +105,7 @@ def generate(
         step = rounded(loan / count, digits)
         balance = loan
         for period in range(1, count + 1):
-            interest = rounded(balance * yearly / 12, digits)
+            interest = rounded(balance * yearly / MONTHS_PER_YEAR, digits)
             if period == count:
                 part = balance
             else:

@@ -1,5 +1,3 @@
-"""What a profile may set for ``guardrail``."""
-
 from collections.abc import Sequence
 
 from motif.agent.blocks.guardrail.service import GuardrailCheck

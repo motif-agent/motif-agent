@@ -1,5 +1,3 @@
-"""English numbers: ``three hundred fifty million``, ``350 million``, ``twenty-five``."""
-
 import re
 from decimal import Decimal
 
@@ -40,7 +38,6 @@ def _integral(value: Decimal) -> Decimal:
 
 
 def _read(words: list[str], text: str) -> Decimal:
-    """Read number words and digits: ``three hundred and five``, ``3.5 million``."""
     total = Decimal(0)
     small = Decimal(0)
     last = ""
@@ -85,7 +82,6 @@ def _read(words: list[str], text: str) -> Decimal:
 
 
 def _words(text: str) -> list[str] | None:
-    """The words of ``text`` when it holds nothing but number words and digits."""
     words: list[str] = []
     position = 0
     for match in TOKEN.finditer(text):
@@ -97,8 +93,7 @@ def _words(text: str) -> list[str] | None:
 
 
 def parse(text: str) -> ParsedNumber:
-    """Read the whole text as one number. ``about`` in front or ``or so`` after make it
-    inexact."""
+    """Read the whole text as one number; ``about`` or ``or so`` make it inexact."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     body = text.strip()
@@ -125,7 +120,6 @@ def parse(text: str) -> ParsedNumber:
 
 
 def _runs(text: str) -> list[list[re.Match[str]]]:
-    """Tokens joined only by spaces or hyphens, in order."""
     runs: list[list[re.Match[str]]] = []
     for match in TOKEN.finditer(text):
         if (
@@ -140,10 +134,7 @@ def _runs(text: str) -> list[list[re.Match[str]]]:
 
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
-    """Find numbers in running text, each the longest run of words that reads as one.
-
-    A bare ``one`` after a determiner (the one, no one) is a pronoun and is not found.
-    """
+    """Find numbers in running text; a pronoun ``one`` (the one, no one) is skipped."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     found: list[ParsedNumber] = []

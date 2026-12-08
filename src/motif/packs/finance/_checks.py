@@ -1,5 +1,3 @@
-"""Argument checks shared by the finance modules. Errors start with the calling module."""
-
 from collections.abc import Sequence
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -10,8 +8,6 @@ MAX_PLACES = 12
 
 
 def require_amount(module: str, field: str, value: object) -> Decimal:
-    """A finite Decimal from a Decimal, an int or decimal text. Floats are refused: they
-    cannot hold most amounts exactly."""
     if isinstance(value, bool) or not isinstance(value, Decimal | int | str):
         raise ValueError(f"{module}: {field}: must be a Decimal, an int or decimal text")
     try:
@@ -31,7 +27,6 @@ def require_principal(module: str, value: object) -> Decimal:
 
 
 def require_rate(module: str, field: str, value: object) -> Decimal:
-    """An annual rate as a fraction, from 0 to 1 (0% to 100%)."""
     rate = require_amount(module, field, value)
     if not 0 <= rate <= 1:
         raise ValueError(f"{module}: {field}: must be a fraction from 0 to 1, such as 0.05")
@@ -60,7 +55,6 @@ def require_choice(module: str, field: str, value: object, choices: tuple[str, .
 
 
 def require_date(module: str, field: str, value: object) -> date:
-    """A date, or ISO 8601 text such as 2026-01-31."""
     if isinstance(value, str):
         try:
             return date.fromisoformat(value)
@@ -80,5 +74,4 @@ def require_flows(module: str, value: object) -> tuple[Decimal, ...]:
 
 
 def rounded(value: Decimal, places: int) -> Decimal:
-    """``value`` to ``places`` decimals, halves rounded away from zero (ROUND_HALF_UP)."""
     return value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP) + 0

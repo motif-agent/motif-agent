@@ -1,5 +1,3 @@
-"""Chinese numbers: ``三亿五千万``, ``叁亿伍仟万``, ``3.5亿``, ``一千零五``, ``三万五``."""
-
 import re
 from decimal import Decimal
 
@@ -128,7 +126,7 @@ def _strip(body: str, words: tuple[str, ...]) -> tuple[str, bool]:
 
 
 def parse(text: str) -> ParsedNumber:
-    """Read the whole text as one number. 约 in front or 多, 余, 左右 after make it inexact."""
+    """Read the whole text as one number; 约 before or 多, 余, 左右 after make it inexact."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     body = text.translate(HALF_WIDTH).strip()
@@ -145,12 +143,7 @@ def parse(text: str) -> ParsedNumber:
 
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
-    """Find numbers in running text.
-
-    A number with Arabic digits is always found. A number written only in Chinese characters
-    is found when a measure word such as 个, 元 or 人 follows it, since words like 一起, 统一
-    and 千万 read as numbers.
-    """
+    """Find numbers in running text; a Hanzi-only number needs a measure word such as 个 or 元."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     plain = text.translate(HALF_WIDTH)

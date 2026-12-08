@@ -1,9 +1,4 @@
-"""Chinese date rules for the standard ``date.resolve`` block: 明天, 三天后, 下周五, 3月5日.
-
-``date.resolve(ctx, "下周五", today=today, rules=zh.date.resolve)``, or a runtime made with
-``zh.profile``. The whole expression must be one date; a range (到, 至, 起), a deadline
-(之前, 以前) or two dates is left to the model. Weeks start on Monday, as 本周 does in China.
-"""
+"""Chinese date rules for ``date.resolve``; ranges and deadlines go to the model."""
 
 import re
 from calendar import monthrange
@@ -152,7 +147,7 @@ def _read(found: dict[str, str], today: date) -> date | None:
 
 
 def resolve(expression: str, today: date) -> date | None:
-    """The one date a Chinese expression names, counted from ``today``, or None."""
+    """The one date the whole expression names, or None to leave it to the model."""
     text = "".join(expression.translate(number.HALF_WIDTH).split()).rstrip("。！？!?")
     for pattern in PATTERNS:
         found = pattern.fullmatch(text)

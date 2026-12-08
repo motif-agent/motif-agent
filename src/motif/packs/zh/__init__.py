@@ -1,11 +1,4 @@
-"""The Chinese language pack.
-
-``from motif.packs.zh import number; number.parse("三亿五千万")``. Agents get
-``zh.number.parse``, ``zh.number.extract``, ``zh.period.parse`` and ``zh.quantity.parse`` once
-an app includes ``pack``. ``date.resolve`` reads dates for the standard ``date.resolve``
-block: ``Runtime.development(profile=zh.profile)``. Simplified and traditional characters are
-both read.
-"""
+"""The Chinese language pack (simplified and traditional)."""
 
 from motif.agent.app.pack import Pack
 from motif.agent.blocks import date as dates

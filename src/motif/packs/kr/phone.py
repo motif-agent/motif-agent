@@ -1,5 +1,3 @@
-"""Korean telephone numbers: ``+82 10-1234-5678`` → ``010-1234-5678``."""
-
 import re
 
 from motif.agent.contracts import Validation
@@ -47,7 +45,6 @@ def _formatted(digits: str) -> str | None:
 
 
 def validate(text: str) -> Validation:
-    """Check that text is a Korean telephone number and give it in its hyphenated form."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     digits = _digits(text)
@@ -58,7 +55,6 @@ def validate(text: str) -> Validation:
 
 
 def normalize(text: str) -> str:
-    """The hyphenated form of a Korean telephone number; refuse anything else."""
     checked = validate(text)
     if not checked.valid:
         raise ValueError(f"{MODULE}: text: {text!r} is {checked.reason}")

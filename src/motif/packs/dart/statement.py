@@ -1,12 +1,3 @@
-"""Key financial statement accounts (주요계정) from OpenDART's ``/api/fnlttSinglAcnt.json``.
-
-``fetch(ctx, corp_code, year, report, division)`` is the block ``dart.statement.fetch``: it
-sends the request through the app's ``dart`` provider, so the run audits it. ``encode`` builds
-and checks the query for one company, business year and report; ``parse`` reads the response
-into ``Account`` records with ``Decimal`` amounts, keeping only the consolidated (``CFS``) or
-separate (``OFS``) statements when ``division`` is given. The API gives both in one response.
-"""
-
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -34,8 +25,6 @@ DIVISIONS = frozenset({"CFS", "OFS"})
 
 @dataclass(frozen=True)
 class Account:
-    """One account line: its name, statement, and amounts for this and earlier periods."""
-
     receipt_number: str
     year: str
     report: str
@@ -54,7 +43,6 @@ class Account:
     earlier: Decimal | None
 
     def to_dict(self) -> dict[str, Any]:
-        """The account with amounts as text, so no precision is lost in JSON."""
         return {
             "receipt_number": self.receipt_number,
             "year": self.year,
@@ -86,7 +74,6 @@ def _division(value: str | None) -> str | None:
 
 
 def encode(corp_code: str, year: str | int, report: str) -> dict[str, str]:
-    """The ``fnlttSinglAcnt.json`` query for ``corp_code``'s ``report`` of business ``year``."""
     text = str(year) if isinstance(year, int) and not isinstance(year, bool) else year
     if not isinstance(text, str) or not YEAR.fullmatch(text) or int(text) < FIRST_YEAR:
         raise ValueError(f"{MODULE}: year: {year!r} must be a year from {FIRST_YEAR}, as YYYY")
@@ -147,7 +134,7 @@ async def fetch(
     *,
     provider: str = PROVIDER,
 ) -> tuple[Account, ...]:
-    """Key accounts of a report: 11011 annual, 11012 half-year, 11013 Q1, 11014 Q3."""
+    """Block ``dart.statement.fetch``: report 11011 annual, 11012 half-year, 11013 Q1, 11014 Q3."""
     query = encode(corp_code, year, report)
     wanted = _division(division)
     return parse(await _http.get(ctx, provider, PATH, query), wanted)

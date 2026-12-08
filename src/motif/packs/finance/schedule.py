@@ -1,23 +1,4 @@
-"""Loan amortization schedules: 원리금균등 (annuity), 원금균등 (equal principal), 만기일시 (bullet).
-
-``schedule.generate(Decimal("100000000"), Decimal("0.05"), 12)`` gives the twelve monthly
-rows of a 100,000,000 loan at 5% a year, repaid in equal payments. Each row has the payment,
-its interest and principal parts and the balance left after it.
-
-Rules, the same for every method:
-
-- The monthly rate is ``annual_rate / 12``. Each month's interest is the balance before the
-  payment times the monthly rate, rounded to ``places`` decimals with ROUND_HALF_UP.
-- ``places`` (default 2) is the currency's minor unit: 0 for KRW or JPY, 2 for USD or EUR.
-  The principal must not have more decimals than that.
-- ``annuity``: one payment, ``P * r / (1 - (1 + r) ** -n)`` rounded, every month; the
-  principal part is the payment less the interest.
-- ``principal``: the principal ``P / n`` rounded is repaid every month, with that month's
-  interest on top, so payments fall over time.
-- ``bullet``: only interest is paid each month, and the whole principal with the last payment.
-- The last row repays whatever balance is left, so rounding is absorbed there and the balance
-  ends at exactly zero. Its payment can differ slightly from the others.
-"""
+"""Monthly rate ``annual_rate / 12``, rounded half up; the last row clears the balance."""
 
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
@@ -40,9 +21,6 @@ METHODS: tuple[str, ...] = get_args(Method)
 
 @dataclass(frozen=True)
 class Installment:
-    """One month of a schedule: ``payment = interest + principal`` and ``balance`` is what is
-    owed after the payment."""
-
     period: int
     payment: Decimal
     interest: Decimal
@@ -61,8 +39,6 @@ class Installment:
 
 @dataclass(frozen=True)
 class Schedule:
-    """A loan's monthly repayments, one ``Installment`` per month, the last ending at zero."""
-
     method: Method
     principal: Decimal
     annual_rate: Decimal
@@ -111,7 +87,6 @@ def generate(
     method: Method = "annuity",
     places: int = 2,
 ) -> Schedule:
-    """The monthly repayment schedule of a loan of ``principal`` at ``annual_rate``."""
     loan = require_principal(MODULE, principal)
     yearly = require_rate(MODULE, "annual_rate", annual_rate)
     count = require_months(MODULE, months)

@@ -1,19 +1,4 @@
-"""Simple interest over a date range, with the day count conventions banks use.
-
-``interest.calculate(Decimal("10000000"), Decimal("0.05"), date(2026, 1, 1), date(2026, 7, 1))``
-gives the interest on 10,000,000 at 5% a year from 1 January to 1 July. Rates are fractions
-(0.05 is 5%). Amounts are ``Decimal``; ints and decimal text are also taken, floats are not.
-
-Conventions:
-
-- ``act365``: actual days / 365 (Actual/365 Fixed, the usual one for Korean loans and deposits).
-- ``act360``: actual days / 360 (Actual/360, money markets).
-- ``thirty360``: 30/360 US bond basis (ISDA 2006 4.16(f)): a start on the 31st counts as the
-  30th, and an end on the 31st counts as the 30th when the start is the 30th or 31st. The
-  end-of-February rule of the NASD variant is not applied.
-
-The amount is rounded once, to ``places`` decimals with ROUND_HALF_UP (default 2; use 0 for KRW).
-"""
+"""Day counts act365, act360 and thirty360 (ISDA 30/360 bond basis, no NASD February rule)."""
 
 from dataclasses import dataclass
 from datetime import date
@@ -38,8 +23,7 @@ BASES = {"act365": 365, "act360": 360, "thirty360": 360}
 
 @dataclass(frozen=True)
 class Interest:
-    """Simple interest on ``principal`` at ``rate`` a year from ``start`` to ``end``:
-    ``amount = principal * rate * days / basis``, rounded to ``places`` decimals."""
+    """``amount = principal * rate * days / basis``, rounded once to ``places``."""
 
     principal: Decimal
     rate: Decimal
@@ -86,7 +70,6 @@ def calculate(
     convention: Convention = "act365",
     places: int = 2,
 ) -> Interest:
-    """Simple interest on ``principal`` at the annual ``rate`` from ``start`` to ``end``."""
     amount = require_principal(MODULE, principal)
     yearly = require_rate(MODULE, "rate", rate)
     begins = require_date(MODULE, "start", start)

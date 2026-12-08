@@ -1,10 +1,4 @@
-"""The English language pack.
-
-``from motif.packs.en import number; number.parse("three hundred fifty million")``. Agents get
-``en.number.parse``, ``en.number.extract``, ``en.period.parse`` and ``en.quantity.parse`` once
-an app includes ``pack``. ``date.resolve`` reads dates for the standard ``date.resolve``
-block: ``Runtime.development(profile=en.profile)``.
-"""
+"""The English language pack."""
 
 from motif.agent.app.pack import Pack
 from motif.agent.blocks import date as dates

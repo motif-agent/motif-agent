@@ -1,8 +1,4 @@
-"""Korean identification numbers: 주민·외국인등록번호, 사업자등록번호, 법인등록번호.
-
-Checks are on the number's format only. A number that passes was not looked up anywhere and
-may not have been issued.
-"""
+"""Format checks only: a number that passes may not have been issued."""
 
 import re
 from dataclasses import dataclass
@@ -26,8 +22,6 @@ FOUND = re.compile(
 
 @dataclass(frozen=True)
 class Identifier:
-    """An identification number found in text, with whether its format checks out."""
-
     kind: Kind
     value: str
     valid: bool
@@ -82,8 +76,7 @@ CHECKS = {"resident": _resident, "business": _business, "corporate": _corporate}
 
 
 def validate(value: str, kind: Kind) -> Validation:
-    """Check a number's format. Hyphens and spaces are ignored; the result gives the
-    standard hyphenated form."""
+    """Hyphens and spaces are ignored; the result is in the standard hyphenated form."""
     if kind not in KINDS:
         raise ValueError(f"{MODULE}: kind: {kind!r} must be one of {list(KINDS)}")
     if not isinstance(value, str):
@@ -97,11 +90,7 @@ def validate(value: str, kind: Kind) -> Validation:
 
 
 def detect(text: str) -> tuple[Identifier, ...]:
-    """Find hyphenated resident and business numbers in text, each with its check.
-
-    A 13-digit number with a hyphen after six digits is reported as a resident number when
-    its seventh digit is a gender digit and as a corporate number otherwise.
-    """
+    """A hyphenated 13-digit number is a resident number if its 7th digit is a gender digit."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     found: list[Identifier] = []

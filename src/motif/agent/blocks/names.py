@@ -54,7 +54,6 @@ def block_role(name: str) -> str:
 
 
 def public_block(name: str) -> Callable[..., Any]:
-    """Import a standard block by its public name, such as ``pii.mask`` or ``classify``."""
     block_role(name)
     *module, attribute = name.split(".")
     target = ".".join([BLOCKS_PACKAGE, *(module or [attribute])])

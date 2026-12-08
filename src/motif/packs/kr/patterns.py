@@ -1,10 +1,3 @@
-"""Personal data patterns for ``pii.mask``: Korean numbers on top of the standard ones.
-
-``pii.mask(ctx, text, patterns=PATTERNS)``. The standard ``pii.mask`` masks only what holds in
-every country (e-mail addresses and card numbers); Korean phone, resident, business,
-corporate, passport and driver's license numbers come from here.
-"""
-
 from types import MappingProxyType
 
 from motif.agent.blocks.pii import DEFAULT_PATTERNS, Patterns

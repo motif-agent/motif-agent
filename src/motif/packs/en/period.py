@@ -1,5 +1,3 @@
-"""English lengths of time: ``2 years and 3 months``, ``three weeks``, ``a fortnight``."""
-
 import re
 
 from motif.agent.contracts import ParsedPeriod

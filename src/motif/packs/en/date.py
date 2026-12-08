@@ -1,12 +1,4 @@
-"""English date rules for the standard ``date.resolve`` block: tomorrow, in 3 days, March 5.
-
-``date.resolve(ctx, "in two weeks", today=today, rules=en.date.resolve)``, or a runtime made
-with ``en.profile``. The whole expression must be one date; anything else (a range, two dates,
-``until Friday``) is left to the model. ``next Friday`` and ``last Friday`` are left to the
-model too, since people mean different weeks by them; ``Friday next week`` is read.
-Numeric dates such as ``3/5`` are month-first in some places and day-first in others, so they
-are not read either.
-"""
+"""English date rules for ``date.resolve``; ranges, ``next Friday`` and ``3/5`` go to the model."""
 
 import re
 from calendar import monthrange
@@ -128,7 +120,7 @@ def _read(found: dict[str, str], today: date) -> date | None:
 
 
 def resolve(expression: str, today: date) -> date | None:
-    """The one date an English expression names, counted from ``today``, or None."""
+    """The one date the whole expression names, or None to leave it to the model."""
     text = LEADING.sub("", " ".join(expression.lower().split()).rstrip(".!?"))
     for pattern in PATTERNS:
         found = pattern.fullmatch(text)

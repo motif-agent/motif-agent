@@ -1,9 +1,3 @@
-"""Walk OWPML section XML: paragraphs (``p > run > t``) and tables (``tbl > tr > tc``).
-
-Only the body flow is read: paragraphs, and tables placed in them, nested tables included.
-Text boxes, footnotes, endnotes, headers, footers, pictures and equations are skipped.
-"""
-
 import re
 from collections.abc import Iterator
 from xml.etree.ElementTree import Element
@@ -39,7 +33,6 @@ def _items(paragraph: Element) -> Iterator[Element]:
 
 
 def paragraph_lines(paragraph: Element, depth: int = 0) -> list[str]:
-    """Lines of one paragraph; each table in it becomes tab-separated rows of its own."""
     lines: list[str] = []
     buffer: list[str] = []
     pending = True
@@ -59,12 +52,10 @@ def paragraph_lines(paragraph: Element, depth: int = 0) -> list[str]:
 
 
 def section_lines(section: Element) -> list[str]:
-    """Lines of a section's top-level paragraphs, in order."""
     return [line for p in _children(section, "p") for line in paragraph_lines(p)]
 
 
 def cell_text(cell: Element, depth: int) -> str:
-    """A cell's paragraphs joined by newlines."""
     lines = [
         line
         for sublist in _children(cell, "subList")
@@ -75,7 +66,6 @@ def cell_text(cell: Element, depth: int) -> str:
 
 
 def table_lines(table: Element, depth: int) -> list[str]:
-    """One line per row: each cell present in the XML, tabs between them, once per merge."""
     if depth > MAX_DEPTH:
         raise ValueError(f"{MODULE}: tbl: tables nested more than {MAX_DEPTH} deep")
     return [
@@ -95,13 +85,6 @@ def _number(element: Element | None, name: str) -> int | None:
 
 
 def table_grid(table: Element) -> Grid:
-    """A table as a rectangular grid of cell strings.
-
-    A merged cell's text is put at its top-left position; the positions it covers through
-    ``rowSpan``/``colSpan`` (from ``hp:cellSpan`` or the ``hp:tc`` itself) are empty strings.
-    Positions come from ``hp:cellAddr`` when given, otherwise from the next free column of
-    the row. Rows shorter than the widest row are padded with empty strings.
-    """
     placed: dict[tuple[int, int], str] = {}
     covered: set[tuple[int, int]] = set()
     height = width = work = 0
@@ -130,5 +113,4 @@ def table_grid(table: Element) -> Grid:
 
 
 def tables(section: Element) -> Iterator[Element]:
-    """Every table of a section in document order, a table before those nested in it."""
     return (element for element in section.iter() if local(element.tag) == "tbl")

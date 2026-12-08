@@ -258,7 +258,6 @@ def agent[**P, R](
 def _settings_of(
     function: Callable[..., Any], settings: Iterable[Setting[Any]]
 ) -> tuple[Setting[Any], ...]:
-    """The settings, each naming a keyword-only parameter of ``function`` once."""
     held = tuple(settings)
     parameters = inspect.signature(function).parameters
     seen: set[str] = set()
@@ -282,7 +281,6 @@ def _settings_of(
 def _from_profile(
     ctx: Context, settings: tuple[Setting[Any], ...], kwargs: dict[str, Any]
 ) -> str | None:
-    """Fill the arguments the caller left out from the runtime's profile; its name, if used."""
     profile = ctx._runtime.profile
     if profile is None:
         return None
@@ -389,11 +387,7 @@ def block[**P, R](
     calls: Iterable[Route] | None = None,
     settings: Iterable[Setting[Any]] = (),
 ) -> ContextFunction[P, R] | Callable[[ContextFunction[P, R]], ContextFunction[P, R]]:
-    """Wrap a block: audit, scope and verify it.
-
-    ``settings`` name keyword arguments the runtime's profile fills when the caller leaves them
-    out; the profile's name is then recorded on the block's audit events.
-    """
+    """Wrap a block to audit, scope and verify it; ``settings`` left out come from the profile."""
     granted = tuple(dict.fromkeys(grants))
     scope = _call_scope(calls)
     declared = tuple(settings)

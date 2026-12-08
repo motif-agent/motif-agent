@@ -1,5 +1,3 @@
-"""What a profile may set for ``extract``."""
-
 from motif.agent.blocks.extract.service import Patterns
 from motif.agent.sdk.profile import Setting
 

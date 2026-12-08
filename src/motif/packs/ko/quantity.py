@@ -1,5 +1,3 @@
-"""Korean measured amounts: ``2.5킬로``, ``30제곱미터``, ``500밀리리터``, ``삼십 퍼센트``."""
-
 from motif.agent.contracts import ParsedQuantity
 from motif.packs.ko import number
 
@@ -40,7 +38,6 @@ SPELLINGS = sorted(UNITS, key=len, reverse=True)
 
 
 def parse(text: str) -> ParsedQuantity:
-    """Read the whole text as a number followed by a unit of measure."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     body = text.strip()

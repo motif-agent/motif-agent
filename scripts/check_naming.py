@@ -1,8 +1,4 @@
-"""Check public names: import paths, standard block names and installed packs.
-
-Public import paths have no underscores; a block is ``<subject>.<verb>`` or ``<verb>``; a pack
-block is ``<pack>.<subject>.<verb>``. Internal names (a leading underscore) follow PEP 8 only.
-"""
+"""Check public names: import paths, standard block names and installed packs."""
 
 import argparse
 import re

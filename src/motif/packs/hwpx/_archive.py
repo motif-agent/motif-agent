@@ -1,11 +1,4 @@
-"""Open an HWPX container safely and give its section XML in manifest order.
-
-An HWPX file (OWPML, KS X 6101) is a ZIP archive: ``mimetype`` holds ``application/hwp+zip``,
-``Contents/content.hpf`` is an OPF manifest and ``Contents/sectionN.xml`` hold the body.
-Elements are matched by local name, so every OWPML namespace version (2011, 2016, ...) reads
-the same. Archives and parts are size-limited and XML with a DOCTYPE is refused, so entity
-expansion and decompression bombs fail with ``ValueError`` before they use much memory.
-"""
+"""Archives and parts are size-limited and XML with a DOCTYPE is refused."""
 
 import posixpath
 import re
@@ -28,7 +21,6 @@ ZIP_ERRORS = (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, Run
 
 
 def local(tag: str) -> str:
-    """The tag without its ``{namespace}``."""
     return tag.rpartition("}")[2]
 
 
@@ -99,7 +91,6 @@ def _section_names(reader: _Reader) -> list[str]:
 
 
 def sections(data: bytes) -> tuple[ElementTree.Element, ...]:
-    """The section roots of an HWPX document, in the manifest's reading order."""
     if not isinstance(data, bytes | bytearray) or not data:
         raise ValueError(f"{MODULE}: data: must be non-empty bytes")
     if len(data) > MAX_BYTES:

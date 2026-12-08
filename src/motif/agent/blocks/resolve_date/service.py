@@ -45,7 +45,7 @@ ISO_EXPRESSION = re.compile(r"\s*([0-9]{4})-([0-9]{2})-([0-9]{2})\s*")
 
 
 def resolve_by_iso(expression: str, today: date) -> date | None:
-    """Rules for any language: the expression is one ISO 8601 date such as 2026-03-01."""
+    """Rules for any language: only a whole ISO 8601 date such as 2026-03-01."""
     found = ISO_EXPRESSION.fullmatch(expression)
     if found is None:
         return None

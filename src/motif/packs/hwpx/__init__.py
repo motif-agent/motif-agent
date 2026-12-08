@@ -1,12 +1,4 @@
-"""The HWPX format pack: Hancom Office documents (OWPML, KS X 6101).
-
-``from motif.packs.hwpx import text, table``: ``text.extract(data)`` gives plain text and
-``table.extract(data)`` gives tables as rows of cell strings. ``HwpxParser`` reads HWPX for
-the standard ``document.parse`` block, one page per section. Agents get ``hwpx.text.extract``
-and ``hwpx.table.extract``, taking the document as base64, once an app includes ``pack``.
-Only the Python standard library is used; archives are size-limited and XML with a DOCTYPE is
-refused.
-"""
+"""Hancom Office HWPX: text, tables, and ``HwpxParser`` for ``document.parse``."""
 
 from motif.agent.app.pack import Pack
 from motif.packs.hwpx import _tools, table, text

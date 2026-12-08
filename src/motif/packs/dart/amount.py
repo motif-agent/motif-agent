@@ -1,9 +1,3 @@
-"""Amounts as OpenDART writes them: text with thousands commas, a leading minus, or ``-``.
-
-``parse("1,234,567")`` is ``Decimal("1234567")``. ``-`` and an empty field mean no amount and
-give ``None``, which is not zero.
-"""
-
 import re
 from decimal import Decimal
 
@@ -13,7 +7,7 @@ AMOUNT = re.compile(r"^-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$")
 
 
 def parse(text: str | None) -> Decimal | None:
-    """Read an amount field; ``None`` for a missing amount (``-``, empty or absent)."""
+    """``None`` for a missing amount (``-``, empty or absent), which is not zero."""
     if text is None:
         return None
     if not isinstance(text, str):

@@ -116,6 +116,12 @@
 - 모든 요청은 권한 검사를 받고, 허용된 origin으로만 나가며, `model_call:<provider>.http`로 감사됩니다. 클라이언트는 실행이 끝나면 닫힙니다.
 - 연동 Pack은 이 API로 외부 서비스를 부릅니다. provider의 transport가 붙이는 인증 정보는 중재가 끝난 뒤에 더해지므로 감사 기록에 남지 않습니다.
 
+### 주석과 docstring 정리
+
+- 코드 주석을 지웠습니다. 도구 지시 주석(`type: ignore`, `noqa`, `pragma`)은 남겼습니다.
+- docstring은 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 한 줄로 남겼습니다. 비공개 함수와 시그니처를 되풀이하는 docstring은 지웠습니다. 모델에 도구 설명으로 전달되는 `_tools.py`의 docstring은 그대로 둡니다.
+- 지워진 사용 예는 `docs/packs.md`와 `docs/packs.ko.md`로 옮겼습니다.
+
 ### Pack: `finance`
 
 - 이자, 대출 상환, NPV, IRR을 `Decimal`로 결정적으로 계산합니다. 모델이나 네트워크를 부르지 않습니다.

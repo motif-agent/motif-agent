@@ -6,8 +6,7 @@ MODULE = "contracts/validation.py"
 
 @dataclass(frozen=True)
 class Validation:
-    """Whether a value meets a format. ``value`` is the value as checked, in its standard form;
-    ``reason`` says why it does not meet the format and is ``None`` when it does."""
+    """``value`` is in its standard form; ``reason`` is None exactly when the value is valid."""
 
     valid: bool
     value: str

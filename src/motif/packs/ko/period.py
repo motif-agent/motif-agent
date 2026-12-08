@@ -1,5 +1,3 @@
-"""Korean lengths of time: ``3개월``, ``1년 2개월``, ``두 달``, ``2주``."""
-
 import re
 
 from motif.agent.contracts import ParsedPeriod

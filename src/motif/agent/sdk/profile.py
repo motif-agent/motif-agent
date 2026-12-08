@@ -1,12 +1,4 @@
-"""Profiles: the settings a runtime gives blocks and verifiers in place of their defaults.
-
-A block declares which of its keyword arguments a profile may fill, each as a ``Setting``:
-``@block(role="mask_pii", settings=[patterns])``. The block body never reads the profile; the
-``@block`` wrapper fills an argument the caller left out, so the order is the caller's argument,
-then the runtime's profile, then the block's own default.
-
-Packs ship profiles: ``Runtime.development(profile=Profile.merge(ko.profile, kr.profile))``.
-"""
+"""Block settings from the runtime: the caller's argument, then the profile, then the default."""
 
 from collections.abc import Callable, Iterable, Mapping
 from types import MappingProxyType
@@ -20,10 +12,7 @@ JOIN = "+"
 
 
 class Setting[T]:
-    """One keyword argument a profile may fill, named ``<subject>.<parameter>``: ``pii.patterns``.
-
-    ``check`` refuses an unusable value when a profile is made, not when a block first runs.
-    """
+    """A keyword argument a profile may fill; checked when the profile is made."""
 
     __slots__ = ("_check", "name", "parameter")
 
@@ -48,10 +37,7 @@ class Setting[T]:
 
 
 class Profile:
-    """Named setting values, such as Korean rules for dates and personal data.
-
-    The name is recorded in audit events, so a run shows which rules its blocks used.
-    """
+    """Named setting values; the name is recorded in audit events."""
 
     __slots__ = ("_values", "name")
 
@@ -115,7 +101,6 @@ class Profiled(Protocol):
 
 
 def configured[V](verifiers: Iterable[V], profile: Profile | None) -> tuple[V, ...]:
-    """The verifiers, each that takes settings configured from ``profile``."""
     if profile is None:
         return tuple(verifiers)
     return tuple(

@@ -8,8 +8,6 @@ MODULE = "contracts/period.py"
 
 @dataclass(frozen=True)
 class ParsedPeriod:
-    """A length of time read from text, such as ``3개월`` or ``two years and ten days``."""
-
     years: int
     months: int
     days: int

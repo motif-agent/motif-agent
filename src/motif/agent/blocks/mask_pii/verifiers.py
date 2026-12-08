@@ -33,8 +33,7 @@ class PiiVerifier:
         fields: Sequence[str] | None = None,
         verifier_id: str = "no-pii",
     ) -> None:
-        """``patterns`` left out come from the runtime's profile (``pii.patterns``), as for
-        ``pii.mask``, and otherwise are ``DEFAULT_PATTERNS``."""
+        """``patterns`` left out come from ``pii.patterns``, else ``DEFAULT_PATTERNS``."""
         if patterns is not None:
             require_usable_patterns(patterns)
         self.dimension_id = dimension_id

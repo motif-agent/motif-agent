@@ -40,11 +40,7 @@ async def parse_document(
     media_type: str = "application/pdf",
     prompt: str = DEFAULT_PROMPT,
 ) -> ParsedDocument:
-    """Read page text with a model, or with a parser provider for the formats it names.
-
-    A model reads PDF, PNG and JPEG. A parser provider reads its ``media_types``: a format
-    pack's provider, such as ``motif.packs.hwpx.HwpxParser``, adds its own formats.
-    """
+    """A model reads PDF, PNG and JPEG; a parser provider reads its own ``media_types``."""
     accepted = MEDIA_TYPES if isinstance(provider, ModelProvider) else provider.media_types
     valid_source(source, media_type, accepted)
     if isinstance(provider, ModelProvider):

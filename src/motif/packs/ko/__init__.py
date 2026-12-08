@@ -1,11 +1,4 @@
-"""The Korean language pack.
-
-``from motif.packs.ko import number; number.parse("삼억 오천만")``. Agents get the same
-functions as tools once an app includes ``pack``: ``ko.number.parse``, ``ko.number.extract``,
-``ko.period.parse``, ``ko.quantity.parse``, ``ko.hangul.decompose``, ``ko.hangul.compose``.
-Standard blocks take Korean rules as arguments, ``date.resolve(..., rules=ko.date.resolve)``,
-or from a runtime made with ``profile``: ``Runtime.development(profile=ko.profile)``.
-"""
+"""The Korean language pack."""
 
 from motif.agent.app.pack import Pack
 from motif.agent.blocks import date as dates

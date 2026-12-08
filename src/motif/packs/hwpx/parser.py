@@ -1,10 +1,3 @@
-"""``HwpxParser``: a ``document.parse`` provider for HWPX documents.
-
-``document.parse(ctx, data, provider=HwpxParser(), media_type="application/hwp+zip")``, once
-the runtime has the provider: ``Runtime.development(providers=[HwpxParser()])``. HWPX has no
-fixed pages, so each section becomes one page, with the text ``text.extract`` gives for it.
-"""
-
 import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -42,7 +35,7 @@ async def _parse(request: ParseRequest) -> Mapping[str, Any]:
 
 @dataclass(frozen=True)
 class HwpxParser(ParserProvider):
-    """Read HWPX sections as pages, in this process, with no extra dependency."""
+    """A ``document.parse`` provider: one page per HWPX section."""
 
     name: str = "hwpx"
     parse: Parsing = field(default_factory=lambda: _parse, init=False, repr=False)

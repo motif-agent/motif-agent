@@ -47,12 +47,7 @@ async def resolve_date(
     attempts: int = 1,
     rules: DateRules | None = None,
 ) -> ResolvedDate:
-    """Read ``expression`` with ``rules`` first, then ask ``model`` if the rules pass.
-
-    ``rules`` come from a language pack, such as ``motif.packs.ko.date.resolve``, given here
-    or by the runtime's profile (``date.rules``). Left out of both, only an ISO 8601 date such
-    as 2026-03-01 is read by rules (``resolve_by_iso``).
-    """
+    """Rules first (``rules``, ``date.rules`` or ISO dates), then ``model`` if they give None."""
     require_consistent_arguments(expression, today, model, prompt, attempts, rules)
     resolved = (rules or resolve_by_iso)(expression, today)
     if resolved is not None or model is None:

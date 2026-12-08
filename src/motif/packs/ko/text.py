@@ -1,10 +1,3 @@
-"""Korean text for the standard ``normalize`` block.
-
-NFKC turns compatibility jamo, the letters typed alone such as ``ㅋㅋ`` or ``ㄱ``, into the
-jamo that join into syllables, which then display and compare differently. ``normalize``
-here is NFKC that keeps them: ``normalize(ctx, text, steps=ko.text.STEPS)``.
-"""
-
 import re
 import unicodedata
 
@@ -18,7 +11,7 @@ COMPATIBILITY_JAMO = re.compile("[\u3130-\u318f]+")
 
 
 def normalize(text: str) -> str:
-    """NFKC, leaving compatibility jamo (U+3130 to U+318F) as they are."""
+    """NFKC that keeps compatibility jamo (U+3130 to U+318F), such as ``ㅋㅋ``."""
     kept = COMPATIBILITY_JAMO.findall(text)
     folded = [unicodedata.normalize("NFKC", part) for part in COMPATIBILITY_JAMO.split(text)]
     pieces = [folded[0]]

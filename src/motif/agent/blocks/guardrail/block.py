@@ -38,11 +38,7 @@ async def guardrail(
     stage: Stage,
     baseline: Sequence[GuardrailCheck] = (),
 ) -> GuardrailResult:
-    """Run ``checks`` and then ``baseline`` on the subject at ``stage``.
-
-    ``baseline`` holds checks that run on every call, given here or by the runtime's profile
-    (``guardrail.baseline``), such as an organization's policy checks.
-    """
+    """Run ``checks`` and then ``baseline`` (or ``guardrail.baseline``) at ``stage``."""
     checks = (*checks, *baseline)
     require_consistent_arguments(checks, stage)
 

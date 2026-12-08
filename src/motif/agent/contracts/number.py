@@ -9,8 +9,6 @@ MODULE = "contracts/number.py"
 
 @dataclass(frozen=True)
 class ParsedNumber:
-    """A number read from text in any language, such as ``삼억 오천만`` or ``叁亿伍仟万``."""
-
     value: Decimal
     exact: bool
     text: str

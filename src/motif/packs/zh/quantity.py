@@ -1,5 +1,3 @@
-"""Chinese measured amounts: ``2.5公斤``, ``30平方米``, ``500毫升``, ``百分之三十``."""
-
 from motif.agent.contracts import ParsedQuantity
 from motif.packs.zh import number
 
@@ -43,7 +41,7 @@ SPELLINGS = sorted(UNITS, key=len, reverse=True)
 
 
 def parse(text: str) -> ParsedQuantity:
-    """Read the whole text as a number with a unit of measure, or as 百分之 and a number."""
+    """A number with a unit of measure, or 百分之 and a number."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     body = text.strip()

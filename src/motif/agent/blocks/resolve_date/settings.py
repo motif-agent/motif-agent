@@ -1,5 +1,3 @@
-"""What a profile may set for ``date.resolve``."""
-
 from motif.agent.blocks.resolve_date.service import DateRules
 from motif.agent.sdk.profile import Setting
 

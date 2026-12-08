@@ -7,8 +7,7 @@ CONTROL_CATEGORY = "Cc"
 
 
 def normalize_unicode(text: str) -> str:
-    """NFKC. A language whose letters NFKC changes brings its own step, such as
-    ``motif.packs.ko.text.normalize``."""
+    """NFKC only; a language whose letters NFKC changes brings its own step."""
     return unicodedata.normalize("NFKC", text)
 
 

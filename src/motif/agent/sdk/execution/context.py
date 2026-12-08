@@ -772,13 +772,7 @@ class Context:
         return await self.invoke(OperationKind.MODEL_CALL, name, MODEL_ACTION, value)
 
     def http(self, provider: str, **options: Any) -> "httpx2.AsyncClient":
-        """An HTTP client for a provider the app registered with ``app.provider(...)``.
-
-        Every request is permission-checked, held to the provider's origins and audited as
-        ``model_call:<provider>.http``; the provider's transport may add credentials after
-        that, so they never reach the audit. The client closes with the run. Blocks of
-        integration packs call external services through it.
-        """
+        """A client for an ``app.provider``: permission-checked, origin-limited, audited."""
         from motif.agent.app.http import HttpHandle
 
         return HttpHandle(provider).client(self, **options)

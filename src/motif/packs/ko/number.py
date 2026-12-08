@@ -1,5 +1,3 @@
-"""Korean numbers: ``삼억 오천만``, ``3억 5천만``, ``1,500만``, ``스물다섯``."""
-
 import re
 from decimal import Decimal
 
@@ -107,7 +105,6 @@ def _native(text: str) -> int | None:
 
 
 def _sino(text: str) -> Decimal:
-    """Read digits and units: 삼억 오천만, 3억 5천만, 천이백, 1.5억."""
     total = Decimal(0)
     section = Decimal(0)
     current: Decimal | None = None
@@ -163,7 +160,7 @@ def _read(text: str) -> tuple[Decimal, bool]:
 
 
 def parse(text: str) -> ParsedNumber:
-    """Read the whole text as one number. ``약`` in front makes it inexact."""
+    """Read the whole text as one number; ``약`` in front makes it inexact."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     value, exact = _read(text)
@@ -178,7 +175,6 @@ def _word_ends(text: str, end: int) -> bool:
 
 
 def _counted(text: str, end: int) -> bool:
-    """A counter follows at ``end``, at most one space away, and ends its word: 원, 명이."""
     rest = text[end:].lstrip()
     position = len(text) - len(rest)
     if position - end > 1:
@@ -190,7 +186,6 @@ def _counted(text: str, end: int) -> bool:
 
 
 def _reading(text: str, start: int, pieces: list[re.Match[str]]) -> ParsedNumber | None:
-    """The longest leading run of pieces that reads as one number and ends a word."""
     for count in range(len(pieces), 0, -1):
         last = pieces[count - 1]
         end = last.end()
@@ -214,11 +209,7 @@ def _reading(text: str, start: int, pieces: list[re.Match[str]]) -> ParsedNumber
 
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
-    """Find numbers in running text.
-
-    A number with Arabic digits is always found. A number written only in Hangul is found
-    when a counter such as 원 or 명 follows it, since words like 구조 or 이천 read as numbers.
-    """
+    """Find numbers in running text; a Hangul-only number needs a counter such as 원 after it."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     found: list[ParsedNumber] = []

@@ -1,18 +1,4 @@
-"""Check the boundary between the standard blocks and packs.
-
-The standard blocks (``motif.agent``) hold mechanisms, contracts and the formats of standards.
-Packs (``motif.packs``) hold what belongs to one language, country, domain, format, protocol or
-service: words, code lists, allocation tables, legal rules. So:
-
-1. ``motif.agent`` never imports ``motif.packs``.
-2. A pack imports only public ``motif.agent`` paths (no part starting with ``_``) and no other
-   pack; a contract that several packs share moves into ``motif.agent.contracts``.
-3. ``motif.agent`` code holds no Hangul, Han or kana in its strings (docstrings and comments
-   aside), and no country calling code such as ``+82``. Full-width and CJK punctuation are
-   Unicode and allowed.
-
-``ALLOWED`` lists exceptions with their reason; it is empty, and language data goes to a pack.
-"""
+"""Check the boundary between the standard blocks and packs (see CONTRIBUTING)."""
 
 import ast
 import re

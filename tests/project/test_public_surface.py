@@ -38,10 +38,6 @@ def public_modules() -> dict[str, Any]:
 
 
 def pack_shape(pack: Pack) -> list[str]:
-    """What a pack publishes: its canonical tool IDs, block roles, checks and agents.
-
-    A pack registers tools in private modules, so names alone would not show them.
-    """
     declared = pack.declarations
     tools = [".".join(d.registered.route[1:]) for d in declared.tools]
     blocks = [getattr(node_spec_of(b), "role", None) or b.__name__ for b in declared.blocks]

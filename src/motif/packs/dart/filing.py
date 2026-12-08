@@ -1,11 +1,3 @@
-"""Filings (공시) listed by OpenDART's ``/api/list.json``.
-
-``fetch(ctx, corp_code, start, end, kind)`` is the block ``dart.filing.fetch``: it sends the
-request through the app's ``dart`` provider, so the run audits it. ``encode`` builds and checks
-the query; ``parse`` reads the response into a ``FilingPage`` of ``Filing`` records; both are
-pure. The API key is not part of the query: the provider's transport adds it.
-"""
-
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -27,8 +19,6 @@ MAX_COUNT = 100
 
 @dataclass(frozen=True)
 class Filing:
-    """One filing: who filed what and when, with its receipt number (접수번호)."""
-
     corp_code: str
     corp_name: str
     corp_class: str
@@ -41,7 +31,6 @@ class Filing:
 
     @property
     def url(self) -> str:
-        """The filing's page on the DART viewer."""
         return VIEWER + self.receipt_number
 
     def to_dict(self) -> dict[str, Any]:
@@ -61,8 +50,6 @@ class Filing:
 
 @dataclass(frozen=True)
 class FilingPage:
-    """One page of filings, with the totals OpenDART reports for the whole search."""
-
     filings: tuple[Filing, ...]
     page: int
     total_pages: int
@@ -78,7 +65,6 @@ class FilingPage:
 
 
 def _day(value: str | date, field: str = "date") -> date:
-    """Read a ``YYYYMMDD`` date (or take a ``date``); raise ``ValueError`` if it is not one."""
     if isinstance(value, date):
         return value
     if not isinstance(value, str) or not DAY.fullmatch(value):
@@ -98,7 +84,6 @@ def encode(
     page: int = 1,
     count: int = MAX_COUNT,
 ) -> dict[str, str]:
-    """The ``list.json`` query for ``corp_code``'s filings from ``start`` to ``end``."""
     first, last = _day(start, "start"), _day(end, "end")
     if first > last:
         raise ValueError(f"{MODULE}: start: {first:%Y%m%d} is after end {last:%Y%m%d}")
@@ -178,7 +163,7 @@ async def fetch(
     count: int = MAX_COUNT,
     provider: str = PROVIDER,
 ) -> FilingPage:
-    """List a company's filings from ``start`` to ``end`` (YYYYMMDD), optionally of one kind."""
+    """Block ``dart.filing.fetch``: one page of filings, through the app's ``dart`` provider."""
     query = encode(corp_code, start, end, kind, page=page, count=count)
     return parse(await _http.get(ctx, provider, PATH, query))
 

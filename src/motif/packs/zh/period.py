@@ -1,5 +1,3 @@
-"""Chinese lengths of time: ``三个月``, ``一年两个月``, ``两周``, ``一年半``."""
-
 import re
 
 from motif.agent.contracts import ParsedPeriod
@@ -34,7 +32,7 @@ def _count(text: str, whole: str) -> int:
 
 
 def parse(text: str) -> ParsedPeriod:
-    """Read the whole text as a length of time. A week is seven days; 一年半 is 1 year 6 months."""
+    """A week is seven days; 一年半 is one year and six months."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     totals = {"years": 0, "months": 0, "days": 0}

@@ -33,11 +33,6 @@ def require_compilable(patterns: Patterns) -> None:
 def declared_patterns(
     types: Sequence[EntityType], patterns: Patterns | None, library: Patterns | None = None
 ) -> Patterns | None:
-    """The patterns of each candidate type: its own, then ``patterns``, then ``library``.
-
-    ``patterns`` may only name candidate types. ``library`` is a collection by type name, such
-    as a profile gives: only the candidate types are taken from it.
-    """
     if patterns is not None and not set(patterns) <= {entity_type.name for entity_type in types}:
         raise ValueError("blocks/extract/block.py: patterns: name a type that is not a candidate")
     merged = {
@@ -92,11 +87,7 @@ async def extract(
     attempts: int = 1,
     library: Patterns | None = None,
 ) -> Extraction:
-    """Find entities of ``types`` with patterns, a model, or both.
-
-    ``library`` holds patterns by type name for many types, given here or by the runtime's
-    profile (``extract.library``); the candidate types take theirs from it.
-    """
+    """Find ``types`` with patterns, a model or both; ``library`` adds patterns by type name."""
     types = types_of(types)
     if library is not None:
         require_compilable(library)

@@ -47,7 +47,6 @@ if TYPE_CHECKING:
 def with_profile(
     runtime_options: Mapping[str, Any] | None, profile: Profile | None
 ) -> Mapping[str, Any] | None:
-    """The runtime options with ``profile``, which may be given in one place only."""
     if profile is None:
         return runtime_options
     if runtime_options and "profile" in runtime_options:

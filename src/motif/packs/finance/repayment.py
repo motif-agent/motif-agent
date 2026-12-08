@@ -1,15 +1,4 @@
-"""What a loan costs each month and in total, by repayment method.
-
-``repayment.calculate(Decimal("100000000"), Decimal("0.05"), 12)`` gives the monthly payment of
-a 100,000,000 loan at 5% a year over twelve months, repaid in equal payments (원리금균등):
-8,560,748.18. The figures are those of ``schedule.generate`` with the same arguments, so they
-follow its rules for rounding (``places``, ROUND_HALF_UP) and for the last month.
-
-- ``payment``: the first month's payment. For ``annuity`` this is the level payment; for
-  ``principal`` (원금균등) the largest payment; for ``bullet`` (만기일시) the monthly interest.
-- ``last_payment``: the last month's payment, which repays what is left.
-- ``total_payment`` and ``total_interest``: sums over the whole schedule.
-"""
+"""A summary of ``schedule.generate``: the first and last payments and the totals."""
 
 from dataclasses import dataclass
 from decimal import Decimal
@@ -23,8 +12,6 @@ MODULE = "packs/finance/repayment.py"
 
 @dataclass(frozen=True)
 class Repayment:
-    """A summary of a loan's schedule: its first and last payments and its totals."""
-
     method: Method
     principal: Decimal
     annual_rate: Decimal
@@ -55,7 +42,6 @@ def calculate(
     method: Method = "annuity",
     places: int = 2,
 ) -> Repayment:
-    """The payments of a loan of ``principal`` at ``annual_rate`` over ``months`` months."""
     try:
         plan = schedule.generate(principal, annual_rate, months, method=method, places=places)
     except ValueError as error:

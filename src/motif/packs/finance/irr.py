@@ -1,16 +1,4 @@
-"""Internal rate of return: the rate a period at which cash flows have a net present value of 0.
-
-``irr.calculate([-1000, 300, 400, 500])`` gives 0.08896339, about 8.9% a period. ``flows[0]``
-is at t=0, as for ``npv.calculate``; outflows are negative.
-
-The rate is searched for between -0.99 and 1000 (-99% to 100,000% a period): the range is
-scanned for a change in the sign of the net present value, then that bracket is halved in
-``Decimal`` arithmetic until it is narrower than ``10 ** -(places + 2)``. The rate is then
-rounded to ``places`` decimals (default 8) with ROUND_HALF_UP, so it is within
-``10 ** -places`` of a true root. Flows whose signs change more than once can have several
-rates; the lowest one the scan brackets is given. ``ValueError`` is raised when the flows are
-all of one sign, or when no rate in the range makes the net present value 0.
-"""
+"""Bisected in [-0.99, 1000] to ``10 ** -places``; the lowest root, or ValueError."""
 
 from collections.abc import Sequence
 from decimal import Decimal, localcontext
@@ -65,7 +53,6 @@ def _bracket(flows: Sequence[Decimal]) -> tuple[Decimal, Decimal] | Decimal:
 
 
 def calculate(flows: Sequence[Decimal | int | str], *, places: int = DEFAULT_PLACES) -> Decimal:
-    """The rate a period at which ``flows`` have a net present value of 0."""
     amounts = require_flows(MODULE, flows)
     digits = require_places(MODULE, places)
     if not any(flow > 0 for flow in amounts) or not any(flow < 0 for flow in amounts):

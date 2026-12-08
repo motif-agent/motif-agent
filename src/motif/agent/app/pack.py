@@ -42,13 +42,7 @@ def _require_base(base: object, name: str, group: str) -> None:
 
 
 class Pack(Module):
-    """A named extension: tools and blocks under ``<pack>.<subject>.<verb>``.
-
-    ``extends`` builds a pack on another of the same name: it starts with every tool, block,
-    check and agent of that pack and adds its own. An app includes one of them: both share the
-    name and the canonical IDs of the tools they have in common, so recipes, policies and audit
-    records do not change when an app moves from one to the other.
-    """
+    """Tools and blocks named ``<pack>.<subject>.<verb>``; ``extends`` adds to a same-named pack."""
 
     def __init__(
         self,
@@ -116,15 +110,13 @@ class Pack(Module):
 
 @dataclass(frozen=True)
 class FoundPack:
-    """An installed pack, found from its ``motif.packs`` entry point and not yet imported."""
-
     name: str
     target: str
     distribution: str | None
 
 
 def find_packs() -> tuple[FoundPack, ...]:
-    """List installed packs. Nothing is imported: an app uses a pack only by including it."""
+    """List installed packs without importing them."""
     found = (
         FoundPack(point.name, point.value, None if point.dist is None else point.dist.name)
         for point in entry_points(group=ENTRY_POINTS)

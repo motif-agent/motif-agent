@@ -1,5 +1,3 @@
-"""English measured amounts: ``2.5 kg``, ``30 square metres``, ``12 pounds``, ``20 percent``."""
-
 import re
 
 from motif.agent.contracts import ParsedQuantity
@@ -100,7 +98,6 @@ UNIT = re.compile(
 
 
 def _unit(body: str) -> tuple[str, str] | None:
-    """The unit at the end of ``body`` as (spelling, code): words first, then symbols."""
     word = UNIT.search(body)
     if word is not None and (word.start() == 0 or not body[word.start() - 1].isalpha()):
         return word.group(), WORDS[word.group().lower()]
@@ -111,7 +108,6 @@ def _unit(body: str) -> tuple[str, str] | None:
 
 
 def parse(text: str) -> ParsedQuantity:
-    """Read the whole text as a number followed by a unit of measure."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     body = text.strip()

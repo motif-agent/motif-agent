@@ -1,5 +1,3 @@
-"""Hangul syllables and jamo: ``한글`` ↔ ``ㅎㅏㄴㄱㅡㄹ``."""
-
 MODULE = "packs/ko/hangul.py"
 FIRST_SYLLABLE = 0xAC00
 LAST_SYLLABLE = 0xD7A3
@@ -11,11 +9,7 @@ FINALS = "\0ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈ�
 
 
 def decompose(text: str, *, initials: bool = False) -> str:
-    """Split each Hangul syllable into its letters. Other characters are kept as they are.
-
-    With ``initials=True`` only the first consonant of each syllable is kept, as in 초성
-    search: ``한글`` → ``ㅎㄱ``.
-    """
+    """Split syllables into letters; ``initials=True`` keeps only first consonants (초성)."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     letters: list[str] = []
@@ -42,11 +36,7 @@ def _syllable(initial: str, vowel: str, final: str = "") -> str:
 
 
 def compose(text: str) -> str:
-    """Join letters into syllables, the reverse of ``decompose``.
-
-    A consonant between two vowels starts the next syllable, so ``ㄱㅏㄴㅏ`` is ``가나``.
-    Letters that make no syllable are kept as they are.
-    """
+    """Join letters into syllables; a consonant between two vowels starts the next one."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     out: list[str] = []

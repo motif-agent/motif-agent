@@ -1,5 +1,3 @@
-"""What a profile may set for ``normalize``."""
-
 from collections.abc import Sequence
 
 from motif.agent.blocks.normalize.service import NormalizeStep

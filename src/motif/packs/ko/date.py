@@ -1,8 +1,3 @@
-"""Korean date rules for the standard ``date.resolve`` block: 내일, 다음 주 금요일, 3개월 후.
-
-``date.resolve(ctx, "다음 주 금요일", today=today, rules=ko.date.resolve)``.
-"""
-
 import re
 from calendar import monthrange
 from collections.abc import Iterable, Mapping
@@ -117,11 +112,7 @@ def _date_of(part: Mapping[str, Any], today: date) -> date | None:
 
 
 def resolve(expression: str, today: date) -> date | None:
-    """The one date a Korean expression names, counted from ``today``, or None.
-
-    None when the expression names no date, more than one, or a range (부터, 까지, 이후), so
-    that ``date.resolve`` can ask a model.
-    """
+    """The one date the expression names, or None to leave it to the model."""
     found = list(DATE_EXPRESSION.finditer(expression))
     if len(found) != 1 or UNMODELLED_QUALIFIER.match(expression, found[0].end()):
         return None

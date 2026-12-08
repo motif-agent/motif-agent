@@ -1,10 +1,3 @@
-"""OpenDART response envelopes: ``status`` ``000`` is success and ``013`` is no data.
-
-``extract(payload)`` gives the rows of a response's ``list``, an empty list for ``013``, and
-raises ``ResponseError`` for every other status, such as ``010`` (unregistered key) or ``020``
-(request limit exceeded).
-"""
-
 from collections.abc import Mapping
 from typing import Any
 
@@ -29,8 +22,6 @@ STATUSES = {
 
 
 class ResponseError(RuntimeError):
-    """OpenDART refused the request or answered with something that is not its envelope."""
-
     def __init__(self, status: str, message: str) -> None:
         super().__init__(f"{MODULE}: status {status}: {message}")
         self.status = status

@@ -1,18 +1,4 @@
-"""Verifiers that recompute released loan figures instead of trusting them.
-
-``RepaymentVerifier`` checks a released schedule, in the shape of ``Schedule.to_dict``: each
-month's interest is the balance before it times ``annual_rate / 12``, rounded to ``places``
-with ROUND_HALF_UP; each payment is its interest plus its principal part; each balance is the
-one before less the principal part; the balance ends at 0; the principal parts add up to the
-loan; and the parts follow the method (equal payments, equal principal or principal at the
-end). ``InterestVerifier`` recomputes an amount released in the shape of ``Interest.to_dict``.
-
-Give ``field`` (a dotted path such as ``loan.schedule``) when the figures are inside a larger
-released value. A missing field gives ``UNKNOWN`` with ``field_missing``; a value that cannot be
-read gives ``FAIL`` with ``field_invalid``; figures that do not add up give ``FAIL`` with
-``schedule_mismatch``, ``interest_mismatch``, ``payment_mismatch``, ``balance_mismatch``,
-``balance_unpaid``, ``principal_mismatch``, ``method_mismatch`` or ``days_mismatch``.
-"""
+"""Verifiers that recompute released loan figures; ``field`` is a dotted path to them."""
 
 import json
 from collections.abc import Iterator, Sequence
@@ -89,8 +75,6 @@ def _result(diagnostics: Sequence[Diagnostic]) -> VerificationResult:
 
 
 class RepaymentVerifier:
-    """Passes a released loan schedule only when its figures add up."""
-
     verifier_version = "1"
 
     def __init__(
@@ -191,8 +175,6 @@ class RepaymentVerifier:
 
 
 class InterestVerifier:
-    """Passes a released interest amount only when recomputing it gives the same figure."""
-
     verifier_version = "1"
 
     def __init__(

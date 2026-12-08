@@ -1,12 +1,4 @@
-"""The Korea locale pack.
-
-``from motif.packs.kr import identifier, phone, patterns``. Agents get ``kr.identifier.validate``,
-``kr.identifier.detect``, ``kr.phone.validate`` and ``kr.phone.normalize`` once an app includes
-``pack``. ``patterns.PATTERNS`` adds Korean phone, registration, passport and licence numbers
-to the standard ``pii.mask`` patterns; ``profile`` gives them to ``pii.mask`` and
-``PiiVerifier`` for a whole runtime. With Korean text, merge it with the ``ko`` profile:
-``Runtime.development(profile=Profile.merge(ko.profile, kr.profile))``.
-"""
+"""The Korea locale pack."""
 
 from motif.agent.app.pack import Pack
 from motif.agent.blocks import pii

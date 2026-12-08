@@ -1,15 +1,3 @@
-"""The OpenDART provider: its origin and the transport that adds the API key.
-
-An app registers the provider once, and the pack's blocks reach OpenDART only through it, so
-every request is a mediated, audited ``model_call`` on ``dart.http``::
-
-    app.provider(dart.PROVIDER, origins=[dart.ORIGIN], transport=dart.KeyTransport())
-
-``KeyTransport`` takes the key as an argument or from the ``DART_API_KEY`` environment
-variable, and adds it as the ``crtfc_key`` query parameter only on the way out, after
-mediation: the audited request, the journal and any error message never hold it.
-"""
-
 import os
 from typing import TYPE_CHECKING, Any
 
@@ -24,11 +12,7 @@ KEY_PARAMETER = "crtfc_key"
 
 
 class KeyTransport:
-    """An upstream transport for ``app.provider`` that adds the OpenDART key to each request.
-
-    ``upstream`` is the transport that sends the request; by default the one ``app.provider``
-    would use, which honours the proxy environment. The app closes neither: call ``aclose``.
-    """
+    """Adds the key (argument or ``DART_API_KEY``) after mediation; the caller closes it."""
 
     def __init__(self, key: str | None = None, *, upstream: Any = None) -> None:
         found = os.environ.get(ENVIRONMENT, "") if key is None else key

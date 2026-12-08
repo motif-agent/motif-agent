@@ -54,6 +54,21 @@ def test_a_new_pack_is_scaffolded_and_registered_with_the_core(
     finally:
         sys.modules.pop("motif.packs.acme", None)
     assert namespace["acme"].pack.group == "domain"
+    glossary = (project / "tests" / "test_acme_glossary.py").read_text(encoding="utf-8")
+    assert (source / "glossary.py").is_file() and "glossary.AVOID" in glossary
+
+
+@pytest.mark.parametrize(
+    ("name", "group", "declared", "glossary"),
+    [("ja", "language", 'languages=["ja"]', False), ("jp", "locale", 'locales=["JP"]', True)],
+)
+def test_language_and_locale_packs_declare_their_codes(
+    copy: Path, name: str, group: str, declared: str, glossary: bool
+) -> None:
+    assert new_pack.main([name, "--group", group, "--root", str(copy), "--no-lock"]) == 0
+    source = copy / "packs" / group / name / "src" / "motif" / "packs" / name
+    assert declared in (source / "__init__.py").read_text(encoding="utf-8")
+    assert (source / "glossary.py").exists() is glossary
 
 
 @pytest.mark.parametrize(

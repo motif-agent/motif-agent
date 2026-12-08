@@ -4,10 +4,9 @@ from itertools import islice
 from types import MappingProxyType
 
 from motif.agent.contracts import ParsedNumber
+from motif.agent.contracts.number import MAX_DIGITS, PRECISION, convert, normalize, search
 
 MODULE = "packs/zh/number.py"
-MAX_DIGITS = 40
-PRECISION = 2 * MAX_DIGITS
 MAX_RUN = 32
 WINDOW = 16
 DIGITS = MappingProxyType(
@@ -113,10 +112,6 @@ class _Unreadable(Exception):
     """A problem that ``parse`` reports as a ValueError and ``extract`` skips."""
 
 
-def _integral(value: Decimal) -> Decimal:
-    return value.quantize(Decimal(1)) if value == value.to_integral_value() else value.normalize()
-
-
 def _digits(text: str) -> Decimal:
     if len(text) > MAX_DIGITS:
         raise _Unreadable(f"has more than {MAX_DIGITS} digits")
@@ -124,9 +119,10 @@ def _digits(text: str) -> Decimal:
 
 
 def _arabic(token: str) -> Decimal:
-    if len(token) - token.count(",") - token.count(".") > MAX_DIGITS:
+    value = convert(token)
+    if value is None:
         raise _Unreadable(f"has more than {MAX_DIGITS} digits")
-    return Decimal(token.replace(",", ""))
+    return value
 
 
 def _hanzi(text: str) -> Decimal:
@@ -234,7 +230,7 @@ def parse(text: str) -> ParsedNumber:
         end = len(text.rstrip())
         sign = Decimal(-1) if negative else Decimal(1)
         exact = not (before or after or about)
-        return ParsedNumber(_integral(sign * value), exact, text[start:end], start, end)
+        return ParsedNumber(normalize(sign * value), exact, text[start:end], start, end)
 
 
 def _counted(plain: str, end: int) -> bool:
@@ -258,12 +254,12 @@ def _reading(text: str, plain: str, match: re.Match[str]) -> ParsedNumber | None
             value, about = _value(plain[start:end], year=year)
         except _Unreadable:
             continue
-        sign = SIGN_BEFORE.search(plain, max(0, start - WINDOW), start)
+        sign = search(SIGN_BEFORE, plain, start, window=WINDOW)
         if sign is not None:
             start, value = sign.start(), -value
-        approximate = APPROXIMATE_BEFORE.search(plain, max(0, start - WINDOW), start)
+        approximate = search(APPROXIMATE_BEFORE, plain, start, window=WINDOW)
         exact = not (approximate or about or plain.startswith(APPROXIMATE_AFTER, end))
-        return ParsedNumber(_integral(value), exact, text[start:end], start, end)
+        return ParsedNumber(normalize(value), exact, text[start:end], start, end)
     return None
 
 

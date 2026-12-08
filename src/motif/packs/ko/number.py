@@ -3,12 +3,10 @@ from decimal import Decimal, localcontext
 from types import MappingProxyType
 
 from motif.agent.contracts import ParsedNumber
+from motif.agent.contracts.number import MAX_DIGITS, PRECISION, WINDOW, convert, normalize, search
 
 MODULE = "packs/ko/number.py"
 MAX_LENGTH = 100
-MAX_DIGITS = 40
-WINDOW = 32
-PRECISION = 80
 DIGITS = MappingProxyType(
     {
         "영": 0,
@@ -168,10 +166,6 @@ def _approximate_before(before: str) -> bool:
     )
 
 
-def _integral(value: Decimal) -> Decimal:
-    return value.quantize(Decimal(1)) if value == value.to_integral_value() else value.normalize()
-
-
 def _native(text: str) -> int | None:
     if text in NATIVE_ALONE:
         return NATIVE_ALONE[text]
@@ -194,9 +188,10 @@ def _advance(state: State, kind: str | None, token: str) -> State | str:
             return "has two numbers in a row"
         if kind != "arabic":
             return total, section, Decimal(DIGITS[token]), last_small, last_big
-        if len(token) > MAX_DIGITS and sum(digit.isdigit() for digit in token) > MAX_DIGITS:
+        value = convert(token)
+        if value is None:
             return f"has a number longer than {MAX_DIGITS} digits"
-        return total, section, Decimal(token.replace(",", "")), last_small, last_big
+        return total, section, value, last_small, last_big
     if token in SMALL_UNITS:
         unit = SMALL_UNITS[token]
         if unit >= last_small:
@@ -279,7 +274,7 @@ def _read(text: str) -> tuple[Decimal, bool]:
         value = _spoken_decimal(body, text)
     else:
         value = _sino(body)
-    return _integral(sign * value), exact
+    return normalize(sign * value), exact
 
 
 def parse(text: str) -> ParsedNumber:
@@ -373,9 +368,8 @@ def _sign_start(text: str, start: int) -> int:
         return start if guard.isalnum() or guard in (".", ",") else start - 1
     if "스" not in before:
         return start
-    window = max(0, start - WINDOW)
-    spoken = SPOKEN_SIGN.search(text[window:start])
-    return start if spoken is None else window + spoken.start()
+    spoken = search(SPOKEN_SIGN, text, start)
+    return start if spoken is None else spoken.start()
 
 
 def _numbered(text: str, start: int) -> bool:
@@ -405,7 +399,7 @@ def _reading(text: str, start: int) -> ParsedNumber | None:
         value = _value(state) if begin == start else -_value(state)
         before = text[max(0, begin - WINDOW) : begin].rstrip()
         exact = not _approximate_before(before) and not _approximate_after(text, end)
-        return ParsedNumber(_integral(value), exact, text[begin:end], begin, end)
+        return ParsedNumber(normalize(value), exact, text[begin:end], begin, end)
     return None
 
 

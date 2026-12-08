@@ -87,6 +87,8 @@ from motif.agent.sdk.release.verification import (
 )
 
 if TYPE_CHECKING:
+    import httpx2
+
     from motif.agent.sdk.agents.decorators import Registered
     from motif.agent.sdk.execution.runtime import Runtime
 
@@ -768,6 +770,18 @@ class Context:
 
     async def model(self, name: str, value: Any) -> Any:
         return await self.invoke(OperationKind.MODEL_CALL, name, MODEL_ACTION, value)
+
+    def http(self, provider: str, **options: Any) -> "httpx2.AsyncClient":
+        """An HTTP client for a provider the app registered with ``app.provider(...)``.
+
+        Every request is permission-checked, held to the provider's origins and audited as
+        ``model_call:<provider>.http``; the provider's transport may add credentials after
+        that, so they never reach the audit. The client closes with the run. Blocks of
+        integration packs call external services through it.
+        """
+        from motif.agent.app.http import HttpHandle
+
+        return HttpHandle(provider).client(self, **options)
 
     def anthropic(self, provider: str = "anthropic", **options: Any) -> Any:
         from motif.agent.app.http import anthropic_client

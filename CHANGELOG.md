@@ -107,6 +107,12 @@
 
 - `ParserProvider.media_types`: Provider가 읽는 미디어 타입입니다. 기본값은 이전과 같은 PDF·PNG·JPEG이고, 포맷 Pack의 Provider는 자기 형식을 선언합니다. `document.parse`는 모델에는 이전 목록을, Parser Provider에는 그 Provider의 목록을 적용합니다.
 
+### 외부 호출: `ctx.http(provider)`
+
+- `app.provider(name, origins=[...])`로 등록한 provider의 HTTP 클라이언트를 블록 안에서 얻습니다. 앱 객체 없이 `ctx`만 있으면 됩니다.
+- 모든 요청은 권한 검사를 받고, 허용된 origin으로만 나가며, `model_call:<provider>.http`로 감사됩니다. 클라이언트는 실행이 끝나면 닫힙니다.
+- 연동 Pack은 이 API로 외부 서비스를 부릅니다. provider의 transport가 붙이는 인증 정보는 중재가 끝난 뒤에 더해지므로 감사 기록에 남지 않습니다.
+
 ### Pack: `finance`
 
 - 이자, 대출 상환, NPV, IRR을 `Decimal`로 결정적으로 계산합니다. 모델이나 네트워크를 부르지 않습니다.
@@ -127,7 +133,7 @@
 - 금융감독원 OpenDART 전자공시 API 연동 Pack입니다.
 - `dart.filing.fetch`: 고유번호, 기간, 공시 유형으로 공시 목록을 조회합니다.
 - `dart.statement.fetch`: 사업연도, 보고서 코드(11011~11014), 연결·별도(CFS·OFS)로 주요 계정을 조회합니다. 금액은 `Decimal`이고 `-`는 `None`입니다.
-- 두 조회는 `ctx`가 필요해서 블록으로 만들었습니다. 요청은 앱에 등록한 `dart` provider를 거쳐 권한 검사와 감사를 받습니다.
+- 두 조회는 `ctx`가 필요해서 블록으로 만들었습니다. 요청은 `ctx.http("dart")`로 앱에 등록한 `dart` provider를 거쳐 권한 검사와 감사를 받습니다.
 - API 키(`DART_API_KEY`)는 중재가 끝난 뒤 `KeyTransport`가 붙이므로 감사 기록에 남지 않습니다.
 - 상태 코드 000은 정상, 013은 빈 결과로 읽고, 그 밖의 코드는 `ResponseError`로 처리합니다.
 

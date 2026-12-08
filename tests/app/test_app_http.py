@@ -54,6 +54,25 @@ async def test_the_handle_gives_a_mediated_client_that_closes_with_the_run() -> 
     assert other == 200 and clients[0] is not clients[1]
 
 
+async def test_ctx_http_gives_the_same_mediated_client_to_a_block() -> None:
+    seen: list[httpx2.Request] = []
+    app = app_with_provider(seen)
+
+    @app.agent
+    async def fetch(ctx: Context) -> int:
+        client = ctx.http("anthropic")
+        return (await client.get(f"{API}/ping")).status_code
+
+    @app.agent
+    async def unknown(ctx: Context) -> Any:
+        return ctx.http("missing")
+
+    assert await app.arun(fetch) == 200
+    assert len(seen) == 1
+    with pytest.raises(SdkError, match="'missing' is not registered"):
+        await app.arun(unknown)
+
+
 async def test_a_disallowed_origin_is_refused_by_the_provider() -> None:
     app = app_with_provider([])
 

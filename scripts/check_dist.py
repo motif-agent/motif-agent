@@ -79,7 +79,7 @@ def artifacts(dist: Path, version: str) -> tuple[Path, Path]:
 def source_files() -> set[str]:
     return {
         path.relative_to(PACKAGE_ROOT).as_posix()
-        for path in (PACKAGE_ROOT / "motif" / "agent").rglob("*")
+        for path in (PACKAGE_ROOT / "motif").rglob("*")
         if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
     }
 
@@ -89,14 +89,15 @@ def check_wheel(wheel: Path, meta: dict[str, Any], version: str) -> None:
         names = set(archive.namelist())
         info = f"motif_agent-{version}.dist-info"
         packaged = {name for name in names if not name.startswith(info + "/")}
+        for marker in ("motif/__init__.py", "motif/packs/__init__.py"):
+            if marker in names:
+                fail(f"wheel must keep namespace packages without {marker}")
         missing = source_files() - packaged
         if missing:
             fail(f"wheel is missing source files: {sorted(missing)[:10]}")
         extra = packaged - source_files()
         if extra:
             fail(f"wheel carries files that are not package sources: {sorted(extra)[:10]}")
-        if "motif/__init__.py" in names:
-            fail("wheel must keep motif a namespace package (no motif/__init__.py)")
         if f"{info}/licenses/LICENSE" not in names:
             fail("wheel is missing its LICENSE")
         metadata = email.parser.Parser().parsestr(archive.read(f"{info}/METADATA").decode())

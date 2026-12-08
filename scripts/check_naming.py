@@ -1,6 +1,7 @@
 """Check public names: import paths, standard block names and installed packs."""
 
 import argparse
+import hashlib
 import importlib
 import inspect
 import re
@@ -33,7 +34,18 @@ ABBREVIATIONS = {
     "fin": "finance",
     "norm": "normalize",
 }
-TIERS = frozenset({"advanced", "basic", "enterprise", "free", "lite", "paid", "premium", "pro"})
+RESERVED_DIGESTS = frozenset(
+    {
+        "07ed400759a0f606a8b5bfa84712aabe7d1b1c45cb6536c8a5727446b6647b84",
+        "268ad70eb5bc4737a2ae28162cbca30118cc94520e49ef1ac5f72c85d3f2caa9",
+        "870dc23d21836b97b58a7753922edc8512764e83c02586f3d8f14c11f760550b",
+        "9b97ac5e767e5393cd0eed09a8e51b6f3775eba38f792593ea016e8ba9e996b0",
+        "ad95d5fa651ba86d8923fe1238d24a4f1988a752acfe426ac72ac7c04471bc17",
+        "c5df50f999eb649abc0cd48c40907fe29c5ba71e4534a5cc63ae6e3d26234f1d",
+        "d21f85ea38166303ce58e06134b5cc4a5c900c409ab2a500ff7c9225109a09bb",
+        "fbb7b5bf4ca348eeeebf8cc3660712859a5a1fbf18e83217a57ce203fb51d5c2",
+    }
+)
 STANDARD_NUMBER = re.compile(r"^(base|crc|iso|md|sha|utf)\d+$")
 PACKS_PACKAGE = "motif.packs"
 BLOCKS_PACKAGE = "motif.agent.blocks"
@@ -65,14 +77,18 @@ EXEMPT_FUNCTIONS: Mapping[str, Exempt] = MappingProxyType(
 )
 
 
+def is_reserved(part: str) -> bool:
+    return hashlib.sha256(part.encode()).hexdigest() in RESERVED_DIGESTS
+
+
 def part_problems(part: str) -> Iterator[str]:
     if not PART.fullmatch(part):
         yield f"{part!r} is not lowercase letters and digits without underscores"
         return
     if part in ABBREVIATIONS:
         yield f"{part!r} is an abbreviation; write {ABBREVIATIONS[part]!r}"
-    if part in TIERS:
-        yield f"{part!r} names a tier, not a capability"
+    if is_reserved(part):
+        yield f"{part!r} is a reserved word; name what it does"
     if any(character.isdigit() for character in part) and not STANDARD_NUMBER.fullmatch(part):
         yield f"{part!r} has digits but is not a standard name such as iso20022"
 
@@ -251,7 +267,7 @@ def main(argv: list[str] | None = None) -> int:
     options = parser.parse_args(argv)
     failures = path_problems()
     if not failures:
-        print("ok  public import paths have no underscores, abbreviations or tiers")
+        print("ok  public import paths have no underscores, abbreviations or reserved words")
     blocks = block_problems()
     failures += blocks
     if not blocks:

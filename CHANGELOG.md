@@ -243,6 +243,7 @@
 - CI의 postgres 작업이 Postgres 저널 계약 테스트도 실행합니다.
 - `scripts/check_naming.py`가 타입을 적은 용어표(`AVOID: MappingProxyType[...] = ...`, `new_pack.py`가 만드는 형식)도 읽습니다. 전에는 이 형식의 `AVOID`를 빈 표로 읽어 검사를 건너뛰었습니다.
 - CONTRIBUTING을 코어와 Pack 전체의 규칙으로 다시 정리했습니다. 코드가 따르는 관례(모듈 배치, 오류 종류, 동사별 응답, 선택 의존성, 상한 이름)를 더했고, 규칙과 어긋나는 현재 코드를 "알려진 예외"에 모았습니다.
+- CONTRIBUTING 14절에 자동 검사 전체 목록을 적었습니다: Makefile과 CI·배포 작업, ruff·mypy·pytest 설정, 검사 스크립트마다의 조건과 범위와 예외 목록, 저장소 규칙 테스트, 팩 격리 테스트, 배포본 검사.
 - 어디서도 쓰지 않던 내부 코드를 지웠습니다: `InMemoryReplayGuard`, `DelegationRule`, `TenantBoundary`, `BatchEffectJournal`, `validate_security_config`, `profile_requirements`, `LEGACY_FORMAT`, `RELEASE_EVENT_ATTRIBUTES`, `sdk.execution.runtime`의 재수출.
 
 **호환되지 않는 변경**: 선택 인자를 키워드 전용으로 바꿨습니다.

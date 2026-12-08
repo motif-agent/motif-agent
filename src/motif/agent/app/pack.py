@@ -31,8 +31,27 @@ def _codes(values: Iterable[str], pattern: re.Pattern[str], what: str) -> tuple[
     return codes
 
 
+def _require_base(base: object, name: str, group: str) -> None:
+    if not isinstance(base, Pack):
+        raise SdkError(f"{MODULE}: extends: {base!r} is not a Pack")
+    if base.name != name:
+        raise SdkError(
+            f"{MODULE}: extends: {name!r} cannot extend {base.name!r}; a pack extends the pack "
+            "of its own name, so that the tools they share keep their canonical IDs"
+        )
+    if base.group != group:
+        raise SdkError(f"{MODULE}: extends: {name!r} must keep the group {base.group!r}")
+
+
 class Pack(Module):
-    """A named extension: tools and blocks under ``<pack>.<subject>.<verb>``."""
+    """A named extension: tools and blocks under ``<pack>.<subject>.<verb>``.
+
+    ``extends`` builds a pack on another of the same name: it starts with every tool, block,
+    check and agent of that pack and adds its own. The two ship as separate distributions
+    (``distribution`` and ``license`` say which), and an app includes one of them: both share
+    the name and the canonical IDs of the tools they have in common, so recipes, policies and
+    audit records do not change when an app moves from one to the other.
+    """
 
     def __init__(
         self,
@@ -45,6 +64,7 @@ class Pack(Module):
         distribution: str = "public",
         requires: Iterable[str] = (),
         calls: Iterable[Any] | None = None,
+        extends: "Pack | None" = None,
     ) -> None:
         require_part(name, "pack")
         if name in RESERVED:
@@ -57,7 +77,12 @@ class Pack(Module):
             )
         if license is not None and (not isinstance(license, str) or not license.strip()):
             raise SdkError(f"{MODULE}: license: {license!r} must be an SPDX expression")
+        if extends is not None:
+            _require_base(extends, name, group)
         super().__init__(name, requires=requires, calls=calls)
+        if extends is not None:
+            self._declarations = extends.declarations.copy()
+        self.extends = extends
         self.group = group
         self.languages = _codes(languages, LANGUAGE, "languages")
         self.locales = _codes(locales, LOCALE, "locales")

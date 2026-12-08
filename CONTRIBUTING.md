@@ -50,6 +50,33 @@
 
 예외 목록(`ALLOWED`)은 비어 있습니다. 언어나 국가 자료는 예외로 두지 말고 Pack에 두세요. 예외는 언어 자료가 아닌데 검사에 걸리는 경우에만, 사유를 적어 추가합니다. 대상이 사라진 예외는 검사가 실패로 보고합니다.
 
+## 기본 Pack과 확장 Pack
+
+같은 이름의 Pack을 두 배포로 나눌 수 있습니다. 기본 Pack은 이 저장소(`motif.packs.<이름>`)에 두고, 확장 Pack은 별도 배포(예: `motif.vault.<이름>`)에 둡니다.
+
+```python
+# 별도 배포의 확장 Pack
+from motif.agent import Pack
+from motif.packs.finance import pack as base
+
+pack = Pack(
+    "finance", group="domain", distribution="private", license="LicenseRef-...", extends=base
+)
+
+@pack.tool(name="portfolio.optimize")   # 기본 Pack에 없는 도구만 더함
+async def optimize(...): ...
+```
+
+- `extends=`로 만든 확장 Pack은 기본 Pack의 도구·블록·검증기·에이전트를 모두 가진 채로 시작하고, 자기 것을 더합니다.
+- 이름과 group은 기본 Pack과 같아야 합니다. 그래야 두 Pack에 공통인 도구의 정식 ID(`finance.npv.calculate`)가 같고, 앱이 둘 사이를 옮겨도 레시피, 정책, 감사 기록이 바뀌지 않습니다.
+- 앱은 둘 중 하나만 `app.include`합니다. 같은 이름의 Pack을 둘 다 넣으면 거부됩니다.
+- 확장 Pack은 기본 Pack의 도구를 다시 등록할 수 없습니다. 같은 정식 ID는 같은 동작이어야 재실행과 감사가 일관되기 때문입니다. 더 나은 구현은 새 이름으로 더합니다.
+- 확장 Pack은 자기가 확장하는 기본 Pack만 import할 수 있습니다. 다른 Pack은 import하지 않는다는 규칙의 유일한 예외입니다.
+- 기본 Pack은 그것만으로 완결되어야 합니다. 확장 Pack이 있어야 동작하는 자리를 남기지 않습니다.
+- 확장 Pack의 Profile은 기본 Pack의 Profile과 합치지 않고, 필요한 설정을 모두 담은 자기 Profile을 따로 둡니다(`Profile.merge`는 같은 설정이 두 번 나오면 거부합니다).
+- 두 배포 모두 entry point 그룹 `motif.packs`에 같은 이름으로 등록합니다. `motif-agent pack list`는 둘을 배포 이름과 함께 보여 줍니다.
+- 공개 이름에는 등급을 나타내는 말(`pro`, `premium`, `enterprise` 등)을 쓰지 않습니다. 이름 검사가 거부합니다. 구분은 `distribution`과 `license`, 그리고 배포 위치로 합니다.
+
 ## 이름
 
 공개 이름 규칙은 `motif.agent.sdk.naming`과 `scripts/check_naming.py`를 따릅니다. 이름의 각 부분은 밑줄 없는 소문자와 숫자로 쓰고, 동작은 `VERBS`에 있는 동사로 씁니다.

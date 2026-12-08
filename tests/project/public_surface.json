@@ -55,7 +55,8 @@
    "license:keyword_only=",
    "distribution:keyword_only=",
    "requires:keyword_only=",
-   "calls:keyword_only="
+   "calls:keyword_only=",
+   "extends:keyword_only="
   ],
   "Permission": [
    "resource:positional_or_keyword",
@@ -160,7 +161,8 @@
    "license:keyword_only=",
    "distribution:keyword_only=",
    "requires:keyword_only=",
-   "calls:keyword_only="
+   "calls:keyword_only=",
+   "extends:keyword_only="
   ],
   "find_packs": [],
   "load_pack": [
@@ -2071,10 +2073,18 @@
   ]
  },
  "motif.packs.en": {
+  "date": "module",
   "number": "module",
   "pack": "Pack",
   "period": "module",
+  "profile": "Profile",
   "quantity": "module"
+ },
+ "motif.packs.en.date": {
+  "resolve": [
+   "expression:positional_or_keyword",
+   "today:positional_or_keyword"
+  ]
  },
  "motif.packs.en.number": {
   "extract": [
@@ -2184,10 +2194,18 @@
   ]
  },
  "motif.packs.zh": {
+  "date": "module",
   "number": "module",
   "pack": "Pack",
   "period": "module",
+  "profile": "Profile",
   "quantity": "module"
+ },
+ "motif.packs.zh.date": {
+  "resolve": [
+   "expression:positional_or_keyword",
+   "today:positional_or_keyword"
+  ]
  },
  "motif.packs.zh.number": {
   "extract": [

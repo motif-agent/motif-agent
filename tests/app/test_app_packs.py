@@ -1,4 +1,5 @@
 from importlib.metadata import EntryPoint
+from typing import Any
 
 import pytest
 
@@ -132,6 +133,73 @@ def test_a_public_and_a_private_pack_cannot_register_one_canonical_name() -> Non
     app.include(public)
     with pytest.raises(SdkError, match="already included"):
         app.include(private)
+
+
+def base_finance() -> tuple[Pack, Any]:
+    base = Pack("finance", group="domain", license="Apache-2.0")
+
+    @base.tool(name="npv.calculate")
+    async def npv(rate: str) -> str:
+        return f"npv {rate}"
+
+    return base, npv
+
+
+def test_a_pack_extends_the_pack_of_its_name_and_adds_its_own_tools() -> None:
+    base, npv = base_finance()
+    extended = Pack(
+        "finance", group="domain", license="LicenseRef-Vendor", distribution="private", extends=base
+    )
+
+    @extended.tool(name="irr.calculate")
+    async def irr(flows: str) -> str:
+        return f"irr {flows}"
+
+    assert extended.extends is base and base.extends is None
+    assert [d.registered.route[1:] for d in extended.declarations.tools] == [
+        ("finance.npv", "calculate"),
+        ("finance.irr", "calculate"),
+    ]
+    assert [d.registered.route[1:] for d in base.declarations.tools] == [
+        ("finance.npv", "calculate")
+    ]
+
+    app = development()
+    app.include(extended)
+    with pytest.raises(SdkError, match="already included"):
+        app.include(base)
+
+    @app.agent
+    async def both(ctx: Context) -> list[str]:
+        return [await ctx.tool(npv, "5%"), await ctx.tool(irr, "-100,110")]
+
+    assert app.run(both) == ["npv 5%", "irr -100,110"]
+
+
+def test_an_extension_cannot_register_a_tool_of_its_base_again() -> None:
+    base, _ = base_finance()
+    extended = Pack("finance", group="domain", distribution="private", extends=base)
+    with pytest.raises(SdkError, match="already registered"):
+
+        @extended.tool(name="npv.calculate")
+        async def npv(rate: str) -> str:
+            return rate
+
+
+@pytest.mark.parametrize(
+    ("name", "group", "base", "message"),
+    [
+        ("loan", "domain", "base", "a pack extends the pack of its own name"),
+        ("finance", "format", "base", "must keep the group 'domain'"),
+        ("finance", "domain", "module", "is not a Pack"),
+    ],
+)
+def test_an_extension_keeps_the_name_and_group_of_its_base(
+    name: str, group: str, base: str, message: str
+) -> None:
+    extends = base_finance()[0] if base == "base" else Module("finance")
+    with pytest.raises(SdkError, match=message):
+        Pack(name, group=group, extends=extends)  # type: ignore[arg-type]
 
 
 SHIPPED = Pack("ko", group="language", languages=["ko"], license="Apache-2.0")

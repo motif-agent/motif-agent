@@ -1,0 +1,69 @@
+"""Korean telephone numbers: ``+82 10-1234-5678`` → ``010-1234-5678``."""
+
+import re
+
+from motif.agent.contracts import Validation
+
+MODULE = "packs/kr/phone.py"
+SEPARATORS = re.compile(r"[-.\s()]")
+AREA_CODES = (
+    "02",
+    *(
+        f"0{area}{line}"
+        for area, lines in (("3", "123"), ("4", "1234"), ("5", "12345"))
+        for line in lines
+    ),
+    *(f"06{line}" for line in "1234"),
+)
+# prefix -> allowed lengths of the rest
+PREFIXES: dict[str, tuple[int, ...]] = {
+    "010": (8,),
+    **dict.fromkeys(("011", "016", "017", "018", "019"), (7, 8)),
+    "070": (8,),
+    "080": (7,),
+    **dict.fromkeys(AREA_CODES, (7, 8)),
+}
+REPRESENTATIVE = re.compile(r"^1[568]\d{6}$")
+
+
+def _digits(text: str) -> str:
+    digits = SEPARATORS.sub("", text)
+    if digits.startswith("+82"):
+        rest = digits[3:]
+        digits = rest if rest.startswith("0") else "0" + rest
+    elif digits.startswith("0082"):
+        digits = "0" + digits[4:].removeprefix("0")
+    return digits
+
+
+def _formatted(digits: str) -> str | None:
+    if REPRESENTATIVE.fullmatch(digits):
+        return f"{digits[:4]}-{digits[4:]}"
+    for prefix in sorted(PREFIXES, key=len, reverse=True):
+        rest = digits[len(prefix) :]
+        if digits.startswith(prefix) and len(rest) in PREFIXES[prefix] and rest.isdigit():
+            middle = len(rest) - 4
+            return f"{prefix}-{rest[:middle]}-{rest[middle:]}"
+    return None
+
+
+def validate(text: str) -> Validation:
+    """Check that text is a Korean telephone number and give it in its hyphenated form."""
+    if not isinstance(text, str):
+        raise ValueError(f"{MODULE}: text: must be a string")
+    digits = _digits(text)
+    formatted = _formatted(digits) if digits.isascii() and digits.isdigit() else None
+    if formatted is None:
+        return Validation(False, text.strip(), "not a Korean telephone number")
+    return Validation(True, formatted)
+
+
+def normalize(text: str) -> str:
+    """The hyphenated form of a Korean telephone number; refuse anything else."""
+    checked = validate(text)
+    if not checked.valid:
+        raise ValueError(f"{MODULE}: text: {text!r} is {checked.reason}")
+    return checked.value
+
+
+__all__ = ["normalize", "validate"]

@@ -1085,6 +1085,11 @@
    "text:positional_or_keyword",
    "start:positional_or_keyword",
    "end:positional_or_keyword"
+  ],
+  "Validation": [
+   "valid:positional_or_keyword",
+   "value:positional_or_keyword",
+   "reason:positional_or_keyword="
   ]
  },
  "motif.agent.contracts.date": {
@@ -1133,6 +1138,13 @@
    "text:positional_or_keyword",
    "start:positional_or_keyword",
    "end:positional_or_keyword"
+  ]
+ },
+ "motif.agent.contracts.validation": {
+  "Validation": [
+   "valid:positional_or_keyword",
+   "value:positional_or_keyword",
+   "reason:positional_or_keyword="
   ]
  },
  "motif.agent.devtools": {
@@ -2036,6 +2048,45 @@
  },
  "motif.packs.ko.quantity": {
   "parse": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.kr": {
+  "identifier": "module",
+  "pack": "Pack",
+  "patterns": "module",
+  "phone": "module"
+ },
+ "motif.packs.kr.identifier": {
+  "Identifier": [
+   "kind:positional_or_keyword",
+   "value:positional_or_keyword",
+   "valid:positional_or_keyword",
+   "start:positional_or_keyword",
+   "end:positional_or_keyword"
+  ],
+  "KINDS": "tuple",
+  "Kind": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "detect": [
+   "text:positional_or_keyword"
+  ],
+  "validate": [
+   "value:positional_or_keyword",
+   "kind:positional_or_keyword"
+  ]
+ },
+ "motif.packs.kr.patterns": {
+  "KOREAN_PATTERNS": "mappingproxy",
+  "PATTERNS": "mappingproxy"
+ },
+ "motif.packs.kr.phone": {
+  "normalize": [
+   "text:positional_or_keyword"
+  ],
+  "validate": [
    "text:positional_or_keyword"
   ]
  }

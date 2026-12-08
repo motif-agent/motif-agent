@@ -27,6 +27,7 @@ motif-agent = "motif.agent.devtools.cli:main"
 
 [project.entry-points."motif.packs"]
 ko = "motif.packs.ko:pack"
+kr = "motif.packs.kr:pack"
 
 [project.optional-dependencies]
 pymupdf = ["pymupdf>=1.24"]

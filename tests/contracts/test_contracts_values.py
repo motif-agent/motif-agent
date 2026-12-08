@@ -73,3 +73,22 @@ def test_dates_periods_quantities_and_money_serialize_as_text() -> None:
 def test_values_outside_the_contract_are_refused(build: Any, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         build()
+
+
+def test_a_validation_carries_a_reason_only_when_invalid() -> None:
+    from motif.agent.contracts import Validation
+
+    assert Validation(True, "124-81-00998").to_dict() == {
+        "valid": True,
+        "value": "124-81-00998",
+        "reason": None,
+    }
+    assert Validation(False, "x", "too short").reason == "too short"
+    for build, message in (
+        (lambda: Validation(True, "x", "why"), r"a valid value has no reason"),
+        (lambda: Validation(False, "x"), r"an invalid value needs a reason"),
+        (lambda: Validation(unchecked(1), "x"), r"valid: must be True or False"),
+        (lambda: Validation(True, unchecked(1)), r"value: must be a string"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            build()

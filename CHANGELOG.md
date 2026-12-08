@@ -27,6 +27,16 @@
 - 날짜는 표준 블록 `date.resolve`가, 텍스트 정리는 `normalize`가 이미 한국어를 처리하므로 `ko`에 두지 않았습니다.
 - 공개 API 스냅샷과 coverage가 `motif.packs`도 포함합니다.
 
+### Pack: `kr` (대한민국)
+
+- `identifier.validate(value, kind)`: 사업자등록번호(`business`)와 법인등록번호(`corporate`)는 검증 숫자까지, 주민·외국인등록번호(`resident`)는 생년월일과 성별 숫자를 확인합니다. 2020년 10월 이후 주민등록번호에는 검증 숫자가 없어서 검증 숫자는 보지 않습니다. 결과는 공통 계약 `Validation`(`valid`, 표준 형식의 `value`, `reason`)입니다. 형식만 확인하며 실제로 발급된 번호인지는 알 수 없습니다.
+- `identifier.detect(text)`는 하이픈으로 쓴 주민·사업자·법인등록번호를 찾고 각각 검증합니다.
+- `phone.normalize("+82 10 1234 5678") == "010-1234-5678"`, `phone.validate`. 휴대전화, 지역번호, 070, 080, 15xx·16xx·18xx 대표번호를 읽습니다.
+- `patterns.PATTERNS`는 표준 `pii.mask` 패턴에 사업자·법인등록번호, 여권번호, 운전면허번호를 더합니다: `pii.mask(ctx, text, patterns=patterns.PATTERNS)`.
+- Agent 도구: `kr.identifier.validate`, `kr.identifier.detect`, `kr.phone.validate`, `kr.phone.normalize`.
+- 영업일 계산은 넣지 않았습니다. 설·추석 같은 음력 공휴일과 임시공휴일은 공식 특일 정보가 필요해서, 그 자료를 가져오는 연동 Pack과 함께 만드는 편이 정확합니다.
+- 공통 계약에 `Validation`을 추가했습니다.
+
 ## 0.2.0 - 2026-12-03
 
 기존 동작을 바꾸는 변경이 있어 마이너 버전을 올렸습니다. 공개 이름과 시그니처는 `tests/project/public_surface.json`이 고정하며, 이 브랜치에서 삭제되거나 바뀐 공개 이름은 없습니다.

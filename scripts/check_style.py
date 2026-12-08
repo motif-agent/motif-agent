@@ -67,20 +67,34 @@ def message_of(node: ast.expr) -> str | None:
     return None
 
 
+def module_paths() -> frozenset[str]:
+    found = {path.relative_to(SOURCE).as_posix() for path in SOURCE.rglob("*.py")}
+    return frozenset(found | {path.removeprefix("agent/") for path in found})
+
+
+COMPUTED_PREFIX = re.compile(r"^\{[^}]+\}:")
+
+
+def message_problems(path: Path, known: frozenset[str]) -> Iterator[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call)):
+            continue
+        name = getattr(node.exc.func, "id", getattr(node.exc.func, "attr", None))
+        if name not in RAISED or not node.exc.args:
+            continue
+        message = message_of(node.exc.args[0])
+        if message is None or COMPUTED_PREFIX.match(message):
+            continue
+        if message.split(": ", 1)[0] not in known:
+            yield f"{relative(path)}:{node.lineno}: an error message starts with '<module path>: '"
+
+
 def pack_problems(path: Path) -> Iterator[str]:
-    expected = path.relative_to(SOURCE).as_posix()
     tree = ast.parse(path.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "float":
             yield f"{relative(path)}:{node.lineno}: float() in a pack; amounts are Decimal"
-        if not (isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call)):
-            continue
-        if getattr(node.exc.func, "id", None) not in RAISED or not node.exc.args:
-            continue
-        message = message_of(node.exc.args[0])
-        if message is None or message.startswith(("{MODULE}:", "{module}:", f"{expected}:")):
-            continue
-        yield f"{relative(path)}:{node.lineno}: an error message must start with '{expected}: '"
 
 
 def clock_problems(path: Path) -> Iterator[str]:
@@ -102,9 +116,11 @@ def problems() -> list[str]:
     found: list[str] = []
     for path in python_files(*TREES):
         found += comment_problems(path)
+    known = module_paths()
     for path in python_files(ROOT / "src"):
         found += docstring_problems(path)
         found += clock_problems(path)
+        found += message_problems(path, known)
     for path in python_files(PACKS):
         found += pack_problems(path)
     for path in python_files(ROOT / "tests"):
@@ -115,7 +131,7 @@ def problems() -> list[str]:
 def main() -> int:
     failures = problems()
     if not failures:
-        print("ok  no comments, one-line docstrings, pack messages and clocks, test names")
+        print("ok  no comments, one-line docstrings, error prefixes, clocks, floats, test names")
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     return 1 if failures else 0

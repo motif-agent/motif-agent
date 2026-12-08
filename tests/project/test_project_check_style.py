@@ -57,7 +57,7 @@ def test_docstrings_are_one_line_except_tool_descriptions(rooted: Path) -> None:
     assert list(checker.docstring_problems(write(rooted, "_tools.py", body))) == []
 
 
-def test_pack_messages_name_their_file_and_amounts_are_not_float(rooted: Path) -> None:
+def test_error_messages_start_with_a_module_path(rooted: Path) -> None:
     path = write(
         rooted,
         "src/motif/packs/demo/rate.py",
@@ -67,14 +67,26 @@ def test_pack_messages_name_their_file_and_amounts_are_not_float(rooted: Path) -
         "def b(x):\n"
         '    raise ValueError("packs/demo/rate.py: x: bad")\n'
         "def c(x):\n"
-        '    raise ValueError("x is bad")\n'
+        '    raise ValueError("blocks/other.py: x: bad")\n'
         "def d(x):\n"
-        "    return float(x)\n",
+        '    raise ValueError("x is bad")\n'
+        "def e(x):\n"
+        '    raise ValueError(f"{x} is bad")\n'
+        "def f(x):\n"
+        "    raise ValueError(x)\n",
     )
-    found = sorted(checker.pack_problems(path))
-    assert len(found) == 2
-    assert any("must start with 'packs/demo/rate.py: '" in problem for problem in found)
-    assert any("float() in a pack" in problem for problem in found)
+    known = frozenset({"packs/demo/rate.py", "blocks/other.py"})
+    found = list(checker.message_problems(path, known))
+    assert [problem.split(": ")[0] for problem in found] == [
+        "src/motif/packs/demo/rate.py:9",
+        "src/motif/packs/demo/rate.py:11",
+    ]
+    assert "packs/demo/rate.py" in checker.module_paths()
+
+
+def test_packs_take_no_float(rooted: Path) -> None:
+    path = write(rooted, "src/motif/packs/demo/rate.py", "def d(x):\n    return float(x)\n")
+    assert "float() in a pack" in next(iter(checker.pack_problems(path)))
 
 
 def test_the_clock_is_read_only_where_it_is_owned(rooted: Path) -> None:

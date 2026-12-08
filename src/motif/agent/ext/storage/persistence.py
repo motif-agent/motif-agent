@@ -103,14 +103,16 @@ def encode_meta(meta: EffectMeta) -> dict[str, Any]:
 
 def decode_meta(raw: object) -> EffectMeta:
     if not isinstance(raw, dict) or set(raw) != {"route", "payload_digest", "recovery"}:
-        raise ValueError("meta has unexpected fields")
+        raise ValueError("ext/storage/persistence.py: meta has unexpected fields")
     route = raw["route"]
     if not isinstance(route, list) or len(route) != 3 or not all(isinstance(p, str) for p in route):
-        raise ValueError("route is not three strings")
+        raise ValueError("ext/storage/persistence.py: route is not three strings")
     if not isinstance(raw["payload_digest"], str):
-        raise ValueError("payload digest is not a string")
+        raise ValueError("ext/storage/persistence.py: payload digest is not a string")
     if raw["recovery"] not in SUPPORTED_RECOVERY_MODES:
-        raise ValueError(f"recovery mode is not supported: {raw['recovery']!r}")
+        raise ValueError(
+            f"ext/storage/persistence.py: recovery mode is not supported: {raw['recovery']!r}"
+        )
     return EffectMeta(
         (OperationKind(route[0]), route[1], route[2]),
         raw["payload_digest"],
@@ -265,27 +267,27 @@ class FileEffectJournal(ChainLog):
             return
         entries = body["entries"]
         if not isinstance(entries, list) or len(entries) < 2:
-            raise ValueError("batch must carry at least two entries")
+            raise ValueError("ext/storage/persistence.py: batch must carry at least two entries")
         for entry in entries:
             if not isinstance(entry, dict) or set(entry) != JOURNAL_ENTRY_FIELDS:
-                raise ValueError("batch entry has unexpected fields")
+                raise ValueError("ext/storage/persistence.py: batch entry has unexpected fields")
             self._apply_entry(entry)
 
     def _apply_entry(self, entry: Mapping[str, Any]) -> None:
         effect_id = entry["effect_id"]
         if not isinstance(effect_id, str):
-            raise ValueError("effect id is not a string")
+            raise ValueError("ext/storage/persistence.py: effect id is not a string")
         state = EffectState(entry["state"])
         if entry["kind"] == "begin":
             if state is not EffectState.INTENT_RECORDED:
-                raise ValueError("begin must record the intent state")
+                raise ValueError("ext/storage/persistence.py: begin must record the intent state")
             self._effects.begin(effect_id, decode_meta(entry["meta"]))
         elif entry["kind"] == "append":
             if entry["meta"] is not None:
-                raise ValueError("append must not carry meta")
+                raise ValueError("ext/storage/persistence.py: append must not carry meta")
             self._effects.append(effect_id, state)
         else:
-            raise ValueError("unknown record kind")
+            raise ValueError("ext/storage/persistence.py: unknown record kind")
 
 
 def _entry_of(write: JournalWrite) -> dict[str, Any]:
@@ -461,14 +463,14 @@ def encode_entry(entry: Any) -> dict[str, str | None]:
 
 def decode_entry[E](entry_type: type[E], field_types: Mapping[str, object], raw: object) -> E:
     if not isinstance(raw, dict) or set(raw) != set(field_types):
-        raise ValueError("entry has unexpected fields")
+        raise ValueError("ext/storage/persistence.py: entry has unexpected fields")
     values: dict[str, object] = {}
     for name, field_type in field_types.items():
         value = raw[name]
         if value is None and field_type == (str | None):
             values[name] = None
         elif not isinstance(value, str):
-            raise ValueError(f"entry field '{name}' is not a string")
+            raise ValueError(f"ext/storage/persistence.py: entry field '{name}' is not a string")
         else:
             values[name] = datetime.fromisoformat(value) if field_type is datetime else value
     return entry_type(**values)

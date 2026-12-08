@@ -125,7 +125,8 @@
 ### 코드 스타일 검사
 
 - ruff 규칙 추가: `BLE`(넓은 except), `T20`(print), `TID`(상대 import 금지). 기존의 의도된 넓은 except 53곳에는 `noqa: BLE001`을 붙였습니다.
-- `scripts/check_style.py`를 `make lint`에 추가했습니다. 주석, 여러 줄 docstring, 팩의 에러 메시지 형식과 `float()`, clock 밖의 현재 시각 읽기, 테스트 파일 이름을 검사합니다.
+- `scripts/check_style.py`를 `make lint`에 추가했습니다. 주석, 여러 줄 docstring, 에러 메시지의 경로(코어와 팩 전체), 팩의 `float()`, clock 밖의 현재 시각 읽기, 테스트 파일 이름을 검사합니다.
+- 경로 없이 나가던 내부 오류 메시지 42곳(기록 해석, replay, 정책 번들, 설정 검사 등)에 자기 파일 경로를 붙였습니다. 다른 오류를 감싸는 메시지에는 안쪽 경로가 이어서 나옵니다(예: `...: not valid JSON: bridge/contract.py: duplicate key 'version'`).
 - 테스트 파일 33개의 이름을 `test_<영역>_<주제>.py`로 바꿨습니다.
 - 에러 메시지의 경로 두 곳(`sdk/agents/agent_calls.py`, `app/checks.py`)을 고치고, `ext/storage/postgres.py`의 `TypeVar`를 PEP 695 문법으로 바꿨습니다.
 - CONTRIBUTING에 "코드 스타일" 절을 추가해, CI가 검사하는 규칙과 리뷰로 지키는 규칙을 나눴습니다.

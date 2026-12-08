@@ -244,7 +244,9 @@ def _stored_identity(document: dict[str, object]) -> tuple[RouteKey | None, int 
     if "format" not in document:
         return None, None
     if document["format"] != RECORDING_FORMAT:
-        raise ValueError(f"unsupported recording format {document['format']!r}")
+        raise ValueError(
+            f"ext/replay/recording.py: unsupported recording format {document['format']!r}"
+        )
     route, occurrence = document["route"], document["occurrence"]
     if route is None and occurrence is None:
         return None, None
@@ -253,9 +255,9 @@ def _stored_identity(document: dict[str, object]) -> tuple[RouteKey | None, int 
         or len(route) != ROUTE_PARTS
         or not all(isinstance(part, str) for part in route)
     ):
-        raise ValueError("route must be [kind, resource, action]")
+        raise ValueError("ext/replay/recording.py: route must be [kind, resource, action]")
     if type(occurrence) is not int or occurrence < 0:
-        raise ValueError("occurrence must be an integer of at least 0")
+        raise ValueError("ext/replay/recording.py: occurrence must be an integer of at least 0")
     return (route[0], route[1], route[2]), occurrence
 
 
@@ -349,7 +351,7 @@ class FileRecordVault:
             document = json.loads(path.read_bytes())
             request = _decoded(document["request"])
             if request is None or digest_of_bytes(request) != document["request_digest"]:
-                raise ValueError("request does not match its digest")
+                raise ValueError("ext/replay/recording.py: request does not match its digest")
             route, occurrence = _stored_identity(document)
             recording = Recording(
                 str(document["call_id"]),

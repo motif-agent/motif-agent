@@ -134,7 +134,7 @@ async def test_standard_blocks_take_their_settings_from_the_profile() -> None:
         today = datetime.date(2026, 1, 1)
         assert (await date.resolve(ctx, "now", today=today)).value == today
         assert await normalize.normalize(ctx, "abc") == "ABC"
-    with pytest.raises(SdkError, match="date.rules: must be a function"):
+    with pytest.raises(SdkError, match="date.rules: .*: must be a function"):
         Profile("bad", {date.rules: "ko"})
-    with pytest.raises(SdkError, match="normalize.steps: must be a sequence of functions"):
+    with pytest.raises(SdkError, match="normalize.steps: .*: must be a sequence of functions"):
         Profile("bad", {normalize.steps: "upper"})

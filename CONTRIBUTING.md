@@ -67,7 +67,8 @@
 | 타입 검사 | mypy strict |
 | 주석 금지. 도구 지시(`type:`, `noqa`, `pragma`, `fmt:`)만 허용 | `scripts/check_style.py` |
 | docstring은 한 줄. 모델에 가는 도구 설명(`_tools.py`)만 예외 | `scripts/check_style.py` |
-| 팩의 에러 메시지는 `<경로>: <인자>: <문제>`, 팩에서 `float()` 금지 | `scripts/check_style.py` |
+| 에러 메시지는 `src/motif`의 모듈 경로(또는 `{MODULE}:`처럼 계산된 경로)로 시작 | `scripts/check_style.py` |
+| 팩에서 `float()` 금지 | `scripts/check_style.py` |
 | 현재 시각은 clock 모듈에서만 읽음(`datetime.now`, `date.today`, `time.time`) | `scripts/check_style.py` |
 | 테스트 파일 이름은 `tests/<영역>/test_<영역>_<주제>.py` | `scripts/check_style.py` |
 | 공개 이름 문법과 동사, 팩 이름 | `scripts/check_naming.py` |
@@ -89,7 +90,7 @@
 
 **공개 API**
 - 처리 대상은 위치 인자로, 옵션은 키워드 전용 인자(`*` 뒤)로 받습니다.
-- 에러 메시지는 고칠 방법까지 적습니다. 메시지 앞의 경로는 사용자가 호출한 공개 API 위치를 가리켜도 됩니다.
+- 에러 메시지는 `<경로>: <인자>: <문제>` 형식으로 쓰고, 고칠 방법까지 적습니다. 경로는 보통 자기 파일이지만, 사용자가 호출한 공개 API 위치를 가리켜도 됩니다. 다른 오류를 감싸면 안쪽 메시지가 경로째로 이어집니다.
 - 공개 이름에 등급 단어(`pro`, `premium` 등)를 쓰지 않습니다.
 
 **데이터**

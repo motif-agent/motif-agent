@@ -562,25 +562,27 @@ class PolicyHolder:
         bundle_id = _text(record["bundle_id"])
         version = record["version"]
         if isinstance(version, bool) or not isinstance(version, int):
-            raise ValueError("version must be an integer")
+            raise ValueError("core/policy/bundle.py: version must be an integer")
         if kind == REVOKE_RECORD:
             self._revoked.add((bundle_id, version))
             return
         if kind != ACCEPT_RECORD:
-            raise ValueError("unknown record type")
+            raise ValueError("core/policy/bundle.py: unknown record type")
         bundle = decode_bundle(_text(record["bundle"]).encode("utf-8"))
         if (bundle.bundle_id, bundle.version) != (bundle_id, version):
-            raise ValueError("record does not describe its bundle")
+            raise ValueError("core/policy/bundle.py: record does not describe its bundle")
         if verify_signature and not signature_holds(
             self._verifier, signed_bytes(bundle), bundle.tag
         ):
-            raise ValueError("restored bundle signature does not verify")
+            raise ValueError("core/policy/bundle.py: restored bundle signature does not verify")
         if not _is_well_formed(bundle):
-            raise ValueError("restored bundle is malformed")
+            raise ValueError("core/policy/bundle.py: restored bundle is malformed")
         if self._current is not None and self._current.bundle_id != bundle.bundle_id:
-            raise ValueError("restored bundles belong to different bundle ids")
+            raise ValueError(
+                "core/policy/bundle.py: restored bundles belong to different bundle ids"
+            )
         if bundle.version <= self._highest_version:
-            raise ValueError("restored versions are not increasing")
+            raise ValueError("core/policy/bundle.py: restored versions are not increasing")
         self._current = bundle
         self._highest_version = bundle.version
 

@@ -7,7 +7,7 @@ from decimal import Decimal, InvalidOperation
 from enum import Enum
 from typing import Any, Literal, Union
 
-MODULE = "blocks/structured_output/typed.py"
+MODULE = "blocks/output/typed.py"
 
 type Convert = Callable[[Any, str], Any]
 

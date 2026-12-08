@@ -7,10 +7,11 @@ from motif.agent.blocks.repository.model import (
     object_schema,
     read_within_attempts,
 )
-from motif.agent.blocks.text_to_sql.policy import SQL_MISSING, SqlInvalid, SqlPolicy, violations
+from motif.agent.blocks.repository.sql import Rows, SqlProvider, SqlQuery, run_query
+from motif.agent.blocks.sql.policy import SQL_MISSING, SqlInvalid, SqlPolicy, violations
 from motif.agent.sdk import Context
 
-MODULE = "blocks/text_to_sql/service.py"
+MODULE = "blocks/sql/service.py"
 SQL_FIELD = "sql"
 SQL_PROMPT = (
     "Write one read-only SQL SELECT statement in the dialect from the settings that answers the "
@@ -54,3 +55,17 @@ async def sql_by_model(
         (SqlInvalid,),
         attempts,
     )
+
+
+async def rows_of_permitted_sql(
+    ctx: Context,
+    source: SqlProvider,
+    sql: str,
+    policy: SqlPolicy,
+    maximum_rows: int,
+    parameters: Mapping[str, Any],
+) -> Rows:
+    found = violations(sql, policy)
+    if found:
+        raise SqlInvalid(found, module=MODULE)
+    return await run_query(ctx, source, SqlQuery(sql, maximum_rows, parameters))

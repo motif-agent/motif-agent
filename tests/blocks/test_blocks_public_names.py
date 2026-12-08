@@ -37,13 +37,11 @@ def test_a_public_name_imports_the_block_that_keeps_its_role(role: str) -> None:
 
 def test_the_new_import_paths_read_as_subject_and_verb() -> None:
     from motif.agent.blocks import batch, document, output, pii
-    from motif.agent.blocks.classify import classify_batch
-    from motif.agent.blocks.structured_output import structured_output
 
     assert pii.mask.__name__ == "mask"
     assert document.parse.__name__ == "parse"
-    assert output.generate is structured_output
-    assert batch.classify is classify_batch
+    assert output.generate.__name__ == "generate"
+    assert batch.classify.__name__ == "classify"
 
 
 def test_an_unknown_name_is_refused() -> None:
@@ -51,4 +49,4 @@ def test_an_unknown_name_is_refused() -> None:
         block_role("pii.redact")
     with pytest.raises(KeyError, match=r"blocks/names.py: role: 'grounded_rag'"):
         public_name("grounded_rag")
-    assert names.ROLES["sql.generate"] == "text_to_sql"
+    assert names.ROLES["sql.generate"] == "sql.generate"

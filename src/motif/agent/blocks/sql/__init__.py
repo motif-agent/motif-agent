@@ -1,11 +1,5 @@
-from motif.agent.blocks.query_sql import query_sql as query
-from motif.agent.blocks.text_to_sql import SqlInvalid, SqlPolicy, SqlPolicyVerifier
-from motif.agent.blocks.text_to_sql import text_to_sql as generate
+from motif.agent.blocks.sql.block import generate, query
+from motif.agent.blocks.sql.policy import SqlInvalid, SqlPolicy
+from motif.agent.blocks.sql.verifiers import SqlPolicyVerifier
 
-__all__ = [
-    "SqlInvalid",
-    "SqlPolicy",
-    "SqlPolicyVerifier",
-    "generate",
-    "query",
-]
+__all__ = ["SqlInvalid", "SqlPolicy", "SqlPolicyVerifier", "generate", "query"]

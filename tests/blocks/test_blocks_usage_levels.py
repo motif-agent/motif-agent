@@ -9,8 +9,8 @@ from typing import Any, Literal
 import pytest
 
 from block_fakes import FakeCalls, running, verified
+from motif.agent.blocks import batch, document, output, pii, sql, template
 from motif.agent.blocks import date as dates
-from motif.agent.blocks import document, pii, template
 from motif.agent.blocks import state as states
 from motif.agent.blocks.answer import answer
 from motif.agent.blocks.assurance import InjectionVerifier
@@ -21,7 +21,6 @@ from motif.agent.blocks.classify import (
     Classification,
     ClassificationInvalid,
     classify,
-    classify_batch,
 )
 from motif.agent.blocks.dispatch_tool import dispatch_tool
 from motif.agent.blocks.document import ParserProvider
@@ -31,8 +30,9 @@ from motif.agent.blocks.guardrail import guardrail, length_check, model_check
 from motif.agent.blocks.link_entity import link_entity
 from motif.agent.blocks.merge_ranked import merge_ranked
 from motif.agent.blocks.normalize import normalize
+from motif.agent.blocks.output import SchemaVerifier
+from motif.agent.blocks.output.typed import schema_of
 from motif.agent.blocks.pack_context import pack_context
-from motif.agent.blocks.query_sql import query_sql
 from motif.agent.blocks.repository.master import MasterProvider, MasterQuery, MasterRecord
 from motif.agent.blocks.repository.model import (
     ModelProvider,
@@ -47,10 +47,8 @@ from motif.agent.blocks.repository.sql import Rows, SqlProvider, SqlQuery
 from motif.agent.blocks.rerank import cross_encoder_provider, rerank
 from motif.agent.blocks.retrieve import retrieve
 from motif.agent.blocks.route import route
+from motif.agent.blocks.sql import SqlPolicy
 from motif.agent.blocks.state import DialogueState
-from motif.agent.blocks.structured_output import SchemaVerifier, structured_output
-from motif.agent.blocks.structured_output.typed import schema_of
-from motif.agent.blocks.text_to_sql import SqlPolicy, text_to_sql
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Verdict, block
 
@@ -99,7 +97,7 @@ POLICY = SqlPolicy(frozenset({"orders"}), dialect="sqlite", maximum_limit=100)
 async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
     llm = chat_model("llm", replying('{"label": "refund", "confidence": 0.9}')[0])
     writer = chat_model("writer", replying('```json\n{"text": "7일 이내 가능합니다."}\n```')[0])
-    sql = chat_model("sql", replying('{"sql": "SELECT id FROM orders LIMIT 10"}')[0])
+    sql_model = chat_model("sql", replying('{"sql": "SELECT id FROM orders LIMIT 10"}')[0])
     cited = chat_model(
         "cited",
         replying(
@@ -116,20 +114,33 @@ async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
             )
         )[0],
     )
-    batch = chat_model("batch", replying('{"results": [{"label": "refund"}, {"label": null}]}')[0])
+    batch_model = chat_model(
+        "batch", replying('{"results": [{"label": "refund"}, {"label": null}]}')[0]
+    )
     index = SearchProvider("index", search)
     master = MasterProvider("master", lookup)
     source = SqlProvider("warehouse", warehouse)
     parser = ParserProvider("parser", pages)
     reranker = cross_encoder_provider("reranker", Overlap())
-    providers = (llm, batch, writer, sql, cited, index, master, source, parser, reranker)
+    providers = (
+        llm,
+        batch_model,
+        writer,
+        sql_model,
+        cited,
+        index,
+        master,
+        source,
+        parser,
+        reranker,
+    )
     async with running(*providers) as ctx:
         documents = await retrieve(ctx, "환불", source=index)
         assert documents[0].id == "faq-1"
         assert (
             await classify(ctx, "환불해 주세요", ["refund", "delivery"], model=llm)
         ).label == "refund"
-        batched = await classify_batch(ctx, ["a", "b"], ["refund"], model=batch)
+        batched = await batch.classify(ctx, ["a", "b"], ["refund"], model=batch_model)
         assert [result.label for result in batched] == ["refund", None]
         assert (await extract(ctx, "A-123 주문", ["order"], patterns={"order": [r"A-\d+"]})).first(
             "order"
@@ -158,8 +169,8 @@ async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
         assert (await link_entity(ctx, "타이레놀", "drug", master=master)).code == "D001"
         assert (await document.parse(ctx, b"%PDF", provider=parser)).pages[0].text == "환불 규정"
         assert await dispatch_tool(ctx, {"refund": refund_tool}, "refund", "e-1", {"order_id": "1"})
-        written = await text_to_sql(ctx, "주문 id", model=sql, policy=POLICY)
-        assert (await query_sql(ctx, written, source=source, policy=POLICY)).rows == ((1,),)
+        written = await sql.generate(ctx, "주문 id", model=sql_model, policy=POLICY)
+        assert (await sql.query(ctx, written, source=source, policy=POLICY)).rows == ((1,),)
 
 
 @dataclass(frozen=True)
@@ -195,11 +206,11 @@ INVOICE = {
 }
 
 
-async def test_structured_output_takes_a_dataclass_as_the_whole_contract() -> None:
+async def test_output_generate_takes_a_dataclass_as_the_whole_contract() -> None:
     chat, prompts = replying("Here it is: " + json.dumps(INVOICE) + " Done.")
     llm = chat_model("llm", chat)
     async with running(llm) as ctx:
-        invoice = await structured_output(ctx, llm, "청구서 본문", Invoice)
+        invoice = await output.generate(ctx, llm, "청구서 본문", Invoice)
     assert invoice == Invoice(
         "INV-1",
         date(2026, 11, 30),
@@ -227,11 +238,11 @@ async def test_structured_output_takes_a_dataclass_as_the_whole_contract() -> No
         ({**INVOICE, "items": [{"name": "pen", "quantity": True}]}, "must be an integer"),
     ],
 )
-async def test_structured_output_names_the_field_a_model_got_wrong(bad: Any, message: str) -> None:
+async def test_output_generate_names_the_field_a_model_got_wrong(bad: Any, message: str) -> None:
     llm = chat_model("llm", replying(json.dumps(bad))[0])
     async with running(llm) as ctx:
         with pytest.raises(Exception, match=message):
-            await structured_output(ctx, llm, "본문", Invoice)
+            await output.generate(ctx, llm, "본문", Invoice)
     assert (await verified(SchemaVerifier("invoice", Invoice), bad)).verdict is Verdict.FAIL
     assert (await verified(SchemaVerifier("invoice", Invoice), INVOICE)).verdict is Verdict.PASS
 
@@ -325,9 +336,9 @@ CASES: list[tuple[str, Any, Callable[[Any, ModelProvider], Awaitable[Any]]]] = [
         lambda c, m: classify(c, "x", ["refund", "b"], model=m, multiple=True),
     ),
     (
-        "classify_batch",
+        "batch.classify",
         {"results": [{"label": "refund"}, {"label": None}]},
-        lambda c, m: classify_batch(c, ["x", "y"], ["refund"], model=m),
+        lambda c, m: batch.classify(c, ["x", "y"], ["refund"], model=m),
     ),
     (
         "extract",
@@ -348,9 +359,9 @@ CASES: list[tuple[str, Any, Callable[[Any, ModelProvider], Awaitable[Any]]]] = [
         ),
     ),
     (
-        "text_to_sql",
+        "sql.generate",
         {"sql": "SELECT id FROM orders LIMIT 1"},
-        lambda c, m: text_to_sql(c, "q", model=m, policy=POLICY),
+        lambda c, m: sql.generate(c, "q", model=m, policy=POLICY),
     ),
     (
         "guardrail",
@@ -373,7 +384,7 @@ CASES: list[tuple[str, Any, Callable[[Any, ModelProvider], Awaitable[Any]]]] = [
         {"pages": [{"number": 1, "text": "p"}]},
         lambda c, m: document.parse(c, b"%PDF", provider=m),
     ),
-    ("structured_output", INVOICE, lambda c, m: structured_output(c, m, "x", Invoice)),
+    ("output.generate", INVOICE, lambda c, m: output.generate(c, m, "x", Invoice)),
 ]
 
 

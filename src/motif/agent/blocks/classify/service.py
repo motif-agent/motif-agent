@@ -20,16 +20,11 @@ Rules = Mapping[str, Sequence[str]]
 LabelVectors = Mapping[str, Sequence[Sequence[float]]]
 SINGLE_FIELD = "label"
 MULTIPLE_FIELD = "labels"
-BATCH_FIELD = "results"
 SINGLE_PROMPT = (
     "Classify the input into one of the given labels. "
     "Answer null as the label when none of them fits."
 )
 MULTIPLE_PROMPT = "List every given label that applies to the input, or none."
-BATCH_PROMPT = (
-    "Classify each input, in order, into one of the given labels. "
-    "Answer null as the label of an input when none of them fits."
-)
 CONFIDENCE_SCHEMA = {"type": ["number", "null"], "minimum": 0, "maximum": 1}
 
 
@@ -131,21 +126,6 @@ def multiple_choices(
     return tuple(choices.values())
 
 
-def batch_choices(
-    response: Mapping[str, Any], candidates: Mapping[str, str], expected: int
-) -> tuple[tuple[Choice, ...], ...]:
-    answers = response.get(BATCH_FIELD)
-    if not isinstance(answers, list) or len(answers) != expected:
-        raise ClassificationInvalid(
-            f"blocks/classify/service.py: results: '{BATCH_FIELD}' must list one item per input"
-        )
-    if not all(isinstance(answer, dict) for answer in answers):
-        raise ClassificationInvalid(
-            "blocks/classify/service.py: results: each item must be an object"
-        )
-    return tuple(single_choice(answer, candidates) for answer in answers)
-
-
 def described(labels: Sequence[Label]) -> list[dict[str, str]]:
     return [{"name": label.name, "description": label.description} for label in labels]
 
@@ -163,16 +143,6 @@ def multiple_schema(labels: Sequence[Label]) -> dict[str, Any]:
         {MULTIPLE_FIELD: {"type": "array", "items": {"enum": names}, "uniqueItems": True}},
         [MULTIPLE_FIELD],
     )
-
-
-def batch_schema(labels: Sequence[Label], count: int) -> dict[str, Any]:
-    results = {
-        "type": "array",
-        "items": single_schema(labels),
-        "minItems": count,
-        "maxItems": count,
-    }
-    return object_schema({BATCH_FIELD: results}, [BATCH_FIELD])
 
 
 def candidates_of(labels: Sequence[Label]) -> dict[str, str]:
@@ -202,32 +172,6 @@ async def classify_by_model(
         model,
         request,
         lambda response: read(response, candidates),
-        (ClassificationInvalid,),
-        attempts,
-    )
-
-
-async def classify_batch_by_model(
-    ctx: Context,
-    model: ModelProvider,
-    subjects: Sequence[Any],
-    labels: Sequence[Label],
-    prompt: str,
-    *,
-    attempts: int,
-) -> tuple[tuple[Choice, ...], ...]:
-    request = ModelRequest(
-        prompt or BATCH_PROMPT,
-        list(subjects),
-        {"labels": described(labels), "multiple": False, "batch": True},
-        batch_schema(labels, len(subjects)),
-    )
-    candidates = candidates_of(labels)
-    return await read_within_attempts(
-        ctx,
-        model,
-        request,
-        lambda response: batch_choices(response, candidates, len(subjects)),
         (ClassificationInvalid,),
         attempts,
     )

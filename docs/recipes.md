@@ -320,7 +320,7 @@ so the policy can be verified at release.
 
 ```python
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
-from motif.agent.blocks.text_to_sql import SqlPolicy, SqlPolicyVerifier
+from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
 from motif.agent.recipes.safe_sql import ask_database
 
 POLICY = SqlPolicy(
@@ -370,7 +370,7 @@ database.close()
 release [['paid', 2], ['refunded', 1]] truncated: False
 ```
 
-**Flow.** `text_to_sql` (policy check, retried `attempts=2` times) → `query_sql` (policy checked
+**Flow.** `sql.generate` (policy check, retried `attempts=2` times) → `sql.query` (policy checked
 again, `maximum_rows + 1` fetched so truncation is known exactly) → `QueryAnswer`.
 
 **Inputs and defaults.** `model`, `source`, `policy` are required. Without `schema=`, the model

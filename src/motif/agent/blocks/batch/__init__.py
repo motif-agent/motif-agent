@@ -1,9 +1,4 @@
-from motif.agent.blocks.classify import Choice, Classification, Label
-from motif.agent.blocks.classify import classify_batch as classify
+from motif.agent.blocks.batch.block import classify
+from motif.agent.blocks.classify.service import Choice, Classification, Label
 
-__all__ = [
-    "Choice",
-    "Classification",
-    "Label",
-    "classify",
-]
+__all__ = ["Choice", "Classification", "Label", "classify"]

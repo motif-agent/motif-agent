@@ -32,7 +32,7 @@ def test_the_catalog_lists_every_block_package() -> None:
     listed = {block.__module__.split(".")[3] for block in BLOCKS}
     missing = block_packages() - listed
     if "sqlglot" not in {m.name for m in pkgutil.iter_modules()}:
-        missing -= {"text_to_sql", "query_sql"}
+        missing -= {"sql"}
     assert not missing, f"block packages missing from catalog.standard_blocks(): {missing}"
 
 

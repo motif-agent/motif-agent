@@ -310,7 +310,7 @@ True () {'phone': '010-1234-5678', 'visit': '2026-12-01'}
 
 ```python
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
-from motif.agent.blocks.text_to_sql import SqlPolicy, SqlPolicyVerifier
+from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
 from motif.agent.recipes.safe_sql import ask_database
 
 POLICY = SqlPolicy(
@@ -360,7 +360,7 @@ database.close()
 release [['paid', 2], ['refunded', 1]] truncated: False
 ```
 
-**흐름.** `text_to_sql`(정책 검사, `attempts=2`번 재시도) → `query_sql`(정책 재검사, 잘림 여부를 정확히
+**흐름.** `sql.generate`(정책 검사, `attempts=2`번 재시도) → `sql.query`(정책 재검사, 잘림 여부를 정확히
 알도록 `maximum_rows + 1`행 조회) → `QueryAnswer`.
 
 **입력과 기본값.** `model`, `source`, `policy`는 필수입니다. `schema=`가 없으면 정책의 테이블과 컬럼을

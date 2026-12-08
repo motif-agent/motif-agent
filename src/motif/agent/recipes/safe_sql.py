@@ -2,11 +2,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from motif.agent.blocks import sql
 from motif.agent.blocks.common import require_at_least
-from motif.agent.blocks.query_sql import query_sql
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.sql import Rows, SqlProvider
-from motif.agent.blocks.text_to_sql import SqlPolicy, text_to_sql
+from motif.agent.blocks.sql import SqlPolicy
 from motif.agent.sdk import Context, block
 
 __all__ = ["QueryAnswer", "ask_database"]
@@ -60,11 +60,13 @@ async def ask_database(
     require_at_least(maximum_rows, 1, MODULE, "maximum_rows")
     if not isinstance(question, str) or not question.strip():
         raise ValueError(f"{MODULE}: question: must be a non-empty string")
-    sql = await text_to_sql(
+    statement = await sql.generate(
         ctx, question, model=model, prompt=prompt, policy=policy, schema=schema, attempts=attempts
     )
-    fetched = await query_sql(ctx, sql, source=source, policy=policy, maximum_rows=maximum_rows + 1)
+    fetched = await sql.query(
+        ctx, statement, source=source, policy=policy, maximum_rows=maximum_rows + 1
+    )
     truncated = len(fetched.rows) > maximum_rows
     rows = Rows(fetched.columns, fetched.rows[:maximum_rows])
     ctx.annotate("rows", "truncated" if truncated else "empty" if not rows.rows else "complete")
-    return QueryAnswer(sql, rows, truncated)
+    return QueryAnswer(statement, rows, truncated)

@@ -312,16 +312,6 @@
    "prompt:keyword_only=",
    "multiple:keyword_only=",
    "attempts:keyword_only="
-  ],
-  "classify_batch": [
-   "ctx:positional_or_keyword",
-   "texts:positional_or_keyword",
-   "labels:positional_or_keyword",
-   "rules:keyword_only=",
-   "model:keyword_only=",
-   "prompt:keyword_only=",
-   "attempts:keyword_only=",
-   "batch_size:keyword_only="
   ]
  },
  "motif.agent.blocks.context": {
@@ -706,16 +696,6 @@
  "motif.agent.blocks.pii.settings": {
   "patterns": "Setting"
  },
- "motif.agent.blocks.query_sql": {
-  "query_sql": [
-   "ctx:positional_or_keyword",
-   "sql:positional_or_keyword",
-   "source:keyword_only",
-   "policy:keyword_only",
-   "maximum_rows:keyword_only=",
-   "parameters:keyword_only="
-  ]
- },
  "motif.agent.blocks.ranking": {
   "merge": [
    "ctx:positional_or_keyword",
@@ -869,63 +849,12 @@
    "clear:keyword_only="
   ]
  },
- "motif.agent.blocks.structured_output": {
-  "SchemaVerifier": [
-   "dimension_id:positional_or_keyword",
-   "parse:positional_or_keyword",
-   "field:keyword_only=",
-   "verifier_id:keyword_only="
-  ],
-  "StructuredOutputInvalid": "callable",
-  "structured_output": [
-   "ctx:positional_or_keyword",
-   "model:positional_or_keyword",
-   "input:positional_or_keyword",
-   "parse:positional_or_keyword",
-   "prompt:keyword_only=",
-   "parameters:keyword_only=",
-   "attempts:keyword_only=",
-   "response_schema:keyword_only="
-  ]
- },
  "motif.agent.blocks.template": {
   "TemplateInvalid": "callable",
   "render": [
    "ctx:positional_or_keyword",
    "template:positional_or_keyword",
    "values:positional_or_keyword"
-  ]
- },
- "motif.agent.blocks.text_to_sql": {
-  "SqlInvalid": [
-   "violations:positional_or_keyword",
-   "module:keyword_only="
-  ],
-  "SqlPolicy": [
-   "tables:positional_or_keyword",
-   "dialect:keyword_only",
-   "columns:keyword_only=",
-   "maximum_limit:keyword_only=",
-   "functions:keyword_only="
-  ],
-  "SqlPolicyVerifier": [
-   "dimension_id:positional_or_keyword",
-   "policy:positional_or_keyword",
-   "field:keyword_only=",
-   "verifier_id:keyword_only="
-  ],
-  "text_to_sql": [
-   "ctx:positional_or_keyword",
-   "question:positional_or_keyword",
-   "model:keyword_only",
-   "prompt:keyword_only=",
-   "policy:keyword_only",
-   "schema:keyword_only=",
-   "attempts:keyword_only="
-  ],
-  "violations": [
-   "sql:positional_or_keyword",
-   "policy:positional_or_keyword"
   ]
  },
  "motif.agent.blocks.tool": {

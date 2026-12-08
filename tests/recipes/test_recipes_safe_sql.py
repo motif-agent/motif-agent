@@ -6,7 +6,7 @@ import pytest
 
 from block_fakes import EventLog, running, scripted
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
-from motif.agent.blocks.text_to_sql import SqlInvalid, SqlPolicy, SqlPolicyVerifier
+from motif.agent.blocks.sql import SqlInvalid, SqlPolicy, SqlPolicyVerifier
 from motif.agent.recipes.safe_sql import ask_database
 from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult, Runtime, agent
 

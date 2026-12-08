@@ -1,0 +1,49 @@
+from collections.abc import Mapping
+from typing import Any
+
+from motif.agent.blocks.repository.model import ModelProvider, require_attempts
+from motif.agent.blocks.repository.sql import Rows, SqlProvider
+from motif.agent.blocks.sql.policy import SqlPolicy, schema_of_policy
+from motif.agent.blocks.sql.service import rows_of_permitted_sql, sql_by_model
+from motif.agent.sdk import Context, block
+
+
+@block(
+    role="sql.generate",
+    description="Turn a question into read-only SQL and check it against the policy",
+)
+async def generate(
+    ctx: Context,
+    question: str,
+    *,
+    model: ModelProvider,
+    prompt: str | None = None,
+    policy: SqlPolicy,
+    schema: Mapping[str, Any] | None = None,
+    attempts: int = 1,
+) -> str:
+    require_attempts(attempts, "blocks/sql/block.py")
+    return await sql_by_model(
+        ctx,
+        model,
+        question,
+        prompt or "",
+        policy,
+        schema_of_policy(policy) if schema is None else schema,
+        attempts=attempts,
+    )
+
+
+@block(role="sql.query", description="Run read-only SQL after rechecking the policy")
+async def query(
+    ctx: Context,
+    sql: str,
+    *,
+    source: SqlProvider,
+    policy: SqlPolicy,
+    maximum_rows: int = 100,
+    parameters: Mapping[str, Any] | None = None,
+) -> Rows:
+    if maximum_rows < 1:
+        raise ValueError("blocks/sql/block.py: maximum_rows: must be at least 1")
+    return await rows_of_permitted_sql(ctx, source, sql, policy, maximum_rows, parameters or {})

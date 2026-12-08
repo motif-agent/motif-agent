@@ -20,8 +20,8 @@ from motif.agent.blocks.guardrail import guardrail, length_check
 from motif.agent.blocks.pii import PiiVerifier
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
 from motif.agent.blocks.route import route
+from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
 from motif.agent.blocks.state import DialogueState
-from motif.agent.blocks.text_to_sql import SqlPolicy, SqlPolicyVerifier
 from motif.agent.recipes.document_extraction import extract_document
 from motif.agent.recipes.grounded_rag import answer_from_sources
 from motif.agent.recipes.safe_sql import ask_database

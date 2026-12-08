@@ -6,7 +6,8 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from motif.agent.blocks.text_to_sql import SqlPolicy, violations
+from motif.agent.blocks.sql import SqlPolicy
+from motif.agent.blocks.sql.policy import violations
 from motif.agent.bridge.contract import RequestRefused
 from motif.agent.bridge.proxy import model_proxy
 from motif.agent.bridge.ruleset import Endpoint, Ruleset, ruleset_inspector

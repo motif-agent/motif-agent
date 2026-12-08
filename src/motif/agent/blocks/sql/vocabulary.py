@@ -7,7 +7,7 @@ except ModuleNotFoundError as error:
     if error.name != "sqlglot":
         raise
     raise ModuleNotFoundError(
-        "blocks/text_to_sql/vocabulary.py: sqlglot: package is not installed; "
+        "blocks/sql/vocabulary.py: sqlglot: package is not installed; "
         "install the optional dependency with: pip install 'motif-agent[sql]'",
         name="sqlglot",
     ) from error

@@ -5,7 +5,7 @@ from typing import Any, cast
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks.query_sql import query_sql
+from motif.agent.blocks import sql
 from motif.agent.blocks.repository.sql import (
     SQL_ACTION,
     Rows,
@@ -13,7 +13,7 @@ from motif.agent.blocks.repository.sql import (
     SqlQuery,
     SqlResponseInvalid,
 )
-from motif.agent.blocks.text_to_sql import SqlInvalid, SqlPolicy
+from motif.agent.blocks.sql import SqlInvalid, SqlPolicy
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import OperationKind
 
@@ -60,30 +60,34 @@ def database() -> Iterator[Database]:
     opened.connection.close()
 
 
-async def test_query_sql_runs_a_permitted_select_on_sqlite(database: Database) -> None:
+async def test_sql_query_runs_a_permitted_select_on_sqlite(database: Database) -> None:
     source = database.provider()
-    sql = "SELECT id, total, note FROM orders WHERE customer_id = :customer ORDER BY id LIMIT 10"
+    statement = (
+        "SELECT id, total, note FROM orders WHERE customer_id = :customer ORDER BY id LIMIT 10"
+    )
     async with running(source) as ctx:
-        rows = await query_sql(ctx, sql, source=source, policy=POLICY, parameters={"customer": 1})
+        rows = await sql.query(
+            ctx, statement, source=source, policy=POLICY, parameters={"customer": 1}
+        )
     assert rows == Rows(("id", "total", "note"), ((1, 10.5, "first"), (2, 20.0, None)))
-    assert database.queries == [SqlQuery(sql, 100, {"customer": 1})]
+    assert database.queries == [SqlQuery(statement, 100, {"customer": 1})]
     assert source.route == (OperationKind.INVOKE, "warehouse", SQL_ACTION)
 
 
-async def test_query_sql_joins_permitted_columns_and_caps_rows(database: Database) -> None:
+async def test_sql_query_joins_permitted_columns_and_caps_rows(database: Database) -> None:
     source = database.provider()
-    sql = (
+    statement = (
         "SELECT c.name, SUM(o.total) AS spent FROM orders AS o JOIN customers AS c "
         "ON o.customer_id = c.id GROUP BY c.name ORDER BY spent DESC LIMIT 50"
     )
     async with running(source) as ctx:
-        rows = await query_sql(ctx, sql, source=source, policy=POLICY, maximum_rows=1)
+        rows = await sql.query(ctx, statement, source=source, policy=POLICY, maximum_rows=1)
     assert rows == Rows(("name", "spent"), (("Kim", 30.5),))
     assert database.queries[0].maximum_rows == 1
 
 
 @pytest.mark.parametrize(
-    ("sql", "violation"),
+    ("statement", "violation"),
     [
         ("DELETE FROM orders", "not_a_select"),
         ("UPDATE orders SET total = 0 LIMIT 1", "not_a_select"),
@@ -100,28 +104,28 @@ async def test_query_sql_joins_permitted_columns_and_caps_rows(database: Databas
         ("", "not_parsable"),
     ],
 )
-async def test_query_sql_refuses_policy_violations_before_execution(
-    database: Database, sql: str, violation: str
+async def test_sql_query_refuses_policy_violations_before_execution(
+    database: Database, statement: str, violation: str
 ) -> None:
     source = database.provider()
     async with running(source) as ctx:
-        with pytest.raises(SqlInvalid, match="blocks/query_sql/service.py: sql: ") as raised:
-            await query_sql(ctx, sql, source=source, policy=POLICY)
+        with pytest.raises(SqlInvalid, match="blocks/sql/service.py: sql: ") as raised:
+            await sql.query(ctx, statement, source=source, policy=POLICY)
     assert violation in raised.value.violations
     assert database.queries == []
     assert database.connection.execute("SELECT COUNT(*) FROM orders").fetchone() == (3,)
 
 
-async def test_query_sql_validates_maximum_rows_and_mediation(database: Database) -> None:
+async def test_sql_query_validates_maximum_rows_and_mediation(database: Database) -> None:
     source = database.provider()
     async with running(source) as ctx:
         with pytest.raises(ValueError, match="maximum_rows: must be at least 1"):
-            await query_sql(
+            await sql.query(
                 ctx, "SELECT id FROM orders LIMIT 1", source=source, policy=POLICY, maximum_rows=0
             )
     async with running() as ctx:
         with pytest.raises(MediationDenied):
-            await query_sql(ctx, "SELECT id FROM orders LIMIT 1", source=source, policy=POLICY)
+            await sql.query(ctx, "SELECT id FROM orders LIMIT 1", source=source, policy=POLICY)
     assert database.queries == []
 
 
@@ -147,20 +151,20 @@ class Canned:
         ({"columns": ["a"], "rows": [[{"x": 1}]]}, "every value must be a scalar"),
     ],
 )
-async def test_query_sql_refuses_a_malformed_source_response(response: Any, message: str) -> None:
+async def test_sql_query_refuses_a_malformed_source_response(response: Any, message: str) -> None:
     source = SqlProvider("warehouse", Canned(response).query)
     async with running(source) as ctx:
         with pytest.raises(SqlResponseInvalid, match=message):
-            await query_sql(
+            await sql.query(
                 ctx, "SELECT id FROM orders LIMIT 2", source=source, policy=POLICY, maximum_rows=2
             )
 
 
-async def test_query_sql_accepts_scalar_values_of_every_kind() -> None:
+async def test_sql_query_accepts_scalar_values_of_every_kind() -> None:
     response = {"columns": ["a", "b", "c", "d"], "rows": [[None, "s", 1, 1.5]]}
     source = SqlProvider("warehouse", Canned(response).query)
     async with running(source) as ctx:
-        rows = await query_sql(ctx, "SELECT id FROM orders LIMIT 1", source=source, policy=POLICY)
+        rows = await sql.query(ctx, "SELECT id FROM orders LIMIT 1", source=source, policy=POLICY)
     assert rows.rows == ((None, "s", 1, 1.5),)
 
 

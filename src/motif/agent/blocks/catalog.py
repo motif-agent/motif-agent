@@ -2,14 +2,14 @@ import importlib
 from collections.abc import Callable
 from typing import Any
 
+from motif.agent.blocks import batch, document, output, pii, template
 from motif.agent.blocks import date as dates
-from motif.agent.blocks import document, pii, template
 from motif.agent.blocks import state as states
 from motif.agent.blocks.answer import answer
 from motif.agent.blocks.calculate import calculate
 from motif.agent.blocks.chunk import chunk
 from motif.agent.blocks.clarify import clarify
-from motif.agent.blocks.classify import classify, classify_batch
+from motif.agent.blocks.classify import classify
 from motif.agent.blocks.dispatch_tool import dispatch_tool
 from motif.agent.blocks.extract import extract
 from motif.agent.blocks.generate import generate
@@ -22,12 +22,11 @@ from motif.agent.blocks.reconcile import reconcile
 from motif.agent.blocks.rerank import rerank
 from motif.agent.blocks.retrieve import retrieve
 from motif.agent.blocks.route import route
-from motif.agent.blocks.structured_output import structured_output
 
 SQL_DEPENDENCY = "sqlglot"
 SQL_BLOCKS = (
-    ("motif.agent.blocks.text_to_sql", "text_to_sql"),
-    ("motif.agent.blocks.query_sql", "query_sql"),
+    ("motif.agent.blocks.sql", "generate"),
+    ("motif.agent.blocks.sql", "query"),
 )
 CORE_BLOCKS: tuple[Callable[..., Any], ...] = (
     answer,
@@ -35,7 +34,7 @@ CORE_BLOCKS: tuple[Callable[..., Any], ...] = (
     chunk,
     clarify,
     classify,
-    classify_batch,
+    batch.classify,
     dispatch_tool,
     extract,
     generate,
@@ -52,7 +51,7 @@ CORE_BLOCKS: tuple[Callable[..., Any], ...] = (
     retrieve,
     rerank,
     route,
-    structured_output,
+    output.generate,
     states.track,
 )
 

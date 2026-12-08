@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from motif.agent.blocks.common import part_of
-from motif.agent.blocks.structured_output.service import (
+from motif.agent.blocks.output.service import (
     PARSE_REJECTIONS,
     Parse,
     parse_and_schema,

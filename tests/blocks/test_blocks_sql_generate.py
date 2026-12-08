@@ -3,14 +3,14 @@ from typing import Any
 import pytest
 
 from block_fakes import codes, plain, running, scripted, verified
+from motif.agent.blocks import sql
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.blocks.text_to_sql import (
+from motif.agent.blocks.sql import (
     SqlInvalid,
     SqlPolicy,
     SqlPolicyVerifier,
-    text_to_sql,
-    violations,
 )
+from motif.agent.blocks.sql.policy import violations
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Verdict
 
@@ -25,10 +25,10 @@ SCHEMA = {"orders": ["id", "total"], "customers": ["id", "name"]}
 GOOD = "SELECT id, total FROM orders ORDER BY total DESC LIMIT 5"
 
 
-async def test_text_to_sql_returns_permitted_sql_and_describes_the_task() -> None:
+async def test_sql_generate_returns_permitted_sql_and_describes_the_task() -> None:
     model = scripted({"sql": GOOD})
     async with running(model.provider) as ctx:
-        sql = await text_to_sql(
+        written = await sql.generate(
             ctx,
             "top orders",
             model=model.provider,
@@ -36,13 +36,13 @@ async def test_text_to_sql_returns_permitted_sql_and_describes_the_task() -> Non
             policy=POLICY,
             schema=SCHEMA,
         )
-    assert sql == GOOD
+    assert written == GOOD
     assert plain(model.requests) == [
         ModelRequest("write sql", "top orders", {"schema": SCHEMA, "dialect": "postgres"})
     ]
 
 
-async def test_text_to_sql_retries_until_the_sql_is_permitted() -> None:
+async def test_sql_generate_retries_until_the_sql_is_permitted() -> None:
     model = scripted(
         {"sql": "DELETE FROM orders"},
         {"query": GOOD},
@@ -50,10 +50,10 @@ async def test_text_to_sql_retries_until_the_sql_is_permitted() -> None:
         {"sql": GOOD},
     )
     async with running(model.provider) as ctx:
-        sql = await text_to_sql(
+        written = await sql.generate(
             ctx, "top orders", model=model.provider, prompt="p", policy=POLICY, attempts=4
         )
-    assert sql == GOOD
+    assert written == GOOD
     assert model.calls == 4
     assert model.requests[0].parameters == {
         "schema": {"customers": ["id", "name"], "orders": None, "sales.items": None},
@@ -70,27 +70,31 @@ async def test_text_to_sql_retries_until_the_sql_is_permitted() -> None:
         ({}, ("sql_missing",)),
     ],
 )
-async def test_text_to_sql_raises_the_violations_once_attempts_are_exhausted(
+async def test_sql_generate_raises_the_violations_once_attempts_are_exhausted(
     answer: Any, expected: tuple[str, ...]
 ) -> None:
     model = scripted(answer)
     async with running(model.provider) as ctx:
-        with pytest.raises(SqlInvalid, match="blocks/text_to_sql/service.py: sql: ") as raised:
-            await text_to_sql(ctx, "q", model=model.provider, prompt="p", policy=POLICY, attempts=2)
+        with pytest.raises(SqlInvalid, match="blocks/sql/service.py: sql: ") as raised:
+            await sql.generate(
+                ctx, "q", model=model.provider, prompt="p", policy=POLICY, attempts=2
+            )
     assert raised.value.violations == expected
     assert model.calls == 2
 
 
-async def test_text_to_sql_refuses_bad_attempts_non_objects_and_unregistered_models() -> None:
+async def test_sql_generate_refuses_bad_attempts_non_objects_and_unregistered_models() -> None:
     model = scripted("SELECT 1")
     async with running(model.provider) as ctx:
         with pytest.raises(ValueError, match="attempts: must be at least 1"):
-            await text_to_sql(ctx, "q", model=model.provider, prompt="p", policy=POLICY, attempts=0)
+            await sql.generate(
+                ctx, "q", model=model.provider, prompt="p", policy=POLICY, attempts=0
+            )
         with pytest.raises(ModelResponseInvalid):
-            await text_to_sql(ctx, "q", model=model.provider, prompt="p", policy=POLICY)
+            await sql.generate(ctx, "q", model=model.provider, prompt="p", policy=POLICY)
     async with running() as ctx:
         with pytest.raises(MediationDenied):
-            await text_to_sql(ctx, "q", model=model.provider, prompt="p", policy=POLICY)
+            await sql.generate(ctx, "q", model=model.provider, prompt="p", policy=POLICY)
     assert model.calls == 1
 
 

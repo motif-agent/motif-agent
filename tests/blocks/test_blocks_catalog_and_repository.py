@@ -25,7 +25,7 @@ ROLES = {
     "chunk",
     "clarify",
     "classify",
-    "classify_batch",
+    "batch.classify",
     "dispatch_tool",
     "extract",
     "generate",
@@ -42,10 +42,10 @@ ROLES = {
     "retrieve",
     "rerank",
     "route",
-    "structured_output",
+    "output.generate",
     "state.track",
-    "text_to_sql",
-    "query_sql",
+    "sql.generate",
+    "sql.query",
 }
 
 

@@ -1,6 +1,7 @@
 import pytest
 
-from motif.agent.blocks.text_to_sql import SqlPolicy, violations
+from motif.agent.blocks.sql import SqlPolicy
+from motif.agent.blocks.sql.policy import violations
 
 FUNCTION_NOT_ALLOWED = "function_not_allowed"
 

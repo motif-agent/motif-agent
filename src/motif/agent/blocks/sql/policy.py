@@ -2,7 +2,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import KW_ONLY, dataclass, field
 
 from motif.agent.blocks.common import BlockInvalid
-from motif.agent.blocks.text_to_sql.vocabulary import (
+from motif.agent.blocks.sql.vocabulary import (
     ALIAS_KEY,
     ALWAYS_ALLOWED_FUNCTIONS,
     CATALOG_KEY,
@@ -57,7 +57,7 @@ REPORTING_ORDER = (
 
 class SqlInvalid(BlockInvalid):
     def __init__(
-        self, violations: tuple[str, ...], *, module: str = "blocks/text_to_sql/policy.py"
+        self, violations: tuple[str, ...], *, module: str = "blocks/sql/policy.py"
     ) -> None:
         super().__init__(f"{module}: sql: {', '.join(violations)}")
         self.violations = violations
@@ -82,22 +82,19 @@ class SqlPolicy:
     def __post_init__(self) -> None:
         if not isinstance(self.dialect, str) or not self.dialect:
             raise ValueError(
-                "blocks/text_to_sql/policy.py: dialect: name the database's dialect, "
-                "for example 'postgres'"
+                "blocks/sql/policy.py: dialect: name the database's dialect, for example 'postgres'"
             )
         try:
             resolved = Dialect.get_or_raise(self.dialect)
         except ValueError as error:
             raise ValueError(
-                "blocks/text_to_sql/policy.py: dialect: is not a dialect sqlglot knows"
+                "blocks/sql/policy.py: dialect: is not a dialect sqlglot knows"
             ) from error
         if self.maximum_limit is not None and self.maximum_limit < 0:
-            raise ValueError("blocks/text_to_sql/policy.py: maximum_limit: must not be negative")
+            raise ValueError("blocks/sql/policy.py: maximum_limit: must not be negative")
         allowed = frozenset(name.lower() for name in self.tables)
         if not {name.lower() for name in self.columns or {}} <= allowed:
-            raise ValueError(
-                "blocks/text_to_sql/policy.py: columns: name a table that is not allowed"
-            )
+            raise ValueError("blocks/sql/policy.py: columns: name a table that is not allowed")
         restrictions = (
             None
             if self.columns is None

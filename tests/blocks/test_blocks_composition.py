@@ -16,7 +16,7 @@ from domain_blocks import (
     triage,
 )
 from motif.agent.blocks import date as dates
-from motif.agent.blocks import document, json_value, template
+from motif.agent.blocks import document, json_value, sql, template
 from motif.agent.blocks import state as states
 from motif.agent.blocks.answer import answer
 from motif.agent.blocks.calculate import CalculationVerifier, calculate
@@ -33,14 +33,16 @@ from motif.agent.blocks.guardrail import guardrail, length_check
 from motif.agent.blocks.merge_ranked import merge_ranked
 from motif.agent.blocks.pack_context import pack_context
 from motif.agent.blocks.pii import PiiVerifier
-from motif.agent.blocks.query_sql import query_sql
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
 from motif.agent.blocks.rerank import cross_encoder_provider, rerank
 from motif.agent.blocks.retrieve import retrieve
+from motif.agent.blocks.sql import (
+    SqlPolicy,
+    SqlPolicyVerifier,
+)
 from motif.agent.blocks.state import DialogueState
-from motif.agent.blocks.text_to_sql import SqlPolicy, SqlPolicyVerifier, text_to_sql
 from motif.agent.sdk import NodeKind, ReleaseDecision, Runtime, Verdict, agent, node_spec_of
 from motif.packs import ko, kr
 
@@ -239,17 +241,17 @@ class Warehouse:
 
 
 async def test_question_to_sql_to_exact_sum_is_released_with_policy_and_math_checked() -> None:
-    sql = "SELECT total FROM orders WHERE status = 'paid' LIMIT 100"
-    writer = scripted({"sql": "SELECT password FROM users LIMIT 1"}, {"sql": sql}, name="sql")
+    statement = "SELECT total FROM orders WHERE status = 'paid' LIMIT 100"
+    writer = scripted({"sql": "SELECT password FROM users LIMIT 1"}, {"sql": statement}, name="sql")
     database = Warehouse()
     warehouse = SqlProvider("warehouse", database.query)
 
     @agent(requires=["report.sql", "report.math"])
     async def report(ctx: Any) -> Any:
-        written = await text_to_sql(
+        written = await sql.generate(
             ctx, "결제된 주문 합계", model=writer.provider, prompt="SQL", policy=POLICY, attempts=2
         )
-        rows = await query_sql(ctx, written, source=warehouse, policy=POLICY)
+        rows = await sql.query(ctx, written, source=warehouse, policy=POLICY)
         names = [f"t{index}" for index in range(len(rows.rows))]
         variables = {name: row[0] for name, row in zip(names, rows.rows, strict=True)}
         expression = " + ".join(names)

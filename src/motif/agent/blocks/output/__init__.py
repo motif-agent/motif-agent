@@ -1,8 +1,5 @@
-from motif.agent.blocks.structured_output import SchemaVerifier, StructuredOutputInvalid
-from motif.agent.blocks.structured_output import structured_output as generate
+from motif.agent.blocks.output.block import generate
+from motif.agent.blocks.output.service import StructuredOutputInvalid
+from motif.agent.blocks.output.verifiers import SchemaVerifier
 
-__all__ = [
-    "SchemaVerifier",
-    "StructuredOutputInvalid",
-    "generate",
-]
+__all__ = ["SchemaVerifier", "StructuredOutputInvalid", "generate"]

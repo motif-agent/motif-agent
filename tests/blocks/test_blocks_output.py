@@ -5,13 +5,13 @@ from typing import Any
 import pytest
 
 from block_fakes import codes, running, scripted, verified
-from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.blocks.structured_output import (
+from motif.agent.blocks import output
+from motif.agent.blocks.output import (
     SchemaVerifier,
     StructuredOutputInvalid,
-    structured_output,
 )
-from motif.agent.blocks.structured_output.service import STRUCTURED_PROMPT
+from motif.agent.blocks.output.service import STRUCTURED_PROMPT
+from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Verdict
 
@@ -29,20 +29,20 @@ def order_of(response: Mapping[str, Any]) -> Order:
     return Order(str(response["item"]), quantity)
 
 
-async def test_structured_output_parses_the_model_answer() -> None:
+async def test_output_generate_parses_the_model_answer() -> None:
     model = scripted({"item": "pen", "quantity": 2})
     async with running(model.provider) as ctx:
-        order = await structured_output(
+        order = await output.generate(
             ctx, model.provider, "two pens", order_of, prompt="extract", parameters={"t": 0}
         )
     assert order == Order("pen", 2)
     assert model.requests == [ModelRequest("extract", "two pens", {"t": 0})]
 
 
-async def test_structured_output_sends_a_default_instruction_and_no_schema_for_a_function() -> None:
+async def test_output_generate_sends_a_default_instruction_and_no_schema_for_a_function() -> None:
     model = scripted({"item": "pen", "quantity": 1})
     async with running(model.provider) as ctx:
-        await structured_output(ctx, model.provider, {"text": "a pen"}, order_of)
+        await output.generate(ctx, model.provider, {"text": "a pen"}, order_of)
     assert model.requests == [ModelRequest(STRUCTURED_PROMPT, {"text": "a pen"}, {})]
 
 
@@ -55,47 +55,47 @@ async def test_structured_output_sends_a_default_instruction_and_no_schema_for_a
         ["not", "an", "object"],
     ],
 )
-async def test_structured_output_retries_rejected_answers(bad: Any) -> None:
+async def test_output_generate_retries_rejected_answers(bad: Any) -> None:
     model = scripted(bad, {"item": "pen", "quantity": 3})
     async with running(model.provider) as ctx:
-        assert await structured_output(ctx, model.provider, "x", order_of, attempts=2) == Order(
+        assert await output.generate(ctx, model.provider, "x", order_of, attempts=2) == Order(
             "pen", 3
         )
     assert model.calls == 2
 
 
-async def test_structured_output_gives_up_after_the_last_attempt() -> None:
+async def test_output_generate_gives_up_after_the_last_attempt() -> None:
     model = scripted({"item": "pen"}, ["list"], {"quantity": -1})
     async with running(model.provider) as ctx:
         with pytest.raises(StructuredOutputInvalid, match="rejected by the parser") as raised:
-            await structured_output(ctx, model.provider, "x", order_of, attempts=3)
+            await output.generate(ctx, model.provider, "x", order_of, attempts=3)
     assert model.calls == 3
     assert isinstance(raised.value.__cause__, ValueError)
 
     invalid = scripted("text")
     async with running(invalid.provider) as ctx:
         with pytest.raises(StructuredOutputInvalid) as raised:
-            await structured_output(ctx, invalid.provider, "x", order_of)
+            await output.generate(ctx, invalid.provider, "x", order_of)
     assert isinstance(raised.value.__cause__, ModelResponseInvalid)
     assert invalid.calls == 1
 
 
-async def test_structured_output_does_not_retry_other_errors() -> None:
+async def test_output_generate_does_not_retry_other_errors() -> None:
     model = scripted(RuntimeError("model down"), {"item": "pen", "quantity": 1})
     async with running(model.provider) as ctx:
         with pytest.raises(RuntimeError, match="model down"):
-            await structured_output(ctx, model.provider, "x", order_of, attempts=3)
+            await output.generate(ctx, model.provider, "x", order_of, attempts=3)
     assert model.calls == 1
 
 
-async def test_structured_output_validates_attempts_and_mediation() -> None:
+async def test_output_generate_validates_attempts_and_mediation() -> None:
     model = scripted({"item": "pen", "quantity": 1})
     async with running(model.provider) as ctx:
         with pytest.raises(ValueError, match="attempts: must be at least 1"):
-            await structured_output(ctx, model.provider, "x", order_of, attempts=0)
+            await output.generate(ctx, model.provider, "x", order_of, attempts=0)
     async with running() as ctx:
         with pytest.raises(MediationDenied):
-            await structured_output(ctx, model.provider, "x", order_of)
+            await output.generate(ctx, model.provider, "x", order_of)
     assert model.calls == 0
 
 

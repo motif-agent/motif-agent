@@ -222,7 +222,6 @@ class InterestVerifier:
             for key in ("principal", "rate", "start", "end", "convention", "amount")
         }
         amount = _number(given["amount"], at("amount"))
-        # Without ``places``, the amount's own decimals say how it was rounded.
         places = released.get("places", max(0, -int(amount.as_tuple().exponent)))
         try:
             expected = interest.calculate(

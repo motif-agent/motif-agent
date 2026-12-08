@@ -6,8 +6,6 @@ from motif.packs.dart.transport import ORIGIN
 
 
 async def get(ctx: Context, provider: str, path: str, query: dict[str, str]) -> Any:
-    # The client is the provider's mediated one: the request is permission-checked and
-    # audited as a model_call on '<provider>.http', and the provider's transport adds the key.
     client = ctx.http(provider)
     reply = await client.get(ORIGIN + path, params=query)
     if reply.status_code != 200:

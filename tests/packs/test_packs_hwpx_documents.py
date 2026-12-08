@@ -86,9 +86,6 @@ def make(*sections: str, spine: tuple[str, ...] | None = None) -> bytes:
 SIMPLE = make(section(para("첫 문단"), para("둘째", " 문단")), section(para("다음 구역")))
 
 
-# text.extract
-
-
 def test_text_follows_the_manifest_reading_order_across_sections() -> None:
     assert text.extract(SIMPLE) == "첫 문단\n둘째 문단\n다음 구역"
     reversed_ = make(section(para("A")), section(para("B")), spine=("section1", "section0"))
@@ -150,9 +147,6 @@ def test_a_table_directly_in_a_paragraph_is_read_too() -> None:
     assert text.extract(data) == "a\tb"
 
 
-# table.extract
-
-
 def test_tables_are_grids_with_spans_put_at_the_top_left() -> None:
     first = tabled(
         cell(para("A"), 0, 0, rows=2) + cell(para("B"), 0, 1) + cell(para("C"), 0, 2),
@@ -201,9 +195,6 @@ def test_tables_nested_too_deep_or_too_large_are_refused(monkeypatch: pytest.Mon
     overlapping = make(section(tabled(cell(para("a"), 0, 0, cols=2) * 3)))
     with pytest.raises(ValueError, match="more than 4 cells"):
         table.extract(overlapping)
-
-
-# refused or broken input
 
 
 def test_non_zip_and_empty_input_are_refused() -> None:
@@ -315,9 +306,6 @@ def test_total_size_entries_and_sections_are_limited(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(_archive, "MAX_SECTIONS", 1)
     with pytest.raises(ValueError, match="more than 1 sections"):
         text.extract(SIMPLE)
-
-
-# HwpxParser through document.parse
 
 
 def test_the_parser_is_a_document_parser_provider() -> None:

@@ -58,14 +58,11 @@ ARABIC = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
 SINO = "".join((*DIGITS, *SMALL_UNITS, *BIG_UNITS))
 TOKEN = re.compile(rf"(?P<arabic>{ARABIC})|(?P<sino>[{SINO}])|(?P<space>\s+)")
 HANGUL = re.compile("[가-힣]")
-# A run that may hold a number: 35만, 3억 5천만, 1,500만, 삼억 오천만.
 CANDIDATE = re.compile(
     rf"(?<![\d.,])(?:{ARABIC})(?:\s?(?:[{SINO}]+|{ARABIC}))*"
     rf"|(?<![가-힣\d])[{SINO}]{{2,}}(?:\s[{SINO}]+)*"
 )
-# Words that follow a number written only in Hangul, so that 구조 or 이천에 is not read as one.
 COUNTERS = ("원", "달러", "명", "개", "건", "대", "장", "권", "회", "번", "주", "세대", "가구")
-# Particles and endings that may follow a number: 3억이, 5천만에, 3억여 원, 1,500만 이상.
 PARTICLES = (
     "은",
     "는",
@@ -89,7 +86,6 @@ PARTICLES = (
 
 
 def _decimal(text: str) -> Decimal:
-    # ARABIC only matches digits, separating commas and one decimal point.
     return Decimal(text.replace(",", ""))
 
 
@@ -202,7 +198,6 @@ def _reading(text: str, start: int, pieces: list[re.Match[str]]) -> ParsedNumber
         hangul_only = not any(character.isdigit() for character in span)
         if hangul_only and not _counted(text, end):
             continue
-        # 3억이, 1,500만 이상: after Arabic digits a trailing Hangul digit is a particle.
         if not hangul_only and last.group() in DIGITS:
             continue
         if last.lastgroup != "arabic" and not (_word_ends(text, end) or _counted(text, end)):

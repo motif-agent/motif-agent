@@ -9,8 +9,6 @@ from types import MappingProxyType
 
 from motif.agent.blocks.pii import DEFAULT_PATTERNS, Patterns
 
-# Resident numbers come before corporate numbers: 900101-1234567 reads as both, and the
-# first kind listed names a match that two kinds find.
 KOREAN_PATTERNS: Patterns = MappingProxyType(
     {
         "mobile_phone": (

@@ -131,7 +131,6 @@ def generate(
             if period == count:
                 part = balance
             else:
-                # Rounding up can make a part larger than what is left; never repay more.
                 part = min(_part(chosen, payment, interest, step), balance)
             balance -= part
             rows.append(Installment(period, interest + part, interest, part, balance))

@@ -17,7 +17,6 @@ pack.tool(name="number.extract")(_tools.extract_numbers)
 pack.tool(name="period.parse")(_tools.parse_period)
 pack.tool(name="quantity.parse")(_tools.parse_quantity)
 
-# English date rules for the standard ``date.resolve`` block, for a whole runtime.
 profile = Profile("en", {dates.rules: date.resolve})
 
 __all__ = ["date", "number", "pack", "period", "profile", "quantity"]

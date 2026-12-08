@@ -6,7 +6,7 @@ from block_fakes import running
 from motif.agent.blocks import date as dates
 from motif.packs import en
 
-TODAY = date(2026, 11, 29)  # a Sunday
+TODAY = date(2026, 11, 29)
 
 
 @pytest.mark.parametrize(

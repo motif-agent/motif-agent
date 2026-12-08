@@ -141,7 +141,6 @@ async def test_filings_are_fetched_through_the_mediated_provider() -> None:
         "pblntf_ty": ["A"],
         "crtfc_key": [KEY],
     }
-    # What mediation saw is the request without the key; the transport added it afterwards.
     (described,) = setup.described
     assert described["path"] == "/api/list.json"
     assert "crtfc_key" not in dict(described["query"])

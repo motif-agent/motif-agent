@@ -25,9 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
 CORE = SOURCE / "agent"
 PACKS = SOURCE / "packs"
-# Hangul syllables and jamo, Han ideographs, hiragana and katakana.
 SCRIPT = re.compile("[ᄀ-ᇿ㄰-㆏가-힣㐀-䶿一-鿿぀-ヿ]")
-# A country calling code written into a pattern or a string: +82, \+82.
 CALLING_CODE = re.compile(r"(?<![\w+])\\?\+[1-9][0-9]{0,2}(?![0-9])")
 
 
@@ -36,7 +34,6 @@ class Allowed:
     reason: str
 
 
-# Files allowed to break rule 3, with the reason. Language data belongs in a pack instead.
 ALLOWED: dict[str, Allowed] = {}
 
 

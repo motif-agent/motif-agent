@@ -17,11 +17,8 @@ from motif.agent.sdk.naming import PART, VERBS, split_name
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
-# Trees whose module paths are public. Packs live in the motif.packs namespace.
 PUBLIC_TREES = ("agent/blocks", "agent/contracts", "packs")
-# Blocks published before this rule, kept importable under their old paths.
 LEGACY_PATHS = frozenset(role for role in PUBLIC_NAMES if "_" in role)
-# Standard blocks whose public name is a noun, kept for compatibility.
 NOUN_BLOCKS = frozenset({"guardrail"})
 ABBREVIATIONS = {
     "amt": "amount",

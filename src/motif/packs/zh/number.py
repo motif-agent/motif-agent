@@ -24,19 +24,15 @@ SMALL_UNITS = {
     **dict.fromkeys("百佰", 100),
     **dict.fromkeys("千仟", 1000),
 }
-# 兆 is left out: it means a million in some places and a trillion in others.
 BIG_UNITS = {**dict.fromkeys("万萬", 10**4), **dict.fromkeys("亿億", 10**8)}
 APPROXIMATE = ("大约", "大概", "将近", "約", "约")
 APPROXIMATE_AFTER = ("多", "余", "餘", "左右", "上下")
 NEGATIVE = ("负", "負", "-", "−")
-# Full-width digits and separators, one character for one, so positions do not move.
 HALF_WIDTH = str.maketrans("０１２３４５６７８９，．", "0123456789,.")
 ARABIC = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
 HANZI = "".join((*DIGITS, *SMALL_UNITS, *BIG_UNITS))
 TOKEN = re.compile(rf"(?P<arabic>{ARABIC})|(?P<hanzi>[{HANZI}])")
 CANDIDATE = re.compile(rf"(?<![\d.,])(?:{ARABIC}|[{HANZI}])(?:{ARABIC}|[{HANZI}])*")
-# Measure words that may follow a number written only in Chinese characters, so that 一起,
-# 统一, 万一 or 千万 is not read as one.
 COUNTERS = (
     "个",
     "個",
@@ -101,8 +97,7 @@ def _hanzi(text: str) -> Decimal:
         elif token in SMALL_UNITS:
             unit = SMALL_UNITS[token]
             if unit == 10 and current == 0 and after_zero:
-                current = None  # 一千零十: 十 after 零 is one ten.
-            # 十 alone, or 百 and 千 opening a number, stand for one of them: 十五, 百万.
+                current = None
             implied = current is None and (section == 0 or unit == 10)
             if unit >= last_small or current == 0 or (current is None and not implied):
                 raise ValueError(f"{MODULE}: text: {text!r} misplaces {token}")
@@ -112,7 +107,6 @@ def _hanzi(text: str) -> Decimal:
             unit = BIG_UNITS[token]
             section += Decimal(0) if current is None else current
             if unit > last_big:
-                # 万亿: a larger unit after a smaller one multiplies all that came before.
                 total = (total + section) * unit
             else:
                 total += (section or Decimal(1)) * unit
@@ -121,7 +115,6 @@ def _hanzi(text: str) -> Decimal:
     if position != len(text) or not text:
         raise ValueError(f"{MODULE}: text: {text!r} is not a Chinese number")
     if current is not None and not after_zero and last_unit is not None and last_unit > 10:
-        # 三万五 is 35000 and 一千五 is 1500: a lone digit after a unit counts one unit down.
         if current == current.to_integral_value() and 0 < current < 10:
             current *= last_unit // 10
     return total + section + (Decimal(0) if current is None else current)

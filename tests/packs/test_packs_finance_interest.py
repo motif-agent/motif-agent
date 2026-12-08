@@ -52,7 +52,6 @@ def test_no_time_earns_no_interest() -> None:
 
 
 def test_halves_round_up() -> None:
-    # 1000 * 0.073 * 5 / 365 = 1.000..., 73 * 0.05 * 1 / 365 = 0.01 exactly, 0.005 rounds up.
     assert interest.calculate(365, "0.1", "2026-01-01", "2026-01-02", places=3).amount == (
         Decimal("0.100")
     )

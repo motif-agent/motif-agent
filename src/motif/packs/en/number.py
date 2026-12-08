@@ -25,11 +25,9 @@ ARTICLES = frozenset({"a", "an"})
 APPROXIMATE = ("about", "around", "approximately", "roughly", "nearly", "almost", "circa", "~")
 APPROXIMATE_AFTER = re.compile(r"^\s*(?:or so|odd)\b", re.IGNORECASE)
 NEGATIVE = ("minus", "negative", "-", "−")
-# Determiners that make a bare "one" a pronoun: the one, no one, every one.
 PRONOUN_BEFORE = re.compile(r"\b(?:the|this|that|no|any|every|each|which|some)\s+$", re.IGNORECASE)
 ARABIC = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
 WORDS = "|".join(sorted((*ONES, *TENS, HUNDRED, *SCALES, *ARTICLES, "and"), key=len, reverse=True))
-# Digits after a word and a hyphen (COVID-19) are part of a name, not a number.
 TOKEN = re.compile(
     rf"(?:(?<![\w.,])(?<!\w-)(?P<arabic>{ARABIC})|(?<![\w.,])(?P<word>(?:{WORDS})))(?!\w)",
     re.IGNORECASE,
@@ -45,7 +43,7 @@ def _read(words: list[str], text: str) -> Decimal:
     """Read number words and digits: ``three hundred and five``, ``3.5 million``."""
     total = Decimal(0)
     small = Decimal(0)
-    last = ""  # the kind of the previous word
+    last = ""
     last_scale = 10**15
     for index, word in enumerate(words):
         following = words[index + 1] if index + 1 < len(words) else ""
@@ -79,8 +77,6 @@ def _read(words: list[str], text: str) -> Decimal:
             total += small * scale
             small, last, last_scale = Decimal(0), "scale", scale
         else:
-            # Digits open a number, or follow a scale word when a smaller one comes after them:
-            # 3 million 500 thousand, but not 1.5 million 2026.
             follows_scale = last == "scale" and any(word in SCALES for word in words[index:])
             if last and not follows_scale:
                 raise ValueError(f"{MODULE}: text: {text!r} has two numbers in a row")

@@ -14,7 +14,6 @@ from motif.agent.blocks.repository.model import (
 from motif.agent.sdk import Context
 
 DecidedBy = Literal["rules", "model"]
-# Rules read an expression on their own, without a model: a date, or None to pass it on.
 type DateRules = Callable[[str, date], date | None]
 DATE_FIELD = "date"
 ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")

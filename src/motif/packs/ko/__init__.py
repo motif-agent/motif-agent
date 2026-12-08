@@ -21,7 +21,6 @@ pack.tool(name="quantity.parse")(_tools.parse_quantity)
 pack.tool(name="hangul.decompose")(_tools.decompose_hangul)
 pack.tool(name="hangul.compose")(_tools.compose_hangul)
 
-# Korean rules for standard blocks, used when a runtime is made with this profile.
 profile = Profile("ko", {dates.rules: date.resolve, normalize.steps: text.STEPS})
 
 __all__ = ["date", "hangul", "number", "pack", "period", "profile", "quantity", "text"]

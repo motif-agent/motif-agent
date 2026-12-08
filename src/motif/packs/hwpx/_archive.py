@@ -45,7 +45,6 @@ class _Reader:
             raise ValueError(f"{MODULE}: {name}: part is larger than {limit} bytes")
         try:
             with self.archive.open(info) as stream:
-                # zipfile stops at file_size and fails the CRC check on a lying header.
                 content = stream.read(limit)
         except ZIP_ERRORS as error:
             raise ValueError(f"{MODULE}: {name}: corrupt part ({error})") from None

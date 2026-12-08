@@ -6,7 +6,6 @@ from motif.agent.contracts import ParsedPeriod
 from motif.packs.en import number
 
 MODULE = "packs/en/period.py"
-# unit -> (field, count per unit)
 UNITS = {
     "year": ("years", 1),
     "month": ("months", 1),

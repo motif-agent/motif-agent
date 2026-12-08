@@ -104,7 +104,6 @@ async def test_a_schedule_under_the_wrong_method_fails() -> None:
     plan = released("principal")
     plan["method"] = "annuity"
     result = await verified(RepaymentVerifier("loan", field=None), plan)
-    # Eleven rows differ; the receipt keeps the first diagnostics and notes the rest.
     assert {code for code, _ in codes(result)} <= {"method_mismatch", "diagnostics_omitted"}
     assert codes(result)[0] == ("method_mismatch", "rows.0.principal")
 

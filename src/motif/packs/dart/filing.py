@@ -21,8 +21,6 @@ MODULE = "packs/dart/filing.py"
 PATH = "/api/list.json"
 VIEWER = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo="
 DAY = re.compile(r"^\d{8}$")
-# Filing types (pblntf_ty): A periodic, B major events, C issuance, D shareholding, E other,
-# F external audit, G funds, H asset-backed securities, I exchange, J Fair Trade Commission.
 KINDS = frozenset("ABCDEFGHIJ")
 MAX_COUNT = 100
 

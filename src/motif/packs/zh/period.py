@@ -6,8 +6,6 @@ from motif.agent.contracts import ParsedPeriod
 from motif.packs.zh import number
 
 MODULE = "packs/zh/period.py"
-# unit -> (the unit it means, field, count per unit). 月 alone is a month of the year (三月 is
-# March), so a number of months needs 个.
 UNITS = {
     "个月": ("月", "months", 1),
     "個月": ("月", "months", 1),

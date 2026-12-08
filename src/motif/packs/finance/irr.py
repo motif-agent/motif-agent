@@ -20,7 +20,6 @@ from motif.packs.finance._discount import discounted
 
 MODULE = "packs/finance/irr.py"
 DEFAULT_PLACES = 8
-# Rates where the net present value is looked at for a change of sign, lowest first.
 GRID = tuple(
     Decimal(rate)
     for rate in (

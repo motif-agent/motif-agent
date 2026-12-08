@@ -18,7 +18,6 @@ GROUPS = frozenset(
 )
 LANGUAGE = re.compile(r"^[a-z]{2}$")
 LOCALE = re.compile(r"^[A-Z]{2}$")
-# Standard block subjects (pii, sql, document, ...) and one-word blocks are not pack names.
 RESERVED = frozenset(name.split(".")[0] for name in ROLES)
 
 

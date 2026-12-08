@@ -5,8 +5,6 @@ from typing import Any
 
 MODULE = "blocks/names.py"
 BLOCKS_PACKAGE = "motif.agent.blocks"
-# role (recorded in audit events and manifests) -> public import name. Roles stay as they are
-# so earlier records keep their meaning; the public name is where the block is imported from.
 PUBLIC_NAMES: Mapping[str, str] = MappingProxyType(
     {
         "answer": "answer",

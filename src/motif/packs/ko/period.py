@@ -6,7 +6,6 @@ from motif.agent.contracts import ParsedPeriod
 from motif.packs.ko import number
 
 MODULE = "packs/ko/period.py"
-# unit -> (the unit it means, field, count per unit)
 UNITS = {
     "개월": ("개월", "months", 1),
     "주일": ("주", "days", 7),

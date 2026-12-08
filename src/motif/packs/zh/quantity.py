@@ -5,7 +5,6 @@ from motif.packs.zh import number
 
 MODULE = "packs/zh/quantity.py"
 PERCENT = "百分之"
-# written unit -> UCUM code. 斤 and 两 are left out: their size differs between places.
 UNITS = {
     "公斤": "kg",
     "千克": "kg",

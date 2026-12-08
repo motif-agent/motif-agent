@@ -18,9 +18,6 @@ SEPARATORS = re.compile(r"[-\s]")
 LENGTHS = {"resident": 13, "business": 10, "corporate": 13}
 LAYOUTS = {"resident": (6, 7), "business": (3, 2, 5), "corporate": (6, 7)}
 BUSINESS_WEIGHTS = (1, 3, 7, 1, 3, 7, 1, 3, 5)
-# The seventh digit of a resident number gives the century of birth: 1, 2 (5, 6 for foreign
-# residents) for the 1900s and 3, 4 (7, 8) for the 2000s. 9 and 0, for the 1800s, are left out
-# so that a corporate number, whose seventh digit is usually 0, is not read as one.
 CENTURIES = dict.fromkeys("1256", 1900) | dict.fromkeys("3478", 2000)
 FOUND = re.compile(
     r"(?<![\d-])(?:(?P<resident>\d{6}-\d{7})|(?P<business>\d{3}-\d{2}-\d{5}))(?![\d-])"
@@ -71,8 +68,6 @@ def _corporate(digits: str) -> str | None:
 
 
 def _resident(digits: str) -> str | None:
-    # Numbers issued since October 2020 have no check digit, so only the birth date and the
-    # gender digit are checked.
     century = CENTURIES.get(digits[6])
     if century is None:
         return f"gender digit {digits[6]} is not one in use"

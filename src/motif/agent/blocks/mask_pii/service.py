@@ -15,8 +15,6 @@ CARD_NUMBER = (
     r"|3[47]\d{2}[-\s]?\d{6}[-\s]?\d{5}"
     r"|3(?:0[0-5]|[68]\d)\d[-\s]?\d{6}[-\s]?\d{4})(?!\d)",
 )
-# Patterns that hold in every country. Country patterns come from locale packs, such as
-# motif.packs.kr.patterns.PATTERNS.
 DEFAULT_PATTERNS: Patterns = MappingProxyType({"email": EMAIL, "card_number": CARD_NUMBER})
 
 

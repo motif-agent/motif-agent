@@ -14,7 +14,6 @@ MODULE = "packs/hwpx/_body.py"
 MAX_DEPTH = 32
 MAX_CELLS = 100_000
 DIGITS = re.compile(r"[0-9]{1,9}")
-# Inline elements of hp:t that stand for a character.
 INLINE = {"tab": "\t", "lineBreak": "\n", "nbSpace": " ", "fwSpace": " ", "hyphen": "-"}
 type Grid = tuple[tuple[str, ...], ...]
 

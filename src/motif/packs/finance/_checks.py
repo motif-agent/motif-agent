@@ -4,7 +4,6 @@ from collections.abc import Sequence
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-# Working precision for every calculation; results are rounded once, at the end.
 PRECISION = 50
 MAX_MONTHS = 1200
 MAX_PLACES = 12
@@ -82,5 +81,4 @@ def require_flows(module: str, value: object) -> tuple[Decimal, ...]:
 
 def rounded(value: Decimal, places: int) -> Decimal:
     """``value`` to ``places`` decimals, halves rounded away from zero (ROUND_HALF_UP)."""
-    # Adding zero turns a negative zero, such as -0.00, into 0.00.
     return value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP) + 0

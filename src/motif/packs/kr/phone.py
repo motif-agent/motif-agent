@@ -15,7 +15,6 @@ AREA_CODES = (
     ),
     *(f"06{line}" for line in "1234"),
 )
-# prefix -> allowed lengths of the rest
 PREFIXES: dict[str, tuple[int, ...]] = {
     "010": (8,),
     **dict.fromkeys(("011", "016", "017", "018", "019"), (7, 8)),

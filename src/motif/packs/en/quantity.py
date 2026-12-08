@@ -6,8 +6,6 @@ from motif.agent.contracts import ParsedQuantity
 from motif.packs.en import number
 
 MODULE = "packs/en/quantity.py"
-# Unit words, matched in any case; British and American spellings. "ton" and "gallon" are left
-# out: their size differs between the US and the UK.
 WORDS = {
     "kilograms": "kg",
     "kilogram": "kg",
@@ -68,7 +66,6 @@ WORDS = {
     "percent": "%",
     "per cent": "%",
 }
-# Unit symbols, matched as written.
 SYMBOLS = {
     "kg": "kg",
     "mg": "mg",

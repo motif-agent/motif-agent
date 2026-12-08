@@ -53,7 +53,6 @@ class KeyTransport:
     async def handle_async_request(self, request: "httpx2.Request") -> "httpx2.Response":
         import httpx2
 
-        # A copy carries the key, so the request the caller and the audit see does not.
         keyed = httpx2.Request(
             request.method,
             request.url.copy_set_param(KEY_PARAMETER, self._key),

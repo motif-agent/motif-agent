@@ -27,7 +27,6 @@ def normalize(text: str) -> str:
     return "".join(pieces)
 
 
-# The standard steps with Korean Unicode normalization in place of plain NFKC.
 STEPS: tuple[NormalizeStep, ...] = (normalize, remove_control_characters, collapse_whitespace)
 
 __all__ = ["STEPS", "normalize"]

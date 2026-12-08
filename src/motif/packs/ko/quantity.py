@@ -4,7 +4,6 @@ from motif.agent.contracts import ParsedQuantity
 from motif.packs.ko import number
 
 MODULE = "packs/ko/quantity.py"
-# written unit -> UCUM code. Longer spellings are tried first.
 UNITS = {
     "킬로그램": "kg",
     "킬로": "kg",

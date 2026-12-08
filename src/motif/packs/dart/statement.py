@@ -21,7 +21,6 @@ from motif.packs.dart.transport import PROVIDER
 MODULE = "packs/dart/statement.py"
 PATH = "/api/fnlttSinglAcnt.json"
 YEAR = re.compile(r"^\d{4}$")
-# OpenDART has financial statement data from the 2015 business year.
 FIRST_YEAR = 2015
 REPORTS = {
     "11011": "annual",

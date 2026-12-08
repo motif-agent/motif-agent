@@ -47,6 +47,7 @@
 - 표준 블록과 코어 테스트(`tests/`)가 Pack을 import하지 않는지
 - Pack과 Pack 테스트가 공개 경로만 쓰고, 아래층이면서 의존성으로 적은 Pack만 import하는지
 - `locale` Pack이 금액(`Money`)을 다루지 않는지
+- `motif.agent`의 각 부분이 아래층만 import하는지: `contracts`·`core` → `sdk` → `blocks`·`bridge`·`ext` → `devtools`·`recipes` → `app`. 예외는 `ALLOWED_UPWARD`에 사유와 함께 둡니다.
 - 표준 블록의 문자열에 한글·한자·가나와 국가 전화 코드(`+82` 등)가 없는지. 독스트링과 주석, 전각·CJK 문장 부호는 검사하지 않습니다.
 
 예외 목록(`ALLOWED`)은 비어 있습니다. 언어나 국가 자료는 예외로 두지 말고 Pack에 두세요. 예외는 언어 자료가 아닌데 검사에 걸리는 경우에만, 사유를 적어 추가합니다. 대상이 사라진 예외는 검사가 실패로 보고합니다.
@@ -109,7 +110,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | 테스트 파일 이름은 `tests/<영역>/test_<영역>_<주제>.py`, 팩은 `packs/<그룹>/<팩>/tests/test_<팩>_<주제>.py` | `scripts/check_style.py` |
 | 팩 폴더의 그룹이 `Pack(group=...)`과 같음 | `scripts/check_naming.py` |
 | 공개 이름 문법과 동사, 팩 이름 | `scripts/check_naming.py` |
-| 표준 블록과 Pack의 경계, Pack의 층 | `scripts/check_boundary.py` |
+| 표준 블록과 Pack의 경계, Pack의 층, `motif.agent` 안의 층 | `scripts/check_boundary.py` |
 | 팩 소스: 순환 복잡도 10 이하, 인자 6개 이하, 위치 인자 4개 이하(`ctx` 포함), bool은 키워드 전용, ASCII 이름, 쓰이지 않는 `noqa` 금지 | ruff `C90`, `PLR0912`, `PLR0913`, `PLR0917`, `FBT001`, `FBT002`, `PLC2401`, `PLC2403`, `RUF100` |
 | 팩 함수의 모양(아래 표) | `scripts/check_shape.py` |
 | 팩 식별자는 세 단어 이하, 약어와 용어표가 피하는 낱말 금지. 언어·국가 Pack 이름과 `locale` 동사 | `scripts/check_naming.py` |

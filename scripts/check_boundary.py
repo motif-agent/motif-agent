@@ -32,6 +32,21 @@ LAYERS = {
 DISTRIBUTION = "motif-pack-{}"
 MONEY = frozenset({"motif.agent.contracts.Money", "motif.agent.contracts.money.Money"})
 LAYER_RULE = "a pack imports only lower-layer packs that its pyproject lists as dependencies"
+CORE_LAYERS = {
+    "contracts": 0,
+    "core": 0,
+    "sdk": 1,
+    "blocks": 2,
+    "bridge": 2,
+    "ext": 2,
+    "devtools": 3,
+    "recipes": 3,
+    "app": 4,
+}
+CORE_LAYER_RULE = (
+    "a part of motif.agent imports only lower parts: "
+    "contracts, core < sdk < blocks, bridge, ext < devtools, recipes < app"
+)
 SCRIPT = re.compile(
     "["
     "\u1100-\u11ff"
@@ -56,6 +71,14 @@ class Allowed:
 
 
 ALLOWED: dict[str, Allowed] = {}
+ALLOWED_UPWARD: dict[tuple[str, str], Allowed] = {
+    ("agent/sdk/execution/context.py", "motif.agent.app.http"): Allowed(
+        "ctx.http and ctx.anthropic build the app's mediated HTTP clients"
+    ),
+    ("agent/devtools/cli.py", "motif.agent.app.pack"): Allowed(
+        "the command line lists and loads the packs an app can include"
+    ),
+}
 ALLOWED_TESTS: dict[str, Allowed] = {
     "tests/project/test_project_public_surface.py": Allowed(
         "records the public surface of every pack installed in the workspace"
@@ -98,6 +121,32 @@ def import_problems(
         if parts[:2] == ["motif", "packs"] and len(parts) > 2 and parts[2] != pack:
             if parts[2] not in allowed:
                 yield f"{where}:{line}: pack {pack} imports {name}; {LAYER_RULE}"
+
+
+def part_of(path: Path) -> str | None:
+    parts = path.relative_to(CORE).parts
+    return parts[0] if len(parts) > 1 else None
+
+
+def layer_problems(path: Path, module: ast.Module, used: set[tuple[str, str]]) -> Iterator[str]:
+    part = part_of(path)
+    if part is None:
+        return
+    if part not in CORE_LAYERS:
+        yield f"{relative(path)}: {part} has no layer; add it to CORE_LAYERS"
+        return
+    for line, name in imported(module):
+        parts = name.split(".")
+        if parts[:2] != ["motif", "agent"] or len(parts) < 3 or parts[2] == part:
+            continue
+        target = parts[2]
+        if CORE_LAYERS.get(target, -1) < CORE_LAYERS[part]:
+            continue
+        key = (relative(path), ".".join(parts[:4]))
+        if key in ALLOWED_UPWARD:
+            used.add(key)
+            continue
+        yield f"{relative(path)}:{line}: {part} imports {name}; {CORE_LAYER_RULE}"
 
 
 def test_problems(path: Path, module: ast.Module) -> Iterator[str]:
@@ -263,8 +312,10 @@ def literal_problems(path: Path, module: ast.Module) -> Iterator[str]:
 def problems() -> list[str]:
     found: list[str] = []
     listed: set[str] = set()
+    upward: set[tuple[str, str]] = set()
     for path, module in modules(CORE):
         found += import_problems(path, module, None)
+        found += layer_problems(path, module, upward)
         found += dynamic_problems(path, module)
         literals = list(literal_problems(path, module))
         if relative(path) in ALLOWED:
@@ -274,6 +325,10 @@ def problems() -> list[str]:
             continue
         found += literals
     found += [f"{where}: is allowed but does not exist" for where in sorted(set(ALLOWED) - listed)]
+    found += [
+        f"{where}: may import {target} but no longer does"
+        for where, target in sorted(set(ALLOWED_UPWARD) - upward)
+    ]
     found += core_test_problems()
     if any((SOURCE / "packs").rglob("*.py")):
         found.append("packs: the core holds no pack; a pack lives in packs/<group>/<pack>/")
@@ -295,8 +350,11 @@ def main() -> int:
     if not failures:
         print("ok  the standard blocks import no pack and hold no language or country data")
         print("ok  core tests import no pack; packs import only lower layers they depend on")
+        print("ok  each part of motif.agent imports only lower parts")
         for where, allowed in {**ALLOWED, **ALLOWED_TESTS}.items():
             print(f"    allowed: {where}: {allowed.reason}")
+        for (where, target), allowed in ALLOWED_UPWARD.items():
+            print(f"    allowed: {where} -> {target}: {allowed.reason}")
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     return 1 if failures else 0

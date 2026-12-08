@@ -15,6 +15,7 @@ from domain_blocks import (
     order_number_check,
     triage,
 )
+from locale_fakes import PHONE_PATTERNS, resolve_day_words
 from motif.agent.blocks import context, document, json_value, ranking, sql, template
 from motif.agent.blocks import date as dates
 from motif.agent.blocks import state as states
@@ -42,7 +43,6 @@ from motif.agent.blocks.sql import (
 )
 from motif.agent.blocks.state import DialogueState
 from motif.agent.sdk import NodeKind, ReleaseDecision, Runtime, Verdict, agent, node_spec_of
-from motif.packs import ko, kr
 
 PAGES = [
     "환불 규정\n\n결제 후 7일 이내에는 전액 환불됩니다. 7일이 지나면 수수료 10%를 뺍니다.",
@@ -158,7 +158,7 @@ async def test_multi_turn_support_triages_tracks_state_and_guards_the_reply() ->
                 updates["desk"] = triaged.routing.destination
             state = await states.track(ctx, state, updates, known=["name", "desk"])
             asked.append((await clarify(ctx, required, state.slots)).missing)
-        due = await dates.resolve(ctx, "내일", today=date(2026, 11, 30), rules=ko.date.resolve)
+        due = await dates.resolve(ctx, "내일", today=date(2026, 11, 30), rules=resolve_day_words)
         reply = await template.render(
             ctx,
             SUPPORT_TEMPLATE,
@@ -185,7 +185,7 @@ async def test_released_support_reply_passes_pii_span_and_date_verifiers() -> No
         triaged = await triage(ctx, message)
         found = await extract(ctx, triaged.masked.text, [EntityType("city")], model=ner.provider)
         due = await dates.resolve(
-            ctx, "다음 주 월요일", today=date(2026, 11, 30), rules=ko.date.resolve
+            ctx, "다음 주 월요일", today=date(2026, 11, 30), rules=resolve_day_words
         )
         return await ctx.release(
             {
@@ -200,7 +200,7 @@ async def test_released_support_reply_passes_pii_span_and_date_verifiers() -> No
         providers=[ner.provider],
         agents=[reply],
         verifiers=[
-            PiiVerifier("reply.no_pii", patterns=kr.patterns.PATTERNS),
+            PiiVerifier("reply.no_pii", patterns=PHONE_PATTERNS),
             SpanInSourceVerifier("reply.spans"),
             DateVerifier("reply.date", earliest=date(2026, 11, 30)),
         ],

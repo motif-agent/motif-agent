@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 
 from block_fakes import EventLog, running
+from locale_fakes import resolve_day_words
 from motif.agent.blocks import date as dates
 from motif.agent.blocks.clarify import Slot
 from motif.agent.blocks.extract import EntityType
@@ -12,7 +13,6 @@ from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.state import DialogueState
 from motif.agent.recipes.slot_filling import fill_slots
 from motif.agent.sdk import Context
-from motif.packs import ko
 
 TODAY = date(2026, 11, 30)
 PHONE = EntityType("phone", "mobile number", patterns=(r"01\d-\d{3,4}-\d{4}",))
@@ -38,7 +38,7 @@ def listening() -> ModelProvider:
 
 
 async def visit_day(ctx: Context, text: str) -> str | None:
-    resolved = await dates.resolve(ctx, text, today=TODAY, rules=ko.date.resolve)
+    resolved = await dates.resolve(ctx, text, today=TODAY, rules=resolve_day_words)
     return None if resolved.value is None else resolved.value.isoformat()
 
 

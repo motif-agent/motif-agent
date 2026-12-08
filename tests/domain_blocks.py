@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from locale_fakes import PHONE_PATTERNS, WIDTH_STEPS
 from motif.agent.blocks import pii
 from motif.agent.blocks.classify import Classification, Label, classify
 from motif.agent.blocks.guardrail import (
@@ -27,10 +28,9 @@ from motif.agent.sdk import (
     VerificationResult,
     block,
 )
-from motif.packs import ko, kr
 
 WORD = re.compile(r"\w+")
-ORDER_PATTERNS = {**kr.patterns.PATTERNS, "order_id": (r"\bORD-\d{6}\b",)}
+ORDER_PATTERNS = {**PHONE_PATTERNS, "order_id": (r"\bORD-\d{6}\b",)}
 SUPPORT_LABELS = (Label("refund", "money back"), Label("delivery", "where is my parcel"))
 SUPPORT_RULES = {"refund": (r"환불", r"refund"), "delivery": (r"배송", r"택배")}
 SUPPORT_ROUTES = {"refund": "billing_desk", "delivery": "logistics_desk"}
@@ -40,7 +40,7 @@ def strip_emoji(text: str) -> str:
     return "".join(character for character in text if ord(character) < 0x1F000)
 
 
-SUPPORT_STEPS = (*ko.text.STEPS, strip_emoji)
+SUPPORT_STEPS = (*WIDTH_STEPS, strip_emoji)
 
 
 def keyword_search(name: str, documents: Sequence[Document]) -> SearchProvider:

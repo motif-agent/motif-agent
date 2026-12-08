@@ -1,6 +1,7 @@
 import pytest
 
-from motif.packs.zh import pack, period, quantity
+from motif.agent.contracts import ParsedNumber, ParsedPeriod, ParsedQuantity
+from motif.packs.zh import number, pack, period, quantity
 
 
 @pytest.mark.parametrize(
@@ -145,3 +146,15 @@ async def test_the_tools_return_json_ready_values() -> None:
     assert [item["value"] for item in await _tools.extract_numbers("150万元")] == ["1500000"]
     assert (await _tools.parse_period("三个月"))["value"] == "P3M"
     assert (await _tools.parse_quantity("2.5公斤"))["unit"] == "kg"
+
+
+def test_chinese_numbers_periods_and_quantities_fill_the_shared_contracts() -> None:
+    for text in ("叁亿伍仟万", "3.5亿"):
+        reading = number.parse(text)
+        assert isinstance(reading, ParsedNumber)
+        assert reading.to_dict()["value"] == "350000000"
+    period_read = period.parse("一年两个月")
+    amount = quantity.parse("2.5公斤")
+    assert isinstance(period_read, ParsedPeriod) and period_read.iso == "P1Y2M"
+    assert isinstance(amount, ParsedQuantity)
+    assert (str(amount.value), amount.unit) == ("2.5", "kg")

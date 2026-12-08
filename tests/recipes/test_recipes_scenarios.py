@@ -6,6 +6,7 @@ from typing import Any
 
 from block_fakes import running, scripted
 from domain_blocks import keyword_search
+from locale_fakes import PHONE_PATTERNS
 from motif.agent.blocks import document, json_value, pii, template
 from motif.agent.blocks.calculate import CalculationVerifier, calculate
 from motif.agent.blocks.clarify import Slot
@@ -29,13 +30,13 @@ from motif.agent.recipes.slot_filling import fill_slots
 from motif.agent.sdk import (
     Context,
     NodeKind,
+    Profile,
     ReleaseDecision,
     ReleaseResult,
     Runtime,
     agent,
     node_spec_of,
 )
-from motif.packs import kr
 from recipe_fakes import FAQ, quoting_model
 
 PHONE = EntityType("phone", patterns=(r"01\d-\d{3,4}-\d{4}",))
@@ -78,7 +79,7 @@ async def test_support_agent_answers_questions_and_books_visits_without_leaking_
     runtime = Runtime.development(
         providers=[index, writer],
         agents=[support, answer_question, book_visit],
-        profile=kr.profile,
+        profile=Profile("phones", {pii.patterns: PHONE_PATTERNS}),
         verifiers=[
             CitationVerifier("reply.cited"),
             PiiVerifier("reply.no_pii"),

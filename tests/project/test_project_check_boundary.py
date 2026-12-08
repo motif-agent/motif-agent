@@ -106,6 +106,40 @@ def test_stale_and_missing_exceptions_are_reported(monkeypatch: pytest.MonkeyPat
     ]
 
 
+def test_stale_and_missing_test_exceptions_are_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    allowed = {
+        **checker.ALLOWED_TESTS,
+        "tests/conftest.py": checker.Allowed("nothing to allow"),
+        "tests/gone.py": checker.Allowed("removed"),
+    }
+    monkeypatch.setattr(checker, "ALLOWED_TESTS", allowed)
+    assert checker.core_test_problems() == [
+        "tests/conftest.py: is allowed but has nothing left to allow",
+        "tests/gone.py: is allowed but does not exist",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("source", "problem"),
+    [
+        ("from motif.packs import ko", "a core test imports the pack module motif.packs.ko"),
+        ("import motif.packs.kr.patterns", "a core test imports the pack module motif.packs.kr"),
+        ('import_module("motif.packs.zh")', "import the pack module motif.packs.zh at run time"),
+    ],
+)
+def test_core_tests_import_no_pack(source: str, problem: str) -> None:
+    path = checker.CORE_TESTS / "blocks" / "test_blocks_example.py"
+    [reported] = checker.test_problems(path, ast.parse(source))
+    assert reported.startswith("tests/blocks/test_blocks_example.py:1: ")
+    assert problem in reported
+
+
+def test_core_tests_may_import_the_standard_blocks() -> None:
+    path = checker.CORE_TESTS / "blocks" / "test_blocks_example.py"
+    source = "from motif.agent.blocks import pii\nimport motif.agent"
+    assert list(checker.test_problems(path, ast.parse(source))) == []
+
+
 def test_the_standard_pii_patterns_hold_no_country_data() -> None:
     assert set(pii.DEFAULT_PATTERNS) == {"email", "card_number"}
 

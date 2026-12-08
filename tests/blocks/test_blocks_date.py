@@ -4,6 +4,7 @@ from typing import Any
 import pytest
 
 from block_fakes import codes, plain, running, scripted, verified
+from locale_fakes import resolve_day_words
 from motif.agent.blocks import date as dates
 from motif.agent.blocks.date import (
     DateInvalid,
@@ -14,7 +15,6 @@ from motif.agent.blocks.date.service import resolve_by_iso
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Verdict
-from motif.packs import ko
 
 TODAY = date(2026, 11, 29)
 
@@ -24,9 +24,9 @@ async def test_date_resolve_decides_by_rules_without_asking_the_model() -> None:
     async with running(model.provider) as ctx:
         iso = await dates.resolve(ctx, "2026-12-25", today=TODAY, model=model.provider)
         unknown = await dates.resolve(ctx, "tomorrow", today=TODAY)
-        tomorrow = await dates.resolve(ctx, "내일", today=TODAY, rules=ko.date.resolve)
+        tomorrow = await dates.resolve(ctx, "내일", today=TODAY, rules=resolve_day_words)
         month_end = await dates.resolve(
-            ctx, "월말까지는 아니고 월말", today=TODAY, rules=ko.date.resolve
+            ctx, "월말까지는 아니고 월말", today=TODAY, rules=resolve_day_words
         )
     assert iso == ResolvedDate(date(2026, 12, 25), "rules")
     assert unknown == ResolvedDate(None, "rules")
@@ -38,7 +38,7 @@ async def test_date_resolve_decides_by_rules_without_asking_the_model() -> None:
 async def test_date_resolve_reads_with_the_rules_it_is_given() -> None:
     model = scripted({"date": "2026-12-24"})
     async with running(model.provider) as ctx:
-        korean = await dates.resolve(ctx, "내일", today=TODAY, rules=ko.date.resolve)
+        korean = await dates.resolve(ctx, "내일", today=TODAY, rules=resolve_day_words)
         iso = await dates.resolve(ctx, " 2026-12-25 ", today=TODAY, rules=resolve_by_iso)
         passed = await dates.resolve(
             ctx, "내일", today=TODAY, model=model.provider, rules=resolve_by_iso

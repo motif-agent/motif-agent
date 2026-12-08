@@ -2,8 +2,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from motif.agent.blocks.document import ParsedDocument
 from motif.agent.blocks.extract import EntityType
-from motif.agent.blocks.parse_document import ParsedDocument
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.search import Document
 from motif.agent.blocks.values import json_value

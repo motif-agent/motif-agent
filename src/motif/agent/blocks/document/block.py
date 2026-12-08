@@ -1,9 +1,9 @@
-from motif.agent.blocks.parse_document.provider import (
+from motif.agent.blocks.document.provider import (
     ParserProvider,
     document_payload,
     read_document,
 )
-from motif.agent.blocks.parse_document.service import (
+from motif.agent.blocks.document.service import (
     MAX_PAGES,
     MEDIA_TYPES,
     ParsedDocument,
@@ -11,6 +11,7 @@ from motif.agent.blocks.parse_document.service import (
     valid_source,
 )
 from motif.agent.blocks.repository.model import (
+    PARSE_TASK,
     ModelProvider,
     ModelRequest,
     call_model,
@@ -36,7 +37,7 @@ def _accepted(provider: object) -> frozenset[str]:
         return MEDIA_TYPES
     if not isinstance(provider, ParserProvider):
         raise ValueError(
-            "blocks/parse_document/block.py: provider: must be a ModelProvider or a "
+            "blocks/document/block.py: provider: must be a ModelProvider or a "
             f"ParserProvider, not {type(provider).__name__}"
         )
     media_types = provider.media_types
@@ -44,14 +45,14 @@ def _accepted(provider: object) -> frozenset[str]:
         isinstance(media_type, str) for media_type in media_types
     ):
         raise ValueError(
-            "blocks/parse_document/block.py: provider: media_types must be a frozenset of "
+            "blocks/document/block.py: provider: media_types must be a frozenset of "
             "media type strings"
         )
     return media_types
 
 
-@block(role="parse_document", description="Extract page text from documents a provider reads")
-async def parse_document(
+@block(role="document.parse", description="Extract page text from documents a provider reads")
+async def parse(
     ctx: Context,
     source: bytes,
     *,
@@ -68,7 +69,7 @@ async def parse_document(
             ModelRequest(
                 prompt,
                 document_payload(source, media_type),
-                {"task": "parse_document", "maximum_pages": MAX_PAGES},
+                {"task": PARSE_TASK, "maximum_pages": MAX_PAGES},
                 PAGES_SCHEMA,
             ),
         )

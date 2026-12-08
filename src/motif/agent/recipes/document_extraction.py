@@ -4,8 +4,8 @@ from typing import Any
 
 from motif.agent.blocks.chunk import chunk
 from motif.agent.blocks.common import require_at_least
+from motif.agent.blocks.document import ParsedDocument
 from motif.agent.blocks.extract import EntityType, Extraction, FoundBy, extract
-from motif.agent.blocks.parse_document import ParsedDocument
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.search import Document
 from motif.agent.blocks.values import json_value

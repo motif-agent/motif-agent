@@ -9,18 +9,16 @@ from typing import Any, cast
 import pytest
 
 from block_fakes import plain, running, scripted
-from motif.agent.blocks.parse_document import (
+from motif.agent.blocks import document
+from motif.agent.blocks.document import (
     ParsedDocument,
     ParsedPage,
     ParseRequest,
     ParseResponseInvalid,
     ParserProvider,
-    docling_provider,
-    parse_document,
-    pymupdf_provider,
 )
-from motif.agent.blocks.parse_document.block import DEFAULT_PROMPT
-from motif.agent.blocks.parse_document.service import MAX_BYTES, MAX_PAGE_CHARS, MAX_PAGES
+from motif.agent.blocks.document.block import DEFAULT_PROMPT
+from motif.agent.blocks.document.service import MAX_BYTES, MAX_PAGE_CHARS, MAX_PAGES
 from motif.agent.blocks.repository.model import ModelRequest
 from motif.agent.core.mediation.kernel import MediationDenied
 
@@ -42,27 +40,27 @@ class Parser:
         return ParserProvider("parser", self.parse)
 
 
-async def test_parse_document_with_a_parser_provider_sends_the_bytes() -> None:
+async def test_document_parse_with_a_parser_provider_sends_the_bytes() -> None:
     parser = Parser()
     provider = parser.provider()
     async with running(provider) as ctx:
-        parsed = await parse_document(ctx, PDF, provider=provider)
+        parsed = await document.parse(ctx, PDF, provider=provider)
     assert parsed == ParsedDocument(DIGEST, (ParsedPage(1, "first"), ParsedPage(2, "")))
     assert parser.requests == [ParseRequest(PDF, "application/pdf")]
 
 
-async def test_parse_document_with_a_model_sends_base64_and_limits() -> None:
+async def test_document_parse_with_a_model_sends_base64_and_limits() -> None:
     model = scripted({"pages": [{"number": 1, "text": "scanned"}]})
     image = b"\x89PNG\r\n\x1a\n image"
     async with running(model.provider) as ctx:
-        parsed = await parse_document(ctx, image, provider=model.provider, media_type="image/png")
+        parsed = await document.parse(ctx, image, provider=model.provider, media_type="image/png")
     assert parsed.pages == (ParsedPage(1, "scanned"),)
     assert parsed.source_digest == hashlib.sha256(image).hexdigest()
     assert plain(model.requests) == [
         ModelRequest(
             DEFAULT_PROMPT,
             {"data_base64": base64.b64encode(image).decode("ascii"), "media_type": "image/png"},
-            {"task": "parse_document", "maximum_pages": MAX_PAGES},
+            {"task": "parse", "maximum_pages": MAX_PAGES},
         )
     ]
 
@@ -78,23 +76,23 @@ async def test_parse_document_with_a_model_sends_base64_and_limits() -> None:
         (PDF, "image/gif", "media_type: unsupported type"),
     ],
 )
-async def test_parse_document_refuses_bad_sources_before_calling(
+async def test_document_parse_refuses_bad_sources_before_calling(
     source: Any, media_type: str, message: str
 ) -> None:
     parser = Parser()
     provider = parser.provider()
     async with running(provider) as ctx:
         with pytest.raises(ValueError, match=message):
-            await parse_document(ctx, source, provider=provider, media_type=media_type)
+            await document.parse(ctx, source, provider=provider, media_type=media_type)
     assert parser.requests == []
 
 
-async def test_parse_document_accepts_the_size_and_page_limits() -> None:
+async def test_document_parse_accepts_the_size_and_page_limits() -> None:
     pages = {"pages": [{"number": n, "text": "x" * MAX_PAGE_CHARS} for n in range(1, 101)]}
     provider = Parser(pages).provider()
     source = b"x" * MAX_BYTES
     async with running(provider) as ctx:
-        parsed = await parse_document(ctx, source, provider=provider, media_type="image/jpeg")
+        parsed = await document.parse(ctx, source, provider=provider, media_type="image/jpeg")
     assert len(parsed.pages) == MAX_PAGES
 
 
@@ -121,18 +119,18 @@ def page(number: Any, text: Any = "t") -> dict[str, Any]:
         ("pages", "must be a JSON object"),
     ],
 )
-async def test_parse_document_refuses_an_invalid_parse(response: Any, message: str) -> None:
+async def test_document_parse_refuses_an_invalid_parse(response: Any, message: str) -> None:
     provider = Parser(response).provider()
     async with running(provider) as ctx:
         with pytest.raises(ParseResponseInvalid, match=message):
-            await parse_document(ctx, PDF, provider=provider)
+            await document.parse(ctx, PDF, provider=provider)
 
 
-async def test_parse_document_with_an_unregistered_provider_is_denied() -> None:
+async def test_document_parse_with_an_unregistered_provider_is_denied() -> None:
     parser = Parser()
     async with running() as ctx:
         with pytest.raises(MediationDenied):
-            await parse_document(ctx, PDF, provider=parser.provider())
+            await document.parse(ctx, PDF, provider=parser.provider())
     assert parser.requests == []
 
 
@@ -140,13 +138,13 @@ class LooseParser(ParserProvider):
     media_types = {"text/plain"}  # type: ignore[assignment]
 
 
-async def test_parse_document_refuses_a_provider_of_another_kind_or_loose_media_types() -> None:
+async def test_document_parse_refuses_a_provider_of_another_kind_or_loose_media_types() -> None:
     parser = Parser()
     async with running() as ctx:
-        with pytest.raises(ValueError, match=r"^blocks/parse_document/block.py: provider: must"):
-            await parse_document(ctx, PDF, provider=SimpleNamespace(media_types=frozenset()))  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match=r"^blocks/document/block.py: provider: must"):
+            await document.parse(ctx, PDF, provider=SimpleNamespace(media_types=frozenset()))  # type: ignore[arg-type]
         with pytest.raises(ValueError, match="media_types must be a frozenset"):
-            await parse_document(ctx, PDF, provider=LooseParser("loose", parser.parse))
+            await document.parse(ctx, PDF, provider=LooseParser("loose", parser.parse))
     assert parser.requests == []
 
 
@@ -207,10 +205,10 @@ async def test_pymupdf_provider_extracts_pages_through_the_runtime(
     opened: list[tuple[bytes, str]] = []
     fake_modules(monkeypatch, {"pymupdf": fake_pymupdf(FakePdf(["one", "two"]), opened)})
     with ThreadPoolExecutor(max_workers=1) as threads:
-        provider = pymupdf_provider(executor=cast(ProcessPoolExecutor, threads))
+        provider = ParserProvider.pymupdf(executor=cast(ProcessPoolExecutor, threads))
         assert provider.name == "pymupdf"
         async with running(provider) as ctx:
-            parsed = await parse_document(ctx, PDF, provider=provider)
+            parsed = await document.parse(ctx, PDF, provider=provider)
     assert parsed.pages == (ParsedPage(1, "one"), ParsedPage(2, "two"))
     assert opened == [(PDF, "pdf")]
 
@@ -223,7 +221,7 @@ async def test_pymupdf_provider_refuses_encrypted_or_oversized_documents(
 ) -> None:
     fake_modules(monkeypatch, {"pymupdf": fake_pymupdf(document, [])})
     with ThreadPoolExecutor(max_workers=1) as threads:
-        provider = pymupdf_provider("pdf", executor=cast(ProcessPoolExecutor, threads))
+        provider = ParserProvider.pymupdf("pdf", executor=cast(ProcessPoolExecutor, threads))
         with pytest.raises(ValueError, match="invalid page count or encryption"):
             await provider.parse(ParseRequest(PDF, "application/pdf"))
 
@@ -231,12 +229,12 @@ async def test_pymupdf_provider_refuses_encrypted_or_oversized_documents(
 async def test_pymupdf_provider_needs_a_pdf_and_names_the_missing_extra(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    provider = pymupdf_provider()
+    provider = ParserProvider.pymupdf()
     with pytest.raises(ValueError, match="media_type: PDF required"):
         await provider.parse(ParseRequest(b"\x89PNG", "image/png"))
     fake_modules(monkeypatch, {"pymupdf": ModuleNotFoundError("gone", name="pymupdf")})
     with ThreadPoolExecutor(max_workers=1) as threads:
-        provider = pymupdf_provider(executor=cast(ProcessPoolExecutor, threads))
+        provider = ParserProvider.pymupdf(executor=cast(ProcessPoolExecutor, threads))
         with pytest.raises(ImportError, match=r"pip install 'motif-agent\[pymupdf\]'"):
             await provider.parse(ParseRequest(PDF, "application/pdf"))
 
@@ -246,7 +244,7 @@ async def test_a_parser_module_failing_on_its_own_import_is_not_reported_as_miss
 ) -> None:
     fake_modules(monkeypatch, {"pymupdf": ModuleNotFoundError("inner", name="frontend")})
     with ThreadPoolExecutor(max_workers=1) as threads:
-        provider = pymupdf_provider(executor=cast(ProcessPoolExecutor, threads))
+        provider = ParserProvider.pymupdf(executor=cast(ProcessPoolExecutor, threads))
         with pytest.raises(ModuleNotFoundError, match="inner"):
             await provider.parse(ParseRequest(PDF, "application/pdf"))
 
@@ -283,9 +281,9 @@ async def test_docling_provider_exports_each_page_as_markdown(
 ) -> None:
     docling = FakeDocling([2, 1])
     fake_modules(monkeypatch, docling.modules())
-    provider = docling_provider()
+    provider = ParserProvider.docling()
     async with running(provider) as ctx:
-        parsed = await parse_document(ctx, PDF, provider=provider)
+        parsed = await document.parse(ctx, PDF, provider=provider)
     assert parsed.pages == (ParsedPage(1, "# page 1"), ParsedPage(2, "# page 2"))
     assert docling.streams == [("document.pdf", PDF, MAX_PAGES)]
 
@@ -294,7 +292,7 @@ async def test_docling_provider_refuses_bad_page_counts_and_non_pdfs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake_modules(monkeypatch, FakeDocling([]).modules())
-    provider = docling_provider("docling-x")
+    provider = ParserProvider.docling("docling-x")
     with pytest.raises(ValueError, match="pages: invalid page count"):
         await provider.parse(ParseRequest(PDF, "application/pdf"))
     with pytest.raises(ValueError, match="media_type: PDF required"):
@@ -305,4 +303,4 @@ async def test_docling_provider_names_the_missing_extra(monkeypatch: pytest.Monk
     missing = ModuleNotFoundError("No module named 'docling'", name="docling")
     fake_modules(monkeypatch, {"docling.datamodel.base_models": missing})
     with pytest.raises(ImportError, match=r"pip install 'motif-agent\[docling\]'"):
-        await docling_provider().parse(ParseRequest(PDF, "application/pdf"))
+        await ParserProvider.docling().parse(ParseRequest(PDF, "application/pdf"))

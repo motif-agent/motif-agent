@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks.common import is_count
-from motif.agent.blocks.parse_document.service import ParsedDocument
+from motif.agent.blocks.document.service import ParsedDocument
 from motif.agent.blocks.repository.search import Document
 
 PARAGRAPH_BREAK = "\n\n"

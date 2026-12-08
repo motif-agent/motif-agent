@@ -4,7 +4,9 @@ from typing import Any
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks.track_state import DialogueState, next_state, track_state
+from motif.agent.blocks import state as states
+from motif.agent.blocks.state import DialogueState
+from motif.agent.blocks.state.service import next_state
 
 
 def test_dialogue_state_owns_a_json_copy_of_its_slots() -> None:
@@ -91,9 +93,9 @@ def test_next_state_refuses_a_non_json_update() -> None:
         next_state(DialogueState({}), {"a": object()})
 
 
-async def test_track_state_block_advances_the_conversation() -> None:
+async def test_state_track_block_advances_the_conversation() -> None:
     async with running() as ctx:
-        first = await track_state(ctx, DialogueState({}), {"city": "Seoul"}, known=["city", "day"])
-        second = await track_state(ctx, first, {"day": "mon"}, clear=["city"])
+        first = await states.track(ctx, DialogueState({}), {"city": "Seoul"}, known=["city", "day"])
+        second = await states.track(ctx, first, {"day": "mon"}, clear=["city"])
     assert (dict(first.slots), first.turn) == ({"city": "Seoul"}, 1)
     assert (dict(second.slots), second.turn) == ({"day": "mon"}, 2)

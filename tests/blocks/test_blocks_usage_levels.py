@@ -10,7 +10,8 @@ import pytest
 
 from block_fakes import FakeCalls, running, verified
 from motif.agent.blocks import date as dates
-from motif.agent.blocks import pii
+from motif.agent.blocks import document, pii, template
+from motif.agent.blocks import state as states
 from motif.agent.blocks.answer import answer
 from motif.agent.blocks.assurance import InjectionVerifier
 from motif.agent.blocks.calculate import calculate
@@ -23,6 +24,7 @@ from motif.agent.blocks.classify import (
     classify_batch,
 )
 from motif.agent.blocks.dispatch_tool import dispatch_tool
+from motif.agent.blocks.document import ParserProvider
 from motif.agent.blocks.extract import extract
 from motif.agent.blocks.generate import GroundingVerifier, generate
 from motif.agent.blocks.guardrail import guardrail, length_check, model_check
@@ -30,9 +32,7 @@ from motif.agent.blocks.link_entity import link_entity
 from motif.agent.blocks.merge_ranked import merge_ranked
 from motif.agent.blocks.normalize import normalize
 from motif.agent.blocks.pack_context import pack_context
-from motif.agent.blocks.parse_document import ParserProvider, parse_document
 from motif.agent.blocks.query_sql import query_sql
-from motif.agent.blocks.render_template import render_template
 from motif.agent.blocks.repository.master import MasterProvider, MasterQuery, MasterRecord
 from motif.agent.blocks.repository.model import (
     ModelProvider,
@@ -47,10 +47,10 @@ from motif.agent.blocks.repository.sql import Rows, SqlProvider, SqlQuery
 from motif.agent.blocks.rerank import cross_encoder_provider, rerank
 from motif.agent.blocks.retrieve import retrieve
 from motif.agent.blocks.route import route
+from motif.agent.blocks.state import DialogueState
 from motif.agent.blocks.structured_output import SchemaVerifier, structured_output
 from motif.agent.blocks.structured_output.typed import schema_of
 from motif.agent.blocks.text_to_sql import SqlPolicy, text_to_sql
-from motif.agent.blocks.track_state import DialogueState, track_state
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Verdict, block
 
@@ -143,11 +143,11 @@ async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
         assert (await rerank(ctx, "환불", documents, provider=reranker, limit=1))[0].score == 1.0
         assert (await pii.mask(ctx, "kim@example.com")).text == "[email]"
         assert await normalize(ctx, " a　 b ") == "a b"
-        assert await render_template(ctx, "${name}님", {"name": "김"}) == "김님"
+        assert await template.render(ctx, "${name}님", {"name": "김"}) == "김님"
         resolved = await dates.resolve(ctx, "2026-01-02", today=date(2026, 1, 1))
         assert resolved.value == date(2026, 1, 2)
         assert (await clarify(ctx, [Slot("order", "주문 번호는요?")], {})).questions
-        assert (await track_state(ctx, DialogueState({}), {"order": "A-1"})).slots == {
+        assert (await states.track(ctx, DialogueState({}), {"order": "A-1"})).slots == {
             "order": "A-1"
         }
         routed = await route(
@@ -156,7 +156,7 @@ async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
         assert routed.destination == "human"
         assert (await guardrail(ctx, "안녕", [length_check(maximum=10)], stage="input")).allowed
         assert (await link_entity(ctx, "타이레놀", "drug", master=master)).code == "D001"
-        assert (await parse_document(ctx, b"%PDF", provider=parser)).pages[0].text == "환불 규정"
+        assert (await document.parse(ctx, b"%PDF", provider=parser)).pages[0].text == "환불 규정"
         assert await dispatch_tool(ctx, {"refund": refund_tool}, "refund", "e-1", {"order_id": "1"})
         written = await text_to_sql(ctx, "주문 id", model=sql, policy=POLICY)
         assert (await query_sql(ctx, written, source=source, policy=POLICY)).rows == ((1,),)
@@ -295,7 +295,7 @@ async def test_chat_model_refuses_embedding_requests_and_non_text_replies() -> N
 
     with pytest.raises(ValueError, match="cannot answer embedding requests"):
         await chat_model("llm", replying("{}")[0]).probe(ModelRequest("", ["t"], {"task": "embed"}))
-    pdf = ModelRequest("", {"data_base64": "JVBERg=="}, {"task": "parse_document"})
+    pdf = ModelRequest("", {"data_base64": "JVBERg=="}, {"task": "parse"})
     with pytest.raises(ValueError, match="cannot read document bytes as text"):
         await chat_model("llm", replying("{}")[0]).probe(pdf)
     with pytest.raises(ModelResponseInvalid, match="chat: must return a string"):
@@ -369,9 +369,9 @@ CASES: list[tuple[str, Any, Callable[[Any, ModelProvider], Awaitable[Any]]]] = [
     ),
     ("rerank", {"scores": {"a": 1.0, "b": 2.0}}, lambda c, m: rerank(c, "q", DOCS, provider=m)),
     (
-        "parse_document",
+        "document.parse",
         {"pages": [{"number": 1, "text": "p"}]},
-        lambda c, m: parse_document(c, b"%PDF", provider=m),
+        lambda c, m: document.parse(c, b"%PDF", provider=m),
     ),
     ("structured_output", INVOICE, lambda c, m: structured_output(c, m, "x", Invoice)),
 ]

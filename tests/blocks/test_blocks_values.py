@@ -15,7 +15,7 @@ from motif.agent.blocks.guardrail import GuardrailDecision, GuardrailFinding, Gu
 from motif.agent.blocks.link_entity import Linked, MasterCodeVerifier
 from motif.agent.blocks.repository.master import MasterProvider, MasterQuery, MasterRecord
 from motif.agent.blocks.repository.search import Document
-from motif.agent.blocks.track_state import DialogueState
+from motif.agent.blocks.state import DialogueState
 from motif.agent.sdk import Verdict
 
 

@@ -1,7 +1,4 @@
-from motif.agent.blocks.render_template import TemplateInvalid
-from motif.agent.blocks.render_template import render_template as render
+from motif.agent.blocks.template.block import render
+from motif.agent.blocks.template.service import TemplateInvalid
 
-__all__ = [
-    "TemplateInvalid",
-    "render",
-]
+__all__ = ["TemplateInvalid", "render"]

@@ -3,7 +3,8 @@ from collections.abc import Callable
 from typing import Any
 
 from motif.agent.blocks import date as dates
-from motif.agent.blocks import pii
+from motif.agent.blocks import document, pii, template
+from motif.agent.blocks import state as states
 from motif.agent.blocks.answer import answer
 from motif.agent.blocks.calculate import calculate
 from motif.agent.blocks.chunk import chunk
@@ -17,14 +18,11 @@ from motif.agent.blocks.link_entity import link_entity
 from motif.agent.blocks.merge_ranked import merge_ranked
 from motif.agent.blocks.normalize import normalize
 from motif.agent.blocks.pack_context import pack_context
-from motif.agent.blocks.parse_document import parse_document
 from motif.agent.blocks.reconcile import reconcile
-from motif.agent.blocks.render_template import render_template
 from motif.agent.blocks.rerank import rerank
 from motif.agent.blocks.retrieve import retrieve
 from motif.agent.blocks.route import route
 from motif.agent.blocks.structured_output import structured_output
-from motif.agent.blocks.track_state import track_state
 
 SQL_DEPENDENCY = "sqlglot"
 SQL_BLOCKS = (
@@ -45,17 +43,17 @@ CORE_BLOCKS: tuple[Callable[..., Any], ...] = (
     link_entity,
     pii.mask,
     merge_ranked,
-    parse_document,
+    document.parse,
     normalize,
     pack_context,
     reconcile,
-    render_template,
+    template.render,
     dates.resolve,
     retrieve,
     rerank,
     route,
     structured_output,
-    track_state,
+    states.track,
 )
 
 

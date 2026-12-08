@@ -229,8 +229,8 @@ missing: ['due'] conflicting: ['total']
 **흐름.** `chunk` → 조각별 `extract`(`ctx.parallel(..., limit=concurrency)`) → 위치를 페이지 기준으로
 변환 → 중복 제거 → 빠진 항목과 충돌 항목 정리.
 
-**입력과 기본값.** `source`는 텍스트, 검색 `Document`, `parse_document`가 만든 `ParsedDocument`입니다
-(바이트라면 먼저 `parse_document`를 부르세요). `fields`는 `EntityType`이며, 항목에 붙인 패턴은 모델보다
+**입력과 기본값.** `source`는 텍스트, 검색 `Document`, `document.parse`가 만든 `ParsedDocument`입니다
+(바이트라면 먼저 `document.parse`를 부르세요). `fields`는 `EntityType`이며, 항목에 붙인 패턴은 모델보다
 먼저 결정적으로 맞춰 보고, 모든 항목에 패턴이 있으면 모델이 없어도 됩니다. `required=None`(전부),
 `multiple=()`(값이 여러 개일 수 있는 항목), `chunk_size=4000`, `overlap=200`, `concurrency=4`,
 `attempts=2`.
@@ -257,7 +257,7 @@ from datetime import date
 
 from motif.agent.blocks.clarify import Slot
 from motif.agent.blocks import date as dates
-from motif.agent.blocks.track_state import DialogueState
+from motif.agent.blocks.state import DialogueState
 from motif.agent.recipes.slot_filling import fill_slots
 from motif.packs import ko
 
@@ -293,7 +293,7 @@ True () {'phone': '010-1234-5678', 'visit': '2026-12-01'}
 ```
 
 **흐름.** 메시지에 `extract` → 슬롯마다 값 하나(서로 다른 값 두 개면 미해결 `conflicting_values`) →
-슬롯별 선택적 reader(`None`을 돌려주면 미해결 `unreadable`) → `track_state` → 미해결 슬롯을 먼저 묻는
+슬롯별 선택적 reader(`None`을 돌려주면 미해결 `unreadable`) → `state.track` → 미해결 슬롯을 먼저 묻는
 `clarify`.
 
 **입력과 기본값.** `fields`(`EntityType`), `required`(물을 질문을 담은 `clarify`의 `Slot`), 패턴으로
@@ -566,8 +566,8 @@ only_left: [[3]] only_right: [[4]]
 
 - 개인정보를 가리고, 메시지를 분류해 경로를 정하고, 규정 질문은 `answer_from_sources`로 답하고 방문 예약은
   `fill_slots`로 받으며, 개인정보 없이 가드레일을 거쳐 송출하는 상담 에이전트
-- `parse_document` → `extract_document` → `calculate`로 위치와 계산을 검증해 송출하는 청구서 에이전트
-- `ask_database` → `calculate` → `render_template` 보고서 에이전트
+- `document.parse` → `extract_document` → `calculate`로 위치와 계산을 검증해 송출하는 청구서 에이전트
+- `ask_database` → `calculate` → `template.render` 보고서 에이전트
 - 한 실행 안에서 `ctx.parallel(..., limit=4)`로, 그리고 동시 실행 여러 개에 걸쳐 여러 소스에 여러 질문하기
 
 ## 블록 검사와 송출 정책

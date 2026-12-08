@@ -672,42 +672,6 @@
    "limit:keyword_only="
   ]
  },
- "motif.agent.blocks.parse_document": {
-  "MAX_PAGES": "int",
-  "MAX_PAGE_CHARS": "int",
-  "ParseRequest": [
-   "source:positional_or_keyword",
-   "media_type:positional_or_keyword"
-  ],
-  "ParseResponseInvalid": "callable",
-  "ParsedDocument": [
-   "source_digest:positional_or_keyword",
-   "pages:positional_or_keyword"
-  ],
-  "ParsedPage": [
-   "number:positional_or_keyword",
-   "text:positional_or_keyword"
-  ],
-  "ParserProvider": [
-   "name:positional_or_keyword",
-   "parse:positional_or_keyword"
-  ],
-  "Parsing": "TypeAliasType",
-  "docling_provider": [
-   "name:positional_or_keyword="
-  ],
-  "parse_document": [
-   "ctx:positional_or_keyword",
-   "source:positional_or_keyword",
-   "provider:keyword_only",
-   "media_type:keyword_only=",
-   "prompt:keyword_only="
-  ],
-  "pymupdf_provider": [
-   "name:positional_or_keyword=",
-   "executor:keyword_only="
-  ]
- },
  "motif.agent.blocks.pii": {
   "DEFAULT_MASK": "str",
   "DEFAULT_PATTERNS": "mappingproxy",
@@ -790,17 +754,6 @@
    "key:keyword_only",
    "fields:keyword_only=",
    "tolerance:keyword_only="
-  ]
- },
- "motif.agent.blocks.render_template": {
-  "TemplateInvalid": "callable",
-  "placeholders": [
-   "template:positional_or_keyword"
-  ],
-  "render_template": [
-   "ctx:positional_or_keyword",
-   "template:positional_or_keyword",
-   "values:positional_or_keyword"
   ]
  },
  "motif.agent.blocks.rerank": {
@@ -985,25 +938,6 @@
    "name:positional_or_keyword",
    "effect_id:positional_or_keyword",
    "arguments:positional_or_keyword"
-  ]
- },
- "motif.agent.blocks.track_state": {
-  "DialogueState": [
-   "slots:positional_or_keyword",
-   "turn:positional_or_keyword="
-  ],
-  "next_state": [
-   "state:positional_or_keyword",
-   "updates:positional_or_keyword",
-   "known:keyword_only=",
-   "clear:keyword_only="
-  ],
-  "track_state": [
-   "ctx:positional_or_keyword",
-   "state:positional_or_keyword",
-   "updates:positional_or_keyword",
-   "known:keyword_only=",
-   "clear:keyword_only="
   ]
  },
  "motif.agent.bridge.transport": {

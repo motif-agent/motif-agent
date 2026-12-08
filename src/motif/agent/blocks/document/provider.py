@@ -6,10 +6,10 @@ from collections.abc import Awaitable, Callable, Mapping
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from io import BytesIO
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Self
 
 from motif.agent.blocks.common import object_response
-from motif.agent.blocks.parse_document.service import (
+from motif.agent.blocks.document.service import (
     MAX_PAGES,
     MEDIA_TYPES,
     ParsedDocument,
@@ -19,7 +19,7 @@ from motif.agent.blocks.parse_document.service import (
 from motif.agent.blocks.repository.provider import JsonProvider
 from motif.agent.sdk import Context, OperationKind
 
-PARSE_ACTION = "parse_document"
+PARSE_ACTION = "parse"
 type Parsing = Callable[["ParseRequest"], Awaitable[Mapping[str, Any]]]
 
 
@@ -33,7 +33,7 @@ class ParseRequest:
 class ParserProvider(JsonProvider):
     name: str
     parse: Parsing
-    module: ClassVar[str] = "blocks/parse_document/provider.py"
+    module: ClassVar[str] = "blocks/document/provider.py"
     media_types: ClassVar[frozenset[str]] = MEDIA_TYPES
     kind: ClassVar[OperationKind] = OperationKind.INVOKE
     action: ClassVar[str] = PARSE_ACTION
@@ -53,6 +53,35 @@ class ParserProvider(JsonProvider):
             request.source, object_response(response, ParseResponseInvalid, self.module)
         )
 
+    @classmethod
+    def pymupdf(cls, name: str = "pymupdf", *, executor: ProcessPoolExecutor | None = None) -> Self:
+        """Read PDF text with PyMuPDF in a worker process (``executor`` or a fresh one)."""
+
+        async def parse(request: ParseRequest) -> Mapping[str, Any]:
+            if request.media_type != "application/pdf":
+                raise ValueError("blocks/document/provider.py: media_type: PDF required")
+            loop = asyncio.get_running_loop()
+            if executor is not None:
+                return await loop.run_in_executor(executor, _convert_pdf, request)
+            worker = ProcessPoolExecutor(
+                max_workers=1, mp_context=multiprocessing.get_context("spawn")
+            )
+            try:
+                return await loop.run_in_executor(worker, _convert_pdf, request)
+            finally:
+                await asyncio.to_thread(worker.shutdown, cancel_futures=True)
+
+        return cls(name, parse)
+
+    @classmethod
+    def docling(cls, name: str = "docling") -> Self:
+        """Read PDF pages as Markdown with Docling in a thread."""
+
+        async def parse(request: ParseRequest) -> Mapping[str, Any]:
+            return await asyncio.to_thread(_convert_with_docling, request)
+
+        return cls(name, parse)
+
 
 def document_payload(source: bytes, media_type: str) -> dict[str, str]:
     return {
@@ -70,7 +99,7 @@ async def read_document(
         PARSE_ACTION,
         document_payload(source, media_type),
     )
-    return object_response(response, ParseResponseInvalid, "blocks/parse_document/provider.py")
+    return object_response(response, ParseResponseInvalid, "blocks/document/provider.py")
 
 
 def _parser_module(module: str, extra: str) -> Any:
@@ -80,9 +109,7 @@ def _parser_module(module: str, extra: str) -> Any:
         if error.name != module.partition(".")[0]:
             raise
         hint = f"pip install 'motif-agent[{extra}]'"
-        raise ImportError(
-            f"blocks/parse_document/provider.py: {module}: install with {hint}"
-        ) from error
+        raise ImportError(f"blocks/document/provider.py: {module}: install with {hint}") from error
 
 
 def _convert_pdf(request: ParseRequest) -> Mapping[str, Any]:
@@ -90,7 +117,7 @@ def _convert_pdf(request: ParseRequest) -> Mapping[str, Any]:
     with pymupdf.open(stream=request.source, filetype="pdf") as document:
         if document.needs_pass or not 1 <= len(document) <= MAX_PAGES:
             raise ValueError(
-                "blocks/parse_document/provider.py: document: invalid page count or encryption"
+                "blocks/document/provider.py: document: invalid page count or encryption"
             )
         return {
             "pages": [
@@ -100,45 +127,19 @@ def _convert_pdf(request: ParseRequest) -> Mapping[str, Any]:
         }
 
 
-def pymupdf_provider(
-    name: str = "pymupdf", *, executor: ProcessPoolExecutor | None = None
-) -> ParserProvider:
-    async def parse(request: ParseRequest) -> Mapping[str, Any]:
-        if request.media_type != "application/pdf":
-            raise ValueError("blocks/parse_document/provider.py: media_type: PDF required")
-        loop = asyncio.get_running_loop()
-        if executor is not None:
-            return await loop.run_in_executor(executor, _convert_pdf, request)
-        worker = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
-        try:
-            return await loop.run_in_executor(worker, _convert_pdf, request)
-        finally:
-            await asyncio.to_thread(worker.shutdown, cancel_futures=True)
-
-    return ParserProvider(name, parse)
-
-
-def docling_provider(name: str = "docling") -> ParserProvider:
-
-    def convert(request: ParseRequest) -> Mapping[str, Any]:
-        if request.media_type != "application/pdf":
-            raise ValueError("blocks/parse_document/provider.py: media_type: PDF required")
-        models = _parser_module("docling.datamodel.base_models", "docling")
-        converter = _parser_module("docling.document_converter", "docling")
-
-        stream = models.DocumentStream(name="document.pdf", stream=BytesIO(request.source))
-        result = converter.DocumentConverter().convert(stream, max_num_pages=MAX_PAGES)
-        document = result.document
-        if not 1 <= len(document.pages) <= MAX_PAGES:
-            raise ValueError("blocks/parse_document/provider.py: pages: invalid page count")
-        return {
-            "pages": [
-                {"number": number, "text": document.export_to_markdown(page_no=number)}
-                for number in sorted(document.pages)
-            ]
-        }
-
-    async def parse(request: ParseRequest) -> Mapping[str, Any]:
-        return await asyncio.to_thread(convert, request)
-
-    return ParserProvider(name, parse)
+def _convert_with_docling(request: ParseRequest) -> Mapping[str, Any]:
+    if request.media_type != "application/pdf":
+        raise ValueError("blocks/document/provider.py: media_type: PDF required")
+    models = _parser_module("docling.datamodel.base_models", "docling")
+    converter = _parser_module("docling.document_converter", "docling")
+    stream = models.DocumentStream(name="document.pdf", stream=BytesIO(request.source))
+    result = converter.DocumentConverter().convert(stream, max_num_pages=MAX_PAGES)
+    document = result.document
+    if not 1 <= len(document.pages) <= MAX_PAGES:
+        raise ValueError("blocks/document/provider.py: pages: invalid page count")
+    return {
+        "pages": [
+            {"number": number, "text": document.export_to_markdown(page_no=number)}
+            for number in sorted(document.pages)
+        ]
+    }

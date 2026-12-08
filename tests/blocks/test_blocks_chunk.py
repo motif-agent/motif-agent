@@ -6,7 +6,7 @@ import pytest
 from block_fakes import running
 from motif.agent.blocks.chunk import chunk
 from motif.agent.blocks.chunk.service import chunks_of
-from motif.agent.blocks.parse_document import ParsedDocument, ParsedPage
+from motif.agent.blocks.document import ParsedDocument, ParsedPage
 from motif.agent.blocks.repository.search import Document
 
 ARTICLE = (

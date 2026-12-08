@@ -22,17 +22,17 @@ PUBLIC_NAMES: Mapping[str, str] = MappingProxyType(
         "merge_ranked": "ranking.merge",
         "normalize": "normalize",
         "pack_context": "context.pack",
-        "parse_document": "document.parse",
+        "document.parse": "document.parse",
         "query_sql": "sql.query",
         "reconcile": "reconcile",
-        "render_template": "template.render",
+        "template.render": "template.render",
         "rerank": "rerank",
         "date.resolve": "date.resolve",
         "retrieve": "retrieve",
         "route": "route",
         "structured_output": "output.generate",
         "text_to_sql": "sql.generate",
-        "track_state": "state.track",
+        "state.track": "state.track",
     }
 )
 ROLES: Mapping[str, str] = MappingProxyType({name: role for role, name in PUBLIC_NAMES.items()})

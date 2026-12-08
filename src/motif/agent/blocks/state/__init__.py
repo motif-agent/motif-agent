@@ -1,7 +1,4 @@
-from motif.agent.blocks.track_state import DialogueState
-from motif.agent.blocks.track_state import track_state as track
+from motif.agent.blocks.state.block import track
+from motif.agent.blocks.state.service import DialogueState
 
-__all__ = [
-    "DialogueState",
-    "track",
-]
+__all__ = ["DialogueState", "track"]

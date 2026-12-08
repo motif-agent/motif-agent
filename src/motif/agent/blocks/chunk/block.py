@@ -1,5 +1,5 @@
 from motif.agent.blocks.chunk.service import chunks_of, require_sizes
-from motif.agent.blocks.parse_document.service import ParsedDocument
+from motif.agent.blocks.document.service import ParsedDocument
 from motif.agent.blocks.repository.search import Document
 from motif.agent.sdk import Context, block
 

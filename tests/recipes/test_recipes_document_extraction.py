@@ -5,8 +5,8 @@ from typing import Any
 import pytest
 
 from block_fakes import running, scripted
+from motif.agent.blocks.document import ParsedDocument, ParsedPage
 from motif.agent.blocks.extract import EntityType, ExtractionInvalid, SpanInSourceVerifier
-from motif.agent.blocks.parse_document import ParsedDocument, ParsedPage
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.repository.search import Document
 from motif.agent.recipes.document_extraction import FieldValue, extract_document

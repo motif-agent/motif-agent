@@ -239,7 +239,7 @@ missing: ['due'] conflicting: ['total']
 mapped to the page → duplicates removed → missing and conflicting fields listed.
 
 **Inputs and defaults.** `source` is text, a search `Document` or a `ParsedDocument` from
-`parse_document` (bytes: call `parse_document` first). `fields` are `EntityType`s; patterns on
+`document.parse` (bytes: call `document.parse` first). `fields` are `EntityType`s; patterns on
 a field are matched deterministically before the model is asked, and a field list with
 patterns needs no model. `required=None` (all), `multiple=()` (fields that may hold several
 values), `chunk_size=4000`, `overlap=200`, `concurrency=4`, `attempts=2`.
@@ -266,7 +266,7 @@ from datetime import date
 
 from motif.agent.blocks.clarify import Slot
 from motif.agent.blocks import date as dates
-from motif.agent.blocks.track_state import DialogueState
+from motif.agent.blocks.state import DialogueState
 from motif.agent.recipes.slot_filling import fill_slots
 from motif.packs import ko
 
@@ -303,7 +303,7 @@ True () {'phone': '010-1234-5678', 'visit': '2026-12-01'}
 
 **Flow.** `extract` on the message → one value per slot (two different values: unresolved
 `conflicting_values`) → optional reader per slot (returns `None`: unresolved `unreadable`) →
-`track_state` → `clarify`, asking unresolved slots first.
+`state.track` → `clarify`, asking unresolved slots first.
 
 **Inputs and defaults.** `fields` (`EntityType`s), `required` (`Slot`s from `clarify`, with the
 question to ask), `model=None` when patterns suffice, `readers={}` (async
@@ -586,9 +586,9 @@ runs these end to end through the release gate:
 - a support agent that masks personal data, classifies and routes the message, answers policy
   questions with `answer_from_sources` and books visits with `fill_slots`, guarded and released
   without personal data
-- an invoice agent: `parse_document` → `extract_document` → `calculate`, released with the
+- an invoice agent: `document.parse` → `extract_document` → `calculate`, released with the
   spans and the arithmetic verified
-- a report agent: `ask_database` → `calculate` → `render_template`
+- a report agent: `ask_database` → `calculate` → `template.render`
 - many questions over several sources in one run with `ctx.parallel(..., limit=4)` and across
   concurrent runs
 

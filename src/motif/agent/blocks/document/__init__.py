@@ -1,14 +1,12 @@
-from motif.agent.blocks.parse_document import (
+from motif.agent.blocks.document.block import parse
+from motif.agent.blocks.document.provider import ParseRequest, ParserProvider, Parsing
+from motif.agent.blocks.document.service import (
     MAX_PAGE_CHARS,
     MAX_PAGES,
     ParsedDocument,
     ParsedPage,
-    ParseRequest,
     ParseResponseInvalid,
-    ParserProvider,
-    Parsing,
 )
-from motif.agent.blocks.parse_document import parse_document as parse
 
 __all__ = [
     "MAX_PAGES",

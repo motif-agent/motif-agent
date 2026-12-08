@@ -9,7 +9,7 @@ from motif.agent.blocks import date as dates
 from motif.agent.blocks.clarify import Slot
 from motif.agent.blocks.extract import EntityType
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.blocks.track_state import DialogueState
+from motif.agent.blocks.state import DialogueState
 from motif.agent.recipes.slot_filling import fill_slots
 from motif.agent.sdk import Context
 from motif.packs import ko

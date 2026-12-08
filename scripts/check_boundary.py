@@ -10,10 +10,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
+from workspace import pack_sources
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
 CORE = SOURCE / "agent"
-PACKS = SOURCE / "packs"
 CORE_TESTS = ROOT / "tests"
 PACK_TESTS = CORE_TESTS / "packs"
 CORE_PACKAGE = "motif.agent"
@@ -223,9 +224,8 @@ def problems() -> list[str]:
         found += literals
     found += [f"{where}: is allowed but does not exist" for where in sorted(set(ALLOWED) - listed)]
     found += core_test_problems()
-    if PACKS.is_dir():
-        for path, module in modules(PACKS):
-            pack = path.relative_to(PACKS).parts[0]
+    for pack, directory in pack_sources(ROOT, SOURCE):
+        for path, module in modules(directory):
             found += import_problems(path, module, pack)
             found += public_problems(path, module, pack)
     return found

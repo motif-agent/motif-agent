@@ -17,6 +17,7 @@ from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.naming import PART, VERBS, split_name
 from motif.agent.sdk.profile import Profile, Setting
+from workspace import motif_roots, pack_sources
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
@@ -76,9 +77,9 @@ def part_problems(part: str) -> Iterator[str]:
         yield f"{part!r} has digits but is not a standard name such as iso20022"
 
 
-def module_parts(tree: Path) -> Iterator[tuple[str, str]]:
+def module_parts(tree: Path, motif: Path) -> Iterator[tuple[str, str]]:
     for path in sorted(tree.rglob("*.py")):
-        relative = path.relative_to(SOURCE).with_suffix("")
+        relative = path.relative_to(motif).with_suffix("")
         parts = [part for part in relative.parts if part != "__init__"]
         for index, part in enumerate(parts):
             if part.startswith("_"):
@@ -88,15 +89,16 @@ def module_parts(tree: Path) -> Iterator[tuple[str, str]]:
 
 def path_problems(trees: Iterable[str] = PUBLIC_TREES) -> list[str]:
     problems: dict[str, str] = {}
-    for tree in trees:
-        directory = SOURCE / tree
-        if not directory.is_dir():
-            continue
-        for dotted, part in module_parts(directory):
-            if dotted in problems:
+    for motif in motif_roots(ROOT, SOURCE):
+        for tree in trees:
+            directory = motif / tree
+            if not directory.is_dir():
                 continue
-            for problem in part_problems(part):
-                problems[dotted] = f"motif.{dotted}: {problem}"
+            for dotted, part in module_parts(directory, motif):
+                if dotted in problems:
+                    continue
+                for problem in part_problems(part):
+                    problems[dotted] = f"motif.{dotted}: {problem}"
     return sorted(problems.values())
 
 
@@ -155,13 +157,13 @@ def pack_problems() -> tuple[int, list[str]]:
 
 
 def pack_modules() -> tuple[str, ...]:
-    tree = SOURCE / "packs"
     found: list[str] = []
-    for path in sorted(tree.rglob("*.py")):
-        relative = path.relative_to(tree).with_suffix("")
-        parts = [part for part in relative.parts if part != "__init__"]
-        if parts and not any(part.startswith("_") for part in parts):
-            found.append(".".join([PACKS_PACKAGE, *parts]))
+    for _, directory in pack_sources(ROOT, SOURCE):
+        for path in sorted(directory.rglob("*.py")):
+            relative = path.relative_to(directory.parent).with_suffix("")
+            parts = [part for part in relative.parts if part != "__init__"]
+            if parts and not any(part.startswith("_") for part in parts):
+                found.append(".".join([PACKS_PACKAGE, *parts]))
     return tuple(found)
 
 

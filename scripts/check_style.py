@@ -8,10 +8,10 @@ import tokenize
 from collections.abc import Iterator
 from pathlib import Path
 
+from workspace import motif_relative, motif_roots, pack_projects, pack_sources
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
-PACKS = SOURCE / "packs"
-TREES = (ROOT / "src", ROOT / "scripts", ROOT / "tests")
 ONE_DIRECTIVE = (
     r"#\s*(?:"
     r"noqa(?::\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?"
@@ -81,7 +81,11 @@ def message_of(node: ast.expr) -> str | None:
 
 
 def module_paths() -> frozenset[str]:
-    found = {path.relative_to(SOURCE).as_posix() for path in SOURCE.rglob("*.py")}
+    found = {
+        path.relative_to(motif).as_posix()
+        for motif in motif_roots(ROOT, SOURCE)
+        for path in motif.rglob("*.py")
+    }
     return frozenset(found | {path.removeprefix("agent/") for path in found})
 
 
@@ -190,7 +194,7 @@ def reads_clock(call: ast.Call, names: tuple[set[str], set[str], set[str], set[s
 
 
 def clock_problems(path: Path) -> Iterator[str]:
-    if path.relative_to(SOURCE).as_posix() in CLOCK_OWNERS:
+    if motif_relative(path, ROOT, SOURCE) in CLOCK_OWNERS:
         return
     tree = ast.parse(path.read_text(encoding="utf-8"))
     names = clock_names(tree)
@@ -207,6 +211,14 @@ def clock_problems(path: Path) -> Iterator[str]:
 
 def test_name_problems(path: Path) -> Iterator[str]:
     folder = path.parent.name
+    project = path.parent.parent
+    if folder == "tests" and project.parent.parent == ROOT / "packs":
+        if path.name.startswith("test_") and not path.name.startswith(f"test_{project.name}_"):
+            yield (
+                f"{relative(path)}: tests of the pack {project.name} are named "
+                f"test_{project.name}_<topic>.py"
+            )
+        return
     if path.name.startswith("test_") and folder != "tests":
         if not path.name.startswith(f"test_{folder}_"):
             yield f"{relative(path)}: tests in tests/{folder} are named test_{folder}_<topic>.py"
@@ -214,17 +226,18 @@ def test_name_problems(path: Path) -> Iterator[str]:
 
 def problems() -> list[str]:
     found: list[str] = []
-    for path in python_files(*TREES):
+    projects = pack_projects(ROOT)
+    for path in python_files(ROOT / "src", ROOT / "scripts", ROOT / "tests", ROOT / "packs"):
         found += comment_problems(path)
     known = module_paths()
-    for path in python_files(ROOT / "src"):
+    for path in python_files(ROOT / "src", *(project.directory / "src" for project in projects)):
         found += docstring_problems(path)
         found += clock_problems(path)
         found += message_problems(path, known)
-    for path in python_files(PACKS):
+    for path in python_files(*(directory for _, directory in pack_sources(ROOT, SOURCE))):
         found += pack_problems(path)
         found += mutable_problems(path)
-    for path in python_files(ROOT / "tests"):
+    for path in python_files(ROOT / "tests", *(project.tests for project in projects)):
         found += test_name_problems(path)
     return found
 

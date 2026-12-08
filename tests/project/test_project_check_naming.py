@@ -68,6 +68,7 @@ def test_public_paths_are_checked_and_private_ones_are_not(
     for name in ("__init__.py", "number.py", "parse_amount.py", "_day_count.py"):
         (pack / name).write_text("", "utf-8")
     monkeypatch.setattr(checker, "SOURCE", tmp_path)
+    monkeypatch.setattr(checker, "ROOT", tmp_path)
     assert checker.path_problems(["packs"]) == [
         "motif.packs.fin.parse_amount: 'parse_amount' is not lowercase letters and digits "
         "without underscores",
@@ -88,6 +89,7 @@ def test_underscored_paths_are_reported_under_the_standard_blocks_and_packs(
         (tmp_path / folder).mkdir(parents=True)
         (tmp_path / folder / "__init__.py").write_text("", "utf-8")
     monkeypatch.setattr(checker, "SOURCE", tmp_path)
+    monkeypatch.setattr(checker, "ROOT", tmp_path)
     assert checker.path_problems(["agent/blocks", "packs"]) == [
         "motif.agent.blocks.mask_pii: 'mask_pii' is not lowercase letters and digits "
         "without underscores",

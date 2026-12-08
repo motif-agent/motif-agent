@@ -22,7 +22,7 @@ def load_checker() -> ModuleType:
 
 checker = load_checker()
 CORE_FILE = checker.CORE / "blocks" / "example.py"
-PACK_FILE = checker.PACKS / "ko" / "example.py"
+PACK_FILE = ROOT / "packs" / "language" / "ko" / "src" / "motif" / "packs" / "ko" / "example.py"
 
 
 def problems_in(source: str, path: Path, pack: str | None = None) -> list[str]:
@@ -168,7 +168,7 @@ def test_the_standard_pii_patterns_hold_no_country_data() -> None:
 def test_a_pack_imports_only_names_in_the_target_all(source: str, problem: str) -> None:
     [reported] = checker.public_problems(PACK_FILE, ast.parse(source), "ko")
     assert problem in reported
-    assert reported.startswith("packs/ko/example.py:1: pack ko")
+    assert reported.startswith("packs/language/ko/src/motif/packs/ko/example.py:1: pack ko")
 
 
 def test_a_pack_may_import_exported_names_and_public_submodules() -> None:

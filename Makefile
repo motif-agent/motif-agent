@@ -1,8 +1,8 @@
 .PHONY: lint typecheck test coverage quality build dist-check release-check
 
 lint:
-	uv run ruff check src tests scripts
-	uv run ruff format --check src tests scripts
+	uv run ruff check src tests scripts $(wildcard packs)
+	uv run ruff format --check src tests scripts $(wildcard packs)
 	uv run python scripts/check_naming.py
 	uv run python scripts/check_boundary.py
 	uv run python scripts/check_style.py

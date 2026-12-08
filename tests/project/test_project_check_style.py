@@ -105,6 +105,18 @@ def test_test_files_are_named_after_their_folder(rooted: Path) -> None:
     assert "are named test_app_<topic>.py" in next(iter(checker.test_name_problems(bad)))
 
 
+def test_pack_test_files_are_named_after_their_pack(rooted: Path) -> None:
+    good = write(rooted, "packs/language/ko/tests/test_ko_number.py", "")
+    bad = write(rooted, "packs/language/ko/tests/test_number.py", "")
+    helper = write(rooted, "packs/language/ko/tests/samples.py", "")
+    assert list(checker.test_name_problems(good)) == []
+    assert list(checker.test_name_problems(helper)) == []
+    [reported] = checker.test_name_problems(bad)
+    assert reported == (
+        "packs/language/ko/tests/test_number.py: tests of the pack ko are named test_ko_<topic>.py"
+    )
+
+
 def test_failures_are_reported(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from typing import Any, Literal, cast, get_args
 
-from motif.packs.finance._checks import (
+from motif.packs.finance._common import (
     PRECISION,
     require_choice,
     require_months,
@@ -14,7 +14,7 @@ from motif.packs.finance._checks import (
     rounded,
 )
 
-MODULE = "packs/finance/schedule.py"
+MODULE = "packs/finance/loan/schedule.py"
 Method = Literal["annuity", "principal", "bullet"]
 METHODS: tuple[str, ...] = get_args(Method)
 

@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from decimal import Decimal, localcontext
 
-from motif.packs.finance._checks import (
+from motif.packs.finance._common import (
     PRECISION,
     arithmetic,
     require_flows,
@@ -11,7 +11,7 @@ from motif.packs.finance._checks import (
     rounded,
 )
 
-MODULE = "packs/finance/irr.py"
+MODULE = "packs/finance/valuation/irr.py"
 DEFAULT_PLACES = 8
 LOWEST = Decimal("-0.99")
 HIGHEST = Decimal("1000")

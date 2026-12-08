@@ -6,10 +6,10 @@ from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any
 
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
-from motif.packs.finance import interest, schedule
-from motif.packs.finance._checks import MAX_TEXT, PRECISION, bounded, rounded
+from motif.packs.finance._common import MAX_TEXT, PRECISION, bounded, rounded
+from motif.packs.finance.loan import interest, schedule
 
-MODULE = "packs/finance/verifiers.py"
+MODULE = "packs/finance/loan/verifiers.py"
 ROW_FIELDS = ("period", "payment", "interest", "principal", "balance")
 DEFAULT_PLACES = 2
 

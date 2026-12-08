@@ -4,10 +4,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from motif.packs.finance import schedule
-from motif.packs.finance.schedule import Method
+from motif.packs.finance.loan import schedule
+from motif.packs.finance.loan.schedule import Method
 
-MODULE = "packs/finance/repayment.py"
+MODULE = "packs/finance/loan/repayment.py"
 
 
 @dataclass(frozen=True)

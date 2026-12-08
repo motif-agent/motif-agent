@@ -5,7 +5,8 @@ import pytest
 from motif.agent import App
 from motif.agent.sdk import Context
 from motif.packs import finance
-from motif.packs.finance import _tools, interest, pack
+from motif.packs.finance import _tools, pack
+from motif.packs.finance.loan import interest
 
 
 def test_the_pack_declares_its_metadata_and_canonical_tools() -> None:
@@ -24,7 +25,8 @@ def test_the_pack_declares_its_metadata_and_canonical_tools() -> None:
         "finance.npv.calculate",
         "finance.irr.calculate",
     }
-    assert set(finance.__all__) >= {"InterestVerifier", "RepaymentVerifier", "pack"}
+    assert set(finance.__all__) == {"loan", "pack", "valuation"}
+    assert {"InterestVerifier", "RepaymentVerifier"} <= set(finance.loan.__all__)
 
 
 def test_agents_call_the_pack_tools() -> None:
@@ -83,11 +85,11 @@ async def test_tool_functions_describe_themselves() -> None:
 
 
 async def test_tool_inputs_beyond_the_bounds_are_prefixed_value_errors() -> None:
-    with pytest.raises(ValueError, match="^packs/finance/npv.py: rate: must have at most"):
+    with pytest.raises(ValueError, match="^packs/finance/valuation/npv.py: rate: must have"):
         await _tools.calculate_npv("1E+500000", ["1", "1", "1"])
-    with pytest.raises(ValueError, match=r"^packs/finance/irr.py: flows\[0\]: must have"):
+    with pytest.raises(ValueError, match=r"^packs/finance/valuation/irr.py: flows\[0\]: must have"):
         await _tools.calculate_irr(["-1e999999", "1"])
-    with pytest.raises(ValueError, match="^packs/finance/interest.py: principal: must have"):
+    with pytest.raises(ValueError, match="^packs/finance/loan/interest.py: principal: must have"):
         await _tools.calculate_interest("1e999999", "0.05", "2026-01-01", "2026-02-01")
 
 

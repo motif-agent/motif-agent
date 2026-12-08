@@ -6,7 +6,7 @@ from decimal import Decimal
 from types import MappingProxyType
 from typing import Any, Literal, cast, get_args
 
-from motif.packs.finance._checks import (
+from motif.packs.finance._common import (
     arithmetic,
     require_choice,
     require_date,
@@ -16,7 +16,7 @@ from motif.packs.finance._checks import (
     rounded,
 )
 
-MODULE = "packs/finance/interest.py"
+MODULE = "packs/finance/loan/interest.py"
 Convention = Literal["act365", "act360", "thirty360"]
 CONVENTIONS: tuple[str, ...] = get_args(Convention)
 BASES = MappingProxyType({"act365": 365, "act360": 360, "thirty360": 360})

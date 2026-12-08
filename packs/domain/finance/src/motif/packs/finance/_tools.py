@@ -1,6 +1,7 @@
 from typing import Any
 
-from motif.packs.finance import interest, irr, npv, repayment, schedule
+from motif.packs.finance.loan import interest, repayment, schedule
+from motif.packs.finance.valuation import irr, npv
 
 
 async def calculate_interest(

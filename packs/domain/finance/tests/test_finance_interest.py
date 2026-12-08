@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from motif.packs.finance import interest
+from motif.packs.finance.loan import interest
 
 
 def test_actual_365_interest_on_ten_million_for_half_a_year() -> None:
@@ -90,7 +90,7 @@ def test_halves_round_up() -> None:
 def test_bad_arguments_are_refused(
     arguments: tuple[object, ...], options: dict[str, object], message: str
 ) -> None:
-    with pytest.raises(ValueError, match=f"^packs/finance/interest.py: {message}"):
+    with pytest.raises(ValueError, match=f"^packs/finance/loan/interest.py: {message}"):
         interest.calculate(*arguments, **options)  # type: ignore[arg-type]
 
 

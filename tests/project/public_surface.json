@@ -2014,6 +2014,18 @@
   ]
  },
  "motif.packs.finance": {
+  "loan": "module",
+  "pack": [
+   "group:domain",
+   "tool:finance.interest.calculate",
+   "tool:finance.irr.calculate",
+   "tool:finance.npv.calculate",
+   "tool:finance.repayment.calculate",
+   "tool:finance.schedule.generate"
+  ],
+  "valuation": "module"
+ },
+ "motif.packs.finance.loan": {
   "InterestVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
@@ -2025,20 +2037,11 @@
    "verifier_id:keyword_only="
   ],
   "interest": "module",
-  "irr": "module",
-  "npv": "module",
-  "pack": [
-   "group:domain",
-   "tool:finance.interest.calculate",
-   "tool:finance.irr.calculate",
-   "tool:finance.npv.calculate",
-   "tool:finance.repayment.calculate",
-   "tool:finance.schedule.generate"
-  ],
   "repayment": "module",
-  "schedule": "module"
+  "schedule": "module",
+  "verifiers": "module"
  },
- "motif.packs.finance.interest": {
+ "motif.packs.finance.loan.interest": {
   "CONVENTIONS": "tuple",
   "Convention": [
    "args:var_positional",
@@ -2064,21 +2067,7 @@
    "places:keyword_only="
   ]
  },
- "motif.packs.finance.irr": {
-  "DEFAULT_PLACES": "int",
-  "calculate": [
-   "flows:positional_or_keyword",
-   "places:keyword_only="
-  ]
- },
- "motif.packs.finance.npv": {
-  "calculate": [
-   "rate:positional_or_keyword",
-   "flows:positional_or_keyword",
-   "places:keyword_only="
-  ]
- },
- "motif.packs.finance.repayment": {
+ "motif.packs.finance.loan.repayment": {
   "Repayment": [
    "method:positional_or_keyword",
    "principal:positional_or_keyword",
@@ -2097,7 +2086,7 @@
    "places:keyword_only="
   ]
  },
- "motif.packs.finance.schedule": {
+ "motif.packs.finance.loan.schedule": {
   "Installment": [
    "period:positional_or_keyword",
    "payment:positional_or_keyword",
@@ -2126,7 +2115,7 @@
    "places:keyword_only="
   ]
  },
- "motif.packs.finance.verifiers": {
+ "motif.packs.finance.loan.verifiers": {
   "InterestVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
@@ -2136,6 +2125,24 @@
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
    "verifier_id:keyword_only="
+  ]
+ },
+ "motif.packs.finance.valuation": {
+  "irr": "module",
+  "npv": "module"
+ },
+ "motif.packs.finance.valuation.irr": {
+  "DEFAULT_PLACES": "int",
+  "calculate": [
+   "flows:positional_or_keyword",
+   "places:keyword_only="
+  ]
+ },
+ "motif.packs.finance.valuation.npv": {
+  "calculate": [
+   "rate:positional_or_keyword",
+   "flows:positional_or_keyword",
+   "places:keyword_only="
   ]
  },
  "motif.packs.hwpx": {

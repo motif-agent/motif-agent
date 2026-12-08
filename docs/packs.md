@@ -62,7 +62,8 @@ Checks are on the format only; a number that passes may not have been issued.
 
 ```python
 from decimal import Decimal
-from motif.packs.finance import interest, repayment, schedule, npv, irr
+from motif.packs.finance.loan import interest, repayment, schedule
+from motif.packs.finance.valuation import irr, npv
 
 repayment.calculate(Decimal("100000000"), Decimal("0.05"), 12, places=0).payment  # 8560748
 schedule.generate(Decimal("100000000"), Decimal("0.05"), 12, method="principal")

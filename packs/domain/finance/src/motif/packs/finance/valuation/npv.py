@@ -1,16 +1,16 @@
 from collections.abc import Sequence
 from decimal import Decimal
 
-from motif.packs.finance._checks import (
+from motif.packs.finance._common import (
     arithmetic,
+    discounted,
     require_amount,
     require_flows,
     require_places,
     rounded,
 )
-from motif.packs.finance._discount import discounted
 
-MODULE = "packs/finance/npv.py"
+MODULE = "packs/finance/valuation/npv.py"
 
 
 def calculate(

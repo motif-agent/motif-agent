@@ -2,7 +2,11 @@ from decimal import Decimal
 
 import pytest
 
-from motif.packs.finance import _checks, irr, npv
+from motif.packs.finance import _common
+from motif.packs.finance.valuation import irr, npv
+
+NPV = "valuation/npv.py"
+IRR = "valuation/irr.py"
 
 FLOWS = [-1000, 300, 400, 500]
 
@@ -44,18 +48,18 @@ def test_exact_and_bracketed_rates(flows: list[object], rate: str) -> None:
 @pytest.mark.parametrize(
     ("call", "message"),
     [
-        (lambda: npv.calculate(-1, FLOWS), "npv.py: rate: must be greater than -1"),
-        (lambda: npv.calculate("x", FLOWS), "npv.py: rate: 'x' is not a decimal number"),
-        (lambda: npv.calculate(0, []), "npv.py: flows: must be a non-empty list"),
-        (lambda: npv.calculate(0, "100"), "npv.py: flows: must be a non-empty list"),
-        (lambda: npv.calculate(0, 100), "npv.py: flows: must be a non-empty list"),  # type: ignore[arg-type]
-        (lambda: npv.calculate(0, [1, 0.5]), r"npv.py: flows\[1\]: must be a Decimal"),  # type: ignore[list-item]
-        (lambda: npv.calculate(0, FLOWS, places=-1), "npv.py: places:"),
-        (lambda: irr.calculate([1, 2]), "irr.py: flows: need both an inflow and an outflow"),
-        (lambda: irr.calculate([-1, 0]), "irr.py: flows: need both an inflow and an outflow"),
-        (lambda: irr.calculate([-1, "0.001"]), "irr.py: flows: no rate from -0.99 to 1000"),
-        (lambda: irr.calculate([]), "irr.py: flows: must be a non-empty list"),
-        (lambda: irr.calculate(FLOWS, places=20), "irr.py: places:"),
+        (lambda: npv.calculate(-1, FLOWS), f"{NPV}: rate: must be greater than -1"),
+        (lambda: npv.calculate("x", FLOWS), f"{NPV}: rate: 'x' is not a decimal number"),
+        (lambda: npv.calculate(0, []), f"{NPV}: flows: must be a non-empty list"),
+        (lambda: npv.calculate(0, "100"), f"{NPV}: flows: must be a non-empty list"),
+        (lambda: npv.calculate(0, 100), f"{NPV}: flows: must be a non-empty list"),  # type: ignore[arg-type]
+        (lambda: npv.calculate(0, [1, 0.5]), rf"{NPV}: flows\[1\]: must be a Decimal"),  # type: ignore[list-item]
+        (lambda: npv.calculate(0, FLOWS, places=-1), f"{NPV}: places:"),
+        (lambda: irr.calculate([1, 2]), f"{IRR}: flows: need both an inflow and an outflow"),
+        (lambda: irr.calculate([-1, 0]), f"{IRR}: flows: need both an inflow and an outflow"),
+        (lambda: irr.calculate([-1, "0.001"]), f"{IRR}: flows: no rate from -0.99 to 1000"),
+        (lambda: irr.calculate([]), f"{IRR}: flows: must be a non-empty list"),
+        (lambda: irr.calculate(FLOWS, places=20), f"{IRR}: places:"),
     ],
 )
 def test_bad_arguments_are_refused(call: object, message: str) -> None:
@@ -82,23 +86,23 @@ def test_the_lowest_of_several_close_roots_is_found(flows: list[object], rate: s
 
 def test_the_flow_count_is_capped() -> None:
     assert irr.calculate([-1000, *[1] * 999], places=2) == Decimal("-0.00")
-    with pytest.raises(ValueError, match="^packs/finance/irr.py: flows: must be at most 1000"):
+    with pytest.raises(ValueError, match=f"^packs/finance/{IRR}: flows: must be at most 1000"):
         irr.calculate([-1001, *[1] * 1000])
-    with pytest.raises(ValueError, match="^packs/finance/npv.py: flows: must be at most 1000"):
+    with pytest.raises(ValueError, match=f"^packs/finance/{NPV}: flows: must be at most 1000"):
         npv.calculate(0, [1] * 1001)
 
 
 @pytest.mark.parametrize(
     ("call", "message"),
     [
-        (lambda: npv.calculate("1E+500000", [1, 1, 1]), "npv.py: rate: must have at most 50"),
-        (lambda: npv.calculate("-0." + "9" * 600000, [1, 1]), "npv.py: rate: must be at most 128"),
-        (lambda: npv.calculate("-0." + "9" * 600000, ["0", "0"]), "npv.py: rate: must be at"),
-        (lambda: npv.calculate("0", ["0E-1000"]), r"npv.py: flows\[0\]: must have at most"),
-        (lambda: npv.calculate("0", ["1" * 51]), r"npv.py: flows\[0\]: must have at most"),
-        (lambda: npv.calculate("0", [10**101]), r"npv.py: flows\[0\]: must have at most"),
-        (lambda: irr.calculate(["-1e999999", 1]), r"irr.py: flows\[0\]: must have at most"),
-        (lambda: npv.calculate("-0." + "9" * 50, [1, 1, 1]), "_checks.py: amount: .* too many"),
+        (lambda: npv.calculate("1E+500000", [1, 1, 1]), f"{NPV}: rate: must have at most 50"),
+        (lambda: npv.calculate("-0." + "9" * 600000, [1, 1]), f"{NPV}: rate: must be at most 128"),
+        (lambda: npv.calculate("-0." + "9" * 600000, ["0", "0"]), f"{NPV}: rate: must be at"),
+        (lambda: npv.calculate("0", ["0E-1000"]), rf"{NPV}: flows\[0\]: must have at most"),
+        (lambda: npv.calculate("0", ["1" * 51]), rf"{NPV}: flows\[0\]: must have at most"),
+        (lambda: npv.calculate("0", [10**101]), rf"{NPV}: flows\[0\]: must have at most"),
+        (lambda: irr.calculate(["-1e999999", 1]), rf"{IRR}: flows\[0\]: must have at most"),
+        (lambda: npv.calculate("-0." + "9" * 50, [1, 1, 1]), "_common.py: amount: .* too many"),
     ],
 )
 def test_numbers_beyond_the_bounds_are_value_errors(call: object, message: str) -> None:
@@ -115,12 +119,12 @@ def test_bounded_extremes_still_compute() -> None:
 def test_decimal_signals_become_prefixed_value_errors() -> None:
     with (
         pytest.raises(
-            ValueError, match=r"^packs/finance/npv.py: flows: out of range .*\(DivisionByZero\)$"
+            ValueError, match=rf"^packs/finance/{NPV}: flows: out of range .*\(DivisionByZero\)$"
         ),
-        _checks.arithmetic("packs/finance/npv.py", "flows"),
+        _common.arithmetic(f"packs/finance/{NPV}", "flows"),
     ):
         Decimal(1) / 0
-    with _checks.arithmetic("packs/finance/npv.py", "flows"):
+    with _common.arithmetic(f"packs/finance/{NPV}", "flows"):
         assert Decimal(1) / 3 == Decimal("0." + "3" * 50)
 
 
@@ -136,5 +140,5 @@ def test_roots_at_the_ends_of_the_grid_are_found(flows: list[object], rate: str)
 
 
 def test_a_root_the_value_only_touches_between_grid_points_is_missed() -> None:
-    with pytest.raises(ValueError, match="^packs/finance/irr.py: flows: no rate from -0.99"):
+    with pytest.raises(ValueError, match=f"^packs/finance/{IRR}: flows: no rate from -0.99"):
         irr.calculate([-1, "2.2", "-1.21"])

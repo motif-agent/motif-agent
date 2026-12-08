@@ -2,7 +2,9 @@ from decimal import Decimal
 
 import pytest
 
-from motif.packs.finance import repayment, schedule
+from motif.packs.finance.loan import repayment, schedule
+
+SCHEDULE = "packs/finance/loan/schedule.py"
 
 LOAN = Decimal("100000000")
 RATE = Decimal("0.05")
@@ -127,9 +129,9 @@ def test_repayment_summarises_the_schedule() -> None:
 def test_bad_arguments_are_refused(
     arguments: tuple[object, ...], options: dict[str, object], message: str
 ) -> None:
-    with pytest.raises(ValueError, match=f"^packs/finance/schedule.py: {message}"):
+    with pytest.raises(ValueError, match=f"^packs/finance/loan/schedule.py: {message}"):
         schedule.generate(*arguments, **options)  # type: ignore[arg-type]
-    with pytest.raises(ValueError, match=f"^packs/finance/repayment.py: {message}"):
+    with pytest.raises(ValueError, match=f"^packs/finance/loan/repayment.py: {message}"):
         repayment.calculate(*arguments, **options)  # type: ignore[arg-type]
 
 
@@ -162,7 +164,7 @@ def test_a_tiny_rate_on_a_large_loan_keeps_its_interest_share() -> None:
 
 
 def test_months_and_rates_beyond_the_bounds_are_refused() -> None:
-    with pytest.raises(ValueError, match="^packs/finance/schedule.py: principal: must have at"):
+    with pytest.raises(ValueError, match=f"^{SCHEDULE}: principal: must have at"):
         schedule.generate("1e101", "0.05", 12)
-    with pytest.raises(ValueError, match="^packs/finance/schedule.py: annual_rate: must be at"):
+    with pytest.raises(ValueError, match=f"^{SCHEDULE}: annual_rate: must be at"):
         schedule.generate("1000", "0." + "0" * 200 + "1", 12)

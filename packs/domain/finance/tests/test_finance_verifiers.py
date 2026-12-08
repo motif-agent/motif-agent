@@ -7,7 +7,7 @@ import pytest
 
 from motif.agent.sdk import Diagnostic, Verdict, VerificationResult
 from motif.agent.sdk.testing import verified
-from motif.packs.finance import InterestVerifier, RepaymentVerifier, interest, schedule
+from motif.packs.finance.loan import InterestVerifier, RepaymentVerifier, interest, schedule
 
 
 def released(method: schedule.Method = "annuity", **options: Any) -> dict[str, Any]:

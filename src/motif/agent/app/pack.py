@@ -16,7 +16,6 @@ ENTRY_POINTS = "motif.packs"
 GROUPS = frozenset(
     {"domain", "format", "governance", "integration", "language", "locale", "protocol"}
 )
-DISTRIBUTIONS = frozenset({"public", "private"})
 LANGUAGE = re.compile(r"^[a-z]{2}$")
 LOCALE = re.compile(r"^[A-Z]{2}$")
 # Standard block subjects (pii, sql, document, ...) and one-word blocks are not pack names.
@@ -47,10 +46,9 @@ class Pack(Module):
     """A named extension: tools and blocks under ``<pack>.<subject>.<verb>``.
 
     ``extends`` builds a pack on another of the same name: it starts with every tool, block,
-    check and agent of that pack and adds its own. The two ship as separate distributions
-    (``distribution`` and ``license`` say which), and an app includes one of them: both share
-    the name and the canonical IDs of the tools they have in common, so recipes, policies and
-    audit records do not change when an app moves from one to the other.
+    check and agent of that pack and adds its own. An app includes one of them: both share the
+    name and the canonical IDs of the tools they have in common, so recipes, policies and audit
+    records do not change when an app moves from one to the other.
     """
 
     def __init__(
@@ -61,7 +59,6 @@ class Pack(Module):
         languages: Iterable[str] = (),
         locales: Iterable[str] = (),
         license: str | None = None,
-        distribution: str = "public",
         requires: Iterable[str] = (),
         calls: Iterable[Any] | None = None,
         extends: "Pack | None" = None,
@@ -71,10 +68,6 @@ class Pack(Module):
             raise SdkError(f"{MODULE}: pack: {name!r} is the name of a standard block")
         if group not in GROUPS:
             raise SdkError(f"{MODULE}: group: {group!r} must be one of {sorted(GROUPS)}")
-        if distribution not in DISTRIBUTIONS:
-            raise SdkError(
-                f"{MODULE}: distribution: {distribution!r} must be one of {sorted(DISTRIBUTIONS)}"
-            )
         if license is not None and (not isinstance(license, str) or not license.strip()):
             raise SdkError(f"{MODULE}: license: {license!r} must be an SPDX expression")
         if extends is not None:
@@ -87,7 +80,6 @@ class Pack(Module):
         self.languages = _codes(languages, LANGUAGE, "languages")
         self.locales = _codes(locales, LOCALE, "locales")
         self.license = license
-        self.distribution = distribution
 
     def _canonical(self, name: str, what: str) -> str:
         try:

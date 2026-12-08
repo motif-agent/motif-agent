@@ -53,7 +53,6 @@
    "languages:keyword_only=",
    "locales:keyword_only=",
    "license:keyword_only=",
-   "distribution:keyword_only=",
    "requires:keyword_only=",
    "calls:keyword_only=",
    "extends:keyword_only="
@@ -159,7 +158,6 @@
    "languages:keyword_only=",
    "locales:keyword_only=",
    "license:keyword_only=",
-   "distribution:keyword_only=",
    "requires:keyword_only=",
    "calls:keyword_only=",
    "extends:keyword_only="

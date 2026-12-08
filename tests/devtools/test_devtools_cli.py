@@ -925,5 +925,5 @@ def test_pack_list_shows_installed_packs_and_loads_them_only_when_asked(
     ]
     assert main(["pack", "list", "--load", "--format", "json"]) == 1
     ja, ko = json.loads(capsys.readouterr().out)
-    assert (ko["group"], ko["release"], ko["languages"]) == ("language", "public", ["ko"])
+    assert (ko["group"], ko["languages"]) == ("language", ["ko"])
     assert "is the pack 'zh', not the one its entry point names" in ja["error"]

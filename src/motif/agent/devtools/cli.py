@@ -406,7 +406,6 @@ def _pack_list(arguments: argparse.Namespace) -> int:
             else:
                 record.update(
                     group=pack.group,
-                    release=pack.distribution,
                     license=pack.license,
                     languages=list(pack.languages),
                     locales=list(pack.locales),
@@ -419,7 +418,7 @@ def _pack_list(arguments: argparse.Namespace) -> int:
     for record in records if arguments.format == "text" else ():
         line = f"{record['name']}  {record['target']}  ({record['distribution'] or 'unknown'})"
         if "group" in record:
-            line += f"  group={record['group']} release={record['release']}"
+            line += f"  group={record['group']}"
         if "error" in record:
             line += f"  FAIL {record['error']}"
         print(line)

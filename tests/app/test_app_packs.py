@@ -29,12 +29,7 @@ def test_a_pack_tool_is_routed_as_pack_subject_and_verb() -> None:
     assert spec is not None and spec.route is not None
     assert spec.route[1:] == ("ko.number", "parse")
     assert isinstance(ko, Module)
-    assert (ko.group, ko.languages, ko.locales, ko.distribution) == (
-        "language",
-        ("ko",),
-        (),
-        "public",
-    )
+    assert (ko.group, ko.languages, ko.locales) == ("language", ("ko",), ())
 
     app = development()
     app.include(ko)
@@ -108,7 +103,6 @@ def test_a_block_without_a_canonical_role_is_refused() -> None:
         ({"name": "finance", "group": "capability"}, r"group: 'capability' must be one of"),
         ({"name": "kr", "group": "locale", "locales": ["kr"]}, r"'kr' is not a two-letter"),
         ({"name": "ko", "group": "language", "languages": ["KO"]}, r"'KO' is not a two-letter"),
-        ({"name": "x", "group": "domain", "distribution": "pro"}, r"distribution: 'pro'"),
         ({"name": "x", "group": "domain", "license": " "}, r"license: ' '"),
     ],
 )
@@ -117,22 +111,22 @@ def test_pack_metadata_is_checked(arguments: dict[str, object], message: str) ->
         Pack(**arguments)  # type: ignore[arg-type]
 
 
-def test_a_public_and_a_private_pack_cannot_register_one_canonical_name() -> None:
-    public = Pack("finance", group="domain", license="Apache-2.0")
-    private = Pack("finance", group="domain", distribution="private")
+def test_two_packs_of_one_name_cannot_both_be_included() -> None:
+    first = Pack("finance", group="domain", license="Apache-2.0")
+    second = Pack("finance", group="domain")
 
-    @public.tool(name="npv.calculate")
+    @first.tool(name="npv.calculate")
     async def npv(rate: str) -> str:
         return rate
 
-    @private.tool(name="npv.calculate")
+    @second.tool(name="npv.calculate")
     async def other(rate: str) -> str:
         return rate
 
     app = development()
-    app.include(public)
+    app.include(first)
     with pytest.raises(SdkError, match="already included"):
-        app.include(private)
+        app.include(second)
 
 
 def base_finance() -> tuple[Pack, Any]:
@@ -147,9 +141,7 @@ def base_finance() -> tuple[Pack, Any]:
 
 def test_a_pack_extends_the_pack_of_its_name_and_adds_its_own_tools() -> None:
     base, npv = base_finance()
-    extended = Pack(
-        "finance", group="domain", license="LicenseRef-Vendor", distribution="private", extends=base
-    )
+    extended = Pack("finance", group="domain", extends=base)
 
     @extended.tool(name="irr.calculate")
     async def irr(flows: str) -> str:
@@ -178,7 +170,7 @@ def test_a_pack_extends_the_pack_of_its_name_and_adds_its_own_tools() -> None:
 
 def test_an_extension_cannot_register_a_tool_of_its_base_again() -> None:
     base, _ = base_finance()
-    extended = Pack("finance", group="domain", distribution="private", extends=base)
+    extended = Pack("finance", group="domain", extends=base)
     with pytest.raises(SdkError, match="already registered"):
 
         @extended.tool(name="npv.calculate")

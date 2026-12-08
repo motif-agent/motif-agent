@@ -11,6 +11,7 @@ from motif.packs.dart._pack import pack
 from motif.packs.dart.transport import PROVIDER
 
 MODULE = "packs/dart/statement.py"
+MAX_QUOTED = 20
 PATH = "/api/fnlttSinglAcnt.json"
 YEAR = re.compile(r"[0-9]{4}")
 ORDER = re.compile(r"[0-9]{1,9}")
@@ -98,7 +99,9 @@ def _text(row: Mapping[str, Any], name: str) -> str:
 def _account(row: Mapping[str, Any]) -> Account:
     order = _text(row, "ord")
     if order and not ORDER.fullmatch(order):
-        raise ValueError(f"{MODULE}: ord: {order[:20]!r} is not a whole number of 1 to 9 digits")
+        raise ValueError(
+            f"{MODULE}: ord: {order[:MAX_QUOTED]!r} is not a whole number of 1 to 9 digits"
+        )
     return Account(
         receipt_number=_text(row, "rcept_no"),
         year=_text(row, "bsns_year"),

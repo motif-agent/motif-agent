@@ -5,6 +5,7 @@ FIRST_SYLLABLE = 0xAC00
 LAST_SYLLABLE = 0xD7A3
 VOWEL_COUNT = 21
 FINAL_COUNT = 28
+COMPOUND_LENGTH = 2
 INITIALS = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
 VOWELS = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
 FINALS = "\0ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ"
@@ -77,9 +78,10 @@ def _final_at(text: str, position: int) -> tuple[str, int]:
     final = text[position : position + 1]
     if final not in FINAL_SET:
         return "", position
-    joined = COMPOUND_FINALS.get(text[position : position + 2])
-    if joined is not None and text[position + 2 : position + 3] not in VOWEL_SET:
-        return joined, position + 2
+    after = position + COMPOUND_LENGTH
+    joined = COMPOUND_FINALS.get(text[position:after])
+    if joined is not None and text[after : after + 1] not in VOWEL_SET:
+        return joined, after
     if text[position + 1 : position + 2] in VOWEL_SET:
         return "", position
     return final, position + 1

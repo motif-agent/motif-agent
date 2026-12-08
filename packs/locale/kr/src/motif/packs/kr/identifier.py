@@ -15,6 +15,10 @@ SEPARATORS = re.compile(r"[-\s]")
 LENGTHS = MappingProxyType({"resident": 13, "business": 10, "corporate": 13})
 LAYOUTS = MappingProxyType({"resident": (6, 7), "business": (3, 2, 5), "corporate": (6, 7)})
 BUSINESS_WEIGHTS = (1, 3, 7, 1, 3, 7, 1, 3, 5)
+BUSINESS_CHECK = 9
+CORPORATE_CHECK = 12
+GENDER = 6
+BIRTH_PARTS = (slice(0, 2), slice(2, 4), slice(4, 6))
 CENTURIES = MappingProxyType(dict.fromkeys("1256", 1900) | dict.fromkeys("3478", 2000))
 FOUND = re.compile(
     r"(?<![\d-])(?:(?P<resident>\d{6}-\d{7})|(?P<business>\d{3}-\d{2}-\d{5}))(?![\d-])"
@@ -51,25 +55,29 @@ def _business(digits: str) -> str | None:
     total = sum(
         int(digit) * weight for digit, weight in zip(digits, BUSINESS_WEIGHTS, strict=False)
     )
-    total += int(digits[8]) * 5 // 10
-    return None if (10 - total % 10) % 10 == int(digits[9]) else "check digit does not match"
+    total += int(digits[BUSINESS_CHECK - 1]) * BUSINESS_WEIGHTS[-1] // 10
+    expected = (10 - total % 10) % 10
+    return None if expected == int(digits[BUSINESS_CHECK]) else "check digit does not match"
 
 
 def _corporate(digits: str) -> str | None:
     total = sum(
-        int(digit) * (1 if index % 2 == 0 else 2) for index, digit in enumerate(digits[:12])
+        int(digit) * (1 if index % 2 == 0 else 2)
+        for index, digit in enumerate(digits[:CORPORATE_CHECK])
     )
-    return None if (10 - total % 10) % 10 == int(digits[12]) else "check digit does not match"
+    expected = (10 - total % 10) % 10
+    return None if expected == int(digits[CORPORATE_CHECK]) else "check digit does not match"
 
 
 def _resident(digits: str) -> str | None:
-    century = CENTURIES.get(digits[6])
+    century = CENTURIES.get(digits[GENDER])
     if century is None:
-        return f"gender digit {digits[6]} is not one in use"
+        return f"gender digit {digits[GENDER]} is not one in use"
+    year, month, day = (int(digits[part]) for part in BIRTH_PARTS)
     try:
-        date(century + int(digits[:2]), int(digits[2:4]), int(digits[4:6]))
+        date(century + year, month, day)
     except ValueError:
-        return f"birth date {digits[:6]} does not exist"
+        return f"birth date {digits[:GENDER]} does not exist"
     return None
 
 
@@ -93,7 +101,7 @@ def validate(value: str, kind: Kind) -> Validation:
 def _kinds(match: re.Match[str]) -> tuple[Kind, ...]:
     if match.lastgroup == "business":
         return ("business",)
-    if match.group()[7] not in CENTURIES:
+    if match.group()[GENDER + 1] not in CENTURIES:
         return ("corporate",)
     if validate(match.group(), "resident").valid and validate(match.group(), "corporate").valid:
         return ("resident", "corporate")

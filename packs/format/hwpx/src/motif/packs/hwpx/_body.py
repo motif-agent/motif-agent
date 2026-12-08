@@ -87,6 +87,25 @@ def _number(element: Element | None, name: str) -> int | None:
     return int(value)
 
 
+def _extent(cell: Element) -> tuple[int, int]:
+    span = next(_children(cell, "cellSpan"), None)
+    rows = max(1, _number(span, "rowSpan") or _number(cell, "rowSpan") or 1)
+    columns = max(1, _number(span, "colSpan") or _number(cell, "colSpan") or 1)
+    return rows, columns
+
+
+def _origin(
+    cell: Element, row_index: int, column: int, covered: set[tuple[int, int]]
+) -> tuple[int, int]:
+    address = next(_children(cell, "cellAddr"), None)
+    top, left = _number(address, "rowAddr"), _number(address, "colAddr")
+    if top is not None and left is not None:
+        return top, left
+    while (row_index, column) in covered:
+        column += 1
+    return row_index, column
+
+
 def table_grid(table: Element) -> Grid:
     placed: dict[tuple[int, int], str] = {}
     covered: set[tuple[int, int]] = set()
@@ -94,17 +113,8 @@ def table_grid(table: Element) -> Grid:
     for row_index, row in enumerate(_children(table, "tr")):
         column = 0
         for cell in _children(row, "tc"):
-            span = next(_children(cell, "cellSpan"), None)
-            address = next(_children(cell, "cellAddr"), None)
-            rows = max(1, _number(span, "rowSpan") or _number(cell, "rowSpan") or 1)
-            columns = max(1, _number(span, "colSpan") or _number(cell, "colSpan") or 1)
-            top = _number(address, "rowAddr")
-            left = _number(address, "colAddr")
-            if top is None or left is None:
-                top = row_index
-                while (top, column) in covered:
-                    column += 1
-                left = column
+            rows, columns = _extent(cell)
+            top, left = _origin(cell, row_index, column, covered)
             height, width = max(height, top + rows), max(width, left + columns)
             work += rows * columns
             if height * width > MAX_CELLS or work > MAX_CELLS:

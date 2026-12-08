@@ -17,6 +17,9 @@ from motif.packs.finance._common import (
 )
 
 MODULE = "packs/finance/loan/interest.py"
+CONVENTION_MONTH_DAYS = 30
+CONVENTION_YEAR_DAYS = 360
+LONG_MONTH_END = 31
 Convention = Literal["act365", "act360", "thirty360"]
 CONVENTIONS: tuple[str, ...] = get_args(Convention)
 BASES = MappingProxyType({"act365": 365, "act360": 360, "thirty360": 360})
@@ -51,9 +54,11 @@ class Interest:
 
 
 def _thirty360(start: date, end: date) -> int:
-    first = min(start.day, 30)
-    last = 30 if end.day == 31 and first == 30 else end.day
-    return 360 * (end.year - start.year) + 30 * (end.month - start.month) + last - first
+    first = min(start.day, CONVENTION_MONTH_DAYS)
+    rolled = end.day == LONG_MONTH_END and first == CONVENTION_MONTH_DAYS
+    last = CONVENTION_MONTH_DAYS if rolled else end.day
+    years, months = end.year - start.year, end.month - start.month
+    return CONVENTION_YEAR_DAYS * years + CONVENTION_MONTH_DAYS * months + last - first
 
 
 def _days(start: date, end: date, convention: Convention) -> int:

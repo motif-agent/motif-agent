@@ -23,6 +23,7 @@ MONTHS = (
     "december",
 )
 MODULE = "packs/en/date.py"
+MONTHS_PER_YEAR = 12
 MAX_LENGTH = 256
 MONTH_NUMBERS = MappingProxyType(
     {name: index for index, name in enumerate(MONTHS, start=1)}
@@ -68,7 +69,7 @@ LEADING = re.compile(r"^on\s+")
 
 
 def _month_after(today: date, months: int) -> tuple[int, int]:
-    year, index = divmod(today.year * 12 + today.month - 1 + months, 12)
+    year, index = divmod(today.year * MONTHS_PER_YEAR + today.month - 1 + months, MONTHS_PER_YEAR)
     return year, index + 1
 
 
@@ -97,7 +98,7 @@ def _relative(found: dict[str, str], today: date, sign: int) -> date | None:
     unit = found["unit"]
     if unit in UNIT_DAYS:
         return today + timedelta(days=sign * count * UNIT_DAYS[unit])
-    return _shifted(today, sign * count * (12 if unit == "year" else 1))
+    return _shifted(today, sign * count * (MONTHS_PER_YEAR if unit == "year" else 1))
 
 
 def _in_week(today: date, weeks: int, weekday: str) -> date:

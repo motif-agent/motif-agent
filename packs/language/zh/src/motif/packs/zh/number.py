@@ -105,6 +105,7 @@ COUNTERS = (
     "天",
 )
 YEAR = "年"
+ORDINAL = "第"
 YEAR_DIGITS = 4
 
 
@@ -237,6 +238,11 @@ def _counted(plain: str, end: int) -> bool:
     return plain.startswith(COUNTERS, end + 1 if plain[end : end + 1] in ABOUT else end)
 
 
+def _numbered(plain: str, start: int) -> bool:
+    before = plain[max(0, start - 2) : start]
+    return before.removesuffix(" ").endswith(ORDINAL)
+
+
 def _reading(text: str, plain: str, match: re.Match[str]) -> ParsedNumber | None:
     pieces = list(islice(PIECE.finditer(plain, match.start(), match.end()), MAX_RUN))
     arabic = [piece.lastgroup == "arabic" for piece in pieces]
@@ -264,13 +270,15 @@ def _reading(text: str, plain: str, match: re.Match[str]) -> ParsedNumber | None
 
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
-    """Find numbers in running text; a Hanzi-only number needs a measure word such as 个 or 元."""
+    """Find numbers in running text; Hanzi alone needs a measure word such as 个; 第 marks none."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     plain = text.translate(HALF_WIDTH)
     found: list[ParsedNumber] = []
     with localcontext(prec=PRECISION):
         for match in CANDIDATE.finditer(plain):
+            if _numbered(plain, match.start()):
+                continue
             reading = _reading(text, plain, match)
             if reading is not None:
                 found.append(reading)

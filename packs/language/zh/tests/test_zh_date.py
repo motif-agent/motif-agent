@@ -67,6 +67,10 @@ def test_a_month_later_stops_at_the_end_of_a_shorter_month() -> None:
         "2026/12-25",
         "十三月一日",
         "二〇二六二年一月一日",
+        "大约三周后",
+        "三周左右后",
+        "约三周后",
+        "三周多后",
     ],
 )
 def test_ambiguous_or_unknown_expressions_are_left_to_the_model(expression: str) -> None:

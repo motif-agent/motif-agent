@@ -217,3 +217,18 @@ def test_more_numbers_are_found_in_running_text(
     text: str, expected: list[tuple[str, str, bool]]
 ) -> None:
     assert found(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("第3条规定罚款5万元", [("5万", "50000")]),
+        ("第 3条", []),
+        ("第三条", []),
+        ("第  3条和2个", [("3", "3"), ("2", "2")]),
+    ],
+)
+def test_a_number_right_after_di_is_an_ordinal_and_not_found(
+    text: str, expected: list[tuple[str, str]]
+) -> None:
+    assert [(item.text, str(item.value)) for item in number.extract(text)] == expected

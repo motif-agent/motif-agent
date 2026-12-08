@@ -387,6 +387,8 @@
   ]
  },
  "motif.agent.blocks.document": {
+  "MAX_PAGES": "int",
+  "MAX_PAGE_CHARS": "int",
   "ParseRequest": [
    "source:positional_or_keyword",
    "media_type:positional_or_keyword"
@@ -404,6 +406,7 @@
    "name:positional_or_keyword",
    "parse:positional_or_keyword"
   ],
+  "Parsing": "TypeAliasType",
   "docling_provider": [
    "name:positional_or_keyword="
   ],
@@ -712,6 +715,8 @@
   ]
  },
  "motif.agent.blocks.parse_document": {
+  "MAX_PAGES": "int",
+  "MAX_PAGE_CHARS": "int",
   "ParseRequest": [
    "source:positional_or_keyword",
    "media_type:positional_or_keyword"
@@ -729,6 +734,7 @@
    "name:positional_or_keyword",
    "parse:positional_or_keyword"
   ],
+  "Parsing": "TypeAliasType",
   "docling_provider": [
    "name:positional_or_keyword="
   ],
@@ -1082,6 +1088,18 @@
    "updates:positional_or_keyword",
    "known:keyword_only=",
    "clear:keyword_only="
+  ]
+ },
+ "motif.agent.bridge.transport": {
+  "EnvironmentTransport": [],
+  "MediatedHttp": [
+   "resource:positional_or_keyword",
+   "origins:keyword_only",
+   "transport:keyword_only=",
+   "inspect:keyword_only="
+  ],
+  "origin_of": [
+   "url:positional_or_keyword"
   ]
  },
  "motif.agent.contracts": {

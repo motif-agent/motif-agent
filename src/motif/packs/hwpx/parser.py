@@ -3,9 +3,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
-from motif.agent.blocks.document import ParseRequest, ParserProvider
-from motif.agent.blocks.parse_document.provider import Parsing
-from motif.agent.blocks.parse_document.service import MAX_PAGE_CHARS, MAX_PAGES
+from motif.agent.blocks.document import (
+    MAX_PAGE_CHARS,
+    MAX_PAGES,
+    ParseRequest,
+    ParserProvider,
+    Parsing,
+)
 from motif.packs.hwpx import _archive, _body
 
 MODULE = "packs/hwpx/parser.py"

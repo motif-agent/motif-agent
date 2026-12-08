@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 from pathlib import Path
 from types import ModuleType
@@ -35,7 +36,6 @@ def test_the_repository_passes(capsys: pytest.CaptureFixture[str]) -> None:
         ("parse_number", "without underscores"),
         ("doc", "write 'document'"),
         ("calc", "write 'calculate'"),
-        ("pro", "names a tier"),
         ("finance2", "not a standard name"),
         ("v2", "not a standard name"),
     ],
@@ -75,10 +75,22 @@ def test_public_paths_are_checked_and_private_ones_are_not(
     ]
 
 
-@pytest.mark.parametrize("part", ["free", "paid", "lite", "pro", "premium", "enterprise"])
-def test_tier_words_are_reported(part: str) -> None:
-    [reported] = checker.part_problems(part)
-    assert "names a tier" in reported
+def reserve(monkeypatch: pytest.MonkeyPatch, *parts: str) -> None:
+    digests = frozenset(hashlib.sha256(part.encode()).hexdigest() for part in parts)
+    monkeypatch.setattr(checker, "RESERVED_DIGESTS", digests)
+
+
+def test_reserved_words_are_kept_only_as_digests() -> None:
+    assert checker.RESERVED_DIGESTS
+    assert all(len(digest) == 64 for digest in checker.RESERVED_DIGESTS)
+
+
+def test_a_reserved_word_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    reserve(monkeypatch, "sample")
+    assert list(checker.part_problems("sample")) == [
+        "'sample' is a reserved word; name what it does"
+    ]
+    assert list(checker.part_problems("number")) == []
 
 
 def test_underscored_paths_are_reported_under_the_standard_blocks_and_packs(
@@ -100,25 +112,31 @@ async def parse_text(text: str) -> str:
     return text
 
 
-def test_pack_tool_ids_and_block_roles_follow_the_part_rules() -> None:
+def test_pack_tool_ids_and_block_roles_follow_the_part_rules(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reserve(monkeypatch, "sample")
     pack = Pack("acme", group="domain")
-    pack.tool(name="premium.parse")(parse_text)
+    pack.tool(name="sample.parse")(parse_text)
     pack.tool(name="text.parse")(parse_text)
     pack.block(role="acme.calc.parse")(parse_text)
     assert checker.declared_problems(pack) == [
-        "tool acme.premium.parse: 'premium' names a tier, not a capability",
+        "tool acme.sample.parse: 'sample' is a reserved word; name what it does",
         "block acme.calc.parse: 'calc' is an abbreviation; write 'calculate'",
     ]
 
 
-def test_profile_and_setting_names_follow_the_part_rules() -> None:
+def test_profile_and_setting_names_follow_the_part_rules(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reserve(monkeypatch, "sample")
     module = ModuleType("demo")
-    module.rate = Setting("acmecheck.lite")  # type: ignore[attr-defined]
+    module.rate = Setting("acmecheck.sample")  # type: ignore[attr-defined]
     module.profile = Profile("demo", {module.rate: 1})  # type: ignore[attr-defined]
     module.fine = Setting("acmecheck.rate")  # type: ignore[attr-defined]
     assert checker.profile_problems(module) == [
-        "demo.rate: setting acmecheck.lite: 'lite' names a tier, not a capability",
-        "demo.profile: setting acmecheck.lite: 'lite' names a tier, not a capability",
+        "demo.rate: setting acmecheck.sample: 'sample' is a reserved word; name what it does",
+        "demo.profile: setting acmecheck.sample: 'sample' is a reserved word; name what it does",
     ]
 
 

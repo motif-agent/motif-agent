@@ -157,7 +157,7 @@
 - 공개 묶음 정리: `pii.find_pii` → `pii.detect`. `date.resolve_by_iso`, `sql.violations`, `state.next_state`, `template.placeholders`, `document.docling_provider`, `document.pymupdf_provider`는 공개 묶음에서 빠졌습니다.
 
 **검사 스크립트**
-- `check_naming`: Pack의 도구 ID·블록 role·Profile 설정 이름과, 팩·표준 블록 묶음이 내보내는 함수 이름(동사 하나)을 검사합니다. 등급 단어에 `free`, `paid`, `lite`를 더했습니다.
+- `check_naming`: Pack의 도구 ID·블록 role·Profile 설정 이름과, 팩·표준 블록 묶음이 내보내는 함수 이름(동사 하나)을 검사합니다. 공개 이름에 쓸 수 없는 단어를 원문 대신 해시로 검사합니다.
 - `check_boundary`: Pack은 코어 모듈의 `__all__`에 있는 이름만 import합니다. `importlib`로 Pack을 불러오는 것도 찾고, 반각 가나·한글, 한글 자모 확장, CJK 호환·확장 한자, 전각 국가번호도 찾습니다.
 - `check_style`: 도구 지시 주석 뒤의 설명을 막고, 현재 시각 읽기를 AST로 별칭까지 찾습니다. 계산된 에러 경로는 알려진 이름만 받고, 팩의 대문자 상수는 읽기 전용이어야 합니다.
 

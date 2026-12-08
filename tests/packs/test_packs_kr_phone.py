@@ -23,6 +23,12 @@ from motif.packs.kr import phone
         ("080-123-4567", "080-123-4567"),
         ("1588-1234", "1588-1234"),
         ("16441234", "1644-1234"),
+        ("0507-1234-5678", "0507-1234-5678"),
+        ("0505-123-4567", "0505-123-4567"),
+        ("05021234567", "0502-123-4567"),
+        ("060-123-4567", "060-123-4567"),
+        ("060-1234-5678", "060-1234-5678"),
+        ("010 - 1234 - 5678", "010-1234-5678"),
     ],
 )
 def test_a_korean_number_is_given_in_its_hyphenated_form(text: str, standard: str) -> None:
@@ -31,7 +37,18 @@ def test_a_korean_number_is_given_in_its_hyphenated_form(text: str, standard: st
 
 
 @pytest.mark.parametrize(
-    "text", ["010-123-4567", "02-12-3456", "065-123-4567", "123", "abc", "+1 212 555 0100", ""]
+    "text",
+    [
+        "010-123-4567",
+        "02-12-3456",
+        "065-123-4567",
+        "0509-1234-5678",
+        "0507-12-3456",
+        "123",
+        "abc",
+        "+1 212 555 0100",
+        "",
+    ],
 )
 def test_anything_else_is_refused(text: str) -> None:
     checked = phone.validate(text)
@@ -43,3 +60,8 @@ def test_anything_else_is_refused(text: str) -> None:
 def test_only_text_is_read() -> None:
     with pytest.raises(ValueError, match=r"text: must be a string"):
         phone.validate(1012345678)  # type: ignore[arg-type]
+
+
+def test_prefixes_are_read_only() -> None:
+    with pytest.raises(TypeError):
+        phone.PREFIXES["099"] = (8,)  # type: ignore[index]

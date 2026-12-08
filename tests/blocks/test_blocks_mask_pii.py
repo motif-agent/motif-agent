@@ -52,3 +52,25 @@ def test_default_patterns_scan_a_long_blob_in_linear_time(blob: str) -> None:
 )
 def test_default_patterns_find_pii_of_any_country(text: str, expected: str) -> None:
     assert masked(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("9999 888888 77777", "[card_number]"),
+        ("9999-888888-7777", "[card_number]"),
+        ("1234567890123456", "[card_number]"),
+        ("1234 5678 9012 3456 789", "[card_number]"),
+        ("1234567890123", "1234567890123"),
+        ("8801043014809", "8801043014809"),
+        ("1765432109876", "1765432109876"),
+        ("1234567890123456789", "1234567890123456789"),
+        ("123456789012", "123456789012"),
+        ("12345678901234567890", "12345678901234567890"),
+        ("1234 5678 9012", "1234 5678 9012"),
+    ],
+)
+def test_the_default_card_pattern_follows_lengths_and_groupings_not_issuers(
+    text: str, expected: str
+) -> None:
+    assert masked(text) == expected

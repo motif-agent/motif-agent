@@ -1,41 +1,79 @@
 import re
-from decimal import Decimal
+from decimal import Decimal, localcontext
+from itertools import islice
+from types import MappingProxyType
 
 from motif.agent.contracts import ParsedNumber
 
 MODULE = "packs/zh/number.py"
-DIGITS = {
-    **dict.fromkeys("零〇", 0),
-    **dict.fromkeys("一壹", 1),
-    **dict.fromkeys("二两贰貳兩", 2),
-    **dict.fromkeys("三叁參", 3),
-    **dict.fromkeys("四肆", 4),
-    **dict.fromkeys("五伍", 5),
-    **dict.fromkeys("六陆陸", 6),
-    **dict.fromkeys("七柒", 7),
-    **dict.fromkeys("八捌", 8),
-    **dict.fromkeys("九玖", 9),
-}
+MAX_DIGITS = 40
+PRECISION = 2 * MAX_DIGITS
+MAX_RUN = 32
+WINDOW = 16
+DIGITS = MappingProxyType(
+    {
+        **dict.fromkeys("零〇", 0),
+        **dict.fromkeys("一壹", 1),
+        **dict.fromkeys("二两贰貳兩", 2),
+        **dict.fromkeys("三叁參", 3),
+        **dict.fromkeys("四肆", 4),
+        **dict.fromkeys("五伍", 5),
+        **dict.fromkeys("六陆陸", 6),
+        **dict.fromkeys("七柒", 7),
+        **dict.fromkeys("八捌", 8),
+        **dict.fromkeys("九玖", 9),
+    }
+)
+POSITIONAL = MappingProxyType(
+    {character: str(DIGITS[character]) for character in "〇零一二三四五六七八九"}
+)
 ZEROS = frozenset("零〇")
-SMALL_UNITS = {
-    **dict.fromkeys("十拾", 10),
-    **dict.fromkeys("百佰", 100),
-    **dict.fromkeys("千仟", 1000),
-}
-BIG_UNITS = {**dict.fromkeys("万萬", 10**4), **dict.fromkeys("亿億", 10**8)}
-APPROXIMATE = ("大约", "大概", "将近", "約", "约")
+SMALL_UNITS = MappingProxyType(
+    {
+        **dict.fromkeys("十拾", 10),
+        **dict.fromkeys("百佰", 100),
+        **dict.fromkeys("千仟", 1000),
+    }
+)
+BIG_UNITS = MappingProxyType({**dict.fromkeys("万萬", 10**4), **dict.fromkeys("亿億", 10**8)})
+UNIT_SUFFIXES = MappingProxyType(
+    {"万": 10**4, "萬": 10**4, "亿": 10**8, "億": 10**8, "万亿": 10**12, "萬億": 10**12}
+)
+POINTS = "点點"
+ABOUT = "多余餘"
+APPROXIMATE = (
+    "大约",
+    "大概",
+    "将近",
+    "將近",
+    "约有",
+    "约为",
+    "约合",
+    "約有",
+    "約為",
+    "約合",
+    "約",
+    "约",
+    "近",
+)
 APPROXIMATE_AFTER = ("多", "余", "餘", "左右", "上下")
-AGREEMENTS = tuple(
-    first + last
-    for first in "预預合条條契节節公制签簽违違履邀特和婚赴守失解租立誓爽"
-    for last in "约約"
+AGREEMENT_FIRST = "预預合条條契节節公制签簽违違履邀特和婚赴守失解租立誓爽"
+CURRENCY_WORDS = ("人民币", "人民幣", "美元", "港币", "港幣", "欧元", "歐元", "日元")
+APPROXIMATE_BEFORE = re.compile(
+    rf"(?:大概|(?<!最)近|(?<![{AGREEMENT_FIRST}])[约約](?:有|为|為|合)?)"
+    rf"(?:{'|'.join(CURRENCY_WORDS)})?$"
 )
 NEGATIVE = ("负", "負", "-", "−")
-HALF_WIDTH = str.maketrans("０１２３４５６７８９，．", "0123456789,.")
+SIGN_BEFORE = re.compile(r"(?:(?<![0-9A-Za-z.,])[-−]|[负負])$")
+HALF_WIDTH = MappingProxyType(str.maketrans("０１２３４５６７８９，．", "0123456789,."))
 ARABIC = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
 HANZI = "".join((*DIGITS, *SMALL_UNITS, *BIG_UNITS))
+BIG = "".join(BIG_UNITS)
 TOKEN = re.compile(rf"(?P<arabic>{ARABIC})|(?P<hanzi>[{HANZI}])")
-CANDIDATE = re.compile(rf"(?<![\d.,])(?:{ARABIC}|[{HANZI}])(?:{ARABIC}|[{HANZI}])*")
+ABOUT_UNIT = re.compile(rf"(?<=[\d{HANZI}])[{ABOUT}](?=[{BIG}])")
+INSIDE = rf"[{POINTS}](?=[{''.join(POSITIONAL)}])|[{ABOUT}](?=[{BIG}])"
+PIECE = re.compile(rf"(?P<arabic>{ARABIC})|(?P<hanzi>[{HANZI}])|(?P<inside>{INSIDE})")
+CANDIDATE = re.compile(rf"(?<![\d.,])(?:{ARABIC}|[{HANZI}])(?:{ARABIC}|[{HANZI}]|{INSIDE})*")
 COUNTERS = (
     "个",
     "個",
@@ -67,10 +105,28 @@ COUNTERS = (
     "年",
     "天",
 )
+YEAR = "年"
+YEAR_DIGITS = 4
+
+
+class _Unreadable(Exception):
+    """A problem that ``parse`` reports as a ValueError and ``extract`` skips."""
 
 
 def _integral(value: Decimal) -> Decimal:
     return value.quantize(Decimal(1)) if value == value.to_integral_value() else value.normalize()
+
+
+def _digits(text: str) -> Decimal:
+    if len(text) > MAX_DIGITS:
+        raise _Unreadable(f"has more than {MAX_DIGITS} digits")
+    return Decimal("".join(POSITIONAL[character] for character in text))
+
+
+def _arabic(token: str) -> Decimal:
+    if len(token) - token.count(",") - token.count(".") > MAX_DIGITS:
+        raise _Unreadable(f"has more than {MAX_DIGITS} digits")
+    return Decimal(token.replace(",", ""))
 
 
 def _hanzi(text: str) -> Decimal:
@@ -89,31 +145,29 @@ def _hanzi(text: str) -> Decimal:
         kind, token = match.lastgroup, match.group()
         if token in ZEROS:
             if current is not None and current != 0:
-                raise ValueError(f"{MODULE}: text: {text!r} has two numbers in a row")
+                raise _Unreadable("has two numbers in a row")
             current, after_zero = Decimal(0), last_unit is not None
         elif kind == "arabic" or token in DIGITS:
             if current is not None and not (current == 0 and after_zero):
-                raise ValueError(f"{MODULE}: text: {text!r} has two numbers in a row")
-            current = (
-                Decimal(token.replace(",", "")) if kind == "arabic" else Decimal(DIGITS[token])
-            )
+                raise _Unreadable("has two numbers in a row")
+            current = _arabic(token) if kind == "arabic" else Decimal(DIGITS[token])
         elif token in SMALL_UNITS:
             unit = SMALL_UNITS[token]
             if unit == 10 and current == 0 and after_zero:
                 current = None
             implied = current is None and (section == 0 or unit == 10)
             if unit >= last_small or current == 0 or (current is None and not implied):
-                raise ValueError(f"{MODULE}: text: {text!r} misplaces {token}")
+                raise _Unreadable(f"misplaces {token}")
             section += (Decimal(1) if current is None else current) * unit
             current, after_zero, last_small, last_unit = None, False, unit, unit
         else:
             unit = BIG_UNITS[token]
             section += Decimal(0) if current is None else current
             if scales and unit == scales[-1]:
-                raise ValueError(f"{MODULE}: text: {text!r} repeats {token}")
+                raise _Unreadable(f"repeats {token}")
             if scales and unit > scales[-1]:
                 if len(scales) > 1 or section:
-                    raise ValueError(f"{MODULE}: text: {text!r} misplaces {token}")
+                    raise _Unreadable(f"misplaces {token}")
                 total *= unit
                 scales[-1] *= unit
             else:
@@ -122,11 +176,36 @@ def _hanzi(text: str) -> Decimal:
             section, current, after_zero, last_small = Decimal(0), None, False, 10**4
             last_unit = unit
     if position != len(text) or not text:
-        raise ValueError(f"{MODULE}: text: {text!r} is not a Chinese number")
+        raise _Unreadable("is not a Chinese number")
     if current is not None and not after_zero and last_unit is not None and last_unit > 10:
         if current == current.to_integral_value() and 0 < current < 10:
             current *= last_unit // 10
     return total + section + (Decimal(0) if current is None else current)
+
+
+def _decimal(text: str, point: str) -> Decimal:
+    whole, _, rest = text.partition(point)
+    fraction = rest.rstrip(BIG)
+    units = rest[len(fraction) :]
+    if not whole or not fraction or any(character not in POSITIONAL for character in fraction):
+        raise _Unreadable("is not a Chinese number")
+    value = _hanzi(whole) + _digits(fraction).scaleb(-len(fraction))
+    if not units:
+        return value
+    if units not in UNIT_SUFFIXES or any(character in BIG_UNITS for character in whole):
+        raise _Unreadable(f"misplaces {units[-1]}")
+    return value * UNIT_SUFFIXES[units]
+
+
+def _value(text: str, *, year: bool = False) -> tuple[Decimal, bool]:
+    body, about = ABOUT_UNIT.subn("", text, count=1)
+    positional = len(body) > 1 and all(character in POSITIONAL for character in body)
+    if positional and (year or "〇" in body):
+        return _digits(body), bool(about)
+    point = next((point for point in POINTS if point in body), None)
+    if point is not None:
+        return _decimal(body, point), bool(about)
+    return _hanzi(body), bool(about)
 
 
 def _strip(body: str, words: tuple[str, ...]) -> tuple[str, bool]:
@@ -137,7 +216,7 @@ def _strip(body: str, words: tuple[str, ...]) -> tuple[str, bool]:
 
 
 def parse(text: str) -> ParsedNumber:
-    """Read the whole text as one number; 约 before or 多, 余, 左右 after make it inexact."""
+    """Read the whole text as one number; 约 or 近 before, 多 or 左右 after make it inexact."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     body = text.translate(HALF_WIDTH).strip()
@@ -146,11 +225,46 @@ def parse(text: str) -> ParsedNumber:
     for word in APPROXIMATE_AFTER if after else ():
         body = body.removesuffix(word)
     body, negative = _strip(body, NEGATIVE)
-    value = _hanzi(body.strip())
-    start = len(text) - len(text.lstrip())
-    end = len(text.rstrip())
-    sign = Decimal(-1) if negative else Decimal(1)
-    return ParsedNumber(_integral(sign * value), not (before or after), text[start:end], start, end)
+    with localcontext(prec=PRECISION):
+        try:
+            value, about = _value(body.strip())
+        except _Unreadable as problem:
+            raise ValueError(f"{MODULE}: text: {text!r} {problem}") from None
+        start = len(text) - len(text.lstrip())
+        end = len(text.rstrip())
+        sign = Decimal(-1) if negative else Decimal(1)
+        exact = not (before or after or about)
+        return ParsedNumber(_integral(sign * value), exact, text[start:end], start, end)
+
+
+def _counted(plain: str, end: int) -> bool:
+    return plain.startswith(COUNTERS, end + 1 if plain[end : end + 1] in ABOUT else end)
+
+
+def _reading(text: str, plain: str, match: re.Match[str]) -> ParsedNumber | None:
+    pieces = list(islice(PIECE.finditer(plain, match.start(), match.end()), MAX_RUN))
+    arabic = [piece.lastgroup == "arabic" for piece in pieces]
+    start = match.start()
+    for count in range(len(pieces), 0, -1):
+        last = pieces[count - 1]
+        end = last.end()
+        has_digits = any(arabic[:count])
+        year = not has_digits and count == YEAR_DIGITS and plain.startswith(YEAR, end)
+        if not has_digits and not _counted(plain, end):
+            continue
+        if has_digits and last.group() in DIGITS:
+            continue
+        try:
+            value, about = _value(plain[start:end], year=year)
+        except _Unreadable:
+            continue
+        sign = SIGN_BEFORE.search(plain, max(0, start - WINDOW), start)
+        if sign is not None:
+            start, value = sign.start(), -value
+        approximate = APPROXIMATE_BEFORE.search(plain, max(0, start - WINDOW), start)
+        exact = not (approximate or about or plain.startswith(APPROXIMATE_AFTER, end))
+        return ParsedNumber(_integral(value), exact, text[start:end], start, end)
+    return None
 
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
@@ -159,26 +273,11 @@ def extract(text: str) -> tuple[ParsedNumber, ...]:
         raise ValueError(f"{MODULE}: text: must be a string")
     plain = text.translate(HALF_WIDTH)
     found: list[ParsedNumber] = []
-    for match in CANDIDATE.finditer(plain):
-        pieces = list(TOKEN.finditer(plain, match.start(), match.end()))
-        for count in range(len(pieces), 0, -1):
-            last = pieces[count - 1]
-            start, end = match.start(), last.end()
-            span = plain[start:end]
-            has_digits = any(character.isdigit() for character in span)
-            if not has_digits and not plain.startswith(COUNTERS, end):
-                continue
-            if has_digits and last.group() in DIGITS:
-                continue
-            try:
-                value = _hanzi(span)
-            except ValueError:
-                continue
-            before = plain[:start]
-            approximate = before.endswith(APPROXIMATE) and not before.endswith(AGREEMENTS)
-            exact = not approximate and not plain.startswith(APPROXIMATE_AFTER, end)
-            found.append(ParsedNumber(_integral(value), exact, text[start:end], start, end))
-            break
+    with localcontext(prec=PRECISION):
+        for match in CANDIDATE.finditer(plain):
+            reading = _reading(text, plain, match)
+            if reading is not None:
+                found.append(reading)
     return tuple(found)
 
 

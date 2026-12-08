@@ -1,4 +1,5 @@
 import re
+from types import MappingProxyType
 
 from motif.agent.contracts import Validation
 
@@ -13,13 +14,18 @@ AREA_CODES = (
     ),
     *(f"06{line}" for line in "1234"),
 )
-PREFIXES: dict[str, tuple[int, ...]] = {
-    "010": (8,),
-    **dict.fromkeys(("011", "016", "017", "018", "019"), (7, 8)),
-    "070": (8,),
-    "080": (7,),
-    **dict.fromkeys(AREA_CODES, (7, 8)),
-}
+SAFE_CODES = tuple(f"050{digit}" for digit in "2345678")
+PREFIXES: MappingProxyType[str, tuple[int, ...]] = MappingProxyType(
+    {
+        "010": (8,),
+        **dict.fromkeys(("011", "016", "017", "018", "019"), (7, 8)),
+        "070": (8,),
+        "080": (7,),
+        "060": (7, 8),
+        **dict.fromkeys(SAFE_CODES, (7, 8)),
+        **dict.fromkeys(AREA_CODES, (7, 8)),
+    }
+)
 REPRESENTATIVE = re.compile(r"^1[568]\d{6}$")
 
 
@@ -45,6 +51,7 @@ def _formatted(digits: str) -> str | None:
 
 
 def validate(text: str) -> Validation:
+    """Mobile, area, 070, 080, 060, 050x and 15xx/16xx/18xx numbers; a valid one may be unused."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     digits = _digits(text)

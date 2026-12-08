@@ -12,7 +12,9 @@ from motif.packs.dart.transport import PROVIDER
 MODULE = "packs/dart/filing.py"
 PATH = "/api/list.json"
 VIEWER = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo="
-DAY = re.compile(r"^\d{8}$")
+DAY = re.compile(r"[0-9]{8}")
+WHOLE = re.compile(r"[0-9]{1,9}")
+MAX_WHOLE = 10**9
 KINDS = frozenset("ABCDEFGHIJ")
 MAX_COUNT = 100
 
@@ -89,8 +91,8 @@ def encode(
     first, last = _day(start, "start"), _day(end, "end")
     if first > last:
         raise ValueError(f"{MODULE}: start: {first:%Y%m%d} is after end {last:%Y%m%d}")
-    if isinstance(page, bool) or not isinstance(page, int) or page < 1:
-        raise ValueError(f"{MODULE}: page: {page!r} must be a whole number from 1")
+    if isinstance(page, bool) or not isinstance(page, int) or not 1 <= page < MAX_WHOLE:
+        raise ValueError(f"{MODULE}: page: must be a whole number from 1 to {MAX_WHOLE - 1}")
     if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_COUNT:
         raise ValueError(f"{MODULE}: count: {count!r} must be from 1 to {MAX_COUNT}")
     query = {
@@ -101,7 +103,7 @@ def encode(
         "page_count": str(count),
     }
     if kind is not None:
-        if kind not in KINDS:
+        if not isinstance(kind, str) or kind not in KINDS:
             raise ValueError(f"{MODULE}: kind: {kind!r} must be one of {''.join(sorted(KINDS))}")
         query["pblntf_ty"] = kind
     return query
@@ -118,11 +120,13 @@ def _text(row: Mapping[str, Any], name: str) -> str:
 
 def _whole(payload: Mapping[str, Any], name: str, default: int) -> int:
     value = payload.get(name, default)
-    if isinstance(value, str) and value.isdigit():
+    if isinstance(value, str) and WHOLE.fullmatch(value):
         return int(value)
-    if isinstance(value, int) and not isinstance(value, bool):
+    if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < MAX_WHOLE:
         return value
-    raise ValueError(f"{MODULE}: {name}: {value!r} is not a whole number")
+    raise ValueError(
+        f"{MODULE}: {name}: must be a whole number below {MAX_WHOLE}, as digits or an integer"
+    )
 
 
 def _filing(row: Mapping[str, Any]) -> Filing:
@@ -140,15 +144,12 @@ def _filing(row: Mapping[str, Any]) -> Filing:
 
 
 def parse(payload: Any) -> FilingPage:
-    """Read a ``list.json`` response; status ``013`` gives an empty page."""
-    rows = response.extract(payload)
-    filings = tuple(_filing(row) for row in rows)
-    if not filings:
-        return FilingPage((), 1, 0, 0)
+    """Read ``list.json``; status ``013`` gives an empty page; paging fields are kept as given."""
+    filings = tuple(_filing(row) for row in response.extract(payload))
     return FilingPage(
         filings,
         _whole(payload, "page_no", 1),
-        _whole(payload, "total_page", 1),
+        _whole(payload, "total_page", 1 if filings else 0),
         _whole(payload, "total_count", len(filings)),
     )
 

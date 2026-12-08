@@ -75,3 +75,52 @@ def test_a_unit_given_twice_or_trailing_text_is_explained() -> None:
         period.parse("하루 이틀")
     with pytest.raises(ValueError, match="is not a length of time"):
         period.parse("3년 그리고")
+
+
+@pytest.mark.parametrize(
+    ("text", "iso"),
+    [
+        ("반년", "P6M"),
+        ("1년 반", "P1Y6M"),
+        ("1년반", "P1Y6M"),
+        ("6개월 반", "P6M15D"),
+        ("두 달 반", "P2M15D"),
+        ("3년간", "P3Y"),
+        ("2개월 동안", "P2M"),
+        ("2개월동안", "P2M"),
+        ("열흘간", "P10D"),
+        ("1년 반 동안", "P1Y6M"),
+    ],
+)
+def test_halves_and_duration_endings_are_read(text: str, iso: str) -> None:
+    assert period.parse(text).iso == iso
+
+
+def test_a_duration_ending_stays_in_the_span() -> None:
+    reading = period.parse(" 3년간 ")
+    assert (reading.text, reading.start, reading.end) == ("3년간", 1, 4)
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("0일", "is a zero length of time"),
+        ("0년 0개월", "is a zero length of time"),
+        ("2주 반", "is not a length of time"),
+        ("하루 반", "is not a length of time"),
+        ("간", "is not a length of time"),
+        ("동안", "is not a length of time"),
+        ("약 3개월", "needs an exact count, not '약 3'"),
+        ("10여 일", "needs an exact count, not '10여'"),
+        ("1년 반 3개월", "gives 개월 twice"),
+        ("3개월 1년 반", "gives 개월 twice"),
+    ],
+)
+def test_zero_inexact_and_unsupported_halves_are_refused(text: str, message: str) -> None:
+    with pytest.raises(ValueError, match=rf"^packs/ko/period.py: text: .*{message}"):
+        period.parse(text)
+
+
+def test_period_tables_are_read_only() -> None:
+    with pytest.raises(TypeError):
+        period.UNITS["일"] = ("일", "days", 2)  # type: ignore[index]

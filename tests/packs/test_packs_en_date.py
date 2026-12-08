@@ -22,7 +22,15 @@ TODAY = date(2026, 11, 29)
         ("3 days ago", date(2026, 11, 26)),
         ("twenty-five days from now", date(2026, 12, 24)),
         ("one year ago", date(2025, 11, 29)),
-        ("this Friday", date(2026, 11, 27)),
+        ("Friday this week", date(2026, 11, 27)),
+        ("Sept 5", date(2026, 9, 5)),
+        ("sept. 5th, 2027", date(2027, 9, 5)),
+        ("5 Sept 2026", date(2026, 9, 5)),
+        ("in a fortnight", date(2026, 12, 13)),
+        ("in two fortnights", date(2026, 12, 27)),
+        ("in 1,000 days", date(2029, 8, 25)),
+        ("end of month", date(2026, 11, 30)),
+        ("the end of month", date(2026, 11, 30)),
         ("Friday next week", date(2026, 12, 4)),
         ("next week Friday", date(2026, 12, 4)),
         ("last week, Monday", date(2026, 11, 16)),
@@ -37,6 +45,19 @@ TODAY = date(2026, 11, 29)
 )
 def test_english_expressions_resolve(expression: str, expected: date) -> None:
     assert en.date.resolve(expression, TODAY) == expected
+
+
+@pytest.mark.parametrize(
+    ("today", "expected"),
+    [
+        (date(2026, 12, 2), date(2026, 12, 4)),
+        (date(2026, 12, 4), date(2026, 12, 4)),
+        (date(2026, 12, 6), None),
+        (date(2026, 11, 29), None),
+    ],
+)
+def test_this_weekday_is_never_in_the_past(today: date, expected: date | None) -> None:
+    assert en.date.resolve("this Friday", today) == expected
 
 
 def test_a_month_later_stops_at_the_end_of_a_shorter_month() -> None:

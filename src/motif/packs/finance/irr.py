@@ -1,79 +1,76 @@
-"""Bisected in [-0.99, 1000] to ``10 ** -places``; the lowest root, or ValueError."""
+"""The lowest rate in [-0.99, 1000] where the value changes sign, on a 0.2% grid, or ValueError."""
 
 from collections.abc import Sequence
 from decimal import Decimal, localcontext
 
-from motif.packs.finance._checks import PRECISION, require_flows, require_places, rounded
-from motif.packs.finance._discount import discounted
+from motif.packs.finance._checks import (
+    PRECISION,
+    arithmetic,
+    require_flows,
+    require_places,
+    rounded,
+)
 
 MODULE = "packs/finance/irr.py"
 DEFAULT_PLACES = 8
-GRID = tuple(
-    Decimal(rate)
-    for rate in (
-        "-0.99",
-        "-0.9",
-        "-0.75",
-        "-0.5",
-        "-0.25",
-        "0",
-        "0.05",
-        "0.1",
-        "0.2",
-        "0.35",
-        "0.5",
-        "0.75",
-        "1",
-        "2",
-        "5",
-        "10",
-        "100",
-        "1000",
-    )
-)
+LOWEST = Decimal("-0.99")
+HIGHEST = Decimal("1000")
+STEP = Decimal("1.002")
+GRID_PLACES = Decimal("1E-12")
 
 
-def _sign(value: Decimal) -> int:
+def _grid() -> tuple[Decimal, ...]:
+    points: list[Decimal] = []
+    factor = 1 + LOWEST
+    with localcontext(prec=PRECISION):
+        while factor < 1 + HIGHEST:
+            points.append(factor - 1)
+            factor = (factor * STEP).quantize(GRID_PLACES)
+    return (*points, HIGHEST)
+
+
+GRID = _grid()
+
+
+def _sign(rate: Decimal, flows: Sequence[Decimal]) -> int:
+    factor = 1 / (1 + rate)
+    value = Decimal(0)
+    for flow in reversed(flows):
+        value = value * factor + flow
     return (value > 0) - (value < 0)
 
 
-def _bracket(flows: Sequence[Decimal]) -> tuple[Decimal, Decimal] | Decimal:
-    low = GRID[0]
-    below = _sign(discounted(low, flows))
+def _bracket(flows: Sequence[Decimal]) -> tuple[Decimal, Decimal, int]:
+    low, below = GRID[0], _sign(GRID[0], flows)
     for high in GRID:
-        above = _sign(discounted(high, flows))
-        if above == 0:
-            return high
-        if above != below:
-            return low, high
+        if _sign(high, flows) != below:
+            return low, high, below
         low = high
     raise ValueError(
-        f"{MODULE}: flows: no rate from {GRID[0]} to {GRID[-1]} makes the net present value 0"
+        f"{MODULE}: flows: no rate from {LOWEST} to {HIGHEST} makes the net present value 0"
     )
 
 
+def _bisected(flows: Sequence[Decimal], digits: int) -> Decimal:
+    low, high, below = _bracket(flows)
+    tolerance = Decimal(1).scaleb(-(digits + 2))
+    while high - low > tolerance:
+        middle = (low + high) / 2
+        if _sign(middle, flows) == below:
+            low = middle
+        else:
+            high = middle
+    return (low + high) / 2
+
+
 def calculate(flows: Sequence[Decimal | int | str], *, places: int = DEFAULT_PLACES) -> Decimal:
+    """Steps of 0.2% in ``1 + rate``; a root it only touches, or two in one step, is missed."""
     amounts = require_flows(MODULE, flows)
     digits = require_places(MODULE, places)
     if not any(flow > 0 for flow in amounts) or not any(flow < 0 for flow in amounts):
         raise ValueError(f"{MODULE}: flows: need both an inflow and an outflow")
-    found = _bracket(amounts)
-    if isinstance(found, Decimal):
-        return rounded(found, digits)
-    low, high = found
-    below = _sign(discounted(low, amounts))
-    tolerance = Decimal(1).scaleb(-(digits + 2))
-    with localcontext(prec=PRECISION):
-        while high - low > tolerance:
-            middle = (low + high) / 2
-            value = _sign(discounted(middle, amounts))
-            if value == 0:
-                return rounded(middle, digits)
-            if value == below:
-                low = middle
-            else:
-                high = middle
-    return rounded((low + high) / 2, digits)
+    with arithmetic(MODULE, "flows"):
+        return rounded(_bisected(amounts, digits), digits)
 
 
 __all__ = ["DEFAULT_PLACES", "calculate"]

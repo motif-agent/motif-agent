@@ -178,6 +178,60 @@ def test_an_extension_cannot_register_a_tool_of_its_base_again() -> None:
             return rate
 
 
+def test_a_pack_refuses_a_second_block_of_the_same_role() -> None:
+    ko = korean()
+
+    @ko.block(role="ko.number.parse")
+    async def parse(ctx: Context, text: str) -> int:
+        return len(text)
+
+    with pytest.raises(SdkError, match="block role 'ko.number.parse' is already registered"):
+
+        @ko.block(role="ko.number.parse")
+        async def again(ctx: Context, text: str) -> int:
+            return 0
+
+    assert ko.declarations.blocks == [parse]
+
+
+def test_an_app_refuses_a_block_role_that_an_included_pack_already_has() -> None:
+    ko = korean()
+    other = Module("other")
+
+    @ko.block(role="ko.number.parse")
+    async def parse(ctx: Context, text: str) -> int:
+        return len(text)
+
+    @other.block(role="ko.number.parse")
+    async def shadow(ctx: Context, text: str) -> int:
+        return 0
+
+    app = development()
+    app.include(ko)
+    with pytest.raises(SdkError, match="include 'other': block role 'ko.number.parse'"):
+        app.include(other)
+
+
+def test_a_pack_that_another_extends_takes_no_more_registrations() -> None:
+    base, _ = base_finance()
+    Pack("finance", group="domain", extends=base)
+    with pytest.raises(SdkError, match="finance: tool: this pack is already extended"):
+
+        @base.tool(name="irr.calculate")
+        async def irr(flows: str) -> str:
+            return flows
+
+    with pytest.raises(SdkError, match="finance: block: this pack is already extended"):
+
+        @base.block(role="finance.npv.calculate")
+        async def npv(ctx: Context) -> str:
+            return ""
+
+    assert [d.registered.route[1:] for d in base.declarations.tools] == [
+        ("finance.npv", "calculate")
+    ]
+
+
 @pytest.mark.parametrize(
     ("name", "group", "base", "message"),
     [

@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Literal
 
 from motif.agent.core.assurance.receipt import (
@@ -145,7 +146,7 @@ from motif.agent.sdk.execution.limits import (
     DEFAULT_MAX_SUSPENDED_RUNS as DEFAULT_MAX_SUSPENDED_RUNS,
 )
 from motif.agent.sdk.execution.parallel import SharedSlots
-from motif.agent.sdk.profile import Profile, configured
+from motif.agent.sdk.profile import Profile, _configured
 from motif.agent.sdk.release.verification import RELEASE_TARGET
 from motif.agent.sdk.release.verification import combine_verdicts as combine_verdicts
 from motif.agent.sdk.release.verification import identity_of as _identity_of
@@ -466,6 +467,24 @@ def _disclosure_rule(
     )
 
 
+def _http_providers(providers: Sequence[Any]) -> Mapping[str, Any]:
+    return MappingProxyType(
+        {
+            provider.resource: provider
+            for provider in providers
+            if isinstance(getattr(provider, "resource", None), str)
+            and callable(getattr(provider, "client", None))
+        }
+    )
+
+
+def _require_profile(profile: object) -> None:
+    if profile is not None and not isinstance(profile, Profile):
+        raise SdkError(
+            "sdk/execution/runtime.py: profile: must be a Profile, such as one a pack provides"
+        )
+
+
 def _flag(name: str, value: object) -> bool:
     if not isinstance(value, bool):
         raise SdkError(f"sdk/execution/runtime.py: {name}: must be True or False")
@@ -502,8 +521,7 @@ class Runtime:
         require_released_returns: bool = False,
         profile: Profile | None = None,
     ) -> None:
-        if profile is not None and not isinstance(profile, Profile):
-            raise SdkError("sdk/execution/runtime.py: profile: must be a Profile")
+        _require_profile(profile)
         self.profile = profile
         self.require_released_returns = _flag("require_released_returns", require_released_returns)
         self._agent_scope = agent_scope
@@ -534,7 +552,7 @@ class Runtime:
         self.gate = gate
         self._security = security
         self.verifiers: dict[str, tuple[Verifier, ...]] = {
-            dimension_id: tuple(group) for dimension_id, group in verifiers.items()
+            dimension_id: _configured(group, profile) for dimension_id, group in verifiers.items()
         }
         self.effects = effects
         self.kernel = kernel
@@ -577,7 +595,8 @@ class Runtime:
         require_released_returns: bool = False,
         profile: Profile | None = None,
     ) -> "Runtime":
-        verifiers = configured(verifiers, profile)
+        _require_profile(profile)
+        verifiers = _configured(verifiers, profile)
         config = security if security is not None else SecurityConfig()
         if policy_scope is None:
             policy_scope = "union" if config.policy_holder is not None else "agent"
@@ -714,7 +733,7 @@ class Runtime:
             required_dimensions=required,
             revisable_dimensions=revisable_dimensions or None,
         )
-        return cls.local(
+        runtime = cls.local(
             registry=registry
             or declared_registry(agents, verifiers, required | revisable_dimensions),
             verifiers=verifiers,
@@ -731,6 +750,8 @@ class Runtime:
             require_released_returns=require_released_returns,
             profile=profile,
         )
+        runtime._http_providers = _http_providers(providers)
+        return runtime
 
     @property
     def posture(self) -> SecurityPosture:
@@ -1129,6 +1150,7 @@ class Runtime:
             yield context
 
     _run_closers: tuple[Callable[[str], Awaitable[None]], ...] = ()
+    _http_providers: Mapping[str, Any] = MappingProxyType({})
 
     def add_run_closer(self, closer: Callable[[str], Awaitable[None]]) -> None:
         self._run_closers = (*self._run_closers, closer)

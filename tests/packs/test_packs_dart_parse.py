@@ -175,6 +175,10 @@ def test_a_filing_query_is_built_and_checked() -> None:
         ((SAMSUNG, "20240101", "20240131"), {"page": True}, "page"),
         ((SAMSUNG, "20240101", "20240131"), {"count": 101}, "count"),
         ((SAMSUNG, "20240101", "20240131"), {"count": "10"}, "count"),
+        ((SAMSUNG, "20240101", "20240131"), {"page": 10**5000}, "page: must be a whole"),
+        ((SAMSUNG, "20240101", "20240131", []), {}, "kind: \\[\\] must be one of"),
+        ((SAMSUNG, "٢٠٢٤٠١٠١", "20240131"), {}, "start: .* must be YYYYMMDD"),
+        (("١٢٣٤٥٦٧٨", "20240101", "20240131"), {}, "corp_code"),
     ],
 )
 def test_a_bad_filing_query_is_refused(
@@ -336,3 +340,52 @@ def test_a_malformed_account_row_is_refused(changes: dict[str, Any], message: st
 def test_a_datetime_is_taken_as_its_date() -> None:
     query = filing.encode(SAMSUNG, datetime(2024, 1, 1, 9), date(2024, 2, 1))
     assert (query["bgn_de"], query["end_de"]) == ("20240101", "20240201")
+
+
+@pytest.mark.parametrize("text", ["١٢٣", "１２３", "1" * 65, "-" + "9" * 5000])
+def test_amounts_are_ascii_and_bounded(text: str) -> None:
+    with pytest.raises(ValueError, match="^packs/dart/amount.py: amount"):
+        amount.parse(text)
+
+
+def test_an_empty_page_keeps_its_paging_fields() -> None:
+    payload = {"status": "000", "page_no": 3, "total_count": 25, "total_page": 3, "list": []}
+    assert filing.parse(payload) == filing.FilingPage((), 3, 3, 25)
+    assert filing.parse({"status": "000", "list": []}) == filing.FilingPage((), 1, 0, 0)
+
+
+@pytest.mark.parametrize(
+    "value", ["²", "٣", "9" * 5000, 10**9, -1, pytest.param(10**5000, id="huge")]
+)
+def test_paging_fields_are_bounded_ascii_whole_numbers(value: Any) -> None:
+    with pytest.raises(
+        ValueError, match="^packs/dart/filing.py: total_page: must be a whole number below"
+    ):
+        filing.parse({**FILINGS, "total_page": value})
+
+
+@pytest.mark.parametrize("order", ["²", "٣", "9" * 5000, "1234567890"])
+def test_an_account_order_is_a_bounded_ascii_whole_number(order: str) -> None:
+    payload = {"status": "000", "list": [account_row(ord=order)]}
+    with pytest.raises(ValueError, match="^packs/dart/statement.py: ord: .* 1 to 9 digits"):
+        statement.parse(payload)
+
+
+@pytest.mark.parametrize(
+    ("call", "message"),
+    [
+        (lambda: statement.encode(SAMSUNG, "٢٠٢٤", "11011"), "year: '٢٠٢٤' must be a year"),
+        (lambda: statement.encode(SAMSUNG, 2023, []), r"report: \[\] must be one of"),  # type: ignore[arg-type]
+        (lambda: statement.parse({"status": "013"}, []), r"division: \[\] must be CFS"),  # type: ignore[arg-type]
+    ],
+)
+def test_bad_statement_arguments_are_value_errors(call: Any, message: str) -> None:
+    with pytest.raises(ValueError, match=f"^packs/dart/statement.py: {message}"):
+        call()
+
+
+def test_status_and_report_tables_are_read_only() -> None:
+    with pytest.raises(TypeError):
+        response.STATUSES["999"] = "x"  # type: ignore[index]
+    with pytest.raises(TypeError):
+        statement.REPORTS["11015"] = "x"  # type: ignore[index]

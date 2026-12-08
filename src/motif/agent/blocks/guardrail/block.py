@@ -25,6 +25,14 @@ def require_consistent_arguments(checks: Sequence[GuardrailCheck], stage: Stage)
         )
 
 
+def _distinct(checks: Sequence[GuardrailCheck]) -> tuple[GuardrailCheck, ...]:
+    kept: list[GuardrailCheck] = []
+    for check in checks:
+        if not any(check is held for held in kept):
+            kept.append(check)
+    return tuple(kept)
+
+
 @block(
     role="guardrail",
     description="Judge whether a step is appropriate and safe (ALLOW/REVISE/REVIEW/BLOCK)",
@@ -38,8 +46,8 @@ async def guardrail(
     stage: Stage,
     baseline: Sequence[GuardrailCheck] = (),
 ) -> GuardrailResult:
-    """Run ``checks`` and then ``baseline`` (or ``guardrail.baseline``) at ``stage``."""
-    checks = (*checks, *baseline)
+    """Run ``checks``, ``baseline`` and then ``guardrail.baseline``, which a caller cannot drop."""
+    checks = _distinct((*checks, *baseline))
     require_consistent_arguments(checks, stage)
 
     async def ask(judge: ModelProvider, request: ModelRequest) -> Mapping[str, Any]:

@@ -1,7 +1,7 @@
 import re
 
 MODULE = "packs/dart/corporation.py"
-CODE = re.compile(r"^\d{8}$")
+CODE = re.compile(r"[0-9]{8}")
 
 
 def validate(code: str) -> str:

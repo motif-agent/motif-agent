@@ -2,7 +2,7 @@ import functools
 import inspect
 import json
 import uuid
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import replace
 from typing import Any, Concatenate, cast, overload
 
@@ -278,17 +278,47 @@ def _settings_of(
     return held
 
 
+def _none_by_default(
+    function: Callable[..., Any], settings: tuple[Setting[Any], ...]
+) -> frozenset[str]:
+    parameters = inspect.signature(function).parameters
+    return frozenset(
+        setting.parameter for setting in settings if parameters[setting.parameter].default is None
+    )
+
+
+def _appended(setting: Setting[Any], given: Any, held: Any) -> tuple[Any, ...]:
+    if isinstance(given, str | bytes) or not isinstance(given, Sequence):
+        raise SdkError(
+            f"sdk/agents/decorators.py: block: {setting.parameter}: must be a sequence, to which "
+            f"the profile's {setting.name} is added"
+        )
+    given = tuple(given)
+    return (*given, *(item for item in held if not any(item is seen for seen in given)))
+
+
 def _from_profile(
-    ctx: Context, settings: tuple[Setting[Any], ...], kwargs: dict[str, Any]
+    ctx: Context,
+    settings: tuple[Setting[Any], ...],
+    kwargs: dict[str, Any],
+    none_by_default: frozenset[str],
 ) -> str | None:
     profile = ctx._runtime.profile
     if profile is None:
         return None
     filled = False
     for setting in settings:
-        if setting.parameter not in kwargs and setting in profile:
-            kwargs[setting.parameter] = profile.get(setting)
-            filled = True
+        if setting not in profile:
+            continue
+        name = setting.parameter
+        given = kwargs.get(name)
+        if name not in kwargs or (given is None and name in none_by_default):
+            kwargs[name] = profile.get(setting)
+        elif setting.append:
+            kwargs[name] = _appended(setting, given, profile.get(setting))
+        else:
+            continue
+        filled = True
     return profile.name if filled else None
 
 
@@ -304,11 +334,12 @@ def _wrap_block[**P, R](
     _require_async(function, "block")
     node_id = node_id_of(function)
     declared = _settings_of(function, settings)
+    none_by_default = _none_by_default(function, declared)
     role_attributes = {} if role is None else {"role": role}
 
     @functools.wraps(function)
     async def run_block(ctx: Context, /, *args: P.args, **kwargs: P.kwargs) -> R:
-        profile = _from_profile(ctx, declared, kwargs) if declared else None
+        profile = _from_profile(ctx, declared, kwargs, none_by_default) if declared else None
         attributes = role_attributes if profile is None else {**role_attributes, "profile": profile}
         operation_id = uuid.uuid4().hex
         scoped = ctx.scoped(operation_id, node_id=node_id)._within(calls)
@@ -387,7 +418,7 @@ def block[**P, R](
     calls: Iterable[Route] | None = None,
     settings: Iterable[Setting[Any]] = (),
 ) -> ContextFunction[P, R] | Callable[[ContextFunction[P, R]], ContextFunction[P, R]]:
-    """Wrap a block to audit, scope and verify it; ``settings`` left out come from the profile."""
+    """Audit, scope and verify a block; settings left out (or None) come from the profile."""
     granted = tuple(dict.fromkeys(grants))
     scope = _call_scope(calls)
     declared = tuple(settings)

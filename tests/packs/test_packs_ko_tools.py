@@ -1,6 +1,8 @@
 import json
 from typing import Any
 
+import pytest
+
 from motif.agent import App
 from motif.agent.app.pack import find_packs, load_pack
 from motif.agent.sdk import Context
@@ -64,3 +66,13 @@ def test_an_app_that_includes_the_pack_lets_agents_call_its_tools() -> None:
 async def test_tool_functions_describe_themselves() -> None:
     assert _tools.parse_number.__doc__
     assert await _tools.compose_hangul("ㄱㅏ") == "가"
+
+
+async def test_tool_functions_refuse_absurdly_long_numbers_with_a_prefixed_error() -> None:
+    with pytest.raises(ValueError, match=r"^packs/ko/number.py: text: "):
+        await _tools.parse_number("1" * 41)
+    with pytest.raises(ValueError, match=r"^packs/ko/period.py: text: "):
+        await _tools.parse_period("1" * 41 + "일")
+    with pytest.raises(ValueError, match=r"^packs/ko/quantity.py: text: "):
+        await _tools.parse_quantity("1" * 41 + "kg")
+    assert await _tools.extract_numbers("1" * 41 + "원") == []

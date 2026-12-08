@@ -37,6 +37,15 @@ from motif.packs.zh import number
         ("零", "0"),
         ("负五", "-5"),
         ("-12", "-12"),
+        ("三点一四", "3.14"),
+        ("零点五", "0.5"),
+        ("三點五", "3.5"),
+        ("三点五亿", "350000000"),
+        ("1.5万亿", "1500000000000"),
+        ("两点零五万", "20500"),
+        ("负零点五", "-0.5"),
+        ("二〇二四", "2024"),
+        ("一〇〇", "100"),
     ],
 )
 def test_a_chinese_number_is_read_exactly(text: str, value: str) -> None:
@@ -44,8 +53,31 @@ def test_a_chinese_number_is_read_exactly(text: str, value: str) -> None:
     assert (reading.value, str(reading.value), reading.exact) == (Decimal(value), value, True)
 
 
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("约3亿", "300000000"),
+        ("大约三百", "300"),
+        ("3亿多", "300000000"),
+        ("三十余", "30"),
+        ("100万左右", "1000000"),
+        ("1000多万", "10000000"),
+        ("三百多万", "3000000"),
+        ("三百余万", "3000000"),
+        ("五十餘億", "5000000000"),
+        ("近300", "300"),
+        ("约有3000", "3000"),
+        ("约为3000", "3000"),
+        ("约合700亿", "70000000000"),
+    ],
+)
+def test_words_of_approximation_make_a_reading_inexact(text: str, value: str) -> None:
+    reading = number.parse(text)
+    assert (str(reading.value), reading.exact) == (value, False)
+
+
 @pytest.mark.parametrize("text", ["约3亿", "大约三百", "3亿多", "三十余", "100万左右"])
-def test_words_of_approximation_make_a_reading_inexact(text: str) -> None:
+def test_approximation_words_also_mark_an_inexact_reading(text: str) -> None:
     assert number.parse(text).exact is False
 
 
@@ -65,6 +97,15 @@ def test_the_reading_keeps_its_span() -> None:
         ("三月", "is not a Chinese number"),
         ("三亿 五", "is not a Chinese number"),
         ("", "is not a Chinese number"),
+        ("三点", "is not a Chinese number"),
+        ("三点十", "is not a Chinese number"),
+        ("点五", "is not a Chinese number"),
+        ("三万点五万", "misplaces 万"),
+        ("三点五亿万", "misplaces 万"),
+        ("一二三", "has two numbers in a row"),
+        ("二〇二四万", "two numbers in a row"),
+        ("多万", "is not a Chinese number"),
+        ("三多多万", "is not a Chinese number"),
     ],
 )
 def test_text_that_is_not_one_number_is_refused(text: str, message: str) -> None:
@@ -141,3 +182,38 @@ def test_wan_yi_multiplies_only_right_after_the_first_unit() -> None:
 def test_agreements_ending_in_yue_are_not_approximation(text: str, exact: bool) -> None:
     [found] = number.extract(text)
     assert found.exact is exact
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("一千多万元", [("一千多万", "10000000", False)]),
+        ("300多万人", [("300多万", "3000000", False)]),
+        ("两百多万人", [("两百多万", "2000000", False)]),
+        ("三十多岁", [("三十", "30", False)]),
+        ("五十余人", [("五十", "50", False)]),
+        ("一百多个", [("一百", "100", False)]),
+        ("三百餘人", [("三百", "300", False)]),
+        ("零点五个百分点", [("零点五", "0.5", True)]),
+        ("增长三点五个百分点", [("三点五", "3.5", True)]),
+        ("下午三点钟", []),
+        ("三点五十分", []),
+        ("二〇二四年", [("二〇二四", "2024", True)]),
+        ("一九九八年", [("一九九八", "1998", True)]),
+        ("一九九八", []),
+        ("一二三个", []),
+        ("近300人", [("300", "300", False)]),
+        ("最近3天", [("3", "3", True)]),
+        ("约有3000人", [("3000", "3000", False)]),
+        ("约为3000人", [("3000", "3000", False)]),
+        ("约合人民币700亿元", [("700亿", "70000000000", False)]),
+        ("下降-5%", [("-5", "-5", True)]),
+        ("-5%", [("-5", "-5", True)]),
+        ("负5个", [("负5", "-5", True)]),
+        ("1-5个", [("1", "1", True), ("5", "5", True)]),
+    ],
+)
+def test_more_numbers_are_found_in_running_text(
+    text: str, expected: list[tuple[str, str, bool]]
+) -> None:
+    assert found(text) == expected

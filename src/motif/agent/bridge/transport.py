@@ -16,6 +16,18 @@ MODULE = "bridge/transport.py"
 DECODED_BODY_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding"})
 DEFAULT_PORTS = {"http": 80, "https": 443}
 INSTALL_HINT = "install a model SDK extra such as: pip install 'motif-agent[anthropic]'"
+CLIENT_OPTIONS = frozenset(
+    {
+        "auth",
+        "base_url",
+        "cookies",
+        "follow_redirects",
+        "headers",
+        "max_redirects",
+        "params",
+        "timeout",
+    }
+)
 
 try:
     import httpx2
@@ -115,7 +127,15 @@ class MediatedHttp:
         return self._send
 
     def client(self, ctx: MediatedContext, **options: Any) -> httpx2.AsyncClient:
-        return httpx2.AsyncClient(transport=_SeamTransport(self, ctx), **options)
+        """A client whose every request is mediated; only ``CLIENT_OPTIONS`` may be given."""
+        refused = sorted(set(options) - CLIENT_OPTIONS)
+        if refused:
+            raise ValueError(
+                f"{MODULE}: client: {', '.join(refused)} cannot be set on a mediated client, "
+                "whose transport and proxy stay fixed so that no request bypasses mediation; "
+                f"use only {sorted(CLIENT_OPTIONS)}"
+            )
+        return httpx2.AsyncClient(**options, transport=_SeamTransport(self, ctx), trust_env=False)
 
     async def aclose(self) -> None:
         await self._ownership.aclose()

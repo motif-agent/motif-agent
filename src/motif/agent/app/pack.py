@@ -66,13 +66,23 @@ class Pack(Module):
         if extends is not None:
             _require_base(extends, name, group)
         super().__init__(name, requires=requires, calls=calls)
+        self._extended = False
         if extends is not None:
             self._declarations = extends.declarations.copy()
+            extends._extended = True
         self.extends = extends
         self.group = group
         self.languages = _codes(languages, LANGUAGE, "languages")
         self.locales = _codes(locales, LOCALE, "locales")
         self.license = license
+
+    def _ensure_open(self, what: str) -> None:
+        """A pack that another extends is closed, so the extension sees all of it."""
+        if self._extended:
+            raise SdkError(
+                f"{MODULE}: {self.name}: {what}: this pack is already extended; register "
+                "everything on it before Pack(extends=...), or on the extending pack"
+            )
 
     def _canonical(self, name: str, what: str) -> str:
         try:

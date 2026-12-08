@@ -108,3 +108,94 @@ def test_stale_and_missing_exceptions_are_reported(monkeypatch: pytest.MonkeyPat
 
 def test_the_standard_pii_patterns_hold_no_country_data() -> None:
     assert set(pii.DEFAULT_PATTERNS) == {"email", "card_number"}
+
+
+@pytest.mark.parametrize(
+    ("source", "problem"),
+    [
+        (
+            "from motif.agent.blocks.pii import find_pii",
+            "imports motif.agent.blocks.pii.find_pii, which is not in the __all__",
+        ),
+        (
+            "from motif.agent.app.pack import RESERVED",
+            "imports motif.agent.app.pack.RESERVED, which is not in the __all__",
+        ),
+        (
+            "import motif.agent.blocks.mask_pii.service",
+            "imports motif.agent.blocks.mask_pii.service, a module without __all__",
+        ),
+        (
+            "from motif.agent.blocks.missing import thing",
+            "imports motif.agent.blocks.missing.thing, which is not in the __all__",
+        ),
+    ],
+)
+def test_a_pack_imports_only_names_in_the_target_all(source: str, problem: str) -> None:
+    [reported] = checker.public_problems(PACK_FILE, ast.parse(source), "ko")
+    assert problem in reported
+    assert reported.startswith("packs/ko/example.py:1: pack ko")
+
+
+def test_a_pack_may_import_exported_names_and_public_submodules() -> None:
+    source = (
+        "from motif.agent.blocks import date as dates\n"
+        "from motif.agent.blocks.pii import Patterns, detect\n"
+        "import motif.agent.blocks.pii\n"
+        "from motif.packs.ko import number\n"
+    )
+    assert list(checker.public_problems(PACK_FILE, ast.parse(source), "ko")) == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'importlib.import_module("motif.packs.ko")',
+        'import_module("motif.packs.kr.patterns")',
+        '__import__("motif.packs")',
+        'importlib.import_module(f"motif.packs.{name}")',
+    ],
+)
+def test_the_standard_blocks_import_no_pack_at_run_time(source: str) -> None:
+    [reported] = checker.dynamic_problems(CORE_FILE, ast.parse(source))
+    assert "at run time" in reported
+    assert reported.startswith("agent/blocks/example.py:1:")
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'importlib.import_module("motif.agent.blocks.pii")',
+        "importlib.import_module(name)",
+        'getattr(module, "motif.packs.ko")',
+    ],
+)
+def test_other_dynamic_imports_pass(source: str) -> None:
+    assert list(checker.dynamic_problems(CORE_FILE, ast.parse(source))) == []
+
+
+@pytest.mark.parametrize(
+    "character",
+    [
+        "ｶ",
+        "ﾡ",
+        "ꥠ",
+        "ힰ",
+        "豈",
+        "\U00020000",
+        "\U0003134f",
+    ],
+)
+def test_halfwidth_extended_and_compatibility_scripts_are_reported(character: str) -> None:
+    [reported] = problems_in(f"WORD = {character!r}", CORE_FILE)
+    assert "Hangul, Han or kana" in reported
+
+
+@pytest.mark.parametrize("text", ["＋82 10", "＋８２", "+８２"])
+def test_fullwidth_calling_codes_are_reported(text: str) -> None:
+    [reported] = problems_in(f"PHONE = {text!r}", CORE_FILE)
+    assert "country calling code" in reported
+
+
+def test_halfwidth_punctuation_passes() -> None:
+    assert problems_in('END = "\\uff61\\uff62\\uff63\\uff64\\uff65"', CORE_FILE) == []

@@ -9,6 +9,8 @@ def require_checks(value: Sequence[GuardrailCheck]) -> None:
         raise ValueError("blocks/guardrail/settings.py: must be a sequence of guardrail checks")
 
 
-baseline: Setting[Sequence[GuardrailCheck]] = Setting("guardrail.baseline", check=require_checks)
+baseline: Setting[Sequence[GuardrailCheck]] = Setting(
+    "guardrail.baseline", check=require_checks, append=True
+)
 
 __all__ = ["baseline"]

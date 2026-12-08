@@ -1,5 +1,6 @@
 import hashlib
 import io
+import struct
 import zipfile
 
 import pytest
@@ -246,7 +247,7 @@ def test_missing_or_corrupt_parts_are_refused(data: bytes, message: str) -> None
         text.extract(data)
 
 
-@pytest.mark.parametrize("declaration", ["<!DOCTYPE sec>", '<!ENTITY e "x">'])
+@pytest.mark.parametrize("declaration", ["<!DOCTYPE sec>", '<!DOCTYPE sec [<!ENTITY e "x">]>'])
 def test_doctype_and_entity_declarations_are_refused(declaration: str) -> None:
     bomb = (
         '<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">'
@@ -351,3 +352,139 @@ async def test_document_parse_reads_hwpx_through_the_runtime() -> None:
 
 def test_the_pack_exports_its_api() -> None:
     assert set(hwpx.__all__) == {"HwpxParser", "pack", "table", "text"}
+
+
+def single(content: str | bytes, *, compress_type: int = zipfile.ZIP_DEFLATED) -> bytearray:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("mimetype", HWPX, compress_type=zipfile.ZIP_STORED)
+        archive.writestr("Contents/content.hpf", manifest("Contents/section0.xml"))
+        archive.writestr("Contents/section0.xml", content, compress_type=compress_type)
+    return bytearray(buffer.getvalue())
+
+
+def test_utf16_without_a_byte_order_mark_cannot_bring_entities_in() -> None:
+    bomb = (
+        '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE l [<!ENTITY a "aaaaaaaaaa">'
+        '<!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;">]><sec><p>&b;</p></sec>'
+    )
+    with pytest.raises(ValueError, match="section0.xml: XML must be UTF-8 without NUL"):
+        text.extract(bytes(single(bomb.encode("utf-16-le"))))
+    declared = bomb.replace("UTF-16", "ISO-8859-1").encode("utf-8")
+    with pytest.raises(ValueError, match="DOCTYPE and ENTITY declarations are refused"):
+        text.extract(bytes(single(declared)))
+
+
+def test_an_encoding_declaration_does_not_change_utf8_reading() -> None:
+    latin = section(para("한글")).replace('encoding="UTF-8"', 'encoding="ISO-8859-1"')
+    assert text.extract(bytes(single(latin.encode("utf-8")))) == "한글"
+
+
+def test_the_element_count_is_limited(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(_archive, "MAX_ELEMENTS", 20)
+    with pytest.raises(ValueError, match="section0.xml: more than 20 XML elements"):
+        text.extract(make(section(*[para("x")] * 10)))
+
+
+def test_the_total_size_counts_parts_already_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(_archive, "MAX_TOTAL_BYTES", 100)
+    with pytest.raises(ValueError, match="archive: more than 100 bytes uncompressed"):
+        text.extract(SIMPLE)
+
+
+def test_a_section_listed_under_several_ids_is_read_once() -> None:
+    items = "".join(
+        f'<opf:item id="s{index}" href="Contents/section0.xml"/>' for index in range(50)
+    )
+    hpf = (
+        f'<opf:package xmlns:opf="{OPF}"><opf:manifest>{items}'
+        '<opf:item id="t" href="section0.xml"/></opf:manifest></opf:package>'
+    )
+    data = build({"Contents/content.hpf": hpf, "Contents/section0.xml": section(para("once"))})
+    assert text.extract(data) == "once"
+    assert table.extract(data) == ()
+
+
+def test_sections_are_sized_before_any_is_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
+    parsed: list[str] = []
+    original = _archive._Reader._parsed
+
+    def counting(self: _archive._Reader, name: str, content: bytes) -> object:
+        parsed.append(name)
+        return original(self, name, content)
+
+    monkeypatch.setattr(_archive._Reader, "_parsed", counting)
+    monkeypatch.setattr(_archive, "MAX_TOTAL_BYTES", 1000)
+    with pytest.raises(ValueError, match="more than 1000 bytes uncompressed"):
+        text.extract(make(section(para("x" * 300)), section(para("y" * 600))))
+    assert parsed == ["Contents/content.hpf"]
+
+
+def test_sparse_tables_share_a_document_wide_cell_budget() -> None:
+    sparse = tabled(cell(para("x"), 315, 315))
+    assert table.extract(make(section(*[sparse] * 10)))[9][315][315] == "x"
+    with pytest.raises(ValueError, match="^packs/hwpx/table.py: data: tables with more than"):
+        table.extract(make(section(*[sparse] * 11)))
+
+
+def test_the_table_count_is_limited(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(table, "MAX_TABLES", 2)
+    small = tabled(cell(para("x")))
+    assert len(table.extract(make(section(small, small)))) == 2
+    with pytest.raises(ValueError, match="^packs/hwpx/table.py: data: more than 2 tables"):
+        table.extract(make(section(small, small, small)))
+
+
+def test_an_empty_table_takes_no_cells() -> None:
+    assert table.extract(make(section(tabled()))) == ((),)
+
+
+def corrupt_compressed(compress_type: int) -> bytes:
+    data = single(section(para("x" * 3000)), compress_type=compress_type)
+    after = data.index(b"</opf:package>")
+    start = data.index(b"Contents/section0.xml", after) + len("Contents/section0.xml")
+    data[start + 10 : start + 30] = bytes(20)
+    return bytes(data)
+
+
+def patched(data: bytearray, marker: bytes, offset: int, value: bytes) -> bytes:
+    at = data.index(marker) + offset
+    data[at : at + len(value)] = value
+    return bytes(data)
+
+
+def end_record_offset(data: bytearray) -> bytes:
+    at = data.index(b"PK\x05\x06")
+    (offset,) = struct.unpack("<I", data[at + 16 : at + 20])
+    return patched(data, b"PK\x05\x06", 16, struct.pack("<I", offset + 1000))
+
+
+def bad_filename() -> bytes:
+    data = single(section(para("x")))
+    buffer = io.BytesIO(bytes(data))
+    with zipfile.ZipFile(buffer, "a") as archive:
+        archive.writestr("x\xff.xml", "a")
+    grown = bytearray(buffer.getvalue())
+    at = grown.index(b"x\xc3\xbf.xml", grown.index(b"PK\x01\x02"))
+    grown[at + 1 : at + 3] = b"\xff\xff"
+    return bytes(grown)
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        (corrupt_compressed(zipfile.ZIP_BZIP2), "section0.xml: corrupt part"),
+        (corrupt_compressed(zipfile.ZIP_LZMA), "section0.xml: corrupt part"),
+        (
+            patched(single(section(para("x"))), b"PK\x01\x02", 6, struct.pack("<H", 99)),
+            "data: not a ZIP archive",
+        ),
+        (end_record_offset(single(section(para("x")))), "corrupt part"),
+        (bad_filename(), "data: not a ZIP archive"),
+    ],
+)
+def test_every_archive_error_is_a_prefixed_value_error(data: bytes, message: str) -> None:
+    with pytest.raises(ValueError, match=f"^packs/hwpx/_archive.py: .*{message}"):
+        text.extract(data)
+    with pytest.raises(ValueError, match="^packs/hwpx/_archive.py: "):
+        table.extract(data)

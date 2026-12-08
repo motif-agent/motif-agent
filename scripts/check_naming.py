@@ -1,19 +1,27 @@
 """Check public names: import paths, standard block names and installed packs."""
 
 import argparse
+import importlib
+import inspect
 import re
 import sys
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType, ModuleType
+from typing import Any
 
-from motif.agent.app.pack import find_packs, load_pack
+from motif.agent.app.pack import Pack, find_packs, load_pack
 from motif.agent.blocks.names import PUBLIC_NAMES
+from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.naming import PART, VERBS, split_name
+from motif.agent.sdk.profile import Profile, Setting
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
 PUBLIC_TREES = ("agent/blocks", "agent/contracts", "packs")
+LEGACY_TREE = "agent.blocks"
 LEGACY_PATHS = frozenset(role for role in PUBLIC_NAMES if "_" in role)
 NOUN_BLOCKS = frozenset({"guardrail"})
 ABBREVIATIONS = {
@@ -26,8 +34,56 @@ ABBREVIATIONS = {
     "fin": "finance",
     "norm": "normalize",
 }
-TIERS = frozenset({"advanced", "basic", "enterprise", "premium", "pro"})
+TIERS = frozenset({"advanced", "basic", "enterprise", "free", "lite", "paid", "premium", "pro"})
 STANDARD_NUMBER = re.compile(r"^(base|crc|iso|md|sha|utf)\d+$")
+PACKS_PACKAGE = "motif.packs"
+FACADES = tuple(
+    f"motif.agent.blocks.{name}"
+    for name in (
+        "batch",
+        "context",
+        "date",
+        "document",
+        "entity",
+        "output",
+        "pii",
+        "ranking",
+        "sql",
+        "state",
+        "template",
+        "tool",
+    )
+)
+SDK_MODULES = ("motif.agent.blocks.names", "motif.agent.sdk.naming", "motif.agent.sdk.profile")
+
+
+@dataclass(frozen=True)
+class Exempt:
+    names: frozenset[str]
+    reason: str
+
+
+EXEMPT_FUNCTIONS: Mapping[str, Exempt] = MappingProxyType(
+    {
+        "motif.agent.blocks.names": Exempt(
+            frozenset({"block_role", "public_block", "public_name"}),
+            "lookups between legacy roles and public block names, used by the app and scripts",
+        ),
+        "motif.agent.sdk.naming": Exempt(
+            frozenset(
+                {
+                    "decode_name",
+                    "encode_name",
+                    "join_name",
+                    "require_part",
+                    "require_verb",
+                    "split_name",
+                }
+            ),
+            "internal helpers of the name grammar for the app, the bridge and scripts",
+        ),
+    }
+)
 
 
 def part_problems(part: str) -> Iterator[str]:
@@ -52,6 +108,10 @@ def module_parts(tree: Path) -> Iterator[tuple[str, str]]:
             yield ".".join(parts[: index + 1]), part
 
 
+def is_legacy(dotted: str, part: str) -> bool:
+    return part in LEGACY_PATHS and dotted == f"{LEGACY_TREE}.{part}"
+
+
 def path_problems(trees: Iterable[str] = PUBLIC_TREES) -> list[str]:
     problems: dict[str, str] = {}
     for tree in trees:
@@ -59,7 +119,7 @@ def path_problems(trees: Iterable[str] = PUBLIC_TREES) -> list[str]:
         if not directory.is_dir():
             continue
         for dotted, part in module_parts(directory):
-            if part in LEGACY_PATHS or dotted in problems:
+            if is_legacy(dotted, part) or dotted in problems:
                 continue
             for problem in part_problems(part):
                 problems[dotted] = f"motif.{dotted}: {problem}"
@@ -77,6 +137,14 @@ def name_problems(name: str, *, nouns: frozenset[str] = frozenset()) -> list[str
     return found
 
 
+def setting_problems(name: str) -> list[str]:
+    try:
+        parts = split_name(name)
+    except SdkError as error:
+        return [f"setting {name}: {error}"]
+    return [f"setting {name}: {problem}" for part in parts for problem in part_problems(part)]
+
+
 def block_problems() -> list[str]:
     return [
         problem
@@ -85,16 +153,96 @@ def block_problems() -> list[str]:
     ]
 
 
+def declared_problems(pack: Pack) -> list[str]:
+    found: list[str] = []
+    for declaration in pack.declarations.tools:
+        _, resource, action = declaration.registered.route
+        name = f"{resource}.{action}"
+        found += [f"tool {problem}" for problem in name_problems(name)]
+    for block in pack.declarations.blocks:
+        spec = node_spec_of(block)
+        if spec is not None and spec.role is not None:
+            found += [f"block {problem}" for problem in name_problems(spec.role)]
+    return found
+
+
 def pack_problems() -> tuple[int, list[str]]:
     found = find_packs()
     problems: list[str] = []
     for pack in found:
         problems += [f"pack {pack.name}: {problem}" for problem in part_problems(pack.name)]
         try:
-            load_pack(pack)
+            loaded = load_pack(pack)
         except Exception as error:  # noqa: BLE001
             problems.append(f"pack {pack.name}: {error}")
+            continue
+        problems += [f"pack {pack.name}: {problem}" for problem in declared_problems(loaded)]
     return len(found), problems
+
+
+def pack_modules() -> tuple[str, ...]:
+    tree = SOURCE / "packs"
+    found: list[str] = []
+    for path in sorted(tree.rglob("*.py")):
+        relative = path.relative_to(tree).with_suffix("")
+        parts = [part for part in relative.parts if part != "__init__"]
+        if parts and not any(part.startswith("_") for part in parts):
+            found.append(".".join([PACKS_PACKAGE, *parts]))
+    return tuple(found)
+
+
+def exported(module: ModuleType) -> Iterator[tuple[str, Any]]:
+    for name in getattr(module, "__all__", ()):
+        yield name, getattr(module, name)
+
+
+def function_problems(module: ModuleType, exempt: frozenset[str] = frozenset()) -> list[str]:
+    return [
+        f"{module.__name__}.{name}: an exported function is named by one approved verb"
+        for name, value in exported(module)
+        if inspect.isfunction(value) and name not in VERBS and name not in exempt
+    ]
+
+
+def profile_problems(module: ModuleType) -> list[str]:
+    found: list[str] = []
+    for name, value in vars(module).items():
+        if isinstance(value, Profile):
+            names: Iterable[str] = sorted(value.settings)
+        elif isinstance(value, Setting):
+            names = [value.name]
+        else:
+            continue
+        found += [
+            f"{module.__name__}.{name}: {problem}" for n in names for problem in setting_problems(n)
+        ]
+    return found
+
+
+def export_problems(modules: Iterable[str] | None = None) -> list[str]:
+    targets = (*pack_modules(), *FACADES, *SDK_MODULES) if modules is None else tuple(modules)
+    found: list[str] = []
+    used: set[str] = set()
+    for target in targets:
+        module = importlib.import_module(target)
+        exempt = EXEMPT_FUNCTIONS.get(target)
+        names = frozenset() if exempt is None else exempt.names
+        if exempt is not None:
+            held = {name for name, value in exported(module) if inspect.isfunction(value)}
+            used.add(target)
+            found += [
+                f"{target}.{name}: is exempt but is not an exported function"
+                for name in sorted(names - held)
+            ]
+        found += function_problems(module, names)
+        found += profile_problems(module)
+    if modules is None:
+        found += [
+            f"{target}: is exempt but not checked"
+            for target in EXEMPT_FUNCTIONS
+            if target not in used
+        ]
+    return sorted(dict.fromkeys(found))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -110,11 +258,17 @@ def main(argv: list[str] | None = None) -> int:
     failures += blocks
     if not blocks:
         print(f"ok  {len(PUBLIC_NAMES)} standard blocks are named <subject>.<verb> or <verb>")
+    exports = export_problems()
+    failures += exports
+    if not exports:
+        print("ok  exported functions are approved verbs; profile settings are well named")
+        for target, exempt in EXEMPT_FUNCTIONS.items():
+            print(f"    exempt: {target}: {', '.join(sorted(exempt.names))}: {exempt.reason}")
     if not options.no_packs:
         count, packs = pack_problems()
         failures += packs
         if not packs:
-            print(f"ok  {count} installed packs load under the names their entry points give")
+            print(f"ok  {count} installed packs, their tool IDs and block roles are well named")
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     return 1 if failures else 0

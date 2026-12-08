@@ -1,22 +1,46 @@
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from datetime import date, datetime
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
+from decimal import (
+    ROUND_HALF_UP,
+    Decimal,
+    DecimalException,
+    DivisionByZero,
+    InvalidOperation,
+    Overflow,
+    localcontext,
+)
 
 PRECISION = 50
 MAX_MONTHS = 1200
 MAX_PLACES = 12
+MAX_DIGITS = 50
+MAX_EXPONENT = 100
+MAX_TEXT = 128
+MAX_FLOWS = 1000
+
+
+def bounded(module: str, field: str, number: Decimal) -> Decimal:
+    if not number.is_finite():
+        raise ValueError(f"{module}: {field}: must be finite")
+    if len(number.as_tuple().digits) > MAX_DIGITS or abs(number.adjusted()) > MAX_EXPONENT:
+        raise ValueError(
+            f"{module}: {field}: must have at most {MAX_DIGITS} significant digits and a "
+            f"magnitude from 1E-{MAX_EXPONENT} to 1E+{MAX_EXPONENT}"
+        )
+    return number
 
 
 def require_amount(module: str, field: str, value: object) -> Decimal:
     if isinstance(value, bool) or not isinstance(value, Decimal | int | str):
         raise ValueError(f"{module}: {field}: must be a Decimal, an int or decimal text")
+    if isinstance(value, str) and len(value) > MAX_TEXT:
+        raise ValueError(f"{module}: {field}: must be at most {MAX_TEXT} characters")
     try:
         number = Decimal(value.strip() if isinstance(value, str) else value)
     except InvalidOperation:
         raise ValueError(f"{module}: {field}: {value!r} is not a decimal number") from None
-    if not number.is_finite():
-        raise ValueError(f"{module}: {field}: must be finite")
-    return number
+    return bounded(module, field, number)
 
 
 def require_principal(module: str, value: object) -> Decimal:
@@ -48,9 +72,8 @@ def require_places(module: str, value: object) -> int:
 
 
 def require_choice(module: str, field: str, value: object, choices: tuple[str, ...]) -> str:
-    if value not in choices:
+    if not isinstance(value, str) or value not in choices:
         raise ValueError(f"{module}: {field}: {value!r} must be one of {list(choices)}")
-    assert isinstance(value, str)
     return value
 
 
@@ -70,9 +93,25 @@ def require_date(module: str, field: str, value: object) -> date:
 def require_flows(module: str, value: object) -> tuple[Decimal, ...]:
     if isinstance(value, str | bytes) or not isinstance(value, Sequence) or not value:
         raise ValueError(f"{module}: flows: must be a non-empty list of amounts")
+    if len(value) > MAX_FLOWS:
+        raise ValueError(f"{module}: flows: must be at most {MAX_FLOWS} amounts")
     return tuple(
         require_amount(module, f"flows[{index}]", item) for index, item in enumerate(value)
     )
+
+
+@contextmanager
+def arithmetic(module: str, field: str) -> Iterator[None]:
+    """Decimal signals inside become ``ValueError`` naming ``field``."""
+    with localcontext(prec=PRECISION) as context:
+        for signal in (InvalidOperation, DivisionByZero, Overflow):
+            context.traps[signal] = True
+        try:
+            yield
+        except DecimalException as error:
+            raise ValueError(
+                f"{module}: {field}: out of range for decimal arithmetic ({type(error).__name__})"
+            ) from None
 
 
 def rounded(value: Decimal, places: int) -> Decimal:

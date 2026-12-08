@@ -41,3 +41,25 @@ def test_only_text_is_read() -> None:
         hangul.decompose(3)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match=r"^packs/ko/hangul.py: text: must be a string"):
         hangul.compose(None)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("letters", "text"),
+    [
+        ("ㄱㅏㅂㅅ", "값"),
+        ("ㄱㅏㅂㅅㅣ", "갑시"),
+        ("ㄷㅏㄹㄱ", "닭"),
+        ("ㄷㅏㄹㄱㄱㅗㄱㅣ", "닭고기"),
+        ("ㅇㅏㄴㅈ", "앉"),
+        ("ㄱㅗㅏ", "과"),
+        ("ㄱㅗㅏㄴ", "관"),
+        ("ㅂㅜㅔㄹㄱ", "뷁"),
+        ("ㅇㅡㅣㅅㅏ", "의사"),
+        ("ㄱㅏㄹㄸ", "갈ㄸ"),
+        ("ㄱㅏㄳ", "갃"),
+    ],
+)
+def test_letters_typed_one_by_one_join_into_compound_vowels_and_finals(
+    letters: str, text: str
+) -> None:
+    assert hangul.compose(letters) == text

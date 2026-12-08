@@ -1,11 +1,14 @@
-"""Archives and parts are size-limited and XML with a DOCTYPE is refused."""
+"""Archives, parts and elements are limited; XML must be UTF-8 and a DOCTYPE is refused."""
 
+import lzma
 import posixpath
 import re
 import zipfile
 import zlib
 from io import BytesIO
+from typing import NoReturn
 from xml.etree import ElementTree
+from xml.parsers import expat
 
 MODULE = "packs/hwpx/_archive.py"
 MIMETYPE = "application/hwp+zip"
@@ -15,13 +18,18 @@ MAX_ENTRIES = 4096
 MAX_PART_BYTES = 16 * 1024 * 1024
 MAX_TOTAL_BYTES = 64 * 1024 * 1024
 MAX_SECTIONS = 1024
-SECTION = re.compile(r"(?:^|/)section\d+\.xml$", re.IGNORECASE)
-FORBIDDEN = ("<!DOCTYPE", "<!ENTITY")
-ZIP_ERRORS = (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError)
+MAX_ELEMENTS = 500_000
+SECTION = re.compile(r"(?:^|/)section[0-9]+\.xml$", re.IGNORECASE)
+OPEN_ERRORS = (zipfile.BadZipFile, ValueError, NotImplementedError, OSError, EOFError)
+ZIP_ERRORS = (*OPEN_ERRORS, zlib.error, lzma.LZMAError, RuntimeError)
 
 
 def local(tag: str) -> str:
     return tag.rpartition("}")[2]
+
+
+def _qualified(name: str) -> str:
+    return "{" + name if "}" in name else name
 
 
 class _Reader:
@@ -29,6 +37,7 @@ class _Reader:
         self.archive = archive
         self.names = frozenset(archive.namelist())
         self.total = 0
+        self.elements = 0
 
     def read(self, name: str, limit: int | None = None) -> bytes:
         limit = MAX_PART_BYTES if limit is None else limit
@@ -48,15 +57,36 @@ class _Reader:
     def xml(self, name: str) -> ElementTree.Element:
         content = self.read(name)
         try:
-            text = content.decode("utf-8-sig")
+            content.decode("utf-8-sig")
         except UnicodeDecodeError:
             raise ValueError(f"{MODULE}: {name}: XML must be UTF-8") from None
-        if any(marker in text for marker in FORBIDDEN):
+        if b"\0" in content:
+            raise ValueError(f"{MODULE}: {name}: XML must be UTF-8 without NUL characters")
+        return self._parsed(name, content)
+
+    def _parsed(self, name: str, content: bytes) -> ElementTree.Element:
+        builder = ElementTree.TreeBuilder()
+        parser = expat.ParserCreate("UTF-8", "}")
+
+        def refuse(*_: object) -> NoReturn:
             raise ValueError(f"{MODULE}: {name}: DOCTYPE and ENTITY declarations are refused")
+
+        def start(tag: str, attributes: dict[str, str]) -> None:
+            self.elements += 1
+            if self.elements > MAX_ELEMENTS:
+                raise ValueError(f"{MODULE}: {name}: more than {MAX_ELEMENTS} XML elements")
+            builder.start(_qualified(tag), {_qualified(k): v for k, v in attributes.items()})
+
+        parser.StartDoctypeDeclHandler = refuse
+        parser.EntityDeclHandler = refuse
+        parser.StartElementHandler = start
+        parser.EndElementHandler = lambda tag: builder.end(_qualified(tag))
+        parser.CharacterDataHandler = builder.data
         try:
-            return ElementTree.fromstring(content)
-        except ElementTree.ParseError as error:
+            parser.Parse(content, True)
+        except expat.ExpatError as error:
             raise ValueError(f"{MODULE}: {name}: malformed XML ({error})") from None
+        return builder.close()
 
     def resolve(self, href: str) -> str:
         path = posixpath.normpath(href.lstrip("/"))
@@ -87,7 +117,11 @@ def _section_names(reader: _Reader) -> list[str]:
         raise ValueError(f"{MODULE}: {MANIFEST}: lists no sections")
     if len(order) > MAX_SECTIONS:
         raise ValueError(f"{MODULE}: {MANIFEST}: more than {MAX_SECTIONS} sections")
-    return [reader.resolve(items[key]) for key in order]
+    names = list(dict.fromkeys(reader.resolve(items[key]) for key in order))
+    size = sum(reader.archive.getinfo(name).file_size for name in names)
+    if reader.total + size > MAX_TOTAL_BYTES:
+        raise ValueError(f"{MODULE}: archive: more than {MAX_TOTAL_BYTES} bytes uncompressed")
+    return names
 
 
 def sections(data: bytes) -> tuple[ElementTree.Element, ...]:
@@ -97,8 +131,8 @@ def sections(data: bytes) -> tuple[ElementTree.Element, ...]:
         raise ValueError(f"{MODULE}: data: larger than {MAX_BYTES} bytes")
     try:
         archive = zipfile.ZipFile(BytesIO(data))
-    except zipfile.BadZipFile:
-        raise ValueError(f"{MODULE}: data: not a ZIP archive") from None
+    except OPEN_ERRORS as error:
+        raise ValueError(f"{MODULE}: data: not a ZIP archive ({error})") from None
     with archive:
         if len(archive.infolist()) > MAX_ENTRIES:
             raise ValueError(f"{MODULE}: data: more than {MAX_ENTRIES} archive entries")

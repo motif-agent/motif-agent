@@ -56,8 +56,6 @@ async def test_guardrail_runs_the_profile_baseline_after_the_given_checks() -> N
             ctx, "my password", [length_check(maximum=50)], stage="output"
         )
         clean = await guardrail.guardrail(ctx, "hello", [length_check(maximum=50)], stage="output")
-        with pytest.raises(ValueError, match="checks: must not be empty"):
-            await guardrail.guardrail(ctx, "my password", [], stage="output", baseline=())
         alone = await guardrail.guardrail(ctx, "my password", [], stage="output")
     assert alone.decision is GuardrailDecision.BLOCK
     assert leaked.decision is GuardrailDecision.BLOCK
@@ -68,3 +66,25 @@ async def test_guardrail_runs_the_profile_baseline_after_the_given_checks() -> N
 def test_an_unusable_baseline_is_refused_when_the_profile_is_made() -> None:
     with pytest.raises(SdkError, match="must be a sequence of guardrail checks"):
         Profile("bad", {guardrail.baseline: "length"})
+
+
+async def test_a_caller_cannot_drop_the_profile_baseline_by_giving_its_own() -> None:
+    secret = pattern_check("secret", [r"(?i)password"], reason_code="secret")
+    shout = pattern_check("shout", [r"!!"], reason_code="shout")
+    profile = Profile("policy", {guardrail.baseline: (secret,)})
+    async with running(profile=profile) as ctx:
+        emptied = await guardrail.guardrail(ctx, "my password", [], stage="output", baseline=())
+        added = await guardrail.guardrail(
+            ctx, "my password!!", [], stage="output", baseline=[shout, secret]
+        )
+        with pytest.raises(SdkError, match="baseline: must be a sequence"):
+            await guardrail.guardrail(ctx, "x", [], stage="output", baseline=shout)  # type: ignore[arg-type]
+    assert [f.check_id for f in emptied.findings] == ["secret"]
+    assert [f.check_id for f in added.findings] == ["shout"]
+    assert added.decision is GuardrailDecision.BLOCK
+
+
+async def test_without_a_profile_an_empty_baseline_and_no_checks_are_refused() -> None:
+    async with running() as ctx:
+        with pytest.raises(ValueError, match="checks: must not be empty"):
+            await guardrail.guardrail(ctx, "x", [], stage="output", baseline=())

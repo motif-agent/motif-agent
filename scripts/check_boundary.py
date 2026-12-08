@@ -1,17 +1,37 @@
 """Check the boundary between the standard blocks and packs (see CONTRIBUTING)."""
 
 import ast
+import importlib
 import re
 import sys
+import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
 CORE = SOURCE / "agent"
 PACKS = SOURCE / "packs"
-SCRIPT = re.compile("[ᄀ-ᇿ㄰-㆏가-힣㐀-䶿一-鿿぀-ヿ]")
+CORE_PACKAGE = "motif.agent"
+PACKS_PACKAGE = "motif.packs"
+DYNAMIC_IMPORTS = frozenset({"__import__", "import_module"})
+SCRIPT = re.compile(
+    "["
+    "\u1100-\u11ff"
+    "\u3040-\u30ff"
+    "\u3130-\u318f"
+    "\u3400-\u4dbf"
+    "\u4e00-\u9fff"
+    "\ua960-\ua97f"
+    "\uac00-\ud7a3"
+    "\ud7b0-\ud7ff"
+    "\uf900-\ufaff"
+    "\uff66-\uffdc"
+    "\U00020000-\U0003134f"
+    "]"
+)
 CALLING_CODE = re.compile(r"(?<![\w+])\\?\+[1-9][0-9]{0,2}(?![0-9])")
 
 
@@ -56,6 +76,73 @@ def import_problems(path: Path, module: ast.Module, pack: str | None) -> Iterato
             yield f"{where}:{line}: pack {pack} imports another pack, {name}"
 
 
+def loaded(name: str) -> ModuleType | None:
+    try:
+        return importlib.import_module(name)
+    except ImportError:
+        return None
+
+
+def exports(name: str) -> frozenset[str] | None:
+    module = loaded(name)
+    names = None if module is None else getattr(module, "__all__", None)
+    return None if names is None else frozenset(names)
+
+
+def in_core(name: str) -> bool:
+    return name == CORE_PACKAGE or name.startswith(f"{CORE_PACKAGE}.")
+
+
+def public_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:
+    where = relative(path)
+    for node in ast.walk(module):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if in_core(alias.name) and exports(alias.name) is None:
+                    yield (
+                        f"{where}:{node.lineno}: pack {pack} imports {alias.name}, "
+                        "a module without __all__"
+                    )
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            if not in_core(node.module):
+                continue
+            names = exports(node.module)
+            for alias in node.names:
+                if names is not None and alias.name in names:
+                    continue
+                if exports(f"{node.module}.{alias.name}") is not None:
+                    continue
+                yield (
+                    f"{where}:{node.lineno}: pack {pack} imports {node.module}.{alias.name}, "
+                    f"which is not in the __all__ of {node.module}"
+                )
+
+
+def target_of(node: ast.expr) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr) and node.values:
+        first = node.values[0]
+        if isinstance(first, ast.Constant) and isinstance(first.value, str):
+            return first.value
+    return None
+
+
+def dynamic_problems(path: Path, module: ast.Module) -> Iterator[str]:
+    for node in ast.walk(module):
+        if not isinstance(node, ast.Call) or not node.args:
+            continue
+        function = getattr(node.func, "id", getattr(node.func, "attr", None))
+        target = target_of(node.args[0])
+        if function not in DYNAMIC_IMPORTS or target is None:
+            continue
+        if target == PACKS_PACKAGE or target.startswith(f"{PACKS_PACKAGE}."):
+            yield (
+                f"{relative(path)}:{node.lineno}: the standard blocks import the pack module "
+                f"{target} at run time"
+            )
+
+
 def docstrings(module: ast.Module) -> set[int]:
     found: set[int] = set()
     for node in ast.walk(module):
@@ -79,7 +166,7 @@ def literal_problems(path: Path, module: ast.Module) -> Iterator[str]:
             continue
         if SCRIPT.search(node.value):
             found[node.lineno] = "a string holds Hangul, Han or kana"
-        elif CALLING_CODE.search(node.value):
+        elif CALLING_CODE.search(unicodedata.normalize("NFKC", node.value)):
             found[node.lineno] = "a string holds a country calling code"
     for line, problem in sorted(found.items()):
         yield f"{relative(path)}:{line}: {problem}"
@@ -90,6 +177,7 @@ def problems() -> list[str]:
     listed: set[str] = set()
     for path, module in modules(CORE):
         found += import_problems(path, module, None)
+        found += dynamic_problems(path, module)
         literals = list(literal_problems(path, module))
         if relative(path) in ALLOWED:
             listed.add(relative(path))
@@ -102,6 +190,7 @@ def problems() -> list[str]:
         for path, module in modules(PACKS):
             pack = path.relative_to(PACKS).parts[0]
             found += import_problems(path, module, pack)
+            found += public_problems(path, module, pack)
     return found
 
 

@@ -35,6 +35,15 @@ TODAY = date(2026, 11, 29)
         ("月底", date(2026, 11, 30)),
         ("上个月末", date(2026, 10, 31)),
         ("2026-12-25", date(2026, 12, 25)),
+        ("2026/12/25", date(2026, 12, 25)),
+        ("2026.12.25", date(2026, 12, 25)),
+        ("2026/1/5", date(2026, 1, 5)),
+        ("十二月二十五日", date(2026, 12, 25)),
+        ("二〇二六年十二月二十五日", date(2026, 12, 25)),
+        ("二零二七年三月五号", date(2027, 3, 5)),
+        ("2027年十月一日", date(2027, 10, 1)),
+        ("两个礼拜后", date(2026, 12, 13)),
+        ("一個禮拜前", date(2026, 11, 22)),
     ],
 )
 def test_chinese_expressions_resolve(expression: str, expected: date) -> None:
@@ -47,7 +56,18 @@ def test_a_month_later_stops_at_the_end_of_a_shorter_month() -> None:
 
 @pytest.mark.parametrize(
     "expression",
-    ["下周五之前", "星期五", "3月5日到7日", "2月30日", "1.5天后", "十十天后", "某天"],
+    [
+        "下周五之前",
+        "星期五",
+        "3月5日到7日",
+        "2月30日",
+        "1.5天后",
+        "十十天后",
+        "某天",
+        "2026/12-25",
+        "十三月一日",
+        "二〇二六二年一月一日",
+    ],
 )
 def test_ambiguous_or_unknown_expressions_are_left_to_the_model(expression: str) -> None:
     assert zh.date.resolve(expression, TODAY) is None

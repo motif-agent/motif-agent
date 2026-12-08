@@ -1,5 +1,6 @@
 """Block settings from the runtime: the caller's argument, then the profile, then the default."""
 
+import weakref
 from collections.abc import Callable, Iterable, Mapping
 from types import MappingProxyType
 from typing import Any, Protocol, Self, runtime_checkable
@@ -11,18 +12,32 @@ MODULE = "sdk/profile.py"
 JOIN = "+"
 
 
+_REGISTERED: "weakref.WeakValueDictionary[str, Setting[Any]]" = weakref.WeakValueDictionary()
+
+
 class Setting[T]:
-    """A keyword argument a profile may fill; checked when the profile is made."""
+    """A keyword argument a profile may fill; one per name; ``append`` adds to the caller's."""
 
-    __slots__ = ("_check", "name", "parameter")
+    __slots__ = ("__weakref__", "_check", "append", "name", "parameter")
 
-    def __init__(self, name: str, *, check: Callable[[T], None] | None = None) -> None:
+    def __init__(
+        self, name: str, *, check: Callable[[T], None] | None = None, append: bool = False
+    ) -> None:
         parts = split_name(name)
         if len(parts) < 2:
             raise SdkError(f"{MODULE}: setting: {name!r} must be '<subject>.<parameter>'")
+        if not isinstance(append, bool):
+            raise SdkError(f"{MODULE}: setting {name}: append: must be True or False")
+        if name in _REGISTERED:
+            raise SdkError(
+                f"{MODULE}: setting: {name!r} is already defined; import the Setting that "
+                "defines it instead of making another"
+            )
         self.name = name
         self.parameter = parts[-1]
+        self.append = append
         self._check = check
+        _REGISTERED[name] = self
 
     def check(self, value: T) -> None:
         if self._check is None:
@@ -48,8 +63,6 @@ class Profile:
         for setting, value in values.items():
             if not isinstance(setting, Setting):
                 raise SdkError(f"{MODULE}: profile {name}: keys must be Setting objects")
-            if setting.name in held:
-                raise SdkError(f"{MODULE}: profile {name}: {setting.name} is given twice")
             setting.check(value)
             held[setting.name] = value
         self.name = name
@@ -100,7 +113,7 @@ class Profiled(Protocol):
     def with_profile(self, profile: Profile) -> Any: ...
 
 
-def configured[V](verifiers: Iterable[V], profile: Profile | None) -> tuple[V, ...]:
+def _configured[V](verifiers: Iterable[V], profile: Profile | None) -> tuple[V, ...]:
     if profile is None:
         return tuple(verifiers)
     return tuple(
@@ -109,4 +122,4 @@ def configured[V](verifiers: Iterable[V], profile: Profile | None) -> tuple[V, .
     )
 
 
-__all__ = ["Profile", "Profiled", "Setting", "configured"]
+__all__ = ["Profile", "Profiled", "Setting"]

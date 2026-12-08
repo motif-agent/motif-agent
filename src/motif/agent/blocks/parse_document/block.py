@@ -31,7 +31,26 @@ PAGES_SCHEMA = object_schema(
 )
 
 
-@block(role="parse_document", description="Extract page text from PDF and image documents")
+def _accepted(provider: object) -> frozenset[str]:
+    if isinstance(provider, ModelProvider):
+        return MEDIA_TYPES
+    if not isinstance(provider, ParserProvider):
+        raise ValueError(
+            "blocks/parse_document/block.py: provider: must be a ModelProvider or a "
+            f"ParserProvider, not {type(provider).__name__}"
+        )
+    media_types = provider.media_types
+    if not isinstance(media_types, frozenset) or not all(
+        isinstance(media_type, str) for media_type in media_types
+    ):
+        raise ValueError(
+            "blocks/parse_document/block.py: provider: media_types must be a frozenset of "
+            "media type strings"
+        )
+    return media_types
+
+
+@block(role="parse_document", description="Extract page text from documents a provider reads")
 async def parse_document(
     ctx: Context,
     source: bytes,
@@ -41,8 +60,7 @@ async def parse_document(
     prompt: str = DEFAULT_PROMPT,
 ) -> ParsedDocument:
     """A model reads PDF, PNG and JPEG; a parser provider reads its own ``media_types``."""
-    accepted = MEDIA_TYPES if isinstance(provider, ModelProvider) else provider.media_types
-    valid_source(source, media_type, accepted)
+    valid_source(source, media_type, _accepted(provider))
     if isinstance(provider, ModelProvider):
         response = await call_model(
             ctx,

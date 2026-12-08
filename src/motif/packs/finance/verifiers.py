@@ -7,9 +7,11 @@ from typing import Any
 
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
 from motif.packs.finance import interest, schedule
-from motif.packs.finance._checks import PRECISION, rounded
+from motif.packs.finance._checks import MAX_TEXT, PRECISION, bounded, rounded
 
+MODULE = "packs/finance/verifiers.py"
 ROW_FIELDS = ("period", "payment", "interest", "principal", "balance")
+DEFAULT_PLACES = 2
 
 
 class _Unreadable(Exception):
@@ -49,13 +51,14 @@ def _entry(value: Any, key: str, target: str) -> Any:
 def _number(value: Any, target: str) -> Decimal:
     if isinstance(value, bool) or not isinstance(value, str | int | float):
         raise _invalid(target, "must be a number or decimal text")
+    if isinstance(value, str) and len(value) > MAX_TEXT:
+        raise _invalid(target, f"must be at most {MAX_TEXT} characters")
     try:
-        number = Decimal(str(value))
+        return bounded(MODULE, target, Decimal(str(value)))
     except InvalidOperation:
         raise _invalid(target, f"{value!r} is not a decimal number") from None
-    if not number.is_finite():
-        raise _invalid(target, "must be finite")
-    return number
+    except ValueError as error:
+        raise _invalid(target, str(error)) from None
 
 
 def _whole(value: Any, target: str) -> int:
@@ -152,7 +155,10 @@ class RepaymentVerifier:
         at = self._target
         if period != index + 1:
             yield Diagnostic("schedule_mismatch", at(f"{row}.period"), f"expected {index + 1}")
-        owed = rounded(balance * yearly / 12, places)
+        try:
+            owed = rounded(balance * yearly / 12, places)
+        except ValueError as error:
+            raise _invalid(at(f"{row}.interest"), str(error)) from None
         if charged != owed:
             yield Diagnostic("interest_mismatch", at(f"{row}.interest"), f"expected {owed}")
         if payment != charged + part:
@@ -175,7 +181,9 @@ class RepaymentVerifier:
 
 
 class InterestVerifier:
-    verifier_version = "1"
+    """``places`` defaults to 2; ``days`` and ``basis`` are compared when released."""
+
+    verifier_version = "2"
 
     def __init__(
         self,
@@ -204,7 +212,10 @@ class InterestVerifier:
             for key in ("principal", "rate", "start", "end", "convention", "amount")
         }
         amount = _number(given["amount"], at("amount"))
-        places = released.get("places", max(0, -int(amount.as_tuple().exponent)))
+        for key in ("start", "end", "convention"):
+            if not isinstance(given[key], str):
+                raise _invalid(at(key), "must be text")
+        places = _whole(released.get("places", DEFAULT_PLACES), at("places"))
         try:
             expected = interest.calculate(
                 _number(given["principal"], at("principal")),
@@ -216,8 +227,9 @@ class InterestVerifier:
             )
         except ValueError as error:
             raise _invalid(self._field or "", str(error)) from None
-        if "days" in released and released["days"] != expected.days:
-            yield Diagnostic("days_mismatch", at("days"), f"expected {expected.days}")
+        for key, value in (("days", expected.days), ("basis", expected.basis)):
+            if key in released and _whole(released[key], at(key)) != value:
+                yield Diagnostic(f"{key}_mismatch", at(key), f"expected {value}")
         if amount != expected.amount:
             yield Diagnostic("interest_mismatch", at("amount"), f"expected {expected.amount}")
 

@@ -248,7 +248,8 @@ class App(Registrar):
             staged.add_check(check, owner)
         for function in module.declarations.agents:
             staged.add_agent(function, owner)
-        staged.blocks.extend(module.declarations.blocks)
+        for function in module.declarations.blocks:
+            staged.add_block(function, owner)
         self._declarations = staged
         self._modules[module.name] = module
 

@@ -2,7 +2,8 @@
 
 import re
 from calendar import monthrange
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from types import MappingProxyType
 
 from motif.packs.en import number
 
@@ -21,23 +22,30 @@ MONTHS = (
     "november",
     "december",
 )
-SHORT_MONTHS = {name[:3]: index for index, name in enumerate(MONTHS, start=1)}
-MONTH_NUMBERS = {name: index for index, name in enumerate(MONTHS, start=1)} | SHORT_MONTHS
-DAY_WORDS = {
-    "the day before yesterday": -2,
-    "yesterday": -1,
-    "today": 0,
-    "tomorrow": 1,
-    "the day after tomorrow": 2,
-}
-UNIT_DAYS = {"day": 1, "week": 7}
-WEEK_OFFSETS = {"last": -1, "this": 0, "next": 1}
-MONTH_OFFSETS = {"last": -1, "this": 0, "the": 0, "next": 1}
+MODULE = "packs/en/date.py"
+MAX_LENGTH = 256
+MONTH_NUMBERS = MappingProxyType(
+    {name: index for index, name in enumerate(MONTHS, start=1)}
+    | {name[:3]: index for index, name in enumerate(MONTHS, start=1)}
+    | {"sept": 9}
+)
+DAY_WORDS = MappingProxyType(
+    {
+        "the day before yesterday": -2,
+        "yesterday": -1,
+        "today": 0,
+        "tomorrow": 1,
+        "the day after tomorrow": 2,
+    }
+)
+UNIT_DAYS = MappingProxyType({"day": 1, "week": 7, "fortnight": 14})
+WEEK_OFFSETS = MappingProxyType({"last": -1, "this": 0, "next": 1})
+MONTH_OFFSETS = MappingProxyType({"last": -1, "this": 0, "the": 0, "next": 1})
 
 WEEKDAY = "|".join(WEEKDAYS)
 MONTH = "|".join(sorted(MONTH_NUMBERS, key=len, reverse=True))
-COUNT = r"(?P<count>[0-9]+|an?|[a-z]+(?:[\s-][a-z]+)*?)"
-UNIT = r"(?P<unit>day|week|month|year)s?"
+COUNT = r"(?P<count>[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+|an?|[a-z]+(?:[\s-][a-z]+)*?)"
+UNIT = r"(?P<unit>day|week|fortnight|month|year)s?"
 PATTERNS = (
     re.compile(r"(?P<year>[0-9]{4})-(?P<month_number>[0-9]{2})-(?P<day>[0-9]{2})"),
     re.compile(rf"(?P<day_word>{'|'.join(DAY_WORDS)})"),
@@ -54,7 +62,7 @@ PATTERNS = (
         rf"(?:the )?(?P<day_month>[0-9]{{1,2}})(?:st|nd|rd|th)?(?: of)? (?P<month_name>{MONTH})"
         rf"\.?(?:,? (?P<month_year>[0-9]{{4}}))?"
     ),
-    re.compile(r"(?:the )?end of (?P<end>last|this|the|next) month"),
+    re.compile(r"(?:the )?end of (?:(?P<end>last|this|the|next) )?month"),
 )
 LEADING = re.compile(r"^on\s+")
 
@@ -106,7 +114,8 @@ def _read(found: dict[str, str], today: date) -> date | None:
     if found.get("count"):
         return _relative(found, today, -1 if found.get("direction") == "ago" else 1)
     if found.get("this_weekday"):
-        return _in_week(today, 0, found["this_weekday"])
+        coming = _in_week(today, 0, found["this_weekday"])
+        return coming if coming >= today else None
     if found.get("week_weekday"):
         return _in_week(today, WEEK_OFFSETS[found["week"]], found["week_weekday"])
     if found.get("weekday_after"):
@@ -115,12 +124,18 @@ def _read(found: dict[str, str], today: date) -> date | None:
         return _named(found["name_month"], found["name_day"], found.get("name_year"), today)
     if found.get("month_name"):
         return _named(found["month_name"], found["day_month"], found.get("month_year"), today)
-    year, month = _month_after(today, MONTH_OFFSETS[found["end"]])
+    year, month = _month_after(today, MONTH_OFFSETS[found.get("end", "this")])
     return date(year, month, monthrange(year, month)[1])
 
 
 def resolve(expression: str, today: date) -> date | None:
-    """The one date the whole expression names, or None to leave it to the model."""
+    """The one date the expression names, or None for the model; a past ``this Friday`` is None."""
+    if not isinstance(expression, str):
+        raise ValueError(f"{MODULE}: expression: must be a string")
+    if not isinstance(today, date) or isinstance(today, datetime):
+        raise ValueError(f"{MODULE}: today: must be a date")
+    if len(expression) > MAX_LENGTH:
+        return None
     text = LEADING.sub("", " ".join(expression.lower().split()).rstrip(".!?"))
     for pattern in PATTERNS:
         found = pattern.fullmatch(text)

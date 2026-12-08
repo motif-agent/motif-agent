@@ -1,4 +1,4 @@
-"""Monthly rate ``annual_rate / 12``, rounded half up; the last row clears the balance."""
+"""Interest ``balance * annual_rate / 12`` rounded half up; the last row clears the balance."""
 
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
@@ -65,10 +65,13 @@ class Schedule:
         }
 
 
-def _level(principal: Decimal, rate: Decimal, months: int, places: int) -> Decimal:
-    if rate == 0:
+def _level(principal: Decimal, yearly: Decimal, months: int, places: int) -> Decimal:
+    if yearly == 0:
         return rounded(principal / months, places)
-    return rounded(principal * rate / (1 - (1 + rate) ** -months), places)
+    with localcontext(prec=PRECISION + PRECISION - yearly.adjusted()):
+        rate = yearly / 12
+        level = principal * rate / (1 - (1 + rate) ** -months)
+    return rounded(level, places)
 
 
 def _part(method: Method, payment: Decimal, interest: Decimal, step: Decimal) -> Decimal:
@@ -97,12 +100,11 @@ def generate(
     loan = rounded(loan, digits)
     rows: list[Installment] = []
     with localcontext(prec=PRECISION):
-        rate = yearly / 12
-        payment = _level(loan, rate, count, digits)
+        payment = _level(loan, yearly, count, digits)
         step = rounded(loan / count, digits)
         balance = loan
         for period in range(1, count + 1):
-            interest = rounded(balance * rate, digits)
+            interest = rounded(balance * yearly / 12, digits)
             if period == count:
                 part = balance
             else:

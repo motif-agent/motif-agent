@@ -1,5 +1,6 @@
 import re
 from collections.abc import Iterator
+from types import MappingProxyType
 from xml.etree.ElementTree import Element
 
 from motif.packs.hwpx._archive import local
@@ -8,7 +9,9 @@ MODULE = "packs/hwpx/_body.py"
 MAX_DEPTH = 32
 MAX_CELLS = 100_000
 DIGITS = re.compile(r"[0-9]{1,9}")
-INLINE = {"tab": "\t", "lineBreak": "\n", "nbSpace": " ", "fwSpace": " ", "hyphen": "-"}
+INLINE = MappingProxyType(
+    {"tab": "\t", "lineBreak": "\n", "nbSpace": " ", "fwSpace": " ", "hyphen": "-"}
+)
 type Grid = tuple[tuple[str, ...], ...]
 
 

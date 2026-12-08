@@ -1,4 +1,6 @@
 import copy
+import random
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -40,7 +42,7 @@ def test_the_verifiers_declare_themselves() -> None:
     assert (amounts.dimension_id, amounts.verifier_id, amounts.verifier_version) == (
         "loan.interest",
         "interest",
-        "1",
+        "2",
     )
 
 
@@ -180,12 +182,44 @@ async def test_released_interest_passes(convention: interest.Convention) -> None
     assert result == VerificationResult(Verdict.PASS)
 
 
-async def test_interest_without_places_or_days_uses_the_amount_as_given() -> None:
-    plain = interest_released(places=0)
-    del plain["places"], plain["days"]
+async def test_interest_without_places_or_days_is_checked_to_two_places() -> None:
+    plain = interest_released()
+    del plain["places"], plain["days"], plain["basis"]
     assert (await verified(InterestVerifier("i"), plain)).verdict is Verdict.PASS
-    plain["amount"] = "247946"
-    assert codes(await verified(InterestVerifier("i"), plain)) == [("interest_mismatch", "amount")]
+    plain["amount"] = "247945"
+    result = await verified(InterestVerifier("i"), plain)
+    assert codes(result) == [("interest_mismatch", "amount")]
+    assert result.diagnostics[0].detail == "expected 247945.21"
+
+
+async def test_a_wrong_basis_fails() -> None:
+    wrong = interest_released()
+    wrong["basis"] = 360
+    result = await verified(InterestVerifier("i"), wrong)
+    assert codes(result) == [("basis_mismatch", "basis")]
+    assert result.diagnostics[0].detail == "expected 365"
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("days", True),
+        ("days", "181"),
+        ("basis", "365"),
+        ("places", True),
+        ("places", 2.0),
+        ("start", 20260101),
+        ("end", None),
+        ("convention", ["act365"]),
+        ("principal", "1e999999"),
+        ("rate", "0." + "0" * 200 + "5"),
+    ],
+)
+async def test_interest_figures_of_the_wrong_type_are_invalid(key: str, value: Any) -> None:
+    wrong = interest_released()
+    wrong[key] = value
+    result = await verified(InterestVerifier("i"), wrong)
+    assert codes(result) == [("field_invalid", key)]
 
 
 async def test_wrong_interest_and_days_fail() -> None:
@@ -221,3 +255,46 @@ async def test_a_schedule_too_large_to_recompute_is_invalid_not_a_crash() -> Non
     result = await verified(RepaymentVerifier("loan.schedule"), plan)
     assert result.verdict is Verdict.FAIL
     assert ("field_invalid", "rows") in codes(result)
+
+
+@pytest.mark.parametrize(
+    ("balance", "target"),
+    [
+        ("1E+100", "rows.1.interest"),
+        ("1e60", "rows.1.interest"),
+        ("1e999999", "rows.0.balance"),
+        ("9" * 200, "rows.0.balance"),
+    ],
+)
+async def test_a_huge_row_balance_is_invalid_not_a_crash(balance: str, target: str) -> None:
+    plan = released()
+    plan["rows"][0]["balance"] = balance
+    result = await verified(RepaymentVerifier("loan"), plan)
+    assert result.verdict is Verdict.FAIL
+    assert codes(result) == [("field_invalid", target)]
+
+
+METHODS: tuple[schedule.Method, ...] = ("annuity", "principal", "bullet")
+
+
+async def test_generated_schedules_pass_across_many_loans() -> None:
+    generator = random.Random(20261208)
+    verifier = RepaymentVerifier("loan")
+    rates = ["0.07", "0.055", "0.0789", "0.12", "0.035", "0.001", "1e-45", "0"]
+    for _ in range(200):
+        places = generator.choice([0, 2, 3])
+        principal = Decimal(generator.randrange(1, 10**9)).scaleb(-places)
+        plan = schedule.generate(
+            principal,
+            generator.choice(rates),
+            generator.choice([1, 2, 3, 12, 36, 120]),
+            method=generator.choice(METHODS),
+            places=places,
+        )
+        result = await verified(verifier, plan.to_dict())
+        assert result == VerificationResult(Verdict.PASS), plan.to_dict()
+
+
+async def test_a_half_cent_interest_schedule_passes() -> None:
+    plan = schedule.generate("162", "0.07", 1).to_dict()
+    assert (await verified(RepaymentVerifier("loan"), plan)).verdict is Verdict.PASS

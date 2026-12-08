@@ -111,3 +111,129 @@ def test_failures_are_reported(
     monkeypatch.setattr(checker, "problems", lambda: ["a.py:1: a comment"])
     assert checker.main() == 1
     assert "FAIL a.py:1: a comment" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "comment",
+    [
+        "# noqa",
+        "# noqa: E501",
+        "# noqa: BLE001, E501",
+        "# type: ignore",
+        "# type: ignore[attr-defined, misc]",
+        "# pragma: no cover",
+        "# pragma: no branch",
+        "# fmt: off",
+        "# fmt: skip",
+        "# type: ignore[misc]  # noqa: E501",
+    ],
+)
+def test_a_directive_alone_passes(rooted: Path, comment: str) -> None:
+    path = write(rooted, "a.py", f"x = 1  {comment}\n")
+    assert list(checker.comment_problems(path)) == []
+
+
+@pytest.mark.parametrize(
+    "comment",
+    [
+        "# noqa: E501 the URL is long",
+        "# type: ignore[misc] because the stub is wrong",
+        "# pragma: no cover - platform specific",
+        "# fmt: off until the table ends",
+        "# mypy: ignore-errors",
+        "# noqa: why",
+    ],
+)
+def test_a_directive_with_free_text_is_a_comment(rooted: Path, comment: str) -> None:
+    path = write(rooted, "a.py", f"x = 1  {comment}\n")
+    [reported] = checker.comment_problems(path)
+    assert reported.startswith("a.py:1: a comment")
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from datetime import datetime as dt\nmoment = dt.now()\n",
+        "from datetime import date as day\nmoment = day.today()\n",
+        "import datetime\nmoment = datetime.datetime.utcnow()\n",
+        "import datetime as clock\nmoment = clock.date.today()\n",
+        "import time\nmoment = time.time()\n",
+        "import time as t\nmoment = t.time_ns()\n",
+        "from time import time_ns as stamp\nmoment = stamp()\n",
+        "moment = datetime.now(UTC)\n",
+    ],
+)
+def test_clock_reads_are_found_through_aliases(rooted: Path, source: str) -> None:
+    path = write(rooted, "src/motif/agent/blocks/x.py", source)
+    [reported] = checker.clock_problems(path)
+    assert reported == (
+        "src/motif/agent/blocks/x.py:2: read the time from an injected clock or argument"
+        if "\n" in source.rstrip()
+        else "src/motif/agent/blocks/x.py:1: read the time from an injected clock or argument"
+    )
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import time\nstart = time.monotonic()\n",
+        'TEXT = "call datetime.now() or time.time() to read the clock"\n',
+        "moment = clock.now()\n",
+        "from datetime import time\nnoon = time(12)\n",
+        "import datetime\nnoon = datetime.time(12)\n",
+    ],
+)
+def test_monotonic_timers_strings_and_injected_clocks_pass(rooted: Path, source: str) -> None:
+    path = write(rooted, "src/motif/agent/blocks/x.py", source)
+    assert list(checker.clock_problems(path)) == []
+
+
+def test_computed_prefixes_are_known_module_names(rooted: Path) -> None:
+    path = write(
+        rooted,
+        "src/motif/packs/demo/rate.py",
+        'SOURCE = "packs/demo/rate.py"\n'
+        'LABEL = "rate"\n'
+        "def a(x):\n"
+        '    raise ValueError(f"{SOURCE}: x: bad")\n'
+        "def b(x):\n"
+        '    raise ValueError(f"{self.module}: x: bad")\n'
+        "def c(x):\n"
+        '    raise ValueError(f"{LABEL}: x: bad")\n'
+        "def d(x):\n"
+        '    raise ValueError(f"{x.name}: bad")\n'
+        "def e(x):\n"
+        '    raise ValueError(f"{source_file}: x: bad")\n',
+    )
+    known = frozenset({"packs/demo/rate.py"})
+    found = list(checker.message_problems(path, known))
+    assert [problem.split(": ")[0] for problem in found] == [
+        "src/motif/packs/demo/rate.py:8",
+        "src/motif/packs/demo/rate.py:10",
+    ]
+
+
+def test_pack_constants_are_read_only(rooted: Path) -> None:
+    path = write(
+        rooted,
+        "src/motif/packs/demo/words.py",
+        'NAMES = {"a": 1}\n'
+        "ITEMS = [1]\n"
+        "SEEN = {1}\n"
+        "SQUARES = {x: x * x for x in range(3)}\n"
+        "KEYS: list[int] = []\n"
+        "CACHE = dict()\n"
+        "EVENS = [x for x in range(4) if x % 2 == 0]\n"
+        'READ = MappingProxyType({"a": 1})\n'
+        "ORDER = (1, 2)\n"
+        "KINDS = frozenset({1})\n"
+        "lower = []\n"
+        "def f():\n"
+        "    LOCAL = []\n"
+        "    return LOCAL\n",
+    )
+    found = list(checker.mutable_problems(path))
+    assert [problem.split(": ")[0] for problem in found] == [
+        f"src/motif/packs/demo/words.py:{line}" for line in range(1, 8)
+    ]
+    assert "NAMES is a mutable constant; use MappingProxyType, tuple or frozenset" in found[0]

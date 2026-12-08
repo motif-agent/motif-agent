@@ -2,11 +2,12 @@
 
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, localcontext
+from decimal import Decimal
+from types import MappingProxyType
 from typing import Any, Literal, cast, get_args
 
 from motif.packs.finance._checks import (
-    PRECISION,
+    arithmetic,
     require_choice,
     require_date,
     require_places,
@@ -18,7 +19,7 @@ from motif.packs.finance._checks import (
 MODULE = "packs/finance/interest.py"
 Convention = Literal["act365", "act360", "thirty360"]
 CONVENTIONS: tuple[str, ...] = get_args(Convention)
-BASES = {"act365": 365, "act360": 360, "thirty360": 360}
+BASES = MappingProxyType({"act365": 365, "act360": 360, "thirty360": 360})
 
 
 @dataclass(frozen=True)
@@ -80,7 +81,7 @@ def calculate(
     digits = require_places(MODULE, places)
     days = _days(begins, ends, chosen)
     basis = BASES[chosen]
-    with localcontext(prec=PRECISION):
+    with arithmetic(MODULE, "principal"):
         interest = rounded(amount * yearly * days / basis, digits)
     return Interest(amount, yearly, begins, ends, chosen, days, basis, interest, digits)
 

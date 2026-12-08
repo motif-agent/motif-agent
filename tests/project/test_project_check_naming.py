@@ -4,6 +4,11 @@ from types import ModuleType
 
 import pytest
 
+from motif.agent.app.pack import Pack
+from motif.agent.blocks import pii
+from motif.agent.blocks.mask_pii import find_pii
+from motif.agent.sdk.profile import Profile, Setting
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -69,3 +74,97 @@ def test_public_paths_are_checked_and_private_ones_are_not(
         "without underscores",
         "motif.packs.fin: 'fin' is an abbreviation; write 'finance'",
     ]
+
+
+@pytest.mark.parametrize("part", ["free", "paid", "lite", "pro", "premium", "enterprise"])
+def test_tier_words_are_reported(part: str) -> None:
+    [reported] = checker.part_problems(part)
+    assert "names a tier" in reported
+
+
+def test_legacy_paths_pass_only_under_the_standard_blocks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for folder in ("agent/blocks/mask_pii", "packs/demo/mask_pii"):
+        (tmp_path / folder).mkdir(parents=True)
+        (tmp_path / folder / "__init__.py").write_text("", "utf-8")
+    monkeypatch.setattr(checker, "SOURCE", tmp_path)
+    assert checker.path_problems(["agent/blocks", "packs"]) == [
+        "motif.packs.demo.mask_pii: 'mask_pii' is not lowercase letters and digits "
+        "without underscores"
+    ]
+
+
+async def parse_text(text: str) -> str:
+    return text
+
+
+def test_pack_tool_ids_and_block_roles_follow_the_part_rules() -> None:
+    pack = Pack("acme", group="domain")
+    pack.tool(name="premium.parse")(parse_text)
+    pack.tool(name="text.parse")(parse_text)
+    pack.block(role="acme.calc.parse")(parse_text)
+    assert checker.declared_problems(pack) == [
+        "tool acme.premium.parse: 'premium' names a tier, not a capability",
+        "block acme.calc.parse: 'calc' is an abbreviation; write 'calculate'",
+    ]
+
+
+def test_profile_and_setting_names_follow_the_part_rules() -> None:
+    module = ModuleType("demo")
+    module.rate = Setting("acmecheck.lite")  # type: ignore[attr-defined]
+    module.profile = Profile("demo", {module.rate: 1})  # type: ignore[attr-defined]
+    module.fine = Setting("acmecheck.rate")  # type: ignore[attr-defined]
+    assert checker.profile_problems(module) == [
+        "demo.rate: setting acmecheck.lite: 'lite' names a tier, not a capability",
+        "demo.profile: setting acmecheck.lite: 'lite' names a tier, not a capability",
+    ]
+
+
+def find_things() -> None:
+    return None
+
+
+def parse() -> None:
+    return None
+
+
+def test_exported_functions_are_one_approved_verb() -> None:
+    module = ModuleType("demo")
+    module.find_things = find_things  # type: ignore[attr-defined]
+    module.parse = parse  # type: ignore[attr-defined]
+    module.Pack = Pack  # type: ignore[attr-defined]
+    module.unlisted = find_things  # type: ignore[attr-defined]
+    module.__all__ = ["Pack", "find_things", "parse"]  # type: ignore[attr-defined]
+    assert checker.function_problems(module) == [
+        "demo.find_things: an exported function is named by one approved verb"
+    ]
+    assert checker.function_problems(module, frozenset({"find_things"})) == []
+
+
+def test_the_block_facades_export_verbs_and_keep_helpers_in_legacy_packages() -> None:
+    assert checker.export_problems(checker.FACADES) == []
+    assert pii.detect is find_pii
+    assert "find_pii" not in pii.__all__
+
+
+def test_stale_and_unchecked_exemptions_are_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    exempt = {
+        **checker.EXEMPT_FUNCTIONS,
+        "motif.agent.blocks.pii": checker.Exempt(frozenset({"find_pii"}), "removed"),
+        "motif.agent.blocks.gone": checker.Exempt(frozenset({"x"}), "gone"),
+    }
+    monkeypatch.setattr(checker, "EXEMPT_FUNCTIONS", exempt)
+    monkeypatch.setattr(checker, "pack_modules", lambda: ())
+    assert checker.export_problems() == [
+        "motif.agent.blocks.gone: is exempt but not checked",
+        "motif.agent.blocks.pii.find_pii: is exempt but is not an exported function",
+    ]
+
+
+def test_failures_are_reported(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(checker, "export_problems", lambda: ["demo.find: bad"])
+    assert checker.main(["--no-packs"]) == 1
+    assert "FAIL demo.find: bad" in capsys.readouterr().err

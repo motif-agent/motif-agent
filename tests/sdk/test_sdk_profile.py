@@ -6,8 +6,17 @@ import pytest
 from block_fakes import EventLog, running, verified
 from motif.agent.blocks import date, normalize, pii
 from motif.agent.core.audit import AuditEventType
-from motif.agent.sdk import Context, Profile, Runtime, SdkError, Setting, Verdict, block
-from motif.agent.sdk.profile import configured
+from motif.agent.sdk import (
+    Context,
+    OutputGate,
+    Profile,
+    Runtime,
+    SdkError,
+    Setting,
+    Verdict,
+    block,
+)
+from motif.agent.sdk.profile import _configured
 
 greeting: Setting[str] = Setting("greet.word", check=lambda value: _require_text(value))
 
@@ -33,7 +42,8 @@ def test_a_setting_is_named_subject_dot_parameter() -> None:
 
 def test_a_profile_checks_its_values_when_it_is_made() -> None:
     profile = Profile("polite", {greeting: "good day"})
-    assert Profile("loose", {Setting("greet.tone"): 3}).get(Setting("greet.tone")) == 3
+    tone = Setting[int]("greet.volume")
+    assert Profile("loose", {tone: 3}).get(tone) == 3
     assert profile.get(greeting) == "good day"
     assert greeting in profile and profile.settings == {"greet.word"}
     assert repr(profile) == "Profile('polite', settings=['greet.word'])"
@@ -43,8 +53,6 @@ def test_a_profile_checks_its_values_when_it_is_made() -> None:
         Profile("kr", {pii.patterns: {}})
     with pytest.raises(SdkError, match="keys must be Setting objects"):
         Profile("polite", {"greet.word": "hi"})  # type: ignore[dict-item]
-    with pytest.raises(SdkError, match="greet.word is given twice"):
-        Profile("polite", {greeting: "hi", Setting("greet.word"): "yo"})
     with pytest.raises(SdkError, match="profile name"):
         Profile("Polite", {})
     with pytest.raises(SdkError, match="has no date.rules"):
@@ -110,11 +118,11 @@ def test_a_runtime_refuses_a_profile_that_is_not_one() -> None:
 
 async def test_the_pii_verifier_takes_patterns_from_the_profile_unless_given() -> None:
     orders = Profile("orders", {pii.patterns: {"order": (r"ORD-\d+",)}})
-    plain, explicit = pii.PiiVerifier("pii"), pii.PiiVerifier("pii", patterns={"x": ("X",)})
-    profiled, kept = configured([plain, explicit], orders)
+    plain, explicit = pii.PiiVerifier("demo.pii"), pii.PiiVerifier("pii", patterns={"x": ("X",)})
+    profiled, kept = _configured([plain, explicit], orders)
     assert kept is explicit
-    assert configured([plain], None) == (plain,)
-    assert configured([plain], Profile("empty", {})) == (plain,)
+    assert _configured([plain], None) == (plain,)
+    assert _configured([plain], Profile("empty", {})) == (plain,)
     assert (await verified(profiled, {"text": "ORD-12"})).verdict is Verdict.FAIL
     assert (await verified(plain, {"text": "ORD-12"})).verdict is Verdict.PASS
     assert (await verified(plain, {"text": "a@b.co"})).verdict is Verdict.FAIL
@@ -138,3 +146,43 @@ async def test_standard_blocks_take_their_settings_from_the_profile() -> None:
         Profile("bad", {date.rules: "ko"})
     with pytest.raises(SdkError, match="normalize.steps: .*: must be a sequence of functions"):
         Profile("bad", {normalize.steps: "upper"})
+
+
+def test_a_second_setting_of_a_defined_name_is_refused() -> None:
+    with pytest.raises(SdkError, match=r"^sdk/profile.py: setting: 'normalize.steps' is already"):
+        Setting("normalize.steps")
+    with pytest.raises(SdkError, match="append: must be True or False"):
+        Setting("greet.loudly", append="yes")  # type: ignore[arg-type]
+    with pytest.raises(SdkError, match="normalize.steps: .*: must be a sequence of functions"):
+        Profile("bad", {normalize.steps: "upper"})
+
+
+async def test_an_explicit_none_takes_the_profile_value_when_none_is_the_default() -> None:
+    profile = Profile("test", {date.rules: lambda expression, today: today})
+    today = datetime.date(2026, 1, 1)
+    async with running(profile=profile) as ctx:
+        resolved = await date.resolve(ctx, "anything", today=today, rules=None)
+    assert resolved.value == today
+
+
+def test_a_runtime_refuses_a_profile_that_is_not_one_before_using_it() -> None:
+    with pytest.raises(SdkError, match=r"^sdk/execution/runtime.py: profile: must be a Profile"):
+        Runtime.development(verifiers=[pii.PiiVerifier("demo.pii")], profile="kr")  # type: ignore[arg-type]
+
+
+async def test_a_runtime_with_a_profile_configures_its_verifiers() -> None:
+    orders = Profile("orders", {pii.patterns: {"order": (r"ORD-\d+",)}})
+    runtime = Runtime.development(
+        verifiers=[pii.PiiVerifier("demo.pii")], require=["demo.pii"], profile=orders
+    )
+    [configured] = runtime.verifiers["demo.pii"]
+    assert (await verified(configured, {"text": "ORD-12"})).verdict is Verdict.FAIL
+
+
+def test_an_output_gate_takes_the_profile_for_its_verifiers() -> None:
+    orders = Profile("orders", {pii.patterns: {"order": (r"ORD-\d+",)}})
+    gate = OutputGate(verifiers=[pii.PiiVerifier("demo.pii")], profile=orders)
+    assert not gate.check({"text": "ORD-12"}).released
+    assert OutputGate(verifiers=[pii.PiiVerifier("demo.pii")]).check({"text": "ORD-12"}).released
+    with pytest.raises(SdkError, match="profile come from the given runtime"):
+        OutputGate(runtime=gate.runtime, profile=orders)

@@ -94,3 +94,100 @@ def test_impossible_dates_resolve_to_nothing(expression: str, today: date) -> No
 
 def test_month_end_alone_is_the_last_day_of_this_month() -> None:
     assert resolve("월말", date(2026, 2, 3)) == date(2026, 2, 28)
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "금요일",
+        "금요일에 보자",
+        "이번 금요일",
+        "다음 금요일",
+        "주말 아니고 토요일",
+    ],
+)
+def test_a_weekday_without_its_week_is_left_to_the_model(expression: str) -> None:
+    assert resolve(expression, TODAY) is None
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ("이번 주 금요일", date(2024, 2, 2)),
+        ("다음 주 금요일", date(2024, 2, 9)),
+        ("다음주 금요일", date(2024, 2, 9)),
+        ("담주 금요일", date(2024, 2, 9)),
+        ("다다음 주 월요일", date(2024, 2, 12)),
+        ("저번 주 금요일", date(2024, 1, 26)),
+        ("지난주 월요일", date(2024, 1, 22)),
+        ("다다음 달 말", date(2024, 3, 31)),
+        ("저번 달 10일", date(2023, 12, 10)),
+    ],
+)
+def test_a_weekday_in_a_named_week_resolves(expression: str, expected: date) -> None:
+    assert resolve(expression, TODAY) == expected
+
+
+def test_only_a_string_and_a_date_are_read() -> None:
+    with pytest.raises(ValueError, match=r"^packs/ko/date.py: expression: must be a string"):
+        resolve(None, TODAY)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match=r"^packs/ko/date.py: today: must be a date"):
+        resolve("내일", None)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match=r"^packs/ko/date.py: today: must be a date"):
+        resolve("x", "2024-01-31")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("expression", "today", "expected"),
+    [
+        ("1년 후", TODAY, date(2025, 1, 31)),
+        ("2년 전", TODAY, date(2022, 1, 31)),
+        ("1년 후", date(2024, 2, 29), date(2025, 2, 28)),
+        ("일 년 후", TODAY, date(2025, 1, 31)),
+        ("한 달 후", TODAY, date(2024, 2, 29)),
+        ("두 달 전", TODAY, date(2023, 11, 30)),
+        ("한 해 뒤", TODAY, date(2025, 1, 31)),
+        ("일주일 후", TODAY, date(2024, 2, 7)),
+        ("2주일 뒤", TODAY, date(2024, 2, 14)),
+        ("한 주 뒤", TODAY, date(2024, 2, 7)),
+        ("이틀 후", TODAY, date(2024, 2, 2)),
+        ("사흘 후", TODAY, date(2024, 2, 3)),
+        ("보름 후", TODAY, date(2024, 2, 15)),
+        ("하루 전", TODAY, date(2024, 1, 30)),
+        ("삼일 후", TODAY, date(2024, 2, 3)),
+        ("십일일 뒤", TODAY, date(2024, 2, 11)),
+        ("반년 후", TODAY, date(2024, 7, 31)),
+        ("이틀 후에 만나", TODAY, date(2024, 2, 2)),
+        ("2026. 12. 25.", TODAY, date(2026, 12, 25)),
+        ("2026. 12. 25", TODAY, date(2026, 12, 25)),
+        ("2026.12.25.", TODAY, date(2026, 12, 25)),
+    ],
+)
+def test_counted_words_years_and_spaced_dots_resolve(
+    expression: str, today: date, expected: date
+) -> None:
+    assert resolve(expression, today) == expected
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "이 일 후에",
+        "어제부터 이틀 후",
+        "한 달 후부터",
+        "이틀 후 사흘 뒤",
+        "2026. 12.25",
+        "하루 전날",
+        "보름달",
+        "0일 후 이틀 뒤",
+    ],
+)
+def test_counted_words_that_are_ambiguous_are_left_to_the_model(expression: str) -> None:
+    assert resolve(expression, TODAY) is None
+
+
+def test_date_tables_are_read_only() -> None:
+    from motif.packs.ko import date as dates
+
+    with pytest.raises(TypeError):
+        dates.DAY_OFFSETS["오늘"] = 1  # type: ignore[index]

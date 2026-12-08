@@ -1,9 +1,11 @@
 from typing import Any
 
+import pytest
+
 from motif.agent import App
 from motif.agent.sdk import Context
 from motif.packs import finance
-from motif.packs.finance import _tools, pack
+from motif.packs.finance import _tools, interest, pack
 
 
 def test_the_pack_declares_its_metadata_and_canonical_tools() -> None:
@@ -78,3 +80,17 @@ async def test_tool_functions_describe_themselves() -> None:
     ] == "1200"
     assert len((await _tools.generate_schedule("1200", "0", 12))["rows"]) == 12
     assert await _tools.calculate_npv("0", ["1", "2"], 0) == "3"
+
+
+async def test_tool_inputs_beyond_the_bounds_are_prefixed_value_errors() -> None:
+    with pytest.raises(ValueError, match="^packs/finance/npv.py: rate: must have at most"):
+        await _tools.calculate_npv("1E+500000", ["1", "1", "1"])
+    with pytest.raises(ValueError, match=r"^packs/finance/irr.py: flows\[0\]: must have"):
+        await _tools.calculate_irr(["-1e999999", "1"])
+    with pytest.raises(ValueError, match="^packs/finance/interest.py: principal: must have"):
+        await _tools.calculate_interest("1e999999", "0.05", "2026-01-01", "2026-02-01")
+
+
+def test_day_count_bases_are_read_only() -> None:
+    with pytest.raises(TypeError):
+        interest.BASES["act366"] = 366  # type: ignore[index]

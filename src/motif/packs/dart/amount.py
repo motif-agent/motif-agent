@@ -3,7 +3,8 @@ from decimal import Decimal
 
 MODULE = "packs/dart/amount.py"
 EMPTY = frozenset({"", "-"})
-AMOUNT = re.compile(r"^-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$")
+MAX_TEXT = 64
+AMOUNT = re.compile(r"-?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?")
 
 
 def parse(text: str | None) -> Decimal | None:
@@ -15,7 +16,7 @@ def parse(text: str | None) -> Decimal | None:
     stripped = text.strip()
     if stripped in EMPTY:
         return None
-    if not AMOUNT.fullmatch(stripped):
+    if len(stripped) > MAX_TEXT or not AMOUNT.fullmatch(stripped):
         raise ValueError(f"{MODULE}: amount: {text!r} is not an amount")
     return Decimal(stripped.replace(",", ""))
 

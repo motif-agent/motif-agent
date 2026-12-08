@@ -1,7 +1,13 @@
 from collections.abc import Sequence
 from decimal import Decimal
 
-from motif.packs.finance._checks import require_amount, require_flows, require_places, rounded
+from motif.packs.finance._checks import (
+    arithmetic,
+    require_amount,
+    require_flows,
+    require_places,
+    rounded,
+)
 from motif.packs.finance._discount import discounted
 
 MODULE = "packs/finance/npv.py"
@@ -19,7 +25,8 @@ def calculate(
         raise ValueError(f"{MODULE}: rate: must be greater than -1")
     amounts = require_flows(MODULE, flows)
     digits = require_places(MODULE, places)
-    return rounded(discounted(discount, amounts), digits)
+    with arithmetic(MODULE, "flows"):
+        return rounded(discounted(discount, amounts), digits)
 
 
 __all__ = ["calculate"]

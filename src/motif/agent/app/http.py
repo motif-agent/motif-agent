@@ -31,6 +31,7 @@ class ProviderClients:
         return provider
 
     def client(self, ctx: MediatedContext, name: str, **options: Any) -> "httpx2.AsyncClient":
+        _require_active(ctx)
         client = self.provider(name).client(ctx, **options)
         self._open.setdefault(ctx.run_id, []).append(client)
         return client
@@ -63,12 +64,28 @@ async def close_run(runtime: "Runtime", run_id: str) -> None:
         await clients.close_run(run_id)
 
 
+def _require_active(ctx: MediatedContext) -> None:
+    lifecycle = getattr(ctx, "_lifecycle", None)
+    try:
+        if lifecycle is not None:
+            lifecycle.require_active()
+    except SdkError as error:
+        raise SdkError(
+            f"{MODULE}: client: {error}; make clients inside the run, before it closes"
+        ) from None
+
+
 def clients_of(ctx: Any) -> ProviderClients:
-    clients = _BY_RUNTIME.get(ctx._runtime)
+    runtime = ctx._runtime
+    clients = _BY_RUNTIME.get(runtime)
+    if clients is None and runtime._http_providers:
+        clients = ProviderClients(runtime._http_providers)
+        attach(runtime, clients)
     if clients is None:
         raise SdkError(
-            f"{MODULE}: clients: this run does not belong to an App with providers; "
-            "register one with app.provider(name, origins=[...])"
+            f"{MODULE}: clients: this run has no HTTP providers; register one with "
+            "app.provider(name, origins=[...]) or pass a MediatedHttp to "
+            "Runtime.development(providers=[...])"
         )
     return clients
 

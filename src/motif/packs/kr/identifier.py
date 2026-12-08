@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from datetime import date
+from types import MappingProxyType
 from typing import Any, Literal, get_args
 
 from motif.agent.contracts import Validation
@@ -11,10 +12,10 @@ MODULE = "packs/kr/identifier.py"
 Kind = Literal["resident", "business", "corporate"]
 KINDS: tuple[str, ...] = get_args(Kind)
 SEPARATORS = re.compile(r"[-\s]")
-LENGTHS = {"resident": 13, "business": 10, "corporate": 13}
-LAYOUTS = {"resident": (6, 7), "business": (3, 2, 5), "corporate": (6, 7)}
+LENGTHS = MappingProxyType({"resident": 13, "business": 10, "corporate": 13})
+LAYOUTS = MappingProxyType({"resident": (6, 7), "business": (3, 2, 5), "corporate": (6, 7)})
 BUSINESS_WEIGHTS = (1, 3, 7, 1, 3, 7, 1, 3, 5)
-CENTURIES = dict.fromkeys("1256", 1900) | dict.fromkeys("3478", 2000)
+CENTURIES = MappingProxyType(dict.fromkeys("1256", 1900) | dict.fromkeys("3478", 2000))
 FOUND = re.compile(
     r"(?<![\d-])(?:(?P<resident>\d{6}-\d{7})|(?P<business>\d{3}-\d{2}-\d{5}))(?![\d-])"
 )
@@ -72,11 +73,11 @@ def _resident(digits: str) -> str | None:
     return None
 
 
-CHECKS = {"resident": _resident, "business": _business, "corporate": _corporate}
+CHECKS = MappingProxyType({"resident": _resident, "business": _business, "corporate": _corporate})
 
 
 def validate(value: str, kind: Kind) -> Validation:
-    """Hyphens and spaces are ignored; the result is in the standard hyphenated form."""
+    """Hyphens and spaces are ignored; a birth date must exist but may be in the future."""
     if kind not in KINDS:
         raise ValueError(f"{MODULE}: kind: {kind!r} must be one of {list(KINDS)}")
     if not isinstance(value, str):
@@ -89,17 +90,25 @@ def validate(value: str, kind: Kind) -> Validation:
     return Validation(reason is None, _formatted(digits, kind), reason)
 
 
+def _kinds(match: re.Match[str]) -> tuple[Kind, ...]:
+    if match.lastgroup == "business":
+        return ("business",)
+    if match.group()[7] not in CENTURIES:
+        return ("corporate",)
+    if validate(match.group(), "resident").valid and validate(match.group(), "corporate").valid:
+        return ("resident", "corporate")
+    return ("resident",)
+
+
 def detect(text: str) -> tuple[Identifier, ...]:
-    """A hyphenated 13-digit number is a resident number if its 7th digit is a gender digit."""
+    """A 13-digit number valid both as resident and as corporate is given twice, resident first."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
     found: list[Identifier] = []
     for match in FOUND.finditer(text):
-        kind: Kind = "business" if match.lastgroup == "business" else "resident"
-        if kind == "resident" and match.group()[7] not in CENTURIES:
-            kind = "corporate"
-        checked = validate(match.group(), kind)
-        found.append(Identifier(kind, checked.value, checked.valid, match.start(), match.end()))
+        for kind in _kinds(match):
+            checked = validate(match.group(), kind)
+            found.append(Identifier(kind, checked.value, checked.valid, match.start(), match.end()))
     return tuple(found)
 
 

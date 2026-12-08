@@ -28,6 +28,13 @@ from motif.packs.en import number
         ("minus 5", "-5"),
         ("negative twelve", "-12"),
         ("-12", "-12"),
+        ("thousand", "1000"),
+        ("hundred", "100"),
+        ("5 hundred", "500"),
+        ("5 thousand", "5000"),
+        ("1 million 5 hundred", "1000500"),
+        ("2.5 hundred", "250"),
+        ("1,000", "1000"),
     ],
 )
 def test_an_english_number_is_read_exactly(text: str, value: str) -> None:
@@ -35,7 +42,10 @@ def test_an_english_number_is_read_exactly(text: str, value: str) -> None:
     assert (reading.value, str(reading.value), reading.exact) == (Decimal(value), value, True)
 
 
-@pytest.mark.parametrize("text", ["about 3 million", "Around 40", "30 or so", "forty odd", "~5"])
+@pytest.mark.parametrize(
+    "text",
+    ["about 3 million", "Around 40", "30 or so", "forty odd", "~5", "approx 5000", "approx. 300"],
+)
 def test_words_of_approximation_make_a_reading_inexact(text: str) -> None:
     assert number.parse(text).exact is False
 
@@ -54,8 +64,9 @@ def test_the_reading_keeps_its_span() -> None:
         ("twenty thirty", "has two numbers in a row"),
         ("hundred hundred", "misplaces 'hundred'"),
         ("five hundred twenty hundred", "misplaces 'hundred'"),
-        ("million thousand", "misplaces 'million'"),
-        ("thousand", "misplaces 'thousand'"),
+        ("million thousand", "misplaces 'thousand'"),
+        ("thousand million", "misplaces 'million'"),
+        ("150 hundred", "misplaces 'hundred'"),
         ("and five", "has a misplaced 'and'"),
         ("five and", "has a misplaced 'and'"),
         ("a", "has a misplaced 'a'"),
@@ -126,3 +137,81 @@ def test_a_word_prefix_needs_a_space_after_it(text: str) -> None:
 def test_symbols_and_whole_words_still_mark_a_number() -> None:
     assert (number.parse("~5").exact, number.parse("-5").value) == (False, Decimal(-5))
     assert [found.exact for found in number.extract("roundabout 5 and about 6")] == [True, False]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("profits fell to -3.2 percent", [("-3.2", "-3.2", True)]),
+        ("temperatures of minus five", [("minus five", "-5", True)]),
+        ("Negative 12 votes", [("Negative 12", "-12", True)]),
+        ("about -5 degrees", [("-5", "-5", False)]),
+        ("(-7)", [("-7", "-7", True)]),
+        ("1.5-2.0 metres", [("1.5", "1.5", True), ("2.0", "2", True)]),
+        ("pages 3 - 5", [("3", "3", True), ("5", "5", True)]),
+        ("x-5", []),
+        ("five minus three", [("five", "5", True), ("three", "3", True)]),
+        ("5 -3", [("5", "5", True), ("3", "3", True)]),
+        ("5, then minus 3", [("5", "5", True), ("minus 3", "-3", True)]),
+    ],
+)
+def test_extracted_numbers_keep_their_sign(
+    text: str, expected: list[tuple[str, str, bool]]
+) -> None:
+    assert found(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("weighs 2.5kg", [("2.5", "2.5", True)]),
+        ("12,345kg", [("12,345", "12345", True)]),
+        ("1,234,567km", [("1,234,567", "1234567", True)]),
+        ("$3.5bn deal", [("3.5", "3.5", True)]),
+        ("1.5x faster", [("1.5", "1.5", True)]),
+        ("the 21st century and the 3rd day", []),
+        ("1,2,3", [("1", "1", True), ("2", "2", True), ("3", "3", True)]),
+        ("5,6 and 7", [("5", "5", True), ("6", "6", True), ("7", "7", True)]),
+        ("Section 3.2.1 and 1.2.3.4", []),
+        ("version 2. Then 3.", [("2", "2", True), ("3", "3", True)]),
+    ],
+)
+def test_digits_are_read_whole_and_never_merged(
+    text: str, expected: list[tuple[str, str, bool]]
+) -> None:
+    assert found(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "exact"),
+    [
+        ("about $5 million", False),
+        ("around €40", False),
+        ("approx 5000 people", False),
+        ("approx. 300 people", False),
+        ("approximately 3", False),
+        ("$5 million", True),
+    ],
+)
+def test_approximation_words_reach_past_currency_symbols(text: str, exact: bool) -> None:
+    assert [item.exact for item in number.extract(text)] == [exact]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "the twenty-first century",
+        "two-thirds of voters",
+        "one-half",
+        "one hundred twenty-fifth anniversary",
+        "no-one came",
+        "No-one",
+    ],
+)
+def test_ordinals_fractions_and_no_one_are_not_numbers(text: str) -> None:
+    assert found(text) == []
+
+
+def test_a_compound_word_that_is_not_an_ordinal_still_counts() -> None:
+    assert found("a twenty-five-year plan") == [("twenty-five", "25", True)]
+    assert found("a five-month course") == [("five", "5", True)]

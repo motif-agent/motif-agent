@@ -1,4 +1,6 @@
-from collections.abc import Callable
+import gzip
+import json
+from collections.abc import AsyncIterator, Callable
 from decimal import Decimal
 from typing import Any
 from urllib.parse import parse_qs
@@ -309,3 +311,106 @@ async def test_the_default_upstream_is_made_when_first_used_and_closed(
     assert len(made) == 1
     await keyed.aclose()
     assert made[0].closed
+
+
+def sized(content: bytes, **headers: str) -> Handler:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, content=content, headers=headers)
+
+    return handler
+
+
+def streamed(size: int, count: int) -> Handler:
+    async def chunks() -> AsyncIterator[bytes]:
+        for _ in range(count):
+            yield b" " * size
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, content=chunks())
+
+    return handler
+
+
+@pytest.mark.parametrize(
+    ("handler", "status"),
+    [
+        (sized(b"[" * 200_000), "invalid"),
+        (sized(b" " * (transport.MAX_RESPONSE_BYTES + 1)), "too large"),
+        (sized(b"{}", **{"content-length": str(10**12)}), "too large"),
+        (sized(b"{}", **{"content-length": "9" * 5000}), "too large"),
+        (streamed(1024 * 1024, 11), "too large"),
+    ],
+)
+async def test_deep_or_oversized_responses_are_response_errors(
+    handler: Handler, status: str
+) -> None:
+    setup = Setup(handler)
+
+    @setup.app.agent
+    async def recent(ctx: Context) -> filing.FilingPage:
+        return await dart.filing.fetch(ctx, SAMSUNG, "20240101", "20240131")
+
+    with pytest.raises(response.ResponseError) as raised:
+        await setup.app.arun(recent)
+    assert raised.value.status == status
+    assert KEY not in str(raised.value)
+
+
+async def test_an_oversized_response_from_another_transport_is_refused() -> None:
+    setup = Setup(answering(FILINGS), register=False)
+    setup.app.provider(
+        dart.PROVIDER,
+        origins=[dart.ORIGIN],
+        transport=httpx2.MockTransport(sized(b" " * (transport.MAX_RESPONSE_BYTES + 1))),
+    )
+
+    @setup.app.agent
+    async def recent(ctx: Context) -> filing.FilingPage:
+        return await dart.filing.fetch(ctx, SAMSUNG, "20240101", "20240131")
+
+    with pytest.raises(response.ResponseError, match="larger than 10485760 bytes") as raised:
+        await setup.app.arun(recent)
+    assert raised.value.status == "too large"
+
+
+async def test_a_compressed_response_is_passed_on_decoded() -> None:
+    body = gzip.compress(json.dumps(FILINGS).encode("utf-8"))
+    setup = Setup(sized(body, **{"content-encoding": "gzip"}))
+
+    @setup.app.agent
+    async def recent(ctx: Context) -> filing.FilingPage:
+        return await dart.filing.fetch(ctx, SAMSUNG, "20240101", "20240131")
+
+    page = await setup.app.arun(recent)
+    assert page.total_count == 1
+
+
+def failing(error: Exception) -> httpx2.MockTransport:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise error
+
+    return httpx2.MockTransport(handler)
+
+
+@pytest.mark.parametrize(
+    ("raised", "kind", "message"),
+    [
+        (httpx2.ConnectError(f"refused {KEY} and {KEY}"), httpx2.ConnectError, "refused <hidden>"),
+        (httpx2.ReadTimeout(f"crtfc_key={KEY}"), httpx2.ReadTimeout, "crtfc_key=<hidden>"),
+        (ValueError(f"bad {KEY}"), ValueError, "bad <hidden>"),
+        (KeyError(KEY), RuntimeError, "^packs/dart/transport.py: upstream: KeyError: '<hidden>'"),
+    ],
+)
+async def test_upstream_errors_are_raised_again_without_the_key(
+    raised: Exception, kind: type[Exception], message: str
+) -> None:
+    keyed = dart.KeyTransport(KEY, upstream=failing(raised))
+    request = httpx2.Request("GET", f"{dart.ORIGIN}/api/list.json")
+    with pytest.raises(kind, match=message) as caught:
+        await keyed.handle_async_request(request)
+    assert caught.value is not raised
+    assert KEY not in str(caught.value)
+    assert (caught.value.__cause__, caught.value.__context__) == (None, None)
+    if isinstance(caught.value, httpx2.RequestError):
+        with pytest.raises(RuntimeError):
+            caught.value.request  # noqa: B018

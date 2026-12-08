@@ -11,9 +11,9 @@ type Patterns = Mapping[str, Sequence[str]]
 DEFAULT_MASK = "[{kind}]"
 EMAIL = (r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}",)
 CARD_NUMBER = (
-    r"(?<!\d)(?:\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}"
-    r"|3[47]\d{2}[-\s]?\d{6}[-\s]?\d{5}"
-    r"|3(?:0[0-5]|[68]\d)\d[-\s]?\d{6}[-\s]?\d{4})(?!\d)",
+    r"(?<!\d)(?:\d{15,16}"
+    r"|\d{4}(?:[-\s]\d{4}){3}(?:[-\s]\d{3})?"
+    r"|\d{4}[-\s]\d{6}[-\s]\d{4,5})(?!\d)",
 )
 DEFAULT_PATTERNS: Patterns = MappingProxyType({"email": EMAIL, "card_number": CARD_NUMBER})
 

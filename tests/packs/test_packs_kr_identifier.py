@@ -93,3 +93,23 @@ def test_numbers_in_text_are_found_and_checked() -> None:
 @pytest.mark.parametrize("text", ["010-1234-5678", "2026-12-08", "1-124-81-00998", "1248100998"])
 def test_other_numbers_are_not_found(text: str) -> None:
     assert identifier.detect(text) == ()
+
+
+def test_a_number_valid_as_resident_and_as_corporate_is_given_as_both() -> None:
+    found = identifier.detect("번호 110111-2345670")
+    assert [(item.kind, item.value, item.valid, item.start) for item in found] == [
+        ("resident", "110111-2345670", True, 3),
+        ("corporate", "110111-2345670", True, 3),
+    ]
+    assert [item.kind for item in identifier.detect("110111-2345671")] == ["resident"]
+
+
+def test_a_birth_date_in_the_future_is_not_refused_without_a_clock() -> None:
+    assert identifier.validate("991231-3000000", "resident").valid
+
+
+def test_identifier_tables_are_read_only() -> None:
+    with pytest.raises(TypeError):
+        identifier.CENTURIES["9"] = 1800  # type: ignore[index]
+    with pytest.raises(TypeError):
+        identifier.CHECKS["passport"] = identifier.CHECKS["business"]  # type: ignore[index]

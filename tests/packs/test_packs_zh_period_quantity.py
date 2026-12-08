@@ -16,6 +16,18 @@ from motif.packs.zh import pack, period, quantity
         ("一年半", "P1Y6M"),
         ("半年", "P6M"),
         ("两年三个月十天", "P2Y3M10D"),
+        ("两个礼拜", "P14D"),
+        ("一個禮拜", "P7D"),
+        ("三礼拜", "P21D"),
+        ("一个半月", "P1M15D"),
+        ("两个半月", "P2M15D"),
+        ("半个月", "P15D"),
+        ("一年零三个月", "P1Y3M"),
+        ("一年零三天", "P1Y3D"),
+        ("一年 两个月", "P1Y2M"),
+        ("一年半零十天", "P1Y6M10D"),
+        ("三年半个月", "P3Y15D"),
+        (" 两周 ", "P14D"),
     ],
 )
 def test_a_length_of_time_is_read(text: str, iso: str) -> None:
@@ -33,6 +45,16 @@ def test_a_length_of_time_is_read(text: str, iso: str) -> None:
         ("一年半半年", "gives 月 twice"),
         ("1.5年", "needs whole counts"),
         ("苹果天", "has no count in '苹果'"),
+        ("半年一年", "gives 年 twice"),
+        ("一年半年", "gives 年 twice"),
+        ("半天", "has half a day"),
+        ("两天半天", "has half a day"),
+        ("半个月三天", "gives 天 twice"),
+        ("一个半月十天", "gives 天 twice"),
+        ("三个月半个月", "gives 月 twice"),
+        ("零三个月", "has no count in '零三'"),
+        ("三个月x", "is not a length of time"),
+        ("三半年", "has a number before 半年"),
     ],
 )
 def test_text_that_is_not_a_length_of_time_is_refused(text: str, message: str) -> None:
@@ -56,11 +78,26 @@ def test_text_that_is_not_a_length_of_time_is_refused(text: str, message: str) -
         ("2升", "2", "L"),
         ("百分之三十", "30", "%"),
         ("20％", "20", "%"),
+        ("百分之三点五", "3.5", "%"),
+        ("5m²", "5", "m2"),
+        ("5km²", "5", "km2"),
+        ("5 l", "5", "L"),
+        ("5KG", "5", "kg"),
+        ("5Kg", "5", "kg"),
+        ("5㎏", "5", "kg"),
+        ("5㎞", "5", "km"),
+        ("10公分", "10", "cm"),
+        ("5ML", "5", "mL"),
     ],
 )
 def test_an_amount_with_a_unit_is_read(text: str, value: str, unit: str) -> None:
     reading = quantity.parse(text)
     assert (str(reading.value), reading.unit) == (value, unit)
+
+
+@pytest.mark.parametrize("text", ["5公斤左右", "约5公斤", "5公斤上下", "三十多公斤"])
+def test_words_of_approximation_around_a_quantity_make_it_inexact(text: str) -> None:
+    assert quantity.parse(text).exact is False
 
 
 def test_a_quantity_keeps_its_span_and_approximation() -> None:
@@ -75,6 +112,8 @@ def test_a_quantity_keeps_its_span_and_approximation() -> None:
         ("三斤", "ends in no known unit"),
         ("百分之", "has no number in ''"),
         ("3 cm2", "has no number before 'm2'"),
+        ("左右", "ends in no known unit"),
+        ("5M", "ends in no known unit"),
     ],
 )
 def test_text_without_a_number_and_unit_is_refused(text: str, message: str) -> None:

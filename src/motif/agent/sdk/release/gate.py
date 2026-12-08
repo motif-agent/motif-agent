@@ -15,6 +15,7 @@ from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.development import declared_registry
 from motif.agent.sdk.execution.runtime import DEFAULT_CLOSING_SECONDS, DEFAULT_PRINCIPAL, Runtime
+from motif.agent.sdk.profile import Profile
 from motif.agent.sdk.security.config import SecurityConfig
 
 GATE_LAYER = "output-gate"
@@ -54,7 +55,9 @@ class OutputGate:
         audit: AuditSink | None = None,
         normalize: Callable[[Any], Any] | None = None,
         runtime: Runtime | None = None,
+        profile: Profile | None = None,
     ) -> None:
+        """``profile`` configures the verifiers, as ``Runtime.local(profile=)`` does."""
         if type(mode) is not GateMode:
             raise SdkError("sdk/release/gate.py: mode: must be a GateMode member")
         self._normalize = normalize
@@ -66,10 +69,13 @@ class OutputGate:
                 human_review=bool(tuple(human_review)),
                 audit=audit is not None,
                 mode=mode is not GateMode.ENFORCE,
+                profile=profile is not None,
             )
             self._runtime = runtime
             return
-        self._runtime = _gate_runtime(verifiers, require, revisable, human_review, mode, audit)
+        self._runtime = _gate_runtime(
+            verifiers, require, revisable, human_review, mode, audit, profile
+        )
 
     @property
     def runtime(self) -> Runtime:
@@ -158,6 +164,7 @@ def _gate_runtime(
     human_review: Iterable[str],
     mode: GateMode,
     audit: AuditSink | None,
+    profile: Profile | None,
 ) -> Runtime:
     if not verifiers:
         raise SdkError("sdk/release/gate.py: verifiers: at least one verifier is required")
@@ -189,4 +196,5 @@ def _gate_runtime(
         policy_layers=[layer],
         security=security,
         audit=audit,
+        profile=profile,
     )

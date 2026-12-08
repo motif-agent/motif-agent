@@ -1,24 +1,27 @@
 from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Any
 
 MODULE = "packs/dart/response.py"
 OK = "000"
 NO_DATA = "013"
-STATUSES = {
-    "000": "normal",
-    "010": "unregistered key",
-    "011": "key not usable",
-    "012": "address not allowed",
-    "013": "no data",
-    "014": "file does not exist",
-    "020": "request limit exceeded",
-    "021": "too many companies requested",
-    "100": "invalid field value",
-    "101": "inappropriate access",
-    "800": "system maintenance",
-    "900": "undefined error",
-    "901": "key expired",
-}
+STATUSES = MappingProxyType(
+    {
+        "000": "normal",
+        "010": "unregistered key",
+        "011": "key not usable",
+        "012": "address not allowed",
+        "013": "no data",
+        "014": "file does not exist",
+        "020": "request limit exceeded",
+        "021": "too many companies requested",
+        "100": "invalid field value",
+        "101": "inappropriate access",
+        "800": "system maintenance",
+        "900": "undefined error",
+        "901": "key expired",
+    }
+)
 
 
 class ResponseError(RuntimeError):

@@ -84,7 +84,7 @@
 
 - `date.resolve`
   - `rules=` 인자로 날짜 규칙을 받습니다.
-  - `rules`를 빼면 `2026-03-01` 같은 ISO 8601 날짜 하나만 규칙으로 읽고(`date.resolve_by_iso`), 나머지는 `model`이 있으면 모델에 묻습니다.
+  - `rules`를 빼면 `2026-03-01` 같은 ISO 8601 날짜 하나만 규칙으로 읽고(`resolve_date.resolve_by_iso`), 나머지는 `model`이 있으면 모델에 묻습니다.
   - `resolve_by_rules`는 없어졌습니다.
   - 블록 설명은 "Resolve a date expression to a date"로 바꿨습니다. role은 그대로입니다.
 - `pii.DEFAULT_PATTERNS`는 국가와 무관한 `email`과 `card_number`뿐입니다. `mobile_phone`, `resident_number`, `landline_phone`은 `kr.patterns.KOREAN_PATTERNS`로 옮겼습니다.
@@ -121,6 +121,45 @@
 - 코드 주석을 지웠습니다. 도구 지시 주석(`type: ignore`, `noqa`, `pragma`)은 남겼습니다.
 - docstring은 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 한 줄로 남겼습니다. 비공개 함수와 시그니처를 되풀이하는 docstring은 지웠습니다. 모델에 도구 설명으로 전달되는 `_tools.py`의 docstring은 그대로 둡니다.
 - 지워진 사용 예는 `docs/packs.md`와 `docs/packs.ko.md`로 옮겼습니다.
+
+### 전체 점검 결함 수정
+
+**보안**
+- `ctx.http(...)`·`MediatedHttp.client`: 중재를 우회할 수 있는 옵션(`transport`, `mounts`, `proxy`, `event_hooks`, `trust_env` 등)을 거부하고 허용 목록(headers, timeout, params, base_url, cookies, auth, follow_redirects, max_redirects)만 받습니다. 환경 프록시는 항상 무시합니다.
+- `guardrail`: 호출자가 `baseline=()`을 넘겨도 Profile의 `guardrail.baseline`이 빠지지 않습니다(`Setting(append=True)`).
+- `OutputGate(profile=)`: 출력 검증기도 Profile 설정을 씁니다.
+- `hwpx`: XML 파서 자체에서 DOCTYPE·ENTITY를 거부하고 NUL 바이트(BOM 없는 UTF-16)를 막습니다. 요소 수, 표 개수, 문서 전체 표 셀 수에 상한을 두고, 같은 구역 파일은 한 번만 읽습니다.
+- `dart`: 응답 본문을 10 MiB로 제한하고, upstream 예외에서 키가 든 요청을 지운 뒤 다시 발생시킵니다.
+
+**코어**
+- 기본값이 `None`인 인자에 `None`을 명시해도 Profile 값을 씁니다. 같은 이름의 `Setting`을 두 번 만들면 거부합니다. `Runtime`은 `profile` 타입을 먼저 검사합니다. `sdk.profile.configured`는 공개 API에서 뺐습니다.
+- `Pack`·`App`은 같은 블록 role의 중복 등록을 거부하고, `Pack(extends=base)` 뒤에는 `base`에 더 등록할 수 없습니다.
+- 닫힌 실행에서는 `ctx.http` 클라이언트를 만들 수 없습니다. `Runtime.development(providers=[MediatedHttp(...)])`로 만든 런타임에서도 `ctx.http`를 씁니다.
+- `document.parse`는 `ModelProvider`·`ParserProvider`만 받고 `media_types`를 검사합니다.
+- 기본 카드 번호 패턴에서 발급사 번호 범위를 뺐습니다. 구분자 없는 연속 숫자는 15~16자리만 카드 번호로 봅니다(13자리 바코드·주민등록번호·타임스탬프 오인 방지).
+- 공개 묶음 정리: `pii.find_pii` → `pii.detect`. `date.resolve_by_iso`, `sql.violations`, `state.next_state`, `template.placeholders`, `document.docling_provider`, `document.pymupdf_provider`는 공개 묶음에서 빠졌습니다.
+
+**검사 스크립트**
+- `check_naming`: Pack의 도구 ID·블록 role·Profile 설정 이름과, 팩·표준 블록 묶음이 내보내는 함수 이름(동사 하나)을 검사합니다. 등급 단어에 `free`, `paid`, `lite`를 더했습니다.
+- `check_boundary`: Pack은 코어 모듈의 `__all__`에 있는 이름만 import합니다. `importlib`로 Pack을 불러오는 것도 찾고, 반각 가나·한글, 한글 자모 확장, CJK 호환·확장 한자, 전각 국가번호도 찾습니다.
+- `check_style`: 도구 지시 주석 뒤의 설명을 막고, 현재 시각 읽기를 AST로 별칭까지 찾습니다. 계산된 에러 경로는 알려진 이름만 받고, 팩의 대문자 상수는 읽기 전용이어야 합니다.
+
+**ko**
+- `date.resolve`: 주를 밝히지 않은 요일은 KeyError 대신 `None`입니다. "다다음 주"·"저번 주"·"담주", "1년 후", "한 달 후", "일주일 후", "이틀 후", "2026. 12. 25."를 읽습니다.
+- `number.extract`: 단위 뒤에 다른 말이 와도 끝까지 읽습니다("2조 4천억원으로" → 2.4조). "제3조"·"구조대"는 숫자로 보지 않습니다. 부호("-", "마이너스"), 고유어 수("다섯 개", "스무 살"), "백여 명", "100만 원 정도"를 읽습니다.
+- `number.parse`: "300여", "100만 정도", "서른 셋", "영점오"를 읽고, 40자리를 넘는 수와 100자를 넘는 입력은 `ValueError`입니다. `extract`는 선형 시간입니다.
+- `period.parse`: "반년", "1년 반", "6개월 반", "3년간", "2개월 동안"을 읽고, 0이거나 어림인 기간은 거부합니다. `quantity.parse`: 제곱킬로미터, 호환 단위 기호(㎏ ㎞ ㎝ ㎜ ㎖ ℓ), 대문자 단위를 읽습니다. `hangul.compose`가 겹받침·겹모음을 합칩니다.
+
+**zh·en**
+- 28자리가 넘는 수의 `InvalidOperation`을 고쳤습니다(40자리 초과는 `ValueError`). `extract`가 부호를 유지하고, 숫자 바로 뒤 하이픈은 범위로 봅니다. 긴 입력에서 선형 시간입니다.
+- en: 단위가 붙은 수(`2.5kg`), `1,2,3`, `about $5 million`, `approx. 300`, `Sept`, `in a fortnight`, `end of month`, `a year and a half`, `5 KG`, `100 sq. ft.`를 읽고, 절 번호·`twenty-first`·`two-thirds`·`no-one`은 숫자로 보지 않습니다. `this Friday`가 지난 날이면 `None`입니다.
+- zh: `一千多万`, `三十多岁`, `三点一四`, `二〇二四年`, `十二月二十五日`, `2026/12/25`, `两个礼拜`, `一个半月`, `一年零三个月`, `5㎏`, `10公分`을 읽고, `近300`·`约合人民币700亿元`을 어림수로 봅니다.
+
+**finance·kr·dart**
+- finance: 이자를 `잔액 × 연이율 / 12`로 계산한 뒤 한 번만 반올림해, 상환표가 자기 검증기에서 실패하던 문제를 고쳤습니다. IRR은 0.2% 간격으로 훑어 가장 낮은 근을 찾습니다(현금흐름 1000개까지). 입력 크기에 상한을 두고 decimal 신호를 `ValueError`로 바꾸며, 아주 작은 이율도 정확히 계산합니다. `InterestVerifier`(버전 2)는 `places` 기본 2자리, `basis` 등 형식을 검사합니다.
+- kr: 880으로 시작하는 13자리 바코드를 주민등록번호로 보지 않습니다. 지역번호를 실제 번호 체계에서 만들고, 080·060·050x 안심번호·15xx/16xx/18xx와 구분자 앞뒤 공백을 인식합니다. 주민·법인 양쪽으로 유효한 번호는 둘 다 보고합니다.
+- dart: 숫자는 ASCII만 받고, 빈 목록에서도 페이지 정보를 유지합니다. 너무 깊은 JSON은 `ResponseError("invalid")`입니다.
+- 모든 팩의 모듈 상수는 읽기 전용(`MappingProxyType`, tuple, frozenset)입니다.
 
 ### Pack 점검 수정
 

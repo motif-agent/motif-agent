@@ -1,6 +1,5 @@
 import asyncio
 import base64
-import binascii
 
 from motif.packs.hwpx import _archive, table, text
 
@@ -13,7 +12,7 @@ def _decoded(data_base64: str) -> bytes:
         raise ValueError(f"{MODULE}: data_base64: must be base64 text of at most {MAX_BASE64}")
     try:
         return base64.b64decode(data_base64, validate=True)
-    except binascii.Error:
+    except ValueError:
         raise ValueError(f"{MODULE}: data_base64: not valid base64") from None
 
 

@@ -139,3 +139,30 @@ def test_an_amount_too_large_to_round_is_a_value_error() -> None:
         schedule.generate("1e60", "0.05", 12, places=12)
     with pytest.raises(ValueError, match="too many digits"):
         repayment.calculate("1e60", "0.05", 12, places=12)
+
+
+def test_interest_on_an_exact_half_cent_rounds_up() -> None:
+    plan = schedule.generate("162", "0.07", 1)
+    assert plan.rows[0].interest == Decimal("0.95")
+    assert plan.rows[0].payment == Decimal("162.95")
+
+
+@pytest.mark.parametrize("rate", ["1e-45", "1e-49", "1e-100"])
+def test_a_tiny_positive_rate_gives_the_even_split(rate: str) -> None:
+    plan = schedule.generate("1000", rate, 12)
+    balanced(plan)
+    assert plan.rows[0].payment == Decimal("83.33")
+    assert plan.rows[-1].payment == Decimal("83.37")
+
+
+def test_a_tiny_rate_on_a_large_loan_keeps_its_interest_share() -> None:
+    plan = schedule.generate("1e25", "1e-20", 12, places=0)
+    balanced(plan)
+    assert plan.rows[0].payment == Decimal("833333333333333333337847")
+
+
+def test_months_and_rates_beyond_the_bounds_are_refused() -> None:
+    with pytest.raises(ValueError, match="^packs/finance/schedule.py: principal: must have at"):
+        schedule.generate("1e101", "0.05", 12)
+    with pytest.raises(ValueError, match="^packs/finance/schedule.py: annual_rate: must be at"):
+        schedule.generate("1000", "0." + "0" * 200 + "1", 12)

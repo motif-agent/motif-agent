@@ -2,6 +2,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
+from types import MappingProxyType
 from typing import Any, Literal
 
 from motif.agent.sdk import Context
@@ -11,14 +12,17 @@ from motif.packs.dart.transport import PROVIDER
 
 MODULE = "packs/dart/statement.py"
 PATH = "/api/fnlttSinglAcnt.json"
-YEAR = re.compile(r"^\d{4}$")
+YEAR = re.compile(r"[0-9]{4}")
+ORDER = re.compile(r"[0-9]{1,9}")
 FIRST_YEAR = 2015
-REPORTS = {
-    "11011": "annual",
-    "11012": "half-year",
-    "11013": "first quarter",
-    "11014": "third quarter",
-}
+REPORTS = MappingProxyType(
+    {
+        "11011": "annual",
+        "11012": "half-year",
+        "11013": "first quarter",
+        "11014": "third quarter",
+    }
+)
 Division = Literal["CFS", "OFS"]
 DIVISIONS = frozenset({"CFS", "OFS"})
 
@@ -68,7 +72,7 @@ def _amount_text(value: Decimal | None) -> str | None:
 
 
 def _division(value: str | None) -> str | None:
-    if value is not None and value not in DIVISIONS:
+    if value is not None and (not isinstance(value, str) or value not in DIVISIONS):
         raise ValueError(f"{MODULE}: division: {value!r} must be CFS or OFS")
     return value
 
@@ -77,7 +81,7 @@ def encode(corp_code: str, year: str | int, report: str) -> dict[str, str]:
     text = str(year) if isinstance(year, int) and not isinstance(year, bool) else year
     if not isinstance(text, str) or not YEAR.fullmatch(text) or int(text) < FIRST_YEAR:
         raise ValueError(f"{MODULE}: year: {year!r} must be a year from {FIRST_YEAR}, as YYYY")
-    if report not in REPORTS:
+    if not isinstance(report, str) or report not in REPORTS:
         raise ValueError(f"{MODULE}: report: {report!r} must be one of {sorted(REPORTS)}")
     return {"corp_code": corporation.validate(corp_code), "bsns_year": text, "reprt_code": report}
 
@@ -93,8 +97,8 @@ def _text(row: Mapping[str, Any], name: str) -> str:
 
 def _account(row: Mapping[str, Any]) -> Account:
     order = _text(row, "ord")
-    if order and not order.isdigit():
-        raise ValueError(f"{MODULE}: ord: {order!r} is not a whole number")
+    if order and not ORDER.fullmatch(order):
+        raise ValueError(f"{MODULE}: ord: {order[:20]!r} is not a whole number of 1 to 9 digits")
     return Account(
         receipt_number=_text(row, "rcept_no"),
         year=_text(row, "bsns_year"),

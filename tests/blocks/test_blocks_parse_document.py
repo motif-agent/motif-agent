@@ -136,6 +136,20 @@ async def test_parse_document_with_an_unregistered_provider_is_denied() -> None:
     assert parser.requests == []
 
 
+class LooseParser(ParserProvider):
+    media_types = {"text/plain"}  # type: ignore[assignment]
+
+
+async def test_parse_document_refuses_a_provider_of_another_kind_or_loose_media_types() -> None:
+    parser = Parser()
+    async with running() as ctx:
+        with pytest.raises(ValueError, match=r"^blocks/parse_document/block.py: provider: must"):
+            await parse_document(ctx, PDF, provider=SimpleNamespace(media_types=frozenset()))  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match="media_types must be a frozenset"):
+            await parse_document(ctx, PDF, provider=LooseParser("loose", parser.parse))
+    assert parser.requests == []
+
+
 class FakePage:
     def __init__(self, text: str) -> None:
         self.text = text

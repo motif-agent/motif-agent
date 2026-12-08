@@ -368,10 +368,6 @@
    "attempts:keyword_only=",
    "rules:keyword_only="
   ],
-  "resolve_by_iso": [
-   "expression:positional_or_keyword",
-   "today:positional_or_keyword"
-  ],
   "rules": "Setting"
  },
  "motif.agent.blocks.dispatch_tool": {
@@ -407,19 +403,12 @@
    "parse:positional_or_keyword"
   ],
   "Parsing": "TypeAliasType",
-  "docling_provider": [
-   "name:positional_or_keyword="
-  ],
   "parse": [
    "ctx:positional_or_keyword",
    "source:positional_or_keyword",
    "provider:keyword_only",
    "media_type:keyword_only=",
    "prompt:keyword_only="
-  ],
-  "pymupdf_provider": [
-   "name:positional_or_keyword=",
-   "executor:keyword_only="
   ]
  },
  "motif.agent.blocks.entity": {
@@ -769,7 +758,7 @@
    "fields:keyword_only=",
    "verifier_id:keyword_only="
   ],
-  "find_pii": [
+  "detect": [
    "text:positional_or_keyword",
    "patterns:positional_or_keyword"
   ],
@@ -972,22 +961,12 @@
    "policy:keyword_only",
    "maximum_rows:keyword_only=",
    "parameters:keyword_only="
-  ],
-  "violations": [
-   "sql:positional_or_keyword",
-   "policy:positional_or_keyword"
   ]
  },
  "motif.agent.blocks.state": {
   "DialogueState": [
    "slots:positional_or_keyword",
    "turn:positional_or_keyword="
-  ],
-  "next_state": [
-   "state:positional_or_keyword",
-   "updates:positional_or_keyword",
-   "known:keyword_only=",
-   "clear:keyword_only="
   ],
   "track": [
    "ctx:positional_or_keyword",
@@ -1018,9 +997,6 @@
  },
  "motif.agent.blocks.template": {
   "TemplateInvalid": "callable",
-  "placeholders": [
-   "template:positional_or_keyword"
-  ],
   "render": [
    "ctx:positional_or_keyword",
    "template:positional_or_keyword",
@@ -1654,7 +1630,8 @@
    "mode:keyword_only=",
    "audit:keyword_only=",
    "normalize:keyword_only=",
-   "runtime:keyword_only="
+   "runtime:keyword_only=",
+   "profile:keyword_only="
   ],
   "PolicyLayer": [
    "name:positional_or_keyword",
@@ -1832,7 +1809,8 @@
   ],
   "Setting": [
    "name:positional_or_keyword",
-   "check:keyword_only="
+   "check:keyword_only=",
+   "append:keyword_only="
   ],
   "Snapshot": [
    "content:positional_or_keyword",
@@ -1969,7 +1947,8 @@
    "mode:keyword_only=",
    "audit:keyword_only=",
    "normalize:keyword_only=",
-   "runtime:keyword_only="
+   "runtime:keyword_only=",
+   "profile:keyword_only="
   ],
   "ReleaseDecision": [
    "values:var_positional"
@@ -2091,11 +2070,8 @@
   ],
   "Setting": [
    "name:positional_or_keyword",
-   "check:keyword_only="
-  ],
-  "configured": [
-   "verifiers:positional_or_keyword",
-   "profile:positional_or_keyword"
+   "check:keyword_only=",
+   "append:keyword_only="
   ]
  },
  "motif.packs.dart": {
@@ -2177,7 +2153,7 @@
    "status:positional_or_keyword",
    "message:positional_or_keyword"
   ],
-  "STATUSES": "dict",
+  "STATUSES": "mappingproxy",
   "extract": [
    "payload:positional_or_keyword"
   ]
@@ -2208,7 +2184,7 @@
   ],
   "FIRST_YEAR": "int",
   "PATH": "str",
-  "REPORTS": "dict",
+  "REPORTS": "mappingproxy",
   "encode": [
    "corp_code:positional_or_keyword",
    "year:positional_or_keyword",

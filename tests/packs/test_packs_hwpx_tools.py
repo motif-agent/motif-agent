@@ -71,6 +71,7 @@ def test_agents_call_the_pack_tools_with_base64() -> None:
     ("value", "message"),
     [
         ("not base64!", "not valid base64"),
+        ("\u2212", "^packs/hwpx/_tools.py: data_base64: not valid base64"),
         ("A" * (_tools.MAX_BASE64 + 4), "must be base64 text"),
         (b"bytes", "must be base64 text"),
         (base64.b64encode(b"plain").decode(), "not a ZIP archive"),

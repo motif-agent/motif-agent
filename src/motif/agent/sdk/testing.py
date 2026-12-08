@@ -1,6 +1,12 @@
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from typing import Any
 
+from motif.agent.core.assurance.receipt import VerificationCalls, VerificationResult, Verifier
 from motif.agent.core.audit import AuditEvent, AuditEventType
+from motif.agent.core.digest import snapshot_of
+from motif.agent.sdk.execution.context import Context
+from motif.agent.sdk.execution.runtime import Runtime
 
 
 class Scripted:
@@ -26,3 +32,38 @@ class RecordedEvents:
 
     def types(self) -> list[AuditEventType]:
         return [event.event_type for event in self.events]
+
+
+@asynccontextmanager
+async def running(*providers: Any, name: str = "test", **options: Any) -> AsyncIterator[Context]:
+    """Opens one run of ``Runtime.development(providers=..., **options)``."""
+    runtime = Runtime.development(providers=list(providers), **options)
+    async with runtime.run(name) as ctx:
+        yield ctx
+
+
+class _NoCalls:
+    async def invoke(self, resource: str, action: str, value: Any) -> Any:
+        raise AssertionError(f"sdk/testing.py: calls: the verifier invoked {resource}.{action}")
+
+    async def lookup(self, resource: str, action: str, value: Any) -> Any:
+        raise AssertionError(f"sdk/testing.py: calls: the verifier looked up {resource}.{action}")
+
+
+async def verified(
+    verifier: Verifier,
+    subject: Any,
+    evidence: Sequence[Any] = (),
+    *,
+    calls: VerificationCalls | None = None,
+) -> VerificationResult:
+    """Verifies snapshots; a call out fails unless ``calls`` is given; a bare Verdict is wrapped."""
+    result = await verifier.verify(
+        _NoCalls() if calls is None else calls,
+        snapshot_of(subject),
+        tuple(snapshot_of(item) for item in evidence),
+    )
+    return result if isinstance(result, VerificationResult) else VerificationResult(result)
+
+
+__all__ = ["RecordedEvents", "Scripted", "running", "verified"]

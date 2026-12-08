@@ -2,11 +2,11 @@ from datetime import date
 
 import pytest
 
-from block_fakes import running, verified
 from motif.agent import App
 from motif.agent.blocks import date as dates
 from motif.agent.blocks import normalize, pii
 from motif.agent.sdk import Profile, SdkError, Verdict
+from motif.agent.sdk.testing import running, verified
 from motif.packs import ko, kr
 
 KOREA = Profile.merge(ko.profile, kr.profile)

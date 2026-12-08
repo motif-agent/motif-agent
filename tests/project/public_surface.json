@@ -1817,6 +1817,23 @@
    "append:keyword_only="
   ]
  },
+ "motif.agent.sdk.testing": {
+  "RecordedEvents": [],
+  "Scripted": [
+   "responses:var_positional"
+  ],
+  "running": [
+   "providers:var_positional",
+   "name:keyword_only=",
+   "options:var_keyword"
+  ],
+  "verified": [
+   "verifier:positional_or_keyword",
+   "subject:positional_or_keyword",
+   "evidence:positional_or_keyword=",
+   "calls:keyword_only="
+  ]
+ },
  "motif.packs.dart": {
   "KeyTransport": [
    "key:positional_or_keyword=",

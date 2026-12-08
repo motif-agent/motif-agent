@@ -2,8 +2,8 @@ import unicodedata
 
 import pytest
 
-from block_fakes import running
 from motif.agent.blocks.normalize import normalize, normalize_unicode
+from motif.agent.sdk.testing import running
 from motif.packs.ko import text
 
 

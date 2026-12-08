@@ -5,22 +5,9 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.digest import snapshot_of
 from motif.agent.sdk import Diagnostic, Verdict, VerificationResult
+from motif.agent.sdk.testing import verified
 from motif.packs.finance import InterestVerifier, RepaymentVerifier, interest, schedule
-
-
-class NoCalls:
-    async def invoke(self, resource: str, action: str, value: Any) -> Any:
-        raise AssertionError("verifier must not call out")
-
-    async def lookup(self, resource: str, action: str, value: Any) -> Any:
-        raise AssertionError("verifier must not call out")
-
-
-async def verified(verifier: Any, subject: Any) -> VerificationResult:
-    result: VerificationResult = await verifier.verify(NoCalls(), snapshot_of(subject), ())
-    return result
 
 
 def released(method: schedule.Method = "annuity", **options: Any) -> dict[str, Any]:

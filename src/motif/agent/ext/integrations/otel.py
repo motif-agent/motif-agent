@@ -2,7 +2,6 @@ import functools
 import inspect
 import json
 import logging
-import os
 import threading
 import time
 import weakref
@@ -22,10 +21,7 @@ from motif.agent.core.checks import require_count
 from motif.agent.core.digest import strict_json
 from motif.agent.core.mediation.authorization import Decision
 from motif.agent.ext.fileio import (
-    OWNER_ONLY_MODE,
-    group_or_other_access,
-    lock_exclusive_within,
-    write_fully,
+    append_owned,
 )
 from motif.agent.ext.redaction import Redactor, observable
 from motif.agent.sdk.audit.emitter import FailureTally, Outcome
@@ -719,20 +715,7 @@ class SpanFileExporter:
         return True
 
     def _append(self, lines: bytes) -> None:
-        descriptor = os.open(self._path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, OWNER_ONLY_MODE)
-        try:
-            if not lock_exclusive_within(descriptor, SPAN_LOCK_SECONDS):
-                raise BlockingIOError(
-                    f"ext/integrations/otel.py: export: {self._path}: another writer held the lock "
-                    "for "
-                    f"{SPAN_LOCK_SECONDS:g}s"
-                )
-            exposure = group_or_other_access(descriptor)
-            if exposure is not None:
-                raise PermissionError(f"ext/integrations/otel.py: export: {self._path}: {exposure}")
-            write_fully(descriptor, lines)
-        finally:
-            os.close(descriptor)
+        append_owned(self._path, lines, durable=False, lock_seconds=SPAN_LOCK_SECONDS)
 
 
 def span_file_provider(path: str | Path) -> "SdkTracerProvider":

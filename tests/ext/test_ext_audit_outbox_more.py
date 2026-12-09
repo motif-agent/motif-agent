@@ -83,6 +83,7 @@ def test_records_without_event_ids_are_quarantined(
     path = tmp_path / "audit.jsonl"
     path.write_bytes(b'{"event_id": 1}\n[1]\n' + b"[" * 50_000 + b"\n")
     quarantine_path(path).write_bytes(b"old\n")
+    quarantine_path(path).chmod(0o600)
     collected = Collector()
     with caplog.at_level(logging.WARNING, logger="motif.agent.ext.audit.outbox"):
         assert OutboxShipper(path, collected).ship_once() == 0
@@ -94,6 +95,16 @@ def test_records_without_event_ids_are_quarantined(
     ]
     assert caplog.text.count("quarantined a damaged line") == 3
     assert shipped_offset(path) == path.stat().st_size
+
+
+def test_a_quarantine_file_open_to_others_stops_shipping(tmp_path: Path) -> None:
+    path = tmp_path / "audit.jsonl"
+    path.write_bytes(b"[1]\n")
+    quarantine_path(path).write_bytes(b"")
+    quarantine_path(path).chmod(0o644)
+    with pytest.raises(OSError, match="open to group or others"):
+        OutboxShipper(path, Collector()).ship_once()
+    assert not offset_path(path).exists()
 
 
 def test_a_missing_log_ships_nothing(tmp_path: Path) -> None:

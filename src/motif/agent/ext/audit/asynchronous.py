@@ -1,7 +1,6 @@
 import asyncio
 import queue
 import threading
-import weakref
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,6 +10,7 @@ from typing import Self
 from motif.agent.core.audit import AuditEvent, AuditSink, AuditUnavailable
 from motif.agent.core.checks import require_count
 from motif.agent.core.runs import forking
+from motif.agent.core.runs.loops import PerLoop
 from motif.agent.core.runs.offload import consume_outcome, settle
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.ext.audit.outbox import LocalAuditLog, OutboxAuditSink
@@ -62,9 +62,7 @@ class ThreadedAuditSink:
         self._lock = threading.Lock()
         self._queue: queue.SimpleQueue[_Write | None] = queue.SimpleQueue()
         self._pending: set[_Write] = set()
-        self._slots: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
-            weakref.WeakKeyDictionary()
-        )
+        self._slots = PerLoop(lambda: asyncio.Semaphore(self._max_pending))
         self._thread: threading.Thread | None = None
         self._failure: BaseException | None = None
         self._closed = False
@@ -141,17 +139,9 @@ class ThreadedAuditSink:
         if self._closed:
             raise AuditUnavailable(f"{MODULE}: append: sink is closed")
 
-    def _slots_for(self, loop: asyncio.AbstractEventLoop) -> asyncio.Semaphore:
-        with self._lock:
-            slots = self._slots.get(loop)
-            if slots is None:
-                slots = asyncio.Semaphore(self._max_pending)
-                self._slots[loop] = slots
-            return slots
-
     async def _submit(self, event: AuditEvent) -> _Write:
         loop = asyncio.get_running_loop()
-        slots = self._slots_for(loop)
+        slots = self._slots.get()
         await slots.acquire()
         write = _Write(event, loop, slots)
         try:

@@ -12,6 +12,7 @@ from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.runs.run_identity import OpenRuns, RunNotOpen
 from motif.agent.core.signing import SignatureVerifier, payload_signature_holds
+from motif.agent.core.text import shortened
 
 
 class Verdict(StrEnum):
@@ -75,9 +76,7 @@ def _bounded_text(value: object) -> str:
         value = value.value
     if type(value) is not str:
         raise TypeError("core/assurance/receipt.py: diagnostic: fields must be plain strings")
-    if len(value) <= MAX_DIAGNOSTIC_FIELD_LENGTH:
-        return value
-    return value[: MAX_DIAGNOSTIC_FIELD_LENGTH - 1] + "…"
+    return shortened(value, MAX_DIAGNOSTIC_FIELD_LENGTH)
 
 
 @dataclass(frozen=True)

@@ -6,10 +6,9 @@ from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from http import HTTPStatus
-from urllib.parse import urlsplit
 
 from motif.agent.bridge.contract import Owned, RequestRefused
-from motif.agent.bridge.transport import MediatedHttp
+from motif.agent.bridge.transport import MediatedHttp, bare_origin
 from motif.agent.core.checks import require_count
 from motif.agent.core.effects import MediatedContext
 from motif.agent.core.mediation.kernel import MediationDenied
@@ -375,17 +374,8 @@ class _ModelProxy:
 
 
 def _checked_upstream(upstream: str) -> str:
-    parts = urlsplit(upstream)
-    if parts.scheme not in {"https", "http"} or not parts.netloc:
-        raise ValueError(f"{MODULE}: upstream: must be an absolute http(s) URL")
-    if parts.path not in {"", "/"} or parts.query or parts.fragment:
-        raise ValueError(f"{MODULE}: upstream: must not carry a path, query or fragment")
-    if parts.username is not None or parts.password is not None:
-        raise ValueError(
-            f"{MODULE}: upstream: must not carry a user name or password; "
-            "the proxy sends the API key itself"
-        )
-    return f"{parts.scheme}://{parts.netloc}"
+    parsed = bare_origin(MODULE, "upstream", upstream)
+    return f"{parsed.scheme}://{parsed.netloc.decode('ascii')}"
 
 
 @asynccontextmanager

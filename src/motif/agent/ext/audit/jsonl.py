@@ -1,4 +1,3 @@
-import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,12 +10,8 @@ from motif.agent.core.audit import (
 )
 from motif.agent.core.digest import canonical_bytes, strict_json
 from motif.agent.ext.fileio import (
-    OWNER_ONLY_MODE,
-    fsync_directory,
-    group_or_other_access,
-    lock_exclusive_within,
+    append_owned,
     lock_shared,
-    write_fully,
 )
 
 LINE_END = b"\n"
@@ -56,39 +51,13 @@ class JsonlAuditSink:
             ) from error
 
     def _append_lines(self, action: str, data: bytes) -> None:
-        created = not self._path.exists()
-        descriptor = os.open(self._path, os.O_RDWR | os.O_CREAT | os.O_APPEND, OWNER_ONLY_MODE)
-        try:
-            if not lock_exclusive_within(descriptor, LOCK_WAIT_SECONDS):
-                raise AuditUnavailable(
-                    f"ext/audit/jsonl.py: {action}: {self._path}: another writer held the lock "
-                    f"for {LOCK_WAIT_SECONDS:g}s"
-                )
-            exposure = group_or_other_access(descriptor)
-            if exposure is not None:
-                raise AuditUnavailable(f"ext/audit/jsonl.py: {action}: {self._path}: {exposure}")
-            if created and self._durable:
-                fsync_directory(self._path.resolve().parent)
-            size = os.fstat(descriptor).st_size
-            if size and os.pread(descriptor, 1, size - 1) != LINE_END:
-                data = LINE_END + data
-            try:
-                write_fully(descriptor, data)
-                if self._durable:
-                    os.fsync(descriptor)
-            except OSError:
-                _truncate_quietly(descriptor, size)
-                raise
-        finally:
-            os.close(descriptor)
-
-
-def _truncate_quietly(descriptor: int, size: int) -> None:
-    try:
-        os.ftruncate(descriptor, size)
-        os.fsync(descriptor)
-    except OSError:
-        return
+        append_owned(
+            self._path,
+            data,
+            durable=self._durable,
+            lock_seconds=LOCK_WAIT_SECONDS,
+            line_end=LINE_END,
+        )
 
 
 def _encoded(event: AuditEvent) -> bytes:

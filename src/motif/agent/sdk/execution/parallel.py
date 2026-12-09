@@ -3,12 +3,14 @@ import contextvars
 import functools
 import inspect
 import threading
-import weakref
 from collections.abc import AsyncIterator, Callable, Coroutine, Sequence
 from contextlib import asynccontextmanager
 from typing import Any, cast
 
+from motif.agent.core.runs.loops import PerLoop
 from motif.agent.sdk.errors import SdkError
+
+MODULE = "sdk/execution/parallel.py"
 
 
 def _validated(calls: Sequence[Any]) -> None:
@@ -19,7 +21,7 @@ def _validated(calls: Sequence[Any]) -> None:
             if inspect.iscoroutine(held):
                 held.close()
         raise SdkError(
-            f"sdk/execution/parallel.py: parallel: argument {index} must be a coroutine or a "
+            f"{MODULE}: parallel: argument {index} must be a coroutine or a "
             "callable "
             f"returning one, not {type(call).__name__}"
         )
@@ -29,8 +31,7 @@ async def _result_of(call: Any) -> Any:
     produced = call() if callable(call) else call
     if not inspect.isawaitable(produced):
         raise SdkError(
-            f"sdk/execution/parallel.py: parallel: {call!r} returned {type(produced).__name__}, "
-            "not an awaitable"
+            f"{MODULE}: parallel: {call!r} returned {type(produced).__name__}, not an awaitable"
         )
     return await produced
 
@@ -41,12 +42,20 @@ def _close_unstarted(calls: Sequence[Any]) -> None:
             call.close()
 
 
+def _noting_the_rest(action: str, failures: Sequence[BaseException]) -> BaseException:
+    """The first failure, with a note for each other one."""
+    first, *rest = failures
+    for other in rest:
+        first.add_note(
+            f"{MODULE}: {action}: another call also failed: {type(other).__name__}: {other}"
+        )
+    return first
+
+
 def _require_limit(calls: Sequence[Any], limit: int | None) -> None:
     if limit is not None and (isinstance(limit, bool) or not isinstance(limit, int) or limit < 1):
         _close_unstarted(calls)
-        raise SdkError(
-            "sdk/execution/parallel.py: parallel: limit must be a positive integer or None"
-        )
+        raise SdkError(f"{MODULE}: parallel: limit must be a positive integer or None")
 
 
 async def run_parallel(calls: Sequence[Any], limit: int | None = None) -> list[Any]:
@@ -68,13 +77,7 @@ async def run_parallel(calls: Sequence[Any], limit: int | None = None) -> list[A
             for index, call in enumerate(calls):
                 group.create_task(collect(index, call))
     except BaseExceptionGroup as grouped:
-        first, *rest = grouped.exceptions
-        for other in rest:
-            first.add_note(
-                f"sdk/execution/parallel.py: parallel: another call also failed: "
-                f"{type(other).__name__}: {other}"
-            )
-        failure = first
+        failure = _noting_the_rest("parallel", grouped.exceptions)
     finally:
         _close_unstarted(calls)
     if failure is not None:
@@ -116,13 +119,7 @@ async def run_bounded[T](
             await asyncio.gather(*unfinished, return_exceptions=True)
     failures = [cast(BaseException, task.exception()) for task in tasks if _failed(task)]
     if failures:
-        first, *rest = failures
-        for other in rest:
-            first.add_note(
-                f"sdk/execution/parallel.py: run_bounded: another call also failed: "
-                f"{type(other).__name__}: {other}"
-            )
-        raise first
+        raise _noting_the_rest("run_bounded", failures)
     return [task.result() for task in tasks]
 
 
@@ -137,24 +134,14 @@ class SharedSlots:
         self.in_flight = 0
         self.peak = 0
         self._lock = threading.Lock()
-        self._slots: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
-            weakref.WeakKeyDictionary()
-        )
-
-    def _for(self, loop: asyncio.AbstractEventLoop) -> asyncio.Semaphore:
-        with self._lock:
-            slots = self._slots.get(loop)
-            if slots is None:
-                slots = asyncio.Semaphore(self.limit)
-                self._slots[loop] = slots
-            return slots
+        self._slots = PerLoop(lambda: asyncio.Semaphore(limit))
 
     @asynccontextmanager
     async def held(self) -> AsyncIterator[None]:
         if _HOLDING_SLOT.get():
             yield
             return
-        async with self._for(asyncio.get_running_loop()):
+        async with self._slots.get():
             token = _HOLDING_SLOT.set(True)
             self._count(1)
             try:

@@ -65,17 +65,25 @@ def _origin_text(url: httpx2.URL) -> str:
         return f"{url.scheme}://{url.netloc.decode('ascii', 'replace')}"
 
 
+def bare_origin(module: str, name: str, value: str) -> httpx2.URL:
+    """An http(s) ``scheme://host[:port]``; errors never repeat a value that may hold a password."""
+    parsed = httpx2.URL(value)
+    if parsed.scheme.lower() not in DEFAULT_PORTS or not parsed.host:
+        raise ValueError(f"{module}: {name}: must be an absolute http(s) URL")
+    if parsed.userinfo or parsed.raw_path not in {b"", b"/"} or parsed.fragment:
+        raise ValueError(
+            f"{module}: {name}: must be scheme://host[:port], with no user name, password, path, "
+            "query or fragment"
+        )
+    return parsed
+
+
 def _checked_origins(origins: Iterable[str]) -> frozenset[str]:
     if isinstance(origins, str):
         raise ValueError(f"{MODULE}: origins: pass a collection of origins, not one string")
     checked: set[str] = set()
     for origin in origins:
-        parsed = httpx2.URL(origin)
-        if parsed.userinfo or parsed.raw_path not in {b"", b"/"} or parsed.fragment:
-            raise ValueError(
-                f"{MODULE}: origins: '{origin}' must be scheme://host[:port] with no path"
-            )
-        checked.add(origin_of(parsed))
+        checked.add(origin_of(bare_origin(MODULE, "origins", origin)))
     if not checked:
         raise ValueError(f"{MODULE}: origins: name at least one upstream origin")
     return frozenset(checked)

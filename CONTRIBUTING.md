@@ -169,6 +169,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 코드에서 지키는 이름 관례:
   - 고정 상한은 `MAX_*`, 바꿀 수 있는 기본값은 `DEFAULT_*`
   - 인자 검사 함수는 `require_*(module, field, value)`. 코어 어디서나 쓰는 검사는 `core/checks.py`(`is_count`, `require_count`, `require_text`, `require_flag`) 하나에 두고 같은 검사를 모듈마다 다시 만들지 않습니다. 블록끼리만 쓰는 것은 `blocks/common.py`에 둡니다
+  - 여러 곳이 쓰는 도구도 한 곳에만 둡니다: 소유자만 읽는 파일에 추가 쓰기 `ext/fileio.append_owned`, 이벤트 루프마다 하나인 값(semaphore, lock) `core/runs/loops.PerLoop`, 말줄임 자르기 `core/text.shortened`, `scheme://host[:port]` 검사 `bridge/transport.bare_origin`, 여러 실패 중 첫 실패에 나머지를 적기 `sdk/execution/parallel._noting_the_rest`
   - 오류 경로 상수는 `MODULE`
   - 락은 `self._lock` 또는 `self._<대상>_lock`
 - 예외 이름은 무엇이 일어났는지로 짓습니다. 자주 쓰는 접미사:
@@ -636,8 +637,3 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - Verifier가 `float` 값을 받습니다.
   - `npv`는 `require_rate`의 0–1 범위 대신 -1 초과면 받습니다.
 - **팩 생성기**: `new_pack.py`가 만드는 테스트 파일(`test_<팩>_pack.py`), README, `locale` 팩의 `languages`가 기존 팩과 다릅니다.
-- **남은 중복**: 고칠 때 한 곳으로 모읍니다.
-  - 파일 추가 쓰기 순서(0600으로 열기, 락, 권한 확인, 전부 쓰기, 디렉터리 fsync): `ext/audit/jsonl.py`, `ext/integrations/otel.py`, `ext/audit/outbox.py`
-  - 이벤트 루프별 semaphore·lock 캐시: `sdk/execution/parallel.py`, `ext/audit/asynchronous.py`, `sdk/audit/emitter.py`
-  - 말줄임 자르기: `ext/redaction.py`의 `bounded`, `core/assurance/receipt.py`의 `_bounded_text`
-  - 업스트림 주소 검사: `bridge/proxy.py`의 `_checked_upstream`과 `bridge/transport.py`의 `_checked_origins`

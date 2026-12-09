@@ -981,6 +981,18 @@
    "values:var_positional"
   ]
  },
+ "motif.agent.core.runs.loops": {
+  "PerLoop": [
+   "make:positional_or_keyword"
+  ]
+ },
+ "motif.agent.core.text": {
+  "TRUNCATION_MARK": "str",
+  "shortened": [
+   "text:positional_or_keyword",
+   "max_chars:positional_or_keyword"
+  ]
+ },
  "motif.agent.core.values": {
   "json_object": [
    "value:positional_or_keyword"

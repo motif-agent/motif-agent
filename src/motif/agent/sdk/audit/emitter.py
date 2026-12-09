@@ -4,7 +4,6 @@ import inspect
 import logging
 import threading
 import uuid
-import weakref
 from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
@@ -31,6 +30,7 @@ from motif.agent.core.effects import EffectState
 from motif.agent.core.mediation.authorization import Decision
 from motif.agent.core.mediation.kernel import Adapter, Operation, Route
 from motif.agent.core.runs.clock import Clock
+from motif.agent.core.runs.loops import PerLoop
 from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.errors import SdkError
 
@@ -155,9 +155,7 @@ class AuditEmitter:
         self._sink = sink
         self._asynchronous = sink is not None and inspect.iscoroutinefunction(sink.append)
         self._deferred_policy_changes: deque[tuple[str | None, datetime]] = deque()
-        self._policy_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
-            weakref.WeakKeyDictionary()
-        )
+        self._policy_locks = PerLoop(asyncio.Lock)
         self._clock = clock
         self._fail_closed = fail_closed
         self._policy_version = policy_version
@@ -526,11 +524,7 @@ class AuditEmitter:
         return True
 
     async def _arecord_policy_changes(self) -> bool:
-        loop = asyncio.get_running_loop()
-        lock = self._policy_locks.get(loop)
-        if lock is None:
-            lock = self._policy_locks[loop] = asyncio.Lock()
-        async with lock:
+        async with self._policy_locks.get():
             while self._deferred_policy_changes:
                 previous, at = self._deferred_policy_changes[0]
                 event = self._event(

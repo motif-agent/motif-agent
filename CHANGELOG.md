@@ -29,6 +29,8 @@
 - 같은 일을 하던 코드를 한 곳으로 모았습니다: 소유자 전용 파일 추가 쓰기(`ext/fileio.append_owned`: 감사 JSONL, OTel span 파일, outbox 격리 파일), 이벤트 루프별 semaphore·lock(`core/runs/loops.PerLoop`), 말줄임(`core/text.shortened`), 업스트림 주소 검사(`bridge/transport.bare_origin`), 병렬 실행의 실패 메모. outbox 격리 파일도 이제 그룹·기타 사용자에게 열려 있으면 쓰지 않고, span 파일은 쓰다 실패하면 원래 크기로 되돌립니다. 감사 정책 변경 lock은 여러 스레드에서 처음 만들 때도 하나만 생깁니다.
 - 업스트림·origin 주소 오류 메시지가 주소를 되풀이하지 않습니다. 전에는 `https://user:secret@…` 같은 주소의 비밀번호가 `MediatedHttp(origins=…)` 오류에 그대로 나왔습니다.
 - 오류 메시지에 자기 경로를 문자열로 쓰던 104개 모듈이 `MODULE` 상수를 씁니다(메시지는 같음). `scripts/check_style.py`가 자기 경로를 문자열로 직접 쓰는 것을 막습니다.
+- `scripts/new_pack.py`가 기존 팩과 같은 모양을 만듭니다: 테스트 파일은 `test_<팩>_tools.py`이고 선언 전체를 검사하며, 설명과 README 첫 줄은 `<title> <그룹> pack for motif-agent: <summary>`입니다(`--title`, `--summary`; `--description`은 없어짐). `locale` 팩은 `--languages`로 쓰는 언어를 적어야 합니다.
+- finance의 두 예외를 규칙 옆에 사유와 함께 적었습니다: Verifier는 출력 JSON의 소수(`float`)를 받아 곧바로 `Decimal`로 바꾸고, 할인율·수익률은 음수 금리 때문에 -1보다 크면 받습니다.
 - 코어의 `noqa` 53개(대부분 `except Exception`)에 사유를 적었고, `scripts/check_style.py`가 코어와 팩 모두에서 사유 없는 `noqa`를 막습니다.
 - 프록시 예외(NO_PROXY)는 표준 `urllib.request.proxy_bypass`로 판정하고, 표준이 읽지 않는 `*.도메인`, CIDR, IP 주소만 더 봅니다. `[::1]` 같은 IPv6 항목이 맞지 않던 문제를 고쳤습니다. 포트를 붙인 항목은 표준과 같이 포트 없는 호스트에 맞지 않습니다.
 

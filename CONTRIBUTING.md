@@ -224,6 +224,8 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 세 개 이상의 고정 길이 튜플을 돌려주지 않고 dataclass로 돌려줍니다(팩 [CI] `MOT102`).
 - 금액과 비율:
   - `Decimal`로 다룹니다. 팩에서는 `float()`를 쓰지 않습니다 [CI].
+  - 공개 함수는 `float` 인자를 받지 않습니다(`Decimal`, `int`, 숫자 문자열). 예외는 Verifier가 읽는 출력 JSON의 숫자입니다. 표준 JSON 해석에서 소수는 `float`가 되므로 받되, 곧바로 `Decimal(str(value))`로 바꿉니다(finance `loan/verifiers.py`).
+  - 이자율(`require_rate`)은 0–1입니다. 할인율과 수익률(`npv`, `irr`)은 음수 금리가 있으므로 -1보다 크면 받습니다.
   - 반올림 방식과 자릿수를 명시합니다. 팩은 `ROUND_HALF_UP`을 쓰고 `-0`을 돌려주지 않습니다.
   - 계산은 정밀도를 정한 `localcontext` 안에서 합니다. 숫자 읽기 팩은 `contracts.number`의 `PRECISION`과 `normalize`를 씁니다.
 - 함수 본문의 숫자는 0, 1, 2, 10, 100만 씁니다. 나머지는 이름 붙은 모듈 상수로 둡니다(팩 [CI] `MOT103`). 상수는 모듈 맨 위, import 바로 아래에 모읍니다.
@@ -394,7 +396,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ### 새 팩 체크리스트
 
-1. `uv run python scripts/new_pack.py <이름> --group <그룹>`
+1. `uv run python scripts/new_pack.py <이름> --group <그룹> --title <이름> --summary <하는 일>`(`locale` 팩은 `--languages <코드,...>`도)
 2. 주제 모듈, `_tools.py`, `profile`을 채우고 `packs/<그룹>/<팩>/tests/`에 테스트를 둡니다(커버리지 100%). `locale`, `domain`, `governance` Pack은 생성된 `glossary.py`에 원어 용어를 적습니다.
 3. `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`로 스냅샷을 갱신하고, 패키징 테스트의 팩 목록에 추가합니다.
 4. `make quality`, `uv run python scripts/test_pack.py <이름>`, `make dist-check`가 통과하는지 확인합니다.
@@ -624,16 +626,13 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 ### 14.12 `scripts/new_pack.py`가 만드는 것
 
 - 이름과 그룹은 `Pack(...)`으로 검사합니다. 이미 있는 팩, 코어 extra와 같은 이름, 표준 블록 이름은 거부합니다.
-- 생성하는 파일: `pyproject.toml`(코어와 같은 버전, `motif-agent==<버전>`, entry point, pytest 설정), README, `LICENSE` 복사본, `__init__.py`, `py.typed`, `tests/test_<팩>_pack.py`
-  - `language` 팩의 `__init__.py`에는 `languages`, `locale` 팩에는 `locales`를 적습니다.
+- 생성하는 파일: `pyproject.toml`(코어와 같은 버전, `motif-agent==<버전>`, entry point, pytest 설정), README, `LICENSE` 복사본, `__init__.py`, `py.typed`, `tests/test_<팩>_tools.py`(이름·그룹·라이선스·언어·지역 선언과 빈 도구 목록 검사)
+  - 설명과 README 첫 줄은 기존 팩과 같은 꼴입니다: `<title> <그룹> pack for motif-agent: <summary>`(`--title`, `--summary`).
+  - `language` 팩은 `languages=["<팩>"]`, `locale` 팩은 `locales=["<팩 대문자>"]`와 `--languages`로 받은 `languages`를 적습니다(`locale` 팩은 `--languages`가 필수).
   - `locale`·`domain`·`governance` 팩에는 `glossary.py`와 그 테스트도 만듭니다.
 - 루트 `pyproject.toml`에 extra, `all`, uv source, dev 그룹, `mypy_path`를 더하고 `uv lock`, `uv sync`를 실행합니다.
 
 ## 15. 알려진 예외
 
-아래는 위 규칙과 어긋나는 현재 코드입니다. 이 코드를 따라 하지 말고, 고칠 때 이 목록에서 지웁니다.
+위 규칙과 어긋나는 현재 코드를 여기에 적습니다. 이 코드를 따라 하지 말고, 고칠 때 이 목록에서 지웁니다. 지금은 없습니다. 규칙 자체의 예외(사유가 있는 것)는 각 규칙 옆에 적습니다.
 
-- **finance**
-  - Verifier가 `float` 값을 받습니다.
-  - `npv`는 `require_rate`의 0–1 범위 대신 -1 초과면 받습니다.
-- **팩 생성기**: `new_pack.py`가 만드는 테스트 파일(`test_<팩>_pack.py`), README, `locale` 팩의 `languages`가 기존 팩과 다릅니다.

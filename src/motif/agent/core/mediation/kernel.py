@@ -192,6 +192,13 @@ class Kernel:
         if len(self._outstanding) >= self._max_outstanding_permits:
             raise MediationDenied(RefusalReason.PERMIT_CAPACITY_EXCEEDED)
 
+    def cancel(self, permit_id: str, executor: str | None) -> None:
+        """Drop an unused permit so it stops counting against capacity; a wrong executor cannot."""
+        with self._lock:
+            record = self._outstanding.get(permit_id)
+            if record is not None and record.executor in (None, executor):
+                del self._outstanding[permit_id]
+
     async def execute(
         self, permit_id: str, payload: Snapshot, executor: str | None = None
     ) -> bytes:

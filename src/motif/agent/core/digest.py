@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -111,6 +112,15 @@ def _no_constant(name: str) -> Any:
     raise JsonRefused(f"{MODULE}: json: {name} is not a JSON number; send it as a string")
 
 
+def _finite_float(literal: str) -> float:
+    number = float(literal)
+    if math.isinf(number):
+        raise JsonRefused(
+            f"{MODULE}: json: the number literal overflows a float to Infinity; send it as a string"
+        )
+    return number
+
+
 def _check_depth(text: str) -> None:
     if text.count("[") + text.count("{") <= MAX_JSON_DEPTH:
         return
@@ -132,7 +142,7 @@ def strict_json(content: bytes | str, *, parse_float: Callable[[str], Any] | Non
     try:
         return json.loads(
             text,
-            parse_float=parse_float,
+            parse_float=_finite_float if parse_float is None else parse_float,
             parse_constant=_no_constant,
             object_pairs_hook=_unique_keys,
         )

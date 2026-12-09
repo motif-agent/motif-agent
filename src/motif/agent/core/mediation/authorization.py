@@ -156,6 +156,15 @@ def _caller_fields_fit(requester: PrincipalRef, payload_digest: str, tenant_id: 
     )
 
 
+def _caller_fields_encode(requester: PrincipalRef, payload_digest: str, tenant_id: str) -> bool:
+    try:
+        for field in (requester.kind, requester.id, payload_digest, tenant_id):
+            field.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _request_record(request: ApprovalRequest) -> dict[str, Any]:
     return {"type": "request", **_request_fields(request)}
 
@@ -294,6 +303,8 @@ class ApprovalLedger:
             raise ApprovalError("approval_not_required_for_route")
         if not _caller_fields_fit(requester, payload_digest, tenant_id):
             raise ApprovalError(RefusalReason.APPROVAL_FIELD_TOO_LONG)
+        if not _caller_fields_encode(requester, payload_digest, tenant_id):
+            raise ApprovalError(RefusalReason.APPROVAL_FIELD_UNENCODABLE)
         with self._lock:
             now = self._clock()
             request = ApprovalRequest(
@@ -379,6 +390,7 @@ class ApprovalLedger:
             if requirement is None:
                 raise ApprovalError("approval_request_unknown")
             self._require_decidable(request, approver, now)
+            request = self._requests[request.request_id]
             template = ApprovalGrant(
                 request_id=request.request_id,
                 request_digest=request.digest,

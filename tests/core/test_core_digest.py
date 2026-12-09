@@ -6,6 +6,8 @@ from motif.agent.core.digest import (
     MAX_JSON_DEPTH,
     MAX_OBJECT_STARTS,
     UnverifiableValue,
+    canonical_json,
+    json_copy,
     json_object_in,
     json_value_of,
     snapshot_of,
@@ -97,3 +99,38 @@ def test_strict_json_limits_depth_itself() -> None:
 def test_brackets_inside_strings_do_not_count_toward_depth() -> None:
     text = json.dumps({"a": "[" * 1000, "b": ['\\"{' * 500]})
     assert strict_json(text)["a"] == "[" * 1000
+
+
+def test_many_shallow_brackets_are_not_counted_as_depth() -> None:
+    siblings = "[" + ",".join(["[]"] * 300) + "]"
+    assert len(strict_json(siblings)) == 300
+    deepest_with_siblings = "[" * MAX_JSON_DEPTH + "]" * MAX_JSON_DEPTH
+    text = "[" + ",".join(["{}"] * 300) + "," + deepest_with_siblings[1:-1] + "]"
+    assert len(strict_json(text)) == 301
+    with pytest.raises(ValueError, match="nested deeper than 256"):
+        strict_json("[" + ",".join(["{}"] * 300) + "," + deepest_with_siblings + "]")
+
+
+def test_a_float_literal_that_would_change_names_its_digit_count() -> None:
+    with pytest.raises(
+        UnverifiableValue,
+        match=(
+            r"^core/digest.py: json_value_of: a number literal with 20 digits cannot be held "
+            r"exactly as a float, so decoding it would silently change the value; send the "
+            r"amount as a string \(for example a Decimal rendered with str\) instead$"
+        ),
+    ):
+        json_value_of('{"amount": 1234567890.1234567890e3}')
+
+
+def test_canonical_json_keeps_non_ascii_text_and_refuses_nan() -> None:
+    assert canonical_json({"이름": "값"}) == '{"이름":"값"}'
+    with pytest.raises(ValueError):
+        canonical_json({"amount": float("nan")})
+    with pytest.raises(ValueError):
+        json_copy({"amount": float("inf")})
+
+
+def test_an_upper_case_exponent_is_counted_like_a_lower_case_one() -> None:
+    with pytest.raises(UnverifiableValue, match=r"a number literal with 20 digits"):
+        json_value_of('{"amount": 1234567890.1234567890E3}')

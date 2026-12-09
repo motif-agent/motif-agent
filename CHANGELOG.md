@@ -64,6 +64,7 @@
 | NO_PROXY의 `호스트:포트` 항목이 포트와 상관없이 맞음 | 맞지 않음(표준과 같음) |
 | `ParsedNumber(...).to_dict()` 등 필드를 그대로 옮기던 `to_dict()` | `json_value(value)`(`motif.agent.core.values`, `motif.agent.blocks`에서도 가져옴). 같은 dict. 객체가 확실해야 하면 `json_object` |
 | `motif.agent.blocks.values` | `motif.agent.core.values` |
+| `fastapi.DEFAULT_STATUS_MAP`가 `dict`(고칠 수 있음) | 읽기 전용 `MappingProxyType`. 바꿔 쓰려면 `{**DEFAULT_STATUS_MAP, ...}`로 새 dict를 만들어 `status_map=`으로 넘김 |
 | `calculate(ctx, expression, variables)` | `calculate(ctx, expression, variables=...)` |
 | `tool.dispatch(ctx, tools, name, effect_id, arguments)` | `tool.dispatch(ctx, tools, name, effect_id=..., arguments=...)` |
 | `ExecutionResult(run_id, COMPLETED, output, "error")` 등 상태와 맞지 않는 필드 | `ValueError` |

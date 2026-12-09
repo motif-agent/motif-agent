@@ -7,6 +7,7 @@ try:
     from sqlglot.dialects.dialect import Dialect as Dialect
     from sqlglot.dialects.tsql import TSQL as TSQL
     from sqlglot.errors import SqlglotError as SqlglotError
+    from sqlglot.tokenizer_core import Token as Token
 except ModuleNotFoundError as error:
     if error.name != "sqlglot":
         raise
@@ -30,6 +31,10 @@ RECURSIVE_KEY = "recursive"
 ALIAS_KEY = "alias"
 USING_KEY = "using"
 TEMPORARY_KEY = "temporary"
+GLOBAL_KEY = "global_"
+HINTS_KEY = "hints"
+HARMLESS_TABLE_HINTS = frozenset({"NOLOCK", "READUNCOMMITTED"})
+PLAIN_SPACING = frozenset(" \t\r\n")
 CATALOG_KEY = "catalog"
 DB_KEY = "db"
 NAME_KEY = "this"

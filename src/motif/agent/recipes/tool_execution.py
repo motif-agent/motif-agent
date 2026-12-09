@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from motif.agent.blocks import tool
 from motif.agent.blocks.guardrail import GuardrailCheck, GuardrailResult, guardrail
+from motif.agent.blocks.guardrail import baseline as baseline_setting
 from motif.agent.blocks.tool import Offered
 from motif.agent.core.values import json_value
 from motif.agent.sdk import Context, ToolOutcomeUnconfirmed, block
@@ -64,6 +65,7 @@ def require_consistent_arguments(
 @block(
     role="tool_execution",
     description="Check a tool call, run it once through the journal and check what it returned",
+    settings=[baseline_setting],
 )
 async def run_tool(
     ctx: Context,
@@ -74,12 +76,14 @@ async def run_tool(
     effect_id: str,
     input_checks: Sequence[GuardrailCheck] = (),
     output_checks: Sequence[GuardrailCheck] = (),
+    baseline: Sequence[GuardrailCheck] = (),
 ) -> ToolRun:
+    """``baseline`` and the profile's ``guardrail.baseline`` check both the call and its result."""
     require_consistent_arguments(tools, name, effect_id, arguments)
     asked = None
-    if input_checks:
+    if input_checks or baseline:
         subject = {"tool": name, "arguments": json_value(arguments)}
-        asked = await guardrail(ctx, subject, input_checks, stage="tool_input")
+        asked = await guardrail(ctx, subject, input_checks, stage="tool_input", baseline=baseline)
         if not asked.allowed:
             ctx.annotate("tool", "not_run")
             return ToolRun(name, "not_run", None, asked)
@@ -89,8 +93,10 @@ async def run_tool(
         ctx.annotate("tool", "unconfirmed")
         return ToolRun(name, "unconfirmed", None, asked)
     answered = None
-    if output_checks:
-        answered = await guardrail(ctx, json_value(result), output_checks, stage="tool_output")
+    if output_checks or baseline:
+        answered = await guardrail(
+            ctx, json_value(result), output_checks, stage="tool_output", baseline=baseline
+        )
         if not answered.allowed:
             ctx.annotate("tool", "withheld")
             return ToolRun(name, "withheld", result, asked, answered)

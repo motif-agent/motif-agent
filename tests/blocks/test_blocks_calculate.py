@@ -122,6 +122,35 @@ def test_evaluate_refuses_overlong_and_deeply_nested_expressions() -> None:
     assert evaluate("-" * (MAX_DEPTH - 2) + "1", {}) == 1
 
 
+@pytest.mark.parametrize(
+    ("expression", "variables"),
+    [
+        ("10000000000000000000000000000 + 1", {}),
+        ("9999999999999999999999999999 * 11", {}),
+        ("x + 1", {"x": "10000000000000000000000000000"}),
+        ("-x * 3", {"x": Decimal("0.12345678901234567890123456789")}),
+        ("0.12345678901234567890123456789 - 1", {}),
+    ],
+)
+def test_evaluate_refuses_sums_and_products_it_would_have_to_round(
+    expression: str, variables: dict[str, Decimal | int | str]
+) -> None:
+    with pytest.raises(CalculationInvalid, match="cannot be computed exactly within 28"):
+        evaluate(expression, variables)
+
+
+def test_evaluate_rounds_only_where_it_divides_or_raises() -> None:
+    wide = "10000000000000000000000000000.5"
+    assert str(evaluate("x", {"x": wide})) == wide
+    assert str(evaluate("abs(x)", {"x": "-" + wide})) == wide
+    assert (
+        str(evaluate("9999999999999999999999999999 * 10", {}))
+        == "9.999999999999999999999999999E+28"
+    )
+    assert str(evaluate("1 / 3 + 1000", {})) == "1000.333333333333333333333333"
+    assert str(evaluate("x / 4", {"x": wide})) == "2500000000000000000000000000"
+
+
 def test_evaluate_refuses_a_non_string_expression() -> None:
     with pytest.raises(CalculationInvalid, match="must be a string"):
         evaluate(12, {})  # type: ignore[arg-type]
@@ -178,6 +207,11 @@ async def test_calculation_verifier_passes_a_recomputed_result(subject: Any) -> 
         ({"calculation": claim("1 / 0", "0")}, "calculation_invalid"),
         ({"calculation": claim("7 % 2", "1")}, "calculation_invalid"),
         ({"calculation": claim("2 ** 2", "5")}, "result_mismatch"),
+        ({"calculation": claim("1 / 3", "0." + "3" * 28 + "4")}, "result_mismatch"),
+        (
+            {"calculation": claim("10000000000000000000000000000 + 1", "1" + "0" * 28)},
+            "calculation_invalid",
+        ),
         ({"calculation": claim("1 + 1", 2.0)}, "calculation_invalid"),
         ({"calculation": claim("1 + 1", None)}, "calculation_invalid"),
         ({"calculation": claim("a", "1", ["a"])}, "calculation_invalid"),

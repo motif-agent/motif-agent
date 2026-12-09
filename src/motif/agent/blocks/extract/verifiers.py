@@ -10,7 +10,7 @@ EVIDENCE_ID = "evidence_id"
 
 
 def is_entity(value: Any) -> bool:
-    if not isinstance(value, dict) or not isinstance(value.get("text"), str):
+    if not isinstance(value, dict) or not isinstance(value.get("text"), str) or not value["text"]:
         return False
     start, end = value.get("start"), value.get("end")
     return (start is None and end is None) or (is_count(start) and is_count(end))

@@ -1,5 +1,66 @@
 # 변경 기록
 
+## Unreleased
+
+코드 검토에서 찾은 결함을 고쳤습니다. 동작이 달라지는 곳을 영역별로 적습니다.
+
+### 호환되지 않는 변경
+
+- `zh`·`en`의 `period.parse`는 어림 표현(`约一年`, `about 3 days`)을 `ValueError`로 거부합니다. 전에는 정확한 기간으로 돌려줬습니다(`ko`는 이미 거부).
+- `ko.date.resolve`는 여러 단위가 이어진 상대 날짜(`1년 2개월 후`), `다음 다음 주`, `전후`에 `None`을 돌려줍니다. 전에는 마지막 부분만 읽어 틀린 날짜를 냈습니다.
+- `ko`·`zh` 숫자 읽기에서 큰 단위 앞의 0은 0입니다(`0만` → 0, `0억 5천만` → 50,000,000). 전에는 1로 읽었습니다. `zh`는 큰 단위 뒤에 수 없이 오는 작은 단위(`一亿万`)를 거부합니다.
+- `hwpx.table.extract`는 본문의 표만 돌려줍니다. 머리말·각주·글상자 안의 표는 `text.extract`와 같이 읽지 않습니다.
+- SQL 정책은 토큰 사이에 공백·탭·줄바꿈 외의 문자(U+00A0, U+3000 등)가 있으면 `not_parsable`, T-SQL 잠금 힌트(`WITH (TABLOCKX)` 등)는 `not_a_select`로 거부하고, `##이름`을 허용된 표로 보지 않습니다. `ORDER BY`의 별칭 예외는 따옴표와 대소문자까지 같은 이름에만 적용합니다.
+- `calculate.evaluate`는 28자리로 반올림해야 하는 덧셈·곱셈을 `CalculationInvalid`로 거부합니다(나눗셈과 거듭제곱은 전처럼 반올림). 변수와 리터럴은 자릿수를 그대로 둡니다.
+- `ParsedDate`는 `datetime`을 받지 않습니다.
+- MCP 도구 스키마에 자기 문서 밖을 가리키는 `$ref`·`$dynamicRef`가 있으면 불러올 때 `ValueError`입니다.
+- `PolicyHolder.revoke`는 로그에 적을 수 없는 인자에 `ValueError`를 내고, `ExternalRunId`는 문자열이 아닌 id를 만들 때 거부합니다.
+- 브리지 요청 토큰은 중재되는 요청 본문·저널·녹화에 들어가지 않습니다. 이 변경 전에 녹화한 HTTP provider 호출은 다이제스트가 달라 다시 녹화해야 합니다.
+- 녹화 파일 이름에 무작위 토큰이 붙습니다(`<번호>-<다이제스트>-<토큰>.recording.json`).
+- `motif-agent run`은 결과에 NaN·Infinity가 있으면 종료 코드 1입니다(`--json`은 오류 응답을 씁니다). `dev --port`가 범위를 벗어나면 사용법 오류(2)입니다.
+- `Runtime.released`는 감사 싱크와 저널을 닫은 뒤에만 `True`입니다.
+
+### 공개와 권한
+
+- 감사 기록 실패로 막힌 공개(`audit_unavailable`)를 실행의 마지막 공개 결정으로 남깁니다. 전에는 백엔드가 이 결정을 보지 못해 검증되지 않은 출력으로 실행을 `completed`로 끝냈습니다.
+- `run_tool`은 검사를 넘기지 않아도 프로필의 `guardrail.baseline`을 두 단계 모두에서 돌립니다. `baseline` 키워드 인자를 더했습니다.
+- `PatternCheck`는 튜플·dataclass·`Decimal`도 읽고, 읽을 수 없는 대상은 `not_readable`로 막습니다. 전에는 `tuple[Document, ...]`을 그대로 통과시켰습니다.
+- `RuleRecorder.export`는 `tools` 필드를 본 적이 있으면 보지 못한 도구를 허용하지 않습니다(전에는 `"tools": []`만 보면 제한이 없었습니다). 규칙 파일에 담을 수 없는 빈 이름은 녹화할 때 거부합니다.
+- `require_released_returns`는 이 실행의 `ctx.release`가 만들지 않은 보류 결과를 거부합니다.
+- 인코딩할 수 없는 승인 요청은 기록하기 전에 `approval_field_unencodable`로 거부해, 요청 하나가 승인 원장을 멈추지 못합니다. `decide()`는 등록된 요청으로 다이제스트를 만듭니다.
+- 디스패치 시작을 기록하지 못하면 permit을 취소합니다(`Kernel.cancel`). 전에는 저널 장애 뒤 `permit_capacity_exceeded`가 TTL까지 이어졌습니다.
+- 직렬화할 수 없는 번들·기밀 해제 승인·환경 증거는 예외 대신 거부로 답합니다.
+- `strict_json`은 무한대로 넘치는 수 리터럴(`1e999`)을 거부합니다.
+- `SpanInSourceVerifier`는 텍스트가 빈 엔터티를 통과시키지 않고, `ReconciliationVerifier`는 비교할 수 없는 레코드에 예외 대신 UNKNOWN으로 답합니다.
+
+### 실행과 종료
+
+- `JournaledBackend`가 위임 사슬이 있는 principal을 저장하고 다시 읽습니다. 성공한 `ctx.retry`를 추적해 실행이 `review_required`로 남지 않습니다.
+- `@block` 안에서 받은 영수증을 바깥 에이전트의 `ctx.release`가 씁니다.
+- 백엔드 실행이 취소되면 `run.failed`를 기록하고, `Exception`이 아닌 예외로 끝난 실행도 `run.failed`입니다.
+- `aclose`가 실패하거나 취소돼도 다시 부르면 닫고, 실행 안에서 `aclose(drain_seconds=...)`를 불러도 부른 실행을 취소하지 않습니다.
+- 기본 `policy_scope`에서 자식 에이전트의 공개 결과를 그대로 돌려주는 오케스트레이터가 완료됩니다.
+- 이스케이프된 실행 id가 다른 실행의 옛 형식 효과 키를 가져가지 않습니다.
+- 설명이 붙은 `Decimal` 매개변수도 스키마에서 문자열이고, float로 바꿀 수 없는 큰 정수는 `ValueError`입니다.
+
+### 기록과 저장
+
+- 관측 텍스트가 엄격한 JSON이 아니면(NaN, 중복 키, 깊은 중첩) 통째로 가립니다. 전에는 헤더와 쿼리 값을 그대로 기록했습니다. 문자열 쿼리, 쌍이 아닌 쿼리 항목, 최상위 문자열, 객체 키도 가립니다.
+- `FileStateLog.append`를 직렬화하고, 아웃박스 백로그는 로그 잠금 아래에서 읽습니다. 레코드 키와 해시 패턴은 끝의 줄바꿈을 받지 않습니다.
+- 정적 분석기는 다시 바인딩된 상수와 컨텍스트가 아닌 객체의 `.parallel`을 `proven`으로 보지 않습니다.
+- `SpanFileExporter`는 쓸 수 없는 span을 빼고 나머지를 쓴 뒤 `FAILURE`를 돌려줍니다. `openai_embedding`은 `usage` 없는 응답을 받습니다. Postgres 저널은 모르는 저장 값을 `JournalUnavailable`로 알리고, 임대 갱신 스레드는 오류 뒤에도 계속 돕니다.
+
+### 브리지와 CLI
+
+- ASCII 밖의 헤더 바이트가 중재 클라이언트와 프록시를 그대로 지납니다. 전에는 업스트림 호출 뒤 `UnicodeEncodeError`가 났습니다.
+- `run --json`은 감사 로그를 읽을 수 없어도 응답을 씁니다. 잘못된 span 줄 하나가 `trace`를 끝내지 않습니다.
+
+### 팩
+
+- `ko.number.extract`가 금액 뒤의 수량을 붙여 읽지 않습니다(`50만 3개월` → 50만, 3).
+- `kr.identifier.detect`가 법인등록번호로만 유효한 번호를 `corporate`로 알립니다.
+- `scripts/new_pack.py`가 제목·요약의 따옴표를 이스케이프하고, 줄바꿈이 있으면 쓰기 전에 거부합니다.
+
 ## 0.3.0 - 2026-12-09
 
 호환되지 않는 변경이 있어 마이너 버전을 올렸습니다(0.x에서는 마이너 버전이 호환을 깨는 변경을 담습니다). 옮길 곳은 아래 "호환되지 않는 변경" 표에 모았고, 공개 이름과 시그니처는 `tests/project/public_surface.json`이 고정합니다.

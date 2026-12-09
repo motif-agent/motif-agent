@@ -2,6 +2,7 @@ import ast
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import (
+    MAX_PREC,
     ROUND_CEILING,
     ROUND_DOWN,
     ROUND_FLOOR,
@@ -10,8 +11,10 @@ from decimal import (
     Decimal,
     DecimalException,
     DivisionByZero,
+    Inexact,
     InvalidOperation,
     Overflow,
+    Underflow,
 )
 from types import MappingProxyType
 from typing import Any
@@ -34,26 +37,32 @@ class Scope:
     source: str
     variables: Mapping[str, Decimal]
     arithmetic: Context
+    exact: Context
 
 
 def refused(target: str, reason: str) -> CalculationInvalid:
     return CalculationInvalid(f"{MODULE}: {target}: {reason}")
 
 
-def exact_number(value: Any, arithmetic: Context) -> Decimal | None:
+def lossless() -> Context:
+    return Context(prec=MAX_PREC, traps=[InvalidOperation, Overflow, Inexact])
+
+
+def exact_number(value: Any) -> Decimal | None:
+    """The value with every digit kept; None when it is not a finite number."""
     if isinstance(value, bool) or not isinstance(value, Decimal | int | str):
         return None
     try:
-        number = arithmetic.create_decimal(value)
+        number = lossless().create_decimal(value)
     except DecimalException:
         return None
     return number if number.is_finite() else None
 
 
-def exact_variables(variables: Mapping[str, Any], arithmetic: Context) -> dict[str, Decimal]:
+def exact_variables(variables: Mapping[str, Any]) -> dict[str, Decimal]:
     numbers: dict[str, Decimal] = {}
     for name, value in variables.items():
-        number = exact_number(value, arithmetic)
+        number = exact_number(value)
         if number is None:
             raise refused(
                 "variables", f"'{name}' must be a finite Decimal, an int, or a numeric string"
@@ -81,7 +90,7 @@ def rounding_to_places(name: str, rounding: str) -> Function:
 def absolute(arithmetic: Context, arguments: Sequence[Decimal]) -> Decimal:
     if len(arguments) != 1:
         raise refused("expression", "abs takes exactly one number")
-    return arithmetic.abs(arguments[0])
+    return arguments[0].copy_abs()
 
 
 def smallest(arithmetic: Context, arguments: Sequence[Decimal]) -> Decimal:
@@ -139,7 +148,7 @@ def literal(node: ast.Constant, scope: Scope) -> Decimal:
         raise refused("expression", "only numeric literals are allowed")
     if isinstance(node.value, int):
         return Decimal(node.value)
-    return scope.arithmetic.create_decimal(ast.get_source_segment(scope.source, node) or "")
+    return lossless().create_decimal(ast.get_source_segment(scope.source, node) or "")
 
 
 def variable(node: ast.Name, scope: Scope) -> Decimal:
@@ -155,6 +164,17 @@ def function_result(node: ast.Call, scope: Scope, depth: int) -> Decimal:
     return FUNCTIONS[node.func.id](scope.arithmetic, arguments)
 
 
+def divides_or_raises(node: ast.expr) -> bool:
+    return any(
+        isinstance(inner, ast.BinOp) and isinstance(inner.op, ast.Div | ast.Pow)
+        for inner in ast.walk(node)
+    )
+
+
+def arithmetic_of(node: ast.expr, scope: Scope) -> Context:
+    return scope.arithmetic if divides_or_raises(node) else scope.exact
+
+
 def number_of(node: ast.expr, scope: Scope, depth: int) -> Decimal:
     if depth > MAX_DEPTH:
         raise refused("expression", f"must not nest deeper than {MAX_DEPTH} levels")
@@ -165,10 +185,10 @@ def number_of(node: ast.expr, scope: Scope, depth: int) -> Decimal:
     if isinstance(node, ast.BinOp) and type(node.op) in BINARY_OPERATIONS:
         left = number_of(node.left, scope, depth + 1)
         right = number_of(node.right, scope, depth + 1)
-        return BINARY_OPERATIONS[type(node.op)](scope.arithmetic, left, right)
+        return BINARY_OPERATIONS[type(node.op)](arithmetic_of(node, scope), left, right)
     if isinstance(node, ast.UnaryOp) and type(node.op) in UNARY_OPERATIONS:
         operand = number_of(node.operand, scope, depth + 1)
-        return UNARY_OPERATIONS[type(node.op)](scope.arithmetic, operand)
+        return UNARY_OPERATIONS[type(node.op)](arithmetic_of(node, scope), operand)
     if isinstance(node, ast.Call):
         return function_result(node, scope, depth + 1)
     raise refused("expression", f"{type(node).__name__} is not allowed in a calculation")
@@ -187,13 +207,22 @@ def parsed(expression: str) -> tuple[str, ast.expr]:
 
 
 def evaluate(expression: str, variables: Mapping[str, Number]) -> Decimal:
+    """Division and powers round to ``PRECISION`` digits; anything else that would is refused."""
     arithmetic = Context(
         prec=PRECISION, rounding=ROUND_HALF_UP, traps=[InvalidOperation, DivisionByZero, Overflow]
     )
+    exact = arithmetic.copy()
+    exact.traps[Inexact] = True
     source, body = parsed(expression)
-    scope = Scope(source, exact_variables(variables, arithmetic), arithmetic)
+    scope = Scope(source, exact_variables(variables), arithmetic, exact)
     try:
         return number_of(body, scope, 1)
+    except (Overflow, Underflow) as error:
+        raise refused("expression", "cannot be computed as a finite decimal") from error
+    except Inexact as error:
+        raise refused(
+            "expression", f"cannot be computed exactly within {PRECISION} significant digits"
+        ) from error
     except DivisionByZero as error:
         raise refused("expression", "divides by zero") from error
     except DecimalException as error:

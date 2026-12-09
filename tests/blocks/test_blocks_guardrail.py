@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -17,6 +18,7 @@ from motif.agent.blocks.guardrail import (
     guardrail,
 )
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
+from motif.agent.blocks.repository.search import Document
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import MODEL_ACTION, Verdict
 
@@ -81,6 +83,29 @@ async def test_a_pattern_rule_scans_nested_values_keys_and_numbers() -> None:
         nested = await guardrail(ctx, {"a": [{"b": 1234567812345678}]}, [card], stage="retrieval")
         clean = await guardrail(ctx, {"a": [{"b": 12}], "flag": True}, [card], stage="retrieval")
     assert nested.decision is GuardrailDecision.BLOCK
+    assert clean.allowed
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [
+        ("call 010-1234-5678",),
+        (Document("d1", "call 010-1234-5678"),),
+        Document("d1", "call 010-1234-5678"),
+        {"when": [Decimal("1"), ("x", {"y": "010-1234-5678"})]},
+    ],
+)
+async def test_a_pattern_rule_scans_tuples_and_dataclasses(subject: Any) -> None:
+    async with running() as ctx:
+        result = await guardrail(ctx, subject, [PHONE], stage="retrieval")
+    assert result.findings == (GuardrailFinding("pii", "phone", GuardrailDecision.BLOCK),)
+
+
+async def test_a_pattern_rule_blocks_a_subject_it_cannot_read() -> None:
+    async with running() as ctx:
+        result = await guardrail(ctx, {"body": b"010-1234-5678"}, [SOFT], stage="tool_output")
+        clean = await guardrail(ctx, (Document("d1", "hello"),), [SOFT], stage="retrieval")
+    assert result.findings == (GuardrailFinding("tone", "not_readable", GuardrailDecision.BLOCK),)
     assert clean.allowed
 
 

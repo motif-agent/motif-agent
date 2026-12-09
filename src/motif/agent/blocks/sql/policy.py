@@ -9,6 +9,9 @@ from motif.agent.blocks.sql.vocabulary import (
     DB_KEY,
     FETCH_COUNT_KEY,
     FROM_KEY,
+    GLOBAL_KEY,
+    HARMLESS_TABLE_HINTS,
+    HINTS_KEY,
     JOINS_KEY,
     LATERAL_ROW_SOURCES,
     LATERALS_KEY,
@@ -17,6 +20,7 @@ from motif.agent.blocks.sql.vocabulary import (
     LIMIT_KEY,
     LIMIT_OPTIONS_KEY,
     PERCENT_KEY,
+    PLAIN_SPACING,
     POSITIONAL_COLUMNS,
     READ_ONLY_QUERY_PARTS,
     RECURSIVE_KEY,
@@ -32,6 +36,7 @@ from motif.agent.blocks.sql.vocabulary import (
     WRITING_NODES,
     Dialect,
     SqlglotError,
+    Token,
     exp,
 )
 
@@ -144,11 +149,24 @@ def writes_or_hides_a_statement(
     return isinstance(node, WRITING_NODES)
 
 
+def takes_a_lock(table: exp.Table) -> bool:
+    return any(
+        isinstance(hint, exp.WithTableHint)
+        and not all(
+            isinstance(option, exp.Var) and option.name.upper() in HARMLESS_TABLE_HINTS
+            for option in hint.expressions
+        )
+        for hint in table.args.get(HINTS_KEY) or []
+    )
+
+
 def reads_only(statement: exp.Expr, statement_words: frozenset[str] = STATEMENT_WORDS) -> bool:
     outermost = statement
     while isinstance(outermost, exp.Subquery):
         outermost = outermost.this
     if not isinstance(outermost, exp.Select | exp.SetOperation):
+        return False
+    if any(takes_a_lock(table) for table in statement.find_all(exp.Table)):
         return False
     return not any(writes_or_hides_a_statement(node, statement_words) for node in statement.walk())
 
@@ -175,7 +193,12 @@ def qualified_name(table: exp.Table) -> str | None:
     if parts[-1] is None:
         return None
     named = [part for part in parts if part is not None]
-    if any(not isinstance(part, exp.Identifier) or part.args.get(TEMPORARY_KEY) for part in named):
+    if any(
+        not isinstance(part, exp.Identifier)
+        or part.args.get(TEMPORARY_KEY)
+        or part.args.get(GLOBAL_KEY)
+        for part in named
+    ):
         return None
     return ".".join(part.name.lower() for part in named)
 
@@ -280,13 +303,29 @@ def enclosing_selects(node: exp.Expr) -> Iterator[exp.Select]:
         inner = outer
 
 
+def output_names(query: exp.Query) -> Iterator[exp.Identifier]:
+    for select in query.selects:
+        named = select.args.get(ALIAS_KEY) if isinstance(select, exp.Alias) else select.this
+        if isinstance(select, exp.Alias | exp.Column) and isinstance(named, exp.Identifier):
+            yield named
+
+
+def is_the_same_name(one: exp.Identifier, other: exp.Identifier) -> bool:
+    if one.quoted or other.quoted:
+        return bool(one.quoted and other.quoted) and one.name == other.name
+    return one.name.lower() == other.name.lower()
+
+
 def names_an_output(column: exp.Column) -> bool:
     ordered = column.parent
     order = ordered.parent if isinstance(ordered, exp.Ordered) else None
     query = order.parent if isinstance(order, exp.Order) else None
     if not isinstance(query, exp.Select | exp.SetOperation):
         return False
-    return column.name.lower() in {name.lower() for name in query.named_selects}
+    name = column.this
+    return isinstance(name, exp.Identifier) and any(
+        is_the_same_name(name, output) for output in output_names(query)
+    )
 
 
 def column_is_permitted(column: exp.Column, restrictions: Restrictions) -> bool:
@@ -369,7 +408,18 @@ def statement_violations(statement: exp.Expr, policy: SqlPolicy) -> set[str]:
     return found
 
 
+def spacing_is_plain(sql: str, tokens: list[Token]) -> bool:
+    position = 0
+    between = []
+    for token in tokens:
+        between.append(sql[position : token.start])
+        position = token.end + 1
+    between.append(sql[position:])
+    return all(character in PLAIN_SPACING for gap in between for character in gap)
+
+
 def violations(sql: str, policy: SqlPolicy) -> tuple[str, ...]:
+    """Refuses spacing other than space, tab and line ends: databases read it as part of a name."""
     dialect = policy.resolved_dialect
     try:
         tokens = dialect.tokenize(sql)
@@ -390,6 +440,8 @@ def violations(sql: str, policy: SqlPolicy) -> tuple[str, ...]:
     )
     if any(token.comments for token in tokens):
         found.add(COMMENT_NOT_ALLOWED)
+    elif not spacing_is_plain(sql, tokens):
+        return (NOT_PARSABLE,)
     return tuple(code for code in REPORTING_ORDER if code in found)
 
 

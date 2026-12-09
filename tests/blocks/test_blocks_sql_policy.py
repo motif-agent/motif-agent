@@ -123,3 +123,85 @@ def test_bind_parameters_still_pass() -> None:
 )
 def test_sql_the_parser_cannot_build_is_not_parsable(dialect: str, sql: str) -> None:
     assert violations(sql, policy(dialect)) == ("not_parsable",)
+
+
+@pytest.mark.parametrize("dialect", ["sqlite", "postgres", "mysql", "tsql"])
+@pytest.mark.parametrize(
+    "spacing",
+    [" ", " ", "　", " ", " ", "\u0085", "\u000b", "\u000c", "\u001c"],
+)
+def test_spacing_a_database_reads_as_part_of_a_name_is_not_parsable(
+    dialect: str, spacing: str
+) -> None:
+    hidden_table = f"WITH RECURSIVE{spacing}secrets AS (SELECT 1 AS x) SELECT x FROM secrets"
+    hidden_limit = f"SELECT id FROM t AS o{spacing}LIMIT{spacing}1"
+
+    assert violations(hidden_table, policy(dialect)) == ("not_parsable",)
+    assert violations(hidden_limit, policy(dialect)) == ("not_parsable",)
+
+
+def test_plain_spacing_and_text_inside_quotes_still_pass() -> None:
+    sql = "SELECT\tid,\r\n 'a b' AS \"x　y\" FROM t\nWHERE name = ' ' LIMIT 1 ;\n"
+
+    assert violations(sql, policy("postgres")) == ()
+
+
+def test_a_comment_with_unusual_spacing_is_reported_as_a_comment() -> None:
+    assert violations("SELECT id /* */ FROM t LIMIT 1", policy("postgres")) == (
+        "comment_not_allowed",
+    )
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        'SELECT id, 1 AS "X" FROM t JOIN u ON t.id = u.id ORDER BY x LIMIT 1',
+        'SELECT id, 1 AS "Secret" FROM t ORDER BY "secret" LIMIT 1',
+        'SELECT id, 1 AS secret FROM t ORDER BY "secret" LIMIT 1',
+        'SELECT id, 1 AS "SECRET" FROM t ORDER BY secret LIMIT 1',
+    ],
+)
+def test_an_order_by_name_spelled_unlike_the_output_is_checked_as_a_column(sql: str) -> None:
+    assert violations(sql, policy("postgres")) == ("column_not_allowed",)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT id, 1 AS secret FROM t ORDER BY SECRET LIMIT 1",
+        'SELECT id, 1 AS "Secret" FROM t ORDER BY "Secret" LIMIT 1',
+        "SELECT id AS secret FROM t UNION SELECT id FROM t ORDER BY secret LIMIT 1",
+    ],
+)
+def test_an_order_by_name_spelled_like_the_output_still_passes(sql: str) -> None:
+    assert violations(sql, policy("postgres")) == ()
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT TOP 1 id FROM t WITH (TABLOCKX, HOLDLOCK)",
+        "SELECT TOP 1 t.id FROM t WITH (NOLOCK) JOIN u WITH (XLOCK) ON t.id = u.id",
+        "SELECT TOP 1 id FROM t WITH (NOLOCK, UPDLOCK)",
+        "SELECT TOP 1 id FROM t (TABLOCKX)",
+    ],
+)
+def test_tsql_table_hints_that_take_locks_are_refused(sql: str) -> None:
+    assert violations(sql, policy("tsql")) == ("not_a_select",)
+
+
+@pytest.mark.parametrize(
+    ("dialect", "sql"),
+    [
+        ("tsql", "SELECT TOP 1 id FROM t WITH (NOLOCK)"),
+        ("tsql", "SELECT TOP 1 id FROM t WITH (nolock, READUNCOMMITTED)"),
+        ("mysql", "SELECT id FROM t USE INDEX (i) LIMIT 1"),
+    ],
+)
+def test_table_hints_that_take_no_lock_still_pass(dialect: str, sql: str) -> None:
+    assert violations(sql, policy(dialect)) == ()
+
+
+@pytest.mark.parametrize("name", ["##t", "#t", "tempdb..##t"])
+def test_tsql_temporary_tables_are_not_the_allowed_table(name: str) -> None:
+    assert violations(f"SELECT TOP 1 id FROM {name}", policy("tsql")) == ("table_not_allowed",)

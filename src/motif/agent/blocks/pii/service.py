@@ -2,7 +2,7 @@ import re
 import string
 import unicodedata
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 from motif.agent.blocks.common import compiled_pattern
@@ -71,7 +71,7 @@ def ascii_digits(text: str) -> str:
 
 
 def detect(text: str, patterns: Patterns) -> tuple[PiiFinding, ...]:
-    """Patterns match a copy with ASCII digits, so full-width or other-script digits are found."""
+    """Matches a copy with ASCII digits; a match running past an earlier one keeps its rest."""
     view = ascii_digits(text)
     candidates = [
         PiiFinding(kind, match.start(), match.end())
@@ -84,8 +84,8 @@ def detect(text: str, patterns: Patterns) -> tuple[PiiFinding, ...]:
     chosen: list[PiiFinding] = []
     covered_until = 0
     for finding in candidates:
-        if finding.start >= covered_until:
-            chosen.append(finding)
+        if finding.end > covered_until:
+            chosen.append(replace(finding, start=max(finding.start, covered_until)))
             covered_until = finding.end
     return tuple(chosen)
 

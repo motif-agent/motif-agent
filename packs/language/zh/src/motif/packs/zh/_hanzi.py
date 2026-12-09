@@ -90,6 +90,7 @@ def _small_unit(reading: _Reading, token: str, kind: str | None) -> None:
 
 def _big_unit(reading: _Reading, token: str, kind: str | None) -> None:
     unit = BIG_UNITS[token]
+    implied = reading.current is None and reading.last_small == MYRIAD
     reading.section += Decimal(0) if reading.current is None else reading.current
     scales = reading.scales
     if scales and unit == scales[-1]:
@@ -99,8 +100,10 @@ def _big_unit(reading: _Reading, token: str, kind: str | None) -> None:
             raise Unreadable(f"misplaces {token}")
         reading.total *= unit
         scales[-1] *= unit
+    elif implied and scales:
+        raise Unreadable(f"misplaces {token}")
     else:
-        reading.total += (reading.section or Decimal(1)) * unit
+        reading.total += (Decimal(1) if implied else reading.section) * unit
         scales.append(unit)
     reading.section, reading.current, reading.after_zero = Decimal(0), None, False
     reading.last_small, reading.last_unit = MYRIAD, unit

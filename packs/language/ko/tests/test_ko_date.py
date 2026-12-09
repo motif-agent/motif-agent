@@ -224,3 +224,35 @@ def test_an_approximate_count_is_left_to_the_model(expression: str) -> None:
 )
 def test_an_approximation_word_elsewhere_keeps_the_date(expression: str, expected: date) -> None:
     assert resolve(expression, TODAY) == expected
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "1년 2개월 후",
+        "2년 3개월 10일 후",
+        "1년 6개월 전",
+        "2주 3일 뒤",
+        "일 년 이 개월 후",
+        "한 달 보름 후",
+        "다음 다음 주 금요일",
+        "다음 다음 달 5일",
+        "12월 25일 전후",
+    ],
+)
+def test_a_longer_expression_is_not_read_by_its_last_part(expression: str) -> None:
+    assert resolve(expression, TODAY) is None
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ("2개월 후", date(2024, 3, 31)),
+        ("계약 3주 후", date(2024, 2, 21)),
+        ("다다음 주 금요일", date(2024, 2, 16)),
+        ("다음 주 금요일", date(2024, 2, 9)),
+        ("그 다음 달 5일", date(2024, 2, 5)),
+    ],
+)
+def test_a_single_count_or_period_word_still_resolves(expression: str, expected: date) -> None:
+    assert resolve(expression, TODAY) == expected

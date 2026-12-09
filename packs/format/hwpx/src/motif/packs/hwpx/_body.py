@@ -126,10 +126,5 @@ def table_grid(table: Element) -> Grid:
 
 
 def tables(section: Element) -> Iterator[Element]:
-    pending = list(reversed(section))
-    while pending:
-        element = pending.pop()
-        if local(element.tag) == "tbl":
-            yield element
-        else:
-            pending.extend(reversed(element))
+    """The tables ``section_lines`` reads: in body paragraphs, not headers, notes or text boxes."""
+    return (item for p in _children(section, "p") for item in _items(p) if local(item.tag) == "tbl")

@@ -119,3 +119,13 @@ def test_identifier_tables_are_read_only() -> None:
 def test_full_width_digits_are_folded_before_the_check_digit() -> None:
     assert identifier.validate("１２４-８１-００９９８", "business").valid
     assert not identifier.validate("١٢٤-٨١-٠٠٩٩٨", "business").valid
+
+
+def test_a_number_valid_only_as_corporate_is_given_as_corporate() -> None:
+    assert not identifier.validate("134811-1002344", "resident").valid
+    found = identifier.detect("법인등록번호 134811-1002344")
+    assert [(item.kind, item.value, item.valid, item.start) for item in found] == [
+        ("corporate", "134811-1002344", True, 7)
+    ]
+    neither = identifier.detect("134811-1002345")
+    assert [(item.kind, item.valid) for item in neither] == [("resident", False)]

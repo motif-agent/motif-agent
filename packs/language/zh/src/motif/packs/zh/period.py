@@ -52,9 +52,12 @@ UNIT = re.compile(
 
 def _count(text: str, whole: str) -> int:
     try:
-        value = number.parse(text).value
+        reading = number.parse(text)
     except ValueError:
         raise ValueError(f"{MODULE}: text: {whole!r} has no count in {text!r}") from None
+    value = reading.value
+    if not reading.exact:
+        raise ValueError(f"{MODULE}: text: {whole!r} needs an exact count, not {text!r}")
     if value != value.to_integral_value() or value < 0:
         raise ValueError(f"{MODULE}: text: {whole!r} needs whole counts, not {text!r}")
     return int(value)

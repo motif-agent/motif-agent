@@ -359,3 +359,64 @@ def test_full_width_digits_are_read_and_other_scripts_are_refused() -> None:
     assert (found.value, found.start, found.end) == (Decimal("15000000"), 3, 9)
     with pytest.raises(ValueError):
         number.parse("٣억")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("월세 50만 3개월 선납", [("50만", "500000"), ("3", "3")]),
+        ("보증금 1억 12개월", [("1억", "100000000"), ("12", "12")]),
+        ("연봉 5천만 3년 계약", [("5천만", "50000000"), ("3", "3")]),
+        ("3억 2명", [("3억", "300000000"), ("2", "2")]),
+        ("10만 20 명", [("10만", "100000"), ("20", "20")]),
+    ],
+)
+def test_digits_after_a_space_and_before_another_word_are_another_number(
+    text: str, expected: list[tuple[str, str]]
+) -> None:
+    assert [(item.text, str(item.value)) for item in number.extract(text)] == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("12억 3456만 7890원", [("12억 3456만 7890", "1234567890")]),
+        ("12억 3456만 7890 원", [("12억 3456만 7890", "1234567890")]),
+        ("12억 3456만 7890 정도", [("12억 3456만 7890", "1234567890")]),
+        ("12억 3456만 7890은", [("12억 3456만 7890", "1234567890")]),
+        ("12억 3456만 7890.", [("12억 3456만 7890", "1234567890")]),
+        ("12억3456만7890명", [("12억3456만7890", "1234567890")]),
+        ("3억 5천만원", [("3억 5천만", "350000000")]),
+    ],
+)
+def test_digits_after_a_space_still_end_a_number_before_money_or_a_particle(
+    text: str, expected: list[tuple[str, str]]
+) -> None:
+    assert [(item.text, str(item.value)) for item in number.extract(text)] == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("0만", "0"),
+        ("영억", "0"),
+        ("0억 5천만", "50000000"),
+        ("1억 0만", "100000000"),
+        ("1억 0천만", "100000000"),
+        ("0천만", "0"),
+        ("만", "10000"),
+        ("억", "100000000"),
+    ],
+)
+def test_a_zero_count_before_a_unit_is_zero_and_a_bare_unit_is_one(
+    text: str, expected: str
+) -> None:
+    assert str(number.parse(text).value) == expected
+
+
+def test_a_zero_count_is_zero_in_running_text() -> None:
+    found = number.extract("잔액 0만 원, 0억 5천만 원")
+    assert [(item.text, str(item.value)) for item in found] == [
+        ("0만", "0"),
+        ("0억 5천만", "50000000"),
+    ]

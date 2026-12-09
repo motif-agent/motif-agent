@@ -488,3 +488,19 @@ def test_every_archive_error_is_a_prefixed_value_error(data: bytes, message: str
         text.extract(data)
     with pytest.raises(ValueError, match="^packs/hwpx/_archive.py: "):
         table.extract(data)
+
+
+@pytest.mark.parametrize(
+    "wrapper",
+    [
+        "<hp:ctrl><hp:header><hp:subList>{}</hp:subList></hp:header></hp:ctrl>",
+        "<hp:ctrl><hp:footNote><hp:subList>{}</hp:subList></hp:footNote></hp:ctrl>",
+        "<hp:rect><hp:drawText><hp:subList>{}</hp:subList></hp:drawText></hp:rect>",
+    ],
+)
+def test_tables_outside_the_body_are_not_read_as_tables_or_text(wrapper: str) -> None:
+    outside = wrapper.format(tabled(cell(para("outside"))))
+    paragraph = f"<hp:p><hp:run>{outside}<hp:t>body</hp:t></hp:run></hp:p>"
+    data = make(section(paragraph, tabled(cell(para("inside")))))
+    assert table.extract(data) == ((("inside",),),)
+    assert text.extract(data) == "body\ninside"

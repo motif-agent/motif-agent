@@ -238,3 +238,33 @@ def test_full_width_digits_are_read_and_other_scripts_are_refused() -> None:
     assert number.parse("３亿").value == Decimal("300000000")
     with pytest.raises(ValueError):
         number.parse("٣亿")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("0万", "0"),
+        ("零万", "0"),
+        ("〇亿", "0"),
+        ("一亿零万", "100000000"),
+        ("万", "10000"),
+        ("万亿", "1000000000000"),
+    ],
+)
+def test_a_zero_count_before_a_unit_is_zero_and_a_bare_unit_is_one(
+    text: str, expected: str
+) -> None:
+    assert str(number.parse(text).value) == expected
+    assert [str(item.value) for item in number.extract(f"{text}元")] == [expected]
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [("亿万", "misplaces 万"), ("一亿万", "misplaces 万"), ("一万亿亿", "misplaces 亿")],
+)
+def test_a_smaller_unit_without_a_count_after_a_larger_one_is_refused(
+    text: str, message: str
+) -> None:
+    with pytest.raises(ValueError, match=rf"^packs/zh/number.py: text: .*{message}"):
+        number.parse(text)
+    assert number.extract(f"{text}元") == ()

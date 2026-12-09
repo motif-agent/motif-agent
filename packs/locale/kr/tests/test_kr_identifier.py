@@ -2,6 +2,7 @@ import random
 
 import pytest
 
+from motif.agent.core.values import json_value
 from motif.packs.kr import identifier
 
 BUSINESS_WEIGHTS = (1, 3, 7, 1, 3, 7, 1, 3, 5)
@@ -81,7 +82,7 @@ def test_numbers_in_text_are_found_and_checked() -> None:
         ("business", "124-81-00997", False),
     ]
     assert all(text[item.start : item.end] == item.value for item in found)
-    assert found[0].to_dict() == {
+    assert json_value(found[0]) == {
         "kind": "business",
         "value": "124-81-00998",
         "valid": True,

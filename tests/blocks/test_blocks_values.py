@@ -70,7 +70,7 @@ class Opaque:
 
 def test_json_value_keeps_constructor_fields_and_refuses_what_has_no_json_form() -> None:
     assert json_value(Derived(1)) == {"kept": 1}
-    with pytest.raises(TypeError, match=r"blocks/values.py: value\.raw: bytes has no JSON form"):
+    with pytest.raises(TypeError, match=r"core/values.py: value\.raw: bytes has no JSON form"):
         json_value({"raw": b"x"})
     with pytest.raises(TypeError, match="keys must be strings"):
         json_value({1: "x"})

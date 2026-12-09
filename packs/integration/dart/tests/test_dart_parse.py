@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 
+from motif.agent.core.values import json_value
 from motif.packs.dart import amount, corporation, filing, response, statement
 
 SAMSUNG = "00126380"
@@ -296,7 +297,7 @@ def test_accounts_are_read_with_decimal_amounts() -> None:
         None,
     )
     assert (half.earlier, half.earlier_term, half.order) == (None, "", None)
-    assert separate.to_dict() == {
+    assert json_value(separate) == {
         "receipt_number": "20240312000736",
         "year": "2023",
         "report": "11011",

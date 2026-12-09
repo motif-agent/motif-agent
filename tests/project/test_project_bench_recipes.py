@@ -2,7 +2,7 @@ import importlib.util
 from pathlib import Path
 from types import ModuleType
 
-from motif.agent.blocks.values import MAX_CACHED_CLASSES, init_fields
+from motif.agent.core.values import MAX_CACHED_CLASSES, init_fields
 
 ROOT = Path(__file__).resolve().parents[2]
 

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from types import MappingProxyType
-from typing import Any, Literal, cast, get_args
+from typing import Literal, cast, get_args
 
 from motif.packs.finance._common import (
     arithmetic,
@@ -38,19 +38,6 @@ class Interest:
     basis: int
     amount: Decimal
     places: int
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "principal": str(self.principal),
-            "rate": str(self.rate),
-            "start": self.start.isoformat(),
-            "end": self.end.isoformat(),
-            "convention": self.convention,
-            "days": self.days,
-            "basis": self.basis,
-            "amount": str(self.amount),
-            "places": self.places,
-        }
 
 
 def _thirty360(start: date, end: date) -> int:

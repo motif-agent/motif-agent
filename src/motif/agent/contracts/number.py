@@ -1,7 +1,6 @@
 import re
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
-from typing import Any
 
 from motif.agent.contracts._checks import require_decimal, require_flag, require_span
 
@@ -24,15 +23,6 @@ class ParsedNumber:
         require_decimal(MODULE, "value", self.value)
         require_flag(MODULE, "exact", self.exact)
         require_span(MODULE, self.text, self.start, self.end)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "value": str(self.value),
-            "exact": self.exact,
-            "text": self.text,
-            "start": self.start,
-            "end": self.end,
-        }
 
 
 def _require_count(field: str, value: object) -> int:

@@ -47,26 +47,6 @@ class Account:
     earlier_term: str
     earlier: Decimal | None
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "receipt_number": self.receipt_number,
-            "year": self.year,
-            "report": self.report,
-            "division": self.division,
-            "statement": self.statement,
-            "name": self.name,
-            "order": self.order,
-            "currency": self.currency,
-            "current_term": self.current_term,
-            "current": _amount_text(self.current),
-            "current_cumulative": _amount_text(self.current_cumulative),
-            "previous_term": self.previous_term,
-            "previous": _amount_text(self.previous),
-            "previous_cumulative": _amount_text(self.previous_cumulative),
-            "earlier_term": self.earlier_term,
-            "earlier": _amount_text(self.earlier),
-        }
-
 
 def _amount_text(value: Decimal | None) -> str | None:
     return None if value is None else str(value)

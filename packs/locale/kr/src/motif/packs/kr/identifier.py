@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from types import MappingProxyType
-from typing import Any, Literal, get_args
+from typing import Literal, get_args
 
 from motif.agent.contracts import Validation
 from motif.packs.kr._shared.digits import ascii_digits
@@ -33,15 +33,6 @@ class Identifier:
     valid: bool
     start: int
     end: int
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "kind": self.kind,
-            "value": self.value,
-            "valid": self.valid,
-            "start": self.start,
-            "end": self.end,
-        }
 
 
 def _formatted(digits: str, kind: str) -> str:

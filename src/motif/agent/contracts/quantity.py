@@ -1,7 +1,6 @@
 import re
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any
 
 from motif.agent.contracts._checks import require_decimal, require_flag, require_span
 
@@ -26,16 +25,6 @@ class ParsedQuantity:
             raise ValueError(f"{MODULE}: unit: must be a unit code without spaces")
         require_flag(MODULE, "exact", self.exact)
         require_span(MODULE, self.text, self.start, self.end)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "value": str(self.value),
-            "unit": self.unit,
-            "exact": self.exact,
-            "text": self.text,
-            "start": self.start,
-            "end": self.end,
-        }
 
 
 __all__ = ["ParsedQuantity"]

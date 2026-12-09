@@ -19,6 +19,7 @@
 - 팩은 전각 숫자(`３억`, `０１０-…`)를 ASCII로 접어 읽고, 다른 문자 체계의 숫자(`٣억`)는 읽지 않습니다. 팩 정규식의 `\d`를 `[0-9]`로 바꿨고, `scripts/check_style.py`가 팩의 `\d`를 막습니다.
 - `pii.mask`가 전각이나 다른 문자 체계의 숫자로 쓴 전화번호·주민등록번호도 가립니다. 전에는 `０１０-１２３４-５６７８`이 그대로 남았습니다.
 - 코어에도 구조 검사를 켰습니다: 복잡도(`C90`, `PLR0912`), bool 기본값 위치 인자(`FBT002`), 쓰이지 않는 `noqa`(`RUF100`), 문자열 상태·루프 상태·분기 사슬·숫자 이름 규칙(`MOT104`–`MOT106`, `MOT108`), 변경 가능한 상수 금지. 걸린 코드는 고쳤습니다(라우팅 인자 검사, 서명 경로 검사, 재생 가드, 권한 판정, OTel 속성, 실행 추적 상태를 작은 함수로 나눔, 모듈 상수 24개를 읽기 전용으로). `PLR0917`, `FBT001`, `MOT101`, `MOT102`는 기존 위반을 기준선으로 두고 새 위반만 막습니다.
+- `json_value`를 `motif.agent.core.values`로 옮겨 계약·팩·블록이 함께 씁니다. 필드를 그대로 옮기던 `to_dict()` 11개(`ParsedNumber`, `ParsedQuantity`, `ParsedDate`, `Money`, `Validation`, kr `Identifier`, finance `Installment`·`Schedule`·`Repayment`·`Interest`, dart `Account`)를 지웠습니다. 결과 JSON은 같습니다.
 - 코어의 `noqa` 53개(대부분 `except Exception`)에 사유를 적었고, `scripts/check_style.py`가 코어와 팩 모두에서 사유 없는 `noqa`를 막습니다.
 - 프록시 예외(NO_PROXY)는 표준 `urllib.request.proxy_bypass`로 판정하고, 표준이 읽지 않는 `*.도메인`, CIDR, IP 주소만 더 봅니다. `[::1]` 같은 IPv6 항목이 맞지 않던 문제를 고쳤습니다. 포트를 붙인 항목은 표준과 같이 포트 없는 호스트에 맞지 않습니다.
 
@@ -41,6 +42,8 @@
 | `bridge.contract.strict_json`, `MAXIMUM_DEPTH` | `core.digest.strict_json`, `MAX_JSON_DEPTH` |
 | 팩이 다른 문자 체계의 숫자를 읽음(`ko.number.parse("٣억")`) | `ValueError`. 전각 숫자는 읽음 |
 | NO_PROXY의 `호스트:포트` 항목이 포트와 상관없이 맞음 | 맞지 않음(표준과 같음) |
+| `ParsedNumber(...).to_dict()` 등 필드를 그대로 옮기던 `to_dict()` | `json_value(value)`(`motif.agent.core.values`, `motif.agent.blocks`에서도 가져옴). 같은 dict. 객체가 확실해야 하면 `json_object` |
+| `motif.agent.blocks.values` | `motif.agent.core.values` |
 | 감사 대상 `model_call:<provider>.http`(외부 서비스) | `service_call:<provider>.http` |
 
 호환되지 않는 변경은 "표준 블록과 Pack의 경계"에 모아 두었습니다. 나머지는 모두 추가입니다.

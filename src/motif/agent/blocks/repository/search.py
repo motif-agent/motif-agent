@@ -4,7 +4,7 @@ from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
 from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
-from motif.agent.blocks.values import json_value
+from motif.agent.core.values import json_value
 from motif.agent.sdk import Context, OperationKind
 
 SEARCH_ACTION = "search"

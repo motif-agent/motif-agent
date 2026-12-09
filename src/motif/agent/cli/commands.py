@@ -26,10 +26,10 @@ from motif.viewer.server import (
 )
 
 from motif.agent.app.pack import find_packs, load_pack
-from motif.agent.blocks.values import json_value
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.digest import strict_json
 from motif.agent.core.runs.clock import wall_clock
+from motif.agent.core.values import json_value
 from motif.agent.devtools.app import AgentApp, load_app
 from motif.agent.devtools.audit_spans import trace_audit_as_spans
 from motif.agent.devtools.checks import evaluate, render_record, render_text, runtime_warnings

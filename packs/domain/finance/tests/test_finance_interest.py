@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 
+from motif.agent.core.values import json_value
 from motif.packs.finance.loan import interest
 
 
@@ -11,7 +12,7 @@ def test_actual_365_interest_on_ten_million_for_half_a_year() -> None:
     assert (earned.days, earned.basis, earned.amount) == (181, 365, Decimal("247945.21"))
     whole = interest.calculate("10000000", "0.05", "2026-01-01", "2026-07-01", places=0)
     assert whole.amount == Decimal("247945")
-    assert whole.to_dict() == {
+    assert json_value(whole) == {
         "principal": "10000000",
         "rate": "0.05",
         "start": "2026-01-01",

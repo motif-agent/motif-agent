@@ -1,7 +1,6 @@
 import re
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any
 
 from motif.agent.contracts._checks import require_decimal
 
@@ -20,9 +19,6 @@ class Money:
         require_decimal(MODULE, "amount", self.amount)
         if not isinstance(self.currency, str) or not CURRENCY.fullmatch(self.currency):
             raise ValueError(f"{MODULE}: currency: must be a three-letter ISO 4217 code")
-
-    def to_dict(self) -> dict[str, Any]:
-        return {"amount": str(self.amount), "currency": self.currency}
 
 
 __all__ = ["Money"]

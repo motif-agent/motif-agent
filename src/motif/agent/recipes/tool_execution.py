@@ -5,7 +5,7 @@ from typing import Any, Literal
 from motif.agent.blocks import tool
 from motif.agent.blocks.guardrail import GuardrailCheck, GuardrailResult, guardrail
 from motif.agent.blocks.tool import Offered
-from motif.agent.blocks.values import json_value
+from motif.agent.core.values import json_value
 from motif.agent.sdk import Context, ToolOutcomeUnconfirmed, block
 
 __all__ = ["ToolOutcome", "ToolRun", "run_tool"]

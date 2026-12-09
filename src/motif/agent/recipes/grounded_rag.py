@@ -11,8 +11,8 @@ from motif.agent.blocks.context import (
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.rerank import RerankProvider
-from motif.agent.blocks.values import json_value
 from motif.agent.core.checks import require_count
+from motif.agent.core.values import json_value
 from motif.agent.recipes.hybrid_search import SourceFailure, hybrid_search
 from motif.agent.sdk import Context, block
 

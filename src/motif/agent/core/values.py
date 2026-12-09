@@ -18,7 +18,7 @@ class Refused(TypeError):
 
 
 def refused(path: str, reason: str) -> TypeError:
-    return TypeError(f"blocks/values.py: {path}: {reason}")
+    return TypeError(f"core/values.py: {path}: {reason}")
 
 
 def json_value(value: Any) -> Any:
@@ -27,6 +27,14 @@ def json_value(value: Any) -> Any:
     except Refused as refusal:
         path = "value" + "".join(reversed(refusal.located))
         raise refused(path, refusal.reason) from refusal.__cause__
+
+
+def json_object(value: Any) -> dict[str, Any]:
+    """``json_value`` for a value whose JSON form is an object, such as a frozen dataclass."""
+    result = json_value(value)
+    if not isinstance(result, dict):
+        raise refused("value", f"{type(value).__name__} has no JSON object form")
+    return result
 
 
 @functools.lru_cache(maxsize=MAX_CACHED_CLASSES)
@@ -99,3 +107,6 @@ def converted_items(value: Any) -> list[Any]:
         except Refused as refusal:
             raise within(f"[{index}]", refusal) from refusal.__cause__
     return result
+
+
+__all__ = ["json_object", "json_value"]

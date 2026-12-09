@@ -4,7 +4,7 @@ from typing import Any
 from motif.agent.blocks.common import part_of
 from motif.agent.blocks.reconcile.block import keys_of, tolerances_of
 from motif.agent.blocks.reconcile.service import Number, reconciled
-from motif.agent.blocks.values import json_value
+from motif.agent.core.values import json_value
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
 
 

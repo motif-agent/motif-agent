@@ -1,6 +1,7 @@
 import pytest
 
 from motif.agent.contracts import ParsedNumber, ParsedPeriod, ParsedQuantity
+from motif.agent.core.values import json_value
 from motif.packs.en import _tools, number, pack, period, quantity
 
 
@@ -161,7 +162,7 @@ def test_english_numbers_periods_and_quantities_fill_the_shared_contracts() -> N
     for text in ("three hundred fifty million", "350 million"):
         reading = number.parse(text)
         assert isinstance(reading, ParsedNumber)
-        assert reading.to_dict()["value"] == "350000000"
+        assert json_value(reading)["value"] == "350000000"
     period_read = period.parse("1 year, 2 months")
     amount = quantity.parse("2.5 kg")
     assert isinstance(period_read, ParsedPeriod) and period_read.iso == "P1Y2M"

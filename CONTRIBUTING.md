@@ -213,8 +213,8 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 정규화가 필요하면 `object.__setattr__`를 씁니다.
   - 고칠 수 있는 dataclass는 비공개 작업 상태(`_Walk`, `_RunLedger`)에만 씁니다.
 - JSON으로 내보내기:
-  - 공통 계약(`motif.agent.contracts`)과 팩 결과는 `to_dict()`를 가집니다.
-  - 표준 블록 결과는 `blocks/values.py`의 `json_value`가 바꿉니다: `Decimal`은 문자열, Enum은 값, 날짜는 ISO 형식이 됩니다.
+  - 결과 값은 `core/values.py`의 `json_value` 하나로 바꿉니다: dataclass는 필드 객체, `Decimal`은 문자열, Enum은 값, 날짜는 ISO 형식이 됩니다.
+  - 필드를 그대로 옮기는 `to_dict()`는 두지 않습니다. 모양이 필드와 다를 때만 `to_dict()`를 두고, `json_value`가 그것을 씁니다(예: `ParsedPeriod`의 ISO 기간, dart `FilingPage`).
   - 숫자 값은 JSON에서 문자열입니다.
 - 상수는 읽기 전용으로 둡니다: `frozenset`, `tuple`, `MappingProxyType` [CI]. JSON으로 내보낼 때는 그 자리에서 `dict(...)`로 바꿉니다. 모듈 전역의 변경 가능한 상태는 두지 않고, 프로세스 단위 등록부는 weakref로만 둡니다.
 - 세 개 이상의 고정 길이 튜플을 돌려주지 않고 dataclass로 돌려줍니다(팩 [CI] `MOT102`).
@@ -295,7 +295,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - `_tools.py`는 모델이 쓰는 도구 함수만 둡니다.
   - 도구 함수는 `async def <동사>_<주제>`이고, 주제 모듈의 동기 함수를 부릅니다.
-  - 결과는 `to_dict()`, dict 목록, 또는 문자열로 돌려줍니다. 금액과 수는 문자열로 내보냅니다.
+  - 결과는 `json_value(...)`, 그 목록, 또는 문자열로 돌려줍니다. 금액과 수는 문자열로 내보냅니다.
 - 도구는 `__init__.py`에서 `pack.tool(name="<주제>.<동사>")(_tools.<동사>_<주제>)`로 등록합니다. 팩 이름은 앞에 자동으로 붙습니다.
 - 블록은 `@pack.block(role="<팩>.<주제>.<동사>")`로 등록합니다. role에는 팩 이름까지 적습니다.
 - `_tools.py`의 docstring은 모델이 읽는 도구 설명입니다. 받는 값, 돌려주는 값, 값의 형식을 적습니다.

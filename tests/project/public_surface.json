@@ -976,6 +976,14 @@
    "parse_float:keyword_only="
   ]
  },
+ "motif.agent.core.values": {
+  "json_object": [
+   "value:positional_or_keyword"
+  ],
+  "json_value": [
+   "value:positional_or_keyword"
+  ]
+ },
  "motif.agent.devtools": {
   "AgentApp": [
    "runtime:positional_or_keyword",

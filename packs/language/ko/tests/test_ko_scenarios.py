@@ -59,7 +59,7 @@ def test_korean_numbers_periods_and_quantities_fill_the_shared_contracts() -> No
     for text in ("삼억 오천만", "3억 5천만"):
         reading = ko.number.parse(text)
         assert isinstance(reading, ParsedNumber)
-        assert reading.to_dict()["value"] == "350000000"
+        assert json_value(reading)["value"] == "350000000"
     period = ko.period.parse("1년 2개월")
     amount = ko.quantity.parse("2.5킬로")
     assert isinstance(period, ParsedPeriod) and period.iso == "P1Y2M"

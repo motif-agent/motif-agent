@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import Any
 
 MODULE = "contracts/validation.py"
 
@@ -21,9 +20,6 @@ class Validation:
             raise ValueError(f"{MODULE}: reason: a valid value has no reason")
         if not self.valid and (not isinstance(self.reason, str) or not self.reason):
             raise ValueError(f"{MODULE}: reason: an invalid value needs a reason")
-
-    def to_dict(self) -> dict[str, Any]:
-        return {"valid": self.valid, "value": self.value, "reason": self.reason}
 
 
 __all__ = ["Validation"]

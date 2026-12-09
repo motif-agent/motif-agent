@@ -44,6 +44,18 @@ class Inspections:
             self._judge(described)
 
 
+class Wiretap:
+    def __init__(self, seam: Any) -> None:
+        self.route = seam.route
+        self.contents: list[bytes] = []
+        self._adapter = seam.adapter
+
+    async def adapter(self, content: bytes, operation: Any) -> bytes:
+        self.contents.append(content)
+        reply: bytes = await self._adapter(content, operation)
+        return reply
+
+
 def seam_for(
     upstream: Upstream,
     *,

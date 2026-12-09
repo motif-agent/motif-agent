@@ -7,7 +7,13 @@ from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from http import HTTPStatus
 
-from motif.agent.bridge.contract import Owned, RequestRefused
+from motif.agent.bridge.contract import (
+    HEADER_ENCODING,
+    Owned,
+    RequestRefused,
+    header_bytes,
+    header_text,
+)
 from motif.agent.bridge.transport import MediatedHttp, bare_origin
 from motif.agent.core.checks import require_count
 from motif.agent.core.effects import MediatedContext
@@ -92,7 +98,7 @@ def _tokens(headers: Headers, name: str) -> list[str]:
 
 
 def _parsed_head(head: bytes) -> tuple[str, str, Headers]:
-    start, *lines = head[: -len(HEAD_END)].decode("latin-1").split("\r\n")
+    start, *lines = head[: -len(HEAD_END)].decode(HEADER_ENCODING).split("\r\n")
     parts = start.split(" ")
     if len(parts) != 3:
         raise _bad("request line must be 'METHOD /path HTTP/1.1'")
@@ -217,7 +223,7 @@ def _encoded(
         f"content-length: {len(body)}",
         f"connection: {'keep-alive' if keep_alive else 'close'}",
     ]
-    head = ("\r\n".join(lines) + "\r\n\r\n").encode("latin-1")
+    head = ("\r\n".join(lines) + "\r\n\r\n").encode(HEADER_ENCODING)
     return head if head_only else head + body
 
 
@@ -296,7 +302,7 @@ class _ModelProxy:
             response = await self._client.request(
                 request.method,
                 self._upstream + request.target,
-                headers=_forwarded(request.headers, self._api_key),
+                headers=header_bytes(_forwarded(request.headers, self._api_key)),
                 content=request.body,
             )
         except (RequestRefused, MediationDenied) as error:
@@ -312,7 +318,7 @@ class _ModelProxy:
                 "api_error",
                 f"{MODULE}: request: upstream call failed ({type(error).__name__})",
             )
-        return response.status_code, _returned(response.headers.multi_items()), response.content
+        return response.status_code, _returned(header_text(response.headers.raw)), response.content
 
     async def serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         connection = asyncio.current_task()

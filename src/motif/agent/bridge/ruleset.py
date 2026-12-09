@@ -26,16 +26,16 @@ NO_SERVER_TOOLS: Mapping[str, AbstractSet[str]] = MappingProxyType({})
 ToolClass = Literal["client", "untyped", "server"]
 
 
-def compile_pattern(pattern: str, where: str) -> re.Pattern[str]:
+def compile_pattern(pattern: str, where: str, *, module: str = MODULE) -> re.Pattern[str]:
     try:
         return re.compile(pattern)
     except re.error as error:
-        raise ValueError(f"{MODULE}: {where}: invalid regular expression: {error}") from error
+        raise ValueError(f"{module}: {where}: invalid regular expression: {error}") from error
 
 
-def non_empty(value: str, where: str) -> str:
+def non_empty(value: str, where: str, *, module: str = MODULE) -> str:
     if not isinstance(value, str) or not value:
-        raise ValueError(f"{MODULE}: {where}: must be a non-empty string")
+        raise ValueError(f"{module}: {where}: must be a non-empty string")
     return value
 
 

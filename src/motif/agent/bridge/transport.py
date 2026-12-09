@@ -10,11 +10,17 @@ from typing import Any, Literal
 
 from motif.agent.bridge.contract import (
     HTTP_ACTION,
+    TOKEN_FIELD,
     Inspect,
     Owned,
     RequestRefused,
     encoded_reply,
+    header_bytes,
+    header_text,
+    held_token,
+    holding,
     reply_body,
+    without_token,
 )
 from motif.agent.core.digest import strict_json
 from motif.agent.core.effects import MediatedContext
@@ -192,24 +198,26 @@ class MediatedHttp:
         described = _described(token, request)
         self._pending[token] = request
         try:
-            reply = await ctx.invoke(*self.route, described)
+            with holding(token):
+                reply = await ctx.invoke(*self.route, without_token(described))
         finally:
             self._pending.pop(token, None)
         return httpx2.Response(
             reply["status"],
-            headers=[(name, value) for name, value in reply["headers"]],
+            headers=header_bytes(reply["headers"]),
             content=reply_body(reply),
             request=request,
         )
 
     async def _send(self, content: bytes, operation: Operation) -> bytes:
         described = strict_json(content)
-        request = self._pending.get(described["token"])
+        token = held_token(described)
+        request = None if token is None else self._pending.get(token)
         if request is None:
             raise RequestRefused(f"{MODULE}: request: no pending request for this operation")
         self._require_allowed(request)
         if self._inspect is not None:
-            self._inspect(described)
+            self._inspect({**described, TOKEN_FIELD: token})
         response = await self._upstream.handle_async_request(request)
         try:
             body = await response.aread()
@@ -217,8 +225,8 @@ class MediatedHttp:
             await response.aclose()
         headers = [
             (name, value)
-            for name, value in response.headers.multi_items()
-            if name.lower() not in DECODED_BODY_HEADERS
+            for name, value in header_text(response.headers.raw)
+            if name not in DECODED_BODY_HEADERS
         ]
         return encoded_reply(response.status_code, headers, body)
 
@@ -396,11 +404,11 @@ class CredentialTransport(httpx2.AsyncBaseTransport):
                     raise ResponseTooLarge(self._max_bytes)
         finally:
             await reply.aclose()
-        headers = [
+        headers = header_bytes(
             (name, self._hidden(value))
-            for name, value in reply.headers.multi_items()
-            if name.lower() not in DECODED_BODY_HEADERS
-        ]
+            for name, value in header_text(reply.headers.raw)
+            if name not in DECODED_BODY_HEADERS
+        )
         return httpx2.Response(
             reply.status_code, headers=headers, content=bytes(body), request=request
         )

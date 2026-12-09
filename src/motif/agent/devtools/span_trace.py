@@ -71,7 +71,7 @@ class SpanNode:
 
     def releases(self) -> list[Mapping[str, Any]]:
         return [
-            dict(e.get("attributes") or {}) for e in self.events if e.get("name") == RELEASE_EVENT
+            _mapping(e.get("attributes")) for e in self.events if e.get("name") == RELEASE_EVENT
         ]
 
 
@@ -112,6 +112,17 @@ def _text(value: object) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def _mapping(value: object) -> dict[str, Any]:
+    return dict(value) if isinstance(value, Mapping) else {}
+
+
+def _listed(value: object) -> list[Any] | None:
+    """A missing or null field reads as empty; anything but a list makes the line invalid."""
+    if value is None:
+        return []
+    return value if isinstance(value, list) else None
+
+
 def _node(record: object) -> SpanNode | None:
     if not isinstance(record, dict):
         return None
@@ -124,9 +135,12 @@ def _node(record: object) -> SpanNode | None:
     trace_id, span_id = _text(context.get("trace_id")), _text(context.get("span_id"))
     if trace_id is None or span_id is None or not isinstance(status, dict):
         return None
+    listed_links, events = _listed(record.get("links")), _listed(record.get("events"))
+    if listed_links is None or events is None:
+        return None
     links = tuple(
         (str(link["context"]["trace_id"]), str(link["context"]["span_id"]))
-        for link in record.get("links") or ()
+        for link in listed_links
         if isinstance(link, dict)
         and isinstance(link.get("context"), dict)
         and "trace_id" in link["context"]
@@ -142,7 +156,7 @@ def _node(record: object) -> SpanNode | None:
         status=_text(status.get("status_code")) or "UNSET",
         description=_text(status.get("description")),
         attributes=attributes,
-        events=tuple(e for e in record.get("events") or () if isinstance(e, dict)),
+        events=tuple(e for e in events if isinstance(e, dict)),
         links=links,
     )
 

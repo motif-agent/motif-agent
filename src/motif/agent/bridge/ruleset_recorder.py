@@ -17,6 +17,8 @@ from motif.agent.core.checks import require_count
 MODULE = "bridge/ruleset_recorder.py"
 DEFAULT_MAX_ENTRIES = 1000
 MAX_NAME_LENGTH = 256
+NAMED_FACTS = frozenset({"nested_key", "server_tool"})
+NAME_INDEX = 3
 
 Fact = tuple[str, ...]
 
@@ -127,6 +129,10 @@ class RuleRecorder:
                 raise RequestRefused(
                     f"{MODULE}: recorder: name is longer than {MAX_NAME_LENGTH} characters"
                 )
+            if fact[0] in NAMED_FACTS and not fact[NAME_INDEX]:
+                raise RequestRefused(
+                    f"{MODULE}: recorder: {fact[0]}: an empty name cannot be written to a ruleset"
+                )
         added = found - self._facts
         if len(self._facts) + len(added) > self._max_entries:
             raise RequestRefused(
@@ -174,8 +180,9 @@ class RuleRecorder:
         client = {name for (name,) in values("client_tool")}
         server = {name for (name,) in values("server_tool")}
         untyped = bool(values("untyped_tool"))
+        body_keys = frozenset(key for (key,) in values("body_key"))
         tools = None
-        if client or server or untyped:
+        if client or server or untyped or self._template.key in body_keys:
             tools = ToolRules(
                 key=self._template.key,
                 kind_field=self._template.kind_field,
@@ -189,7 +196,7 @@ class RuleRecorder:
             exported,
             pattern=pattern,
             bodyless=bool(values("bodyless")),
-            body_keys=frozenset(key for (key,) in values("body_key")),
+            body_keys=body_keys,
             nested_keys=nested,
             betas=frozenset(beta for (beta,) in values("beta")),
             tools=tools,

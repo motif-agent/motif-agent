@@ -26,6 +26,7 @@ from motif.viewer.server import (
 
 from motif.agent.app.pack import find_packs, load_pack
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
+from motif.agent.core.audit import AuditUnavailable
 from motif.agent.core.digest import strict_json
 from motif.agent.core.runs.clock import wall_clock
 from motif.agent.core.runs.ids import new_id
@@ -65,6 +66,7 @@ SPAN_CANDIDATES = ("spans.jsonl", ".motif/spans.jsonl")
 AUDIT_CANDIDATES = ("audit.jsonl", ".motif/audit.jsonl")
 CLI_MODULE = "motif.agent.cli"
 DEFAULT_RUN_TIMEOUT_SECONDS = 300.0
+MAX_PORT = 65535
 
 
 class CliUsageError(Exception): ...
@@ -82,8 +84,18 @@ def _app(reference: str) -> AgentApp:
     return load_app(reference)
 
 
+def _finite_json(value: Any, *, indent: int | None = None) -> str:
+    try:
+        return json.dumps(value, ensure_ascii=False, indent=indent, allow_nan=False)
+    except ValueError as error:
+        raise CliFailure(
+            f"{MODULE}: output: holds NaN or Infinity, which JSON cannot carry ({error}); "
+            "return such a number as text"
+        ) from error
+
+
 def _json_text(value: Any) -> str:
-    return json.dumps(json_value(value), ensure_ascii=False, indent=2) + "\n"
+    return _finite_json(json_value(value), indent=2) + "\n"
 
 
 def _manifest(arguments: argparse.Namespace) -> int:
@@ -467,7 +479,7 @@ def _trace_id(app: AgentApp | None, run_id: str | None) -> str | None:
         return None
     try:
         events = events_for_run(app.audit_path, run_id)
-    except OSError:
+    except (OSError, AuditUnavailable):
         return None
     return next((event.trace_id for event in events if event.trace_id), None)
 
@@ -503,7 +515,9 @@ def _result_response(result: Any, run_id: str, trace_id: str | None) -> dict[str
             trace_id=trace_id,
             message=unenforced,
         )
-    return _run_response(run_id=run_id, status="ok", output=json_value(result), trace_id=trace_id)
+    output = json_value(result)
+    _finite_json(output)
+    return _run_response(run_id=run_id, status="ok", output=output, trace_id=trace_id)
 
 
 def _run_json(arguments: argparse.Namespace) -> int:
@@ -551,6 +565,8 @@ def _dev(arguments: argparse.Namespace) -> int:
         )
     if arguments.timeout <= 0:
         raise CliUsageError(f"{MODULE}: dev: --timeout: must be positive")
+    if not 0 <= arguments.port <= MAX_PORT:
+        raise CliUsageError(f"{MODULE}: dev: --port: {arguments.port}: must be 0 to {MAX_PORT}")
     replay = _replay_directory(arguments.replay)
     app = _app(arguments.app)
     _require_development(app, "dev")

@@ -414,3 +414,23 @@ async def test_an_upstream_with_a_trailing_slash_and_explicit_port_is_normalized
         async with httpx2.AsyncClient(base_url=endpoint.base_url) as client:
             await client.get("/v1/models", headers={"x-api-key": endpoint.token})
     assert str(upstream.requests[0].url) == f"{API}/v1/models"
+
+
+async def test_headers_outside_ascii_cross_the_proxy_with_their_bytes() -> None:
+    title = "r\u00e9sum\u00e9 \ud55c\uae00".encode()
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, content=b"{}", headers=[(b"x-title", title)])
+
+    upstream = Upstream(answer)
+    async with proxied(seam_for(upstream)) as endpoint:
+        request = raw_request(
+            endpoint.token, f"content-length: {len(PAYLOAD)}", "connection: close", body=PAYLOAD
+        ).replace(b"connection: close", b"x-note: caf\xe9\r\nconnection: close")
+        answer_bytes = await raw_exchange(endpoint, request)
+    head = answer_bytes.partition(b"\r\n\r\n")[0].split(b"\r\n")
+    assert head[0] == b"HTTP/1.1 200 OK"
+    assert b"x-title: " + title in head
+    [sent] = upstream.requests
+    assert (b"x-note", b"caf\xe9") in sent.headers.raw
+    assert sent.headers.get_list("x-api-key") == [REAL_KEY]

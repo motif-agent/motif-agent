@@ -262,7 +262,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - ID는 `uuid.uuid4().hex`로, 토큰은 `secrets.token_hex(<이름>_BYTES)`로 만듭니다.
 - 스레드 사이에서 공유하는 상태는 `threading.Lock`으로 지킵니다. 블로킹 I/O(파일 저널, 문서 파싱)는 `asyncio.to_thread`나 offload로 이벤트 루프 밖에서 합니다.
 - 루프 안에서 바뀌는 이름은 10개 이하로 두고, 상태는 객체 하나에 담습니다(팩 [CI] `MOT105`).
-- 다섯 번 이상 이어지는 분기 대신 경우별 함수 표를 씁니다(팩 [CI] `MOT106`).
+- 다섯 번 이상 이어지는 분기 대신 경우별 함수 표를 씁니다(팩 [CI] `MOT106`). 예: ko·en·zh `date.READERS`(정규식 그룹 이름 → 읽는 함수).
 
 ## 7. 보안과 입력 한도
 
@@ -557,7 +557,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | `MOT103` | 함수 본문의 숫자(정수·실수)가 0, 1, 2, 10, 100이 아님. `-1`은 1에 부호를 붙인 것이라 통과. 기본값과 타입 표기는 검사하지 않음 |
 | `MOT104` | 한 함수에서 같은 변수를 서로 다른 문자열 3개 이상과 비교함(`x in ("a", "b", "c")` 포함) |
 | `MOT105` | 루프 안에서 값이 바뀌는 이름이 10개 초과 |
-| `MOT106` | `if`/`elif` 사슬, 또는 `else` 없이 같은 값을 `x[...]`로 시험하는 `if`가 5번 이상 이어짐 |
+| `MOT106` | `if`/`elif` 사슬, 또는 `else` 없이 같은 값을 `x[...]`, `x.get(...)`, `"키" in x`로 시험하는 `if`가 5번 이상 이어짐 |
 | `MOT107` | `noqa`에 ` -- 사유`가 없음 |
 | `MOT108` | 숫자 값을 가진 대문자 상수의 이름이 숫자 낱말로만 됨(`TWELVE`, `ONE_HUNDRED`) |
 
@@ -632,14 +632,10 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 아래는 위 규칙과 어긋나는 현재 코드입니다. 이 코드를 따라 하지 말고, 고칠 때 이 목록에서 지웁니다.
 
 - **오류 경로**: 약 110개 모듈이 `MODULE` 상수 없이 경로를 직접 씁니다. 대부분 코어 모듈이고, 팩에서는 `finance/_common.py`입니다. `en/_walk.py`, `zh/_hanzi.py`, `kr/patterns.py`에는 `MODULE`이 없습니다.
-- **상수**
-  - `MAXIMUM_DEPTH`, `SUBJECT_LIMIT`처럼 `MAX_*` 관례를 따르지 않는 이름이 있습니다.
 - **finance**
   - Verifier가 `float` 값을 받습니다.
   - `npv`는 `require_rate`의 0–1 범위 대신 -1 초과면 받습니다.
-- **분기**: `en`·`zh`의 날짜 읽기(`_read`)가 6–9개 분기 사슬입니다. 함수 표를 쓰는 `ko`와 다르고, `MOT106` 검사를 피해 갑니다.
 - **팩 생성기**: `new_pack.py`가 만드는 테스트 파일(`test_<팩>_pack.py`), README, `locale` 팩의 `languages`가 기존 팩과 다릅니다.
-- **문서**: dart `__init__`의 docstring에 한국어가 있습니다.
 - **남은 중복**: 고칠 때 한 곳으로 모읍니다.
   - 파일 추가 쓰기 순서(0600으로 열기, 락, 권한 확인, 전부 쓰기, 디렉터리 fsync): `ext/audit/jsonl.py`, `ext/integrations/otel.py`, `ext/audit/outbox.py`
   - 이벤트 루프별 semaphore·lock 캐시: `sdk/execution/parallel.py`, `ext/audit/asynchronous.py`, `sdk/audit/emitter.py`

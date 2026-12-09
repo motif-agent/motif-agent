@@ -1,6 +1,7 @@
 """English date rules for ``date.resolve``; ranges, ``next Friday`` and ``3/5`` go to the model."""
 
 import re
+from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta
 from types import MappingProxyType
 
@@ -23,6 +24,7 @@ MONTHS = (
     "november",
     "december",
 )
+Reader = Callable[[Mapping[str, str], date], date | None]
 MODULE = "packs/en/date.py"
 MONTH_NUMBERS = MappingProxyType(
     {name: index for index, name in enumerate(MONTHS, start=1)}
@@ -80,7 +82,7 @@ def _count(text: str) -> int | None:
     return int(value)
 
 
-def _relative(found: dict[str, str], today: date, sign: int) -> date | None:
+def _relative(found: Mapping[str, str], today: date, sign: int) -> date | None:
     count = _count(found["count"])
     if count is None:
         return None
@@ -94,26 +96,57 @@ def _named(month: str, day: str, year: str | None, today: date) -> date:
     return date(int(year) if year else today.year, MONTH_NUMBERS[month], int(day))
 
 
-def _read(found: dict[str, str], today: date) -> date | None:
-    if found.get("year"):
-        return date(int(found["year"]), int(found["month_number"]), int(found["day"]))
-    if found.get("day_word"):
-        return today + timedelta(days=DAY_WORDS[found["day_word"]])
-    if found.get("count"):
-        return _relative(found, today, -1 if found.get("direction") == "ago" else 1)
-    if found.get("this_weekday"):
-        coming = in_week(today, 0, WEEKDAYS.index(found["this_weekday"]))
-        return coming if coming >= today else None
-    if found.get("week_weekday"):
-        return in_week(today, WEEK_OFFSETS[found["week"]], WEEKDAYS.index(found["week_weekday"]))
-    if found.get("weekday_after"):
-        return in_week(
-            today, WEEK_OFFSETS[found["week_before"]], WEEKDAYS.index(found["weekday_after"])
-        )
-    if found.get("name_month"):
-        return _named(found["name_month"], found["name_day"], found.get("name_year"), today)
-    if found.get("month_name"):
-        return _named(found["month_name"], found["day_month"], found.get("month_year"), today)
+def _numeric(found: Mapping[str, str], today: date) -> date:
+    return date(int(found["year"]), int(found["month_number"]), int(found["day"]))
+
+
+def _day_word(found: Mapping[str, str], today: date) -> date:
+    return today + timedelta(days=DAY_WORDS[found["day_word"]])
+
+
+def _counted(found: Mapping[str, str], today: date) -> date | None:
+    return _relative(found, today, -1 if found.get("direction") == "ago" else 1)
+
+
+def _this_weekday(found: Mapping[str, str], today: date) -> date | None:
+    coming = in_week(today, 0, WEEKDAYS.index(found["this_weekday"]))
+    return coming if coming >= today else None
+
+
+def _week_weekday(found: Mapping[str, str], today: date) -> date:
+    return in_week(today, WEEK_OFFSETS[found["week"]], WEEKDAYS.index(found["week_weekday"]))
+
+
+def _weekday_after(found: Mapping[str, str], today: date) -> date:
+    return in_week(
+        today, WEEK_OFFSETS[found["week_before"]], WEEKDAYS.index(found["weekday_after"])
+    )
+
+
+def _name_month(found: Mapping[str, str], today: date) -> date | None:
+    return _named(found["name_month"], found["name_day"], found.get("name_year"), today)
+
+
+def _month_name(found: Mapping[str, str], today: date) -> date | None:
+    return _named(found["month_name"], found["day_month"], found.get("month_year"), today)
+
+
+READERS: tuple[tuple[str, Reader], ...] = (
+    ("year", _numeric),
+    ("day_word", _day_word),
+    ("count", _counted),
+    ("this_weekday", _this_weekday),
+    ("week_weekday", _week_weekday),
+    ("weekday_after", _weekday_after),
+    ("name_month", _name_month),
+    ("month_name", _month_name),
+)
+
+
+def _read(found: Mapping[str, str], today: date) -> date | None:
+    for group, read in READERS:
+        if group in found:
+            return read(found, today)
     return day_in_month(today, MONTH_OFFSETS[found.get("end", "this")], None)
 
 

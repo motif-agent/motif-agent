@@ -6,7 +6,7 @@ from motif.agent.core.assurance.receipt import Receipt
 from motif.agent.core.assurance.release import ReleaseResult
 
 AGENT_UNIT_ATTRIBUTES = MappingProxyType({"unit": "agent"})
-SUBJECT_LIMIT = 1024
+DEFAULT_SUBJECT_LIMIT = 1024
 
 
 class ReceiptShelf:
@@ -30,7 +30,7 @@ class ReceiptShelf:
 
 
 class RecentDigests:
-    def __init__(self, limit: int = SUBJECT_LIMIT) -> None:
+    def __init__(self, limit: int = DEFAULT_SUBJECT_LIMIT) -> None:
         if limit < 1:
             raise ValueError("sdk/execution/scopes.py: recent_digests: limit must be at least 1")
         self._limit = limit

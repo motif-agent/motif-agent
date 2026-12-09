@@ -144,10 +144,30 @@ def elif_length(node: ast.If) -> int:
     return length
 
 
-def tested(node: ast.stmt) -> str | None:
-    if isinstance(node, ast.If) and not node.orelse and isinstance(node.test, ast.Subscript):
-        return ast.dump(node.test.value)
+def subject_of(test: ast.expr) -> ast.expr | None:
+    if isinstance(test, ast.Subscript):
+        return test.value
+    if (
+        isinstance(test, ast.Call)
+        and isinstance(test.func, ast.Attribute)
+        and test.func.attr == "get"
+    ):
+        return test.func.value
+    if (
+        isinstance(test, ast.Compare)
+        and len(test.ops) == 1
+        and isinstance(test.ops[0], ast.In)
+        and isinstance(test.left, ast.Constant)
+    ):
+        return test.comparators[0]
     return None
+
+
+def tested(node: ast.stmt) -> str | None:
+    if not isinstance(node, ast.If) or node.orelse:
+        return None
+    subject = subject_of(node.test)
+    return None if subject is None else ast.dump(subject)
 
 
 def runs(statements: list[ast.stmt]) -> Iterator[int]:

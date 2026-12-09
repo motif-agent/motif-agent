@@ -35,7 +35,6 @@ from motif.agent.core.mediation.kernel import (
     Rule,
 )
 from motif.agent.core.mediation.permission import (
-    POLICY_DENIED,
     PrincipalDirectory,
     ServicePurpose,
     isolates_tenants,
@@ -46,6 +45,7 @@ from motif.agent.core.mediation.principal import (
     DelegationProofVerifier,
     ReplayGuard,
 )
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.policy.bundle import (
     BundlePermissionRule,
     BundlePhase,
@@ -711,7 +711,7 @@ class _HolderRelease:
         effective = self._holder.effective_policy()
         if effective is None:
             return "no_policy_bundle"
-        return None if effective.permits(permission) else POLICY_DENIED
+        return None if effective.permits(permission) else RefusalReason.POLICY_DENIED
 
 
 class _StaticRelease:
@@ -723,7 +723,7 @@ class _StaticRelease:
         return self._basis
 
     def permission_denial(self, permission: Permission) -> str | None:
-        return None if self._effective.permits(permission) else POLICY_DENIED
+        return None if self._effective.permits(permission) else RefusalReason.POLICY_DENIED
 
 
 def _release_source(

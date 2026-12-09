@@ -20,6 +20,10 @@
 - `pii.mask`가 전각이나 다른 문자 체계의 숫자로 쓴 전화번호·주민등록번호도 가립니다. 전에는 `０１０-１２３４-５６７８`이 그대로 남았습니다.
 - 코어에도 구조 검사를 켰습니다: 복잡도(`C90`, `PLR0912`), bool 기본값 위치 인자(`FBT002`), 쓰이지 않는 `noqa`(`RUF100`), 문자열 상태·루프 상태·분기 사슬·숫자 이름 규칙(`MOT104`–`MOT106`, `MOT108`), 변경 가능한 상수 금지. 걸린 코드는 고쳤습니다(라우팅 인자 검사, 서명 경로 검사, 재생 가드, 권한 판정, OTel 속성, 실행 추적 상태를 작은 함수로 나눔, 모듈 상수 24개를 읽기 전용으로). `PLR0917`, `FBT001`, `MOT101`, `MOT102`는 기존 위반을 기준선으로 두고 새 위반만 막습니다.
 - `json_value`를 `motif.agent.core.values`로 옮겨 계약·팩·블록이 함께 씁니다. 필드를 그대로 옮기던 `to_dict()` 11개(`ParsedNumber`, `ParsedQuantity`, `ParsedDate`, `Money`, `Validation`, kr `Identifier`, finance `Installment`·`Schedule`·`Repayment`·`Interest`, dart `Account`)를 지웠습니다. 결과 JSON은 같습니다.
+- 공개 타입을 좁혔습니다. `App(mode=...)`는 `Mode`(`"enforce"`, `"report"`) 타입입니다. 중재의 내장 거부 사유는 `RefusalReason`(`motif.agent.core.mediation.reasons`) StrEnum이고 값은 그대로입니다. 감사 `decision`은 판정·공개·승인·효과 상태 Enum과 `Outcome`(`completed`, `consumed`)만 받고, 기록되는 문자열은 같습니다.
+- `ExecutionResult`는 상태에 맞는 필드만 가집니다: `completed`는 `error`가 없고, 나머지는 `error`로 이유를 적으며, `failed`·`interrupted`는 `output`이 없습니다. `review_required`는 출력과 이유를 함께 가질 수 있어 클래스를 나누지 않고 생성 시 검사합니다.
+- Claude Agent 도구의 입력 스키마를 구조화 출력과 같은 `motif.agent.sdk.schema.parameters_schema`로 만듭니다(전에는 TypedDict). `Optional`은 `null`을 허용하고, `Decimal`·날짜·Enum·dataclass 인자도 정확한 스키마를 얻습니다. `Annotated[T, "설명"]`은 `description`이 됩니다.
+- dart `statement.parse`·`fetch`의 `division`은 `Division`(`"CFS"`, `"OFS"`) 타입입니다.
 - 코어의 `noqa` 53개(대부분 `except Exception`)에 사유를 적었고, `scripts/check_style.py`가 코어와 팩 모두에서 사유 없는 `noqa`를 막습니다.
 - 프록시 예외(NO_PROXY)는 표준 `urllib.request.proxy_bypass`로 판정하고, 표준이 읽지 않는 `*.도메인`, CIDR, IP 주소만 더 봅니다. `[::1]` 같은 IPv6 항목이 맞지 않던 문제를 고쳤습니다. 포트를 붙인 항목은 표준과 같이 포트 없는 호스트에 맞지 않습니다.
 
@@ -44,6 +48,12 @@
 | NO_PROXY의 `호스트:포트` 항목이 포트와 상관없이 맞음 | 맞지 않음(표준과 같음) |
 | `ParsedNumber(...).to_dict()` 등 필드를 그대로 옮기던 `to_dict()` | `json_value(value)`(`motif.agent.core.values`, `motif.agent.blocks`에서도 가져옴). 같은 dict. 객체가 확실해야 하면 `json_object` |
 | `motif.agent.blocks.values` | `motif.agent.core.values` |
+| `calculate(ctx, expression, variables)` | `calculate(ctx, expression, variables=...)` |
+| `tool.dispatch(ctx, tools, name, effect_id, arguments)` | `tool.dispatch(ctx, tools, name, effect_id=..., arguments=...)` |
+| `ExecutionResult(run_id, COMPLETED, output, "error")` 등 상태와 맞지 않는 필드 | `ValueError` |
+| `motif.agent.blocks.output.typed` | `motif.agent.sdk.schema` |
+| Claude 도구 입력 스키마가 TypedDict, 타입 없는 인자는 아무 값 | JSON Schema dict. 타입 없는 인자는 `TypeError`, 가변 인자도 `TypeError`(전에는 `ValueError`) |
+| 감사 `emit(..., decision="...")`에 임의 문자열 | `AuditDecision` Enum 값 |
 | 감사 대상 `model_call:<provider>.http`(외부 서비스) | `service_call:<provider>.http` |
 
 호환되지 않는 변경은 "표준 블록과 Pack의 경계"에 모아 두었습니다. 나머지는 모두 추가입니다.

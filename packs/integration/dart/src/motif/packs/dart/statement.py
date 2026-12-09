@@ -52,10 +52,12 @@ def _amount_text(value: Decimal | None) -> str | None:
     return None if value is None else str(value)
 
 
-def _division(value: str | None) -> str | None:
-    if value is not None and (not isinstance(value, str) or value not in DIVISIONS):
-        raise ValueError(f"{MODULE}: division: {value!r} must be CFS or OFS")
-    return value
+def _division(value: object) -> Division | None:
+    if value is None:
+        return None
+    if value == "CFS" or value == "OFS":
+        return value
+    raise ValueError(f"{MODULE}: division: {value!r} must be CFS or OFS")
 
 
 def encode(corp_code: str, year: str | int, report: str) -> dict[str, str]:
@@ -102,7 +104,7 @@ def _account(row: Mapping[str, Any]) -> Account:
     )
 
 
-def parse(payload: Any, *, division: str | None = None) -> tuple[Account, ...]:
+def parse(payload: Any, *, division: Division | None = None) -> tuple[Account, ...]:
     """Read a ``fnlttSinglAcnt.json`` response; status ``013`` gives no accounts."""
     wanted = _division(division)
     accounts = (_account(row) for row in response.extract(payload))
@@ -118,7 +120,7 @@ async def fetch(
     year: str | int,
     report: str,
     *,
-    division: str | None = None,
+    division: Division | None = None,
     provider: str = PROVIDER,
 ) -> tuple[Account, ...]:
     """Block ``dart.statement.fetch``: report 11011 annual, 11012 half-year, 11013 Q1, 11014 Q3."""

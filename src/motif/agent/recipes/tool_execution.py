@@ -84,7 +84,7 @@ async def run_tool(
             ctx.annotate("tool", "not_run")
             return ToolRun(name, "not_run", None, asked)
     try:
-        result = await tool.dispatch(ctx, tools, name, effect_id, arguments)
+        result = await tool.dispatch(ctx, tools, name, effect_id=effect_id, arguments=arguments)
     except ToolOutcomeUnconfirmed:
         ctx.annotate("tool", "unconfirmed")
         return ToolRun(name, "unconfirmed", None, asked)

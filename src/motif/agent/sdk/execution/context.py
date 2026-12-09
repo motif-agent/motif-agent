@@ -58,8 +58,10 @@ from motif.agent.sdk.agents.tool_keys import accepted_effect_id, tool_effect_id
 from motif.agent.sdk.audit.emitter import (
     AUDIT_UNAVAILABLE,
     RUN_IDENTITY_ATTRIBUTE,
+    AuditDecision,
     AuditWriteFailed,
     OperationAudit,
+    Outcome,
 )
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
 from motif.agent.sdk.errors import EffectError, EffectIdConflict, certainty_of_state
@@ -93,7 +95,6 @@ if TYPE_CHECKING:
 
 EFFECT_FAILED = "effect_failed"
 UNKNOWN_OUTCOME = "unknown_outcome"
-COMPLETED = "completed"
 ENFORCED_ATTRIBUTE = "enforced"
 ENTRY_ATTRIBUTE = "entry"
 ANNOTATION_CODE = re.compile(r"[a-z][a-z0-9_.-]{0,63}")
@@ -170,8 +171,8 @@ def _active[**P, R](
     return guarded
 
 
-def _run_decision(output: Any) -> str:
-    return output.decision.value if isinstance(output, ReleaseResult) else COMPLETED
+def _run_decision(output: Any) -> AuditDecision:
+    return output.decision if isinstance(output, ReleaseResult) else Outcome.COMPLETED
 
 
 class Context:
@@ -789,7 +790,7 @@ class Context:
                 AuditEventType.RELEASE_DECIDED,
                 parent_operation_id=self._scope_operation_id,
                 target=RELEASE_TARGET,
-                decision=judged.decision.value,
+                decision=judged.decision,
                 reason_code=judged.reason,
                 attributes=attributes,
                 policy_version=judgement.policy_version,
@@ -800,7 +801,7 @@ class Context:
             ResultKind.RELEASE,
             value,
             parent_operation_id=self._scope_operation_id,
-            decision=judged.decision.value,
+            decision=judged.decision,
             reason_code=judged.reason,
             diagnostic_codes=tuple(d.code for d in judged.diagnostics),
         )
@@ -879,7 +880,7 @@ class Context:
             operation_id=calls.operation_id,
             parent_operation_id=calls.parent_operation_id,
             target=verifier.dimension_id,
-            decision=receipt.verdict.value,
+            decision=receipt.verdict,
             attributes={
                 "verifier_id": verifier.verifier_id,
                 "verifier_version": verifier.verifier_version,

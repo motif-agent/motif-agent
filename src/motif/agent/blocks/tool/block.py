@@ -18,6 +18,7 @@ async def dispatch(
     ctx: Context,
     tools: Mapping[str, Offered],
     name: str,
+    *,
     effect_id: str,
     arguments: Mapping[str, Any],
 ) -> Any:

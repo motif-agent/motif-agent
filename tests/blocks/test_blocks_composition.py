@@ -253,7 +253,7 @@ async def test_question_to_sql_to_exact_sum_is_released_with_policy_and_math_che
         names = [f"t{index}" for index in range(len(rows.rows))]
         variables = {name: row[0] for name, row in zip(names, rows.rows, strict=True)}
         expression = " + ".join(names)
-        total = await calculate(ctx, expression, variables)
+        total = await calculate(ctx, expression, variables=variables)
         calculation = {"expression": expression, "variables": variables, "result": total}
         return await ctx.release(json_value({"sql": written, "calculation": calculation}))
 

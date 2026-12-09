@@ -6,6 +6,7 @@ from types import MappingProxyType
 
 from motif.agent.core.digest import canonical_bytes
 from motif.agent.core.mediation.kernel import Operation, Route
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.signing import SignatureVerifier, signature_holds
 
@@ -73,16 +74,16 @@ class EnvironmentVerifier:
         required: frozenset[Capability],
     ) -> str | None:
         if evidence is None:
-            return "no_environment_evidence"
+            return RefusalReason.NO_ENVIRONMENT_EVIDENCE
         verifier = self._trusted_issuers.get(evidence.issuer_id)
         if verifier is None:
-            return "untrusted_issuer"
+            return RefusalReason.UNTRUSTED_ISSUER
         if not signature_holds(verifier, evidence_payload(evidence), evidence.tag):
-            return "evidence_forged"
+            return RefusalReason.EVIDENCE_FORGED
         if self._clock() >= evidence.expires_at:
-            return "evidence_expired"
+            return RefusalReason.EVIDENCE_EXPIRED
         if evidence.environment_id != environment_id:
-            return "environment_mismatch"
+            return RefusalReason.ENVIRONMENT_MISMATCH
         missing = sorted(str(item) for item in required - evidence.capabilities)
         if missing:
             return f"missing_capability:{missing[0]}"

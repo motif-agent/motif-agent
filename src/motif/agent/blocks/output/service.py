@@ -2,7 +2,6 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from motif.agent.blocks.common import BlockInvalid
-from motif.agent.blocks.output.typed import is_dataclass_type, parser_of, schema_of
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
@@ -10,6 +9,7 @@ from motif.agent.blocks.repository.model import (
     read_within_attempts,
 )
 from motif.agent.sdk import Context
+from motif.agent.sdk.schema import is_dataclass_type, parser_of, schema_of
 
 type Parse[T] = Callable[[Mapping[str, Any]], T]
 PARSE_REJECTIONS = (ValueError, TypeError, KeyError)

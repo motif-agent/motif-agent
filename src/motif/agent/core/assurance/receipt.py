@@ -8,6 +8,7 @@ from typing import Any, Protocol
 from motif.agent.core.assurance.evidence import EvidenceStatus, EvidenceView
 from motif.agent.core.checks import require_count
 from motif.agent.core.digest import Snapshot, canonical_bytes, digest_of_bytes
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.runs.run_identity import OpenRuns, RunNotOpen
 from motif.agent.core.signing import SignatureVerifier, payload_signature_holds
@@ -70,6 +71,8 @@ OMITTED_DIAGNOSTICS_CODE = "diagnostics_omitted"
 
 
 def _bounded_text(value: object) -> str:
+    if isinstance(value, StrEnum):
+        value = value.value
     if type(value) is not str:
         raise TypeError("core/assurance/receipt.py: diagnostic: fields must be plain strings")
     if len(value) <= MAX_DIAGNOSTIC_FIELD_LENGTH:
@@ -334,7 +337,6 @@ _STATES_BEFORE_EXPIRY = frozenset(
 
 
 LEDGER_OWNER = "receipt_ledger"
-RUN_NOT_OPEN = "run_not_open"
 
 
 @dataclass(frozen=True)
@@ -447,7 +449,7 @@ class ReceiptAuthority:
         try:
             return self._open_runs.scope(run_id).state(LEDGER_OWNER, _RunLedger)
         except RunNotOpen as error:
-            raise refusal(RUN_NOT_OPEN) from error
+            raise refusal(RefusalReason.RUN_NOT_OPEN) from error
 
     def _recorded_ledger(self, run_id: str) -> "_RunLedger | None":
         scope = self._open_runs.peek(run_id)

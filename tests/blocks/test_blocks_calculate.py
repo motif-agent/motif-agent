@@ -136,7 +136,7 @@ def test_evaluate_refuses_inexact_or_non_numeric_variables(value: Any) -> None:
 async def test_calculate_block_runs_through_the_development_runtime() -> None:
     log = EventLog()
     async with running(log=log) as ctx:
-        assert await calculate(ctx, "a * b + 1", {"a": 2, "b": "0.5"}) == Decimal("2.0")
+        assert await calculate(ctx, "a * b + 1", variables={"a": 2, "b": "0.5"}) == Decimal("2.0")
         assert await calculate(ctx, "max(1, 2)") == 2
         with pytest.raises(CalculationInvalid, match="divides by zero"):
             await calculate(ctx, "1 / 0")

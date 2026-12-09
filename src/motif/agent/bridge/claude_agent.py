@@ -1,19 +1,18 @@
 import inspect
 import re
-import typing
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Literal, NotRequired, TypedDict, cast
+from typing import Any, Literal
 
 from motif.agent.bridge.rules import ToolCheck, refusal
 from motif.agent.bridge.tools import ExternalTools, MediatedContext, MediatedTool, mediated_function
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.naming import encode
+from motif.agent.sdk.schema import parameters_schema
 
 MODULE = "bridge/claude_agent.py"
 PRE_TOOL_USE = "PreToolUse"
-DESCRIBABLE = frozenset({inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY})
 
 McpHandler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 HookGate = Callable[[Any, str | None, Any], Awaitable[Any]]
@@ -51,20 +50,6 @@ def mcp_names(
     return frozenset(f"mcp__{server}__{name}" for name in tool_names(tools, names=names))
 
 
-def _input_schema(function: Callable[..., Any], tool_name: str) -> Any:
-    hints = typing.get_type_hints(function, include_extras=True)
-    fields: dict[str, Any] = {}
-    for name, parameter in inspect.signature(function).parameters.items():
-        if parameter.kind not in DESCRIBABLE:
-            raise ValueError(
-                f"{MODULE}: tools: '{function.__name__}' parameter '{name}' has no JSON shape"
-            )
-        hint = hints.get(name, Any)
-        optional = parameter.default is not inspect.Parameter.empty
-        fields[name] = cast(Any, NotRequired)[hint] if optional else hint
-    return cast(Any, TypedDict)(f"{tool_name}_input", fields)
-
-
 def _handler(run: Callable[..., Awaitable[str]]) -> McpHandler:
     async def handle(arguments: dict[str, Any]) -> dict[str, Any]:
         return {"content": [{"type": "text", "text": await run(**arguments)}]}
@@ -81,7 +66,7 @@ def claude_tools[T](
 ) -> list[T]:
     made: list[T] = []
     for tool, name in zip(tools, tool_names(tools, names=names), strict=True):
-        schema = _input_schema(tool.implementation, name)
+        schema = parameters_schema(tool.implementation)
         description = inspect.getdoc(tool.implementation) or name
         made.append(make(name, description, schema, _handler(mediated_function(ctx, tool))))
     return made

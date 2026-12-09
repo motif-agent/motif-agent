@@ -176,7 +176,6 @@ ban-relative-imports = "all"
 "src/motif/agent/blocks/route/block.py" = ["PLR0917"]
 "src/motif/agent/blocks/route/service.py" = ["PLR0917"]
 "src/motif/agent/blocks/sql/service.py" = ["PLR0917"]
-"src/motif/agent/blocks/tool/block.py" = ["PLR0917"]
 "src/motif/agent/bridge/ruleset_recorder.py" = ["FBT001"]
 "src/motif/agent/core/assurance/release.py" = ["FBT001", "PLR0917"]
 "src/motif/agent/core/audit.py" = ["PLR0917"]

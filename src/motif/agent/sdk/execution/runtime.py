@@ -1031,7 +1031,7 @@ class Runtime:
             operation_id=operation_id,
             principal_id=operator,
             target=RESOLVE_TARGET,
-            decision=target.value,
+            decision=target,
             reason_code=OPERATOR_RESOLUTION,
             attributes={"effect_id": slot.journal_id, "effect_route": route_text(meta.route)},
         )

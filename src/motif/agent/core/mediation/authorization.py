@@ -18,6 +18,7 @@ from motif.agent.core.mediation.kernel import (
     Route,
 )
 from motif.agent.core.mediation.principal import PrincipalRef, principal_to_json
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.policy.genesis import (
     DurableStateLog,
     StateLog,
@@ -137,9 +138,6 @@ class ApprovalStateInvalid(Exception):
         self.reason = reason
 
 
-STATE_UNAVAILABLE = "approval_state_unavailable"
-CAPACITY_REQUESTS = "approval_capacity_requests"
-FIELD_TOO_LONG = "approval_field_too_long"
 MAX_CALLER_FIELD_BYTES = 256
 DEFAULT_MAX_LIVE_REQUESTS = 10_000
 
@@ -310,7 +308,7 @@ class ApprovalLedger:
         if requirement is None:
             raise ApprovalError("approval_not_required_for_route")
         if not _caller_fields_fit(requester, payload_digest, tenant_id):
-            raise ApprovalError(FIELD_TOO_LONG)
+            raise ApprovalError(RefusalReason.APPROVAL_FIELD_TOO_LONG)
         with self._lock:
             now = self._clock()
             request = ApprovalRequest(
@@ -330,7 +328,7 @@ class ApprovalLedger:
 
     def _capacity_refusal(self, request: ApprovalRequest) -> str | None:
         if len(self._requests) >= self._max_live_requests:
-            return CAPACITY_REQUESTS
+            return RefusalReason.APPROVAL_CAPACITY_REQUESTS
         return None
 
     def _require_capacity(self, request: ApprovalRequest, now: datetime) -> None:
@@ -488,13 +486,13 @@ class ApprovalLedger:
         try:
             self._state.append(record)
         except StateLogFailed as error:
-            raise ApprovalError(STATE_UNAVAILABLE) from error.__cause__
+            raise ApprovalError(RefusalReason.APPROVAL_STATE_UNAVAILABLE) from error.__cause__
 
     def _record_consumption(self, request_id: str) -> None:
         try:
             self._append({"type": "consume", "request_id": request_id})
         except ApprovalError:
-            raise MediationDenied(STATE_UNAVAILABLE) from None
+            raise MediationDenied(RefusalReason.APPROVAL_STATE_UNAVAILABLE) from None
         self._close_grant(request_id)
 
     def _restore(self, records: Sequence[Mapping[str, Any]]) -> None:
@@ -578,24 +576,24 @@ class ApprovalLedger:
 
     def _violation(self, grant: ApprovalGrant, operation: Operation) -> str | None:
         if self._state is not None and self._state.failed:
-            return STATE_UNAVAILABLE
+            return RefusalReason.APPROVAL_STATE_UNAVAILABLE
         request = self._requests.get(grant.request_id)
         if request is None or not self._signature_holds(grant):
-            return "approval_forged"
+            return RefusalReason.APPROVAL_FORGED
         if grant.request_id in self._consumed:
-            return "approval_consumed"
+            return RefusalReason.APPROVAL_CONSUMED
         if self._clock() >= grant.expires_at:
-            return "approval_expired"
+            return RefusalReason.APPROVAL_EXPIRED
         if grant.policy_version != self._policy_version:
-            return "approval_policy_mismatch"
+            return RefusalReason.APPROVAL_POLICY_MISMATCH
         if request.route != operation.route:
-            return "approval_route_mismatch"
+            return RefusalReason.APPROVAL_ROUTE_MISMATCH
         if request.payload_digest != operation.payload_digest:
-            return "approval_payload_mismatch"
+            return RefusalReason.APPROVAL_PAYLOAD_MISMATCH
         if request.requester != operation.principal.requester:
-            return "approval_requester_mismatch"
+            return RefusalReason.APPROVAL_REQUESTER_MISMATCH
         if request.tenant_id != operation.principal.tenant_id:
-            return "approval_tenant_mismatch"
+            return RefusalReason.APPROVAL_TENANT_MISMATCH
         return None
 
 
@@ -611,7 +609,6 @@ class ApprovalRule:
 
 ConsumptionHook = Callable[[Operation], str | None]
 AsyncConsumptionHook = Callable[[Operation], Awaitable[str | None]]
-CONSUMPTION_RECORD_FAILED = "consumption_record_failed"
 
 
 class ApprovedAdapter:
@@ -651,7 +648,7 @@ class ApprovedAdapter:
             outcome = self._on_consumed(operation)
             refusal = await outcome if inspect.isawaitable(outcome) else outcome
         except Exception as error:
-            raise MediationDenied(CONSUMPTION_RECORD_FAILED) from error
+            raise MediationDenied(RefusalReason.CONSUMPTION_RECORD_FAILED) from error
         if refusal is not None:
             raise MediationDenied(refusal)
 

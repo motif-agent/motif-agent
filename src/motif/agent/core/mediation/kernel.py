@@ -10,6 +10,7 @@ from enum import StrEnum
 from motif.agent.core.checks import require_count
 from motif.agent.core.digest import Snapshot, digest_of_bytes
 from motif.agent.core.mediation.principal import PrincipalContext
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.runs.run_identity import OpenRuns
 
@@ -75,9 +76,6 @@ class MediationDenied(Exception):
 class DeniedBeforeDispatch(MediationDenied): ...
 
 
-DISPATCH_DEADLINE_PASSED = "dispatch_deadline_passed"
-
-
 @dataclass(frozen=True)
 class Permit:
     permit_id: str
@@ -102,8 +100,6 @@ class _PermitRecord:
     executor: str | None
 
 
-RUN_NOT_OPEN = "run_not_open"
-PERMIT_CAPACITY_EXCEEDED = "permit_capacity_exceeded"
 DEFAULT_MAX_OUTSTANDING_PERMITS = 4096
 
 
@@ -183,7 +179,7 @@ class Kernel:
             if reason is not None:
                 raise MediationDenied(reason)
         if not self._open_runs.is_active(operation.run_id):
-            raise MediationDenied(RUN_NOT_OPEN)
+            raise MediationDenied(RefusalReason.RUN_NOT_OPEN)
         permit_id = secrets.token_urlsafe(32)
         record = _PermitRecord(operation, self._clock() + self._permit_ttl, binding, executor)
         with self._lock:
@@ -198,7 +194,7 @@ class Kernel:
         for permit_id in [k for k, v in self._outstanding.items() if now >= v.expires_at]:
             del self._outstanding[permit_id]
         if len(self._outstanding) >= self._max_outstanding_permits:
-            raise MediationDenied(PERMIT_CAPACITY_EXCEEDED)
+            raise MediationDenied(RefusalReason.PERMIT_CAPACITY_EXCEEDED)
 
     async def execute(
         self, permit_id: str, payload: Snapshot, executor: str | None = None
@@ -239,7 +235,7 @@ class Kernel:
     ) -> Awaitable[bytes]:
         with self._lock:
             if dispatch_by is not None and time.monotonic() >= dispatch_by:
-                raise DeniedBeforeDispatch(DISPATCH_DEADLINE_PASSED)
+                raise DeniedBeforeDispatch(RefusalReason.DISPATCH_DEADLINE_PASSED)
             if self._clock() >= record.expires_at:
                 raise MediationDenied("permit_expired")
             if record.binding != self._binding_for(record.operation.route):
@@ -294,5 +290,5 @@ class Kernel:
                 raise MediationDenied("executor_mismatch")
             del self._outstanding[permit_id]
         if not self._open_runs.is_active(record.operation.run_id):
-            raise MediationDenied(RUN_NOT_OPEN)
+            raise MediationDenied(RefusalReason.RUN_NOT_OPEN)
         return record

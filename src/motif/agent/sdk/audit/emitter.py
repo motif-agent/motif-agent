@@ -11,8 +11,11 @@ from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
+from motif.agent.core.assurance.receipt import Verdict
+from motif.agent.core.assurance.release import ReleaseDecision
 from motif.agent.core.audit import (
     AsyncAuditSink,
     AuditEvent,
@@ -25,10 +28,21 @@ from motif.agent.core.audit import (
     TraceScope,
 )
 from motif.agent.core.effects import EffectState
+from motif.agent.core.mediation.authorization import Decision
 from motif.agent.core.mediation.kernel import Adapter, Operation, Route
 from motif.agent.core.runs.clock import Clock
 from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.errors import SdkError
+
+
+class Outcome(StrEnum):
+    """An audit decision that no verdict, release or approval names."""
+
+    COMPLETED = "completed"
+    CONSUMED = "consumed"
+
+
+AuditDecision = Verdict | ReleaseDecision | Decision | EffectState | Outcome
 
 AUDIT_UNAVAILABLE = "audit_unavailable"
 RUNTIME_RUN_ID = "runtime"
@@ -238,7 +252,7 @@ class AuditEmitter:
         principal_id: str | None = None,
         node_id: str | None = None,
         target: str | None = None,
-        decision: str | None = None,
+        decision: AuditDecision | None = None,
         reason_code: str | None = None,
         attributes: Mapping[str, str] | None = None,
         replayed: bool = False,
@@ -295,7 +309,7 @@ class AuditEmitter:
         principal_id: str | None = None,
         node_id: str | None = None,
         target: str | None = None,
-        decision: str | None = None,
+        decision: AuditDecision | None = None,
         reason_code: str | None = None,
         attributes: Mapping[str, str] | None = None,
         replayed: bool = False,
@@ -436,12 +450,12 @@ class AuditEmitter:
 
     def approval_consumed(self, operation: Operation) -> str | None:
         return self._record_operation(
-            AuditEventType.APPROVAL_CONSUMED, operation, decision="consumed"
+            AuditEventType.APPROVAL_CONSUMED, operation, decision=Outcome.CONSUMED
         )
 
     async def aapproval_consumed(self, operation: Operation) -> str | None:
         return await self._arecord_operation(
-            AuditEventType.APPROVAL_CONSUMED, operation, decision="consumed"
+            AuditEventType.APPROVAL_CONSUMED, operation, decision=Outcome.CONSUMED
         )
 
     def _transition_fields(
@@ -455,7 +469,7 @@ class AuditEmitter:
             "principal_id": None if current is None else current.principal_id,
             "node_id": None if current is None else current.node_id,
             "target": route_text(route),
-            "decision": state.value,
+            "decision": state,
             "attributes": {"effect_id": effect_id},
         }
 
@@ -548,7 +562,7 @@ class AuditEmitter:
             return True
 
     def _operation_fields(
-        self, operation: Operation, decision: str | None
+        self, operation: Operation, decision: AuditDecision | None
     ) -> tuple[str, dict[str, Any]]:
         current = _CURRENT_OPERATION.get()
         unit = current if current and current.operation_id == operation.operation_id else None
@@ -563,7 +577,10 @@ class AuditEmitter:
         }
 
     def _record_operation(
-        self, event_type: AuditEventType, operation: Operation, decision: str | None = None
+        self,
+        event_type: AuditEventType,
+        operation: Operation,
+        decision: AuditDecision | None = None,
     ) -> str | None:
         run_id, fields = self._operation_fields(operation, decision)
         try:
@@ -573,7 +590,10 @@ class AuditEmitter:
         return None
 
     async def _arecord_operation(
-        self, event_type: AuditEventType, operation: Operation, decision: str | None = None
+        self,
+        event_type: AuditEventType,
+        operation: Operation,
+        decision: AuditDecision | None = None,
     ) -> str | None:
         run_id, fields = self._operation_fields(operation, decision)
         try:
@@ -662,7 +682,7 @@ def _fields(
     principal_id: str | None,
     node_id: str | None,
     target: str | None,
-    decision: str | None,
+    decision: AuditDecision | None,
     reason_code: str | None,
     attributes: Mapping[str, str] | None,
     replayed: bool,
@@ -674,7 +694,7 @@ def _fields(
         "node_id": node_id,
         "target": target,
         "policy_version": policy_version,
-        "decision": decision,
+        "decision": None if decision is None else decision.value,
         "reason_code": reason_code,
         "replayed": replayed,
         "attributes": dict(attributes or {}),

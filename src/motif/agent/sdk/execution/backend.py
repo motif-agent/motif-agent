@@ -38,6 +38,9 @@ from motif.agent.sdk.security.config import SecurityPosture
 AgentFunction = Callable[..., Awaitable[Any]]
 
 
+MODULE = "sdk/execution/backend.py"
+
+
 class BackendError(SdkError): ...
 
 
@@ -76,6 +79,7 @@ class RunState(StrEnum):
     REVIEW_REQUIRED = "review_required"
 
 
+OUTPUTLESS_STATUSES = frozenset({ExecutionStatus.FAILED, ExecutionStatus.INTERRUPTED})
 FINISHED_STATES = frozenset({RunState.COMPLETED, RunState.FAILED, RunState.REVIEW_REQUIRED})
 FOREIGN_RELEASE = "foreign_release"
 REVIEW_EFFECT_STATES = frozenset({EffectState.UNKNOWN, EffectState.HUMAN_REVIEW})
@@ -140,6 +144,19 @@ class ExecutionResult:
     status: ExecutionStatus
     output: Any = None
     error: str | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.status, ExecutionStatus):
+            raise TypeError(f"{MODULE}: status: must be an ExecutionStatus")
+        if self.status is ExecutionStatus.COMPLETED:
+            if self.error is not None:
+                raise ValueError(f"{MODULE}: error: a completed run has no error")
+        elif self.error is None:
+            raise ValueError(f"{MODULE}: error: a run that ended {self.status.value} says why")
+        if self.status in OUTPUTLESS_STATUSES and self.output is not None:
+            raise ValueError(
+                f"{MODULE}: output: a run that ended {self.status.value} has no output"
+            )
 
     def to_dict(self) -> dict[str, Any]:
         return {

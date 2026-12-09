@@ -89,7 +89,7 @@ async def test_converted_results_pass_their_paired_verifiers() -> None:
     assert (await verified(dates, json_value(resolved))).verdict is Verdict.PASS
 
     async with running() as ctx:
-        amount = await calculate(ctx, "price * 3", {"price": "1.10"})
+        amount = await calculate(ctx, "price * 3", variables={"price": "1.10"})
     calculation = {"expression": "price * 3", "variables": {"price": "1.10"}, "result": amount}
     checked = await verified(
         CalculationVerifier("amount"), json_value({"calculation": calculation})

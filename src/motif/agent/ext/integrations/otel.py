@@ -20,6 +20,7 @@ from motif.agent.core.assurance.release import ReleaseDecision
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.core.checks import require_count
 from motif.agent.core.digest import strict_json
+from motif.agent.core.mediation.authorization import Decision
 from motif.agent.ext.fileio import (
     OWNER_ONLY_MODE,
     group_or_other_access,
@@ -27,7 +28,7 @@ from motif.agent.ext.fileio import (
     write_fully,
 )
 from motif.agent.ext.redaction import Redactor, observable
-from motif.agent.sdk.audit.emitter import FailureTally
+from motif.agent.sdk.audit.emitter import FailureTally, Outcome
 from motif.agent.sdk.errors import install_hint
 
 if TYPE_CHECKING:
@@ -121,7 +122,13 @@ DECISION_JUDGED_END_EVENTS = frozenset(
     {AuditEventType.RUN_COMPLETED, AuditEventType.VERIFICATION_COMPLETED}
 )
 SUCCESSFUL_DECISIONS = frozenset(
-    {Verdict.PASS, Verdict.NOT_APPLICABLE, ReleaseDecision.RELEASE, "completed", "approved"}
+    {
+        Verdict.PASS,
+        Verdict.NOT_APPLICABLE,
+        ReleaseDecision.RELEASE,
+        Outcome.COMPLETED,
+        Decision.APPROVED,
+    }
 )
 SPAN_LABEL_FIELDS = MappingProxyType({BLOCK_SPAN: "node_id", INVOKE_SPAN: "node_id"})
 EVENT_FIELDS = (

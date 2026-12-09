@@ -12,10 +12,10 @@ from motif.agent.core.mediation.principal import (
     PrincipalRef,
     delegation_violation,
 )
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.policy.layers import EffectivePolicy
 
 SHARED_TENANT = "*shared*"
-POLICY_DENIED = "policy_denied"
 
 
 class PrincipalDirectory(Protocol):
@@ -125,7 +125,7 @@ class PermissionRule:
         """The first reason the operation is refused, checked in a fixed order, or None."""
         permission = Permission(operation.resource, operation.action)
         if not self._policy.permits(permission):
-            return POLICY_DENIED
+            return RefusalReason.POLICY_DENIED
         principal = operation.principal
         refused = self._delegation_refusal(principal, operation.run_id)
         if refused is not None:
@@ -134,11 +134,11 @@ class PermissionRule:
         if operation.mode is ExecutionMode.DELEGATED:
             tenant_id = principal.tenant_id
             held = held & permissions_in_tenant(self._directory, principal.requester, tenant_id)
-            return None if permission in held else "permission_denied"
+            return None if permission in held else RefusalReason.PERMISSION_DENIED
         refused = self._purpose_refusal(operation.purpose_id, principal, permission)
         if refused is not None:
             return refused
-        return None if permission in held else "permission_denied"
+        return None if permission in held else RefusalReason.PERMISSION_DENIED
 
     def _delegation_refusal(self, principal: PrincipalContext, run_id: str) -> str | None:
         violation = delegation_violation(principal, self._allowed_delegations)
@@ -147,7 +147,7 @@ class PermissionRule:
         if self._delegation_proofs is not None:
             return self._delegation_proofs.violation(principal, run_id)
         if principal.delegation_chain and self._allowed_delegations is None:
-            return "delegation_unverified"
+            return RefusalReason.DELEGATION_UNVERIFIED
         return None
 
     def _held(self, principal: PrincipalContext) -> frozenset[Permission]:
@@ -166,11 +166,11 @@ class PermissionRule:
     ) -> str | None:
         purpose = self._purposes.get(purpose_id or "")
         if purpose is None:
-            return "unknown_purpose"
+            return RefusalReason.UNKNOWN_PURPOSE
         if purpose.service != principal.service:
-            return "purpose_not_bound_to_service"
+            return RefusalReason.PURPOSE_NOT_BOUND_TO_SERVICE
         if purpose.tenant_id is not None and purpose.tenant_id != principal.tenant_id:
-            return "cross_tenant"
+            return RefusalReason.CROSS_TENANT
         if permission not in purpose.permissions:
-            return "purpose_does_not_cover_operation"
+            return RefusalReason.PURPOSE_DOES_NOT_COVER_OPERATION
         return None

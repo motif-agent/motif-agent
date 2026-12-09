@@ -43,7 +43,9 @@ depths: list[int] = []
 async def nested(ctx: Context, level: int) -> int:
     depths.append(level)
     return int(
-        await tool.dispatch(ctx, {"nested": nested}, "nested", f"e{level}", {"level": level + 1})
+        await tool.dispatch(
+            ctx, {"nested": nested}, "nested", effect_id=f"e{level}", arguments={"level": level + 1}
+        )
     )
 
 
@@ -62,9 +64,11 @@ TOOLS: dict[str, Any] = {
 async def test_tool_dispatch_runs_a_registered_tool_through_the_journal() -> None:
     forecasts.clear()
     async with running(registered=[weather], agents=[doubler]) as ctx:
-        answer = await tool.dispatch(ctx, TOOLS, "weather", "effect-1", {"city": "Seoul"})
+        answer = await tool.dispatch(
+            ctx, TOOLS, "weather", effect_id="effect-1", arguments={"city": "Seoul"}
+        )
         explicit = await tool.dispatch(
-            ctx, TOOLS, "weather", "effect-2", {"city": "Busan", "unit": "f"}
+            ctx, TOOLS, "weather", effect_id="effect-2", arguments={"city": "Busan", "unit": "f"}
         )
     assert answer == {"city": "Seoul", "temperature": 21, "unit": "c"}
     assert explicit["unit"] == "f"
@@ -73,17 +77,32 @@ async def test_tool_dispatch_runs_a_registered_tool_through_the_journal() -> Non
 
 async def test_tool_dispatch_runs_blocks_and_agents_with_the_context() -> None:
     async with running(registered=[weather], agents=[doubler]) as ctx:
-        assert await tool.dispatch(ctx, TOOLS, "shout", "e", {"text": "hi"}) == "HI"
-        assert await tool.dispatch(ctx, TOOLS, "calculate", "e", {"expression": "6 * 7"}) == 42
-        assert await tool.dispatch(ctx, TOOLS, "doubler", "e", {"number": 4}) == 8
+        assert (
+            await tool.dispatch(ctx, TOOLS, "shout", effect_id="e", arguments={"text": "hi"})
+            == "HI"
+        )
+        assert (
+            await tool.dispatch(
+                ctx, TOOLS, "calculate", effect_id="e", arguments={"expression": "6 * 7"}
+            )
+            == 42
+        )
+        assert (
+            await tool.dispatch(ctx, TOOLS, "doubler", effect_id="e", arguments={"number": 4}) == 8
+        )
 
 
 async def test_a_registered_tool_missing_from_the_runtime_is_refused_by_the_kernel() -> None:
     forecasts.clear()
     async with running(registered=[clock]) as ctx:
-        assert await tool.dispatch(ctx, {"clock": clock}, "clock", "effect-0", {}) == "noon"
+        assert (
+            await tool.dispatch(ctx, {"clock": clock}, "clock", effect_id="effect-0", arguments={})
+            == "noon"
+        )
         with pytest.raises(MediationDenied):
-            await tool.dispatch(ctx, TOOLS, "weather", "effect-1", {"city": "Seoul"})
+            await tool.dispatch(
+                ctx, TOOLS, "weather", effect_id="effect-1", arguments={"city": "Seoul"}
+            )
     assert forecasts == []
 
 
@@ -105,18 +124,26 @@ async def test_tool_dispatch_refuses_unknown_names_and_unfitting_arguments(
     forecasts.clear()
     async with running(registered=[weather], agents=[doubler]) as ctx:
         with pytest.raises(ToolDispatchInvalid, match=message):
-            await tool.dispatch(ctx, TOOLS, name, "effect", arguments)
+            await tool.dispatch(ctx, TOOLS, name, effect_id="effect", arguments=arguments)
     assert forecasts == []
 
 
 async def test_tool_dispatch_refuses_undecorated_callables_and_an_empty_effect_id() -> None:
     async with running() as ctx:
         with pytest.raises(ValueError, match="every value must be a registered tool"):
-            await tool.dispatch(ctx, {"plain": not_decorated}, "plain", "e", {"value": 1})
+            await tool.dispatch(
+                ctx, {"plain": not_decorated}, "plain", effect_id="e", arguments={"value": 1}
+            )
         with pytest.raises(ValueError, match="every value must be a registered tool"):
-            await tool.dispatch(ctx, {**TOOLS, "plain": not_decorated}, "shout", "e", {"text": "x"})
+            await tool.dispatch(
+                ctx,
+                {**TOOLS, "plain": not_decorated},
+                "shout",
+                effect_id="e",
+                arguments={"text": "x"},
+            )
         with pytest.raises(ValueError, match="effect_id: must not be empty"):
-            await tool.dispatch(ctx, TOOLS, "shout", "", {"text": "x"})
+            await tool.dispatch(ctx, TOOLS, "shout", effect_id="", arguments={"text": "x"})
 
 
 async def test_nested_dispatch_stops_at_the_depth_limit() -> None:
@@ -126,4 +153,7 @@ async def test_nested_dispatch_stops_at_the_depth_limit() -> None:
             await nested(ctx, 0)
         assert depths == list(range(MAX_DISPATCH_DEPTH + 1))
         depths.clear()
-        assert await tool.dispatch(ctx, TOOLS, "shout", "e", {"text": "again"}) == "AGAIN"
+        assert (
+            await tool.dispatch(ctx, TOOLS, "shout", effect_id="e", arguments={"text": "again"})
+            == "AGAIN"
+        )

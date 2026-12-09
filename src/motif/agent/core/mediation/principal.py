@@ -7,6 +7,7 @@ from typing import Protocol
 from motif.agent.core.checks import require_count
 from motif.agent.core.digest import canonical_bytes
 from motif.agent.core.mediation.permission_value import Permission, permissions_to_json
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.signing import SignatureVerifier, signature_holds
 
@@ -129,16 +130,16 @@ def delegation_violation(
 ) -> str | None:
     agents = principal.agents
     if len(set(agents)) != len(agents):
-        return "delegation_cycle"
+        return RefusalReason.DELEGATION_CYCLE
     if len(principal.delegation_chain) > MAX_DELEGATION_DEPTH:
-        return "delegation_too_deep"
+        return RefusalReason.DELEGATION_TOO_DEEP
     if allowed is None:
         return None
     if not allowed.may_start_chain(agents[0]):
-        return "delegation_chain_missing"
+        return RefusalReason.DELEGATION_CHAIN_MISSING
     for parent, child in zip(agents, agents[1:], strict=False):
         if not allowed.permits(parent, child):
-            return "delegation_not_allowed"
+            return RefusalReason.DELEGATION_NOT_ALLOWED
     return None
 
 
@@ -173,7 +174,7 @@ class DelegationProofVerifier:
         try:
             return self._violation(principal, run_id)
         except Exception:  # noqa: BLE001 -- an unverifiable proof counts as unproven (fails closed)
-            return "delegation_unproven"
+            return RefusalReason.DELEGATION_UNPROVEN
 
     def scope_of(self, principal: PrincipalContext) -> frozenset[Permission] | None:
         scope: frozenset[Permission] | None = None
@@ -185,11 +186,11 @@ class DelegationProofVerifier:
     def _violation(self, principal: PrincipalContext, run_id: str) -> str | None:
         agents = principal.agents
         if self._roots is not None and agents[0] not in self._roots:
-            return "delegation_chain_missing"
+            return RefusalReason.DELEGATION_CHAIN_MISSING
         hops = list(zip(agents, agents[1:], strict=False))
         proofs = principal.delegation_proofs
         if len(proofs) != len(hops):
-            return "delegation_unproven"
+            return RefusalReason.DELEGATION_UNPROVEN
         ceiling: frozenset[Permission] | None = None
         for (parent, child), proof in zip(hops, proofs, strict=True):
             reason = self._hop_violation(principal, parent, child, proof, ceiling)
@@ -208,19 +209,19 @@ class DelegationProofVerifier:
     ) -> str | None:
         bound = (proof.requester, proof.parent, proof.child, proof.tenant_id)
         if bound != (principal.requester, parent, child, principal.tenant_id):
-            return "delegation_unproven"
+            return RefusalReason.DELEGATION_UNPROVEN
         verifier = self._issuers.get(proof.issuer_id)
         if verifier is None:
-            return "delegation_unproven"
+            return RefusalReason.DELEGATION_UNPROVEN
         if not signature_holds(verifier, delegation_payload(proof), proof.tag):
-            return "delegation_proof_forged"
+            return RefusalReason.DELEGATION_PROOF_FORGED
         now = self._clock()
         if now < proof.not_before:
-            return "delegation_proof_not_yet_valid"
+            return RefusalReason.DELEGATION_PROOF_NOT_YET_VALID
         if now >= proof.expires_at:
-            return "delegation_proof_expired"
+            return RefusalReason.DELEGATION_PROOF_EXPIRED
         if ceiling is not None and (proof.scope is None or not proof.scope <= ceiling):
-            return "delegation_scope_escalation"
+            return RefusalReason.DELEGATION_SCOPE_ESCALATION
         return None
 
     def _replay_violation(self, proofs: tuple[SignedDelegation, ...], run_id: str) -> str | None:
@@ -230,9 +231,9 @@ class DelegationProofVerifier:
             key = f"{proof.issuer_id}{REPLAY_KEY_SEPARATOR}{proof.nonce}"
             refusal = self._replay_guard.admit(key, run_id, proof.expires_at)
             if refusal is AdmitRefusal.CAPACITY:
-                return "delegation_replay_capacity_exceeded"
+                return RefusalReason.DELEGATION_REPLAY_CAPACITY_EXCEEDED
             if refusal is AdmitRefusal.ENTRY_TOO_LARGE:
-                return "delegation_replay_entry_too_large"
+                return RefusalReason.DELEGATION_REPLAY_ENTRY_TOO_LARGE
             if refusal is not None:
-                return "delegation_replayed"
+                return RefusalReason.DELEGATION_REPLAYED
         return None

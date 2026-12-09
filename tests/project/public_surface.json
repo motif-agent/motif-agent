@@ -248,7 +248,7 @@
   "calculate": [
    "ctx:positional_or_keyword",
    "expression:positional_or_keyword",
-   "variables:positional_or_keyword="
+   "variables:keyword_only="
   ],
   "evaluate": [
    "expression:positional_or_keyword",
@@ -761,8 +761,8 @@
    "ctx:positional_or_keyword",
    "tools:positional_or_keyword",
    "name:positional_or_keyword",
-   "effect_id:positional_or_keyword",
-   "arguments:positional_or_keyword"
+   "effect_id:keyword_only",
+   "arguments:keyword_only"
   ]
  },
  "motif.agent.bridge.anthropic": {
@@ -974,6 +974,11 @@
   "strict_json": [
    "content:positional_or_keyword",
    "parse_float:keyword_only="
+  ]
+ },
+ "motif.agent.core.mediation.reasons": {
+  "RefusalReason": [
+   "values:var_positional"
   ]
  },
  "motif.agent.core.values": {

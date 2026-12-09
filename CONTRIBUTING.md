@@ -208,6 +208,9 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 상태와 종류: `StrEnum`
   - 작은 결과 표시: `Literal`
   - 같은 변수를 세 가지 이상의 문자열과 비교하지 않습니다(팩 [CI] `MOT104`).
+  - 중재가 내장 규칙으로 거부한 사유는 `core/mediation/reasons.RefusalReason`, 감사 `decision`은 `sdk/audit/emitter.AuditDecision`(판정·공개·승인·효과 상태 Enum과 `Outcome`)입니다. 사용자가 만든 규칙과 guard는 다른 문자열도 돌려줄 수 있습니다.
+- 함수 인자와 dataclass의 JSON Schema는 `sdk/schema.py` 하나가 만듭니다(구조화 출력, Claude 도구). `Annotated[T, "설명"]`의 문자열은 `description`이 됩니다.
+- 필수가 아닌 옵션 인자는 키워드 전용(`*` 뒤)으로 둡니다.
 - 결과 값은 frozen dataclass로 둡니다.
   - 생성 시 검사는 `__post_init__`에서 합니다.
   - 정규화가 필요하면 `object.__setattr__`를 씁니다.
@@ -626,15 +629,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 아래는 위 규칙과 어긋나는 현재 코드입니다. 이 코드를 따라 하지 말고, 고칠 때 이 목록에서 지웁니다.
 
-- **타입**
-  - `App(mode: str)`은 이미 있는 `Mode` Literal 대신 문자열을 받습니다.
-  - 중재 거부 사유와 감사 `decision`이 `str`입니다.
-  - `ExecutionResult`는 성공 상태에도 `error`를 가질 수 있습니다.
-  - dart `statement`의 `division` 인자가 공개된 `Division` Literal 대신 `str`입니다.
 - **오류 경로**: 약 110개 모듈이 `MODULE` 상수 없이 경로를 직접 씁니다. 대부분 코어 모듈이고, 팩에서는 `finance/_common.py`입니다. `en/_walk.py`, `zh/_hanzi.py`, `kr/patterns.py`에는 `MODULE`이 없습니다.
-- **블록**
-  - `calculate(ctx, expression, variables=None)`의 옵션이 위치 인자입니다.
-  - `tool.dispatch`가 위치 인자 5개를 받습니다.
 - **상수**
   - `otel.py`, `core/effects.py`의 모듈 상수 일부가 고칠 수 있는 `dict`입니다.
   - `MAXIMUM_DEPTH`, `SUBJECT_LIMIT`처럼 `MAX_*` 관례를 따르지 않는 이름이 있습니다.
@@ -653,4 +648,3 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 이벤트 루프별 semaphore·lock 캐시: `sdk/execution/parallel.py`, `ext/audit/asynchronous.py`, `sdk/audit/emitter.py`
   - 말줄임 자르기: `ext/redaction.py`의 `bounded`, `core/assurance/receipt.py`의 `_bounded_text`
   - 업스트림 주소 검사: `bridge/proxy.py`의 `_checked_upstream`과 `bridge/transport.py`의 `_checked_origins`
-  - JSON Schema: `bridge/claude_agent._input_schema`가 `blocks/output/typed.py`와 다른 스키마를 만듭니다(`Optional`이 빠지고 `Decimal`·날짜·Enum이 `string`).

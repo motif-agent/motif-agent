@@ -2,7 +2,7 @@ import gzip
 import json
 from collections.abc import AsyncIterator, Callable
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 from urllib.parse import parse_qs
 
 import httpx2
@@ -223,7 +223,7 @@ async def test_a_bad_query_is_refused_before_any_request() -> None:
 
     @setup.app.agent
     async def wrong(ctx: Context) -> tuple[statement.Account, ...]:
-        return await dart.statement.fetch(ctx, SAMSUNG, 2023, "11011", division="XFS")
+        return await dart.statement.fetch(ctx, SAMSUNG, 2023, "11011", division=cast(Any, "XFS"))
 
     with pytest.raises(ValueError, match="division"):
         await setup.app.arun(wrong)

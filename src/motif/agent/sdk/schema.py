@@ -1,13 +1,18 @@
 import dataclasses
+import inspect
 import types
 import typing
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from enum import Enum
-from typing import Any, Literal, Union
+from typing import Annotated, Any, Literal, Union
 
-MODULE = "blocks/output/typed.py"
+MODULE = "sdk/schema.py"
+
+NAMED_PARAMETERS = frozenset(
+    {inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY}
+)
 
 type Convert = Callable[[Any, str], Any]
 
@@ -32,6 +37,27 @@ def schema_of(annotation: Any) -> dict[str, Any]:
     return compiled(annotation, frozenset())[0]
 
 
+def parameters_schema(function: Callable[..., Any]) -> dict[str, Any]:
+    """JSON Schema of a function's arguments; a default makes one optional."""
+    hints = typing.get_type_hints(function, include_extras=True)
+    properties: dict[str, Any] = {}
+    required: list[str] = []
+    for name, parameter in inspect.signature(function).parameters.items():
+        if parameter.kind not in NAMED_PARAMETERS:
+            raise TypeError(f"{MODULE}: {function.__name__}: parameter '{name}' has no JSON shape")
+        if name not in hints:
+            raise TypeError(f"{MODULE}: {function.__name__}: parameter '{name}' has no annotation")
+        properties[name] = schema_of(hints[name])
+        if parameter.default is inspect.Parameter.empty:
+            required.append(name)
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": required,
+        "additionalProperties": False,
+    }
+
+
 def parser_of[T](cls: type[T]) -> Callable[[Mapping[str, Any]], T]:
     convert = compiled(cls, frozenset())[1]
 
@@ -44,6 +70,8 @@ def parser_of[T](cls: type[T]) -> Callable[[Mapping[str, Any]], T]:
 def compiled(annotation: Any, active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:  # noqa: C901, PLR0912 -- an ordered type dispatch; the order decides the schema
     origin = typing.get_origin(annotation)
     arguments = typing.get_args(annotation)
+    if origin is Annotated:
+        return described(arguments, active)
     if annotation is bool:
         return {"type": "boolean"}, typed_scalar(bool, "a boolean")
     if annotation is int:
@@ -71,6 +99,12 @@ def compiled(annotation: Any, active: frozenset[Any]) -> tuple[dict[str, Any], C
     if is_dataclass_type(annotation):
         return record(annotation, active)
     raise unsupported(annotation)
+
+
+def described(arguments: tuple[Any, ...], active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:
+    schema, convert = compiled(arguments[0], active)
+    notes = [note for note in arguments[1:] if isinstance(note, str)]
+    return ({**schema, "description": " ".join(notes)} if notes else schema), convert
 
 
 def typed_scalar(kind: type, described: str) -> Convert:

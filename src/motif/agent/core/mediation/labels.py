@@ -6,6 +6,7 @@ from typing import Any
 
 from motif.agent.core.digest import canonical_bytes
 from motif.agent.core.mediation.kernel import Operation, OperationKind
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.run_identity import OpenRuns
 from motif.agent.core.signing import SignatureVerifier, payload_signature_holds, signature_holds
 
@@ -224,7 +225,7 @@ class DisclosureRule:
             return self._clearance_denial(destination, self._tracker.current(operation.run_id))
         declared = self._destinations.get(operation.resource)
         if declared is None:
-            return "unknown_destination"
+            return RefusalReason.UNKNOWN_DESTINATION
         if operation.kind is OperationKind.RELEASE:
             effective = self._released_label(operation.run_id, operation.payload_digest)
         else:
@@ -250,5 +251,5 @@ class DisclosureRule:
     @staticmethod
     def _clearance_denial(destination: Destination, effective: SecurityLabel) -> str | None:
         if not destination.clearance.dominates(effective):
-            return "label_exceeds_destination_clearance"
+            return RefusalReason.LABEL_EXCEEDS_DESTINATION_CLEARANCE
         return None

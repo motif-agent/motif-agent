@@ -8,7 +8,7 @@ import tokenize
 from collections.abc import Iterator
 from pathlib import Path
 
-from workspace import motif_relative, motif_roots, pack_projects, pack_sources
+from workspace import motif_relative, motif_roots, pack_code, pack_projects, pack_sources
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
@@ -352,7 +352,8 @@ def problems() -> list[str]:
     for path in python_files(ROOT / "src", ROOT / "scripts", ROOT / "tests", ROOT / "packs"):
         found += comment_problems(path)
     known = module_paths()
-    for path in python_files(ROOT / "src", *(project.directory / "src" for project in projects)):
+    sources = (ROOT / "src", *(project.directory / "src" for project in projects))
+    for path in python_files(*sources, *pack_code(ROOT)[len(projects) :]):
         found += docstring_problems(path)
         found += noqa_problems(path)
         found += clock_problems(path)
@@ -361,7 +362,7 @@ def problems() -> list[str]:
         found += mutable_problems(path)
         found += message_problems(path, known)
         found += own_path_problems(path)
-    for path in python_files(*(directory for _, directory in pack_sources(ROOT))):
+    for path in python_files(*pack_code(ROOT)):
         found += pack_problems(path)
     for path in python_files(ROOT / "tests", *(project.tests for project in projects)):
         found += test_name_problems(path)

@@ -59,12 +59,12 @@ Pack이 표준 블록과 이어지는 방법:
 - 블록에 인자로 넘깁니다: `pii.mask(ctx, text, patterns=kr.patterns.PATTERNS)`, `date.resolve(ctx, text, today=today, rules=ko.date.resolve)`, `normalize(ctx, text, steps=ko.text.STEPS)`, `provider=`, `prompt=`. 표준 블록의 기본값은 어느 언어·국가에서나 맞는 것만 씁니다.
 - 같은 설정을 앱 전체에 쓸 때는 Pack이 `Profile`을 제공하고 앱이 한 번 고릅니다: `App.development(profile=Profile.merge(ko.profile, kr.profile))`. 우선순위는 호출 인자, Profile, 블록 기본값 순입니다(3절).
 - 자기 도구와 블록을 `<pack>.<주제>.<동사>` 이름으로 등록합니다. 앱은 `app.include(pack)`로 명시한 Pack만 씁니다.
-- 의존은 한 방향입니다. Pack은 표준 블록을 쓰고, 표준 블록은 Pack을 import하지 않습니다 [CI]. 코어 테스트(`tests/`)도 Pack을 import하지 않습니다 [CI].
+- 의존은 한 방향입니다. Pack은 표준 블록을 쓰고, 표준 블록은 Pack을 import하지 않습니다 [CI]. 코어 테스트(`tests/`)도 Pack을 import하지 않습니다 [CI]. 예외는 설치된 팩의 공개 API를 기록하는 `test_project_public_surface.py` 하나입니다.
 - 하지 않는 것:
   - 표준 블록의 상태를 바꾸거나 몽키패치하기
   - `motif.agent`의 `_`로 시작하는 내부 경로나 `__all__`에 없는 이름을 import하기 [CI]
   - `ctx`의 비공개 속성(`ctx._runtime` 등)에 접근하기
-  - 표준 블록의 문자열에 한글·한자·가나나 국가 전화 코드(`+82` 등)를 두기 [CI]. 독스트링, 주석, 전각·CJK 문장 부호는 검사하지 않습니다. 예외 목록(`ALLOWED`)은 비어 있고, 언어 자료가 아닌데 검사에 걸릴 때만 사유를 적어 추가합니다.
+  - 코어(`motif.agent` 전체)의 문자열에 한글·한자·가나나 국가 전화 코드(`+82` 등)를 두기 [CI]. 독스트링, 주석, 전각·CJK 문장 부호는 검사하지 않습니다. 예외 목록(`ALLOWED`)은 비어 있고, 언어 자료가 아닌데 검사에 걸릴 때만 사유를 적어 추가합니다.
 - 승격과 강등:
   - 두 개 이상의 Pack이 같은 모양의 결과를 주고받아야 하면 그 계약을 표준 블록으로 올립니다. 구현이 비슷할 뿐인 중복은 그대로 둡니다.
   - 표준 블록에 있던 것을 Pack으로 옮기는 일은 메이저 릴리스에서만 합니다.
@@ -76,7 +76,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | 층 | 그룹 | 담는 것 |
 |---|---|---|
 | 1 | `language` | 한 언어의 표현: 수사, 날짜 표현, 문자 정규화 |
-| 2 | `locale` | 한 나라에서 무언가를 식별하고 표기하는 형식: 식별번호, 전화, 주소, 공휴일. 금액(`Money`)은 다루지 않습니다 [CI]. |
+| 2 | `locale` | 한 나라에서 무언가를 식별하고 표기하는 형식: 식별번호, 전화, 주소, 공휴일. 금액(`Money`)은 다루지 않습니다. CI는 `Money`를 이름으로 import하는지만 검사하고 [CI], 나머지는 리뷰로 봅니다. |
 | 3 | `format`, `protocol` | 파일과 메시지의 구조 |
 | 4 | `integration` | 외부 서비스 연동. 네트워크 호출은 이 그룹에만 둡니다. |
 | 5 | `domain` | 거래 당사자의 금액, 권리, 의무를 계산하거나 판정하는 업무 규칙 |
@@ -126,7 +126,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 공개 모듈은 끝에 `__all__`을 두고, 비공개 모듈(`_walk.py`, `_archive.py`)은 `__all__`을 두지 않습니다.
   - 여러 팩이 쓰는 언어·나라와 무관한 코드(날짜 계산, 정규식 조각, 숫자 접기)는 `packs/_shared/code/`에 한 벌만 둡니다 [CI]. 팩은 `pyproject.toml`에 `[tool.motif] shared = true`를 적고 `uv run python scripts/check_shared.py --link`로 링크를 만듭니다. 링크는 `motif/packs/<팩>/_shared`(코드)와 `tests/shared`(테스트) 두 개이고, 빌드할 때 실제 파일로 들어가므로 팩마다 자기 사본을 가집니다. 코어 API를 늘리지 않고, 팩끼리 의존하지도 않습니다. 공용 코드의 테스트는 `packs/_shared/tests/`에 두고, 각 팩의 테스트로 실행되어 팩 커버리지 100%에 들어갑니다.
 - 경고 기준(CI를 실패시키지 않음): 팩 모듈 300줄, 팩 `_tools.py` 150줄, 팩 안 한 폴더에 이름 앞부분이 다른 모듈·폴더 8종. 경고가 나오면 주제를 나누거나 영역 폴더로 묶습니다(10절).
-- 함수가 50줄을 넘거나 키워드 인자가 6개를 넘으면 나누거나 설정 객체로 묶을지 검토합니다.
+- 함수가 50줄을 넘으면 나눌지 검토합니다. 인자가 6개를 넘으면 설정 객체로 묶습니다(팩 [CI] `PLR0913`, 3절).
 
 ### 1.5 모델과 외부 호출
 
@@ -199,7 +199,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 블록 본문은 Profile을 읽지 않습니다.
   - 공개 이름, 시그니처, 팩 도구 ID, Profile 설정이 바뀌면 스냅샷을 갱신합니다 [CI]: `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`.
 - 확장은 코어를 고치지 않고 정해진 지점으로 합니다: Profile/Setting, Provider, `Pack(extends=)`, `motif.agent.bridge.http.client`.
-  - 런타임이 주입하는 확장 지점(저널, 감사 싱크, 서명기, clock)은 작은 `Protocol`로 정의하고, 쓰는 쪽은 구현이 아니라 Protocol에 의존합니다.
+  - 런타임이 주입하는 확장 지점(저널, 감사 싱크, 서명기)은 작은 `Protocol`로, 함수 하나면 되는 것(clock, ID 생성)은 `Callable` 별칭으로 정의합니다. 쓰는 쪽은 구현이 아니라 이 타입에 의존합니다.
   - 블록의 Provider는 비동기 호출 하나를 감싼 frozen dataclass(`JsonProvider` 계열)입니다. 구현은 `ParserProvider.pymupdf()` 같은 클래스 메서드로 만듭니다.
   - Verifier는 `verifier_version`을 가진 클래스입니다.
 - 이름(`<팩>`)이나 도구 ID가 이미 설치된 팩과 겹치면 `app.include`가 거부합니다.
@@ -207,7 +207,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 ## 4. 타입과 데이터
 
 - mypy strict를 통과합니다 [CI]. `# type: ignore`는 타입 정보가 없는 외부 라이브러리 import에만 씁니다. 타입을 좁히는 검사 함수는 `bool` 대신 `TypeGuard`를 돌려줍니다.
-- 최신 문법을 씁니다 [CI]: `X | None`, PEP 695 제네릭과 `type X = ...` 별칭.
+- 최신 문법을 씁니다: `X | None`과 PEP 695 제네릭 [CI] `UP`. 새 별칭은 `type X = ...`로 씁니다. `Clock = Callable[...]` 같은 기존 대입식 별칭은 런타임에 호출 타입으로도 쓰여 그대로 두고, 이 부분은 리뷰로 봅니다.
 - 값의 종류가 정해져 있으면 문자열 대신 타입으로 표현합니다.
   - 상태와 종류: `StrEnum`
   - 작은 결과 표시: `Literal`
@@ -234,7 +234,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ## 5. 오류
 
-- 메시지 형식은 `<경로>: <인자>: <문제>`이고, 고칠 방법까지 적습니다 [CI].
+- 메시지 형식은 `<경로>: <인자>: <문제>`입니다 [CI]. 고칠 방법까지 적는 것은 리뷰로 봅니다.
   - 경로는 `src/motif` 기준 모듈 경로입니다. 모듈마다 `MODULE = "<경로>"`를 두고 `f"{MODULE}: ..."`로 씁니다. 자기 경로를 문자열로 직접 쓰지 않습니다 [CI].
   - 경로는 사용자가 호출한 공개 API 위치를 가리켜도 됩니다.
   - CI는 `ValueError`, `TypeError`, `SdkError`의 문자열 메시지만 검사합니다. 다른 예외도 같은 형식을 씁니다.
@@ -388,13 +388,13 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ## 13. 성장 기준
 
-구조는 커질 때 정한 자리로만 늘어납니다. 한 폴더의 항목은 8개 안팎을 넘기지 않습니다.
+구조는 커질 때 정한 자리로만 늘어납니다. 한 폴더에서 이름 앞부분이 다른 항목은 8종 안팎을 넘기지 않습니다(`tax.py`, `tax_rules.py`, `_tax/`는 한 종, CI 경고).
 
 | 상황 | 하는 일 |
 |---|---|
 | 새 팩이 필요함 | `scripts/new_pack.py <이름> --group <그룹>`으로 `packs/<그룹>/<팩>/`에 만듭니다. |
 | 팩 안의 주제가 늘어남 | 주제당 모듈 하나를 둡니다. 모듈이 300줄을 넘으면 주제를 나눕니다. |
-| 팩 폴더의 항목이 8개를 넘음 | 영역 폴더로 묶고 import 경로에 드러냅니다(`motif.packs.finance.loan`, `.valuation`). 도구 ID(`<팩>.<주제>.<동사>`)는 바꾸지 않습니다. |
+| 팩 폴더의 항목이 8종을 넘음 | 영역 폴더로 묶고 import 경로에 드러냅니다(`motif.packs.finance.loan`, `.valuation`). 도구 ID(`<팩>.<주제>.<동사>`)는 바꾸지 않습니다. |
 | 팩에 외부 연동이 필요함 | `integration` 그룹의 팩에 둡니다(9.2절). |
 | 두 팩이 같은 모양의 결과를 주고받음 | 그 계약을 `motif.agent.contracts`로 올립니다. |
 | 코어에 새 부분이 필요함 | `scripts/check_boundary.py`의 `CORE_LAYERS`에 층을 정해 더합니다 [CI]. |
@@ -419,7 +419,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 |---|---|
 | `make lint` | `ruff check`, `ruff format --check`(src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_shape` → `check_wording` → `vulture`(죽은 코드) |
 | `make typecheck` | `mypy`(strict) |
-| `make test` | `pytest --cov --durations=10`(tests와 packs 전체, 커버리지 85%, 가장 느린 테스트 10개 표시) |
+| `make test` | `pytest --cov --cov-report=term --durations=10`(tests와 packs 전체, 커버리지 85%, 가장 느린 테스트 10개 표시) |
 | `make quality` | lint + typecheck + test |
 | `make build` | `dist/`를 지우고 `uv build --all-packages -o dist` |
 | `make dist-check` | build → `twine check --strict dist/*` → `check_dist.py --extras --install` |
@@ -483,7 +483,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ### 14.4 `scripts/check_naming.py`
 
-이름 문법은 `motif.agent.sdk.naming`에 있습니다.
+이름 문법은 `motif.agent.sdk.naming`에 있습니다. `--no-packs`는 entry point로 설치된 팩을 건너뜁니다(코어만 볼 때).
 
 - **이름 부분**:
   - `^[a-z][a-z0-9]*$`입니다(밑줄 없는 소문자와 숫자).
@@ -541,6 +541,8 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - `make dist-check`는 링크를 따라가 배포본과 소스를 비교합니다.
 
 ### 14.6 `scripts/check_style.py`
+
+14.6·14.7과 `vulture`의 "팩 소스"는 팩마다의 `src/motif/packs/<팩>`과 공용 코드 `packs/_shared/code`입니다. 공용 코드는 링크로 들어가 팩 폴더를 훑을 때는 보이지 않으므로 따로 한 번 검사합니다. `check_naming`·`check_boundary`는 공용 코드를 보지 않습니다. 공용 코드에는 공개 이름이 없고, 표준 라이브러리만 import하는 것은 리뷰로 봅니다.
 
 | 규칙 | 범위 | 결과 |
 |---|---|---|
@@ -605,13 +607,15 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | 테스트 | 검사하는 것 |
 |---|---|
 | `test_project_public_surface.py` | `__all__`이 있는 모든 코어·팩 모듈의 공개 이름, 인자 이름·종류·기본값 유무, 팩의 도구·블록·검사·agent, Profile 설정이 `public_surface.json`과 같음. 새 모듈이나 바뀐 이름은 실패. `MOTIF_UPDATE_PUBLIC_SURFACE=1`로 갱신 |
-| `test_project_packaging.py` | `py.typed`가 있음. `motif/`·`motif/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩은 정확히 7개. 각 팩은 이름 `motif-pack-<팩>`, 코어와 같은 버전·라이선스·Python 범위, 의존성 `motif-agent==<버전>`뿐(dart만 `httpx2>=2,<3` 추가), entry point, 루트와 같은 `LICENSE`, README와 테스트를 가짐. 코어는 팩마다 extra와 `all`(`==` 고정), 런타임 의존성은 `motif-viewer>=0.2,<0.3`뿐, 모든 설치 안내가 `pip install 'motif-agent[`로 시작함 |
+| `test_project_packaging.py` | `py.typed`가 있음. `motif/`·`motif/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩은 정확히 7개. 각 팩은 이름 `motif-pack-<팩>`, 코어와 같은 버전·라이선스·Python 범위, 의존성 `motif-agent==<버전>`뿐(dart만 `httpx2>=2,<3` 추가), entry point, 루트와 같은 `LICENSE`, README와 테스트를 가짐. 코어는 팩마다 extra와 `all`(`==` 고정), 런타임 의존성은 `motif-viewer>=0.2,<0.3`뿐, 모든 코어의 `pip install '` 설치 안내가 모두 `pip install 'motif-agent[`를 담음(`INSTALL_HINT`의 나머지 문장은 리뷰로 봄) |
 | `test_project_data_compatibility.py` | 0.1.1의 효과 저널과 감사 로그(`fixtures/v0_1_1/`)를 지금 버전이 읽고, 복구하고, 이어 씀 |
 | `test_project_quick_start.py` | README 두 개의 Quick Start가 실행되고 바로 아래 출력과 같은 내용을 출력함. 두 언어의 코드가 같음 |
 | `test_project_readme_examples.py` | README 그림 경로가 실제 파일을 가리킴. 아키텍처 그림은 README마다 2개, script·image·foreignObject가 없는 SVG |
 | `test_project_docs_recipes.py` | `docs/recipes.md`의 예제 10개가 실행되고 적힌 출력과 같음. 두 언어가 같음 |
 | `test_project_docs_packs.py` | `docs/packs*.md`의 이름이 모두 있고, 주석에 적은 값 7개가 실제 결과와 같음. 두 언어의 코드가 같음 |
-| `test_project_bench_recipes.py` | 레시피가 그 블록을 직접 쓴 코드와 같은 호출을 함 |
+| `test_project_bench_recipes.py` | 레시피가 그 블록을 직접 쓴 코드와 같은 호출을 함. `json_value`의 dataclass 필드 캐시가 `MAX_CACHED_CLASSES`를 넘지 않음 |
+| `test_project_bench_verification.py` | 두 검증 벤치마크의 `failures()`가 잘못 공개·차단, 남은 작업만 실패로 보고 속도는 보지 않음 |
+| `test_project_ruff_baseline.py` | 코어의 `PLR0917`·`FBT001` 기준선 목록에 위반이 사라진 파일이 남아 있지 않음 |
 | `test_project_eval_recipes.py` | 평가 도구가 기준 답에 만점, 침묵하는 모델에 0점을 줌 |
 | `test_project_check_*.py`, `test_project_set_version.py`, `test_project_new_pack.py`, `test_project_test_pack.py` | 각 검사 스크립트의 규칙과, 저장소 자체가 모든 검사를 통과함 |
 
@@ -630,7 +634,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 팩은 코어에 의존합니다.
   - 태그가 있으면 `v<버전>`과 같아야 합니다.
   - 버전은 `set_version.py`로만 바꿉니다. 모든 `pyproject.toml`의 버전과 고정을 고치고 `uv lock`을 실행합니다.
-- **`dist/` 내용**: 코어와 팩마다 wheel 하나와 sdist 하나뿐입니다.
+- **`dist/` 내용**: 코어와 팩마다 wheel(`.whl`) 하나와 sdist(`.tar.gz`) 하나뿐입니다. `check_dist.py`는 이 두 확장자만 세고, 다른 파일이 섞이면 배포 작업(`publish.yml`)이 거부합니다.
 - **wheel**:
   - `motif/__init__.py`, `motif/packs/__init__.py`가 없습니다.
   - 코어는 `motif/agent/`, 팩은 `motif/packs/<팩>/` 아래 파일만 있고, 소스 트리와 파일 목록이 정확히 같습니다.
@@ -639,10 +643,11 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - **sdist**:
   - 소스 전체와 모든 `test_*.py`, `pyproject.toml`, `README`, `LICENSE`가 있습니다.
   - 코어 sdist에는 영어·한국어 README와 recipes 문서, `check_dist.py`, `tests/conftest.py`도 있습니다.
+  - 다른 배포본의 소스가 섞인 sdist는 실패합니다.
 - **설치 검사** (새 가상 환경):
   - **코어만 설치**:
     - 모든 `motif.agent.*`, `motif.packs.*` 모듈을 import합니다. 실패는 `pip install 'motif-agent[`를 안내하는 `ImportError`만 허용합니다.
-    - `motif-agent --help`가 `usage: motif-agent`로 시작합니다.
+    - `motif-agent --help`가 `usage: motif-agent`로 시작하고, `python -m motif.agent.cli --help`도 실행됩니다.
     - README Quick Start의 출력이 같습니다.
   - **`--extras`**: `docling`을 뺀 모든 extra와 팩을 설치하고 모든 모듈이 import되는지 봅니다. `docling`은 torch 같은 수 GB의 모델 의존성을 끌어와 작업마다 설치하기에 너무 크므로 뺍니다. 그 연결 코드(`blocks/document/provider.py`)는 `tests/blocks/test_blocks_document.py`가 가짜 `docling` 모듈로 검사합니다.
   - **`--install`**: `dist/`에서만 `core`, `core[ko]`, `core[all]`을 설치합니다. 고른 팩만 `find_packs()`, `load_pack`, `motif-agent pack list`에 나오는지 봅니다.

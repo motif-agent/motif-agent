@@ -54,6 +54,13 @@ def pack_sources(root: Path = ROOT) -> tuple[tuple[str, Path], ...]:
     return tuple((project.name, project.source) for project in pack_projects(root))
 
 
+def pack_code(root: Path = ROOT) -> tuple[Path, ...]:
+    """Every folder of pack source: each pack's, then packs/_shared/code that packs link to."""
+    shared = root / "packs" / "_shared" / "code"
+    folders = tuple(source for _, source in pack_sources(root))
+    return (*folders, shared) if shared.is_dir() else folders
+
+
 def motif_relative(path: Path, root: Path = ROOT, core: Path | None = None) -> str | None:
     """The path below its motif root, such as ``packs/ko/text.py``, or None outside them."""
     for motif in motif_roots(root, core):

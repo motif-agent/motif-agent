@@ -69,3 +69,15 @@ def test_a_copied_folder_and_an_undeclared_link_fail(
     assert any("_shared: must be a link" in p for p in found(tmp_path))
     (pack / "pyproject.toml").write_text("[tool.motif]\n", "utf-8")
     assert any("does not set [tool.motif] shared" in p for p in found(tmp_path))
+
+
+def test_the_pack_checks_scan_the_shared_code_once_beside_every_pack() -> None:
+    import workspace
+
+    folders = workspace.pack_code(ROOT)
+    shared = ROOT / "packs" / "_shared" / "code"
+    assert folders[-1] == shared
+    assert folders[:-1] == tuple(source for _, source in workspace.pack_sources(ROOT))
+    assert not any(
+        "_shared" in path.parts for folder in folders[:-1] for path in folder.rglob("*.py")
+    )

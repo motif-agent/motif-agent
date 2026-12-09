@@ -261,7 +261,7 @@ pytest_add_cli_args = ["-p", "no:randomly", "-q", "-x"]
 
 [tool.vulture]
 paths = ["src", "packs", "tests", "scripts"]
-exclude = ["mutants/", "packs/_shared/"]
+exclude = ["mutants/"]
 min_confidence = 60
 ignore_decorators = ["@pytest.fixture", "@*.fixture", "@agent", "@*.agent", "@*.block", "@*.tool", "@register", "@*.verifier", "@*.check", "@*.post"]
 ignore_names = [

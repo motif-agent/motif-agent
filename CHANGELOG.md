@@ -36,6 +36,7 @@
 - 식별자(run·operation·event·브리지 요청)는 `motif.agent.core.runs.ids.new_id` 한 곳에서 만들고, `ids_from(CountingIds(prefix="op-"))`로 테스트나 재현 실행에서 고정할 수 있습니다. 비밀 토큰은 그대로 `secrets`로 만듭니다. `App.run`의 기본 run_id는 이제 대시 없는 32자 16진수입니다. `scripts/check_style.py`가 그 밖의 `uuid4` 호출을 막습니다.
 - 테스트 도구를 더했습니다: `hypothesis` 속성 테스트(JSON 왕복, 청크 범위, ko 숫자 읽기, 상환표 합계), 추적 출력 골든 파일(`tests/golden/`, `MOTIF_UPDATE_GOLDEN=1`), CI 밖의 돌연변이 테스트 `make mutation`(`mutmut`, 코어 JSON·값·검사 모듈). 팩 테스트 환경에도 `hypothesis`가 설치됩니다.
 - CI를 넓혔습니다: 팩 격리 테스트와 Postgres 테스트가 Python 3.12·3.13·3.14에서 돌고, `audit` 작업이 잠긴 의존성 전체를 `pip-audit`로 검사하며, `bench` 작업(`make bench`)이 검증 벤치마크를 빠른 모드로 돌립니다. 벤치마크는 잘못 공개·차단하거나 작업이 남으면 실패합니다. `make test`는 가장 느린 테스트 10개를 보여 줍니다.
+- 팩 검사(`check_style`, `check_shape`, `vulture`)가 이제 `packs/_shared/code`도 봅니다. 전에는 링크를 따라가지 않아 공용 코드가 이 검사들을 거치지 않았습니다(지금 코드는 모두 통과).
 - 죽은 코드 검사 `vulture`가 `make lint`에 들어갔습니다. 아무도 부르지 않던 `Kernel.remove_adapter`, `VerifiedStream.buffered_bytes`, `EffectOutcome.succeeded`, `ManagedEffect.executor_id`를 지웠고, 테스트가 없던 `ctx.read_signed`(서명된 레이블 읽기)에 테스트를 붙였습니다.
 - `to_dict` 삭제 뒤 쓰이지 않던 dart `statement._amount_text`를 지웠습니다(팩 커버리지 100%가 깨져 있었습니다).
 - 코어의 `noqa` 53개(대부분 `except Exception`)에 사유를 적었고, `scripts/check_style.py`가 코어와 팩 모두에서 사유 없는 `noqa`를 막습니다.

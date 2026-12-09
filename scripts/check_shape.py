@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from workspace import pack_sources
+from workspace import pack_code
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "src" / "motif" / "agent"
@@ -247,7 +247,7 @@ def problems_in(path: Path) -> Iterator[str]:
 
 def problems() -> list[str]:
     found: list[str] = []
-    for _, directory in pack_sources(ROOT):
+    for directory in pack_code(ROOT):
         for path in sorted(directory.rglob("*.py")):
             found += problems_in(path)
     return found + core_problems(read_baseline())

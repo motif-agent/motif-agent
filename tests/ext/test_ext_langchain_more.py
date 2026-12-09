@@ -62,7 +62,6 @@ class Context:
 
 class RecordingModel(FakeMessagesListChatModel):
     bound: list[tuple[list[Any], str | None]] = []
-    stops: list[Any] = []
 
     def bind_tools(
         self,

@@ -83,6 +83,7 @@ dev = [
     "pytest-asyncio>=0.24",
     "pytest-cov>=5",
     "hypothesis>=6.100",
+    "vulture>=2.11,<3",
     "ruff>=0.6",
     "mypy>=1.11",
     "cryptography>=43",
@@ -257,3 +258,23 @@ paths_to_mutate = [
 tests_dir = ["tests/core/", "tests/blocks/test_blocks_values.py"]
 also_copy = ["src/motif/", "tests/", "scripts/"]
 pytest_add_cli_args = ["-p", "no:randomly", "-q", "-x"]
+
+[tool.vulture]
+paths = ["src", "packs", "tests", "scripts"]
+exclude = ["mutants/", "packs/_shared/"]
+min_confidence = 60
+ignore_decorators = ["@pytest.fixture", "@*.fixture", "@agent", "@*.agent", "@*.block", "@*.tool", "@register", "@*.verifier", "@*.check", "@*.post"]
+ignore_names = [
+    "amt", "exc", "error_type", "memo", "run_manager", "timeout_millis", "tool_use_id",
+    "traceback",
+    "CharacterDataHandler", "EndElementHandler", "EntityDeclHandler", "StartDoctypeDeclHandler",
+    "StartElementHandler",
+    "_generate",
+    "adapter_generation", "execution_denied", "last_payment", "policy_epoch", "previous_term",
+    "ANY_OF", "CONTROLLED_RELEASE", "FILESYSTEM_RESTRICTION", "INTERNAL", "RESTRICTED",
+    "SERVICE", "STATE_WRITE", "SUPERSEDED", "TRUSTED_RECEIPT_ISSUER", "UNREGISTERED",
+    "Span", "cryptography",
+    "pytestmark", "do_GET", "log_message", "protocol_version", "_arun", "flush",
+    "addresses", "calls_", "params", "model_bytes_per_request", "RED", "BLUE", "USD",
+    "MISNAMED", "NOT_A_PACK", "unlisted",
+]

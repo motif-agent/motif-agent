@@ -475,10 +475,6 @@ class EffectOutcome:
     result: bytes | None
     cause: BaseException | None = field(default=None, compare=False, repr=False)
 
-    @property
-    def succeeded(self) -> bool:
-        return self.state is EffectState.CONFIRMED
-
 
 class MediatedContext(Protocol):
     @property
@@ -594,10 +590,6 @@ class ManagedEffect:
         self._write_many, self._max_batch = _batch_interface(journal)
         self._dispatch_limit = _dispatch_limit_of(journal)
         self._in_flight = _in_flight_for(journal)
-
-    @property
-    def executor_id(self) -> str:
-        return self._executor_id
 
     @property
     def journal(self) -> EffectJournal:

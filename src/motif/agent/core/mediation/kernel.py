@@ -146,12 +146,6 @@ class Kernel:
             self._adapter_ids[route] = adapter_id
             self._adapter_generations[route] = self._adapter_generations.get(route, 0) + 1
 
-    def remove_adapter(self, route: Route) -> None:
-        with self._lock:
-            self._adapters.pop(route, None)
-            self._adapter_ids.pop(route, None)
-            self._adapter_generations[route] = self._adapter_generations.get(route, 0) + 1
-
     def add_execution_guard(self, guard: ExecutionGuard | AsyncExecutionGuard) -> None:
         with self._lock:
             self._execution_guards = (*self._execution_guards, guard)

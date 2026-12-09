@@ -122,9 +122,6 @@ def runtime(
         )
 
 
-PERCENTILES = {"p50_ms": 50, "p95_ms": 95, "p99_ms": 99}
-
-
 def percentiles(latencies: list[float]) -> dict[str, float]:
     cuts = statistics.quantiles(latencies, n=100, method="inclusive")
     return {

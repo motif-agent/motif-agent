@@ -415,7 +415,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 | 명령 | 실행하는 것 |
 |---|---|
-| `make lint` | `ruff check`, `ruff format --check`(src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_shape` → `check_wording` |
+| `make lint` | `ruff check`, `ruff format --check`(src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_shape` → `check_wording` → `vulture`(죽은 코드) |
 | `make typecheck` | `mypy`(strict) |
 | `make test` | `pytest --cov --durations=10`(tests와 packs 전체, 커버리지 85%, 가장 느린 테스트 10개 표시) |
 | `make quality` | lint + typecheck + test |
@@ -430,7 +430,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | `checks` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `uv lock --check`(`uv.lock`이 `pyproject.toml`과 맞는지), `uv sync --frozen` 후 `make quality` |
 | `wording` | PR만 | PR의 커밋 메시지(`origin/<base>..HEAD`)와 PR 제목·설명에 `check_wording.py` |
 | `postgres` | 모든 PR, `main` push | Postgres 16 서비스에서 `test_ext_effects_postgres_live.py`, `test_ext_journal_contract_postgres.py`(Python 3.12, 3.13, 3.14) |
-| `audit` | 모든 PR, `main` push | `uv export`로 잠긴 서드파티 의존성 전체(모든 extra와 그룹)를 뽑아 `pip-audit --strict`로 알려진 취약점을 검사 |
+| `audit` | 모든 PR, `main` push | `uv export`로 잠긴 서드파티 의존성 전체(모든 extra와 그룹)를 뽑아 `pip-audit --strict`로 알려진 취약점을 검사. 우리 저장소의 `motif-viewer`(git 소스)는 버전으로 조회할 수 없어 뺍니다 |
 | `bench` | 모든 PR, `main` push | `make bench` |
 | `dist` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `make dist-check` |
 | `pack-list` → `packs` | 모든 PR, `main` push | `test_pack.py --list`로 팩 목록을 만들고, 팩과 Python 3.12·3.13·3.14의 조합마다 `test_pack.py --python <버전> <팩>`(하나가 실패해도 나머지는 계속) |
@@ -584,6 +584,19 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   2. 영어는 낱말 하나와 이웃한 두 낱말을, 한글은 이어진 2–4글자를 SHA-256으로 바꿉니다.
   3. 그 해시를 `scripts/wording.sha256`과 비교합니다.
 - 걸린 표현은 출력하지 않고 위치만 보고합니다.
+
+### 14.8.1 `vulture` (`pyproject.toml`의 `[tool.vulture]`, `make lint`)
+
+- src, packs, tests, scripts 전체를 보고 쓰이지 않는 함수·클래스·변수·속성을 찾습니다(확신도 60% 이상). 테스트에서만 쓰이는 공개 API는 쓰인 것으로 봅니다. 아무도 부르지 않는 공개 메서드는 지우거나 테스트를 붙입니다.
+- `ignore_decorators`: 등록용 데코레이터(`@agent`, `@*.block`, `@*.tool`, `@*.check`, `@register`, `@*.verifier`, `@pytest.fixture`, FastAPI `@*.post`)가 붙은 함수는 이름으로 불리지 않아도 쓰입니다.
+- `ignore_names`(이름마다 사유):
+  - 인터페이스가 정한 인자: `__exit__`의 `exc`·`traceback`·`error_type`, `__deepcopy__`의 `memo`, botocore·LangChain·OTel·Claude 훅 콜백의 `amt`·`run_manager`·`timeout_millis`·`tool_use_id`, 테스트 가짜의 `addresses`·`calls_`
+  - 프로토콜이 부르는 이름: expat 핸들러(`StartElementHandler` 등), LangChain `_generate`·`_arun`, `http.server`의 `do_GET`·`log_message`·`protocol_version`, `flush`
+  - 값으로 읽거나 같음 비교에 쓰는 필드: `last_payment`, `previous_term`, `execution_denied`, 벤치마크 결과의 `params`·`model_bytes_per_request`, 중재 바인딩의 `adapter_generation`·`policy_epoch`
+  - 값으로 만들어지는 Enum 멤버: `ANY_OF`, `SERVICE`, `STATE_WRITE`, `INTERNAL`, `RESTRICTED` 등과 테스트 Enum
+  - 문자열 주석·설치 확인용 import: `Span`, `cryptography`
+  - 다른 방식으로 불리는 테스트 값: entry point 문자열로 읽는 `MISNAMED`·`NOT_A_PACK`, `pytestmark`, `unlisted`
+- 새 예외는 같은 범주일 때만 더하고, 범주가 새로우면 여기에 사유를 적습니다.
 
 ### 14.9 저장소 규칙 테스트 (`tests/project/`, `make test`)
 

@@ -9,6 +9,7 @@ lint:
 	uv run python scripts/check_style.py
 	uv run python scripts/check_shape.py
 	uv run python scripts/check_wording.py
+	uv run vulture
 
 typecheck:
 	uv run mypy

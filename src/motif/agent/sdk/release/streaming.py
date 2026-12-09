@@ -128,10 +128,6 @@ class VerifiedStream:
         )
 
     @property
-    def buffered_bytes(self) -> int:
-        return self._buffered_bytes
-
-    @property
     def state(self) -> StreamState:
         return self._state
 

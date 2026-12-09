@@ -153,13 +153,10 @@ def subject_of(test: ast.expr) -> ast.expr | None:
         and test.func.attr == "get"
     ):
         return test.func.value
-    if (
-        isinstance(test, ast.Compare)
-        and len(test.ops) == 1
-        and isinstance(test.ops[0], ast.In)
-        and isinstance(test.left, ast.Constant)
-    ):
-        return test.comparators[0]
+    if isinstance(test, ast.Compare) and len(test.ops) == 1:
+        if isinstance(test.ops[0], ast.In | ast.NotIn) and isinstance(test.left, ast.Constant):
+            return test.comparators[0]
+        return subject_of(test.left)
     return None
 
 

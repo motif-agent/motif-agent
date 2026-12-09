@@ -162,11 +162,11 @@ def resolve(expression: str, today: date) -> date | None:
     """The one date the expression names, or None to leave it to the model."""
     if not isinstance(expression, str):
         raise ValueError(f"{MODULE}: expression: must be a string")
+    if not isinstance(today, date) or isinstance(today, datetime):
+        raise ValueError(f"{MODULE}: today: must be a date")
     if len(expression) > MAX_VALUE_LENGTH:
         return None
     expression = ascii_digits(expression)
-    if not isinstance(today, date) or isinstance(today, datetime):
-        raise ValueError(f"{MODULE}: today: must be a date")
     found = list(DATE_EXPRESSION.finditer(expression))
     if len(found) != 1 or UNMODELLED_QUALIFIER.match(expression, found[0].end()):
         return None

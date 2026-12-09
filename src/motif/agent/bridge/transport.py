@@ -68,7 +68,10 @@ def _origin_text(url: httpx2.URL) -> str:
 
 def bare_origin(module: str, name: str, value: str) -> httpx2.URL:
     """An http(s) ``scheme://host[:port]``; errors never repeat a value that may hold a password."""
-    parsed = httpx2.URL(value)
+    try:
+        parsed = httpx2.URL(value)
+    except httpx2.InvalidURL:
+        raise ValueError(f"{module}: {name}: must be an absolute http(s) URL") from None
     if parsed.scheme.lower() not in DEFAULT_PORTS or not parsed.host:
         raise ValueError(f"{module}: {name}: must be an absolute http(s) URL")
     if parsed.userinfo or parsed.raw_path not in {b"", b"/"} or parsed.fragment:

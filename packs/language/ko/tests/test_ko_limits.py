@@ -1,5 +1,6 @@
 import time
 from datetime import date
+from typing import Any, cast
 
 import pytest
 
@@ -59,3 +60,8 @@ def test_long_values_are_refused_before_they_are_read() -> None:
     started = time.perf_counter()
     assert dates.resolve(f"{gap}내일", TODAY) is None
     assert time.perf_counter() - started < TIME_LIMIT_SECONDS
+
+
+def test_a_wrong_today_is_refused_even_for_a_long_expression() -> None:
+    with pytest.raises(ValueError, match="today: must be a date"):
+        dates.resolve("x" * 300, cast(Any, "2026-12-06"))

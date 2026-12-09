@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from motif.agent.core.audit import AuditEventType
+from motif.agent.core.digest import UnverifiableValue
 from motif.agent.core.effects import (
     EffectMeta,
     EffectState,
@@ -508,3 +509,11 @@ def test_an_execution_result_holds_only_its_status_fields(
 ) -> None:
     with pytest.raises(ValueError, match=message):
         ExecutionResult("r", status, output, error)
+
+
+def test_a_request_too_deep_to_read_back_is_refused_before_it_is_stored() -> None:
+    deep: Any = []
+    for _ in range(300):
+        deep = [deep]
+    with pytest.raises(UnverifiableValue, match="nested deeper than 256"):
+        ExecutionRequest("deep", "agent", {"x": deep})

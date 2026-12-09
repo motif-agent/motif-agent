@@ -45,6 +45,18 @@ def _has_only_string_keys(value: Any) -> bool:
     return True
 
 
+def _require_depth(value: Any) -> None:
+    """Refuse a value nested deeper than strict_json reads back, before any recursive walk."""
+    level: list[tuple[Any, int]] = [(value, 1)]
+    while level:
+        item, depth = level.pop()
+        if isinstance(item, dict | list | tuple):
+            if depth > MAX_JSON_DEPTH:
+                raise UnverifiableValue(f"{MODULE}: value: nested deeper than {MAX_JSON_DEPTH}")
+            children = item.values() if isinstance(item, dict) else item
+            level.extend((child, depth + 1) for child in children)
+
+
 def _require_string_keys(value: Any, path: str) -> None:
     if _has_only_string_keys(value):
         return
@@ -169,6 +181,7 @@ def canonical_bytes(value: object) -> bytes:
 
 
 def snapshot_of(value: Any) -> Snapshot:
+    _require_depth(value)
     _require_string_keys(value, "value")
     try:
         content = canonical_bytes(value)

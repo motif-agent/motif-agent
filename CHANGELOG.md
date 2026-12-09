@@ -69,7 +69,9 @@
 | `tool.dispatch(ctx, tools, name, effect_id, arguments)` | `tool.dispatch(ctx, tools, name, effect_id=..., arguments=...)` |
 | `ExecutionResult(run_id, COMPLETED, output, "error")` 등 상태와 맞지 않는 필드 | `ValueError` |
 | `motif.agent.blocks.output.typed` | `motif.agent.sdk.schema` |
-| Claude 도구 입력 스키마가 TypedDict, 타입 없는 인자는 아무 값 | JSON Schema dict. 타입 없는 인자는 `TypeError`, 가변 인자도 `TypeError`(전에는 `ValueError`) |
+| Claude 도구 입력 스키마가 TypedDict, 타입 없는 인자는 아무 값 | JSON Schema dict. `Any`, `dict`, `list`, `int \| str` 같은 합 타입도 스키마가 있고, `Decimal` 인자는 문자열로 받습니다(도구 인자는 변환 없이 함수에 가므로). 타입 주석이 없는 인자와 가변 인자는 `TypeError`(전에는 `ValueError`) |
+| `kr.identifier.validate`, `kr.phone.validate`가 길이와 상관없이 `Validation`을 돌려줌 | 256자를 넘으면 `ValueError` |
+| 256단보다 깊이 중첩된 값으로 실행 요청·출력·스냅샷을 만들 수 있었음(저장 뒤 다시 읽지 못함) | `snapshot_of`가 만들 때 `UnverifiableValue`로 거부 |
 | 감사 `emit(..., decision="...")`에 임의 문자열 | `AuditDecision` Enum 값 |
 | 감사 대상 `model_call:<provider>.http`(외부 서비스) | `service_call:<provider>.http` |
 

@@ -92,6 +92,21 @@ def test_the_repository_passes(capsys: pytest.CaptureFixture[str]) -> None:
             + "    return None\n",
             "MOT106",
         ),
+        (
+            "def f(part):\n"
+            + "".join(f"    if 'k{n}' not in part:\n        return {n % 2}\n" for n in range(5))
+            + "    return None\n",
+            "MOT106",
+        ),
+        (
+            "def f(part):\n"
+            + "".join(
+                f"    if part.get('k') == {n}:\n        return {n % 2}\n"
+                for n in (0, 1, 2, 10, 100)
+            )
+            + "    return None\n",
+            "MOT106",
+        ),
         ("TWELVE = 12\n", "MOT108"),
         ("def f(a, b, c, d, e, g, h):  # noqa: PLR0913\n    return a\n", "MOT107"),
     ],

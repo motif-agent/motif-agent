@@ -385,6 +385,7 @@ async def test_shutdown_cancels_a_request_still_waiting_on_upstream() -> None:
         ({"max_connections": 0}, "max_connections: must be at least 1"),
         ({"upstream": "api.anthropic.com"}, "upstream: must be an absolute http"),
         ({"upstream": "https://"}, "upstream: must be an absolute http"),
+        ({"upstream": "http://[::1"}, "upstream: must be an absolute http"),
         ({"upstream": f"{API}?x=1"}, "upstream: must be scheme://host..port., with no user"),
         ({"upstream": f"{API}#f"}, "upstream: must be scheme://host..port., with no user"),
         (

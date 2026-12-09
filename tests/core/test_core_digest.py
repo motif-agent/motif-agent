@@ -1,4 +1,5 @@
 import json
+from typing import Any
 
 import pytest
 
@@ -134,3 +135,17 @@ def test_canonical_json_keeps_non_ascii_text_and_refuses_nan() -> None:
 def test_an_upper_case_exponent_is_counted_like_a_lower_case_one() -> None:
     with pytest.raises(UnverifiableValue, match=r"a number literal with 20 digits"):
         json_value_of('{"amount": 1234567890.1234567890E3}')
+
+
+def test_a_snapshot_refuses_what_strict_json_could_not_read_back() -> None:
+    deepest: Any = []
+    for _ in range(MAX_JSON_DEPTH - 1):
+        deepest = [deepest]
+    assert strict_json(snapshot_of(deepest).content) == deepest
+    with pytest.raises(UnverifiableValue, match="value: nested deeper than 256"):
+        snapshot_of({"x": deepest})
+    tall: Any = {}
+    for _ in range(5000):
+        tall = {"a": tall}
+    with pytest.raises(UnverifiableValue, match="nested deeper than 256"):
+        snapshot_of(tall)

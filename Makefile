@@ -1,4 +1,4 @@
-.PHONY: lint typecheck test coverage quality build dist-check release-check mutation
+.PHONY: lint typecheck test coverage quality build dist-check release-check mutation bench
 
 lint:
 	uv run ruff check src tests scripts $(wildcard packs)
@@ -14,7 +14,7 @@ typecheck:
 	uv run mypy
 
 test:
-	uv run pytest --cov --cov-report=term
+	uv run pytest --cov --cov-report=term --durations=10
 
 coverage: test
 
@@ -34,3 +34,7 @@ mutation:
 	rm -rf mutants
 	uv run --with 'mutmut>=3.3' mutmut run
 	uv run --with 'mutmut>=3.3' mutmut results
+
+bench:
+	uv run python scripts/bench_verification.py --quick
+	uv run python scripts/bench_verification_extended.py --quick

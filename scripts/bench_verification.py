@@ -410,7 +410,12 @@ async def main_async(quick: bool, only: str | None) -> list[Measurement]:
     return results
 
 
-def main() -> None:
+def failures(results: Sequence[Measurement]) -> list[str]:
+    """Scenarios that released or blocked the wrong answers; speed never fails a run."""
+    return [result.name for result in results if result.wrong_releases or result.wrong_blocks]
+
+
+def main() -> int:
     logging.getLogger("motif.agent.sdk.security.signing").setLevel(logging.ERROR)
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
@@ -420,7 +425,11 @@ def main() -> None:
     results = asyncio.run(main_async(args.quick, args.only))
     if args.json:
         args.json.write_text(json.dumps([asdict(r) for r in results], indent=2))
+    wrong = failures(results)
+    for name in wrong:
+        print(f"FAIL {name}: a wrong release or block")
+    return 1 if wrong else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

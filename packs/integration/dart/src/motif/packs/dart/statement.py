@@ -48,10 +48,6 @@ class Account:
     earlier: Decimal | None
 
 
-def _amount_text(value: Decimal | None) -> str | None:
-    return None if value is None else str(value)
-
-
 def _division(value: object) -> Division | None:
     if value is None:
         return None

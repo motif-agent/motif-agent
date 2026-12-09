@@ -417,7 +417,25 @@ async def main_async(quick: bool) -> list[dict[str, Any]]:
     return results
 
 
-def main() -> None:
+LEFTOVER_FIELDS = (
+    "wrong_releases",
+    "leftover_tasks",
+    "provider_in_flight_after",
+    "slots_in_flight_after",
+    "outstanding_permits_after",
+)
+
+
+def failures(results: Sequence[dict[str, Any]]) -> list[str]:
+    """Scenarios with a wrong release or work left behind; speed never fails a run."""
+    return [
+        str(result["scenario"])
+        for result in results
+        if any(result.get(name) for name in LEFTOVER_FIELDS)
+    ]
+
+
+def main() -> int:
     logging.getLogger("motif.agent.sdk.security.signing").setLevel(logging.CRITICAL)
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
@@ -426,7 +444,11 @@ def main() -> None:
     results = asyncio.run(main_async(args.quick))
     if args.json:
         args.json.write_text(json.dumps(results, indent=2))
+    wrong = failures(results)
+    for name in wrong:
+        print(f"FAIL {name}: a wrong release or work left behind")
+    return 1 if wrong else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -11,3 +11,4 @@ build/
 .motif/
 mutants/
 .hypothesis/
+requirements-audit.txt

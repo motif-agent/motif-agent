@@ -417,20 +417,23 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 |---|---|
 | `make lint` | `ruff check`, `ruff format --check`(src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_shape` → `check_wording` |
 | `make typecheck` | `mypy`(strict) |
-| `make test` | `pytest --cov`(tests와 packs 전체, 커버리지 85%) |
+| `make test` | `pytest --cov --durations=10`(tests와 packs 전체, 커버리지 85%, 가장 느린 테스트 10개 표시) |
 | `make quality` | lint + typecheck + test |
 | `make build` | `dist/`를 지우고 `uv build --all-packages -o dist` |
 | `make dist-check` | build → `twine check --strict dist/*` → `check_dist.py --extras --install` |
 | `make release-check` | quality + dist-check |
 | `make mutation` | `mutmut run` → `mutmut results`(CI 밖) |
+| `make bench` | `bench_verification.py --quick`, `bench_verification_extended.py --quick`. 잘못 공개·차단하거나 작업·슬롯·permit이 남으면 실패하고, 속도는 기록만 합니다 |
 
 | CI 작업(`.github/workflows/ci.yml`) | 언제 | 하는 일 |
 |---|---|---|
 | `checks` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `uv lock --check`(`uv.lock`이 `pyproject.toml`과 맞는지), `uv sync --frozen` 후 `make quality` |
 | `wording` | PR만 | PR의 커밋 메시지(`origin/<base>..HEAD`)와 PR 제목·설명에 `check_wording.py` |
-| `postgres` | 모든 PR, `main` push | Postgres 16 서비스에서 `test_ext_effects_postgres_live.py`, `test_ext_journal_contract_postgres.py`(Python 3.12) |
+| `postgres` | 모든 PR, `main` push | Postgres 16 서비스에서 `test_ext_effects_postgres_live.py`, `test_ext_journal_contract_postgres.py`(Python 3.12, 3.13, 3.14) |
+| `audit` | 모든 PR, `main` push | `uv export`로 잠긴 서드파티 의존성 전체(모든 extra와 그룹)를 뽑아 `pip-audit --strict`로 알려진 취약점을 검사 |
+| `bench` | 모든 PR, `main` push | `make bench` |
 | `dist` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `make dist-check` |
-| `pack-list` → `packs` | 모든 PR, `main` push | `test_pack.py --list`로 팩 목록을 만들고, 팩마다 `test_pack.py --python 3.12 <팩>`(하나가 실패해도 나머지는 계속) |
+| `pack-list` → `packs` | 모든 PR, `main` push | `test_pack.py --list`로 팩 목록을 만들고, 팩과 Python 3.12·3.13·3.14의 조합마다 `test_pack.py --python <버전> <팩>`(하나가 실패해도 나머지는 계속) |
 
 | 배포 작업(`.github/workflows/publish.yml`) | 하는 일 |
 |---|---|
@@ -626,7 +629,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
     - 모든 `motif.agent.*`, `motif.packs.*` 모듈을 import합니다. 실패는 `pip install 'motif-agent[`를 안내하는 `ImportError`만 허용합니다.
     - `motif-agent --help`가 `usage: motif-agent`로 시작합니다.
     - README Quick Start의 출력이 같습니다.
-  - **`--extras`**: `docling`을 뺀 모든 extra와 팩을 설치하고 모든 모듈이 import되는지 봅니다.
+  - **`--extras`**: `docling`을 뺀 모든 extra와 팩을 설치하고 모든 모듈이 import되는지 봅니다. `docling`은 torch 같은 수 GB의 모델 의존성을 끌어와 작업마다 설치하기에 너무 크므로 뺍니다. 그 연결 코드(`blocks/document/provider.py`)는 `tests/blocks/test_blocks_document.py`가 가짜 `docling` 모듈로 검사합니다.
   - **`--install`**: `dist/`에서만 `core`, `core[ko]`, `core[all]`을 설치합니다. 고른 팩만 `find_packs()`, `load_pack`, `motif-agent pack list`에 나오는지 봅니다.
 
 ### 14.12 `scripts/new_pack.py`가 만드는 것

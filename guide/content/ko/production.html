@@ -1,0 +1,46 @@
+<p class="lead">서명된 정책, 인증된 신원, Receipt 서명 키, 감사 싱크, 효과 저널을 연결해 SECURE App을 구성합니다.</p>
+<h2 id="configure">SECURE App 구성하기</h2>
+%%DIAGRAM:production%%
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[asymmetric]==0.2.0&quot;</code></pre>
+<h3 id="sign-policy">1. 정책 키가 있는 환경에서 번들 서명하기</h3>
+<p>첫 배포에서는 정책용 Ed25519 서명기와 <code>version=1</code>을 <code>sign_policy</code>에 전달합니다. 반환된 번들과 신뢰할 공개 키를 배포 설정을 통해 전달하세요. 정책 개인 키는 발급 환경에서 관리합니다.</p><div class="snip"><div class="snip-head"><span>policy_bundle.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%POLICY_BUNDLE_CODE%%</code></pre></div><table><thead><tr><th scope="col">정책 필드</th><th scope="col">값 선택 기준</th></tr></thead><tbody>
+<tr><th scope="row"><code>bundle_id</code></th><td>비어 있지 않은 필수 문자열. 같은 정책 계열을 업데이트할 때는 <code>"support"</code>를 유지합니다.</td></tr>
+<tr><th scope="row"><code>version</code></th><td>필수 양의 정수. 새 번들을 배포할 때 값을 높입니다. 서비스의 Holder는 <code>minimum_version=1</code>을 사용합니다.</td></tr>
+<tr><th scope="row"><code>issued_at</code>, <code>soft_expires_at</code>, <code>hard_expires_at</code></th><td>시간대가 포함된 필수 시각을 순서대로 지정합니다. UTC를 사용하세요. 소프트 만료 뒤에는 고위험 경로가, 하드 만료 뒤에는 번들에 의존하는 작업이 거부됩니다.</td></tr>
+<tr><th scope="row"><code>layers</code></th><td>정책 계층의 필수 튜플. <code>required_dimensions</code>는 등록 검사와, <code>allowed_permissions</code>는 의도한 주체 권한과 맞춥니다.</td></tr>
+<tr><th scope="row"><code>route_risks</code>, <code>default_risk</code></th><td>기본값은 빈 튜플과 <code>RiskTier.HIGH</code>입니다. <code>RiskTier.LOW</code> 경로는 다른 규칙에 따라 소프트 만료 후에도 허용될 수 있습니다.</td></tr>
+</tbody></table>
+<h3 id="build-app">2. 번들을 검증하고 App 연결하기</h3>
+<p>서비스에서 <code>load_policy(bundle_bytes, public_key_pem)</code>를 호출하세요. 반환된 Holder와 함께 영속 스토리지의 쓰기 가능한 디렉터리, 별도의 PEM 형식 Receipt 개인 키, 비동기 모델 함수 <code>complete</code>를 <code>build_app</code>에 전달합니다.</p><div class="snip"><div class="snip-head"><span>secure_app.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%SECURE_CODE%%</code></pre></div><table><thead><tr><th scope="col">App 필수 입력</th><th scope="col">이 구성에서 사용할 값</th></tr></thead><tbody>
+<tr><th scope="row"><code>policy: PolicyHolder</code></th><td><code>support</code> 번들을 수락한 Holder. 등록된 <code>answer.present</code> 검사로 필수 차원을 충족해야 합니다.</td></tr>
+<tr><th scope="row"><code>principals: PrincipalDirectory</code></th><td>스크립트의 <code>chat.complete</code> 테넌트 권한입니다. 아래 인증 신원과 일치해야 합니다.</td></tr>
+<tr><th scope="row"><code>keys: SigningKeys</code></th><td>Receipt 서명기와 검증기 한 쌍. 라벨 키를 추가할 때도 서명기와 검증기를 함께 전달합니다.</td></tr>
+<tr><th scope="row"><code>audit: AuditSink</code></th><td>쓰기 가능한 감사 싱크. 이 App은 <code>audit.jsonl</code>을 사용합니다.</td></tr>
+<tr><th scope="row"><code>journal: EffectJournal</code></th><td>영속 저널. 이 단일 프로세스 App은 <code>effects.journal</code>을 사용합니다.</td></tr>
+</tbody></table>
+<p>시작 단계에서 보안 모드를 검사하고 <a href="#quickstart/lifecycle">실시간 준비 상태</a>가 확인된 뒤 트래픽을 받으세요. 필수 입력을 생략하거나 <code>mode="report"</code>를 사용하면 <code>PostureRefused</code>가 발생합니다.</p>
+
+<h2 id="principals">요청별 주체와 권한 확인하기</h2>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import PrincipalContext, PrincipalRef
+
+principal = PrincipalContext(
+    requester=PrincipalRef(&quot;user&quot;, &quot;reader&quot;),
+    actor=PrincipalRef(&quot;agent&quot;, &quot;assistant&quot;),
+    service=PrincipalRef(&quot;service&quot;, &quot;api&quot;),
+    tenant_id=&quot;workspace&quot;,
+)
+result = await app.arun(&quot;answer&quot;, principal=principal, topic=&quot;refunds&quot;)</code></pre>
+<p>인증된 요청자, 요청을 수행하는 에이전트, 서비스 신원, 테넌트 ID로 <code>PrincipalContext</code>를 만듭니다. <code>app.arun("answer", principal=principal, topic=...)</code>에 넘기세요. 위 구성의 테넌트는 <code>workspace</code>이며 주체 세 개는 권한에 등록한 신원과 일치해야 합니다. SECURE 모드는 기본 로컬 주체를 거부합니다.</p>
+<p><code>StaticDirectory(tenants=...)</code>는 요청 테넌트의 권한과 <code>SHARED_TENANT</code>에 설정한 공용 권한을 조회합니다. <code>StaticDirectory(grants)</code>는 모든 테넌트에 같은 권한을 적용합니다. 디렉터리를 직접 만들 때는 <code>permissions_for(ref, tenant_id)</code>를 구현해 테넌트별로 조회할 수 있습니다.</p>
+
+<h2 id="storage">워커 구성에 맞는 저장소 선택하기</h2>
+<p>단일 프로세스에서는 파일 저널을, 여러 워커나 레플리카에서는 <code>PostgresEffectJournal</code>을 사용합니다. <code>postgres</code> 추가 의존성을 설치한 뒤 워커를 시작하기 전에 <code>motif.agent.ext.storage.postgres.create_schema(dsn)</code>을 호출합니다. 기존 스키마를 업그레이드할 때도 이 단계가 필요합니다. 리스는 동시에 진행되는 복구 시도를 제어합니다. <code>max_dispatch_seconds</code>의 기본값은 <code>lease_seconds</code>이며, 후자의 기본값은 30초입니다. 디스패치 기한을 넘기면 실행 여부를 확정할 수 없습니다.</p>
+<p>감사 기록과 정책 상태 저장소는 저널과 별도로 구성합니다. 배포 환경에 맞춰 파일 경로와 정책 롤백 하한을 정하세요. 부모 프로세스에서 연 파일 저널을 fork한 워커에서 재사용하면 안 됩니다.</p>
+
+<h2 id="lifecycle">준비 상태 확인과 종료 대기</h2>
+<p><code>app.runtime.security_report()</code>로 구성된 보호를 확인하고 <code>(await app.runtime.health()).ready</code>로 저장소 준비 상태를 확인합니다. <code>AgentApp</code> 진입점이라면 <code>motif-agent check --app module:factory --posture secure --live</code>로 둘 다 검사할 수 있습니다. 실시간 검사 실패 시 종료 코드는 <code>5</code>입니다.</p>
+<p><code>await app.aclose(drain_seconds=30)</code>은 새 실행을 거부하고 주어진 시간까지 진행 중인 실행을 기다린 뒤 자원을 닫습니다. 인자가 없으면 즉시 닫습니다. 외부에서 주입한 공급자 전송 객체는 만든 쪽에서 별도로 닫습니다.</p>
+
+<h2 id="updates">활성 정책 교체하기</h2>
+<p>새로 서명한 번들을 홀더에 제출합니다. 홀더는 유효성과 버전 및 롤백 규칙을 검사합니다. 연결된 런타임에 필요한 검증기가 없는 차원을 번들이 요구하면 거부합니다. 업데이트가 거부되면 기존 번들이 유지되며, 이미 활성인 번들을 다시 제출해도 상태는 그대로입니다.</p>
+<p><code>MOTIF_ENV=production</code>에서는 개발 런타임을 만들 수 없습니다. 개발용 보고 모드는 충족하지 못한 검증 조건을 관찰하는 데 쓰입니다. 운영에서 송출 정책을 적용하려면 SECURE 모드를 사용하세요.</p>

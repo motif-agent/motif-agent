@@ -1,0 +1,47 @@
+<p class="lead">Use journaled calls for operations whose external effects matter. A timeout or a lost response can leave the effect unknown even if the run has ended.</p>
+
+<h2 id="identity">Give each business operation a stable key</h2>
+<p>This local snippet records the effect without calling an external service. Run <code>await record_ticket()</code> in async code to see <code>confirmed True</code>.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime, register
+
+
+@register(&quot;ticket&quot;, &quot;create&quot;)
+async def create_ticket(ticket_id: str) -&gt; dict:
+    return {&quot;ticket_id&quot;: ticket_id, &quot;status&quot;: &quot;created&quot;}
+
+
+async def record_ticket() -&gt; None:
+    runtime = Runtime.development(registered=[create_ticket])
+    try:
+        async with runtime.run(&quot;request-42&quot;) as ctx:
+            result = await ctx.call(
+                &quot;ticket&quot;, &quot;create&quot;, {&quot;ticket_id&quot;: &quot;T-42&quot;}, effect_id=&quot;ticket-T-42&quot;
+            )
+            print(result.state, result.succeeded)
+    finally:
+        await runtime.aclose()</code></pre>
+<p><code>ctx.call(resource, action, value, effect_id=...)</code> records intent before dispatch. Use a stable ID for that action and payload, and reserve <code>#</code> for the journal. Reusing an ID for a recorded effect raises <code>EffectIdConflict</code> without running it again. For a remote API with idempotency support, pass <code>Operation.effect_id</code> from the adapter as the remote key.</p>
+
+<h2 id="states">Read the journal state</h2>
+%%DIAGRAM:effect_states%%
+<table><thead><tr><th scope="col">State</th><th scope="col">Meaning and response</th></tr></thead><tbody>
+<tr><th scope="row"><code>intent_recorded</code>, <code>authorized</code></th><td>Dispatch has not been recorded in this attempt. Recovery checks prior dispatch history before deciding the effect was never executed.</td></tr>
+<tr><th scope="row"><code>dispatched</code></th><td>The journal has crossed the dispatch boundary. Treat an interrupted call as potentially applied.</td></tr>
+<tr><th scope="row"><code>confirmed</code>, <code>failed</code></th><td>The journal has a definite outcome. Check the effect certainty and recovery contract before any retry.</td></tr>
+<tr><th scope="row"><code>unknown</code>, <code>human_review</code></th><td>Execution may have occurred. Reconcile against the provider before replacing the action or returning a definite failure.</td></tr>
+<tr><th scope="row"><code>abandoned</code></th><td>Recovery established that the record had never been dispatched.</td></tr>
+</tbody></table>
+<p>Check <code>effect_fields(error)</code> for <code>effect_id</code>, <code>state</code>, <code>certainty</code> and <code>retry_safe</code>. Effect-level safety applies to that one effect. A request may already have reached another, so the FastAPI integration reports safety for the whole request.</p>
+
+<h2 id="recovery">Recover an uncertain effect</h2>
+<table><thead><tr><th scope="col">RecoveryMode value</th><th scope="col">When to use</th></tr></thead><tbody>
+<tr><th scope="row"><code>idempotent_key</code></th><td>Provider deduplicates the same effect key.</td></tr>
+<tr><th scope="row"><code>status_lookup</code></th><td>Provider can report whether the effect was applied. Reconcile before retrying an unknown effect.</td></tr>
+<tr><th scope="row"><code>none</code></th><td>Default without a recovery contract. Refer uncertain effects for reconciliation.</td></tr>
+</tbody></table>
+<ol>
+<li>Find the existing effect ID and keep its original route and payload.</li>
+<li>Use <code>ctx.retry</code> for a recorded <code>failed</code> effect, or for an <code>unknown</code> idempotent-key effect after its dispatch deadline. The provider must actually deduplicate that key.</li>
+<li>For an uncertain effect without a safe retry, check the provider and record the verified outcome with <code>runtime.resolve_effect</code>. A live dispatch deadline can prevent a <code>failed</code> resolution.</li>
+</ol>
+<p>Resolution records a decision and performs no external action. Keep access to this API behind your operator authorization. A journal cannot make an arbitrary provider call exactly-once. Choose a <a href="#quickstart/storage">journal suited to your worker topology</a>.</p>

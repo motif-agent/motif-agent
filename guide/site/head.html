@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-page="home">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Motif — Runtime for Python agents</title>
+  <meta name="description" content="Register managed model and tool calls and verify agent results before release with Motif for Python.">
+  <link rel="canonical" href="https://motif-agent.github.io/motif-agent/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="motif-agent">
+  <meta property="og:title" content="Motif — Runtime for Python agents">
+  <meta property="og:description" content="Register managed model and tool calls and verify agent results before release with Motif for Python.">
+  <meta property="og:url" content="https://motif-agent.github.io/motif-agent/">
+  <meta property="og:image" content="https://motif-agent.github.io/motif-agent/social-preview.png">
+  <meta property="og:image:alt" content="motif-agent project preview">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./code-view.css">
+  <link rel="stylesheet" href="./diagrams.css">
+  <link rel="stylesheet" href="./home.css">
+  <link rel="stylesheet" href="./docs.css">
+  <link rel="stylesheet" href="./navigation.css">
+  <style>body{margin:0}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+  <script>
+    const siteRoot = document.documentElement;
+    siteRoot.dataset.theme = "dark";
+    try {
+      if (localStorage.getItem("guide-theme") === "light") siteRoot.dataset.theme = "light";
+    } catch {}
+    document.documentElement.isProjectHome = () => /^(?:#home(?:-start|-main)?)?$/.test(location.hash);
+    if (!document.documentElement.isProjectHome()) document.documentElement.dataset.page = "docs";
+  </script>
+  <script src="./docs.js" defer></script>
+  <script src="./home.js" defer></script>
+</head>
+<body>

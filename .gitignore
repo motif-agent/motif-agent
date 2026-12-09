@@ -12,3 +12,4 @@ build/
 mutants/
 .hypothesis/
 requirements-audit.txt
+_site/

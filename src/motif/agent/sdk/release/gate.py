@@ -1,6 +1,5 @@
 import asyncio
 import copy
-import uuid
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
@@ -12,6 +11,7 @@ from motif.agent.core.audit import AuditSink
 from motif.agent.core.digest import snapshot_of
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.policy.layers import PolicyLayer
+from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.development import declared_registry
 from motif.agent.sdk.execution.runtime import DEFAULT_CLOSING_SECONDS, DEFAULT_PRINCIPAL, Runtime
@@ -92,7 +92,7 @@ class OutputGate:
         principal: PrincipalContext = DEFAULT_PRINCIPAL,
     ) -> GateResult:
         runtime = self._runtime
-        external_id = run_id or uuid.uuid4().hex
+        external_id = run_id or new_id()
         checked = _copy_of(value)
         subject = self._normalized(value)
         documents = [self._normalized(item) for item in evidence]

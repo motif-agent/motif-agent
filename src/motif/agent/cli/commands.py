@@ -4,7 +4,6 @@ import contextlib
 import json
 import re
 import sys
-import uuid
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import timedelta
@@ -29,6 +28,7 @@ from motif.agent.app.pack import find_packs, load_pack
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.digest import strict_json
 from motif.agent.core.runs.clock import wall_clock
+from motif.agent.core.runs.ids import new_id
 from motif.agent.core.values import json_value
 from motif.agent.devtools.app import AgentApp, load_app
 from motif.agent.devtools.audit_spans import trace_audit_as_spans
@@ -301,7 +301,7 @@ def _require_development(app: AgentApp, command: str) -> None:
 
 
 def _new_run_id() -> str:
-    return f"try-{uuid.uuid4().hex[:12]}"
+    return f"try-{new_id()[:12]}"
 
 
 def _execute(

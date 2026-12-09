@@ -3,7 +3,6 @@ import ipaddress
 import os
 import urllib.parse
 import urllib.request
-import uuid
 from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 from typing import Any, Literal
@@ -19,6 +18,7 @@ from motif.agent.bridge.contract import (
 from motif.agent.core.digest import strict_json
 from motif.agent.core.effects import MediatedContext
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
+from motif.agent.core.runs.ids import new_id
 
 MODULE = "bridge/transport.py"
 DECODED_BODY_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding"})
@@ -184,7 +184,7 @@ class MediatedHttp:
             )
 
     async def _mediate(self, ctx: MediatedContext, request: httpx2.Request) -> httpx2.Response:
-        token = uuid.uuid4().hex
+        token = new_id()
         described = _described(token, request)
         self._pending[token] = request
         try:

@@ -77,7 +77,7 @@ async def test_arun_runs_by_name_and_with_a_given_run_id(
     first = await app.arun("chat", message="b")
     second = await app.arun("chat", message="b")
     assert first.value["run"] != second.value["run"]
-    assert len(first.value["run"]) == 36
+    assert len(first.value["run"]) == 32
     assert "[motif] run fixed-run" in capsys.readouterr().out
 
 

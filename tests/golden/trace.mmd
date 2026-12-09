@@ -1,0 +1,9 @@
+flowchart TD
+  s0["run golden [OK]"]
+  s1["agent.invoke <app>.chat [OK]<br/>release.decided: decision=release reason_code=ok"]
+  s2["agent.block <app>.draft [OK]"]
+  s3["agent.operation model_call:chat-model.complete [OK]"]
+  s0 --> s1
+  s1 --> s2
+  s2 --> s3
+  classDef failed stroke:#c00,stroke-width:2px

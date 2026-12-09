@@ -2,7 +2,6 @@ import asyncio
 import json
 import os
 import sys
-import uuid
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import replace
 from inspect import iscoroutinefunction
@@ -30,6 +29,7 @@ from motif.agent.core.effects import EffectJournal
 from motif.agent.core.mediation.permission import PrincipalDirectory
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.policy.bundle import PolicyHolder
+from motif.agent.core.runs.ids import new_id
 from motif.agent.devtools.app import AgentApp
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
@@ -338,7 +338,7 @@ class App(Registrar):
         self._refuse_nested("arun")
         function = self._entry(entry)
         runtime = self.runtime
-        identifier = run_id or str(uuid.uuid4())
+        identifier = run_id or new_id()
         async with runtime.run(identifier, principal) as context:
             result = await function(context, **kwargs)
         if self._settings.summary:

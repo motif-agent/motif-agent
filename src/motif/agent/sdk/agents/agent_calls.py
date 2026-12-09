@@ -1,5 +1,4 @@
 import copy
-import uuid
 from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING, Any
 
@@ -7,6 +6,7 @@ from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.digest import digest_of_bytes
 from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.scopes import InvocationScope
@@ -45,7 +45,7 @@ def declared_agents(items: Iterable[AgentRef] | None, option: str) -> frozenset[
 async def deny(ctx: "Context", target: str, reason: str) -> MediationDenied:
     await ctx._audit(
         AuditEventType.OPERATION_DENIED,
-        operation_id=uuid.uuid4().hex,
+        operation_id=new_id(),
         parent_operation_id=ctx.scope_operation_id,
         target=target,
         reason_code=reason,

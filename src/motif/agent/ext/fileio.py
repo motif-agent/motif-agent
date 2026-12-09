@@ -1,7 +1,7 @@
 import os
+import secrets
 import stat
 import time
-import uuid
 from pathlib import Path
 
 MODULE = "ext/fileio.py"
@@ -12,6 +12,7 @@ except ImportError:  # pragma: no cover
     raise ImportError(f"{MODULE}: fcntl: file persistence requires a POSIX platform") from None
 
 OWNER_ONLY_MODE = 0o600
+TEMPORARY_NAME_BYTES = 16
 GROUP_AND_OTHER_BITS = 0o077
 LOCK_POLL_SECONDS = 0.005
 
@@ -106,7 +107,7 @@ def fsync_directory(directory: Path) -> None:
 
 
 def replace_file(path: Path, data: bytes, temporary_prefix: str) -> None:
-    temporary = path.with_name(f"{temporary_prefix}{uuid.uuid4().hex}")
+    temporary = path.with_name(f"{temporary_prefix}{secrets.token_hex(TEMPORARY_NAME_BYTES)}")
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, OWNER_ONLY_MODE)
     try:
         try:

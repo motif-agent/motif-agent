@@ -114,6 +114,15 @@ def test_json_is_read_only_through_the_digest_module(rooted: Path) -> None:
         assert "motif.agent.core.digest" in next(iter(checker.json_problems(path)))
 
 
+def test_identifiers_are_made_only_where_they_are_owned(rooted: Path) -> None:
+    owner = write(rooted, "src/motif/agent/core/runs/ids.py", "uuid.uuid4().hex\n")
+    loose = write(rooted, "src/motif/agent/ext/x.py", "token = uuid.uuid4().hex\n")
+    bare = write(rooted, "packs/integration/demo/src/motif/packs/demo/h.py", "uuid4()\n")
+    assert list(checker.id_problems(owner)) == []
+    for path in (loose, bare):
+        assert "core.runs.ids.new_id" in next(iter(checker.id_problems(path)))
+
+
 def test_a_module_writes_its_own_path_through_module(rooted: Path) -> None:
     typed = write(
         rooted, "src/motif/agent/ext/x.py", 'raise ValueError(f"ext/x.py: value: {v} is wrong")\n'

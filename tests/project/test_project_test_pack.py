@@ -11,7 +11,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_the_test_tools_come_from_the_dev_group() -> None:
     tools = test_pack.test_tools(ROOT)
-    assert [tool.split(">")[0] for tool in tools] == ["pytest", "pytest-asyncio", "pytest-cov"]
+    assert [tool.split(">")[0] for tool in tools] == [
+        "pytest",
+        "pytest-asyncio",
+        "pytest-cov",
+        "hypothesis",
+    ]
 
 
 def test_a_pack_is_found_by_name_and_an_unknown_one_is_refused() -> None:

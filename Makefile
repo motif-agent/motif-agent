@@ -1,4 +1,4 @@
-.PHONY: lint typecheck test coverage quality build dist-check release-check
+.PHONY: lint typecheck test coverage quality build dist-check release-check mutation
 
 lint:
 	uv run ruff check src tests scripts $(wildcard packs)
@@ -29,3 +29,8 @@ dist-check: build
 	uv run python scripts/check_dist.py --extras --install
 
 release-check: quality dist-check
+
+mutation:
+	rm -rf mutants
+	uv run --with 'mutmut>=3.3' mutmut run
+	uv run --with 'mutmut>=3.3' mutmut results

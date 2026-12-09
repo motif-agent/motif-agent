@@ -13,9 +13,11 @@ from motif.viewer.schema import validate_manifest, validate_run_response
 from motif.viewer.server import RunCommand
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
+from golden import assert_golden
 from motif.agent.cli import commands as cli
 from motif.agent.cli.commands import main
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
+from motif.agent.core.runs.ids import CountingIds, ids_from
 from motif.agent.sdk import Protection, Runtime, SecurityPosture
 
 
@@ -533,6 +535,18 @@ def test_trace_renders_mermaid(
     assert lines[:2] == ["flowchart TD", '  s0["run drawn [OK]"]']
     assert "release.decided: decision=release reason_code=ok" in lines[2]
     assert ["  s0 --> s1", "  s1 --> s2", "  s2 --> s3"] == lines[5:8]
+
+
+@pytest.mark.parametrize(("output", "golden"), [("mermaid", "trace.mmd"), ("json", "trace.json")])
+def test_trace_output_matches_the_golden_file(
+    chat_app: str, audit_file: Path, capsys: pytest.CaptureFixture[str], output: str, golden: str
+) -> None:
+    with ids_from(CountingIds(prefix="id-")):
+        assert run_chat(f"{chat_app}:audited", "golden") == 0
+    capsys.readouterr()
+    assert main(["trace", "--audit", str(audit_file), "--run", "golden", "--format", output]) == 0
+    out = re.sub(r'"duration_ms": [0-9.]+', '"duration_ms": 0', capsys.readouterr().out)
+    assert_golden(golden, out.replace(chat_app, "<app>"))
 
 
 def test_trace_warns_about_unreadable_lines(

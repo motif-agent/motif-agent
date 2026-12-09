@@ -3,7 +3,6 @@ import copy
 import functools
 import logging
 import re
-import uuid
 from collections.abc import (
     Awaitable,
     Callable,
@@ -49,6 +48,7 @@ from motif.agent.core.mediation.labels import (
 )
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalContext
+from motif.agent.core.runs.ids import new_id
 from motif.agent.core.runs.run_identity import (
     RunIdentity,
 )
@@ -142,7 +142,7 @@ def _retried_effect_id(effect_id: str) -> str:
 
 
 def _new_operation_id() -> str:
-    return uuid.uuid4().hex
+    return new_id()
 
 
 @dataclass

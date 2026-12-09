@@ -1,4 +1,3 @@
-import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -6,6 +5,7 @@ from weakref import WeakKeyDictionary
 
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.mediation.principal import MAX_DELEGATION_DEPTH
+from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.agent_calls import deny
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import RunCapacityExceeded, SdkError
@@ -87,7 +87,7 @@ async def delegate_run(
     if reason is not None:
         raise await deny(ctx, f"delegate:{spec.node_id}", reason)
     run_id = _free_run_id(ctx, spec.name, state)
-    operation_id = uuid.uuid4().hex
+    operation_id = new_id()
     unit = {"operation_id": operation_id, "parent_operation_id": ctx.scope_operation_id}
     attributes = {"unit": DELEGATE_UNIT, "delegate": spec.node_id, "child_run": run_id}
     scoped = ctx.scoped(operation_id)

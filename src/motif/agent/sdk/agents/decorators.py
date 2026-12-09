@@ -1,6 +1,5 @@
 import functools
 import inspect
-import uuid
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import replace
 from typing import Any, Concatenate, cast, overload
@@ -29,6 +28,7 @@ from motif.agent.core.effects import (
 from motif.agent.core.effects import ToolOutcomeUnconfirmed as UnconfirmedToolOutcome
 from motif.agent.core.mediation.kernel import Operation, OperationKind, Route
 from motif.agent.core.mediation.permission_value import Permission
+from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.agent_calls import (
     AgentRef,
     adopt_receipts,
@@ -157,7 +157,7 @@ def _wrap_agent[**P, R](
 
     @functools.wraps(function)
     async def run_agent(ctx: Context, /, *args: P.args, **kwargs: P.kwargs) -> R:
-        operation_id = uuid.uuid4().hex
+        operation_id = new_id()
         entered = await enter_agent(ctx, node_id, calls_agents, delegates_to)
         bound = ctx._for_agent(function.__name__, node_id=node_id)._within(calls)
         bound = bound._enter_invocation(entered).scoped(operation_id)
@@ -338,7 +338,7 @@ def _wrap_block[**P, R](
     async def run_block(ctx: Context, /, *args: P.args, **kwargs: P.kwargs) -> R:
         profile = _from_profile(ctx, declared, kwargs, none_by_default) if declared else None
         attributes = role_attributes if profile is None else {**role_attributes, "profile": profile}
-        operation_id = uuid.uuid4().hex
+        operation_id = new_id()
         scoped = ctx.scoped(operation_id, node_id=node_id)._within(calls)
         annotations: dict[str, str] = {}
         scoped._annotations = annotations

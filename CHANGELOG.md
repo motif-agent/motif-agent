@@ -31,6 +31,8 @@
 - 오류 메시지에 자기 경로를 문자열로 쓰던 104개 모듈이 `MODULE` 상수를 씁니다(메시지는 같음). `scripts/check_style.py`가 자기 경로를 문자열로 직접 쓰는 것을 막습니다.
 - `scripts/new_pack.py`가 기존 팩과 같은 모양을 만듭니다: 테스트 파일은 `test_<팩>_tools.py`이고 선언 전체를 검사하며, 설명과 README 첫 줄은 `<title> <그룹> pack for motif-agent: <summary>`입니다(`--title`, `--summary`; `--description`은 없어짐). `locale` 팩은 `--languages`로 쓰는 언어를 적어야 합니다.
 - finance의 두 예외를 규칙 옆에 사유와 함께 적었습니다: Verifier는 출력 JSON의 소수(`float`)를 받아 곧바로 `Decimal`로 바꾸고, 할인율·수익률은 음수 금리 때문에 -1보다 크면 받습니다.
+- 식별자(run·operation·event·브리지 요청)는 `motif.agent.core.runs.ids.new_id` 한 곳에서 만들고, `ids_from(CountingIds(prefix="op-"))`로 테스트나 재현 실행에서 고정할 수 있습니다. 비밀 토큰은 그대로 `secrets`로 만듭니다. `App.run`의 기본 run_id는 이제 대시 없는 32자 16진수입니다. `scripts/check_style.py`가 그 밖의 `uuid4` 호출을 막습니다.
+- 테스트 도구를 더했습니다: `hypothesis` 속성 테스트(JSON 왕복, 청크 범위, ko 숫자 읽기, 상환표 합계), 추적 출력 골든 파일(`tests/golden/`, `MOTIF_UPDATE_GOLDEN=1`), CI 밖의 돌연변이 테스트 `make mutation`(`mutmut`, 코어 JSON·값·검사 모듈). 팩 테스트 환경에도 `hypothesis`가 설치됩니다.
 - 코어의 `noqa` 53개(대부분 `except Exception`)에 사유를 적었고, `scripts/check_style.py`가 코어와 팩 모두에서 사유 없는 `noqa`를 막습니다.
 - 프록시 예외(NO_PROXY)는 표준 `urllib.request.proxy_bypass`로 판정하고, 표준이 읽지 않는 `*.도메인`, CIDR, IP 주소만 더 봅니다. `[::1]` 같은 IPv6 항목이 맞지 않던 문제를 고쳤습니다. 포트를 붙인 항목은 표준과 같이 포트 없는 호스트에 맞지 않습니다.
 

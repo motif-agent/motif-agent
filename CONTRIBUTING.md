@@ -260,6 +260,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - 외부 호출은 `ctx`를 통해서만 합니다. 팩의 HTTP 호출은 `http.client(ctx, provider)`(`from motif.agent.bridge import http`)로 하고, 자격 증명은 `CredentialTransport`로 붙입니다.
 - 현재 시각을 직접 읽지 않습니다 [CI]: `datetime.now`, `date.today`, `utcnow`, `time.time`, `time_ns`. `core/runs/clock.py`의 `wall_clock` 하나만 시각을 읽고, 나머지는 `clock: Clock`을 받거나 `wall_clock`을 기본값으로 씁니다.
+- 무작위 식별자를 직접 만들지 않습니다 [CI]: `uuid1`, `uuid4`, `uuid7`. `core/runs/ids.py`의 `new_id`만 쓰고, 테스트와 재현 실행은 `ids_from(...)`으로 바꿉니다. 비밀 값은 `secrets`로 만듭니다.
   - 시각이 필요한 객체는 `clock: Clock`(`core/runs/clock.py`)을 받습니다.
   - 마감 시간 측정에는 `time.monotonic`을 써도 됩니다.
 - ID는 `uuid.uuid4().hex`로, 토큰은 `secrets.token_hex(<이름>_BYTES)`로 만듭니다.
@@ -372,7 +373,10 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `docs/recipes*.md`의 출력
   - `docs/packs*.md`의 이름과 주석에 적은 값
   - 영어와 한국어 문서의 코드가 같은지
-- 무작위 입력 테스트는 시드를 고정합니다.
+- 속성 기반 테스트는 `hypothesis`로 씁니다. `settings(derandomize=True, database=None, deadline=None)`으로 매번 같은 입력을 돌리고 파일을 남기지 않습니다. 대상은 입력 범위가 넓고 성질로 말할 수 있는 코드입니다: JSON 왕복(`tests/core/test_core_properties.py`), 청크가 글자를 빠짐없이 덮음(`tests/blocks/test_blocks_properties.py`), 숫자 읽기(`test_ko_properties.py`), 상환표 합계(`test_finance_properties.py`).
+- 사람이 읽는 출력(추적 mermaid·JSON)은 골든 파일과 비교합니다: `tests/golden.py`의 `assert_golden`, 파일은 `tests/golden/`. 바꿀 때는 `MOTIF_UPDATE_GOLDEN=1`로 다시 쓰고 diff를 리뷰합니다. 실행마다 바뀌는 값(시간, ID)은 `ids_from(CountingIds())`와 치환으로 고정합니다.
+- 식별자(run·operation·event·요청)는 `core/runs/ids.new_id`로 만들고 [CI], 테스트는 `ids_from(CountingIds(...))`로 고정합니다. 비밀 토큰(승인 요청, permit, 서명 키 ID)은 `secrets`로 만들고 고정하지 않습니다.
+- 돌연변이 테스트: `make mutation`이 `mutmut`으로 `pyproject.toml`의 `[tool.mutmut]` 모듈(`core/digest.py`, `core/values.py`, `core/checks.py`, `core/text.py`)을 바꿔 보고 살아남은 돌연변이를 보여줍니다. 오래 걸려 CI에서는 돌리지 않고, 테스트를 보강할 때 씁니다. 결과는 `mutants/`(git 무시).
 
 ## 12. 문서와 공개 글
 
@@ -418,6 +422,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | `make build` | `dist/`를 지우고 `uv build --all-packages -o dist` |
 | `make dist-check` | build → `twine check --strict dist/*` → `check_dist.py --extras --install` |
 | `make release-check` | quality + dist-check |
+| `make mutation` | `mutmut run` → `mutmut results`(CI 밖) |
 
 | CI 작업(`.github/workflows/ci.yml`) | 언제 | 하는 일 |
 |---|---|---|
@@ -539,6 +544,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | `noqa`에 ` -- 사유` | 코어 `src`, 팩 소스 | 실패 |
 | `raise ValueError`·`TypeError`·`SdkError`의 문자열 메시지가 실제 모듈 경로(`sdk/naming.py`, `packs/ko/text.py` 등) + `: `로 시작. `{MODULE}:`, `{BLOCK}:`, `{module}:`, `{self.module}:`, `{policy.module}:`, `{source_file}:`, 경로 문자열 상수도 인정 | 코어 `src`, 팩 소스 | 실패 |
 | 모듈이 자기 경로(`sdk/x.py: `)로 시작하는 문자열을 직접 씀. `{MODULE}`로 씀 | 코어 `src`, 팩 소스 | 실패 |
+| `uuid1`·`uuid4`·`uuid7` 호출. `core/runs/ids.py`만 예외 | 코어 `src`, 팩 소스 | 실패 |
 | 현재 시각 읽기 금지: `date`/`datetime`의 `now`·`today`·`utcnow`, `time.time`·`time_ns`. 읽을 수 있는 모듈은 `core/runs/clock.py` 하나. `time.monotonic`은 허용 | 코어 `src`, 팩 소스 | 실패 |
 | `float()` 호출 금지 | 팩 소스 | 실패 |
 | 문자열 안의 `\d` 금지(`[0-9]`를 씀) | 팩 소스 | 실패 |

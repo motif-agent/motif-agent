@@ -30,6 +30,8 @@ MUTABLE_CALLS = frozenset({"dict", "list", "set"})
 CONSTANT = re.compile(r"^[A-Z][A-Z0-9_]*$")
 CLOCK_OWNERS = frozenset({"agent/core/runs/clock.py"})
 JSON_OWNER = "agent/core/digest.py"
+ID_OWNER = "agent/core/runs/ids.py"
+RANDOM_IDS = frozenset({"uuid1", "uuid4", "uuid7"})
 RAISED = frozenset({"ValueError", "TypeError", "SdkError"})
 MAX_PACK_MODULE_LINES = 300
 MAX_TOOLS_LINES = 150
@@ -249,6 +251,21 @@ def reads_clock(call: ast.Call, names: tuple[set[str], set[str], set[str], set[s
     return function.attr in TIME_READS and isinstance(owner, ast.Name) and owner.id in times
 
 
+def id_problems(path: Path) -> Iterator[str]:
+    if motif_relative(path, ROOT, SOURCE) == ID_OWNER:
+        return
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = getattr(node.func, "attr", getattr(node.func, "id", None))
+        if name in RANDOM_IDS:
+            yield (
+                f"{relative(path)}:{node.lineno}: make identifiers with core.runs.ids.new_id "
+                "and secrets with the secrets module"
+            )
+
+
 def clock_problems(path: Path) -> Iterator[str]:
     if motif_relative(path, ROOT, SOURCE) in CLOCK_OWNERS:
         return
@@ -339,6 +356,7 @@ def problems() -> list[str]:
         found += docstring_problems(path)
         found += noqa_problems(path)
         found += clock_problems(path)
+        found += id_problems(path)
         found += json_problems(path)
         found += mutable_problems(path)
         found += message_problems(path, known)

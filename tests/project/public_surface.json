@@ -981,6 +981,17 @@
    "values:var_positional"
   ]
  },
+ "motif.agent.core.runs.ids": {
+  "CountingIds": [
+   "prefix:keyword_only="
+  ],
+  "IdSource": "TypeAliasType",
+  "ids_from": [
+   "source:positional_or_keyword"
+  ],
+  "new_id": [],
+  "random_id": []
+ },
  "motif.agent.core.runs.loops": {
   "PerLoop": [
    "make:positional_or_keyword"

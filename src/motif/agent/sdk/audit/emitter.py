@@ -3,7 +3,6 @@ import dataclasses
 import inspect
 import logging
 import threading
-import uuid
 from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
@@ -30,6 +29,7 @@ from motif.agent.core.effects import EffectState
 from motif.agent.core.mediation.authorization import Decision
 from motif.agent.core.mediation.kernel import Adapter, Operation, Route
 from motif.agent.core.runs.clock import Clock
+from motif.agent.core.runs.ids import new_id
 from motif.agent.core.runs.loops import PerLoop
 from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.errors import SdkError
@@ -230,7 +230,7 @@ class AuditEmitter:
         self._identified(event_type, run_id, fields["attributes"])
         ids = self._link(event_type, run_id, operation_id, parent_operation_id)
         return AuditEvent(
-            event_id=uuid.uuid4().hex,
+            event_id=new_id(),
             timestamp=at or self._clock(),
             event_type=event_type,
             run_id=run_id,

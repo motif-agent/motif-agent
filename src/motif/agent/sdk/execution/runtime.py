@@ -2,7 +2,6 @@ import asyncio
 import logging
 import math
 import os
-import uuid
 import warnings
 from collections.abc import (
     AsyncIterator,
@@ -77,6 +76,7 @@ from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.policy.bundle import layer_to_json
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import Clock, wall_clock
+from motif.agent.core.runs.ids import new_id
 from motif.agent.core.runs.run_identity import (
     RUN_CAPACITY_EXCEEDED,
     RUN_ID_ACTIVE,
@@ -1007,7 +1007,7 @@ class Runtime:
                 effect_id, slot.state, "only an unknown effect can be resolved", slot.certainty
             )
         meta = await effects.read_journal(lambda journal: journal.meta_of(slot.journal_id))
-        operation_id = uuid.uuid4().hex
+        operation_id = new_id()
         await self.audit.aemit(
             AuditEventType.OPERATION_AUTHORIZED,
             RUNTIME_RUN_ID,

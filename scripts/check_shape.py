@@ -9,9 +9,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from workspace import pack_sources
+from workspace import pack_code
 
 ROOT = Path(__file__).resolve().parents[1]
+CORE = ROOT / "src" / "motif" / "agent"
+BASELINE = ROOT / "scripts" / "shape_baseline.txt"
+BASELINE_CODES = frozenset({"MOT101", "MOT102"})
+CORE_CODES = BASELINE_CODES | {"MOT104", "MOT105", "MOT106", "MOT108"}
 PLAIN_NUMBERS = frozenset({0, 1, 2, 10, 100})
 MAX_TUPLE_ITEMS = 2
 MAX_STRING_STATES = 2
@@ -140,10 +144,27 @@ def elif_length(node: ast.If) -> int:
     return length
 
 
-def tested(node: ast.stmt) -> str | None:
-    if isinstance(node, ast.If) and not node.orelse and isinstance(node.test, ast.Subscript):
-        return ast.dump(node.test.value)
+def subject_of(test: ast.expr) -> ast.expr | None:
+    if isinstance(test, ast.Subscript):
+        return test.value
+    if (
+        isinstance(test, ast.Call)
+        and isinstance(test.func, ast.Attribute)
+        and test.func.attr == "get"
+    ):
+        return test.func.value
+    if isinstance(test, ast.Compare) and len(test.ops) == 1:
+        if isinstance(test.ops[0], ast.In | ast.NotIn) and isinstance(test.left, ast.Constant):
+            return test.comparators[0]
+        return subject_of(test.left)
     return None
+
+
+def tested(node: ast.stmt) -> str | None:
+    if not isinstance(node, ast.If) or node.orelse:
+        return None
+    subject = subject_of(node.test)
+    return None if subject is None else ast.dump(subject)
 
 
 def runs(statements: list[ast.stmt]) -> Iterator[int]:
@@ -223,16 +244,74 @@ def problems_in(path: Path) -> Iterator[str]:
 
 def problems() -> list[str]:
     found: list[str] = []
-    for _, directory in pack_sources(ROOT):
+    for directory in pack_code(ROOT):
         for path in sorted(directory.rglob("*.py")):
             found += problems_in(path)
+    return found + core_problems(read_baseline())
+
+
+def core_findings(path: Path) -> Iterator[Finding]:
+    source = path.read_text(encoding="utf-8")
+    noqa = directives(source)
+    for finding in findings(ast.parse(source)):
+        allowed = noqa.get(finding.line, (frozenset(), ""))[0]
+        if finding.code in CORE_CODES and finding.code not in allowed:
+            yield finding
+
+
+def core_counts() -> dict[tuple[str, str], list[Finding]]:
+    counted: dict[tuple[str, str], list[Finding]] = {}
+    for path in sorted(CORE.rglob("*.py")):
+        for finding in core_findings(path):
+            counted.setdefault((relative(path), finding.code), []).append(finding)
+    return counted
+
+
+def read_baseline() -> dict[tuple[str, str], int]:
+    if not BASELINE.exists():
+        return {}
+    allowed: dict[tuple[str, str], int] = {}
+    for line in BASELINE.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            path, code, count = line.split()
+            allowed[(path, code)] = int(count)
+    return allowed
+
+
+def core_problems(allowed: dict[tuple[str, str], int]) -> list[str]:
+    found: list[str] = []
+    counted = core_counts()
+    for key in sorted(set(counted) | set(allowed)):
+        path, code = key
+        have, limit = counted.get(key, []), allowed.get(key, 0)
+        if len(have) > limit:
+            found += [f"{path}:{f.line}: {f.code} {f.message}" for f in have[limit:]]
+            if limit:
+                found.append(f"{path}: {code}: {len(have)} found; the baseline allows {limit}")
+        elif len(have) < limit:
+            found.append(
+                f"{relative(BASELINE)}: {path} {code} allows {limit} but {len(have)} remain; "
+                "run --write-baseline to lower it"
+            )
     return found
 
 
+def write_baseline() -> None:
+    lines = [
+        f"{path} {code} {len(have)}"
+        for (path, code), have in sorted(core_counts().items())
+        if code in BASELINE_CODES
+    ]
+    BASELINE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def main() -> int:
+    if "--write-baseline" in sys.argv[1:]:
+        write_baseline()
     failures = problems()
     if not failures:
         print("ok  pack functions take options by keyword and keep numbers, state and cases named")
+        print(f"ok  core functions keep the shape rules; {relative(BASELINE)} lists older ones")
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     return 1 if failures else 0

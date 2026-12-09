@@ -1,7 +1,6 @@
 import asyncio
 import queue
 import threading
-import weakref
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -9,7 +8,10 @@ from types import TracebackType
 from typing import Self
 
 from motif.agent.core.audit import AuditEvent, AuditSink, AuditUnavailable
+from motif.agent.core.checks import require_count
 from motif.agent.core.runs import forking
+from motif.agent.core.runs.loops import PerLoop
+from motif.agent.core.runs.offload import consume_outcome, settle
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.ext.audit.outbox import LocalAuditLog, OutboxAuditSink
 from motif.agent.ext.audit.sqlite import IN_MEMORY_DATABASE, SqliteAuditSink
@@ -32,22 +34,12 @@ class _Write:
 
     def __post_init__(self) -> None:
         self.future = self.loop.create_future()
-        self.future.add_done_callback(_consume_outcome)
-
-
-def _consume_outcome(future: "asyncio.Future[None]") -> None:
-    if not future.cancelled():
-        future.exception()
+        self.future.add_done_callback(consume_outcome)
 
 
 def _resolve(write: _Write, error: BaseException | None) -> None:
     write.slots.release()
-    if write.future.done():
-        return
-    if error is None:
-        write.future.set_result(None)
-    else:
-        write.future.set_exception(error)
+    settle(write.future, None, error)
 
 
 class ThreadedAuditSink:
@@ -59,12 +51,10 @@ class ThreadedAuditSink:
         write_timeout: float | None = DEFAULT_WRITE_TIMEOUT_SECONDS,
         max_batch: int = DEFAULT_MAX_BATCH,
     ) -> None:
-        if max_pending < 1:
-            raise ValueError(f"{MODULE}: max_pending: must be at least 1")
+        require_count(MODULE, "max_pending", max_pending, at_least=1)
         if write_timeout is not None and write_timeout <= 0:
             raise ValueError(f"{MODULE}: write_timeout: must be positive")
-        if max_batch < 1:
-            raise ValueError(f"{MODULE}: max_batch: must be at least 1")
+        require_count(MODULE, "max_batch", max_batch, at_least=1)
         self._inner = inner
         self._max_pending = max_pending
         self._write_timeout = write_timeout
@@ -72,9 +62,7 @@ class ThreadedAuditSink:
         self._lock = threading.Lock()
         self._queue: queue.SimpleQueue[_Write | None] = queue.SimpleQueue()
         self._pending: set[_Write] = set()
-        self._slots: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
-            weakref.WeakKeyDictionary()
-        )
+        self._slots = PerLoop(lambda: asyncio.Semaphore(self._max_pending))
         self._thread: threading.Thread | None = None
         self._failure: BaseException | None = None
         self._closed = False
@@ -151,17 +139,9 @@ class ThreadedAuditSink:
         if self._closed:
             raise AuditUnavailable(f"{MODULE}: append: sink is closed")
 
-    def _slots_for(self, loop: asyncio.AbstractEventLoop) -> asyncio.Semaphore:
-        with self._lock:
-            slots = self._slots.get(loop)
-            if slots is None:
-                slots = asyncio.Semaphore(self._max_pending)
-                self._slots[loop] = slots
-            return slots
-
     async def _submit(self, event: AuditEvent) -> _Write:
         loop = asyncio.get_running_loop()
-        slots = self._slots_for(loop)
+        slots = self._slots.get()
         await slots.acquire()
         write = _Write(event, loop, slots)
         try:
@@ -189,7 +169,7 @@ class ThreadedAuditSink:
                     self._write_batch(batch)
                 if last:
                     return
-        except BaseException as error:  # noqa: BLE001
+        except BaseException as error:  # noqa: BLE001 -- the writer thread records whatever stopped it
             self._die(error)
 
     def _gather(self, first: _Write) -> tuple[list[_Write], bool]:
@@ -217,7 +197,7 @@ class ThreadedAuditSink:
             return
         try:
             writer(tuple(write.event for write in batch))
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- a failed batch is reported to every waiting event
             for write in batch:
                 failure = AuditUnavailable(
                     f"{MODULE}: append: event {write.event.event_id}: a batch of {len(batch)} "
@@ -232,7 +212,7 @@ class ThreadedAuditSink:
     def _write(self, write: _Write) -> None:
         try:
             self._inner.append(write.event)
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- a failed write is reported to its waiting event
             self._complete(write, error)
         else:
             self._complete(write, None)

@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
+from motif.agent.core.checks import require_count
 from motif.agent.core.effects import (
     LEGAL_TRANSITIONS,
     UNFINISHED_STATES,
@@ -18,9 +19,10 @@ from motif.agent.core.effects import (
 )
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.runs import forking
+from motif.agent.sdk.errors import install_hint
 
 MODULE = "ext/storage/postgres.py"
-INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[postgres]'"
+INSTALL_HINT = install_hint("postgres")
 DEFAULT_LEASE_SECONDS = 30.0
 DEFAULT_MAX_LISTED = 1000
 DEFAULT_CONNECT_TIMEOUT_SECONDS = 5
@@ -97,8 +99,7 @@ class PostgresEffectJournal:
             raise ValueError(
                 f"{MODULE}: renew_interval_seconds: must be positive and below lease_seconds"
             )
-        if max_listed < 1:
-            raise ValueError(f"{MODULE}: max_listed: must be at least 1")
+        require_count(MODULE, "max_listed", max_listed, at_least=1)
         if max_dispatch_seconds is not None and max_dispatch_seconds <= 0:
             raise ValueError(f"{MODULE}: max_dispatch_seconds: must be positive")
         self.max_dispatch_seconds = (

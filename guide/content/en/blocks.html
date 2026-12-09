@@ -14,45 +14,45 @@ print(parts[0].text)</code></pre>
 <li><strong>Managed block.</strong> Register a provider adapter on the runtime and call the block with <code>ctx</code>. Its provider calls use the runtime’s routes.</li>
 <li><strong>Recipe.</strong> Compose several blocks and pass the result’s <code>value</code> and <code>evidence</code> to <code>ctx.release</code>. Register the associated verifiers and require their dimensions in policy.</li>
 </ul>
-<p>Import a block from <code>motif.agent.blocks.&lt;block&gt;</code>. <code>classify_batch</code> is exported from <code>classify</code>. Block-specific contract errors derive from <code>motif.agent.blocks.BlockInvalid</code>. Use the <code>sql</code> extra for the SQL blocks.</p>
+<p>Import a block’s topic from <code>motif.agent.blocks</code> and call its verb, for example <code>from motif.agent.blocks import pii</code> then <code>pii.mask(...)</code>. Blocks named by one word, such as <code>chunk</code>, are imported from <code>motif.agent.blocks.&lt;block&gt;</code>. Block-specific contract errors derive from <code>motif.agent.blocks.BlockInvalid</code>. Use the <code>sql</code> extra for the SQL blocks.</p>
 <h2 id="documents">Documents and retrieval</h2>
 <p><code>await chunk(ctx, document, *, size=1000, overlap=100, document_id=None)</code> returns a tuple of <code>Document</code> chunks. Use a positive character limit and <code>0 &lt;= overlap &lt;= size // 2</code>. Supply a non-empty <code>document_id</code> for a string. Existing <code>Document</code> and <code>ParsedDocument</code> objects provide their own identity. Invalid values raise <code>ValueError</code>.</p>
 <table><thead><tr><th scope="col">Block</th><th scope="col">Purpose</th></tr></thead><tbody>
-<tr id="parse_document"><th scope="row"><code>parse_document</code></th><td>Convert an input document with a parser provider.</td></tr>
+<tr id="parse_document"><th scope="row"><code>document.parse</code></th><td>Convert an input document with a parser provider.</td></tr>
 <tr id="chunk"><th scope="row"><code>chunk</code></th><td>Split text into bounded chunks.</td></tr>
 <tr id="retrieve"><th scope="row"><code>retrieve</code></th><td>Query a registered search provider.</td></tr>
-<tr id="merge_ranked"><th scope="row"><code>merge_ranked</code></th><td>Fuse ranked result lists.</td></tr>
+<tr id="merge_ranked"><th scope="row"><code>ranking.merge</code></th><td>Fuse ranked result lists.</td></tr>
 <tr id="rerank"><th scope="row"><code>rerank</code></th><td>Reorder search results with a reranker.</td></tr>
-<tr id="pack_context"><th scope="row"><code>pack_context</code></th><td>Fit documents into a context budget.</td></tr>
+<tr id="pack_context"><th scope="row"><code>context.pack</code></th><td>Fit documents into a context budget.</td></tr>
 <tr id="answer"><th scope="row"><code>answer</code></th><td>Build a cited answer from supplied documents.</td></tr>
 </tbody></table>
 <h2 id="generation">Generation and extraction</h2>
 <table><thead><tr><th scope="col">Block</th><th scope="col">Purpose</th></tr></thead><tbody>
 <tr id="generate"><th scope="row"><code>generate</code></th><td>Generate text under an output contract.</td></tr>
-<tr id="structured_output"><th scope="row"><code>structured_output</code></th><td>Produce a schema-checked value.</td></tr>
+<tr id="structured_output"><th scope="row"><code>output.generate</code></th><td>Produce a schema-checked value.</td></tr>
 <tr id="extract"><th scope="row"><code>extract</code></th><td>Extract entities with source spans.</td></tr>
 <tr id="classify"><th scope="row"><code>classify</code></th><td>Choose a configured category.</td></tr>
-<tr id="classify_batch"><th scope="row"><code>classify_batch</code></th><td>Classify a batch using the classify block.</td></tr>
-<tr id="render_template"><th scope="row"><code>render_template</code></th><td>Render supplied fields into a template.</td></tr>
+<tr id="classify_batch"><th scope="row"><code>batch.classify</code></th><td>Classify a batch using the classify block.</td></tr>
+<tr id="render_template"><th scope="row"><code>template.render</code></th><td>Render supplied fields into a template.</td></tr>
 </tbody></table>
 <h2 id="privacy">Validation, data and disclosure</h2>
 <table><thead><tr><th scope="col">Block</th><th scope="col">Purpose</th></tr></thead><tbody>
-<tr id="mask_pii"><th scope="row"><code>mask_pii</code></th><td>Mask personal data matching configured rules.</td></tr>
+<tr id="mask_pii"><th scope="row"><code>pii.mask</code></th><td>Mask personal data matching configured rules.</td></tr>
 <tr id="guardrail"><th scope="row"><code>guardrail</code></th><td>Evaluate a configured guardrail decision.</td></tr>
 <tr id="normalize"><th scope="row"><code>normalize</code></th><td>Apply declared field normalizers.</td></tr>
 <tr id="calculate"><th scope="row"><code>calculate</code></th><td>Evaluate a supported arithmetic expression.</td></tr>
-<tr id="link_entity"><th scope="row"><code>link_entity</code></th><td>Match an entity with reference data.</td></tr>
+<tr id="link_entity"><th scope="row"><code>entity.link</code></th><td>Match an entity with reference data.</td></tr>
 <tr id="reconcile"><th scope="row"><code>reconcile</code></th><td>Compare keyed records and report differences.</td></tr>
-<tr id="text_to_sql"><th scope="row"><code>text_to_sql</code></th><td>Draft SQL and check it against a SQL policy.</td></tr>
-<tr id="query_sql"><th scope="row"><code>query_sql</code></th><td>Submit an approved read query to a SQL provider.</td></tr>
+<tr id="text_to_sql"><th scope="row"><code>sql.generate</code></th><td>Draft SQL and check it against a SQL policy.</td></tr>
+<tr id="query_sql"><th scope="row"><code>sql.query</code></th><td>Submit an approved read query to a SQL provider.</td></tr>
 </tbody></table>
 <h2 id="workflow">Conversation and workflow</h2>
 <table><thead><tr><th scope="col">Block</th><th scope="col">Purpose</th></tr></thead><tbody>
 <tr id="clarify"><th scope="row"><code>clarify</code></th><td>Choose a question for a missing slot.</td></tr>
-<tr id="resolve_date"><th scope="row"><code>resolve_date</code></th><td>Resolve a date expression against a reference date.</td></tr>
+<tr id="resolve_date"><th scope="row"><code>date.resolve</code></th><td>Resolve a date expression against a reference date.</td></tr>
 <tr id="route"><th scope="row"><code>route</code></th><td>Choose a declared route from a classification.</td></tr>
-<tr id="track_state"><th scope="row"><code>track_state</code></th><td>Update an application-owned dialogue state.</td></tr>
-<tr id="dispatch_tool"><th scope="row"><code>dispatch_tool</code></th><td>Map a tool selection to an offered registered tool.</td></tr>
+<tr id="track_state"><th scope="row"><code>state.track</code></th><td>Update an application-owned dialogue state.</td></tr>
+<tr id="dispatch_tool"><th scope="row"><code>tool.dispatch</code></th><td>Map a tool selection to an offered registered tool.</td></tr>
 </tbody></table>
 <h2 id="recipes">Work through a recipe</h2>
 <p>The <a href="https://github.com/motif-agent/motif-agent/blob/main/docs/recipes.md">recipe guide</a> contains runnable compositions, provider setup and expected results. See <a href="#c4/evidence">evidence binding</a> when writing a verifier for a recipe.</p>

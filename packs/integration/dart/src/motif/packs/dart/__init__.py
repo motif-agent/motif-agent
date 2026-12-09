@@ -1,4 +1,4 @@
-"""OpenDART (전자공시): register ``PROVIDER`` with ``KeyTransport`` and include ``pack``."""
+"""OpenDART, the Korean disclosure service: register ``PROVIDER`` with ``KeyTransport``."""
 
 from motif.packs.dart import amount, corporation, filing, response, statement, transport
 from motif.packs.dart._pack import pack

@@ -7,14 +7,11 @@ from types import ModuleType
 import pytest
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
+from motif.agent.cli.commands import main
 from motif.agent.devtools.app import AgentApp
-from motif.agent.devtools.trace import (
-    RunTrace,
-    build_trace,
-    trace_mermaid,
-    trace_record,
-    trace_run,
-)
+from motif.agent.devtools.audit_spans import trace_audit_as_spans
+from motif.agent.devtools.span_trace import _mermaid_label, span_trace_mermaid
+from motif.agent.devtools.trace import RunTrace, build_trace, trace_run
 from motif.agent.sdk import AuditEvent, AuditEventType
 
 MOMENT = datetime(2026, 1, 2, tzinfo=UTC)
@@ -93,43 +90,18 @@ def test_a_real_run_rebuilds_into_a_block_with_its_model_call(
     run_level = [e.event_type for e in trace.events_without_operation]
     assert run_level[0] is AuditEventType.RUN_STARTED
     assert AuditEventType.RELEASE_DECIDED in run_level
-
-    record = trace_record(trace)
-    [root] = record["operations"]
-    assert root["operation_id"] == entry.operation_id
-    assert root["parent_operation_id"] is None
-    assert root["events"][0]["event_type"] == "block.started"
-    assert root["events"][0]["timestamp"].endswith("+00:00")
-    assert root["children"][0]["children"][0]["children"] == []
-    assert record["unknown_parents"] == [] and record["cyclic"] == []
+    assert model_call.children == []
 
 
-def test_a_real_run_renders_as_mermaid(audited: tuple[ModuleType, AgentApp, Path]) -> None:
-    module, app, audit = audited
+def test_an_audit_log_renders_as_the_same_mermaid_as_its_spans(
+    audited: tuple[ModuleType, AgentApp, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, app, audit = audited
     run_once(app, "drawn", "hi")
-    text = trace_mermaid(trace_run(audit, "drawn"))
-    lines = text.splitlines()
-    assert text.endswith("\n")
-    assert lines[0] == "flowchart TD"
-    assert lines[1] == (
-        '  run_root["run: drawn<br/>run.started, release.decided:release, run.completed:release"]'
-    )
-    entry = trace_run(audit, "drawn").roots[0]
-    assert lines[2] == (
-        f'  op0["{entry.operation_id}<br/>{module.__name__}.chat<br/>'
-        'block.started, block.completed"]'
-    )
-    block = entry.children[0]
-    assert lines[3] == (
-        f'  op1["{block.operation_id}<br/>{module.__name__}.draft<br/>'
-        'block.started, block.completed"]'
-    )
-    assert lines[5:] == [
-        "  run_root --> op0",
-        "  op0 --> op1",
-        "  op1 --> op2",
-        "  classDef unknown stroke-dasharray: 4 4",
-    ]
+    expected = span_trace_mermaid(trace_audit_as_spans(audit, "drawn"))
+    assert expected.startswith("flowchart")
+    assert main(["trace", "--audit", str(audit), "--run", "drawn", "--format", "mermaid"]) == 0
+    assert capsys.readouterr().out == expected
 
 
 def test_operations_with_unknown_parents_are_kept() -> None:
@@ -147,19 +119,10 @@ def test_operations_with_unknown_parents_are_kept() -> None:
         (parent, [o.operation_id for o in group]) for parent, group in trace.unknown_parents
     ] == [("gone", ["a", "b"])]
     assert trace.cyclic == ()
-    record = trace_record(trace)
-    assert record["unknown_parents"][0]["parent_operation_id"] == "gone"
-    first = record["unknown_parents"][0]["operations"][0]
-    assert first["parent_operation_id"] == "gone"
-    assert [child["operation_id"] for child in first["children"]] == ["c"]
-    assert first["node_ids"] == ["n.a"]
-
-    lines = trace_mermaid(trace).splitlines()
-    assert '  unknown0{{"unknown parent: gone"}}' in lines
-    assert "  class unknown0 unknown" in lines
-    assert "  unknown0 -.-> op0" in lines and "  unknown0 -.-> op1" in lines
-    assert "  op0 --> op2" in lines
-    assert '  op1["b<br/>no node_id<br/>operation.completed"]' in lines
+    first = trace.unknown_parents[0][1][0]
+    assert first.parent_operation_id == "gone"
+    assert [child.operation_id for child in first.children] == ["c"]
+    assert first.node_ids == ["n.a"]
 
 
 def test_a_parent_cycle_is_reported_and_not_followed_forever() -> None:
@@ -173,11 +136,10 @@ def test_a_parent_cycle_is_reported_and_not_followed_forever() -> None:
     )
     assert trace.roots == () and trace.unknown_parents == ()
     assert sorted(o.operation_id for o in trace.cyclic) == ["self", "x", "y"]
-    record = trace_record(trace)
-    by_id = {entry["operation_id"]: entry for entry in record["cyclic"]}
-    assert [child["operation_id"] for child in by_id["x"]["children"]] == ["y"]
-    assert by_id["x"]["children"][0]["children"] == []
-    assert by_id["self"]["children"] == []
+    by_id = {operation.operation_id: operation for operation in trace.cyclic}
+    assert [child.operation_id for child in by_id["x"].children] == ["y"]
+    assert [child.operation_id for child in by_id["y"].children] == ["x"]
+    assert by_id["self"].children == []
 
 
 def test_events_without_an_operation_are_split_into_run_and_loose_events() -> None:
@@ -195,37 +157,20 @@ def test_events_without_an_operation_are_split_into_run_and_loose_events() -> No
     )
     assert trace.operations == ()
     assert len(trace.events_without_operation) == 4
-    record = trace_record(trace)
-    assert record["operations"] == []
-    assert [e["event_type"] for e in record["events_without_operation"]] == [
+    assert [str(e.event_type) for e in trace.events_without_operation] == [
         "run.started",
         "policy.changed",
         "effect.transitioned",
         "run.failed",
     ]
-    assert (record["torn_tail"], record["invalid_lines"]) == (True, [3, 5])
-    assert trace_mermaid(trace).splitlines() == [
-        "flowchart TD",
-        '  run_root["run: r1<br/>run.started, run.failed:error"]',
-        '  loose["no operation_id<br/>policy.changed, effect.transitioned:confirmed"]',
-        "  classDef unknown stroke-dasharray: 4 4",
-    ]
+    assert (trace.torn_tail, trace.invalid_lines) == (True, (3, 5))
 
 
 def test_an_empty_trace_draws_only_the_run() -> None:
     trace = build_trace([], "nothing")
     assert trace == RunTrace("nothing", (), (), (), (), ())
-    assert trace_mermaid(trace) == (
-        'flowchart TD\n  run_root["run: nothing"]\n  classDef unknown stroke-dasharray: 4 4\n'
-    )
 
 
 def test_mermaid_labels_escape_markup_and_control_characters() -> None:
-    run_id = 'run "<x>"'
-    trace = build_trace(
-        [event(AuditEventType.OPERATION_COMPLETED, 'op<"&>\x07\x9f', node_id="n", run_id=run_id)],
-        run_id,
-    )
-    lines = trace_mermaid(trace).splitlines()
-    assert lines[1] == '  run_root["run: run #quot;#lt;x#gt;#quot;"]'
-    assert lines[2] == '  op0["op#lt;#quot;#amp;#gt;??<br/>n<br/>operation.completed"]'
+    assert _mermaid_label('run "<x>"') == '"run #quot;#lt;x#gt;#quot;"'
+    assert _mermaid_label('op<"&>\x07\x9f', "n") == '"op#lt;#quot;#amp;#gt;??<br/>n"'

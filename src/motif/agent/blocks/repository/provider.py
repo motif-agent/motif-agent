@@ -1,7 +1,7 @@
-import json
 from typing import Any, ClassVar
 
 from motif.agent.blocks.common import BlockInvalid
+from motif.agent.core import digest
 from motif.agent.sdk import Adapter, OperationKind, json_adapter
 
 type Route = tuple[OperationKind, str, str]
@@ -12,7 +12,7 @@ class ResponseInvalid(BlockInvalid): ...
 
 def json_copy(value: Any, module: str, target: str) -> Any:
     try:
-        return json.loads(json.dumps(value, allow_nan=False))
+        return digest.json_copy(value)
     except (TypeError, ValueError) as error:
         raise ResponseInvalid(f"{module}: {target}: must be a JSON value: {error}") from error
 

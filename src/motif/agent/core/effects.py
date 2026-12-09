@@ -12,6 +12,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from functools import partial
+from types import MappingProxyType
 from typing import Any, Protocol
 
 from motif.agent.core.digest import Snapshot
@@ -25,6 +26,8 @@ from motif.agent.core.mediation.kernel import (
 )
 from motif.agent.core.runs.offload import SerialThread, WorkAbandoned, serial_thread_for
 
+MODULE = "core/effects.py"
+
 
 class EffectState(StrEnum):
     INTENT_RECORDED = "intent_recorded"
@@ -37,25 +40,27 @@ class EffectState(StrEnum):
     ABANDONED = "abandoned"
 
 
-LEGAL_TRANSITIONS: Mapping[EffectState, frozenset[EffectState]] = {
-    EffectState.INTENT_RECORDED: frozenset({EffectState.AUTHORIZED, EffectState.ABANDONED}),
-    EffectState.AUTHORIZED: frozenset({EffectState.DISPATCHED, EffectState.ABANDONED}),
-    EffectState.DISPATCHED: frozenset(
-        {EffectState.CONFIRMED, EffectState.FAILED, EffectState.UNKNOWN}
-    ),
-    EffectState.UNKNOWN: frozenset(
-        {
-            EffectState.CONFIRMED,
-            EffectState.FAILED,
-            EffectState.HUMAN_REVIEW,
-            EffectState.AUTHORIZED,
-        }
-    ),
-    EffectState.FAILED: frozenset({EffectState.AUTHORIZED}),
-    EffectState.CONFIRMED: frozenset(),
-    EffectState.HUMAN_REVIEW: frozenset(),
-    EffectState.ABANDONED: frozenset(),
-}
+LEGAL_TRANSITIONS: Mapping[EffectState, frozenset[EffectState]] = MappingProxyType(
+    {
+        EffectState.INTENT_RECORDED: frozenset({EffectState.AUTHORIZED, EffectState.ABANDONED}),
+        EffectState.AUTHORIZED: frozenset({EffectState.DISPATCHED, EffectState.ABANDONED}),
+        EffectState.DISPATCHED: frozenset(
+            {EffectState.CONFIRMED, EffectState.FAILED, EffectState.UNKNOWN}
+        ),
+        EffectState.UNKNOWN: frozenset(
+            {
+                EffectState.CONFIRMED,
+                EffectState.FAILED,
+                EffectState.HUMAN_REVIEW,
+                EffectState.AUTHORIZED,
+            }
+        ),
+        EffectState.FAILED: frozenset({EffectState.AUTHORIZED}),
+        EffectState.CONFIRMED: frozenset(),
+        EffectState.HUMAN_REVIEW: frozenset(),
+        EffectState.ABANDONED: frozenset(),
+    }
+)
 
 
 class RecoveryMode(StrEnum):
@@ -104,8 +109,7 @@ class EffectRecordExists(IllegalTransition):
             else f"is recorded in a later generation '{journal_id}'"
         )
         super().__init__(
-            f"core/effects.py: effect: '{effect_id}' {recorded} in state {shown} "
-            f"({certainty.value})"
+            f"{MODULE}: effect: '{effect_id}' {recorded} in state {shown} ({certainty.value})"
         )
         self.effect_id = effect_id
         self.journal_id = journal_id
@@ -157,13 +161,6 @@ class JournalWrite:
 
 
 JournalWriteMany = Callable[[Sequence[JournalWrite]], Sequence[Exception | None]]
-
-
-class BatchEffectJournal(EffectJournal, Protocol):
-    @property
-    def max_batch(self) -> int: ...
-
-    def write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]: ...
 
 
 UNFINISHED_STATES = frozenset(
@@ -236,16 +233,18 @@ def certainty_of(history: Sequence[EffectState]) -> EffectCertainty:
     return EffectCertainty.UNKNOWN
 
 
-STATE_CERTAINTY: Mapping[EffectState, EffectCertainty] = {
-    EffectState.INTENT_RECORDED: EffectCertainty.IN_PROGRESS,
-    EffectState.AUTHORIZED: EffectCertainty.IN_PROGRESS,
-    EffectState.DISPATCHED: EffectCertainty.IN_PROGRESS,
-    EffectState.ABANDONED: EffectCertainty.NOT_EXECUTED,
-    EffectState.FAILED: EffectCertainty.FAILED,
-    EffectState.CONFIRMED: EffectCertainty.CONFIRMED,
-    EffectState.UNKNOWN: EffectCertainty.UNKNOWN,
-    EffectState.HUMAN_REVIEW: EffectCertainty.UNKNOWN,
-}
+STATE_CERTAINTY: Mapping[EffectState, EffectCertainty] = MappingProxyType(
+    {
+        EffectState.INTENT_RECORDED: EffectCertainty.IN_PROGRESS,
+        EffectState.AUTHORIZED: EffectCertainty.IN_PROGRESS,
+        EffectState.DISPATCHED: EffectCertainty.IN_PROGRESS,
+        EffectState.ABANDONED: EffectCertainty.NOT_EXECUTED,
+        EffectState.FAILED: EffectCertainty.FAILED,
+        EffectState.CONFIRMED: EffectCertainty.CONFIRMED,
+        EffectState.UNKNOWN: EffectCertainty.UNKNOWN,
+        EffectState.HUMAN_REVIEW: EffectCertainty.UNKNOWN,
+    }
+)
 
 
 def certainty_of_state(state: EffectState) -> EffectCertainty:
@@ -339,7 +338,7 @@ def effect_id_part(text: str) -> str:
 
 def call_effect_prefix(run_key: str) -> str:
     if not run_key or ":" in run_key:
-        raise ValueError("core/effects.py: effect_ids: run key must be non-empty without ':'")
+        raise ValueError(f"{MODULE}: effect_ids: run key must be non-empty without ':'")
     return f"{CALL_EFFECT_PREFIX}{run_key}:"
 
 
@@ -354,7 +353,7 @@ class InMemoryJournal:
 
     def __init__(self, max_settled: int | None = None) -> None:
         if max_settled is not None and (isinstance(max_settled, bool) or max_settled < 1):
-            raise ValueError("core/effects.py: InMemoryJournal: max_settled must be at least 1")
+            raise ValueError(f"{MODULE}: InMemoryJournal: max_settled must be at least 1")
         self._max_settled = max_settled
         self._settled: OrderedDict[str, None] = OrderedDict()
         self._histories: dict[str, list[EffectState]] = {}
@@ -369,7 +368,7 @@ class InMemoryJournal:
     def _require_owner_process(self) -> None:
         if os.getpid() != self._owner_pid:
             raise JournalUnavailable(
-                "core/effects.py: InMemoryJournal: created in process "
+                f"{MODULE}: InMemoryJournal: created in process "
                 f"{self._owner_pid} but used in process {os.getpid()}; a forked copy cannot "
                 "see effects recorded by other processes, so duplicates would not be "
                 "detected; build the runtime after the fork or configure a shared durable "
@@ -379,13 +378,13 @@ class InMemoryJournal:
     def check_begin(self, effect_id: str) -> None:
         self._require_owner_process()
         if effect_id in self._histories:
-            raise IllegalTransition(f"core/effects.py: effect: '{effect_id}' already has a record")
+            raise IllegalTransition(f"{MODULE}: effect: '{effect_id}' already has a record")
 
     def check_append(self, effect_id: str, state: EffectState) -> None:
         current = self._histories[effect_id][-1]
         if state not in LEGAL_TRANSITIONS[current]:
             raise IllegalTransition(
-                f"core/effects.py: effect: '{effect_id}' cannot go from {current} to {state}"
+                f"{MODULE}: effect: '{effect_id}' cannot go from {current} to {state}"
             )
 
     def begin(self, effect_id: str, meta: EffectMeta) -> None:
@@ -476,10 +475,6 @@ class EffectOutcome:
     result: bytes | None
     cause: BaseException | None = field(default=None, compare=False, repr=False)
 
-    @property
-    def succeeded(self) -> bool:
-        return self.state is EffectState.CONFIRMED
-
 
 class MediatedContext(Protocol):
     @property
@@ -495,7 +490,7 @@ class MediatedContext(Protocol):
 class EffectIds:
     def __init__(self, run_id: str, label: str, *, run_key: str | None = None) -> None:
         if not run_id or not label:
-            raise ValueError("core/effects.py: effect_ids: run_id and label must be non-empty")
+            raise ValueError(f"{MODULE}: effect_ids: run_id and label must be non-empty")
         key = STABLE_RUN_MARK + effect_id_part(run_id) if run_key is None else run_key
         self._prefix = f"{call_effect_prefix(key)}{effect_id_part(label)}"
         self._count = itertools.count(1)
@@ -516,7 +511,7 @@ def effect_ids_for(context: Any, label: str) -> EffectIds:
             per_context = _EFFECT_IDS.setdefault(scope, {})
         except TypeError:
             raise TypeError(
-                "core/effects.py: effect_ids_for: context must support weak references"
+                f"{MODULE}: effect_ids_for: context must support weak references"
             ) from None
         effect_ids = per_context.get(label)
         if effect_ids is None:
@@ -552,7 +547,7 @@ def _dispatch_limit_of(journal: EffectJournal) -> float | None:
         return None
     if isinstance(limit, bool) or not isinstance(limit, int | float) or limit <= 0:
         raise ValueError(
-            "core/effects.py: max_dispatch_seconds: the journal must declare a positive number"
+            f"{MODULE}: max_dispatch_seconds: the journal must declare a positive number"
         )
     return float(limit)
 
@@ -597,10 +592,6 @@ class ManagedEffect:
         self._in_flight = _in_flight_for(journal)
 
     @property
-    def executor_id(self) -> str:
-        return self._executor_id
-
-    @property
     def journal(self) -> EffectJournal:
         return self._journal
 
@@ -635,16 +626,14 @@ class ManagedEffect:
         )
         if not retryable:
             raise RetryNotSafe(
-                f"core/effects.py: effect: '{effect_id}' in state {state} with recovery "
+                f"{MODULE}: effect: '{effect_id}' in state {state} with recovery "
                 f"{meta.recovery} is not safe to retry"
             )
         if operation.payload_digest != meta.payload_digest or operation.route != meta.route:
-            raise RetryNotSafe(
-                f"core/effects.py: effect: '{effect_id}' retry differs from the intent"
-            )
+            raise RetryNotSafe(f"{MODULE}: effect: '{effect_id}' retry differs from the intent")
         if state is EffectState.UNKNOWN and not await self._dispatch_settled(effect_id):
             raise RetryNotSafe(
-                f"core/effects.py: effect: '{effect_id}' may still be in flight until its "
+                f"{MODULE}: effect: '{effect_id}' may still be in flight until its "
                 "dispatch deadline; retry after it"
             )
         self._in_flight[effect_id] += 1
@@ -658,19 +647,17 @@ class ManagedEffect:
 
     async def resolve(self, effect_id: str, target: EffectState) -> tuple[str, EffectState]:
         if target not in RESOLUTION_TARGETS:
-            raise ValueError(
-                f"core/effects.py: resolve: target must be one of {RESOLUTION_TARGETS}"
-            )
+            raise ValueError(f"{MODULE}: resolve: target must be one of {RESOLUTION_TARGETS}")
         slot = await self.latest_slot(effect_id)
         journal_id = slot.journal_id
         if slot.state is not EffectState.UNKNOWN or self._in_flight[journal_id] > 0:
             raise RetryNotSafe(
-                f"core/effects.py: effect: '{journal_id}' in state {slot.state} cannot be "
+                f"{MODULE}: effect: '{journal_id}' in state {slot.state} cannot be "
                 "resolved; only an unknown effect that is not being retried can"
             )
         if target is EffectState.FAILED and not await self._dispatch_settled(journal_id):
             raise RetryNotSafe(
-                f"core/effects.py: effect: '{journal_id}' may still be in flight until its "
+                f"{MODULE}: effect: '{journal_id}' may still be in flight until its "
                 "dispatch deadline"
             )
         meta = await self._journaled(partial(self._journal.meta_of, journal_id))
@@ -681,11 +668,11 @@ class ManagedEffect:
         state, meta = await self._journaled(lambda: self._read(effect_id))
         if state is not EffectState.UNKNOWN or meta.recovery is not RecoveryMode.STATUS_LOOKUP:
             raise RetryNotSafe(
-                f"core/effects.py: effect: '{effect_id}' cannot be reconciled from state {state}"
+                f"{MODULE}: effect: '{effect_id}' cannot be reconciled from state {state}"
             )
         try:
             found = await lookup(effect_id)
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 -- an unreadable lookup leaves the effect UNKNOWN, never applied
             return EffectState.UNKNOWN
         if found is LookupResult.NOT_APPLIED and not await self._dispatch_settled(effect_id):
             return EffectState.UNKNOWN
@@ -700,7 +687,7 @@ class ManagedEffect:
     def recover(self) -> dict[str, EffectState]:
         if inspect.iscoroutinefunction(self._on_transition):
             raise AsyncHookRefused(
-                "core/effects.py: recover: the transition hook is asynchronous; "
+                f"{MODULE}: recover: the transition hook is asynchronous; "
                 "use arecover from a running event loop"
             )
         recovered: dict[str, EffectState] = {}
@@ -714,7 +701,7 @@ class ManagedEffect:
             recovered[effect_id] = target
             try:
                 self._notify(effect_id, target)
-            except Exception as failure:  # noqa: BLE001
+            except Exception as failure:  # noqa: BLE001 -- run every hook; the first failure is raised after
                 hook_failures.append(failure)
         if hook_failures:
             raise hook_failures[0]
@@ -734,7 +721,7 @@ class ManagedEffect:
                 if self._on_transition is not None:
                     meta = await self._journaled(partial(self._journal.meta_of, effect_id))
                     await self._transitioned(effect_id, target, meta.route)
-            except Exception as failure:  # noqa: BLE001
+            except Exception as failure:  # noqa: BLE001 -- run every hook; the first failure is raised after
                 hook_failures.append(failure)
         if hook_failures:
             raise hook_failures[0]
@@ -839,7 +826,7 @@ class ManagedEffect:
             result = await _within(pending, dispatch_by)
         except (DefinitelyNotExecuted, DeniedBeforeDispatch) as refusal:
             return await self._settle(effect_id, not_applied, route, cause=refusal)
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- a failed dispatch settles the effect as UNKNOWN
             return await self._settle(effect_id, EffectState.UNKNOWN, route, cause=error)
         except BaseException as error:
             await self._settle(effect_id, EffectState.UNKNOWN, route, cause=error)
@@ -853,7 +840,7 @@ class ManagedEffect:
             raise
         except Exception:
             logging.getLogger(__name__).warning(
-                "core/effects.py: effect: '%s' was refused before dispatch but the journal did "
+                f"{MODULE}: effect: '%s' was refused before dispatch but the journal did "
                 "not record it as abandoned; recovery closes it",
                 effect_id,
                 exc_info=True,
@@ -885,7 +872,7 @@ class ManagedEffect:
             raise
         except Exception as failure:
             logging.getLogger(__name__).warning(
-                "core/effects.py: effect: '%s' ended %s after dispatch but the journal did not "
+                f"{MODULE}: effect: '%s' ended %s after dispatch but the journal did not "
                 "record it; it stays dispatched and is reported as unknown",
                 effect_id,
                 state.value,
@@ -944,7 +931,7 @@ class ManagedEffect:
         try:
             return await self._offload.call(work)
         except WorkAbandoned as error:
-            raise JournalUnavailable(f"core/effects.py: journal: {error}") from error
+            raise JournalUnavailable(f"{MODULE}: journal: {error}") from error
 
     def _write_one(self, write: JournalWrite) -> None:
         if write.meta is not None:
@@ -959,7 +946,7 @@ class ManagedEffect:
         try:
             await self._offload.call_grouped(self._write_many, write, limit=self._max_batch)
         except WorkAbandoned as error:
-            raise JournalUnavailable(f"core/effects.py: journal: {error}") from error
+            raise JournalUnavailable(f"{MODULE}: journal: {error}") from error
 
     async def _record(self, write: JournalWrite) -> None:
         try:
@@ -967,4 +954,4 @@ class ManagedEffect:
         except (IllegalTransition, JournalUnavailable):
             raise
         except Exception as error:
-            raise JournalUnavailable(f"core/effects.py: journal: {error}") from error
+            raise JournalUnavailable(f"{MODULE}: journal: {error}") from error

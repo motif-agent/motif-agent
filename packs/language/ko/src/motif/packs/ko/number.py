@@ -5,11 +5,13 @@ from types import MappingProxyType
 
 from motif.agent.contracts import ParsedNumber
 from motif.agent.contracts.number import MAX_DIGITS, PRECISION, WINDOW, convert, normalize, search
+from motif.packs.ko._shared.digits import ascii_digits
+from motif.packs.ko._shared.limits import running_text, value_text
+from motif.packs.ko._shared.text import one_of
 
 MODULE = "packs/ko/number.py"
 MYRIAD = 10**4
 ORDINAL_WINDOW = 3
-MAX_LENGTH = 100
 DIGITS = MappingProxyType(
     {
         "영": 0,
@@ -71,12 +73,12 @@ COUNTED_APPROXIMATE = ("가량", "정도", "쯤", "남짓", "안팎")
 NEGATIVE = ("마이너스", "-", "−")
 SIGNS = ("-", "−")
 SPOKEN_SIGN = re.compile(r"(?<![가-힣A-Za-z0-9])마이너스\s?$")
-ARABIC = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
+ARABIC = r"[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?"
 SINO = "".join((*DIGITS, *SMALL_UNITS, *BIG_UNITS))
 TOKEN = re.compile(rf"(?P<arabic>{ARABIC})|(?P<sino>[{SINO}])|(?P<space>\s+)")
 PIECE = re.compile(rf"(?P<arabic>{ARABIC})|(?P<sino>[{SINO}])")
 HANGUL = re.compile("[가-힣]")
-START = re.compile(rf"(?<![\d.,])\d|(?<![가-힣\d])[{SINO}]")
+START = re.compile(rf"(?<![0-9.,])[0-9]|(?<![가-힣0-9])[{SINO}]")
 COUNTERS = (
     "원",
     "달러",
@@ -146,17 +148,13 @@ PARTICLES = (
 )
 
 
-def _one_of(words: tuple[str, ...] | frozenset[str]) -> str:
-    return "|".join(sorted(words, key=len, reverse=True))
-
-
-COUNTER = re.compile(_one_of(COUNTERS))
+COUNTER = re.compile(one_of(COUNTERS))
 NATIVE_WORD = (
-    rf"(?:{_one_of(tuple(NATIVE_TENS))})(?:\s?(?:{_one_of(tuple(NATIVE_ONES))}))?"
-    rf"|{_one_of((*NATIVE_ONES, *NATIVE_ALONE))}"
+    rf"(?:{one_of(tuple(NATIVE_TENS))})(?:\s?(?:{one_of(tuple(NATIVE_ONES))}))?"
+    rf"|{one_of((*NATIVE_ONES, *NATIVE_ALONE))}"
 )
 NATIVE_FOUND = re.compile(
-    rf"(?<![가-힣\d])(?P<word>{NATIVE_WORD})(?P<space>\s?)(?P<counter>{_one_of(NATIVE_COUNTERS)})"
+    rf"(?<![가-힣0-9])(?P<word>{NATIVE_WORD})(?P<space>\s?)(?P<counter>{one_of(NATIVE_COUNTERS)})"
 )
 
 type State = tuple[Decimal, Decimal, Decimal | None, int, int]
@@ -282,10 +280,8 @@ def _read(text: str) -> tuple[Decimal, bool]:
 
 def parse(text: str) -> ParsedNumber:
     """Read the whole text as one number; ``약`` before or ``여`` after makes it inexact."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
-    if len(text) > MAX_LENGTH:
-        raise ValueError(f"{MODULE}: text: longer than {MAX_LENGTH} characters")
+    text = value_text(MODULE, "text", text)
+    text = ascii_digits(text)
     with localcontext(prec=PRECISION):
         value, exact = _read(text)
     start = len(text) - len(text.lstrip())
@@ -445,8 +441,8 @@ def _sinos(text: str) -> list[ParsedNumber]:
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
     """Find numbers in running text; a Hangul-only number needs a counter such as 원 after it."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = running_text(MODULE, "text", text)
+    text = ascii_digits(text)
     with localcontext(prec=PRECISION):
         sinos = _sinos(text)
     return tuple(sorted((*sinos, *_natives(text)), key=lambda item: item.start))

@@ -12,6 +12,7 @@ from motif.agent.bridge.ruleset import (
     ToolRules,
     compile_pattern,
 )
+from motif.agent.core.checks import require_count
 
 MODULE = "bridge/ruleset_recorder.py"
 DEFAULT_MAX_ENTRIES = 1000
@@ -75,8 +76,7 @@ class RuleRecorder:
                 f"{MODULE}: allows_everything: recording allows every request; "
                 "pass allows_everything=True to confirm this is a development run"
             )
-        if max_entries < 1:
-            raise ValueError(f"{MODULE}: max_entries: must be at least 1")
+        require_count(MODULE, "max_entries", max_entries, at_least=1)
         self._max_entries = max_entries
         self._template = ToolRules(
             key=tools_key,

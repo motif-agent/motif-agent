@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Self, cast
 
+MODULE = "core/runs/run_identity.py"
+
 DOMAIN_BYTES = 16
 DOMAIN_PATTERN = re.compile(r"[0-9a-f]{32}")
 MAX_SEQUENCE = 2**63 - 1
@@ -20,7 +22,7 @@ TIME_LABEL = "%Y%m%dT%H%M%S.%fZ"
 
 
 def _fail(path: str, reason: str) -> ValueError:
-    return ValueError(f"core/runs/run_identity.py: {path}: {reason}")
+    return ValueError(f"{MODULE}: {path}: {reason}")
 
 
 def _checked_domain(domain: str) -> str:
@@ -123,7 +125,7 @@ class RunSequence:
         return type(self)()
 
     def __reduce__(self) -> str | tuple[Any, ...]:
-        raise TypeError("core/runs/run_identity.py: RunSequence: cannot be serialized")
+        raise TypeError(f"{MODULE}: RunSequence: cannot be serialized")
 
 
 def _renew_sequences_in_child() -> None:
@@ -139,7 +141,7 @@ class RunNotOpen(Exception): ...
 
 class RunAdmissionRefused(Exception):
     def __init__(self, reason: str, detail: str) -> None:
-        super().__init__(f"core/runs/run_identity.py: admit: {reason}: {detail}")
+        super().__init__(f"{MODULE}: admit: {reason}: {detail}")
         self.reason = reason
         self.detail = detail
 
@@ -214,7 +216,7 @@ class OpenRuns:
             found = self._scopes.get(key)
             if found is not None:
                 return found
-            raise RunNotOpen(f"core/runs/run_identity.py: scope: '{key}' is not open")
+            raise RunNotOpen(f"{MODULE}: scope: '{key}' is not open")
 
     def is_open(self, key: str) -> bool:
         with self._lock:

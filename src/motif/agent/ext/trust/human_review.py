@@ -1,4 +1,3 @@
-import json
 from dataclasses import dataclass
 from typing import Any
 
@@ -9,10 +8,12 @@ from motif.agent.core.assurance.receipt import (
     VerificationMethod,
     VerificationResult,
 )
-from motif.agent.core.digest import Snapshot, snapshot_of
+from motif.agent.core.digest import Snapshot, snapshot_of, strict_json
 from motif.agent.core.mediation.authorization import ApprovalLedger, ApprovalRequest, Decision
 from motif.agent.core.mediation.kernel import MediationDenied, Operation, OperationKind, Route
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
+
+MODULE = "ext/trust/human_review.py"
 
 REVIEW_ACTION = "human_review"
 EVIDENCE_KEY = "human_review"
@@ -55,8 +56,8 @@ class _MalformedReview(ValueError):
 
 def _review_in(item: Snapshot) -> _Review | None:
     try:
-        document = json.loads(item.content)
-    except ValueError:
+        document = strict_json(item.content)
+    except (ValueError, RecursionError):
         return None
     if not isinstance(document, dict) or EVIDENCE_KEY not in document:
         return None
@@ -89,13 +90,9 @@ class HumanReviewVerifier:
 
     def __init__(self, ledger: ApprovalLedger, dimension_id: str, claim: str) -> None:
         if not claim.strip():
-            raise ValueError(
-                f"ext/trust/human_review.py: claim: '{dimension_id}' has an empty claim"
-            )
+            raise ValueError(f"{MODULE}: claim: '{dimension_id}' has an empty claim")
         if not ledger.requirements.requires(review_route(dimension_id)):
-            raise ValueError(
-                f"ext/trust/human_review.py: ledger: no reviewer requirement for '{dimension_id}'"
-            )
+            raise ValueError(f"{MODULE}: ledger: no reviewer requirement for '{dimension_id}'")
         self._ledger = ledger
         self._dimension_id = dimension_id
         self._claim = claim

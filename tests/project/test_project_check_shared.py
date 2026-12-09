@@ -1,0 +1,83 @@
+import importlib.util
+import os
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load_checker() -> ModuleType:
+    spec = importlib.util.spec_from_file_location(
+        "check_shared", ROOT / "scripts" / "check_shared.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+checker = load_checker()
+
+
+def test_the_repository_passes() -> None:
+    projects = checker.pack_projects(ROOT)
+    assert [problem for project in projects for problem in checker.problems(project)] == []
+    assert sorted(p.name for p in projects if checker.declared(p)) == ["en", "ko", "kr", "zh"]
+
+
+def fake_pack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, setting: str) -> Path:
+    shared = tmp_path / "packs" / "_shared"
+    (shared / "code").mkdir(parents=True)
+    (shared / "tests").mkdir()
+    pack = tmp_path / "packs" / "language" / "xx"
+    (pack / "src" / "motif" / "packs" / "xx").mkdir(parents=True)
+    (pack / "tests").mkdir()
+    (pack / "pyproject.toml").write_text(f"[tool.motif]\n{setting}\n", "utf-8")
+    monkeypatch.setattr(checker, "ROOT", tmp_path)
+    monkeypatch.setattr(checker, "SHARED", shared)
+    return pack
+
+
+def found(tmp_path: Path) -> list[str]:
+    return [p for project in checker.pack_projects(tmp_path) for p in checker.problems(project)]
+
+
+def test_missing_links_are_reported_and_link_creates_relative_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pack = fake_pack(tmp_path, monkeypatch, "shared = true")
+    assert [p.split(": ")[1] for p in found(tmp_path)] == [
+        "must be a link to packs/_shared/code; run --link",
+        "must be a link to packs/_shared/tests; run --link",
+    ]
+    for project in checker.pack_projects(tmp_path):
+        checker.link(project)
+    assert found(tmp_path) == []
+    code = pack / "src/motif/packs/xx/_shared"
+    assert code.is_symlink() and not os.path.isabs(os.readlink(code))
+
+
+def test_a_copied_folder_and_an_undeclared_link_fail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pack = fake_pack(tmp_path, monkeypatch, "shared = true")
+    (pack / "src/motif/packs/xx/_shared").mkdir()
+    for project in checker.pack_projects(tmp_path):
+        checker.link(project)
+    assert any("_shared: must be a link" in p for p in found(tmp_path))
+    (pack / "pyproject.toml").write_text("[tool.motif]\n", "utf-8")
+    assert any("does not set [tool.motif] shared" in p for p in found(tmp_path))
+
+
+def test_the_pack_checks_scan_the_shared_code_once_beside_every_pack() -> None:
+    import workspace
+
+    folders = workspace.pack_code(ROOT)
+    shared = ROOT / "packs" / "_shared" / "code"
+    assert folders[-1] == shared
+    assert folders[:-1] == tuple(source for _, source in workspace.pack_sources(ROOT))
+    assert not any(
+        "_shared" in path.parts for folder in folders[:-1] for path in folder.rglob("*.py")
+    )

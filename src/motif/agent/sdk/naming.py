@@ -88,22 +88,14 @@ def join_name(*parts: str) -> str:
     return SEPARATOR.join(require_part(part) for part in parts)
 
 
-def encode_name(name: str) -> str:
+def encode(name: str) -> str:
     return WIRE_SEPARATOR.join(split_name(name))
 
 
-def decode_name(wire: str) -> str:
+def decode(wire: str) -> str:
     if not isinstance(wire, str) or not wire:
         raise SdkError(f"{MODULE}: wire name: {wire!r} must be non-empty text")
     return join_name(*wire.split(WIRE_SEPARATOR))
 
 
-__all__ = [
-    "VERBS",
-    "decode_name",
-    "encode_name",
-    "join_name",
-    "require_part",
-    "require_verb",
-    "split_name",
-]
+__all__ = ["VERBS", "decode", "encode"]

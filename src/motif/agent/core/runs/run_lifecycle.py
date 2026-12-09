@@ -1,5 +1,6 @@
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from types import MappingProxyType
 
 
 class RunPhase(StrEnum):
@@ -21,28 +22,10 @@ class RunEvent(StrEnum):
     ABANDON = "abandon"
 
 
-class Operation(StrEnum):
-    MODEL_CALL = "model_call"
-    NEW_EFFECT = "new_effect"
-    ISSUE_RECEIPT = "issue_receipt"
-    COMPLETE_IN_FLIGHT = "complete_in_flight"
-    RESUME = "resume"
-    RECOVER = "recover"
-
-
 @dataclass(frozen=True)
 class RunSnapshot:
     phase: RunPhase
     leases: int
-
-
-ALLOWED_OPERATIONS: dict[RunPhase, frozenset[Operation]] = {
-    RunPhase.ACTIVE: frozenset(Operation),
-    RunPhase.CLOSING: frozenset({Operation.COMPLETE_IN_FLIGHT}),
-    RunPhase.SUSPENDED: frozenset({Operation.RESUME}),
-    RunPhase.RECOVERY: frozenset({Operation.RECOVER, Operation.COMPLETE_IN_FLIGHT}),
-    RunPhase.CLOSED: frozenset(),
-}
 
 
 def initial() -> RunSnapshot:
@@ -97,16 +80,18 @@ def _abandon(snapshot: RunSnapshot) -> RunSnapshot:
     return snapshot
 
 
-TRANSITIONS = {
-    RunEvent.ACQUIRE: _acquire,
-    RunEvent.RELEASE: _release,
-    RunEvent.CLOSE: _close,
-    RunEvent.END_RECORDED: _end_recorded,
-    RunEvent.END_NOT_RECORDED: _end_not_recorded,
-    RunEvent.RESUME: _resume,
-    RunEvent.RECOVERED: _recovered,
-    RunEvent.ABANDON: _abandon,
-}
+TRANSITIONS = MappingProxyType(
+    {
+        RunEvent.ACQUIRE: _acquire,
+        RunEvent.RELEASE: _release,
+        RunEvent.CLOSE: _close,
+        RunEvent.END_RECORDED: _end_recorded,
+        RunEvent.END_NOT_RECORDED: _end_not_recorded,
+        RunEvent.RESUME: _resume,
+        RunEvent.RECOVERED: _recovered,
+        RunEvent.ABANDON: _abandon,
+    }
+)
 
 
 def apply(snapshot: RunSnapshot, event: RunEvent) -> RunSnapshot:

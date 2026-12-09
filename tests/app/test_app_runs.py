@@ -11,10 +11,10 @@ from motif.agent import App, Module
 from motif.agent.app.registry import declares_key
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.core.runs.clock import wall_clock
 from motif.agent.sdk import Context, ReleaseResult, SdkError
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.execution.development import FaultProfile, VirtualClock
-from motif.agent.sdk.execution.runtime import wall_clock
 
 
 def development(**options: Any) -> App:

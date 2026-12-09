@@ -27,6 +27,7 @@ from motif.agent.core.effects import (
 from motif.agent.core.mediation.kernel import Adapter, MediationDenied, Operation, OperationKind
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.policy.layers import PolicyLayer
+from motif.agent.core.runs.clock import wall_clock
 from motif.agent.sdk.agents.decorators import (
     Registered,
     ToolOutcomeUnconfirmed,
@@ -77,7 +78,7 @@ from motif.agent.sdk.execution.backend import (
 )
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.development import FaultProfile, VirtualClock
-from motif.agent.sdk.execution.runtime import RunNotActive, Runtime, RuntimeHealth, wall_clock
+from motif.agent.sdk.execution.runtime import RunNotActive, Runtime, RuntimeHealth
 from motif.agent.sdk.profile import Profile, Setting
 from motif.agent.sdk.release.gate import GateMode, GateResult, OutputGate
 from motif.agent.sdk.release.streaming import (

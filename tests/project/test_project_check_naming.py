@@ -199,7 +199,7 @@ def test_the_noun_block_is_allowed_only_in_block_packages() -> None:
     module = ModuleType("demo")
     module.guardrail = guardrail  # type: ignore[attr-defined]
     module.__all__ = ["guardrail"]  # type: ignore[attr-defined]
-    assert checker.function_problems(module, nouns=checker.NOUN_BLOCKS) == []
+    assert checker.function_problems(module, nouns=frozenset(checker.NOUN_BLOCKS)) == []
     assert checker.function_problems(module) == [
         "demo.guardrail: an exported function is named by one approved verb"
     ]
@@ -340,3 +340,13 @@ def test_a_glossary_table_is_read_without_importing_it(tmp_path: Path) -> None:
     path.write_text('AVOID = {"tel": "phone"}\nOTHER = 1\n', "utf-8")
     assert checker.glossary_table(path, "AVOID") == {"tel": "phone"}
     assert checker.glossary_table(path, "TERMS") == {}
+
+
+def test_an_annotated_glossary_table_like_the_generated_one_is_read(tmp_path: Path) -> None:
+    path = tmp_path / "glossary.py"
+    path.write_text(
+        "from types import MappingProxyType\n"
+        'AVOID: MappingProxyType[str, str] = MappingProxyType({"tel": "phone"})\n',
+        "utf-8",
+    )
+    assert checker.glossary_table(path, "AVOID") == {"tel": "phone"}

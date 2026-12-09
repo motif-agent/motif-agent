@@ -4,7 +4,6 @@ from typing import Any
 
 from motif.agent.blocks import context
 from motif.agent.blocks.answer import Answer, answer
-from motif.agent.blocks.common import require_at_least
 from motif.agent.blocks.context import (
     Dropped,
     Measure,
@@ -12,7 +11,8 @@ from motif.agent.blocks.context import (
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.rerank import RerankProvider
-from motif.agent.blocks.values import json_value
+from motif.agent.core.checks import require_count
+from motif.agent.core.values import json_value
 from motif.agent.recipes.hybrid_search import SourceFailure, hybrid_search
 from motif.agent.sdk import Context, block
 
@@ -98,7 +98,7 @@ async def answer_from_sources(
     timeout: float | None = None,
     require_all: bool = False,
 ) -> GroundedAnswer:
-    require_at_least(budget, 1, "recipes/grounded_rag.py", "budget")
+    require_count("recipes/grounded_rag.py", "budget", budget, at_least=1)
     require_attempts(attempts, "recipes/grounded_rag.py")
     found = await hybrid_search(
         ctx,

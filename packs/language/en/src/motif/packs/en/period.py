@@ -3,6 +3,8 @@ from types import MappingProxyType
 
 from motif.agent.contracts import ParsedPeriod
 from motif.packs.en import number
+from motif.packs.en._shared.digits import ascii_digits
+from motif.packs.en._shared.limits import value_text
 
 MODULE = "packs/en/period.py"
 HALF_YEAR_MONTHS = 6
@@ -15,7 +17,7 @@ UNITS = MappingProxyType(
         "day": ("days", 1),
     }
 )
-TOKEN = re.compile(r"[^\s,]+(?:,\d[^\s,]*)*|,")
+TOKEN = re.compile(r"[^\s,]+(?:,[0-9][^\s,]*)*|,")
 UNIT = re.compile(rf"(?P<unit>{'|'.join(UNITS)})s?", re.IGNORECASE)
 ARTICLES = frozenset({"a", "an", "one"})
 HALF_BEFORE = (("half", "a"), ("half", "an"))
@@ -63,8 +65,8 @@ def _half_year(text: str, unit: str, seen: set[str]) -> int:
 
 def parse(text: str) -> ParsedPeriod:
     """Read the whole text as a length of time. Weeks are seven days and fortnights fourteen."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = value_text(MODULE, "text", text)
+    text = ascii_digits(text)
     tokens = list(TOKEN.finditer(text))
     words = [token.group().lower() for token in tokens]
     totals = {"years": 0, "months": 0, "days": 0}

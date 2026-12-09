@@ -1,13 +1,17 @@
-import threading
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
+from motif.agent.core.checks import require_count
+from motif.agent.core.digest import canonical_bytes
 from motif.agent.core.mediation.permission_value import Permission, permissions_to_json
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.clock import Clock
-from motif.agent.core.signing import SignatureVerifier, canonical_bytes, signature_holds
+from motif.agent.core.signing import SignatureVerifier, signature_holds
+
+MODULE = "core/mediation/principal.py"
 
 MAX_DELEGATION_DEPTH = 4
 
@@ -91,45 +95,13 @@ def replay_entry_fits(key: str, run_id: str) -> bool:
 
 
 def require_replay_limits(module: str, max_entries: int) -> None:
-    if max_entries < 1:
-        raise ValueError(f"{module}: max_entries: must be at least 1")
+    require_count(module, "max_entries", max_entries, at_least=1)
 
 
 class ReplayGuard(Protocol):
     durable: bool
 
     def admit(self, key: str, run_id: str, expires_at: datetime) -> AdmitRefusal | None: ...
-
-
-class InMemoryReplayGuard:
-    durable = False
-
-    def __init__(
-        self,
-        clock: Clock,
-        *,
-        max_entries: int = DEFAULT_REPLAY_MAX_ENTRIES,
-    ) -> None:
-        require_replay_limits("core/mediation/principal.py", max_entries)
-        self._clock = clock
-        self._max_entries = max_entries
-        self._bound: dict[str, tuple[str, datetime]] = {}
-        self._lock = threading.Lock()
-
-    def admit(self, key: str, run_id: str, expires_at: datetime) -> AdmitRefusal | None:
-        with self._lock:
-            if not replay_entry_fits(key, run_id):
-                return AdmitRefusal.ENTRY_TOO_LARGE
-            now = self._clock()
-            bound = self._bound.get(key)
-            if bound is not None and now < bound[1]:
-                return None if bound[0] == run_id else AdmitRefusal.REPLAYED
-            if bound is None and len(self._bound) >= self._max_entries:
-                self._bound = {k: v for k, v in self._bound.items() if now < v[1]}
-                if len(self._bound) >= self._max_entries:
-                    return AdmitRefusal.CAPACITY
-            self._bound[key] = (run_id, expires_at)
-            return None
 
 
 @dataclass(frozen=True)
@@ -149,9 +121,7 @@ class PrincipalContext:
         extended = replace(self, actor=child, delegation_chain=(*self.delegation_chain, self.actor))
         reason = delegation_violation(extended, allowed)
         if reason is not None:
-            raise DelegationError(
-                f"core/mediation/principal.py: delegation: {self.actor.id} -> {child.id}: {reason}"
-            )
+            raise DelegationError(f"{MODULE}: delegation: {self.actor.id} -> {child.id}: {reason}")
         return extended
 
 
@@ -160,16 +130,16 @@ def delegation_violation(
 ) -> str | None:
     agents = principal.agents
     if len(set(agents)) != len(agents):
-        return "delegation_cycle"
+        return RefusalReason.DELEGATION_CYCLE
     if len(principal.delegation_chain) > MAX_DELEGATION_DEPTH:
-        return "delegation_too_deep"
+        return RefusalReason.DELEGATION_TOO_DEEP
     if allowed is None:
         return None
     if not allowed.may_start_chain(agents[0]):
-        return "delegation_chain_missing"
+        return RefusalReason.DELEGATION_CHAIN_MISSING
     for parent, child in zip(agents, agents[1:], strict=False):
         if not allowed.permits(parent, child):
-            return "delegation_not_allowed"
+            return RefusalReason.DELEGATION_NOT_ALLOWED
     return None
 
 
@@ -187,7 +157,7 @@ class DelegationProofVerifier:
         ambiguous = sorted(issuer for issuer in issuers if REPLAY_KEY_SEPARATOR in issuer)
         if ambiguous:
             raise ValueError(
-                f"core/mediation/principal.py: issuers: {ambiguous} contain "
+                f"{MODULE}: issuers: {ambiguous} contain "
                 f"'{REPLAY_KEY_SEPARATOR}', "
                 "which separates the issuer from the nonce in replay keys; rename them"
             )
@@ -203,8 +173,8 @@ class DelegationProofVerifier:
     def violation(self, principal: PrincipalContext, run_id: str = "") -> str | None:
         try:
             return self._violation(principal, run_id)
-        except Exception:  # noqa: BLE001
-            return "delegation_unproven"
+        except Exception:  # noqa: BLE001 -- an unverifiable proof counts as unproven (fails closed)
+            return RefusalReason.DELEGATION_UNPROVEN
 
     def scope_of(self, principal: PrincipalContext) -> frozenset[Permission] | None:
         scope: frozenset[Permission] | None = None
@@ -216,11 +186,11 @@ class DelegationProofVerifier:
     def _violation(self, principal: PrincipalContext, run_id: str) -> str | None:
         agents = principal.agents
         if self._roots is not None and agents[0] not in self._roots:
-            return "delegation_chain_missing"
+            return RefusalReason.DELEGATION_CHAIN_MISSING
         hops = list(zip(agents, agents[1:], strict=False))
         proofs = principal.delegation_proofs
         if len(proofs) != len(hops):
-            return "delegation_unproven"
+            return RefusalReason.DELEGATION_UNPROVEN
         ceiling: frozenset[Permission] | None = None
         for (parent, child), proof in zip(hops, proofs, strict=True):
             reason = self._hop_violation(principal, parent, child, proof, ceiling)
@@ -239,19 +209,19 @@ class DelegationProofVerifier:
     ) -> str | None:
         bound = (proof.requester, proof.parent, proof.child, proof.tenant_id)
         if bound != (principal.requester, parent, child, principal.tenant_id):
-            return "delegation_unproven"
+            return RefusalReason.DELEGATION_UNPROVEN
         verifier = self._issuers.get(proof.issuer_id)
         if verifier is None:
-            return "delegation_unproven"
+            return RefusalReason.DELEGATION_UNPROVEN
         if not signature_holds(verifier, delegation_payload(proof), proof.tag):
-            return "delegation_proof_forged"
+            return RefusalReason.DELEGATION_PROOF_FORGED
         now = self._clock()
         if now < proof.not_before:
-            return "delegation_proof_not_yet_valid"
+            return RefusalReason.DELEGATION_PROOF_NOT_YET_VALID
         if now >= proof.expires_at:
-            return "delegation_proof_expired"
+            return RefusalReason.DELEGATION_PROOF_EXPIRED
         if ceiling is not None and (proof.scope is None or not proof.scope <= ceiling):
-            return "delegation_scope_escalation"
+            return RefusalReason.DELEGATION_SCOPE_ESCALATION
         return None
 
     def _replay_violation(self, proofs: tuple[SignedDelegation, ...], run_id: str) -> str | None:
@@ -261,9 +231,9 @@ class DelegationProofVerifier:
             key = f"{proof.issuer_id}{REPLAY_KEY_SEPARATOR}{proof.nonce}"
             refusal = self._replay_guard.admit(key, run_id, proof.expires_at)
             if refusal is AdmitRefusal.CAPACITY:
-                return "delegation_replay_capacity_exceeded"
+                return RefusalReason.DELEGATION_REPLAY_CAPACITY_EXCEEDED
             if refusal is AdmitRefusal.ENTRY_TOO_LARGE:
-                return "delegation_replay_entry_too_large"
+                return RefusalReason.DELEGATION_REPLAY_ENTRY_TOO_LARGE
             if refusal is not None:
-                return "delegation_replayed"
+                return RefusalReason.DELEGATION_REPLAYED
         return None

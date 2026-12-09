@@ -5,6 +5,8 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Protocol, runtime_checkable
 
+MODULE = "core/audit.py"
+
 AUDIT_SCHEMA_VERSION = "1"
 
 
@@ -55,9 +57,9 @@ class AuditEvent:
 
     def __post_init__(self) -> None:
         if self.timestamp.tzinfo is None:
-            raise AuditRecordInvalid("core/audit.py: timestamp: must be timezone aware")
+            raise AuditRecordInvalid(f"{MODULE}: timestamp: must be timezone aware")
         if any(not isinstance(v, str) for v in self.attributes.values()):
-            raise AuditRecordInvalid("core/audit.py: attributes: values must be str")
+            raise AuditRecordInvalid(f"{MODULE}: attributes: values must be str")
         texts = [
             self.event_id,
             self.run_id,
@@ -70,7 +72,7 @@ class AuditEvent:
                 text.encode("utf-8")
             except UnicodeEncodeError:
                 raise AuditRecordInvalid(
-                    "core/audit.py: text: a field is not valid UTF-8 (lone surrogate)"
+                    f"{MODULE}: text: a field is not valid UTF-8 (lone surrogate)"
                 ) from None
 
 
@@ -108,13 +110,13 @@ def _optional_text(record: Mapping[str, Any], name: str) -> str | None:
     value = record.get(name)
     if value is None or isinstance(value, str):
         return value
-    raise AuditRecordInvalid(f"core/audit.py: {name}: must be str or null")
+    raise AuditRecordInvalid(f"{MODULE}: {name}: must be str or null")
 
 
 def _required_text(record: Mapping[str, Any], name: str) -> str:
     value = record.get(name)
     if not isinstance(value, str) or not value:
-        raise AuditRecordInvalid(f"core/audit.py: {name}: must be a non-empty str")
+        raise AuditRecordInvalid(f"{MODULE}: {name}: must be a non-empty str")
     return value
 
 
@@ -123,13 +125,13 @@ def audit_event_from_record(record: Mapping[str, Any]) -> AuditEvent:
         event_type = AuditEventType(_required_text(record, "event_type"))
         timestamp = datetime.fromisoformat(_required_text(record, "timestamp"))
     except ValueError as error:
-        raise AuditRecordInvalid(f"core/audit.py: record: {error}") from error
+        raise AuditRecordInvalid(f"{MODULE}: record: {error}") from error
     attributes = record.get("attributes", {})
     if not isinstance(attributes, Mapping):
-        raise AuditRecordInvalid("core/audit.py: attributes: must be an object")
+        raise AuditRecordInvalid(f"{MODULE}: attributes: must be an object")
     replayed = record.get("replayed", False)
     if not isinstance(replayed, bool):
-        raise AuditRecordInvalid("core/audit.py: replayed: must be bool")
+        raise AuditRecordInvalid(f"{MODULE}: replayed: must be bool")
     optional = {name: _optional_text(record, name) for name in _OPTIONAL_TEXT_FIELDS}
     return AuditEvent(
         event_id=_required_text(record, "event_id"),

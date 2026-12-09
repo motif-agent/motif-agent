@@ -2,7 +2,6 @@ import functools
 import inspect
 import json
 import logging
-import os
 import threading
 import time
 import weakref
@@ -12,19 +11,21 @@ from contextlib import AbstractContextManager, contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, cast
 
 from motif.agent.core.assurance.receipt import Verdict
 from motif.agent.core.assurance.release import ReleaseDecision
 from motif.agent.core.audit import AuditEvent, AuditEventType
+from motif.agent.core.checks import require_count
+from motif.agent.core.digest import strict_json
+from motif.agent.core.mediation.authorization import Decision
 from motif.agent.ext.fileio import (
-    OWNER_ONLY_MODE,
-    group_or_other_access,
-    lock_exclusive_within,
-    write_fully,
+    append_owned,
 )
 from motif.agent.ext.redaction import Redactor, observable
-from motif.agent.sdk.audit.emitter import FailureTally
+from motif.agent.sdk.audit.emitter import FailureTally, Outcome
+from motif.agent.sdk.errors import install_hint
 
 if TYPE_CHECKING:
     from opentelemetry.metrics import MeterProvider
@@ -43,8 +44,8 @@ EVENT_ATTRIBUTE_PREFIX = "agent.attr."
 UNFINISHED = "unfinished"
 DEFAULT_MAX_OPEN_RUNS = 1024
 ENDED_RUNS_PER_OPEN_RUN = 4
-INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[otel]'"
-FILE_INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[otel-file]'"
+INSTALL_HINT = install_hint("otel")
+FILE_INSTALL_HINT = install_hint("otel-file")
 INPUT_ATTRIBUTE = "input.value"
 OUTPUT_ATTRIBUTE = "output.value"
 DEFAULT_MAX_VALUE_CHARS = 4096
@@ -68,35 +69,42 @@ CHILD_RUN_ATTRIBUTE = "child_run"
 MOTIF_PREFIX = "motif."
 MOTIF_UNIT = f"{MOTIF_PREFIX}unit"
 MOTIF_PARENT_RUN = f"{MOTIF_PREFIX}parent_run"
-RELEASE_EVENT_ATTRIBUTES = ("decision", "reason_code", "required_dimensions")
 RUN_SPAN = "agent.run"
 INVOKE_SPAN = "agent.invoke"
 BLOCK_SPAN = "agent.block"
 DELEGATE_SPAN = "agent.delegate"
 OPERATION_SPAN = "agent.operation"
 VERIFICATION_SPAN = "agent.verification"
-BLOCK_SPAN_NAMES = {AGENT_UNIT: INVOKE_SPAN, DELEGATE_UNIT: DELEGATE_SPAN}
-BLOCK_UNITS = {INVOKE_SPAN: AGENT_UNIT, DELEGATE_SPAN: DELEGATE_UNIT, BLOCK_SPAN: "block"}
-START_SPAN_NAMES = {
-    AuditEventType.RUN_STARTED: RUN_SPAN,
-    AuditEventType.BLOCK_STARTED: BLOCK_SPAN,
-    AuditEventType.OPERATION_AUTHORIZED: OPERATION_SPAN,
-}
-END_SPAN_NAMES = {
-    AuditEventType.RUN_COMPLETED: RUN_SPAN,
-    AuditEventType.RUN_FAILED: RUN_SPAN,
-    AuditEventType.BLOCK_COMPLETED: BLOCK_SPAN,
-    AuditEventType.BLOCK_FAILED: BLOCK_SPAN,
-    AuditEventType.OPERATION_COMPLETED: OPERATION_SPAN,
-    AuditEventType.OPERATION_FAILED: OPERATION_SPAN,
-    AuditEventType.OPERATION_DENIED: OPERATION_SPAN,
-    AuditEventType.VERIFICATION_COMPLETED: VERIFICATION_SPAN,
-}
-SPAN_UNITS = {
-    RUN_SPAN: "run",
-    OPERATION_SPAN: "operation",
-    VERIFICATION_SPAN: "verification",
-}
+BLOCK_SPAN_NAMES = MappingProxyType({AGENT_UNIT: INVOKE_SPAN, DELEGATE_UNIT: DELEGATE_SPAN})
+BLOCK_UNITS = MappingProxyType(
+    {INVOKE_SPAN: AGENT_UNIT, DELEGATE_SPAN: DELEGATE_UNIT, BLOCK_SPAN: "block"}
+)
+START_SPAN_NAMES = MappingProxyType(
+    {
+        AuditEventType.RUN_STARTED: RUN_SPAN,
+        AuditEventType.BLOCK_STARTED: BLOCK_SPAN,
+        AuditEventType.OPERATION_AUTHORIZED: OPERATION_SPAN,
+    }
+)
+END_SPAN_NAMES = MappingProxyType(
+    {
+        AuditEventType.RUN_COMPLETED: RUN_SPAN,
+        AuditEventType.RUN_FAILED: RUN_SPAN,
+        AuditEventType.BLOCK_COMPLETED: BLOCK_SPAN,
+        AuditEventType.BLOCK_FAILED: BLOCK_SPAN,
+        AuditEventType.OPERATION_COMPLETED: OPERATION_SPAN,
+        AuditEventType.OPERATION_FAILED: OPERATION_SPAN,
+        AuditEventType.OPERATION_DENIED: OPERATION_SPAN,
+        AuditEventType.VERIFICATION_COMPLETED: VERIFICATION_SPAN,
+    }
+)
+SPAN_UNITS = MappingProxyType(
+    {
+        RUN_SPAN: "run",
+        OPERATION_SPAN: "operation",
+        VERIFICATION_SPAN: "verification",
+    }
+)
 OPENED_AT_END = frozenset({AuditEventType.VERIFICATION_COMPLETED, AuditEventType.OPERATION_DENIED})
 FAILED_END_EVENTS = frozenset(
     {
@@ -110,9 +118,15 @@ DECISION_JUDGED_END_EVENTS = frozenset(
     {AuditEventType.RUN_COMPLETED, AuditEventType.VERIFICATION_COMPLETED}
 )
 SUCCESSFUL_DECISIONS = frozenset(
-    {Verdict.PASS, Verdict.NOT_APPLICABLE, ReleaseDecision.RELEASE, "completed", "approved"}
+    {
+        Verdict.PASS,
+        Verdict.NOT_APPLICABLE,
+        ReleaseDecision.RELEASE,
+        Outcome.COMPLETED,
+        Decision.APPROVED,
+    }
 )
-SPAN_LABEL_FIELDS = {BLOCK_SPAN: "node_id", INVOKE_SPAN: "node_id"}
+SPAN_LABEL_FIELDS = MappingProxyType({BLOCK_SPAN: "node_id", INVOKE_SPAN: "node_id"})
 EVENT_FIELDS = (
     "run_id",
     "operation_id",
@@ -147,7 +161,7 @@ def _policy_without_context() -> tuple[bool, tuple[Redactor | None, ...]]:
 
 class OtelUnavailable(Exception):
     def __init__(self, package: str = "opentelemetry", hint: str = INSTALL_HINT) -> None:
-        super().__init__(f"ext/integrations/otel.py: {package}: package is not installed; {hint}")
+        super().__init__(f"{MODULE}: {package}: package is not installed; {hint}")
 
 
 @dataclass
@@ -201,16 +215,22 @@ def motif_attributes(event: AuditEvent) -> dict[str, str]:
     parent_run = event.attributes.get(PARENT_RUN_ATTRIBUTE)
     if event.event_type is AuditEventType.RUN_STARTED and parent_run is not None:
         attributes[MOTIF_PARENT_RUN] = parent_run
+    attributes.update(_outcome_attributes(event))
+    return attributes
+
+
+def _outcome_attributes(event: AuditEvent) -> dict[str, str]:
+    found: dict[str, str] = {}
     if event.event_type is AuditEventType.VERIFICATION_COMPLETED:
         for name in ("verifier_id", "diagnostic_codes"):
             if name in event.attributes:
-                attributes[f"{MOTIF_PREFIX}{name}"] = event.attributes[name]
+                found[f"{MOTIF_PREFIX}{name}"] = event.attributes[name]
     if event.event_type in END_SPAN_NAMES:
         if event.decision is not None:
-            attributes[f"{MOTIF_PREFIX}decision"] = event.decision
+            found[f"{MOTIF_PREFIX}decision"] = event.decision
         if event.reason_code is not None:
-            attributes[f"{MOTIF_PREFIX}reason_code"] = event.reason_code
-    return attributes
+            found[f"{MOTIF_PREFIX}reason_code"] = event.reason_code
+    return found
 
 
 def release_attributes(event: AuditEvent) -> dict[str, str]:
@@ -219,6 +239,7 @@ def release_attributes(event: AuditEvent) -> dict[str, str]:
         "decision": event.decision,
         "reason_code": event.reason_code,
         "required_dimensions": event.attributes.get("required_dimensions"),
+        "enforced": event.attributes.get("enforced"),
     }
     attributes.update({f"{MOTIF_PREFIX}{k}": v for k, v in values.items() if v is not None})
     return attributes
@@ -254,10 +275,8 @@ class OtelBridge:
         redact: Callable[[str], str] | None = None,
         max_value_chars: int = DEFAULT_MAX_VALUE_CHARS,
     ) -> None:
-        if max_open_runs < 1:
-            raise ValueError("ext/integrations/otel.py: max_open_runs: must be at least 1")
-        if max_value_chars < 1:
-            raise ValueError("ext/integrations/otel.py: max_value_chars: must be at least 1")
+        require_count("ext/integrations/otel.py", "max_open_runs", max_open_runs, at_least=1)
+        require_count("ext/integrations/otel.py", "max_value_chars", max_value_chars, at_least=1)
         self._record_calls = record_calls and capture_bodies
         self._redact = redact
         self._max_value_chars = max_value_chars
@@ -306,7 +325,7 @@ class OtelBridge:
             if not context.is_valid:
                 return None
             return format_trace_id(context.trace_id), format_span_id(context.span_id)
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- telemetry failures are recorded, never raised into the run
             self._failures.record(LINK_SITE, BRIDGE_SUBJECT, error)
             return None
 
@@ -362,14 +381,14 @@ class OtelBridge:
     def observe(self, event: AuditEvent) -> None:
         try:
             self._events.add(1, metric_attributes(event))
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- telemetry failures are recorded, never raised into the run
             self._failures.record(COUNTER_SITE, BRIDGE_SUBJECT, error)
         try:
             with self._lock:
                 elapsed = self._record_span(event)
             if elapsed is not None:
                 self._durations.record(elapsed, {"event_type": str(event.event_type)})
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- telemetry failures are recorded, never raised into the run
             self._failures.record(SPAN_SITE, BRIDGE_SUBJECT, error)
 
     def _record_span(self, event: AuditEvent) -> float | None:
@@ -524,7 +543,38 @@ def _value_text(value: object, redactors: tuple[Redactor | None, ...], max_chars
     )
 
 
-def observe[**P, R](
+@dataclass(frozen=True)
+class _Capture:
+    inputs: bool
+    outputs: bool
+    redactors: tuple[Redactor | None, ...]
+
+
+def _tracer_for(trace: Any, active: _ActiveBridge | None, provider: Any) -> Any:
+    if provider is not None:
+        return trace.get_tracer(INSTRUMENTATION_NAME, tracer_provider=provider)
+    if active is not None:
+        return active.tracer
+    return trace.get_tracer(INSTRUMENTATION_NAME)
+
+
+def _capture_of(
+    active: _ActiveBridge | None, capture_input: bool | None, capture_output: bool | None
+) -> _Capture:
+    """Bodies are recorded only where the bridge allows them; inside a bridge, by default."""
+    if active is None:
+        allowed, redactors = _policy_without_context()
+    else:
+        allowed, redactors = active.capture_bodies, (active.redact,)
+    by_default = active is not None
+    return _Capture(
+        inputs=allowed and (by_default if capture_input is None else capture_input),
+        outputs=allowed and (by_default if capture_output is None else capture_output),
+        redactors=tuple(redactors),
+    )
+
+
+def observe[**P, R](  # noqa: C901 -- nested wrappers count here; each piece is small
     name: str | None = None,
     *,
     attributes: Mapping[str, str] | None = None,
@@ -534,8 +584,7 @@ def observe[**P, R](
     max_chars: int = DEFAULT_MAX_VALUE_CHARS,
     tracer_provider: "TracerProvider | None" = None,
 ) -> Callable[[Callable[P, R]], Callable[P, R]]:
-    if max_chars < 1:
-        raise ValueError("ext/integrations/otel.py: observe: max_chars: must be at least 1")
+    require_count(f"{MODULE}: observe", "max_chars", max_chars, at_least=1)
     try:
         from opentelemetry import trace
         from opentelemetry.trace import StatusCode
@@ -543,7 +592,9 @@ def observe[**P, R](
         raise OtelUnavailable() from error
     fixed_attributes = dict(attributes or {})
 
-    def decorate(function: Callable[P, R]) -> Callable[P, R]:
+    def decorate(  # noqa: C901 -- the sync and async wrappers it builds count here
+        function: Callable[P, R],
+    ) -> Callable[P, R]:
         signature = inspect.signature(function)
         observed_name = name or function.__name__
         failures = FailureTally(MODULE, __name__)
@@ -557,7 +608,7 @@ def observe[**P, R](
             try:
                 text = _value_text(value(), (redact, *bridge_redactors), max_chars)
                 span.set_attribute(key, text)
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:  # noqa: BLE001 -- telemetry failures are recorded, never raised into the run
                 failures.record(f"{DECORATOR_SITE}: {observed_name}", key, error)
 
         def arguments(args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
@@ -570,19 +621,9 @@ def observe[**P, R](
             args: tuple[Any, ...], kwargs: dict[str, Any]
         ) -> Iterator[Callable[[object], None]]:
             active = _ACTIVE_BRIDGE.get()
-            if tracer_provider is not None:
-                tracer = trace.get_tracer(INSTRUMENTATION_NAME, tracer_provider=tracer_provider)
-            elif active is not None:
-                tracer = active.tracer
-            else:
-                tracer = trace.get_tracer(INSTRUMENTATION_NAME)
-            if active is None:
-                bodies_allowed, bridge_redactors = _policy_without_context()
-            else:
-                bodies_allowed, bridge_redactors = active.capture_bodies, (active.redact,)
-            by_default = active is not None
-            inputs = bodies_allowed and (by_default if capture_input is None else capture_input)
-            outputs = bodies_allowed and (by_default if capture_output is None else capture_output)
+            tracer = _tracer_for(trace, active, tracer_provider)
+            capture = _capture_of(active, capture_input, capture_output)
+            inputs, outputs, bridge_redactors = capture.inputs, capture.outputs, capture.redactors
             with tracer.start_as_current_span(
                 observed_name, record_exception=False, set_status_on_exception=False
             ) as span:
@@ -635,7 +676,7 @@ def _bare_context(context: object) -> None:
 
 
 def span_line(span: "ReadableSpan") -> bytes:
-    record = json.loads(span.to_json(indent=None))
+    record = strict_json(span.to_json(indent=None))
     _bare_context(record.get("context"))
     record["parent_id"] = _bare_hex(record.get("parent_id"))
     for link in record.get("links") or ():
@@ -660,7 +701,7 @@ class SpanFileExporter:
             self._append(lines)
         except OSError:
             logging.getLogger(__name__).warning(
-                "ext/integrations/otel.py: export: %s: spans could not be written",
+                f"{MODULE}: export: %s: spans could not be written",
                 self._path,
                 exc_info=True,
             )
@@ -674,20 +715,7 @@ class SpanFileExporter:
         return True
 
     def _append(self, lines: bytes) -> None:
-        descriptor = os.open(self._path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, OWNER_ONLY_MODE)
-        try:
-            if not lock_exclusive_within(descriptor, SPAN_LOCK_SECONDS):
-                raise BlockingIOError(
-                    f"ext/integrations/otel.py: export: {self._path}: another writer held the lock "
-                    "for "
-                    f"{SPAN_LOCK_SECONDS:g}s"
-                )
-            exposure = group_or_other_access(descriptor)
-            if exposure is not None:
-                raise PermissionError(f"ext/integrations/otel.py: export: {self._path}: {exposure}")
-            write_fully(descriptor, lines)
-        finally:
-            os.close(descriptor)
+        append_owned(self._path, lines, durable=False, lock_seconds=SPAN_LOCK_SECONDS)
 
 
 def span_file_provider(path: str | Path) -> "SdkTracerProvider":

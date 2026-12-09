@@ -354,7 +354,7 @@ def test_verifier_calls_are_followed(modules: ModuleWriter) -> None:
     module = modules.load(
         HEADER
         + """
-@verifier("demo.judged")
+@verifier("demo.judged", mediated=True)
 async def judged(calls: Any, subject: Any, evidence: Any) -> Verdict:
     await calls.invoke("judge-model", "score", {})
     await calls.lookup("facts", "find", {})
@@ -421,7 +421,7 @@ def test_a_builder_adds_each_node_once() -> None:
     async def check(calls: Any, subject: Any, evidence: Any) -> Verdict:
         return Verdict.PASS
 
-    decorated = verifier("demo.once")(check)
+    decorated = verifier("demo.once", mediated=True)(check)
     spec = node_spec_of(decorated)
     assert spec is not None
     builder.add(spec, decorated)

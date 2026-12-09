@@ -1,4 +1,4 @@
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Protocol
@@ -12,10 +12,12 @@ from motif.agent.core.mediation.principal import (
     PrincipalRef,
     delegation_violation,
 )
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.policy.layers import EffectivePolicy
 
+MODULE = "core/mediation/permission.py"
+
 SHARED_TENANT = "*shared*"
-POLICY_DENIED = "policy_denied"
 
 
 class PrincipalDirectory(Protocol):
@@ -34,16 +36,13 @@ class StaticDirectory:
     ) -> None:
         if tenants is not None and grants is not None:
             raise ValueError(
-                "core/mediation/permission.py: StaticDirectory: pass grants (single tenant) or "
+                f"{MODULE}: StaticDirectory: pass grants (single tenant) or "
                 "tenants (multi-tenant), not both; put shared grants under "
                 f"tenants['{SHARED_TENANT}']"
             )
         for tenant_id in tenants or {}:
             if not isinstance(tenant_id, str) or not tenant_id:
-                raise ValueError(
-                    "core/mediation/permission.py: StaticDirectory: tenant ids must be "
-                    "non-empty strings"
-                )
+                raise ValueError(f"{MODULE}: StaticDirectory: tenant ids must be non-empty strings")
         self._grants = dict(grants or {})
         self._tenants = (
             None
@@ -80,8 +79,7 @@ def permissions_in_tenant(
     if not isinstance(held, AbstractSet):
         _discard(held)
         raise TypeError(
-            "core/mediation/permission.py: directory: lookups must be synchronous and return "
-            "a set of permissions"
+            f"{MODULE}: directory: lookups must be synchronous and return a set of permissions"
         )
     return frozenset(held)
 
@@ -122,19 +120,35 @@ class PermissionRule:
         self._delegation_proofs = delegation_proofs
 
     def __call__(self, operation: Operation) -> str | None:
+        """The first reason the operation is refused, checked in a fixed order, or None."""
         permission = Permission(operation.resource, operation.action)
         if not self._policy.permits(permission):
-            return POLICY_DENIED
+            return RefusalReason.POLICY_DENIED
         principal = operation.principal
+        refused = self._delegation_refusal(principal, operation.run_id)
+        if refused is not None:
+            return refused
+        held = self._held(principal)
+        if operation.mode is ExecutionMode.DELEGATED:
+            tenant_id = principal.tenant_id
+            held = held & permissions_in_tenant(self._directory, principal.requester, tenant_id)
+            return None if permission in held else RefusalReason.PERMISSION_DENIED
+        refused = self._purpose_refusal(operation.purpose_id, principal, permission)
+        if refused is not None:
+            return refused
+        return None if permission in held else RefusalReason.PERMISSION_DENIED
+
+    def _delegation_refusal(self, principal: PrincipalContext, run_id: str) -> str | None:
         violation = delegation_violation(principal, self._allowed_delegations)
         if violation is not None:
             return violation
         if self._delegation_proofs is not None:
-            proof_violation = self._delegation_proofs.violation(principal, operation.run_id)
-            if proof_violation is not None:
-                return proof_violation
-        elif principal.delegation_chain and self._allowed_delegations is None:
-            return "delegation_unverified"
+            return self._delegation_proofs.violation(principal, run_id)
+        if principal.delegation_chain and self._allowed_delegations is None:
+            return RefusalReason.DELEGATION_UNVERIFIED
+        return None
+
+    def _held(self, principal: PrincipalContext) -> frozenset[Permission]:
         tenant_id = principal.tenant_id
         held = permissions_in_tenant(self._directory, principal.service, tenant_id)
         for agent in principal.agents:
@@ -143,56 +157,18 @@ class PermissionRule:
             delegated_scope = self._delegation_proofs.scope_of(principal)
             if delegated_scope is not None:
                 held = held & delegated_scope
-        if operation.mode is ExecutionMode.DELEGATED:
-            held = held & permissions_in_tenant(self._directory, principal.requester, tenant_id)
-            return None if permission in held else "permission_denied"
-        purpose = self._purposes.get(operation.purpose_id or "")
+        return held
+
+    def _purpose_refusal(
+        self, purpose_id: str | None, principal: PrincipalContext, permission: Permission
+    ) -> str | None:
+        purpose = self._purposes.get(purpose_id or "")
         if purpose is None:
-            return "unknown_purpose"
+            return RefusalReason.UNKNOWN_PURPOSE
         if purpose.service != principal.service:
-            return "purpose_not_bound_to_service"
+            return RefusalReason.PURPOSE_NOT_BOUND_TO_SERVICE
         if purpose.tenant_id is not None and purpose.tenant_id != principal.tenant_id:
-            return "cross_tenant"
+            return RefusalReason.CROSS_TENANT
         if permission not in purpose.permissions:
-            return "purpose_does_not_cover_operation"
-        return None if permission in held else "permission_denied"
-
-
-class DelegationRule:
-    def __init__(
-        self,
-        allowed: AllowedDelegations,
-        delegation_proofs: DelegationProofVerifier | None = None,
-    ) -> None:
-        self._allowed = allowed
-        self._delegation_proofs = delegation_proofs
-
-    def __call__(self, operation: Operation) -> str | None:
-        violation = delegation_violation(operation.principal, self._allowed)
-        if violation is not None or self._delegation_proofs is None:
-            return violation
-        return self._delegation_proofs.violation(operation.principal, operation.run_id)
-
-
-TenantOf = Mapping[str, str] | Callable[[str], str | None]
-
-
-class TenantBoundary:
-    def __init__(self, tenant_of: TenantOf) -> None:
-        self._tenant_of = tenant_of
-
-    def __call__(self, operation: Operation) -> str | None:
-        principal: PrincipalContext = operation.principal
-        if not principal.tenant_id or principal.tenant_id == SHARED_TENANT:
-            return "tenant_unspecified"
-        owner = self._owner_of(operation.resource)
-        if not owner:
-            return "tenant_unspecified"
-        if owner == SHARED_TENANT or owner == principal.tenant_id:
-            return None
-        return "cross_tenant"
-
-    def _owner_of(self, resource: str) -> str | None:
-        if callable(self._tenant_of):
-            return self._tenant_of(resource)
-        return self._tenant_of.get(resource)
+            return RefusalReason.PURPOSE_DOES_NOT_COVER_OPERATION
+        return None

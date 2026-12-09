@@ -232,3 +232,9 @@ def test_a_number_right_after_di_is_an_ordinal_and_not_found(
     text: str, expected: list[tuple[str, str]]
 ) -> None:
     assert [(item.text, str(item.value)) for item in number.extract(text)] == expected
+
+
+def test_full_width_digits_are_read_and_other_scripts_are_refused() -> None:
+    assert number.parse("３亿").value == Decimal("300000000")
+    with pytest.raises(ValueError):
+        number.parse("٣亿")

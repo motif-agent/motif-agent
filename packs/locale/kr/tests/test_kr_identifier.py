@@ -2,6 +2,7 @@ import random
 
 import pytest
 
+from motif.agent.core.values import json_value
 from motif.packs.kr import identifier
 
 BUSINESS_WEIGHTS = (1, 3, 7, 1, 3, 7, 1, 3, 5)
@@ -41,7 +42,7 @@ def test_a_well_formed_number_is_valid_in_its_standard_form(
         ("060229-3123456", "resident", "birth date 060229 does not exist"),
         ("900101-9234567", "resident", "gender digit 9 is not one in use"),
         ("12-34", "business", "a business number has 10 digits"),
-        ("１２４-81-00998", "business", "a business number has 10 digits"),
+        ("١٢٤-81-00998", "business", "a business number has 10 digits"),
         ("abcdefghij", "business", "a business number has 10 digits"),
     ],
 )
@@ -81,7 +82,7 @@ def test_numbers_in_text_are_found_and_checked() -> None:
         ("business", "124-81-00997", False),
     ]
     assert all(text[item.start : item.end] == item.value for item in found)
-    assert found[0].to_dict() == {
+    assert json_value(found[0]) == {
         "kind": "business",
         "value": "124-81-00998",
         "valid": True,
@@ -113,3 +114,8 @@ def test_identifier_tables_are_read_only() -> None:
         identifier.CENTURIES["9"] = 1800  # type: ignore[index]
     with pytest.raises(TypeError):
         identifier.CHECKS["passport"] = identifier.CHECKS["business"]  # type: ignore[index]
+
+
+def test_full_width_digits_are_folded_before_the_check_digit() -> None:
+    assert identifier.validate("１２４-８１-００９９８", "business").valid
+    assert not identifier.validate("١٢٤-٨١-٠٠٩٩٨", "business").valid

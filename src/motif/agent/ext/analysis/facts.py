@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from motif.viewer.analysis import (
@@ -22,6 +23,8 @@ from motif.agent.ext.analysis.flow import (
     resolver_for,
 )
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
+
+MODULE = "ext/analysis/facts.py"
 
 FOLLOWED_HELPER_DEPTH = 1
 
@@ -110,7 +113,7 @@ def _string_literal(node: ast.expr | None, constants: dict[str, str]) -> str | N
     return None
 
 
-FRAMEWORK_STRING_CONSTANTS = {"MODEL_ACTION": MODEL_ACTION}
+FRAMEWORK_STRING_CONSTANTS = MappingProxyType({"MODEL_ACTION": MODEL_ACTION})
 
 
 def _imported_framework_constants(node: ast.ImportFrom) -> dict[str, str]:
@@ -165,7 +168,9 @@ def _operand(call: ast.Call, position: int, name: str) -> ast.expr | None:
     return None
 
 
-VERIFICATION_CALL_KINDS = {"invoke": OperationKind.MODEL_CALL, "lookup": OperationKind.INVOKE}
+VERIFICATION_CALL_KINDS = MappingProxyType(
+    {"invoke": OperationKind.MODEL_CALL, "lookup": OperationKind.INVOKE}
+)
 
 
 class FactCollector:
@@ -452,16 +457,18 @@ class FactCollector:
         return [replace(fact, awaited=id(call) in self._awaited)]
 
 
-UNDERSTOOD_CONTEXT_METHODS = {
-    "verify": FactCollector._verify_fact,
-    "invoke": FactCollector._invoke_fact,
-    "call": FactCollector._call_fact,
-    "release": FactCollector._release_fact,
-    "tool": FactCollector._tool_fact,
-    "model": FactCollector._model_fact,
-    "parallel": FactCollector._parallel_fact,
-    "delegate": FactCollector._delegate_fact,
-}
+UNDERSTOOD_CONTEXT_METHODS = MappingProxyType(
+    {
+        "verify": FactCollector._verify_fact,
+        "invoke": FactCollector._invoke_fact,
+        "call": FactCollector._call_fact,
+        "release": FactCollector._release_fact,
+        "tool": FactCollector._tool_fact,
+        "model": FactCollector._model_fact,
+        "parallel": FactCollector._parallel_fact,
+        "delegate": FactCollector._delegate_fact,
+    }
+)
 CORE_CONTEXT_METHODS = ("verify", "invoke", "call", "release")
 DECLARED_API_METHODS = ("tool", "model", "parallel", "delegate")
 
@@ -504,7 +511,7 @@ def _find_agent(tree: ast.Module, agent_name: str, file: str) -> FunctionNode:
     for node in tree.body:
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name == agent_name:
             return node
-    raise AnalysisError(f"ext/analysis/facts.py: {file}: agent function '{agent_name}' not found")
+    raise AnalysisError(f"{MODULE}: {file}: agent function '{agent_name}' not found")
 
 
 def facts_from_source(
@@ -514,9 +521,7 @@ def facts_from_source(
     agent = _find_agent(tree, agent_name, file)
     parameters = [*agent.args.posonlyargs, *agent.args.args]
     if not parameters:
-        raise AnalysisError(
-            f"ext/analysis/facts.py: {file}: agent '{agent_name}' has no context parameter"
-        )
+        raise AnalysisError(f"{MODULE}: {file}: agent '{agent_name}' has no context parameter")
     helpers: dict[str, FunctionNode] = {
         node.name: node
         for node in tree.body
@@ -537,8 +542,6 @@ def facts_of(agent: Callable[..., Any]) -> AgentFacts:
     except TypeError:
         file = None
     if file is None:
-        raise AnalysisError(
-            f"ext/analysis/facts.py: {agent.__name__}: source file is not available"
-        )
+        raise AnalysisError(f"{MODULE}: {agent.__name__}: source file is not available")
     source = Path(file).read_text(encoding="utf-8")
     return facts_from_source(source, file, agent.__name__, resolver_for(agent))

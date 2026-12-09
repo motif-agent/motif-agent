@@ -1,14 +1,16 @@
 import re
-from calendar import monthrange
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta
 from types import MappingProxyType
 from typing import Any
 
 from motif.packs.ko import number, period
+from motif.packs.ko._shared.dates import MONTHS_PER_YEAR, day_in_month, in_week, shifted
+from motif.packs.ko._shared.digits import ascii_digits
+from motif.packs.ko._shared.limits import MAX_VALUE_LENGTH
+from motif.packs.ko._shared.text import one_of
 
 MODULE = "packs/ko/date.py"
-MONTHS_PER_YEAR = 12
 WEEKDAYS = "월화수목금토일"
 DAY_OFFSETS = MappingProxyType(
     {
@@ -31,81 +33,55 @@ MONTH_UNITS = ("개월", "달")
 YEAR_UNITS = ("년",)
 
 
-def _one_of(words: Iterable[str]) -> str:
-    return "|".join(sorted(words, key=len, reverse=True))
-
-
 NOT_AFTER_HANGUL = "(?<![가-힣])"
-UNITS = _one_of((*DAYS_PER_UNIT, *MONTH_UNITS, *YEAR_UNITS))
+UNITS = one_of((*DAYS_PER_UNIT, *MONTH_UNITS, *YEAR_UNITS))
 WORD_COUNTED = (
     rf"{NOT_AFTER_HANGUL}(?:[{number.SINO}]+(?:주일|주|일|\s?(?:개월|년))"
     rf"|(?:{number.NATIVE_WORD})\s?(?:달|해|주)"
-    rf"|{_one_of(period.WORDS)})"
+    rf"|{one_of(period.WORDS)})"
 )
-NOT_AFTER_DIGIT = r"(?<!\d)(?<!\d[.,])"
+NOT_AFTER_DIGIT = r"(?<![0-9])(?<![0-9][.,])"
 PARTICLES = "은는이가을를에의도"
 WORD_END = f"(?=[{PARTICLES}]?(?![가-힣]))"
-PERIOD = f"{NOT_AFTER_HANGUL}(?:{_one_of(PERIOD_OFFSETS)})"
+PERIOD = f"{NOT_AFTER_HANGUL}(?:{one_of(PERIOD_OFFSETS)})"
 UNMODELLED_QUALIFIER = re.compile(rf"\s*(?:부터|까지|[~∼〜]|(?:이후|이전|이내|후|뒤|전){WORD_END})")
 DATE_EXPRESSION = re.compile(
     "|".join(
         (
-            rf"{NOT_AFTER_DIGIT}(?P<iso_year>\d{{4}})(?P<separator>[-/]|\.\s?)"
-            rf"(?P<iso_month>\d{{1,2}})(?P=separator)(?P<iso_day>\d{{1,2}})(?!\d)",
-            rf"{NOT_AFTER_DIGIT}(?P<full_year>\d{{4}})년\s*"
-            rf"(?P<full_month>\d{{1,2}})월\s*(?P<full_day>\d{{1,2}})일",
-            r"(?<![\d년])(?<!년\s)(?P<named_month>\d{1,2})월\s*(?P<named_day>\d{1,2})일",
-            r"^\s*(?P<slash_month>\d{1,2})/(?P<slash_day>\d{1,2})"
+            rf"{NOT_AFTER_DIGIT}(?P<iso_year>[0-9]{{4}})(?P<separator>[-/]|\.\s?)"
+            rf"(?P<iso_month>[0-9]{{1,2}})(?P=separator)(?P<iso_day>[0-9]{{1,2}})(?![0-9])",
+            rf"{NOT_AFTER_DIGIT}(?P<full_year>[0-9]{{4}})년\s*"
+            rf"(?P<full_month>[0-9]{{1,2}})월\s*(?P<full_day>[0-9]{{1,2}})일",
+            r"(?<![0-9년])(?<!년\s)(?P<named_month>[0-9]{1,2})월\s*(?P<named_day>[0-9]{1,2})일",
+            r"^\s*(?P<slash_month>[0-9]{1,2})/(?P<slash_day>[0-9]{1,2})"
             rf"(?=\s*(?:\([{WEEKDAYS}]\))?[{PARTICLES}]?\s*$)",
-            rf"{NOT_AFTER_DIGIT}(?P<count>\d+)\s*(?P<unit>{UNITS})"
-            rf"\s*(?P<direction>{_one_of(DIRECTIONS)}){WORD_END}",
-            rf"(?P<word_count>{WORD_COUNTED})\s*(?P<word_direction>{_one_of(DIRECTIONS)}){WORD_END}",
+            rf"{NOT_AFTER_DIGIT}(?P<count>[0-9]+)\s*(?P<unit>{UNITS})"
+            rf"\s*(?P<direction>{one_of(DIRECTIONS)}){WORD_END}",
+            rf"(?P<word_count>{WORD_COUNTED})\s*(?P<word_direction>{one_of(DIRECTIONS)}){WORD_END}",
             rf"(?P<week>{PERIOD})\s*주\s*(?P<week_day>[{WEEKDAYS}])요일",
             rf"(?P<unanchored_weekday>[{WEEKDAYS}]요일)",
-            rf"(?P<month>{PERIOD})\s*달\s*(?:(?P<month_day>\d{{1,2}})일|(?P<month_end>월?말일?))",
-            r"(?P<this_month_end>(?<![가-힣\d])월말)",
-            rf"{NOT_AFTER_HANGUL}(?P<day_word>{_one_of(DAY_OFFSETS)}){WORD_END}",
+            rf"(?P<month>{PERIOD})\s*달\s*(?:(?P<month_day>[0-9]{{1,2}})일|(?P<month_end>월?말일?))",
+            r"(?P<this_month_end>(?<![가-힣0-9])월말)",
+            rf"{NOT_AFTER_HANGUL}(?P<day_word>{one_of(DAY_OFFSETS)}){WORD_END}",
         )
     )
 )
 
 
-APPROXIMATE_BEFORE = re.compile(rf"{NOT_AFTER_HANGUL}(?:{_one_of(number.APPROXIMATE)})\s*$")
-APPROXIMATE_AFTER = re.compile(rf"\s*(?:{_one_of(number.APPROXIMATE_AFTER)}){WORD_END}")
+APPROXIMATE_BEFORE = re.compile(rf"{NOT_AFTER_HANGUL}(?:{one_of(number.APPROXIMATE)})\s*$")
+APPROXIMATE_AFTER = re.compile(rf"\s*(?:{one_of(number.APPROXIMATE_AFTER)}){WORD_END}")
 RELATIVE_MENTION = re.compile(
-    rf"{NOT_AFTER_HANGUL}(?:{_one_of(DAY_OFFSETS)})"
-    rf"|(?:{NOT_AFTER_DIGIT}\d+\s*(?:{UNITS})|{WORD_COUNTED})"
-    rf"\s*(?:{_one_of(DIRECTIONS)})"
+    rf"{NOT_AFTER_HANGUL}(?:{one_of(DAY_OFFSETS)})"
+    rf"|(?:{NOT_AFTER_DIGIT}[0-9]+\s*(?:{UNITS})|{WORD_COUNTED})"
+    rf"\s*(?:{one_of(DIRECTIONS)})"
 )
 
 
-def _month_after(today: date, months: int) -> tuple[int, int]:
-    year, month_index = divmod(
-        today.year * MONTHS_PER_YEAR + today.month - 1 + months, MONTHS_PER_YEAR
-    )
-    return year, month_index + 1
-
-
-def _last_day_of(year: int, month: int) -> int:
-    return monthrange(year, month)[1]
-
-
-def _shifted_by_months(today: date, months: int) -> date:
-    year, month = _month_after(today, months)
-    return date(year, month, min(today.day, _last_day_of(year, month)))
-
-
-def _day_in_month(today: date, months: int, day: str | None) -> date:
-    year, month = _month_after(today, months)
-    return date(year, month, _last_day_of(year, month) if day is None else int(day))
-
-
-def _weekday_in_week(today: date, weeks: int, weekday: int) -> date:
-    monday = today - timedelta(days=today.weekday())
-    return monday + timedelta(weeks=weeks, days=weekday)
-
-
 type Reader = Callable[[Mapping[str, Any], date], date | None]
+
+
+def _day_number(text: str | None) -> int | None:
+    return None if text is None else int(text)
 
 
 def _iso(part: Mapping[str, Any], today: date) -> date:
@@ -127,9 +103,9 @@ def _slashed(part: Mapping[str, Any], today: date) -> date:
 def _counted(part: Mapping[str, Any], today: date) -> date:
     amount = int(part["count"]) * DIRECTIONS[part["direction"]]
     if part["unit"] in YEAR_UNITS:
-        return _shifted_by_months(today, amount * MONTHS_PER_YEAR)
+        return shifted(today, amount * MONTHS_PER_YEAR)
     if part["unit"] in MONTH_UNITS:
-        return _shifted_by_months(today, amount)
+        return shifted(today, amount)
     return today + timedelta(days=amount * DAYS_PER_UNIT[part["unit"]])
 
 
@@ -137,7 +113,7 @@ def _worded(part: Mapping[str, Any], today: date) -> date:
     length = period.parse(part["word_count"])
     sign = DIRECTIONS[part["word_direction"]]
     months = length.years * MONTHS_PER_YEAR + length.months
-    return _shifted_by_months(today, sign * months) + timedelta(days=sign * length.days)
+    return shifted(today, sign * months) + timedelta(days=sign * length.days)
 
 
 def _unanchored(part: Mapping[str, Any], today: date) -> None:
@@ -146,15 +122,15 @@ def _unanchored(part: Mapping[str, Any], today: date) -> None:
 
 def _in_week(part: Mapping[str, Any], today: date) -> date:
     weekday = WEEKDAYS.index(part["week_day"])
-    return _weekday_in_week(today, PERIOD_OFFSETS[part["week"]], weekday)
+    return in_week(today, PERIOD_OFFSETS[part["week"]], weekday)
 
 
 def _in_month(part: Mapping[str, Any], today: date) -> date:
-    return _day_in_month(today, PERIOD_OFFSETS[part["month"]], part["month_day"])
+    return day_in_month(today, PERIOD_OFFSETS[part["month"]], _day_number(part["month_day"]))
 
 
 def _month_end(part: Mapping[str, Any], today: date) -> date:
-    return _day_in_month(today, 0, None)
+    return day_in_month(today, 0, None)
 
 
 def _day_word(part: Mapping[str, Any], today: date) -> date:
@@ -188,6 +164,9 @@ def resolve(expression: str, today: date) -> date | None:
         raise ValueError(f"{MODULE}: expression: must be a string")
     if not isinstance(today, date) or isinstance(today, datetime):
         raise ValueError(f"{MODULE}: today: must be a date")
+    if len(expression) > MAX_VALUE_LENGTH:
+        return None
+    expression = ascii_digits(expression)
     found = list(DATE_EXPRESSION.finditer(expression))
     if len(found) != 1 or UNMODELLED_QUALIFIER.match(expression, found[0].end()):
         return None

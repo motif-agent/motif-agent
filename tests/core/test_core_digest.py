@@ -1,6 +1,19 @@
+import json
+from typing import Any
+
 import pytest
 
-from motif.agent.core.digest import UnverifiableValue, snapshot_of
+from motif.agent.core.digest import (
+    MAX_JSON_DEPTH,
+    MAX_OBJECT_STARTS,
+    UnverifiableValue,
+    canonical_json,
+    exact_json,
+    json_copy,
+    json_object_in,
+    snapshot_of,
+    strict_json,
+)
 
 
 def test_a_non_string_key_is_refused_with_the_path_to_it() -> None:
@@ -10,3 +23,127 @@ def test_a_non_string_key_is_refused_with_the_path_to_it() -> None:
 
 def test_values_with_string_keys_only_are_snapshotted_canonically() -> None:
     assert snapshot_of({"b": [1, {"c": None}], "a": "x"}).content == b'{"a":"x","b":[1,{"c":null}]}'
+
+
+@pytest.mark.parametrize(
+    ("content", "problem"),
+    [
+        ('{"a": NaN}', "NaN is not a JSON number"),
+        ('{"a": -Infinity}', "-Infinity is not a JSON number"),
+        ('{"a": 1, "a": 2}', "the key 'a' appears twice"),
+        ('{"a": {"b": 1, "b": 1}}', "the key 'b' appears twice"),
+        ("[" * 100_000 + "]" * 100_000, "nested deeper than 256"),
+    ],
+)
+def test_exact_json_refuses_values_a_reader_could_take_two_ways(content: str, problem: str) -> None:
+    with pytest.raises(UnverifiableValue, match=f"core/digest.py: json: {problem}"):
+        exact_json(content)
+
+
+def test_exact_json_still_reads_plain_json() -> None:
+    assert exact_json('{"a": [1, "x", null, true], "b": {"c": 0.5}}') == {
+        "a": [1, "x", None, True],
+        "b": {"c": 0.5},
+    }
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ('{"x": 1}', {"x": 1}),
+        ('Sure: {"x": 1} and more', {"x": 1}),
+        ('```JSON\n{"x": 1}\n```', {"x": 1}),
+        ('[{"x": 1}]', {"x": 1}),
+        ('{broken {"x": 1}', {"x": 1}),
+        ("[1, 2]", None),
+        ("no object", None),
+        ("{" * 100_000, None),
+        ("{x} " * (MAX_OBJECT_STARTS + 1) + '{"x": 1}', None),
+    ],
+)
+def test_json_object_in_finds_the_first_object_within_the_brace_limit(
+    text: str, expected: dict[str, int] | None
+) -> None:
+    assert json_object_in(text) == expected
+
+
+def test_strict_json_parses_plain_json() -> None:
+    assert strict_json(b'{"a": [1, {"b": null}]}') == {"a": [1, {"b": None}]}
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ('{"a": 1, "a": 2}', "the key 'a' appears twice"),
+        ('{"a": NaN}', "NaN is not a JSON number"),
+        ("[Infinity]", "Infinity is not a JSON number"),
+        ("[-Infinity]", "-Infinity is not a JSON number"),
+        ("[" * 100_000 + "]" * 100_000, "nested deeper than 256"),
+    ],
+)
+def test_strict_json_refuses_what_plain_json_would_accept(text: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        strict_json(text)
+
+
+def test_strict_json_limits_depth_itself() -> None:
+    deepest = "[" * MAX_JSON_DEPTH + "]" * MAX_JSON_DEPTH
+    assert strict_json(deepest) is not None
+    with pytest.raises(ValueError, match="nested deeper than 256"):
+        strict_json("[" + deepest + "]")
+    with pytest.raises(ValueError, match="nested deeper than 256"):
+        strict_json(("[" + deepest + "]").encode())
+
+
+def test_brackets_inside_strings_do_not_count_toward_depth() -> None:
+    text = json.dumps({"a": "[" * 1000, "b": ['\\"{' * 500]})
+    assert strict_json(text)["a"] == "[" * 1000
+
+
+def test_many_shallow_brackets_are_not_counted_as_depth() -> None:
+    siblings = "[" + ",".join(["[]"] * 300) + "]"
+    assert len(strict_json(siblings)) == 300
+    deepest_with_siblings = "[" * MAX_JSON_DEPTH + "]" * MAX_JSON_DEPTH
+    text = "[" + ",".join(["{}"] * 300) + "," + deepest_with_siblings[1:-1] + "]"
+    assert len(strict_json(text)) == 301
+    with pytest.raises(ValueError, match="nested deeper than 256"):
+        strict_json("[" + ",".join(["{}"] * 300) + "," + deepest_with_siblings + "]")
+
+
+def test_a_float_literal_that_would_change_names_its_digit_count() -> None:
+    with pytest.raises(
+        UnverifiableValue,
+        match=(
+            r"^core/digest.py: exact_json: a number literal with 20 digits cannot be held "
+            r"exactly as a float, so decoding it would silently change the value; send the "
+            r"amount as a string \(for example a Decimal rendered with str\) instead$"
+        ),
+    ):
+        exact_json('{"amount": 1234567890.1234567890e3}')
+
+
+def test_canonical_json_keeps_non_ascii_text_and_refuses_nan() -> None:
+    assert canonical_json({"이름": "값"}) == '{"이름":"값"}'
+    with pytest.raises(ValueError):
+        canonical_json({"amount": float("nan")})
+    with pytest.raises(ValueError):
+        json_copy({"amount": float("inf")})
+
+
+def test_an_upper_case_exponent_is_counted_like_a_lower_case_one() -> None:
+    with pytest.raises(UnverifiableValue, match=r"a number literal with 20 digits"):
+        exact_json('{"amount": 1234567890.1234567890E3}')
+
+
+def test_a_snapshot_refuses_what_strict_json_could_not_read_back() -> None:
+    deepest: Any = []
+    for _ in range(MAX_JSON_DEPTH - 1):
+        deepest = [deepest]
+    assert strict_json(snapshot_of(deepest).content) == deepest
+    with pytest.raises(UnverifiableValue, match="value: nested deeper than 256"):
+        snapshot_of({"x": deepest})
+    tall: Any = {}
+    for _ in range(5000):
+        tall = {"a": tall}
+    with pytest.raises(UnverifiableValue, match="nested deeper than 256"):
+        snapshot_of(tall)

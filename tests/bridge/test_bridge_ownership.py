@@ -25,7 +25,7 @@ class CountingTransport(httpx2.AsyncBaseTransport):
 
 async def test_an_injected_transport_is_borrowed_and_never_closed() -> None:
     shared = CountingTransport()
-    seam = MediatedHttp("llm", origins=[API], transport=shared)
+    seam = MediatedHttp("llm", origins=[API], transport=shared, kind="model")
     await seam.aclose()
     await seam.aclose()
     assert shared.closed == 0
@@ -34,7 +34,7 @@ async def test_an_injected_transport_is_borrowed_and_never_closed() -> None:
 async def test_app_aclose_leaves_an_application_owned_transport_open() -> None:
     shared = CountingTransport()
     app = App.development(banner=False, summary=False, trace=False, audit=None)
-    app.provider("llm", origins=[API], transport=shared)
+    app.provider("llm", origins=[API], transport=shared, kind="model")
     await app.aclose()
     assert shared.closed == 0
 
@@ -49,7 +49,7 @@ async def test_an_owned_transport_is_closed_exactly_once_on_repeated_and_concurr
         return created[-1]
 
     monkeypatch.setattr(transport_module, "EnvironmentTransport", make)
-    seam = MediatedHttp("llm", origins=[API])
+    seam = MediatedHttp("llm", origins=[API], kind="model")
     await asyncio.gather(seam.aclose(), seam.aclose(), seam.aclose())
     await seam.aclose()
     assert [t.closed for t in created] == [1]
@@ -68,7 +68,7 @@ async def test_concurrent_callers_wait_until_the_owned_transport_is_closed(
 
     owned = Slow()
     monkeypatch.setattr(transport_module, "EnvironmentTransport", lambda: owned)
-    seam = MediatedHttp("llm", origins=[API])
+    seam = MediatedHttp("llm", origins=[API], kind="model")
 
     async def close(name: str) -> None:
         await seam.aclose()
@@ -96,7 +96,7 @@ async def test_the_default_environment_transport_is_owned_and_closed(
         await real_aclose(self)
 
     monkeypatch.setattr(EnvironmentTransport, "aclose", counted)
-    seam = MediatedHttp("llm", origins=[API])
+    seam = MediatedHttp("llm", origins=[API], kind="model")
     assert isinstance(seam._upstream, EnvironmentTransport)
     await seam.aclose()
     await seam.aclose()
@@ -105,7 +105,7 @@ async def test_the_default_environment_transport_is_owned_and_closed(
 
 async def test_the_httpx_bridge_closes_its_own_client_once_and_leaves_the_upstream_open() -> None:
     shared = CountingTransport()
-    seam = MediatedHttp("llm", origins=[API], transport=shared)
+    seam = MediatedHttp("llm", origins=[API], transport=shared, kind="model")
     async with running(seam) as ctx:
         bridge = httpx_transport(seam, ctx)
         await asyncio.gather(bridge.aclose(), bridge.aclose())

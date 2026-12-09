@@ -9,9 +9,9 @@ import pytest
 
 from app_support import Recorded
 from motif.agent import App
+from motif.agent.cli.commands import main
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.devtools.audit_spans import audit_span_trace, trace_audit_as_spans
-from motif.agent.devtools.cli import main
 from motif.agent.devtools.span_trace import SpanNode, span_trace_tree, trace_spans
 from motif.agent.devtools.trace import (
     ExecutionAmbiguous,
@@ -132,7 +132,7 @@ def test_two_executions_of_one_run_id_are_listed_instead_of_merged(
             assert code == 2
             assert captured.out == ""
             lines = captured.err.splitlines()
-            assert lines[0].startswith("devtools/cli.py: trace: run 'dup' has 2 executions in the ")
+            assert lines[0].startswith("cli/commands.py: trace: run 'dup' has 2 executions in the ")
             assert lines[0].endswith("choose one with --execution <number or run_identity>")
             assert [line.split()[0] for line in lines[1:]] == ["1", "2"]
             assert all("_dup_" in line and " started " in line for line in lines[1:])
@@ -199,7 +199,7 @@ def test_an_unknown_execution_is_a_usage_error(
     for source in (["--spans", str(spans)], ["--audit", str(audit)]):
         assert main(["trace", *source, "--run", "dup", "--execution", "3"]) == 2
         err = capsys.readouterr().err
-        assert err.startswith("devtools/cli.py: trace: --execution: run 'dup' has no execution '3'")
+        assert err.startswith("cli/commands.py: trace: --execution: run 'dup' has no execution '3'")
         assert len(err.splitlines()) == 3
         assert main(["trace", *source, "--run", "once", "--execution", "2"]) == 2
         assert "has no execution '2'" in capsys.readouterr().err
@@ -277,7 +277,8 @@ def test_a_log_without_any_run_identity_is_read_as_before(
     assert main(["trace", "--audit", str(oldest), "--run", "dup"]) == 0
     captured = capsys.readouterr()
     assert captured.err == ""
-    assert len(json.loads(captured.out)["operations"]) == 2
+    [run] = json.loads(captured.out)["spans"]
+    assert len(run["children"]) == len(merged.roots) == 2
 
 
 def test_a_child_run_span_parented_in_another_run_is_nested_and_traceable(tmp_path: Path) -> None:

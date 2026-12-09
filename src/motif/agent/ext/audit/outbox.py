@@ -1,4 +1,3 @@
-import json
 import logging
 import os
 from collections.abc import Callable, Mapping, Sequence
@@ -6,12 +5,13 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from motif.agent.core.audit import AuditEvent, AuditUnavailable
+from motif.agent.core.digest import strict_json
 from motif.agent.ext.fileio import (
     OWNER_ONLY_MODE,
+    append_owned,
     fsync_directory,
     lock_exclusive,
     replace_file,
-    write_fully,
 )
 
 MODULE = "ext/audit/outbox.py"
@@ -174,7 +174,7 @@ class OutboxShipper:
 
     def _record_of(self, line: bytes) -> Mapping[str, Any] | None:
         try:
-            record = json.loads(line)
+            record = strict_json(line)
         except (ValueError, RecursionError):
             record = None
         if isinstance(record, dict) and isinstance(record.get("event_id"), str):
@@ -185,16 +185,8 @@ class OutboxShipper:
         return None
 
     def _quarantine(self, lines: list[bytes]) -> None:
-        target = quarantine_path(self._path)
-        existed = target.exists()
-        descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_APPEND, OWNER_ONLY_MODE)
-        try:
-            write_fully(descriptor, b"".join(line + LINE_END for line in lines))
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
-        if not existed:
-            fsync_directory(self._path.resolve().parent)
+        data = b"".join(line + LINE_END for line in lines)
+        append_owned(quarantine_path(self._path), data, durable=True, tighten_exposed=True)
 
     def _record_offset(self, offset: int) -> None:
         replace_file(offset_path(self._path), str(offset).encode("ascii"), ".shipped-")

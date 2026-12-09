@@ -3,7 +3,6 @@ from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
 from typing import Any
 
-from motif.agent.bridge.contract import strict_json
 from motif.agent.bridge.ruleset import (
     DEFAULT_CLIENT_TYPES,
     Endpoint,
@@ -12,6 +11,7 @@ from motif.agent.bridge.ruleset import (
     compile_pattern,
     non_empty,
 )
+from motif.agent.core.digest import strict_json
 
 MODULE = "bridge/ruleset_json.py"
 VERSION = 1

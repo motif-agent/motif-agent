@@ -1,4 +1,3 @@
-import json
 import os
 import re
 import threading
@@ -9,7 +8,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Protocol, Self, runtime_checkable
 
-from motif.agent.core.digest import canonical_json, digest_of_bytes
+from motif.agent.core.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
 from motif.agent.core.runs import forking
 from motif.agent.ext.fileio import (
     OWNER_ONLY_MODE,
@@ -253,7 +252,7 @@ class ChainLog:
 
     def _replay_line(self, line_number: int, raw: bytes) -> None:
         try:
-            record = json.loads(raw.decode("utf-8"))
+            record = strict_json(raw.decode("utf-8"))
         except (ValueError, RecursionError):
             raise self._corrupt(line_number, "line is not valid JSON") from None
         if not isinstance(record, dict):
@@ -268,7 +267,7 @@ class ChainLog:
         if record["prev"] != self._last_hash:
             raise self._corrupt(line_number, "hash chain is broken")
         try:
-            expected_hash = digest_of_bytes(canonical_json(body).encode("utf-8"))
+            expected_hash = digest_of_bytes(canonical_bytes(body))
         except ValueError:
             raise self._corrupt(line_number, "record is not canonically encodable") from None
         if record["hash"] != expected_hash:
@@ -364,7 +363,7 @@ class ChainLog:
 
     def _seal(self, fields: Mapping[str, Any]) -> SealedLine:
         body = {"seq": self._next_sequence, "prev": self._last_hash, **fields}
-        record_hash = digest_of_bytes(canonical_json(body).encode("utf-8"))
+        record_hash = digest_of_bytes(canonical_bytes(body))
         sealed = {**body, "hash": record_hash}
         chain_auth = self._last_auth
         if self._authenticator is not None:

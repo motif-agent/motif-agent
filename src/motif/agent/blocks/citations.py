@@ -3,6 +3,8 @@ import unicodedata
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+MODULE = "blocks/citations.py"
+
 MINIMUM_QUOTE_WORD_CHARACTERS = 6
 WORD_CHARACTER = re.compile(r"\w")
 EVIDENCE_NOT_FOUND = "evidence_not_found"
@@ -59,6 +61,6 @@ def evidence_documents(values: Iterable[Any]) -> dict[str, str]:
         for identifier, text in documents_in(value):
             if found.setdefault(identifier, text) != text:
                 raise EvidenceConflict(
-                    f"blocks/citations.py: evidence: '{identifier}' is given with two texts"
+                    f"{MODULE}: evidence: '{identifier}' is given with two texts"
                 )
     return found

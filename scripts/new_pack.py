@@ -15,12 +15,12 @@ from workspace import pack_projects
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = "scripts/new_pack.py"
-CODES = {"language": ', languages=["{name}"]', "locale": ', locales=["{code}"]'}
+LINK = "[motif-agent](https://github.com/motif-agent/motif-agent)"
 
 PYPROJECT = """[project]
 name = "motif-pack-{name}"
 version = "{version}"
-description = "{description}"
+description = "{title} {group} pack for motif-agent{summary}"
 readme = "README.md"
 requires-python = "{python}"
 license = "Apache-2.0"
@@ -61,7 +61,7 @@ addopts = "--strict-markers"
 
 README = """# motif-pack-{name}
 
-{description}.
+{title} {group} pack for {link}{summary}.
 
 ```bash
 pip install "motif-agent[{name}]"
@@ -104,8 +104,16 @@ def test_every_avoided_word_points_to_a_glossary_name() -> None:
 TEST = """from motif.packs import {name}
 
 
-def test_the_pack_declares_its_name_and_group() -> None:
-    assert ({name}.pack.name, {name}.pack.group) == ("{name}", "{group}")
+def test_the_pack_declares_its_name_group_and_codes() -> None:
+    pack = {name}.pack
+    assert (pack.name, pack.group, pack.license, pack.languages, pack.locales) == (
+        "{name}",
+        "{group}",
+        "Apache-2.0",
+        {languages_tuple},
+        {locales_tuple},
+    )
+    assert pack.declarations.tools == []
 """
 
 
@@ -149,10 +157,32 @@ def registered(text: str, name: str, group: str, version: str) -> str:
     )
 
 
-def scaffold(root: Path, name: str, group: str, description: str | None) -> Path:
+def codes(name: str, group: str, languages: list[str]) -> tuple[list[str], list[str]]:
+    """The declared languages and locales; a locale pack also names the languages it serves."""
+    if group == "language":
+        return [name], []
+    if group == "locale":
+        if not languages:
+            refuse(
+                "languages", "a locale pack names the languages it serves, such as --languages ko"
+            )
+        return languages, [name.upper()]
+    return languages, []
+
+
+def scaffold(
+    root: Path,
+    name: str,
+    group: str,
+    *,
+    title: str | None = None,
+    summary: str | None = None,
+    languages: list[str] | None = None,
+) -> Path:
     """Write the pack project and register it in the root pyproject; returns its folder."""
+    spoken, locales = codes(name, group, languages or [])
     try:
-        Pack(name, group=group)
+        Pack(name, group=group, languages=spoken, locales=locales)
     except SdkError as error:
         refuse("pack", str(error))
     if any(project.name == name for project in pack_projects(root)):
@@ -171,15 +201,23 @@ def scaffold(root: Path, name: str, group: str, description: str | None) -> Path
         "group": group,
         "version": version,
         "python": core["requires-python"],
-        "description": description or f"The {name} pack for motif-agent",
-        "codes": CODES.get(group, "").format(name=name, code=name.upper()),
+        "title": title or name,
+        "summary": f": {summary}" if summary else "",
+        "link": LINK,
+        "codes": "".join(
+            f", {field}={values!r}".replace("'", '"')
+            for field, values in (("locales", locales), ("languages", spoken))
+            if values
+        ),
+        "languages_tuple": repr(tuple(spoken)).replace("'", '"'),
+        "locales_tuple": repr(tuple(locales)).replace("'", '"'),
     }
     (project / "pyproject.toml").write_text(PYPROJECT.format(**fields), encoding="utf-8")
     (project / "README.md").write_text(README.format(**fields), encoding="utf-8")
     shutil.copyfile(root / "LICENSE", project / "LICENSE")
     (source / "__init__.py").write_text(INIT.format(**fields), encoding="utf-8")
     (source / "py.typed").write_text("", encoding="utf-8")
-    (project / "tests" / f"test_{name}_pack.py").write_text(TEST.format(**fields), "utf-8")
+    (project / "tests" / f"test_{name}_tools.py").write_text(TEST.format(**fields), "utf-8")
     if group in GLOSSARY_GROUPS:
         (source / "glossary.py").write_text(GLOSSARY.format(**fields), encoding="utf-8")
         test = project / "tests" / f"test_{name}_glossary.py"
@@ -192,12 +230,23 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("name", help="the pack name, such as ja or iso20022")
     parser.add_argument("--group", required=True, help="language, locale, domain, format, ...")
-    parser.add_argument("--description", help="one line for the pyproject and README")
+    parser.add_argument("--title", help="the name in prose, such as Japanese or Japan")
+    parser.add_argument("--summary", help="what the pack reads or checks, for the README")
+    parser.add_argument(
+        "--languages", default="", help="for a locale pack: comma-separated language codes"
+    )
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--no-lock", action="store_true", help="do not run uv lock and uv sync")
     options = parser.parse_args(argv)
     try:
-        project = scaffold(options.root, options.name, options.group, options.description)
+        project = scaffold(
+            options.root,
+            options.name,
+            options.group,
+            title=options.title,
+            summary=options.summary,
+            languages=[code for code in options.languages.split(",") if code],
+        )
     except ValueError as error:
         print(f"FAIL {error}", file=sys.stderr)
         return 1

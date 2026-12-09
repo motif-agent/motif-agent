@@ -10,6 +10,8 @@ from motif.agent.blocks.repository.model import (
 )
 from motif.agent.sdk import Context, block
 
+MODULE = "blocks/generate/block.py"
+
 
 @block(role="generate", description="Generate text (answer, summary, rewrite)")
 async def generate(
@@ -23,7 +25,7 @@ async def generate(
     attempts: int = 1,
 ) -> str:
     if maximum_length is not None and maximum_length < 1:
-        raise ValueError("blocks/generate/block.py: maximum_length: must be at least 1")
+        raise ValueError(f"{MODULE}: maximum_length: must be at least 1")
     require_attempts(attempts, "blocks/generate/block.py")
     text: dict[str, Any] = {"type": "string", "minLength": 1}
     if maximum_length is not None:

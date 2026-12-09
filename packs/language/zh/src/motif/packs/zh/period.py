@@ -4,6 +4,7 @@ from types import MappingProxyType
 
 from motif.agent.contracts import ParsedPeriod
 from motif.packs.zh import number
+from motif.packs.zh._shared.limits import value_text
 
 MODULE = "packs/zh/period.py"
 FIELDS = ("years", "months", "days")
@@ -40,7 +41,12 @@ HALF_DAYS = ("半天", "半日")
 HALF = "半"
 LINK = "零"
 UNIT = re.compile(
-    "|".join(sorted((*UNITS, *HALVES, *MONTHS_PLUS_HALF, *HALF_DAYS), key=len, reverse=True))
+    "|".join(
+        map(
+            re.escape,
+            sorted((*UNITS, *HALVES, *MONTHS_PLUS_HALF, *HALF_DAYS), key=len, reverse=True),
+        )
+    )
 )
 
 
@@ -105,8 +111,7 @@ def _counted(tally: _Tally, spelling: str, count: str, *, halved: bool) -> None:
 
 def parse(text: str) -> ParsedPeriod:
     """A week is seven days and half a month fifteen; 一年半 is one year and six months."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = value_text(MODULE, "text", text)
     tally = _Tally(text)
     start = len(text) - len(text.lstrip())
     end = len(text.rstrip())

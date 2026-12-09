@@ -1,5 +1,4 @@
 import base64
-import json
 import os
 import threading
 from collections.abc import Callable
@@ -8,11 +7,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Protocol
 
-from motif.agent.core.digest import canonical_json, digest_of_bytes
+from motif.agent.core.checks import require_count
+from motif.agent.core.digest import canonical_json, digest_of_bytes, strict_json
 from motif.agent.core.mediation.kernel import Adapter, Operation, Route
 from motif.agent.core.runs.clock import Clock
 from motif.agent.ext.fileio import fsync_directory, replace_file
 from motif.agent.ext.redaction import redacted
+
+MODULE = "ext/replay/recording.py"
 
 OWNER_ONLY_DIRECTORY = 0o700
 DEFAULT_MAX_RECORDINGS = 10_000
@@ -21,7 +23,6 @@ DEFAULT_MAX_SINGLE_RECORDING_BYTES = 8 * 1024 * 1024
 RECORDING_SUFFIX = ".recording.json"
 TEMPORARY_PREFIX = ".recording-"
 RECORDING_FORMAT = 2
-LEGACY_FORMAT = 1
 ROUTE_PARTS = 3
 
 type RouteKey = tuple[str, str, str]
@@ -49,8 +50,8 @@ class Recording:
     response: bytes | None
     error: str | None
     expires_at: datetime
-    route: RouteKey | None = None
-    occurrence: int | None = None
+    route: RouteKey
+    occurrence: int
 
 
 def route_key(route: Route | RouteKey) -> RouteKey:
@@ -72,14 +73,9 @@ class _CallSequence:
         return route, digest, occurrence
 
 
-def _matching(
-    held: list[Recording], route: Route | RouteKey | None, occurrence: int
-) -> Recording | None:
-    if route is not None:
-        key = route_key(route)
-        return next((r for r in held if r.route == key and r.occurrence == occurrence), None)
-    legacy = [r for r in held if r.route is None]
-    return legacy[occurrence] if occurrence < len(legacy) else None
+def _matching(held: list[Recording], route: Route | RouteKey, occurrence: int) -> Recording | None:
+    key = route_key(route)
+    return next((r for r in held if r.route == key and r.occurrence == occurrence), None)
 
 
 @dataclass(frozen=True)
@@ -92,8 +88,8 @@ class RecordingEntry:
     model_id: str
     prompt_version: str
     recorded_at: datetime
-    route: RouteKey | None = None
-    occurrence: int | None = None
+    route: RouteKey
+    occurrence: int
 
 
 class RecordingLog(Protocol):
@@ -124,7 +120,7 @@ def _recording_bytes(recording: Recording) -> int:
 
 def _require_reader(readers: frozenset[str], reader: str) -> None:
     if reader not in readers:
-        raise VaultAccessDenied(f"ext/replay/recording.py: vault: reader '{reader}' is not allowed")
+        raise VaultAccessDenied(f"{MODULE}: vault: reader '{reader}' is not allowed")
 
 
 class RecordVault:
@@ -137,10 +133,8 @@ class RecordVault:
         max_recordings: int = DEFAULT_MAX_RECORDINGS,
         max_bytes: int = DEFAULT_MAX_RECORDING_BYTES,
     ) -> None:
-        if max_recordings < 1:
-            raise ValueError("ext/replay/recording.py: max_recordings: must be at least 1")
-        if max_bytes < 1:
-            raise ValueError("ext/replay/recording.py: max_bytes: must be at least 1")
+        require_count("ext/replay/recording.py", "max_recordings", max_recordings, at_least=1)
+        require_count("ext/replay/recording.py", "max_bytes", max_bytes, at_least=1)
         self._clock = clock
         self._retention = retention
         self._readers = readers
@@ -158,10 +152,10 @@ class RecordVault:
         response: bytes | None,
         error: str | None,
         *,
-        route: Route | RouteKey | None = None,
-        occurrence: int | None = None,
+        route: Route | RouteKey,
+        occurrence: int,
     ) -> None:
-        key, occurrence = _identity(route, occurrence)
+        key = _identity(route, occurrence)
         with self._lock:
             expires_at = self._clock() + self._retention
             recording = Recording(call_id, request, response, error, expires_at, key, occurrence)
@@ -169,7 +163,7 @@ class RecordVault:
             self._purge_expired()
             if self._count >= self._max_recordings or self._bytes + size > self._max_bytes:
                 raise VaultCapacityExceeded(
-                    f"ext/replay/recording.py: vault: capacity exceeded: {self._count} recordings "
+                    f"{MODULE}: vault: capacity exceeded: {self._count} recordings "
                     "and "
                     f"{self._bytes} bytes are held (limits {self._max_recordings} and "
                     f"{self._max_bytes}); recording '{call_id}' is refused"
@@ -192,7 +186,7 @@ class RecordVault:
         request_digest: str,
         occurrence: int,
         *,
-        route: Route | RouteKey | None = None,
+        route: Route | RouteKey,
     ) -> Recording | None:
         _require_reader(self._readers, reader)
         now = self._clock()
@@ -227,37 +221,27 @@ def _decoded(text: object) -> bytes | None:
     return None if text is None else base64.b64decode(str(text), validate=True)
 
 
-def _identity(
-    route: Route | RouteKey | None, occurrence: int | None
-) -> tuple[RouteKey | None, int | None]:
-    if route is None:
-        return None, None
-    if occurrence is None or occurrence < 0:
-        raise ValueError(
-            "ext/replay/recording.py: occurrence: a recording with a route needs an occurrence "
-            "of at least 0"
-        )
-    return route_key(route), occurrence
+def _identity(route: Route | RouteKey, occurrence: int) -> RouteKey:
+    if type(occurrence) is not int or occurrence < 0:
+        raise ValueError(f"{MODULE}: occurrence: must be an integer of at least 0")
+    return route_key(route)
 
 
-def _stored_identity(document: dict[str, object]) -> tuple[RouteKey | None, int | None]:
-    if "format" not in document:
-        return None, None
-    if document["format"] != RECORDING_FORMAT:
+def _stored_identity(document: dict[str, object]) -> tuple[RouteKey, int]:
+    if document.get("format") != RECORDING_FORMAT:
         raise ValueError(
-            f"ext/replay/recording.py: unsupported recording format {document['format']!r}"
+            f"{MODULE}: recording format {document.get('format')!r} is not "
+            f"{RECORDING_FORMAT}; recordings without a route are no longer read, record again"
         )
     route, occurrence = document["route"], document["occurrence"]
-    if route is None and occurrence is None:
-        return None, None
     if (
         not isinstance(route, list)
         or len(route) != ROUTE_PARTS
         or not all(isinstance(part, str) for part in route)
     ):
-        raise ValueError("ext/replay/recording.py: route must be [kind, resource, action]")
+        raise ValueError(f"{MODULE}: route must be [kind, resource, action]")
     if type(occurrence) is not int or occurrence < 0:
-        raise ValueError("ext/replay/recording.py: occurrence must be an integer of at least 0")
+        raise ValueError(f"{MODULE}: occurrence must be an integer of at least 0")
     return (route[0], route[1], route[2]), occurrence
 
 
@@ -272,10 +256,10 @@ class FileRecordVault:
         max_recordings: int = DEFAULT_MAX_RECORDINGS,
         max_recording_bytes: int = DEFAULT_MAX_SINGLE_RECORDING_BYTES,
     ) -> None:
-        if max_recordings < 1:
-            raise ValueError("ext/replay/recording.py: max_recordings: must be at least 1")
-        if max_recording_bytes < 1:
-            raise ValueError("ext/replay/recording.py: max_recording_bytes: must be at least 1")
+        require_count("ext/replay/recording.py", "max_recordings", max_recordings, at_least=1)
+        require_count(
+            "ext/replay/recording.py", "max_recording_bytes", max_recording_bytes, at_least=1
+        )
         self._directory = Path(directory)
         self._directory.mkdir(mode=OWNER_ONLY_DIRECTORY, parents=True, exist_ok=True)
         os.chmod(self._directory, OWNER_ONLY_DIRECTORY)
@@ -306,16 +290,18 @@ class FileRecordVault:
         response: bytes | None,
         error: str | None,
         *,
-        route: Route | RouteKey | None = None,
-        occurrence: int | None = None,
+        route: Route | RouteKey,
+        occurrence: int,
     ) -> None:
-        key, occurrence = _identity(route, occurrence)
+        key = _identity(route, occurrence)
         with self._lock:
             expires_at = self._clock() + self._retention
-            size = _recording_bytes(Recording(call_id, request, response, error, expires_at))
+            size = _recording_bytes(
+                Recording(call_id, request, response, error, expires_at, key, occurrence)
+            )
             if size > self._max_recording_bytes:
                 raise VaultCapacityExceeded(
-                    f"ext/replay/recording.py: vault: recording too large: {size} bytes "
+                    f"{MODULE}: vault: recording too large: {size} bytes "
                     f"(limit {self._max_recording_bytes}); recording '{call_id}' is refused"
                 )
             if len(self._files()) >= self._max_recordings:
@@ -323,7 +309,7 @@ class FileRecordVault:
             held = len(self._files())
             if held >= self._max_recordings:
                 raise VaultCapacityExceeded(
-                    f"ext/replay/recording.py: vault: capacity exceeded: {held} recordings are "
+                    f"{MODULE}: vault: capacity exceeded: {held} recordings are "
                     "held "
                     f"(limit {self._max_recordings}); recording '{call_id}' is refused"
                 )
@@ -348,10 +334,10 @@ class FileRecordVault:
 
     def _load(self, path: Path) -> tuple[str, Recording]:
         try:
-            document = json.loads(path.read_bytes())
+            document = strict_json(path.read_bytes())
             request = _decoded(document["request"])
             if request is None or digest_of_bytes(request) != document["request_digest"]:
-                raise ValueError("ext/replay/recording.py: request does not match its digest")
+                raise ValueError(f"{MODULE}: request does not match its digest")
             route, occurrence = _stored_identity(document)
             recording = Recording(
                 str(document["call_id"]),
@@ -362,9 +348,9 @@ class FileRecordVault:
                 route,
                 occurrence,
             )
-        except (ValueError, KeyError, TypeError) as error:
+        except (ValueError, KeyError, TypeError, RecursionError) as error:
             raise RecordingCorrupt(
-                f"ext/replay/recording.py: vault: recording '{path.name}' cannot be read"
+                f"{MODULE}: vault: recording '{path.name}' cannot be read"
             ) from error
         return str(document["request_digest"]), recording
 
@@ -383,7 +369,7 @@ class FileRecordVault:
         request_digest: str,
         occurrence: int,
         *,
-        route: Route | RouteKey | None = None,
+        route: Route | RouteKey,
     ) -> Recording | None:
         _require_reader(self._readers, reader)
         candidates = [r for digest, r in self._unexpired() if digest == request_digest]
@@ -480,14 +466,11 @@ class Replayer:
         *,
         reader: str = "replay",
         fallback: Adapter | None = None,
-        legacy_route: Route | RouteKey | None = None,
     ) -> None:
         self._vault = vault
         self._reader = reader
         self._fallback = fallback
-        self._legacy_route = None if legacy_route is None else route_key(legacy_route)
         self._calls = _CallSequence()
-        self._legacy_seen: dict[str, int] = {}
         self.hits = 0
         self.misses = 0
         self.live_calls = 0
@@ -497,8 +480,6 @@ class Replayer:
             route, digest, occurrence = self._calls.start(content, operation)
             recording = self._vault.find(self._reader, digest, occurrence, route=route)
             if recording is None:
-                recording = self._legacy(route, digest)
-            if recording is None:
                 return await self._miss(route, digest, content, operation)
             self.hits += 1
             if recording.response is None:
@@ -507,27 +488,14 @@ class Replayer:
 
         return call
 
-    def _legacy(self, route: RouteKey, digest: str) -> Recording | None:
-        if route != self._legacy_route:
-            return None
-        occurrence = self._legacy_seen.get(digest, 0)
-        self._legacy_seen[digest] = occurrence + 1
-        return self._vault.find(self._reader, digest, occurrence)
-
     async def _miss(
         self, route: RouteKey, digest: str, content: bytes, operation: Operation
     ) -> bytes:
         self.misses += 1
         if self._fallback is None:
-            hint = ""
-            if self._legacy_route is None and self._vault.find(self._reader, digest, 0):
-                hint = (
-                    "; a recording without a route (an older format) has this digest and is "
-                    "used only for the one route given as legacy_route"
-                )
             raise ReplayMiss(
-                f"ext/replay/recording.py: request: no recording for digest {digest[:12]} "
-                f"on route {':'.join(route)}{hint}"
+                f"{MODULE}: request: no recording for digest {digest[:12]} "
+                f"on route {':'.join(route)}"
             )
         self.live_calls += 1
         return await self._fallback(content, operation)

@@ -8,7 +8,7 @@ import tokenize
 from collections.abc import Iterator
 from pathlib import Path
 
-from workspace import motif_relative, motif_roots, pack_projects, pack_sources
+from workspace import motif_relative, motif_roots, pack_code, pack_projects, pack_sources
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
@@ -28,13 +28,10 @@ TIME_READS = frozenset({"time", "time_ns"})
 MUTABLE = (ast.Dict, ast.List, ast.Set, ast.DictComp, ast.ListComp, ast.SetComp)
 MUTABLE_CALLS = frozenset({"dict", "list", "set"})
 CONSTANT = re.compile(r"^[A-Z][A-Z0-9_]*$")
-CLOCK_OWNERS = frozenset(
-    {
-        "agent/core/policy/bundle.py",
-        "agent/devtools/manifest.py",
-        "agent/sdk/execution/runtime.py",
-    }
-)
+CLOCK_OWNERS = frozenset({"agent/core/runs/clock.py"})
+JSON_OWNER = "agent/core/digest.py"
+ID_OWNER = "agent/core/runs/ids.py"
+RANDOM_IDS = frozenset({"uuid1", "uuid4", "uuid7"})
 RAISED = frozenset({"ValueError", "TypeError", "SdkError"})
 MAX_PACK_MODULE_LINES = 300
 MAX_TOOLS_LINES = 150
@@ -55,6 +52,13 @@ def comment_problems(path: Path) -> Iterator[str]:
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
         if token.type == tokenize.COMMENT and not DIRECTIVE.fullmatch(token.string):
             yield f"{relative(path)}:{token.start[0]}: a comment; name and structure explain code"
+
+
+def noqa_problems(path: Path) -> Iterator[str]:
+    source = path.read_text(encoding="utf-8")
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        if token.type == tokenize.COMMENT and "noqa" in token.string and " -- " not in token.string:
+            yield f"{relative(path)}:{token.start[0]}: a noqa needs a reason after ' -- '"
 
 
 def docstring_problems(path: Path) -> Iterator[str]:
@@ -92,6 +96,8 @@ def module_paths() -> frozenset[str]:
     return frozenset(found | {path.removeprefix("agent/") for path in found})
 
 
+ANY_DIGIT = "\\d"
+STRING_TOKENS = frozenset({tokenize.STRING, getattr(tokenize, "FSTRING_MIDDLE", tokenize.STRING)})
 COMPUTED_PREFIX = re.compile(r"^\{([^{}]+)\}:")
 COMPUTED_PATHS = frozenset(
     {"BLOCK", "MODULE", "module", "policy.module", "self.module", "source_file"}
@@ -133,11 +139,60 @@ def message_problems(path: Path, known: frozenset[str]) -> Iterator[str]:
             yield f"{relative(path)}:{node.lineno}: an error message starts with '<module path>: '"
 
 
-def pack_problems(path: Path) -> Iterator[str]:
+def own_path_problems(path: Path) -> Iterator[str]:
+    own = motif_relative(path.resolve(), ROOT)
+    if own is None:
+        return
+    prefix = f"{own.removeprefix('agent/')}: "
     tree = ast.parse(path.read_text(encoding="utf-8"))
+    lines = sorted(
+        {
+            node.lineno
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and node.value.startswith(prefix)
+        }
+    )
+    for line in lines:
+        yield f"{relative(path)}:{line}: write the module path as {{MODULE}}, not as text"
+
+
+def pack_problems(path: Path) -> Iterator[str]:
+    source = path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "float":
             yield f"{relative(path)}:{node.lineno}: float() in a pack; amounts are Decimal"
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        if token.type in STRING_TOKENS and ANY_DIGIT in token.string:
+            yield (
+                f"{relative(path)}:{token.start[0]}: \\d in a pack matches the digits of every "
+                "script; write [0-9] and fold full-width digits with _shared.digits"
+            )
+
+
+def reads_json(node: ast.AST) -> bool:
+    if isinstance(node, ast.Name | ast.Attribute):
+        return (node.id if isinstance(node, ast.Name) else node.attr) == "JSONDecoder"
+    if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+        return False
+    target = node.func
+    if getattr(target.value, "id", None) == "json" and target.attr in {"load", "loads"}:
+        return True
+    return target.attr == "json" and not node.args and not node.keywords
+
+
+def json_problems(path: Path) -> Iterator[str]:
+    if motif_relative(path, ROOT, SOURCE) == JSON_OWNER:
+        return
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if reads_json(node):
+            line = getattr(node, "lineno", 0)
+            yield (
+                f"{relative(path)}:{line}: read JSON with strict_json or json_value_of "
+                "from motif.agent.core.digest"
+            )
 
 
 def mutable_problems(path: Path) -> Iterator[str]:
@@ -194,6 +249,21 @@ def reads_clock(call: ast.Call, names: tuple[set[str], set[str], set[str], set[s
             and owner.value.id in modules
         )
     return function.attr in TIME_READS and isinstance(owner, ast.Name) and owner.id in times
+
+
+def id_problems(path: Path) -> Iterator[str]:
+    if motif_relative(path, ROOT, SOURCE) == ID_OWNER:
+        return
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = getattr(node.func, "attr", getattr(node.func, "id", None))
+        if name in RANDOM_IDS:
+            yield (
+                f"{relative(path)}:{node.lineno}: make identifiers with core.runs.ids.new_id "
+                "and secrets with the secrets module"
+            )
 
 
 def clock_problems(path: Path) -> Iterator[str]:
@@ -282,13 +352,18 @@ def problems() -> list[str]:
     for path in python_files(ROOT / "src", ROOT / "scripts", ROOT / "tests", ROOT / "packs"):
         found += comment_problems(path)
     known = module_paths()
-    for path in python_files(ROOT / "src", *(project.directory / "src" for project in projects)):
+    sources = (ROOT / "src", *(project.directory / "src" for project in projects))
+    for path in python_files(*sources, *pack_code(ROOT)[len(projects) :]):
         found += docstring_problems(path)
+        found += noqa_problems(path)
         found += clock_problems(path)
-        found += message_problems(path, known)
-    for path in python_files(*(directory for _, directory in pack_sources(ROOT))):
-        found += pack_problems(path)
+        found += id_problems(path)
+        found += json_problems(path)
         found += mutable_problems(path)
+        found += message_problems(path, known)
+        found += own_path_problems(path)
+    for path in python_files(*pack_code(ROOT)):
+        found += pack_problems(path)
     for path in python_files(ROOT / "tests", *(project.tests for project in projects)):
         found += test_name_problems(path)
     return found

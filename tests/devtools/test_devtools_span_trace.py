@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.devtools.cli import main
+from motif.agent.cli.commands import main
 from motif.agent.devtools.span_trace import build_span_trace, read_spans, trace_spans
 from otel_support import file_runtime, top
 
@@ -210,7 +210,7 @@ def test_a_run_missing_from_the_file_is_a_failure(
 ) -> None:
     assert main(["trace", "--spans", str(spans_file), "--run", "absent"]) == 1
     assert capsys.readouterr().err == (
-        f"devtools/cli.py: trace: run 'absent' has no spans in {spans_file}\n"
+        f"cli/commands.py: trace: run 'absent' has no spans in {spans_file}\n"
     )
 
 
@@ -232,7 +232,7 @@ def test_wrong_trace_arguments_are_usage_errors(
     arguments: list[str], message: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert main(["trace", *arguments]) == 2
-    assert capsys.readouterr().err == f"devtools/cli.py: trace: {message}\n"
+    assert capsys.readouterr().err == f"cli/commands.py: trace: {message}\n"
 
 
 def test_trace_help_names_both_sources(capsys: pytest.CaptureFixture[str]) -> None:
@@ -247,3 +247,10 @@ def test_the_trace_function_matches_the_cli_and_counts_spans(spans_file: Path) -
     assert trace.run_id == "demo"
     assert len(trace.roots) == 1
     assert build_span_trace(read_spans(spans_file), "nobody").roots == ()
+
+
+def test_a_deeply_nested_line_is_reported_as_invalid_not_raised(tmp_path: Path) -> None:
+    path = tmp_path / "deep.jsonl"
+    path.write_text("[" * 100_000 + "]" * 100_000 + "\n", encoding="utf-8")
+    read = read_spans(path)
+    assert read.spans == () and read.invalid_lines == (1,)

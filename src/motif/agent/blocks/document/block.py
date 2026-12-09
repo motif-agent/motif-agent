@@ -19,6 +19,8 @@ from motif.agent.blocks.repository.model import (
 )
 from motif.agent.sdk import Context, block
 
+MODULE = "blocks/document/block.py"
+
 DEFAULT_PROMPT = (
     "Extract the document text faithfully. Return a JSON object with 'pages' "
     "containing consecutive 1-based page numbers and text. Do not invent content."
@@ -37,7 +39,7 @@ def _accepted(provider: object) -> frozenset[str]:
         return MEDIA_TYPES
     if not isinstance(provider, ParserProvider):
         raise ValueError(
-            "blocks/document/block.py: provider: must be a ModelProvider or a "
+            f"{MODULE}: provider: must be a ModelProvider or a "
             f"ParserProvider, not {type(provider).__name__}"
         )
     media_types = provider.media_types
@@ -45,8 +47,7 @@ def _accepted(provider: object) -> frozenset[str]:
         isinstance(media_type, str) for media_type in media_types
     ):
         raise ValueError(
-            "blocks/document/block.py: provider: media_types must be a frozenset of "
-            "media type strings"
+            f"{MODULE}: provider: media_types must be a frozenset of media type strings"
         )
     return media_types
 

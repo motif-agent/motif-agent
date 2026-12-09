@@ -1,6 +1,6 @@
 [project]
 name = "motif-agent"
-version = "0.2.0"
+version = "0.3.0"
 description = "Contract-based runtime that mediates agent model and tool calls"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -23,7 +23,7 @@ Documentation = "https://motif-agent.github.io/motif-doc/"
 Repository = "https://github.com/motif-agent/motif-agent"
 
 [project.scripts]
-motif-agent = "motif.agent.devtools.cli:main"
+motif-agent = "motif.agent.cli.commands:main"
 
 [project.optional-dependencies]
 pymupdf = ["pymupdf>=1.24"]
@@ -45,25 +45,26 @@ cohere = ["cohere>=5.0", "httpx>=0.28", "httpx2>=2,<3"]
 bedrock = ["boto3>=1.35"]
 ollama = ["ollama>=0.4.7", "httpx>=0.28", "httpx2>=2,<3"]
 fastapi = ["fastapi>=0.110"]
-ko = ["motif-pack-ko==0.2.0"]
-kr = ["motif-pack-kr==0.2.0"]
-zh = ["motif-pack-zh==0.2.0"]
-en = ["motif-pack-en==0.2.0"]
-finance = ["motif-pack-finance==0.2.0"]
-hwpx = ["motif-pack-hwpx==0.2.0"]
-dart = ["motif-pack-dart==0.2.0"]
+ko = ["motif-pack-ko==0.3.0"]
+kr = ["motif-pack-kr==0.3.0"]
+zh = ["motif-pack-zh==0.3.0"]
+en = ["motif-pack-en==0.3.0"]
+finance = ["motif-pack-finance==0.3.0"]
+hwpx = ["motif-pack-hwpx==0.3.0"]
+dart = ["motif-pack-dart==0.3.0"]
 all = [
-    "motif-pack-ko==0.2.0",
-    "motif-pack-kr==0.2.0",
-    "motif-pack-zh==0.2.0",
-    "motif-pack-en==0.2.0",
-    "motif-pack-finance==0.2.0",
-    "motif-pack-hwpx==0.2.0",
-    "motif-pack-dart==0.2.0",
+    "motif-pack-ko==0.3.0",
+    "motif-pack-kr==0.3.0",
+    "motif-pack-zh==0.3.0",
+    "motif-pack-en==0.3.0",
+    "motif-pack-finance==0.3.0",
+    "motif-pack-hwpx==0.3.0",
+    "motif-pack-dart==0.3.0",
 ]
 
 [tool.uv.workspace]
 members = ["packs/*/*"]
+exclude = ["packs/_shared/*"]
 
 [tool.uv.sources]
 motif-agent = { workspace = true }
@@ -81,6 +82,8 @@ dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.24",
     "pytest-cov>=5",
+    "hypothesis>=6.100",
+    "vulture>=2.11,<3",
     "ruff>=0.6",
     "mypy>=1.11",
     "cryptography>=43",
@@ -152,14 +155,60 @@ max-positional-args = 4
 ban-relative-imports = "all"
 
 [tool.ruff.lint.per-file-ignores]
-"src/**" = ["C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "RUF100"]
+"src/**" = ["PLR0913"]
 "scripts/**" = ["T20", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "RUF100"]
 "tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "RUF100"]
 "packs/*/*/tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002"]
-"src/motif/agent/devtools/cli.py" = ["T20"]
+"src/motif/agent/cli/commands.py" = ["T20", "FBT001", "PLR0917"]
 "src/motif/agent/app/application.py" = ["T20"]
-"src/motif/agent/app/trace.py" = ["T20"]
+"src/motif/agent/app/trace.py" = ["T20", "FBT001"]
 "src/motif/agent/core/runs/forking.py" = ["T20"]
+"src/motif/agent/blocks/answer/service.py" = ["PLR0917"]
+"src/motif/agent/blocks/batch/service.py" = ["PLR0917"]
+"src/motif/agent/blocks/classify/block.py" = ["FBT001", "PLR0917"]
+"src/motif/agent/blocks/classify/service.py" = ["PLR0917"]
+"src/motif/agent/blocks/context/service.py" = ["PLR0917"]
+"src/motif/agent/blocks/date/block.py" = ["PLR0917"]
+"src/motif/agent/blocks/date/service.py" = ["PLR0917"]
+"src/motif/agent/blocks/extract/block.py" = ["PLR0917"]
+"src/motif/agent/blocks/extract/service.py" = ["PLR0917"]
+"src/motif/agent/blocks/output/service.py" = ["PLR0917"]
+"src/motif/agent/blocks/reconcile/service.py" = ["PLR0917"]
+"src/motif/agent/blocks/repository/model.py" = ["PLR0917"]
+"src/motif/agent/blocks/route/block.py" = ["PLR0917"]
+"src/motif/agent/blocks/route/service.py" = ["PLR0917"]
+"src/motif/agent/blocks/sql/service.py" = ["PLR0917"]
+"src/motif/agent/bridge/ruleset_recorder.py" = ["FBT001"]
+"src/motif/agent/core/assurance/release.py" = ["FBT001", "PLR0917"]
+"src/motif/agent/core/audit.py" = ["PLR0917"]
+"src/motif/agent/core/mediation/permission.py" = ["PLR0917"]
+"src/motif/agent/core/mediation/principal.py" = ["PLR0917"]
+"src/motif/agent/core/policy/bundle.py" = ["FBT001", "PLR0917"]
+"src/motif/agent/devtools/audit_spans.py" = ["FBT001", "PLR0917"]
+"src/motif/agent/devtools/checks.py" = ["FBT001"]
+"src/motif/agent/devtools/manifest_graph.py" = ["PLR0917"]
+"src/motif/agent/devtools/slots.py" = ["FBT001"]
+"src/motif/agent/devtools/span_trace.py" = ["FBT001"]
+"src/motif/agent/ext/analysis/analyzer.py" = ["FBT001"]
+"src/motif/agent/ext/analysis/calls.py" = ["FBT001", "PLR0917"]
+"src/motif/agent/ext/analysis/facts.py" = ["PLR0917"]
+"src/motif/agent/ext/integrations/otel.py" = ["FBT001", "PLR0917"]
+"src/motif/agent/ext/replay/recording.py" = ["PLR0917"]
+"src/motif/agent/ext/storage/postgres.py" = ["FBT001"]
+"src/motif/agent/ext/trust/authoring.py" = ["PLR0917"]
+"src/motif/agent/recipes/document_extraction.py" = ["FBT001", "PLR0917"]
+"src/motif/agent/recipes/hybrid_search.py" = ["FBT001", "PLR0917"]
+"src/motif/agent/recipes/slot_filling.py" = ["PLR0917"]
+"src/motif/agent/sdk/agents/decorators.py" = ["PLR0917"]
+"src/motif/agent/sdk/agents/delegation.py" = ["PLR0917"]
+"src/motif/agent/sdk/agents/verifier_shape.py" = ["FBT001"]
+"src/motif/agent/sdk/audit/emitter.py" = ["FBT001", "PLR0917"]
+"src/motif/agent/sdk/execution/backend.py" = ["FBT001", "PLR0917"]
+"src/motif/agent/sdk/execution/runtime.py" = ["PLR0917"]
+"src/motif/agent/sdk/release/gate.py" = ["PLR0917"]
+"src/motif/agent/sdk/release/verification.py" = ["PLR0917"]
+"src/motif/agent/sdk/security/report.py" = ["FBT001"]
+"src/motif/agent/sdk/security/signing.py" = ["PLR0917"]
 
 [tool.mypy]
 strict = true
@@ -180,10 +229,6 @@ mypy_path = [
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["fastapi", "fastapi.*", "starlette", "starlette.*"]
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
 module = ["ext.test_ext_fastapi"]
 disallow_untyped_decorators = false
 
@@ -201,4 +246,35 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests", "packs"]
 pythonpath = ["scripts"]
-addopts = "--strict-markers"
+addopts = "--strict-markers --ignore=packs/_shared"
+
+[tool.mutmut]
+paths_to_mutate = [
+    "src/motif/agent/core/digest.py",
+    "src/motif/agent/core/values.py",
+    "src/motif/agent/core/checks.py",
+    "src/motif/agent/core/text.py",
+]
+tests_dir = ["tests/core/", "tests/blocks/test_blocks_values.py"]
+also_copy = ["src/motif/", "tests/", "scripts/"]
+pytest_add_cli_args = ["-p", "no:randomly", "-q", "-x"]
+
+[tool.vulture]
+paths = ["src", "packs", "tests", "scripts"]
+exclude = ["mutants/"]
+min_confidence = 60
+ignore_decorators = ["@pytest.fixture", "@*.fixture", "@agent", "@*.agent", "@*.block", "@*.tool", "@register", "@*.verifier", "@*.check", "@*.post"]
+ignore_names = [
+    "amt", "exc", "error_type", "memo", "run_manager", "timeout_millis", "tool_use_id",
+    "traceback",
+    "CharacterDataHandler", "EndElementHandler", "EntityDeclHandler", "StartDoctypeDeclHandler",
+    "StartElementHandler",
+    "_generate",
+    "adapter_generation", "execution_denied", "last_payment", "policy_epoch", "previous_term",
+    "ANY_OF", "CONTROLLED_RELEASE", "FILESYSTEM_RESTRICTION", "INTERNAL", "RESTRICTED",
+    "SERVICE", "STATE_WRITE", "SUPERSEDED", "TRUSTED_RECEIPT_ISSUER", "UNREGISTERED",
+    "Span", "cryptography",
+    "pytestmark", "do_GET", "log_message", "protocol_version", "_arun", "flush",
+    "addresses", "calls_", "params", "model_bytes_per_request", "RED", "BLUE", "USD",
+    "MISNAMED", "NOT_A_PACK", "unlisted",
+]

@@ -1,4 +1,3 @@
-import json
 from collections.abc import Sequence
 from typing import Any
 
@@ -26,7 +25,7 @@ class SqlPolicyVerifier:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
-        sql = self._sql_in(json.loads(subject.content))
+        sql = self._sql_in(subject.value)
         found = (SQL_MISSING,) if sql is None else violations(sql, self._policy)
         if found:
             return VerificationResult(

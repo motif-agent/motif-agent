@@ -6,10 +6,10 @@ from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from http import HTTPStatus
-from urllib.parse import urlsplit
 
 from motif.agent.bridge.contract import Owned, RequestRefused
-from motif.agent.bridge.transport import MediatedHttp
+from motif.agent.bridge.transport import MediatedHttp, bare_origin
+from motif.agent.core.checks import require_count
 from motif.agent.core.effects import MediatedContext
 from motif.agent.core.mediation.kernel import MediationDenied
 
@@ -306,7 +306,7 @@ class _ModelProxy:
                 "permission_error",
                 f"{MODULE}: request: refused by mediation: {refusal}",
             )
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- an upstream failure becomes a 502 answer to the SDK
             return _error_answer(
                 HTTPStatus.BAD_GATEWAY,
                 "api_error",
@@ -374,12 +374,8 @@ class _ModelProxy:
 
 
 def _checked_upstream(upstream: str) -> str:
-    parts = urlsplit(upstream)
-    if parts.scheme not in {"https", "http"} or not parts.netloc:
-        raise ValueError(f"{MODULE}: upstream: must be an absolute http(s) URL")
-    if parts.path not in {"", "/"} or parts.query or parts.fragment:
-        raise ValueError(f"{MODULE}: upstream: must not carry a path, query or fragment")
-    return f"{parts.scheme}://{parts.netloc}"
+    parsed = bare_origin(MODULE, "upstream", upstream)
+    return f"{parsed.scheme}://{parsed.netloc.decode('ascii')}"
 
 
 @asynccontextmanager
@@ -397,8 +393,7 @@ async def model_proxy(
         raise ValueError(f"{MODULE}: api_key: must be non-empty")
     if read_timeout <= 0:
         raise ValueError(f"{MODULE}: read_timeout: must be positive")
-    if max_connections < 1:
-        raise ValueError(f"{MODULE}: max_connections: must be at least 1")
+    require_count(MODULE, "max_connections", max_connections, at_least=1)
     upstream = _checked_upstream(upstream)
     if not seam.allows(upstream):
         raise ValueError(f"{MODULE}: upstream: '{upstream}' is not one of the seam's origins")

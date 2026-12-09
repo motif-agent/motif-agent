@@ -6,6 +6,8 @@ from decimal import Decimal
 from enum import Enum
 from typing import Any
 
+MODULE = "core/values.py"
+
 MAX_CACHED_CLASSES = 256
 JSON_SCALARS = (str, int, float, bool, type(None))
 
@@ -18,7 +20,7 @@ class Refused(TypeError):
 
 
 def refused(path: str, reason: str) -> TypeError:
-    return TypeError(f"blocks/values.py: {path}: {reason}")
+    return TypeError(f"{MODULE}: {path}: {reason}")
 
 
 def json_value(value: Any) -> Any:
@@ -27,6 +29,14 @@ def json_value(value: Any) -> Any:
     except Refused as refusal:
         path = "value" + "".join(reversed(refusal.located))
         raise refused(path, refusal.reason) from refusal.__cause__
+
+
+def json_object(value: Any) -> dict[str, Any]:
+    """``json_value`` for a value whose JSON form is an object, such as a frozen dataclass."""
+    result = json_value(value)
+    if not isinstance(result, dict):
+        raise refused("value", f"{type(value).__name__} has no JSON object form")
+    return result
 
 
 @functools.lru_cache(maxsize=MAX_CACHED_CLASSES)
@@ -39,7 +49,7 @@ def within(segment: str, refusal: Refused) -> Refused:
     return refusal
 
 
-def converted(value: Any) -> Any:
+def converted(value: Any) -> Any:  # noqa: C901, PLR0912 -- an ordered isinstance dispatch; the order decides the branch
     kind: Any = type(value)
     if kind is str or kind is int or kind is float or kind is bool or value is None:
         return value
@@ -99,3 +109,6 @@ def converted_items(value: Any) -> list[Any]:
         except Refused as refusal:
             raise within(f"[{index}]", refusal) from refusal.__cause__
     return result
+
+
+__all__ = ["json_object", "json_value"]

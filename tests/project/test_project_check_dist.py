@@ -68,7 +68,8 @@ def sdist_names(distribution: checker.Distribution) -> list[str]:
     sources = [f"src/{name}" for name in checker.source_files(distribution)]
     tests = [
         path.relative_to(distribution.directory).as_posix()
-        for path in (distribution.directory / "tests").rglob("test_*.py")
+        for path in checker.files_under(distribution.directory / "tests")
+        if path.name.startswith("test_") and path.suffix == ".py"
     ]
     return [*required, *sources, *tests]
 

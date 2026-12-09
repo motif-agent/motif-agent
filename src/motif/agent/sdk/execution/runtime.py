@@ -2,7 +2,6 @@ import asyncio
 import logging
 import math
 import os
-import uuid
 import warnings
 from collections.abc import (
     AsyncIterator,
@@ -14,7 +13,7 @@ from collections.abc import (
 )
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Literal
@@ -76,7 +75,8 @@ from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.policy.bundle import layer_to_json
 from motif.agent.core.policy.layers import PolicyLayer
-from motif.agent.core.runs.clock import Clock
+from motif.agent.core.runs.clock import Clock, wall_clock
+from motif.agent.core.runs.ids import new_id
 from motif.agent.core.runs.run_identity import (
     RUN_CAPACITY_EXCEEDED,
     RUN_ID_ACTIVE,
@@ -111,23 +111,17 @@ from motif.agent.sdk.errors import (
     RunCapacityExceeded,
     RunIdActive,
     RuntimeClosed,
+    SdkError,
     SdkWarning,
 )
-from motif.agent.sdk.errors import SdkError as SdkError
 from motif.agent.sdk.execution.adapters import JsonFunction
 from motif.agent.sdk.execution.analysis import AnalysisSnapshot, KnownDimensions
 from motif.agent.sdk.execution.context import (
     CANCELLED,
     ENTRY_ATTRIBUTE,
+    Context,
     EffectAuditWriteFailed,
 )
-from motif.agent.sdk.execution.context import NODE_SCOPE_DENIAL as NODE_SCOPE_DENIAL
-from motif.agent.sdk.execution.context import Context as Context
-from motif.agent.sdk.execution.context import (
-    _MediatedVerificationCalls as _MediatedVerificationCalls,
-)
-from motif.agent.sdk.execution.context import failure_reason as failure_reason
-from motif.agent.sdk.execution.context import leased as leased
 from motif.agent.sdk.execution.development import (
     DEVELOPMENT_LAYER,
     FaultProfile,
@@ -165,6 +159,8 @@ from motif.agent.sdk.security.config import (
 from motif.agent.sdk.security.report import build_security_report
 from motif.agent.sdk.security.signing import HmacSigner, LabelIssuer, ReceiptIssuer
 
+MODULE = "sdk/execution/runtime.py"
+
 LOCAL_ISSUER = "local-authority"
 LOCAL_POLICY_VERSION = "local-policy"
 LOCAL_LABEL_ISSUER = "local-label-authority"
@@ -173,11 +169,13 @@ CANCELLED_RUN_GRACE_SECONDS = 5.0
 OPERATOR_RESOLUTION = "operator_resolution"
 RESOLVE_TARGET = "effect:resolve"
 EffectResolution = Literal["confirmed", "failed", "human_review"]
-RESOLUTIONS: Mapping[str, EffectState] = {
-    "confirmed": EffectState.CONFIRMED,
-    "failed": EffectState.FAILED,
-    "human_review": EffectState.HUMAN_REVIEW,
-}
+RESOLUTIONS: Mapping[str, EffectState] = MappingProxyType(
+    {
+        "confirmed": EffectState.CONFIRMED,
+        "failed": EffectState.FAILED,
+        "human_review": EffectState.HUMAN_REVIEW,
+    }
+)
 
 
 PROFILE_ATTRIBUTE = "profile"
@@ -200,10 +198,6 @@ class RuntimeHealth:
 RECEIPT_TTL = timedelta(minutes=5)
 
 
-def wall_clock() -> datetime:
-    return datetime.now(UTC)
-
-
 @dataclass(frozen=True)
 class RuntimeComponents:
     adapters: Mapping[Route, object]
@@ -220,9 +214,7 @@ class _ClosedSigningPath:
         self._feature = feature
 
     def sign(self, payload: bytes) -> str:
-        raise SdkError(
-            f"sdk/execution/runtime.py: {self._feature}: not in use; no signing key is configured"
-        )
+        raise SdkError(f"{MODULE}: {self._feature}: not in use; no signing key is configured")
 
     def verify(self, payload: bytes, tag: str) -> bool:
         return False
@@ -279,9 +271,7 @@ def _merge_routes(
 ) -> dict[Route, Any]:
     clashing = sorted(route_text(route) for route in set(declared) & set(decorated))
     if clashing:
-        raise SdkError(
-            f"sdk/execution/runtime.py: {name}: {clashing} are also declared by a @register"
-        )
+        raise SdkError(f"{MODULE}: {name}: {clashing} are also declared by a @register")
     return {**declared, **decorated}
 
 
@@ -301,15 +291,9 @@ def _registered_routes(
     for function in registered:
         spec = node_spec_of(function)
         if spec is None or spec.kind is not NodeKind.REGISTERED or spec.route is None:
-            raise SdkError(
-                f"sdk/execution/runtime.py: registered: {function!r} is not decorated with "
-                "@register"
-            )
+            raise SdkError(f"{MODULE}: registered: {function!r} is not decorated with @register")
         if spec.route in adapters:
-            raise SdkError(
-                f"sdk/execution/runtime.py: registered: {route_text(spec.route)} is registered "
-                "twice"
-            )
+            raise SdkError(f"{MODULE}: registered: {route_text(spec.route)} is registered twice")
         adapters[spec.route] = function.adapter
         if function.recovery is not None:
             recovery[spec.route] = function.recovery
@@ -338,7 +322,7 @@ def _resolve_agent_scope(
         return None
     if config.policy_holder is not None:
         raise SecurityConfigurationError(
-            "sdk/execution/runtime.py: policy_scope: 'agent' needs static policy layers; the "
+            f"{MODULE}: policy_scope: 'agent' needs static policy layers; the "
             "signed "
             "bundle of a policy_holder defines the release policy of every agent"
         )
@@ -361,9 +345,7 @@ def _group_by_dimension(verifiers: Sequence[Verifier]) -> dict[str, tuple[Verifi
     for verifier in verifiers:
         identity = _identity_of(verifier)
         if identity in seen:
-            raise SdkError(
-                f"sdk/execution/runtime.py: verifiers: duplicate registration of {identity}"
-            )
+            raise SdkError(f"{MODULE}: verifiers: duplicate registration of {identity}")
         seen.add(identity)
         grouped.setdefault(verifier.dimension_id, []).append(verifier)
     return {dimension_id: tuple(group) for dimension_id, group in grouped.items()}
@@ -430,7 +412,7 @@ def _resolve_clock(clock: Clock | None, config: SecurityConfig) -> Clock:
     if clock is None:
         clock = wall_clock if config.posture is SecurityPosture.SECURE else VirtualClock()
     if clock().tzinfo is None:
-        raise SdkError("sdk/execution/runtime.py: clock: must return a time-zone-aware datetime")
+        raise SdkError(f"{MODULE}: clock: must return a time-zone-aware datetime")
     return clock
 
 
@@ -445,7 +427,7 @@ def _resolve_routes(
     for route in merged_recovery:
         if route[0] is not OperationKind.TOOL_CALL:
             raise SdkError(
-                f"sdk/execution/runtime.py: recovery: {route_text(route)} is not a tool call; "
+                f"{MODULE}: recovery: {route_text(route)} is not a tool call; "
                 "ctx.invoke would run it without the effect journal"
             )
     return merged_adapters, merged_recovery
@@ -480,14 +462,12 @@ def _http_providers(providers: Sequence[Any]) -> Mapping[str, Any]:
 
 def _require_profile(profile: object) -> None:
     if profile is not None and not isinstance(profile, Profile):
-        raise SdkError(
-            "sdk/execution/runtime.py: profile: must be a Profile, such as one a pack provides"
-        )
+        raise SdkError(f"{MODULE}: profile: must be a Profile, such as one a pack provides")
 
 
 def _flag(name: str, value: object) -> bool:
     if not isinstance(value, bool):
-        raise SdkError(f"sdk/execution/runtime.py: {name}: must be True or False")
+        raise SdkError(f"{MODULE}: {name}: must be True or False")
     return value
 
 
@@ -537,7 +517,7 @@ class Runtime:
         self._run_tasks = {}
         if result_observers and security.posture is SecurityPosture.SECURE:
             raise SecurityConfigurationError(
-                "sdk/execution/runtime.py: result_observers: block results and release candidates "
+                f"{MODULE}: result_observers: block results and release candidates "
                 "leave the mediation boundary, so they are refused in the SECURE posture"
             )
         self.result_observers = result_observers
@@ -818,7 +798,7 @@ class Runtime:
     def require_receipts(self) -> None:
         if not self.receipts_in_use:
             raise SdkError(
-                "sdk/execution/runtime.py: receipts: not in use; register a verifier and configure "
+                f"{MODULE}: receipts: not in use; register a verifier and configure "
                 "receipt "
                 "keys to issue receipts"
             )
@@ -840,7 +820,7 @@ class Runtime:
     def require_labels(self) -> None:
         if not self.labels_in_use:
             raise LabelError(
-                "sdk/execution/runtime.py: labels: not in use; declare destinations, declassifiers "
+                f"{MODULE}: labels: not in use; declare destinations, declassifiers "
                 "or "
                 "source_labels to enable labels"
             )
@@ -872,7 +852,7 @@ class Runtime:
     def _require_principal(self, principal: PrincipalContext) -> None:
         if self.posture is SecurityPosture.SECURE and principal == DEFAULT_PRINCIPAL:
             raise SecurityConfigurationError(
-                "sdk/execution/runtime.py: run: the SECURE posture needs the principal of the "
+                f"{MODULE}: run: the SECURE posture needs the principal of the "
                 "caller; "
                 "the default principal would run every caller as one user and tenant. Pass "
                 "principal=PrincipalContext(...) to app.arun, runtime.run, ExecutionRequest or "
@@ -925,8 +905,7 @@ class Runtime:
                 loop.call_soon_threadsafe(task.cancel)
         if not await self._runs_finished(CANCELLED_RUN_GRACE_SECONDS):
             logging.getLogger(__name__).warning(
-                "sdk/execution/runtime.py: aclose: %d runs did not end after they were "
-                "cancelled; closing anyway",
+                f"{MODULE}: aclose: %d runs did not end after they were cancelled; closing anyway",
                 len(self._other_run_tasks()),
             )
 
@@ -975,7 +954,7 @@ class Runtime:
         journal_ok = True
         try:
             await self.effects.read_journal(lambda journal: journal.unfinished())
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- health reports a failing journal instead of raising
             journal_ok = False
             detail.append(f"journal_unavailable:{type(error).__name__}")
         sink = getattr(self.audit, "_sink", None)
@@ -1011,35 +990,31 @@ class Runtime:
         target = RESOLUTIONS.get(outcome) if isinstance(outcome, str) else None
         if target is None:
             raise SdkError(
-                f"sdk/execution/runtime.py: resolve_effect: outcome must be one of "
-                f"{sorted(RESOLUTIONS)}"
+                f"{MODULE}: resolve_effect: outcome must be one of {sorted(RESOLUTIONS)}"
             )
         if not isinstance(operator, str) or not operator:
-            raise SdkError("sdk/execution/runtime.py: resolve_effect: operator must be named")
+            raise SdkError(f"{MODULE}: resolve_effect: operator must be named")
         if self._released:
             raise RuntimeClosed(
-                "sdk/execution/runtime.py: resolve_effect: the runtime is closed; resolve "
-                "it from a running one"
+                f"{MODULE}: resolve_effect: the runtime is closed; resolve it from a running one"
             )
         effects = self.effects
         slot = await effects.latest_slot(effect_id)
         if slot.state is None:
-            raise SdkError(
-                f"sdk/execution/runtime.py: resolve_effect: effect '{effect_id}' has no record"
-            )
+            raise SdkError(f"{MODULE}: resolve_effect: effect '{effect_id}' has no record")
         if slot.state is not EffectState.UNKNOWN:
             raise _unresolvable(
                 effect_id, slot.state, "only an unknown effect can be resolved", slot.certainty
             )
         meta = await effects.read_journal(lambda journal: journal.meta_of(slot.journal_id))
-        operation_id = uuid.uuid4().hex
+        operation_id = new_id()
         await self.audit.aemit(
             AuditEventType.OPERATION_AUTHORIZED,
             RUNTIME_RUN_ID,
             operation_id=operation_id,
             principal_id=operator,
             target=RESOLVE_TARGET,
-            decision=target.value,
+            decision=target,
             reason_code=OPERATOR_RESOLUTION,
             attributes={"effect_id": slot.journal_id, "effect_route": route_text(meta.route)},
         )
@@ -1068,7 +1043,7 @@ class Runtime:
         owner = getattr(journal, "owner_pid", None)
         if isinstance(owner, int) and owner != os.getpid():
             raise JournalUnavailable(
-                f"sdk/execution/runtime.py: run: the effect journal {type(journal).__name__} was "
+                f"{MODULE}: run: the effect journal {type(journal).__name__} was "
                 "opened "
                 f"in process {owner} and this run is in forked process {os.getpid()}; it "
                 "cannot see effects recorded by other processes. Build the runtime in each "
@@ -1086,8 +1061,7 @@ class Runtime:
     ) -> RunIdentity:
         if self._closed:
             raise RuntimeClosed(
-                "sdk/execution/runtime.py: run: the runtime is closed; build a new one to start "
-                "runs"
+                f"{MODULE}: run: the runtime is closed; build a new one to start runs"
             )
         self._require_principal(principal)
         self._require_journal_in_this_process()
@@ -1097,7 +1071,7 @@ class Runtime:
             and DELEGATED_RUN_SEPARATOR in external_id
         ):
             raise SdkError(
-                f"sdk/execution/runtime.py: run: run id {external_id!r} contains "
+                f"{MODULE}: run: run id {external_id!r} contains "
                 f"'{DELEGATED_RUN_SEPARATOR}', which is reserved for delegated runs"
             )
         identity = self._run_sequence.allocate(
@@ -1112,9 +1086,7 @@ class Runtime:
             )
         except RunAdmissionRefused as refused:
             refusal = _RUN_REFUSALS.get(refused.reason, SdkError)
-            raise refusal(
-                f"sdk/execution/runtime.py: run: {refused.reason}: {refused.detail}"
-            ) from refused
+            raise refusal(f"{MODULE}: run: {refused.reason}: {refused.detail}") from refused
         self._run_tasks[identity.key] = _current_task()
         return identity
 
@@ -1161,7 +1133,7 @@ class Runtime:
                 await closer(external_id)
             except Exception:
                 logging.getLogger(__name__).warning(
-                    f"sdk/execution/runtime.py: run: '{external_id}': a run closer failed",
+                    f"{MODULE}: run: '{external_id}': a run closer failed",
                     exc_info=True,
                 )
 
@@ -1173,10 +1145,11 @@ class Runtime:
         closing_seconds: float,
         entry: str | None = None,
         attributes: Mapping[str, str] | None = None,
+        *,
         delegated: bool = False,
     ) -> AsyncIterator["Context"]:
         async with self._claimed_run_scope(
-            external_id, principal, closing_seconds, entry, attributes, delegated
+            external_id, principal, closing_seconds, entry, attributes, delegated=delegated
         ) as context:
             previous = enter_run(context._lifecycle)
             try:
@@ -1192,6 +1165,7 @@ class Runtime:
         closing_seconds: float,
         entry: str | None = None,
         attributes: Mapping[str, str] | None = None,
+        *,
         delegated: bool = False,
     ) -> AsyncIterator["Context"]:
         identity = self._claim_run(external_id, principal=principal, delegated=delegated)
@@ -1235,8 +1209,7 @@ def _require_drain_seconds(seconds: float) -> None:
     number = not isinstance(seconds, bool) and isinstance(seconds, int | float)
     if not number or not math.isfinite(seconds) or seconds < 0:
         raise SdkError(
-            "sdk/execution/runtime.py: aclose: drain_seconds must be a finite number of "
-            "seconds, zero or more"
+            f"{MODULE}: aclose: drain_seconds must be a finite number of seconds, zero or more"
         )
 
 
@@ -1250,7 +1223,7 @@ def _current_task() -> "asyncio.Task[Any] | None":
 def _attribute_of(target: object, name: str) -> object:
     try:
         return getattr(target, name, None)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 -- an attribute that cannot be read is treated as absent
         return None
 
 
@@ -1274,7 +1247,7 @@ def _unresolvable(
 ) -> EffectIdConflict:
     name = "not readable" if state is None else state.value
     return EffectIdConflict(
-        f"sdk/execution/runtime.py: resolve_effect: effect '{effect_id}' in state {name} "
+        f"{MODULE}: resolve_effect: effect '{effect_id}' in state {name} "
         f"(certainty: {certainty.value}) was not changed: {why}",
         effect_id=effect_id,
         state=state,
@@ -1293,7 +1266,7 @@ def _warn_unrequired_verifiers(
     for verifier in verifiers:
         if verifier.dimension_id not in demanded:
             warnings.warn(
-                f"sdk/execution/runtime.py: development: verifier '{verifier.verifier_id}' "
+                f"{MODULE}: development: verifier '{verifier.verifier_id}' "
                 f"(dimension '{verifier.dimension_id}') is never required, so release will "
                 "not run it; pass require=[...] or declare it with @agent(requires=[...])",
                 SdkWarning,

@@ -46,11 +46,14 @@ def test_a_new_pack_is_scaffolded_and_registered_with_the_core(
     assert root["tool"]["mypy"]["mypy_path"][-1] == "packs/domain/acme/src"
     assert set_version.version_problems(copy) == []
     monkeypatch.syspath_prepend(str(project / "src"))
-    test = (project / "tests" / "test_acme_pack.py").read_text(encoding="utf-8")
+    readme = (project / "README.md").read_text(encoding="utf-8")
+    assert "acme domain pack for [motif-agent](https://github.com" in readme
+    assert pack["description"] == "acme domain pack for motif-agent"
+    test = (project / "tests" / "test_acme_tools.py").read_text(encoding="utf-8")
     namespace: dict[str, Any] = {}
     try:
-        exec(compile(test, "test_acme_pack.py", "exec"), namespace)
-        namespace["test_the_pack_declares_its_name_and_group"]()
+        exec(compile(test, "test_acme_tools.py", "exec"), namespace)
+        namespace["test_the_pack_declares_its_name_group_and_codes"]()
     finally:
         sys.modules.pop("motif.packs.acme", None)
     assert namespace["acme"].pack.group == "domain"
@@ -59,13 +62,21 @@ def test_a_new_pack_is_scaffolded_and_registered_with_the_core(
 
 
 @pytest.mark.parametrize(
-    ("name", "group", "declared", "glossary"),
-    [("ja", "language", 'languages=["ja"]', False), ("jp", "locale", 'locales=["JP"]', True)],
+    ("arguments", "declared", "glossary"),
+    [
+        (["ja", "--group", "language"], 'languages=["ja"]', False),
+        (
+            ["jp", "--group", "locale", "--languages", "ja"],
+            'locales=["JP"], languages=["ja"]',
+            True,
+        ),
+    ],
 )
 def test_language_and_locale_packs_declare_their_codes(
-    copy: Path, name: str, group: str, declared: str, glossary: bool
+    copy: Path, arguments: list[str], declared: str, glossary: bool
 ) -> None:
-    assert new_pack.main([name, "--group", group, "--root", str(copy), "--no-lock"]) == 0
+    name, _, group = arguments[:3]
+    assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 0
     source = copy / "packs" / group / name / "src" / "motif" / "packs" / name
     assert declared in (source / "__init__.py").read_text(encoding="utf-8")
     assert (source / "glossary.py").exists() is glossary
@@ -78,6 +89,7 @@ def test_language_and_locale_packs_declare_their_codes(
         (["acme", "--group", "tier"], "group: 'tier' must be one of"),
         (["Acme", "--group", "domain"], "pack: sdk/naming.py: pack: 'Acme'"),
         (["pii", "--group", "domain"], "is the name of a standard block"),
+        (["jp", "--group", "locale"], "a locale pack names the languages it serves"),
     ],
 )
 def test_a_name_or_group_outside_the_rules_is_refused(
@@ -87,6 +99,15 @@ def test_a_name_or_group_outside_the_rules_is_refused(
     assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 1
     assert problem in capsys.readouterr().err
     assert (copy / "pyproject.toml").read_text(encoding="utf-8") == before
+
+
+def test_a_title_and_summary_describe_the_pack(copy: Path) -> None:
+    arguments = ["acme", "--group", "domain", "--title", "Acme", "--summary", "Acme invoices"]
+    assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 0
+    project = copy / "packs" / "domain" / "acme"
+    pack = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert pack["description"] == "Acme domain pack for motif-agent: Acme invoices"
+    assert "): Acme invoices." in (project / "README.md").read_text(encoding="utf-8")
 
 
 def test_a_root_pyproject_without_pack_entries_is_refused() -> None:

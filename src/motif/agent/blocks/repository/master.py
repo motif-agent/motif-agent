@@ -4,8 +4,10 @@ from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
 from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
-from motif.agent.blocks.values import json_value
+from motif.agent.core.values import json_value
 from motif.agent.sdk import Context, OperationKind, VerificationCalls
+
+MODULE = "blocks/repository/master.py"
 
 MASTER_ACTION = "lookup"
 RECORDS_FIELD = "records"
@@ -56,18 +58,18 @@ def score_of(value: Any) -> float | None:
         return None
     number = float_of(value)
     if number is None:
-        raise MasterResponseInvalid("blocks/repository/master.py: score: must be a number")
+        raise MasterResponseInvalid(f"{MODULE}: score: must be a number")
     return number
 
 
 def record_of(described: Any) -> MasterRecord:
     if not isinstance(described, dict):
-        raise MasterResponseInvalid("blocks/repository/master.py: record: must be a JSON object")
+        raise MasterResponseInvalid(f"{MODULE}: record: must be a JSON object")
     code, name = described.get("code"), described.get("name")
     if not isinstance(code, str) or not code:
-        raise MasterResponseInvalid("blocks/repository/master.py: code: must be a non-empty string")
+        raise MasterResponseInvalid(f"{MODULE}: code: must be a non-empty string")
     if not isinstance(name, str):
-        raise MasterResponseInvalid("blocks/repository/master.py: name: must be a string")
+        raise MasterResponseInvalid(f"{MODULE}: name: must be a string")
     return MasterRecord(code, name, score_of(described.get("score")))
 
 
@@ -79,9 +81,7 @@ def records_of(response: Any) -> tuple[MasterRecord, ...]:
     response = object_response(response, MasterResponseInvalid, "blocks/repository/master.py")
     described = response.get(RECORDS_FIELD)
     if not isinstance(described, list):
-        raise MasterResponseInvalid(
-            f"blocks/repository/master.py: records: '{RECORDS_FIELD}' must be a list"
-        )
+        raise MasterResponseInvalid(f"{MODULE}: records: '{RECORDS_FIELD}' must be a list")
     return tuple(record_of(record) for record in described)
 
 

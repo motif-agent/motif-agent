@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any
 
 from motif.packs.finance.loan import schedule
 from motif.packs.finance.loan.schedule import Method
@@ -20,18 +19,6 @@ class Repayment:
     last_payment: Decimal
     total_payment: Decimal
     total_interest: Decimal
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "method": self.method,
-            "principal": str(self.principal),
-            "annual_rate": str(self.annual_rate),
-            "months": self.months,
-            "payment": str(self.payment),
-            "last_payment": str(self.last_payment),
-            "total_payment": str(self.total_payment),
-            "total_interest": str(self.total_interest),
-        }
 
 
 def calculate(

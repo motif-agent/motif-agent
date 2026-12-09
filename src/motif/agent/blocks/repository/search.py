@@ -4,8 +4,10 @@ from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
 from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
-from motif.agent.blocks.values import json_value
+from motif.agent.core.values import json_value
 from motif.agent.sdk import Context, OperationKind
+
+MODULE = "blocks/repository/search.py"
 
 SEARCH_ACTION = "search"
 
@@ -53,19 +55,17 @@ class SearchProvider(JsonProvider):
 
 def document_from(entry: Any) -> Document:
     if not isinstance(entry, dict):
-        raise SearchResponseInvalid(
-            "blocks/repository/search.py: documents: every entry must be a JSON object"
-        )
+        raise SearchResponseInvalid(f"{MODULE}: documents: every entry must be a JSON object")
     identifier, text = entry.get("id"), entry.get("text")
     score, metadata = entry.get("score"), entry.get("metadata", {})
     if not isinstance(identifier, str) or not identifier:
-        raise SearchResponseInvalid("blocks/repository/search.py: id: must be a non-empty string")
+        raise SearchResponseInvalid(f"{MODULE}: id: must be a non-empty string")
     if not isinstance(text, str):
-        raise SearchResponseInvalid("blocks/repository/search.py: text: must be a string")
+        raise SearchResponseInvalid(f"{MODULE}: text: must be a string")
     if score is not None and float_of(score) is None:
-        raise SearchResponseInvalid("blocks/repository/search.py: score: must be a number")
+        raise SearchResponseInvalid(f"{MODULE}: score: must be a number")
     if not isinstance(metadata, dict):
-        raise SearchResponseInvalid("blocks/repository/search.py: metadata: must be a JSON object")
+        raise SearchResponseInvalid(f"{MODULE}: metadata: must be a JSON object")
     return Document(identifier, text, None if score is None else float(score), metadata)
 
 
@@ -81,14 +81,12 @@ def documents_of(response: Any) -> tuple[Document, ...]:
     response = object_response(response, SearchResponseInvalid, "blocks/repository/search.py")
     entries = response.get("documents")
     if not isinstance(entries, list):
-        raise SearchResponseInvalid("blocks/repository/search.py: documents: must be a list")
+        raise SearchResponseInvalid(f"{MODULE}: documents: must be a list")
     documents = tuple(document_from(entry) for entry in entries)
     seen: set[str] = set()
     for document in documents:
         if document.id in seen:
-            raise SearchResponseInvalid(
-                f"blocks/repository/search.py: id: '{document.id}' appears more than once"
-            )
+            raise SearchResponseInvalid(f"{MODULE}: id: '{document.id}' appears more than once")
         seen.add(document.id)
     return documents
 

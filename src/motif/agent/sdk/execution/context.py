@@ -3,7 +3,6 @@ import copy
 import functools
 import logging
 import re
-import uuid
 from collections.abc import (
     Awaitable,
     Callable,
@@ -28,7 +27,7 @@ from motif.agent.core.assurance.release import (
     ReleaseResult,
 )
 from motif.agent.core.audit import AuditEventType
-from motif.agent.core.digest import Snapshot, json_value_of, snapshot_of
+from motif.agent.core.digest import Snapshot, exact_json, snapshot_of
 from motif.agent.core.effects import (
     RESERVED_EFFECT_PREFIXES,
     EffectOutcome,
@@ -49,6 +48,7 @@ from motif.agent.core.mediation.labels import (
 )
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalContext
+from motif.agent.core.runs.ids import new_id
 from motif.agent.core.runs.run_identity import (
     RunIdentity,
 )
@@ -58,8 +58,10 @@ from motif.agent.sdk.agents.tool_keys import accepted_effect_id, tool_effect_id
 from motif.agent.sdk.audit.emitter import (
     AUDIT_UNAVAILABLE,
     RUN_IDENTITY_ATTRIBUTE,
+    AuditDecision,
     AuditWriteFailed,
     OperationAudit,
+    Outcome,
 )
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
 from motif.agent.sdk.errors import EffectError, EffectIdConflict, certainty_of_state
@@ -86,16 +88,15 @@ from motif.agent.sdk.release.verification import (
     uncovered_verifiers,
 )
 
-if TYPE_CHECKING:
-    import httpx2
+MODULE = "sdk/execution/context.py"
 
+if TYPE_CHECKING:
     from motif.agent.sdk.agents.decorators import Registered
     from motif.agent.sdk.execution.runtime import Runtime
 
 
 EFFECT_FAILED = "effect_failed"
 UNKNOWN_OUTCOME = "unknown_outcome"
-COMPLETED = "completed"
 ENFORCED_ATTRIBUTE = "enforced"
 ENTRY_ATTRIBUTE = "entry"
 ANNOTATION_CODE = re.compile(r"[a-z][a-z0-9_.-]{0,63}")
@@ -116,7 +117,7 @@ class EffectAuditWriteFailed(AuditWriteFailed, EffectError):
     ) -> None:
         name = "not readable" if state is None else state.value
         super().__init__(
-            f"sdk/execution/context.py: audit: effect '{effect_id}' reached state {name} "
+            f"{MODULE}: audit: effect '{effect_id}' reached state {name} "
             f"(certainty: {certainty_of_state(state)}) but {missing}; the journal holds the effect "
             "state; do not retry before inspecting it"
         )
@@ -141,7 +142,7 @@ def _retried_effect_id(effect_id: str) -> str:
 
 
 def _new_operation_id() -> str:
-    return uuid.uuid4().hex
+    return new_id()
 
 
 @dataclass
@@ -172,8 +173,8 @@ def _active[**P, R](
     return guarded
 
 
-def _run_decision(output: Any) -> str:
-    return output.decision.value if isinstance(output, ReleaseResult) else COMPLETED
+def _run_decision(output: Any) -> AuditDecision:
+    return output.decision if isinstance(output, ReleaseResult) else Outcome.COMPLETED
 
 
 class Context:
@@ -239,7 +240,7 @@ class Context:
 
     def scoped(self, operation_id: str, *, node_id: str | None = None) -> Self:
         if not operation_id:
-            raise SdkError("sdk/execution/context.py: scoped: operation_id must be non-empty")
+            raise SdkError(f"{MODULE}: scoped: operation_id must be non-empty")
         child = copy.copy(self)
         child._scope_operation_id = operation_id
         if node_id is not None:
@@ -260,25 +261,21 @@ class Context:
                 observer.observe_result(observation)
             except Exception:
                 logging.getLogger(__name__).warning(
-                    "sdk/execution/context.py: result observer failed", exc_info=True
+                    f"{MODULE}: result observer failed", exc_info=True
                 )
 
     @_active
     def annotate(self, name: str, value: str) -> None:
         held = self._annotations
         if held is None:
-            raise SdkError("sdk/execution/context.py: annotate: is only available inside a @block")
+            raise SdkError(f"{MODULE}: annotate: is only available inside a @block")
         codes = isinstance(name, str) and isinstance(value, str)
         if not codes or not ANNOTATION_CODE.fullmatch(name) or not ANNOTATION_CODE.fullmatch(value):
-            raise SdkError(
-                "sdk/execution/context.py: annotate: name and value must be short lowercase codes"
-            )
+            raise SdkError(f"{MODULE}: annotate: name and value must be short lowercase codes")
         if name in RESERVED_ANNOTATIONS:
-            raise SdkError(f"sdk/execution/context.py: annotate: '{name}' is reserved")
+            raise SdkError(f"{MODULE}: annotate: '{name}' is reserved")
         if name not in held and len(held) >= MAX_BLOCK_ANNOTATIONS:
-            raise SdkError(
-                f"sdk/execution/context.py: annotate: a block holds at most {MAX_BLOCK_ANNOTATIONS}"
-            )
+            raise SdkError(f"{MODULE}: annotate: a block holds at most {MAX_BLOCK_ANNOTATIONS}")
         held[name] = value
 
     def _for_agent(self, agent_id: str, *, node_id: str | None = None) -> Self:
@@ -514,14 +511,14 @@ class Context:
             journal_id, state = slot.journal_id, slot.state
             if state is None:
                 raise SdkError(
-                    f"sdk/execution/context.py: retry: effect '{effect_id}' has no record to "
+                    f"{MODULE}: retry: effect '{effect_id}' has no record to "
                     "retry; start it with ctx.call"
                 )
             try:
                 return await effects.retry(operation, payload, effect_id=journal_id)
             except RetryNotSafe as refused:
                 raise EffectIdConflict(
-                    f"sdk/execution/context.py: retry: effect '{effect_id}' in state "
+                    f"{MODULE}: retry: effect '{effect_id}' in state "
                     f"{state.value} (certainty: {slot.certainty.value}) is not safe to retry: "
                     "a retry needs state failed, or state unknown with recovery "
                     "idempotent_key after its dispatch deadline, and the same route and "
@@ -606,7 +603,7 @@ class Context:
     async def invoke(self, kind: OperationKind, resource: str, action: str, value: Any) -> Any:
         if kind is OperationKind.TOOL_CALL:
             raise SdkError(
-                f"sdk/execution/context.py: invoke: tool call '{resource}.{action}' is not "
+                f"{MODULE}: invoke: tool call '{resource}.{action}' is not "
                 "journaled "
                 "through invoke; use ctx.call with an effect_id"
             )
@@ -630,7 +627,7 @@ class Context:
                 )
                 raise
         await self._audit_operation(AuditEventType.OPERATION_COMPLETED, operation)
-        return json_value_of(content)
+        return exact_json(content)
 
     def _operation(
         self, kind: OperationKind, resource: str, action: str, payload: Snapshot
@@ -682,15 +679,12 @@ class Context:
     ) -> tuple[Receipt, ...]:
         verifiers = self._runtime.verifiers_for(dimension_id)
         if not verifiers:
-            raise SdkError(
-                f"sdk/execution/context.py: verifier: none registered for '{dimension_id}'"
-            )
+            raise SdkError(f"{MODULE}: verifier: none registered for '{dimension_id}'")
         if verifier_id is not None:
             verifiers = tuple(v for v in verifiers if v.verifier_id == verifier_id)
             if not verifiers:
                 raise SdkError(
-                    f"sdk/execution/context.py: verifier: '{verifier_id}' is not registered "
-                    f"for '{dimension_id}'"
+                    f"{MODULE}: verifier: '{verifier_id}' is not registered for '{dimension_id}'"
                 )
         subject = snapshot_of(value)
         evidence_snapshots = [snapshot_of(item) for item in evidence]
@@ -771,17 +765,6 @@ class Context:
     async def model(self, name: str, value: Any) -> Any:
         return await self.invoke(OperationKind.MODEL_CALL, name, MODEL_ACTION, value)
 
-    def http(self, provider: str, **options: Any) -> "httpx2.AsyncClient":
-        """A client for an ``app.provider``: permission-checked, origin-limited, audited."""
-        from motif.agent.app.http import HttpHandle
-
-        return HttpHandle(provider).client(self, **options)
-
-    def anthropic(self, provider: str = "anthropic", **options: Any) -> Any:
-        from motif.agent.app.http import anthropic_client
-
-        return anthropic_client(self, provider, **options)
-
     @leased
     async def release(self, value: Any, evidence: Sequence[Any] = ()) -> ReleaseResult:
         subject = snapshot_of(value)
@@ -802,7 +785,7 @@ class Context:
                 AuditEventType.RELEASE_DECIDED,
                 parent_operation_id=self._scope_operation_id,
                 target=RELEASE_TARGET,
-                decision=judged.decision.value,
+                decision=judged.decision,
                 reason_code=judged.reason,
                 attributes=attributes,
                 policy_version=judgement.policy_version,
@@ -813,7 +796,7 @@ class Context:
             ResultKind.RELEASE,
             value,
             parent_operation_id=self._scope_operation_id,
-            decision=judged.decision.value,
+            decision=judged.decision,
             reason_code=judged.reason,
             diagnostic_codes=tuple(d.code for d in judged.diagnostics),
         )
@@ -892,7 +875,7 @@ class Context:
             operation_id=calls.operation_id,
             parent_operation_id=calls.parent_operation_id,
             target=verifier.dimension_id,
-            decision=receipt.verdict.value,
+            decision=receipt.verdict,
             attributes={
                 "verifier_id": verifier.verifier_id,
                 "verifier_version": verifier.verifier_version,
@@ -923,9 +906,7 @@ class Context:
         input_label = self._runtime.tracker.current(self._run_id)
         declassifier = self._runtime.labels.declassifier_for(declassifier_id, input_label)
         if declassifier.transform is None:
-            raise LabelError(
-                f"sdk/execution/context.py: declassifier: '{declassifier_id}' has no transform"
-            )
+            raise LabelError(f"{MODULE}: declassifier: '{declassifier_id}' has no transform")
         output = declassifier.transform(value)
         self._runtime.issue_declassification(
             self._run_id, declassifier_id, input_label, snapshot_of(output)

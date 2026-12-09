@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
-from motif.agent.devtools.cli import main
+from motif.agent.cli.commands import main
 from motif.agent.sdk import Runtime
 from motif.agent.sdk.security.config import (
     ClosedEffectJournal,
@@ -77,7 +77,7 @@ def test_fail_on_block_exits_three_when_the_release_is_blocked(
     assert fail_on_block(f"{name}:build", "strict", '{"text": "x"}', "--fail-on-block") == 3
     captured = capsys.readouterr()
     assert "decision: block" in captured.out
-    assert captured.err.startswith("devtools/cli.py: run: strict (run f1): ")
+    assert captured.err.startswith("cli/commands.py: run: strict (run f1): ")
 
 
 def test_a_blocked_release_exits_zero_without_the_option(
@@ -108,7 +108,7 @@ def test_fail_on_block_warns_about_an_unenforced_release(
     captured = capsys.readouterr()
     assert code == 0
     assert "unenforced: block" in captured.out.splitlines()
-    assert captured.err.startswith("warning: devtools/cli.py: run: strict (run f1): ")
+    assert captured.err.startswith("warning: cli/commands.py: run: strict (run f1): ")
     assert "block" in captured.err
 
 
@@ -161,7 +161,7 @@ def test_forbid_development_exits_four(
     captured = capsys.readouterr()
     assert "result: fail" in captured.out
     assert captured.err == (
-        "devtools/cli.py: check: runtime posture is development, which is forbidden\n"
+        "cli/commands.py: check: runtime posture is development, which is forbidden\n"
     )
 
 
@@ -187,7 +187,7 @@ def test_posture_secure_lists_what_a_development_runtime_lacks(
     captured = capsys.readouterr()
     assert "required posture: secure" in captured.out
     assert captured.err.startswith(
-        "devtools/cli.py: check: --posture secure: the runtime posture is development; "
+        "cli/commands.py: check: --posture secure: the runtime posture is development; "
         "protections missing for secure: "
     )
 
@@ -217,7 +217,7 @@ def test_posture_secure_fails_a_weakened_secure_runtime(
     )
     assert main(["check", "--app", f"{name}:build", "--posture", "secure"]) == 4
     assert capsys.readouterr().err == (
-        "devtools/cli.py: check: --posture secure: weakened protections: audit\n"
+        "cli/commands.py: check: --posture secure: weakened protections: audit\n"
     )
 
 

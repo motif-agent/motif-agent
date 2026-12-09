@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import date
-from typing import Any, Literal, get_args
+from typing import Literal, get_args
 
 from motif.agent.contracts._checks import require_date, require_span
 
@@ -24,15 +24,6 @@ class ParsedDate:
         if self.precision not in PRECISIONS:
             raise ValueError(f"{MODULE}: precision: must be one of {sorted(PRECISIONS)}")
         require_span(MODULE, self.text, self.start, self.end)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "value": self.value.isoformat(),
-            "precision": self.precision,
-            "text": self.text,
-            "start": self.start,
-            "end": self.end,
-        }
 
 
 __all__ = ["ParsedDate", "Precision"]

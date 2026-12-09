@@ -2,20 +2,12 @@ from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.ext.audit.jsonl import read_audit_log
 
-RUN_LEVEL_EVENTS = frozenset(
-    {
-        AuditEventType.RUN_STARTED,
-        AuditEventType.RUN_COMPLETED,
-        AuditEventType.RUN_FAILED,
-        AuditEventType.RELEASE_DECIDED,
-    }
-)
-RUN_NODE = "run_root"
+MODULE = "devtools/trace.py"
+
 RUN_IDENTITY = "run_identity"
 PARENT_RUN = "parent_run"
 
@@ -32,7 +24,7 @@ class Execution:
 class ExecutionAmbiguous(Exception):
     def __init__(self, run_id: str, executions: Sequence[Execution]) -> None:
         super().__init__(
-            f"devtools/trace.py: trace: run '{run_id}' has {len(executions)} executions; "
+            f"{MODULE}: trace: run '{run_id}' has {len(executions)} executions; "
             "choose one by its number or run_identity"
         )
         self.run_id = run_id
@@ -42,8 +34,7 @@ class ExecutionAmbiguous(Exception):
 class ExecutionNotFound(Exception):
     def __init__(self, run_id: str, wanted: str, executions: Sequence[Execution]) -> None:
         super().__init__(
-            f"devtools/trace.py: trace: run '{run_id}' has no execution '{wanted}'; "
-            f"it has {len(executions)}"
+            f"{MODULE}: trace: run '{run_id}' has no execution '{wanted}'; it has {len(executions)}"
         )
         self.run_id = run_id
         self.wanted = wanted
@@ -66,32 +57,35 @@ class _Assigned:
     keys: list[ExecutionKey] = field(default_factory=list)
     started: dict[ExecutionKey, str] = field(default_factory=dict)
     parents: dict[ExecutionKey, ExecutionKey] = field(default_factory=dict)
+    current: dict[str, str] = field(default_factory=dict)
+    labels: dict[ExecutionKey, str] = field(default_factory=dict)
+    starts: Counter[ExecutionKey] = field(default_factory=Counter)
+
+    def label_of(self, event: AuditEvent, *, started: bool) -> str | None:
+        identity = event.attributes.get(RUN_IDENTITY)
+        if identity is None:
+            return self.current.get(event.run_id)
+        known = (event.run_id, identity)
+        if not started:
+            return self.labels.get(known, identity)
+        self.starts[known] += 1
+        count = self.starts[known]
+        label = identity if count == 1 else f"{identity}#{count}"
+        self.labels[known] = self.current[event.run_id] = label
+        return label
 
 
 def _assign_executions(events: Sequence[AuditEvent]) -> _Assigned:
     assigned = _Assigned()
-    current: dict[str, str] = {}
-    labels: dict[ExecutionKey, str] = {}
-    starts: Counter[ExecutionKey] = Counter()
     for event in events:
-        identity = event.attributes.get(RUN_IDENTITY)
         started = event.event_type is AuditEventType.RUN_STARTED
-        if identity is None:
-            label = current.get(event.run_id)
-        elif started:
-            known = (event.run_id, identity)
-            starts[known] += 1
-            label = identity if starts[known] == 1 else f"{identity}#{starts[known]}"
-            labels[known] = current[event.run_id] = label
-        else:
-            label = labels.get((event.run_id, identity), identity)
-        key = (event.run_id, label)
+        key = (event.run_id, assigned.label_of(event, started=started))
         assigned.keys.append(key)
         if started or key not in assigned.started:
             assigned.started[key] = event.timestamp.isoformat()
         parent_run = event.attributes.get(PARENT_RUN)
         if started and parent_run is not None:
-            assigned.parents[key] = (parent_run, current.get(parent_run))
+            assigned.parents[key] = (parent_run, assigned.current.get(parent_run))
     return assigned
 
 
@@ -234,110 +228,3 @@ def trace_run(path: str | Path, run_id: str, execution: str | None = None) -> Ru
     log = read_audit_log(path)
     events = execution_events(log.events, run_id, execution)
     return build_trace(events, run_id, torn_tail=log.torn_tail, invalid_lines=log.invalid_lines)
-
-
-def _event_record(event: AuditEvent) -> dict[str, Any]:
-    record: dict[str, Any] = {
-        "event_id": event.event_id,
-        "timestamp": event.timestamp.isoformat(),
-        "event_type": str(event.event_type),
-        "node_id": event.node_id,
-        "target": event.target,
-        "decision": event.decision,
-        "reason_code": event.reason_code,
-        "replayed": event.replayed,
-    }
-    if _unenforced(event):
-        record["unenforced"] = True
-    return record
-
-
-def _operation_record(operation: TracedOperation, trail: frozenset[str]) -> dict[str, Any]:
-    inner = trail | {operation.operation_id}
-    return {
-        "operation_id": operation.operation_id,
-        "parent_operation_id": operation.parent_operation_id,
-        "node_ids": operation.node_ids,
-        "events": [_event_record(event) for event in operation.events],
-        "children": [
-            _operation_record(child, inner)
-            for child in operation.children
-            if child.operation_id not in inner
-        ],
-    }
-
-
-def trace_record(trace: RunTrace) -> dict[str, Any]:
-    return {
-        "run_id": trace.run_id,
-        "operations": [_operation_record(root, frozenset()) for root in trace.roots],
-        "unknown_parents": [
-            {
-                "parent_operation_id": parent,
-                "operations": [_operation_record(o, frozenset()) for o in group],
-            }
-            for parent, group in trace.unknown_parents
-        ],
-        "cyclic": [_operation_record(o, frozenset()) for o in trace.cyclic],
-        "events_without_operation": [_event_record(e) for e in trace.events_without_operation],
-        "torn_tail": trace.torn_tail,
-        "invalid_lines": list(trace.invalid_lines),
-    }
-
-
-def _without_control_characters(text: str) -> str:
-    return "".join("?" if ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F else ch for ch in text)
-
-
-def _mermaid_label(*lines: str) -> str:
-    text = "<br/>".join(
-        _without_control_characters(line)
-        .replace("&", "#amp;")
-        .replace('"', "#quot;")
-        .replace("<", "#lt;")
-        .replace(">", "#gt;")
-        for line in lines
-    )
-    return f'"{text}"'
-
-
-def _unenforced(event: AuditEvent) -> bool:
-    return event.attributes.get("enforced") == "false"
-
-
-def _event_summary(event: AuditEvent) -> str:
-    summary = f"{event.event_type}:{event.decision}" if event.decision else str(event.event_type)
-    return f"{summary}[unenforced]" if _unenforced(event) else summary
-
-
-def trace_mermaid(trace: RunTrace) -> str:
-    identifiers = {o.operation_id: f"op{index}" for index, o in enumerate(trace.operations)}
-    run_events = [e for e in trace.events_without_operation if e.event_type in RUN_LEVEL_EVENTS]
-    loose = [e for e in trace.events_without_operation if e.event_type not in RUN_LEVEL_EVENTS]
-    run_label = [f"run: {trace.run_id}"]
-    if run_events:
-        run_label.append(", ".join(_event_summary(e) for e in run_events))
-    lines = ["flowchart TD", f"  {RUN_NODE}[{_mermaid_label(*run_label)}]"]
-    for operation in trace.operations:
-        label = _mermaid_label(
-            operation.operation_id,
-            ", ".join(operation.node_ids) or "no node_id",
-            ", ".join(_event_summary(e) for e in operation.events),
-        )
-        lines.append(f"  {identifiers[operation.operation_id]}[{label}]")
-    lines.extend(f"  {RUN_NODE} --> {identifiers[root.operation_id]}" for root in trace.roots)
-    for operation in trace.operations:
-        parent = operation.parent_operation_id
-        if parent is not None and parent in identifiers:
-            child = identifiers[operation.operation_id]
-            lines.append(f"  {identifiers[parent]} --> {child}")
-    for index, (parent, group) in enumerate(trace.unknown_parents):
-        unknown = f"unknown{index}"
-        lines.append(f"  {unknown}{{{{{_mermaid_label(f'unknown parent: {parent}')}}}}}")
-        lines.append(f"  class {unknown} unknown")
-        lines.extend(f"  {unknown} -.-> {identifiers[o.operation_id]}" for o in group)
-    if loose:
-        summary = ", ".join(_event_summary(e) for e in loose)
-        lines.append(f"  loose[{_mermaid_label('no operation_id', summary)}]")
-    lines.append("  classDef unknown stroke-dasharray: 4 4")
-    return "\n".join(lines) + "\n"

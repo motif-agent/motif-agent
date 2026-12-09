@@ -14,6 +14,8 @@ from motif.agent.blocks.repository.model import (
 from motif.agent.sdk import Context
 from motif.agent.sdk.profile import Setting
 
+MODULE = "blocks/date/service.py"
+
 DecidedBy = Literal["rules", "model"]
 type DateRules = Callable[[str, date], date | None]
 DATE_FIELD = "date"
@@ -67,14 +69,12 @@ def iso_date(value: Any) -> date | None:
 
 def answered_date(response: Mapping[str, Any]) -> date | None:
     if DATE_FIELD not in response:
-        raise DateInvalid(f"blocks/date/service.py: date: response has no '{DATE_FIELD}' field")
+        raise DateInvalid(f"{MODULE}: date: response has no '{DATE_FIELD}' field")
     if response[DATE_FIELD] is None:
         return None
     answered = iso_date(response[DATE_FIELD])
     if answered is None:
-        raise DateInvalid(
-            "blocks/date/service.py: date: must be an existing date written as YYYY-MM-DD"
-        )
+        raise DateInvalid(f"{MODULE}: date: must be an existing date written as YYYY-MM-DD")
     return answered
 
 
@@ -94,7 +94,7 @@ async def resolve_by_model(
 
 def require_rules(value: DateRules) -> None:
     if not callable(value):
-        raise ValueError("blocks/date/service.py: must be a function of the expression and today")
+        raise ValueError(f"{MODULE}: must be a function of the expression and today")
 
 
 rules: Setting[DateRules] = Setting("date.rules", check=require_rules)

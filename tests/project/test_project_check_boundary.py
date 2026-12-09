@@ -169,6 +169,7 @@ def test_the_core_holds_no_pack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(checker, "CORE", core / "agent")
     monkeypatch.setattr(checker, "CORE_TESTS", tmp_path / "tests")
     monkeypatch.setattr(checker, "ALLOWED_TESTS", {})
+    monkeypatch.setattr(checker, "ALLOWED_UPWARD", {})
     assert checker.problems() == []
     (core / "packs" / "ko").mkdir()
     (core / "packs" / "ko" / "__init__.py").write_text("", "utf-8")
@@ -320,3 +321,72 @@ def test_a_locale_pack_does_not_deal_in_money(source: str, reported: int) -> Non
     found = list(checker.locale_problems(path, ast.parse(source)))
     assert len(found) == reported
     assert all("amounts of money belong in a domain pack" in problem for problem in found)
+
+
+def layer_problems_in(source: str, path: Path) -> tuple[list[str], set[tuple[str, str]]]:
+    used: set[tuple[str, str]] = set()
+    return list(checker.layer_problems(path, ast.parse(source), used)), used
+
+
+@pytest.mark.parametrize(
+    ("path", "source"),
+    [
+        (checker.CORE / "core" / "example.py", "from motif.agent.sdk import Context\n"),
+        (checker.CORE / "sdk" / "example.py", "import motif.agent.app.pack\n"),
+        (checker.CORE / "blocks" / "example.py", "from motif.agent.ext.replay import Vault\n"),
+        (checker.CORE / "ext" / "example.py", "from motif.agent.cli.commands import main\n"),
+    ],
+)
+def test_a_part_of_the_core_does_not_import_its_own_or_a_higher_layer(
+    path: Path, source: str
+) -> None:
+    found, _ = layer_problems_in(source, path)
+    assert len(found) == 1
+    assert checker.CORE_LAYER_RULE in found[0]
+
+
+@pytest.mark.parametrize(
+    ("path", "source"),
+    [
+        (checker.CORE / "sdk" / "example.py", "from motif.agent.core.effects import EffectState\n"),
+        (checker.CORE / "app" / "example.py", "from motif.agent.devtools.app import AgentApp\n"),
+        (checker.CORE / "blocks" / "pii" / "example.py", "from motif.agent.blocks import common\n"),
+        (checker.CORE / "__init__.py", "from motif.agent.app import App\n"),
+    ],
+)
+def test_a_part_of_the_core_may_import_lower_layers_and_itself(path: Path, source: str) -> None:
+    assert layer_problems_in(source, path) == ([], set())
+
+
+def test_an_allowed_upward_import_is_recorded_as_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    key = ("agent/devtools/tool.py", "motif.agent.app.pack")
+    monkeypatch.setattr(checker, "ALLOWED_UPWARD", {key: checker.Allowed("a reason")})
+    path = checker.CORE / "devtools" / "tool.py"
+    found, used = layer_problems_in("from motif.agent.app.pack import load_pack\n", path)
+    assert found == []
+    assert used == {key}
+
+
+def test_the_command_line_sits_above_the_app() -> None:
+    path = checker.CORE / "cli" / "commands.py"
+    assert layer_problems_in("from motif.agent.app.pack import load_pack\n", path) == ([], set())
+    upward, _ = layer_problems_in(
+        "from motif.agent.cli import commands\n", checker.CORE / "app" / "x.py"
+    )
+    assert len(upward) == 1
+
+
+def test_a_part_without_a_layer_is_reported() -> None:
+    found, _ = layer_problems_in("import json\n", checker.CORE / "plugins" / "example.py")
+    assert found == ["agent/plugins/example.py: plugins has no layer; add it to CORE_LAYERS"]
+
+
+def test_stale_upward_exceptions_are_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    allowed = {
+        **checker.ALLOWED_UPWARD,
+        ("agent/sdk/basic.py", "motif.agent.app.pack"): checker.Allowed("removed"),
+    }
+    monkeypatch.setattr(checker, "ALLOWED_UPWARD", allowed)
+    assert checker.problems() == [
+        "agent/sdk/basic.py: may import motif.agent.app.pack but no longer does"
+    ]

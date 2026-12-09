@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
-from typing import Any, Literal, cast, get_args
+from typing import Literal, cast, get_args
 
 from motif.packs.finance._common import (
     MONTHS_PER_YEAR,
@@ -28,15 +28,6 @@ class Installment:
     principal: Decimal
     balance: Decimal
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "period": self.period,
-            "payment": str(self.payment),
-            "interest": str(self.interest),
-            "principal": str(self.principal),
-            "balance": str(self.balance),
-        }
-
 
 @dataclass(frozen=True)
 class Schedule:
@@ -54,16 +45,6 @@ class Schedule:
     @property
     def total_interest(self) -> Decimal:
         return sum((row.interest for row in self.rows), Decimal(0))
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "method": self.method,
-            "principal": str(self.principal),
-            "annual_rate": str(self.annual_rate),
-            "months": self.months,
-            "places": self.places,
-            "rows": [row.to_dict() for row in self.rows],
-        }
 
 
 def _level(principal: Decimal, yearly: Decimal, months: int, places: int) -> Decimal:

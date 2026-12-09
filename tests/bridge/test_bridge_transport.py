@@ -8,7 +8,7 @@ import httpx2
 import pytest
 
 from bridge_fakes import API, Inspections, Upstream, running, seam_for
-from motif.agent.bridge.contract import HTTP_ACTION, RequestRefused, strict_json
+from motif.agent.bridge.contract import HTTP_ACTION, RequestRefused
 from motif.agent.bridge.transport import (
     EnvironmentTransport,
     MediatedHttp,
@@ -17,41 +17,7 @@ from motif.agent.bridge.transport import (
 )
 from motif.agent.bridge.transport_httpx import HttpxBridge, httpx_transport
 from motif.agent.core.mediation.kernel import OperationKind
-
-
-def test_strict_json_parses_plain_json() -> None:
-    assert strict_json(b'{"a": [1, {"b": null}]}') == {"a": [1, {"b": None}]}
-
-
-@pytest.mark.parametrize(
-    ("text", "message"),
-    [
-        ('{"a": 1, "a": 2}', "duplicate key 'a'"),
-        ('{"a": NaN}', "NaN is not JSON"),
-        ("[Infinity]", "Infinity is not JSON"),
-        ("[-Infinity]", "-Infinity is not JSON"),
-        ("[" * 100_000 + "]" * 100_000, "nested too deeply"),
-    ],
-)
-def test_strict_json_refuses_what_plain_json_would_accept(text: str, message: str) -> None:
-    with pytest.raises(ValueError, match=message):
-        strict_json(text)
-
-
-def test_strict_json_limits_depth_itself() -> None:
-    from motif.agent.bridge.contract import MAXIMUM_DEPTH
-
-    deepest = "[" * MAXIMUM_DEPTH + "]" * MAXIMUM_DEPTH
-    assert strict_json(deepest) is not None
-    with pytest.raises(ValueError, match="nested too deeply"):
-        strict_json("[" + deepest + "]")
-    with pytest.raises(ValueError, match="nested too deeply"):
-        strict_json(("[" + deepest + "]").encode())
-
-
-def test_brackets_inside_strings_do_not_count_toward_depth() -> None:
-    text = json.dumps({"a": "[" * 1000, "b": ['\\"{' * 500]})
-    assert strict_json(text)["a"] == "[" * 1000
+from motif.agent.core.runs.ids import CountingIds, ids_from
 
 
 @pytest.mark.parametrize(
@@ -79,16 +45,16 @@ def test_an_origin_needs_an_absolute_http_url(url: str) -> None:
 )
 def test_an_origin_must_be_bare(origin: str) -> None:
     with pytest.raises(ValueError, match="must be scheme://host"):
-        MediatedHttp("llm", origins=[origin])
+        MediatedHttp("llm", origins=[origin], kind="model")
 
 
 def test_a_seam_needs_a_resource() -> None:
     with pytest.raises(ValueError, match=r"^bridge/transport.py: resource: must be non-empty"):
-        MediatedHttp("", origins=[API])
+        MediatedHttp("", origins=[API], kind="model")
 
 
 def test_allows_is_false_for_urls_that_are_not_http() -> None:
-    seam = MediatedHttp("llm", origins=[API, "http://localhost:8080"])
+    seam = MediatedHttp("llm", origins=[API, "http://localhost:8080"], kind="model")
     assert seam.allows("http://LOCALHOST:8080/v1")
     assert not seam.allows("http://localhost/v1")
     assert not seam.allows("ftp://api.anthropic.com/")
@@ -177,6 +143,21 @@ async def test_a_mediated_request_is_inspected_then_forwarded_unchanged() -> Non
     assert seam._pending == {}
 
 
+async def test_request_tokens_stay_secret_when_identifiers_are_counted() -> None:
+    upstream, inspections = Upstream(), Inspections()
+    seam = seam_for(upstream, inspect=inspections)
+    with ids_from(CountingIds(prefix="id")):
+        async with running(seam) as ctx:
+            async with seam.client(ctx) as client:
+                await client.post(f"{API}/v1/messages", json={"model": "m"})
+                await client.post(f"{API}/v1/messages", json={"model": "n"})
+    first, second = (described["token"] for described in inspections.described)
+    assert first != second
+    assert not first.startswith("id")
+    assert len(first) == len(second) == 32
+    int(first, 16)
+
+
 async def test_an_inspector_refusal_stops_the_request_before_upstream() -> None:
     def refuse(described: Any) -> None:
         raise RequestRefused("test: body: nope")
@@ -206,7 +187,7 @@ async def test_a_request_to_another_origin_is_refused_before_inspection() -> Non
 
 
 async def test_an_operation_without_a_pending_request_is_refused() -> None:
-    seam = MediatedHttp("llm", origins=[API], transport=Upstream().transport())
+    seam = MediatedHttp("llm", origins=[API], transport=Upstream().transport(), kind="model")
     content = json.dumps({"token": "nobody"}).encode()
     with pytest.raises(RequestRefused, match="no pending request for this operation"):
         await seam.adapter(content, cast(Any, None))
@@ -225,7 +206,7 @@ async def test_a_direct_adapter_call_returns_status_headers_and_base64_body() ->
             ],
         )
 
-    seam = MediatedHttp("llm", origins=[API], transport=Upstream(answer).transport())
+    seam = MediatedHttp("llm", origins=[API], transport=Upstream(answer).transport(), kind="model")
     seam._pending["t"] = httpx2.Request("POST", f"{API}/v1/messages", content=b"{}")
     reply = json.loads(await seam.adapter(json.dumps({"token": "t"}).encode(), cast(Any, None)))
     assert reply["status"] == 201
@@ -304,7 +285,7 @@ async def test_the_environment_transport_delegates_and_closes_everything(
 
 
 async def test_the_seam_uses_the_environment_transport_by_default() -> None:
-    seam = MediatedHttp("llm", origins=[API])
+    seam = MediatedHttp("llm", origins=[API], kind="model")
     assert isinstance(seam._upstream, EnvironmentTransport)
     await seam._upstream.aclose()
 
@@ -404,3 +385,56 @@ def test_each_event_loop_gets_its_own_connection_pool(monkeypatch: pytest.Monkey
     for handler in handlers:
         handler.join(timeout=5)
     assert not any(handler.is_alive() for handler in handlers)
+
+
+@pytest.mark.parametrize(
+    ("kind", "operation"),
+    [("model", OperationKind.MODEL_CALL), ("service", OperationKind.SERVICE_CALL)],
+)
+def test_a_provider_is_audited_as_the_kind_it_was_registered_with(
+    kind: Any, operation: OperationKind
+) -> None:
+    provider = MediatedHttp("p", origins=[API], kind=kind)
+    assert provider.route == (operation, "p", HTTP_ACTION)
+
+
+@pytest.mark.parametrize("kind", ["tool", "", "MODEL"])
+def test_a_provider_kind_other_than_model_or_service_is_refused(kind: Any) -> None:
+    with pytest.raises(ValueError, match="kind: .* must be 'model' for a model API"):
+        MediatedHttp("p", origins=[API], kind=kind)
+
+
+def test_service_calls_disclose_data_like_model_calls() -> None:
+    from motif.agent.sdk.security.config import DISCLOSURE_KINDS
+
+    assert OperationKind.SERVICE_CALL in DISCLOSURE_KINDS
+    assert OperationKind.MODEL_CALL in DISCLOSURE_KINDS
+
+
+@pytest.mark.parametrize(
+    ("host", "bypassed"),
+    [
+        ("a.corp.example", True),
+        ("corp.example", True),
+        ("x.svc.local", True),
+        ("svc.local", True),
+        ("notsvc.local", False),
+        ("10.2.3.4", True),
+        ("11.0.0.1", False),
+        ("[::1]", True),
+        ("[::2]", False),
+        ("localhost", True),
+        ("bücher.example", True),
+        ("other.com", False),
+    ],
+)
+def test_no_proxy_reads_suffixes_wildcards_networks_and_addresses(
+    monkeypatch: pytest.MonkeyPatch, host: str, bypassed: bool
+) -> None:
+    listed = ".corp.example,*.svc.local,10.0.0.0/8,localhost,[::1],xn--bcher-kva.example"
+    monkeypatch.delenv("no_proxy", raising=False)
+    monkeypatch.setenv("NO_PROXY", listed)
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.internal:3128")
+    transport = EnvironmentTransport()
+    direct = transport._for(httpx2.URL(f"https://{host}/x")) is transport._direct
+    assert direct is bypassed

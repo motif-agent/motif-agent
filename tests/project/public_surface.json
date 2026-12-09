@@ -31,7 +31,7 @@
   "FileEffectJournal": [
    "path:positional_or_keyword",
    "anchor:positional_or_keyword=",
-   "require_anchor:positional_or_keyword=",
+   "require_anchor:keyword_only=",
    "max_batch:keyword_only="
   ],
   "FileStateLog": [
@@ -248,7 +248,7 @@
   "calculate": [
    "ctx:positional_or_keyword",
    "expression:positional_or_keyword",
-   "variables:positional_or_keyword="
+   "variables:keyword_only="
   ],
   "evaluate": [
    "expression:positional_or_keyword",
@@ -761,8 +761,23 @@
    "ctx:positional_or_keyword",
    "tools:positional_or_keyword",
    "name:positional_or_keyword",
-   "effect_id:positional_or_keyword",
-   "arguments:positional_or_keyword"
+   "effect_id:keyword_only",
+   "arguments:keyword_only"
+  ]
+ },
+ "motif.agent.bridge.anthropic": {
+  "PROVIDER": "str",
+  "anthropic_client": [
+   "ctx:positional_or_keyword",
+   "provider:keyword_only=",
+   "options:var_keyword"
+  ]
+ },
+ "motif.agent.bridge.http": {
+  "client": [
+   "ctx:positional_or_keyword",
+   "provider:positional_or_keyword",
+   "options:var_keyword"
   ]
  },
  "motif.agent.bridge.transport": {
@@ -776,9 +791,11 @@
    "upstream:keyword_only="
   ],
   "EnvironmentTransport": [],
+  "HttpKind": "TypeAliasType",
   "MediatedHttp": [
    "resource:positional_or_keyword",
    "origins:keyword_only",
+   "kind:keyword_only",
    "transport:keyword_only=",
    "inspect:keyword_only="
   ],
@@ -905,6 +922,96 @@
    "reason:positional_or_keyword="
   ]
  },
+ "motif.agent.core.checks": {
+  "is_count": [
+   "value:positional_or_keyword"
+  ],
+  "require_count": [
+   "module:positional_or_keyword",
+   "field:positional_or_keyword",
+   "value:positional_or_keyword",
+   "at_least:keyword_only="
+  ],
+  "require_flag": [
+   "module:positional_or_keyword",
+   "field:positional_or_keyword",
+   "value:positional_or_keyword"
+  ],
+  "require_text": [
+   "module:positional_or_keyword",
+   "field:positional_or_keyword",
+   "value:positional_or_keyword"
+  ]
+ },
+ "motif.agent.core.digest": {
+  "JsonRefused": "callable",
+  "Snapshot": [
+   "content:positional_or_keyword",
+   "digest:positional_or_keyword"
+  ],
+  "UnverifiableValue": "callable",
+  "canonical_bytes": [
+   "value:positional_or_keyword"
+  ],
+  "canonical_json": [
+   "value:positional_or_keyword"
+  ],
+  "digest_of_bytes": [
+   "content:positional_or_keyword"
+  ],
+  "exact_json": [
+   "content:positional_or_keyword"
+  ],
+  "json_copy": [
+   "value:positional_or_keyword"
+  ],
+  "json_object_in": [
+   "text:positional_or_keyword"
+  ],
+  "snapshot_of": [
+   "value:positional_or_keyword"
+  ],
+  "strict_json": [
+   "content:positional_or_keyword",
+   "parse_float:keyword_only="
+  ]
+ },
+ "motif.agent.core.mediation.reasons": {
+  "RefusalReason": [
+   "values:var_positional"
+  ]
+ },
+ "motif.agent.core.runs.ids": {
+  "CountingIds": [
+   "prefix:keyword_only="
+  ],
+  "IdSource": "TypeAliasType",
+  "ids_from": [
+   "source:positional_or_keyword"
+  ],
+  "new_id": [],
+  "random_id": []
+ },
+ "motif.agent.core.runs.loops": {
+  "PerLoop": [
+   "make:positional_or_keyword"
+  ]
+ },
+ "motif.agent.core.text": {
+  "TRUNCATION_MARK": "str",
+  "shortened": [
+   "text:positional_or_keyword",
+   "max_chars:positional_or_keyword"
+  ]
+ },
+ "motif.agent.core.values": {
+  "json_object": [
+   "value:positional_or_keyword"
+  ],
+  "json_value": [
+   "value:positional_or_keyword"
+  ]
+ },
  "motif.agent.devtools": {
   "AgentApp": [
    "runtime:positional_or_keyword",
@@ -943,7 +1050,7 @@
   ]
  },
  "motif.agent.ext.integrations.fastapi": {
-  "DEFAULT_STATUS_MAP": "dict",
+  "DEFAULT_STATUS_MAP": "mappingproxy",
   "install": [
    "api:positional_or_keyword",
    "target:positional_or_keyword",
@@ -1648,145 +1755,12 @@
   ],
   "wall_clock": []
  },
- "motif.agent.sdk.basic": {
-  "Context": [
-   "runtime:positional_or_keyword",
-   "identity:positional_or_keyword",
-   "principal:positional_or_keyword"
-  ],
-  "Diagnostic": [
-   "code:positional_or_keyword",
-   "target:positional_or_keyword=",
-   "detail:positional_or_keyword="
-  ],
-  "GateMode": [
-   "values:var_positional"
-  ],
-  "MODEL_ACTION": "str",
-  "MediationDenied": [
-   "reason:positional_or_keyword",
-   "detail:positional_or_keyword="
-  ],
-  "OperationKind": [
-   "values:var_positional"
-  ],
-  "OutputGate": [
-   "verifiers:keyword_only=",
-   "require:keyword_only=",
-   "revisable:keyword_only=",
-   "human_review:keyword_only=",
-   "mode:keyword_only=",
-   "audit:keyword_only=",
-   "normalize:keyword_only=",
-   "runtime:keyword_only=",
-   "profile:keyword_only="
-  ],
-  "ReleaseDecision": [
-   "values:var_positional"
-  ],
-  "ReleaseResult": [
-   "decision:positional_or_keyword",
-   "content:positional_or_keyword",
-   "reason:positional_or_keyword",
-   "diagnostics:positional_or_keyword=",
-   "unenforced:positional_or_keyword="
-  ],
-  "Runtime": [
-   "authority:keyword_only",
-   "issuer:keyword_only",
-   "gate:keyword_only",
-   "security:keyword_only",
-   "verifiers:keyword_only",
-   "effects:keyword_only",
-   "kernel:keyword_only",
-   "tracker:keyword_only",
-   "labels:keyword_only",
-   "label_issuer:keyword_only",
-   "source_labels:keyword_only",
-   "clock:keyword_only",
-   "registry:keyword_only",
-   "components:keyword_only=",
-   "audit:keyword_only=",
-   "result_observers:keyword_only=",
-   "disclosure:keyword_only=",
-   "limits:keyword_only=",
-   "run_sequence:keyword_only=",
-   "open_runs:keyword_only",
-   "agent_scope:keyword_only=",
-   "policy_scope:keyword_only=",
-   "allow_agent_cycles:keyword_only=",
-   "require_released_returns:keyword_only=",
-   "profile:keyword_only="
-  ],
-  "SdkError": "callable",
-  "SdkWarning": "callable",
-  "Snapshot": [
-   "content:positional_or_keyword",
-   "digest:positional_or_keyword"
-  ],
-  "Verdict": [
-   "values:var_positional"
-  ],
-  "VerificationResult": [
-   "verdict:positional_or_keyword",
-   "diagnostics:positional_or_keyword="
-  ],
-  "VerifierSignatureError": "callable",
-  "agent": [
-   "function:positional_only=",
-   "requires:keyword_only=",
-   "description:keyword_only=",
-   "calls:keyword_only=",
-   "calls_agents:keyword_only=",
-   "delegates_to:keyword_only="
-  ],
-  "block": [
-   "function:positional_only=",
-   "grants:keyword_only=",
-   "role:keyword_only=",
-   "description:keyword_only=",
-   "calls:keyword_only=",
-   "settings:keyword_only="
-  ],
-  "register": [
-   "resource:positional_or_keyword",
-   "action:positional_or_keyword",
-   "key:keyword_only=",
-   "key_scope:keyword_only=",
-   "encode:keyword_only=",
-   "decode:keyword_only=",
-   "recovery:keyword_only=",
-   "description:keyword_only="
-  ],
-  "verifier": [
-   "dimension:positional_or_keyword",
-   "verifier_id:keyword_only=",
-   "version:keyword_only=",
-   "description:keyword_only=",
-   "mediated:keyword_only=",
-   "needs_evidence:keyword_only=",
-   "uses_evidence:keyword_only="
-  ]
- },
  "motif.agent.sdk.naming": {
   "VERBS": "frozenset",
-  "decode_name": [
+  "decode": [
    "wire:positional_or_keyword"
   ],
-  "encode_name": [
-   "name:positional_or_keyword"
-  ],
-  "join_name": [
-   "parts:var_positional"
-  ],
-  "require_part": [
-   "part:positional_or_keyword",
-   "what:positional_or_keyword="
-  ],
-  "require_verb": [
-   "verb:positional_or_keyword"
-  ],
-  "split_name": [
+  "encode": [
    "name:positional_or_keyword"
   ]
  },

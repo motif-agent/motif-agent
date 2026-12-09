@@ -290,7 +290,7 @@ def test_a_write_that_fails_halfway_leaves_no_part_of_the_event(
 ) -> None:
     import errno
 
-    from motif.agent.ext.audit import jsonl as audit_jsonl
+    from motif.agent.ext import fileio
 
     path = tmp_path / "audit.jsonl"
     sink = JsonlAuditSink(path)
@@ -300,7 +300,7 @@ def test_a_write_that_fails_halfway_leaves_no_part_of_the_event(
         os.write(descriptor, data[: len(data) // 2])
         raise OSError(errno.ENOSPC, "No space left on device")
 
-    monkeypatch.setattr(audit_jsonl, "write_fully", half_then_full)
+    monkeypatch.setattr(fileio, "write_fully", half_then_full)
     with pytest.raises(AuditUnavailable):
         sink.append(event(1))
     monkeypatch.undo()

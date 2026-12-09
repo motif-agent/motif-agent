@@ -70,7 +70,7 @@ class Opaque:
 
 def test_json_value_keeps_constructor_fields_and_refuses_what_has_no_json_form() -> None:
     assert json_value(Derived(1)) == {"kept": 1}
-    with pytest.raises(TypeError, match=r"blocks/values.py: value\.raw: bytes has no JSON form"):
+    with pytest.raises(TypeError, match=r"core/values.py: value\.raw: bytes has no JSON form"):
         json_value({"raw": b"x"})
     with pytest.raises(TypeError, match="keys must be strings"):
         json_value({1: "x"})
@@ -89,7 +89,7 @@ async def test_converted_results_pass_their_paired_verifiers() -> None:
     assert (await verified(dates, json_value(resolved))).verdict is Verdict.PASS
 
     async with running() as ctx:
-        amount = await calculate(ctx, "price * 3", {"price": "1.10"})
+        amount = await calculate(ctx, "price * 3", variables={"price": "1.10"})
     calculation = {"expression": "price * 3", "variables": {"price": "1.10"}, "result": amount}
     checked = await verified(
         CalculationVerifier("amount"), json_value({"calculation": calculation})

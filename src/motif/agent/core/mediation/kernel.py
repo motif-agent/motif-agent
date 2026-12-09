@@ -6,12 +6,15 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import Any
 
-from motif.agent.core.digest import Snapshot, canonical_json, digest_of_bytes
+from motif.agent.core.checks import require_count
+from motif.agent.core.digest import Snapshot, digest_of_bytes
 from motif.agent.core.mediation.principal import PrincipalContext
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.runs.run_identity import OpenRuns
+
+MODULE = "core/mediation/kernel.py"
 
 DEFAULT_ADAPTER_ID = "adapter"
 DEFAULT_POLICY_VERSION = "policy-1"
@@ -20,6 +23,7 @@ DEFAULT_POLICY_VERSION = "policy-1"
 class OperationKind(StrEnum):
     INVOKE = "invoke"
     MODEL_CALL = "model_call"
+    SERVICE_CALL = "service_call"
     TOOL_CALL = "tool_call"
     STATE_WRITE = "state_write"
     RELEASE = "release"
@@ -32,10 +36,6 @@ class ExecutionMode(StrEnum):
 
 Route = tuple[OperationKind, str, str]
 MODEL_ACTION = "complete"
-
-
-def json_bytes(value: Any) -> bytes:
-    return canonical_json(value).encode("utf-8")
 
 
 @dataclass(frozen=True)
@@ -78,9 +78,6 @@ class MediationDenied(Exception):
 class DeniedBeforeDispatch(MediationDenied): ...
 
 
-DISPATCH_DEADLINE_PASSED = "dispatch_deadline_passed"
-
-
 @dataclass(frozen=True)
 class Permit:
     permit_id: str
@@ -105,8 +102,6 @@ class _PermitRecord:
     executor: str | None
 
 
-RUN_NOT_OPEN = "run_not_open"
-PERMIT_CAPACITY_EXCEEDED = "permit_capacity_exceeded"
 DEFAULT_MAX_OUTSTANDING_PERMITS = 4096
 
 
@@ -124,10 +119,12 @@ class Kernel:
         open_runs: OpenRuns | None = None,
         max_outstanding_permits: int = DEFAULT_MAX_OUTSTANDING_PERMITS,
     ) -> None:
-        if max_outstanding_permits < 1:
-            raise ValueError(
-                "core/mediation/kernel.py: max_outstanding_permits: must be at least 1"
-            )
+        require_count(
+            "core/mediation/kernel.py",
+            "max_outstanding_permits",
+            max_outstanding_permits,
+            at_least=1,
+        )
         self._max_outstanding_permits = max_outstanding_permits
         self._open_runs = open_runs or OpenRuns()
         self._adapters = dict(adapters)
@@ -149,12 +146,6 @@ class Kernel:
             self._adapter_ids[route] = adapter_id
             self._adapter_generations[route] = self._adapter_generations.get(route, 0) + 1
 
-    def remove_adapter(self, route: Route) -> None:
-        with self._lock:
-            self._adapters.pop(route, None)
-            self._adapter_ids.pop(route, None)
-            self._adapter_generations[route] = self._adapter_generations.get(route, 0) + 1
-
     def add_execution_guard(self, guard: ExecutionGuard | AsyncExecutionGuard) -> None:
         with self._lock:
             self._execution_guards = (*self._execution_guards, guard)
@@ -174,7 +165,7 @@ class Kernel:
             kind, resource, action = operation.route
             raise MediationDenied(
                 "unregistered_operation",
-                f"core/mediation/kernel.py: route: {kind.value} '{resource}.{action}' has no "
+                f"{MODULE}: route: {kind.value} '{resource}.{action}' has no "
                 "registered "
                 "adapter; pass its provider to the runtime, for example "
                 "Runtime.development(providers=[...])",
@@ -184,7 +175,7 @@ class Kernel:
             if reason is not None:
                 raise MediationDenied(reason)
         if not self._open_runs.is_active(operation.run_id):
-            raise MediationDenied(RUN_NOT_OPEN)
+            raise MediationDenied(RefusalReason.RUN_NOT_OPEN)
         permit_id = secrets.token_urlsafe(32)
         record = _PermitRecord(operation, self._clock() + self._permit_ttl, binding, executor)
         with self._lock:
@@ -199,7 +190,7 @@ class Kernel:
         for permit_id in [k for k, v in self._outstanding.items() if now >= v.expires_at]:
             del self._outstanding[permit_id]
         if len(self._outstanding) >= self._max_outstanding_permits:
-            raise MediationDenied(PERMIT_CAPACITY_EXCEEDED)
+            raise MediationDenied(RefusalReason.PERMIT_CAPACITY_EXCEEDED)
 
     async def execute(
         self, permit_id: str, payload: Snapshot, executor: str | None = None
@@ -240,7 +231,7 @@ class Kernel:
     ) -> Awaitable[bytes]:
         with self._lock:
             if dispatch_by is not None and time.monotonic() >= dispatch_by:
-                raise DeniedBeforeDispatch(DISPATCH_DEADLINE_PASSED)
+                raise DeniedBeforeDispatch(RefusalReason.DISPATCH_DEADLINE_PASSED)
             if self._clock() >= record.expires_at:
                 raise MediationDenied("permit_expired")
             if record.binding != self._binding_for(record.operation.route):
@@ -295,5 +286,5 @@ class Kernel:
                 raise MediationDenied("executor_mismatch")
             del self._outstanding[permit_id]
         if not self._open_runs.is_active(record.operation.run_id):
-            raise MediationDenied(RUN_NOT_OPEN)
+            raise MediationDenied(RefusalReason.RUN_NOT_OPEN)
         return record

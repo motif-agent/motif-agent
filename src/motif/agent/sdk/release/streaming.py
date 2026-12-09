@@ -6,8 +6,11 @@ from types import TracebackType
 from typing import Protocol
 
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
+from motif.agent.core.checks import require_count
 from motif.agent.core.digest import snapshot_of
 from motif.agent.sdk.execution.context import Context
+
+MODULE = "sdk/release/streaming.py"
 
 DEFAULT_CHUNK_SIZE = 4096
 DEFAULT_MAX_BUFFER_BYTES = 1_048_576
@@ -94,10 +97,8 @@ class VerifiedStream:
         chunk_size: int = DEFAULT_CHUNK_SIZE,
         max_buffer_bytes: int = DEFAULT_MAX_BUFFER_BYTES,
     ) -> None:
-        if chunk_size < 1:
-            raise ValueError("sdk/release/streaming.py: chunk_size: must be at least 1")
-        if max_buffer_bytes < 1:
-            raise ValueError("sdk/release/streaming.py: max_buffer_bytes: must be at least 1")
+        require_count("sdk/release/streaming.py", "chunk_size", chunk_size, at_least=1)
+        require_count("sdk/release/streaming.py", "max_buffer_bytes", max_buffer_bytes, at_least=1)
         self._sink = sink
         self._release_fn = release_fn
         self._requires_assurance = requires_assurance
@@ -125,10 +126,6 @@ class VerifiedStream:
             chunk_size=chunk_size,
             max_buffer_bytes=max_buffer_bytes,
         )
-
-    @property
-    def buffered_bytes(self) -> int:
-        return self._buffered_bytes
 
     @property
     def state(self) -> StreamState:
@@ -221,11 +218,11 @@ class VerifiedStream:
 
     def _require_open(self) -> None:
         if self._finishing and self._state is StreamState.OPEN:
-            raise StreamClosed("sdk/release/streaming.py: stream: already finishing")
+            raise StreamClosed(f"{MODULE}: stream: already finishing")
         if self._state is StreamState.ABORTED:
-            raise StreamAborted(f"sdk/release/streaming.py: stream: aborted: {self._abort_reason}")
+            raise StreamAborted(f"{MODULE}: stream: aborted: {self._abort_reason}")
         if self._state is StreamState.FINISHED:
-            raise StreamClosed("sdk/release/streaming.py: stream: already finished")
+            raise StreamClosed(f"{MODULE}: stream: already finished")
 
     def _discard_buffer(self) -> None:
         self._text_parts = []
@@ -239,4 +236,4 @@ class VerifiedStream:
 
     async def _fail(self, reason: str) -> None:
         await self._abort(reason)
-        raise StreamAborted(f"sdk/release/streaming.py: stream: aborted: {reason}")
+        raise StreamAborted(f"{MODULE}: stream: aborted: {reason}")

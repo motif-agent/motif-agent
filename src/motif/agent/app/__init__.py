@@ -1,4 +1,5 @@
 from importlib import import_module
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from motif.agent.app.application import App
@@ -30,29 +31,31 @@ if TYPE_CHECKING:
     from motif.agent.ext.trust.authoring import seal as seal
     from motif.agent.sdk.security.config import require_secure_posture as require_secure_posture
 
-PRODUCTION_NAMES = {
-    "AsyncJsonlAuditSink": "motif.agent.ext.audit.asynchronous",
-    "Ed25519Signer": "motif.agent.ext.trust.asymmetric",
-    "Ed25519Verifier": "motif.agent.ext.trust.asymmetric",
-    "FileEffectJournal": "motif.agent.ext.storage.persistence",
-    "FileStateLog": "motif.agent.ext.storage.state_log",
-    "JsonlAuditSink": "motif.agent.ext.audit.jsonl",
-    "Permission": "motif.agent.core.mediation.permission_value",
-    "PolicyBundle": "motif.agent.core.policy.bundle",
-    "PolicyHolder": "motif.agent.core.policy.bundle",
-    "PolicyLayer": "motif.agent.core.policy.layers",
-    "PostgresEffectJournal": "motif.agent.ext.storage.postgres",
-    "PrincipalContext": "motif.agent.core.mediation.principal",
-    "PrincipalRef": "motif.agent.core.mediation.principal",
-    "RiskTier": "motif.agent.core.policy.bundle",
-    "SHARED_TENANT": "motif.agent.core.mediation.permission",
-    "StateMode": "motif.agent.core.policy.genesis",
-    "StaticDirectory": "motif.agent.core.mediation.permission",
-    "generate_private_key": "motif.agent.ext.trust.asymmetric",
-    "private_key_from_pem": "motif.agent.ext.trust.asymmetric",
-    "require_secure_posture": "motif.agent.sdk.security.config",
-    "seal": "motif.agent.ext.trust.authoring",
-}
+PRODUCTION_NAMES = MappingProxyType(
+    {
+        "AsyncJsonlAuditSink": "motif.agent.ext.audit.asynchronous",
+        "Ed25519Signer": "motif.agent.ext.trust.asymmetric",
+        "Ed25519Verifier": "motif.agent.ext.trust.asymmetric",
+        "FileEffectJournal": "motif.agent.ext.storage.persistence",
+        "FileStateLog": "motif.agent.ext.storage.state_log",
+        "JsonlAuditSink": "motif.agent.ext.audit.jsonl",
+        "Permission": "motif.agent.core.mediation.permission_value",
+        "PolicyBundle": "motif.agent.core.policy.bundle",
+        "PolicyHolder": "motif.agent.core.policy.bundle",
+        "PolicyLayer": "motif.agent.core.policy.layers",
+        "PostgresEffectJournal": "motif.agent.ext.storage.postgres",
+        "PrincipalContext": "motif.agent.core.mediation.principal",
+        "PrincipalRef": "motif.agent.core.mediation.principal",
+        "RiskTier": "motif.agent.core.policy.bundle",
+        "SHARED_TENANT": "motif.agent.core.mediation.permission",
+        "StateMode": "motif.agent.core.policy.genesis",
+        "StaticDirectory": "motif.agent.core.mediation.permission",
+        "generate_private_key": "motif.agent.ext.trust.asymmetric",
+        "private_key_from_pem": "motif.agent.ext.trust.asymmetric",
+        "require_secure_posture": "motif.agent.sdk.security.config",
+        "seal": "motif.agent.ext.trust.authoring",
+    }
+)
 
 __all__ = [
     "App",

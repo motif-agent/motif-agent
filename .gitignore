@@ -9,4 +9,7 @@ coverage.xml
 dist/
 build/
 .motif/
+mutants/
+.hypothesis/
+requirements-audit.txt
 _site/

@@ -5,6 +5,8 @@ from types import MappingProxyType
 from motif.agent.contracts import ParsedQuantity
 from motif.agent.contracts.number import search
 from motif.packs.en import number
+from motif.packs.en._shared.digits import ascii_digits
+from motif.packs.en._shared.limits import value_text
 
 MODULE = "packs/en/quantity.py"
 WORDS = MappingProxyType(
@@ -94,7 +96,7 @@ CASED_SYMBOLS = MappingProxyType({"g": "g", "t": "t", "m": "m", "L": "L", "l": "
 SYMBOL_ORDER = tuple(sorted((*SYMBOLS, *CASED_SYMBOLS), key=len, reverse=True))
 SQUARE = MappingProxyType({"ft": "[sft_i]", "km": "km2", "m": "m2"})
 ARTICLES = frozenset({"a", "an"})
-NOT_AFTER_LETTER = r"(?<![^\W\d_])"
+NOT_AFTER_LETTER = r"(?<![^\W0-9_])"
 UNIT = re.compile(
     NOT_AFTER_LETTER
     + "(?:"
@@ -126,8 +128,8 @@ def _unit(body: str) -> tuple[str, str] | None:
 
 def parse(text: str) -> ParsedQuantity:
     """``a`` or ``an`` before the unit counts one; a final full stop may close an abbreviation."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = value_text(MODULE, "text", text)
+    text = ascii_digits(text)
     body = text.strip()
     found = _unit(body[:-1] if body.endswith(".") else body)
     if found is None:

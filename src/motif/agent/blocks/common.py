@@ -1,5 +1,5 @@
 import re
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import Any
 
 from motif.agent.sdk import SdkError
@@ -37,15 +37,6 @@ def float_of(value: object) -> float | None:
         return float(value)
     except OverflowError:
         return None
-
-
-def is_count(value: object) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
-def require_at_least(value: object, smallest: int, module: str, target: str) -> None:
-    if not is_count(value) or value < smallest:  # type: ignore[operator]
-        raise ValueError(f"{module}: {target}: must be at least {smallest}")
 
 
 def is_empty(value: object) -> bool:
@@ -116,3 +107,10 @@ def selected_strings(
             keys_and_numbers=keys_and_numbers,
         )
     ]
+
+
+def require_compilable(table: Mapping[str, Iterable[str]], where: str) -> None:
+    """Every pattern compiles; ``where`` is the error prefix, e.g. ``<module>: rules: label``."""
+    for name, patterns in table.items():
+        for pattern in patterns:
+            compiled_pattern(pattern, f"{where} '{name}' has an invalid pattern")

@@ -30,6 +30,8 @@ from motif.agent.blocks.retrieve import retrieve
 from motif.agent.blocks.route import route
 from motif.agent.sdk.agents.nodes import node_spec_of
 
+MODULE = "blocks/catalog.py"
+
 SQL_DEPENDENCY = "sqlglot"
 SQL_PACKAGE = "motif.agent.blocks.sql"
 SQL_BLOCKS = ("generate", "query")
@@ -78,7 +80,7 @@ def standard_blocks() -> tuple[Callable[..., Any], ...]:
 def role_of(block: Callable[..., Any]) -> str:
     spec = node_spec_of(block)
     if spec is None or spec.role is None:
-        raise ValueError(f"blocks/catalog.py: block: {block!r} is not a standard block")
+        raise ValueError(f"{MODULE}: block: {block!r} is not a standard block")
     return spec.role
 
 

@@ -18,7 +18,9 @@ def recording_seam(origins: list[str]) -> tuple[MediatedHttp, list[httpx2.Reques
         seen.append(request)
         return httpx2.Response(200, json={"ok": True})
 
-    seam = MediatedHttp("llm", origins=origins, transport=httpx2.MockTransport(upstream))
+    seam = MediatedHttp(
+        "llm", origins=origins, transport=httpx2.MockTransport(upstream), kind="model"
+    )
     return seam, seen
 
 
@@ -64,7 +66,7 @@ def test_the_default_port_is_part_of_the_same_origin() -> None:
 )
 def test_the_seam_requires_well_formed_origins(origins: Any) -> None:
     with pytest.raises(ValueError, match="origin"):
-        MediatedHttp("llm", origins=origins)
+        MediatedHttp("llm", origins=origins, kind="model")
 
 
 async def test_the_proxy_refuses_an_upstream_outside_the_seam_origins() -> None:

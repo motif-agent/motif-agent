@@ -10,6 +10,8 @@ from motif.agent.blocks.date.service import rules as rules_setting
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.sdk import Context, block
 
+MODULE = "blocks/date/block.py"
+
 
 def require_consistent_arguments(
     expression: str,
@@ -20,15 +22,13 @@ def require_consistent_arguments(
     rules: DateRules | None = None,
 ) -> None:
     if not expression.strip():
-        raise ValueError("blocks/date/block.py: expression: must not be empty")
+        raise ValueError(f"{MODULE}: expression: must not be empty")
     if isinstance(today, datetime):
-        raise ValueError("blocks/date/block.py: today: must be a date without a time")
+        raise ValueError(f"{MODULE}: today: must be a date without a time")
     if prompt is not None and model is None:
-        raise ValueError("blocks/date/block.py: prompt: is only used with a model")
+        raise ValueError(f"{MODULE}: prompt: is only used with a model")
     if rules is not None and not callable(rules):
-        raise ValueError(
-            "blocks/date/block.py: rules: must be a function of the expression and today"
-        )
+        raise ValueError(f"{MODULE}: rules: must be a function of the expression and today")
     require_attempts(attempts, "blocks/date/block.py")
 
 

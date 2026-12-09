@@ -2,7 +2,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from motif.agent.blocks.common import require_at_least
+from motif.agent.core.checks import require_count
 from motif.agent.sdk import Context, Diagnostic, ReleaseDecision, ReleaseResult, block
 
 __all__ = ["Draft", "Refined", "revise_until_released"]
@@ -34,7 +34,7 @@ async def revise_until_released(
     evidence: Sequence[Any] = (),
     attempts: int = 3,
 ) -> Refined:
-    require_at_least(attempts, 1, MODULE, "attempts")
+    require_count(MODULE, "attempts", attempts, at_least=1)
     if not callable(draft):
         raise ValueError(f"{MODULE}: draft: must be an async function of the diagnostics")
     diagnostics: tuple[Diagnostic, ...] = ()

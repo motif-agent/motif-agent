@@ -3,8 +3,8 @@ import pytest
 from motif.agent.sdk import SdkError
 from motif.agent.sdk.naming import (
     VERBS,
-    decode_name,
-    encode_name,
+    decode,
+    encode,
     join_name,
     require_part,
     require_verb,
@@ -13,9 +13,9 @@ from motif.agent.sdk.naming import (
 
 
 def test_a_canonical_name_round_trips_through_its_wire_name() -> None:
-    assert encode_name("ko.number.parse") == "ko_number_parse"
-    assert decode_name("ko_number_parse") == "ko.number.parse"
-    assert decode_name(encode_name("iso20022.message.validate")) == "iso20022.message.validate"
+    assert encode("ko.number.parse") == "ko_number_parse"
+    assert decode("ko_number_parse") == "ko.number.parse"
+    assert decode(encode("iso20022.message.validate")) == "iso20022.message.validate"
 
 
 def test_a_name_splits_into_its_parts_and_joins_back() -> None:
@@ -33,7 +33,7 @@ def test_names_outside_the_grammar_are_refused(name: str) -> None:
 
 def test_a_wire_name_with_a_double_separator_is_refused() -> None:
     with pytest.raises(SdkError, match=r"^sdk/naming.py: name: ''"):
-        decode_name("ko__number")
+        decode("ko__number")
 
 
 def test_a_part_names_what_it_was_given_for() -> None:
@@ -52,6 +52,6 @@ def test_empty_names_are_refused() -> None:
     with pytest.raises(SdkError, match=r"^sdk/naming.py: name: give at least one part"):
         join_name()
     with pytest.raises(SdkError, match=r"^sdk/naming.py: wire name: '' must be non-empty"):
-        decode_name("")
+        decode("")
     with pytest.raises(SdkError, match=r"^sdk/naming.py: name: None must be non-empty"):
         split_name(None)

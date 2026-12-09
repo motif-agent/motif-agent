@@ -13,16 +13,16 @@ from motif.agent.blocks.guardrail.service import baseline as baseline_setting
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, call_model
 from motif.agent.sdk import Context, block
 
+MODULE = "blocks/guardrail/block.py"
+
 
 def require_consistent_arguments(checks: Sequence[GuardrailCheck], stage: Stage) -> None:
     if not checks:
-        raise ValueError("blocks/guardrail/block.py: checks: must not be empty (with baseline)")
+        raise ValueError(f"{MODULE}: checks: must not be empty (with baseline)")
     if not all(callable(check) for check in checks):
-        raise ValueError("blocks/guardrail/block.py: checks: every check must be callable")
+        raise ValueError(f"{MODULE}: checks: every check must be callable")
     if stage not in STAGES:
-        raise ValueError(
-            f"blocks/guardrail/block.py: stage: must be one of {', '.join(sorted(STAGES))}"
-        )
+        raise ValueError(f"{MODULE}: stage: must be one of {', '.join(sorted(STAGES))}")
 
 
 def _distinct(checks: Sequence[GuardrailCheck]) -> tuple[GuardrailCheck, ...]:

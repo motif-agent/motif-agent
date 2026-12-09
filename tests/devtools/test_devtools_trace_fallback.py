@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
+from motif.agent.cli.commands import main
 from motif.agent.core.audit import AuditEvent
 from motif.agent.devtools.audit_spans import audit_span_trace, trace_audit_as_spans
-from motif.agent.devtools.cli import main
 from motif.agent.devtools.span_trace import (
     SpanNode,
     span_trace_mermaid,
@@ -79,17 +79,17 @@ def test_spans_win_when_both_are_given_and_no_notice_is_printed(
     assert record["span_count"] == 17
 
 
-def test_the_audit_log_alone_prints_no_deprecation_and_keeps_its_shapes(
+def test_the_audit_log_alone_prints_the_span_shapes_without_warnings(
     both: tuple[Path, Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
     _, audit = both
     assert main(["trace", "--audit", str(audit), "--run", "demo"]) == 0
     captured = capsys.readouterr()
     assert captured.err == ""
-    assert "operations" in json.loads(captured.out)
+    assert json.loads(captured.out)["spans"]
     assert main(["trace", "--audit", str(audit), "--run", "demo", "--format", "mermaid"]) == 0
     mermaid = capsys.readouterr()
-    assert mermaid.err == "" and "run_root" in mermaid.out
+    assert mermaid.err == "" and mermaid.out.startswith("flowchart TD")
 
 
 def test_the_audit_log_alone_supports_the_tree_format(
@@ -115,7 +115,7 @@ def test_a_missing_span_file_falls_back_to_the_audit_log(
     assert main([*args, "--format", "tree"]) == 0
     captured = capsys.readouterr()
     assert captured.err == (
-        f"devtools/cli.py: trace: span file {missing} is unavailable; "
+        f"cli/commands.py: trace: span file {missing} is unavailable; "
         f"rebuilt from the audit log {audit}\n"
     )
     assert captured.out.startswith("run demo [OK]\n")
@@ -131,7 +131,7 @@ def test_a_run_missing_from_the_span_file_falls_back_to_the_audit_log(
     assert main(args) == 0
     captured = capsys.readouterr()
     assert captured.err == (
-        f"devtools/cli.py: trace: no spans for run demo in {other}; "
+        f"cli/commands.py: trace: no spans for run demo in {other}; "
         f"rebuilt from the audit log {audit}\n"
     )
     assert json.loads(captured.out)["spans"][0]["unit"] == "run"
@@ -144,7 +144,7 @@ def test_a_run_in_neither_source_is_a_failure(
     args = ["trace", "--spans", str(spans), "--audit", str(audit), "--run", "nobody"]
     assert main(args) == 1
     assert capsys.readouterr().err == (
-        f"devtools/cli.py: trace: run 'nobody' has no spans in {spans} and no events in {audit}\n"
+        f"cli/commands.py: trace: run 'nobody' has no spans in {spans} and no events in {audit}\n"
     )
     assert main(["trace", "--audit", str(audit), "--run", "nobody", "--format", "tree"]) == 1
     assert "has no events in" in capsys.readouterr().err
@@ -191,7 +191,7 @@ def test_without_arguments_the_audit_log_is_the_fallback(
     assert main(["trace", "--run", "demo", "--format", "tree"]) == 0
     captured = capsys.readouterr()
     assert captured.err == (
-        "devtools/cli.py: trace: no spans for run demo in spans.jsonl; "
+        "cli/commands.py: trace: no spans for run demo in spans.jsonl; "
         "rebuilt from the audit log audit.jsonl\n"
     )
     assert captured.out.startswith("run demo [OK]\n")
@@ -203,7 +203,7 @@ def test_without_arguments_and_without_files_the_searched_paths_are_listed(
     monkeypatch.chdir(tmp_path)
     assert main(["trace", "--run", "demo"]) == 1
     assert capsys.readouterr().err == (
-        "devtools/cli.py: trace: no span file or audit log found; looked for spans.jsonl, "
+        "cli/commands.py: trace: no span file or audit log found; looked for spans.jsonl, "
         ".motif/spans.jsonl, audit.jsonl, .motif/audit.jsonl; give --spans or --audit\n"
     )
 
@@ -218,7 +218,7 @@ def test_without_arguments_only_an_audit_log_is_read_as_with_audit(
     spans.unlink()
     monkeypatch.chdir(tmp_path)
     assert main(["trace", "--run", "demo"]) == 0
-    assert "operations" in json.loads(capsys.readouterr().out)
+    assert json.loads(capsys.readouterr().out)["spans"]
 
 
 @pytest.mark.parametrize("fmt", ["json", "mermaid", "tree"])

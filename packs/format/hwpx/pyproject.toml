@@ -1,12 +1,12 @@
 [project]
 name = "motif-pack-hwpx"
-version = "0.2.0"
+version = "0.3.0"
 description = "HWPX format pack for motif-agent: text and tables from Hancom Office HWPX documents"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-dependencies = ["motif-agent==0.2.0"]
+dependencies = ["motif-agent==0.3.0"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

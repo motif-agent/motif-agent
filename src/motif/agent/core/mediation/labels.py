@@ -4,14 +4,13 @@ from dataclasses import dataclass
 from enum import IntEnum
 from typing import Any
 
+from motif.agent.core.digest import canonical_bytes
 from motif.agent.core.mediation.kernel import Operation, OperationKind
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.run_identity import OpenRuns
-from motif.agent.core.signing import (
-    SignatureVerifier,
-    canonical_bytes,
-    payload_signature_holds,
-    signature_holds,
-)
+from motif.agent.core.signing import SignatureVerifier, payload_signature_holds, signature_holds
+
+MODULE = "core/mediation/labels.py"
 
 
 class Classification(IntEnum):
@@ -151,40 +150,34 @@ class LabelAuthority:
 
     def admit(self, signed: SignedLabel, run_id: str, snapshot_digest: str) -> SecurityLabel:
         if signed.run_id != run_id:
-            raise LabelError("core/mediation/labels.py: label: signed for a different run")
+            raise LabelError(f"{MODULE}: label: signed for a different run")
         if signed.snapshot_digest != snapshot_digest:
-            raise LabelError("core/mediation/labels.py: label: signed for a different value")
+            raise LabelError(f"{MODULE}: label: signed for a different value")
         if signed.issuer_id != self._issuer_id:
-            raise LabelError("core/mediation/labels.py: label: issuer is not this authority")
+            raise LabelError(f"{MODULE}: label: issuer is not this authority")
         if not payload_signature_holds(self._verifier, lambda: label_payload(signed), signed.tag):
-            raise LabelError("core/mediation/labels.py: label: tag does not verify")
+            raise LabelError(f"{MODULE}: label: tag does not verify")
         return signed.label
 
     def declassifier_for(self, declassifier_id: str, input_label: SecurityLabel) -> Declassifier:
         declassifier = self._declassifiers.get(declassifier_id)
         if declassifier is None:
-            raise LabelError(
-                f"core/mediation/labels.py: declassifier: '{declassifier_id}' is not registered"
-            )
+            raise LabelError(f"{MODULE}: declassifier: '{declassifier_id}' is not registered")
         if not declassifier.max_input.dominates(input_label):
             raise LabelError(
-                "core/mediation/labels.py: declassifier: "
-                f"input label exceeds the limit of '{declassifier_id}'"
+                f"{MODULE}: declassifier: input label exceeds the limit of '{declassifier_id}'"
             )
         return declassifier
 
     def accept_declassification(self, grant: DeclassificationGrant) -> None:
         if grant.issuer_id != self._issuer_id:
-            raise LabelError(
-                "core/mediation/labels.py: declassification: issuer is not this authority"
-            )
+            raise LabelError(f"{MODULE}: declassification: issuer is not this authority")
         if not signature_holds(self._verifier, declassification_payload(grant), grant.tag):
-            raise LabelError("core/mediation/labels.py: declassification: tag does not verify")
+            raise LabelError(f"{MODULE}: declassification: tag does not verify")
         declassifier = self.declassifier_for(grant.declassifier_id, grant.input_label)
         if declassifier.output != grant.output_label:
             raise LabelError(
-                f"core/mediation/labels.py: declassification: output is not the output of "
-                f"'{grant.declassifier_id}'"
+                f"{MODULE}: declassification: output is not the output of '{grant.declassifier_id}'"
             )
         grants = self._open_runs.scope(grant.run_id).state(GRANTS_OWNER, _new_grants)
         grants[grant.snapshot_digest] = grant
@@ -228,7 +221,7 @@ class DisclosureRule:
             return self._clearance_denial(destination, self._tracker.current(operation.run_id))
         declared = self._destinations.get(operation.resource)
         if declared is None:
-            return "unknown_destination"
+            return RefusalReason.UNKNOWN_DESTINATION
         if operation.kind is OperationKind.RELEASE:
             effective = self._released_label(operation.run_id, operation.payload_digest)
         else:
@@ -254,5 +247,5 @@ class DisclosureRule:
     @staticmethod
     def _clearance_denial(destination: Destination, effective: SecurityLabel) -> str | None:
         if not destination.clearance.dominates(effective):
-            return "label_exceeds_destination_clearance"
+            return RefusalReason.LABEL_EXCEEDS_DESTINATION_CLEARANCE
         return None

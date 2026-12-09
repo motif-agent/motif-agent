@@ -39,7 +39,6 @@ from motif.agent.blocks.generate import GroundingVerifier, generate
 from motif.agent.blocks.guardrail import LengthCheck, ModelCheck, guardrail
 from motif.agent.blocks.normalize import normalize
 from motif.agent.blocks.output import SchemaVerifier
-from motif.agent.blocks.output.typed import schema_of
 from motif.agent.blocks.repository.master import MasterProvider, MasterQuery, MasterRecord
 from motif.agent.blocks.repository.model import (
     ModelProvider,
@@ -58,6 +57,7 @@ from motif.agent.blocks.sql import SqlPolicy
 from motif.agent.blocks.state import DialogueState
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import Verdict, block
+from motif.agent.sdk.schema import schema_of
 
 type Chat = Callable[[str], Awaitable[str]]
 
@@ -154,7 +154,7 @@ async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
         )
         assert await generate(ctx, writer, "FAQ로 답하라", "환불 되나요?") == "7일 이내 가능합니다."
         assert (await answer(ctx, cited, "환불?", documents)).cited_ids == ("faq-1",)
-        assert await calculate(ctx, "price * 3", {"price": "1.10"}) == Decimal("3.30")
+        assert await calculate(ctx, "price * 3", variables={"price": "1.10"}) == Decimal("3.30")
         assert (await chunk(ctx, "긴 문서 본문", document_id="doc"))[0].id == "doc#1"
         assert (await context.pack(ctx, documents, budget=100)).documents == documents
         assert (await ranking.merge(ctx, [documents, documents]))[0].id == "faq-1"
@@ -175,7 +175,9 @@ async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
         assert (await guardrail(ctx, "안녕", [LengthCheck(maximum=10)], stage="input")).allowed
         assert (await entity.link(ctx, "타이레놀", "drug", master=master)).code == "D001"
         assert (await document.parse(ctx, b"%PDF", provider=parser)).pages[0].text == "환불 규정"
-        assert await tool.dispatch(ctx, {"refund": refund_tool}, "refund", "e-1", {"order_id": "1"})
+        assert await tool.dispatch(
+            ctx, {"refund": refund_tool}, "refund", effect_id="e-1", arguments={"order_id": "1"}
+        )
         written = await sql.generate(ctx, "주문 id", model=sql_model, policy=POLICY)
         assert (await sql.query(ctx, written, source=source, policy=POLICY)).rows == ((1,),)
 

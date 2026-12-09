@@ -1,5 +1,5 @@
-import json
 from collections.abc import Mapping, Sequence
+from types import MappingProxyType
 from typing import Any
 
 from motif.agent.blocks.common import part_of
@@ -27,12 +27,16 @@ from motif.agent.sdk import (
     VerificationResult,
 )
 
-VERDICT_OF = {
-    GuardrailDecision.ALLOW: Verdict.PASS,
-    GuardrailDecision.REVISE: Verdict.FAIL,
-    GuardrailDecision.REVIEW: Verdict.UNKNOWN,
-    GuardrailDecision.BLOCK: Verdict.FAIL,
-}
+MODULE = "blocks/guardrail/verifiers.py"
+
+VERDICT_OF = MappingProxyType(
+    {
+        GuardrailDecision.ALLOW: Verdict.PASS,
+        GuardrailDecision.REVISE: Verdict.FAIL,
+        GuardrailDecision.REVIEW: Verdict.UNKNOWN,
+        GuardrailDecision.BLOCK: Verdict.FAIL,
+    }
+)
 
 
 class GuardrailVerifier:
@@ -48,11 +52,9 @@ class GuardrailVerifier:
         verifier_id: str = "guardrail",
     ) -> None:
         if not checks or not all(callable(check) for check in checks):
-            raise ValueError(
-                "blocks/guardrail/verifiers.py: checks: must hold at least one callable check"
-            )
+            raise ValueError(f"{MODULE}: checks: must hold at least one callable check")
         if stage not in STAGES:
-            raise ValueError("blocks/guardrail/verifiers.py: stage: is not a guardrail stage")
+            raise ValueError(f"{MODULE}: stage: is not a guardrail stage")
         self.dimension_id = dimension_id
         self.verifier_id = verifier_id
         self._checks = tuple(checks)
@@ -67,7 +69,7 @@ class GuardrailVerifier:
                 await calls.invoke(judge.name, MODEL_ACTION, request_payload(request))
             )
 
-        checked_value = part_of(json.loads(subject.content), self._field)
+        checked_value = part_of(subject.value, self._field)
         try:
             result = await checked(checked_value, self._stage, self._checks, ask)
         except (GuardrailInvalid, ModelResponseInvalid):

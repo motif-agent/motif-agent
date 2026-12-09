@@ -1,5 +1,6 @@
 from typing import Any
 
+from motif.agent.core.values import json_object
 from motif.packs.finance.loan import interest, repayment, schedule
 from motif.packs.finance.valuation import irr, npv
 
@@ -15,9 +16,9 @@ async def calculate_interest(
 ) -> dict[str, Any]:
     """Simple interest on a principal at an annual rate (0.05 is 5%) between two ISO dates,
     with the act365, act360 or thirty360 day count. Amounts are text."""
-    return interest.calculate(
-        principal, rate, start, end, convention=convention, places=places
-    ).to_dict()
+    return json_object(
+        interest.calculate(principal, rate, start, end, convention=convention, places=places)
+    )
 
 
 async def calculate_repayment(
@@ -30,9 +31,9 @@ async def calculate_repayment(
 ) -> dict[str, Any]:
     """A loan's first and last monthly payments and its totals, repaid in equal payments
     (annuity), equal principal (principal) or all at the end (bullet). Amounts are text."""
-    return repayment.calculate(
-        principal, annual_rate, months, method=method, places=places
-    ).to_dict()
+    return json_object(
+        repayment.calculate(principal, annual_rate, months, method=method, places=places)
+    )
 
 
 async def generate_schedule(
@@ -45,7 +46,9 @@ async def generate_schedule(
 ) -> dict[str, Any]:
     """A loan's month-by-month repayment schedule: payment, interest, principal and balance.
     Amounts are text."""
-    return schedule.generate(principal, annual_rate, months, method=method, places=places).to_dict()
+    return json_object(
+        schedule.generate(principal, annual_rate, months, method=method, places=places)
+    )
 
 
 async def calculate_npv(rate: str, flows: list[str], *, places: int = 2) -> str:

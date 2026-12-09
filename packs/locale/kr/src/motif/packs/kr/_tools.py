@@ -1,21 +1,22 @@
 from typing import Any
 
+from motif.agent.core.values import json_object, json_value
 from motif.packs.kr import identifier, phone
 
 
 async def validate_identifier(value: str, kind: identifier.Kind) -> dict[str, Any]:
     """Check the format of a Korean resident, business or corporate registration number."""
-    return identifier.validate(value, kind).to_dict()
+    return json_object(identifier.validate(value, kind))
 
 
 async def detect_identifiers(text: str) -> list[dict[str, Any]]:
     """Find hyphenated Korean resident, business and corporate numbers in text."""
-    return [found.to_dict() for found in identifier.detect(text)]
+    return [json_value(found) for found in identifier.detect(text)]
 
 
 async def validate_phone(text: str) -> dict[str, Any]:
     """Check a Korean telephone number and give it in its hyphenated form."""
-    return phone.validate(text).to_dict()
+    return json_object(phone.validate(text))
 
 
 async def normalize_phone(text: str) -> str:

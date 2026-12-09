@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from motif.agent.core.audit import AuditEventType
+from motif.agent.core.digest import UnverifiableValue
 from motif.agent.core.effects import (
     EffectMeta,
     EffectState,
@@ -492,3 +493,27 @@ async def test_recovery_leaves_a_run_that_is_still_executing_alone() -> None:
     assert await backend.arecover_interrupted() == ()
     release.set()
     assert (await running).status is ExecutionStatus.COMPLETED
+
+
+@pytest.mark.parametrize(
+    ("status", "output", "error", "message"),
+    [
+        (ExecutionStatus.COMPLETED, 1, "late", "a completed run has no error"),
+        (ExecutionStatus.FAILED, None, None, "ended failed says why"),
+        (ExecutionStatus.REVIEW_REQUIRED, 1, None, "ended review_required says why"),
+        (ExecutionStatus.INTERRUPTED, 1, "stopped", "ended interrupted has no output"),
+    ],
+)
+def test_an_execution_result_holds_only_its_status_fields(
+    status: ExecutionStatus, output: object, error: str | None, message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        ExecutionResult("r", status, output, error)
+
+
+def test_a_request_too_deep_to_read_back_is_refused_before_it_is_stored() -> None:
+    deep: Any = []
+    for _ in range(300):
+        deep = [deep]
+    with pytest.raises(UnverifiableValue, match="nested deeper than 256"):
+        ExecutionRequest("deep", "agent", {"x": deep})

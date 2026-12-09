@@ -1,0 +1,140 @@
+{
+  "run_id": "golden",
+  "span_count": 4,
+  "spans": [
+    {
+      "name": "agent.run",
+      "trace_id": "golden",
+      "span_id": "run:golden",
+      "unit": "run",
+      "status": "OK",
+      "description": null,
+      "duration_ms": 0,
+      "attributes": {
+        "motif.run_id": "golden",
+        "motif.unit": "run",
+        "agent.event_type": "run.completed",
+        "agent.run_id": "golden",
+        "agent.policy_version": "local-policy:6309b408aa048bc2",
+        "agent.attr.run_identity": "20260101T000000.000000Z_golden_1",
+        "agent.decision": "release",
+        "motif.decision": "release",
+        "motif.release_decision": "release",
+        "motif.release_reason_code": "ok",
+        "motif.release_required_dimensions": ""
+      },
+      "events": [],
+      "links": [],
+      "children": [
+        {
+          "name": "agent.invoke <app>.chat",
+          "trace_id": "golden",
+          "span_id": "id-0002",
+          "unit": "agent",
+          "status": "OK",
+          "description": null,
+          "duration_ms": 0,
+          "attributes": {
+            "agent.event_type": "block.completed",
+            "agent.run_id": "golden",
+            "agent.operation_id": "id-0002",
+            "agent.node_id": "<app>.chat",
+            "agent.agent_id": "chat",
+            "agent.policy_version": "local-policy:6309b408aa048bc2",
+            "agent.attr.run_identity": "20260101T000000.000000Z_golden_1",
+            "agent.attr.unit": "agent",
+            "motif.run_id": "golden",
+            "motif.unit": "agent",
+            "motif.node_id": "<app>.chat",
+            "motif.agent_id": "chat",
+            "motif.release_decision": "release",
+            "motif.release_reason_code": "ok",
+            "motif.release_required_dimensions": ""
+          },
+          "events": [
+            {
+              "name": "release.decided",
+              "attributes": {
+                "agent.event_type": "release.decided",
+                "agent.run_id": "golden",
+                "agent.parent_operation_id": "id-0002",
+                "agent.node_id": "<app>.chat",
+                "agent.agent_id": "chat",
+                "agent.target": "release",
+                "agent.decision": "release",
+                "agent.reason_code": "ok",
+                "agent.policy_version": "local-policy:6309b408aa048bc2",
+                "agent.attr.required_dimensions": "",
+                "agent.attr.run_identity": "20260101T000000.000000Z_golden_1",
+                "motif.decision": "release",
+                "motif.reason_code": "ok",
+                "motif.required_dimensions": ""
+              }
+            }
+          ],
+          "links": [],
+          "children": [
+            {
+              "name": "agent.block <app>.draft",
+              "trace_id": "golden",
+              "span_id": "id-0004",
+              "unit": "block",
+              "status": "OK",
+              "description": null,
+              "duration_ms": 0,
+              "attributes": {
+                "agent.event_type": "block.completed",
+                "agent.run_id": "golden",
+                "agent.operation_id": "id-0004",
+                "agent.parent_operation_id": "id-0002",
+                "agent.node_id": "<app>.draft",
+                "agent.agent_id": "chat",
+                "agent.policy_version": "local-policy:6309b408aa048bc2",
+                "agent.attr.role": "draft a reply",
+                "agent.attr.run_identity": "20260101T000000.000000Z_golden_1",
+                "motif.run_id": "golden",
+                "motif.unit": "block",
+                "motif.node_id": "<app>.draft",
+                "motif.agent_id": "chat"
+              },
+              "events": [],
+              "links": [],
+              "children": [
+                {
+                  "name": "agent.operation model_call:chat-model.complete",
+                  "trace_id": "golden",
+                  "span_id": "id-0006",
+                  "unit": "operation",
+                  "status": "OK",
+                  "description": null,
+                  "duration_ms": 0,
+                  "attributes": {
+                    "agent.event_type": "operation.completed",
+                    "agent.run_id": "golden",
+                    "agent.operation_id": "id-0006",
+                    "agent.parent_operation_id": "id-0004",
+                    "agent.node_id": "<app>.draft",
+                    "agent.agent_id": "chat",
+                    "agent.target": "model_call:chat-model.complete",
+                    "agent.policy_version": "local-policy:6309b408aa048bc2",
+                    "agent.attr.run_identity": "20260101T000000.000000Z_golden_1",
+                    "motif.run_id": "golden",
+                    "motif.unit": "operation",
+                    "motif.node_id": "<app>.draft",
+                    "motif.agent_id": "chat"
+                  },
+                  "events": [],
+                  "links": [],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "orphans": [],
+  "torn_tail": false,
+  "invalid_lines": []
+}

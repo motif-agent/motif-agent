@@ -1,4 +1,3 @@
-import json
 import os
 import sqlite3
 import threading
@@ -14,9 +13,11 @@ from motif.agent.core.audit import (
     audit_event_from_record,
     audit_record,
 )
-from motif.agent.core.digest import canonical_json
+from motif.agent.core.digest import canonical_json, strict_json
 from motif.agent.core.runs import forking
 from motif.agent.ext.fileio import OWNER_ONLY_MODE, group_or_other_access
+
+MODULE = "ext/audit/sqlite.py"
 
 IN_MEMORY_DATABASE = ":memory:"
 SIDECAR_SUFFIXES = ("-wal", "-shm", "-journal")
@@ -58,7 +59,7 @@ def _require_owner_only_files(path: Path) -> None:
             continue
     for exposed, exposure in exposures.items():
         if exposure is not None:
-            raise AuditUnavailable(f"ext/audit/sqlite.py: open: {exposed}: {exposure}")
+            raise AuditUnavailable(f"{MODULE}: open: {exposed}: {exposure}")
 
 
 def _open_connection(path: Path) -> sqlite3.Connection:
@@ -68,8 +69,7 @@ def _open_connection(path: Path) -> sqlite3.Connection:
         (journal_mode,) = connection.execute("PRAGMA journal_mode=WAL").fetchone()
         if journal_mode != expected:
             raise sqlite3.OperationalError(
-                f"ext/audit/sqlite.py: open_connection: journal mode is {journal_mode}, "
-                f"not {expected}"
+                f"{MODULE}: open_connection: journal mode is {journal_mode}, not {expected}"
             )
         connection.execute("PRAGMA synchronous=FULL")
         for statement in SCHEMA:
@@ -104,11 +104,11 @@ class SqliteAuditSink:
             if str(self._path) != IN_MEMORY_DATABASE:
                 _require_owner_only_files(self._path)
         except OSError as error:
-            raise AuditUnavailable(f"ext/audit/sqlite.py: open: {self._path}: {error}") from error
+            raise AuditUnavailable(f"{MODULE}: open: {self._path}: {error}") from error
         try:
             self._connection: sqlite3.Connection | None = _open_connection(self._path)
         except sqlite3.Error as error:
-            raise AuditUnavailable(f"ext/audit/sqlite.py: open: {self._path}: {error}") from error
+            raise AuditUnavailable(f"{MODULE}: open: {self._path}: {error}") from error
         self._reopen = False
         forking.track(self)
 
@@ -135,11 +135,11 @@ class SqliteAuditSink:
                 self._connection = _open_connection(self._path)
             except sqlite3.Error as error:
                 raise AuditUnavailable(
-                    f"ext/audit/sqlite.py: {action}: {self._path}: reopen after fork: {error}"
+                    f"{MODULE}: {action}: {self._path}: reopen after fork: {error}"
                 ) from error
             self._reopen = False
         if self._connection is None:
-            raise AuditUnavailable(f"ext/audit/sqlite.py: {action}: {self._path}: sink is closed")
+            raise AuditUnavailable(f"{MODULE}: {action}: {self._path}: sink is closed")
         return self._connection
 
     def append(self, event: AuditEvent) -> None:
@@ -150,8 +150,7 @@ class SqliteAuditSink:
                 connection.execute(INSERT_EVENT, row)
             except sqlite3.Error as error:
                 raise AuditUnavailable(
-                    f"ext/audit/sqlite.py: append: {self._path}: "
-                    f"event {event.event_id} not recorded: {error}"
+                    f"{MODULE}: append: {self._path}: event {event.event_id} not recorded: {error}"
                 ) from error
 
     def append_many(self, events: Sequence[AuditEvent]) -> None:
@@ -171,7 +170,7 @@ class SqliteAuditSink:
                     raise
             except sqlite3.Error as error:
                 raise AuditUnavailable(
-                    f"ext/audit/sqlite.py: append_many: {self._path}: "
+                    f"{MODULE}: append_many: {self._path}: "
                     f"none of {len(rows)} events recorded: {error}"
                 ) from error
 
@@ -182,15 +181,15 @@ class SqliteAuditSink:
                 rows = connection.execute(SELECT_RUN, (run_id,)).fetchall()
             except sqlite3.Error as error:
                 raise AuditUnavailable(
-                    f"ext/audit/sqlite.py: events_for_run: {self._path}: {error}"
+                    f"{MODULE}: events_for_run: {self._path}: {error}"
                 ) from error
         events: list[AuditEvent] = []
         for sequence, text in rows:
             try:
-                events.append(audit_event_from_record(json.loads(text)))
-            except (ValueError, AttributeError) as error:
+                events.append(audit_event_from_record(strict_json(text)))
+            except (ValueError, AttributeError, RecursionError) as error:
                 raise AuditRecordInvalid(
-                    f"ext/audit/sqlite.py: events_for_run: {self._path}: row {sequence}: {error}"
+                    f"{MODULE}: events_for_run: {self._path}: row {sequence}: {error}"
                 ) from error
         return tuple(events)
 

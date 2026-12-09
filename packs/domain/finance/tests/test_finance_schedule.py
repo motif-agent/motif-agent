@@ -2,6 +2,7 @@ from decimal import Decimal
 
 import pytest
 
+from motif.agent.core.values import json_value
 from motif.packs.finance.loan import repayment, schedule
 
 SCHEDULE = "packs/finance/loan/schedule.py"
@@ -34,14 +35,14 @@ def test_the_annuity_in_minor_units_by_default() -> None:
     balanced(plan)
     assert plan.rows[0].payment == Decimal("8560748.18")
     assert plan.total_interest == Decimal("2728978.14")
-    assert plan.to_dict()["rows"][-1] == {
+    assert json_value(plan)["rows"][-1] == {
         "period": 12,
         "payment": "8560748.16",
         "interest": "35521.78",
         "principal": "8525226.38",
         "balance": "0.00",
     }
-    assert plan.to_dict()["principal"] == "100000000.00"
+    assert json_value(plan)["principal"] == "100000000.00"
 
 
 def test_equal_principal_repays_the_same_principal_each_month() -> None:
@@ -85,7 +86,7 @@ def test_every_schedule_balances(method: schedule.Method, months: int) -> None:
 
 def test_a_one_month_loan_is_repaid_at_once() -> None:
     plan = schedule.generate(1000, "0.12", 1)
-    assert [row.to_dict() for row in plan.rows] == [
+    assert [json_value(row) for row in plan.rows] == [
         {
             "period": 1,
             "payment": "1010.00",
@@ -98,7 +99,7 @@ def test_a_one_month_loan_is_repaid_at_once() -> None:
 
 def test_repayment_summarises_the_schedule() -> None:
     summary = repayment.calculate(LOAN, RATE, 12, places=0)
-    assert summary.to_dict() == {
+    assert json_value(summary) == {
         "method": "annuity",
         "principal": "100000000",
         "annual_rate": "0.05",

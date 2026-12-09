@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from motif.agent.contracts import Money, ParsedDate, ParsedNumber, ParsedPeriod, ParsedQuantity
+from motif.agent.core.values import json_value
 
 
 def unchecked(value: object) -> Any:
@@ -18,8 +19,8 @@ def test_one_number_contract_serves_every_language() -> None:
         ParsedNumber(Decimal("350000000"), True, "叁亿伍仟万", 0, 5),
         ParsedNumber(Decimal("350000000"), True, "Three hundred fifty million", 0, 27),
     ]
-    assert {reading.to_dict()["value"] for reading in readings} == {"350000000"}
-    assert readings[0].to_dict() == {
+    assert {json_value(reading)["value"] for reading in readings} == {"350000000"}
+    assert json_value(readings[0]) == {
         "value": "350000000",
         "exact": True,
         "text": "삼억 오천만",
@@ -29,14 +30,14 @@ def test_one_number_contract_serves_every_language() -> None:
 
 
 def test_dates_periods_quantities_and_money_serialize_as_text() -> None:
-    assert ParsedDate(date(2026, 12, 1), "month", "2026년 12월", 3, 12).to_dict()["value"] == (
+    assert json_value(ParsedDate(date(2026, 12, 1), "month", "2026년 12월", 3, 12))["value"] == (
         "2026-12-01"
     )
     assert ParsedPeriod(1, 2, 0, "1년 2개월", 0, 6).iso == "P1Y2M"
-    assert ParsedPeriod(0, 0, 10, "ten days", 0, 8).to_dict()["value"] == "P10D"
+    assert json_value(ParsedPeriod(0, 0, 10, "ten days", 0, 8))["value"] == "P10D"
     weight = ParsedQuantity(Decimal("2.5"), "kg", True, "2.5킬로", 0, 5)
-    assert weight.to_dict()["value"] == "2.5"
-    assert Money(Decimal("12345678901234567.89"), "KRW").to_dict() == {
+    assert json_value(weight)["value"] == "2.5"
+    assert json_value(Money(Decimal("12345678901234567.89"), "KRW")) == {
         "amount": "12345678901234567.89",
         "currency": "KRW",
     }
@@ -79,7 +80,7 @@ def test_values_outside_the_contract_are_refused(build: Any, message: str) -> No
 def test_a_validation_carries_a_reason_only_when_invalid() -> None:
     from motif.agent.contracts import Validation
 
-    assert Validation(True, "124-81-00998").to_dict() == {
+    assert json_value(Validation(True, "124-81-00998")) == {
         "valid": True,
         "value": "124-81-00998",
         "reason": None,

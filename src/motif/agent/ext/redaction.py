@@ -4,11 +4,13 @@ import json
 from collections.abc import Callable
 from typing import Any
 
+from motif.agent.core.digest import strict_json
+from motif.agent.core.text import shortened
+
 Redactor = Callable[[str], str]
 
 REDACTION_FAILED = "[withheld: redaction failed]"
 WITHHELD = "[withheld]"
-TRUNCATION_MARK = "…"
 SAFE_HEADERS = frozenset(
     {"content-type", "content-length", "content-language", "retry-after", "x-request-id"}
 )
@@ -53,28 +55,24 @@ def redacted(text: str, *redactors: Redactor | None) -> str:
         return REDACTION_FAILED
 
 
-def bounded(text: str, max_chars: int) -> str:
-    return text if len(text) <= max_chars else text[: max_chars - 1] + TRUNCATION_MARK
-
-
 def observable(raw: bytes | str, *redactors: Redactor | None, max_chars: int) -> str:
     if isinstance(raw, bytes):
         try:
             text = raw.decode("utf-8")
         except UnicodeDecodeError:
-            return bounded(f"[withheld: {len(raw)} bytes that are not UTF-8 text]", max_chars)
+            return shortened(f"[withheld: {len(raw)} bytes that are not UTF-8 text]", max_chars)
     else:
         text = raw
     try:
-        parsed = json.loads(text)
+        parsed = strict_json(text)
     except (ValueError, RecursionError):
         parsed = None
     try:
         if isinstance(parsed, dict | list):
             text = json.dumps(_projected(parsed, redactors), ensure_ascii=False)
-        return bounded(_apply(text, redactors), max_chars)
+        return shortened(_apply(text, redactors), max_chars)
     except (_RedactionFailed, RecursionError):
-        return bounded(REDACTION_FAILED, max_chars)
+        return shortened(REDACTION_FAILED, max_chars)
 
 
 def _projected(value: Any, redactors: tuple[Redactor | None, ...]) -> Any:
@@ -130,7 +128,7 @@ def _body(body: bytes, content_type: str, redactors: tuple[Redactor | None, ...]
     except UnicodeDecodeError:
         return f"[withheld: {len(body)} bytes of {content_type or 'unknown content type'}]"
     try:
-        parsed = json.loads(text)
+        parsed = strict_json(text)
     except (ValueError, RecursionError):
         return _apply(text, redactors)
     return _projected(parsed, redactors)

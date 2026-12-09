@@ -11,9 +11,7 @@ if TYPE_CHECKING:
     from motif.agent.bridge.transport import MediatedHttp
     from motif.agent.sdk.execution.runtime import Runtime
 
-MODULE = "app/http.py"
-ANTHROPIC_PROVIDER = "anthropic"
-ANTHROPIC_HINT = "install the anthropic extra: pip install 'motif-agent[anthropic]'"
+MODULE = "bridge/http.py"
 
 
 class ProviderClients:
@@ -41,7 +39,7 @@ class ProviderClients:
         for client in self._open.pop(run_id, ()):
             try:
                 await client.aclose()
-            except BaseException as failure:  # noqa: BLE001
+            except BaseException as failure:  # noqa: BLE001 -- close every client; the first failure is raised after
                 failures.append(failure)
         if failures:
             raise failures[0]
@@ -90,19 +88,9 @@ def clients_of(ctx: Any) -> ProviderClients:
     return clients
 
 
-class HttpHandle:
-    def __init__(self, name: str) -> None:
-        self.name = name
-
-    def client(self, ctx: Any, **options: Any) -> "httpx2.AsyncClient":
-        return clients_of(ctx).client(ctx, self.name, **options)
+def client(ctx: Any, provider: str, **options: Any) -> "httpx2.AsyncClient":
+    """A mediated client for a registered provider; the run closes it when it ends."""
+    return clients_of(ctx).client(ctx, provider, **options)
 
 
-def anthropic_client(ctx: Any, provider: str = ANTHROPIC_PROVIDER, **options: Any) -> Any:
-    try:
-        from anthropic import AsyncAnthropic
-    except ImportError as error:
-        raise SdkError(
-            f"{MODULE}: anthropic: package is not installed; {ANTHROPIC_HINT}"
-        ) from error
-    return AsyncAnthropic(http_client=HttpHandle(provider).client(ctx), **options)
+__all__ = ["client"]

@@ -1,16 +1,17 @@
 """Chinese date rules for ``date.resolve``; ranges and deadlines go to the model."""
 
 import re
-from calendar import monthrange
-from collections.abc import Iterable
+from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta
 from types import MappingProxyType
 
 from motif.packs.zh import number
+from motif.packs.zh._shared.dates import day_in_month, in_week, shifted
+from motif.packs.zh._shared.limits import MAX_VALUE_LENGTH
+from motif.packs.zh._shared.text import one_of
 
+Reader = Callable[[Mapping[str, str], date], date | None]
 MODULE = "packs/zh/date.py"
-MONTHS_PER_YEAR = 12
-MAX_LENGTH = 64
 DAY_WORDS = MappingProxyType(
     {
         "大前天": -3,
@@ -89,10 +90,6 @@ DIRECTIONS = MappingProxyType(
 )
 
 
-def _one_of(words: Iterable[str]) -> str:
-    return "|".join(sorted(words, key=len, reverse=True))
-
-
 WEEK = r"(?:周|週|星期|礼拜|禮拜)"
 DAY_SUFFIX = r"(?:日|号|號)"
 SMALL = r"(?:[0-9]{1,2}|[一二三四五六七八九十]{1,3})"
@@ -105,23 +102,18 @@ PATTERNS = (
     re.compile(
         rf"(?:(?P<full_year>{YEAR})年)?(?P<month>{SMALL})月(?P<month_day>{SMALL}){DAY_SUFFIX}"
     ),
-    re.compile(rf"(?P<day_word>{_one_of(DAY_WORDS)})"),
+    re.compile(rf"(?P<day_word>{one_of(DAY_WORDS)})"),
     re.compile(
         rf"(?P<count>[0-9]+|[零〇一二两兩三四五六七八九十百]+)"
-        rf"(?P<unit>{_one_of((*UNIT_DAYS, *UNIT_MONTHS))})(?P<direction>{_one_of(DIRECTIONS)})"
+        rf"(?P<unit>{one_of((*UNIT_DAYS, *UNIT_MONTHS))})(?P<direction>{one_of(DIRECTIONS)})"
     ),
-    re.compile(rf"(?P<week>{_one_of(WEEK_OFFSETS)}){WEEK}(?P<weekday>[{''.join(WEEKDAYS)}])"),
+    re.compile(rf"(?P<week>{one_of(WEEK_OFFSETS)}){WEEK}(?P<weekday>[{''.join(WEEKDAYS)}])"),
     re.compile(
-        rf"(?P<month_offset>{_one_of(MONTH_OFFSETS)})月"
+        rf"(?P<month_offset>{one_of(MONTH_OFFSETS)})月"
         rf"(?:(?P<offset_day>[0-9]{{1,2}}){DAY_SUFFIX}|(?P<month_end>底|末))"
     ),
     re.compile(r"(?P<this_month_end>月底|月末)"),
 )
-
-
-def _month_after(today: date, months: int) -> tuple[int, int]:
-    year, index = divmod(today.year * MONTHS_PER_YEAR + today.month - 1 + months, MONTHS_PER_YEAR)
-    return year, index + 1
 
 
 def _year(text: str) -> int:
@@ -140,7 +132,7 @@ def _count(text: str) -> int | None:
     return int(value) if value == value.to_integral_value() else None
 
 
-def _relative(found: dict[str, str], today: date) -> date | None:
+def _relative(found: Mapping[str, str], today: date) -> date | None:
     count = _count(found["count"])
     if count is None:
         return None
@@ -148,33 +140,48 @@ def _relative(found: dict[str, str], today: date) -> date | None:
     unit = found["unit"]
     if unit in UNIT_DAYS:
         return today + timedelta(days=amount * UNIT_DAYS[unit])
-    year, month = _month_after(today, amount * UNIT_MONTHS[unit])
-    return date(year, month, min(today.day, monthrange(year, month)[1]))
+    return shifted(today, amount * UNIT_MONTHS[unit])
 
 
-def _in_month(today: date, months: int, day: str | None) -> date:
-    year, month = _month_after(today, months)
-    return date(year, month, monthrange(year, month)[1] if day is None else int(day))
+def _numeric(found: Mapping[str, str], today: date) -> date:
+    return date(int(found["year"]), int(found["month_number"]), int(found["day"]))
 
 
-def _read(found: dict[str, str], today: date) -> date | None:
-    if "year" in found:
-        return date(int(found["year"]), int(found["month_number"]), int(found["day"]))
-    if "month" in found:
-        year = _year(found["full_year"]) if "full_year" in found else today.year
-        return date(year, _small(found["month"]), _small(found["month_day"]))
-    if "day_word" in found:
-        return today + timedelta(days=DAY_WORDS[found["day_word"]])
-    if "count" in found:
-        return _relative(found, today)
-    if "week" in found:
-        monday = today - timedelta(days=today.weekday())
-        return monday + timedelta(
-            weeks=WEEK_OFFSETS[found["week"]], days=WEEKDAYS[found["weekday"]]
-        )
-    if "month_offset" in found:
-        return _in_month(today, MONTH_OFFSETS[found["month_offset"]], found.get("offset_day"))
-    return _in_month(today, 0, None)
+def _month_day(found: Mapping[str, str], today: date) -> date:
+    year = _year(found["full_year"]) if "full_year" in found else today.year
+    return date(year, _small(found["month"]), _small(found["month_day"]))
+
+
+def _day_word(found: Mapping[str, str], today: date) -> date:
+    return today + timedelta(days=DAY_WORDS[found["day_word"]])
+
+
+def _in_week(found: Mapping[str, str], today: date) -> date:
+    return in_week(today, WEEK_OFFSETS[found["week"]], WEEKDAYS[found["weekday"]])
+
+
+def _in_month(found: Mapping[str, str], today: date) -> date:
+    day = found.get("offset_day")
+    return day_in_month(
+        today, MONTH_OFFSETS[found["month_offset"]], None if day is None else int(day)
+    )
+
+
+READERS: tuple[tuple[str, Reader], ...] = (
+    ("year", _numeric),
+    ("month", _month_day),
+    ("day_word", _day_word),
+    ("count", _relative),
+    ("week", _in_week),
+    ("month_offset", _in_month),
+)
+
+
+def _read(found: Mapping[str, str], today: date) -> date | None:
+    for group, read in READERS:
+        if group in found:
+            return read(found, today)
+    return day_in_month(today, 0, None)
 
 
 def resolve(expression: str, today: date) -> date | None:
@@ -183,7 +190,7 @@ def resolve(expression: str, today: date) -> date | None:
         raise ValueError(f"{MODULE}: expression: must be a string")
     if not isinstance(today, date) or isinstance(today, datetime):
         raise ValueError(f"{MODULE}: today: must be a date")
-    if len(expression) > MAX_LENGTH:
+    if len(expression) > MAX_VALUE_LENGTH:
         return None
     text = "".join(expression.translate(number.HALF_WIDTH).split()).rstrip("。！？!?")
     for pattern in PATTERNS:

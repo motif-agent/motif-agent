@@ -1,9 +1,10 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
+from motif.agent.core.values import json_value
 from motif.packs.dart import amount, corporation, filing, response, statement
 
 SAMSUNG = "00126380"
@@ -296,7 +297,7 @@ def test_accounts_are_read_with_decimal_amounts() -> None:
         None,
     )
     assert (half.earlier, half.earlier_term, half.order) == (None, "", None)
-    assert separate.to_dict() == {
+    assert json_value(separate) == {
         "receipt_number": "20240312000736",
         "year": "2023",
         "report": "11011",
@@ -321,7 +322,7 @@ def test_accounts_are_kept_for_one_division_when_asked() -> None:
     assert len(statement.parse(ACCOUNTS, division="CFS")) == 2
     assert statement.parse({"status": "013", "message": "조회된 데이타가 없습니다."}) == ()
     with pytest.raises(ValueError, match="division: 'XFS' must be CFS or OFS"):
-        statement.parse(ACCOUNTS, division="XFS")
+        statement.parse(ACCOUNTS, division=cast(Any, "XFS"))
 
 
 @pytest.mark.parametrize(

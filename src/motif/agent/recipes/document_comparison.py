@@ -6,7 +6,7 @@ from motif.agent.blocks.document import ParsedDocument
 from motif.agent.blocks.extract import EntityType
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.search import Document
-from motif.agent.blocks.values import json_value
+from motif.agent.core.values import json_value
 from motif.agent.recipes._fields import field_types, same_text
 from motif.agent.recipes.document_extraction import DocumentFields, extract_document
 from motif.agent.sdk import Context, block

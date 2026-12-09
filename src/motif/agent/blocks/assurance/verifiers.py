@@ -1,4 +1,3 @@
-import json
 from collections.abc import Sequence
 from typing import Any
 
@@ -74,9 +73,7 @@ class ComplianceVerifier:
         self._forbidden = compiled_rules(MODULE, "forbidden", forbidden)
         self._required = compiled_rules(MODULE, "required", required)
         if not self._forbidden and not self._required:
-            raise ValueError(
-                "blocks/assurance/verifiers.py: forbidden: forbidden or required needs a rule"
-            )
+            raise ValueError(f"{MODULE}: forbidden: forbidden or required needs a rule")
         self.dimension_id = dimension_id
         self.verifier_id = verifier_id
         self._fields = None if fields is None else tuple(fields)
@@ -84,7 +81,7 @@ class ComplianceVerifier:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
-        released = json.loads(subject.content)
+        released = subject.value
         strings = selected_strings(released, self._fields, "")
         diagnostics = rule_matches("forbidden_term", self._forbidden, strings)
         if diagnostics:
@@ -116,11 +113,9 @@ class InjectionVerifier:
     ) -> None:
         self._patterns = compiled_rules(MODULE, "patterns", patterns)
         if not self._patterns and judge is None:
-            raise ValueError(
-                "blocks/assurance/verifiers.py: patterns: patterns or judge must be given"
-            )
+            raise ValueError(f"{MODULE}: patterns: patterns or judge must be given")
         if judge is None and prompt is not None:
-            raise ValueError("blocks/assurance/verifiers.py: prompt: requires judge")
+            raise ValueError(f"{MODULE}: prompt: requires judge")
         self.dimension_id = dimension_id
         self.verifier_id = verifier_id
         self._judge = judge
@@ -130,8 +125,8 @@ class InjectionVerifier:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
-        released = json.loads(subject.content)
-        documents = [json.loads(snapshot.content) for snapshot in evidence]
+        released = subject.value
+        documents = [snapshot.value for snapshot in evidence]
         strings = selected_strings(released, self._fields, "subject")
         for number, document in enumerate(documents, start=1):
             strings += string_values(document, f"evidence {number}")

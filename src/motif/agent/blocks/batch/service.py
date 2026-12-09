@@ -18,6 +18,8 @@ from motif.agent.blocks.repository.model import (
 )
 from motif.agent.sdk import Context
 
+MODULE = "blocks/batch/service.py"
+
 BATCH_FIELD = "results"
 BATCH_PROMPT = (
     "Classify each input, in order, into one of the given labels. "
@@ -31,10 +33,10 @@ def batch_choices(
     answers = response.get(BATCH_FIELD)
     if not isinstance(answers, list) or len(answers) != expected:
         raise ClassificationInvalid(
-            f"blocks/batch/service.py: results: '{BATCH_FIELD}' must list one item per input"
+            f"{MODULE}: results: '{BATCH_FIELD}' must list one item per input"
         )
     if not all(isinstance(answer, dict) for answer in answers):
-        raise ClassificationInvalid("blocks/batch/service.py: results: each item must be an object")
+        raise ClassificationInvalid(f"{MODULE}: results: each item must be an object")
     return tuple(single_choice(answer, candidates) for answer in answers)
 
 

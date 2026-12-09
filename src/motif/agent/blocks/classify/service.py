@@ -2,6 +2,7 @@ import math
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, Literal
 
 from motif.agent.blocks.common import BlockInvalid, comparable
@@ -15,6 +16,8 @@ from motif.agent.blocks.repository.model import (
 )
 from motif.agent.sdk import Context
 
+MODULE = "blocks/classify/service.py"
+
 DecidedBy = Literal["rules", "embedding", "model"]
 Rules = Mapping[str, Sequence[str]]
 LabelVectors = Mapping[str, Sequence[Sequence[float]]]
@@ -25,7 +28,7 @@ SINGLE_PROMPT = (
     "Answer null as the label when none of them fits."
 )
 MULTIPLE_PROMPT = "List every given label that applies to the input, or none."
-CONFIDENCE_SCHEMA = {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+CONFIDENCE_SCHEMA = MappingProxyType({"type": ["number", "null"], "minimum": 0, "maximum": 1})
 
 
 class ClassificationInvalid(BlockInvalid): ...
@@ -89,17 +92,13 @@ def confidence_of(value: Any) -> float | None:
 
 def candidate_choice(answer: Any, confidence: Any, candidates: Mapping[str, str]) -> Choice:
     if not isinstance(answer, str) or comparable(answer) not in candidates:
-        raise ClassificationInvalid(
-            "blocks/classify/service.py: label: model answered outside the candidate labels"
-        )
+        raise ClassificationInvalid(f"{MODULE}: label: model answered outside the candidate labels")
     return Choice(candidates[comparable(answer)], confidence_of(confidence))
 
 
 def require_field(response: Mapping[str, Any], field: str) -> Any:
     if field not in response:
-        raise ClassificationInvalid(
-            f"blocks/classify/service.py: label: response has no '{field}' field"
-        )
+        raise ClassificationInvalid(f"{MODULE}: label: response has no '{field}' field")
     return response[field]
 
 
@@ -115,9 +114,7 @@ def multiple_choices(
 ) -> tuple[Choice, ...]:
     answers = require_field(response, MULTIPLE_FIELD)
     if not isinstance(answers, list):
-        raise ClassificationInvalid(
-            f"blocks/classify/service.py: label: '{MULTIPLE_FIELD}' must be a list"
-        )
+        raise ClassificationInvalid(f"{MODULE}: label: '{MULTIPLE_FIELD}' must be a list")
     choices: dict[str, Choice] = {}
     for answer in answers:
         detailed = answer if isinstance(answer, dict) else {"name": answer}
@@ -133,7 +130,8 @@ def described(labels: Sequence[Label]) -> list[dict[str, str]]:
 def single_schema(labels: Sequence[Label]) -> dict[str, Any]:
     names: list[str | None] = [label.name for label in labels]
     return object_schema(
-        {SINGLE_FIELD: {"enum": [*names, None]}, "confidence": CONFIDENCE_SCHEMA}, [SINGLE_FIELD]
+        {SINGLE_FIELD: {"enum": [*names, None]}, "confidence": dict(CONFIDENCE_SCHEMA)},
+        [SINGLE_FIELD],
     )
 
 
@@ -186,13 +184,10 @@ def require_comparable(embedded: Sequence[float], label_vectors: LabelVectors) -
     dimensions = {len(example) for examples in label_vectors.values() for example in examples}
     if dimensions != {len(embedded)}:
         raise ClassificationInvalid(
-            "blocks/classify/service.py: embedding: input vector differs in dimension "
-            "from the label vectors"
+            f"{MODULE}: embedding: input vector differs in dimension from the label vectors"
         )
     if not any(embedded):
-        raise ClassificationInvalid(
-            "blocks/classify/service.py: embedding: input vector must not be a zero vector"
-        )
+        raise ClassificationInvalid(f"{MODULE}: embedding: input vector must not be a zero vector")
 
 
 async def classify_by_embedding(

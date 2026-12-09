@@ -10,21 +10,23 @@ SPLIT = r"(?:\s{0,3}[-.]\s{0,3}|\s{1,3})"
 LANDLINE_CODES = "|".join(
     code[1:] for code in sorted(phone.PREFIXES, key=len, reverse=True) if code[:2] != "01"
 )
-BIRTH = r"\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])"
+BIRTH = r"[0-9]{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01])"
 KOREAN_PATTERNS: Patterns = MappingProxyType(
     {
         "mobile_phone": (
-            rf"(?<!\d)(?:\+82{GAP}1[016789]|01[016789]){GAP}\d{{3,4}}{GAP}\d{{4}}(?!\d)",
+            rf"(?<![0-9])(?:\+82{GAP}1[016789]|01[016789]){GAP}[0-9]{{3,4}}{GAP}[0-9]{{4}}(?![0-9])",
         ),
-        "resident_number": (rf"(?<!\d)(?:{BIRTH}[-\s]|(?!880){BIRTH})[1-8]\d{{6}}(?!\d)",),
+        "resident_number": (rf"(?<![0-9])(?:{BIRTH}[-\s]|(?!880){BIRTH})[1-8][0-9]{{6}}(?![0-9])",),
         "landline_phone": (
-            rf"(?<!\d)(?:\+82{GAP}|0)(?:{LANDLINE_CODES}){GAP}\d{{3,4}}{GAP}\d{{4}}(?!\d)",
-            rf"(?<!\d)1[568]\d{{2}}{SPLIT}\d{{4}}(?!\d)",
+            rf"(?<![0-9])(?:\+82{GAP}|0)(?:{LANDLINE_CODES}){GAP}[0-9]{{3,4}}{GAP}[0-9]{{4}}(?![0-9])",
+            rf"(?<![0-9])1[568][0-9]{{2}}{SPLIT}[0-9]{{4}}(?![0-9])",
         ),
-        "business_number": (r"(?<![\d-])\d{3}-\d{2}-\d{5}(?![\d-])",),
-        "corporate_number": (r"(?<![\d-])\d{6}-\d{7}(?![\d-])",),
-        "passport_number": (r"(?<![A-Za-z0-9])[MSRGD](?:\d{8}|\d{3}[A-Z]\d{4})(?![A-Za-z0-9])",),
-        "driver_license": (r"(?<![\d-])(?:1[1-9]|2[0-8])-\d{2}-\d{6}-\d{2}(?![\d-])",),
+        "business_number": (r"(?<![0-9-])[0-9]{3}-[0-9]{2}-[0-9]{5}(?![0-9-])",),
+        "corporate_number": (r"(?<![0-9-])[0-9]{6}-[0-9]{7}(?![0-9-])",),
+        "passport_number": (
+            r"(?<![A-Za-z0-9])[MSRGD](?:[0-9]{8}|[0-9]{3}[A-Z][0-9]{4})(?![A-Za-z0-9])",
+        ),
+        "driver_license": (r"(?<![0-9-])(?:1[1-9]|2[0-8])-[0-9]{2}-[0-9]{6}-[0-9]{2}(?![0-9-])",),
     }
 )
 PATTERNS: Patterns = MappingProxyType({**KOREAN_PATTERNS, **DEFAULT_PATTERNS})

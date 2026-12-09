@@ -13,6 +13,7 @@ from motif.packs.zh._hanzi import (
     Unreadable,
 )
 from motif.packs.zh._hanzi import read as read_hanzi
+from motif.packs.zh._shared.limits import running_text, value_text
 
 MODULE = "packs/zh/number.py"
 MAX_RUN = 32
@@ -51,10 +52,10 @@ NEGATIVE = ("负", "負", "-", "−")
 SIGN_BEFORE = re.compile(r"(?:(?<![0-9A-Za-z.,])[-−]|[负負])$")
 HALF_WIDTH = MappingProxyType(str.maketrans("０１２３４５６７８９，．", "0123456789,."))
 BIG = "".join(BIG_UNITS)
-ABOUT_UNIT = re.compile(rf"(?<=[\d{HANZI}])[{ABOUT}](?=[{BIG}])")
+ABOUT_UNIT = re.compile(rf"(?<=[0-9{HANZI}])[{ABOUT}](?=[{BIG}])")
 INSIDE = rf"[{POINTS}](?=[{''.join(POSITIONAL)}])|[{ABOUT}](?=[{BIG}])"
 PIECE = re.compile(rf"(?P<arabic>{ARABIC})|(?P<hanzi>[{HANZI}])|(?P<inside>{INSIDE})")
-CANDIDATE = re.compile(rf"(?<![\d.,])(?:{ARABIC}|[{HANZI}])(?:{ARABIC}|[{HANZI}]|{INSIDE})*")
+CANDIDATE = re.compile(rf"(?<![0-9.,])(?:{ARABIC}|[{HANZI}])(?:{ARABIC}|[{HANZI}]|{INSIDE})*")
 COUNTERS = (
     "个",
     "個",
@@ -131,8 +132,7 @@ def _strip(body: str, words: tuple[str, ...]) -> tuple[str, bool]:
 
 def parse(text: str) -> ParsedNumber:
     """Read the whole text as one number; 约 or 近 before, 多 or 左右 after make it inexact."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = value_text(MODULE, "text", text)
     body = text.translate(HALF_WIDTH).strip()
     body, before = _strip(body, APPROXIMATE)
     after = body.endswith(APPROXIMATE_AFTER) and body.rstrip("".join(APPROXIMATE_AFTER)) != ""
@@ -188,8 +188,7 @@ def _reading(text: str, plain: str, match: re.Match[str]) -> ParsedNumber | None
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
     """Find numbers in running text; Hanzi alone needs a measure word such as 个; 第 marks none."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = running_text(MODULE, "text", text)
     plain = text.translate(HALF_WIDTH)
     found: list[ParsedNumber] = []
     with localcontext(prec=PRECISION):

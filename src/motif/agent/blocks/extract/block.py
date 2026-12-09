@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from motif.agent.blocks.common import comparable, compiled_pattern
+from motif.agent.blocks.common import comparable, require_compilable
 from motif.agent.blocks.extract.service import (
     Entity,
     EntityType,
@@ -14,27 +14,20 @@ from motif.agent.blocks.extract.service import library as library_setting
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.sdk import Context, block
 
+MODULE = "blocks/extract/block.py"
+
 
 def types_of(types: Sequence[EntityType | str]) -> tuple[EntityType, ...]:
     if isinstance(types, str):
-        raise ValueError("blocks/extract/block.py: types: must be a sequence, not one string")
+        raise ValueError(f"{MODULE}: types: must be a sequence, not one string")
     return tuple(EntityType(name) if isinstance(name, str) else name for name in types)
-
-
-def require_compilable(patterns: Patterns) -> None:
-    for name, expressions in patterns.items():
-        for expression in expressions:
-            compiled_pattern(
-                expression,
-                f"blocks/extract/block.py: patterns: type '{name}' has an invalid pattern",
-            )
 
 
 def declared_patterns(
     types: Sequence[EntityType], patterns: Patterns | None, library: Patterns | None = None
 ) -> Patterns | None:
     if patterns is not None and not set(patterns) <= {entity_type.name for entity_type in types}:
-        raise ValueError("blocks/extract/block.py: patterns: name a type that is not a candidate")
+        raise ValueError(f"{MODULE}: patterns: name a type that is not a candidate")
     merged = {
         entity_type.name: (
             *entity_type.patterns,
@@ -56,17 +49,16 @@ def require_consistent_arguments(
 ) -> None:
     names = [entity_type.name for entity_type in types]
     if not names:
-        raise ValueError("blocks/extract/block.py: types: must not be empty")
+        raise ValueError(f"{MODULE}: types: must not be empty")
     if len({comparable(name) for name in names}) != len(names):
-        raise ValueError("blocks/extract/block.py: types: names must be unique")
+        raise ValueError(f"{MODULE}: types: names must be unique")
     if patterns is not None:
-        require_compilable(patterns)
+        require_compilable(patterns, f"{MODULE}: patterns: type")
     if prompt is not None and model is None:
-        raise ValueError("blocks/extract/block.py: prompt: is only used with a model")
+        raise ValueError(f"{MODULE}: prompt: is only used with a model")
     if patterns is None and model is None:
         raise ValueError(
-            "blocks/extract/block.py: method: give patterns (on the types or as patterns=), "
-            "a model, or both"
+            f"{MODULE}: method: give patterns (on the types or as patterns=), a model, or both"
         )
     require_attempts(attempts, "blocks/extract/block.py")
 
@@ -90,7 +82,7 @@ async def extract(
     """Find ``types`` with patterns, a model or both; ``library`` adds patterns by type name."""
     types = types_of(types)
     if library is not None:
-        require_compilable(library)
+        require_compilable(library, f"{MODULE}: patterns: type")
     patterns = declared_patterns(types, patterns, library)
     require_consistent_arguments(types, patterns, model, prompt, attempts)
     found: tuple[Entity, ...] = ()

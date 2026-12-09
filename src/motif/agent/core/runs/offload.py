@@ -6,6 +6,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from motif.agent.core.checks import require_count
 from motif.agent.core.runs import forking
 
 MODULE = "core/runs/offload.py"
@@ -29,18 +30,20 @@ class _Call:
     limit: int = 1
 
 
-def _consume_outcome(future: "asyncio.Future[Any]") -> None:
+def consume_outcome(future: "asyncio.Future[Any]") -> None:
+    """Mark a future's exception as retrieved so the loop does not log it as unhandled."""
     if not future.cancelled():
         future.exception()
 
 
-def _resolve(call: _Call, result: Any, error: BaseException | None) -> None:
-    if call.future.done():
+def settle(future: "asyncio.Future[Any]", result: Any, error: BaseException | None) -> None:
+    """Set the result or the exception, unless the future is already done."""
+    if future.done():
         return
     if error is None:
-        call.future.set_result(result)
+        future.set_result(result)
     else:
-        call.future.set_exception(error)
+        future.set_exception(error)
 
 
 async def _settled(future: "asyncio.Future[Any]") -> None:
@@ -49,7 +52,7 @@ async def _settled(future: "asyncio.Future[Any]") -> None:
             await asyncio.shield(future)
         except asyncio.CancelledError:
             continue
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 -- only waits for settlement; the caller gets the outcome
             return
 
 
@@ -88,8 +91,7 @@ class SerialThread:
         *,
         limit: int = DEFAULT_GROUP_LIMIT,
     ) -> R:
-        if limit < 1:
-            raise ValueError(f"{MODULE}: limit: must be at least 1")
+        require_count(MODULE, "limit", limit, at_least=1)
         loop = asyncio.get_running_loop()
         result: R = await self._submit(
             _Call(None, loop, loop.create_future(), group=group, item=item, limit=limit)
@@ -97,7 +99,7 @@ class SerialThread:
         return result
 
     async def _submit(self, call: _Call) -> Any:
-        call.future.add_done_callback(_consume_outcome)
+        call.future.add_done_callback(consume_outcome)
         with self._lock:
             self._pending.add(call)
             self._queue.put(call)
@@ -155,7 +157,7 @@ class SerialThread:
             if call.work is None:
                 raise RuntimeError(f"{MODULE}: call: no work was given")
             result = call.work()
-        except BaseException as failure:  # noqa: BLE001
+        except BaseException as failure:  # noqa: BLE001 -- the worker passes any failure to the caller's future
             error = failure
         self._finish(call, result, error)
 
@@ -172,7 +174,7 @@ class SerialThread:
                     f"{MODULE}: call_grouped: {len(outcomes)} outcomes returned for "
                     f"{len(batch)} items"
                 )
-        except BaseException as failure:  # noqa: BLE001
+        except BaseException as failure:  # noqa: BLE001 -- the worker passes any failure to the callers' futures
             error = failure
         for position, call in enumerate(batch):
             if error is not None:
@@ -186,7 +188,7 @@ class SerialThread:
         with self._lock:
             self._pending.discard(call)
         try:
-            call.loop.call_soon_threadsafe(_resolve, call, result, error)
+            call.loop.call_soon_threadsafe(settle, call.future, result, error)
         except RuntimeError:
             return
 
@@ -205,8 +207,8 @@ class SerialThread:
         self._thread = None
         for call in orphaned:
             try:
-                _resolve(
-                    call,
+                settle(
+                    call.future,
                     None,
                     WorkAbandoned(
                         f"{MODULE}: call: queued before a fork and not run in the child process"

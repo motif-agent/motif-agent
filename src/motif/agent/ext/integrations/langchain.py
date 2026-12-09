@@ -1,8 +1,8 @@
-import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from motif.agent.core.digest import canonical_bytes, exact_json, strict_json
 from motif.agent.core.effects import (
     DefinitelyNotExecuted,
     EffectState,
@@ -15,10 +15,12 @@ from motif.agent.core.mediation.kernel import (
     Adapter,
     Operation,
     OperationKind,
-    json_bytes,
 )
+from motif.agent.sdk.errors import install_hint
 
-INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[langchain]'"
+MODULE = "ext/integrations/langchain.py"
+
+INSTALL_HINT = install_hint("langchain")
 
 try:
     from langchain_core.callbacks import (
@@ -39,20 +41,20 @@ try:
     from pydantic import BaseModel, PrivateAttr, ValidationError
 except ImportError as error:
     raise ImportError(
-        f"ext/integrations/langchain.py: langchain_core: package is not installed; {INSTALL_HINT}"
+        f"{MODULE}: langchain_core: package is not installed; {INSTALL_HINT}"
     ) from error
 
 
 def chat_model_adapter(model: BaseChatModel) -> Adapter:
     async def complete(content: bytes, operation: Operation) -> bytes:
-        payload = json.loads(content)
+        payload = strict_json(content)
         messages = convert_to_messages(payload["messages"])
         tools = payload.get("tools") or []
         runnable: Runnable[LanguageModelInput, BaseMessage] = (
             model.bind_tools(tools, tool_choice=payload.get("tool_choice")) if tools else model
         )
         reply = await runnable.ainvoke(messages, stop=payload.get("stop"))
-        return json_bytes(convert_to_openai_messages(reply))
+        return canonical_bytes(convert_to_openai_messages(reply))
 
     return complete
 
@@ -79,8 +81,7 @@ class MediatedChatModel(BaseChatModel):
         **kwargs: Any,
     ) -> ChatResult:
         raise NotImplementedError(
-            "ext/integrations/langchain.py: MediatedChatModel: only the async interface is "
-            "mediated; use ainvoke"
+            f"{MODULE}: MediatedChatModel: only the async interface is mediated; use ainvoke"
         )
 
     async def _agenerate(
@@ -91,10 +92,7 @@ class MediatedChatModel(BaseChatModel):
         **kwargs: Any,
     ) -> ChatResult:
         if kwargs:
-            raise TypeError(
-                "ext/integrations/langchain.py: MediatedChatModel: unsupported options "
-                f"{sorted(kwargs)}"
-            )
+            raise TypeError(f"{MODULE}: MediatedChatModel: unsupported options {sorted(kwargs)}")
         payload: dict[str, Any] = {"messages": convert_to_openai_messages(messages)}
         if self.tool_schemas:
             payload["tools"] = list(self.tool_schemas)
@@ -107,10 +105,7 @@ class MediatedChatModel(BaseChatModel):
         )
         message = convert_to_messages([reply])[0]
         if not isinstance(message, AIMessage):
-            raise ValueError(
-                "ext/integrations/langchain.py: MediatedChatModel: reply must be an assistant "
-                "message"
-            )
+            raise ValueError(f"{MODULE}: MediatedChatModel: reply must be an assistant message")
         return ChatResult(generations=[ChatGeneration(message=message)])
 
     def bind_tools(
@@ -121,9 +116,7 @@ class MediatedChatModel(BaseChatModel):
         **kwargs: Any,
     ) -> Runnable[LanguageModelInput, AIMessage]:
         if kwargs:
-            raise TypeError(
-                f"ext/integrations/langchain.py: bind_tools: unsupported options {sorted(kwargs)}"
-            )
+            raise TypeError(f"{MODULE}: bind_tools: unsupported options {sorted(kwargs)}")
         schemas = tuple(convert_to_openai_tool(tool) for tool in tools)
         return self.model_copy(update={"tool_schemas": schemas, "tool_choice": tool_choice})
 
@@ -131,27 +124,25 @@ class MediatedChatModel(BaseChatModel):
 def tool_adapter(tool: BaseTool) -> Adapter:
     async def run(content: bytes, operation: Operation) -> bytes:
         arguments = _bound_arguments(tool, content)
-        return json_bytes(await tool.ainvoke(arguments))
+        return canonical_bytes(await tool.ainvoke(arguments))
 
     return run
 
 
 def _bound_arguments(tool: BaseTool, content: bytes) -> dict[str, Any]:
     try:
-        arguments = json.loads(content)
+        arguments = strict_json(content)
         if not isinstance(arguments, dict):
-            raise ValueError("ext/integrations/langchain.py: tool: payload must be a JSON object")
+            raise ValueError(f"{MODULE}: tool: payload must be a JSON object")
         schema = tool.args_schema
         if isinstance(schema, type) and issubclass(schema, BaseModel):
             unknown = set(arguments) - set(schema.model_fields)
             if unknown:
-                raise ValueError(
-                    f"ext/integrations/langchain.py: tool: unknown arguments {sorted(unknown)}"
-                )
+                raise ValueError(f"{MODULE}: tool: unknown arguments {sorted(unknown)}")
             schema.model_validate(arguments)
     except (ValueError, ValidationError) as error:
         raise DefinitelyNotExecuted(
-            f"ext/integrations/langchain.py: tool: payload does not match {tool.name}"
+            f"{MODULE}: tool: payload does not match {tool.name}"
         ) from error
     return arguments
 
@@ -168,7 +159,7 @@ def mediated_tool(
             raise ToolOutcomeUnconfirmed(
                 effect_id, outcome.state, module="ext/integrations/langchain.py"
             )
-        return json.loads(outcome.result)
+        return exact_json(outcome.result)
 
     return StructuredTool.from_function(
         coroutine=call,

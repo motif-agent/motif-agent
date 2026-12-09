@@ -4,9 +4,9 @@ from types import MappingProxyType
 
 from motif.agent.contracts import ParsedPeriod
 from motif.packs.ko import number
+from motif.packs.ko._shared.limits import value_text
 
 MODULE = "packs/ko/period.py"
-MAX_LENGTH = 100
 type Part = tuple[str, str, int]
 UNITS: MappingProxyType[str, Part] = MappingProxyType(
     {
@@ -43,7 +43,7 @@ WORDS: MappingProxyType[str, Part] = MappingProxyType(
         "반년": ("개월", "months", 6),
     }
 )
-WORD_PATTERN = "|".join(sorted(WORDS, key=len, reverse=True))
+WORD_PATTERN = "|".join(map(re.escape, sorted(WORDS, key=len, reverse=True)))
 PART = re.compile(
     rf"\s*(?:(?P<word>{WORD_PATTERN})|(?P<count>.+?)\s*(?P<unit>{'|'.join(UNITS)}))\s*"
 )
@@ -136,10 +136,7 @@ def _explain(text: str, whole: str) -> None:
 
 def parse(text: str) -> ParsedPeriod:
     """Read the whole text as a length of time; weeks are 7 days, half a month is 15 days."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
-    if len(text) > MAX_LENGTH:
-        raise ValueError(f"{MODULE}: text: longer than {MAX_LENGTH} characters")
+    text = value_text(MODULE, "text", text)
     start = len(text) - len(text.lstrip())
     end = len(text.rstrip())
     ending = DURATION.search(text, start, end)

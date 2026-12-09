@@ -1,4 +1,3 @@
-import json
 from collections.abc import Sequence
 
 from motif.agent.blocks.common import part_of
@@ -32,7 +31,7 @@ class MasterCodeVerifier:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
-        code = part_of(json.loads(subject.content), self._field)
+        code = part_of(subject.value, self._field)
         if not isinstance(code, str) or not code:
             return VerificationResult(Verdict.FAIL, (Diagnostic("code_missing", self._field),))
         try:

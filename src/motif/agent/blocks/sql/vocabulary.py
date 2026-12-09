@@ -1,3 +1,7 @@
+from motif.agent.sdk.errors import install_hint
+
+MODULE = "blocks/sql/vocabulary.py"
+
 try:
     from sqlglot import exp as exp
     from sqlglot.dialects.dialect import Dialect as Dialect
@@ -7,8 +11,7 @@ except ModuleNotFoundError as error:
     if error.name != "sqlglot":
         raise
     raise ModuleNotFoundError(
-        "blocks/sql/vocabulary.py: sqlglot: package is not installed; "
-        "install the optional dependency with: pip install 'motif-agent[sql]'",
+        f"{MODULE}: sqlglot: package is not installed; {install_hint('sql')}",
         name="sqlglot",
     ) from error
 

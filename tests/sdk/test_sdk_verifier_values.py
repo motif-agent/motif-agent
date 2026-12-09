@@ -19,7 +19,6 @@ from motif.agent.sdk import (
     agent,
     verifier,
 )
-from motif.agent.sdk import basic as basic_module
 from motif.agent.sdk.testing import RecordedEvents
 
 Evidence = tuple[Snapshot, ...]
@@ -41,16 +40,13 @@ def test_plain_verifiers_are_inferred_without_warning() -> None:
     assert not aplain.mediated
 
 
-def test_a_three_parameter_verifier_warns_when_mediation_is_implicit() -> None:
-    with pytest.warns(DeprecationWarning, match="mediated=True"):
+def test_a_three_parameter_verifier_must_declare_mediation() -> None:
+    async def judged(calls: VerificationCalls, subject: Snapshot, evidence: Evidence) -> Verdict:
+        return Verdict.PASS
 
-        @verifier("v.legacy")
-        async def legacy(
-            calls: VerificationCalls, subject: Snapshot, evidence: Evidence
-        ) -> Verdict:
-            return Verdict.PASS
-
-    assert legacy.mediated
+    with pytest.raises(VerifierSignatureError, match="'judged' takes .* mediated=True"):
+        verifier("v.judged")(judged)
+    assert verifier("v.judged", mediated=True)(judged).mediated
 
 
 def test_explicit_declarations_do_not_warn() -> None:
@@ -284,7 +280,7 @@ async def test_ctx_model_matches_invoke_audit_events() -> None:
     assert any(kind == "operation.completed" for kind, *_ in alias_events)
 
 
-def test_basic_exports_the_beginner_names() -> None:
+def test_the_sdk_exports_the_beginner_names() -> None:
     import motif.agent.sdk as sdk
 
     expected = {
@@ -309,7 +305,5 @@ def test_basic_exports_the_beginner_names() -> None:
         "OperationKind",
         "MODEL_ACTION",
     }
-    assert set(basic_module.__all__) == expected
-    assert all(hasattr(basic_module, name) for name in expected)
-    assert sdk.VerifierSignatureError is basic_module.VerifierSignatureError
-    assert "VerifierSignatureError" in sdk.__all__
+    assert expected <= set(sdk.__all__)
+    assert all(hasattr(sdk, name) for name in expected)

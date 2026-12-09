@@ -49,24 +49,24 @@ class Clock:
 def test_memory_vault_store_read_find_and_access_control() -> None:
     clock = Clock()
     vault = RecordVault(clock, timedelta(hours=1), READERS)
-    vault.store("c1", b"req", b"resp", None)
-    vault.store("c2", b"req", None, "Boom: x")
+    vault.store("c1", b"req", b"resp", None, route=OPERATION.route, occurrence=0)
+    vault.store("c2", b"req", None, "Boom: x", route=OPERATION.route, occurrence=1)
     first = vault.read("auditor", "c1")
     assert first is not None
     assert (first.request, first.response, first.error) == (b"req", b"resp", None)
     assert first.expires_at == T0 + timedelta(hours=1)
     digest = digest_of_bytes(b"req")
-    found = vault.find("replay", digest, 1)
+    found = vault.find("replay", digest, 1, route=OPERATION.route)
     assert found is not None and found.call_id == "c2" and found.error == "Boom: x"
-    assert vault.find("replay", digest, 2) is None
+    assert vault.find("replay", digest, 2, route=OPERATION.route) is None
     assert vault.read("replay", "missing") is None
     with pytest.raises(VaultAccessDenied, match="reader 'stranger' is not allowed"):
         vault.read("stranger", "c1")
     with pytest.raises(VaultAccessDenied):
-        vault.find("stranger", digest, 0)
+        vault.find("stranger", digest, 0, route=OPERATION.route)
     clock.now = T0 + timedelta(hours=1)
     assert vault.read("replay", "c1") is None
-    assert vault.find("replay", digest, 0) is None
+    assert vault.find("replay", digest, 0, route=OPERATION.route) is None
     assert vault.purge_expired() == 2
     assert vault.purge_expired() == 0
 
@@ -78,14 +78,14 @@ def test_memory_vault_enforces_count_and_byte_limits() -> None:
     with pytest.raises(ValueError, match="max_bytes"):
         RecordVault(clock, timedelta(1), READERS, max_bytes=0)
     vault = RecordVault(clock, timedelta(minutes=1), READERS, max_recordings=2, max_bytes=100)
-    vault.store("a", b"1", b"2", None)
-    vault.store("b", b"1", None, "err")
+    vault.store("a", b"1", b"2", None, route=OPERATION.route, occurrence=0)
+    vault.store("b", b"1", None, "err", route=OPERATION.route, occurrence=1)
     with pytest.raises(VaultCapacityExceeded, match="2 recordings and .* recording 'c' is refused"):
-        vault.store("c", b"1", b"2", None)
+        vault.store("c", b"1", b"2", None, route=OPERATION.route, occurrence=2)
     clock.now = T0 + timedelta(minutes=2)
-    vault.store("c", b"1", b"2", None)
+    vault.store("c", b"1", b"2", None, route=OPERATION.route, occurrence=3)
     with pytest.raises(VaultCapacityExceeded, match="limits 2 and 100"):
-        vault.store("big", b"x" * 100, None, None)
+        vault.store("big", b"x" * 100, None, None, route=OPERATION.route, occurrence=0)
 
 
 def test_file_vault_persists_recordings_owner_only(tmp_path: Path) -> None:
@@ -93,8 +93,8 @@ def test_file_vault_persists_recordings_owner_only(tmp_path: Path) -> None:
     directory = tmp_path / "vault"
     vault = FileRecordVault(directory, clock, timedelta(hours=1), READERS)
     assert stat.S_IMODE(directory.stat().st_mode) == 0o700
-    vault.store("c1", b"req", b"resp", None)
-    vault.store("c2", b"req", None, "Boom: x")
+    vault.store("c1", b"req", b"resp", None, route=OPERATION.route, occurrence=0)
+    vault.store("c2", b"req", None, "Boom: x", route=OPERATION.route, occurrence=1)
     files = sorted(directory.iterdir())
     assert [p.name.split("-")[0] for p in files] == ["000000000001", "000000000002"]
     assert all(stat.S_IMODE(p.stat().st_mode) == 0o600 for p in files)
@@ -102,18 +102,18 @@ def test_file_vault_persists_recordings_owner_only(tmp_path: Path) -> None:
     assert document["request_digest"] == digest_of_bytes(b"req")
     assert document["response"] == "cmVzcA=="
     reopened = FileRecordVault(directory, clock, timedelta(hours=1), READERS)
-    reopened.store("c3", b"other", b"r", None)
+    reopened.store("c3", b"other", b"r", None, route=OPERATION.route, occurrence=0)
     assert sorted(p.name[:12] for p in directory.iterdir())[-1] == "000000000003"
-    found = reopened.find("replay", digest_of_bytes(b"req"), 1)
+    found = reopened.find("replay", digest_of_bytes(b"req"), 1, route=OPERATION.route)
     assert found is not None and found.response is None and found.error == "Boom: x"
     read = reopened.read("auditor", "c1")
     assert read is not None and read.response == b"resp"
     assert reopened.read("auditor", "zzz") is None
-    assert reopened.find("replay", digest_of_bytes(b"req"), 5) is None
+    assert reopened.find("replay", digest_of_bytes(b"req"), 5, route=OPERATION.route) is None
     with pytest.raises(VaultAccessDenied):
         reopened.read("x", "c1")
     with pytest.raises(VaultAccessDenied):
-        reopened.find("x", "d", 0)
+        reopened.find("x", "d", 0, route=OPERATION.route)
     clock.now = T0 + timedelta(hours=2)
     assert reopened.read("auditor", "c1") is None
     assert reopened.purge_expired() == 3
@@ -136,12 +136,12 @@ def test_file_vault_limits(tmp_path: Path) -> None:
         max_recording_bytes=10,
     )
     with pytest.raises(VaultCapacityExceeded, match="recording too large: 12 bytes"):
-        vault.store("c", b"0123456789", None, "e")
-    vault.store("c1", b"a", None, None)
+        vault.store("c", b"0123456789", None, "e", route=OPERATION.route, occurrence=0)
+    vault.store("c1", b"a", None, None, route=OPERATION.route, occurrence=0)
     with pytest.raises(VaultCapacityExceeded, match="1 recordings are held .*limit 1"):
-        vault.store("c2", b"b", None, None)
+        vault.store("c2", b"b", None, None, route=OPERATION.route, occurrence=0)
     clock.now = T0 + timedelta(minutes=5)
-    vault.store("c2", b"b", None, None)
+    vault.store("c2", b"b", None, None, route=OPERATION.route, occurrence=1)
     assert [r.name[:12] for r in sorted((tmp_path / "v").iterdir())] == ["000000000002"]
 
 
@@ -401,7 +401,7 @@ LATER = T0 + timedelta(hours=1)
             [{k: v for k, v in consume("k", "r", LATER, T0).items() if k != "observed_at"}],
             "predates clock tracking",
         ),
-        ([{**consume("k", "r", LATER, T0), "key": 1}], "expected a string"),
+        ([{**consume("k", "r", LATER, T0), "key": 1}], "text: must be a string"),
         ([consume("k" * 600, "r", LATER, T0)], "exceeds the replay entry bound"),
         ([{**consume("k", "r", LATER, T0), "observed_at": "2026-01-01T00:00:00"}], "no time zone"),
         ([consume("k", "r", LATER, T0), consume("k", "s", LATER, T0)], "proof consumed twice"),

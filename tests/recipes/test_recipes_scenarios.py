@@ -125,7 +125,7 @@ async def test_invoice_agent_extracts_amounts_from_pages_and_proves_the_total() 
             if found.field == "amount"
         }
         expression = " + ".join(amounts)
-        total = await calculate(ctx, expression, amounts)
+        total = await calculate(ctx, expression, variables=amounts)
         value = {
             **fields.value,
             "calculation": {"expression": expression, "variables": amounts, "result": str(total)},
@@ -183,7 +183,7 @@ async def test_report_agent_turns_a_question_into_checked_sql_and_an_exact_sum()
         )
         variables = {f"t{n}": row[0] for n, row in enumerate(found.rows.rows)}
         expression = " + ".join(variables)
-        total = await calculate(ctx, expression, variables)
+        total = await calculate(ctx, expression, variables=variables)
         text = await template.render(ctx, "Paid total: ${total}", {"total": total})
         calculation = {"expression": expression, "variables": variables, "result": total}
         return await ctx.release(

@@ -6,14 +6,15 @@ from enum import StrEnum
 from typing import Any, Protocol
 
 from motif.agent.core.assurance.evidence import EvidenceStatus, EvidenceView
-from motif.agent.core.digest import Snapshot, canonical_json, digest_of_bytes
+from motif.agent.core.checks import require_count
+from motif.agent.core.digest import Snapshot, canonical_bytes, digest_of_bytes
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.runs.run_identity import OpenRuns, RunNotOpen
-from motif.agent.core.signing import (
-    SignatureVerifier,
-    canonical_bytes,
-    payload_signature_holds,
-)
+from motif.agent.core.signing import SignatureVerifier, payload_signature_holds
+from motif.agent.core.text import shortened
+
+MODULE = "core/assurance/receipt.py"
 
 
 class Verdict(StrEnum):
@@ -55,13 +56,13 @@ class UnqualifiedVerifier(Exception): ...
 
 class ReceiptSetRefused(Exception):
     def __init__(self, reason: str) -> None:
-        super().__init__(f"core/assurance/receipt.py: seal: {reason}")
+        super().__init__(f"{MODULE}: seal: {reason}")
         self.reason = reason
 
 
 class ReceiptRecordRefused(Exception):
     def __init__(self, reason: str) -> None:
-        super().__init__(f"core/assurance/receipt.py: record_issued: {reason}")
+        super().__init__(f"{MODULE}: record_issued: {reason}")
         self.reason = reason
 
 
@@ -73,11 +74,11 @@ OMITTED_DIAGNOSTICS_CODE = "diagnostics_omitted"
 
 
 def _bounded_text(value: object) -> str:
+    if isinstance(value, StrEnum):
+        value = value.value
     if type(value) is not str:
-        raise TypeError("core/assurance/receipt.py: diagnostic: fields must be plain strings")
-    if len(value) <= MAX_DIAGNOSTIC_FIELD_LENGTH:
-        return value
-    return value[: MAX_DIAGNOSTIC_FIELD_LENGTH - 1] + "…"
+        raise TypeError(f"{MODULE}: diagnostic: fields must be plain strings")
+    return shortened(value, MAX_DIAGNOSTIC_FIELD_LENGTH)
 
 
 @dataclass(frozen=True)
@@ -96,9 +97,7 @@ def _bounded_diagnostics(items: tuple[object, ...]) -> tuple[Diagnostic, ...]:
     rebuilt: list[Diagnostic] = []
     for item in items:
         if type(item) is not Diagnostic:
-            raise TypeError(
-                "core/assurance/receipt.py: verification_result: diagnostics must be Diagnostics"
-            )
+            raise TypeError(f"{MODULE}: verification_result: diagnostics must be Diagnostics")
         rebuilt.append(Diagnostic(item.code, item.target, item.detail))
     if len(rebuilt) <= MAX_DIAGNOSTICS:
         return tuple(rebuilt)
@@ -128,13 +127,11 @@ def diagnostics_record(diagnostics: tuple[Diagnostic, ...]) -> dict[str, object]
 def diagnostics_from_record(value: Mapping[str, object]) -> tuple[Diagnostic, ...]:
     items = value.get("diagnostics")
     if set(value) != {"diagnostics"} or not isinstance(items, list):
-        raise ValueError("core/assurance/receipt.py: diagnostic_records: record is malformed")
+        raise ValueError(f"{MODULE}: diagnostic_records: record is malformed")
     decoded = []
     for item in items:
         if not isinstance(item, dict) or set(item) != {"code", "target", "detail"}:
-            raise ValueError(
-                "core/assurance/receipt.py: diagnostic_records: diagnostic is malformed"
-            )
+            raise ValueError(f"{MODULE}: diagnostic_records: diagnostic is malformed")
         decoded.append(Diagnostic(item["code"], item["target"], item["detail"]))
     return tuple(decoded)
 
@@ -146,9 +143,7 @@ class VerificationResult:
 
     def __post_init__(self) -> None:
         if not isinstance(self.verdict, Verdict):
-            raise TypeError(
-                "core/assurance/receipt.py: verification_result: verdict must be a Verdict"
-            )
+            raise TypeError(f"{MODULE}: verification_result: verdict must be a Verdict")
         object.__setattr__(self, "diagnostics", _bounded_diagnostics(tuple(self.diagnostics)))
 
 
@@ -278,7 +273,7 @@ def declared_evidence_use(verifier: object) -> bool:
 
 
 def context_digest_of(evidence: Sequence[Snapshot]) -> str:
-    joined = canonical_json([item.digest for item in evidence]).encode("utf-8")
+    joined = canonical_bytes([item.digest for item in evidence])
     return digest_of_bytes(joined)
 
 
@@ -337,7 +332,6 @@ _STATES_BEFORE_EXPIRY = frozenset(
 
 
 LEDGER_OWNER = "receipt_ledger"
-RUN_NOT_OPEN = "run_not_open"
 
 
 @dataclass(frozen=True)
@@ -367,8 +361,9 @@ class ReceiptAuthority:
         max_evidence_records: int = DEFAULT_MAX_EVIDENCE_RECORDS,
         evidence_blind: frozenset[tuple[str, str, str]] = frozenset(),
     ) -> None:
-        if max_evidence_records < 1:
-            raise ValueError("core/assurance/receipt.py: max_evidence_records: must be at least 1")
+        require_count(
+            "core/assurance/receipt.py", "max_evidence_records", max_evidence_records, at_least=1
+        )
         self._max_evidence_records = max_evidence_records
         self._open_runs = open_runs or OpenRuns()
         self._issuer_id = issuer_id
@@ -449,7 +444,7 @@ class ReceiptAuthority:
         try:
             return self._open_runs.scope(run_id).state(LEDGER_OWNER, _RunLedger)
         except RunNotOpen as error:
-            raise refusal(RUN_NOT_OPEN) from error
+            raise refusal(RefusalReason.RUN_NOT_OPEN) from error
 
     def _recorded_ledger(self, run_id: str) -> "_RunLedger | None":
         scope = self._open_runs.peek(run_id)

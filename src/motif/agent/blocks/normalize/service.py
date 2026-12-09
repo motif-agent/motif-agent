@@ -4,6 +4,8 @@ from types import MappingProxyType
 
 from motif.agent.sdk.profile import Setting
 
+MODULE = "blocks/normalize/service.py"
+
 type NormalizeStep = Callable[[str], str]
 
 CONTROL_CATEGORY = "Cc"
@@ -38,9 +40,7 @@ DEFAULT_STEPS: tuple[NormalizeStep, ...] = (STEPS["unicode"], STEPS["control"], 
 
 def require_steps(value: Sequence[NormalizeStep]) -> None:
     if isinstance(value, str) or not all(callable(step) for step in value):
-        raise ValueError(
-            "blocks/normalize/service.py: must be a sequence of functions from text to text"
-        )
+        raise ValueError(f"{MODULE}: must be a sequence of functions from text to text")
 
 
 steps: Setting[Sequence[NormalizeStep]] = Setting("normalize.steps", check=require_steps)

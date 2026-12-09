@@ -5,13 +5,16 @@ from typing import Any
 
 import pytest
 
+from motif.agent.core.values import json_object, json_value
 from motif.agent.sdk import Diagnostic, Verdict, VerificationResult
 from motif.agent.sdk.testing import verified
 from motif.packs.finance.loan import InterestVerifier, RepaymentVerifier, interest, schedule
 
 
 def released(method: schedule.Method = "annuity", **options: Any) -> dict[str, Any]:
-    return schedule.generate("100000000", "0.05", 12, method=method, places=0, **options).to_dict()
+    return json_object(
+        schedule.generate("100000000", "0.05", 12, method=method, places=0, **options)
+    )
 
 
 def codes(result: VerificationResult) -> list[tuple[str, str]]:
@@ -98,7 +101,7 @@ async def test_a_schedule_under_the_wrong_method_fails() -> None:
 
 
 async def test_figures_released_as_numbers_are_read() -> None:
-    plan = schedule.generate(1200, "0.12", 3, places=0).to_dict()
+    plan = json_value(schedule.generate(1200, "0.12", 3, places=0))
     for row in plan["rows"]:
         for key in ("payment", "interest", "principal", "balance"):
             row[key] = int(row[key])
@@ -160,7 +163,9 @@ async def test_a_released_value_that_is_not_a_schedule_is_not_passed() -> None:
 
 
 def interest_released(**options: Any) -> dict[str, Any]:
-    return interest.calculate("10000000", "0.05", "2026-01-01", "2026-07-01", **options).to_dict()
+    return json_object(
+        interest.calculate("10000000", "0.05", "2026-01-01", "2026-07-01", **options)
+    )
 
 
 @pytest.mark.parametrize("convention", interest.CONVENTIONS)
@@ -278,10 +283,10 @@ async def test_generated_schedules_pass_across_many_loans() -> None:
             method=generator.choice(METHODS),
             places=places,
         )
-        result = await verified(verifier, plan.to_dict())
-        assert result == VerificationResult(Verdict.PASS), plan.to_dict()
+        result = await verified(verifier, json_value(plan))
+        assert result == VerificationResult(Verdict.PASS), json_value(plan)
 
 
 async def test_a_half_cent_interest_schedule_passes() -> None:
-    plan = schedule.generate("162", "0.07", 1).to_dict()
+    plan = json_value(schedule.generate("162", "0.07", 1))
     assert (await verified(RepaymentVerifier("loan"), plan)).verdict is Verdict.PASS

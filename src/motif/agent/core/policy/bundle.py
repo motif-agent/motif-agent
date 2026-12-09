@@ -1,14 +1,14 @@
-import json
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any, Protocol
 
 from motif.agent.core.assurance.receipt import VerificationMethod
 from motif.agent.core.assurance.release import AllOf, AnyOf, Requirement, RequirementNode
-from motif.agent.core.digest import canonical_json, digest_of_bytes
+from motif.agent.core.checks import require_flag, require_text
+from motif.agent.core.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
 from motif.agent.core.mediation.kernel import Operation, OperationKind, Route
 from motif.agent.core.mediation.permission import PermissionRule, PrincipalDirectory, ServicePurpose
 from motif.agent.core.mediation.permission_value import Permission, permissions_to_json
@@ -22,8 +22,10 @@ from motif.agent.core.policy.genesis import (
     check_state_arguments,
 )
 from motif.agent.core.policy.layers import EffectivePolicy, PolicyLayer, combine
-from motif.agent.core.runs.clock import Clock
-from motif.agent.core.signing import SignatureVerifier, canonical_bytes, signature_holds
+from motif.agent.core.runs.clock import Clock, wall_clock
+from motif.agent.core.signing import SignatureVerifier, signature_holds
+
+MODULE = "core/policy/bundle.py"
 
 BUNDLE_KIND = "policy_bundle"
 RELAXATION_KIND = "relaxation_approval"
@@ -61,7 +63,7 @@ class BundleRejection(StrEnum):
 class BundleRejected(Exception):
     def __init__(self, reason: BundleRejection, detail: str = "") -> None:
         suffix = f": {detail}" if detail else ""
-        super().__init__(f"core/policy/bundle.py: rejection: {reason.value}{suffix}")
+        super().__init__(f"{MODULE}: rejection: {reason.value}{suffix}")
         self.reason = reason
         self.detail = detail
 
@@ -70,8 +72,7 @@ class RevocationNotDurable(BundleRejected):
     def __init__(self) -> None:
         Exception.__init__(
             self,
-            "core/policy/bundle.py: revocation: is in force in this process only and is not "
-            "durable",
+            f"{MODULE}: revocation: is in force in this process only and is not durable",
         )
         self.reason = BundleRejection.STATE_UNAVAILABLE
         self.detail = ""
@@ -147,64 +148,66 @@ def layer_to_json(layer: PolicyLayer) -> dict[str, Any]:
     }
 
 
-def _text(value: object) -> str:
-    if not isinstance(value, str):
-        raise ValueError("core/policy/bundle.py: text: expected a string")
-    return value
-
-
 def _items(value: object) -> list[Any]:
     if not isinstance(value, list):
-        raise ValueError("core/policy/bundle.py: items: expected a list")
+        raise ValueError(f"{MODULE}: items: expected a list")
     return value
 
 
 def _permission_from_json(value: object) -> Permission:
     pair = _items(value)
     if len(pair) != 2:
-        raise ValueError(
-            "core/policy/bundle.py: permission_from_json: expected a resource and an action"
-        )
-    return Permission(_text(pair[0]), _text(pair[1]))
-
-
-def _flag(value: object) -> bool:
-    if not isinstance(value, bool):
-        raise ValueError("core/policy/bundle.py: requirement: flag must be a boolean")
-    return value
+        raise ValueError(f"{MODULE}: permission_from_json: expected a resource and an action")
+    return Permission(
+        require_text("core/policy/bundle.py", "text", pair[0]),
+        require_text("core/policy/bundle.py", "text", pair[1]),
+    )
 
 
 def _max_age_from_json(value: object) -> timedelta | None:
     if value is None:
         return None
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError("core/policy/bundle.py: requirement: max_age must be an integer or null")
+        raise ValueError(f"{MODULE}: requirement: max_age must be an integer or null")
     return value * MICROSECOND
+
+
+class RequirementKind(StrEnum):
+    REQUIREMENT = "requirement"
+    ALL_OF = "all_of"
+    ANY_OF = "any_of"
 
 
 def _requirement_from_json(value: object, depth: int = 0) -> RequirementNode:
     if depth > MAX_REQUIREMENT_DEPTH or not isinstance(value, dict):
-        raise ValueError("core/policy/bundle.py: requirement: malformed or too deeply nested")
-    kind = value["kind"]
-    if kind == "requirement":
+        raise ValueError(f"{MODULE}: requirement: malformed or too deeply nested")
+    try:
+        kind = RequirementKind(value["kind"])
+    except ValueError:
+        raise ValueError(f"{MODULE}: requirement: unknown node kind") from None
+    if kind is RequirementKind.REQUIREMENT:
         return Requirement(
-            _text(value["dimension"]),
-            frozenset(VerificationMethod(_text(item)) for item in _items(value["methods"])),
-            _flag(value["require_independent"]),
+            require_text("core/policy/bundle.py", "text", value["dimension"]),
+            frozenset(
+                VerificationMethod(require_text("core/policy/bundle.py", "text", item))
+                for item in _items(value["methods"])
+            ),
+            require_flag("core/policy/bundle.py", "requirement", value["require_independent"]),
             _max_age_from_json(value["max_age_microseconds"]),
         )
-    if kind in ("all_of", "any_of"):
-        items = tuple(_requirement_from_json(item, depth + 1) for item in _items(value["items"]))
-        return AllOf(items) if kind == "all_of" else AnyOf(items)
-    raise ValueError("core/policy/bundle.py: requirement: unknown node kind")
+    items = tuple(_requirement_from_json(item, depth + 1) for item in _items(value["items"]))
+    return AllOf(items) if kind is RequirementKind.ALL_OF else AnyOf(items)
 
 
 def layer_from_json(value: Mapping[str, Any]) -> PolicyLayer:
     allowed = value["allowed_permissions"]
     revisable = value["revisable_dimensions"]
     return PolicyLayer(
-        name=_text(value["name"]),
-        required_dimensions=frozenset(_text(item) for item in _items(value["required_dimensions"])),
+        name=require_text("core/policy/bundle.py", "text", value["name"]),
+        required_dimensions=frozenset(
+            require_text("core/policy/bundle.py", "text", item)
+            for item in _items(value["required_dimensions"])
+        ),
         allowed_permissions=(
             None
             if allowed is None
@@ -217,10 +220,15 @@ def layer_from_json(value: Mapping[str, Any]) -> PolicyLayer:
             _requirement_from_json(item) for item in _items(value["requirements"])
         ),
         revisable_dimensions=(
-            None if revisable is None else frozenset(_text(item) for item in _items(revisable))
+            None
+            if revisable is None
+            else frozenset(
+                require_text("core/policy/bundle.py", "text", item) for item in _items(revisable)
+            )
         ),
         human_review_dimensions=frozenset(
-            _text(item) for item in _items(value["human_review_dimensions"])
+            require_text("core/policy/bundle.py", "text", item)
+            for item in _items(value["human_review_dimensions"])
         ),
     )
 
@@ -231,7 +239,11 @@ def _route_risk_to_json(entry: RouteRisk) -> dict[str, str]:
 
 
 def _route_risk_from_json(value: Mapping[str, Any]) -> RouteRisk:
-    route = (OperationKind(value["kind"]), _text(value["resource"]), _text(value["action"]))
+    route = (
+        OperationKind(value["kind"]),
+        require_text("core/policy/bundle.py", "text", value["resource"]),
+        require_text("core/policy/bundle.py", "text", value["action"]),
+    )
     return RouteRisk(route, RiskTier(value["tier"]))
 
 
@@ -259,24 +271,30 @@ def encode_bundle(bundle: PolicyBundle) -> bytes:
 
 def decode_bundle(raw: bytes) -> PolicyBundle:
     try:
-        fields = json.loads(raw)
+        fields = strict_json(raw)
         if not isinstance(fields, dict) or fields.get("kind") != BUNDLE_KIND:
-            raise ValueError("core/policy/bundle.py: decode_bundle: not a policy bundle")
+            raise ValueError(f"{MODULE}: decode_bundle: not a policy bundle")
         version = fields["version"]
         if not isinstance(version, int):
-            raise ValueError("core/policy/bundle.py: decode_bundle: version must be an integer")
+            raise ValueError(f"{MODULE}: decode_bundle: version must be an integer")
         return PolicyBundle(
-            bundle_id=_text(fields["bundle_id"]),
+            bundle_id=require_text("core/policy/bundle.py", "text", fields["bundle_id"]),
             version=version,
-            issued_at=datetime.fromisoformat(_text(fields["issued_at"])),
-            soft_expires_at=datetime.fromisoformat(_text(fields["soft_expires_at"])),
-            hard_expires_at=datetime.fromisoformat(_text(fields["hard_expires_at"])),
+            issued_at=datetime.fromisoformat(
+                require_text("core/policy/bundle.py", "text", fields["issued_at"])
+            ),
+            soft_expires_at=datetime.fromisoformat(
+                require_text("core/policy/bundle.py", "text", fields["soft_expires_at"])
+            ),
+            hard_expires_at=datetime.fromisoformat(
+                require_text("core/policy/bundle.py", "text", fields["hard_expires_at"])
+            ),
             layers=tuple(layer_from_json(item) for item in _items(fields["layers"])),
             route_risks=tuple(
                 _route_risk_from_json(item) for item in _items(fields["route_risks"])
             ),
             default_risk=RiskTier(fields["default_risk"]),
-            tag=_text(fields["tag"]),
+            tag=require_text("core/policy/bundle.py", "text", fields["tag"]),
         )
     except (
         ValueError,
@@ -345,7 +363,7 @@ def relaxes(previous: PolicyBundle, successor: PolicyBundle) -> bool:
 
 class PolicyStateInvalid(Exception):
     def __init__(self, reason: str) -> None:
-        super().__init__(f"core/policy/bundle.py: state: {reason}")
+        super().__init__(f"{MODULE}: state: {reason}")
         self.reason = reason
 
 
@@ -367,10 +385,6 @@ def _label_of(bundle: PolicyBundle | None, revoked: bool) -> str:
 BundleValidator = Callable[[PolicyBundle], str | None]
 
 
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
-
-
 class PolicyHolder:
     def __init__(
         self,
@@ -386,7 +400,7 @@ class PolicyHolder:
         check_state_arguments("core/policy/bundle.py", state_log, state_mode, expected_log_id)
         self._verifier = verifier
         self._relaxation_verifier = relaxation_verifier
-        self._clock: Clock = clock if clock is not None else _utc_now
+        self._clock: Clock = clock if clock is not None else wall_clock
         self._highest_version = minimum_version - 1
         self._current: PolicyBundle | None = None
         self._revoked: set[tuple[str, int]] = set()
@@ -403,8 +417,7 @@ class PolicyHolder:
                 state_mode,
                 expected_log_id,
                 invalid=PolicyStateInvalid,
-                failed_earlier_message="core/policy/bundle.py: append: policy state log failed "
-                "earlier",
+                failed_earlier_message=f"{MODULE}: append: policy state log failed earlier",
             )
             self._restore(self._state.restored_records, minimum_version)
 
@@ -559,30 +572,30 @@ class PolicyHolder:
 
     def _restore_record(self, record: Mapping[str, Any], *, verify_signature: bool) -> None:
         kind = record["type"]
-        bundle_id = _text(record["bundle_id"])
+        bundle_id = require_text("core/policy/bundle.py", "text", record["bundle_id"])
         version = record["version"]
         if isinstance(version, bool) or not isinstance(version, int):
-            raise ValueError("core/policy/bundle.py: version must be an integer")
+            raise ValueError(f"{MODULE}: version must be an integer")
         if kind == REVOKE_RECORD:
             self._revoked.add((bundle_id, version))
             return
         if kind != ACCEPT_RECORD:
-            raise ValueError("core/policy/bundle.py: unknown record type")
-        bundle = decode_bundle(_text(record["bundle"]).encode("utf-8"))
+            raise ValueError(f"{MODULE}: unknown record type")
+        bundle = decode_bundle(
+            require_text("core/policy/bundle.py", "text", record["bundle"]).encode("utf-8")
+        )
         if (bundle.bundle_id, bundle.version) != (bundle_id, version):
-            raise ValueError("core/policy/bundle.py: record does not describe its bundle")
+            raise ValueError(f"{MODULE}: record does not describe its bundle")
         if verify_signature and not signature_holds(
             self._verifier, signed_bytes(bundle), bundle.tag
         ):
-            raise ValueError("core/policy/bundle.py: restored bundle signature does not verify")
+            raise ValueError(f"{MODULE}: restored bundle signature does not verify")
         if not _is_well_formed(bundle):
-            raise ValueError("core/policy/bundle.py: restored bundle is malformed")
+            raise ValueError(f"{MODULE}: restored bundle is malformed")
         if self._current is not None and self._current.bundle_id != bundle.bundle_id:
-            raise ValueError(
-                "core/policy/bundle.py: restored bundles belong to different bundle ids"
-            )
+            raise ValueError(f"{MODULE}: restored bundles belong to different bundle ids")
         if bundle.version <= self._highest_version:
-            raise ValueError("core/policy/bundle.py: restored versions are not increasing")
+            raise ValueError(f"{MODULE}: restored versions are not increasing")
         self._current = bundle
         self._highest_version = bundle.version
 
@@ -626,7 +639,7 @@ class PolicyHolder:
         for validator in self._validators:
             try:
                 problem = validator(bundle)
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:  # noqa: BLE001 -- a failing validator rejects the policy (fails closed)
                 problem = f"validator failed: {type(error).__name__}"
             if problem is not None:
                 raise BundleRejected(BundleRejection.INVALID_POLICY, problem)

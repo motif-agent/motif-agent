@@ -5,7 +5,12 @@ import pytest
 from motif.agent.core.assurance.registry import AssuranceRegistry
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.mediation.kernel import MediationDenied, Operation, OperationKind
-from motif.agent.core.mediation.labels import Classification, Destination, SecurityLabel
+from motif.agent.core.mediation.labels import (
+    Classification,
+    Destination,
+    LabelError,
+    SecurityLabel,
+)
 from motif.agent.core.mediation.principal import MAX_DELEGATION_DEPTH
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.sdk import (
@@ -356,4 +361,18 @@ async def test_a_label_crosses_delegation_in_both_directions(direction: str) -> 
     async with runtime.run(f"labels-{direction}") as ctx:
         with pytest.raises(MediationDenied, match="label_exceeds_destination_clearance"):
             await label_boss(ctx, direction)
+    assert sent == []
+
+
+async def test_a_signed_label_is_read_back_only_for_its_own_value() -> None:
+    sent: list[bytes] = []
+    runtime = labelled_runtime(sent)
+    confidential = SecurityLabel(Classification.CONFIDENTIAL)
+    async with runtime.run("signed") as ctx:
+        signed = ctx.label({"salary": "x"}, confidential)
+        with pytest.raises(LabelError, match="signed for a different value"):
+            ctx.read_signed({"salary": "y"}, signed)
+        ctx.read_signed({"salary": "x"}, signed)
+        with pytest.raises(MediationDenied, match="label_exceeds_destination_clearance"):
+            await ctx.model("public-llm", {"text": "anything"})
     assert sent == []

@@ -93,11 +93,63 @@ def test_packs_take_no_float(rooted: Path) -> None:
     assert "float() in a pack" in next(iter(checker.pack_problems(path)))
 
 
+def test_packs_match_ascii_digits_not_every_script(rooted: Path) -> None:
+    loose = write(rooted, "packs/language/demo/src/motif/packs/demo/a.py", 'X = r"\\d+"\n')
+    inner = write(rooted, "packs/language/demo/src/motif/packs/demo/b.py", 'X = rf"[{1}\\d]"\n')
+    ascii_only = write(rooted, "packs/language/demo/src/motif/packs/demo/c.py", 'X = r"[0-9]+"\n')
+    assert "\\d in a pack" in next(iter(checker.pack_problems(loose)))
+    assert "\\d in a pack" in next(iter(checker.pack_problems(inner)))
+    assert list(checker.pack_problems(ascii_only)) == []
+
+
+def test_json_is_read_only_through_the_digest_module(rooted: Path) -> None:
+    owner = write(rooted, "src/motif/agent/core/digest.py", "json.loads(x)\n")
+    loose = write(rooted, "src/motif/agent/ext/x.py", "json.loads(x)\n")
+    reply = write(rooted, "packs/integration/demo/src/motif/packs/demo/h.py", "reply.json()\n")
+    decoder = write(rooted, "src/motif/agent/blocks/y.py", "d = json.JSONDecoder()\n")
+    writing = write(rooted, "src/motif/agent/blocks/z.py", "json.dumps(x)\n")
+    assert list(checker.json_problems(owner)) == []
+    assert list(checker.json_problems(writing)) == []
+    for path in (loose, reply, decoder):
+        assert "motif.agent.core.digest" in next(iter(checker.json_problems(path)))
+
+
+def test_identifiers_are_made_only_where_they_are_owned(rooted: Path) -> None:
+    owner = write(rooted, "src/motif/agent/core/runs/ids.py", "uuid.uuid4().hex\n")
+    loose = write(rooted, "src/motif/agent/ext/x.py", "token = uuid.uuid4().hex\n")
+    bare = write(rooted, "packs/integration/demo/src/motif/packs/demo/h.py", "uuid4()\n")
+    assert list(checker.id_problems(owner)) == []
+    for path in (loose, bare):
+        assert "core.runs.ids.new_id" in next(iter(checker.id_problems(path)))
+
+
+def test_a_module_writes_its_own_path_through_module(rooted: Path) -> None:
+    typed = write(
+        rooted, "src/motif/agent/ext/x.py", 'raise ValueError(f"ext/x.py: value: {v} is wrong")\n'
+    )
+    named = write(
+        rooted,
+        "src/motif/agent/ext/y.py",
+        'MODULE = "ext/y.py"\nraise ValueError(f"{MODULE}: value: wrong")\n',
+    )
+    assert "as {MODULE}" in next(iter(checker.own_path_problems(typed)))
+    assert list(checker.own_path_problems(named)) == []
+
+
+def test_a_noqa_in_the_core_or_a_pack_gives_its_reason(rooted: Path) -> None:
+    bare = write(rooted, "src/motif/agent/ext/x.py", "except Exception:  # noqa: BLE001\n")
+    told = write(rooted, "src/motif/agent/ext/y.py", "except Exception:  # noqa: BLE001 -- why\n")
+    assert "needs a reason" in next(iter(checker.noqa_problems(bare)))
+    assert list(checker.noqa_problems(told)) == []
+
+
 def test_the_clock_is_read_only_where_it_is_owned(rooted: Path) -> None:
-    owned = write(rooted, "src/motif/agent/sdk/execution/runtime.py", "datetime.now(UTC)\n")
+    owned = write(rooted, "src/motif/agent/core/runs/clock.py", "datetime.now(UTC)\n")
     stray = write(rooted, "src/motif/agent/blocks/x.py", "today = date.today()\n")
+    former = write(rooted, "src/motif/agent/sdk/execution/runtime.py", "datetime.now(UTC)\n")
     assert list(checker.clock_problems(owned)) == []
     assert "injected clock" in next(iter(checker.clock_problems(stray)))
+    assert "injected clock" in next(iter(checker.clock_problems(former)))
 
 
 def test_test_files_are_named_after_their_folder(rooted: Path) -> None:

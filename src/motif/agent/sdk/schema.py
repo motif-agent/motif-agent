@@ -1,15 +1,24 @@
 import dataclasses
+import inspect
 import types
 import typing
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from enum import Enum
-from typing import Any, Literal, Union
+from types import MappingProxyType
+from typing import Annotated, Any, Literal, Union
 
-MODULE = "blocks/output/typed.py"
+MODULE = "sdk/schema.py"
+
+NAMED_PARAMETERS = frozenset(
+    {inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY}
+)
 
 type Convert = Callable[[Any, str], Any]
+
+DECIMAL_SCHEMA = MappingProxyType({"type": ["string", "number"]})
+TEXT_SCHEMA = MappingProxyType({"type": "string"})
 
 
 def unsupported(annotation: Any) -> TypeError:
@@ -32,6 +41,38 @@ def schema_of(annotation: Any) -> dict[str, Any]:
     return compiled(annotation, frozenset())[0]
 
 
+def parameters_schema(function: Callable[..., Any]) -> dict[str, Any]:
+    """JSON Schema of a function's arguments; a default makes one optional."""
+    hints = typing.get_type_hints(function, include_extras=True)
+    properties: dict[str, Any] = {}
+    required: list[str] = []
+    for name, parameter in inspect.signature(function).parameters.items():
+        if parameter.kind not in NAMED_PARAMETERS:
+            raise TypeError(f"{MODULE}: {function.__name__}: parameter '{name}' has no JSON shape")
+        if name not in hints:
+            raise TypeError(f"{MODULE}: {function.__name__}: parameter '{name}' has no annotation")
+        properties[name] = _textual_decimals(schema_of(hints[name]))
+        if parameter.default is inspect.Parameter.empty:
+            required.append(name)
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": required,
+        "additionalProperties": False,
+    }
+
+
+def _textual_decimals(schema: Any) -> Any:
+    """Tool arguments reach the function unconverted, so a Decimal is asked for as text."""
+    if schema == DECIMAL_SCHEMA:
+        return dict(TEXT_SCHEMA)
+    if isinstance(schema, dict):
+        return {key: _textual_decimals(value) for key, value in schema.items()}
+    if isinstance(schema, list):
+        return [_textual_decimals(item) for item in schema]
+    return schema
+
+
 def parser_of[T](cls: type[T]) -> Callable[[Mapping[str, Any]], T]:
     convert = compiled(cls, frozenset())[1]
 
@@ -41,9 +82,11 @@ def parser_of[T](cls: type[T]) -> Callable[[Mapping[str, Any]], T]:
     return parse
 
 
-def compiled(annotation: Any, active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:
+def compiled(annotation: Any, active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:  # noqa: C901, PLR0912 -- an ordered type dispatch; the order decides the schema
     origin = typing.get_origin(annotation)
     arguments = typing.get_args(annotation)
+    if origin is Annotated:
+        return described(arguments, active)
     if annotation is bool:
         return {"type": "boolean"}, typed_scalar(bool, "a boolean")
     if annotation is int:
@@ -52,8 +95,10 @@ def compiled(annotation: Any, active: frozenset[Any]) -> tuple[dict[str, Any], C
         return {"type": "number"}, number
     if annotation is str:
         return {"type": "string"}, typed_scalar(str, "a string")
+    if annotation is Any:
+        return {}, anything
     if annotation is Decimal:
-        return {"type": ["string", "number"]}, decimal
+        return dict(DECIMAL_SCHEMA), decimal
     if annotation is date:
         return {"type": "string", "format": "date"}, calendar_date
     if isinstance(annotation, type) and issubclass(annotation, Enum):
@@ -62,6 +107,10 @@ def compiled(annotation: Any, active: frozenset[Any]) -> tuple[dict[str, Any], C
         return enumerated(list(arguments), None)
     if origin in (Union, types.UnionType):
         return union(arguments, active)
+    if annotation in (list, Sequence):
+        return array(Any, list, active)
+    if annotation in (dict, Mapping):
+        return mapping(Any, active)
     if origin in (list, tuple, Sequence) and arguments:
         if origin is tuple and (len(arguments) != 2 or arguments[1] is not Ellipsis):
             raise unsupported(annotation)
@@ -71,6 +120,12 @@ def compiled(annotation: Any, active: frozenset[Any]) -> tuple[dict[str, Any], C
     if is_dataclass_type(annotation):
         return record(annotation, active)
     raise unsupported(annotation)
+
+
+def described(arguments: tuple[Any, ...], active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:
+    schema, convert = compiled(arguments[0], active)
+    notes = [note for note in arguments[1:] if isinstance(note, str)]
+    return ({**schema, "description": " ".join(notes)} if notes else schema), convert
 
 
 def typed_scalar(kind: type, described: str) -> Convert:
@@ -124,16 +179,27 @@ def enumerated(values: list[Any], enum: type[Enum] | None) -> tuple[dict[str, An
     return {"enum": values}, convert
 
 
+def anything(value: Any, path: str) -> Any:
+    return value
+
+
 def union(arguments: tuple[Any, ...], active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:
     present = [argument for argument in arguments if argument is not type(None)]
-    if len(present) != 1 or len(present) == len(arguments):
-        raise unsupported(arguments)
-    schema, inner = compiled(present[0], active)
+    optional = len(present) < len(arguments)
+    parts = [compiled(argument, active) for argument in present]
+    schemas = [schema for schema, _ in parts] + ([{"type": "null"}] if optional else [])
 
     def convert(value: Any, path: str) -> Any:
-        return None if value is None else inner(value, path)
+        if value is None and optional:
+            return None
+        for _, inner in parts:
+            try:
+                return inner(value, path)
+            except ValueError:
+                continue
+        raise rejected(path, "matches none of the allowed types")
 
-    return {"anyOf": [schema, {"type": "null"}]}, convert
+    return {"anyOf": schemas}, convert
 
 
 def array(item: Any, kind: type, active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:

@@ -10,6 +10,8 @@ from motif.agent.core.mediation.kernel import OperationKind, Route
 from motif.agent.sdk.agents.nodes import NodeKind, NodeSpec, node_spec_of, route_text
 from motif.agent.sdk.execution.runtime import Runtime
 
+MODULE = "devtools/slots.py"
+
 VERIFIER_SLOT_PREFIX = "verifier:"
 SEMANTIC_EQUIVALENCE_NOTE = (
     "Matching the signature, route and dimension does not guarantee equivalent behaviour. "
@@ -40,6 +42,8 @@ def route_slot_kind(route: Route) -> str:
     kind = route[0]
     if kind is OperationKind.MODEL_CALL:
         return "model"
+    if kind is OperationKind.SERVICE_CALL:
+        return "service"
     if kind is OperationKind.TOOL_CALL:
         return "tool"
     return str(kind)
@@ -186,7 +190,7 @@ def _dimension_is_registered(runtime: Runtime, dimension: str) -> bool:
         runtime.analysis_configuration().registry.require_known([dimension])
     except Exception:
         logging.getLogger(__name__).debug(
-            "devtools/slots.py: dimension_is_registered: dimension lookup failed", exc_info=True
+            f"{MODULE}: dimension_is_registered: dimension lookup failed", exc_info=True
         )
         return False
     return True

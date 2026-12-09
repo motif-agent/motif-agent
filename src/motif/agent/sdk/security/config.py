@@ -35,7 +35,6 @@ from motif.agent.core.mediation.kernel import (
     Rule,
 )
 from motif.agent.core.mediation.permission import (
-    POLICY_DENIED,
     PrincipalDirectory,
     ServicePurpose,
     isolates_tenants,
@@ -46,6 +45,7 @@ from motif.agent.core.mediation.principal import (
     DelegationProofVerifier,
     ReplayGuard,
 )
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.policy.bundle import (
     BundlePermissionRule,
     BundlePhase,
@@ -59,10 +59,14 @@ from motif.agent.core.signing import SignatureVerifier, Signer, is_symmetric
 from motif.agent.sdk.audit.emitter import AuditEmitter
 from motif.agent.sdk.errors import SdkWarning
 
+MODULE = "sdk/security/config.py"
+
 EnvironmentRequirement = frozenset[Capability] | EnvironmentProfile
 
 RELEASE_ROUTE: Route = (OperationKind.RELEASE, "release", "release")
-DISCLOSURE_KINDS = frozenset({OperationKind.MODEL_CALL, OperationKind.RELEASE})
+DISCLOSURE_KINDS = frozenset(
+    {OperationKind.MODEL_CALL, OperationKind.SERVICE_CALL, OperationKind.RELEASE}
+)
 OUTBOUND_SOURCE_KINDS = frozenset({OperationKind.TOOL_CALL, OperationKind.INVOKE})
 UNAVAILABLE_DIMENSION = "security.release_policy_unavailable"
 RELEASE_POLICY_INVALID = "release_policy_invalid"
@@ -201,7 +205,7 @@ class SecurityConfig:
 
 
 def fail(item: str, reason: str) -> NoReturn:
-    raise SecurityConfigurationError(f"sdk/security/config.py: {item}: {reason}")
+    raise SecurityConfigurationError(f"{MODULE}: {item}: {reason}")
 
 
 ENVIRONMENT_VARIABLE = "MOTIF_ENV"
@@ -238,7 +242,7 @@ def refuse_development_in_production(config: "SecurityConfig") -> None:
     risk = None if production_environment() else _development_risk()
     if risk is not None:
         warnings.warn(
-            f"sdk/security/config.py: posture: DEVELOPMENT posture while {risk}; it is not a "
+            f"{MODULE}: posture: DEVELOPMENT posture while {risk}; it is not a "
             f"production protection level. Set {ENVIRONMENT_VARIABLE}={PRODUCTION} to refuse it, "
             f"{ENVIRONMENT_VARIABLE}=development to silence this, and call "
             "require_secure_posture(app) at startup to fail fast",
@@ -280,19 +284,6 @@ def environment_capabilities(config: SecurityConfig) -> dict[Route, frozenset[Ca
         else:
             resolved[route] = frozenset(requirement)
     return resolved
-
-
-def validate_security_config(
-    config: SecurityConfig,
-    *,
-    adapters: Mapping[Route, object],
-    policy_layers: Sequence[PolicyLayer] | None,
-    journal: EffectJournal | None,
-    labels_in_use: bool = True,
-    receipts_in_use: bool = True,
-) -> None:
-    _validate_declarations(config, adapters, policy_layers, journal)
-    _validate_signing(config, receipts_in_use=receipts_in_use, labels_in_use=labels_in_use)
 
 
 def _validate_declarations(
@@ -494,29 +485,43 @@ def _validate_signing_path(config: SecurityConfig, path: SigningPath) -> None:
         fail(missing, "must be supplied together with its counterpart")
     secure = config.posture is SecurityPosture.SECURE
     if path.verifier is not None:
-        if path.key is not None:
-            fail(f"{name}_key", f"contradicts the supplied {name}_signer and {name}_verifier")
-        if path.allow_symmetric:
-            fail(path.symmetric_opt_out, f"contradicts the supplied {name}_verifier")
-        if secure and is_symmetric(path.verifier):
-            fail(
-                f"{name}_verifier",
-                "is symmetric or does not declare itself asymmetric; a verifier that can "
-                f"also sign lets its holder forge {path.plural}",
-            )
-        return
-    if path.key is None:
-        if path.allow_symmetric:
-            fail(f"{name}_key", f"is required with {path.symmetric_opt_out}")
-        if secure:
-            fail(
-                f"{name}_signer",
-                f"an asymmetric {name}_signer and {name}_verifier are required in the secure "
-                f"posture; a symmetric {name}_key needs {path.symmetric_opt_out}",
-            )
-        if not config.allow_development_keys:
-            fail(f"{name}_key", f"supply {name}_key or set allow_development_keys=True explicitly")
-        return
+        _validate_verifier_path(path, secure=secure)
+    elif path.key is None:
+        _validate_keyless_path(config, path, secure=secure)
+    else:
+        _validate_key_path(path, secure=secure)
+
+
+def _validate_verifier_path(path: SigningPath, *, secure: bool) -> None:
+    name = path.name
+    if path.key is not None:
+        fail(f"{name}_key", f"contradicts the supplied {name}_signer and {name}_verifier")
+    if path.allow_symmetric:
+        fail(path.symmetric_opt_out, f"contradicts the supplied {name}_verifier")
+    if secure and is_symmetric(path.verifier):
+        fail(
+            f"{name}_verifier",
+            "is symmetric or does not declare itself asymmetric; a verifier that can "
+            f"also sign lets its holder forge {path.plural}",
+        )
+
+
+def _validate_keyless_path(config: SecurityConfig, path: SigningPath, *, secure: bool) -> None:
+    name = path.name
+    if path.allow_symmetric:
+        fail(f"{name}_key", f"is required with {path.symmetric_opt_out}")
+    if secure:
+        fail(
+            f"{name}_signer",
+            f"an asymmetric {name}_signer and {name}_verifier are required in the secure "
+            f"posture; a symmetric {name}_key needs {path.symmetric_opt_out}",
+        )
+    if not config.allow_development_keys:
+        fail(f"{name}_key", f"supply {name}_key or set allow_development_keys=True explicitly")
+
+
+def _validate_key_path(path: SigningPath, *, secure: bool) -> None:
+    name = path.name
     if secure and not path.allow_symmetric:
         fail(
             f"{name}_key",
@@ -663,7 +668,7 @@ class FailClosedRule:
     def __call__(self, operation: Operation) -> str | None:
         try:
             return self._rule(operation)
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 -- a check that raises reports the sink as unavailable
             return f"{self._name}_unavailable"
 
 
@@ -708,7 +713,7 @@ class _HolderRelease:
         effective = self._holder.effective_policy()
         if effective is None:
             return "no_policy_bundle"
-        return None if effective.permits(permission) else POLICY_DENIED
+        return None if effective.permits(permission) else RefusalReason.POLICY_DENIED
 
 
 class _StaticRelease:
@@ -720,7 +725,7 @@ class _StaticRelease:
         return self._basis
 
     def permission_denial(self, permission: Permission) -> str | None:
-        return None if self._effective.permits(permission) else POLICY_DENIED
+        return None if self._effective.permits(permission) else RefusalReason.POLICY_DENIED
 
 
 def _release_source(
@@ -785,7 +790,7 @@ def _validate_information_flow(
 class ClosedEffectJournal:
     def begin(self, effect_id: str, meta: object) -> None:
         raise JournalUnavailable(
-            "sdk/security/config.py: effect_journal: not in use; no tool routes were registered, "
+            f"{MODULE}: effect_journal: not in use; no tool routes were registered, "
             "so no "
             "journal was configured; pass a durable journal to run tool calls"
         )

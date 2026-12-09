@@ -1,5 +1,4 @@
 import itertools
-import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -13,16 +12,17 @@ from motif.agent.blocks.classify.service import (
     classify_by_rules,
 )
 from motif.agent.blocks.repository.model import ModelProvider
+from motif.agent.core.digest import canonical_json
 from motif.agent.sdk import Context, block
+
+MODULE = "blocks/batch/block.py"
 
 
 def key_of(subject: str | Mapping[str, Any]) -> str:
     try:
-        return json.dumps(subject, sort_keys=True, ensure_ascii=False, allow_nan=False)
+        return canonical_json(subject)
     except (TypeError, ValueError) as error:
-        raise ValueError(
-            "blocks/batch/block.py: texts: every input must be a JSON value"
-        ) from error
+        raise ValueError(f"{MODULE}: texts: every input must be a JSON value") from error
 
 
 def batches[T](items: Sequence[T], size: int | None) -> list[Sequence[T]]:
@@ -51,7 +51,7 @@ async def classify(
     if rules is None and model is None:
         raise no_method()
     if batch_size is not None and (isinstance(batch_size, bool) or batch_size < 1):
-        raise ValueError("blocks/batch/block.py: batch_size: must be at least 1")
+        raise ValueError(f"{MODULE}: batch_size: must be at least 1")
     matched = [
         classify_by_rules(text, labels, rules, multiple=False)
         if rules is not None and isinstance(text, str)

@@ -3,16 +3,17 @@ import dataclasses
 import inspect
 import logging
 import threading
-import uuid
-import weakref
 from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
+from motif.agent.core.assurance.receipt import Verdict
+from motif.agent.core.assurance.release import ReleaseDecision
 from motif.agent.core.audit import (
     AsyncAuditSink,
     AuditEvent,
@@ -25,10 +26,25 @@ from motif.agent.core.audit import (
     TraceScope,
 )
 from motif.agent.core.effects import EffectState
+from motif.agent.core.mediation.authorization import Decision
 from motif.agent.core.mediation.kernel import Adapter, Operation, Route
 from motif.agent.core.runs.clock import Clock
+from motif.agent.core.runs.ids import new_id
+from motif.agent.core.runs.loops import PerLoop
 from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.errors import SdkError
+
+MODULE = "sdk/audit/emitter.py"
+
+
+class Outcome(StrEnum):
+    """An audit decision that no verdict, release or approval names."""
+
+    COMPLETED = "completed"
+    CONSUMED = "consumed"
+
+
+AuditDecision = Verdict | ReleaseDecision | Decision | EffectState | Outcome
 
 AUDIT_UNAVAILABLE = "audit_unavailable"
 RUNTIME_RUN_ID = "runtime"
@@ -141,9 +157,7 @@ class AuditEmitter:
         self._sink = sink
         self._asynchronous = sink is not None and inspect.iscoroutinefunction(sink.append)
         self._deferred_policy_changes: deque[tuple[str | None, datetime]] = deque()
-        self._policy_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
-            weakref.WeakKeyDictionary()
-        )
+        self._policy_locks = PerLoop(asyncio.Lock)
         self._clock = clock
         self._fail_closed = fail_closed
         self._policy_version = policy_version
@@ -216,7 +230,7 @@ class AuditEmitter:
         self._identified(event_type, run_id, fields["attributes"])
         ids = self._link(event_type, run_id, operation_id, parent_operation_id)
         return AuditEvent(
-            event_id=uuid.uuid4().hex,
+            event_id=new_id(),
             timestamp=at or self._clock(),
             event_type=event_type,
             run_id=run_id,
@@ -238,7 +252,7 @@ class AuditEmitter:
         principal_id: str | None = None,
         node_id: str | None = None,
         target: str | None = None,
-        decision: str | None = None,
+        decision: AuditDecision | None = None,
         reason_code: str | None = None,
         attributes: Mapping[str, str] | None = None,
         replayed: bool = False,
@@ -246,7 +260,7 @@ class AuditEmitter:
     ) -> None:
         if self._asynchronous:
             raise AuditAsyncRequired(
-                f"sdk/audit/emitter.py: emit: {event_type}: the audit sink is asynchronous and "
+                f"{MODULE}: emit: {event_type}: the audit sink is asynchronous and "
                 "only "
                 "the awaited path records to it"
             )
@@ -257,8 +271,7 @@ class AuditEmitter:
             and not self._record_policy_change()
         ):
             raise AuditWriteFailed(
-                f"sdk/audit/emitter.py: append: the policy change before {event_type} was not "
-                "recorded"
+                f"{MODULE}: append: the policy change before {event_type} was not recorded"
             )
         event = self._event(
             event_type,
@@ -295,7 +308,7 @@ class AuditEmitter:
         principal_id: str | None = None,
         node_id: str | None = None,
         target: str | None = None,
-        decision: str | None = None,
+        decision: AuditDecision | None = None,
         reason_code: str | None = None,
         attributes: Mapping[str, str] | None = None,
         replayed: bool = False,
@@ -305,8 +318,7 @@ class AuditEmitter:
             recorded = await self._apolicy_recorded()
             if self._fail_closed and not recorded:
                 raise AuditWriteFailed(
-                    f"sdk/audit/emitter.py: append: the policy change before {event_type} was not "
-                    "recorded"
+                    f"{MODULE}: append: the policy change before {event_type} was not recorded"
                 )
         event = self._event(
             event_type,
@@ -342,7 +354,7 @@ class AuditEmitter:
         for observer in self._observers:
             try:
                 observer.observe(event)
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
                 self._failures.record(OBSERVE_SITE, subject_of(observer), error)
 
     @contextmanager
@@ -362,7 +374,7 @@ class AuditEmitter:
                 entered = scope.activate(run_id, unit_id)
                 entered.__enter__()
                 active = entered
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
                 self._failures.record(ACTIVATE_SITE, subject_of(scope), error)
         if active is None:
             yield
@@ -382,7 +394,7 @@ class AuditEmitter:
                 active.__exit__(None, None, None)
             else:
                 active.__exit__(type(raised), raised, raised.__traceback__)
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
             if error is not raised:
                 self._failures.record(ACTIVATE_SITE, subject_of(self._trace_link), error)
 
@@ -418,7 +430,7 @@ class AuditEmitter:
             return
         try:
             link.record_exchange(current.run_id, current.operation_id, request, response, failure)
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
             self._failures.record(EXCHANGE_SITE, subject_of(link), error)
 
     def authorization_guard(self, operation: Operation) -> str | None:
@@ -436,12 +448,12 @@ class AuditEmitter:
 
     def approval_consumed(self, operation: Operation) -> str | None:
         return self._record_operation(
-            AuditEventType.APPROVAL_CONSUMED, operation, decision="consumed"
+            AuditEventType.APPROVAL_CONSUMED, operation, decision=Outcome.CONSUMED
         )
 
     async def aapproval_consumed(self, operation: Operation) -> str | None:
         return await self._arecord_operation(
-            AuditEventType.APPROVAL_CONSUMED, operation, decision="consumed"
+            AuditEventType.APPROVAL_CONSUMED, operation, decision=Outcome.CONSUMED
         )
 
     def _transition_fields(
@@ -455,7 +467,7 @@ class AuditEmitter:
             "principal_id": None if current is None else current.principal_id,
             "node_id": None if current is None else current.node_id,
             "target": route_text(route),
-            "decision": state.value,
+            "decision": state,
             "attributes": {"effect_id": effect_id},
         }
 
@@ -512,11 +524,7 @@ class AuditEmitter:
         return True
 
     async def _arecord_policy_changes(self) -> bool:
-        loop = asyncio.get_running_loop()
-        lock = self._policy_locks.get(loop)
-        if lock is None:
-            lock = self._policy_locks[loop] = asyncio.Lock()
-        async with lock:
+        async with self._policy_locks.get():
             while self._deferred_policy_changes:
                 previous, at = self._deferred_policy_changes[0]
                 event = self._event(
@@ -548,7 +556,7 @@ class AuditEmitter:
             return True
 
     def _operation_fields(
-        self, operation: Operation, decision: str | None
+        self, operation: Operation, decision: AuditDecision | None
     ) -> tuple[str, dict[str, Any]]:
         current = _CURRENT_OPERATION.get()
         unit = current if current and current.operation_id == operation.operation_id else None
@@ -563,7 +571,10 @@ class AuditEmitter:
         }
 
     def _record_operation(
-        self, event_type: AuditEventType, operation: Operation, decision: str | None = None
+        self,
+        event_type: AuditEventType,
+        operation: Operation,
+        decision: AuditDecision | None = None,
     ) -> str | None:
         run_id, fields = self._operation_fields(operation, decision)
         try:
@@ -573,7 +584,10 @@ class AuditEmitter:
         return None
 
     async def _arecord_operation(
-        self, event_type: AuditEventType, operation: Operation, decision: str | None = None
+        self,
+        event_type: AuditEventType,
+        operation: Operation,
+        decision: AuditDecision | None = None,
     ) -> str | None:
         run_id, fields = self._operation_fields(operation, decision)
         try:
@@ -588,7 +602,7 @@ class AuditEmitter:
             return
         try:
             outcome = sink.append(event)
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- a failed write goes to the audit failure policy
             self._write_failed(event, error)
             return
         if inspect.isawaitable(outcome):
@@ -597,7 +611,7 @@ class AuditEmitter:
             self._write_failed(
                 event,
                 TypeError(
-                    f"sdk/audit/emitter.py: append: {type(sink).__name__}.append returned an "
+                    f"{MODULE}: append: {type(sink).__name__}.append returned an "
                     "awaitable "
                     "to a synchronous caller, so the event was not written; declare it "
                     "'async def append' so the runtime awaits it"
@@ -612,7 +626,7 @@ class AuditEmitter:
             outcome = sink.append(event)
             if inspect.isawaitable(outcome):
                 await outcome
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- a failed write goes to the audit failure policy
             self._write_failed(event, error)
 
     async def aclose(self) -> None:
@@ -631,7 +645,7 @@ class AuditEmitter:
         self._write_failures += 1
         if self._fail_closed:
             raise AuditWriteFailed(
-                f"sdk/audit/emitter.py: append: the audit sink did not record {event.event_type}"
+                f"{MODULE}: append: the audit sink did not record {event.event_type}"
             ) from error
 
     def _link(
@@ -652,7 +666,7 @@ class AuditEmitter:
             if parent_operation_id is not None:
                 return _trace_ids(link.link(run_id, parent_operation_id, run_id))
             return _trace_ids(link.link(run_id, run_id, None))
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
             self._failures.record(LINK_SITE, subject_of(link), error)
             return None
 
@@ -662,7 +676,7 @@ def _fields(
     principal_id: str | None,
     node_id: str | None,
     target: str | None,
-    decision: str | None,
+    decision: AuditDecision | None,
     reason_code: str | None,
     attributes: Mapping[str, str] | None,
     replayed: bool,
@@ -674,7 +688,7 @@ def _fields(
         "node_id": node_id,
         "target": target,
         "policy_version": policy_version,
-        "decision": decision,
+        "decision": None if decision is None else decision.value,
         "reason_code": reason_code,
         "replayed": replayed,
         "attributes": dict(attributes or {}),

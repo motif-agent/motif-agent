@@ -42,6 +42,7 @@ await ctx.invoke(kind: OperationKind, resource: str, action: str, value: Any) -&
 <table><thead><tr><th scope="col">OperationKind member</th><th scope="col">Value</th><th scope="col">Use</th></tr></thead><tbody>
 <tr><th scope="row"><code>INVOKE</code></th><td><code>invoke</code></td><td>Generic managed route.</td></tr>
 <tr><th scope="row"><code>MODEL_CALL</code></th><td><code>model_call</code></td><td>Model route. <code>model</code> uses this kind.</td></tr>
+<tr><th scope="row"><code>SERVICE_CALL</code></th><td><code>service_call</code></td><td>External service route registered with <code>kind="service"</code>. Labels treat it, like a model call, as disclosure.</td></tr>
 <tr><th scope="row"><code>TOOL_CALL</code></th><td><code>tool_call</code></td><td>Journaled tool route. Use <code>call</code> or a registered tool.</td></tr>
 <tr><th scope="row"><code>STATE_WRITE</code></th><td><code>state_write</code></td><td>Registered state-write route.</td></tr>
 <tr><th scope="row"><code>RELEASE</code></th><td><code>release</code></td><td>Release authorization. Use <code>ctx.release</code> to evaluate a candidate.</td></tr>
@@ -152,4 +153,4 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 
 <h2 id="upgrade">Upgrade from v0.1</h2>
 <p>Import SDK entry points from <code>motif.agent.sdk</code> and production assembly from <code>motif.agent.app</code>. If you imported directly from a module such as <code>motif.agent.sdk.runtime</code> or <code>motif.agent.ext.otel</code>, update the path. The OpenTelemetry integration is now at <code>motif.agent.ext.integrations.otel</code>.</p>
-<p>Pass an explicit principal to SECURE runs. Update clients that retried HTTP 503 after an audit failure to handle <code>502 effect_unaudited</code> and inspect effect certainty. For applications that record provider calls, route-less recordings require <code>Replayer(legacy_route=...)</code>. See the <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">change log</a> for other compatibility changes.</p>
+<p>Pass an explicit principal to SECURE runs. Update clients that retried HTTP 503 after an audit failure to handle <code>502 effect_unaudited</code> and inspect effect certainty. Recordings made without a route are no longer read; record them again. See the <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">change log</a> for other compatibility changes.</p>

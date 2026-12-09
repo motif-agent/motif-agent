@@ -61,14 +61,18 @@ def test_a_journal_recovers_from_a_crash_before_its_first_anchor(tmp_path: Path)
     with pytest.raises(OSError):
         journal.begin("e1", META)
     reopened = FileEffectJournal(
-        tmp_path / "journal.log", FileHeadAnchor(tmp_path / "journal.anchor", KEY), True
+        tmp_path / "journal.log",
+        FileHeadAnchor(tmp_path / "journal.anchor", KEY),
+        require_anchor=True,
     )
     assert reopened.anchor_status is AnchorStatus.CAUGHT_UP
     assert reopened.state_of("e1") is EffectState.INTENT_RECORDED
     reopened.append("e1", EffectState.AUTHORIZED)
     reopened.close()
     again = FileEffectJournal(
-        tmp_path / "journal.log", FileHeadAnchor(tmp_path / "journal.anchor", KEY), True
+        tmp_path / "journal.log",
+        FileHeadAnchor(tmp_path / "journal.anchor", KEY),
+        require_anchor=True,
     )
     assert again.anchor_status is AnchorStatus.VERIFIED
     assert again.history("e1") == (EffectState.INTENT_RECORDED, EffectState.AUTHORIZED)

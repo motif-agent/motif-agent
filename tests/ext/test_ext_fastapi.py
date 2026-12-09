@@ -437,12 +437,13 @@ def provider_app() -> Any:
 
     app = App.development(audit=None, banner=False, summary=False)
     transport = httpx2.MockTransport(lambda request: httpx2.Response(200, json={}))
-    app.provider("svc", origins=["https://svc.example"], transport=transport)
+    app.provider("svc", origins=["https://svc.example"], transport=transport, kind="service")
     return app
 
 
 async def test_provider_clients_are_closed_when_the_request_run_ends() -> None:
-    from motif.agent.app.http import clients_of
+    from motif.agent.bridge import http
+    from motif.agent.bridge.http import clients_of
 
     app = provider_app()
     api = FastAPI()
@@ -451,20 +452,20 @@ async def test_provider_clients_are_closed_when_the_request_run_ends() -> None:
 
     @api.get("/fetch")
     async def fetch(ctx: Annotated[Context, Depends(motif_context)]) -> dict[str, int]:
-        handle = app.http("svc").client(ctx)
+        handle = http.client(ctx, "svc")
         opened.append((clients_of(ctx), handle))
         response = await handle.get("https://svc.example/ping")
         return {"status": response.status_code}
 
     @api.get("/broken")
     async def broken(ctx: Annotated[Context, Depends(motif_context)]) -> dict[str, int]:
-        opened.append((clients_of(ctx), app.http("svc").client(ctx)))
+        opened.append((clients_of(ctx), http.client(ctx, "svc")))
         raise SdkError("secret detail")
 
-    async with client(api) as http:
-        assert (await http.get("/fetch")).json() == {"status": 200}
-        assert (await http.get("/fetch")).status_code == 200
-        assert (await http.get("/broken")).status_code == 500
+    async with client(api) as served:
+        assert (await served.get("/fetch")).json() == {"status": 200}
+        assert (await served.get("/fetch")).status_code == 200
+        assert (await served.get("/broken")).status_code == 500
     assert len(opened) == 3
     assert all(handle.is_closed for _, handle in opened)
     assert opened[0][0]._open == {}

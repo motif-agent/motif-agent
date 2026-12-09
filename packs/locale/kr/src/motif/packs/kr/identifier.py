@@ -4,9 +4,11 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from types import MappingProxyType
-from typing import Any, Literal, get_args
+from typing import Literal, get_args
 
 from motif.agent.contracts import Validation
+from motif.packs.kr._shared.digits import ascii_digits
+from motif.packs.kr._shared.limits import running_text, value_text
 
 MODULE = "packs/kr/identifier.py"
 Kind = Literal["resident", "business", "corporate"]
@@ -21,7 +23,7 @@ GENDER = 6
 BIRTH_PARTS = (slice(0, 2), slice(2, 4), slice(4, 6))
 CENTURIES = MappingProxyType(dict.fromkeys("1256", 1900) | dict.fromkeys("3478", 2000))
 FOUND = re.compile(
-    r"(?<![\d-])(?:(?P<resident>\d{6}-\d{7})|(?P<business>\d{3}-\d{2}-\d{5}))(?![\d-])"
+    r"(?<![0-9-])(?:(?P<resident>[0-9]{6}-[0-9]{7})|(?P<business>[0-9]{3}-[0-9]{2}-[0-9]{5}))(?![0-9-])"
 )
 
 
@@ -32,15 +34,6 @@ class Identifier:
     valid: bool
     start: int
     end: int
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "kind": self.kind,
-            "value": self.value,
-            "valid": self.valid,
-            "start": self.start,
-            "end": self.end,
-        }
 
 
 def _formatted(digits: str, kind: str) -> str:
@@ -88,8 +81,8 @@ def validate(value: str, kind: Kind) -> Validation:
     """Hyphens and spaces are ignored; a birth date must exist but may be in the future."""
     if kind not in KINDS:
         raise ValueError(f"{MODULE}: kind: {kind!r} must be one of {list(KINDS)}")
-    if not isinstance(value, str):
-        raise ValueError(f"{MODULE}: value: must be a string")
+    value = value_text(MODULE, "value", value)
+    value = ascii_digits(value)
     digits = SEPARATORS.sub("", value)
     length = LENGTHS[kind]
     if not digits.isascii() or not digits.isdigit() or len(digits) != length:
@@ -110,8 +103,8 @@ def _kinds(match: re.Match[str]) -> tuple[Kind, ...]:
 
 def detect(text: str) -> tuple[Identifier, ...]:
     """A 13-digit number valid both as resident and as corporate is given twice, resident first."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = running_text(MODULE, "text", text)
+    text = ascii_digits(text)
     found: list[Identifier] = []
     for match in FOUND.finditer(text):
         for kind in _kinds(match):

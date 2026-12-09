@@ -5,6 +5,8 @@ from types import MappingProxyType
 
 from motif.agent.contracts import ParsedNumber
 from motif.agent.contracts.number import PRECISION, WINDOW, normalize, search
+from motif.packs.en._shared.digits import ascii_digits
+from motif.packs.en._shared.limits import running_text, value_text
 from motif.packs.en._walk import ARTICLES, HALF, HUNDRED, ONES, SCALES, TENS, walk
 
 MODULE = "packs/en/number.py"
@@ -25,7 +27,7 @@ APPROXIMATE_AFTER = re.compile(r"\s*(?:or so|odd)\b", re.IGNORECASE)
 APPROXIMATE_ENDINGS = ("or so", "odd")
 CURRENCIES = "$€£¥"
 SUFFIXES = MappingProxyType({"k": 10**3, "m": 10**6, "mn": 10**6, "bn": 10**9, "tn": 10**12})
-SUFFIX = re.compile(r"(?:k|mn|m|bn|tn)(?![^\W\d_])", re.IGNORECASE)
+SUFFIX = re.compile(r"(?:k|mn|m|bn|tn)(?![^\W0-9_])", re.IGNORECASE)
 NEGATIVE = ("minus", "negative", "-", "−")
 SIGN_BEFORE = re.compile(
     rf"(?:(?<![^\W_])[-−]|\b(?:minus|negative)\s+)[{re.escape(CURRENCIES)}]?$", re.IGNORECASE
@@ -36,15 +38,18 @@ PRONOUN_BEFORE = re.compile(
 ORDINAL_AFTER = re.compile(
     r"-(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth"
     r"|(?:thir|four|fif|six|seven|eigh|nine)teenth|(?:twen|thir|for|fif|six|seven|eigh|nine)tieth"
-    r"|(?:hundred|thousand|million|billion|trillion)th|half|halves|quarter)s?(?![^\W\d_])",
+    r"|(?:hundred|thousand|million|billion|trillion)th|half|halves|quarter)s?(?![^\W0-9_])",
     re.IGNORECASE,
 )
-ARABIC = r"(?>\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?>\.\d+)?(?!\.\d)(?!(?:st|nd|rd|th)(?![^\W\d_]))"
+ARABIC = (
+    r"(?>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)(?>\.[0-9]+)?(?!\.[0-9])"
+    r"(?!(?:st|nd|rd|th)(?![^\W0-9_]))"
+)
 WORDS = "|".join(
     sorted((*ONES, *TENS, HUNDRED, *SCALES, *ARTICLES, "and", HALF), key=len, reverse=True)
 )
 TOKEN = re.compile(
-    rf"(?<![\w.])(?<![^\W\d_]-)(?P<arabic>{ARABIC})|(?<![\w.,])(?P<word>(?:{WORDS}))(?!\w)",
+    rf"(?<![\w.])(?<![^\W0-9_]-)(?P<arabic>{ARABIC})|(?<![\w.,])(?P<word>(?:{WORDS}))(?!\w)",
     re.IGNORECASE,
 )
 JOINER = re.compile(r"[\s-]+")
@@ -78,8 +83,8 @@ def _without_ending(body: str) -> tuple[str, bool]:
 
 def parse(text: str) -> ParsedNumber:
     """Read the whole text as one number; ``about`` or ``or so`` make it inexact."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = value_text(MODULE, "text", text)
+    text = ascii_digits(text)
     body = text.strip()
     exact = True
     for word in APPROXIMATE:
@@ -168,8 +173,8 @@ def _reading(
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
     """Find numbers in running text; a pronoun ``one`` (the one, no one) is skipped."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = running_text(MODULE, "text", text)
+    text = ascii_digits(text)
     found: list[ParsedNumber] = []
     with localcontext(prec=PRECISION):
         for run in _runs(text):

@@ -89,7 +89,7 @@ E0 = r"ruleset.endpoints\[0\]"
         ("{", "ruleset: not valid JSON"),
         (
             '{"version": 1, "version": 1, "endpoints": []}',
-            "ruleset: not valid JSON: bridge/contract.py: duplicate",
+            "ruleset: not valid JSON: core/digest.py: json: the key .version. appears twice",
         ),
         ("[]", "ruleset: must be a JSON object"),
         (text_of(extra=1), r"ruleset: unknown keys \['extra'\]"),

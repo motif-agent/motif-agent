@@ -11,8 +11,11 @@ from motif.agent.blocks.repository.model import (
     read_within_attempts,
     unit_confidence,
 )
+from motif.agent.core.checks import is_count
 from motif.agent.sdk import Context
 from motif.agent.sdk.profile import Setting
+
+MODULE = "blocks/extract/service.py"
 
 FoundBy = Literal["patterns", "model"]
 Patterns = Mapping[str, Sequence[str]]
@@ -34,9 +37,7 @@ class EntityType:
 
     def __post_init__(self) -> None:
         if isinstance(self.patterns, str):
-            raise ValueError(
-                "blocks/extract/service.py: patterns: must be a sequence of patterns, not a string"
-            )
+            raise ValueError(f"{MODULE}: patterns: must be a sequence of patterns, not a string")
         object.__setattr__(self, "patterns", tuple(self.patterns))
 
 
@@ -87,15 +88,13 @@ def confidence_of(value: Any) -> float | None:
 
 def candidate_type(answer: Any, candidates: Mapping[str, str]) -> str:
     if not isinstance(answer, str) or comparable(answer) not in candidates:
-        raise ExtractionInvalid(
-            "blocks/extract/service.py: type: model answered outside the candidate types"
-        )
+        raise ExtractionInvalid(f"{MODULE}: type: model answered outside the candidate types")
     return candidates[comparable(answer)]
 
 
 def text_of(value: Any) -> str:
     if not isinstance(value, str) or not value:
-        raise ExtractionInvalid("blocks/extract/service.py: text: must be a non-empty string")
+        raise ExtractionInvalid(f"{MODULE}: text: must be a non-empty string")
     return value
 
 
@@ -108,19 +107,13 @@ def occurrences(source: str, entity_text: str) -> list[int]:
     return found
 
 
-def is_position(value: Any) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
 def checked_span(source: str, entity_text: str, start: Any, end: Any) -> tuple[int, int]:
-    if not is_position(start) or not is_position(end) or not 0 <= start <= end <= len(source):
+    if not is_count(start) or not is_count(end) or not 0 <= start <= end <= len(source):
         raise ExtractionInvalid(
-            "blocks/extract/service.py: position: start and end must be integers inside the source"
+            f"{MODULE}: position: start and end must be integers inside the source"
         )
     if source[start:end] != entity_text:
-        raise ExtractionInvalid(
-            "blocks/extract/service.py: position: span does not hold the entity text"
-        )
+        raise ExtractionInvalid(f"{MODULE}: position: span does not hold the entity text")
     return start, end
 
 
@@ -164,7 +157,7 @@ def placed(source: str, mentions: Sequence[Mention]) -> tuple[Entity, ...]:
         starts = found[mention.text]
         if not starts:
             raise ExtractionInvalid(
-                "blocks/extract/service.py: text: model answered a value that is not in the source"
+                f"{MODULE}: text: model answered a value that is not in the source"
             )
         width = len(mention.text)
         start = next(
@@ -184,9 +177,7 @@ def answered_entities(
 ) -> tuple[Entity, ...]:
     answers = response.get(ENTITIES_FIELD)
     if not isinstance(answers, list):
-        raise ExtractionInvalid(
-            f"blocks/extract/service.py: entities: response needs a '{ENTITIES_FIELD}' list"
-        )
+        raise ExtractionInvalid(f"{MODULE}: entities: response needs a '{ENTITIES_FIELD}' list")
     return placed(source, [answered_mention(answer, candidates) for answer in answers])
 
 
@@ -232,14 +223,12 @@ async def extract_by_model(
 
 def require_library(value: Patterns) -> None:
     if not hasattr(value, "items"):
-        raise ValueError("blocks/extract/service.py: must map type names to patterns")
+        raise ValueError(f"{MODULE}: must map type names to patterns")
     for name, expressions in value.items():
         if not isinstance(name, str) or not name:
-            raise ValueError("blocks/extract/service.py: type names must be non-empty strings")
+            raise ValueError(f"{MODULE}: type names must be non-empty strings")
         if isinstance(expressions, str) or not all(isinstance(e, str) for e in expressions):
-            raise ValueError(
-                f"blocks/extract/service.py: type '{name}' must have a sequence of pattern strings"
-            )
+            raise ValueError(f"{MODULE}: type '{name}' must have a sequence of pattern strings")
 
 
 library: Setting[Patterns] = Setting("extract.library", check=require_library)

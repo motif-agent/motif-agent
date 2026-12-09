@@ -1,11 +1,14 @@
 import re
 import string
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
 from motif.agent.blocks.common import compiled_pattern
 from motif.agent.sdk.profile import Setting
+
+MODULE = "blocks/pii/service.py"
 
 type Patterns = Mapping[str, Sequence[str]]
 
@@ -34,16 +37,16 @@ class Masked:
 
 def require_usable_patterns(patterns: Patterns) -> None:
     if not patterns:
-        raise ValueError("blocks/pii/service.py: patterns: must not be empty")
+        raise ValueError(f"{MODULE}: patterns: must not be empty")
     for kind, expressions in patterns.items():
         if not kind:
-            raise ValueError("blocks/pii/service.py: patterns: kind must not be empty")
+            raise ValueError(f"{MODULE}: patterns: kind must not be empty")
         if not expressions:
-            raise ValueError(f"blocks/pii/service.py: patterns: kind '{kind}' has no pattern")
+            raise ValueError(f"{MODULE}: patterns: kind '{kind}' has no pattern")
         for expression in expressions:
             compiled_pattern(
                 expression,
-                f"blocks/pii/service.py: patterns: kind '{kind}' has an invalid pattern",
+                f"{MODULE}: patterns: kind '{kind}' has an invalid pattern",
             )
 
 
@@ -55,19 +58,26 @@ def require_usable_mask(mask: str) -> None:
             if name is not None
         ]
     except ValueError as error:
-        raise ValueError(
-            "blocks/pii/service.py: mask: may only use the {kind} placeholder"
-        ) from error
+        raise ValueError(f"{MODULE}: mask: may only use the {{kind}} placeholder") from error
     if any(field != ("kind", None, "") for field in fields):
-        raise ValueError("blocks/pii/service.py: mask: may only use the {kind} placeholder")
+        raise ValueError(f"{MODULE}: mask: may only use the {{kind}} placeholder")
+
+
+def ascii_digits(text: str) -> str:
+    """Every Unicode decimal digit as its ASCII digit; the length stays the same."""
+    if text.isascii():
+        return text
+    return "".join(str(unicodedata.decimal(ch)) if ch.isdecimal() else ch for ch in text)
 
 
 def detect(text: str, patterns: Patterns) -> tuple[PiiFinding, ...]:
+    """Patterns match a copy with ASCII digits, so full-width or other-script digits are found."""
+    view = ascii_digits(text)
     candidates = [
         PiiFinding(kind, match.start(), match.end())
         for kind, expressions in patterns.items()
         for expression in expressions
-        for match in re.finditer(expression, text)
+        for match in re.finditer(expression, view)
         if match.end() > match.start()
     ]
     candidates.sort(key=lambda finding: (finding.start, finding.start - finding.end))

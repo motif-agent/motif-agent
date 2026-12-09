@@ -1,6 +1,5 @@
 import inspect
 import logging
-import uuid
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from typing import Any
@@ -11,6 +10,7 @@ from motif.agent.core.effects import JournalUnavailable
 from motif.agent.core.effects import ToolOutcomeUnconfirmed as CoreToolOutcomeUnconfirmed
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.mediation.principal import PrincipalContext
+from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.decorators import ToolOutcomeUnconfirmed
 from motif.agent.sdk.audit.emitter import AuditWriteFailed
 from motif.agent.sdk.errors import (
@@ -20,6 +20,7 @@ from motif.agent.sdk.errors import (
     RuntimeClosed,
     SdkError,
     effect_fields,
+    install_hint,
     retry_safe_of_error,
 )
 from motif.agent.sdk.execution.context import Context
@@ -28,7 +29,7 @@ from motif.agent.sdk.execution.runtime import Runtime
 from motif.agent.sdk.security.config import SecurityConfigurationError, SecurityPosture
 
 MODULE = "ext/integrations/fastapi.py"
-INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[fastapi]'"
+INSTALL_HINT = install_hint("fastapi")
 STATE_KEY = "motif_runtime"
 RETRY_AFTER_SECONDS = "1"
 CONTEXT_KEY = "motif_context"
@@ -200,7 +201,7 @@ async def motif_context(request: Request) -> AsyncIterator[Context]:
     state = request.app.state
     runtime: Runtime = getattr(state, STATE_KEY)
     factory: PrincipalFactory | None = getattr(state, "motif_principal", None)
-    run_id = uuid.uuid4().hex
+    run_id = new_id()
     if factory is None:
         async with runtime.run(run_id) as context:
             setattr(request.state, CONTEXT_KEY, context)

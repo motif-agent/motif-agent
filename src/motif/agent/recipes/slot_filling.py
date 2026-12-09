@@ -4,10 +4,10 @@ from typing import Any, Literal
 
 from motif.agent.blocks import state as states
 from motif.agent.blocks.clarify import Clarification, Slot, clarify
-from motif.agent.blocks.common import require_at_least
 from motif.agent.blocks.extract import EntityType, extract
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.state import DialogueState
+from motif.agent.core.checks import require_count
 from motif.agent.recipes._fields import field_types, same_text
 from motif.agent.sdk import Context, block
 
@@ -46,7 +46,7 @@ def require_consistent_arguments(
     readers: Mapping[str, Reader],
     limit: int,
 ) -> None:
-    require_at_least(limit, 1, MODULE, "limit")
+    require_count(MODULE, "limit", limit, at_least=1)
     names = {field.name for field in fields}
     if isinstance(required, Slot) or not {slot.name for slot in required} <= names:
         raise ValueError(f"{MODULE}: required: every slot must name one of the fields")

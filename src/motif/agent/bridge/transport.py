@@ -1,23 +1,35 @@
 import asyncio
-import base64
 import ipaddress
-import json
 import os
+import secrets
 import urllib.parse
 import urllib.request
-import uuid
-from collections.abc import Iterable
-from typing import Any
+from collections.abc import Iterable, Mapping
+from types import MappingProxyType
+from typing import Any, Literal
 
-from motif.agent.bridge.contract import HTTP_ACTION, Inspect, Owned, RequestRefused, strict_json
+from motif.agent.bridge.contract import (
+    HTTP_ACTION,
+    Inspect,
+    Owned,
+    RequestRefused,
+    encoded_reply,
+    reply_body,
+)
+from motif.agent.core.digest import strict_json
 from motif.agent.core.effects import MediatedContext
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
 
 MODULE = "bridge/transport.py"
+REQUEST_TOKEN_BYTES = 16
 DECODED_BODY_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding"})
-DEFAULT_PORTS = {"http": 80, "https": 443}
+DEFAULT_PORTS = MappingProxyType({"http": 80, "https": 443})
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 HIDDEN = "<hidden>"
+type HttpKind = Literal["model", "service"]
+HTTP_KINDS: Mapping[str, OperationKind] = MappingProxyType(
+    {"model": OperationKind.MODEL_CALL, "service": OperationKind.SERVICE_CALL}
+)
 INSTALL_HINT = "install a model SDK extra such as: pip install 'motif-agent[anthropic]'"
 CLIENT_OPTIONS = frozenset(
     {
@@ -54,17 +66,28 @@ def _origin_text(url: httpx2.URL) -> str:
         return f"{url.scheme}://{url.netloc.decode('ascii', 'replace')}"
 
 
+def bare_origin(module: str, name: str, value: str) -> httpx2.URL:
+    """An http(s) ``scheme://host[:port]``; errors never repeat a value that may hold a password."""
+    try:
+        parsed = httpx2.URL(value)
+    except httpx2.InvalidURL:
+        raise ValueError(f"{module}: {name}: must be an absolute http(s) URL") from None
+    if parsed.scheme.lower() not in DEFAULT_PORTS or not parsed.host:
+        raise ValueError(f"{module}: {name}: must be an absolute http(s) URL")
+    if parsed.userinfo or parsed.raw_path not in {b"", b"/"} or parsed.fragment:
+        raise ValueError(
+            f"{module}: {name}: must be scheme://host[:port], with no user name, password, path, "
+            "query or fragment"
+        )
+    return parsed
+
+
 def _checked_origins(origins: Iterable[str]) -> frozenset[str]:
     if isinstance(origins, str):
         raise ValueError(f"{MODULE}: origins: pass a collection of origins, not one string")
     checked: set[str] = set()
     for origin in origins:
-        parsed = httpx2.URL(origin)
-        if parsed.userinfo or parsed.raw_path not in {b"", b"/"} or parsed.fragment:
-            raise ValueError(
-                f"{MODULE}: origins: '{origin}' must be scheme://host[:port] with no path"
-            )
-        checked.add(origin_of(parsed))
+        checked.add(origin_of(bare_origin(MODULE, "origins", origin)))
     if not checked:
         raise ValueError(f"{MODULE}: origins: name at least one upstream origin")
     return frozenset(checked)
@@ -109,12 +132,20 @@ class MediatedHttp:
         resource: str,
         *,
         origins: Iterable[str],
+        kind: HttpKind,
         transport: httpx2.AsyncBaseTransport | None = None,
         inspect: Inspect | None = None,
     ) -> None:
+        """``kind`` is ``"model"`` for a model API, ``"service"`` for any other HTTP service."""
         if not resource:
             raise ValueError(f"{MODULE}: resource: must be non-empty")
+        if kind not in HTTP_KINDS:
+            raise ValueError(
+                f"{MODULE}: kind: {kind!r} must be 'model' for a model API "
+                "or 'service' for any other HTTP service"
+            )
         self.resource = resource
+        self.kind: HttpKind = kind
         self.origins = _checked_origins(origins)
         self._upstream = transport or EnvironmentTransport()
         self._ownership = Owned(self._upstream, owned=transport is None)
@@ -123,7 +154,7 @@ class MediatedHttp:
 
     @property
     def route(self) -> Route:
-        return (OperationKind.MODEL_CALL, self.resource, HTTP_ACTION)
+        return (HTTP_KINDS[self.kind], self.resource, HTTP_ACTION)
 
     @property
     def adapter(self) -> Adapter:
@@ -157,7 +188,7 @@ class MediatedHttp:
             )
 
     async def _mediate(self, ctx: MediatedContext, request: httpx2.Request) -> httpx2.Response:
-        token = uuid.uuid4().hex
+        token = secrets.token_hex(REQUEST_TOKEN_BYTES)
         described = _described(token, request)
         self._pending[token] = request
         try:
@@ -167,12 +198,12 @@ class MediatedHttp:
         return httpx2.Response(
             reply["status"],
             headers=[(name, value) for name, value in reply["headers"]],
-            content=base64.b64decode(reply["body"]),
+            content=reply_body(reply),
             request=request,
         )
 
     async def _send(self, content: bytes, operation: Operation) -> bytes:
-        described = json.loads(content)
+        described = strict_json(content)
         request = self._pending.get(described["token"])
         if request is None:
             raise RequestRefused(f"{MODULE}: request: no pending request for this operation")
@@ -184,37 +215,36 @@ class MediatedHttp:
             body = await response.aread()
         finally:
             await response.aclose()
-        reply = {
-            "status": response.status_code,
-            "headers": [
-                [name, value]
-                for name, value in response.headers.multi_items()
-                if name.lower() not in DECODED_BODY_HEADERS
-            ],
-            "body": base64.b64encode(body).decode("ascii"),
-        }
-        return json.dumps(reply).encode("utf-8")
+        headers = [
+            (name, value)
+            for name, value in response.headers.multi_items()
+            if name.lower() not in DECODED_BODY_HEADERS
+        ]
+        return encoded_reply(response.status_code, headers, body)
 
 
 def _bypasses_proxy(url: httpx2.URL, no_proxy: str) -> bool:
+    """``urllib.request.proxy_bypass``, plus ``*.domain``, CIDR and IP entries it does not read."""
     names = {url.host.lower(), url.raw_host.decode("ascii", "replace").lower()}
+    if any(urllib.request.proxy_bypass(name) for name in names):
+        return True
     address = _ip_address(url.host)
     for entry in (part.strip().lower() for part in no_proxy.split(",")):
-        if not entry:
-            continue
-        if entry == "*":
+        if entry.startswith("*."):
+            if any(name.endswith(entry[1:]) or name == entry[2:] for name in names):
+                return True
+        elif address is not None and _matches_address(address, entry):
             return True
+    return False
+
+
+def _matches_address(address: ipaddress.IPv4Address | ipaddress.IPv6Address, entry: str) -> bool:
+    try:
         if "/" in entry:
-            try:
-                if address is not None and address in ipaddress.ip_network(entry, strict=False):
-                    return True
-            except ValueError:
-                pass
-            continue
-        host = entry.lstrip(".").removeprefix("*.").split(":", 1)[0].strip("[]")
-        if any(name == host or name.endswith("." + host) for name in names):
-            return True
-    return any(urllib.request.proxy_bypass(name) for name in names)
+            return address in ipaddress.ip_network(entry, strict=False)
+        return address == ipaddress.ip_address(entry.strip("[]"))
+    except ValueError:
+        return False
 
 
 def _ip_address(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
@@ -386,7 +416,7 @@ class CredentialTransport(httpx2.AsyncBaseTransport):
             failure = type(error)(self._hidden(str(error)))
         except ValueError as error:
             failure = ValueError(self._hidden(str(error)))
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- upstream errors are rewrapped without the credential
             failure = UpstreamError(type(error).__name__, self._hidden(str(error)))
         raise failure
 
@@ -408,6 +438,7 @@ class _SeamTransport(httpx2.AsyncBaseTransport):
 __all__ = [
     "CredentialTransport",
     "EnvironmentTransport",
+    "HttpKind",
     "MediatedHttp",
     "ResponseTooLarge",
     "UpstreamError",

@@ -1,4 +1,3 @@
-import hmac
 import logging
 import threading
 from collections.abc import Mapping, Sequence
@@ -26,6 +25,7 @@ from motif.agent.core.assurance.receipt import (
     signed_receipt_bytes,
     signed_set_bytes,
 )
+from motif.agent.core.checks import require_count
 from motif.agent.core.digest import Snapshot
 from motif.agent.core.mediation.labels import (
     DeclassificationGrant,
@@ -36,7 +36,9 @@ from motif.agent.core.mediation.labels import (
     label_payload,
 )
 from motif.agent.core.runs.clock import Clock
-from motif.agent.core.signing import Signer
+from motif.agent.core.signing import Signer, hmac_tag
+
+MODULE = "sdk/security/signing.py"
 
 
 class HmacSigner:
@@ -44,7 +46,7 @@ class HmacSigner:
         self._key = key
 
     def sign(self, payload: bytes) -> str:
-        return hmac.new(self._key, payload, "sha256").hexdigest()
+        return hmac_tag(self._key, payload)
 
 
 DEFAULT_MAX_DIAGNOSTIC_ENTRIES = 1024
@@ -65,8 +67,9 @@ class ReceiptIssuer:
         max_diagnostic_entries: int = DEFAULT_MAX_DIAGNOSTIC_ENTRIES,
         evidence_blind: frozenset[tuple[str, str, str]] | None = None,
     ) -> None:
-        if max_diagnostic_entries < 1:
-            raise ValueError("sdk/security/signing.py: max_diagnostic_entries: must be at least 1")
+        require_count(
+            "sdk/security/signing.py", "max_diagnostic_entries", max_diagnostic_entries, at_least=1
+        )
         self._issuer_id = issuer_id
         self._signer = signer
         self._ledger = ledger
@@ -104,9 +107,7 @@ class ReceiptIssuer:
     ) -> Receipt:
         identity = (verifier.verifier_id, verifier.verifier_version, verifier.dimension_id)
         if identity not in self._qualified:
-            raise UnqualifiedVerifier(
-                f"sdk/security/signing.py: verifier: {identity} is not qualified"
-            )
+            raise UnqualifiedVerifier(f"{MODULE}: verifier: {identity} is not qualified")
         if not self._uses_evidence(verifier, identity):
             evidence = ()
         outcome = await _outcome_of(verifier, calls, subject, tuple(evidence))
@@ -214,9 +215,7 @@ async def _outcome_of(
         if type(outcome) is VerificationResult:
             return VerificationResult(outcome.verdict, outcome.diagnostics)
     except Exception as error:
-        logging.getLogger(__name__).warning(
-            "sdk/security/signing.py: outcome_of: verifier failed", exc_info=True
-        )
+        logging.getLogger(__name__).warning(f"{MODULE}: outcome_of: verifier failed", exc_info=True)
         failure = Diagnostic(
             "verifier_error", target=verifier.verifier_id, detail=type(error).__name__
         )

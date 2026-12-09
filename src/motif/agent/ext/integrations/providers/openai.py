@@ -6,7 +6,6 @@ from motif.agent.ext.integrations.providers.contract import (
     ModelRefused,
     ModelRequestLike,
     checked_options,
-    install_hint,
     positive_timeout,
     reply_object,
     schema_instruction,
@@ -14,6 +13,7 @@ from motif.agent.ext.integrations.providers.contract import (
     user_content,
     with_usage,
 )
+from motif.agent.sdk.errors import install_hint
 
 MODULE = "ext/integrations/providers/openai.py"
 

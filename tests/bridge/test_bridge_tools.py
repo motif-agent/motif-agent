@@ -1,5 +1,4 @@
 import json
-import typing
 from pathlib import Path
 from typing import Annotated, Any, cast
 
@@ -58,14 +57,16 @@ async def test_claude_tools_describe_each_parameter_and_run_through_mediation() 
         send, repeat = made
         assert (send.name, send.description) == ("send_mail", "메일을 보낸다.")
         assert (repeat.name, repeat.description) == ("echo", "echo")
-        schema = cast(Any, send.input_schema)
-        assert typing.is_typeddict(schema)
-        assert schema.__name__ == "send_mail_input"
-        assert schema.__required_keys__ == {"to", "subject"}
-        assert schema.__optional_keys__ == {"cc"}
-        hints = typing.get_type_hints(schema, include_extras=True)
-        assert hints["to"] is str
-        assert hints["subject"] == Annotated[str, "the subject line"]
+        assert send.input_schema == {
+            "type": "object",
+            "properties": {
+                "to": {"type": "string"},
+                "subject": {"type": "string", "description": "the subject line"},
+                "cc": {"type": "integer"},
+            },
+            "required": ["to", "subject"],
+            "additionalProperties": False,
+        }
         answer = await send.handler({"to": "a", "subject": "s"})
         assert await repeat.handler({"text": "hello"}) == {
             "content": [{"type": "text", "text": "hello"}]
@@ -81,9 +82,7 @@ async def test_a_tool_with_variadic_parameters_has_no_json_shape() -> None:
         return ""
 
     async with running(registered=[bulk]) as ctx:
-        with pytest.raises(
-            ValueError, match=r"^bridge/claude_agent.py: tools: 'bulk' parameter 'addresses'"
-        ):
+        with pytest.raises(TypeError, match=r"^sdk/schema.py: bulk: parameter 'addresses'"):
             claude_tools(ctx, [bulk], make_sdk_tool)
 
 
@@ -128,7 +127,7 @@ async def test_claude_tools_can_be_named_by_route() -> None:
     async with running(registered=[send_mail, send_note]) as ctx:
         mail, note = claude_tools(ctx, [send_mail, send_note], make_sdk_tool, names="route")
     assert (mail.name, note.name) == ("mail_send", "notes_send")
-    assert cast(Any, note.input_schema).__name__ == "notes_send_input"
+    assert cast(Any, note.input_schema)["required"] == ["to"]
 
 
 def no_secrets(value: Any) -> None:

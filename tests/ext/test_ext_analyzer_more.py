@@ -435,7 +435,7 @@ def test_unresolved_and_deferred_statuses() -> None:
     ]
     assert report.overall() is AnalysisStatus.DEFERRED
 
-    no_release = check(facts("async def agent(ctx):\n    pass\n"), Config(), False)
+    no_release = check(facts("async def agent(ctx):\n    pass\n"), Config(), requires_release=False)
     assert codes(no_release) == [("proven", "release_not_required")]
     assert (
         no_release.findings[0].message == "agent 'agent' is checked without a release requirement"

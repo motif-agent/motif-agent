@@ -5,7 +5,7 @@ from typing import Any, Literal
 from motif.agent.blocks import tool
 from motif.agent.blocks.guardrail import GuardrailCheck, GuardrailResult, guardrail
 from motif.agent.blocks.tool import Offered
-from motif.agent.blocks.values import json_value
+from motif.agent.core.values import json_value
 from motif.agent.sdk import Context, ToolOutcomeUnconfirmed, block
 
 __all__ = ["ToolOutcome", "ToolRun", "run_tool"]
@@ -84,7 +84,7 @@ async def run_tool(
             ctx.annotate("tool", "not_run")
             return ToolRun(name, "not_run", None, asked)
     try:
-        result = await tool.dispatch(ctx, tools, name, effect_id, arguments)
+        result = await tool.dispatch(ctx, tools, name, effect_id=effect_id, arguments=arguments)
     except ToolOutcomeUnconfirmed:
         ctx.annotate("tool", "unconfirmed")
         return ToolRun(name, "unconfirmed", None, asked)

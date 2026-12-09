@@ -6,6 +6,7 @@ from typing import Any, cast
 
 import pytest
 
+from motif.agent.core.assurance.release import ReleaseDecision
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.sdk.audit.emitter import (
     AuditEmitter,
@@ -224,7 +225,7 @@ async def test_an_unrecorded_policy_change_stops_the_next_fail_closed_event(
     try:
         emitter.set_policy_version("v2")
         with pytest.raises(AuditWriteFailed, match="policy change"):
-            await emitter.aemit(T.RELEASE_DECIDED, "r", decision="release")
+            await emitter.aemit(T.RELEASE_DECIDED, "r", decision=ReleaseDecision.RELEASE)
         assert inner.events == []
     finally:
         if threaded:

@@ -1,6 +1,81 @@
 # 변경 기록
 
-## Unreleased
+## 0.3.0 - 2026-12-09
+
+호환되지 않는 변경이 있어 마이너 버전을 올렸습니다(0.x에서는 마이너 버전이 호환을 깨는 변경을 담습니다). 옮길 곳은 아래 "호환되지 않는 변경" 표에 모았고, 공개 이름과 시그니처는 `tests/project/public_surface.json`이 고정합니다.
+
+### 모델·외부 호출 분리와 정리
+
+- 외부 서비스 호출을 모델 호출과 나눠 기록합니다. `OperationKind.SERVICE_CALL`(`service_call`)을 더했고, 두 종류 모두 레이블 검사에서는 데이터를 밖으로 내보내는 호출(disclosure)로 봅니다. dart 팩의 OpenDART 호출은 이제 `service_call:dart.http`로 기록됩니다.
+- 공개 경로의 HTTP 클라이언트는 `motif.agent.bridge.http.client(ctx, provider)`, Anthropic SDK 클라이언트는 `motif.agent.bridge.anthropic.anthropic_client(ctx, provider=...)`입니다. `Context`는 벤더를 모르게 되어 `sdk`에서 `app`으로 가던 위층 import 예외가 사라졌습니다.
+- `motif-agent trace --audit`의 `json`·`mermaid` 출력도 span 형식입니다. span 파일에서 읽을 때와 같은 구조이고, 보고 모드로 기록된 공개 결정은 `enforced=false`로 표시됩니다(OTel span 속성 `motif.enforced`에도 남습니다).
+- `motif-agent run --json`의 `output`은 `json_value`로 바꿉니다. 날짜는 ISO 형식, Enum은 값, dataclass는 객체입니다.
+- 공통 입력 검사를 `motif.agent.core.checks`(`is_count`, `require_count`, `require_text`, `require_flag`) 하나로 모았습니다. 개수 인자에 `True`나 문자열을 넘기면 이제 `ValueError`입니다(전에는 `True`가 1로 통과했습니다).
+- 현재 시각은 `core/runs/clock.wall_clock` 한 곳에서만 읽습니다. 정규화 JSON 바이트(`core/digest.canonical_bytes`), HMAC(`core/signing.hmac_tag`, `hmac_matches`), 설치 안내(`sdk/errors.install_hint`), Future 처리(`core/runs/offload.consume_outcome`, `settle`), 브리지 응답 봉투(`bridge/contract.encoded_reply`, `reply_body`)도 한 곳으로 모았습니다. Verifier는 `json.loads(subject.content)` 대신 `subject.value`를 씁니다.
+- `motif.agent` 안의 층에서 `contracts`가 `core` 위(`sdk`와 같은 층)로 옮겨, `core/checks.py`를 함께 씁니다.
+- 팩 그룹을 고르는 순서에 `governance`를 더하고, `integration`을 파일·메시지 구조보다 먼저 묻습니다. `format`(저장되는 파일)과 `protocol`(주고받는 메시지)의 기준과 예를 적었습니다.
+- 명사 블록 예외 `guardrail`은 사유와 함께 `scripts/check_naming.py`의 `NOUN_BLOCKS`에 둡니다.
+
+- JSON은 `motif.agent.core.digest` 하나로 읽습니다. `strict_json`은 중복 키, NaN·Infinity, 256단을 넘는 중첩을 `JsonRefused`(`ValueError`)로 거부하고, 저장 파일·감사 로그·녹화·CLI 입력·브리지 요청·dart 응답이 모두 이것을 씁니다. `json_copy`, `canonical_json`도 이 모듈에 있습니다. `scripts/check_style.py`가 이 모듈 밖의 `json.loads`·`JSONDecoder`·`.json()`을 막습니다.
+- 팩끼리 함께 쓰는 코드를 `packs/_shared/`에 한 벌만 둡니다(날짜 계산, 정규식 조각, 전각 숫자 접기). `[tool.motif] shared = true`인 팩(ko, en, zh, kr)에 링크로 들어가고, 배포본에는 팩마다 실제 파일로 들어갑니다. `scripts/check_shared.py`(`make lint`)가 링크를 검사합니다. ko·en·zh의 중복 날짜 함수를 지웠습니다.
+- 팩은 전각 숫자(`３억`, `０１０-…`)를 ASCII로 접어 읽고, 다른 문자 체계의 숫자(`٣억`)는 읽지 않습니다. 팩 정규식의 `\d`를 `[0-9]`로 바꿨고, `scripts/check_style.py`가 팩의 `\d`를 막습니다.
+- `pii.mask`가 전각이나 다른 문자 체계의 숫자로 쓴 전화번호·주민등록번호도 가립니다. 전에는 `０１０-１２３４-５６７８`이 그대로 남았습니다.
+- 코어에도 구조 검사를 켰습니다: 복잡도(`C90`, `PLR0912`), bool 기본값 위치 인자(`FBT002`), 쓰이지 않는 `noqa`(`RUF100`), 문자열 상태·루프 상태·분기 사슬·숫자 이름 규칙(`MOT104`–`MOT106`, `MOT108`), 변경 가능한 상수 금지. 걸린 코드는 고쳤습니다(라우팅 인자 검사, 서명 경로 검사, 재생 가드, 권한 판정, OTel 속성, 실행 추적 상태를 작은 함수로 나눔, 모듈 상수 24개를 읽기 전용으로). `PLR0917`, `FBT001`, `MOT101`, `MOT102`는 기존 위반을 기준선으로 두고 새 위반만 막습니다.
+- `json_value`를 `motif.agent.core.values`로 옮겨 계약·팩·블록이 함께 씁니다. 필드를 그대로 옮기던 `to_dict()` 11개(`ParsedNumber`, `ParsedQuantity`, `ParsedDate`, `Money`, `Validation`, kr `Identifier`, finance `Installment`·`Schedule`·`Repayment`·`Interest`, dart `Account`)를 지웠습니다. 결과 JSON은 같습니다.
+- 공개 타입을 좁혔습니다. `App(mode=...)`는 `Mode`(`"enforce"`, `"report"`) 타입입니다. 중재의 내장 거부 사유는 `RefusalReason`(`motif.agent.core.mediation.reasons`) StrEnum이고 값은 그대로입니다. 감사 `decision`은 판정·공개·승인·효과 상태 Enum과 `Outcome`(`completed`, `consumed`)만 받고, 기록되는 문자열은 같습니다.
+- `ExecutionResult`는 상태에 맞는 필드만 가집니다: `completed`는 `error`가 없고, 나머지는 `error`로 이유를 적으며, `failed`·`interrupted`는 `output`이 없습니다. `review_required`는 출력과 이유를 함께 가질 수 있어 클래스를 나누지 않고 생성 시 검사합니다.
+- Claude Agent 도구의 입력 스키마를 구조화 출력과 같은 `motif.agent.sdk.schema.parameters_schema`로 만듭니다(전에는 TypedDict). `Optional`은 `null`을 허용하고, `Decimal`·날짜·Enum·dataclass 인자도 정확한 스키마를 얻습니다. `Annotated[T, "설명"]`은 `description`이 됩니다.
+- dart `statement.parse`·`fetch`의 `division`은 `Division`(`"CFS"`, `"OFS"`) 타입입니다.
+- 언어·지역 팩(ko, en, zh, kr)의 입력 길이 상한을 하나로 맞췄습니다(`packs/_shared/code/limits.py`). 값 하나를 읽는 `parse`·`resolve`·`validate`는 256자, 텍스트를 훑는 `extract`·`detect`와 `hangul`·`text` 변환은 1,000,000자입니다. 전에는 ko 숫자·기간 100자, zh 날짜 64자, en 날짜 256자였고 나머지는 상한이 없었습니다. ko에 적대적 입력 시간 테스트를 더했습니다.
+- `MOT106`(긴 분기 사슬)이 `x.get("키")`와 `"키" in x`로 시험하는 사슬도 잡습니다. 이 형태로 검사를 피하던 en·zh 날짜 읽기를 ko와 같은 `READERS` 함수 표로 바꿨습니다(결과는 같음). `SUBJECT_LIMIT`은 바꿀 수 있는 기본값이라 `DEFAULT_SUBJECT_LIMIT`으로 이름을 바꿨습니다.
+- 같은 일을 하던 코드를 한 곳으로 모았습니다: 소유자 전용 파일 추가 쓰기(`ext/fileio.append_owned`: 감사 JSONL, OTel span 파일, outbox 격리 파일), 이벤트 루프별 semaphore·lock(`core/runs/loops.PerLoop`), 말줄임(`core/text.shortened`), 업스트림 주소 검사(`bridge/transport.bare_origin`), 병렬 실행의 실패 메모. span 파일은 쓰다 실패하면 원래 크기로 되돌립니다. outbox 격리 파일이 그룹·기타 사용자에게 열려 있으면 0600으로 바로잡고 씁니다(전송은 멈추지 않음). 감사 정책 변경 lock은 여러 스레드에서 처음 만들 때도 하나만 생깁니다.
+- 업스트림·origin 주소 오류 메시지가 주소를 되풀이하지 않습니다. 전에는 `https://user:secret@…` 같은 주소의 비밀번호가 `MediatedHttp(origins=…)` 오류에 그대로 나왔습니다.
+- 오류 메시지에 자기 경로를 문자열로 쓰던 104개 모듈이 `MODULE` 상수를 씁니다(메시지는 같음). `scripts/check_style.py`가 자기 경로를 문자열로 직접 쓰는 것을 막습니다.
+- `scripts/new_pack.py`가 기존 팩과 같은 모양을 만듭니다: 테스트 파일은 `test_<팩>_tools.py`이고 선언 전체를 검사하며, 설명과 README 첫 줄은 `<title> <그룹> pack for motif-agent: <summary>`입니다(`--title`, `--summary`; `--description`은 없어짐). `locale` 팩은 `--languages`로 쓰는 언어를 적어야 합니다.
+- finance의 두 예외를 규칙 옆에 사유와 함께 적었습니다: Verifier는 출력 JSON의 소수(`float`)를 받아 곧바로 `Decimal`로 바꾸고, 할인율·수익률은 음수 금리 때문에 -1보다 크면 받습니다.
+- 식별자(run·operation·event·브리지 요청)는 `motif.agent.core.runs.ids.new_id` 한 곳에서 만들고, `ids_from(CountingIds(prefix="op-"))`로 테스트나 재현 실행에서 고정할 수 있습니다. 비밀 토큰은 그대로 `secrets`로 만듭니다. `App.run`의 기본 run_id는 이제 대시 없는 32자 16진수입니다. `scripts/check_style.py`가 그 밖의 `uuid4` 호출을 막습니다.
+- 테스트 도구를 더했습니다: `hypothesis` 속성 테스트(JSON 왕복, 청크 범위, ko 숫자 읽기, 상환표 합계), 추적 출력 골든 파일(`tests/golden/`, `MOTIF_UPDATE_GOLDEN=1`), CI 밖의 돌연변이 테스트 `make mutation`(`mutmut`, 코어 JSON·값·검사 모듈). 팩 테스트 환경에도 `hypothesis`가 설치됩니다.
+- CI를 넓혔습니다: 팩 격리 테스트와 Postgres 테스트가 Python 3.12·3.13·3.14에서 돌고, `audit` 작업이 잠긴 의존성 전체를 `pip-audit`로 검사하며, `bench` 작업(`make bench`)이 검증 벤치마크를 빠른 모드로 돌립니다. 벤치마크는 잘못 공개·차단하거나 작업이 남으면 실패합니다. `make test`는 가장 느린 테스트 10개를 보여 줍니다.
+- 팩 검사(`check_style`, `check_shape`, `vulture`)가 이제 `packs/_shared/code`도 봅니다. 전에는 링크를 따라가지 않아 공용 코드가 이 검사들을 거치지 않았습니다(지금 코드는 모두 통과).
+- 죽은 코드 검사 `vulture`가 `make lint`에 들어갔습니다. 아무도 부르지 않던 `Kernel.remove_adapter`, `VerifiedStream.buffered_bytes`, `EffectOutcome.succeeded`, `ManagedEffect.executor_id`를 지웠고, 테스트가 없던 `ctx.read_signed`(서명된 레이블 읽기)에 테스트를 붙였습니다.
+- `to_dict` 삭제 뒤 쓰이지 않던 dart `statement._amount_text`를 지웠습니다(팩 커버리지 100%가 깨져 있었습니다).
+- 도구·어댑터 결과를 정밀도 손실 없이 읽는 함수는 `core.digest.exact_json`입니다. 0.2.0에서 공개되지 않았던 `json_value_of`의 새 이름으로, 값을 JSON으로 바꾸는 `core.values.json_value`와 헷갈리지 않게 했습니다.
+- 반올림 규칙: 법·규정·표준이 정한 방식이 있으면 그것을 따르고, 없을 때만 `ROUND_HALF_UP`을 씁니다(CONTRIBUTING 4절, 9.3절).
+- 코어의 `noqa` 53개(대부분 `except Exception`)에 사유를 적었고, `scripts/check_style.py`가 코어와 팩 모두에서 사유 없는 `noqa`를 막습니다.
+- 프록시 예외(NO_PROXY)는 표준 `urllib.request.proxy_bypass`로 판정하고, 표준이 읽지 않는 `*.도메인`, CIDR, IP 주소만 더 봅니다. `[::1]` 같은 IPv6 항목이 맞지 않던 문제를 고쳤습니다. 포트를 붙인 항목은 표준과 같이 포트 없는 호스트에 맞지 않습니다.
+
+**호환되지 않는 변경**
+
+| 이전 | 이후 |
+|---|---|
+| `app.provider(name, origins=[...])` | `kind="model"` 또는 `kind="service"`를 반드시 적음. `MediatedHttp(..., kind=...)`도 같음 |
+| `ctx.http(provider)`, `app.http(name).client(ctx)` | `from motif.agent.bridge import http`; `http.client(ctx, provider)` |
+| `ctx.anthropic(...)` | `anthropic_client(ctx, ...)` (`motif.agent.bridge.anthropic`) |
+| `motif.agent.app.http` | `motif.agent.bridge.http` |
+| `motif.agent.sdk.basic` | 삭제. 같은 이름을 `motif.agent.sdk`에서 가져옴 |
+| `sdk.naming.encode_name`, `decode_name` | `encode`, `decode`. `split_name`, `join_name`, `require_part`, `require_verb`는 공개 목록에서 뺌 |
+| 인자 세 개짜리 Verifier를 `mediated` 없이 등록(경고 후 허용) | `VerifierSignatureError`. `mediated=True`를 적음 |
+| 경로 없는 녹화(format 1), `Replayer(legacy_route=...)` | 읽지 않음(`RecordingCorrupt`). 다시 녹화. `store`·`find`는 `route`, `store`는 `occurrence`를 반드시 받음 |
+| `sdk.execution.runtime.wall_clock` | `core.runs.clock.wall_clock`(`motif.agent.sdk`에서도 그대로 가져올 수 있음) |
+| `trace --audit --format json`의 `operations`·`events_without_operation` | span 형식의 `spans`·`orphans` |
+| `FileEffectJournal(path, anchor, True)` 등 bool 위치 인자(`require_anchor`, `requires_release`, `delegated`, `one_execution`) | 키워드로 넘김 |
+| `motif.agent.devtools.cli`, `python -m motif.agent.devtools` | `motif.agent.cli.commands`, `python -m motif.agent.cli`(`motif-agent` 명령은 그대로) |
+| `bridge.contract.strict_json`, `MAXIMUM_DEPTH` | `core.digest.strict_json`, `MAX_JSON_DEPTH` |
+| `ko.number.parse`·`ko.period.parse` 101–256자 입력이 `ValueError` | 읽음. 256자를 넘으면 `ValueError`. `extract`·`detect`·`hangul`·`text.normalize`는 1,000,000자를 넘으면 `ValueError` |
+| 팩이 다른 문자 체계의 숫자를 읽음(`ko.number.parse("٣억")`) | `ValueError`. 전각 숫자는 읽음 |
+| NO_PROXY의 `호스트:포트` 항목이 포트와 상관없이 맞음 | 맞지 않음(표준과 같음) |
+| `ParsedNumber(...).to_dict()` 등 필드를 그대로 옮기던 `to_dict()` | `json_value(value)`(`motif.agent.core.values`, `motif.agent.blocks`에서도 가져옴). 같은 dict. 객체가 확실해야 하면 `json_object` |
+| `motif.agent.blocks.values` | `motif.agent.core.values` |
+| `fastapi.DEFAULT_STATUS_MAP`가 `dict`(고칠 수 있음) | 읽기 전용 `MappingProxyType`. 바꿔 쓰려면 `{**DEFAULT_STATUS_MAP, ...}`로 새 dict를 만들어 `status_map=`으로 넘김 |
+| `calculate(ctx, expression, variables)` | `calculate(ctx, expression, variables=...)` |
+| `tool.dispatch(ctx, tools, name, effect_id, arguments)` | `tool.dispatch(ctx, tools, name, effect_id=..., arguments=...)` |
+| `ExecutionResult(run_id, COMPLETED, output, "error")` 등 상태와 맞지 않는 필드 | `ValueError` |
+| `motif.agent.blocks.output.typed` | `motif.agent.sdk.schema` |
+| Claude 도구 입력 스키마가 TypedDict, 타입 없는 인자는 아무 값 | JSON Schema dict. `Any`, `dict`, `list`, `int \| str` 같은 합 타입도 스키마가 있고, `Decimal` 인자는 문자열로 받습니다(도구 인자는 변환 없이 함수에 가므로). 타입 주석이 없는 인자와 가변 인자는 `TypeError`(전에는 `ValueError`) |
+| `kr.identifier.validate`, `kr.phone.validate`가 길이와 상관없이 `Validation`을 돌려줌 | 256자를 넘으면 `ValueError` |
+| 256단보다 깊이 중첩된 값으로 실행 요청·출력·스냅샷을 만들 수 있었음(저장 뒤 다시 읽지 못함) | `snapshot_of`가 만들 때 `UnverifiableValue`로 거부 |
+| 감사 `emit(..., decision="...")`에 임의 문자열 | `AuditDecision` Enum 값 |
+| 감사 대상 `model_call:<provider>.http`(외부 서비스) | `service_call:<provider>.http` |
 
 호환되지 않는 변경은 "표준 블록과 Pack의 경계"에 모아 두었습니다. 나머지는 모두 추가입니다.
 
@@ -238,6 +313,21 @@
 - `scripts/new_pack.py`가 `language`·`locale` Pack에 코드를 적고, `locale`·`domain`·`governance` Pack에 `glossary.py`와 그 테스트를 만듭니다.
 - 규칙에 맞춰 팩 코드를 정리했습니다: `en`·`zh`의 수 읽기는 상태 객체와 낱말별 처리 함수로 나눠 비공개 모듈(`en/_walk.py`, `zh/_hanzi.py`)로 옮겼고, `ko`의 날짜 읽기는 읽기 함수 표를 씁니다. 상환표 검증, IRR 구간, 한국어 단위어는 튜플 대신 dataclass를 씁니다. 관례 숫자(한 해의 달 수, 30/360 일수, 검증번호 자리, 전화번호 자리)는 이름 붙은 상수입니다.
 - `kr`, `finance`에 `glossary.py`를 더했습니다.
+- `scripts/check_boundary.py`가 `motif.agent` 안의 층도 검사합니다: `core` → `contracts`·`sdk` → `blocks`·`bridge`·`ext` → `devtools`·`recipes` → `app` → `cli`. 각 부분은 아래층만 import하고, 예외(`ALLOWED_UPWARD`)는 사유와 함께 두며 쓰이지 않는 예외는 실패로 보고합니다.
+- `docs/packs.md`와 `docs/packs.ko.md`의 예제를 테스트가 실행합니다. 모든 이름이 있는지, 주석에 적은 값이 실제 결과와 같은지, 두 문서의 코드가 같은지 확인합니다.
+- CI의 postgres 작업이 Postgres 저널 계약 테스트도 실행합니다.
+- `scripts/check_naming.py`가 타입을 적은 용어표(`AVOID: MappingProxyType[...] = ...`, `new_pack.py`가 만드는 형식)도 읽습니다. 전에는 이 형식의 `AVOID`를 빈 표로 읽어 검사를 건너뛰었습니다.
+- CONTRIBUTING을 코어와 Pack 전체의 규칙으로 다시 정리했습니다. 코드가 따르는 관례(모듈 배치, 오류 종류, 동사별 응답, 선택 의존성, 상한 이름)를 더했고, 규칙과 어긋나는 현재 코드를 "알려진 예외"에 모았습니다.
+- CONTRIBUTING 14절에 자동 검사 전체 목록을 적었습니다: Makefile과 CI·배포 작업, ruff·mypy·pytest 설정, 검사 스크립트마다의 조건과 범위와 예외 목록, 저장소 규칙 테스트, 팩 격리 테스트, 배포본 검사.
+- `core/digest.exact_json`(도구와 어댑터 결과를 읽는 곳)가 NaN·Infinity, 중복 키, 지나친 중첩을 `UnverifiableValue`로 거부합니다. 전에는 NaN을 그대로 받고, 중복 키는 마지막 값을 쓰고, 깊은 중첩에서 `RecursionError`가 그대로 나갔습니다.
+- 모델 응답에서 JSON 객체를 찾는 함수를 `core/digest.json_object_in` 하나로 합쳤습니다. OpenAI 어댑터(`openai_completion`)도 이제 설명 문장 속 객체, 대문자 `JSON` 코드 펜스, 목록에 싸인 객체를 읽습니다. 전에는 이런 응답을 `{"text": ...}`로 돌려줬습니다.
+- LangChain으로 감싼 도구(`LangChainTool.mediated`)의 결과를 SDK 도구와 같이 `exact_json`로 읽습니다.
+- 저장 파일과 CLI 입력을 읽는 곳(persistence, sqlite 감사, 녹화, span 추적, 사람 검토, CLI)이 지나치게 중첩된 JSON을 손상된 자료나 사용법 오류로 보고합니다. 전에는 `RecursionError`가 그대로 나갔습니다.
+- `model_proxy`는 사용자 이름이나 비밀번호가 든 `upstream` 주소를 거부합니다.
+- 브리지가 스스로 만든 응답 봉투를 읽을 때 base64를 엄격하게 검사합니다(`validate=True`).
+- ko·zh·en 팩의 낱말 목록 정규식에 `re.escape`를 씁니다(현재 낱말에는 특수 문자가 없어 결과는 같습니다).
+- CI가 `uv lock --check`로 `uv.lock`이 `pyproject.toml`과 맞는지 확인합니다. 배포 작업은 `pyproject.toml`이 있는 팩만 셉니다. 필요 없던 fastapi mypy 예외와 `type: ignore` 두 개를 지웠습니다.
+- 어디서도 쓰지 않던 내부 코드를 지웠습니다: `InMemoryReplayGuard`, `DelegationRule`, `TenantBoundary`, `BatchEffectJournal`, `validate_security_config`, `profile_requirements`, `LEGACY_FORMAT`, `RELEASE_EVENT_ATTRIBUTES`, `sdk.execution.runtime`의 재수출.
 
 **호환되지 않는 변경**: 선택 인자를 키워드 전용으로 바꿨습니다.
 

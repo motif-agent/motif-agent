@@ -25,7 +25,9 @@ from workspace import PackProject, motif_roots, pack_projects, pack_sources
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
 PUBLIC_TREES = ("agent/blocks", "agent/contracts", "packs")
-NOUN_BLOCKS = frozenset({"guardrail"})
+NOUN_BLOCKS: Mapping[str, str] = MappingProxyType(
+    {"guardrail": "released in 0.1 as a noun; renaming it would break every app that calls it"}
+)
 ABBREVIATIONS = {
     "amt": "amount",
     "cnt": "count",
@@ -75,23 +77,7 @@ class Exempt:
     reason: str
 
 
-EXEMPT_FUNCTIONS: Mapping[str, Exempt] = MappingProxyType(
-    {
-        "motif.agent.sdk.naming": Exempt(
-            frozenset(
-                {
-                    "decode_name",
-                    "encode_name",
-                    "join_name",
-                    "require_part",
-                    "require_verb",
-                    "split_name",
-                }
-            ),
-            "internal helpers of the name grammar for the app, the bridge and scripts",
-        ),
-    }
-)
+EXEMPT_FUNCTIONS: Mapping[str, Exempt] = MappingProxyType({})
 
 
 def is_reserved(part: str) -> bool:
@@ -158,7 +144,7 @@ def block_problems() -> list[str]:
     return [
         problem
         for name in sorted(standard_names())
-        for problem in name_problems(name, nouns=NOUN_BLOCKS)
+        for problem in name_problems(name, nouns=frozenset(NOUN_BLOCKS))
     ]
 
 
@@ -222,10 +208,14 @@ def identifiers(tree: ast.AST) -> Iterator[tuple[int, str]]:
 
 def glossary_table(path: Path, table: str) -> dict[str, str]:
     for node in ast.parse(path.read_text(encoding="utf-8")).body:
-        if isinstance(node, ast.Assign) and [getattr(t, "id", None) for t in node.targets] == [
-            table
-        ]:
-            value = node.value.args[0] if isinstance(node.value, ast.Call) else node.value
+        if isinstance(node, ast.Assign):
+            names, value = [getattr(t, "id", None) for t in node.targets], node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            names, value = [getattr(node.target, "id", None)], node.value
+        else:
+            continue
+        if names == [table]:
+            value = value.args[0] if isinstance(value, ast.Call) else value
             found = ast.literal_eval(value)
             if isinstance(found, dict):
                 return {str(key): str(name) for key, name in found.items()}
@@ -366,7 +356,7 @@ def export_problems(modules: Iterable[str] | None = None) -> list[str]:
                 f"{target}.{name}: is exempt but is not an exported function"
                 for name in sorted(names - held)
             ]
-        nouns = NOUN_BLOCKS if target.startswith(f"{BLOCKS_PACKAGE}.") else frozenset()
+        nouns = frozenset(NOUN_BLOCKS) if target.startswith(f"{BLOCKS_PACKAGE}.") else frozenset()
         found += function_problems(module, names, nouns=nouns)
         found += profile_problems(module)
     if modules is None:
@@ -391,6 +381,8 @@ def main(argv: list[str] | None = None) -> int:
     failures += blocks
     if not blocks:
         print(f"ok  {len(standard_names())} standard blocks are named <subject>.<verb> or <verb>")
+        for noun, reason in NOUN_BLOCKS.items():
+            print(f"    noun: {noun}: {reason}")
     exports = export_problems()
     failures += exports
     if not exports:

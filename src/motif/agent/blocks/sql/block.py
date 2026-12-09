@@ -5,6 +5,7 @@ from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.repository.sql import Rows, SqlProvider
 from motif.agent.blocks.sql.policy import SqlPolicy, schema_of_policy
 from motif.agent.blocks.sql.service import rows_of_permitted_sql, sql_by_model
+from motif.agent.core.checks import require_count
 from motif.agent.sdk import Context, block
 
 
@@ -44,6 +45,5 @@ async def query(
     maximum_rows: int = 100,
     parameters: Mapping[str, Any] | None = None,
 ) -> Rows:
-    if maximum_rows < 1:
-        raise ValueError("blocks/sql/block.py: maximum_rows: must be at least 1")
+    require_count("blocks/sql/block.py", "maximum_rows", maximum_rows, at_least=1)
     return await rows_of_permitted_sql(ctx, source, sql, policy, maximum_rows, parameters or {})

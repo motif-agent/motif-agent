@@ -1,8 +1,6 @@
 import hmac
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from typing import Protocol
-
-from motif.agent.core.digest import canonical_json
 
 
 class Signer(Protocol):
@@ -20,22 +18,25 @@ class HmacVerifier:
         self._key = key
 
     def verify(self, payload: bytes, tag: str) -> bool:
-        expected = hmac.new(self._key, payload, "sha256").hexdigest()
-        return hmac.compare_digest(expected, tag)
+        return hmac_matches(self._key, payload, tag)
+
+
+def hmac_tag(key: bytes, payload: bytes) -> str:
+    return hmac.new(key, payload, "sha256").hexdigest()
+
+
+def hmac_matches(key: bytes, payload: bytes, tag: str) -> bool:
+    return hmac.compare_digest(hmac_tag(key, payload), tag)
 
 
 def is_symmetric(verifier: object) -> bool:
     return getattr(verifier, "symmetric", True) is not False
 
 
-def canonical_bytes(fields: Mapping[str, object]) -> bytes:
-    return canonical_json(fields).encode("utf-8")
-
-
 def signature_holds(verifier: SignatureVerifier, payload: bytes, tag: str) -> bool:
     try:
         return verifier.verify(payload, tag) is True
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 -- any verification error means the signature does not hold
         return False
 
 

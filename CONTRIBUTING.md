@@ -21,8 +21,8 @@ PR을 열기 전에 `make quality`를 실행합니다. 팩을 바꿨다면 `uv r
 
 | 층 | 부분 | 담는 것 |
 |---|---|---|
-| 0 | `contracts`, `core` | 공통 결과 계약, 효과 저널·중재·정책·감사의 핵심 |
-| 1 | `sdk` | `Runtime`, `Context`, `@agent`·`@block`, Profile, 감사 발행 |
+| 0 | `core` | 효과 저널·중재·정책·감사의 핵심, 공통 검사(`core/checks.py`)와 시각(`core/runs/clock.py`) |
+| 1 | `contracts`, `sdk` | 팩이 함께 쓰는 결과 계약 / `Runtime`, `Context`, `@agent`·`@block`, Profile, 감사 발행 |
 | 2 | `blocks`, `bridge`, `ext` | 표준 블록, 외부 Agent SDK 연결, 저장소·통합·재생 |
 | 3 | `devtools`, `recipes` | CLI·manifest·추적, 블록을 엮은 레시피 |
 | 4 | `app` | `App`, `Module`, `Pack`, HTTP |
@@ -78,16 +78,29 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | 2 | `locale` | 한 나라에서 무언가를 식별하고 표기하는 형식: 식별번호, 전화, 주소, 공휴일. 금액(`Money`)은 다루지 않습니다 [CI]. |
 | 3 | `format`, `protocol` | 파일과 메시지의 구조 |
 | 4 | `integration` | 외부 서비스 연동. 네트워크 호출은 이 그룹에만 둡니다. |
-| 5 | `domain` | 금액, 권리, 의무를 판정하는 업무 규칙 |
-| 6 | `governance` | 통제와 규제 |
+| 5 | `domain` | 거래 당사자의 금액, 권리, 의무를 계산하거나 판정하는 업무 규칙 |
+| 6 | `governance` | 조직이 규제기관과 내부 통제에 대해 지는 의무의 판정 |
 
 어느 그룹에 둘지는 위에서부터 처음 "예"가 나오는 곳으로 정합니다.
 
-1. 금액, 비율, 자격, 의무를 계산하거나 판정하나요? → `domain`
-2. 한 나라에서 사람·물건·장소·날짜를 식별하거나 표기하는 형식인가요? → 두 도메인 이상에서 쓰거나 도메인 밖에서도 쓰이면 `locale`, 한 도메인 안에서만 의미가 있으면 그 `domain`
-3. 파일이나 메시지의 구조인가요? → `format`, `protocol`
-4. 외부 서비스 연동인가요? → `integration`
-5. 한 언어의 표현인가요? → `language`
+1. 조직이 규제기관이나 내부 통제에 대해 지는 의무(신고 대상인지, 접근을 허용하는지, 얼마나 보존하는지)를 판정하나요? → `governance`
+2. 거래 당사자 사이의 금액, 비율, 자격, 권리, 의무를 계산하거나 판정하나요? → `domain`
+3. 특정 외부 서비스를 실제로 호출하나요? → `integration`. 그 서비스의 요청·응답 구조도 이 팩에 둡니다.
+4. 한 나라에서 사람·물건·장소·날짜를 식별하거나 표기하는 형식인가요? → 두 도메인 이상에서 쓰거나 도메인 밖에서도 쓰이면 `locale`, 한 도메인 안에서만 의미가 있으면 그 `domain`
+5. 구조를 읽고 쓰나요? → 저장되는 파일·문서(HWPX, XBRL)는 `format`, 시스템 사이에 주고받는 메시지(ISO 20022, EDI)는 `protocol`
+6. 한 언어의 표현인가요? → `language`
+
+예:
+
+| 팩 | 판정 |
+|---|---|
+| 대출 이자, 상환표 계산 | 2번 → `domain` |
+| 세액, 4대 보험료, 급여 계산(규정 기반) | 2번 → `domain`(당사자의 금액) |
+| 의심 거래 신고 대상 판정, 개인정보 보존 기간 | 1번 → `governance`(조직의 규제 의무) |
+| OpenDART 공시 조회 | 3번 → `integration` |
+| 주민등록번호 검증, 전화번호 표기 | 4번 → `locale` |
+| HWPX 문서 읽기 | 5번 → `format` |
+| 한국어 수사, 날짜 표현 | 6번 → `language` |
 
 팩 폴더의 그룹은 `Pack(group=...)`과 같아야 합니다 [CI].
 
@@ -110,8 +123,24 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
     - `glossary.py`: 원어 용어표. `locale`, `domain`, `governance` 팩에는 반드시 둡니다 [CI].
     - `_pack.py`: 주제 모듈이 `@pack.block`을 쓸 때 순환 import를 피하려고 Pack을 따로 정의하는 곳
   - 공개 모듈은 끝에 `__all__`을 두고, 비공개 모듈(`_walk.py`, `_archive.py`)은 `__all__`을 두지 않습니다.
+  - 여러 팩이 쓰는 언어·나라와 무관한 코드(날짜 계산, 정규식 조각, 숫자 접기)는 `packs/_shared/code/`에 한 벌만 둡니다 [CI]. 팩은 `pyproject.toml`에 `[tool.motif] shared = true`를 적고 `uv run python scripts/check_shared.py --link`로 링크를 만듭니다. 링크는 `motif/packs/<팩>/_shared`(코드)와 `tests/shared`(테스트) 두 개이고, 빌드할 때 실제 파일로 들어가므로 팩마다 자기 사본을 가집니다. 코어 API를 늘리지 않고, 팩끼리 의존하지도 않습니다. 공용 코드의 테스트는 `packs/_shared/tests/`에 두고, 각 팩의 테스트로 실행되어 팩 커버리지 100%에 들어갑니다.
 - 경고 기준(CI를 실패시키지 않음): 팩 모듈 300줄, 팩 `_tools.py` 150줄, 팩 안 한 폴더에 이름 앞부분이 다른 모듈·폴더 8종. 경고가 나오면 주제를 나누거나 영역 폴더로 묶습니다(10절).
 - 함수가 50줄을 넘거나 키워드 인자가 6개를 넘으면 나누거나 설정 객체로 묶을지 검토합니다.
+
+### 1.5 모델과 외부 호출
+
+밖으로 나가는 호출은 세 가지로 나눕니다. "motif가 보낼 내용을 만드는가, 상대가 모델인가"로 정합니다.
+
+| 분류 | 판정 | 자리 | 감사 기록 |
+|---|---|---|---|
+| A. 단순 모델 호출 | motif(블록, 레시피)가 프롬프트와 형식을 정하고 모델을 `요청 → 응답` 함수로 씀 | 계약은 `blocks/repository/model.py`(`ModelProvider`), 벤더 어댑터는 `ext/integrations/providers/`, 가장 낮은 호출은 `ctx.model` | `model_call` |
+| B. 모델 SDK 기능 활용 | 벤더 SDK가 요청과 루프(도구, 스트리밍, 에이전트)를 만들고 motif는 HTTP만 중재 | `bridge/`: `transport`, `transport_httpx`, `bedrock_boto`, `proxy`, `ruleset*`, `anthropic`, `claude_agent` | `model_call` |
+| C. 외부 서비스 호출 | 모델이 아닌 HTTP 서비스(공시, 결제 등) | `bridge/http.py`의 `http.client(ctx, provider)` | `service_call` |
+
+- provider는 등록할 때 종류를 밝힙니다 [CI]: `app.provider(name, origins=[...], kind="model")`, 서비스는 `kind="service"`. 모델 호출과 서비스 호출은 권한·정책·감사에서 따로 다룹니다. 둘 다 데이터를 밖으로 내보내므로 레이블 검사에서는 공개(disclosure)로 봅니다.
+- `Context`는 벤더를 모릅니다. 벤더 SDK 클라이언트는 `bridge`의 함수(`anthropic_client(ctx)`)로 만듭니다.
+- 모델 응답에서 JSON 객체를 찾는 일은 `core/digest.json_object_in` 하나로 합니다.
+- 도구 연동(MCP, LangChain 도구, Claude Agent 도구 이름)은 모델 호출이 아니라 `tool_call`입니다.
 
 ## 2. 이름
 
@@ -138,7 +167,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - 코드에서 지키는 이름 관례:
   - 고정 상한은 `MAX_*`, 바꿀 수 있는 기본값은 `DEFAULT_*`
-  - 인자 검사 함수는 `require_*(module, field, value)`
+  - 인자 검사 함수는 `require_*(module, field, value)`. 코어 어디서나 쓰는 검사는 `core/checks.py`(`is_count`, `require_count`, `require_text`, `require_flag`) 하나에 두고 같은 검사를 모듈마다 다시 만들지 않습니다. 블록끼리만 쓰는 것은 `blocks/common.py`에 둡니다
   - 오류 경로 상수는 `MODULE`
   - 락은 `self._lock` 또는 `self._<대상>_lock`
 - 예외 이름은 무엇이 일어났는지로 짓습니다. 자주 쓰는 접미사:
@@ -164,7 +193,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 블록이 `@block(settings=[...])`로 Profile이 채울 인자를 선언합니다.
   - 블록 본문은 Profile을 읽지 않습니다.
   - 공개 이름, 시그니처, 팩 도구 ID, Profile 설정이 바뀌면 스냅샷을 갱신합니다 [CI]: `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`.
-- 확장은 코어를 고치지 않고 정해진 지점으로 합니다: Profile/Setting, Provider, `Pack(extends=)`, `ctx.http`.
+- 확장은 코어를 고치지 않고 정해진 지점으로 합니다: Profile/Setting, Provider, `Pack(extends=)`, `motif.agent.bridge.http.client`.
   - 런타임이 주입하는 확장 지점(저널, 감사 싱크, 서명기, clock)은 작은 `Protocol`로 정의하고, 쓰는 쪽은 구현이 아니라 Protocol에 의존합니다.
   - 블록의 Provider는 비동기 호출 하나를 감싼 frozen dataclass(`JsonProvider` 계열)입니다. 구현은 `ParserProvider.pymupdf()` 같은 클래스 메서드로 만듭니다.
   - Verifier는 `verifier_version`을 가진 클래스입니다.
@@ -172,7 +201,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ## 4. 타입과 데이터
 
-- mypy strict를 통과합니다 [CI]. `# type: ignore`는 타입 정보가 없는 외부 라이브러리 import에만 씁니다.
+- mypy strict를 통과합니다 [CI]. `# type: ignore`는 타입 정보가 없는 외부 라이브러리 import에만 씁니다. 타입을 좁히는 검사 함수는 `bool` 대신 `TypeGuard`를 돌려줍니다.
 - 최신 문법을 씁니다 [CI]: `X | None`, PEP 695 제네릭과 `type X = ...` 별칭.
 - 값의 종류가 정해져 있으면 문자열 대신 타입으로 표현합니다.
   - 상태와 종류: `StrEnum`
@@ -222,8 +251,8 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ## 6. 부수 효과와 동시성
 
-- 외부 호출은 `ctx`를 통해서만 합니다. 팩의 HTTP 호출은 `ctx.http(provider)`로 하고, 자격 증명은 `CredentialTransport`로 붙입니다.
-- 현재 시각을 직접 읽지 않습니다 [CI]: `datetime.now`, `date.today`, `utcnow`, `time.time`, `time_ns`. 기본 clock을 만드는 세 모듈(`core/policy/bundle.py`, `devtools/manifest.py`, `sdk/execution/runtime.py`)만 예외입니다.
+- 외부 호출은 `ctx`를 통해서만 합니다. 팩의 HTTP 호출은 `http.client(ctx, provider)`(`from motif.agent.bridge import http`)로 하고, 자격 증명은 `CredentialTransport`로 붙입니다.
+- 현재 시각을 직접 읽지 않습니다 [CI]: `datetime.now`, `date.today`, `utcnow`, `time.time`, `time_ns`. `core/runs/clock.py`의 `wall_clock` 하나만 시각을 읽고, 나머지는 `clock: Clock`을 받거나 `wall_clock`을 기본값으로 씁니다.
   - 시각이 필요한 객체는 `clock: Clock`(`core/runs/clock.py`)을 받습니다.
   - 마감 시간 측정에는 `time.monotonic`을 써도 됩니다.
 - ID는 `uuid.uuid4().hex`로, 토큰은 `secrets.token_hex(<이름>_BYTES)`로 만듭니다.
@@ -237,9 +266,17 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 상한은 `MAX_*` 상수로 두고, 공개 함수 입구에서 검사합니다.
   - 바꿀 수 있는 상한은 `DEFAULT_*`를 기본값으로 하는 설정 객체에 두고, 만들 때 검사합니다.
 - 신뢰할 수 없는 텍스트에 쓰는 정규식은 선형 시간이어야 하고, 긴 적대적 입력 테스트를 둡니다.
-- 숫자는 `\d` 대신 `[0-9]`로 찾습니다(리뷰). `\d`는 다른 문자 체계의 숫자도 맞춥니다.
+- 팩의 정규식은 `\d` 대신 `[0-9]`로 숫자를 찾습니다 [CI]. `\d`는 아라비아-인도 숫자(`٣`) 같은 다른 문자 체계의 숫자도 맞춥니다. 전각 숫자(`３`)는 공개 함수 입구에서 `_shared.digits.ascii_digits`로 접습니다(길이와 위치는 그대로). NFKC 전체 정규화는 한글 호환 자모(`ㅋ`)까지 바꾸므로 쓰지 않습니다.
+- 개인정보 마스킹(`pii.mask`)은 숫자를 ASCII로 접은 사본에서 패턴을 맞추고 원문의 같은 위치를 가립니다. 패턴은 `[0-9]`로 쓰면 되고, 전각이나 다른 문자 체계의 숫자로 쓴 번호도 가려집니다. `\d`는 다른 문자 체계의 숫자도 맞춥니다.
 - 비밀값은 감사 기록, 로그, 에러 메시지, `repr` 어디에도 남기지 않습니다. `field(repr=False)`를 쓰거나 `__repr__`이 `<hidden>`을 출력하게 합니다.
-- JSON 응답은 크기를 먼저 확인하고, 너무 깊은 JSON(`RecursionError`)은 응답 오류로 바꿉니다.
+- JSON 응답은 크기를 먼저 확인하고, 너무 깊은 JSON(`RecursionError`)은 응답 오류로 바꿉니다. `json.loads`를 감싸는 `except`는 `ValueError`와 함께 `RecursionError`도 잡습니다.
+- JSON은 `motif.agent.core.digest` 하나로 다룹니다.
+  - 읽기: `strict_json`(중복 키, NaN·Infinity, 256단 넘는 중첩을 `JsonRefused`로 거부). 다른 프로그램이 만든 값(도구·모델 결과)은 `json_value_of`(정밀도를 잃는 실수도 거부). 이 모듈 밖에서 `json.loads`, `json.load`, `JSONDecoder`, 응답의 `.json()`을 쓰지 않습니다 [CI].
+  - 다이제스트·서명·같음 비교용 쓰기: `canonical_json`, `canonical_bytes`
+  - JSON 값으로 깊은 복사: `json_copy`
+  - 모델 응답에서 객체 찾기: `json_object_in`
+  - 사람이 읽는 출력(CLI, 프롬프트, 로그)만 `json.dumps`를 직접 씁니다.
+- 정규식 선택지를 낱말 목록으로 만들 때는 각 낱말에 `re.escape`를 씁니다.
 - XML은 DOCTYPE·ENTITY를 거부하고 요소 수에 상한을 둡니다.
 - 압축은 풀기 전에 항목 수, 항목별 크기, 전체 크기를 확인하고 `..` 경로를 거부합니다.
 
@@ -275,7 +312,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ### 9.3 규정 기반 Pack
 
-법이나 규정의 수치로 계산하는 Pack(세무, 노무, 보상 기준 등)은 아래를 따릅니다. 검사는 처음 규정 기반 Pack을 들일 때 CI에 더합니다.
+법이나 규정의 수치로 계산하는 Pack은 아래를 따릅니다. 당사자의 금액을 계산하면(세무, 노무, 보상 기준) `domain`, 조직의 규제 의무를 판정하면 `governance`입니다(1.3절). 검사는 처음 규정 기반 Pack을 들일 때 CI에 더합니다.
 
 - 규정 수치와 항목은 `_rules/y<연도>/<주제>.py`에 둡니다. 이 모듈에는 frozen dataclass 인스턴스와 상수만 두고, 함수, 분기, 입출력은 두지 않습니다.
 - 규칙 항목은 `id`(ASCII), `term`(원어 용어), `source`(근거 조문), `effective`(적용 기간)를 가집니다.
@@ -365,7 +402,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 | 명령 | 실행하는 것 |
 |---|---|
-| `make lint` | `ruff check`, `ruff format --check`(src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_style` → `check_shape` → `check_wording` |
+| `make lint` | `ruff check`, `ruff format --check`(src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_shape` → `check_wording` |
 | `make typecheck` | `mypy`(strict) |
 | `make test` | `pytest --cov`(tests와 packs 전체, 커버리지 85%) |
 | `make quality` | lint + typecheck + test |
@@ -375,7 +412,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 | CI 작업(`.github/workflows/ci.yml`) | 언제 | 하는 일 |
 |---|---|---|
-| `checks` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `uv sync --frozen` 후 `make quality` |
+| `checks` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `uv lock --check`(`uv.lock`이 `pyproject.toml`과 맞는지), `uv sync --frozen` 후 `make quality` |
 | `wording` | PR만 | PR의 커밋 메시지(`origin/<base>..HEAD`)와 PR 제목·설명에 `check_wording.py` |
 | `postgres` | 모든 PR, `main` push | Postgres 16 서비스에서 `test_ext_effects_postgres_live.py`, `test_ext_journal_contract_postgres.py`(Python 3.12) |
 | `dist` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `make dist-check` |
@@ -384,7 +421,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | 배포 작업(`.github/workflows/publish.yml`) | 하는 일 |
 |---|---|
 | 트리거 | `v*` 태그 push만 |
-| `build` | 태그가 `v` + `pyproject.toml`의 버전과 같은지 확인 → `uv sync --frozen` → `make release-check`(`RELEASE_TAG` 설정) → `dist/`에 코어와 팩마다 `<배포본>-<버전>.tar.gz`, `-py3-none-any.whl`만 있고 개수가 (팩 수 + 1) × 2인지 확인 → 산출물 업로드 |
+| `build` | 태그가 `v` + `pyproject.toml`의 버전과 같은지 확인 → `uv sync --frozen` → `make release-check`(`RELEASE_TAG` 설정) → `dist/`에 코어와 팩마다 `<배포본>-<버전>.tar.gz`, `-py3-none-any.whl`만 있고 개수가 (`pyproject.toml`이 있는 팩 수 + 1) × 2인지 확인 → 산출물 업로드 |
 | `testpypi` | 환경 `testpypi`, trusted publishing(`id-token: write`, 토큰 없음). 팩을 먼저 올리고 코어를 올림(코어의 extra가 바로 풀리도록) |
 | `pypi` | `testpypi`가 성공한 뒤, 환경 `pypi`에서 같은 순서로 올림 |
 
@@ -416,7 +453,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - **mypy**:
   - `strict = true`, `python_version = 3.12`, 대상은 `src`, `tests`, `scripts`, `packs`입니다. `mypy_path`에 팩마다 `src`를 적습니다.
-  - 예외는 두 가지뿐입니다: `fastapi`·`starlette`의 `ignore_missing_imports`, `ext.test_ext_fastapi`의 `disallow_untyped_decorators = false`.
+  - 예외는 `ext.test_ext_fastapi`의 `disallow_untyped_decorators = false` 하나뿐입니다.
 - **pytest**:
   - `asyncio_mode = "auto"`, fixture 루프는 함수 단위입니다.
   - 대상은 `tests`와 `packs`이고, `pythonpath = ["scripts"]`라서 테스트가 검사 스크립트를 import할 수 있습니다.
@@ -435,11 +472,11 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - **동사(`VERBS`, 48개)**: aggregate, answer, calculate, chunk, clarify, classify, compare, compose, convert, decode, decompose, decrypt, detect, dispatch, encode, encrypt, evaluate, extract, fetch, fill, filter, format, generate, hash, link, mask, match, merge, normalize, pack, parse, query, rank, reconcile, redact, render, rerank, resolve, retrieve, route, search, sign, sort, tokenize, track, transform, validate, verify.
 - **검사 순서** (모두 실패로 보고):
   1. **공개 import 경로**: `agent/blocks`, `agent/contracts`, 그리고 각 팩 아래의 모듈 경로가 이름 부분 규칙을 지키는지 봅니다. `_`로 시작하는 부분부터 아래는 비공개라 검사하지 않습니다.
-  2. **표준 블록 이름**: `blocks.catalog`의 모든 이름입니다. 마지막 부분은 동사여야 하고, 명사 블록 `guardrail`만 예외입니다.
+  2. **표준 블록 이름**: `blocks.catalog`의 모든 이름입니다. 마지막 부분은 동사여야 합니다. 예외는 `NOUN_BLOCKS`의 `guardrail` 하나이고, 사유(0.1에서 공개한 이름이라 바꾸면 앱이 깨짐)를 함께 둡니다.
   3. **내보낸 함수**:
      - 대상 모듈: 팩의 공개 모듈, 표준 블록 모듈, `contracts`, `sdk.naming`, `sdk.profile`
      - 규칙: `__all__`에 있는 함수 이름은 동사 한 단어입니다.
-     - 예외(`EXEMPT_FUNCTIONS`): `sdk.naming`의 `decode_name`, `encode_name`, `join_name`, `require_part`, `require_verb`, `split_name`. 쓰이지 않는 예외는 실패입니다.
+     - 예외 목록(`EXEMPT_FUNCTIONS`)은 비어 있습니다. `sdk.naming`은 `encode`, `decode`만 내보내고 나머지 문법 함수는 내부용입니다. 쓰이지 않는 예외는 실패입니다.
      - `Profile`·`Setting`의 설정 이름은 동사 없이 이름 부분 규칙만 지킵니다.
   4. **설치된 팩**:
      - 모든 팩이 entry point로 설치되어 있어야 합니다(없으면 `uv sync` 안내).
@@ -461,9 +498,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `src/motif/packs`에는 `.py`가 하나도 없어야 합니다.
 - **`motif.agent` 안의 층**: 1.1절의 표. 같은 층끼리도 import하지 않습니다.
   - 층이 없는 새 폴더는 실패합니다.
-  - 예외(`ALLOWED_UPWARD`) 두 가지:
-    - `sdk/execution/context.py` → `app.http`: `ctx.http`, `ctx.anthropic`
-    - `devtools/cli.py` → `app.pack`: CLI의 팩 목록
+  - 예외(`ALLOWED_UPWARD`): `devtools/cli.py` → `app.pack`(CLI의 팩 목록) 하나
 - **코어 문자열**:
   - docstring을 뺀 문자열 상수에 한글, 한자, 가나가 없어야 합니다. 반각·호환·확장 영역도 봅니다.
   - NFKC 정규화한 뒤 국가 전화 코드(`+82` 등)도 없어야 합니다.
@@ -476,6 +511,14 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - **`locale` 팩**: `Money`를 import하지 않습니다.
 - 모든 예외 목록은 대상이 사라지거나 더는 필요 없으면 실패로 보고합니다.
 
+### 14.5.1 `scripts/check_shared.py`
+
+- `[tool.motif] shared = true`인 팩은 `src/motif/packs/<팩>/_shared` → `packs/_shared/code`, `tests/shared` → `packs/_shared/tests` 링크를 가져야 합니다. 링크가 없거나, 다른 곳을 가리키거나, 실제 폴더로 복사되어 있으면 실패합니다.
+- 선언하지 않은 팩에 링크가 있어도 실패합니다.
+- `--link`는 링크를 만들거나 고칩니다. 실제 파일이나 폴더는 지우지 않습니다.
+- `pyproject.toml`의 uv workspace는 `packs/_shared/*`를 멤버에서 빼고, pytest는 `packs/_shared`를 직접 모으지 않습니다(팩의 링크로만 실행).
+- `make dist-check`는 링크를 따라가 배포본과 소스를 비교합니다.
+
 ### 14.6 `scripts/check_style.py`
 
 | 규칙 | 범위 | 결과 |
@@ -483,8 +526,10 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | 주석 금지. 허용: `# noqa`, `# noqa: CODE[, CODE]`(+ ` -- 사유`), `# type: ignore[...]`, `# pragma: no cover`·`no branch`, `# fmt: off`·`on`·`skip`. 코드 없이 `# noqa -- 사유`만 쓰는 것은 안 됨 | `src`, `scripts`, `tests`, `packs` 전체 | 실패 |
 | docstring은 한 줄(`_tools.py` 제외) | 코어 `src`, 팩 소스 | 실패 |
 | `raise ValueError`·`TypeError`·`SdkError`의 문자열 메시지가 실제 모듈 경로(`sdk/naming.py`, `packs/ko/text.py` 등) + `: `로 시작. `{MODULE}:`, `{BLOCK}:`, `{module}:`, `{self.module}:`, `{policy.module}:`, `{source_file}:`, 경로 문자열 상수도 인정 | 코어 `src`, 팩 소스 | 실패 |
-| 현재 시각 읽기 금지: `date`/`datetime`의 `now`·`today`·`utcnow`, `time.time`·`time_ns`. 읽을 수 있는 모듈은 `core/policy/bundle.py`, `devtools/manifest.py`, `sdk/execution/runtime.py`뿐(기본 clock을 만드는 곳). `time.monotonic`은 허용 | 코어 `src`, 팩 소스 | 실패 |
+| 현재 시각 읽기 금지: `date`/`datetime`의 `now`·`today`·`utcnow`, `time.time`·`time_ns`. 읽을 수 있는 모듈은 `core/runs/clock.py` 하나. `time.monotonic`은 허용 | 코어 `src`, 팩 소스 | 실패 |
 | `float()` 호출 금지 | 팩 소스 | 실패 |
+| 문자열 안의 `\d` 금지(`[0-9]`를 씀) | 팩 소스 | 실패 |
+| `json.loads`·`json.load`·`JSONDecoder`·`.json()` 금지(`core/digest.py`만 예외) | 코어 `src`, 팩 소스 | 실패 |
 | 대문자 모듈 상수에 dict·list·set(리터럴, 컴프리헨션, `dict()` 등) 금지. `MappingProxyType`, tuple, frozenset을 씀 | 팩 소스 | 실패 |
 | 테스트 파일 이름: 팩은 `test_<팩>_*.py`, 그 밖의 폴더는 `test_<바로 위 폴더>_*.py`. `tests/` 바로 아래 파일은 검사하지 않음 | `tests`, 팩 tests | 실패 |
 | `_tools.py` 150줄, 다른 모듈 300줄 초과 | 팩 소스 | 경고 |
@@ -579,7 +624,6 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `App(mode: str)`은 이미 있는 `Mode` Literal 대신 문자열을 받습니다.
   - 중재 거부 사유와 감사 `decision`이 `str`입니다.
   - `ExecutionResult`는 성공 상태에도 `error`를 가질 수 있습니다.
-  - `run_lifecycle.ALLOWED_OPERATIONS`는 정의만 있고 강제되지 않습니다.
   - dart `statement`의 `division` 인자가 공개된 `Division` Literal 대신 `str`입니다.
 - **오류 경로**: 약 110개 모듈이 `MODULE` 상수 없이 경로를 직접 씁니다. 대부분 코어 모듈이고, 팩에서는 `finance/_common.py`입니다. `en/_walk.py`, `zh/_hanzi.py`, `kr/patterns.py`에는 `MODULE`이 없습니다.
 - **블록**
@@ -588,7 +632,6 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - **상수**
   - `otel.py`, `core/effects.py`의 모듈 상수 일부가 고칠 수 있는 `dict`입니다.
   - `MAXIMUM_DEPTH`, `SUBJECT_LIMIT`처럼 `MAX_*` 관례를 따르지 않는 이름이 있습니다.
-- **정규식**: `ko`의 `number`·`date`, `kr/patterns.py`, `zh/_hanzi.py`, `en/number.py`가 `\d`를 씁니다.
 - **입력 상한**
   - `ko.date.resolve`, `ko.quantity`, `ko.hangul`, `kr.identifier.detect`, `kr.phone`에 길이 상한이 없습니다.
   - `ko`에는 적대적 입력 시간 테스트(`test_ko_limits.py`)가 없습니다.
@@ -598,6 +641,10 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `npv`는 `require_rate`의 0–1 범위 대신 -1 초과면 받습니다.
 - **분기**: `en`·`zh`의 날짜 읽기(`_read`)가 6–9개 분기 사슬입니다. 함수 표를 쓰는 `ko`와 다르고, `MOT106` 검사를 피해 갑니다.
 - **팩 생성기**: `new_pack.py`가 만드는 테스트 파일(`test_<팩>_pack.py`), README, `locale` 팩의 `languages`가 기존 팩과 다릅니다.
-- **레거시**
-  - 인자 세 개짜리 Verifier(`DeprecationWarning`)와 경로 없는 녹화(`Replayer(legacy_route=)`)가 남아 있습니다. 다음 메이저 릴리스에서 지웁니다.
-  - dart `__init__`의 docstring에 한국어가 있습니다.
+- **문서**: dart `__init__`의 docstring에 한국어가 있습니다.
+- **남은 중복**: 고칠 때 한 곳으로 모읍니다.
+  - 파일 추가 쓰기 순서(0600으로 열기, 락, 권한 확인, 전부 쓰기, 디렉터리 fsync): `ext/audit/jsonl.py`, `ext/integrations/otel.py`, `ext/audit/outbox.py`
+  - 이벤트 루프별 semaphore·lock 캐시: `sdk/execution/parallel.py`, `ext/audit/asynchronous.py`, `sdk/audit/emitter.py`
+  - 말줄임 자르기: `ext/redaction.py`의 `bounded`, `core/assurance/receipt.py`의 `_bounded_text`
+  - 업스트림 주소 검사: `bridge/proxy.py`의 `_checked_upstream`과 `bridge/transport.py`의 `_checked_origins`
+  - JSON Schema: `bridge/claude_agent._input_schema`가 `blocks/output/typed.py`와 다른 스키마를 만듭니다(`Optional`이 빠지고 `Decimal`·날짜·Enum이 `string`).

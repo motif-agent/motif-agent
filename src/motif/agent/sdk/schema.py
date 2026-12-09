@@ -64,8 +64,8 @@ def parameters_schema(function: Callable[..., Any]) -> dict[str, Any]:
 
 def _textual_decimals(schema: Any) -> Any:
     """Tool arguments reach the function unconverted, so a Decimal is asked for as text."""
-    if schema == DECIMAL_SCHEMA:
-        return dict(TEXT_SCHEMA)
+    if isinstance(schema, dict) and schema.get("type") == DECIMAL_SCHEMA["type"]:
+        return {**schema, **TEXT_SCHEMA}
     if isinstance(schema, dict):
         return {key: _textual_decimals(value) for key, value in schema.items()}
     if isinstance(schema, list):
@@ -146,7 +146,10 @@ def integer(value: Any, path: str) -> int:
 def number(value: Any, path: str) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise rejected(path, "must be a number")
-    return float(value)
+    try:
+        return float(value)
+    except OverflowError as error:
+        raise rejected(path, "must be a number a float can hold") from error
 
 
 def decimal(value: Any, path: str) -> Decimal:

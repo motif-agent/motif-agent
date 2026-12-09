@@ -51,6 +51,25 @@ class RecentDigests:
         return len(self._digests)
 
 
+class RecentResults:
+    """Release results by identity, so an equal hand-made result is not one of them."""
+
+    def __init__(self, *, limit: int = DEFAULT_SUBJECT_LIMIT) -> None:
+        if limit < 1:
+            raise ValueError(f"{MODULE}: recent_results: limit must be at least 1")
+        self._limit = limit
+        self._results: OrderedDict[int, ReleaseResult] = OrderedDict()
+
+    def add(self, result: ReleaseResult) -> None:
+        self._results[id(result)] = result
+        self._results.move_to_end(id(result))
+        while len(self._results) > self._limit:
+            self._results.popitem(last=False)
+
+    def __contains__(self, result: object) -> bool:
+        return self._results.get(id(result)) is result
+
+
 @dataclass
 class InvocationScope:
     last_release: ReleaseResult | None = None

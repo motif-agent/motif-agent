@@ -7,7 +7,7 @@ from typing import Any
 from motif.agent.core.assurance.release import ReleaseResult
 from motif.agent.core.runs.run_lifecycle import RunEvent, RunPhase, RunSnapshot, apply, initial
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution.scopes import RecentDigests
+from motif.agent.sdk.execution.scopes import RecentDigests, RecentResults
 
 MODULE = "sdk/execution/lifecycle.py"
 
@@ -22,6 +22,7 @@ class RunLifecycle:
         self.holders: set[asyncio.Task[Any]] = set()
         self.last_release: ReleaseResult | None = None
         self.released = RecentDigests()
+        self.withheld = RecentResults()
 
     def _refuse(self) -> RunNotActive:
         return RunNotActive(f"{MODULE}: run: '{self.run_id}' is {self.snapshot.phase.value}")

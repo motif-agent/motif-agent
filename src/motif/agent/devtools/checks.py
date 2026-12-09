@@ -68,19 +68,19 @@ def evaluate(
     development = report.posture is SecurityPosture.DEVELOPMENT
     if forbid_development and development:
         problems.append(
-            "devtools/cli.py: check: runtime posture is development, which is forbidden"
+            "cli/commands.py: check: runtime posture is development, which is forbidden"
         )
     if required is SecurityPosture.SECURE:
         if development:
             gaps = ", ".join(state.protection for state in attention(report)) or "none listed"
             problems.append(
-                "devtools/cli.py: check: --posture secure: the runtime posture is development; "
+                "cli/commands.py: check: --posture secure: the runtime posture is development; "
                 f"protections missing for secure: {gaps}"
             )
         elif report.weakened:
             disabled = ", ".join(sorted(protection for protection in report.disabled))
             problems.append(
-                f"devtools/cli.py: check: --posture secure: weakened protections: {disabled}"
+                f"cli/commands.py: check: --posture secure: weakened protections: {disabled}"
             )
     return CheckOutcome(report, required, tuple(problems), tuple(warnings))
 

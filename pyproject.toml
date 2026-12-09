@@ -23,7 +23,7 @@ Documentation = "https://motif-agent.github.io/motif-doc/"
 Repository = "https://github.com/motif-agent/motif-agent"
 
 [project.scripts]
-motif-agent = "motif.agent.devtools.cli:main"
+motif-agent = "motif.agent.cli.commands:main"
 
 [project.optional-dependencies]
 pymupdf = ["pymupdf>=1.24"]
@@ -157,7 +157,7 @@ ban-relative-imports = "all"
 "scripts/**" = ["T20", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "RUF100"]
 "tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "RUF100"]
 "packs/*/*/tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002"]
-"src/motif/agent/devtools/cli.py" = ["T20"]
+"src/motif/agent/cli/commands.py" = ["T20"]
 "src/motif/agent/app/application.py" = ["T20"]
 "src/motif/agent/app/trace.py" = ["T20"]
 "src/motif/agent/core/runs/forking.py" = ["T20"]

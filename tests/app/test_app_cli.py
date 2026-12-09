@@ -6,8 +6,8 @@ import pytest
 from motif.viewer.schema import validate_manifest
 
 from devtools_support import ModuleWriter, module_writer
+from motif.agent.cli.commands import main
 from motif.agent.devtools.app import load_app
-from motif.agent.devtools.cli import main
 
 APP_MODULE = """
 import os

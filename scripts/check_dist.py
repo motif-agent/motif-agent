@@ -331,7 +331,7 @@ def check_base_install(wheel: Path, python: str) -> str:
         usage = run([str(command), "--help"], cwd=workdir).stdout
         if not usage.startswith("usage: motif-agent"):
             fail(f"motif-agent --help printed {usage[:80]!r}")
-        run([str(interpreter), "-I", "-m", "motif.agent.devtools", "--help"], cwd=workdir)
+        run([str(interpreter), "-I", "-m", "motif.agent.cli", "--help"], cwd=workdir)
         printed = run([str(interpreter), "-I", "-c", quick_start()], cwd=workdir).stdout
         expected = quick_start("text")
         if printed != expected:

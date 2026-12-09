@@ -25,7 +25,8 @@ PR을 열기 전에 `make quality`를 실행합니다. 팩을 바꿨다면 `uv r
 | 1 | `contracts`, `sdk` | 팩이 함께 쓰는 결과 계약 / `Runtime`, `Context`, `@agent`·`@block`, Profile, 감사 발행 |
 | 2 | `blocks`, `bridge`, `ext` | 표준 블록, 외부 Agent SDK 연결, 저장소·통합·재생 |
 | 3 | `devtools`, `recipes` | CLI·manifest·추적, 블록을 엮은 레시피 |
-| 4 | `app` | `App`, `Module`, `Pack`, HTTP |
+| 4 | `app` | `App`, `Module`, `Pack` |
+| 5 | `cli` | `motif-agent` 명령(`python -m motif.agent.cli`) |
 
 - 위층을 꼭 써야 하면 `scripts/check_boundary.py`의 `ALLOWED_UPWARD`에 사유와 함께 적습니다. 쓰이지 않게 된 예외는 검사가 실패로 보고합니다.
 - `core`와 `ext`는 `sdk`를 import할 수 없으므로 자기 영역의 예외 기반 클래스를 둡니다(5절).
@@ -446,7 +447,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | `PLC2401`, `PLC2403` | ASCII 이름, ASCII import 이름 | ○ | ○ | ○ | ○ |
 | `RUF100` | 쓰이지 않는 `noqa` 금지 | - | ○ | 팩 tests만 ○ | - |
 
-- `print`를 쓸 수 있는 코어 파일: `devtools/cli.py`, `app/application.py`, `app/trace.py`, `core/runs/forking.py`.
+- `print`를 쓸 수 있는 코어 파일: `cli/commands.py`, `app/application.py`, `app/trace.py`, `core/runs/forking.py`.
 - `external = ["MOT"]`: `check_shape`의 `# noqa: MOTnnn`을 ruff가 모르는 코드로 보고하지 않습니다.
 
 ### 14.3 mypy, pytest, 커버리지
@@ -498,7 +499,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `src/motif/packs`에는 `.py`가 하나도 없어야 합니다.
 - **`motif.agent` 안의 층**: 1.1절의 표. 같은 층끼리도 import하지 않습니다.
   - 층이 없는 새 폴더는 실패합니다.
-  - 예외(`ALLOWED_UPWARD`): `devtools/cli.py` → `app.pack`(CLI의 팩 목록) 하나
+  - 예외 목록(`ALLOWED_UPWARD`)은 비어 있습니다.
 - **코어 문자열**:
   - docstring을 뺀 문자열 상수에 한글, 한자, 가나가 없어야 합니다. 반각·호환·확장 영역도 봅니다.
   - NFKC 정규화한 뒤 국가 전화 코드(`+82` 등)도 없어야 합니다.

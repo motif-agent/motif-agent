@@ -61,7 +61,7 @@ REPLAY_ADAPTER_ID = "replay"
 LOCATED_MESSAGE = re.compile(r"^[\w./-]+\.py: ")
 SPAN_CANDIDATES = ("spans.jsonl", ".motif/spans.jsonl")
 AUDIT_CANDIDATES = ("audit.jsonl", ".motif/audit.jsonl")
-DEVTOOLS_MODULE = "motif.agent.devtools"
+CLI_MODULE = "motif.agent.cli"
 DEFAULT_RUN_TIMEOUT_SECONDS = 300.0
 
 
@@ -75,7 +75,7 @@ def _app(reference: str) -> AgentApp:
     module, separator, function = reference.partition(":")
     if not separator or not module or not function:
         raise CliUsageError(
-            f"devtools/cli.py: --app: '{reference}' must be 'module:function' returning an AgentApp"
+            f"cli/commands.py: --app: '{reference}' must be 'module:function' returning an AgentApp"
         )
     return load_app(reference)
 
@@ -129,7 +129,7 @@ def _trace_sources(arguments: argparse.Namespace) -> tuple[str | None, str | Non
     if spans is None and audit is None:
         searched = ", ".join((*SPAN_CANDIDATES, *AUDIT_CANDIDATES))
         raise CliFailure(
-            f"devtools/cli.py: trace: no span file or audit log found; looked for {searched}; "
+            f"cli/commands.py: trace: no span file or audit log found; looked for {searched}; "
             "give --spans or --audit"
         )
     return spans, audit
@@ -149,13 +149,13 @@ def _executions_in(source: str) -> Iterator[None]:
         yield
     except ExecutionAmbiguous as error:
         raise CliUsageError(
-            f"devtools/cli.py: trace: run '{error.run_id}' has {len(error.executions)} "
+            f"cli/commands.py: trace: run '{error.run_id}' has {len(error.executions)} "
             f"executions in the {source}; choose one with --execution <number or run_identity>\n"
             + _execution_lines(error.executions)
         ) from error
     except ExecutionNotFound as error:
         raise CliUsageError(
-            f"devtools/cli.py: trace: --execution: run '{error.run_id}' has no execution "
+            f"cli/commands.py: trace: --execution: run '{error.run_id}' has no execution "
             f"'{error.wanted}' in the {source}; available:\n" + _execution_lines(error.executions)
         ) from error
 
@@ -166,7 +166,7 @@ def _audit_spans(audit: str, arguments: argparse.Namespace) -> SpanTrace:
 
 
 def _no_events(run_id: str, audit: str) -> CliFailure:
-    return CliFailure(f"devtools/cli.py: trace: run '{run_id}' has no events in {audit}")
+    return CliFailure(f"cli/commands.py: trace: run '{run_id}' has no events in {audit}")
 
 
 def _trace_audit_only(audit: str, arguments: argparse.Namespace) -> int:
@@ -192,7 +192,7 @@ def _spans_or_reason(
     if _has_spans(trace):
         return trace
     if audit is None:
-        raise CliFailure(f"devtools/cli.py: trace: run '{run_id}' has no spans in {spans}")
+        raise CliFailure(f"cli/commands.py: trace: run '{run_id}' has no spans in {spans}")
     return f"no spans for run {run_id} in {spans}"
 
 
@@ -205,10 +205,10 @@ def _trace_spans_first(spans: str, audit: str | None, arguments: argparse.Namesp
     rebuilt = _audit_spans(audit, arguments)
     if not _has_spans(rebuilt):
         raise CliFailure(
-            f"devtools/cli.py: trace: run '{arguments.run}' has no spans in {spans} "
+            f"cli/commands.py: trace: run '{arguments.run}' has no spans in {spans} "
             f"and no events in {audit}"
         )
-    print(f"devtools/cli.py: trace: {found}; rebuilt from the audit log {audit}", file=sys.stderr)
+    print(f"cli/commands.py: trace: {found}; rebuilt from the audit log {audit}", file=sys.stderr)
     _unreadable_warning("audit log", rebuilt.torn_tail, rebuilt.invalid_lines)
     _emit_span_trace(rebuilt, arguments.format)
     return 0
@@ -216,7 +216,7 @@ def _trace_spans_first(spans: str, audit: str | None, arguments: argparse.Namesp
 
 def _trace(arguments: argparse.Namespace) -> int:
     if arguments.run is None:
-        raise CliUsageError("devtools/cli.py: trace: --run is required")
+        raise CliUsageError("cli/commands.py: trace: --run is required")
     spans, audit = _trace_sources(arguments)
     if spans is not None:
         return _trace_spans_first(spans, audit, arguments)
@@ -228,7 +228,7 @@ def _agent_named(app: AgentApp, name: str) -> Callable[..., Any]:
     agents = {agent_spec(agent).name: agent for agent in app.agents}
     if name not in agents:
         raise CliUsageError(
-            f"devtools/cli.py: run: --agent: unknown agent '{name}'; available: {sorted(agents)}"
+            f"cli/commands.py: run: --agent: unknown agent '{name}'; available: {sorted(agents)}"
         )
     return agents[name]
 
@@ -237,9 +237,9 @@ def _keyword_input(text: str) -> dict[str, Any]:
     try:
         value = strict_json(text)
     except (ValueError, RecursionError) as error:
-        raise CliUsageError(f"devtools/cli.py: run: --input: invalid JSON: {error}") from error
+        raise CliUsageError(f"cli/commands.py: run: --input: invalid JSON: {error}") from error
     if not isinstance(value, dict):
-        raise CliUsageError("devtools/cli.py: run: --input: must be a JSON object of arguments")
+        raise CliUsageError("cli/commands.py: run: --input: must be a JSON object of arguments")
     return value
 
 
@@ -267,11 +267,11 @@ def _bypassed_route_protection(runtime: Runtime) -> str | None:
 
 def _replay_into(runtime: Runtime, directory: str) -> Replayer:
     if not Path(directory).is_dir():
-        raise CliUsageError(f"devtools/cli.py: run: --replay: {directory}: directory not found")
+        raise CliUsageError(f"cli/commands.py: run: --replay: {directory}: directory not found")
     protection = _bypassed_route_protection(runtime)
     if protection is not None:
         raise CliFailure(
-            f"devtools/cli.py: run: --replay: refused; the runtime enforces {protection} "
+            f"cli/commands.py: run: --replay: refused; the runtime enforces {protection} "
             "on adapter routes, which a replay would bypass"
         )
     vault = FileRecordVault(directory, wall_clock, timedelta(0), frozenset({REPLAY_READER}))
@@ -293,7 +293,7 @@ def _require_development(app: AgentApp, command: str) -> None:
     posture = app.runtime.posture
     if posture is not SecurityPosture.DEVELOPMENT:
         raise CliFailure(
-            f"devtools/cli.py: {command}: refused; runtime posture is {posture}, "
+            f"cli/commands.py: {command}: refused; runtime posture is {posture}, "
             "Try it out runs only with the development posture"
         )
 
@@ -320,11 +320,11 @@ def _execute(
         result = asyncio.run(run_agent())
     except Exception as error:
         raise CliFailure(
-            f"devtools/cli.py: run: {name} (run {run_id}): {type(error).__name__}: {error}"
+            f"cli/commands.py: run: {name} (run {run_id}): {type(error).__name__}: {error}"
         ) from error
     if replayer is not None and replayer.misses:
         raise CliFailure(
-            f"devtools/cli.py: run: --replay: {name} (run {run_id}): "
+            f"cli/commands.py: run: --replay: {name} (run {run_id}): "
             f"{replayer.misses} of {replayer.hits + replayer.misses} calls had no recording in "
             f"{replay}; the run is not a replay"
         )
@@ -335,7 +335,7 @@ def _run(arguments: argparse.Namespace) -> int:
     if arguments.json:
         return _run_json(arguments)
     if arguments.agent is None:
-        raise CliUsageError("devtools/cli.py: run: --agent: is required without --json")
+        raise CliUsageError("cli/commands.py: run: --agent: is required without --json")
     keywords = _keyword_input(arguments.input)
     app = _app(arguments.app)
     agent = _developing_agent(app, arguments.agent, "run")
@@ -354,14 +354,14 @@ def _run(arguments: argparse.Namespace) -> int:
         print(f"view the run: motif-agent trace --audit {app.audit_path} --run {run_id}")
     if arguments.fail_on_block and blocked:
         print(
-            f"devtools/cli.py: run: {arguments.agent} (run {run_id}): "
+            f"cli/commands.py: run: {arguments.agent} (run {run_id}): "
             f"the release decision is {result.decision}",
             file=sys.stderr,
         )
         return BLOCKED
     if arguments.fail_on_block and _unenforced(result):
         print(
-            f"warning: devtools/cli.py: run: {arguments.agent} (run {run_id}): "
+            f"warning: cli/commands.py: run: {arguments.agent} (run {run_id}): "
             f"released unenforced; enforcement would have given {result.unenforced}",
             file=sys.stderr,
         )
@@ -452,7 +452,7 @@ def _run_request(text: str) -> dict[str, Any]:
     try:
         request = strict_json(text)
     except (ValueError, RecursionError) as error:
-        raise CliUsageError(f"devtools/cli.py: run: --json: invalid JSON: {error}") from error
+        raise CliUsageError(f"cli/commands.py: run: --json: invalid JSON: {error}") from error
     try:
         validate_run_request(request)
     except RunContractError as error:
@@ -537,23 +537,23 @@ def _replay_directory(directory: str | None) -> str | None:
     if directory is None:
         return None
     if not Path(directory).is_dir():
-        raise CliUsageError(f"devtools/cli.py: dev: --replay: {directory}: directory not found")
+        raise CliUsageError(f"cli/commands.py: dev: --replay: {directory}: directory not found")
     return str(Path(directory).resolve())
 
 
 def _dev(arguments: argparse.Namespace) -> int:
     if arguments.host not in LOOPBACK_NAMES:
         raise CliUsageError(
-            f"devtools/cli.py: dev: --host: {arguments.host}: is not a loopback address; "
+            f"cli/commands.py: dev: --host: {arguments.host}: is not a loopback address; "
             "the page can run agents, so it is served on this machine only"
         )
     if arguments.timeout <= 0:
-        raise CliUsageError("devtools/cli.py: dev: --timeout: must be positive")
+        raise CliUsageError("cli/commands.py: dev: --timeout: must be positive")
     replay = _replay_directory(arguments.replay)
     app = _app(arguments.app)
     _require_development(app, "dev")
     root = Path.cwd()
-    tools = [sys.executable, "-m", DEVTOOLS_MODULE]
+    tools = [sys.executable, "-m", CLI_MODULE]
     source = ManifestSource([*tools, "manifest", "--app", arguments.app], root)
     run_command = [*tools, "run", "--app", arguments.app, "--json"]
     if replay is not None:
@@ -565,7 +565,7 @@ def _dev(arguments: argparse.Namespace) -> int:
         )
     except OSError as error:
         raise CliFailure(
-            f"devtools/cli.py: dev: {arguments.host}:{arguments.port}: {error.strerror}"
+            f"cli/commands.py: dev: {arguments.host}:{arguments.port}: {error.strerror}"
         ) from error
     print(f"agent viewer: http://{arguments.host}:{server.server_port}{viewer_url(runner)}")
     if replay is not None:
@@ -675,7 +675,7 @@ def _failure_message(command: str, error: Exception) -> str:
     message = str(error)
     if LOCATED_MESSAGE.match(message):
         return message
-    return f"devtools/cli.py: {command}: {type(error).__name__}: {message}"
+    return f"cli/commands.py: {command}: {type(error).__name__}: {message}"
 
 
 def main(argv: Sequence[str] | None = None) -> int:

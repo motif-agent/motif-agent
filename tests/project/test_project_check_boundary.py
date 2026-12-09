@@ -334,7 +334,7 @@ def layer_problems_in(source: str, path: Path) -> tuple[list[str], set[tuple[str
         (checker.CORE / "core" / "example.py", "from motif.agent.sdk import Context\n"),
         (checker.CORE / "sdk" / "example.py", "import motif.agent.app.pack\n"),
         (checker.CORE / "blocks" / "example.py", "from motif.agent.ext.replay import Vault\n"),
-        (checker.CORE / "ext" / "example.py", "from motif.agent.devtools.cli import main\n"),
+        (checker.CORE / "ext" / "example.py", "from motif.agent.cli.commands import main\n"),
     ],
 )
 def test_a_part_of_the_core_does_not_import_its_own_or_a_higher_layer(
@@ -358,11 +358,22 @@ def test_a_part_of_the_core_may_import_lower_layers_and_itself(path: Path, sourc
     assert layer_problems_in(source, path) == ([], set())
 
 
-def test_an_allowed_upward_import_is_recorded_as_used() -> None:
-    path = checker.CORE / "devtools" / "cli.py"
+def test_an_allowed_upward_import_is_recorded_as_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    key = ("agent/devtools/tool.py", "motif.agent.app.pack")
+    monkeypatch.setattr(checker, "ALLOWED_UPWARD", {key: checker.Allowed("a reason")})
+    path = checker.CORE / "devtools" / "tool.py"
     found, used = layer_problems_in("from motif.agent.app.pack import load_pack\n", path)
     assert found == []
-    assert used == {("agent/devtools/cli.py", "motif.agent.app.pack")}
+    assert used == {key}
+
+
+def test_the_command_line_sits_above_the_app() -> None:
+    path = checker.CORE / "cli" / "commands.py"
+    assert layer_problems_in("from motif.agent.app.pack import load_pack\n", path) == ([], set())
+    upward, _ = layer_problems_in(
+        "from motif.agent.cli import commands\n", checker.CORE / "app" / "x.py"
+    )
+    assert len(upward) == 1
 
 
 def test_a_part_without_a_layer_is_reported() -> None:

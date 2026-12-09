@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 import workspace
-from motif.agent.devtools.cli import main
+from motif.agent.cli.commands import main
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
@@ -87,9 +87,9 @@ def test_the_distribution_depends_only_on_the_viewer() -> None:
     assert PROJECT["project"]["dependencies"] == ["motif-viewer>=0.2,<0.3"]
 
 
-def test_the_command_points_at_the_devtools_cli() -> None:
+def test_the_command_points_at_the_cli() -> None:
     commands = {point.name: point.value for point in entry_points(group="console_scripts")}
-    assert commands["motif-agent"] == "motif.agent.devtools.cli:main"
+    assert commands["motif-agent"] == "motif.agent.cli.commands:main"
 
 
 def test_the_command_prints_its_usage(capsys: pytest.CaptureFixture[str]) -> None:

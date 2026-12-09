@@ -34,6 +34,7 @@
 | 경로 없는 녹화(format 1), `Replayer(legacy_route=...)` | 읽지 않음(`RecordingCorrupt`). 다시 녹화. `store`·`find`는 `route`, `store`는 `occurrence`를 반드시 받음 |
 | `sdk.execution.runtime.wall_clock` | `core.runs.clock.wall_clock`(`motif.agent.sdk`에서도 그대로 가져올 수 있음) |
 | `trace --audit --format json`의 `operations`·`events_without_operation` | span 형식의 `spans`·`orphans` |
+| `motif.agent.devtools.cli`, `python -m motif.agent.devtools` | `motif.agent.cli.commands`, `python -m motif.agent.cli`(`motif-agent` 명령은 그대로) |
 | `bridge.contract.strict_json`, `MAXIMUM_DEPTH` | `core.digest.strict_json`, `MAX_JSON_DEPTH` |
 | 팩이 다른 문자 체계의 숫자를 읽음(`ko.number.parse("٣억")`) | `ValueError`. 전각 숫자는 읽음 |
 | NO_PROXY의 `호스트:포트` 항목이 포트와 상관없이 맞음 | 맞지 않음(표준과 같음) |
@@ -275,7 +276,7 @@
 - `scripts/new_pack.py`가 `language`·`locale` Pack에 코드를 적고, `locale`·`domain`·`governance` Pack에 `glossary.py`와 그 테스트를 만듭니다.
 - 규칙에 맞춰 팩 코드를 정리했습니다: `en`·`zh`의 수 읽기는 상태 객체와 낱말별 처리 함수로 나눠 비공개 모듈(`en/_walk.py`, `zh/_hanzi.py`)로 옮겼고, `ko`의 날짜 읽기는 읽기 함수 표를 씁니다. 상환표 검증, IRR 구간, 한국어 단위어는 튜플 대신 dataclass를 씁니다. 관례 숫자(한 해의 달 수, 30/360 일수, 검증번호 자리, 전화번호 자리)는 이름 붙은 상수입니다.
 - `kr`, `finance`에 `glossary.py`를 더했습니다.
-- `scripts/check_boundary.py`가 `motif.agent` 안의 층도 검사합니다: `core` → `contracts`·`sdk` → `blocks`·`bridge`·`ext` → `devtools`·`recipes` → `app`. 각 부분은 아래층만 import하고, 예외(`ALLOWED_UPWARD`)는 사유와 함께 두며 쓰이지 않는 예외는 실패로 보고합니다.
+- `scripts/check_boundary.py`가 `motif.agent` 안의 층도 검사합니다: `core` → `contracts`·`sdk` → `blocks`·`bridge`·`ext` → `devtools`·`recipes` → `app` → `cli`. 각 부분은 아래층만 import하고, 예외(`ALLOWED_UPWARD`)는 사유와 함께 두며 쓰이지 않는 예외는 실패로 보고합니다.
 - `docs/packs.md`와 `docs/packs.ko.md`의 예제를 테스트가 실행합니다. 모든 이름이 있는지, 주석에 적은 값이 실제 결과와 같은지, 두 문서의 코드가 같은지 확인합니다.
 - CI의 postgres 작업이 Postgres 저널 계약 테스트도 실행합니다.
 - `scripts/check_naming.py`가 타입을 적은 용어표(`AVOID: MappingProxyType[...] = ...`, `new_pack.py`가 만드는 형식)도 읽습니다. 전에는 이 형식의 `AVOID`를 빈 표로 읽어 검사를 건너뛰었습니다.

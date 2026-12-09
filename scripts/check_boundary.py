@@ -42,10 +42,11 @@ CORE_LAYERS = {
     "devtools": 3,
     "recipes": 3,
     "app": 4,
+    "cli": 5,
 }
 CORE_LAYER_RULE = (
     "a part of motif.agent imports only lower parts: "
-    "core < contracts, sdk < blocks, bridge, ext < devtools, recipes < app"
+    "core < contracts, sdk < blocks, bridge, ext < devtools, recipes < app < cli"
 )
 SCRIPT = re.compile(
     "["
@@ -71,11 +72,7 @@ class Allowed:
 
 
 ALLOWED: dict[str, Allowed] = {}
-ALLOWED_UPWARD: dict[tuple[str, str], Allowed] = {
-    ("agent/devtools/cli.py", "motif.agent.app.pack"): Allowed(
-        "the command line lists and loads the packs an app can include"
-    ),
-}
+ALLOWED_UPWARD: dict[tuple[str, str], Allowed] = {}
 ALLOWED_TESTS: dict[str, Allowed] = {
     "tests/project/test_project_public_surface.py": Allowed(
         "records the public surface of every pack installed in the workspace"

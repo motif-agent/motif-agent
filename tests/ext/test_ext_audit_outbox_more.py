@@ -1,5 +1,6 @@
 import json
 import logging
+import stat
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -97,7 +98,9 @@ def test_records_without_event_ids_are_quarantined(
     assert shipped_offset(path) == path.stat().st_size
 
 
-def test_a_quarantine_file_open_to_others_does_not_stall_shipping(tmp_path: Path) -> None:
+def test_an_open_quarantine_file_is_closed_to_others_and_shipping_goes_on(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "audit.jsonl"
     path.write_bytes(b"[1]\n")
     quarantine_path(path).write_bytes(b"")
@@ -105,6 +108,7 @@ def test_a_quarantine_file_open_to_others_does_not_stall_shipping(tmp_path: Path
     assert OutboxShipper(path, Collector()).ship_once() == 0
     assert quarantine_path(path).read_bytes() == b"[1]\n"
     assert shipped_offset(path) == path.stat().st_size
+    assert stat.S_IMODE(quarantine_path(path).stat().st_mode) == 0o600
 
 
 def test_a_missing_log_ships_nothing(tmp_path: Path) -> None:

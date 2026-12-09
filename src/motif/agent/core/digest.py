@@ -85,7 +85,7 @@ def _exact_float(literal: str) -> float:
     if not exact:
         digits = sum(character.isdigit() for character in literal.split("e")[0].split("E")[0])
         raise UnverifiableValue(
-            f"{MODULE}: json_value_of: a number literal with {digits} digits cannot be "
+            f"{MODULE}: exact_json: a number literal with {digits} digits cannot be "
             "held exactly as a float, so decoding it would silently change the value; send "
             "the amount as a string (for example a Decimal rendered with str) instead"
         )
@@ -140,7 +140,7 @@ def strict_json(content: bytes | str, *, parse_float: Callable[[str], Any] | Non
         raise JsonRefused(f"{MODULE}: json: nested too deeply") from error
 
 
-def json_value_of(content: bytes | str) -> Any:
+def exact_json(content: bytes | str) -> Any:
     """``strict_json`` that also refuses numbers a float cannot hold exactly."""
     try:
         return strict_json(content, parse_float=_exact_float)
@@ -202,7 +202,7 @@ __all__ = [
     "digest_of_bytes",
     "json_copy",
     "json_object_in",
-    "json_value_of",
+    "exact_json",
     "snapshot_of",
     "strict_json",
 ]

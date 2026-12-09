@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from motif.agent.core.assurance.receipt import Verifier
 from motif.agent.core.assurance.registry import AssuranceRegistry
-from motif.agent.core.digest import UnverifiableValue, canonical_json, json_value_of
+from motif.agent.core.digest import UnverifiableValue, canonical_json, exact_json
 from motif.agent.core.effects import DefinitelyNotExecuted
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
 from motif.agent.core.runs.clock import Clock
@@ -76,7 +76,7 @@ class FaultyTransport:
 
     def _require_serializable(self, result: bytes) -> None:
         try:
-            json_value_of(result)
+            exact_json(result)
         except (ValueError, UnverifiableValue) as error:
             raise RemoteContractViolation(
                 f"{MODULE}: transport: result is not serializable JSON"

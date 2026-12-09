@@ -8,9 +8,9 @@ from motif.agent.core.digest import (
     MAX_OBJECT_STARTS,
     UnverifiableValue,
     canonical_json,
+    exact_json,
     json_copy,
     json_object_in,
-    json_value_of,
     snapshot_of,
     strict_json,
 )
@@ -35,15 +35,13 @@ def test_values_with_string_keys_only_are_snapshotted_canonically() -> None:
         ("[" * 100_000 + "]" * 100_000, "nested deeper than 256"),
     ],
 )
-def test_json_value_of_refuses_values_a_reader_could_take_two_ways(
-    content: str, problem: str
-) -> None:
+def test_exact_json_refuses_values_a_reader_could_take_two_ways(content: str, problem: str) -> None:
     with pytest.raises(UnverifiableValue, match=f"core/digest.py: json: {problem}"):
-        json_value_of(content)
+        exact_json(content)
 
 
-def test_json_value_of_still_reads_plain_json() -> None:
-    assert json_value_of('{"a": [1, "x", null, true], "b": {"c": 0.5}}') == {
+def test_exact_json_still_reads_plain_json() -> None:
+    assert exact_json('{"a": [1, "x", null, true], "b": {"c": 0.5}}') == {
         "a": [1, "x", None, True],
         "b": {"c": 0.5},
     }
@@ -116,12 +114,12 @@ def test_a_float_literal_that_would_change_names_its_digit_count() -> None:
     with pytest.raises(
         UnverifiableValue,
         match=(
-            r"^core/digest.py: json_value_of: a number literal with 20 digits cannot be held "
+            r"^core/digest.py: exact_json: a number literal with 20 digits cannot be held "
             r"exactly as a float, so decoding it would silently change the value; send the "
             r"amount as a string \(for example a Decimal rendered with str\) instead$"
         ),
     ):
-        json_value_of('{"amount": 1234567890.1234567890e3}')
+        exact_json('{"amount": 1234567890.1234567890e3}')
 
 
 def test_canonical_json_keeps_non_ascii_text_and_refuses_nan() -> None:
@@ -134,7 +132,7 @@ def test_canonical_json_keeps_non_ascii_text_and_refuses_nan() -> None:
 
 def test_an_upper_case_exponent_is_counted_like_a_lower_case_one() -> None:
     with pytest.raises(UnverifiableValue, match=r"a number literal with 20 digits"):
-        json_value_of('{"amount": 1234567890.1234567890E3}')
+        exact_json('{"amount": 1234567890.1234567890E3}')
 
 
 def test_a_snapshot_refuses_what_strict_json_could_not_read_back() -> None:

@@ -27,7 +27,7 @@ from motif.agent.core.assurance.release import (
     ReleaseResult,
 )
 from motif.agent.core.audit import AuditEventType
-from motif.agent.core.digest import Snapshot, json_value_of, snapshot_of
+from motif.agent.core.digest import Snapshot, exact_json, snapshot_of
 from motif.agent.core.effects import (
     RESERVED_EFFECT_PREFIXES,
     EffectOutcome,
@@ -627,7 +627,7 @@ class Context:
                 )
                 raise
         await self._audit_operation(AuditEventType.OPERATION_COMPLETED, operation)
-        return json_value_of(content)
+        return exact_json(content)
 
     def _operation(
         self, kind: OperationKind, resource: str, action: str, payload: Snapshot

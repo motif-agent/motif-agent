@@ -11,7 +11,7 @@ import pytest
 from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwargs
 from motif.agent import App
 from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.core.digest import UnverifiableValue, json_value_of, snapshot_of
+from motif.agent.core.digest import UnverifiableValue, exact_json, snapshot_of
 from motif.agent.core.effects import (
     EffectOutcome,
     IllegalTransition,
@@ -443,8 +443,8 @@ async def test_health_reports_runs_the_audit_queue_and_closing() -> None:
     assert closed.closed and not closed.ready and "runtime_closed" in closed.detail
 
 
-def test_json_value_of_keeps_exact_numbers_and_refuses_lossy_ones() -> None:
-    assert json_value_of(b'{"a": 0.1, "b": 1.10, "c": 1e5, "d": 12345678901234567}') == {
+def test_exact_json_keeps_exact_numbers_and_refuses_lossy_ones() -> None:
+    assert exact_json(b'{"a": 0.1, "b": 1.10, "c": 1e5, "d": 12345678901234567}') == {
         "a": 0.1,
         "b": 1.1,
         "c": 100000.0,
@@ -452,10 +452,10 @@ def test_json_value_of_keeps_exact_numbers_and_refuses_lossy_ones() -> None:
     }
     for lossy in (b"12345678901234567.89", b"[1e400]", b'{"x": 0.10000000000000000001}'):
         with pytest.raises(UnverifiableValue, match="cannot be held exactly") as caught:
-            json_value_of(lossy)
+            exact_json(lossy)
         assert "12345678901234567" not in str(caught.value)
     with pytest.raises(ValueError):
-        json_value_of(b"{not json")
+        exact_json(b"{not json")
 
 
 def test_canonical_digests_of_existing_fixtures_are_unchanged() -> None:
@@ -474,7 +474,7 @@ def test_canonical_digests_of_existing_fixtures_are_unchanged() -> None:
     )
     for value in values:
         content = snapshot_of(value).content
-        assert snapshot_of(json_value_of(content)).content == content
+        assert snapshot_of(exact_json(content)).content == content
 
 
 async def test_invoke_refuses_a_response_number_a_float_would_change() -> None:

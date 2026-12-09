@@ -169,7 +169,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 코드에서 지키는 이름 관례:
   - 고정 상한은 `MAX_*`, 바꿀 수 있는 기본값은 `DEFAULT_*`
   - 인자 검사 함수는 `require_*(module, field, value)`. 코어 어디서나 쓰는 검사는 `core/checks.py`(`is_count`, `require_count`, `require_text`, `require_flag`) 하나에 두고 같은 검사를 모듈마다 다시 만들지 않습니다. 블록끼리만 쓰는 것은 `blocks/common.py`에 둡니다
-  - 여러 곳이 쓰는 도구도 한 곳에만 둡니다: 소유자만 읽는 파일에 추가 쓰기 `ext/fileio.append_owned`, 이벤트 루프마다 하나인 값(semaphore, lock) `core/runs/loops.PerLoop`, 말줄임 자르기 `core/text.shortened`, `scheme://host[:port]` 검사 `bridge/transport.bare_origin`, 여러 실패 중 첫 실패에 나머지를 적기 `sdk/execution/parallel._noting_the_rest`
+  - 여러 곳이 쓰는 도구도 한 곳에만 둡니다: 소유자만 읽는 파일에 추가 쓰기 `ext/fileio.append_owned`(그룹·기타 사용자에게 열린 파일은 거부하고, `tighten_exposed=True`면 0600으로 바로잡은 뒤 씀. outbox 격리 파일이 이렇게 씀), 이벤트 루프마다 하나인 값(semaphore, lock) `core/runs/loops.PerLoop`, 말줄임 자르기 `core/text.shortened`, `scheme://host[:port]` 검사 `bridge/transport.bare_origin`, 여러 실패 중 첫 실패에 나머지를 적기 `sdk/execution/parallel._noting_the_rest`
   - 오류 경로 상수는 `MODULE`
   - 락은 `self._lock` 또는 `self._<대상>_lock`
 - 예외 이름은 무엇이 일어났는지로 짓습니다. 자주 쓰는 접미사:
@@ -228,7 +228,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `Decimal`로 다룹니다. 팩에서는 `float()`를 쓰지 않습니다 [CI].
   - 공개 함수는 `float` 인자를 받지 않습니다(`Decimal`, `int`, 숫자 문자열). 예외는 Verifier가 읽는 출력 JSON의 숫자입니다. 표준 JSON 해석에서 소수는 `float`가 되므로 받되, 곧바로 `Decimal(str(value))`로 바꿉니다(finance `loan/verifiers.py`).
   - 이자율(`require_rate`)은 0–1입니다. 할인율과 수익률(`npv`, `irr`)은 음수 금리가 있으므로 -1보다 크면 받습니다.
-  - 반올림 방식과 자릿수를 명시합니다. 팩은 `ROUND_HALF_UP`을 쓰고 `-0`을 돌려주지 않습니다.
+  - 반올림 방식과 자릿수를 명시합니다. 법·규정·표준이 정한 방식(절사, 은행가 반올림 등)이 있으면 그것을 따르고 규칙 데이터(9.3절)나 상수에 근거와 함께 둡니다. 정한 것이 없을 때만 `ROUND_HALF_UP`을 씁니다. `-0`은 돌려주지 않습니다.
   - 계산은 정밀도를 정한 `localcontext` 안에서 합니다. 숫자 읽기 팩은 `contracts.number`의 `PRECISION`과 `normalize`를 씁니다.
 - 함수 본문의 숫자는 0, 1, 2, 10, 100만 씁니다. 나머지는 이름 붙은 모듈 상수로 둡니다(팩 [CI] `MOT103`). 상수는 모듈 맨 위, import 바로 아래에 모읍니다.
 
@@ -283,7 +283,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 비밀값은 감사 기록, 로그, 에러 메시지, `repr` 어디에도 남기지 않습니다. `field(repr=False)`를 쓰거나 `__repr__`이 `<hidden>`을 출력하게 합니다.
 - JSON 응답은 크기를 먼저 확인하고, 너무 깊은 JSON(`RecursionError`)은 응답 오류로 바꿉니다. `json.loads`를 감싸는 `except`는 `ValueError`와 함께 `RecursionError`도 잡습니다.
 - JSON은 `motif.agent.core.digest` 하나로 다룹니다.
-  - 읽기: `strict_json`(중복 키, NaN·Infinity, 256단 넘는 중첩을 `JsonRefused`로 거부). 다른 프로그램이 만든 값(도구·모델 결과)은 `json_value_of`(정밀도를 잃는 실수도 거부). 이 모듈 밖에서 `json.loads`, `json.load`, `JSONDecoder`, 응답의 `.json()`을 쓰지 않습니다 [CI].
+  - 읽기: `strict_json`(중복 키, NaN·Infinity, 256단 넘는 중첩을 `JsonRefused`로 거부). 다른 프로그램이 만든 값(도구·모델 결과)은 `exact_json`(정밀도를 잃는 실수도 거부). 이 모듈 밖에서 `json.loads`, `json.load`, `JSONDecoder`, 응답의 `.json()`을 쓰지 않습니다 [CI].
   - 다이제스트·서명·같음 비교용 쓰기: `canonical_json`, `canonical_bytes`
   - JSON 값으로 깊은 복사: `json_copy`
   - 모델 응답에서 객체 찾기: `json_object_in`
@@ -327,7 +327,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 법이나 규정의 수치로 계산하는 Pack은 아래를 따릅니다. 당사자의 금액을 계산하면(세무, 노무, 보상 기준) `domain`, 조직의 규제 의무를 판정하면 `governance`입니다(1.3절). 검사는 처음 규정 기반 Pack을 들일 때 CI에 더합니다.
 
 - 규정 수치와 항목은 `_rules/y<연도>/<주제>.py`에 둡니다. 이 모듈에는 frozen dataclass 인스턴스와 상수만 두고, 함수, 분기, 입출력은 두지 않습니다.
-- 규칙 항목은 `id`(ASCII), `term`(원어 용어), `source`(근거 조문), `effective`(적용 기간)를 가집니다.
+- 규칙 항목은 `id`(ASCII), `term`(원어 용어), `source`(근거 조문), `effective`(적용 기간)를 가집니다. 규정이 반올림·절사 방식과 단위를 정하면 그것도 항목에 적습니다.
 - 로직 모듈은 규정 수치를 직접 쓰지 않고 규칙 데이터를 읽습니다. 항목별 처리는 분기 대신 규칙 표를 읽는 엔진 하나로 합니다.
 - 연도가 바뀌면 연도 폴더를 더합니다. 지난 연도는 오류만 고치고 CHANGELOG에 적습니다.
 - 계산 결과는 `applied`(적용한 규칙 id)를 담고, Verifier는 같은 규칙 데이터로 다시 계산합니다.

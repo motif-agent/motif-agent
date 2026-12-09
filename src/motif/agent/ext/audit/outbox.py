@@ -186,7 +186,7 @@ class OutboxShipper:
 
     def _quarantine(self, lines: list[bytes]) -> None:
         data = b"".join(line + LINE_END for line in lines)
-        append_owned(quarantine_path(self._path), data, durable=True, refuse_exposed=False)
+        append_owned(quarantine_path(self._path), data, durable=True, tighten_exposed=True)
 
     def _record_offset(self, offset: int) -> None:
         replace_file(offset_path(self._path), str(offset).encode("ascii"), ".shipped-")

@@ -2,7 +2,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from motif.agent.core.digest import canonical_bytes, json_value_of, strict_json
+from motif.agent.core.digest import canonical_bytes, exact_json, strict_json
 from motif.agent.core.effects import (
     DefinitelyNotExecuted,
     EffectState,
@@ -159,7 +159,7 @@ def mediated_tool(
             raise ToolOutcomeUnconfirmed(
                 effect_id, outcome.state, module="ext/integrations/langchain.py"
             )
-        return json_value_of(outcome.result)
+        return exact_json(outcome.result)
 
     return StructuredTool.from_function(
         coroutine=call,

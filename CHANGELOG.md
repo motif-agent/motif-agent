@@ -28,7 +28,7 @@
 - dart `statement.parse`·`fetch`의 `division`은 `Division`(`"CFS"`, `"OFS"`) 타입입니다.
 - 언어·지역 팩(ko, en, zh, kr)의 입력 길이 상한을 하나로 맞췄습니다(`packs/_shared/code/limits.py`). 값 하나를 읽는 `parse`·`resolve`·`validate`는 256자, 텍스트를 훑는 `extract`·`detect`와 `hangul`·`text` 변환은 1,000,000자입니다. 전에는 ko 숫자·기간 100자, zh 날짜 64자, en 날짜 256자였고 나머지는 상한이 없었습니다. ko에 적대적 입력 시간 테스트를 더했습니다.
 - `MOT106`(긴 분기 사슬)이 `x.get("키")`와 `"키" in x`로 시험하는 사슬도 잡습니다. 이 형태로 검사를 피하던 en·zh 날짜 읽기를 ko와 같은 `READERS` 함수 표로 바꿨습니다(결과는 같음). `SUBJECT_LIMIT`은 바꿀 수 있는 기본값이라 `DEFAULT_SUBJECT_LIMIT`으로 이름을 바꿨습니다.
-- 같은 일을 하던 코드를 한 곳으로 모았습니다: 소유자 전용 파일 추가 쓰기(`ext/fileio.append_owned`: 감사 JSONL, OTel span 파일, outbox 격리 파일), 이벤트 루프별 semaphore·lock(`core/runs/loops.PerLoop`), 말줄임(`core/text.shortened`), 업스트림 주소 검사(`bridge/transport.bare_origin`), 병렬 실행의 실패 메모. span 파일은 쓰다 실패하면 원래 크기로 되돌립니다. 감사 정책 변경 lock은 여러 스레드에서 처음 만들 때도 하나만 생깁니다.
+- 같은 일을 하던 코드를 한 곳으로 모았습니다: 소유자 전용 파일 추가 쓰기(`ext/fileio.append_owned`: 감사 JSONL, OTel span 파일, outbox 격리 파일), 이벤트 루프별 semaphore·lock(`core/runs/loops.PerLoop`), 말줄임(`core/text.shortened`), 업스트림 주소 검사(`bridge/transport.bare_origin`), 병렬 실행의 실패 메모. span 파일은 쓰다 실패하면 원래 크기로 되돌립니다. outbox 격리 파일이 그룹·기타 사용자에게 열려 있으면 0600으로 바로잡고 씁니다(전송은 멈추지 않음). 감사 정책 변경 lock은 여러 스레드에서 처음 만들 때도 하나만 생깁니다.
 - 업스트림·origin 주소 오류 메시지가 주소를 되풀이하지 않습니다. 전에는 `https://user:secret@…` 같은 주소의 비밀번호가 `MediatedHttp(origins=…)` 오류에 그대로 나왔습니다.
 - 오류 메시지에 자기 경로를 문자열로 쓰던 104개 모듈이 `MODULE` 상수를 씁니다(메시지는 같음). `scripts/check_style.py`가 자기 경로를 문자열로 직접 쓰는 것을 막습니다.
 - `scripts/new_pack.py`가 기존 팩과 같은 모양을 만듭니다: 테스트 파일은 `test_<팩>_tools.py`이고 선언 전체를 검사하며, 설명과 README 첫 줄은 `<title> <그룹> pack for motif-agent: <summary>`입니다(`--title`, `--summary`; `--description`은 없어짐). `locale` 팩은 `--languages`로 쓰는 언어를 적어야 합니다.
@@ -39,6 +39,8 @@
 - 팩 검사(`check_style`, `check_shape`, `vulture`)가 이제 `packs/_shared/code`도 봅니다. 전에는 링크를 따라가지 않아 공용 코드가 이 검사들을 거치지 않았습니다(지금 코드는 모두 통과).
 - 죽은 코드 검사 `vulture`가 `make lint`에 들어갔습니다. 아무도 부르지 않던 `Kernel.remove_adapter`, `VerifiedStream.buffered_bytes`, `EffectOutcome.succeeded`, `ManagedEffect.executor_id`를 지웠고, 테스트가 없던 `ctx.read_signed`(서명된 레이블 읽기)에 테스트를 붙였습니다.
 - `to_dict` 삭제 뒤 쓰이지 않던 dart `statement._amount_text`를 지웠습니다(팩 커버리지 100%가 깨져 있었습니다).
+- 도구·어댑터 결과를 정밀도 손실 없이 읽는 함수는 `core.digest.exact_json`입니다. 0.2.0에서 공개되지 않았던 `json_value_of`의 새 이름으로, 값을 JSON으로 바꾸는 `core.values.json_value`와 헷갈리지 않게 했습니다.
+- 반올림 규칙: 법·규정·표준이 정한 방식이 있으면 그것을 따르고, 없을 때만 `ROUND_HALF_UP`을 씁니다(CONTRIBUTING 4절, 9.3절).
 - 코어의 `noqa` 53개(대부분 `except Exception`)에 사유를 적었고, `scripts/check_style.py`가 코어와 팩 모두에서 사유 없는 `noqa`를 막습니다.
 - 프록시 예외(NO_PROXY)는 표준 `urllib.request.proxy_bypass`로 판정하고, 표준이 읽지 않는 `*.도메인`, CIDR, IP 주소만 더 봅니다. `[::1]` 같은 IPv6 항목이 맞지 않던 문제를 고쳤습니다. 포트를 붙인 항목은 표준과 같이 포트 없는 호스트에 맞지 않습니다.
 
@@ -317,9 +319,9 @@
 - `scripts/check_naming.py`가 타입을 적은 용어표(`AVOID: MappingProxyType[...] = ...`, `new_pack.py`가 만드는 형식)도 읽습니다. 전에는 이 형식의 `AVOID`를 빈 표로 읽어 검사를 건너뛰었습니다.
 - CONTRIBUTING을 코어와 Pack 전체의 규칙으로 다시 정리했습니다. 코드가 따르는 관례(모듈 배치, 오류 종류, 동사별 응답, 선택 의존성, 상한 이름)를 더했고, 규칙과 어긋나는 현재 코드를 "알려진 예외"에 모았습니다.
 - CONTRIBUTING 14절에 자동 검사 전체 목록을 적었습니다: Makefile과 CI·배포 작업, ruff·mypy·pytest 설정, 검사 스크립트마다의 조건과 범위와 예외 목록, 저장소 규칙 테스트, 팩 격리 테스트, 배포본 검사.
-- `core/digest.json_value_of`(도구와 어댑터 결과를 읽는 곳)가 NaN·Infinity, 중복 키, 지나친 중첩을 `UnverifiableValue`로 거부합니다. 전에는 NaN을 그대로 받고, 중복 키는 마지막 값을 쓰고, 깊은 중첩에서 `RecursionError`가 그대로 나갔습니다.
+- `core/digest.exact_json`(도구와 어댑터 결과를 읽는 곳)가 NaN·Infinity, 중복 키, 지나친 중첩을 `UnverifiableValue`로 거부합니다. 전에는 NaN을 그대로 받고, 중복 키는 마지막 값을 쓰고, 깊은 중첩에서 `RecursionError`가 그대로 나갔습니다.
 - 모델 응답에서 JSON 객체를 찾는 함수를 `core/digest.json_object_in` 하나로 합쳤습니다. OpenAI 어댑터(`openai_completion`)도 이제 설명 문장 속 객체, 대문자 `JSON` 코드 펜스, 목록에 싸인 객체를 읽습니다. 전에는 이런 응답을 `{"text": ...}`로 돌려줬습니다.
-- LangChain으로 감싼 도구(`LangChainTool.mediated`)의 결과를 SDK 도구와 같이 `json_value_of`로 읽습니다.
+- LangChain으로 감싼 도구(`LangChainTool.mediated`)의 결과를 SDK 도구와 같이 `exact_json`로 읽습니다.
 - 저장 파일과 CLI 입력을 읽는 곳(persistence, sqlite 감사, 녹화, span 추적, 사람 검토, CLI)이 지나치게 중첩된 JSON을 손상된 자료나 사용법 오류로 보고합니다. 전에는 `RecursionError`가 그대로 나갔습니다.
 - `model_proxy`는 사용자 이름이나 비밀번호가 든 `upstream` 주소를 거부합니다.
 - 브리지가 스스로 만든 응답 봉투를 읽을 때 base64를 엄격하게 검사합니다(`validate=True`).

@@ -959,14 +959,14 @@
   "digest_of_bytes": [
    "content:positional_or_keyword"
   ],
+  "exact_json": [
+   "content:positional_or_keyword"
+  ],
   "json_copy": [
    "value:positional_or_keyword"
   ],
   "json_object_in": [
    "text:positional_or_keyword"
-  ],
-  "json_value_of": [
-   "content:positional_or_keyword"
   ],
   "snapshot_of": [
    "value:positional_or_keyword"

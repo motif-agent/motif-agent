@@ -15,7 +15,7 @@ from motif.agent.core.digest import (
     Snapshot,
     UnverifiableValue,
     canonical_bytes,
-    json_value_of,
+    exact_json,
     strict_json,
 )
 from motif.agent.core.effects import (
@@ -541,7 +541,7 @@ class Registered[**P, R]:
         if outcome.state is not EffectState.CONFIRMED or outcome.result is None:
             raise ToolOutcomeUnconfirmed(effect_id, outcome.state) from _cause_of(outcome)
         try:
-            value = json_value_of(outcome.result)
+            value = exact_json(outcome.result)
         except UnverifiableValue as lossy:
             raise UnverifiableValue(
                 f"{MODULE}: tool: effect '{effect_id}' ran (state confirmed) "

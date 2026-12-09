@@ -170,7 +170,7 @@ def codes(name: str, group: str, languages: list[str]) -> tuple[list[str], list[
     return languages, []
 
 
-def scaffold(  # noqa: PLR0913 -- one keyword per command-line option
+def scaffold(
     root: Path,
     name: str,
     group: str,

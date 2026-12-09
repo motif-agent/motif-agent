@@ -2,7 +2,7 @@
 
 이 문서는 코어(`motif.agent`)와 Pack(`motif.packs.*`) 전체의 규칙입니다. 규칙은 지금 코드가 따르는 방식을 적은 것이고, 어긋난 곳은 마지막 절 "알려진 예외"에 모았습니다.
 
-- **[CI]** 표시가 있는 규칙은 `make quality`(lint, mypy, 테스트)나 `make dist-check`가 검사합니다. 어기면 CI가 실패합니다. 검사의 정확한 조건, 범위, 예외 목록은 14절 "자동 검사 전체 목록"에 있습니다.
+- **[CI]** 표시가 있는 규칙은 `make quality`(lint, mypy, 테스트), `make dist-check`, 또는 CI의 다른 작업(팩 격리, Postgres, 의존성 감사, 벤치마크)이 검사합니다. 어기면 CI가 실패합니다. 검사의 정확한 조건, 범위, 예외 목록은 14절 "자동 검사 전체 목록"에 있습니다.
 - 표시가 없는 규칙은 리뷰에서 확인합니다.
 - 리뷰는 아래 다섯 가지를 먼저 봅니다.
   1. 모호한 입력은 추측하지 않고 `None`을 돌려주거나 거부하는가
@@ -182,7 +182,10 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ## 3. 공개 API
 
-- 처리 대상은 위치 인자로, 옵션은 키워드 전용 인자(`*` 뒤)로 받습니다. 팩에서는 기본값이 있는 인자가 모두 키워드 전용이고 [CI], bool 인자는 키워드 전용이며 [CI], 위치 인자는 `ctx`를 포함해 4개, 인자는 모두 6개 이하입니다 [CI].
+- 처리 대상은 위치 인자로, 옵션은 키워드 전용 인자(`*` 뒤)로 받습니다.
+  - 기본값이 있는 인자는 키워드 전용입니다 [CI] `MOT101`. 팩은 전부, 코어는 `scripts/shape_baseline.txt`의 기존 개수를 넘지 못합니다.
+  - bool 인자는 키워드 전용입니다 [CI] `FBT001`·`FBT002`. 코어의 `FBT001`은 `pyproject.toml`의 파일별 기준선까지만 허용합니다.
+  - 위치 인자는 `ctx`를 포함해 4개 이하입니다 [CI] `PLR0917`(코어는 파일별 기준선). 인자는 모두 6개 이하입니다(팩 [CI] `PLR0913`).
 - 위치 전용 `/`는 함수를 받는 데코레이터와 래퍼(`ctx.delegate`, `run`/`arun`)에만 씁니다.
 - 비동기가 먼저입니다.
   - 블록은 모두 `async def`이고 첫 인자는 `ctx`입니다.
@@ -208,10 +211,9 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 값의 종류가 정해져 있으면 문자열 대신 타입으로 표현합니다.
   - 상태와 종류: `StrEnum`
   - 작은 결과 표시: `Literal`
-  - 같은 변수를 세 가지 이상의 문자열과 비교하지 않습니다(팩 [CI] `MOT104`).
+  - 같은 변수를 세 가지 이상의 문자열과 비교하지 않습니다([CI] `MOT104`).
   - 중재가 내장 규칙으로 거부한 사유는 `core/mediation/reasons.RefusalReason`, 감사 `decision`은 `sdk/audit/emitter.AuditDecision`(판정·공개·승인·효과 상태 Enum과 `Outcome`)입니다. 사용자가 만든 규칙과 guard는 다른 문자열도 돌려줄 수 있습니다.
 - 함수 인자와 dataclass의 JSON Schema는 `sdk/schema.py` 하나가 만듭니다(구조화 출력, Claude 도구). `Annotated[T, "설명"]`의 문자열은 `description`이 됩니다.
-- 필수가 아닌 옵션 인자는 키워드 전용(`*` 뒤)으로 둡니다.
 - 결과 값은 frozen dataclass로 둡니다.
   - 생성 시 검사는 `__post_init__`에서 합니다.
   - 정규화가 필요하면 `object.__setattr__`를 씁니다.
@@ -221,7 +223,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 필드를 그대로 옮기는 `to_dict()`는 두지 않습니다. 모양이 필드와 다를 때만 `to_dict()`를 두고, `json_value`가 그것을 씁니다(예: `ParsedPeriod`의 ISO 기간, dart `FilingPage`).
   - 숫자 값은 JSON에서 문자열입니다.
 - 상수는 읽기 전용으로 둡니다: `frozenset`, `tuple`, `MappingProxyType` [CI]. JSON으로 내보낼 때는 그 자리에서 `dict(...)`로 바꿉니다. 모듈 전역의 변경 가능한 상태는 두지 않고, 프로세스 단위 등록부는 weakref로만 둡니다.
-- 세 개 이상의 고정 길이 튜플을 돌려주지 않고 dataclass로 돌려줍니다(팩 [CI] `MOT102`).
+- 세 개 이상의 고정 길이 튜플을 돌려주지 않고 dataclass로 돌려줍니다([CI] `MOT102`, 코어는 기준선).
 - 금액과 비율:
   - `Decimal`로 다룹니다. 팩에서는 `float()`를 쓰지 않습니다 [CI].
   - 공개 함수는 `float` 인자를 받지 않습니다(`Decimal`, `int`, 숫자 문자열). 예외는 Verifier가 읽는 출력 JSON의 숫자입니다. 표준 JSON 해석에서 소수는 `float`가 되므로 받되, 곧바로 `Decimal(str(value))`로 바꿉니다(finance `loan/verifiers.py`).
@@ -260,13 +262,13 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - 외부 호출은 `ctx`를 통해서만 합니다. 팩의 HTTP 호출은 `http.client(ctx, provider)`(`from motif.agent.bridge import http`)로 하고, 자격 증명은 `CredentialTransport`로 붙입니다.
 - 현재 시각을 직접 읽지 않습니다 [CI]: `datetime.now`, `date.today`, `utcnow`, `time.time`, `time_ns`. `core/runs/clock.py`의 `wall_clock` 하나만 시각을 읽고, 나머지는 `clock: Clock`을 받거나 `wall_clock`을 기본값으로 씁니다.
-- 무작위 식별자를 직접 만들지 않습니다 [CI]: `uuid1`, `uuid4`, `uuid7`. `core/runs/ids.py`의 `new_id`만 쓰고, 테스트와 재현 실행은 `ids_from(...)`으로 바꿉니다. 비밀 값은 `secrets`로 만듭니다.
   - 시각이 필요한 객체는 `clock: Clock`(`core/runs/clock.py`)을 받습니다.
   - 마감 시간 측정에는 `time.monotonic`을 써도 됩니다.
-- ID는 `uuid.uuid4().hex`로, 토큰은 `secrets.token_hex(<이름>_BYTES)`로 만듭니다.
+- 무작위 식별자를 직접 만들지 않습니다 [CI]: `uuid1`, `uuid4`, `uuid7`. 식별자(run·operation·event·요청)는 `core/runs/ids.py`의 `new_id`로 만들고, 테스트와 재현 실행은 `ids_from(...)`으로 바꿉니다.
+  - 비밀 토큰(승인 요청, permit, 서명 키 ID)은 `secrets.token_hex(<이름>_BYTES)`로 만들고 바꿀 수 없게 둡니다.
 - 스레드 사이에서 공유하는 상태는 `threading.Lock`으로 지킵니다. 블로킹 I/O(파일 저널, 문서 파싱)는 `asyncio.to_thread`나 offload로 이벤트 루프 밖에서 합니다.
-- 루프 안에서 바뀌는 이름은 10개 이하로 두고, 상태는 객체 하나에 담습니다(팩 [CI] `MOT105`).
-- 다섯 번 이상 이어지는 분기 대신 경우별 함수 표를 씁니다(팩 [CI] `MOT106`). 예: ko·en·zh `date.READERS`(정규식 그룹 이름 → 읽는 함수).
+- 루프 안에서 바뀌는 이름은 10개 이하로 두고, 상태는 객체 하나에 담습니다([CI] `MOT105`).
+- 다섯 번 이상 이어지는 분기 대신 경우별 함수 표를 씁니다([CI] `MOT106`). 예: ko·en·zh `date.READERS`(정규식 그룹 이름 → 읽는 함수).
 
 ## 7. 보안과 입력 한도
 
@@ -352,7 +354,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - docstring은 한 줄입니다 [CI]. `_tools.py`만 예외입니다.
   - docstring에는 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 적습니다.
   - 사용 예는 `docs/`에 둡니다.
-- 팩 소스는 순환 복잡도 10 이하이고 [CI], 이름은 ASCII입니다 [CI]. 쓰이지 않는 `noqa`는 두지 않습니다 [CI].
+- 코어와 팩 소스는 순환 복잡도 10 이하, 함수 하나의 분기 12개 이하이고 [CI] `C901`·`PLR0912`, 이름은 ASCII입니다 [CI]. 쓰이지 않는 `noqa`는 두지 않습니다 [CI] `RUF100`. 쓰이지 않는 코드는 지웁니다 [CI] `vulture`.
 
 ## 11. 테스트
 
@@ -375,7 +377,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 영어와 한국어 문서의 코드가 같은지
 - 속성 기반 테스트는 `hypothesis`로 씁니다. `settings(derandomize=True, database=None, deadline=None)`으로 매번 같은 입력을 돌리고 파일을 남기지 않습니다. 대상은 입력 범위가 넓고 성질로 말할 수 있는 코드입니다: JSON 왕복(`tests/core/test_core_properties.py`), 청크가 글자를 빠짐없이 덮음(`tests/blocks/test_blocks_properties.py`), 숫자 읽기(`test_ko_properties.py`), 상환표 합계(`test_finance_properties.py`).
 - 사람이 읽는 출력(추적 mermaid·JSON)은 골든 파일과 비교합니다: `tests/golden.py`의 `assert_golden`, 파일은 `tests/golden/`. 바꿀 때는 `MOTIF_UPDATE_GOLDEN=1`로 다시 쓰고 diff를 리뷰합니다. 실행마다 바뀌는 값(시간, ID)은 `ids_from(CountingIds())`와 치환으로 고정합니다.
-- 식별자(run·operation·event·요청)는 `core/runs/ids.new_id`로 만들고 [CI], 테스트는 `ids_from(CountingIds(...))`로 고정합니다. 비밀 토큰(승인 요청, permit, 서명 키 ID)은 `secrets`로 만들고 고정하지 않습니다.
+- 식별자가 들어가는 결과는 `ids_from(CountingIds(prefix=...))`로 고정해 비교합니다(6절).
 - 돌연변이 테스트: `make mutation`이 `mutmut`으로 `pyproject.toml`의 `[tool.mutmut]` 모듈(`core/digest.py`, `core/values.py`, `core/checks.py`, `core/text.py`)을 바꿔 보고 살아남은 돌연변이를 보여줍니다. 오래 걸려 CI에서는 돌리지 않고, 테스트를 보강할 때 씁니다. 결과는 `mutants/`(git 무시).
 
 ## 12. 문서와 공개 글
@@ -464,7 +466,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | `PLC2401`, `PLC2403` | ASCII 이름, ASCII import 이름 | ○ | ○ | ○ | ○ |
 | `RUF100` | 쓰이지 않는 `noqa` 금지 | ○ | ○ | 팩 tests만 ○ | - |
 
-- **기준선**: 코어의 `PLR0917`, `FBT001`은 지금 위반이 있는 49개 파일에만 파일 단위 예외(`per-file-ignores`)를 두고, 새 파일에는 바로 적용합니다. 위반이 사라진 파일이 목록에 남아 있으면 `tests/project/test_project_ruff_baseline.py`가 실패합니다. `PLR0913`(인자 6개)은 코어의 설정 빌더(`Runtime.local` 등)가 키워드 인자를 많이 받는 설계라 팩에만 적용합니다.
+- **기준선**: 코어의 `PLR0917`, `FBT001`은 지금 위반이 있는 파일(`pyproject.toml`의 `per-file-ignores` 목록)에만 파일 단위 예외(`per-file-ignores`)를 두고, 새 파일에는 바로 적용합니다. 위반이 사라진 파일이 목록에 남아 있으면 `tests/project/test_project_ruff_baseline.py`가 실패합니다. `PLR0913`(인자 6개)은 코어의 설정 빌더(`Runtime.local` 등)가 키워드 인자를 많이 받는 설계라 팩에만 적용합니다.
 - `print`를 쓸 수 있는 코어 파일: `cli/commands.py`, `app/application.py`, `app/trace.py`, `core/runs/forking.py`.
 - `external = ["MOT"]`: `check_shape`의 `# noqa: MOTnnn`을 ruff가 모르는 코드로 보고하지 않습니다.
 
@@ -615,7 +617,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ### 14.10 `scripts/test_pack.py` (CI `packs`)
 
-1. 팩마다 새 가상 환경을 만들고, 코어와 그 팩, 그리고 pytest·pytest-asyncio·pytest-cov만 설치합니다. 버전은 dev 그룹과 같습니다.
+1. 팩마다 새 가상 환경을 만들고, 코어와 그 팩, 그리고 pytest·pytest-asyncio·pytest-cov·hypothesis만 설치합니다. 버전은 dev 그룹과 같습니다. CI는 Python 3.12·3.13·3.14 각각에서 돌립니다.
 2. 설치된 팩이 그 팩 하나뿐인지 확인합니다.
 3. 그 팩의 테스트를 **분기 커버리지 100%** 기준으로 실행합니다.
 

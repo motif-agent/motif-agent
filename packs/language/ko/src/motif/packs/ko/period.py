@@ -43,7 +43,7 @@ WORDS: MappingProxyType[str, Part] = MappingProxyType(
         "반년": ("개월", "months", 6),
     }
 )
-WORD_PATTERN = "|".join(sorted(WORDS, key=len, reverse=True))
+WORD_PATTERN = "|".join(map(re.escape, sorted(WORDS, key=len, reverse=True)))
 PART = re.compile(
     rf"\s*(?:(?P<word>{WORD_PATTERN})|(?P<count>.+?)\s*(?P<unit>{'|'.join(UNITS)}))\s*"
 )

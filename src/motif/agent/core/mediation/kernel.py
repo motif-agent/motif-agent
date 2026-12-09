@@ -6,9 +6,9 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import Any
 
-from motif.agent.core.digest import Snapshot, canonical_json, digest_of_bytes
+from motif.agent.core.checks import require_count
+from motif.agent.core.digest import Snapshot, digest_of_bytes
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.runs.run_identity import OpenRuns
@@ -20,6 +20,7 @@ DEFAULT_POLICY_VERSION = "policy-1"
 class OperationKind(StrEnum):
     INVOKE = "invoke"
     MODEL_CALL = "model_call"
+    SERVICE_CALL = "service_call"
     TOOL_CALL = "tool_call"
     STATE_WRITE = "state_write"
     RELEASE = "release"
@@ -32,10 +33,6 @@ class ExecutionMode(StrEnum):
 
 Route = tuple[OperationKind, str, str]
 MODEL_ACTION = "complete"
-
-
-def json_bytes(value: Any) -> bytes:
-    return canonical_json(value).encode("utf-8")
 
 
 @dataclass(frozen=True)
@@ -124,10 +121,12 @@ class Kernel:
         open_runs: OpenRuns | None = None,
         max_outstanding_permits: int = DEFAULT_MAX_OUTSTANDING_PERMITS,
     ) -> None:
-        if max_outstanding_permits < 1:
-            raise ValueError(
-                "core/mediation/kernel.py: max_outstanding_permits: must be at least 1"
-            )
+        require_count(
+            "core/mediation/kernel.py",
+            "max_outstanding_permits",
+            max_outstanding_permits,
+            at_least=1,
+        )
         self._max_outstanding_permits = max_outstanding_permits
         self._open_runs = open_runs or OpenRuns()
         self._adapters = dict(adapters)

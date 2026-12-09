@@ -9,7 +9,7 @@ import tarfile
 import tempfile
 import tomllib
 import zipfile
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from email.message import Message
 from pathlib import Path
@@ -157,12 +157,19 @@ def artifacts(
     return {name: (dist / wheel, dist / sdist) for name, (wheel, sdist) in expected.items()}
 
 
+def files_under(tree: Path) -> Iterator[Path]:
+    """Every file below ``tree``, following linked folders such as a pack's ``_shared``."""
+    for folder, _, names in os.walk(tree, followlinks=True):
+        for name in names:
+            yield Path(folder) / name
+
+
 def source_files(distribution: Distribution) -> set[str]:
     tree = distribution.sources / distribution.package_prefix.rstrip("/")
     return {
         path.relative_to(distribution.sources).as_posix()
-        for path in tree.rglob("*")
-        if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
+        for path in files_under(tree)
+        if "__pycache__" not in path.parts and path.suffix != ".pyc"
     }
 
 
@@ -263,7 +270,8 @@ def check_sdist(sdist: Path, distribution: Distribution, version: str) -> None:
     missing += sorted(sources - names)[:10]
     tests = sorted(
         path.relative_to(distribution.directory).as_posix()
-        for path in (distribution.directory / "tests").rglob("test_*.py")
+        for path in files_under(distribution.directory / "tests")
+        if path.name.startswith("test_") and path.suffix == ".py"
     )
     missing += [name for name in tests if name not in names]
     if missing or not tests:

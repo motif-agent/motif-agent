@@ -6,6 +6,8 @@ from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
 from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
+from motif.agent.core.checks import require_count
+from motif.agent.core.digest import json_object_in
 from motif.agent.sdk import MODEL_ACTION, Context, OperationKind
 
 EMBED_TASK = "embed"
@@ -26,7 +28,6 @@ class ModelRequest:
 Completion = Callable[[ModelRequest], Awaitable[Mapping[str, Any]]]
 Embed = Callable[[tuple[str, ...]], Awaitable[Sequence[Sequence[float]]]]
 Chat = Callable[[str], Awaitable[str]]
-MAXIMUM_JSON_STARTS = 32
 TASKS_NOT_FOR_CHAT = {
     EMBED_TASK: "cannot answer embedding requests; pass an embedding_model as the embedder",
     PARSE_TASK: (
@@ -92,20 +93,8 @@ def chat_prompt(request: ModelRequest) -> str:
 
 
 def reply_object(reply: str) -> dict[str, Any]:
-    decoder = json.JSONDecoder()
-    start = reply.find("{")
-    for _ in range(MAXIMUM_JSON_STARTS):
-        if start < 0:
-            break
-        try:
-            found, _ = decoder.raw_decode(reply, start)
-        except ValueError:
-            start = reply.find("{", start + 1)
-            continue
-        if isinstance(found, dict):
-            return found
-        start = reply.find("{", start + 1)
-    return {"unparsed_reply": reply}
+    found = json_object_in(reply)
+    return {"unparsed_reply": reply} if found is None else found
 
 
 def chat_model(name: str, chat: Chat) -> ModelProvider:
@@ -126,8 +115,7 @@ def model_response(response: Any) -> Mapping[str, Any]:
 
 
 def require_attempts(attempts: int, module: str) -> None:
-    if attempts < 1:
-        raise ValueError(f"{module}: attempts: must be at least 1")
+    require_count(module, "attempts", attempts, at_least=1)
 
 
 def unit_confidence(value: Any, rejection: type[Exception], module: str) -> float | None:

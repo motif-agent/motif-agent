@@ -276,3 +276,9 @@ def test_a_half_on_its_own_is_refused() -> None:
 def test_a_sign_before_a_currency_symbol_negates_the_amount() -> None:
     read = [(found.text, found.value) for found in number.extract("-$2bn loss, minus €5")]
     assert read == [("-$2bn", Decimal("-2000000000")), ("minus €5", Decimal("-5"))]
+
+
+def test_full_width_digits_are_read_and_other_scripts_are_refused() -> None:
+    assert number.parse("３ million").value == Decimal("3000000")
+    with pytest.raises(ValueError):
+        number.parse("٣ million")

@@ -47,7 +47,9 @@ async def test_a_body_with_duplicate_keys_is_refused() -> None:
         seen.append(request)
         return httpx2.Response(200, json={})
 
-    seam = MediatedHttp("llm", origins=[ANTHROPIC], transport=httpx2.MockTransport(upstream))
+    seam = MediatedHttp(
+        "llm", origins=[ANTHROPIC], transport=httpx2.MockTransport(upstream), kind="model"
+    )
     runtime = Runtime.development(providers=[seam])
     body = b'{"model":"m","tools":[{"type":"code_execution"}],"tools":[]}'
     async with runtime.run("run-1") as ctx:
@@ -90,7 +92,9 @@ async def test_the_proxy_closes_an_idle_connection_without_a_response() -> None:
     async def upstream(request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(200, json={"ok": True})
 
-    seam = MediatedHttp("llm", origins=[ANTHROPIC], transport=httpx2.MockTransport(upstream))
+    seam = MediatedHttp(
+        "llm", origins=[ANTHROPIC], transport=httpx2.MockTransport(upstream), kind="model"
+    )
     runtime = Runtime.development(providers=[seam])
     async with runtime.run("run-1") as ctx:
         async with model_proxy(seam, ctx, api_key="k", read_timeout=0.1) as endpoint:

@@ -6,6 +6,8 @@ import httpx2
 import pytest
 
 from motif.agent import App
+from motif.agent.bridge import http
+from motif.agent.bridge.anthropic import anthropic_client
 from motif.agent.sdk import Context, SdkError
 
 API = "https://api.anthropic.com"
@@ -31,7 +33,7 @@ def upstream(seen: list[httpx2.Request]) -> httpx2.MockTransport:
 
 def app_with_provider(seen: list[httpx2.Request]) -> App:
     app = App.development(audit=None, banner=False, summary=False)
-    app.provider("anthropic", origins=[API], transport=upstream(seen))
+    app.provider("anthropic", origins=[API], transport=upstream(seen), kind="model")
     return app
 
 
@@ -42,7 +44,7 @@ async def test_the_handle_gives_a_mediated_client_that_closes_with_the_run() -> 
 
     @app.agent
     async def fetch(ctx: Context) -> int:
-        client = app.http("anthropic").client(ctx)
+        client = http.client(ctx, "anthropic")
         clients.append(client)
         response = await client.get(f"{API}/ping")
         return response.status_code
@@ -54,18 +56,18 @@ async def test_the_handle_gives_a_mediated_client_that_closes_with_the_run() -> 
     assert other == 200 and clients[0] is not clients[1]
 
 
-async def test_ctx_http_gives_the_same_mediated_client_to_a_block() -> None:
+async def test_http_client_gives_the_same_mediated_client_to_a_block() -> None:
     seen: list[httpx2.Request] = []
     app = app_with_provider(seen)
 
     @app.agent
     async def fetch(ctx: Context) -> int:
-        client = ctx.http("anthropic")
+        client = http.client(ctx, "anthropic")
         return (await client.get(f"{API}/ping")).status_code
 
     @app.agent
     async def unknown(ctx: Context) -> Any:
-        return ctx.http("missing")
+        return http.client(ctx, "missing")
 
     assert await app.arun(fetch) == 200
     assert len(seen) == 1
@@ -78,30 +80,28 @@ async def test_a_disallowed_origin_is_refused_by_the_provider() -> None:
 
     @app.agent
     async def stray(ctx: Context) -> int:
-        client = app.http("anthropic").client(ctx)
+        client = http.client(ctx, "anthropic")
         return (await client.get("https://evil.example/x")).status_code
 
     with pytest.raises(Exception, match="not an allowed upstream"):
         await app.arun(stray)
 
 
-def test_an_unknown_provider_is_refused() -> None:
+def test_a_provider_name_is_registered_once() -> None:
     app = App.development(audit=None, banner=False)
-    with pytest.raises(SdkError, match="not registered"):
-        app.http("anthropic")
-    app.provider("anthropic", origins=[API])
+    app.provider("anthropic", origins=[API], kind="model")
     with pytest.raises(SdkError, match="already registered"):
-        app.provider("anthropic", origins=[API])
+        app.provider("anthropic", origins=[API], kind="model")
 
 
-async def test_ctx_anthropic_returns_a_client_over_the_mediated_transport() -> None:
+async def test_anthropic_client_returns_a_client_over_the_mediated_transport() -> None:
     pytest.importorskip("anthropic")
     seen: list[httpx2.Request] = []
     app = app_with_provider(seen)
 
     @app.agent
     async def ask(ctx: Context) -> str:
-        client = ctx.anthropic(api_key="test-key")
+        client = anthropic_client(ctx, api_key="test-key")
         reply = await client.messages.create(
             model="claude-test", max_tokens=8, messages=[{"role": "user", "content": "hi"}]
         )
@@ -111,28 +111,28 @@ async def test_ctx_anthropic_returns_a_client_over_the_mediated_transport() -> N
     assert json.loads(seen[0].content)["messages"][0]["content"] == "hi"
 
 
-async def test_ctx_anthropic_without_a_registered_provider_names_the_fix() -> None:
+async def test_anthropic_client_without_a_registered_provider_names_the_fix() -> None:
     pytest.importorskip("anthropic")
     app = App.development(audit=None, banner=False, summary=False)
 
     @app.agent
     async def ask(ctx: Context) -> Any:
-        return ctx.anthropic(api_key="test-key")
+        return anthropic_client(ctx, api_key="test-key")
 
     with pytest.raises(SdkError, match="app.provider"):
         await app.arun(ask)
     other = App.development(audit=None, banner=False, summary=False)
-    other.provider("other", origins=[API])
+    other.provider("other", origins=[API], kind="model")
 
     @other.agent
     async def named(ctx: Context) -> Any:
-        return ctx.anthropic(api_key="test-key")
+        return anthropic_client(ctx, api_key="test-key")
 
     with pytest.raises(SdkError, match=r"'anthropic' is not registered; available: \['other'\]"):
         await other.arun(named)
 
 
-async def test_ctx_anthropic_without_the_package_gives_the_install_hint(
+async def test_anthropic_client_without_the_package_gives_the_install_hint(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     app = app_with_provider([])
@@ -145,7 +145,7 @@ async def test_ctx_anthropic_without_the_package_gives_the_install_hint(
 
     @app.agent
     async def ask(ctx: Context) -> Any:
-        return ctx.anthropic()
+        return anthropic_client(ctx)
 
     monkeypatch.setattr(builtins, "__import__", refuse)
     with pytest.raises(SdkError, match=r"motif-agent\[anthropic\]"):
@@ -158,17 +158,17 @@ async def test_a_context_outside_an_app_has_no_providers() -> None:
     runtime = Runtime.development()
     async with runtime.run("loose") as ctx:
         with pytest.raises(SdkError, match="this run has no HTTP providers"):
-            ctx.anthropic()
+            anthropic_client(ctx)
 
 
 async def test_a_run_opened_on_the_runtime_closes_its_clients_too() -> None:
-    from motif.agent.app.http import clients_of
+    from motif.agent.bridge.http import clients_of
 
     app = app_with_provider([])
     opened: list[httpx2.AsyncClient] = []
     for index in range(3):
         async with app.runtime.run(f"request-{index}") as ctx:
-            opened.append(app.http("anthropic").client(ctx))
+            opened.append(http.client(ctx, "anthropic"))
             held = clients_of(ctx)
             assert held.open_count(f"request-{index}") == 1
     assert all(client.is_closed for client in opened)
@@ -180,7 +180,7 @@ async def test_a_failed_run_closes_its_clients() -> None:
     opened: list[httpx2.AsyncClient] = []
     with pytest.raises(ValueError, match="boom"):
         async with app.runtime.run("failing") as ctx:
-            opened.append(app.http("anthropic").client(ctx))
+            opened.append(http.client(ctx, "anthropic"))
             raise ValueError("boom")
     assert opened[0].is_closed
 
@@ -191,7 +191,7 @@ async def test_a_delegated_run_closes_the_clients_it_opened() -> None:
 
     @app.agent
     async def worker(ctx: Context) -> str:
-        opened.append(app.http("anthropic").client(ctx))
+        opened.append(http.client(ctx, "anthropic"))
         return "done"
 
     @app.agent(delegates_to=[worker])
@@ -207,7 +207,7 @@ async def test_a_refused_duplicate_run_leaves_the_active_run_clients_open() -> N
 
     app = app_with_provider([])
     async with app.runtime.run("shared-id") as ctx:
-        client = app.http("anthropic").client(ctx)
+        client = http.client(ctx, "anthropic")
         with pytest.raises(RunIdActive):
             async with app.runtime.run("shared-id"):
                 pass
@@ -219,8 +219,8 @@ async def test_one_client_that_fails_to_close_does_not_keep_the_others_open() ->
     app = app_with_provider([])
     opened: list[httpx2.AsyncClient] = []
     async with app.runtime.run("closing") as ctx:
-        failing = app.http("anthropic").client(ctx)
-        opened.append(app.http("anthropic").client(ctx))
+        failing = http.client(ctx, "anthropic")
+        opened.append(http.client(ctx, "anthropic"))
 
         async def refuse() -> None:
             raise OSError("socket gone")
@@ -240,7 +240,7 @@ async def test_one_client_that_fails_to_close_does_not_keep_the_others_open() ->
         {"verify": False},
     ],
 )
-async def test_ctx_http_refuses_options_that_would_route_around_mediation(
+async def test_http_client_refuses_options_that_would_route_around_mediation(
     options: dict[str, Any],
 ) -> None:
     seen: list[httpx2.Request] = []
@@ -253,7 +253,7 @@ async def test_ctx_http_refuses_options_that_would_route_around_mediation(
         given = {name: other if value == "other" else value for name, value in options.items()}
         if "mounts" in given:
             given["mounts"] = {"all://": other}
-        client = ctx.http("anthropic", **given)
+        client = http.client(ctx, "anthropic", **given)
         return (await client.get(f"{API}/ping")).status_code
 
     with pytest.raises(ValueError, match=r"^bridge/transport.py: client: .* cannot be set"):
@@ -261,13 +261,13 @@ async def test_ctx_http_refuses_options_that_would_route_around_mediation(
     assert seen == [] and bypass == []
 
 
-async def test_ctx_http_takes_request_options_and_ignores_the_environment_proxy() -> None:
+async def test_http_client_takes_request_options_and_ignores_the_environment_proxy() -> None:
     seen: list[httpx2.Request] = []
     app = app_with_provider(seen)
 
     @app.agent
     async def fetch(ctx: Context) -> int:
-        client = ctx.http("anthropic", base_url=API, headers={"x-test": "1"}, timeout=3.0)
+        client = http.client(ctx, "anthropic", base_url=API, headers={"x-test": "1"}, timeout=3.0)
         assert client.trust_env is False
         return (await client.get("/ping", params={"q": "a"})).status_code
 
@@ -277,26 +277,26 @@ async def test_ctx_http_takes_request_options_and_ignores_the_environment_proxy(
 
 
 async def test_a_client_is_refused_once_its_run_has_closed() -> None:
-    from motif.agent.app.http import clients_of
+    from motif.agent.bridge.http import clients_of
 
     app = app_with_provider([])
     async with app.runtime.run("closed") as ctx:
         held = clients_of(ctx)
-    with pytest.raises(SdkError, match=r"^app/http.py: client: .*'closed' is closed"):
-        ctx.http("anthropic")
+    with pytest.raises(SdkError, match=r"^bridge/http.py: client: .*'closed' is closed"):
+        http.client(ctx, "anthropic")
     assert held.open_count("closed") == 0
 
 
-async def test_ctx_http_works_with_a_provider_given_to_the_runtime() -> None:
+async def test_http_client_works_with_a_provider_given_to_the_runtime() -> None:
     from motif.agent.bridge.transport import MediatedHttp
     from motif.agent.sdk import Runtime
 
     seen: list[httpx2.Request] = []
-    provider = MediatedHttp("anthropic", origins=[API], transport=upstream(seen))
+    provider = MediatedHttp("anthropic", origins=[API], transport=upstream(seen), kind="model")
     runtime = Runtime.development(providers=[provider])
     opened: list[httpx2.AsyncClient] = []
     async with runtime.run("direct") as ctx:
-        client = ctx.http("anthropic")
+        client = http.client(ctx, "anthropic")
         opened.append(client)
         assert (await client.get(f"{API}/ping")).status_code == 200
     assert len(seen) == 1 and opened[0].is_closed

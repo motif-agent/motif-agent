@@ -1,4 +1,3 @@
-import json
 from collections.abc import Sequence
 from datetime import date
 
@@ -28,7 +27,7 @@ class DateVerifier:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
-        claimed = iso_date(part_of(json.loads(subject.content), self._field))
+        claimed = iso_date(part_of(subject.value, self._field))
         if claimed is None:
             return VerificationResult(Verdict.FAIL, (Diagnostic("date_invalid", self._field),))
         if not self._within_range(claimed):

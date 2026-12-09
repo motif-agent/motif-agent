@@ -1,5 +1,4 @@
 import asyncio
-import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from enum import StrEnum
@@ -7,7 +6,7 @@ from functools import partial
 from typing import Any, Protocol
 
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
-from motif.agent.core.digest import UnverifiableValue, snapshot_of
+from motif.agent.core.digest import UnverifiableValue, canonical_json, snapshot_of, strict_json
 from motif.agent.core.effects import (
     GLOBAL_EFFECT_PREFIX,
     PRE_DISPATCH_STATES,
@@ -186,7 +185,7 @@ class RunRecord:
         return self.request.digest
 
     def to_json(self) -> str:
-        return json.dumps(
+        return canonical_json(
             {
                 "request": self.request.to_dict(),
                 "identity": self.identity.to_record(),
@@ -198,12 +197,11 @@ class RunRecord:
                     for effect_id, entry in self.effects.items()
                 },
             },
-            sort_keys=True,
         )
 
     @classmethod
     def from_json(cls, text: str) -> "RunRecord":
-        data = json.loads(text)
+        data = strict_json(text)
         record = cls(
             request=ExecutionRequest.from_dict(data["request"]),
             identity=RunIdentity.from_record(data["identity"]),
@@ -389,7 +387,7 @@ async def _run_agent(
         return _AgentRun(ExecutionResult(run_id, status, None, summary), release, owned=owned)
     if isinstance(raw_output, ReleaseResult):
         content = raw_output.content
-        output = None if content is None else json.loads(content)
+        output = None if content is None else strict_json(content)
         raw_output_for_audit: Any = raw_output
     else:
         try:
@@ -399,7 +397,7 @@ async def _run_agent(
                 run_id, ExecutionStatus.FAILED, None, f"output is not JSON serializable: {error}"
             )
             return _AgentRun(result, failure=type(error).__name__, owned=owned)
-        output = json.loads(snapshot.content)
+        output = snapshot.value
         released_as_is = release is not None and release.content == snapshot.content
         raw_output_for_audit = release if released_as_is else raw_output
     review = context.effects_needing_review()

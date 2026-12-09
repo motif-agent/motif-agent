@@ -38,7 +38,7 @@ async def test_app_drain_waits_for_the_run_in_progress_and_refuses_new_ones() ->
 
 def _app_with_provider() -> tuple[App, Any]:
     app = App.development(audit=None, trace=None, banner=False, summary=False)
-    provider = app.provider("p", origins=["https://api.example.test"])
+    provider = app.provider("p", origins=["https://api.example.test"], kind="model")
     closed: list[bool] = []
     original = provider.aclose
 
@@ -93,8 +93,8 @@ async def test_app_aclose_keeps_providers_open_when_drain_seconds_is_invalid() -
 
 async def test_app_aclose_closes_every_provider_even_when_one_fails() -> None:
     app = App.development(audit=None, trace=None, banner=False, summary=False)
-    first = app.provider("a", origins=["https://a.example.test"])
-    second = app.provider("b", origins=["https://b.example.test"])
+    first = app.provider("a", origins=["https://a.example.test"], kind="model")
+    second = app.provider("b", origins=["https://b.example.test"], kind="model")
     closed: list[str] = []
     original = second.aclose
 

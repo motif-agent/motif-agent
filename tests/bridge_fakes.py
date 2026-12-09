@@ -51,7 +51,9 @@ def seam_for(
     inspect: Inspect | None = None,
     resource: str = "llm",
 ) -> MediatedHttp:
-    return MediatedHttp(resource, origins=origins, transport=upstream.transport(), inspect=inspect)
+    return MediatedHttp(
+        resource, origins=origins, transport=upstream.transport(), inspect=inspect, kind="model"
+    )
 
 
 @asynccontextmanager

@@ -95,6 +95,7 @@ class Setup:
                 origins=[dart.ORIGIN],
                 transport=dart.KeyTransport(KEY, upstream=httpx2.MockTransport(upstream)),
                 inspect=self.described.append,
+                kind="service",
             )
 
     def query(self) -> dict[str, list[str]]:
@@ -146,7 +147,7 @@ async def test_filings_are_fetched_through_the_mediated_provider() -> None:
     (described,) = setup.described
     assert described["path"] == "/api/list.json"
     assert "crtfc_key" not in dict(described["query"])
-    assert setup.targets().count("model_call:dart.http") == 2
+    assert setup.targets().count("service_call:dart.http") == 2
     roles = [event.attributes.get("role") for event in setup.sink.events]
     assert roles.count("dart.filing.fetch") == 2
     assert KEY not in setup.audit_text()
@@ -173,7 +174,7 @@ async def test_statement_accounts_are_fetched_for_one_division() -> None:
         "reprt_code": ["11011"],
         "crtfc_key": [KEY],
     }
-    assert "model_call:dart.http" in setup.targets()
+    assert "service_call:dart.http" in setup.targets()
     assert KEY not in setup.audit_text()
 
 
@@ -362,6 +363,7 @@ async def test_an_oversized_response_from_another_transport_is_refused() -> None
         dart.PROVIDER,
         origins=[dart.ORIGIN],
         transport=httpx2.MockTransport(sized(b" " * (transport.MAX_RESPONSE_BYTES + 1))),
+        kind="service",
     )
 
     @setup.app.agent

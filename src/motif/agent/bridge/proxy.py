@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 from motif.agent.bridge.contract import Owned, RequestRefused
 from motif.agent.bridge.transport import MediatedHttp
+from motif.agent.core.checks import require_count
 from motif.agent.core.effects import MediatedContext
 from motif.agent.core.mediation.kernel import MediationDenied
 
@@ -379,6 +380,11 @@ def _checked_upstream(upstream: str) -> str:
         raise ValueError(f"{MODULE}: upstream: must be an absolute http(s) URL")
     if parts.path not in {"", "/"} or parts.query or parts.fragment:
         raise ValueError(f"{MODULE}: upstream: must not carry a path, query or fragment")
+    if parts.username is not None or parts.password is not None:
+        raise ValueError(
+            f"{MODULE}: upstream: must not carry a user name or password; "
+            "the proxy sends the API key itself"
+        )
     return f"{parts.scheme}://{parts.netloc}"
 
 
@@ -397,8 +403,7 @@ async def model_proxy(
         raise ValueError(f"{MODULE}: api_key: must be non-empty")
     if read_timeout <= 0:
         raise ValueError(f"{MODULE}: read_timeout: must be positive")
-    if max_connections < 1:
-        raise ValueError(f"{MODULE}: max_connections: must be at least 1")
+    require_count(MODULE, "max_connections", max_connections, at_least=1)
     upstream = _checked_upstream(upstream)
     if not seam.allows(upstream):
         raise ValueError(f"{MODULE}: upstream: '{upstream}' is not one of the seam's origins")

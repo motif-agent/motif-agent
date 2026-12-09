@@ -5,6 +5,7 @@ lint:
 	uv run ruff format --check src tests scripts $(wildcard packs)
 	uv run python scripts/check_naming.py
 	uv run python scripts/check_boundary.py
+	uv run python scripts/check_shared.py
 	uv run python scripts/check_style.py
 	uv run python scripts/check_shape.py
 	uv run python scripts/check_wording.py

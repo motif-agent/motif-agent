@@ -2,6 +2,8 @@ import json
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, Protocol
 
+from motif.agent.core.digest import json_object_in
+
 
 class ModelRequestLike(Protocol):
     @property
@@ -18,10 +20,6 @@ Completion = Callable[[ModelRequestLike], Awaitable[dict[str, Any]]]
 
 
 class ModelRefused(Exception): ...
-
-
-def install_hint(extra: str) -> str:
-    return f"install the optional dependency with: pip install 'motif-agent[{extra}]'"
 
 
 def positive_timeout(module: str, seconds: float) -> float:
@@ -65,14 +63,8 @@ def schema_instruction(instruction: str, schema: Mapping[str, Any] | None) -> st
 
 
 def reply_object(text: str) -> dict[str, Any]:
-    stripped = text.strip()
-    if stripped.startswith("```") and stripped.endswith("```"):
-        stripped = stripped.removeprefix("```json").removeprefix("```").removesuffix("```")
-    try:
-        parsed = json.loads(stripped)
-    except ValueError:
-        return {"text": text}
-    return parsed if isinstance(parsed, dict) else {"text": text}
+    found = json_object_in(text)
+    return {"text": text} if found is None else found
 
 
 def with_usage(reply: dict[str, Any], input_tokens: int, output_tokens: int) -> dict[str, Any]:

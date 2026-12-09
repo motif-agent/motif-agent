@@ -247,3 +247,10 @@ def test_the_trace_function_matches_the_cli_and_counts_spans(spans_file: Path) -
     assert trace.run_id == "demo"
     assert len(trace.roots) == 1
     assert build_span_trace(read_spans(spans_file), "nobody").roots == ()
+
+
+def test_a_deeply_nested_line_is_reported_as_invalid_not_raised(tmp_path: Path) -> None:
+    path = tmp_path / "deep.jsonl"
+    path.write_text("[" * 100_000 + "]" * 100_000 + "\n", encoding="utf-8")
+    read = read_spans(path)
+    assert read.spans == () and read.invalid_lines == (1,)

@@ -14,7 +14,7 @@ from collections.abc import (
 )
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Literal
@@ -76,7 +76,7 @@ from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.policy.bundle import layer_to_json
 from motif.agent.core.policy.layers import PolicyLayer
-from motif.agent.core.runs.clock import Clock
+from motif.agent.core.runs.clock import Clock, wall_clock
 from motif.agent.core.runs.run_identity import (
     RUN_CAPACITY_EXCEEDED,
     RUN_ID_ACTIVE,
@@ -192,10 +192,6 @@ class RuntimeHealth:
 
 
 RECEIPT_TTL = timedelta(minutes=5)
-
-
-def wall_clock() -> datetime:
-    return datetime.now(UTC)
 
 
 @dataclass(frozen=True)

@@ -6,6 +6,7 @@ from typing import Any
 from motif.agent.blocks.common import float_of
 from motif.agent.blocks.repository.provider import ResponseInvalid
 from motif.agent.blocks.repository.search import Document
+from motif.agent.core.checks import require_count
 
 MAX_QUERY_CHARS = 4096
 MAX_DOCUMENTS = 100
@@ -19,8 +20,7 @@ class RerankResponseInvalid(ResponseInvalid): ...
 def valid_documents(query: str, documents: Sequence[Document], limit: int) -> None:
     if not isinstance(query, str) or not query.strip() or len(query) > MAX_QUERY_CHARS:
         raise ValueError("blocks/rerank/service.py: query: must be 1 to 4096 characters")
-    if limit < 1:
-        raise ValueError("blocks/rerank/service.py: limit: must be at least 1")
+    require_count("blocks/rerank/service.py", "limit", limit, at_least=1)
     if len(documents) > MAX_DOCUMENTS:
         raise ValueError("blocks/rerank/service.py: documents: at most 100 documents")
     if any(

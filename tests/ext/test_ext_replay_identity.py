@@ -136,38 +136,20 @@ def write_legacy(directory: Path, number: int, request: bytes, response: bytes) 
     (directory / name).write_bytes(document.encode())
 
 
-async def test_an_old_recording_is_read_in_legacy_digest_only_mode_for_one_named_route(
+async def test_an_old_recording_without_a_route_is_refused_with_the_fix(
     tmp_path: Path,
 ) -> None:
     write_legacy(tmp_path, 1, b"q", b"first")
-    write_legacy(tmp_path, 2, b"q", b"second")
-    vault = file_vault(tmp_path)
-
-    unnamed = Replayer(vault)
-    with pytest.raises(ReplayMiss, match="legacy_route"):
-        await unnamed.adapter()(b"q", CRM)
-
-    legacy = Replayer(vault, legacy_route=CRM.route)
-    replay = legacy.adapter()
-    assert await replay(b"q", CRM) == b"first"
-    assert await replay(b"q", CRM) == b"second"
-    with pytest.raises(ReplayMiss):
-        await replay(b"q", BILLING)
-    assert (legacy.hits, legacy.misses) == (2, 1)
+    replay = Replayer(file_vault(tmp_path)).adapter()
+    with pytest.raises(RecordingCorrupt, match="cannot be read"):
+        await replay(b"q", CRM)
 
 
-async def test_new_recordings_are_never_matched_across_routes_even_in_legacy_mode(
-    tmp_path: Path,
-) -> None:
-    vault = file_vault(tmp_path)
+def test_the_corrupt_old_recording_names_its_format() -> None:
+    from motif.agent.ext.replay.recording import _stored_identity
 
-    async def crm(content: bytes, op: Operation) -> bytes:
-        return b"crm"
-
-    await Recorder(vault, RecordingLedger(), clock, label="rec").wrap(crm)(b"q", CRM)
-    replay = Replayer(vault, legacy_route=BILLING.route).adapter()
-    with pytest.raises(ReplayMiss):
-        await replay(b"q", BILLING)
+    with pytest.raises(ValueError, match="recordings without a route are no longer read"):
+        _stored_identity({"call_id": "old-1"})
 
 
 @pytest.mark.parametrize(

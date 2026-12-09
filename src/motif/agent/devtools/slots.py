@@ -40,6 +40,8 @@ def route_slot_kind(route: Route) -> str:
     kind = route[0]
     if kind is OperationKind.MODEL_CALL:
         return "model"
+    if kind is OperationKind.SERVICE_CALL:
+        return "service"
     if kind is OperationKind.TOOL_CALL:
         return "tool"
     return str(kind)

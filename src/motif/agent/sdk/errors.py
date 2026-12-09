@@ -53,6 +53,10 @@ def effect_fields(error: BaseException) -> dict[str, str | bool | None] | None:
     }
 
 
+def install_hint(extra: str) -> str:
+    return f"install the optional dependency with: pip install 'motif-agent[{extra}]'"
+
+
 class SdkError(Exception): ...
 
 

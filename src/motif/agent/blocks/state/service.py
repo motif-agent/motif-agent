@@ -1,18 +1,18 @@
 import copy
-import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Self
 
 from motif.agent.blocks.common import is_empty
+from motif.agent.core.digest import json_copy
 
 STATE_FIELDS = frozenset({"slots", "turn"})
 
 
 def json_copy_or_none(value: Any) -> tuple[Any] | None:
     try:
-        copied = json.loads(json.dumps(value, allow_nan=False))
+        copied = json_copy(value)
     except (TypeError, ValueError):
         return None
     return (copied,) if copied == value else None

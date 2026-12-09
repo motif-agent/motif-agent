@@ -51,10 +51,10 @@ NEGATIVE = ("负", "負", "-", "−")
 SIGN_BEFORE = re.compile(r"(?:(?<![0-9A-Za-z.,])[-−]|[负負])$")
 HALF_WIDTH = MappingProxyType(str.maketrans("０１２３４５６７８９，．", "0123456789,."))
 BIG = "".join(BIG_UNITS)
-ABOUT_UNIT = re.compile(rf"(?<=[\d{HANZI}])[{ABOUT}](?=[{BIG}])")
+ABOUT_UNIT = re.compile(rf"(?<=[0-9{HANZI}])[{ABOUT}](?=[{BIG}])")
 INSIDE = rf"[{POINTS}](?=[{''.join(POSITIONAL)}])|[{ABOUT}](?=[{BIG}])"
 PIECE = re.compile(rf"(?P<arabic>{ARABIC})|(?P<hanzi>[{HANZI}])|(?P<inside>{INSIDE})")
-CANDIDATE = re.compile(rf"(?<![\d.,])(?:{ARABIC}|[{HANZI}])(?:{ARABIC}|[{HANZI}]|{INSIDE})*")
+CANDIDATE = re.compile(rf"(?<![0-9.,])(?:{ARABIC}|[{HANZI}])(?:{ARABIC}|[{HANZI}]|{INSIDE})*")
 COUNTERS = (
     "个",
     "個",

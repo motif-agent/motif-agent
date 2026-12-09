@@ -75,7 +75,7 @@ def test_the_core_offers_each_pack_as_an_extra_and_all_of_them() -> None:
     assert sorted(extras["all"]) == sorted(pins.values())
     assert "entry-points" not in PROJECT["project"]
     uv = PROJECT["tool"]["uv"]
-    assert uv["workspace"] == {"members": ["packs/*/*"]}
+    assert uv["workspace"] == {"members": ["packs/*/*"], "exclude": ["packs/_shared/*"]}
     for pack in PACKS:
         assert uv["sources"][f"motif-pack-{pack.name}"] == {"workspace": True}
         assert f"motif-pack-{pack.name}" in PROJECT["dependency-groups"]["dev"]

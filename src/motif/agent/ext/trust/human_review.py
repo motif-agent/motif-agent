@@ -1,4 +1,3 @@
-import json
 from dataclasses import dataclass
 from typing import Any
 
@@ -9,7 +8,7 @@ from motif.agent.core.assurance.receipt import (
     VerificationMethod,
     VerificationResult,
 )
-from motif.agent.core.digest import Snapshot, snapshot_of
+from motif.agent.core.digest import Snapshot, snapshot_of, strict_json
 from motif.agent.core.mediation.authorization import ApprovalLedger, ApprovalRequest, Decision
 from motif.agent.core.mediation.kernel import MediationDenied, Operation, OperationKind, Route
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
@@ -55,8 +54,8 @@ class _MalformedReview(ValueError):
 
 def _review_in(item: Snapshot) -> _Review | None:
     try:
-        document = json.loads(item.content)
-    except ValueError:
+        document = strict_json(item.content)
+    except (ValueError, RecursionError):
         return None
     if not isinstance(document, dict) or EVIDENCE_KEY not in document:
         return None

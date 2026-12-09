@@ -7,10 +7,9 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import replace
 from inspect import iscoroutinefunction
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from motif.agent.app.build import AppParts, build_runtime, check_settings
-from motif.agent.app.http import HttpHandle, ProviderClients, attach
 from motif.agent.app.module import Module
 from motif.agent.app.posture import (
     DEVELOPMENT_AUDIT_PATH,
@@ -23,6 +22,7 @@ from motif.agent.app.posture import (
 )
 from motif.agent.app.registry import Registrar, ToolDeclaration
 from motif.agent.app.trace import development_trace, secure_trace
+from motif.agent.bridge.http import ProviderClients, attach
 from motif.agent.core.assurance.release import ReleaseResult
 from motif.agent.core.audit import AuditSink
 from motif.agent.core.effects import EffectJournal
@@ -213,25 +213,21 @@ class App(Registrar):
         name: str,
         *,
         origins: Iterable[str],
+        kind: Literal["model", "service"],
         transport: Any = None,
         inspect: Callable[[Any], None] | None = None,
     ) -> Any:
+        """``kind="model"`` audits calls as model calls, ``"service"`` as service calls."""
         from motif.agent.bridge.transport import MediatedHttp
 
         self._ensure_open("provider")
         if name in self._providers:
             raise SdkError(f"{MODULE}: provider: '{name}' is already registered")
-        provider = MediatedHttp(name, origins=origins, transport=transport, inspect=inspect)
+        provider = MediatedHttp(
+            name, origins=origins, kind=kind, transport=transport, inspect=inspect
+        )
         self._providers[name] = provider
         return provider
-
-    def http(self, name: str) -> HttpHandle:
-        if name not in self._providers:
-            raise SdkError(
-                f"{MODULE}: http: provider '{name}' is not registered; "
-                f"available: {sorted(self._providers)}"
-            )
-        return HttpHandle(name)
 
     def include(self, module: Module) -> None:
         self._ensure_open("include")

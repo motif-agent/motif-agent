@@ -8,7 +8,6 @@ from openai import AsyncOpenAI
 
 from motif.agent.ext.integrations.providers.contract import (
     checked_options,
-    install_hint,
     positive_timeout,
     reply_object,
     texts_of,
@@ -20,6 +19,7 @@ from motif.agent.ext.integrations.providers.openai import (
     openai_completion,
     openai_embedding,
 )
+from motif.agent.sdk.errors import install_hint
 
 
 @dataclass
@@ -79,6 +79,9 @@ def test_contract_helpers() -> None:
         ('{"a": 1}', {"a": 1}),
         ('  ```json\n{"a": 2}\n```  ', {"a": 2}),
         ('```\n{"a": 3}\n```', {"a": 3}),
+        ('Here it is: {"a": 4} done', {"a": 4}),
+        ('```JSON\n{"a": 5}\n```', {"a": 5}),
+        ('[{"a": 6}]', {"a": 6}),
         ("[1, 2]", {"text": "[1, 2]"}),
         ("plain words", {"text": "plain words"}),
         ("", {"text": ""}),

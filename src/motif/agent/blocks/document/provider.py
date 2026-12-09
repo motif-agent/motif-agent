@@ -18,6 +18,7 @@ from motif.agent.blocks.document.service import (
 )
 from motif.agent.blocks.repository.provider import JsonProvider
 from motif.agent.sdk import Context, OperationKind
+from motif.agent.sdk.errors import install_hint
 
 PARSE_ACTION = "parse"
 type Parsing = Callable[["ParseRequest"], Awaitable[Mapping[str, Any]]]
@@ -108,8 +109,9 @@ def _parser_module(module: str, extra: str) -> Any:
     except ModuleNotFoundError as error:
         if error.name != module.partition(".")[0]:
             raise
-        hint = f"pip install 'motif-agent[{extra}]'"
-        raise ImportError(f"blocks/document/provider.py: {module}: install with {hint}") from error
+        raise ImportError(
+            f"blocks/document/provider.py: {module}: {install_hint(extra)}"
+        ) from error
 
 
 def _convert_pdf(request: ParseRequest) -> Mapping[str, Any]:

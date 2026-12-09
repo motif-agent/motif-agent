@@ -2,6 +2,7 @@ import re
 from types import MappingProxyType
 
 from motif.agent.contracts import Validation
+from motif.packs.kr._shared.digits import ascii_digits
 
 MODULE = "packs/kr/phone.py"
 SEPARATORS = re.compile(r"[-.\s()]")
@@ -26,7 +27,7 @@ PREFIXES: MappingProxyType[str, tuple[int, ...]] = MappingProxyType(
         **dict.fromkeys(AREA_CODES, (7, 8)),
     }
 )
-REPRESENTATIVE = re.compile(r"^1[568]\d{6}$")
+REPRESENTATIVE = re.compile(r"^1[568][0-9]{6}$")
 COUNTRY_CODE = "+82"
 INTERNATIONAL_CODE = "0082"
 LINE_DIGITS = 4
@@ -57,6 +58,7 @@ def validate(text: str) -> Validation:
     """Mobile, area, 070, 080, 060, 050x and 15xx/16xx/18xx numbers; a valid one may be unused."""
     if not isinstance(text, str):
         raise ValueError(f"{MODULE}: text: must be a string")
+    text = ascii_digits(text)
     digits = _digits(text)
     formatted = _formatted(digits) if digits.isascii() and digits.isdigit() else None
     if formatted is None:

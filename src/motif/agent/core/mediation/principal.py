@@ -4,9 +4,11 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
+from motif.agent.core.checks import require_count
+from motif.agent.core.digest import canonical_bytes
 from motif.agent.core.mediation.permission_value import Permission, permissions_to_json
 from motif.agent.core.runs.clock import Clock
-from motif.agent.core.signing import SignatureVerifier, canonical_bytes, signature_holds
+from motif.agent.core.signing import SignatureVerifier, signature_holds
 
 MAX_DELEGATION_DEPTH = 4
 
@@ -90,8 +92,7 @@ def replay_entry_fits(key: str, run_id: str) -> bool:
 
 
 def require_replay_limits(module: str, max_entries: int) -> None:
-    if max_entries < 1:
-        raise ValueError(f"{module}: max_entries: must be at least 1")
+    require_count(module, "max_entries", max_entries, at_least=1)
 
 
 class ReplayGuard(Protocol):

@@ -1,5 +1,4 @@
 import itertools
-import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -13,12 +12,13 @@ from motif.agent.blocks.classify.service import (
     classify_by_rules,
 )
 from motif.agent.blocks.repository.model import ModelProvider
+from motif.agent.core.digest import canonical_json
 from motif.agent.sdk import Context, block
 
 
 def key_of(subject: str | Mapping[str, Any]) -> str:
     try:
-        return json.dumps(subject, sort_keys=True, ensure_ascii=False, allow_nan=False)
+        return canonical_json(subject)
     except (TypeError, ValueError) as error:
         raise ValueError(
             "blocks/batch/block.py: texts: every input must be a JSON value"

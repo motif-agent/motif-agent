@@ -364,7 +364,7 @@ async def test_shutdown_cancels_a_request_still_waiting_on_upstream() -> None:
         await asyncio.Event().wait()
         raise AssertionError("unreachable")
 
-    seam = MediatedHttp("llm", origins=[API], transport=httpx2.MockTransport(hang))
+    seam = MediatedHttp("llm", origins=[API], transport=httpx2.MockTransport(hang), kind="model")
     async with running(seam) as ctx:
         async with model_proxy(seam, ctx, api_key=REAL_KEY) as endpoint:
             reader, writer = await open_raw(endpoint)
@@ -387,6 +387,10 @@ async def test_shutdown_cancels_a_request_still_waiting_on_upstream() -> None:
         ({"upstream": "https://"}, "upstream: must be an absolute http"),
         ({"upstream": f"{API}?x=1"}, "upstream: must not carry a path"),
         ({"upstream": f"{API}#f"}, "upstream: must not carry a path"),
+        (
+            {"upstream": "https://user:secret@api.anthropic.com"},
+            "upstream: must not carry a user name or password",
+        ),
         (
             {"upstream": "http://api.anthropic.com"},
             "upstream: .http://api.anthropic.com. is not one of the seam.s origins",

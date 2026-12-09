@@ -1,4 +1,3 @@
-import json
 from collections.abc import Sequence
 from typing import Self
 
@@ -56,7 +55,7 @@ class PiiVerifier:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
-        released = json.loads(subject.content)
+        released = subject.value
         found = dict.fromkeys(
             (self._without_pii(path), finding.kind)
             for path, text in selected_strings(released, self._fields, "")

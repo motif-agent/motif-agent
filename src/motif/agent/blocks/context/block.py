@@ -1,8 +1,8 @@
 from collections.abc import Sequence
 
-from motif.agent.blocks.common import is_count
 from motif.agent.blocks.context.service import Measure, Packed, packed
 from motif.agent.blocks.repository.search import Document
+from motif.agent.core.checks import is_count
 from motif.agent.sdk import Context, block
 
 

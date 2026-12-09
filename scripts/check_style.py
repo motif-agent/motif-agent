@@ -28,13 +28,8 @@ TIME_READS = frozenset({"time", "time_ns"})
 MUTABLE = (ast.Dict, ast.List, ast.Set, ast.DictComp, ast.ListComp, ast.SetComp)
 MUTABLE_CALLS = frozenset({"dict", "list", "set"})
 CONSTANT = re.compile(r"^[A-Z][A-Z0-9_]*$")
-CLOCK_OWNERS = frozenset(
-    {
-        "agent/core/policy/bundle.py",
-        "agent/devtools/manifest.py",
-        "agent/sdk/execution/runtime.py",
-    }
-)
+CLOCK_OWNERS = frozenset({"agent/core/runs/clock.py"})
+JSON_OWNER = "agent/core/digest.py"
 RAISED = frozenset({"ValueError", "TypeError", "SdkError"})
 MAX_PACK_MODULE_LINES = 300
 MAX_TOOLS_LINES = 150
@@ -92,6 +87,8 @@ def module_paths() -> frozenset[str]:
     return frozenset(found | {path.removeprefix("agent/") for path in found})
 
 
+ANY_DIGIT = "\\d"
+STRING_TOKENS = frozenset({tokenize.STRING, getattr(tokenize, "FSTRING_MIDDLE", tokenize.STRING)})
 COMPUTED_PREFIX = re.compile(r"^\{([^{}]+)\}:")
 COMPUTED_PATHS = frozenset(
     {"BLOCK", "MODULE", "module", "policy.module", "self.module", "source_file"}
@@ -134,10 +131,40 @@ def message_problems(path: Path, known: frozenset[str]) -> Iterator[str]:
 
 
 def pack_problems(path: Path) -> Iterator[str]:
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+    source = path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "float":
             yield f"{relative(path)}:{node.lineno}: float() in a pack; amounts are Decimal"
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        if token.type in STRING_TOKENS and ANY_DIGIT in token.string:
+            yield (
+                f"{relative(path)}:{token.start[0]}: \\d in a pack matches the digits of every "
+                "script; write [0-9] and fold full-width digits with _shared.digits"
+            )
+
+
+def reads_json(node: ast.AST) -> bool:
+    if isinstance(node, ast.Name | ast.Attribute):
+        return (node.id if isinstance(node, ast.Name) else node.attr) == "JSONDecoder"
+    if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+        return False
+    target = node.func
+    if getattr(target.value, "id", None) == "json" and target.attr in {"load", "loads"}:
+        return True
+    return target.attr == "json" and not node.args and not node.keywords
+
+
+def json_problems(path: Path) -> Iterator[str]:
+    if motif_relative(path, ROOT, SOURCE) == JSON_OWNER:
+        return
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if reads_json(node):
+            line = getattr(node, "lineno", 0)
+            yield (
+                f"{relative(path)}:{line}: read JSON with strict_json or json_value_of "
+                "from motif.agent.core.digest"
+            )
 
 
 def mutable_problems(path: Path) -> Iterator[str]:
@@ -285,6 +312,7 @@ def problems() -> list[str]:
     for path in python_files(ROOT / "src", *(project.directory / "src" for project in projects)):
         found += docstring_problems(path)
         found += clock_problems(path)
+        found += json_problems(path)
         found += message_problems(path, known)
     for path in python_files(*(directory for _, directory in pack_sources(ROOT))):
         found += pack_problems(path)

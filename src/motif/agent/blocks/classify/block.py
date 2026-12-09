@@ -10,7 +10,7 @@ from motif.agent.blocks.classify.service import (
     classify_by_model,
     classify_by_rules,
 )
-from motif.agent.blocks.common import comparable, compiled_pattern
+from motif.agent.blocks.common import comparable, require_compilable
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.sdk import Context, block
 
@@ -21,14 +21,6 @@ def labels_of(labels: Sequence[Label | str]) -> tuple[Label, ...]:
     if isinstance(labels, str):
         raise ValueError("blocks/classify/block.py: labels: must be a sequence, not one string")
     return tuple(Label(label) if isinstance(label, str) else label for label in labels)
-
-
-def require_compilable(rules: Rules) -> None:
-    for name, patterns in rules.items():
-        for pattern in patterns:
-            compiled_pattern(
-                pattern, f"blocks/classify/block.py: rules: label '{name}' has an invalid pattern"
-            )
 
 
 def require_consistent_arguments(
@@ -47,7 +39,7 @@ def require_consistent_arguments(
     if rules is not None and not set(rules) <= set(names):
         raise ValueError("blocks/classify/block.py: rules: name a label that is not a candidate")
     if rules is not None:
-        require_compilable(rules)
+        require_compilable(rules, "blocks/classify/block.py: rules: label")
     if rules is not None and not all(isinstance(text, str) for text in texts):
         raise ValueError("blocks/classify/block.py: text: rules need a string input")
     if prompt is not None and model is None:

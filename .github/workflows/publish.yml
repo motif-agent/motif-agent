@@ -34,7 +34,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           version="${TAG#v}"
-          packs=$(find packs -mindepth 2 -maxdepth 2 -type d | wc -l)
+          packs=$(find packs -mindepth 3 -maxdepth 3 -name pyproject.toml | wc -l)
           expected=$(( (packs + 1) * 2 ))
           count=0
           for file in dist/*; do

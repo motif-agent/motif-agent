@@ -10,11 +10,13 @@ from dataclasses import dataclass
 from types import TracebackType
 from typing import Any, Literal, Protocol, Self
 
+from motif.agent.core.checks import require_count
 from motif.agent.core.effects import DefinitelyNotExecuted
 from motif.agent.core.mediation.permission_value import Permission
+from motif.agent.sdk.errors import install_hint
 
 MODULE = "ext/integrations/mcp.py"
-INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[mcp]'"
+INSTALL_HINT = install_hint("mcp")
 NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{0,63}")
 DEFAULT_MAX_RESULT_BYTES = 1024 * 1024
 DEFAULT_CONNECT_TIMEOUT_SECONDS = 10.0
@@ -114,8 +116,7 @@ class McpToolset:
     ) -> None:
         if not NAME.fullmatch(resource) or "." in resource:
             raise ValueError(f"{MODULE}: resource: '{resource}' must match [A-Za-z][A-Za-z0-9_-]")
-        if max_result_bytes < 1:
-            raise ValueError(f"{MODULE}: max_result_bytes: must be at least 1")
+        require_count(MODULE, "max_result_bytes", max_result_bytes, at_least=1)
         for name in allow:
             if not NAME.fullmatch(name):
                 raise ValueError(f"{MODULE}: {resource}: tool name '{name}' is not a route name")

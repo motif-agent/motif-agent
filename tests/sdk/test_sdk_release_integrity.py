@@ -10,6 +10,7 @@ import pytest
 from motif.agent.core.assurance.receipt import Receipt
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.policy.layers import PolicyLayer
+from motif.agent.core.runs.clock import wall_clock
 from motif.agent.sdk import (
     Context,
     ReleaseDecision,
@@ -26,7 +27,6 @@ from motif.agent.sdk import (
 )
 from motif.agent.sdk.agents.agent_calls import MAX_RESULT_DEPTH, adopt_receipts
 from motif.agent.sdk.execution.development import declared_registry
-from motif.agent.sdk.execution.runtime import wall_clock
 from motif.agent.sdk.execution.scopes import ReceiptShelf, RecentDigests
 from multi_agent_support import Recorded, counting
 

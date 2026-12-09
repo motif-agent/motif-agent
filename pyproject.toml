@@ -64,6 +64,7 @@ all = [
 
 [tool.uv.workspace]
 members = ["packs/*/*"]
+exclude = ["packs/_shared/*"]
 
 [tool.uv.sources]
 motif-agent = { workspace = true }
@@ -180,10 +181,6 @@ mypy_path = [
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["fastapi", "fastapi.*", "starlette", "starlette.*"]
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
 module = ["ext.test_ext_fastapi"]
 disallow_untyped_decorators = false
 
@@ -201,4 +198,4 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests", "packs"]
 pythonpath = ["scripts"]
-addopts = "--strict-markers"
+addopts = "--strict-markers --ignore=packs/_shared"

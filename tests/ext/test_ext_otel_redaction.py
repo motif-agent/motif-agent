@@ -57,7 +57,7 @@ async def exchange(
         audit=None,
         runtime_options={"trace_link": bridge, "observers": [bridge]},
     )
-    http = app.provider("llm", origins=[API], transport=httpx2.MockTransport(handler))
+    http = app.provider("llm", origins=[API], transport=httpx2.MockTransport(handler), kind="model")
     async with app.runtime.run("run-1") as ctx:
         async with http.client(ctx) as client:
             try:

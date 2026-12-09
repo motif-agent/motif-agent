@@ -17,6 +17,8 @@ from typing import TYPE_CHECKING, Any, cast
 from motif.agent.core.assurance.receipt import Verdict
 from motif.agent.core.assurance.release import ReleaseDecision
 from motif.agent.core.audit import AuditEvent, AuditEventType
+from motif.agent.core.checks import require_count
+from motif.agent.core.digest import strict_json
 from motif.agent.ext.fileio import (
     OWNER_ONLY_MODE,
     group_or_other_access,
@@ -25,6 +27,7 @@ from motif.agent.ext.fileio import (
 )
 from motif.agent.ext.redaction import Redactor, observable
 from motif.agent.sdk.audit.emitter import FailureTally
+from motif.agent.sdk.errors import install_hint
 
 if TYPE_CHECKING:
     from opentelemetry.metrics import MeterProvider
@@ -43,8 +46,8 @@ EVENT_ATTRIBUTE_PREFIX = "agent.attr."
 UNFINISHED = "unfinished"
 DEFAULT_MAX_OPEN_RUNS = 1024
 ENDED_RUNS_PER_OPEN_RUN = 4
-INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[otel]'"
-FILE_INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[otel-file]'"
+INSTALL_HINT = install_hint("otel")
+FILE_INSTALL_HINT = install_hint("otel-file")
 INPUT_ATTRIBUTE = "input.value"
 OUTPUT_ATTRIBUTE = "output.value"
 DEFAULT_MAX_VALUE_CHARS = 4096
@@ -218,6 +221,7 @@ def release_attributes(event: AuditEvent) -> dict[str, str]:
         "decision": event.decision,
         "reason_code": event.reason_code,
         "required_dimensions": event.attributes.get("required_dimensions"),
+        "enforced": event.attributes.get("enforced"),
     }
     attributes.update({f"{MOTIF_PREFIX}{k}": v for k, v in values.items() if v is not None})
     return attributes
@@ -253,10 +257,8 @@ class OtelBridge:
         redact: Callable[[str], str] | None = None,
         max_value_chars: int = DEFAULT_MAX_VALUE_CHARS,
     ) -> None:
-        if max_open_runs < 1:
-            raise ValueError("ext/integrations/otel.py: max_open_runs: must be at least 1")
-        if max_value_chars < 1:
-            raise ValueError("ext/integrations/otel.py: max_value_chars: must be at least 1")
+        require_count("ext/integrations/otel.py", "max_open_runs", max_open_runs, at_least=1)
+        require_count("ext/integrations/otel.py", "max_value_chars", max_value_chars, at_least=1)
         self._record_calls = record_calls and capture_bodies
         self._redact = redact
         self._max_value_chars = max_value_chars
@@ -533,8 +535,7 @@ def observe[**P, R](
     max_chars: int = DEFAULT_MAX_VALUE_CHARS,
     tracer_provider: "TracerProvider | None" = None,
 ) -> Callable[[Callable[P, R]], Callable[P, R]]:
-    if max_chars < 1:
-        raise ValueError("ext/integrations/otel.py: observe: max_chars: must be at least 1")
+    require_count("ext/integrations/otel.py: observe", "max_chars", max_chars, at_least=1)
     try:
         from opentelemetry import trace
         from opentelemetry.trace import StatusCode
@@ -634,7 +635,7 @@ def _bare_context(context: object) -> None:
 
 
 def span_line(span: "ReadableSpan") -> bytes:
-    record = json.loads(span.to_json(indent=None))
+    record = strict_json(span.to_json(indent=None))
     _bare_context(record.get("context"))
     record["parent_id"] = _bare_hex(record.get("parent_id"))
     for link in record.get("links") or ():

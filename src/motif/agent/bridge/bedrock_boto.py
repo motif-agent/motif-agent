@@ -1,14 +1,20 @@
 import asyncio
-import base64
-import json
 import urllib.parse
 import uuid
 from collections.abc import Callable, Iterator
 from typing import Any, cast
 
-from motif.agent.bridge.contract import HTTP_ACTION, Inspect, RequestRefused, strict_json
+from motif.agent.bridge.contract import (
+    HTTP_ACTION,
+    Inspect,
+    RequestRefused,
+    encoded_reply,
+    reply_body,
+)
+from motif.agent.core.digest import strict_json
 from motif.agent.core.effects import MediatedContext
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
+from motif.agent.sdk.errors import install_hint
 
 MODULE = "bridge/bedrock_boto.py"
 
@@ -17,8 +23,7 @@ try:
     from botocore.httpsession import URLLib3Session  # type: ignore[import-untyped]
 except ImportError as error:
     raise ImportError(
-        f"{MODULE}: botocore: package is not installed; "
-        "install it with: pip install 'motif-agent[bedrock]'"
+        f"{MODULE}: botocore: package is not installed; {install_hint('bedrock')}"
     ) from error
 
 BEDROCK_HEADER_PREFIX = "x-amzn-bedrock-"
@@ -150,11 +155,11 @@ class MediatedBoto:
             request.url,
             reply["status"],
             {name: value for name, value in reply["headers"]},
-            _ReplayedBody(base64.b64decode(reply["body"])),
+            _ReplayedBody(reply_body(reply)),
         )
 
     async def _send(self, content: bytes, operation: Operation) -> bytes:
-        described = json.loads(content)
+        described = strict_json(content)
         pending = self._pending.get(described["token"])
         if pending is None:
             raise RequestRefused(f"{MODULE}: request: no pending request for this operation")
@@ -163,9 +168,4 @@ class MediatedBoto:
             self._inspect(described)
         response = await asyncio.to_thread(upstream, request)
         body = await asyncio.to_thread(lambda: response.content)
-        reply = {
-            "status": response.status_code,
-            "headers": [[name, value] for name, value in response.headers.items()],
-            "body": base64.b64encode(body).decode("ascii"),
-        }
-        return json.dumps(reply).encode("utf-8")
+        return encoded_reply(response.status_code, response.headers.items(), body)

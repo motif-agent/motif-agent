@@ -1,4 +1,3 @@
-import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -67,7 +66,7 @@ class GuardrailVerifier:
                 await calls.invoke(judge.name, MODEL_ACTION, request_payload(request))
             )
 
-        checked_value = part_of(json.loads(subject.content), self._field)
+        checked_value = part_of(subject.value, self._field)
         try:
             result = await checked(checked_value, self._stage, self._checks, ask)
         except (GuardrailInvalid, ModelResponseInvalid):

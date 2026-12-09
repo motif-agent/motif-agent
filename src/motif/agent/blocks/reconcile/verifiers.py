@@ -1,4 +1,3 @@
-import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -34,7 +33,7 @@ class ReconciliationVerifier:
     ) -> VerificationResult:
         if len(evidence) != 2:
             return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_missing"),))
-        left, right = (json.loads(snapshot.content) for snapshot in evidence)
+        left, right = (snapshot.value for snapshot in evidence)
         if not self._record_lists(left, right):
             return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_not_records"),))
         try:
@@ -43,7 +42,7 @@ class ReconciliationVerifier:
             )
         except ValueError:
             return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_not_records"),))
-        claimed = part_of(json.loads(subject.content), self._field)
+        claimed = part_of(subject.value, self._field)
         if claimed != expected:
             return VerificationResult(
                 Verdict.FAIL, (Diagnostic("reconciliation_mismatch", self._field or ""),)

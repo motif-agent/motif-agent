@@ -1,4 +1,3 @@
-import json
 from collections.abc import Sequence
 from typing import Any
 
@@ -30,7 +29,7 @@ class SchemaVerifier[T]:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
-        if self._parses(part_of(json.loads(subject.content), self._field)):
+        if self._parses(part_of(subject.value, self._field)):
             return VerificationResult(Verdict.PASS)
         mismatch = Diagnostic("schema_mismatch", self._field or "")
         return VerificationResult(Verdict.FAIL, (mismatch,))

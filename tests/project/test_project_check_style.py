@@ -93,11 +93,34 @@ def test_packs_take_no_float(rooted: Path) -> None:
     assert "float() in a pack" in next(iter(checker.pack_problems(path)))
 
 
+def test_packs_match_ascii_digits_not_every_script(rooted: Path) -> None:
+    loose = write(rooted, "packs/language/demo/src/motif/packs/demo/a.py", 'X = r"\\d+"\n')
+    inner = write(rooted, "packs/language/demo/src/motif/packs/demo/b.py", 'X = rf"[{1}\\d]"\n')
+    ascii_only = write(rooted, "packs/language/demo/src/motif/packs/demo/c.py", 'X = r"[0-9]+"\n')
+    assert "\\d in a pack" in next(iter(checker.pack_problems(loose)))
+    assert "\\d in a pack" in next(iter(checker.pack_problems(inner)))
+    assert list(checker.pack_problems(ascii_only)) == []
+
+
+def test_json_is_read_only_through_the_digest_module(rooted: Path) -> None:
+    owner = write(rooted, "src/motif/agent/core/digest.py", "json.loads(x)\n")
+    loose = write(rooted, "src/motif/agent/ext/x.py", "json.loads(x)\n")
+    reply = write(rooted, "packs/integration/demo/src/motif/packs/demo/h.py", "reply.json()\n")
+    decoder = write(rooted, "src/motif/agent/blocks/y.py", "d = json.JSONDecoder()\n")
+    writing = write(rooted, "src/motif/agent/blocks/z.py", "json.dumps(x)\n")
+    assert list(checker.json_problems(owner)) == []
+    assert list(checker.json_problems(writing)) == []
+    for path in (loose, reply, decoder):
+        assert "motif.agent.core.digest" in next(iter(checker.json_problems(path)))
+
+
 def test_the_clock_is_read_only_where_it_is_owned(rooted: Path) -> None:
-    owned = write(rooted, "src/motif/agent/sdk/execution/runtime.py", "datetime.now(UTC)\n")
+    owned = write(rooted, "src/motif/agent/core/runs/clock.py", "datetime.now(UTC)\n")
     stray = write(rooted, "src/motif/agent/blocks/x.py", "today = date.today()\n")
+    former = write(rooted, "src/motif/agent/sdk/execution/runtime.py", "datetime.now(UTC)\n")
     assert list(checker.clock_problems(owned)) == []
     assert "injected clock" in next(iter(checker.clock_problems(stray)))
+    assert "injected clock" in next(iter(checker.clock_problems(former)))
 
 
 def test_test_files_are_named_after_their_folder(rooted: Path) -> None:

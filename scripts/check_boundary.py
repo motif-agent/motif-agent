@@ -33,8 +33,8 @@ DISTRIBUTION = "motif-pack-{}"
 MONEY = frozenset({"motif.agent.contracts.Money", "motif.agent.contracts.money.Money"})
 LAYER_RULE = "a pack imports only lower-layer packs that its pyproject lists as dependencies"
 CORE_LAYERS = {
-    "contracts": 0,
     "core": 0,
+    "contracts": 1,
     "sdk": 1,
     "blocks": 2,
     "bridge": 2,
@@ -45,7 +45,7 @@ CORE_LAYERS = {
 }
 CORE_LAYER_RULE = (
     "a part of motif.agent imports only lower parts: "
-    "contracts, core < sdk < blocks, bridge, ext < devtools, recipes < app"
+    "core < contracts, sdk < blocks, bridge, ext < devtools, recipes < app"
 )
 SCRIPT = re.compile(
     "["
@@ -72,9 +72,6 @@ class Allowed:
 
 ALLOWED: dict[str, Allowed] = {}
 ALLOWED_UPWARD: dict[tuple[str, str], Allowed] = {
-    ("agent/sdk/execution/context.py", "motif.agent.app.http"): Allowed(
-        "ctx.http and ctx.anthropic build the app's mediated HTTP clients"
-    ),
     ("agent/devtools/cli.py", "motif.agent.app.pack"): Allowed(
         "the command line lists and loads the packs an app can include"
     ),

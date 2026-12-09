@@ -277,7 +277,8 @@ def test_a_log_without_any_run_identity_is_read_as_before(
     assert main(["trace", "--audit", str(oldest), "--run", "dup"]) == 0
     captured = capsys.readouterr()
     assert captured.err == ""
-    assert len(json.loads(captured.out)["operations"]) == 2
+    [run] = json.loads(captured.out)["spans"]
+    assert len(run["children"]) == len(merged.roots) == 2
 
 
 def test_a_child_run_span_parented_in_another_run_is_nested_and_traceable(tmp_path: Path) -> None:

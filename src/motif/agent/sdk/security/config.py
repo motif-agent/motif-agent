@@ -62,7 +62,9 @@ from motif.agent.sdk.errors import SdkWarning
 EnvironmentRequirement = frozenset[Capability] | EnvironmentProfile
 
 RELEASE_ROUTE: Route = (OperationKind.RELEASE, "release", "release")
-DISCLOSURE_KINDS = frozenset({OperationKind.MODEL_CALL, OperationKind.RELEASE})
+DISCLOSURE_KINDS = frozenset(
+    {OperationKind.MODEL_CALL, OperationKind.SERVICE_CALL, OperationKind.RELEASE}
+)
 OUTBOUND_SOURCE_KINDS = frozenset({OperationKind.TOOL_CALL, OperationKind.INVOKE})
 UNAVAILABLE_DIMENSION = "security.release_policy_unavailable"
 RELEASE_POLICY_INVALID = "release_policy_invalid"

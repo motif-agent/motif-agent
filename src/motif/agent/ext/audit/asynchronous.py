@@ -9,7 +9,9 @@ from types import TracebackType
 from typing import Self
 
 from motif.agent.core.audit import AuditEvent, AuditSink, AuditUnavailable
+from motif.agent.core.checks import require_count
 from motif.agent.core.runs import forking
+from motif.agent.core.runs.offload import consume_outcome, settle
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.ext.audit.outbox import LocalAuditLog, OutboxAuditSink
 from motif.agent.ext.audit.sqlite import IN_MEMORY_DATABASE, SqliteAuditSink
@@ -32,22 +34,12 @@ class _Write:
 
     def __post_init__(self) -> None:
         self.future = self.loop.create_future()
-        self.future.add_done_callback(_consume_outcome)
-
-
-def _consume_outcome(future: "asyncio.Future[None]") -> None:
-    if not future.cancelled():
-        future.exception()
+        self.future.add_done_callback(consume_outcome)
 
 
 def _resolve(write: _Write, error: BaseException | None) -> None:
     write.slots.release()
-    if write.future.done():
-        return
-    if error is None:
-        write.future.set_result(None)
-    else:
-        write.future.set_exception(error)
+    settle(write.future, None, error)
 
 
 class ThreadedAuditSink:
@@ -59,12 +51,10 @@ class ThreadedAuditSink:
         write_timeout: float | None = DEFAULT_WRITE_TIMEOUT_SECONDS,
         max_batch: int = DEFAULT_MAX_BATCH,
     ) -> None:
-        if max_pending < 1:
-            raise ValueError(f"{MODULE}: max_pending: must be at least 1")
+        require_count(MODULE, "max_pending", max_pending, at_least=1)
         if write_timeout is not None and write_timeout <= 0:
             raise ValueError(f"{MODULE}: write_timeout: must be positive")
-        if max_batch < 1:
-            raise ValueError(f"{MODULE}: max_batch: must be at least 1")
+        require_count(MODULE, "max_batch", max_batch, at_least=1)
         self._inner = inner
         self._max_pending = max_pending
         self._write_timeout = write_timeout

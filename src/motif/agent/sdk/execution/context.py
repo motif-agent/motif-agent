@@ -87,8 +87,6 @@ from motif.agent.sdk.release.verification import (
 )
 
 if TYPE_CHECKING:
-    import httpx2
-
     from motif.agent.sdk.agents.decorators import Registered
     from motif.agent.sdk.execution.runtime import Runtime
 
@@ -770,17 +768,6 @@ class Context:
 
     async def model(self, name: str, value: Any) -> Any:
         return await self.invoke(OperationKind.MODEL_CALL, name, MODEL_ACTION, value)
-
-    def http(self, provider: str, **options: Any) -> "httpx2.AsyncClient":
-        """A client for an ``app.provider``: permission-checked, origin-limited, audited."""
-        from motif.agent.app.http import HttpHandle
-
-        return HttpHandle(provider).client(self, **options)
-
-    def anthropic(self, provider: str = "anthropic", **options: Any) -> Any:
-        from motif.agent.app.http import anthropic_client
-
-        return anthropic_client(self, provider, **options)
 
     @leased
     async def release(self, value: Any, evidence: Sequence[Any] = ()) -> ReleaseResult:

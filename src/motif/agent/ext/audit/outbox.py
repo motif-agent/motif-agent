@@ -1,4 +1,3 @@
-import json
 import logging
 import os
 from collections.abc import Callable, Mapping, Sequence
@@ -6,6 +5,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from motif.agent.core.audit import AuditEvent, AuditUnavailable
+from motif.agent.core.digest import strict_json
 from motif.agent.ext.fileio import (
     OWNER_ONLY_MODE,
     fsync_directory,
@@ -174,7 +174,7 @@ class OutboxShipper:
 
     def _record_of(self, line: bytes) -> Mapping[str, Any] | None:
         try:
-            record = json.loads(line)
+            record = strict_json(line)
         except (ValueError, RecursionError):
             record = None
         if isinstance(record, dict) and isinstance(record.get("event_id"), str):

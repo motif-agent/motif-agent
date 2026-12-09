@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks import ranking
-from motif.agent.blocks.common import require_at_least
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.provider import ResponseInvalid
 from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.rerank import MAX_DOCUMENTS, RerankProvider, rerank
 from motif.agent.blocks.retrieve import retrieve
 from motif.agent.core.audit import AuditRecordInvalid, AuditUnavailable
+from motif.agent.core.checks import require_count
 from motif.agent.core.digest import UnverifiableValue
 from motif.agent.core.mediation.authorization import ApprovalError, ApprovalStateInvalid
 from motif.agent.core.mediation.kernel import MediationDenied
@@ -84,7 +84,7 @@ def require_consistent_arguments(
         raise ValueError(f"{MODULE}: sources: give at least one SearchProvider")
     if len({source.name for source in sources}) != len(sources):
         raise ValueError(f"{MODULE}: sources: names must be unique")
-    require_at_least(limit, 1, MODULE, "limit")
+    require_count(MODULE, "limit", limit, at_least=1)
     if candidates is not None and (isinstance(candidates, bool) or candidates < limit):
         raise ValueError(f"{MODULE}: candidates: must be at least limit")
     if weights is not None and len(weights) != len(sources):

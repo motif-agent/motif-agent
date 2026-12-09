@@ -1,8 +1,8 @@
-import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from motif.agent.core.digest import canonical_bytes, json_value_of, strict_json
 from motif.agent.core.effects import (
     DefinitelyNotExecuted,
     EffectState,
@@ -15,10 +15,10 @@ from motif.agent.core.mediation.kernel import (
     Adapter,
     Operation,
     OperationKind,
-    json_bytes,
 )
+from motif.agent.sdk.errors import install_hint
 
-INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[langchain]'"
+INSTALL_HINT = install_hint("langchain")
 
 try:
     from langchain_core.callbacks import (
@@ -45,14 +45,14 @@ except ImportError as error:
 
 def chat_model_adapter(model: BaseChatModel) -> Adapter:
     async def complete(content: bytes, operation: Operation) -> bytes:
-        payload = json.loads(content)
+        payload = strict_json(content)
         messages = convert_to_messages(payload["messages"])
         tools = payload.get("tools") or []
         runnable: Runnable[LanguageModelInput, BaseMessage] = (
             model.bind_tools(tools, tool_choice=payload.get("tool_choice")) if tools else model
         )
         reply = await runnable.ainvoke(messages, stop=payload.get("stop"))
-        return json_bytes(convert_to_openai_messages(reply))
+        return canonical_bytes(convert_to_openai_messages(reply))
 
     return complete
 
@@ -131,14 +131,14 @@ class MediatedChatModel(BaseChatModel):
 def tool_adapter(tool: BaseTool) -> Adapter:
     async def run(content: bytes, operation: Operation) -> bytes:
         arguments = _bound_arguments(tool, content)
-        return json_bytes(await tool.ainvoke(arguments))
+        return canonical_bytes(await tool.ainvoke(arguments))
 
     return run
 
 
 def _bound_arguments(tool: BaseTool, content: bytes) -> dict[str, Any]:
     try:
-        arguments = json.loads(content)
+        arguments = strict_json(content)
         if not isinstance(arguments, dict):
             raise ValueError("ext/integrations/langchain.py: tool: payload must be a JSON object")
         schema = tool.args_schema
@@ -168,7 +168,7 @@ def mediated_tool(
             raise ToolOutcomeUnconfirmed(
                 effect_id, outcome.state, module="ext/integrations/langchain.py"
             )
-        return json.loads(outcome.result)
+        return json_value_of(outcome.result)
 
     return StructuredTool.from_function(
         coroutine=call,

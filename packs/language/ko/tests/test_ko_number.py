@@ -351,3 +351,11 @@ def test_the_longest_grammatical_number_is_found_whole() -> None:
     [reading] = number.extract(text)
     assert str(reading.value) == "12345678987654321234"
     assert reading.text == text[:-1]
+
+
+def test_full_width_digits_are_read_and_other_scripts_are_refused() -> None:
+    assert number.parse("３억").value == Decimal("300000000")
+    [found] = number.extract("가격 １,５００만 원")
+    assert (found.value, found.start, found.end) == (Decimal("15000000"), 3, 9)
+    with pytest.raises(ValueError):
+        number.parse("٣억")

@@ -1,4 +1,3 @@
-import json
 import os
 import sqlite3
 import threading
@@ -14,7 +13,7 @@ from motif.agent.core.audit import (
     audit_event_from_record,
     audit_record,
 )
-from motif.agent.core.digest import canonical_json
+from motif.agent.core.digest import canonical_json, strict_json
 from motif.agent.core.runs import forking
 from motif.agent.ext.fileio import OWNER_ONLY_MODE, group_or_other_access
 
@@ -187,8 +186,8 @@ class SqliteAuditSink:
         events: list[AuditEvent] = []
         for sequence, text in rows:
             try:
-                events.append(audit_event_from_record(json.loads(text)))
-            except (ValueError, AttributeError) as error:
+                events.append(audit_event_from_record(strict_json(text)))
+            except (ValueError, AttributeError, RecursionError) as error:
                 raise AuditRecordInvalid(
                     f"ext/audit/sqlite.py: events_for_run: {self._path}: row {sequence}: {error}"
                 ) from error

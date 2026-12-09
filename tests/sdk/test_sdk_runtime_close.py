@@ -55,8 +55,10 @@ async def test_closing_an_app_closes_the_provider_connections_it_owns(
 
     monkeypatch.setattr(transport, "EnvironmentTransport", lambda: Upstream("owned"))
     app = App.development(audit=None, banner=False, summary=False, trace=False)
-    app.provider("anthropic", origins=["https://api.anthropic.com"])
-    app.provider("shared", origins=["https://api.openai.com"], transport=Upstream("borrowed"))
+    app.provider("anthropic", origins=["https://api.anthropic.com"], kind="model")
+    app.provider(
+        "shared", origins=["https://api.openai.com"], transport=Upstream("borrowed"), kind="model"
+    )
     _ = app.runtime
     await app.aclose()
     assert closed == ["owned"]

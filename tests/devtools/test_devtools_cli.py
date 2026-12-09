@@ -421,7 +421,7 @@ def test_replay_answers_from_a_recording(
     ]
 
 
-def test_replay_reads_a_recording_made_before_routes_were_stored(
+def test_replay_refuses_a_recording_made_before_routes_were_stored(
     recording_app: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     recordings = tmp_path / "recordings"
@@ -434,10 +434,8 @@ def test_replay_reads_a_recording_made_before_routes_were_stored(
     path.write_bytes(json.dumps(document).encode())
     capsys.readouterr()
 
-    assert run_chat(f"{recording_app}:live", "replay-1", "--replay", str(recordings)) == 0
-    assert capsys.readouterr().out.splitlines()[-1] == (
-        f"replay: recording {recordings}, hits 1, misses 0"
-    )
+    assert run_chat(f"{recording_app}:live", "replay-1", "--replay", str(recordings)) == 1
+    assert "cannot be read" in capsys.readouterr().err
 
 
 def test_replay_needs_an_existing_directory(
@@ -512,18 +510,16 @@ def test_trace_rebuilds_a_run_written_by_the_run_command(
     assert record["run_id"] == "traced"
     assert record["torn_tail"] is False
     assert record["invalid_lines"] == []
-    [root] = record["operations"]
-    assert root["node_ids"] == [f"{chat_app}.chat"]
-    assert [event["event_type"] for event in root["events"]] == ["block.started", "block.completed"]
-    [block] = root["children"]
-    assert block["node_ids"] == [f"{chat_app}.draft"]
-    assert [event["event_type"] for event in block["events"]][0] == "block.started"
+    [run] = record["spans"]
+    assert (run["unit"], run["status"]) == ("run", "OK")
+    [agent] = run["children"]
+    assert agent["name"] == f"agent.invoke {chat_app}.chat"
+    assert [event["name"] for event in agent["events"]] == ["release.decided"]
+    [block] = agent["children"]
+    assert block["name"] == f"agent.block {chat_app}.draft"
     [model_call] = block["children"]
-    targets = {event["target"] for event in model_call["events"]}
-    assert targets == {"model_call:chat-model.complete"}
-    run_events = [event["event_type"] for event in record["events_without_operation"]]
-    assert run_events[0] == "run.started"
-    assert "release.decided" in run_events
+    assert model_call["name"] == "agent.operation model_call:chat-model.complete"
+    assert model_call["children"] == []
 
 
 def test_trace_renders_mermaid(
@@ -534,11 +530,9 @@ def test_trace_renders_mermaid(
 
     assert main(["trace", "--audit", str(audit_file), "--run", "drawn", "--format", "mermaid"]) == 0
     lines = capsys.readouterr().out.splitlines()
-    assert lines[0] == "flowchart TD"
-    assert lines[1].startswith('  run_root["run: drawn<br/>run.started')
-    assert "  run_root --> op0" in lines
-    assert "  op0 --> op1" in lines
-    assert lines[-1] == "  classDef unknown stroke-dasharray: 4 4"
+    assert lines[:2] == ["flowchart TD", '  s0["run drawn [OK]"]']
+    assert "release.decided: decision=release reason_code=ok" in lines[2]
+    assert ["  s0 --> s1", "  s1 --> s2", "  s2 --> s3"] == lines[5:8]
 
 
 def test_trace_warns_about_unreadable_lines(
@@ -558,7 +552,7 @@ def test_trace_warns_about_unreadable_lines(
     record = json.loads(captured.out)
     assert record["torn_tail"] is True
     assert record["invalid_lines"] == [2]
-    assert record["operations"]
+    assert record["spans"]
 
 
 def test_trace_reports_a_missing_audit_file(
@@ -927,3 +921,49 @@ def test_pack_list_shows_installed_packs_and_loads_them_only_when_asked(
     ja, ko = json.loads(capsys.readouterr().out)
     assert (ko["group"], ko["languages"]) == ("language", ["ko"])
     assert "is the pack 'zh', not the one its entry point names" in ja["error"]
+
+
+TYPED_APP = """
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+from enum import Enum
+
+from motif.agent.devtools import AgentApp
+from motif.agent.sdk import Context, Runtime, agent
+
+
+class Status(Enum):
+    OK = "ok"
+
+
+@dataclass(frozen=True)
+class Item:
+    amount: Decimal
+
+
+@agent
+async def typed(ctx: Context) -> dict[str, object]:
+    return {
+        "at": datetime(2026, 12, 9, 14, 0),
+        "status": Status.OK,
+        "item": Item(Decimal("1.50")),
+    }
+
+
+def build() -> AgentApp:
+    return AgentApp(runtime=Runtime.development(agents=[typed]), agents=[typed])
+"""
+
+
+def test_run_json_writes_dates_enums_and_dataclasses_in_their_json_form(
+    modules: ModuleWriter, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(TYPED_APP, "typed")
+    code, response = run_json(monkeypatch, capsys, f"{name}:build", {"agent": "typed", "input": {}})
+    assert code == 0
+    assert response["output"] == {
+        "at": "2026-12-09T14:00:00",
+        "status": "ok",
+        "item": {"amount": "1.50"},
+    }

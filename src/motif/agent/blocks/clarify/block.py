@@ -1,6 +1,7 @@
 from collections.abc import Mapping, Sequence
 
 from motif.agent.blocks.clarify.service import Clarification, Slot, questions_for_missing
+from motif.agent.core.checks import require_count
 from motif.agent.sdk import Context, block
 
 
@@ -10,8 +11,7 @@ def require_consistent_arguments(required: Sequence[Slot], limit: int) -> None:
         raise ValueError("blocks/clarify/block.py: required: slot names must be unique")
     if any(not slot.question.strip() for slot in required):
         raise ValueError("blocks/clarify/block.py: required: every slot needs a question")
-    if limit < 1:
-        raise ValueError("blocks/clarify/block.py: limit: must be at least 1")
+    require_count("blocks/clarify/block.py", "limit", limit, at_least=1)
 
 
 @block(role="clarify", description="Ask back for missing required values")

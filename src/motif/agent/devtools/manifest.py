@@ -1,6 +1,6 @@
 import inspect
 from collections.abc import Callable, Iterable
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from motif.viewer.analysis import display_path, interface_of
@@ -11,6 +11,7 @@ from motif.viewer.schema import (
     ManifestError,
 )
 
+from motif.agent.core.runs.clock import wall_clock
 from motif.agent.devtools.app import AgentApp
 from motif.agent.devtools.manifest_diagnostics import (
     configuration_diagnostics,
@@ -201,7 +202,7 @@ def build_manifest(app: AgentApp, *, generated_at: datetime | None = None) -> di
     graph = builder.graph
     slots = {**_route_slots(app.runtime, graph), **_verifier_slots(app.runtime, graph)}
     configuration_diagnostics(app, graph, slots)
-    moment = generated_at or datetime.now(UTC).replace(microsecond=0)
+    moment = generated_at or wall_clock().replace(microsecond=0)
     return {
         "schema_version": MANIFEST_SCHEMA_VERSION,
         "generated_at": moment.isoformat(),

@@ -79,17 +79,17 @@ def test_spans_win_when_both_are_given_and_no_notice_is_printed(
     assert record["span_count"] == 17
 
 
-def test_the_audit_log_alone_prints_no_deprecation_and_keeps_its_shapes(
+def test_the_audit_log_alone_prints_the_span_shapes_without_warnings(
     both: tuple[Path, Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
     _, audit = both
     assert main(["trace", "--audit", str(audit), "--run", "demo"]) == 0
     captured = capsys.readouterr()
     assert captured.err == ""
-    assert "operations" in json.loads(captured.out)
+    assert json.loads(captured.out)["spans"]
     assert main(["trace", "--audit", str(audit), "--run", "demo", "--format", "mermaid"]) == 0
     mermaid = capsys.readouterr()
-    assert mermaid.err == "" and "run_root" in mermaid.out
+    assert mermaid.err == "" and mermaid.out.startswith("flowchart TD")
 
 
 def test_the_audit_log_alone_supports_the_tree_format(
@@ -218,7 +218,7 @@ def test_without_arguments_only_an_audit_log_is_read_as_with_audit(
     spans.unlink()
     monkeypatch.chdir(tmp_path)
     assert main(["trace", "--run", "demo"]) == 0
-    assert "operations" in json.loads(capsys.readouterr().out)
+    assert json.loads(capsys.readouterr().out)["spans"]
 
 
 @pytest.mark.parametrize("fmt", ["json", "mermaid", "tree"])

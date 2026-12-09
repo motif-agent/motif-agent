@@ -1,11 +1,11 @@
 """English date rules for ``date.resolve``; ranges, ``next Friday`` and ``3/5`` go to the model."""
 
 import re
-from calendar import monthrange
 from datetime import date, datetime, timedelta
 from types import MappingProxyType
 
 from motif.packs.en import number
+from motif.packs.en._shared.dates import MONTHS_PER_YEAR, day_in_month, in_week, shifted
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 MONTHS = (
@@ -23,7 +23,6 @@ MONTHS = (
     "december",
 )
 MODULE = "packs/en/date.py"
-MONTHS_PER_YEAR = 12
 MAX_LENGTH = 256
 MONTH_NUMBERS = MappingProxyType(
     {name: index for index, name in enumerate(MONTHS, start=1)}
@@ -44,7 +43,7 @@ WEEK_OFFSETS = MappingProxyType({"last": -1, "this": 0, "next": 1})
 MONTH_OFFSETS = MappingProxyType({"last": -1, "this": 0, "the": 0, "next": 1})
 
 WEEKDAY = "|".join(WEEKDAYS)
-MONTH = "|".join(sorted(MONTH_NUMBERS, key=len, reverse=True))
+MONTH = "|".join(map(re.escape, sorted(MONTH_NUMBERS, key=len, reverse=True)))
 COUNT = r"(?P<count>[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+|an?|[a-z]+(?:[\s-][a-z]+)*?)"
 UNIT = r"(?P<unit>day|week|fortnight|month|year)s?"
 PATTERNS = (
@@ -68,16 +67,6 @@ PATTERNS = (
 LEADING = re.compile(r"^on\s+")
 
 
-def _month_after(today: date, months: int) -> tuple[int, int]:
-    year, index = divmod(today.year * MONTHS_PER_YEAR + today.month - 1 + months, MONTHS_PER_YEAR)
-    return year, index + 1
-
-
-def _shifted(today: date, months: int) -> date:
-    year, month = _month_after(today, months)
-    return date(year, month, min(today.day, monthrange(year, month)[1]))
-
-
 def _count(text: str) -> int | None:
     if text in ("a", "an"):
         return 1
@@ -98,12 +87,7 @@ def _relative(found: dict[str, str], today: date, sign: int) -> date | None:
     unit = found["unit"]
     if unit in UNIT_DAYS:
         return today + timedelta(days=sign * count * UNIT_DAYS[unit])
-    return _shifted(today, sign * count * (MONTHS_PER_YEAR if unit == "year" else 1))
-
-
-def _in_week(today: date, weeks: int, weekday: str) -> date:
-    monday = today - timedelta(days=today.weekday())
-    return monday + timedelta(weeks=weeks, days=WEEKDAYS.index(weekday))
+    return shifted(today, sign * count * (MONTHS_PER_YEAR if unit == "year" else 1))
 
 
 def _named(month: str, day: str, year: str | None, today: date) -> date:
@@ -118,18 +102,19 @@ def _read(found: dict[str, str], today: date) -> date | None:
     if found.get("count"):
         return _relative(found, today, -1 if found.get("direction") == "ago" else 1)
     if found.get("this_weekday"):
-        coming = _in_week(today, 0, found["this_weekday"])
+        coming = in_week(today, 0, WEEKDAYS.index(found["this_weekday"]))
         return coming if coming >= today else None
     if found.get("week_weekday"):
-        return _in_week(today, WEEK_OFFSETS[found["week"]], found["week_weekday"])
+        return in_week(today, WEEK_OFFSETS[found["week"]], WEEKDAYS.index(found["week_weekday"]))
     if found.get("weekday_after"):
-        return _in_week(today, WEEK_OFFSETS[found["week_before"]], found["weekday_after"])
+        return in_week(
+            today, WEEK_OFFSETS[found["week_before"]], WEEKDAYS.index(found["weekday_after"])
+        )
     if found.get("name_month"):
         return _named(found["name_month"], found["name_day"], found.get("name_year"), today)
     if found.get("month_name"):
         return _named(found["month_name"], found["day_month"], found.get("month_year"), today)
-    year, month = _month_after(today, MONTH_OFFSETS[found.get("end", "this")])
-    return date(year, month, monthrange(year, month)[1])
+    return day_in_month(today, MONTH_OFFSETS[found.get("end", "this")], None)
 
 
 def resolve(expression: str, today: date) -> date | None:

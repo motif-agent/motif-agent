@@ -4,9 +4,10 @@ from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from motif.agent.core.digest import canonical_bytes, strict_json
 from motif.agent.core.effects import MediatedContext as MediatedContext
 from motif.agent.core.effects import effect_ids_for
-from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route, json_bytes
+from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
 
 MODULE = "bridge/tools.py"
 AUTHORIZED = {"authorized": True}
@@ -50,11 +51,11 @@ class ExternalToolRoute:
         return self._authorize
 
     async def _authorize(self, content: bytes, operation: Operation) -> bytes:
-        value = json.loads(content)
+        value = strict_json(content)
         if not isinstance(value, dict):
             raise ValueError(f"{MODULE}: input: must be a JSON object")
         self.check(value)
-        return json_bytes(AUTHORIZED)
+        return canonical_bytes(AUTHORIZED)
 
 
 class ExternalTools:

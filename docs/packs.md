@@ -117,7 +117,7 @@ Each section is one page. Only paragraphs and tables of the body are read.
 ```python
 from motif.packs import dart
 
-app.provider(dart.PROVIDER, origins=[dart.ORIGIN], transport=dart.KeyTransport())
+app.provider(dart.PROVIDER, origins=[dart.ORIGIN], kind="service", transport=dart.KeyTransport())
 app.include(dart.pack)
 
 @app.agent
@@ -127,6 +127,6 @@ async def recent(ctx):
     return [filing.report_name for filing in page.filings]
 ```
 
-The key comes from `KeyTransport(key)` or `DART_API_KEY`. Requests go through `ctx.http("dart")`,
+The key comes from `KeyTransport(key)` or `DART_API_KEY`. Requests go through `http.client(ctx, "dart")` and are audited as service calls,
 so each one is permission-checked and audited, and the key is added after that, so it never
 reaches the audit. The app does not close a transport it was given: call `aclose()`.

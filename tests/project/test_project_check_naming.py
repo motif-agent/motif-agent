@@ -199,7 +199,7 @@ def test_the_noun_block_is_allowed_only_in_block_packages() -> None:
     module = ModuleType("demo")
     module.guardrail = guardrail  # type: ignore[attr-defined]
     module.__all__ = ["guardrail"]  # type: ignore[attr-defined]
-    assert checker.function_problems(module, nouns=checker.NOUN_BLOCKS) == []
+    assert checker.function_problems(module, nouns=frozenset(checker.NOUN_BLOCKS)) == []
     assert checker.function_problems(module) == [
         "demo.guardrail: an exported function is named by one approved verb"
     ]

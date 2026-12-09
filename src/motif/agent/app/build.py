@@ -12,6 +12,7 @@ from motif.agent.core.assurance.receipt import Verifier
 from motif.agent.core.effects import InMemoryJournal
 from motif.agent.core.mediation.kernel import Adapter, Route
 from motif.agent.core.policy.layers import PolicyLayer
+from motif.agent.core.runs.clock import wall_clock
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError, SdkWarning
 from motif.agent.sdk.execution.adapters import JsonFunction
@@ -20,7 +21,7 @@ from motif.agent.sdk.execution.development import (
     declared_registry,
     development_adapters,
 )
-from motif.agent.sdk.execution.runtime import Runtime, wall_clock
+from motif.agent.sdk.execution.runtime import Runtime
 from motif.agent.sdk.security.config import SecurityConfig
 
 DEVELOPMENT_POLICY_SCOPE = "agent"

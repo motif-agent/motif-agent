@@ -4,14 +4,10 @@ from dataclasses import dataclass
 from enum import IntEnum
 from typing import Any
 
+from motif.agent.core.digest import canonical_bytes
 from motif.agent.core.mediation.kernel import Operation, OperationKind
 from motif.agent.core.runs.run_identity import OpenRuns
-from motif.agent.core.signing import (
-    SignatureVerifier,
-    canonical_bytes,
-    payload_signature_holds,
-    signature_holds,
-)
+from motif.agent.core.signing import SignatureVerifier, payload_signature_holds, signature_holds
 
 
 class Classification(IntEnum):

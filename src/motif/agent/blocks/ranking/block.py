@@ -4,6 +4,7 @@ from fractions import Fraction
 
 from motif.agent.blocks.ranking.service import fuse_by_reciprocal_rank
 from motif.agent.blocks.repository.search import Document
+from motif.agent.core.checks import require_count
 from motif.agent.sdk import Context, block
 
 
@@ -36,8 +37,7 @@ async def merge(
     k: int = 60,
     weights: Sequence[float] | None = None,
 ) -> tuple[Document, ...]:
-    if k < 1:
-        raise ValueError("blocks/ranking/block.py: k: must be at least 1")
+    require_count("blocks/ranking/block.py", "k", k, at_least=1)
     if limit is not None and limit < 1:
         raise ValueError("blocks/ranking/block.py: limit: must be at least 1")
     if not all(isinstance(document, Document) for ranking in rankings for document in ranking):

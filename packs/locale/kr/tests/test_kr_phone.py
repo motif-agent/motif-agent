@@ -65,3 +65,8 @@ def test_only_text_is_read() -> None:
 def test_prefixes_are_read_only() -> None:
     with pytest.raises(TypeError):
         phone.PREFIXES["099"] = (8,)  # type: ignore[index]
+
+
+def test_full_width_digits_are_folded_and_other_scripts_are_not_numbers() -> None:
+    assert phone.normalize("０１０-１２３４-５６７８") == "010-1234-5678"
+    assert not phone.validate("٠١٠-١٢٣٤-٥٦٧٨").valid

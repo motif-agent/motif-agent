@@ -4,6 +4,8 @@ import json
 from collections.abc import Callable
 from typing import Any
 
+from motif.agent.core.digest import strict_json
+
 Redactor = Callable[[str], str]
 
 REDACTION_FAILED = "[withheld: redaction failed]"
@@ -66,7 +68,7 @@ def observable(raw: bytes | str, *redactors: Redactor | None, max_chars: int) ->
     else:
         text = raw
     try:
-        parsed = json.loads(text)
+        parsed = strict_json(text)
     except (ValueError, RecursionError):
         parsed = None
     try:
@@ -130,7 +132,7 @@ def _body(body: bytes, content_type: str, redactors: tuple[Redactor | None, ...]
     except UnicodeDecodeError:
         return f"[withheld: {len(body)} bytes of {content_type or 'unknown content type'}]"
     try:
-        parsed = json.loads(text)
+        parsed = strict_json(text)
     except (ValueError, RecursionError):
         return _apply(text, redactors)
     return _projected(parsed, redactors)

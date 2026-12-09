@@ -3,9 +3,9 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from motif.agent.blocks.common import is_count
 from motif.agent.blocks.document.service import ParsedDocument
 from motif.agent.blocks.repository.search import Document
+from motif.agent.core.checks import is_count
 
 PARAGRAPH_BREAK = "\n\n"
 LINE_BREAK = "\n"

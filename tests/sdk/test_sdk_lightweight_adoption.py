@@ -10,8 +10,9 @@ from typing import Any
 import pytest
 
 from motif.agent.core.audit import AuditEvent, AuditEventType
+from motif.agent.devtools.audit_spans import trace_audit_as_spans
 from motif.agent.devtools.cli import _print_result
-from motif.agent.devtools.trace import trace_mermaid, trace_record, trace_run
+from motif.agent.devtools.span_trace import span_trace_mermaid, span_trace_tree
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.sdk import (
     MODEL_ACTION,
@@ -101,7 +102,8 @@ def test_development_writes_to_the_given_audit_sink(tmp_path: Path) -> None:
         verifiers=[always_fail], require=["answer.ok"], audit=JsonlAuditSink(path)
     )
     asyncio.run(release_once(runtime))
-    assert "release.decided:block" in trace_mermaid(trace_run(path, "run-1"))
+    drawn = span_trace_mermaid(trace_audit_as_spans(path, "run-1"))
+    assert "decision=block" in drawn and "enforced" not in drawn
 
 
 async def complete(content: bytes, operation: Operation) -> bytes:
@@ -218,11 +220,10 @@ def test_trace_marks_an_unenforced_release(tmp_path: Path) -> None:
         verifiers=[always_fail], require=["answer.ok"], enforce=False, audit=JsonlAuditSink(path)
     )
     asyncio.run(release_once(runtime))
-    trace = trace_run(path, "run-1")
-    assert "release.decided:block[unenforced]" in trace_mermaid(trace)
-    events = trace_record(trace)["events_without_operation"]
-    decided = [e for e in events if e["event_type"] == "release.decided"]
-    assert decided[0]["unenforced"] is True
+    trace = trace_audit_as_spans(path, "run-1")
+    assert "decision=block" in span_trace_tree(trace)
+    assert "enforced=false" in span_trace_tree(trace)
+    assert "enforced=false" in span_trace_mermaid(trace)
 
 
 def test_the_gate_passes_evidence_to_the_verifier() -> None:

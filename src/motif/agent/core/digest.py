@@ -1,5 +1,7 @@
 import hashlib
 import json
+import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -10,6 +12,11 @@ class UnverifiableValue(TypeError): ...
 
 def digest_of_bytes(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
+
+
+MAX_OBJECT_STARTS = 32
+MAX_JSON_DEPTH = 256
+STRING_OR_BRACKET = re.compile(r'"(?:[^"\\]|\\.)*"?|[\[\]{}]')
 
 
 @dataclass(frozen=True)
@@ -71,8 +78,82 @@ def _exact_float(literal: str) -> float:
     return number
 
 
+class JsonRefused(ValueError): ...
+
+
+def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    found: dict[str, Any] = {}
+    for key, item in pairs:
+        if key in found:
+            raise JsonRefused(
+                f"core/digest.py: json: the key {key!r} appears twice, so the value depends on "
+                "which copy a reader keeps; send each key once"
+            )
+        found[key] = item
+    return found
+
+
+def _no_constant(name: str) -> Any:
+    raise JsonRefused(f"core/digest.py: json: {name} is not a JSON number; send it as a string")
+
+
+def _check_depth(text: str) -> None:
+    if text.count("[") + text.count("{") <= MAX_JSON_DEPTH:
+        return
+    depth = 0
+    for match in STRING_OR_BRACKET.finditer(text):
+        token = match.group()
+        if token in "[{":
+            depth += 1
+            if depth > MAX_JSON_DEPTH:
+                raise JsonRefused(f"core/digest.py: json: nested deeper than {MAX_JSON_DEPTH}")
+        elif token in "]}":
+            depth -= 1
+
+
+def strict_json(content: bytes | str, *, parse_float: Callable[[str], Any] | None = None) -> Any:
+    """JSON that only one reading fits: no repeated keys, NaN, Infinity or deep nesting."""
+    text = content.decode("utf-8") if isinstance(content, bytes | bytearray) else content
+    _check_depth(text)
+    try:
+        return json.loads(
+            text,
+            parse_float=parse_float,
+            parse_constant=_no_constant,
+            object_pairs_hook=_unique_keys,
+        )
+    except RecursionError as error:
+        raise JsonRefused("core/digest.py: json: nested too deeply") from error
+
+
 def json_value_of(content: bytes | str) -> Any:
-    return json.loads(content, parse_float=_exact_float)
+    """``strict_json`` that also refuses numbers a float cannot hold exactly."""
+    try:
+        return strict_json(content, parse_float=_exact_float)
+    except JsonRefused as refused:
+        raise UnverifiableValue(str(refused)) from refused
+
+
+def json_copy(value: Any) -> Any:
+    """A deep copy made of JSON types; raises TypeError or ValueError for anything else."""
+    return json.loads(json.dumps(value, allow_nan=False))
+
+
+def json_object_in(text: str) -> dict[str, Any] | None:
+    """The first JSON object in the text, looking at no more than MAX_OBJECT_STARTS braces."""
+    decoder = json.JSONDecoder()
+    start = text.find("{")
+    for _ in range(MAX_OBJECT_STARTS):
+        if start < 0:
+            return None
+        try:
+            found, _ = decoder.raw_decode(text, start)
+        except (ValueError, RecursionError):
+            found = None
+        if isinstance(found, dict):
+            return found
+        start = text.find("{", start + 1)
+    return None
 
 
 def canonical_json(value: object) -> str:
@@ -81,13 +162,32 @@ def canonical_json(value: object) -> str:
     )
 
 
+def canonical_bytes(value: object) -> bytes:
+    return canonical_json(value).encode("utf-8")
+
+
 def snapshot_of(value: Any) -> Snapshot:
     _require_string_keys(value, "value")
     try:
-        content = canonical_json(value).encode("utf-8")
+        content = canonical_bytes(value)
     except (TypeError, ValueError) as error:
         raise UnverifiableValue(f"core/digest.py: value: {error}") from error
     snapshot = object.__new__(Snapshot)
     object.__setattr__(snapshot, "content", content)
     object.__setattr__(snapshot, "digest", digest_of_bytes(content))
     return snapshot
+
+
+__all__ = [
+    "JsonRefused",
+    "Snapshot",
+    "UnverifiableValue",
+    "canonical_bytes",
+    "canonical_json",
+    "digest_of_bytes",
+    "json_copy",
+    "json_object_in",
+    "json_value_of",
+    "snapshot_of",
+    "strict_json",
+]

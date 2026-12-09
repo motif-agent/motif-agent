@@ -3,10 +3,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks import sql
-from motif.agent.blocks.common import require_at_least
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.sql import Rows, SqlProvider
 from motif.agent.blocks.sql import SqlPolicy
+from motif.agent.core.checks import require_count
 from motif.agent.sdk import Context, block
 
 __all__ = ["QueryAnswer", "ask_database"]
@@ -57,7 +57,7 @@ async def ask_database(
     prompt: str | None = None,
     attempts: int = 2,
 ) -> QueryAnswer:
-    require_at_least(maximum_rows, 1, MODULE, "maximum_rows")
+    require_count(MODULE, "maximum_rows", maximum_rows, at_least=1)
     if not isinstance(question, str) or not question.strip():
         raise ValueError(f"{MODULE}: question: must be a non-empty string")
     statement = await sql.generate(

@@ -1,4 +1,3 @@
-import json
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -6,10 +5,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from motif.agent.core.digest import strict_json
 from motif.agent.devtools.trace import (
     Execution,
-    _mermaid_label,
-    _without_control_characters,
     choose_execution,
 )
 
@@ -92,6 +90,22 @@ class SpanTrace:
     invalid_lines: tuple[int, ...] = ()
 
 
+def _without_control_characters(text: str) -> str:
+    return "".join("?" if ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F else ch for ch in text)
+
+
+def _mermaid_label(*lines: str) -> str:
+    text = "<br/>".join(
+        _without_control_characters(line)
+        .replace("&", "#amp;")
+        .replace('"', "#quot;")
+        .replace("<", "#lt;")
+        .replace(">", "#gt;")
+        for line in lines
+    )
+    return f'"{text}"'
+
+
 def _text(value: object) -> str | None:
     return value if isinstance(value, str) else None
 
@@ -133,8 +147,8 @@ def _node(record: object) -> SpanNode | None:
 
 def _parse(line: bytes) -> SpanNode | None:
     try:
-        return _node(json.loads(line))
-    except ValueError:
+        return _node(strict_json(line))
+    except (ValueError, RecursionError):
         return None
 
 
@@ -348,6 +362,7 @@ def _release_text(release: Mapping[str, Any]) -> str:
         ("decision", release.get("motif.decision")),
         ("reason_code", release.get("motif.reason_code")),
         ("required_dimensions", release.get("motif.required_dimensions")),
+        ("enforced", release.get("motif.enforced")),
     )
     return " ".join(f"{k}={_clean(v)}" for k, v in fields if v)
 

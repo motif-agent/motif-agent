@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
+from motif.agent.core.checks import require_text
 from motif.agent.core.mediation.principal import (
     DEFAULT_REPLAY_MAX_ENTRIES,
     AdmitRefusal,
@@ -53,12 +54,6 @@ def _encodable(text: str) -> bool:
     except UnicodeEncodeError:
         return False
     return True
-
-
-def _text(value: object) -> str:
-    if not isinstance(value, str):
-        raise ValueError("ext/replay/guard.py: text: expected a string")
-    return value
 
 
 class FileReplayGuard:
@@ -178,12 +173,18 @@ class FileReplayGuard:
             )
         if set(record) != CONSUME_FIELDS:
             raise ValueError("ext/replay/guard.py: unknown record shape")
-        key = _text(record["key"])
-        if not replay_entry_fits(key, _text(record["run_id"])):
+        key = require_text("ext/replay/guard.py", "text", record["key"])
+        if not replay_entry_fits(
+            key, require_text("ext/replay/guard.py", "text", record["run_id"])
+        ):
             raise ValueError(
                 "ext/replay/guard.py: consume record entry exceeds the replay entry bound"
             )
-        observed_at = _aware(datetime.fromisoformat(_text(record["observed_at"])))
+        observed_at = _aware(
+            datetime.fromisoformat(
+                require_text("ext/replay/guard.py", "text", record["observed_at"])
+            )
+        )
         earlier = self._consumed.get(key)
         if earlier is not None and self._is_live(earlier, observed_at):
             raise ValueError("ext/replay/guard.py: proof consumed twice")
@@ -191,5 +192,10 @@ class FileReplayGuard:
             raise ValueError("ext/replay/guard.py: observed_at decreases along the log")
         self._high_water = observed_at
         self._consumed[key] = Consumption(
-            _text(record["run_id"]), _aware(datetime.fromisoformat(_text(record["expires_at"])))
+            require_text("ext/replay/guard.py", "text", record["run_id"]),
+            _aware(
+                datetime.fromisoformat(
+                    require_text("ext/replay/guard.py", "text", record["expires_at"])
+                )
+            ),
         )

@@ -20,6 +20,7 @@ from motif.agent.sdk.errors import (
     RuntimeClosed,
     SdkError,
     effect_fields,
+    install_hint,
     retry_safe_of_error,
 )
 from motif.agent.sdk.execution.context import Context
@@ -28,7 +29,7 @@ from motif.agent.sdk.execution.runtime import Runtime
 from motif.agent.sdk.security.config import SecurityConfigurationError, SecurityPosture
 
 MODULE = "ext/integrations/fastapi.py"
-INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[fastapi]'"
+INSTALL_HINT = install_hint("fastapi")
 STATE_KEY = "motif_runtime"
 RETRY_AFTER_SECONDS = "1"
 CONTEXT_KEY = "motif_context"

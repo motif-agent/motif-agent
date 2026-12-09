@@ -21,28 +21,10 @@ class RunEvent(StrEnum):
     ABANDON = "abandon"
 
 
-class Operation(StrEnum):
-    MODEL_CALL = "model_call"
-    NEW_EFFECT = "new_effect"
-    ISSUE_RECEIPT = "issue_receipt"
-    COMPLETE_IN_FLIGHT = "complete_in_flight"
-    RESUME = "resume"
-    RECOVER = "recover"
-
-
 @dataclass(frozen=True)
 class RunSnapshot:
     phase: RunPhase
     leases: int
-
-
-ALLOWED_OPERATIONS: dict[RunPhase, frozenset[Operation]] = {
-    RunPhase.ACTIVE: frozenset(Operation),
-    RunPhase.CLOSING: frozenset({Operation.COMPLETE_IN_FLIGHT}),
-    RunPhase.SUSPENDED: frozenset({Operation.RESUME}),
-    RunPhase.RECOVERY: frozenset({Operation.RECOVER, Operation.COMPLETE_IN_FLIGHT}),
-    RunPhase.CLOSED: frozenset(),
-}
 
 
 def initial() -> RunSnapshot:

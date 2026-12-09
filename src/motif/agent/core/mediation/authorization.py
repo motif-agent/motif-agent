@@ -7,7 +7,8 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
-from motif.agent.core.digest import digest_of_bytes
+from motif.agent.core.checks import require_text
+from motif.agent.core.digest import canonical_bytes, digest_of_bytes
 from motif.agent.core.mediation.kernel import (
     Adapter,
     DeniedBeforeDispatch,
@@ -26,11 +27,7 @@ from motif.agent.core.policy.genesis import (
     check_state_arguments,
 )
 from motif.agent.core.runs.clock import Clock
-from motif.agent.core.signing import (
-    SignatureVerifier,
-    canonical_bytes,
-    payload_signature_holds,
-)
+from motif.agent.core.signing import SignatureVerifier, payload_signature_holds
 
 
 class Decision(StrEnum):
@@ -154,12 +151,6 @@ def _principal_from_json(value: object) -> PrincipalRef:
     return PrincipalRef(kind, identifier)
 
 
-def _text(value: object) -> str:
-    if not isinstance(value, str):
-        raise ValueError("core/mediation/authorization.py: text: expected a string")
-    return value
-
-
 def _caller_fields_fit(requester: PrincipalRef, payload_digest: str, tenant_id: str) -> bool:
     return all(
         len(field.encode("utf-8", "surrogatepass")) <= MAX_CALLER_FIELD_BYTES
@@ -183,14 +174,24 @@ def _request_from_record(record: Mapping[str, Any]) -> ApprovalRequest:
             "core/mediation/authorization.py: request_from_record: approvers must be a list"
         )
     return ApprovalRequest(
-        request_id=_text(record["request_id"]),
+        request_id=require_text("core/mediation/authorization.py", "text", record["request_id"]),
         requester=_principal_from_json(record["requester"]),
-        tenant_id=_text(record["tenant_id"]),
-        route=(OperationKind(_text(route[0])), _text(route[1]), _text(route[2])),
-        payload_digest=_text(record["payload_digest"]),
-        policy_version=_text(record["policy_version"]),
+        tenant_id=require_text("core/mediation/authorization.py", "text", record["tenant_id"]),
+        route=(
+            OperationKind(require_text("core/mediation/authorization.py", "text", route[0])),
+            require_text("core/mediation/authorization.py", "text", route[1]),
+            require_text("core/mediation/authorization.py", "text", route[2]),
+        ),
+        payload_digest=require_text(
+            "core/mediation/authorization.py", "text", record["payload_digest"]
+        ),
+        policy_version=require_text(
+            "core/mediation/authorization.py", "text", record["policy_version"]
+        ),
         allowed_approvers=frozenset(_principal_from_json(item) for item in approvers),
-        expires_at=datetime.fromisoformat(_text(record["expires_at"])),
+        expires_at=datetime.fromisoformat(
+            require_text("core/mediation/authorization.py", "text", record["expires_at"])
+        ),
     )
 
 
@@ -204,14 +205,22 @@ def _grant_from_fields(fields: object) -> ApprovalGrant:
             "core/mediation/authorization.py: grant_from_fields: grant must be an object"
         )
     return ApprovalGrant(
-        request_id=_text(fields["request_id"]),
-        request_digest=_text(fields["request_digest"]),
+        request_id=require_text("core/mediation/authorization.py", "text", fields["request_id"]),
+        request_digest=require_text(
+            "core/mediation/authorization.py", "text", fields["request_digest"]
+        ),
         approver=_principal_from_json(fields["approver"]),
-        policy_version=_text(fields["policy_version"]),
-        issued_at=datetime.fromisoformat(_text(fields["issued_at"])),
-        expires_at=datetime.fromisoformat(_text(fields["expires_at"])),
-        issuer_id=_text(fields["issuer_id"]),
-        tag=_text(fields["tag"]),
+        policy_version=require_text(
+            "core/mediation/authorization.py", "text", fields["policy_version"]
+        ),
+        issued_at=datetime.fromisoformat(
+            require_text("core/mediation/authorization.py", "text", fields["issued_at"])
+        ),
+        expires_at=datetime.fromisoformat(
+            require_text("core/mediation/authorization.py", "text", fields["expires_at"])
+        ),
+        issuer_id=require_text("core/mediation/authorization.py", "text", fields["issuer_id"]),
+        tag=require_text("core/mediation/authorization.py", "text", fields["tag"]),
     )
 
 
@@ -500,7 +509,9 @@ class ApprovalLedger:
         elif kind == "grant":
             self._restore_grant(_grant_from_fields(record["grant"]))
         elif kind == "consume":
-            request_id = _text(record["request_id"])
+            request_id = require_text(
+                "core/mediation/authorization.py", "text", record["request_id"]
+            )
             if request_id not in self._requests or request_id in self._consumed:
                 raise ValueError(
                     "core/mediation/authorization.py: consumption does not match an open approval"
@@ -510,8 +521,10 @@ class ApprovalLedger:
             raise ValueError("core/mediation/authorization.py: unknown record type")
 
     def _restore_decision(self, record: Mapping[str, Any]) -> None:
-        request_id = _text(record["request_id"])
-        decision = Decision(_text(record["decision"]))
+        request_id = require_text("core/mediation/authorization.py", "text", record["request_id"])
+        decision = Decision(
+            require_text("core/mediation/authorization.py", "text", record["decision"])
+        )
         request = self._requests[request_id]
         if request_id in self._decisions:
             raise ValueError(

@@ -1,5 +1,4 @@
 import inspect
-import warnings
 from collections.abc import Callable
 from typing import Any
 
@@ -45,11 +44,8 @@ def is_mediated(function: Callable[..., Any], declared: bool | None) -> bool:
             "take (subject, evidence) or (calls, subject, evidence) and set mediated"
         )
     if count == MEDIATED_ARITY:
-        warnings.warn(
-            f"sdk/agents/verifier_shape.py: verifier: '{name}' takes three parameters; "
-            "pass mediated=True explicitly",
-            DeprecationWarning,
-            stacklevel=4,
+        raise VerifierSignatureError(
+            f"sdk/agents/verifier_shape.py: verifier: '{name}' takes (calls, subject, "
+            "evidence); declare it with mediated=True"
         )
-        return True
     return False

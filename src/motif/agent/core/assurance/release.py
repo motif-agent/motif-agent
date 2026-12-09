@@ -1,4 +1,3 @@
-import json
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -16,7 +15,7 @@ from motif.agent.core.assurance.receipt import (
     Verdict,
     VerificationMethod,
 )
-from motif.agent.core.digest import Snapshot, digest_of_bytes
+from motif.agent.core.digest import Snapshot, digest_of_bytes, strict_json
 
 
 class ReleaseDecision(StrEnum):
@@ -121,7 +120,7 @@ class ReleaseResult:
 
     @property
     def value(self) -> Any:
-        return None if self.content is None else json.loads(self.content)
+        return None if self.content is None else strict_json(self.content)
 
     def to_response(
         self, status_map: Mapping[ReleaseDecision, int] | None = None

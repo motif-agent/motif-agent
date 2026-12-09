@@ -11,6 +11,7 @@ from motif.agent.blocks.repository.model import (
     read_within_attempts,
     unit_confidence,
 )
+from motif.agent.core.checks import is_count
 from motif.agent.sdk import Context
 from motif.agent.sdk.profile import Setting
 
@@ -108,12 +109,8 @@ def occurrences(source: str, entity_text: str) -> list[int]:
     return found
 
 
-def is_position(value: Any) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
 def checked_span(source: str, entity_text: str, start: Any, end: Any) -> tuple[int, int]:
-    if not is_position(start) or not is_position(end) or not 0 <= start <= end <= len(source):
+    if not is_count(start) or not is_count(end) or not 0 <= start <= end <= len(source):
         raise ExtractionInvalid(
             "blocks/extract/service.py: position: start and end must be integers inside the source"
         )

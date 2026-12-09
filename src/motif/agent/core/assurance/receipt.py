@@ -6,14 +6,11 @@ from enum import StrEnum
 from typing import Any, Protocol
 
 from motif.agent.core.assurance.evidence import EvidenceStatus, EvidenceView
-from motif.agent.core.digest import Snapshot, canonical_json, digest_of_bytes
+from motif.agent.core.checks import require_count
+from motif.agent.core.digest import Snapshot, canonical_bytes, digest_of_bytes
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.runs.run_identity import OpenRuns, RunNotOpen
-from motif.agent.core.signing import (
-    SignatureVerifier,
-    canonical_bytes,
-    payload_signature_holds,
-)
+from motif.agent.core.signing import SignatureVerifier, payload_signature_holds
 
 
 class Verdict(StrEnum):
@@ -278,7 +275,7 @@ def declared_evidence_use(verifier: object) -> bool:
 
 
 def context_digest_of(evidence: Sequence[Snapshot]) -> str:
-    joined = canonical_json([item.digest for item in evidence]).encode("utf-8")
+    joined = canonical_bytes([item.digest for item in evidence])
     return digest_of_bytes(joined)
 
 
@@ -367,8 +364,9 @@ class ReceiptAuthority:
         max_evidence_records: int = DEFAULT_MAX_EVIDENCE_RECORDS,
         evidence_blind: frozenset[tuple[str, str, str]] = frozenset(),
     ) -> None:
-        if max_evidence_records < 1:
-            raise ValueError("core/assurance/receipt.py: max_evidence_records: must be at least 1")
+        require_count(
+            "core/assurance/receipt.py", "max_evidence_records", max_evidence_records, at_least=1
+        )
         self._max_evidence_records = max_evidence_records
         self._open_runs = open_runs or OpenRuns()
         self._issuer_id = issuer_id

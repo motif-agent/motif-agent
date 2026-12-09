@@ -26,7 +26,10 @@ from motif.viewer.server import (
 )
 
 from motif.agent.app.pack import find_packs, load_pack
+from motif.agent.blocks.values import json_value
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
+from motif.agent.core.digest import strict_json
+from motif.agent.core.runs.clock import wall_clock
 from motif.agent.devtools.app import AgentApp, load_app
 from motif.agent.devtools.audit_spans import trace_audit_as_spans
 from motif.agent.devtools.checks import evaluate, render_record, render_text, runtime_warnings
@@ -43,13 +46,10 @@ from motif.agent.devtools.trace import (
     Execution,
     ExecutionAmbiguous,
     ExecutionNotFound,
-    trace_mermaid,
-    trace_record,
-    trace_run,
 )
 from motif.agent.ext.audit.jsonl import events_for_run
 from motif.agent.ext.replay.recording import FileRecordVault, Replayer
-from motif.agent.sdk.execution.runtime import Runtime, wall_clock
+from motif.agent.sdk.execution.runtime import Runtime
 from motif.agent.sdk.security.config import Protection, SecurityPosture
 
 USAGE_ERROR = 2
@@ -81,7 +81,7 @@ def _app(reference: str) -> AgentApp:
 
 
 def _json_text(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, indent=2, default=str) + "\n"
+    return json.dumps(json_value(value), ensure_ascii=False, indent=2) + "\n"
 
 
 def _manifest(arguments: argparse.Namespace) -> int:
@@ -170,22 +170,11 @@ def _no_events(run_id: str, audit: str) -> CliFailure:
 
 
 def _trace_audit_only(audit: str, arguments: argparse.Namespace) -> int:
-    if arguments.format == "tree":
-        trace = _audit_spans(audit, arguments)
-        if not _has_spans(trace):
-            raise _no_events(arguments.run, audit)
-        _unreadable_warning("audit log", trace.torn_tail, trace.invalid_lines)
-        _emit_span_trace(trace, "tree")
-        return 0
-    with _executions_in(f"audit log {audit}"):
-        legacy = trace_run(audit, arguments.run, arguments.execution)
-    if not legacy.operations and not legacy.events_without_operation:
+    trace = _audit_spans(audit, arguments)
+    if not _has_spans(trace):
         raise _no_events(arguments.run, audit)
-    _unreadable_warning("audit log", legacy.torn_tail, legacy.invalid_lines)
-    if arguments.format == "mermaid":
-        sys.stdout.write(trace_mermaid(legacy))
-    else:
-        sys.stdout.write(_json_text(trace_record(legacy)))
+    _unreadable_warning("audit log", trace.torn_tail, trace.invalid_lines)
+    _emit_span_trace(trace, arguments.format)
     return 0
 
 
@@ -246,8 +235,8 @@ def _agent_named(app: AgentApp, name: str) -> Callable[..., Any]:
 
 def _keyword_input(text: str) -> dict[str, Any]:
     try:
-        value = json.loads(text)
-    except ValueError as error:
+        value = strict_json(text)
+    except (ValueError, RecursionError) as error:
         raise CliUsageError(f"devtools/cli.py: run: --input: invalid JSON: {error}") from error
     if not isinstance(value, dict):
         raise CliUsageError("devtools/cli.py: run: --input: must be a JSON object of arguments")
@@ -287,8 +276,7 @@ def _replay_into(runtime: Runtime, directory: str) -> Replayer:
         )
     vault = FileRecordVault(directory, wall_clock, timedelta(0), frozenset({REPLAY_READER}))
     routes = runtime.kernel.registered_routes()
-    legacy_route = next(iter(routes)) if len(routes) == 1 else None
-    replayer = Replayer(vault, reader=REPLAY_READER, legacy_route=legacy_route)
+    replayer = Replayer(vault, reader=REPLAY_READER)
     replayed = replayer.adapter()
     for route in routes:
         runtime.kernel.replace_adapter(route, replayed, REPLAY_ADAPTER_ID)
@@ -462,8 +450,8 @@ def _check(arguments: argparse.Namespace) -> int:
 
 def _run_request(text: str) -> dict[str, Any]:
     try:
-        request = json.loads(text)
-    except ValueError as error:
+        request = strict_json(text)
+    except (ValueError, RecursionError) as error:
         raise CliUsageError(f"devtools/cli.py: run: --json: invalid JSON: {error}") from error
     try:
         validate_run_request(request)
@@ -487,8 +475,8 @@ def _released_output(content: bytes | None) -> Any:
         return None
     text = content.decode("utf-8", errors="replace")
     try:
-        return json.loads(text)
-    except ValueError:
+        return strict_json(text)
+    except (ValueError, RecursionError):
         return text
 
 
@@ -513,9 +501,7 @@ def _result_response(result: Any, run_id: str, trace_id: str | None) -> dict[str
             trace_id=trace_id,
             message=unenforced,
         )
-    return _run_response(
-        run_id=run_id, status="ok", output=json.loads(_json_text(result)), trace_id=trace_id
-    )
+    return _run_response(run_id=run_id, status="ok", output=json_value(result), trace_id=trace_id)
 
 
 def _run_json(arguments: argparse.Namespace) -> int:

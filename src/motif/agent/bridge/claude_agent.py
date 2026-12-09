@@ -9,7 +9,7 @@ from motif.agent.bridge.rules import ToolCheck, refusal
 from motif.agent.bridge.tools import ExternalTools, MediatedContext, MediatedTool, mediated_function
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.naming import encode_name
+from motif.agent.sdk.naming import encode
 
 MODULE = "bridge/claude_agent.py"
 PRE_TOOL_USE = "PreToolUse"
@@ -27,7 +27,7 @@ def _name_of(tool: MediatedTool, names: ToolNames) -> str:
         raise ValueError(f"{MODULE}: names: {names!r} must be 'function' or 'route'")
     _, resource, action = tool.route
     try:
-        return encode_name(f"{resource}.{action}")
+        return encode(f"{resource}.{action}")
     except SdkError as error:
         raise ValueError(
             f"{MODULE}: tools: route {resource}.{action} has no reversible tool name ({error})"

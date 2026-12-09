@@ -1,4 +1,3 @@
-import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -51,11 +50,11 @@ class CitationVerifier:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
-        claims = part_of(json.loads(subject.content), self._field)
+        claims = part_of(subject.value, self._field)
         if not isinstance(claims, list) or not claims:
             return VerificationResult(Verdict.FAIL, (Diagnostic("claims_missing", self._field),))
         try:
-            given = evidence_documents(json.loads(snapshot.content) for snapshot in evidence)
+            given = evidence_documents(snapshot.value for snapshot in evidence)
         except EvidenceConflict:
             return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_conflict"),))
         if self._documents is None and not given:
@@ -109,8 +108,8 @@ class GroundingVerifier:
         if not evidence:
             return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_missing"),))
         judged = {
-            "subject": part_of(json.loads(subject.content), self._field),
-            "evidence": [json.loads(snapshot.content) for snapshot in evidence],
+            "subject": part_of(subject.value, self._field),
+            "evidence": [snapshot.value for snapshot in evidence],
         }
         request = ModelRequest(self._prompt or GROUNDING_PROMPT, judged, {}, GROUNDING_SCHEMA)
         payload = request_payload(request)

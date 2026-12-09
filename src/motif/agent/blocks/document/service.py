@@ -1,9 +1,9 @@
-import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks.repository.provider import ResponseInvalid
+from motif.agent.core.digest import digest_of_bytes
 
 MAX_BYTES = 4 * 1024 * 1024
 MAX_PAGES = 100
@@ -49,4 +49,4 @@ def parsed_document(source: bytes, response: Mapping[str, Any]) -> ParsedDocumen
         if entry["number"] != number or not isinstance(value, str) or len(value) > MAX_PAGE_CHARS:
             raise ParseResponseInvalid("blocks/document/service.py: page: invalid number or text")
         pages.append(ParsedPage(number, value))
-    return ParsedDocument(hashlib.sha256(source).hexdigest(), tuple(pages))
+    return ParsedDocument(digest_of_bytes(source), tuple(pages))

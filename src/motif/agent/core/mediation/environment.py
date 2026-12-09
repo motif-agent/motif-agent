@@ -4,9 +4,10 @@ from datetime import datetime
 from enum import StrEnum
 from types import MappingProxyType
 
+from motif.agent.core.digest import canonical_bytes
 from motif.agent.core.mediation.kernel import Operation, Route
 from motif.agent.core.runs.clock import Clock
-from motif.agent.core.signing import SignatureVerifier, canonical_bytes, signature_holds
+from motif.agent.core.signing import SignatureVerifier, signature_holds
 
 
 class Capability(StrEnum):

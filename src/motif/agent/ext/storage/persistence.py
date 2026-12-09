@@ -1,6 +1,5 @@
 import hmac
 import itertools
-import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, fields, is_dataclass
@@ -8,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol, get_type_hints
 
-from motif.agent.core.digest import canonical_json, digest_of_bytes
+from motif.agent.core.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
 from motif.agent.core.effects import (
     EffectMeta,
     EffectState,
@@ -18,6 +17,7 @@ from motif.agent.core.effects import (
     RecoveryMode,
 )
 from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.core.signing import hmac_matches, hmac_tag
 from motif.agent.ext.fileio import fsync_directory, replace_file
 from motif.agent.ext.storage.chainlog import (
     CHAIN_FIELDS,
@@ -43,14 +43,6 @@ JOURNAL_BATCH_KIND = "batch"
 JOURNAL_BATCH_FIELDS = CHAIN_FIELDS | {"kind", "entries"}
 DEFAULT_JOURNAL_MAX_BATCH = 64
 SUPPORTED_RECOVERY_MODES = frozenset(mode.value for mode in RecoveryMode)
-
-
-def anchor_mac(key: bytes, payload: bytes) -> str:
-    return hmac.new(key, payload, "sha256").hexdigest()
-
-
-def anchor_mac_matches(key: bytes, payload: bytes, tag: str) -> bool:
-    return hmac.compare_digest(anchor_mac(key, payload), tag)
 
 
 class PersistenceError(Exception): ...
@@ -375,24 +367,24 @@ class FileHeadAnchor:
             self._counter.advance_to(sequence)
 
     def authenticate_record(self, sequence: int, previous_auth: str, record_hash: str) -> str:
-        return anchor_mac(self._key, self._record_payload(sequence, previous_auth, record_hash))
+        return hmac_tag(self._key, self._record_payload(sequence, previous_auth, record_hash))
 
     def record_is_authentic(
         self, sequence: int, previous_auth: str, record_hash: str, tag: str
     ) -> bool:
-        return anchor_mac_matches(
+        return hmac_matches(
             self._key, self._record_payload(sequence, previous_auth, record_hash), tag
         )
 
     def _record_payload(self, sequence: int, previous_auth: str, record_hash: str) -> bytes:
-        return canonical_json(
+        return canonical_bytes(
             [RECORD_AUTH_LABEL, self._domain, sequence, previous_auth, record_hash]
-        ).encode("utf-8")
+        )
 
     def _mac(self, sequence: int, head_hash: str, previous_mac: str) -> str:
-        return anchor_mac(
+        return hmac_tag(
             self._key,
-            canonical_json([self._domain, sequence, head_hash, previous_mac]).encode("utf-8"),
+            canonical_bytes([self._domain, sequence, head_hash, previous_mac]),
         )
 
     def _corrupt(self, reason: str) -> AnchorCorrupt:
@@ -404,8 +396,8 @@ class FileHeadAnchor:
         except FileNotFoundError:
             return None
         try:
-            document = json.loads(raw.decode("utf-8"))
-        except ValueError:
+            document = strict_json(raw.decode("utf-8"))
+        except (ValueError, RecursionError):
             raise self._corrupt("anchor is not valid JSON") from None
         if not isinstance(document, dict) or set(document) != ANCHOR_FIELDS:
             raise self._corrupt("anchor has unexpected fields")
@@ -520,7 +512,7 @@ class JsonRecordStore:
         path = self._path_of(key)
         document = canonical_json(
             {
-                "content_digest": digest_of_bytes(canonical_json(value).encode("utf-8")),
+                "content_digest": digest_of_bytes(canonical_bytes(value)),
                 "value": value,
             }
         )
@@ -553,8 +545,8 @@ class JsonRecordStore:
 
     def _decode(self, key: str, raw: bytes) -> dict[str, Any]:
         try:
-            document = json.loads(raw.decode("utf-8"))
-        except ValueError:
+            document = strict_json(raw.decode("utf-8"))
+        except (ValueError, RecursionError):
             raise RecordCorrupt(
                 f"ext/storage/persistence.py: {key}: record is not valid JSON"
             ) from None
@@ -563,6 +555,6 @@ class JsonRecordStore:
         value = document["value"]
         if not isinstance(value, dict):
             raise RecordCorrupt(f"ext/storage/persistence.py: {key}: record value is not an object")
-        if document["content_digest"] != digest_of_bytes(canonical_json(value).encode("utf-8")):
+        if document["content_digest"] != digest_of_bytes(canonical_bytes(value)):
             raise RecordCorrupt(f"ext/storage/persistence.py: {key}: content digest mismatch")
         return value

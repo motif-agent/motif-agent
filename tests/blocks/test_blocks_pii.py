@@ -75,3 +75,20 @@ def test_the_default_card_pattern_follows_lengths_and_groupings_not_issuers(
     text: str, expected: str
 ) -> None:
     assert masked(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("code 123-4567 end", "code [code] end"),
+        ("code １２３-４５６７ end", "code [code] end"),
+        ("code ١٢٣-٤٥٦٧ end", "code [code] end"),
+    ],
+)
+def test_patterns_find_full_width_and_other_script_digits_and_mask_the_original(
+    text: str, expected: str
+) -> None:
+    from motif.agent.blocks.pii.service import detect
+
+    findings = detect(text, {"code": (r"(?<![0-9])[0-9]{3}-[0-9]{4}(?![0-9])",)})
+    assert masked_text(text, findings, "[{kind}]") == expected

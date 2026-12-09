@@ -1,6 +1,5 @@
 """Verifiers that recompute released loan figures; ``field`` is a dotted path to them."""
 
-import json
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, localcontext
@@ -107,7 +106,7 @@ class RepaymentVerifier:
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
         try:
-            plan = _located(json.loads(subject.content), self._field)
+            plan = _located(subject.value, self._field)
             return _result(list(self._problems(plan)))
         except _Unreadable as unreadable:
             return VerificationResult(unreadable.verdict, (unreadable.diagnostic,))
@@ -204,7 +203,7 @@ class InterestVerifier:
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
         try:
-            released = _located(json.loads(subject.content), self._field)
+            released = _located(subject.value, self._field)
             return _result(list(self._problems(released)))
         except _Unreadable as unreadable:
             return VerificationResult(unreadable.verdict, (unreadable.diagnostic,))

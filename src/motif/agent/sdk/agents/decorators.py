@@ -1,6 +1,5 @@
 import functools
 import inspect
-import json
 import uuid
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import replace
@@ -13,7 +12,13 @@ from motif.agent.core.assurance.receipt import (
     VerificationResult,
 )
 from motif.agent.core.audit import AuditEventType
-from motif.agent.core.digest import Snapshot, UnverifiableValue, json_value_of
+from motif.agent.core.digest import (
+    Snapshot,
+    UnverifiableValue,
+    canonical_bytes,
+    json_value_of,
+    strict_json,
+)
 from motif.agent.core.effects import (
     RUN_EFFECT_PREFIX,
     DefinitelyNotExecuted,
@@ -22,7 +27,7 @@ from motif.agent.core.effects import (
     RecoveryMode,
 )
 from motif.agent.core.effects import ToolOutcomeUnconfirmed as UnconfirmedToolOutcome
-from motif.agent.core.mediation.kernel import Operation, OperationKind, Route, json_bytes
+from motif.agent.core.mediation.kernel import Operation, OperationKind, Route
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.sdk.agents.agent_calls import (
     AgentRef,
@@ -548,8 +553,8 @@ class Registered[**P, R]:
         except UnverifiableValue as lossy:
             raise UnverifiableValue(
                 f"sdk/agents/decorators.py: tool: effect '{effect_id}' ran (state confirmed) "
-                "but its result holds a number a float cannot represent exactly; do not run "
-                "it again; return such amounts as strings from the tool"
+                f"but its result cannot be decoded exactly ({lossy}); do not run it again; "
+                "return amounts as strings and each key once from the tool"
             ) from lossy
         return cast(R, value if self._decode is None else self._decode(value))
 
@@ -557,11 +562,11 @@ class Registered[**P, R]:
         bound = self._bind_payload(content)
         result = await self.implementation(*bound.args, **bound.kwargs)
         encoded = result if self._encode is None else self._encode(result)
-        return json_bytes(encoded)
+        return canonical_bytes(encoded)
 
     def _bind_payload(self, content: bytes) -> inspect.BoundArguments:
         try:
-            payload = json.loads(content)
+            payload = strict_json(content)
             if not isinstance(payload, dict) or not set(payload) <= set(self._signature.parameters):
                 raise ValueError(
                     "sdk/agents/decorators.py: bind_payload: payload names unknown parameters"

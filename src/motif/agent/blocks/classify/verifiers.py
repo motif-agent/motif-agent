@@ -1,4 +1,3 @@
-import json
 from collections.abc import Iterable, Sequence
 from typing import Any
 
@@ -25,7 +24,7 @@ class AllowedLabelVerifier:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
-        labels = self._labels_in(json.loads(subject.content))
+        labels = self._labels_in(subject.value)
         if not labels:
             return VerificationResult(Verdict.FAIL, (Diagnostic("label_missing", self._field),))
         if not set(labels) <= self._allowed:

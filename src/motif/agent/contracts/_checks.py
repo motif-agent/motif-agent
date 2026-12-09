@@ -1,6 +1,8 @@
 from datetime import date
 from decimal import Decimal
 
+from motif.agent.core.checks import require_flag as require_flag
+
 
 def require_span(module: str, text: object, start: object, end: object) -> None:
     if not isinstance(text, str) or not text:
@@ -16,12 +18,6 @@ def require_span(module: str, text: object, start: object, end: object) -> None:
 def require_decimal(module: str, field: str, value: object) -> Decimal:
     if not isinstance(value, Decimal) or not value.is_finite():
         raise ValueError(f"{module}: {field}: must be a finite Decimal")
-    return value
-
-
-def require_flag(module: str, field: str, value: object) -> bool:
-    if not isinstance(value, bool):
-        raise ValueError(f"{module}: {field}: must be True or False")
     return value
 
 

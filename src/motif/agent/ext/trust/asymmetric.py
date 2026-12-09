@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from motif.agent.core.runs.clock import Clock
+from motif.agent.sdk.errors import install_hint
 
 if TYPE_CHECKING:
     from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -18,7 +19,7 @@ KNOWN_ALGORITHMS = frozenset({ED25519_V1})
 TAG_SEPARATOR = ":"
 DOMAIN_PREFIX = b"agent-sig-v1\0"
 ED25519_SIGNATURE_BYTES = 64
-INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[asymmetric]'"
+INSTALL_HINT = install_hint("asymmetric")
 
 
 class AsymmetricUnavailable(Exception):

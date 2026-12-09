@@ -40,7 +40,12 @@ HALF_DAYS = ("半天", "半日")
 HALF = "半"
 LINK = "零"
 UNIT = re.compile(
-    "|".join(sorted((*UNITS, *HALVES, *MONTHS_PLUS_HALF, *HALF_DAYS), key=len, reverse=True))
+    "|".join(
+        map(
+            re.escape,
+            sorted((*UNITS, *HALVES, *MONTHS_PLUS_HALF, *HALF_DAYS), key=len, reverse=True),
+        )
+    )
 )
 
 

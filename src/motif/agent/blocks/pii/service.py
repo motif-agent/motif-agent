@@ -1,5 +1,6 @@
 import re
 import string
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -62,12 +63,21 @@ def require_usable_mask(mask: str) -> None:
         raise ValueError("blocks/pii/service.py: mask: may only use the {kind} placeholder")
 
 
+def ascii_digits(text: str) -> str:
+    """Every Unicode decimal digit as its ASCII digit; the length stays the same."""
+    if text.isascii():
+        return text
+    return "".join(str(unicodedata.decimal(ch)) if ch.isdecimal() else ch for ch in text)
+
+
 def detect(text: str, patterns: Patterns) -> tuple[PiiFinding, ...]:
+    """Patterns match a copy with ASCII digits, so full-width or other-script digits are found."""
+    view = ascii_digits(text)
     candidates = [
         PiiFinding(kind, match.start(), match.end())
         for kind, expressions in patterns.items()
         for expression in expressions
-        for match in re.finditer(expression, text)
+        for match in re.finditer(expression, view)
         if match.end() > match.start()
     ]
     candidates.sort(key=lambda finding: (finding.start, finding.start - finding.end))

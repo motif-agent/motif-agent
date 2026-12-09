@@ -10,6 +10,7 @@ from langchain_core.runnables import Runnable
 from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel
 
+from motif.agent.core.digest import UnverifiableValue
 from motif.agent.core.effects import (
     DefinitelyNotExecuted,
     EffectOutcome,
@@ -185,3 +186,18 @@ def test_args_schema_of_tool_is_a_model() -> None:
     schema = add.args_schema
     assert isinstance(schema, type) and issubclass(schema, BaseModel)
     assert set(schema.model_fields) == {"a", "b"}
+
+
+@pytest.mark.parametrize(
+    ("result", "problem"),
+    [
+        (b'{"sum": 0.1000000000000000055511151231257827}', "cannot be held exactly"),
+        (b'{"sum": 1, "sum": 2}', "appears twice"),
+    ],
+)
+async def test_a_mediated_tool_result_is_read_as_strictly_as_an_sdk_tool_result(
+    result: bytes, problem: str
+) -> None:
+    context = Context(outcome=EffectOutcome("x", EffectState.CONFIRMED, result))
+    with pytest.raises(UnverifiableValue, match=problem):
+        await LangChainTool(add, "calc", "add").mediated(context).ainvoke({"a": 1, "b": 2})

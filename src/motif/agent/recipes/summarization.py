@@ -3,12 +3,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks.chunk import chunk
-from motif.agent.blocks.common import require_at_least
 from motif.agent.blocks.document import ParsedDocument
 from motif.agent.blocks.generate import generate
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.search import Document
 from motif.agent.blocks.values import json_value
+from motif.agent.core.checks import require_count
 from motif.agent.sdk import Context, block
 
 __all__ = ["Summary", "summarize_document"]
@@ -41,8 +41,8 @@ class Summary:
 
 
 def require_consistent_arguments(group_size: int, concurrency: int) -> None:
-    require_at_least(group_size, 2, MODULE, "group_size")
-    require_at_least(concurrency, 1, MODULE, "concurrency")
+    require_count(MODULE, "group_size", group_size, at_least=2)
+    require_count(MODULE, "concurrency", concurrency, at_least=1)
 
 
 @block(

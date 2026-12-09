@@ -11,12 +11,12 @@ from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.policy.bundle import PolicyBundle, PolicyHolder, RiskTier
 from motif.agent.core.policy.layers import PolicyLayer
+from motif.agent.core.runs.clock import wall_clock
 from motif.agent.core.signing import HmacVerifier
 from motif.agent.ext.storage.persistence import FileEffectJournal
 from motif.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
 from motif.agent.ext.trust.authoring import seal
 from motif.agent.sdk import MODEL_ACTION, SecurityConfig
-from motif.agent.sdk.execution.runtime import wall_clock
 from motif.agent.sdk.security.signing import HmacSigner
 
 BUNDLE_KEY = b"b" * 32

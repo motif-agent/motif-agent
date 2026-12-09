@@ -1,4 +1,3 @@
-import json
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -10,7 +9,7 @@ from motif.agent.core.audit import (
     audit_event_from_record,
     audit_record,
 )
-from motif.agent.core.digest import canonical_json
+from motif.agent.core.digest import canonical_bytes, strict_json
 from motif.agent.ext.fileio import (
     OWNER_ONLY_MODE,
     fsync_directory,
@@ -93,7 +92,7 @@ def _truncate_quietly(descriptor: int, size: int) -> None:
 
 
 def _encoded(event: AuditEvent) -> bytes:
-    return canonical_json(audit_record(event)).encode("utf-8") + LINE_END
+    return canonical_bytes(audit_record(event)) + LINE_END
 
 
 def _read_locked(path: Path) -> bytes:
@@ -104,7 +103,7 @@ def _read_locked(path: Path) -> bytes:
 
 def _parse_line(line: bytes) -> AuditEvent | None:
     try:
-        record = json.loads(line)
+        record = strict_json(line)
         if not isinstance(record, dict):
             return None
         return audit_event_from_record(record)

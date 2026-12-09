@@ -3,12 +3,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks.chunk import chunk
-from motif.agent.blocks.common import require_at_least
 from motif.agent.blocks.document import ParsedDocument
 from motif.agent.blocks.extract import EntityType, Extraction, FoundBy, extract
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.search import Document
 from motif.agent.blocks.values import json_value
+from motif.agent.core.checks import require_count
 from motif.agent.recipes._fields import field_types, same_text
 from motif.agent.sdk import Context, block
 
@@ -76,7 +76,7 @@ def require_consistent_arguments(
         raise ValueError(
             f"{MODULE}: model: give a model, or patterns on the fields, to find values"
         )
-    require_at_least(concurrency, 1, MODULE, "concurrency")
+    require_count(MODULE, "concurrency", concurrency, at_least=1)
 
 
 def sources_of(source: str | Document | ParsedDocument, document_id: str) -> tuple[Document, ...]:

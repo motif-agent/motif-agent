@@ -1,4 +1,3 @@
-import json
 from collections.abc import Sequence
 from decimal import Context, Decimal
 from typing import Any
@@ -19,10 +18,11 @@ def claimed_result(calculation: Any) -> Decimal | None:
 
 def recalculated(calculation: dict[str, Any]) -> Decimal | None:
     variables = calculation.get("variables", {})
-    if not isinstance(variables, dict):
+    expression = calculation.get("expression")
+    if not isinstance(variables, dict) or not isinstance(expression, str):
         return None
     try:
-        return evaluate(calculation.get("expression"), variables)  # type: ignore[arg-type]
+        return evaluate(expression, variables)
     except CalculationInvalid:
         return None
 
@@ -54,7 +54,7 @@ class CalculationVerifier:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
-        findings = [finding(claim) for claim in self._claims_in(json.loads(subject.content))]
+        findings = [finding(claim) for claim in self._claims_in(subject.value)]
         if not findings or INVALID in findings:
             return VerificationResult(Verdict.FAIL, (Diagnostic(INVALID, self._field),))
         if MISMATCH in findings:

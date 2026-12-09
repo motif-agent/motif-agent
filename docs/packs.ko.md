@@ -116,7 +116,7 @@ async with runtime.run("read") as ctx:
 ```python
 from motif.packs import dart
 
-app.provider(dart.PROVIDER, origins=[dart.ORIGIN], transport=dart.KeyTransport())
+app.provider(dart.PROVIDER, origins=[dart.ORIGIN], kind="service", transport=dart.KeyTransport())
 app.include(dart.pack)
 
 @app.agent
@@ -126,6 +126,6 @@ async def recent(ctx):
     return [filing.report_name for filing in page.filings]
 ```
 
-키는 `KeyTransport(key)`나 환경 변수 `DART_API_KEY`에서 가져옵니다. 요청은 `ctx.http("dart")`를 거쳐
+키는 `KeyTransport(key)`나 환경 변수 `DART_API_KEY`에서 가져옵니다. 요청은 `http.client(ctx, "dart")`를 거쳐 외부 서비스 호출로 기록되고,
 권한 검사와 감사를 받고, 키는 그 뒤에 붙으므로 감사 기록에 남지 않습니다. 앱은 넘겨받은 transport를
 닫지 않으니 `aclose()`를 직접 호출하세요.

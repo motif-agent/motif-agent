@@ -1,0 +1,220 @@
+{
+  "categories": [
+    {
+      "en": "Getting Started",
+      "ko": "시작하기",
+      "items": [
+        {
+          "id": "getting-started",
+          "en": "Run your first agent",
+          "ko": "첫 에이전트 실행하기",
+          "icon": "flag",
+          "source": "guide/content/{lang}/first-agent.html"
+        },
+        {
+          "id": "first-policy",
+          "en": "First Policy",
+          "ko": "첫 정책",
+          "icon": "lock",
+          "source": "guide/content/{lang}/first-policy.html"
+        },
+        {
+          "id": "first-verification",
+          "en": "First Verification",
+          "ko": "첫 검증",
+          "icon": "check",
+          "source": "guide/content/{lang}/first-verification.html"
+        }
+      ]
+    },
+    {
+      "en": "Core Concepts",
+      "ko": "핵심 개념",
+      "items": [
+        {
+          "id": "c2",
+          "en": "Control model and tool calls",
+          "ko": "모델과 도구 호출 제어",
+          "icon": "lock",
+          "source": "guide/content/{lang}/mediation.html"
+        },
+        {
+          "id": "c4",
+          "en": "Verify and release results",
+          "ko": "결과 검증과 송출",
+          "icon": "check",
+          "source": "guide/content/{lang}/verification.html"
+        }
+      ]
+    },
+    {
+      "en": "Guides",
+      "ko": "가이드",
+      "items": [
+        {
+          "id": "a1",
+          "en": "Integrate Motif into an application",
+          "ko": "애플리케이션에 Motif 적용하기",
+          "icon": "plug",
+          "source": "guide/content/{lang}/integration.html"
+        },
+        {
+          "id": "c3",
+          "en": "Record and recover tool effects",
+          "ko": "도구 효과 기록과 복구",
+          "icon": "db",
+          "source": "guide/content/{lang}/effects.html"
+        },
+        {
+          "id": "audit",
+          "en": "Audit and trace executions",
+          "ko": "실행 감사와 추적",
+          "icon": "pulse",
+          "source": "guide/content/{lang}/audit.html"
+        }
+      ]
+    },
+    {
+      "en": "Architecture",
+      "ko": "아키텍처",
+      "items": [
+        {
+          "id": "c1",
+          "en": "Runtime architecture and boundaries",
+          "ko": "런타임 아키텍처와 책임 범위",
+          "icon": "spark",
+          "source": "guide/content/{lang}/architecture.html"
+        }
+      ]
+    },
+    {
+      "en": "Security",
+      "ko": "보안",
+      "items": [
+        {
+          "id": "quickstart",
+          "en": "Configure a production runtime",
+          "ko": "운영 런타임 구성하기",
+          "icon": "box",
+          "source": "guide/content/{lang}/production.html"
+        }
+      ]
+    },
+    {
+      "en": "API Reference",
+      "ko": "API 레퍼런스",
+      "items": [
+        {
+          "id": "d1",
+          "en": "Python API",
+          "ko": "Python API",
+          "icon": "box",
+          "source": "guide/content/{lang}/api.html"
+        },
+        {
+          "id": "blocks",
+          "en": "Standard blocks and recipes",
+          "ko": "표준 블록과 레시피",
+          "icon": "grid",
+          "source": "guide/content/{lang}/blocks.html"
+        }
+      ]
+    },
+    {
+      "en": "Configuration",
+      "ko": "설정",
+      "items": [
+        {
+          "id": "configuration",
+          "en": "Runtime settings and extras",
+          "ko": "런타임 설정과 선택 의존성",
+          "icon": "box",
+          "source": "guide/content/{lang}/configuration.html"
+        }
+      ]
+    },
+    {
+      "en": "Troubleshooting",
+      "ko": "문제 해결",
+      "items": [
+        {
+          "id": "ts",
+          "en": "Troubleshoot a run",
+          "ko": "실행 문제 해결하기",
+          "icon": "alert",
+          "source": "guide/content/{lang}/troubleshooting.html"
+        }
+      ]
+    }
+  ],
+  "aliases": {
+    "a0": "getting-started",
+    "a2": "c4",
+    "a3": "audit",
+    "a4": "c4/evidence",
+    "a5": "c2/scopes",
+    "a6": "blocks/privacy",
+    "a7": "a1/testing",
+    "a8": "audit/cli",
+    "examples": "getting-started",
+    "eval": "a1/testing",
+    "viewer": "audit/cli",
+    "play": "c1/flow",
+    "c0": "c1/architecture",
+    "c5": "c4/decisions",
+    "d2": "d1/context",
+    "d3": "d1/decorators",
+    "d4": "d1/results",
+    "d5": "ts/reasons",
+    "e1": "d1/extensions",
+    "e2": "quickstart/storage",
+    "e3": "audit/tracing",
+    "b-answer": "blocks/answer",
+    "b-calculate": "blocks/calculate",
+    "b-chunk": "blocks/chunk",
+    "b-clarify": "blocks/clarify",
+    "b-classify": "blocks/classify",
+    "b-classify_batch": "blocks/classify_batch",
+    "b-dispatch_tool": "blocks/dispatch_tool",
+    "b-extract": "blocks/extract",
+    "b-generate": "blocks/generate",
+    "b-guardrail": "blocks/guardrail",
+    "b-link_entity": "blocks/link_entity",
+    "b-mask_pii": "blocks/mask_pii",
+    "b-merge_ranked": "blocks/merge_ranked",
+    "b-normalize": "blocks/normalize",
+    "b-pack_context": "blocks/pack_context",
+    "b-parse_document": "blocks/parse_document",
+    "b-query_sql": "blocks/query_sql",
+    "b-render_template": "blocks/render_template",
+    "b-rerank": "blocks/rerank",
+    "b-resolve_date": "blocks/resolve_date",
+    "b-retrieve": "blocks/retrieve",
+    "b-route": "blocks/route",
+    "b-structured_output": "blocks/structured_output",
+    "b-text_to_sql": "blocks/text_to_sql",
+    "b-track_state": "blocks/track_state"
+  },
+  "project": [
+    {
+      "en": "Contribute to the docs",
+      "ko": "문서 기여하기",
+      "href": "https://github.com/motif-agent/motif-agent/blob/main/guide/README.md"
+    },
+    {
+      "en": "Commit history",
+      "ko": "커밋 기록",
+      "href": "https://github.com/motif-agent/motif-agent/commits/main/guide"
+    },
+    {
+      "en": "Documentation issues",
+      "ko": "문서 이슈",
+      "href": "https://github.com/motif-agent/motif-agent/issues"
+    },
+    {
+      "en": "Documentation license",
+      "ko": "문서 라이선스",
+      "href": "https://github.com/motif-agent/motif-agent/blob/main/LICENSE"
+    }
+  ]
+}

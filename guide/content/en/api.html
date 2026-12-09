@@ -1,0 +1,155 @@
+<p class="lead">Use <code>motif.agent.app</code> for app composition and <code>motif.agent.sdk</code> for run, call and release APIs.</p>
+<h2 id="runtime">Start a run</h2>
+<h3 id="app-run">App.run / App.arun</h3>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
+app.run(entry, /, *, run_id=None, principal=DEFAULT_PRINCIPAL, **kwargs) -&gt; Any
+await app.arun(entry, /, *, run_id=None, principal=DEFAULT_PRINCIPAL, **kwargs) -&gt; Any</code></pre>
+<table><thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Required / default</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><code>entry</code></th><td><code>str | Callable[..., Awaitable[Any]]</code></td><td>Yes</td><td>Registered agent name, e.g. <code>"answer"</code>, or an async callable that takes <code>Context</code> first.</td></tr>
+<tr><th scope="row"><code>run_id</code></th><td><code>str | None</code></td><td><code>None</code></td><td>Omit to generate an ID. An explicit ID such as <code>"request-42"</code> must be available in the runtime.</td></tr>
+<tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>Local principal</td><td>Required explicitly in SECURE. Use the <a href="#quickstart/principals">authenticated request identity</a>.</td></tr>
+<tr><th scope="row"><code>**kwargs</code></th><td><code>Any</code></td><td>Depends on entry</td><td>Inputs forwarded to the entry, e.g. <code>topic="refunds"</code>.</td></tr>
+</tbody></table>
+<p>Returns whatever the entry returns. Unknown names and nested App runs raise <code>SdkError</code>. In an event loop use <code>await app.arun(...)</code>. Register models, agents and checks before the first runtime access.</p>
+<h3 id="runtime-run">Runtime.run</h3>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime
+async with runtime.run(&quot;request-42&quot;, closing_seconds=30.0) as ctx:
+    result = await ctx.release({&quot;answer&quot;: &quot;refunds&quot;})</code></pre>
+<table><thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Required / default</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><code>external_id</code></th><td><code>str</code></td><td>Yes</td><td>Caller-chosen run ID, e.g. <code>"request-42"</code>. Active or suspended IDs can raise <code>RunIdActive</code>.</td></tr>
+<tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>Local principal</td><td>Required explicitly in SECURE. Use the <a href="#quickstart/principals">authenticated request identity</a>.</td></tr>
+<tr><th scope="row"><code>closing_seconds</code></th><td><code>float</code></td><td><code>30.0</code></td><td>Time allowed for leased work to finish at run exit, in seconds.</td></tr>
+</tbody></table>
+<p>The async context manager yields <code>Context</code>. A runtime that is closing rejects new runs with <code>RuntimeClosed</code>. <code>await runtime.aclose(drain_seconds=None)</code> closes immediately. Pass a finite non-negative number of seconds to drain first. <code>App.aclose</code> takes the same keyword.</p>
+<h3 id="constructors">Choose a constructor</h3>
+<table><thead><tr><th scope="col">Constructor</th><th scope="col">Choose when</th><th scope="col">Configuration</th></tr></thead><tbody>
+<tr><th scope="row"><code>App.development</code></th><td>Compose a local app with decorators.</td><td><a href="#configuration/app">App</a></td></tr>
+<tr><th scope="row"><code>Runtime.development</code></th><td>Supply model functions, registered tools, verifiers and adapters directly.</td><td><a href="#configuration/runtime">Runtime</a></td></tr>
+<tr><th scope="row"><code>App.secure</code></th><td>Serve authenticated requests with a signed policy bundle and durable state for effects.</td><td><a href="#quickstart/configure">SECURE</a></td></tr>
+<tr><th scope="row"><code>Runtime.local</code></th><td>Assemble a runtime with explicit policy, security and extension options.</td><td><a href="#configuration/runtime-local">Runtime.local</a></td></tr>
+</tbody></table>
+<h2 id="context">Call, verify and release</h2>
+<h3 id="invoke">Context.model / Context.invoke</h3>
+<pre class="code" data-language="python" tabindex="0"><code>await ctx.model(name: str, value: Any) -&gt; Any
+await ctx.invoke(kind: OperationKind, resource: str, action: str, value: Any) -&gt; Any</code></pre>
+<table><thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Required / default</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><code>name</code></th><td><code>str</code></td><td>Yes</td><td>Registered model name, e.g. <code>"local"</code>. This selects <code>MODEL_CALL</code> with action <code>"complete"</code>.</td></tr>
+<tr><th scope="row"><code>kind</code></th><td><code>OperationKind</code></td><td>Yes</td><td>Explicit kind for <code>invoke</code>. Use <code>call</code> for <code>TOOL_CALL</code> and <code>release</code> to evaluate output.</td></tr>
+<tr><th scope="row"><code>resource / action</code></th><td><code>str</code></td><td>Yes</td><td>Exact registered route components, e.g. <code>"catalog"</code> and <code>"lookup"</code>.</td></tr>
+<tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>Yes</td><td>JSON-compatible adapter input, e.g. <code>{"topic": "refunds"}</code>. Match that adapter’s input shape.</td></tr>
+</tbody></table>
+<p>Use an active context. Both methods return the adapter’s decoded JSON. A missing route or authorization denial raises <code>MediationDenied</code>. Passing <code>TOOL_CALL</code> to <code>invoke</code> raises <code>SdkError</code>.</p>
+<table><thead><tr><th scope="col">OperationKind member</th><th scope="col">Value</th><th scope="col">Use</th></tr></thead><tbody>
+<tr><th scope="row"><code>INVOKE</code></th><td><code>invoke</code></td><td>Generic managed route.</td></tr>
+<tr><th scope="row"><code>MODEL_CALL</code></th><td><code>model_call</code></td><td>Model route. <code>model</code> uses this kind.</td></tr>
+<tr><th scope="row"><code>TOOL_CALL</code></th><td><code>tool_call</code></td><td>Journaled tool route. Use <code>call</code> or a registered tool.</td></tr>
+<tr><th scope="row"><code>STATE_WRITE</code></th><td><code>state_write</code></td><td>Registered state-write route.</td></tr>
+<tr><th scope="row"><code>RELEASE</code></th><td><code>release</code></td><td>Release authorization. Use <code>ctx.release</code> to evaluate a candidate.</td></tr>
+</tbody></table>
+<h3 id="call">Context.call / Context.retry</h3>
+<pre class="code" data-language="python" tabindex="0"><code>await ctx.call(resource: str, action: str, value: Any, *, effect_id: str) -&gt; EffectOutcome
+await ctx.retry(resource: str, action: str, value: Any, *, effect_id: str) -&gt; EffectOutcome</code></pre>
+<table><thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Required / default</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><code>resource / action</code></th><td><code>str</code></td><td>Yes</td><td>Exact components of a registered tool route, e.g. <code>"ticket"</code> and <code>"create"</code>.</td></tr>
+<tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>Yes</td><td>JSON payload, e.g. <code>{"ticket_id": "T-42"}</code>. Keep the same route and payload for retry.</td></tr>
+<tr><th scope="row"><code>effect_id</code></th><td><code>str</code></td><td>Yes</td><td>Stable business key such as <code>"ticket-T-42"</code>. Keep it non-empty and avoid <code>#</code> and reserved <code>r:</code>, <code>g:</code> or <code>c:</code> prefixes when creating your own ID. For retry, reuse the recorded ID.</td></tr>
+</tbody></table>
+<p><code>EffectOutcome</code> includes <code>state</code>, <code>effect_id</code>, optional response bytes in <code>result</code> and an optional <code>cause</code>. Check <code>succeeded</code> before consuming the response. <code>call</code> needs a new key. A conflict or refused retry raises <code>EffectIdConflict</code>. See <a href="#c3/recovery">recovery eligibility</a>.</p>
+<h3 id="verify">Context.verify / Context.release</h3>
+<pre class="code" data-language="python" tabindex="0"><code>await ctx.verify(dimension_id: str, value: Any, evidence: Sequence[Any] = (),
+                 *, verifier_id: str | None = None) -&gt; Verdict
+await ctx.release(value: Any, evidence: Sequence[Any] = ()) -&gt; ReleaseResult</code></pre>
+<table><thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Required / default</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><code>dimension_id</code></th><td><code>str</code></td><td>Yes for verify</td><td>Registered dimension, e.g. <code>"answer.present"</code>.</td></tr>
+<tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>Yes</td><td>JSON-compatible candidate, e.g. <code>{"answer": "refunds"}</code>.</td></tr>
+<tr><th scope="row"><code>evidence</code></th><td><code>Sequence[Any]</code></td><td><code>()</code></td><td>JSON-compatible supporting values, e.g. <code>[{"id": "policy-1", "text": "30 days"}]</code>. Supply the same evidence for explicit verification and release.</td></tr>
+<tr><th scope="row"><code>verifier_id</code></th><td><code>str | None</code></td><td><code>None</code></td><td>Omit to use available verifiers for the dimension. Provide a registered ID such as <code>"nonempty"</code> to select one.</td></tr>
+</tbody></table>
+<p><code>verify</code> returns a combined <code>Verdict</code> and records verifier receipts. An unknown dimension or verifier raises <code>SdkError</code>. <code>release</code> applies the active policy and returns a <code>ReleaseResult</code>, including when policy withholds the value.</p>
+<h3 id="output-gate">OutputGate</h3>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import OutputGate
+OutputGate(*, verifiers=(), require=None, revisable=(), human_review=(),
+           mode=GateMode.ENFORCE, audit=None, normalize=None, runtime=None)
+gate.check(value, *, evidence=(), run_id=None, principal=DEFAULT_PRINCIPAL) -&gt; GateResult
+await gate.acheck(value, *, evidence=(), run_id=None, principal=DEFAULT_PRINCIPAL) -&gt; GateResult</code></pre>
+<table><thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Required / default</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><code>verifiers</code></th><td><code>Sequence[Verifier]</code></td><td><code>()</code></td><td>Registered verifier objects, e.g. <code>[answer_present]</code>.</td></tr>
+<tr><th scope="row"><code>require</code></th><td><code>Iterable[str] | None</code></td><td><code>None</code></td><td>Require all supplied verifier dimensions by default. Select a subset by name.</td></tr>
+<tr><th scope="row"><code>revisable / human_review</code></th><td><code>Iterable[str]</code></td><td><code>()</code></td><td>Dimensions that may trigger revision or human review under the gate policy.</td></tr>
+<tr><th scope="row"><code>mode</code></th><td><code>GateMode</code></td><td><code>GateMode.ENFORCE</code></td><td><code>ENFORCE</code> applies the judgement. Development-only <code>REPORT</code> can deliver verification shortfalls and records the underlying judgement. Use enum members.</td></tr>
+<tr><th scope="row"><code>audit</code></th><td><code>AuditSink | None</code></td><td><code>None</code></td><td>Optional audit sink for a standalone gate.</td></tr>
+<tr><th scope="row"><code>normalize</code></th><td><code>Callable[[Any], Any] | None</code></td><td><code>None</code></td><td>Convert the candidate and each evidence item to JSON-compatible values before checking.</td></tr>
+<tr><th scope="row"><code>runtime</code></th><td><code>Runtime | None</code></td><td><code>None</code></td><td>Use an existing runtime’s policy and verifiers. Provide no standalone policy, mode or audit overrides.</td></tr>
+</tbody></table>
+<p>For both check methods, supply <code>value</code> and optional <code>evidence</code>, <code>run_id</code> and <code>principal</code> as above. <code>check</code> raises <code>SdkError</code> inside a running event loop. In async code use <code>acheck</code>.</p>
+<h3 id="stream">VerifiedStream.for_context</h3>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import VerifiedStream
+VerifiedStream.for_context(sink, context, *, chunk_size=4096,
+                           max_buffer_bytes=1_048_576) -&gt; VerifiedStream
+await stream.feed(chunk: bytes) -&gt; None
+await stream.finish() -&gt; StreamOutcome</code></pre>
+<p>Supply an active <code>Context</code> and a <code>StreamSink</code> with async <code>write</code>, <code>close</code> and <code>abort</code>. Both size settings are positive byte counts. The buffer cap applies to UTF-8 input. The output chunk size preserves whole characters. <code>StreamOutcome</code> provides <code>released</code> and <code>reason</code>. See <a href="#c4/delivery">stream delivery and failure</a>.</p>
+<h2 id="decorators">Register models, agents, checks and tools</h2>
+<h3 id="model-registration">App.model / App.agent</h3>
+<pre class="code" data-language="python" tabindex="0"><code>app.model(name: str, function: JsonFunction) -&gt; None
+@app.agent(requires=(), description=None, calls=None, calls_agents=None, delegates_to=None)
+async def answer(ctx: Context, topic: str) -&gt; ReleaseResult: ...</code></pre>
+<table><thead><tr><th scope="col">Parameter</th><th scope="col">Type / default</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><code>name / function</code></th><td>str / async callable, required</td><td>Unique non-empty route name, e.g. <code>"local"</code>. The function accepts one decoded JSON value and returns JSON-compatible data. Invalid or duplicate registrations raise <code>SdkError</code>.</td></tr>
+<tr><th scope="row"><code>requires</code></th><td><code>Iterable[str] = ()</code></td><td>Required release dimensions in development, e.g. <code>["answer.present"]</code>. The active bundle defines requirements in SECURE.</td></tr>
+<tr><th scope="row"><code>calls</code></th><td><code>Iterable[Route] | None = None</code></td><td>In App, accepts route tuples and registered tool objects. An empty iterable allows no routes. <code>None</code> inherits module/caller scope if present.</td></tr>
+<tr><th scope="row"><code>calls_agents / delegates_to</code></th><td><code>Iterable[AgentRef] | None = None</code></td><td>Allow named agent IDs or decorated agents for in-run calls or child runs. Empty means none. <code>None</code> leaves the edge undeclared.</td></tr>
+<tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>Metadata for manifests and tooling.</td></tr>
+</tbody></table>
+<p>Use <code>@app.agent</code> for automatic App registration, or <code>@agent</code> from <code>motif.agent.sdk</code> with explicit runtime composition. The wrapped agent remains async.</p>
+<h3 id="checks">App.check / verifier</h3>
+<pre class="code" data-language="python" tabindex="0"><code>@app.check(dimension, *, verifier_id=None, version=&quot;1&quot;, description=None,
+           needs_evidence=False)
+@verifier(dimension, *, verifier_id=None, version=&quot;1&quot;, description=None,
+          mediated=None, needs_evidence=False, uses_evidence=True)</code></pre>
+<table><thead><tr><th scope="col">Parameter</th><th scope="col">Type / default</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><code>dimension</code></th><td>str, required</td><td>Name the policy requires, e.g. <code>"answer.present"</code>.</td></tr>
+<tr><th scope="row"><code>verifier_id / version</code></th><td><code>str | None = None</code> / <code>str = "1"</code></td><td>ID defaults to the function name. Version identifies the verifier revision.</td></tr>
+<tr><th scope="row"><code>needs_evidence</code></th><td><code>bool = False</code></td><td>Declare checks that need supplied evidence. Without evidence such a verifier yields <code>UNKNOWN</code>.</td></tr>
+<tr><th scope="row"><code>mediated / uses_evidence</code></th><td><code>bool | None = None</code> / <code>bool = True</code></td><td>SDK verifier only. <code>None</code> infers the callback shape. Set <code>uses_evidence=False</code> for a check independent of attached evidence.</td></tr>
+<tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>Metadata for the check.</td></tr>
+</tbody></table>
+<p><code>@app.check</code> passes the decoded candidate and a list of decoded evidence to a sync or async function. Return a boolean, diagnostic code string, <code>Verdict</code> or <code>VerificationResult</code>. The SDK decorator expects a function on snapshots returning <code>VerificationResult</code>. A mediated SDK verifier also takes the verification-call interface as its first argument.</p>
+<h3 id="tools">App.tool / register</h3>
+<pre class="code" data-language="python" tabindex="0"><code>@app.tool(name=&quot;ticket.create&quot;, key=&quot;ticket_id&quot;, key_scope=&quot;global&quot;)
+async def create_ticket(ticket_id: str) -&gt; dict: ...
+
+from motif.agent.sdk import register
+register(resource, action, *, key=None, key_scope=None, encode=None,
+         decode=None, recovery=None, description=None)</code></pre>
+<table><thead><tr><th scope="col">Parameter</th><th scope="col">Type / default</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><code>name / resource / action</code></th><td>str. App name defaults to None.</td><td>Assign a stable <code>"resource.action"</code> in SECURE. SDK <code>register</code> always requires the two non-empty components.</td></tr>
+<tr><th scope="row"><code>key</code></th><td><code>KeySource | None = None</code></td><td>Parameter name such as <code>"ticket_id"</code> or a callable mapping bound arguments to a string or integer.</td></tr>
+<tr><th scope="row"><code>key_scope</code></th><td><code>KeyScope | None = None</code></td><td>With a key, default scope is <code>"run"</code>. For SECURE, supply a key or choose <code>"explicit"</code> or <code>"call"</code>.</td></tr>
+<tr><th scope="row"><code>encode / decode</code></th><td><code>Callable[[Any], Any] | None = None</code></td><td>Optional conversion around the tool’s JSON result. <code>encode</code> prepares the result and <code>decode</code> converts the invoked result for the caller.</td></tr>
+<tr><th scope="row"><code>recovery</code></th><td><code>RecoveryMode | None = None</code></td><td>Declares the provider’s <a href="#c3/recovery">recovery contract</a>.</td></tr>
+<tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>Metadata for tooling.</td></tr>
+</tbody></table>
+<table><thead><tr><th scope="col">Key scope literal</th><th scope="col">Effect identity</th></tr></thead><tbody>
+<tr><th scope="row"><code>"run"</code></th><td>Same key identifies the same effect within a run.</td></tr>
+<tr><th scope="row"><code>"global"</code></th><td>The same derived key can identify an effect across runs. Include business isolation in the key where needed.</td></tr>
+<tr><th scope="row"><code>"explicit"</code></th><td>Require the caller to supply an explicit effect ID. Omit <code>key</code>.</td></tr>
+<tr><th scope="row"><code>"call"</code></th><td>Every call is a distinct effect. Omit <code>key</code>.</td></tr>
+</tbody></table>
+<p>Both decorators wrap an async tool in a <code>Registered</code> object. App registers the route immediately. With SDK <code>register</code>, pass the wrapper in <code>registered=[...]</code> when building the runtime. Use SDK <code>@block</code> for reusable Python steps called with a context.</p>
+<h2 id="results">Results and HTTP mapping</h2>
+<p><code>ReleaseResult</code> contains <code>decision</code>, <code>reason</code>, <code>diagnostics</code> and optional <code>content</code> and <code>unenforced</code>. <code>value</code> decodes content as JSON. <code>GateResult</code> also exposes <code>released</code>, <code>judged</code>, <code>enforced</code> and <code>run_id</code>.</p>
+<p><code>ReleaseResult.to_response()</code> and FastAPI’s <code>release_response</code> default to HTTP 200 for <code>release</code>, 202 for <code>human_review</code> and 422 for <code>block</code>, <code>abstain</code> and <code>revise</code>. Pass a <code>status_map</code> to override individual decisions. Exceptions use a <a href="#ts/http">separate mapping</a>.</p>
+
+<h2 id="configuration">Runtime settings</h2>
+<p>See <a href="#configuration">Configuration</a> for posture, limits, policy scope and optional dependencies.</p>
+<h2 id="extensions">Extension interfaces</h2>
+<ul>
+<li><code>Adapter</code> and <code>Verifier</code> extend managed execution and verification. Use <code>Operation</code> for request metadata and <code>Snapshot</code> for verifier input.</li>
+<li><code>AuditSink</code>, <code>AsyncAuditSink</code> and <code>EventObserver</code> cover writes and observation. Connect a provider or framework through the <a href="#a1/bridges">integration interfaces</a>.</li>
+<li><code>ExecutionBackend</code> and <code>ExecutionRequest</code> define a separate run boundary. <code>NativeBackend</code> executes registered agents locally. <code>JournaledBackend</code> also records run state in a <code>RunStore</code>. Check <code>BackendCapability</code> before using backend-specific features.</li>
+</ul>
+
+<h2 id="upgrade">Upgrade from v0.1</h2>
+<p>Import SDK entry points from <code>motif.agent.sdk</code> and production assembly from <code>motif.agent.app</code>. If you imported directly from a module such as <code>motif.agent.sdk.runtime</code> or <code>motif.agent.ext.otel</code>, update the path. The OpenTelemetry integration is now at <code>motif.agent.ext.integrations.otel</code>.</p>
+<p>Pass an explicit principal to SECURE runs. Update clients that retried HTTP 503 after an audit failure to handle <code>502 effect_unaudited</code> and inspect effect certainty. For applications that record provider calls, route-less recordings require <code>Replayer(legacy_route=...)</code>. See the <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">change log</a> for other compatibility changes.</p>

@@ -1,0 +1,46 @@
+<p class="lead">Build a SECURE app from a signed policy, authenticated identity, receipt keys, audit and an effect journal.</p>
+<h2 id="configure">Assemble a SECURE app</h2>
+%%DIAGRAM:production%%
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[asymmetric]==0.2.0&quot;</code></pre>
+<h3 id="sign-policy">1. Sign the policy where you manage policy keys</h3>
+<p>Call <code>sign_policy</code> with the policy Ed25519 signer and <code>version=1</code> for the first deployment. Transfer the returned bundle bytes and distribute the trusted public key through your deployment configuration. Keep the policy private key with the issuer.</p><div class="snip"><div class="snip-head"><span>policy_bundle.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%POLICY_BUNDLE_CODE%%</code></pre></div><table><thead><tr><th scope="col">Policy field</th><th scope="col">Choose a value</th></tr></thead><tbody>
+<tr><th scope="row"><code>bundle_id</code></th><td>Required non-empty string. Keep <code>"support"</code> for updates to this policy family.</td></tr>
+<tr><th scope="row"><code>version</code></th><td>Required positive integer. Increase it when offering a successor. The serving holder uses <code>minimum_version=1</code>.</td></tr>
+<tr><th scope="row"><code>issued_at</code>, <code>soft_expires_at</code>, <code>hard_expires_at</code></th><td>Required timezone-aware timestamps in order. Use UTC. After soft expiry high-risk routes are denied. After hard expiry operations relying on the bundle are denied.</td></tr>
+<tr><th scope="row"><code>layers</code></th><td>Required tuple of policy layers. Match <code>required_dimensions</code> to registered checks and <code>allowed_permissions</code> to the intended principal grants.</td></tr>
+<tr><th scope="row"><code>route_risks</code>, <code>default_risk</code></th><td>Default to an empty tuple and <code>RiskTier.HIGH</code>. <code>RiskTier.LOW</code> permits a route to remain eligible after soft expiry, subject to other rules.</td></tr>
+</tbody></table>
+<h3 id="build-app">2. Verify the bundle and connect the app</h3>
+<p>Call <code>load_policy(bundle_bytes, public_key_pem)</code> in the service. Pass the holder to <code>build_app</code> with a writable directory on persistent storage, a separate receipt private key in PEM format, and the async model function <code>complete</code>.</p><div class="snip"><div class="snip-head"><span>secure_app.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%SECURE_CODE%%</code></pre></div><table><thead><tr><th scope="col">Required App input</th><th scope="col">Value for this configuration</th></tr></thead><tbody>
+<tr><th scope="row"><code>policy: PolicyHolder</code></th><td>An accepted <code>support</code> bundle. The registered <code>answer.present</code> check must resolve its required dimension.</td></tr>
+<tr><th scope="row"><code>principals: PrincipalDirectory</code></th><td>The tenant grants for <code>chat.complete</code> in the script. Match the authenticated identities below.</td></tr>
+<tr><th scope="row"><code>keys: SigningKeys</code></th><td>Matching signer and verifier for receipts. When adding label keys, supply both label signer and verifier.</td></tr>
+<tr><th scope="row"><code>audit: AuditSink</code></th><td>Writable audit sink. This app uses <code>audit.jsonl</code>.</td></tr>
+<tr><th scope="row"><code>journal: EffectJournal</code></th><td>Durable journal. This single-process app uses <code>effects.journal</code>.</td></tr>
+</tbody></table>
+<p>Check posture during startup and gate traffic on <a href="#quickstart/lifecycle">live readiness</a>. Missing inputs or <code>mode="report"</code> raise <code>PostureRefused</code>.</p>
+
+<h2 id="principals">Resolve identity and grants per request</h2>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import PrincipalContext, PrincipalRef
+
+principal = PrincipalContext(
+    requester=PrincipalRef(&quot;user&quot;, &quot;reader&quot;),
+    actor=PrincipalRef(&quot;agent&quot;, &quot;assistant&quot;),
+    service=PrincipalRef(&quot;service&quot;, &quot;api&quot;),
+    tenant_id=&quot;workspace&quot;,
+)
+result = await app.arun(&quot;answer&quot;, principal=principal, topic=&quot;refunds&quot;)</code></pre>
+<p>Construct a <code>PrincipalContext</code> with the authenticated requester, the agent acting on the request, the service identity and the tenant ID. Pass it to <code>app.arun("answer", principal=principal, topic=...)</code>. For the configuration above the tenant is <code>workspace</code> and the three identities must match the grants. The default local principal is refused in SECURE posture.</p>
+<p><code>StaticDirectory(tenants=...)</code> looks up only the request tenant’s grants plus any grants under <code>SHARED_TENANT</code>. <code>StaticDirectory(grants)</code> provides the same grants across tenants. Implement <code>permissions_for(ref, tenant_id)</code> on a custom directory to make lookup tenant-aware.</p>
+
+<h2 id="storage">Choose storage for your workers</h2>
+<p>Use a file journal in a single process or a <code>PostgresEffectJournal</code> across workers or replicas. Install the <code>postgres</code> extra and call <code>motif.agent.ext.storage.postgres.create_schema(dsn)</code> before starting workers, including when upgrading an earlier schema. Its leases fence competing recovery attempts. <code>max_dispatch_seconds</code> defaults to <code>lease_seconds</code>, which defaults to 30 seconds. An attempt that exceeds the dispatch deadline has an uncertain outcome.</p>
+<p>Coordinate audit and policy state storage separately from the journal. Configure file paths and any rollback floor appropriate to your deployment. A file journal opened by a parent process must not be reused in a forked worker.</p>
+
+<h2 id="lifecycle">Check readiness and drain on shutdown</h2>
+<p>Read <code>app.runtime.security_report()</code> for configured protections and <code>(await app.runtime.health()).ready</code> for store readiness. <code>motif-agent check --app module:factory --posture secure --live</code> checks both for an <code>AgentApp</code> entry point. Exit code <code>5</code> indicates a failed live check.</p>
+<p><code>await app.aclose(drain_seconds=30)</code> refuses new runs, waits for in-flight runs up to the budget and closes resources. With the argument omitted it closes immediately. Close injected provider transports separately because they belong to their caller.</p>
+
+<h2 id="updates">Update active policy</h2>
+<p>Offer a newly signed bundle to the holder. The holder checks validity and version or rollback rules. A bound runtime also rejects a bundle that requires an unavailable verifier dimension. A rejected update leaves the active bundle in place, and offering the already active bundle is a no-op.</p>
+<p><code>MOTIF_ENV=production</code> rejects development runtime construction. Development report mode is for observing verification shortfalls. Use SECURE posture for enforced release in production.</p>

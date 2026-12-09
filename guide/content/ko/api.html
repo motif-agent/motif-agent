@@ -1,0 +1,155 @@
+<p class="lead">App 구성은 <code>motif.agent.app</code>에서, 실행과 호출 및 송출 API는 <code>motif.agent.sdk</code>에서 가져옵니다.</p>
+<h2 id="runtime">실행 시작하기</h2>
+<h3 id="app-run">App.run / App.arun</h3>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
+app.run(entry, /, *, run_id=None, principal=DEFAULT_PRINCIPAL, **kwargs) -&gt; Any
+await app.arun(entry, /, *, run_id=None, principal=DEFAULT_PRINCIPAL, **kwargs) -&gt; Any</code></pre>
+<table><thead><tr><th scope="col">파라미터</th><th scope="col">타입</th><th scope="col">필수 여부 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>entry</code></th><td><code>str | Callable[..., Awaitable[Any]]</code></td><td>필수</td><td>등록된 에이전트 이름(예: <code>"answer"</code>) 또는 첫 인수로 <code>Context</code>를 받는 비동기 함수.</td></tr>
+<tr><th scope="row"><code>run_id</code></th><td><code>str | None</code></td><td><code>None</code></td><td>생략하면 ID를 생성합니다. <code>"request-42"</code>처럼 지정할 경우 해당 런타임에서 사용 가능한 ID여야 합니다.</td></tr>
+<tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>로컬 기본 주체</td><td>SECURE에서는 <a href="#quickstart/principals">인증된 요청 신원</a>을 명시적으로 전달해야 합니다.</td></tr>
+<tr><th scope="row"><code>**kwargs</code></th><td><code>Any</code></td><td>엔트리에 따라 다름</td><td>엔트리 함수에 그대로 전달할 입력. 예를 들어 <code>topic="refunds"</code>.</td></tr>
+</tbody></table>
+<p>엔트리 함수의 값을 반환합니다. 등록되지 않은 이름이나 중첩 App 실행에는 <code>SdkError</code>가 발생합니다. 이벤트 루프에서는 <code>await app.arun(...)</code>을 사용하세요. 첫 런타임 접근 전에 모델, 에이전트, 검사를 등록합니다.</p>
+<h3 id="runtime-run">Runtime.run</h3>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime
+async with runtime.run(&quot;request-42&quot;, closing_seconds=30.0) as ctx:
+    result = await ctx.release({&quot;answer&quot;: &quot;refunds&quot;})</code></pre>
+<table><thead><tr><th scope="col">파라미터</th><th scope="col">타입</th><th scope="col">필수 여부 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>external_id</code></th><td><code>str</code></td><td>필수</td><td>호출자가 정한 실행 ID(예: <code>"request-42"</code>). 활성 또는 일시 중단 상태인 ID는 <code>RunIdActive</code>를 일으킬 수 있습니다.</td></tr>
+<tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>로컬 기본 주체</td><td>SECURE에서는 <a href="#quickstart/principals">인증된 요청 신원</a>을 명시적으로 전달해야 합니다.</td></tr>
+<tr><th scope="row"><code>closing_seconds</code></th><td><code>float</code></td><td><code>30.0</code></td><td>실행 종료 시 진행 중인 작업의 완료를 기다리는 시간(초).</td></tr>
+</tbody></table>
+<p>비동기 컨텍스트 관리자가 <code>Context</code>를 제공합니다. 종료 중인 런타임에서는 새 실행에 <code>RuntimeClosed</code>가 발생합니다. <code>await runtime.aclose(drain_seconds=None)</code>은 즉시 종료합니다. 진행 중인 실행을 기다리려면 0 이상의 유한한 초 단위를 전달합니다. <code>App.aclose</code>도 같은 키워드를 받습니다.</p>
+<h3 id="constructors">생성 API 선택하기</h3>
+<table><thead><tr><th scope="col">생성 API</th><th scope="col">선택 기준</th><th scope="col">설정</th></tr></thead><tbody>
+<tr><th scope="row"><code>App.development</code></th><td>데코레이터로 로컬 App을 구성합니다.</td><td><a href="#configuration/app">App</a></td></tr>
+<tr><th scope="row"><code>Runtime.development</code></th><td>모델 함수, 등록 도구, 검증기, 어댑터를 직접 전달합니다.</td><td><a href="#configuration/runtime">Runtime</a></td></tr>
+<tr><th scope="row"><code>App.secure</code></th><td>인증된 요청에 서명된 정책 번들과 영속 효과 저널을 적용합니다.</td><td><a href="#quickstart/configure">SECURE</a></td></tr>
+<tr><th scope="row"><code>Runtime.local</code></th><td>정책, 보안, 확장 옵션을 직접 지정합니다.</td><td><a href="#configuration/runtime-local">Runtime.local</a></td></tr>
+</tbody></table>
+<h2 id="context">호출, 검증, 송출</h2>
+<h3 id="invoke">Context.model / Context.invoke</h3>
+<pre class="code" data-language="python" tabindex="0"><code>await ctx.model(name: str, value: Any) -&gt; Any
+await ctx.invoke(kind: OperationKind, resource: str, action: str, value: Any) -&gt; Any</code></pre>
+<table><thead><tr><th scope="col">파라미터</th><th scope="col">타입</th><th scope="col">필수 여부 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>name</code></th><td><code>str</code></td><td>필수</td><td>등록된 모델 이름(예: <code>"local"</code>). 작업 종류는 <code>MODEL_CALL</code>, 액션은 <code>"complete"</code>입니다.</td></tr>
+<tr><th scope="row"><code>kind</code></th><td><code>OperationKind</code></td><td>필수</td><td><code>invoke</code>에 전달할 작업 종류. <code>TOOL_CALL</code>은 <code>call</code>로, 결과 송출은 <code>release</code>로 처리합니다.</td></tr>
+<tr><th scope="row"><code>resource / action</code></th><td><code>str</code></td><td>필수</td><td>등록한 경로의 리소스와 액션. 예를 들어 <code>"catalog"</code>와 <code>"lookup"</code>.</td></tr>
+<tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>필수</td><td>어댑터 입력 형식에 맞는 JSON 호환 값(예: <code>{"topic": "refunds"}</code>).</td></tr>
+</tbody></table>
+<p>활성 컨텍스트에서 호출합니다. 두 메서드는 어댑터의 JSON 응답을 디코딩해 반환합니다. 경로가 없거나 권한이 거부되면 <code>MediationDenied</code>가, <code>invoke</code>에 <code>TOOL_CALL</code>을 넘기면 <code>SdkError</code>가 발생합니다.</p>
+<table><thead><tr><th scope="col">OperationKind 멤버</th><th scope="col">값</th><th scope="col">용도</th></tr></thead><tbody>
+<tr><th scope="row"><code>INVOKE</code></th><td><code>invoke</code></td><td>범용 관리 호출 경로.</td></tr>
+<tr><th scope="row"><code>MODEL_CALL</code></th><td><code>model_call</code></td><td>모델 경로. <code>model</code>이 이 종류를 사용합니다.</td></tr>
+<tr><th scope="row"><code>TOOL_CALL</code></th><td><code>tool_call</code></td><td>저널을 사용하는 도구 경로. <code>call</code> 또는 등록 도구를 사용합니다.</td></tr>
+<tr><th scope="row"><code>STATE_WRITE</code></th><td><code>state_write</code></td><td>등록된 상태 쓰기 경로.</td></tr>
+<tr><th scope="row"><code>RELEASE</code></th><td><code>release</code></td><td>송출 권한 판정. 후보를 평가할 때는 <code>ctx.release</code>를 사용합니다.</td></tr>
+</tbody></table>
+<h3 id="call">Context.call / Context.retry</h3>
+<pre class="code" data-language="python" tabindex="0"><code>await ctx.call(resource: str, action: str, value: Any, *, effect_id: str) -&gt; EffectOutcome
+await ctx.retry(resource: str, action: str, value: Any, *, effect_id: str) -&gt; EffectOutcome</code></pre>
+<table><thead><tr><th scope="col">파라미터</th><th scope="col">타입</th><th scope="col">필수 여부 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>resource / action</code></th><td><code>str</code></td><td>필수</td><td>등록된 도구 경로 구성 요소(예: <code>"ticket"</code>, <code>"create"</code>).</td></tr>
+<tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>필수</td><td>JSON 페이로드(예: <code>{"ticket_id": "T-42"}</code>). 재시도할 때 최초 경로와 페이로드를 유지합니다.</td></tr>
+<tr><th scope="row"><code>effect_id</code></th><td><code>str</code></td><td>필수</td><td><code>"ticket-T-42"</code>처럼 업무 작업을 식별하는 고정 키. 직접 만드는 ID는 비울 수 없으며 <code>#</code>와 예약 접두사 <code>r:</code>, <code>g:</code>, <code>c:</code>를 피합니다. 재시도에는 기록된 ID를 사용합니다.</td></tr>
+</tbody></table>
+<p><code>EffectOutcome</code>에는 <code>state</code>, <code>effect_id</code>, 응답 바이트인 <code>result</code>, 원인인 <code>cause</code>가 들어갑니다. 응답을 사용하기 전에 <code>succeeded</code>를 확인하세요. <code>call</code>에는 새 키가 필요합니다. 충돌하거나 재시도가 거부되면 <code>EffectIdConflict</code>가 발생합니다. <a href="#c3/recovery">복구 조건</a>을 참고하세요.</p>
+<h3 id="verify">Context.verify / Context.release</h3>
+<pre class="code" data-language="python" tabindex="0"><code>await ctx.verify(dimension_id: str, value: Any, evidence: Sequence[Any] = (),
+                 *, verifier_id: str | None = None) -&gt; Verdict
+await ctx.release(value: Any, evidence: Sequence[Any] = ()) -&gt; ReleaseResult</code></pre>
+<table><thead><tr><th scope="col">파라미터</th><th scope="col">타입</th><th scope="col">필수 여부 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>dimension_id</code></th><td><code>str</code></td><td>verify에서 필수</td><td>등록된 차원 이름(예: <code>"answer.present"</code>).</td></tr>
+<tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>필수</td><td>JSON 호환 후보 결과. 예를 들어 <code>{"answer": "refunds"}</code>을 전달합니다.</td></tr>
+<tr><th scope="row"><code>evidence</code></th><td><code>Sequence[Any]</code></td><td><code>()</code></td><td>검증에 사용할 JSON 호환 값. 예를 들어 <code>[{"id": "policy-1", "text": "30 days"}]</code>을 전달합니다. 명시적으로 검증한 뒤 송출할 때는 같은 근거를 사용합니다.</td></tr>
+<tr><th scope="row"><code>verifier_id</code></th><td><code>str | None</code></td><td><code>None</code></td><td>생략하면 해당 차원의 사용 가능한 검증기를 사용합니다. 하나를 고르려면 <code>"nonempty"</code>처럼 등록된 ID를 지정합니다.</td></tr>
+</tbody></table>
+<p><code>verify</code>는 종합 <code>Verdict</code>를 반환하고 검증 Receipt를 기록합니다. 차원이나 검증기를 찾을 수 없으면 <code>SdkError</code>가 발생합니다. <code>release</code>는 활성 정책을 적용하며, 값이 보류된 경우에도 <code>ReleaseResult</code>를 반환합니다.</p>
+<h3 id="output-gate">OutputGate</h3>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import OutputGate
+OutputGate(*, verifiers=(), require=None, revisable=(), human_review=(),
+           mode=GateMode.ENFORCE, audit=None, normalize=None, runtime=None)
+gate.check(value, *, evidence=(), run_id=None, principal=DEFAULT_PRINCIPAL) -&gt; GateResult
+await gate.acheck(value, *, evidence=(), run_id=None, principal=DEFAULT_PRINCIPAL) -&gt; GateResult</code></pre>
+<table><thead><tr><th scope="col">파라미터</th><th scope="col">타입</th><th scope="col">필수 여부 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>verifiers</code></th><td><code>Sequence[Verifier]</code></td><td><code>()</code></td><td>등록할 검증기 객체(예: <code>[answer_present]</code>).</td></tr>
+<tr><th scope="row"><code>require</code></th><td><code>Iterable[str] | None</code></td><td><code>None</code></td><td>기본적으로 전달한 검증기의 모든 차원이 필수입니다. 이름을 나열해 일부만 선택할 수 있습니다.</td></tr>
+<tr><th scope="row"><code>revisable / human_review</code></th><td><code>Iterable[str]</code></td><td><code>()</code></td><td>게이트 정책에서 수정 요청 또는 사람 검토로 이어질 수 있는 차원.</td></tr>
+<tr><th scope="row"><code>mode</code></th><td><code>GateMode</code></td><td><code>GateMode.ENFORCE</code></td><td><code>ENFORCE</code>는 판정을 적용합니다. 개발 전용 <code>REPORT</code>는 검증이 미충족이어도 송출할 수 있으며 원래 판정을 기록합니다. Enum 멤버를 사용하세요.</td></tr>
+<tr><th scope="row"><code>audit</code></th><td><code>AuditSink | None</code></td><td><code>None</code></td><td>독립 게이트의 선택 감사 싱크.</td></tr>
+<tr><th scope="row"><code>normalize</code></th><td><code>Callable[[Any], Any] | None</code></td><td><code>None</code></td><td>검사 전에 후보 결과와 각각의 근거를 JSON 호환 값으로 변환합니다.</td></tr>
+<tr><th scope="row"><code>runtime</code></th><td><code>Runtime | None</code></td><td><code>None</code></td><td>기존 런타임의 정책과 검증기를 사용합니다. 독립 게이트용 정책, 모드, 감사 설정을 함께 지정할 수 없습니다.</td></tr>
+</tbody></table>
+<p>두 검사 메서드에 <code>value</code>를 전달하고 필요에 따라 위의 <code>evidence</code>, <code>run_id</code>, <code>principal</code>을 지정합니다. 이벤트 루프 안에서 <code>check</code>를 호출하면 <code>SdkError</code>가 발생합니다. 비동기 코드에서는 <code>acheck</code>를 사용하세요.</p>
+<h3 id="stream">VerifiedStream.for_context</h3>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import VerifiedStream
+VerifiedStream.for_context(sink, context, *, chunk_size=4096,
+                           max_buffer_bytes=1_048_576) -&gt; VerifiedStream
+await stream.feed(chunk: bytes) -&gt; None
+await stream.finish() -&gt; StreamOutcome</code></pre>
+<p>활성 <code>Context</code>와 비동기 <code>write</code>, <code>close</code>, <code>abort</code>를 구현한 <code>StreamSink</code>를 전달합니다. 크기 설정은 모두 양의 바이트 수입니다. UTF-8 입력에는 버퍼 한도가 적용되며, 출력 청크 경계에서 문자를 자르지 않습니다. <code>StreamOutcome</code>에는 <code>released</code>와 <code>reason</code>이 있습니다. <a href="#c4/delivery">스트림 송출과 실패</a>를 참고하세요.</p>
+<h2 id="decorators">모델, 에이전트, 검사, 도구 등록하기</h2>
+<h3 id="model-registration">App.model / App.agent</h3>
+<pre class="code" data-language="python" tabindex="0"><code>app.model(name: str, function: JsonFunction) -&gt; None
+@app.agent(requires=(), description=None, calls=None, calls_agents=None, delegates_to=None)
+async def answer(ctx: Context, topic: str) -&gt; ReleaseResult: ...</code></pre>
+<table><thead><tr><th scope="col">파라미터</th><th scope="col">타입 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>name / function</code></th><td>str / 비동기 함수, 필수</td><td>비어 있지 않은 고유 경로 이름(예: <code>"local"</code>). 함수는 디코딩된 JSON 값 하나를 받아 JSON 호환 데이터를 반환합니다. 잘못된 입력이나 중복 등록은 <code>SdkError</code>를 일으킵니다.</td></tr>
+<tr><th scope="row"><code>requires</code></th><td><code>Iterable[str] = ()</code></td><td>개발 모드에서 필수로 적용할 송출 차원(예: <code>["answer.present"]</code>). SECURE에서는 활성 번들이 요구사항을 결정합니다.</td></tr>
+<tr><th scope="row"><code>calls</code></th><td><code>Iterable[Route] | None = None</code></td><td>App에서는 경로 튜플과 등록 도구 객체를 받습니다. 빈 목록은 모든 경로를 차단하고, <code>None</code>은 모듈이나 호출자의 범위를 상속합니다.</td></tr>
+<tr><th scope="row"><code>calls_agents / delegates_to</code></th><td><code>Iterable[AgentRef] | None = None</code></td><td>실행 내 호출 또는 자식 실행에 허용할 에이전트 ID나 데코레이터를 적용한 에이전트. 빈 목록은 대상이 없음을, <code>None</code>은 관계를 선언하지 않음을 뜻합니다.</td></tr>
+<tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>매니페스트와 개발 도구에 표시할 설명.</td></tr>
+</tbody></table>
+<p>App에 자동 등록하려면 <code>@app.agent</code>를 사용합니다. 런타임을 직접 구성할 때는 <code>motif.agent.sdk</code>의 <code>@agent</code>를 사용하세요. 래핑된 에이전트도 비동기 함수입니다.</p>
+<h3 id="checks">App.check / verifier</h3>
+<pre class="code" data-language="python" tabindex="0"><code>@app.check(dimension, *, verifier_id=None, version=&quot;1&quot;, description=None,
+           needs_evidence=False)
+@verifier(dimension, *, verifier_id=None, version=&quot;1&quot;, description=None,
+          mediated=None, needs_evidence=False, uses_evidence=True)</code></pre>
+<table><thead><tr><th scope="col">파라미터</th><th scope="col">타입 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>dimension</code></th><td>str, 필수</td><td>정책이 요구하는 이름(예: <code>"answer.present"</code>).</td></tr>
+<tr><th scope="row"><code>verifier_id / version</code></th><td><code>str | None = None</code> / <code>str = "1"</code></td><td>ID는 기본적으로 함수 이름이며, version은 검증기 버전을 식별합니다.</td></tr>
+<tr><th scope="row"><code>needs_evidence</code></th><td><code>bool = False</code></td><td>외부 근거가 필요한 검사를 선언합니다. 근거가 없으면 <code>UNKNOWN</code> 판정을 내립니다.</td></tr>
+<tr><th scope="row"><code>mediated / uses_evidence</code></th><td><code>bool | None = None</code> / <code>bool = True</code></td><td>SDK 검증기 전용. <code>None</code>은 콜백 시그니처로 호출 형태를 추론합니다. 첨부 근거와 무관한 검사는 <code>uses_evidence=False</code>로 선언합니다.</td></tr>
+<tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>검사 설명.</td></tr>
+</tbody></table>
+<p><code>@app.check</code>는 동기 또는 비동기 함수에 디코딩한 후보 값과 근거 목록을 전달합니다. 불리언, 진단 코드 문자열, <code>Verdict</code> 또는 <code>VerificationResult</code>를 반환하세요. SDK 데코레이터는 스냅샷을 받고 <code>VerificationResult</code>를 반환하는 함수를 사용합니다. 중재 호출을 사용하는 SDK 검증기는 검증 호출 인터페이스를 첫 인수로 받습니다.</p>
+<h3 id="tools">App.tool / register</h3>
+<pre class="code" data-language="python" tabindex="0"><code>@app.tool(name=&quot;ticket.create&quot;, key=&quot;ticket_id&quot;, key_scope=&quot;global&quot;)
+async def create_ticket(ticket_id: str) -&gt; dict: ...
+
+from motif.agent.sdk import register
+register(resource, action, *, key=None, key_scope=None, encode=None,
+         decode=None, recovery=None, description=None)</code></pre>
+<table><thead><tr><th scope="col">파라미터</th><th scope="col">타입 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>name / resource / action</code></th><td>str. App의 name 기본값은 None.</td><td>SECURE에서는 변경되지 않는 <code>"resource.action"</code>을 지정해야 합니다. SDK <code>register</code>는 두 구성 요소가 모두 필수입니다.</td></tr>
+<tr><th scope="row"><code>key</code></th><td><code>KeySource | None = None</code></td><td><code>"ticket_id"</code>처럼 매개변수 이름을 쓰거나, 바인딩된 인수를 문자열 또는 정수로 변환하는 함수를 전달합니다.</td></tr>
+<tr><th scope="row"><code>key_scope</code></th><td><code>KeyScope | None = None</code></td><td>키를 지정하면 기본 범위는 <code>"run"</code>입니다. SECURE에서는 키를 지정하거나 <code>"explicit"</code>, <code>"call"</code> 중 하나를 선택해야 합니다.</td></tr>
+<tr><th scope="row"><code>encode / decode</code></th><td><code>Callable[[Any], Any] | None = None</code></td><td>도구 JSON 결과에 적용할 선택 변환 함수입니다. <code>encode</code>로 결과를 준비하고 <code>decode</code>로 호출자가 사용할 값으로 변환합니다.</td></tr>
+<tr><th scope="row"><code>recovery</code></th><td><code>RecoveryMode | None = None</code></td><td>프로바이더의 <a href="#c3/recovery">복구 계약</a>을 선언합니다.</td></tr>
+<tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>개발 도구에 표시할 설명.</td></tr>
+</tbody></table>
+<table><thead><tr><th scope="col">키 범위 리터럴</th><th scope="col">효과 식별 방식</th></tr></thead><tbody>
+<tr><th scope="row"><code>"run"</code></th><td>같은 실행에서 키가 같으면 같은 효과로 식별합니다.</td></tr>
+<tr><th scope="row"><code>"global"</code></th><td>파생 키를 실행 간에 공유합니다. 필요한 경우 키에 업무상 격리 범위를 포함하세요.</td></tr>
+<tr><th scope="row"><code>"explicit"</code></th><td>호출자가 효과 ID를 직접 넘겨야 합니다. <code>key</code>는 생략합니다.</td></tr>
+<tr><th scope="row"><code>"call"</code></th><td>호출마다 별도의 효과를 생성합니다. <code>key</code>는 생략합니다.</td></tr>
+</tbody></table>
+<p>두 데코레이터는 비동기 도구를 <code>Registered</code> 객체로 감쌉니다. App은 경로를 바로 등록합니다. SDK의 <code>register</code>를 사용하면 런타임 생성 시 <code>registered=[...]</code>로 객체를 전달합니다. Context를 받는 재사용 Python 단계에는 SDK <code>@block</code>을 사용하세요.</p>
+<h2 id="results">결과와 HTTP 상태 매핑</h2>
+<p><code>ReleaseResult</code>에는 <code>decision</code>, <code>reason</code>, <code>diagnostics</code>와 선택적인 <code>content</code>, <code>unenforced</code>가 있습니다. <code>value</code>는 콘텐츠를 JSON으로 디코딩합니다. <code>GateResult</code>는 <code>released</code>, <code>judged</code>, <code>enforced</code>, <code>run_id</code>도 제공합니다.</p>
+<p><code>ReleaseResult.to_response()</code>와 FastAPI의 <code>release_response</code>는 기본적으로 <code>release</code>에 HTTP 200, <code>human_review</code>에 202, <code>block</code>, <code>abstain</code>, <code>revise</code>에 422를 반환합니다. <code>status_map</code>으로 결정별 상태를 바꿀 수 있습니다. 예외에는 <a href="#ts/http">별도 매핑</a>을 적용합니다.</p>
+
+<h2 id="configuration">런타임 설정</h2>
+<p>모드, 용량 제한, 정책 적용 범위, 선택 의존성은 <a href="#configuration">설정</a>에서 확인할 수 있습니다.</p>
+<h2 id="extensions">확장 인터페이스</h2>
+<ul>
+<li><code>Adapter</code>와 <code>Verifier</code>로 관리 대상 실행과 검증을 확장합니다. 요청 메타데이터는 <code>Operation</code>, 검증기 입력은 <code>Snapshot</code>으로 다룹니다.</li>
+<li><code>AuditSink</code>, <code>AsyncAuditSink</code>, <code>EventObserver</code>는 기록과 관측에 사용합니다. 공급자와 프레임워크는 <a href="#a1/bridges">통합 인터페이스</a>로 연결합니다.</li>
+<li><code>ExecutionBackend</code>와 <code>ExecutionRequest</code>는 별도의 실행 경계를 정의합니다. <code>NativeBackend</code>는 등록된 에이전트를 로컬에서 실행합니다. <code>JournaledBackend</code>는 <code>RunStore</code>에 실행 상태도 기록합니다. 백엔드별 기능을 쓰기 전에 <code>BackendCapability</code>를 확인하세요.</li>
+</ul>
+
+<h2 id="upgrade">v0.1에서 업그레이드하기</h2>
+<p>SDK 진입점은 <code>motif.agent.sdk</code>, 운영 구성 API는 <code>motif.agent.app</code>에서 가져옵니다. <code>motif.agent.sdk.runtime</code>이나 <code>motif.agent.ext.otel</code>에서 직접 가져오던 코드는 경로를 바꾸세요. OpenTelemetry 통합 모듈은 <code>motif.agent.ext.integrations.otel</code>에 있습니다.</p>
+<p>SECURE 실행에는 명시적인 주체를 전달합니다. 감사 실패 시 HTTP 503을 받아 재시도하던 클라이언트는 <code>502 effect_unaudited</code>를 처리하고 효과의 확실성을 확인하도록 바꿉니다. 경로가 없는 공급자 호출 녹화는 <code>Replayer(legacy_route=...)</code>로 재생할 경로를 지정해야 합니다. 그 밖의 호환성 변경은 <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">변경 기록</a>에 있습니다.</p>

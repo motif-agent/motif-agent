@@ -1,0 +1,32 @@
+<p class="lead">Use audit events to answer which operation ran, which policy was active, and why the runtime reached a decision. Use traces to see how operations were nested and where time was spent.</p>
+%%DIAGRAM:audit_flow%%
+
+<h2 id="events">Read events for a run</h2>
+<table><thead><tr><th scope="col">Question</th><th scope="col">Events</th></tr></thead><tbody>
+<tr><td>Did a run start or terminate?</td><td><code>run.started</code>, <code>run.completed</code>, <code>run.failed</code></td></tr>
+<tr><td>How did an instrumented block end?</td><td><code>block.started</code>, <code>block.completed</code>, <code>block.failed</code></td></tr>
+<tr><td>Was a managed call allowed and how did it end?</td><td><code>operation.authorized</code>, <code>operation.denied</code>, <code>operation.completed</code>, <code>operation.failed</code></td></tr>
+<tr><td>What happened to an effect or release?</td><td><code>effect.transitioned</code>, <code>verification.completed</code>, <code>release.decided</code></td></tr>
+<tr><td>Did policy or approval change?</td><td><code>policy.changed</code>, <code>approval.consumed</code></td></tr>
+</tbody></table>
+<p>Correlate <code>run_id</code>, <code>operation_id</code> and <code>parent_operation_id</code>. Decision events can include <code>policy_version</code>, <code>decision</code> and <code>reason_code</code>. Treat request bodies and verifier diagnostics as sensitive data.</p>
+
+<h2 id="storage">Configure audit storage</h2>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import JsonlAuditSink
+from motif.agent.sdk import Runtime
+
+runtime = Runtime.development(audit=JsonlAuditSink(&quot;audit.jsonl&quot;))</code></pre>
+<p>Use <code>JsonlAuditSink</code> for a JSON Lines file. Configure permissions, log retention and transport to suit your deployment. An observer notification is separate from a durable write. For example, a run-termination event that could not be recorded can reach an observer with <code>audit.unrecorded=true</code>.</p>
+<p>When audit is fail-closed, a write failure can stop a managed call or withhold a release with <code>audit_unavailable</code>. A failure after tool dispatch needs effect-aware handling. Audit logs support inspection. Tamper resistance depends on the storage and controls you deploy.</p>
+
+<h2 id="tracing">Export traces without exposing inputs</h2>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.ext.integrations.otel import span_file_provider
+from motif.agent.app import App
+
+app = App.development(trace=span_file_provider(&quot;spans.jsonl&quot;))</code></pre>
+<p>Use <code>OtelBridge</code> in <code>motif.agent.ext.integrations.otel</code> with an OpenTelemetry tracer provider. Its <code>span_file_provider(path)</code> helper writes JSON Lines and requires the <code>otel-file</code> extra. <code>@observe</code> omits argument and return values by default. If you enable capture, configure redaction before exporting.</p>
+
+<h2 id="cli">Inspect an execution locally</h2>
+<p>Generate a manifest with <code>motif-agent manifest --app module:factory</code> or open the development viewer with <code>motif-agent dev --app module:factory</code>. The factory returns an <code>AgentApp</code>, which <code>App.agent_app()</code> can produce. Use the viewer’s local development runtime for trial runs.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>motif-agent trace --audit audit.jsonl --run first-run --format tree</code></pre>
+<p>Use <code>--spans</code> for recorded spans and <code>--execution</code> to select an execution if a run ID was used more than once. Trace reconstruction reads records. Replaying calls uses a separate recorder and replayer with route-scoped identities.</p>

@@ -431,14 +431,14 @@ def bridges(lang):
                   "HTTP 클라이언트, Anthropic SDK, LangChain 모델, MCP 도구는 Motif 래퍼를 거쳐 모든 호출이 중재 커널과 어댑터를 통해 제공자에 닿습니다. 래퍼 없이 쓰는 클라이언트는 중재를 거치지 않습니다."),
                 lang, min_width=780)
     d.region(8, 16, 300, 252, t("WRAPPED IN A RUN", "run 안에서 래핑"), "group")
-    items = [("HTTP", "app.http(name).client(ctx)"), ("Anthropic", "ctx.anthropic(…)"),
+    items = [("HTTP", "http.client(ctx, name)"), ("Anthropic", "anthropic_client(ctx, …)"),
              ("LangChain", "MediatedChatModel"), ("MCP", t("managed tool route", "관리되는 도구 경로"))]
     boxes = []
     for index, (name, sub) in enumerate(items):
         boxes.append(d.node(24, 48 + index * 54, 268, 44, name, sub, "comp", align="l", sub_mono=index < 3))
     kernel = d.node(380, 120, 132, 60, t("Mediation kernel", "중재 커널"), t("route · scope · policy", "경로 · 범위 · 정책"), "core", sub_mono=False)
     adapter = d.node(580, 120, 100, 60, t("Adapter", "어댑터"), None, "comp")
-    provider = d.node(716, 108, 128, 84, t("Provider origins", "제공자 origin"), "origins=[…]", "ext", sub_mono=True)
+    provider = d.node(716, 108, 128, 84, t("Provider origins", "제공자 origin"), "origins=[…], kind=…", "ext", sub_mono=True)
     bus = 336
     d.edge([(292, boxes[0].cy), (bus, boxes[0].cy)], "flow", end=False)
     for box in boxes[1:]:

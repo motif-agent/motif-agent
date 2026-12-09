@@ -42,6 +42,7 @@ await ctx.invoke(kind: OperationKind, resource: str, action: str, value: Any) -&
 <table><thead><tr><th scope="col">OperationKind 멤버</th><th scope="col">값</th><th scope="col">용도</th></tr></thead><tbody>
 <tr><th scope="row"><code>INVOKE</code></th><td><code>invoke</code></td><td>범용 관리 호출 경로.</td></tr>
 <tr><th scope="row"><code>MODEL_CALL</code></th><td><code>model_call</code></td><td>모델 경로. <code>model</code>이 이 종류를 사용합니다.</td></tr>
+<tr><th scope="row"><code>SERVICE_CALL</code></th><td><code>service_call</code></td><td><code>kind="service"</code>로 등록한 외부 서비스 경로. 레이블 검사에서는 모델 호출처럼 밖으로 내보내는 호출로 봅니다.</td></tr>
 <tr><th scope="row"><code>TOOL_CALL</code></th><td><code>tool_call</code></td><td>저널을 사용하는 도구 경로. <code>call</code> 또는 등록 도구를 사용합니다.</td></tr>
 <tr><th scope="row"><code>STATE_WRITE</code></th><td><code>state_write</code></td><td>등록된 상태 쓰기 경로.</td></tr>
 <tr><th scope="row"><code>RELEASE</code></th><td><code>release</code></td><td>송출 권한 판정. 후보를 평가할 때는 <code>ctx.release</code>를 사용합니다.</td></tr>
@@ -152,4 +153,4 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 
 <h2 id="upgrade">v0.1에서 업그레이드하기</h2>
 <p>SDK 진입점은 <code>motif.agent.sdk</code>, 운영 구성 API는 <code>motif.agent.app</code>에서 가져옵니다. <code>motif.agent.sdk.runtime</code>이나 <code>motif.agent.ext.otel</code>에서 직접 가져오던 코드는 경로를 바꾸세요. OpenTelemetry 통합 모듈은 <code>motif.agent.ext.integrations.otel</code>에 있습니다.</p>
-<p>SECURE 실행에는 명시적인 주체를 전달합니다. 감사 실패 시 HTTP 503을 받아 재시도하던 클라이언트는 <code>502 effect_unaudited</code>를 처리하고 효과의 확실성을 확인하도록 바꿉니다. 경로가 없는 공급자 호출 녹화는 <code>Replayer(legacy_route=...)</code>로 재생할 경로를 지정해야 합니다. 그 밖의 호환성 변경은 <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">변경 기록</a>에 있습니다.</p>
+<p>SECURE 실행에는 명시적인 주체를 전달합니다. 감사 실패 시 HTTP 503을 받아 재시도하던 클라이언트는 <code>502 effect_unaudited</code>를 처리하고 효과의 확실성을 확인하도록 바꿉니다. 경로 없이 만든 녹화는 더 이상 읽지 않으므로 다시 녹화합니다. 그 밖의 호환성 변경은 <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">변경 기록</a>에 있습니다.</p>

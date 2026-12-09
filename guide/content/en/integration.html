@@ -14,7 +14,7 @@ block failed:answer.present</code></pre>
 <p>Complete registration before first access to <code>app.runtime</code>. Group declarations with <code>Module</code> and include them with <code>app.include</code>. Use <code>await app.aclose()</code> to release runtime resources and connections owned by the app.</p>
 
 <h2 id="fastapi">Expose a release decision over HTTP</h2>
-<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[fastapi]==0.2.0&quot; uvicorn</code></pre>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[fastapi]==0.3.0&quot; uvicorn</code></pre>
 <p>Install the <code>fastapi</code> extra. This local endpoint opens one run per request and sends a response through the release-result adapter.</p>
 <div class="snip"><div class="snip-head"><span>service.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%SERVICE_CODE%%</code></pre></div>
 <p>Save the file as <code>service.py</code>. Declare a development environment when starting Uvicorn locally. With a SECURE runtime, pass an authenticated request-to-principal function as <code>install(api, runtime, principal=...)</code>.</p>
@@ -27,7 +27,7 @@ block failed:answer.present</code></pre>
 <h2 id="bridges">Reuse an SDK client or framework</h2>
 %%DIAGRAM:bridges%%
 <table><thead><tr><th scope="col">Integration</th><th scope="col">Managed path</th></tr></thead><tbody>
-<tr><th scope="row">HTTP and provider SDKs</th><td>Register a provider with <code>app.provider(name, origins=[...])</code>. Within the run, <code>app.http(name).client(ctx)</code> gives an HTTP client over the managed transport. <code>ctx.anthropic(...)</code> uses the registered Anthropic provider. Allow only the upstream origins your app needs.</td></tr>
+<tr><th scope="row">HTTP and provider SDKs</th><td>Register a provider with <code>app.provider(name, origins=[...], kind="model")</code>, or <code>kind="service"</code> for a service that is not a model; the audit records its calls as <code>model_call</code> or <code>service_call</code>. Within the run, <code>http.client(ctx, name)</code> (<code>from motif.agent.bridge import http</code>) gives an HTTP client over the managed transport, and <code>anthropic_client(ctx, provider=name)</code> (<code>motif.agent.bridge.anthropic</code>) uses the registered Anthropic provider. Allow only the upstream origins your app needs.</td></tr>
 <tr><th scope="row">LangChain</th><td>The <code>langchain</code> extra exposes <code>chat_model_adapter</code> and <code>MediatedChatModel</code> in <code>motif.agent.ext.integrations.langchain</code>. Use <code>ainvoke</code> with the mediated model and register the matching model route.</td></tr>
 <tr><th scope="row">MCP</th><td>The <code>mcp</code> extra supports MCP connections and tools in <code>motif.agent.ext.integrations.mcp</code>. Register the configured tool as a managed route and assign recovery behavior appropriate to its side effects.</td></tr>
 </tbody></table>

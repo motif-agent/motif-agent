@@ -2,7 +2,7 @@ import json
 import sys
 from pathlib import Path
 from runpy import run_path
-from shutil import copyfile, copytree
+from shutil import copyfile
 
 PAGES = Path(__file__).resolve().parent
 ROOT = PAGES.parents[1]
@@ -36,9 +36,8 @@ def build():
         copyfile(PAGES / name, target / name)
     copyfile(GUIDE / "code_view.css", target / "code-view.css")
     (target / "diagrams.css").write_text(dg.css() + "\n", encoding="utf-8")
-    copyfile(ROOT / ".github/assets/social-preview.png", target / "social-preview.png")
+    copyfile(PAGES / "social-preview.png", target / "social-preview.png")
     copyfile(ROOT / ".github/assets/logo.svg", target / "favicon.svg")
-    copytree(ROOT / ".github/assets", target / "assets", dirs_exist_ok=True)
     (target / ".nojekyll").touch()
 
 

@@ -1,45 +1,79 @@
-name: Deploy guide to GitHub Pages
+name: guide
 
 on:
+  pull_request:
+    paths:
+      - "guide/**"
+      - "src/**"
+      - ".github/assets/**"
+      - ".github/workflows/guide.yml"
+      - "pyproject.toml"
+      - "uv.lock"
   push:
     branches: [main]
     paths:
-      - "guide/index.html"
-      - ".github/workflows/pages.yml"
-      - ".github/pages/**"
+      - "guide/**"
+      - "src/**"
       - ".github/assets/**"
-      - "guide/content/**"
-      - "guide/generator/**"
+      - ".github/workflows/guide.yml"
+      - "pyproject.toml"
+      - "uv.lock"
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
-  deploy:
+  check:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          python-version: "3.12"
+          enable-cache: false
+      - name: Check that the guide is regenerated
+        run: python3 guide/generator/build.py --check
+      - name: Check that the README diagrams match the guide's
+        working-directory: guide/generator
+        run: python3 -m dg.assets --check
+      - name: Compare audit events and runtime limits with the source
+        run: python3 guide/generator/check_sources.py
+      - run: uv sync --frozen
+      - name: Run the guide examples against this checkout
+        working-directory: guide/generator/snippets
+        run: |
+          for example in *.py ../start/demo.py; do
+            echo "$example"
+            uv run --frozen python "$example" > /dev/null || exit 1
+          done
+
+  deploy:
+    needs: check
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Prepare site
-        run: |
-          python3 guide/generator/build.py --check
-          python3 .github/pages/build.py
-
+        run: python3 guide/site/build.py
       - uses: actions/configure-pages@v5
-
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-
       - id: deployment
         uses: actions/deploy-pages@v4

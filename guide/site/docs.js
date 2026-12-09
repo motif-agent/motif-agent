@@ -3,7 +3,7 @@
   const pages = new Map();
   const ui = {};
   let currentLang, activeView, scrollFrame, searchEntries, searchLanguage;
-  const repo = "https://github.com/motif-agent/motif-doc";
+  const repo = "https://github.com/motif-agent/motif-agent";
   const related = {
     "getting-started": ["first-policy", "first-verification"],
     "first-policy": ["first-verification", "c2"], "first-verification": ["a1", "c4"],

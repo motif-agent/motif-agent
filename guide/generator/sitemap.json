@@ -199,22 +199,22 @@
     {
       "en": "Contribute to the docs",
       "ko": "문서 기여하기",
-      "href": "https://github.com/motif-agent/motif-doc/blob/main/guide/README.md"
+      "href": "https://github.com/motif-agent/motif-agent/blob/main/guide/README.md"
     },
     {
       "en": "Commit history",
       "ko": "커밋 기록",
-      "href": "https://github.com/motif-agent/motif-doc/commits/main/"
+      "href": "https://github.com/motif-agent/motif-agent/commits/main/guide"
     },
     {
       "en": "Documentation issues",
       "ko": "문서 이슈",
-      "href": "https://github.com/motif-agent/motif-doc/issues"
+      "href": "https://github.com/motif-agent/motif-agent/issues"
     },
     {
       "en": "Documentation license",
       "ko": "문서 라이선스",
-      "href": "https://github.com/motif-agent/motif-doc/blob/main/LICENSE"
+      "href": "https://github.com/motif-agent/motif-agent/blob/main/LICENSE"
     }
   ]
 }

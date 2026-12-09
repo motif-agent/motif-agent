@@ -5,7 +5,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CONTENT = HERE.parent / "content"
-DEFAULT_AGENT = HERE.parents[2] / "motif-agent"
+DEFAULT_AGENT = HERE.parents[1]
 LIMITS = {
     "max_open_runs": ("sdk/execution/limits.py", "DEFAULT_MAX_OPEN_RUNS"),
     "max_suspended_runs": ("sdk/execution/limits.py", "DEFAULT_MAX_SUSPENDED_RUNS"),

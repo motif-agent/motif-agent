@@ -1,0 +1,17 @@
+<p class="lead"><code>answer.present</code>를 필수 검사로 지정합니다. 두 호출 모두 허용된 모델에서 실행되지만, 빈 답변은 송출 게이트를 통과하지 못합니다.</p>
+%%DIAGRAM:release_decision%%
+<h2 id="require">필수 검사 등록하기</h2>
+<p><a href="#getting-started/run">first_agent.py</a>와 같은 디렉터리에 <code>first_verification.py</code>로 저장하세요.</p>
+<div class="snip"><div class="snip-head"><span>first_verification.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%FIRST_VERIFICATION_CODE%%</code></pre></div>
+<h2 id="release">송출 결과 확인하기</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>python first_verification.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>release ok refunds
+block failed:answer.present None</code></pre>
+<p><code>@app.check</code>로 검사를 등록합니다. <code>requires</code>에는 이 에이전트에 적용할 필수 검사를 지정합니다. 두 이름이 일치해야 합니다. 적합한 검증 기록이 없으면 <code>ctx.release</code>가 필수 검사를 실행합니다.</p>
+<h2 id="next">프로젝트에 적용하기</h2>
+<ul>
+<li><code>OutputGate</code>로 <a href="#a1/output">기존 워크플로의 결과를 검사합니다</a>.</li>
+<li><a href="#a1/fastapi">FastAPI에서 송출 판정을 반영한 응답</a>을 반환합니다.</li>
+<li>출처를 확인하는 검사에는 <a href="#c4/evidence">근거를 첨부합니다</a>.</li>
+<li>인증된 운영 요청을 처리하려면 <a href="#quickstart">SECURE 런타임을 구성합니다</a>.</li>
+</ul>

@@ -1,0 +1,45 @@
+name: Deploy guide to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "guide/index.html"
+      - ".github/workflows/pages.yml"
+      - ".github/pages/**"
+      - ".github/assets/**"
+      - "guide/content/**"
+      - "guide/generator/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare site
+        run: |
+          python3 guide/generator/build.py --check
+          python3 .github/pages/build.py
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

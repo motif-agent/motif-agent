@@ -1,0 +1,43 @@
+<p class="lead">Choose the smallest boundary that covers the behavior you want to control.</p>
+<table><thead><tr><th scope="col">API</th><th scope="col">Choose when</th><th scope="col">Result</th></tr></thead><tbody>
+<tr><th scope="row"><code>OutputGate.check / acheck</code></th><td>Existing code already returns a candidate.</td><td><code>GateResult</code></td></tr>
+<tr><th scope="row"><code>App.run / arun</code></th><td>Register agents, routes and checks together.</td><td>Agent return value</td></tr>
+<tr><th scope="row"><code>Runtime.run</code></th><td>Manage the run directly and use Context operations.</td><td><code>Context</code></td></tr>
+</tbody></table>
+<h2 id="output">Check a result from existing code</h2>
+<p>Save as <code>output_gate.py</code> and run <code>python output_gate.py</code>.</p><div class="snip"><div class="snip-head"><span>output_gate.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%OUTPUT_GATE_CODE%%</code></pre></div><pre class="code" data-language="txt" tabindex="0"><code>Returns within 30 days
+block failed:answer.present</code></pre>
+<p>For sync code, use <code>gate.check</code> when the thread has no running event loop. Provider calls that produced the candidate stay under application control. In SECURE posture, pass <code>OutputGate(runtime=runtime)</code> and supply the authenticated principal to each check.</p>
+<h2 id="app">Manage calls with an app</h2>
+<p>Start with the runnable <a href="#getting-started/run">first agent</a>, then <a href="#first-policy">constrain its routes</a> and <a href="#first-verification">register a required check</a>.</p>
+<p>Use <code>App.development()</code> for local work. Register model functions with <code>app.model</code>, effectful tools with <code>@app.tool</code> and checks with <code>@app.check</code>. Inside <code>@app.agent</code>, call the model with the active <code>ctx</code> and submit the result to <code>ctx.release</code>. Use <code>app.run</code> from a synchronous entry point and <code>await app.arun</code> from async code.</p>
+<p>Complete registration before first access to <code>app.runtime</code>. Group declarations with <code>Module</code> and include them with <code>app.include</code>. Use <code>await app.aclose()</code> to release runtime resources and connections owned by the app.</p>
+
+<h2 id="fastapi">Expose a release decision over HTTP</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[fastapi]==0.2.0&quot; uvicorn</code></pre>
+<p>Install the <code>fastapi</code> extra. This local endpoint opens one run per request and sends a response through the release-result adapter.</p>
+<div class="snip"><div class="snip-head"><span>service.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%SERVICE_CODE%%</code></pre></div>
+<p>Save the file as <code>service.py</code>. Declare a development environment when starting Uvicorn locally. With a SECURE runtime, pass an authenticated request-to-principal function as <code>install(api, runtime, principal=...)</code>.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>MOTIF_ENV=development uvicorn service:api</code></pre>
+<pre class="code" data-language="bash" tabindex="0"><code>curl -i http://127.0.0.1:8000/greeting</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>HTTP/1.1 200 OK
+
+{"decision":"release","reason":"ok","value":{"greeting":"Hello"}}</code></pre>
+
+<h2 id="bridges">Reuse an SDK client or framework</h2>
+%%DIAGRAM:bridges%%
+<table><thead><tr><th scope="col">Integration</th><th scope="col">Managed path</th></tr></thead><tbody>
+<tr><th scope="row">HTTP and provider SDKs</th><td>Register a provider with <code>app.provider(name, origins=[...])</code>. Within the run, <code>app.http(name).client(ctx)</code> gives an HTTP client over the managed transport. <code>ctx.anthropic(...)</code> uses the registered Anthropic provider. Allow only the upstream origins your app needs.</td></tr>
+<tr><th scope="row">LangChain</th><td>The <code>langchain</code> extra exposes <code>chat_model_adapter</code> and <code>MediatedChatModel</code> in <code>motif.agent.ext.integrations.langchain</code>. Use <code>ainvoke</code> with the mediated model and register the matching model route.</td></tr>
+<tr><th scope="row">MCP</th><td>The <code>mcp</code> extra supports MCP connections and tools in <code>motif.agent.ext.integrations.mcp</code>. Register the configured tool as a managed route and assign recovery behavior appropriate to its side effects.</td></tr>
+</tbody></table>
+<p>Only operations sent through the configured transport or wrapper are mediated. For adapters you own, verify both the input and the output contract. Model and tool values must be representable in Motif’s JSON snapshot format. Use strings for exact decimal amounts that a float would round.</p>
+
+<h2 id="testing">Test both decisions</h2>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk.testing import Scripted
+from motif.agent.sdk import Runtime
+
+runtime = Runtime.development(models={
+    &quot;local&quot;: Scripted({&quot;answer&quot;: &quot;refunds&quot;}, {&quot;answer&quot;: &quot;&quot;}),
+})</code></pre>
+<p>Use <code>motif.agent.sdk.testing.Scripted</code> to return predetermined model responses, and <code>RecordedEvents</code> as a runtime observer. Test an authorized route, a denied route that never calls its adapter, and a gate that withholds an invalid candidate. For effectful tools, add a test where dispatch may have happened and the provider response is lost.</p>

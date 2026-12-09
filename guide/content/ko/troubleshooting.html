@@ -1,0 +1,23 @@
+<p class="lead">먼저 예외 타입이나 송출 사유를 확인하세요. 권한 거부, 응답 보류, 효과 결과 불명은 각각 대응 방법이 다릅니다.</p>
+
+<h2 id="reasons">증상에 맞는 조치 선택하기</h2>
+<table><thead><tr><th scope="col">오류 또는 사유</th><th scope="col">발생 조건</th><th scope="col">해결 방법</th></tr></thead><tbody>
+<tr><th scope="row"><code>unregistered_operation</code></th><td>관리 호출과 일치하는 어댑터 경로가 없습니다.</td><td>등록한 작업 종류, 리소스, 액션과 비교합니다.</td></tr>
+<tr><th scope="row"><code>MediationDenied</code></th><td>등록, 범위 또는 권한 규칙으로 인해 호출이 거부됩니다.</td><td><code>reason</code>을 확인하고 경로 또는 권한을 수정합니다.</td></tr>
+<tr><th scope="row"><code>failed:&lt;dimension&gt;</code></th><td>필수 검증에 실패했습니다.</td><td>진단 정보를 확인하고 수정한 후보 결과를 평가합니다.</td></tr>
+<tr><th scope="row"><code>audit_unavailable</code></th><td>필수 감사 기록을 쓰지 못했습니다.</td><td>싱크 준비 상태와 권한을 확인합니다. 도구가 실행됐을 가능성이 있으면 재시도 전 저널을 확인합니다.</td></tr>
+<tr><th scope="row"><code>RunIdActive</code></th><td>ID가 활성 또는 일시 중단 상태입니다.</td><td>별개 실행에는 새 실행 ID를 사용합니다. 같은 업무 작업의 효과 ID는 유지합니다.</td></tr>
+<tr><th scope="row"><code>RunCapacityExceeded</code></th><td>활성 또는 일시 중단 실행이 한도에 도달했습니다.</td><td>여유가 생길 때까지 기다리거나 <a href="#configuration/capacity">런타임 용량</a>을 조정합니다.</td></tr>
+<tr><th scope="row"><code>RuntimeClosed</code></th><td>종료 중이거나 종료된 런타임이 새 작업을 거부합니다.</td><td>준비된 인스턴스로 새 요청을 전달합니다.</td></tr>
+<tr><th scope="row"><code>EffectIdConflict</code></th><td>효과가 이미 기록됐거나 재시도 조건을 충족하지 않습니다.</td><td><a href="#c3/recovery">현재 저널 상태</a>를 확인합니다.</td></tr>
+</tbody></table>
+
+<h2 id="http">FastAPI 효과 오류 해석하기</h2>
+<table><thead><tr><th scope="col">응답</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>403</code></th><td>관리 대상 작업이 거부되었습니다.</td></tr>
+<tr><th scope="row"><code>409 effect_id_conflict</code></th><td>이미 저널에 같은 효과 ID의 기록이 있습니다. 기존 상태를 확인하세요.</td></tr>
+<tr><th scope="row"><code>502 tool_outcome_unconfirmed</code><br><code>502 effect_unaudited</code></th><td>요청이 이미 효과를 일으켰을 수 있습니다. 다음 쓰기 작업을 보내기 전에 실제 상태를 대조합니다.</td></tr>
+<tr><th scope="row"><code>502 journal_unavailable</code></th><td>통합 모듈이 요청을 안전하게 재시도할 수 있는지 확인하지 못했습니다.</td></tr>
+<tr><th scope="row"><code>503 journal_unavailable</code></th><td>해당 요청은 재시도해도 안전하다고 판정했습니다. 응답에 <code>Retry-After</code>가 포함됩니다.</td></tr>
+</tbody></table>
+<p>응답에 포함된 <code>certainty</code>와 <code>retry_safe</code>를 함께 확인합니다. <code>retry_safe</code>에는 같은 요청에서 도달한 다른 효과도 반영됩니다. 결과가 불확실하면 <a href="#c3/recovery">효과 복구</a>를, 실행을 조사하려면 <a href="#audit/cli">트레이스 복원</a>을 참고하세요.</p>

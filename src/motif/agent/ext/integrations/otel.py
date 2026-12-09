@@ -2,6 +2,7 @@ import functools
 import inspect
 import json
 import logging
+import math
 import threading
 import time
 import weakref
@@ -537,10 +538,23 @@ class OtelBridge:
             span.end()
 
 
+def _strict_value(value: object, *, path: frozenset[int] = frozenset()) -> object:
+    """The value with NaN and infinities as text, so it serializes to JSON with one reading."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return repr(value)
+    if not isinstance(value, dict | list | tuple):
+        return value
+    if id(value) in path:
+        raise ValueError(f"{MODULE}: observe: value refers to itself")
+    inner = path | {id(value)}
+    if isinstance(value, dict):
+        return {key: _strict_value(item, path=inner) for key, item in value.items()}
+    return [_strict_value(item, path=inner) for item in value]
+
+
 def _value_text(value: object, redactors: tuple[Redactor | None, ...], max_chars: int) -> str:
-    return observable(
-        json.dumps(value, ensure_ascii=False, default=repr), *redactors, max_chars=max_chars
-    )
+    text = json.dumps(_strict_value(value), ensure_ascii=False, default=repr, allow_nan=False)
+    return observable(text, *redactors, max_chars=max_chars)
 
 
 @dataclass(frozen=True)
@@ -696,9 +710,22 @@ class SpanFileExporter:
     def export(self, spans: Sequence["ReadableSpan"]) -> "SpanExportResult":
         from opentelemetry.sdk.trace.export import SpanExportResult
 
-        lines = b"".join(span_line(span) for span in spans)
+        lines: list[bytes] = []
+        unreadable = 0
+        for span in spans:
+            try:
+                lines.append(span_line(span))
+            except (ValueError, RecursionError):
+                unreadable += 1
+        if unreadable:
+            logging.getLogger(__name__).warning(
+                f"{MODULE}: export: %s: %d spans are not strict JSON and were left out",
+                self._path,
+                unreadable,
+            )
         try:
-            self._append(lines)
+            if lines:
+                self._append(b"".join(lines))
         except OSError:
             logging.getLogger(__name__).warning(
                 f"{MODULE}: export: %s: spans could not be written",
@@ -706,7 +733,7 @@ class SpanFileExporter:
                 exc_info=True,
             )
             return SpanExportResult.FAILURE
-        return SpanExportResult.SUCCESS
+        return SpanExportResult.FAILURE if unreadable else SpanExportResult.SUCCESS
 
     def shutdown(self) -> None:
         return None

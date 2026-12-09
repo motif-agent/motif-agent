@@ -1,5 +1,6 @@
 import base64
 import os
+import secrets
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -23,6 +24,7 @@ DEFAULT_MAX_SINGLE_RECORDING_BYTES = 8 * 1024 * 1024
 RECORDING_SUFFIX = ".recording.json"
 TEMPORARY_PREFIX = ".recording-"
 RECORDING_FORMAT = 2
+RECORDING_NAME_TOKEN_BYTES = 8
 ROUTE_PARTS = 3
 
 type RouteKey = tuple[str, str, str]
@@ -327,7 +329,9 @@ class FileRecordVault:
                     "occurrence": occurrence,
                 }
             )
-            path = self._directory / f"{self._next:012d}-{request_digest[:16]}{RECORDING_SUFFIX}"
+            token = secrets.token_hex(RECORDING_NAME_TOKEN_BYTES)
+            name = f"{self._next:012d}-{request_digest[:16]}-{token}{RECORDING_SUFFIX}"
+            path = self._directory / name
             self._next += 1
             replace_file(path, document.encode("utf-8"), TEMPORARY_PREFIX)
             fsync_directory(self._directory)
@@ -348,6 +352,8 @@ class FileRecordVault:
                 route,
                 occurrence,
             )
+            if (recording.expires_at.tzinfo is None) != (self._clock().tzinfo is None):
+                raise ValueError(f"{MODULE}: expires_at: time zone does not match the vault clock")
         except (ValueError, KeyError, TypeError, RecursionError) as error:
             raise RecordingCorrupt(
                 f"{MODULE}: vault: recording '{path.name}' cannot be read"

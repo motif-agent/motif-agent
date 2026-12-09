@@ -17,13 +17,15 @@ SPREADABLE_NODES = (ast.List, ast.Tuple, ast.ListComp, ast.GeneratorExp)
 Resolver = Callable[[tuple[str, ...]], object | None]
 
 
-def is_parallel_call(node: ast.Call) -> bool:
+def parallel_receiver(node: ast.Call) -> str | None:
     function = node.func
-    return (
+    if (
         isinstance(function, ast.Attribute)
         and function.attr == PARALLEL_METHOD
         and isinstance(function.value, ast.Name)
-    )
+    ):
+        return function.value.id
+    return None
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,14 @@ class _Binding:
 class Execution:
     awaited: set[int] = field(default_factory=set)
     parallel_reasons: dict[int, str] = field(default_factory=dict)
+    parallel_receivers: dict[int, str] = field(default_factory=dict)
+
+    def runs(self, call: ast.Call, context_name: str | None) -> bool:
+        """Whether the call is executed; a parallel argument counts only on the context."""
+        if id(call) not in self.awaited:
+            return False
+        receiver = self.parallel_receivers.get(id(call))
+        return receiver is None or context_name is None or receiver == context_name
 
 
 class _Undetermined(Exception):
@@ -79,7 +89,7 @@ def _simple_assignment(statement: ast.stmt) -> tuple[str, ast.expr] | None:
     return (target.id, value) if isinstance(target, ast.Name) else None
 
 
-def _other_bound_names(node: ast.AST) -> list[str | None]:
+def other_bound_names(node: ast.AST) -> list[str | None]:
     if isinstance(node, ast.ExceptHandler | ast.MatchAs | ast.MatchStar):
         return [node.name]
     if isinstance(node, ast.MatchMapping):
@@ -96,13 +106,14 @@ def _other_bound_names(node: ast.AST) -> list[str | None]:
 class _Scope:
     def __init__(self, root: ast.AST, execution: Execution) -> None:
         self._execution = execution
+        self._receiver = ""
         self._stores: Counter[str] = Counter()
         self._loads: Counter[str] = Counter()
         for node in ast.walk(root):
             if isinstance(node, ast.Name):
                 counter = self._loads if isinstance(node.ctx, ast.Load) else self._stores
                 counter[node.id] += 1
-            for name in _other_bound_names(node):
+            for name in other_bound_names(node):
                 if name is not None:
                     self._stores[name] += 2
 
@@ -138,7 +149,8 @@ class _Scope:
                 return
             if binding is not None and isinstance(binding.value, ast.Call):
                 self._execution.awaited.add(id(binding.value))
-        elif isinstance(node, ast.Call) and is_parallel_call(node):
+        elif isinstance(node, ast.Call) and (receiver := parallel_receiver(node)) is not None:
+            self._receiver = receiver
             for argument in node.args:
                 try:
                     self._operand(argument, visible)
@@ -185,6 +197,7 @@ class _Scope:
             node = node.body
         if isinstance(node, ast.Call):
             self._execution.awaited.add(id(node))
+            self._execution.parallel_receivers[id(node)] = self._receiver
             return
         raise _Undetermined(PARALLEL_ARGUMENT_REASON if name is None else _unfollowed_reason(name))
 

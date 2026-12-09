@@ -1,5 +1,6 @@
 import ast
 import inspect
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import StrEnum
@@ -20,6 +21,7 @@ from motif.agent.ext.analysis.flow import (
     Execution,
     Resolver,
     execution_of,
+    other_bound_names,
     resolver_for,
 )
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
@@ -126,7 +128,27 @@ def _imported_framework_constants(node: ast.ImportFrom) -> dict[str, str]:
     }
 
 
+def _binding_counts(tree: ast.Module) -> Counter[str]:
+    bound: Counter[str] = Counter()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+            bound[node.id] += 1
+        elif isinstance(node, ast.arg):
+            bound[node.arg] += 1
+        for name in other_bound_names(node):
+            if name is not None:
+                bound[name] += 1
+    return bound
+
+
 def module_string_constants(tree: ast.Module) -> dict[str, str]:
+    """Names bound exactly once in the whole module, at module level, to a string literal."""
+    bound = _binding_counts(tree)
+    found = _module_string_literals(tree)
+    return {name: value for name, value in found.items() if bound[name] == 1}
+
+
+def _module_string_literals(tree: ast.Module) -> dict[str, str]:
     constants: dict[str, str] = {}
     for node in tree.body:
         if isinstance(node, ast.ImportFrom):
@@ -185,7 +207,7 @@ class FactCollector:
         self._file = file
         self._constants = constants
         self._helpers = helpers
-        self._awaited = execution.awaited
+        self._execution = execution
         self._parallel_reasons = execution.parallel_reasons
         self._resolver = resolver
 
@@ -238,7 +260,7 @@ class FactCollector:
             and function.value.id == context_name
         ):
             handled.add(id(function.value))
-            return self.context_method_facts(call, function.attr, via)
+            return self.context_method_facts(call, function.attr, via, context_name)
         facts = self._agent_call_facts(call, context_name, via)
         if isinstance(function, ast.Name) and function.id in self._helpers:
             facts += self._helper_facts(call, function.id, context_name, depth, via, handled)
@@ -261,13 +283,13 @@ class FactCollector:
                 FactKind.AGENT_CALL,
                 self._location(call),
                 via=via,
-                awaited=id(call) in self._awaited,
+                awaited=self._execution.runs(call, context_name),
                 target=path,
             )
         ]
 
     def context_method_facts(
-        self, call: ast.Call, method: str, via: tuple[str, ...]
+        self, call: ast.Call, method: str, via: tuple[str, ...], context_name: str | None
     ) -> list[CallFact]:
         if method in IGNORED_CONTEXT_METHODS:
             return []
@@ -275,7 +297,8 @@ class FactCollector:
         if build is None:
             reason = f"context method '{method}' is not understood"
             return [self._unresolved(FactKind.CONTEXT_USE, call, reason, via)]
-        return [replace(build(self, call, via), awaited=id(call) in self._awaited)]
+        awaited = self._execution.runs(call, context_name)
+        return [replace(build(self, call, via), awaited=awaited)]
 
     def verification_calls_facts(self, call: ast.Call, method: str) -> list[CallFact]:
         if method not in VERIFICATION_CALL_KINDS:
@@ -436,7 +459,9 @@ class FactCollector:
                 facts.append(self._unresolved(FactKind.CONTEXT_USE, call, reason, via))
             else:
                 facts.extend(self.collect(helper, bound_name, depth + 1, (*via, helper_name)))
-        helper_runs = not isinstance(helper, ast.AsyncFunctionDef) or id(call) in self._awaited
+        helper_runs = not isinstance(helper, ast.AsyncFunctionDef) or self._execution.runs(
+            call, context_name
+        )
         if helper_runs:
             return facts
         return [replace(fact, awaited=False) for fact in facts]
@@ -454,7 +479,7 @@ class FactCollector:
             return []
         handled.add(id(context))
         fact = self._call_fact(tool, via, self._location(call))
-        return [replace(fact, awaited=id(call) in self._awaited)]
+        return [replace(fact, awaited=self._execution.runs(call, context_name))]
 
 
 UNDERSTOOD_CONTEXT_METHODS = MappingProxyType(

@@ -506,3 +506,24 @@ def test_observe_outside_the_bridge_context_follows_the_strictest_live_bridge() 
     redacting = OtelBridge(provider, redact=lambda text: text.replace("sk-SECRET", "[R]"))
     assert "[R]" in str(captured())
     del redacting
+
+
+def test_span_file_exporter_leaves_out_a_span_that_is_not_strict_json_and_writes_the_rest(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    provider = TracerProvider()
+    memory = InMemorySpanExporter()
+    provider.add_span_processor(SimpleSpanProcessor(memory))
+    tracer = provider.get_tracer("t")
+    with tracer.start_as_current_span("unreadable") as span:
+        span.set_attribute("score", float("nan"))
+    with tracer.start_as_current_span("plain"):
+        pass
+    path = tmp_path / "spans.jsonl"
+    exporter = SpanFileExporter(path)
+    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.integrations.otel"):
+        assert exporter.export(memory.get_finished_spans()) is SpanExportResult.FAILURE
+    assert [json.loads(line)["name"] for line in path.read_bytes().splitlines()] == ["plain"]
+    assert "1 spans are not strict JSON and were left out" in caplog.text
+    assert exporter.export(memory.get_finished_spans()[:1]) is SpanExportResult.FAILURE
+    assert len(path.read_bytes().splitlines()) == 1

@@ -57,7 +57,7 @@ class _CallSiteCollector:
         self._context_name = context_name
         self._verification_calls = verification_calls
         self._facts = FactCollector(file, {}, constants, execution, resolver)
-        self._awaited = execution.awaited
+        self._execution = execution
         self.sites: list[tuple[int, int, CallSite]] = []
 
     def record(self, call: ast.Call, conditional: bool) -> None:
@@ -72,7 +72,9 @@ class _CallSiteCollector:
             if self._verification_calls:
                 facts = self._facts.verification_calls_facts(call, function.attr)
             else:
-                facts = self._facts.context_method_facts(call, function.attr, ())
+                facts = self._facts.context_method_facts(
+                    call, function.attr, (), self._context_name
+                )
             if not facts:
                 return
             fact = facts[0]
@@ -88,7 +90,7 @@ class _CallSiteCollector:
             expression=ast.unparse(function),
             name=path[0] if len(path) == 1 else None,
             dotted_path=path,
-            awaited=id(call) in self._awaited,
+            awaited=self._execution.runs(call, self._context_name),
             conditional=conditional,
             certainty=certainty,
             location=SourceLocation(self._file, call.lineno),

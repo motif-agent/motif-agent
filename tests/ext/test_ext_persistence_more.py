@@ -1,5 +1,6 @@
 import json
 import stat
+import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -572,8 +573,6 @@ def test_state_log_anchor_failure_marks_the_log_failed(tmp_path: Path) -> None:
 
 
 def test_writes_from_several_threads_keep_one_valid_chain(tmp_path: Path) -> None:
-    import threading
-
     from motif.agent.core.effects import JournalWrite
 
     path = tmp_path / "journal.jsonl"
@@ -613,3 +612,41 @@ def test_a_replaced_file_is_followed_by_a_directory_sync(
     fileio.replace_file(target, b"42", ".tmp-")
     assert target.read_bytes() == b"42"
     assert synced == [tmp_path]
+
+
+def test_concurrent_state_log_appends_keep_the_chain_readable(tmp_path: Path) -> None:
+    import threading
+
+    path = tmp_path / "state.log"
+    log = FileStateLog(path)
+    writers, each = 8, 40
+
+    def write(writer: int) -> None:
+        for number in range(each):
+            log.append({"type": "x", "writer": writer, "n": number})
+
+    threads = [threading.Thread(target=write, args=(writer,)) for writer in range(writers)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    log.close()
+    with FileStateLog(path) as reopened:
+        records = reopened.records()
+    assert len(records) == writers * each
+    assert sorted((r["writer"], r["n"]) for r in records) == [
+        (writer, number) for writer in range(writers) for number in range(each)
+    ]
+
+
+def test_a_trailing_newline_does_not_pass_as_a_record_key_or_a_head_hash(tmp_path: Path) -> None:
+    store = JsonRecordStore(tmp_path / "records")
+    with pytest.raises(InvalidRecordKey, match="key is not a safe record name"):
+        store.put("run-1\n", {"a": 1})
+    with pytest.raises(InvalidRecordKey, match="key is not a safe record name"):
+        store.get("run-1\n")
+    assert store.keys() == ()
+    anchor = FileHeadAnchor(tmp_path / "anchor", b"k" * 32)
+    with pytest.raises(ValueError, match="head hash is not lowercase sha256 hex"):
+        anchor.record(1, "a" * 64 + "\n")
+    assert anchor.load() is None

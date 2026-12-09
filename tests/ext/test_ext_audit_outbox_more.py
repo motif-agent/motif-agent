@@ -1,6 +1,8 @@
 import json
 import logging
+import os
 import stat
+import threading
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -185,3 +187,40 @@ def test_a_failed_insert_does_not_advance_the_offset(tmp_path: Path) -> None:
     collected = Collector()
     assert OutboxShipper(path, collected).ship_once() == 1
     assert collected.batches == [["e1"]]
+
+
+def test_an_append_during_rotation_waits_and_is_not_refused_for_shipped_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "audit.jsonl"
+    sink = OutboxAuditSink(JsonlAuditSink(path), max_pending_bytes=1)
+    sink.append(event(1))
+    outcomes: list[BaseException | None] = []
+    waited: list[bool] = []
+    truncate = os.ftruncate
+
+    def append() -> None:
+        try:
+            sink.append(event(2))
+        except AuditUnavailable as refused:
+            outcomes.append(refused)
+        else:
+            outcomes.append(None)
+
+    appender = threading.Thread(target=append)
+
+    def truncate_while_an_append_arrives(descriptor: int, length: int) -> None:
+        appender.start()
+        appender.join(0.2)
+        waited.append(appender.is_alive())
+        truncate(descriptor, length)
+
+    monkeypatch.setattr(os, "ftruncate", truncate_while_an_append_arrives)
+    collected = Collector()
+    assert OutboxShipper(path, collected, rotate_bytes=10).ship_once() == 1
+    appender.join(5)
+    assert waited == [True]
+    assert outcomes == [None]
+    assert sink.pending_bytes() == path.stat().st_size > 0
+    assert OutboxShipper(path, collected).ship_once() == 1
+    assert collected.batches == [["e1"], ["e2"]]

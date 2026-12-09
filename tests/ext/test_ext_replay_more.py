@@ -436,3 +436,38 @@ def test_guard_restore_forgets_expired_and_allows_reuse_after_expiry() -> None:
     assert guard.admit("k", "r3", LATER) is AdmitRefusal.REPLAYED
     assert guard.admit("k", "r2", LATER) is None
     assert guard.admit("y", "r1", LATER) is AdmitRefusal.CAPACITY
+
+
+def test_two_file_vaults_on_one_directory_keep_both_recordings(tmp_path: Path) -> None:
+    first = FileRecordVault(tmp_path, Clock(), timedelta(hours=1), READERS)
+    second = FileRecordVault(tmp_path, Clock(), timedelta(hours=1), READERS)
+    first.store("a-1", b"ping", b"seen by the first", None, route=OPERATION.route, occurrence=0)
+    second.store("b-1", b"ping", b"seen by the second", None, route=OPERATION.route, occurrence=1)
+    assert len(list(tmp_path.glob("*.recording.json"))) == 2
+    kept = [first.read("replay", call_id) for call_id in ("a-1", "b-1")]
+    assert [None if r is None else r.response for r in kept] == [
+        b"seen by the first",
+        b"seen by the second",
+    ]
+    third = FileRecordVault(tmp_path, Clock(), timedelta(hours=1), READERS)
+    third.store("c-1", b"ping", b"later", None, route=OPERATION.route, occurrence=2)
+    assert sorted(path.name[:12] for path in tmp_path.glob("*.recording.json")) == [
+        "000000000001",
+        "000000000001",
+        "000000000002",
+    ]
+
+
+def test_a_recording_whose_expiry_has_no_time_zone_is_reported_as_corrupt(
+    tmp_path: Path,
+) -> None:
+    vault = FileRecordVault(tmp_path, Clock(), timedelta(hours=1), READERS)
+    vault.store("c1", b"req", b"resp", None, route=OPERATION.route, occurrence=0)
+    (path,) = tmp_path.glob("*.recording.json")
+    document = json.loads(path.read_bytes())
+    document["expires_at"] = "2030-01-01T00:00:00"
+    path.write_text(json.dumps(document))
+    with pytest.raises(RecordingCorrupt, match=f"recording '{path.name}' cannot be read"):
+        vault.read("replay", "c1")
+    with pytest.raises(RecordingCorrupt, match="cannot be read"):
+        vault.purge_expired()

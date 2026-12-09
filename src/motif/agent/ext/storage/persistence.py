@@ -336,7 +336,7 @@ class FileHeadAnchor:
     def record(self, sequence: int, head_hash: str) -> None:
         if isinstance(sequence, bool) or not isinstance(sequence, int):
             raise ValueError(f"{MODULE}: {self._path}: sequence is not an integer")
-        if not HASH_PATTERN.match(head_hash):
+        if not HASH_PATTERN.fullmatch(head_hash):
             raise ValueError(f"{MODULE}: {self._path}: head hash is not lowercase sha256 hex")
         if not self._synchronized:
             self.load()
@@ -530,7 +530,7 @@ class JsonRecordStore:
         )
 
     def _path_of(self, key: str) -> Path:
-        if not RECORD_KEY_PATTERN.match(key) or ".." in key:
+        if not RECORD_KEY_PATTERN.fullmatch(key) or ".." in key:
             raise InvalidRecordKey(f"{MODULE}: {key!r}: key is not a safe record name")
         return self._directory / f"{key}{RECORD_SUFFIX}"
 

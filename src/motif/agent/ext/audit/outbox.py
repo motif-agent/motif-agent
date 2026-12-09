@@ -11,6 +11,7 @@ from motif.agent.ext.fileio import (
     append_owned,
     fsync_directory,
     lock_exclusive,
+    lock_shared,
     replace_file,
 )
 
@@ -84,7 +85,16 @@ class OutboxAuditSink:
         return self._max_pending_bytes
 
     def pending_bytes(self) -> int:
-        return _size_of(self._path) - shipped_offset(self._path)
+        """Read under a shared lock on the log, so a rotation in progress is never counted."""
+        try:
+            descriptor = os.open(self._path, os.O_RDONLY)
+        except FileNotFoundError:
+            return 0
+        try:
+            lock_shared(descriptor)
+            return os.fstat(descriptor).st_size - shipped_offset(self._path)
+        finally:
+            os.close(descriptor)
 
     def append(self, event: AuditEvent) -> None:
         pending = self.pending_bytes()

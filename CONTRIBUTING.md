@@ -213,7 +213,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 작은 결과 표시: `Literal`
   - 같은 변수를 세 가지 이상의 문자열과 비교하지 않습니다([CI] `MOT104`).
   - 중재가 내장 규칙으로 거부한 사유는 `core/mediation/reasons.RefusalReason`, 감사 `decision`은 `sdk/audit/emitter.AuditDecision`(판정·공개·승인·효과 상태 Enum과 `Outcome`)입니다. 사용자가 만든 규칙과 guard는 다른 문자열도 돌려줄 수 있습니다.
-- 함수 인자와 dataclass의 JSON Schema는 `sdk/schema.py` 하나가 만듭니다(구조화 출력, Claude 도구). `Annotated[T, "설명"]`의 문자열은 `description`이 됩니다.
+- 함수 인자와 dataclass의 JSON Schema는 `sdk/schema.py` 하나가 만듭니다(구조화 출력, Claude 도구). `Annotated[T, "설명"]`의 문자열은 `description`이 됩니다. 도구 인자는 변환 없이 함수에 가므로 `Decimal` 인자는 문자열로 받습니다(구조화 출력은 문자열과 숫자를 모두 받아 `Decimal`로 바꿉니다).
 - 결과 값은 frozen dataclass로 둡니다.
   - 생성 시 검사는 `__post_init__`에서 합니다.
   - 정규화가 필요하면 `object.__setattr__`를 씁니다.
@@ -384,6 +384,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - 코드와 메시지는 영어로, CHANGELOG와 `*.ko.md`는 한국어로 씁니다. 영어 문서와 한국어 문서는 같은 코드를 씁니다.
 - 동작이 바뀌면 CHANGELOG의 `Unreleased`에 적습니다. 호환되지 않는 변경은 따로 표시합니다.
+- 개발자 가이드는 `guide/`에 있습니다. 원본은 `guide/content/{en,ko}`(두 언어 쌍), 그림은 `guide/generator/dg`이고, `guide/index.html`은 생성물입니다. 공개 API가 바뀌면 가이드도 고치고 `python3 guide/generator/build.py`로 다시 만듭니다. CI `guide` 작업이 재생성 여부, README 그림, 감사 이벤트·런타임 한도와 소스의 일치, 가이드 예제 실행을 검사합니다 [CI].
 - 공개 글(추적 파일, 커밋 메시지, PR 제목과 설명)은 코드가 하는 일만 설명합니다 [CI]. 사업이나 상품 정보를 적지 않고, 걸러낼 표현은 `scripts/wording.sha256`에 해시로만 둡니다.
 
 ## 13. 성장 기준
@@ -435,6 +436,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | `audit` | 모든 PR, `main` push | `uv export`로 잠긴 서드파티 의존성 전체(모든 extra와 그룹)를 뽑아 `pip-audit --strict`로 알려진 취약점을 검사. 우리 저장소의 `motif-viewer`(git 소스)는 버전으로 조회할 수 없어 뺍니다 |
 | `bench` | 모든 PR, `main` push | `make bench` |
 | `dist` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `make dist-check` |
+| `guide`(`.github/workflows/guide.yml`) | `guide/`, `src/`, 의존성이 바뀐 PR과 `main` push | `build.py --check`(생성물이 최신), `dg.assets --check`(README 그림), `check_sources.py`(감사 이벤트·런타임 한도), `guide/generator/snippets`와 `start/demo.py` 실행. `v*` 태그에서는 GitHub Pages로 배포 |
 | `pack-list` → `packs` | 모든 PR, `main` push | `test_pack.py --list`로 팩 목록을 만들고, 팩과 Python 3.12·3.13·3.14의 조합마다 `test_pack.py --python <버전> <팩>`(하나가 실패해도 나머지는 계속) |
 
 | 배포 작업(`.github/workflows/publish.yml`) | 하는 일 |

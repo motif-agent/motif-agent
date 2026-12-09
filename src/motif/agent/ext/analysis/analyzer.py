@@ -281,7 +281,7 @@ def _required_dimension_findings(
 
 
 def check(
-    facts: AgentFacts, configuration: AnalysisConfiguration, requires_release: bool = True
+    facts: AgentFacts, configuration: AnalysisConfiguration, *, requires_release: bool = True
 ) -> AnalysisReport:
     findings: list[Finding] = []
     for fact in facts.facts:

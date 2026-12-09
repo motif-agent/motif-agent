@@ -39,7 +39,7 @@ def within(segment: str, refusal: Refused) -> Refused:
     return refusal
 
 
-def converted(value: Any) -> Any:
+def converted(value: Any) -> Any:  # noqa: C901, PLR0912 -- an ordered isinstance dispatch; the order decides the branch
     kind: Any = type(value)
     if kind is str or kind is int or kind is float or kind is bool or value is None:
         return value

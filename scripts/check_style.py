@@ -321,10 +321,10 @@ def problems() -> list[str]:
         found += noqa_problems(path)
         found += clock_problems(path)
         found += json_problems(path)
+        found += mutable_problems(path)
         found += message_problems(path, known)
     for path in python_files(*(directory for _, directory in pack_sources(ROOT))):
         found += pack_problems(path)
-        found += mutable_problems(path)
     for path in python_files(ROOT / "tests", *(project.tests for project in projects)):
         found += test_name_problems(path)
     return found

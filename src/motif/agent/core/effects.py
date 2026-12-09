@@ -12,6 +12,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from functools import partial
+from types import MappingProxyType
 from typing import Any, Protocol
 
 from motif.agent.core.digest import Snapshot
@@ -37,25 +38,27 @@ class EffectState(StrEnum):
     ABANDONED = "abandoned"
 
 
-LEGAL_TRANSITIONS: Mapping[EffectState, frozenset[EffectState]] = {
-    EffectState.INTENT_RECORDED: frozenset({EffectState.AUTHORIZED, EffectState.ABANDONED}),
-    EffectState.AUTHORIZED: frozenset({EffectState.DISPATCHED, EffectState.ABANDONED}),
-    EffectState.DISPATCHED: frozenset(
-        {EffectState.CONFIRMED, EffectState.FAILED, EffectState.UNKNOWN}
-    ),
-    EffectState.UNKNOWN: frozenset(
-        {
-            EffectState.CONFIRMED,
-            EffectState.FAILED,
-            EffectState.HUMAN_REVIEW,
-            EffectState.AUTHORIZED,
-        }
-    ),
-    EffectState.FAILED: frozenset({EffectState.AUTHORIZED}),
-    EffectState.CONFIRMED: frozenset(),
-    EffectState.HUMAN_REVIEW: frozenset(),
-    EffectState.ABANDONED: frozenset(),
-}
+LEGAL_TRANSITIONS: Mapping[EffectState, frozenset[EffectState]] = MappingProxyType(
+    {
+        EffectState.INTENT_RECORDED: frozenset({EffectState.AUTHORIZED, EffectState.ABANDONED}),
+        EffectState.AUTHORIZED: frozenset({EffectState.DISPATCHED, EffectState.ABANDONED}),
+        EffectState.DISPATCHED: frozenset(
+            {EffectState.CONFIRMED, EffectState.FAILED, EffectState.UNKNOWN}
+        ),
+        EffectState.UNKNOWN: frozenset(
+            {
+                EffectState.CONFIRMED,
+                EffectState.FAILED,
+                EffectState.HUMAN_REVIEW,
+                EffectState.AUTHORIZED,
+            }
+        ),
+        EffectState.FAILED: frozenset({EffectState.AUTHORIZED}),
+        EffectState.CONFIRMED: frozenset(),
+        EffectState.HUMAN_REVIEW: frozenset(),
+        EffectState.ABANDONED: frozenset(),
+    }
+)
 
 
 class RecoveryMode(StrEnum):
@@ -229,16 +232,18 @@ def certainty_of(history: Sequence[EffectState]) -> EffectCertainty:
     return EffectCertainty.UNKNOWN
 
 
-STATE_CERTAINTY: Mapping[EffectState, EffectCertainty] = {
-    EffectState.INTENT_RECORDED: EffectCertainty.IN_PROGRESS,
-    EffectState.AUTHORIZED: EffectCertainty.IN_PROGRESS,
-    EffectState.DISPATCHED: EffectCertainty.IN_PROGRESS,
-    EffectState.ABANDONED: EffectCertainty.NOT_EXECUTED,
-    EffectState.FAILED: EffectCertainty.FAILED,
-    EffectState.CONFIRMED: EffectCertainty.CONFIRMED,
-    EffectState.UNKNOWN: EffectCertainty.UNKNOWN,
-    EffectState.HUMAN_REVIEW: EffectCertainty.UNKNOWN,
-}
+STATE_CERTAINTY: Mapping[EffectState, EffectCertainty] = MappingProxyType(
+    {
+        EffectState.INTENT_RECORDED: EffectCertainty.IN_PROGRESS,
+        EffectState.AUTHORIZED: EffectCertainty.IN_PROGRESS,
+        EffectState.DISPATCHED: EffectCertainty.IN_PROGRESS,
+        EffectState.ABANDONED: EffectCertainty.NOT_EXECUTED,
+        EffectState.FAILED: EffectCertainty.FAILED,
+        EffectState.CONFIRMED: EffectCertainty.CONFIRMED,
+        EffectState.UNKNOWN: EffectCertainty.UNKNOWN,
+        EffectState.HUMAN_REVIEW: EffectCertainty.UNKNOWN,
+    }
+)
 
 
 def certainty_of_state(state: EffectState) -> EffectCertainty:

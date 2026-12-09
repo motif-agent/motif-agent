@@ -18,6 +18,7 @@
 - 팩끼리 함께 쓰는 코드를 `packs/_shared/`에 한 벌만 둡니다(날짜 계산, 정규식 조각, 전각 숫자 접기). `[tool.motif] shared = true`인 팩(ko, en, zh, kr)에 링크로 들어가고, 배포본에는 팩마다 실제 파일로 들어갑니다. `scripts/check_shared.py`(`make lint`)가 링크를 검사합니다. ko·en·zh의 중복 날짜 함수를 지웠습니다.
 - 팩은 전각 숫자(`３억`, `０１０-…`)를 ASCII로 접어 읽고, 다른 문자 체계의 숫자(`٣억`)는 읽지 않습니다. 팩 정규식의 `\d`를 `[0-9]`로 바꿨고, `scripts/check_style.py`가 팩의 `\d`를 막습니다.
 - `pii.mask`가 전각이나 다른 문자 체계의 숫자로 쓴 전화번호·주민등록번호도 가립니다. 전에는 `０１０-１２３４-５６７８`이 그대로 남았습니다.
+- 코어에도 구조 검사를 켰습니다: 복잡도(`C90`, `PLR0912`), bool 기본값 위치 인자(`FBT002`), 쓰이지 않는 `noqa`(`RUF100`), 문자열 상태·루프 상태·분기 사슬·숫자 이름 규칙(`MOT104`–`MOT106`, `MOT108`), 변경 가능한 상수 금지. 걸린 코드는 고쳤습니다(라우팅 인자 검사, 서명 경로 검사, 재생 가드, 권한 판정, OTel 속성, 실행 추적 상태를 작은 함수로 나눔, 모듈 상수 24개를 읽기 전용으로). `PLR0917`, `FBT001`, `MOT101`, `MOT102`는 기존 위반을 기준선으로 두고 새 위반만 막습니다.
 - 코어의 `noqa` 53개(대부분 `except Exception`)에 사유를 적었고, `scripts/check_style.py`가 코어와 팩 모두에서 사유 없는 `noqa`를 막습니다.
 - 프록시 예외(NO_PROXY)는 표준 `urllib.request.proxy_bypass`로 판정하고, 표준이 읽지 않는 `*.도메인`, CIDR, IP 주소만 더 봅니다. `[::1]` 같은 IPv6 항목이 맞지 않던 문제를 고쳤습니다. 포트를 붙인 항목은 표준과 같이 포트 없는 호스트에 맞지 않습니다.
 
@@ -35,6 +36,7 @@
 | 경로 없는 녹화(format 1), `Replayer(legacy_route=...)` | 읽지 않음(`RecordingCorrupt`). 다시 녹화. `store`·`find`는 `route`, `store`는 `occurrence`를 반드시 받음 |
 | `sdk.execution.runtime.wall_clock` | `core.runs.clock.wall_clock`(`motif.agent.sdk`에서도 그대로 가져올 수 있음) |
 | `trace --audit --format json`의 `operations`·`events_without_operation` | span 형식의 `spans`·`orphans` |
+| `FileEffectJournal(path, anchor, True)` 등 bool 위치 인자(`require_anchor`, `requires_release`, `delegated`, `one_execution`) | 키워드로 넘김 |
 | `motif.agent.devtools.cli`, `python -m motif.agent.devtools` | `motif.agent.cli.commands`, `python -m motif.agent.cli`(`motif-agent` 명령은 그대로) |
 | `bridge.contract.strict_json`, `MAXIMUM_DEPTH` | `core.digest.strict_json`, `MAX_JSON_DEPTH` |
 | 팩이 다른 문자 체계의 숫자를 읽음(`ko.number.parse("٣억")`) | `ValueError`. 전각 숫자는 읽음 |

@@ -483,29 +483,43 @@ def _validate_signing_path(config: SecurityConfig, path: SigningPath) -> None:
         fail(missing, "must be supplied together with its counterpart")
     secure = config.posture is SecurityPosture.SECURE
     if path.verifier is not None:
-        if path.key is not None:
-            fail(f"{name}_key", f"contradicts the supplied {name}_signer and {name}_verifier")
-        if path.allow_symmetric:
-            fail(path.symmetric_opt_out, f"contradicts the supplied {name}_verifier")
-        if secure and is_symmetric(path.verifier):
-            fail(
-                f"{name}_verifier",
-                "is symmetric or does not declare itself asymmetric; a verifier that can "
-                f"also sign lets its holder forge {path.plural}",
-            )
-        return
-    if path.key is None:
-        if path.allow_symmetric:
-            fail(f"{name}_key", f"is required with {path.symmetric_opt_out}")
-        if secure:
-            fail(
-                f"{name}_signer",
-                f"an asymmetric {name}_signer and {name}_verifier are required in the secure "
-                f"posture; a symmetric {name}_key needs {path.symmetric_opt_out}",
-            )
-        if not config.allow_development_keys:
-            fail(f"{name}_key", f"supply {name}_key or set allow_development_keys=True explicitly")
-        return
+        _validate_verifier_path(path, secure=secure)
+    elif path.key is None:
+        _validate_keyless_path(config, path, secure=secure)
+    else:
+        _validate_key_path(path, secure=secure)
+
+
+def _validate_verifier_path(path: SigningPath, *, secure: bool) -> None:
+    name = path.name
+    if path.key is not None:
+        fail(f"{name}_key", f"contradicts the supplied {name}_signer and {name}_verifier")
+    if path.allow_symmetric:
+        fail(path.symmetric_opt_out, f"contradicts the supplied {name}_verifier")
+    if secure and is_symmetric(path.verifier):
+        fail(
+            f"{name}_verifier",
+            "is symmetric or does not declare itself asymmetric; a verifier that can "
+            f"also sign lets its holder forge {path.plural}",
+        )
+
+
+def _validate_keyless_path(config: SecurityConfig, path: SigningPath, *, secure: bool) -> None:
+    name = path.name
+    if path.allow_symmetric:
+        fail(f"{name}_key", f"is required with {path.symmetric_opt_out}")
+    if secure:
+        fail(
+            f"{name}_signer",
+            f"an asymmetric {name}_signer and {name}_verifier are required in the secure "
+            f"posture; a symmetric {name}_key needs {path.symmetric_opt_out}",
+        )
+    if not config.allow_development_keys:
+        fail(f"{name}_key", f"supply {name}_key or set allow_development_keys=True explicitly")
+
+
+def _validate_key_path(path: SigningPath, *, secure: bool) -> None:
+    name = path.name
     if secure and not path.allow_symmetric:
         fail(
             f"{name}_key",

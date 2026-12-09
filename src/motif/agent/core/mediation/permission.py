@@ -8,6 +8,7 @@ from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import (
     AllowedDelegations,
     DelegationProofVerifier,
+    PrincipalContext,
     PrincipalRef,
     delegation_violation,
 )
@@ -121,19 +122,35 @@ class PermissionRule:
         self._delegation_proofs = delegation_proofs
 
     def __call__(self, operation: Operation) -> str | None:
+        """The first reason the operation is refused, checked in a fixed order, or None."""
         permission = Permission(operation.resource, operation.action)
         if not self._policy.permits(permission):
             return POLICY_DENIED
         principal = operation.principal
+        refused = self._delegation_refusal(principal, operation.run_id)
+        if refused is not None:
+            return refused
+        held = self._held(principal)
+        if operation.mode is ExecutionMode.DELEGATED:
+            tenant_id = principal.tenant_id
+            held = held & permissions_in_tenant(self._directory, principal.requester, tenant_id)
+            return None if permission in held else "permission_denied"
+        refused = self._purpose_refusal(operation.purpose_id, principal, permission)
+        if refused is not None:
+            return refused
+        return None if permission in held else "permission_denied"
+
+    def _delegation_refusal(self, principal: PrincipalContext, run_id: str) -> str | None:
         violation = delegation_violation(principal, self._allowed_delegations)
         if violation is not None:
             return violation
         if self._delegation_proofs is not None:
-            proof_violation = self._delegation_proofs.violation(principal, operation.run_id)
-            if proof_violation is not None:
-                return proof_violation
-        elif principal.delegation_chain and self._allowed_delegations is None:
+            return self._delegation_proofs.violation(principal, run_id)
+        if principal.delegation_chain and self._allowed_delegations is None:
             return "delegation_unverified"
+        return None
+
+    def _held(self, principal: PrincipalContext) -> frozenset[Permission]:
         tenant_id = principal.tenant_id
         held = permissions_in_tenant(self._directory, principal.service, tenant_id)
         for agent in principal.agents:
@@ -142,10 +159,12 @@ class PermissionRule:
             delegated_scope = self._delegation_proofs.scope_of(principal)
             if delegated_scope is not None:
                 held = held & delegated_scope
-        if operation.mode is ExecutionMode.DELEGATED:
-            held = held & permissions_in_tenant(self._directory, principal.requester, tenant_id)
-            return None if permission in held else "permission_denied"
-        purpose = self._purposes.get(operation.purpose_id or "")
+        return held
+
+    def _purpose_refusal(
+        self, purpose_id: str | None, principal: PrincipalContext, permission: Permission
+    ) -> str | None:
+        purpose = self._purposes.get(purpose_id or "")
         if purpose is None:
             return "unknown_purpose"
         if purpose.service != principal.service:
@@ -154,4 +173,4 @@ class PermissionRule:
             return "cross_tenant"
         if permission not in purpose.permissions:
             return "purpose_does_not_cover_operation"
-        return None if permission in held else "permission_denied"
+        return None

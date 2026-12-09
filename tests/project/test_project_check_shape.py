@@ -23,6 +23,10 @@ checker = load_checker()
 @pytest.fixture
 def rooted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(checker, "ROOT", tmp_path)
+    monkeypatch.setattr(checker, "CORE", tmp_path / "src" / "motif" / "agent")
+    monkeypatch.setattr(checker, "BASELINE", tmp_path / "scripts" / "shape_baseline.txt")
+    (tmp_path / "src" / "motif" / "agent").mkdir(parents=True)
+    (tmp_path / "scripts").mkdir()
     return tmp_path
 
 
@@ -119,3 +123,29 @@ def test_a_failure_is_printed_and_fails_the_run(
     (source / "rates.py").write_text("def f(rate):\n    return rate * 12\n", encoding="utf-8")
     assert checker.main() == 1
     assert "MOT103 f: the number 12" in capsys.readouterr().err
+
+
+def test_the_core_keeps_the_shape_rules_but_not_the_number_rule(rooted: Path) -> None:
+    core = rooted / "src" / "motif" / "agent" / "x.py"
+    core.write_text(
+        "def f(kind):\n    return kind == 'a' or kind == 'b' or kind == 'c' or 12\n",
+        encoding="utf-8",
+    )
+    found = checker.core_problems({})
+    assert len(found) == 1 and "MOT104" in found[0]
+
+
+def test_the_core_baseline_allows_older_findings_and_must_shrink_with_them(rooted: Path) -> None:
+    core = rooted / "src" / "motif" / "agent" / "x.py"
+    core.write_text("def f(a=1):\n    return a\n\n\ndef g(b=2):\n    return b\n", "utf-8")
+    assert len(checker.core_problems({})) == 2
+    checker.write_baseline()
+    assert checker.read_baseline() == {("src/motif/agent/x.py", "MOT101"): 2}
+    assert checker.core_problems(checker.read_baseline()) == []
+    core.write_text(
+        "def f(a=1):\n    return a\n\n\ndef g(b=2):\n    return b\n\n\ndef h(c=3):\n    return c\n",
+        "utf-8",
+    )
+    assert any("the baseline allows 2" in p for p in checker.core_problems(checker.read_baseline()))
+    core.write_text("def f(*, a=1):\n    return a\n", "utf-8")
+    assert any("run --write-baseline" in p for p in checker.core_problems(checker.read_baseline()))

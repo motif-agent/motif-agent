@@ -216,7 +216,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 공통 계약(`motif.agent.contracts`)과 팩 결과는 `to_dict()`를 가집니다.
   - 표준 블록 결과는 `blocks/values.py`의 `json_value`가 바꿉니다: `Decimal`은 문자열, Enum은 값, 날짜는 ISO 형식이 됩니다.
   - 숫자 값은 JSON에서 문자열입니다.
-- 상수는 읽기 전용으로 둡니다: `frozenset`, `tuple`, `MappingProxyType`. 팩에서는 대문자 상수에 dict·list·set을 쓰면 실패합니다 [CI]. 모듈 전역의 변경 가능한 상태는 두지 않고, 프로세스 단위 등록부는 weakref로만 둡니다.
+- 상수는 읽기 전용으로 둡니다: `frozenset`, `tuple`, `MappingProxyType` [CI]. JSON으로 내보낼 때는 그 자리에서 `dict(...)`로 바꿉니다. 모듈 전역의 변경 가능한 상태는 두지 않고, 프로세스 단위 등록부는 weakref로만 둡니다.
 - 세 개 이상의 고정 길이 튜플을 돌려주지 않고 dataclass로 돌려줍니다(팩 [CI] `MOT102`).
 - 금액과 비율:
   - `Decimal`로 다룹니다. 팩에서는 `float()`를 쓰지 않습니다 [CI].
@@ -439,14 +439,16 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | `TID` | 상대 import 금지(`ban-relative-imports = "all"`) | ○ | ○ | ○ | ○ |
 | `T20` | `print` 금지 | ○(아래 4개 파일 제외) | ○ | - | - |
 | `BLE` | `except Exception` | ○ | ○ | - | ○ |
-| `C90` | 순환 복잡도 10 이하 | - | ○ | - | - |
-| `PLR0912` | 분기 12개 이하 | - | ○ | - | - |
+| `C90` | 순환 복잡도 10 이하 | ○ | ○ | - | - |
+| `PLR0912` | 분기 12개 이하 | ○ | ○ | - | - |
 | `PLR0913` | 인자 6개 이하 | - | ○ | - | - |
-| `PLR0917` | 위치 인자 4개 이하 | - | ○ | - | - |
-| `FBT001`, `FBT002` | bool 위치 인자 금지 | - | ○ | - | - |
+| `PLR0917` | 위치 인자 4개 이하 | 기준선 | ○ | - | - |
+| `FBT001` | bool 위치 인자 금지 | 기준선 | ○ | - | - |
+| `FBT002` | bool 기본값 위치 인자 금지 | ○ | ○ | - | - |
 | `PLC2401`, `PLC2403` | ASCII 이름, ASCII import 이름 | ○ | ○ | ○ | ○ |
-| `RUF100` | 쓰이지 않는 `noqa` 금지 | - | ○ | 팩 tests만 ○ | - |
+| `RUF100` | 쓰이지 않는 `noqa` 금지 | ○ | ○ | 팩 tests만 ○ | - |
 
+- **기준선**: 코어의 `PLR0917`, `FBT001`은 지금 위반이 있는 49개 파일에만 파일 단위 예외(`per-file-ignores`)를 두고, 새 파일에는 바로 적용합니다. 위반이 사라진 파일이 목록에 남아 있으면 `tests/project/test_project_ruff_baseline.py`가 실패합니다. `PLR0913`(인자 6개)은 코어의 설정 빌더(`Runtime.local` 등)가 키워드 인자를 많이 받는 설계라 팩에만 적용합니다.
 - `print`를 쓸 수 있는 코어 파일: `cli/commands.py`, `app/application.py`, `app/trace.py`, `core/runs/forking.py`.
 - `external = ["MOT"]`: `check_shape`의 `# noqa: MOTnnn`을 ruff가 모르는 코드로 보고하지 않습니다.
 
@@ -532,12 +534,14 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | `float()` 호출 금지 | 팩 소스 | 실패 |
 | 문자열 안의 `\d` 금지(`[0-9]`를 씀) | 팩 소스 | 실패 |
 | `json.loads`·`json.load`·`JSONDecoder`·`.json()` 금지(`core/digest.py`만 예외) | 코어 `src`, 팩 소스 | 실패 |
-| 대문자 모듈 상수에 dict·list·set(리터럴, 컴프리헨션, `dict()` 등) 금지. `MappingProxyType`, tuple, frozenset을 씀 | 팩 소스 | 실패 |
+| 대문자 모듈 상수에 dict·list·set(리터럴, 컴프리헨션, `dict()` 등) 금지. `MappingProxyType`, tuple, frozenset을 씀 | 코어 `src`, 팩 소스 | 실패 |
 | 테스트 파일 이름: 팩은 `test_<팩>_*.py`, 그 밖의 폴더는 `test_<바로 위 폴더>_*.py`. `tests/` 바로 아래 파일은 검사하지 않음 | `tests`, 팩 tests | 실패 |
 | `_tools.py` 150줄, 다른 모듈 300줄 초과 | 팩 소스 | 경고 |
 | 한 폴더에 이름 앞부분이 다른 모듈·폴더가 8종 초과(`tax.py`, `tax_rules.py`, `_tax/`는 한 종) | 팩 소스 | 경고 |
 
-### 14.7 `scripts/check_shape.py` (팩 소스의 모든 함수와 메서드)
+### 14.7 `scripts/check_shape.py`
+
+팩 소스는 모든 규칙을 따릅니다. 코어(`src/motif/agent`)는 `MOT104`·`MOT105`·`MOT106`·`MOT108`을 따르고, `MOT101`·`MOT102`는 `scripts/shape_baseline.txt`의 파일별 개수까지만 허용합니다(늘면 실패, 줄면 `--write-baseline`으로 낮추지 않으면 실패). `MOT103`(숫자)은 코어의 HTTP 상태 코드·바이트 크기 같은 값 때문에 팩에만 적용하고, `MOT107`은 코어에서 `check_style`의 `noqa` 사유 규칙이 대신합니다.
 
 예외는 보고된 줄에 `# noqa: MOTnnn -- 사유`를 붙입니다. 코드 없는 `# noqa`는 MOT 규칙을 끄지 않습니다.
 

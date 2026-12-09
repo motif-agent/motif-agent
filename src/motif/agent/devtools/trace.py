@@ -56,32 +56,35 @@ class _Assigned:
     keys: list[ExecutionKey] = field(default_factory=list)
     started: dict[ExecutionKey, str] = field(default_factory=dict)
     parents: dict[ExecutionKey, ExecutionKey] = field(default_factory=dict)
+    current: dict[str, str] = field(default_factory=dict)
+    labels: dict[ExecutionKey, str] = field(default_factory=dict)
+    starts: Counter[ExecutionKey] = field(default_factory=Counter)
+
+    def label_of(self, event: AuditEvent, *, started: bool) -> str | None:
+        identity = event.attributes.get(RUN_IDENTITY)
+        if identity is None:
+            return self.current.get(event.run_id)
+        known = (event.run_id, identity)
+        if not started:
+            return self.labels.get(known, identity)
+        self.starts[known] += 1
+        count = self.starts[known]
+        label = identity if count == 1 else f"{identity}#{count}"
+        self.labels[known] = self.current[event.run_id] = label
+        return label
 
 
 def _assign_executions(events: Sequence[AuditEvent]) -> _Assigned:
     assigned = _Assigned()
-    current: dict[str, str] = {}
-    labels: dict[ExecutionKey, str] = {}
-    starts: Counter[ExecutionKey] = Counter()
     for event in events:
-        identity = event.attributes.get(RUN_IDENTITY)
         started = event.event_type is AuditEventType.RUN_STARTED
-        if identity is None:
-            label = current.get(event.run_id)
-        elif started:
-            known = (event.run_id, identity)
-            starts[known] += 1
-            label = identity if starts[known] == 1 else f"{identity}#{starts[known]}"
-            labels[known] = current[event.run_id] = label
-        else:
-            label = labels.get((event.run_id, identity), identity)
-        key = (event.run_id, label)
+        key = (event.run_id, assigned.label_of(event, started=started))
         assigned.keys.append(key)
         if started or key not in assigned.started:
             assigned.started[key] = event.timestamp.isoformat()
         parent_run = event.attributes.get(PARENT_RUN)
         if started and parent_run is not None:
-            assigned.parents[key] = (parent_run, current.get(parent_run))
+            assigned.parents[key] = (parent_run, assigned.current.get(parent_run))
     return assigned
 
 

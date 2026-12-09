@@ -30,6 +30,13 @@ from motif.agent.core.runs.clock import Clock
 from motif.agent.core.signing import SignatureVerifier, payload_signature_holds
 
 
+class RecordType(StrEnum):
+    REQUEST = "request"
+    DECISION = "decision"
+    GRANT = "grant"
+    CONSUME = "consume"
+
+
 class Decision(StrEnum):
     APPROVED = "approved"
     REJECTED = "rejected"
@@ -498,17 +505,20 @@ class ApprovalLedger:
                 raise ApprovalStateInvalid(f"record {index} is not restorable") from error
 
     def _restore_record(self, record: Mapping[str, Any]) -> None:
-        kind = record["type"]
-        if kind == "request":
+        try:
+            kind = RecordType(record["type"])
+        except ValueError:
+            raise ValueError("core/mediation/authorization.py: unknown record type") from None
+        if kind is RecordType.REQUEST:
             request = _request_from_record(record)
             if request.request_id in self._requests:
                 raise ValueError("core/mediation/authorization.py: request recorded twice")
             self._register_request(request)
-        elif kind == "decision":
+        elif kind is RecordType.DECISION:
             self._restore_decision(record)
-        elif kind == "grant":
+        elif kind is RecordType.GRANT:
             self._restore_grant(_grant_from_fields(record["grant"]))
-        elif kind == "consume":
+        elif kind is RecordType.CONSUME:
             request_id = require_text(
                 "core/mediation/authorization.py", "text", record["request_id"]
             )
@@ -517,8 +527,6 @@ class ApprovalLedger:
                     "core/mediation/authorization.py: consumption does not match an open approval"
                 )
             self._close_grant(request_id)
-        else:
-            raise ValueError("core/mediation/authorization.py: unknown record type")
 
     def _restore_decision(self, record: Mapping[str, Any]) -> None:
         request_id = require_text("core/mediation/authorization.py", "text", record["request_id"])

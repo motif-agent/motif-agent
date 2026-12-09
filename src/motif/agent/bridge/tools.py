@@ -2,6 +2,7 @@ import functools
 import json
 from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, Protocol
 
 from motif.agent.core.digest import canonical_bytes, strict_json
@@ -10,7 +11,7 @@ from motif.agent.core.effects import effect_ids_for
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
 
 MODULE = "bridge/tools.py"
-AUTHORIZED = {"authorized": True}
+AUTHORIZED = MappingProxyType({"authorized": True})
 
 InputCheck = Callable[[Mapping[str, Any]], None]
 
@@ -55,7 +56,7 @@ class ExternalToolRoute:
         if not isinstance(value, dict):
             raise ValueError(f"{MODULE}: input: must be a JSON object")
         self.check(value)
-        return canonical_bytes(AUTHORIZED)
+        return canonical_bytes(dict(AUTHORIZED))
 
 
 class ExternalTools:

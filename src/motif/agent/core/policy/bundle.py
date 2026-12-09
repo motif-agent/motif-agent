@@ -173,11 +173,20 @@ def _max_age_from_json(value: object) -> timedelta | None:
     return value * MICROSECOND
 
 
+class RequirementKind(StrEnum):
+    REQUIREMENT = "requirement"
+    ALL_OF = "all_of"
+    ANY_OF = "any_of"
+
+
 def _requirement_from_json(value: object, depth: int = 0) -> RequirementNode:
     if depth > MAX_REQUIREMENT_DEPTH or not isinstance(value, dict):
         raise ValueError("core/policy/bundle.py: requirement: malformed or too deeply nested")
-    kind = value["kind"]
-    if kind == "requirement":
+    try:
+        kind = RequirementKind(value["kind"])
+    except ValueError:
+        raise ValueError("core/policy/bundle.py: requirement: unknown node kind") from None
+    if kind is RequirementKind.REQUIREMENT:
         return Requirement(
             require_text("core/policy/bundle.py", "text", value["dimension"]),
             frozenset(
@@ -187,10 +196,8 @@ def _requirement_from_json(value: object, depth: int = 0) -> RequirementNode:
             require_flag("core/policy/bundle.py", "requirement", value["require_independent"]),
             _max_age_from_json(value["max_age_microseconds"]),
         )
-    if kind in ("all_of", "any_of"):
-        items = tuple(_requirement_from_json(item, depth + 1) for item in _items(value["items"]))
-        return AllOf(items) if kind == "all_of" else AnyOf(items)
-    raise ValueError("core/policy/bundle.py: requirement: unknown node kind")
+    items = tuple(_requirement_from_json(item, depth + 1) for item in _items(value["items"]))
+    return AllOf(items) if kind is RequirementKind.ALL_OF else AnyOf(items)
 
 
 def layer_from_json(value: Mapping[str, Any]) -> PolicyLayer:

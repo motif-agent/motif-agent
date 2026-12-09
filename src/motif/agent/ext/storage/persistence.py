@@ -152,8 +152,8 @@ class FileEffectJournal(ChainLog):
         self,
         path: Path | str,
         anchor: HeadAnchor | None = None,
-        require_anchor: bool = False,
         *,
+        require_anchor: bool = False,
         max_batch: int = DEFAULT_JOURNAL_MAX_BATCH,
     ) -> None:
         if max_batch < 1:
@@ -474,6 +474,7 @@ class FileRecordingLedger[E](ChainLog):
         path: Path | str,
         entry_type: type[E],
         anchor: HeadAnchor | None = None,
+        *,
         require_anchor: bool = False,
     ) -> None:
         self._entry_type = entry_type

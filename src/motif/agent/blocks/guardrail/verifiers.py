@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from types import MappingProxyType
 from typing import Any
 
 from motif.agent.blocks.common import part_of
@@ -26,12 +27,14 @@ from motif.agent.sdk import (
     VerificationResult,
 )
 
-VERDICT_OF = {
-    GuardrailDecision.ALLOW: Verdict.PASS,
-    GuardrailDecision.REVISE: Verdict.FAIL,
-    GuardrailDecision.REVIEW: Verdict.UNKNOWN,
-    GuardrailDecision.BLOCK: Verdict.FAIL,
-}
+VERDICT_OF = MappingProxyType(
+    {
+        GuardrailDecision.ALLOW: Verdict.PASS,
+        GuardrailDecision.REVISE: Verdict.FAIL,
+        GuardrailDecision.REVIEW: Verdict.UNKNOWN,
+        GuardrailDecision.BLOCK: Verdict.FAIL,
+    }
+)
 
 
 class GuardrailVerifier:

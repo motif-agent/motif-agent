@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from motif.viewer.analysis import (
@@ -110,7 +111,7 @@ def _string_literal(node: ast.expr | None, constants: dict[str, str]) -> str | N
     return None
 
 
-FRAMEWORK_STRING_CONSTANTS = {"MODEL_ACTION": MODEL_ACTION}
+FRAMEWORK_STRING_CONSTANTS = MappingProxyType({"MODEL_ACTION": MODEL_ACTION})
 
 
 def _imported_framework_constants(node: ast.ImportFrom) -> dict[str, str]:
@@ -165,7 +166,9 @@ def _operand(call: ast.Call, position: int, name: str) -> ast.expr | None:
     return None
 
 
-VERIFICATION_CALL_KINDS = {"invoke": OperationKind.MODEL_CALL, "lookup": OperationKind.INVOKE}
+VERIFICATION_CALL_KINDS = MappingProxyType(
+    {"invoke": OperationKind.MODEL_CALL, "lookup": OperationKind.INVOKE}
+)
 
 
 class FactCollector:
@@ -452,16 +455,18 @@ class FactCollector:
         return [replace(fact, awaited=id(call) in self._awaited)]
 
 
-UNDERSTOOD_CONTEXT_METHODS = {
-    "verify": FactCollector._verify_fact,
-    "invoke": FactCollector._invoke_fact,
-    "call": FactCollector._call_fact,
-    "release": FactCollector._release_fact,
-    "tool": FactCollector._tool_fact,
-    "model": FactCollector._model_fact,
-    "parallel": FactCollector._parallel_fact,
-    "delegate": FactCollector._delegate_fact,
-}
+UNDERSTOOD_CONTEXT_METHODS = MappingProxyType(
+    {
+        "verify": FactCollector._verify_fact,
+        "invoke": FactCollector._invoke_fact,
+        "call": FactCollector._call_fact,
+        "release": FactCollector._release_fact,
+        "tool": FactCollector._tool_fact,
+        "model": FactCollector._model_fact,
+        "parallel": FactCollector._parallel_fact,
+        "delegate": FactCollector._delegate_fact,
+    }
+)
 CORE_CONTEXT_METHODS = ("verify", "invoke", "call", "release")
 DECLARED_API_METHODS = ("tool", "model", "parallel", "delegate")
 

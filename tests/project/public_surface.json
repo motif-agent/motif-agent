@@ -31,7 +31,7 @@
   "FileEffectJournal": [
    "path:positional_or_keyword",
    "anchor:positional_or_keyword=",
-   "require_anchor:positional_or_keyword=",
+   "require_anchor:keyword_only=",
    "max_batch:keyword_only="
   ],
   "FileStateLog": [
@@ -1014,7 +1014,7 @@
   ]
  },
  "motif.agent.ext.integrations.fastapi": {
-  "DEFAULT_STATUS_MAP": "dict",
+  "DEFAULT_STATUS_MAP": "mappingproxy",
   "install": [
    "api:positional_or_keyword",
    "target:positional_or_keyword",

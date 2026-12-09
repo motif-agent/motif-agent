@@ -1,5 +1,6 @@
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from types import MappingProxyType
 
 
 class RunPhase(StrEnum):
@@ -79,16 +80,18 @@ def _abandon(snapshot: RunSnapshot) -> RunSnapshot:
     return snapshot
 
 
-TRANSITIONS = {
-    RunEvent.ACQUIRE: _acquire,
-    RunEvent.RELEASE: _release,
-    RunEvent.CLOSE: _close,
-    RunEvent.END_RECORDED: _end_recorded,
-    RunEvent.END_NOT_RECORDED: _end_not_recorded,
-    RunEvent.RESUME: _resume,
-    RunEvent.RECOVERED: _recovered,
-    RunEvent.ABANDON: _abandon,
-}
+TRANSITIONS = MappingProxyType(
+    {
+        RunEvent.ACQUIRE: _acquire,
+        RunEvent.RELEASE: _release,
+        RunEvent.CLOSE: _close,
+        RunEvent.END_RECORDED: _end_recorded,
+        RunEvent.END_NOT_RECORDED: _end_not_recorded,
+        RunEvent.RESUME: _resume,
+        RunEvent.RECOVERED: _recovered,
+        RunEvent.ABANDON: _abandon,
+    }
+)
 
 
 def apply(snapshot: RunSnapshot, event: RunEvent) -> RunSnapshot:

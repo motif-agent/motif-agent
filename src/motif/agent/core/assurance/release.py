@@ -3,6 +3,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
+from types import MappingProxyType
 from typing import Any
 
 from motif.agent.core.assurance.receipt import (
@@ -101,13 +102,15 @@ class ReleasePolicy:
         return self.required_dimensions.union(*(dimensions_of(node) for node in self.requirements))
 
 
-DEFAULT_STATUS_MAP: Mapping[ReleaseDecision, int] = {
-    ReleaseDecision.RELEASE: 200,
-    ReleaseDecision.REVISE: 422,
-    ReleaseDecision.BLOCK: 422,
-    ReleaseDecision.ABSTAIN: 422,
-    ReleaseDecision.HUMAN_REVIEW: 202,
-}
+DEFAULT_STATUS_MAP: Mapping[ReleaseDecision, int] = MappingProxyType(
+    {
+        ReleaseDecision.RELEASE: 200,
+        ReleaseDecision.REVISE: 422,
+        ReleaseDecision.BLOCK: 422,
+        ReleaseDecision.ABSTAIN: 422,
+        ReleaseDecision.HUMAN_REVIEW: 202,
+    }
+)
 
 
 @dataclass(frozen=True)

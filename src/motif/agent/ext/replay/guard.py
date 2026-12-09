@@ -100,15 +100,21 @@ class FileReplayGuard:
     def state_anchored(self) -> bool:
         return getattr(self._state_log, "anchored", False) is True
 
+    def _entry_refusal(self, key: str, run_id: str) -> AdmitRefusal | None:
+        if self._failed:
+            return AdmitRefusal.STATE_FAILED
+        if not (_encodable(key) and _encodable(run_id)):
+            return AdmitRefusal.UNENCODABLE
+        if not replay_entry_fits(key, run_id):
+            return AdmitRefusal.ENTRY_TOO_LARGE
+        return None
+
     def admit(self, key: str, run_id: str, expires_at: datetime) -> AdmitRefusal | None:
         _aware(expires_at)
         with self._lock:
-            if self._failed:
-                return AdmitRefusal.STATE_FAILED
-            if not (_encodable(key) and _encodable(run_id)):
-                return AdmitRefusal.UNENCODABLE
-            if not replay_entry_fits(key, run_id):
-                return AdmitRefusal.ENTRY_TOO_LARGE
+            refusal = self._entry_refusal(key, run_id)
+            if refusal is not None:
+                return refusal
             now = self._clock()
             high_water = self._high_water
             if high_water is not None and now < high_water - self._skew:

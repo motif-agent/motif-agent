@@ -22,7 +22,7 @@ from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind,
 
 MODULE = "bridge/transport.py"
 DECODED_BODY_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding"})
-DEFAULT_PORTS = {"http": 80, "https": 443}
+DEFAULT_PORTS = MappingProxyType({"http": 80, "https": 443})
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 HIDDEN = "<hidden>"
 type HttpKind = Literal["model", "service"]

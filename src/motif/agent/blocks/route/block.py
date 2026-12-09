@@ -8,20 +8,12 @@ from motif.agent.blocks.route.service import RouteRule, RoutingResult, chosen_ro
 from motif.agent.sdk import Context, block
 
 
-def require_consistent_arguments(
-    classification: Classification,
+def _require_destinations(
     routes: Mapping[str, str],
     fallback: str,
     rules: Sequence[RouteRule],
     minimum_confidence: float | None,
-    destinations: Collection[str] | None,
-    model: ModelProvider | None = None,
-    prompt: str | None = None,
-    text: str | Mapping[str, Any] | None = None,
-    attempts: int = 1,
 ) -> None:
-    if not isinstance(classification, Classification):
-        raise ValueError("blocks/route/block.py: classification: must be a Classification")
     if not routes and not rules:
         raise ValueError("blocks/route/block.py: routes: routes or rules must be given")
     if not all(isinstance(label, str) and label for label in routes):
@@ -39,6 +31,11 @@ def require_consistent_arguments(
         raise ValueError("blocks/route/block.py: rules: names must be unique")
     if minimum_confidence is not None and not 0 <= minimum_confidence <= 1:
         raise ValueError("blocks/route/block.py: minimum_confidence: must be from 0 to 1")
+
+
+def _require_model_arguments(
+    model: ModelProvider | None, prompt: str | None, text: object, attempts: int
+) -> None:
     if model is None and prompt is not None:
         raise ValueError("blocks/route/block.py: prompt: is only used with a model")
     if model is None and text is not None:
@@ -46,6 +43,24 @@ def require_consistent_arguments(
     if model is not None and text is None:
         raise ValueError("blocks/route/block.py: text: a model needs the text to route")
     require_attempts(attempts, "blocks/route/block.py")
+
+
+def require_consistent_arguments(
+    classification: Classification,
+    routes: Mapping[str, str],
+    fallback: str,
+    rules: Sequence[RouteRule],
+    minimum_confidence: float | None,
+    destinations: Collection[str] | None,
+    model: ModelProvider | None = None,
+    prompt: str | None = None,
+    text: str | Mapping[str, Any] | None = None,
+    attempts: int = 1,
+) -> None:
+    if not isinstance(classification, Classification):
+        raise ValueError("blocks/route/block.py: classification: must be a Classification")
+    _require_destinations(routes, fallback, rules, minimum_confidence)
+    _require_model_arguments(model, prompt, text, attempts)
     reachable = {*routes.values(), fallback, *(rule.destination for rule in rules)}
     if destinations is not None and not reachable <= set(destinations):
         raise ValueError(

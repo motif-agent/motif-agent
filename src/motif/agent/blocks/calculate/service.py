@@ -13,6 +13,7 @@ from decimal import (
     InvalidOperation,
     Overflow,
 )
+from types import MappingProxyType
 from typing import Any
 
 from motif.agent.blocks.common import BlockInvalid
@@ -99,26 +100,36 @@ def raised(arithmetic: Context, base: Decimal, exponent: Decimal) -> Decimal:
     return arithmetic.power(base, exponent)
 
 
-BINARY_OPERATIONS: Mapping[type[ast.operator], Callable[[Context, Decimal, Decimal], Decimal]] = {
-    ast.Add: Context.add,
-    ast.Sub: Context.subtract,
-    ast.Mult: Context.multiply,
-    ast.Div: Context.divide,
-    ast.Pow: raised,
-}
-UNARY_OPERATIONS: Mapping[type[ast.unaryop], Callable[[Context, Decimal], Decimal]] = {
-    ast.UAdd: Context.plus,
-    ast.USub: Context.minus,
-}
-FUNCTIONS: Mapping[str, Function] = {
-    "round": rounding_to_places("round", ROUND_HALF_UP),
-    "floor": rounding_to_places("floor", ROUND_FLOOR),
-    "ceil": rounding_to_places("ceil", ROUND_CEILING),
-    "trunc": rounding_to_places("trunc", ROUND_DOWN),
-    "abs": absolute,
-    "min": smallest,
-    "max": largest,
-}
+BINARY_OPERATIONS: Mapping[type[ast.operator], Callable[[Context, Decimal, Decimal], Decimal]] = (
+    MappingProxyType(
+        {
+            ast.Add: Context.add,
+            ast.Sub: Context.subtract,
+            ast.Mult: Context.multiply,
+            ast.Div: Context.divide,
+            ast.Pow: raised,
+        }
+    )
+)
+UNARY_OPERATIONS: Mapping[type[ast.unaryop], Callable[[Context, Decimal], Decimal]] = (
+    MappingProxyType(
+        {
+            ast.UAdd: Context.plus,
+            ast.USub: Context.minus,
+        }
+    )
+)
+FUNCTIONS: Mapping[str, Function] = MappingProxyType(
+    {
+        "round": rounding_to_places("round", ROUND_HALF_UP),
+        "floor": rounding_to_places("floor", ROUND_FLOOR),
+        "ceil": rounding_to_places("ceil", ROUND_CEILING),
+        "trunc": rounding_to_places("trunc", ROUND_DOWN),
+        "abs": absolute,
+        "min": smallest,
+        "max": largest,
+    }
+)
 
 
 def literal(node: ast.Constant, scope: Scope) -> Decimal:

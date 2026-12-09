@@ -222,6 +222,7 @@ def _nest_child_runs(
     runs: Mapping[str, list[SpanNode]],
     seen: set[str],
     depth: int,
+    *,
     one_execution: bool = False,
 ) -> None:
     if depth >= MAX_NESTED_RUNS:
@@ -241,7 +242,7 @@ def _nest_child_runs(
                 child.cross_run = True
                 owner = _delegate_for(root, child_id) or root
                 owner.children.append(child)
-            _nest_child_runs(child_roots, runs, seen, depth + 1, one_execution)
+            _nest_child_runs(child_roots, runs, seen, depth + 1, one_execution=one_execution)
 
 
 def _identity(node: SpanNode) -> str | None:

@@ -41,7 +41,7 @@ def parser_of[T](cls: type[T]) -> Callable[[Mapping[str, Any]], T]:
     return parse
 
 
-def compiled(annotation: Any, active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:
+def compiled(annotation: Any, active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:  # noqa: C901, PLR0912 -- an ordered type dispatch; the order decides the schema
     origin = typing.get_origin(annotation)
     arguments = typing.get_args(annotation)
     if annotation is bool:

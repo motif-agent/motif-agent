@@ -34,7 +34,7 @@ class KeyRingError(Exception): ...
 
 def _require_cryptography() -> None:
     try:
-        import cryptography.hazmat.primitives.asymmetric.ed25519  # noqa: F401 -- imported only to prove the extra is installed
+        import cryptography.hazmat.primitives.asymmetric.ed25519
         import cryptography.hazmat.primitives.serialization  # noqa: F401 -- imported only to prove the extra is installed
     except ImportError as error:
         raise AsymmetricUnavailable() from error

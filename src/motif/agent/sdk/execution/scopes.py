@@ -1,10 +1,11 @@
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from types import MappingProxyType
 
 from motif.agent.core.assurance.receipt import Receipt
 from motif.agent.core.assurance.release import ReleaseResult
 
-AGENT_UNIT_ATTRIBUTES = {"unit": "agent"}
+AGENT_UNIT_ATTRIBUTES = MappingProxyType({"unit": "agent"})
 SUBJECT_LIMIT = 1024
 
 

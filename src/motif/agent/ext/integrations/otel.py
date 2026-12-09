@@ -12,6 +12,7 @@ from contextlib import AbstractContextManager, contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, cast
 
 from motif.agent.core.assurance.receipt import Verdict
@@ -77,28 +78,36 @@ BLOCK_SPAN = "agent.block"
 DELEGATE_SPAN = "agent.delegate"
 OPERATION_SPAN = "agent.operation"
 VERIFICATION_SPAN = "agent.verification"
-BLOCK_SPAN_NAMES = {AGENT_UNIT: INVOKE_SPAN, DELEGATE_UNIT: DELEGATE_SPAN}
-BLOCK_UNITS = {INVOKE_SPAN: AGENT_UNIT, DELEGATE_SPAN: DELEGATE_UNIT, BLOCK_SPAN: "block"}
-START_SPAN_NAMES = {
-    AuditEventType.RUN_STARTED: RUN_SPAN,
-    AuditEventType.BLOCK_STARTED: BLOCK_SPAN,
-    AuditEventType.OPERATION_AUTHORIZED: OPERATION_SPAN,
-}
-END_SPAN_NAMES = {
-    AuditEventType.RUN_COMPLETED: RUN_SPAN,
-    AuditEventType.RUN_FAILED: RUN_SPAN,
-    AuditEventType.BLOCK_COMPLETED: BLOCK_SPAN,
-    AuditEventType.BLOCK_FAILED: BLOCK_SPAN,
-    AuditEventType.OPERATION_COMPLETED: OPERATION_SPAN,
-    AuditEventType.OPERATION_FAILED: OPERATION_SPAN,
-    AuditEventType.OPERATION_DENIED: OPERATION_SPAN,
-    AuditEventType.VERIFICATION_COMPLETED: VERIFICATION_SPAN,
-}
-SPAN_UNITS = {
-    RUN_SPAN: "run",
-    OPERATION_SPAN: "operation",
-    VERIFICATION_SPAN: "verification",
-}
+BLOCK_SPAN_NAMES = MappingProxyType({AGENT_UNIT: INVOKE_SPAN, DELEGATE_UNIT: DELEGATE_SPAN})
+BLOCK_UNITS = MappingProxyType(
+    {INVOKE_SPAN: AGENT_UNIT, DELEGATE_SPAN: DELEGATE_UNIT, BLOCK_SPAN: "block"}
+)
+START_SPAN_NAMES = MappingProxyType(
+    {
+        AuditEventType.RUN_STARTED: RUN_SPAN,
+        AuditEventType.BLOCK_STARTED: BLOCK_SPAN,
+        AuditEventType.OPERATION_AUTHORIZED: OPERATION_SPAN,
+    }
+)
+END_SPAN_NAMES = MappingProxyType(
+    {
+        AuditEventType.RUN_COMPLETED: RUN_SPAN,
+        AuditEventType.RUN_FAILED: RUN_SPAN,
+        AuditEventType.BLOCK_COMPLETED: BLOCK_SPAN,
+        AuditEventType.BLOCK_FAILED: BLOCK_SPAN,
+        AuditEventType.OPERATION_COMPLETED: OPERATION_SPAN,
+        AuditEventType.OPERATION_FAILED: OPERATION_SPAN,
+        AuditEventType.OPERATION_DENIED: OPERATION_SPAN,
+        AuditEventType.VERIFICATION_COMPLETED: VERIFICATION_SPAN,
+    }
+)
+SPAN_UNITS = MappingProxyType(
+    {
+        RUN_SPAN: "run",
+        OPERATION_SPAN: "operation",
+        VERIFICATION_SPAN: "verification",
+    }
+)
 OPENED_AT_END = frozenset({AuditEventType.VERIFICATION_COMPLETED, AuditEventType.OPERATION_DENIED})
 FAILED_END_EVENTS = frozenset(
     {
@@ -114,7 +123,7 @@ DECISION_JUDGED_END_EVENTS = frozenset(
 SUCCESSFUL_DECISIONS = frozenset(
     {Verdict.PASS, Verdict.NOT_APPLICABLE, ReleaseDecision.RELEASE, "completed", "approved"}
 )
-SPAN_LABEL_FIELDS = {BLOCK_SPAN: "node_id", INVOKE_SPAN: "node_id"}
+SPAN_LABEL_FIELDS = MappingProxyType({BLOCK_SPAN: "node_id", INVOKE_SPAN: "node_id"})
 EVENT_FIELDS = (
     "run_id",
     "operation_id",
@@ -203,16 +212,22 @@ def motif_attributes(event: AuditEvent) -> dict[str, str]:
     parent_run = event.attributes.get(PARENT_RUN_ATTRIBUTE)
     if event.event_type is AuditEventType.RUN_STARTED and parent_run is not None:
         attributes[MOTIF_PARENT_RUN] = parent_run
+    attributes.update(_outcome_attributes(event))
+    return attributes
+
+
+def _outcome_attributes(event: AuditEvent) -> dict[str, str]:
+    found: dict[str, str] = {}
     if event.event_type is AuditEventType.VERIFICATION_COMPLETED:
         for name in ("verifier_id", "diagnostic_codes"):
             if name in event.attributes:
-                attributes[f"{MOTIF_PREFIX}{name}"] = event.attributes[name]
+                found[f"{MOTIF_PREFIX}{name}"] = event.attributes[name]
     if event.event_type in END_SPAN_NAMES:
         if event.decision is not None:
-            attributes[f"{MOTIF_PREFIX}decision"] = event.decision
+            found[f"{MOTIF_PREFIX}decision"] = event.decision
         if event.reason_code is not None:
-            attributes[f"{MOTIF_PREFIX}reason_code"] = event.reason_code
-    return attributes
+            found[f"{MOTIF_PREFIX}reason_code"] = event.reason_code
+    return found
 
 
 def release_attributes(event: AuditEvent) -> dict[str, str]:
@@ -525,7 +540,38 @@ def _value_text(value: object, redactors: tuple[Redactor | None, ...], max_chars
     )
 
 
-def observe[**P, R](
+@dataclass(frozen=True)
+class _Capture:
+    inputs: bool
+    outputs: bool
+    redactors: tuple[Redactor | None, ...]
+
+
+def _tracer_for(trace: Any, active: _ActiveBridge | None, provider: Any) -> Any:
+    if provider is not None:
+        return trace.get_tracer(INSTRUMENTATION_NAME, tracer_provider=provider)
+    if active is not None:
+        return active.tracer
+    return trace.get_tracer(INSTRUMENTATION_NAME)
+
+
+def _capture_of(
+    active: _ActiveBridge | None, capture_input: bool | None, capture_output: bool | None
+) -> _Capture:
+    """Bodies are recorded only where the bridge allows them; inside a bridge, by default."""
+    if active is None:
+        allowed, redactors = _policy_without_context()
+    else:
+        allowed, redactors = active.capture_bodies, (active.redact,)
+    by_default = active is not None
+    return _Capture(
+        inputs=allowed and (by_default if capture_input is None else capture_input),
+        outputs=allowed and (by_default if capture_output is None else capture_output),
+        redactors=tuple(redactors),
+    )
+
+
+def observe[**P, R](  # noqa: C901 -- nested wrappers count here; each piece is small
     name: str | None = None,
     *,
     attributes: Mapping[str, str] | None = None,
@@ -543,7 +589,9 @@ def observe[**P, R](
         raise OtelUnavailable() from error
     fixed_attributes = dict(attributes or {})
 
-    def decorate(function: Callable[P, R]) -> Callable[P, R]:
+    def decorate(  # noqa: C901 -- the sync and async wrappers it builds count here
+        function: Callable[P, R],
+    ) -> Callable[P, R]:
         signature = inspect.signature(function)
         observed_name = name or function.__name__
         failures = FailureTally(MODULE, __name__)
@@ -570,19 +618,9 @@ def observe[**P, R](
             args: tuple[Any, ...], kwargs: dict[str, Any]
         ) -> Iterator[Callable[[object], None]]:
             active = _ACTIVE_BRIDGE.get()
-            if tracer_provider is not None:
-                tracer = trace.get_tracer(INSTRUMENTATION_NAME, tracer_provider=tracer_provider)
-            elif active is not None:
-                tracer = active.tracer
-            else:
-                tracer = trace.get_tracer(INSTRUMENTATION_NAME)
-            if active is None:
-                bodies_allowed, bridge_redactors = _policy_without_context()
-            else:
-                bodies_allowed, bridge_redactors = active.capture_bodies, (active.redact,)
-            by_default = active is not None
-            inputs = bodies_allowed and (by_default if capture_input is None else capture_input)
-            outputs = bodies_allowed and (by_default if capture_output is None else capture_output)
+            tracer = _tracer_for(trace, active, tracer_provider)
+            capture = _capture_of(active, capture_input, capture_output)
+            inputs, outputs, bridge_redactors = capture.inputs, capture.outputs, capture.redactors
             with tracer.start_as_current_span(
                 observed_name, record_exception=False, set_status_on_exception=False
             ) as span:

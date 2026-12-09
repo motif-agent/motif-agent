@@ -2,6 +2,7 @@ import math
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, Literal
 
 from motif.agent.blocks.common import BlockInvalid, comparable
@@ -25,7 +26,7 @@ SINGLE_PROMPT = (
     "Answer null as the label when none of them fits."
 )
 MULTIPLE_PROMPT = "List every given label that applies to the input, or none."
-CONFIDENCE_SCHEMA = {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+CONFIDENCE_SCHEMA = MappingProxyType({"type": ["number", "null"], "minimum": 0, "maximum": 1})
 
 
 class ClassificationInvalid(BlockInvalid): ...
@@ -133,7 +134,8 @@ def described(labels: Sequence[Label]) -> list[dict[str, str]]:
 def single_schema(labels: Sequence[Label]) -> dict[str, Any]:
     names: list[str | None] = [label.name for label in labels]
     return object_schema(
-        {SINGLE_FIELD: {"enum": [*names, None]}, "confidence": CONFIDENCE_SCHEMA}, [SINGLE_FIELD]
+        {SINGLE_FIELD: {"enum": [*names, None]}, "confidence": dict(CONFIDENCE_SCHEMA)},
+        [SINGLE_FIELD],
     )
 
 

@@ -2,6 +2,7 @@ import json
 import math
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
@@ -28,14 +29,16 @@ class ModelRequest:
 Completion = Callable[[ModelRequest], Awaitable[Mapping[str, Any]]]
 Embed = Callable[[tuple[str, ...]], Awaitable[Sequence[Sequence[float]]]]
 Chat = Callable[[str], Awaitable[str]]
-TASKS_NOT_FOR_CHAT = {
-    EMBED_TASK: "cannot answer embedding requests; pass an embedding_model as the embedder",
-    PARSE_TASK: (
-        "cannot read document bytes as text; pass a ParserProvider such as "
-        "ParserProvider.pymupdf() "
-        "or a ModelProvider for a model that reads documents"
-    ),
-}
+TASKS_NOT_FOR_CHAT = MappingProxyType(
+    {
+        EMBED_TASK: "cannot answer embedding requests; pass an embedding_model as the embedder",
+        PARSE_TASK: (
+            "cannot read document bytes as text; pass a ParserProvider such as "
+            "ParserProvider.pymupdf() "
+            "or a ModelProvider for a model that reads documents"
+        ),
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -99,9 +102,9 @@ def reply_object(reply: str) -> dict[str, Any]:
 
 def chat_model(name: str, chat: Chat) -> ModelProvider:
     async def complete(request: ModelRequest) -> Mapping[str, Any]:
-        task = request.parameters.get("task")
-        if task in TASKS_NOT_FOR_CHAT:
-            raise ValueError(f"blocks/repository/model.py: chat_model: {TASKS_NOT_FOR_CHAT[task]}")
+        refusal = TASKS_NOT_FOR_CHAT.get(str(request.parameters.get("task")))
+        if refusal is not None:
+            raise ValueError(f"blocks/repository/model.py: chat_model: {refusal}")
         reply = await chat(chat_prompt(request))
         if not isinstance(reply, str):
             raise ModelResponseInvalid("blocks/repository/model.py: chat: must return a string")

@@ -167,11 +167,13 @@ CANCELLED_RUN_GRACE_SECONDS = 5.0
 OPERATOR_RESOLUTION = "operator_resolution"
 RESOLVE_TARGET = "effect:resolve"
 EffectResolution = Literal["confirmed", "failed", "human_review"]
-RESOLUTIONS: Mapping[str, EffectState] = {
-    "confirmed": EffectState.CONFIRMED,
-    "failed": EffectState.FAILED,
-    "human_review": EffectState.HUMAN_REVIEW,
-}
+RESOLUTIONS: Mapping[str, EffectState] = MappingProxyType(
+    {
+        "confirmed": EffectState.CONFIRMED,
+        "failed": EffectState.FAILED,
+        "human_review": EffectState.HUMAN_REVIEW,
+    }
+)
 
 
 PROFILE_ATTRIBUTE = "profile"
@@ -1163,10 +1165,11 @@ class Runtime:
         closing_seconds: float,
         entry: str | None = None,
         attributes: Mapping[str, str] | None = None,
+        *,
         delegated: bool = False,
     ) -> AsyncIterator["Context"]:
         async with self._claimed_run_scope(
-            external_id, principal, closing_seconds, entry, attributes, delegated
+            external_id, principal, closing_seconds, entry, attributes, delegated=delegated
         ) as context:
             previous = enter_run(context._lifecycle)
             try:
@@ -1182,6 +1185,7 @@ class Runtime:
         closing_seconds: float,
         entry: str | None = None,
         attributes: Mapping[str, str] | None = None,
+        *,
         delegated: bool = False,
     ) -> AsyncIterator["Context"]:
         identity = self._claim_run(external_id, principal=principal, delegated=delegated)

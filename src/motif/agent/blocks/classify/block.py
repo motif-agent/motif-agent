@@ -14,12 +14,14 @@ from motif.agent.blocks.common import comparable, require_compilable
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.sdk import Context, block
 
+MODULE = "blocks/classify/block.py"
+
 DECIDED_BY = "decided_by"
 
 
 def labels_of(labels: Sequence[Label | str]) -> tuple[Label, ...]:
     if isinstance(labels, str):
-        raise ValueError("blocks/classify/block.py: labels: must be a sequence, not one string")
+        raise ValueError(f"{MODULE}: labels: must be a sequence, not one string")
     return tuple(Label(label) if isinstance(label, str) else label for label in labels)
 
 
@@ -33,38 +35,32 @@ def require_consistent_arguments(
 ) -> None:
     names = [label.name for label in labels]
     if not names:
-        raise ValueError("blocks/classify/block.py: labels: must not be empty")
+        raise ValueError(f"{MODULE}: labels: must not be empty")
     if len({comparable(name) for name in names}) != len(names):
-        raise ValueError("blocks/classify/block.py: labels: names must be unique")
+        raise ValueError(f"{MODULE}: labels: names must be unique")
     if rules is not None and not set(rules) <= set(names):
-        raise ValueError("blocks/classify/block.py: rules: name a label that is not a candidate")
+        raise ValueError(f"{MODULE}: rules: name a label that is not a candidate")
     if rules is not None:
-        require_compilable(rules, "blocks/classify/block.py: rules: label")
+        require_compilable(rules, f"{MODULE}: rules: label")
     if rules is not None and not all(isinstance(text, str) for text in texts):
-        raise ValueError("blocks/classify/block.py: text: rules need a string input")
+        raise ValueError(f"{MODULE}: text: rules need a string input")
     if prompt is not None and model is None:
-        raise ValueError("blocks/classify/block.py: prompt: is only used with a model")
+        raise ValueError(f"{MODULE}: prompt: is only used with a model")
     require_attempts(attempts, "blocks/classify/block.py")
 
 
 def require_comparable_vectors(label_vectors: LabelVectors, labels: Sequence[Label]) -> None:
     if not label_vectors:
-        raise ValueError("blocks/classify/block.py: label_vectors: must not be empty")
+        raise ValueError(f"{MODULE}: label_vectors: must not be empty")
     if not set(label_vectors) <= {label.name for label in labels}:
-        raise ValueError(
-            "blocks/classify/block.py: label_vectors: name a label that is not a candidate"
-        )
+        raise ValueError(f"{MODULE}: label_vectors: name a label that is not a candidate")
     if not all(label_vectors.values()):
-        raise ValueError(
-            "blocks/classify/block.py: label_vectors: each label needs at least one vector"
-        )
+        raise ValueError(f"{MODULE}: label_vectors: each label needs at least one vector")
     examples = [example for examples in label_vectors.values() for example in examples]
     if len({len(example) for example in examples}) != 1 or not examples[0]:
-        raise ValueError(
-            "blocks/classify/block.py: label_vectors: vectors must share one non-zero dimension"
-        )
+        raise ValueError(f"{MODULE}: label_vectors: vectors must share one non-zero dimension")
     if not all(any(example) for example in examples):
-        raise ValueError("blocks/classify/block.py: label_vectors: must not hold a zero vector")
+        raise ValueError(f"{MODULE}: label_vectors: must not hold a zero vector")
 
 
 def require_consistent_embedding(
@@ -76,29 +72,26 @@ def require_consistent_embedding(
     multiple: bool,
 ) -> None:
     if embedder is None and label_vectors is not None:
-        raise ValueError("blocks/classify/block.py: label_vectors: is only used with an embedder")
+        raise ValueError(f"{MODULE}: label_vectors: is only used with an embedder")
     if embedder is None and minimum_similarity is not None:
-        raise ValueError(
-            "blocks/classify/block.py: minimum_similarity: is only used with an embedder"
-        )
+        raise ValueError(f"{MODULE}: minimum_similarity: is only used with an embedder")
     if embedder is None:
         return
     if label_vectors is None:
-        raise ValueError("blocks/classify/block.py: embedder: needs label_vectors")
+        raise ValueError(f"{MODULE}: embedder: needs label_vectors")
     require_comparable_vectors(label_vectors, labels)
     if not isinstance(text, str):
-        raise ValueError("blocks/classify/block.py: text: embedding needs a string input")
+        raise ValueError(f"{MODULE}: text: embedding needs a string input")
     if minimum_similarity is not None and not -1 <= minimum_similarity <= 1:
-        raise ValueError("blocks/classify/block.py: minimum_similarity: must be from -1 to 1")
+        raise ValueError(f"{MODULE}: minimum_similarity: must be from -1 to 1")
     if multiple and minimum_similarity is None:
         raise ValueError(
-            "blocks/classify/block.py: multiple: embedding needs minimum_similarity "
-            "to pick several labels"
+            f"{MODULE}: multiple: embedding needs minimum_similarity to pick several labels"
         )
 
 
 def no_method() -> ValueError:
-    return ValueError("blocks/classify/block.py: method: give rules, an embedder, or a model")
+    return ValueError(f"{MODULE}: method: give rules, an embedder, or a model")
 
 
 @block(

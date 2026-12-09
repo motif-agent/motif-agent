@@ -11,6 +11,8 @@ from decimal import (
     localcontext,
 )
 
+MODULE = "packs/finance/_common.py"
+
 PRECISION = 50
 MONTHS_PER_YEAR = 12
 MAX_MONTHS = 1200
@@ -121,7 +123,7 @@ def rounded(value: Decimal, places: int) -> Decimal:
             return value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP) + 0
         except InvalidOperation:
             raise ValueError(
-                f"packs/finance/_common.py: amount: {value} has too many digits for {places} "
+                f"{MODULE}: amount: {value} has too many digits for {places} "
                 f"decimal places (at most {PRECISION} digits)"
             ) from None
 

@@ -161,7 +161,7 @@ def _policy_without_context() -> tuple[bool, tuple[Redactor | None, ...]]:
 
 class OtelUnavailable(Exception):
     def __init__(self, package: str = "opentelemetry", hint: str = INSTALL_HINT) -> None:
-        super().__init__(f"ext/integrations/otel.py: {package}: package is not installed; {hint}")
+        super().__init__(f"{MODULE}: {package}: package is not installed; {hint}")
 
 
 @dataclass
@@ -584,7 +584,7 @@ def observe[**P, R](  # noqa: C901 -- nested wrappers count here; each piece is 
     max_chars: int = DEFAULT_MAX_VALUE_CHARS,
     tracer_provider: "TracerProvider | None" = None,
 ) -> Callable[[Callable[P, R]], Callable[P, R]]:
-    require_count("ext/integrations/otel.py: observe", "max_chars", max_chars, at_least=1)
+    require_count(f"{MODULE}: observe", "max_chars", max_chars, at_least=1)
     try:
         from opentelemetry import trace
         from opentelemetry.trace import StatusCode
@@ -701,7 +701,7 @@ class SpanFileExporter:
             self._append(lines)
         except OSError:
             logging.getLogger(__name__).warning(
-                "ext/integrations/otel.py: export: %s: spans could not be written",
+                f"{MODULE}: export: %s: spans could not be written",
                 self._path,
                 exc_info=True,
             )

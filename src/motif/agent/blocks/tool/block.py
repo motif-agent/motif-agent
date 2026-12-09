@@ -10,6 +10,8 @@ from motif.agent.blocks.tool.service import (
 )
 from motif.agent.sdk import Context, Registered, block
 
+MODULE = "blocks/tool/block.py"
+
 _dispatch_depth: ContextVar[int] = ContextVar("dispatch_depth", default=0)
 
 
@@ -23,11 +25,9 @@ async def dispatch(
     arguments: Mapping[str, Any],
 ) -> Any:
     if not effect_id:
-        raise ValueError("blocks/tool/block.py: effect_id: must not be empty")
+        raise ValueError(f"{MODULE}: effect_id: must not be empty")
     if not all(is_offerable(offered) for offered in tools.values()):
-        raise ValueError(
-            "blocks/tool/block.py: tools: every value must be a registered tool, agent or block"
-        )
+        raise ValueError(f"{MODULE}: tools: every value must be a registered tool, agent or block")
     chosen = dispatchable(tools, name, ctx, arguments)
     if isinstance(chosen, Registered):
         return await chosen(ctx, effect_id, **arguments)

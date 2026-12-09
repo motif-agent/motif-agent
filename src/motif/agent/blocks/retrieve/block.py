@@ -11,6 +11,8 @@ from motif.agent.blocks.retrieve.service import scoring_at_least
 from motif.agent.core.checks import require_count
 from motif.agent.sdk import Context, block
 
+MODULE = "blocks/retrieve/block.py"
+
 
 @block(role="retrieve", description="Search and keep results above a threshold")
 async def retrieve(
@@ -23,7 +25,7 @@ async def retrieve(
     parameters: Mapping[str, Any] | None = None,
 ) -> tuple[Document, ...]:
     if not query.strip():
-        raise ValueError("blocks/retrieve/block.py: query: must not be empty")
+        raise ValueError(f"{MODULE}: query: must not be empty")
     require_count("blocks/retrieve/block.py", "limit", limit, at_least=1)
     found = await search_documents(ctx, source, SearchRequest(query, limit, parameters or {}))
     if minimum_score is not None:

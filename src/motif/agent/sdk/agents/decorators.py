@@ -68,6 +68,8 @@ from motif.agent.sdk.execution.context import Context, effect_unaudited, failure
 from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
 from motif.agent.sdk.profile import Setting
 
+MODULE = "sdk/agents/decorators.py"
+
 type ContextFunction[**P, R] = Callable[Concatenate[Context, P], Awaitable[R]]
 VerifierOutcome = Verdict | VerificationResult
 MediatedCheck = Callable[
@@ -81,8 +83,7 @@ class VerificationFailed(SdkError):
     def __init__(self, dimension: str, verdict: Verdict, reason_codes: tuple[str, ...]) -> None:
         codes = ", ".join(reason_codes) or "none"
         super().__init__(
-            f"sdk/agents/decorators.py: grants: '{dimension}' was {verdict.value}; reason codes: "
-            f"{codes}"
+            f"{MODULE}: grants: '{dimension}' was {verdict.value}; reason codes: {codes}"
         )
         self.dimension = dimension
         self.verdict = verdict
@@ -105,7 +106,7 @@ def _require_policy(ctx: Context, node_id: str, requires: tuple[str, ...]) -> No
     missing = sorted(set(requires) - ctx.release_policy.required_dimensions)
     if missing:
         raise SdkError(
-            f"sdk/agents/decorators.py: requires: agent '{node_id}' requires {missing} but the "
+            f"{MODULE}: requires: agent '{node_id}' requires {missing} but the "
             "runtime release policy does not; register it with Runtime.development(agents=[...]) "
             "or Runtime.local(agents=[...])"
         )
@@ -114,7 +115,7 @@ def _require_policy(ctx: Context, node_id: str, requires: tuple[str, ...]) -> No
 def _refuse_registered_tool(function: Any, decorator: str) -> None:
     if isinstance(function, Registered):
         raise SdkError(
-            f"sdk/agents/decorators.py: {decorator}: '{function.implementation.__name__}' is a "
+            f"{MODULE}: {decorator}: '{function.implementation.__name__}' is a "
             f"registered tool; put @register outside @{decorator}, not inside it"
         )
 
@@ -125,9 +126,7 @@ def _require_async(function: Any, decorator: str) -> None:
     if callable(function) and inspect.iscoroutinefunction(type(function).__call__):
         return
     name = getattr(function, "__name__", repr(function))
-    raise SdkError(
-        f"sdk/agents/decorators.py: {decorator}: '{name}' must be an async function (async def)"
-    )
+    raise SdkError(f"{MODULE}: {decorator}: '{name}' must be an async function (async def)")
 
 
 def _call_scope(calls: Iterable[Route] | None) -> frozenset[Route] | None:
@@ -137,14 +136,9 @@ def _call_scope(calls: Iterable[Route] | None) -> frozenset[Route] | None:
     for route in calls:
         shaped = isinstance(route, tuple) and len(route) == 3
         if not shaped or not isinstance(route[0], OperationKind):
-            raise SdkError(
-                f"sdk/agents/decorators.py: calls: {route!r} must be (OperationKind, resource, "
-                "action)"
-            )
+            raise SdkError(f"{MODULE}: calls: {route!r} must be (OperationKind, resource, action)")
         if not all(isinstance(part, str) and part for part in route[1:]):
-            raise SdkError(
-                f"sdk/agents/decorators.py: calls: {route!r} needs a resource and an action"
-            )
+            raise SdkError(f"{MODULE}: calls: {route!r} needs a resource and an action")
         scope.add(route)
     return frozenset(scope)
 
@@ -268,17 +262,15 @@ def _settings_of(
     seen: set[str] = set()
     for setting in held:
         if not isinstance(setting, Setting):
-            raise SdkError("sdk/agents/decorators.py: block: settings: must be Setting objects")
+            raise SdkError(f"{MODULE}: block: settings: must be Setting objects")
         parameter = parameters.get(setting.parameter)
         if parameter is None or parameter.kind is not inspect.Parameter.KEYWORD_ONLY:
             raise SdkError(
-                f"sdk/agents/decorators.py: block: settings: {setting.name} needs a keyword-only "
+                f"{MODULE}: block: settings: {setting.name} needs a keyword-only "
                 f"parameter '{setting.parameter}' on {function.__name__}"
             )
         if setting.parameter in seen:
-            raise SdkError(
-                f"sdk/agents/decorators.py: block: settings: '{setting.parameter}' is set twice"
-            )
+            raise SdkError(f"{MODULE}: block: settings: '{setting.parameter}' is set twice")
         seen.add(setting.parameter)
     return held
 
@@ -295,7 +287,7 @@ def _none_by_default(
 def _appended(setting: Setting[Any], given: Any, held: Any) -> tuple[Any, ...]:
     if isinstance(given, str | bytes) or not isinstance(given, Sequence):
         raise SdkError(
-            f"sdk/agents/decorators.py: block: {setting.parameter}: must be a sequence, to which "
+            f"{MODULE}: block: {setting.parameter}: must be a sequence, to which "
             f"the profile's {setting.name} is added"
         )
     given = tuple(given)
@@ -468,7 +460,7 @@ def _conflict(ctx: Context, effect_id: str, error: IllegalTransition) -> EffectI
     else:
         state = _recorded_state(ctx, effect_id)
         certainty = certainty_of_state(state)
-    prefix = f"sdk/agents/decorators.py: tool: effect '{effect_id}'"
+    prefix = f"{MODULE}: tool: effect '{effect_id}'"
     name = "not readable" if state is None else str(getattr(state, "value", state))
     if certainty == CONFIRMED:
         message = (
@@ -552,7 +544,7 @@ class Registered[**P, R]:
             value = json_value_of(outcome.result)
         except UnverifiableValue as lossy:
             raise UnverifiableValue(
-                f"sdk/agents/decorators.py: tool: effect '{effect_id}' ran (state confirmed) "
+                f"{MODULE}: tool: effect '{effect_id}' ran (state confirmed) "
                 f"but its result cannot be decoded exactly ({lossy}); do not run it again; "
                 "return amounts as strings and each key once from the tool"
             ) from lossy
@@ -568,9 +560,7 @@ class Registered[**P, R]:
         try:
             payload = strict_json(content)
             if not isinstance(payload, dict) or not set(payload) <= set(self._signature.parameters):
-                raise ValueError(
-                    "sdk/agents/decorators.py: bind_payload: payload names unknown parameters"
-                )
+                raise ValueError(f"{MODULE}: bind_payload: payload names unknown parameters")
             bound = inspect.BoundArguments(
                 self._signature,
                 {name: payload[name] for name in self._signature.parameters if name in payload},
@@ -578,8 +568,7 @@ class Registered[**P, R]:
             self._signature.bind(*bound.args, **bound.kwargs)
         except (ValueError, TypeError) as error:
             raise DefinitelyNotExecuted(
-                "sdk/agents/decorators.py: register: payload does not match "
-                f"{self.implementation.__name__}"
+                f"{MODULE}: register: payload does not match {self.implementation.__name__}"
             ) from error
         return bound
 
@@ -636,7 +625,7 @@ class _Registration:
             self._tool_key.scope,
         ) != (None, None, None, None, None, None):
             raise SdkError(
-                "sdk/agents/decorators.py: register: encode, decode, recovery, description, key "
+                f"{MODULE}: register: encode, decode, recovery, description, key "
                 "and "
                 f"key_scope apply to tool functions, not to {spec.kind.value} '{spec.name}'"
             )
@@ -663,9 +652,7 @@ def register(
     description: str | None = None,
 ) -> _Registration:
     if not (isinstance(resource, str) and resource and isinstance(action, str) and action):
-        raise SdkError(
-            "sdk/agents/decorators.py: register: resource and action must be non-empty text"
-        )
+        raise SdkError(f"{MODULE}: register: resource and action must be non-empty text")
     return _Registration(
         Permission(resource, action),
         encode=encode,
@@ -691,7 +678,7 @@ class FunctionVerifier:
     ) -> None:
         if needs_evidence and not uses_evidence:
             raise SdkError(
-                f"sdk/agents/decorators.py: verifier: '{verifier_id}' cannot need evidence and "
+                f"{MODULE}: verifier: '{verifier_id}' cannot need evidence and "
                 "declare uses_evidence=False"
             )
         self._mediated = is_mediated(function, mediated)

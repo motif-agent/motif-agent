@@ -10,6 +10,8 @@ from motif.agent.core.checks import require_count
 from motif.agent.core.digest import snapshot_of
 from motif.agent.sdk.execution.context import Context
 
+MODULE = "sdk/release/streaming.py"
+
 DEFAULT_CHUNK_SIZE = 4096
 DEFAULT_MAX_BUFFER_BYTES = 1_048_576
 
@@ -220,11 +222,11 @@ class VerifiedStream:
 
     def _require_open(self) -> None:
         if self._finishing and self._state is StreamState.OPEN:
-            raise StreamClosed("sdk/release/streaming.py: stream: already finishing")
+            raise StreamClosed(f"{MODULE}: stream: already finishing")
         if self._state is StreamState.ABORTED:
-            raise StreamAborted(f"sdk/release/streaming.py: stream: aborted: {self._abort_reason}")
+            raise StreamAborted(f"{MODULE}: stream: aborted: {self._abort_reason}")
         if self._state is StreamState.FINISHED:
-            raise StreamClosed("sdk/release/streaming.py: stream: already finished")
+            raise StreamClosed(f"{MODULE}: stream: already finished")
 
     def _discard_buffer(self) -> None:
         self._text_parts = []
@@ -238,4 +240,4 @@ class VerifiedStream:
 
     async def _fail(self, reason: str) -> None:
         await self._abort(reason)
-        raise StreamAborted(f"sdk/release/streaming.py: stream: aborted: {reason}")
+        raise StreamAborted(f"{MODULE}: stream: aborted: {reason}")

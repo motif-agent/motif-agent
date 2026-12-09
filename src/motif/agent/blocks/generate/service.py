@@ -6,6 +6,8 @@ from motif.agent.blocks.common import BlockInvalid
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, read_within_attempts
 from motif.agent.sdk import Context
 
+MODULE = "blocks/generate/service.py"
+
 TEXT_FIELD = "text"
 
 
@@ -15,13 +17,9 @@ class GenerationInvalid(BlockInvalid): ...
 def generated_text(response: Mapping[str, Any], *, maximum_length: int | None) -> str:
     text = response.get(TEXT_FIELD)
     if not isinstance(text, str) or not text.strip():
-        raise GenerationInvalid(
-            f"blocks/generate/service.py: text: '{TEXT_FIELD}' must be a non-empty string"
-        )
+        raise GenerationInvalid(f"{MODULE}: text: '{TEXT_FIELD}' must be a non-empty string")
     if maximum_length is not None and len(text) > maximum_length:
-        raise GenerationInvalid(
-            f"blocks/generate/service.py: text: is longer than {maximum_length} characters"
-        )
+        raise GenerationInvalid(f"{MODULE}: text: is longer than {maximum_length} characters")
     return text
 
 

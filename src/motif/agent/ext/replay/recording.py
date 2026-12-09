@@ -14,6 +14,8 @@ from motif.agent.core.runs.clock import Clock
 from motif.agent.ext.fileio import fsync_directory, replace_file
 from motif.agent.ext.redaction import redacted
 
+MODULE = "ext/replay/recording.py"
+
 OWNER_ONLY_DIRECTORY = 0o700
 DEFAULT_MAX_RECORDINGS = 10_000
 DEFAULT_MAX_RECORDING_BYTES = 64 * 1024 * 1024
@@ -118,7 +120,7 @@ def _recording_bytes(recording: Recording) -> int:
 
 def _require_reader(readers: frozenset[str], reader: str) -> None:
     if reader not in readers:
-        raise VaultAccessDenied(f"ext/replay/recording.py: vault: reader '{reader}' is not allowed")
+        raise VaultAccessDenied(f"{MODULE}: vault: reader '{reader}' is not allowed")
 
 
 class RecordVault:
@@ -161,7 +163,7 @@ class RecordVault:
             self._purge_expired()
             if self._count >= self._max_recordings or self._bytes + size > self._max_bytes:
                 raise VaultCapacityExceeded(
-                    f"ext/replay/recording.py: vault: capacity exceeded: {self._count} recordings "
+                    f"{MODULE}: vault: capacity exceeded: {self._count} recordings "
                     "and "
                     f"{self._bytes} bytes are held (limits {self._max_recordings} and "
                     f"{self._max_bytes}); recording '{call_id}' is refused"
@@ -221,14 +223,14 @@ def _decoded(text: object) -> bytes | None:
 
 def _identity(route: Route | RouteKey, occurrence: int) -> RouteKey:
     if type(occurrence) is not int or occurrence < 0:
-        raise ValueError("ext/replay/recording.py: occurrence: must be an integer of at least 0")
+        raise ValueError(f"{MODULE}: occurrence: must be an integer of at least 0")
     return route_key(route)
 
 
 def _stored_identity(document: dict[str, object]) -> tuple[RouteKey, int]:
     if document.get("format") != RECORDING_FORMAT:
         raise ValueError(
-            f"ext/replay/recording.py: recording format {document.get('format')!r} is not "
+            f"{MODULE}: recording format {document.get('format')!r} is not "
             f"{RECORDING_FORMAT}; recordings without a route are no longer read, record again"
         )
     route, occurrence = document["route"], document["occurrence"]
@@ -237,9 +239,9 @@ def _stored_identity(document: dict[str, object]) -> tuple[RouteKey, int]:
         or len(route) != ROUTE_PARTS
         or not all(isinstance(part, str) for part in route)
     ):
-        raise ValueError("ext/replay/recording.py: route must be [kind, resource, action]")
+        raise ValueError(f"{MODULE}: route must be [kind, resource, action]")
     if type(occurrence) is not int or occurrence < 0:
-        raise ValueError("ext/replay/recording.py: occurrence must be an integer of at least 0")
+        raise ValueError(f"{MODULE}: occurrence must be an integer of at least 0")
     return (route[0], route[1], route[2]), occurrence
 
 
@@ -299,7 +301,7 @@ class FileRecordVault:
             )
             if size > self._max_recording_bytes:
                 raise VaultCapacityExceeded(
-                    f"ext/replay/recording.py: vault: recording too large: {size} bytes "
+                    f"{MODULE}: vault: recording too large: {size} bytes "
                     f"(limit {self._max_recording_bytes}); recording '{call_id}' is refused"
                 )
             if len(self._files()) >= self._max_recordings:
@@ -307,7 +309,7 @@ class FileRecordVault:
             held = len(self._files())
             if held >= self._max_recordings:
                 raise VaultCapacityExceeded(
-                    f"ext/replay/recording.py: vault: capacity exceeded: {held} recordings are "
+                    f"{MODULE}: vault: capacity exceeded: {held} recordings are "
                     "held "
                     f"(limit {self._max_recordings}); recording '{call_id}' is refused"
                 )
@@ -335,7 +337,7 @@ class FileRecordVault:
             document = strict_json(path.read_bytes())
             request = _decoded(document["request"])
             if request is None or digest_of_bytes(request) != document["request_digest"]:
-                raise ValueError("ext/replay/recording.py: request does not match its digest")
+                raise ValueError(f"{MODULE}: request does not match its digest")
             route, occurrence = _stored_identity(document)
             recording = Recording(
                 str(document["call_id"]),
@@ -348,7 +350,7 @@ class FileRecordVault:
             )
         except (ValueError, KeyError, TypeError, RecursionError) as error:
             raise RecordingCorrupt(
-                f"ext/replay/recording.py: vault: recording '{path.name}' cannot be read"
+                f"{MODULE}: vault: recording '{path.name}' cannot be read"
             ) from error
         return str(document["request_digest"]), recording
 
@@ -492,7 +494,7 @@ class Replayer:
         self.misses += 1
         if self._fallback is None:
             raise ReplayMiss(
-                f"ext/replay/recording.py: request: no recording for digest {digest[:12]} "
+                f"{MODULE}: request: no recording for digest {digest[:12]} "
                 f"on route {':'.join(route)}"
             )
         self.live_calls += 1

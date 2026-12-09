@@ -7,6 +7,8 @@ from motif.agent.core.assurance.receipt import Diagnostic, Verdict, Verification
 from motif.agent.core.digest import Snapshot
 from motif.agent.sdk.errors import SdkError
 
+MODULE = "app/checks.py"
+
 CheckResult = bool | str | Verdict | VerificationResult
 CheckFunction = Callable[[Any, list[Any]], CheckResult | Awaitable[CheckResult]]
 Outcome = Verdict | VerificationResult
@@ -27,7 +29,7 @@ def outcome_of(produced: object, dimension: str, name: str) -> Outcome:
         code = produced or failed_code(dimension)
     else:
         raise SdkError(
-            f"app/checks.py: check: '{name}' returned {type(produced).__name__}; "
+            f"{MODULE}: check: '{name}' returned {type(produced).__name__}; "
             "return bool, str, Verdict or VerificationResult"
         )
     return VerificationResult(Verdict.FAIL, (Diagnostic(code, target=dimension),))

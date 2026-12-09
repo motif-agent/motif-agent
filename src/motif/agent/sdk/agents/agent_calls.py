@@ -12,6 +12,8 @@ from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.scopes import InvocationScope
 from motif.agent.sdk.release.verification import is_expired
 
+MODULE = "sdk/agents/agent_calls.py"
+
 if TYPE_CHECKING:
     from motif.agent.sdk.execution.context import Context
 
@@ -27,9 +29,7 @@ def declared_agents(items: Iterable[AgentRef] | None, option: str) -> frozenset[
     if items is None:
         return None
     if isinstance(items, str):
-        raise SdkError(
-            f"sdk/agents/agent_calls.py: {option}: expects a list of agents, not a string"
-        )
+        raise SdkError(f"{MODULE}: {option}: expects a list of agents, not a string")
     node_ids: set[str] = set()
     for item in items:
         if isinstance(item, str) and item:
@@ -37,10 +37,7 @@ def declared_agents(items: Iterable[AgentRef] | None, option: str) -> frozenset[
             continue
         spec = None if isinstance(item, str) else node_spec_of(item)
         if spec is None or spec.kind is not NodeKind.AGENT:
-            raise SdkError(
-                f"sdk/agents/agent_calls.py: {option}: {item!r} must be an @agent function "
-                "or a node id"
-            )
+            raise SdkError(f"{MODULE}: {option}: {item!r} must be an @agent function or a node id")
         node_ids.add(spec.node_id)
     return frozenset(node_ids)
 
@@ -112,7 +109,7 @@ class _OwnReleases:
             return value
         if depth >= MAX_RESULT_DEPTH:
             raise SdkError(
-                "sdk/agents/agent_calls.py: agent result: nested deeper than "
+                f"{MODULE}: agent result: nested deeper than "
                 f"{MAX_RESULT_DEPTH} containers; it cannot be checked for release results"
             )
         self._open.add(id(value))
@@ -171,7 +168,7 @@ class _ReleasedOnly:
 
     def _refuse(self, what: str) -> UnreleasedReturn:
         return UnreleasedReturn(
-            f"sdk/agents/agent_calls.py: agent '{self._node_id}': require_released_returns is on "
+            f"{MODULE}: agent '{self._node_id}': require_released_returns is on "
             f"and the agent returned {what}; return the ReleaseResult from ctx.release, "
             "None, or a list, tuple or dict holding only those"
         )

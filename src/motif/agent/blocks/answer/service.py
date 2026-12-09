@@ -13,6 +13,8 @@ from motif.agent.blocks.repository.model import (
 from motif.agent.blocks.repository.search import Document
 from motif.agent.sdk import Context
 
+MODULE = "blocks/answer/service.py"
+
 TEXT_FIELD = "text"
 CLAIMS_FIELD = "claims"
 ANSWER_TASK = "answer"
@@ -70,7 +72,7 @@ class Answer:
 
 
 def refused(target: str, reason: str) -> AnswerInvalid:
-    return AnswerInvalid(f"blocks/answer/service.py: {target}: {reason}")
+    return AnswerInvalid(f"{MODULE}: {target}: {reason}")
 
 
 def non_empty_text(value: Any, target: str) -> str:

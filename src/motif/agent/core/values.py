@@ -6,6 +6,8 @@ from decimal import Decimal
 from enum import Enum
 from typing import Any
 
+MODULE = "core/values.py"
+
 MAX_CACHED_CLASSES = 256
 JSON_SCALARS = (str, int, float, bool, type(None))
 
@@ -18,7 +20,7 @@ class Refused(TypeError):
 
 
 def refused(path: str, reason: str) -> TypeError:
-    return TypeError(f"core/values.py: {path}: {reason}")
+    return TypeError(f"{MODULE}: {path}: {reason}")
 
 
 def json_value(value: Any) -> Any:

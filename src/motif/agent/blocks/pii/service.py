@@ -8,6 +8,8 @@ from types import MappingProxyType
 from motif.agent.blocks.common import compiled_pattern
 from motif.agent.sdk.profile import Setting
 
+MODULE = "blocks/pii/service.py"
+
 type Patterns = Mapping[str, Sequence[str]]
 
 DEFAULT_MASK = "[{kind}]"
@@ -35,16 +37,16 @@ class Masked:
 
 def require_usable_patterns(patterns: Patterns) -> None:
     if not patterns:
-        raise ValueError("blocks/pii/service.py: patterns: must not be empty")
+        raise ValueError(f"{MODULE}: patterns: must not be empty")
     for kind, expressions in patterns.items():
         if not kind:
-            raise ValueError("blocks/pii/service.py: patterns: kind must not be empty")
+            raise ValueError(f"{MODULE}: patterns: kind must not be empty")
         if not expressions:
-            raise ValueError(f"blocks/pii/service.py: patterns: kind '{kind}' has no pattern")
+            raise ValueError(f"{MODULE}: patterns: kind '{kind}' has no pattern")
         for expression in expressions:
             compiled_pattern(
                 expression,
-                f"blocks/pii/service.py: patterns: kind '{kind}' has an invalid pattern",
+                f"{MODULE}: patterns: kind '{kind}' has an invalid pattern",
             )
 
 
@@ -56,11 +58,9 @@ def require_usable_mask(mask: str) -> None:
             if name is not None
         ]
     except ValueError as error:
-        raise ValueError(
-            "blocks/pii/service.py: mask: may only use the {kind} placeholder"
-        ) from error
+        raise ValueError(f"{MODULE}: mask: may only use the {{kind}} placeholder") from error
     if any(field != ("kind", None, "") for field in fields):
-        raise ValueError("blocks/pii/service.py: mask: may only use the {kind} placeholder")
+        raise ValueError(f"{MODULE}: mask: may only use the {{kind}} placeholder")
 
 
 def ascii_digits(text: str) -> str:

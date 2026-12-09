@@ -4,6 +4,8 @@ from motif.agent.blocks.normalize.service import DEFAULT_STEPS, NormalizeStep
 from motif.agent.blocks.normalize.service import steps as steps_setting
 from motif.agent.sdk import Context, block
 
+MODULE = "blocks/normalize/block.py"
+
 
 def step_name(step: NormalizeStep) -> str:
     return getattr(step, "__name__", type(step).__name__)
@@ -18,11 +20,9 @@ async def normalize(
     ctx: Context, text: str, *, steps: Sequence[NormalizeStep] = DEFAULT_STEPS
 ) -> str:
     if not isinstance(text, str):
-        raise ValueError("blocks/normalize/block.py: text: must be a string")
+        raise ValueError(f"{MODULE}: text: must be a string")
     for step in steps:
         text = step(text)
         if not isinstance(text, str):
-            raise ValueError(
-                f"blocks/normalize/block.py: steps: step '{step_name(step)}' must return a string"
-            )
+            raise ValueError(f"{MODULE}: steps: step '{step_name(step)}' must return a string")
     return text

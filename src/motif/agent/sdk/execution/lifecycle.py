@@ -9,6 +9,8 @@ from motif.agent.core.runs.run_lifecycle import RunEvent, RunPhase, RunSnapshot,
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.scopes import RecentDigests
 
+MODULE = "sdk/execution/lifecycle.py"
+
 
 class RunNotActive(SdkError): ...
 
@@ -22,9 +24,7 @@ class RunLifecycle:
         self.released = RecentDigests()
 
     def _refuse(self) -> RunNotActive:
-        return RunNotActive(
-            f"sdk/execution/lifecycle.py: run: '{self.run_id}' is {self.snapshot.phase.value}"
-        )
+        return RunNotActive(f"{MODULE}: run: '{self.run_id}' is {self.snapshot.phase.value}")
 
     def _holds(self) -> bool:
         return asyncio.current_task() in self.holders
@@ -44,9 +44,7 @@ class RunLifecycle:
         self.snapshot = granted
         task = asyncio.current_task()
         if task is None:
-            raise SdkError(
-                f"sdk/execution/lifecycle.py: lease: '{self.run_id}' has no running task"
-            )
+            raise SdkError(f"{MODULE}: lease: '{self.run_id}' has no running task")
         self.holders.add(task)
         try:
             yield
@@ -82,7 +80,7 @@ class RunLifecycle:
             await asyncio.wait(pending, timeout=seconds)
         if self.snapshot.leases > 0:
             raise SdkError(
-                f"sdk/execution/lifecycle.py: run: '{self.run_id}' still has "
+                f"{MODULE}: run: '{self.run_id}' still has "
                 f"{self.snapshot.leases} "
                 "operations after they were cancelled"
             )

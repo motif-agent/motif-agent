@@ -11,6 +11,8 @@ from motif.agent.sdk.security.config import (
     SecurityReport,
 )
 
+MODULE = "devtools/checks.py"
+
 if TYPE_CHECKING:
     from motif.agent.sdk.execution.runtime import Runtime
 
@@ -50,7 +52,7 @@ def runtime_warnings(runtime: "Runtime") -> tuple[str, ...]:
     if not tools or not isinstance(runtime.effects.journal, InMemoryJournal):
         return ()
     return (
-        f"devtools/checks.py: journal: the effect journal is in memory, so key_scope='global' "
+        f"{MODULE}: journal: the effect journal is in memory, so key_scope='global' "
         f"of {', '.join(tools)} holds only inside one process; with several workers or "
         "replicas each process runs the same key once. Use a journal the processes share "
         "(for example PostgresEffectJournal)",

@@ -13,6 +13,8 @@ from motif.agent.sdk.agents.nodes import node_spec_of, route_text
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.adapters import MODEL_ACTION, JsonFunction, json_adapter
 
+MODULE = "sdk/execution/development.py"
+
 Fidelity = Literal["fast", "remote"]
 
 DEVELOPMENT_LAYER = "development"
@@ -46,7 +48,7 @@ class FaultyTransport:
         virtual_clock = clock if isinstance(clock, VirtualClock) else None
         if simulates_latency and virtual_clock is None:
             raise SdkError(
-                "sdk/execution/development.py: faults: latency is simulated by advancing a "
+                f"{MODULE}: faults: latency is simulated by advancing a "
                 "VirtualClock; "
                 "the given clock cannot be advanced"
             )
@@ -60,16 +62,12 @@ class FaultyTransport:
             self._calls += 1
             index = self._calls
             if index in self._faults.reject_calls:
-                raise DefinitelyNotExecuted(
-                    f"sdk/execution/development.py: transport: call {index} rejected"
-                )
+                raise DefinitelyNotExecuted(f"{MODULE}: transport: call {index} rejected")
             if self._latency_clock is not None:
                 self._latency_clock.advance(self._faults.latency)
             result = await adapter(content, operation)
             if index in self._faults.lose_response_calls:
-                raise TimeoutError(
-                    f"sdk/execution/development.py: transport: response of call {index} lost"
-                )
+                raise TimeoutError(f"{MODULE}: transport: response of call {index} lost")
             if self._fidelity == "remote":
                 self._require_serializable(result)
             return result
@@ -81,7 +79,7 @@ class FaultyTransport:
             json_value_of(result)
         except (ValueError, UnverifiableValue) as error:
             raise RemoteContractViolation(
-                "sdk/execution/development.py: transport: result is not serializable JSON"
+                f"{MODULE}: transport: result is not serializable JSON"
             ) from error
 
 
@@ -109,7 +107,7 @@ def exact_json_function(function: JsonFunction) -> JsonFunction:
             canonical_json(result)
         except TypeError as error:
             raise UnverifiableValue(
-                "sdk/execution/development.py: model: the function returned a value JSON "
+                f"{MODULE}: model: the function returned a value JSON "
                 f"cannot hold exactly ({error}); return plain JSON values and amounts as "
                 "strings"
             ) from error
@@ -131,18 +129,12 @@ def development_adapters(
         route = getattr(provider, "route", None)
         adapter = getattr(provider, "adapter", None)
         if route is None or adapter is None:
-            raise SdkError(
-                f"sdk/execution/development.py: providers: {provider!r} must have route and adapter"
-            )
+            raise SdkError(f"{MODULE}: providers: {provider!r} must have route and adapter")
         if route in adapters:
-            raise SdkError(
-                f"sdk/execution/development.py: providers: {route_text(route)} is registered twice"
-            )
+            raise SdkError(f"{MODULE}: providers: {route_text(route)} is registered twice")
         adapters[route] = adapter
     for route, adapter in (extra or {}).items():
         if route in adapters:
-            raise SdkError(
-                f"sdk/execution/development.py: adapters: {route_text(route)} is registered twice"
-            )
+            raise SdkError(f"{MODULE}: adapters: {route_text(route)} is registered twice")
         adapters[route] = adapter
     return adapters

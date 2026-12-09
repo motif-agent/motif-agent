@@ -13,6 +13,8 @@ from motif.agent.sdk.execution.lifecycle import RunLifecycle
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
 from motif.agent.sdk.failures import failure_reason
 
+MODULE = "sdk/agents/delegation.py"
+
 if TYPE_CHECKING:
     from motif.agent.sdk.execution.context import Context
 
@@ -53,7 +55,7 @@ def _free_run_id(ctx: "Context", name: str, state: _Delegations) -> str:
             continue
         runtime._unclaim_run(identity)
         return candidate
-    raise SdkError(f"sdk/agents/delegation.py: delegate: {name}: no free run id after retries")
+    raise SdkError(f"{MODULE}: delegate: {name}: no free run id after retries")
 
 
 async def _audit_unit(
@@ -74,9 +76,7 @@ async def delegate_run(
 ) -> Any:
     spec = node_spec_of(agent)
     if spec is None or spec.kind is not NodeKind.AGENT:
-        raise SdkError(
-            f"sdk/agents/delegation.py: delegate: {agent!r} is not decorated with @agent"
-        )
+        raise SdkError(f"{MODULE}: delegate: {agent!r} is not decorated with @agent")
     state = _state_of(ctx)
     declared = ctx._invocation.delegates_to
     reason: str | None = None

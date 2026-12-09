@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Protocol
 
+MODULE = "core/policy/genesis.py"
+
 GENESIS_RECORD = "genesis"
 GENESIS_FORMAT = 1
 LOG_ID_BYTES = 16
@@ -25,7 +27,7 @@ class StateMode(StrEnum):
 
 class GenesisInvalid(Exception):
     def __init__(self, reason: str) -> None:
-        super().__init__(f"core/policy/genesis.py: state: {reason}")
+        super().__init__(f"{MODULE}: state: {reason}")
         self.reason = reason
 
 

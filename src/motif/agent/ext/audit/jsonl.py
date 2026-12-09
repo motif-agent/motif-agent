@@ -14,6 +14,8 @@ from motif.agent.ext.fileio import (
     lock_shared,
 )
 
+MODULE = "ext/audit/jsonl.py"
+
 LINE_END = b"\n"
 LOCK_WAIT_SECONDS = 30.0
 
@@ -46,9 +48,7 @@ class JsonlAuditSink:
         try:
             self._append_lines(action, b"".join(lines))
         except OSError as error:
-            raise AuditUnavailable(
-                f"ext/audit/jsonl.py: {action}: {self._path}: {error}"
-            ) from error
+            raise AuditUnavailable(f"{MODULE}: {action}: {self._path}: {error}") from error
 
     def _append_lines(self, action: str, data: bytes) -> None:
         append_owned(
@@ -85,9 +85,7 @@ def read_audit_log(path: str | Path) -> AuditLogRead:
     try:
         data = _read_locked(log_path)
     except OSError as error:
-        raise AuditUnavailable(
-            f"ext/audit/jsonl.py: read_audit_log: {log_path}: {error}"
-        ) from error
+        raise AuditUnavailable(f"{MODULE}: read_audit_log: {log_path}: {error}") from error
     lines = data.split(LINE_END)
     unterminated_tail = lines.pop()
     events: list[AuditEvent] = []

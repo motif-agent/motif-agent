@@ -7,6 +7,8 @@ from motif.agent.blocks.repository.search import Document
 from motif.agent.core.checks import require_count
 from motif.agent.sdk import Context, block
 
+MODULE = "blocks/ranking/block.py"
+
 
 def exact_weights(
     weights: Sequence[float] | None, rankings: Sequence[Sequence[Document]]
@@ -14,7 +16,7 @@ def exact_weights(
     if weights is None:
         return None
     if len(weights) != len(rankings):
-        raise ValueError("blocks/ranking/block.py: weights: give one weight per ranking")
+        raise ValueError(f"{MODULE}: weights: give one weight per ranking")
     for weight in weights:
         if (
             isinstance(weight, bool)
@@ -22,9 +24,7 @@ def exact_weights(
             or not math.isfinite(weight)
             or weight < 0
         ):
-            raise ValueError(
-                "blocks/ranking/block.py: weights: must be finite non-negative numbers"
-            )
+            raise ValueError(f"{MODULE}: weights: must be finite non-negative numbers")
     return [Fraction(weight) for weight in weights]
 
 
@@ -39,7 +39,7 @@ async def merge(
 ) -> tuple[Document, ...]:
     require_count("blocks/ranking/block.py", "k", k, at_least=1)
     if limit is not None and limit < 1:
-        raise ValueError("blocks/ranking/block.py: limit: must be at least 1")
+        raise ValueError(f"{MODULE}: limit: must be at least 1")
     if not all(isinstance(document, Document) for ranking in rankings for document in ranking):
-        raise ValueError("blocks/ranking/block.py: rankings: every item must be a Document")
+        raise ValueError(f"{MODULE}: rankings: every item must be a Document")
     return fuse_by_reciprocal_rank(rankings, k, exact_weights(weights, rankings))[:limit]

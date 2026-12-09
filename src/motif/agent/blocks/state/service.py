@@ -7,6 +7,8 @@ from typing import Any, Self
 from motif.agent.blocks.common import is_empty
 from motif.agent.core.digest import json_copy
 
+MODULE = "blocks/state/service.py"
+
 STATE_FIELDS = frozenset({"slots", "turn"})
 
 
@@ -25,18 +27,18 @@ class DialogueState:
 
     def __post_init__(self) -> None:
         if not isinstance(self.slots, Mapping):
-            raise ValueError("blocks/state/service.py: slots: must be a mapping")
+            raise ValueError(f"{MODULE}: slots: must be a mapping")
         owned: dict[str, Any] = {}
         for name, value in self.slots.items():
             if not isinstance(name, str):
-                raise ValueError("blocks/state/service.py: slots: names must be strings")
+                raise ValueError(f"{MODULE}: slots: names must be strings")
             copied = json_copy_or_none(value)
             if copied is None:
-                raise ValueError(f"blocks/state/service.py: slots: '{name}' is not a JSON value")
+                raise ValueError(f"{MODULE}: slots: '{name}' is not a JSON value")
             owned[name] = copied[0]
         object.__setattr__(self, "slots", MappingProxyType(owned))
         if isinstance(self.turn, bool) or not isinstance(self.turn, int) or self.turn < 0:
-            raise ValueError("blocks/state/service.py: turn: must be a non-negative integer")
+            raise ValueError(f"{MODULE}: turn: must be a non-negative integer")
 
     def to_dict(self) -> dict[str, Any]:
         return {"slots": copy.deepcopy(dict(self.slots)), "turn": self.turn}
@@ -44,14 +46,14 @@ class DialogueState:
     @classmethod
     def from_dict(cls, data: Any) -> Self:
         if not isinstance(data, Mapping) or set(data) != STATE_FIELDS:
-            raise ValueError("blocks/state/service.py: data: must be an object with slots and turn")
+            raise ValueError(f"{MODULE}: data: must be an object with slots and turn")
         return cls(data["slots"], data["turn"])
 
 
 def require_known(names: Sequence[str], known: Sequence[str] | None, target: str) -> None:
     unknown = [] if known is None else [name for name in names if name not in known]
     if unknown:
-        raise ValueError(f"blocks/state/service.py: {target}: unknown slots {', '.join(unknown)}")
+        raise ValueError(f"{MODULE}: {target}: unknown slots {', '.join(unknown)}")
 
 
 def next_state(
@@ -64,9 +66,7 @@ def next_state(
     require_known(list(updates), known, "updates")
     require_known(clear, known, "clear")
     if set(clear) & set(updates):
-        raise ValueError(
-            "blocks/state/service.py: clear: a slot cannot be both updated and cleared"
-        )
+        raise ValueError(f"{MODULE}: clear: a slot cannot be both updated and cleared")
     mentioned = {name: value for name, value in updates.items() if not is_empty(value)}
     carried = {name: value for name, value in state.slots.items() if name not in clear}
     return DialogueState({**carried, **mentioned}, state.turn + 1)

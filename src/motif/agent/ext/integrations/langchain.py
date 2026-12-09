@@ -18,6 +18,8 @@ from motif.agent.core.mediation.kernel import (
 )
 from motif.agent.sdk.errors import install_hint
 
+MODULE = "ext/integrations/langchain.py"
+
 INSTALL_HINT = install_hint("langchain")
 
 try:
@@ -39,7 +41,7 @@ try:
     from pydantic import BaseModel, PrivateAttr, ValidationError
 except ImportError as error:
     raise ImportError(
-        f"ext/integrations/langchain.py: langchain_core: package is not installed; {INSTALL_HINT}"
+        f"{MODULE}: langchain_core: package is not installed; {INSTALL_HINT}"
     ) from error
 
 
@@ -79,8 +81,7 @@ class MediatedChatModel(BaseChatModel):
         **kwargs: Any,
     ) -> ChatResult:
         raise NotImplementedError(
-            "ext/integrations/langchain.py: MediatedChatModel: only the async interface is "
-            "mediated; use ainvoke"
+            f"{MODULE}: MediatedChatModel: only the async interface is mediated; use ainvoke"
         )
 
     async def _agenerate(
@@ -91,10 +92,7 @@ class MediatedChatModel(BaseChatModel):
         **kwargs: Any,
     ) -> ChatResult:
         if kwargs:
-            raise TypeError(
-                "ext/integrations/langchain.py: MediatedChatModel: unsupported options "
-                f"{sorted(kwargs)}"
-            )
+            raise TypeError(f"{MODULE}: MediatedChatModel: unsupported options {sorted(kwargs)}")
         payload: dict[str, Any] = {"messages": convert_to_openai_messages(messages)}
         if self.tool_schemas:
             payload["tools"] = list(self.tool_schemas)
@@ -107,10 +105,7 @@ class MediatedChatModel(BaseChatModel):
         )
         message = convert_to_messages([reply])[0]
         if not isinstance(message, AIMessage):
-            raise ValueError(
-                "ext/integrations/langchain.py: MediatedChatModel: reply must be an assistant "
-                "message"
-            )
+            raise ValueError(f"{MODULE}: MediatedChatModel: reply must be an assistant message")
         return ChatResult(generations=[ChatGeneration(message=message)])
 
     def bind_tools(
@@ -121,9 +116,7 @@ class MediatedChatModel(BaseChatModel):
         **kwargs: Any,
     ) -> Runnable[LanguageModelInput, AIMessage]:
         if kwargs:
-            raise TypeError(
-                f"ext/integrations/langchain.py: bind_tools: unsupported options {sorted(kwargs)}"
-            )
+            raise TypeError(f"{MODULE}: bind_tools: unsupported options {sorted(kwargs)}")
         schemas = tuple(convert_to_openai_tool(tool) for tool in tools)
         return self.model_copy(update={"tool_schemas": schemas, "tool_choice": tool_choice})
 
@@ -140,18 +133,16 @@ def _bound_arguments(tool: BaseTool, content: bytes) -> dict[str, Any]:
     try:
         arguments = strict_json(content)
         if not isinstance(arguments, dict):
-            raise ValueError("ext/integrations/langchain.py: tool: payload must be a JSON object")
+            raise ValueError(f"{MODULE}: tool: payload must be a JSON object")
         schema = tool.args_schema
         if isinstance(schema, type) and issubclass(schema, BaseModel):
             unknown = set(arguments) - set(schema.model_fields)
             if unknown:
-                raise ValueError(
-                    f"ext/integrations/langchain.py: tool: unknown arguments {sorted(unknown)}"
-                )
+                raise ValueError(f"{MODULE}: tool: unknown arguments {sorted(unknown)}")
             schema.model_validate(arguments)
     except (ValueError, ValidationError) as error:
         raise DefinitelyNotExecuted(
-            f"ext/integrations/langchain.py: tool: payload does not match {tool.name}"
+            f"{MODULE}: tool: payload does not match {tool.name}"
         ) from error
     return arguments
 

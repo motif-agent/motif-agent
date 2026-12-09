@@ -11,6 +11,8 @@ from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.signing import SignatureVerifier, signature_holds
 
+MODULE = "core/mediation/principal.py"
+
 MAX_DELEGATION_DEPTH = 4
 
 
@@ -119,9 +121,7 @@ class PrincipalContext:
         extended = replace(self, actor=child, delegation_chain=(*self.delegation_chain, self.actor))
         reason = delegation_violation(extended, allowed)
         if reason is not None:
-            raise DelegationError(
-                f"core/mediation/principal.py: delegation: {self.actor.id} -> {child.id}: {reason}"
-            )
+            raise DelegationError(f"{MODULE}: delegation: {self.actor.id} -> {child.id}: {reason}")
         return extended
 
 
@@ -157,7 +157,7 @@ class DelegationProofVerifier:
         ambiguous = sorted(issuer for issuer in issuers if REPLAY_KEY_SEPARATOR in issuer)
         if ambiguous:
             raise ValueError(
-                f"core/mediation/principal.py: issuers: {ambiguous} contain "
+                f"{MODULE}: issuers: {ambiguous} contain "
                 f"'{REPLAY_KEY_SEPARATOR}', "
                 "which separates the issuer from the nonce in replay keys; rename them"
             )

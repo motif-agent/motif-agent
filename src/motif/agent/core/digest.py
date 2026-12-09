@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+MODULE = "core/digest.py"
+
 
 class UnverifiableValue(TypeError): ...
 
@@ -26,7 +28,7 @@ class Snapshot:
 
     def __post_init__(self) -> None:
         if digest_of_bytes(self.content) != self.digest:
-            raise UnverifiableValue("core/digest.py: snapshot: digest does not match content")
+            raise UnverifiableValue(f"{MODULE}: snapshot: digest does not match content")
 
     @property
     def value(self) -> Any:
@@ -54,7 +56,7 @@ def _locate_non_string_key(value: Any, path: str) -> None:
         for key, item in value.items():
             if not isinstance(key, str):
                 raise UnverifiableValue(
-                    f"core/digest.py: {path}: dict keys must be str, got {type(key).__name__}"
+                    f"{MODULE}: {path}: dict keys must be str, got {type(key).__name__}"
                 )
             _locate_non_string_key(item, f"{path}.{key}")
     elif isinstance(value, list | tuple):
@@ -71,7 +73,7 @@ def _exact_float(literal: str) -> float:
     if not exact:
         digits = sum(character.isdigit() for character in literal.split("e")[0].split("E")[0])
         raise UnverifiableValue(
-            f"core/digest.py: json_value_of: a number literal with {digits} digits cannot be "
+            f"{MODULE}: json_value_of: a number literal with {digits} digits cannot be "
             "held exactly as a float, so decoding it would silently change the value; send "
             "the amount as a string (for example a Decimal rendered with str) instead"
         )
@@ -86,7 +88,7 @@ def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     for key, item in pairs:
         if key in found:
             raise JsonRefused(
-                f"core/digest.py: json: the key {key!r} appears twice, so the value depends on "
+                f"{MODULE}: json: the key {key!r} appears twice, so the value depends on "
                 "which copy a reader keeps; send each key once"
             )
         found[key] = item
@@ -94,7 +96,7 @@ def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def _no_constant(name: str) -> Any:
-    raise JsonRefused(f"core/digest.py: json: {name} is not a JSON number; send it as a string")
+    raise JsonRefused(f"{MODULE}: json: {name} is not a JSON number; send it as a string")
 
 
 def _check_depth(text: str) -> None:
@@ -106,7 +108,7 @@ def _check_depth(text: str) -> None:
         if token in "[{":
             depth += 1
             if depth > MAX_JSON_DEPTH:
-                raise JsonRefused(f"core/digest.py: json: nested deeper than {MAX_JSON_DEPTH}")
+                raise JsonRefused(f"{MODULE}: json: nested deeper than {MAX_JSON_DEPTH}")
         elif token in "]}":
             depth -= 1
 
@@ -123,7 +125,7 @@ def strict_json(content: bytes | str, *, parse_float: Callable[[str], Any] | Non
             object_pairs_hook=_unique_keys,
         )
     except RecursionError as error:
-        raise JsonRefused("core/digest.py: json: nested too deeply") from error
+        raise JsonRefused(f"{MODULE}: json: nested too deeply") from error
 
 
 def json_value_of(content: bytes | str) -> Any:
@@ -171,7 +173,7 @@ def snapshot_of(value: Any) -> Snapshot:
     try:
         content = canonical_bytes(value)
     except (TypeError, ValueError) as error:
-        raise UnverifiableValue(f"core/digest.py: value: {error}") from error
+        raise UnverifiableValue(f"{MODULE}: value: {error}") from error
     snapshot = object.__new__(Snapshot)
     object.__setattr__(snapshot, "content", content)
     object.__setattr__(snapshot, "digest", digest_of_bytes(content))

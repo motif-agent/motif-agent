@@ -11,6 +11,8 @@ from motif.agent.devtools.trace import (
     choose_execution,
 )
 
+MODULE = "devtools/span_trace.py"
+
 RUN_ID = "motif.run_id"
 UNIT = "motif.unit"
 PARENT_RUN = "motif.parent_run"
@@ -157,9 +159,7 @@ def read_spans(path: str | Path) -> SpanRead:
     try:
         data = span_path.read_bytes()
     except OSError as error:
-        raise SpanFileUnavailable(
-            f"devtools/span_trace.py: read_spans: {span_path}: {error}"
-        ) from error
+        raise SpanFileUnavailable(f"{MODULE}: read_spans: {span_path}: {error}") from error
     lines = data.split(LINE_END)
     tail = lines.pop()
     spans: list[SpanNode] = []

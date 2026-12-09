@@ -7,6 +7,8 @@ from motif.agent.blocks.document.service import ParsedDocument
 from motif.agent.blocks.repository.search import Document
 from motif.agent.core.checks import is_count
 
+MODULE = "blocks/chunk/service.py"
+
 PARAGRAPH_BREAK = "\n\n"
 LINE_BREAK = "\n"
 SENTENCE_END = re.compile(r"[.!?。！？](?=\s)")
@@ -21,9 +23,9 @@ class Section:
 
 def require_sizes(size: int, overlap: int) -> None:
     if not is_count(size) or size < 1:
-        raise ValueError("blocks/chunk/service.py: size: must be a positive integer")
+        raise ValueError(f"{MODULE}: size: must be a positive integer")
     if not is_count(overlap) or not 0 <= overlap <= size // 2:
-        raise ValueError("blocks/chunk/service.py: overlap: must be from 0 to half of size")
+        raise ValueError(f"{MODULE}: overlap: must be from 0 to half of size")
 
 
 def last_match_end(pattern: re.Pattern[str], text: str, start: int, end: int) -> int | None:

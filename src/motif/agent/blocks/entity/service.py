@@ -11,6 +11,8 @@ from motif.agent.blocks.repository.master import (
 )
 from motif.agent.sdk import Context
 
+MODULE = "blocks/entity/service.py"
+
 
 @dataclass(frozen=True)
 class Linked:
@@ -24,7 +26,7 @@ def passing(records: tuple[MasterRecord, ...], minimum_score: float) -> tuple[Ma
     for record in records:
         if record.score is None:
             raise MasterResponseInvalid(
-                "blocks/entity/service.py: score: minimum_score needs a score on every record"
+                f"{MODULE}: score: minimum_score needs a score on every record"
             )
         if record.score >= minimum_score:
             passed.append(record)

@@ -59,6 +59,8 @@ from motif.agent.core.signing import SignatureVerifier, Signer, is_symmetric
 from motif.agent.sdk.audit.emitter import AuditEmitter
 from motif.agent.sdk.errors import SdkWarning
 
+MODULE = "sdk/security/config.py"
+
 EnvironmentRequirement = frozenset[Capability] | EnvironmentProfile
 
 RELEASE_ROUTE: Route = (OperationKind.RELEASE, "release", "release")
@@ -203,7 +205,7 @@ class SecurityConfig:
 
 
 def fail(item: str, reason: str) -> NoReturn:
-    raise SecurityConfigurationError(f"sdk/security/config.py: {item}: {reason}")
+    raise SecurityConfigurationError(f"{MODULE}: {item}: {reason}")
 
 
 ENVIRONMENT_VARIABLE = "MOTIF_ENV"
@@ -240,7 +242,7 @@ def refuse_development_in_production(config: "SecurityConfig") -> None:
     risk = None if production_environment() else _development_risk()
     if risk is not None:
         warnings.warn(
-            f"sdk/security/config.py: posture: DEVELOPMENT posture while {risk}; it is not a "
+            f"{MODULE}: posture: DEVELOPMENT posture while {risk}; it is not a "
             f"production protection level. Set {ENVIRONMENT_VARIABLE}={PRODUCTION} to refuse it, "
             f"{ENVIRONMENT_VARIABLE}=development to silence this, and call "
             "require_secure_posture(app) at startup to fail fast",
@@ -788,7 +790,7 @@ def _validate_information_flow(
 class ClosedEffectJournal:
     def begin(self, effect_id: str, meta: object) -> None:
         raise JournalUnavailable(
-            "sdk/security/config.py: effect_journal: not in use; no tool routes were registered, "
+            f"{MODULE}: effect_journal: not in use; no tool routes were registered, "
             "so no "
             "journal was configured; pass a durable journal to run tool calls"
         )

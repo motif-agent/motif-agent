@@ -16,33 +16,32 @@ from motif.agent.ext.analysis.facts import (
     SourceLocation,
 )
 
+MODULE = "ext/analysis/analyzer.py"
+
 _UNDERSTOOD_NAMES = CORE_CONTEXT_METHODS
 UNDERSTOOD_CALLS_TEXT = f"{', '.join(_UNDERSTOOD_NAMES[:-1])} and {_UNDERSTOOD_NAMES[-1]}"
 
 ANALYSIS_ASSUMPTIONS = (
-    "ext/analysis/analyzer.py: scope: "
-    "only calls on the first parameter of the agent function are understood",
-    f"ext/analysis/analyzer.py: scope: understood calls are {UNDERSTOOD_CALLS_TEXT}; "
+    f"{MODULE}: scope: only calls on the first parameter of the agent function are understood",
+    f"{MODULE}: scope: understood calls are {UNDERSTOOD_CALLS_TEXT}; "
     "read and reading run_id are ignored",
-    "ext/analysis/analyzer.py: await: only a call that is the direct operand of await counts as "
-    "executed",
-    "ext/analysis/analyzer.py: variables: a call assigned to a name exactly once and used exactly "
+    f"{MODULE}: await: only a call that is the direct operand of await counts as executed",
+    f"{MODULE}: variables: a call assigned to a name exactly once and used exactly "
     "once, "
     "by await or as a parallel argument, counts as executed; lists, tuples and comprehensions "
     "assigned the same way are followed through a starred parallel argument",
-    "ext/analysis/analyzer.py: arguments: string literals, module-level string constants and "
+    f"{MODULE}: arguments: string literals, module-level string constants and "
     "OperationKind members are resolved",
-    "ext/analysis/analyzer.py: paths: "
-    "branches and loops are not modelled, every call is treated as reachable",
-    f"ext/analysis/analyzer.py: helpers: module-level functions receiving the context are followed "
+    f"{MODULE}: paths: branches and loops are not modelled, every call is treated as reachable",
+    f"{MODULE}: helpers: module-level functions receiving the context are followed "
     f"to depth {FOLLOWED_HELPER_DEPTH}",
-    "ext/analysis/analyzer.py: escapes: any other use of the context is recorded as unresolved",
-    f"ext/analysis/analyzer.py: declared API: {', '.join(DECLARED_API_METHODS)} are understood "
+    f"{MODULE}: escapes: any other use of the context is recorded as unresolved",
+    f"{MODULE}: declared API: {', '.join(DECLARED_API_METHODS)} are understood "
     "when their "
     "target is a registered tool, an agent or a literal model name that resolves statically; "
     "parallel runs the calls and lambdas it is given; a direct call of an agent with the "
     "context is recorded as agent_call and stays in the same run, delegate opens a child run",
-    "ext/analysis/analyzer.py: runtime: static results do not replace runtime enforcement",
+    f"{MODULE}: runtime: static results do not replace runtime enforcement",
 )
 
 

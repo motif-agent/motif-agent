@@ -14,6 +14,8 @@ from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.runs.run_identity import OpenRuns
 
+MODULE = "core/mediation/kernel.py"
+
 DEFAULT_ADAPTER_ID = "adapter"
 DEFAULT_POLICY_VERSION = "policy-1"
 
@@ -169,7 +171,7 @@ class Kernel:
             kind, resource, action = operation.route
             raise MediationDenied(
                 "unregistered_operation",
-                f"core/mediation/kernel.py: route: {kind.value} '{resource}.{action}' has no "
+                f"{MODULE}: route: {kind.value} '{resource}.{action}' has no "
                 "registered "
                 "adapter; pass its provider to the runtime, for example "
                 "Runtime.development(providers=[...])",

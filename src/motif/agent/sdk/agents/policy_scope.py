@@ -9,6 +9,8 @@ from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError, SdkWarning
 from motif.agent.sdk.security.config import ReleaseBasis
 
+MODULE = "sdk/agents/policy_scope.py"
+
 PolicyScopeMode = Literal["union", "agent"]
 POLICY_SCOPE_MODES: tuple[str, ...] = ("union", "agent")
 AGENT_LAYER_PREFIX = "agent:"
@@ -17,8 +19,7 @@ AGENT_LAYER_PREFIX = "agent:"
 def require_policy_scope_mode(mode: str) -> None:
     if mode not in POLICY_SCOPE_MODES:
         raise SdkError(
-            f"sdk/agents/policy_scope.py: policy_scope: '{mode}' must be one of "
-            f"{list(POLICY_SCOPE_MODES)}"
+            f"{MODULE}: policy_scope: '{mode}' must be one of {list(POLICY_SCOPE_MODES)}"
         )
 
 
@@ -27,9 +28,7 @@ def agent_layers_of(agents: Sequence[Callable[..., Any]]) -> dict[str, PolicyLay
     for agent in agents:
         spec = node_spec_of(agent)
         if spec is None or spec.kind is not NodeKind.AGENT:
-            raise SdkError(
-                f"sdk/agents/policy_scope.py: agents: {agent!r} is not decorated with @agent"
-            )
+            raise SdkError(f"{MODULE}: agents: {agent!r} is not decorated with @agent")
         layers[spec.node_id] = PolicyLayer(
             f"{AGENT_LAYER_PREFIX}{spec.node_id}", required_dimensions=frozenset(spec.requires)
         )
@@ -75,7 +74,7 @@ def warn_when_union_mixes_requirements(agents: Sequence[Callable[..., Any]]) -> 
             declared[spec.node_id] = frozenset(spec.requires)
     if len(set(declared.values())) > 1:
         warnings.warn(
-            "sdk/agents/policy_scope.py: policy_scope: 'union' makes every agent's release also "
+            f"{MODULE}: policy_scope: 'union' makes every agent's release also "
             "satisfy "
             "the requirements declared by the other agents; pass policy_scope='agent' to judge "
             "each agent by its own requirements",

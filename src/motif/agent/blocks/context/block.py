@@ -5,18 +5,20 @@ from motif.agent.blocks.repository.search import Document
 from motif.agent.core.checks import is_count
 from motif.agent.sdk import Context, block
 
+MODULE = "blocks/context/block.py"
+
 
 def require_consistent_arguments(
     documents: Sequence[Document], budget: int, per_document: int, limit: int | None
 ) -> None:
     if not is_count(budget) or budget < 1:
-        raise ValueError("blocks/context/block.py: budget: must be a positive integer")
+        raise ValueError(f"{MODULE}: budget: must be a positive integer")
     if not is_count(per_document) or per_document < 0:
-        raise ValueError("blocks/context/block.py: per_document: must not be negative")
+        raise ValueError(f"{MODULE}: per_document: must not be negative")
     if limit is not None and (not is_count(limit) or limit < 1):
-        raise ValueError("blocks/context/block.py: limit: must be at least 1")
+        raise ValueError(f"{MODULE}: limit: must be at least 1")
     if not all(isinstance(document, Document) for document in documents):
-        raise ValueError("blocks/context/block.py: documents: every item must be a Document")
+        raise ValueError(f"{MODULE}: documents: every item must be a Document")
 
 
 @block(

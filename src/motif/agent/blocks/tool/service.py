@@ -5,6 +5,8 @@ from typing import Any
 from motif.agent.blocks.common import BlockInvalid
 from motif.agent.sdk import Context, NodeKind, Registered, node_spec_of
 
+MODULE = "blocks/tool/service.py"
+
 MAX_DISPATCH_DEPTH = 4
 
 type Offered = Callable[..., Awaitable[Any]]
@@ -24,7 +26,7 @@ def dispatchable(
     offered: Mapping[str, Offered], name: str, ctx: Context, arguments: Mapping[str, Any]
 ) -> Offered:
     if name not in offered:
-        raise ToolDispatchInvalid(f"blocks/tool/service.py: name: '{name}' is not an offered tool")
+        raise ToolDispatchInvalid(f"{MODULE}: name: '{name}' is not an offered tool")
     chosen = offered[name]
     try:
         if isinstance(chosen, Registered):
@@ -33,7 +35,7 @@ def dispatchable(
             inspect.signature(chosen).bind(ctx, **arguments)
     except TypeError as error:
         raise ToolDispatchInvalid(
-            f"blocks/tool/service.py: arguments: do not fit tool '{name}': {error}"
+            f"{MODULE}: arguments: do not fit tool '{name}': {error}"
         ) from error
     return chosen
 
@@ -41,6 +43,5 @@ def dispatchable(
 def require_depth_below_limit(depth: int) -> None:
     if depth >= MAX_DISPATCH_DEPTH:
         raise ToolDispatchInvalid(
-            f"blocks/tool/service.py: depth: nested dispatch is limited to "
-            f"{MAX_DISPATCH_DEPTH} levels"
+            f"{MODULE}: depth: nested dispatch is limited to {MAX_DISPATCH_DEPTH} levels"
         )

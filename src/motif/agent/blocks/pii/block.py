@@ -11,6 +11,8 @@ from motif.agent.blocks.pii.service import (
 from motif.agent.blocks.pii.service import patterns as patterns_setting
 from motif.agent.sdk import Context, block
 
+MODULE = "blocks/pii/block.py"
+
 
 @block(
     role="pii.mask",
@@ -21,7 +23,7 @@ async def mask(
     ctx: Context, text: str, *, patterns: Patterns = DEFAULT_PATTERNS, mask: str = DEFAULT_MASK
 ) -> Masked:
     if not isinstance(text, str):
-        raise ValueError("blocks/pii/block.py: text: must be a string")
+        raise ValueError(f"{MODULE}: text: must be a string")
     require_usable_patterns(patterns)
     require_usable_mask(mask)
     findings = detect(text, patterns)

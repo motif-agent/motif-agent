@@ -88,6 +88,8 @@ from motif.agent.sdk.release.verification import (
     uncovered_verifiers,
 )
 
+MODULE = "sdk/execution/context.py"
+
 if TYPE_CHECKING:
     from motif.agent.sdk.agents.decorators import Registered
     from motif.agent.sdk.execution.runtime import Runtime
@@ -115,7 +117,7 @@ class EffectAuditWriteFailed(AuditWriteFailed, EffectError):
     ) -> None:
         name = "not readable" if state is None else state.value
         super().__init__(
-            f"sdk/execution/context.py: audit: effect '{effect_id}' reached state {name} "
+            f"{MODULE}: audit: effect '{effect_id}' reached state {name} "
             f"(certainty: {certainty_of_state(state)}) but {missing}; the journal holds the effect "
             "state; do not retry before inspecting it"
         )
@@ -238,7 +240,7 @@ class Context:
 
     def scoped(self, operation_id: str, *, node_id: str | None = None) -> Self:
         if not operation_id:
-            raise SdkError("sdk/execution/context.py: scoped: operation_id must be non-empty")
+            raise SdkError(f"{MODULE}: scoped: operation_id must be non-empty")
         child = copy.copy(self)
         child._scope_operation_id = operation_id
         if node_id is not None:
@@ -259,25 +261,21 @@ class Context:
                 observer.observe_result(observation)
             except Exception:
                 logging.getLogger(__name__).warning(
-                    "sdk/execution/context.py: result observer failed", exc_info=True
+                    f"{MODULE}: result observer failed", exc_info=True
                 )
 
     @_active
     def annotate(self, name: str, value: str) -> None:
         held = self._annotations
         if held is None:
-            raise SdkError("sdk/execution/context.py: annotate: is only available inside a @block")
+            raise SdkError(f"{MODULE}: annotate: is only available inside a @block")
         codes = isinstance(name, str) and isinstance(value, str)
         if not codes or not ANNOTATION_CODE.fullmatch(name) or not ANNOTATION_CODE.fullmatch(value):
-            raise SdkError(
-                "sdk/execution/context.py: annotate: name and value must be short lowercase codes"
-            )
+            raise SdkError(f"{MODULE}: annotate: name and value must be short lowercase codes")
         if name in RESERVED_ANNOTATIONS:
-            raise SdkError(f"sdk/execution/context.py: annotate: '{name}' is reserved")
+            raise SdkError(f"{MODULE}: annotate: '{name}' is reserved")
         if name not in held and len(held) >= MAX_BLOCK_ANNOTATIONS:
-            raise SdkError(
-                f"sdk/execution/context.py: annotate: a block holds at most {MAX_BLOCK_ANNOTATIONS}"
-            )
+            raise SdkError(f"{MODULE}: annotate: a block holds at most {MAX_BLOCK_ANNOTATIONS}")
         held[name] = value
 
     def _for_agent(self, agent_id: str, *, node_id: str | None = None) -> Self:
@@ -513,14 +511,14 @@ class Context:
             journal_id, state = slot.journal_id, slot.state
             if state is None:
                 raise SdkError(
-                    f"sdk/execution/context.py: retry: effect '{effect_id}' has no record to "
+                    f"{MODULE}: retry: effect '{effect_id}' has no record to "
                     "retry; start it with ctx.call"
                 )
             try:
                 return await effects.retry(operation, payload, effect_id=journal_id)
             except RetryNotSafe as refused:
                 raise EffectIdConflict(
-                    f"sdk/execution/context.py: retry: effect '{effect_id}' in state "
+                    f"{MODULE}: retry: effect '{effect_id}' in state "
                     f"{state.value} (certainty: {slot.certainty.value}) is not safe to retry: "
                     "a retry needs state failed, or state unknown with recovery "
                     "idempotent_key after its dispatch deadline, and the same route and "
@@ -605,7 +603,7 @@ class Context:
     async def invoke(self, kind: OperationKind, resource: str, action: str, value: Any) -> Any:
         if kind is OperationKind.TOOL_CALL:
             raise SdkError(
-                f"sdk/execution/context.py: invoke: tool call '{resource}.{action}' is not "
+                f"{MODULE}: invoke: tool call '{resource}.{action}' is not "
                 "journaled "
                 "through invoke; use ctx.call with an effect_id"
             )
@@ -681,15 +679,12 @@ class Context:
     ) -> tuple[Receipt, ...]:
         verifiers = self._runtime.verifiers_for(dimension_id)
         if not verifiers:
-            raise SdkError(
-                f"sdk/execution/context.py: verifier: none registered for '{dimension_id}'"
-            )
+            raise SdkError(f"{MODULE}: verifier: none registered for '{dimension_id}'")
         if verifier_id is not None:
             verifiers = tuple(v for v in verifiers if v.verifier_id == verifier_id)
             if not verifiers:
                 raise SdkError(
-                    f"sdk/execution/context.py: verifier: '{verifier_id}' is not registered "
-                    f"for '{dimension_id}'"
+                    f"{MODULE}: verifier: '{verifier_id}' is not registered for '{dimension_id}'"
                 )
         subject = snapshot_of(value)
         evidence_snapshots = [snapshot_of(item) for item in evidence]
@@ -911,9 +906,7 @@ class Context:
         input_label = self._runtime.tracker.current(self._run_id)
         declassifier = self._runtime.labels.declassifier_for(declassifier_id, input_label)
         if declassifier.transform is None:
-            raise LabelError(
-                f"sdk/execution/context.py: declassifier: '{declassifier_id}' has no transform"
-            )
+            raise LabelError(f"{MODULE}: declassifier: '{declassifier_id}' has no transform")
         output = declassifier.transform(value)
         self._runtime.issue_declassification(
             self._run_id, declassifier_id, input_label, snapshot_of(output)

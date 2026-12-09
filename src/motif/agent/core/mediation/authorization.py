@@ -30,6 +30,8 @@ from motif.agent.core.policy.genesis import (
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.signing import SignatureVerifier, payload_signature_holds
 
+MODULE = "core/mediation/authorization.py"
+
 
 class RecordType(StrEnum):
     REQUEST = "request"
@@ -59,13 +61,9 @@ class ApprovalRequirements:
     def __init__(self, requirements: Mapping[Route, ApprovalRequirement]) -> None:
         for route, requirement in requirements.items():
             if not requirement.allowed_approvers:
-                raise ValueError(
-                    f"core/mediation/authorization.py: {route}: approvers must not be empty"
-                )
+                raise ValueError(f"{MODULE}: {route}: approvers must not be empty")
             if requirement.max_validity <= timedelta(0):
-                raise ValueError(
-                    f"core/mediation/authorization.py: {route}: max_validity must be positive"
-                )
+                raise ValueError(f"{MODULE}: {route}: max_validity must be positive")
         self._requirements = dict(requirements)
 
     def requirement_for(self, route: Route) -> ApprovalRequirement | None:
@@ -134,7 +132,7 @@ def grant_payload(grant: ApprovalGrant) -> bytes:
 
 class ApprovalStateInvalid(Exception):
     def __init__(self, reason: str) -> None:
-        super().__init__(f"core/mediation/authorization.py: state: {reason}")
+        super().__init__(f"{MODULE}: state: {reason}")
         self.reason = reason
 
 
@@ -144,15 +142,10 @@ DEFAULT_MAX_LIVE_REQUESTS = 10_000
 
 def _principal_from_json(value: object) -> PrincipalRef:
     if not isinstance(value, list) or len(value) != 2:
-        raise ValueError(
-            "core/mediation/authorization.py: principal_from_json: principal must be a kind and an "
-            "id"
-        )
+        raise ValueError(f"{MODULE}: principal_from_json: principal must be a kind and an id")
     kind, identifier = value
     if not isinstance(kind, str) or not isinstance(identifier, str):
-        raise ValueError(
-            "core/mediation/authorization.py: principal_from_json: principal parts must be strings"
-        )
+        raise ValueError(f"{MODULE}: principal_from_json: principal parts must be strings")
     return PrincipalRef(kind, identifier)
 
 
@@ -170,14 +163,10 @@ def _request_record(request: ApprovalRequest) -> dict[str, Any]:
 def _request_from_record(record: Mapping[str, Any]) -> ApprovalRequest:
     route = record["route"]
     if not isinstance(route, list) or len(route) != 3:
-        raise ValueError(
-            "core/mediation/authorization.py: request_from_record: route must have three parts"
-        )
+        raise ValueError(f"{MODULE}: request_from_record: route must have three parts")
     approvers = record["allowed_approvers"]
     if not isinstance(approvers, list):
-        raise ValueError(
-            "core/mediation/authorization.py: request_from_record: approvers must be a list"
-        )
+        raise ValueError(f"{MODULE}: request_from_record: approvers must be a list")
     return ApprovalRequest(
         request_id=require_text("core/mediation/authorization.py", "text", record["request_id"]),
         requester=_principal_from_json(record["requester"]),
@@ -206,9 +195,7 @@ def _grant_fields(grant: ApprovalGrant) -> dict[str, Any]:
 
 def _grant_from_fields(fields: object) -> ApprovalGrant:
     if not isinstance(fields, dict):
-        raise ValueError(
-            "core/mediation/authorization.py: grant_from_fields: grant must be an object"
-        )
+        raise ValueError(f"{MODULE}: grant_from_fields: grant must be an object")
     return ApprovalGrant(
         request_id=require_text("core/mediation/authorization.py", "text", fields["request_id"]),
         request_digest=require_text(
@@ -243,7 +230,7 @@ class ApprovalLedger:
         max_live_requests: int = DEFAULT_MAX_LIVE_REQUESTS,
     ) -> None:
         if max_live_requests <= 0:
-            raise ValueError("core/mediation/authorization.py: max_live_requests: must be positive")
+            raise ValueError(f"{MODULE}: max_live_requests: must be positive")
         check_state_arguments(
             "core/mediation/authorization.py", state_log, state_mode, expected_log_id
         )
@@ -267,9 +254,7 @@ class ApprovalLedger:
                 state_mode,
                 expected_log_id,
                 invalid=ApprovalStateInvalid,
-                failed_earlier_message=(
-                    "core/mediation/authorization.py: append: approval state log failed earlier"
-                ),
+                failed_earlier_message=(f"{MODULE}: append: approval state log failed earlier"),
             )
             self._restore(self._state.restored_records)
 
@@ -506,11 +491,11 @@ class ApprovalLedger:
         try:
             kind = RecordType(record["type"])
         except ValueError:
-            raise ValueError("core/mediation/authorization.py: unknown record type") from None
+            raise ValueError(f"{MODULE}: unknown record type") from None
         if kind is RecordType.REQUEST:
             request = _request_from_record(record)
             if request.request_id in self._requests:
-                raise ValueError("core/mediation/authorization.py: request recorded twice")
+                raise ValueError(f"{MODULE}: request recorded twice")
             self._register_request(request)
         elif kind is RecordType.DECISION:
             self._restore_decision(record)
@@ -521,9 +506,7 @@ class ApprovalLedger:
                 "core/mediation/authorization.py", "text", record["request_id"]
             )
             if request_id not in self._requests or request_id in self._consumed:
-                raise ValueError(
-                    "core/mediation/authorization.py: consumption does not match an open approval"
-                )
+                raise ValueError(f"{MODULE}: consumption does not match an open approval")
             self._close_grant(request_id)
 
     def _restore_decision(self, record: Mapping[str, Any]) -> None:
@@ -533,41 +516,27 @@ class ApprovalLedger:
         )
         request = self._requests[request_id]
         if request_id in self._decisions:
-            raise ValueError(
-                "core/mediation/authorization.py: restore_decision: request decided twice"
-            )
+            raise ValueError(f"{MODULE}: restore_decision: request decided twice")
         self._decisions[request_id] = decision
         if decision is Decision.REJECTED:
             if record["template"] is not None:
                 raise ValueError(
-                    "core/mediation/authorization.py: restore_decision: a rejection carries no "
-                    "grant template"
+                    f"{MODULE}: restore_decision: a rejection carries no grant template"
                 )
             return
         template = _grant_from_fields(record["template"])
         if template.request_id != request_id or template.request_digest != request.digest:
-            raise ValueError(
-                "core/mediation/authorization.py: restore_decision: template does not describe its "
-                "request"
-            )
+            raise ValueError(f"{MODULE}: restore_decision: template does not describe its request")
         if template.issuer_id != "" or template.tag != "":
-            raise ValueError(
-                "core/mediation/authorization.py: restore_decision: template must be unsigned"
-            )
+            raise ValueError(f"{MODULE}: restore_decision: template must be unsigned")
         self._pending[request_id] = template
 
     def _restore_grant(self, grant: ApprovalGrant) -> None:
         template = self._pending.get(grant.request_id)
         if template is None or replace(grant, issuer_id="", tag="") != template:
-            raise ValueError(
-                "core/mediation/authorization.py: restore_grant: grant does not match a pending "
-                "decision"
-            )
+            raise ValueError(f"{MODULE}: restore_grant: grant does not match a pending decision")
         if not self._signature_holds(grant):
-            raise ValueError(
-                "core/mediation/authorization.py: restore_grant: restored grant signature does not "
-                "verify"
-            )
+            raise ValueError(f"{MODULE}: restore_grant: restored grant signature does not verify")
         del self._pending[grant.request_id]
         self._hold_grant(grant)
 

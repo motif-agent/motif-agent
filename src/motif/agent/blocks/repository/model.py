@@ -11,6 +11,8 @@ from motif.agent.core.checks import require_count
 from motif.agent.core.digest import json_object_in
 from motif.agent.sdk import MODEL_ACTION, Context, OperationKind
 
+MODULE = "blocks/repository/model.py"
+
 EMBED_TASK = "embed"
 PARSE_TASK = "parse"
 
@@ -104,10 +106,10 @@ def chat_model(name: str, chat: Chat) -> ModelProvider:
     async def complete(request: ModelRequest) -> Mapping[str, Any]:
         refusal = TASKS_NOT_FOR_CHAT.get(str(request.parameters.get("task")))
         if refusal is not None:
-            raise ValueError(f"blocks/repository/model.py: chat_model: {refusal}")
+            raise ValueError(f"{MODULE}: chat_model: {refusal}")
         reply = await chat(chat_prompt(request))
         if not isinstance(reply, str):
-            raise ModelResponseInvalid("blocks/repository/model.py: chat: must return a string")
+            raise ModelResponseInvalid(f"{MODULE}: chat: must return a string")
         return reply_object(reply)
 
     return ModelProvider(name, complete)
@@ -163,7 +165,7 @@ def embedding_model(name: str, embed: Embed) -> ModelProvider:
     async def complete(request: ModelRequest) -> Mapping[str, Any]:
         if request.parameters.get("task") != EMBED_TASK or not isinstance(request.input, list):
             raise ValueError(
-                "blocks/repository/model.py: embedding_model: answers only embedding requests; "
+                f"{MODULE}: embedding_model: answers only embedding requests; "
                 "pass it as an embedder, not as a model"
             )
         vectors = await embed(tuple(str(text) for text in request.input))
@@ -174,15 +176,11 @@ def embedding_model(name: str, embed: Embed) -> ModelProvider:
 
 def embedded_vector(value: Any) -> tuple[float, ...]:
     if not isinstance(value, list) or not value:
-        raise ModelResponseInvalid(
-            "blocks/repository/model.py: vectors: each vector must be a non-empty list"
-        )
+        raise ModelResponseInvalid(f"{MODULE}: vectors: each vector must be a non-empty list")
     for element in value:
         number = float_of(element)
         if number is None or not math.isfinite(number):
-            raise ModelResponseInvalid(
-                "blocks/repository/model.py: vectors: elements must be finite numbers"
-            )
+            raise ModelResponseInvalid(f"{MODULE}: vectors: elements must be finite numbers")
     return tuple(float(element) for element in value)
 
 
@@ -192,12 +190,8 @@ async def embed_texts(
     response = await call_model(ctx, embedder, embedding_request(texts))
     vectors = response.get("vectors")
     if not isinstance(vectors, list) or len(vectors) != len(texts):
-        raise ModelResponseInvalid(
-            "blocks/repository/model.py: vectors: must be a list with one vector per text"
-        )
+        raise ModelResponseInvalid(f"{MODULE}: vectors: must be a list with one vector per text")
     embedded = tuple(embedded_vector(vector) for vector in vectors)
     if len({len(vector) for vector in embedded}) > 1:
-        raise ModelResponseInvalid(
-            "blocks/repository/model.py: vectors: must all have the same length"
-        )
+        raise ModelResponseInvalid(f"{MODULE}: vectors: must all have the same length")
     return embedded

@@ -5,6 +5,8 @@ from typing import Any
 from motif.agent.blocks.repository.provider import ResponseInvalid
 from motif.agent.core.digest import digest_of_bytes
 
+MODULE = "blocks/document/service.py"
+
 MAX_BYTES = 4 * 1024 * 1024
 MAX_PAGES = 100
 MAX_PAGE_CHARS = 100000
@@ -28,25 +30,21 @@ class ParsedDocument:
 
 def valid_source(source: bytes, media_type: str, accepted: frozenset[str] = MEDIA_TYPES) -> None:
     if not isinstance(source, bytes) or not 0 < len(source) <= MAX_BYTES:
-        raise ValueError("blocks/document/service.py: source: invalid byte size")
+        raise ValueError(f"{MODULE}: source: invalid byte size")
     if media_type not in accepted:
-        raise ValueError("blocks/document/service.py: media_type: unsupported type")
+        raise ValueError(f"{MODULE}: media_type: unsupported type")
 
 
 def parsed_document(source: bytes, response: Mapping[str, Any]) -> ParsedDocument:
     entries = response.get("pages")
     if not isinstance(entries, list) or not 1 <= len(entries) <= MAX_PAGES:
-        raise ParseResponseInvalid(
-            "blocks/document/service.py: pages: must contain 1 to 100 entries"
-        )
+        raise ParseResponseInvalid(f"{MODULE}: pages: must contain 1 to 100 entries")
     pages: list[ParsedPage] = []
     for number, entry in enumerate(entries, start=1):
         if not isinstance(entry, dict) or type(entry.get("number")) is not int:
-            raise ParseResponseInvalid(
-                "blocks/document/service.py: page: must have an integer number"
-            )
+            raise ParseResponseInvalid(f"{MODULE}: page: must have an integer number")
         value = entry.get("text")
         if entry["number"] != number or not isinstance(value, str) or len(value) > MAX_PAGE_CHARS:
-            raise ParseResponseInvalid("blocks/document/service.py: page: invalid number or text")
+            raise ParseResponseInvalid(f"{MODULE}: page: invalid number or text")
         pages.append(ParsedPage(number, value))
     return ParsedDocument(digest_of_bytes(source), tuple(pages))

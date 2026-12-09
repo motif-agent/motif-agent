@@ -18,6 +18,8 @@ from typing import Any
 
 from motif.agent.blocks.common import BlockInvalid
 
+MODULE = "blocks/calculate/service.py"
+
 type Number = Decimal | int | str
 MAX_EXPRESSION_LENGTH = 500
 MAX_DEPTH = 64
@@ -35,7 +37,7 @@ class Scope:
 
 
 def refused(target: str, reason: str) -> CalculationInvalid:
-    return CalculationInvalid(f"blocks/calculate/service.py: {target}: {reason}")
+    return CalculationInvalid(f"{MODULE}: {target}: {reason}")
 
 
 def exact_number(value: Any, arithmetic: Context) -> Decimal | None:

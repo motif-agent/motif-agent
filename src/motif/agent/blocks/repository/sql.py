@@ -6,6 +6,8 @@ from motif.agent.blocks.common import object_response
 from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
 from motif.agent.sdk import Context, OperationKind
 
+MODULE = "blocks/repository/sql.py"
+
 SQL_ACTION = "query"
 
 
@@ -50,17 +52,15 @@ class SqlProvider(JsonProvider):
 
 def columns_from(names: Any) -> tuple[str, ...]:
     if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
-        raise SqlResponseInvalid("blocks/repository/sql.py: columns: must be a list of strings")
+        raise SqlResponseInvalid(f"{MODULE}: columns: must be a list of strings")
     return tuple(names)
 
 
 def row_from(values: Any, width: int) -> tuple[Any, ...]:
     if not isinstance(values, list) or len(values) != width:
-        raise SqlResponseInvalid(
-            "blocks/repository/sql.py: rows: every row must be a list as long as columns"
-        )
+        raise SqlResponseInvalid(f"{MODULE}: rows: every row must be a list as long as columns")
     if not all(value is None or isinstance(value, str | int | float) for value in values):
-        raise SqlResponseInvalid("blocks/repository/sql.py: rows: every value must be a scalar")
+        raise SqlResponseInvalid(f"{MODULE}: rows: every value must be a scalar")
     return tuple(values)
 
 
@@ -77,11 +77,9 @@ def rows_of(response: Any, maximum_rows: int) -> Rows:
     columns = columns_from(response.get("columns"))
     entries = response.get("rows")
     if not isinstance(entries, list):
-        raise SqlResponseInvalid("blocks/repository/sql.py: rows: must be a list")
+        raise SqlResponseInvalid(f"{MODULE}: rows: must be a list")
     if len(entries) > maximum_rows:
-        raise SqlResponseInvalid(
-            "blocks/repository/sql.py: rows: source returned more rows than maximum_rows"
-        )
+        raise SqlResponseInvalid(f"{MODULE}: rows: source returned more rows than maximum_rows")
     return Rows(columns, tuple(row_from(entry, len(columns)) for entry in entries))
 
 

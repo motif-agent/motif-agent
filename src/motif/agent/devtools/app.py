@@ -7,6 +7,8 @@ from motif.viewer.loader import ReferenceLoadError, load_reference
 
 from motif.agent.sdk.execution.runtime import Runtime
 
+MODULE = "devtools/app.py"
+
 
 class AppLoadError(Exception): ...
 
@@ -26,12 +28,10 @@ def load_app(reference: str) -> AgentApp:
     try:
         factory = load_reference(reference, expected="'module:function' returning an AgentApp")
     except ReferenceLoadError as error:
-        raise AppLoadError(f"devtools/app.py: {reference}: {error.reason}") from error
+        raise AppLoadError(f"{MODULE}: {reference}: {error.reason}") from error
     if not callable(factory):
-        raise AppLoadError(f"devtools/app.py: {reference}: is not callable")
+        raise AppLoadError(f"{MODULE}: {reference}: is not callable")
     app = factory()
     if not isinstance(app, AgentApp):
-        raise AppLoadError(
-            f"devtools/app.py: {reference}: returned {type(app).__name__}, not AgentApp"
-        )
+        raise AppLoadError(f"{MODULE}: {reference}: returned {type(app).__name__}, not AgentApp")
     return app

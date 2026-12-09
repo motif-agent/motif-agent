@@ -12,6 +12,8 @@ from motif.agent.blocks.repository.model import (
 )
 from motif.agent.sdk import Context
 
+MODULE = "blocks/route/service.py"
+
 RouteReason = Literal["rule", "label", "model", "no_label", "low_confidence", "unrouted_label"]
 DESTINATION_FIELD = "destination"
 ROUTE_PROMPT = "Choose the one destination from the settings that should handle the input."
@@ -44,9 +46,7 @@ class RoutingResult:
 def rule_applies(rule: RouteRule, classification: Classification) -> bool:
     answer = rule.when(classification)
     if not isinstance(answer, bool):
-        raise ValueError(
-            f"blocks/route/service.py: rules: rule '{rule.name}' must answer True or False"
-        )
+        raise ValueError(f"{MODULE}: rules: rule '{rule.name}' must answer True or False")
     return answer
 
 
@@ -81,8 +81,7 @@ def destination_of(response: Mapping[str, Any], candidates: Sequence[str]) -> st
     answer = response.get(DESTINATION_FIELD)
     if not isinstance(answer, str) or answer not in candidates:
         raise RoutingInvalid(
-            "blocks/route/service.py: destination: model answered outside the candidate "
-            "destinations"
+            f"{MODULE}: destination: model answered outside the candidate destinations"
         )
     return answer
 

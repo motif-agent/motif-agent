@@ -106,12 +106,12 @@ class ExecutionRequest:
     def __post_init__(self) -> None:
         if not self.run_id or SCOPE_SEPARATOR in self.run_id:
             raise BackendError(
-                f"sdk/execution/backend.py: run_id: '{self.run_id}' must be non-empty and contain "
+                f"{MODULE}: run_id: '{self.run_id}' must be non-empty and contain "
                 "no "
                 f"'{SCOPE_SEPARATOR}'"
             )
         if not isinstance(self.input, dict):
-            raise BackendError("sdk/execution/backend.py: input: must be a dict of JSON values")
+            raise BackendError(f"{MODULE}: input: must be a dict of JSON values")
         snapshot_of(self.input)
 
     def to_dict(self) -> dict[str, Any]:
@@ -230,9 +230,7 @@ class RunRecord:
             },
         )
         if record.request_digest != data["request_digest"]:
-            raise BackendError(
-                "sdk/execution/backend.py: run record: request digest does not match request"
-            )
+            raise BackendError(f"{MODULE}: run record: request digest does not match request")
         return record
 
 
@@ -272,15 +270,15 @@ class AgentRegistry:
 
     def register(self, name: str, agent: AgentFunction) -> None:
         if not name:
-            raise BackendError("sdk/execution/backend.py: agent: name must be non-empty")
+            raise BackendError(f"{MODULE}: agent: name must be non-empty")
         if name in self._agents:
-            raise BackendError(f"sdk/execution/backend.py: agent: '{name}' is already registered")
+            raise BackendError(f"{MODULE}: agent: '{name}' is already registered")
         self._agents[name] = agent
 
     def get(self, name: str) -> AgentFunction:
         agent = self._agents.get(name)
         if agent is None:
-            raise UnknownAgent(f"sdk/execution/backend.py: agent: '{name}' is not registered")
+            raise UnknownAgent(f"{MODULE}: agent: '{name}' is not registered")
         return agent
 
 
@@ -475,8 +473,7 @@ class NativeBackend:
 
     async def resume(self, run_id: str) -> ExecutionResult:
         raise UnsupportedOperation(
-            "sdk/execution/backend.py: resume: native backend keeps no state to resume run "
-            f"'{run_id}'"
+            f"{MODULE}: resume: native backend keeps no state to resume run '{run_id}'"
         )
 
 
@@ -525,8 +522,7 @@ class _JournaledContext(_TrackingContext):
             meta = await effects.read_journal(lambda journal: journal.meta_of(slot.journal_id))
             if meta.payload_digest != payload.digest or meta.route != operation.route:
                 raise RetryNotSafe(
-                    f"sdk/execution/backend.py: effect: '{effect_id}' differs from its recorded "
-                    "intent"
+                    f"{MODULE}: effect: '{effect_id}' differs from its recorded intent"
                 )
             if state is EffectState.FAILED or (
                 state is EffectState.UNKNOWN and meta.recovery is RecoveryMode.IDEMPOTENT_KEY
@@ -607,9 +603,7 @@ class _JournaledContext(_TrackingContext):
     def _remember(self, effect_id: str, outcome: EffectOutcome) -> None:
         record = self._store.load(self.run_id)
         if record is None:
-            raise BackendError(
-                f"sdk/execution/backend.py: run: '{self.run_id}' has no stored record"
-            )
+            raise BackendError(f"{MODULE}: run: '{self.run_id}' has no stored record")
         entry = EffectEntry(outcome.state, None if outcome.result is None else outcome.result.hex())
         self._store.save(replace(record, effects={**record.effects, effect_id: entry}))
 
@@ -629,13 +623,11 @@ class JournaledBackend:
             runtime.posture is not SecurityPosture.SECURE or runtime.security_report().weakened
         ):
             raise BackendError(
-                "sdk/execution/backend.py: runtime: a secure, unweakened runtime is required "
+                f"{MODULE}: runtime: a secure, unweakened runtime is required "
                 f"but the runtime is {runtime.posture} with disabled protections"
             )
         if runtime.effects.journal is not journal:
-            raise BackendError(
-                "sdk/execution/backend.py: journal: runtime was not built with this journal"
-            )
+            raise BackendError(f"{MODULE}: journal: runtime was not built with this journal")
         self._runtime = runtime
         self._agents = agents
         self._journal = journal
@@ -660,15 +652,14 @@ class JournaledBackend:
             return await self._execute(agent, record)
         if existing.request_digest != request.digest:
             raise RunConflict(
-                f"sdk/execution/backend.py: run: '{request.run_id}' was started with different "
-                "content"
+                f"{MODULE}: run: '{request.run_id}' was started with different content"
             )
         return self._finished_result(existing)
 
     async def resume(self, run_id: str) -> ExecutionResult:
         record = self._store.load(run_id)
         if record is None:
-            raise UnknownRun(f"sdk/execution/backend.py: resume: '{run_id}' has no stored record")
+            raise UnknownRun(f"{MODULE}: resume: '{run_id}' has no stored record")
         if record.state is not RunState.INTERRUPTED:
             return self._finished_result(record)
         agent = self._agents.get(record.request.agent)
@@ -732,9 +723,7 @@ class JournaledBackend:
             if record.state is RunState.INTERRUPTED
             else "call recover_interrupted and then resume"
         )
-        raise RunNotFinished(
-            f"sdk/execution/backend.py: run: '{record.run_id}' is {record.state}; {next_step}"
-        )
+        raise RunNotFinished(f"{MODULE}: run: '{record.run_id}' is {record.state}; {next_step}")
 
     async def _execute(
         self, agent: AgentFunction, record: RunRecord, *, resumed_from: RunIdentity | None = None
@@ -760,9 +749,7 @@ class JournaledBackend:
             run = await _run_agent(agent, request, context, self._closing_seconds, attributes)
             stored = self._store.load(request.run_id)
             if stored is None:
-                raise BackendError(
-                    f"sdk/execution/backend.py: run: '{request.run_id}' has no stored record"
-                )
+                raise BackendError(f"{MODULE}: run: '{request.run_id}' has no stored record")
             try:
                 result = await _close_run(context, run)
             except AuditWriteFailed:

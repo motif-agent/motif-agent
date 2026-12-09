@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING
 from motif.agent.core.runs.clock import Clock
 from motif.agent.sdk.errors import install_hint
 
+MODULE = "ext/trust/asymmetric.py"
+
 if TYPE_CHECKING:
     from cryptography.hazmat.primitives.asymmetric.ed25519 import (
         Ed25519PrivateKey,
@@ -24,9 +26,7 @@ INSTALL_HINT = install_hint("asymmetric")
 
 class AsymmetricUnavailable(Exception):
     def __init__(self) -> None:
-        super().__init__(
-            f"ext/trust/asymmetric.py: cryptography: package is not installed; {INSTALL_HINT}"
-        )
+        super().__init__(f"{MODULE}: cryptography: package is not installed; {INSTALL_HINT}")
 
 
 class KeyRingError(Exception): ...
@@ -83,7 +83,7 @@ def private_key_from_pem(pem: bytes) -> "Ed25519PrivateKey":
 
     loaded = load_pem_private_key(pem, password=None)
     if not isinstance(loaded, Ed25519PrivateKey):
-        raise ValueError("ext/trust/asymmetric.py: pem: not an Ed25519 private key")
+        raise ValueError(f"{MODULE}: pem: not an Ed25519 private key")
     return loaded
 
 
@@ -115,13 +115,13 @@ def public_key_from_pem(pem: bytes) -> "Ed25519PublicKey":
 
     loaded = load_pem_public_key(pem)
     if not isinstance(loaded, Ed25519PublicKey):
-        raise ValueError("ext/trust/asymmetric.py: pem: not an Ed25519 public key")
+        raise ValueError(f"{MODULE}: pem: not an Ed25519 public key")
     return loaded
 
 
 def _check_key_id(key_id: str) -> None:
     if not key_id or TAG_SEPARATOR in key_id or "\0" in key_id:
-        raise ValueError("ext/trust/asymmetric.py: key_id: must be non-empty without ':' or NUL")
+        raise ValueError(f"{MODULE}: key_id: must be non-empty without ':' or NUL")
 
 
 def signed_message(algorithm: str, key_id: str, payload: bytes) -> bytes:
@@ -231,27 +231,19 @@ class KeyRing:
     ) -> None:
         _check_key_id(key_id)
         if not_after is not None and not_after <= not_before:
-            raise KeyRingError(
-                "ext/trust/asymmetric.py: keyring: not_after must be later than not_before"
-            )
+            raise KeyRingError(f"{MODULE}: keyring: not_after must be later than not_before")
         with self._lock:
             if key_id in self._entries:
-                raise KeyRingError(
-                    f"ext/trust/asymmetric.py: keyring: key_id {key_id} is already registered"
-                )
+                raise KeyRingError(f"{MODULE}: keyring: key_id {key_id} is already registered")
             self._entries[key_id] = KeyEntry(key_id, public_key, not_before, not_after)
 
     def retire(self, key_id: str, not_after: datetime) -> None:
         with self._lock:
             entry = self._require(key_id)
             if not_after <= entry.not_before:
-                raise KeyRingError(
-                    "ext/trust/asymmetric.py: keyring: not_after must follow not_before"
-                )
+                raise KeyRingError(f"{MODULE}: keyring: not_after must follow not_before")
             if entry.not_after is not None and not_after > entry.not_after:
-                raise KeyRingError(
-                    "ext/trust/asymmetric.py: keyring: retirement cannot be extended"
-                )
+                raise KeyRingError(f"{MODULE}: keyring: retirement cannot be extended")
             self._entries[key_id] = replace(entry, not_after=not_after)
 
     def revoke(self, key_id: str) -> None:
@@ -269,7 +261,7 @@ class KeyRing:
     def _require(self, key_id: str) -> KeyEntry:
         entry = self._entries.get(key_id)
         if entry is None:
-            raise KeyRingError(f"ext/trust/asymmetric.py: keyring: unknown key_id {key_id}")
+            raise KeyRingError(f"{MODULE}: keyring: unknown key_id {key_id}")
         return entry
 
 

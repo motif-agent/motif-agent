@@ -18,6 +18,8 @@ from motif.agent.sdk.execution.runtime import DEFAULT_CLOSING_SECONDS, DEFAULT_P
 from motif.agent.sdk.profile import Profile
 from motif.agent.sdk.security.config import SecurityConfig
 
+MODULE = "sdk/release/gate.py"
+
 GATE_LAYER = "output-gate"
 GATE_ENTRY = "output_gate"
 
@@ -59,7 +61,7 @@ class OutputGate:
     ) -> None:
         """``profile`` configures the verifiers, as ``Runtime.local(profile=)`` does."""
         if type(mode) is not GateMode:
-            raise SdkError("sdk/release/gate.py: mode: must be a GateMode member")
+            raise SdkError(f"{MODULE}: mode: must be a GateMode member")
         self._normalize = normalize
         if runtime is not None:
             _refuse_with_runtime(
@@ -127,7 +129,7 @@ class OutputGate:
                 self.acheck(value, evidence=evidence, run_id=run_id, principal=principal)
             )
         raise SdkError(
-            "sdk/release/gate.py: check: an event loop is running in this thread; await acheck(...)"
+            f"{MODULE}: check: an event loop is running in this thread; await acheck(...)"
         )
 
     def _released_value(self, checked: Any, result: ReleaseResult) -> Any:
@@ -152,7 +154,7 @@ def _refuse_with_runtime(**given: bool) -> None:
     conflicting = sorted(name for name, present in given.items() if present)
     if conflicting:
         raise SdkError(
-            f"sdk/release/gate.py: runtime: {', '.join(conflicting)} come from the given runtime; "
+            f"{MODULE}: runtime: {', '.join(conflicting)} come from the given runtime; "
             "configure them there instead"
         )
 
@@ -167,15 +169,15 @@ def _gate_runtime(
     profile: Profile | None,
 ) -> Runtime:
     if not verifiers:
-        raise SdkError("sdk/release/gate.py: verifiers: at least one verifier is required")
+        raise SdkError(f"{MODULE}: verifiers: at least one verifier is required")
     provided = frozenset(v.dimension_id for v in verifiers)
     required = provided if require is None else frozenset(require)
     if not required:
-        raise SdkError("sdk/release/gate.py: require: must name at least one dimension")
+        raise SdkError(f"{MODULE}: require: must name at least one dimension")
     missing = sorted(required - provided)
     if missing:
         raise SdkError(
-            f"sdk/release/gate.py: require: no verifier for {', '.join(missing)}; "
+            f"{MODULE}: require: no verifier for {', '.join(missing)}; "
             "release would always stop at missing_receipt"
         )
     revisable_dimensions = frozenset(revisable)

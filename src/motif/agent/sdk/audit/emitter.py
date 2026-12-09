@@ -34,6 +34,8 @@ from motif.agent.core.runs.loops import PerLoop
 from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.errors import SdkError
 
+MODULE = "sdk/audit/emitter.py"
+
 
 class Outcome(StrEnum):
     """An audit decision that no verdict, release or approval names."""
@@ -258,7 +260,7 @@ class AuditEmitter:
     ) -> None:
         if self._asynchronous:
             raise AuditAsyncRequired(
-                f"sdk/audit/emitter.py: emit: {event_type}: the audit sink is asynchronous and "
+                f"{MODULE}: emit: {event_type}: the audit sink is asynchronous and "
                 "only "
                 "the awaited path records to it"
             )
@@ -269,8 +271,7 @@ class AuditEmitter:
             and not self._record_policy_change()
         ):
             raise AuditWriteFailed(
-                f"sdk/audit/emitter.py: append: the policy change before {event_type} was not "
-                "recorded"
+                f"{MODULE}: append: the policy change before {event_type} was not recorded"
             )
         event = self._event(
             event_type,
@@ -317,8 +318,7 @@ class AuditEmitter:
             recorded = await self._apolicy_recorded()
             if self._fail_closed and not recorded:
                 raise AuditWriteFailed(
-                    f"sdk/audit/emitter.py: append: the policy change before {event_type} was not "
-                    "recorded"
+                    f"{MODULE}: append: the policy change before {event_type} was not recorded"
                 )
         event = self._event(
             event_type,
@@ -611,7 +611,7 @@ class AuditEmitter:
             self._write_failed(
                 event,
                 TypeError(
-                    f"sdk/audit/emitter.py: append: {type(sink).__name__}.append returned an "
+                    f"{MODULE}: append: {type(sink).__name__}.append returned an "
                     "awaitable "
                     "to a synchronous caller, so the event was not written; declare it "
                     "'async def append' so the runtime awaits it"
@@ -645,7 +645,7 @@ class AuditEmitter:
         self._write_failures += 1
         if self._fail_closed:
             raise AuditWriteFailed(
-                f"sdk/audit/emitter.py: append: the audit sink did not record {event.event_type}"
+                f"{MODULE}: append: the audit sink did not record {event.event_type}"
             ) from error
 
     def _link(

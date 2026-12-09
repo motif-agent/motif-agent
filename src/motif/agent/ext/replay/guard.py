@@ -19,6 +19,8 @@ from motif.agent.core.policy.genesis import (
 )
 from motif.agent.core.runs.clock import Clock
 
+MODULE = "ext/replay/guard.py"
+
 CONSUME_RECORD = "consume"
 CONSUME_FIELDS = frozenset({"type", "key", "run_id", "expires_at", "observed_at"})
 DEFAULT_EXPIRY_SKEW = timedelta(minutes=5)
@@ -32,7 +34,7 @@ class ReplayStateLog(Protocol):
 
 class ReplayStateInvalid(Exception):
     def __init__(self, reason: str) -> None:
-        super().__init__(f"ext/replay/guard.py: state: {reason}")
+        super().__init__(f"{MODULE}: state: {reason}")
         self.reason = reason
 
 
@@ -44,7 +46,7 @@ class Consumption:
 
 def _aware(moment: datetime) -> datetime:
     if moment.tzinfo is None:
-        raise ValueError("ext/replay/guard.py: aware: timestamp has no time zone")
+        raise ValueError(f"{MODULE}: aware: timestamp has no time zone")
     return moment
 
 
@@ -71,7 +73,7 @@ class FileReplayGuard:
     ) -> None:
         require_replay_limits("ext/replay/guard.py", max_entries)
         if expected_log_id is not None and state_mode is not StateMode.RESTORE:
-            raise ValueError("ext/replay/guard.py: expected_log_id: requires state_mode=restore")
+            raise ValueError(f"{MODULE}: expected_log_id: requires state_mode=restore")
         self._state_log = state_log
         self._clock = clock
         self._skew = skew
@@ -171,21 +173,18 @@ class FileReplayGuard:
 
     def _restore_record(self, record: Mapping[str, Any]) -> None:
         if record.get("type") != CONSUME_RECORD:
-            raise ValueError("ext/replay/guard.py: unknown record shape")
+            raise ValueError(f"{MODULE}: unknown record shape")
         if set(record) == CONSUME_FIELDS - {"observed_at"}:
             raise ValueError(
-                "ext/replay/guard.py: consume record has no observed_at: "
-                "the log predates clock tracking"
+                f"{MODULE}: consume record has no observed_at: the log predates clock tracking"
             )
         if set(record) != CONSUME_FIELDS:
-            raise ValueError("ext/replay/guard.py: unknown record shape")
+            raise ValueError(f"{MODULE}: unknown record shape")
         key = require_text("ext/replay/guard.py", "text", record["key"])
         if not replay_entry_fits(
             key, require_text("ext/replay/guard.py", "text", record["run_id"])
         ):
-            raise ValueError(
-                "ext/replay/guard.py: consume record entry exceeds the replay entry bound"
-            )
+            raise ValueError(f"{MODULE}: consume record entry exceeds the replay entry bound")
         observed_at = _aware(
             datetime.fromisoformat(
                 require_text("ext/replay/guard.py", "text", record["observed_at"])
@@ -193,9 +192,9 @@ class FileReplayGuard:
         )
         earlier = self._consumed.get(key)
         if earlier is not None and self._is_live(earlier, observed_at):
-            raise ValueError("ext/replay/guard.py: proof consumed twice")
+            raise ValueError(f"{MODULE}: proof consumed twice")
         if self._high_water is not None and observed_at < self._high_water:
-            raise ValueError("ext/replay/guard.py: observed_at decreases along the log")
+            raise ValueError(f"{MODULE}: observed_at decreases along the log")
         self._high_water = observed_at
         self._consumed[key] = Consumption(
             require_text("ext/replay/guard.py", "text", record["run_id"]),

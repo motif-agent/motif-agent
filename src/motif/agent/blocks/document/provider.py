@@ -20,6 +20,8 @@ from motif.agent.blocks.repository.provider import JsonProvider
 from motif.agent.sdk import Context, OperationKind
 from motif.agent.sdk.errors import install_hint
 
+MODULE = "blocks/document/provider.py"
+
 PARSE_ACTION = "parse"
 type Parsing = Callable[["ParseRequest"], Awaitable[Mapping[str, Any]]]
 
@@ -60,7 +62,7 @@ class ParserProvider(JsonProvider):
 
         async def parse(request: ParseRequest) -> Mapping[str, Any]:
             if request.media_type != "application/pdf":
-                raise ValueError("blocks/document/provider.py: media_type: PDF required")
+                raise ValueError(f"{MODULE}: media_type: PDF required")
             loop = asyncio.get_running_loop()
             if executor is not None:
                 return await loop.run_in_executor(executor, _convert_pdf, request)
@@ -109,18 +111,14 @@ def _parser_module(module: str, extra: str) -> Any:
     except ModuleNotFoundError as error:
         if error.name != module.partition(".")[0]:
             raise
-        raise ImportError(
-            f"blocks/document/provider.py: {module}: {install_hint(extra)}"
-        ) from error
+        raise ImportError(f"{MODULE}: {module}: {install_hint(extra)}") from error
 
 
 def _convert_pdf(request: ParseRequest) -> Mapping[str, Any]:
     pymupdf = _parser_module("pymupdf", "pymupdf")
     with pymupdf.open(stream=request.source, filetype="pdf") as document:
         if document.needs_pass or not 1 <= len(document) <= MAX_PAGES:
-            raise ValueError(
-                "blocks/document/provider.py: document: invalid page count or encryption"
-            )
+            raise ValueError(f"{MODULE}: document: invalid page count or encryption")
         return {
             "pages": [
                 {"number": number, "text": page.get_text()}
@@ -131,14 +129,14 @@ def _convert_pdf(request: ParseRequest) -> Mapping[str, Any]:
 
 def _convert_with_docling(request: ParseRequest) -> Mapping[str, Any]:
     if request.media_type != "application/pdf":
-        raise ValueError("blocks/document/provider.py: media_type: PDF required")
+        raise ValueError(f"{MODULE}: media_type: PDF required")
     models = _parser_module("docling.datamodel.base_models", "docling")
     converter = _parser_module("docling.document_converter", "docling")
     stream = models.DocumentStream(name="document.pdf", stream=BytesIO(request.source))
     result = converter.DocumentConverter().convert(stream, max_num_pages=MAX_PAGES)
     document = result.document
     if not 1 <= len(document.pages) <= MAX_PAGES:
-        raise ValueError("blocks/document/provider.py: pages: invalid page count")
+        raise ValueError(f"{MODULE}: pages: invalid page count")
     return {
         "pages": [
             {"number": number, "text": document.export_to_markdown(page_no=number)}

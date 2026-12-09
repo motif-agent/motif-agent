@@ -18,6 +18,8 @@ from motif.agent.core.assurance.receipt import (
 )
 from motif.agent.core.digest import Snapshot, digest_of_bytes, strict_json
 
+MODULE = "core/assurance/release.py"
+
 
 class ReleaseDecision(StrEnum):
     RELEASE = "release"
@@ -46,14 +48,9 @@ class Requirement:
 
     def __post_init__(self) -> None:
         if not self.methods:
-            raise ValueError(
-                f"core/assurance/release.py: requirement: methods for '{self.dimension}' is empty"
-            )
+            raise ValueError(f"{MODULE}: requirement: methods for '{self.dimension}' is empty")
         if self.max_age is not None and self.max_age <= timedelta(0):
-            raise ValueError(
-                f"core/assurance/release.py: requirement: max_age for '{self.dimension}' must be > "
-                "0"
-            )
+            raise ValueError(f"{MODULE}: requirement: max_age for '{self.dimension}' must be > 0")
 
     @property
     def requires_human(self) -> bool:
@@ -67,7 +64,7 @@ class AllOf:
     def __post_init__(self) -> None:
         object.__setattr__(self, "items", tuple(self.items))
         if not self.items:
-            raise ValueError("core/assurance/release.py: all_of: items is empty")
+            raise ValueError(f"{MODULE}: all_of: items is empty")
 
 
 @dataclass(frozen=True)
@@ -77,7 +74,7 @@ class AnyOf:
     def __post_init__(self) -> None:
         object.__setattr__(self, "items", tuple(self.items))
         if not self.items:
-            raise ValueError("core/assurance/release.py: any_of: items is empty")
+            raise ValueError(f"{MODULE}: any_of: items is empty")
 
 
 RequirementNode = Requirement | AllOf | AnyOf
@@ -219,7 +216,7 @@ class ReleaseGate:
                 self._on_set_rejected(reason, candidate.digest)
             except Exception:
                 logging.getLogger(__name__).warning(
-                    "core/assurance/release.py: reject_set: set rejection observer failed",
+                    f"{MODULE}: reject_set: set rejection observer failed",
                     exc_info=True,
                 )
         return _withheld(ReleaseDecision.ABSTAIN, reason)
@@ -313,7 +310,7 @@ class _Evaluation:
             self._on_forgery(receipt, self._candidate.digest)
         except Exception:
             logging.getLogger(__name__).warning(
-                "core/assurance/release.py: observe: forgery observer failed", exc_info=True
+                f"{MODULE}: observe: forgery observer failed", exc_info=True
             )
             return
 
@@ -368,7 +365,7 @@ class _Evaluation:
                 found.update(dict.fromkeys(self._diagnostics.get(receipt, ())))
             except Exception:
                 logging.getLogger(__name__).warning(
-                    "core/assurance/release.py: diagnostics: diagnostics lookup failed",
+                    f"{MODULE}: diagnostics: diagnostics lookup failed",
                     exc_info=True,
                 )
                 return ()

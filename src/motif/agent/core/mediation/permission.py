@@ -15,6 +15,8 @@ from motif.agent.core.mediation.principal import (
 from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.policy.layers import EffectivePolicy
 
+MODULE = "core/mediation/permission.py"
+
 SHARED_TENANT = "*shared*"
 
 
@@ -34,16 +36,13 @@ class StaticDirectory:
     ) -> None:
         if tenants is not None and grants is not None:
             raise ValueError(
-                "core/mediation/permission.py: StaticDirectory: pass grants (single tenant) or "
+                f"{MODULE}: StaticDirectory: pass grants (single tenant) or "
                 "tenants (multi-tenant), not both; put shared grants under "
                 f"tenants['{SHARED_TENANT}']"
             )
         for tenant_id in tenants or {}:
             if not isinstance(tenant_id, str) or not tenant_id:
-                raise ValueError(
-                    "core/mediation/permission.py: StaticDirectory: tenant ids must be "
-                    "non-empty strings"
-                )
+                raise ValueError(f"{MODULE}: StaticDirectory: tenant ids must be non-empty strings")
         self._grants = dict(grants or {})
         self._tenants = (
             None
@@ -80,8 +79,7 @@ def permissions_in_tenant(
     if not isinstance(held, AbstractSet):
         _discard(held)
         raise TypeError(
-            "core/mediation/permission.py: directory: lookups must be synchronous and return "
-            "a set of permissions"
+            f"{MODULE}: directory: lookups must be synchronous and return a set of permissions"
         )
     return frozenset(held)
 

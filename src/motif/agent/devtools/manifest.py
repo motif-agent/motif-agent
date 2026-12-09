@@ -38,6 +38,8 @@ from motif.agent.sdk.agents.nodes import (
 )
 from motif.agent.sdk.execution.runtime import Runtime
 
+MODULE = "devtools/manifest.py"
+
 AGENT_LAYER_PREFIX = "agent:"
 CONTEXT_PARAMETER_KINDS = frozenset({"positional_only", "positional"})
 KEYWORD_PARAMETER_KINDS = frozenset({"positional", "keyword_only"})
@@ -57,9 +59,7 @@ def agent_spec(agent: Callable[..., Any]) -> NodeSpec:
             NodeKind.AGENT, node_id_of(target), target.__name__, location=location_of(target)
         )
     if spec.kind is not NodeKind.AGENT:
-        raise ManifestError(
-            f"devtools/manifest.py: agents: {spec.node_id} is a {spec.kind} node, not an agent"
-        )
+        raise ManifestError(f"{MODULE}: agents: {spec.node_id} is a {spec.kind} node, not an agent")
     return spec
 
 
@@ -179,7 +179,7 @@ def _policy_record(runtime: Runtime) -> dict[str, Any]:
 def _catalog_record(block: Callable[..., Any], used: Iterable[str]) -> dict[str, Any]:
     spec = node_spec_of(block)
     if spec is None or spec.kind is not NodeKind.BLOCK:
-        raise ManifestError(f"devtools/manifest.py: catalog: {block!r} is not a @block")
+        raise ManifestError(f"{MODULE}: catalog: {block!r} is not a @block")
     return {**_node_record(spec, block), "used": spec.node_id in used}
 
 
@@ -189,7 +189,7 @@ def build_manifest(app: AgentApp, *, generated_at: datetime | None = None) -> di
     for agent in app.agents:
         spec = agent_spec(agent)
         if spec.name in agents:
-            raise ManifestError(f"devtools/manifest.py: agents: duplicate agent name {spec.name}")
+            raise ManifestError(f"{MODULE}: agents: duplicate agent name {spec.name}")
         agents[spec.name] = (spec, agent)
         builder.add(spec, agent)
     for verifier in app.runtime.components.verifiers:

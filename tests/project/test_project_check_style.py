@@ -114,6 +114,19 @@ def test_json_is_read_only_through_the_digest_module(rooted: Path) -> None:
         assert "motif.agent.core.digest" in next(iter(checker.json_problems(path)))
 
 
+def test_a_module_writes_its_own_path_through_module(rooted: Path) -> None:
+    typed = write(
+        rooted, "src/motif/agent/ext/x.py", 'raise ValueError(f"ext/x.py: value: {v} is wrong")\n'
+    )
+    named = write(
+        rooted,
+        "src/motif/agent/ext/y.py",
+        'MODULE = "ext/y.py"\nraise ValueError(f"{MODULE}: value: wrong")\n',
+    )
+    assert "as {MODULE}" in next(iter(checker.own_path_problems(typed)))
+    assert list(checker.own_path_problems(named)) == []
+
+
 def test_a_noqa_in_the_core_or_a_pack_gives_its_reason(rooted: Path) -> None:
     bare = write(rooted, "src/motif/agent/ext/x.py", "except Exception:  # noqa: BLE001\n")
     told = write(rooted, "src/motif/agent/ext/y.py", "except Exception:  # noqa: BLE001 -- why\n")

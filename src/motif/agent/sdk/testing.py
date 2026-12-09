@@ -8,11 +8,13 @@ from motif.agent.core.digest import snapshot_of
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.runtime import Runtime
 
+MODULE = "sdk/testing.py"
+
 
 class Scripted:
     def __init__(self, *responses: Any) -> None:
         if not responses:
-            raise ValueError("sdk/testing.py: responses: at least one response is required")
+            raise ValueError(f"{MODULE}: responses: at least one response is required")
         self._remaining = list(responses)
         self.requests: list[Any] = []
 
@@ -44,10 +46,10 @@ async def running(*providers: Any, name: str = "test", **options: Any) -> AsyncI
 
 class _NoCalls:
     async def invoke(self, resource: str, action: str, value: Any) -> Any:
-        raise AssertionError(f"sdk/testing.py: calls: the verifier invoked {resource}.{action}")
+        raise AssertionError(f"{MODULE}: calls: the verifier invoked {resource}.{action}")
 
     async def lookup(self, resource: str, action: str, value: Any) -> Any:
-        raise AssertionError(f"sdk/testing.py: calls: the verifier looked up {resource}.{action}")
+        raise AssertionError(f"{MODULE}: calls: the verifier looked up {resource}.{action}")
 
 
 async def verified(

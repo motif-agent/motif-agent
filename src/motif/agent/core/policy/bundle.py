@@ -25,6 +25,8 @@ from motif.agent.core.policy.layers import EffectivePolicy, PolicyLayer, combine
 from motif.agent.core.runs.clock import Clock, wall_clock
 from motif.agent.core.signing import SignatureVerifier, signature_holds
 
+MODULE = "core/policy/bundle.py"
+
 BUNDLE_KIND = "policy_bundle"
 RELAXATION_KIND = "relaxation_approval"
 NO_BUNDLE_LABEL = "bundle:none"
@@ -61,7 +63,7 @@ class BundleRejection(StrEnum):
 class BundleRejected(Exception):
     def __init__(self, reason: BundleRejection, detail: str = "") -> None:
         suffix = f": {detail}" if detail else ""
-        super().__init__(f"core/policy/bundle.py: rejection: {reason.value}{suffix}")
+        super().__init__(f"{MODULE}: rejection: {reason.value}{suffix}")
         self.reason = reason
         self.detail = detail
 
@@ -70,8 +72,7 @@ class RevocationNotDurable(BundleRejected):
     def __init__(self) -> None:
         Exception.__init__(
             self,
-            "core/policy/bundle.py: revocation: is in force in this process only and is not "
-            "durable",
+            f"{MODULE}: revocation: is in force in this process only and is not durable",
         )
         self.reason = BundleRejection.STATE_UNAVAILABLE
         self.detail = ""
@@ -149,16 +150,14 @@ def layer_to_json(layer: PolicyLayer) -> dict[str, Any]:
 
 def _items(value: object) -> list[Any]:
     if not isinstance(value, list):
-        raise ValueError("core/policy/bundle.py: items: expected a list")
+        raise ValueError(f"{MODULE}: items: expected a list")
     return value
 
 
 def _permission_from_json(value: object) -> Permission:
     pair = _items(value)
     if len(pair) != 2:
-        raise ValueError(
-            "core/policy/bundle.py: permission_from_json: expected a resource and an action"
-        )
+        raise ValueError(f"{MODULE}: permission_from_json: expected a resource and an action")
     return Permission(
         require_text("core/policy/bundle.py", "text", pair[0]),
         require_text("core/policy/bundle.py", "text", pair[1]),
@@ -169,7 +168,7 @@ def _max_age_from_json(value: object) -> timedelta | None:
     if value is None:
         return None
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError("core/policy/bundle.py: requirement: max_age must be an integer or null")
+        raise ValueError(f"{MODULE}: requirement: max_age must be an integer or null")
     return value * MICROSECOND
 
 
@@ -181,11 +180,11 @@ class RequirementKind(StrEnum):
 
 def _requirement_from_json(value: object, depth: int = 0) -> RequirementNode:
     if depth > MAX_REQUIREMENT_DEPTH or not isinstance(value, dict):
-        raise ValueError("core/policy/bundle.py: requirement: malformed or too deeply nested")
+        raise ValueError(f"{MODULE}: requirement: malformed or too deeply nested")
     try:
         kind = RequirementKind(value["kind"])
     except ValueError:
-        raise ValueError("core/policy/bundle.py: requirement: unknown node kind") from None
+        raise ValueError(f"{MODULE}: requirement: unknown node kind") from None
     if kind is RequirementKind.REQUIREMENT:
         return Requirement(
             require_text("core/policy/bundle.py", "text", value["dimension"]),
@@ -274,10 +273,10 @@ def decode_bundle(raw: bytes) -> PolicyBundle:
     try:
         fields = strict_json(raw)
         if not isinstance(fields, dict) or fields.get("kind") != BUNDLE_KIND:
-            raise ValueError("core/policy/bundle.py: decode_bundle: not a policy bundle")
+            raise ValueError(f"{MODULE}: decode_bundle: not a policy bundle")
         version = fields["version"]
         if not isinstance(version, int):
-            raise ValueError("core/policy/bundle.py: decode_bundle: version must be an integer")
+            raise ValueError(f"{MODULE}: decode_bundle: version must be an integer")
         return PolicyBundle(
             bundle_id=require_text("core/policy/bundle.py", "text", fields["bundle_id"]),
             version=version,
@@ -364,7 +363,7 @@ def relaxes(previous: PolicyBundle, successor: PolicyBundle) -> bool:
 
 class PolicyStateInvalid(Exception):
     def __init__(self, reason: str) -> None:
-        super().__init__(f"core/policy/bundle.py: state: {reason}")
+        super().__init__(f"{MODULE}: state: {reason}")
         self.reason = reason
 
 
@@ -418,8 +417,7 @@ class PolicyHolder:
                 state_mode,
                 expected_log_id,
                 invalid=PolicyStateInvalid,
-                failed_earlier_message="core/policy/bundle.py: append: policy state log failed "
-                "earlier",
+                failed_earlier_message=f"{MODULE}: append: policy state log failed earlier",
             )
             self._restore(self._state.restored_records, minimum_version)
 
@@ -577,29 +575,27 @@ class PolicyHolder:
         bundle_id = require_text("core/policy/bundle.py", "text", record["bundle_id"])
         version = record["version"]
         if isinstance(version, bool) or not isinstance(version, int):
-            raise ValueError("core/policy/bundle.py: version must be an integer")
+            raise ValueError(f"{MODULE}: version must be an integer")
         if kind == REVOKE_RECORD:
             self._revoked.add((bundle_id, version))
             return
         if kind != ACCEPT_RECORD:
-            raise ValueError("core/policy/bundle.py: unknown record type")
+            raise ValueError(f"{MODULE}: unknown record type")
         bundle = decode_bundle(
             require_text("core/policy/bundle.py", "text", record["bundle"]).encode("utf-8")
         )
         if (bundle.bundle_id, bundle.version) != (bundle_id, version):
-            raise ValueError("core/policy/bundle.py: record does not describe its bundle")
+            raise ValueError(f"{MODULE}: record does not describe its bundle")
         if verify_signature and not signature_holds(
             self._verifier, signed_bytes(bundle), bundle.tag
         ):
-            raise ValueError("core/policy/bundle.py: restored bundle signature does not verify")
+            raise ValueError(f"{MODULE}: restored bundle signature does not verify")
         if not _is_well_formed(bundle):
-            raise ValueError("core/policy/bundle.py: restored bundle is malformed")
+            raise ValueError(f"{MODULE}: restored bundle is malformed")
         if self._current is not None and self._current.bundle_id != bundle.bundle_id:
-            raise ValueError(
-                "core/policy/bundle.py: restored bundles belong to different bundle ids"
-            )
+            raise ValueError(f"{MODULE}: restored bundles belong to different bundle ids")
         if bundle.version <= self._highest_version:
-            raise ValueError("core/policy/bundle.py: restored versions are not increasing")
+            raise ValueError(f"{MODULE}: restored versions are not increasing")
         self._current = bundle
         self._highest_version = bundle.version
 

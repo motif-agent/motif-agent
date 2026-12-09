@@ -231,7 +231,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 ## 5. 오류
 
 - 메시지 형식은 `<경로>: <인자>: <문제>`이고, 고칠 방법까지 적습니다 [CI].
-  - 경로는 `src/motif` 기준 모듈 경로입니다. 모듈마다 `MODULE = "<경로>"`를 두고 `f"{MODULE}: ..."`로 씁니다.
+  - 경로는 `src/motif` 기준 모듈 경로입니다. 모듈마다 `MODULE = "<경로>"`를 두고 `f"{MODULE}: ..."`로 씁니다. 자기 경로를 문자열로 직접 쓰지 않습니다 [CI].
   - 경로는 사용자가 호출한 공개 API 위치를 가리켜도 됩니다.
   - CI는 `ValueError`, `TypeError`, `SdkError`의 문자열 메시지만 검사합니다. 다른 예외도 같은 형식을 씁니다.
   - 다른 오류를 감싸면 안쪽 메시지를 경로째 잇습니다.
@@ -536,6 +536,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | docstring은 한 줄(`_tools.py` 제외) | 코어 `src`, 팩 소스 | 실패 |
 | `noqa`에 ` -- 사유` | 코어 `src`, 팩 소스 | 실패 |
 | `raise ValueError`·`TypeError`·`SdkError`의 문자열 메시지가 실제 모듈 경로(`sdk/naming.py`, `packs/ko/text.py` 등) + `: `로 시작. `{MODULE}:`, `{BLOCK}:`, `{module}:`, `{self.module}:`, `{policy.module}:`, `{source_file}:`, 경로 문자열 상수도 인정 | 코어 `src`, 팩 소스 | 실패 |
+| 모듈이 자기 경로(`sdk/x.py: `)로 시작하는 문자열을 직접 씀. `{MODULE}`로 씀 | 코어 `src`, 팩 소스 | 실패 |
 | 현재 시각 읽기 금지: `date`/`datetime`의 `now`·`today`·`utcnow`, `time.time`·`time_ns`. 읽을 수 있는 모듈은 `core/runs/clock.py` 하나. `time.monotonic`은 허용 | 코어 `src`, 팩 소스 | 실패 |
 | `float()` 호출 금지 | 팩 소스 | 실패 |
 | 문자열 안의 `\d` 금지(`[0-9]`를 씀) | 팩 소스 | 실패 |
@@ -632,7 +633,6 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 아래는 위 규칙과 어긋나는 현재 코드입니다. 이 코드를 따라 하지 말고, 고칠 때 이 목록에서 지웁니다.
 
-- **오류 경로**: 약 110개 모듈이 `MODULE` 상수 없이 경로를 직접 씁니다. 대부분 코어 모듈이고, 팩에서는 `finance/_common.py`입니다. `en/_walk.py`, `zh/_hanzi.py`, `kr/patterns.py`에는 `MODULE`이 없습니다.
 - **finance**
   - Verifier가 `float` 값을 받습니다.
   - `npv`는 `require_rate`의 0–1 범위 대신 -1 초과면 받습니다.

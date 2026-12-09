@@ -35,6 +35,8 @@ from motif.agent.blocks.sql.vocabulary import (
     exp,
 )
 
+MODULE = "blocks/sql/policy.py"
+
 SQL_MISSING = "sql_missing"
 NOT_PARSABLE = "not_parsable"
 MULTIPLE_STATEMENTS = "multiple_statements"
@@ -82,19 +84,17 @@ class SqlPolicy:
     def __post_init__(self) -> None:
         if not isinstance(self.dialect, str) or not self.dialect:
             raise ValueError(
-                "blocks/sql/policy.py: dialect: name the database's dialect, for example 'postgres'"
+                f"{MODULE}: dialect: name the database's dialect, for example 'postgres'"
             )
         try:
             resolved = Dialect.get_or_raise(self.dialect)
         except ValueError as error:
-            raise ValueError(
-                "blocks/sql/policy.py: dialect: is not a dialect sqlglot knows"
-            ) from error
+            raise ValueError(f"{MODULE}: dialect: is not a dialect sqlglot knows") from error
         if self.maximum_limit is not None and self.maximum_limit < 0:
-            raise ValueError("blocks/sql/policy.py: maximum_limit: must not be negative")
+            raise ValueError(f"{MODULE}: maximum_limit: must not be negative")
         allowed = frozenset(name.lower() for name in self.tables)
         if not {name.lower() for name in self.columns or {}} <= allowed:
-            raise ValueError("blocks/sql/policy.py: columns: name a table that is not allowed")
+            raise ValueError(f"{MODULE}: columns: name a table that is not allowed")
         restrictions = (
             None
             if self.columns is None

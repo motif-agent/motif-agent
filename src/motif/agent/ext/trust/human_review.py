@@ -13,6 +13,8 @@ from motif.agent.core.mediation.authorization import ApprovalLedger, ApprovalReq
 from motif.agent.core.mediation.kernel import MediationDenied, Operation, OperationKind, Route
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 
+MODULE = "ext/trust/human_review.py"
+
 REVIEW_ACTION = "human_review"
 EVIDENCE_KEY = "human_review"
 
@@ -88,13 +90,9 @@ class HumanReviewVerifier:
 
     def __init__(self, ledger: ApprovalLedger, dimension_id: str, claim: str) -> None:
         if not claim.strip():
-            raise ValueError(
-                f"ext/trust/human_review.py: claim: '{dimension_id}' has an empty claim"
-            )
+            raise ValueError(f"{MODULE}: claim: '{dimension_id}' has an empty claim")
         if not ledger.requirements.requires(review_route(dimension_id)):
-            raise ValueError(
-                f"ext/trust/human_review.py: ledger: no reviewer requirement for '{dimension_id}'"
-            )
+            raise ValueError(f"{MODULE}: ledger: no reviewer requirement for '{dimension_id}'")
         self._ledger = ledger
         self._dimension_id = dimension_id
         self._claim = claim

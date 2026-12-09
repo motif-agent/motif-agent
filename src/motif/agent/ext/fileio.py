@@ -4,10 +4,12 @@ import time
 import uuid
 from pathlib import Path
 
+MODULE = "ext/fileio.py"
+
 try:
     import fcntl
 except ImportError:  # pragma: no cover
-    raise ImportError("ext/fileio.py: fcntl: file persistence requires a POSIX platform") from None
+    raise ImportError(f"{MODULE}: fcntl: file persistence requires a POSIX platform") from None
 
 OWNER_ONLY_MODE = 0o600
 GROUP_AND_OTHER_BITS = 0o077

@@ -137,6 +137,25 @@ def message_problems(path: Path, known: frozenset[str]) -> Iterator[str]:
             yield f"{relative(path)}:{node.lineno}: an error message starts with '<module path>: '"
 
 
+def own_path_problems(path: Path) -> Iterator[str]:
+    own = motif_relative(path.resolve(), ROOT)
+    if own is None:
+        return
+    prefix = f"{own.removeprefix('agent/')}: "
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    lines = sorted(
+        {
+            node.lineno
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and node.value.startswith(prefix)
+        }
+    )
+    for line in lines:
+        yield f"{relative(path)}:{line}: write the module path as {{MODULE}}, not as text"
+
+
 def pack_problems(path: Path) -> Iterator[str]:
     source = path.read_text(encoding="utf-8")
     tree = ast.parse(source)
@@ -323,6 +342,7 @@ def problems() -> list[str]:
         found += json_problems(path)
         found += mutable_problems(path)
         found += message_problems(path, known)
+        found += own_path_problems(path)
     for path in python_files(*(directory for _, directory in pack_sources(ROOT))):
         found += pack_problems(path)
     for path in python_files(ROOT / "tests", *(project.tests for project in projects)):

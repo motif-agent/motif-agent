@@ -14,6 +14,8 @@ from motif.agent.core.runs.run_identity import OpenRuns, RunNotOpen
 from motif.agent.core.signing import SignatureVerifier, payload_signature_holds
 from motif.agent.core.text import shortened
 
+MODULE = "core/assurance/receipt.py"
+
 
 class Verdict(StrEnum):
     PASS = "pass"
@@ -54,13 +56,13 @@ class UnqualifiedVerifier(Exception): ...
 
 class ReceiptSetRefused(Exception):
     def __init__(self, reason: str) -> None:
-        super().__init__(f"core/assurance/receipt.py: seal: {reason}")
+        super().__init__(f"{MODULE}: seal: {reason}")
         self.reason = reason
 
 
 class ReceiptRecordRefused(Exception):
     def __init__(self, reason: str) -> None:
-        super().__init__(f"core/assurance/receipt.py: record_issued: {reason}")
+        super().__init__(f"{MODULE}: record_issued: {reason}")
         self.reason = reason
 
 
@@ -75,7 +77,7 @@ def _bounded_text(value: object) -> str:
     if isinstance(value, StrEnum):
         value = value.value
     if type(value) is not str:
-        raise TypeError("core/assurance/receipt.py: diagnostic: fields must be plain strings")
+        raise TypeError(f"{MODULE}: diagnostic: fields must be plain strings")
     return shortened(value, MAX_DIAGNOSTIC_FIELD_LENGTH)
 
 
@@ -95,9 +97,7 @@ def _bounded_diagnostics(items: tuple[object, ...]) -> tuple[Diagnostic, ...]:
     rebuilt: list[Diagnostic] = []
     for item in items:
         if type(item) is not Diagnostic:
-            raise TypeError(
-                "core/assurance/receipt.py: verification_result: diagnostics must be Diagnostics"
-            )
+            raise TypeError(f"{MODULE}: verification_result: diagnostics must be Diagnostics")
         rebuilt.append(Diagnostic(item.code, item.target, item.detail))
     if len(rebuilt) <= MAX_DIAGNOSTICS:
         return tuple(rebuilt)
@@ -127,13 +127,11 @@ def diagnostics_record(diagnostics: tuple[Diagnostic, ...]) -> dict[str, object]
 def diagnostics_from_record(value: Mapping[str, object]) -> tuple[Diagnostic, ...]:
     items = value.get("diagnostics")
     if set(value) != {"diagnostics"} or not isinstance(items, list):
-        raise ValueError("core/assurance/receipt.py: diagnostic_records: record is malformed")
+        raise ValueError(f"{MODULE}: diagnostic_records: record is malformed")
     decoded = []
     for item in items:
         if not isinstance(item, dict) or set(item) != {"code", "target", "detail"}:
-            raise ValueError(
-                "core/assurance/receipt.py: diagnostic_records: diagnostic is malformed"
-            )
+            raise ValueError(f"{MODULE}: diagnostic_records: diagnostic is malformed")
         decoded.append(Diagnostic(item["code"], item["target"], item["detail"]))
     return tuple(decoded)
 
@@ -145,9 +143,7 @@ class VerificationResult:
 
     def __post_init__(self) -> None:
         if not isinstance(self.verdict, Verdict):
-            raise TypeError(
-                "core/assurance/receipt.py: verification_result: verdict must be a Verdict"
-            )
+            raise TypeError(f"{MODULE}: verification_result: verdict must be a Verdict")
         object.__setattr__(self, "diagnostics", _bounded_diagnostics(tuple(self.diagnostics)))
 
 

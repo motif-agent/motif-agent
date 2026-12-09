@@ -38,6 +38,8 @@ from motif.agent.core.mediation.labels import (
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.signing import Signer, hmac_tag
 
+MODULE = "sdk/security/signing.py"
+
 
 class HmacSigner:
     def __init__(self, key: bytes) -> None:
@@ -105,9 +107,7 @@ class ReceiptIssuer:
     ) -> Receipt:
         identity = (verifier.verifier_id, verifier.verifier_version, verifier.dimension_id)
         if identity not in self._qualified:
-            raise UnqualifiedVerifier(
-                f"sdk/security/signing.py: verifier: {identity} is not qualified"
-            )
+            raise UnqualifiedVerifier(f"{MODULE}: verifier: {identity} is not qualified")
         if not self._uses_evidence(verifier, identity):
             evidence = ()
         outcome = await _outcome_of(verifier, calls, subject, tuple(evidence))
@@ -215,9 +215,7 @@ async def _outcome_of(
         if type(outcome) is VerificationResult:
             return VerificationResult(outcome.verdict, outcome.diagnostics)
     except Exception as error:
-        logging.getLogger(__name__).warning(
-            "sdk/security/signing.py: outcome_of: verifier failed", exc_info=True
-        )
+        logging.getLogger(__name__).warning(f"{MODULE}: outcome_of: verifier failed", exc_info=True)
         failure = Diagnostic(
             "verifier_error", target=verifier.verifier_id, detail=type(error).__name__
         )

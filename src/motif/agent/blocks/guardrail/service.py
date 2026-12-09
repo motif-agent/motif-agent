@@ -67,12 +67,12 @@ GuardrailCheck = Callable[[Any, Stage, Ask], Awaitable[GuardrailFinding | None]]
 
 def require_name(target: str, value: object) -> None:
     if not is_name(value):
-        raise ValueError(f"blocks/guardrail/service.py: {target}: must be a non-empty string")
+        raise ValueError(f"{MODULE}: {target}: must be a non-empty string")
 
 
 def require_withholding(decision: GuardrailDecision) -> None:
     if not isinstance(decision, GuardrailDecision) or decision is GuardrailDecision.ALLOW:
-        raise ValueError("blocks/guardrail/service.py: decision: must be block, revise or review")
+        raise ValueError(f"{MODULE}: decision: must be block, revise or review")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -85,8 +85,7 @@ class LengthCheck:
         require_name("check_id", self.check_id)
         if not 0 <= self.minimum <= self.maximum or self.maximum < 1:
             raise ValueError(
-                "blocks/guardrail/service.py: LengthCheck: needs 0 <= minimum <= maximum and "
-                "maximum >= 1"
+                f"{MODULE}: LengthCheck: needs 0 <= minimum <= maximum and maximum >= 1"
             )
 
     async def __call__(self, subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
@@ -113,7 +112,7 @@ class PatternCheck:
         require_withholding(self.decision)
         rules = compiled_rules(MODULE, "patterns", self.patterns)
         if not rules:
-            raise ValueError("blocks/guardrail/service.py: patterns: must not be empty")
+            raise ValueError(f"{MODULE}: patterns: must not be empty")
         object.__setattr__(self, "patterns", tuple(self.patterns))
         object.__setattr__(self, "rules", rules)
 
@@ -129,14 +128,11 @@ def judged_finding(check_id: str, response: Mapping[str, Any]) -> GuardrailFindi
         decision = GuardrailDecision(str(response.get("decision")))
     except ValueError as error:
         raise GuardrailInvalid(
-            "blocks/guardrail/service.py: decision: judge answered outside allow, revise, "
-            "review and block"
+            f"{MODULE}: decision: judge answered outside allow, revise, review and block"
         ) from error
     reason_code = response.get("reason_code")
     if not is_name(reason_code):
-        raise GuardrailInvalid(
-            "blocks/guardrail/service.py: reason_code: judge must answer a non-empty string"
-        )
+        raise GuardrailInvalid(f"{MODULE}: reason_code: judge must answer a non-empty string")
     if decision is GuardrailDecision.ALLOW:
         return None
     return GuardrailFinding(check_id, str(reason_code), decision)
@@ -175,8 +171,7 @@ async def checked(
             continue
         if not isinstance(finding, GuardrailFinding):
             raise GuardrailInvalid(
-                "blocks/guardrail/service.py: checks: a check must answer a GuardrailFinding "
-                "or None"
+                f"{MODULE}: checks: a check must answer a GuardrailFinding or None"
             )
         findings.append(finding)
         if finding.decision is GuardrailDecision.BLOCK:
@@ -186,7 +181,7 @@ async def checked(
 
 def require_checks(value: Sequence[GuardrailCheck]) -> None:
     if isinstance(value, str) or not all(callable(check) for check in value):
-        raise ValueError("blocks/guardrail/service.py: must be a sequence of guardrail checks")
+        raise ValueError(f"{MODULE}: must be a sequence of guardrail checks")
 
 
 baseline: Setting[Sequence[GuardrailCheck]] = Setting(

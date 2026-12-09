@@ -6,6 +6,8 @@ from pathlib import Path
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.ext.audit.jsonl import read_audit_log
 
+MODULE = "devtools/trace.py"
+
 RUN_IDENTITY = "run_identity"
 PARENT_RUN = "parent_run"
 
@@ -22,7 +24,7 @@ class Execution:
 class ExecutionAmbiguous(Exception):
     def __init__(self, run_id: str, executions: Sequence[Execution]) -> None:
         super().__init__(
-            f"devtools/trace.py: trace: run '{run_id}' has {len(executions)} executions; "
+            f"{MODULE}: trace: run '{run_id}' has {len(executions)} executions; "
             "choose one by its number or run_identity"
         )
         self.run_id = run_id
@@ -32,8 +34,7 @@ class ExecutionAmbiguous(Exception):
 class ExecutionNotFound(Exception):
     def __init__(self, run_id: str, wanted: str, executions: Sequence[Execution]) -> None:
         super().__init__(
-            f"devtools/trace.py: trace: run '{run_id}' has no execution '{wanted}'; "
-            f"it has {len(executions)}"
+            f"{MODULE}: trace: run '{run_id}' has no execution '{wanted}'; it has {len(executions)}"
         )
         self.run_id = run_id
         self.wanted = wanted

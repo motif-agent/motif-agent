@@ -6,6 +6,8 @@ from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.repository.search import Document
 from motif.agent.sdk import Context, block
 
+MODULE = "blocks/answer/block.py"
+
 DEFAULT_PROMPT = (
     "Answer the question using only the given documents. Return a JSON object with 'text', "
     "the answer or null when the documents do not contain it, and 'claims', a list of objects "
@@ -18,11 +20,11 @@ def require_consistent_arguments(
     question: str, documents: Sequence[Document], attempts: int
 ) -> None:
     if not isinstance(question, str) or not question.strip():
-        raise ValueError("blocks/answer/block.py: question: must be a non-empty string")
+        raise ValueError(f"{MODULE}: question: must be a non-empty string")
     if not all(isinstance(document, Document) for document in documents):
-        raise ValueError("blocks/answer/block.py: documents: every item must be a Document")
+        raise ValueError(f"{MODULE}: documents: every item must be a Document")
     if len({document.id for document in documents}) != len(documents):
-        raise ValueError("blocks/answer/block.py: documents: identifiers must be unique")
+        raise ValueError(f"{MODULE}: documents: identifiers must be unique")
     require_attempts(attempts, "blocks/answer/block.py")
 
 

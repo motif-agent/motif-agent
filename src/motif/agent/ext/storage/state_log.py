@@ -11,6 +11,8 @@ from motif.agent.ext.storage.chainlog import (
     HeadAnchor,
 )
 
+MODULE = "ext/storage/state_log.py"
+
 
 class StateLogError(Exception): ...
 
@@ -84,5 +86,5 @@ class FileStateLog(ChainLog):
     def _apply_replayed(self, body: Mapping[str, Any]) -> None:
         record = body["record"]
         if not isinstance(record, dict):
-            raise ValueError("ext/storage/state_log.py: apply_replayed: record is not an object")
+            raise ValueError(f"{MODULE}: apply_replayed: record is not an object")
         self._records.append(record)

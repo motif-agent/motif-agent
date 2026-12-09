@@ -27,6 +27,8 @@ from motif.agent.sdk import (
     VerificationResult,
 )
 
+MODULE = "blocks/guardrail/verifiers.py"
+
 VERDICT_OF = MappingProxyType(
     {
         GuardrailDecision.ALLOW: Verdict.PASS,
@@ -50,11 +52,9 @@ class GuardrailVerifier:
         verifier_id: str = "guardrail",
     ) -> None:
         if not checks or not all(callable(check) for check in checks):
-            raise ValueError(
-                "blocks/guardrail/verifiers.py: checks: must hold at least one callable check"
-            )
+            raise ValueError(f"{MODULE}: checks: must hold at least one callable check")
         if stage not in STAGES:
-            raise ValueError("blocks/guardrail/verifiers.py: stage: is not a guardrail stage")
+            raise ValueError(f"{MODULE}: stage: is not a guardrail stage")
         self.dimension_id = dimension_id
         self.verifier_id = verifier_id
         self._checks = tuple(checks)

@@ -24,6 +24,8 @@ from motif.agent.ext.analysis.flow import (
 )
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 
+MODULE = "ext/analysis/facts.py"
+
 FOLLOWED_HELPER_DEPTH = 1
 
 
@@ -509,7 +511,7 @@ def _find_agent(tree: ast.Module, agent_name: str, file: str) -> FunctionNode:
     for node in tree.body:
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name == agent_name:
             return node
-    raise AnalysisError(f"ext/analysis/facts.py: {file}: agent function '{agent_name}' not found")
+    raise AnalysisError(f"{MODULE}: {file}: agent function '{agent_name}' not found")
 
 
 def facts_from_source(
@@ -519,9 +521,7 @@ def facts_from_source(
     agent = _find_agent(tree, agent_name, file)
     parameters = [*agent.args.posonlyargs, *agent.args.args]
     if not parameters:
-        raise AnalysisError(
-            f"ext/analysis/facts.py: {file}: agent '{agent_name}' has no context parameter"
-        )
+        raise AnalysisError(f"{MODULE}: {file}: agent '{agent_name}' has no context parameter")
     helpers: dict[str, FunctionNode] = {
         node.name: node
         for node in tree.body
@@ -542,8 +542,6 @@ def facts_of(agent: Callable[..., Any]) -> AgentFacts:
     except TypeError:
         file = None
     if file is None:
-        raise AnalysisError(
-            f"ext/analysis/facts.py: {agent.__name__}: source file is not available"
-        )
+        raise AnalysisError(f"{MODULE}: {agent.__name__}: source file is not available")
     source = Path(file).read_text(encoding="utf-8")
     return facts_from_source(source, file, agent.__name__, resolver_for(agent))

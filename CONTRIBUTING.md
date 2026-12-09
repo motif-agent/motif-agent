@@ -339,7 +339,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 변경 가능한 기본 인자와 흔한 버그 패턴을 쓰지 않습니다 [CI].
 - 상대 import를 쓰지 않습니다 [CI].
 - `print`를 쓰지 않습니다 [CI]. CLI, 앱 배너, trace, fork 보고, scripts, tests만 예외입니다.
-- 주석을 쓰지 않습니다 [CI]. 도구 지시(`type:`, `noqa`, `pragma`, `fmt:`)만 허용합니다. `noqa`에는 코드를 적고(`# noqa: CODE`), 사유는 ` -- 사유`로 붙입니다. 사유는 팩에서 필수이고 [CI] 코어에서는 권장입니다.
+- 주석을 쓰지 않습니다 [CI]. 도구 지시(`type:`, `noqa`, `pragma`, `fmt:`)만 허용합니다. `noqa`에는 코드와 사유를 적습니다(`# noqa: CODE -- 사유`) [CI]. 코어와 팩 모두 필수입니다. 사유는 그 예외가 왜 정당한지(예: "관측 실패는 기록만 하고 실행을 멈추지 않음", "검증 오류는 서명이 맞지 않는 것으로 봄")를 씁니다.
 - docstring은 한 줄입니다 [CI]. `_tools.py`만 예외입니다.
   - docstring에는 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 적습니다.
   - 사용 예는 `docs/`에 둡니다.
@@ -526,6 +526,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 |---|---|---|
 | 주석 금지. 허용: `# noqa`, `# noqa: CODE[, CODE]`(+ ` -- 사유`), `# type: ignore[...]`, `# pragma: no cover`·`no branch`, `# fmt: off`·`on`·`skip`. 코드 없이 `# noqa -- 사유`만 쓰는 것은 안 됨 | `src`, `scripts`, `tests`, `packs` 전체 | 실패 |
 | docstring은 한 줄(`_tools.py` 제외) | 코어 `src`, 팩 소스 | 실패 |
+| `noqa`에 ` -- 사유` | 코어 `src`, 팩 소스 | 실패 |
 | `raise ValueError`·`TypeError`·`SdkError`의 문자열 메시지가 실제 모듈 경로(`sdk/naming.py`, `packs/ko/text.py` 등) + `: `로 시작. `{MODULE}:`, `{BLOCK}:`, `{module}:`, `{self.module}:`, `{policy.module}:`, `{source_file}:`, 경로 문자열 상수도 인정 | 코어 `src`, 팩 소스 | 실패 |
 | 현재 시각 읽기 금지: `date`/`datetime`의 `now`·`today`·`utcnow`, `time.time`·`time_ns`. 읽을 수 있는 모듈은 `core/runs/clock.py` 하나. `time.monotonic`은 허용 | 코어 `src`, 팩 소스 | 실패 |
 | `float()` 호출 금지 | 팩 소스 | 실패 |

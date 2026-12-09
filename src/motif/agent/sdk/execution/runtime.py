@@ -965,7 +965,7 @@ class Runtime:
         journal_ok = True
         try:
             await self.effects.read_journal(lambda journal: journal.unfinished())
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- health reports a failing journal instead of raising
             journal_ok = False
             detail.append(f"journal_unavailable:{type(error).__name__}")
         sink = getattr(self.audit, "_sink", None)
@@ -1240,7 +1240,7 @@ def _current_task() -> "asyncio.Task[Any] | None":
 def _attribute_of(target: object, name: str) -> object:
     try:
         return getattr(target, name, None)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 -- an attribute that cannot be read is treated as absent
         return None
 
 

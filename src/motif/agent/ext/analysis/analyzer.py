@@ -116,7 +116,7 @@ class AnalysisReport:
 def _dimension_is_registered(configuration: AnalysisConfiguration, dimension: str) -> bool:
     try:
         configuration.registry.require_known([dimension])
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 -- an unreadable registry counts as not registered
         return False
     return True
 

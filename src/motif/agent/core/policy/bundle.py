@@ -636,7 +636,7 @@ class PolicyHolder:
         for validator in self._validators:
             try:
                 problem = validator(bundle)
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:  # noqa: BLE001 -- a failing validator rejects the policy (fails closed)
                 problem = f"validator failed: {type(error).__name__}"
             if problem is not None:
                 raise BundleRejected(BundleRejection.INVALID_POLICY, problem)

@@ -307,7 +307,7 @@ class _ModelProxy:
                 "permission_error",
                 f"{MODULE}: request: refused by mediation: {refusal}",
             )
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- an upstream failure becomes a 502 answer to the SDK
             return _error_answer(
                 HTTPStatus.BAD_GATEWAY,
                 "api_error",

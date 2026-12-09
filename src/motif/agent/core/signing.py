@@ -36,7 +36,7 @@ def is_symmetric(verifier: object) -> bool:
 def signature_holds(verifier: SignatureVerifier, payload: bytes, tag: str) -> bool:
     try:
         return verifier.verify(payload, tag) is True
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 -- any verification error means the signature does not hold
         return False
 
 

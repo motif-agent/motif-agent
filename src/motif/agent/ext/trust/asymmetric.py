@@ -34,8 +34,8 @@ class KeyRingError(Exception): ...
 
 def _require_cryptography() -> None:
     try:
-        import cryptography.hazmat.primitives.asymmetric.ed25519  # noqa: F401
-        import cryptography.hazmat.primitives.serialization  # noqa: F401
+        import cryptography.hazmat.primitives.asymmetric.ed25519  # noqa: F401 -- imported only to prove the extra is installed
+        import cryptography.hazmat.primitives.serialization  # noqa: F401 -- imported only to prove the extra is installed
     except ImportError as error:
         raise AsymmetricUnavailable() from error
 
@@ -170,7 +170,7 @@ def _signature_holds(public_key: "Ed25519PublicKey", parsed: ParsedTag, payload:
     try:
         message = signed_message(parsed.algorithm, parsed.key_id, payload)
         public_key.verify(parsed.signature, message)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 -- any verification error means the signature does not hold
         return False
     return True
 
@@ -289,7 +289,7 @@ class KeyRingVerifier:
     def verify(self, payload: bytes, tag: str) -> bool:
         try:
             return self._verify(payload, tag)
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 -- any verification error means the signature does not hold
             return False
 
     def _verify(self, payload: bytes, tag: str) -> bool:

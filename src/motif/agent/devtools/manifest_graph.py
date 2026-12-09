@@ -66,7 +66,7 @@ def _carried_route(value: object) -> Route | None:
         return None
     try:
         route = getattr(value, "route", None)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 -- a route that cannot be read is left out of the manifest
         return None
     carried = (
         isinstance(route, tuple)

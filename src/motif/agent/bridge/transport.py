@@ -404,7 +404,7 @@ class CredentialTransport(httpx2.AsyncBaseTransport):
             failure = type(error)(self._hidden(str(error)))
         except ValueError as error:
             failure = ValueError(self._hidden(str(error)))
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- upstream errors are rewrapped without the credential
             failure = UpstreamError(type(error).__name__, self._hidden(str(error)))
         raise failure
 

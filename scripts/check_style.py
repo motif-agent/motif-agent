@@ -52,6 +52,13 @@ def comment_problems(path: Path) -> Iterator[str]:
             yield f"{relative(path)}:{token.start[0]}: a comment; name and structure explain code"
 
 
+def noqa_problems(path: Path) -> Iterator[str]:
+    source = path.read_text(encoding="utf-8")
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        if token.type == tokenize.COMMENT and "noqa" in token.string and " -- " not in token.string:
+            yield f"{relative(path)}:{token.start[0]}: a noqa needs a reason after ' -- '"
+
+
 def docstring_problems(path: Path) -> Iterator[str]:
     if path.name == TOOL_DESCRIPTIONS:
         return
@@ -311,6 +318,7 @@ def problems() -> list[str]:
     known = module_paths()
     for path in python_files(ROOT / "src", *(project.directory / "src" for project in projects)):
         found += docstring_problems(path)
+        found += noqa_problems(path)
         found += clock_problems(path)
         found += json_problems(path)
         found += message_problems(path, known)

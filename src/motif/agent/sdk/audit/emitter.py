@@ -342,7 +342,7 @@ class AuditEmitter:
         for observer in self._observers:
             try:
                 observer.observe(event)
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
                 self._failures.record(OBSERVE_SITE, subject_of(observer), error)
 
     @contextmanager
@@ -362,7 +362,7 @@ class AuditEmitter:
                 entered = scope.activate(run_id, unit_id)
                 entered.__enter__()
                 active = entered
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
                 self._failures.record(ACTIVATE_SITE, subject_of(scope), error)
         if active is None:
             yield
@@ -382,7 +382,7 @@ class AuditEmitter:
                 active.__exit__(None, None, None)
             else:
                 active.__exit__(type(raised), raised, raised.__traceback__)
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
             if error is not raised:
                 self._failures.record(ACTIVATE_SITE, subject_of(self._trace_link), error)
 
@@ -418,7 +418,7 @@ class AuditEmitter:
             return
         try:
             link.record_exchange(current.run_id, current.operation_id, request, response, failure)
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
             self._failures.record(EXCHANGE_SITE, subject_of(link), error)
 
     def authorization_guard(self, operation: Operation) -> str | None:
@@ -588,7 +588,7 @@ class AuditEmitter:
             return
         try:
             outcome = sink.append(event)
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- a failed write goes to the audit failure policy
             self._write_failed(event, error)
             return
         if inspect.isawaitable(outcome):
@@ -612,7 +612,7 @@ class AuditEmitter:
             outcome = sink.append(event)
             if inspect.isawaitable(outcome):
                 await outcome
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- a failed write goes to the audit failure policy
             self._write_failed(event, error)
 
     async def aclose(self) -> None:
@@ -652,7 +652,7 @@ class AuditEmitter:
             if parent_operation_id is not None:
                 return _trace_ids(link.link(run_id, parent_operation_id, run_id))
             return _trace_ids(link.link(run_id, run_id, None))
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
             self._failures.record(LINK_SITE, subject_of(link), error)
             return None
 

@@ -652,7 +652,7 @@ class FailClosedRule:
     def __call__(self, operation: Operation) -> str | None:
         try:
             return self._rule(operation)
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 -- a check that raises reports the sink as unavailable
             return f"{self._name}_unavailable"
 
 

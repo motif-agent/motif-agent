@@ -388,7 +388,7 @@ def _pack_list(arguments: argparse.Namespace) -> int:
         if arguments.load:
             try:
                 pack = load_pack(found)
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:  # noqa: BLE001 -- a pack that fails to load is listed with its error
                 failed = True
                 record["error"] = str(error)
             else:
@@ -521,7 +521,7 @@ def _run_json(arguments: argparse.Namespace) -> int:
     except CliUsageError as error:
         code = USAGE_ERROR
         response = _run_response(status="error", message=str(error))
-    except Exception as error:  # noqa: BLE001
+    except Exception as error:  # noqa: BLE001 -- any agent failure becomes the JSON error response
         code = FAILURE
         response = _run_response(
             run_id=run_id,
@@ -691,6 +691,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     except CliUsageError as error:
         print(str(error), file=sys.stderr)
         return USAGE_ERROR
-    except Exception as error:  # noqa: BLE001
+    except Exception as error:  # noqa: BLE001 -- the command line turns any failure into a message and status
         print(_failure_message(arguments.command, error), file=sys.stderr)
         return FAILURE

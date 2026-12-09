@@ -213,7 +213,7 @@ class McpToolset:
         call.__name__ = f"mcp_{identifier}"
         call.__qualname__ = f"{self._resource}.{identifier}"
         call.__doc__ = None
-        setattr(call, "__signature__", inspect.Signature(parameters))  # noqa: B010
+        setattr(call, "__signature__", inspect.Signature(parameters))  # noqa: B010 -- a function's __signature__ is not a declared attribute
         return call
 
 
@@ -243,7 +243,7 @@ async def mcp_tools(
 async def _refresh_quietly(toolset: McpToolset) -> None:
     try:
         await toolset.refresh()
-    except Exception as error:  # noqa: BLE001
+    except Exception as error:  # noqa: BLE001 -- a failed refresh is logged and the next one retries
         logging.getLogger(__name__).warning(
             "%s: follow_tool_changes: refresh failed: %s", MODULE, type(error).__name__
         )
@@ -265,7 +265,7 @@ async def _listen(toolset: McpToolset, session: Any) -> None:
                 await _refresh_quietly(toolset)
     except asyncio.CancelledError:
         raise
-    except Exception as error:  # noqa: BLE001
+    except Exception as error:  # noqa: BLE001 -- without push the poller keeps the tools fresh
         logging.getLogger(__name__).warning(
             "%s: follow_tool_changes: push is unavailable: %s", MODULE, type(error).__name__
         )
@@ -376,7 +376,7 @@ class McpConnection:
                     self._session = session
                     self._ready.set()
                     await self._broken.wait()
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:  # noqa: BLE001 -- a lost session is logged; callers see it closed
                 logging.getLogger(__name__).warning(
                     "%s: connect: session ended: %s", MODULE, type(error).__name__
                 )

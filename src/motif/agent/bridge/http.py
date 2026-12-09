@@ -39,7 +39,7 @@ class ProviderClients:
         for client in self._open.pop(run_id, ()):
             try:
                 await client.aclose()
-            except BaseException as failure:  # noqa: BLE001
+            except BaseException as failure:  # noqa: BLE001 -- close every client; the first failure is raised after
                 failures.append(failure)
         if failures:
             raise failures[0]

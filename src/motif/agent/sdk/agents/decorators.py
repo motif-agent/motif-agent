@@ -453,7 +453,7 @@ def _cause_of(outcome: object) -> BaseException | None:
 def _recorded_state(ctx: Context, effect_id: str) -> EffectState | None:
     try:
         return ctx._runtime.effects.journal.state_of(ctx._journal_effect_id(effect_id))
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 -- an unreadable record reads as no recorded state
         return None
 
 

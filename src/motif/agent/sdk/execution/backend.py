@@ -352,7 +352,7 @@ async def _run_agent(
     try:
         owned = await context._open_run(attributes)
         raw_output = await agent(context, **request.input)
-    except Exception as failure:  # noqa: BLE001
+    except Exception as failure:  # noqa: BLE001 -- the agent failure becomes the run result after draining
         raised = failure
     if owned:
         await _drain_run(context, closing_seconds)

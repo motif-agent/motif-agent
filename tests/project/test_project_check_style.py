@@ -114,6 +114,13 @@ def test_json_is_read_only_through_the_digest_module(rooted: Path) -> None:
         assert "motif.agent.core.digest" in next(iter(checker.json_problems(path)))
 
 
+def test_a_noqa_in_the_core_or_a_pack_gives_its_reason(rooted: Path) -> None:
+    bare = write(rooted, "src/motif/agent/ext/x.py", "except Exception:  # noqa: BLE001\n")
+    told = write(rooted, "src/motif/agent/ext/y.py", "except Exception:  # noqa: BLE001 -- why\n")
+    assert "needs a reason" in next(iter(checker.noqa_problems(bare)))
+    assert list(checker.noqa_problems(told)) == []
+
+
 def test_the_clock_is_read_only_where_it_is_owned(rooted: Path) -> None:
     owned = write(rooted, "src/motif/agent/core/runs/clock.py", "datetime.now(UTC)\n")
     stray = write(rooted, "src/motif/agent/blocks/x.py", "today = date.today()\n")

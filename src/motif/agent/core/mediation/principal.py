@@ -172,7 +172,7 @@ class DelegationProofVerifier:
     def violation(self, principal: PrincipalContext, run_id: str = "") -> str | None:
         try:
             return self._violation(principal, run_id)
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 -- an unverifiable proof counts as unproven (fails closed)
             return "delegation_unproven"
 
     def scope_of(self, principal: PrincipalContext) -> frozenset[Permission] | None:

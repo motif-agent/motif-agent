@@ -36,7 +36,7 @@ def _before() -> None:
     for target in _FORKING:
         try:
             target.before_fork()
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- a fork hook failure is reported and never stops the fork
             _report("before_fork", target, error)
 
 
@@ -46,7 +46,7 @@ def _in_parent() -> None:
     for target in reversed(targets):
         try:
             target.after_fork_in_parent()
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- a fork hook failure is reported and never stops the fork
             _report("after_fork_in_parent", target, error)
 
 
@@ -56,7 +56,7 @@ def _in_child() -> None:
     for target in targets:
         try:
             target.after_fork_in_child()
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 -- a fork hook failure is reported and never stops the fork
             _report("after_fork_in_child", target, error)
 
 

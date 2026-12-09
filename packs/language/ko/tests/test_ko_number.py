@@ -243,7 +243,7 @@ def test_long_numbers_are_read_with_enough_precision() -> None:
     ("text", "message"),
     [
         ("1" * 41, "has a number longer than 40 digits"),
-        ("1" * 101, "longer than 100 characters"),
+        ("1" * 257, "longer than 256 characters"),
     ],
 )
 def test_absurdly_long_numbers_are_refused(text: str, message: str) -> None:

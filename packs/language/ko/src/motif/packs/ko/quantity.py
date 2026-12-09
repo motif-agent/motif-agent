@@ -3,6 +3,7 @@ from types import MappingProxyType
 
 from motif.agent.contracts import ParsedQuantity
 from motif.packs.ko import number
+from motif.packs.ko._shared.limits import value_text
 
 MODULE = "packs/ko/quantity.py"
 UNITS = MappingProxyType(
@@ -60,8 +61,7 @@ def _unit_suffix(body: str) -> tuple[str, str] | None:
 
 def parse(text: str) -> ParsedQuantity:
     """Compatibility symbols such as ㎏ count as their letters; multi-letter units ignore case."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = value_text(MODULE, "text", text)
     body = text.strip()
     suffix = _unit_suffix(body)
     if suffix is None:

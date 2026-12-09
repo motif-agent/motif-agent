@@ -268,8 +268,10 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - 외부 입력에는 크기·개수·깊이의 상한을 둡니다.
   - 상한은 `MAX_*` 상수로 두고, 공개 함수 입구에서 검사합니다.
+  - 언어·지역 팩의 텍스트 입력은 공통 기준을 따릅니다(`packs/_shared/code/limits.py`): 값 하나를 통째로 읽는 함수(`parse`, `resolve`, `validate`)는 256자, 긴 텍스트를 훑는 함수(`extract`, `detect`, `compose` 같은 변환)는 1,000,000자입니다. 입구에서 `value_text`·`running_text`로 검사하고, 넘으면 `ValueError`입니다. 날짜 `resolve`만은 넘는 입력을 모델에게 넘기도록 `None`을 돌려줍니다.
+  - 금액·코드처럼 형식이 정해진 도메인 필드는 더 짧은 자체 상한을 둘 수 있습니다(finance `MAX_TEXT`, dart `amount.MAX_TEXT`).
   - 바꿀 수 있는 상한은 `DEFAULT_*`를 기본값으로 하는 설정 객체에 두고, 만들 때 검사합니다.
-- 신뢰할 수 없는 텍스트에 쓰는 정규식은 선형 시간이어야 하고, 긴 적대적 입력 테스트를 둡니다.
+- 신뢰할 수 없는 텍스트에 쓰는 정규식은 선형 시간이어야 하고, 긴 적대적 입력 테스트를 둡니다(언어 팩은 `test_<팩>_limits.py`).
 - 팩의 정규식은 `\d` 대신 `[0-9]`로 숫자를 찾습니다 [CI]. `\d`는 아라비아-인도 숫자(`٣`) 같은 다른 문자 체계의 숫자도 맞춥니다. 전각 숫자(`３`)는 공개 함수 입구에서 `_shared.digits.ascii_digits`로 접습니다(길이와 위치는 그대로). NFKC 전체 정규화는 한글 호환 자모(`ㅋ`)까지 바꾸므로 쓰지 않습니다.
 - 개인정보 마스킹(`pii.mask`)은 숫자를 ASCII로 접은 사본에서 패턴을 맞추고 원문의 같은 위치를 가립니다. 패턴은 `[0-9]`로 쓰면 되고, 전각이나 다른 문자 체계의 숫자로 쓴 번호도 가려집니다. `\d`는 다른 문자 체계의 숫자도 맞춥니다.
 - 비밀값은 감사 기록, 로그, 에러 메시지, `repr` 어디에도 남기지 않습니다. `field(repr=False)`를 쓰거나 `__repr__`이 `<hidden>`을 출력하게 합니다.
@@ -631,12 +633,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - **오류 경로**: 약 110개 모듈이 `MODULE` 상수 없이 경로를 직접 씁니다. 대부분 코어 모듈이고, 팩에서는 `finance/_common.py`입니다. `en/_walk.py`, `zh/_hanzi.py`, `kr/patterns.py`에는 `MODULE`이 없습니다.
 - **상수**
-  - `otel.py`, `core/effects.py`의 모듈 상수 일부가 고칠 수 있는 `dict`입니다.
   - `MAXIMUM_DEPTH`, `SUBJECT_LIMIT`처럼 `MAX_*` 관례를 따르지 않는 이름이 있습니다.
-- **입력 상한**
-  - `ko.date.resolve`, `ko.quantity`, `ko.hangul`, `kr.identifier.detect`, `kr.phone`에 길이 상한이 없습니다.
-  - `ko`에는 적대적 입력 시간 테스트(`test_ko_limits.py`)가 없습니다.
-  - finance Verifier의 `json.loads`에 크기 상한이 없습니다.
 - **finance**
   - Verifier가 `float` 값을 받습니다.
   - `npv`는 `require_rate`의 0–1 범위 대신 -1 초과면 받습니다.

@@ -6,10 +6,10 @@ from types import MappingProxyType
 
 from motif.packs.zh import number
 from motif.packs.zh._shared.dates import day_in_month, in_week, shifted
+from motif.packs.zh._shared.limits import MAX_VALUE_LENGTH
 from motif.packs.zh._shared.text import one_of
 
 MODULE = "packs/zh/date.py"
-MAX_LENGTH = 64
 DAY_WORDS = MappingProxyType(
     {
         "大前天": -3,
@@ -167,7 +167,7 @@ def resolve(expression: str, today: date) -> date | None:
         raise ValueError(f"{MODULE}: expression: must be a string")
     if not isinstance(today, date) or isinstance(today, datetime):
         raise ValueError(f"{MODULE}: today: must be a date")
-    if len(expression) > MAX_LENGTH:
+    if len(expression) > MAX_VALUE_LENGTH:
         return None
     text = "".join(expression.translate(number.HALF_WIDTH).split()).rstrip("。！？!?")
     for pattern in PATTERNS:

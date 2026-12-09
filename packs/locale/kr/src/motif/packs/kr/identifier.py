@@ -8,6 +8,7 @@ from typing import Literal, get_args
 
 from motif.agent.contracts import Validation
 from motif.packs.kr._shared.digits import ascii_digits
+from motif.packs.kr._shared.limits import running_text, value_text
 
 MODULE = "packs/kr/identifier.py"
 Kind = Literal["resident", "business", "corporate"]
@@ -80,8 +81,7 @@ def validate(value: str, kind: Kind) -> Validation:
     """Hyphens and spaces are ignored; a birth date must exist but may be in the future."""
     if kind not in KINDS:
         raise ValueError(f"{MODULE}: kind: {kind!r} must be one of {list(KINDS)}")
-    if not isinstance(value, str):
-        raise ValueError(f"{MODULE}: value: must be a string")
+    value = value_text(MODULE, "value", value)
     value = ascii_digits(value)
     digits = SEPARATORS.sub("", value)
     length = LENGTHS[kind]
@@ -103,8 +103,7 @@ def _kinds(match: re.Match[str]) -> tuple[Kind, ...]:
 
 def detect(text: str) -> tuple[Identifier, ...]:
     """A 13-digit number valid both as resident and as corporate is given twice, resident first."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = running_text(MODULE, "text", text)
     text = ascii_digits(text)
     found: list[Identifier] = []
     for match in FOUND.finditer(text):

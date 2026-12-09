@@ -2,6 +2,7 @@ from types import MappingProxyType
 
 from motif.agent.contracts import ParsedQuantity
 from motif.packs.zh import number
+from motif.packs.zh._shared.limits import value_text
 
 MODULE = "packs/zh/quantity.py"
 PERCENT = "百分之"
@@ -73,8 +74,7 @@ def _without_ending(body: str) -> tuple[str, bool]:
 
 def parse(text: str) -> ParsedQuantity:
     """A number with a unit, or 百分之 and a number; 左右 or 上下 after make it inexact."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = value_text(MODULE, "text", text)
     body = text.strip()
     start = len(text) - len(text.lstrip())
     core, after = _without_ending(body)

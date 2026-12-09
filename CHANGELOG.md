@@ -24,6 +24,7 @@
 - `ExecutionResult`는 상태에 맞는 필드만 가집니다: `completed`는 `error`가 없고, 나머지는 `error`로 이유를 적으며, `failed`·`interrupted`는 `output`이 없습니다. `review_required`는 출력과 이유를 함께 가질 수 있어 클래스를 나누지 않고 생성 시 검사합니다.
 - Claude Agent 도구의 입력 스키마를 구조화 출력과 같은 `motif.agent.sdk.schema.parameters_schema`로 만듭니다(전에는 TypedDict). `Optional`은 `null`을 허용하고, `Decimal`·날짜·Enum·dataclass 인자도 정확한 스키마를 얻습니다. `Annotated[T, "설명"]`은 `description`이 됩니다.
 - dart `statement.parse`·`fetch`의 `division`은 `Division`(`"CFS"`, `"OFS"`) 타입입니다.
+- 언어·지역 팩(ko, en, zh, kr)의 입력 길이 상한을 하나로 맞췄습니다(`packs/_shared/code/limits.py`). 값 하나를 읽는 `parse`·`resolve`·`validate`는 256자, 텍스트를 훑는 `extract`·`detect`와 `hangul`·`text` 변환은 1,000,000자입니다. 전에는 ko 숫자·기간 100자, zh 날짜 64자, en 날짜 256자였고 나머지는 상한이 없었습니다. ko에 적대적 입력 시간 테스트를 더했습니다.
 - 코어의 `noqa` 53개(대부분 `except Exception`)에 사유를 적었고, `scripts/check_style.py`가 코어와 팩 모두에서 사유 없는 `noqa`를 막습니다.
 - 프록시 예외(NO_PROXY)는 표준 `urllib.request.proxy_bypass`로 판정하고, 표준이 읽지 않는 `*.도메인`, CIDR, IP 주소만 더 봅니다. `[::1]` 같은 IPv6 항목이 맞지 않던 문제를 고쳤습니다. 포트를 붙인 항목은 표준과 같이 포트 없는 호스트에 맞지 않습니다.
 
@@ -44,6 +45,7 @@
 | `FileEffectJournal(path, anchor, True)` 등 bool 위치 인자(`require_anchor`, `requires_release`, `delegated`, `one_execution`) | 키워드로 넘김 |
 | `motif.agent.devtools.cli`, `python -m motif.agent.devtools` | `motif.agent.cli.commands`, `python -m motif.agent.cli`(`motif-agent` 명령은 그대로) |
 | `bridge.contract.strict_json`, `MAXIMUM_DEPTH` | `core.digest.strict_json`, `MAX_JSON_DEPTH` |
+| `ko.number.parse`·`ko.period.parse` 101–256자 입력이 `ValueError` | 읽음. 256자를 넘으면 `ValueError`. `extract`·`detect`·`hangul`·`text.normalize`는 1,000,000자를 넘으면 `ValueError` |
 | 팩이 다른 문자 체계의 숫자를 읽음(`ko.number.parse("٣억")`) | `ValueError`. 전각 숫자는 읽음 |
 | NO_PROXY의 `호스트:포트` 항목이 포트와 상관없이 맞음 | 맞지 않음(표준과 같음) |
 | `ParsedNumber(...).to_dict()` 등 필드를 그대로 옮기던 `to_dict()` | `json_value(value)`(`motif.agent.core.values`, `motif.agent.blocks`에서도 가져옴). 같은 dict. 객체가 확실해야 하면 `json_object` |

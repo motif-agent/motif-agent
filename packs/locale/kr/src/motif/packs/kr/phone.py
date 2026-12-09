@@ -3,6 +3,7 @@ from types import MappingProxyType
 
 from motif.agent.contracts import Validation
 from motif.packs.kr._shared.digits import ascii_digits
+from motif.packs.kr._shared.limits import value_text
 
 MODULE = "packs/kr/phone.py"
 SEPARATORS = re.compile(r"[-.\s()]")
@@ -56,8 +57,7 @@ def _formatted(digits: str) -> str | None:
 
 def validate(text: str) -> Validation:
     """Mobile, area, 070, 080, 060, 050x and 15xx/16xx/18xx numbers; a valid one may be unused."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = value_text(MODULE, "text", text)
     text = ascii_digits(text)
     digits = _digits(text)
     formatted = _formatted(digits) if digits.isascii() and digits.isdigit() else None

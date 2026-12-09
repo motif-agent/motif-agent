@@ -1,5 +1,7 @@
 from types import MappingProxyType
 
+from motif.packs.ko._shared.limits import running_text
+
 MODULE = "packs/ko/hangul.py"
 FIRST_SYLLABLE = 0xAC00
 LAST_SYLLABLE = 0xD7A3
@@ -41,8 +43,7 @@ COMPOUND_FINALS = MappingProxyType(
 
 def decompose(text: str, *, initials: bool = False) -> str:
     """Split syllables into letters; ``initials=True`` keeps only first consonants (초성)."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = running_text(MODULE, "text", text)
     letters: list[str] = []
     for character in text:
         code = ord(character)
@@ -89,8 +90,7 @@ def _final_at(text: str, position: int) -> tuple[str, int]:
 
 def compose(text: str) -> str:
     """Join letters into syllables; a consonant before a vowel starts the next syllable."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = running_text(MODULE, "text", text)
     out: list[str] = []
     position = 0
     while position < len(text):

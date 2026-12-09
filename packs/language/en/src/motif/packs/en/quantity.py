@@ -6,6 +6,7 @@ from motif.agent.contracts import ParsedQuantity
 from motif.agent.contracts.number import search
 from motif.packs.en import number
 from motif.packs.en._shared.digits import ascii_digits
+from motif.packs.en._shared.limits import value_text
 
 MODULE = "packs/en/quantity.py"
 WORDS = MappingProxyType(
@@ -127,8 +128,7 @@ def _unit(body: str) -> tuple[str, str] | None:
 
 def parse(text: str) -> ParsedQuantity:
     """``a`` or ``an`` before the unit counts one; a final full stop may close an abbreviation."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = value_text(MODULE, "text", text)
     text = ascii_digits(text)
     body = text.strip()
     found = _unit(body[:-1] if body.endswith(".") else body)

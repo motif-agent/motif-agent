@@ -6,6 +6,7 @@ from types import MappingProxyType
 
 from motif.packs.en import number
 from motif.packs.en._shared.dates import MONTHS_PER_YEAR, day_in_month, in_week, shifted
+from motif.packs.en._shared.limits import MAX_VALUE_LENGTH
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 MONTHS = (
@@ -23,7 +24,6 @@ MONTHS = (
     "december",
 )
 MODULE = "packs/en/date.py"
-MAX_LENGTH = 256
 MONTH_NUMBERS = MappingProxyType(
     {name: index for index, name in enumerate(MONTHS, start=1)}
     | {name[:3]: index for index, name in enumerate(MONTHS, start=1)}
@@ -123,7 +123,7 @@ def resolve(expression: str, today: date) -> date | None:
         raise ValueError(f"{MODULE}: expression: must be a string")
     if not isinstance(today, date) or isinstance(today, datetime):
         raise ValueError(f"{MODULE}: today: must be a date")
-    if len(expression) > MAX_LENGTH:
+    if len(expression) > MAX_VALUE_LENGTH:
         return None
     text = LEADING.sub("", " ".join(expression.lower().split()).rstrip(".!?"))
     for pattern in PATTERNS:

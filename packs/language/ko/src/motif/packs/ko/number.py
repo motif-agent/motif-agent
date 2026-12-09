@@ -6,12 +6,12 @@ from types import MappingProxyType
 from motif.agent.contracts import ParsedNumber
 from motif.agent.contracts.number import MAX_DIGITS, PRECISION, WINDOW, convert, normalize, search
 from motif.packs.ko._shared.digits import ascii_digits
+from motif.packs.ko._shared.limits import running_text, value_text
 from motif.packs.ko._shared.text import one_of
 
 MODULE = "packs/ko/number.py"
 MYRIAD = 10**4
 ORDINAL_WINDOW = 3
-MAX_LENGTH = 100
 DIGITS = MappingProxyType(
     {
         "영": 0,
@@ -280,11 +280,8 @@ def _read(text: str) -> tuple[Decimal, bool]:
 
 def parse(text: str) -> ParsedNumber:
     """Read the whole text as one number; ``약`` before or ``여`` after makes it inexact."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = value_text(MODULE, "text", text)
     text = ascii_digits(text)
-    if len(text) > MAX_LENGTH:
-        raise ValueError(f"{MODULE}: text: longer than {MAX_LENGTH} characters")
     with localcontext(prec=PRECISION):
         value, exact = _read(text)
     start = len(text) - len(text.lstrip())
@@ -444,8 +441,7 @@ def _sinos(text: str) -> list[ParsedNumber]:
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
     """Find numbers in running text; a Hangul-only number needs a counter such as 원 after it."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = running_text(MODULE, "text", text)
     text = ascii_digits(text)
     with localcontext(prec=PRECISION):
         sinos = _sinos(text)

@@ -7,6 +7,7 @@ from typing import Any
 from motif.packs.ko import number, period
 from motif.packs.ko._shared.dates import MONTHS_PER_YEAR, day_in_month, in_week, shifted
 from motif.packs.ko._shared.digits import ascii_digits
+from motif.packs.ko._shared.limits import MAX_VALUE_LENGTH
 from motif.packs.ko._shared.text import one_of
 
 MODULE = "packs/ko/date.py"
@@ -161,6 +162,8 @@ def resolve(expression: str, today: date) -> date | None:
     """The one date the expression names, or None to leave it to the model."""
     if not isinstance(expression, str):
         raise ValueError(f"{MODULE}: expression: must be a string")
+    if len(expression) > MAX_VALUE_LENGTH:
+        return None
     expression = ascii_digits(expression)
     if not isinstance(today, date) or isinstance(today, datetime):
         raise ValueError(f"{MODULE}: today: must be a date")

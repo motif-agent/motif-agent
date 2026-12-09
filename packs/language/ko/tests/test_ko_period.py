@@ -64,8 +64,8 @@ def test_counts_with_the_digit_il_are_read_before_their_unit(text: str, iso: str
 
 
 def test_overlong_text_is_refused() -> None:
-    with pytest.raises(ValueError, match="longer than 100 characters"):
-        period.parse("일" * 101)
+    with pytest.raises(ValueError, match="longer than 256 characters"):
+        period.parse("일" * 257)
 
 
 def test_a_unit_given_twice_or_trailing_text_is_explained() -> None:

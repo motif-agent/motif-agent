@@ -6,6 +6,7 @@ from types import MappingProxyType
 from motif.agent.contracts import ParsedNumber
 from motif.agent.contracts.number import PRECISION, WINDOW, normalize, search
 from motif.packs.en._shared.digits import ascii_digits
+from motif.packs.en._shared.limits import running_text, value_text
 from motif.packs.en._walk import ARTICLES, HALF, HUNDRED, ONES, SCALES, TENS, walk
 
 MODULE = "packs/en/number.py"
@@ -82,8 +83,7 @@ def _without_ending(body: str) -> tuple[str, bool]:
 
 def parse(text: str) -> ParsedNumber:
     """Read the whole text as one number; ``about`` or ``or so`` make it inexact."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = value_text(MODULE, "text", text)
     text = ascii_digits(text)
     body = text.strip()
     exact = True
@@ -173,8 +173,7 @@ def _reading(
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
     """Find numbers in running text; a pronoun ``one`` (the one, no one) is skipped."""
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    text = running_text(MODULE, "text", text)
     text = ascii_digits(text)
     found: list[ParsedNumber] = []
     with localcontext(prec=PRECISION):

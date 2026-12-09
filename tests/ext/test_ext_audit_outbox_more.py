@@ -97,14 +97,14 @@ def test_records_without_event_ids_are_quarantined(
     assert shipped_offset(path) == path.stat().st_size
 
 
-def test_a_quarantine_file_open_to_others_stops_shipping(tmp_path: Path) -> None:
+def test_a_quarantine_file_open_to_others_does_not_stall_shipping(tmp_path: Path) -> None:
     path = tmp_path / "audit.jsonl"
     path.write_bytes(b"[1]\n")
     quarantine_path(path).write_bytes(b"")
     quarantine_path(path).chmod(0o644)
-    with pytest.raises(OSError, match="open to group or others"):
-        OutboxShipper(path, Collector()).ship_once()
-    assert not offset_path(path).exists()
+    assert OutboxShipper(path, Collector()).ship_once() == 0
+    assert quarantine_path(path).read_bytes() == b"[1]\n"
+    assert shipped_offset(path) == path.stat().st_size
 
 
 def test_a_missing_log_ships_nothing(tmp_path: Path) -> None:

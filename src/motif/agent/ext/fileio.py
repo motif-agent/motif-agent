@@ -63,6 +63,7 @@ def append_owned(
     durable: bool,
     lock_seconds: float | None = None,
     line_end: bytes | None = None,
+    refuse_exposed: bool = True,
 ) -> None:
     """Append to an owner-only file, first ending a torn last line; a failed write is undone."""
     created = not path.exists()
@@ -70,7 +71,7 @@ def append_owned(
     try:
         if lock_seconds is not None and not lock_exclusive_within(descriptor, lock_seconds):
             raise AppendRefused(f"another writer held the lock for {lock_seconds:g}s")
-        exposure = group_or_other_access(descriptor)
+        exposure = group_or_other_access(descriptor) if refuse_exposed else None
         if exposure is not None:
             raise AppendRefused(exposure)
         if created and durable:

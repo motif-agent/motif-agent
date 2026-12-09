@@ -28,7 +28,7 @@
 - dart `statement.parse`·`fetch`의 `division`은 `Division`(`"CFS"`, `"OFS"`) 타입입니다.
 - 언어·지역 팩(ko, en, zh, kr)의 입력 길이 상한을 하나로 맞췄습니다(`packs/_shared/code/limits.py`). 값 하나를 읽는 `parse`·`resolve`·`validate`는 256자, 텍스트를 훑는 `extract`·`detect`와 `hangul`·`text` 변환은 1,000,000자입니다. 전에는 ko 숫자·기간 100자, zh 날짜 64자, en 날짜 256자였고 나머지는 상한이 없었습니다. ko에 적대적 입력 시간 테스트를 더했습니다.
 - `MOT106`(긴 분기 사슬)이 `x.get("키")`와 `"키" in x`로 시험하는 사슬도 잡습니다. 이 형태로 검사를 피하던 en·zh 날짜 읽기를 ko와 같은 `READERS` 함수 표로 바꿨습니다(결과는 같음). `SUBJECT_LIMIT`은 바꿀 수 있는 기본값이라 `DEFAULT_SUBJECT_LIMIT`으로 이름을 바꿨습니다.
-- 같은 일을 하던 코드를 한 곳으로 모았습니다: 소유자 전용 파일 추가 쓰기(`ext/fileio.append_owned`: 감사 JSONL, OTel span 파일, outbox 격리 파일), 이벤트 루프별 semaphore·lock(`core/runs/loops.PerLoop`), 말줄임(`core/text.shortened`), 업스트림 주소 검사(`bridge/transport.bare_origin`), 병렬 실행의 실패 메모. outbox 격리 파일도 이제 그룹·기타 사용자에게 열려 있으면 쓰지 않고, span 파일은 쓰다 실패하면 원래 크기로 되돌립니다. 감사 정책 변경 lock은 여러 스레드에서 처음 만들 때도 하나만 생깁니다.
+- 같은 일을 하던 코드를 한 곳으로 모았습니다: 소유자 전용 파일 추가 쓰기(`ext/fileio.append_owned`: 감사 JSONL, OTel span 파일, outbox 격리 파일), 이벤트 루프별 semaphore·lock(`core/runs/loops.PerLoop`), 말줄임(`core/text.shortened`), 업스트림 주소 검사(`bridge/transport.bare_origin`), 병렬 실행의 실패 메모. span 파일은 쓰다 실패하면 원래 크기로 되돌립니다. 감사 정책 변경 lock은 여러 스레드에서 처음 만들 때도 하나만 생깁니다.
 - 업스트림·origin 주소 오류 메시지가 주소를 되풀이하지 않습니다. 전에는 `https://user:secret@…` 같은 주소의 비밀번호가 `MediatedHttp(origins=…)` 오류에 그대로 나왔습니다.
 - 오류 메시지에 자기 경로를 문자열로 쓰던 104개 모듈이 `MODULE` 상수를 씁니다(메시지는 같음). `scripts/check_style.py`가 자기 경로를 문자열로 직접 쓰는 것을 막습니다.
 - `scripts/new_pack.py`가 기존 팩과 같은 모양을 만듭니다: 테스트 파일은 `test_<팩>_tools.py`이고 선언 전체를 검사하며, 설명과 README 첫 줄은 `<title> <그룹> pack for motif-agent: <summary>`입니다(`--title`, `--summary`; `--description`은 없어짐). `locale` 팩은 `--languages`로 쓰는 언어를 적어야 합니다.

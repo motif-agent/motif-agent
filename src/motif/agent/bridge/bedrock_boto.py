@@ -1,4 +1,5 @@
 import asyncio
+import secrets
 import urllib.parse
 from collections.abc import Callable, Iterator
 from typing import Any, cast
@@ -13,10 +14,10 @@ from motif.agent.bridge.contract import (
 from motif.agent.core.digest import strict_json
 from motif.agent.core.effects import MediatedContext
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
-from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.errors import install_hint
 
 MODULE = "bridge/bedrock_boto.py"
+REQUEST_TOKEN_BYTES = 16
 
 try:
     from botocore.awsrequest import AWSResponse  # type: ignore[import-untyped]
@@ -144,7 +145,7 @@ class MediatedBoto:
     async def _mediate(
         self, ctx: MediatedContext, request: Any, upstream: Send | None = None
     ) -> Any:
-        token = new_id()
+        token = secrets.token_hex(REQUEST_TOKEN_BYTES)
         described = _described(token, request)
         self._pending[token] = (request, upstream or self._upstream or URLLib3Session().send)
         try:

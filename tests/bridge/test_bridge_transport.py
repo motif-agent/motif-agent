@@ -17,6 +17,7 @@ from motif.agent.bridge.transport import (
 )
 from motif.agent.bridge.transport_httpx import HttpxBridge, httpx_transport
 from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.core.runs.ids import CountingIds, ids_from
 
 
 @pytest.mark.parametrize(
@@ -140,6 +141,21 @@ async def test_a_mediated_request_is_inspected_then_forwarded_unchanged() -> Non
     assert sent.headers["x-api-key"] == "secret"
     assert json.loads(sent.content) == {"model": "m"}
     assert seam._pending == {}
+
+
+async def test_request_tokens_stay_secret_when_identifiers_are_counted() -> None:
+    upstream, inspections = Upstream(), Inspections()
+    seam = seam_for(upstream, inspect=inspections)
+    with ids_from(CountingIds(prefix="id")):
+        async with running(seam) as ctx:
+            async with seam.client(ctx) as client:
+                await client.post(f"{API}/v1/messages", json={"model": "m"})
+                await client.post(f"{API}/v1/messages", json={"model": "n"})
+    first, second = (described["token"] for described in inspections.described)
+    assert first != second
+    assert not first.startswith("id")
+    assert len(first) == len(second) == 32
+    int(first, 16)
 
 
 async def test_an_inspector_refusal_stops_the_request_before_upstream() -> None:

@@ -1,6 +1,7 @@
 import asyncio
 import ipaddress
 import os
+import secrets
 import urllib.parse
 import urllib.request
 from collections.abc import Iterable, Mapping
@@ -18,9 +19,9 @@ from motif.agent.bridge.contract import (
 from motif.agent.core.digest import strict_json
 from motif.agent.core.effects import MediatedContext
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
-from motif.agent.core.runs.ids import new_id
 
 MODULE = "bridge/transport.py"
+REQUEST_TOKEN_BYTES = 16
 DECODED_BODY_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding"})
 DEFAULT_PORTS = MappingProxyType({"http": 80, "https": 443})
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
@@ -184,7 +185,7 @@ class MediatedHttp:
             )
 
     async def _mediate(self, ctx: MediatedContext, request: httpx2.Request) -> httpx2.Response:
-        token = new_id()
+        token = secrets.token_hex(REQUEST_TOKEN_BYTES)
         described = _described(token, request)
         self._pending[token] = request
         try:

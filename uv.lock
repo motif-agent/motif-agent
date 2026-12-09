@@ -2028,7 +2028,7 @@ wheels = [
 
 [[package]]
 name = "motif-agent"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "motif-viewer" },
@@ -2258,7 +2258,7 @@ dev = [
 
 [[package]]
 name = "motif-pack-dart"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packs/integration/dart" }
 dependencies = [
     { name = "httpx2" },
@@ -2273,7 +2273,7 @@ requires-dist = [
 
 [[package]]
 name = "motif-pack-en"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packs/language/en" }
 dependencies = [
     { name = "motif-agent" },
@@ -2284,7 +2284,7 @@ requires-dist = [{ name = "motif-agent", editable = "." }]
 
 [[package]]
 name = "motif-pack-finance"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packs/domain/finance" }
 dependencies = [
     { name = "motif-agent" },
@@ -2295,7 +2295,7 @@ requires-dist = [{ name = "motif-agent", editable = "." }]
 
 [[package]]
 name = "motif-pack-hwpx"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packs/format/hwpx" }
 dependencies = [
     { name = "motif-agent" },
@@ -2306,7 +2306,7 @@ requires-dist = [{ name = "motif-agent", editable = "." }]
 
 [[package]]
 name = "motif-pack-ko"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packs/language/ko" }
 dependencies = [
     { name = "motif-agent" },
@@ -2317,7 +2317,7 @@ requires-dist = [{ name = "motif-agent", editable = "." }]
 
 [[package]]
 name = "motif-pack-kr"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packs/locale/kr" }
 dependencies = [
     { name = "motif-agent" },
@@ -2328,7 +2328,7 @@ requires-dist = [{ name = "motif-agent", editable = "." }]
 
 [[package]]
 name = "motif-pack-zh"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packs/language/zh" }
 dependencies = [
     { name = "motif-agent" },

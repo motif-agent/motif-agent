@@ -1,6 +1,6 @@
 [project]
 name = "motif-agent"
-version = "0.2.0"
+version = "0.3.0"
 description = "Contract-based runtime that mediates agent model and tool calls"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -45,21 +45,21 @@ cohere = ["cohere>=5.0", "httpx>=0.28", "httpx2>=2,<3"]
 bedrock = ["boto3>=1.35"]
 ollama = ["ollama>=0.4.7", "httpx>=0.28", "httpx2>=2,<3"]
 fastapi = ["fastapi>=0.110"]
-ko = ["motif-pack-ko==0.2.0"]
-kr = ["motif-pack-kr==0.2.0"]
-zh = ["motif-pack-zh==0.2.0"]
-en = ["motif-pack-en==0.2.0"]
-finance = ["motif-pack-finance==0.2.0"]
-hwpx = ["motif-pack-hwpx==0.2.0"]
-dart = ["motif-pack-dart==0.2.0"]
+ko = ["motif-pack-ko==0.3.0"]
+kr = ["motif-pack-kr==0.3.0"]
+zh = ["motif-pack-zh==0.3.0"]
+en = ["motif-pack-en==0.3.0"]
+finance = ["motif-pack-finance==0.3.0"]
+hwpx = ["motif-pack-hwpx==0.3.0"]
+dart = ["motif-pack-dart==0.3.0"]
 all = [
-    "motif-pack-ko==0.2.0",
-    "motif-pack-kr==0.2.0",
-    "motif-pack-zh==0.2.0",
-    "motif-pack-en==0.2.0",
-    "motif-pack-finance==0.2.0",
-    "motif-pack-hwpx==0.2.0",
-    "motif-pack-dart==0.2.0",
+    "motif-pack-ko==0.3.0",
+    "motif-pack-kr==0.3.0",
+    "motif-pack-zh==0.3.0",
+    "motif-pack-en==0.3.0",
+    "motif-pack-finance==0.3.0",
+    "motif-pack-hwpx==0.3.0",
+    "motif-pack-dart==0.3.0",
 ]
 
 [tool.uv.workspace]

@@ -208,7 +208,7 @@ def test_a_filing_list_is_read_into_records() -> None:
     assert (second.stock_code, second.report_name, second.remark) == (
         None,
         "[기재정정]사업보고서 (2023.12)",
-        "",
+        None,
     )
     assert page.to_dict()["filings"][0] == {
         "corp_code": SAMSUNG,
@@ -242,19 +242,45 @@ def test_no_filings_give_an_empty_page() -> None:
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
-        ({"rcept_dt": "2024031"}, "rcept_dt"),
-        ({"corp_name": 5}, "corp_name: 5 is not text"),
+        ({"rcept_dt": "2024031"}, "rcept_dt: '2024031' is not a YYYYMMDD date"),
+        ({"rcept_dt": "2" * 100}, "rcept_dt: '22222222222222222222' is not a YYYYMMDD date"),
+        ({"rcept_dt": "20240230"}, "rcept_dt: '20240230' is not a YYYYMMDD date"),
+        ({"rcept_dt": 20240312}, "rcept_dt: int value is not text"),
+        ({"corp_name": 5}, "corp_name: int value is not text"),
+        ({"rcept_no": None}, "rcept_no: is missing from a row"),
+        ({"rcept_no": "  "}, "rcept_no: is missing from a row"),
+        ({"corp_code": None}, "corp_code: is missing from a row"),
+        ({"report_nm": ["x" * 100]}, "report_nm: list value is not text"),
     ],
 )
-def test_a_malformed_filing_row_is_refused(changes: dict[str, Any], message: str) -> None:
+def test_a_malformed_filing_row_is_a_response_error(changes: dict[str, Any], message: str) -> None:
     payload = {**FILINGS, "list": [{**FILINGS["list"][0], **changes}]}
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(response.ResponseError, match=f"status invalid: {message}$") as raised:
         filing.parse(payload)
+    assert raised.value.status == "invalid"
+
+
+def test_a_filing_row_without_optional_fields_reads_them_as_none() -> None:
+    row = {"corp_code": SAMSUNG, "rcept_no": "20240312000736", "rm": "", "flr_nm": " "}
+    [found] = filing.parse({"status": "000", "list": [row]}).filings
+    assert found == filing.Filing(
+        corp_code=SAMSUNG,
+        corp_name=None,
+        corp_class=None,
+        stock_code=None,
+        report_name=None,
+        receipt_number="20240312000736",
+        filer=None,
+        receipt_date=None,
+        remark=None,
+    )
+    assert found.to_dict()["receipt_date"] is None
+    assert found.url == "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20240312000736"
 
 
 @pytest.mark.parametrize("value", ["x", True, 1.5])
 def test_malformed_paging_is_refused(value: Any) -> None:
-    with pytest.raises(ValueError, match="total_page"):
+    with pytest.raises(response.ResponseError, match="total_page"):
         filing.parse({**FILINGS, "total_page": value})
 
 
@@ -296,7 +322,7 @@ def test_accounts_are_read_with_decimal_amounts() -> None:
         Decimal("2000"),
         None,
     )
-    assert (half.earlier, half.earlier_term, half.order) == (None, "", None)
+    assert (half.earlier, half.earlier_term, half.order) == (None, None, None)
     assert json_value(separate) == {
         "receipt_number": "20240312000736",
         "year": "2023",
@@ -328,14 +354,38 @@ def test_accounts_are_kept_for_one_division_when_asked() -> None:
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
-        ({"ord": "2a"}, "ord: '2a' is not a whole number"),
-        ({"thstrm_amount": "1,2"}, "amount"),
-        ({"account_nm": 7}, "account_nm: 7 is not text"),
+        ({"ord": "2a"}, "ord: '2a' is not a whole number of 1 to 9 digits"),
+        ({"thstrm_amount": "1,2"}, "thstrm_amount: '1,2' is not an amount"),
+        ({"frmtrm_add_amount": 5}, "frmtrm_add_amount: int value is not text"),
+        ({"account_nm": 7}, "account_nm: int value is not text"),
+        ({"rcept_no": None}, "rcept_no: is missing from a row"),
     ],
 )
-def test_a_malformed_account_row_is_refused(changes: dict[str, Any], message: str) -> None:
-    with pytest.raises(ValueError, match=message):
+def test_a_malformed_account_row_is_a_response_error(changes: dict[str, Any], message: str) -> None:
+    with pytest.raises(response.ResponseError, match=f"status invalid: {message}$"):
         statement.parse({"status": "000", "list": [account_row(**changes)]})
+
+
+def test_an_account_row_without_optional_fields_reads_them_as_none() -> None:
+    [found] = statement.parse({"status": "000", "list": [{"rcept_no": "20240312000736"}]})
+    assert found == statement.Account(
+        receipt_number="20240312000736",
+        year=None,
+        report=None,
+        division=None,
+        statement=None,
+        name=None,
+        order=None,
+        currency=None,
+        current_term=None,
+        current=None,
+        current_cumulative=None,
+        previous_term=None,
+        previous=None,
+        previous_cumulative=None,
+        earlier_term=None,
+        earlier=None,
+    )
 
 
 def test_a_datetime_is_taken_as_its_date() -> None:
@@ -360,7 +410,8 @@ def test_an_empty_page_keeps_its_paging_fields() -> None:
 )
 def test_paging_fields_are_bounded_ascii_whole_numbers(value: Any) -> None:
     with pytest.raises(
-        ValueError, match="^packs/dart/filing.py: total_page: must be a whole number below"
+        response.ResponseError,
+        match="^packs/dart/response.py: status invalid: total_page: .* is not a whole number below",
     ):
         filing.parse({**FILINGS, "total_page": value})
 
@@ -368,7 +419,10 @@ def test_paging_fields_are_bounded_ascii_whole_numbers(value: Any) -> None:
 @pytest.mark.parametrize("order", ["²", "٣", "9" * 5000, "1234567890"])
 def test_an_account_order_is_a_bounded_ascii_whole_number(order: str) -> None:
     payload = {"status": "000", "list": [account_row(ord=order)]}
-    with pytest.raises(ValueError, match="^packs/dart/statement.py: ord: .* 1 to 9 digits"):
+    with pytest.raises(
+        response.ResponseError,
+        match="^packs/dart/response.py: status invalid: ord: .* 1 to 9 digits",
+    ):
         statement.parse(payload)
 
 

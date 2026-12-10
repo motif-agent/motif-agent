@@ -11,7 +11,6 @@ from motif.packs.dart._pack import pack
 from motif.packs.dart.transport import PROVIDER
 
 MODULE = "packs/dart/statement.py"
-MAX_QUOTED = 20
 PATH = "/api/fnlttSinglAcnt.json"
 YEAR = re.compile(r"[0-9]{4}")
 ORDER = re.compile(r"[0-9]{1,9}")
@@ -31,20 +30,20 @@ DIVISIONS = frozenset({"CFS", "OFS"})
 @dataclass(frozen=True)
 class Account:
     receipt_number: str
-    year: str
-    report: str
-    division: str
-    statement: str
-    name: str
+    year: str | None
+    report: str | None
+    division: str | None
+    statement: str | None
+    name: str | None
     order: int | None
-    currency: str
-    current_term: str
+    currency: str | None
+    current_term: str | None
     current: Decimal | None
     current_cumulative: Decimal | None
-    previous_term: str
+    previous_term: str | None
     previous: Decimal | None
     previous_cumulative: Decimal | None
-    earlier_term: str
+    earlier_term: str | None
     earlier: Decimal | None
 
 
@@ -65,43 +64,46 @@ def encode(corp_code: str, year: str | int, report: str) -> dict[str, str]:
     return {"corp_code": corporation.validate(corp_code), "bsns_year": text, "reprt_code": report}
 
 
-def _text(row: Mapping[str, Any], name: str) -> str:
-    value = row.get(name)
-    if value is None:
-        return ""
-    if not isinstance(value, str):
-        raise ValueError(f"{MODULE}: {name}: {value!r} is not text")
-    return value.strip()
+def _order(row: Mapping[str, Any]) -> int | None:
+    order = response.text(row, "ord")
+    if order is None:
+        return None
+    if not ORDER.fullmatch(order):
+        raise response.malformed("ord", order, "is not a whole number of 1 to 9 digits")
+    return int(order)
+
+
+def _amount(row: Mapping[str, Any], name: str) -> Decimal | None:
+    text = response.text(row, name)
+    try:
+        return amount.parse(text)
+    except ValueError:
+        raise response.malformed(name, text, "is not an amount") from None
 
 
 def _account(row: Mapping[str, Any]) -> Account:
-    order = _text(row, "ord")
-    if order and not ORDER.fullmatch(order):
-        raise ValueError(
-            f"{MODULE}: ord: {order[:MAX_QUOTED]!r} is not a whole number of 1 to 9 digits"
-        )
     return Account(
-        receipt_number=_text(row, "rcept_no"),
-        year=_text(row, "bsns_year"),
-        report=_text(row, "reprt_code"),
-        division=_text(row, "fs_div"),
-        statement=_text(row, "sj_div"),
-        name=_text(row, "account_nm"),
-        order=int(order) if order else None,
-        currency=_text(row, "currency"),
-        current_term=_text(row, "thstrm_nm"),
-        current=amount.parse(_text(row, "thstrm_amount")),
-        current_cumulative=amount.parse(_text(row, "thstrm_add_amount")),
-        previous_term=_text(row, "frmtrm_nm"),
-        previous=amount.parse(_text(row, "frmtrm_amount")),
-        previous_cumulative=amount.parse(_text(row, "frmtrm_add_amount")),
-        earlier_term=_text(row, "bfefrmtrm_nm"),
-        earlier=amount.parse(_text(row, "bfefrmtrm_amount")),
+        receipt_number=response.required(row, "rcept_no"),
+        year=response.text(row, "bsns_year"),
+        report=response.text(row, "reprt_code"),
+        division=response.text(row, "fs_div"),
+        statement=response.text(row, "sj_div"),
+        name=response.text(row, "account_nm"),
+        order=_order(row),
+        currency=response.text(row, "currency"),
+        current_term=response.text(row, "thstrm_nm"),
+        current=_amount(row, "thstrm_amount"),
+        current_cumulative=_amount(row, "thstrm_add_amount"),
+        previous_term=response.text(row, "frmtrm_nm"),
+        previous=_amount(row, "frmtrm_amount"),
+        previous_cumulative=_amount(row, "frmtrm_add_amount"),
+        earlier_term=response.text(row, "bfefrmtrm_nm"),
+        earlier=_amount(row, "bfefrmtrm_amount"),
     )
 
 
 def parse(payload: Any, *, division: Division | None = None) -> tuple[Account, ...]:
-    """Read a ``fnlttSinglAcnt.json`` response; status ``013`` gives no accounts."""
+    """Read ``fnlttSinglAcnt.json``; status ``013`` gives none; bad fields raise ResponseError."""
     wanted = _division(division)
     accounts = (_account(row) for row in response.extract(payload))
     return tuple(found for found in accounts if wanted is None or found.division == wanted)

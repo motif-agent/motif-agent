@@ -22,14 +22,14 @@ MAX_COUNT = 100
 @dataclass(frozen=True)
 class Filing:
     corp_code: str
-    corp_name: str
-    corp_class: str
+    corp_name: str | None
+    corp_class: str | None
     stock_code: str | None
-    report_name: str
+    report_name: str | None
     receipt_number: str
-    filer: str
-    receipt_date: date
-    remark: str
+    filer: str | None
+    receipt_date: date | None
+    remark: str | None
 
     @property
     def url(self) -> str:
@@ -44,7 +44,7 @@ class Filing:
             "report_name": self.report_name,
             "receipt_number": self.receipt_number,
             "filer": self.filer,
-            "receipt_date": self.receipt_date.isoformat(),
+            "receipt_date": None if self.receipt_date is None else self.receipt_date.isoformat(),
             "remark": self.remark,
             "url": self.url,
         }
@@ -109,42 +109,41 @@ def encode(
     return query
 
 
-def _text(row: Mapping[str, Any], name: str) -> str:
-    value = row.get(name)
-    if value is None:
-        return ""
-    if not isinstance(value, str):
-        raise ValueError(f"{MODULE}: {name}: {value!r} is not text")
-    return value.strip()
-
-
 def _whole(payload: Mapping[str, Any], name: str, default: int) -> int:
     value = payload.get(name, default)
     if isinstance(value, str) and WHOLE.fullmatch(value):
         return int(value)
     if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < MAX_WHOLE:
         return value
-    raise ValueError(
-        f"{MODULE}: {name}: must be a whole number below {MAX_WHOLE}, as digits or an integer"
-    )
+    raise response.malformed(name, value, f"is not a whole number below {MAX_WHOLE}")
+
+
+def _received(row: Mapping[str, Any]) -> date | None:
+    text = response.text(row, "rcept_dt")
+    if text is None:
+        return None
+    try:
+        return _day(text, "rcept_dt")
+    except ValueError:
+        raise response.malformed("rcept_dt", text, "is not a YYYYMMDD date") from None
 
 
 def _filing(row: Mapping[str, Any]) -> Filing:
     return Filing(
-        corp_code=_text(row, "corp_code"),
-        corp_name=_text(row, "corp_name"),
-        corp_class=_text(row, "corp_cls"),
-        stock_code=_text(row, "stock_code") or None,
-        report_name=_text(row, "report_nm"),
-        receipt_number=_text(row, "rcept_no"),
-        filer=_text(row, "flr_nm"),
-        receipt_date=_day(_text(row, "rcept_dt"), "rcept_dt"),
-        remark=_text(row, "rm"),
+        corp_code=response.required(row, "corp_code"),
+        corp_name=response.text(row, "corp_name"),
+        corp_class=response.text(row, "corp_cls"),
+        stock_code=response.text(row, "stock_code"),
+        report_name=response.text(row, "report_nm"),
+        receipt_number=response.required(row, "rcept_no"),
+        filer=response.text(row, "flr_nm"),
+        receipt_date=_received(row),
+        remark=response.text(row, "rm"),
     )
 
 
 def parse(payload: Any) -> FilingPage:
-    """Read ``list.json``; status ``013`` gives an empty page; paging fields are kept as given."""
+    """Read ``list.json``; ``013`` gives an empty page; bad fields raise ResponseError."""
     filings = tuple(_filing(row) for row in response.extract(payload))
     return FilingPage(
         filings,

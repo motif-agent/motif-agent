@@ -8,6 +8,8 @@ from typing import Any
 
 import pytest
 
+from hypothesis_support import run_machine
+from journal_model_support import JournalMachine
 from motif.agent.core.digest import snapshot_of
 from motif.agent.core.effects.errors import (
     DefinitelyNotExecuted,
@@ -52,6 +54,7 @@ def _fixed_clock() -> datetime:
 class JournalHarness:
     journal: EffectJournal
     expire: Callable[[], None]
+    reopen: Callable[[EffectJournal], EffectJournal] | None = None
 
     @property
     def process_local(self) -> bool:
@@ -150,8 +153,12 @@ class Rig:
         return await self.effects.retry(self.operation(), snapshot_of(PAYLOAD), effect_id=effect_id)
 
 
-def rig(journal: EffectJournal, mode: RecoveryMode = RecoveryMode.IDEMPOTENT_KEY) -> Rig:
-    remote = Remote()
+def rig(
+    journal: EffectJournal,
+    mode: RecoveryMode = RecoveryMode.IDEMPOTENT_KEY,
+    remote: Remote | None = None,
+) -> Rig:
+    remote = Remote() if remote is None else remote
     runs = OpenRuns()
     kernel = Kernel(
         adapters={ROUTE: remote},
@@ -193,6 +200,8 @@ def has_trustworthy_evidence(history: Sequence[EffectState], refusals: Sequence[
 FAULT_POINTS = (None, S.INTENT_RECORDED, S.AUTHORIZED, S.DISPATCHED, "settle")
 SETTLE_STATES = (S.CONFIRMED, S.FAILED, S.UNKNOWN)
 PHASES = ("first", "after_unknown", "after_failed")
+MODEL_EXAMPLES = 25
+MODEL_STEPS = 30
 
 
 def _cases() -> list[tuple[str, Behaviour, Any, bool]]:
@@ -226,6 +235,9 @@ def _expected_final(
 
 
 class JournalContract:
+    def test_every_call_agrees_with_a_model_of_the_journal(self, harness: JournalHarness) -> None:
+        run_machine(lambda: JournalMachine(harness), MODEL_EXAMPLES, steps=MODEL_STEPS)
+
     def test_begin_records_the_intent_and_a_second_begin_is_refused(
         self, harness: JournalHarness
     ) -> None:

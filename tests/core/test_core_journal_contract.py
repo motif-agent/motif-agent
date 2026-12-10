@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from journal_contract import JournalContract, JournalHarness
+from motif.agent.core.effects.journal import EffectJournal
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.ext.storage.journal import FileEffectJournal
 
@@ -21,9 +22,17 @@ class TestInMemoryJournalContract(JournalContract):
 class TestFileEffectJournalContract(JournalContract):
     @pytest.fixture
     def harness(self, tmp_path: Path) -> Iterator[JournalHarness]:
-        journal = FileEffectJournal(tmp_path / "effects.log")
-        yield JournalHarness(journal, expire=_no_leases)
-        journal.close()
+        path = tmp_path / "effects.log"
+
+        def reopen(journal: EffectJournal) -> EffectJournal:
+            assert isinstance(journal, FileEffectJournal)
+            journal.close()
+            return FileEffectJournal(path)
+
+        harness = JournalHarness(FileEffectJournal(path), expire=_no_leases, reopen=reopen)
+        yield harness
+        assert isinstance(harness.journal, FileEffectJournal)
+        harness.journal.close()
 
 
 def test_a_reopened_file_journal_replays_the_histories_recovery_wrote(tmp_path: Path) -> None:

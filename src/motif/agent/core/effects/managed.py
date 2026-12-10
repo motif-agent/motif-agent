@@ -96,6 +96,8 @@ class ManagedEffect:
     async def retry(
         self, operation: Operation, payload: Snapshot, *, effect_id: str
     ) -> EffectOutcome:
+        if await self._access.read(lambda: self._journal.state_of(effect_id)) is None:
+            raise RetryNotSafe(f"{MODULE}: effect: '{effect_id}' has no record to retry")
         state, meta = await self._access.read(lambda: self._read(effect_id))
         retryable = state is EffectState.FAILED or (
             state is EffectState.UNKNOWN and meta.recovery is RecoveryMode.IDEMPOTENT_KEY

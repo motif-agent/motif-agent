@@ -10,6 +10,7 @@ from motif.agent.core.effects.errors import (
     DefinitelyNotExecuted,
     IllegalTransition,
     JournalUnavailable,
+    RetryNotSafe,
 )
 from motif.agent.core.effects.managed import ManagedEffect
 from motif.agent.core.effects.memory import InMemoryJournal
@@ -228,3 +229,9 @@ async def test_a_second_manager_on_the_same_journal_does_not_recover_a_running_c
     assert other.recover() == {}
     gate.set()
     assert (await running).state is S.CONFIRMED
+
+
+async def test_a_retry_of_an_effect_with_no_record_is_refused_as_unsafe() -> None:
+    effects, key = managed(InMemoryJournal(), Remote())
+    with pytest.raises(RetryNotSafe, match="'missing' has no record to retry"):
+        await effects.retry(operation(key), snapshot_of(PAYLOAD), effect_id="missing")

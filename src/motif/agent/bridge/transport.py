@@ -224,6 +224,8 @@ class MediatedHttp:
         if self._inspect is not None:
             self._inspect(seen)
         response = await self._upstream.handle_async_request(request)
+        # Why: the reply is read whole because it is the mediated call's result: the effect
+        # settles before the SDK sees a byte, and the size bound covers the whole body.
         try:
             body = await _bounded_body(response, self._max_bytes)
         finally:

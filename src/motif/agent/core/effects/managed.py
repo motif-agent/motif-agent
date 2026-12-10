@@ -265,6 +265,8 @@ class ManagedEffect:
     def _may_abandon(self, slot: EffectSlot, effect_id: str) -> bool:
         """Only an undispatched slot of a process-local journal that no other call holds."""
         holders = self._in_flight[slot.journal_id] - (slot.journal_id == effect_id)
+        # Why: _in_flight counts only this process; in a shared journal another process may
+        # hold the slot, so only a process-local journal may abandon it.
         return (
             closing_path(slot.history) == (EffectState.ABANDONED,)
             and is_process_local(self._journal)

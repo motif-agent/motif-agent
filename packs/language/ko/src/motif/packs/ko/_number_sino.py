@@ -99,6 +99,8 @@ def _big_unit(state: State, token: str) -> State | str:
     unit = BIG_UNITS[token]
     if unit >= state.last_big:
         return f"repeats or reverses {token}"
+    # Why: a bare big unit counts one (만 is 10000) only at the start; after 억, a bare 만
+    # more likely lost its count, so it is refused rather than read as 억 + 만.
     implied = state.current is None and state.last_small == ABOVE_SMALL_UNITS
     if implied and state.total:
         return f"needs a count before {token}"

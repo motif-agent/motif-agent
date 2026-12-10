@@ -21,6 +21,8 @@ ONE_DIRECTIVE = (
     r")"
 )
 DIRECTIVE = re.compile(rf"{ONE_DIRECTIVE}(?:\s+{ONE_DIRECTIVE})*\s*")
+WHY_COMMENT = re.compile(r"# Why: \S.*")
+CONTINUED = re.compile(r"# \S.*")
 TOOL_DESCRIPTIONS = "_tools.py"
 CLOCK_READS = frozenset({"now", "today", "utcnow"})
 CLOCK_CLASSES = frozenset({"date", "datetime"})
@@ -53,9 +55,24 @@ def python_files(*trees: Path) -> Iterator[Path]:
 
 def comment_problems(path: Path) -> Iterator[str]:
     source = path.read_text(encoding="utf-8")
+    lines = source.splitlines()
+    reason_ends = 0
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
-        if token.type == tokenize.COMMENT and not DIRECTIVE.fullmatch(token.string):
-            yield f"{relative(path)}:{token.start[0]}: a comment; name and structure explain code"
+        if token.type != tokenize.COMMENT:
+            continue
+        row, column = token.start
+        alone = not lines[row - 1][:column].strip()
+        if WHY_COMMENT.fullmatch(token.string):
+            reason_ends = row if alone else 0
+            continue
+        if alone and reason_ends and row == reason_ends + 1 and CONTINUED.fullmatch(token.string):
+            reason_ends = row
+            continue
+        if not DIRECTIVE.fullmatch(token.string):
+            yield (
+                f"{relative(path)}:{row}: a comment; name and structure explain code, and "
+                "only a non-obvious reason is written, as '# Why: ...'"
+            )
 
 
 def noqa_problems(path: Path) -> Iterator[str]:
@@ -470,9 +487,7 @@ def main() -> int:
         print(f"warn {warning}")
     failures = problems()
     if not failures:
-        print(
-            "ok  no comments, one-line docstrings, error prefixes, clocks, floats, constants, tests"
-        )
+        print("ok  comments, one-line docstrings, error prefixes, clocks, floats, constants, tests")
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     return 1 if failures else 0

@@ -382,6 +382,8 @@ class Context:
         async with run_audit.opening:
             if run_audit.started:
                 return False
+            # Why: set only after RUN_STARTED is written, under the lock: concurrent branches
+            # wait for it, and a failed write is tried again instead of skipped.
             await self._audit(AuditEventType.RUN_STARTED, attributes=attributes)
             run_audit.started = True
             return True

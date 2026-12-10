@@ -59,6 +59,27 @@ def test_evaluate_computes_exact_decimals(expression: str, expected: str) -> Non
     assert str(result) == expected
 
 
+@pytest.mark.parametrize(
+    ("expression", "variables", "expected"),
+    [
+        ("0*-1", {}, "0"),
+        ("-0", {}, "0"),
+        ("round(-0.4)", {}, "0"),
+        ("trunc(-0.5)", {}, "0"),
+        ("ceil(-0.04, 1)", {}, "0.0"),
+        ("-0.00 * 3", {}, "0.00"),
+        ("zero", {"zero": "-0"}, "0"),
+        ("zero / 7", {"zero": Decimal("-0.0")}, "0.0"),
+    ],
+)
+def test_evaluate_never_returns_negative_zero(
+    expression: str, variables: dict[str, Decimal | int | str], expected: str
+) -> None:
+    result = evaluate(expression, variables)
+    assert str(result) == expected
+    assert not result.is_signed()
+
+
 def test_evaluate_reads_variables_as_exact_numbers() -> None:
     variables: dict[str, Decimal | int | str] = {
         "price": "19.99",

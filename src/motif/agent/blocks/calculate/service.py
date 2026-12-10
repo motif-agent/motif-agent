@@ -206,6 +206,10 @@ def parsed(expression: str) -> tuple[str, ast.expr]:
         raise refused("expression", "is not a valid arithmetic expression") from error
 
 
+def unsigned_zero(number: Decimal) -> Decimal:
+    return number.copy_abs() if number.is_zero() else number
+
+
 def evaluate(expression: str, variables: Mapping[str, Number]) -> Decimal:
     """Division and powers round to ``PRECISION`` digits; anything else that would is refused."""
     arithmetic = Context(
@@ -216,7 +220,7 @@ def evaluate(expression: str, variables: Mapping[str, Number]) -> Decimal:
     source, body = parsed(expression)
     scope = Scope(source, exact_variables(variables), arithmetic, exact)
     try:
-        return number_of(body, scope, 1)
+        return unsigned_zero(number_of(body, scope, 1))
     except (Overflow, Underflow) as error:
         raise refused("expression", "cannot be computed as a finite decimal") from error
     except Inexact as error:

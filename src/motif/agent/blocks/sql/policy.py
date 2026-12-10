@@ -135,9 +135,7 @@ def present_parts(node: exp.Expr) -> set[str]:
     }
 
 
-def writes_or_hides_a_statement(
-    node: exp.Expr, statement_words: frozenset[str] = STATEMENT_WORDS
-) -> bool:
+def writes_or_hides_a_statement(node: exp.Expr, statement_words: frozenset[str]) -> bool:
     if isinstance(node, exp.CTE):
         return not isinstance(node.this, exp.Query)
     if isinstance(node, exp.Query):
@@ -162,7 +160,7 @@ def takes_a_lock(table: exp.Table) -> bool:
     )
 
 
-def reads_only(statement: exp.Expr, statement_words: frozenset[str] = STATEMENT_WORDS) -> bool:
+def reads_only(statement: exp.Expr, statement_words: frozenset[str]) -> bool:
     outermost = statement
     while isinstance(outermost, exp.Subquery):
         outermost = outermost.this

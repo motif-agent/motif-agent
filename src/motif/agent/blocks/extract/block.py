@@ -25,7 +25,7 @@ def types_of(types: Sequence[EntityType | str]) -> tuple[EntityType, ...]:
 
 
 def declared_patterns(
-    types: Sequence[EntityType], patterns: Patterns | None, library: Patterns | None = None
+    types: Sequence[EntityType], patterns: Patterns | None, library: Patterns | None
 ) -> Patterns | None:
     if patterns is not None and not set(patterns) <= {entity_type.name for entity_type in types}:
         raise ValueError(f"{MODULE}: patterns: name a type that is not a candidate")

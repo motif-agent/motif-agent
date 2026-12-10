@@ -75,7 +75,7 @@ def request_payload(request: ModelRequest) -> dict[str, Any]:
     return payload
 
 
-def object_schema(properties: Mapping[str, Any], required: Sequence[str] = ()) -> dict[str, Any]:
+def object_schema(properties: Mapping[str, Any], required: Sequence[str]) -> dict[str, Any]:
     return {"type": "object", "properties": dict(properties), "required": list(required)}
 
 

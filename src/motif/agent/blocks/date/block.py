@@ -19,7 +19,7 @@ def require_consistent_arguments(
     model: ModelProvider | None,
     prompt: str | None,
     attempts: int,
-    rules: DateRules | None = None,
+    rules: DateRules | None,
 ) -> None:
     if not expression.strip():
         raise ValueError(f"{MODULE}: expression: must not be empty")

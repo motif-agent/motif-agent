@@ -32,7 +32,7 @@ class ParsedDocument:
     pages: tuple[ParsedPage, ...]
 
 
-def valid_source(source: bytes, media_type: str, accepted: frozenset[str] = MEDIA_TYPES) -> None:
+def valid_source(source: bytes, media_type: str, accepted: frozenset[str]) -> None:
     if not isinstance(source, bytes) or not 0 < len(source) <= MAX_BYTES:
         raise ValueError(f"{MODULE}: source: invalid byte size")
     if media_type not in accepted:

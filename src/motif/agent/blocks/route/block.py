@@ -52,10 +52,10 @@ def require_consistent_arguments(
     rules: Sequence[RouteRule],
     minimum_confidence: float | None,
     destinations: Collection[str] | None,
-    model: ModelProvider | None = None,
-    prompt: str | None = None,
-    text: str | Mapping[str, Any] | None = None,
-    attempts: int = 1,
+    model: ModelProvider | None,
+    prompt: str | None,
+    text: str | Mapping[str, Any] | None,
+    attempts: int,
 ) -> None:
     if not isinstance(classification, Classification):
         raise ValueError(f"{MODULE}: classification: must be a Classification")

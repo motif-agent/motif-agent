@@ -127,6 +127,8 @@ async def test_citation_with_a_substantial_quote_passes(quote: str) -> None:
 async def test_citation_with_an_unknown_quote_fails() -> None:
     verifier = CitationVerifier("citation", DOCUMENTS)
     assert await verdict_of(verifier, cited("revenue fell sharply")) is Verdict.FAIL
+    assert await verdict_of(verifier, cited("revenue grew by 1")) is Verdict.FAIL
+    assert await verdict_of(verifier, cited("quarterly revenue gr")) is Verdict.FAIL
     assert await verdict_of(verifier, cited(None)) is Verdict.FAIL
 
 

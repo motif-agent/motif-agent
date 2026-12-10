@@ -10,6 +10,8 @@ WORD_CHARACTER = re.compile(r"\w")
 EVIDENCE_NOT_FOUND = "evidence_not_found"
 QUOTE_TOO_SHORT = "quote_too_short"
 QUOTE_MISMATCH = "quote_mismatch"
+JOINING_SCRIPTS = frozenset({"LATIN", "GREEK", "CYRILLIC"})
+SCRIPT_NAME_WORDS = 2
 
 
 class EvidenceConflict(ValueError): ...
@@ -32,9 +34,40 @@ def citation_problem(evidence_id: str, quote: str, documents: Mapping[str, str])
         return EVIDENCE_NOT_FOUND
     if not is_substantial(quote):
         return QUOTE_TOO_SHORT
-    if comparable_text(quote) not in documents[evidence_id]:
+    if not occurs_whole(comparable_text(quote), documents[evidence_id]):
         return QUOTE_MISMATCH
     return None
+
+
+def is_joining(character: str) -> bool:
+    """A digit, or a letter of a script that separates words with spaces, continues a word."""
+    if character.isdecimal():
+        return True
+    words = unicodedata.name(character, "").split()[:SCRIPT_NAME_WORDS]
+    return character.isalpha() and not JOINING_SCRIPTS.isdisjoint(words)
+
+
+def cuts_between(before: str, after: str) -> bool:
+    if unicodedata.category(after).startswith("M"):
+        return True
+    return is_joining(before) and is_joining(after)
+
+
+def has_clean_edges(quote: str, document: str, start: int) -> bool:
+    end = start + len(quote)
+    if start > 0 and cuts_between(document[start - 1], quote[0]):
+        return False
+    return not (end < len(document) and cuts_between(quote[-1], document[end]))
+
+
+def occurs_whole(quote: str, document: str) -> bool:
+    """True when the quote occurs in the document without cutting a word or a number."""
+    start = document.find(quote)
+    while start >= 0:
+        if has_clean_edges(quote, document, start):
+            return True
+        start = document.find(quote, start + 1)
+    return False
 
 
 def is_document(value: Any) -> bool:

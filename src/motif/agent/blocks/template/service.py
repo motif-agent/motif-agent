@@ -19,10 +19,6 @@ def parsed(template: str) -> Template:
     return parsed_template
 
 
-def placeholders(template: str) -> tuple[str, ...]:
-    return tuple(parsed(template).get_identifiers())
-
-
 def rendered(template: str, values: Mapping[str, object]) -> str:
     parsed_template = parsed(template)
     names = parsed_template.get_identifiers()

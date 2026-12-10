@@ -35,7 +35,7 @@ async def sql_by_model(
     ctx: Context,
     model: ModelProvider,
     question: str,
-    prompt: str,
+    prompt: str | None,
     policy: SqlPolicy,
     schema: Mapping[str, Any],
     *,

@@ -52,7 +52,5 @@ async def resolve(
     resolved = (rules or resolve_by_iso)(expression, today)
     if resolved is not None or model is None:
         return ResolvedDate(resolved, "rules")
-    answered = await resolve_by_model(
-        ctx, model, expression, today, prompt or "", attempts=attempts
-    )
+    answered = await resolve_by_model(ctx, model, expression, today, prompt, attempts=attempts)
     return ResolvedDate(answered, "model")

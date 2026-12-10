@@ -99,7 +99,7 @@ class GroundingVerifier:
         self.dimension_id = dimension_id
         self.verifier_id = verifier_id
         self._judge = judge
-        self._prompt = prompt
+        self._prompt = prompt or GROUNDING_PROMPT
         self._field = field
 
     async def verify(
@@ -111,7 +111,7 @@ class GroundingVerifier:
             "subject": part_of(subject.value, self._field),
             "evidence": [snapshot.value for snapshot in evidence],
         }
-        request = ModelRequest(self._prompt or GROUNDING_PROMPT, judged, {}, GROUNDING_SCHEMA)
+        request = ModelRequest(self._prompt, judged, {}, GROUNDING_SCHEMA)
         payload = request_payload(request)
         judgement = await calls.invoke(self._judge.name, MODEL_ACTION, payload)
         grounded = judgement.get(GROUNDED_FIELD) if isinstance(judgement, dict) else None

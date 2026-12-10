@@ -12,12 +12,14 @@ MODULE = "blocks/state/service.py"
 STATE_FIELDS = frozenset({"slots", "turn"})
 
 
-def json_copy_or_none(value: Any) -> tuple[Any] | None:
+def slot_copy(name: str, value: Any) -> Any:
     try:
         copied = json_copy(value)
-    except (TypeError, ValueError):
-        return None
-    return (copied,) if copied == value else None
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"{MODULE}: slots: '{name}' is not a JSON value") from error
+    if copied != value:
+        raise ValueError(f"{MODULE}: slots: '{name}' is not a JSON value")
+    return copied
 
 
 @dataclass(frozen=True)
@@ -32,10 +34,7 @@ class DialogueState:
         for name, value in self.slots.items():
             if not isinstance(name, str):
                 raise ValueError(f"{MODULE}: slots: names must be strings")
-            copied = json_copy_or_none(value)
-            if copied is None:
-                raise ValueError(f"{MODULE}: slots: '{name}' is not a JSON value")
-            owned[name] = copied[0]
+            owned[name] = slot_copy(name, value)
         object.__setattr__(self, "slots", MappingProxyType(owned))
         if isinstance(self.turn, bool) or not isinstance(self.turn, int) or self.turn < 0:
             raise ValueError(f"{MODULE}: turn: must be a non-negative integer")

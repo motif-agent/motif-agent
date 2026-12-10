@@ -63,6 +63,11 @@ class Extraction:
         return next(iter(self.of(type_name)), None)
 
 
+def has_unique_names(types: Sequence[EntityType]) -> bool:
+    """Names compare after trimming and case folding, as the model's answers are matched."""
+    return len({comparable(entity_type.name) for entity_type in types}) == len(types)
+
+
 def distinct_in_reading_order(entities: Iterable[Entity]) -> tuple[Entity, ...]:
     distinct: dict[tuple[str, int, int], Entity] = {}
     for entity in entities:
@@ -200,7 +205,7 @@ async def extract_by_model(
     model: ModelProvider,
     text: str,
     types: Sequence[EntityType],
-    prompt: str,
+    prompt: str | None,
     *,
     attempts: int,
 ) -> tuple[Entity, ...]:

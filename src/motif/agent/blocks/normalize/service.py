@@ -11,12 +11,12 @@ type NormalizeStep = Callable[[str], str]
 CONTROL_CATEGORY = "Cc"
 
 
-def _normalize_unicode(text: str) -> str:
+def normalized_unicode(text: str) -> str:
     """NFKC only; a language whose letters NFKC changes brings its own step."""
     return unicodedata.normalize("NFKC", text)
 
 
-def _remove_control_characters(text: str) -> str:
+def without_control_characters(text: str) -> str:
     return "".join(
         character
         for character in text
@@ -24,15 +24,15 @@ def _remove_control_characters(text: str) -> str:
     )
 
 
-def _collapse_whitespace(text: str) -> str:
+def collapsed_whitespace(text: str) -> str:
     return " ".join(text.split())
 
 
 STEPS: Mapping[str, NormalizeStep] = MappingProxyType(
     {
-        "unicode": _normalize_unicode,
-        "control": _remove_control_characters,
-        "whitespace": _collapse_whitespace,
+        "unicode": normalized_unicode,
+        "control": without_control_characters,
+        "whitespace": collapsed_whitespace,
     }
 )
 DEFAULT_STEPS: tuple[NormalizeStep, ...] = (STEPS["unicode"], STEPS["control"], STEPS["whitespace"])

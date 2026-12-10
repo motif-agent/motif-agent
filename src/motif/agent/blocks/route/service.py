@@ -90,7 +90,7 @@ async def route_by_model(
     ctx: Context,
     model: ModelProvider,
     text: str | Mapping[str, Any],
-    prompt: str,
+    prompt: str | None,
     candidates: Sequence[str],
     attempts: int,
 ) -> RoutingResult:

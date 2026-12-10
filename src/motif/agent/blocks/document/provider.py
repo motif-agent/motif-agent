@@ -65,12 +65,12 @@ class ParserProvider(JsonProvider):
                 raise ValueError(f"{MODULE}: media_type: PDF required")
             loop = asyncio.get_running_loop()
             if executor is not None:
-                return await loop.run_in_executor(executor, _convert_pdf, request)
+                return await loop.run_in_executor(executor, converted_pdf, request)
             worker = ProcessPoolExecutor(
                 max_workers=1, mp_context=multiprocessing.get_context("spawn")
             )
             try:
-                return await loop.run_in_executor(worker, _convert_pdf, request)
+                return await loop.run_in_executor(worker, converted_pdf, request)
             finally:
                 await asyncio.to_thread(worker.shutdown, cancel_futures=True)
 
@@ -81,7 +81,7 @@ class ParserProvider(JsonProvider):
         """Read PDF pages as Markdown with Docling in a thread."""
 
         async def parse(request: ParseRequest) -> Mapping[str, Any]:
-            return await asyncio.to_thread(_convert_with_docling, request)
+            return await asyncio.to_thread(converted_with_docling, request)
 
         return cls(name, parse)
 
@@ -105,7 +105,7 @@ async def read_document(
     return object_response(response, ParseResponseInvalid, MODULE)
 
 
-def _parser_module(module: str, extra: str) -> Any:
+def parser_module(module: str, extra: str) -> Any:
     try:
         return importlib.import_module(module)
     except ModuleNotFoundError as error:
@@ -114,8 +114,8 @@ def _parser_module(module: str, extra: str) -> Any:
         raise ImportError(f"{MODULE}: {module}: {install_hint(extra)}") from error
 
 
-def _convert_pdf(request: ParseRequest) -> Mapping[str, Any]:
-    pymupdf = _parser_module("pymupdf", "pymupdf")
+def converted_pdf(request: ParseRequest) -> Mapping[str, Any]:
+    pymupdf = parser_module("pymupdf", "pymupdf")
     with pymupdf.open(stream=request.source, filetype="pdf") as document:
         if document.needs_pass or not 1 <= len(document) <= MAX_PAGES:
             raise ValueError(f"{MODULE}: document: invalid page count or encryption")
@@ -127,11 +127,11 @@ def _convert_pdf(request: ParseRequest) -> Mapping[str, Any]:
         }
 
 
-def _convert_with_docling(request: ParseRequest) -> Mapping[str, Any]:
+def converted_with_docling(request: ParseRequest) -> Mapping[str, Any]:
     if request.media_type != "application/pdf":
         raise ValueError(f"{MODULE}: media_type: PDF required")
-    models = _parser_module("docling.datamodel.base_models", "docling")
-    converter = _parser_module("docling.document_converter", "docling")
+    models = parser_module("docling.datamodel.base_models", "docling")
+    converter = parser_module("docling.document_converter", "docling")
     stream = models.DocumentStream(name="document.pdf", stream=BytesIO(request.source))
     result = converter.DocumentConverter().convert(stream, max_num_pages=MAX_PAGES)
     document = result.document

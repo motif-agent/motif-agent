@@ -3,7 +3,7 @@ import pytest
 from block_fakes import running
 from motif.agent.blocks import template
 from motif.agent.blocks.template import TemplateInvalid
-from motif.agent.blocks.template.service import placeholders, rendered
+from motif.agent.blocks.template.service import rendered
 
 
 def test_render_substitutes_every_placeholder_as_text() -> None:
@@ -39,13 +39,6 @@ def test_render_reports_every_missing_value(values: dict[str, object], missing: 
 def test_malformed_templates_are_refused(template: str) -> None:
     with pytest.raises(TemplateInvalid, match="malformed placeholder"):
         rendered(template, {"name": "x"})
-    with pytest.raises(TemplateInvalid):
-        placeholders(template)
-
-
-def test_placeholders_lists_each_name_once_in_order() -> None:
-    assert placeholders("$b $a ${b} $$c") == ("b", "a")
-    assert placeholders("no placeholders") == ()
 
 
 async def test_template_render_block_runs_in_the_runtime() -> None:

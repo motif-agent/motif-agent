@@ -44,20 +44,6 @@ class ResolvedDate:
         }
 
 
-ISO_EXPRESSION = re.compile(r"\s*([0-9]{4})-([0-9]{2})-([0-9]{2})\s*")
-
-
-def resolve_by_iso(expression: str, today: date) -> date | None:
-    """Rules for any language: only a whole ISO 8601 date such as 2026-03-01."""
-    found = ISO_EXPRESSION.fullmatch(expression)
-    if found is None:
-        return None
-    try:
-        return date(*(int(part) for part in found.groups()))
-    except ValueError:
-        return None
-
-
 def iso_date(value: Any) -> date | None:
     if not isinstance(value, str) or not ISO_DATE.fullmatch(value):
         return None
@@ -65,6 +51,11 @@ def iso_date(value: Any) -> date | None:
         return date.fromisoformat(value)
     except ValueError:
         return None
+
+
+def resolve_by_iso(expression: str, today: date) -> date | None:
+    """Rules for any language: only a whole ISO 8601 date such as 2026-03-01."""
+    return iso_date(expression.strip())
 
 
 def answered_date(response: Mapping[str, Any]) -> date | None:
@@ -83,7 +74,7 @@ async def resolve_by_model(
     model: ModelProvider,
     expression: str,
     today: date,
-    prompt: str,
+    prompt: str | None,
     *,
     attempts: int,
 ) -> date | None:

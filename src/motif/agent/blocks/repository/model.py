@@ -36,8 +36,7 @@ TASKS_NOT_FOR_CHAT = MappingProxyType(
         EMBED_TASK: "cannot answer embedding requests; pass an embedding_model as the embedder",
         PARSE_TASK: (
             "cannot read document bytes as text; pass a ParserProvider such as "
-            "ParserProvider.pymupdf() "
-            "or a ModelProvider for a model that reads documents"
+            "ParserProvider.pymupdf() or a ModelProvider for a model that reads documents"
         ),
     }
 )

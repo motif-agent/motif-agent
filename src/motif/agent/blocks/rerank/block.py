@@ -17,9 +17,9 @@ from motif.agent.blocks.rerank.service import ranked_documents, valid_documents
 from motif.agent.sdk import Context, block
 
 DEFAULT_PROMPT = (
-    "Rank every input document for relevance to the query. "
-    "Return a JSON object with 'scores' mapping every original document id "
-    "to a finite numerical relevance score. Do not add or omit ids."
+    "Rank every input document for relevance to the query. Return a JSON object with 'scores' "
+    "mapping every original document id to a finite numerical relevance score. Do not add or "
+    "omit ids."
 )
 
 

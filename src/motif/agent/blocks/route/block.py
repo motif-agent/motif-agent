@@ -10,7 +10,7 @@ from motif.agent.sdk import Context, block
 MODULE = "blocks/route/block.py"
 
 
-def _require_destinations(
+def require_destinations(
     routes: Mapping[str, str],
     fallback: str,
     rules: Sequence[RouteRule],
@@ -33,7 +33,7 @@ def _require_destinations(
         raise ValueError(f"{MODULE}: minimum_confidence: must be from 0 to 1")
 
 
-def _require_model_arguments(
+def require_model_arguments(
     model: ModelProvider | None, prompt: str | None, text: object, attempts: int
 ) -> None:
     if model is None and prompt is not None:
@@ -59,8 +59,8 @@ def require_consistent_arguments(
 ) -> None:
     if not isinstance(classification, Classification):
         raise ValueError(f"{MODULE}: classification: must be a Classification")
-    _require_destinations(routes, fallback, rules, minimum_confidence)
-    _require_model_arguments(model, prompt, text, attempts)
+    require_destinations(routes, fallback, rules, minimum_confidence)
+    require_model_arguments(model, prompt, text, attempts)
     reachable = {*routes.values(), fallback, *(rule.destination for rule in rules)}
     if destinations is not None and not reachable <= set(destinations):
         raise ValueError(f"{MODULE}: destinations: a route leads outside the allowed destinations")
@@ -96,7 +96,7 @@ async def route(
     routing = chosen_route(classification, routes, fallback, rules, minimum_confidence)
     if model is not None and routing.fell_back and text is not None:
         candidates = sorted({*routes.values(), fallback})
-        routing = await route_by_model(ctx, model, text, prompt or "", candidates, attempts)
+        routing = await route_by_model(ctx, model, text, prompt, candidates, attempts)
     ctx.annotate("destination", routing.destination)
     ctx.annotate("route_reason", routing.reason)
     if routing.matched_rule is not None:

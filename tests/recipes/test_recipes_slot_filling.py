@@ -152,6 +152,7 @@ async def noop(ctx: Context, text: str) -> str:
     ("options", "message"),
     [
         ({"fields": []}, "fields: give at least one field and unique names"),
+        ({"fields": ["Name", "name "]}, "fields: give at least one field and unique names"),
         ({"required": [Slot("email", "Email?")]}, "required: every slot must name"),
         ({"required": Slot("name", "Name?")}, "required: every slot must name"),
         ({"readers": {"email": noop}}, "readers: name a slot that is not one of the fields"),

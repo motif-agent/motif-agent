@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from motif.agent.blocks.citations import comparable_text
 from motif.agent.blocks.common import comparable
 from motif.agent.blocks.extract import EntityType
+from motif.agent.blocks.extract.service import has_unique_names
 
 
 def field_types(fields: Sequence[EntityType | str], module: str) -> tuple[EntityType, ...]:
@@ -11,8 +12,7 @@ def field_types(fields: Sequence[EntityType | str], module: str) -> tuple[Entity
     types = tuple(EntityType(field) if isinstance(field, str) else field for field in fields)
     if not all(isinstance(field, EntityType) for field in types):
         raise ValueError(f"{module}: fields: every field must be an EntityType or a name")
-    names = {field.name for field in types}
-    if not names or len(names) != len(types):
+    if not types or not has_unique_names(types):
         raise ValueError(f"{module}: fields: give at least one field and unique names")
     return types
 

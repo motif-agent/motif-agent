@@ -34,13 +34,13 @@ PAGES_SCHEMA = object_schema(
 )
 
 
-def _accepted(provider: object) -> frozenset[str]:
+def accepted_media_types(provider: object) -> frozenset[str]:
     if isinstance(provider, ModelProvider):
         return MEDIA_TYPES
     if not isinstance(provider, ParserProvider):
         raise ValueError(
-            f"{MODULE}: provider: must be a ModelProvider or a "
-            f"ParserProvider, not {type(provider).__name__}"
+            f"{MODULE}: provider: must be a ModelProvider or a ParserProvider, "
+            f"not {type(provider).__name__}"
         )
     media_types = provider.media_types
     if not isinstance(media_types, frozenset) or not all(
@@ -62,7 +62,7 @@ async def parse(
     prompt: str = DEFAULT_PROMPT,
 ) -> ParsedDocument:
     """A model reads PDF, PNG and JPEG; a parser provider reads its own ``media_types``."""
-    valid_source(source, media_type, _accepted(provider))
+    valid_source(source, media_type, accepted_media_types(provider))
     if isinstance(provider, ModelProvider):
         response = await call_model(
             ctx,

@@ -115,7 +115,7 @@ class InjectionVerifier:
         self.dimension_id = dimension_id
         self.verifier_id = verifier_id
         self._judge = judge
-        self._prompt = prompt or ""
+        self._prompt = prompt or INJECTION_PROMPT
         self._fields = None if fields is None else tuple(fields)
 
     async def verify(
@@ -135,7 +135,7 @@ class InjectionVerifier:
         if self._judge is None:
             return VerificationResult(Verdict.PASS)
         judged = {"subject": self._judged_part(released), "evidence": documents}
-        request = ModelRequest(self._prompt or INJECTION_PROMPT, judged, {}, INJECTION_SCHEMA)
+        request = ModelRequest(self._prompt, judged, {}, INJECTION_SCHEMA)
         payload = request_payload(request)
         judgement = await calls.invoke(self._judge.name, MODEL_ACTION, payload)
         injected = judgement.get(INJECTED_FIELD) if isinstance(judgement, dict) else None

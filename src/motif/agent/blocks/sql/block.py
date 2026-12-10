@@ -30,7 +30,7 @@ async def generate(
         ctx,
         model,
         question,
-        prompt or "",
+        prompt,
         policy,
         schema_of_policy(policy) if schema is None else schema,
         attempts=attempts,

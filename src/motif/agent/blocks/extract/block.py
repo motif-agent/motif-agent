@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from motif.agent.blocks.common import comparable, require_compilable, require_text
+from motif.agent.blocks.common import require_compilable, require_text
 from motif.agent.blocks.extract.service import (
     Entity,
     EntityType,
@@ -9,6 +9,7 @@ from motif.agent.blocks.extract.service import (
     distinct_in_reading_order,
     extract_by_model,
     extract_by_patterns,
+    has_unique_names,
 )
 from motif.agent.blocks.extract.service import library as library_setting
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
@@ -47,10 +48,9 @@ def require_consistent_arguments(
     prompt: str | None,
     attempts: int,
 ) -> None:
-    names = [entity_type.name for entity_type in types]
-    if not names:
+    if not types:
         raise ValueError(f"{MODULE}: types: must not be empty")
-    if len({comparable(name) for name in names}) != len(names):
+    if not has_unique_names(types):
         raise ValueError(f"{MODULE}: types: names must be unique")
     if patterns is not None:
         require_compilable(patterns, f"{MODULE}: patterns: type")
@@ -90,5 +90,5 @@ async def extract(
     if patterns is not None:
         found += extract_by_patterns(text, types, patterns)
     if model is not None:
-        found += await extract_by_model(ctx, model, text, types, prompt or "", attempts=attempts)
+        found += await extract_by_model(ctx, model, text, types, prompt, attempts=attempts)
     return Extraction(distinct_in_reading_order(found))

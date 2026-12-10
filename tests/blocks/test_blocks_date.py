@@ -74,6 +74,13 @@ async def test_date_resolve_accepts_a_model_that_cannot_resolve() -> None:
     assert model.requests[0].instruction.startswith("Resolve the date")
 
 
+async def test_date_resolve_reads_an_empty_prompt_as_the_default() -> None:
+    model = scripted({"date": None})
+    async with running(model.provider) as ctx:
+        await dates.resolve(ctx, "언젠가", today=TODAY, model=model.provider, prompt="")
+    assert model.requests[0].instruction.startswith("Resolve the date")
+
+
 @pytest.mark.parametrize(
     "bad",
     [{}, {"date": "2026-02-30"}, {"date": "2026/12/24"}, {"date": "26-12-24"}, {"date": 20261224}],

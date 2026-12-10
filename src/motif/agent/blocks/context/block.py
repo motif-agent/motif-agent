@@ -2,7 +2,7 @@ from collections.abc import Sequence
 
 from motif.agent.blocks.context.service import Measure, Packed, packed
 from motif.agent.blocks.repository.search import Document
-from motif.agent.core.checks import is_count
+from motif.agent.core.checks import is_count, require_count
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/context/block.py"
@@ -15,8 +15,8 @@ def require_consistent_arguments(
         raise ValueError(f"{MODULE}: budget: must be a positive integer")
     if not is_count(per_document) or per_document < 0:
         raise ValueError(f"{MODULE}: per_document: must not be negative")
-    if limit is not None and (not is_count(limit) or limit < 1):
-        raise ValueError(f"{MODULE}: limit: must be at least 1")
+    if limit is not None:
+        require_count(MODULE, "limit", limit, at_least=1)
     if not all(isinstance(document, Document) for document in documents):
         raise ValueError(f"{MODULE}: documents: every item must be a Document")
 

@@ -2,7 +2,8 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 
-from motif.agent.contracts._checks import require_decimal, require_flag, require_span
+from motif.agent.contracts._checks import require_decimal, require_span
+from motif.agent.core.checks import require_flag
 
 MODULE = "contracts/quantity.py"
 UNIT = re.compile(r"^\S+$")

@@ -20,7 +20,6 @@ from motif.agent.contracts.number import (
         ("1,234", Decimal("1234")),
         ("1,234.50", Decimal("1234.50")),
         ("007", Decimal("7")),
-        ("１２", Decimal("12")),
         ("9" * MAX_DIGITS, Decimal("9" * MAX_DIGITS)),
         ("10," + "000," * 11 + "000.5", Decimal("1" + "0" * 37 + ".5")),
     ],
@@ -40,7 +39,8 @@ def test_a_numeral_over_the_digit_cap_reads_as_none(numeral: str, max_digits: in
 
 
 @pytest.mark.parametrize(
-    "numeral", ["", "1.2.3", ",1", "1,", "-1", "1e5", " 1", "١٢x", 12, "1,5", "12,34,5", "1,2345"]
+    "numeral",
+    ["", "1.2.3", ",1", "1,", "-1", "1e5", " 1", "١٢", "１２", 12, "1,5", "12,34,5", "1,2345"],
 )
 def test_a_numeral_that_is_not_plain_digits_is_refused(numeral: object) -> None:
     with pytest.raises(ValueError, match="^contracts/number.py: numeral: .* is not digits"):
@@ -49,7 +49,7 @@ def test_a_numeral_that_is_not_plain_digits_is_refused(numeral: object) -> None:
 
 @pytest.mark.parametrize("max_digits", [0, -1, True, "40"])
 def test_the_digit_cap_must_be_a_positive_integer(max_digits: object) -> None:
-    with pytest.raises(ValueError, match="^contracts/number.py: max_digits: must be a positive"):
+    with pytest.raises(ValueError, match="^contracts/number.py: max_digits: must be at least 1"):
         convert("1", max_digits=max_digits)  # type: ignore[arg-type]
 
 
@@ -119,7 +119,7 @@ def test_a_search_needs_a_pattern_text_and_position(
 
 @pytest.mark.parametrize("window", [0, True, 1.5])
 def test_the_search_window_must_be_a_positive_integer(window: object) -> None:
-    with pytest.raises(ValueError, match="^contracts/number.py: window: must be a positive"):
+    with pytest.raises(ValueError, match="^contracts/number.py: window: must be at least 1"):
         search(SIGN, "-5", 1, window=window)  # type: ignore[arg-type]
 
 

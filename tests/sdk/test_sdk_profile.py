@@ -201,3 +201,34 @@ def test_only_a_merge_joins_profile_names() -> None:
     with pytest.raises(SdkError, match="profile name: 'a\\+b' must be lowercase"):
         Profile("a+b", {})
     assert Profile.merge(Profile("a", {}), Profile("b", {})).name == "a+b"
+
+
+class _CountingVerifier:
+    """Counts how many times a profile configured it."""
+
+    dimension_id = "count.d"
+    verifier_id = "count"
+    verifier_version = "1"
+
+    def __init__(self, generation: int = 0) -> None:
+        self.generation = generation
+
+    def with_profile(self, profile: Profile) -> "_CountingVerifier":
+        return _CountingVerifier(self.generation + 1)
+
+    async def verify(self, calls: Any, subject: Any, evidence: Any) -> Verdict:
+        return Verdict.PASS
+
+
+def test_every_runtime_path_applies_the_profile_to_a_verifier_once() -> None:
+    profile = Profile("once", {greeting: "hi"})
+    development = Runtime.development(
+        verifiers=[_CountingVerifier()], require=["count.d"], profile=profile
+    )
+    gate = OutputGate(verifiers=[_CountingVerifier()], require=["count.d"], profile=profile)
+    for runtime in (development, gate.runtime):
+        [configured] = runtime.verifiers["count.d"]
+        [component] = runtime.components.verifiers
+        assert isinstance(configured, _CountingVerifier)
+        assert isinstance(component, _CountingVerifier)
+        assert (configured.generation, component.generation) == (1, 1)

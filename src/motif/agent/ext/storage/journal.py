@@ -3,6 +3,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from motif.agent.core.checks import require_count
 from motif.agent.core.effects.errors import IllegalTransition
 from motif.agent.core.effects.journal import EffectMeta, JournalWrite
 from motif.agent.core.effects.memory import InMemoryJournal
@@ -68,9 +69,7 @@ class FileEffectJournal(ChainLog):
         require_anchor: bool = False,
         max_batch: int = DEFAULT_JOURNAL_MAX_BATCH,
     ) -> None:
-        if max_batch < 1:
-            raise ValueError(f"{MODULE}: {path}: max_batch must be at least 1")
-        self._max_batch = max_batch
+        self._max_batch = require_count(MODULE, "max_batch", max_batch, at_least=1)
         self._effects = InMemoryJournal()
         super().__init__(
             path,

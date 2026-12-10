@@ -285,10 +285,11 @@ async def test_connection_validates_timeouts() -> None:
     async def opener() -> AsyncIterator[Any]:
         yield FakeSession()
 
-    with pytest.raises(ValueError, match="timeouts must be positive"):
+    with pytest.raises(ValueError, match=r"mcp.py: connect_timeout_seconds: must be positive$"):
         McpConnection(opener, connect_timeout_seconds=0)
-    with pytest.raises(ValueError, match="timeouts must be positive"):
+    with pytest.raises(ValueError, match=r"mcp.py: reconnect_delay_seconds: must be at least 0$"):
         McpConnection(opener, reconnect_delay_seconds=-1)
+    McpConnection(opener, reconnect_delay_seconds=0)
     connection = McpConnection(opener)
     await connection.__aexit__(None, None, None)
 

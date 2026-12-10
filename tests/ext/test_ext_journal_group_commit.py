@@ -177,8 +177,9 @@ def test_max_batch_one_keeps_the_single_record_format(tmp_path: Path) -> None:
     assert journal.write_many([begin("a"), begin("b"), begin("c")]) == [None, None, None]
     journal.close()
     assert [line["kind"] for line in records(path)] == ["begin", "begin", "begin"]
-    with pytest.raises(ValueError, match="max_batch must be at least 1"):
-        FileEffectJournal(path, max_batch=0)
+    for refused in (0, True, 2.0):
+        with pytest.raises(ValueError, match=r"journal.py: max_batch: must be at least 1$"):
+            FileEffectJournal(path, max_batch=refused)  # type: ignore[arg-type]
 
 
 def test_a_larger_request_is_split_at_max_batch(tmp_path: Path) -> None:

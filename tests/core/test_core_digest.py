@@ -40,6 +40,35 @@ def test_exact_json_refuses_values_a_reader_could_take_two_ways(content: str, pr
         exact_json(content)
 
 
+@pytest.mark.parametrize("content", [b"{not json", b"\xff\xfe[]", "", "[1,]"])
+def test_exact_json_refuses_malformed_content_as_unverifiable(content: bytes | str) -> None:
+    with pytest.raises(UnverifiableValue, match=r"^core/digest.py: exact_json: not UTF-8 JSON: "):
+        exact_json(content)
+
+
+@pytest.mark.parametrize(
+    ("value", "path"),
+    [
+        ({1: "a"}, r"value: dict keys must be str, got int"),
+        ({1: "a", "1": "b"}, r"value: dict keys must be str, got int"),
+        ([{"x": {None: 1}}], r"value\[0\]\.x: dict keys must be str, got NoneType"),
+        ({(1, 2): "a"}, r"value: dict keys must be str, got tuple"),
+    ],
+)
+def test_json_copy_refuses_keys_that_are_not_strings(value: Any, path: str) -> None:
+    with pytest.raises(UnverifiableValue, match=f"^core/digest.py: {path}$"):
+        json_copy(value)
+
+
+def test_json_copy_refuses_a_value_nested_deeper_than_strict_json_reads() -> None:
+    deep: Any = []
+    for _ in range(MAX_JSON_DEPTH):
+        deep = [deep]
+    with pytest.raises(UnverifiableValue, match=f"nested deeper than {MAX_JSON_DEPTH}"):
+        json_copy(deep)
+    assert json_copy({"a": (1, "x"), "b": None}) == {"a": [1, "x"], "b": None}
+
+
 def test_exact_json_still_reads_plain_json() -> None:
     assert exact_json('{"a": [1, "x", null, true], "b": {"c": 0.5}}') == {
         "a": [1, "x", None, True],

@@ -106,7 +106,13 @@ async def test_probes_reject_a_response_that_breaks_the_contract(
 
 
 @pytest.mark.parametrize(
-    "response", [{"documents": [{"id": "a", "text": math.nan}]}, {1: object()}]
+    "response",
+    [
+        {"documents": [{"id": "a", "text": math.nan}]},
+        {1: object()},
+        {"documents": [], 1: "x"},
+        {"documents": [{"id": "a", "text": "t", "metadata": {2: "x", "2": "y"}}]},
+    ],
 )
 async def test_probes_reject_a_response_the_runtime_could_not_carry(response: Any) -> None:
     provider = SearchProvider("search", answering(response))

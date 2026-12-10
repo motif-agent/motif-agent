@@ -151,15 +151,19 @@ def strict_json(content: bytes | str, *, parse_float: Callable[[str], Any] | Non
 
 
 def exact_json(content: bytes | str) -> Any:
-    """``strict_json`` that also refuses numbers a float cannot hold exactly."""
+    """``strict_json`` that also refuses inexact floats; every refusal is UnverifiableValue."""
     try:
         return strict_json(content, parse_float=_exact_float)
     except JsonRefused as refused:
         raise UnverifiableValue(str(refused)) from refused
+    except ValueError as error:
+        raise UnverifiableValue(f"{MODULE}: exact_json: not UTF-8 JSON: {error}") from error
 
 
 def json_copy(value: Any) -> Any:
     """A deep copy made of JSON types; raises TypeError or ValueError for anything else."""
+    _require_depth(value)
+    _require_string_keys(value, "value")
     return json.loads(json.dumps(value, allow_nan=False))
 
 

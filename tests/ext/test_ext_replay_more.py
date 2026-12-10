@@ -480,7 +480,14 @@ async def test_a_recording_keeps_credential_named_values_withheld_and_still_repl
     vault = FileRecordVault(tmp_path, clock, timedelta(hours=1), READERS)
     recorder = Recorder(vault, RecordingLedger(), clock, label="llm")
     request = json.dumps(
-        {"body": {"prompt": "hi", "api_key": "sk-REQ", "nested": [{"Session_Id": "s-REQ"}]}}
+        {
+            "body": {
+                "prompt": "hi",
+                "max_tokens": 64,
+                "apiKey": "sk-REQ",
+                "nested": [{"Session_Id": "s-REQ"}],
+            }
+        }
     ).encode()
 
     async def upstream(content: bytes, operation: Operation) -> bytes:
@@ -490,7 +497,8 @@ async def test_a_recording_keeps_credential_named_values_withheld_and_still_repl
     kept = vault.read("auditor", "llm-1")
     assert kept is not None
     assert b"sk-REQ" not in kept.request and b"s-REQ" not in kept.request
-    assert json.loads(kept.request)["body"]["prompt"] == "hi"
+    body = json.loads(kept.request)["body"]
+    assert (body["prompt"], body["max_tokens"], body["apiKey"]) == ("hi", 64, "[withheld]")
     assert all(b"sk-REQ" not in path.read_bytes() for path in tmp_path.iterdir())
     reopened = FileRecordVault(tmp_path, clock, timedelta(hours=1), READERS)
     assert await Replayer(reopened).adapter()(request, OPERATION) == b'{"answer":"ok"}'

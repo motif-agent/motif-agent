@@ -149,3 +149,32 @@ def test_record_exchange_withholds_a_reply_that_strict_reading_refuses(reply: by
     recorded = [dict(span.attributes or {}) for span in exporter.get_finished_spans()]
     assert [a[OUTPUT_ATTRIBUTE] for a in recorded if OUTPUT_ATTRIBUTE in a] == [AMBIGUOUS_JSON]
     assert "abc123" not in json.dumps(recorded)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "apiKey",
+        "api_key",
+        "X-Api-Key",
+        "accesstoken",
+        "client_secret",
+        "Authorization",
+        "password",
+        "session_id",
+        "APIKEY",
+        "refresh-token",
+        "sig",
+    ],
+)
+def test_a_credential_named_key_is_withheld_by_its_word_parts(name: str) -> None:
+    document = json.dumps({"outer": [{name: "s3cret"}]})
+    assert json.loads(observable(document, max_chars=4096)) == {"outer": [{name: WITHHELD}]}
+
+
+@pytest.mark.parametrize(
+    "name", ["max_tokens", "author", "design", "tokens", "keyword", "authored_by", "signal"]
+)
+def test_a_name_that_only_contains_a_credential_part_is_kept(name: str) -> None:
+    document = json.dumps({"outer": [{name: 7}]})
+    assert json.loads(observable(document, max_chars=4096)) == {"outer": [{name: 7}]}

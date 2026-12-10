@@ -1,6 +1,7 @@
 import base64
 import binascii
 import json
+import re
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import unquote_plus
@@ -26,12 +27,18 @@ CREDENTIAL_NAME_PARTS = (
     "password",
     "passwd",
     "auth",
+    "authorization",
     "signature",
     "sig",
     "credential",
     "session",
     "cookie",
 )
+WHOLE_WORD_CREDENTIAL_PARTS = frozenset({"auth", "authorization", "signature", "sig"})
+COMPOUND_CREDENTIAL_PARTS = tuple(
+    part for part in CREDENTIAL_NAME_PARTS if part not in WHOLE_WORD_CREDENTIAL_PARTS
+)
+NAME_WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 HEADERS_FIELD = "headers"
 QUERY_FIELD = "query"
 REPLY_FIELDS = frozenset({"status", "headers", "body"})
@@ -99,7 +106,7 @@ def _projected(value: Any, redactors: tuple[Redactor | None, ...]) -> Any:
             projected[shown] = _projected(_safe_headers(item), redactors)
         elif name == QUERY_FIELD:
             projected[shown] = _projected(_safe_query(item), redactors)
-        elif _credential_name(key):
+        elif _credential_key(key):
             projected[shown] = WITHHELD
         else:
             projected[shown] = _projected(item, redactors)
@@ -173,6 +180,15 @@ def _safe_headers(headers: Any) -> Any:
             or (isinstance(item, str) and item.lower() in SAFE_HEADERS)
         ]
     return []
+
+
+def _credential_word(word: str) -> bool:
+    return word in WHOLE_WORD_CREDENTIAL_PARTS or word.endswith(COMPOUND_CREDENTIAL_PARTS)
+
+
+def _credential_key(name: str) -> bool:
+    """Whether a word of the name, split at separators and camelCase, is a credential part."""
+    return any(_credential_word(word.lower()) for word in NAME_WORD.findall(name))
 
 
 def _credential_name(name: str) -> bool:

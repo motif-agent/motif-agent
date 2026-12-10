@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from forking_support import FORKING, in_forked_child
 from motif.agent.core.audit import (
     AuditEvent,
     AuditEventType,
@@ -398,9 +399,8 @@ async def test_asynchronous_sinks_bound_each_write_by_default(
     assert [e.event_id for e in read_audit_log(tmp_path / "other.jsonl").events] == ["e2"]
 
 
+@FORKING
 def test_a_forked_child_writes_through_its_own_sqlite_connection(tmp_path: Path) -> None:
-    from forking_support import in_forked_child
-
     path = tmp_path / "audit.db"
     sink = SqliteAuditSink(path)
     sink.append(event(0))

@@ -1,6 +1,7 @@
 import ast
 import builtins
 import re
+import warnings
 from decimal import Decimal
 from pathlib import Path
 
@@ -31,10 +32,12 @@ def claims(code: str) -> dict[int, str]:
 
 
 def expected_value(claim: str) -> tuple[bool, object]:
-    try:
-        return True, eval(claim, {"Decimal": Decimal})
-    except (SyntaxError, NameError, TypeError):
-        return False, None
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", SyntaxWarning)
+        try:
+            return True, eval(claim, {"Decimal": Decimal})
+        except (SyntaxError, SyntaxWarning, NameError, TypeError):
+            return False, None
 
 
 def dotted(node: ast.Attribute) -> list[str] | None:

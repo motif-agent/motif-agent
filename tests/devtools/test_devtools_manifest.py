@@ -284,7 +284,9 @@ async def chat(ctx: Context) -> dict[str, Any]:
 
 
 def build() -> AgentApp:
-    runtime = Runtime.development(models={"chat-model": echo}, verifiers=[Polite()])
+    runtime = Runtime.development(
+        models={"chat-model": echo}, verifiers=[Polite()], require=["demo.tone"]
+    )
     return AgentApp(
         runtime=runtime,
         agents=[chat],

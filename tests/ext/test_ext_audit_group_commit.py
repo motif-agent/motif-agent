@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from audit_batch_support import numbered, write_from_a_process
-from forking_support import in_forked_child
+from forking_support import FORKING, in_forked_child
 from motif.agent.core.audit import AuditEvent, AuditUnavailable
 from motif.agent.ext.audit.asynchronous import (
     AsyncJsonlAuditSink,
@@ -23,8 +23,6 @@ from motif.agent.ext.audit.asynchronous import (
 from motif.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
 from motif.agent.ext.audit.outbox import OutboxAuditSink
 from motif.agent.ext.audit.sqlite import SqliteAuditSink
-
-FORKING = pytest.mark.filterwarnings("ignore::DeprecationWarning")
 
 
 class Die(BaseException): ...

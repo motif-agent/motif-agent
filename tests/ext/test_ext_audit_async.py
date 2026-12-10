@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from forking_support import in_forked_child
+from forking_support import FORKING, in_forked_child
 from motif.agent.core.audit import AuditEvent, AuditEventType, AuditUnavailable, audit_record
 from motif.agent.core.digest import digest_of_bytes
 from motif.agent.core.effects.errors import AsyncHookRefused
@@ -719,9 +719,6 @@ async def test_a_journaled_backend_recovers_through_the_awaited_variant() -> Non
     assert TOOL_CALLS == [5]
     assert AuditEventType.OPERATION_COMPLETED in {e.event_type for e in inner.events}
     assert await backend.arecover_interrupted() == ()
-
-
-FORKING = pytest.mark.filterwarnings("ignore::DeprecationWarning")
 
 
 @FORKING

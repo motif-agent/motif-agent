@@ -6,6 +6,9 @@ from collections.abc import Callable
 import pytest
 
 CHILD_TIMEOUT_SECONDS = 30.0
+FORKING = pytest.mark.filterwarnings(
+    r"ignore:This process \(pid=\d+\) is multi-threaded, use of fork\(\):DeprecationWarning"
+)
 
 
 def _collect(pid: int, reader: int) -> str:

@@ -3,6 +3,7 @@ from typing import Any
 import pytest
 
 from block_fakes import codes, plain, running, scripted, verified
+from motif.agent.blocks.common import MAX_TEXT_CHARS
 from motif.agent.blocks.extract import (
     Entity,
     EntityType,
@@ -183,6 +184,17 @@ async def test_extract_refuses_inconsistent_arguments(
     async with running() as ctx:
         with pytest.raises(ValueError, match=message):
             await extract(ctx, TEXT, types, **options)
+
+
+async def test_extract_refuses_text_that_is_not_a_bounded_string() -> None:
+    async with running() as ctx:
+        with pytest.raises(
+            ValueError,
+            match=f"^blocks/extract/block.py: text: must not exceed {MAX_TEXT_CHARS} characters$",
+        ):
+            await extract(ctx, "x" * (MAX_TEXT_CHARS + 1), TYPES, patterns=PATTERNS)
+        with pytest.raises(ValueError, match="^blocks/extract/block.py: text: must be a string$"):
+            await extract(ctx, b"x", TYPES, patterns=PATTERNS)  # type: ignore[arg-type]
 
 
 async def test_extract_with_an_unregistered_model_is_denied() -> None:

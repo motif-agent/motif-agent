@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from motif.agent.blocks.common import comparable, require_compilable
+from motif.agent.blocks.common import comparable, require_compilable, require_text
 from motif.agent.blocks.extract.service import (
     Entity,
     EntityType,
@@ -80,6 +80,7 @@ async def extract(
     library: Patterns | None = None,
 ) -> Extraction:
     """Find ``types`` with patterns, a model or both; ``library`` adds patterns by type name."""
+    require_text(MODULE, "text", text)
     types = types_of(types)
     if library is not None:
         require_compilable(library, f"{MODULE}: patterns: type")

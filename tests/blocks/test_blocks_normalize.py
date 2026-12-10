@@ -3,6 +3,7 @@ from typing import Any
 import pytest
 
 from block_fakes import running
+from motif.agent.blocks.common import MAX_TEXT_CHARS
 from motif.agent.blocks.normalize import DEFAULT_STEPS, STEPS, normalize
 
 
@@ -68,3 +69,13 @@ async def test_normalize_block_refuses_non_text_input_and_bad_steps() -> None:
             await normalize(ctx, "x", steps=(numbered,))
         with pytest.raises(ValueError, match="step 'Broken' must return a string"):
             await normalize(ctx, "x", steps=(Broken(),))
+
+
+async def test_normalize_block_refuses_text_over_the_character_limit() -> None:
+    async with running() as ctx:
+        assert await normalize(ctx, "x" * MAX_TEXT_CHARS, steps=()) == "x" * MAX_TEXT_CHARS
+        with pytest.raises(
+            ValueError,
+            match=f"^blocks/normalize/block.py: text: must not exceed {MAX_TEXT_CHARS} characters$",
+        ):
+            await normalize(ctx, "x" * (MAX_TEXT_CHARS + 1))

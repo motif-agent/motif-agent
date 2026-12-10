@@ -4376,6 +4376,7 @@
   ]
  },
  "motif.agent.sdk.agents.tool_keys": {
+  "KEYLESS_SCOPES": "frozenset",
   "KeyScope": [
    "args:var_positional",
    "kwargs:var_keyword"

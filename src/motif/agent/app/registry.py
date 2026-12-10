@@ -9,13 +9,12 @@ from motif.agent.core.mediation.kernel import Route
 from motif.agent.sdk.agents.agent_calls import AgentRef
 from motif.agent.sdk.agents.decorators import FunctionVerifier, Registered, agent, block, register
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of, route_text
-from motif.agent.sdk.agents.tool_keys import KeyScope, KeySource, ToolKey
+from motif.agent.sdk.agents.tool_keys import KEYLESS_SCOPES, KeyScope, KeySource, ToolKey
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.profile import Setting
 
 MODULE = "app/registry.py"
 DEFAULT_ACTION = "call"
-KEYED_SCOPES = frozenset({"explicit", "call"})
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
@@ -108,7 +107,7 @@ def split_name(name: str) -> tuple[str, str]:
 
 
 def declares_key(tool_key: ToolKey) -> bool:
-    return tool_key.source is not None or tool_key.scope in KEYED_SCOPES
+    return tool_key.source is not None or tool_key.scope in KEYLESS_SCOPES
 
 
 class ToolDecorator:

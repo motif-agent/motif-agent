@@ -9,9 +9,8 @@ src/motif/agent/blocks/ranking/service.py MOT101 1
 src/motif/agent/blocks/repository/model.py MOT101 1
 src/motif/agent/blocks/route/block.py MOT101 1
 src/motif/agent/blocks/sql/policy.py MOT101 2
-src/motif/agent/bridge/bedrock_boto.py MOT101 3
+src/motif/agent/bridge/bedrock_boto.py MOT101 2
 src/motif/agent/bridge/proxy.py MOT102 3
-src/motif/agent/bridge/rules.py MOT101 1
 src/motif/agent/bridge/ruleset.py MOT102 1
 src/motif/agent/bridge/ruleset_recorder.py MOT101 1
 src/motif/agent/bridge/tools.py MOT102 1

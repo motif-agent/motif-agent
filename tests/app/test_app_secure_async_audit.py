@@ -13,7 +13,7 @@ from motif.agent.core.audit import AuditEvent
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink, ThreadedAuditSink
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
-from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult
+from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult, ToolOutcomeUnconfirmed
 from motif.agent.sdk.audit.emitter import (
     AUDIT_UNAVAILABLE,
     RUN_IDENTITY_ATTRIBUTE,
@@ -158,9 +158,8 @@ async def test_a_failed_record_before_dispatch_keeps_the_tool_from_running(
 ) -> None:
     harness, log, sink = faulty(tmp_path)
     log.before = failing_on(*shape)
-    with pytest.raises(Exception) as refused:
+    with pytest.raises((AuditWriteFailed, ToolOutcomeUnconfirmed)):
         await harness.run("hi")
-    assert type(refused.value).__name__ in {"AuditWriteFailed", "ToolOutcomeUnconfirmed"}
     assert harness.tool_calls == []
     assert "release.decided" not in [s[0] for s in log.shapes()]
     assert log.shapes()[-1][0] == "run.failed"

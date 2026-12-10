@@ -97,7 +97,8 @@
    "max_listed:keyword_only=",
    "connect_timeout_seconds:keyword_only=",
    "renew_interval_seconds:keyword_only=",
-   "max_dispatch_seconds:keyword_only="
+   "max_dispatch_seconds:keyword_only=",
+   "statement_timeout_seconds:keyword_only="
   ],
   "PostureRefused": "callable",
   "PrincipalContext": [
@@ -1814,7 +1815,8 @@
    "max_listed:keyword_only=",
    "connect_timeout_seconds:keyword_only=",
    "renew_interval_seconds:keyword_only=",
-   "max_dispatch_seconds:keyword_only="
+   "max_dispatch_seconds:keyword_only=",
+   "statement_timeout_seconds:keyword_only="
   ],
   "SCHEMA_SQL": "str",
   "create_schema": [

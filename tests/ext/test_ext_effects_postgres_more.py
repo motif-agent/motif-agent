@@ -194,6 +194,21 @@ def test_constructor_validation() -> None:
     with pytest.raises(ValueError, match="max_listed: must be at least 1"):
         PostgresEffectJournal("x", owner_id="w", max_listed=0)
     assert PostgresEffectJournal("x", owner_id="w").owner_id == "w"
+    with pytest.raises(ValueError, match="statement_timeout_seconds: must be positive"):
+        PostgresEffectJournal("x", owner_id="w", statement_timeout_seconds=0)
+
+
+def test_statements_wait_as_long_as_locks_unless_given_their_own_timeout(
+    database: FakeDatabase,
+) -> None:
+    with opened(renew_interval_seconds=2) as journal:
+        journal.state_of("e1")
+    with opened(renew_interval_seconds=2, statement_timeout_seconds=7.5) as journal:
+        journal.state_of("e1")
+    assert [c.executed for c in database.connections] == [
+        ["SET lock_timeout = 2000", "SET statement_timeout = 2000"],
+        ["SET lock_timeout = 2000", "SET statement_timeout = 7500"],
+    ]
 
 
 def test_create_schema_runs_the_ddl_with_autocommit(database: FakeDatabase) -> None:

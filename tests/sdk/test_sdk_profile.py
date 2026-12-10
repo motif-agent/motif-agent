@@ -36,7 +36,7 @@ def test_a_setting_is_named_subject_dot_parameter() -> None:
     assert repr(greeting) == "Setting('greet.word')"
     with pytest.raises(SdkError, match="must be '<subject>.<parameter>'"):
         Setting("word")
-    with pytest.raises(SdkError):
+    with pytest.raises(SdkError, match="with no underscores"):
         Setting("greet.the_word")
 
 

@@ -49,7 +49,7 @@ async def test_secure_app_from_public_imports_releases_and_isolates_tenants(
     result = await app.arun(ask, principal=principal("alice", "acme"), message="hi")
     assert result.decision is ReleaseDecision.RELEASE
     assert result.value == {"answer": "hello hi"}
-    with pytest.raises(MediationDenied):
+    with pytest.raises(MediationDenied, match="permission_denied"):
         await app.arun(ask, principal=principal("alice", "other-tenant"), message="hi")
     await app.aclose()
 

@@ -2,9 +2,11 @@ import asyncio
 import ipaddress
 import os
 import secrets
+import threading
 import urllib.parse
 import urllib.request
-from collections.abc import Iterable, Mapping
+import weakref
+from collections.abc import AsyncGenerator, Iterable, Mapping
 from types import MappingProxyType
 from typing import Any, Literal
 
@@ -310,43 +312,93 @@ def _ip_address(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | No
         return None
 
 
-class EnvironmentTransport(httpx2.AsyncBaseTransport):
+class _LoopTransports:
     def __init__(self) -> None:
-        self._loop: asyncio.AbstractEventLoop | None = None
-        self._direct = httpx2.AsyncHTTPTransport()
-        self._proxied: dict[str, httpx2.AsyncHTTPTransport] = {}
+        self.direct = httpx2.AsyncHTTPTransport()
+        self.proxied: dict[str, httpx2.AsyncHTTPTransport] = {}
+        self._held: AsyncGenerator[None] | None = None
+        self._closed = False
 
-    def _bind_to_running_loop(self) -> None:
-        loop = asyncio.get_running_loop()
-        if self._loop is loop:
-            return
-        if self._loop is not None:
-            self._direct = httpx2.AsyncHTTPTransport()
-            self._proxied = {}
-        self._loop = loop
-
-    def _for(self, url: httpx2.URL) -> httpx2.AsyncBaseTransport:
+    def choose(self, url: httpx2.URL) -> httpx2.AsyncBaseTransport:
         proxies = urllib.request.getproxies()
         if _bypasses_proxy(url, proxies.get("no", "")):
-            return self._direct
+            return self.direct
         proxy = proxies.get(url.scheme) or proxies.get("all")
         if not proxy:
-            return self._direct
+            return self.direct
         if "://" not in proxy:
             proxy = f"http://{proxy}"
-        found = self._proxied.get(proxy)
+        found = self.proxied.get(proxy)
         if found is None:
-            found = self._proxied[proxy] = httpx2.AsyncHTTPTransport(proxy=proxy)
+            found = self.proxied[proxy] = httpx2.AsyncHTTPTransport(proxy=proxy)
         return found
 
-    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
-        self._bind_to_running_loop()
-        return await self._for(request.url).handle_async_request(request)
+    async def hold(self) -> None:
+        """Close at loop shutdown: ``asyncio.run`` closes the loop's live async generators."""
+        self._held = self._until_shutdown()
+        await anext(self._held)
+
+    async def _until_shutdown(self) -> AsyncGenerator[None]:
+        try:
+            yield
+        finally:
+            self._held = None
+            await self._close_transports()
 
     async def aclose(self) -> None:
-        self._bind_to_running_loop()
-        for transport in (self._direct, *self._proxied.values()):
+        held = self._held
+        if held is None:
+            await self._close_transports()
+        else:
+            await held.aclose()
+
+    async def _close_transports(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        for transport in (self.direct, *self.proxied.values()):
             await transport.aclose()
+
+
+class EnvironmentTransport(httpx2.AsyncBaseTransport):
+    """One transport pair per event loop, closed by ``aclose`` or when that loop shuts down."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._pairs: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, _LoopTransports] = (
+            weakref.WeakKeyDictionary()
+        )
+
+    def _drop_closed_loops(self) -> None:
+        for stale in [found for found in self._pairs if found.is_closed()]:
+            del self._pairs[stale]
+
+    def _claim(self, loop: asyncio.AbstractEventLoop) -> tuple[_LoopTransports, bool]:
+        with self._lock:
+            self._drop_closed_loops()
+            pair = self._pairs.get(loop)
+            if pair is not None:
+                return pair, False
+            pair = self._pairs[loop] = _LoopTransports()
+            return pair, True
+
+    async def _pair(self) -> _LoopTransports:
+        pair, created = self._claim(asyncio.get_running_loop())
+        if created:
+            await pair.hold()
+        return pair
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        pair = await self._pair()
+        return await pair.choose(request.url).handle_async_request(request)
+
+    async def aclose(self) -> None:
+        """Closes this loop's pair; a pair of another live loop is closed when that loop ends."""
+        with self._lock:
+            self._drop_closed_loops()
+            pair = self._pairs.pop(asyncio.get_running_loop(), None)
+        if pair is not None:
+            await pair.aclose()
 
 
 class ResponseTooLarge(RuntimeError):

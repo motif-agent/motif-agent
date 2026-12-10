@@ -7,6 +7,8 @@ from types import MappingProxyType
 from typing import Any
 
 from motif.packs.ko import number, period
+from motif.packs.ko._number_native import NATIVE_WORD
+from motif.packs.ko._number_sino import SINO
 from motif.packs.ko._shared.dates import MONTHS_PER_YEAR, day_in_month, in_week, shifted
 from motif.packs.ko._shared.digits import ascii_digits
 from motif.packs.ko._shared.limits import resolve_text
@@ -38,8 +40,8 @@ YEAR_UNITS = ("년",)
 NOT_AFTER_HANGUL = "(?<![가-힣])"
 UNITS = one_of((*DAYS_PER_UNIT, *MONTH_UNITS, *YEAR_UNITS))
 WORD_COUNTED = (
-    rf"{NOT_AFTER_HANGUL}(?:[{number.SINO}]+(?:주일|주|일|\s?(?:개월|년))"
-    rf"|(?:{number.NATIVE_WORD})\s?(?:달|해|주)"
+    rf"{NOT_AFTER_HANGUL}(?:[{SINO}]+(?:주일|주|일|\s?(?:개월|년))"
+    rf"|(?:{NATIVE_WORD})\s?(?:달|해|주)"
     rf"|{one_of(period.WORDS)})"
 )
 NOT_AFTER_DIGIT = r"(?<![0-9])(?<![0-9][.,])"

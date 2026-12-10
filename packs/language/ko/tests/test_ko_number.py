@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from motif.packs.ko import number
+from motif.packs.ko import _number_sino, number
 
 
 @pytest.mark.parametrize(
@@ -343,7 +343,7 @@ def test_parse_refuses_malformed_spoken_decimals(text: str) -> None:
 
 def test_number_tables_are_read_only() -> None:
     with pytest.raises(TypeError):
-        number.DIGITS["십"] = 10  # type: ignore[index]
+        _number_sino.DIGITS["십"] = 10  # type: ignore[index]
 
 
 def test_the_longest_grammatical_number_is_found_whole() -> None:

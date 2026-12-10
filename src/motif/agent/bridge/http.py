@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from motif.agent.core.effects.outcome import MediatedContext
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution._internals import RunHooks, run_hooks_of
+from motif.agent.sdk.execution.context import Context
 
 if TYPE_CHECKING:
     import httpx2
@@ -31,7 +31,7 @@ class ProviderClients:
         return provider
 
     def client(self, ctx: MediatedContext, name: str, **options: Any) -> "httpx2.AsyncClient":
-        _require_active(run_hooks(ctx))
+        _require_active(_run_context(ctx))
         client = self.provider(name).client(ctx, **options)
         self._open.setdefault(ctx.run_id, []).append(client)
         return client
@@ -54,15 +54,13 @@ _BY_RUNTIME: "weakref.WeakKeyDictionary[Runtime, ProviderClients]" = weakref.Wea
 _ATTACHING = threading.Lock()
 
 
-def run_hooks(ctx: Any) -> RunHooks:
-    """The run's runtime, active check and declared providers; any other ``ctx`` is refused."""
-    hooks = run_hooks_of(ctx)
-    if hooks is None:
+def _run_context(ctx: object) -> Context:
+    if not isinstance(ctx, Context):
         raise SdkError(
             f"{MODULE}: ctx: {type(ctx).__name__} is not the context of a run; "
             "make clients with the ctx the run gives"
         )
-    return hooks
+    return ctx
 
 
 def attach(runtime: "Runtime", providers: "Mapping[str, MediatedHttp]") -> ProviderClients:
@@ -77,10 +75,10 @@ def attach(runtime: "Runtime", providers: "Mapping[str, MediatedHttp]") -> Provi
 
 def clients_of(ctx: Any) -> ProviderClients:
     """The clients the App attached, else those of the providers given to the runtime."""
-    hooks = run_hooks(ctx)
-    clients = _BY_RUNTIME.get(hooks.runtime)
-    if clients is None and hooks.declared:
-        clients = attach(hooks.runtime, hooks.declared)
+    runtime = _run_context(ctx)._runtime
+    clients = _BY_RUNTIME.get(runtime)
+    if clients is None and runtime._http_providers:
+        clients = attach(runtime, runtime._http_providers)
     if clients is None:
         raise SdkError(
             f"{MODULE}: clients: this run has no HTTP providers; register one with "
@@ -90,9 +88,9 @@ def clients_of(ctx: Any) -> ProviderClients:
     return clients
 
 
-def _require_active(hooks: RunHooks) -> None:
+def _require_active(ctx: Context) -> None:
     try:
-        hooks.require_active()
+        ctx._lifecycle.require_active()
     except SdkError as error:
         raise SdkError(
             f"{MODULE}: client: {error}; make clients inside the run, before it closes"

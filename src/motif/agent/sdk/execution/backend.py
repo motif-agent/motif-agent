@@ -32,7 +32,6 @@ from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.agents.tool_keys import accepted_effect_id
 from motif.agent.sdk.audit.emitter import AuditWriteFailed
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution._internals import claim_run, lifecycle_of, open_runs_of, unclaim_run
 from motif.agent.sdk.execution.context import MODULE as CONTEXT_MODULE
 from motif.agent.sdk.execution.context import Context, leased
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
@@ -415,7 +414,7 @@ def _is_foreign(context: _TrackingContext, output: Any) -> bool:
         return False
     if output.decision is not ReleaseDecision.RELEASE or output.content is None:
         return True
-    return digest_of_bytes(output.content) not in lifecycle_of(context).released
+    return digest_of_bytes(output.content) not in context._lifecycle.released
 
 
 def agent_id_of(agent: AgentFunction, name: str) -> str:
@@ -546,7 +545,7 @@ class NativeBackend:
 
     async def run(self, request: ExecutionRequest) -> ExecutionResult:
         agent = self._agents.get(request.agent)
-        identity = claim_run(self._runtime, request.run_id, principal=request.principal)
+        identity = self._runtime._claim_run(request.run_id, principal=request.principal)
         try:
             context = _agent_context(
                 _TrackingContext(self._runtime, identity, request.principal), agent, request
@@ -554,7 +553,7 @@ class NativeBackend:
             run = await _run_agent(agent, request, context, self._closing_seconds)
             return await _close_run(context, run)
         finally:
-            unclaim_run(self._runtime, identity)
+            self._runtime._unclaim_run(identity)
 
     async def resume(self, run_id: str) -> ExecutionResult:
         raise UnsupportedOperation(
@@ -744,12 +743,12 @@ class JournaledBackend:
         agent = self._agents.get(request.agent)
         existing = self._store.load(request.run_id)
         if existing is None:
-            identity = claim_run(self._runtime, request.run_id, principal=request.principal)
+            identity = self._runtime._claim_run(request.run_id, principal=request.principal)
             record = RunRecord.started(request, identity)
             try:
                 self._store.save(record)
             except BaseException:
-                unclaim_run(self._runtime, identity)
+                self._runtime._unclaim_run(identity)
                 raise
             return await self._execute(agent, record)
         if existing.request_digest != request.digest:
@@ -765,8 +764,7 @@ class JournaledBackend:
         if record.state is not RunState.INTERRUPTED:
             return self._finished_result(record)
         agent = self._agents.get(record.request.agent)
-        identity = claim_run(
-            self._runtime,
+        identity = self._runtime._claim_run(
             run_id,
             principal=record.request.principal,
             resumes_suspended=True,
@@ -776,7 +774,7 @@ class JournaledBackend:
         try:
             self._store.save(restarted)
         except BaseException:
-            unclaim_run(self._runtime, identity)
+            self._runtime._unclaim_run(identity)
             raise
         return await self._execute(agent, restarted, resumed_from=record.identity)
 
@@ -804,7 +802,7 @@ class JournaledBackend:
         marked: list[str] = []
         for run_id in running:
             record = self._store.load(run_id)
-            if record is None or open_runs_of(self._runtime).is_open(record.identity.key):
+            if record is None or self._runtime._runs.open_runs.is_open(record.identity.key):
                 continue
             result = ExecutionResult(
                 run_id,
@@ -867,7 +865,7 @@ class JournaledBackend:
             self._store.save(replace(stored, state=RunState(result.status.value), result=result))
             return result
         finally:
-            unclaim_run(self._runtime, record.identity)
+            self._runtime._unclaim_run(record.identity)
 
 
 __all__ = [

@@ -63,7 +63,6 @@ from motif.agent.sdk.audit.emitter import (
 )
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
 from motif.agent.sdk.errors import EffectError, EffectIdConflict, SdkError, certainty_of_state
-from motif.agent.sdk.execution._internals import journal_of, open_runs_of
 from motif.agent.sdk.execution.adapters import MODEL_ACTION
 from motif.agent.sdk.execution.lifecycle import RunLifecycle
 from motif.agent.sdk.execution.parallel import run_bounded, run_parallel
@@ -225,7 +224,7 @@ class Context:
 
     @property
     def effect_run_key(self) -> str | None:
-        return self._identity.key if is_volatile(journal_of(self._runtime)) else None
+        return self._identity.key if is_volatile(self._runtime._security.journal) else None
 
     @property
     def principal(self) -> PrincipalContext:
@@ -400,11 +399,11 @@ class Context:
                 await self._audit(AuditEventType.RUN_COMPLETED, decision=_run_decision(output))
         except AuditWriteFailed:
             lifecycle.end(recorded=False)
-            open_runs_of(self._runtime).suspend(self._identity.key)
+            self._runtime._runs.open_runs.suspend(self._identity.key)
             self._release_run_references()
             raise
         lifecycle.end(recorded=True)
-        open_runs_of(self._runtime).retire(self._identity.key)
+        self._runtime._runs.open_runs.retire(self._identity.key)
         self._release_run_references()
 
     def _release_run_references(self) -> None:

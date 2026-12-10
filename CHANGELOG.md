@@ -177,6 +177,7 @@
 - 새 `integration` 팩 `ecos`(한국은행 ECOS 시계열·주요 통계·통계표·항목), `kosis`(KOSIS 통계자료와 통계표 검색), `business`(국세청 사업자등록 상태조회·진위확인, 호출 전 검증 숫자 확인)를 더했습니다. 모두 `http.client`로 중재되고 키는 감사 뒤에 붙으며, 값은 `Decimal`입니다.
 - 첫 `governance` 팩 `privacy`(`motif-agent[privacy]`)와 `antimoneylaundering`(`motif-agent[antimoneylaundering]`)를 더했습니다. `privacy.retention.evaluate`는 기록 종류(전자상거래 기록, 인터넷 로그, 세무·상업장부, 서비스 계정)별 기산일로 보존(`retain`), 파기(`destroy`), 보존 가능(`may_retain`)과 마지막 날을 판정하고, `antimoneylaundering`은 고액 현금거래 보고(1거래일 지급·영수 각각 합산 1천만원 이상), 의심거래보고 사유와 기한(지체 없이), 고객확인 대상을 판정합니다. 결과는 적용한 규칙 id와 근거 조문을 담고, `RetentionVerifier`·`CurrencyVerifier`가 다시 계산합니다. 규칙 데이터는 `_rules/y2026/`에 두고 `scripts/check_rules.py`(`make lint`)가 데이터만 담는지, 조문을 적었는지, 규칙 id마다 테스트가 있는지 검사합니다.
 - 새 `format` 팩 `pdf`(`motif-agent[pdf]`, pypdf 기반): 페이지별 `text.extract`(범위, 단 배치), `metadata.extract`(날짜는 `datetime`), `form.extract`(AcroForm 필드의 종류와 값), `outline.extract`(책갈피), `document.parse`용 `PdfParser`. 암호화된 PDF는 암호가 있어야 열고, 크기·페이지·풀어낸 스트림·텍스트 길이에 상한을 두며 손상된 입력은 `ValueError`입니다.
+- 첫 `protocol` 팩 `iso20022`(`motif-agent[iso20022]`)를 더했습니다. pain.001·pacs.008·camt.053·pain.002를 네임스페이스로 버전을 가려 읽고(지원하지 않는 버전은 거부), pain.001을 03·09 버전으로 씁니다. IBAN·BIC·LEI·ISO 4217 소수 자릿수 검증, `NbOfTxs`·`CtrlSum` 대조(`totals.reconcile`, `TotalsVerifier`)를 제공하고, XML은 DOCTYPE·엔티티를 거부하며 크기·요소 수·깊이에 상한을 둡니다.
 
 ## 0.3.0 - 2026-12-09
 

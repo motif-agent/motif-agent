@@ -53,6 +53,7 @@ def test_the_workspace_holds_the_packs_in_their_groups() -> None:
         ("locale", "cn"),
         ("locale", "kr"),
         ("locale", "us"),
+        ("protocol", "iso20022"),
     ]
 
 
@@ -60,9 +61,7 @@ def test_the_workspace_holds_the_packs_in_their_groups() -> None:
 def test_every_pack_is_a_distribution_of_the_core_version(pack: workspace.PackProject) -> None:
     found = pyproject(pack)
     meta = found["project"]
-    extra = OWN_DEPENDENCIES.get(
-        pack.name, ["httpx2>=2,<3"] if pack.group == "integration" else []
-    )
+    extra = OWN_DEPENDENCIES.get(pack.name, ["httpx2>=2,<3"] if pack.group == "integration" else [])
     assert meta["name"] == f"motif-pack-{pack.name}"
     assert meta["version"] == VERSION
     assert meta["description"]

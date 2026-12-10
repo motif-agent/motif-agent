@@ -35,6 +35,7 @@ import 경로는 `motif.packs.<팩>` 그대로입니다.
 | `privacy` | `pip install "motif-agent[privacy]"` | `motif-pack-privacy` |
 | `antimoneylaundering` | `pip install "motif-agent[antimoneylaundering]"` | `motif-pack-antimoneylaundering` |
 | `pdf` | `pip install "motif-agent[pdf]"` | `motif-pack-pdf` |
+| `iso20022` | `pip install "motif-agent[iso20022]"` | `motif-pack-iso20022` |
 
 여러 팩은 `motif-agent[ko,kr,finance]`처럼 함께 고르고, `motif-agent[all]`은 모든 팩을 설치합니다.
 `motif-agent pack list`로 설치된 팩을 확인합니다.
@@ -174,6 +175,32 @@ pypdf(BSD, 순수 파이썬)로 PDF를 읽습니다. 외부 자원을 가져오�
 PDF는 32 MiB와 2,000페이지, 풀어낸 스트림 하나는 8 MiB, 한 번 호출에서 풀어낸 내용은 64 MiB,
 페이지 하나의 텍스트는 100,000자, 호출 하나의 텍스트는 1,000,000자까지이고, 손상되었거나 한도를
 넘는 PDF는 `ValueError`입니다. 도구는 암호화된 PDF를 거부하므로 암호가 도구 인자에 들어가지 않습니다.
+## 프로토콜: `iso20022`
+
+```python
+from motif.packs.iso20022 import TotalsVerifier, amount, totals
+from motif.packs.iso20022.identifier import bic, iban, lei
+from motif.packs.iso20022.message import initiation, kind, statement, status, transfer
+
+iban.validate("GB82 WEST 1234 5698 7654 32")  # 유효; 값은 "GB82WEST12345698765432"
+bic.validate("COBADEFFXXX").valid              # 유효: 8자 또는 11자
+lei.validate("529900T8BM49AURSDO55").valid     # 유효: 검증 숫자가 맞음
+amount.validate("1.5", "JPY").reason           # 사유: "JPY has 0 decimal places"
+
+kind.parse(data)                  # 네임스페이스에서 읽은 종류와 버전
+message = initiation.parse(data)  # 그룹 헤더, 지급 묶음, 이체
+totals.reconcile(message)         # NbOfTxs와 CtrlSum이 맞으면 빈 튜플
+initiation.encode(message)        # pain.001 XML 바이트(03, 09 버전)
+transfer.parse(data)              # pacs.008 은행 간 이체
+statement.parse(data)             # camt.053 잔액과 거래, CRDT 또는 DBIT
+status.parse(data)                # pain.002 그룹·지급·거래별 상태
+verifier = TotalsVerifier("payment.totals")  # 내보낸 XML의 합계를 다시 계산
+```
+
+pain.001(03, 08–11), pacs.008(02, 08–10), camt.053(02, 04, 06, 08, 10), pain.002(03, 10, 11)를
+읽고, 다른 네임스페이스는 거부합니다. XML은 DOCTYPE과 엔티티 없이 16 MiB, 요소 500,000개, 깊이 32단까지
+읽습니다. 금액은 `Decimal` 금액의 `Money`, 날짜는 `date`나 `datetime`입니다. 쓰기는 합계가 맞지 않거나
+IBAN, BIC, LEI, 금액이 검증을 통과하지 못하면 거부합니다.
 
 ## 연동: `dart`
 

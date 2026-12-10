@@ -100,6 +100,13 @@ async def test_tool_inputs_beyond_the_bounds_are_prefixed_value_errors() -> None
         await _tools.calculate_interest("1e999999", "0.05", "2026-01-01", "2026-02-01")
 
 
+async def test_tiny_and_zero_results_are_fixed_point_text() -> None:
+    assert await _tools.calculate_irr(["-100", "100"]) == "0.00000000"
+    assert await _tools.calculate_irr(["-100", "100"], places=12) == "0.000000000000"
+    assert await _tools.calculate_npv("0", ["0.00000027"], places=8) == "0.00000027"
+    assert await _tools.calculate_npv("0", ["-0.000000001"], places=8) == "0.00000000"
+
+
 def test_day_count_bases_are_read_only() -> None:
     with pytest.raises(TypeError):
         interest.BASES["act366"] = 366  # type: ignore[index]

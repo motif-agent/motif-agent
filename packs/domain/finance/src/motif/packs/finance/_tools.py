@@ -52,10 +52,12 @@ async def generate_schedule(
 
 
 async def calculate_npv(rate: str, flows: list[str], *, places: int = 2) -> str:
-    """The net present value of cash flows, one per period from t=0, at a rate a period."""
-    return str(npv.calculate(rate, flows, places=places))
+    """The net present value of cash flows, one per period from t=0, at a rate a period,
+    as fixed-point text such as 10.52."""
+    return format(npv.calculate(rate, flows, places=places), "f")
 
 
 async def calculate_irr(flows: list[str], *, places: int = irr.DEFAULT_PLACES) -> str:
-    """The rate a period at which cash flows, one per period from t=0, are worth 0 today."""
-    return str(irr.calculate(flows, places=places))
+    """The rate a period at which cash flows, one per period from t=0, are worth 0 today,
+    as fixed-point text such as 0.08896339."""
+    return format(irr.calculate(flows, places=places), "f")

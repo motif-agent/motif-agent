@@ -72,7 +72,12 @@ async def summarize_document(
         await ctx.parallel(
             *(
                 generate(
-                    ctx, model, PART_PROMPT, piece.text, maximum_length=whole, attempts=attempts
+                    ctx,
+                    PART_PROMPT,
+                    piece.text,
+                    model=model,
+                    maximum_length=whole,
+                    attempts=attempts,
                 )
                 for piece in pieces
             ),
@@ -86,7 +91,12 @@ async def summarize_document(
         texts = await ctx.parallel(
             *(
                 generate(
-                    ctx, model, COMBINE_PROMPT, list(group), maximum_length=last, attempts=attempts
+                    ctx,
+                    COMBINE_PROMPT,
+                    list(group),
+                    model=model,
+                    maximum_length=last,
+                    attempts=attempts,
                 )
                 for group in itertools.batched(texts, group_size)
             ),

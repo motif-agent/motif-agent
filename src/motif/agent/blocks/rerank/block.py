@@ -3,8 +3,9 @@ from collections.abc import Sequence
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
-    call_model,
     object_schema,
+    read_within_attempts,
+    require_attempts,
 )
 from motif.agent.blocks.repository.search import Document
 from motif.agent.blocks.rerank.provider import (
@@ -13,14 +14,15 @@ from motif.agent.blocks.rerank.provider import (
     rank_documents,
     ranking_payload,
 )
-from motif.agent.blocks.rerank.service import ranked_documents, valid_documents
+from motif.agent.blocks.rerank.service import (
+    RERANK_PROMPT,
+    RerankResponseInvalid,
+    ranked_documents,
+    valid_documents,
+)
 from motif.agent.sdk import Context, block
 
-DEFAULT_PROMPT = (
-    "Rank every input document for relevance to the query. Return a JSON object with 'scores' "
-    "mapping every original document id to a finite numerical relevance score. Do not add or "
-    "omit ids."
-)
+MODULE = "blocks/rerank/block.py"
 
 
 def scores_schema(documents: Sequence[Document]) -> dict[str, object]:
@@ -39,22 +41,28 @@ async def rerank(
     *,
     provider: ModelProvider | RerankProvider,
     limit: int = 5,
-    prompt: str = DEFAULT_PROMPT,
+    prompt: str | None = None,
+    attempts: int = 1,
 ) -> tuple[Document, ...]:
+    """``prompt`` and ``attempts`` apply only when the provider is a ModelProvider."""
     valid_documents(query, documents, limit)
+    require_attempts(attempts, MODULE)
     if not documents:
         return ()
     if isinstance(provider, ModelProvider):
-        response = await call_model(
+        request = ModelRequest(
+            prompt or RERANK_PROMPT,
+            ranking_payload(query, documents),
+            {"task": "rerank"},
+            scores_schema(documents),
+        )
+        return await read_within_attempts(
             ctx,
             provider,
-            ModelRequest(
-                prompt,
-                ranking_payload(query, documents),
-                {"task": "rerank"},
-                scores_schema(documents),
-            ),
+            request,
+            lambda response: ranked_documents(documents, response, limit),
+            (RerankResponseInvalid,),
+            attempts,
         )
-    else:
-        response = await rank_documents(ctx, provider, RerankRequest(query, tuple(documents)))
+    response = await rank_documents(ctx, provider, RerankRequest(query, tuple(documents)))
     return ranked_documents(documents, response, limit)

@@ -148,15 +148,13 @@ def judged_finding(check_id: str, response: Mapping[str, Any]) -> GuardrailFindi
 class ModelCheck:
     check_id: str
     judge: ModelProvider
-    prompt: str = JUDGE_PROMPT
+    prompt: str | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         require_name("check_id", self.check_id)
-        if not self.prompt:
-            object.__setattr__(self, "prompt", JUDGE_PROMPT)
 
     async def __call__(self, subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
-        request = ModelRequest(self.prompt, subject, {"stage": stage}, JUDGE_SCHEMA)
+        request = ModelRequest(self.prompt or JUDGE_PROMPT, subject, {"stage": stage}, JUDGE_SCHEMA)
         response = await ask(self.judge, request)
         return judged_finding(self.check_id, response)
 

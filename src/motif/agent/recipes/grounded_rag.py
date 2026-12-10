@@ -72,9 +72,9 @@ async def answer_from_documents(
     packed = await context.pack(ctx, documents, budget=budget, measure=measure)
     found = await answer(
         ctx,
-        model,
         question,
         packed.documents,
+        model=model,
         prompt=prompt,
         parameters=parameters,
         attempts=attempts,

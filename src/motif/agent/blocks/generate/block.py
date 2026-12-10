@@ -16,10 +16,10 @@ MODULE = "blocks/generate/block.py"
 @block(role="generate", description="Generate text (answer, summary, rewrite)")
 async def generate(
     ctx: Context,
-    model: ModelProvider,
     prompt: str,
     input: Any,
     *,
+    model: ModelProvider,
     parameters: Mapping[str, Any] | None = None,
     maximum_length: int | None = None,
     attempts: int = 1,

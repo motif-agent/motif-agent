@@ -89,7 +89,7 @@ def rag_agents(
         )
         fused = await ranking.merge(ctx, rankings, limit=5)
         packed = await context.pack(ctx, fused, budget=6000)
-        found = await answer(ctx, model, question, packed.documents, attempts=2)
+        found = await answer(ctx, question, packed.documents, model=model, attempts=2)
         evidence = [json_value(packed.documents)]
         return await ctx.release(json_value(found), evidence=evidence)
 

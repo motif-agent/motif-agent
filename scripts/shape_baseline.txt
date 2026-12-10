@@ -4,7 +4,7 @@ src/motif/agent/blocks/date/block.py MOT101 1
 src/motif/agent/blocks/document/provider.py MOT101 2
 src/motif/agent/blocks/document/service.py MOT101 1
 src/motif/agent/blocks/extract/block.py MOT101 1
-src/motif/agent/blocks/generate/verifiers.py MOT101 2
+src/motif/agent/blocks/generate/verifiers.py MOT101 1
 src/motif/agent/blocks/ranking/service.py MOT101 1
 src/motif/agent/blocks/repository/model.py MOT101 1
 src/motif/agent/blocks/route/block.py MOT101 1

@@ -29,7 +29,7 @@ async def test_answer_returns_claims_whose_quotes_are_in_the_cited_documents() -
     model = scripted(GOOD)
     log = EventLog()
     async with running(model.provider, log=log) as ctx:
-        result = await answer(ctx, model.provider, "환불 되나요?", DOCUMENTS)
+        result = await answer(ctx, "환불 되나요?", DOCUMENTS, model=model.provider)
     assert result == Answer(
         "결제 후 7일 이내라면 환불됩니다.",
         (Claim("7일 이내 환불", (Citation("faq-1", "결제 후 7일 이내에 가능"),)),),
@@ -75,9 +75,11 @@ async def test_answer_retries_then_refuses_an_unbacked_answer(bad: Any, message:
     retried = scripted(bad, GOOD)
     refused = scripted(bad, name="refusing")
     async with running(retried.provider, refused.provider) as ctx:
-        assert (await answer(ctx, retried.provider, "q", DOCUMENTS, attempts=2)).text is not None
+        assert (
+            await answer(ctx, "q", DOCUMENTS, model=retried.provider, attempts=2)
+        ).text is not None
         with pytest.raises(AnswerInvalid, match=message):
-            await answer(ctx, refused.provider, "q", DOCUMENTS, attempts=2)
+            await answer(ctx, "q", DOCUMENTS, model=refused.provider, attempts=2)
     assert retried.calls == 2 and refused.calls == 2
 
 
@@ -85,7 +87,7 @@ async def test_answer_abstains_without_asking_when_there_is_nothing_to_cite() ->
     model = scripted(GOOD)
     log = EventLog()
     async with running(model.provider, log=log) as ctx:
-        result = await answer(ctx, model.provider, "환불 되나요?", ())
+        result = await answer(ctx, "환불 되나요?", (), model=model.provider)
     assert result == Answer(None, ()) and result.abstained
     assert model.calls == 0
     assert log.block_annotations() == [{"role": "answer", "outcome": "abstained"}]
@@ -96,9 +98,9 @@ async def test_answer_passes_on_the_model_abstention() -> None:
     async with running(model.provider) as ctx:
         result = await answer(
             ctx,
-            model.provider,
             "q",
             DOCUMENTS,
+            model=model.provider,
             prompt="p",
             parameters={"temperature": 0, "task": "x"},
         )
@@ -122,9 +124,9 @@ async def test_answer_refuses_inconsistent_arguments(
     model = scripted(GOOD)
     async with running(model.provider) as ctx:
         with pytest.raises(ValueError, match=message):
-            await answer(ctx, model.provider, question, documents)
+            await answer(ctx, question, documents, model=model.provider)
         with pytest.raises(ValueError, match="attempts: must be at least 1"):
-            await answer(ctx, model.provider, "q", DOCUMENTS, attempts=0)
+            await answer(ctx, "q", DOCUMENTS, model=model.provider, attempts=0)
     assert model.calls == 0
 
 
@@ -140,7 +142,7 @@ async def test_a_cited_answer_is_released_through_the_citation_verifier(
 
     @agent(requires=["answer.cited"])
     async def support(ctx: Any) -> Any:
-        found = await answer(ctx, model.provider, "환불 되나요?", DOCUMENTS)
+        found = await answer(ctx, "환불 되나요?", DOCUMENTS, model=model.provider)
         released = json_value(found)
         verdicts.append(await ctx.verify("answer.cited", released, [json_value(DOCUMENTS)]))
         return await ctx.release(released)

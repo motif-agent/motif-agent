@@ -16,10 +16,10 @@ MODULE = "blocks/output/block.py"
 @block(role="output.generate", description="Typed model call")
 async def generate[T](
     ctx: Context,
-    model: ModelProvider,
     input: Any,
     parse: Parse[T] | type[T],
     *,
+    model: ModelProvider,
     prompt: str | None = None,
     parameters: Mapping[str, Any] | None = None,
     attempts: int = 1,

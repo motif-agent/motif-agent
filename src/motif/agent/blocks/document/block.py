@@ -6,7 +6,9 @@ from motif.agent.blocks.document.provider import (
 from motif.agent.blocks.document.service import (
     MAX_PAGES,
     MEDIA_TYPES,
+    PARSE_PROMPT,
     ParsedDocument,
+    ParseResponseInvalid,
     parsed_document,
     valid_source,
 )
@@ -14,17 +16,14 @@ from motif.agent.blocks.repository.model import (
     PARSE_TASK,
     ModelProvider,
     ModelRequest,
-    call_model,
     object_schema,
+    read_within_attempts,
+    require_attempts,
 )
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/document/block.py"
 
-DEFAULT_PROMPT = (
-    "Extract the document text faithfully. Return a JSON object with 'pages' "
-    "containing consecutive 1-based page numbers and text. Do not invent content."
-)
 PAGE_SCHEMA = object_schema(
     {"number": {"type": "integer", "minimum": 1}, "text": {"type": "string"}}, ["number", "text"]
 )
@@ -59,21 +58,26 @@ async def parse(
     *,
     provider: ModelProvider | ParserProvider,
     media_type: str = "application/pdf",
-    prompt: str = DEFAULT_PROMPT,
+    prompt: str | None = None,
+    attempts: int = 1,
 ) -> ParsedDocument:
     """A model reads PDF, PNG and JPEG; a parser provider reads its own ``media_types``."""
     valid_source(source, media_type, accepted_media_types(provider))
+    require_attempts(attempts, MODULE)
     if isinstance(provider, ModelProvider):
-        response = await call_model(
+        request = ModelRequest(
+            prompt or PARSE_PROMPT,
+            document_payload(source, media_type),
+            {"task": PARSE_TASK, "maximum_pages": MAX_PAGES},
+            PAGES_SCHEMA,
+        )
+        return await read_within_attempts(
             ctx,
             provider,
-            ModelRequest(
-                prompt,
-                document_payload(source, media_type),
-                {"task": PARSE_TASK, "maximum_pages": MAX_PAGES},
-                PAGES_SCHEMA,
-            ),
+            request,
+            lambda response: parsed_document(source, response),
+            (ParseResponseInvalid,),
+            attempts,
         )
-    else:
-        response = await read_document(ctx, provider, source, media_type)
+    response = await read_document(ctx, provider, source, media_type)
     return parsed_document(source, response)

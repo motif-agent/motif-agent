@@ -4,6 +4,7 @@ import pytest
 
 from block_fakes import FakeCalls, codes, plain, plain_asked, running, scripted, verified
 from motif.agent.blocks.generate import (
+    GROUNDING_PROMPT,
     CitationVerifier,
     GenerationInvalid,
     GroundingVerifier,
@@ -23,7 +24,7 @@ async def test_generate_returns_the_model_text() -> None:
     model = scripted({"text": "A short summary."})
     async with running(model.provider) as ctx:
         text = await generate(
-            ctx, model.provider, "summarize", {"doc": "long"}, parameters={"temperature": 0}
+            ctx, "summarize", {"doc": "long"}, model=model.provider, parameters={"temperature": 0}
         )
     assert text == "A short summary."
     assert plain(model.requests) == [ModelRequest("summarize", {"doc": "long"}, {"temperature": 0})]
@@ -36,44 +37,44 @@ async def test_generate_returns_the_model_text() -> None:
 async def test_generate_retries_an_invalid_answer(bad: Any) -> None:
     model = scripted(bad, {"text": "fine"})
     async with running(model.provider) as ctx:
-        assert await generate(ctx, model.provider, "p", "x", attempts=2) == "fine"
+        assert await generate(ctx, "p", "x", model=model.provider, attempts=2) == "fine"
     assert model.calls == 2
 
 
 async def test_generate_enforces_the_maximum_length() -> None:
     model = scripted({"text": "x" * 11}, {"text": "x" * 10})
     async with running(model.provider) as ctx:
-        assert await generate(ctx, model.provider, "p", "x", maximum_length=10, attempts=2) == (
-            "x" * 10
-        )
+        assert await generate(
+            ctx, "p", "x", model=model.provider, maximum_length=10, attempts=2
+        ) == ("x" * 10)
     single = scripted({"text": "too long"})
     async with running(single.provider) as ctx:
         with pytest.raises(GenerationInvalid, match="longer than 3 characters"):
-            await generate(ctx, single.provider, "p", "x", maximum_length=3)
+            await generate(ctx, "p", "x", model=single.provider, maximum_length=3)
 
 
 async def test_generate_raises_once_attempts_are_exhausted() -> None:
     model = scripted({"text": ""})
     async with running(model.provider) as ctx:
         with pytest.raises(GenerationInvalid, match="'text' must be a non-empty string"):
-            await generate(ctx, model.provider, "p", "x", attempts=3)
+            await generate(ctx, "p", "x", model=model.provider, attempts=3)
     assert model.calls == 3
     listed = scripted(["no"])
     async with running(listed.provider) as ctx:
         with pytest.raises(ModelResponseInvalid, match="must be a JSON object"):
-            await generate(ctx, listed.provider, "p", "x")
+            await generate(ctx, "p", "x", model=listed.provider)
 
 
 async def test_generate_validates_arguments_and_mediation() -> None:
     model = scripted({"text": "x"})
     async with running(model.provider) as ctx:
         with pytest.raises(ValueError, match="maximum_length: must be at least 1"):
-            await generate(ctx, model.provider, "p", "x", maximum_length=0)
+            await generate(ctx, "p", "x", model=model.provider, maximum_length=0)
         with pytest.raises(ValueError, match="attempts: must be at least 1"):
-            await generate(ctx, model.provider, "p", "x", attempts=0)
+            await generate(ctx, "p", "x", model=model.provider, attempts=0)
     async with running() as ctx:
         with pytest.raises(MediationDenied):
-            await generate(ctx, model.provider, "p", "x")
+            await generate(ctx, "p", "x", model=model.provider)
     assert model.calls == 0
 
 
@@ -178,7 +179,9 @@ async def test_citation_verifier_ignores_whitespace_and_normalization_difference
 
 async def test_grounding_verifier_asks_the_judge_with_subject_and_evidence() -> None:
     judge = scripted({"grounded": True}, name="judge")
-    verifier = GroundingVerifier("blocks.grounded", judge.provider, "is it grounded?", field="a")
+    verifier = GroundingVerifier(
+        "blocks.grounded", judge.provider, prompt="is it grounded?", field="a"
+    )
     calls = FakeCalls(invoked={"grounded": True})
     result = await verified(verifier, {"a": "answer", "b": "ignored"}, [{"doc": 1}], calls)
     assert result.verdict is Verdict.PASS
@@ -212,7 +215,7 @@ async def test_grounding_verifier_fail_and_unknown_cases(
     judge = scripted({"grounded": True}, name="judge")
     calls = FakeCalls(invoked=judgement)
     result = await verified(
-        GroundingVerifier("blocks.g", judge.provider, "p"), "s", evidence, calls
+        GroundingVerifier("blocks.g", judge.provider, prompt="p"), "s", evidence, calls
     )
     assert result.verdict is verdict
     assert codes(result) == expected
@@ -228,12 +231,12 @@ async def test_grounding_verifier_gates_a_release_through_the_runtime_judge(
 ) -> None:
     writer = scripted({"text": "Revenue grew 12 percent."}, name="writer")
     judge = scripted({"grounded": grounded}, name="judge")
-    verifier = GroundingVerifier("blocks.grounded", judge.provider, "judge", field="answer")
+    verifier = GroundingVerifier("blocks.grounded", judge.provider, prompt="judge", field="answer")
     checked: list[Verdict] = []
 
     @agent(requires=["blocks.grounded"])
     async def answerer(ctx: Any) -> Any:
-        text = await generate(ctx, writer.provider, "answer", DOCUMENTS["d1"])
+        text = await generate(ctx, "answer", DOCUMENTS["d1"], model=writer.provider)
         answer = {"answer": text}
         checked.append(await ctx.verify("blocks.grounded", answer, [{"d1": DOCUMENTS["d1"]}]))
         return await ctx.release(answer)
@@ -253,3 +256,12 @@ async def test_grounding_verifier_gates_a_release_through_the_runtime_judge(
         "subject": "Revenue grew 12 percent.",
         "evidence": [{"d1": DOCUMENTS["d1"]}],
     }
+
+
+@pytest.mark.parametrize("prompt", [None, ""])
+async def test_grounding_verifier_without_a_prompt_uses_the_default(prompt: str | None) -> None:
+    judge = scripted({"grounded": True}, name="judge")
+    calls = FakeCalls(invoked={"grounded": True})
+    verifier = GroundingVerifier("blocks.grounded", judge.provider, prompt=prompt)
+    await verified(verifier, "answer", [{"doc": 1}], calls)
+    assert calls.asked[0][3]["instruction"] == GROUNDING_PROMPT

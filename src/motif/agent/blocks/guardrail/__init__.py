@@ -1,5 +1,6 @@
 from motif.agent.blocks.guardrail.block import guardrail
 from motif.agent.blocks.guardrail.service import (
+    JUDGE_PROMPT,
     Ask,
     GuardrailCheck,
     GuardrailDecision,
@@ -15,6 +16,7 @@ from motif.agent.blocks.guardrail.service import (
 from motif.agent.blocks.guardrail.verifiers import GuardrailVerifier
 
 __all__ = [
+    "JUDGE_PROMPT",
     "Ask",
     "GuardrailCheck",
     "GuardrailDecision",

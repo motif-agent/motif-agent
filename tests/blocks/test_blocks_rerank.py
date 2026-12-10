@@ -7,12 +7,12 @@ from block_fakes import plain, running, scripted
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
 from motif.agent.blocks.repository.search import Document
 from motif.agent.blocks.rerank import (
+    RERANK_PROMPT,
     RerankProvider,
     RerankRequest,
     RerankResponseInvalid,
     rerank,
 )
-from motif.agent.blocks.rerank.block import DEFAULT_PROMPT
 from motif.agent.core.mediation.kernel import MediationDenied
 
 DOCUMENTS = (
@@ -44,7 +44,7 @@ async def test_rerank_with_a_model_orders_by_score_and_replaces_scores() -> None
     assert [document.score for document in ranked] == [0.9, 0.5]
     assert plain(model.requests) == [
         ModelRequest(
-            DEFAULT_PROMPT,
+            RERANK_PROMPT,
             {
                 "query": "fruit",
                 "documents": [
@@ -170,3 +170,36 @@ async def test_rerank_with_an_unregistered_provider_is_denied() -> None:
         with pytest.raises(MediationDenied):
             await rerank(ctx, "q", DOCUMENTS, provider=RerankProvider("ranker", ranker.rank))
     assert ranker.requests == []
+
+
+async def test_rerank_with_a_model_asks_again_within_its_attempts() -> None:
+    model = scripted({"scores": {"a": 1}}, {"scores": {"a": 0.1, "b": 0.3, "c": 0.2}})
+    async with running(model.provider) as ctx:
+        ranked = await rerank(ctx, "fruit", DOCUMENTS, provider=model.provider, attempts=2)
+    assert ids(ranked) == ["b", "c", "a"]
+    assert model.calls == 2
+    assert plain(model.requests)[1].instruction == RERANK_PROMPT
+
+
+async def test_rerank_with_a_model_reports_the_last_invalid_answer() -> None:
+    model = scripted({"scores": {"a": 1}}, {"scores": "none"})
+    async with running(model.provider) as ctx:
+        with pytest.raises(RerankResponseInvalid, match="scores: must cover"):
+            await rerank(ctx, "fruit", DOCUMENTS, provider=model.provider, attempts=2)
+    assert model.calls == 2
+
+
+@pytest.mark.parametrize("attempts", [0, True, "2"])
+async def test_rerank_refuses_attempts_below_one(attempts: Any) -> None:
+    model = scripted({"scores": {}})
+    async with running(model.provider) as ctx:
+        with pytest.raises(ValueError, match="attempts: must be at least 1"):
+            await rerank(ctx, "fruit", DOCUMENTS, provider=model.provider, attempts=attempts)
+    assert model.calls == 0
+
+
+async def test_rerank_with_an_empty_prompt_uses_the_default() -> None:
+    model = scripted({"scores": {"a": 1, "b": 2, "c": 3}})
+    async with running(model.provider) as ctx:
+        await rerank(ctx, "fruit", DOCUMENTS, provider=model.provider, prompt="")
+    assert plain(model.requests)[0].instruction == RERANK_PROMPT

@@ -91,8 +91,8 @@ class GroundingVerifier:
         self,
         dimension_id: str,
         judge: ModelProvider,
-        prompt: str = GROUNDING_PROMPT,
         *,
+        prompt: str | None = None,
         field: str | None = None,
         verifier_id: str = "grounding",
     ) -> None:

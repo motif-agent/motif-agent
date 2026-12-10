@@ -1,5 +1,6 @@
 from motif.agent.blocks.extract.block import extract
 from motif.agent.blocks.extract.service import (
+    EXTRACT_PROMPT,
     Entity,
     EntityType,
     Extraction,
@@ -10,6 +11,7 @@ from motif.agent.blocks.extract.service import (
 from motif.agent.blocks.extract.verifiers import SpanInSourceVerifier
 
 __all__ = [
+    "EXTRACT_PROMPT",
     "Entity",
     "EntityType",
     "Extraction",

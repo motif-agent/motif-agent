@@ -152,8 +152,11 @@ async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
         assert (await extract(ctx, "A-123 주문", ["order"], patterns={"order": [r"A-\d+"]})).first(
             "order"
         )
-        assert await generate(ctx, writer, "FAQ로 답하라", "환불 되나요?") == "7일 이내 가능합니다."
-        assert (await answer(ctx, cited, "환불?", documents)).cited_ids == ("faq-1",)
+        assert (
+            await generate(ctx, "FAQ로 답하라", "환불 되나요?", model=writer)
+            == "7일 이내 가능합니다."
+        )
+        assert (await answer(ctx, "환불?", documents, model=cited)).cited_ids == ("faq-1",)
         assert await calculate(ctx, "price * 3", variables={"price": "1.10"}) == Decimal("3.30")
         assert (await chunk(ctx, "긴 문서 본문", document_id="doc"))[0].id == "doc#1"
         assert (await context.pack(ctx, documents, budget=100)).documents == documents
@@ -219,7 +222,7 @@ async def test_output_generate_takes_a_dataclass_as_the_whole_contract() -> None
     chat, prompts = replying("Here it is: " + json.dumps(INVOICE) + " Done.")
     llm = chat_model("llm", chat)
     async with running(llm) as ctx:
-        invoice = await output.generate(ctx, llm, "청구서 본문", Invoice)
+        invoice = await output.generate(ctx, "청구서 본문", Invoice, model=llm)
     assert invoice == Invoice(
         "INV-1",
         date(2026, 11, 30),
@@ -251,7 +254,7 @@ async def test_output_generate_names_the_field_a_model_got_wrong(bad: Any, messa
     llm = chat_model("llm", replying(json.dumps(bad))[0])
     async with running(llm) as ctx:
         with pytest.raises(Exception, match=message):
-            await output.generate(ctx, llm, "본문", Invoice)
+            await output.generate(ctx, "본문", Invoice, model=llm)
     assert (await verified(SchemaVerifier("invoice", Invoice), bad)).verdict is Verdict.FAIL
     assert (await verified(SchemaVerifier("invoice", Invoice), INVOICE)).verdict is Verdict.PASS
 
@@ -354,7 +357,11 @@ CASES: list[tuple[str, Any, Callable[[Any, ModelProvider], Awaitable[Any]]]] = [
         {"entities": [{"type": "city", "text": "서울", "start": 0, "end": 2}]},
         lambda c, m: extract(c, "서울", ["city"], model=m),
     ),
-    ("generate", {"text": "hi"}, lambda c, m: generate(c, m, "say hi", None, maximum_length=10)),
+    (
+        "generate",
+        {"text": "hi"},
+        lambda c, m: generate(c, "say hi", None, model=m, maximum_length=10),
+    ),
     (
         "date.resolve",
         {"date": "2026-12-25"},
@@ -385,7 +392,7 @@ CASES: list[tuple[str, Any, Callable[[Any, ModelProvider], Awaitable[Any]]]] = [
                 {"text": "c", "citations": [{"evidence_id": "a", "quote": "결제 후 7일 이내에"}]}
             ],
         },
-        lambda c, m: answer(c, m, "q", DOCS),
+        lambda c, m: answer(c, "q", DOCS, model=m),
     ),
     ("rerank", {"scores": {"a": 1.0, "b": 2.0}}, lambda c, m: rerank(c, "q", DOCS, provider=m)),
     (
@@ -393,7 +400,7 @@ CASES: list[tuple[str, Any, Callable[[Any, ModelProvider], Awaitable[Any]]]] = [
         {"pages": [{"number": 1, "text": "p"}]},
         lambda c, m: document.parse(c, b"%PDF", provider=m),
     ),
-    ("output.generate", INVOICE, lambda c, m: output.generate(c, m, "x", Invoice)),
+    ("output.generate", INVOICE, lambda c, m: output.generate(c, "x", Invoice, model=m)),
 ]
 
 

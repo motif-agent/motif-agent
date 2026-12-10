@@ -1,19 +1,17 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from motif.agent.blocks.answer.service import Answer, answer_by_model, answer_request
+from motif.agent.blocks.answer.service import (
+    ANSWER_PROMPT,
+    Answer,
+    answer_by_model,
+    answer_request,
+)
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.repository.search import Document
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/answer/block.py"
-
-DEFAULT_PROMPT = (
-    "Answer the question using only the given documents. Return a JSON object with 'text', "
-    "the answer or null when the documents do not contain it, and 'claims', a list of objects "
-    "with 'text' and 'citations'. Each citation names a document 'evidence_id' and a 'quote' "
-    "copied word for word from that document."
-)
 
 
 def require_consistent_arguments(
@@ -34,10 +32,10 @@ def require_consistent_arguments(
 )
 async def answer(
     ctx: Context,
-    model: ModelProvider,
     question: str,
     documents: Sequence[Document],
     *,
+    model: ModelProvider,
     prompt: str | None = None,
     parameters: Mapping[str, Any] | None = None,
     attempts: int = 1,
@@ -46,7 +44,7 @@ async def answer(
     if not documents:
         ctx.annotate("outcome", "abstained")
         return Answer(None, ())
-    request = answer_request(prompt or DEFAULT_PROMPT, question, documents, parameters or {})
+    request = answer_request(prompt or ANSWER_PROMPT, question, documents, parameters or {})
     answered = await answer_by_model(ctx, model, request, documents, attempts)
     ctx.annotate("outcome", "abstained" if answered.abstained else "answered")
     return answered

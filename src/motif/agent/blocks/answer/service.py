@@ -18,6 +18,12 @@ MODULE = "blocks/answer/service.py"
 TEXT_FIELD = "text"
 CLAIMS_FIELD = "claims"
 ANSWER_TASK = "answer"
+ANSWER_PROMPT = (
+    "Answer the question using only the given documents. Return a JSON object with 'text', "
+    "the answer or null when the documents do not contain it, and 'claims', a list of objects "
+    "with 'text' and 'citations'. Each citation names a document 'evidence_id' and a 'quote' "
+    "copied word for word from that document."
+)
 CITATION_SCHEMA = object_schema(
     {"evidence_id": {"type": "string"}, "quote": {"type": "string", "minLength": 1}},
     ["evidence_id", "quote"],

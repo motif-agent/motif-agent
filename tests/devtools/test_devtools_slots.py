@@ -213,18 +213,36 @@ def test_a_partial_adapter_is_checked_through_the_partial(runtime: Runtime) -> N
     assert report.compatible is True
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="slots._constructor_text renders a functools.partial candidate as "
-    "'partial()', which is not a usable snippet",
-)
-def test_a_partial_adapter_snippet_is_usable(runtime: Runtime) -> None:
-    async def prefixed(prefix: bytes, content: bytes, operation: Operation) -> bytes:
-        return prefix + content
+class PrefixAdapter:
+    def __init__(self, prefix: bytes) -> None:
+        self._prefix = prefix
 
-    report = check_candidate(route_slot(MODEL_ROUTE), functools.partial(prefixed, b">"), runtime)
-    assert report.snippet is not None
-    assert "partial()" not in report.snippet
+    async def __call__(self, content: bytes, operation: Operation) -> bytes:
+        return self._prefix + content
+
+    async def handle(self, content: bytes, operation: Operation) -> bytes:
+        return self._prefix + content
+
+
+async def prefixed(prefix: bytes, content: bytes, operation: Operation) -> bytes:
+    return prefix + content
+
+
+@pytest.mark.parametrize(
+    "candidate",
+    [
+        functools.partial(prefixed, b">"),
+        PrefixAdapter(b">"),
+        PrefixAdapter(b">").handle,
+    ],
+    ids=["partial", "instance-with-arguments", "bound-method"],
+)
+def test_a_compatible_candidate_without_faithful_source_text_has_no_snippet(
+    runtime: Runtime, candidate: object
+) -> None:
+    report = check_candidate(route_slot(MODEL_ROUTE), candidate, runtime)
+    assert report.compatible is True
+    assert report.snippet is None
 
 
 @register("documents", "search")

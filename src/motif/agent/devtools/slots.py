@@ -247,24 +247,40 @@ def _verifier_report(
     return problems, notes
 
 
-def _constructor_text(candidate: object) -> str:
+def _takes_no_arguments(owner: type) -> bool:
+    try:
+        inspect.signature(owner).bind()
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _constructor_text(candidate: object) -> str | None:
+    if isinstance(candidate, functools.partial) or inspect.ismethod(candidate):
+        return None
     owner = _named_owner(candidate)
-    name = getattr(owner, "__name__", None) or type(candidate).__name__
-    is_routine = inspect.isroutine(candidate) and not isinstance(candidate, functools.partial)
-    return name if is_routine or _wraps_a_function(candidate) else f"{name}()"
+    name = getattr(owner, "__name__", None)
+    if not isinstance(name, str) or not name.isidentifier():
+        return None
+    if inspect.isroutine(candidate) or _wraps_a_function(candidate):
+        return name
+    return f"{name}()" if _takes_no_arguments(owner) else None
 
 
 def _snippet(slot: Slot, candidate: object) -> str | None:
-    if slot.kind == SlotKind.VERIFIER:
-        return f"verifiers=[{_constructor_text(candidate)}]"
     decorated = _decorated_tool(candidate)
-    if decorated is not None:
+    if slot.kind != SlotKind.VERIFIER and decorated is not None:
         return f"registered=[{decorated[1].name}]"
+    text = _constructor_text(candidate)
+    if text is None:
+        return None
+    if slot.kind == SlotKind.VERIFIER:
+        return f"verifiers=[{text}]"
     if slot.route is None:
         return None
     kind, resource, action = slot.route
     parts = ", ".join(json.dumps(str(part)) for part in (kind, resource, action))
-    return f"adapters={{({parts}): {_constructor_text(candidate)}}}"
+    return f"adapters={{({parts}): {text}}}"
 
 
 def check_candidate(slot: Slot, candidate: object, runtime: Runtime) -> CandidateReport:

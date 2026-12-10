@@ -158,6 +158,7 @@
 - 중재 도구 결과는 `json_value`로 JSON이 됩니다. `manifest`와 `run --json`은 앱을 불러오는 동안의 출력을 표준 오류로 보냅니다.
 - 모델 SDK 중재(`transport`, `bedrock_boto`, `proxy`)는 상류 응답을 끝까지(기본 32 MiB) 받은 뒤 한 번에 돌려줍니다. 스트리밍 요청도 응답이 다 도착한 뒤 전달됩니다.
 - manifest 진단 `unmediated_client`는 `http_client=`에 중재 팩토리 호출을 직접 넘긴 경우만 중재된 것으로 보고, `anthropic_client(ctx)`나 `http.client(ctx, provider)`를 안내합니다.
+- `unmediated_client`는 `AzureOpenAI`·`AsyncAzureOpenAI`와 pydantic-ai의 `OpenAIProvider`·`AnthropicProvider`도 `http_client=`로 검사하고, `http_client=`가 없는 SDK 클라이언트(`genai.Client`, `Mistral`, cohere `ClientV2`·`AsyncClientV2`·`cohere.Client`·`cohere.AsyncClient`, `ollama.Client`·`ollama.AsyncClient`)를 직접 만들면 `gemini_client(ctx)` 등 해당 브리지 함수를 안내합니다. `Client`처럼 흔한 이름은 모듈 이름이 붙은 호출만 봅니다.
 - `motif-agent trace`·`check`·`dev`의 도움말을 보탰습니다.
 - `gemini`·`mistral`·`cohere`·`ollama` extra에 `anthropic_client`와 같은 꼴의 클라이언트 함수를 더했습니다: `motif.agent.bridge.gemini.gemini_client`(`Client(...).aio`, Vertex AI 포함), `bridge.mistral.mistral_client`(비동기 메서드만 중재하고 동기 호출은 `SdkError`로 거부), `bridge.cohere.cohere_client`(`AsyncClientV2`), `bridge.ollama.ollama_client`(`AsyncClient`). 모두 `app.provider(..., kind="model")`로 등록한 공급자를 거쳐 `model_call`로 감사되고, 등록하지 않은 오리진은 나가기 전에 거부됩니다. httpx를 쓰는 SDK(cohere, ollama)는 새 `transport_httpx.httpx_transport(client)`로 실행의 중재 클라이언트를 쓰고 환경 변수의 프록시를 따르지 않습니다.
 - Azure OpenAI, vLLM, Groq 같은 OpenAI 호환 서버와 Vertex AI의 지역 오리진을 중재 경로로 쓰는 테스트를 더했습니다. Azure `api-key`는 `CredentialTransport(header="api-key")`로 상류에서만 붙이고 감사 기록에 남지 않습니다.
@@ -166,6 +167,7 @@
 
 ### 팩
 
+- `hwpx`는 ZIP·XML을 `packs/_shared`의 공용 아카이브 코드(xlsx·docx·pptx와 같은 코드)로 읽습니다. 한도와 오류 메시지는 같고, `hwpx`도 공용 코드를 쓰는 팩(`[tool.motif] shared = true`)이 되었습니다.
 - `ko.number.extract`가 금액 뒤의 수량을 붙여 읽지 않습니다(`50만 3개월` → 50만, 3).
 - `kr.identifier.detect`가 법인등록번호로만 유효한 번호를 `corporate`로 알립니다.
 - `scripts/new_pack.py`가 제목·요약의 따옴표를 이스케이프하고, 줄바꿈이 있으면 쓰기 전에 거부합니다.

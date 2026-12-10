@@ -282,16 +282,16 @@ async def test_the_key_from_the_environment_is_sent() -> None:
 
 class Upstream:
     def __init__(self) -> None:
-        self.closed = False
+        self.closed = 0
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(200, json={}, request=request)
 
     async def aclose(self) -> None:
-        self.closed = True
+        self.closed += 1
 
 
-async def test_the_default_upstream_is_made_when_first_used_and_closed(
+async def test_the_default_upstream_is_owned_and_closed_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import motif.agent.bridge.transport as bridge
@@ -303,15 +303,20 @@ async def test_the_default_upstream_is_made_when_first_used_and_closed(
         return made[-1]
 
     monkeypatch.setattr(bridge, "EnvironmentTransport", environment)
-    unused = dart.KeyTransport(KEY)
-    await unused.aclose()
-    assert made == []
     keyed = dart.KeyTransport(KEY)
     await keyed.handle_async_request(httpx2.Request("GET", f"{dart.ORIGIN}/api/list.json"))
     await keyed.handle_async_request(httpx2.Request("GET", f"{dart.ORIGIN}/api/list.json"))
     assert len(made) == 1
     await keyed.aclose()
-    assert made[0].closed
+    await keyed.aclose()
+    assert made[0].closed == 1
+
+
+async def test_an_injected_upstream_is_borrowed_and_never_closed() -> None:
+    upstream = Upstream()
+    keyed = dart.KeyTransport(KEY, upstream=upstream)
+    await keyed.aclose()
+    assert upstream.closed == 0
 
 
 def sized(content: bytes, **headers: str) -> Handler:

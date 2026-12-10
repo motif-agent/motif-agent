@@ -16,7 +16,7 @@ from motif.agent.core.effects.ids import (
 from motif.agent.core.effects.registry import effect_ids_for
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution._internals import keeps_effects, runtime_of
+from motif.agent.sdk.execution._internals import runtime_of
 from motif.agent.sdk.security.config import EffectKeyRequired
 
 if TYPE_CHECKING:
@@ -138,7 +138,8 @@ def tool_effect_id(
         token = secrets.token_hex(CALL_TOKEN_BYTES)
         return GeneratedEffectId(f"{prefix}{route_label(resource, action)}:{token}")
     if tool_key.source is None:
-        if keeps_effects(runtime_of(ctx)):
+        security = runtime_of(ctx)._security
+        if security.journal_in_use and not security.volatile_journal:
             raise EffectKeyRequired(unkeyed_message(f"{module}: tool", [label]))
         return next(effect_ids_for(ctx, label))
     bound = registered._signature.bind(*args, **kwargs)

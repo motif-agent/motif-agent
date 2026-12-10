@@ -9,13 +9,7 @@ from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.agent_calls import deny
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import RunIdActive, SdkError
-from motif.agent.sdk.execution._internals import (
-    claim_run,
-    lifecycle_of,
-    run_scope,
-    runtime_of,
-    unclaim_run,
-)
+from motif.agent.sdk.execution._internals import runtime_of
 from motif.agent.sdk.execution.lifecycle import RunLifecycle
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
 
@@ -42,9 +36,9 @@ _STATE: WeakKeyDictionary[RunLifecycle, _Delegations] = WeakKeyDictionary()
 
 
 def _state_of(ctx: "Context") -> _Delegations:
-    state = _STATE.get(lifecycle_of(ctx))
+    state = _STATE.get(ctx._lifecycle)
     if state is None:
-        state = _STATE[lifecycle_of(ctx)] = _Delegations()
+        state = _STATE[ctx._lifecycle] = _Delegations()
     return state
 
 
@@ -54,10 +48,10 @@ def _free_run_id(ctx: "Context", name: str, state: _Delegations) -> str:
         state.issued += 1
         candidate = f"{ctx.run_id}{DELEGATED_RUN_SEPARATOR}{name}.{state.issued}"
         try:
-            identity = claim_run(runtime, candidate, principal=ctx.principal, delegated=True)
+            identity = runtime._claim_run(candidate, principal=ctx.principal, delegated=True)
         except RunIdActive:
             continue
-        unclaim_run(runtime, identity)
+        runtime._unclaim_run(identity)
         return candidate
     raise SdkError(f"{MODULE}: delegate: {name}: no free run id after retries")
 
@@ -89,8 +83,7 @@ async def delegate_run(
     await scoped._audit(AuditEventType.BLOCK_STARTED, attributes=attributes, **unit)
     try:
         with scoped._trace_scope(operation_id):
-            async with run_scope(
-                runtime_of(ctx),
+            async with runtime_of(ctx)._run_scope(
                 run_id,
                 ctx.principal,
                 DEFAULT_CLOSING_SECONDS,

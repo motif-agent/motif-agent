@@ -89,8 +89,8 @@ def _number(element: Element | None, name: str) -> int | None:
 
 def _extent(cell: Element) -> tuple[int, int]:
     span = next(_children(cell, "cellSpan"), None)
-    rows = max(1, _number(span, "rowSpan") or _number(cell, "rowSpan") or 1)
-    columns = max(1, _number(span, "colSpan") or _number(cell, "colSpan") or 1)
+    rows = _number(span, "rowSpan") or _number(cell, "rowSpan") or 1
+    columns = _number(span, "colSpan") or _number(cell, "colSpan") or 1
     return rows, columns
 
 

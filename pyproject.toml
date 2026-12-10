@@ -218,6 +218,7 @@ mypy_path = [
     "src",
     "tests",
     "scripts",
+    "packs/_shared/tests",
     "packs/language/ko/src",
     "packs/locale/kr/src",
     "packs/language/zh/src",
@@ -225,7 +226,6 @@ mypy_path = [
     "packs/domain/finance/src",
     "packs/format/hwpx/src",
     "packs/integration/dart/src",
-    "packs/_shared/tests",
 ]
 explicit_package_bases = true
 warn_unreachable = true

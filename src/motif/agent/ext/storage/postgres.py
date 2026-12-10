@@ -18,7 +18,7 @@ from motif.agent.core.effects.state import (
 )
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.runs import forking
-from motif.agent.ext import inherited
+from motif.agent.ext import forked_connections
 from motif.agent.sdk.errors import install_hint
 
 MODULE = "ext/storage/postgres.py"
@@ -298,7 +298,7 @@ class PostgresEffectJournal:
 
     def after_fork_in_child(self) -> None:
         if self._connection is not None:
-            inherited.park(self._connection)
+            forked_connections.park(self._connection)
         self._connection = None
         self._lock = threading.Lock()
         self._renewal_lock = threading.Lock()

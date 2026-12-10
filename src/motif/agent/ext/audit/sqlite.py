@@ -15,7 +15,7 @@ from motif.agent.core.audit import (
 )
 from motif.agent.core.digest import canonical_json, strict_json
 from motif.agent.core.runs import forking
-from motif.agent.ext import inherited
+from motif.agent.ext import forked_connections
 from motif.agent.ext.fileio import group_or_other_access, open_or_create_owned, open_owned
 
 MODULE = "ext/audit/sqlite.py"
@@ -122,7 +122,7 @@ class SqliteAuditSink:
     def after_fork_in_child(self) -> None:
         self._lock = threading.Lock()
         if self._connection is not None:
-            inherited.park(self._connection)
+            forked_connections.park(self._connection)
             self._connection = None
             self._reopen = True
 

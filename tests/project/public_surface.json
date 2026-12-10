@@ -2806,7 +2806,7 @@
    "data:positional_or_keyword"
   ]
  },
- "motif.agent.ext.inherited": {
+ "motif.agent.ext.forked_connections": {
   "park": [
    "connection:positional_or_keyword"
   ],

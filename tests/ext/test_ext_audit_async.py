@@ -820,7 +820,7 @@ def test_a_forked_child_opens_its_own_sqlite_connection(tmp_path: Path) -> None:
     parent_connection = inherited._connection
 
     def child() -> str:
-        from motif.agent.ext.inherited import parked
+        from motif.agent.ext.forked_connections import parked
 
         asyncio.run(asyncio.wait_for(sink.append(event(2)), 5))
         kept = any(c is parent_connection for c in parked())

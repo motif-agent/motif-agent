@@ -56,6 +56,22 @@
 - `ko`·`en`·`zh`의 `quantity.parse`는 `mg`·`mm`·`ml`의 `m`을 대문자로 쓰면 거부합니다(`5Mm`, `5MG`, `500ML`). `M`은 메가입니다.
 - `dart`의 `filing.parse`·`statement.parse`는 형식이 틀린 응답 필드를 `ResponseError`(status `invalid`)로 냅니다. 없거나 빈 필드는 `""` 대신 `None`입니다.
 - 옮긴 코드가 내는 오류 메시지와 로거 이름의 경로가 새 모듈을 가리킵니다(예: `core/effects/memory.py: effect: ...`, `sdk/execution/runs.py: run: ...`).
+- `RecentDigests`와 `RecentResults`를 `Recent`로 합쳤습니다. 기본은 값 자체로, `Recent(key=id)`는 객체 동일성으로 찾고, 최근 1024개를 넘으면 가장 오래된 것부터 잊습니다. `limit` 인자는 없어졌습니다.
+- `Kernel.start`를 없앴습니다. `execute`나 `start_awaiting_guards`를 쓰세요.
+- `JournalWrite.begins`, `InMemoryRunStore.raw`, `SerialThread`의 `name` 인자를 없앴습니다.
+- `motif.agent.core.mediation.principal`이 `require_replay_limits`를 내보내지 않습니다.
+- `motif.agent.ext.integrations.providers.contract` 모듈을 없앴습니다. `ModelRequestLike`·`Completion`·`ModelRefused`는 `motif.agent.ext.integrations.providers.openai`에 있고, 나머지 도우미는 공개하지 않습니다.
+- dart `FilingPage.to_dict`를 없앴습니다. `json_value(page)`는 전과 같은 객체를 돌려줍니다.
+- `CredentialTransport`(와 dart 팩의 `KeyTransport`)는 `upstream=`으로 받은 전송을 `aclose()`에서 닫지 않습니다. `MediatedHttp`처럼 직접 만든 기본 전송만 한 번 닫습니다. 기본 전송은 첫 요청 때가 아니라 만들 때 생깁니다.
+- 개발 도구의 슬롯 검사(`check_candidate`, 매니페스트의 `snippet`)는 그대로 붙여 쓸 수 없는 후보에 스니펫을 내지 않습니다(`None`): `functools.partial`, 바운드 메서드, 인자 없이 만들 수 없는 클래스와 그 인스턴스. 전에는 `partial()` 같은 코드를 냈습니다.
+- `generate`의 `maximum_length`는 bool·소수·문자열을 `maximum_length: must be at least 1`로 거부합니다. 전에는 `True`를 1로 받고 `2.0`을 스키마에 그대로 넣었습니다.
+- 녹화의 `occurrence` 검사는 새 녹화와 저장된 녹화에서 같은 메시지(`occurrence: must be at least 0`)를 냅니다.
+- `Runtime.local`(그리고 `development`, `OutputGate`, 앱)은 프로필을 검사기마다 한 번만 적용합니다. 전에는 런타임이 쓰는 검사기에 프로필이 두 번 적용되어 `runtime.components`·영수증 권한이 가진 검사기와 달랐습니다.
+- 저널은 이미 기록이 있는 효과 id의 `begin`을 `EffectAlreadyRecorded`(`IllegalTransition`의 하위 클래스, `motif.agent.core.effects`)로 거부합니다. 직접 만든 저널도 이 예외를 내야 합니다. 등록된 도구는 이 예외와 `EffectRecordExists`만 `EffectIdConflict`로 바꾸며, 메시지에 "already has a record"가 든 다른 `IllegalTransition`은 그대로 올라갑니다. `ManagedEffect`도 의도 기록 중 이 예외만 같은 id의 다음 세대로 넘기는 근거로 봅니다.
+- `ToolOutcomeUnconfirmed`는 `motif.agent.sdk.errors`(그리고 `motif.agent.sdk`)의 클래스 하나뿐이며 `EffectError`입니다. `core.effects.errors`·`core.effects`와 `sdk.agents.decorators`에서는 사라졌고, 만들 때 `module=`이 필요합니다. LangChain 도구가 내는 확인되지 않은 결과를 `tool_execution.run_tool`이 이제 `unconfirmed`로 보고합니다(전에는 예외가 빠져나갔습니다).
+- `sdk.agents.tool_keys.UNKEYED_SCOPES`와 `app.registry.KEYED_SCOPES`를 `tool_keys.KEYLESS_SCOPES` 하나로 합쳤습니다.
+- `FileEffectJournal(max_batch=)`와 아웃박스의 `max_pending_bytes`·`batch_size`·`rotate_bytes`·`max_read_bytes`는 bool·소수를 거부합니다. `FileEffectJournal`의 메시지는 `max_batch: must be at least 1`입니다.
+- `McpConnection`은 거부한 인자를 밝힙니다: `connect_timeout_seconds: must be positive`, `reconnect_delay_seconds: must be at least 0`.
 
 ### 모듈 경로 이동
 
@@ -80,6 +96,7 @@
 | `devtools`의 `ManifestError` | `motif.viewer.schema` |
 | `bridge.rules` | `bridge.ruleset` (`ruleset_inspector`는 `Ruleset.check`로, `transport_httpx.httpx_transport`는 `HttpxBridge(http, ctx)`로) |
 | `blocks.answer`·`blocks.rerank`·`blocks.document`의 `DEFAULT_PROMPT` | `ANSWER_PROMPT`·`RERANK_PROMPT`·`PARSE_PROMPT` |
+| `core.effects.errors`·`sdk.agents.decorators`의 `ToolOutcomeUnconfirmed` | `sdk.errors` |
 
 ### 보안
 

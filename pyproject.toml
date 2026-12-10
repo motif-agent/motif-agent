@@ -25,6 +25,29 @@ Repository = "https://github.com/motif-agent/motif-agent"
 [project.scripts]
 motif-agent = "motif.agent.cli.commands:main"
 
+[project.entry-points."motif.packs"]
+ko = "motif.packs.ko:pack"
+kr = "motif.packs.kr:pack"
+zh = "motif.packs.zh:pack"
+en = "motif.packs.en:pack"
+finance = "motif.packs.finance:pack"
+hwpx = "motif.packs.hwpx:pack"
+dart = "motif.packs.dart:pack"
+cn = "motif.packs.cn:pack"
+us = "motif.packs.us:pack"
+ecos = "motif.packs.ecos:pack"
+kosis = "motif.packs.kosis:pack"
+business = "motif.packs.business:pack"
+privacy = "motif.packs.privacy:pack"
+antimoneylaundering = "motif.packs.antimoneylaundering:pack"
+pdf = "motif.packs.pdf:pack"
+iso20022 = "motif.packs.iso20022:pack"
+ja = "motif.packs.ja:pack"
+jp = "motif.packs.jp:pack"
+xlsx = "motif.packs.xlsx:pack"
+docx = "motif.packs.docx:pack"
+pptx = "motif.packs.pptx:pack"
+
 [project.optional-dependencies]
 pymupdf = ["pymupdf>=1.24"]
 docling = ["docling>=2"]
@@ -46,78 +69,33 @@ cohere = ["cohere>=5.0", "httpx>=0.28", "httpx2>=2,<3"]
 bedrock = ["boto3>=1.35"]
 ollama = ["ollama>=0.4.7", "httpx>=0.28", "httpx2>=2,<3"]
 fastapi = ["fastapi>=0.110"]
-ko = ["motif-pack-ko==0.3.0"]
-kr = ["motif-pack-kr==0.3.0"]
-zh = ["motif-pack-zh==0.3.0"]
-en = ["motif-pack-en==0.3.0"]
-finance = ["motif-pack-finance==0.3.0"]
-hwpx = ["motif-pack-hwpx==0.3.0"]
-dart = ["motif-pack-dart==0.3.0"]
-cn = ["motif-pack-cn==0.3.0"]
-us = ["motif-pack-us==0.3.0"]
-ecos = ["motif-pack-ecos==0.3.0"]
-kosis = ["motif-pack-kosis==0.3.0"]
-business = ["motif-pack-business==0.3.0"]
-privacy = ["motif-pack-privacy==0.3.0"]
-antimoneylaundering = ["motif-pack-antimoneylaundering==0.3.0"]
-pdf = ["motif-pack-pdf==0.3.0"]
-iso20022 = ["motif-pack-iso20022==0.3.0"]
-ja = ["motif-pack-ja==0.3.0"]
-jp = ["motif-pack-jp==0.3.0"]
-xlsx = ["motif-pack-xlsx==0.3.0"]
-docx = ["motif-pack-docx==0.3.0"]
-pptx = ["motif-pack-pptx==0.3.0"]
+ko = []
+kr = []
+zh = []
+en = []
+finance = []
+hwpx = []
+dart = ["httpx2>=2,<3"]
+cn = []
+us = []
+ecos = ["httpx2>=2,<3"]
+kosis = ["httpx2>=2,<3"]
+business = ["httpx2>=2,<3"]
+privacy = []
+antimoneylaundering = []
+pdf = ["pypdf[crypto]>=7.3.1,<8"]
+iso20022 = []
+ja = []
+jp = []
+xlsx = []
+docx = []
+pptx = []
 all = [
-    "motif-pack-ko==0.3.0",
-    "motif-pack-kr==0.3.0",
-    "motif-pack-zh==0.3.0",
-    "motif-pack-en==0.3.0",
-    "motif-pack-finance==0.3.0",
-    "motif-pack-hwpx==0.3.0",
-    "motif-pack-dart==0.3.0",
-    "motif-pack-cn==0.3.0",
-    "motif-pack-us==0.3.0",
-    "motif-pack-ecos==0.3.0",
-    "motif-pack-kosis==0.3.0",
-    "motif-pack-business==0.3.0",
-    "motif-pack-privacy==0.3.0",
-    "motif-pack-antimoneylaundering==0.3.0",
-    "motif-pack-pdf==0.3.0",
-    "motif-pack-iso20022==0.3.0",
-    "motif-pack-ja==0.3.0",
-    "motif-pack-jp==0.3.0",
-    "motif-pack-xlsx==0.3.0",
-    "motif-pack-docx==0.3.0",
-    "motif-pack-pptx==0.3.0",
+    "httpx2>=2,<3",
+    "pypdf[crypto]>=7.3.1,<8",
 ]
 
-[tool.uv.workspace]
-members = ["packs/*/*"]
-exclude = ["packs/_shared/*"]
-
 [tool.uv.sources]
-motif-agent = { workspace = true }
-motif-pack-ko = { workspace = true }
-motif-pack-kr = { workspace = true }
-motif-pack-zh = { workspace = true }
-motif-pack-en = { workspace = true }
-motif-pack-finance = { workspace = true }
-motif-pack-hwpx = { workspace = true }
-motif-pack-dart = { workspace = true }
-motif-pack-cn = { workspace = true }
-motif-pack-us = { workspace = true }
-motif-pack-ecos = { workspace = true }
-motif-pack-kosis = { workspace = true }
-motif-pack-business = { workspace = true }
-motif-pack-privacy = { workspace = true }
-motif-pack-antimoneylaundering = { workspace = true }
-motif-pack-pdf = { workspace = true }
-motif-pack-iso20022 = { workspace = true }
-motif-pack-ja = { workspace = true }
-motif-pack-jp = { workspace = true }
-motif-pack-xlsx = { workspace = true }
-motif-pack-docx = { workspace = true }
-motif-pack-pptx = { workspace = true }
 motif-viewer = { git = "https://github.com/motif-agent/motif-viewer", rev = "1ff261feb143dbcd10d911684444e9355a28c970" }
 
 [dependency-groups]
@@ -149,27 +127,7 @@ dev = [
     "ollama>=0.4.7",
     "psycopg[binary]>=3.2",
     "fastapi>=0.110",
-    "motif-pack-ko",
-    "motif-pack-kr",
-    "motif-pack-zh",
-    "motif-pack-en",
-    "motif-pack-finance",
-    "motif-pack-hwpx",
-    "motif-pack-dart",
-    "motif-pack-cn",
-    "motif-pack-us",
-    "motif-pack-ecos",
-    "motif-pack-kosis",
-    "motif-pack-business",
-    "motif-pack-privacy",
-    "motif-pack-antimoneylaundering",
-    "motif-pack-pdf",
-    "motif-pack-iso20022",
-    "motif-pack-ja",
-    "motif-pack-jp",
-    "motif-pack-xlsx",
-    "motif-pack-docx",
-    "motif-pack-pptx",
+    "pypdf[crypto]>=7.3.1,<8",
 ]
 
 [build-system]
@@ -177,10 +135,57 @@ requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/motif"]
+packages = [
+    "src/motif",
+    "packs/language/ko/src/motif",
+    "packs/locale/kr/src/motif",
+    "packs/language/zh/src/motif",
+    "packs/language/en/src/motif",
+    "packs/domain/finance/src/motif",
+    "packs/format/hwpx/src/motif",
+    "packs/integration/dart/src/motif",
+    "packs/locale/cn/src/motif",
+    "packs/locale/us/src/motif",
+    "packs/integration/ecos/src/motif",
+    "packs/integration/kosis/src/motif",
+    "packs/integration/business/src/motif",
+    "packs/governance/privacy/src/motif",
+    "packs/governance/antimoneylaundering/src/motif",
+    "packs/format/pdf/src/motif",
+    "packs/protocol/iso20022/src/motif",
+    "packs/language/ja/src/motif",
+    "packs/locale/jp/src/motif",
+    "packs/format/xlsx/src/motif",
+    "packs/format/docx/src/motif",
+    "packs/format/pptx/src/motif",
+]
+dev-mode-dirs = [
+    "src",
+    "packs/language/ko/src",
+    "packs/locale/kr/src",
+    "packs/language/zh/src",
+    "packs/language/en/src",
+    "packs/domain/finance/src",
+    "packs/format/hwpx/src",
+    "packs/integration/dart/src",
+    "packs/locale/cn/src",
+    "packs/locale/us/src",
+    "packs/integration/ecos/src",
+    "packs/integration/kosis/src",
+    "packs/integration/business/src",
+    "packs/governance/privacy/src",
+    "packs/governance/antimoneylaundering/src",
+    "packs/format/pdf/src",
+    "packs/protocol/iso20022/src",
+    "packs/language/ja/src",
+    "packs/locale/jp/src",
+    "packs/format/xlsx/src",
+    "packs/format/docx/src",
+    "packs/format/pptx/src",
+]
 
 [tool.hatch.build.targets.sdist]
-include = [
+only-include = [
     "src/motif",
     "tests",
     "scripts",
@@ -189,6 +194,28 @@ include = [
     "docs",
     "LICENSE",
     "pyproject.toml",
+    "packs/_shared",
+    "packs/language/ko",
+    "packs/locale/kr",
+    "packs/language/zh",
+    "packs/language/en",
+    "packs/domain/finance",
+    "packs/format/hwpx",
+    "packs/integration/dart",
+    "packs/locale/cn",
+    "packs/locale/us",
+    "packs/integration/ecos",
+    "packs/integration/kosis",
+    "packs/integration/business",
+    "packs/governance/privacy",
+    "packs/governance/antimoneylaundering",
+    "packs/format/pdf",
+    "packs/protocol/iso20022",
+    "packs/language/ja",
+    "packs/locale/jp",
+    "packs/format/xlsx",
+    "packs/format/docx",
+    "packs/format/pptx",
 ]
 
 [tool.ruff]

@@ -15,8 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.fixture
 def copy(tmp_path: Path) -> Path:
-    for name in ("pyproject.toml", "LICENSE"):
-        shutil.copyfile(ROOT / name, tmp_path / name)
+    shutil.copyfile(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
     for project in workspace.pack_projects(ROOT):
         target = tmp_path / project.directory.relative_to(ROOT)
         target.mkdir(parents=True)
@@ -24,31 +23,39 @@ def copy(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_a_new_pack_is_scaffolded_and_registered_with_the_core(
+def test_a_new_pack_is_scaffolded_and_built_into_the_core(
     copy: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    before = tomllib.loads((copy / "pyproject.toml").read_text(encoding="utf-8"))
     assert new_pack.main(["acme", "--group", "domain", "--root", str(copy), "--no-lock"]) == 0
     project = copy / "packs" / "domain" / "acme"
     source = project / "src" / "motif" / "packs" / "acme"
     assert (project / "README.md").is_file() and (source / "py.typed").is_file()
-    assert (project / "LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
+    assert not (project / "LICENSE").exists()
     root = tomllib.loads((copy / "pyproject.toml").read_text(encoding="utf-8"))
-    pack = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    version = root["project"]["version"]
-    pin = f"motif-pack-acme=={version}"
-    assert pack["name"] == "motif-pack-acme" and pack["version"] == version
-    assert pack["dependencies"] == [f"motif-agent=={version}"]
-    assert pack["entry-points"] == {"motif.packs": {"acme": "motif.packs.acme:pack"}}
-    assert root["project"]["optional-dependencies"]["acme"] == [pin]
-    assert root["project"]["optional-dependencies"]["all"][-1] == pin
-    assert root["tool"]["uv"]["sources"]["motif-pack-acme"] == {"workspace": True}
-    assert root["dependency-groups"]["dev"][-1] == "motif-pack-acme"
+    settings = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
+    assert set(settings) == {"tool"} and set(settings["tool"]) == {"pytest"}
+    meta = root["project"]
+    extras = meta["optional-dependencies"]
+    assert extras["acme"] == [] and list(extras)[-2:] == ["acme", "all"]
+    assert extras["all"] == before["project"]["optional-dependencies"]["all"]
+    assert list(meta["entry-points"]["motif.packs"].items())[-1] == (
+        "acme",
+        "motif.packs.acme:pack",
+    )
+    wheel = root["tool"]["hatch"]["build"]["targets"]["wheel"]
+    assert wheel["packages"][-1] == "packs/domain/acme/src/motif"
+    assert wheel["dev-mode-dirs"][-1] == "packs/domain/acme/src"
+    sdist = root["tool"]["hatch"]["build"]["targets"]["sdist"]
+    assert sdist["only-include"][-1] == "packs/domain/acme"
     assert root["tool"]["mypy"]["mypy_path"][-1] == "packs/domain/acme/src"
+    assert "uv" not in root["tool"] or "workspace" not in root["tool"]["uv"]
     assert set_version.version_problems(copy) == []
     monkeypatch.syspath_prepend(str(project / "src"))
     readme = (project / "README.md").read_text(encoding="utf-8")
+    assert readme.startswith("# motif.packs.acme\n")
     assert "acme domain pack for [motif-agent](https://github.com" in readme
-    assert pack["description"] == "acme domain pack for motif-agent"
+    assert "ships inside `motif-agent`; the `acme` extra" in readme
     test = (project / "tests" / "test_acme_tools.py").read_text(encoding="utf-8")
     namespace: dict[str, Any] = {}
     try:
@@ -104,27 +111,30 @@ def test_a_name_or_group_outside_the_rules_is_refused(
 def test_a_title_and_summary_describe_the_pack(copy: Path) -> None:
     arguments = ["acme", "--group", "domain", "--title", "Acme", "--summary", "Acme invoices"]
     assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 0
-    project = copy / "packs" / "domain" / "acme"
-    pack = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    assert pack["description"] == "Acme domain pack for motif-agent: Acme invoices"
-    assert "): Acme invoices." in (project / "README.md").read_text(encoding="utf-8")
+    readme = (copy / "packs" / "domain" / "acme" / "README.md").read_text(encoding="utf-8")
+    assert "Acme domain pack for [motif-agent](" in readme
+    assert "): Acme invoices." in readme
 
 
 def test_a_root_pyproject_without_pack_entries_is_refused() -> None:
-    with pytest.raises(ValueError, match="cannot find the pack extras"):
-        new_pack.registered("[project]\n", "acme", "domain", "1.0.0")
-    with pytest.raises(ValueError, match="already has an extra named 'sql'"):
-        new_pack.registered('sql = ["sqlglot"]\n', "sql", "domain", "1.0.0")
+    with pytest.raises(ValueError, match="cannot find \\[project.optional-dependencies\\]"):
+        new_pack.registered("[project]\n", "acme", "domain")
+    with pytest.raises(ValueError, match="cannot find the all extra"):
+        new_pack.registered("\n[project.optional-dependencies]\nsql = []\n", "acme", "domain")
+    text = '\n[project.optional-dependencies]\nall = []\n\n[project.entry-points."motif.packs"]\n'
+    with pytest.raises(ValueError, match="cannot find packages under"):
+        new_pack.registered(text + "\n[tool.hatch.build.targets.wheel]\n", "acme", "domain")
+    with pytest.raises(ValueError, match="already has an extra or entry point named 'sql'"):
+        new_pack.registered('sql = ["sqlglot"]\n', "sql", "domain")
 
 
-def test_quotes_in_a_title_or_summary_are_escaped_in_the_pyproject(copy: Path) -> None:
+def test_quotes_in_a_title_or_summary_reach_the_readme_as_written(copy: Path) -> None:
     summary = 'reads "kanji" and C:\\fonts'
     arguments = ["sw", "--group", "language", "--title", 'The "sw"', "--summary", summary]
     assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 0
-    project = copy / "packs" / "language" / "sw"
-    pack = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    assert pack["description"] == f'The "sw" language pack for motif-agent: {summary}'
-    assert f"): {summary}." in (project / "README.md").read_text(encoding="utf-8")
+    readme = (copy / "packs" / "language" / "sw" / "README.md").read_text(encoding="utf-8")
+    assert 'The "sw" language pack for [motif-agent](' in readme
+    assert f"): {summary}." in readme
     assert set_version.version_problems(copy) == []
 
 

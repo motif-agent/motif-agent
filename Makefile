@@ -27,7 +27,7 @@ quality: lint typecheck test
 
 build:
 	rm -rf dist
-	uv build --all-packages -o dist
+	uv build -o dist
 
 dist-check: build
 	uv run --with 'twine==7.0.0' twine check --strict dist/*

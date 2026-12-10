@@ -2,7 +2,6 @@
 
 import argparse
 import sys
-import tomllib
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -10,8 +9,7 @@ from workspace import ROOT, PackProject, link_shared, pack_projects, shared_link
 
 
 def declared(project: PackProject) -> bool:
-    data = tomllib.loads((project.directory / "pyproject.toml").read_text(encoding="utf-8"))
-    return data.get("tool", {}).get("motif", {}).get("shared") is True
+    return project.shared
 
 
 def problems(project: PackProject, root: Path) -> Iterator[str]:

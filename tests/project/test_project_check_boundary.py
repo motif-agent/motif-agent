@@ -273,25 +273,29 @@ def test_halfwidth_punctuation_passes() -> None:
     assert problems_in('END = "\\uff61\\uff62\\uff63\\uff64\\uff65"', CORE_FILE) == []
 
 
-def project(root: Path, group: str, name: str, dependencies: list[str]) -> workspace.PackProject:
+def project(root: Path, group: str, name: str, packs: list[str]) -> workspace.PackProject:
     directory = root / "packs" / group / name
     directory.mkdir(parents=True)
-    listed = ", ".join(f'"{item}"' for item in dependencies)
-    (directory / "pyproject.toml").write_text(
-        f'[project]\nname = "motif-pack-{name}"\ndependencies = [{listed}]\n', "utf-8"
-    )
+    listed = ", ".join(f'"{item}"' for item in packs)
+    (directory / "pyproject.toml").write_text(f"[tool.motif]\npacks = [{listed}]\n", "utf-8")
     return workspace.PackProject(directory)
 
 
 def test_a_pack_may_import_a_lower_layer_it_declares(tmp_path: Path) -> None:
-    ko = project(tmp_path, "language", "ko", ["motif-agent==0.2.0"])
-    kr = project(tmp_path, "locale", "kr", ["motif-agent==0.2.0", "motif-pack-ko>=0.2"])
-    tax = project(tmp_path, "domain", "tax", ["motif-pack-kr==0.2.0", "motif-pack-labor"])
+    ko = project(tmp_path, "language", "ko", [])
+    kr = project(tmp_path, "locale", "kr", ["ko"])
+    tax = project(tmp_path, "domain", "tax", ["kr", "labor"])
     labor = project(tmp_path, "domain", "labor", [])
     projects = (ko, kr, tax, labor)
     assert checker.lower_layers(kr, projects) == frozenset({"ko"})
     assert checker.lower_layers(tax, projects) == frozenset({"kr"})
     assert checker.lower_layers(ko, projects) == frozenset()
+    assert list(checker.declared_problems(kr, projects)) == []
+    [problem] = checker.declared_problems(tax, projects)
+    assert problem == (
+        "packs/domain/tax/pyproject.toml: [tool.motif] packs lists 'labor', "
+        "which is not a lower-layer pack"
+    )
 
 
 def test_an_allowed_pack_import_passes_and_others_still_fail() -> None:

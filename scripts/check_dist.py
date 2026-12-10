@@ -10,21 +10,21 @@ import tempfile
 import tomllib
 import zipfile
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
 from email.message import Message
 from pathlib import Path
 from typing import Any, NoReturn
 
 from set_version import version_problems
-from workspace import ROOT, pack_projects
+from workspace import ROOT, SHARED, PackProject, pack_projects
 
 CORE_NAME = "motif-agent"
-PACK_PREFIX = "motif-pack-"
+STEM = "motif_agent"
 PACK_ENTRY_POINTS = "motif.packs"
+CORE_PREFIX = "motif/agent/"
 NAMESPACE_MARKERS = ("motif/__init__.py", "motif/packs/__init__.py")
 SKIPPED_EXTRAS = frozenset({"docling"})
 INSTALL_HINT = "pip install 'motif-agent["
-CORE_SDIST_REQUIRED = (
+SDIST_REQUIRED = (
     "pyproject.toml",
     "README.md",
     "README.ko.md",
@@ -35,24 +35,15 @@ CORE_SDIST_REQUIRED = (
     "scripts/check_dist.py",
     "tests/conftest.py",
 )
-PACK_SDIST_REQUIRED = ("pyproject.toml", "README.md", "LICENSE", "PKG-INFO")
 QUICK_START_HEADING = "## Quick Start"
-INSTALL_CASES = (("core", ""), ("core[ko]", "ko"), ("core[all]", "all"))
-OURS = re.compile(rf"^\s*(?:{CORE_NAME}|{PACK_PREFIX}[a-z0-9]+)(?![A-Za-z0-9._-])")
+INSTALL_CASES = (("core", ""), ("core[pdf]", "pdf"), ("core[all]", "all"))
 
 IMPORT_EVERY_MODULE = """
 import importlib, json, pkgutil, sys
-import motif.agent
-hint = sys.argv[1]
+import motif.agent, motif.packs
 failures = {}
 count = 0
-trees = [(motif.agent.__path__, "motif.agent.")]
-try:
-    import motif.packs
-except ImportError:
-    pass
-else:
-    trees.append((motif.packs.__path__, "motif.packs."))
+trees = [(motif.agent.__path__, "motif.agent."), (motif.packs.__path__, "motif.packs.")]
 for path, prefix in trees:
     for found in pkgutil.walk_packages(path, prefix):
         if found.name.endswith("__main__"):
@@ -66,20 +57,21 @@ print(json.dumps({"count": count, "failures": failures}))
 """
 
 PROBE_PACKS = """
-import importlib.util, json
+import json
 from motif.agent.app.pack import find_packs, load_pack
 found = find_packs()
-try:
-    import motif.packs.ko
-except ImportError:
-    korean = False
-else:
-    korean = True
+errors = {}
+for pack in found:
+    try:
+        load_pack(pack)
+    except ImportError as error:
+        errors[pack.name] = f"{type(error).__name__}: {error}"
+    else:
+        errors[pack.name] = None
 print(json.dumps({
-    "agent": importlib.util.find_spec("motif.agent") is not None,
-    "ko": korean,
-    "packs": sorted(load_pack(pack).name for pack in found),
+    "packs": [pack.name for pack in found],
     "distributions": sorted({pack.distribution or "" for pack in found}),
+    "errors": errors,
 }))
 """
 
@@ -91,39 +83,9 @@ def fail(message: str) -> NoReturn:
     raise CheckFailed(message)
 
 
-@dataclass(frozen=True)
-class Distribution:
-    directory: Path
-    meta: dict[str, Any]
-
-    @property
-    def name(self) -> str:
-        return str(self.meta["name"])
-
-    @property
-    def pack(self) -> str | None:
-        return None if self.name == CORE_NAME else self.name.removeprefix(PACK_PREFIX)
-
-    @property
-    def stem(self) -> str:
-        return self.name.replace("-", "_")
-
-    @property
-    def package_prefix(self) -> str:
-        return "motif/agent/" if self.pack is None else f"motif/packs/{self.pack}/"
-
-    @property
-    def sources(self) -> Path:
-        return self.directory / "src"
-
-
-def load(directory: Path) -> Distribution:
-    found = tomllib.loads((directory / "pyproject.toml").read_text(encoding="utf-8"))
-    return Distribution(directory, found["project"])
-
-
-def distributions(root: Path = ROOT) -> tuple[Distribution, ...]:
-    return (load(root), *(load(project.directory) for project in pack_projects(root)))
+def load_meta(root: Path = ROOT) -> dict[str, Any]:
+    meta: dict[str, Any] = tomllib.loads((root / "pyproject.toml").read_text("utf-8"))["project"]
+    return meta
 
 
 def run(command: list[str], cwd: str | Path | None = None) -> subprocess.CompletedProcess[str]:
@@ -133,66 +95,74 @@ def run(command: list[str], cwd: str | Path | None = None) -> subprocess.Complet
     return result
 
 
-def file_names(distribution: Distribution, version: str) -> tuple[str, str]:
-    stem = distribution.stem
-    return f"{stem}-{version}-py3-none-any.whl", f"{stem}-{version}.tar.gz"
+def file_names(version: str) -> tuple[str, str]:
+    return f"{STEM}-{version}-py3-none-any.whl", f"{STEM}-{version}.tar.gz"
 
 
-def artifacts(
-    dist: Path, version: str, found: Iterable[Distribution]
-) -> dict[str, tuple[Path, Path]]:
-    expected = {item.name: file_names(item, version) for item in found}
+def artifacts(dist: Path, version: str) -> tuple[Path, Path]:
+    """The wheel and the sdist: dist/ holds these two files and nothing else."""
+    wanted = set(file_names(version))
     present = {path.name for path in dist.iterdir() if path.suffix in {".whl", ".gz"}}
-    wanted = {name for pair in expected.values() for name in pair}
     if present != wanted:
         fail(
             f"dist/ must hold exactly {len(wanted)} files of version {version}; "
             f"missing {sorted(wanted - present)}, unexpected {sorted(present - wanted)}"
         )
-    return {name: (dist / wheel, dist / sdist) for name, (wheel, sdist) in expected.items()}
+    wheel, sdist = file_names(version)
+    return dist / wheel, dist / sdist
 
 
 def files_under(tree: Path) -> Iterator[Path]:
     """Every file below ``tree``, following linked folders such as a pack's ``_shared``."""
     for folder, _, names in os.walk(tree, followlinks=True):
         for name in names:
-            yield Path(folder) / name
+            path = Path(folder) / name
+            if "__pycache__" not in path.parts and path.suffix != ".pyc":
+                yield path
 
 
-def source_files(distribution: Distribution) -> set[str]:
-    tree = distribution.sources / distribution.package_prefix.rstrip("/")
-    return {
-        path.relative_to(distribution.sources).as_posix()
-        for path in files_under(tree)
-        if "__pycache__" not in path.parts and path.suffix != ".pyc"
-    }
+def wheel_files(root: Path = ROOT, packs: Iterable[PackProject] | None = None) -> set[str]:
+    """What the wheel must hold: motif/agent/ and every pack's motif/packs/<name>/."""
+    sources = root / "src"
+    found = {path.relative_to(sources).as_posix() for path in files_under(sources / "motif")}
+    for project in pack_projects(root) if packs is None else packs:
+        found |= {
+            path.relative_to(project.directory / "src").as_posix()
+            for path in files_under(project.source)
+        }
+    return found
 
 
-def check_wheel(wheel: Path, distribution: Distribution, version: str) -> None:
-    sources = source_files(distribution)
+def pack_prefixes(packs: Iterable[PackProject]) -> tuple[str, ...]:
+    return tuple(f"motif/packs/{project.name}/" for project in packs)
+
+
+def check_wheel(wheel: Path, meta: dict[str, Any], version: str, root: Path = ROOT) -> None:
+    packs = pack_projects(root)
+    expected = wheel_files(root, packs)
     with zipfile.ZipFile(wheel) as archive:
         names = set(archive.namelist())
-        info = f"{distribution.stem}-{version}.dist-info"
+        info = f"{STEM}-{version}.dist-info"
         packaged = {name for name in names if not name.startswith(info + "/")}
         for marker in NAMESPACE_MARKERS:
             if marker in names:
                 fail(f"{wheel.name} must keep namespace packages without {marker}")
-        prefix = distribution.package_prefix
-        outside = sorted(name for name in packaged if not name.startswith(prefix))
+        prefixes = (CORE_PREFIX, *pack_prefixes(packs))
+        outside = sorted(name for name in packaged if not name.startswith(prefixes))
         if outside:
-            fail(f"{wheel.name} carries files outside {prefix}: {outside[:10]}")
-        missing = sources - packaged
+            fail(f"{wheel.name} carries files outside motif/agent/ and the packs: {outside[:10]}")
+        missing = expected - packaged
         if missing:
             fail(f"{wheel.name} is missing source files: {sorted(missing)[:10]}")
-        extra = packaged - sources
+        extra = packaged - expected
         if extra:
             fail(f"{wheel.name} carries files that are not package sources: {sorted(extra)[:10]}")
         if f"{info}/licenses/LICENSE" not in names:
             fail(f"{wheel.name} is missing its LICENSE")
         metadata = email.parser.Parser().parsestr(archive.read(f"{info}/METADATA").decode())
         entry_points = archive.read(f"{info}/entry_points.txt").decode()
-    check_metadata(wheel.name, metadata, distribution.meta, version)
-    check_entry_points(wheel.name, entry_points, distribution)
+    check_metadata(wheel.name, metadata, meta, version)
+    check_entry_points(wheel.name, entry_points, meta, packs)
 
 
 def check_metadata(where: str, metadata: Message, meta: dict[str, Any], version: str) -> None:
@@ -230,19 +200,17 @@ def entry_point_groups(text: str) -> dict[str, dict[str, str]]:
     return groups
 
 
-def check_entry_points(where: str, text: str, distribution: Distribution) -> None:
+def check_entry_points(
+    where: str, text: str, meta: dict[str, Any], packs: Iterable[PackProject]
+) -> None:
     groups = entry_point_groups(text)
-    packs = groups.get(PACK_ENTRY_POINTS, {})
-    if distribution.pack is None:
-        if packs:
-            fail(f"{where} must not declare packs, found {sorted(packs)}")
-        for command, target in distribution.meta["scripts"].items():
-            if groups.get("console_scripts", {}).get(command) != target:
-                fail(f"{where} is missing the console script {command} = {target}")
-        return
-    expected = {distribution.pack: f"motif.packs.{distribution.pack}:pack"}
-    if packs != expected:
-        fail(f"{where} must declare only its own pack {expected}, found {packs}")
+    for command, target in meta["scripts"].items():
+        if groups.get("console_scripts", {}).get(command) != target:
+            fail(f"{where} is missing the console script {command} = {target}")
+    expected = {project.name: f"motif.packs.{project.name}:pack" for project in packs}
+    found = groups.get(PACK_ENTRY_POINTS, {})
+    if found != expected:
+        fail(f"{where} must declare every pack in packs/ {expected}, found {found}")
 
 
 def _normalized(requirement: str) -> str:
@@ -254,28 +222,40 @@ def _normalized(requirement: str) -> str:
     return found.group(1).lower() + specifiers
 
 
-def check_sdist(sdist: Path, distribution: Distribution, version: str) -> None:
-    prefix = f"{distribution.stem}-{version}/"
+def sdist_files(root: Path = ROOT) -> list[str]:
+    """What the sdist must hold: the required files, every source and every test module."""
+    names = [*SDIST_REQUIRED]
+    trees = [root / "src" / "motif", root / SHARED / "code"]
+    tests = [root / "tests", root / SHARED / "tests"]
+    for project in pack_projects(root):
+        names += [
+            f"{project.directory.relative_to(root).as_posix()}/{name}"
+            for name in ("pyproject.toml", "README.md")
+        ]
+        trees.append(project.source)
+        tests.append(project.tests)
+    for tree in trees:
+        names += sorted(path.relative_to(root).as_posix() for path in files_under(tree))
+    for tree in tests:
+        names += sorted(
+            path.relative_to(root).as_posix()
+            for path in files_under(tree)
+            if path.name.startswith("test_") and path.suffix == ".py"
+        )
+    return names
+
+
+def check_sdist(sdist: Path, version: str, root: Path = ROOT) -> None:
+    prefix = f"{STEM}-{version}/"
     with tarfile.open(sdist) as archive:
-        names = {member.name.removeprefix(prefix) for member in archive.getmembers()}
-    required = CORE_SDIST_REQUIRED if distribution.pack is None else PACK_SDIST_REQUIRED
-    missing = [name for name in required if name not in names]
-    sources = {f"src/{name}" for name in source_files(distribution)}
-    missing += sorted(sources - names)[:10]
-    tests = sorted(
-        path.relative_to(distribution.directory).as_posix()
-        for path in files_under(distribution.directory / "tests")
-        if path.name.startswith("test_") and path.suffix == ".py"
-    )
-    missing += [name for name in tests if name not in names]
-    if missing or not tests:
-        fail(f"{sdist.name} is missing {missing or ['its tests']}")
-    foreign = sorted(name for name in names if name.startswith("src/") and name.endswith(".py"))
-    foreign = [
-        name for name in foreign if not name.startswith(f"src/{distribution.package_prefix}")
-    ]
-    if foreign:
-        fail(f"{sdist.name} carries sources of another distribution: {foreign[:10]}")
+        members = archive.getmembers()
+    links = sorted(member.name for member in members if member.issym() or member.islnk())
+    if links:
+        fail(f"{sdist.name} must hold real files, not links: {links[:10]}")
+    names = {member.name.removeprefix(prefix) for member in members}
+    missing = [name for name in sdist_files(root) if name not in names]
+    if missing:
+        fail(f"{sdist.name} is missing {missing[:10]}")
 
 
 def new_environment(workdir: Path, python: str) -> Path:
@@ -291,7 +271,7 @@ def fresh_environment(workdir: Path, python: str, *requirements: str) -> Path:
 
 
 def import_every_module(interpreter: Path, *, allow_missing_extras: bool) -> int:
-    result = run([str(interpreter), "-I", "-c", IMPORT_EVERY_MODULE, INSTALL_HINT], cwd="/")
+    result = run([str(interpreter), "-I", "-c", IMPORT_EVERY_MODULE], cwd="/")
     report = json.loads(result.stdout)
     failures: dict[str, str] = report["failures"]
     unexpected = {
@@ -333,37 +313,25 @@ def check_base_install(wheel: Path, python: str) -> str:
     return f"base install: {modules} modules, CLI and README quick start ok"
 
 
-def check_extras_install(
-    files: dict[str, tuple[Path, Path]], python: str, meta: dict[str, Any]
-) -> str:
+def check_extras_install(wheel: Path, python: str, meta: dict[str, Any]) -> str:
     extras = sorted(set(meta["optional-dependencies"]) - SKIPPED_EXTRAS)
-    core = f"{files[CORE_NAME][0]}[{','.join(extras)}]"
-    packs = [str(wheel) for name, (wheel, _) in sorted(files.items()) if name != CORE_NAME]
     with tempfile.TemporaryDirectory() as workdir:
-        interpreter = fresh_environment(Path(workdir), python, core, *packs)
+        interpreter = fresh_environment(Path(workdir), python, f"{wheel}[{','.join(extras)}]")
         modules = import_every_module(interpreter, allow_missing_extras=False)
-    return f"install with extras {extras} and the local pack wheels: all {modules} modules import"
+    return f"install with extras {extras}: all {modules} modules import"
 
 
-def outside_requirements(found: Iterable[Distribution]) -> list[str]:
-    """Requirements that come from the package index: all but the core and the packs."""
-    return sorted(
-        {
-            requirement
-            for distribution in found
-            for requirement in distribution.meta["dependencies"]
-            if not OURS.match(requirement)
-        }
-    )
+def outside_requirements(meta: dict[str, Any], extra: str) -> list[str]:
+    """What ``motif-agent[extra]`` needs from the package index: all but motif-agent itself."""
+    listed = [*meta["dependencies"], *(meta["optional-dependencies"][extra] if extra else ())]
+    return sorted(set(listed))
 
 
-def selected(extra: str, found: tuple[Distribution, ...]) -> list[Distribution]:
-    """The core and the packs that ``motif-agent[extra]`` installs."""
-    if not extra:
-        return [found[0]]
-    listed = found[0].meta["optional-dependencies"][extra]
-    names = {re.split(r"[<>=!~\[; ]", item, maxsplit=1)[0].lower() for item in listed}
-    return [found[0], *(item for item in found[1:] if item.name in names)]
+def needs_extra(meta: dict[str, Any], pack: str, extra: str) -> bool:
+    """True when the pack's own extra lists something that ``motif-agent[extra]`` leaves out."""
+    extras = meta["optional-dependencies"]
+    installed = set(extras[extra]) if extra else set()
+    return not set(extras[pack]) <= installed
 
 
 def probe(interpreter: Path, workdir: str) -> dict[str, Any]:
@@ -375,29 +343,38 @@ def probe(interpreter: Path, workdir: str) -> dict[str, Any]:
     return report
 
 
+def load_problems(report: dict[str, Any], meta: dict[str, Any], extra: str) -> list[str]:
+    """A pack loads, or, when its extra is missing, fails with the hint that names it."""
+    found = []
+    for pack, error in sorted(report["errors"].items()):
+        if error is None:
+            continue
+        hint = f"pip install 'motif-agent[{pack}]'"
+        if not needs_extra(meta, pack, extra) or hint not in error:
+            found.append(f"{pack}: {error}")
+    return found
+
+
 def check_selective_install(
-    dist: Path, python: str, version: str, found: tuple[Distribution, ...], extra: str
+    dist: Path, python: str, version: str, meta: dict[str, Any], extra: str
 ) -> dict[str, Any]:
     """Installs from dist/ alone; only requirements outside the project come from the index."""
-    wanted = selected(extra, found)
-    packs = sorted(item.pack for item in wanted if item.pack is not None)
+    packs = sorted(project.name for project in pack_projects())
     requirement = f"{CORE_NAME}[{extra}]=={version}" if extra else f"{CORE_NAME}=={version}"
     with tempfile.TemporaryDirectory() as workdir:
         interpreter = new_environment(Path(workdir), python)
         target = ["--python", str(interpreter)]
-        run(["uv", "pip", "install", "--quiet", *target, *outside_requirements(wanted)])
+        run(["uv", "pip", "install", "--quiet", *target, *outside_requirements(meta, extra)])
         local = ["--no-index", "--find-links", str(dist)]
         run(["uv", "pip", "install", "--quiet", *target, *local, requirement])
         report = probe(interpreter, workdir)
-    expected = sorted(f"{PACK_PREFIX}{pack}" for pack in packs)
-    if not report["agent"]:
-        fail(f"{requirement}: motif.agent does not import")
-    if report["ko"] != ("ko" in packs):
-        fail(f"{requirement}: motif.packs.ko {'is missing' if 'ko' in packs else 'imports'}")
-    if report["packs"] != packs or report["listed"] != packs:
+    if sorted(report["packs"]) != packs or report["listed"] != packs:
         fail(f"{requirement}: expected {packs}, found {report['packs']} / {report['listed']}")
-    if report["distributions"] != expected:
-        fail(f"{requirement}: packs come from {report['distributions']}, expected {expected}")
+    if report["distributions"] != [CORE_NAME]:
+        fail(f"{requirement}: packs come from {report['distributions']}, expected {CORE_NAME}")
+    problems = load_problems(report, meta, extra)
+    if problems:
+        fail(f"{requirement}: packs failed to load:\n" + "\n".join(f"  {p}" for p in problems))
     return {"requirement": requirement, **report}
 
 
@@ -413,33 +390,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--install",
         action="store_true",
-        help="also install the core alone, with [ko] and with [all] from dist/ in fresh venvs",
+        help="also install the core alone, with [pdf] and with [all] from dist/ in fresh venvs",
     )
     parser.add_argument("--python", default=f"{sys.version_info.major}.{sys.version_info.minor}")
     options = parser.parse_args(argv)
-    found = distributions()
-    meta = found[0].meta
+    meta = load_meta()
     version = str(meta["version"])
     try:
         if options.tag is not None and options.tag != f"v{version}":
             fail(f"tag {options.tag} does not match the package version {version}")
         drifted = version_problems()
         if drifted:
-            fail("versions and pins disagree:\n" + "\n".join(f"  {item}" for item in drifted))
-        print(f"ok  {len(found)} pyprojects have version {version} and exact pins")
-        files = artifacts(options.dist, version, found)
-        for distribution in found:
-            wheel, sdist = files[distribution.name]
-            check_wheel(wheel, distribution, version)
-            check_sdist(sdist, distribution, version)
-            print(f"ok  {wheel.name} holds only {distribution.package_prefix}; sdist has tests")
-        print(f"ok  {check_base_install(files[CORE_NAME][0], options.python)}")
+            fail("versions and packs disagree:\n" + "\n".join(f"  {item}" for item in drifted))
+        print(f"ok  pyproject.toml has version {version} and no pack is a distribution")
+        wheel, sdist = artifacts(options.dist, version)
+        check_wheel(wheel, meta, version)
+        check_sdist(sdist, version)
+        count = len(pack_projects())
+        print(f"ok  {wheel.name} holds motif/agent/ and {count} packs; the sdist has the tests")
+        print(f"ok  {check_base_install(wheel, options.python)}")
         if options.extras:
-            print(f"ok  {check_extras_install(files, options.python, meta)}")
+            print(f"ok  {check_extras_install(wheel, options.python, meta)}")
         for label, extra in INSTALL_CASES if options.install else ():
-            report = check_selective_install(options.dist, options.python, version, found, extra)
+            report = check_selective_install(options.dist, options.python, version, meta, extra)
+            missing = sorted(name for name, error in report["errors"].items() if error)
             print(f"ok  install {label} ({report['requirement']}) from dist/")
-            print(f"    import motif.agent: ok; import motif.packs.ko: {report['ko']}")
+            print(f"    packs that need their extra to load: {missing or 'none'}")
             print("    motif-agent pack list:")
             for line in report["printed"].splitlines():
                 print(f"      {line}")

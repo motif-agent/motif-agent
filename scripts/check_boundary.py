@@ -4,7 +4,6 @@ import ast
 import importlib
 import re
 import sys
-import tomllib
 import unicodedata
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
@@ -28,9 +27,8 @@ LAYERS = {
     "domain": 5,
     "governance": 6,
 }
-DISTRIBUTION = "motif-pack-{}"
 MONEY = frozenset({"motif.agent.contracts.Money", "motif.agent.contracts.money.Money"})
-LAYER_RULE = "a pack imports only lower-layer packs that its pyproject lists as dependencies"
+LAYER_RULE = "a pack imports only lower-layer packs that its pyproject lists in [tool.motif] packs"
 CORE_LAYERS = {
     "core": 0,
     "contracts": 1,
@@ -166,20 +164,24 @@ def pack_test_problems(
             )
 
 
-def dependencies(project: PackProject) -> frozenset[str]:
-    with (project.directory / "pyproject.toml").open("rb") as file:
-        listed = tomllib.load(file).get("project", {}).get("dependencies", [])
-    return frozenset(re.split(r"[\s<>=!~;\[]", item, maxsplit=1)[0] for item in listed)
-
-
 def lower_layers(project: PackProject, projects: Sequence[PackProject]) -> frozenset[str]:
     rank = LAYERS.get(project.group, 0)
-    declared = dependencies(project)
+    declared = frozenset(project.packs)
     return frozenset(
         other.name
         for other in projects
-        if LAYERS.get(other.group, rank) < rank and DISTRIBUTION.format(other.name) in declared
+        if LAYERS.get(other.group, rank) < rank and other.name in declared
     )
+
+
+def declared_problems(project: PackProject, projects: Sequence[PackProject]) -> Iterator[str]:
+    allowed = lower_layers(project, projects)
+    for name in project.packs:
+        if name not in allowed:
+            yield (
+                f"packs/{project.group}/{project.name}/pyproject.toml: [tool.motif] packs lists "
+                f"{name!r}, which is not a lower-layer pack"
+            )
 
 
 def locale_problems(path: Path, module: ast.Module) -> Iterator[str]:
@@ -328,6 +330,7 @@ def problems() -> list[str]:
     projects = pack_projects(ROOT)
     for project in projects:
         allowed = lower_layers(project, projects)
+        found += declared_problems(project, projects)
         for path, module in modules(project.source):
             found += import_problems(path, module, project.name, allowed=allowed)
             found += public_problems(path, module, project.name)

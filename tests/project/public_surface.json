@@ -2755,13 +2755,8 @@
    "max_result_bytes:keyword_only="
   ]
  },
- "motif.agent.ext.integrations.otel": {
-  "ATTRIBUTE_PREFIX": "str",
-  "CALL_FAILURE_ATTRIBUTE": "str",
-  "END_SPAN_NAMES": "mappingproxy",
-  "INPUT_ATTRIBUTE": "str",
-  "MOTIF_PREFIX": "str",
-  "OUTPUT_ATTRIBUTE": "str",
+ "motif.agent.ext.integrations.otel.bridge": {
+  "DEFAULT_MAX_OPEN_RUNS": "int",
   "OtelBridge": [
    "tracer_provider:positional_or_keyword=",
    "meter_provider:positional_or_keyword=",
@@ -2770,17 +2765,52 @@
    "record_calls:keyword_only=",
    "redact:keyword_only=",
    "max_value_chars:keyword_only="
+  ]
+ },
+ "motif.agent.ext.integrations.otel.decorator": {
+  "observe": [
+   "name:positional_or_keyword=",
+   "attributes:keyword_only=",
+   "capture_input:keyword_only=",
+   "capture_output:keyword_only=",
+   "redact:keyword_only=",
+   "max_chars:keyword_only=",
+   "tracer_provider:keyword_only="
+  ]
+ },
+ "motif.agent.ext.integrations.otel.export": {
+  "SPAN_LOCK_SECONDS": "float",
+  "SpanFileExporter": [
+   "path:positional_or_keyword"
   ],
+  "span_file_provider": [
+   "path:positional_or_keyword"
+  ],
+  "span_line": [
+   "span:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.integrations.otel.loader": {
+  "FILE_INSTALL_HINT": "str",
+  "INSTALL_HINT": "str",
   "OtelUnavailable": [
    "package:positional_or_keyword=",
    "hint:positional_or_keyword="
   ],
+  "load_api": [],
+  "load_sdk": []
+ },
+ "motif.agent.ext.integrations.otel.mapping": {
+  "ATTRIBUTE_PREFIX": "str",
+  "CALL_FAILURE_ATTRIBUTE": "str",
+  "END_SPAN_NAMES": "mappingproxy",
+  "INPUT_ATTRIBUTE": "str",
+  "INSTRUMENTATION_NAME": "str",
+  "MOTIF_PREFIX": "str",
+  "OUTPUT_ATTRIBUTE": "str",
   "RUN_EVENTS": "frozenset",
   "RUN_SPAN": "str",
   "START_SPAN_NAMES": "mappingproxy",
-  "SpanFileExporter": [
-   "path:positional_or_keyword"
-  ],
   "UNFINISHED": "str",
   "error_description": [
    "event:positional_or_keyword"
@@ -2794,15 +2824,6 @@
   "motif_attributes": [
    "event:positional_or_keyword"
   ],
-  "observe": [
-   "name:positional_or_keyword=",
-   "attributes:keyword_only=",
-   "capture_input:keyword_only=",
-   "capture_output:keyword_only=",
-   "redact:keyword_only=",
-   "max_chars:keyword_only=",
-   "tracer_provider:keyword_only="
-  ],
   "release_attributes": [
    "event:positional_or_keyword"
   ],
@@ -2811,12 +2832,6 @@
   ],
   "span_family": [
    "event:positional_or_keyword"
-  ],
-  "span_file_provider": [
-   "path:positional_or_keyword"
-  ],
-  "span_line": [
-   "span:positional_or_keyword"
   ],
   "span_name": [
    "family:positional_or_keyword",

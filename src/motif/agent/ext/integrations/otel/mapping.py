@@ -1,0 +1,213 @@
+from types import MappingProxyType
+
+from motif.agent.core.assurance.receipt import Verdict
+from motif.agent.core.assurance.release import ReleaseDecision
+from motif.agent.core.audit import AuditEvent, AuditEventType
+from motif.agent.core.mediation.authorization import Decision
+from motif.agent.sdk.audit.emitter import Outcome
+
+INSTRUMENTATION_NAME = "motif-agent"
+INITIAL_SPAN_NAME = "agent.unit"
+EVENTS_COUNTER = "agent.events"
+DURATION_HISTOGRAM = "agent.operation.duration"
+ATTRIBUTE_PREFIX = "agent."
+EVENT_ATTRIBUTE_PREFIX = "agent.attr."
+UNFINISHED = "unfinished"
+INPUT_ATTRIBUTE = "input.value"
+OUTPUT_ATTRIBUTE = "output.value"
+CALL_FAILURE_ATTRIBUTE = "agent.call.failure"
+RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
+RUN_EVENTS = RUN_END_EVENTS | {AuditEventType.RUN_STARTED}
+UNIT_ATTRIBUTE = "unit"
+AGENT_UNIT = "agent"
+DELEGATE_UNIT = "delegate"
+PARENT_RUN_ATTRIBUTE = "parent_run"
+CHILD_RUN_ATTRIBUTE = "child_run"
+MOTIF_PREFIX = "motif."
+MOTIF_UNIT = f"{MOTIF_PREFIX}unit"
+MOTIF_PARENT_RUN = f"{MOTIF_PREFIX}parent_run"
+RUN_SPAN = "agent.run"
+INVOKE_SPAN = "agent.invoke"
+BLOCK_SPAN = "agent.block"
+DELEGATE_SPAN = "agent.delegate"
+OPERATION_SPAN = "agent.operation"
+VERIFICATION_SPAN = "agent.verification"
+BLOCK_SPAN_NAMES = MappingProxyType({AGENT_UNIT: INVOKE_SPAN, DELEGATE_UNIT: DELEGATE_SPAN})
+BLOCK_UNITS = MappingProxyType(
+    {INVOKE_SPAN: AGENT_UNIT, DELEGATE_SPAN: DELEGATE_UNIT, BLOCK_SPAN: "block"}
+)
+START_SPAN_NAMES = MappingProxyType(
+    {
+        AuditEventType.RUN_STARTED: RUN_SPAN,
+        AuditEventType.BLOCK_STARTED: BLOCK_SPAN,
+        AuditEventType.OPERATION_AUTHORIZED: OPERATION_SPAN,
+    }
+)
+END_SPAN_NAMES = MappingProxyType(
+    {
+        AuditEventType.RUN_COMPLETED: RUN_SPAN,
+        AuditEventType.RUN_FAILED: RUN_SPAN,
+        AuditEventType.BLOCK_COMPLETED: BLOCK_SPAN,
+        AuditEventType.BLOCK_FAILED: BLOCK_SPAN,
+        AuditEventType.OPERATION_COMPLETED: OPERATION_SPAN,
+        AuditEventType.OPERATION_FAILED: OPERATION_SPAN,
+        AuditEventType.OPERATION_DENIED: OPERATION_SPAN,
+        AuditEventType.VERIFICATION_COMPLETED: VERIFICATION_SPAN,
+    }
+)
+SPAN_UNITS = MappingProxyType(
+    {
+        RUN_SPAN: "run",
+        OPERATION_SPAN: "operation",
+        VERIFICATION_SPAN: "verification",
+    }
+)
+OPENED_AT_END = frozenset({AuditEventType.VERIFICATION_COMPLETED, AuditEventType.OPERATION_DENIED})
+FAILED_END_EVENTS = frozenset(
+    {
+        AuditEventType.RUN_FAILED,
+        AuditEventType.BLOCK_FAILED,
+        AuditEventType.OPERATION_FAILED,
+        AuditEventType.OPERATION_DENIED,
+    }
+)
+DECISION_JUDGED_END_EVENTS = frozenset(
+    {AuditEventType.RUN_COMPLETED, AuditEventType.VERIFICATION_COMPLETED}
+)
+SUCCESSFUL_DECISIONS = frozenset(
+    {
+        Verdict.PASS,
+        Verdict.NOT_APPLICABLE,
+        ReleaseDecision.RELEASE,
+        Outcome.COMPLETED,
+        Decision.APPROVED,
+    }
+)
+SPAN_LABEL_FIELDS = MappingProxyType({BLOCK_SPAN: "node_id", INVOKE_SPAN: "node_id"})
+EVENT_FIELDS = (
+    "run_id",
+    "operation_id",
+    "parent_operation_id",
+    "node_id",
+    "agent_id",
+    "target",
+    "decision",
+    "reason_code",
+    "policy_version",
+)
+
+
+def span_attributes(event: AuditEvent) -> dict[str, str]:
+    attributes = {f"{ATTRIBUTE_PREFIX}event_type": str(event.event_type)}
+    for name in EVENT_FIELDS:
+        value = getattr(event, name)
+        if value is not None:
+            attributes[f"{ATTRIBUTE_PREFIX}{name}"] = value
+    for key, value in event.attributes.items():
+        attributes[f"{EVENT_ATTRIBUTE_PREFIX}{key}"] = value
+    return attributes
+
+
+def metric_attributes(event: AuditEvent) -> dict[str, str]:
+    attributes = {"event_type": str(event.event_type)}
+    if event.decision is not None:
+        attributes["decision"] = event.decision
+    return attributes
+
+
+def span_family(event: AuditEvent) -> str | None:
+    family = START_SPAN_NAMES.get(event.event_type) or END_SPAN_NAMES.get(event.event_type)
+    if family == BLOCK_SPAN:
+        return BLOCK_SPAN_NAMES.get(event.attributes.get(UNIT_ATTRIBUTE, ""), BLOCK_SPAN)
+    return family
+
+
+def span_name(family: str, event: AuditEvent) -> str:
+    if family == DELEGATE_SPAN:
+        label: str | None = event.attributes.get(DELEGATE_UNIT, event.node_id)
+    else:
+        label = getattr(event, SPAN_LABEL_FIELDS.get(family, "target"))
+    return family if label is None else f"{family} {label}"
+
+
+def motif_attributes(event: AuditEvent) -> dict[str, str]:
+    attributes = {f"{MOTIF_PREFIX}run_id": event.run_id}
+    family = span_family(event)
+    if family is not None:
+        attributes[MOTIF_UNIT] = BLOCK_UNITS.get(family) or SPAN_UNITS[family]
+    for name in ("node_id", "agent_id"):
+        value = getattr(event, name)
+        if value is not None:
+            attributes[f"{MOTIF_PREFIX}{name}"] = value
+    parent_run = event.attributes.get(PARENT_RUN_ATTRIBUTE)
+    if event.event_type is AuditEventType.RUN_STARTED and parent_run is not None:
+        attributes[MOTIF_PARENT_RUN] = parent_run
+    attributes.update(_outcome_attributes(event))
+    return attributes
+
+
+def _outcome_attributes(event: AuditEvent) -> dict[str, str]:
+    found: dict[str, str] = {}
+    if event.event_type is AuditEventType.VERIFICATION_COMPLETED:
+        for name in ("verifier_id", "diagnostic_codes"):
+            if name in event.attributes:
+                found[f"{MOTIF_PREFIX}{name}"] = event.attributes[name]
+    if event.event_type in END_SPAN_NAMES:
+        if event.decision is not None:
+            found[f"{MOTIF_PREFIX}decision"] = event.decision
+        if event.reason_code is not None:
+            found[f"{MOTIF_PREFIX}reason_code"] = event.reason_code
+    return found
+
+
+def release_attributes(event: AuditEvent) -> dict[str, str]:
+    attributes = span_attributes(event)
+    values = {
+        "decision": event.decision,
+        "reason_code": event.reason_code,
+        "required_dimensions": event.attributes.get("required_dimensions"),
+        "enforced": event.attributes.get("enforced"),
+    }
+    attributes.update({f"{MOTIF_PREFIX}{k}": v for k, v in values.items() if v is not None})
+    return attributes
+
+
+def error_description(event: AuditEvent) -> str:
+    if event.event_type is AuditEventType.VERIFICATION_COMPLETED:
+        codes = event.attributes.get("diagnostic_codes")
+        if codes:
+            return codes
+    return event.reason_code or event.decision or str(event.event_type)
+
+
+def is_error_outcome(event: AuditEvent) -> bool:
+    if event.event_type in FAILED_END_EVENTS:
+        return True
+    return (
+        event.event_type in DECISION_JUDGED_END_EVENTS
+        and event.decision is not None
+        and event.decision not in SUCCESSFUL_DECISIONS
+    )
+
+
+__all__ = [
+    "ATTRIBUTE_PREFIX",
+    "CALL_FAILURE_ATTRIBUTE",
+    "END_SPAN_NAMES",
+    "INPUT_ATTRIBUTE",
+    "INSTRUMENTATION_NAME",
+    "MOTIF_PREFIX",
+    "OUTPUT_ATTRIBUTE",
+    "RUN_EVENTS",
+    "RUN_SPAN",
+    "START_SPAN_NAMES",
+    "UNFINISHED",
+    "error_description",
+    "is_error_outcome",
+    "metric_attributes",
+    "motif_attributes",
+    "release_attributes",
+    "span_attributes",
+    "span_family",
+    "span_name",
+]

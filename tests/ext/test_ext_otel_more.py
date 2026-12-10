@@ -17,18 +17,21 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import NoOpTracerProvider, StatusCode
 
 from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.ext.integrations import otel
-from motif.agent.ext.integrations.otel import (
+from motif.agent.ext.integrations.otel.bridge import OtelBridge
+from motif.agent.ext.integrations.otel.decorator import observe
+from motif.agent.ext.integrations.otel.export import (
+    SPAN_LOCK_SECONDS,
+    SpanFileExporter,
+    span_file_provider,
+)
+from motif.agent.ext.integrations.otel.loader import OtelUnavailable
+from motif.agent.ext.integrations.otel.mapping import (
     CALL_FAILURE_ATTRIBUTE,
     INPUT_ATTRIBUTE,
     OUTPUT_ATTRIBUTE,
-    OtelBridge,
-    OtelUnavailable,
-    SpanFileExporter,
     is_error_outcome,
     metric_attributes,
     span_attributes,
-    span_file_provider,
     span_name,
 )
 
@@ -211,11 +214,13 @@ def test_link_returns_hex_ids_and_handles_noop_and_failures(
         broken.observe(event(T.RUN_STARTED))
     messages = [r.getMessage() for r in caplog.records]
     assert any(
-        m.startswith("ext/integrations/otel.py: link: OtelBridge: failed with RuntimeError")
+        m.startswith("ext/integrations/otel/bridge.py: link: OtelBridge: failed with RuntimeError")
         for m in messages
     )
     assert any(
-        m.startswith("ext/integrations/otel.py: observe.span: OtelBridge: failed with RuntimeError")
+        m.startswith(
+            "ext/integrations/otel/bridge.py: observe.span: OtelBridge: failed with RuntimeError"
+        )
         for m in messages
     )
     assert "tracer down" not in caplog.text
@@ -235,7 +240,7 @@ def test_a_failing_counter_does_not_stop_span_recording(caplog: pytest.LogCaptur
         h.bridge.observe(event(T.RUN_COMPLETED))
     messages = [r.getMessage() for r in caplog.records]
     assert any(
-        m.startswith("ext/integrations/otel.py: observe.counter: OtelBridge: failed with")
+        m.startswith("ext/integrations/otel/bridge.py: observe.counter: OtelBridge: failed with")
         for m in messages
     )
     assert set(h.spans()) == {"agent.run"}
@@ -245,7 +250,7 @@ def test_activate_and_observe_decorator_share_the_bridge_tracer() -> None:
     h = Harness(capture_bodies=True)
     assert h.bridge.link("run", "op", None) is not None
 
-    @otel.observe(attributes={"team": "a"})
+    @observe(attributes={"team": "a"})
     def step(ctx: object, value: int, extra: str = "d") -> dict[str, int]:
         return {"double": value * 2}
 
@@ -270,7 +275,7 @@ def test_capture_bodies_false_hides_observed_values() -> None:
     h = Harness(capture_bodies=False, record_calls=True)
     assert h.bridge.link("run", "op", None) is not None
 
-    @otel.observe("named")
+    @observe("named")
     def step(value: int) -> int:
         return value
 
@@ -325,7 +330,7 @@ async def test_observe_decorator_async_errors_and_unrecordable_values(
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
 
-    @otel.observe(
+    @observe(
         tracer_provider=provider,
         max_chars=10,
         redact=str.upper,
@@ -335,11 +340,11 @@ async def test_observe_decorator_async_errors_and_unrecordable_values(
     async def fetch(item: object) -> str:
         return "abcdefghijklmnop"
 
-    @otel.observe(tracer_provider=provider, capture_input=True, capture_output=False)
+    @observe(tracer_provider=provider, capture_input=True, capture_output=False)
     async def fail() -> None:
         raise KeyError("x")
 
-    @otel.observe(tracer_provider=provider, capture_input=False, capture_output=True)
+    @observe(tracer_provider=provider, capture_input=False, capture_output=True)
     def unhashable() -> object:
         return {1: 2, "a": {3}}
 
@@ -349,7 +354,7 @@ async def test_observe_decorator_async_errors_and_unrecordable_values(
     circular: list[object] = []
     circular.append(circular)
 
-    @otel.observe(tracer_provider=provider, capture_input=True)
+    @observe(tracer_provider=provider, capture_input=True)
     def loop(value: object) -> None:
         return None
 
@@ -364,16 +369,16 @@ async def test_observe_decorator_async_errors_and_unrecordable_values(
     assert spans["fail"].status.description == "KeyError"
     assert INPUT_ATTRIBUTE not in (spans["loop"].attributes or {})
     assert (
-        "ext/integrations/otel.py: observe: loop: input.value: failed with ValueError"
+        "ext/integrations/otel/decorator.py: observe: loop: input.value: failed with ValueError"
         in caplog.text
     )
     assert (spans["unhashable"].attributes or {})[OUTPUT_ATTRIBUTE] == '{"1": 2, "a": "{3}"}'
     with pytest.raises(ValueError, match="max_chars: must be at least 1"):
-        otel.observe(max_chars=0)
+        observe(max_chars=0)
 
 
 def test_observe_without_any_tracer_runs_the_function() -> None:
-    @otel.observe()
+    @observe()
     def plain(x: int) -> int:
         return x + 1
 
@@ -436,7 +441,7 @@ def test_missing_opentelemetry_raises_unavailable(monkeypatch: pytest.MonkeyPatc
     with pytest.raises(OtelUnavailable, match=r"opentelemetry: .*motif-agent\[otel\]"):
         OtelBridge()
     with pytest.raises(OtelUnavailable, match=r"motif-agent\[otel\]"):
-        otel.observe()
+        observe()
     with pytest.raises(OtelUnavailable, match=r"opentelemetry-sdk: .*motif-agent\[otel-file\]"):
         span_file_provider("x")
 
@@ -461,7 +466,7 @@ def test_a_held_span_file_lock_fails_the_export_instead_of_waiting(tmp_path: Pat
     finally:
         os.close(holder)
     assert result is SpanExportResult.FAILURE
-    assert waited < otel.SPAN_LOCK_SECONDS + 1
+    assert waited < SPAN_LOCK_SECONDS + 1
     assert SpanFileExporter(path).export(memory.get_finished_spans()) is SpanExportResult.SUCCESS
 
 
@@ -475,7 +480,7 @@ def test_observe_applies_the_redaction_of_the_active_bridge() -> None:
         redact=lambda text: text.replace("sk-SECRET", "[REDACTED]"),
     )
 
-    @otel.observe()
+    @observe()
     def build_prompt(prompt: str) -> str:
         return f"prompt={prompt}"
 
@@ -495,7 +500,7 @@ def test_observe_outside_the_bridge_context_follows_the_strictest_live_bridge() 
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
 
-    @otel.observe(tracer_provider=provider, capture_input=True)
+    @observe(tracer_provider=provider, capture_input=True)
     def build_prompt(prompt: str) -> str:
         return f"prompt={prompt}"
 

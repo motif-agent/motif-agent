@@ -19,7 +19,7 @@ from motif.agent.sdk.security.config import (
 )
 
 if TYPE_CHECKING:
-    from motif.agent.ext.integrations.otel import OtelBridge
+    from motif.agent.ext.integrations.otel.bridge import OtelBridge
 
 MODULE = "app/posture.py"
 DEVELOPMENT_BANNER = "[motif] development posture: not a production protection level"

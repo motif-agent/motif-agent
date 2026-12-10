@@ -39,7 +39,10 @@ src/motif/agent/ext/integrations/fastapi.py MOT101 1
 src/motif/agent/ext/integrations/langchain.py MOT101 2
 src/motif/agent/ext/integrations/langchain.py MOT102 2
 src/motif/agent/ext/integrations/mcp.py MOT101 2
-src/motif/agent/ext/integrations/otel.py MOT101 4
+src/motif/agent/ext/integrations/otel/bridge.py MOT101 1
+src/motif/agent/ext/integrations/otel/decorator.py MOT101 1
+src/motif/agent/ext/integrations/otel/export.py MOT101 1
+src/motif/agent/ext/integrations/otel/loader.py MOT101 1
 src/motif/agent/ext/replay/recording.py MOT102 1
 src/motif/agent/ext/storage/journal.py MOT101 1
 src/motif/agent/ext/storage/ledger.py MOT101 1

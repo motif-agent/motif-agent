@@ -14,8 +14,9 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from motif.agent import App
 from motif.agent.core.mediation.kernel import Operation, OperationKind
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
-from motif.agent.ext.integrations import otel
-from motif.agent.ext.integrations.otel import INPUT_ATTRIBUTE, OUTPUT_ATTRIBUTE, OtelBridge
+from motif.agent.ext.integrations.otel.bridge import OtelBridge
+from motif.agent.ext.integrations.otel.decorator import observe
+from motif.agent.ext.integrations.otel.mapping import INPUT_ATTRIBUTE, OUTPUT_ATTRIBUTE
 from motif.agent.ext.redaction import REDACTION_FAILED
 from motif.agent.ext.replay.recording import Recorder, RecordingLedger, RecordVault
 
@@ -182,7 +183,7 @@ def _event(kind: str) -> Any:
 def test_observe_without_a_bridge_does_not_capture_values_by_default() -> None:
     provider, exporter = memory()
 
-    @otel.observe(tracer_provider=provider)
+    @observe(tracer_provider=provider)
     def lookup(email: str, api_token: str) -> dict[str, str]:
         return {"ssn": "123-45-6789"}
 
@@ -200,7 +201,7 @@ def test_observe_outside_a_bridge_context_does_not_capture_by_default_even_with_
     provider, exporter = memory()
     permissive = OtelBridge(provider, capture_bodies=True)
 
-    @otel.observe(tracer_provider=provider)
+    @observe(tracer_provider=provider)
     def lookup(api_token: str) -> str:
         return api_token
 
@@ -214,7 +215,7 @@ def test_observe_capture_is_an_explicit_opt_in_and_still_redacted() -> None:
     gc.collect()
     provider, exporter = memory()
 
-    @otel.observe(
+    @observe(
         tracer_provider=provider,
         capture_input=True,
         capture_output=True,
@@ -237,7 +238,7 @@ def test_observe_with_a_failing_redaction_records_a_marker() -> None:
     def broken(text: str) -> str:
         raise ValueError("nope")
 
-    @otel.observe(tracer_provider=provider, capture_input=True, redact=broken)
+    @observe(tracer_provider=provider, capture_input=True, redact=broken)
     def lookup(text: str) -> None:
         return None
 
@@ -249,7 +250,7 @@ def test_observe_with_a_failing_redaction_records_a_marker() -> None:
 def test_observe_records_only_the_exception_type_as_status() -> None:
     provider, exporter = memory()
 
-    @otel.observe(tracer_provider=provider)
+    @observe(tracer_provider=provider)
     def fails() -> None:
         raise ValueError("ssn 123-45-6789")
 
@@ -290,7 +291,7 @@ def test_a_bridge_records_no_bodies_unless_capture_is_turned_on() -> None:
     provider, exporter = memory()
     bridge = OtelBridge(provider, record_calls=True)
 
-    @otel.observe()
+    @observe()
     def step(name: str) -> str:
         return f"hello {name}"
 
@@ -316,7 +317,7 @@ def test_credential_named_values_are_withheld_before_the_caller_redaction() -> N
 
     bridge = OtelBridge(provider, capture_bodies=True, record_calls=True, redact=redact)
 
-    @otel.observe()
+    @observe()
     def connect(user: str, api_key: str, options: dict[str, Any]) -> dict[str, Any]:
         return {"user": user, "Session": "sess-OUT"}
 

@@ -20,11 +20,11 @@ runtime = Runtime.development(audit=JsonlAuditSink(&quot;audit.jsonl&quot;))</co
 <p>When audit is fail-closed, a write failure can stop a managed call or withhold a release with <code>audit_unavailable</code>. A failure after tool dispatch needs effect-aware handling. Audit logs support inspection. Tamper resistance depends on the storage and controls you deploy.</p>
 
 <h2 id="tracing">Export traces without exposing inputs</h2>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.ext.integrations.otel import span_file_provider
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.ext.integrations.otel.export import span_file_provider
 from motif.agent.app import App
 
 app = App.development(trace=span_file_provider(&quot;spans.jsonl&quot;))</code></pre>
-<p>Use <code>OtelBridge</code> in <code>motif.agent.ext.integrations.otel</code> with an OpenTelemetry tracer provider. Its <code>span_file_provider(path)</code> helper writes JSON Lines and requires the <code>otel-file</code> extra. <code>OtelBridge</code> and <code>@observe</code> omit argument, return and call body values by default. With <code>capture_bodies=True</code>, values under credential-like names such as <code>api_key</code>, <code>token</code>, <code>password</code>, <code>authorization</code>, <code>cookie</code> or <code>session</code> are still withheld; configure <code>redact=</code> for anything else before exporting.</p>
+<p>Use <code>OtelBridge</code> from <code>motif.agent.ext.integrations.otel.bridge</code> with an OpenTelemetry tracer provider. The <code>span_file_provider(path)</code> helper in <code>motif.agent.ext.integrations.otel.export</code> writes JSON Lines and requires the <code>otel-file</code> extra. <code>OtelBridge</code> and <code>@observe</code> (<code>motif.agent.ext.integrations.otel.decorator</code>) omit argument, return and call body values by default. With <code>capture_bodies=True</code>, values under credential-like names such as <code>api_key</code>, <code>token</code>, <code>password</code>, <code>authorization</code>, <code>cookie</code> or <code>session</code> are still withheld; configure <code>redact=</code> for anything else before exporting.</p>
 
 <h2 id="cli">Inspect an execution locally</h2>
 <p>Generate a manifest with <code>motif-agent manifest --app module:factory</code> or open the development viewer with <code>motif-agent dev --app module:factory</code>. The factory returns an <code>AgentApp</code>, which <code>App.agent_app()</code> can produce. Use the viewer’s local development runtime for trial runs.</p>

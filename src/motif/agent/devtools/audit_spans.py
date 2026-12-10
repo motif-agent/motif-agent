@@ -26,7 +26,7 @@ from motif.agent.devtools.trace import (
     execution_events,
 )
 from motif.agent.ext.audit.jsonl import read_audit_log
-from motif.agent.ext.integrations.otel import (
+from motif.agent.ext.integrations.otel.mapping import (
     ATTRIBUTE_PREFIX,
     END_SPAN_NAMES,
     MOTIF_PREFIX,

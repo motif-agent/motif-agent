@@ -56,8 +56,7 @@ src/motif/agent/sdk/execution/backend.py MOT101 1
 src/motif/agent/sdk/execution/context.py MOT101 12
 src/motif/agent/sdk/execution/development.py MOT101 2
 src/motif/agent/sdk/execution/parallel.py MOT101 1
-src/motif/agent/sdk/execution/policy.py MOT101 2
-src/motif/agent/sdk/execution/runtime.py MOT101 1
+src/motif/agent/sdk/execution/runtime.py MOT101 3
 src/motif/agent/sdk/execution/scopes.py MOT101 1
 src/motif/agent/sdk/naming.py MOT101 1
 src/motif/agent/sdk/release/streaming.py MOT101 1

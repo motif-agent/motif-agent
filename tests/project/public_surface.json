@@ -4519,35 +4519,6 @@
   "UnknownRun": "callable",
   "UnsupportedOperation": "callable"
  },
- "motif.agent.sdk.execution.construction": {
-  "RuntimeConstruction": [
-   "authority:keyword_only",
-   "issuer:keyword_only",
-   "gate:keyword_only",
-   "security:keyword_only",
-   "verifiers:keyword_only",
-   "effects:keyword_only",
-   "kernel:keyword_only",
-   "tracker:keyword_only",
-   "labels:keyword_only",
-   "label_issuer:keyword_only",
-   "source_labels:keyword_only",
-   "clock:keyword_only",
-   "registry:keyword_only",
-   "components:keyword_only=",
-   "audit:keyword_only=",
-   "result_observers:keyword_only=",
-   "disclosure:keyword_only=",
-   "limits:keyword_only=",
-   "run_sequence:keyword_only=",
-   "open_runs:keyword_only",
-   "agent_scope:keyword_only=",
-   "policy_scope:keyword_only=",
-   "allow_agent_cycles:keyword_only=",
-   "require_released_returns:keyword_only=",
-   "profile:keyword_only="
-  ]
- },
  "motif.agent.sdk.execution.context": {
   "Context": [
    "runtime:positional_or_keyword",
@@ -4647,18 +4618,6 @@
   "run_parallel": [
    "calls:positional_or_keyword",
    "limit:positional_or_keyword="
-  ]
- },
- "motif.agent.sdk.execution.policy": {
-  "RuntimePolicy": [
-   "security:keyword_only",
-   "audit:keyword_only",
-   "issuer:keyword_only",
-   "tracker:keyword_only",
-   "label_issuer:keyword_only",
-   "source_labels:keyword_only",
-   "disclosure:keyword_only",
-   "agent_scope:keyword_only"
   ]
  },
  "motif.agent.sdk.execution.resolution": {

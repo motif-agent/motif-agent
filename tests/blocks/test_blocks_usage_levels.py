@@ -179,7 +179,7 @@ async def test_every_block_has_a_basic_use_without_internal_knowledge() -> None:
         assert (await entity.link(ctx, "타이레놀", "drug", master=master)).code == "D001"
         assert (await document.parse(ctx, b"%PDF", provider=parser)).pages[0].text == "환불 규정"
         assert await tool.dispatch(
-            ctx, {"refund": refund_tool}, "refund", effect_id="e-1", arguments={"order_id": "1"}
+            ctx, {"refund": refund_tool}, "refund", arguments={"order_id": "1"}
         )
         written = await sql.generate(ctx, "주문 id", model=sql_model, policy=POLICY)
         assert (await sql.query(ctx, written, source=source, policy=POLICY)).rows == ((1,),)

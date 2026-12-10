@@ -428,7 +428,8 @@ not_run None [{'check': 'large-amount', 'reason': 'needs_approval', 'stage': 'to
 ```
 
 **Flow.** `guardrail(stage="tool_input")` on the tool name and arguments → `tool.dispatch`
-through the effect journal → `guardrail(stage="tool_output")` on the result.
+through the effect journal → `guardrail(stage="tool_output")` on the result. A registered
+tool needs `effect_id`; a block or agent takes none and refuses one.
 
 **Result.** `ToolRun` with `outcome`: `completed`; `not_run` (an input check withheld it: block,
 revise or review); `unconfirmed` (`ToolOutcomeUnconfirmed`: the tool may have run, resolve it

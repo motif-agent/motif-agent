@@ -4,11 +4,12 @@ from typing import Any
 
 from motif.agent.blocks.tool.service import (
     Offered,
+    checked_effect_id,
     dispatchable,
     is_offerable,
     require_depth_below_limit,
 )
-from motif.agent.sdk import Context, Registered, block
+from motif.agent.sdk import Context, block
 
 MODULE = "blocks/tool/block.py"
 
@@ -21,16 +22,16 @@ async def dispatch(
     tools: Mapping[str, Offered],
     name: str,
     *,
-    effect_id: str,
     arguments: Mapping[str, Any],
+    effect_id: str | None = None,
 ) -> Any:
-    if not effect_id:
-        raise ValueError(f"{MODULE}: effect_id: must not be empty")
+    """``effect_id`` is required for a registered tool and refused for a block or agent."""
     if not all(is_offerable(offered) for offered in tools.values()):
         raise ValueError(f"{MODULE}: tools: every value must be a registered tool, agent or block")
     chosen = dispatchable(tools, name, ctx, arguments)
-    if isinstance(chosen, Registered):
-        return await chosen(ctx, effect_id, **arguments)
+    key = checked_effect_id(MODULE, chosen, effect_id)
+    if key is not None:
+        return await chosen(ctx, key, **arguments)
     depth = _dispatch_depth.get()
     require_depth_below_limit(depth)
     token = _dispatch_depth.set(depth + 1)

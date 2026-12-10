@@ -6,6 +6,7 @@ from motif.agent.blocks import tool
 from motif.agent.blocks.guardrail import GuardrailCheck, GuardrailResult, guardrail
 from motif.agent.blocks.guardrail import baseline as baseline_setting
 from motif.agent.blocks.tool import Offered
+from motif.agent.blocks.tool.service import checked_effect_id
 from motif.agent.core.values import json_value
 from motif.agent.sdk import Context, ToolOutcomeUnconfirmed, block
 
@@ -52,12 +53,11 @@ class ToolRun:
 
 
 def require_consistent_arguments(
-    tools: Mapping[str, Offered], name: str, effect_id: str, arguments: Mapping[str, Any]
+    tools: Mapping[str, Offered], name: str, effect_id: str | None, arguments: Mapping[str, Any]
 ) -> None:
     if name not in tools:
         raise ValueError(f"{MODULE}: name: '{name}' is not one of the offered tools")
-    if not isinstance(effect_id, str) or not effect_id:
-        raise ValueError(f"{MODULE}: effect_id: give the id that makes a repeat a no-op")
+    checked_effect_id(MODULE, tools[name], effect_id)
     if not isinstance(arguments, Mapping):
         raise ValueError(f"{MODULE}: arguments: must be a mapping of argument names")
 
@@ -73,7 +73,7 @@ async def run_tool(
     name: str,
     arguments: Mapping[str, Any],
     *,
-    effect_id: str,
+    effect_id: str | None = None,
     input_checks: Sequence[GuardrailCheck] = (),
     output_checks: Sequence[GuardrailCheck] = (),
     baseline: Sequence[GuardrailCheck] = (),

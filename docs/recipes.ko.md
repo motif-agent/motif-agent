@@ -417,7 +417,8 @@ not_run None [{'check': 'large-amount', 'reason': 'needs_approval', 'stage': 'to
 ```
 
 **흐름.** 도구 이름과 인자에 `guardrail(stage="tool_input")` → 효과 저널을 거치는 `tool.dispatch` →
-결과에 `guardrail(stage="tool_output")`.
+결과에 `guardrail(stage="tool_output")`. 등록된 도구에는 `effect_id`가 필요하고, 블록이나 에이전트는
+`effect_id`를 받지 않습니다.
 
 **결과.** `ToolRun`의 `outcome`: `completed`, `not_run`(입력 검사가 막음: block, revise, review),
 `unconfirmed`(`ToolOutcomeUnconfirmed`: 실행됐을 수 있으니 같은 효과 id로 다시 시도하기 전에 해결),

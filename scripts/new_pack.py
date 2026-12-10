@@ -83,7 +83,8 @@ pack = Pack("{name}", group="{group}"{codes}, license="Apache-2.0")
 __all__ = ["pack"]
 '''
 
-SHARED = """
+SHARED = """pythonpath = ["tests/shared"]
+
 [tool.motif]
 shared = true
 """

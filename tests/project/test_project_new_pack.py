@@ -149,6 +149,7 @@ def test_a_shared_pack_sets_the_flag_and_links_the_shared_code(
     project = copy / "packs" / "language" / "ja"
     settings = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
     assert settings["tool"]["motif"] == {"shared": True}
+    assert settings["tool"]["pytest"]["ini_options"]["pythonpath"] == ["tests/shared"]
     shared = copy / "packs" / "_shared"
     links = {
         project / "src" / "motif" / "packs" / "ja" / "_shared": shared / "code",
@@ -165,4 +166,5 @@ def test_a_pack_without_shared_has_no_flag_and_no_links(copy: Path) -> None:
     project = copy / "packs" / "language" / "ja"
     settings = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
     assert "motif" not in settings.get("tool", {})
+    assert "pythonpath" not in settings["tool"]["pytest"]["ini_options"]
     assert not (project / "tests" / "shared").is_symlink()

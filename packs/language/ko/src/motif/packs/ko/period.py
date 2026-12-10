@@ -3,6 +3,7 @@
 import re
 from collections.abc import Iterator
 from types import MappingProxyType
+from typing import NoReturn
 
 from motif.agent.contracts import ParsedPeriod
 from motif.packs.ko import number
@@ -92,7 +93,7 @@ def _readings(text: str, position: int, seen: frozenset[str]) -> Iterator[list[P
             yield [*parts, *rest]
 
 
-def _explain(text: str, whole: str) -> None:
+def _explain(text: str, whole: str) -> NoReturn:
     seen: set[str] = set()
     position = 0
     while position < len(text.rstrip()):
@@ -128,7 +129,7 @@ def parse(text: str) -> ParsedPeriod:
     if not reading:
         _explain(body, text)
     totals = {"years": 0, "months": 0, "days": 0}
-    for _, field, count in reading or ():
+    for _, field, count in reading:
         totals[field] += count
     if not any(totals.values()):
         raise ValueError(f"{MODULE}: text: {text!r} is a zero length of time; give a count above 0")

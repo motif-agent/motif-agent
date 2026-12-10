@@ -126,7 +126,7 @@ async def test_dx001_the_same_id_is_never_run_again_after_the_recovered_retry() 
         await effects.retry(operation(key), snapshot_of(PAYLOAD), effect_id="e1")
     journal.fail_on = set()
     effects.recover()
-    with pytest.raises(IllegalTransition):
+    with pytest.raises(IllegalTransition, match="already has a record in state unknown"):
         await effects.run(operation(key), snapshot_of(PAYLOAD), effect_id="e1")
     assert remote.applied == ["e1"]
     assert journal.state_of("e1#1") is None
@@ -184,7 +184,7 @@ async def test_dx005_after_recovery_an_abandoned_effect_can_be_retried(
     outcome = await effects.run(operation(key), snapshot_of(PAYLOAD), effect_id="e1")
     assert outcome.state is S.CONFIRMED
     assert len(remote.applied) == 1
-    with pytest.raises(IllegalTransition):
+    with pytest.raises(IllegalTransition, match="later generation .e1#1. in state confirmed"):
         await effects.run(operation(key), snapshot_of(PAYLOAD), effect_id="e1")
     assert len(remote.applied) == 1
 
@@ -204,7 +204,7 @@ async def test_a_pending_record_held_by_a_running_call_is_never_taken_over() -> 
     effects, key = managed(journal, slow)
     running = asyncio.create_task(effects.run(operation(key), snapshot_of(PAYLOAD), effect_id="e1"))
     await asyncio.wait_for(entered.wait(), 5)
-    with pytest.raises(IllegalTransition):
+    with pytest.raises(IllegalTransition, match="already has a record"):
         await effects.run(operation(key), snapshot_of(PAYLOAD), effect_id="e1")
     assert effects.recover() == {}
     gate.set()

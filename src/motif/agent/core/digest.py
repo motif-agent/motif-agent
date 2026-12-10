@@ -198,9 +198,9 @@ __all__ = [
     "canonical_bytes",
     "canonical_json",
     "digest_of_bytes",
+    "exact_json",
     "json_copy",
     "json_object_in",
-    "exact_json",
     "snapshot_of",
     "strict_json",
 ]

@@ -163,7 +163,7 @@ async def test_the_kernel_refuses_work_for_a_suspended_run() -> None:
     effects, runs = effects_with(adapter)
     key = admitted(runs, "run-1")
     runs.suspend(key)
-    with pytest.raises(MediationDenied):
+    with pytest.raises(MediationDenied, match="^run_not_open$"):
         effects._kernel.authorize(operation(key, {"to": "a"}))
 
 
@@ -190,7 +190,7 @@ def test_not_applicable_is_accepted_for_a_dimension_named_only_by_a_requirement(
 
 
 def test_a_dimension_id_with_a_trailing_newline_is_refused() -> None:
-    with pytest.raises(RegistryError):
+    with pytest.raises(RegistryError, match="must be '<namespace>.<name>'"):
         AssuranceRegistry().register("a.b\n", owner="a")
 
 
@@ -212,7 +212,7 @@ def bundle(version: int, layers: tuple[PolicyLayer, ...] = ()) -> PolicyBundle:
 
 def test_the_minimum_version_itself_is_accepted() -> None:
     holder = PolicyHolder(HmacVerifier(KEY), lambda: START, minimum_version=3)
-    with pytest.raises(BundleRejected):
+    with pytest.raises(BundleRejected, match="rejection: rollback$"):
         holder.offer(bundle(2))
     holder.offer(bundle(3))
 

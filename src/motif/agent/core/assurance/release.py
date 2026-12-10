@@ -321,7 +321,6 @@ class _Evaluation:
             logging.getLogger(__name__).warning(
                 f"{MODULE}: observe: forgery observer failed", exc_info=True
             )
-            return
 
     def _state_of(self, receipt: Receipt) -> ReceiptState:
         return _remembered(self._states, receipt, self._authority.state_of)

@@ -179,10 +179,7 @@ class PolicyHolder(DurableStateHolder):
 
     def effective_policy(self) -> EffectivePolicy | None:
         with self._lock:
-            if self._current is None or self._phase() not in (
-                BundlePhase.FRESH,
-                BundlePhase.DEGRADED,
-            ):
+            if self._current is None or self._phase() not in IN_FORCE_PHASES:
                 return None
             return self._current.effective_policy()
 
@@ -254,7 +251,7 @@ class PolicyHolder(DurableStateHolder):
 
     def _is_active(self, bundle: PolicyBundle) -> bool:
         current = self._current
-        if current is None or self._phase() in (BundlePhase.REVOKED, BundlePhase.EXPIRED):
+        if current is None or self._phase() not in IN_FORCE_PHASES:
             return False
         try:
             return encode_bundle(current) == encode_bundle(bundle)

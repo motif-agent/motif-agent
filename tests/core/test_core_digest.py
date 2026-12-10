@@ -156,9 +156,9 @@ def test_a_float_literal_that_would_change_names_its_digit_count() -> None:
 
 def test_canonical_json_keeps_non_ascii_text_and_refuses_nan() -> None:
     assert canonical_json({"이름": "값"}) == '{"이름":"값"}'
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="not JSON compliant"):
         canonical_json({"amount": float("nan")})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="not JSON compliant"):
         json_copy({"amount": float("inf")})
 
 

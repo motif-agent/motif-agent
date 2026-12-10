@@ -230,13 +230,13 @@ async def test_recorder_records_successes_and_failures_and_replayer_reproduces_t
     assert (entries[0].model_id, entries[0].prompt_version, entries[0].label) == ("m1", "v2", "llm")
     assert entries[0].recorded_at == T0
     failure = vault.read("auditor", "llm-2")
-    assert failure is not None and failure.error == "RuntimeError: upstream down"
+    assert failure is not None and failure.error == "RuntimeError"
 
     replayer = Replayer(vault)
     replay = replayer.adapter()
     assert await replay(b"hi", OPERATION) == b"HI"
     assert await replay(b"hi", OPERATION) == b"HI"
-    with pytest.raises(RecordedFailure, match="RuntimeError: upstream down"):
+    with pytest.raises(RecordedFailure, match="^RuntimeError$"):
         await replay(b"bad", OPERATION)
     with pytest.raises(ReplayMiss, match="no recording for digest"):
         await replay(b"hi", OPERATION)
@@ -471,3 +471,57 @@ def test_a_recording_whose_expiry_has_no_time_zone_is_reported_as_corrupt(
         vault.read("replay", "c1")
     with pytest.raises(RecordingCorrupt, match="cannot be read"):
         vault.purge_expired()
+
+
+async def test_a_recording_keeps_credential_named_values_withheld_and_still_replays(
+    tmp_path: Path,
+) -> None:
+    clock = Clock()
+    vault = FileRecordVault(tmp_path, clock, timedelta(hours=1), READERS)
+    recorder = Recorder(vault, RecordingLedger(), clock, label="llm")
+    request = json.dumps(
+        {"body": {"prompt": "hi", "api_key": "sk-REQ", "nested": [{"Session_Id": "s-REQ"}]}}
+    ).encode()
+
+    async def upstream(content: bytes, operation: Operation) -> bytes:
+        return b'{"answer":"ok"}'
+
+    assert await recorder.wrap(upstream)(request, OPERATION) == b'{"answer":"ok"}'
+    kept = vault.read("auditor", "llm-1")
+    assert kept is not None
+    assert b"sk-REQ" not in kept.request and b"s-REQ" not in kept.request
+    assert json.loads(kept.request)["body"]["prompt"] == "hi"
+    assert all(b"sk-REQ" not in path.read_bytes() for path in tmp_path.iterdir())
+    reopened = FileRecordVault(tmp_path, clock, timedelta(hours=1), READERS)
+    assert await Replayer(reopened).adapter()(request, OPERATION) == b'{"answer":"ok"}'
+
+
+async def test_a_recorder_without_redaction_keeps_only_the_failure_type(tmp_path: Path) -> None:
+    clock = Clock()
+    vault = FileRecordVault(tmp_path, clock, timedelta(hours=1), READERS)
+    recorder = Recorder(vault, RecordingLedger(), clock, label="llm")
+
+    async def failing(content: bytes, operation: Operation) -> bytes:
+        raise RuntimeError("token sk-ERR was rejected")
+
+    with pytest.raises(RuntimeError):
+        await recorder.wrap(failing)(b"q", OPERATION)
+    kept = vault.read("auditor", "llm-1")
+    assert kept is not None and kept.error == "RuntimeError"
+    assert all(b"sk-ERR" not in path.read_bytes() for path in tmp_path.iterdir())
+
+
+def test_a_recording_purged_between_listing_and_reading_counts_as_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = Clock()
+    vault = FileRecordVault(tmp_path, clock, timedelta(hours=1), READERS)
+    vault.store("c1", b"req", b"resp", None, route=OPERATION.route, occurrence=0)
+    listed = sorted(tmp_path.glob("*.recording.json"))
+    vanished = tmp_path / f"000000000099-{'0' * 16}-gone.recording.json"
+    monkeypatch.setattr(vault, "_files", lambda: [*listed, vanished])
+    found = vault.find("replay", digest_of_bytes(b"req"), 0, route=OPERATION.route)
+    assert found is not None and found.call_id == "c1"
+    assert vault.read("auditor", "gone") is None
+    clock.now = T0 + timedelta(hours=2)
+    assert vault.purge_expired() == 1

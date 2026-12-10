@@ -1,4 +1,5 @@
 import base64
+import gc
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -49,7 +50,7 @@ async def exchange(
     body: Any = None,
 ) -> InMemorySpanExporter:
     provider, exporter = memory()
-    bridge = OtelBridge(provider, record_calls=True, redact=redact)
+    bridge = OtelBridge(provider, capture_bodies=True, record_calls=True, redact=redact)
     app = App.development(
         banner=False,
         summary=False,
@@ -157,7 +158,7 @@ async def test_a_failed_call_records_only_the_exception_type() -> None:
 
 def test_record_exchange_withholds_text_that_is_not_utf8() -> None:
     provider, exporter = memory()
-    bridge = OtelBridge(provider, record_calls=True)
+    bridge = OtelBridge(provider, capture_bodies=True, record_calls=True)
     bridge.link("run", "op", None)
     bridge.record_exchange("run", "op", b"\xffJohn\xfe", b'{"a": 1}', None)
     bridge.observe(_event("run.started"))
@@ -197,7 +198,7 @@ def test_observe_outside_a_bridge_context_does_not_capture_by_default_even_with_
     None
 ):
     provider, exporter = memory()
-    permissive = OtelBridge(provider)
+    permissive = OtelBridge(provider, capture_bodies=True)
 
     @otel.observe(tracer_provider=provider)
     def lookup(api_token: str) -> str:
@@ -210,6 +211,7 @@ def test_observe_outside_a_bridge_context_does_not_capture_by_default_even_with_
 
 
 def test_observe_capture_is_an_explicit_opt_in_and_still_redacted() -> None:
+    gc.collect()
     provider, exporter = memory()
 
     @otel.observe(
@@ -218,24 +220,25 @@ def test_observe_capture_is_an_explicit_opt_in_and_still_redacted() -> None:
         capture_output=True,
         redact=lambda text: text.replace("sk-live-SECRET", "[key]"),
     )
-    def lookup(api_token: str) -> str:
-        return f"used {api_token}"
+    def lookup(text: str) -> str:
+        return f"used {text}"
 
     lookup("sk-live-SECRET")
     (span,) = exporter.get_finished_spans()
     attributes = dict(span.attributes or {})
-    assert json.loads(str(attributes[INPUT_ATTRIBUTE])) == {"api_token": "[key]"}
+    assert json.loads(str(attributes[INPUT_ATTRIBUTE])) == {"text": "[key]"}
     assert attributes[OUTPUT_ATTRIBUTE] == '"used [key]"'
 
 
 def test_observe_with_a_failing_redaction_records_a_marker() -> None:
+    gc.collect()
     provider, exporter = memory()
 
     def broken(text: str) -> str:
         raise ValueError("nope")
 
     @otel.observe(tracer_provider=provider, capture_input=True, redact=broken)
-    def lookup(api_token: str) -> None:
+    def lookup(text: str) -> None:
         return None
 
     lookup("sk-live-SECRET")
@@ -281,3 +284,59 @@ async def test_a_recorder_redacts_the_failure_it_keeps(redact: Any, kept: str) -
         await recorder.wrap(failing)(b"q", OPERATION)
     recording = vault.read("replay", "rec-1")
     assert recording is not None and recording.error == kept
+
+
+def test_a_bridge_records_no_bodies_unless_capture_is_turned_on() -> None:
+    provider, exporter = memory()
+    bridge = OtelBridge(provider, record_calls=True)
+
+    @otel.observe()
+    def step(name: str) -> str:
+        return f"hello {name}"
+
+    bridge.link("run", "op", None)
+    with bridge.activate("run", "op"):
+        step("John")
+    bridge.record_exchange("run", "op", b'{"q": "John"}', b'{"a": "John"}', None)
+    bridge.observe(_event("run.started"))
+    bridge.observe(_event("run.completed"))
+    recorded = every_attribute(exporter)
+    assert "John" not in recorded
+    assert INPUT_ATTRIBUTE not in recorded
+    assert OUTPUT_ATTRIBUTE not in recorded
+
+
+def test_credential_named_values_are_withheld_before_the_caller_redaction() -> None:
+    provider, exporter = memory()
+    seen: list[str] = []
+
+    def redact(text: str) -> str:
+        seen.append(text)
+        return text
+
+    bridge = OtelBridge(provider, capture_bodies=True, record_calls=True, redact=redact)
+
+    @otel.observe()
+    def connect(user: str, api_key: str, options: dict[str, Any]) -> dict[str, Any]:
+        return {"user": user, "Session": "sess-OUT"}
+
+    bridge.link("run", "op", None)
+    with bridge.activate("run", "op"):
+        connect(
+            "ann",
+            "sk-ARG",
+            {
+                "Authorization": "Bearer sk-HDR",
+                "items": [{"client_secret": "cs-1", "n": 1}],
+                "PassWord": "pw-1",
+            },
+        )
+    request = json.dumps({"body": {"refresh_token": "rt-1", "prompt": "hi"}}).encode()
+    bridge.record_exchange("run", "op", request, None, None)
+    bridge.observe(_event("run.started"))
+    bridge.observe(_event("run.completed"))
+    recorded = every_attribute(exporter)
+    for secret in ("sk-ARG", "sk-HDR", "cs-1", "pw-1", "sess-OUT", "rt-1"):
+        assert secret not in recorded
+        assert not any(secret in text for text in seen)
+    assert "ann" in recorded and '\\"n\\": 1' in recorded and "hi" in recorded

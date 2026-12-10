@@ -24,7 +24,7 @@ runtime = Runtime.development(audit=JsonlAuditSink(&quot;audit.jsonl&quot;))</co
 from motif.agent.app import App
 
 app = App.development(trace=span_file_provider(&quot;spans.jsonl&quot;))</code></pre>
-<p>Use <code>OtelBridge</code> in <code>motif.agent.ext.integrations.otel</code> with an OpenTelemetry tracer provider. Its <code>span_file_provider(path)</code> helper writes JSON Lines and requires the <code>otel-file</code> extra. <code>@observe</code> omits argument and return values by default. If you enable capture, configure redaction before exporting.</p>
+<p>Use <code>OtelBridge</code> in <code>motif.agent.ext.integrations.otel</code> with an OpenTelemetry tracer provider. Its <code>span_file_provider(path)</code> helper writes JSON Lines and requires the <code>otel-file</code> extra. <code>OtelBridge</code> and <code>@observe</code> omit argument, return and call body values by default. With <code>capture_bodies=True</code>, values under credential-like names such as <code>api_key</code>, <code>token</code>, <code>password</code>, <code>authorization</code>, <code>cookie</code> or <code>session</code> are still withheld; configure <code>redact=</code> for anything else before exporting.</p>
 
 <h2 id="cli">Inspect an execution locally</h2>
 <p>Generate a manifest with <code>motif-agent manifest --app module:factory</code> or open the development viewer with <code>motif-agent dev --app module:factory</code>. The factory returns an <code>AgentApp</code>, which <code>App.agent_app()</code> can produce. Use the viewer’s local development runtime for trial runs.</p>

@@ -271,7 +271,7 @@ class OtelBridge:
         meter_provider: "MeterProvider | None" = None,
         *,
         max_open_runs: int = DEFAULT_MAX_OPEN_RUNS,
-        capture_bodies: bool = True,
+        capture_bodies: bool = False,
         record_calls: bool = False,
         redact: Callable[[str], str] | None = None,
         max_value_chars: int = DEFAULT_MAX_VALUE_CHARS,

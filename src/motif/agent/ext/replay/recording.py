@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Protocol
 
 from motif.agent.core.checks import require_count
-from motif.agent.core.digest import canonical_json, digest_of_bytes, strict_json
+from motif.agent.core.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
 from motif.agent.core.mediation.kernel import Adapter, Operation, Route
 from motif.agent.core.runs.clock import Clock
 from motif.agent.ext.fileio import (
@@ -20,7 +20,7 @@ from motif.agent.ext.fileio import (
     read_owned,
     replace_file,
 )
-from motif.agent.ext.redaction import redacted
+from motif.agent.ext.redaction import redacted, withheld
 
 MODULE = "ext/replay/recording.py"
 
@@ -129,6 +129,16 @@ def _recording_bytes(recording: Recording) -> int:
     )
 
 
+def _stored_request(request: bytes) -> bytes:
+    """The request as kept: values under credential-like names withheld when it is JSON."""
+    try:
+        parsed = strict_json(request)
+    except (ValueError, RecursionError):
+        return request
+    kept = withheld(parsed)
+    return request if kept == parsed else canonical_bytes(kept)
+
+
 def _require_reader(readers: frozenset[str], reader: str) -> None:
     if reader not in readers:
         raise VaultAccessDenied(f"{MODULE}: vault: reader '{reader}' is not allowed")
@@ -167,9 +177,11 @@ class RecordVault:
         occurrence: int,
     ) -> None:
         key = _identity(route, occurrence)
+        request_digest = digest_of_bytes(request)
+        kept = _stored_request(request)
         with self._lock:
             expires_at = self._clock() + self._retention
-            recording = Recording(call_id, request, response, error, expires_at, key, occurrence)
+            recording = Recording(call_id, kept, response, error, expires_at, key, occurrence)
             size = _recording_bytes(recording)
             self._purge_expired()
             if self._count >= self._max_recordings or self._bytes + size > self._max_bytes:
@@ -179,7 +191,7 @@ class RecordVault:
                     f"{self._bytes} bytes are held (limits {self._max_recordings} and "
                     f"{self._max_bytes}); recording '{call_id}' is refused"
                 )
-            self._by_request.setdefault(digest_of_bytes(request), []).append(recording)
+            self._by_request.setdefault(request_digest, []).append(recording)
 
     def read(self, reader: str, call_id: str) -> Recording | None:
         _require_reader(self._readers, reader)
@@ -305,10 +317,12 @@ class FileRecordVault:
         occurrence: int,
     ) -> None:
         key = _identity(route, occurrence)
+        request_digest = digest_of_bytes(request)
+        kept = _stored_request(request)
         with self._lock:
             expires_at = self._clock() + self._retention
             size = _recording_bytes(
-                Recording(call_id, request, response, error, expires_at, key, occurrence)
+                Recording(call_id, kept, response, error, expires_at, key, occurrence)
             )
             if size > self._max_recording_bytes:
                 raise VaultCapacityExceeded(
@@ -324,11 +338,11 @@ class FileRecordVault:
                     "held "
                     f"(limit {self._max_recordings}); recording '{call_id}' is refused"
                 )
-            request_digest = digest_of_bytes(request)
             document = canonical_json(
                 {
                     "call_id": call_id,
-                    "request": _encoded(request),
+                    "request": _encoded(kept),
+                    "request_withheld": kept != request,
                     "response": _encoded(response),
                     "error": error,
                     "expires_at": expires_at.isoformat(),
@@ -349,7 +363,10 @@ class FileRecordVault:
         try:
             document = strict_json(read_owned(path))
             request = _decoded(document["request"])
-            if request is None or digest_of_bytes(request) != document["request_digest"]:
+            if request is None or (
+                document.get("request_withheld") is not True
+                and digest_of_bytes(request) != document["request_digest"]
+            ):
                 raise ValueError(f"{MODULE}: request does not match its digest")
             route, occurrence = _stored_identity(document)
             recording = Recording(
@@ -369,10 +386,20 @@ class FileRecordVault:
             ) from error
         return str(document["request_digest"]), recording
 
+    def _present(self) -> list[tuple[Path, str, Recording]]:
+        """Recordings that a concurrent purge removed between listing and reading are skipped."""
+        loaded: list[tuple[Path, str, Recording]] = []
+        for path in self._files():
+            try:
+                digest, recording = self._load(path)
+            except FileNotFoundError:
+                continue
+            loaded.append((path, digest, recording))
+        return loaded
+
     def _unexpired(self) -> list[tuple[str, Recording]]:
         now = self._clock()
-        loaded = [self._load(path) for path in self._files()]
-        return [(digest, recording) for digest, recording in loaded if recording.expires_at > now]
+        return [(digest, held) for _, digest, held in self._present() if held.expires_at > now]
 
     def read(self, reader: str, call_id: str) -> Recording | None:
         _require_reader(self._readers, reader)
@@ -396,9 +423,9 @@ class FileRecordVault:
 
     def _purge_expired(self) -> int:
         now = self._clock()
-        expired = [path for path in self._files() if self._load(path)[1].expires_at <= now]
+        expired = [path for path, _, held in self._present() if held.expires_at <= now]
         for path in expired:
-            path.unlink()
+            path.unlink(missing_ok=True)
         if expired:
             fsync_directory(self._directory)
         return len(expired)
@@ -420,6 +447,7 @@ class Recorder:
         call_id: Callable[[], str | None] | None = None,
         redact: Callable[[str], str] | None = None,
     ) -> None:
+        """Without ``redact`` a failed call keeps only the exception type, never its message."""
         self._vault = vault
         self._ledger = ledger
         self._clock = clock
@@ -440,7 +468,11 @@ class Recorder:
             try:
                 response = await adapter(content, operation)
             except Exception as error:
-                failure = redacted(f"{type(error).__name__}: {error}", self._redact)
+                failure = (
+                    type(error).__name__
+                    if self._redact is None
+                    else redacted(f"{type(error).__name__}: {error}", self._redact)
+                )
                 self._keep(call_id, content, None, failure, identity)
                 raise
             self._keep(call_id, content, response, None, identity)

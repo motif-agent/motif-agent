@@ -1,4 +1,5 @@
 import base64
+import gc
 import json
 from datetime import UTC, datetime
 from typing import Any
@@ -106,6 +107,7 @@ def test_a_reply_body_that_strict_reading_refuses_is_withheld() -> None:
 
 
 def test_observe_strips_headers_and_query_even_with_a_nan_argument() -> None:
+    gc.collect()
     provider, exporter = memory()
 
     @otel.observe(tracer_provider=provider, capture_input=True, capture_output=True)
@@ -132,7 +134,7 @@ def test_observe_strips_headers_and_query_even_with_a_nan_argument() -> None:
 )
 def test_record_exchange_withholds_a_reply_that_strict_reading_refuses(reply: bytes) -> None:
     provider, exporter = memory()
-    bridge = OtelBridge(provider, record_calls=True)
+    bridge = OtelBridge(provider, capture_bodies=True, record_calls=True)
     bridge.link("run", "op", None)
     bridge.record_exchange("run", "op", b"{}", reply, None)
     for kind in (AuditEventType.RUN_STARTED, AuditEventType.RUN_COMPLETED):

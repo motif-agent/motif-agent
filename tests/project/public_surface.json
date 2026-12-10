@@ -3280,11 +3280,7 @@
   "PERSISTENCE_POLICY": "ChainLogPolicy",
   "PersistenceError": "callable",
   "TailTruncated": "callable",
-  "TailUnauthenticated": "callable",
-  "persistence_anchor_fault": [
-   "fault:positional_or_keyword",
-   "message:positional_or_keyword"
-  ]
+  "TailUnauthenticated": "callable"
  },
  "motif.agent.ext.storage.journal": {
   "DEFAULT_JOURNAL_MAX_BATCH": "int",

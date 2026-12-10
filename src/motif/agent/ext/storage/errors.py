@@ -34,7 +34,7 @@ class AnchorCorrupt(AnchorViolation): ...
 class AnchorRegression(AnchorViolation): ...
 
 
-def persistence_anchor_fault(fault: AnchorFault, message: str) -> Exception:
+def _anchor_fault(fault: AnchorFault, message: str) -> Exception:
     kinds: dict[AnchorFault, type[AnchorViolation]] = {
         AnchorFault.TRUNCATED: TailTruncated,
         AnchorFault.MISMATCH: AnchorMismatch,
@@ -49,7 +49,7 @@ PERSISTENCE_ERRORS = ChainErrors(
     corrupt=JournalCorrupt,
     locked=JournalLocked,
     closed=JournalClosed,
-    anchor_fault=persistence_anchor_fault,
+    anchor_fault=_anchor_fault,
 )
 PERSISTENCE_POLICY = ChainLogPolicy(
     max_records_ahead_of_anchor=1,
@@ -72,5 +72,4 @@ __all__ = [
     "PersistenceError",
     "TailTruncated",
     "TailUnauthenticated",
-    "persistence_anchor_fault",
 ]

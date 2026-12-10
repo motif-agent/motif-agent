@@ -49,8 +49,8 @@ GRANTS_OWNER = "declassification_grants"
 
 
 class LabelTracker:
-    def __init__(self, open_runs: OpenRuns | None = None) -> None:
-        self._open_runs = open_runs or OpenRuns()
+    def __init__(self, *, open_runs: OpenRuns) -> None:
+        self._open_runs = open_runs
         self._lock = threading.Lock()
 
     def observe(self, run_id: str, label: SecurityLabel) -> None:
@@ -141,12 +141,13 @@ class LabelAuthority:
         issuer_id: str,
         verifier: SignatureVerifier,
         declassifiers: Mapping[str, Declassifier],
-        open_runs: OpenRuns | None = None,
+        *,
+        open_runs: OpenRuns,
     ) -> None:
         self._issuer_id = issuer_id
         self._verifier = verifier
         self._declassifiers = dict(declassifiers)
-        self._open_runs = open_runs or OpenRuns()
+        self._open_runs = open_runs
 
     def admit(self, signed: SignedLabel, run_id: str, snapshot_digest: str) -> SecurityLabel:
         if signed.run_id != run_id:

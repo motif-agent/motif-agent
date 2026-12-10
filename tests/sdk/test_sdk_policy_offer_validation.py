@@ -7,15 +7,9 @@ from app_support import BUNDLE_KEY, TEST_PRINCIPAL, Recorded, secure_kwargs, sec
 from motif.agent import App
 from motif.agent.core.assurance.registry import AssuranceRegistry
 from motif.agent.core.assurance.release import ReleaseDecision
-from motif.agent.core.policy.bundle import (
-    BundlePhase,
-    BundleRejected,
-    BundleRejection,
-    PolicyBundle,
-    PolicyHolder,
-    RiskTier,
-)
+from motif.agent.core.policy.bundle import BundleRejected, BundleRejection, PolicyBundle, RiskTier
 from motif.agent.core.policy.genesis import StateMode
+from motif.agent.core.policy.holder import BundlePhase, PolicyHolder
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.signing import HmacVerifier
 from motif.agent.ext.storage.state_log import FileStateLog

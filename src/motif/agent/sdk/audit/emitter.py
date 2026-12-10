@@ -26,7 +26,7 @@ from motif.agent.core.audit import (
     TraceLink,
     TraceScope,
 )
-from motif.agent.core.effects import EffectState
+from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.authorization import Decision
 from motif.agent.core.mediation.kernel import Adapter, Operation, Route
 from motif.agent.core.runs.clock import Clock

@@ -6,8 +6,8 @@ from types import MappingProxyType
 from typing import Any, Protocol
 
 from motif.agent.core.digest import canonical_bytes, strict_json
-from motif.agent.core.effects import MediatedContext as MediatedContext
-from motif.agent.core.effects import effect_ids_for
+from motif.agent.core.effects.outcome import MediatedContext as MediatedContext
+from motif.agent.core.effects.registry import effect_ids_for
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
 from motif.agent.core.values import json_value
 

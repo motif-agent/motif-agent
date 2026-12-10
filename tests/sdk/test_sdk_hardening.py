@@ -4,7 +4,8 @@ from typing import Any
 import pytest
 
 from motif.agent.core.assurance.receipt import Verdict
-from motif.agent.core.effects import EffectState, InMemoryJournal
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.state import EffectState
 from motif.agent.sdk import (
     MODEL_ACTION,
     AgentRegistry,

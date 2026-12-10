@@ -348,7 +348,10 @@ def test_a_part_of_the_core_does_not_import_its_own_or_a_higher_layer(
 @pytest.mark.parametrize(
     ("path", "source"),
     [
-        (checker.CORE / "sdk" / "example.py", "from motif.agent.core.effects import EffectState\n"),
+        (
+            checker.CORE / "sdk" / "example.py",
+            "from motif.agent.core.effects.state import EffectState\n",
+        ),
         (checker.CORE / "app" / "example.py", "from motif.agent.devtools.app import AgentApp\n"),
         (checker.CORE / "blocks" / "pii" / "example.py", "from motif.agent.blocks import common\n"),
         (checker.CORE / "__init__.py", "from motif.agent.app import App\n"),

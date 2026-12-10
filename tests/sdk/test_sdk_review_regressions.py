@@ -11,7 +11,8 @@ import pytest
 from app_support import TEST_PRINCIPAL, Recorded, secure_kwargs, security_for
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.core.digest import canonical_json, snapshot_of
-from motif.agent.core.effects import InMemoryJournal, RecoveryMode
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.state import RecoveryMode
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import SignedDelegation
 from motif.agent.sdk import (

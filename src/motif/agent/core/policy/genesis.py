@@ -3,7 +3,7 @@ import secrets
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 MODULE = "core/policy/genesis.py"
 
@@ -35,6 +35,19 @@ class StateLog(Protocol):
     def records(self) -> Sequence[Mapping[str, Any]]: ...
 
     def append(self, record: Mapping[str, Any]) -> None: ...
+
+
+@runtime_checkable
+class AnchoredLog(Protocol):
+    """A state log that says whether its records are anchored outside the process."""
+
+    @property
+    def anchored(self) -> bool: ...
+
+
+def is_anchored(log: object) -> bool:
+    """True only when the log declares ``anchored = True``."""
+    return isinstance(log, AnchoredLog) and log.anchored is True
 
 
 @dataclass(frozen=True)
@@ -140,7 +153,7 @@ class DurableStateLog:
 
     @property
     def anchored(self) -> bool:
-        return getattr(self._log, "anchored", False) is True
+        return is_anchored(self._log)
 
     def append(self, record: Mapping[str, Any], *, refuse_when_failed: bool = True) -> None:
         if refuse_when_failed and self._failed:
@@ -186,6 +199,7 @@ class DurableStateHolder:
 
 
 __all__ = [
+    "AnchoredLog",
     "DurableStateHolder",
     "DurableStateLog",
     "GenesisInvalid",
@@ -194,5 +208,6 @@ __all__ = [
     "StateMode",
     "StatePurpose",
     "check_state_arguments",
+    "is_anchored",
     "open_state_log",
 ]

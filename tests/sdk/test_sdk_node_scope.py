@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.effects import InMemoryJournal
+from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk import (
     MODEL_ACTION,

@@ -15,13 +15,8 @@ from motif.agent.core.mediation.environment import Capability, EnvironmentVerifi
 from motif.agent.core.mediation.kernel import Operation, OperationKind
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef, delegation_payload
-from motif.agent.core.policy.bundle import (
-    PolicyBundle,
-    RelaxationApproval,
-    RiskTier,
-    relaxation_payload,
-    signed_bytes,
-)
+from motif.agent.core.policy.bundle import PolicyBundle, RelaxationApproval, RiskTier
+from motif.agent.core.policy.codec import relaxation_payload, signed_bytes
 from motif.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
 from motif.agent.ext.trust.authoring import (
     ApprovalIssuer,

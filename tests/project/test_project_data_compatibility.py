@@ -1,7 +1,8 @@
 import shutil
 from pathlib import Path
 
-from motif.agent.core.effects import EffectState, ManagedEffect
+from motif.agent.core.effects.managed import ManagedEffect
+from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.kernel import Kernel
 from motif.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
 from motif.agent.ext.storage.journal import FileEffectJournal

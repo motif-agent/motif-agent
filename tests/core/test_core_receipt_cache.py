@@ -10,6 +10,7 @@ from motif.agent.core.assurance.receipt import (
 )
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseGate, ReleasePolicy
 from motif.agent.core.digest import snapshot_of
+from motif.agent.core.runs.run_identity import OpenRuns
 from motif.agent.core.signing import FIXED_KEY_STATE, HmacVerifier, hmac_tag, key_state_of
 
 KEY = b"k" * 32
@@ -44,6 +45,7 @@ def authority(verifier: object) -> ReceiptAuthority:
         clock=lambda: START,
         qualified=frozenset({("v", "1", "core.a")}),
         policy_version="p",
+        open_runs=OpenRuns(),
     )
 
 

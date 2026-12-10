@@ -15,9 +15,9 @@ if TYPE_CHECKING:
     from motif.agent.core.mediation.principal import PrincipalContext as PrincipalContext
     from motif.agent.core.mediation.principal import PrincipalRef as PrincipalRef
     from motif.agent.core.policy.bundle import PolicyBundle as PolicyBundle
-    from motif.agent.core.policy.bundle import PolicyHolder as PolicyHolder
     from motif.agent.core.policy.bundle import RiskTier as RiskTier
     from motif.agent.core.policy.genesis import StateMode as StateMode
+    from motif.agent.core.policy.holder import PolicyHolder as PolicyHolder
     from motif.agent.core.policy.layers import PolicyLayer as PolicyLayer
     from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink as AsyncJsonlAuditSink
     from motif.agent.ext.audit.jsonl import JsonlAuditSink as JsonlAuditSink
@@ -41,7 +41,7 @@ PRODUCTION_NAMES = MappingProxyType(
         "JsonlAuditSink": "motif.agent.ext.audit.jsonl",
         "Permission": "motif.agent.core.mediation.permission_value",
         "PolicyBundle": "motif.agent.core.policy.bundle",
-        "PolicyHolder": "motif.agent.core.policy.bundle",
+        "PolicyHolder": "motif.agent.core.policy.holder",
         "PolicyLayer": "motif.agent.core.policy.layers",
         "PostgresEffectJournal": "motif.agent.ext.storage.postgres",
         "PrincipalContext": "motif.agent.core.mediation.principal",

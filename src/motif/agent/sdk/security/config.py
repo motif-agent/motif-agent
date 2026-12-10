@@ -10,7 +10,9 @@ from typing import NoReturn
 from motif.agent.core.assurance.receipt import Diagnostic
 from motif.agent.core.assurance.registry import AssuranceRegistry, RegistryError
 from motif.agent.core.assurance.release import ReleasePolicy, dimensions_of
-from motif.agent.core.effects import EffectJournal, InMemoryJournal, JournalUnavailable
+from motif.agent.core.effects.errors import JournalUnavailable
+from motif.agent.core.effects.journal import EffectJournal
+from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.mediation.authorization import (
     ApprovalLedger,
     ApprovalRule,
@@ -46,15 +48,11 @@ from motif.agent.core.mediation.principal import (
     ReplayGuard,
 )
 from motif.agent.core.mediation.reasons import RefusalReason
-from motif.agent.core.policy.bundle import (
-    BundlePermissionRule,
-    BundlePhase,
-    BundleRule,
-    PolicyBundle,
-    PolicyHolder,
-)
+from motif.agent.core.policy.bundle import PolicyBundle
 from motif.agent.core.policy.genesis import StateMode
+from motif.agent.core.policy.holder import BundlePhase, PolicyHolder
 from motif.agent.core.policy.layers import EffectivePolicy, PolicyLayer, combine
+from motif.agent.core.policy.rules import BundlePermissionRule, BundleRule
 from motif.agent.core.signing import SignatureVerifier, Signer, is_symmetric
 from motif.agent.sdk.audit.emitter import AuditEmitter
 from motif.agent.sdk.errors import SdkError, SdkWarning

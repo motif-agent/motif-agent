@@ -29,6 +29,7 @@ from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.core.digest import Snapshot, digest_of_bytes, snapshot_of
 from motif.agent.core.mediation.kernel import Operation, OperationKind
 from motif.agent.core.policy.layers import PolicyLayer
+from motif.agent.core.runs.run_identity import OpenRuns
 from motif.agent.core.signing import HmacVerifier
 from motif.agent.sdk import (
     MODEL_ACTION,
@@ -387,6 +388,7 @@ def authority(verifier: Any = None) -> ReceiptAuthority:
         clock=lambda: START,
         qualified=frozenset({("v", "1", "core.a")}),
         policy_version="p",
+        open_runs=OpenRuns(),
     )
 
 

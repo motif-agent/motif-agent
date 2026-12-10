@@ -3,14 +3,10 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from motif.agent.core.effects import (
-    EffectMeta,
-    EffectState,
-    IllegalTransition,
-    InMemoryJournal,
-    JournalWrite,
-    RecoveryMode,
-)
+from motif.agent.core.effects.errors import IllegalTransition
+from motif.agent.core.effects.journal import EffectMeta, JournalWrite
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.ext.storage.chainlog import CHAIN_FIELDS, ChainLog, ChainSpec, HeadAnchor
 from motif.agent.ext.storage.errors import PERSISTENCE_ERRORS, PERSISTENCE_POLICY

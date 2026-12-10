@@ -1138,7 +1138,7 @@
    "policy_version:keyword_only",
    "revocations:keyword_only=",
    "evidence_view:keyword_only=",
-   "open_runs:keyword_only=",
+   "open_runs:keyword_only",
    "max_evidence_records:keyword_only=",
    "evidence_blind:keyword_only="
   ],
@@ -1184,6 +1184,18 @@
    "diagnostics:positional_or_keyword="
   ],
   "Verifier": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "VerifierEvidenceUse": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "VerifierIndependence": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "VerifierMethodDeclared": [
    "args:var_positional",
    "kwargs:var_keyword"
   ],
@@ -1390,20 +1402,77 @@
    "parse_float:keyword_only="
   ]
  },
- "motif.agent.core.effects": {
+ "motif.agent.core.effects.access": {
+  "JournalAccess": [
+   "journal:positional_or_keyword"
+  ]
+ },
+ "motif.agent.core.effects.dispatch": {
+  "Attempt": [
+   "effect_id:positional_or_keyword",
+   "route:positional_or_keyword",
+   "executor:positional_or_keyword",
+   "prior:positional_or_keyword"
+  ],
+  "Dispatcher": [
+   "kernel:positional_or_keyword",
+   "access:positional_or_keyword",
+   "transitions:positional_or_keyword",
+   "dispatch_limit:keyword_only"
+  ]
+ },
+ "motif.agent.core.effects.errors": {
   "AsyncHookRefused": "callable",
-  "AsyncTransitionHook": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
   "DefinitelyNotExecuted": "callable",
-  "EffectCertainty": [
-   "values:var_positional"
+  "EffectRecordExists": [
+   "effect_id:positional_or_keyword",
+   "journal_id:keyword_only",
+   "state:keyword_only",
+   "certainty:keyword_only"
   ],
+  "IllegalTransition": "callable",
+  "JournalUnavailable": "callable",
+  "RetryNotSafe": "callable",
+  "ToolOutcomeUnconfirmed": [
+   "effect_id:positional_or_keyword",
+   "state:positional_or_keyword",
+   "module:keyword_only"
+  ]
+ },
+ "motif.agent.core.effects.ids": {
   "EffectIds": [
    "run_id:positional_or_keyword",
    "label:positional_or_keyword",
    "run_key:keyword_only="
+  ],
+  "GENERATION_SEPARATOR": "str",
+  "GLOBAL_EFFECT_PREFIX": "str",
+  "GeneratedEffectId": "callable",
+  "RESERVED_EFFECT_PREFIXES": "tuple",
+  "RUN_EFFECT_PREFIX": "str",
+  "call_effect_prefix": [
+   "run_key:positional_or_keyword"
+  ],
+  "effect_id_part": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.agent.core.effects.journal": {
+  "BatchingJournal": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "BlockingJournal": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "CallDiscardingJournal": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "DeadlineJournal": [
+   "args:var_positional",
+   "kwargs:var_keyword"
   ],
   "EffectJournal": [
    "args:var_positional",
@@ -1414,94 +1483,113 @@
    "payload_digest:positional_or_keyword",
    "recovery:positional_or_keyword"
   ],
-  "EffectOutcome": [
-   "effect_id:positional_or_keyword",
-   "state:positional_or_keyword",
-   "result:positional_or_keyword",
-   "cause:positional_or_keyword="
-  ],
-  "EffectRecordExists": [
-   "effect_id:positional_or_keyword",
-   "journal_id:keyword_only",
-   "state:keyword_only",
-   "certainty:keyword_only"
-  ],
   "EffectSlot": [
    "base_id:positional_or_keyword",
    "generation:positional_or_keyword",
    "state:positional_or_keyword",
    "history:positional_or_keyword"
   ],
-  "EffectState": [
-   "values:var_positional"
-  ],
-  "GENERATION_SEPARATOR": "str",
-  "GLOBAL_EFFECT_PREFIX": "str",
-  "GeneratedEffectId": "callable",
-  "IllegalTransition": "callable",
-  "InMemoryJournal": [
-   "max_settled:positional_or_keyword="
-  ],
-  "JournalUnavailable": "callable",
   "JournalWrite": [
    "effect_id:positional_or_keyword",
    "state:positional_or_keyword",
    "meta:positional_or_keyword="
   ],
-  "LEGAL_TRANSITIONS": "mappingproxy",
-  "Lookup": [
+  "ProcessLocalJournal": [
    "args:var_positional",
    "kwargs:var_keyword"
   ],
-  "LookupResult": [
-   "values:var_positional"
+  "SettlingJournal": [
+   "args:var_positional",
+   "kwargs:var_keyword"
   ],
+  "batch_writer": [
+   "journal:positional_or_keyword"
+  ],
+  "discard_settled_calls": [
+   "journal:positional_or_keyword",
+   "run_key:positional_or_keyword"
+  ],
+  "dispatch_limit_of": [
+   "journal:positional_or_keyword"
+  ],
+  "effect_slot": [
+   "journal:positional_or_keyword",
+   "base_id:positional_or_keyword"
+  ],
+  "is_blocking": [
+   "journal:positional_or_keyword"
+  ],
+  "is_process_local": [
+   "journal:positional_or_keyword"
+  ],
+  "settlement_check": [
+   "journal:positional_or_keyword"
+  ]
+ },
+ "motif.agent.core.effects.managed": {
   "ManagedEffect": [
    "kernel:positional_or_keyword",
    "journal:positional_or_keyword",
    "recovery:positional_or_keyword",
    "on_transition:keyword_only="
+  ]
+ },
+ "motif.agent.core.effects.memory": {
+  "InMemoryJournal": [
+   "max_settled:positional_or_keyword="
+  ]
+ },
+ "motif.agent.core.effects.outcome": {
+  "AsyncTransitionHook": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "EffectOutcome": [
+   "effect_id:positional_or_keyword",
+   "state:positional_or_keyword",
+   "result:positional_or_keyword",
+   "cause:positional_or_keyword="
+  ],
+  "Lookup": [
+   "args:var_positional",
+   "kwargs:var_keyword"
   ],
   "MediatedContext": [
    "args:var_positional",
    "kwargs:var_keyword"
   ],
-  "PRE_DISPATCH_STATES": "frozenset",
-  "RESERVED_EFFECT_PREFIXES": "tuple",
-  "RUN_EFFECT_PREFIX": "str",
-  "RecoveryMode": [
-   "values:var_positional"
-  ],
-  "RetryNotSafe": "callable",
-  "ToolOutcomeUnconfirmed": [
-   "effect_id:positional_or_keyword",
-   "state:positional_or_keyword",
-   "module:keyword_only"
-  ],
   "TransitionHook": [
    "args:var_positional",
    "kwargs:var_keyword"
+  ]
+ },
+ "motif.agent.core.effects.registry": {
+  "effect_ids_for": [
+   "context:positional_or_keyword",
+   "label:positional_or_keyword"
+  ]
+ },
+ "motif.agent.core.effects.state": {
+  "EffectCertainty": [
+   "values:var_positional"
+  ],
+  "EffectState": [
+   "values:var_positional"
+  ],
+  "LEGAL_TRANSITIONS": "mappingproxy",
+  "LookupResult": [
+   "values:var_positional"
+  ],
+  "PRE_DISPATCH_STATES": "frozenset",
+  "RecoveryMode": [
+   "values:var_positional"
   ],
   "UNFINISHED_STATES": "frozenset",
-  "call_effect_prefix": [
-   "run_key:positional_or_keyword"
-  ],
   "certainty_of": [
    "history:positional_or_keyword"
   ],
   "certainty_of_state": [
    "state:positional_or_keyword"
-  ],
-  "effect_id_part": [
-   "text:positional_or_keyword"
-  ],
-  "effect_ids_for": [
-   "context:positional_or_keyword",
-   "label:positional_or_keyword"
-  ],
-  "effect_slot": [
-   "journal:positional_or_keyword",
-   "base_id:positional_or_keyword"
   ]
  },
  "motif.agent.core.mediation.authorization": {
@@ -1639,7 +1727,7 @@
    "adapter_ids:keyword_only=",
    "policy_version:keyword_only=",
    "execution_guards:keyword_only=",
-   "open_runs:keyword_only=",
+   "open_runs:keyword_only",
    "max_outstanding_permits:keyword_only="
   ],
   "MODEL_ACTION": "str",
@@ -1713,11 +1801,11 @@
    "issuer_id:positional_or_keyword",
    "verifier:positional_or_keyword",
    "declassifiers:positional_or_keyword",
-   "open_runs:positional_or_keyword="
+   "open_runs:keyword_only"
   ],
   "LabelError": "callable",
   "LabelTracker": [
-   "open_runs:positional_or_keyword="
+   "open_runs:keyword_only"
   ],
   "SecurityLabel": [
    "classification:positional_or_keyword=",
@@ -1760,6 +1848,14 @@
    "grants:positional_or_keyword=",
    "tenants:keyword_only="
   ],
+  "TenantDirectory": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "TenantScopedDirectory": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
   "isolates_tenants": [
    "directory:positional_or_keyword"
   ],
@@ -1767,6 +1863,9 @@
    "directory:positional_or_keyword",
    "principal:positional_or_keyword",
    "tenant_id:positional_or_keyword"
+  ],
+  "tenant_lookup": [
+   "directory:positional_or_keyword"
   ]
  },
  "motif.agent.core.mediation.permission_value": {
@@ -1848,29 +1947,12 @@
   ]
  },
  "motif.agent.core.policy.bundle": {
-  "BundlePermissionRule": [
-   "holder:positional_or_keyword",
-   "directory:positional_or_keyword",
-   "purposes:positional_or_keyword",
-   "allowed_delegations:positional_or_keyword=",
-   "delegation_proofs:positional_or_keyword="
-  ],
-  "BundlePhase": [
-   "values:var_positional"
-  ],
   "BundleRejected": [
    "reason:positional_or_keyword",
    "detail:positional_or_keyword="
   ],
   "BundleRejection": [
    "values:var_positional"
-  ],
-  "BundleRule": [
-   "holder:positional_or_keyword"
-  ],
-  "BundleValidator": [
-   "args:var_positional",
-   "kwargs:var_keyword"
   ],
   "PolicyBundle": [
    "bundle_id:positional_or_keyword",
@@ -1883,22 +1965,6 @@
    "default_risk:positional_or_keyword=",
    "tag:positional_or_keyword="
   ],
-  "PolicyHolder": [
-   "verifier:positional_or_keyword",
-   "clock:positional_or_keyword=",
-   "relaxation_verifier:keyword_only=",
-   "minimum_version:keyword_only=",
-   "state_log:keyword_only=",
-   "state_mode:keyword_only=",
-   "expected_log_id:keyword_only="
-  ],
-  "PolicyStateInvalid": [
-   "reason:positional_or_keyword"
-  ],
-  "PolicyVersionSink": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
   "RelaxationApproval": [
    "bundle_id:positional_or_keyword",
    "from_version:positional_or_keyword",
@@ -1906,7 +1972,6 @@
    "bundle_digest:positional_or_keyword",
    "tag:positional_or_keyword"
   ],
-  "RevocationNotDurable": [],
   "RiskTier": [
    "values:var_positional"
   ],
@@ -1914,6 +1979,12 @@
    "route:positional_or_keyword",
    "tier:positional_or_keyword"
   ],
+  "relaxes": [
+   "previous:positional_or_keyword",
+   "successor:positional_or_keyword"
+  ]
+ },
+ "motif.agent.core.policy.codec": {
   "decode_bundle": [
    "raw:positional_or_keyword"
   ],
@@ -1934,6 +2005,10 @@
   ]
  },
  "motif.agent.core.policy.genesis": {
+  "AnchoredLog": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
   "DurableStateHolder": [],
   "DurableStateLog": [
    "log:positional_or_keyword",
@@ -1964,11 +2039,48 @@
    "state_mode:positional_or_keyword",
    "expected_log_id:positional_or_keyword"
   ],
+  "is_anchored": [
+   "log:positional_or_keyword"
+  ],
   "open_state_log": [
    "log:positional_or_keyword",
    "purpose:positional_or_keyword",
    "mode:positional_or_keyword",
    "expected_log_id:positional_or_keyword="
+  ]
+ },
+ "motif.agent.core.policy.holder": {
+  "BundlePhase": [
+   "values:var_positional"
+  ],
+  "BundleValidator": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "GuardedVersionSink": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "PolicyHolder": [
+   "verifier:positional_or_keyword",
+   "clock:positional_or_keyword=",
+   "relaxation_verifier:keyword_only=",
+   "minimum_version:keyword_only=",
+   "state_log:keyword_only=",
+   "state_mode:keyword_only=",
+   "expected_log_id:keyword_only="
+  ],
+  "PolicyStateInvalid": [
+   "reason:positional_or_keyword"
+  ],
+  "PolicyVersionSink": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "RevocationNotDurable": [],
+  "register_execution_guard": [
+   "sink:positional_or_keyword",
+   "guard:positional_or_keyword"
   ]
  },
  "motif.agent.core.policy.layers": {
@@ -1991,6 +2103,18 @@
   ],
   "combine": [
    "layers:positional_or_keyword"
+  ]
+ },
+ "motif.agent.core.policy.rules": {
+  "BundlePermissionRule": [
+   "holder:positional_or_keyword",
+   "directory:positional_or_keyword",
+   "purposes:positional_or_keyword",
+   "allowed_delegations:positional_or_keyword=",
+   "delegation_proofs:positional_or_keyword="
+  ],
+  "BundleRule": [
+   "holder:positional_or_keyword"
   ]
  },
  "motif.agent.core.runs.clock": {
@@ -2096,6 +2220,14 @@
    "kwargs:var_keyword"
   ],
   "Signer": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "VerifierKeyState": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "VerifierSymmetry": [
    "args:var_positional",
    "kwargs:var_keyword"
   ],

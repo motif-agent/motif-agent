@@ -2,7 +2,7 @@ from typing import Any
 
 from motif.agent.bridge.contract import Owned
 from motif.agent.bridge.transport import MediatedHttp
-from motif.agent.core.effects import MediatedContext
+from motif.agent.core.effects.outcome import MediatedContext
 
 MODULE = "bridge/transport_httpx.py"
 DEFAULT_TIMEOUT_SECONDS = 600.0

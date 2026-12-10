@@ -20,6 +20,7 @@ from motif.agent.core.audit import AuditEvent, AuditEventType, AuditUnavailable
 from motif.agent.core.digest import digest_of_bytes, snapshot_of
 from motif.agent.core.mediation.kernel import Operation, OperationKind
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
+from motif.agent.core.runs.run_identity import OpenRuns
 from motif.agent.core.signing import FIXED_KEY_STATE, key_state_of
 from motif.agent.ext import fileio
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
@@ -441,6 +442,7 @@ def authority(verifier: Any, now: Callable[[], datetime]) -> ReceiptAuthority:
         clock=now,
         qualified=frozenset({("v", "1", "core.a")}),
         policy_version="p",
+        open_runs=OpenRuns(),
     )
 
 

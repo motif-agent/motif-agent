@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from motif.agent.core.effects import EffectMeta, EffectState, RecoveryMode
+from motif.agent.core.effects.journal import EffectMeta
+from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.mediation.principal import AdmitRefusal
 from motif.agent.core.policy.genesis import StateMode

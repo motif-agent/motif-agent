@@ -43,17 +43,11 @@ from motif.agent.core.audit import (
 )
 from motif.agent.core.checks import require_flag
 from motif.agent.core.digest import Snapshot, canonical_json, snapshot_of
-from motif.agent.core.effects import (
-    EffectCertainty,
-    EffectJournal,
-    EffectState,
-    IllegalTransition,
-    InMemoryJournal,
-    JournalUnavailable,
-    ManagedEffect,
-    RecoveryMode,
-    RetryNotSafe,
-)
+from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable, RetryNotSafe
+from motif.agent.core.effects.journal import EffectJournal
+from motif.agent.core.effects.managed import ManagedEffect
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.state import EffectCertainty, EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import (
     Adapter,
     Kernel,
@@ -74,7 +68,7 @@ from motif.agent.core.mediation.labels import (
     SignedLabel,
 )
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
-from motif.agent.core.policy.bundle import layer_to_json
+from motif.agent.core.policy.codec import layer_to_json
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import Clock, wall_clock
 from motif.agent.core.runs.ids import new_id
@@ -387,7 +381,7 @@ def _label_services(
     label_signer, label_verifier = _signing_pair(
         assembly.label_signing, in_use=assembly.labels_in_use
     )
-    labels = LabelAuthority(LOCAL_LABEL_ISSUER, label_verifier, declassifiers, open_runs)
+    labels = LabelAuthority(LOCAL_LABEL_ISSUER, label_verifier, declassifiers, open_runs=open_runs)
     return labels, LabelIssuer(LOCAL_LABEL_ISSUER, label_signer, labels)
 
 
@@ -613,7 +607,7 @@ class Runtime:
             config.policy_holder.attach(authority)
             config.policy_holder.attach(issuer)
         labels, label_issuer = _label_services(assembly, declassifiers or {}, open_runs)
-        tracker = LabelTracker(open_runs)
+        tracker = LabelTracker(open_runs=open_runs)
         disclosure = _disclosure_rule(destinations, tracker, labels)
         transport = FaultyTransport(fidelity, faults or FaultProfile(), clock)
         kernel = Kernel(

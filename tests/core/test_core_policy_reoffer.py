@@ -3,13 +3,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app_support import BUNDLE_KEY
-from motif.agent.core.policy.bundle import (
-    BundleRejected,
-    BundleRejection,
-    PolicyBundle,
-    PolicyHolder,
-    RiskTier,
-)
+from motif.agent.core.policy.bundle import BundleRejected, BundleRejection, PolicyBundle, RiskTier
+from motif.agent.core.policy.holder import PolicyHolder
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import wall_clock
 from motif.agent.core.signing import HmacVerifier

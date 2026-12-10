@@ -7,7 +7,10 @@ from typing import Any
 import pytest
 
 from motif.agent.core.digest import JsonRefused, exact_json, snapshot_of, strict_json
-from motif.agent.core.effects import EffectState, InMemoryJournal, JournalUnavailable, ManagedEffect
+from motif.agent.core.effects.errors import JournalUnavailable
+from motif.agent.core.effects.managed import ManagedEffect
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.authorization import (
     ApprovalError,
     ApprovalLedger,
@@ -34,13 +37,11 @@ from motif.agent.core.policy.bundle import (
     BundleRejected,
     BundleRejection,
     PolicyBundle,
-    PolicyHolder,
     RelaxationApproval,
-    decode_bundle,
-    encode_bundle,
-    signed_bytes,
 )
+from motif.agent.core.policy.codec import decode_bundle, encode_bundle, signed_bytes
 from motif.agent.core.policy.genesis import StateMode
+from motif.agent.core.policy.holder import PolicyHolder
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.run_identity import (
     MAX_SEQUENCE,
@@ -272,7 +273,7 @@ def test_a_revocation_the_log_cannot_hold_is_refused_before_it_fails_the_log(
         state_mode=StateMode.BOOTSTRAP,
     )
     holder.offer(bundle())
-    with pytest.raises(ValueError, match=f"core/policy/bundle.py: revoke: {problem}"):
+    with pytest.raises(ValueError, match=f"core/policy/holder.py: revoke: {problem}"):
         holder.revoke(bundle_id, version)
     assert holder.pending_revocations == frozenset()
     holder.offer(bundle(2))
@@ -281,7 +282,7 @@ def test_a_revocation_the_log_cannot_hold_is_refused_before_it_fails_the_log(
 
 
 def test_an_unserialisable_declassification_is_a_label_error() -> None:
-    authority = LabelAuthority("issuer", HmacVerifier(KEY), {})
+    authority = LabelAuthority("issuer", HmacVerifier(KEY), {}, open_runs=OpenRuns())
     grant = DeclassificationGrant(
         "run" + LONE_SURROGATE, "d" * 64, "dc", SecurityLabel(), SecurityLabel(), "issuer", "00"
     )
@@ -291,7 +292,9 @@ def test_an_unserialisable_declassification_is_a_label_error() -> None:
 
 def test_a_declassification_for_a_run_that_is_not_open_is_a_label_error() -> None:
     declassifier = Declassifier("dc", SecurityLabel(Classification.RESTRICTED), SecurityLabel())
-    authority = LabelAuthority("issuer", HmacVerifier(KEY), {"dc": declassifier})
+    authority = LabelAuthority(
+        "issuer", HmacVerifier(KEY), {"dc": declassifier}, open_runs=OpenRuns()
+    )
     unsigned = DeclassificationGrant(
         "gone", "d" * 64, "dc", SecurityLabel(), SecurityLabel(), "issuer", ""
     )

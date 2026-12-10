@@ -1,5 +1,6 @@
-from motif.agent.core import effects as _core_effects
-from motif.agent.core.effects import EffectCertainty, EffectState, IllegalTransition
+from motif.agent.core.effects import state as effect_states
+from motif.agent.core.effects.errors import IllegalTransition
+from motif.agent.core.effects.state import EffectCertainty, EffectState
 
 NOT_EXECUTED = EffectCertainty.NOT_EXECUTED.value
 IN_PROGRESS = EffectCertainty.IN_PROGRESS.value
@@ -16,7 +17,7 @@ def certainty_of_state(state: object) -> str:
         known = EffectState(state)
     except ValueError:
         return UNKNOWN
-    return _core_effects.certainty_of_state(known).value
+    return effect_states.certainty_of_state(known).value
 
 
 def certainty_of_error(error: BaseException) -> str | None:

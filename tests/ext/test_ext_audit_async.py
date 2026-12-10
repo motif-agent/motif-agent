@@ -12,13 +12,10 @@ import pytest
 from forking_support import in_forked_child
 from motif.agent.core.audit import AuditEvent, AuditEventType, AuditUnavailable, audit_record
 from motif.agent.core.digest import digest_of_bytes, snapshot_of
-from motif.agent.core.effects import (
-    AsyncHookRefused,
-    EffectMeta,
-    EffectState,
-    InMemoryJournal,
-    RecoveryMode,
-)
+from motif.agent.core.effects.errors import AsyncHookRefused
+from motif.agent.core.effects.journal import EffectMeta
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.authorization import ApprovalLedger, ApprovalRequirements, approved
 from motif.agent.core.mediation.kernel import (
     DeniedBeforeDispatch,

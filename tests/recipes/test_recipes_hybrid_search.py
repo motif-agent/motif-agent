@@ -10,8 +10,9 @@ from motif.agent.blocks.repository.search import Document, SearchProvider, Searc
 from motif.agent.blocks.rerank import RerankProvider, RerankRequest
 from motif.agent.core.audit import AuditUnavailable
 from motif.agent.core.digest import UnverifiableValue
-from motif.agent.core.effects import EffectState, JournalUnavailable
-from motif.agent.core.effects import ToolOutcomeUnconfirmed as CoreToolOutcomeUnconfirmed
+from motif.agent.core.effects.errors import JournalUnavailable
+from motif.agent.core.effects.errors import ToolOutcomeUnconfirmed as CoreToolOutcomeUnconfirmed
+from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.mediation.labels import LabelError
 from motif.agent.core.policy.bundle import BundleRejected, BundleRejection

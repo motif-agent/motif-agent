@@ -9,14 +9,10 @@ import pytest
 
 psycopg = pytest.importorskip("psycopg")
 
-from motif.agent.core.effects import (  # noqa: E402
-    EffectMeta,
-    EffectState,
-    IllegalTransition,
-    JournalUnavailable,
-    ManagedEffect,
-    RecoveryMode,
-)
+from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable  # noqa: E402
+from motif.agent.core.effects.journal import EffectMeta  # noqa: E402
+from motif.agent.core.effects.managed import ManagedEffect  # noqa: E402
+from motif.agent.core.effects.state import EffectState, RecoveryMode  # noqa: E402
 from motif.agent.core.mediation.kernel import OperationKind  # noqa: E402
 from motif.agent.ext.storage.postgres import PostgresEffectJournal, create_schema  # noqa: E402
 

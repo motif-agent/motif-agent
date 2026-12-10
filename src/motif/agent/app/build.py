@@ -9,7 +9,7 @@ from typing import Any
 from motif.agent.app.posture import AppSettings, PostureRefused
 from motif.agent.app.trace import with_trace
 from motif.agent.core.assurance.receipt import Verifier
-from motif.agent.core.effects import InMemoryJournal
+from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.mediation.kernel import Adapter, Route
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import wall_clock

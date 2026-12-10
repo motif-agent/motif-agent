@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 
 from forking_support import in_forked_child
-from motif.agent.core.effects import JournalUnavailable
+from motif.agent.core.effects.errors import JournalUnavailable
 from motif.agent.sdk import MODEL_ACTION, OperationKind, Runtime, register
 
 pytestmark = pytest.mark.filterwarnings("ignore::DeprecationWarning")

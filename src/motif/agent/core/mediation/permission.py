@@ -1,7 +1,7 @@
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from motif.agent.core.mediation.kernel import ExecutionMode, Operation, discard_pending
 from motif.agent.core.mediation.permission_value import Permission
@@ -22,6 +22,21 @@ SHARED_TENANT = "*shared*"
 
 class PrincipalDirectory(Protocol):
     def permissions_of(self, principal: PrincipalRef) -> frozenset[Permission]: ...
+
+
+@runtime_checkable
+class TenantDirectory(Protocol):
+    """A directory that answers per tenant; without it a principal holds one grant set."""
+
+    def permissions_for(self, principal: PrincipalRef, tenant_id: str) -> frozenset[Permission]: ...
+
+
+@runtime_checkable
+class TenantScopedDirectory(Protocol):
+    """A per-tenant directory that declares whether it keeps tenants apart."""
+
+    @property
+    def tenant_scoped(self) -> bool: ...
 
 
 Grants = Mapping[PrincipalRef, frozenset[Permission]]
@@ -68,12 +83,20 @@ class StaticDirectory:
         return own | shared
 
 
+def tenant_lookup(directory: object) -> Callable[[PrincipalRef, str], object] | None:
+    """The directory's ``permissions_for``, or None when it does not answer per tenant."""
+    if not isinstance(directory, TenantDirectory):
+        return None
+    scoped = directory.permissions_for
+    return scoped if callable(scoped) else None
+
+
 def permissions_in_tenant(
     directory: PrincipalDirectory, principal: PrincipalRef, tenant_id: str
 ) -> frozenset[Permission]:
-    scoped = getattr(directory, "permissions_for", None)
+    scoped = tenant_lookup(directory)
     held: object = (
-        scoped(principal, tenant_id) if callable(scoped) else directory.permissions_of(principal)
+        scoped(principal, tenant_id) if scoped is not None else directory.permissions_of(principal)
     )
     if not isinstance(held, AbstractSet):
         discard_pending(held)
@@ -84,9 +107,10 @@ def permissions_in_tenant(
 
 
 def isolates_tenants(directory: PrincipalDirectory) -> bool:
-    if not callable(getattr(directory, "permissions_for", None)):
+    """True only for a per-tenant directory that declares ``tenant_scoped = True``."""
+    if tenant_lookup(directory) is None:
         return False
-    return getattr(directory, "tenant_scoped", True) is True
+    return isinstance(directory, TenantScopedDirectory) and directory.tenant_scoped is True
 
 
 @dataclass(frozen=True)
@@ -173,6 +197,9 @@ __all__ = [
     "SHARED_TENANT",
     "ServicePurpose",
     "StaticDirectory",
+    "TenantDirectory",
+    "TenantScopedDirectory",
     "isolates_tenants",
     "permissions_in_tenant",
+    "tenant_lookup",
 ]

@@ -1639,7 +1639,7 @@ out-of-scope call denied</code></pre>
 <p>첫 배포에서는 정책용 Ed25519 서명기와 <code>version=1</code>을 <code>sign_policy</code>에 전달합니다. 반환된 번들과 신뢰할 공개 키를 배포 설정을 통해 전달하세요. 정책 개인 키는 발급 환경에서 관리합니다.</p><div class="snip"><div class="snip-head"><span>policy_bundle.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> datetime <span class="syntax-keyword">import</span> <span class="syntax-symbol">UTC</span>, datetime, timedelta</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> <span class="syntax-symbol">Ed25519Signer</span>, <span class="syntax-symbol">Permission</span>, <span class="syntax-symbol">PolicyBundle</span>, <span class="syntax-symbol">PolicyLayer</span>, seal</span>
-<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.core.policy.bundle <span class="syntax-keyword">import</span> encode_bundle</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.core.policy.codec <span class="syntax-keyword">import</span> encode_bundle</span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">MODEL_ACTION</span></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
@@ -1730,7 +1730,7 @@ out-of-scope call denied</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">def</span> <span class="syntax-symbol">load_policy</span>(bundle_bytes: bytes, public_key_pem: bytes) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">PolicyHolder</span>:</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">from</span> motif.agent.core.policy.bundle <span class="syntax-keyword">import</span> decode_bundle</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">from</span> motif.agent.core.policy.codec <span class="syntax-keyword">import</span> decode_bundle</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">from</span> motif.agent.ext.trust.asymmetric <span class="syntax-keyword">import</span> public_key_from_pem</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>trusted_key <span class="syntax-option">=</span> public_key_from_pem(public_key_pem)</span>
@@ -1777,7 +1777,7 @@ out-of-scope call denied</code></pre>
 <p>Call <code>sign_policy</code> with the policy Ed25519 signer and <code>version=1</code> for the first deployment. Transfer the returned bundle bytes and distribute the trusted public key through your deployment configuration. Keep the policy private key with the issuer.</p><div class="snip"><div class="snip-head"><span>policy_bundle.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> datetime <span class="syntax-keyword">import</span> <span class="syntax-symbol">UTC</span>, datetime, timedelta</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> <span class="syntax-symbol">Ed25519Signer</span>, <span class="syntax-symbol">Permission</span>, <span class="syntax-symbol">PolicyBundle</span>, <span class="syntax-symbol">PolicyLayer</span>, seal</span>
-<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.core.policy.bundle <span class="syntax-keyword">import</span> encode_bundle</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.core.policy.codec <span class="syntax-keyword">import</span> encode_bundle</span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">MODEL_ACTION</span></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
@@ -1868,7 +1868,7 @@ out-of-scope call denied</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">def</span> <span class="syntax-symbol">load_policy</span>(bundle_bytes: bytes, public_key_pem: bytes) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">PolicyHolder</span>:</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">from</span> motif.agent.core.policy.bundle <span class="syntax-keyword">import</span> decode_bundle</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">from</span> motif.agent.core.policy.codec <span class="syntax-keyword">import</span> decode_bundle</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">from</span> motif.agent.ext.trust.asymmetric <span class="syntax-keyword">import</span> public_key_from_pem</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>trusted_key <span class="syntax-option">=</span> public_key_from_pem(public_key_pem)</span>

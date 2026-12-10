@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from motif.agent.core.effects import InMemoryJournal
+from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.sdk.agents.nodes import node_spec_of, route_text
 from motif.agent.sdk.security.config import (
     ProtectionState,

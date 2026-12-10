@@ -9,7 +9,9 @@ from typing import Any
 import pytest
 
 from motif.agent.core.digest import canonical_json, digest_of_bytes
-from motif.agent.core.effects import EffectMeta, EffectState, IllegalTransition, RecoveryMode
+from motif.agent.core.effects.errors import IllegalTransition
+from motif.agent.core.effects.journal import EffectMeta
+from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.ext.storage.anchor import FileHeadAnchor
 from motif.agent.ext.storage.chainlog import GENESIS_HASH, Anchor, AnchorStatus
@@ -569,7 +571,7 @@ def test_state_log_anchor_failure_marks_the_log_failed(tmp_path: Path) -> None:
 
 
 def test_writes_from_several_threads_keep_one_valid_chain(tmp_path: Path) -> None:
-    from motif.agent.core.effects import JournalWrite
+    from motif.agent.core.effects.journal import JournalWrite
 
     path = tmp_path / "journal.jsonl"
     journal = FileEffectJournal(path)

@@ -5,8 +5,8 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from motif.agent.core.assurance.release import DEFAULT_STATUS_MAP, ReleaseDecision, ReleaseResult
-from motif.agent.core.effects import EffectRecordExists, JournalUnavailable
-from motif.agent.core.effects import ToolOutcomeUnconfirmed as CoreToolOutcomeUnconfirmed
+from motif.agent.core.effects.errors import EffectRecordExists, JournalUnavailable
+from motif.agent.core.effects.errors import ToolOutcomeUnconfirmed as CoreToolOutcomeUnconfirmed
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.runs.ids import new_id

@@ -25,10 +25,10 @@ from motif.agent.app.trace import development_trace, secure_trace
 from motif.agent.bridge.http import attach
 from motif.agent.core.assurance.release import ReleaseResult
 from motif.agent.core.audit import AuditSink
-from motif.agent.core.effects import EffectJournal
+from motif.agent.core.effects.journal import EffectJournal
 from motif.agent.core.mediation.permission import PrincipalDirectory
 from motif.agent.core.mediation.principal import PrincipalContext
-from motif.agent.core.policy.bundle import PolicyHolder
+from motif.agent.core.policy.holder import PolicyHolder
 from motif.agent.core.runs.ids import new_id
 from motif.agent.devtools.app import AgentApp
 from motif.agent.sdk.agents.nodes import node_spec_of

@@ -27,6 +27,7 @@ from motif.agent.core.assurance.release import (
 )
 from motif.agent.core.digest import Snapshot, snapshot_of
 from motif.agent.core.policy.layers import PolicyLayer
+from motif.agent.core.runs.run_identity import OpenRuns
 from motif.agent.core.signing import HmacVerifier
 from motif.agent.sdk import (
     Context,
@@ -336,6 +337,7 @@ def authority(**options: Any) -> ReceiptAuthority:
         "clock": lambda: START,
         "qualified": frozenset({("v", "1", "core.a")}),
         "policy_version": "p",
+        "open_runs": OpenRuns(),
     }
     return ReceiptAuthority(**{**defaults, **options})
 

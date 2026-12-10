@@ -23,7 +23,7 @@ from motif.agent.bridge.mediation import (
     require_limit,
     url_origin,
 )
-from motif.agent.core.effects import MediatedContext
+from motif.agent.core.effects.outcome import MediatedContext
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
 from motif.agent.sdk.errors import install_hint
 

@@ -15,6 +15,7 @@ from motif.agent.core.policy.genesis import (
     GenesisInvalid,
     StateMode,
     StatePurpose,
+    is_anchored,
     open_state_log,
 )
 from motif.agent.core.runs.clock import Clock
@@ -100,7 +101,7 @@ class FileReplayGuard:
 
     @property
     def state_anchored(self) -> bool:
-        return getattr(self._state_log, "anchored", False) is True
+        return is_anchored(self._state_log)
 
     def _entry_refusal(self, key: str, run_id: str) -> AdmitRefusal | None:
         if self._failed:

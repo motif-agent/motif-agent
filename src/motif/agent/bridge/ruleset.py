@@ -6,17 +6,7 @@ from functools import cached_property
 from types import MappingProxyType
 from typing import Any, Literal
 
-from motif.agent.bridge.contract import Inspect, RequestRefused
-from motif.agent.bridge.rules import (
-    ToolCheck,
-    allowed,
-    check_fields,
-    check_query,
-    check_server_tools,
-    checked_body,
-    refusal,
-    require_fields,
-)
+from motif.agent.bridge.contract import RequestRefused
 
 MODULE = "bridge/ruleset.py"
 DEFAULT_CLIENT_TYPES = frozenset({"function", "custom"})
@@ -24,6 +14,10 @@ NO_NESTED_KEYS: Mapping[str, AbstractSet[str]] = MappingProxyType({})
 NO_SERVER_TOOLS: Mapping[str, AbstractSet[str]] = MappingProxyType({})
 
 ToolClass = Literal["client", "untyped", "server"]
+
+
+def refusal(module: str, target: str, reason: str) -> RequestRefused:
+    return RequestRefused(f"{module}: {target}: {reason}")
 
 
 def compile_pattern(pattern: str, where: str, *, module: str = MODULE) -> re.Pattern[str]:
@@ -41,6 +35,12 @@ def non_empty(value: str, where: str, *, module: str = MODULE) -> str:
 
 def _frozen_sets(mapping: Mapping[str, AbstractSet[str]]) -> Mapping[str, AbstractSet[str]]:
     return MappingProxyType({name: frozenset(values) for name, values in mapping.items()})
+
+
+def _check_query(described: Mapping[str, Any], keys: AbstractSet[str]) -> None:
+    unknown = sorted({str(name) for name, _ in described.get("query") or ()} - keys)
+    if unknown:
+        raise refusal(MODULE, "query", f"{unknown} are not allowed query parameters")
 
 
 @dataclass(frozen=True)
@@ -63,13 +63,6 @@ class ToolRules:
     @cached_property
     def _strip(self) -> re.Pattern[str] | None:
         return None if self.strip_pattern is None else re.compile(self.strip_pattern)
-
-    @cached_property
-    def _checks(self) -> Mapping[str, ToolCheck]:
-        return {
-            kind: require_fields(*sorted(required)) if required else allowed()
-            for kind, required in self.server.items()
-        }
 
     def classify(self, declaration: Any) -> tuple[ToolClass, str] | None:
         if not isinstance(declaration, Mapping):
@@ -106,7 +99,18 @@ class ToolRules:
                 )
             if tool_class == "server":
                 servers.append((name, declaration))
-        check_server_tools(MODULE, servers, self._checks)
+        for name, declaration in servers:
+            self._check_server_tool(name, declaration)
+
+    def _check_server_tool(self, name: str, declaration: Mapping[str, Any]) -> None:
+        required = self.server.get(name)
+        if required is None:
+            raise refusal(MODULE, "tools", f"server tool '{name}' is not allowed")
+        missing = sorted(field for field in required if not declaration.get(field))
+        if missing:
+            raise refusal(
+                MODULE, "tools", f"'{declaration.get('type')}' needs {missing} to be allowed"
+            )
 
 
 NO_SERVER_TOOL_RULES = ToolRules(untyped_client=True)
@@ -161,8 +165,10 @@ class Endpoint:
         unknown_betas = sorted(set(betas) - self.betas)
         if unknown_betas:
             raise refusal(MODULE, "betas", f"{unknown_betas} are not allowed")
-        check_query(MODULE, described, frozenset(self.query_keys))
-        check_fields(MODULE, body, self.body_keys)
+        _check_query(described, self.query_keys)
+        unknown_fields = sorted(set(body) - self.body_keys)
+        if unknown_fields:
+            raise refusal(MODULE, "body", f"{unknown_fields} are not allowed request fields")
         for key, allowed_keys in self.nested_keys.items():
             if key not in body:
                 continue
@@ -202,6 +208,16 @@ class Endpoint:
         return frozenset(found)
 
 
+def _object_body(described: Mapping[str, Any], matching: tuple[Endpoint, ...]) -> dict[str, Any]:
+    if not matching:
+        raise refusal(MODULE, "path", f"{described['method']} {described['path']} is not allowed")
+    _check_query(described, frozenset[str]().union(*(found.query_keys for found in matching)))
+    body = described["body"]
+    if not isinstance(body, dict):
+        raise refusal(MODULE, "body", "must be a JSON object")
+    return body
+
+
 @dataclass(frozen=True)
 class RulesetDiff:
     added: tuple[str, ...]
@@ -233,9 +249,7 @@ class Ruleset:
         if described["body"] is None and bodyless:
             candidates, body = bodyless, {}
         else:
-            candidates = matching
-            declared = frozenset[str]().union(*(found.query_keys for found in matching))
-            body = checked_body(MODULE, described, lambda _: bool(matching), query_keys=declared)
+            candidates, body = matching, _object_body(described, matching)
         failures: list[RequestRefused] = []
         for endpoint in candidates:
             try:
@@ -258,5 +272,4 @@ class Ruleset:
         )
 
 
-def ruleset_inspector(ruleset: Ruleset) -> Inspect:
-    return ruleset.check
+__all__ = ["Endpoint", "Ruleset", "RulesetDiff", "ToolRules"]

@@ -235,3 +235,33 @@ def test_module_blocks_reach_the_catalog_and_agents_the_app() -> None:
     app.include(module)
     assert app.run("reader") == 1
     assert len(app.agent_app().catalog) == 1
+
+
+def test_declarations_refuse_an_agent_without_a_node_spec() -> None:
+    from motif.agent.app.registry import Declarations
+
+    def plain(ctx: Context) -> None:
+        return None
+
+    with pytest.raises(SdkError, match=r"^app/registry.py: include 'm': .* is not an @agent"):
+        Declarations().add_agent(plain, "include 'm'")
+
+
+def test_a_secure_runtime_is_not_built_without_signing_keys() -> None:
+    from dataclasses import replace
+
+    from motif.agent.app.build import AppParts, build_secure
+    from motif.agent.app.posture import PostureRefused, development_settings
+
+    settings = development_settings(
+        audit=None,
+        journal=None,
+        mode="enforce",
+        require=(),
+        revisable=(),
+        runtime_options=None,
+        summary=False,
+    )
+    empty = AppParts(tools=[], checks=[], agents=[], blocks=[], models={}, providers=[])
+    with pytest.raises(PostureRefused, match=r"^app/build.py: keys: the secure posture needs"):
+        build_secure(replace(settings, keys=None), empty)

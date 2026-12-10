@@ -5,7 +5,7 @@ import pytest
 from motif.agent.bridge.contract import RequestRefused
 from motif.agent.bridge.ruleset import Endpoint, Ruleset, ToolRules
 from motif.agent.bridge.ruleset_json import ruleset_from_json, ruleset_to_json
-from motif.agent.bridge.ruleset_recorder import RuleRecorder, SegmentRule
+from motif.agent.bridge.ruleset_recorder import Fact, RuleRecorder, SegmentRule
 
 
 def described(
@@ -57,24 +57,18 @@ def test_the_recorder_keeps_one_fact_per_permission_it_saw() -> None:
     record(described(None, method="GET", path="/v1/models"))
     head = ("POST", "/v1/messages")
     assert set(record.snapshot()) == {
-        ("path", *head),
-        ("beta", *head, "files-api"),
-        ("query_key", *head, "beta"),
-        ("body_key", *head, "model"),
-        ("body_key", *head, "metadata"),
-        ("body_key", *head, "tools"),
-        ("nested_key", *head, "metadata", "user_id"),
-        ("client_tool", *head, "function"),
-        ("tool_field", *head, "function", "type"),
-        ("tool_field", *head, "function", "name"),
-        ("untyped_tool", *head, ""),
-        ("tool_field", *head, "", "name"),
-        ("server_tool", *head, "web_search"),
-        ("tool_field", *head, "web_search", "type"),
-        ("tool_field", *head, "web_search", "name"),
-        ("tool_field", *head, "web_search", "max_uses"),
-        ("path", "GET", "/v1/models"),
-        ("bodyless", "GET", "/v1/models"),
+        Fact("path", *head),
+        Fact("beta", *head, "files-api"),
+        Fact("query_key", *head, "beta"),
+        Fact("body_key", *head, "model"),
+        Fact("body_key", *head, "metadata"),
+        Fact("body_key", *head, "tools"),
+        Fact("nested_key", *head, "metadata", "user_id"),
+        Fact("client_tool", *head, "function"),
+        Fact("untyped_tool", *head, ""),
+        Fact("server_tool", *head, "web_search"),
+        Fact("path", "GET", "/v1/models"),
+        Fact("bodyless", "GET", "/v1/models"),
     }
     assert record.snapshot() == tuple(sorted(record.snapshot()))
 
@@ -84,9 +78,9 @@ def test_a_non_object_body_or_tools_value_records_only_what_it_can() -> None:
     record(described([1, 2]))
     record(described({"tools": "none"}, path="/v1/other"))
     assert record.snapshot() == (
-        ("body_key", "POST", "/v1/other", "tools"),
-        ("path", "POST", "/v1/messages"),
-        ("path", "POST", "/v1/other"),
+        Fact("body_key", "POST", "/v1/other", "tools"),
+        Fact("path", "POST", "/v1/messages"),
+        Fact("path", "POST", "/v1/other"),
     )
 
 
@@ -97,9 +91,16 @@ def test_the_recorder_stops_at_max_entries_without_keeping_the_overflow() -> Non
     with pytest.raises(RequestRefused, match=r"more than 3 distinct facts; raise max_entries"):
         record(described({"b": 1, "c": 1}))
     assert record.snapshot() == (
-        ("body_key", "POST", "/v1/messages", "a"),
-        ("path", "POST", "/v1/messages"),
+        Fact("body_key", "POST", "/v1/messages", "a"),
+        Fact("path", "POST", "/v1/messages"),
     )
+
+
+def test_the_fields_of_a_tool_declaration_take_no_entries() -> None:
+    record = recorder(max_entries=3)
+    tool = {"type": "function", "name": "f", "description": "d", "input_schema": {}}
+    record(described({"tools": [tool]}))
+    assert len(record.snapshot()) == 3
 
 
 def test_an_overlong_name_is_refused() -> None:

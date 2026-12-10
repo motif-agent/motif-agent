@@ -19,7 +19,7 @@ from motif.agent.sdk.security.config import (
 POLICY_APP = """
 from typing import Any
 
-from motif.agent.devtools import AgentApp
+from motif.agent.devtools.app import AgentApp
 from motif.agent.sdk import (
     Context,
     Diagnostic,
@@ -260,7 +260,7 @@ def test_check_requires_an_app(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 GLOBAL_KEY_APP = """
-from motif.agent.devtools import AgentApp
+from motif.agent.devtools.app import AgentApp
 from motif.agent.sdk import Context, Runtime, agent, register
 
 

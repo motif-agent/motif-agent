@@ -4,9 +4,12 @@ from typing import Any
 import pytest
 
 from motif.agent.core.mediation.kernel import Route
-from motif.agent.devtools import CandidateReport, Slot, check_candidate
 from motif.agent.devtools.slots import (
     SEMANTIC_EQUIVALENCE_NOTE,
+    CandidateReport,
+    Slot,
+    SlotKind,
+    check_candidate,
     implementation_of,
     route_slot,
     route_slot_kind,
@@ -66,13 +69,15 @@ def problems(report: CandidateReport) -> list[str]:
 def test_route_slots_are_named_after_the_route() -> None:
     assert route_slot(MODEL_ROUTE) == Slot(
         "model_call:chat-model.complete",
-        "model",
+        SlotKind.MODEL,
         "model_call:chat-model.complete",
         route=MODEL_ROUTE,
     )
-    assert route_slot_kind(TOOL_ROUTE) == "tool"
+    assert route_slot_kind(TOOL_ROUTE) is SlotKind.TOOL
     assert route_slot_kind((OperationKind.INVOKE, "facts", "find")) == "invoke"
-    assert verifier_slot(TONE) == Slot("verifier:demo.tone", "verifier", TONE, dimension=TONE)
+    assert verifier_slot(TONE) == Slot(
+        "verifier:demo.tone", SlotKind.VERIFIER, TONE, dimension=TONE
+    )
 
 
 def test_implementations_and_versions_are_named() -> None:
@@ -374,6 +379,6 @@ def test_a_decorated_verifier_is_named_after_its_function() -> None:
 def test_a_compatible_candidate_for_a_slot_without_a_route_has_no_snippet(
     runtime: Runtime,
 ) -> None:
-    report = check_candidate(Slot("custom", "tool", "custom"), good_adapter, runtime)
+    report = check_candidate(Slot("custom", SlotKind.TOOL, "custom"), good_adapter, runtime)
     assert report.compatible is True
     assert report.snippet is None

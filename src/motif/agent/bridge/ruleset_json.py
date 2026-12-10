@@ -45,14 +45,6 @@ def ruleset_from_json(text: str | bytes) -> Ruleset:
     )
 
 
-def _named(value: Any, where: str) -> str:
-    return non_empty(value, where, module=MODULE)
-
-
-def _checked_pattern(pattern: str, where: str) -> None:
-    compile_pattern(pattern, where, module=MODULE)
-
-
 def _object(value: Any, where: str, keys: AbstractSet[str]) -> Mapping[str, Any]:
     if not isinstance(value, dict):
         raise ValueError(f"{MODULE}: {where}: must be a JSON object")
@@ -78,7 +70,7 @@ def _sets_by_name(value: Any, where: str) -> dict[str, list[str]]:
     if not isinstance(value, dict):
         raise ValueError(f"{MODULE}: {where}: must be a JSON object")
     return {
-        _named(name, f"{where}.{name}"): _text_list(items, f"{where}.{name}")
+        non_empty(name, f"{where}.{name}", module=MODULE): _text_list(items, f"{where}.{name}")
         for name, items in value.items()
     }
 
@@ -129,12 +121,12 @@ def _endpoint_from(item: Any, where: str) -> Endpoint:
         raise ValueError(f"{MODULE}: {where}: needs exactly one of path or path_pattern")
     pattern = "path_pattern" in data
     path_name = "path_pattern" if pattern else "path"
-    path = _named(data[path_name], f"{where}.{path_name}")
+    path = non_empty(data[path_name], f"{where}.{path_name}", module=MODULE)
     if pattern:
-        _checked_pattern(path, f"{where}.path_pattern")
+        compile_pattern(path, f"{where}.path_pattern", module=MODULE)
     tools = data.get("tools")
     return Endpoint(
-        _named(data.get("method", ""), f"{where}.method"),
+        non_empty(data.get("method", ""), f"{where}.method", module=MODULE),
         path,
         pattern=pattern,
         bodyless=_flag(data.get("bodyless", False), f"{where}.bodyless"),
@@ -159,10 +151,11 @@ def _tools_from(item: Any, where: str) -> ToolRules:
     )
     strip = data.get("strip_pattern")
     if strip is not None:
-        _checked_pattern(_named(strip, f"{where}.strip_pattern"), f"{where}.strip_pattern")
+        where_strip = f"{where}.strip_pattern"
+        compile_pattern(non_empty(strip, where_strip, module=MODULE), where_strip, module=MODULE)
     return ToolRules(
-        key=_named(data.get("key", "tools"), f"{where}.key"),
-        kind_field=_named(data.get("kind_field", "type"), f"{where}.kind_field"),
+        key=non_empty(data.get("key", "tools"), f"{where}.key", module=MODULE),
+        kind_field=non_empty(data.get("kind_field", "type"), f"{where}.kind_field", module=MODULE),
         strip_pattern=strip,
         client_types=frozenset(
             _text_list(
@@ -175,3 +168,6 @@ def _tools_from(item: Any, where: str) -> ToolRules:
             for kind, required in _sets_by_name(data.get("server", {}), f"{where}.server").items()
         },
     )
+
+
+__all__ = ["ruleset_from_json", "ruleset_to_json"]

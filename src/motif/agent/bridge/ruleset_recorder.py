@@ -2,7 +2,7 @@ import re
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 from motif.agent.bridge.contract import RequestRefused
 from motif.agent.bridge.ruleset import (
@@ -18,9 +18,14 @@ MODULE = "bridge/ruleset_recorder.py"
 DEFAULT_MAX_ENTRIES = 1000
 MAX_NAME_LENGTH = 256
 NAMED_FACTS = frozenset({"nested_key", "server_tool"})
-NAME_INDEX = 3
 
-Fact = tuple[str, ...]
+
+class Fact(NamedTuple):
+    kind: str
+    method: str
+    path: str
+    name: str = ""
+    inner: str = ""
 
 
 @dataclass(frozen=True)
@@ -91,36 +96,37 @@ class RuleRecorder:
 
     def __call__(self, described: Mapping[str, Any]) -> None:
         method, path, body = str(described["method"]).upper(), described["path"], described["body"]
-        head = (method, path)
-        found: set[Fact] = {("path", *head)}
+        found: set[Fact] = {Fact("path", method, path)}
         scalar: set[str] = set()
-        found.update(("beta", *head, beta) for beta in described.get("betas", ()))
-        found.update(("query_key", *head, str(name)) for name, _ in described.get("query") or ())
+        found.update(Fact("beta", method, path, beta) for beta in described.get("betas", ()))
+        found.update(
+            Fact("query_key", method, path, str(name)) for name, _ in described.get("query") or ()
+        )
         if body is None:
-            found.add(("bodyless", *head))
+            found.add(Fact("bodyless", method, path))
         elif isinstance(body, Mapping):
             for key, value in body.items():
-                found.add(("body_key", *head, key))
+                found.add(Fact("body_key", method, path, key))
                 if key == self._template.key:
-                    found.update(self._tool_facts(head, value))
+                    found.update(self._tool_facts(method, path, value))
                 elif isinstance(value, Mapping):
-                    found.update(("nested_key", *head, key, inner) for inner in value)
+                    found.update(Fact("nested_key", method, path, key, inner) for inner in value)
                 else:
                     scalar.add(key)
         self._admit(found)
         self._scalar_keys.update(
-            (method, path, key) for key in scalar if ("body_key", *head, key) in self._facts
+            (method, path, key)
+            for key in scalar
+            if Fact("body_key", method, path, key) in self._facts
         )
 
-    def _tool_facts(self, head: tuple[str, str], declarations: Any) -> set[Fact]:
+    def _tool_facts(self, method: str, path: str, declarations: Any) -> set[Fact]:
         found: set[Fact] = set()
         for declaration in declarations if isinstance(declarations, list) else ():
             classified = self._template.classify(declaration)
-            if classified is None:
-                continue
-            tool_class, name = classified
-            found.add((f"{tool_class}_tool", *head, name))
-            found.update(("tool_field", *head, name, field_name) for field_name in declaration)
+            if classified is not None:
+                tool_class, name = classified
+                found.add(Fact(f"{tool_class}_tool", method, path, name))
         return found
 
     def _admit(self, found: set[Fact]) -> None:
@@ -129,9 +135,9 @@ class RuleRecorder:
                 raise RequestRefused(
                     f"{MODULE}: recorder: name is longer than {MAX_NAME_LENGTH} characters"
                 )
-            if fact[0] in NAMED_FACTS and not fact[NAME_INDEX]:
+            if fact.kind in NAMED_FACTS and not fact.name:
                 raise RequestRefused(
-                    f"{MODULE}: recorder: {fact[0]}: an empty name cannot be written to a ruleset"
+                    f"{MODULE}: recorder: {fact.kind}: an empty name cannot be written to a ruleset"
                 )
         added = found - self._facts
         if len(self._facts) + len(added) > self._max_entries:
@@ -157,7 +163,8 @@ class RuleRecorder:
             compile_pattern(replacement, "generalize")
         grouped: dict[tuple[str, bool, str], list[Endpoint]] = {}
         scalar: dict[tuple[str, bool, str], set[str]] = {}
-        for method, path in sorted({fact[1:3] for fact in self._facts if fact[0] == "path"}):
+        paths = {(fact.method, fact.path) for fact in self._facts if fact.kind == "path"}
+        for method, path in sorted(paths):
             exported, pattern = _generalized(path, wholes, segments)
             group = (method, pattern, exported)
             grouped.setdefault(group, []).append(self._endpoint(method, path, exported, pattern))
@@ -169,18 +176,19 @@ class RuleRecorder:
         )
 
     def _endpoint(self, method: str, path: str, exported: str, pattern: bool) -> Endpoint:
-        facts = [fact for fact in self._facts if fact[1:3] == (method, path)]
+        facts = [fact for fact in self._facts if (fact.method, fact.path) == (method, path)]
 
-        def values(kind: str) -> list[Fact]:
-            return [fact[3:] for fact in facts if fact[0] == kind]
+        def names(kind: str) -> list[str]:
+            return [fact.name for fact in facts if fact.kind == kind]
 
         nested: dict[str, set[str]] = {}
-        for key, inner in values("nested_key"):
-            nested.setdefault(key, set()).add(inner)
-        client = {name for (name,) in values("client_tool")}
-        server = {name for (name,) in values("server_tool")}
-        untyped = bool(values("untyped_tool"))
-        body_keys = frozenset(key for (key,) in values("body_key"))
+        for fact in facts:
+            if fact.kind == "nested_key":
+                nested.setdefault(fact.name, set()).add(fact.inner)
+        client = set(names("client_tool"))
+        server = set(names("server_tool"))
+        untyped = bool(names("untyped_tool"))
+        body_keys = frozenset(names("body_key"))
         tools = None
         if client or server or untyped or self._template.key in body_keys:
             tools = ToolRules(
@@ -195,12 +203,12 @@ class RuleRecorder:
             method,
             exported,
             pattern=pattern,
-            bodyless=bool(values("bodyless")),
+            bodyless=bool(names("bodyless")),
             body_keys=body_keys,
             nested_keys=nested,
-            betas=frozenset(beta for (beta,) in values("beta")),
+            betas=frozenset(names("beta")),
             tools=tools,
-            query_keys=frozenset(key for (key,) in values("query_key")),
+            query_keys=frozenset(names("query_key")),
         )
 
 
@@ -223,3 +231,6 @@ def _merge_endpoints(group: list[Endpoint], scalar_keys: set[str]) -> Endpoint:
         tools=_merge_tools(tools) if tools else None,
         query_keys=frozenset().union(*(endpoint.query_keys for endpoint in group)),
     )
+
+
+__all__ = ["Fact", "GeneralizeRule", "RuleRecorder", "SegmentRule"]

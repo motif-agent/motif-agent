@@ -4,8 +4,14 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
-from motif.agent.bridge.rules import ToolCheck, refusal
-from motif.agent.bridge.tools import ExternalTools, MediatedContext, MediatedTool, mediated_function
+from motif.agent.bridge.ruleset import refusal
+from motif.agent.bridge.tools import (
+    ExternalTools,
+    InputCheck,
+    MediatedContext,
+    MediatedTool,
+    mediated_function,
+)
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.naming import encode
@@ -113,7 +119,7 @@ def tool_gate(
     return gate
 
 
-def paths_inside(root: str | Path, *fields: str) -> ToolCheck:
+def paths_inside(root: str | Path, *fields: str) -> InputCheck:
     base = Path(root).resolve()
 
     def check(tool_input: Mapping[str, Any]) -> None:
@@ -127,7 +133,7 @@ def paths_inside(root: str | Path, *fields: str) -> ToolCheck:
     return check
 
 
-def matching(field: str, pattern: str) -> ToolCheck:
+def matching(field: str, pattern: str) -> InputCheck:
     expression = re.compile(pattern)
 
     def check(tool_input: Mapping[str, Any]) -> None:
@@ -136,3 +142,6 @@ def matching(field: str, pattern: str) -> ToolCheck:
             raise refusal(MODULE, "input", f"'{field}' does not match the allowed pattern")
 
     return check
+
+
+__all__ = ["claude_tools", "matching", "mcp_names", "paths_inside", "tool_gate"]

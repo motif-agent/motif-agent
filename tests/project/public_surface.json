@@ -774,11 +774,149 @@
    "options:var_keyword"
   ]
  },
+ "motif.agent.bridge.bedrock_boto": {
+  "MediatedBoto": [
+   "resource:positional_or_keyword",
+   "send:keyword_only=",
+   "inspect:keyword_only=",
+   "origins:keyword_only=",
+   "max_bytes:keyword_only="
+  ]
+ },
+ "motif.agent.bridge.claude_agent": {
+  "claude_tools": [
+   "ctx:positional_or_keyword",
+   "tools:positional_or_keyword",
+   "make:positional_or_keyword",
+   "names:keyword_only="
+  ],
+  "matching": [
+   "field:positional_or_keyword",
+   "pattern:positional_or_keyword"
+  ],
+  "mcp_names": [
+   "server:positional_or_keyword",
+   "tools:positional_or_keyword",
+   "names:keyword_only="
+  ],
+  "paths_inside": [
+   "root:positional_or_keyword",
+   "fields:var_positional"
+  ],
+  "tool_gate": [
+   "ctx:positional_or_keyword",
+   "builtins:positional_or_keyword",
+   "mediated:keyword_only="
+  ]
+ },
+ "motif.agent.bridge.contract": {
+  "HTTP_ACTION": "str",
+  "Inspect": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "RequestRefused": "callable"
+ },
  "motif.agent.bridge.http": {
   "client": [
    "ctx:positional_or_keyword",
    "provider:positional_or_keyword",
    "options:var_keyword"
+  ]
+ },
+ "motif.agent.bridge.proxy": {
+  "ProxyEndpoint": [
+   "base_url:positional_or_keyword",
+   "token:positional_or_keyword"
+  ],
+  "model_proxy": [
+   "seam:positional_or_keyword",
+   "ctx:positional_or_keyword",
+   "api_key:keyword_only",
+   "upstream:keyword_only=",
+   "timeout:keyword_only=",
+   "read_timeout:keyword_only=",
+   "max_connections:keyword_only="
+  ]
+ },
+ "motif.agent.bridge.ruleset": {
+  "Endpoint": [
+   "method:positional_or_keyword",
+   "path:positional_or_keyword",
+   "pattern:positional_or_keyword=",
+   "bodyless:positional_or_keyword=",
+   "body_keys:positional_or_keyword=",
+   "nested_keys:positional_or_keyword=",
+   "betas:positional_or_keyword=",
+   "tools:positional_or_keyword=",
+   "query_keys:positional_or_keyword="
+  ],
+  "Ruleset": [
+   "endpoints:positional_or_keyword"
+  ],
+  "RulesetDiff": [
+   "added:positional_or_keyword",
+   "removed:positional_or_keyword"
+  ],
+  "ToolRules": [
+   "key:positional_or_keyword=",
+   "client_types:positional_or_keyword=",
+   "untyped_client:positional_or_keyword=",
+   "kind_field:positional_or_keyword=",
+   "strip_pattern:positional_or_keyword=",
+   "server:positional_or_keyword="
+  ]
+ },
+ "motif.agent.bridge.ruleset_json": {
+  "ruleset_from_json": [
+   "text:positional_or_keyword"
+  ],
+  "ruleset_to_json": [
+   "ruleset:positional_or_keyword"
+  ]
+ },
+ "motif.agent.bridge.ruleset_recorder": {
+  "Fact": [
+   "kind:positional_or_keyword",
+   "method:positional_or_keyword",
+   "path:positional_or_keyword",
+   "name:positional_or_keyword=",
+   "inner:positional_or_keyword="
+  ],
+  "GeneralizeRule": "UnionType",
+  "RuleRecorder": [
+   "allows_everything:keyword_only",
+   "max_entries:keyword_only=",
+   "tools_key:keyword_only=",
+   "kind_field:keyword_only=",
+   "client_types:keyword_only=",
+   "strip_pattern:keyword_only="
+  ],
+  "SegmentRule": [
+   "find:positional_or_keyword",
+   "replace_with:positional_or_keyword"
+  ]
+ },
+ "motif.agent.bridge.tools": {
+  "ExternalToolRoute": [
+   "route:positional_or_keyword",
+   "check:positional_or_keyword"
+  ],
+  "ExternalTools": [
+   "resource:positional_or_keyword",
+   "checks:positional_or_keyword"
+  ],
+  "InputCheck": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "MediatedTool": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "mediated_function": [
+   "ctx:positional_or_keyword",
+   "tool:positional_or_keyword"
   ]
  },
  "motif.agent.bridge.transport": {
@@ -810,6 +948,13 @@
   ],
   "origin_of": [
    "url:positional_or_keyword"
+  ]
+ },
+ "motif.agent.bridge.transport_httpx": {
+  "HttpxBridge": [
+   "http:positional_or_keyword",
+   "ctx:positional_or_keyword",
+   "options:var_keyword"
   ]
  },
  "motif.agent.contracts": {
@@ -1977,7 +2122,7 @@
    "value:positional_or_keyword"
   ]
  },
- "motif.agent.devtools": {
+ "motif.agent.devtools.app": {
   "AgentApp": [
    "runtime:positional_or_keyword",
    "agents:positional_or_keyword",
@@ -1988,12 +2133,88 @@
    "span_path:positional_or_keyword="
   ],
   "AppLoadError": "callable",
+  "load_app": [
+   "reference:positional_or_keyword"
+  ]
+ },
+ "motif.agent.devtools.audit_spans": {
+  "audit_span_trace": [
+   "events:positional_or_keyword",
+   "run_id:positional_or_keyword",
+   "torn_tail:keyword_only=",
+   "invalid_lines:keyword_only=",
+   "execution:keyword_only="
+  ],
+  "trace_audit_as_spans": [
+   "path:positional_or_keyword",
+   "run_id:positional_or_keyword",
+   "execution:positional_or_keyword="
+  ]
+ },
+ "motif.agent.devtools.checks": {
+  "CheckOutcome": [
+   "report:positional_or_keyword",
+   "required:positional_or_keyword",
+   "problems:positional_or_keyword",
+   "warnings:positional_or_keyword="
+  ],
+  "evaluate": [
+   "report:positional_or_keyword",
+   "required:positional_or_keyword",
+   "forbid_development:positional_or_keyword",
+   "location:keyword_only",
+   "warnings:keyword_only="
+  ],
+  "render_record": [
+   "outcome:positional_or_keyword"
+  ],
+  "render_text": [
+   "outcome:positional_or_keyword"
+  ],
+  "runtime_warnings": [
+   "runtime:positional_or_keyword"
+  ]
+ },
+ "motif.agent.devtools.manifest": {
+  "agent_spec": [
+   "agent:positional_or_keyword"
+  ],
+  "build_manifest": [
+   "app:positional_or_keyword",
+   "generated_at:keyword_only="
+  ]
+ },
+ "motif.agent.devtools.manifest_diagnostics": {
+  "configuration_diagnostics": [
+   "app:positional_or_keyword",
+   "graph:positional_or_keyword",
+   "slot_ids:positional_or_keyword"
+  ],
+  "policy_dimensions": [
+   "runtime:positional_or_keyword"
+  ],
+  "verifier_dimensions": [
+   "runtime:positional_or_keyword"
+  ]
+ },
+ "motif.agent.devtools.manifest_graph": {
+  "Builder": [],
+  "Graph": [
+   "nodes:positional_or_keyword=",
+   "edges:positional_or_keyword=",
+   "edge_kinds:positional_or_keyword=",
+   "routes:positional_or_keyword=",
+   "dimensions:positional_or_keyword=",
+   "diagnostics:positional_or_keyword="
+  ]
+ },
+ "motif.agent.devtools.slots": {
   "CandidateReport": [
    "compatible:positional_or_keyword",
    "diagnostics:positional_or_keyword",
    "snippet:positional_or_keyword"
   ],
-  "ManifestError": "callable",
+  "SEMANTIC_EQUIVALENCE_NOTE": "str",
   "Slot": [
    "slot_id:positional_or_keyword",
    "kind:positional_or_keyword",
@@ -2001,17 +2222,138 @@
    "route:positional_or_keyword=",
    "dimension:positional_or_keyword="
   ],
-  "build_manifest": [
-   "app:positional_or_keyword",
-   "generated_at:keyword_only="
+  "SlotKind": [
+   "values:var_positional"
   ],
   "check_candidate": [
    "slot:positional_or_keyword",
    "candidate:positional_or_keyword",
    "runtime:positional_or_keyword"
   ],
-  "load_app": [
-   "reference:positional_or_keyword"
+  "implementation_of": [
+   "value:positional_or_keyword"
+  ],
+  "route_slot": [
+   "route:positional_or_keyword"
+  ],
+  "route_slot_kind": [
+   "route:positional_or_keyword"
+  ],
+  "verifier_slot": [
+   "dimension:positional_or_keyword"
+  ],
+  "version_of": [
+   "value:positional_or_keyword"
+  ]
+ },
+ "motif.agent.devtools.span_trace": {
+  "SpanFileUnavailable": "callable",
+  "SpanNode": [
+   "name:positional_or_keyword",
+   "trace_id:positional_or_keyword",
+   "span_id:positional_or_keyword",
+   "parent_id:positional_or_keyword",
+   "start_time:positional_or_keyword",
+   "status:positional_or_keyword",
+   "description:positional_or_keyword",
+   "attributes:positional_or_keyword",
+   "events:positional_or_keyword",
+   "links:positional_or_keyword",
+   "cross_run:positional_or_keyword=",
+   "end_time:positional_or_keyword=",
+   "children:positional_or_keyword="
+  ],
+  "SpanRead": [
+   "spans:positional_or_keyword",
+   "torn_tail:positional_or_keyword",
+   "invalid_lines:positional_or_keyword"
+  ],
+  "SpanTrace": [
+   "run_id:positional_or_keyword",
+   "roots:positional_or_keyword",
+   "orphans:positional_or_keyword",
+   "span_count:positional_or_keyword",
+   "torn_tail:positional_or_keyword=",
+   "invalid_lines:positional_or_keyword="
+  ],
+  "build_span_trace": [
+   "read:positional_or_keyword",
+   "run_id:positional_or_keyword",
+   "execution:positional_or_keyword="
+  ],
+  "read_spans": [
+   "path:positional_or_keyword"
+  ],
+  "span_trace_mermaid": [
+   "trace:positional_or_keyword"
+  ],
+  "span_trace_record": [
+   "trace:positional_or_keyword"
+  ],
+  "span_trace_tree": [
+   "trace:positional_or_keyword"
+  ],
+  "trace_spans": [
+   "path:positional_or_keyword",
+   "run_id:positional_or_keyword",
+   "execution:positional_or_keyword="
+  ]
+ },
+ "motif.agent.devtools.trace": {
+  "Execution": [
+   "number:positional_or_keyword",
+   "run_identity:positional_or_keyword",
+   "started_at:positional_or_keyword"
+  ],
+  "ExecutionAmbiguous": [
+   "run_id:positional_or_keyword",
+   "executions:positional_or_keyword"
+  ],
+  "ExecutionNotFound": [
+   "run_id:positional_or_keyword",
+   "wanted:positional_or_keyword",
+   "executions:positional_or_keyword"
+  ],
+  "RunTrace": [
+   "run_id:positional_or_keyword",
+   "operations:positional_or_keyword",
+   "roots:positional_or_keyword",
+   "unknown_parents:positional_or_keyword",
+   "cyclic:positional_or_keyword",
+   "events_without_operation:positional_or_keyword",
+   "torn_tail:positional_or_keyword=",
+   "invalid_lines:positional_or_keyword="
+  ],
+  "TracedOperation": [
+   "operation_id:positional_or_keyword",
+   "parent_operation_id:positional_or_keyword=",
+   "events:positional_or_keyword=",
+   "children:positional_or_keyword="
+  ],
+  "build_trace": [
+   "events:positional_or_keyword",
+   "run_id:positional_or_keyword",
+   "torn_tail:keyword_only=",
+   "invalid_lines:keyword_only="
+  ],
+  "choose_execution": [
+   "run_id:positional_or_keyword",
+   "executions:positional_or_keyword",
+   "wanted:positional_or_keyword"
+  ],
+  "execution_events": [
+   "events:positional_or_keyword",
+   "run_id:positional_or_keyword",
+   "execution:positional_or_keyword="
+  ],
+  "run_executions": [
+   "events:positional_or_keyword",
+   "run_id:positional_or_keyword"
+  ],
+  "trace_run": [
+   "path:positional_or_keyword",
+   "run_id:positional_or_keyword",
+   "execution:positional_or_keyword="
   ]
  },
  "motif.agent.ext.analysis.analyzer": {

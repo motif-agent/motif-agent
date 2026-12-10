@@ -13,15 +13,17 @@ from motif.agent.devtools.trace import (
 
 MODULE = "devtools/span_trace.py"
 
-RUN_ID = "motif.run_id"
-UNIT = "motif.unit"
-PARENT_RUN = "motif.parent_run"
-CHILD_RUN = "agent.attr.child_run"
-RUN_IDENTITY = "agent.attr.run_identity"
+SPAN_RUN_ID = "motif.run_id"
+SPAN_UNIT = "motif.unit"
+SPAN_PARENT_RUN = "motif.parent_run"
+SPAN_CHILD_RUN = "agent.attr.child_run"
+SPAN_RUN_IDENTITY = "agent.attr.run_identity"
 RUN_UNIT = "run"
 VERIFICATION_UNIT = "verification"
 RELEASE_EVENT = "release.decided"
-ERROR = "ERROR"
+OK_STATUS = "OK"
+ERROR_STATUS = "ERROR"
+UNSET_STATUS = "UNSET"
 LINE_END = b"\n"
 MAX_NESTED_RUNS = 64
 
@@ -47,12 +49,12 @@ class SpanNode:
 
     @property
     def unit(self) -> str | None:
-        value = self.attributes.get(UNIT)
+        value = self.attributes.get(SPAN_UNIT)
         return value if isinstance(value, str) else None
 
     @property
     def run_id(self) -> str | None:
-        value = self.attributes.get(RUN_ID)
+        value = self.attributes.get(SPAN_RUN_ID)
         return value if isinstance(value, str) else None
 
     @property
@@ -67,7 +69,7 @@ class SpanNode:
 
     @property
     def failed(self) -> bool:
-        return self.status == ERROR
+        return self.status == ERROR_STATUS
 
     def releases(self) -> list[Mapping[str, Any]]:
         return [
@@ -153,7 +155,7 @@ def _node(record: object) -> SpanNode | None:
         parent_id=_text(record.get("parent_id")),
         start_time=_text(record.get("start_time")) or "",
         end_time=_text(record.get("end_time")) or "",
-        status=_text(status.get("status_code")) or "UNSET",
+        status=_text(status.get("status_code")) or UNSET_STATUS,
         description=_text(status.get("description")),
         attributes=attributes,
         events=tuple(e for e in events if isinstance(e, dict)),
@@ -217,7 +219,7 @@ def _walk(node: SpanNode) -> Iterator[SpanNode]:
 
 def _delegate_for(root: SpanNode, child_run: str) -> SpanNode | None:
     return next(
-        (n for n in _walk(root) if n.attributes.get(CHILD_RUN) == child_run),
+        (n for n in _walk(root) if n.attributes.get(SPAN_CHILD_RUN) == child_run),
         None,
     )
 
@@ -245,7 +247,7 @@ def _nest_child_runs(
         for child_id, child_roots in runs.items():
             if child_id in seen:
                 continue
-            if not any(c.attributes.get(PARENT_RUN) == root.run_id for c in child_roots):
+            if not any(c.attributes.get(SPAN_PARENT_RUN) == root.run_id for c in child_roots):
                 continue
             if one_execution:
                 child_roots = [c for c in child_roots if _started_under(root, c)]
@@ -260,7 +262,7 @@ def _nest_child_runs(
 
 
 def _identity(node: SpanNode) -> str | None:
-    return _text(node.attributes.get(RUN_IDENTITY))
+    return _text(node.attributes.get(SPAN_RUN_IDENTITY))
 
 
 def span_executions(roots: Sequence[SpanNode]) -> tuple[Execution, ...]:
@@ -366,7 +368,7 @@ def _detail(node: SpanNode) -> str:
             if value:
                 parts.append(f"{key.removeprefix('motif.')}={_clean(value)}")
     elif node.unit == RUN_UNIT:
-        parent = node.attributes.get(PARENT_RUN)
+        parent = node.attributes.get(SPAN_PARENT_RUN)
         if parent:
             parts.append(f"parent_run={_clean(parent)}")
     return " ".join(parts)
@@ -384,7 +386,7 @@ def _release_text(release: Mapping[str, Any]) -> str:
 
 def _status_text(node: SpanNode) -> str:
     if node.failed:
-        return f"ERROR {_clean(node.description)}" if node.description else ERROR
+        return f"ERROR {_clean(node.description)}" if node.description else ERROR_STATUS
     return node.status
 
 
@@ -449,3 +451,17 @@ def span_trace_mermaid(trace: SpanTrace) -> str:
         lines.append(f"  class {','.join(failed)} failed")
     lines.append("  classDef failed stroke:#c00,stroke-width:2px")
     return "\n".join(lines) + "\n"
+
+
+__all__ = [
+    "SpanFileUnavailable",
+    "SpanNode",
+    "SpanRead",
+    "SpanTrace",
+    "build_span_trace",
+    "read_spans",
+    "span_trace_mermaid",
+    "span_trace_record",
+    "span_trace_tree",
+    "trace_spans",
+]

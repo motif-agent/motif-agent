@@ -7,7 +7,8 @@ import pytest
 from motif.viewer.schema import validate_manifest
 
 from devtools_support import ModuleWriter, module_writer
-from motif.agent.devtools import AgentApp, build_manifest
+from motif.agent.devtools.app import AgentApp
+from motif.agent.devtools.manifest import build_manifest
 
 
 @pytest.fixture
@@ -230,7 +231,7 @@ async def fan(ctx: Context, pending: list[Any]) -> ReleaseResult:
 DELEGATION = """
 from typing import Any
 
-from motif.agent.devtools import AgentApp
+from motif.agent.devtools.app import AgentApp
 from motif.agent.sdk import Context, ReleaseResult, Runtime, agent
 
 

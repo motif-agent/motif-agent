@@ -6,11 +6,14 @@ from typing import Any
 
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.devtools.span_trace import (
-    CHILD_RUN,
-    PARENT_RUN,
-    RUN_ID,
+    ERROR_STATUS,
+    OK_STATUS,
     RUN_UNIT,
-    UNIT,
+    SPAN_CHILD_RUN,
+    SPAN_PARENT_RUN,
+    SPAN_RUN_ID,
+    SPAN_UNIT,
+    UNSET_STATUS,
     SpanNode,
     SpanRead,
     SpanTrace,
@@ -40,9 +43,6 @@ from motif.agent.ext.integrations.otel import (
     span_name,
 )
 
-OK = "OK"
-ERROR = "ERROR"
-UNSET = "UNSET"
 RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
 
 
@@ -69,18 +69,18 @@ def _apply(attributes: dict[str, Any], event: AuditEvent | None) -> None:
 def _outcome(end: AuditEvent | None, finished_run: bool) -> tuple[str, str | None, dict[str, Any]]:
     if end is not None:
         if is_error_outcome(end):
-            return ERROR, error_description(end), {}
-        return OK, None, {}
+            return ERROR_STATUS, error_description(end), {}
+        return OK_STATUS, None, {}
     if finished_run:
-        return ERROR, UNFINISHED, {f"{ATTRIBUTE_PREFIX}{UNFINISHED}": True}
-    return UNSET, None, {}
+        return ERROR_STATUS, UNFINISHED, {f"{ATTRIBUTE_PREFIX}{UNFINISHED}": True}
+    return UNSET_STATUS, None, {}
 
 
 def _run_node(trace: RunTrace, trace_id: str) -> SpanNode:
     loose = trace.events_without_operation
     start = _first_of(loose, [AuditEventType.RUN_STARTED])
     end = _last_of(loose, RUN_END_EVENTS)
-    attributes: dict[str, Any] = {RUN_ID: trace.run_id, UNIT: RUN_UNIT}
+    attributes: dict[str, Any] = {SPAN_RUN_ID: trace.run_id, SPAN_UNIT: RUN_UNIT}
     _apply(attributes, start)
     _apply(attributes, end)
     status, description, extra = _outcome(end, False)
@@ -203,13 +203,13 @@ def run_span_nodes(trace: RunTrace) -> list[SpanNode]:
 
 def _link_child_runs(nodes: Sequence[SpanNode]) -> None:
     delegates = {
-        node.attributes[CHILD_RUN]: node
+        node.attributes[SPAN_CHILD_RUN]: node
         for node in nodes
-        if isinstance(node.attributes.get(CHILD_RUN), str)
+        if isinstance(node.attributes.get(SPAN_CHILD_RUN), str)
     }
     roots = {node.run_id: node for node in nodes if node.unit == RUN_UNIT}
     for node in nodes:
-        parent_run = node.attributes.get(PARENT_RUN)
+        parent_run = node.attributes.get(SPAN_PARENT_RUN)
         if node.unit != RUN_UNIT or not isinstance(parent_run, str):
             continue
         target = delegates.get(node.run_id or "") or roots.get(parent_run)
@@ -245,3 +245,6 @@ def trace_audit_as_spans(path: str | Path, run_id: str, execution: str | None = 
         invalid_lines=log.invalid_lines,
         execution=execution,
     )
+
+
+__all__ = ["audit_span_trace", "trace_audit_as_spans"]

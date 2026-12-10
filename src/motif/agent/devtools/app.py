@@ -35,3 +35,6 @@ def load_app(reference: str) -> AgentApp:
     if not isinstance(app, AgentApp):
         raise AppLoadError(f"{MODULE}: {reference}: returned {type(app).__name__}, not AgentApp")
     return app
+
+
+__all__ = ["AgentApp", "AppLoadError", "load_app"]

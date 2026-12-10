@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Any
 
-from motif.agent.app.posture import AppSettings, SigningKeys
+from motif.agent.app.posture import AppSettings, PostureRefused
 from motif.agent.app.trace import with_trace
 from motif.agent.core.assurance.receipt import Verifier
 from motif.agent.core.effects import InMemoryJournal
@@ -148,8 +148,9 @@ def build_development(settings: AppSettings, parts: AppParts) -> Runtime:
 
 
 def _secure_config(settings: AppSettings) -> SecurityConfig:
-    keys: SigningKeys | None = settings.keys
-    assert keys is not None
+    keys = settings.keys
+    if keys is None:
+        raise PostureRefused(f"{MODULE}: keys: the secure posture needs signing keys")
     extra = _checked_security(settings.security_options)
     return SecurityConfig(
         policy_holder=settings.policy,

@@ -27,9 +27,7 @@ class ToolDeclaration:
 
     @property
     def label(self) -> str:
-        spec = node_spec_of(self.registered)
-        assert spec is not None and spec.route is not None
-        return route_text(spec.route)
+        return route_text(self.registered.route)
 
 
 @dataclass
@@ -62,8 +60,9 @@ class Declarations:
 
     def add_agent(self, function: Callable[..., Any], owner: str) -> None:
         spec = node_spec_of(function)
-        assert spec is not None
-        if any(_spec_name(held) == spec.name for held in self.agents):
+        if spec is None:
+            raise SdkError(f"{MODULE}: {owner}: {function!r} is not an @agent function")
+        if any(_name_of(held) == spec.name for held in self.agents):
             raise SdkError(f"{MODULE}: {owner}: agent '{spec.name}' is already registered")
         self.agents.append(function)
 
@@ -83,10 +82,9 @@ def _role_of(function: Callable[..., Any]) -> str | None:
     return None if spec is None else spec.role
 
 
-def _spec_name(function: Callable[..., Any]) -> str:
+def _name_of(function: Callable[..., Any]) -> str | None:
     spec = node_spec_of(function)
-    assert spec is not None
-    return spec.name
+    return None if spec is None else spec.name
 
 
 def routes_of(calls: Iterable[Any] | None) -> list[Route] | None:

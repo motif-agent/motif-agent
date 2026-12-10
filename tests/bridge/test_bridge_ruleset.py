@@ -3,21 +3,12 @@ from typing import Any
 import pytest
 
 from motif.agent.bridge.contract import RequestRefused
-from motif.agent.bridge.rules import (
-    allowed,
-    check_fields,
-    check_query,
-    check_server_tools,
-    checked_body,
-    refusal,
-    require_fields,
-)
 from motif.agent.bridge.ruleset import (
     Endpoint,
     Ruleset,
     RulesetDiff,
     ToolRules,
-    ruleset_inspector,
+    refusal,
 )
 
 M = "test/module.py"
@@ -47,56 +38,26 @@ def test_a_refusal_names_module_target_and_reason() -> None:
     assert str(error) == "test/module.py: body: bad"
 
 
-def test_require_fields_lists_only_the_missing_or_empty_fields() -> None:
-    check = require_fields("b", "a", "c")
-    check({"type": "mcp", "a": "x", "b": "y", "c": "z"})
+def test_a_server_tool_lists_only_its_missing_or_empty_required_fields() -> None:
+    rules = ToolRules(server={"mcp": {"b", "a", "c"}, "web_search": set()})
+    rules.check({"tools": [{"type": "mcp", "a": "x", "b": "y", "c": "z"}]})
+    rules.check({"tools": [{"type": "web_search"}]})
     with pytest.raises(
-        RequestRefused, match=r"^bridge/rules.py: tools: 'mcp' needs \['a', 'c'\] to be allowed$"
+        RequestRefused, match=r"^bridge/ruleset.py: tools: 'mcp' needs \['a', 'c'\] to be allowed$"
     ):
-        check({"type": "mcp", "b": "y", "c": ""})
+        rules.check({"tools": [{"type": "mcp", "b": "y", "c": ""}]})
 
 
-def test_allowed_accepts_any_declaration() -> None:
-    assert allowed()({"type": "anything"}) is None
-
-
-def test_check_query_refuses_undeclared_parameters() -> None:
-    check_query(M, {"query": [["beta", "true"]]}, frozenset({"beta"}))
-    check_query(M, {})
-    check_query(M, {"query": None})
-    with pytest.raises(RequestRefused, match=r"^test/module.py: query: \['a', 'z'\] are not"):
-        check_query(M, {"query": [["z", "1"], ["a", "2"], ["beta", "x"]]}, frozenset({"beta"}))
-
-
-def test_checked_body_checks_path_query_and_object_shape() -> None:
-    body = checked_body(M, described({"a": 1}), lambda path: path == "/v1/messages")
-    assert body == {"a": 1}
-    with pytest.raises(RequestRefused, match=r"^test/module.py: path: POST /v1/other is not"):
-        checked_body(M, described({}, path="/v1/other"), lambda path: False)
-    with pytest.raises(RequestRefused, match=r"^test/module.py: query: "):
-        checked_body(M, described({}, query=[["q", "1"]]), lambda path: True)
-    checked_body(
-        M, described({}, query=[["q", "1"]]), lambda path: True, query_keys=frozenset({"q"})
+def test_query_parameters_of_every_matching_endpoint_are_allowed() -> None:
+    ruleset = Ruleset(
+        (
+            Endpoint("POST", "/v1/messages", query_keys={"a"}),
+            Endpoint("POST", "/v1/.*", pattern=True, query_keys={"b"}),
+        )
     )
-    not_objects: list[Any] = [None, [], "x", 1]
-    for not_object in not_objects:
-        with pytest.raises(RequestRefused, match=r"^test/module.py: body: must be a JSON object"):
-            checked_body(M, described(not_object), lambda path: True)
-
-
-def test_check_fields_names_the_unknown_fields_sorted() -> None:
-    check_fields(M, {"a": 1}, frozenset({"a", "b"}))
-    with pytest.raises(RequestRefused, match=r"\['x', 'y'\] are not allowed request fields"):
-        check_fields(M, {"y": 1, "a": 1, "x": 2}, frozenset({"a"}))
-
-
-def test_check_server_tools_runs_the_named_check_and_refuses_the_unnamed() -> None:
-    seen: list[str] = []
-    checks = {"web_search": lambda declaration: seen.append(declaration["type"])}
-    check_server_tools(M, [("web_search", {"type": "web_search_1"})], checks)
-    assert seen == ["web_search_1"]
-    with pytest.raises(RequestRefused, match=r"^test/module.py: tools: server tool 'bash' is not"):
-        check_server_tools(M, [("bash", {})], checks)
+    ruleset.check(described({}, query=[["a", "1"]]))
+    with pytest.raises(RequestRefused, match=r"^bridge/ruleset.py: query: \['z'\] are not"):
+        ruleset.check(described({}, query=[["z", "1"], ["a", "2"]]))
 
 
 def test_an_endpoint_normalizes_its_method_and_sets() -> None:
@@ -227,12 +188,12 @@ def test_an_untyped_tool_can_be_declared_a_client_tool() -> None:
     endpoint = Endpoint(
         "POST", "/v1/chat", body_keys=frozenset({"tools"}), tools=ToolRules(untyped_client=True)
     )
-    ruleset_inspector(Ruleset((endpoint,)))(described({"tools": [{"name": "x"}]}, path="/v1/chat"))
+    Ruleset((endpoint,)).check(described({"tools": [{"name": "x"}]}, path="/v1/chat"))
 
 
 def test_a_tools_body_key_without_tool_rules_refuses_every_server_tool() -> None:
     endpoint = Endpoint("POST", "/v1/chat", body_keys=frozenset({"tools"}))
-    check = ruleset_inspector(Ruleset((endpoint,)))
+    check = Ruleset((endpoint,)).check
     check(described({"tools": [{"name": "x"}, {"type": "function"}]}, path="/v1/chat"))
     with pytest.raises(RequestRefused, match=r"tools: server tool 'web_search_20250305' is not"):
         check(described({"tools": [{"type": "web_search_20250305"}]}, path="/v1/chat"))

@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 
+from motif.agent.blocks.common import require_text
 from motif.agent.blocks.normalize.service import DEFAULT_STEPS, NormalizeStep
 from motif.agent.blocks.normalize.service import steps as steps_setting
 from motif.agent.sdk import Context, block
@@ -19,8 +20,7 @@ def step_name(step: NormalizeStep) -> str:
 async def normalize(
     ctx: Context, text: str, *, steps: Sequence[NormalizeStep] = DEFAULT_STEPS
 ) -> str:
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    require_text(MODULE, "text", text)
     for step in steps:
         text = step(text)
         if not isinstance(text, str):

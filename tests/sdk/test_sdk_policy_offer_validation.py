@@ -8,14 +8,17 @@ from motif.agent import App
 from motif.agent.core.assurance.registry import AssuranceRegistry
 from motif.agent.core.assurance.release import ReleaseDecision
 from motif.agent.core.policy.bundle import (
+    BundlePhase,
     BundleRejected,
     BundleRejection,
     PolicyBundle,
     PolicyHolder,
     RiskTier,
 )
+from motif.agent.core.policy.genesis import StateMode
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.signing import HmacVerifier
+from motif.agent.ext.storage.state_log import FileStateLog
 from motif.agent.ext.trust.authoring import seal
 from motif.agent.sdk import Context, Runtime, Verdict
 from motif.agent.sdk.security.config import RELEASE_POLICY_INVALID, _HolderRelease
@@ -135,6 +138,57 @@ def test_invalid_basis_names_the_dimension() -> None:
     basis = _HolderRelease(holder, registry).basis()
     assert basis.denial == RELEASE_POLICY_INVALID
     assert [(d.code, d.target) for d in basis.diagnostics] == [("unknown_dimension", "answer.saef")]
+
+
+def test_a_validator_added_later_checks_the_bundle_restored_from_the_state_log(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "policy.log"
+    log = FileStateLog(path)
+    first = PolicyHolder(_verifier(), _clock, state_log=log, state_mode=StateMode.BOOTSTRAP)
+    first.offer(bundle(1, {"answer.saef"}))
+    log_id = first.state_log_id
+    log.close()
+    restored = PolicyHolder(
+        _verifier(),
+        _clock,
+        state_log=FileStateLog(path),
+        state_mode=StateMode.RESTORE,
+        expected_log_id=log_id,
+    )
+    assert restored.policy_version == "bundle:central@1"
+    registry = AssuranceRegistry()
+    registry.register("answer.grounded", owner="test")
+    with pytest.raises(BundleRejected) as caught:
+        restored.add_validator(_HolderRelease(restored, registry).problem)
+    assert caught.value.reason is BundleRejection.INVALID_POLICY
+    assert "answer.saef" in caught.value.detail
+    restored.offer(bundle(2, {"answer.grounded", "answer.saef"}))
+    assert restored.policy_version == "bundle:central@2"
+
+
+def test_a_validator_added_later_does_not_check_a_bundle_that_is_no_longer_in_force() -> None:
+    now = [datetime.now(UTC)]
+    holder = PolicyHolder(_verifier(), lambda: now[0])
+    holder.offer(bundle(1, {"answer.saef"}))
+    now[0] += timedelta(hours=5)
+    holder.add_validator(lambda candidate: "refused")
+    assert holder.phase() is BundlePhase.EXPIRED
+    assert holder.effective_policy() is None
+
+
+def test_a_failing_validator_added_later_refuses_the_current_bundle() -> None:
+    holder = PolicyHolder(_verifier(), _clock)
+    holder.offer(bundle(1, set()))
+
+    def broken(candidate: PolicyBundle) -> str | None:
+        raise RuntimeError("boom")
+
+    with pytest.raises(BundleRejected, match="validator failed: RuntimeError"):
+        holder.add_validator(broken)
+    holder.add_validator(lambda candidate: None)
+    holder.offer(bundle(2, set()))
+    assert holder.policy_version == "bundle:central@2"
 
 
 def _verifier() -> HmacVerifier:

@@ -316,7 +316,9 @@ def _in_flight_for(journal: object) -> "Counter[str]":
         try:
             return _IN_FLIGHT.setdefault(journal, Counter())
         except TypeError:
-            return Counter()
+            raise TypeError(
+                f"{MODULE}: in_flight_for: journal must support weak references"
+            ) from None
 
 
 GLOBAL_EFFECT_PREFIX = "g:"

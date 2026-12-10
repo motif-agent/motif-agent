@@ -322,3 +322,27 @@ async def test_an_abandoned_write_is_reported_as_journal_unavailable() -> None:
         await effects.reconcile("e1", applied)
     assert isinstance(caught.value.__cause__, WorkAbandoned)
     assert journal.threads == []
+
+
+class UnreferencedJournal:
+    __slots__ = ()
+    blocking = False
+
+
+class UnreferencedBlockingJournal:
+    __slots__ = ()
+    blocking = True
+
+
+def test_a_journal_without_weak_references_is_refused_rather_than_given_its_own_state() -> None:
+    with pytest.raises(
+        TypeError, match="^core/effects.py: in_flight_for: journal must support weak references$"
+    ):
+        managed(UnreferencedJournal(), echo)  # type: ignore[arg-type]
+    with pytest.raises(
+        TypeError,
+        match="^core/runs/offload.py: serial_thread_for: owner must support weak references$",
+    ):
+        managed(UnreferencedBlockingJournal(), echo)  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="owner must support weak references"):
+        serial_thread_for(1)

@@ -10,7 +10,7 @@ from motif.agent.blocks.classify.service import (
     classify_by_model,
     classify_by_rules,
 )
-from motif.agent.blocks.common import comparable, require_compilable
+from motif.agent.blocks.common import comparable, require_compilable, require_text
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.sdk import Context, block
 
@@ -33,6 +33,9 @@ def require_consistent_arguments(
     prompt: str | None,
     attempts: int,
 ) -> None:
+    for text in texts:
+        if isinstance(text, str):
+            require_text(MODULE, "text", text)
     names = [label.name for label in labels]
     if not names:
         raise ValueError(f"{MODULE}: labels: must not be empty")

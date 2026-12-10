@@ -4,6 +4,8 @@ from typing import Any
 
 from motif.agent.sdk import SdkError
 
+MAX_TEXT_CHARS = 1_000_000
+
 
 class BlockInvalid(SdkError): ...
 
@@ -66,6 +68,14 @@ def object_response(response: Any, rejection: type[Exception], module: str) -> d
     if not isinstance(response, dict):
         raise rejection(f"{module}: response: must be a JSON object")
     return response
+
+
+def require_text(module: str, target: str, text: object) -> None:
+    """Refuse anything but a string of at most ``MAX_TEXT_CHARS`` characters."""
+    if not isinstance(text, str):
+        raise ValueError(f"{module}: {target}: must be a string")
+    if len(text) > MAX_TEXT_CHARS:
+        raise ValueError(f"{module}: {target}: must not exceed {MAX_TEXT_CHARS} characters")
 
 
 def is_name(value: object) -> bool:

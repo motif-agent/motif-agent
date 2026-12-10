@@ -454,7 +454,7 @@ def test_exact_json_keeps_exact_numbers_and_refuses_lossy_ones() -> None:
         with pytest.raises(UnverifiableValue, match="cannot be held exactly") as caught:
             exact_json(lossy)
         assert "12345678901234567" not in str(caught.value)
-    with pytest.raises(ValueError):
+    with pytest.raises(UnverifiableValue, match=r"^core/digest.py: exact_json: not UTF-8 JSON"):
         exact_json(b"{not json")
 
 
@@ -555,9 +555,14 @@ def test_effect_fields_reads_the_core_tool_outcome_error_too() -> None:
     }
 
 
-async def test_a_lossy_tool_result_says_the_effect_ran(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "result", [b"12345678901234567.89", b"{not json", b"\xff\xfe", b'{"a": 1, "a": 2}']
+)
+async def test_a_lossy_tool_result_says_the_effect_ran(
+    monkeypatch: pytest.MonkeyPatch, result: bytes
+) -> None:
     async def call(self: Context, *args: Any, effect_id: str, **kwargs: Any) -> Any:
-        return OutcomeWithCause(effect_id, EffectState.CONFIRMED, b"12345678901234567.89", None)
+        return OutcomeWithCause(effect_id, EffectState.CONFIRMED, result, None)
 
     monkeypatch.setattr(Context, "call", call)
     runtime = Runtime.development(registered=[update])

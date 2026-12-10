@@ -227,5 +227,7 @@ def serial_thread_for(owner: Any) -> SerialThread:
         if existing is None:
             existing = _THREADS.setdefault(owner, SerialThread())
     except TypeError:
-        return SerialThread()
+        raise TypeError(
+            f"{MODULE}: serial_thread_for: owner must support weak references"
+        ) from None
     return existing

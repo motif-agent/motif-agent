@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 
-from motif.agent.blocks.common import compiled_pattern
+from motif.agent.blocks.common import compiled_pattern, require_text
 from motif.agent.sdk.profile import Setting
 
 MODULE = "blocks/pii/service.py"
@@ -15,9 +15,9 @@ type Patterns = Mapping[str, Sequence[str]]
 DEFAULT_MASK = "[{kind}]"
 EMAIL = (r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}",)
 CARD_NUMBER = (
-    r"(?<!\d)(?:\d{15,16}"
-    r"|\d{4}(?:[-\s]\d{4}){3}(?:[-\s]\d{3})?"
-    r"|\d{4}[-\s]\d{6}[-\s]\d{4,5})(?!\d)",
+    r"(?<![0-9])(?:[0-9]{13,19}"
+    r"|[0-9]{4}(?:[-.\s][0-9]{4}){3}(?:[-.\s][0-9]{3})?"
+    r"|[0-9]{4}[-.\s][0-9]{6}[-.\s][0-9]{4,5})(?![0-9])",
 )
 DEFAULT_PATTERNS: Patterns = MappingProxyType({"email": EMAIL, "card_number": CARD_NUMBER})
 
@@ -72,6 +72,7 @@ def ascii_digits(text: str) -> str:
 
 def detect(text: str, patterns: Patterns) -> tuple[PiiFinding, ...]:
     """Matches a copy with ASCII digits; a match running past an earlier one keeps its rest."""
+    require_text(MODULE, "text", text)
     view = ascii_digits(text)
     candidates = [
         PiiFinding(kind, match.start(), match.end())

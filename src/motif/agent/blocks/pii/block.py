@@ -1,3 +1,4 @@
+from motif.agent.blocks.common import require_text
 from motif.agent.blocks.pii.service import (
     DEFAULT_MASK,
     DEFAULT_PATTERNS,
@@ -22,8 +23,7 @@ MODULE = "blocks/pii/block.py"
 async def mask(
     ctx: Context, text: str, *, patterns: Patterns = DEFAULT_PATTERNS, mask: str = DEFAULT_MASK
 ) -> Masked:
-    if not isinstance(text, str):
-        raise ValueError(f"{MODULE}: text: must be a string")
+    require_text(MODULE, "text", text)
     require_usable_patterns(patterns)
     require_usable_mask(mask)
     findings = detect(text, patterns)

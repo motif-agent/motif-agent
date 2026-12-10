@@ -9,15 +9,26 @@ from domain_blocks import keyword_search
 from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
 from motif.agent.blocks.rerank import RerankProvider, RerankRequest
 from motif.agent.core.audit import AuditUnavailable
+from motif.agent.core.digest import UnverifiableValue
+from motif.agent.core.effects import EffectState, JournalUnavailable
+from motif.agent.core.effects import ToolOutcomeUnconfirmed as CoreToolOutcomeUnconfirmed
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.mediation.labels import LabelError
+from motif.agent.core.policy.bundle import BundleRejected, BundleRejection
+from motif.agent.core.policy.genesis import StateLogFailed
+from motif.agent.core.runs.offload import WorkAbandoned
 from motif.agent.recipes.hybrid_search import (
     SearchFailed,
     SearchResults,
     SourceFailure,
     hybrid_search,
 )
-from motif.agent.sdk import RunNotActive, SdkError, SecurityConfigurationError
+from motif.agent.sdk import (
+    RunNotActive,
+    SdkError,
+    SecurityConfigurationError,
+    ToolOutcomeUnconfirmed,
+)
 from recipe_fakes import FAQ, failing_source, fixed_source, slow_source
 
 REFUND, SHIPPING, EXCHANGE = FAQ
@@ -176,6 +187,13 @@ async def test_inconsistent_arguments_are_refused_before_any_search(
         RunNotActive("closed"),
         SecurityConfigurationError("x"),
         SdkError("runtime"),
+        JournalUnavailable("journal"),
+        CoreToolOutcomeUnconfirmed("fx", EffectState.UNKNOWN, module="m"),
+        ToolOutcomeUnconfirmed("fx", EffectState.UNKNOWN),
+        WorkAbandoned("abandoned"),
+        BundleRejected(BundleRejection.FORGED),
+        StateLogFailed("state log"),
+        UnverifiableValue("value"),
     ],
 )
 async def test_runtime_and_policy_errors_are_raised_not_counted_as_a_failed_source(
@@ -198,3 +216,17 @@ async def test_a_malformed_provider_response_is_a_failed_source() -> None:
     async with running(index, bad) as ctx:
         found = await hybrid_search(ctx, "refunded", [bad, index])
     assert found.failures == (SourceFailure("bad", "SearchResponseInvalid"),)
+
+
+class ProviderOwnError(Exception): ...
+
+
+@pytest.mark.parametrize(
+    "error", [ProviderOwnError("down"), KeyError("documents"), OSError("reset")]
+)
+async def test_an_error_defined_outside_the_runtime_is_a_failed_source(error: Exception) -> None:
+    index = keyword_search("index", FAQ)
+    bad = failing_source("bad", error)
+    async with running(index, bad) as ctx:
+        found = await hybrid_search(ctx, "refunded", [bad, index])
+    assert found.failures == (SourceFailure("bad", type(error).__name__),)

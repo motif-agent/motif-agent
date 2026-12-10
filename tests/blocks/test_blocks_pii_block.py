@@ -4,6 +4,7 @@ import pytest
 
 from block_fakes import codes, running, verified
 from motif.agent.blocks import pii
+from motif.agent.blocks.common import MAX_TEXT_CHARS
 from motif.agent.blocks.pii import (
     DEFAULT_PATTERNS,
     Masked,
@@ -74,6 +75,27 @@ async def test_pii_mask_block_refuses_non_text() -> None:
     async with running() as ctx:
         with pytest.raises(ValueError, match="text: must be a string"):
             await pii.mask(ctx, 1234)  # type: ignore[arg-type]
+
+
+async def test_pii_mask_and_detect_refuse_text_over_the_character_limit() -> None:
+    long = "x" * (MAX_TEXT_CHARS + 1)
+    async with running() as ctx:
+        with pytest.raises(
+            ValueError,
+            match=f"^blocks/pii/block.py: text: must not exceed {MAX_TEXT_CHARS} characters$",
+        ):
+            await pii.mask(ctx, long)
+    with pytest.raises(
+        ValueError,
+        match=f"^blocks/pii/service.py: text: must not exceed {MAX_TEXT_CHARS} characters$",
+    ):
+        pii.detect(long, DEFAULT_PATTERNS)
+    assert pii.detect("x" * MAX_TEXT_CHARS, DEFAULT_PATTERNS) == ()
+
+
+async def test_pii_verifier_refuses_text_over_the_character_limit() -> None:
+    with pytest.raises(ValueError, match=f"text: must not exceed {MAX_TEXT_CHARS} characters"):
+        await verified(PiiVerifier("blocks.pii"), {"note": "x" * (MAX_TEXT_CHARS + 1)})
 
 
 async def test_a_mask_with_attribute_access_is_refused_as_a_value_error() -> None:

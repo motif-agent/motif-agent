@@ -37,13 +37,11 @@ from motif.agent.core.policy.bundle import (
     BundleRejected,
     BundleRejection,
     PolicyBundle,
-    PolicyHolder,
     RelaxationApproval,
-    decode_bundle,
-    encode_bundle,
-    signed_bytes,
 )
+from motif.agent.core.policy.codec import decode_bundle, encode_bundle, signed_bytes
 from motif.agent.core.policy.genesis import StateMode
+from motif.agent.core.policy.holder import PolicyHolder
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.run_identity import (
     MAX_SEQUENCE,
@@ -275,7 +273,7 @@ def test_a_revocation_the_log_cannot_hold_is_refused_before_it_fails_the_log(
         state_mode=StateMode.BOOTSTRAP,
     )
     holder.offer(bundle())
-    with pytest.raises(ValueError, match=f"core/policy/bundle.py: revoke: {problem}"):
+    with pytest.raises(ValueError, match=f"core/policy/holder.py: revoke: {problem}"):
         holder.revoke(bundle_id, version)
     assert holder.pending_revocations == frozenset()
     holder.offer(bundle(2))

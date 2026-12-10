@@ -61,7 +61,7 @@ def build_app(
 
 
 def load_policy(bundle_bytes: bytes, public_key_pem: bytes) -> PolicyHolder:
-    from motif.agent.core.policy.bundle import decode_bundle
+    from motif.agent.core.policy.codec import decode_bundle
     from motif.agent.ext.trust.asymmetric import public_key_from_pem
 
     trusted_key = public_key_from_pem(public_key_pem)

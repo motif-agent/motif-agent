@@ -27,15 +27,9 @@ from motif.agent.core.mediation.kernel import (
     Operation,
     OperationKind,
 )
-from motif.agent.core.policy.bundle import (
-    BundleRejected,
-    BundleRejection,
-    PolicyBundle,
-    PolicyHolder,
-    RiskTier,
-    decode_bundle,
-    encode_bundle,
-)
+from motif.agent.core.policy.bundle import BundleRejected, BundleRejection, PolicyBundle, RiskTier
+from motif.agent.core.policy.codec import decode_bundle, encode_bundle
+from motif.agent.core.policy.holder import PolicyHolder
 from motif.agent.core.policy.layers import EffectivePolicy, PolicyLayer
 from motif.agent.core.runs.run_identity import (
     ExternalRunId,

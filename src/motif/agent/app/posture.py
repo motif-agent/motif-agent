@@ -8,7 +8,7 @@ from motif.agent.core.audit import AuditSink
 from motif.agent.core.effects.journal import EffectJournal
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.mediation.permission import PrincipalDirectory
-from motif.agent.core.policy.bundle import PolicyHolder
+from motif.agent.core.policy.holder import PolicyHolder
 from motif.agent.core.signing import SignatureVerifier, Signer
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.security.config import (

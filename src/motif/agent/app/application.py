@@ -28,7 +28,7 @@ from motif.agent.core.audit import AuditSink
 from motif.agent.core.effects.journal import EffectJournal
 from motif.agent.core.mediation.permission import PrincipalDirectory
 from motif.agent.core.mediation.principal import PrincipalContext
-from motif.agent.core.policy.bundle import PolicyHolder
+from motif.agent.core.policy.holder import PolicyHolder
 from motif.agent.core.runs.ids import new_id
 from motif.agent.devtools.app import AgentApp
 from motif.agent.sdk.agents.nodes import node_spec_of

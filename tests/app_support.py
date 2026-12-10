@@ -9,7 +9,8 @@ from motif.agent.core.audit import AuditEvent
 from motif.agent.core.mediation.permission import StaticDirectory
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
-from motif.agent.core.policy.bundle import PolicyBundle, PolicyHolder, RiskTier
+from motif.agent.core.policy.bundle import PolicyBundle, RiskTier
+from motif.agent.core.policy.holder import PolicyHolder
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import wall_clock
 from motif.agent.core.signing import HmacVerifier

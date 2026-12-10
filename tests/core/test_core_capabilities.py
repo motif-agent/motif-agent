@@ -19,8 +19,8 @@ from motif.agent.core.effects.journal import (
 )
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.mediation.kernel import ExecutionGuard
-from motif.agent.core.policy.bundle import register_execution_guard
 from motif.agent.core.policy.genesis import is_anchored
+from motif.agent.core.policy.holder import register_execution_guard
 from motif.agent.core.signing import HmacVerifier, is_symmetric, key_state_of
 
 

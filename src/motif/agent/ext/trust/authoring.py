@@ -13,12 +13,8 @@ from motif.agent.core.mediation.authorization import (
 from motif.agent.core.mediation.environment import Capability, EnvironmentEvidence, evidence_payload
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalRef, SignedDelegation, delegation_payload
-from motif.agent.core.policy.bundle import (
-    PolicyBundle,
-    RelaxationApproval,
-    relaxation_payload,
-    signed_bytes,
-)
+from motif.agent.core.policy.bundle import PolicyBundle, RelaxationApproval
+from motif.agent.core.policy.codec import relaxation_payload, signed_bytes
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.signing import Signer
 

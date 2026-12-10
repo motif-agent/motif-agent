@@ -68,7 +68,7 @@ from motif.agent.core.mediation.labels import (
     SignedLabel,
 )
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
-from motif.agent.core.policy.bundle import layer_to_json
+from motif.agent.core.policy.codec import layer_to_json
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import Clock, wall_clock
 from motif.agent.core.runs.ids import new_id

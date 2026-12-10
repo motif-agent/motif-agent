@@ -12,7 +12,7 @@ DIGITS = re.compile(r"[0-9]{1,9}")
 INLINE = MappingProxyType(
     {"tab": "\t", "lineBreak": "\n", "nbSpace": " ", "fwSpace": " ", "hyphen": "-"}
 )
-type Grid = tuple[tuple[str, ...], ...]
+type Table = tuple[tuple[str, ...], ...]
 
 
 def _children(element: Element, name: str) -> Iterator[Element]:
@@ -106,7 +106,7 @@ def _origin(
     return row_index, column
 
 
-def table_grid(table: Element) -> Grid:
+def table_grid(table: Element) -> Table:
     placed: dict[tuple[int, int], str] = {}
     covered: set[tuple[int, int]] = set()
     height = width = work = 0

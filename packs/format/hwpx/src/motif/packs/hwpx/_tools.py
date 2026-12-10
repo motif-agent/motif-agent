@@ -16,13 +16,17 @@ def _decoded(data_base64: str) -> bytes:
         raise ValueError(f"{MODULE}: data_base64: not valid base64") from None
 
 
+def _text(data_base64: str) -> str:
+    return text.extract(_decoded(data_base64))
+
+
 def _tables(data_base64: str) -> list[list[list[str]]]:
     return [[list(row) for row in grid] for grid in table.extract(_decoded(data_base64))]
 
 
 async def extract_text(data_base64: str) -> str:
     """Give the plain text of a base64-encoded HWPX document, one line per paragraph."""
-    return await asyncio.to_thread(lambda: text.extract(_decoded(data_base64)))
+    return await asyncio.to_thread(_text, data_base64)
 
 
 async def extract_tables(data_base64: str) -> list[list[list[str]]]:

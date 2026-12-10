@@ -3,6 +3,7 @@ from types import MappingProxyType
 
 from motif.agent.contracts import ParsedPeriod
 from motif.packs.en import number
+from motif.packs.en._shared.counts import whole_count
 from motif.packs.en._shared.digits import ascii_digits
 from motif.packs.en._shared.limits import value_text
 
@@ -27,16 +28,7 @@ AND_A_HALF = ("and", "a", "half")
 def _count(text: str, whole: str) -> int:
     if text.lower() in ARTICLES:
         return 1
-    try:
-        reading = number.parse(text)
-    except ValueError:
-        raise ValueError(f"{MODULE}: text: {whole!r} has no count in {text!r}") from None
-    value = reading.value
-    if not reading.exact:
-        raise ValueError(f"{MODULE}: text: {whole!r} needs an exact count, not {text!r}")
-    if value != value.to_integral_value() or value < 0:
-        raise ValueError(f"{MODULE}: text: {whole!r} needs whole counts, not {text!r}")
-    return int(value)
+    return whole_count(MODULE, number.parse, text, whole)
 
 
 def _separated(words: list[str], index: int) -> int:

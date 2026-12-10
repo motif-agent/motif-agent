@@ -7,6 +7,7 @@ from motif.agent.contracts.number import search
 from motif.packs.en import number
 from motif.packs.en._shared.digits import ascii_digits
 from motif.packs.en._shared.limits import value_text
+from motif.packs.en._shared.text import one_of
 
 MODULE = "packs/en/quantity.py"
 WORDS = MappingProxyType(
@@ -106,13 +107,7 @@ SYMBOL_ORDER = tuple(sorted((*SYMBOLS, *CASED_SYMBOLS), key=len, reverse=True))
 SQUARE = MappingProxyType({"ft": "[sft_i]", "km": "km2", "m": "m2"})
 ARTICLES = frozenset({"a", "an"})
 NOT_AFTER_LETTER = r"(?<![^\W0-9_])"
-UNIT = re.compile(
-    NOT_AFTER_LETTER
-    + "(?:"
-    + "|".join(re.escape(word) for word in sorted(WORDS, key=len, reverse=True))
-    + ")$",
-    re.IGNORECASE,
-)
+UNIT = re.compile(rf"{NOT_AFTER_LETTER}(?:{one_of(WORDS)})$", re.IGNORECASE)
 SQUARE_UNIT = re.compile(rf"{NOT_AFTER_LETTER}sq\.?\s*(?P<unit>{'|'.join(SQUARE)})$", re.IGNORECASE)
 
 

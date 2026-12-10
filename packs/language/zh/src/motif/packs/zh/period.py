@@ -4,7 +4,9 @@ from types import MappingProxyType
 
 from motif.agent.contracts import ParsedPeriod
 from motif.packs.zh import number
+from motif.packs.zh._shared.counts import whole_count
 from motif.packs.zh._shared.limits import value_text
+from motif.packs.zh._shared.text import one_of
 
 MODULE = "packs/zh/period.py"
 FIELDS = ("years", "months", "days")
@@ -40,27 +42,7 @@ MONTHS_PLUS_HALF = ("个半月", "個半月")
 HALF_DAYS = ("半天", "半日")
 HALF = "半"
 LINK = "零"
-UNIT = re.compile(
-    "|".join(
-        map(
-            re.escape,
-            sorted((*UNITS, *HALVES, *MONTHS_PLUS_HALF, *HALF_DAYS), key=len, reverse=True),
-        )
-    )
-)
-
-
-def _count(text: str, whole: str) -> int:
-    try:
-        reading = number.parse(text)
-    except ValueError:
-        raise ValueError(f"{MODULE}: text: {whole!r} has no count in {text!r}") from None
-    value = reading.value
-    if not reading.exact:
-        raise ValueError(f"{MODULE}: text: {whole!r} needs an exact count, not {text!r}")
-    if value != value.to_integral_value() or value < 0:
-        raise ValueError(f"{MODULE}: text: {whole!r} needs whole counts, not {text!r}")
-    return int(value)
+UNIT = re.compile(one_of((*UNITS, *HALVES, *MONTHS_PLUS_HALF, *HALF_DAYS)))
 
 
 @dataclass
@@ -85,7 +67,7 @@ def _halved(tally: _Tally, spelling: str, count: str) -> None:
 
 
 def _months_plus_half(tally: _Tally, spelling: str, count: str) -> None:
-    tally.add(("月",), "months", _count(count, tally.text))
+    tally.add(("月",), "months", whole_count(MODULE, number.parse, count, tally.text))
     tally.add(("天",), "days", HALF_MONTH_DAYS)
 
 
@@ -104,7 +86,7 @@ HALF_STEPS = MappingProxyType(
 
 def _counted(tally: _Tally, spelling: str, count: str, *, halved: bool) -> None:
     key, field, size = UNITS[spelling]
-    amount = _count(count, tally.text) * size
+    amount = whole_count(MODULE, number.parse, count, tally.text) * size
     if halved:
         if key != "年":
             raise ValueError(f"{MODULE}: text: {tally.text!r} has a half that is not a year")

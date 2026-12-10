@@ -4,7 +4,9 @@ from types import MappingProxyType
 
 from motif.agent.contracts import ParsedPeriod
 from motif.packs.ko import number
+from motif.packs.ko._shared.counts import whole_count
 from motif.packs.ko._shared.limits import value_text
+from motif.packs.ko._shared.text import one_of
 
 MODULE = "packs/ko/period.py"
 type Part = tuple[str, str, int]
@@ -43,27 +45,12 @@ WORDS: MappingProxyType[str, Part] = MappingProxyType(
         "반년": ("개월", "months", 6),
     }
 )
-WORD_PATTERN = "|".join(map(re.escape, sorted(WORDS, key=len, reverse=True)))
-PART = re.compile(
-    rf"\s*(?:(?P<word>{WORD_PATTERN})|(?P<count>.+?)\s*(?P<unit>{'|'.join(UNITS)}))\s*"
-)
+WORD_PATTERN = one_of(WORDS)
+PART = re.compile(rf"\s*(?:(?P<word>{WORD_PATTERN})|(?P<count>.+?)\s*(?P<unit>{one_of(UNITS)}))\s*")
 WORD = re.compile(rf"\s*(?P<word>{WORD_PATTERN})\s*")
 HALF = re.compile(r"반(?![가-힣])\s*")
 DURATION = re.compile(r"(?:간|\s*동안)$")
 UNIT_SPELLINGS = tuple(sorted(UNITS, key=len, reverse=True))
-
-
-def _count(text: str, whole: str) -> int:
-    try:
-        reading = number.parse(text)
-    except ValueError:
-        raise ValueError(f"{MODULE}: text: {whole!r} has no count in {text!r}") from None
-    value = reading.value
-    if not reading.exact:
-        raise ValueError(f"{MODULE}: text: {whole!r} needs an exact count, not {text!r}")
-    if value != value.to_integral_value() or value < 0:
-        raise ValueError(f"{MODULE}: text: {whole!r} needs whole counts, not {text!r}")
-    return int(value)
 
 
 def _spaced(text: str, end: int) -> int:
@@ -78,19 +65,13 @@ def _parts_at(text: str, position: int) -> Iterator[tuple[tuple[Part, ...], int]
         for spelling in UNIT_SPELLINGS:
             if not text.startswith(spelling, at):
                 continue
-            count = text[position:at].strip()
             try:
-                reading = number.parse(count) if count else None
+                count = whole_count(MODULE, number.parse, text[position:at].strip(), text)
             except ValueError:
-                continue
-            if reading is None or not reading.exact:
-                continue
-            value = reading.value
-            if value != value.to_integral_value() or value < 0:
                 continue
             unit, field, size = UNITS[spelling]
             end = _spaced(text, at + len(spelling))
-            part = (unit, field, int(value) * size)
+            part = (unit, field, count * size)
             half = HALF.match(text, end)
             if half is not None and unit in HALVES:
                 yield (part, HALVES[unit]), half.end()
@@ -118,7 +99,7 @@ def _explain(text: str, whole: str) -> None:
             break
         if part.group("word") is None:
             unit = UNITS[part.group("unit")][0]
-            _count(part.group("count"), whole)
+            whole_count(MODULE, number.parse, part.group("count"), whole)
         else:
             unit = WORDS[part.group("word")][0]
         if unit in seen:

@@ -1,13 +1,13 @@
 import re
 from collections.abc import Callable, Mapping
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from types import MappingProxyType
 from typing import Any
 
 from motif.packs.ko import number, period
 from motif.packs.ko._shared.dates import MONTHS_PER_YEAR, day_in_month, in_week, shifted
 from motif.packs.ko._shared.digits import ascii_digits
-from motif.packs.ko._shared.limits import MAX_VALUE_LENGTH
+from motif.packs.ko._shared.limits import resolve_text
 from motif.packs.ko._shared.text import one_of
 
 MODULE = "packs/ko/date.py"
@@ -182,13 +182,10 @@ def _continued(expression: str, found: re.Match[str]) -> bool:
 
 def resolve(expression: str, today: date) -> date | None:
     """The one date the expression names, or None to leave it to the model."""
-    if not isinstance(expression, str):
-        raise ValueError(f"{MODULE}: expression: must be a string")
-    if not isinstance(today, date) or isinstance(today, datetime):
-        raise ValueError(f"{MODULE}: today: must be a date")
-    if len(expression) > MAX_VALUE_LENGTH:
+    text = resolve_text(MODULE, expression, today)
+    if text is None:
         return None
-    expression = ascii_digits(expression)
+    expression = ascii_digits(text)
     found = list(DATE_EXPRESSION.finditer(expression))
     if len(found) != 1 or UNMODELLED_QUALIFIER.match(expression, found[0].end()):
         return None

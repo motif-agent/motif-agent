@@ -242,8 +242,7 @@ def _decoded(text: object) -> bytes | None:
 
 
 def _identity(route: Route | RouteKey, occurrence: int) -> RouteKey:
-    if type(occurrence) is not int or occurrence < 0:
-        raise ValueError(f"{MODULE}: occurrence: must be an integer of at least 0")
+    require_count(MODULE, "occurrence", occurrence)
     return route_key(route)
 
 
@@ -253,15 +252,14 @@ def _stored_identity(document: dict[str, object]) -> tuple[RouteKey, int]:
             f"{MODULE}: recording format {document.get('format')!r} is not "
             f"{RECORDING_FORMAT}; recordings without a route are no longer read, record again"
         )
-    route, occurrence = document["route"], document["occurrence"]
+    route = document["route"]
+    occurrence = require_count(MODULE, "occurrence", document["occurrence"])
     if (
         not isinstance(route, list)
         or len(route) != ROUTE_PARTS
         or not all(isinstance(part, str) for part in route)
     ):
         raise ValueError(f"{MODULE}: route must be [kind, resource, action]")
-    if type(occurrence) is not int or occurrence < 0:
-        raise ValueError(f"{MODULE}: occurrence must be an integer of at least 0")
     return (route[0], route[1], route[2]), occurrence
 
 

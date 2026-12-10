@@ -280,5 +280,7 @@ def test_a_sign_before_a_currency_symbol_negates_the_amount() -> None:
 
 def test_full_width_digits_are_read_and_other_scripts_are_refused() -> None:
     assert number.parse("３ million").value == Decimal("3000000")
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match=r"^packs/en/number.py: text: '٣ million' is not an English"
+    ):
         number.parse("٣ million")

@@ -357,7 +357,9 @@ def test_full_width_digits_are_read_and_other_scripts_are_refused() -> None:
     assert number.parse("３억").value == Decimal("300000000")
     [found] = number.extract("가격 １,５００만 원")
     assert (found.value, found.start, found.end) == (Decimal("15000000"), 3, 9)
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match=r"^packs/ko/number.py: text: '٣억' is not a Korean number$"
+    ):
         number.parse("٣억")
 
 

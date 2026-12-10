@@ -10,41 +10,22 @@ from motif.agent.blocks.repository.provider import ResponseInvalid
 from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.rerank import MAX_DOCUMENTS, RerankProvider, rerank
 from motif.agent.blocks.retrieve import retrieve
-from motif.agent.core.audit import AuditRecordInvalid, AuditUnavailable
 from motif.agent.core.checks import require_count
-from motif.agent.core.digest import UnverifiableValue
-from motif.agent.core.mediation.authorization import ApprovalError, ApprovalStateInvalid
-from motif.agent.core.mediation.kernel import MediationDenied
-from motif.agent.core.mediation.labels import LabelError
-from motif.agent.core.mediation.principal import DelegationError
-from motif.agent.core.policy.bundle import PolicyStateInvalid
-from motif.agent.core.runs.run_identity import RunAdmissionRefused, RunNotOpen
-from motif.agent.sdk import Context, SdkError, SecurityConfigurationError, block
+from motif.agent.sdk import Context, SdkError, block
 
 __all__ = ["SearchFailed", "SearchResults", "SourceFailure", "hybrid_search"]
 
 MODULE = "recipes/hybrid_search.py"
 CANDIDATES_PER_RESULT = 4
-RUNTIME_FAILURES: tuple[type[BaseException], ...] = (
-    MediationDenied,
-    AuditUnavailable,
-    AuditRecordInvalid,
-    LabelError,
-    DelegationError,
-    ApprovalError,
-    ApprovalStateInvalid,
-    PolicyStateInvalid,
-    SecurityConfigurationError,
-    RunNotOpen,
-    RunAdmissionRefused,
-    UnverifiableValue,
-)
+RUNTIME_PACKAGE = "motif.agent"
 
 
 def is_source_failure(error: Exception) -> bool:
-    if isinstance(error, RUNTIME_FAILURES):
-        return False
-    return not isinstance(error, SdkError) or isinstance(error, ResponseInvalid)
+    """A malformed response or an error class defined outside ``motif.agent``; others propagate."""
+    if isinstance(error, ResponseInvalid):
+        return True
+    module = type(error).__module__
+    return module != RUNTIME_PACKAGE and not module.startswith(f"{RUNTIME_PACKAGE}.")
 
 
 @dataclass(frozen=True)

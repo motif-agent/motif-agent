@@ -1,18 +1,8 @@
-from collections.abc import Mapping
-from typing import Any
+import json
+from collections.abc import Awaitable, Callable, Mapping
+from typing import Any, Protocol
 
-from motif.agent.ext.integrations.providers.contract import (
-    Completion,
-    ModelRefused,
-    ModelRequestLike,
-    checked_options,
-    positive_timeout,
-    reply_object,
-    schema_instruction,
-    texts_of,
-    user_content,
-    with_usage,
-)
+from motif.agent.core.digest import json_object_in
 from motif.agent.sdk.errors import install_hint
 
 MODULE = "ext/integrations/providers/openai.py"
@@ -53,28 +43,78 @@ EMBEDDING_RESERVED_OPTIONS = frozenset({"model", "input"})
 DEFAULT_TIMEOUT_SECONDS = 60.0
 
 
+class ModelRequestLike(Protocol):
+    @property
+    def instruction(self) -> str: ...
+
+    @property
+    def input(self) -> Any: ...
+
+    @property
+    def parameters(self) -> Mapping[str, Any]: ...
+
+
+Completion = Callable[[ModelRequestLike], Awaitable[dict[str, Any]]]
+
+
+class ModelRefused(Exception): ...
+
+
+def _checked_options(
+    options: Mapping[str, Any] | None, reserved: frozenset[str], plain: frozenset[str]
+) -> dict[str, Any]:
+    chosen = dict(options or {})
+    collisions = sorted(reserved & set(chosen))
+    if collisions:
+        raise TypeError(f"{MODULE}: options: reserved keys {collisions}")
+    beyond = sorted(set(chosen) - plain)
+    if beyond:
+        raise TypeError(
+            f"{MODULE}: options: {beyond} are not settings of a plain model call; "
+            "a provider sends one request and returns one reply"
+        )
+    return chosen
+
+
+def _schema_instruction(instruction: str, schema: Mapping[str, Any] | None) -> str:
+    if schema is None:
+        return instruction
+    rendered = json.dumps(dict(schema), ensure_ascii=False, sort_keys=True)
+    rule = (
+        f"Reply with one JSON object and nothing else. It must match this JSON Schema: {rendered}"
+    )
+    return f"{instruction}\n\n{rule}" if instruction else rule
+
+
+def _with_usage(reply: dict[str, Any], input_tokens: int, output_tokens: int) -> dict[str, Any]:
+    return {**reply, "usage": {"input_tokens": input_tokens, "output_tokens": output_tokens}}
+
+
 def openai_client(
     *,
     base_url: str | None = None,
     api_key: str | None = None,
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
 ) -> AsyncOpenAI:
-    timeout = positive_timeout(MODULE, timeout_seconds)
-    return AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
+    if timeout_seconds <= 0:
+        raise ValueError(f"{MODULE}: timeout_seconds: must be positive")
+    return AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout_seconds)
 
 
 def openai_completion(
     client: AsyncOpenAI, model: str, *, options: Mapping[str, Any] | None = None
 ) -> Completion:
-    chosen = checked_options(MODULE, options, CHAT_RESERVED_OPTIONS, PLAIN_COMPLETION_OPTIONS)
+    chosen = _checked_options(options, CHAT_RESERVED_OPTIONS, PLAIN_COMPLETION_OPTIONS)
 
     async def complete(request: ModelRequestLike) -> dict[str, Any]:
         messages: list[ChatCompletionMessageParam] = []
         schema = getattr(request, "response_schema", None)
-        instruction = schema_instruction(request.instruction, schema)
+        instruction = _schema_instruction(request.instruction, schema)
         if instruction:
             messages.append({"role": "system", "content": instruction})
-        messages.append({"role": "user", "content": user_content(request)})
+        body = {"input": request.input, "parameters": dict(request.parameters)}
+        content = json.dumps(body, ensure_ascii=False, sort_keys=True)
+        messages.append({"role": "user", "content": content})
         options = dict(chosen)
         if schema is not None and "response_format" not in options:
             options["response_format"] = {
@@ -87,10 +127,12 @@ def openai_completion(
         message = response.choices[0].message
         if getattr(message, "refusal", None):
             raise ModelRefused(f"{MODULE}: reply: the model refused the request")
-        reply = reply_object(message.content or "")
+        text = message.content or ""
+        found = json_object_in(text)
+        reply = {"text": text} if found is None else found
         if response.usage is None:
             return reply
-        return with_usage(reply, response.usage.prompt_tokens, response.usage.completion_tokens)
+        return _with_usage(reply, response.usage.prompt_tokens, response.usage.completion_tokens)
 
     return complete
 
@@ -98,17 +140,19 @@ def openai_completion(
 def openai_embedding(
     client: AsyncOpenAI, model: str, *, options: Mapping[str, Any] | None = None
 ) -> Completion:
-    chosen = checked_options(MODULE, options, EMBEDDING_RESERVED_OPTIONS, PLAIN_EMBEDDING_OPTIONS)
+    chosen = _checked_options(options, EMBEDDING_RESERVED_OPTIONS, PLAIN_EMBEDDING_OPTIONS)
 
     async def embed(request: ModelRequestLike) -> dict[str, Any]:
-        texts = texts_of(MODULE, request)
+        texts = request.input
+        if not isinstance(texts, list) or not all(isinstance(text, str) for text in texts):
+            raise ValueError(f"{MODULE}: embedding: input must be a list of strings")
         response = await client.embeddings.create(model=model, input=texts, **chosen)
         ordered = sorted(response.data, key=lambda item: item.index)
         vectors: dict[str, Any] = {"vectors": [list(item.embedding) for item in ordered]}
         usage: Usage | None = response.usage
         if usage is None:
             return vectors
-        return with_usage(vectors, usage.prompt_tokens, 0)
+        return _with_usage(vectors, usage.prompt_tokens, 0)
 
     return embed
 

@@ -3085,46 +3085,6 @@
    "event:positional_or_keyword"
   ]
  },
- "motif.agent.ext.integrations.providers.contract": {
-  "Completion": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "ModelRefused": "callable",
-  "ModelRequestLike": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "checked_options": [
-   "module:positional_or_keyword",
-   "options:positional_or_keyword",
-   "reserved:positional_or_keyword",
-   "plain:positional_or_keyword"
-  ],
-  "positive_timeout": [
-   "module:positional_or_keyword",
-   "seconds:positional_or_keyword"
-  ],
-  "reply_object": [
-   "text:positional_or_keyword"
-  ],
-  "schema_instruction": [
-   "instruction:positional_or_keyword",
-   "schema:positional_or_keyword"
-  ],
-  "texts_of": [
-   "module:positional_or_keyword",
-   "request:positional_or_keyword"
-  ],
-  "user_content": [
-   "request:positional_or_keyword"
-  ],
-  "with_usage": [
-   "reply:positional_or_keyword",
-   "input_tokens:positional_or_keyword",
-   "output_tokens:positional_or_keyword"
-  ]
- },
  "motif.agent.ext.integrations.providers.openai": {
   "ModelRefused": "callable",
   "openai_client": [

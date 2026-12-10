@@ -139,3 +139,30 @@ def test_a_title_or_summary_of_several_lines_is_refused_before_anything_is_writt
     assert problem in capsys.readouterr().err
     assert (copy / "pyproject.toml").read_text(encoding="utf-8") == before
     assert not (copy / "packs" / "language" / "ja").exists()
+
+
+def test_a_shared_pack_sets_the_flag_and_links_the_shared_code(
+    copy: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    arguments = ["ja", "--group", "language", "--shared", "--root", str(copy), "--no-lock"]
+    assert new_pack.main(arguments) == 0
+    project = copy / "packs" / "language" / "ja"
+    settings = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
+    assert settings["tool"]["motif"] == {"shared": True}
+    shared = copy / "packs" / "_shared"
+    links = {
+        project / "src" / "motif" / "packs" / "ja" / "_shared": shared / "code",
+        project / "tests" / "shared": shared / "tests",
+    }
+    for link, target in links.items():
+        assert link.is_symlink() and link.resolve() == target.resolve()
+        assert not link.readlink().is_absolute()
+    assert "check_shared.py" in capsys.readouterr().out
+
+
+def test_a_pack_without_shared_has_no_flag_and_no_links(copy: Path) -> None:
+    assert new_pack.main(["ja", "--group", "language", "--root", str(copy), "--no-lock"]) == 0
+    project = copy / "packs" / "language" / "ja"
+    settings = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
+    assert "motif" not in settings.get("tool", {})
+    assert not (project / "tests" / "shared").is_symlink()

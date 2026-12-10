@@ -1,6 +1,7 @@
 """Scaffold packs/<group>/<name>/ as a new distribution and register it with the core."""
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -83,6 +84,11 @@ pack = Pack("{name}", group="{group}"{codes}, license="Apache-2.0")
 
 __all__ = ["pack"]
 '''
+
+SHARED = """
+[tool.motif]
+shared = true
+"""
 
 GLOSSARY_GROUPS = frozenset({"locale", "domain", "governance"})
 GLOSSARY = '''"""The source terms behind the {name} pack's names, and the words its names avoid."""
@@ -186,6 +192,7 @@ def scaffold(
     title: str | None = None,
     summary: str | None = None,
     languages: list[str] | None = None,
+    shared: bool = False,
 ) -> Path:
     """Write the pack project and register it in the root pyproject; returns its folder."""
     spoken, locales = codes(name, group, languages or [])
@@ -223,7 +230,8 @@ def scaffold(
         "languages_tuple": repr(tuple(spoken)).replace("'", '"'),
         "locales_tuple": repr(tuple(locales)).replace("'", '"'),
     }
-    (project / "pyproject.toml").write_text(PYPROJECT.format(**fields), encoding="utf-8")
+    settings = PYPROJECT.format(**fields) + (SHARED if shared else "")
+    (project / "pyproject.toml").write_text(settings, encoding="utf-8")
     (project / "README.md").write_text(README.format(**fields), encoding="utf-8")
     shutil.copyfile(root / "LICENSE", project / "LICENSE")
     (source / "__init__.py").write_text(INIT.format(**fields), encoding="utf-8")
@@ -233,8 +241,20 @@ def scaffold(
         (source / "glossary.py").write_text(GLOSSARY.format(**fields), encoding="utf-8")
         test = project / "tests" / f"test_{name}_glossary.py"
         test.write_text(GLOSSARY_TEST.format(**fields), encoding="utf-8")
+    if shared:
+        link_shared(root, source, project / "tests")
     path.write_text(updated, encoding="utf-8")
     return project
+
+
+def link_shared(root: Path, source: Path, tests: Path) -> None:
+    """The links ``scripts/check_shared.py --link`` makes: shared code and its tests."""
+    shared = root / "packs" / "_shared"
+    for link, target in (
+        (source / "_shared", shared / "code"),
+        (tests / "shared", shared / "tests"),
+    ):
+        link.symlink_to(os.path.relpath(target, link.parent), target_is_directory=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -245,6 +265,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--summary", help="what the pack reads or checks, for the README")
     parser.add_argument(
         "--languages", default="", help="for a locale pack: comma-separated language codes"
+    )
+    parser.add_argument(
+        "--shared", action="store_true", help="use packs/_shared: set the flag and make the links"
     )
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--no-lock", action="store_true", help="do not run uv lock and uv sync")
@@ -257,12 +280,15 @@ def main(argv: list[str] | None = None) -> int:
             title=options.title,
             summary=options.summary,
             languages=[code for code in options.languages.split(",") if code],
+            shared=options.shared,
         )
     except ValueError as error:
         print(f"FAIL {error}", file=sys.stderr)
         return 1
     print(f"ok  created {project.relative_to(options.root).as_posix()}")
     print(f"ok  added the {options.name} extra, all, workspace source, dev dependency, mypy path")
+    if options.shared:
+        print("ok  linked packs/_shared; uv run python scripts/check_shared.py checks the links")
     if not options.no_lock:
         subprocess.run(["uv", "lock"], cwd=options.root, check=True)
         subprocess.run(["uv", "sync"], cwd=options.root, check=True)

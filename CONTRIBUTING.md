@@ -403,7 +403,8 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ### 새 팩 체크리스트
 
-1. `uv run python scripts/new_pack.py <이름> --group <그룹> --title <이름> --summary <하는 일>`(`locale` 팩은 `--languages <코드,...>`도)
+1. `uv run python scripts/new_pack.py <이름> --group <그룹> --title <이름> --summary <하는 일>`(`locale` 팩은 `--languages <코드,...>`도, `packs/_shared`를 쓰는 팩은 `--shared`도)
+   - `--shared`는 `[tool.motif] shared = true`와 두 링크를 만듭니다. 이미 있는 팩에 공용 코드를 들이면 플래그를 적고 `uv run python scripts/check_shared.py --link`를 실행합니다.
 2. 주제 모듈, `_tools.py`, `profile`을 채우고 `packs/<그룹>/<팩>/tests/`에 테스트를 둡니다(커버리지 100%). `locale`, `domain`, `governance` Pack은 생성된 `glossary.py`에 원어 용어를 적습니다.
 3. `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`로 스냅샷을 갱신하고, 패키징 테스트의 팩 목록에 추가합니다.
 4. `make quality`, `uv run python scripts/test_pack.py <이름>`, `make dist-check`가 통과하는지 확인합니다.

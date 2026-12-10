@@ -1,4 +1,4 @@
-# motif-pack-cn
+# motif.packs.cn
 
 China locale pack for [motif-agent](https://github.com/motif-agent/motif-agent): Chinese identifiers, phone numbers, postal codes and PII patterns.
 
@@ -10,4 +10,4 @@ pip install "motif-agent[cn]"
 from motif.packs import cn
 ```
 
-The pack is released together with `motif-agent` and requires the same version.
+The pack ships inside `motif-agent`; the `cn` extra adds only the third-party packages it needs.

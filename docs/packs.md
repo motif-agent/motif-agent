@@ -16,35 +16,37 @@ The order is always: the caller's argument, then the profile, then the block's d
 
 ## Install
 
-Each pack is its own distribution, released with the core at the same version. Pick packs as
-extras of the core; the import path stays `motif.packs.<pack>`.
+Every pack ships inside the `motif-agent` distribution, so the core version is the pack version.
+Name a pack as an extra of the core to install the third-party packages it needs; the import path
+is `motif.packs.<pack>`. Without its extra, such a pack raises `ImportError` when it reaches
+for the missing package.
 
-| Pack | Install | Distribution |
+| Pack | Install | Adds |
 |---|---|---|
-| `ko` | `pip install "motif-agent[ko]"` | `motif-pack-ko` |
-| `zh` | `pip install "motif-agent[zh]"` | `motif-pack-zh` |
-| `en` | `pip install "motif-agent[en]"` | `motif-pack-en` |
-| `kr` | `pip install "motif-agent[kr]"` | `motif-pack-kr` |
-| `cn` | `pip install "motif-agent[cn]"` | `motif-pack-cn` |
-| `us` | `pip install "motif-agent[us]"` | `motif-pack-us` |
-| `ja` | `pip install "motif-agent[ja]"` | `motif-pack-ja` |
-| `jp` | `pip install "motif-agent[jp]"` | `motif-pack-jp` |
-| `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
-| `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
-| `xlsx` | `pip install "motif-agent[xlsx]"` | `motif-pack-xlsx` |
-| `docx` | `pip install "motif-agent[docx]"` | `motif-pack-docx` |
-| `pptx` | `pip install "motif-agent[pptx]"` | `motif-pack-pptx` |
-| `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
-| `ecos` | `pip install "motif-agent[ecos]"` | `motif-pack-ecos` |
-| `kosis` | `pip install "motif-agent[kosis]"` | `motif-pack-kosis` |
-| `business` | `pip install "motif-agent[business]"` | `motif-pack-business` |
-| `privacy` | `pip install "motif-agent[privacy]"` | `motif-pack-privacy` |
-| `antimoneylaundering` | `pip install "motif-agent[antimoneylaundering]"` | `motif-pack-antimoneylaundering` |
-| `pdf` | `pip install "motif-agent[pdf]"` | `motif-pack-pdf` |
-| `iso20022` | `pip install "motif-agent[iso20022]"` | `motif-pack-iso20022` |
+| `ko` | `pip install "motif-agent[ko]"` | nothing |
+| `zh` | `pip install "motif-agent[zh]"` | nothing |
+| `en` | `pip install "motif-agent[en]"` | nothing |
+| `kr` | `pip install "motif-agent[kr]"` | nothing |
+| `cn` | `pip install "motif-agent[cn]"` | nothing |
+| `us` | `pip install "motif-agent[us]"` | nothing |
+| `ja` | `pip install "motif-agent[ja]"` | nothing |
+| `jp` | `pip install "motif-agent[jp]"` | nothing |
+| `finance` | `pip install "motif-agent[finance]"` | nothing |
+| `hwpx` | `pip install "motif-agent[hwpx]"` | nothing |
+| `xlsx` | `pip install "motif-agent[xlsx]"` | nothing |
+| `docx` | `pip install "motif-agent[docx]"` | nothing |
+| `pptx` | `pip install "motif-agent[pptx]"` | nothing |
+| `dart` | `pip install "motif-agent[dart]"` | `httpx2` |
+| `ecos` | `pip install "motif-agent[ecos]"` | `httpx2` |
+| `kosis` | `pip install "motif-agent[kosis]"` | `httpx2` |
+| `business` | `pip install "motif-agent[business]"` | `httpx2` |
+| `privacy` | `pip install "motif-agent[privacy]"` | nothing |
+| `antimoneylaundering` | `pip install "motif-agent[antimoneylaundering]"` | nothing |
+| `pdf` | `pip install "motif-agent[pdf]"` | `pypdf[crypto]` |
+| `iso20022` | `pip install "motif-agent[iso20022]"` | nothing |
 
-Combine them (`motif-agent[ko,kr,finance]`) or take every pack with `motif-agent[all]`.
-`motif-agent pack list` shows the installed packs.
+Combine them (`motif-agent[ko,kr,finance]`) or take the dependencies of every pack with
+`motif-agent[all]`. `motif-agent pack list` shows the installed packs.
 
 ## Languages: `ko`, `zh`, `en`
 

@@ -1,4 +1,4 @@
-# motif-pack-ecos
+# motif.packs.ecos
 
 ECOS integration pack for [motif-agent](https://github.com/motif-agent/motif-agent): statistics of the Bank of Korea from the ECOS Open API.
 
@@ -10,4 +10,4 @@ pip install "motif-agent[ecos]"
 from motif.packs import ecos
 ```
 
-The pack is released together with `motif-agent` and requires the same version.
+The pack ships inside `motif-agent`; the `ecos` extra adds only the third-party packages it needs.

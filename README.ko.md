@@ -34,8 +34,8 @@ Motif는 Python 에이전트 런타임입니다. Motif를 거치는 모델·도�
 python -m pip install motif-agent==0.3.0
 ```
 
-코어만 설치됩니다. 팩은 extra로 고릅니다. 예: `python -m pip install "motif-agent[ko,finance]==0.3.0"`.
-`[all]`은 모든 팩을 설치합니다([docs/packs.ko.md](docs/packs.ko.md) 참고).
+코어와 모든 팩이 설치됩니다. 쓰는 팩은 extra로 적어 그 팩의 서드파티 의존성도 함께 설치합니다. 예: `python -m pip install "motif-agent[ko,pdf]==0.3.0"`.
+`[all]`은 모든 팩의 의존성을 설치합니다([docs/packs.ko.md](docs/packs.ko.md) 참고).
 
 `first_run.py`로 저장한 뒤 `python first_run.py`를 실행하세요. API 키는 필요 없습니다.
 

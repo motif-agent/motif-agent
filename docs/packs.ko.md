@@ -15,34 +15,35 @@ app.include(ko.pack)  # tools ko.number.parse, ko.period.parse, ...
 
 ## 설치
 
-팩은 각각 별도 배포본이고, 코어와 같은 버전으로 함께 릴리스됩니다. 코어의 extra로 고르며,
-import 경로는 `motif.packs.<팩>` 그대로입니다.
+모든 팩은 `motif-agent` 배포본 안에 들어 있어 코어 버전이 곧 팩 버전입니다. 쓰는 팩을 코어의
+extra로 적으면 그 팩에 필요한 서드파티 패키지가 함께 설치되고, import 경로는 `motif.packs.<팩>`입니다.
+extra 없이 설치한 팩은 빠진 패키지가 필요한 순간에 `ImportError`를 냅니다.
 
-| 팩 | 설치 | 배포본 |
+| 팩 | 설치 | 추가로 설치되는 것 |
 |---|---|---|
-| `ko` | `pip install "motif-agent[ko]"` | `motif-pack-ko` |
-| `zh` | `pip install "motif-agent[zh]"` | `motif-pack-zh` |
-| `en` | `pip install "motif-agent[en]"` | `motif-pack-en` |
-| `kr` | `pip install "motif-agent[kr]"` | `motif-pack-kr` |
-| `cn` | `pip install "motif-agent[cn]"` | `motif-pack-cn` |
-| `us` | `pip install "motif-agent[us]"` | `motif-pack-us` |
-| `ja` | `pip install "motif-agent[ja]"` | `motif-pack-ja` |
-| `jp` | `pip install "motif-agent[jp]"` | `motif-pack-jp` |
-| `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
-| `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
-| `xlsx` | `pip install "motif-agent[xlsx]"` | `motif-pack-xlsx` |
-| `docx` | `pip install "motif-agent[docx]"` | `motif-pack-docx` |
-| `pptx` | `pip install "motif-agent[pptx]"` | `motif-pack-pptx` |
-| `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
-| `ecos` | `pip install "motif-agent[ecos]"` | `motif-pack-ecos` |
-| `kosis` | `pip install "motif-agent[kosis]"` | `motif-pack-kosis` |
-| `business` | `pip install "motif-agent[business]"` | `motif-pack-business` |
-| `privacy` | `pip install "motif-agent[privacy]"` | `motif-pack-privacy` |
-| `antimoneylaundering` | `pip install "motif-agent[antimoneylaundering]"` | `motif-pack-antimoneylaundering` |
-| `pdf` | `pip install "motif-agent[pdf]"` | `motif-pack-pdf` |
-| `iso20022` | `pip install "motif-agent[iso20022]"` | `motif-pack-iso20022` |
+| `ko` | `pip install "motif-agent[ko]"` | 없음 |
+| `zh` | `pip install "motif-agent[zh]"` | 없음 |
+| `en` | `pip install "motif-agent[en]"` | 없음 |
+| `kr` | `pip install "motif-agent[kr]"` | 없음 |
+| `cn` | `pip install "motif-agent[cn]"` | 없음 |
+| `us` | `pip install "motif-agent[us]"` | 없음 |
+| `ja` | `pip install "motif-agent[ja]"` | 없음 |
+| `jp` | `pip install "motif-agent[jp]"` | 없음 |
+| `finance` | `pip install "motif-agent[finance]"` | 없음 |
+| `hwpx` | `pip install "motif-agent[hwpx]"` | 없음 |
+| `xlsx` | `pip install "motif-agent[xlsx]"` | 없음 |
+| `docx` | `pip install "motif-agent[docx]"` | 없음 |
+| `pptx` | `pip install "motif-agent[pptx]"` | 없음 |
+| `dart` | `pip install "motif-agent[dart]"` | `httpx2` |
+| `ecos` | `pip install "motif-agent[ecos]"` | `httpx2` |
+| `kosis` | `pip install "motif-agent[kosis]"` | `httpx2` |
+| `business` | `pip install "motif-agent[business]"` | `httpx2` |
+| `privacy` | `pip install "motif-agent[privacy]"` | 없음 |
+| `antimoneylaundering` | `pip install "motif-agent[antimoneylaundering]"` | 없음 |
+| `pdf` | `pip install "motif-agent[pdf]"` | `pypdf[crypto]` |
+| `iso20022` | `pip install "motif-agent[iso20022]"` | 없음 |
 
-여러 팩은 `motif-agent[ko,kr,finance]`처럼 함께 고르고, `motif-agent[all]`은 모든 팩을 설치합니다.
+여러 팩은 `motif-agent[ko,kr,finance]`처럼 함께 고르고, `motif-agent[all]`은 모든 팩의 의존성을 설치합니다.
 `motif-agent pack list`로 설치된 팩을 확인합니다.
 
 ## 언어: `ko`, `zh`, `en`

@@ -1,4 +1,4 @@
-# motif-pack-business
+# motif.packs.business
 
 Business registration integration pack for [motif-agent](https://github.com/motif-agent/motif-agent): registration status and authenticity of Korean business numbers from the National Tax Service.
 
@@ -10,4 +10,4 @@ pip install "motif-agent[business]"
 from motif.packs import business
 ```
 
-The pack is released together with `motif-agent` and requires the same version.
+The pack ships inside `motif-agent`; the `business` extra adds only the third-party packages it needs.

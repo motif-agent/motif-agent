@@ -1,4 +1,4 @@
-# motif-pack-privacy
+# motif.packs.privacy
 
 Privacy governance pack for [motif-agent](https://github.com/motif-agent/motif-agent): personal information retention periods and destruction duties.
 
@@ -10,4 +10,4 @@ pip install "motif-agent[privacy]"
 from motif.packs import privacy
 ```
 
-The pack is released together with `motif-agent` and requires the same version.
+The pack ships inside `motif-agent`; the `privacy` extra adds only the third-party packages it needs.

@@ -1,4 +1,4 @@
-# motif-pack-ja
+# motif.packs.ja
 
 Japanese language pack for [motif-agent](https://github.com/motif-agent/motif-agent): numbers, era dates, periods, quantities and kana normalization in Japanese.
 
@@ -10,4 +10,4 @@ pip install "motif-agent[ja]"
 from motif.packs import ja
 ```
 
-The pack is released together with `motif-agent` and requires the same version.
+The pack ships inside `motif-agent`; the `ja` extra adds only the third-party packages it needs.

@@ -1,4 +1,4 @@
-# motif-pack-docx
+# motif.packs.docx
 
 DOCX format pack for [motif-agent](https://github.com/motif-agent/motif-agent): text, headings, lists and tables from Office Open XML word processing documents.
 
@@ -10,4 +10,4 @@ pip install "motif-agent[docx]"
 from motif.packs import docx
 ```
 
-The pack is released together with `motif-agent` and requires the same version.
+The pack ships inside `motif-agent`; the `docx` extra adds only the third-party packages it needs.

@@ -35,11 +35,14 @@ def test_motif_and_motif_packs_stay_shared_namespace_packages() -> None:
     assert not list((ROOT / "src" / "motif" / "packs").rglob("*.py"))
 
 
-def test_the_workspace_holds_the_seven_packs_in_their_groups() -> None:
+def test_the_workspace_holds_every_pack_in_its_group() -> None:
     assert [(pack.group, pack.name) for pack in PACKS] == [
         ("domain", "finance"),
         ("format", "hwpx"),
+        ("integration", "business"),
         ("integration", "dart"),
+        ("integration", "ecos"),
+        ("integration", "kosis"),
         ("language", "en"),
         ("language", "ko"),
         ("language", "zh"),
@@ -51,7 +54,7 @@ def test_the_workspace_holds_the_seven_packs_in_their_groups() -> None:
 def test_every_pack_is_a_distribution_of_the_core_version(pack: workspace.PackProject) -> None:
     found = pyproject(pack)
     meta = found["project"]
-    extra = ["httpx2>=2,<3"] if pack.name == "dart" else []
+    extra = ["httpx2>=2,<3"] if pack.group == "integration" else []
     assert meta["name"] == f"motif-pack-{pack.name}"
     assert meta["version"] == VERSION
     assert meta["description"]

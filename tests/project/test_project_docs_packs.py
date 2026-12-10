@@ -111,6 +111,8 @@ def test_every_pack_guide_name_resolves_and_every_shown_value_is_what_the_code_r
     name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("DART_API_KEY", "guide-key")
+    for variable in ("ECOS_API_KEY", "KOSIS_API_KEY", "DATA_GO_KR_SERVICE_KEY"):
+        monkeypatch.setenv(variable, "guidekey")
     assert run_guide(name) == CHECKED_CLAIMS
 
 

@@ -5027,6 +5027,110 @@
    "calls:keyword_only="
   ]
  },
+ "motif.packs.business": {
+  "KeyTransport": [
+   "key:positional_or_keyword=",
+   "upstream:keyword_only="
+  ],
+  "ORIGIN": "str",
+  "PROVIDER": "str",
+  "authenticity": "module",
+  "number": "module",
+  "pack": [
+   "block:business.authenticity.fetch",
+   "block:business.status.fetch",
+   "group:integration"
+  ],
+  "response": "module",
+  "status": "module",
+  "transport": "module"
+ },
+ "motif.packs.business.authenticity": {
+  "Authenticity": [
+   "number:positional_or_keyword",
+   "valid:positional_or_keyword",
+   "message:positional_or_keyword",
+   "status:positional_or_keyword"
+  ],
+  "PATH": "str",
+  "Registration": [
+   "number:positional_or_keyword",
+   "start:positional_or_keyword",
+   "representative:positional_or_keyword",
+   "name:positional_or_keyword=",
+   "corporate_number:positional_or_keyword="
+  ],
+  "VERDICTS": "mappingproxy",
+  "encode": [
+   "registrations:positional_or_keyword"
+  ],
+  "fetch": [
+   "ctx:positional_or_keyword",
+   "registrations:positional_or_keyword",
+   "provider:keyword_only="
+  ],
+  "parse": [
+   "payload:positional_or_keyword"
+  ]
+ },
+ "motif.packs.business.number": {
+  "normalize": [
+   "value:positional_or_keyword"
+  ],
+  "validate": [
+   "value:positional_or_keyword"
+  ]
+ },
+ "motif.packs.business.response": {
+  "OK": "str",
+  "ResponseError": [
+   "status:positional_or_keyword",
+   "message:positional_or_keyword"
+  ],
+  "extract": [
+   "payload:positional_or_keyword"
+  ]
+ },
+ "motif.packs.business.status": {
+  "MAX_NUMBERS": "int",
+  "PATH": "str",
+  "STATES": "frozenset",
+  "State": [
+   "values:var_positional"
+  ],
+  "Status": [
+   "number:positional_or_keyword",
+   "registered:positional_or_keyword",
+   "state:positional_or_keyword",
+   "state_name:positional_or_keyword",
+   "tax_type:positional_or_keyword",
+   "tax_type_name:positional_or_keyword",
+   "closed:positional_or_keyword",
+   "tax_type_changed:positional_or_keyword",
+   "invoice_applied:positional_or_keyword"
+  ],
+  "encode": [
+   "values:positional_or_keyword"
+  ],
+  "fetch": [
+   "ctx:positional_or_keyword",
+   "values:positional_or_keyword",
+   "provider:keyword_only="
+  ],
+  "parse": [
+   "payload:positional_or_keyword"
+  ]
+ },
+ "motif.packs.business.transport": {
+  "ENVIRONMENT": "str",
+  "KEY_PARAMETER": "str",
+  "KeyTransport": [
+   "key:positional_or_keyword=",
+   "upstream:keyword_only="
+  ],
+  "ORIGIN": "str",
+  "PROVIDER": "str"
+ },
  "motif.packs.dart": {
   "KeyTransport": [
    "key:positional_or_keyword=",
@@ -5159,6 +5263,191 @@
  "motif.packs.dart.transport": {
   "ENVIRONMENT": "str",
   "KEY_PARAMETER": "str",
+  "KeyTransport": [
+   "key:positional_or_keyword=",
+   "upstream:keyword_only="
+  ],
+  "ORIGIN": "str",
+  "PROVIDER": "str"
+ },
+ "motif.packs.ecos": {
+  "KeyTransport": [
+   "key:positional_or_keyword=",
+   "upstream:keyword_only="
+  ],
+  "ORIGIN": "str",
+  "PROVIDER": "str",
+  "indicator": "module",
+  "item": "module",
+  "pack": [
+   "block:ecos.indicator.fetch",
+   "block:ecos.item.fetch",
+   "block:ecos.series.fetch",
+   "block:ecos.table.fetch",
+   "group:integration"
+  ],
+  "response": "module",
+  "series": "module",
+  "table": "module",
+  "transport": "module"
+ },
+ "motif.packs.ecos.indicator": {
+  "Indicator": [
+   "group:positional_or_keyword",
+   "name:positional_or_keyword",
+   "value:positional_or_keyword",
+   "period:positional_or_keyword",
+   "unit:positional_or_keyword"
+  ],
+  "SERVICE": "str",
+  "encode": [
+   "language:keyword_only=",
+   "first:keyword_only=",
+   "count:keyword_only="
+  ],
+  "fetch": [
+   "ctx:positional_or_keyword",
+   "language:keyword_only=",
+   "first:keyword_only=",
+   "count:keyword_only=",
+   "provider:keyword_only="
+  ],
+  "parse": [
+   "payload:positional_or_keyword"
+  ]
+ },
+ "motif.packs.ecos.item": {
+  "Item": [
+   "table:positional_or_keyword",
+   "code:positional_or_keyword",
+   "name:positional_or_keyword",
+   "group:positional_or_keyword",
+   "group_name:positional_or_keyword",
+   "parent:positional_or_keyword",
+   "cycle:positional_or_keyword",
+   "start:positional_or_keyword",
+   "end:positional_or_keyword",
+   "unit:positional_or_keyword"
+  ],
+  "ItemPage": [
+   "items:positional_or_keyword",
+   "total_count:positional_or_keyword"
+  ],
+  "SERVICE": "str",
+  "encode": [
+   "code:positional_or_keyword",
+   "language:keyword_only=",
+   "first:keyword_only=",
+   "count:keyword_only="
+  ],
+  "fetch": [
+   "ctx:positional_or_keyword",
+   "code:positional_or_keyword",
+   "language:keyword_only=",
+   "first:keyword_only=",
+   "count:keyword_only=",
+   "provider:keyword_only="
+  ],
+  "parse": [
+   "payload:positional_or_keyword"
+  ]
+ },
+ "motif.packs.ecos.response": {
+  "NO_DATA": "str",
+  "ResponseError": [
+   "status:positional_or_keyword",
+   "message:positional_or_keyword"
+  ],
+  "STATUSES": "mappingproxy",
+  "extract": [
+   "payload:positional_or_keyword",
+   "service:positional_or_keyword"
+  ]
+ },
+ "motif.packs.ecos.series": {
+  "Cycle": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "Label": [
+   "code:positional_or_keyword",
+   "name:positional_or_keyword"
+  ],
+  "Observation": [
+   "code:positional_or_keyword",
+   "name:positional_or_keyword",
+   "items:positional_or_keyword",
+   "unit:positional_or_keyword",
+   "weight:positional_or_keyword",
+   "time:positional_or_keyword",
+   "value:positional_or_keyword"
+  ],
+  "PERIODS": "mappingproxy",
+  "SERVICE": "str",
+  "SeriesPage": [
+   "observations:positional_or_keyword",
+   "total_count:positional_or_keyword"
+  ],
+  "encode": [
+   "code:positional_or_keyword",
+   "cycle:positional_or_keyword",
+   "start:keyword_only",
+   "end:keyword_only",
+   "items:keyword_only=",
+   "language:keyword_only=",
+   "first:keyword_only=",
+   "count:keyword_only="
+  ],
+  "fetch": [
+   "ctx:positional_or_keyword",
+   "code:positional_or_keyword",
+   "cycle:positional_or_keyword",
+   "start:keyword_only",
+   "end:keyword_only",
+   "items:keyword_only=",
+   "language:keyword_only=",
+   "first:keyword_only=",
+   "count:keyword_only=",
+   "provider:keyword_only="
+  ],
+  "parse": [
+   "payload:positional_or_keyword"
+  ]
+ },
+ "motif.packs.ecos.table": {
+  "SERVICE": "str",
+  "Table": [
+   "code:positional_or_keyword",
+   "name:positional_or_keyword",
+   "parent:positional_or_keyword",
+   "cycle:positional_or_keyword",
+   "searchable:positional_or_keyword",
+   "organization:positional_or_keyword"
+  ],
+  "TablePage": [
+   "tables:positional_or_keyword",
+   "total_count:positional_or_keyword"
+  ],
+  "encode": [
+   "code:keyword_only=",
+   "language:keyword_only=",
+   "first:keyword_only=",
+   "count:keyword_only="
+  ],
+  "fetch": [
+   "ctx:positional_or_keyword",
+   "code:keyword_only=",
+   "language:keyword_only=",
+   "first:keyword_only=",
+   "count:keyword_only=",
+   "provider:keyword_only="
+  ],
+  "parse": [
+   "payload:positional_or_keyword"
+  ]
+ },
+ "motif.packs.ecos.transport": {
+  "ENVIRONMENT": "str",
   "KeyTransport": [
    "key:positional_or_keyword=",
    "upstream:keyword_only="
@@ -5430,6 +5719,131 @@
   "normalize": [
    "text:positional_or_keyword"
   ]
+ },
+ "motif.packs.kosis": {
+  "KeyTransport": [
+   "key:positional_or_keyword=",
+   "upstream:keyword_only="
+  ],
+  "ORIGIN": "str",
+  "PROVIDER": "str",
+  "data": "module",
+  "pack": [
+   "block:kosis.data.fetch",
+   "block:kosis.table.fetch",
+   "group:integration"
+  ],
+  "response": "module",
+  "table": "module",
+  "transport": "module"
+ },
+ "motif.packs.kosis.data": {
+  "CYCLES": "frozenset",
+  "Classification": [
+   "code:positional_or_keyword",
+   "name:positional_or_keyword",
+   "dimension:positional_or_keyword"
+  ],
+  "Cycle": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "Datum": [
+   "organization:positional_or_keyword",
+   "table:positional_or_keyword",
+   "table_name:positional_or_keyword",
+   "item:positional_or_keyword",
+   "item_name:positional_or_keyword",
+   "classifications:positional_or_keyword",
+   "unit:positional_or_keyword",
+   "cycle:positional_or_keyword",
+   "period:positional_or_keyword",
+   "text:positional_or_keyword",
+   "value:positional_or_keyword"
+  ],
+  "PATH": "str",
+  "encode": [
+   "organization:positional_or_keyword",
+   "table:positional_or_keyword",
+   "cycle:positional_or_keyword",
+   "items:keyword_only",
+   "levels:keyword_only",
+   "start:keyword_only=",
+   "end:keyword_only=",
+   "latest:keyword_only="
+  ],
+  "fetch": [
+   "ctx:positional_or_keyword",
+   "organization:positional_or_keyword",
+   "table:positional_or_keyword",
+   "cycle:positional_or_keyword",
+   "items:keyword_only",
+   "levels:keyword_only",
+   "start:keyword_only=",
+   "end:keyword_only=",
+   "latest:keyword_only=",
+   "provider:keyword_only="
+  ],
+  "parse": [
+   "payload:positional_or_keyword"
+  ]
+ },
+ "motif.packs.kosis.response": {
+  "NO_DATA": "str",
+  "ResponseError": [
+   "status:positional_or_keyword",
+   "message:positional_or_keyword"
+  ],
+  "STATUSES": "mappingproxy",
+  "extract": [
+   "payload:positional_or_keyword"
+  ]
+ },
+ "motif.packs.kosis.table": {
+  "ORDERS": "frozenset",
+  "Order": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "PATH": "str",
+  "Table": [
+   "organization:positional_or_keyword",
+   "organization_name:positional_or_keyword",
+   "table:positional_or_keyword",
+   "name:positional_or_keyword",
+   "survey:positional_or_keyword",
+   "start:positional_or_keyword",
+   "end:positional_or_keyword"
+  ],
+  "encode": [
+   "text:positional_or_keyword",
+   "organization:keyword_only=",
+   "order:keyword_only=",
+   "first:keyword_only=",
+   "count:keyword_only="
+  ],
+  "fetch": [
+   "ctx:positional_or_keyword",
+   "text:positional_or_keyword",
+   "organization:keyword_only=",
+   "order:keyword_only=",
+   "first:keyword_only=",
+   "count:keyword_only=",
+   "provider:keyword_only="
+  ],
+  "parse": [
+   "payload:positional_or_keyword"
+  ]
+ },
+ "motif.packs.kosis.transport": {
+  "ENVIRONMENT": "str",
+  "KEY_PARAMETER": "str",
+  "KeyTransport": [
+   "key:positional_or_keyword=",
+   "upstream:keyword_only="
+  ],
+  "ORIGIN": "str",
+  "PROVIDER": "str"
  },
  "motif.packs.kr": {
   "identifier": "module",

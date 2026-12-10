@@ -11,7 +11,7 @@ from motif.agent.core.digest import Snapshot, canonical_bytes, digest_of_bytes
 from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.runs.run_identity import OpenRuns, RunNotOpen
-from motif.agent.core.signing import SignatureVerifier, payload_signature_holds
+from motif.agent.core.signing import SignatureVerifier, key_state_of, payload_signature_holds
 from motif.agent.core.text import shortened
 
 MODULE = "core/assurance/receipt.py"
@@ -568,20 +568,28 @@ class ReceiptAuthority:
         return any(view.status_of(digest) is not EvidenceStatus.FRESH for digest in record.digests)
 
     def _signature_holds(self, receipt: Receipt) -> bool:
-        fingerprint = _signed_fingerprint(receipt)
-        if fingerprint is not None:
+        remembered = self._remembered_as(receipt)
+        if remembered is not None:
             with self._authenticated_lock:
-                if self._authenticated.get(receipt.tag) == fingerprint:
+                if self._authenticated.get(receipt.tag) == remembered:
                     return True
         holds = payload_signature_holds(
             self._verifier, lambda: signed_receipt_bytes(receipt), receipt.tag
         )
-        if holds and fingerprint is not None:
+        if holds and remembered is not None:
             with self._authenticated_lock:
                 if len(self._authenticated) >= AUTHENTICATED_CACHE_SIZE:
                     del self._authenticated[next(iter(self._authenticated))]
-                self._authenticated[receipt.tag] = fingerprint
+                self._authenticated[receipt.tag] = remembered
         return holds
+
+    def _remembered_as(self, receipt: Receipt) -> tuple[object, ...] | None:
+        """The cache entry for the receipt under the key state now; None when not cacheable."""
+        fingerprint = _signed_fingerprint(receipt)
+        if fingerprint is None:
+            return None
+        key_state = key_state_of(self._verifier, receipt.tag)
+        return None if key_state is None else (key_state, *fingerprint)
 
     def _set_signature_holds(self, sealed: SealedReceiptSet) -> bool:
         return payload_signature_holds(self._verifier, lambda: signed_set_bytes(sealed), sealed.tag)

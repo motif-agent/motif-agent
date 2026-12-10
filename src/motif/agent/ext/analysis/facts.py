@@ -28,6 +28,11 @@ from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 MODULE = "ext/analysis/facts.py"
 
 FOLLOWED_HELPER_DEPTH = 1
+FRAMEWORK_STRING_CONSTANTS = MappingProxyType({"MODEL_ACTION": MODEL_ACTION})
+VERIFICATION_CALL_KINDS = MappingProxyType(
+    {"invoke": OperationKind.MODEL_CALL, "lookup": OperationKind.INVOKE}
+)
+AGENT_DECORATOR = "agent"
 
 
 class AnalysisError(Exception): ...
@@ -114,9 +119,6 @@ def _string_literal(node: ast.expr | None, constants: dict[str, str]) -> str | N
     return None
 
 
-FRAMEWORK_STRING_CONSTANTS = MappingProxyType({"MODEL_ACTION": MODEL_ACTION})
-
-
 def _imported_framework_constants(node: ast.ImportFrom) -> dict[str, str]:
     if node.module is None or node.module.split(".")[:2] != ["motif", "agent"]:
         return {}
@@ -189,11 +191,6 @@ def _operand(call: ast.Call, position: int, name: str) -> ast.expr | None:
     return None
 
 
-VERIFICATION_CALL_KINDS = MappingProxyType(
-    {"invoke": OperationKind.MODEL_CALL, "lookup": OperationKind.INVOKE}
-)
-
-
 class FactCollector:
     def __init__(
         self,
@@ -207,7 +204,6 @@ class FactCollector:
         self._constants = constants
         self._helpers = helpers
         self._execution = execution
-        self._parallel_reasons = execution.parallel_reasons
         self._resolver = resolver
 
     def collect(
@@ -358,7 +354,7 @@ class FactCollector:
         )
 
     def _parallel_fact(self, call: ast.Call, via: tuple[str, ...]) -> CallFact:
-        reason = self._parallel_reasons.get(id(call))
+        reason = self._execution.parallel_reasons.get(id(call))
         if reason is None and call.keywords:
             reason = "parallel does not take keyword arguments"
         if reason is not None:
@@ -410,13 +406,13 @@ class FactCollector:
     ) -> CallFact:
         resource = _string_literal(_operand(call, 0, "resource"), self._constants)
         action = _string_literal(_operand(call, 1, "action"), self._constants)
+        where = location or self._location(call)
         if resource is None or action is None:
             reason = "call resource and action are not both string literals"
-            where = location or self._location(call)
             return CallFact(FactKind.CALL, where, unresolved_reason=reason, via=via)
         return CallFact(
             FactKind.CALL,
-            location or self._location(call),
+            where,
             operation_kind=OperationKind.TOOL_CALL,
             resource=resource,
             action=action,
@@ -513,9 +509,6 @@ def _decorator_name(decorator: ast.expr) -> str | None:
     if isinstance(target, ast.Attribute):
         return target.attr
     return None
-
-
-AGENT_DECORATOR = "agent"
 
 
 def _decorator_names(helper: FunctionNode) -> set[str | None]:

@@ -24,6 +24,7 @@ from motif.agent.sdk.errors import (
 )
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.lifecycle import RunNotActive
+from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from motif.agent.sdk.execution.runtime import Runtime
 from motif.agent.sdk.security.config import SecurityConfigurationError, SecurityPosture
 
@@ -199,14 +200,10 @@ async def motif_context(request: Request) -> AsyncIterator[Context]:
     runtime: Runtime = getattr(state, STATE_KEY)
     factory: PrincipalFactory | None = getattr(state, "motif_principal", None)
     run_id = new_id()
-    if factory is None:
-        async with runtime.run(run_id) as context:
-            setattr(request.state, CONTEXT_KEY, context)
-            yield context
-    else:
-        async with runtime.run(run_id, factory(request)) as context:
-            setattr(request.state, CONTEXT_KEY, context)
-            yield context
+    principal = DEFAULT_PRINCIPAL if factory is None else factory(request)
+    async with runtime.run(run_id, principal) as context:
+        setattr(request.state, CONTEXT_KEY, context)
+        yield context
 
 
 def release_response(

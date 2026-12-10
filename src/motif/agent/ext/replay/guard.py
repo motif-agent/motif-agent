@@ -182,7 +182,8 @@ class FileReplayGuard:
         if set(record) != CONSUME_FIELDS:
             raise ValueError(f"{MODULE}: unknown record shape")
         key = require_text(MODULE, "key", record["key"])
-        if not replay_entry_fits(key, require_text(MODULE, "run_id", record["run_id"])):
+        run_id = require_text(MODULE, "run_id", record["run_id"])
+        if not replay_entry_fits(key, run_id):
             raise ValueError(f"{MODULE}: consume record entry exceeds the replay entry bound")
         observed_at = _aware(
             datetime.fromisoformat(require_text(MODULE, "observed_at", record["observed_at"]))
@@ -194,7 +195,7 @@ class FileReplayGuard:
             raise ValueError(f"{MODULE}: observed_at decreases along the log")
         self._high_water = observed_at
         self._consumed[key] = Consumption(
-            require_text(MODULE, "run_id", record["run_id"]),
+            run_id,
             _aware(
                 datetime.fromisoformat(require_text(MODULE, "expires_at", record["expires_at"]))
             ),

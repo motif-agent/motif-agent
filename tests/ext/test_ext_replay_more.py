@@ -199,7 +199,10 @@ def test_file_vault_reports_corrupt_recordings(tmp_path: Path, document: bytes) 
     with pytest.raises(RecordingCorrupt, match="recording '000000000007-x.recording.json'"):
         vault.read("replay", "c")
     reopened = FileRecordVault(tmp_path, Clock(), timedelta(hours=1), READERS)
-    assert reopened._next == 8
+    reopened.store("c2", b"req", b"resp", None, route=OPERATION.route, occurrence=0)
+    stored = sorted(path.name for path in tmp_path.glob("*.recording.json"))
+    assert stored[0] == "000000000007-x.recording.json"
+    assert stored[1].startswith("000000000008-")
 
 
 async def test_recorder_records_successes_and_failures_and_replayer_reproduces_them() -> None:

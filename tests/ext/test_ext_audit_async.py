@@ -116,18 +116,29 @@ class RecordingInner:
         self.closed = True
 
 
-class ThreadedFakeSink:
-    def __init__(self, delay: float) -> None:
-        self.delay = delay
+class LoopWitnessSink:
+    def __init__(self, ticks_per_write: int) -> None:
+        self.ticks_per_write = ticks_per_write
         self.events: list[AuditEvent] = []
-        self._lock = threading.Lock()
+        self.unwitnessed = 0
+        self._ticks = 0
+        self._ticked = threading.Condition()
+
+    def tick(self) -> None:
+        with self._ticked:
+            self._ticks += 1
+            self._ticked.notify_all()
 
     async def append(self, event: AuditEvent) -> None:
         await asyncio.to_thread(self._write, event)
 
     def _write(self, event: AuditEvent) -> None:
-        time.sleep(self.delay)
-        with self._lock:
+        with self._ticked:
+            # Why: the write finishes only after the loop ticks meanwhile, so a loop blocked by
+            # the write is caught however slowly the machine runs.
+            target = self._ticks + self.ticks_per_write
+            if self.unwitnessed or not self._ticked.wait_for(lambda: self._ticks >= target, 2):
+                self.unwitnessed += 1
             self.events.append(event)
 
 
@@ -150,34 +161,26 @@ def reset_calls() -> Iterator[None]:
 
 
 async def test_the_event_loop_keeps_ticking_while_slow_writes_are_awaited() -> None:
-    sink = ThreadedFakeSink(0.02)
+    sink = LoopWitnessSink(ticks_per_write=3)
     runtime = Runtime.development(agents=[worker], registered=[bench_tool], audit=sink)
-    worst = 0.0
     stopped = False
 
     async def ticker() -> None:
-        nonlocal worst
-        last = time.perf_counter()
         while not stopped:
             await asyncio.sleep(0.001)
-            now = time.perf_counter()
-            worst = max(worst, now - last)
-            last = now
+            sink.tick()
 
     async def one(index: int) -> None:
         async with runtime.run(f"run-{index}") as ctx:
             await worker(ctx, calls=1)
 
     watcher = asyncio.create_task(ticker())
-    await asyncio.sleep(0.01)
-    worst = 0.0
-    started = time.perf_counter()
-    await asyncio.gather(*(one(index) for index in range(50)))
-    elapsed = time.perf_counter() - started
-    stopped = True
-    await watcher
-    assert elapsed > 0.1
-    assert worst < elapsed / 4
+    try:
+        await asyncio.gather(*(one(index) for index in range(50)))
+    finally:
+        stopped = True
+        await watcher
+    assert sink.unwitnessed == 0
     assert len(TOOL_CALLS) == 50
     by_run: dict[str, list[AuditEventType]] = {}
     for recorded in sink.events:

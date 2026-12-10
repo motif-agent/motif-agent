@@ -3,13 +3,20 @@
 from collections.abc import Callable
 from io import BytesIO
 
-import pypdf
-from pypdf import Configuration, PageObject, PasswordType, PdfReader
-from pypdf.generic import DictionaryObject, PdfObject, StreamObject
-
 from motif.agent.blocks.document import MAX_PAGE_CHARS
+from motif.agent.sdk.errors import install_hint
 
 MODULE = "packs/pdf/_reader.py"
+
+try:
+    import pypdf
+    from pypdf import Configuration, PageObject, PasswordType, PdfReader
+    from pypdf.generic import DictionaryObject, PdfObject, StreamObject
+except ModuleNotFoundError as error:
+    raise ModuleNotFoundError(
+        f"{MODULE}: pypdf: package is not installed; {install_hint('pdf')}", name="pypdf"
+    ) from error
+
 MAX_BYTES = 32 * 1024 * 1024
 MAX_PAGES = 2000
 MAX_PASSWORD_CHARS = 1024

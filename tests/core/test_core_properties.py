@@ -57,8 +57,11 @@ def test_json_value_is_plain_json_and_stable(value: Any) -> None:
 
 @REPRODUCIBLE
 @given(st.decimals(allow_nan=False, allow_infinity=False), st.dates())
-def test_decimals_and_dates_keep_their_exact_text(amount: Decimal, day: date) -> None:
-    assert json_value({"amount": amount, "day": day}) == {
-        "amount": str(amount),
-        "day": day.isoformat(),
-    }
+def test_decimals_and_dates_keep_their_exact_value(amount: Decimal, day: date) -> None:
+    converted = json_value({"amount": amount, "day": day})
+    assert converted["day"] == day.isoformat()
+    read = Decimal(converted["amount"])
+    assert read == amount
+    assert "E" not in converted["amount"] or abs(amount.as_tuple().exponent) > 1000
+    if amount.as_tuple().exponent <= 0:
+        assert read.as_tuple() == amount.as_tuple()

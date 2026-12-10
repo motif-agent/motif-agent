@@ -9,6 +9,7 @@ from typing import Any
 MODULE = "core/values.py"
 
 MAX_CACHED_CLASSES = 256
+MAX_FIXED_POINT_EXPONENT = 1000
 JSON_SCALARS = (str, int, float, bool, type(None))
 
 
@@ -49,6 +50,13 @@ def within(segment: str, refusal: Refused) -> Refused:
     return refusal
 
 
+def decimal_text(value: Decimal) -> str:
+    exponent = value.as_tuple().exponent
+    if isinstance(exponent, int) and abs(exponent) <= MAX_FIXED_POINT_EXPONENT:
+        return format(value, "f")
+    return str(value)
+
+
 def converted(value: Any) -> Any:  # noqa: C901, PLR0912 -- an ordered isinstance dispatch; the order decides the branch
     kind: Any = type(value)
     if kind is str or kind is int or kind is float or kind is bool or value is None:
@@ -62,7 +70,7 @@ def converted(value: Any) -> Any:  # noqa: C901, PLR0912 -- an ordered isinstanc
     if isinstance(value, JSON_SCALARS):
         return value
     if isinstance(value, Decimal):
-        return str(value)
+        return decimal_text(value)
     if isinstance(value, datetime | date | time):
         return value.isoformat()
     to_dict = getattr(value, "to_dict", None)

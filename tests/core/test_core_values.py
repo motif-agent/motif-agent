@@ -32,3 +32,20 @@ def test_a_refused_dataclass_field_is_named_by_its_path() -> None:
         TypeError, match=r"^core/values.py: value: a set must hold mutually comparable items$"
     ):
         json_value({1, "a"})
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        (Decimal("0E-8"), "0.00000000"),
+        (Decimal("2.7E-7"), "0.00000027"),
+        (Decimal("1E+3"), "1000"),
+        (Decimal("-1.50"), "-1.50"),
+        (Decimal("NaN"), "NaN"),
+        (Decimal("1E+5000"), "1E+5000"),
+    ],
+)
+def test_decimals_are_written_in_fixed_point_unless_the_exponent_is_huge(
+    value: Decimal, text: str
+) -> None:
+    assert json_value(value) == text

@@ -224,3 +224,30 @@ def test_an_append_during_rotation_waits_and_is_not_refused_for_shipped_bytes(
     assert sink.pending_bytes() == path.stat().st_size > 0
     assert OutboxShipper(path, collected).ship_once() == 1
     assert collected.batches == [["e1"], ["e2"]]
+
+
+def test_a_crash_while_rotating_never_ships_the_log_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "audit.jsonl"
+    log = JsonlAuditSink(path)
+    log.append(event(1))
+    log.append(event(2))
+    collected = Collector()
+    assert OutboxShipper(path, collected, batch_size=1).ship_once() == 1
+    recorded = OutboxShipper._record_offset
+
+    def crash_on_reset(shipper: OutboxShipper, offset: int) -> None:
+        if offset == 0:
+            raise OSError("crashed while rotating")
+        recorded(shipper, offset)
+
+    monkeypatch.setattr(OutboxShipper, "_record_offset", crash_on_reset)
+    with pytest.raises(OSError, match="crashed while rotating"):
+        OutboxShipper(path, collected, rotate_bytes=10).ship_once()
+    monkeypatch.undo()
+    assert path.read_bytes() == b""
+    assert OutboxShipper(path, collected).ship_once() == 0
+    log.append(event(3))
+    assert OutboxShipper(path, collected).ship_once() == 1
+    assert collected.batches == [["e1"], ["e2"], ["e3"]]

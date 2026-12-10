@@ -222,6 +222,7 @@ class OutboxShipper:
         fsync_directory(self._path.resolve().parent)
 
     def _rotate_if_shipped(self) -> None:
+        """Truncate before resetting the offset, so a crash between them never ships twice."""
         if _size_of(self._path) < self._rotate_bytes:
             return
         descriptor = self._open_log(os.O_RDWR)
@@ -229,8 +230,8 @@ class OutboxShipper:
             lock_exclusive(descriptor, wait=True)
             if os.fstat(descriptor).st_size != shipped_offset(self._path):
                 return
-            self._record_offset(0)
             os.ftruncate(descriptor, 0)
             os.fsync(descriptor)
+            self._record_offset(0)
         finally:
             os.close(descriptor)

@@ -214,6 +214,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 상태와 종류: `StrEnum`
   - 작은 결과 표시: `Literal`
   - 같은 변수를 세 가지 이상의 문자열과 비교하지 않습니다([CI] `MOT104`).
+  - Enum이나 `Literal` 값마다 갈라지는 `if`/`elif`가 모든 값을 다뤄야 하면 값마다 `is`로 비교하고 끝에 `typing.assert_never(value)`를 둡니다(예: `certainty_of`, `PolicyHolder.denial_reason`). 값을 더하면 mypy가 다루지 않은 곳을 모두 알려 줍니다. 나머지 값이 모두 같은 처리를 받는 것이 의도인 곳(허용 목록 뒤의 거부, 기본값)에는 두지 않습니다.
   - 중재가 내장 규칙으로 거부한 사유는 `core/mediation/reasons.RefusalReason`, 감사 `decision`은 `sdk/audit/emitter.AuditDecision`(판정·공개·승인·효과 상태 Enum과 `Outcome`)입니다. 사용자가 만든 규칙과 guard는 다른 문자열도 돌려줄 수 있습니다.
 - 함수 인자와 dataclass의 JSON Schema는 `sdk/schema.py` 하나가 만듭니다(구조화 출력, Claude 도구). `Annotated[T, "설명"]`의 문자열은 `description`이 됩니다. 도구 인자는 변환 없이 함수에 가므로 `Decimal` 인자는 문자열로 받습니다(구조화 출력은 문자열과 숫자를 모두 받아 `Decimal`로 바꿉니다).
 - 결과 값은 frozen dataclass로 둡니다.
@@ -485,7 +486,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `asyncio_mode = "auto"`, fixture 루프는 함수 단위입니다.
   - 대상은 `tests`와 `packs`이고, `pythonpath = ["scripts"]`라서 테스트가 검사 스크립트를 import할 수 있습니다.
   - `--strict-markers`라서 등록하지 않은 marker는 실패합니다.
-- **커버리지**: `motif.agent`와 `motif.packs`, 분기 커버리지, 85% 미만이면 실패.
+- **커버리지**: `motif.agent`와 `motif.packs`, 분기 커버리지, 85% 미만이면 실패. `assert_never(` 줄은 셈에서 뺍니다(`exclude_also`).
 
 ### 14.4 `scripts/check_naming.py`
 

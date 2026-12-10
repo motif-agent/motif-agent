@@ -1,15 +1,12 @@
 """Link shared pack code into the packs that declare it, and check the links (see CONTRIBUTING)."""
 
 import argparse
-import os
 import sys
 import tomllib
 from collections.abc import Iterator
 from pathlib import Path
 
-from workspace import ROOT, PackProject, pack_projects
-
-SHARED = ROOT / "packs" / "_shared"
+from workspace import ROOT, PackProject, link_shared, pack_projects, shared_links
 
 
 def declared(project: PackProject) -> bool:
@@ -17,35 +14,22 @@ def declared(project: PackProject) -> bool:
     return data.get("tool", {}).get("motif", {}).get("shared") is True
 
 
-def expected_links(project: PackProject) -> dict[Path, Path]:
-    return {project.source / "_shared": SHARED / "code", project.tests / "shared": SHARED / "tests"}
-
-
-def relative(path: Path) -> str:
-    return path.relative_to(ROOT).as_posix()
-
-
-def problems(project: PackProject) -> Iterator[str]:
+def problems(project: PackProject, root: Path) -> Iterator[str]:
     wanted = declared(project)
-    for link, target in expected_links(project).items():
+    for link, target in shared_links(project, root).items():
+        where, folder = link.relative_to(root).as_posix(), target.relative_to(root).as_posix()
         if not wanted:
             if link.exists() or link.is_symlink():
-                yield f"{relative(link)}: exists but the pack does not set [tool.motif] shared"
+                yield f"{where}: exists but the pack does not set [tool.motif] shared"
         elif not link.is_symlink():
-            yield f"{relative(link)}: must be a link to {relative(target)}; run --link"
+            yield f"{where}: must be a link to {folder}; run --link"
         elif link.resolve() != target.resolve():
-            yield f"{relative(link)}: links to {link.readlink()}, not {relative(target)}"
+            yield f"{where}: links to {link.readlink()}, not {folder}"
 
 
-def link(project: PackProject) -> None:
-    if not declared(project):
-        return
-    for path, target in expected_links(project).items():
-        if path.is_symlink():
-            path.unlink()
-        elif path.exists():
-            continue
-        path.symlink_to(os.path.relpath(target, path.parent), target_is_directory=True)
+def link(project: PackProject, root: Path) -> None:
+    if declared(project):
+        link_shared(project, root)
 
 
 def main() -> int:
@@ -55,8 +39,8 @@ def main() -> int:
     projects = pack_projects(ROOT)
     if options.link:
         for project in projects:
-            link(project)
-    found = [problem for project in projects for problem in problems(project)]
+            link(project, ROOT)
+    found = [problem for project in projects for problem in problems(project, ROOT)]
     for problem in found:
         print(f"FAIL {problem}", file=sys.stderr)
     if not found:

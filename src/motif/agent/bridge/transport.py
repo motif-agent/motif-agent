@@ -411,15 +411,11 @@ class CredentialTransport(httpx2.AsyncBaseTransport):
         self._header = header
         self._value = self._key if prefix is None else f"{prefix.strip()} {self._key}"
         self._max_bytes = max_bytes
-        self._upstream = upstream
+        self._upstream = upstream or EnvironmentTransport()
+        self._ownership = Owned(self._upstream, owned=upstream is None)
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(key={HIDDEN})"
-
-    def _sender(self) -> httpx2.AsyncBaseTransport:
-        if self._upstream is None:
-            self._upstream = EnvironmentTransport()
-        return self._upstream
 
     def _forms(self) -> tuple[str, ...]:
         return (
@@ -454,7 +450,7 @@ class CredentialTransport(httpx2.AsyncBaseTransport):
         )
 
     async def _sent(self, request: httpx2.Request) -> httpx2.Response:
-        reply = await self._sender().handle_async_request(self._keyed(request))
+        reply = await self._upstream.handle_async_request(self._keyed(request))
         try:
             body = self._hidden_body(await _bounded_body(reply, self._max_bytes))
         finally:
@@ -482,8 +478,7 @@ class CredentialTransport(httpx2.AsyncBaseTransport):
         raise failure
 
     async def aclose(self) -> None:
-        if self._upstream is not None:
-            await self._upstream.aclose()
+        await self._ownership.aclose()
 
 
 class _SeamTransport(httpx2.AsyncBaseTransport):

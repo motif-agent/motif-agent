@@ -1,7 +1,6 @@
 """Scaffold packs/<group>/<name>/ as a new distribution and register it with the core."""
 
 import argparse
-import os
 import re
 import shutil
 import subprocess
@@ -12,7 +11,7 @@ from typing import NoReturn
 
 from motif.agent.app.pack import Pack
 from motif.agent.sdk.errors import SdkError
-from workspace import ROOT, pack_projects
+from workspace import GLOSSARY_GROUPS, ROOT, PackProject, link_shared, pack_projects
 
 MODULE = "scripts/new_pack.py"
 LINK = "[motif-agent](https://github.com/motif-agent/motif-agent)"
@@ -89,7 +88,6 @@ SHARED = """
 shared = true
 """
 
-GLOSSARY_GROUPS = frozenset({"locale", "domain", "governance"})
 GLOSSARY = '''"""The source terms behind the {name} pack's names, and the words its names avoid."""
 
 from types import MappingProxyType
@@ -241,19 +239,9 @@ def scaffold(
         test = project / "tests" / f"test_{name}_glossary.py"
         test.write_text(GLOSSARY_TEST.format(**fields), encoding="utf-8")
     if shared:
-        link_shared(root, source, project / "tests")
+        link_shared(PackProject(project), root)
     path.write_text(updated, encoding="utf-8")
     return project
-
-
-def link_shared(root: Path, source: Path, tests: Path) -> None:
-    """The links ``scripts/check_shared.py --link`` makes: shared code and its tests."""
-    shared = root / "packs" / "_shared"
-    for link, target in (
-        (source / "_shared", shared / "code"),
-        (tests / "shared", shared / "tests"),
-    ):
-        link.symlink_to(os.path.relpath(target, link.parent), target_is_directory=True)
 
 
 def main(argv: list[str] | None = None) -> int:

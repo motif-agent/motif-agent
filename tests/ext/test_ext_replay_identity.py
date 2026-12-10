@@ -2,6 +2,7 @@ import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -150,6 +151,24 @@ def test_the_corrupt_old_recording_names_its_format() -> None:
 
     with pytest.raises(ValueError, match="recordings without a route are no longer read"):
         _stored_identity({"call_id": "old-1"})
+
+
+@pytest.mark.parametrize("occurrence", [-1, True, "0"])
+def test_stored_and_new_occurrences_are_refused_with_one_message(
+    tmp_path: Path, occurrence: Any
+) -> None:
+    from motif.agent.ext.replay.recording import _stored_identity
+
+    problem = "ext/replay/recording.py: occurrence: must be at least 0"
+    vault = file_vault(tmp_path)
+    with pytest.raises(ValueError, match=problem):
+        vault.store("c", b"q", b"r", None, route=CRM.route, occurrence=occurrence)
+    vault.store("c", b"q", b"r", None, route=CRM.route, occurrence=0)
+    (path,) = tmp_path.iterdir()
+    document = json.loads(path.read_bytes())
+    document["occurrence"] = occurrence
+    with pytest.raises(ValueError, match=problem):
+        _stored_identity(document)
 
 
 @pytest.mark.parametrize(

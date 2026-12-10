@@ -101,16 +101,16 @@ async def test_the_key_is_added_as_a_header_with_an_optional_prefix(
 
 class Upstream(httpx2.AsyncBaseTransport):
     def __init__(self) -> None:
-        self.closed = False
+        self.closed = 0
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(200, json={}, request=request)
 
     async def aclose(self) -> None:
-        self.closed = True
+        self.closed += 1
 
 
-async def test_the_default_upstream_is_made_when_first_used_and_closed(
+async def test_the_default_upstream_is_owned_and_closed_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     made: list[Upstream] = []
@@ -120,15 +120,22 @@ async def test_the_default_upstream_is_made_when_first_used_and_closed(
         return made[-1]
 
     monkeypatch.setattr(bridge, "EnvironmentTransport", environment)
-    unused = CredentialTransport(key=KEY, query="k")
-    await unused.aclose()
-    assert made == []
     keyed = CredentialTransport(key=KEY, query="k")
     await keyed.handle_async_request(httpx2.Request("GET", URL))
     await keyed.handle_async_request(httpx2.Request("GET", URL))
     assert len(made) == 1
     await keyed.aclose()
-    assert made[0].closed
+    await keyed.aclose()
+    assert made[0].closed == 1
+
+
+async def test_an_injected_upstream_is_borrowed_and_never_closed() -> None:
+    upstream = Upstream()
+    keyed = CredentialTransport(key=KEY, query="k", upstream=upstream)
+    await keyed.handle_async_request(httpx2.Request("GET", URL))
+    await keyed.aclose()
+    await keyed.aclose()
+    assert upstream.closed == 0
 
 
 def sized(content: bytes, **headers: str) -> Handler:

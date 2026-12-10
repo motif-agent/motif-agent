@@ -1,11 +1,14 @@
 """Where the core and each pack keep their sources and tests in the workspace."""
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK_PROJECTS = "packs/*/*"
 CORE_SOURCE = Path("src") / "motif"
+SHARED = Path("packs") / "_shared"
+GLOSSARY_GROUPS = frozenset({"locale", "domain", "governance"})
 
 
 @dataclass(frozen=True)
@@ -56,9 +59,25 @@ def pack_sources(root: Path = ROOT) -> tuple[tuple[str, Path], ...]:
 
 def pack_code(root: Path = ROOT) -> tuple[Path, ...]:
     """Every folder of pack source: each pack's, then packs/_shared/code that packs link to."""
-    shared = root / "packs" / "_shared" / "code"
+    shared = root / SHARED / "code"
     folders = tuple(source for _, source in pack_sources(root))
     return (*folders, shared) if shared.is_dir() else folders
+
+
+def shared_links(project: PackProject, root: Path = ROOT) -> dict[Path, Path]:
+    """Each link a pack that uses packs/_shared keeps, and the shared folder it points to."""
+    shared = root / SHARED
+    return {project.source / "_shared": shared / "code", project.tests / "shared": shared / "tests"}
+
+
+def link_shared(project: PackProject, root: Path = ROOT) -> None:
+    """Make or repair the relative links to packs/_shared; a real file or folder is left alone."""
+    for path, target in shared_links(project, root).items():
+        if path.is_symlink():
+            path.unlink()
+        elif path.exists():
+            continue
+        path.symlink_to(os.path.relpath(target, path.parent), target_is_directory=True)
 
 
 def motif_relative(path: Path, root: Path = ROOT, core: Path | None = None) -> str | None:

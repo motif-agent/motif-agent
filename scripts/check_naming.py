@@ -20,7 +20,14 @@ from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.naming import PART, VERBS, split_name
 from motif.agent.sdk.profile import Profile, Setting
-from workspace import ROOT, PackProject, motif_roots, pack_projects, pack_sources
+from workspace import (
+    GLOSSARY_GROUPS,
+    ROOT,
+    PackProject,
+    motif_roots,
+    pack_projects,
+    pack_sources,
+)
 
 SOURCE = ROOT / "src" / "motif"
 PUBLIC_TREES = ("agent/blocks", "agent/contracts", "packs")
@@ -61,7 +68,6 @@ MAX_WORDS = 3
 CODE = re.compile(r"^[a-z]{2}$")
 WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z]|[0-9]|$)|[A-Z]?[a-z]+|[0-9]+")
 GLOSSARY = "glossary.py"
-GLOSSARY_GROUPS = frozenset({"locale", "domain", "governance"})
 LOCALE_VERBS = frozenset(
     {"detect", "extract", "format", "mask", "match", "normalize", "parse", "resolve", "validate"}
 )

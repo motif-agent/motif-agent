@@ -14,7 +14,7 @@ from motif.agent.bridge.ruleset import Endpoint, Ruleset, ruleset_inspector
 from motif.agent.bridge.ruleset_json import ruleset_from_json
 from motif.agent.bridge.ruleset_recorder import RuleRecorder
 from motif.agent.bridge.tools import mediated_function
-from motif.agent.bridge.transport import EnvironmentTransport, MediatedHttp
+from motif.agent.bridge.transport import MediatedHttp, _LoopTransports
 from motif.agent.sdk import Runtime, register
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -66,11 +66,11 @@ def test_the_default_upstream_follows_the_environment_proxy(
         monkeypatch.setenv(name, "http://proxy.internal:3128")
     for name in ("NO_PROXY", "no_proxy"):
         monkeypatch.setenv(name, "internal.example")
-    transport = EnvironmentTransport()
-    assert transport._for(httpx2.URL("https://internal.example/x")) is transport._direct
-    proxied = transport._for(httpx2.URL(f"{ANTHROPIC}/v1/messages"))
-    assert proxied is not transport._direct
-    assert list(transport._proxied) == ["http://proxy.internal:3128"]
+    transport = _LoopTransports()
+    assert transport.choose(httpx2.URL("https://internal.example/x")) is transport.direct
+    proxied = transport.choose(httpx2.URL(f"{ANTHROPIC}/v1/messages"))
+    assert proxied is not transport.direct
+    assert list(transport.proxied) == ["http://proxy.internal:3128"]
 
 
 @pytest.mark.parametrize(
@@ -153,8 +153,8 @@ def test_the_default_upstream_accepts_a_proxy_without_a_scheme(
         monkeypatch.setenv(name, "proxy.corp.example:3128")
     for name in ("NO_PROXY", "no_proxy"):
         monkeypatch.setenv(name, "10.0.0.0/8,bücher.example")
-    transport = EnvironmentTransport()
-    assert transport._for(httpx2.URL("https://10.1.2.3/x")) is transport._direct
-    assert transport._for(httpx2.URL("https://xn--bcher-kva.example/")) is transport._direct
-    assert transport._for(httpx2.URL(f"{ANTHROPIC}/v1/messages")) is not transport._direct
-    assert list(transport._proxied) == ["http://proxy.corp.example:3128"]
+    transport = _LoopTransports()
+    assert transport.choose(httpx2.URL("https://10.1.2.3/x")) is transport.direct
+    assert transport.choose(httpx2.URL("https://xn--bcher-kva.example/")) is transport.direct
+    assert transport.choose(httpx2.URL(f"{ANTHROPIC}/v1/messages")) is not transport.direct
+    assert list(transport.proxied) == ["http://proxy.corp.example:3128"]

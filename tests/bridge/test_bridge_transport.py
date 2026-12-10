@@ -1,6 +1,13 @@
+import asyncio
 import base64
+import gc
 import gzip
 import json
+import threading
+import warnings
+from collections.abc import Callable, Coroutine, Iterator
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, cast
 
 import httpx
@@ -13,6 +20,7 @@ from motif.agent.bridge.transport import (
     EnvironmentTransport,
     MediatedHttp,
     _described,
+    _LoopTransports,
     origin_of,
 )
 from motif.agent.bridge.transport_httpx import HttpxBridge, httpx_transport
@@ -253,20 +261,20 @@ def test_without_proxy_settings_the_direct_transport_is_used(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     clear_proxies(monkeypatch)
-    transport = EnvironmentTransport()
-    assert transport._for(httpx2.URL(f"{API}/v1")) is transport._direct
-    assert transport._proxied == {}
+    transport = _LoopTransports()
+    assert transport.choose(httpx2.URL(f"{API}/v1")) is transport.direct
+    assert transport.proxied == {}
 
 
 def test_an_all_proxy_is_used_and_cached_per_proxy_url(monkeypatch: pytest.MonkeyPatch) -> None:
     clear_proxies(monkeypatch)
     monkeypatch.setenv("ALL_PROXY", "http://all.internal:3128")
     monkeypatch.setenv("all_proxy", "http://all.internal:3128")
-    transport = EnvironmentTransport()
-    first = transport._for(httpx2.URL(f"{API}/v1"))
-    second = transport._for(httpx2.URL("http://other.example/v1"))
-    assert first is second is not transport._direct
-    assert list(transport._proxied) == ["http://all.internal:3128"]
+    transport = _LoopTransports()
+    first = transport.choose(httpx2.URL(f"{API}/v1"))
+    second = transport.choose(httpx2.URL("http://other.example/v1"))
+    assert first is second is not transport.direct
+    assert list(transport.proxied) == ["http://all.internal:3128"]
 
 
 async def test_the_environment_transport_delegates_and_closes_everything(
@@ -275,13 +283,16 @@ async def test_the_environment_transport_delegates_and_closes_everything(
     clear_proxies(monkeypatch)
     log: list[str] = []
     transport = EnvironmentTransport()
-    await transport._direct.aclose()
-    monkeypatch.setattr(transport, "_direct", Closing("direct", log))
-    transport._proxied = cast(Any, {"http://p:1": Closing("proxied", log)})
+    pair = await transport._pair()
+    await pair.direct.aclose()
+    pair.direct = cast(Any, Closing("direct", log))
+    pair.proxied = cast(Any, {"http://p:1": Closing("proxied", log)})
     response = await transport.handle_async_request(httpx2.Request("GET", f"{API}/v1"))
+    await transport.aclose()
     await transport.aclose()
     assert response.status_code == 204
     assert log == ["direct api.anthropic.com", "close direct", "close proxied"]
+    assert await transport._pair() is not pair
 
 
 async def test_the_seam_uses_the_environment_transport_by_default() -> None:
@@ -343,48 +354,82 @@ async def test_an_httpx_request_to_another_origin_is_refused() -> None:
     assert upstream.requests == []
 
 
-def test_each_event_loop_gets_its_own_connection_pool(monkeypatch: pytest.MonkeyPatch) -> None:
-    import asyncio
-    import gc
-    import threading
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+class KeepAlive(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
 
-    class KeepAlive(BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.1"
+    def do_GET(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Length", "2")
+        self.end_headers()
+        self.wfile.write(b"{}")
 
-        def do_GET(self) -> None:
-            self.send_response(200)
-            self.send_header("Content-Length", "2")
-            self.end_headers()
-            self.wfile.write(b"{}")
+    def log_message(self, format: str, *args: object) -> None:
+        return
 
-        def log_message(self, format: str, *args: object) -> None:
-            return
 
-    clear_proxies(monkeypatch)
+@contextmanager
+def keep_alive_server() -> Iterator[str]:
     server = ThreadingHTTPServer(("127.0.0.1", 0), KeepAlive)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{server.server_address[1]}/"
-    held = [EnvironmentTransport()]
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/"
+    finally:
+        server.shutdown()
+        server.server_close()
 
+
+def request_handlers() -> list[threading.Thread]:
+    return [t for t in threading.enumerate() if t.name.endswith("(process_request_thread)")]
+
+
+def fetcher(transport: EnvironmentTransport, url: str) -> Callable[[], Coroutine[Any, Any, int]]:
     async def fetch() -> int:
-        response = await held[0].handle_async_request(httpx2.Request("GET", url))
+        response = await transport.handle_async_request(httpx2.Request("GET", url))
         await response.aread()
         await response.aclose()
         return response.status_code
 
-    try:
-        assert [asyncio.run(fetch()) for _ in range(3)] == [200, 200, 200]
-        asyncio.run(held[0].aclose())
-    finally:
-        held.clear()
-        gc.collect()
-        server.shutdown()
-        server.server_close()
-    handlers = [t for t in threading.enumerate() if t.name.endswith("(process_request_thread)")]
+    return fetch
+
+
+def test_each_event_loop_gets_its_own_connection_pool(monkeypatch: pytest.MonkeyPatch) -> None:
+    clear_proxies(monkeypatch)
+    held = [EnvironmentTransport()]
+    with keep_alive_server() as url:
+        try:
+            fetch = fetcher(held[0], url)
+            assert [asyncio.run(fetch()) for _ in range(3)] == [200, 200, 200]
+            asyncio.run(held[0].aclose())
+        finally:
+            held.clear()
+            gc.collect()
+    handlers = request_handlers()
     for handler in handlers:
         handler.join(timeout=5)
     assert not any(handler.is_alive() for handler in handlers)
+
+
+def test_each_loops_transports_are_closed_when_that_loop_ends(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clear_proxies(monkeypatch)
+    closed: list[httpx2.AsyncHTTPTransport] = []
+    real_aclose = httpx2.AsyncHTTPTransport.aclose
+
+    async def counted(self: httpx2.AsyncHTTPTransport) -> None:
+        closed.append(self)
+        await real_aclose(self)
+
+    monkeypatch.setattr(httpx2.AsyncHTTPTransport, "aclose", counted)
+    transport = EnvironmentTransport()
+    with warnings.catch_warnings(record=True) as caught, keep_alive_server() as url:
+        warnings.simplefilter("always", ResourceWarning)
+        fetch = fetcher(transport, url)
+        assert [asyncio.run(fetch()) for _ in range(2)] == [200, 200]
+        assert len(closed) == 2 and closed[0] is not closed[1]
+        gc.collect()
+        assert len(transport._pairs) == 0
+    assert [w for w in caught if issubclass(w.category, ResourceWarning)] == []
 
 
 @pytest.mark.parametrize(
@@ -435,8 +480,8 @@ def test_no_proxy_reads_suffixes_wildcards_networks_and_addresses(
     monkeypatch.delenv("no_proxy", raising=False)
     monkeypatch.setenv("NO_PROXY", listed)
     monkeypatch.setenv("HTTPS_PROXY", "http://proxy.internal:3128")
-    transport = EnvironmentTransport()
-    direct = transport._for(httpx2.URL(f"https://{host}/x")) is transport._direct
+    transport = _LoopTransports()
+    direct = transport.choose(httpx2.URL(f"https://{host}/x")) is transport.direct
     assert direct is bypassed
 
 

@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from motif.agent.core.audit import AuditEvent, AuditUnavailable
-from motif.agent.core.checks import require_count
 from motif.agent.core.digest import strict_json
 from motif.agent.ext.fileio import (
     NotOwnFile,
@@ -35,6 +34,12 @@ class LocalAuditLog(Protocol):
     def path(self) -> Path: ...
 
     def append(self, event: AuditEvent) -> None: ...
+
+
+def _at_least_one(name: str, value: int) -> int:
+    if value < 1:
+        raise ValueError(f"{MODULE}: {name}: must be at least 1")
+    return value
 
 
 def offset_path(path: Path) -> Path:
@@ -73,9 +78,7 @@ class OutboxAuditSink:
     def __init__(self, log: LocalAuditLog, *, max_pending_bytes: int) -> None:
         self._log = log
         self._path = Path(log.path)
-        self._max_pending_bytes = require_count(
-            MODULE, "max_pending_bytes", max_pending_bytes, at_least=1
-        )
+        self._max_pending_bytes = _at_least_one("max_pending_bytes", max_pending_bytes)
 
     @property
     def path(self) -> Path:
@@ -121,9 +124,9 @@ class OutboxShipper:
     ) -> None:
         self._path = Path(path)
         self._insert = insert
-        self._batch_size = require_count(MODULE, "batch_size", batch_size, at_least=1)
-        self._rotate_bytes = require_count(MODULE, "rotate_bytes", rotate_bytes, at_least=1)
-        self._max_read_bytes = require_count(MODULE, "max_read_bytes", max_read_bytes, at_least=1)
+        self._batch_size = _at_least_one("batch_size", batch_size)
+        self._rotate_bytes = _at_least_one("rotate_bytes", rotate_bytes)
+        self._max_read_bytes = _at_least_one("max_read_bytes", max_read_bytes)
 
     def ship_once(self) -> int:
         lock = self._path.with_name(self._path.name + SHIP_LOCK_SUFFIX)

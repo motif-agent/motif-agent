@@ -14,7 +14,8 @@ from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.development import declared_registry
-from motif.agent.sdk.execution.runtime import DEFAULT_CLOSING_SECONDS, DEFAULT_PRINCIPAL, Runtime
+from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
+from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL, Runtime
 from motif.agent.sdk.profile import Profile
 from motif.agent.sdk.security.config import SecurityConfig
 

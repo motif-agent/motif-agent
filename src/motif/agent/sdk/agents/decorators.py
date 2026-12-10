@@ -50,7 +50,6 @@ from motif.agent.sdk.agents.tool_keys import (
     KeyScope,
     KeySource,
     ToolKey,
-    accepted_effect_id,
     validate_tool_key,
 )
 from motif.agent.sdk.agents.verifier_shape import is_mediated
@@ -65,8 +64,9 @@ from motif.agent.sdk.errors import (
     certainty_of_error,
     certainty_of_state,
 )
-from motif.agent.sdk.execution.context import Context, effect_unaudited, failure_reason
+from motif.agent.sdk.execution.context import Context, effect_unaudited
 from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
+from motif.agent.sdk.failures import failure_reason
 from motif.agent.sdk.profile import Setting
 
 MODULE = "sdk/agents/decorators.py"
@@ -96,7 +96,7 @@ class ToolOutcomeUnconfirmed(UnconfirmedToolOutcome, EffectError):
     state: EffectState
 
     def __init__(self, effect_id: str, state: EffectState) -> None:
-        super().__init__(effect_id, state, module="sdk/agents/decorators.py")
+        super().__init__(effect_id, state, module=MODULE)
 
 
 def _mark(target: Any, spec: NodeSpec) -> None:
@@ -530,7 +530,6 @@ class Registered[**P, R]:
         bound = self._signature.bind(*args, **kwargs)
         bound.apply_defaults()
         _, resource, action = self.route
-        accepted_effect_id(effect_id)
         tool_context = ctx._at_node(self._node_id)
         try:
             outcome = await tool_context.call(
@@ -613,7 +612,7 @@ class _Registration:
             recovery=self._recovery,
             description=self._description,
             tool_key=validate_tool_key(
-                self._tool_key.source, self._tool_key.scope, inspect.signature(target)
+                MODULE, self._tool_key.source, self._tool_key.scope, inspect.signature(target)
             ),
         )
 
@@ -661,7 +660,7 @@ def register(
         decode=decode,
         recovery=recovery,
         description=description,
-        tool_key=validate_tool_key(key, key_scope, None),
+        tool_key=validate_tool_key(MODULE, key, key_scope, None),
     )
 
 

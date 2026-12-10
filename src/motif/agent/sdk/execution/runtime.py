@@ -41,6 +41,7 @@ from motif.agent.core.audit import (
     EventObserver,
     TraceLink,
 )
+from motif.agent.core.checks import require_flag
 from motif.agent.core.digest import Snapshot, canonical_json, snapshot_of
 from motif.agent.core.effects import (
     EffectCertainty,
@@ -116,12 +117,7 @@ from motif.agent.sdk.errors import (
 )
 from motif.agent.sdk.execution.adapters import JsonFunction
 from motif.agent.sdk.execution.analysis import AnalysisSnapshot, KnownDimensions
-from motif.agent.sdk.execution.context import (
-    ENTRY_ATTRIBUTE,
-    Context,
-    EffectAuditWriteFailed,
-    failure_reason,
-)
+from motif.agent.sdk.execution.context import ENTRY_ATTRIBUTE, Context, EffectAuditWriteFailed
 from motif.agent.sdk.execution.development import (
     DEVELOPMENT_LAYER,
     FaultProfile,
@@ -131,18 +127,12 @@ from motif.agent.sdk.execution.development import (
     declared_registry,
     development_adapters,
 )
-from motif.agent.sdk.execution.lifecycle import RunNotActive as RunNotActive
 from motif.agent.sdk.execution.lifecycle import enter_run, leave_run
-from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS as DEFAULT_CLOSING_SECONDS
-from motif.agent.sdk.execution.limits import DEFAULT_LIMITS, RuntimeLimits
-from motif.agent.sdk.execution.limits import DEFAULT_MAX_OPEN_RUNS as DEFAULT_MAX_OPEN_RUNS
-from motif.agent.sdk.execution.limits import (
-    DEFAULT_MAX_SUSPENDED_RUNS as DEFAULT_MAX_SUSPENDED_RUNS,
-)
+from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS, DEFAULT_LIMITS, RuntimeLimits
 from motif.agent.sdk.execution.parallel import SharedSlots
+from motif.agent.sdk.failures import failure_reason
 from motif.agent.sdk.profile import Profile, _configured
 from motif.agent.sdk.release.verification import RELEASE_TARGET
-from motif.agent.sdk.release.verification import combine_verdicts as combine_verdicts
 from motif.agent.sdk.release.verification import identity_of as _identity_of
 from motif.agent.sdk.security.config import (
     DISCLOSURE_KINDS,
@@ -176,9 +166,22 @@ RESOLUTIONS: Mapping[str, EffectState] = MappingProxyType(
         "human_review": EffectState.HUMAN_REVIEW,
     }
 )
-
-
 PROFILE_ATTRIBUTE = "profile"
+RECEIPT_TTL = timedelta(minutes=5)
+DEFAULT_PRINCIPAL = PrincipalContext(
+    requester=PrincipalRef("user", "local-user"),
+    actor=PrincipalRef("agent", "local-agent"),
+    service=PrincipalRef("service", "local-service"),
+    tenant_id="local-tenant",
+)
+_RUN_REFUSALS: Mapping[str, type[SdkError]] = MappingProxyType(
+    {
+        RUN_ID_ACTIVE: RunIdActive,
+        RUN_ID_SUSPENDED: RunIdActive,
+        RUN_CAPACITY_EXCEEDED: RunCapacityExceeded,
+        SUSPENDED_CAPACITY_EXCEEDED: RunCapacityExceeded,
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -193,9 +196,6 @@ class RuntimeHealth:
     @property
     def ready(self) -> bool:
         return not self.closed and self.journal_ok and self.audit_ok
-
-
-RECEIPT_TTL = timedelta(minutes=5)
 
 
 @dataclass(frozen=True)
@@ -275,14 +275,6 @@ def _merge_routes(
     return {**declared, **decorated}
 
 
-_RUN_REFUSALS: dict[str, type[SdkError]] = {
-    RUN_ID_ACTIVE: RunIdActive,
-    RUN_ID_SUSPENDED: RunIdActive,
-    RUN_CAPACITY_EXCEEDED: RunCapacityExceeded,
-    SUSPENDED_CAPACITY_EXCEEDED: RunCapacityExceeded,
-}
-
-
 def _registered_routes(
     registered: Sequence[Any],
 ) -> tuple[dict[Route, Adapter], dict[Route, RecoveryMode]]:
@@ -322,8 +314,7 @@ def _resolve_agent_scope(
         return None
     if config.policy_holder is not None:
         raise SecurityConfigurationError(
-            f"{MODULE}: policy_scope: 'agent' needs static policy layers; the "
-            "signed "
+            f"{MODULE}: policy_scope: 'agent' needs static policy layers; the signed "
             "bundle of a policy_holder defines the release policy of every agent"
         )
     layers = agent_layers_of(agents)
@@ -349,14 +340,6 @@ def _group_by_dimension(verifiers: Sequence[Verifier]) -> dict[str, tuple[Verifi
         seen.add(identity)
         grouped.setdefault(verifier.dimension_id, []).append(verifier)
     return {dimension_id: tuple(group) for dimension_id, group in grouped.items()}
-
-
-DEFAULT_PRINCIPAL = PrincipalContext(
-    requester=PrincipalRef("user", "local-user"),
-    actor=PrincipalRef("agent", "local-agent"),
-    service=PrincipalRef("service", "local-service"),
-    tenant_id="local-tenant",
-)
 
 
 def _receipt_services(
@@ -465,13 +448,17 @@ def _require_profile(profile: object) -> None:
         raise SdkError(f"{MODULE}: profile: must be a Profile, such as one a pack provides")
 
 
-def _flag(name: str, value: object) -> bool:
-    if not isinstance(value, bool):
-        raise SdkError(f"{MODULE}: {name}: must be True or False")
-    return value
-
-
 class Runtime:
+    _closed = False
+    _released = False
+    _draining: "asyncio.Future[None] | None" = None
+    _releasing: "asyncio.Future[None] | None" = None
+    _journal_closed = False
+    _run_tasks: dict[str, "asyncio.Task[Any] | None"]
+    _idle_waiter: tuple[asyncio.AbstractEventLoop, asyncio.Event] | None = None
+    _run_closers: tuple[Callable[[str], Awaitable[None]], ...] = ()
+    _http_providers: Mapping[str, Any] = MappingProxyType({})
+
     def __init__(
         self,
         *,
@@ -503,9 +490,11 @@ class Runtime:
     ) -> None:
         _require_profile(profile)
         self.profile = profile
-        self.require_released_returns = _flag("require_released_returns", require_released_returns)
+        self.require_released_returns = require_flag(
+            MODULE, "require_released_returns", require_released_returns
+        )
         self._agent_scope = agent_scope
-        self.allow_agent_cycles = allow_agent_cycles
+        self.allow_agent_cycles = require_flag(MODULE, "allow_agent_cycles", allow_agent_cycles)
         self.max_agent_depth = limits.max_agent_depth
         self.max_parallel_verifications = limits.max_parallel_verifications
         self.verification_slots = SharedSlots(limits.max_verifications_in_flight)
@@ -640,7 +629,7 @@ class Runtime:
         )
         assembly.bind(kernel)
         if assembly.journal_in_use and not assembly.volatile_journal:
-            require_tool_keys(registered)
+            require_tool_keys(MODULE, registered)
         return cls(
             authority=authority,
             issuer=issuer,
@@ -799,8 +788,7 @@ class Runtime:
     def require_receipts(self) -> None:
         if not self.receipts_in_use:
             raise SdkError(
-                f"{MODULE}: receipts: not in use; register a verifier and configure "
-                "receipt "
+                f"{MODULE}: receipts: not in use; register a verifier and configure receipt "
                 "keys to issue receipts"
             )
 
@@ -821,8 +809,7 @@ class Runtime:
     def require_labels(self) -> None:
         if not self.labels_in_use:
             raise LabelError(
-                f"{MODULE}: labels: not in use; declare destinations, declassifiers "
-                "or "
+                f"{MODULE}: labels: not in use; declare destinations, declassifiers or "
                 "source_labels to enable labels"
             )
 
@@ -853,20 +840,11 @@ class Runtime:
     def _require_principal(self, principal: PrincipalContext) -> None:
         if self.posture is SecurityPosture.SECURE and principal == DEFAULT_PRINCIPAL:
             raise SecurityConfigurationError(
-                f"{MODULE}: run: the SECURE posture needs the principal of the "
-                "caller; "
+                f"{MODULE}: run: the SECURE posture needs the principal of the caller; "
                 "the default principal would run every caller as one user and tenant. Pass "
                 "principal=PrincipalContext(...) to app.arun, runtime.run, ExecutionRequest or "
                 "OutputGate.check, or principal= to motif.agent.ext.integrations.fastapi.install"
             )
-
-    _closed = False
-    _released = False
-    _draining: "asyncio.Future[None] | None" = None
-    _releasing: "asyncio.Future[None] | None" = None
-    _journal_closed = False
-    _run_tasks: dict[str, "asyncio.Task[Any] | None"]
-    _idle_waiter: tuple[asyncio.AbstractEventLoop, asyncio.Event] | None = None
 
     @property
     def closed(self) -> bool:
@@ -1067,8 +1045,7 @@ class Runtime:
         owner = getattr(journal, "owner_pid", None)
         if isinstance(owner, int) and owner != os.getpid():
             raise JournalUnavailable(
-                f"{MODULE}: run: the effect journal {type(journal).__name__} was "
-                "opened "
+                f"{MODULE}: run: the effect journal {type(journal).__name__} was opened "
                 f"in process {owner} and this run is in forked process {os.getpid()}; it "
                 "cannot see effects recorded by other processes. Build the runtime in each "
                 "worker (for example in the FastAPI lifespan) or use PostgresEffectJournal"
@@ -1146,9 +1123,6 @@ class Runtime:
     ) -> AsyncIterator["Context"]:
         async with self._run_scope(external_id, principal, closing_seconds) as context:
             yield context
-
-    _run_closers: tuple[Callable[[str], Awaitable[None]], ...] = ()
-    _http_providers: Mapping[str, Any] = MappingProxyType({})
 
     def add_run_closer(self, closer: Callable[[str], Awaitable[None]]) -> None:
         self._run_closers = (*self._run_closers, closer)

@@ -261,8 +261,10 @@ async def test_returns_are_not_checked_unless_the_option_is_on(
 
 
 def test_the_option_must_be_a_bool_and_reaches_development() -> None:
-    with pytest.raises(SdkError, match="require_released_returns: must be True or False"):
+    with pytest.raises(ValueError, match="require_released_returns: must be True or False"):
         runtime_of([returns_raw], strict=cast(Any, "yes"))
+    with pytest.raises(ValueError, match="allow_agent_cycles: must be True or False"):
+        Runtime.development(allow_agent_cycles=cast(Any, 1))
     assert Runtime.development().require_released_returns is False
     assert Runtime.development(require_released_returns=True).require_released_returns is True
 

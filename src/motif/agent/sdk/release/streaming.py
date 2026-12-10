@@ -8,6 +8,7 @@ from typing import Protocol
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.checks import require_count
 from motif.agent.core.digest import snapshot_of
+from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.context import Context
 
 MODULE = "sdk/release/streaming.py"
@@ -38,7 +39,7 @@ def _continues(byte: int) -> bool:
     return byte & UTF8_CONTINUATION_MASK == UTF8_CONTINUATION
 
 
-class StreamError(Exception): ...
+class StreamError(SdkError): ...
 
 
 class StreamClosed(StreamError): ...
@@ -97,8 +98,8 @@ class VerifiedStream:
         chunk_size: int = DEFAULT_CHUNK_SIZE,
         max_buffer_bytes: int = DEFAULT_MAX_BUFFER_BYTES,
     ) -> None:
-        require_count("sdk/release/streaming.py", "chunk_size", chunk_size, at_least=1)
-        require_count("sdk/release/streaming.py", "max_buffer_bytes", max_buffer_bytes, at_least=1)
+        require_count(MODULE, "chunk_size", chunk_size, at_least=1)
+        require_count(MODULE, "max_buffer_bytes", max_buffer_bytes, at_least=1)
         self._sink = sink
         self._release_fn = release_fn
         self._requires_assurance = requires_assurance

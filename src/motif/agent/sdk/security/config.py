@@ -57,7 +57,7 @@ from motif.agent.core.policy.genesis import StateMode
 from motif.agent.core.policy.layers import EffectivePolicy, PolicyLayer, combine
 from motif.agent.core.signing import SignatureVerifier, Signer, is_symmetric
 from motif.agent.sdk.audit.emitter import AuditEmitter
-from motif.agent.sdk.errors import SdkWarning
+from motif.agent.sdk.errors import SdkError, SdkWarning
 
 MODULE = "sdk/security/config.py"
 
@@ -86,7 +86,7 @@ class SecurityPosture(StrEnum):
     DEVELOPMENT = "development"
 
 
-class SecurityConfigurationError(Exception): ...
+class SecurityConfigurationError(SdkError): ...
 
 
 class EffectKeyRequired(SecurityConfigurationError): ...

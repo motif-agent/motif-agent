@@ -21,7 +21,7 @@ DEVELOPMENT_LAYER = "development"
 DEVELOPMENT_OWNER = "development"
 
 
-class RemoteContractViolation(Exception): ...
+class RemoteContractViolation(SdkError): ...
 
 
 class VirtualClock:

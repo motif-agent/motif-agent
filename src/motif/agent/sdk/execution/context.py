@@ -64,15 +64,12 @@ from motif.agent.sdk.audit.emitter import (
     Outcome,
 )
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
-from motif.agent.sdk.errors import EffectError, EffectIdConflict, certainty_of_state
-from motif.agent.sdk.errors import SdkError as SdkError
+from motif.agent.sdk.errors import EffectError, EffectIdConflict, SdkError, certainty_of_state
 from motif.agent.sdk.execution.adapters import MODEL_ACTION
 from motif.agent.sdk.execution.lifecycle import RunLifecycle
-from motif.agent.sdk.execution.lifecycle import RunNotActive as RunNotActive
 from motif.agent.sdk.execution.parallel import run_bounded, run_parallel
 from motif.agent.sdk.execution.scopes import InvocationScope
-from motif.agent.sdk.failures import CANCELLED as CANCELLED
-from motif.agent.sdk.failures import failure_reason as failure_reason
+from motif.agent.sdk.failures import failure_reason
 from motif.agent.sdk.release.verification import (
     MAX_RELEASE_EVALUATIONS,
     POLICY_CHANGED,
@@ -102,8 +99,6 @@ ENTRY_ATTRIBUTE = "entry"
 ANNOTATION_CODE = re.compile(r"[a-z][a-z0-9_.-]{0,63}")
 MAX_BLOCK_ANNOTATIONS = 8
 RESERVED_ANNOTATIONS = frozenset({"role"})
-
-
 NODE_SCOPE_DENIAL = "node_scope"
 EFFECT_RETRY_ATTRIBUTE = "effect_retry"
 
@@ -152,8 +147,8 @@ async def _settled(task: "asyncio.Future[None]") -> None:
 
 def _retried_effect_id(effect_id: str) -> str:
     if isinstance(effect_id, str) and effect_id.startswith(RESERVED_EFFECT_PREFIXES):
-        return accepted_effect_id(GeneratedEffectId(effect_id))
-    return accepted_effect_id(effect_id)
+        return accepted_effect_id(MODULE, GeneratedEffectId(effect_id))
+    return accepted_effect_id(MODULE, effect_id)
 
 
 def _new_operation_id() -> str:
@@ -504,7 +499,7 @@ class Context:
     async def call(
         self, resource: str, action: str, value: Any, *, effect_id: str
     ) -> EffectOutcome:
-        effect_id = accepted_effect_id(effect_id)
+        effect_id = accepted_effect_id(MODULE, effect_id)
         payload = snapshot_of(value)
         operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
         effects = self._runtime.effects
@@ -557,7 +552,7 @@ class Context:
         **kwargs: Any,
     ) -> R:
         if effect_id is None:
-            effect_id = tool_effect_id(self, registered, args, kwargs)
+            effect_id = tool_effect_id(self, registered, args, kwargs, module=MODULE)
         return await registered(self, effect_id, *args, **kwargs)
 
     async def _audited_effect(

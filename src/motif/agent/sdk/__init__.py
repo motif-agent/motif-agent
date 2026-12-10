@@ -78,7 +78,8 @@ from motif.agent.sdk.execution.backend import (
 )
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.development import FaultProfile, VirtualClock
-from motif.agent.sdk.execution.runtime import RunNotActive, Runtime, RuntimeHealth
+from motif.agent.sdk.execution.lifecycle import RunNotActive
+from motif.agent.sdk.execution.runtime import Runtime, RuntimeHealth
 from motif.agent.sdk.profile import Profile, Setting
 from motif.agent.sdk.release.gate import GateMode, GateResult, OutputGate
 from motif.agent.sdk.release.streaming import (

@@ -38,9 +38,11 @@ from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.agents.tool_keys import accepted_effect_id
 from motif.agent.sdk.audit.emitter import AuditWriteFailed
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution.context import Context, failure_reason, leased
+from motif.agent.sdk.execution.context import MODULE as CONTEXT_MODULE
+from motif.agent.sdk.execution.context import Context, leased
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
 from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL, Runtime
+from motif.agent.sdk.failures import failure_reason
 from motif.agent.sdk.security.config import SecurityPosture
 
 AgentFunction = Callable[..., Awaitable[Any]]
@@ -598,7 +600,7 @@ class _JournaledContext(_TrackingContext):
         self, resource: str, action: str, value: Any, effect_id: str, first_use: bool
     ) -> EffectOutcome:
         generated = isinstance(effect_id, GeneratedEffectId)
-        effect_id = accepted_effect_id(effect_id)
+        effect_id = accepted_effect_id(CONTEXT_MODULE, effect_id)
         payload = snapshot_of(value)
         operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
         await self._refuse_out_of_scope(operation, effect_id)

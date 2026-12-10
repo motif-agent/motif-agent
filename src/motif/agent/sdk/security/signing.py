@@ -67,9 +67,7 @@ class ReceiptIssuer:
         max_diagnostic_entries: int = DEFAULT_MAX_DIAGNOSTIC_ENTRIES,
         evidence_blind: frozenset[tuple[str, str, str]] | None = None,
     ) -> None:
-        require_count(
-            "sdk/security/signing.py", "max_diagnostic_entries", max_diagnostic_entries, at_least=1
-        )
+        require_count(MODULE, "max_diagnostic_entries", max_diagnostic_entries, at_least=1)
         self._issuer_id = issuer_id
         self._signer = signer
         self._ledger = ledger

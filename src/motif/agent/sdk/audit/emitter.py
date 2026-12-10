@@ -177,7 +177,7 @@ class AuditEmitter:
         self._observers = tuple(observers)
         self._trace_link = trace_link
         self._write_failures = 0
-        self._failures = FailureTally("sdk/audit/emitter.py", __name__)
+        self._failures = FailureTally(MODULE, __name__)
 
     def _identified(
         self, event_type: AuditEventType, run_id: str, attributes: dict[str, str]

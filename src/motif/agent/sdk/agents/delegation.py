@@ -1,4 +1,4 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from weakref import WeakKeyDictionary
@@ -11,7 +11,6 @@ from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import RunIdActive, SdkError
 from motif.agent.sdk.execution.lifecycle import RunLifecycle
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
-from motif.agent.sdk.failures import failure_reason
 
 MODULE = "sdk/agents/delegation.py"
 
@@ -56,16 +55,6 @@ def _free_run_id(ctx: "Context", name: str, state: _Delegations) -> str:
     raise SdkError(f"{MODULE}: delegate: {name}: no free run id after retries")
 
 
-async def _audit_unit(
-    ctx: "Context",
-    event: AuditEventType,
-    unit: Mapping[str, Any],
-    attributes: Mapping[str, str],
-    reason: str | None = None,
-) -> None:
-    await ctx._audit(event, reason_code=reason, attributes=attributes, **unit)
-
-
 async def delegate_run(
     ctx: "Context",
     agent: Callable[..., Awaitable[Any]],
@@ -90,7 +79,7 @@ async def delegate_run(
     attributes = {"unit": DELEGATE_UNIT, "delegate": spec.node_id, "child_run": run_id}
     scoped = ctx.scoped(operation_id)
     await scoped._open_run()
-    await _audit_unit(scoped, AuditEventType.BLOCK_STARTED, unit, attributes)
+    await scoped._audit(AuditEventType.BLOCK_STARTED, attributes=attributes, **unit)
     try:
         with scoped._trace_scope(operation_id):
             async with ctx._runtime._run_scope(
@@ -109,9 +98,7 @@ async def delegate_run(
                 finally:
                     tracker.observe(ctx._run_id, tracker.current(child._run_id))
     except BaseException as error:
-        await _audit_unit(
-            scoped, AuditEventType.BLOCK_FAILED, unit, attributes, failure_reason(error)
-        )
+        await scoped._audit_failed(error, attributes=attributes, **unit)
         raise
-    await _audit_unit(scoped, AuditEventType.BLOCK_COMPLETED, unit, attributes)
+    await scoped._audit(AuditEventType.BLOCK_COMPLETED, attributes=attributes, **unit)
     return result

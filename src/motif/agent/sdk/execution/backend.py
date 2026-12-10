@@ -162,8 +162,7 @@ class ExecutionRequest:
     def __post_init__(self) -> None:
         if not self.run_id or SCOPE_SEPARATOR in self.run_id:
             raise BackendError(
-                f"{MODULE}: run_id: '{self.run_id}' must be non-empty and contain "
-                "no "
+                f"{MODULE}: run_id: '{self.run_id}' must be non-empty and contain no "
                 f"'{SCOPE_SEPARATOR}'"
             )
         if not isinstance(self.input, dict):
@@ -685,7 +684,7 @@ class _JournaledContext(_TrackingContext):
             if result is None:
                 self.results_lost.add(effect_id)
         outcome = EffectOutcome(journal_id, state, result)
-        await self._record_replayed(operation, outcome, effect_id)
+        await self._audit_effect_outcome(operation, outcome, effect_id, replayed=True)
         return outcome
 
     def _journal_candidates(self, effect_id: str, generated: bool) -> tuple[str, ...]:

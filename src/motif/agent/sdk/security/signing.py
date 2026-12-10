@@ -39,6 +39,7 @@ from motif.agent.core.runs.clock import Clock
 from motif.agent.core.signing import Signer, hmac_tag
 
 MODULE = "sdk/security/signing.py"
+DEFAULT_MAX_DIAGNOSTIC_ENTRIES = 1024
 
 
 class HmacSigner:
@@ -47,9 +48,6 @@ class HmacSigner:
 
     def sign(self, payload: bytes) -> str:
         return hmac_tag(self._key, payload)
-
-
-DEFAULT_MAX_DIAGNOSTIC_ENTRIES = 1024
 
 
 class ReceiptIssuer:

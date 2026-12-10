@@ -39,13 +39,13 @@ class RunLifecycle:
         if self._holds():
             yield
             return
+        task = asyncio.current_task()
+        if task is None:
+            raise SdkError(f"{MODULE}: lease: '{self.run_id}' has no running task")
         granted = apply(self.snapshot, RunEvent.ACQUIRE)
         if granted == self.snapshot:
             raise self._refuse()
         self.snapshot = granted
-        task = asyncio.current_task()
-        if task is None:
-            raise SdkError(f"{MODULE}: lease: '{self.run_id}' has no running task")
         self.holders.add(task)
         try:
             yield
@@ -81,8 +81,7 @@ class RunLifecycle:
             await asyncio.wait(pending, timeout=seconds)
         if self.snapshot.leases > 0:
             raise SdkError(
-                f"{MODULE}: run: '{self.run_id}' still has "
-                f"{self.snapshot.leases} "
+                f"{MODULE}: run: '{self.run_id}' still has {self.snapshot.leases} "
                 "operations after they were cancelled"
             )
 

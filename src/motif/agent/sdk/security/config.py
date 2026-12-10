@@ -79,6 +79,11 @@ UNKNOWN_DIMENSION = "unknown_dimension"
 DEVELOPMENT_RECEIPT_KEY = b"local-development-key-not-secret"
 DEVELOPMENT_LABEL_KEY = b"local-development-label-key-not-secret"
 MIN_SIGNING_KEY_BYTES = 32
+ENVIRONMENT_VARIABLE = "MOTIF_ENV"
+PRODUCTION = "production"
+PRODUCTION_ALIASES = frozenset({"prod", "prd", "live"})
+DECLARED_NON_PRODUCTION = frozenset({"development", "dev", "local", "test", "testing", "ci"})
+SERVER_LAUNCHERS = frozenset({"gunicorn", "uvicorn", "hypercorn", "daphne", "granian"})
 
 
 class SecurityPosture(StrEnum):
@@ -213,17 +218,8 @@ def fail(item: str, reason: str) -> NoReturn:
     raise SecurityConfigurationError(f"{MODULE}: {item}: {reason}")
 
 
-ENVIRONMENT_VARIABLE = "MOTIF_ENV"
-PRODUCTION = "production"
-
-
 def production_environment() -> bool:
     return os.environ.get(ENVIRONMENT_VARIABLE, "").strip().lower() == PRODUCTION
-
-
-PRODUCTION_ALIASES = frozenset({"prod", "prd", "live"})
-DECLARED_NON_PRODUCTION = frozenset({"development", "dev", "local", "test", "testing", "ci"})
-SERVER_LAUNCHERS = frozenset({"gunicorn", "uvicorn", "hypercorn", "daphne", "granian"})
 
 
 def _development_risk() -> str | None:
@@ -790,8 +786,7 @@ class ClosedEffectJournal:
     def begin(self, effect_id: str, meta: object) -> None:
         raise JournalUnavailable(
             f"{MODULE}: effect_journal: not in use; no tool routes were registered, "
-            "so no "
-            "journal was configured; pass a durable journal to run tool calls"
+            "so no journal was configured; pass a durable journal to run tool calls"
         )
 
     def append(self, effect_id: str, state: object) -> None:

@@ -53,7 +53,6 @@ from motif.agent.sdk.agents.tool_keys import (
     validate_tool_key,
 )
 from motif.agent.sdk.agents.verifier_shape import is_mediated
-from motif.agent.sdk.audit.emitter import AuditWriteFailed
 from motif.agent.sdk.audit.observation import ResultKind
 from motif.agent.sdk.errors import (
     CONFIRMED,
@@ -64,12 +63,15 @@ from motif.agent.sdk.errors import (
     certainty_of_error,
     certainty_of_state,
 )
-from motif.agent.sdk.execution.context import Context, effect_unaudited
+from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
-from motif.agent.sdk.failures import failure_reason
 from motif.agent.sdk.profile import Setting
 
 MODULE = "sdk/agents/decorators.py"
+LOOKUP_HINT = (
+    "; if the tool only reads and repeating it is harmless, there is nothing to protect or "
+    "reconcile: for a side-effect-free lookup declare key_scope='call' instead of a key"
+)
 
 type ContextFunction[**P, R] = Callable[Concatenate[Context, P], Awaitable[R]]
 VerifierOutcome = Verdict | VerificationResult
@@ -177,18 +179,7 @@ def _wrap_agent[**P, R](
                 if requires and bound._runtime.require_released_returns:
                     require_released_return(bound, node_id, result)
         except BaseException as error:
-            try:
-                await bound._audit(
-                    AuditEventType.BLOCK_FAILED,
-                    reason_code=failure_reason(error),
-                    attributes=AGENT_UNIT_ATTRIBUTES,
-                    **unit,
-                )
-            except AuditWriteFailed as unrecorded:
-                kept = effect_unaudited(error, unrecorded)
-                if kept is None:
-                    raise
-                raise kept from unrecorded
+            await bound._audit_failed(error, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
             raise
         if bound._isolated:
             adopt_receipts(ctx, bound)
@@ -352,18 +343,7 @@ def _wrap_block[**P, R](
             with scoped._trace_scope(operation_id):
                 result = await function(scoped, *args, **kwargs)
         except BaseException as error:
-            try:
-                await scoped._audit(
-                    AuditEventType.BLOCK_FAILED,
-                    reason_code=failure_reason(error),
-                    attributes={**attributes, **annotations},
-                    **unit,
-                )
-            except AuditWriteFailed as unrecorded:
-                kept = effect_unaudited(error, unrecorded)
-                if kept is None:
-                    raise
-                raise kept from unrecorded
+            await scoped._audit_failed(error, attributes={**attributes, **annotations}, **unit)
             raise
         await scoped._audit(
             AuditEventType.BLOCK_COMPLETED, attributes={**attributes, **annotations}, **unit
@@ -430,12 +410,6 @@ def block[**P, R](
         calls=scope,
         settings=declared,
     )
-
-
-LOOKUP_HINT = (
-    "; if the tool only reads and repeating it is harmless, there is nothing to protect or "
-    "reconcile: for a side-effect-free lookup declare key_scope='call' instead of a key"
-)
 
 
 def _cause_of(outcome: object) -> BaseException | None:
@@ -626,8 +600,7 @@ class _Registration:
             self._tool_key.scope,
         ) != (None, None, None, None, None, None):
             raise SdkError(
-                f"{MODULE}: register: encode, decode, recovery, description, key "
-                "and "
+                f"{MODULE}: register: encode, decode, recovery, description, key and "
                 f"key_scope apply to tool functions, not to {spec.kind.value} '{spec.name}'"
             )
         permission = self._permission
@@ -682,12 +655,11 @@ class FunctionVerifier:
                 f"{MODULE}: verifier: '{verifier_id}' cannot need evidence and "
                 "declare uses_evidence=False"
             )
-        self._mediated = is_mediated(function, mediated)
         functools.update_wrapper(cast(Any, self), function)
         self.verifier_id = verifier_id
         self.verifier_version = version
         self.dimension_id = dimension
-        self.mediated = self._mediated
+        self.mediated = is_mediated(function, mediated)
         self.needs_evidence = needs_evidence
         self.uses_evidence = uses_evidence
         self._function = function
@@ -712,7 +684,7 @@ class FunctionVerifier:
             return VerificationResult(
                 Verdict.UNKNOWN, (Diagnostic("evidence_missing", target=self.dimension_id),)
             )
-        if self._mediated:
+        if self.mediated:
             produced = cast(MediatedCheck, self._function)(calls, subject, evidence)
         else:
             produced = cast(RuleCheck, self._function)(subject, evidence)

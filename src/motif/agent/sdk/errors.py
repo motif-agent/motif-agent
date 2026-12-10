@@ -48,7 +48,7 @@ def effect_fields(error: BaseException) -> dict[str, str | bool | None] | None:
     return {
         "effect_id": effect_id if isinstance(effect_id, str) else None,
         "state": None if state is None else str(getattr(state, "value", state)),
-        "certainty": str(getattr(certainty, "value", certainty)),
+        "certainty": str(certainty),
         "retry_safe": retry_safe_of_error(error),
     }
 

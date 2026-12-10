@@ -48,8 +48,7 @@ class FaultyTransport:
         virtual_clock = clock if isinstance(clock, VirtualClock) else None
         if simulates_latency and virtual_clock is None:
             raise SdkError(
-                f"{MODULE}: faults: latency is simulated by advancing a "
-                "VirtualClock; "
+                f"{MODULE}: faults: latency is simulated by advancing a VirtualClock; "
                 "the given clock cannot be advanced"
             )
         self._fidelity = fidelity

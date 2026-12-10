@@ -21,8 +21,7 @@ def _validated(calls: Sequence[Any]) -> None:
             if inspect.iscoroutine(held):
                 held.close()
         raise SdkError(
-            f"{MODULE}: parallel: argument {index} must be a coroutine or a "
-            "callable "
+            f"{MODULE}: parallel: argument {index} must be a coroutine or a callable "
             f"returning one, not {type(call).__name__}"
         )
 

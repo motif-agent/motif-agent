@@ -151,10 +151,6 @@ def _retried_effect_id(effect_id: str) -> str:
     return accepted_effect_id(MODULE, effect_id)
 
 
-def _new_operation_id() -> str:
-    return new_id()
-
-
 @dataclass
 class _RunAudit:
     started: bool = False
@@ -369,6 +365,18 @@ class Context:
             node_id=self._node_id,
             **fields,
         )
+
+    async def _audit_failed(self, error: BaseException, **fields: Any) -> None:
+        """Records BLOCK_FAILED; if that write fails, an effect error in flight is kept."""
+        try:
+            await self._audit(
+                AuditEventType.BLOCK_FAILED, reason_code=failure_reason(error), **fields
+            )
+        except AuditWriteFailed as unrecorded:
+            kept = effect_unaudited(error, unrecorded)
+            if kept is None:
+                raise
+            raise kept from unrecorded
 
     async def _open_run(self, attributes: Mapping[str, str] | None = None) -> bool:
         run_audit = self._run_audit
@@ -608,17 +616,11 @@ class Context:
     def _journal_effect_id(self, effect_id: str) -> str:
         return effect_id
 
-    async def _record_replayed(
-        self, operation: Operation, outcome: EffectOutcome, effect_id: str
-    ) -> None:
-        await self._audit_effect_outcome(operation, outcome, effect_id, replayed=True)
-
     @leased
     async def invoke(self, kind: OperationKind, resource: str, action: str, value: Any) -> Any:
         if kind is OperationKind.TOOL_CALL:
             raise SdkError(
-                f"{MODULE}: invoke: tool call '{resource}.{action}' is not "
-                "journaled "
+                f"{MODULE}: invoke: tool call '{resource}.{action}' is not journaled "
                 "through invoke; use ctx.call with an effect_id"
             )
         payload = snapshot_of(value)
@@ -653,7 +655,7 @@ class Context:
             action=action,
             payload_digest=payload.digest,
             run_id=self._run_id,
-            operation_id=_new_operation_id(),
+            operation_id=new_id(),
             parent_operation_id=self._scope_operation_id,
         )
 
@@ -935,7 +937,7 @@ class Context:
 
 class _MediatedVerificationCalls:
     def __init__(self, context: Context) -> None:
-        self._operation_id = _new_operation_id()
+        self._operation_id = new_id()
         self._parent_operation_id = context.scope_operation_id
         self._verification = context.scoped(self._operation_id)._outside_call_scopes()
 

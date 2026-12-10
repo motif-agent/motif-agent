@@ -42,7 +42,11 @@ from motif.agent.blocks.sql.vocabulary import (
 
 MODULE = "blocks/sql/policy.py"
 
+COMMON_TABLES_META = "motif_common_tables"
+MAX_SQL_LENGTH = 32_768
+
 SQL_MISSING = "sql_missing"
+SQL_TOO_LONG = "sql_too_long"
 NOT_PARSABLE = "not_parsable"
 MULTIPLE_STATEMENTS = "multiple_statements"
 NOT_A_SELECT = "not_a_select"
@@ -203,20 +207,35 @@ def qualified_name(table: exp.Table) -> str | None:
     return ".".join(part.name.lower() for part in named)
 
 
-def common_tables_in_reach(node: exp.Expr) -> Iterator[exp.Expr]:
-    inner = node
-    while (outer := inner.parent) is not None:
-        if isinstance(outer, exp.With):
-            position = next(
-                index for index, declared in enumerate(outer.expressions) if declared is inner
-            )
-            reach = position + 1 if outer.args.get(RECURSIVE_KEY) else position
-            yield from outer.expressions[:reach]
-        else:
-            declared = outer.args.get(WITH_KEY)
-            if declared is not None and declared is not inner:
-                yield from declared.expressions
-        inner = outer
+@dataclass(frozen=True)
+class CommonTables:
+    first_position: Mapping[tuple[str, bool], int]
+    position_of: Mapping[int, int]
+
+
+def common_tables(declared: exp.With) -> CommonTables:
+    held = declared.meta.get(COMMON_TABLES_META)
+    if not isinstance(held, CommonTables):
+        first: dict[tuple[str, bool], int] = {}
+        for position, common in enumerate(declared.expressions):
+            named = common.args[ALIAS_KEY].this
+            first.setdefault((named.name, bool(named.quoted)), position)
+        positions = {id(common): index for index, common in enumerate(declared.expressions)}
+        held = CommonTables(first, positions)
+        declared.meta[COMMON_TABLES_META] = held
+    return held
+
+
+def is_in_reach(name: tuple[str, bool], inner: exp.Expr, outer: exp.Expr) -> bool:
+    if isinstance(outer, exp.With):
+        tables = common_tables(outer)
+        position = tables.position_of[id(inner)]
+        reach = position + 1 if outer.args.get(RECURSIVE_KEY) else position
+        return tables.first_position.get(name, reach) < reach
+    declared = outer.args.get(WITH_KEY)
+    if declared is None or declared is inner:
+        return False
+    return name in common_tables(declared).first_position
 
 
 def names_a_common_table(table: exp.Table) -> bool:
@@ -227,11 +246,13 @@ def names_a_common_table(table: exp.Table) -> bool:
         or table.args.get(CATALOG_KEY)
     ):
         return False
-    return any(
-        common.args[ALIAS_KEY].this.name == name.name
-        and bool(common.args[ALIAS_KEY].this.quoted) == bool(name.quoted)
-        for common in common_tables_in_reach(table)
-    )
+    wanted = (name.name, bool(name.quoted))
+    inner: exp.Expr = table
+    while (outer := inner.parent) is not None:
+        if is_in_reach(wanted, inner, outer):
+            return True
+        inner = outer
+    return False
 
 
 def reads_only_allowed_tables(statement: exp.Expr, allowed: frozenset[str]) -> bool:
@@ -419,7 +440,9 @@ def spacing_is_plain(sql: str, tokens: list[Token]) -> bool:
 
 
 def violations(sql: str, policy: SqlPolicy) -> tuple[str, ...]:
-    """Refuses spacing other than space, tab and line ends: databases read it as part of a name."""
+    """Refuses text over ``MAX_SQL_LENGTH`` characters, and spacing a database reads as a name."""
+    if len(sql) > MAX_SQL_LENGTH:
+        return (SQL_TOO_LONG,)
     dialect = policy.resolved_dialect
     try:
         tokens = dialect.tokenize(sql)

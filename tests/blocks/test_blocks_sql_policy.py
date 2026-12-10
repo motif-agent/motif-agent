@@ -1,9 +1,13 @@
+import time
+
 import pytest
 
 from motif.agent.blocks.sql import SqlPolicy
-from motif.agent.blocks.sql.policy import violations
+from motif.agent.blocks.sql.policy import MAX_SQL_LENGTH, statement_violations, violations
 
 FUNCTION_NOT_ALLOWED = "function_not_allowed"
+CHAINED_TABLES = 4000
+TIME_LIMIT_SECONDS = 2.0
 
 
 def policy(dialect: str, functions: frozenset[str] = frozenset()) -> SqlPolicy:
@@ -205,3 +209,52 @@ def test_table_hints_that_take_no_lock_still_pass(dialect: str, sql: str) -> Non
 @pytest.mark.parametrize("name", ["##t", "#t", "tempdb..##t"])
 def test_tsql_temporary_tables_are_not_the_allowed_table(name: str) -> None:
     assert violations(f"SELECT TOP 1 id FROM {name}", policy("tsql")) == ("table_not_allowed",)
+
+
+def chained_common_tables(count: int) -> str:
+    sources = ["t", *(f"c{index}" for index in range(count))]
+    declared = ", ".join(f"c{index} AS (SELECT id FROM {sources[index]})" for index in range(count))
+    return f"WITH {declared} SELECT id FROM c{count - 1} LIMIT 5"
+
+
+def test_a_long_chain_of_common_tables_is_checked_in_linear_time() -> None:
+    checked = policy("postgres")
+    statement = checked.resolved_dialect.parse(chained_common_tables(CHAINED_TABLES))[0]
+    assert statement is not None
+    started = time.perf_counter()
+    found = statement_violations(statement, checked)
+    assert time.perf_counter() - started < TIME_LIMIT_SECONDS
+    assert found == set()
+
+
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
+        ("WITH a AS (SELECT id FROM t), b AS (SELECT id FROM a) SELECT id FROM b LIMIT 1", ()),
+        ("WITH RECURSIVE a AS (SELECT id FROM a) SELECT id FROM a LIMIT 1", ()),
+        ("WITH a AS (SELECT 1 AS id), a AS (SELECT id FROM a) SELECT id FROM a LIMIT 1", ()),
+        (
+            "WITH a AS (SELECT id FROM b), b AS (SELECT id FROM t) SELECT id FROM a LIMIT 1",
+            ("table_not_allowed",),
+        ),
+        ("WITH a AS (SELECT id FROM a) SELECT id FROM a LIMIT 1", ("table_not_allowed",)),
+        ('WITH a AS (SELECT id FROM t) SELECT id FROM "a" LIMIT 1', ("table_not_allowed",)),
+        (
+            "SELECT id FROM (WITH a AS (SELECT id FROM t) SELECT id FROM a) AS s "
+            "JOIN a ON a.id = s.id LIMIT 1",
+            ("table_not_allowed",),
+        ),
+    ],
+)
+def test_a_common_table_is_known_only_where_it_is_in_reach(
+    sql: str, expected: tuple[str, ...]
+) -> None:
+    assert violations(sql, SqlPolicy(frozenset({"t"}), dialect="postgres")) == expected
+
+
+def test_sql_longer_than_the_limit_is_refused_before_it_is_parsed() -> None:
+    longest = "SELECT id FROM t WHERE name = '" + "x" * (MAX_SQL_LENGTH - 40) + "' LIMIT 1"
+    assert len(longest) == MAX_SQL_LENGTH
+    assert violations(longest, policy("postgres")) == ()
+    assert violations(longest + " ", policy("postgres")) == ("sql_too_long",)
+    assert violations("(" * (MAX_SQL_LENGTH + 1), policy("postgres")) == ("sql_too_long",)

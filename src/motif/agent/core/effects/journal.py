@@ -44,10 +44,6 @@ class JournalWrite:
     state: EffectState
     meta: EffectMeta | None = None
 
-    @property
-    def begins(self) -> bool:
-        return self.meta is not None
-
 
 JournalWriteMany = Callable[[Sequence[JournalWrite]], Sequence[Exception | None]]
 

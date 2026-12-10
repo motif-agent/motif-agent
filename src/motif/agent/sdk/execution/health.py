@@ -22,13 +22,6 @@ class RuntimeHealth:
         return not self.closed and self.journal_ok and self.audit_ok
 
 
-@dataclass(frozen=True)
-class _AuditHealth:
-    ok: bool
-    pending: int | None
-    detail: tuple[str, ...]
-
-
 def _attribute_of(target: object, name: str) -> object:
     try:
         return getattr(target, name, None)
@@ -51,10 +44,7 @@ def _flag_of(target: object, name: str) -> bool:
     return _attribute_of(target, name) is True
 
 
-def _audit_health(audit: AuditEmitter) -> _AuditHealth:
-    sink = getattr(audit, "_sink", None)
-    if sink is None:
-        return _AuditHealth(ok=True, pending=None, detail=())
+def _audit_detail(sink: object) -> list[str]:
     detail: list[str] = []
     if _flag_of(sink, "failed"):
         detail.append("audit_failed")
@@ -62,9 +52,7 @@ def _audit_health(audit: AuditEmitter) -> _AuditHealth:
         detail.append("audit_closed")
     if not _audit_path_writable(sink):
         detail.append("audit_path_unwritable")
-    queued = _attribute_of(sink, "pending")
-    pending = queued if isinstance(queued, int) and not isinstance(queued, bool) else None
-    return _AuditHealth(ok=not detail, pending=pending, detail=tuple(detail))
+    return detail
 
 
 async def check_health(
@@ -78,16 +66,18 @@ async def check_health(
     except Exception as error:  # noqa: BLE001 -- health reports a failing journal instead of raising
         journal_ok = False
         detail.append(f"journal_unavailable:{type(error).__name__}")
-    sink = _audit_health(audit)
-    detail.extend(sink.detail)
+    sink = getattr(audit, "_sink", None)
+    audit_detail = _audit_detail(sink)
+    queued = _attribute_of(sink, "pending")
+    detail.extend(audit_detail)
     if closed:
         detail.append("runtime_closed")
     return RuntimeHealth(
         closed=closed,
         open_runs=open_runs,
         journal_ok=journal_ok,
-        audit_ok=sink.ok,
-        audit_pending=sink.pending,
+        audit_ok=not audit_detail,
+        audit_pending=queued if isinstance(queued, int) and not isinstance(queued, bool) else None,
         detail=tuple(detail),
     )
 

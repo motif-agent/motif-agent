@@ -707,7 +707,7 @@ class _HolderRelease:
             return ReleaseBasis(None, denial)
         effective = self.holder.effective_policy()
         if effective is None:
-            return ReleaseBasis(None, "no_policy_bundle")
+            return ReleaseBasis(None, RefusalReason.NO_POLICY_BUNDLE)
         return release_basis_of(effective, self._registry)
 
 

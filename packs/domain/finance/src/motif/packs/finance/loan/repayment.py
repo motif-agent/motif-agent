@@ -29,10 +29,7 @@ def calculate(
     method: Method = "annuity",
     places: int = 2,
 ) -> Repayment:
-    try:
-        plan = schedule.generate(principal, annual_rate, months, method=method, places=places)
-    except ValueError as error:
-        raise ValueError(str(error).replace(schedule.MODULE, MODULE, 1)) from None
+    plan = schedule._planned(MODULE, principal, annual_rate, months, method=method, places=places)
     return Repayment(
         plan.method,
         plan.principal,

@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, fields, is_dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Protocol, get_type_hints
+from typing import Any, Protocol, TypeAliasType, get_args, get_origin, get_type_hints
 
 from motif.agent.core.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
 from motif.agent.core.effects import (
@@ -18,7 +18,13 @@ from motif.agent.core.effects import (
 )
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.signing import hmac_matches, hmac_tag
-from motif.agent.ext.fileio import fsync_directory, replace_file
+from motif.agent.ext.fileio import (
+    NotOwnFile,
+    fsync_directory,
+    make_owner_only_directory,
+    read_owned,
+    replace_file,
+)
 from motif.agent.ext.storage.chainlog import (
     CHAIN_FIELDS,
     GENESIS_HASH,
@@ -30,6 +36,7 @@ from motif.agent.ext.storage.chainlog import (
     ChainPolicy,
     HeadAnchor,
 )
+from motif.agent.sdk.security.config import MIN_SIGNING_KEY_BYTES
 
 MODULE = "ext/storage/persistence.py"
 
@@ -248,6 +255,9 @@ class FileEffectJournal(ChainLog):
     def unfinished(self) -> tuple[str, ...]:
         return self._effects.unfinished()
 
+    def _record_shapes(self) -> tuple[frozenset[str], ...]:
+        return (JOURNAL_BODY_FIELDS, JOURNAL_BATCH_FIELDS)
+
     def _body_fields_of(self, record: Mapping[str, Any]) -> frozenset[str]:
         if record.get("kind") == JOURNAL_BATCH_KIND:
             return JOURNAL_BATCH_FIELDS
@@ -313,6 +323,9 @@ class FileHeadAnchor:
         domain: str = "head-anchor",
         counter: MonotonicCounter | None = None,
     ) -> None:
+        """Logs that share a key need a domain each, or one log and its anchor pass for another."""
+        if not isinstance(key, bytes) or len(key) < MIN_SIGNING_KEY_BYTES:
+            raise ValueError(f"{MODULE}: key: must be at least {MIN_SIGNING_KEY_BYTES} bytes")
         self._path = Path(path)
         self._key = key
         self._domain = domain
@@ -386,9 +399,11 @@ class FileHeadAnchor:
 
     def _read(self) -> StoredAnchor | None:
         try:
-            raw = self._path.read_bytes()
+            raw = read_owned(self._path)
         except FileNotFoundError:
             return None
+        except NotOwnFile as refused:
+            raise self._corrupt(f"anchor file is not trusted: {refused}") from refused
         try:
             document = strict_json(raw.decode("utf-8"))
         except (ValueError, RecursionError):
@@ -421,42 +436,74 @@ class FileHeadAnchor:
         fsync_directory(self._path.resolve().parent)
 
 
-SUPPORTED_ENTRY_FIELD_TYPES: tuple[object, ...] = (str, str | None, datetime)
+SUPPORTED_ENTRY_FIELD_TYPES: tuple[object, ...] = (str, str | None, datetime, int)
+
+
+def _entry_field_type(hint: object) -> object:
+    plain = hint.__value__ if isinstance(hint, TypeAliasType) else hint
+    parts = get_args(plain)
+    if get_origin(plain) is tuple and parts and all(part is str for part in parts):
+        return plain
+    return plain if plain in SUPPORTED_ENTRY_FIELD_TYPES else None
 
 
 def checked_entry_fields(entry_type: type) -> dict[str, object]:
     if not is_dataclass(entry_type):
         raise TypeError(f"{MODULE}: {entry_type.__name__}: entry type is not a dataclass")
     hints = get_type_hints(entry_type)
+    checked: dict[str, object] = {}
     for name in (field.name for field in fields(entry_type)):
-        if hints[name] not in SUPPORTED_ENTRY_FIELD_TYPES:
+        field_type = _entry_field_type(hints[name])
+        if field_type is None:
             raise TypeError(
                 f"{MODULE}: {entry_type.__name__}.{name}: "
-                "entry field must be str, str | None or datetime"
+                "entry field must be str, str | None, datetime, int or a tuple of str"
             )
-    return {field.name: hints[field.name] for field in fields(entry_type)}
+        checked[name] = field_type
+    return checked
 
 
-def encode_entry(entry: Any) -> dict[str, str | None]:
-    encoded: dict[str, str | None] = {}
+def encode_entry(entry: Any) -> dict[str, object]:
+    encoded: dict[str, object] = {}
     for field in fields(entry):
         value = getattr(entry, field.name)
-        encoded[field.name] = value.isoformat() if isinstance(value, datetime) else value
+        if isinstance(value, datetime):
+            encoded[field.name] = value.isoformat()
+        else:
+            encoded[field.name] = list(value) if isinstance(value, tuple) else value
     return encoded
+
+
+def _decoded_field(name: str, field_type: object, value: object) -> object:
+    if field_type is int:
+        if type(value) is not int:
+            raise ValueError(f"{MODULE}: entry field '{name}' is not an integer")
+        return value
+    if get_origin(field_type) is tuple:
+        if (
+            not isinstance(value, list)
+            or len(value) != len(get_args(field_type))
+            or not all(isinstance(part, str) for part in value)
+        ):
+            raise ValueError(
+                f"{MODULE}: entry field '{name}' is not a list of "
+                f"{len(get_args(field_type))} strings"
+            )
+        return tuple(value)
+    if value is None and field_type == (str | None):
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"{MODULE}: entry field '{name}' is not a string")
+    return datetime.fromisoformat(value) if field_type is datetime else value
 
 
 def decode_entry[E](entry_type: type[E], field_types: Mapping[str, object], raw: object) -> E:
     if not isinstance(raw, dict) or set(raw) != set(field_types):
         raise ValueError(f"{MODULE}: entry has unexpected fields")
-    values: dict[str, object] = {}
-    for name, field_type in field_types.items():
-        value = raw[name]
-        if value is None and field_type == (str | None):
-            values[name] = None
-        elif not isinstance(value, str):
-            raise ValueError(f"{MODULE}: entry field '{name}' is not a string")
-        else:
-            values[name] = datetime.fromisoformat(value) if field_type is datetime else value
+    values = {
+        name: _decoded_field(name, field_type, raw[name])
+        for name, field_type in field_types.items()
+    }
     return entry_type(**values)
 
 
@@ -495,7 +542,7 @@ class FileRecordingLedger[E](ChainLog):
 class JsonRecordStore:
     def __init__(self, directory: Path | str) -> None:
         self._directory = Path(directory)
-        self._directory.mkdir(parents=True, exist_ok=True)
+        make_owner_only_directory(self._directory)
 
     @property
     def directory(self) -> Path:
@@ -515,9 +562,13 @@ class JsonRecordStore:
     def get(self, key: str) -> dict[str, Any] | None:
         path = self._path_of(key)
         try:
-            raw = path.read_bytes()
+            raw = read_owned(path)
         except FileNotFoundError:
             return None
+        except NotOwnFile as refused:
+            raise RecordCorrupt(
+                f"{MODULE}: {key}: record file is not trusted: {refused}"
+            ) from refused
         return self._decode(key, raw)
 
     def keys(self) -> tuple[str, ...]:

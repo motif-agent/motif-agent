@@ -367,7 +367,7 @@ def test_file_head_anchor_validation(tmp_path: Path) -> None:
     with pytest.raises(AnchorCorrupt, match="anchor file changed since it was last read"):
         anchor.record(5, "3" * 64)
     with pytest.raises(AnchorCorrupt, match="anchor mac does not verify"):
-        FileHeadAnchor(path, b"other-key").load()
+        FileHeadAnchor(path, b"o" * 32).load()
     with pytest.raises(AnchorCorrupt, match="anchor mac does not verify"):
         FileHeadAnchor(path, KEY, domain="other").load()
 
@@ -435,7 +435,7 @@ class Entry:
 
 @dataclass(frozen=True)
 class BadEntry:
-    count: int
+    count: float
 
 
 def test_recording_ledger_round_trips_entries(tmp_path: Path) -> None:

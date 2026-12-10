@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from motif.agent.core.runs.clock import Clock
+from motif.agent.core.signing import FIXED_KEY_STATE
 from motif.agent.sdk.errors import install_hint
 
 MODULE = "ext/trust/asymmetric.py"
@@ -201,6 +202,9 @@ class Ed25519Verifier:
         self._key_id = key_id
         self._public_key = public_key
 
+    def key_state(self, tag: str) -> object:
+        return FIXED_KEY_STATE
+
     def verify(self, payload: bytes, tag: str) -> bool:
         parsed = parse_tag(tag)
         if parsed is None or parsed.algorithm != ED25519_V1 or parsed.key_id != self._key_id:
@@ -284,6 +288,16 @@ class KeyRingVerifier:
         except Exception:  # noqa: BLE001 -- any verification error means the signature does not hold
             return False
 
+    def key_state(self, tag: str) -> object:
+        """What acceptance of the key behind the tag rests on now; None when no key is known."""
+        parsed = parse_tag(tag)
+        if parsed is None or parsed.algorithm not in self._accepted_algorithms:
+            return None
+        entry = self._keyring.entry(parsed.key_id)
+        if entry is None:
+            return None
+        return (entry.key_id, entry.revoked, _in_validity_window(entry, self._clock()))
+
     def _verify(self, payload: bytes, tag: str) -> bool:
         parsed = parse_tag(tag)
         if parsed is None or parsed.algorithm not in self._accepted_algorithms:
@@ -291,9 +305,12 @@ class KeyRingVerifier:
         entry = self._keyring.entry(parsed.key_id)
         if entry is None or entry.revoked:
             return False
-        now = self._clock()
-        if now < entry.not_before:
-            return False
-        if entry.not_after is not None and now >= entry.not_after:
+        if not _in_validity_window(entry, self._clock()):
             return False
         return _signature_holds(entry.public_key, parsed, payload)
+
+
+def _in_validity_window(entry: KeyEntry, now: datetime) -> bool:
+    if now < entry.not_before:
+        return False
+    return entry.not_after is None or now < entry.not_after

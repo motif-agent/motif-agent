@@ -7,11 +7,14 @@ from typing import Any, Protocol
 from motif.agent.core.audit import AuditEvent, AuditUnavailable
 from motif.agent.core.digest import strict_json
 from motif.agent.ext.fileio import (
-    OWNER_ONLY_MODE,
+    NotOwnFile,
     append_owned,
     fsync_directory,
     lock_exclusive,
     lock_shared,
+    open_or_create_owned,
+    open_owned,
+    read_owned,
     replace_file,
 )
 
@@ -57,9 +60,11 @@ def _size_of(path: Path) -> int:
 
 def shipped_offset(path: Path) -> int:
     try:
-        recorded = int(offset_path(path).read_text(encoding="ascii").strip() or 0)
+        recorded = int(read_owned(offset_path(path)).decode("ascii").strip() or 0)
     except FileNotFoundError:
         return 0
+    except NotOwnFile as refused:
+        raise AuditUnavailable(f"{MODULE}: shipped_offset: {refused}") from refused
     except ValueError:
         logging.getLogger(__name__).warning(
             "%s: shipped_offset: %s: unreadable offset, shipping from the start",
@@ -87,9 +92,11 @@ class OutboxAuditSink:
     def pending_bytes(self) -> int:
         """Read under a shared lock on the log, so a rotation in progress is never counted."""
         try:
-            descriptor = os.open(self._path, os.O_RDONLY)
+            descriptor = open_owned(self._path, os.O_RDONLY)
         except FileNotFoundError:
             return 0
+        except NotOwnFile as refused:
+            raise AuditUnavailable(f"{MODULE}: pending_bytes: {refused}") from refused
         try:
             lock_shared(descriptor)
             return os.fstat(descriptor).st_size - shipped_offset(self._path)
@@ -124,7 +131,10 @@ class OutboxShipper:
 
     def ship_once(self) -> int:
         lock = self._path.with_name(self._path.name + SHIP_LOCK_SUFFIX)
-        descriptor = os.open(lock, os.O_RDWR | os.O_CREAT, OWNER_ONLY_MODE)
+        try:
+            descriptor, _ = open_or_create_owned(lock, os.O_RDWR)
+        except NotOwnFile as refused:
+            raise AuditUnavailable(f"{MODULE}: ship: {refused}") from refused
         try:
             lock_exclusive(descriptor, wait=True)
             return self._ship_locked()
@@ -146,7 +156,7 @@ class OutboxShipper:
 
     def _read_from(self, start: int) -> bytes:
         try:
-            with self._path.open("rb") as handle:
+            with os.fdopen(self._open_log(os.O_RDONLY), "rb") as handle:
                 if start > 0:
                     handle.seek(start - 1)
                     if handle.read(1) != LINE_END:
@@ -157,6 +167,12 @@ class OutboxShipper:
                 return handle.read(self._max_read_bytes)
         except FileNotFoundError:
             return b""
+
+    def _open_log(self, flags: int) -> int:
+        try:
+            return open_owned(self._path, flags)
+        except NotOwnFile as refused:
+            raise AuditUnavailable(f"{MODULE}: ship: {refused}") from refused
 
     def _complete_lines(self, chunk: bytes) -> tuple[list[Mapping[str, Any]], list[bytes], int]:
         records: list[Mapping[str, Any]] = []
@@ -196,7 +212,10 @@ class OutboxShipper:
 
     def _quarantine(self, lines: list[bytes]) -> None:
         data = b"".join(line + LINE_END for line in lines)
-        append_owned(quarantine_path(self._path), data, durable=True, tighten_exposed=True)
+        try:
+            append_owned(quarantine_path(self._path), data, durable=True, tighten_exposed=True)
+        except NotOwnFile as refused:
+            raise AuditUnavailable(f"{MODULE}: quarantine: {refused}") from refused
 
     def _record_offset(self, offset: int) -> None:
         replace_file(offset_path(self._path), str(offset).encode("ascii"), ".shipped-")
@@ -205,7 +224,7 @@ class OutboxShipper:
     def _rotate_if_shipped(self) -> None:
         if _size_of(self._path) < self._rotate_bytes:
             return
-        descriptor = os.open(self._path, os.O_RDWR, OWNER_ONLY_MODE)
+        descriptor = self._open_log(os.O_RDWR)
         try:
             lock_exclusive(descriptor, wait=True)
             if os.fstat(descriptor).st_size != shipped_offset(self._path):

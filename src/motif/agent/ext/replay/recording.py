@@ -12,12 +12,18 @@ from motif.agent.core.checks import require_count
 from motif.agent.core.digest import canonical_json, digest_of_bytes, strict_json
 from motif.agent.core.mediation.kernel import Adapter, Operation, Route
 from motif.agent.core.runs.clock import Clock
-from motif.agent.ext.fileio import fsync_directory, replace_file
+from motif.agent.ext.fileio import (
+    OWNER_ONLY_DIRECTORY,
+    NotOwnFile,
+    fsync_directory,
+    make_owner_only_directory,
+    read_owned,
+    replace_file,
+)
 from motif.agent.ext.redaction import redacted
 
 MODULE = "ext/replay/recording.py"
 
-OWNER_ONLY_DIRECTORY = 0o700
 DEFAULT_MAX_RECORDINGS = 10_000
 DEFAULT_MAX_RECORDING_BYTES = 64 * 1024 * 1024
 DEFAULT_MAX_SINGLE_RECORDING_BYTES = 8 * 1024 * 1024
@@ -43,6 +49,9 @@ class RecordedFailure(Exception): ...
 
 
 class RecordingCorrupt(Exception): ...
+
+
+class RecordingUnvouched(Exception): ...
 
 
 @dataclass(frozen=True)
@@ -263,7 +272,7 @@ class FileRecordVault:
             "ext/replay/recording.py", "max_recording_bytes", max_recording_bytes, at_least=1
         )
         self._directory = Path(directory)
-        self._directory.mkdir(mode=OWNER_ONLY_DIRECTORY, parents=True, exist_ok=True)
+        make_owner_only_directory(self._directory)
         os.chmod(self._directory, OWNER_ONLY_DIRECTORY)
         self._clock = clock
         self._retention = retention
@@ -338,7 +347,7 @@ class FileRecordVault:
 
     def _load(self, path: Path) -> tuple[str, Recording]:
         try:
-            document = strict_json(path.read_bytes())
+            document = strict_json(read_owned(path))
             request = _decoded(document["request"])
             if request is None or digest_of_bytes(request) != document["request_digest"]:
                 raise ValueError(f"{MODULE}: request does not match its digest")
@@ -354,7 +363,7 @@ class FileRecordVault:
             )
             if (recording.expires_at.tzinfo is None) != (self._clock().tzinfo is None):
                 raise ValueError(f"{MODULE}: expires_at: time zone does not match the vault clock")
-        except (ValueError, KeyError, TypeError, RecursionError) as error:
+        except (ValueError, KeyError, TypeError, RecursionError, NotOwnFile) as error:
             raise RecordingCorrupt(
                 f"{MODULE}: vault: recording '{path.name}' cannot be read"
             ) from error
@@ -472,10 +481,13 @@ class Replayer:
         *,
         reader: str = "replay",
         fallback: Adapter | None = None,
+        ledger: RecordingLog | None = None,
     ) -> None:
+        """A ledger must vouch for each replayed response; without one the vault is trusted."""
         self._vault = vault
         self._reader = reader
         self._fallback = fallback
+        self._ledger = ledger
         self._calls = _CallSequence()
         self.hits = 0
         self.misses = 0
@@ -487,12 +499,36 @@ class Replayer:
             recording = self._vault.find(self._reader, digest, occurrence, route=route)
             if recording is None:
                 return await self._miss(route, digest, content, operation)
+            self._require_vouched(recording, route, digest, occurrence)
             self.hits += 1
             if recording.response is None:
                 raise RecordedFailure(recording.error or "no response was recorded")
             return recording.response
 
         return call
+
+    def _require_vouched(
+        self, recording: Recording, route: RouteKey, digest: str, occurrence: int
+    ) -> None:
+        if self._ledger is None:
+            return
+        held = None if recording.response is None else digest_of_bytes(recording.response)
+        vouched = [
+            entry.response_digest
+            for entry in self._ledger.entries()
+            if (entry.route, entry.request_digest, entry.occurrence) == (route, digest, occurrence)
+        ]
+        if held in vouched:
+            return
+        problem = (
+            "the ledger has no entry for it"
+            if not vouched
+            else "its response differs from the response digest the ledger recorded"
+        )
+        raise RecordingUnvouched(
+            f"{MODULE}: recording '{recording.call_id}' for digest {digest[:12]} on route "
+            f"{':'.join(route)} is not replayed: {problem}"
+        )
 
     async def _miss(
         self, route: RouteKey, digest: str, content: bytes, operation: Operation

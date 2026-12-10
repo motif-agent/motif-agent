@@ -1,3 +1,4 @@
+import errno
 import os
 import secrets
 import stat
@@ -12,6 +13,10 @@ except ImportError:  # pragma: no cover
     raise ImportError(f"{MODULE}: fcntl: file persistence requires a POSIX platform") from None
 
 OWNER_ONLY_MODE = 0o600
+OWNER_ONLY_DIRECTORY = 0o700
+NO_FOLLOW = getattr(os, "O_NOFOLLOW", 0)
+OWNED_OPEN_FLAGS = NO_FOLLOW | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0)
+OPEN_ATTEMPTS = 3
 TEMPORARY_NAME_BYTES = 16
 GROUP_AND_OTHER_BITS = 0o077
 LOCK_POLL_SECONDS = 0.005
@@ -56,6 +61,74 @@ class AppendRefused(OSError):
     """An append that wrote nothing: the lock stayed busy or the file is open to others."""
 
 
+class NotOwnFile(OSError):
+    """The path is a symbolic link or not a regular, singly linked file of this user."""
+
+
+def _foreign_reason(descriptor: int) -> str | None:
+    status = os.fstat(descriptor)
+    if not stat.S_ISREG(status.st_mode):
+        return "is not a regular file"
+    if status.st_uid != os.geteuid():
+        return f"belongs to user {status.st_uid}, not to user {os.geteuid()}"
+    if status.st_nlink != 1:
+        return f"has {status.st_nlink} hard links, exactly 1 is expected"
+    return None
+
+
+def open_owned(path: Path, flags: int) -> int:
+    """Open this user's own regular file, never through a link unless O_NOFOLLOW is missing."""
+    try:
+        descriptor = os.open(path, flags | OWNED_OPEN_FLAGS, OWNER_ONLY_MODE)
+    except OSError as error:
+        if NO_FOLLOW and error.errno in (errno.ELOOP, errno.EMLINK):
+            raise NotOwnFile(f"{path}: is a symbolic link, which is not followed") from error
+        raise
+    try:
+        reason = _foreign_reason(descriptor)
+    except BaseException:
+        os.close(descriptor)
+        raise
+    if reason is not None:
+        os.close(descriptor)
+        raise NotOwnFile(f"{path}: {reason}")
+    return descriptor
+
+
+def open_or_create_owned(path: Path, flags: int) -> tuple[int, bool]:
+    """Like open_owned for a file that may not exist yet; the flag tells whether it was created."""
+    for _ in range(OPEN_ATTEMPTS):
+        try:
+            return open_owned(path, flags | os.O_CREAT | os.O_EXCL), True
+        except FileExistsError:
+            pass
+        try:
+            return open_owned(path, flags), False
+        except FileNotFoundError:
+            continue
+    raise NotOwnFile(f"{path}: kept appearing and vanishing while it was opened")
+
+
+def read_owned(path: Path) -> bytes:
+    """Read this user's own regular file whole, without following a link at the path."""
+    with os.fdopen(open_owned(path, os.O_RDONLY), "rb") as handle:
+        return handle.read()
+
+
+def make_owner_only_directory(directory: Path) -> None:
+    """Create the directory and its missing parents for the owner only; existing ones are kept."""
+    try:
+        os.mkdir(directory, OWNER_ONLY_DIRECTORY)
+    except FileExistsError:
+        if not directory.is_dir():
+            raise
+    except FileNotFoundError:
+        if directory.parent == directory:
+            raise
+        make_owner_only_directory(directory.parent)
+        make_owner_only_directory(directory)
+
+
 def append_owned(
     path: Path,
     data: bytes,
@@ -66,8 +139,7 @@ def append_owned(
     tighten_exposed: bool = False,
 ) -> None:
     """Append to an owner-only file, first ending a torn last line; a failed write is undone."""
-    created = not path.exists()
-    descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_APPEND, OWNER_ONLY_MODE)
+    descriptor, created = open_or_create_owned(path, os.O_RDWR | os.O_APPEND)
     try:
         if lock_seconds is not None and not lock_exclusive_within(descriptor, lock_seconds):
             raise AppendRefused(f"another writer held the lock for {lock_seconds:g}s")

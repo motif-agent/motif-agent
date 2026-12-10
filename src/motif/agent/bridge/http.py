@@ -1,5 +1,7 @@
+import threading
 import weakref
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from motif.agent.core.effects import MediatedContext
@@ -29,7 +31,7 @@ class ProviderClients:
         return provider
 
     def client(self, ctx: MediatedContext, name: str, **options: Any) -> "httpx2.AsyncClient":
-        _require_active(ctx)
+        _require_active(run_hooks(ctx))
         client = self.provider(name).client(ctx, **options)
         self._open.setdefault(ctx.run_id, []).append(client)
         return client
@@ -48,31 +50,45 @@ class ProviderClients:
         return len(self._open.get(run_id, ()))
 
 
+@dataclass(frozen=True)
+class RunHooks:
+    runtime: "Runtime"
+    require_active: Callable[[], None]
+    declared: "Mapping[str, MediatedHttp]"
+
+
 _BY_RUNTIME: "weakref.WeakKeyDictionary[Runtime, ProviderClients]" = weakref.WeakKeyDictionary()
+_ATTACHING = threading.Lock()
 
 
-def attach(runtime: "Runtime", clients: ProviderClients) -> None:
-    _BY_RUNTIME[runtime] = clients
-    runtime.add_run_closer(clients.close_run)
-
-
-def _require_active(ctx: MediatedContext) -> None:
-    lifecycle = getattr(ctx, "_lifecycle", None)
-    try:
-        if lifecycle is not None:
-            lifecycle.require_active()
-    except SdkError as error:
+def run_hooks(ctx: Any) -> RunHooks:
+    """The run's runtime, active check and declared providers; any other ``ctx`` is refused."""
+    runtime = getattr(ctx, "_runtime", None)
+    require_active = getattr(getattr(ctx, "_lifecycle", None), "require_active", None)
+    if runtime is None or not callable(require_active):
         raise SdkError(
-            f"{MODULE}: client: {error}; make clients inside the run, before it closes"
-        ) from None
+            f"{MODULE}: ctx: {type(ctx).__name__} is not the context of a run; "
+            "make clients with the ctx the run gives"
+        )
+    return RunHooks(runtime, require_active, getattr(runtime, "_http_providers", {}))
+
+
+def attach(runtime: "Runtime", providers: "Mapping[str, MediatedHttp]") -> ProviderClients:
+    """The runtime's provider clients, made once and closed with each run; later calls keep them."""
+    with _ATTACHING:
+        clients = _BY_RUNTIME.get(runtime)
+        if clients is None:
+            clients = _BY_RUNTIME[runtime] = ProviderClients(providers)
+            runtime.add_run_closer(clients.close_run)
+    return clients
 
 
 def clients_of(ctx: Any) -> ProviderClients:
-    runtime = ctx._runtime
-    clients = _BY_RUNTIME.get(runtime)
-    if clients is None and runtime._http_providers:
-        clients = ProviderClients(runtime._http_providers)
-        attach(runtime, clients)
+    """The clients the App attached, else those of the providers given to the runtime."""
+    hooks = run_hooks(ctx)
+    clients = _BY_RUNTIME.get(hooks.runtime)
+    if clients is None and hooks.declared:
+        clients = attach(hooks.runtime, hooks.declared)
     if clients is None:
         raise SdkError(
             f"{MODULE}: clients: this run has no HTTP providers; register one with "
@@ -80,6 +96,15 @@ def clients_of(ctx: Any) -> ProviderClients:
             "Runtime.development(providers=[...])"
         )
     return clients
+
+
+def _require_active(hooks: RunHooks) -> None:
+    try:
+        hooks.require_active()
+    except SdkError as error:
+        raise SdkError(
+            f"{MODULE}: client: {error}; make clients inside the run, before it closes"
+        ) from None
 
 
 def client(ctx: Any, provider: str, **options: Any) -> "httpx2.AsyncClient":

@@ -200,7 +200,6 @@ ban-relative-imports = "all"
 "src/motif/agent/recipes/hybrid_search.py" = ["FBT001", "PLR0917"]
 "src/motif/agent/recipes/slot_filling.py" = ["PLR0917"]
 "src/motif/agent/sdk/agents/decorators.py" = ["PLR0917"]
-"src/motif/agent/sdk/agents/delegation.py" = ["PLR0917"]
 "src/motif/agent/sdk/agents/verifier_shape.py" = ["FBT001"]
 "src/motif/agent/sdk/audit/emitter.py" = ["FBT001", "PLR0917"]
 "src/motif/agent/sdk/execution/backend.py" = ["FBT001", "PLR0917"]

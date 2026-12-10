@@ -47,7 +47,6 @@ src/motif/agent/ext/trust/asymmetric.py MOT101 2
 src/motif/agent/ext/trust/authoring.py MOT101 1
 src/motif/agent/sdk/agents/agent_calls.py MOT101 2
 src/motif/agent/sdk/agents/decorators.py MOT101 5
-src/motif/agent/sdk/agents/delegation.py MOT101 1
 src/motif/agent/sdk/audit/emitter.py MOT101 3
 src/motif/agent/sdk/execution/backend.py MOT101 1
 src/motif/agent/sdk/execution/context.py MOT101 12

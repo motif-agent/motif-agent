@@ -26,6 +26,9 @@ import 경로는 `motif.packs.<팩>` 그대로입니다.
 | `kr` | `pip install "motif-agent[kr]"` | `motif-pack-kr` |
 | `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
 | `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
+| `xlsx` | `pip install "motif-agent[xlsx]"` | `motif-pack-xlsx` |
+| `docx` | `pip install "motif-agent[docx]"` | `motif-pack-docx` |
+| `pptx` | `pip install "motif-agent[pptx]"` | `motif-pack-pptx` |
 | `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
 
 여러 팩은 `motif-agent[ko,kr,finance]`처럼 함께 고르고, `motif-agent[all]`은 모든 팩을 설치합니다.
@@ -110,6 +113,28 @@ async with runtime.run("read") as ctx:
 ```
 
 구역 하나가 한 페이지입니다. 본문의 문단과 표만 읽습니다.
+
+## 포맷: `xlsx`, `docx`, `pptx`
+
+```python
+from motif.packs import docx, pptx, xlsx
+
+xlsx.sheet.extract(data)                 # 셀 값의 타입을 지킨 시트: str, Decimal, bool, date, ...
+xlsx.sheet.extract(data, formulas=True)  # 수식의 텍스트까지
+xlsx.table.extract(data)                 # 시트마다 값의 행으로
+docx.body.extract(data)                  # 스타일·제목 수준·목록 수준을 가진 문단과 표
+docx.text.extract(data)                  # 문단이나 표의 행마다 한 줄
+pptx.slide.extract(data, notes=True)     # 슬라이드마다 제목, 텍스트 틀, 표, 그리고 메모
+pptx.table.extract(data)                 # 표를 셀 문자열의 행으로
+
+parser = pptx.PptxParser(notes=True)  # xlsx.XlsxParser(), docx.DocxParser()도 같음
+```
+
+스프레드시트의 수는 `float`가 아니라 `Decimal`입니다. 날짜 서식으로 보이는 수는 통합 문서의 1900·1904
+날짜 체계에 따라 `date`, `datetime`, `time`이 되고, 수식은 함께 저장된 값을 돌려주며, 병합된 범위의
+값은 왼쪽 위 셀에 둡니다. `document.parse`에서는 시트, 구역, 슬라이드가 각각 한 페이지입니다. `hwpx`와
+같이 문서의 본문만 읽고 머리글·바닥글·각주·메모·글상자는 읽지 않으며, 매크로는 실행하지 않습니다. 세 팩은
+`hwpx`와 같은 상한으로 압축 파일을 읽습니다.
 
 ## 연동: `dart`
 

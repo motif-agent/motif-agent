@@ -17,11 +17,14 @@ resolution-markers = [
 members = [
     "motif-agent",
     "motif-pack-dart",
+    "motif-pack-docx",
     "motif-pack-en",
     "motif-pack-finance",
     "motif-pack-hwpx",
     "motif-pack-ko",
     "motif-pack-kr",
+    "motif-pack-pptx",
+    "motif-pack-xlsx",
     "motif-pack-zh",
 ]
 
@@ -2046,11 +2049,14 @@ dependencies = [
 [package.optional-dependencies]
 all = [
     { name = "motif-pack-dart" },
+    { name = "motif-pack-docx" },
     { name = "motif-pack-en" },
     { name = "motif-pack-finance" },
     { name = "motif-pack-hwpx" },
     { name = "motif-pack-ko" },
     { name = "motif-pack-kr" },
+    { name = "motif-pack-pptx" },
+    { name = "motif-pack-xlsx" },
     { name = "motif-pack-zh" },
 ]
 anthropic = [
@@ -2077,6 +2083,9 @@ dart = [
 ]
 docling = [
     { name = "docling" },
+]
+docx = [
+    { name = "motif-pack-docx" },
 ]
 en = [
     { name = "motif-pack-en" },
@@ -2134,11 +2143,17 @@ otel-file = [
 postgres = [
     { name = "psycopg", extra = ["binary"] },
 ]
+pptx = [
+    { name = "motif-pack-pptx" },
+]
 pymupdf = [
     { name = "pymupdf" },
 ]
 sql = [
     { name = "sqlglot" },
+]
+xlsx = [
+    { name = "motif-pack-xlsx" },
 ]
 zh = [
     { name = "motif-pack-zh" },
@@ -2159,11 +2174,14 @@ dev = [
     { name = "langchain-core" },
     { name = "mistralai" },
     { name = "motif-pack-dart" },
+    { name = "motif-pack-docx" },
     { name = "motif-pack-en" },
     { name = "motif-pack-finance" },
     { name = "motif-pack-hwpx" },
     { name = "motif-pack-ko" },
     { name = "motif-pack-kr" },
+    { name = "motif-pack-pptx" },
+    { name = "motif-pack-xlsx" },
     { name = "motif-pack-zh" },
     { name = "mypy" },
     { name = "ollama" },
@@ -2207,6 +2225,8 @@ requires-dist = [
     { name = "mistralai", marker = "extra == 'mistral'", specifier = ">=3.9" },
     { name = "motif-pack-dart", marker = "extra == 'all'", editable = "packs/integration/dart" },
     { name = "motif-pack-dart", marker = "extra == 'dart'", editable = "packs/integration/dart" },
+    { name = "motif-pack-docx", marker = "extra == 'all'", editable = "packs/format/docx" },
+    { name = "motif-pack-docx", marker = "extra == 'docx'", editable = "packs/format/docx" },
     { name = "motif-pack-en", marker = "extra == 'all'", editable = "packs/language/en" },
     { name = "motif-pack-en", marker = "extra == 'en'", editable = "packs/language/en" },
     { name = "motif-pack-finance", marker = "extra == 'all'", editable = "packs/domain/finance" },
@@ -2217,6 +2237,10 @@ requires-dist = [
     { name = "motif-pack-ko", marker = "extra == 'ko'", editable = "packs/language/ko" },
     { name = "motif-pack-kr", marker = "extra == 'all'", editable = "packs/locale/kr" },
     { name = "motif-pack-kr", marker = "extra == 'kr'", editable = "packs/locale/kr" },
+    { name = "motif-pack-pptx", marker = "extra == 'all'", editable = "packs/format/pptx" },
+    { name = "motif-pack-pptx", marker = "extra == 'pptx'", editable = "packs/format/pptx" },
+    { name = "motif-pack-xlsx", marker = "extra == 'all'", editable = "packs/format/xlsx" },
+    { name = "motif-pack-xlsx", marker = "extra == 'xlsx'", editable = "packs/format/xlsx" },
     { name = "motif-pack-zh", marker = "extra == 'all'", editable = "packs/language/zh" },
     { name = "motif-pack-zh", marker = "extra == 'zh'", editable = "packs/language/zh" },
     { name = "motif-viewer", git = "https://github.com/motif-agent/motif-viewer?rev=1ff261feb143dbcd10d911684444e9355a28c970" },
@@ -2230,7 +2254,7 @@ requires-dist = [
     { name = "pymupdf", marker = "extra == 'pymupdf'", specifier = ">=1.24" },
     { name = "sqlglot", marker = "extra == 'sql'", specifier = ">=30,<31" },
 ]
-provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "ko", "kr", "zh", "en", "finance", "hwpx", "dart", "all"]
+provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "ko", "kr", "zh", "en", "finance", "hwpx", "dart", "xlsx", "docx", "pptx", "all"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2247,11 +2271,14 @@ dev = [
     { name = "langchain-core", specifier = ">=1.0" },
     { name = "mistralai", specifier = ">=3.9" },
     { name = "motif-pack-dart", editable = "packs/integration/dart" },
+    { name = "motif-pack-docx", editable = "packs/format/docx" },
     { name = "motif-pack-en", editable = "packs/language/en" },
     { name = "motif-pack-finance", editable = "packs/domain/finance" },
     { name = "motif-pack-hwpx", editable = "packs/format/hwpx" },
     { name = "motif-pack-ko", editable = "packs/language/ko" },
     { name = "motif-pack-kr", editable = "packs/locale/kr" },
+    { name = "motif-pack-pptx", editable = "packs/format/pptx" },
+    { name = "motif-pack-xlsx", editable = "packs/format/xlsx" },
     { name = "motif-pack-zh", editable = "packs/language/zh" },
     { name = "mypy", specifier = ">=1.11" },
     { name = "ollama", specifier = ">=0.4.7" },
@@ -2283,6 +2310,17 @@ requires-dist = [
     { name = "httpx2", specifier = ">=2,<3" },
     { name = "motif-agent", editable = "." },
 ]
+
+[[package]]
+name = "motif-pack-docx"
+version = "0.3.0"
+source = { editable = "packs/format/docx" }
+dependencies = [
+    { name = "motif-agent" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "motif-agent", editable = "." }]
 
 [[package]]
 name = "motif-pack-en"
@@ -2332,6 +2370,28 @@ requires-dist = [{ name = "motif-agent", editable = "." }]
 name = "motif-pack-kr"
 version = "0.3.0"
 source = { editable = "packs/locale/kr" }
+dependencies = [
+    { name = "motif-agent" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "motif-agent", editable = "." }]
+
+[[package]]
+name = "motif-pack-pptx"
+version = "0.3.0"
+source = { editable = "packs/format/pptx" }
+dependencies = [
+    { name = "motif-agent" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "motif-agent", editable = "." }]
+
+[[package]]
+name = "motif-pack-xlsx"
+version = "0.3.0"
+source = { editable = "packs/format/xlsx" }
 dependencies = [
     { name = "motif-agent" },
 ]

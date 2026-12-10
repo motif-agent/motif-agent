@@ -168,6 +168,7 @@
 - `finance`의 `npv.calculate`·`irr.calculate`는 결과를 고정소수점 문자열로 냅니다. `zh.number.extract`는 `缔约`·`相约`·`隐约`·`纽约` 뒤의 수를 어림으로 보지 않습니다. `en`의 `date.resolve`가 전각 숫자를 읽습니다.
 - `calculate.evaluate`는 `-0`을 돌려주지 않고, `batch.classify`의 `batch_size`와 `ranking.merge`·`context.pack`의 `limit`이 bool과 실수를 거부합니다. 레시피의 `fields`가 대소문자나 공백만 다른 이름을 거부합니다.
 - `scripts/new_pack.py --shared`가 `[tool.motif] shared = true`와 `packs/_shared` 링크를 만듭니다.
+- Office Open XML 포맷 팩 `xlsx`, `docx`, `pptx`를 더했습니다. 표준 라이브러리만 쓰고, `packs/_shared`의 압축·XML 읽기(`hwpx`와 같은 크기·항목·요소 상한, DOCTYPE 거부)를 함께 씁니다. `xlsx`는 시트와 셀 값(공유·인라인 문자열, `Decimal` 수, 불리언, 오류, 1900·1904 날짜 체계의 날짜, 병합 범위, 저장된 수식 값과 선택적 수식 텍스트)과 시트별 표를, `docx`는 본문의 문단(스타일, 제목 수준, 목록 수준)과 표를, `pptx`는 슬라이드별 제목·텍스트 틀·표와 선택적 발표자 메모를 읽습니다. 각 팩의 `XlsxParser`·`DocxParser`·`PptxParser`는 `document.parse`의 Provider로 시트·구역·슬라이드 하나를 한 페이지로 읽고, 매크로는 실행하지 않습니다.
 
 ## 0.3.0 - 2026-12-09
 

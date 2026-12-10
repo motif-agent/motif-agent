@@ -22,7 +22,15 @@ checker = load_checker()
 def test_the_repository_passes() -> None:
     projects = checker.pack_projects(ROOT)
     assert [problem for project in projects for problem in checker.problems(project, ROOT)] == []
-    assert sorted(p.name for p in projects if checker.declared(p)) == ["en", "ko", "kr", "zh"]
+    assert sorted(p.name for p in projects if checker.declared(p)) == [
+        "docx",
+        "en",
+        "ko",
+        "kr",
+        "pptx",
+        "xlsx",
+        "zh",
+    ]
 
 
 def fake_pack(tmp_path: Path, setting: str) -> Path:

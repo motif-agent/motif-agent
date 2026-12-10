@@ -21,7 +21,7 @@ def test_the_test_tools_come_from_the_dev_group() -> None:
 
 def test_a_pack_is_found_by_name_and_an_unknown_one_is_refused() -> None:
     assert test_pack.find("ko", ROOT).directory == ROOT / "packs" / "language" / "ko"
-    with pytest.raises(SystemExit, match="no pack 'ja'; choose one of finance, hwpx"):
+    with pytest.raises(SystemExit, match="no pack 'ja'; choose one of finance, .*hwpx"):
         test_pack.find("ja", ROOT)
 
 

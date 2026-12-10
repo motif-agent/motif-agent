@@ -27,6 +27,9 @@ extras of the core; the import path stays `motif.packs.<pack>`.
 | `kr` | `pip install "motif-agent[kr]"` | `motif-pack-kr` |
 | `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
 | `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
+| `xlsx` | `pip install "motif-agent[xlsx]"` | `motif-pack-xlsx` |
+| `docx` | `pip install "motif-agent[docx]"` | `motif-pack-docx` |
+| `pptx` | `pip install "motif-agent[pptx]"` | `motif-pack-pptx` |
 | `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
 
 Combine them (`motif-agent[ko,kr,finance]`) or take every pack with `motif-agent[all]`.
@@ -111,6 +114,29 @@ async with runtime.run("read") as ctx:
 ```
 
 Each section is one page. Only paragraphs and tables of the body are read.
+
+## Format: `xlsx`, `docx`, `pptx`
+
+```python
+from motif.packs import docx, pptx, xlsx
+
+xlsx.sheet.extract(data)                 # sheets of typed cells: str, Decimal, bool, date, ...
+xlsx.sheet.extract(data, formulas=True)  # with the text of each formula
+xlsx.table.extract(data)                 # each sheet as rows of values
+docx.body.extract(data)                  # paragraphs with style, heading and list level, and tables
+docx.text.extract(data)                  # one line per paragraph or table row
+pptx.slide.extract(data, notes=True)     # title, text frames and tables of each slide, and notes
+pptx.table.extract(data)                 # tables as rows of cell strings
+
+parser = pptx.PptxParser(notes=True)  # also xlsx.XlsxParser(), docx.DocxParser()
+```
+
+Spreadsheet numbers are `Decimal`, never `float`. A number shown in a date format is a `date`,
+`datetime` or `time` in the workbook's 1900 or 1904 date system, a formula gives the value saved
+with it, and a merged range keeps its value at its top-left cell. For `document.parse` a sheet,
+a section and a slide are each one page. As with `hwpx`, only the body of a document is read, not
+headers, footers, notes, comments or text boxes, and macros are never run. The three packs read
+archives with the same limits as `hwpx`.
 
 ## Integration: `dart`
 

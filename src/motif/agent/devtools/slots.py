@@ -1,7 +1,6 @@
 import functools
 import inspect
 import json
-import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
@@ -202,17 +201,6 @@ def _route_problems(slot: Slot, candidate: object) -> list[str]:
     return problems
 
 
-def _dimension_is_registered(runtime: Runtime, dimension: str) -> bool:
-    try:
-        runtime.analysis_configuration().registry.require_known([dimension])
-    except Exception:
-        logging.getLogger(__name__).debug(
-            f"{MODULE}: dimension_is_registered: dimension lookup failed", exc_info=True
-        )
-        return False
-    return True
-
-
 def _verify_problems(candidate: object) -> list[str]:
     verify, drop_self = _member(candidate, "verify")
     if verify is None or not callable(verify):
@@ -240,7 +228,7 @@ def _verifier_report(
         problems.append(
             f"The declared dimension {declared} differs from the slot dimension {dimension}."
         )
-    if not _dimension_is_registered(runtime, dimension):
+    if dimension not in runtime.analysis_configuration().registry.dimension_ids:
         problems.append(f"The dimension {dimension} is not registered in the dimension registry.")
     problems.extend(_verify_problems(candidate))
     notes: list[str] = []

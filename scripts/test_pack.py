@@ -10,9 +10,8 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from workspace import PackProject, pack_projects
+from workspace import ROOT, PackProject, pack_projects
 
-ROOT = Path(__file__).resolve().parents[1]
 TEST_TOOLS = re.compile(r"^(?:pytest(?:-asyncio|-cov)?|hypothesis)(?![A-Za-z0-9_-])")
 
 ISOLATION = """

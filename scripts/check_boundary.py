@@ -11,9 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
-from workspace import PackProject, pack_projects
+from workspace import ROOT, PackProject, pack_projects
 
-ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
 CORE = SOURCE / "agent"
 CORE_TESTS = ROOT / "tests"

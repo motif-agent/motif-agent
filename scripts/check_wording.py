@@ -20,8 +20,7 @@ MESSAGE = "a phrase about how the product is offered; describe what the code doe
 
 
 def digests(path: Path = DIGESTS) -> frozenset[str]:
-    lines = path.read_text(encoding="utf-8").split()
-    return frozenset(line.strip() for line in lines if line.strip())
+    return frozenset(path.read_text(encoding="utf-8").split())
 
 
 def phrases(line: str) -> Iterator[str]:

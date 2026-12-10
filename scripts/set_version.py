@@ -9,8 +9,8 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
-PACK_PROJECTS = "packs/*/*/pyproject.toml"
+from workspace import ROOT, pack_projects
+
 CORE = "motif-agent"
 PACK_PREFIX = "motif-pack-"
 VERSION = re.compile(r"^\d+(?:\.\d+)*(?:(?:a|b|rc)\d+)?(?:\.post\d+)?(?:\.dev\d+)?$")
@@ -21,7 +21,8 @@ REQUIREMENT = re.compile(r"^\s*([A-Za-z0-9._-]+)\s*(?:\[[^\]]*\])?\s*(.*)$")
 
 def pyprojects(root: Path = ROOT) -> tuple[Path, ...]:
     """The core pyproject first, then each pack's, in path order."""
-    return (root / "pyproject.toml", *sorted(root.glob(PACK_PROJECTS)))
+    packs = (project.directory / "pyproject.toml" for project in pack_projects(root))
+    return (root / "pyproject.toml", *packs)
 
 
 def rewritten(text: str, version: str) -> str:

@@ -12,9 +12,8 @@ from typing import NoReturn
 
 from motif.agent.app.pack import Pack
 from motif.agent.sdk.errors import SdkError
-from workspace import pack_projects
+from workspace import ROOT, pack_projects
 
-ROOT = Path(__file__).resolve().parents[1]
 MODULE = "scripts/new_pack.py"
 LINK = "[motif-agent](https://github.com/motif-agent/motif-agent)"
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")

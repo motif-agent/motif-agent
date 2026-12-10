@@ -84,7 +84,7 @@ def test_the_default_upstream_follows_the_environment_proxy(
     ],
 )
 def test_a_malformed_ruleset_is_a_value_error(text: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"^bridge/ruleset(_json)?\.py: "):
         ruleset_from_json(text)
 
 

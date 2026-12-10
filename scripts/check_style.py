@@ -8,9 +8,8 @@ import tokenize
 from collections.abc import Iterator
 from pathlib import Path
 
-from workspace import motif_relative, motif_roots, pack_code, pack_projects, pack_sources
+from workspace import ROOT, motif_relative, motif_roots, pack_code, pack_projects, pack_sources
 
-ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
 ONE_DIRECTIVE = (
     r"#\s*(?:"
@@ -42,6 +41,12 @@ EXPORTING_PARTS = frozenset({"core", "sdk", "ext", "bridge", "devtools"})
 TOKEN_CALLS = frozenset({"token_bytes", "token_hex", "token_urlsafe"})
 REASONS_OWNER = "agent/core/mediation/reasons.py"
 REASON_MEMBER = re.compile(r'^\s+[A-Z][A-Z0-9_]* = "([a-z_]+)"$', re.MULTILINE)
+ANY_DIGIT = "\\d"
+STRING_TOKENS = frozenset({tokenize.STRING, getattr(tokenize, "FSTRING_MIDDLE", tokenize.STRING)})
+COMPUTED_PREFIX = re.compile(r"^\{([^{}]+)\}:")
+COMPUTED_PATHS = frozenset(
+    {"BLOCK", "MODULE", "module", "policy.module", "self.module", "source_file"}
+)
 
 
 def relative(path: Path) -> str:
@@ -117,23 +122,18 @@ def module_paths() -> frozenset[str]:
     return frozenset(found | {path.removeprefix("agent/") for path in found})
 
 
-ANY_DIGIT = "\\d"
-STRING_TOKENS = frozenset({tokenize.STRING, getattr(tokenize, "FSTRING_MIDDLE", tokenize.STRING)})
-COMPUTED_PREFIX = re.compile(r"^\{([^{}]+)\}:")
-COMPUTED_PATHS = frozenset(
-    {"BLOCK", "MODULE", "module", "policy.module", "self.module", "source_file"}
-)
+def assignments(tree: ast.Module) -> Iterator[tuple[ast.stmt, list[ast.expr], ast.expr]]:
+    """Each top-level assignment with a value: the statement, its targets and the value."""
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            yield node, node.targets, node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            yield node, [node.target], node.value
 
 
 def path_constants(tree: ast.Module, known: frozenset[str]) -> frozenset[str]:
     found: set[str] = set()
-    for node in tree.body:
-        if isinstance(node, ast.Assign):
-            targets, value = node.targets, node.value
-        elif isinstance(node, ast.AnnAssign) and node.value is not None:
-            targets, value = [node.target], node.value
-        else:
-            continue
+    for _, targets, value in assignments(tree):
         if isinstance(value, ast.Constant) and value.value in known:
             found.update(target.id for target in targets if isinstance(target, ast.Name))
     return frozenset(found)
@@ -181,13 +181,7 @@ def own_path_problems(path: Path) -> Iterator[str]:
 
 def constant_values(tree: ast.Module) -> set[int]:
     found: set[int] = set()
-    for node in tree.body:
-        if isinstance(node, ast.Assign):
-            targets, value = node.targets, node.value
-        elif isinstance(node, ast.AnnAssign) and node.value is not None:
-            targets, value = [node.target], node.value
-        else:
-            continue
+    for _, targets, value in assignments(tree):
         if any(isinstance(t, ast.Name) and CONSTANT.fullmatch(t.id) for t in targets):
             found.update(id(child) for child in ast.walk(value))
     return found
@@ -298,20 +292,14 @@ def json_problems(path: Path) -> Iterator[str]:
         if reads_json(node):
             line = getattr(node, "lineno", 0)
             yield (
-                f"{relative(path)}:{line}: read JSON with strict_json or json_value_of "
+                f"{relative(path)}:{line}: read JSON with strict_json or exact_json "
                 "from motif.agent.core.digest"
             )
 
 
 def mutable_problems(path: Path) -> Iterator[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    for node in tree.body:
-        if isinstance(node, ast.Assign):
-            targets, value = node.targets, node.value
-        elif isinstance(node, ast.AnnAssign) and node.value is not None:
-            targets, value = [node.target], node.value
-        else:
-            continue
+    for node, targets, value in assignments(tree):
         names = [t.id for t in targets if isinstance(t, ast.Name) and CONSTANT.fullmatch(t.id)]
         called = isinstance(value, ast.Call) and getattr(value.func, "id", None) in MUTABLE_CALLS
         if names and (isinstance(value, MUTABLE) or called):

@@ -13,12 +13,11 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from email.message import Message
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 from set_version import version_problems
-from workspace import pack_projects
+from workspace import ROOT, pack_projects
 
-ROOT = Path(__file__).resolve().parents[1]
 CORE_NAME = "motif-agent"
 PACK_PREFIX = "motif-pack-"
 PACK_ENTRY_POINTS = "motif.packs"
@@ -88,7 +87,7 @@ print(json.dumps({
 class CheckFailed(Exception): ...
 
 
-def fail(message: str) -> None:
+def fail(message: str) -> NoReturn:
     raise CheckFailed(message)
 
 
@@ -125,10 +124,6 @@ def load(directory: Path) -> Distribution:
 
 def distributions(root: Path = ROOT) -> tuple[Distribution, ...]:
     return (load(root), *(load(project.directory) for project in pack_projects(root)))
-
-
-def project() -> dict[str, Any]:
-    return distributions()[0].meta
 
 
 def run(command: list[str], cwd: str | Path | None = None) -> subprocess.CompletedProcess[str]:
@@ -255,7 +250,6 @@ def _normalized(requirement: str) -> str:
     found = re.match(r"([A-Za-z0-9._\[\],-]+?)([<>=!~].*)?$", text)
     if found is None:
         fail(f"cannot read the requirement {requirement!r}")
-        return text
     specifiers = ",".join(sorted((found.group(2) or "").split(",")))
     return found.group(1).lower() + specifiers
 

@@ -9,7 +9,7 @@ from motif.agent.core.mediation.kernel import Route
 from motif.agent.sdk.agents.agent_calls import AgentRef
 from motif.agent.sdk.agents.decorators import FunctionVerifier, Registered, agent, block, register
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of, route_text
-from motif.agent.sdk.agents.tool_keys import KeyScope, KeySource
+from motif.agent.sdk.agents.tool_keys import KeyScope, KeySource, ToolKey
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.profile import Setting
 
@@ -107,8 +107,8 @@ def split_name(name: str) -> tuple[str, str]:
     return resource, action
 
 
-def declares_key(tool_key: Any) -> bool:
-    return tool_key.source is not None or str(tool_key.scope) in KEYED_SCOPES
+def declares_key(tool_key: ToolKey) -> bool:
+    return tool_key.source is not None or tool_key.scope in KEYED_SCOPES
 
 
 class ToolDecorator:

@@ -16,7 +16,7 @@ from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import Kernel, Operation, OperationKind
 from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
-from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
+from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 
 S = EffectState
 ROUTE = (OperationKind.TOOL_CALL, "pay", "charge")

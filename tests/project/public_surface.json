@@ -4511,6 +4511,35 @@
   "UnknownRun": "callable",
   "UnsupportedOperation": "callable"
  },
+ "motif.agent.sdk.execution.construction": {
+  "RuntimeConstruction": [
+   "authority:keyword_only",
+   "issuer:keyword_only",
+   "gate:keyword_only",
+   "security:keyword_only",
+   "verifiers:keyword_only",
+   "effects:keyword_only",
+   "kernel:keyword_only",
+   "tracker:keyword_only",
+   "labels:keyword_only",
+   "label_issuer:keyword_only",
+   "source_labels:keyword_only",
+   "clock:keyword_only",
+   "registry:keyword_only",
+   "components:keyword_only=",
+   "audit:keyword_only=",
+   "result_observers:keyword_only=",
+   "disclosure:keyword_only=",
+   "limits:keyword_only=",
+   "run_sequence:keyword_only=",
+   "open_runs:keyword_only",
+   "agent_scope:keyword_only=",
+   "policy_scope:keyword_only=",
+   "allow_agent_cycles:keyword_only=",
+   "require_released_returns:keyword_only=",
+   "profile:keyword_only="
+  ]
+ },
  "motif.agent.sdk.execution.context": {
   "Context": [
    "runtime:positional_or_keyword",
@@ -4560,6 +4589,16 @@
    "extra:positional_or_keyword="
   ]
  },
+ "motif.agent.sdk.execution.health": {
+  "RuntimeHealth": [
+   "closed:positional_or_keyword",
+   "open_runs:positional_or_keyword",
+   "journal_ok:positional_or_keyword",
+   "audit_ok:positional_or_keyword",
+   "audit_pending:positional_or_keyword=",
+   "detail:positional_or_keyword="
+  ]
+ },
  "motif.agent.sdk.execution.lifecycle": {
   "RunLifecycle": [
    "run_id:positional_or_keyword"
@@ -4602,12 +4641,33 @@
    "limit:positional_or_keyword="
   ]
  },
- "motif.agent.sdk.execution.runtime": {
-  "DEFAULT_PRINCIPAL": "PrincipalContext",
+ "motif.agent.sdk.execution.policy": {
+  "RuntimePolicy": [
+   "security:keyword_only",
+   "audit:keyword_only",
+   "issuer:keyword_only",
+   "tracker:keyword_only",
+   "label_issuer:keyword_only",
+   "source_labels:keyword_only",
+   "disclosure:keyword_only",
+   "agent_scope:keyword_only"
+  ]
+ },
+ "motif.agent.sdk.execution.resolution": {
   "EffectResolution": [
    "args:var_positional",
    "kwargs:var_keyword"
-  ],
+  ]
+ },
+ "motif.agent.sdk.execution.runs": {
+  "DEFAULT_PRINCIPAL": "PrincipalContext",
+  "RunAdmission": [
+   "open_runs:positional_or_keyword",
+   "limits:positional_or_keyword",
+   "sequence:keyword_only="
+  ]
+ },
+ "motif.agent.sdk.execution.runtime": {
   "Runtime": [
    "authority:keyword_only",
    "issuer:keyword_only",
@@ -4634,21 +4694,6 @@
    "allow_agent_cycles:keyword_only=",
    "require_released_returns:keyword_only=",
    "profile:keyword_only="
-  ],
-  "RuntimeComponents": [
-   "adapters:positional_or_keyword",
-   "verifiers:positional_or_keyword",
-   "policy_layers:positional_or_keyword",
-   "agents:positional_or_keyword=",
-   "registered:positional_or_keyword="
-  ],
-  "RuntimeHealth": [
-   "closed:positional_or_keyword",
-   "open_runs:positional_or_keyword",
-   "journal_ok:positional_or_keyword",
-   "audit_ok:positional_or_keyword",
-   "audit_pending:positional_or_keyword=",
-   "detail:positional_or_keyword="
   ]
  },
  "motif.agent.sdk.execution.scopes": {
@@ -4670,6 +4715,15 @@
   ],
   "RecentResults": [
    "limit:keyword_only="
+  ]
+ },
+ "motif.agent.sdk.execution.wiring": {
+  "RuntimeComponents": [
+   "adapters:positional_or_keyword",
+   "verifiers:positional_or_keyword",
+   "policy_layers:positional_or_keyword",
+   "agents:positional_or_keyword=",
+   "registered:positional_or_keyword="
   ]
  },
  "motif.agent.sdk.failures": {

@@ -52,7 +52,7 @@ from motif.agent.sdk import (
 )
 from motif.agent.sdk.audit.emitter import AUDIT_UNAVAILABLE, AuditEmitter
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
+from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 
 TOOL_CALLS: list[int] = []
 

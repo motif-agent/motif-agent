@@ -30,7 +30,7 @@ from motif.agent.ext.storage.errors import (
 from motif.agent.ext.storage.journal import FileEffectJournal
 from motif.agent.ext.storage.ledger import FileRecordingLedger
 from motif.agent.sdk.execution.development import VirtualClock
-from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
+from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 
 ROUTE = (OperationKind.TOOL_CALL, "mail", "send")
 META = EffectMeta(ROUTE, "0" * 64, RecoveryMode.NONE)

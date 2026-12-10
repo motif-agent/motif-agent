@@ -205,7 +205,7 @@ def test_a_request_round_trips_signed_delegation_proofs() -> None:
 async def test_a_run_record_written_before_the_principal_change_still_loads() -> None:
     journal = InMemoryJournal()
     runtime = tool_runtime(journal, registered=[send])
-    identity = runtime._issue_identity("run-1")
+    identity = runtime._runs.allocate(runtime.clock(), "run-1")
     principal = asdict(TEST_PRINCIPAL)
     request = {"run_id": "run-1", "agent": "a", "input": {"n": 1}, "principal": principal}
     digest = snapshot_of({"agent": "a", "input": {"n": 1}, "principal": principal}).digest
@@ -539,7 +539,7 @@ def test_an_effect_recorded_under_the_unescaped_run_id_is_still_found() -> None:
     journal = InMemoryJournal()
     runtime = tool_runtime(journal, registered=[remind])
     request = ExecutionRequest("tenant:42", "a", {})
-    identity = runtime._issue_identity("tenant:42")
+    identity = runtime._runs.allocate(runtime.clock(), "tenant:42")
     context = _JournaledContext(runtime, InMemoryRunStore(), request, identity, {})
     assert context._journal_candidates("welcome", False) == (
         "tenant:42/welcome",

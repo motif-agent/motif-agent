@@ -9,6 +9,13 @@ from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.agent_calls import deny
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import RunIdActive, SdkError
+from motif.agent.sdk.execution._internals import (
+    claim_run,
+    lifecycle_of,
+    run_scope,
+    runtime_of,
+    unclaim_run,
+)
 from motif.agent.sdk.execution.lifecycle import RunLifecycle
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
 
@@ -35,22 +42,22 @@ _STATE: WeakKeyDictionary[RunLifecycle, _Delegations] = WeakKeyDictionary()
 
 
 def _state_of(ctx: "Context") -> _Delegations:
-    state = _STATE.get(ctx._lifecycle)
+    state = _STATE.get(lifecycle_of(ctx))
     if state is None:
-        state = _STATE[ctx._lifecycle] = _Delegations()
+        state = _STATE[lifecycle_of(ctx)] = _Delegations()
     return state
 
 
 def _free_run_id(ctx: "Context", name: str, state: _Delegations) -> str:
-    runtime = ctx._runtime
+    runtime = runtime_of(ctx)
     for _ in range(MAX_RUN_ID_ATTEMPTS):
         state.issued += 1
         candidate = f"{ctx.run_id}{DELEGATED_RUN_SEPARATOR}{name}.{state.issued}"
         try:
-            identity = runtime._claim_run(candidate, principal=ctx.principal, delegated=True)
+            identity = claim_run(runtime, candidate, principal=ctx.principal, delegated=True)
         except RunIdActive:
             continue
-        runtime._unclaim_run(identity)
+        unclaim_run(runtime, identity)
         return candidate
     raise SdkError(f"{MODULE}: delegate: {name}: no free run id after retries")
 
@@ -82,7 +89,8 @@ async def delegate_run(
     await scoped._audit(AuditEventType.BLOCK_STARTED, attributes=attributes, **unit)
     try:
         with scoped._trace_scope(operation_id):
-            async with ctx._runtime._run_scope(
+            async with run_scope(
+                runtime_of(ctx),
                 run_id,
                 ctx.principal,
                 DEFAULT_CLOSING_SECONDS,
@@ -91,7 +99,7 @@ async def delegate_run(
             ) as child:
                 _state_of(child).depth = state.depth + 1
                 child._call_scopes = ctx._call_scopes
-                tracker = ctx._runtime.tracker
+                tracker = runtime_of(ctx).tracker
                 tracker.observe(child._run_id, tracker.current(ctx._run_id))
                 try:
                     result = await agent(child, *args, **kwargs)

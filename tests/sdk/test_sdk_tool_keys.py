@@ -258,7 +258,7 @@ async def test_the_same_run_id_twice_raises_run_id_active() -> None:
 
     task = asyncio.create_task(hold())
     await started.wait()
-    with pytest.raises(RunIdActive, match="sdk/execution/runtime.py: run: run_id_active"):
+    with pytest.raises(RunIdActive, match="sdk/execution/runs.py: run: run_id_active"):
         async with rt.run("same"):
             pass
     release.set()

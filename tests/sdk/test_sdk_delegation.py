@@ -22,7 +22,7 @@ from motif.agent.sdk import (
     SdkError,
     agent,
 )
-from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
+from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from motif.agent.sdk.security.config import SecurityConfig
 from multi_agent_support import Recorded, echo, node_id
 

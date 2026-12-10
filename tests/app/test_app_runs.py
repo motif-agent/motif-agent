@@ -211,7 +211,7 @@ async def test_a_failing_run_closer_is_logged_and_does_not_change_the_result(
     with caplog.at_level(logging.WARNING):
         assert await app.arun(echo, run_id="closing") == "ok"
     assert closed == ["closing"]
-    assert "sdk/execution/runtime.py: run: 'closing': a run closer failed" in caplog.text
+    assert "sdk/execution/runs.py: run: 'closing': a run closer failed" in caplog.text
 
 
 def test_the_development_app_uses_the_real_clock() -> None:

@@ -9,6 +9,7 @@ from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.execution._internals import lifecycle_of, runtime_of
 from motif.agent.sdk.execution.scopes import InvocationScope
 from motif.agent.sdk.release.verification import is_expired
 
@@ -55,7 +56,7 @@ async def deny(ctx: "Context", target: str, reason: str) -> MediationDenied:
 
 def _violation(ctx: "Context", node_id: str) -> str | None:
     caller = ctx._invocation
-    runtime = ctx._runtime
+    runtime = runtime_of(ctx)
     if caller.calls_agents is not None and node_id not in caller.calls_agents:
         return AGENT_NOT_DECLARED
     if node_id in caller.stack and not runtime.allow_agent_cycles:
@@ -89,7 +90,7 @@ def adopt_receipts(parent: "Context", child: "Context") -> None:
     destination = parent._invocation
     for shelf in (scope.issued, scope.adopted, scope.stale):
         for receipt in shelf.about(subject):
-            if is_expired(parent._runtime, receipt):
+            if is_expired(runtime_of(parent), receipt):
                 destination.adopted.discard(receipt)
                 destination.stale.add(receipt)
             else:
@@ -161,9 +162,9 @@ class UnreleasedReturn(SdkError): ...
 class _ReleasedOnly:
     def __init__(self, ctx: "Context", node_id: str) -> None:
         isolated = ctx._isolated
-        self._decided = ctx._invocation.released if isolated else ctx._lifecycle.released
+        self._decided = ctx._invocation.released if isolated else lifecycle_of(ctx).released
         self._span = "agent call" if isolated else "run"
-        self._withheld = ctx._lifecycle.withheld
+        self._withheld = lifecycle_of(ctx).withheld
         self._node_id = node_id
         self._open: set[int] = set()
 

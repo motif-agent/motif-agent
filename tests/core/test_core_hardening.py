@@ -41,7 +41,7 @@ from motif.agent.core.runs.run_identity import (
 from motif.agent.core.signing import HmacVerifier
 from motif.agent.ext.trust.authoring import seal
 from motif.agent.sdk.execution.development import VirtualClock
-from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
+from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from motif.agent.sdk.security.signing import HmacSigner
 
 KEY = b"k" * 32

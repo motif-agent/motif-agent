@@ -167,7 +167,8 @@ async def test_an_explicit_none_takes_the_profile_value_when_none_is_the_default
 
 
 def test_a_runtime_refuses_a_profile_that_is_not_one_before_using_it() -> None:
-    with pytest.raises(SdkError, match=r"^sdk/execution/runtime.py: profile: must be a Profile"):
+    refused = r"^sdk/execution/construction.py: profile: must be a Profile"
+    with pytest.raises(SdkError, match=refused):
         Runtime.development(verifiers=[pii.PiiVerifier("demo.pii")], profile="kr")  # type: ignore[arg-type]
 
 

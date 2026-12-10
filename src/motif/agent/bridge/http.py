@@ -1,11 +1,11 @@
 import threading
 import weakref
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from motif.agent.core.effects.outcome import MediatedContext
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.execution._internals import RunHooks, run_hooks_of
 
 if TYPE_CHECKING:
     import httpx2
@@ -50,27 +50,19 @@ class ProviderClients:
         return len(self._open.get(run_id, ()))
 
 
-@dataclass(frozen=True)
-class RunHooks:
-    runtime: "Runtime"
-    require_active: Callable[[], None]
-    declared: "Mapping[str, MediatedHttp]"
-
-
 _BY_RUNTIME: "weakref.WeakKeyDictionary[Runtime, ProviderClients]" = weakref.WeakKeyDictionary()
 _ATTACHING = threading.Lock()
 
 
 def run_hooks(ctx: Any) -> RunHooks:
     """The run's runtime, active check and declared providers; any other ``ctx`` is refused."""
-    runtime = getattr(ctx, "_runtime", None)
-    require_active = getattr(getattr(ctx, "_lifecycle", None), "require_active", None)
-    if runtime is None or not callable(require_active):
+    hooks = run_hooks_of(ctx)
+    if hooks is None:
         raise SdkError(
             f"{MODULE}: ctx: {type(ctx).__name__} is not the context of a run; "
             "make clients with the ctx the run gives"
         )
-    return RunHooks(runtime, require_active, getattr(runtime, "_http_providers", {}))
+    return hooks
 
 
 def attach(runtime: "Runtime", providers: "Mapping[str, MediatedHttp]") -> ProviderClients:

@@ -284,7 +284,7 @@ def test_a_target_without_a_runtime_is_refused() -> None:
 
 async def test_the_principal_factory_runs_per_request() -> None:
     seen: list[str] = []
-    from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
+    from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 
     def factory(request: Request) -> Any:
         seen.append(request.headers["x-user"])

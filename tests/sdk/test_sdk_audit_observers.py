@@ -238,7 +238,7 @@ def test_policy_changes_are_recorded_from_one_event_loop_after_another() -> None
 
     from motif.agent.core.mediation.kernel import Operation, OperationKind
     from motif.agent.ext.audit.asynchronous import ThreadedAuditSink
-    from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
+    from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 
     class Slow(Kept):
         def append(self, event: AuditEvent) -> None:

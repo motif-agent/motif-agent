@@ -62,6 +62,7 @@ from motif.agent.sdk.errors import (
     certainty_of_error,
     certainty_of_state,
 )
+from motif.agent.sdk.execution._internals import runtime_of
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
 from motif.agent.sdk.profile import Setting
@@ -175,7 +176,7 @@ def _wrap_agent[**P, R](
                 result = await function(bound, *args, **kwargs)
                 if requires and bound._isolated:
                     result = await own_releases(bound, result)
-                if requires and bound._runtime.require_released_returns:
+                if requires and runtime_of(bound).require_released_returns:
                     require_released_return(bound, node_id, result)
         except BaseException as error:
             await bound._audit_failed(error, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
@@ -291,7 +292,7 @@ def _from_profile(
     kwargs: dict[str, Any],
     none_by_default: frozenset[str],
 ) -> str | None:
-    profile = ctx._runtime.profile
+    profile = runtime_of(ctx).profile
     if profile is None:
         return None
     filled = False
@@ -419,7 +420,9 @@ def _cause_of(outcome: object) -> BaseException | None:
 async def _recorded_state(ctx: Context, effect_id: str) -> EffectState | None:
     journal_id = ctx._journal_effect_id(effect_id)
     try:
-        return await ctx._runtime.effects.read_journal(lambda journal: journal.state_of(journal_id))
+        return await runtime_of(ctx).effects.read_journal(
+            lambda journal: journal.state_of(journal_id)
+        )
     except JournalUnavailable:
         return None
 

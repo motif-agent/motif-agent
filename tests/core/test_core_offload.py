@@ -19,7 +19,7 @@ from motif.agent.core.runs import forking
 from motif.agent.core.runs.offload import SerialThread, WorkAbandoned, serial_thread_for
 from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
 from motif.agent.sdk.execution.development import VirtualClock
-from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
+from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 
 ROUTE = (OperationKind.TOOL_CALL, "mail", "send")
 START = datetime(2026, 1, 1, tzinfo=UTC)

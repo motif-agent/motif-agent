@@ -13,9 +13,11 @@ from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.execution._internals import run_scope
 from motif.agent.sdk.execution.development import declared_registry
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
-from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL, Runtime
+from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from motif.agent.sdk.execution.runtime import Runtime
 from motif.agent.sdk.profile import Profile
 from motif.agent.sdk.security.config import SecurityConfig
 
@@ -98,8 +100,8 @@ class OutputGate:
         subject = self._normalized(value)
         documents = [self._normalized(item) for item in evidence]
         dimensions = sorted(runtime.release_policy.referenced_dimensions)
-        async with runtime._run_scope(
-            external_id, principal, DEFAULT_CLOSING_SECONDS, entry=GATE_ENTRY
+        async with run_scope(
+            runtime, external_id, principal, DEFAULT_CLOSING_SECONDS, entry=GATE_ENTRY
         ) as ctx:
             await ctx._verify_dimensions(dimensions, subject, documents)
             result = await ctx.release(subject, documents)

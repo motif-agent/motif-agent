@@ -35,7 +35,8 @@ from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.adapters import JsonFunction
 from motif.agent.sdk.execution.lifecycle import current_run
-from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL, Runtime
+from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from motif.agent.sdk.execution.runtime import Runtime
 from motif.agent.sdk.profile import Profile
 from motif.agent.sdk.security.config import SecurityPosture
 

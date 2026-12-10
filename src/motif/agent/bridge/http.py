@@ -56,12 +56,6 @@ def attach(runtime: "Runtime", clients: ProviderClients) -> None:
     runtime.add_run_closer(clients.close_run)
 
 
-async def close_run(runtime: "Runtime", run_id: str) -> None:
-    clients = _BY_RUNTIME.get(runtime)
-    if clients is not None:
-        await clients.close_run(run_id)
-
-
 def _require_active(ctx: MediatedContext) -> None:
     lifecycle = getattr(ctx, "_lifecycle", None)
     try:

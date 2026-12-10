@@ -27,6 +27,7 @@ DEFAULT_READ_TIMEOUT = 30.0
 DEFAULT_MAX_CONNECTIONS = 64
 DEFAULT_ADMISSION_TIMEOUT = 1.0
 TOKEN_HEADER = "x-api-key"
+PROXY_TOKEN_BYTES = 32
 HTTP_VERSION = "HTTP/1.1"
 MAX_HEAD_BYTES = 64 * 1024
 MAX_BODY_BYTES = 32 * 1024 * 1024
@@ -248,7 +249,7 @@ class _ModelProxy:
         self._ownership = Owned(self._client, owned=True)
         self._api_key = api_key
         self._upstream = upstream
-        self.token = secrets.token_urlsafe(32)
+        self.token = secrets.token_urlsafe(PROXY_TOKEN_BYTES)
         self._connections: set[asyncio.Task[None]] = set()
         self._late: set[asyncio.Task[None]] = set()
         self._unproven: dict[asyncio.Task[None], None] = {}
@@ -469,3 +470,6 @@ async def model_proxy(
         server.close()
         await proxy.aclose()
         await server.wait_closed()
+
+
+__all__ = ["ProxyEndpoint", "model_proxy"]

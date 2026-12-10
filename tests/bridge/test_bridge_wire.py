@@ -7,7 +7,7 @@ import pytest
 from bridge_fakes import API, Inspections, Upstream, running, seam_for
 from motif.agent.bridge.contract import RequestRefused
 from motif.agent.bridge.transport import CredentialTransport, MediatedHttp, ResponseTooLarge
-from motif.agent.bridge.transport_httpx import httpx_transport
+from motif.agent.bridge.transport_httpx import HttpxBridge
 
 
 @pytest.mark.parametrize(
@@ -66,7 +66,7 @@ async def test_the_httpx_bridge_cannot_carry_a_target_or_host_past_inspection() 
     upstream = Upstream()
     seam = seam_for(upstream, inspect=Inspections())
     async with running(seam) as ctx:
-        async with httpx.AsyncClient(transport=httpx_transport(seam, ctx)) as client:
+        async with httpx.AsyncClient(transport=HttpxBridge(seam, ctx)) as client:
             await client.post(
                 f"{API}/v1/messages",
                 json={},

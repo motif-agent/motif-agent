@@ -773,11 +773,149 @@
    "options:var_keyword"
   ]
  },
+ "motif.agent.bridge.bedrock_boto": {
+  "MediatedBoto": [
+   "resource:positional_or_keyword",
+   "send:keyword_only=",
+   "inspect:keyword_only=",
+   "origins:keyword_only=",
+   "max_bytes:keyword_only="
+  ]
+ },
+ "motif.agent.bridge.claude_agent": {
+  "claude_tools": [
+   "ctx:positional_or_keyword",
+   "tools:positional_or_keyword",
+   "make:positional_or_keyword",
+   "names:keyword_only="
+  ],
+  "matching": [
+   "field:positional_or_keyword",
+   "pattern:positional_or_keyword"
+  ],
+  "mcp_names": [
+   "server:positional_or_keyword",
+   "tools:positional_or_keyword",
+   "names:keyword_only="
+  ],
+  "paths_inside": [
+   "root:positional_or_keyword",
+   "fields:var_positional"
+  ],
+  "tool_gate": [
+   "ctx:positional_or_keyword",
+   "builtins:positional_or_keyword",
+   "mediated:keyword_only="
+  ]
+ },
+ "motif.agent.bridge.contract": {
+  "HTTP_ACTION": "str",
+  "Inspect": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "RequestRefused": "callable"
+ },
  "motif.agent.bridge.http": {
   "client": [
    "ctx:positional_or_keyword",
    "provider:positional_or_keyword",
    "options:var_keyword"
+  ]
+ },
+ "motif.agent.bridge.proxy": {
+  "ProxyEndpoint": [
+   "base_url:positional_or_keyword",
+   "token:positional_or_keyword"
+  ],
+  "model_proxy": [
+   "seam:positional_or_keyword",
+   "ctx:positional_or_keyword",
+   "api_key:keyword_only",
+   "upstream:keyword_only=",
+   "timeout:keyword_only=",
+   "read_timeout:keyword_only=",
+   "max_connections:keyword_only="
+  ]
+ },
+ "motif.agent.bridge.ruleset": {
+  "Endpoint": [
+   "method:positional_or_keyword",
+   "path:positional_or_keyword",
+   "pattern:positional_or_keyword=",
+   "bodyless:positional_or_keyword=",
+   "body_keys:positional_or_keyword=",
+   "nested_keys:positional_or_keyword=",
+   "betas:positional_or_keyword=",
+   "tools:positional_or_keyword=",
+   "query_keys:positional_or_keyword="
+  ],
+  "Ruleset": [
+   "endpoints:positional_or_keyword"
+  ],
+  "RulesetDiff": [
+   "added:positional_or_keyword",
+   "removed:positional_or_keyword"
+  ],
+  "ToolRules": [
+   "key:positional_or_keyword=",
+   "client_types:positional_or_keyword=",
+   "untyped_client:positional_or_keyword=",
+   "kind_field:positional_or_keyword=",
+   "strip_pattern:positional_or_keyword=",
+   "server:positional_or_keyword="
+  ]
+ },
+ "motif.agent.bridge.ruleset_json": {
+  "ruleset_from_json": [
+   "text:positional_or_keyword"
+  ],
+  "ruleset_to_json": [
+   "ruleset:positional_or_keyword"
+  ]
+ },
+ "motif.agent.bridge.ruleset_recorder": {
+  "Fact": [
+   "kind:positional_or_keyword",
+   "method:positional_or_keyword",
+   "path:positional_or_keyword",
+   "name:positional_or_keyword=",
+   "inner:positional_or_keyword="
+  ],
+  "GeneralizeRule": "UnionType",
+  "RuleRecorder": [
+   "allows_everything:keyword_only",
+   "max_entries:keyword_only=",
+   "tools_key:keyword_only=",
+   "kind_field:keyword_only=",
+   "client_types:keyword_only=",
+   "strip_pattern:keyword_only="
+  ],
+  "SegmentRule": [
+   "find:positional_or_keyword",
+   "replace_with:positional_or_keyword"
+  ]
+ },
+ "motif.agent.bridge.tools": {
+  "ExternalToolRoute": [
+   "route:positional_or_keyword",
+   "check:positional_or_keyword"
+  ],
+  "ExternalTools": [
+   "resource:positional_or_keyword",
+   "checks:positional_or_keyword"
+  ],
+  "InputCheck": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "MediatedTool": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "mediated_function": [
+   "ctx:positional_or_keyword",
+   "tool:positional_or_keyword"
   ]
  },
  "motif.agent.bridge.transport": {
@@ -809,6 +947,13 @@
   ],
   "origin_of": [
    "url:positional_or_keyword"
+  ]
+ },
+ "motif.agent.bridge.transport_httpx": {
+  "HttpxBridge": [
+   "http:positional_or_keyword",
+   "ctx:positional_or_keyword",
+   "options:var_keyword"
   ]
  },
  "motif.agent.contracts": {

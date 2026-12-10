@@ -25,6 +25,7 @@ from motif.agent.core.mediation.kernel import OperationKind
 
 HOST = "bedrock-runtime.us-east-1.amazonaws.com"
 ORIGINS = (f"https://{HOST}",)
+ALLOWED = frozenset({f"https://{HOST}:443"})
 MODEL = "anthropic.claude-3-sonnet-20240229-v1:0"
 REPLY = {
     "output": {"message": {"role": "assistant", "content": [{"text": "pong"}]}},
@@ -228,11 +229,11 @@ def test_install_from_a_thread_with_an_explicit_loop_registers_the_hook() -> Non
         loop.close()
 
 
-async def test_mediate_falls_back_to_the_seam_upstream_and_replays_the_reply() -> None:
+async def test_mediate_sends_to_the_given_upstream_and_replays_the_reply() -> None:
     upstream = Upstream({"ok": True})
-    seam = MediatedBoto("bedrock", send=upstream.send, origins=ORIGINS)
+    seam = MediatedBoto("bedrock", send=upstream.send)
     async with running(seam) as ctx:
-        response = await seam._mediate(ctx, prepared())
+        response = await seam._mediate(ctx, prepared(), upstream.send, ALLOWED)
     assert response.status_code == 200
     assert response.headers["x-amzn-requestid"] == "rid"
     assert json.loads(response.content) == {"ok": True}
@@ -262,7 +263,7 @@ async def test_the_mediated_content_of_one_boto_request_is_the_same_every_time()
     tap = Wiretap(seam)
     async with running(tap) as ctx:
         for _ in range(2):
-            await seam._mediate(ctx, prepared())
+            await seam._mediate(ctx, prepared(), upstream.send, ALLOWED)
     first, second = tap.contents
     assert first == second
     assert "token" not in json.loads(first)
@@ -371,12 +372,13 @@ async def test_a_client_sent_to_another_endpoint_is_refused_before_mediation() -
 
 async def test_a_request_outside_the_origins_is_refused_before_it_is_invoked() -> None:
     no_context = cast(Any, object())
-    seam = MediatedBoto("bedrock", send=Upstream().send, origins=["https://other.example"])
+    upstream = Upstream()
+    seam = MediatedBoto("bedrock", send=upstream.send)
     with pytest.raises(RequestRefused, match=r"origin: https://bedrock-runtime\.us-east-1"):
-        await seam._mediate(no_context, prepared())
-    uninstalled = MediatedBoto("bedrock", send=Upstream().send)
-    with pytest.raises(RequestRefused, match="is not an allowed upstream"):
-        await uninstalled._mediate(no_context, prepared())
+        await seam._mediate(
+            no_context, prepared(), upstream.send, frozenset({"https://other.example:443"})
+        )
+    assert upstream.requests == []
 
 
 async def test_explicit_origins_replace_the_regional_default() -> None:

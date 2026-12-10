@@ -52,5 +52,4 @@ class HttpxBridge(httpx.AsyncBaseTransport):
         await self._ownership.aclose()
 
 
-def httpx_transport(http: MediatedHttp, ctx: MediatedContext, **options: Any) -> HttpxBridge:
-    return HttpxBridge(http, ctx, **options)
+__all__ = ["HttpxBridge"]

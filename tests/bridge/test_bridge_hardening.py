@@ -10,7 +10,7 @@ from motif.agent.blocks.sql import SqlPolicy
 from motif.agent.blocks.sql.policy import violations
 from motif.agent.bridge.contract import RequestRefused
 from motif.agent.bridge.proxy import model_proxy
-from motif.agent.bridge.ruleset import Endpoint, Ruleset, ruleset_inspector
+from motif.agent.bridge.ruleset import Endpoint, Ruleset
 from motif.agent.bridge.ruleset_json import ruleset_from_json
 from motif.agent.bridge.ruleset_recorder import RuleRecorder
 from motif.agent.bridge.tools import mediated_function
@@ -32,7 +32,7 @@ BEDROCK_DESCRIPTION = {
 
 def test_a_ruleset_checks_a_description_without_betas() -> None:
     ruleset = Ruleset((Endpoint("POST", "/model/m/converse", body_keys=frozenset({"messages"})),))
-    ruleset_inspector(ruleset)(BEDROCK_DESCRIPTION)
+    ruleset.check(BEDROCK_DESCRIPTION)
 
 
 def test_the_recorder_accepts_a_description_without_betas() -> None:

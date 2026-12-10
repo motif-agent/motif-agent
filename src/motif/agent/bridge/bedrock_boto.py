@@ -102,9 +102,9 @@ def _region_origins(client: Any) -> frozenset[str]:
     return frozenset(f"https://{prefix}.{region}.{suffix}:443" for prefix in ENDPOINT_PREFIXES)
 
 
-def _require_allowed(url: str, origins: frozenset[str] | None) -> None:
+def _require_allowed(url: str, origins: frozenset[str]) -> None:
     origin = _origin(url)
-    if origins is None or origin is None or origin not in origins:
+    if origin is None or origin not in origins:
         parts = urllib.parse.urlsplit(url)
         shown = origin or f"{parts.scheme}://{parts.hostname or ''}"
         raise RequestRefused(f"{MODULE}: origin: {shown} is not an allowed upstream")
@@ -274,13 +274,13 @@ class MediatedBoto:
         self,
         ctx: MediatedContext,
         request: Any,
-        upstream: Send | None = None,
-        origins: frozenset[str] | None = None,
+        upstream: Send,
+        origins: frozenset[str],
     ) -> Any:
-        _require_allowed(request.url, self.origins if origins is None else origins)
+        _require_allowed(request.url, origins)
         token = secrets.token_hex(REQUEST_TOKEN_BYTES)
         described = _described(token, request)
-        self._pending[token] = (request, upstream or self._upstream or URLLib3Session().send)
+        self._pending[token] = (request, upstream)
         try:
             with holding(token):
                 reply = await ctx.invoke(*self.route, without_token(described))
@@ -306,3 +306,6 @@ class MediatedBoto:
         response = await asyncio.to_thread(upstream, request)
         body = await asyncio.to_thread(_bounded_content, response, self._max_bytes)
         return encoded_reply(response.status_code, response.headers.items(), body)
+
+
+__all__ = ["MediatedBoto"]

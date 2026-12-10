@@ -7,7 +7,7 @@ from bridge_fakes import API, running
 from motif.agent import App
 from motif.agent.bridge import transport as transport_module
 from motif.agent.bridge.transport import EnvironmentTransport, MediatedHttp
-from motif.agent.bridge.transport_httpx import httpx_transport
+from motif.agent.bridge.transport_httpx import HttpxBridge
 
 
 class CountingTransport(httpx2.AsyncBaseTransport):
@@ -107,7 +107,7 @@ async def test_the_httpx_bridge_closes_its_own_client_once_and_leaves_the_upstre
     shared = CountingTransport()
     seam = MediatedHttp("llm", origins=[API], transport=shared, kind="model")
     async with running(seam) as ctx:
-        bridge = httpx_transport(seam, ctx)
+        bridge = HttpxBridge(seam, ctx)
         await asyncio.gather(bridge.aclose(), bridge.aclose())
         await bridge.aclose()
         assert bridge._client.is_closed

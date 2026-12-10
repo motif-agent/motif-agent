@@ -23,7 +23,7 @@ from motif.agent.bridge.transport import (
     _LoopTransports,
     origin_of,
 )
-from motif.agent.bridge.transport_httpx import HttpxBridge, httpx_transport
+from motif.agent.bridge.transport_httpx import HttpxBridge
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.runs.ids import CountingIds, ids_from
 
@@ -305,7 +305,7 @@ async def test_an_httpx_client_is_mediated_through_the_bridge() -> None:
     upstream, inspections = Upstream(), Inspections()
     seam = seam_for(upstream, inspect=inspections)
     async with running(seam) as ctx:
-        bridge = httpx_transport(seam, ctx)
+        bridge = HttpxBridge(seam, ctx)
         assert isinstance(bridge, HttpxBridge)
         async with httpx.AsyncClient(transport=bridge, timeout=5) as client:
             response = await client.post(
@@ -333,7 +333,7 @@ async def test_a_bare_httpx_request_gets_the_default_timeout() -> None:
     upstream = Upstream()
     seam = seam_for(upstream)
     async with running(seam) as ctx:
-        bridge = httpx_transport(seam, ctx)
+        bridge = HttpxBridge(seam, ctx)
         response = await bridge.handle_async_request(
             httpx.Request("POST", f"{API}/v1/messages", json={})
         )
@@ -348,7 +348,7 @@ async def test_an_httpx_request_to_another_origin_is_refused() -> None:
     upstream = Upstream()
     seam = seam_for(upstream)
     async with running(seam) as ctx:
-        async with httpx.AsyncClient(transport=httpx_transport(seam, ctx)) as client:
+        async with httpx.AsyncClient(transport=HttpxBridge(seam, ctx)) as client:
             with pytest.raises(RequestRefused, match="origin"):
                 await client.get("https://evil.example/v1/models")
     assert upstream.requests == []
@@ -551,7 +551,7 @@ async def test_a_reply_header_reaches_the_client_with_the_bytes_the_upstream_sen
     async with running(seam) as ctx:
         async with seam.client(ctx) as client:
             response = await client.post(f"{API}/v1/messages", json={})
-        bridged = await httpx_transport(seam, ctx).handle_async_request(
+        bridged = await HttpxBridge(seam, ctx).handle_async_request(
             httpx.Request("POST", f"{API}/v1/messages", json={})
         )
     assert (b"x-title", value) in response.headers.raw
@@ -563,7 +563,7 @@ async def test_a_request_header_outside_ascii_passes_the_httpx_bridge_unchanged(
     upstream = Upstream()
     seam = seam_for(upstream)
     async with running(seam) as ctx:
-        await httpx_transport(seam, ctx).handle_async_request(
+        await HttpxBridge(seam, ctx).handle_async_request(
             httpx.Request("POST", f"{API}/v1/messages", json={}, headers=[(b"x-note", b"caf\xe9")])
         )
     [sent] = upstream.requests

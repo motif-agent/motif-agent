@@ -1,3 +1,5 @@
+"""English lengths of time for ``period.parse``, such as ``a year and a half``."""
+
 import re
 from types import MappingProxyType
 

@@ -1,3 +1,5 @@
+"""Key financial statement accounts from OpenDART ``fnlttSinglAcnt.json``."""
+
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass

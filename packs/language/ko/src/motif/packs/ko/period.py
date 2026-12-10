@@ -1,3 +1,5 @@
+"""Korean lengths of time for ``period.parse``, such as ``1년 반`` or ``사흘``."""
+
 import re
 from collections.abc import Iterator
 from types import MappingProxyType

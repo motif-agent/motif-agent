@@ -1,3 +1,5 @@
+"""English numbers for ``number.parse`` and ``number.extract``: digits and number words."""
+
 import re
 from dataclasses import dataclass
 from decimal import Decimal, localcontext

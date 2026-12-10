@@ -1,3 +1,5 @@
+"""Chinese lengths of time for ``period.parse``, such as ``一年半`` or ``三个星期``."""
+
 import re
 from dataclasses import dataclass, field
 from types import MappingProxyType

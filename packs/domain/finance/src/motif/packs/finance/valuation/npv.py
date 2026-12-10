@@ -1,3 +1,5 @@
+"""Net present value of cash flows, one per period from t=0, at a rate a period."""
+
 from collections.abc import Sequence
 from decimal import Decimal
 

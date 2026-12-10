@@ -1,3 +1,5 @@
+"""Korean date rules for ``date.resolve``; a sentence naming one date, else the model."""
+
 import re
 from collections.abc import Callable, Mapping
 from datetime import date, timedelta

@@ -1,3 +1,5 @@
+"""The tables in an HWPX document's body as rows of cell text, with limits on count and size."""
+
 from motif.packs.hwpx import _archive, _body
 from motif.packs.hwpx._body import Table
 

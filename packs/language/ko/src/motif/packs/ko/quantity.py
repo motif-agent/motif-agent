@@ -1,3 +1,5 @@
+"""Korean quantities for ``quantity.parse``: a number and a unit word or symbol."""
+
 import unicodedata
 from types import MappingProxyType
 

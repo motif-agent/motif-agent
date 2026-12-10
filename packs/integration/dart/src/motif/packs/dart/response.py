@@ -1,3 +1,5 @@
+"""OpenDART response bodies: the status, the rows, their fields and ``ResponseError``."""
+
 from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Any

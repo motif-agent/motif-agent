@@ -1,3 +1,5 @@
+"""Hangul syllables split into letters, and letters joined back into syllables."""
+
 from types import MappingProxyType
 
 from motif.packs.ko._shared.limits import running_text

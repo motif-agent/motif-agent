@@ -1,3 +1,5 @@
+"""Disclosure filings from OpenDART ``list.json``: the query, the page read and the block."""
+
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass

@@ -1,3 +1,5 @@
+"""English quantities for ``quantity.parse``: a number and a unit word or symbol."""
+
 import re
 from decimal import Decimal
 from types import MappingProxyType

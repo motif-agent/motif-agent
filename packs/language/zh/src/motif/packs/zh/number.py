@@ -1,3 +1,5 @@
+"""Chinese numbers for ``number.parse`` and ``number.extract``: digits and Hanzi numerals."""
+
 import re
 from decimal import Decimal, localcontext
 from itertools import islice

@@ -25,6 +25,8 @@ extras of the core; the import path stays `motif.packs.<pack>`.
 | `zh` | `pip install "motif-agent[zh]"` | `motif-pack-zh` |
 | `en` | `pip install "motif-agent[en]"` | `motif-pack-en` |
 | `kr` | `pip install "motif-agent[kr]"` | `motif-pack-kr` |
+| `cn` | `pip install "motif-agent[cn]"` | `motif-pack-cn` |
+| `us` | `pip install "motif-agent[us]"` | `motif-pack-us` |
 | `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
 | `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
 | `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
@@ -75,6 +77,37 @@ await pii.mask(ctx, text, patterns=patterns.PATTERNS)
 ```
 
 Checks are on the format only; a number that passes may not have been issued.
+
+## Locale: `cn`
+
+```python
+from motif.packs.cn import identifier, phone
+
+identifier.validate("11010119900307125x", "resident").value  # "11010119900307125X"
+identifier.mask("110101199003071233", "resident")            # "**************1233"
+identifier.detect("代码 91110108MA01ABCDEN")                  # found IDs and credit codes with their checks
+phone.format("+86 138-1234-5678")                             # "138 1234 5678"
+phone.format("010-62345678", international=True)             # "+86 10 6234 5678"
+```
+
+Resident ID numbers (GB 11643) and unified social credit codes (GB 32100) are checked by their
+check character; `cn.profile` masks resident, phone, credit code and passport numbers.
+
+## Locale: `us`
+
+```python
+from motif.packs.us import identifier, phone, routing
+
+identifier.validate("123456789", "social").value     # "123-45-6789"
+identifier.validate("666-12-3456", "social").reason  # "area 666 is never issued"
+identifier.mask("123-45-6789", "social")             # "***-**-6789"
+phone.format("+1 202.555.0123")                      # "(202) 555-0123"
+routing.validate("123456780").valid                  # True
+```
+
+Social Security numbers, ITINs and EINs are checked against the ranges never issued, routing
+numbers by their 3-7-1 check digit, phone numbers by the NANP rules. `us.profile` masks hyphenated
+SSNs, ITINs and EINs and NANP phone numbers.
 
 ## Domain: `finance`
 

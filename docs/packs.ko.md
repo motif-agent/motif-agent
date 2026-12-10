@@ -24,6 +24,8 @@ import 경로는 `motif.packs.<팩>` 그대로입니다.
 | `zh` | `pip install "motif-agent[zh]"` | `motif-pack-zh` |
 | `en` | `pip install "motif-agent[en]"` | `motif-pack-en` |
 | `kr` | `pip install "motif-agent[kr]"` | `motif-pack-kr` |
+| `cn` | `pip install "motif-agent[cn]"` | `motif-pack-cn` |
+| `us` | `pip install "motif-agent[us]"` | `motif-pack-us` |
 | `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
 | `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
 | `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
@@ -74,6 +76,36 @@ await pii.mask(ctx, text, patterns=patterns.PATTERNS)
 ```
 
 형식만 확인합니다. 통과한 번호가 실제로 발급된 번호라는 뜻은 아닙니다.
+
+## 국가: `cn`
+
+```python
+from motif.packs.cn import identifier, phone
+
+identifier.validate("11010119900307125x", "resident").value  # "11010119900307125X"
+identifier.mask("110101199003071233", "resident")            # "**************1233"
+identifier.detect("代码 91110108MA01ABCDEN")                  # 찾은 신분증 번호·신용 코드와 각각의 검사 결과
+phone.format("+86 138-1234-5678")                             # "138 1234 5678"
+phone.format("010-62345678", international=True)             # "+86 10 6234 5678"
+```
+
+주민 신분증 번호(GB 11643)와 통일사회신용코드(GB 32100)는 검증 문자로 확인합니다. `cn.profile`은
+신분증·전화·신용 코드·여권 번호를 가립니다.
+
+## 국가: `us`
+
+```python
+from motif.packs.us import identifier, phone, routing
+
+identifier.validate("123456789", "social").value     # "123-45-6789"
+identifier.validate("666-12-3456", "social").reason  # "area 666 is never issued"
+identifier.mask("123-45-6789", "social")             # "***-**-6789"
+phone.format("+1 202.555.0123")                      # "(202) 555-0123"
+routing.validate("123456780").valid                  # True
+```
+
+사회보장번호(SSN), ITIN, EIN은 발급하지 않는 범위를, 은행 routing 번호는 3-7-1 검증 숫자를,
+전화번호는 NANP 규칙을 확인합니다. `us.profile`은 하이픈으로 쓴 SSN·ITIN·EIN과 NANP 전화번호를 가립니다.
 
 ## 도메인: `finance`
 

@@ -168,6 +168,8 @@
 - `finance`의 `npv.calculate`·`irr.calculate`는 결과를 고정소수점 문자열로 냅니다. `zh.number.extract`는 `缔约`·`相约`·`隐约`·`纽约` 뒤의 수를 어림으로 보지 않습니다. `en`의 `date.resolve`가 전각 숫자를 읽습니다.
 - `calculate.evaluate`는 `-0`을 돌려주지 않고, `batch.classify`의 `batch_size`와 `ranking.merge`·`context.pack`의 `limit`이 bool과 실수를 거부합니다. 레시피의 `fields`가 대소문자나 공백만 다른 이름을 거부합니다.
 - `scripts/new_pack.py --shared`가 `[tool.motif] shared = true`와 `packs/_shared` 링크를 만듭니다.
+- 새 `locale` 팩 `cn`(중국, `motif-agent[cn]`): 주민 신분증 번호(GB 11643 검증 문자와 생년월일)와 통일사회신용코드(GB 32100)의 `identifier.validate`·`detect`·`mask`, 휴대전화(`1[3-9]`)·유선전화의 `phone.parse`·`format`·`validate`, 우편번호 `postal.validate`, `pii` 패턴과 `profile`. 15자리 옛 신분증 번호는 읽지 않습니다.
+- 새 `locale` 팩 `us`(미국, `motif-agent[us]`): SSN(발급하지 않는 000·666·9xx 지역, 00 그룹, 0000 일련번호)·ITIN·EIN(국세청 접두 번호)의 `identifier.validate`·`detect`·`mask`, NANP 전화번호(N11·N9X 제외)의 `phone.parse`·`format`·`validate`, ZIP·ZIP+4 `postal.validate`, ABA routing 번호(3-7-1 검증 숫자) `routing.validate`, `pii` 패턴과 `profile`.
 
 ## 0.3.0 - 2026-12-09
 

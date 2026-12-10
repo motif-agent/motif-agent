@@ -36,12 +36,13 @@
 - `MediatedBoto`는 허용한 업스트림 출처로만 요청을 보냅니다. `origins=`를 주지 않으면 클라이언트 리전과 파티션의 `bedrock-runtime`·`bedrock-runtime-fips` 엔드포인트만 허용하고, 리전이 없거나 모르는 파티션이면 `ValueError`입니다. `endpoint_url`로 바꾼 VPC 엔드포인트 등은 `origins=`로 넘깁니다. 응답 본문이 32 MiB를 넘으면 `RequestRefused`입니다(`max_bytes=`).
 - Bedrock 요청 본문의 `anthropic_beta`(Converse는 `additionalModelRequestFields.anthropic_beta`)를 베타로 읽어 규칙 세트의 베타 허용 목록을 적용합니다. 문자열 목록이 아니면 `RequestRefused`입니다.
 - `Endpoint`의 `body_keys`에 `tools`가 있고 `tools` 규칙이 없으면 클라이언트 도구만 받고 서버 도구는 모두 거부합니다. 중재 도구 결과에 NaN·Infinity가 있으면 `ValueError`입니다.
-- `OtelBridge`는 기본으로 인자·반환값·호출 본문을 기록하지 않습니다(`capture_bodies=False`). 값 수집을 켜도 자격 증명으로 보이는 이름 아래의 값은 중첩된 객체·목록까지 `[withheld]`로 가리고, 그다음에 `redact=`를 적용합니다. 이름은 구분자와 camelCase 경계에서 낱말로 나눠 소문자로 보고, 낱말이 `auth`·`authorization`·`signature`·`sig`이거나 `key`·`token`·`secret`·`password`·`passwd`·`credential`·`session`·`cookie`로 끝나면 가립니다(`apiKey`, `X-Api-Key`, `session_id`는 가리고 `max_tokens`, `author`는 그대로). 녹화된 요청에도 같은 규칙을 씁니다.
+- `OtelBridge`는 기본으로 인자·반환값·호출 본문을 기록하지 않습니다(`capture_bodies=False`). 값 수집을 켜도 자격 증명으로 보이는 이름 아래의 값은 중첩된 객체·목록까지 `[withheld]`로 가리고, 그다음에 `redact=`를 적용합니다.
+- 가릴 이름은 구분자와 camelCase 경계에서 낱말로 나눠 소문자로 보고, 낱말이 `auth`·`authorization`·`signature`·`sig`이거나 `key`·`token`·`secret`·`password`·`passwd`·`credential`·`session`·`cookie`로 끝나면 가립니다(`apiKey`, `X-Api-Key`, `session_id`는 가리고 `max_tokens`, `author`는 그대로). 녹화된 요청에도 같은 규칙을 씁니다.
 - `Recorder`는 `redact=` 없이 실패한 호출의 예외 타입 이름만 녹화합니다. 전에는 예외 메시지를 그대로 남겼습니다.
 - `read_audit_log`는 심볼릭 링크를 따라가지 않고 일반 파일만 읽으며, `max_bytes`(기본 256 MiB)를 넘는 로그는 `AuditUnavailable`입니다.
 - `facts_of`는 코드 객체의 첫 줄로 에이전트 정의를 찾고, 찾지 못하면 `AnalysisError`입니다. `facts_from_source`는 `first_line` 없이 같은 이름이 여러 번 정의되면 `AnalysisError`입니다.
 - MCP 도구 스키마에 JSON이 아닌 값(객체, NaN 등)이 있으면 불러올 때 `ValueError`이고, `refresh`는 그런 스키마로 바뀐 도구를 막습니다.
-- `ext.storage.chainlog.ChainPolicy`는 `ChainSpec(module, subject, body_fields, errors, policy)`가 되었고, 앵커 정책 세 값은 `ChainLogPolicy`로 묶였습니다. `ChainLog`는 추상 클래스이며 하위 클래스는 `_apply_replayed`를 구현해야 합니다. `FileStateLog`의 앵커 오류는 계속 `StateLogCorrupt`이지만 잘림·불일치·초과·앵커 없음·인증 안 된 기록마다 다른 메시지를 냅니다.
+- `ext.storage.chainlog.ChainPolicy`는 `ChainSpec(module, subject, body_fields, errors, policy)`가 되었고, 앵커 정책 세 값은 `ChainLogPolicy`로 묶였습니다. `FileStateLog`의 앵커 오류는 계속 `StateLogCorrupt`이지만 잘림·불일치·초과·앵커 없음·인증 안 된 기록마다 다른 메시지를 냅니다.
 - 인용 검사(`answer` 블록, `CitationVerifier`)는 단어나 숫자를 중간에서 자른 인용을 `quote_mismatch`로 거부합니다(`1500`에서 자른 `150`, `refundable`에서 자른 `refund`). 라틴·그리스·키릴 문자와 숫자 경계가 대상이고 한글·한자·가나 경계는 전처럼 받습니다. 비교 전에 전각 ASCII와 전각 공백, 둥근 따옴표, `…`를 접습니다(NFKC는 쓰지 않습니다).
 - `pii`의 기본 카드 번호 패턴은 공백·하이픈·점으로 묶은 4-4-4-4, 4-4-4-4-3, 4-6-4, 4-6-5 형식을 가리고, 구분자 없는 13–19자리는 Luhn 검사를 통과할 때만 가립니다. 전에는 구분자 없는 15–16자리를 검사 없이 가렸습니다. `PiiVerifier`도 같은 기준입니다.
 - `pii.mask`·`pii.detect`·`PiiVerifier`·`extract`·`classify`(`batch.classify` 포함)·`normalize`는 1,000,000자(`MAX_TEXT_CHARS`)를 넘는 텍스트를 `ValueError`로 거부합니다.
@@ -58,16 +59,10 @@
 
 ### 모듈 경로 이동
 
-큰 모듈을 관심사별로 나눴습니다. 옛 경로는 남기지 않았으므로 모듈 경로로 import하던 코드는 아래 표대로 바꿉니다. `motif.agent.app`, `motif.agent.sdk` 같은 상위 진입점에서 가져오던 이름은 그대로입니다.
+큰 모듈을 관심사별로 나눴습니다. 옛 경로는 남기지 않았으므로 아래 표의 이름은 새 경로에서 import합니다. `motif.agent.app`, `motif.agent.sdk` 같은 상위 진입점의 이름은 그대로입니다. 패키지로 나눈 `core.effects`와 `ext.integrations.otel`은 패키지에서 공개 이름을 내보내므로 `from motif.agent.core.effects import InMemoryJournal`, `from motif.agent.ext.integrations.otel import OtelBridge, observe, span_file_provider`는 전처럼 됩니다.
 
 | 옛 경로 | 새 경로 |
 |---|---|
-| `core.effects`의 `EffectState`, `LEGAL_TRANSITIONS`, `RecoveryMode`, `LookupResult`, `EffectCertainty`, `certainty_of` | `core.effects.state` |
-| `core.effects`의 `IllegalTransition`, `EffectRecordExists`, `AsyncHookRefused`, `JournalUnavailable`, `RetryNotSafe`, `DefinitelyNotExecuted`, `ToolOutcomeUnconfirmed` | `core.effects.errors` |
-| `core.effects`의 `GENERATION_SEPARATOR`, 효과 ID 접두사, `GeneratedEffectId`, `EffectIds`, `effect_id_part`, `call_effect_prefix` | `core.effects.ids` |
-| `core.effects`의 `EffectJournal`, `EffectMeta`, `JournalWrite`, `EffectSlot`, `effect_slot` | `core.effects.journal` |
-| `core.effects`의 `InMemoryJournal` / `effect_ids_for` | `core.effects.memory` / `core.effects.registry` |
-| `core.effects`의 `EffectOutcome`, `MediatedContext`, `Lookup`, 훅 타입 / `ManagedEffect` | `core.effects.outcome` / `core.effects.managed` |
 | `core.policy.bundle`의 `encode_bundle`, `decode_bundle`, `signed_bytes`, `relaxation_payload`, `layer_to_json`, `layer_from_json` | `core.policy.codec` |
 | `core.policy.bundle`의 `PolicyHolder`, `BundlePhase`, `BundleValidator`, `PolicyStateInvalid`, `RevocationNotDurable`, `PolicyVersionSink` | `core.policy.holder` |
 | `core.policy.bundle`의 `BundleRule`, `BundlePermissionRule` | `core.policy.rules` |
@@ -75,9 +70,8 @@
 | `ext.storage.persistence`의 `FileHeadAnchor`, `MonotonicCounter`, `StoredAnchor` | `ext.storage.anchor` |
 | `ext.storage.persistence`의 `checked_entry_fields`, `encode_entry`, `decode_entry` | `ext.storage.entries` |
 | `ext.storage.persistence`의 `FileRecordingLedger` / `JsonRecordStore`, `RecordCorrupt`, `InvalidRecordKey` | `ext.storage.ledger` / `ext.storage.records` |
-| `ext.storage.persistence`의 `PersistenceError`, 저널·앵커 예외, `persistence_anchor_fault` (`persistence_policy`는 `JOURNAL_SPEC`·`LEDGER_SPEC`으로) | `ext.storage.errors` |
-| `ext.integrations.otel`의 `OtelBridge` / `observe` | `ext.integrations.otel.bridge` / `ext.integrations.otel.decorator` |
-| `ext.integrations.otel`의 `SpanFileExporter`, `span_file_provider`, `span_line` / `OtelUnavailable` | `ext.integrations.otel.export` / `ext.integrations.otel.loader` |
+| `ext.storage.persistence`의 `PersistenceError`, 저널·앵커 예외 (`persistence_policy`는 `JOURNAL_SPEC`·`LEDGER_SPEC`으로) | `ext.storage.errors` |
+| `ext.integrations.otel`의 `span_line` | `ext.integrations.otel.export` |
 | `ext.integrations.otel`의 span 이름·속성 상수와 함수 | `ext.integrations.otel.mapping` |
 | `sdk.execution.runtime`의 `DEFAULT_PRINCIPAL` / `RuntimeHealth` | `sdk.execution.runs` / `sdk.execution.health` |
 | `sdk.execution.runtime`의 `RuntimeComponents` / `EffectResolution` | `sdk.execution.wiring` / `sdk.execution.resolution` |
@@ -157,15 +151,6 @@
 - `finance`의 `npv.calculate`·`irr.calculate`는 결과를 고정소수점 문자열로 냅니다. `zh.number.extract`는 `缔约`·`相约`·`隐约`·`纽约` 뒤의 수를 어림으로 보지 않습니다. `en`의 `date.resolve`가 전각 숫자를 읽습니다.
 - `calculate.evaluate`는 `-0`을 돌려주지 않고, `batch.classify`의 `batch_size`와 `ranking.merge`·`context.pack`의 `limit`이 bool과 실수를 거부합니다. 레시피의 `fields`가 대소문자나 공백만 다른 이름을 거부합니다.
 - `scripts/new_pack.py --shared`가 `[tool.motif] shared = true`와 `packs/_shared` 링크를 만듭니다.
-
-### 개발과 검사
-
-- mypy에 `warn_unreachable`과 `ignore-without-code`, `redundant-expr`, `truthy-bool`, `possibly-undefined` 검사를 켰습니다. 프로토콜끼리의 `isinstance` 때문에 검사되지 않던 감사 trace 경로와 체인 로그 인증 경로를 다시 검사합니다. 모든 값을 다뤄야 하는 Enum 분기는 `assert_never`로 끝납니다.
-- `make test-fast`가 `pytest-xdist`로 테스트를 병렬 실행합니다(커버리지 없음).
-- 효과 저널 계약 모델, 효과 생명주기, 앵커 상태 로그의 상태 기계 테스트와 파서·JSON·HWPX 퍼징 테스트를 더했습니다.
-- 저널·검증기·디렉터리·정책 버전 싱크·상태 로그의 선택 기능을 `runtime_checkable` Protocol로 선언하고, 기능마다 안전한 기본값을 돌려주는 도우미 하나로 읽습니다.
-- 공개 모듈마다 `__all__`을 두고, 중재의 내장 거부 사유를 모두 `RefusalReason` 멤버로 씁니다(값은 같습니다).
-- CI가 `claude/` 브랜치에 푸시할 때도 돕니다.
 
 ## 0.3.0 - 2026-12-09
 

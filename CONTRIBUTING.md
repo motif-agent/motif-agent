@@ -115,7 +115,8 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `provider.py`: Provider(선택)
   - `__init__.py`: 정렬된 `__all__`로 공개 이름을 다시 내보냄
   - 블록 경로와 이름 규칙은 2절에 있습니다.
-- **코어의 나머지 부분**(`core`, `sdk`, `ext`, `bridge`, `devtools`)은 `__init__.py`를 비워 두고, 각 모듈이 자기 `__all__`을 가집니다. 공개 진입점은 `motif.agent`, `motif.agent.sdk`, `motif.agent.app`이 내보냅니다(그래서 `sdk/__init__.py`만 비어 있지 않습니다).
+- **코어의 나머지 부분**(`core`, `sdk`, `ext`, `bridge`, `devtools`)은 `__init__.py`를 비워 두고, 각 모듈이 자기 `__all__`을 가집니다. 공개 진입점은 `motif.agent`, `motif.agent.sdk`, `motif.agent.app`이 내보냅니다(그래서 `sdk/__init__.py`는 비어 있지 않습니다).
+  - 예외: 한 모듈을 패키지로 나눴으면 그 패키지의 `__init__.py`가 사용자가 쓰는 공개 이름을 정렬된 `__all__`로 다시 내보내고, 문서는 패키지 경로로 import합니다(지금은 `core.effects`, `ext.integrations.otel`). `src` 안의 코드는 순환 import를 피하려고 이름을 정의한 하위 모듈에서 가져옵니다.
 - **팩**은 `packs/<그룹>/<팩>/`에 두고, 주제당 모듈 하나를 둡니다.
   - 모든 팩에 있는 것: `pyproject.toml`, `README.md`, `src/motif/packs/<팩>/__init__.py`(Pack 정의와 도구 등록), `py.typed`, `tests/`
   - 주제 모듈 외에 둘 수 있는 것:

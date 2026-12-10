@@ -1,4 +1,5 @@
 from collections import OrderedDict
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
@@ -8,7 +9,7 @@ from motif.agent.core.assurance.release import ReleaseResult
 MODULE = "sdk/execution/scopes.py"
 
 AGENT_UNIT_ATTRIBUTES = MappingProxyType({"unit": "agent"})
-DEFAULT_SUBJECT_LIMIT = 1024
+RECENT_LIMIT = 1024
 
 
 class ReceiptShelf:
@@ -31,43 +32,26 @@ class ReceiptShelf:
             del self._subjects[receipt.subject_digest]
 
 
-class RecentDigests:
-    def __init__(self, limit: int = DEFAULT_SUBJECT_LIMIT) -> None:
-        if limit < 1:
-            raise ValueError(f"{MODULE}: recent_digests: limit must be at least 1")
-        self._limit = limit
-        self._digests: OrderedDict[str, None] = OrderedDict()
+class Recent:
+    """The last ``RECENT_LIMIT`` values added, matched by ``key`` (the value itself by default)."""
 
-    def add(self, digest: str) -> None:
-        self._digests[digest] = None
-        self._digests.move_to_end(digest)
-        while len(self._digests) > self._limit:
-            self._digests.popitem(last=False)
+    def __init__(self, *, key: Callable[[object], Hashable] | None = None) -> None:
+        self._key = key
+        self._values: OrderedDict[Hashable, object] = OrderedDict()
 
-    def __contains__(self, digest: object) -> bool:
-        return digest in self._digests
+    def _key_of(self, value: object) -> Hashable:
+        return value if self._key is None else self._key(value)
 
-    def __len__(self) -> int:
-        return len(self._digests)
+    def add(self, value: object) -> None:
+        key = self._key_of(value)
+        # Why: holding the value keeps an id() key from being reused while it is remembered.
+        self._values[key] = value
+        self._values.move_to_end(key)
+        while len(self._values) > RECENT_LIMIT:
+            self._values.popitem(last=False)
 
-
-class RecentResults:
-    """Release results by identity, so an equal hand-made result is not one of them."""
-
-    def __init__(self, *, limit: int = DEFAULT_SUBJECT_LIMIT) -> None:
-        if limit < 1:
-            raise ValueError(f"{MODULE}: recent_results: limit must be at least 1")
-        self._limit = limit
-        self._results: OrderedDict[int, ReleaseResult] = OrderedDict()
-
-    def add(self, result: ReleaseResult) -> None:
-        self._results[id(result)] = result
-        self._results.move_to_end(id(result))
-        while len(self._results) > self._limit:
-            self._results.popitem(last=False)
-
-    def __contains__(self, result: object) -> bool:
-        return self._results.get(id(result)) is result
+    def __contains__(self, value: object) -> bool:
+        return self._key_of(value) in self._values
 
 
 @dataclass
@@ -80,13 +64,12 @@ class InvocationScope:
     issued: ReceiptShelf = field(default_factory=ReceiptShelf)
     adopted: ReceiptShelf = field(default_factory=ReceiptShelf)
     stale: ReceiptShelf = field(default_factory=ReceiptShelf)
-    released: RecentDigests = field(default_factory=RecentDigests)
+    released: Recent = field(default_factory=Recent)
 
 
 __all__ = [
     "AGENT_UNIT_ATTRIBUTES",
     "InvocationScope",
     "ReceiptShelf",
-    "RecentDigests",
-    "RecentResults",
+    "Recent",
 ]

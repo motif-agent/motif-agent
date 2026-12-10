@@ -27,7 +27,7 @@ from motif.agent.sdk import (
 )
 from motif.agent.sdk.agents.agent_calls import MAX_RESULT_DEPTH, adopt_receipts
 from motif.agent.sdk.execution.development import declared_registry
-from motif.agent.sdk.execution.scopes import ReceiptShelf, RecentDigests
+from motif.agent.sdk.execution.scopes import RECENT_LIMIT, ReceiptShelf, Recent
 from multi_agent_support import Recorded, counting
 
 Pair = namedtuple("Pair", ["first", "second"])
@@ -400,12 +400,21 @@ def test_a_shelf_finds_receipts_by_subject() -> None:
     assert shelf.about("s1") == []
 
 
-def test_recent_digests_forget_the_oldest_first() -> None:
-    recent = RecentDigests(limit=2)
-    for digest in ("a", "b", "a", "c"):
-        recent.add(digest)
-    assert "a" in recent
-    assert "b" not in recent
-    assert len(recent) == 2
-    with pytest.raises(ValueError, match="recent_digests"):
-        RecentDigests(limit=0)
+def test_recent_values_forget_the_least_recently_added_first() -> None:
+    recent = Recent()
+    recent.add("first")
+    recent.add("second")
+    recent.add("first")
+    for number in range(RECENT_LIMIT - 1):
+        recent.add(f"filler-{number}")
+    assert "first" in recent
+    assert "second" not in recent
+    assert "filler-0" in recent
+
+
+def test_recent_values_by_identity_do_not_match_an_equal_copy() -> None:
+    recent = Recent(key=id)
+    held = ["withheld"]
+    recent.add(held)
+    assert held in recent
+    assert ["withheld"] not in recent

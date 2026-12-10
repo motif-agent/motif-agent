@@ -4753,11 +4753,8 @@
    "released:positional_or_keyword="
   ],
   "ReceiptShelf": [],
-  "RecentDigests": [
-   "limit:positional_or_keyword="
-  ],
-  "RecentResults": [
-   "limit:keyword_only="
+  "Recent": [
+   "key:keyword_only="
   ]
  },
  "motif.agent.sdk.execution.wiring": {

@@ -377,13 +377,13 @@ class ReceiptAuthority:
         policy_version: str,
         revocations: RevocationView | None = None,
         evidence_view: EvidenceView | None = None,
-        open_runs: OpenRuns | None = None,
+        open_runs: OpenRuns,
         max_evidence_records: int = DEFAULT_MAX_EVIDENCE_RECORDS,
         evidence_blind: frozenset[tuple[str, str, str]] = frozenset(),
     ) -> None:
         require_count(MODULE, "max_evidence_records", max_evidence_records, at_least=1)
         self._max_evidence_records = max_evidence_records
-        self._open_runs = open_runs or OpenRuns()
+        self._open_runs = open_runs
         self._issuer_id = issuer_id
         self._verifier = verifier
         self._clock = clock

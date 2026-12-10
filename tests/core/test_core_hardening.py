@@ -275,6 +275,7 @@ def authority(**options: Any) -> ReceiptAuthority:
         clock=lambda: START,
         qualified=frozenset({("v", "1", "core.a")}),
         policy_version="p",
+        open_runs=OpenRuns(),
         **options,
     )
 

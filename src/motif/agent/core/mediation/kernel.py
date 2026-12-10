@@ -115,12 +115,12 @@ class Kernel:
         adapter_ids: Mapping[Route, str] | None = None,
         policy_version: str = DEFAULT_POLICY_VERSION,
         execution_guards: Sequence[ExecutionGuard | AsyncExecutionGuard] = (),
-        open_runs: OpenRuns | None = None,
+        open_runs: OpenRuns,
         max_outstanding_permits: int = DEFAULT_MAX_OUTSTANDING_PERMITS,
     ) -> None:
         require_count(MODULE, "max_outstanding_permits", max_outstanding_permits, at_least=1)
         self._max_outstanding_permits = max_outstanding_permits
-        self._open_runs = open_runs or OpenRuns()
+        self._open_runs = open_runs
         self._adapters = dict(adapters)
         self._adapter_ids = {route: DEFAULT_ADAPTER_ID for route in self._adapters}
         self._adapter_ids.update(adapter_ids or {})

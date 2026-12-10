@@ -1119,7 +1119,7 @@
    "policy_version:keyword_only",
    "revocations:keyword_only=",
    "evidence_view:keyword_only=",
-   "open_runs:keyword_only=",
+   "open_runs:keyword_only",
    "max_evidence_records:keyword_only=",
    "evidence_blind:keyword_only="
   ],
@@ -1708,7 +1708,7 @@
    "adapter_ids:keyword_only=",
    "policy_version:keyword_only=",
    "execution_guards:keyword_only=",
-   "open_runs:keyword_only=",
+   "open_runs:keyword_only",
    "max_outstanding_permits:keyword_only="
   ],
   "MODEL_ACTION": "str",
@@ -1782,11 +1782,11 @@
    "issuer_id:positional_or_keyword",
    "verifier:positional_or_keyword",
    "declassifiers:positional_or_keyword",
-   "open_runs:positional_or_keyword="
+   "open_runs:keyword_only"
   ],
   "LabelError": "callable",
   "LabelTracker": [
-   "open_runs:positional_or_keyword="
+   "open_runs:keyword_only"
   ],
   "SecurityLabel": [
    "classification:positional_or_keyword=",

@@ -284,7 +284,7 @@ def test_a_revocation_the_log_cannot_hold_is_refused_before_it_fails_the_log(
 
 
 def test_an_unserialisable_declassification_is_a_label_error() -> None:
-    authority = LabelAuthority("issuer", HmacVerifier(KEY), {})
+    authority = LabelAuthority("issuer", HmacVerifier(KEY), {}, open_runs=OpenRuns())
     grant = DeclassificationGrant(
         "run" + LONE_SURROGATE, "d" * 64, "dc", SecurityLabel(), SecurityLabel(), "issuer", "00"
     )
@@ -294,7 +294,9 @@ def test_an_unserialisable_declassification_is_a_label_error() -> None:
 
 def test_a_declassification_for_a_run_that_is_not_open_is_a_label_error() -> None:
     declassifier = Declassifier("dc", SecurityLabel(Classification.RESTRICTED), SecurityLabel())
-    authority = LabelAuthority("issuer", HmacVerifier(KEY), {"dc": declassifier})
+    authority = LabelAuthority(
+        "issuer", HmacVerifier(KEY), {"dc": declassifier}, open_runs=OpenRuns()
+    )
     unsigned = DeclassificationGrant(
         "gone", "d" * 64, "dc", SecurityLabel(), SecurityLabel(), "issuer", ""
     )

@@ -381,7 +381,7 @@ def _label_services(
     label_signer, label_verifier = _signing_pair(
         assembly.label_signing, in_use=assembly.labels_in_use
     )
-    labels = LabelAuthority(LOCAL_LABEL_ISSUER, label_verifier, declassifiers, open_runs)
+    labels = LabelAuthority(LOCAL_LABEL_ISSUER, label_verifier, declassifiers, open_runs=open_runs)
     return labels, LabelIssuer(LOCAL_LABEL_ISSUER, label_signer, labels)
 
 
@@ -607,7 +607,7 @@ class Runtime:
             config.policy_holder.attach(authority)
             config.policy_holder.attach(issuer)
         labels, label_issuer = _label_services(assembly, declassifiers or {}, open_runs)
-        tracker = LabelTracker(open_runs)
+        tracker = LabelTracker(open_runs=open_runs)
         disclosure = _disclosure_rule(destinations, tracker, labels)
         transport = FaultyTransport(fidelity, faults or FaultProfile(), clock)
         kernel = Kernel(

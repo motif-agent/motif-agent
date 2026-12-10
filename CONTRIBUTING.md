@@ -328,9 +328,9 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ### 9.3 규정 기반 Pack
 
-법이나 규정의 수치로 계산하는 Pack은 아래를 따릅니다. 당사자의 금액을 계산하면(세무, 노무, 보상 기준) `domain`, 조직의 규제 의무를 판정하면 `governance`입니다(1.3절). 검사는 처음 규정 기반 Pack을 들일 때 CI에 더합니다.
+법이나 규정의 수치로 계산하는 Pack은 아래를 따릅니다. 당사자의 금액을 계산하면(세무, 노무, 보상 기준) `domain`, 조직의 규제 의무를 판정하면 `governance`입니다(1.3절). `_rules` 폴더가 있는 팩은 `scripts/check_rules.py`가 검사합니다 [CI](14.6.1절).
 
-- 규정 수치와 항목은 `_rules/y<연도>/<주제>.py`에 둡니다. 이 모듈에는 frozen dataclass 인스턴스와 상수만 두고, 함수, 분기, 입출력은 두지 않습니다.
+- 규정 수치와 항목은 `_rules/y<연도>/<주제>.py`에 둡니다. 이 모듈에는 frozen dataclass 인스턴스와 상수만 두고, 함수, 분기, 입출력은 두지 않습니다 [CI]. 항목의 모양(dataclass)은 `_rules/__init__.py`에 둡니다.
 - 규칙 항목은 `id`(ASCII), `term`(원어 용어), `source`(근거 조문), `effective`(적용 기간)를 가집니다. 규정이 반올림·절사 방식과 단위를 정하면 그것도 항목에 적습니다.
 - 로직 모듈은 규정 수치를 직접 쓰지 않고 규칙 데이터를 읽습니다. 항목별 처리는 분기 대신 규칙 표를 읽는 엔진 하나로 합니다.
 - 연도가 바뀌면 연도 폴더를 더합니다. 지난 연도는 오류만 고치고 CHANGELOG에 적습니다.
@@ -431,7 +431,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 | 명령 | 실행하는 것 |
 |---|---|
-| `make lint` | `ruff check`, `ruff format --check`(src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_shape` → `check_wording` → `vulture`(죽은 코드) |
+| `make lint` | `ruff check`, `ruff format --check`(src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_rules` → `check_shape` → `check_wording` → `vulture`(죽은 코드) |
 | `make typecheck` | `mypy`(strict) |
 | `make test` | `pytest --cov --cov-report=term --durations=10`(tests와 packs 전체, 커버리지 85%, 가장 느린 테스트 10개 표시) |
 | `make test-fast` | `pytest -q -n auto -p no:randomly`(`pytest-xdist`로 CPU 수만큼 프로세스를 나눠 실행, 커버리지 없음). 개발 중 빠른 확인용이고, `make quality`와 CI는 `make test`를 씁니다 |
@@ -581,6 +581,15 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | 테스트 파일 이름: 팩은 `test_<팩>_*.py`, 그 밖의 폴더는 `test_<바로 위 폴더>_*.py`. `tests/` 바로 아래 파일은 검사하지 않음 | `tests`, 팩 tests | 실패 |
 | `_tools.py` 150줄, 다른 모듈 300줄 초과 | 팩 소스 | 경고 |
 | 한 폴더에 이름 앞부분이 다른 모듈·폴더가 8종 초과(`tax.py`, `tax_rules.py`, `_tax/`는 한 종) | 팩 소스 | 경고 |
+
+### 14.6.1 `scripts/check_rules.py`
+
+`src/motif/packs/<팩>/_rules`가 있는 팩(규정 기반 Pack, 9.3절)만 봅니다. 모두 실패로 보고합니다.
+
+- `_rules`에는 `__init__.py`와 `y<네 자리 연도>` 폴더만 둡니다. 연도 폴더의 `__init__.py`는 docstring만 가집니다.
+- 연도 폴더의 모듈은 docstring, import, 대입만 가집니다. 함수·클래스 정의, `if`·반복문, 조건식, 비교, `and`·`or`, 컴프리헨션, `lambda`, 입출력 호출(`open`, `print`, `eval` 등)은 두지 않습니다.
+- `id=`를 받는 생성자 호출이 규칙 항목입니다. `id`(ASCII snake_case 문자열), `term`(비지 않은 원어 문자열), `source`(`제N조`를 담은 문자열), `effective`를 모두 적습니다.
+- 규칙 id는 팩 안에서 하나뿐이고, 팩 테스트 어딘가에 따옴표로 둘러싼 그대로(`"<id>"`) 나와야 합니다.
 
 ### 14.7 `scripts/check_shape.py`
 

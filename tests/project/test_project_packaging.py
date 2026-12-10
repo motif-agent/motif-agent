@@ -39,6 +39,8 @@ def test_the_workspace_holds_the_packs_in_their_groups() -> None:
     assert [(pack.group, pack.name) for pack in PACKS] == [
         ("domain", "finance"),
         ("format", "hwpx"),
+        ("governance", "antimoneylaundering"),
+        ("governance", "privacy"),
         ("integration", "business"),
         ("integration", "dart"),
         ("integration", "ecos"),

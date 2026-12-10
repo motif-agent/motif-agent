@@ -175,6 +175,7 @@
 - 새 `locale` 팩 `cn`(중국, `motif-agent[cn]`): 주민 신분증 번호(GB 11643 검증 문자와 생년월일)와 통일사회신용코드(GB 32100)의 `identifier.validate`·`detect`·`mask`, 휴대전화(`1[3-9]`)·유선전화의 `phone.parse`·`format`·`validate`, 우편번호 `postal.validate`, `pii` 패턴과 `profile`. 15자리 옛 신분증 번호는 읽지 않습니다.
 - 새 `locale` 팩 `us`(미국, `motif-agent[us]`): SSN(발급하지 않는 000·666·9xx 지역, 00 그룹, 0000 일련번호)·ITIN·EIN(국세청 접두 번호)의 `identifier.validate`·`detect`·`mask`, NANP 전화번호(N11·N9X 제외)의 `phone.parse`·`format`·`validate`, ZIP·ZIP+4 `postal.validate`, ABA routing 번호(3-7-1 검증 숫자) `routing.validate`, `pii` 패턴과 `profile`.
 - 새 `integration` 팩 `ecos`(한국은행 ECOS 시계열·주요 통계·통계표·항목), `kosis`(KOSIS 통계자료와 통계표 검색), `business`(국세청 사업자등록 상태조회·진위확인, 호출 전 검증 숫자 확인)를 더했습니다. 모두 `http.client`로 중재되고 키는 감사 뒤에 붙으며, 값은 `Decimal`입니다.
+- 첫 `governance` 팩 `privacy`(`motif-agent[privacy]`)와 `antimoneylaundering`(`motif-agent[antimoneylaundering]`)를 더했습니다. `privacy.retention.evaluate`는 기록 종류(전자상거래 기록, 인터넷 로그, 세무·상업장부, 서비스 계정)별 기산일로 보존(`retain`), 파기(`destroy`), 보존 가능(`may_retain`)과 마지막 날을 판정하고, `antimoneylaundering`은 고액 현금거래 보고(1거래일 지급·영수 각각 합산 1천만원 이상), 의심거래보고 사유와 기한(지체 없이), 고객확인 대상을 판정합니다. 결과는 적용한 규칙 id와 근거 조문을 담고, `RetentionVerifier`·`CurrencyVerifier`가 다시 계산합니다. 규칙 데이터는 `_rules/y2026/`에 두고 `scripts/check_rules.py`(`make lint`)가 데이터만 담는지, 조문을 적었는지, 규칙 id마다 테스트가 있는지 검사합니다.
 
 ## 0.3.0 - 2026-12-09
 

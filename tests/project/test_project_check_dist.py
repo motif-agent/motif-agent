@@ -91,6 +91,7 @@ def write_all(dist: Path) -> None:
 def test_the_workspace_has_the_core_and_the_packs() -> None:
     assert CORE.name == "motif-agent" and CORE.package_prefix == "motif/agent/"
     assert sorted(PACKS) == [
+        "antimoneylaundering",
         "business",
         "cn",
         "dart",
@@ -101,6 +102,7 @@ def test_the_workspace_has_the_core_and_the_packs() -> None:
         "ko",
         "kosis",
         "kr",
+        "privacy",
         "us",
         "zh",
     ]

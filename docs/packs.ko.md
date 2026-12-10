@@ -32,6 +32,8 @@ import 경로는 `motif.packs.<팩>` 그대로입니다.
 | `ecos` | `pip install "motif-agent[ecos]"` | `motif-pack-ecos` |
 | `kosis` | `pip install "motif-agent[kosis]"` | `motif-pack-kosis` |
 | `business` | `pip install "motif-agent[business]"` | `motif-pack-business` |
+| `privacy` | `pip install "motif-agent[privacy]"` | `motif-pack-privacy` |
+| `antimoneylaundering` | `pip install "motif-agent[antimoneylaundering]"` | `motif-pack-antimoneylaundering` |
 
 여러 팩은 `motif-agent[ko,kr,finance]`처럼 함께 고르고, `motif-agent[all]`은 모든 팩을 설치합니다.
 `motif-agent pack list`로 설치된 팩을 확인합니다.
@@ -223,3 +225,31 @@ async def check(ctx):
 공공데이터포털(data.go.kr)의 국세청 사업자등록 상태조회와 진위확인입니다. 디코딩된 서비스 키는
 `KeyTransport(key)`나 환경 변수 `DATA_GO_KR_SERVICE_KEY`에서 가져옵니다. 번호마다 검증 숫자를 호출 전에
 확인하고(`business.number.validate`), 한 번에 100개까지 보냅니다.
+## 거버넌스: `privacy`, `antimoneylaundering`
+
+```python
+from motif.packs.antimoneylaundering import currency, diligence, suspicious
+from motif.packs.privacy import retention
+
+kept = retention.evaluate({"contract": "2021-03-15"}, "2026-12-10", purpose_ended="2021-03-20")
+kept.obligation          # "destroy"
+kept.until.isoformat()   # "2026-03-15"
+kept.applied             # ("ecommerce_contract", "civil_period", "purpose_achieved")
+
+cash = {"customer": "A", "day": "2026-12-01", "direction": "received"}
+deposits = [
+    {**cash, "amount": {"amount": "6000000", "currency": "KRW"}},
+    {**cash, "amount": {"amount": "4000000", "currency": "KRW"}},
+]
+currency.evaluate(deposits).report  # True
+currency.evaluate(deposits).totals[0].amount.amount  # Decimal("10000000")
+wire = {"amount": "1000000", "currency": "KRW"}
+diligence.evaluate("wire_transfer", "2026-12-10", amount=wire).required  # True
+suspicious.evaluate({"illegal_property": "funds traced to fraud"}, "2026-12-10").deadline  # "without_delay"
+```
+
+판정마다 적용한 규칙 id와 근거 조문을 담고, 주어진 날짜에 시행 중인 규칙만 씁니다. 1년 미이용자 파기
+(유효기간제)는 2020-08-05부터 2023-09-14까지만 적용합니다. 기간은 기산일 다음 날부터 셉니다(민법
+제157조, 제160조). 현금은 고객별·거래일별로 지급과 영수를 따로 합산하고, 의심거래보고는 기준금액이
+없어 호출자가 보고 사유를 적습니다. `RetentionVerifier`와 `CurrencyVerifier`는 공개된 판정을 다시
+계산해 검증합니다.

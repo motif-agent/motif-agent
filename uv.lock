@@ -16,6 +16,7 @@ resolution-markers = [
 [manifest]
 members = [
     "motif-agent",
+    "motif-pack-antimoneylaundering",
     "motif-pack-business",
     "motif-pack-cn",
     "motif-pack-dart",
@@ -26,6 +27,7 @@ members = [
     "motif-pack-ko",
     "motif-pack-kosis",
     "motif-pack-kr",
+    "motif-pack-privacy",
     "motif-pack-us",
     "motif-pack-zh",
 ]
@@ -2072,6 +2074,7 @@ dependencies = [
 
 [package.optional-dependencies]
 all = [
+    { name = "motif-pack-antimoneylaundering" },
     { name = "motif-pack-business" },
     { name = "motif-pack-cn" },
     { name = "motif-pack-dart" },
@@ -2082,12 +2085,16 @@ all = [
     { name = "motif-pack-ko" },
     { name = "motif-pack-kosis" },
     { name = "motif-pack-kr" },
+    { name = "motif-pack-privacy" },
     { name = "motif-pack-us" },
     { name = "motif-pack-zh" },
 ]
 anthropic = [
     { name = "anthropic" },
     { name = "httpx2" },
+]
+antimoneylaundering = [
+    { name = "motif-pack-antimoneylaundering" },
 ]
 asymmetric = [
     { name = "cryptography" },
@@ -2178,6 +2185,9 @@ otel-file = [
 postgres = [
     { name = "psycopg", extra = ["binary"] },
 ]
+privacy = [
+    { name = "motif-pack-privacy" },
+]
 pydantic-ai = [
     { name = "httpx2" },
     { name = "pydantic-ai-slim", extra = ["openai"] },
@@ -2209,6 +2219,7 @@ dev = [
     { name = "hypothesis" },
     { name = "langchain-core" },
     { name = "mistralai" },
+    { name = "motif-pack-antimoneylaundering" },
     { name = "motif-pack-business" },
     { name = "motif-pack-cn" },
     { name = "motif-pack-dart" },
@@ -2219,6 +2230,7 @@ dev = [
     { name = "motif-pack-ko" },
     { name = "motif-pack-kosis" },
     { name = "motif-pack-kr" },
+    { name = "motif-pack-privacy" },
     { name = "motif-pack-us" },
     { name = "motif-pack-zh" },
     { name = "mypy" },
@@ -2263,6 +2275,8 @@ requires-dist = [
     { name = "langchain-core", marker = "extra == 'langchain'", specifier = ">=1.0" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.3,<3" },
     { name = "mistralai", marker = "extra == 'mistral'", specifier = ">=3.9" },
+    { name = "motif-pack-antimoneylaundering", marker = "extra == 'all'", editable = "packs/governance/antimoneylaundering" },
+    { name = "motif-pack-antimoneylaundering", marker = "extra == 'antimoneylaundering'", editable = "packs/governance/antimoneylaundering" },
     { name = "motif-pack-business", marker = "extra == 'all'", editable = "packs/integration/business" },
     { name = "motif-pack-business", marker = "extra == 'business'", editable = "packs/integration/business" },
     { name = "motif-pack-cn", marker = "extra == 'all'", editable = "packs/locale/cn" },
@@ -2283,6 +2297,8 @@ requires-dist = [
     { name = "motif-pack-kosis", marker = "extra == 'kosis'", editable = "packs/integration/kosis" },
     { name = "motif-pack-kr", marker = "extra == 'all'", editable = "packs/locale/kr" },
     { name = "motif-pack-kr", marker = "extra == 'kr'", editable = "packs/locale/kr" },
+    { name = "motif-pack-privacy", marker = "extra == 'all'", editable = "packs/governance/privacy" },
+    { name = "motif-pack-privacy", marker = "extra == 'privacy'", editable = "packs/governance/privacy" },
     { name = "motif-pack-us", marker = "extra == 'all'", editable = "packs/locale/us" },
     { name = "motif-pack-us", marker = "extra == 'us'", editable = "packs/locale/us" },
     { name = "motif-pack-zh", marker = "extra == 'all'", editable = "packs/language/zh" },
@@ -2299,7 +2315,7 @@ requires-dist = [
     { name = "pymupdf", marker = "extra == 'pymupdf'", specifier = ">=1.24" },
     { name = "sqlglot", marker = "extra == 'sql'", specifier = ">=30,<31" },
 ]
-provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "pydantic-ai", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "ko", "kr", "zh", "en", "finance", "hwpx", "dart", "cn", "us", "ecos", "kosis", "business", "all"]
+provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "pydantic-ai", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "ko", "kr", "zh", "en", "finance", "hwpx", "dart", "cn", "us", "ecos", "kosis", "business", "privacy", "antimoneylaundering", "all"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2315,6 +2331,7 @@ dev = [
     { name = "hypothesis", specifier = ">=6.100" },
     { name = "langchain-core", specifier = ">=1.0" },
     { name = "mistralai", specifier = ">=3.9" },
+    { name = "motif-pack-antimoneylaundering", editable = "packs/governance/antimoneylaundering" },
     { name = "motif-pack-business", editable = "packs/integration/business" },
     { name = "motif-pack-cn", editable = "packs/locale/cn" },
     { name = "motif-pack-dart", editable = "packs/integration/dart" },
@@ -2325,6 +2342,7 @@ dev = [
     { name = "motif-pack-ko", editable = "packs/language/ko" },
     { name = "motif-pack-kosis", editable = "packs/integration/kosis" },
     { name = "motif-pack-kr", editable = "packs/locale/kr" },
+    { name = "motif-pack-privacy", editable = "packs/governance/privacy" },
     { name = "motif-pack-us", editable = "packs/locale/us" },
     { name = "motif-pack-zh", editable = "packs/language/zh" },
     { name = "mypy", specifier = ">=1.11" },
@@ -2343,6 +2361,17 @@ dev = [
     { name = "sqlglot", specifier = ">=30,<31" },
     { name = "vulture", specifier = ">=2.11,<3" },
 ]
+
+[[package]]
+name = "motif-pack-antimoneylaundering"
+version = "0.3.0"
+source = { editable = "packs/governance/antimoneylaundering" }
+dependencies = [
+    { name = "motif-agent" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "motif-agent", editable = "." }]
 
 [[package]]
 name = "motif-pack-business"
@@ -2463,6 +2492,17 @@ requires-dist = [
 name = "motif-pack-kr"
 version = "0.3.0"
 source = { editable = "packs/locale/kr" }
+dependencies = [
+    { name = "motif-agent" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "motif-agent", editable = "." }]
+
+[[package]]
+name = "motif-pack-privacy"
+version = "0.3.0"
+source = { editable = "packs/governance/privacy" }
 dependencies = [
     { name = "motif-agent" },
 ]

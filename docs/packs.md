@@ -33,6 +33,8 @@ extras of the core; the import path stays `motif.packs.<pack>`.
 | `ecos` | `pip install "motif-agent[ecos]"` | `motif-pack-ecos` |
 | `kosis` | `pip install "motif-agent[kosis]"` | `motif-pack-kosis` |
 | `business` | `pip install "motif-agent[business]"` | `motif-pack-business` |
+| `privacy` | `pip install "motif-agent[privacy]"` | `motif-pack-privacy` |
+| `antimoneylaundering` | `pip install "motif-agent[antimoneylaundering]"` | `motif-pack-antimoneylaundering` |
 
 Combine them (`motif-agent[ko,kr,finance]`) or take every pack with `motif-agent[all]`.
 `motif-agent pack list` shows the installed packs.
@@ -226,3 +228,32 @@ async def check(ctx):
 The National Tax Service status and authenticity calls on data.go.kr. The decoded service key comes
 from `KeyTransport(key)` or `DATA_GO_KR_SERVICE_KEY`. Each number's check digit is checked before
 the call (`business.number.validate`), and at most 100 numbers go in one call.
+## Governance: `privacy`, `antimoneylaundering`
+
+```python
+from motif.packs.antimoneylaundering import currency, diligence, suspicious
+from motif.packs.privacy import retention
+
+kept = retention.evaluate({"contract": "2021-03-15"}, "2026-12-10", purpose_ended="2021-03-20")
+kept.obligation          # "destroy"
+kept.until.isoformat()   # "2026-03-15"
+kept.applied             # ("ecommerce_contract", "civil_period", "purpose_achieved")
+
+cash = {"customer": "A", "day": "2026-12-01", "direction": "received"}
+deposits = [
+    {**cash, "amount": {"amount": "6000000", "currency": "KRW"}},
+    {**cash, "amount": {"amount": "4000000", "currency": "KRW"}},
+]
+currency.evaluate(deposits).report  # True
+currency.evaluate(deposits).totals[0].amount.amount  # Decimal("10000000")
+wire = {"amount": "1000000", "currency": "KRW"}
+diligence.evaluate("wire_transfer", "2026-12-10", amount=wire).required  # True
+suspicious.evaluate({"illegal_property": "funds traced to fraud"}, "2026-12-10").deadline  # "without_delay"
+```
+
+Each judgment names the rule ids it applied and the articles behind them, and reads the rules in
+force on the given day: the one-year inactive account rule applies only from 2020-08-05 to
+2023-09-14. Periods run from the day after the start (Civil Act 157, 160). Cash paid and received
+are summed apart a customer a business day; a suspicious transaction report has no threshold, so
+the caller states the grounds. `RetentionVerifier` and `CurrencyVerifier` recompute released
+judgments.

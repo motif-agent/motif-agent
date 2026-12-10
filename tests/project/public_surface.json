@@ -1929,6 +1929,9 @@
    "issuer_id:positional_or_keyword",
    "tag:positional_or_keyword="
   ],
+  "TenantId": [
+   "x:positional_only"
+  ],
   "delegation_payload": [
    "proof:positional_or_keyword"
   ],
@@ -1946,6 +1949,11 @@
   "require_replay_limits": [
    "module:positional_or_keyword",
    "max_entries:positional_or_keyword"
+  ],
+  "require_tenant_id": [
+   "module:positional_or_keyword",
+   "field:positional_or_keyword",
+   "value:positional_or_keyword"
   ]
  },
  "motif.agent.core.mediation.reasons": {

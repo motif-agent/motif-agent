@@ -134,6 +134,11 @@ def test_an_unencodable_approval_request_is_refused_without_a_state_log() -> Non
         ledger.request(PrincipalRef("user", LONE_SURROGATE), ROUTE, "e" * 64, tenant_id="t1")
 
 
+def test_an_approval_request_for_a_tenant_that_is_not_a_string_is_refused() -> None:
+    with pytest.raises(ValueError, match="tenant_id: must be a string"):
+        ledger_on(None).request(ALICE, ROUTE, "e" * 64, tenant_id=None)  # type: ignore[arg-type]
+
+
 def test_a_decision_on_an_equal_request_in_another_zone_restores(tmp_path: Path) -> None:
     path = tmp_path / "approvals.log"
     state_log = FileStateLog(path)

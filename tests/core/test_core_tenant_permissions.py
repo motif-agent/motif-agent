@@ -9,6 +9,7 @@ from motif.agent.core.mediation.kernel import ExecutionMode, Operation, Operatio
 from motif.agent.core.mediation.permission import (
     SHARED_TENANT,
     PermissionRule,
+    ServicePurpose,
     StaticDirectory,
     isolates_tenants,
 )
@@ -174,3 +175,13 @@ def test_grants_and_tenants_are_not_mixed() -> None:
         StaticDirectory({SVC: frozenset({SEARCH})}, tenants={"tenantA": {}})
     with pytest.raises(ValueError, match="tenant"):
         StaticDirectory(tenants={"": {}})
+
+
+def test_a_tenant_that_is_not_a_string_is_refused_where_it_enters() -> None:
+    with pytest.raises(ValueError, match="tenant_id: must be a string"):
+        PrincipalContext(user("alice"), BOT, SVC, 7)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="tenant_id: must be a string"):
+        ServicePurpose("p", SVC, frozenset(), tenant_id=7)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="tenant_id: must be a string"):
+        multi_tenant_directory().permissions_for(user("alice"), None)  # type: ignore[arg-type]
+    assert ServicePurpose("p", SVC, frozenset(), tenant_id="tenantA").tenant_id == "tenantA"

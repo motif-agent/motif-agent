@@ -18,7 +18,12 @@ from motif.agent.core.mediation.kernel import (
     OperationKind,
     Route,
 )
-from motif.agent.core.mediation.principal import PrincipalRef, principal_to_json
+from motif.agent.core.mediation.principal import (
+    PrincipalRef,
+    TenantId,
+    principal_to_json,
+    require_tenant_id,
+)
 from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.policy.genesis import (
     DurableStateHolder,
@@ -88,7 +93,7 @@ class ApprovalRequirements:
 class ApprovalRequest:
     request_id: str
     requester: PrincipalRef
-    tenant_id: str
+    tenant_id: TenantId
     route: Route
     payload_digest: str
     policy_version: str
@@ -150,14 +155,16 @@ def _principal_from_json(value: object) -> PrincipalRef:
     return PrincipalRef(kind, identifier)
 
 
-def _caller_fields_fit(requester: PrincipalRef, payload_digest: str, tenant_id: str) -> bool:
+def _caller_fields_fit(requester: PrincipalRef, payload_digest: str, tenant_id: TenantId) -> bool:
     return all(
         len(field.encode("utf-8", "surrogatepass")) <= MAX_CALLER_FIELD_BYTES
         for field in (requester.kind, requester.id, payload_digest, tenant_id)
     )
 
 
-def _caller_fields_encode(requester: PrincipalRef, payload_digest: str, tenant_id: str) -> bool:
+def _caller_fields_encode(
+    requester: PrincipalRef, payload_digest: str, tenant_id: TenantId
+) -> bool:
     try:
         for field in (requester.kind, requester.id, payload_digest, tenant_id):
             field.encode("utf-8")
@@ -180,7 +187,7 @@ def _request_from_record(record: Mapping[str, Any]) -> ApprovalRequest:
     return ApprovalRequest(
         request_id=require_text(MODULE, "request_id", record["request_id"]),
         requester=_principal_from_json(record["requester"]),
-        tenant_id=require_text(MODULE, "tenant_id", record["tenant_id"]),
+        tenant_id=require_tenant_id(MODULE, "tenant_id", record["tenant_id"]),
         route=(
             OperationKind(require_text(MODULE, "route", route[0])),
             require_text(MODULE, "route", route[1]),
@@ -267,19 +274,20 @@ class ApprovalLedger(DurableStateHolder):
     def request(
         self, requester: PrincipalRef, route: Route, payload_digest: str, *, tenant_id: str
     ) -> ApprovalRequest:
+        tenant = require_tenant_id(MODULE, "tenant_id", tenant_id)
         requirement = self._requirements.requirement_for(route)
         if requirement is None:
             raise ApprovalError(RefusalReason.APPROVAL_NOT_REQUIRED_FOR_ROUTE)
-        if not _caller_fields_fit(requester, payload_digest, tenant_id):
+        if not _caller_fields_fit(requester, payload_digest, tenant):
             raise ApprovalError(RefusalReason.APPROVAL_FIELD_TOO_LONG)
-        if not _caller_fields_encode(requester, payload_digest, tenant_id):
+        if not _caller_fields_encode(requester, payload_digest, tenant):
             raise ApprovalError(RefusalReason.APPROVAL_FIELD_UNENCODABLE)
         with self._lock:
             now = self._clock()
             request = ApprovalRequest(
                 request_id=secrets.token_urlsafe(REQUEST_ID_BYTES),
                 requester=requester,
-                tenant_id=tenant_id,
+                tenant_id=tenant,
                 route=route,
                 payload_digest=payload_digest,
                 policy_version=self._policy_version,

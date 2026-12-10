@@ -12,7 +12,7 @@ from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.state import EffectState as S
 from motif.agent.core.mediation.permission import StaticDirectory, permissions_in_tenant
 from motif.agent.core.mediation.permission_value import Permission
-from motif.agent.core.mediation.principal import PrincipalRef
+from motif.agent.core.mediation.principal import PrincipalRef, TenantId
 from motif.agent.ext.integrations.fastapi import install, motif_context
 from motif.agent.ext.storage.journal import FileEffectJournal
 from motif.agent.sdk import (
@@ -199,7 +199,7 @@ def test_r1_a_subclass_override_of_permissions_of_is_honoured() -> None:
         def permissions_of(self, principal: PrincipalRef) -> frozenset[Permission]:
             return granted
 
-    held = permissions_in_tenant(Everyone({}), PrincipalRef("user", "u"), "t1")
+    held = permissions_in_tenant(Everyone({}), PrincipalRef("user", "u"), TenantId("t1"))
     assert held == granted
 
 

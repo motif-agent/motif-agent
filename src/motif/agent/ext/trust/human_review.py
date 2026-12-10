@@ -11,7 +11,7 @@ from motif.agent.core.assurance.receipt import (
 from motif.agent.core.digest import Snapshot, snapshot_of, strict_json
 from motif.agent.core.mediation.authorization import ApprovalLedger, ApprovalRequest, Decision
 from motif.agent.core.mediation.kernel import MediationDenied, Operation, OperationKind, Route
-from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
+from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef, TenantId
 
 MODULE = "ext/trust/human_review.py"
 
@@ -38,7 +38,7 @@ def review_evidence(request_id: str, principal: PrincipalContext) -> dict[str, A
 class _Review:
     request_id: str
     requester: PrincipalRef
-    tenant_id: str
+    tenant_id: TenantId
 
     @property
     def principal(self) -> PrincipalContext:
@@ -75,7 +75,7 @@ def _review_in(item: Snapshot) -> _Review | None:
         and all(isinstance(part, str) for part in requester)
     ):
         raise _MalformedReview
-    return _Review(request_id, PrincipalRef(requester[0], requester[1]), tenant_id)
+    return _Review(request_id, PrincipalRef(requester[0], requester[1]), TenantId(tenant_id))
 
 
 def _undecided(code: str) -> VerificationResult:

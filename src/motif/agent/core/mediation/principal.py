@@ -2,9 +2,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
-from typing import Protocol
+from typing import NewType, Protocol
 
-from motif.agent.core.checks import require_count
+from motif.agent.core.checks import require_count, require_text
 from motif.agent.core.digest import canonical_bytes
 from motif.agent.core.mediation.permission_value import Permission, permissions_to_json
 from motif.agent.core.mediation.reasons import RefusalReason
@@ -18,8 +18,15 @@ DEFAULT_REPLAY_MAX_ENTRIES = 65_536
 MAX_REPLAY_ENTRY_BYTES = 512
 REPLAY_KEY_SEPARATOR = ":"
 
+TenantId = NewType("TenantId", str)
+
 
 class DelegationError(Exception): ...
+
+
+def require_tenant_id(module: str, field: str, value: object) -> TenantId:
+    """The value as a tenant id; any string is one, including the empty unspecified tenant."""
+    return TenantId(require_text(module, field, value))
 
 
 @dataclass(frozen=True)
@@ -56,6 +63,9 @@ class SignedDelegation:
     nonce: str
     issuer_id: str
     tag: str = ""
+
+    def __post_init__(self) -> None:
+        require_tenant_id(MODULE, "tenant_id", self.tenant_id)
 
 
 def principal_to_json(principal: PrincipalRef) -> list[str]:
@@ -111,6 +121,9 @@ class PrincipalContext:
     tenant_id: str
     delegation_chain: tuple[PrincipalRef, ...] = ()
     delegation_proofs: tuple[SignedDelegation, ...] = ()
+
+    def __post_init__(self) -> None:
+        require_tenant_id(MODULE, "tenant_id", self.tenant_id)
 
     @property
     def agents(self) -> tuple[PrincipalRef, ...]:
@@ -245,9 +258,11 @@ __all__ = [
     "PrincipalRef",
     "ReplayGuard",
     "SignedDelegation",
+    "TenantId",
     "delegation_payload",
     "delegation_violation",
     "principal_to_json",
     "replay_entry_fits",
     "require_replay_limits",
+    "require_tenant_id",
 ]

@@ -10,14 +10,16 @@ from motif.agent.core.mediation.principal import (
     DelegationProofVerifier,
     PrincipalContext,
     PrincipalRef,
+    TenantId,
     delegation_violation,
+    require_tenant_id,
 )
 from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.policy.layers import EffectivePolicy
 
 MODULE = "core/mediation/permission.py"
 
-SHARED_TENANT = "*shared*"
+SHARED_TENANT = TenantId("*shared*")
 
 
 class PrincipalDirectory(Protocol):
@@ -28,7 +30,9 @@ class PrincipalDirectory(Protocol):
 class TenantDirectory(Protocol):
     """A directory that answers per tenant; without it a principal holds one grant set."""
 
-    def permissions_for(self, principal: PrincipalRef, tenant_id: str) -> frozenset[Permission]: ...
+    def permissions_for(
+        self, principal: PrincipalRef, tenant_id: TenantId
+    ) -> frozenset[Permission]: ...
 
 
 @runtime_checkable
@@ -61,7 +65,7 @@ class StaticDirectory:
         self._tenants = (
             None
             if tenants is None
-            else {tenant_id: dict(scoped) for tenant_id, scoped in tenants.items()}
+            else {TenantId(tenant_id): dict(scoped) for tenant_id, scoped in tenants.items()}
         )
 
     @property
@@ -74,16 +78,17 @@ class StaticDirectory:
         return self._grants.get(principal, frozenset())
 
     def permissions_for(self, principal: PrincipalRef, tenant_id: str) -> frozenset[Permission]:
+        tenant = require_tenant_id(MODULE, "tenant_id", tenant_id)
         if self._tenants is None:
             return self.permissions_of(principal)
-        if not tenant_id or tenant_id == SHARED_TENANT:
+        if not tenant or tenant == SHARED_TENANT:
             return frozenset()
-        own = self._tenants.get(tenant_id, {}).get(principal, frozenset())
+        own = self._tenants.get(tenant, {}).get(principal, frozenset())
         shared = self._tenants.get(SHARED_TENANT, {}).get(principal, frozenset())
         return own | shared
 
 
-def tenant_lookup(directory: object) -> Callable[[PrincipalRef, str], object] | None:
+def tenant_lookup(directory: object) -> Callable[[PrincipalRef, TenantId], object] | None:
     """The directory's ``permissions_for``, or None when it does not answer per tenant."""
     if not isinstance(directory, TenantDirectory):
         return None
@@ -93,7 +98,7 @@ def tenant_lookup(directory: object) -> Callable[[PrincipalRef, str], object] | 
 
 
 def permissions_in_tenant(
-    directory: PrincipalDirectory, principal: PrincipalRef, tenant_id: str
+    directory: PrincipalDirectory, principal: PrincipalRef, tenant_id: TenantId
 ) -> frozenset[Permission]:
     scoped = tenant_lookup(directory)
     held: object = (
@@ -120,6 +125,10 @@ class ServicePurpose:
     service: PrincipalRef
     permissions: frozenset[Permission]
     tenant_id: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.tenant_id is not None:
+            require_tenant_id(MODULE, "tenant_id", self.tenant_id)
 
 
 class PermissionRule:
@@ -148,7 +157,7 @@ class PermissionRule:
             return refused
         held = self._held(principal)
         if operation.mode is ExecutionMode.DELEGATED:
-            tenant_id = principal.tenant_id
+            tenant_id = TenantId(principal.tenant_id)
             held = held & permissions_in_tenant(self._directory, principal.requester, tenant_id)
             return None if permission in held else RefusalReason.PERMISSION_DENIED
         refused = self._purpose_refusal(operation.purpose_id, principal, permission)
@@ -167,7 +176,7 @@ class PermissionRule:
         return None
 
     def _held(self, principal: PrincipalContext) -> frozenset[Permission]:
-        tenant_id = principal.tenant_id
+        tenant_id = TenantId(principal.tenant_id)
         held = permissions_in_tenant(self._directory, principal.service, tenant_id)
         for agent in principal.agents:
             held = held & permissions_in_tenant(self._directory, agent, tenant_id)

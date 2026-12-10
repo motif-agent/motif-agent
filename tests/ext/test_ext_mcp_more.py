@@ -124,6 +124,24 @@ async def test_load_refuses_missing_tools_and_bad_schemas() -> None:
             await mcp_toolset(session, "demo", {"t": None})
 
 
+class Marker:
+    pass
+
+
+async def test_a_schema_that_is_not_json_is_refused_and_refresh_reports_it_changed() -> None:
+    for value in (Marker(), float("nan")):
+        schema = {"type": "object", "properties": {"a": {"default": value}}}
+        session = FakeSession([[Listed("t", schema)]])
+        with pytest.raises(ValueError, match="t: input schema is not a JSON value"):
+            await mcp_toolset(session, "demo", {"t": None})
+    session = FakeSession([[Listed("t", {"type": "object", "properties": {"a": {}}})]])
+    toolset = await mcp_toolset(session, "demo", {"t": None})
+    session.pages = [[Listed("t", {"properties": {"a": {}}, "type": "object"})]]
+    assert await toolset.refresh() == ()
+    session.pages = [[Listed("t", {"type": "object", "properties": {"a": {"x": Marker()}}})]]
+    assert await toolset.refresh() == ("t",)
+
+
 async def test_listing_more_than_the_page_limit_is_refused() -> None:
     session = FakeSession([[Listed(f"t{i}", {})] for i in range(MAX_LIST_PAGES + 1)])
     with pytest.raises(ValueError, match=f"more than {MAX_LIST_PAGES} pages"):

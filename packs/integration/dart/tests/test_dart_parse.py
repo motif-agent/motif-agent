@@ -210,7 +210,7 @@ def test_a_filing_list_is_read_into_records() -> None:
         "[기재정정]사업보고서 (2023.12)",
         None,
     )
-    assert page.to_dict()["filings"][0] == {
+    assert json_value(page)["filings"][0] == {
         "corp_code": SAMSUNG,
         "corp_name": "삼성전자",
         "corp_class": "Y",
@@ -236,7 +236,7 @@ def test_paging_fields_may_be_text_or_missing() -> None:
 def test_no_filings_give_an_empty_page() -> None:
     empty = filing.parse({"status": "013", "message": "조회된 데이타가 없습니다."})
     assert empty == filing.FilingPage((), 1, 0, 0)
-    assert empty.to_dict() == {"filings": [], "page": 1, "total_pages": 0, "total_count": 0}
+    assert json_value(empty) == {"filings": [], "page": 1, "total_pages": 0, "total_count": 0}
 
 
 @pytest.mark.parametrize(
@@ -274,7 +274,7 @@ def test_a_filing_row_without_optional_fields_reads_them_as_none() -> None:
         receipt_date=None,
         remark=None,
     )
-    assert found.to_dict()["receipt_date"] is None
+    assert json_value(found)["receipt_date"] is None
     assert found.url == "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20240312000736"
 
 

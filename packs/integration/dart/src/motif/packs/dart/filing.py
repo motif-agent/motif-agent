@@ -60,14 +60,6 @@ class FilingPage:
     total_pages: int
     total_count: int
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "filings": [filing.to_dict() for filing in self.filings],
-            "page": self.page,
-            "total_pages": self.total_pages,
-            "total_count": self.total_count,
-        }
-
 
 def _day(value: str | date, field: str) -> date:
     if isinstance(value, datetime):

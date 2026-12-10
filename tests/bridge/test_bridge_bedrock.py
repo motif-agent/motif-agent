@@ -160,7 +160,7 @@ async def test_an_installed_client_is_mediated_inspected_and_replayed() -> None:
     assert "secret" not in json.dumps(described)
     [sent] = upstream.requests
     assert sent.headers["Authorization"].startswith(b"AWS4-HMAC-SHA256 Credential=AKIATESTKEY/")
-    assert seam._pending == {}
+    assert seam._pending._held == {}
 
 
 async def test_without_a_send_the_clients_http_session_is_the_upstream() -> None:
@@ -206,7 +206,7 @@ async def test_an_inspector_refusal_reaches_the_caller_and_never_the_upstream() 
                 messages=[{"role": "user", "content": [{"text": "?"}]}],
             )
     assert upstream.requests == []
-    assert seam._pending == {}
+    assert seam._pending._held == {}
 
 
 async def test_calling_boto_on_the_event_loop_thread_is_refused() -> None:
@@ -244,7 +244,7 @@ async def test_the_adapter_returns_status_headers_and_body() -> None:
     upstream = Upstream({"ok": True}, status=201)
     seam = MediatedBoto("bedrock", send=upstream.send)
     request = prepared()
-    seam._pending["t"] = (request, upstream.send)
+    seam._pending._held["t"] = (request, upstream.send)
     reply = json.loads(await seam.adapter(json.dumps({"token": "t"}).encode(), cast(Any, None)))
     assert reply["status"] == 201
     assert reply["headers"] == [
@@ -270,7 +270,7 @@ async def test_the_mediated_content_of_one_boto_request_is_the_same_every_time()
     tokens = [described["token"] for described in inspections.described]
     assert len(set(tokens)) == 2 and all(len(token) == 32 for token in tokens)
     assert len(upstream.requests) == 2
-    assert seam._pending == {}
+    assert seam._pending._held == {}
 
 
 def regional_client(region: str | None, partition: str) -> Any:
@@ -416,7 +416,7 @@ async def test_a_reply_body_over_max_bytes_is_refused_while_it_streams() -> None
         return AWSResponse(request.url, 200, {}, body)
 
     seam = MediatedBoto("bedrock", send=send, origins=ORIGINS, max_bytes=10)
-    seam._pending["t"] = (prepared(), send)
+    seam._pending._held["t"] = (prepared(), send)
     with pytest.raises(RequestRefused, match=r"^bridge/bedrock_boto.py: response: larger than 10"):
         await seam.adapter(json.dumps({"token": "t"}).encode(), cast(Any, None))
     assert streamed == [True]
@@ -430,7 +430,7 @@ async def test_a_declared_reply_length_over_max_bytes_is_refused_unread() -> Non
         return AWSResponse(request.url, 200, {"content-length": "11"}, body)
 
     seam = MediatedBoto("bedrock", send=send, origins=ORIGINS, max_bytes=10)
-    seam._pending["t"] = (prepared(), send)
+    seam._pending._held["t"] = (prepared(), send)
     with pytest.raises(RequestRefused, match="response: larger than 10 bytes"):
         await seam.adapter(json.dumps({"token": "t"}).encode(), cast(Any, None))
     assert body.read_chunks == 0 and body.closed

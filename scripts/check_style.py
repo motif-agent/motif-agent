@@ -244,7 +244,10 @@ def reason_problems(path: Path, reasons: frozenset[str]) -> Iterator[str]:
         }
     )
     for line in lines:
-        yield f"{relative(path)}:{line}: a built-in refusal reason written as text; use RefusalReason"
+        yield (
+            f"{relative(path)}:{line}: a built-in refusal reason written as text; "
+            "use RefusalReason"
+        )
 
 
 def pack_problems(path: Path) -> Iterator[str]:

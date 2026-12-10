@@ -3,6 +3,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
+from functools import partial
 from typing import Any, Protocol
 
 from motif.agent.core.assurance.receipt import VerificationMethod
@@ -15,6 +16,7 @@ from motif.agent.core.mediation.permission_value import Permission, permissions_
 from motif.agent.core.mediation.principal import AllowedDelegations, DelegationProofVerifier
 from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.policy.genesis import (
+    DurableStateHolder,
     DurableStateLog,
     StateLog,
     StateLogFailed,
@@ -33,6 +35,8 @@ RELAXATION_KIND = "relaxation_approval"
 NO_BUNDLE_LABEL = "bundle:none"
 MAX_REQUIREMENT_DEPTH = 8
 MICROSECOND = timedelta(microseconds=1)
+ACCEPT_RECORD = "accept"
+REVOKE_RECORD = "revoke"
 
 
 class RiskTier(StrEnum):
@@ -80,6 +84,12 @@ class RevocationNotDurable(BundleRejected):
         )
         self.reason = BundleRejection.STATE_UNAVAILABLE
         self.detail = ""
+
+
+class PolicyStateInvalid(Exception):
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"{MODULE}: state: {reason}")
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -365,16 +375,6 @@ def relaxes(previous: PolicyBundle, successor: PolicyBundle) -> bool:
     )
 
 
-class PolicyStateInvalid(Exception):
-    def __init__(self, reason: str) -> None:
-        super().__init__(f"{MODULE}: state: {reason}")
-        self.reason = reason
-
-
-ACCEPT_RECORD = "accept"
-REVOKE_RECORD = "revoke"
-
-
 class PolicyVersionSink(Protocol):
     def set_policy_version(self, policy_version: str) -> None: ...
 
@@ -401,7 +401,7 @@ def _require_recordable(bundle_id: object, version: object) -> None:
         ) from None
 
 
-class PolicyHolder:
+class PolicyHolder(DurableStateHolder):
     def __init__(
         self,
         verifier: SignatureVerifier,
@@ -433,6 +433,7 @@ class PolicyHolder:
                 state_mode,
                 expected_log_id,
                 invalid=PolicyStateInvalid,
+                unavailable=partial(BundleRejected, BundleRejection.STATE_UNAVAILABLE),
                 failed_earlier_message=f"{MODULE}: append: policy state log failed earlier",
             )
             self._restore(self._state.restored_records, minimum_version)
@@ -442,18 +443,6 @@ class PolicyHolder:
         return self._current
 
     @property
-    def durable_state(self) -> bool:
-        return self._state is not None
-
-    @property
-    def state_mode(self) -> StateMode | None:
-        return None if self._state is None else self._state.mode
-
-    @property
-    def state_log_id(self) -> str | None:
-        return None if self._state is None else self._state.log_id
-
-    @property
     def minimum_version(self) -> int:
         return self._minimum_version
 
@@ -461,10 +450,6 @@ class PolicyHolder:
     def pending_revocations(self) -> frozenset[tuple[str, int]]:
         with self._lock:
             return frozenset(self._pending_durable)
-
-    @property
-    def state_anchored(self) -> bool:
-        return self._state is not None and self._state.anchored
 
     @property
     def policy_version(self) -> str:
@@ -569,14 +554,6 @@ class PolicyHolder:
             return encode_bundle(current) == encode_bundle(bundle)
         except (AttributeError, TypeError, ValueError, RecursionError, OverflowError):
             return False
-
-    def _append(self, record: Mapping[str, Any]) -> None:
-        if self._state is None:
-            return
-        try:
-            self._state.append(record)
-        except StateLogFailed as error:
-            raise BundleRejected(BundleRejection.STATE_UNAVAILABLE) from error.__cause__
 
     def _restore(self, records: Sequence[Mapping[str, Any]], minimum_version: int) -> None:
         self._highest_version = 0

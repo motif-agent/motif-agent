@@ -171,6 +171,16 @@ async def test_the_kernel_refuses_work_for_a_suspended_run() -> None:
         effects._kernel.authorize(operation(key, {"to": "a"}))
 
 
+async def test_a_permit_repr_hides_its_bearer_token() -> None:
+    async def adapter(content: bytes, op: Operation) -> bytes:
+        return b"{}"
+
+    effects, runs = effects_with(adapter)
+    permit = effects._kernel.authorize(operation(admitted(runs, "run-1"), {"to": "a"}))
+    assert permit.permit_id not in repr(permit)
+    assert "permit_id" not in repr(permit)
+
+
 def test_not_applicable_is_accepted_for_a_dimension_named_only_by_a_requirement() -> None:
     registry = AssuranceRegistry()
     registry.register("pii.masked", owner="pii", allows_not_applicable=True)

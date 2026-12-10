@@ -119,6 +119,7 @@ class DurableStateLog:
         expected_log_id: str | None,
         *,
         invalid: Callable[[str], Exception],
+        unavailable: Callable[[], Exception],
         failed_earlier_message: str,
     ) -> None:
         try:
@@ -128,6 +129,7 @@ class DurableStateLog:
         self._log = log
         self._failed = False
         self._failed_earlier_message = failed_earlier_message
+        self.unavailable = unavailable
         self.mode = mode
         self.log_id = opened.log_id
         self.restored_records = opened.records
@@ -141,9 +143,9 @@ class DurableStateLog:
         return getattr(self._log, "anchored", False) is True
 
     def append(self, record: Mapping[str, Any], *, refuse_when_failed: bool = True) -> None:
+        if refuse_when_failed and self._failed:
+            raise StateLogFailed from OSError(self._failed_earlier_message)
         try:
-            if refuse_when_failed and self._failed:
-                raise OSError(self._failed_earlier_message)
             self._log.append(record)
         except Exception as error:
             self._failed = True
@@ -151,3 +153,33 @@ class DurableStateLog:
         except BaseException:
             self._failed = True
             raise
+
+
+class DurableStateHolder:
+    """The optional durable state log of a holder; a failed append raises its unavailable error."""
+
+    _state: DurableStateLog | None = None
+
+    @property
+    def durable_state(self) -> bool:
+        return self._state is not None
+
+    @property
+    def state_mode(self) -> StateMode | None:
+        return None if self._state is None else self._state.mode
+
+    @property
+    def state_log_id(self) -> str | None:
+        return None if self._state is None else self._state.log_id
+
+    @property
+    def state_anchored(self) -> bool:
+        return self._state is not None and self._state.anchored
+
+    def _append(self, record: Mapping[str, Any]) -> None:
+        if self._state is None:
+            return
+        try:
+            self._state.append(record)
+        except StateLogFailed as error:
+            raise self._state.unavailable() from error.__cause__

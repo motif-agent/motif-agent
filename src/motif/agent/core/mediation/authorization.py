@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
+from functools import partial
 from typing import Any
 
 from motif.agent.core.checks import require_count, require_text
@@ -20,9 +21,9 @@ from motif.agent.core.mediation.kernel import (
 from motif.agent.core.mediation.principal import PrincipalRef, principal_to_json
 from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.policy.genesis import (
+    DurableStateHolder,
     DurableStateLog,
     StateLog,
-    StateLogFailed,
     StateMode,
     StatePurpose,
     check_state_arguments,
@@ -33,6 +34,8 @@ from motif.agent.core.signing import SignatureVerifier, payload_signature_holds
 MODULE = "core/mediation/authorization.py"
 
 REQUEST_ID_BYTES = 16
+MAX_CALLER_FIELD_BYTES = 256
+DEFAULT_MAX_LIVE_REQUESTS = 10_000
 
 
 class RecordType(StrEnum):
@@ -50,6 +53,12 @@ class Decision(StrEnum):
 class ApprovalError(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
+        self.reason = reason
+
+
+class ApprovalStateInvalid(Exception):
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"{MODULE}: state: {reason}")
         self.reason = reason
 
 
@@ -132,16 +141,6 @@ def grant_payload(grant: ApprovalGrant) -> bytes:
     return canonical_bytes(_unsigned_grant_fields(grant))
 
 
-class ApprovalStateInvalid(Exception):
-    def __init__(self, reason: str) -> None:
-        super().__init__(f"{MODULE}: state: {reason}")
-        self.reason = reason
-
-
-MAX_CALLER_FIELD_BYTES = 256
-DEFAULT_MAX_LIVE_REQUESTS = 10_000
-
-
 def _principal_from_json(value: object) -> PrincipalRef:
     if not isinstance(value, list) or len(value) != 2:
         raise ValueError(f"{MODULE}: principal_from_json: principal must be a kind and an id")
@@ -213,7 +212,7 @@ def _grant_from_fields(fields: object) -> ApprovalGrant:
     )
 
 
-class ApprovalLedger:
+class ApprovalLedger(DurableStateHolder):
     def __init__(
         self,
         *,
@@ -248,25 +247,10 @@ class ApprovalLedger:
                 state_mode,
                 expected_log_id,
                 invalid=ApprovalStateInvalid,
-                failed_earlier_message=(f"{MODULE}: append: approval state log failed earlier"),
+                unavailable=partial(ApprovalError, RefusalReason.APPROVAL_STATE_UNAVAILABLE),
+                failed_earlier_message=f"{MODULE}: append: approval state log failed earlier",
             )
             self._restore(self._state.restored_records)
-
-    @property
-    def durable_state(self) -> bool:
-        return self._state is not None
-
-    @property
-    def state_mode(self) -> StateMode | None:
-        return None if self._state is None else self._state.mode
-
-    @property
-    def state_log_id(self) -> str | None:
-        return None if self._state is None else self._state.log_id
-
-    @property
-    def state_anchored(self) -> bool:
-        return self._state is not None and self._state.anchored
 
     @property
     def requirements(self) -> ApprovalRequirements:
@@ -302,26 +286,17 @@ class ApprovalLedger:
                 allowed_approvers=requirement.allowed_approvers,
                 expires_at=now + requirement.max_validity,
             )
-            self._require_capacity(request, now)
+            self._require_capacity(now)
             self._append(_request_record(request))
-            self._register_request(request)
+            self._requests[request.request_id] = request
         return request
 
-    def _capacity_refusal(self, request: ApprovalRequest) -> str | None:
-        if len(self._requests) >= self._max_live_requests:
-            return RefusalReason.APPROVAL_CAPACITY_REQUESTS
-        return None
-
-    def _require_capacity(self, request: ApprovalRequest, now: datetime) -> None:
-        if self._capacity_refusal(request) is None:
+    def _require_capacity(self, now: datetime) -> None:
+        if len(self._requests) < self._max_live_requests:
             return
         self._sweep_expired(now)
-        refusal = self._capacity_refusal(request)
-        if refusal is not None:
-            raise ApprovalError(refusal)
-
-    def _register_request(self, request: ApprovalRequest) -> None:
-        self._requests[request.request_id] = request
+        if len(self._requests) >= self._max_live_requests:
+            raise ApprovalError(RefusalReason.APPROVAL_CAPACITY_REQUESTS)
 
     def _sweep_expired(self, now: datetime) -> None:
         expired = {
@@ -462,14 +437,6 @@ class ApprovalLedger:
         target = (request.route, request.payload_digest)
         self._open_grants_by_target.get(target, {}).pop(request_id, None)
 
-    def _append(self, record: Mapping[str, Any]) -> None:
-        if self._state is None:
-            return
-        try:
-            self._state.append(record)
-        except StateLogFailed as error:
-            raise ApprovalError(RefusalReason.APPROVAL_STATE_UNAVAILABLE) from error.__cause__
-
     def _record_consumption(self, request_id: str) -> None:
         try:
             self._append({"type": "consume", "request_id": request_id})
@@ -493,7 +460,7 @@ class ApprovalLedger:
             request = _request_from_record(record)
             if request.request_id in self._requests:
                 raise ValueError(f"{MODULE}: request recorded twice")
-            self._register_request(request)
+            self._requests[request.request_id] = request
         elif kind is RecordType.DECISION:
             self._restore_decision(record)
         elif kind is RecordType.GRANT:

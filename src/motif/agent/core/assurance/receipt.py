@@ -15,6 +15,16 @@ from motif.agent.core.signing import SignatureVerifier, key_state_of, payload_si
 from motif.agent.core.text import shortened
 
 MODULE = "core/assurance/receipt.py"
+EVIDENCE_CAPACITY_EXCEEDED = "evidence_capacity_exceeded"
+DEFAULT_MAX_EVIDENCE_RECORDS = 65536
+MAX_DIAGNOSTICS = 10
+MAX_DIAGNOSTIC_FIELD_LENGTH = 200
+OMITTED_DIAGNOSTICS_CODE = "diagnostics_omitted"
+RECEIPT_DOMAIN = b"receipt:"
+RECEIPT_SET_DOMAIN = b"receipt-set:"
+AUTHENTICATED_CACHE_SIZE = 1024
+_PLAIN_ZONES = (timezone, type(None))
+LEDGER_OWNER = "receipt_ledger"
 
 
 class Verdict(StrEnum):
@@ -51,6 +61,12 @@ class SealedSetState(StrEnum):
     LEDGER_MISSING = "ledger_missing"
 
 
+_GENUINE_STANDINGS = frozenset({ReceiptState.VALID, ReceiptState.POLICY_MISMATCH})
+_STATES_BEFORE_EXPIRY = frozenset(
+    {ReceiptState.FORGED, ReceiptState.POLICY_MISMATCH, ReceiptState.UNQUALIFIED}
+)
+
+
 class UnqualifiedVerifier(Exception): ...
 
 
@@ -64,13 +80,6 @@ class ReceiptRecordRefused(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(f"{MODULE}: record_issued: {reason}")
         self.reason = reason
-
-
-EVIDENCE_CAPACITY_EXCEEDED = "evidence_capacity_exceeded"
-DEFAULT_MAX_EVIDENCE_RECORDS = 65536
-MAX_DIAGNOSTICS = 10
-MAX_DIAGNOSTIC_FIELD_LENGTH = 200
-OMITTED_DIAGNOSTICS_CODE = "diagnostics_omitted"
 
 
 def _bounded_text(value: object) -> str:
@@ -214,10 +223,6 @@ class SealedReceiptSet:
         return tuple(sorted(receipt.tag for receipt in self.receipts))
 
 
-RECEIPT_DOMAIN = b"receipt:"
-RECEIPT_SET_DOMAIN = b"receipt-set:"
-
-
 def signed_set_bytes(sealed: SealedReceiptSet) -> bytes:
     fields = {
         "run_id": sealed.run_id,
@@ -296,10 +301,6 @@ class IssuanceLedger(Protocol):
     def supersede(self, run_id: str, held: Receipt, newer: Receipt) -> None: ...
 
 
-AUTHENTICATED_CACHE_SIZE = 1024
-_PLAIN_ZONES = (timezone, type(None))
-
-
 def _signed_fingerprint(receipt: Receipt) -> tuple[object, ...] | None:
     texts = (
         receipt.tag,
@@ -323,15 +324,6 @@ def _signed_fingerprint(receipt: Receipt) -> tuple[object, ...] | None:
         receipt.independent_of_generator,
         *((at, at.utcoffset()) for at in times),
     )
-
-
-_GENUINE_STANDINGS = frozenset({ReceiptState.VALID, ReceiptState.POLICY_MISMATCH})
-_STATES_BEFORE_EXPIRY = frozenset(
-    {ReceiptState.FORGED, ReceiptState.POLICY_MISMATCH, ReceiptState.UNQUALIFIED}
-)
-
-
-LEDGER_OWNER = "receipt_ledger"
 
 
 @dataclass(frozen=True)

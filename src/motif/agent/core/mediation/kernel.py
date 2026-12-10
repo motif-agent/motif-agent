@@ -3,7 +3,7 @@ import secrets
 import threading
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
 
@@ -17,9 +17,10 @@ from motif.agent.core.runs.run_identity import OpenRuns
 MODULE = "core/mediation/kernel.py"
 
 PERMIT_ID_BYTES = 32
-
 DEFAULT_ADAPTER_ID = "adapter"
 DEFAULT_POLICY_VERSION = "policy-1"
+MODEL_ACTION = "complete"
+DEFAULT_MAX_OUTSTANDING_PERMITS = 4096
 
 
 class OperationKind(StrEnum):
@@ -36,8 +37,16 @@ class ExecutionMode(StrEnum):
     SERVICE = "service"
 
 
+class MediationDenied(Exception):
+    def __init__(self, reason: str, detail: str = "") -> None:
+        super().__init__(f"{reason}: {detail}" if detail else reason)
+        self.reason = reason
+
+
+class DeniedBeforeDispatch(MediationDenied): ...
+
+
 Route = tuple[OperationKind, str, str]
-MODEL_ACTION = "complete"
 
 
 @dataclass(frozen=True)
@@ -65,24 +74,15 @@ ExecutionGuard = Callable[[Operation], str | None]
 AsyncExecutionGuard = Callable[[Operation], Awaitable[str | None]]
 
 
-def _discard(pending: object) -> None:
+def discard_pending(pending: object) -> None:
     close = getattr(pending, "close", None)
     if callable(close):
         close()
 
 
-class MediationDenied(Exception):
-    def __init__(self, reason: str, detail: str = "") -> None:
-        super().__init__(f"{reason}: {detail}" if detail else reason)
-        self.reason = reason
-
-
-class DeniedBeforeDispatch(MediationDenied): ...
-
-
 @dataclass(frozen=True)
 class Permit:
-    permit_id: str
+    permit_id: str = field(repr=False)
     operation: Operation
     executor: str | None = None
 
@@ -102,9 +102,6 @@ class _PermitRecord:
     expires_at: datetime
     binding: _Binding
     executor: str | None
-
-
-DEFAULT_MAX_OUTSTANDING_PERMITS = 4096
 
 
 class Kernel:
@@ -251,7 +248,7 @@ class Kernel:
             except Exception as error:
                 raise MediationDenied(RefusalReason.EXECUTION_GUARD_FAILED) from error
             if inspect.isawaitable(reason):
-                _discard(reason)
+                discard_pending(reason)
                 raise MediationDenied(RefusalReason.EXECUTION_GUARD_FAILED)
             if reason is not None:
                 raise MediationDenied(reason)

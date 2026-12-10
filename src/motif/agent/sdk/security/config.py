@@ -238,7 +238,15 @@ def _development_risk() -> str | None:
 def refuse_development_in_production(config: "SecurityConfig") -> None:
     if config.posture is not SecurityPosture.DEVELOPMENT:
         return
-    risk = None if production_environment() else _development_risk()
+    if production_environment():
+        fail(
+            "posture",
+            f"{ENVIRONMENT_VARIABLE}={PRODUCTION} does not allow the DEVELOPMENT posture "
+            "(App.development, Runtime.development, SecurityConfig.development, OutputGate "
+            "without runtime=); build a SECURE runtime with App.secure(...) or "
+            "Runtime.local(security=SecurityConfig(...)) and pass it to OutputGate(runtime=...)",
+        )
+    risk = _development_risk()
     if risk is not None:
         warnings.warn(
             f"{MODULE}: posture: DEVELOPMENT posture while {risk}; it is not a "
@@ -247,14 +255,6 @@ def refuse_development_in_production(config: "SecurityConfig") -> None:
             "require_secure_posture(app) at startup to fail fast",
             SdkWarning,
             stacklevel=3,
-        )
-    if production_environment():
-        fail(
-            "posture",
-            f"{ENVIRONMENT_VARIABLE}={PRODUCTION} does not allow the DEVELOPMENT posture "
-            "(App.development, Runtime.development, SecurityConfig.development, OutputGate "
-            "without runtime=); build a SECURE runtime with App.secure(...) or "
-            "Runtime.local(security=SecurityConfig(...)) and pass it to OutputGate(runtime=...)",
         )
 
 

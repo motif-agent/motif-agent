@@ -466,7 +466,7 @@ async def _run_agent(
         await context._drain_to_end(closing_seconds, None, None)
     if raised is not None:
         return _failed_run(run_id, raised, context, owned=owned)
-    last_release = context.last_release
+    release = context.last_release
     if _is_foreign(context, raw_output):
         result = ExecutionResult(
             run_id,
@@ -475,7 +475,6 @@ async def _run_agent(
             "agent returned a ReleaseResult that ctx.release did not decide in this run",
         )
         return _AgentRun(result, failure=FOREIGN_RELEASE, owned=owned)
-    release = last_release
     if release is not None and release.decision is not ReleaseDecision.RELEASE:
         status = (
             ExecutionStatus.REVIEW_REQUIRED
@@ -731,7 +730,6 @@ class JournaledBackend:
             raise BackendError(f"{MODULE}: journal: runtime was not built with this journal")
         self._runtime = runtime
         self._agents = agents
-        self._journal = journal
         self._store = store
         self._closing_seconds = closing_seconds
 

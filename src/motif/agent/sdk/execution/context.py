@@ -731,20 +731,14 @@ class Context:
     async def _issue_receipts(
         self, verifiers: Sequence[Verifier], subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> tuple[Receipt, ...]:
-        limit = self._runtime.max_parallel_verifications
-        if len(verifiers) == 1 or limit == 1:
-            issued = []
-            for verifier in verifiers:
-                receipt = await self._issue_receipt(verifier, subject, evidence)
-                self._remember_receipt(receipt)
-                issued.append(receipt)
-            return tuple(issued)
-
         async def issue(verifier: Verifier) -> Receipt:
             receipt = await self._issue_receipt(verifier, subject, evidence)
             self._remember_receipt(receipt)
             return receipt
 
+        limit = self._runtime.max_parallel_verifications
+        if len(verifiers) == 1 or limit == 1:
+            return tuple([await issue(verifier) for verifier in verifiers])
         return tuple(await run_bounded([functools.partial(issue, v) for v in verifiers], limit))
 
     def _remember_receipt(self, receipt: Receipt) -> None:

@@ -100,6 +100,8 @@ def test_the_workspace_has_the_core_and_the_packs() -> None:
         "finance",
         "hwpx",
         "iso20022",
+        "ja",
+        "jp",
         "ko",
         "kosis",
         "kr",

@@ -25,6 +25,8 @@ def test_the_repository_passes() -> None:
     assert sorted(p.name for p in projects if checker.declared(p)) == [
         "cn",
         "en",
+        "ja",
+        "jp",
         "ko",
         "kr",
         "us",

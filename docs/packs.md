@@ -27,6 +27,8 @@ extras of the core; the import path stays `motif.packs.<pack>`.
 | `kr` | `pip install "motif-agent[kr]"` | `motif-pack-kr` |
 | `cn` | `pip install "motif-agent[cn]"` | `motif-pack-cn` |
 | `us` | `pip install "motif-agent[us]"` | `motif-pack-us` |
+| `ja` | `pip install "motif-agent[ja]"` | `motif-pack-ja` |
+| `jp` | `pip install "motif-agent[jp]"` | `motif-pack-jp` |
 | `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
 | `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
 | `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
@@ -115,6 +117,31 @@ routing.validate("123456780").valid                  # True
 Social Security numbers, ITINs and EINs are checked against the ranges never issued, routing
 numbers by their 3-7-1 check digit, phone numbers by the NANP rules. `us.profile` masks hyphenated
 SSNs, ITINs and EINs and NANP phone numbers.
+## Japanese: `ja` and `jp`
+
+```python
+from datetime import date
+from motif.packs import ja, jp
+from motif.packs.ja import number, period, quantity
+from motif.packs.jp import identifier, phone, postal
+
+number.parse("1億2000万").value                 # Decimal("120000000")
+number.parse("約3万").exact                     # False
+period.parse("1年半").iso                       # "P1Y6M"
+quantity.parse("30平米").unit                   # "m2"
+ja.date.resolve("令和6年4月1日", date(2026, 12, 10)).isoformat()  # "2024-04-01"
+identifier.validate("7000012050002", "corporate").valid      # True
+phone.format("+81 90 1234 5678")                # "090-1234-5678"
+postal.validate("〒1008994").value              # "100-8994"
+await normalize.normalize(ctx, text, steps=ja.text.STEPS)  # ウ゛ becomes ヴ, not ウ and a space
+await pii.mask(ctx, text, patterns=jp.patterns.PATTERNS)
+```
+
+`ja` reads kanji and 大字 numerals, eras from 明治 (dates from 1873, when Japan took up the
+Gregorian calendar) to 令和 with 元年, and `R6.4.1`. `キロ` alone and `来週日曜日` give no
+answer, since each has two readings. `jp` checks 個人番号 and 法人番号 by their check digits
+and gives telephone numbers in E.164; a landline outside 03 and 06 is hyphenated only when
+its area code is set apart.
 
 ## Domain: `finance`
 

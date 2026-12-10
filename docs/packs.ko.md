@@ -26,6 +26,8 @@ import 경로는 `motif.packs.<팩>` 그대로입니다.
 | `kr` | `pip install "motif-agent[kr]"` | `motif-pack-kr` |
 | `cn` | `pip install "motif-agent[cn]"` | `motif-pack-cn` |
 | `us` | `pip install "motif-agent[us]"` | `motif-pack-us` |
+| `ja` | `pip install "motif-agent[ja]"` | `motif-pack-ja` |
+| `jp` | `pip install "motif-agent[jp]"` | `motif-pack-jp` |
 | `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
 | `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
 | `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
@@ -113,6 +115,30 @@ routing.validate("123456780").valid                  # True
 
 사회보장번호(SSN), ITIN, EIN은 발급하지 않는 범위를, 은행 routing 번호는 3-7-1 검증 숫자를,
 전화번호는 NANP 규칙을 확인합니다. `us.profile`은 하이픈으로 쓴 SSN·ITIN·EIN과 NANP 전화번호를 가립니다.
+## 일본어: `ja`, `jp`
+
+```python
+from datetime import date
+from motif.packs import ja, jp
+from motif.packs.ja import number, period, quantity
+from motif.packs.jp import identifier, phone, postal
+
+number.parse("1億2000万").value                 # Decimal("120000000")
+number.parse("約3万").exact                     # False
+period.parse("1年半").iso                       # "P1Y6M"
+quantity.parse("30平米").unit                   # "m2"
+ja.date.resolve("令和6年4月1日", date(2026, 12, 10)).isoformat()  # "2024-04-01"
+identifier.validate("7000012050002", "corporate").valid      # True
+phone.format("+81 90 1234 5678")                # "090-1234-5678"
+postal.validate("〒1008994").value              # "100-8994"
+await normalize.normalize(ctx, text, steps=ja.text.STEPS)  # ウ゛는 ウ와 공백이 아니라 ヴ
+await pii.mask(ctx, text, patterns=jp.patterns.PATTERNS)
+```
+
+`ja`는 한자·大字 수사, 明治(그레고리력을 쓴 1873년부터)부터 令和까지의 연호와 元年, `R6.4.1`을
+읽습니다. `キロ`만 쓴 단위와 `来週日曜日`은 두 가지로 읽히므로 답하지 않습니다. `jp`는 個人番号와
+法人番号를 검사 숫자로 확인하고 전화번호를 E.164로 줍니다. 03, 06 밖의 유선 번호는 지역번호를
+띄어 쓴 경우에만 하이픈 형식으로 바꿉니다.
 
 ## 도메인: `finance`
 

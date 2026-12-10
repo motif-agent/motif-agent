@@ -64,3 +64,6 @@ def combine(layers: Sequence[PolicyLayer]) -> EffectivePolicy:
         frozenset[str].intersection(*declared_revisable) if declared_revisable else frozenset()
     )
     return EffectivePolicy(required, allowed, forbidden, requirements, revisable, human_review)
+
+
+__all__ = ["EffectivePolicy", "PolicyLayer", "combine"]

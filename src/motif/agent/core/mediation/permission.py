@@ -3,7 +3,7 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Protocol
 
-from motif.agent.core.mediation.kernel import ExecutionMode, Operation
+from motif.agent.core.mediation.kernel import ExecutionMode, Operation, discard_pending
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import (
     AllowedDelegations,
@@ -36,9 +36,8 @@ class StaticDirectory:
     ) -> None:
         if tenants is not None and grants is not None:
             raise ValueError(
-                f"{MODULE}: StaticDirectory: pass grants (single tenant) or "
-                "tenants (multi-tenant), not both; put shared grants under "
-                f"tenants['{SHARED_TENANT}']"
+                f"{MODULE}: StaticDirectory: pass grants (single tenant) or tenants "
+                f"(multi-tenant), not both; put shared grants under tenants['{SHARED_TENANT}']"
             )
         for tenant_id in tenants or {}:
             if not isinstance(tenant_id, str) or not tenant_id:
@@ -77,17 +76,11 @@ def permissions_in_tenant(
         scoped(principal, tenant_id) if callable(scoped) else directory.permissions_of(principal)
     )
     if not isinstance(held, AbstractSet):
-        _discard(held)
+        discard_pending(held)
         raise TypeError(
             f"{MODULE}: directory: lookups must be synchronous and return a set of permissions"
         )
     return frozenset(held)
-
-
-def _discard(pending: object) -> None:
-    close = getattr(pending, "close", None)
-    if callable(close):
-        close()
 
 
 def isolates_tenants(directory: PrincipalDirectory) -> bool:
@@ -172,3 +165,14 @@ class PermissionRule:
         if permission not in purpose.permissions:
             return RefusalReason.PURPOSE_DOES_NOT_COVER_OPERATION
         return None
+
+
+__all__ = [
+    "PermissionRule",
+    "PrincipalDirectory",
+    "SHARED_TENANT",
+    "ServicePurpose",
+    "StaticDirectory",
+    "isolates_tenants",
+    "permissions_in_tenant",
+]

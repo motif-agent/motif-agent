@@ -3,6 +3,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
+from functools import partial
 from typing import Any, Protocol
 
 from motif.agent.core.assurance.receipt import VerificationMethod
@@ -13,7 +14,9 @@ from motif.agent.core.mediation.kernel import Operation, OperationKind, Route
 from motif.agent.core.mediation.permission import PermissionRule, PrincipalDirectory, ServicePurpose
 from motif.agent.core.mediation.permission_value import Permission, permissions_to_json
 from motif.agent.core.mediation.principal import AllowedDelegations, DelegationProofVerifier
+from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.policy.genesis import (
+    DurableStateHolder,
     DurableStateLog,
     StateLog,
     StateLogFailed,
@@ -32,6 +35,8 @@ RELAXATION_KIND = "relaxation_approval"
 NO_BUNDLE_LABEL = "bundle:none"
 MAX_REQUIREMENT_DEPTH = 8
 MICROSECOND = timedelta(microseconds=1)
+ACCEPT_RECORD = "accept"
+REVOKE_RECORD = "revoke"
 
 
 class RiskTier(StrEnum):
@@ -79,6 +84,12 @@ class RevocationNotDurable(BundleRejected):
         )
         self.reason = BundleRejection.STATE_UNAVAILABLE
         self.detail = ""
+
+
+class PolicyStateInvalid(Exception):
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"{MODULE}: state: {reason}")
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -162,15 +173,15 @@ def _permission_from_json(value: object) -> Permission:
     if len(pair) != 2:
         raise ValueError(f"{MODULE}: permission_from_json: expected a resource and an action")
     return Permission(
-        require_text("core/policy/bundle.py", "text", pair[0]),
-        require_text("core/policy/bundle.py", "text", pair[1]),
+        require_text(MODULE, "resource", pair[0]),
+        require_text(MODULE, "action", pair[1]),
     )
 
 
 def _max_age_from_json(value: object) -> timedelta | None:
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, int):
+    if not is_count(value):
         raise ValueError(f"{MODULE}: requirement: max_age must be an integer or null")
     return value * MICROSECOND
 
@@ -190,12 +201,12 @@ def _requirement_from_json(value: object, depth: int = 0) -> RequirementNode:
         raise ValueError(f"{MODULE}: requirement: unknown node kind") from None
     if kind is RequirementKind.REQUIREMENT:
         return Requirement(
-            require_text("core/policy/bundle.py", "text", value["dimension"]),
+            require_text(MODULE, "dimension", value["dimension"]),
             frozenset(
-                VerificationMethod(require_text("core/policy/bundle.py", "text", item))
+                VerificationMethod(require_text(MODULE, "methods", item))
                 for item in _items(value["methods"])
             ),
-            require_flag("core/policy/bundle.py", "requirement", value["require_independent"]),
+            require_flag(MODULE, "require_independent", value["require_independent"]),
             _max_age_from_json(value["max_age_microseconds"]),
         )
     items = tuple(_requirement_from_json(item, depth + 1) for item in _items(value["items"]))
@@ -206,9 +217,9 @@ def layer_from_json(value: Mapping[str, Any]) -> PolicyLayer:
     allowed = value["allowed_permissions"]
     revisable = value["revisable_dimensions"]
     return PolicyLayer(
-        name=require_text("core/policy/bundle.py", "text", value["name"]),
+        name=require_text(MODULE, "name", value["name"]),
         required_dimensions=frozenset(
-            require_text("core/policy/bundle.py", "text", item)
+            require_text(MODULE, "required_dimensions", item)
             for item in _items(value["required_dimensions"])
         ),
         allowed_permissions=(
@@ -226,11 +237,11 @@ def layer_from_json(value: Mapping[str, Any]) -> PolicyLayer:
             None
             if revisable is None
             else frozenset(
-                require_text("core/policy/bundle.py", "text", item) for item in _items(revisable)
+                require_text(MODULE, "revisable_dimensions", item) for item in _items(revisable)
             )
         ),
         human_review_dimensions=frozenset(
-            require_text("core/policy/bundle.py", "text", item)
+            require_text(MODULE, "human_review_dimensions", item)
             for item in _items(value["human_review_dimensions"])
         ),
     )
@@ -244,8 +255,8 @@ def _route_risk_to_json(entry: RouteRisk) -> dict[str, str]:
 def _route_risk_from_json(value: Mapping[str, Any]) -> RouteRisk:
     route = (
         OperationKind(value["kind"]),
-        require_text("core/policy/bundle.py", "text", value["resource"]),
-        require_text("core/policy/bundle.py", "text", value["action"]),
+        require_text(MODULE, "resource", value["resource"]),
+        require_text(MODULE, "action", value["action"]),
     )
     return RouteRisk(route, RiskTier(value["tier"]))
 
@@ -278,26 +289,26 @@ def decode_bundle(raw: bytes) -> PolicyBundle:
         if not isinstance(fields, dict) or fields.get("kind") != BUNDLE_KIND:
             raise ValueError(f"{MODULE}: decode_bundle: not a policy bundle")
         version = fields["version"]
-        if not isinstance(version, int):
+        if not is_count(version):
             raise ValueError(f"{MODULE}: decode_bundle: version must be an integer")
         return PolicyBundle(
-            bundle_id=require_text("core/policy/bundle.py", "text", fields["bundle_id"]),
+            bundle_id=require_text(MODULE, "bundle_id", fields["bundle_id"]),
             version=version,
             issued_at=datetime.fromisoformat(
-                require_text("core/policy/bundle.py", "text", fields["issued_at"])
+                require_text(MODULE, "issued_at", fields["issued_at"])
             ),
             soft_expires_at=datetime.fromisoformat(
-                require_text("core/policy/bundle.py", "text", fields["soft_expires_at"])
+                require_text(MODULE, "soft_expires_at", fields["soft_expires_at"])
             ),
             hard_expires_at=datetime.fromisoformat(
-                require_text("core/policy/bundle.py", "text", fields["hard_expires_at"])
+                require_text(MODULE, "hard_expires_at", fields["hard_expires_at"])
             ),
             layers=tuple(layer_from_json(item) for item in _items(fields["layers"])),
             route_risks=tuple(
                 _route_risk_from_json(item) for item in _items(fields["route_risks"])
             ),
             default_risk=RiskTier(fields["default_risk"]),
-            tag=require_text("core/policy/bundle.py", "text", fields["tag"]),
+            tag=require_text(MODULE, "tag", fields["tag"]),
         )
     except (
         ValueError,
@@ -364,16 +375,6 @@ def relaxes(previous: PolicyBundle, successor: PolicyBundle) -> bool:
     )
 
 
-class PolicyStateInvalid(Exception):
-    def __init__(self, reason: str) -> None:
-        super().__init__(f"{MODULE}: state: {reason}")
-        self.reason = reason
-
-
-ACCEPT_RECORD = "accept"
-REVOKE_RECORD = "revoke"
-
-
 class PolicyVersionSink(Protocol):
     def set_policy_version(self, policy_version: str) -> None: ...
 
@@ -400,7 +401,7 @@ def _require_recordable(bundle_id: object, version: object) -> None:
         ) from None
 
 
-class PolicyHolder:
+class PolicyHolder(DurableStateHolder):
     def __init__(
         self,
         verifier: SignatureVerifier,
@@ -412,7 +413,7 @@ class PolicyHolder:
         state_mode: StateMode | None = None,
         expected_log_id: str | None = None,
     ) -> None:
-        check_state_arguments("core/policy/bundle.py", state_log, state_mode, expected_log_id)
+        check_state_arguments(MODULE, state_log, state_mode, expected_log_id)
         self._verifier = verifier
         self._relaxation_verifier = relaxation_verifier
         self._clock: Clock = clock if clock is not None else wall_clock
@@ -432,6 +433,7 @@ class PolicyHolder:
                 state_mode,
                 expected_log_id,
                 invalid=PolicyStateInvalid,
+                unavailable=partial(BundleRejected, BundleRejection.STATE_UNAVAILABLE),
                 failed_earlier_message=f"{MODULE}: append: policy state log failed earlier",
             )
             self._restore(self._state.restored_records, minimum_version)
@@ -441,18 +443,6 @@ class PolicyHolder:
         return self._current
 
     @property
-    def durable_state(self) -> bool:
-        return self._state is not None
-
-    @property
-    def state_mode(self) -> StateMode | None:
-        return None if self._state is None else self._state.mode
-
-    @property
-    def state_log_id(self) -> str | None:
-        return None if self._state is None else self._state.log_id
-
-    @property
     def minimum_version(self) -> int:
         return self._minimum_version
 
@@ -460,10 +450,6 @@ class PolicyHolder:
     def pending_revocations(self) -> frozenset[tuple[str, int]]:
         with self._lock:
             return frozenset(self._pending_durable)
-
-    @property
-    def state_anchored(self) -> bool:
-        return self._state is not None and self._state.anchored
 
     @property
     def policy_version(self) -> str:
@@ -503,13 +489,13 @@ class PolicyHolder:
             phase = self._phase()
             bundle = self._current
         if bundle is None:
-            return "no_policy_bundle"
+            return RefusalReason.NO_POLICY_BUNDLE
         if phase is BundlePhase.REVOKED:
-            return "bundle_revoked"
+            return RefusalReason.BUNDLE_REVOKED
         if phase is BundlePhase.EXPIRED:
-            return "bundle_expired"
+            return RefusalReason.BUNDLE_EXPIRED
         if phase is BundlePhase.DEGRADED and bundle.risk_of(route) is RiskTier.HIGH:
-            return "bundle_stale_high_risk"
+            return RefusalReason.BUNDLE_STALE_HIGH_RISK
         return None
 
     def execution_guard(self, operation: Operation) -> str | None:
@@ -569,14 +555,6 @@ class PolicyHolder:
         except (AttributeError, TypeError, ValueError, RecursionError, OverflowError):
             return False
 
-    def _append(self, record: Mapping[str, Any]) -> None:
-        if self._state is None:
-            return
-        try:
-            self._state.append(record)
-        except StateLogFailed as error:
-            raise BundleRejected(BundleRejection.STATE_UNAVAILABLE) from error.__cause__
-
     def _restore(self, records: Sequence[Mapping[str, Any]], minimum_version: int) -> None:
         self._highest_version = 0
         last_accept = max(
@@ -594,18 +572,16 @@ class PolicyHolder:
 
     def _restore_record(self, record: Mapping[str, Any], *, verify_signature: bool) -> None:
         kind = record["type"]
-        bundle_id = require_text("core/policy/bundle.py", "text", record["bundle_id"])
+        bundle_id = require_text(MODULE, "bundle_id", record["bundle_id"])
         version = record["version"]
-        if isinstance(version, bool) or not isinstance(version, int):
+        if not is_count(version):
             raise ValueError(f"{MODULE}: version must be an integer")
         if kind == REVOKE_RECORD:
             self._revoked.add((bundle_id, version))
             return
         if kind != ACCEPT_RECORD:
             raise ValueError(f"{MODULE}: unknown record type")
-        bundle = decode_bundle(
-            require_text("core/policy/bundle.py", "text", record["bundle"]).encode("utf-8")
-        )
+        bundle = decode_bundle(require_text(MODULE, "bundle", record["bundle"]).encode("utf-8"))
         if (bundle.bundle_id, bundle.version) != (bundle_id, version):
             raise ValueError(f"{MODULE}: record does not describe its bundle")
         if verify_signature and not signature_holds(
@@ -713,7 +689,7 @@ class BundlePermissionRule:
     def __call__(self, operation: Operation) -> str | None:
         policy = self._holder.effective_policy()
         if policy is None:
-            return "no_policy_bundle"
+            return RefusalReason.NO_POLICY_BUNDLE
         rule = PermissionRule(
             self._directory,
             self._purposes,
@@ -722,3 +698,27 @@ class BundlePermissionRule:
             self._delegation_proofs,
         )
         return rule(operation)
+
+
+__all__ = [
+    "BundlePermissionRule",
+    "BundlePhase",
+    "BundleRejected",
+    "BundleRejection",
+    "BundleRule",
+    "BundleValidator",
+    "PolicyBundle",
+    "PolicyHolder",
+    "PolicyStateInvalid",
+    "PolicyVersionSink",
+    "RelaxationApproval",
+    "RevocationNotDurable",
+    "RiskTier",
+    "RouteRisk",
+    "decode_bundle",
+    "encode_bundle",
+    "layer_from_json",
+    "layer_to_json",
+    "relaxation_payload",
+    "signed_bytes",
+]

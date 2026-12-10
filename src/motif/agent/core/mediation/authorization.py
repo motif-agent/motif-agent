@@ -5,9 +5,10 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
+from functools import partial
 from typing import Any
 
-from motif.agent.core.checks import require_text
+from motif.agent.core.checks import require_count, require_text
 from motif.agent.core.digest import canonical_bytes, digest_of_bytes
 from motif.agent.core.mediation.kernel import (
     Adapter,
@@ -20,9 +21,9 @@ from motif.agent.core.mediation.kernel import (
 from motif.agent.core.mediation.principal import PrincipalRef, principal_to_json
 from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.policy.genesis import (
+    DurableStateHolder,
     DurableStateLog,
     StateLog,
-    StateLogFailed,
     StateMode,
     StatePurpose,
     check_state_arguments,
@@ -31,6 +32,10 @@ from motif.agent.core.runs.clock import Clock
 from motif.agent.core.signing import SignatureVerifier, payload_signature_holds
 
 MODULE = "core/mediation/authorization.py"
+
+REQUEST_ID_BYTES = 16
+MAX_CALLER_FIELD_BYTES = 256
+DEFAULT_MAX_LIVE_REQUESTS = 10_000
 
 
 class RecordType(StrEnum):
@@ -48,6 +53,12 @@ class Decision(StrEnum):
 class ApprovalError(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
+        self.reason = reason
+
+
+class ApprovalStateInvalid(Exception):
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"{MODULE}: state: {reason}")
         self.reason = reason
 
 
@@ -130,16 +141,6 @@ def grant_payload(grant: ApprovalGrant) -> bytes:
     return canonical_bytes(_unsigned_grant_fields(grant))
 
 
-class ApprovalStateInvalid(Exception):
-    def __init__(self, reason: str) -> None:
-        super().__init__(f"{MODULE}: state: {reason}")
-        self.reason = reason
-
-
-MAX_CALLER_FIELD_BYTES = 256
-DEFAULT_MAX_LIVE_REQUESTS = 10_000
-
-
 def _principal_from_json(value: object) -> PrincipalRef:
     if not isinstance(value, list) or len(value) != 2:
         raise ValueError(f"{MODULE}: principal_from_json: principal must be a kind and an id")
@@ -177,24 +178,18 @@ def _request_from_record(record: Mapping[str, Any]) -> ApprovalRequest:
     if not isinstance(approvers, list):
         raise ValueError(f"{MODULE}: request_from_record: approvers must be a list")
     return ApprovalRequest(
-        request_id=require_text("core/mediation/authorization.py", "text", record["request_id"]),
+        request_id=require_text(MODULE, "request_id", record["request_id"]),
         requester=_principal_from_json(record["requester"]),
-        tenant_id=require_text("core/mediation/authorization.py", "text", record["tenant_id"]),
+        tenant_id=require_text(MODULE, "tenant_id", record["tenant_id"]),
         route=(
-            OperationKind(require_text("core/mediation/authorization.py", "text", route[0])),
-            require_text("core/mediation/authorization.py", "text", route[1]),
-            require_text("core/mediation/authorization.py", "text", route[2]),
+            OperationKind(require_text(MODULE, "route", route[0])),
+            require_text(MODULE, "route", route[1]),
+            require_text(MODULE, "route", route[2]),
         ),
-        payload_digest=require_text(
-            "core/mediation/authorization.py", "text", record["payload_digest"]
-        ),
-        policy_version=require_text(
-            "core/mediation/authorization.py", "text", record["policy_version"]
-        ),
+        payload_digest=require_text(MODULE, "payload_digest", record["payload_digest"]),
+        policy_version=require_text(MODULE, "policy_version", record["policy_version"]),
         allowed_approvers=frozenset(_principal_from_json(item) for item in approvers),
-        expires_at=datetime.fromisoformat(
-            require_text("core/mediation/authorization.py", "text", record["expires_at"])
-        ),
+        expires_at=datetime.fromisoformat(require_text(MODULE, "expires_at", record["expires_at"])),
     )
 
 
@@ -206,26 +201,18 @@ def _grant_from_fields(fields: object) -> ApprovalGrant:
     if not isinstance(fields, dict):
         raise ValueError(f"{MODULE}: grant_from_fields: grant must be an object")
     return ApprovalGrant(
-        request_id=require_text("core/mediation/authorization.py", "text", fields["request_id"]),
-        request_digest=require_text(
-            "core/mediation/authorization.py", "text", fields["request_digest"]
-        ),
+        request_id=require_text(MODULE, "request_id", fields["request_id"]),
+        request_digest=require_text(MODULE, "request_digest", fields["request_digest"]),
         approver=_principal_from_json(fields["approver"]),
-        policy_version=require_text(
-            "core/mediation/authorization.py", "text", fields["policy_version"]
-        ),
-        issued_at=datetime.fromisoformat(
-            require_text("core/mediation/authorization.py", "text", fields["issued_at"])
-        ),
-        expires_at=datetime.fromisoformat(
-            require_text("core/mediation/authorization.py", "text", fields["expires_at"])
-        ),
-        issuer_id=require_text("core/mediation/authorization.py", "text", fields["issuer_id"]),
-        tag=require_text("core/mediation/authorization.py", "text", fields["tag"]),
+        policy_version=require_text(MODULE, "policy_version", fields["policy_version"]),
+        issued_at=datetime.fromisoformat(require_text(MODULE, "issued_at", fields["issued_at"])),
+        expires_at=datetime.fromisoformat(require_text(MODULE, "expires_at", fields["expires_at"])),
+        issuer_id=require_text(MODULE, "issuer_id", fields["issuer_id"]),
+        tag=require_text(MODULE, "tag", fields["tag"]),
     )
 
 
-class ApprovalLedger:
+class ApprovalLedger(DurableStateHolder):
     def __init__(
         self,
         *,
@@ -238,11 +225,8 @@ class ApprovalLedger:
         expected_log_id: str | None = None,
         max_live_requests: int = DEFAULT_MAX_LIVE_REQUESTS,
     ) -> None:
-        if max_live_requests <= 0:
-            raise ValueError(f"{MODULE}: max_live_requests: must be positive")
-        check_state_arguments(
-            "core/mediation/authorization.py", state_log, state_mode, expected_log_id
-        )
+        require_count(MODULE, "max_live_requests", max_live_requests, at_least=1)
+        check_state_arguments(MODULE, state_log, state_mode, expected_log_id)
         self._verifier = verifier
         self._clock = clock
         self._policy_version = policy_version
@@ -263,25 +247,10 @@ class ApprovalLedger:
                 state_mode,
                 expected_log_id,
                 invalid=ApprovalStateInvalid,
-                failed_earlier_message=(f"{MODULE}: append: approval state log failed earlier"),
+                unavailable=partial(ApprovalError, RefusalReason.APPROVAL_STATE_UNAVAILABLE),
+                failed_earlier_message=f"{MODULE}: append: approval state log failed earlier",
             )
             self._restore(self._state.restored_records)
-
-    @property
-    def durable_state(self) -> bool:
-        return self._state is not None
-
-    @property
-    def state_mode(self) -> StateMode | None:
-        return None if self._state is None else self._state.mode
-
-    @property
-    def state_log_id(self) -> str | None:
-        return None if self._state is None else self._state.log_id
-
-    @property
-    def state_anchored(self) -> bool:
-        return self._state is not None and self._state.anchored
 
     @property
     def requirements(self) -> ApprovalRequirements:
@@ -300,7 +269,7 @@ class ApprovalLedger:
     ) -> ApprovalRequest:
         requirement = self._requirements.requirement_for(route)
         if requirement is None:
-            raise ApprovalError("approval_not_required_for_route")
+            raise ApprovalError(RefusalReason.APPROVAL_NOT_REQUIRED_FOR_ROUTE)
         if not _caller_fields_fit(requester, payload_digest, tenant_id):
             raise ApprovalError(RefusalReason.APPROVAL_FIELD_TOO_LONG)
         if not _caller_fields_encode(requester, payload_digest, tenant_id):
@@ -308,7 +277,7 @@ class ApprovalLedger:
         with self._lock:
             now = self._clock()
             request = ApprovalRequest(
-                request_id=secrets.token_urlsafe(16),
+                request_id=secrets.token_urlsafe(REQUEST_ID_BYTES),
                 requester=requester,
                 tenant_id=tenant_id,
                 route=route,
@@ -317,26 +286,17 @@ class ApprovalLedger:
                 allowed_approvers=requirement.allowed_approvers,
                 expires_at=now + requirement.max_validity,
             )
-            self._require_capacity(request, now)
+            self._require_capacity(now)
             self._append(_request_record(request))
-            self._register_request(request)
+            self._requests[request.request_id] = request
         return request
 
-    def _capacity_refusal(self, request: ApprovalRequest) -> str | None:
-        if len(self._requests) >= self._max_live_requests:
-            return RefusalReason.APPROVAL_CAPACITY_REQUESTS
-        return None
-
-    def _require_capacity(self, request: ApprovalRequest, now: datetime) -> None:
-        if self._capacity_refusal(request) is None:
+    def _require_capacity(self, now: datetime) -> None:
+        if len(self._requests) < self._max_live_requests:
             return
         self._sweep_expired(now)
-        refusal = self._capacity_refusal(request)
-        if refusal is not None:
-            raise ApprovalError(refusal)
-
-    def _register_request(self, request: ApprovalRequest) -> None:
-        self._requests[request.request_id] = request
+        if len(self._requests) >= self._max_live_requests:
+            raise ApprovalError(RefusalReason.APPROVAL_CAPACITY_REQUESTS)
 
     def _sweep_expired(self, now: datetime) -> None:
         expired = {
@@ -369,17 +329,17 @@ class ApprovalLedger:
         self, request: ApprovalRequest, approver: PrincipalRef, now: datetime
     ) -> None:
         if self._requests.get(request.request_id) != request:
-            raise ApprovalError("approval_request_unknown")
+            raise ApprovalError(RefusalReason.APPROVAL_REQUEST_UNKNOWN)
         if approver == request.requester:
-            raise ApprovalError("approver_is_requester")
+            raise ApprovalError(RefusalReason.APPROVER_IS_REQUESTER)
         if approver not in request.allowed_approvers:
-            raise ApprovalError("approver_not_allowed")
+            raise ApprovalError(RefusalReason.APPROVER_NOT_ALLOWED)
         if request.request_id in self._decisions:
-            raise ApprovalError("approval_already_decided")
+            raise ApprovalError(RefusalReason.APPROVAL_ALREADY_DECIDED)
         if now >= request.expires_at:
-            raise ApprovalError("approval_request_expired")
+            raise ApprovalError(RefusalReason.APPROVAL_REQUEST_EXPIRED)
         if request.policy_version != self._policy_version:
-            raise ApprovalError("approval_policy_mismatch")
+            raise ApprovalError(RefusalReason.APPROVAL_POLICY_MISMATCH)
 
     def decide(
         self, request: ApprovalRequest, approver: PrincipalRef, decision: Decision
@@ -388,7 +348,7 @@ class ApprovalLedger:
         with self._lock:
             now = self._clock()
             if requirement is None:
-                raise ApprovalError("approval_request_unknown")
+                raise ApprovalError(RefusalReason.APPROVAL_REQUEST_UNKNOWN)
             self._require_decidable(request, approver, now)
             request = self._requests[request.request_id]
             template = ApprovalGrant(
@@ -421,11 +381,11 @@ class ApprovalLedger:
         with self._lock:
             template = self._pending.get(grant.request_id)
             if template is None:
-                raise ApprovalError("approval_grant_unexpected")
+                raise ApprovalError(RefusalReason.APPROVAL_GRANT_UNEXPECTED)
             if replace(grant, issuer_id="", tag="") != template:
-                raise ApprovalError("approval_grant_mismatch")
+                raise ApprovalError(RefusalReason.APPROVAL_GRANT_MISMATCH)
             if not self._signature_holds(grant):
-                raise ApprovalError("approval_forged")
+                raise ApprovalError(RefusalReason.APPROVAL_FORGED)
             self._append({"type": "grant", "grant": _grant_fields(grant)})
             del self._pending[grant.request_id]
             self._hold_grant(grant)
@@ -454,7 +414,7 @@ class ApprovalLedger:
         target = (operation.route, operation.payload_digest)
         targeted = self._grants_by_target.get(target)
         if not targeted:
-            return None, "approval_missing"
+            return None, RefusalReason.APPROVAL_MISSING
         oldest = targeted[0]
         oldest_refusal = self._violation(oldest, operation)
         if oldest_refusal is None:
@@ -476,14 +436,6 @@ class ApprovalLedger:
         request = self._requests[request_id]
         target = (request.route, request.payload_digest)
         self._open_grants_by_target.get(target, {}).pop(request_id, None)
-
-    def _append(self, record: Mapping[str, Any]) -> None:
-        if self._state is None:
-            return
-        try:
-            self._state.append(record)
-        except StateLogFailed as error:
-            raise ApprovalError(RefusalReason.APPROVAL_STATE_UNAVAILABLE) from error.__cause__
 
     def _record_consumption(self, request_id: str) -> None:
         try:
@@ -508,24 +460,20 @@ class ApprovalLedger:
             request = _request_from_record(record)
             if request.request_id in self._requests:
                 raise ValueError(f"{MODULE}: request recorded twice")
-            self._register_request(request)
+            self._requests[request.request_id] = request
         elif kind is RecordType.DECISION:
             self._restore_decision(record)
         elif kind is RecordType.GRANT:
             self._restore_grant(_grant_from_fields(record["grant"]))
         elif kind is RecordType.CONSUME:
-            request_id = require_text(
-                "core/mediation/authorization.py", "text", record["request_id"]
-            )
+            request_id = require_text(MODULE, "request_id", record["request_id"])
             if request_id not in self._requests or request_id in self._consumed:
                 raise ValueError(f"{MODULE}: consumption does not match an open approval")
             self._close_grant(request_id)
 
     def _restore_decision(self, record: Mapping[str, Any]) -> None:
-        request_id = require_text("core/mediation/authorization.py", "text", record["request_id"])
-        decision = Decision(
-            require_text("core/mediation/authorization.py", "text", record["decision"])
-        )
+        request_id = require_text(MODULE, "request_id", record["request_id"])
+        decision = Decision(require_text(MODULE, "decision", record["decision"]))
         request = self._requests[request_id]
         if request_id in self._decisions:
             raise ValueError(f"{MODULE}: restore_decision: request decided twice")
@@ -617,9 +565,9 @@ class ApprovedAdapter:
 
     def _admit(self, content: bytes, operation: Operation) -> None:
         if operation.route != self._route:
-            raise MediationDenied("approval_route_mismatch")
+            raise MediationDenied(RefusalReason.APPROVAL_ROUTE_MISMATCH)
         if digest_of_bytes(content) != operation.payload_digest:
-            raise MediationDenied("approval_payload_mismatch")
+            raise MediationDenied(RefusalReason.APPROVAL_PAYLOAD_MISMATCH)
         self._ledger.consume_for_execution(operation)
 
     async def _record_consumption(self, operation: Operation) -> None:
@@ -641,3 +589,21 @@ def approved(
     on_consumed: ConsumptionHook | AsyncConsumptionHook | None = None,
 ) -> ApprovedAdapter:
     return ApprovedAdapter(adapter, ledger, route, on_consumed)
+
+
+__all__ = [
+    "ApprovalError",
+    "ApprovalGrant",
+    "ApprovalLedger",
+    "ApprovalRequest",
+    "ApprovalRequirement",
+    "ApprovalRequirements",
+    "ApprovalRule",
+    "ApprovalStateInvalid",
+    "ApprovedAdapter",
+    "AsyncConsumptionHook",
+    "ConsumptionHook",
+    "Decision",
+    "approved",
+    "grant_payload",
+]

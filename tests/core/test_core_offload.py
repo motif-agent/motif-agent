@@ -346,3 +346,9 @@ def test_a_journal_without_weak_references_is_refused_rather_than_given_its_own_
         managed(UnreferencedBlockingJournal(), echo)  # type: ignore[arg-type]
     with pytest.raises(TypeError, match="owner must support weak references"):
         serial_thread_for(1)
+
+
+@pytest.mark.parametrize("idle", [-1, True, float("nan"), float("inf"), "2"])
+def test_the_idle_time_must_be_a_positive_finite_number(idle: Any) -> None:
+    with pytest.raises(ValueError, match="core/runs/offload.py: idle_seconds: must be positive"):
+        SerialThread(idle_seconds=idle)

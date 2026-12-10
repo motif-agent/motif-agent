@@ -19,6 +19,10 @@ from motif.agent.core.assurance.receipt import (
 from motif.agent.core.digest import Snapshot, digest_of_bytes, strict_json
 
 MODULE = "core/assurance/release.py"
+UNSEALED_REASON = "receipt_set_unsealed"
+EVIDENCE_MISMATCH_PREFIX = "evidence_mismatch:"
+FORGED_OUTSIDE_POLICY_REASON = "forged_receipt:unreferenced_dimension"
+UNAUTHENTICATED_REASON_PREFIX = "receipt_set_unauthenticated:"
 
 
 class ReleaseDecision(StrEnum):
@@ -149,6 +153,15 @@ def _withheld(
     return ReleaseResult(decision, None, reason, diagnostics)
 
 
+def _remembered(
+    found: dict[int, ReceiptState], receipt: Receipt, read: Callable[[Receipt], ReceiptState]
+) -> ReceiptState:
+    key = id(receipt)
+    if key not in found:
+        found[key] = read(receipt)
+    return found[key]
+
+
 def _strongest(unmet: Sequence[_Unmet]) -> _Unmet:
     return min(unmet, key=lambda u: (_WITHHOLDING_PRIORITY.index(u.decision), u.reason))
 
@@ -157,11 +170,7 @@ ForgeryObserver = Callable[[Receipt, str], None]
 SetRejectionObserver = Callable[[str, str], None]
 DiagnosticsByReceipt = Mapping[Receipt, tuple[Diagnostic, ...]]
 
-UNSEALED_REASON = "receipt_set_unsealed"
-EVIDENCE_MISMATCH_PREFIX = "evidence_mismatch:"
 _SATISFYING = frozenset({Verdict.PASS, Verdict.NOT_APPLICABLE})
-FORGED_OUTSIDE_POLICY_REASON = "forged_receipt:unreferenced_dimension"
-UNAUTHENTICATED_REASON_PREFIX = "receipt_set_unauthenticated:"
 
 
 class ReleaseGate:
@@ -253,11 +262,11 @@ class _Evaluation:
         candidate: Snapshot,
         receipts: Sequence[Receipt],
         policy: ReleasePolicy,
-        on_forgery: ForgeryObserver | None = None,
-        diagnostics: DiagnosticsByReceipt | None = None,
+        on_forgery: ForgeryObserver | None,
+        diagnostics: DiagnosticsByReceipt | None,
         *,
-        every_member_must_be_authentic: bool = False,
-        context_digest: str | None = None,
+        every_member_must_be_authentic: bool,
+        context_digest: str | None,
     ) -> None:
         self._context_digest = context_digest
         self._every_member_must_be_authentic = every_member_must_be_authentic
@@ -315,16 +324,10 @@ class _Evaluation:
             return
 
     def _state_of(self, receipt: Receipt) -> ReceiptState:
-        key = id(receipt)
-        if key not in self._states:
-            self._states[key] = self._authority.state_of(receipt)
-        return self._states[key]
+        return _remembered(self._states, receipt, self._authority.state_of)
 
     def _standing_of(self, receipt: Receipt) -> ReceiptState:
-        key = id(receipt)
-        if key not in self._standings:
-            self._standings[key] = self._authority.standing_of(receipt)
-        return self._standings[key]
+        return _remembered(self._standings, receipt, self._authority.standing_of)
 
     def _about_candidate_in(self, dimension: str) -> list[Receipt]:
         return [
@@ -430,3 +433,21 @@ class _Evaluation:
         if requirement.max_age is None:
             return True
         return self._authority.now() - receipt.issued_at <= requirement.max_age
+
+
+__all__ = [
+    "AllOf",
+    "AnyOf",
+    "DEFAULT_STATUS_MAP",
+    "DiagnosticsByReceipt",
+    "ForgeryObserver",
+    "ReleaseDecision",
+    "ReleaseGate",
+    "ReleasePolicy",
+    "ReleaseResult",
+    "Requirement",
+    "RequirementNode",
+    "SetRejectionObserver",
+    "UNAUTHENTICATED_REASON_PREFIX",
+    "dimensions_of",
+]

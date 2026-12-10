@@ -8,18 +8,19 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 MODULE = "core/digest.py"
+MAX_OBJECT_STARTS = 32
+MAX_JSON_DEPTH = 256
+STRING_OR_BRACKET = re.compile(r'"(?:[^"\\]|\\.)*"?|[\[\]{}]')
 
 
 class UnverifiableValue(TypeError): ...
 
 
+class JsonRefused(ValueError): ...
+
+
 def digest_of_bytes(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
-
-
-MAX_OBJECT_STARTS = 32
-MAX_JSON_DEPTH = 256
-STRING_OR_BRACKET = re.compile(r'"(?:[^"\\]|\\.)*"?|[\[\]{}]')
 
 
 @dataclass(frozen=True)
@@ -36,16 +37,6 @@ class Snapshot:
         return json.loads(self.content)
 
 
-def _has_only_string_keys(value: Any) -> bool:
-    if isinstance(value, dict):
-        return all(
-            isinstance(key, str) and _has_only_string_keys(item) for key, item in value.items()
-        )
-    if isinstance(value, list | tuple):
-        return all(_has_only_string_keys(item) for item in value)
-    return True
-
-
 def _require_depth(value: Any) -> None:
     """Refuse a value nested deeper than strict_json reads back, before any recursive walk."""
     level: list[tuple[Any, int]] = [(value, 1)]
@@ -59,22 +50,18 @@ def _require_depth(value: Any) -> None:
 
 
 def _require_string_keys(value: Any, path: str) -> None:
-    if _has_only_string_keys(value):
-        return
-    _locate_non_string_key(value, path)
-
-
-def _locate_non_string_key(value: Any, path: str) -> None:
     if isinstance(value, dict):
         for key, item in value.items():
             if not isinstance(key, str):
                 raise UnverifiableValue(
                     f"{MODULE}: {path}: dict keys must be str, got {type(key).__name__}"
                 )
-            _locate_non_string_key(item, f"{path}.{key}")
+            if isinstance(item, dict | list | tuple):
+                _require_string_keys(item, f"{path}.{key}")
     elif isinstance(value, list | tuple):
         for index, item in enumerate(value):
-            _locate_non_string_key(item, f"{path}[{index}]")
+            if isinstance(item, dict | list | tuple):
+                _require_string_keys(item, f"{path}[{index}]")
 
 
 def _exact_float(literal: str) -> float:
@@ -91,9 +78,6 @@ def _exact_float(literal: str) -> float:
             "the amount as a string (for example a Decimal rendered with str) instead"
         )
     return number
-
-
-class JsonRefused(ValueError): ...
 
 
 def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

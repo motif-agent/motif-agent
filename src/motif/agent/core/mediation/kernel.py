@@ -3,7 +3,7 @@ import secrets
 import threading
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
 
@@ -16,8 +16,11 @@ from motif.agent.core.runs.run_identity import OpenRuns
 
 MODULE = "core/mediation/kernel.py"
 
+PERMIT_ID_BYTES = 32
 DEFAULT_ADAPTER_ID = "adapter"
 DEFAULT_POLICY_VERSION = "policy-1"
+MODEL_ACTION = "complete"
+DEFAULT_MAX_OUTSTANDING_PERMITS = 4096
 
 
 class OperationKind(StrEnum):
@@ -34,8 +37,16 @@ class ExecutionMode(StrEnum):
     SERVICE = "service"
 
 
+class MediationDenied(Exception):
+    def __init__(self, reason: str, detail: str = "") -> None:
+        super().__init__(f"{reason}: {detail}" if detail else reason)
+        self.reason = reason
+
+
+class DeniedBeforeDispatch(MediationDenied): ...
+
+
 Route = tuple[OperationKind, str, str]
-MODEL_ACTION = "complete"
 
 
 @dataclass(frozen=True)
@@ -63,24 +74,15 @@ ExecutionGuard = Callable[[Operation], str | None]
 AsyncExecutionGuard = Callable[[Operation], Awaitable[str | None]]
 
 
-def _discard(pending: object) -> None:
+def discard_pending(pending: object) -> None:
     close = getattr(pending, "close", None)
     if callable(close):
         close()
 
 
-class MediationDenied(Exception):
-    def __init__(self, reason: str, detail: str = "") -> None:
-        super().__init__(f"{reason}: {detail}" if detail else reason)
-        self.reason = reason
-
-
-class DeniedBeforeDispatch(MediationDenied): ...
-
-
 @dataclass(frozen=True)
 class Permit:
-    permit_id: str
+    permit_id: str = field(repr=False)
     operation: Operation
     executor: str | None = None
 
@@ -102,9 +104,6 @@ class _PermitRecord:
     executor: str | None
 
 
-DEFAULT_MAX_OUTSTANDING_PERMITS = 4096
-
-
 class Kernel:
     def __init__(
         self,
@@ -119,12 +118,7 @@ class Kernel:
         open_runs: OpenRuns | None = None,
         max_outstanding_permits: int = DEFAULT_MAX_OUTSTANDING_PERMITS,
     ) -> None:
-        require_count(
-            "core/mediation/kernel.py",
-            "max_outstanding_permits",
-            max_outstanding_permits,
-            at_least=1,
-        )
+        require_count(MODULE, "max_outstanding_permits", max_outstanding_permits, at_least=1)
         self._max_outstanding_permits = max_outstanding_permits
         self._open_runs = open_runs or OpenRuns()
         self._adapters = dict(adapters)
@@ -164,9 +158,8 @@ class Kernel:
         if binding is None:
             kind, resource, action = operation.route
             raise MediationDenied(
-                "unregistered_operation",
-                f"{MODULE}: route: {kind.value} '{resource}.{action}' has no "
-                "registered "
+                RefusalReason.UNREGISTERED_OPERATION,
+                f"{MODULE}: route: {kind.value} '{resource}.{action}' has no registered "
                 "adapter; pass its provider to the runtime, for example "
                 "Runtime.development(providers=[...])",
             )
@@ -176,7 +169,7 @@ class Kernel:
                 raise MediationDenied(reason)
         if not self._open_runs.is_active(operation.run_id):
             raise MediationDenied(RefusalReason.RUN_NOT_OPEN)
-        permit_id = secrets.token_urlsafe(32)
+        permit_id = secrets.token_urlsafe(PERMIT_ID_BYTES)
         record = _PermitRecord(operation, self._clock() + self._permit_ttl, binding, executor)
         with self._lock:
             self._reserve_permit_slot()
@@ -226,11 +219,11 @@ class Kernel:
     def _admitted(self, permit_id: str, payload: Snapshot, executor: str | None) -> _PermitRecord:
         record = self._consume(permit_id, executor)
         if self._clock() >= record.expires_at:
-            raise MediationDenied("permit_expired")
+            raise MediationDenied(RefusalReason.PERMIT_EXPIRED)
         if record.binding != self._binding_for(record.operation.route):
-            raise MediationDenied("binding_changed")
+            raise MediationDenied(RefusalReason.BINDING_CHANGED)
         if digest_of_bytes(payload.content) != record.operation.payload_digest:
-            raise MediationDenied("payload_mismatch")
+            raise MediationDenied(RefusalReason.PAYLOAD_MISMATCH)
         return record
 
     def _start_dispatch(
@@ -240,9 +233,9 @@ class Kernel:
             if dispatch_by is not None and time.monotonic() >= dispatch_by:
                 raise DeniedBeforeDispatch(RefusalReason.DISPATCH_DEADLINE_PASSED)
             if self._clock() >= record.expires_at:
-                raise MediationDenied("permit_expired")
+                raise MediationDenied(RefusalReason.PERMIT_EXPIRED)
             if record.binding != self._binding_for(record.operation.route):
-                raise MediationDenied("binding_changed")
+                raise MediationDenied(RefusalReason.BINDING_CHANGED)
             adapter = self._adapters[record.operation.route]
             return adapter(payload.content, record.operation)
 
@@ -253,10 +246,10 @@ class Kernel:
             try:
                 reason = guard(operation)
             except Exception as error:
-                raise MediationDenied("execution_guard_failed") from error
+                raise MediationDenied(RefusalReason.EXECUTION_GUARD_FAILED) from error
             if inspect.isawaitable(reason):
-                _discard(reason)
-                raise MediationDenied("execution_guard_failed")
+                discard_pending(reason)
+                raise MediationDenied(RefusalReason.EXECUTION_GUARD_FAILED)
             if reason is not None:
                 raise MediationDenied(reason)
 
@@ -268,7 +261,7 @@ class Kernel:
                 outcome = guard(operation)
                 reason = await outcome if inspect.isawaitable(outcome) else outcome
             except Exception as error:
-                raise MediationDenied("execution_guard_failed") from error
+                raise MediationDenied(RefusalReason.EXECUTION_GUARD_FAILED) from error
             if reason is not None:
                 raise MediationDenied(reason)
 
@@ -288,10 +281,29 @@ class Kernel:
         with self._lock:
             record = self._outstanding.get(permit_id)
             if record is None:
-                raise MediationDenied("permit_unknown_or_consumed")
+                raise MediationDenied(RefusalReason.PERMIT_UNKNOWN_OR_CONSUMED)
             if record.executor is not None and record.executor != executor:
-                raise MediationDenied("executor_mismatch")
+                raise MediationDenied(RefusalReason.EXECUTOR_MISMATCH)
             del self._outstanding[permit_id]
         if not self._open_runs.is_active(record.operation.run_id):
             raise MediationDenied(RefusalReason.RUN_NOT_OPEN)
         return record
+
+
+__all__ = [
+    "Adapter",
+    "AsyncExecutionGuard",
+    "DEFAULT_MAX_OUTSTANDING_PERMITS",
+    "DeniedBeforeDispatch",
+    "ExecutionGuard",
+    "ExecutionMode",
+    "Kernel",
+    "MODEL_ACTION",
+    "MediationDenied",
+    "Operation",
+    "OperationKind",
+    "Permit",
+    "Route",
+    "Rule",
+    "discard_pending",
+]

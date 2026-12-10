@@ -15,6 +15,7 @@ from functools import partial
 from types import MappingProxyType
 from typing import Any, Protocol
 
+from motif.agent.core.checks import is_count
 from motif.agent.core.digest import Snapshot
 from motif.agent.core.mediation.kernel import (
     DeniedBeforeDispatch,
@@ -27,6 +28,14 @@ from motif.agent.core.mediation.kernel import (
 from motif.agent.core.runs.offload import SerialThread, WorkAbandoned, serial_thread_for
 
 MODULE = "core/effects.py"
+
+EXECUTOR_ID_BYTES = 16
+GENERATION_SEPARATOR = "#"
+GLOBAL_EFFECT_PREFIX = "g:"
+RUN_EFFECT_PREFIX = "r:"
+CALL_EFFECT_PREFIX = "c:"
+RESERVED_EFFECT_PREFIXES = (GLOBAL_EFFECT_PREFIX, RUN_EFFECT_PREFIX, CALL_EFFECT_PREFIX)
+STABLE_RUN_MARK = "="
 
 
 class EffectState(StrEnum):
@@ -90,6 +99,28 @@ class EffectCertainty(StrEnum):
     UNKNOWN = "unknown"
 
 
+UNFINISHED_STATES = frozenset(
+    {EffectState.INTENT_RECORDED, EffectState.AUTHORIZED, EffectState.DISPATCHED}
+)
+PRE_DISPATCH_STATES = frozenset({EffectState.INTENT_RECORDED, EffectState.AUTHORIZED})
+UNCERTAIN_STATES = frozenset({EffectState.UNKNOWN, EffectState.HUMAN_REVIEW})
+SETTLED_STATES = frozenset({EffectState.CONFIRMED, EffectState.FAILED, EffectState.ABANDONED})
+DISCARDABLE_CALL_STATES = SETTLED_STATES
+RESOLUTION_TARGETS = (EffectState.CONFIRMED, EffectState.FAILED, EffectState.HUMAN_REVIEW)
+STATE_CERTAINTY: Mapping[EffectState, EffectCertainty] = MappingProxyType(
+    {
+        EffectState.INTENT_RECORDED: EffectCertainty.IN_PROGRESS,
+        EffectState.AUTHORIZED: EffectCertainty.IN_PROGRESS,
+        EffectState.DISPATCHED: EffectCertainty.IN_PROGRESS,
+        EffectState.ABANDONED: EffectCertainty.NOT_EXECUTED,
+        EffectState.FAILED: EffectCertainty.FAILED,
+        EffectState.CONFIRMED: EffectCertainty.CONFIRMED,
+        EffectState.UNKNOWN: EffectCertainty.UNKNOWN,
+        EffectState.HUMAN_REVIEW: EffectCertainty.UNKNOWN,
+    }
+)
+
+
 class IllegalTransition(Exception): ...
 
 
@@ -135,6 +166,13 @@ class RetryNotSafe(Exception): ...
 class DefinitelyNotExecuted(Exception): ...
 
 
+class ToolOutcomeUnconfirmed(Exception):
+    def __init__(self, effect_id: str, state: EffectState, *, module: str) -> None:
+        super().__init__(f"{module}: tool: effect '{effect_id}' ended in state {state.value}")
+        self.effect_id = effect_id
+        self.state = state
+
+
 class EffectJournal(Protocol):
     def begin(self, effect_id: str, meta: EffectMeta) -> None: ...
 
@@ -161,17 +199,12 @@ class JournalWrite:
 
 
 JournalWriteMany = Callable[[Sequence[JournalWrite]], Sequence[Exception | None]]
+Lookup = Callable[[str], Awaitable[LookupResult]]
+TransitionHook = Callable[[str, Route, EffectState], None]
+AsyncTransitionHook = Callable[[str, Route, EffectState], Awaitable[None]]
 
 
-UNFINISHED_STATES = frozenset(
-    {EffectState.INTENT_RECORDED, EffectState.AUTHORIZED, EffectState.DISPATCHED}
-)
-PRE_DISPATCH_STATES = frozenset({EffectState.INTENT_RECORDED, EffectState.AUTHORIZED})
-UNCERTAIN_STATES = frozenset({EffectState.UNKNOWN, EffectState.HUMAN_REVIEW})
-GENERATION_SEPARATOR = "#"
-
-
-def may_have_executed(history: Iterable[EffectState]) -> bool:
+def _may_have_executed(history: Iterable[EffectState]) -> bool:
     uncertain = False
     for state in history:
         if state is EffectState.FAILED:
@@ -224,7 +257,7 @@ def certainty_of(history: Sequence[EffectState]) -> EffectCertainty:
         if EffectState.DISPATCHED not in history:
             return EffectCertainty.NOT_EXECUTED
         return (
-            EffectCertainty.UNKNOWN if may_have_executed(history[:-1]) else EffectCertainty.FAILED
+            EffectCertainty.UNKNOWN if _may_have_executed(history[:-1]) else EffectCertainty.FAILED
         )
     if current in PRE_DISPATCH_STATES:
         if _settled_before_attempt(history) in UNCERTAIN_STATES:
@@ -233,25 +266,8 @@ def certainty_of(history: Sequence[EffectState]) -> EffectCertainty:
     return EffectCertainty.UNKNOWN
 
 
-STATE_CERTAINTY: Mapping[EffectState, EffectCertainty] = MappingProxyType(
-    {
-        EffectState.INTENT_RECORDED: EffectCertainty.IN_PROGRESS,
-        EffectState.AUTHORIZED: EffectCertainty.IN_PROGRESS,
-        EffectState.DISPATCHED: EffectCertainty.IN_PROGRESS,
-        EffectState.ABANDONED: EffectCertainty.NOT_EXECUTED,
-        EffectState.FAILED: EffectCertainty.FAILED,
-        EffectState.CONFIRMED: EffectCertainty.CONFIRMED,
-        EffectState.UNKNOWN: EffectCertainty.UNKNOWN,
-        EffectState.HUMAN_REVIEW: EffectCertainty.UNKNOWN,
-    }
-)
-
-
 def certainty_of_state(state: EffectState) -> EffectCertainty:
     return STATE_CERTAINTY[state]
-
-
-RESOLUTION_TARGETS = (EffectState.CONFIRMED, EffectState.FAILED, EffectState.HUMAN_REVIEW)
 
 
 def generation_id(base_id: str, generation: int) -> str:
@@ -321,15 +337,6 @@ def _in_flight_for(journal: object) -> "Counter[str]":
             ) from None
 
 
-GLOBAL_EFFECT_PREFIX = "g:"
-RUN_EFFECT_PREFIX = "r:"
-CALL_EFFECT_PREFIX = "c:"
-RESERVED_EFFECT_PREFIXES = (GLOBAL_EFFECT_PREFIX, RUN_EFFECT_PREFIX, CALL_EFFECT_PREFIX)
-STABLE_RUN_MARK = "="
-SETTLED_STATES = frozenset({EffectState.CONFIRMED, EffectState.FAILED, EffectState.ABANDONED})
-DISCARDABLE_CALL_STATES = SETTLED_STATES
-
-
 class GeneratedEffectId(str):
     __slots__ = ()
 
@@ -354,7 +361,7 @@ class InMemoryJournal:
     process_local = True
 
     def __init__(self, max_settled: int | None = None) -> None:
-        if max_settled is not None and (isinstance(max_settled, bool) or max_settled < 1):
+        if max_settled is not None and (not is_count(max_settled) or max_settled < 1):
             raise ValueError(f"{MODULE}: InMemoryJournal: max_settled must be at least 1")
         self._max_settled = max_settled
         self._settled: OrderedDict[str, None] = OrderedDict()
@@ -523,24 +530,12 @@ def effect_ids_for(context: Any, label: str) -> EffectIds:
         return effect_ids
 
 
-class ToolOutcomeUnconfirmed(Exception):
-    def __init__(self, effect_id: str, state: EffectState, *, module: str) -> None:
-        super().__init__(f"{module}: tool: effect '{effect_id}' ended in state {state.value}")
-        self.effect_id = effect_id
-        self.state = state
-
-
 def _batch_interface(journal: EffectJournal) -> tuple[JournalWriteMany | None, int]:
     write_many = getattr(journal, "write_many", None)
     max_batch = getattr(journal, "max_batch", 1)
     if not callable(write_many) or type(max_batch) is not int or max_batch < 2:
         return None, 1
     return write_many, max_batch
-
-
-Lookup = Callable[[str], Awaitable[LookupResult]]
-TransitionHook = Callable[[str, Route, EffectState], None]
-AsyncTransitionHook = Callable[[str, Route, EffectState], Awaitable[None]]
 
 
 def _dispatch_limit_of(journal: EffectJournal) -> float | None:
@@ -585,7 +580,7 @@ class ManagedEffect:
         self._journal = journal
         self._recovery = dict(recovery)
         self._on_transition = on_transition
-        self._executor_id = f"managed-effect:{secrets.token_hex(16)}"
+        self._executor_id = f"managed-effect:{secrets.token_hex(EXECUTOR_ID_BYTES)}"
         self._offload: SerialThread | None = (
             serial_thread_for(journal) if getattr(journal, "blocking", False) is True else None
         )
@@ -905,12 +900,9 @@ class ManagedEffect:
         if inspect.isawaitable(pending):
             await pending
 
-    def _notify(self, effect_id: str, state: EffectState) -> Awaitable[None] | None:
-        if self._on_transition is None:
-            return None
-        route = self._journal.meta_of(effect_id).route
-        result = self._on_transition(effect_id, route, state)
-        return result if inspect.isawaitable(result) else None
+    def _notify(self, effect_id: str, state: EffectState) -> None:
+        if self._on_transition is not None:
+            self._on_transition(effect_id, self._journal.meta_of(effect_id).route, state)
 
     async def _dispatch_settled(self, effect_id: str) -> bool:
         settled = getattr(self._journal, "dispatch_settled", None)
@@ -967,3 +959,44 @@ class ManagedEffect:
             raise
         except Exception as error:
             raise JournalUnavailable(f"{MODULE}: journal: {error}") from error
+
+
+__all__ = [
+    "AsyncHookRefused",
+    "AsyncTransitionHook",
+    "DefinitelyNotExecuted",
+    "EffectCertainty",
+    "EffectIds",
+    "EffectJournal",
+    "EffectMeta",
+    "EffectOutcome",
+    "EffectRecordExists",
+    "EffectSlot",
+    "EffectState",
+    "GENERATION_SEPARATOR",
+    "GLOBAL_EFFECT_PREFIX",
+    "GeneratedEffectId",
+    "IllegalTransition",
+    "InMemoryJournal",
+    "JournalUnavailable",
+    "JournalWrite",
+    "LEGAL_TRANSITIONS",
+    "Lookup",
+    "LookupResult",
+    "ManagedEffect",
+    "MediatedContext",
+    "PRE_DISPATCH_STATES",
+    "RESERVED_EFFECT_PREFIXES",
+    "RUN_EFFECT_PREFIX",
+    "RecoveryMode",
+    "RetryNotSafe",
+    "ToolOutcomeUnconfirmed",
+    "TransitionHook",
+    "UNFINISHED_STATES",
+    "call_effect_prefix",
+    "certainty_of",
+    "certainty_of_state",
+    "effect_id_part",
+    "effect_ids_for",
+    "effect_slot",
+]

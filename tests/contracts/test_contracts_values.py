@@ -57,7 +57,7 @@ def test_dates_periods_quantities_and_money_serialize_as_text() -> None:
         ),
         (lambda: ParsedNumber(Decimal(1), True, "", 0, 0), r"text: must be the non-empty"),
         (lambda: ParsedNumber(Decimal(1), True, "1", 2, 1), r"span: start 2 is after end 1"),
-        (lambda: ParsedNumber(Decimal(1), True, "1", True, 1), r"start: must be a non-negative"),
+        (lambda: ParsedNumber(Decimal(1), True, "1", True, 1), r"start: must be at least 0"),
         (
             lambda: ParsedDate(date(2026, 1, 1), unchecked("week"), "x", 0, 1),
             r"precision: must be one of",
@@ -71,7 +71,7 @@ def test_dates_periods_quantities_and_money_serialize_as_text() -> None:
             r"date.py: value: must be a date",
         ),
         (lambda: ParsedPeriod(0, 0, 0, "x", 0, 1), r"period: must not be empty"),
-        (lambda: ParsedPeriod(-1, 0, 0, "x", 0, 1), r"years: must be a non-negative"),
+        (lambda: ParsedPeriod(-1, 0, 0, "x", 0, 1), r"years: must be at least 0"),
         (lambda: ParsedQuantity(Decimal(1), "k g", True, "x", 0, 1), r"unit: must be a unit"),
         (lambda: Money(Decimal(1), "krw"), r"currency: must be a three-letter ISO 4217"),
     ],

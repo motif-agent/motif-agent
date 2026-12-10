@@ -86,7 +86,7 @@ class EnvironmentVerifier:
             return RefusalReason.ENVIRONMENT_MISMATCH
         missing = sorted(str(item) for item in required - evidence.capabilities)
         if missing:
-            return f"missing_capability:{missing[0]}"
+            return f"{RefusalReason.MISSING_CAPABILITY}:{missing[0]}"
         return None
 
 
@@ -108,3 +108,14 @@ class EnvironmentRule:
         if not required:
             return None
         return self._verifier.check(self._evidence_source(), self._environment_id, required)
+
+
+__all__ = [
+    "Capability",
+    "EnvironmentEvidence",
+    "EnvironmentProfile",
+    "EnvironmentRule",
+    "EnvironmentVerifier",
+    "capabilities_of",
+    "evidence_payload",
+]

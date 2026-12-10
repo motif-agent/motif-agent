@@ -14,6 +14,9 @@ from motif.agent.core.signing import SignatureVerifier, signature_holds
 MODULE = "core/mediation/principal.py"
 
 MAX_DELEGATION_DEPTH = 4
+DEFAULT_REPLAY_MAX_ENTRIES = 65_536
+MAX_REPLAY_ENTRY_BYTES = 512
+REPLAY_KEY_SEPARATOR = ":"
 
 
 class DelegationError(Exception): ...
@@ -74,10 +77,6 @@ def delegation_payload(proof: SignedDelegation) -> bytes:
         "issuer_id": proof.issuer_id,
     }
     return canonical_bytes(fields)
-
-
-DEFAULT_REPLAY_MAX_ENTRIES = 65_536
-MAX_REPLAY_ENTRY_BYTES = 512
 
 
 class AdmitRefusal(StrEnum):
@@ -143,9 +142,6 @@ def delegation_violation(
     return None
 
 
-REPLAY_KEY_SEPARATOR = ":"
-
-
 class DelegationProofVerifier:
     def __init__(
         self,
@@ -157,9 +153,8 @@ class DelegationProofVerifier:
         ambiguous = sorted(issuer for issuer in issuers if REPLAY_KEY_SEPARATOR in issuer)
         if ambiguous:
             raise ValueError(
-                f"{MODULE}: issuers: {ambiguous} contain "
-                f"'{REPLAY_KEY_SEPARATOR}', "
-                "which separates the issuer from the nonce in replay keys; rename them"
+                f"{MODULE}: issuers: {ambiguous} contain '{REPLAY_KEY_SEPARATOR}', which "
+                "separates the issuer from the nonce in replay keys; rename them"
             )
         self._issuers = dict(issuers)
         self._clock = clock
@@ -237,3 +232,22 @@ class DelegationProofVerifier:
             if refusal is not None:
                 return RefusalReason.DELEGATION_REPLAYED
         return None
+
+
+__all__ = [
+    "AdmitRefusal",
+    "AllowedDelegations",
+    "DEFAULT_REPLAY_MAX_ENTRIES",
+    "DelegationError",
+    "DelegationProofVerifier",
+    "MAX_DELEGATION_DEPTH",
+    "PrincipalContext",
+    "PrincipalRef",
+    "ReplayGuard",
+    "SignedDelegation",
+    "delegation_payload",
+    "delegation_violation",
+    "principal_to_json",
+    "replay_entry_fits",
+    "require_replay_limits",
+]

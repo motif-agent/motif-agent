@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Self, cast
 
+from motif.agent.core.checks import is_count
+
 MODULE = "core/runs/run_identity.py"
 
 DOMAIN_BYTES = 16
@@ -55,7 +57,7 @@ class RunIdentity:
 
     def __post_init__(self) -> None:
         _checked_domain(self.domain)
-        if isinstance(self.sequence, bool) or not isinstance(self.sequence, int):
+        if not is_count(self.sequence):
             raise _fail("sequence", "must be an integer")
         if not 1 <= self.sequence <= MAX_SEQUENCE:
             raise _fail("sequence", f"must be from 1 to {MAX_SEQUENCE}")
@@ -264,3 +266,19 @@ class OpenRuns:
 
 def _external_of(scope: RunScope) -> str:
     return scope.identity.external.external_id
+
+
+__all__ = [
+    "ExternalRunId",
+    "MAX_SEQUENCE",
+    "OpenRuns",
+    "RUN_CAPACITY_EXCEEDED",
+    "RUN_ID_ACTIVE",
+    "RUN_ID_SUSPENDED",
+    "RunAdmissionRefused",
+    "RunIdentity",
+    "RunNotOpen",
+    "RunScope",
+    "RunSequence",
+    "SUSPENDED_CAPACITY_EXCEEDED",
+]

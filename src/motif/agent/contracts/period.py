@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.contracts._checks import require_span
+from motif.agent.core.checks import require_count
 
 MODULE = "contracts/period.py"
 
@@ -17,9 +18,7 @@ class ParsedPeriod:
 
     def __post_init__(self) -> None:
         for field in ("years", "months", "days"):
-            value = getattr(self, field)
-            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-                raise ValueError(f"{MODULE}: {field}: must be a non-negative integer")
+            require_count(MODULE, field, getattr(self, field))
         if not (self.years or self.months or self.days):
             raise ValueError(f"{MODULE}: period: must not be empty")
         require_span(MODULE, self.text, self.start, self.end)

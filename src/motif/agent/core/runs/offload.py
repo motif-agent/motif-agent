@@ -62,10 +62,9 @@ async def _settled(future: "asyncio.Future[Any]") -> None:
 
 
 class SerialThread:
-    def __init__(self, *, name: str = THREAD_NAME, idle_seconds: float = IDLE_SECONDS) -> None:
+    def __init__(self, *, idle_seconds: float = IDLE_SECONDS) -> None:
         if not _is_positive_number(idle_seconds):
             raise ValueError(f"{MODULE}: idle_seconds: must be positive")
-        self._name = name
         self._idle_seconds = idle_seconds
         self._lock = threading.Lock()
         self._queue: queue.SimpleQueue[_Call] = queue.SimpleQueue()
@@ -118,7 +117,7 @@ class SerialThread:
     def _ensure_thread(self) -> None:
         if self._thread is not None:
             return
-        self._thread = threading.Thread(target=self._run, name=self._name, daemon=True)
+        self._thread = threading.Thread(target=self._run, name=THREAD_NAME, daemon=True)
         self._thread.start()
 
     def _run(self) -> None:

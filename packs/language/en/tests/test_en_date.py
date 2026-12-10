@@ -16,6 +16,8 @@ TODAY = date(2026, 11, 29)
         ("The day after tomorrow.", date(2026, 12, 1)),
         ("the day before yesterday", date(2026, 11, 27)),
         ("on 2026-12-25", date(2026, 12, 25)),
+        ("２０２６-０３-０５", date(2026, 3, 5)),
+        ("in ３ days", date(2026, 12, 2)),
         ("in 3 days", date(2026, 12, 2)),
         ("in two weeks", date(2026, 12, 13)),
         ("in a month", date(2026, 12, 29)),

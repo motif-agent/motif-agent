@@ -8,6 +8,7 @@ from types import MappingProxyType
 from motif.packs.en import number
 from motif.packs.en._shared.counts import whole_count
 from motif.packs.en._shared.dates import MONTHS_PER_YEAR, day_in_month, in_week, shifted
+from motif.packs.en._shared.digits import ascii_digits
 from motif.packs.en._shared.limits import resolve_text
 from motif.packs.en._shared.text import one_of
 
@@ -148,7 +149,7 @@ def resolve(expression: str, today: date) -> date | None:
     checked = resolve_text(MODULE, expression, today)
     if checked is None:
         return None
-    text = LEADING.sub("", " ".join(checked.lower().split()).rstrip(".!?"))
+    text = LEADING.sub("", " ".join(ascii_digits(checked).lower().split()).rstrip(".!?"))
     for pattern in PATTERNS:
         found = pattern.fullmatch(text)
         if found is not None:

@@ -4,10 +4,7 @@ from typing import Any
 
 from motif.agent.blocks import context
 from motif.agent.blocks.answer import Answer, answer
-from motif.agent.blocks.context import (
-    Dropped,
-    Measure,
-)
+from motif.agent.blocks.context import Dropped, Measure
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.rerank import RerankProvider

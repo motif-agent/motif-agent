@@ -78,8 +78,7 @@ async def tolerated[T](
 ) -> T | SourceFailure:
     try:
         async with asyncio.timeout(timeout):
-            result: T = await call
-            return result
+            return await call
     except Exception as error:
         if require_all or not is_source_failure(error):
             raise

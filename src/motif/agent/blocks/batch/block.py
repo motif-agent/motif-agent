@@ -29,9 +29,7 @@ def key_of(subject: str | Mapping[str, Any]) -> str:
 
 
 def batches[T](items: Sequence[T], size: int | None) -> list[Sequence[T]]:
-    if size is None or not items:
-        return [items] if items else []
-    return list(itertools.batched(items, size))
+    return [items] if size is None else list(itertools.batched(items, size))
 
 
 @block(

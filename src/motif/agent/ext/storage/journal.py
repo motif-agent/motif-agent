@@ -100,24 +100,21 @@ class FileEffectJournal(ChainLog):
 
     def write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]:
         with self._mutating:
-            return self._write_many(writes)
-
-    def _write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]:
-        self._require_open()
-        outcomes: list[Exception | None] = []
-        accepted: list[JournalWrite] = []
-        preview = InMemoryJournal()
-        for write in writes:
-            try:
-                self._preview(preview, write)
-            except (IllegalTransition, KeyError) as refusal:
-                outcomes.append(refusal)
-            else:
-                outcomes.append(None)
-                accepted.append(write)
-        for batch in itertools.batched(accepted, self._max_batch):
-            self._commit_writes(batch)
-        return outcomes
+            self._require_open()
+            outcomes: list[Exception | None] = []
+            accepted: list[JournalWrite] = []
+            preview = InMemoryJournal()
+            for write in writes:
+                try:
+                    self._preview(preview, write)
+                except (IllegalTransition, KeyError) as refusal:
+                    outcomes.append(refusal)
+                else:
+                    outcomes.append(None)
+                    accepted.append(write)
+            for batch in itertools.batched(accepted, self._max_batch):
+                self._commit_writes(batch)
+            return outcomes
 
     def _preview(self, preview: InMemoryJournal, write: JournalWrite) -> None:
         effect_id = write.effect_id

@@ -132,16 +132,10 @@ def _reply(value: dict[str, Any], redactors: tuple[Redactor | None, ...]) -> dic
     try:
         body = base64.b64decode(value["body"], validate=True)
     except (binascii.Error, ValueError):
-        return {
-            "status": value["status"],
-            "headers": _projected(headers, redactors),
-            "body": WITHHELD,
-        }
-    return {
-        "status": value["status"],
-        "headers": _projected(headers, redactors),
-        "body": _body(body, _content_type(headers), redactors),
-    }
+        shown: Any = WITHHELD
+    else:
+        shown = _body(body, _content_type(headers), redactors)
+    return {"status": value["status"], "headers": _projected(headers, redactors), "body": shown}
 
 
 def _body(body: bytes, content_type: str, redactors: tuple[Redactor | None, ...]) -> Any:

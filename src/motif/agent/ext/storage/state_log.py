@@ -78,25 +78,22 @@ class FileStateLog(ChainLog):
 
     def append(self, record: Mapping[str, Any]) -> None:
         with self._mutating:
-            self._append(record)
-
-    def _append(self, record: Mapping[str, Any]) -> None:
-        self._require_open()
-        if self._failed:
-            raise StateLogFailed(self._message("an earlier write failed"))
-        try:
-            sealed = self._seal({"record": dict(record)})
-        except (TypeError, ValueError) as error:
-            raise StateLogError(self._message("record is not encodable")) from error
-        try:
-            self._commit_sealed(sealed)
-            self._records.append(dict(record))
-            self._advance_anchor()
-        except BaseException as error:
-            self._failed = True
-            if isinstance(error, Exception):
-                raise StateLogFailed(self._message("write failed")) from error
-            raise
+            self._require_open()
+            if self._failed:
+                raise StateLogFailed(self._message("an earlier write failed"))
+            try:
+                sealed = self._seal({"record": dict(record)})
+            except (TypeError, ValueError) as error:
+                raise StateLogError(self._message("record is not encodable")) from error
+            try:
+                self._commit_sealed(sealed)
+                self._records.append(dict(record))
+                self._advance_anchor()
+            except BaseException as error:
+                self._failed = True
+                if isinstance(error, Exception):
+                    raise StateLogFailed(self._message("write failed")) from error
+                raise
 
     def _on_anchor_write_failed(self) -> None:
         return None

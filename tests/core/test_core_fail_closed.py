@@ -47,6 +47,7 @@ from motif.agent.core.runs.run_identity import (
     ExternalRunId,
     OpenRuns,
     RunIdentity,
+    RunScope,
     RunSequence,
 )
 from motif.agent.core.signing import HmacVerifier, hmac_tag
@@ -337,3 +338,16 @@ def test_a_run_identity_sequence_stops_at_the_largest_one_a_sequence_issues() ->
 def test_text_shortened_below_one_character_is_empty(limit: int) -> None:
     assert shortened("abcdef", limit) == ""
     assert shortened("", limit) == ""
+
+
+def test_run_state_made_while_another_caller_puts_one_keeps_the_first() -> None:
+    identity = SEQUENCE.allocate(ExternalRunId(START, "state-race"))
+    scope = RunScope(identity.key, identity)
+    first: dict[str, str] = {}
+
+    def racing() -> dict[str, str]:
+        scope.state("grants", lambda: first)["d1"] = "grant"
+        return {}
+
+    assert scope.state("grants", racing) is first
+    assert scope.peek("grants") == {"d1": "grant"}

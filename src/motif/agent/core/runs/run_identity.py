@@ -156,9 +156,10 @@ class RunScope:
         self._state: dict[str, Any] = {}
 
     def state[T](self, owner: str, factory: Callable[[], T]) -> T:
+        """The owner's state, made once; a value another thread put first is kept."""
         found = self._state.get(owner)
         if found is None:
-            found = self._state[owner] = factory()
+            found = self._state.setdefault(owner, factory())
         return cast(T, found)
 
     def peek(self, owner: str) -> Any | None:

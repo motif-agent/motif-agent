@@ -169,7 +169,7 @@ async def test_the_same_effect_id_twice_does_not_refund_twice() -> None:
 
 @block
 async def lost_reply(ctx: Context, order_id: str) -> str:
-    raise ToolOutcomeUnconfirmed(f"refund-{order_id}", EffectState.UNKNOWN)
+    raise ToolOutcomeUnconfirmed(f"refund-{order_id}", EffectState.UNKNOWN, module="test")
 
 
 async def test_an_unconfirmed_outcome_is_reported_as_such_and_never_as_success() -> None:

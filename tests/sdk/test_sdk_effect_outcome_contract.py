@@ -13,7 +13,6 @@ from motif.agent import App
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.core.digest import UnverifiableValue, exact_json, snapshot_of
 from motif.agent.core.effects.errors import EffectRecordExists
-from motif.agent.core.effects.errors import ToolOutcomeUnconfirmed as CoreToolOutcomeUnconfirmed
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.outcome import EffectOutcome
 from motif.agent.core.effects.state import EffectCertainty, RecoveryMode
@@ -130,7 +129,7 @@ def test_a_certainty_carried_by_a_core_error_wins_over_its_state() -> None:
 def test_every_effect_error_exposes_the_same_attributes() -> None:
     errors: list[EffectError] = [
         EffectIdConflict("m", effect_id="fx", state=EffectState.FAILED),
-        ToolOutcomeUnconfirmed("fx", EffectState.FAILED),
+        ToolOutcomeUnconfirmed("fx", EffectState.FAILED, module="m"),
     ]
     for error in errors:
         assert isinstance(error, SdkError)
@@ -146,7 +145,7 @@ def test_every_effect_error_exposes_the_same_attributes() -> None:
             "certainty": "failed",
             "retry_safe": True,
         }
-    unknown = ToolOutcomeUnconfirmed("fx", EffectState.UNKNOWN)
+    unknown = ToolOutcomeUnconfirmed("fx", EffectState.UNKNOWN, module="m")
     assert (unknown.certainty, unknown.retry_safe) == ("unknown", False)
     assert effect_fields(ValueError("x")) is None
 
@@ -535,16 +534,19 @@ async def test_an_audit_failure_inside_a_block_keeps_the_effect_facts(tmp_path: 
 
 def test_effect_unaudited_only_replaces_failures_that_follow_an_effect_error() -> None:
     failure = AuditWriteFailed("sdk/audit/emitter.py: append: not recorded")
-    kept = effect_unaudited(ToolOutcomeUnconfirmed("fx", EffectState.UNKNOWN), failure)
+    kept = effect_unaudited(ToolOutcomeUnconfirmed("fx", EffectState.UNKNOWN, module="m"), failure)
     assert isinstance(kept, EffectAuditWriteFailed)
     assert (kept.effect_id, kept.state, kept.certainty) == ("fx", EffectState.UNKNOWN, "unknown")
     assert effect_unaudited(ValueError("x"), failure) is None
     assert effect_unaudited(EffectIdConflict("m"), failure) is None
-    assert effect_unaudited(ToolOutcomeUnconfirmed("fx", EffectState.UNKNOWN), kept) is None
+    assert (
+        effect_unaudited(ToolOutcomeUnconfirmed("fx", EffectState.UNKNOWN, module="m"), kept)
+        is None
+    )
 
 
-def test_effect_fields_reads_the_core_tool_outcome_error_too() -> None:
-    error = CoreToolOutcomeUnconfirmed("fx", EffectState.DISPATCHED, module="m")
+def test_effect_fields_reads_an_unconfirmed_tool_outcome() -> None:
+    error = ToolOutcomeUnconfirmed("fx", EffectState.DISPATCHED, module="m")
     assert effect_fields(error) == {
         "effect_id": "fx",
         "state": "dispatched",

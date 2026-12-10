@@ -6,11 +6,9 @@ from typing import Any
 
 from motif.agent.core.assurance.release import DEFAULT_STATUS_MAP, ReleaseDecision, ReleaseResult
 from motif.agent.core.effects.errors import EffectRecordExists, JournalUnavailable
-from motif.agent.core.effects.errors import ToolOutcomeUnconfirmed as CoreToolOutcomeUnconfirmed
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.runs.ids import new_id
-from motif.agent.sdk.agents.decorators import ToolOutcomeUnconfirmed
 from motif.agent.sdk.audit.emitter import AuditWriteFailed
 from motif.agent.sdk.errors import (
     EffectIdConflict,
@@ -18,6 +16,7 @@ from motif.agent.sdk.errors import (
     RunIdActive,
     RuntimeClosed,
     SdkError,
+    ToolOutcomeUnconfirmed,
     effect_fields,
     install_hint,
     retry_safe_of_error,
@@ -132,7 +131,6 @@ HANDLERS: tuple[tuple[type[Exception], Callable[..., Any]], ...] = (
     (RunCapacityExceeded, _capacity),
     (RuntimeClosed, _runtime_closed),
     (AuditWriteFailed, _audit_failed),
-    (CoreToolOutcomeUnconfirmed, _unconfirmed),
     (ToolOutcomeUnconfirmed, _unconfirmed),
     (JournalUnavailable, _journal_unavailable),
     (EffectRecordExists, _effect_conflict),

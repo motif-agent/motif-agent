@@ -1477,11 +1477,6 @@
    "values:var_positional"
   ],
   "RetryNotSafe": "callable",
-  "ToolOutcomeUnconfirmed": [
-   "effect_id:positional_or_keyword",
-   "state:positional_or_keyword",
-   "module:keyword_only"
-  ],
   "TransitionHook": [
    "args:var_positional",
    "kwargs:var_keyword"
@@ -1542,12 +1537,7 @@
   ],
   "IllegalTransition": "callable",
   "JournalUnavailable": "callable",
-  "RetryNotSafe": "callable",
-  "ToolOutcomeUnconfirmed": [
-   "effect_id:positional_or_keyword",
-   "state:positional_or_keyword",
-   "module:keyword_only"
-  ]
+  "RetryNotSafe": "callable"
  },
  "motif.agent.core.effects.ids": {
   "EffectIds": [
@@ -4131,7 +4121,8 @@
   ],
   "ToolOutcomeUnconfirmed": [
    "effect_id:positional_or_keyword",
-   "state:positional_or_keyword"
+   "state:positional_or_keyword",
+   "module:keyword_only"
   ],
   "TraceLink": [
    "args:var_positional",
@@ -4268,10 +4259,6 @@
    "recovery:keyword_only",
    "description:keyword_only=",
    "tool_key:keyword_only="
-  ],
-  "ToolOutcomeUnconfirmed": [
-   "effect_id:positional_or_keyword",
-   "state:positional_or_keyword"
   ],
   "VerificationFailed": [
    "dimension:positional_or_keyword",
@@ -4501,6 +4488,11 @@
   "RuntimeClosed": "callable",
   "SdkError": "callable",
   "SdkWarning": "callable",
+  "ToolOutcomeUnconfirmed": [
+   "effect_id:positional_or_keyword",
+   "state:positional_or_keyword",
+   "module:keyword_only"
+  ],
   "VerifierSignatureError": "callable",
   "certainty_of_error": [
    "error:positional_or_keyword"

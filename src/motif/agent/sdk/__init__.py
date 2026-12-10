@@ -29,7 +29,6 @@ from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import wall_clock
 from motif.agent.sdk.agents.decorators import (
     Registered,
-    ToolOutcomeUnconfirmed,
     VerificationFailed,
     agent,
     block,
@@ -51,6 +50,7 @@ from motif.agent.sdk.errors import (
     RuntimeClosed,
     SdkError,
     SdkWarning,
+    ToolOutcomeUnconfirmed,
     VerifierSignatureError,
     effect_fields,
 )

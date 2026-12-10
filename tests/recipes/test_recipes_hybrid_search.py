@@ -11,7 +11,6 @@ from motif.agent.blocks.rerank import RerankProvider, RerankRequest
 from motif.agent.core.audit import AuditUnavailable
 from motif.agent.core.digest import UnverifiableValue
 from motif.agent.core.effects.errors import JournalUnavailable
-from motif.agent.core.effects.errors import ToolOutcomeUnconfirmed as CoreToolOutcomeUnconfirmed
 from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.mediation.labels import LabelError
@@ -189,8 +188,7 @@ async def test_inconsistent_arguments_are_refused_before_any_search(
         SecurityConfigurationError("x"),
         SdkError("runtime"),
         JournalUnavailable("journal"),
-        CoreToolOutcomeUnconfirmed("fx", EffectState.UNKNOWN, module="m"),
-        ToolOutcomeUnconfirmed("fx", EffectState.UNKNOWN),
+        ToolOutcomeUnconfirmed("fx", EffectState.UNKNOWN, module="m"),
         WorkAbandoned("abandoned"),
         BundleRejected(BundleRejection.FORGED),
         StateLogFailed("state log"),

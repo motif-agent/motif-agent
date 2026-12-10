@@ -56,13 +56,6 @@ class RetryNotSafe(Exception): ...
 class DefinitelyNotExecuted(Exception): ...
 
 
-class ToolOutcomeUnconfirmed(Exception):
-    def __init__(self, effect_id: str, state: EffectState, *, module: str) -> None:
-        super().__init__(f"{module}: tool: effect '{effect_id}' ended in state {state.value}")
-        self.effect_id = effect_id
-        self.state = state
-
-
 def annotate(error: JournalUnavailable, effect_id: str, certainty: EffectCertainty) -> None:
     error.effect_id = effect_id
     error.certainty = certainty
@@ -76,5 +69,4 @@ __all__ = [
     "IllegalTransition",
     "JournalUnavailable",
     "RetryNotSafe",
-    "ToolOutcomeUnconfirmed",
 ]

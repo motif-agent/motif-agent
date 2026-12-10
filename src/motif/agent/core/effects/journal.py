@@ -126,7 +126,8 @@ def batch_writer(journal: object) -> tuple[JournalWriteMany | None, int]:
     if not isinstance(journal, BatchingJournal):
         return None, 1
     write_many, max_batch = journal.write_many, journal.max_batch
-    if not callable(write_many) or type(max_batch) is not int or max_batch < 2:
+    declared: object = write_many
+    if not callable(declared) or type(max_batch) is not int or max_batch < 2:
         return None, 1
     return write_many, max_batch
 

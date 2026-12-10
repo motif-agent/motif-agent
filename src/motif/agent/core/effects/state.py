@@ -1,6 +1,7 @@
 from collections.abc import Iterable, Mapping, Sequence
 from enum import StrEnum
 from types import MappingProxyType
+from typing import assert_never
 
 
 class EffectState(StrEnum):
@@ -134,11 +135,17 @@ def certainty_of(history: Sequence[EffectState]) -> EffectCertainty:
         return (
             EffectCertainty.UNKNOWN if _may_have_executed(history[:-1]) else EffectCertainty.FAILED
         )
-    if current in PRE_DISPATCH_STATES:
+    if current is EffectState.INTENT_RECORDED or current is EffectState.AUTHORIZED:
         if _settled_before_attempt(history) in UNCERTAIN_STATES:
             return EffectCertainty.UNKNOWN
         return EffectCertainty.IN_PROGRESS
-    return EffectCertainty.UNKNOWN
+    if (
+        current is EffectState.DISPATCHED
+        or current is EffectState.UNKNOWN
+        or current is EffectState.HUMAN_REVIEW
+    ):
+        return EffectCertainty.UNKNOWN
+    assert_never(current)
 
 
 def certainty_of_state(state: EffectState) -> EffectCertainty:

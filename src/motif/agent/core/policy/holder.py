@@ -2,7 +2,7 @@ import threading
 from collections.abc import Callable, Mapping, Sequence
 from enum import StrEnum
 from functools import partial
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, assert_never, runtime_checkable
 
 from motif.agent.core.checks import is_count, require_text
 from motif.agent.core.digest import digest_of_bytes
@@ -200,9 +200,13 @@ class PolicyHolder(DurableStateHolder):
             return RefusalReason.BUNDLE_REVOKED
         if phase is BundlePhase.EXPIRED:
             return RefusalReason.BUNDLE_EXPIRED
-        if phase is BundlePhase.DEGRADED and bundle.risk_of(route) is RiskTier.HIGH:
-            return RefusalReason.BUNDLE_STALE_HIGH_RISK
-        return None
+        if phase is BundlePhase.DEGRADED:
+            if bundle.risk_of(route) is RiskTier.HIGH:
+                return RefusalReason.BUNDLE_STALE_HIGH_RISK
+            return None
+        if phase is BundlePhase.FRESH or phase is BundlePhase.NONE:
+            return None
+        assert_never(phase)
 
     def execution_guard(self, operation: Operation) -> str | None:
         return self.denial_reason(operation.route)

@@ -379,8 +379,6 @@ class Context:
 
     async def _open_run(self, attributes: Mapping[str, str] | None = None) -> bool:
         run_audit = self._run_audit
-        if run_audit.started:
-            return False
         async with run_audit.opening:
             if run_audit.started:
                 return False

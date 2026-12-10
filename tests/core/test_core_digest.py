@@ -6,8 +6,11 @@ import pytest
 from motif.agent.core.digest import (
     MAX_JSON_DEPTH,
     MAX_OBJECT_STARTS,
+    JsonRefused,
+    Snapshot,
     UnverifiableValue,
     canonical_json,
+    digest_of_bytes,
     exact_json,
     json_copy,
     json_object_in,
@@ -176,3 +179,62 @@ def test_a_snapshot_refuses_what_strict_json_could_not_read_back() -> None:
         tall = {"a": tall}
     with pytest.raises(UnverifiableValue, match="nested deeper than 256"):
         snapshot_of(tall)
+
+
+def test_a_snapshot_is_built_only_from_content_and_its_own_digest() -> None:
+    content = b'{"a":[1,null]}'
+    assert Snapshot(content, digest_of_bytes(content)).value == {"a": [1, None]}
+    with pytest.raises(
+        UnverifiableValue, match=r"^core/digest.py: snapshot: digest does not match content$"
+    ):
+        Snapshot(content, digest_of_bytes(b"{}"))
+
+
+def test_a_repeated_key_is_refused_with_the_whole_reason() -> None:
+    with pytest.raises(
+        JsonRefused,
+        match=(
+            r"^core/digest.py: json: the key 'a' appears twice, so the value depends on "
+            r"which copy a reader keeps; send each key once$"
+        ),
+    ):
+        strict_json('{"a": 1, "a": 2}')
+
+
+def test_objects_alone_count_toward_depth() -> None:
+    deep = '{"a":' * (MAX_JSON_DEPTH + 1) + "1" + "}" * (MAX_JSON_DEPTH + 1)
+    with pytest.raises(JsonRefused, match="nested deeper than 256"):
+        strict_json(deep)
+
+
+def test_closing_a_bracket_lowers_the_depth_by_one_level_only() -> None:
+    opened = MAX_JSON_DEPTH - 56
+    text = "[" * opened + "[]," + "[" * 100 + "]" * 100 + "]" * opened
+    with pytest.raises(JsonRefused, match="nested deeper than 256"):
+        strict_json(text)
+
+
+def test_a_recursion_error_while_reading_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    def recursing(*_: object, **__: object) -> object:
+        raise RecursionError
+
+    monkeypatch.setattr(json, "loads", recursing)
+    with pytest.raises(JsonRefused, match=r"^core/digest.py: json: nested too deeply$"):
+        strict_json("[]")
+
+
+def test_an_exponent_too_large_for_a_decimal_is_refused_as_inexact() -> None:
+    with pytest.raises(UnverifiableValue, match=r"a number literal with 1 digits"):
+        exact_json("[1e" + "9" * 30 + "]")
+
+
+def test_json_object_in_tries_the_very_next_brace() -> None:
+    assert json_object_in('{{"x": 1}') == {"x": 1}
+
+
+def test_a_value_json_cannot_write_is_refused_with_the_reason() -> None:
+    with pytest.raises(
+        UnverifiableValue,
+        match=r"^core/digest.py: value: Object of type set is not JSON serializable$",
+    ):
+        snapshot_of({"a": {1}})

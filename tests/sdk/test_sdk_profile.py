@@ -21,7 +21,7 @@ from motif.agent.sdk.profile import _configured
 greeting: Setting[str] = Setting("greet.word", check=lambda value: _require_text(value))
 
 
-def _require_text(value: str) -> None:
+def _require_text(value: object) -> None:
     if not isinstance(value, str) or not value:
         raise ValueError("must be a non-empty string")
 

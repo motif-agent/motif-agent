@@ -88,7 +88,8 @@ def tenant_lookup(directory: object) -> Callable[[PrincipalRef, str], object] | 
     if not isinstance(directory, TenantDirectory):
         return None
     scoped = directory.permissions_for
-    return scoped if callable(scoped) else None
+    declared: object = scoped
+    return scoped if callable(declared) else None
 
 
 def permissions_in_tenant(

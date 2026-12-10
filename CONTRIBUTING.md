@@ -208,11 +208,13 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 ## 4. 타입과 데이터
 
 - mypy strict를 통과합니다 [CI]. `# type: ignore`는 타입 정보가 없는 외부 라이브러리 import에만 씁니다. 타입을 좁히는 검사 함수는 `bool` 대신 `TypeGuard`를 돌려줍니다.
+  - 도달할 수 없는 코드는 오류입니다 [CI] `warn_unreachable`. 죽은 코드면 지우고, 실행 중에 정말 오는 값이면 타입을 넓힙니다. 받은 값을 다시 검사하는 함수(설정 `check`, 거부·검증 경로)는 매개변수를 `object`로 받습니다. 프로토콜 속성이 호출 가능한지, 다른 프로토콜도 만족하는지 볼 때는 `declared: object = value.attribute`처럼 `object`로 받아 검사합니다(mypy는 프로토콜 타입 값이 다른 프로토콜의 인스턴스일 수 없다고 보고 그 분기를 검사하지 않습니다).
 - 최신 문법을 씁니다: `X | None`과 PEP 695 제네릭 [CI] `UP`. 새 별칭은 `type X = ...`로 씁니다. `Clock = Callable[...]` 같은 기존 대입식 별칭은 런타임에 호출 타입으로도 쓰여 그대로 두고, 이 부분은 리뷰로 봅니다.
 - 값의 종류가 정해져 있으면 문자열 대신 타입으로 표현합니다.
   - 상태와 종류: `StrEnum`
   - 작은 결과 표시: `Literal`
   - 같은 변수를 세 가지 이상의 문자열과 비교하지 않습니다([CI] `MOT104`).
+  - Enum이나 `Literal` 값마다 갈라지는 `if`/`elif`가 모든 값을 다뤄야 하면 값마다 `is`로 비교하고 끝에 `typing.assert_never(value)`를 둡니다(예: `certainty_of`, `PolicyHolder.denial_reason`). 값을 더하면 mypy가 다루지 않은 곳을 모두 알려 줍니다. 나머지 값이 모두 같은 처리를 받는 것이 의도인 곳(허용 목록 뒤의 거부, 기본값)에는 두지 않습니다.
   - 중재가 내장 규칙으로 거부한 사유는 `core/mediation/reasons.RefusalReason`, 감사 `decision`은 `sdk/audit/emitter.AuditDecision`(판정·공개·승인·효과 상태 Enum과 `Outcome`)입니다. 사용자가 만든 규칙과 guard는 다른 문자열도 돌려줄 수 있습니다.
 - 함수 인자와 dataclass의 JSON Schema는 `sdk/schema.py` 하나가 만듭니다(구조화 출력, Claude 도구). `Annotated[T, "설명"]`의 문자열은 `description`이 됩니다. 도구 인자는 변환 없이 함수에 가므로 `Decimal` 인자는 문자열로 받습니다(구조화 출력은 문자열과 숫자를 모두 받아 `Decimal`로 바꿉니다).
 - 결과 값은 frozen dataclass로 둡니다.
@@ -366,6 +368,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 여러 파일이 쓰는 가짜 객체는 `tests/*_fakes.py`에, 실행 도구는 `tests/*_support.py`에 둡니다. 여러 구현이 같이 통과해야 하는 계약은 `tests/*_contract.py`에 클래스로 둡니다(예: `JournalContract`).
 - 비동기 테스트는 그냥 `async def test_...`로 씁니다(`asyncio_mode = "auto"`). `unittest.mock` 대신 가짜 객체와 `monkeypatch`를 씁니다.
 - 오류는 `pytest.raises(..., match=...)`로 메시지까지 확인합니다. 에러 경로마다 테스트를 둡니다.
+- 테스트는 프로세스 병렬 실행(`make test-fast`)에서도 통과해야 합니다. 파일은 `tmp_path`에 쓰고, 서버는 0번 포트로 열고, 환경 변수와 전역 상태는 `monkeypatch`로 바꿉니다.
 - 테스트에서 네트워크를 쓰지 않습니다. 외부 연동은 가짜 transport로 시험합니다. 실제 서비스는 환경 변수(`MOTIF_TEST_POSTGRES_DSN`)가 있을 때만 실행하고, CI의 별도 작업에서 돌립니다.
 - 기대값은 근사가 아니라 정확한 값으로 적습니다.
 - 커버리지 기준:
@@ -380,7 +383,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 상태가 있는 코드는 `hypothesis.stateful`의 모델 테스트로 검사합니다. 단순한 파이썬 모델과 구현에 같은 호출을 보내고 매 단계 결과를 비교합니다: 저널 계약(`tests/journal_model_support.py`, 모든 저널 구현에 적용), `ManagedEffect`의 실행·재시도·중단·경합(`test_core_effect_model.py`), 앵커가 있는 상태 로그의 잘림과 변조(`test_ext_chainlog_model.py`). 신뢰할 수 없는 입력을 읽는 코드(JSON, 숫자·날짜 팩, HWPX, 인용, PII, 체인 로그)는 `*_fuzz.py`에서 임의 입력과 유효한 입력에 가까운 변형으로 문서화된 예외 외에는 나지 않는지 확인합니다. 코어 테스트는 `tests/hypothesis_support.py`의 `examples`로, 팩 테스트는 같은 고정 설정을 직접 적어 예제 수를 정합니다.
 - 사람이 읽는 출력(추적 mermaid·JSON)은 골든 파일과 비교합니다: `tests/golden.py`의 `assert_golden`, 파일은 `tests/golden/`. 바꿀 때는 `MOTIF_UPDATE_GOLDEN=1`로 다시 쓰고 diff를 리뷰합니다. 실행마다 바뀌는 값(시간, ID)은 `ids_from(CountingIds())`와 치환으로 고정합니다.
 - 식별자가 들어가는 결과는 `ids_from(CountingIds(prefix=...))`로 고정해 비교합니다(6절).
-- 돌연변이 테스트: `make mutation`이 `mutmut`으로 `pyproject.toml`의 `[tool.mutmut]` 모듈(`core/digest.py`, `core/values.py`, `core/checks.py`, `core/text.py`)을 바꿔 보고 살아남은 돌연변이를 보여줍니다. 오래 걸려 CI에서는 돌리지 않고, 테스트를 보강할 때 씁니다. 결과는 `mutants/`(git 무시).
+- 돌연변이 테스트: `make mutation`이 `mutmut`으로 `pyproject.toml`의 `[tool.mutmut]` 모듈(`core/digest.py`, `core/values.py`, `core/checks.py`, `core/text.py`)을 바꿔 보고 살아남은 돌연변이를 보여줍니다. 오래 걸려 CI에서는 돌리지 않고, 테스트를 보강할 때 씁니다. 결과는 `mutants/`(git 무시). 지금 살아남는 16개는 결과가 같은 돌연변이입니다: 빠른 경로 조건(`converted`의 `kind is ...`), 같은 뜻의 인자(`"UTF-8"`, `allow_nan=None`, `ensure_ascii=None`, `format(..., "F")`), 거짓 값끼리의 교체, 생길 수 없는 토큰(`_check_depth`의 `"XX[{XX"`), 괄호 수가 정확히 256일 때의 경계.
 
 ## 12. 문서와 공개 글
 
@@ -424,6 +427,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | `make lint` | `ruff check`, `ruff format --check`(src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_shape` → `check_wording` → `vulture`(죽은 코드) |
 | `make typecheck` | `mypy`(strict) |
 | `make test` | `pytest --cov --cov-report=term --durations=10`(tests와 packs 전체, 커버리지 85%, 가장 느린 테스트 10개 표시) |
+| `make test-fast` | `pytest -q -n auto -p no:randomly`(`pytest-xdist`로 CPU 수만큼 프로세스를 나눠 실행, 커버리지 없음). 개발 중 빠른 확인용이고, `make quality`와 CI는 `make test`를 씁니다 |
 | `make quality` | lint + typecheck + test |
 | `make build` | `dist/`를 지우고 `uv build --all-packages -o dist` |
 | `make dist-check` | build → `twine check --strict dist/*` → `check_dist.py --extras --install` |
@@ -479,12 +483,13 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - **mypy**:
   - `strict = true`, `python_version = 3.12`, 대상은 `src`, `tests`, `scripts`, `packs`입니다. `mypy_path`에 팩마다 `src`를 적습니다.
-  - 예외는 `ext.test_ext_fastapi`의 `disallow_untyped_decorators = false` 하나뿐입니다.
+  - `warn_unreachable = true`이고 `ignore-without-code`, `redundant-expr`, `truthy-bool`, `possibly-undefined` 오류 코드를 켭니다.
+  - 예외는 둘입니다. `ext.test_ext_fastapi`의 `disallow_untyped_decorators = false`, 그리고 목록에 적은 모듈의 `redundant-expr` 끄기입니다. 이 모듈들은 공개 함수, 도구 인자, dataclass 필드를 실행 중에 다시 검사합니다(`not isinstance(value, str) or not value`). 타입은 호출자(LLM이 만든 JSON, `Any`인 프로필 값, 사용자 코드)가 지킬 약속일 뿐이라 검사를 지우지 않고, 공개 시그니처를 `object`로 넓히지도 않습니다. `ext.integrations.mcp`는 `await` 뒤에 다른 작업이 바꾼 속성(`_closing`)을 mypy가 좁힌 채로 보아 들어 있습니다. 목록에 모듈을 더할 때는 리뷰에서 사유를 봅니다.
 - **pytest**:
   - `asyncio_mode = "auto"`, fixture 루프는 함수 단위입니다.
   - 대상은 `tests`와 `packs`이고, `pythonpath = ["scripts"]`라서 테스트가 검사 스크립트를 import할 수 있습니다.
   - `--strict-markers`라서 등록하지 않은 marker는 실패합니다.
-- **커버리지**: `motif.agent`와 `motif.packs`, 분기 커버리지, 85% 미만이면 실패.
+- **커버리지**: `motif.agent`와 `motif.packs`, 분기 커버리지, 85% 미만이면 실패. `assert_never(` 줄은 셈에서 뺍니다(`exclude_also`).
 
 ### 14.4 `scripts/check_naming.py`
 

@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import Any
+from typing import Any, assert_never
 
 from motif.agent.core.assurance.receipt import VerificationMethod
 from motif.agent.core.assurance.release import AllOf, AnyOf, Requirement, RequirementNode
@@ -108,7 +108,11 @@ def _requirement_from_json(value: object, *, depth: int = 0) -> RequirementNode:
             _max_age_from_json(value["max_age_microseconds"]),
         )
     items = tuple(_requirement_from_json(item, depth=depth + 1) for item in _items(value["items"]))
-    return AllOf(items) if kind is RequirementKind.ALL_OF else AnyOf(items)
+    if kind is RequirementKind.ALL_OF:
+        return AllOf(items)
+    if kind is RequirementKind.ANY_OF:
+        return AnyOf(items)
+    assert_never(kind)
 
 
 def layer_from_json(value: Mapping[str, Any]) -> PolicyLayer:

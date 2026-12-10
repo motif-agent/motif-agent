@@ -11,7 +11,7 @@ from motif.agent.blocks.clarify import Slot
 from motif.agent.blocks.extract import EntityType
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.state import DialogueState
-from motif.agent.recipes.slot_filling import fill_slots
+from motif.agent.recipes.slot_filling import SlotTurn, fill_slots
 from motif.agent.sdk import Context
 
 TODAY = date(2026, 11, 30)
@@ -45,7 +45,7 @@ async def visit_day(ctx: Context, text: str) -> str | None:
 async def test_slots_fill_over_turns_and_only_missing_ones_are_asked() -> None:
     model = listening()
     state = DialogueState({})
-    asked: list[tuple[str, ...]] = []
+    turns: list[SlotTurn] = []
     async with running(model) as ctx:
         for message in ["Hi, this is Kim Minsu", "call 010-1234-5678, visit 내일"]:
             turn = await fill_slots(
@@ -58,8 +58,9 @@ async def test_slots_fill_over_turns_and_only_missing_ones_are_asked() -> None:
                 readers={"visit": visit_day},
             )
             state = turn.state
-            asked.append(turn.questions)
-    assert asked == [("Which number can we call?",), ()]
+            turns.append(turn)
+    assert [turn.questions for turn in turns] == [("Which number can we call?",), ()]
+    turn = turns[-1]
     assert turn.complete
     assert dict(turn.slots) == {
         "name": "Kim Minsu",

@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from types import TracebackType
-from typing import Protocol
+from typing import Protocol, assert_never
 
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.checks import require_count
@@ -218,12 +218,16 @@ class VerifiedStream:
         return True
 
     def _require_open(self) -> None:
-        if self._finishing and self._state is StreamState.OPEN:
-            raise StreamClosed(f"{MODULE}: stream: already finishing")
-        if self._state is StreamState.ABORTED:
+        state = self._state
+        if state is StreamState.ABORTED:
             raise StreamAborted(f"{MODULE}: stream: aborted: {self._abort_reason}")
-        if self._state is StreamState.FINISHED:
+        if state is StreamState.FINISHED:
             raise StreamClosed(f"{MODULE}: stream: already finished")
+        if state is StreamState.OPEN:
+            if self._finishing:
+                raise StreamClosed(f"{MODULE}: stream: already finishing")
+            return
+        assert_never(state)
 
     def _discard_buffer(self) -> None:
         self._text_parts = []

@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
 from functools import partial
-from typing import Any
+from typing import Any, assert_never
 
 from motif.agent.core.checks import require_count, require_text
 from motif.agent.core.digest import canonical_bytes, digest_of_bytes
@@ -470,6 +470,8 @@ class ApprovalLedger(DurableStateHolder):
             if request_id not in self._requests or request_id in self._consumed:
                 raise ValueError(f"{MODULE}: consumption does not match an open approval")
             self._close_grant(request_id)
+        else:
+            assert_never(kind)
 
     def _restore_decision(self, record: Mapping[str, Any]) -> None:
         request_id = require_text(MODULE, "request_id", record["request_id"])

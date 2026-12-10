@@ -166,13 +166,14 @@ async def test_a_run_opened_on_the_runtime_closes_its_clients_too() -> None:
 
     app = app_with_provider([])
     opened: list[httpx2.AsyncClient] = []
+    held = []
     for index in range(3):
         async with app.runtime.run(f"request-{index}") as ctx:
             opened.append(http.client(ctx, "anthropic"))
-            held = clients_of(ctx)
-            assert held.open_count(f"request-{index}") == 1
+            held.append(clients_of(ctx))
+            assert held[-1].open_count(f"request-{index}") == 1
     assert all(client.is_closed for client in opened)
-    assert held._open == {}
+    assert held[-1]._open == {}
 
 
 async def test_a_failed_run_closes_its_clients() -> None:

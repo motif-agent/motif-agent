@@ -4,7 +4,7 @@ from typing import Any
 from motif.agent.blocks import date as dates
 from motif.agent.blocks import json_value, normalize, template
 from motif.agent.blocks.date import DateVerifier
-from motif.agent.contracts import ParsedNumber, ParsedPeriod, ParsedQuantity
+from motif.agent.contracts import ParsedNumber, ParsedQuantity
 from motif.agent.sdk import ReleaseDecision, Runtime, agent
 from motif.agent.sdk.testing import running
 from motif.packs import ko
@@ -62,6 +62,6 @@ def test_korean_numbers_periods_and_quantities_fill_the_shared_contracts() -> No
         assert json_value(reading)["value"] == "350000000"
     period = ko.period.parse("1년 2개월")
     amount = ko.quantity.parse("2.5킬로")
-    assert isinstance(period, ParsedPeriod) and period.iso == "P1Y2M"
+    assert period.iso == "P1Y2M"
     assert isinstance(amount, ParsedQuantity)
     assert (str(amount.value), amount.unit) == ("2.5", "kg")

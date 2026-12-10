@@ -38,8 +38,12 @@ STEPS: Mapping[str, NormalizeStep] = MappingProxyType(
 DEFAULT_STEPS: tuple[NormalizeStep, ...] = (STEPS["unicode"], STEPS["control"], STEPS["whitespace"])
 
 
-def require_steps(value: Sequence[NormalizeStep]) -> None:
-    if isinstance(value, str) or not all(callable(step) for step in value):
+def require_steps(value: object) -> None:
+    if (
+        isinstance(value, str)
+        or not isinstance(value, Sequence)
+        or not all(callable(step) for step in value)
+    ):
         raise ValueError(f"{MODULE}: must be a sequence of functions from text to text")
 
 

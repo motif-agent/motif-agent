@@ -1,8 +1,7 @@
 import asyncio
 import math
-from collections.abc import Sequence
+from collections.abc import Awaitable, Sequence
 from dataclasses import dataclass
-from typing import Any
 
 from motif.agent.blocks import ranking
 from motif.agent.blocks.repository.model import ModelProvider
@@ -75,7 +74,7 @@ def require_consistent_arguments(
 
 
 async def tolerated[T](
-    call: Any, name: str, timeout: float | None, require_all: bool
+    call: Awaitable[T], name: str, timeout: float | None, require_all: bool
 ) -> T | SourceFailure:
     try:
         async with asyncio.timeout(timeout):

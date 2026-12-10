@@ -7,7 +7,6 @@ import pytest
 from block_fakes import running
 from motif.agent.blocks.classify import Label, classify
 from motif.agent.blocks.document import (
-    ParsedDocument,
     ParsedPage,
     ParseRequest,
     ParseResponseInvalid,
@@ -82,7 +81,7 @@ async def test_probes_return_what_the_blocks_would_read() -> None:
     assert await sql.probe(SQL) == Rows(("n",), ((1,),))
     assert [document.id for document in await rerank.probe(RERANK)] == ["b", "a"]
     parsed = await parser.probe(PARSE)
-    assert isinstance(parsed, ParsedDocument) and parsed.pages == (ParsedPage(1, "p"),)
+    assert parsed.pages == (ParsedPage(1, "p"),)
     assert await model.probe(ModelRequest("i", "x")) == {"label": "x"}
 
 

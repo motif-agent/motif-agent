@@ -37,13 +37,13 @@ async def revise_until_released(
     require_count(MODULE, "attempts", attempts, at_least=1)
     if not callable(draft):
         raise ValueError(f"{MODULE}: draft: must be an async function of the diagnostics")
-    diagnostics: tuple[Diagnostic, ...] = ()
     feedback: list[tuple[str, ...]] = []
-    for round_number in range(1, attempts + 1):
-        release = await ctx.release(await draft(diagnostics), evidence=evidence)
-        if release.decision is not ReleaseDecision.REVISE or round_number == attempts:
-            break
+    round_number = 1
+    release = await ctx.release(await draft(()), evidence=evidence)
+    while release.decision is ReleaseDecision.REVISE and round_number < attempts:
         diagnostics = release.diagnostics
         feedback.append(tuple(diagnostic.code for diagnostic in diagnostics))
+        round_number += 1
+        release = await ctx.release(await draft(diagnostics), evidence=evidence)
     ctx.annotate("refinement", release.decision.value)
     return Refined(release, round_number, tuple(feedback))

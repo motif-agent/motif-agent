@@ -224,7 +224,8 @@ async def measure(scenario: Scenario) -> Measurement:
                 started = time.perf_counter()
                 async with runtime.run(f"bench-{scenario.name}-{request}") as ctx:
                     value = _subject(scenario, request)
-                    for _ in range(scenario.releases_per_run):
+                    result = await ctx.release(value)
+                    for _ in range(scenario.releases_per_run - 1):
                         result = await ctx.release(value)
                 latencies.append((time.perf_counter() - started) * 1000)
                 decisions[result.decision.value] += 1

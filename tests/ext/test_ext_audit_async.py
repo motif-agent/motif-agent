@@ -612,8 +612,9 @@ def test_close_works_without_a_running_loop_and_without_a_thread() -> None:
     inner = RecordingInner()
     with ThreadedAuditSink(inner) as sink:
         assert sink.inner is inner
-        assert not sink.closed
-    assert sink.closed
+        closed = [sink.closed]
+    closed.append(sink.closed)
+    assert closed == [False, True]
     assert inner.closed
 
 

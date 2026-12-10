@@ -124,9 +124,8 @@ class ChainLog(ABC):
         self._path = Path(path)
         self._spec = spec
         self._anchor = anchor
-        self._authenticator = (
-            self._anchor if isinstance(self._anchor, RecordAuthenticator) else None
-        )
+        held: object = anchor
+        self._authenticator = held if isinstance(held, RecordAuthenticator) else None
         self._require_anchor = require_anchor
         self._anchor_status = AnchorStatus.DISABLED
         self._pinned: Anchor | None = None

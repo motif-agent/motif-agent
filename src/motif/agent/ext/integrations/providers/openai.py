@@ -20,6 +20,7 @@ MODULE = "ext/integrations/providers/openai.py"
 try:
     from openai import AsyncOpenAI
     from openai.types.chat import ChatCompletionMessageParam
+    from openai.types.create_embedding_response import Usage
 except ImportError as error:
     raise ImportError(
         f"{MODULE}: openai: package is not installed; {install_hint('openai')}"
@@ -104,9 +105,10 @@ def openai_embedding(
         response = await client.embeddings.create(model=model, input=texts, **chosen)
         ordered = sorted(response.data, key=lambda item: item.index)
         vectors: dict[str, Any] = {"vectors": [list(item.embedding) for item in ordered]}
-        if response.usage is None:
+        usage: Usage | None = response.usage
+        if usage is None:
             return vectors
-        return with_usage(vectors, response.usage.prompt_tokens, 0)
+        return with_usage(vectors, usage.prompt_tokens, 0)
 
     return embed
 

@@ -59,7 +59,7 @@ def key_state_of(verifier: object, tag: str) -> object | None:
     """What decides whether the verifier still accepts the key of ``tag``; None forbids caching."""
     if not isinstance(verifier, VerifierKeyState):
         return None
-    declared = verifier.key_state
+    declared: object = verifier.key_state
     if not callable(declared):
         return None
     try:

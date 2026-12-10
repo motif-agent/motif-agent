@@ -368,7 +368,7 @@ class AuditEmitter:
 
     @contextmanager
     def trace_scope(self, run_id: str, unit_id: str) -> Iterator[None]:
-        scope = self._trace_link
+        scope: object = self._trace_link
         active: AbstractContextManager[object] | None = None
         if isinstance(scope, TraceScope):
             try:
@@ -400,7 +400,7 @@ class AuditEmitter:
                 self._failures.record(ACTIVATE_SITE, subject_of(self._trace_link), error)
 
     def traced(self, adapter: Adapter) -> Adapter:
-        link = self._trace_link
+        link: object = self._trace_link
         if not isinstance(link, TraceScope | TraceExchange):
             return adapter
 
@@ -426,7 +426,7 @@ class AuditEmitter:
         response: bytes | None,
         failure: str | None,
     ) -> None:
-        link = self._trace_link
+        link: object = self._trace_link
         if not isinstance(link, TraceExchange):
             return
         try:

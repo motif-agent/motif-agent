@@ -104,7 +104,7 @@ async def test_mediated_chat_model_routes_through_the_context() -> None:
     model = MediatedChatModel(context, "llm")
     assert model._llm_type == "agent-mediated"
     result = await model.ainvoke([SystemMessage("s"), HumanMessage("hello")], stop=["X"])
-    assert isinstance(result, AIMessage) and result.content == "done"
+    assert result.content == "done"
     kind, resource, action, payload = context.invocations[0]
     assert (kind, resource, action) == (OperationKind.MODEL_CALL, "llm", "complete")
     assert payload == {

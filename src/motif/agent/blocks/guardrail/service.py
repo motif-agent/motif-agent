@@ -185,8 +185,12 @@ async def checked(
     return GuardrailResult(strictest(findings), tuple(findings), stage)
 
 
-def require_checks(value: Sequence[GuardrailCheck]) -> None:
-    if isinstance(value, str) or not all(callable(check) for check in value):
+def require_checks(value: object) -> None:
+    if (
+        isinstance(value, str)
+        or not isinstance(value, Sequence)
+        or not all(callable(check) for check in value)
+    ):
         raise ValueError(f"{MODULE}: must be a sequence of guardrail checks")
 
 

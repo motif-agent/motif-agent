@@ -86,7 +86,7 @@ class ManagedEffect:
         self._in_flight[effect_id] += 1
         try:
             journal_id = await self._begin(effect_id, meta, held)
-            await self._transitioned(journal_id, EffectState.INTENT_RECORDED, meta.route)
+            await self._transitions.announce(journal_id, EffectState.INTENT_RECORDED, meta.route)
             outcome = await self._authorize_and_dispatch(operation, payload, journal_id)
         finally:
             for held_id in held:
@@ -198,7 +198,7 @@ class ManagedEffect:
             try:
                 if self._transitions.hooked:
                     meta = await self._access.read(partial(self._journal.meta_of, effect_id))
-                    await self._transitioned(effect_id, target, meta.route)
+                    await self._transitions.announce(effect_id, target, meta.route)
             except Exception as failure:  # noqa: BLE001 -- run every hook; the first failure is raised after
                 hook_failures.append(failure)
         if hook_failures:
@@ -240,7 +240,7 @@ class ManagedEffect:
     async def _next_generation(self, effect_id: str, meta: EffectMeta) -> str:
         slot, abandoned = await self._access.read(partial(self._claim_generation, effect_id, meta))
         if abandoned:
-            await self._transitioned(slot.journal_id, EffectState.ABANDONED, meta.route)
+            await self._transitions.announce(slot.journal_id, EffectState.ABANDONED, meta.route)
         return slot.next_id
 
     def _claim_generation(self, effect_id: str, meta: EffectMeta) -> tuple[EffectSlot, bool]:
@@ -294,9 +294,6 @@ class ManagedEffect:
 
     async def _append(self, effect_id: str, state: EffectState, route: Route) -> None:
         await self._access.write(JournalWrite(effect_id, state))
-        await self._transitioned(effect_id, state, route)
-
-    async def _transitioned(self, effect_id: str, state: EffectState, route: Route) -> None:
         await self._transitions.announce(effect_id, state, route)
 
     def _notify(self, effect_id: str, state: EffectState) -> None:

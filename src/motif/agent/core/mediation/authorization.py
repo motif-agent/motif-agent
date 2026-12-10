@@ -174,7 +174,7 @@ def _caller_fields_encode(
 
 
 def _request_record(request: ApprovalRequest) -> dict[str, Any]:
-    return {"type": "request", **_request_fields(request)}
+    return {"type": RecordType.REQUEST.value, **_request_fields(request)}
 
 
 def _request_from_record(record: Mapping[str, Any]) -> ApprovalRequest:
@@ -371,7 +371,7 @@ class ApprovalLedger(DurableStateHolder):
             )
             self._append(
                 {
-                    "type": "decision",
+                    "type": RecordType.DECISION.value,
                     "request_id": request.request_id,
                     "decision": decision.value,
                     "template": (
@@ -394,7 +394,7 @@ class ApprovalLedger(DurableStateHolder):
                 raise ApprovalError(RefusalReason.APPROVAL_GRANT_MISMATCH)
             if not self._signature_holds(grant):
                 raise ApprovalError(RefusalReason.APPROVAL_FORGED)
-            self._append({"type": "grant", "grant": _grant_fields(grant)})
+            self._append({"type": RecordType.GRANT.value, "grant": _grant_fields(grant)})
             del self._pending[grant.request_id]
             self._hold_grant(grant)
 
@@ -447,7 +447,7 @@ class ApprovalLedger(DurableStateHolder):
 
     def _record_consumption(self, request_id: str) -> None:
         try:
-            self._append({"type": "consume", "request_id": request_id})
+            self._append({"type": RecordType.CONSUME.value, "request_id": request_id})
         except ApprovalError:
             raise MediationDenied(RefusalReason.APPROVAL_STATE_UNAVAILABLE) from None
         self._close_grant(request_id)

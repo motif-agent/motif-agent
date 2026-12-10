@@ -26,5 +26,5 @@ def test_each_event_loop_gets_its_own_value() -> None:
 
 
 def test_a_value_needs_a_running_loop() -> None:
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="no running event loop"):
         PerLoop(object).get()

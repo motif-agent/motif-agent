@@ -1,7 +1,9 @@
 import asyncio
+import re
 import secrets
 import urllib.parse
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator, Mapping
+from types import MappingProxyType
 from typing import Any, cast
 
 from motif.agent.bridge.contract import (
@@ -33,8 +35,124 @@ except ImportError as error:
 
 BEDROCK_HEADER_PREFIX = "x-amzn-bedrock-"
 BEFORE_SEND_EVENT = "before-send.bedrock-runtime"
+DEFAULT_PORTS = MappingProxyType({"http": 80, "https": 443})
+PARTITION_SUFFIXES = MappingProxyType(
+    {"aws": "amazonaws.com", "aws-us-gov": "amazonaws.com", "aws-cn": "amazonaws.com.cn"}
+)
+ENDPOINT_PREFIXES = ("bedrock-runtime", "bedrock-runtime-fips")
+REGION_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+BETA_FIELD = "anthropic_beta"
+CONVERSE_FIELDS = "additionalModelRequestFields"
+DEFAULT_MEDIATED_BYTES = 32 * 1024 * 1024
+READ_CHUNK_BYTES = 64 * 1024
 
 Send = Callable[[Any], Any]
+
+
+def _origin(url: str) -> str | None:
+    try:
+        parts = urllib.parse.urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return None
+    scheme = parts.scheme.lower()
+    if scheme not in DEFAULT_PORTS or not parts.hostname:
+        return None
+    return f"{scheme}://{parts.hostname}:{port or DEFAULT_PORTS[scheme]}"
+
+
+def _bare_origin(origin: Any) -> str:
+    found = _origin(origin) if isinstance(origin, str) else None
+    if found is None:
+        raise ValueError(f"{MODULE}: origins: each must be an absolute http(s) URL")
+    parts = urllib.parse.urlsplit(origin)
+    extra = parts.username or parts.password or parts.query or parts.fragment
+    if extra or "?" in origin or "#" in origin or parts.path not in {"", "/"}:
+        raise ValueError(
+            f"{MODULE}: origins: each must be scheme://host[:port], with no user name, password, "
+            "path, query or fragment"
+        )
+    return found
+
+
+def _checked_origins(origins: Collection[str]) -> frozenset[str]:
+    if isinstance(origins, str):
+        raise ValueError(f"{MODULE}: origins: pass a collection of origins, not one string")
+    checked = frozenset(_bare_origin(origin) for origin in origins)
+    if not checked:
+        raise ValueError(f"{MODULE}: origins: name at least one upstream origin")
+    return checked
+
+
+def _region_origins(client: Any) -> frozenset[str]:
+    """The exact standard and FIPS Bedrock runtime origins of the client's region and partition."""
+    meta = getattr(client, "meta", None)
+    region = getattr(meta, "region_name", None)
+    suffix = PARTITION_SUFFIXES.get(str(getattr(meta, "partition", "")))
+    if not isinstance(region, str) or REGION_NAME.fullmatch(region) is None:
+        raise ValueError(
+            f"{MODULE}: origins: the client has no region to derive the Bedrock endpoints from; "
+            "pass origins= with the allowed upstream origins"
+        )
+    if suffix is None:
+        raise ValueError(
+            f"{MODULE}: origins: the client's partition has no known Bedrock endpoints; "
+            "pass origins= with the allowed upstream origins"
+        )
+    return frozenset(f"https://{prefix}.{region}.{suffix}:443" for prefix in ENDPOINT_PREFIXES)
+
+
+def _require_allowed(url: str, origins: frozenset[str] | None) -> None:
+    origin = _origin(url)
+    if origins is None or origin is None or origin not in origins:
+        parts = urllib.parse.urlsplit(url)
+        shown = origin or f"{parts.scheme}://{parts.hostname or ''}"
+        raise RequestRefused(f"{MODULE}: origin: {shown} is not an allowed upstream")
+
+
+def _require_limit(max_bytes: int) -> int:
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
+        raise ValueError(f"{MODULE}: max_bytes: must be a positive whole number of bytes")
+    return max_bytes
+
+
+def _beta_list(value: Any, where: str) -> list[str]:
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise RequestRefused(f"{MODULE}: {where}: must be a list of strings")
+    return value
+
+
+def _betas(body: Any) -> list[str]:
+    """Betas in ``anthropic_beta``, at the top or in Converse ``additionalModelRequestFields``."""
+    if not isinstance(body, Mapping):
+        return []
+    found: list[str] = []
+    if BETA_FIELD in body:
+        found += _beta_list(body[BETA_FIELD], f"body.{BETA_FIELD}")
+    extra = body.get(CONVERSE_FIELDS)
+    if isinstance(extra, Mapping) and BETA_FIELD in extra:
+        found += _beta_list(extra[BETA_FIELD], f"body.{CONVERSE_FIELDS}.{BETA_FIELD}")
+    return sorted(found)
+
+
+def _too_large(response: Any, limit: int) -> RequestRefused:
+    close = getattr(response.raw, "close", None)
+    if callable(close):
+        close()
+    return RequestRefused(f"{MODULE}: response: larger than {limit} bytes")
+
+
+def _bounded_content(response: Any, limit: int) -> bytes:
+    declared = str(response.headers.get("content-length", "")).strip().lstrip("0")
+    if declared.isascii() and declared.isdigit():
+        if len(declared) > len(str(limit)) or int(declared) > limit:
+            raise _too_large(response, limit)
+    body = bytearray()
+    for chunk in response.raw.stream(READ_CHUNK_BYTES):
+        body += chunk
+        if len(body) > limit:
+            raise _too_large(response, limit)
+    return bytes(body)
 
 
 def _described(token: str, request: Any) -> dict[str, Any]:
@@ -55,7 +173,7 @@ def _described(token: str, request: Any) -> dict[str, Any]:
         "method": request.method,
         "host": parts.hostname or "",
         "path": parts.path,
-        "betas": [],
+        "betas": _betas(parsed),
         "headers": sorted(
             name.lower()
             for name in request.headers
@@ -100,12 +218,17 @@ class MediatedBoto:
         *,
         send: Send | None = None,
         inspect: Inspect | None = None,
+        origins: Collection[str] | None = None,
+        max_bytes: int = DEFAULT_MEDIATED_BYTES,
     ) -> None:
+        """Without ``origins`` only the installed client's regional endpoints are allowed."""
         if not resource:
             raise ValueError(f"{MODULE}: resource: must be non-empty")
         self.resource = resource
+        self.origins = None if origins is None else _checked_origins(origins)
         self._upstream = send
         self._inspect = inspect
+        self._max_bytes = _require_limit(max_bytes)
         self._pending: dict[str, tuple[Any, Send]] = {}
 
     @property
@@ -131,13 +254,14 @@ class MediatedBoto:
             ) from error
 
         upstream = self._upstream or _session_send_of(client)
+        origins = self.origins if self.origins is not None else _region_origins(client)
 
         def before_send(request: Any, **_: Any) -> Any:
             try:
                 asyncio.get_running_loop()
             except RuntimeError:
                 return asyncio.run_coroutine_threadsafe(
-                    self._mediate(ctx, request, upstream), target
+                    self._mediate(ctx, request, upstream, origins), target
                 ).result()
             raise RuntimeError(
                 f"{MODULE}: thread: call boto3 from a worker thread such as asyncio.to_thread"
@@ -147,8 +271,13 @@ class MediatedBoto:
         return client
 
     async def _mediate(
-        self, ctx: MediatedContext, request: Any, upstream: Send | None = None
+        self,
+        ctx: MediatedContext,
+        request: Any,
+        upstream: Send | None = None,
+        origins: frozenset[str] | None = None,
     ) -> Any:
+        _require_allowed(request.url, self.origins if origins is None else origins)
         token = secrets.token_hex(REQUEST_TOKEN_BYTES)
         described = _described(token, request)
         self._pending[token] = (request, upstream or self._upstream or URLLib3Session().send)
@@ -173,6 +302,7 @@ class MediatedBoto:
         request, upstream = pending
         if self._inspect is not None:
             self._inspect({**described, TOKEN_FIELD: token})
+        request.stream_output = True
         response = await asyncio.to_thread(upstream, request)
-        body = await asyncio.to_thread(lambda: response.content)
+        body = await asyncio.to_thread(_bounded_content, response, self._max_bytes)
         return encoded_reply(response.status_code, response.headers.items(), body)

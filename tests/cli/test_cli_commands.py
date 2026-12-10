@@ -682,6 +682,40 @@ def test_run_json_keeps_what_the_agent_prints_off_the_response(
     assert "debug output from the agent" in captured.err
 
 
+LOUD_IMPORT_APP = 'print("printed while the app module is imported")\n' + PRINTING_APP.replace(
+    "    return AgentApp(", '    print("printed while the app is built")\n    return AgentApp('
+)
+
+
+def test_run_json_keeps_what_the_app_prints_on_import_off_the_response(
+    modules: ModuleWriter, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(LOUD_IMPORT_APP, "loud_import")
+    request = {"agent": "chatty", "input": {}}
+    code, response = run_json(monkeypatch, capsys, f"{name}:build", request)
+    assert code == 0 and response["output"] == "done"
+
+
+def test_run_json_keeps_import_output_off_an_error_response(
+    modules: ModuleWriter, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(LOUD_IMPORT_APP, "loud_failure")
+    request = {"agent": "nobody", "input": {}}
+    code, response = run_json(monkeypatch, capsys, f"{name}:build", request)
+    assert code == 2 and response["status"] == "error"
+
+
+def test_manifest_keeps_what_the_app_prints_on_import_off_standard_output(
+    modules: ModuleWriter, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(LOUD_IMPORT_APP, "loud_manifest")
+    assert main(["manifest", "--app", f"{name}:build"]) == 0
+    captured = capsys.readouterr()
+    validate_manifest(json.loads(captured.out))
+    assert "printed while the app module is imported" in captured.err
+    assert "printed while the app is built" in captured.err
+
+
 @pytest.mark.parametrize(
     ("request_text", "message"),
     [

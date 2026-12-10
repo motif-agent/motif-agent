@@ -99,7 +99,8 @@ def _json_text(value: Any) -> str:
 
 
 def _manifest(arguments: argparse.Namespace) -> int:
-    text = _json_text(build_manifest(_app(arguments.app)))
+    with contextlib.redirect_stdout(sys.stderr):
+        text = _json_text(build_manifest(_app(arguments.app)))
     if arguments.output is None:
         sys.stdout.write(text)
         return 0
@@ -524,27 +525,27 @@ def _run_json(arguments: argparse.Namespace) -> int:
     app: AgentApp | None = None
     run_id: str | None = None
     code = 0
-    try:
-        request = _run_request(sys.stdin.read())
-        app = _app(arguments.app)
-        agent = _developing_agent(app, request["agent"], "run")
-        run_id = arguments.run_id or _new_run_id()
-        with contextlib.redirect_stdout(sys.stderr):
+    with contextlib.redirect_stdout(sys.stderr):
+        try:
+            request = _run_request(sys.stdin.read())
+            app = _app(arguments.app)
+            agent = _developing_agent(app, request["agent"], "run")
+            run_id = arguments.run_id or _new_run_id()
             result, _ = _execute(
                 app, agent, request["agent"], request["input"], run_id, arguments.replay
             )
-        response = _result_response(result, run_id, _trace_id(app, run_id))
-    except CliUsageError as error:
-        code = USAGE_ERROR
-        response = _run_response(status="error", message=str(error))
-    except Exception as error:  # noqa: BLE001 -- any agent failure becomes the JSON error response
-        code = FAILURE
-        response = _run_response(
-            run_id=run_id,
-            status="error",
-            trace_id=_trace_id(app, run_id),
-            message=_failure_message("run", error),
-        )
+            response = _result_response(result, run_id, _trace_id(app, run_id))
+        except CliUsageError as error:
+            code = USAGE_ERROR
+            response = _run_response(status="error", message=str(error))
+        except Exception as error:  # noqa: BLE001 -- any agent failure becomes the JSON error response
+            code = FAILURE
+            response = _run_response(
+                run_id=run_id,
+                status="error",
+                trace_id=_trace_id(app, run_id),
+                message=_failure_message("run", error),
+            )
     sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
     return code
 

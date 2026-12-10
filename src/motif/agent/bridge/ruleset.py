@@ -109,8 +109,13 @@ class ToolRules:
         check_server_tools(MODULE, servers, self._checks)
 
 
+NO_SERVER_TOOL_RULES = ToolRules(untyped_client=True)
+
+
 @dataclass(frozen=True)
 class Endpoint:
+    """A ``tools`` body key without ``tools`` rules allows client tools only, no server tool."""
+
     method: str
     path: str
     pattern: bool = False
@@ -167,8 +172,11 @@ class Endpoint:
             unknown = sorted(set(value) - allowed_keys)
             if unknown:
                 raise refusal(MODULE, f"body.{key}", f"{unknown} are not allowed fields")
-        if self.tools is not None:
-            self.tools.check(body)
+        tools = self.tools
+        if tools is None and NO_SERVER_TOOL_RULES.key in self.body_keys:
+            tools = NO_SERVER_TOOL_RULES
+        if tools is not None:
+            tools.check(body)
 
     def facts(self) -> frozenset[str]:
         head = self.label

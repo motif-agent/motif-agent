@@ -1,4 +1,6 @@
 import json
+from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any, cast
 
@@ -16,6 +18,7 @@ from motif.agent.bridge.claude_agent import (
 from motif.agent.bridge.contract import RequestRefused
 from motif.agent.bridge.tools import ExternalToolRoute, ExternalTools, mediated_function
 from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.core.values import json_value
 from motif.agent.sdk import register
 
 
@@ -45,6 +48,39 @@ async def test_a_mediated_function_returns_text_or_json_and_counts_effects() -> 
     assert "안녕" in first
     assert json.loads(first) == {"to": "a@example.com", "subject": "hi", "cc": 0, "인사": "안녕"}
     assert json.loads(second)["cc"] == 2
+
+
+@dataclass(frozen=True)
+class Quote:
+    amount: Decimal
+    currency: str
+
+
+@register(
+    "quote",
+    "price",
+    encode=json_value,
+    decode=lambda value: Quote(Decimal(value["amount"]), value["currency"]),
+)
+async def price(item: str) -> Quote:
+    return Quote(Decimal("12.50"), "KRW")
+
+
+@register("quote", "ratio", decode=lambda value: {"ratio": float(value["ratio"])})
+async def ratio(item: str) -> Any:
+    return {"ratio": "nan"}
+
+
+async def test_a_mediated_function_returns_dataclass_and_decimal_results_as_json_values() -> None:
+    async with running(registered=[price]) as ctx:
+        answer = await mediated_function(ctx, price)(item="a")
+    assert json.loads(answer) == {"amount": "12.50", "currency": "KRW"}
+
+
+async def test_a_mediated_function_refuses_nan_rather_than_a_bare_token() -> None:
+    async with running(registered=[ratio]) as ctx:
+        with pytest.raises(ValueError, match=r"^bridge/tools.py: result: holds NaN or Infinity"):
+            await mediated_function(ctx, ratio)(item="a")
 
 
 def make_sdk_tool(name: str, description: str, schema: Any, handler: Any) -> SdkMcpTool[Any]:

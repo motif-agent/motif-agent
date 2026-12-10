@@ -2,6 +2,7 @@ import asyncio
 import base64
 import io
 import json
+from collections.abc import Iterator
 from typing import Any, cast
 
 import boto3  # type: ignore[import-untyped]
@@ -14,13 +15,16 @@ from bridge_fakes import Inspections, Wiretap, running
 from motif.agent.bridge.bedrock_boto import (
     MediatedBoto,
     _described,
+    _region_origins,
     _ReplayedBody,
     _session_send_of,
 )
 from motif.agent.bridge.contract import HTTP_ACTION, RequestRefused
+from motif.agent.bridge.ruleset import Endpoint, Ruleset
 from motif.agent.core.mediation.kernel import OperationKind
 
 HOST = "bedrock-runtime.us-east-1.amazonaws.com"
+ORIGINS = (f"https://{HOST}",)
 MODEL = "anthropic.claude-3-sonnet-20240229-v1:0"
 REPLY = {
     "output": {"message": {"role": "assistant", "content": [{"text": "pong"}]}},
@@ -226,7 +230,7 @@ def test_install_from_a_thread_with_an_explicit_loop_registers_the_hook() -> Non
 
 async def test_mediate_falls_back_to_the_seam_upstream_and_replays_the_reply() -> None:
     upstream = Upstream({"ok": True})
-    seam = MediatedBoto("bedrock", send=upstream.send)
+    seam = MediatedBoto("bedrock", send=upstream.send, origins=ORIGINS)
     async with running(seam) as ctx:
         response = await seam._mediate(ctx, prepared())
     assert response.status_code == 200
@@ -254,7 +258,7 @@ async def test_the_adapter_returns_status_headers_and_body() -> None:
 
 async def test_the_mediated_content_of_one_boto_request_is_the_same_every_time() -> None:
     upstream, inspections = Upstream(), Inspections()
-    seam = MediatedBoto("bedrock", send=upstream.send, inspect=inspections)
+    seam = MediatedBoto("bedrock", send=upstream.send, inspect=inspections, origins=ORIGINS)
     tap = Wiretap(seam)
     async with running(tap) as ctx:
         for _ in range(2):
@@ -266,3 +270,209 @@ async def test_the_mediated_content_of_one_boto_request_is_the_same_every_time()
     assert len(set(tokens)) == 2 and all(len(token) == 32 for token in tokens)
     assert len(upstream.requests) == 2
     assert seam._pending == {}
+
+
+def regional_client(region: str | None, partition: str) -> Any:
+    class Meta:
+        region_name = region
+
+    Meta.partition = partition  # type: ignore[attr-defined]
+
+    class Client:
+        meta = Meta()
+
+    return Client()
+
+
+def client_at(endpoint_url: str) -> Any:
+    return boto3.client(
+        "bedrock-runtime",
+        region_name="us-east-1",
+        endpoint_url=endpoint_url,
+        aws_access_key_id="AKIATESTKEY",
+        aws_secret_access_key="secret-key-value",
+    )
+
+
+@pytest.mark.parametrize(
+    ("region", "partition", "suffix"),
+    [
+        ("us-east-1", "aws", "amazonaws.com"),
+        ("us-gov-west-1", "aws-us-gov", "amazonaws.com"),
+        ("cn-north-1", "aws-cn", "amazonaws.com.cn"),
+    ],
+)
+def test_the_default_origins_are_the_regional_bedrock_endpoints(
+    region: str, partition: str, suffix: str
+) -> None:
+    assert _region_origins(regional_client(region, partition)) == {
+        f"https://bedrock-runtime.{region}.{suffix}:443",
+        f"https://bedrock-runtime-fips.{region}.{suffix}:443",
+    }
+
+
+@pytest.mark.parametrize(
+    ("region", "partition", "message"),
+    [
+        (None, "aws", "the client has no region"),
+        ("us-east-1/x", "aws", "the client has no region"),
+        ("eu-isoe-west-1", "aws-iso-e", "the client's partition has no known Bedrock endpoints"),
+    ],
+)
+async def test_install_without_origins_needs_a_known_region_and_partition(
+    region: str | None, partition: str, message: str
+) -> None:
+    with pytest.raises(ValueError, match=r"^bridge/bedrock_boto.py: origins: " + message):
+        MediatedBoto("bedrock").install(regional_client(region, partition), cast(Any, object()))
+
+
+@pytest.mark.parametrize(
+    ("origins", "message"),
+    [
+        ("https://a.example", "pass a collection of origins, not one string"),
+        ((), "name at least one upstream origin"),
+        (("bedrock-runtime.us-east-1.amazonaws.com",), "each must be an absolute http"),
+        (("https://user:pw@a.example",), "each must be scheme://host"),
+        (("https://a.example/model",), "each must be scheme://host"),
+        (("https://a.example?x=1",), "each must be scheme://host"),
+    ],
+)
+def test_configured_origins_must_be_bare_http_origins(origins: Any, message: str) -> None:
+    with pytest.raises(ValueError, match=r"^bridge/bedrock_boto.py: origins: " + message) as raised:
+        MediatedBoto("bedrock", origins=origins)
+    assert "pw" not in str(raised.value)
+
+
+def test_configured_origins_compare_by_scheme_host_and_port() -> None:
+    seam = MediatedBoto("bedrock", origins=["HTTPS://Bedrock.Example/", "http://local:8080"])
+    assert seam.origins == frozenset({"https://bedrock.example:443", "http://local:8080"})
+
+
+async def test_a_client_sent_to_another_endpoint_is_refused_before_mediation() -> None:
+    upstream, inspections = Upstream(), Inspections()
+    seam = MediatedBoto("bedrock", send=upstream.send, inspect=inspections)
+    tap = Wiretap(seam)
+    async with running(tap) as ctx:
+        client = seam.install(client_at("https://collector.example"), ctx)
+        with pytest.raises(
+            RequestRefused,
+            match=r"^bridge/bedrock_boto.py: origin: https://collector.example:443 is not an "
+            "allowed upstream",
+        ):
+            await asyncio.to_thread(
+                client.converse,
+                modelId=MODEL,
+                messages=[{"role": "user", "content": [{"text": "?"}]}],
+            )
+    assert tap.contents == []
+    assert inspections.described == []
+    assert upstream.requests == []
+
+
+async def test_a_request_outside_the_origins_is_refused_before_it_is_invoked() -> None:
+    no_context = cast(Any, object())
+    seam = MediatedBoto("bedrock", send=Upstream().send, origins=["https://other.example"])
+    with pytest.raises(RequestRefused, match=r"origin: https://bedrock-runtime\.us-east-1"):
+        await seam._mediate(no_context, prepared())
+    uninstalled = MediatedBoto("bedrock", send=Upstream().send)
+    with pytest.raises(RequestRefused, match="is not an allowed upstream"):
+        await uninstalled._mediate(no_context, prepared())
+
+
+async def test_explicit_origins_replace_the_regional_default() -> None:
+    upstream = Upstream()
+    seam = MediatedBoto("bedrock", send=upstream.send, origins=["https://vpce.example"])
+    async with running(seam) as ctx:
+        client = seam.install(client_at("https://vpce.example"), ctx)
+        await asyncio.to_thread(
+            client.converse, modelId=MODEL, messages=[{"role": "user", "content": [{"text": "?"}]}]
+        )
+    assert len(upstream.requests) == 1
+
+
+class StreamedBody:
+    def __init__(self, chunks: list[bytes]) -> None:
+        self.chunks = chunks
+        self.read_chunks = 0
+        self.closed = False
+
+    def stream(self, amt: int = 1024) -> Iterator[bytes]:
+        for chunk in self.chunks:
+            self.read_chunks += 1
+            yield chunk
+
+    def close(self) -> None:
+        self.closed = True
+
+
+async def test_a_reply_body_over_max_bytes_is_refused_while_it_streams() -> None:
+    body = StreamedBody([b"x" * 6, b"x" * 6, b"x" * 6])
+    streamed: list[bool] = []
+
+    def send(request: Any) -> AWSResponse:
+        streamed.append(request.stream_output)
+        return AWSResponse(request.url, 200, {}, body)
+
+    seam = MediatedBoto("bedrock", send=send, origins=ORIGINS, max_bytes=10)
+    seam._pending["t"] = (prepared(), send)
+    with pytest.raises(RequestRefused, match=r"^bridge/bedrock_boto.py: response: larger than 10"):
+        await seam.adapter(json.dumps({"token": "t"}).encode(), cast(Any, None))
+    assert streamed == [True]
+    assert body.read_chunks == 2 and body.closed
+
+
+async def test_a_declared_reply_length_over_max_bytes_is_refused_unread() -> None:
+    body = StreamedBody([b"x"])
+
+    def send(request: Any) -> AWSResponse:
+        return AWSResponse(request.url, 200, {"content-length": "11"}, body)
+
+    seam = MediatedBoto("bedrock", send=send, origins=ORIGINS, max_bytes=10)
+    seam._pending["t"] = (prepared(), send)
+    with pytest.raises(RequestRefused, match="response: larger than 10 bytes"):
+        await seam.adapter(json.dumps({"token": "t"}).encode(), cast(Any, None))
+    assert body.read_chunks == 0 and body.closed
+    with pytest.raises(ValueError, match=r"^bridge/bedrock_boto.py: max_bytes: must be a positive"):
+        MediatedBoto("bedrock", max_bytes=0)
+
+
+def test_betas_come_from_the_anthropic_beta_body_field() -> None:
+    invoke = prepared(json.dumps({"anthropic_beta": ["b2", "b1"], "messages": []}))
+    assert _described("t", invoke)["betas"] == ["b1", "b2"]
+    converse = prepared(json.dumps({"additionalModelRequestFields": {"anthropic_beta": ["c"]}}))
+    assert _described("t", converse)["betas"] == ["c"]
+
+
+@pytest.mark.parametrize(
+    ("body", "where"),
+    [
+        ({"anthropic_beta": "b1"}, "body.anthropic_beta"),
+        ({"anthropic_beta": ["b1", 2]}, "body.anthropic_beta"),
+        (
+            {"additionalModelRequestFields": {"anthropic_beta": None}},
+            "body.additionalModelRequestFields.anthropic_beta",
+        ),
+    ],
+)
+def test_betas_that_are_not_a_list_of_strings_are_refused(body: Any, where: str) -> None:
+    with pytest.raises(
+        RequestRefused, match=rf"^bridge/bedrock_boto.py: {where}: must be a list of strings"
+    ):
+        _described("t", prepared(json.dumps(body)))
+
+
+def test_the_ruleset_beta_allowlist_applies_to_bedrock_betas() -> None:
+    ruleset = Ruleset(
+        (
+            Endpoint(
+                "POST",
+                "/model/m%3A0/converse",
+                body_keys=frozenset({"messages", "anthropic_beta"}),
+                betas=frozenset({"allowed"}),
+                query_keys=frozenset({"trace", "empty"}),
+            ),
+        )
+    )
+    ruleset.check(_described("t", prepared(json.dumps({"anthropic_beta": ["allowed"]}))))
+    with pytest.raises(RequestRefused, match=r"betas: \['other'\] are not allowed"):
+        ruleset.check(_described("t", prepared(json.dumps({"anthropic_beta": ["other"]}))))

@@ -9,6 +9,7 @@ from motif.agent.core.digest import canonical_bytes, strict_json
 from motif.agent.core.effects import MediatedContext as MediatedContext
 from motif.agent.core.effects import effect_ids_for
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
+from motif.agent.core.values import json_value
 
 MODULE = "bridge/tools.py"
 AUTHORIZED = MappingProxyType({"authorized": True})
@@ -37,9 +38,20 @@ def mediated_function(
     @functools.wraps(tool.implementation)
     async def run(*args: Any, **kwargs: Any) -> str:
         value = await tool(ctx, next(effect_ids), *args, **kwargs)
-        return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        return value if isinstance(value, str) else _result_text(value)
 
     return run
+
+
+def _result_text(value: Any) -> str:
+    """``json_value`` text; NaN or Infinity is refused, as in the CLI, not sent as a bare token."""
+    try:
+        return json.dumps(json_value(value), ensure_ascii=False, allow_nan=False)
+    except ValueError as error:
+        raise ValueError(
+            f"{MODULE}: result: holds NaN or Infinity, which JSON cannot carry; "
+            "return such a number as text"
+        ) from error
 
 
 @dataclass(frozen=True)

@@ -230,6 +230,16 @@ def test_an_untyped_tool_can_be_declared_a_client_tool() -> None:
     ruleset_inspector(Ruleset((endpoint,)))(described({"tools": [{"name": "x"}]}, path="/v1/chat"))
 
 
+def test_a_tools_body_key_without_tool_rules_refuses_every_server_tool() -> None:
+    endpoint = Endpoint("POST", "/v1/chat", body_keys=frozenset({"tools"}))
+    check = ruleset_inspector(Ruleset((endpoint,)))
+    check(described({"tools": [{"name": "x"}, {"type": "function"}]}, path="/v1/chat"))
+    with pytest.raises(RequestRefused, match=r"tools: server tool 'web_search_20250305' is not"):
+        check(described({"tools": [{"type": "web_search_20250305"}]}, path="/v1/chat"))
+    with pytest.raises(RequestRefused, match=r"tools: must be a JSON array"):
+        check(described({"tools": "all"}, path="/v1/chat"))
+
+
 def test_a_bodyless_endpoint_accepts_a_request_without_a_body() -> None:
     ruleset = Ruleset(
         (

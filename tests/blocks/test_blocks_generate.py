@@ -68,8 +68,10 @@ async def test_generate_raises_once_attempts_are_exhausted() -> None:
 async def test_generate_validates_arguments_and_mediation() -> None:
     model = scripted({"text": "x"})
     async with running(model.provider) as ctx:
-        with pytest.raises(ValueError, match="maximum_length: must be at least 1"):
-            await generate(ctx, "p", "x", model=model.provider, maximum_length=0)
+        bad: tuple[Any, ...] = (0, True, 2.0, "5")
+        for maximum_length in bad:
+            with pytest.raises(ValueError, match="maximum_length: must be at least 1"):
+                await generate(ctx, "p", "x", model=model.provider, maximum_length=maximum_length)
         with pytest.raises(ValueError, match="attempts: must be at least 1"):
             await generate(ctx, "p", "x", model=model.provider, attempts=0)
     async with running() as ctx:

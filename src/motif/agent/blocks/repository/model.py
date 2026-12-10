@@ -47,7 +47,7 @@ TASKS_NOT_FOR_CHAT = MappingProxyType(
 class ModelProvider(JsonProvider):
     name: str
     complete: Completion
-    module: ClassVar[str] = "blocks/repository/model.py"
+    module: ClassVar[str] = MODULE
     kind: ClassVar[OperationKind] = OperationKind.MODEL_CALL
     action: ClassVar[str] = MODEL_ACTION
 
@@ -116,7 +116,7 @@ def chat_model(name: str, chat: Chat) -> ModelProvider:
 
 
 def model_response(response: Any) -> Mapping[str, Any]:
-    return object_response(response, ModelResponseInvalid, "blocks/repository/model.py")
+    return object_response(response, ModelResponseInvalid, MODULE)
 
 
 def require_attempts(attempts: int, module: str) -> None:

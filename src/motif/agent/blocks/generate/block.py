@@ -26,7 +26,7 @@ async def generate(
 ) -> str:
     if maximum_length is not None and maximum_length < 1:
         raise ValueError(f"{MODULE}: maximum_length: must be at least 1")
-    require_attempts(attempts, "blocks/generate/block.py")
+    require_attempts(attempts, MODULE)
     text: dict[str, Any] = {"type": "string", "minLength": 1}
     if maximum_length is not None:
         text["maxLength"] = maximum_length

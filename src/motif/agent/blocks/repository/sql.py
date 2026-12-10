@@ -34,7 +34,7 @@ Query = Callable[[SqlQuery], Awaitable[Mapping[str, Any] | Rows]]
 class SqlProvider(JsonProvider):
     name: str
     query: Query
-    module: ClassVar[str] = "blocks/repository/sql.py"
+    module: ClassVar[str] = MODULE
     kind: ClassVar[OperationKind] = OperationKind.INVOKE
     action: ClassVar[str] = SQL_ACTION
 
@@ -73,7 +73,7 @@ def query_payload(query: SqlQuery) -> dict[str, Any]:
 
 
 def rows_of(response: Any, maximum_rows: int) -> Rows:
-    response = object_response(response, SqlResponseInvalid, "blocks/repository/sql.py")
+    response = object_response(response, SqlResponseInvalid, MODULE)
     columns = columns_from(response.get("columns"))
     entries = response.get("rows")
     if not isinstance(entries, list):

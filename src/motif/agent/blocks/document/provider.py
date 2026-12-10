@@ -36,7 +36,7 @@ class ParseRequest:
 class ParserProvider(JsonProvider):
     name: str
     parse: Parsing
-    module: ClassVar[str] = "blocks/document/provider.py"
+    module: ClassVar[str] = MODULE
     media_types: ClassVar[frozenset[str]] = MEDIA_TYPES
     kind: ClassVar[OperationKind] = OperationKind.INVOKE
     action: ClassVar[str] = PARSE_ACTION
@@ -102,7 +102,7 @@ async def read_document(
         PARSE_ACTION,
         document_payload(source, media_type),
     )
-    return object_response(response, ParseResponseInvalid, "blocks/document/provider.py")
+    return object_response(response, ParseResponseInvalid, MODULE)
 
 
 def _parser_module(module: str, extra: str) -> Any:

@@ -60,7 +60,7 @@ def require_consistent_arguments(
         raise ValueError(
             f"{MODULE}: method: give patterns (on the types or as patterns=), a model, or both"
         )
-    require_attempts(attempts, "blocks/extract/block.py")
+    require_attempts(attempts, MODULE)
 
 
 @block(

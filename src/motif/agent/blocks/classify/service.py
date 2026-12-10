@@ -87,7 +87,7 @@ def classify_by_rules(
 
 
 def confidence_of(value: Any) -> float | None:
-    return unit_confidence(value, ClassificationInvalid, "blocks/classify/service.py")
+    return unit_confidence(value, ClassificationInvalid, MODULE)
 
 
 def candidate_choice(answer: Any, confidence: Any, candidates: Mapping[str, str]) -> Choice:

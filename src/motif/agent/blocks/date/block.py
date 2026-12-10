@@ -29,7 +29,7 @@ def require_consistent_arguments(
         raise ValueError(f"{MODULE}: prompt: is only used with a model")
     if rules is not None and not callable(rules):
         raise ValueError(f"{MODULE}: rules: must be a function of the expression and today")
-    require_attempts(attempts, "blocks/date/block.py")
+    require_attempts(attempts, MODULE)
 
 
 @block(

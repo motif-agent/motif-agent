@@ -37,7 +37,7 @@ async def merge(
     k: int = 60,
     weights: Sequence[float] | None = None,
 ) -> tuple[Document, ...]:
-    require_count("blocks/ranking/block.py", "k", k, at_least=1)
+    require_count(MODULE, "k", k, at_least=1)
     if limit is not None and limit < 1:
         raise ValueError(f"{MODULE}: limit: must be at least 1")
     if not all(isinstance(document, Document) for ranking in rankings for document in ranking):

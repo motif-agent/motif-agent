@@ -9,6 +9,8 @@ from motif.agent.blocks.repository.search import Document
 from motif.agent.blocks.rerank.service import RerankResponseInvalid, ranked_documents
 from motif.agent.sdk import Context, OperationKind
 
+MODULE = "blocks/rerank/provider.py"
+
 RERANK_ACTION = "rerank"
 type Ranking = Callable[["RerankRequest"], Awaitable[Mapping[str, Any]]]
 
@@ -27,7 +29,7 @@ class Encoder(Protocol):
 class RerankProvider(JsonProvider):
     name: str
     rank: Ranking
-    module: ClassVar[str] = "blocks/rerank/provider.py"
+    module: ClassVar[str] = MODULE
     kind: ClassVar[OperationKind] = OperationKind.INVOKE
     action: ClassVar[str] = RERANK_ACTION
 
@@ -79,4 +81,4 @@ async def rank_documents(
         RERANK_ACTION,
         ranking_payload(request.query, request.documents),
     )
-    return object_response(response, RerankResponseInvalid, "blocks/rerank/provider.py")
+    return object_response(response, RerankResponseInvalid, MODULE)

@@ -37,7 +37,7 @@ Search = Callable[[SearchRequest], Awaitable[Mapping[str, Any] | Sequence[Docume
 class SearchProvider(JsonProvider):
     name: str
     search: Search
-    module: ClassVar[str] = "blocks/repository/search.py"
+    module: ClassVar[str] = MODULE
     kind: ClassVar[OperationKind] = OperationKind.INVOKE
     action: ClassVar[str] = SEARCH_ACTION
 
@@ -78,7 +78,7 @@ def search_payload(request: SearchRequest) -> dict[str, Any]:
 
 
 def documents_of(response: Any) -> tuple[Document, ...]:
-    response = object_response(response, SearchResponseInvalid, "blocks/repository/search.py")
+    response = object_response(response, SearchResponseInvalid, MODULE)
     entries = response.get("documents")
     if not isinstance(entries, list):
         raise SearchResponseInvalid(f"{MODULE}: documents: must be a list")

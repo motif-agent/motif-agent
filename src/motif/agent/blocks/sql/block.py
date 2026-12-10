@@ -8,6 +8,8 @@ from motif.agent.blocks.sql.service import rows_of_permitted_sql, sql_by_model
 from motif.agent.core.checks import require_count
 from motif.agent.sdk import Context, block
 
+MODULE = "blocks/sql/block.py"
+
 
 @block(
     role="sql.generate",
@@ -23,7 +25,7 @@ async def generate(
     schema: Mapping[str, Any] | None = None,
     attempts: int = 1,
 ) -> str:
-    require_attempts(attempts, "blocks/sql/block.py")
+    require_attempts(attempts, MODULE)
     return await sql_by_model(
         ctx,
         model,
@@ -45,5 +47,5 @@ async def query(
     maximum_rows: int = 100,
     parameters: Mapping[str, Any] | None = None,
 ) -> Rows:
-    require_count("blocks/sql/block.py", "maximum_rows", maximum_rows, at_least=1)
+    require_count(MODULE, "maximum_rows", maximum_rows, at_least=1)
     return await rows_of_permitted_sql(ctx, source, sql, policy, maximum_rows, parameters or {})

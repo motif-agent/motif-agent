@@ -13,7 +13,7 @@ def require_consistent_arguments(required: Sequence[Slot], limit: int) -> None:
         raise ValueError(f"{MODULE}: required: slot names must be unique")
     if any(not slot.question.strip() for slot in required):
         raise ValueError(f"{MODULE}: required: every slot needs a question")
-    require_count("blocks/clarify/block.py", "limit", limit, at_least=1)
+    require_count(MODULE, "limit", limit, at_least=1)
 
 
 @block(role="clarify", description="Ask back for missing required values")

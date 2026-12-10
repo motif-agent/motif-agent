@@ -37,7 +37,7 @@ Lookup = Callable[[MasterQuery], Awaitable[Mapping[str, Any] | Sequence[MasterRe
 class MasterProvider(JsonProvider):
     name: str
     lookup: Lookup
-    module: ClassVar[str] = "blocks/repository/master.py"
+    module: ClassVar[str] = MODULE
     kind: ClassVar[OperationKind] = OperationKind.INVOKE
     action: ClassVar[str] = MASTER_ACTION
 
@@ -78,7 +78,7 @@ def query_payload(query: MasterQuery) -> dict[str, Any]:
 
 
 def records_of(response: Any) -> tuple[MasterRecord, ...]:
-    response = object_response(response, MasterResponseInvalid, "blocks/repository/master.py")
+    response = object_response(response, MasterResponseInvalid, MODULE)
     described = response.get(RECORDS_FIELD)
     if not isinstance(described, list):
         raise MasterResponseInvalid(f"{MODULE}: records: '{RECORDS_FIELD}' must be a list")

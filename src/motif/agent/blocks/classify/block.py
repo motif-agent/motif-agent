@@ -49,7 +49,7 @@ def require_consistent_arguments(
         raise ValueError(f"{MODULE}: text: rules need a string input")
     if prompt is not None and model is None:
         raise ValueError(f"{MODULE}: prompt: is only used with a model")
-    require_attempts(attempts, "blocks/classify/block.py")
+    require_attempts(attempts, MODULE)
 
 
 def require_comparable_vectors(label_vectors: LabelVectors, labels: Sequence[Label]) -> None:

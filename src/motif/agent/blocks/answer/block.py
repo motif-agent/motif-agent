@@ -25,7 +25,7 @@ def require_consistent_arguments(
         raise ValueError(f"{MODULE}: documents: every item must be a Document")
     if len({document.id for document in documents}) != len(documents):
         raise ValueError(f"{MODULE}: documents: identifiers must be unique")
-    require_attempts(attempts, "blocks/answer/block.py")
+    require_attempts(attempts, MODULE)
 
 
 @block(

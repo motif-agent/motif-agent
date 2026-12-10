@@ -42,7 +42,7 @@ def _require_model_arguments(
         raise ValueError(f"{MODULE}: text: is only used with a model")
     if model is not None and text is None:
         raise ValueError(f"{MODULE}: text: a model needs the text to route")
-    require_attempts(attempts, "blocks/route/block.py")
+    require_attempts(attempts, MODULE)
 
 
 def require_consistent_arguments(

@@ -18,6 +18,8 @@ from motif.agent.sdk import Context, block
 
 __all__ = ["GroundedAnswer", "answer_from_documents", "answer_from_sources"]
 
+MODULE = "recipes/grounded_rag.py"
+
 DEFAULT_BUDGET = 6000
 DEFAULT_ATTEMPTS = 2
 
@@ -98,8 +100,8 @@ async def answer_from_sources(
     timeout: float | None = None,
     require_all: bool = False,
 ) -> GroundedAnswer:
-    require_count("recipes/grounded_rag.py", "budget", budget, at_least=1)
-    require_attempts(attempts, "recipes/grounded_rag.py")
+    require_count(MODULE, "budget", budget, at_least=1)
+    require_attempts(attempts, MODULE)
     found = await hybrid_search(
         ctx,
         question,

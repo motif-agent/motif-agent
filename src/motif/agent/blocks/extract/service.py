@@ -83,7 +83,7 @@ def extract_by_patterns(
 
 
 def confidence_of(value: Any) -> float | None:
-    return unit_confidence(value, ExtractionInvalid, "blocks/extract/service.py")
+    return unit_confidence(value, ExtractionInvalid, MODULE)
 
 
 def candidate_type(answer: Any, candidates: Mapping[str, str]) -> str:

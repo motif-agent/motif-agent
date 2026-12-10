@@ -10,6 +10,8 @@ from motif.agent.blocks.output.service import (
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, require_attempts
 from motif.agent.sdk import Context, block
 
+MODULE = "blocks/output/block.py"
+
 
 @block(role="output.generate", description="Typed model call")
 async def generate[T](
@@ -23,7 +25,7 @@ async def generate[T](
     attempts: int = 1,
     response_schema: Mapping[str, Any] | None = None,
 ) -> T:
-    require_attempts(attempts, "blocks/output/block.py")
+    require_attempts(attempts, MODULE)
     parser, schema = parse_and_schema(parse, response_schema)
     request = ModelRequest(prompt or STRUCTURED_PROMPT, input, parameters or {}, schema)
     return await parsed_response(ctx, model, request, parser, attempts)

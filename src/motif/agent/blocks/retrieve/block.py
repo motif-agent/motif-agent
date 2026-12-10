@@ -26,7 +26,7 @@ async def retrieve(
 ) -> tuple[Document, ...]:
     if not query.strip():
         raise ValueError(f"{MODULE}: query: must not be empty")
-    require_count("blocks/retrieve/block.py", "limit", limit, at_least=1)
+    require_count(MODULE, "limit", limit, at_least=1)
     found = await search_documents(ctx, source, SearchRequest(query, limit, parameters or {}))
     if minimum_score is not None:
         found = scoring_at_least(found, minimum_score)

@@ -67,9 +67,7 @@ REPORTING_ORDER = (
 
 
 class SqlInvalid(BlockInvalid):
-    def __init__(
-        self, violations: tuple[str, ...], *, module: str = "blocks/sql/policy.py"
-    ) -> None:
+    def __init__(self, violations: tuple[str, ...], *, module: str = MODULE) -> None:
         super().__init__(f"{module}: sql: {', '.join(violations)}")
         self.violations = violations
 

@@ -89,7 +89,8 @@ def test_text_that_is_not_a_length_of_time_is_refused(text: str, message: str) -
         ("5㎏", "5", "kg"),
         ("5㎞", "5", "km"),
         ("10公分", "10", "cm"),
-        ("5ML", "5", "mL"),
+        ("5mL", "5", "mL"),
+        ("5KM", "5", "km"),
     ],
 )
 def test_an_amount_with_a_unit_is_read(text: str, value: str, unit: str) -> None:
@@ -116,6 +117,11 @@ def test_a_quantity_keeps_its_span_and_approximation() -> None:
         ("3 cm2", "has no number before 'm2'"),
         ("左右", "ends in no known unit"),
         ("5M", "ends in no known unit"),
+        ("5Mm", "has no number before 'm'"),
+        ("5MM", "ends in no known unit"),
+        ("5Mg", "has no number before 'g'"),
+        ("5MG", "ends in no known unit"),
+        ("5ML", "has no number before 'L'"),
     ],
 )
 def test_text_without_a_number_and_unit_is_refused(text: str, message: str) -> None:

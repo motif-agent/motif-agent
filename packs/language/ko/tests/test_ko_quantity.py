@@ -66,13 +66,14 @@ def test_only_text_is_read() -> None:
         ("5㎝", "5", "cm"),
         ("5CM", "5", "cm"),
         ("5㎜", "5", "mm"),
-        ("5MM", "5", "mm"),
+        ("5mm", "5", "mm"),
+        ("5Km", "5", "km"),
         ("500㎖", "500", "mL"),
-        ("500ML", "500", "mL"),
+        ("500mL", "500", "mL"),
+        ("5KM2", "5", "km2"),
         ("2ℓ", "2", "L"),
         ("30㎡", "30", "m2"),
         ("30m²", "30", "m2"),
-        ("5MG", "5", "mg"),
     ],
 )
 def test_square_kilometres_compatibility_symbols_and_upper_case_are_read(
@@ -97,3 +98,9 @@ def test_long_numbers_before_a_unit_are_refused_with_the_module_prefix() -> None
 def test_quantity_tables_are_read_only() -> None:
     with pytest.raises(TypeError):
         quantity.UNITS["kg"] = "g"  # type: ignore[index]
+
+
+@pytest.mark.parametrize("text", ["5Mm", "5MM", "5Mg", "5MG", "500ML", "500Ml", "5mM"])
+def test_milli_symbols_keep_their_case_because_capital_m_is_mega(text: str) -> None:
+    with pytest.raises(ValueError, match=r"^packs/ko/quantity.py: text: '[^']*' (ends|has no)"):
+        quantity.parse(text)

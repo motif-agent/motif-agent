@@ -175,6 +175,7 @@
   ]
  },
  "motif.agent.blocks.answer": {
+  "ANSWER_PROMPT": "str",
   "Answer": [
    "text:positional_or_keyword",
    "claims:positional_or_keyword"
@@ -190,9 +191,9 @@
   ],
   "answer": [
    "ctx:positional_or_keyword",
-   "model:positional_or_keyword",
    "question:positional_or_keyword",
    "documents:positional_or_keyword",
+   "model:keyword_only",
    "prompt:keyword_only=",
    "parameters:keyword_only=",
    "attempts:keyword_only="
@@ -206,6 +207,7 @@
    "fields:keyword_only=",
    "verifier_id:keyword_only="
   ],
+  "INJECTION_PROMPT": "str",
   "InjectionVerifier": [
    "dimension_id:positional_or_keyword",
    "patterns:keyword_only=",
@@ -216,6 +218,7 @@
   ]
  },
  "motif.agent.blocks.batch": {
+  "BATCH_PROMPT": "str",
   "Choice": [
    "name:positional_or_keyword",
    "confidence:positional_or_keyword="
@@ -301,6 +304,8 @@
    "name:positional_or_keyword",
    "description:positional_or_keyword="
   ],
+  "MULTIPLE_PROMPT": "str",
+  "SINGLE_PROMPT": "str",
   "classify": [
    "ctx:positional_or_keyword",
    "text:positional_or_keyword",
@@ -346,6 +351,7 @@
    "latest:keyword_only=",
    "verifier_id:keyword_only="
   ],
+  "RESOLVE_PROMPT": "str",
   "ResolvedDate": [
    "value:positional_or_keyword",
    "decided_by:positional_or_keyword"
@@ -364,6 +370,7 @@
  "motif.agent.blocks.document": {
   "MAX_PAGES": "int",
   "MAX_PAGE_CHARS": "int",
+  "PARSE_PROMPT": "str",
   "ParseRequest": [
    "source:positional_or_keyword",
    "media_type:positional_or_keyword"
@@ -387,7 +394,8 @@
    "source:positional_or_keyword",
    "provider:keyword_only",
    "media_type:keyword_only=",
-   "prompt:keyword_only="
+   "prompt:keyword_only=",
+   "attempts:keyword_only="
   ]
  },
  "motif.agent.blocks.entity": {
@@ -413,6 +421,7 @@
   ]
  },
  "motif.agent.blocks.extract": {
+  "EXTRACT_PROMPT": "str",
   "Entity": [
    "type:positional_or_keyword",
    "text:positional_or_keyword",
@@ -459,19 +468,20 @@
    "field:keyword_only=",
    "verifier_id:keyword_only="
   ],
+  "GROUNDING_PROMPT": "str",
   "GenerationInvalid": "callable",
   "GroundingVerifier": [
    "dimension_id:positional_or_keyword",
    "judge:positional_or_keyword",
-   "prompt:positional_or_keyword=",
+   "prompt:keyword_only=",
    "field:keyword_only=",
    "verifier_id:keyword_only="
   ],
   "generate": [
    "ctx:positional_or_keyword",
-   "model:positional_or_keyword",
    "prompt:positional_or_keyword",
    "input:positional_or_keyword",
+   "model:keyword_only",
    "parameters:keyword_only=",
    "maximum_length:keyword_only=",
    "attempts:keyword_only="
@@ -507,6 +517,7 @@
    "field:keyword_only=",
    "verifier_id:keyword_only="
   ],
+  "JUDGE_PROMPT": "str",
   "LengthCheck": [
    "maximum:keyword_only",
    "minimum:keyword_only=",
@@ -515,7 +526,7 @@
   "ModelCheck": [
    "check_id:positional_or_keyword",
    "judge:positional_or_keyword",
-   "prompt:positional_or_keyword="
+   "prompt:keyword_only="
   ],
   "PatternCheck": [
    "check_id:positional_or_keyword",
@@ -548,6 +559,7 @@
   "steps": "Setting"
  },
  "motif.agent.blocks.output": {
+  "STRUCTURED_PROMPT": "str",
   "SchemaVerifier": [
    "dimension_id:positional_or_keyword",
    "parse:positional_or_keyword",
@@ -557,9 +569,9 @@
   "StructuredOutputInvalid": "callable",
   "generate": [
    "ctx:positional_or_keyword",
-   "model:positional_or_keyword",
    "input:positional_or_keyword",
    "parse:positional_or_keyword",
+   "model:keyword_only",
    "prompt:keyword_only=",
    "parameters:keyword_only=",
    "attempts:keyword_only=",
@@ -639,6 +651,7 @@
  },
  "motif.agent.blocks.rerank": {
   "MAX_DOCUMENTS": "int",
+  "RERANK_PROMPT": "str",
   "RerankProvider": [
    "name:positional_or_keyword",
    "rank:positional_or_keyword"
@@ -654,7 +667,8 @@
    "documents:positional_or_keyword",
    "provider:keyword_only",
    "limit:keyword_only=",
-   "prompt:keyword_only="
+   "prompt:keyword_only=",
+   "attempts:keyword_only="
   ]
  },
  "motif.agent.blocks.retrieve": {
@@ -668,6 +682,7 @@
   ]
  },
  "motif.agent.blocks.route": {
+  "ROUTE_PROMPT": "str",
   "RouteReason": [
    "args:var_positional",
    "kwargs:var_keyword"
@@ -698,6 +713,7 @@
   ]
  },
  "motif.agent.blocks.sql": {
+  "SQL_PROMPT": "str",
   "SqlInvalid": [
    "violations:positional_or_keyword",
    "module:keyword_only="
@@ -762,8 +778,8 @@
    "ctx:positional_or_keyword",
    "tools:positional_or_keyword",
    "name:positional_or_keyword",
-   "effect_id:keyword_only",
-   "arguments:keyword_only"
+   "arguments:keyword_only",
+   "effect_id:keyword_only="
   ]
  },
  "motif.agent.bridge.anthropic": {
@@ -3463,7 +3479,7 @@
    "tools:positional_or_keyword",
    "name:positional_or_keyword",
    "arguments:positional_or_keyword",
-   "effect_id:keyword_only",
+   "effect_id:keyword_only=",
    "input_checks:keyword_only=",
    "output_checks:keyword_only=",
    "baseline:keyword_only="

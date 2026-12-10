@@ -117,7 +117,9 @@ async def test_compliance_verifier_gates_a_generated_release() -> None:
 
     @agent(requires=["blocks.compliance"])
     async def advisor(ctx: Any) -> Any:
-        return await ctx.release({"answer": await generate(ctx, writer.provider, "advise", "q")})
+        return await ctx.release(
+            {"answer": await generate(ctx, "advise", "q", model=writer.provider)}
+        )
 
     async with running(writer.provider, agents=[advisor], verifiers=[verifier]) as ctx:
         withheld = await advisor(ctx)

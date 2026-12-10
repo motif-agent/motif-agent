@@ -70,8 +70,8 @@ async def test_context_pack_of_nothing_is_empty_and_not_annotated() -> None:
 @pytest.mark.parametrize(
     ("arguments", "message"),
     [
-        ({"budget": 0}, "budget: must be a positive integer"),
-        ({"budget": True}, "budget: must be a positive integer"),
+        ({"budget": 0}, "budget: must be at least 1"),
+        ({"budget": True}, "budget: must be at least 1"),
         ({"budget": 5, "per_document": -1}, "per_document: must not be negative"),
         ({"budget": 5, "limit": 0}, "limit: must be at least 1"),
         ({"budget": 5, "measure": lambda text: -1}, "measure: must return a non-negative int"),

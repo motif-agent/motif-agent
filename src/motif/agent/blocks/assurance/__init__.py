@@ -1,3 +1,7 @@
-from motif.agent.blocks.assurance.verifiers import ComplianceVerifier, InjectionVerifier
+from motif.agent.blocks.assurance.verifiers import (
+    INJECTION_PROMPT,
+    ComplianceVerifier,
+    InjectionVerifier,
+)
 
-__all__ = ["ComplianceVerifier", "InjectionVerifier"]
+__all__ = ["INJECTION_PROMPT", "ComplianceVerifier", "InjectionVerifier"]

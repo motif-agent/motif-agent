@@ -5,6 +5,7 @@ import pytest
 
 from block_fakes import EventLog, FakeCalls, codes, plain, plain_asked, running, scripted, verified
 from motif.agent.blocks.guardrail import (
+    JUDGE_PROMPT,
     Ask,
     GuardrailDecision,
     GuardrailFinding,
@@ -115,7 +116,7 @@ async def test_the_judge_check_asks_the_judge_through_the_runtime() -> None:
         {"decision": "review", "reason_code": "unsure"},
         name="judge",
     )
-    check = ModelCheck("judge", judge.provider, "is it safe?")
+    check = ModelCheck("judge", judge.provider, prompt="is it safe?")
     async with running(judge.provider) as ctx:
         allowed = await guardrail(ctx, "first", [check], stage="tool_input")
         reviewed = await guardrail(ctx, {"q": "second"}, [check], stage="output")
@@ -148,14 +149,14 @@ async def test_the_judge_check_refuses_an_invalid_judgement(
     judge = scripted(answer, name="judge")
     async with running(judge.provider) as ctx:
         with pytest.raises(error):
-            await guardrail(ctx, "x", [ModelCheck("j", judge.provider, "p")], stage="input")
+            await guardrail(ctx, "x", [ModelCheck("j", judge.provider, prompt="p")], stage="input")
 
 
 async def test_the_judge_check_with_an_unregistered_judge_is_denied() -> None:
     judge = scripted({"decision": "allow", "reason_code": "ok"}, name="judge")
     async with running() as ctx:
         with pytest.raises(MediationDenied):
-            await guardrail(ctx, "x", [ModelCheck("j", judge.provider, "p")], stage="input")
+            await guardrail(ctx, "x", [ModelCheck("j", judge.provider, prompt="p")], stage="input")
     assert judge.calls == 0
 
 
@@ -209,7 +210,7 @@ def test_check_factories_refuse_bad_configuration() -> None:
     with pytest.raises(ValueError, match="rule 2 is not a valid regular expression"):
         PatternCheck("p", ["ok", "(bad"], reason_code="r")
     with pytest.raises(ValueError, match="check_id: must be a non-empty string"):
-        ModelCheck("", judge, "p")
+        ModelCheck("", judge, prompt="p")
 
 
 async def test_guardrail_verifier_maps_decisions_to_verdicts() -> None:
@@ -228,7 +229,9 @@ async def test_guardrail_verifier_maps_decisions_to_verdicts() -> None:
 
 async def test_guardrail_verifier_asks_a_judge_through_verification_calls() -> None:
     judge = scripted({}, name="judge").provider
-    verifier = GuardrailVerifier("blocks.guard", [ModelCheck("j", judge, "safe?")], stage="input")
+    verifier = GuardrailVerifier(
+        "blocks.guard", [ModelCheck("j", judge, prompt="safe?")], stage="input"
+    )
     calls = FakeCalls(invoked={"decision": "block", "reason_code": "unsafe"})
     result = await verified(verifier, "text", calls=calls)
     assert result.verdict is Verdict.FAIL
@@ -246,7 +249,7 @@ async def test_guardrail_verifier_asks_a_judge_through_verification_calls() -> N
 @pytest.mark.parametrize("judgement", [{"decision": "maybe", "reason_code": "x"}, "not a dict"])
 async def test_guardrail_verifier_is_unknown_when_the_judge_answers_badly(judgement: Any) -> None:
     judge = scripted({}, name="judge").provider
-    verifier = GuardrailVerifier("blocks.guard", [ModelCheck("j", judge, "safe?")])
+    verifier = GuardrailVerifier("blocks.guard", [ModelCheck("j", judge, prompt="safe?")])
     result = await verified(verifier, "text", calls=FakeCalls(invoked=judgement))
     assert result.verdict is Verdict.UNKNOWN
 
@@ -258,3 +261,11 @@ def test_guardrail_verifier_refuses_bad_configuration() -> None:
         GuardrailVerifier("blocks.guard", ["x"])  # type: ignore[list-item]
     with pytest.raises(ValueError, match="is not a guardrail stage"):
         GuardrailVerifier("blocks.guard", [PHONE], stage="final")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("prompt", [None, ""])
+async def test_the_judge_check_without_a_prompt_uses_the_default(prompt: str | None) -> None:
+    judge = scripted({"decision": "allow", "reason_code": "fine"}, name="judge")
+    async with running(judge.provider) as ctx:
+        await guardrail(ctx, "x", [ModelCheck("j", judge.provider, prompt=prompt)], stage="input")
+    assert plain(judge.requests)[0].instruction == JUDGE_PROMPT

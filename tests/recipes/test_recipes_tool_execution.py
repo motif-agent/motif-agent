@@ -174,11 +174,17 @@ async def lost_reply(ctx: Context, order_id: str) -> str:
 
 async def test_an_unconfirmed_outcome_is_reported_as_such_and_never_as_success() -> None:
     async with running() as ctx:
-        run = await run_tool(
-            ctx, {"refund": lost_reply}, "refund", {"order_id": "A-9"}, effect_id="r-9"
-        )
+        run = await run_tool(ctx, {"refund": lost_reply}, "refund", {"order_id": "A-9"})
     assert run.outcome == "unconfirmed" and run.may_have_run and not run.completed
     assert run.value["result"] is None
+
+
+async def test_an_effect_id_for_a_block_is_refused() -> None:
+    async with running() as ctx:
+        with pytest.raises(ValueError, match="effect_id: is only used with a registered tool"):
+            await run_tool(
+                ctx, {"refund": lost_reply}, "refund", {"order_id": "A-9"}, effect_id="r-9"
+            )
 
 
 async def test_an_unregistered_tool_route_is_denied() -> None:
@@ -191,7 +197,7 @@ async def test_an_unregistered_tool_route_is_denied() -> None:
     ("name", "effect_id", "arguments", "message"),
     [
         ("delete", "e", {}, "name: 'delete' is not one of the offered tools"),
-        ("lookup", "", {"order_id": "x"}, "effect_id: give the id"),
+        ("lookup", "", {"order_id": "x"}, "effect_id: a registered tool needs the id"),
         ("lookup", "e", ["x"], "arguments: must be a mapping"),
     ],
 )

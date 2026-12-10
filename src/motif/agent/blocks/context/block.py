@@ -11,8 +11,7 @@ MODULE = "blocks/context/block.py"
 def require_consistent_arguments(
     documents: Sequence[Document], budget: int, per_document: int, limit: int | None
 ) -> None:
-    if not is_count(budget) or budget < 1:
-        raise ValueError(f"{MODULE}: budget: must be a positive integer")
+    require_count(MODULE, "budget", budget, at_least=1)
     if not is_count(per_document) or per_document < 0:
         raise ValueError(f"{MODULE}: per_document: must not be negative")
     if limit is not None:

@@ -99,7 +99,7 @@ async def test_document_question_answering_keeps_sources_from_page_to_release() 
         fused = await ranking.merge(ctx, [by_words, by_topic], weights=[0.7, 0.3])
         ranked = await rerank(ctx, question, fused, provider=reranker, limit=3)
         packed = await context.pack(ctx, ranked, budget=120)
-        found = await answer(ctx, writer, question, packed.documents)
+        found = await answer(ctx, question, packed.documents, model=writer)
         released = json_value(found)
         await ctx.verify("answer.cited", released, [json_value(packed.documents)])
         return found, packed, await ctx.release(released)
@@ -281,7 +281,7 @@ async def test_a_failing_provider_stops_the_pipeline_without_a_partial_answer() 
     documents = (Document("d1", "환불은 결제 후 7일 이내에 가능합니다."),)
     async with running(writer, log=log) as ctx:
         with pytest.raises(TimeoutError, match="upstream model timed out"):
-            await answer(ctx, writer, "환불?", documents, attempts=3)
+            await answer(ctx, "환불?", documents, model=writer, attempts=3)
     failed = [event for event in log.events if event.event_type.value == "operation.failed"]
     assert len(failed) == 1
 
@@ -299,9 +299,9 @@ async def test_a_cancelled_model_call_leaves_the_run_usable() -> None:
     documents = (Document("d1", "환불은 결제 후 7일 이내에 가능합니다."),)
     async with running(writer, quick.provider) as ctx:
         with pytest.raises(TimeoutError):
-            await asyncio.wait_for(answer(ctx, writer, "환불?", documents), timeout=0.05)
+            await asyncio.wait_for(answer(ctx, "환불?", documents, model=writer), timeout=0.05)
         assert started.is_set()
-        assert await generate(ctx, quick.provider, "p", "x") == "ok"
+        assert await generate(ctx, "p", "x", model=quick.provider) == "ok"
 
 
 async def test_blocks_run_concurrently_in_one_run_and_across_runs() -> None:

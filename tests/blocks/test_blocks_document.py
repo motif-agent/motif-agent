@@ -11,13 +11,13 @@ import pytest
 from block_fakes import plain, running, scripted
 from motif.agent.blocks import document
 from motif.agent.blocks.document import (
+    PARSE_PROMPT,
     ParsedDocument,
     ParsedPage,
     ParseRequest,
     ParseResponseInvalid,
     ParserProvider,
 )
-from motif.agent.blocks.document.block import DEFAULT_PROMPT
 from motif.agent.blocks.document.service import MAX_BYTES, MAX_PAGE_CHARS, MAX_PAGES
 from motif.agent.blocks.repository.model import ModelRequest
 from motif.agent.core.mediation.kernel import MediationDenied
@@ -58,7 +58,7 @@ async def test_document_parse_with_a_model_sends_base64_and_limits() -> None:
     assert parsed.source_digest == hashlib.sha256(image).hexdigest()
     assert plain(model.requests) == [
         ModelRequest(
-            DEFAULT_PROMPT,
+            PARSE_PROMPT,
             {"data_base64": base64.b64encode(image).decode("ascii"), "media_type": "image/png"},
             {"task": "parse", "maximum_pages": MAX_PAGES},
         )
@@ -304,3 +304,22 @@ async def test_docling_provider_names_the_missing_extra(monkeypatch: pytest.Monk
     fake_modules(monkeypatch, {"docling.datamodel.base_models": missing})
     with pytest.raises(ImportError, match=r"pip install 'motif-agent\[docling\]'"):
         await ParserProvider.docling().parse(ParseRequest(PDF, "application/pdf"))
+
+
+async def test_document_parse_with_a_model_asks_again_within_its_attempts() -> None:
+    model = scripted({"pages": []}, {"pages": [{"number": 1, "text": "second"}]})
+    async with running(model.provider) as ctx:
+        parsed = await document.parse(ctx, PDF, provider=model.provider, attempts=2, prompt="")
+    assert parsed.pages == (ParsedPage(1, "second"),)
+    assert model.calls == 2
+    assert plain(model.requests)[0].instruction == PARSE_PROMPT
+
+
+async def test_document_parse_reports_the_last_invalid_answer_and_checks_attempts() -> None:
+    model = scripted({"pages": []}, {"pages": "none"})
+    async with running(model.provider) as ctx:
+        with pytest.raises(ParseResponseInvalid, match="pages: must contain"):
+            await document.parse(ctx, PDF, provider=model.provider, attempts=2)
+        with pytest.raises(ValueError, match="attempts: must be at least 1"):
+            await document.parse(ctx, PDF, provider=model.provider, attempts=0)
+    assert model.calls == 2

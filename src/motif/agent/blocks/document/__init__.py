@@ -3,6 +3,7 @@ from motif.agent.blocks.document.provider import ParseRequest, ParserProvider, P
 from motif.agent.blocks.document.service import (
     MAX_PAGE_CHARS,
     MAX_PAGES,
+    PARSE_PROMPT,
     ParsedDocument,
     ParsedPage,
     ParseResponseInvalid,
@@ -11,6 +12,7 @@ from motif.agent.blocks.document.service import (
 __all__ = [
     "MAX_PAGES",
     "MAX_PAGE_CHARS",
+    "PARSE_PROMPT",
     "ParseRequest",
     "ParseResponseInvalid",
     "ParsedDocument",

@@ -11,6 +11,10 @@ MAX_BYTES = 4 * 1024 * 1024
 MAX_PAGES = 100
 MAX_PAGE_CHARS = 100000
 MEDIA_TYPES = frozenset({"application/pdf", "image/png", "image/jpeg"})
+PARSE_PROMPT = (
+    "Extract the document text faithfully. Return a JSON object with 'pages' "
+    "containing consecutive 1-based page numbers and text. Do not invent content."
+)
 
 
 class ParseResponseInvalid(ResponseInvalid): ...

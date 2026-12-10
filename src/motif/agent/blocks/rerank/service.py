@@ -14,6 +14,11 @@ MAX_QUERY_CHARS = 4096
 MAX_DOCUMENTS = 100
 MAX_DOCUMENT_ID_CHARS = 256
 MAX_DOCUMENT_TEXT_CHARS = 32768
+RERANK_PROMPT = (
+    "Rank every input document for relevance to the query. Return a JSON object with 'scores' "
+    "mapping every original document id to a finite numerical relevance score. Do not add or "
+    "omit ids."
+)
 
 
 class RerankResponseInvalid(ResponseInvalid): ...

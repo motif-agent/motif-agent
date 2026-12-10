@@ -40,6 +40,19 @@ def dispatchable(
     return chosen
 
 
+def checked_effect_id(module: str, offered: Offered, effect_id: str | None) -> str | None:
+    """A registered tool needs ``effect_id``; a block or agent takes none."""
+    if not isinstance(offered, Registered):
+        if effect_id is not None:
+            raise ValueError(f"{module}: effect_id: is only used with a registered tool")
+        return None
+    if not isinstance(effect_id, str) or not effect_id:
+        raise ValueError(
+            f"{module}: effect_id: a registered tool needs the id that makes a repeat a no-op"
+        )
+    return effect_id
+
+
 def require_depth_below_limit(depth: int) -> None:
     if depth >= MAX_DISPATCH_DEPTH:
         raise ToolDispatchInvalid(

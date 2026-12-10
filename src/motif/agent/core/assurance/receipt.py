@@ -3,7 +3,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import StrEnum
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol
 
 from motif.agent.core.assurance.evidence import EvidenceStatus, EvidenceView
 from motif.agent.core.checks import require_count
@@ -163,6 +163,8 @@ class VerificationCalls(Protocol):
 
 
 class Verifier(Protocol):
+    """Optional: method, independent_of_generator = True, uses_evidence = False."""
+
     @property
     def verifier_id(self) -> str: ...
 
@@ -262,47 +264,22 @@ def _signed_field_types_hold(receipt: Receipt) -> bool:
     )
 
 
-@runtime_checkable
-class VerifierMethodDeclared(Protocol):
-    """A verifier that names how it judges; undeclared counts as model based."""
-
-    @property
-    def method(self) -> VerificationMethod: ...
-
-
-@runtime_checkable
-class VerifierIndependence(Protocol):
-    """A verifier that says it does not share the generator; undeclared counts as shared."""
-
-    @property
-    def independent_of_generator(self) -> bool: ...
-
-
-@runtime_checkable
-class VerifierEvidenceUse(Protocol):
-    """A verifier that says whether it reads evidence; undeclared counts as reading it."""
-
-    @property
-    def uses_evidence(self) -> bool: ...
-
-
 def declared_method(verifier: object) -> VerificationMethod:
     """The declared method, or MODEL_BASED when the verifier declares none."""
-    if isinstance(verifier, VerifierMethodDeclared):
-        declared: object = verifier.method
-        if isinstance(declared, VerificationMethod):
-            return declared
+    declared = getattr(verifier, "method", None)
+    if isinstance(declared, VerificationMethod):
+        return declared
     return VerificationMethod.MODEL_BASED
 
 
 def declared_independence(verifier: object) -> bool:
     """True only when the verifier declares ``independent_of_generator = True``."""
-    return isinstance(verifier, VerifierIndependence) and verifier.independent_of_generator is True
+    return getattr(verifier, "independent_of_generator", None) is True
 
 
 def declared_evidence_use(verifier: object) -> bool:
     """False only when the verifier declares ``uses_evidence = False``."""
-    return not (isinstance(verifier, VerifierEvidenceUse) and verifier.uses_evidence is False)
+    return getattr(verifier, "uses_evidence", None) is not False
 
 
 def context_digest_of(evidence: Sequence[Snapshot]) -> str:
@@ -635,9 +612,6 @@ __all__ = [
     "VerificationMethod",
     "VerificationResult",
     "Verifier",
-    "VerifierEvidenceUse",
-    "VerifierIndependence",
-    "VerifierMethodDeclared",
     "context_digest_of",
     "declared_evidence_use",
     "declared_independence",

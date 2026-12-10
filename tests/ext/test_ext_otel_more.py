@@ -3,6 +3,8 @@ import gc
 import json
 import logging
 import stat
+import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -444,6 +446,15 @@ def test_missing_opentelemetry_raises_unavailable(monkeypatch: pytest.MonkeyPatc
         observe()
     with pytest.raises(OtelUnavailable, match=r"opentelemetry-sdk: .*motif-agent\[otel-file\]"):
         span_file_provider("x")
+
+
+def test_the_package_exports_the_integration_without_importing_opentelemetry() -> None:
+    probe = (
+        "import sys\n"
+        "from motif.agent.ext.integrations.otel import OtelBridge, observe, span_file_provider\n"
+        "assert not [name for name in sys.modules if name.startswith('opentelemetry')]\n"
+    )
+    subprocess.run([sys.executable, "-c", probe], check=True)
 
 
 def test_a_held_span_file_lock_fails_the_export_instead_of_waiting(tmp_path: Path) -> None:

@@ -1,7 +1,7 @@
 from collections.abc import Callable, Mapping
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from typing import Protocol
 
 from motif.agent.core.mediation.kernel import ExecutionMode, Operation, discard_pending
 from motif.agent.core.mediation.permission_value import Permission
@@ -23,24 +23,9 @@ SHARED_TENANT = TenantId("*shared*")
 
 
 class PrincipalDirectory(Protocol):
+    """Optional: permissions_for(principal, tenant_id) answers per tenant; tenant_scoped = True."""
+
     def permissions_of(self, principal: PrincipalRef) -> frozenset[Permission]: ...
-
-
-@runtime_checkable
-class TenantDirectory(Protocol):
-    """A directory that answers per tenant; without it a principal holds one grant set."""
-
-    def permissions_for(
-        self, principal: PrincipalRef, tenant_id: TenantId
-    ) -> frozenset[Permission]: ...
-
-
-@runtime_checkable
-class TenantScopedDirectory(Protocol):
-    """A per-tenant directory that declares whether it keeps tenants apart."""
-
-    @property
-    def tenant_scoped(self) -> bool: ...
 
 
 Grants = Mapping[PrincipalRef, frozenset[Permission]]
@@ -90,11 +75,8 @@ class StaticDirectory:
 
 def tenant_lookup(directory: object) -> Callable[[PrincipalRef, TenantId], object] | None:
     """The directory's ``permissions_for``, or None when it does not answer per tenant."""
-    if not isinstance(directory, TenantDirectory):
-        return None
-    scoped = directory.permissions_for
-    declared: object = scoped
-    return scoped if callable(declared) else None
+    scoped = getattr(directory, "permissions_for", None)
+    return scoped if callable(scoped) else None
 
 
 def permissions_in_tenant(
@@ -116,7 +98,7 @@ def isolates_tenants(directory: PrincipalDirectory) -> bool:
     """True only for a per-tenant directory that declares ``tenant_scoped = True``."""
     if tenant_lookup(directory) is None:
         return False
-    return isinstance(directory, TenantScopedDirectory) and directory.tenant_scoped is True
+    return getattr(directory, "tenant_scoped", False) is True
 
 
 @dataclass(frozen=True)
@@ -207,8 +189,6 @@ __all__ = [
     "SHARED_TENANT",
     "ServicePurpose",
     "StaticDirectory",
-    "TenantDirectory",
-    "TenantScopedDirectory",
     "isolates_tenants",
     "permissions_in_tenant",
     "tenant_lookup",

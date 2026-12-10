@@ -1187,18 +1187,6 @@
    "args:var_positional",
    "kwargs:var_keyword"
   ],
-  "VerifierEvidenceUse": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "VerifierIndependence": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "VerifierMethodDeclared": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
   "context_digest_of": [
    "evidence:positional_or_keyword"
   ],
@@ -1402,6 +1390,120 @@
    "parse_float:keyword_only="
   ]
  },
+ "motif.agent.core.effects": {
+  "AsyncHookRefused": "callable",
+  "AsyncTransitionHook": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "DefinitelyNotExecuted": "callable",
+  "EffectCertainty": [
+   "values:var_positional"
+  ],
+  "EffectIds": [
+   "run_id:positional_or_keyword",
+   "label:positional_or_keyword",
+   "run_key:keyword_only="
+  ],
+  "EffectJournal": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "EffectMeta": [
+   "route:positional_or_keyword",
+   "payload_digest:positional_or_keyword",
+   "recovery:positional_or_keyword"
+  ],
+  "EffectOutcome": [
+   "effect_id:positional_or_keyword",
+   "state:positional_or_keyword",
+   "result:positional_or_keyword",
+   "cause:positional_or_keyword="
+  ],
+  "EffectRecordExists": [
+   "effect_id:positional_or_keyword",
+   "journal_id:keyword_only",
+   "state:keyword_only",
+   "certainty:keyword_only"
+  ],
+  "EffectSlot": [
+   "base_id:positional_or_keyword",
+   "generation:positional_or_keyword",
+   "state:positional_or_keyword",
+   "history:positional_or_keyword"
+  ],
+  "EffectState": [
+   "values:var_positional"
+  ],
+  "GENERATION_SEPARATOR": "str",
+  "GLOBAL_EFFECT_PREFIX": "str",
+  "GeneratedEffectId": "callable",
+  "IllegalTransition": "callable",
+  "InMemoryJournal": [
+   "max_settled:positional_or_keyword="
+  ],
+  "JournalUnavailable": "callable",
+  "JournalWrite": [
+   "effect_id:positional_or_keyword",
+   "state:positional_or_keyword",
+   "meta:positional_or_keyword="
+  ],
+  "LEGAL_TRANSITIONS": "mappingproxy",
+  "Lookup": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "LookupResult": [
+   "values:var_positional"
+  ],
+  "ManagedEffect": [
+   "kernel:positional_or_keyword",
+   "journal:positional_or_keyword",
+   "recovery:positional_or_keyword",
+   "on_transition:keyword_only="
+  ],
+  "MediatedContext": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "PRE_DISPATCH_STATES": "frozenset",
+  "RESERVED_EFFECT_PREFIXES": "tuple",
+  "RUN_EFFECT_PREFIX": "str",
+  "RecoveryMode": [
+   "values:var_positional"
+  ],
+  "RetryNotSafe": "callable",
+  "ToolOutcomeUnconfirmed": [
+   "effect_id:positional_or_keyword",
+   "state:positional_or_keyword",
+   "module:keyword_only"
+  ],
+  "TransitionHook": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "UNFINISHED_STATES": "frozenset",
+  "call_effect_prefix": [
+   "run_key:positional_or_keyword"
+  ],
+  "certainty_of": [
+   "history:positional_or_keyword"
+  ],
+  "certainty_of_state": [
+   "state:positional_or_keyword"
+  ],
+  "effect_id_part": [
+   "text:positional_or_keyword"
+  ],
+  "effect_ids_for": [
+   "context:positional_or_keyword",
+   "label:positional_or_keyword"
+  ],
+  "effect_slot": [
+   "journal:positional_or_keyword",
+   "base_id:positional_or_keyword"
+  ]
+ },
  "motif.agent.core.effects.access": {
   "JournalAccess": [
    "journal:positional_or_keyword"
@@ -1458,26 +1560,6 @@
   ]
  },
  "motif.agent.core.effects.journal": {
-  "BatchingJournal": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "BlockingJournal": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "CallDiscardingJournal": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "DeadlineJournal": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "DurableJournal": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
   "EffectJournal": [
    "args:var_positional",
    "kwargs:var_keyword"
@@ -1497,14 +1579,6 @@
    "effect_id:positional_or_keyword",
    "state:positional_or_keyword",
    "meta:positional_or_keyword="
-  ],
-  "ProcessLocalJournal": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "SettlingJournal": [
-   "args:var_positional",
-   "kwargs:var_keyword"
   ],
   "batch_writer": [
    "journal:positional_or_keyword"
@@ -1855,14 +1929,6 @@
    "grants:positional_or_keyword=",
    "tenants:keyword_only="
   ],
-  "TenantDirectory": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "TenantScopedDirectory": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
   "isolates_tenants": [
    "directory:positional_or_keyword"
   ],
@@ -2020,10 +2086,6 @@
   ]
  },
  "motif.agent.core.policy.genesis": {
-  "AnchoredLog": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
   "DurableStateHolder": [],
   "DurableStateLog": [
    "log:positional_or_keyword",
@@ -2069,10 +2131,6 @@
    "values:var_positional"
   ],
   "BundleValidator": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "GuardedVersionSink": [
    "args:var_positional",
    "kwargs:var_keyword"
   ],
@@ -2235,14 +2293,6 @@
    "kwargs:var_keyword"
   ],
   "Signer": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "VerifierKeyState": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "VerifierSymmetry": [
    "args:var_positional",
    "kwargs:var_keyword"
   ],
@@ -2925,6 +2975,36 @@
    "resource:positional_or_keyword",
    "allow:positional_or_keyword",
    "max_result_bytes:keyword_only="
+  ]
+ },
+ "motif.agent.ext.integrations.otel": {
+  "OtelBridge": [
+   "tracer_provider:positional_or_keyword=",
+   "meter_provider:positional_or_keyword=",
+   "max_open_runs:keyword_only=",
+   "capture_bodies:keyword_only=",
+   "record_calls:keyword_only=",
+   "redact:keyword_only=",
+   "max_value_chars:keyword_only="
+  ],
+  "OtelUnavailable": [
+   "package:positional_or_keyword=",
+   "hint:positional_or_keyword="
+  ],
+  "SpanFileExporter": [
+   "path:positional_or_keyword"
+  ],
+  "observe": [
+   "name:positional_or_keyword=",
+   "attributes:keyword_only=",
+   "capture_input:keyword_only=",
+   "capture_output:keyword_only=",
+   "redact:keyword_only=",
+   "max_chars:keyword_only=",
+   "tracer_provider:keyword_only="
+  ],
+  "span_file_provider": [
+   "path:positional_or_keyword"
   ]
  },
  "motif.agent.ext.integrations.otel.bridge": {

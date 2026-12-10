@@ -1,6 +1,6 @@
 import hmac
 from collections.abc import Callable
-from typing import Protocol, runtime_checkable
+from typing import Protocol
 
 
 class Signer(Protocol):
@@ -8,22 +8,9 @@ class Signer(Protocol):
 
 
 class SignatureVerifier(Protocol):
+    """Optional: symmetric = False for a public key; key_state(tag) names what decides the key."""
+
     def verify(self, payload: bytes, tag: str) -> bool: ...
-
-
-@runtime_checkable
-class VerifierSymmetry(Protocol):
-    """A verifier that says whether its key also signs; undeclared counts as symmetric."""
-
-    @property
-    def symmetric(self) -> bool: ...
-
-
-@runtime_checkable
-class VerifierKeyState(Protocol):
-    """A verifier that names what decides whether it still accepts the key of a tag."""
-
-    def key_state(self, tag: str) -> object: ...
 
 
 FIXED_KEY_STATE = "fixed_key"
@@ -52,14 +39,12 @@ def hmac_matches(key: bytes, payload: bytes, tag: str) -> bool:
 
 def is_symmetric(verifier: object) -> bool:
     """False only when the verifier declares ``symmetric = False``."""
-    return not (isinstance(verifier, VerifierSymmetry) and verifier.symmetric is False)
+    return getattr(verifier, "symmetric", True) is not False
 
 
 def key_state_of(verifier: object, tag: str) -> object | None:
     """What decides whether the verifier still accepts the key of ``tag``; None forbids caching."""
-    if not isinstance(verifier, VerifierKeyState):
-        return None
-    declared: object = verifier.key_state
+    declared = getattr(verifier, "key_state", None)
     if not callable(declared):
         return None
     try:
@@ -91,8 +76,6 @@ __all__ = [
     "HmacVerifier",
     "SignatureVerifier",
     "Signer",
-    "VerifierKeyState",
-    "VerifierSymmetry",
     "hmac_matches",
     "hmac_tag",
     "is_symmetric",

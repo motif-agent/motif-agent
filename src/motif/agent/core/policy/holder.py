@@ -2,7 +2,7 @@ import threading
 from collections.abc import Callable, Mapping, Sequence
 from enum import StrEnum
 from functools import partial
-from typing import Any, Protocol, assert_never, runtime_checkable
+from typing import Any, Protocol, assert_never
 
 from motif.agent.core.checks import is_count, require_text
 from motif.agent.core.digest import digest_of_bytes
@@ -71,20 +71,16 @@ class PolicyStateInvalid(Exception):
 
 
 class PolicyVersionSink(Protocol):
+    """Optional: add_execution_guard(guard) also runs the holder's guard; the kernel has it."""
+
     def set_policy_version(self, policy_version: str) -> None: ...
-
-
-@runtime_checkable
-class GuardedVersionSink(Protocol):
-    """A sink that also runs the holder's execution guard; the kernel is one."""
-
-    def add_execution_guard(self, guard: ExecutionGuard) -> None: ...
 
 
 def register_execution_guard(sink: object, guard: ExecutionGuard) -> None:
     """Hand ``guard`` to a sink that declares ``add_execution_guard``; others only get versions."""
-    if isinstance(sink, GuardedVersionSink):
-        sink.add_execution_guard(guard)
+    register = getattr(sink, "add_execution_guard", None)
+    if register is not None:
+        register(guard)
 
 
 def _label_of(bundle: PolicyBundle | None, *, revoked: bool) -> str:
@@ -376,7 +372,6 @@ class PolicyHolder(DurableStateHolder):
 __all__ = [
     "BundlePhase",
     "BundleValidator",
-    "GuardedVersionSink",
     "PolicyHolder",
     "PolicyStateInvalid",
     "PolicyVersionSink",

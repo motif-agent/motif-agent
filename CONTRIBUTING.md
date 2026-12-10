@@ -115,7 +115,8 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `provider.py`: Provider(선택)
   - `__init__.py`: 정렬된 `__all__`로 공개 이름을 다시 내보냄
   - 블록 경로와 이름 규칙은 2절에 있습니다.
-- **코어의 나머지 부분**(`core`, `sdk`, `ext`, `bridge`, `devtools`)은 `__init__.py`를 비워 두고, 각 모듈이 자기 `__all__`을 가집니다. 공개 진입점은 `motif.agent`, `motif.agent.sdk`, `motif.agent.app`이 내보냅니다(그래서 `sdk/__init__.py`만 비어 있지 않습니다).
+- **코어의 나머지 부분**(`core`, `sdk`, `ext`, `bridge`, `devtools`)은 `__init__.py`를 비워 두고, 각 모듈이 자기 `__all__`을 가집니다. 공개 진입점은 `motif.agent`, `motif.agent.sdk`, `motif.agent.app`이 내보냅니다(그래서 `sdk/__init__.py`는 비어 있지 않습니다).
+  - 예외: 한 모듈을 패키지로 나눴으면 그 패키지의 `__init__.py`가 사용자가 쓰는 공개 이름을 정렬된 `__all__`로 다시 내보내고, 문서는 패키지 경로로 import합니다(지금은 `core.effects`, `ext.integrations.otel`). `src` 안의 코드는 순환 import를 피하려고 이름을 정의한 하위 모듈에서 가져옵니다.
 - **팩**은 `packs/<그룹>/<팩>/`에 두고, 주제당 모듈 하나를 둡니다.
   - 모든 팩에 있는 것: `pyproject.toml`, `README.md`, `src/motif/packs/<팩>/__init__.py`(Pack 정의와 도구 등록), `py.typed`, `tests/`
   - 주제 모듈 외에 둘 수 있는 것:
@@ -208,7 +209,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 ## 4. 타입과 데이터
 
 - mypy strict를 통과합니다 [CI]. `# type: ignore`는 타입 정보가 없는 외부 라이브러리 import에만 씁니다. 타입을 좁히는 검사 함수는 `bool` 대신 `TypeGuard`를 돌려줍니다.
-  - 도달할 수 없는 코드는 오류입니다 [CI] `warn_unreachable`. 죽은 코드면 지우고, 실행 중에 정말 오는 값이면 타입을 넓힙니다. 받은 값을 다시 검사하는 함수(설정 `check`, 거부·검증 경로)는 매개변수를 `object`로 받습니다. 프로토콜 속성이 호출 가능한지, 다른 프로토콜도 만족하는지 볼 때는 `declared: object = value.attribute`처럼 `object`로 받아 검사합니다(mypy는 프로토콜 타입 값이 다른 프로토콜의 인스턴스일 수 없다고 보고 그 분기를 검사하지 않습니다).
+  - 도달할 수 없는 코드는 오류입니다 [CI] `warn_unreachable`. 죽은 코드면 지우고, 실행 중에 정말 오는 값이면 타입을 넓힙니다. 받은 값을 다시 검사하는 함수(설정 `check`, 거부·검증 경로)는 매개변수를 `object`로 받습니다.
 - 최신 문법을 씁니다: `X | None`과 PEP 695 제네릭 [CI] `UP`. 새 별칭은 `type X = ...`로 씁니다. `Clock = Callable[...]` 같은 기존 대입식 별칭은 런타임에 호출 타입으로도 쓰여 그대로 두고, 이 부분은 리뷰로 봅니다.
 - 값의 종류가 정해져 있으면 문자열 대신 타입으로 표현합니다.
   - 상태와 종류: `StrEnum`

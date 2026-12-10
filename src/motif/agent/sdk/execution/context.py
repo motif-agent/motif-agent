@@ -321,13 +321,16 @@ class Context:
         await self._audited_effect(operation, effect_id, refuse)
 
     async def _require_permission(self, permission: Permission) -> None:
-        denial = self._runtime.permission_denial(permission)
+        operation = self._operation(
+            OperationKind.INVOKE, permission.resource, permission.action, snapshot_of(None)
+        )
+        denial = self._runtime.permission_denial(operation)
         if denial is None:
             return
         await self._audit(
             AuditEventType.OPERATION_DENIED,
-            operation_id=_new_operation_id(),
-            parent_operation_id=self._scope_operation_id,
+            operation_id=operation.operation_id,
+            parent_operation_id=operation.parent_operation_id,
             target=f"permission:{permission.resource}.{permission.action}",
             reason_code=denial,
         )

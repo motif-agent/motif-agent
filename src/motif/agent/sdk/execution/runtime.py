@@ -71,7 +71,6 @@ from motif.agent.core.mediation.labels import (
     SecurityLabel,
     SignedLabel,
 )
-from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.policy.bundle import layer_to_json
 from motif.agent.core.policy.layers import PolicyLayer
@@ -760,8 +759,8 @@ class Runtime:
             basis = self._agent_scope.basis_for(agent_node_id)
         return self.policy_version, basis
 
-    def permission_denial(self, permission: Permission) -> str | None:
-        return self._security.permission_denial(permission)
+    def permission_denial(self, operation: Operation) -> str | None:
+        return self._security.permission_denial(operation)
 
     def security_report(self) -> SecurityReport:
         return build_security_report(self._security.protection_facts())

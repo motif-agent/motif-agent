@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from motif.agent.core.values import json_object, json_value
+from motif.agent.core.values import Refused, json_object, json_value
 
 
 def test_json_object_returns_the_object_form() -> None:
@@ -43,9 +43,25 @@ def test_a_refused_dataclass_field_is_named_by_its_path() -> None:
         (Decimal("-1.50"), "-1.50"),
         (Decimal("NaN"), "NaN"),
         (Decimal("1E+5000"), "1E+5000"),
+        (Decimal("1E+1000"), "1" + "0" * 1000),
+        (Decimal("1E+1001"), "1E+1001"),
     ],
 )
 def test_decimals_are_written_in_fixed_point_unless_the_exponent_is_huge(
     value: Decimal, text: str
 ) -> None:
     assert json_value(value) == text
+
+
+class Row(list[object]): ...
+
+
+def test_a_list_subclass_becomes_a_list_of_its_items() -> None:
+    assert json_value(Row([1, Decimal("2.5")])) == [1, "2.5"]
+
+
+def test_a_refusal_carries_its_reason_as_the_message() -> None:
+    refusal = Refused("bytes has no JSON form")
+    assert str(refusal) == "bytes has no JSON form"
+    assert refusal.reason == "bytes has no JSON form"
+    assert refusal.located == []

@@ -382,7 +382,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 속성 기반 테스트는 `hypothesis`로 씁니다. `settings(derandomize=True, database=None, deadline=None)`으로 매번 같은 입력을 돌리고 파일을 남기지 않습니다. 대상은 입력 범위가 넓고 성질로 말할 수 있는 코드입니다: JSON 왕복(`tests/core/test_core_properties.py`), 청크가 글자를 빠짐없이 덮음(`tests/blocks/test_blocks_properties.py`), 숫자 읽기(`test_ko_properties.py`), 상환표 합계(`test_finance_properties.py`).
 - 사람이 읽는 출력(추적 mermaid·JSON)은 골든 파일과 비교합니다: `tests/golden.py`의 `assert_golden`, 파일은 `tests/golden/`. 바꿀 때는 `MOTIF_UPDATE_GOLDEN=1`로 다시 쓰고 diff를 리뷰합니다. 실행마다 바뀌는 값(시간, ID)은 `ids_from(CountingIds())`와 치환으로 고정합니다.
 - 식별자가 들어가는 결과는 `ids_from(CountingIds(prefix=...))`로 고정해 비교합니다(6절).
-- 돌연변이 테스트: `make mutation`이 `mutmut`으로 `pyproject.toml`의 `[tool.mutmut]` 모듈(`core/digest.py`, `core/values.py`, `core/checks.py`, `core/text.py`)을 바꿔 보고 살아남은 돌연변이를 보여줍니다. 오래 걸려 CI에서는 돌리지 않고, 테스트를 보강할 때 씁니다. 결과는 `mutants/`(git 무시).
+- 돌연변이 테스트: `make mutation`이 `mutmut`으로 `pyproject.toml`의 `[tool.mutmut]` 모듈(`core/digest.py`, `core/values.py`, `core/checks.py`, `core/text.py`)을 바꿔 보고 살아남은 돌연변이를 보여줍니다. 오래 걸려 CI에서는 돌리지 않고, 테스트를 보강할 때 씁니다. 결과는 `mutants/`(git 무시). 지금 살아남는 16개는 결과가 같은 돌연변이입니다: 빠른 경로 조건(`converted`의 `kind is ...`), 같은 뜻의 인자(`"UTF-8"`, `allow_nan=None`, `ensure_ascii=None`, `format(..., "F")`), 거짓 값끼리의 교체, 생길 수 없는 토큰(`_check_depth`의 `"XX[{XX"`), 괄호 수가 정확히 256일 때의 경계.
 
 ## 12. 문서와 공개 글
 

@@ -12,7 +12,11 @@ import pytest
 
 from forking_support import in_forked_child
 from motif.agent.core.digest import canonical_json, digest_of_bytes, snapshot_of
-from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
+from motif.agent.core.effects.errors import (
+    EffectAlreadyRecorded,
+    IllegalTransition,
+    JournalUnavailable,
+)
 from motif.agent.core.effects.journal import EffectMeta, JournalWrite
 from motif.agent.core.effects.managed import ManagedEffect
 from motif.agent.core.effects.state import EffectState, RecoveryMode
@@ -132,8 +136,8 @@ def test_only_the_refused_writes_of_a_batch_fail(tmp_path: Path) -> None:
     )
     assert [type(outcome) for outcome in outcomes] == [
         type(None),
-        IllegalTransition,
-        IllegalTransition,
+        EffectAlreadyRecorded,
+        EffectAlreadyRecorded,
         IllegalTransition,
         KeyError,
         type(None),

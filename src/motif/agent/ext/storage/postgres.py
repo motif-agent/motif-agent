@@ -8,7 +8,11 @@ from contextlib import contextmanager
 from typing import Any
 
 from motif.agent.core.checks import require_count
-from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
+from motif.agent.core.effects.errors import (
+    EffectAlreadyRecorded,
+    IllegalTransition,
+    JournalUnavailable,
+)
 from motif.agent.core.effects.journal import EffectMeta
 from motif.agent.core.effects.state import (
     LEGAL_TRANSITIONS,
@@ -168,7 +172,7 @@ class PostgresEffectJournal:
                 ),
             )
             if cursor.rowcount != 1:
-                raise IllegalTransition(f"{MODULE}: effect: '{effect_id}' already has a record")
+                raise EffectAlreadyRecorded(effect_id, module=MODULE)
             self._record_step(cursor, effect_id, 1, EffectState.INTENT_RECORDED)
 
         self._transaction(write)

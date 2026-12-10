@@ -8,7 +8,7 @@ from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, precondition, rule
 
 from motif.agent.core.digest import snapshot_of
-from motif.agent.core.effects.errors import IllegalTransition
+from motif.agent.core.effects.errors import EffectAlreadyRecorded, IllegalTransition
 from motif.agent.core.effects.journal import (
     EffectJournal,
     EffectMeta,
@@ -114,7 +114,7 @@ class JournalMachine(RuleBasedStateMachine):
     @rule(name=st.sampled_from(NAMES), meta=st.sampled_from(METAS))
     def begin(self, name: str, meta: EffectMeta) -> None:
         if name in self.model.histories:
-            with pytest.raises(IllegalTransition, match="already has a record"):
+            with pytest.raises(EffectAlreadyRecorded, match="already has a record"):
                 self.journal.begin(self.named(name), meta)
             return
         self.journal.begin(self.named(name), meta)

@@ -8,6 +8,7 @@ from motif.agent.core.effects.access import JournalAccess
 from motif.agent.core.effects.dispatch import Attempt, Dispatcher
 from motif.agent.core.effects.errors import (
     AsyncHookRefused,
+    EffectAlreadyRecorded,
     EffectRecordExists,
     IllegalTransition,
     JournalUnavailable,
@@ -224,13 +225,11 @@ class ManagedEffect:
 
     async def _record_intent(
         self, effect_id: str, journal_id: str, meta: EffectMeta
-    ) -> IllegalTransition | None:
+    ) -> EffectAlreadyRecorded | None:
         """Record the intent under ``journal_id``; the refusal when that id already has a record."""
         try:
             await self._access.record(JournalWrite(journal_id, EffectState.INTENT_RECORDED, meta))
-        except EffectRecordExists:
-            raise
-        except IllegalTransition as taken:
+        except EffectAlreadyRecorded as taken:
             return taken
         except JournalUnavailable as error:
             annotate(error, effect_id, EffectCertainty.NOT_EXECUTED)

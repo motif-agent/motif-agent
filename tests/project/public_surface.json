@@ -1397,6 +1397,10 @@
    "kwargs:var_keyword"
   ],
   "DefinitelyNotExecuted": "callable",
+  "EffectAlreadyRecorded": [
+   "effect_id:positional_or_keyword",
+   "module:keyword_only"
+  ],
   "EffectCertainty": [
    "values:var_positional"
   ],
@@ -1526,6 +1530,10 @@
  "motif.agent.core.effects.errors": {
   "AsyncHookRefused": "callable",
   "DefinitelyNotExecuted": "callable",
+  "EffectAlreadyRecorded": [
+   "effect_id:positional_or_keyword",
+   "module:keyword_only"
+  ],
   "EffectRecordExists": [
    "effect_id:positional_or_keyword",
    "journal_id:keyword_only",

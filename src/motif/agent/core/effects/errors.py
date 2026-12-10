@@ -6,6 +6,14 @@ MODULE = "core/effects/errors.py"
 class IllegalTransition(Exception): ...
 
 
+class EffectAlreadyRecorded(IllegalTransition):
+    """A journal's refusal to begin an effect id it already holds."""
+
+    def __init__(self, effect_id: str, *, module: str) -> None:
+        super().__init__(f"{module}: effect: '{effect_id}' already has a record")
+        self.effect_id = effect_id
+
+
 class EffectRecordExists(IllegalTransition):
     def __init__(
         self,
@@ -63,6 +71,7 @@ def annotate(error: JournalUnavailable, effect_id: str, certainty: EffectCertain
 __all__ = [
     "AsyncHookRefused",
     "DefinitelyNotExecuted",
+    "EffectAlreadyRecorded",
     "EffectRecordExists",
     "IllegalTransition",
     "JournalUnavailable",

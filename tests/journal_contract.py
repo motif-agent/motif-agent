@@ -13,6 +13,7 @@ from journal_model_support import JournalMachine
 from motif.agent.core.digest import snapshot_of
 from motif.agent.core.effects.errors import (
     DefinitelyNotExecuted,
+    EffectAlreadyRecorded,
     EffectRecordExists,
     IllegalTransition,
     JournalUnavailable,
@@ -246,8 +247,9 @@ class JournalContract:
         assert journal.state_of("t1") is S.INTENT_RECORDED
         assert journal.history("t1") == (S.INTENT_RECORDED,)
         assert journal.meta_of("t1") == META
-        with pytest.raises(IllegalTransition, match="already has a record"):
+        with pytest.raises(EffectAlreadyRecorded, match="'t1' already has a record") as raised:
             journal.begin("t1", META)
+        assert raised.value.effect_id == "t1"
         assert journal.state_of("missing") is None
 
     @pytest.mark.parametrize(

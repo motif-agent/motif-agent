@@ -12,11 +12,11 @@ from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwarg
 from motif.agent import App
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.core.digest import UnverifiableValue, exact_json, snapshot_of
-from motif.agent.core.effects.errors import IllegalTransition
+from motif.agent.core.effects.errors import EffectRecordExists
 from motif.agent.core.effects.errors import ToolOutcomeUnconfirmed as CoreToolOutcomeUnconfirmed
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.outcome import EffectOutcome
-from motif.agent.core.effects.state import RecoveryMode
+from motif.agent.core.effects.state import EffectCertainty, RecoveryMode
 from motif.agent.core.mediation.kernel import Operation
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.sdk import (
@@ -604,20 +604,16 @@ async def test_health_reports_a_closed_audit_sink() -> None:
     assert "audit_closed" in health.detail
 
 
-class RecordExists(IllegalTransition):
-    def __init__(self, effect_id: str, journal_id: str, state: EffectState) -> None:
-        super().__init__("core/effects/errors.py: effect: record exists")
-        self.effect_id = effect_id
-        self.journal_id = journal_id
-        self.state = state
-        self.certainty = "confirmed" if state is EffectState.CONFIRMED else "unknown"
-
-
 async def test_a_tool_conflict_uses_the_state_the_core_conflict_carries(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def call(self: Context, *args: Any, effect_id: str, **kwargs: Any) -> Any:
-        raise RecordExists(effect_id, f"{effect_id}#2", EffectState.CONFIRMED)
+        raise EffectRecordExists(
+            effect_id,
+            journal_id=f"{effect_id}#2",
+            state=EffectState.CONFIRMED,
+            certainty=EffectCertainty.CONFIRMED,
+        )
 
     monkeypatch.setattr(Context, "call", call)
     runtime = Runtime.development(registered=[update])
@@ -625,7 +621,7 @@ async def test_a_tool_conflict_uses_the_state_the_core_conflict_carries(
         with pytest.raises(EffectIdConflict, match="already completed") as caught:
             await ctx.tool(update, "a", effect_id="fx-gen")
     assert (caught.value.state, caught.value.certainty) == (EffectState.CONFIRMED, "confirmed")
-    assert isinstance(caught.value.__cause__, RecordExists)
+    assert isinstance(caught.value.__cause__, EffectRecordExists)
 
 
 async def test_resolve_acts_on_the_latest_generation_of_an_effect() -> None:

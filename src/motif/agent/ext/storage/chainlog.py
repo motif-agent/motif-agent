@@ -276,6 +276,8 @@ class ChainLog(ABC):
             self._replay_line(index + 1, raw)
             offset += len(raw) + 1
         self._valid_end = offset
+        # Why: the next write truncates a torn tail; a lone line that does not start like a
+        # record may be another file at this path, so it is refused instead of cut.
         if partial_tail and not lines and not self._starts_a_record(partial_tail):
             raise self._corrupt(
                 1,
@@ -445,6 +447,8 @@ class ChainLog(ABC):
             raise
 
     def _commit_record(self, fields: Mapping[str, Any]) -> None:
+        # Why: the record is fsynced before the anchor moves, so a crash in between leaves
+        # one record ahead of the anchor; the policies allow that one and no more.
         self._commit_sealed(self._seal(fields))
         self._advance_anchor()
 

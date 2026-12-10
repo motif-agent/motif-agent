@@ -76,6 +76,8 @@ class Dispatcher:
         self, operation: Operation, payload: Snapshot, attempt: Attempt
     ) -> EffectOutcome:
         permit_id = await self._authorize(operation, attempt)
+        # Why: DISPATCHED is durable before the call leaves, so a crash at any later point
+        # recovers as UNKNOWN (maybe executed) and the call is never sent again as new.
         dispatch_by = await self._mark_dispatched(permit_id, attempt)
         return await self._dispatch(permit_id, payload, attempt, dispatch_by=dispatch_by)
 
@@ -93,6 +95,8 @@ class Dispatcher:
         """Record AUTHORIZED then DISPATCHED; the permit is cancelled when either fails."""
         try:
             await self._record_before_dispatch(attempt, EffectState.AUTHORIZED)
+            # Why: the deadline starts before DISPATCHED is written, so it ends no later than
+            # the one a durable journal stores; when others see it pass, no call can start here.
             dispatch_by = (
                 None if self._dispatch_limit is None else time.monotonic() + self._dispatch_limit
             )

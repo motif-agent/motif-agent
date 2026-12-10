@@ -101,11 +101,14 @@ def closing_path(history: Sequence[EffectState]) -> tuple[EffectState, ...]:
     if not history:
         return ()
     current = history[-1]
+    # Why: after DISPATCHED nobody knows whether the call left; closing it as not executed
+    # would let a retry run it twice.
     if current is EffectState.DISPATCHED:
         return (EffectState.UNKNOWN,)
     if current not in PRE_DISPATCH_STATES:
         return ()
     before = _settled_before_attempt(history)
+    # Why: a retry of an uncertain effect keeps its doubt; ABANDONED would read as never run.
     if before in UNCERTAIN_STATES:
         return (EffectState.DISPATCHED, EffectState.UNKNOWN)
     if before is EffectState.FAILED:

@@ -29,7 +29,7 @@ PR을 열기 전에 `make quality`를 실행합니다. 팩을 바꿨다면 `uv r
 | 5 | `cli` | `motif-agent` 명령(`python -m motif.agent.cli`) |
 
 - 위층을 꼭 써야 하면 `scripts/check_boundary.py`의 `ALLOWED_UPWARD`에 사유와 함께 적습니다. 쓰이지 않게 된 예외는 검사가 실패로 보고합니다.
-- `core`와 `ext`는 `sdk`를 import할 수 없으므로 자기 영역의 예외 기반 클래스를 둡니다(5절).
+- `core`는 `sdk`를 import할 수 없으므로 자기 영역의 예외 기반 클래스를 둡니다. `ext`는 2층이라 `sdk`를 import할 수 있지만(`ext/storage/anchor.py`, `ext/integrations/*`), 저장소·통합의 오류는 실행 오류가 아니므로 역시 영역별 기반 클래스를 둡니다(5절).
 
 ### 1.2 표준 블록과 Pack
 
@@ -115,7 +115,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `provider.py`: Provider(선택)
   - `__init__.py`: 정렬된 `__all__`로 공개 이름을 다시 내보냄
   - 블록 경로와 이름 규칙은 2절에 있습니다.
-- **코어의 나머지 부분**(`core`, `sdk`, `ext`, `bridge`, `devtools`)은 `__init__.py`를 비워 두고, 각 모듈이 자기 `__all__`을 가집니다. 공개 진입점은 `motif.agent`, `motif.agent.sdk`, `motif.agent.app`이 내보냅니다.
+- **코어의 나머지 부분**(`core`, `sdk`, `ext`, `bridge`, `devtools`)은 `__init__.py`를 비워 두고, 각 모듈이 자기 `__all__`을 가집니다. 공개 진입점은 `motif.agent`, `motif.agent.sdk`, `motif.agent.app`이 내보냅니다(그래서 `sdk/__init__.py`만 비어 있지 않습니다).
 - **팩**은 `packs/<그룹>/<팩>/`에 두고, 주제당 모듈 하나를 둡니다.
   - 모든 팩에 있는 것: `pyproject.toml`, `README.md`, `src/motif/packs/<팩>/__init__.py`(Pack 정의와 도구 등록), `py.typed`, `tests/`
   - 주제 모듈 외에 둘 수 있는 것:
@@ -135,11 +135,11 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | 분류 | 판정 | 자리 | 감사 기록 |
 |---|---|---|---|
 | A. 단순 모델 호출 | motif(블록, 레시피)가 프롬프트와 형식을 정하고 모델을 `요청 → 응답` 함수로 씀 | 계약은 `blocks/repository/model.py`(`ModelProvider`), 벤더 어댑터는 `ext/integrations/providers/`, 가장 낮은 호출은 `ctx.model` | `model_call` |
-| B. 모델 SDK 기능 활용 | 벤더 SDK가 요청과 루프(도구, 스트리밍 요청, 에이전트)를 만들고 motif는 HTTP만 중재 | `bridge/`: `transport`, `transport_httpx`, `bedrock_boto`, `proxy`, `ruleset*`, `anthropic`, `claude_agent` | `model_call` |
+| B. 모델 SDK 기능 활용 | 벤더 SDK가 요청과 루프(도구, 스트리밍 요청, 에이전트)를 만들고 motif는 HTTP만 중재 | `bridge/`: `transport`, `transport_httpx`, `bedrock_boto`, `proxy`, `ruleset*`, `anthropic`, `claude_agent`, 공통 부분(본문 상한, 대기 요청)은 `mediation` | `model_call` |
 | C. 외부 서비스 호출 | 모델이 아닌 HTTP 서비스(공시, 결제 등) | `bridge/http.py`의 `http.client(ctx, provider)` | `service_call` |
 
 - provider는 등록할 때 종류를 밝힙니다 [CI]: `app.provider(name, origins=[...], kind="model")`, 서비스는 `kind="service"`. 모델 호출과 서비스 호출은 권한·정책·감사에서 따로 다룹니다. 둘 다 데이터를 밖으로 내보내므로 레이블 검사에서는 공개(disclosure)로 봅니다.
-- B의 중재는 응답을 흘려 보내지 않고 버퍼링합니다. `transport`, `bedrock_boto`, `proxy`는 상류 응답을 끝까지(기본 32 MiB까지) 받아 기록한 뒤 SDK에 한 번에 돌려주므로, SDK가 스트리밍으로 요청해도 이벤트는 응답이 다 도착한 다음 한꺼번에 전달됩니다.
+- B의 중재는 응답을 흘려 보내지 않고 버퍼링합니다. `transport`, `bedrock_boto`, `proxy`는 상류 응답을 끝까지(기본 32 MiB까지, `bridge/mediation.DEFAULT_MEDIATED_BYTES`) 받아 기록한 뒤 SDK에 한 번에 돌려주므로, SDK가 스트리밍으로 요청해도 이벤트는 응답이 다 도착한 다음 한꺼번에 전달됩니다.
 - `Context`는 벤더를 모릅니다. 벤더 SDK 클라이언트는 `bridge`의 함수(`anthropic_client(ctx)`)로 만듭니다.
 - 모델 응답에서 JSON 객체를 찾는 일은 `core/digest.json_object_in` 하나로 합니다.
 - 도구 연동(MCP, LangChain 도구, Claude Agent 도구 이름)은 모델 호출이 아니라 `tool_call`입니다.
@@ -246,7 +246,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 인자와 설정이 잘못됨 → `ValueError`. 팩은 타입이 틀린 입력에도 `TypeError` 대신 `ValueError`를 씁니다.
   - `sdk`와 그 위층의 실행 오류 → `SdkError`의 하위 클래스
   - 블록에서 모델·Provider의 응답이 계약에 맞지 않음 → `<명사>Invalid(BlockInvalid)`
-  - `core`와 `ext`는 `sdk`를 import할 수 없으므로 영역별 기반 클래스(`PersistenceError` 등)를 `Exception`에서 만듭니다.
+  - `core`는 `sdk`를 import할 수 없으므로, `ext`는 저장소·통합의 오류가 `sdk`의 실행 오류가 아니므로 영역별 기반 클래스(`PersistenceError` 등)를 `Exception`에서 만듭니다.
   - 보안 판정 거부(`MediationDenied`, `ApprovalError`, `*Refused`)의 메시지는 snake_case 사유 코드(`dispatch_deadline_passed`)이고, 예외의 `.reason`에도 같은 값을 둡니다. 감사 기록과 테스트는 이 코드로 판정합니다.
   - 팩의 외부 서비스 응답 오류는 팩의 `ResponseError`로 냅니다.
 - `except` 안에서 다시 raise할 때는 항상 `from`을 씁니다. 안쪽 오류에 비밀이나 내부 세부가 있으면 `from None`을 씁니다.
@@ -353,7 +353,13 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 변경 가능한 기본 인자와 흔한 버그 패턴을 쓰지 않습니다 [CI].
 - 상대 import를 쓰지 않습니다 [CI].
 - `print`를 쓰지 않습니다 [CI]. CLI, 앱 배너, trace, fork 보고, scripts, tests만 예외입니다.
-- 주석을 쓰지 않습니다 [CI]. 도구 지시(`type:`, `noqa`, `pragma`, `fmt:`)만 허용합니다. `noqa`에는 코드와 사유를 적습니다(`# noqa: CODE -- 사유`) [CI]. 코어와 팩 모두 필수입니다. 사유는 그 예외가 왜 정당한지(예: "관측 실패는 기록만 하고 실행을 멈추지 않음", "검증 오류는 서명이 맞지 않는 것으로 봄")를 씁니다.
+- 주석은 코드가 하는 일을 설명하지 않습니다. 이름과 구조로 설명합니다 [CI]. 허용하는 주석은 둘입니다.
+  - 도구 지시(`type:`, `noqa`, `pragma`, `fmt:`)
+  - 정확히 `# Why: `로 시작하는 이유 주석. 코드만 읽어서는 틀리게 이해하기 쉬운 이유(안전 논증, 불변식, 의도한 특이점)만 한두 줄로 적습니다. 바로 아래 줄에 `# `로 이어 쓸 수 있습니다. 코드를 다시 말하는 주석은 리뷰에서 지웁니다.
+    - 좋은 예: `# Why: DISPATCHED is durable before the call leaves, so a crash at any later point recovers as UNKNOWN (maybe executed)` — 순서를 바꾸면 안 되는 이유
+    - 나쁜 예: `# Why: record DISPATCHED, then dispatch` — 코드가 하는 일의 반복
+  - 코어와 팩이 같은 규칙을 따릅니다.
+- `noqa`에는 코드와 사유를 적습니다(`# noqa: CODE -- 사유`) [CI]. 코어와 팩 모두 필수입니다. 사유는 그 예외가 왜 정당한지(예: "관측 실패는 기록만 하고 실행을 멈추지 않음", "검증 오류는 서명이 맞지 않는 것으로 봄")를 씁니다.
 - docstring은 한 줄입니다 [CI]. `_tools.py`만 예외입니다.
   - docstring에는 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 적습니다.
   - 사용 예는 `docs/`에 둡니다.
@@ -556,7 +562,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 | 규칙 | 범위 | 결과 |
 |---|---|---|
-| 주석 금지. 허용: `# noqa`, `# noqa: CODE[, CODE]`(+ ` -- 사유`), `# type: ignore[...]`, `# pragma: no cover`·`no branch`, `# fmt: off`·`on`·`skip`. 코드 없이 `# noqa -- 사유`만 쓰는 것은 안 됨 | `src`, `scripts`, `tests`, `packs` 전체 | 실패 |
+| 주석 금지. 허용: `# noqa`, `# noqa: CODE[, CODE]`(+ ` -- 사유`), `# type: ignore[...]`, `# pragma: no cover`·`no branch`, `# fmt: off`·`on`·`skip`, 그리고 `# Why: `(대소문자, 공백까지 정확히)로 시작해 내용이 있는 주석과, 그 바로 아래 줄들에 혼자 있는 `# <내용>` 주석. 코드 없이 `# noqa -- 사유`만 쓰는 것은 안 됨. 이유 주석이 코드를 되풀이하지 않는지는 리뷰로 봄 | `src`, `scripts`, `tests`, `packs` 전체 | 실패 |
 | docstring은 한 줄(`_tools.py` 제외) | 코어 `src`, 팩 소스 | 실패 |
 | `noqa`에 ` -- 사유` | 코어 `src`, 팩 소스 | 실패 |
 | `raise ValueError`·`TypeError`·`SdkError`의 문자열 메시지가 실제 모듈 경로(`sdk/naming.py`, `packs/ko/text.py` 등) + `: `로 시작. `{MODULE}:`, `{BLOCK}:`, `{module}:`, `{self.module}:`, `{policy.module}:`, `{source_file}:`, 경로 문자열 상수도 인정 | 코어 `src`, 팩 소스 | 실패 |
@@ -673,7 +679,8 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 설명과 README 첫 줄은 기존 팩과 같은 꼴입니다: `<title> <그룹> pack for motif-agent: <summary>`(`--title`, `--summary`).
   - `language` 팩은 `languages=["<팩>"]`, `locale` 팩은 `locales=["<팩 대문자>"]`와 `--languages`로 받은 `languages`를 적습니다(`locale` 팩은 `--languages`가 필수).
   - `locale`·`domain`·`governance` 팩에는 `glossary.py`와 그 테스트도 만듭니다.
-- 루트 `pyproject.toml`에 extra, `all`, uv source, dev 그룹, `mypy_path`를 더하고 `uv lock`, `uv sync`를 실행합니다.
+- `--shared`는 `pyproject.toml`에 `[tool.motif] shared = true`를 적고 `check_shared.py --link`와 같은 두 링크(`src/motif/packs/<팩>/_shared` → `packs/_shared/code`, `tests/shared` → `packs/_shared/tests`)를 만듭니다.
+- 루트 `pyproject.toml`에 extra, `all`, uv source, dev 그룹, `mypy_path`를 더하고 `uv lock`, `uv sync`를 실행합니다(`--no-lock`이면 건너뜀).
 
 ## 15. 알려진 예외
 

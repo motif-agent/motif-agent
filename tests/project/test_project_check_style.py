@@ -51,6 +51,51 @@ def test_comments_are_refused_but_tool_directives_pass(rooted: Path) -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    "comment",
+    [
+        "# Why: a crash after this write must read as possibly executed",
+        "    # Why: the anchor trails the log by at most one record",
+    ],
+)
+def test_a_why_comment_passes(rooted: Path, comment: str) -> None:
+    path = write(rooted, "a.py", f"x = 1\n{comment}\ny = 2  {comment.strip()}\n")
+    assert list(checker.comment_problems(path)) == []
+
+
+def test_a_why_comment_continues_on_the_comment_lines_right_below(rooted: Path) -> None:
+    path = write(
+        rooted,
+        "a.py",
+        "# Why: the first line\n"
+        "# and the second line\n"
+        "#   indented on\n"
+        "x = 1\n"
+        "# a stray note\n"
+        "y = 2  # Why: trailing\n"
+        "# is not continued\n"
+        "# Why: one\n"
+        "\n"
+        "# after a blank line\n",
+    )
+    assert [problem.split(": ")[0] for problem in checker.comment_problems(path)] == [
+        "a.py:3",
+        "a.py:5",
+        "a.py:7",
+        "a.py:10",
+    ]
+
+
+@pytest.mark.parametrize(
+    "comment",
+    ["# why: lower case", "# Why:no space", "# Why: ", "# Why", "# Reason: other word", "#Why: x"],
+)
+def test_a_comment_that_is_not_an_exact_why_is_refused(rooted: Path, comment: str) -> None:
+    path = write(rooted, "a.py", f"x = 1  {comment}\n")
+    [reported] = checker.comment_problems(path)
+    assert reported.startswith("a.py:1: a comment") and "'# Why: ...'" in reported
+
+
 def test_docstrings_are_one_line_except_tool_descriptions(rooted: Path) -> None:
     body = '"""One line."""\n\n\ndef f() -> None:\n    """Two\n\n    lines."""\n'
     assert len(list(checker.docstring_problems(write(rooted, "m.py", body)))) == 1

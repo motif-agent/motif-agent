@@ -54,6 +54,8 @@ class FileHeadAnchor:
         self._last_seen = stored
         self._synchronized = True
         floor = 0 if stored is None else stored.anchor.sequence
+        # Why: the MAC cannot tell an older genuine anchor from the latest; only an external
+        # counter catches the log and its anchor file rolled back together.
         if self._counter is not None and self._counter.current() > floor:
             raise AnchorRegression(
                 f"{MODULE}: {self._path}: anchor sequence {floor} is behind the external "
@@ -85,6 +87,8 @@ class FileHeadAnchor:
             Anchor(sequence, head_hash), previous_mac, self._mac(sequence, head_hash, previous_mac)
         )
         self._replace_atomically(stored)
+        # Why: the counter moves after the file, so a crash in between leaves it behind the
+        # file, which load accepts; the other order would refuse a genuine anchor.
         if self._counter is not None and sequence > 0:
             self._counter.advance_to(sequence)
 

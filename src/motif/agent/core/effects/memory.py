@@ -98,6 +98,8 @@ class InMemoryJournal:
         return self._max_settled
 
     def _in_generation_chain(self, effect_id: str) -> bool:
+        # Why: effect_slot walks generations from the base id and stops at the first gap;
+        # forgetting a member hides the newer ones and lets the same intent run again.
         return GENERATION_SEPARATOR in effect_id or (generation_id(effect_id, 1) in self._histories)
 
     def _forget(self, effect_id: str) -> None:

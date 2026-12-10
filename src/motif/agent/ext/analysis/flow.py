@@ -3,16 +3,12 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from motif.viewer.analysis import (
-    Certainty as Certainty,
-)
-from motif.viewer.analysis import (
-    resolve,
-)
+from motif.viewer.analysis import resolve
 
 PARALLEL_METHOD = "parallel"
 PARALLEL_ARGUMENT_REASON = "parallel arguments must be call expressions, lambdas or plain names"
 SPREADABLE_NODES = (ast.List, ast.Tuple, ast.ListComp, ast.GeneratorExp)
+UNFOLLOWED_BINDING_STORES = 2
 
 Resolver = Callable[[tuple[str, ...]], object | None]
 
@@ -115,7 +111,7 @@ class _Scope:
                 counter[node.id] += 1
             for name in other_bound_names(node):
                 if name is not None:
-                    self._stores[name] += 2
+                    self._stores[name] += UNFOLLOWED_BINDING_STORES
 
     def run(self, statements: Sequence[ast.stmt], visible: Mapping[str, _Binding]) -> None:
         known = dict(visible)
@@ -225,3 +221,13 @@ def resolver_for(function: object) -> Resolver:
         return value if resolved else None
 
     return resolver
+
+
+__all__ = [
+    "Execution",
+    "Resolver",
+    "execution_of",
+    "other_bound_names",
+    "parallel_receiver",
+    "resolver_for",
+]

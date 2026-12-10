@@ -20,7 +20,6 @@ MODULE = "ext/audit/asynchronous.py"
 DEFAULT_WRITE_TIMEOUT_SECONDS = 30.0
 DEFAULT_MAX_PENDING = 1024
 DEFAULT_MAX_BATCH = 256
-_INHERITED_STORES: list[SqliteAuditSink] = []
 
 
 @dataclass(eq=False)
@@ -363,12 +362,10 @@ class AsyncSqliteAuditSink(ThreadedAuditSink):
         return self._store.events_for_run(run_id)
 
     def _renew_inner_in_child(self) -> None:
-        inherited = self._store
-        if self._closed or str(inherited.path) == IN_MEMORY_DATABASE:
+        if self._closed or str(self._store.path) == IN_MEMORY_DATABASE:
             return
-        _INHERITED_STORES.append(inherited)
         try:
-            store = SqliteAuditSink(inherited.path)
+            store = SqliteAuditSink(self._store.path)
         except AuditUnavailable as error:
             self._failure = error
             return
@@ -400,3 +397,12 @@ class AsyncOutboxAuditSink(ThreadedAuditSink):
 
     def pending_bytes(self) -> int:
         return self._outbox.pending_bytes()
+
+
+__all__ = [
+    "DEFAULT_WRITE_TIMEOUT_SECONDS",
+    "AsyncJsonlAuditSink",
+    "AsyncOutboxAuditSink",
+    "AsyncSqliteAuditSink",
+    "ThreadedAuditSink",
+]

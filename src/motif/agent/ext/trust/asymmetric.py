@@ -3,7 +3,8 @@ import threading
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import TYPE_CHECKING
+from types import ModuleType
+from typing import TYPE_CHECKING, cast
 
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.signing import FIXED_KEY_STATE
@@ -33,91 +34,73 @@ class AsymmetricUnavailable(Exception):
 class KeyRingError(Exception): ...
 
 
-def _require_cryptography() -> None:
+def _cryptography() -> tuple[ModuleType, ModuleType]:
+    """Import ed25519 and serialization late, so this module imports without the extra."""
     try:
-        import cryptography.hazmat.primitives.asymmetric.ed25519
-        import cryptography.hazmat.primitives.serialization  # noqa: F401 -- imported only to prove the extra is installed
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ed25519
     except ImportError as error:
         raise AsymmetricUnavailable() from error
+    return ed25519, serialization
 
 
 def generate_private_key() -> "Ed25519PrivateKey":
-    _require_cryptography()
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
-    return Ed25519PrivateKey.generate()
+    ed25519, _ = _cryptography()
+    return cast("Ed25519PrivateKey", ed25519.Ed25519PrivateKey.generate())
 
 
 def private_key_to_raw(private_key: "Ed25519PrivateKey") -> bytes:
-    _require_cryptography()
-    from cryptography.hazmat.primitives.serialization import (
-        Encoding,
-        NoEncryption,
-        PrivateFormat,
+    _, serialization = _cryptography()
+    return private_key.private_bytes(
+        serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption()
     )
-
-    return private_key.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())
 
 
 def private_key_from_raw(raw: bytes) -> "Ed25519PrivateKey":
-    _require_cryptography()
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
-    return Ed25519PrivateKey.from_private_bytes(raw)
+    ed25519, _ = _cryptography()
+    return cast("Ed25519PrivateKey", ed25519.Ed25519PrivateKey.from_private_bytes(raw))
 
 
 def private_key_to_pem(private_key: "Ed25519PrivateKey") -> bytes:
-    _require_cryptography()
-    from cryptography.hazmat.primitives.serialization import (
-        Encoding,
-        NoEncryption,
-        PrivateFormat,
+    _, serialization = _cryptography()
+    return private_key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
     )
-
-    return private_key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
 
 
 def private_key_from_pem(pem: bytes) -> "Ed25519PrivateKey":
-    _require_cryptography()
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-    from cryptography.hazmat.primitives.serialization import load_pem_private_key
-
-    loaded = load_pem_private_key(pem, password=None)
-    if not isinstance(loaded, Ed25519PrivateKey):
+    ed25519, serialization = _cryptography()
+    loaded = serialization.load_pem_private_key(pem, password=None)
+    if not isinstance(loaded, ed25519.Ed25519PrivateKey):
         raise ValueError(f"{MODULE}: pem: not an Ed25519 private key")
-    return loaded
+    return cast("Ed25519PrivateKey", loaded)
 
 
 def public_key_to_raw(public_key: "Ed25519PublicKey") -> bytes:
-    _require_cryptography()
-    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-
-    return public_key.public_bytes(Encoding.Raw, PublicFormat.Raw)
+    _, serialization = _cryptography()
+    return public_key.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
 
 
 def public_key_from_raw(raw: bytes) -> "Ed25519PublicKey":
-    _require_cryptography()
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-
-    return Ed25519PublicKey.from_public_bytes(raw)
+    ed25519, _ = _cryptography()
+    return cast("Ed25519PublicKey", ed25519.Ed25519PublicKey.from_public_bytes(raw))
 
 
 def public_key_to_pem(public_key: "Ed25519PublicKey") -> bytes:
-    _require_cryptography()
-    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-
-    return public_key.public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+    _, serialization = _cryptography()
+    return public_key.public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    )
 
 
 def public_key_from_pem(pem: bytes) -> "Ed25519PublicKey":
-    _require_cryptography()
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-    from cryptography.hazmat.primitives.serialization import load_pem_public_key
-
-    loaded = load_pem_public_key(pem)
-    if not isinstance(loaded, Ed25519PublicKey):
+    ed25519, serialization = _cryptography()
+    loaded = serialization.load_pem_public_key(pem)
+    if not isinstance(loaded, ed25519.Ed25519PublicKey):
         raise ValueError(f"{MODULE}: pem: not an Ed25519 public key")
-    return loaded
+    return cast("Ed25519PublicKey", loaded)
 
 
 def _check_key_id(key_id: str) -> None:
@@ -314,3 +297,28 @@ def _in_validity_window(entry: KeyEntry, now: datetime) -> bool:
     if now < entry.not_before:
         return False
     return entry.not_after is None or now < entry.not_after
+
+
+__all__ = [
+    "DOMAIN_PREFIX",
+    "ED25519_V1",
+    "AsymmetricUnavailable",
+    "Ed25519Signer",
+    "Ed25519Verifier",
+    "KeyEntry",
+    "KeyRing",
+    "KeyRingError",
+    "KeyRingVerifier",
+    "ParsedTag",
+    "generate_private_key",
+    "parse_tag",
+    "private_key_from_pem",
+    "private_key_from_raw",
+    "private_key_to_pem",
+    "private_key_to_raw",
+    "public_key_from_pem",
+    "public_key_from_raw",
+    "public_key_to_pem",
+    "public_key_to_raw",
+    "signed_message",
+]

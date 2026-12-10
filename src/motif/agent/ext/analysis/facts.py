@@ -9,9 +9,7 @@ from types import MappingProxyType
 from typing import Any
 
 from motif.viewer.analysis import (
-    Certainty as Certainty,
-)
-from motif.viewer.analysis import (
+    Certainty,
     FunctionNode,
     dotted_path,
     first_line_of,
@@ -612,3 +610,25 @@ def facts_of(agent: Callable[..., Any]) -> AgentFacts:
         resolver_for(found.function),
         first_line=found.first_line,
     )
+
+
+__all__ = [
+    "AWAITABLE_FACT_KINDS",
+    "CORE_CONTEXT_METHODS",
+    "DECLARED_API_METHODS",
+    "FOLLOWED_HELPER_DEPTH",
+    "ROUTE_FACT_KINDS",
+    "AgentFacts",
+    "AnalysisError",
+    "CallFact",
+    "Certainty",
+    "EdgeKind",
+    "FactCollector",
+    "FactKind",
+    "FunctionSource",
+    "SourceLocation",
+    "facts_from_source",
+    "facts_of",
+    "function_source",
+    "module_string_constants",
+]

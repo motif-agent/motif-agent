@@ -51,8 +51,6 @@ EMBEDDING_RESERVED_OPTIONS = frozenset({"model", "input"})
 
 DEFAULT_TIMEOUT_SECONDS = 60.0
 
-__all__ = ["ModelRefused", "openai_client", "openai_completion", "openai_embedding"]
-
 
 def openai_client(
     *,
@@ -111,3 +109,6 @@ def openai_embedding(
         return with_usage(vectors, response.usage.prompt_tokens, 0)
 
     return embed
+
+
+__all__ = ["ModelRefused", "openai_client", "openai_completion", "openai_embedding"]

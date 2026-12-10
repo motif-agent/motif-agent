@@ -71,7 +71,7 @@ class FileReplayGuard:
         expected_log_id: str | None = None,
         max_entries: int = DEFAULT_REPLAY_MAX_ENTRIES,
     ) -> None:
-        require_replay_limits("ext/replay/guard.py", max_entries)
+        require_replay_limits(MODULE, max_entries)
         if expected_log_id is not None and state_mode is not StateMode.RESTORE:
             raise ValueError(f"{MODULE}: expected_log_id: requires state_mode=restore")
         self._state_log = state_log
@@ -180,15 +180,11 @@ class FileReplayGuard:
             )
         if set(record) != CONSUME_FIELDS:
             raise ValueError(f"{MODULE}: unknown record shape")
-        key = require_text("ext/replay/guard.py", "text", record["key"])
-        if not replay_entry_fits(
-            key, require_text("ext/replay/guard.py", "text", record["run_id"])
-        ):
+        key = require_text(MODULE, "key", record["key"])
+        if not replay_entry_fits(key, require_text(MODULE, "run_id", record["run_id"])):
             raise ValueError(f"{MODULE}: consume record entry exceeds the replay entry bound")
         observed_at = _aware(
-            datetime.fromisoformat(
-                require_text("ext/replay/guard.py", "text", record["observed_at"])
-            )
+            datetime.fromisoformat(require_text(MODULE, "observed_at", record["observed_at"]))
         )
         earlier = self._consumed.get(key)
         if earlier is not None and self._is_live(earlier, observed_at):
@@ -197,10 +193,11 @@ class FileReplayGuard:
             raise ValueError(f"{MODULE}: observed_at decreases along the log")
         self._high_water = observed_at
         self._consumed[key] = Consumption(
-            require_text("ext/replay/guard.py", "text", record["run_id"]),
+            require_text(MODULE, "run_id", record["run_id"]),
             _aware(
-                datetime.fromisoformat(
-                    require_text("ext/replay/guard.py", "text", record["expires_at"])
-                )
+                datetime.fromisoformat(require_text(MODULE, "expires_at", record["expires_at"]))
             ),
         )
+
+
+__all__ = ["Consumption", "FileReplayGuard", "ReplayStateInvalid", "ReplayStateLog"]

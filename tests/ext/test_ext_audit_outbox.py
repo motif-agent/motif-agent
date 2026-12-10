@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from motif.agent.core.audit import AuditEvent, AuditEventType, AuditUnavailable
-from motif.agent.ext.audit import outbox as audit_outbox
+from motif.agent.ext import fileio
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.ext.audit.outbox import OutboxShipper, offset_path, quarantine_path
 
@@ -50,9 +50,9 @@ def test_the_offset_replace_is_made_durable(
     path = tmp_path / "audit.jsonl"
     JsonlAuditSink(path).append(event(1))
     synced: list[Path] = []
-    monkeypatch.setattr(audit_outbox, "fsync_directory", synced.append, raising=False)
+    monkeypatch.setattr(fileio, "fsync_directory", synced.append)
     OutboxShipper(path, lambda records: None).ship_once()
-    assert synced == [tmp_path.resolve()]
+    assert synced == [tmp_path]
 
 
 def test_concurrent_shippers_do_not_ship_a_record_twice(tmp_path: Path) -> None:

@@ -82,6 +82,10 @@ def _stored_state(value: Any) -> EffectState:
         ) from error
 
 
+def _milliseconds(seconds: float) -> int:
+    return max(1, int(seconds * 1000))
+
+
 class PostgresEffectJournal:
     blocking = True
     process_local = False
@@ -96,7 +100,9 @@ class PostgresEffectJournal:
         connect_timeout_seconds: int = DEFAULT_CONNECT_TIMEOUT_SECONDS,
         renew_interval_seconds: float | None = None,
         max_dispatch_seconds: float | None = None,
+        statement_timeout_seconds: float | None = None,
     ) -> None:
+        """Lock waits stop at the renew interval, and statements too unless given their own."""
         if owner_id is not None and not owner_id:
             raise ValueError(f"{MODULE}: owner_id: must not be empty")
         if lease_seconds <= 0:
@@ -108,6 +114,11 @@ class PostgresEffectJournal:
             raise ValueError(
                 f"{MODULE}: renew_interval_seconds: must be positive and below lease_seconds"
             )
+        statement_timeout = (
+            renew_interval if statement_timeout_seconds is None else statement_timeout_seconds
+        )
+        if statement_timeout <= 0:
+            raise ValueError(f"{MODULE}: statement_timeout_seconds: must be positive")
         require_count(MODULE, "max_listed", max_listed, at_least=1)
         if max_dispatch_seconds is not None and max_dispatch_seconds <= 0:
             raise ValueError(f"{MODULE}: max_dispatch_seconds: must be positive")
@@ -121,6 +132,7 @@ class PostgresEffectJournal:
         self._max_listed = max_listed
         self._connect_timeout_seconds = connect_timeout_seconds
         self._renew_interval = renew_interval
+        self._statement_timeout = statement_timeout
         self._lock = threading.Lock()
         self._renewal_lock = threading.Lock()
         self._renewer: threading.Thread | None = None
@@ -403,10 +415,11 @@ class PostgresEffectJournal:
             connection = psycopg.connect(
                 self._dsn, autocommit=True, connect_timeout=self._connect_timeout_seconds
             )
-            waited = max(1, int(self._renew_interval * 1000))
             try:
-                connection.execute(f"SET lock_timeout = {waited}")
-                connection.execute(f"SET statement_timeout = {waited}")
+                connection.execute(f"SET lock_timeout = {_milliseconds(self._renew_interval)}")
+                connection.execute(
+                    f"SET statement_timeout = {_milliseconds(self._statement_timeout)}"
+                )
             except BaseException:
                 connection.close()
                 raise
@@ -417,3 +430,6 @@ class PostgresEffectJournal:
         if self._connection is not None:
             self._connection.close()
         self._connection = None
+
+
+__all__ = ["SCHEMA_SQL", "PostgresEffectJournal", "create_schema", "generated_owner_id"]

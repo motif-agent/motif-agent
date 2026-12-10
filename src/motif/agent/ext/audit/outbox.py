@@ -9,7 +9,6 @@ from motif.agent.core.digest import strict_json
 from motif.agent.ext.fileio import (
     NotOwnFile,
     append_owned,
-    fsync_directory,
     lock_exclusive,
     lock_shared,
     open_or_create_owned,
@@ -219,7 +218,6 @@ class OutboxShipper:
 
     def _record_offset(self, offset: int) -> None:
         replace_file(offset_path(self._path), str(offset).encode("ascii"), ".shipped-")
-        fsync_directory(self._path.resolve().parent)
 
     def _rotate_if_shipped(self) -> None:
         """Truncate before resetting the offset, so a crash between them never ships twice."""
@@ -235,3 +233,14 @@ class OutboxShipper:
             self._record_offset(0)
         finally:
             os.close(descriptor)
+
+
+__all__ = [
+    "InsertRecords",
+    "LocalAuditLog",
+    "OutboxAuditSink",
+    "OutboxShipper",
+    "offset_path",
+    "quarantine_path",
+    "shipped_offset",
+]

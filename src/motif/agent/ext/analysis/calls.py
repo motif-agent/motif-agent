@@ -4,9 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.viewer.analysis import (
-    Certainty as Certainty,
-)
-from motif.viewer.analysis import (
+    Certainty,
     FunctionNode,
     conditional_calls,
     dotted_path,
@@ -22,6 +20,8 @@ from motif.agent.ext.analysis.facts import (
     module_string_constants,
 )
 from motif.agent.ext.analysis.flow import Execution, Resolver, execution_of, resolver_for
+
+MODULE = "ext/analysis/calls.py"
 
 
 @dataclass(frozen=True)
@@ -103,7 +103,7 @@ def _find_function(tree: ast.Module, name: str, first_line: int | None, file: st
     node = find_function(tree, name, first_line)
     if node is not None:
         return node
-    raise AnalysisError(f"ext/analysis/facts.py: {file}: function '{name}' not found")
+    raise AnalysisError(f"{MODULE}: {file}: function '{name}' not found")
 
 
 def _is_instance_method(tree: ast.Module, function: FunctionNode) -> bool:
@@ -155,3 +155,6 @@ def call_graph_facts(
         verification_calls=verification_calls,
         resolver=resolver_for(found.function),
     )
+
+
+__all__ = ["CallSite", "call_graph_facts", "call_sites_from_source"]

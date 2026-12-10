@@ -41,27 +41,24 @@ class JsonlAuditSink:
         return self._path
 
     def append(self, event: AuditEvent) -> None:
-        self._append_durably("append", (_encoded(event),))
+        self._append("append", (_encoded(event),))
 
     def append_many(self, events: Sequence[AuditEvent]) -> None:
         lines = tuple(_encoded(event) for event in events)
         if lines:
-            self._append_durably("append_many", lines)
+            self._append("append_many", lines)
 
-    def _append_durably(self, action: str, lines: Sequence[bytes]) -> None:
+    def _append(self, action: str, lines: Sequence[bytes]) -> None:
         try:
-            self._append_lines(action, b"".join(lines))
+            append_owned(
+                self._path,
+                b"".join(lines),
+                durable=self._durable,
+                lock_seconds=LOCK_WAIT_SECONDS,
+                line_end=LINE_END,
+            )
         except OSError as error:
             raise AuditUnavailable(f"{MODULE}: {action}: {self._path}: {error}") from error
-
-    def _append_lines(self, action: str, data: bytes) -> None:
-        append_owned(
-            self._path,
-            data,
-            durable=self._durable,
-            lock_seconds=LOCK_WAIT_SECONDS,
-            line_end=LINE_END,
-        )
 
 
 def _encoded(event: AuditEvent) -> bytes:
@@ -119,3 +116,6 @@ def read_audit_log(path: str | Path, *, max_bytes: int = DEFAULT_MAX_LOG_BYTES) 
 
 def events_for_run(path: str | Path, run_id: str) -> tuple[AuditEvent, ...]:
     return tuple(event for event in read_audit_log(path).events if event.run_id == run_id)
+
+
+__all__ = ["AuditLogRead", "JsonlAuditSink", "events_for_run", "read_audit_log"]

@@ -401,7 +401,7 @@ LATER = T0 + timedelta(hours=1)
             [{k: v for k, v in consume("k", "r", LATER, T0).items() if k != "observed_at"}],
             "predates clock tracking",
         ),
-        ([{**consume("k", "r", LATER, T0), "key": 1}], "text: must be a string"),
+        ([{**consume("k", "r", LATER, T0), "key": 1}], "key: must be a string"),
         ([consume("k" * 600, "r", LATER, T0)], "exceeds the replay entry bound"),
         ([{**consume("k", "r", LATER, T0), "observed_at": "2026-01-01T00:00:00"}], "no time zone"),
         ([consume("k", "r", LATER, T0), consume("k", "s", LATER, T0)], "proof consumed twice"),

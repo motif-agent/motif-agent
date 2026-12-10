@@ -18,16 +18,14 @@ from motif.agent.ext.analysis.facts import (
 
 MODULE = "ext/analysis/analyzer.py"
 
-_UNDERSTOOD_NAMES = CORE_CONTEXT_METHODS
-UNDERSTOOD_CALLS_TEXT = f"{', '.join(_UNDERSTOOD_NAMES[:-1])} and {_UNDERSTOOD_NAMES[-1]}"
+UNDERSTOOD_CALLS_TEXT = f"{', '.join(CORE_CONTEXT_METHODS[:-1])} and {CORE_CONTEXT_METHODS[-1]}"
 
 ANALYSIS_ASSUMPTIONS = (
     f"{MODULE}: scope: only calls on the first parameter of the agent function are understood",
     f"{MODULE}: scope: understood calls are {UNDERSTOOD_CALLS_TEXT}; "
     "read and reading run_id are ignored",
     f"{MODULE}: await: only a call that is the direct operand of await counts as executed",
-    f"{MODULE}: variables: a call assigned to a name exactly once and used exactly "
-    "once, "
+    f"{MODULE}: variables: a call assigned to a name exactly once and used exactly once, "
     "by await or as a parallel argument, counts as executed; lists, tuples and comprehensions "
     "assigned the same way are followed through a starred parallel argument",
     f"{MODULE}: arguments: string literals, module-level string constants and "
@@ -36,8 +34,7 @@ ANALYSIS_ASSUMPTIONS = (
     f"{MODULE}: helpers: module-level functions receiving the context are followed "
     f"to depth {FOLLOWED_HELPER_DEPTH}",
     f"{MODULE}: escapes: any other use of the context is recorded as unresolved",
-    f"{MODULE}: declared API: {', '.join(DECLARED_API_METHODS)} are understood "
-    "when their "
+    f"{MODULE}: declared API: {', '.join(DECLARED_API_METHODS)} are understood when their "
     "target is a registered tool, an agent or a literal model name that resolves statically; "
     "parallel runs the calls and lambdas it is given; a direct call of an agent with the "
     "context is recorded as agent_call and stays in the same run, delegate opens a child run",
@@ -290,3 +287,14 @@ def check(
     findings.extend(_release_findings(facts, requires_release))
     findings.extend(_required_dimension_findings(facts, configuration))
     return AnalysisReport(facts.agent_name, tuple(findings), ANALYSIS_ASSUMPTIONS)
+
+
+__all__ = [
+    "ANALYSIS_ASSUMPTIONS",
+    "AnalysisConfiguration",
+    "AnalysisReport",
+    "AnalysisStatus",
+    "DimensionRegistryView",
+    "Finding",
+    "check",
+]

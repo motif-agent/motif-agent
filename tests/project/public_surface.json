@@ -5118,6 +5118,85 @@
    "calls:keyword_only="
   ]
  },
+ "motif.packs.cn": {
+  "identifier": "module",
+  "pack": [
+   "group:locale",
+   "tool:cn.identifier.detect",
+   "tool:cn.identifier.mask",
+   "tool:cn.identifier.validate",
+   "tool:cn.phone.format",
+   "tool:cn.phone.parse",
+   "tool:cn.phone.validate",
+   "tool:cn.postal.validate"
+  ],
+  "patterns": "module",
+  "phone": "module",
+  "postal": "module",
+  "profile": [
+   "setting:pii.patterns"
+  ]
+ },
+ "motif.packs.cn.glossary": {
+  "AVOID": "mappingproxy",
+  "TERMS": "mappingproxy"
+ },
+ "motif.packs.cn.identifier": {
+  "Identifier": [
+   "kind:positional_or_keyword",
+   "value:positional_or_keyword",
+   "valid:positional_or_keyword",
+   "start:positional_or_keyword",
+   "end:positional_or_keyword"
+  ],
+  "KINDS": "tuple",
+  "Kind": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "detect": [
+   "text:positional_or_keyword"
+  ],
+  "mask": [
+   "value:positional_or_keyword",
+   "kind:positional_or_keyword"
+  ],
+  "validate": [
+   "value:positional_or_keyword",
+   "kind:positional_or_keyword"
+  ]
+ },
+ "motif.packs.cn.patterns": {
+  "CHINESE_PATTERNS": "mappingproxy",
+  "PATTERNS": "mappingproxy"
+ },
+ "motif.packs.cn.phone": {
+  "Kind": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "Phone": [
+   "kind:positional_or_keyword",
+   "area:positional_or_keyword",
+   "number:positional_or_keyword",
+   "value:positional_or_keyword"
+  ],
+  "format": [
+   "text:positional_or_keyword",
+   "international:keyword_only="
+  ],
+  "parse": [
+   "text:positional_or_keyword"
+  ],
+  "validate": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.cn.postal": {
+  "validate": [
+   "value:positional_or_keyword"
+  ]
+ },
  "motif.packs.dart": {
   "KeyTransport": [
    "key:positional_or_keyword=",
@@ -5572,6 +5651,88 @@
   ],
   "validate": [
    "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.us": {
+  "identifier": "module",
+  "pack": [
+   "group:locale",
+   "tool:us.identifier.detect",
+   "tool:us.identifier.mask",
+   "tool:us.identifier.validate",
+   "tool:us.phone.format",
+   "tool:us.phone.parse",
+   "tool:us.phone.validate",
+   "tool:us.postal.validate",
+   "tool:us.routing.validate"
+  ],
+  "patterns": "module",
+  "phone": "module",
+  "postal": "module",
+  "profile": [
+   "setting:pii.patterns"
+  ],
+  "routing": "module"
+ },
+ "motif.packs.us.glossary": {
+  "AVOID": "mappingproxy",
+  "TERMS": "mappingproxy"
+ },
+ "motif.packs.us.identifier": {
+  "Identifier": [
+   "kind:positional_or_keyword",
+   "value:positional_or_keyword",
+   "valid:positional_or_keyword",
+   "start:positional_or_keyword",
+   "end:positional_or_keyword"
+  ],
+  "KINDS": "tuple",
+  "Kind": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "detect": [
+   "text:positional_or_keyword"
+  ],
+  "mask": [
+   "value:positional_or_keyword",
+   "kind:positional_or_keyword"
+  ],
+  "validate": [
+   "value:positional_or_keyword",
+   "kind:positional_or_keyword"
+  ]
+ },
+ "motif.packs.us.patterns": {
+  "PATTERNS": "mappingproxy",
+  "US_PATTERNS": "mappingproxy"
+ },
+ "motif.packs.us.phone": {
+  "Phone": [
+   "area:positional_or_keyword",
+   "exchange:positional_or_keyword",
+   "line:positional_or_keyword",
+   "value:positional_or_keyword"
+  ],
+  "format": [
+   "text:positional_or_keyword",
+   "international:keyword_only="
+  ],
+  "parse": [
+   "text:positional_or_keyword"
+  ],
+  "validate": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.us.postal": {
+  "validate": [
+   "value:positional_or_keyword"
+  ]
+ },
+ "motif.packs.us.routing": {
+  "validate": [
+   "value:positional_or_keyword"
   ]
  },
  "motif.packs.zh": {

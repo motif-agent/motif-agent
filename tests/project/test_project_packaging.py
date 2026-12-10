@@ -35,7 +35,7 @@ def test_motif_and_motif_packs_stay_shared_namespace_packages() -> None:
     assert not list((ROOT / "src" / "motif" / "packs").rglob("*.py"))
 
 
-def test_the_workspace_holds_the_seven_packs_in_their_groups() -> None:
+def test_the_workspace_holds_the_packs_in_their_groups() -> None:
     assert [(pack.group, pack.name) for pack in PACKS] == [
         ("domain", "finance"),
         ("format", "hwpx"),
@@ -43,7 +43,9 @@ def test_the_workspace_holds_the_seven_packs_in_their_groups() -> None:
         ("language", "en"),
         ("language", "ko"),
         ("language", "zh"),
+        ("locale", "cn"),
         ("locale", "kr"),
+        ("locale", "us"),
     ]
 
 

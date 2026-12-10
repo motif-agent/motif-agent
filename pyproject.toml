@@ -262,7 +262,7 @@ pytest_add_cli_args = ["-p", "no:randomly", "-q", "-x"]
 paths = ["src", "packs", "tests", "scripts"]
 exclude = ["mutants/"]
 min_confidence = 60
-ignore_decorators = ["@pytest.fixture", "@*.fixture", "@agent", "@*.agent", "@*.block", "@*.tool", "@register", "@*.verifier", "@*.check", "@*.post"]
+ignore_decorators = ["@pytest.fixture", "@*.fixture", "@agent", "@*.agent", "@*.block", "@*.tool", "@register", "@*.verifier", "@*.check", "@*.post", "@rule", "@invariant", "@precondition"]
 ignore_names = [
     "amt", "exc", "error_type", "memo", "run_manager", "timeout_millis", "tool_use_id",
     "traceback",
@@ -275,5 +275,5 @@ ignore_names = [
     "Span", "cryptography",
     "pytestmark", "do_GET", "log_message", "protocol_version", "_arun", "flush",
     "addresses", "calls_", "params", "model_bytes_per_request", "RED", "BLUE", "USD",
-    "MISNAMED", "NOT_A_PACK", "unlisted",
+    "MISNAMED", "NOT_A_PACK", "unlisted", "teardown",
 ]

@@ -1,5 +1,5 @@
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext
 from types import MappingProxyType
 
@@ -158,8 +158,30 @@ NATIVE_FOUND = re.compile(
     rf"(?<![가-힣0-9])(?P<word>{NATIVE_WORD})(?P<space>\s?)(?P<counter>{one_of(NATIVE_COUNTERS)})"
 )
 
-type State = tuple[Decimal, Decimal, Decimal | None, int, int]
-START_STATE: State = (Decimal(0), Decimal(0), None, 10**4, 10**20)
+NO_BIG_UNIT = 10**20
+
+
+@dataclass(frozen=True)
+class State:
+    """Running reading; ``room`` bounds what may follow the last unit, ``None`` when unbounded."""
+
+    total: Decimal = Decimal(0)
+    section: Decimal = Decimal(0)
+    current: Decimal | None = None
+    last_small: int = MYRIAD
+    last_big: int = NO_BIG_UNIT
+    room: Decimal | None = None
+    big_room: Decimal | None = None
+
+
+class _Misfit(str):
+    """A refusal for a number too large for the place left after a unit."""
+
+    __slots__ = ()
+
+
+START_STATE = State()
+type Prefixes = list[tuple[re.Match[str], State]]
 
 
 def _approximate_before(before: str) -> bool:
@@ -183,36 +205,64 @@ def _native(text: str) -> int | None:
     return None
 
 
+def _room(unit: int, count: Decimal) -> Decimal:
+    return unit * Decimal(1).scaleb(min(0, int(count.as_tuple().exponent)))
+
+
+def _fits(value: Decimal, room: Decimal | None) -> str | None:
+    if room is None or value < room:
+        return None
+    return _Misfit(f"has {value:f} where only a number below {room.normalize():f} fits")
+
+
 def _advance(state: State, kind: str | None, token: str) -> State | str:
-    total, section, current, last_small, last_big = state
     if kind == "arabic" or token in DIGITS:
-        if current is not None:
+        if state.current is not None:
             return "has two numbers in a row"
         if kind != "arabic":
-            return total, section, Decimal(DIGITS[token]), last_small, last_big
-        value = convert(token)
+            value: Decimal | None = Decimal(DIGITS[token])
+        else:
+            value = convert(token)
         if value is None:
             return f"has a number longer than {MAX_DIGITS} digits"
-        return total, section, value, last_small, last_big
+        return _fits(value, state.room) or replace(state, current=value)
     if token in SMALL_UNITS:
-        unit = SMALL_UNITS[token]
-        if unit >= last_small:
-            return f"repeats or reverses {token}"
-        count = Decimal(1) if current is None else current
-        return total, section + count * unit, None, unit, last_big
-    unit = BIG_UNITS[token]
-    if unit >= last_big:
+        return _small_unit(state, token)
+    return _big_unit(state, token)
+
+
+def _small_unit(state: State, token: str) -> State | str:
+    unit = SMALL_UNITS[token]
+    if unit >= state.last_small:
         return f"repeats or reverses {token}"
-    implied = current is None and last_small == MYRIAD
-    if implied and total:
+    count = Decimal(1) if state.current is None else state.current
+    return _fits(count * unit, state.room) or replace(
+        state,
+        section=state.section + count * unit,
+        current=None,
+        last_small=unit,
+        room=_room(unit, count),
+    )
+
+
+def _big_unit(state: State, token: str) -> State | str:
+    unit = BIG_UNITS[token]
+    if unit >= state.last_big:
+        return f"repeats or reverses {token}"
+    implied = state.current is None and state.last_small == MYRIAD
+    if implied and state.total:
         return f"needs a count before {token}"
-    section += Decimal(0) if current is None else current
-    return total + (Decimal(1) if implied else section) * unit, Decimal(0), None, MYRIAD, unit
+    count = Decimal(1) if implied else state.section + (state.current or Decimal(0))
+    return _fits(count * unit, state.big_room) or State(
+        total=state.total + count * unit,
+        last_big=unit,
+        room=_room(unit, count),
+        big_room=_room(unit, count),
+    )
 
 
 def _value(state: State) -> Decimal:
-    total, section, current, _, _ = state
-    return total + section + (current or Decimal(0))
+    return state.total + state.section + (state.current or Decimal(0))
 
 
 def _sino(text: str) -> Decimal:
@@ -363,23 +413,27 @@ def _digits_end(text: str, end: int, last: re.Match[str]) -> bool:
     return last.lastgroup == "arabic" or joined or not HANGUL.fullmatch(following)
 
 
-def _prefixes(text: str, start: int, *, hangul_only: bool) -> list[tuple[re.Match[str], State]]:
-    found: list[tuple[re.Match[str], State]] = []
+def _prefixes(text: str, start: int, *, hangul_only: bool) -> tuple[Prefixes, int | None]:
+    """Readable prefixes, and the end of a piece too large for its place, which voids the run."""
+    found: Prefixes = []
     state = START_STATE
     position = start
     while True:
         piece = PIECE.match(text, position)
         if piece is None and found and text[position : position + 1].isspace():
             piece = PIECE.match(text, position + 1)
-        if piece is None or (hangul_only and piece.lastgroup == "arabic"):
+        loose = hangul_only and piece is not None and piece.lastgroup == "arabic"
+        if piece is None or (loose and piece.start() != position):
             break
         advanced = _advance(state, piece.lastgroup, piece.group())
-        if isinstance(advanced, str):
+        if isinstance(advanced, _Misfit):
+            return found, piece.end()
+        if isinstance(advanced, str) or loose:
             break
         state = advanced
         found.append((piece, state))
         position = piece.end()
-    return found
+    return found, None
 
 
 def _sign_start(text: str, start: int) -> int:
@@ -402,9 +456,8 @@ def _numbered(text: str, start: int) -> bool:
     return before.endswith("제") and not HANGUL.fullmatch(before[-2:-1])
 
 
-def _reading(text: str, start: int) -> ParsedNumber | None:
+def _reading(text: str, start: int, prefixes: Prefixes) -> ParsedNumber | None:
     hangul_only = not text[start].isdigit()
-    prefixes = _prefixes(text, start, hangul_only=hangul_only)
     for count in range(len(prefixes), 0, -1):
         last, state = prefixes[count - 1]
         end = last.end()
@@ -445,7 +498,11 @@ def _sinos(text: str) -> list[ParsedNumber]:
     position = 0
     while (match := START.search(text, position)) is not None:
         start = match.start()
-        reading = None if _numbered(text, start) else _reading(text, start)
+        prefixes, overrun = _prefixes(text, start, hangul_only=not text[start].isdigit())
+        if overrun is not None:
+            position = overrun
+            continue
+        reading = None if _numbered(text, start) else _reading(text, start, prefixes)
         if reading is None:
             position = match.end()
             continue

@@ -825,6 +825,14 @@
    "mediated:keyword_only="
   ]
  },
+ "motif.agent.bridge.cohere": {
+  "PROVIDER": "str",
+  "cohere_client": [
+   "ctx:positional_or_keyword",
+   "provider:keyword_only=",
+   "options:var_keyword"
+  ]
+ },
  "motif.agent.bridge.contract": {
   "HTTP_ACTION": "str",
   "Inspect": [
@@ -832,6 +840,14 @@
    "kwargs:var_keyword"
   ],
   "RequestRefused": "callable"
+ },
+ "motif.agent.bridge.gemini": {
+  "PROVIDER": "str",
+  "gemini_client": [
+   "ctx:positional_or_keyword",
+   "provider:keyword_only=",
+   "options:var_keyword"
+  ]
  },
  "motif.agent.bridge.http": {
   "client": [
@@ -842,6 +858,23 @@
  },
  "motif.agent.bridge.mediation": {
   "DEFAULT_MEDIATED_BYTES": "int"
+ },
+ "motif.agent.bridge.mistral": {
+  "PROVIDER": "str",
+  "mistral_client": [
+   "ctx:positional_or_keyword",
+   "provider:keyword_only=",
+   "options:var_keyword"
+  ]
+ },
+ "motif.agent.bridge.ollama": {
+  "OPTIONS": "frozenset",
+  "PROVIDER": "str",
+  "ollama_client": [
+   "ctx:positional_or_keyword",
+   "provider:keyword_only=",
+   "options:var_keyword"
+  ]
  },
  "motif.agent.bridge.proxy": {
   "ProxyEndpoint": [
@@ -974,6 +1007,9 @@
    "http:positional_or_keyword",
    "ctx:positional_or_keyword",
    "options:var_keyword"
+  ],
+  "httpx_transport": [
+   "client:positional_or_keyword"
   ]
  },
  "motif.agent.contracts": {

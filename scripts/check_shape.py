@@ -9,9 +9,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from workspace import pack_code
+from workspace import ROOT, pack_code
 
-ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "src" / "motif" / "agent"
 BASELINE = ROOT / "scripts" / "shape_baseline.txt"
 BASELINE_CODES = frozenset({"MOT101", "MOT102"})

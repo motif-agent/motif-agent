@@ -20,9 +20,8 @@ from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.naming import PART, VERBS, split_name
 from motif.agent.sdk.profile import Profile, Setting
-from workspace import PackProject, motif_roots, pack_projects, pack_sources
+from workspace import ROOT, PackProject, motif_roots, pack_projects, pack_sources
 
-ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "motif"
 PUBLIC_TREES = ("agent/blocks", "agent/contracts", "packs")
 NOUN_BLOCKS: Mapping[str, str] = MappingProxyType(

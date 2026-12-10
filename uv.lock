@@ -27,6 +27,7 @@ members = [
     "motif-pack-ko",
     "motif-pack-kosis",
     "motif-pack-kr",
+    "motif-pack-pdf",
     "motif-pack-privacy",
     "motif-pack-us",
     "motif-pack-zh",
@@ -2085,6 +2086,7 @@ all = [
     { name = "motif-pack-ko" },
     { name = "motif-pack-kosis" },
     { name = "motif-pack-kr" },
+    { name = "motif-pack-pdf" },
     { name = "motif-pack-privacy" },
     { name = "motif-pack-us" },
     { name = "motif-pack-zh" },
@@ -2182,6 +2184,9 @@ otel-file = [
     { name = "opentelemetry-api" },
     { name = "opentelemetry-sdk" },
 ]
+pdf = [
+    { name = "motif-pack-pdf" },
+]
 postgres = [
     { name = "psycopg", extra = ["binary"] },
 ]
@@ -2230,6 +2235,7 @@ dev = [
     { name = "motif-pack-ko" },
     { name = "motif-pack-kosis" },
     { name = "motif-pack-kr" },
+    { name = "motif-pack-pdf" },
     { name = "motif-pack-privacy" },
     { name = "motif-pack-us" },
     { name = "motif-pack-zh" },
@@ -2297,6 +2303,8 @@ requires-dist = [
     { name = "motif-pack-kosis", marker = "extra == 'kosis'", editable = "packs/integration/kosis" },
     { name = "motif-pack-kr", marker = "extra == 'all'", editable = "packs/locale/kr" },
     { name = "motif-pack-kr", marker = "extra == 'kr'", editable = "packs/locale/kr" },
+    { name = "motif-pack-pdf", marker = "extra == 'all'", editable = "packs/format/pdf" },
+    { name = "motif-pack-pdf", marker = "extra == 'pdf'", editable = "packs/format/pdf" },
     { name = "motif-pack-privacy", marker = "extra == 'all'", editable = "packs/governance/privacy" },
     { name = "motif-pack-privacy", marker = "extra == 'privacy'", editable = "packs/governance/privacy" },
     { name = "motif-pack-us", marker = "extra == 'all'", editable = "packs/locale/us" },
@@ -2315,7 +2323,7 @@ requires-dist = [
     { name = "pymupdf", marker = "extra == 'pymupdf'", specifier = ">=1.24" },
     { name = "sqlglot", marker = "extra == 'sql'", specifier = ">=30,<31" },
 ]
-provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "pydantic-ai", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "ko", "kr", "zh", "en", "finance", "hwpx", "dart", "cn", "us", "ecos", "kosis", "business", "privacy", "antimoneylaundering", "all"]
+provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "pydantic-ai", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "ko", "kr", "zh", "en", "finance", "hwpx", "dart", "cn", "us", "ecos", "kosis", "business", "privacy", "antimoneylaundering", "pdf", "all"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2342,6 +2350,7 @@ dev = [
     { name = "motif-pack-ko", editable = "packs/language/ko" },
     { name = "motif-pack-kosis", editable = "packs/integration/kosis" },
     { name = "motif-pack-kr", editable = "packs/locale/kr" },
+    { name = "motif-pack-pdf", editable = "packs/format/pdf" },
     { name = "motif-pack-privacy", editable = "packs/governance/privacy" },
     { name = "motif-pack-us", editable = "packs/locale/us" },
     { name = "motif-pack-zh", editable = "packs/language/zh" },
@@ -2498,6 +2507,21 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "motif-agent", editable = "." }]
+
+[[package]]
+name = "motif-pack-pdf"
+version = "0.3.0"
+source = { editable = "packs/format/pdf" }
+dependencies = [
+    { name = "motif-agent" },
+    { name = "pypdf", extra = ["crypto"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "motif-agent", editable = "." },
+    { name = "pypdf", extras = ["crypto"], specifier = ">=7.3.1,<8" },
+]
 
 [[package]]
 name = "motif-pack-privacy"
@@ -3714,6 +3738,20 @@ dependencies = [
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/75/35/d010c604b27537edf92d6e3cb1cbbf3eede470c735c3b18e58d09567ac42/pymupdf4llm-2.2-py3-none-any.whl", hash = "sha256:0e453094d318c5b21cd86ff328383b217d432b8b5c22869adbea823ea2303c27", size = 1026, upload-time = "2026-11-25T23:19:59.104Z" },
+]
+
+[[package]]
+name = "pypdf"
+version = "7.3.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e5/d0/f3a47dbd3f5b0cb678f4b58f0ee38e44eb168b0a9f0e1b462fa946be5a43/pypdf-7.3.1.tar.gz", hash = "sha256:b4ff1c72c540a8491e7bab197e34eb4f21db5d92e4c962a66b1cf4abf336e234", size = 7289174, upload-time = "2026-12-08T10:34:01.965Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0c/27/855f823c6d03844599493065fe6128070150f623bd009eb1cb6c5aa9f7b3/pypdf-7.3.1-py3-none-any.whl", hash = "sha256:2068a8b29c28e498eb1c1fe531c53ef8f9be323252cb42fb9b3d1d3190ea91c3", size = 437077, upload-time = "2026-12-08T10:34:00.251Z" },
+]
+
+[package.optional-dependencies]
+crypto = [
+    { name = "cryptography" },
 ]
 
 [[package]]

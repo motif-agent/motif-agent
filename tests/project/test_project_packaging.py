@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 VERSION = PROJECT["project"]["version"]
 PACKS = workspace.pack_projects(ROOT)
+OWN_DEPENDENCIES = {"pdf": ["pypdf[crypto]>=7.3.1,<8"]}
 
 
 def pyproject(project: workspace.PackProject) -> dict[str, Any]:
@@ -39,6 +40,7 @@ def test_the_workspace_holds_the_packs_in_their_groups() -> None:
     assert [(pack.group, pack.name) for pack in PACKS] == [
         ("domain", "finance"),
         ("format", "hwpx"),
+        ("format", "pdf"),
         ("governance", "antimoneylaundering"),
         ("governance", "privacy"),
         ("integration", "business"),
@@ -58,7 +60,9 @@ def test_the_workspace_holds_the_packs_in_their_groups() -> None:
 def test_every_pack_is_a_distribution_of_the_core_version(pack: workspace.PackProject) -> None:
     found = pyproject(pack)
     meta = found["project"]
-    extra = ["httpx2>=2,<3"] if pack.group == "integration" else []
+    extra = OWN_DEPENDENCIES.get(
+        pack.name, ["httpx2>=2,<3"] if pack.group == "integration" else []
+    )
     assert meta["name"] == f"motif-pack-{pack.name}"
     assert meta["version"] == VERSION
     assert meta["description"]

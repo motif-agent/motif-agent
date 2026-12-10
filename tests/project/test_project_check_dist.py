@@ -102,6 +102,7 @@ def test_the_workspace_has_the_core_and_the_packs() -> None:
         "ko",
         "kosis",
         "kr",
+        "pdf",
         "privacy",
         "us",
         "zh",
@@ -274,7 +275,11 @@ def test_an_extra_selects_the_core_and_its_packs() -> None:
 
 
 def test_only_requirements_outside_the_project_come_from_the_index() -> None:
-    assert checker.outside_requirements(FOUND) == ["httpx2>=2,<3", "motif-viewer>=0.2,<0.3"]
+    assert checker.outside_requirements(FOUND) == [
+        "httpx2>=2,<3",
+        "motif-viewer>=0.2,<0.3",
+        "pypdf[crypto]>=7.3.1,<8",
+    ]
     assert checker.outside_requirements([PACKS["ko"]]) == []
 
 

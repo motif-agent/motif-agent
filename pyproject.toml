@@ -60,6 +60,7 @@ kosis = ["motif-pack-kosis==0.3.0"]
 business = ["motif-pack-business==0.3.0"]
 privacy = ["motif-pack-privacy==0.3.0"]
 antimoneylaundering = ["motif-pack-antimoneylaundering==0.3.0"]
+pdf = ["motif-pack-pdf==0.3.0"]
 all = [
     "motif-pack-ko==0.3.0",
     "motif-pack-kr==0.3.0",
@@ -75,6 +76,7 @@ all = [
     "motif-pack-business==0.3.0",
     "motif-pack-privacy==0.3.0",
     "motif-pack-antimoneylaundering==0.3.0",
+    "motif-pack-pdf==0.3.0",
 ]
 
 [tool.uv.workspace]
@@ -97,6 +99,7 @@ motif-pack-kosis = { workspace = true }
 motif-pack-business = { workspace = true }
 motif-pack-privacy = { workspace = true }
 motif-pack-antimoneylaundering = { workspace = true }
+motif-pack-pdf = { workspace = true }
 motif-viewer = { git = "https://github.com/motif-agent/motif-viewer", rev = "1ff261feb143dbcd10d911684444e9355a28c970" }
 
 [dependency-groups]
@@ -142,6 +145,7 @@ dev = [
     "motif-pack-business",
     "motif-pack-privacy",
     "motif-pack-antimoneylaundering",
+    "motif-pack-pdf",
 ]
 
 [build-system]
@@ -263,6 +267,7 @@ mypy_path = [
     "packs/integration/business/src",
     "packs/governance/privacy/src",
     "packs/governance/antimoneylaundering/src",
+    "packs/format/pdf/src",
 ]
 explicit_package_bases = true
 warn_unreachable = true

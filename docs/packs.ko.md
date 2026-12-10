@@ -34,6 +34,7 @@ import 경로는 `motif.packs.<팩>` 그대로입니다.
 | `business` | `pip install "motif-agent[business]"` | `motif-pack-business` |
 | `privacy` | `pip install "motif-agent[privacy]"` | `motif-pack-privacy` |
 | `antimoneylaundering` | `pip install "motif-agent[antimoneylaundering]"` | `motif-pack-antimoneylaundering` |
+| `pdf` | `pip install "motif-agent[pdf]"` | `motif-pack-pdf` |
 
 여러 팩은 `motif-agent[ko,kr,finance]`처럼 함께 고르고, `motif-agent[all]`은 모든 팩을 설치합니다.
 `motif-agent pack list`로 설치된 팩을 확인합니다.
@@ -147,6 +148,32 @@ async with runtime.run("read") as ctx:
 ```
 
 구역 하나가 한 페이지입니다. 본문의 문단과 표만 읽습니다.
+
+## 포맷: `pdf`
+
+```python
+from motif.agent.blocks import document
+from motif.agent.sdk import Runtime
+from motif.packs.pdf import PdfParser, form, metadata, outline, text
+
+text.extract(data, first=2, last=3)      # 페이지마다 PageText(number, text), layout=True는 단 배치 유지
+metadata.extract(data)                   # 제목, 저자, datetime 날짜, 페이지 수, 암호화 여부
+form.extract(data)                       # AcroForm 필드마다 FormField(name, kind, value)
+outline.extract(data)                    # 읽는 순서대로 Bookmark(title, level, page)
+text.extract(locked, password="secret")  # 암호화된 PDF는 암호 없이 거부
+
+parser = PdfParser()
+runtime = Runtime.development(providers=[parser])
+async with runtime.run("read") as ctx:
+    parsed = await document.parse(ctx, data, provider=parser, media_type="application/pdf")
+```
+
+pypdf(BSD, 순수 파이썬)로 PDF를 읽습니다. 외부 자원을 가져오거나 JavaScript를 실행하거나 외부
+디코더를 부르지 않습니다. PDF 페이지 하나가 `document.parse`의 한 페이지이고,
+`PdfParser(password=..., executor=...)`는 암호화된 PDF를 열고 프로세스 풀에서 실행할 수 있습니다.
+PDF는 32 MiB와 2,000페이지, 풀어낸 스트림 하나는 8 MiB, 한 번 호출에서 풀어낸 내용은 64 MiB,
+페이지 하나의 텍스트는 100,000자, 호출 하나의 텍스트는 1,000,000자까지이고, 손상되었거나 한도를
+넘는 PDF는 `ValueError`입니다. 도구는 암호화된 PDF를 거부하므로 암호가 도구 인자에 들어가지 않습니다.
 
 ## 연동: `dart`
 

@@ -35,6 +35,7 @@ extras of the core; the import path stays `motif.packs.<pack>`.
 | `business` | `pip install "motif-agent[business]"` | `motif-pack-business` |
 | `privacy` | `pip install "motif-agent[privacy]"` | `motif-pack-privacy` |
 | `antimoneylaundering` | `pip install "motif-agent[antimoneylaundering]"` | `motif-pack-antimoneylaundering` |
+| `pdf` | `pip install "motif-agent[pdf]"` | `motif-pack-pdf` |
 
 Combine them (`motif-agent[ko,kr,finance]`) or take every pack with `motif-agent[all]`.
 `motif-agent pack list` shows the installed packs.
@@ -149,6 +150,33 @@ async with runtime.run("read") as ctx:
 ```
 
 Each section is one page. Only paragraphs and tables of the body are read.
+
+## Format: `pdf`
+
+```python
+from motif.agent.blocks import document
+from motif.agent.sdk import Runtime
+from motif.packs.pdf import PdfParser, form, metadata, outline, text
+
+text.extract(data, first=2, last=3)      # PageText(number, text) per page; layout=True keeps columns
+metadata.extract(data)                   # title, author, dates as datetime, page count, encrypted
+form.extract(data)                       # FormField(name, kind, value) per AcroForm field
+outline.extract(data)                    # Bookmark(title, level, page) in reading order
+text.extract(locked, password="secret")  # an encrypted PDF is refused without its password
+
+parser = PdfParser()
+runtime = Runtime.development(providers=[parser])
+async with runtime.run("read") as ctx:
+    parsed = await document.parse(ctx, data, provider=parser, media_type="application/pdf")
+```
+
+The pack reads PDFs with pypdf (BSD, pure Python). It never fetches external resources, runs
+JavaScript or calls an external decoder. Each PDF page is one `document.parse` page, and
+`PdfParser(password=..., executor=...)` opens an encrypted PDF and can run in a process pool.
+A PDF is limited to 32 MiB and 2,000 pages, a decoded stream to 8 MiB, decoded content to 64 MiB
+per call, a page's text to 100,000 characters and a call's text to 1,000,000. A malformed or
+oversized PDF raises `ValueError`. The tools refuse encrypted PDFs, so a password never becomes a
+tool argument.
 
 ## Integration: `dart`
 

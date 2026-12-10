@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from typing import Any
 
 import pytest
 
@@ -23,6 +24,14 @@ from motif.agent.core.effects.journal import (
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import ExecutionGuard, OperationKind
+from motif.agent.core.mediation.permission import (
+    StaticDirectory,
+    isolates_tenants,
+    permissions_in_tenant,
+    tenant_lookup,
+)
+from motif.agent.core.mediation.permission_value import Permission
+from motif.agent.core.mediation.principal import PrincipalRef, TenantId
 from motif.agent.core.policy.genesis import is_anchored
 from motif.agent.core.policy.holder import register_execution_guard
 from motif.agent.core.signing import HmacVerifier, is_symmetric, key_state_of
@@ -160,3 +169,60 @@ def test_discarding_settled_calls_keeps_a_generation_chain_that_is_still_open() 
     assert discard_settled_calls(journal, "run") == 0
     assert journal.state_of(base) is EffectState.FAILED
     assert journal.state_of(retried) is EffectState.INTENT_RECORDED
+
+
+class Forwarding:
+    def __init__(self, inner: object) -> None:
+        self._inner = inner
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+
+class SharedJournal(InMemoryJournal):
+    blocking = True
+    durable = True
+    process_local = False
+    max_dispatch_seconds = 5
+
+    def dispatch_settled(self, effect_id: str) -> bool:
+        return False
+
+
+def test_a_proxied_journal_keeps_its_declared_capabilities() -> None:
+    journal = Forwarding(SharedJournal())
+    assert is_blocking(journal) is True
+    assert is_volatile(journal) is False
+    assert is_process_local(journal) is False
+    assert dispatch_limit_of(journal) == 5.0
+    check = settlement_check(journal)
+    assert check is not None and check("e1") is False
+    assert discard_settled_calls(Forwarding(InMemoryJournal()), "run") == 0
+
+
+def test_capabilities_are_seen_through_a_forwarding_proxy() -> None:
+    declaring = Forwarding(Declaring())
+    assert batch_writer(declaring)[1] == 4
+    assert discard_settled_calls(declaring, "run") == 3
+    assert is_symmetric(declaring) is False
+    assert key_state_of(Forwarding(HmacVerifier(b"k")), "tag") is not None
+    assert declared_method(declaring) is VerificationMethod.DETERMINISTIC
+    assert declared_independence(declaring) is True
+    assert declared_evidence_use(declaring) is False
+    assert is_anchored(declaring) is True
+
+
+def test_a_proxied_tenant_directory_still_answers_per_tenant() -> None:
+    alice = PrincipalRef("user", "alice")
+    read = Permission("ledger", "read")
+    directory = Forwarding(StaticDirectory(tenants={"t1": {alice: frozenset({read})}}))
+    assert tenant_lookup(directory) is not None
+    assert isolates_tenants(directory) is True
+    assert permissions_in_tenant(directory, alice, TenantId("t1")) == frozenset({read})
+    assert permissions_in_tenant(directory, alice, TenantId("t2")) == frozenset()
+
+
+def test_a_proxied_policy_sink_still_receives_the_execution_guard() -> None:
+    sink = Declaring()
+    register_execution_guard(Forwarding(sink), guard := lambda operation: None)
+    assert sink.guards == [guard]

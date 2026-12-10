@@ -1187,18 +1187,6 @@
    "args:var_positional",
    "kwargs:var_keyword"
   ],
-  "VerifierEvidenceUse": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "VerifierIndependence": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "VerifierMethodDeclared": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
   "context_digest_of": [
    "evidence:positional_or_keyword"
   ],
@@ -1458,26 +1446,6 @@
   ]
  },
  "motif.agent.core.effects.journal": {
-  "BatchingJournal": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "BlockingJournal": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "CallDiscardingJournal": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "DeadlineJournal": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "DurableJournal": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
   "EffectJournal": [
    "args:var_positional",
    "kwargs:var_keyword"
@@ -1497,14 +1465,6 @@
    "effect_id:positional_or_keyword",
    "state:positional_or_keyword",
    "meta:positional_or_keyword="
-  ],
-  "ProcessLocalJournal": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "SettlingJournal": [
-   "args:var_positional",
-   "kwargs:var_keyword"
   ],
   "batch_writer": [
    "journal:positional_or_keyword"
@@ -1855,14 +1815,6 @@
    "grants:positional_or_keyword=",
    "tenants:keyword_only="
   ],
-  "TenantDirectory": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "TenantScopedDirectory": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
   "isolates_tenants": [
    "directory:positional_or_keyword"
   ],
@@ -2020,10 +1972,6 @@
   ]
  },
  "motif.agent.core.policy.genesis": {
-  "AnchoredLog": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
   "DurableStateHolder": [],
   "DurableStateLog": [
    "log:positional_or_keyword",
@@ -2069,10 +2017,6 @@
    "values:var_positional"
   ],
   "BundleValidator": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "GuardedVersionSink": [
    "args:var_positional",
    "kwargs:var_keyword"
   ],
@@ -2235,14 +2179,6 @@
    "kwargs:var_keyword"
   ],
   "Signer": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "VerifierKeyState": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "VerifierSymmetry": [
    "args:var_positional",
    "kwargs:var_keyword"
   ],

@@ -19,7 +19,9 @@ CARD_NUMBER = (
     r"|[0-9]{4}(?:[-.\s][0-9]{4}){3}(?:[-.\s][0-9]{3})?"
     r"|[0-9]{4}[-.\s][0-9]{6}[-.\s][0-9]{4,5})(?![0-9])",
 )
-DEFAULT_PATTERNS: Patterns = MappingProxyType({"email": EMAIL, "card_number": CARD_NUMBER})
+CARD_KIND = "card_number"
+DEFAULT_PATTERNS: Patterns = MappingProxyType({"email": EMAIL, CARD_KIND: CARD_NUMBER})
+LUHN_DOUBLED = (0, 2, 4, 6, 8, 1, 3, 5, 7, 9)
 
 
 @dataclass(frozen=True)
@@ -70,8 +72,23 @@ def ascii_digits(text: str) -> str:
     return "".join(str(unicodedata.decimal(ch)) if ch.isdecimal() else ch for ch in text)
 
 
+def passes_luhn(digits: str) -> bool:
+    total = sum(
+        LUHN_DOUBLED[int(digit)] if position % 2 else int(digit)
+        for position, digit in enumerate(reversed(digits))
+    )
+    return total % 10 == 0
+
+
+def is_finding(kind: str, matched: str) -> bool:
+    """A card_number written as digits alone must pass the Luhn check; grouped ones need not."""
+    if not matched or kind != CARD_KIND or not (matched.isascii() and matched.isdigit()):
+        return bool(matched)
+    return passes_luhn(matched)
+
+
 def detect(text: str, patterns: Patterns) -> tuple[PiiFinding, ...]:
-    """Matches a copy with ASCII digits; a match running past an earlier one keeps its rest."""
+    """Matches ASCII digits; unseparated card numbers need Luhn; an overlap keeps its rest."""
     require_text(MODULE, "text", text)
     view = ascii_digits(text)
     candidates = [
@@ -79,7 +96,7 @@ def detect(text: str, patterns: Patterns) -> tuple[PiiFinding, ...]:
         for kind, expressions in patterns.items()
         for expression in expressions
         for match in re.finditer(expression, view)
-        if match.end() > match.start()
+        if is_finding(kind, match.group())
     ]
     candidates.sort(key=lambda finding: (finding.start, finding.start - finding.end))
     chosen: list[PiiFinding] = []

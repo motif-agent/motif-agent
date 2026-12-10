@@ -74,10 +74,19 @@ def warn_when_union_mixes_requirements(agents: Sequence[Callable[..., Any]]) -> 
             declared[spec.node_id] = frozenset(spec.requires)
     if len(set(declared.values())) > 1:
         warnings.warn(
-            f"{MODULE}: policy_scope: 'union' makes every agent's release also "
-            "satisfy "
+            f"{MODULE}: policy_scope: 'union' makes every agent's release also satisfy "
             "the requirements declared by the other agents; pass policy_scope='agent' to judge "
             "each agent by its own requirements",
             SdkWarning,
             stacklevel=4,
         )
+
+
+__all__ = [
+    "AgentPolicyScope",
+    "PolicyScopeMode",
+    "agent_layers_of",
+    "build_agent_scope",
+    "require_policy_scope_mode",
+    "warn_when_union_mixes_requirements",
+]

@@ -21,8 +21,7 @@ def _validated(calls: Sequence[Any]) -> None:
             if inspect.iscoroutine(held):
                 held.close()
         raise SdkError(
-            f"{MODULE}: parallel: argument {index} must be a coroutine or a "
-            "callable "
+            f"{MODULE}: parallel: argument {index} must be a coroutine or a callable "
             f"returning one, not {type(call).__name__}"
         )
 
@@ -154,3 +153,10 @@ class SharedSlots:
         with self._lock:
             self.in_flight += change
             self.peak = max(self.peak, self.in_flight)
+
+
+__all__ = [
+    "SharedSlots",
+    "run_bounded",
+    "run_parallel",
+]

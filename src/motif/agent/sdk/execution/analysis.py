@@ -19,3 +19,9 @@ class AnalysisSnapshot:
     required_dimensions: frozenset[str]
     registered_routes: frozenset[Route]
     registry: KnownDimensions
+
+
+__all__ = [
+    "AnalysisSnapshot",
+    "KnownDimensions",
+]

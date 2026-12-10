@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from motif.agent.core.assurance.receipt import DEFAULT_MAX_EVIDENCE_RECORDS
+from motif.agent.core.checks import require_count
 from motif.agent.core.mediation.kernel import DEFAULT_MAX_OUTSTANDING_PERMITS
 from motif.agent.sdk.errors import SdkError
 
@@ -11,8 +12,14 @@ DEFAULT_MAX_SUSPENDED_RUNS = 1024
 DEFAULT_MAX_AGENT_DEPTH = 200
 DEFAULT_MAX_PARALLEL_VERIFICATIONS = 8
 DEFAULT_MAX_VERIFICATIONS_IN_FLIGHT = 64
-
 DEFAULT_CLOSING_SECONDS = 30.0
+COUNTED_LIMITS = (
+    "max_open_runs",
+    "max_suspended_runs",
+    "max_agent_depth",
+    "max_parallel_verifications",
+    "max_verifications_in_flight",
+)
 
 
 @dataclass(frozen=True)
@@ -26,16 +33,20 @@ class RuntimeLimits:
     max_verifications_in_flight: int = DEFAULT_MAX_VERIFICATIONS_IN_FLIGHT
 
     def __post_init__(self) -> None:
-        if self.max_open_runs < 1:
-            raise SdkError(f"{MODULE}: max_open_runs: must be at least 1")
-        if self.max_suspended_runs < 1:
-            raise SdkError(f"{MODULE}: max_suspended_runs: must be at least 1")
-        if self.max_agent_depth < 1:
-            raise SdkError(f"{MODULE}: max_agent_depth: must be at least 1")
-        if self.max_parallel_verifications < 1:
-            raise SdkError(f"{MODULE}: max_parallel_verifications: must be at least 1")
-        if self.max_verifications_in_flight < 1:
-            raise SdkError(f"{MODULE}: max_verifications_in_flight: must be at least 1")
+        for field in COUNTED_LIMITS:
+            try:
+                require_count(MODULE, field, getattr(self, field), at_least=1)
+            except ValueError as invalid:
+                raise SdkError(str(invalid)) from invalid
 
 
 DEFAULT_LIMITS = RuntimeLimits()
+
+
+__all__ = [
+    "DEFAULT_CLOSING_SECONDS",
+    "DEFAULT_LIMITS",
+    "DEFAULT_MAX_OPEN_RUNS",
+    "DEFAULT_MAX_SUSPENDED_RUNS",
+    "RuntimeLimits",
+]

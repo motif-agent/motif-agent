@@ -35,47 +35,44 @@ class ToolKey:
 
 
 def validate_tool_key(
-    key: object, key_scope: object, signature: inspect.Signature | None
+    module: str, key: object, key_scope: object, signature: inspect.Signature | None
 ) -> ToolKey:
     if key_scope is not None and key_scope not in get_args(KeyScope):
         raise SdkError(
-            f"sdk/agents/decorators.py: register: key_scope {key_scope!r} must be one of "
-            f"{list(get_args(KeyScope))}"
+            f"{module}: register: key_scope {key_scope!r} must be one of {list(get_args(KeyScope))}"
         )
     scope = cast(KeyScope | None, key_scope)
     if key is None:
         if key_scope is not None and key_scope not in UNKEYED_SCOPES:
             raise SdkError(
-                f"sdk/agents/decorators.py: register: key_scope '{key_scope}' needs a key; "
+                f"{module}: register: key_scope '{key_scope}' needs a key; "
                 "only 'explicit' and 'call' may be given without one"
             )
         return ToolKey(None, scope)
     if key_scope == "explicit":
         raise SdkError(
-            "sdk/agents/decorators.py: register: key_scope 'explicit' contradicts a key; "
+            f"{module}: register: key_scope 'explicit' contradicts a key; "
             "drop the key or choose 'global' or 'run'"
         )
     if key_scope == "call":
         raise SdkError(
-            "sdk/agents/decorators.py: register: key_scope 'call' contradicts a key; every call is "
+            f"{module}: register: key_scope 'call' contradicts a key; every call is "
             "a separate effect with no duplicate protection, so drop the key or choose "
             "'global' or 'run'"
         )
     if isinstance(key, str):
         if signature is not None and key not in signature.parameters:
-            raise SdkError(f"sdk/agents/decorators.py: register: key '{key}' is not a parameter")
+            raise SdkError(f"{module}: register: key '{key}' is not a parameter")
     elif not callable(key):
-        raise SdkError(
-            "sdk/agents/decorators.py: register: key must be a parameter name or a callable"
-        )
+        raise SdkError(f"{module}: register: key must be a parameter name or a callable")
     return ToolKey(cast(KeySource, key), scope or "run")
 
 
-def _key_value(label: str, value: object) -> str | int:
+def _key_value(module: str, label: str, value: object) -> str | int:
     if isinstance(value, bool) or not isinstance(value, (str, int)):
-        raise SdkError(f"sdk/execution/context.py: tool: {label}: key value must be str or int")
+        raise SdkError(f"{module}: tool: {label}: key value must be str or int")
     if value == "":
-        raise SdkError(f"sdk/execution/context.py: tool: {label}: key value must not be empty")
+        raise SdkError(f"{module}: tool: {label}: key value must not be empty")
     return value
 
 
@@ -88,64 +85,64 @@ def route_label(resource: str, action: str) -> str:
     return ".".join(effect_id_part(part).replace(".", "%2E") for part in (resource, action))
 
 
-def accepted_effect_id(effect_id: str) -> str:
+def accepted_effect_id(module: str, effect_id: str) -> str:
     if isinstance(effect_id, GeneratedEffectId):
         return str.__str__(effect_id)
     if isinstance(effect_id, str) and effect_id.startswith(RESERVED_EFFECT_PREFIXES):
         raise SdkError(
-            f"sdk/execution/context.py: tool: effect_id '{effect_id}' starts with a prefix "
-            "reserved "
+            f"{module}: tool: effect_id '{effect_id}' starts with a prefix reserved "
             f"for generated ids {list(RESERVED_EFFECT_PREFIXES)}; choose another id"
         )
     if isinstance(effect_id, str) and GENERATION_SEPARATOR in effect_id:
         raise SdkError(
-            f"sdk/execution/context.py: tool: effect_id '{effect_id}' contains "
+            f"{module}: tool: effect_id '{effect_id}' contains "
             f"'{GENERATION_SEPARATOR}', which marks retry generations of an effect; choose "
             "another id"
         )
     return effect_id
 
 
-def _key_of(label: str, tool_key: ToolKey, arguments: dict[str, Any]) -> object:
+def _key_of(module: str, label: str, tool_key: ToolKey, arguments: dict[str, Any]) -> object:
     source = tool_key.source
     if isinstance(source, str):
         return arguments[source]
     if source is None:
-        raise SdkError(f"sdk/execution/context.py: tool: {label}: declares no key")
+        raise SdkError(f"{module}: tool: {label}: declares no key")
     try:
         return source(arguments)
     except Exception as error:
         raise SdkError(
-            f"sdk/execution/context.py: tool: {label}: key function raised {type(error).__name__}"
+            f"{module}: tool: {label}: key function raised {type(error).__name__}"
         ) from error
 
 
 def tool_effect_id(
-    ctx: "Context", registered: Any, args: tuple[Any, ...], kwargs: Mapping[str, Any]
+    ctx: "Context",
+    registered: Any,
+    args: tuple[Any, ...],
+    kwargs: Mapping[str, Any],
+    *,
+    module: str,
 ) -> str:
     spec = node_spec_of(registered)
     if spec is None or spec.route is None:
-        raise SdkError(
-            f"sdk/execution/context.py: tool: {registered!r} is not decorated with @register"
-        )
+        raise SdkError(f"{module}: tool: {registered!r} is not decorated with @register")
     _, resource, action = spec.route
     label = f"{resource}.{action}"
     tool_key: ToolKey = registered.tool_key
     if tool_key.scope == "explicit":
-        raise SdkError(
-            f"sdk/execution/context.py: tool: {label}: key_scope 'explicit' needs effect_id="
-        )
+        raise SdkError(f"{module}: tool: {label}: key_scope 'explicit' needs effect_id=")
     if tool_key.scope == "call":
         prefix = call_effect_prefix(ctx._identity.key)
         token = secrets.token_hex(CALL_TOKEN_BYTES)
         return GeneratedEffectId(f"{prefix}{route_label(resource, action)}:{token}")
     if tool_key.source is None:
         if ctx._runtime._security.journal_in_use and not ctx._runtime._security.volatile_journal:
-            raise EffectKeyRequired(unkeyed_message("sdk/execution/context.py: tool", [label]))
+            raise EffectKeyRequired(unkeyed_message(f"{module}: tool", [label]))
         return next(effect_ids_for(ctx, label))
     bound = registered._signature.bind(*args, **kwargs)
     bound.apply_defaults()
-    value = _key_value(label, _key_of(label, tool_key, dict(bound.arguments)))
+    value = _key_value(module, label, _key_of(module, label, tool_key, dict(bound.arguments)))
     text = key_digest(value)
     routed = route_label(resource, action)
     if tool_key.scope == "global":
@@ -162,7 +159,7 @@ def unkeyed_message(prefix: str, labels: Iterable[str]) -> str:
     )
 
 
-def require_tool_keys(registered: Iterable[Any]) -> None:
+def require_tool_keys(module: str, registered: Iterable[Any]) -> None:
     labels: list[str] = []
     for function in registered:
         spec = node_spec_of(function)
@@ -173,4 +170,16 @@ def require_tool_keys(registered: Iterable[Any]) -> None:
             _, resource, action = spec.route
             labels.append(f"{resource}.{action}")
     if labels:
-        raise EffectKeyRequired(unkeyed_message("sdk/execution/runtime.py: registered", labels))
+        raise EffectKeyRequired(unkeyed_message(f"{module}: registered", labels))
+
+
+__all__ = [
+    "KeyScope",
+    "KeySource",
+    "ToolKey",
+    "accepted_effect_id",
+    "key_digest",
+    "require_tool_keys",
+    "tool_effect_id",
+    "validate_tool_key",
+]

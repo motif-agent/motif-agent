@@ -36,6 +36,21 @@ from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.errors import SdkError
 
 MODULE = "sdk/audit/emitter.py"
+AUDIT_UNAVAILABLE = "audit_unavailable"
+RUNTIME_RUN_ID = "runtime"
+RUN_IDENTITY_ATTRIBUTE = "run_identity"
+POLICY_TARGET = "policy"
+RUN_EVENTS = frozenset(
+    {AuditEventType.RUN_STARTED, AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED}
+)
+RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
+UNRECORDED_ATTRIBUTE = "audit.unrecorded"
+PRE_DISPATCH_TRANSITIONS = frozenset({EffectState.INTENT_RECORDED, EffectState.AUTHORIZED})
+OBSERVE_SITE = "observe"
+LINK_SITE = "link"
+ACTIVATE_SITE = "activate"
+EXCHANGE_SITE = "record_exchange"
+TRACE_SITES = (LINK_SITE, ACTIVATE_SITE, EXCHANGE_SITE)
 
 
 class Outcome(StrEnum):
@@ -46,21 +61,6 @@ class Outcome(StrEnum):
 
 
 AuditDecision = Verdict | ReleaseDecision | Decision | EffectState | Outcome
-
-AUDIT_UNAVAILABLE = "audit_unavailable"
-RUNTIME_RUN_ID = "runtime"
-RUN_IDENTITY_ATTRIBUTE = "run_identity"
-POLICY_TARGET = "policy"
-RUN_EVENTS = frozenset(
-    {AuditEventType.RUN_STARTED, AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED}
-)
-RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
-PRE_DISPATCH_TRANSITIONS = frozenset({EffectState.INTENT_RECORDED, EffectState.AUTHORIZED})
-OBSERVE_SITE = "observe"
-LINK_SITE = "link"
-ACTIVATE_SITE = "activate"
-EXCHANGE_SITE = "record_exchange"
-TRACE_SITES = (LINK_SITE, ACTIVATE_SITE, EXCHANGE_SITE)
 
 
 class AuditWriteFailed(SdkError, AuditUnavailable): ...
@@ -140,10 +140,6 @@ def _trace_ids(value: object) -> tuple[str, str] | None:
     return None
 
 
-UNRECORDED_ATTRIBUTE = "audit.unrecorded"
-RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
-
-
 @dataclass(frozen=True)
 class _PolicyChange:
     order: int
@@ -177,7 +173,7 @@ class AuditEmitter:
         self._observers = tuple(observers)
         self._trace_link = trace_link
         self._write_failures = 0
-        self._failures = FailureTally("sdk/audit/emitter.py", __name__)
+        self._failures = FailureTally(MODULE, __name__)
 
     def _identified(
         self, event_type: AuditEventType, run_id: str, attributes: dict[str, str]
@@ -270,42 +266,30 @@ class AuditEmitter:
     ) -> None:
         if self._asynchronous:
             raise AuditAsyncRequired(
-                f"{MODULE}: emit: {event_type}: the audit sink is asynchronous and "
-                "only "
+                f"{MODULE}: emit: {event_type}: the audit sink is asynchronous and only "
                 "the awaited path records to it"
             )
-        if (
-            self._fail_closed
-            and self._policy_unrecorded
-            and event_type is not AuditEventType.POLICY_CHANGED
-            and not self._record_policy_change()
-        ):
-            raise AuditWriteFailed(
-                f"{MODULE}: append: the policy change before {event_type} was not recorded"
-            )
+        if event_type is not AuditEventType.POLICY_CHANGED:
+            self._require_policy_recorded(event_type, self._policy_recorded())
         event = self._event(
             event_type,
             run_id,
             operation_id,
             parent_operation_id,
             _fields(
-                agent_id,
-                principal_id,
-                node_id,
-                target,
-                decision,
-                reason_code,
-                attributes,
-                replayed,
-                policy_version or self._policy_version,
+                agent_id=agent_id,
+                principal_id=principal_id,
+                node_id=node_id,
+                target=target,
+                decision=decision,
+                reason_code=reason_code,
+                attributes=attributes,
+                replayed=replayed,
+                policy_version=policy_version or self._policy_version,
             ),
         )
-        try:
+        with self._observed(event):
             self._append(event)
-        except AuditWriteFailed:
-            self._observe_unrecorded_end(event)
-            raise
-        self._observe(event)
 
     async def aemit(
         self,
@@ -325,30 +309,37 @@ class AuditEmitter:
         policy_version: str | None = None,
     ) -> None:
         if event_type is not AuditEventType.POLICY_CHANGED:
-            recorded = await self._apolicy_recorded()
-            if self._fail_closed and not recorded:
-                raise AuditWriteFailed(
-                    f"{MODULE}: append: the policy change before {event_type} was not recorded"
-                )
+            self._require_policy_recorded(event_type, await self._apolicy_recorded())
         event = self._event(
             event_type,
             run_id,
             operation_id,
             parent_operation_id,
             _fields(
-                agent_id,
-                principal_id,
-                node_id,
-                target,
-                decision,
-                reason_code,
-                attributes,
-                replayed,
-                policy_version or self._policy_version,
+                agent_id=agent_id,
+                principal_id=principal_id,
+                node_id=node_id,
+                target=target,
+                decision=decision,
+                reason_code=reason_code,
+                attributes=attributes,
+                replayed=replayed,
+                policy_version=policy_version or self._policy_version,
             ),
         )
-        try:
+        with self._observed(event):
             await self._aappend(event)
+
+    def _require_policy_recorded(self, event_type: AuditEventType, recorded: bool) -> None:
+        if self._fail_closed and not recorded:
+            raise AuditWriteFailed(
+                f"{MODULE}: append: the policy change before {event_type} was not recorded"
+            )
+
+    @contextmanager
+    def _observed(self, event: AuditEvent) -> Iterator[None]:
+        try:
+            yield
         except AuditWriteFailed:
             self._observe_unrecorded_end(event)
             raise
@@ -449,12 +440,13 @@ class AuditEmitter:
     async def aauthorization_guard(self, operation: Operation) -> str | None:
         return await self._arecord_operation(AuditEventType.OPERATION_AUTHORIZED, operation)
 
+    def _policy_recorded(self) -> bool:
+        return not self._policy_unrecorded or self._record_policy_change()
+
     async def _apolicy_recorded(self) -> bool:
         if self._deferred_policy_changes:
             return await self._arecord_policy_changes()
-        if self._policy_unrecorded:
-            return self._record_policy_change()
-        return True
+        return self._policy_recorded()
 
     def approval_consumed(self, operation: Operation) -> str | None:
         return self._record_operation(
@@ -470,42 +462,36 @@ class AuditEmitter:
         self, effect_id: str, route: Route, state: EffectState
     ) -> tuple[OperationAudit | None, dict[str, Any]]:
         current = _CURRENT_OPERATION.get()
-        return current, {
-            "operation_id": None if current is None else current.operation_id,
-            "parent_operation_id": None if current is None else current.parent_operation_id,
-            "agent_id": None if current is None else current.agent_id,
-            "principal_id": None if current is None else current.principal_id,
-            "node_id": None if current is None else current.node_id,
-            "target": route_text(route),
-            "decision": state,
-            "attributes": {"effect_id": effect_id},
-        }
+        return (
+            current,
+            {
+                "run_id": RUNTIME_RUN_ID if current is None else current.run_id,
+                "operation_id": None if current is None else current.operation_id,
+                "parent_operation_id": None if current is None else current.parent_operation_id,
+                "agent_id": None if current is None else current.agent_id,
+                "principal_id": None if current is None else current.principal_id,
+                "node_id": None if current is None else current.node_id,
+                "target": route_text(route),
+                "decision": state,
+                "attributes": {"effect_id": effect_id},
+            },
+        )
 
     def effect_transitioned(self, effect_id: str, route: Route, state: EffectState) -> None:
         current, fields = self._transition_fields(effect_id, route, state)
         try:
-            self.emit(
-                AuditEventType.EFFECT_TRANSITIONED,
-                RUNTIME_RUN_ID if current is None else current.run_id,
-                **fields,
-            )
+            self.emit(AuditEventType.EFFECT_TRANSITIONED, **fields)
         except AuditWriteFailed:
-            if current is None or state in PRE_DISPATCH_TRANSITIONS:
+            if not _tolerated(current, state):
                 raise
-            current.unrecorded = True
 
     async def aeffect_transitioned(self, effect_id: str, route: Route, state: EffectState) -> None:
         current, fields = self._transition_fields(effect_id, route, state)
         try:
-            await self.aemit(
-                AuditEventType.EFFECT_TRANSITIONED,
-                RUNTIME_RUN_ID if current is None else current.run_id,
-                **fields,
-            )
+            await self.aemit(AuditEventType.EFFECT_TRANSITIONED, **fields)
         except AuditWriteFailed:
-            if current is None or state in PRE_DISPATCH_TRANSITIONS:
+            if not _tolerated(current, state):
                 raise
-            current.unrecorded = True
 
     def set_policy_version(self, policy_version: str) -> None:
         if self._policy_announced and policy_version == self._policy_version:
@@ -564,15 +550,9 @@ class AuditEmitter:
             None,
             None,
             _fields(
-                None,
-                None,
-                None,
-                POLICY_TARGET,
-                None,
-                None,
-                {} if previous is None else {"previous_policy_version": previous},
-                False,
-                self._policy_version,
+                target=POLICY_TARGET,
+                attributes={} if previous is None else {"previous_policy_version": previous},
+                policy_version=self._policy_version,
             ),
             change.at,
         )
@@ -643,8 +623,7 @@ class AuditEmitter:
             self._write_failed(
                 event,
                 TypeError(
-                    f"{MODULE}: append: {type(sink).__name__}.append returned an "
-                    "awaitable "
+                    f"{MODULE}: append: {type(sink).__name__}.append returned an awaitable "
                     "to a synchronous caller, so the event was not written; declare it "
                     "'async def append' so the runtime awaits it"
                 ),
@@ -703,16 +682,25 @@ class AuditEmitter:
             return None
 
 
+def _tolerated(current: OperationAudit | None, state: EffectState) -> bool:
+    """Marks the operation unrecorded when a transition after dispatch was not written."""
+    if current is None or state in PRE_DISPATCH_TRANSITIONS:
+        return False
+    current.unrecorded = True
+    return True
+
+
 def _fields(
-    agent_id: str | None,
-    principal_id: str | None,
-    node_id: str | None,
-    target: str | None,
-    decision: AuditDecision | None,
-    reason_code: str | None,
-    attributes: Mapping[str, str] | None,
-    replayed: bool,
+    *,
     policy_version: str,
+    agent_id: str | None = None,
+    principal_id: str | None = None,
+    node_id: str | None = None,
+    target: str | None = None,
+    decision: AuditDecision | None = None,
+    reason_code: str | None = None,
+    attributes: Mapping[str, str] | None = None,
+    replayed: bool = False,
 ) -> dict[str, Any]:
     return {
         "agent_id": agent_id,
@@ -725,3 +713,20 @@ def _fields(
         "replayed": replayed,
         "attributes": dict(attributes or {}),
     }
+
+
+__all__ = [
+    "AUDIT_UNAVAILABLE",
+    "AuditAsyncRequired",
+    "AuditDecision",
+    "AuditEmitter",
+    "AuditWriteFailed",
+    "FailureTally",
+    "OperationAudit",
+    "Outcome",
+    "RUNTIME_RUN_ID",
+    "RUN_END_EVENTS",
+    "RUN_IDENTITY_ATTRIBUTE",
+    "UNRECORDED_ATTRIBUTE",
+    "current_operation_id",
+]

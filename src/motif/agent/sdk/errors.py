@@ -48,7 +48,7 @@ def effect_fields(error: BaseException) -> dict[str, str | bool | None] | None:
     return {
         "effect_id": effect_id if isinstance(effect_id, str) else None,
         "state": None if state is None else str(getattr(state, "value", state)),
-        "certainty": str(getattr(certainty, "value", certainty)),
+        "certainty": str(certainty),
         "retry_safe": retry_safe_of_error(error),
     }
 
@@ -104,3 +104,22 @@ class RunCapacityExceeded(SdkError): ...
 
 
 class VerifierSignatureError(SdkError): ...
+
+
+__all__ = [
+    "CONFIRMED",
+    "EffectError",
+    "EffectIdConflict",
+    "RETRY_SAFE_CERTAINTIES",
+    "RunCapacityExceeded",
+    "RunIdActive",
+    "RuntimeClosed",
+    "SdkError",
+    "SdkWarning",
+    "VerifierSignatureError",
+    "certainty_of_error",
+    "certainty_of_state",
+    "effect_fields",
+    "install_hint",
+    "retry_safe_of_error",
+]

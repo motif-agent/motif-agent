@@ -50,3 +50,8 @@ def is_mediated(function: Callable[..., Any], declared: bool | None) -> bool:
             "evidence); declare it with mediated=True"
         )
     return False
+
+
+__all__ = [
+    "is_mediated",
+]

@@ -38,9 +38,11 @@ from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.agents.tool_keys import accepted_effect_id
 from motif.agent.sdk.audit.emitter import AuditWriteFailed
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution.context import Context, failure_reason, leased
+from motif.agent.sdk.execution.context import MODULE as CONTEXT_MODULE
+from motif.agent.sdk.execution.context import Context, leased
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
 from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL, Runtime
+from motif.agent.sdk.failures import failure_reason
 from motif.agent.sdk.security.config import SecurityPosture
 
 AgentFunction = Callable[..., Awaitable[Any]]
@@ -160,8 +162,7 @@ class ExecutionRequest:
     def __post_init__(self) -> None:
         if not self.run_id or SCOPE_SEPARATOR in self.run_id:
             raise BackendError(
-                f"{MODULE}: run_id: '{self.run_id}' must be non-empty and contain "
-                "no "
+                f"{MODULE}: run_id: '{self.run_id}' must be non-empty and contain no "
                 f"'{SCOPE_SEPARATOR}'"
             )
         if not isinstance(self.input, dict):
@@ -598,7 +599,7 @@ class _JournaledContext(_TrackingContext):
         self, resource: str, action: str, value: Any, effect_id: str, first_use: bool
     ) -> EffectOutcome:
         generated = isinstance(effect_id, GeneratedEffectId)
-        effect_id = accepted_effect_id(effect_id)
+        effect_id = accepted_effect_id(CONTEXT_MODULE, effect_id)
         payload = snapshot_of(value)
         operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
         await self._refuse_out_of_scope(operation, effect_id)
@@ -683,7 +684,7 @@ class _JournaledContext(_TrackingContext):
             if result is None:
                 self.results_lost.add(effect_id)
         outcome = EffectOutcome(journal_id, state, result)
-        await self._record_replayed(operation, outcome, effect_id)
+        await self._audit_effect_outcome(operation, outcome, effect_id, replayed=True)
         return outcome
 
     def _journal_candidates(self, effect_id: str, generated: bool) -> tuple[str, ...]:
@@ -878,3 +879,26 @@ class JournaledBackend:
             return result
         finally:
             self._runtime._unclaim_run(record.identity)
+
+
+__all__ = [
+    "AgentFunction",
+    "AgentRegistry",
+    "BackendCapability",
+    "BackendError",
+    "ExecutionBackend",
+    "ExecutionRequest",
+    "ExecutionResult",
+    "ExecutionStatus",
+    "InMemoryRunStore",
+    "JournaledBackend",
+    "NativeBackend",
+    "RunConflict",
+    "RunNotFinished",
+    "RunRecord",
+    "RunState",
+    "RunStore",
+    "UnknownAgent",
+    "UnknownRun",
+    "UnsupportedOperation",
+]

@@ -64,15 +64,12 @@ from motif.agent.sdk.audit.emitter import (
     Outcome,
 )
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
-from motif.agent.sdk.errors import EffectError, EffectIdConflict, certainty_of_state
-from motif.agent.sdk.errors import SdkError as SdkError
+from motif.agent.sdk.errors import EffectError, EffectIdConflict, SdkError, certainty_of_state
 from motif.agent.sdk.execution.adapters import MODEL_ACTION
 from motif.agent.sdk.execution.lifecycle import RunLifecycle
-from motif.agent.sdk.execution.lifecycle import RunNotActive as RunNotActive
 from motif.agent.sdk.execution.parallel import run_bounded, run_parallel
 from motif.agent.sdk.execution.scopes import InvocationScope
-from motif.agent.sdk.failures import CANCELLED as CANCELLED
-from motif.agent.sdk.failures import failure_reason as failure_reason
+from motif.agent.sdk.failures import failure_reason
 from motif.agent.sdk.release.verification import (
     MAX_RELEASE_EVALUATIONS,
     POLICY_CHANGED,
@@ -102,8 +99,6 @@ ENTRY_ATTRIBUTE = "entry"
 ANNOTATION_CODE = re.compile(r"[a-z][a-z0-9_.-]{0,63}")
 MAX_BLOCK_ANNOTATIONS = 8
 RESERVED_ANNOTATIONS = frozenset({"role"})
-
-
 NODE_SCOPE_DENIAL = "node_scope"
 EFFECT_RETRY_ATTRIBUTE = "effect_retry"
 
@@ -152,12 +147,8 @@ async def _settled(task: "asyncio.Future[None]") -> None:
 
 def _retried_effect_id(effect_id: str) -> str:
     if isinstance(effect_id, str) and effect_id.startswith(RESERVED_EFFECT_PREFIXES):
-        return accepted_effect_id(GeneratedEffectId(effect_id))
-    return accepted_effect_id(effect_id)
-
-
-def _new_operation_id() -> str:
-    return new_id()
+        return accepted_effect_id(MODULE, GeneratedEffectId(effect_id))
+    return accepted_effect_id(MODULE, effect_id)
 
 
 @dataclass
@@ -375,6 +366,18 @@ class Context:
             **fields,
         )
 
+    async def _audit_failed(self, error: BaseException, **fields: Any) -> None:
+        """Records BLOCK_FAILED; if that write fails, an effect error in flight is kept."""
+        try:
+            await self._audit(
+                AuditEventType.BLOCK_FAILED, reason_code=failure_reason(error), **fields
+            )
+        except AuditWriteFailed as unrecorded:
+            kept = effect_unaudited(error, unrecorded)
+            if kept is None:
+                raise
+            raise kept from unrecorded
+
     async def _open_run(self, attributes: Mapping[str, str] | None = None) -> bool:
         run_audit = self._run_audit
         if run_audit.started:
@@ -504,7 +507,7 @@ class Context:
     async def call(
         self, resource: str, action: str, value: Any, *, effect_id: str
     ) -> EffectOutcome:
-        effect_id = accepted_effect_id(effect_id)
+        effect_id = accepted_effect_id(MODULE, effect_id)
         payload = snapshot_of(value)
         operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
         effects = self._runtime.effects
@@ -557,7 +560,7 @@ class Context:
         **kwargs: Any,
     ) -> R:
         if effect_id is None:
-            effect_id = tool_effect_id(self, registered, args, kwargs)
+            effect_id = tool_effect_id(self, registered, args, kwargs, module=MODULE)
         return await registered(self, effect_id, *args, **kwargs)
 
     async def _audited_effect(
@@ -613,17 +616,11 @@ class Context:
     def _journal_effect_id(self, effect_id: str) -> str:
         return effect_id
 
-    async def _record_replayed(
-        self, operation: Operation, outcome: EffectOutcome, effect_id: str
-    ) -> None:
-        await self._audit_effect_outcome(operation, outcome, effect_id, replayed=True)
-
     @leased
     async def invoke(self, kind: OperationKind, resource: str, action: str, value: Any) -> Any:
         if kind is OperationKind.TOOL_CALL:
             raise SdkError(
-                f"{MODULE}: invoke: tool call '{resource}.{action}' is not "
-                "journaled "
+                f"{MODULE}: invoke: tool call '{resource}.{action}' is not journaled "
                 "through invoke; use ctx.call with an effect_id"
             )
         payload = snapshot_of(value)
@@ -658,7 +655,7 @@ class Context:
             action=action,
             payload_digest=payload.digest,
             run_id=self._run_id,
-            operation_id=_new_operation_id(),
+            operation_id=new_id(),
             parent_operation_id=self._scope_operation_id,
         )
 
@@ -940,7 +937,7 @@ class Context:
 
 class _MediatedVerificationCalls:
     def __init__(self, context: Context) -> None:
-        self._operation_id = _new_operation_id()
+        self._operation_id = new_id()
         self._parent_operation_id = context.scope_operation_id
         self._verification = context.scoped(self._operation_id)._outside_call_scopes()
 
@@ -961,3 +958,12 @@ class _MediatedVerificationCalls:
 
     async def lookup(self, resource: str, action: str, value: Any) -> Any:
         return await self._verification.invoke(OperationKind.INVOKE, resource, action, value)
+
+
+__all__ = [
+    "Context",
+    "ENTRY_ATTRIBUTE",
+    "EffectAuditWriteFailed",
+    "effect_unaudited",
+    "leased",
+]

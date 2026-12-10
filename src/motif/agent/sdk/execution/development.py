@@ -21,7 +21,7 @@ DEVELOPMENT_LAYER = "development"
 DEVELOPMENT_OWNER = "development"
 
 
-class RemoteContractViolation(Exception): ...
+class RemoteContractViolation(SdkError): ...
 
 
 class VirtualClock:
@@ -48,8 +48,7 @@ class FaultyTransport:
         virtual_clock = clock if isinstance(clock, VirtualClock) else None
         if simulates_latency and virtual_clock is None:
             raise SdkError(
-                f"{MODULE}: faults: latency is simulated by advancing a "
-                "VirtualClock; "
+                f"{MODULE}: faults: latency is simulated by advancing a VirtualClock; "
                 "the given clock cannot be advanced"
             )
         self._fidelity = fidelity
@@ -138,3 +137,15 @@ def development_adapters(
             raise SdkError(f"{MODULE}: adapters: {route_text(route)} is registered twice")
         adapters[route] = adapter
     return adapters
+
+
+__all__ = [
+    "DEVELOPMENT_LAYER",
+    "FaultProfile",
+    "FaultyTransport",
+    "Fidelity",
+    "RemoteContractViolation",
+    "VirtualClock",
+    "declared_registry",
+    "development_adapters",
+]

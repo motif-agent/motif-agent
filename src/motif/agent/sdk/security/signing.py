@@ -39,6 +39,7 @@ from motif.agent.core.runs.clock import Clock
 from motif.agent.core.signing import Signer, hmac_tag
 
 MODULE = "sdk/security/signing.py"
+DEFAULT_MAX_DIAGNOSTIC_ENTRIES = 1024
 
 
 class HmacSigner:
@@ -47,9 +48,6 @@ class HmacSigner:
 
     def sign(self, payload: bytes) -> str:
         return hmac_tag(self._key, payload)
-
-
-DEFAULT_MAX_DIAGNOSTIC_ENTRIES = 1024
 
 
 class ReceiptIssuer:
@@ -67,9 +65,7 @@ class ReceiptIssuer:
         max_diagnostic_entries: int = DEFAULT_MAX_DIAGNOSTIC_ENTRIES,
         evidence_blind: frozenset[tuple[str, str, str]] | None = None,
     ) -> None:
-        require_count(
-            "sdk/security/signing.py", "max_diagnostic_entries", max_diagnostic_entries, at_least=1
-        )
+        require_count(MODULE, "max_diagnostic_entries", max_diagnostic_entries, at_least=1)
         self._issuer_id = issuer_id
         self._signer = signer
         self._ledger = ledger
@@ -221,3 +217,10 @@ async def _outcome_of(
         )
         return VerificationResult(Verdict.UNKNOWN, (failure,))
     return VerificationResult(Verdict.UNKNOWN)
+
+
+__all__ = [
+    "HmacSigner",
+    "LabelIssuer",
+    "ReceiptIssuer",
+]

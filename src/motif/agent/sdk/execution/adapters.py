@@ -13,3 +13,10 @@ def json_adapter(function: JsonFunction) -> Adapter:
         return canonical_bytes(await function(strict_json(content)))
 
     return adapter
+
+
+__all__ = [
+    "JsonFunction",
+    "MODEL_ACTION",
+    "json_adapter",
+]

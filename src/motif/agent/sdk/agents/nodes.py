@@ -63,3 +63,15 @@ def node_spec_of(value: Any) -> NodeSpec | None:
 def route_text(route: Route) -> str:
     kind, resource, action = route
     return f"{kind}:{resource}.{action}"
+
+
+__all__ = [
+    "NODE_SPEC_ATTRIBUTE",
+    "NodeKind",
+    "NodeSpec",
+    "SourceLocation",
+    "location_of",
+    "node_id_of",
+    "node_spec_of",
+    "route_text",
+]

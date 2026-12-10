@@ -57,7 +57,7 @@ from motif.agent.core.policy.genesis import StateMode
 from motif.agent.core.policy.layers import EffectivePolicy, PolicyLayer, combine
 from motif.agent.core.signing import SignatureVerifier, Signer, is_symmetric
 from motif.agent.sdk.audit.emitter import AuditEmitter
-from motif.agent.sdk.errors import SdkWarning
+from motif.agent.sdk.errors import SdkError, SdkWarning
 
 MODULE = "sdk/security/config.py"
 
@@ -79,6 +79,11 @@ UNKNOWN_DIMENSION = "unknown_dimension"
 DEVELOPMENT_RECEIPT_KEY = b"local-development-key-not-secret"
 DEVELOPMENT_LABEL_KEY = b"local-development-label-key-not-secret"
 MIN_SIGNING_KEY_BYTES = 32
+ENVIRONMENT_VARIABLE = "MOTIF_ENV"
+PRODUCTION = "production"
+PRODUCTION_ALIASES = frozenset({"prod", "prd", "live"})
+DECLARED_NON_PRODUCTION = frozenset({"development", "dev", "local", "test", "testing", "ci"})
+SERVER_LAUNCHERS = frozenset({"gunicorn", "uvicorn", "hypercorn", "daphne", "granian"})
 
 
 class SecurityPosture(StrEnum):
@@ -86,7 +91,7 @@ class SecurityPosture(StrEnum):
     DEVELOPMENT = "development"
 
 
-class SecurityConfigurationError(Exception): ...
+class SecurityConfigurationError(SdkError): ...
 
 
 class EffectKeyRequired(SecurityConfigurationError): ...
@@ -213,17 +218,8 @@ def fail(item: str, reason: str) -> NoReturn:
     raise SecurityConfigurationError(f"{MODULE}: {item}: {reason}")
 
 
-ENVIRONMENT_VARIABLE = "MOTIF_ENV"
-PRODUCTION = "production"
-
-
 def production_environment() -> bool:
     return os.environ.get(ENVIRONMENT_VARIABLE, "").strip().lower() == PRODUCTION
-
-
-PRODUCTION_ALIASES = frozenset({"prod", "prd", "live"})
-DECLARED_NON_PRODUCTION = frozenset({"development", "dev", "local", "test", "testing", "ci"})
-SERVER_LAUNCHERS = frozenset({"gunicorn", "uvicorn", "hypercorn", "daphne", "granian"})
 
 
 def _development_risk() -> str | None:
@@ -790,8 +786,7 @@ class ClosedEffectJournal:
     def begin(self, effect_id: str, meta: object) -> None:
         raise JournalUnavailable(
             f"{MODULE}: effect_journal: not in use; no tool routes were registered, "
-            "so no "
-            "journal was configured; pass a durable journal to run tool calls"
+            "so no journal was configured; pass a durable journal to run tool calls"
         )
 
     def append(self, effect_id: str, state: object) -> None:
@@ -1024,3 +1019,29 @@ class SecurityAssembly:
             config.environment_id,
             self._environment,
         )
+
+
+__all__ = [
+    "ClosedEffectJournal",
+    "DISCLOSURE_KINDS",
+    "ENVIRONMENT_VARIABLE",
+    "EffectKeyRequired",
+    "MIN_SIGNING_KEY_BYTES",
+    "OUTBOUND_SOURCE_KINDS",
+    "PRODUCTION",
+    "Protection",
+    "ProtectionFacts",
+    "ProtectionState",
+    "ProtectionStatus",
+    "RELEASE_POLICY_INVALID",
+    "ReleaseBasis",
+    "SecurityAssembly",
+    "SecurityConfig",
+    "SecurityConfigurationError",
+    "SecurityPosture",
+    "SecurityReport",
+    "SigningPath",
+    "production_environment",
+    "require_secure_posture",
+    "unavailable_release_policy",
+]

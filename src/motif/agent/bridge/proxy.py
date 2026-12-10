@@ -1,3 +1,5 @@
+"""A loopback model proxy; each upstream reply is buffered whole, then sent, never streamed."""
+
 import asyncio
 import hmac
 import json

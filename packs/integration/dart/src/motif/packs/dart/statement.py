@@ -7,6 +7,7 @@ from decimal import Decimal
 from types import MappingProxyType
 from typing import Any, Literal, cast
 
+from motif.agent.core.checks import is_count
 from motif.agent.sdk import Context
 from motif.packs.dart import _http, amount, corporation, response
 from motif.packs.dart._pack import pack
@@ -56,7 +57,7 @@ def _division(value: object) -> Division | None:
 
 
 def encode(corp_code: str, year: str | int, report: str) -> dict[str, str]:
-    text = str(year) if isinstance(year, int) and not isinstance(year, bool) else year
+    text = str(year) if is_count(year) else year
     if not isinstance(text, str) or not YEAR.fullmatch(text) or int(text) < FIRST_YEAR:
         raise ValueError(f"{MODULE}: year: {year!r} must be a year from {FIRST_YEAR}, as YYYY")
     if not isinstance(report, str) or report not in REPORTS:

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
+from motif.agent.core.checks import is_count
 from motif.agent.sdk import Context
 from motif.packs.dart import _http, corporation, response
 from motif.packs.dart._pack import pack
@@ -93,9 +94,9 @@ def encode(
     first, last = _day(start, "start"), _day(end, "end")
     if first > last:
         raise ValueError(f"{MODULE}: start: {first:%Y%m%d} is after end {last:%Y%m%d}")
-    if isinstance(page, bool) or not isinstance(page, int) or not 1 <= page < MAX_WHOLE:
+    if not is_count(page) or not 1 <= page < MAX_WHOLE:
         raise ValueError(f"{MODULE}: page: must be a whole number from 1 to {MAX_WHOLE - 1}")
-    if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_COUNT:
+    if not is_count(count) or not 1 <= count <= MAX_COUNT:
         raise ValueError(f"{MODULE}: count: {count!r} must be from 1 to {MAX_COUNT}")
     query = {
         "corp_code": corporation.validate(corp_code),
@@ -115,7 +116,7 @@ def _whole(payload: Mapping[str, Any], name: str, default: int) -> int:
     value = payload.get(name, default)
     if isinstance(value, str) and WHOLE.fullmatch(value):
         return int(value)
-    if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < MAX_WHOLE:
+    if is_count(value) and 0 <= value < MAX_WHOLE:
         return value
     raise response.malformed(name, value, f"is not a whole number below {MAX_WHOLE}")
 

@@ -1,4 +1,5 @@
 import asyncio
+import math
 import queue
 import threading
 import weakref
@@ -18,6 +19,10 @@ GroupWork = Callable[[Sequence[Any]], Sequence[Any]]
 
 
 class WorkAbandoned(Exception): ...
+
+
+def _is_positive_number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool) and 0 < value < math.inf
 
 
 @dataclass(eq=False)
@@ -58,7 +63,7 @@ async def _settled(future: "asyncio.Future[Any]") -> None:
 
 class SerialThread:
     def __init__(self, *, name: str = THREAD_NAME, idle_seconds: float = IDLE_SECONDS) -> None:
-        if idle_seconds <= 0:
+        if not _is_positive_number(idle_seconds):
             raise ValueError(f"{MODULE}: idle_seconds: must be positive")
         self._name = name
         self._idle_seconds = idle_seconds

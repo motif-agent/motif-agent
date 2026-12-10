@@ -171,7 +171,7 @@ def _permission_from_json(value: object) -> Permission:
 def _max_age_from_json(value: object) -> timedelta | None:
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, int):
+    if not is_count(value):
         raise ValueError(f"{MODULE}: requirement: max_age must be an integer or null")
     return value * MICROSECOND
 
@@ -279,7 +279,7 @@ def decode_bundle(raw: bytes) -> PolicyBundle:
         if not isinstance(fields, dict) or fields.get("kind") != BUNDLE_KIND:
             raise ValueError(f"{MODULE}: decode_bundle: not a policy bundle")
         version = fields["version"]
-        if not isinstance(version, int):
+        if not is_count(version):
             raise ValueError(f"{MODULE}: decode_bundle: version must be an integer")
         return PolicyBundle(
             bundle_id=require_text(MODULE, "bundle_id", fields["bundle_id"]),
@@ -597,7 +597,7 @@ class PolicyHolder:
         kind = record["type"]
         bundle_id = require_text(MODULE, "bundle_id", record["bundle_id"])
         version = record["version"]
-        if isinstance(version, bool) or not isinstance(version, int):
+        if not is_count(version):
             raise ValueError(f"{MODULE}: version must be an integer")
         if kind == REVOKE_RECORD:
             self._revoked.add((bundle_id, version))

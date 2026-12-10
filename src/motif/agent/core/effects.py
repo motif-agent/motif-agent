@@ -15,6 +15,7 @@ from functools import partial
 from types import MappingProxyType
 from typing import Any, Protocol
 
+from motif.agent.core.checks import is_count
 from motif.agent.core.digest import Snapshot
 from motif.agent.core.mediation.kernel import (
     DeniedBeforeDispatch,
@@ -356,7 +357,7 @@ class InMemoryJournal:
     process_local = True
 
     def __init__(self, max_settled: int | None = None) -> None:
-        if max_settled is not None and (isinstance(max_settled, bool) or max_settled < 1):
+        if max_settled is not None and (not is_count(max_settled) or max_settled < 1):
             raise ValueError(f"{MODULE}: InMemoryJournal: max_settled must be at least 1")
         self._max_settled = max_settled
         self._settled: OrderedDict[str, None] = OrderedDict()

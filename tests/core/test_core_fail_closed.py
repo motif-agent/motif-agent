@@ -351,3 +351,21 @@ def test_run_state_made_while_another_caller_puts_one_keeps_the_first() -> None:
 
     assert scope.state("grants", racing) is first
     assert scope.peek("grants") == {"d1": "grant"}
+
+
+@pytest.mark.parametrize("limit", [0, True, 1.5, "3"])
+def test_the_live_request_limit_must_be_a_whole_number(limit: Any) -> None:
+    with pytest.raises(ValueError, match="max_live_requests: must be at least 1"):
+        ApprovalLedger(
+            verifier=HmacVerifier(KEY),
+            clock=clock,
+            policy_version="p1",
+            requirements=ApprovalRequirements({}),
+            max_live_requests=limit,
+        )
+
+
+@pytest.mark.parametrize("limit", [1.5, "3"])
+def test_the_settled_limit_must_be_a_whole_number(limit: Any) -> None:
+    with pytest.raises(ValueError, match="max_settled must be at least 1"):
+        InMemoryJournal(max_settled=limit)

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
-from motif.agent.core.checks import require_text
+from motif.agent.core.checks import require_count, require_text
 from motif.agent.core.digest import canonical_bytes, digest_of_bytes
 from motif.agent.core.mediation.kernel import (
     Adapter,
@@ -226,8 +226,7 @@ class ApprovalLedger:
         expected_log_id: str | None = None,
         max_live_requests: int = DEFAULT_MAX_LIVE_REQUESTS,
     ) -> None:
-        if max_live_requests <= 0:
-            raise ValueError(f"{MODULE}: max_live_requests: must be positive")
+        require_count(MODULE, "max_live_requests", max_live_requests, at_least=1)
         check_state_arguments(MODULE, state_log, state_mode, expected_log_id)
         self._verifier = verifier
         self._clock = clock

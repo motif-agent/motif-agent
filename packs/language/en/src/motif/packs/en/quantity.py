@@ -74,15 +74,12 @@ WORDS = MappingProxyType(
 SYMBOLS = MappingProxyType(
     {
         "kg": "kg",
-        "mg": "mg",
         "km²": "km2",
         "km2": "km2",
         "m²": "m2",
         "m2": "m2",
         "km": "km",
         "cm": "cm",
-        "mm": "mm",
-        "ml": "mL",
         "lbs": "[lb_av]",
         "lb": "[lb_av]",
         "oz": "[oz_av]",
@@ -92,7 +89,19 @@ SYMBOLS = MappingProxyType(
         "%": "%",
     }
 )
-CASED_SYMBOLS = MappingProxyType({"g": "g", "t": "t", "m": "m", "L": "L", "l": "L"})
+CASED_SYMBOLS = MappingProxyType(
+    {
+        "mg": "mg",
+        "mm": "mm",
+        "ml": "mL",
+        "mL": "mL",
+        "g": "g",
+        "t": "t",
+        "m": "m",
+        "L": "L",
+        "l": "L",
+    }
+)
 SYMBOL_ORDER = tuple(sorted((*SYMBOLS, *CASED_SYMBOLS), key=len, reverse=True))
 SQUARE = MappingProxyType({"ft": "[sft_i]", "km": "km2", "m": "m2"})
 ARTICLES = frozenset({"a", "an"})

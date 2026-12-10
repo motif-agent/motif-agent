@@ -268,3 +268,82 @@ def test_a_smaller_unit_without_a_count_after_a_larger_one_is_refused(
     with pytest.raises(ValueError, match=rf"^packs/zh/number.py: text: .*{message}"):
         number.parse(text)
     assert number.extract(f"{text}元") == ()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "缔约3个国家",
+        "締約3個國家",
+        "相约3人",
+        "签约3名",
+        "预约3位",
+        "违约3次",
+        "履约3次",
+        "解约3名",
+        "公约3条",
+        "条约3条",
+        "契约3份",
+        "节约3元",
+        "制约3个",
+        "隐约3个",
+        "纽约3名",
+        "约定3天",
+        "约束3人",
+    ],
+)
+def test_words_with_yue_that_do_not_mean_about_keep_a_number_exact(text: str) -> None:
+    [reading] = number.extract(text)
+    assert (reading.text, reading.exact) == ("3", True)
+
+
+@pytest.mark.parametrize("text", ["约3人", "大约3人", "持续约3小时", "相约约3人"])
+def test_yue_meaning_about_still_makes_a_number_inexact(text: str) -> None:
+    [reading] = number.extract(text)
+    assert (reading.text, reading.exact) == ("3", False)
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("1万5000", "15000"),
+        ("1万9999", "19999"),
+        ("3亿2000万", "320000000"),
+        ("1千500", "1500"),
+        ("2万3千", "23000"),
+        ("1万零500", "10500"),
+        ("1.5万500", "15500"),
+        ("1.5万亿", "1500000000000"),
+        ("3万亿5000亿", "3500000000000"),
+    ],
+)
+def test_digits_after_a_unit_fill_the_places_below_it(text: str, value: str) -> None:
+    assert str(number.parse(text).value) == value
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("1千1500", "has 1500 where only a number below 1000 fits"),
+        ("1万20000", "has 20000 where only a number below 10000 fits"),
+        ("1万零20000", "has 20000 where only a number below 10000 fits"),
+        ("十12", "has 12 where only a number below 10 fits"),
+        ("1万15千", "has 15000 where only a number below 10000 fits"),
+        ("1亿20000万", "has 200000000 where only a number below 100000000 fits"),
+        ("1.5万5千", "has 5000 where only a number below 1000 fits"),
+        ("1.5千五", "has 500 where only a number below 100 fits"),
+        ("12.5亿3000万", "has 30000000 where only a number below 10000000 fits"),
+    ],
+)
+def test_digits_too_large_for_the_place_after_a_unit_are_refused(text: str, message: str) -> None:
+    with pytest.raises(ValueError, match=rf"^packs/zh/number.py: text: .*{message}$"):
+        number.parse(text)
+
+
+@pytest.mark.parametrize("text", ["1万20000元", "价格1千1500元", "1.5万5千元", "十12个"])
+def test_extract_skips_a_number_too_large_for_its_place(text: str) -> None:
+    assert number.extract(text) == ()
+
+
+def test_extract_keeps_a_number_that_fits_after_its_unit() -> None:
+    assert found("价格1万5000元") == [("1万5000", "15000", True)]

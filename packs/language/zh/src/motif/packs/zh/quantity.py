@@ -53,13 +53,14 @@ UNITS = MappingProxyType(
     }
 )
 SPELLINGS = tuple(sorted(UNITS, key=len, reverse=True))
+CASED = frozenset({"mg", "mm", "ml", "mL"})
 APPROXIMATE_AFTER = ("左右", "上下")
 
 
 def _unit(body: str) -> tuple[str, str] | None:
     for spelling in SPELLINGS:
         tail = body[-len(spelling) :]
-        folded = len(spelling) > 1 and spelling.isascii()
+        folded = len(spelling) > 1 and spelling.isascii() and spelling not in CASED
         if tail == spelling or (folded and tail.lower() == spelling.lower()):
             return tail, UNITS[spelling]
     return None

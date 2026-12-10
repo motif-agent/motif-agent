@@ -142,3 +142,13 @@ def test_roots_at_the_ends_of_the_grid_are_found(flows: list[object], rate: str)
 def test_a_root_the_value_only_touches_between_grid_points_is_missed() -> None:
     with pytest.raises(ValueError, match=f"^packs/finance/{IRR}: flows: no rate from -0.99"):
         irr.calculate([-1, "2.2", "-1.21"])
+
+
+def test_a_rate_or_value_that_rounds_to_zero_is_an_unsigned_zero_at_its_places() -> None:
+    rate = irr.calculate(["-100", "100"])
+    value = npv.calculate("0", ["-0.000000001"], places=8)
+    for zero in (rate, value):
+        assert zero == 0
+        assert not zero.is_signed()
+        assert zero.as_tuple().exponent == -irr.DEFAULT_PLACES
+        assert format(zero, "f") == "0.00000000"

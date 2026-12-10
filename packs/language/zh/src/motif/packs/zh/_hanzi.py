@@ -39,6 +39,10 @@ class Unreadable(Exception):
     """A problem that ``parse`` reports as a ValueError and ``extract`` skips."""
 
 
+class Misfit(Unreadable):
+    """A number too large for the place left after a unit; ``extract`` skips the whole run."""
+
+
 def _arabic(token: str) -> Decimal:
     value = convert(token)
     if value is None:
@@ -55,9 +59,20 @@ class _Reading:
     last_small: int = MYRIAD
     last_unit: int | None = None
     scales: list[int] = field(default_factory=list)
+    room: Decimal | None = None
+    big_step: Decimal = Decimal(1)
 
 
 type Step = Callable[[_Reading, str, str | None], None]
+
+
+def _step(count: Decimal) -> Decimal:
+    return Decimal(1).scaleb(min(0, int(count.as_tuple().exponent)))
+
+
+def _fit(value: Decimal, room: Decimal | None) -> None:
+    if room is not None and value >= room:
+        raise Misfit(f"has {value:f} where only a number below {room.normalize():f} fits")
 
 
 def _zero(reading: _Reading, token: str, kind: str | None) -> None:
@@ -83,7 +98,10 @@ def _small_unit(reading: _Reading, token: str, kind: str | None) -> None:
         or (reading.current is None and not implied)
     ):
         raise Unreadable(f"misplaces {token}")
-    reading.section += (Decimal(1) if reading.current is None else reading.current) * unit
+    count = Decimal(1) if reading.current is None else reading.current
+    _fit(count * unit, reading.room)
+    reading.section += count * unit
+    reading.room = unit * _step(count)
     reading.current, reading.after_zero = None, False
     reading.last_small = reading.last_unit = unit
 
@@ -103,8 +121,12 @@ def _big_unit(reading: _Reading, token: str, kind: str | None) -> None:
     elif implied and scales:
         raise Unreadable(f"misplaces {token}")
     else:
-        reading.total += (Decimal(1) if implied else reading.section) * unit
+        count = Decimal(1) if implied else reading.section
+        _fit(count * unit, scales[-1] * reading.big_step if scales else None)
+        reading.total += count * unit
+        reading.big_step = _step(count)
         scales.append(unit)
+    reading.room = scales[-1] * reading.big_step
     reading.section, reading.current, reading.after_zero = Decimal(0), None, False
     reading.last_small, reading.last_unit = MYRIAD, unit
 
@@ -142,4 +164,6 @@ def read(text: str) -> Decimal:
     if position != len(text) or not text:
         raise Unreadable("is not a Chinese number")
     current = _trailing_digit(reading)
+    if current is not None:
+        _fit(current, reading.room)
     return reading.total + reading.section + (Decimal(0) if current is None else current)

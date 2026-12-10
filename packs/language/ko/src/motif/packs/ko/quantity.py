@@ -40,7 +40,7 @@ UNITS = MappingProxyType(
         "%": "%",
     }
 )
-CASELESS = frozenset({"kg", "mg", "km", "cm", "mm", "km2", "ml"})
+CASELESS = frozenset({"kg", "km", "cm", "km2"})
 LONGEST = max(map(len, UNITS))
 
 
@@ -60,7 +60,7 @@ def _unit_suffix(body: str) -> tuple[str, str] | None:
 
 
 def parse(text: str) -> ParsedQuantity:
-    """Compatibility symbols such as ㎏ count as their letters; multi-letter units ignore case."""
+    """Symbols such as ㎏ count as their letters; kg, km, cm, km2 ignore case, mg, mm, ml do not."""
     text = value_text(MODULE, "text", text)
     body = text.strip()
     suffix = _unit_suffix(body)

@@ -420,3 +420,67 @@ def test_a_zero_count_is_zero_in_running_text() -> None:
         ("0만", "0"),
         ("0억 5천만", "50000000"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("1만5000", "15000"),
+        ("1만 5000", "15000"),
+        ("1만9999", "19999"),
+        ("3억2000만", "320000000"),
+        ("1억 9999만", "199990000"),
+        ("1천500", "1500"),
+        ("2만 3천", "23000"),
+        ("십9", "19"),
+        ("15천", "15000"),
+        ("1.5만500", "15500"),
+        ("12.5억300만", "1253000000"),
+    ],
+)
+def test_digits_after_a_unit_fill_the_places_below_it(text: str, value: str) -> None:
+    assert str(number.parse(text).value) == value
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("1천1500", "has 1500 where only a number below 1000 fits"),
+        ("1만20000", "has 20000 where only a number below 10000 fits"),
+        ("1만10000", "has 10000 where only a number below 10000 fits"),
+        ("십12", "has 12 where only a number below 10 fits"),
+        ("1백100", "has 100 where only a number below 100 fits"),
+        ("1만15천", "has 15000 where only a number below 10000 fits"),
+        ("1억10000만", "has 100000000 where only a number below 100000000 fits"),
+        ("1.5만5천", "has 5000 where only a number below 1000 fits"),
+        ("1.5만5000", "has 5000 where only a number below 1000 fits"),
+        ("1.5천오백", "has 500 where only a number below 100 fits"),
+        ("12.5억3000만", "has 30000000 where only a number below 10000000 fits"),
+    ],
+)
+def test_digits_too_large_for_the_place_after_a_unit_are_refused(text: str, message: str) -> None:
+    with pytest.raises(ValueError, match=rf"^packs/ko/number.py: text: .*{message}$"):
+        number.parse(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["가격은 1천1500원", "1만20000원 냈다", "1만 20000원", "1.5만5천원", "천1500원"],
+)
+def test_extract_skips_a_number_too_large_for_its_place(text: str) -> None:
+    assert found(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("가격은 1만5000원", [("1만5000", "15000", True)]),
+        ("1천1500원과 300원", [("300", "300", True)]),
+        ("백 150명", [("150", "150", True)]),
+        ("만 20세", [("20", "20", True)]),
+    ],
+)
+def test_extract_keeps_numbers_that_fit_or_stand_apart(
+    text: str, expected: list[tuple[str, str, bool]]
+) -> None:
+    assert found(text) == expected

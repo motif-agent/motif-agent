@@ -10,6 +10,7 @@ from motif.packs.zh._hanzi import (
     BIG_UNITS,
     DIGITS,
     HANZI,
+    Misfit,
     Unreadable,
 )
 from motif.packs.zh._hanzi import read as read_hanzi
@@ -42,7 +43,7 @@ APPROXIMATE = (
     "近",
 )
 APPROXIMATE_AFTER = ("多", "余", "餘", "左右", "上下")
-AGREEMENT_FIRST = "预預合条條契节節公制签簽违違履邀特和婚赴守失解租立誓爽"
+AGREEMENT_FIRST = "预預合条條契节節公制签簽违違履邀特和婚赴守失解租立誓爽缔締相隐隱纽紐"
 CURRENCY_WORDS = ("人民币", "人民幣", "美元", "港币", "港幣", "欧元", "歐元", "日元")
 APPROXIMATE_BEFORE = re.compile(
     rf"(?:大概|(?<!最)近|(?<![{AGREEMENT_FIRST}])[约約](?:有|为|為|合)?)"
@@ -175,6 +176,8 @@ def _reading(text: str, plain: str, match: re.Match[str]) -> ParsedNumber | None
             continue
         try:
             value, about = _value(plain[start:end], year=year)
+        except Misfit:
+            return None
         except Unreadable:
             continue
         sign = search(SIGN_BEFORE, plain, start, window=WINDOW)

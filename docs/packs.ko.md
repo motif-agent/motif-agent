@@ -27,6 +27,7 @@ import 경로는 `motif.packs.<팩>` 그대로입니다.
 | `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
 | `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
 | `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
+| `iso20022` | `pip install "motif-agent[iso20022]"` | `motif-pack-iso20022` |
 
 여러 팩은 `motif-agent[ko,kr,finance]`처럼 함께 고르고, `motif-agent[all]`은 모든 팩을 설치합니다.
 `motif-agent pack list`로 설치된 팩을 확인합니다.
@@ -110,6 +111,33 @@ async with runtime.run("read") as ctx:
 ```
 
 구역 하나가 한 페이지입니다. 본문의 문단과 표만 읽습니다.
+
+## 프로토콜: `iso20022`
+
+```python
+from motif.packs.iso20022 import TotalsVerifier, amount, totals
+from motif.packs.iso20022.identifier import bic, iban, lei
+from motif.packs.iso20022.message import initiation, kind, statement, status, transfer
+
+iban.validate("GB82 WEST 1234 5698 7654 32")  # 유효; 값은 "GB82WEST12345698765432"
+bic.validate("COBADEFFXXX").valid              # 유효: 8자 또는 11자
+lei.validate("529900T8BM49AURSDO55").valid     # 유효: 검증 숫자가 맞음
+amount.validate("1.5", "JPY").reason           # 사유: "JPY has 0 decimal places"
+
+kind.parse(data)                  # 네임스페이스에서 읽은 종류와 버전
+message = initiation.parse(data)  # 그룹 헤더, 지급 묶음, 이체
+totals.reconcile(message)         # NbOfTxs와 CtrlSum이 맞으면 빈 튜플
+initiation.encode(message)        # pain.001 XML 바이트(03, 09 버전)
+transfer.parse(data)              # pacs.008 은행 간 이체
+statement.parse(data)             # camt.053 잔액과 거래, CRDT 또는 DBIT
+status.parse(data)                # pain.002 그룹·지급·거래별 상태
+verifier = TotalsVerifier("payment.totals")  # 내보낸 XML의 합계를 다시 계산
+```
+
+pain.001(03, 08–11), pacs.008(02, 08–10), camt.053(02, 04, 06, 08, 10), pain.002(03, 10, 11)를
+읽고, 다른 네임스페이스는 거부합니다. XML은 DOCTYPE과 엔티티 없이 16 MiB, 요소 500,000개, 깊이 32단까지
+읽습니다. 금액은 `Decimal` 금액의 `Money`, 날짜는 `date`나 `datetime`입니다. 쓰기는 합계가 맞지 않거나
+IBAN, BIC, LEI, 금액이 검증을 통과하지 못하면 거부합니다.
 
 ## 연동: `dart`
 

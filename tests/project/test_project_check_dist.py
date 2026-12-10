@@ -90,7 +90,7 @@ def write_all(dist: Path) -> None:
 
 def test_the_workspace_has_the_core_and_seven_packs() -> None:
     assert CORE.name == "motif-agent" and CORE.package_prefix == "motif/agent/"
-    assert sorted(PACKS) == ["dart", "en", "finance", "hwpx", "ko", "kr", "zh"]
+    assert sorted(PACKS) == ["dart", "en", "finance", "hwpx", "iso20022", "ko", "kr", "zh"]
     assert PACKS["ko"].stem == "motif_pack_ko"
     assert PACKS["ko"].package_prefix == "motif/packs/ko/"
     assert all(not name.startswith("motif/packs/") for name in checker.source_files(CORE))
@@ -99,7 +99,7 @@ def test_the_workspace_has_the_core_and_seven_packs() -> None:
 def test_complete_wheels_and_sdists_of_every_distribution_pass(tmp_path: Path) -> None:
     write_all(tmp_path)
     files = checker.artifacts(tmp_path, VERSION, FOUND)
-    assert len(files) == 8
+    assert len(files) == len(PACKS) + 1
     for distribution in FOUND:
         wheel, sdist = files[distribution.name]
         checker.check_wheel(wheel, distribution, VERSION)
@@ -233,7 +233,7 @@ def test_dist_must_hold_exactly_the_sixteen_files_of_one_version(tmp_path: Path)
         checker.artifacts(tmp_path, VERSION, FOUND)
     write_all(tmp_path)
     (tmp_path / "motif_pack_ko-0.0.1-py3-none-any.whl").write_bytes(b"")
-    with pytest.raises(checker.CheckFailed, match="exactly 16 files"):
+    with pytest.raises(checker.CheckFailed, match=f"exactly {2 * (len(PACKS) + 1)} files"):
         checker.artifacts(tmp_path, VERSION, FOUND)
 
 
@@ -255,7 +255,7 @@ def test_versions_and_pins_that_disagree_fail(
 def test_an_extra_selects_the_core_and_its_packs() -> None:
     assert [item.name for item in checker.selected("", FOUND)] == ["motif-agent"]
     assert [item.name for item in checker.selected("ko", FOUND)] == ["motif-agent", "motif-pack-ko"]
-    assert len(checker.selected("all", FOUND)) == 8
+    assert len(checker.selected("all", FOUND)) == len(PACKS) + 1
 
 
 def test_only_requirements_outside_the_project_come_from_the_index() -> None:

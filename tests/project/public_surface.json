@@ -5371,6 +5371,297 @@
    "data:positional_or_keyword"
   ]
  },
+ "motif.packs.iso20022": {
+  "TotalsVerifier": [
+   "dimension_id:positional_or_keyword",
+   "field:keyword_only=",
+   "verifier_id:keyword_only="
+  ],
+  "amount": "module",
+  "currency": "module",
+  "identifier": "module",
+  "message": "module",
+  "pack": [
+   "group:protocol",
+   "tool:iso20022.amount.validate",
+   "tool:iso20022.bic.validate",
+   "tool:iso20022.currency.validate",
+   "tool:iso20022.iban.validate",
+   "tool:iso20022.lei.validate",
+   "tool:iso20022.message.parse",
+   "tool:iso20022.totals.reconcile"
+  ],
+  "totals": "module",
+  "verifiers": "module"
+ },
+ "motif.packs.iso20022.amount": {
+  "validate": [
+   "value:positional_or_keyword",
+   "currency:positional_or_keyword"
+  ]
+ },
+ "motif.packs.iso20022.currency": {
+  "MINOR_UNITS": "mappingproxy",
+  "validate": [
+   "code:positional_or_keyword"
+  ]
+ },
+ "motif.packs.iso20022.identifier": {
+  "bic": "module",
+  "iban": "module",
+  "lei": "module"
+ },
+ "motif.packs.iso20022.identifier.bic": {
+  "validate": [
+   "value:positional_or_keyword"
+  ]
+ },
+ "motif.packs.iso20022.identifier.iban": {
+  "LENGTHS": "mappingproxy",
+  "validate": [
+   "value:positional_or_keyword"
+  ]
+ },
+ "motif.packs.iso20022.identifier.lei": {
+  "validate": [
+   "value:positional_or_keyword"
+  ]
+ },
+ "motif.packs.iso20022.message": {
+  "Kind": [
+   "values:var_positional"
+  ],
+  "MessageType": [
+   "kind:positional_or_keyword",
+   "version:positional_or_keyword"
+  ],
+  "initiation": "module",
+  "kind": "module",
+  "party": "module",
+  "statement": "module",
+  "status": "module",
+  "transfer": "module"
+ },
+ "motif.packs.iso20022.message.initiation": {
+  "CreditTransfer": [
+   "end_to_end:positional_or_keyword",
+   "amount:positional_or_keyword",
+   "creditor:positional_or_keyword",
+   "creditor_account:positional_or_keyword=",
+   "creditor_agent:positional_or_keyword=",
+   "instruction_id:positional_or_keyword=",
+   "remittance:positional_or_keyword="
+  ],
+  "GroupHeader": [
+   "message_id:positional_or_keyword",
+   "created:positional_or_keyword",
+   "count:positional_or_keyword",
+   "initiator:positional_or_keyword",
+   "control_sum:positional_or_keyword="
+  ],
+  "Initiation": [
+   "version:positional_or_keyword",
+   "header:positional_or_keyword",
+   "payments:positional_or_keyword"
+  ],
+  "PaymentBatch": [
+   "payment_id:positional_or_keyword",
+   "execution:positional_or_keyword",
+   "debtor:positional_or_keyword",
+   "debtor_account:positional_or_keyword",
+   "debtor_agent:positional_or_keyword",
+   "transfers:positional_or_keyword",
+   "method:positional_or_keyword=",
+   "count:positional_or_keyword=",
+   "control_sum:positional_or_keyword=",
+   "charges:positional_or_keyword="
+  ],
+  "encode": [
+   "message:positional_or_keyword"
+  ],
+  "parse": [
+   "data:positional_or_keyword"
+  ]
+ },
+ "motif.packs.iso20022.message.kind": {
+  "Kind": [
+   "values:var_positional"
+  ],
+  "MessageType": [
+   "kind:positional_or_keyword",
+   "version:positional_or_keyword"
+  ],
+  "ROOTS": "mappingproxy",
+  "VERSIONS": "mappingproxy",
+  "parse": [
+   "data:positional_or_keyword"
+  ]
+ },
+ "motif.packs.iso20022.message.party": {
+  "Account": [
+   "iban:positional_or_keyword=",
+   "other:positional_or_keyword=",
+   "currency:positional_or_keyword="
+  ],
+  "Agent": [
+   "bic:positional_or_keyword=",
+   "member:positional_or_keyword=",
+   "name:positional_or_keyword=",
+   "other:positional_or_keyword="
+  ],
+  "Party": [
+   "name:positional_or_keyword=",
+   "country:positional_or_keyword=",
+   "town:positional_or_keyword=",
+   "lines:positional_or_keyword=",
+   "lei:positional_or_keyword=",
+   "identifier:positional_or_keyword="
+  ],
+  "Remittance": [
+   "unstructured:positional_or_keyword=",
+   "references:positional_or_keyword="
+  ]
+ },
+ "motif.packs.iso20022.message.statement": {
+  "AccountStatement": [
+   "statement_id:positional_or_keyword",
+   "account:positional_or_keyword",
+   "balances:positional_or_keyword=",
+   "entries:positional_or_keyword=",
+   "sequence:positional_or_keyword=",
+   "created:positional_or_keyword=",
+   "start:positional_or_keyword=",
+   "end:positional_or_keyword="
+  ],
+  "Balance": [
+   "kind:positional_or_keyword",
+   "amount:positional_or_keyword",
+   "direction:positional_or_keyword",
+   "day:positional_or_keyword"
+  ],
+  "Direction": [
+   "values:var_positional"
+  ],
+  "Entry": [
+   "amount:positional_or_keyword",
+   "direction:positional_or_keyword",
+   "status:positional_or_keyword",
+   "booking:positional_or_keyword=",
+   "value:positional_or_keyword=",
+   "reversal:positional_or_keyword=",
+   "reference:positional_or_keyword=",
+   "servicer_reference:positional_or_keyword=",
+   "details:positional_or_keyword="
+  ],
+  "EntryDetail": [
+   "end_to_end:positional_or_keyword=",
+   "amount:positional_or_keyword=",
+   "debtor:positional_or_keyword=",
+   "creditor:positional_or_keyword=",
+   "debtor_account:positional_or_keyword=",
+   "creditor_account:positional_or_keyword=",
+   "remittance:positional_or_keyword="
+  ],
+  "Statement": [
+   "version:positional_or_keyword",
+   "message_id:positional_or_keyword",
+   "created:positional_or_keyword",
+   "statements:positional_or_keyword"
+  ],
+  "parse": [
+   "data:positional_or_keyword"
+  ]
+ },
+ "motif.packs.iso20022.message.status": {
+  "PaymentStatus": [
+   "payment_id:positional_or_keyword",
+   "status:positional_or_keyword=",
+   "reasons:positional_or_keyword=",
+   "transactions:positional_or_keyword="
+  ],
+  "Reason": [
+   "code:positional_or_keyword=",
+   "proprietary:positional_or_keyword=",
+   "information:positional_or_keyword="
+  ],
+  "StatusReport": [
+   "version:positional_or_keyword",
+   "message_id:positional_or_keyword",
+   "created:positional_or_keyword",
+   "original_message_id:positional_or_keyword",
+   "original_kind:positional_or_keyword",
+   "original_count:positional_or_keyword=",
+   "original_sum:positional_or_keyword=",
+   "status:positional_or_keyword=",
+   "reasons:positional_or_keyword=",
+   "payments:positional_or_keyword="
+  ],
+  "TransactionStatus": [
+   "end_to_end:positional_or_keyword=",
+   "instruction_id:positional_or_keyword=",
+   "status:positional_or_keyword=",
+   "reasons:positional_or_keyword=",
+   "amount:positional_or_keyword="
+  ],
+  "parse": [
+   "data:positional_or_keyword"
+  ]
+ },
+ "motif.packs.iso20022.message.transfer": {
+  "CustomerTransfer": [
+   "end_to_end:positional_or_keyword",
+   "amount:positional_or_keyword",
+   "debtor:positional_or_keyword",
+   "debtor_agent:positional_or_keyword",
+   "creditor_agent:positional_or_keyword",
+   "creditor:positional_or_keyword",
+   "debtor_account:positional_or_keyword=",
+   "creditor_account:positional_or_keyword=",
+   "instruction_id:positional_or_keyword=",
+   "transaction_id:positional_or_keyword=",
+   "uetr:positional_or_keyword=",
+   "settlement:positional_or_keyword=",
+   "instructed:positional_or_keyword=",
+   "charges:positional_or_keyword=",
+   "remittance:positional_or_keyword="
+  ],
+  "SettlementHeader": [
+   "message_id:positional_or_keyword",
+   "created:positional_or_keyword",
+   "count:positional_or_keyword",
+   "method:positional_or_keyword",
+   "control_sum:positional_or_keyword=",
+   "total:positional_or_keyword=",
+   "settlement:positional_or_keyword="
+  ],
+  "Transfer": [
+   "version:positional_or_keyword",
+   "header:positional_or_keyword",
+   "transfers:positional_or_keyword"
+  ],
+  "parse": [
+   "data:positional_or_keyword"
+  ]
+ },
+ "motif.packs.iso20022.totals": {
+  "Discrepancy": [
+   "code:positional_or_keyword",
+   "target:positional_or_keyword",
+   "declared:positional_or_keyword",
+   "actual:positional_or_keyword"
+  ],
+  "Mismatch": "TypeAliasType",
+  "reconcile": [
+   "message:positional_or_keyword"
+  ]
+ },
+ "motif.packs.iso20022.verifiers": {
+  "TotalsVerifier": [
+   "dimension_id:positional_or_keyword",
+   "field:keyword_only=",
+   "verifier_id:keyword_only="
+  ]
+ },
  "motif.packs.ko": {
   "date": "module",
   "hangul": "module",

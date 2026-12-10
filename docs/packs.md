@@ -28,6 +28,7 @@ extras of the core; the import path stays `motif.packs.<pack>`.
 | `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
 | `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
 | `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
+| `iso20022` | `pip install "motif-agent[iso20022]"` | `motif-pack-iso20022` |
 
 Combine them (`motif-agent[ko,kr,finance]`) or take every pack with `motif-agent[all]`.
 `motif-agent pack list` shows the installed packs.
@@ -111,6 +112,34 @@ async with runtime.run("read") as ctx:
 ```
 
 Each section is one page. Only paragraphs and tables of the body are read.
+
+## Protocol: `iso20022`
+
+```python
+from motif.packs.iso20022 import TotalsVerifier, amount, totals
+from motif.packs.iso20022.identifier import bic, iban, lei
+from motif.packs.iso20022.message import initiation, kind, statement, status, transfer
+
+iban.validate("GB82 WEST 1234 5698 7654 32")  # valid; the value is "GB82WEST12345698765432"
+bic.validate("COBADEFFXXX").valid              # valid: 8 or 11 characters
+lei.validate("529900T8BM49AURSDO55").valid     # valid: the check digits match
+amount.validate("1.5", "JPY").reason           # reason: "JPY has 0 decimal places"
+
+kind.parse(data)                  # kind and version from the namespace
+message = initiation.parse(data)  # group header, payment batches, transfers
+totals.reconcile(message)         # empty when NbOfTxs and CtrlSum agree
+initiation.encode(message)        # pain.001 XML bytes (versions 03 and 09)
+transfer.parse(data)              # pacs.008 interbank transfers
+statement.parse(data)             # camt.053 balances and entries, CRDT or DBIT
+status.parse(data)                # pain.002 status of the group, payments and transactions
+verifier = TotalsVerifier("payment.totals")  # recomputes released XML
+```
+
+pain.001 (03, 08–11), pacs.008 (02, 08–10), camt.053 (02, 04, 06, 08, 10) and pain.002
+(03, 10, 11) are read; other namespaces are refused. XML is read without DOCTYPE or entities, up to
+16 MiB, 500,000 elements and 32 levels. Amounts are `Money` with `Decimal` amounts, and dates are
+`date` or `datetime`. Encoding refuses totals that do not reconcile and IBAN, BIC, LEI or amounts
+that do not validate.
 
 ## Integration: `dart`
 

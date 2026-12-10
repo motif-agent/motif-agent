@@ -44,6 +44,7 @@ def test_the_workspace_holds_the_seven_packs_in_their_groups() -> None:
         ("language", "ko"),
         ("language", "zh"),
         ("locale", "kr"),
+        ("protocol", "iso20022"),
     ]
 
 

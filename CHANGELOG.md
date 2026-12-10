@@ -168,6 +168,7 @@
 - `finance`의 `npv.calculate`·`irr.calculate`는 결과를 고정소수점 문자열로 냅니다. `zh.number.extract`는 `缔约`·`相约`·`隐约`·`纽约` 뒤의 수를 어림으로 보지 않습니다. `en`의 `date.resolve`가 전각 숫자를 읽습니다.
 - `calculate.evaluate`는 `-0`을 돌려주지 않고, `batch.classify`의 `batch_size`와 `ranking.merge`·`context.pack`의 `limit`이 bool과 실수를 거부합니다. 레시피의 `fields`가 대소문자나 공백만 다른 이름을 거부합니다.
 - `scripts/new_pack.py --shared`가 `[tool.motif] shared = true`와 `packs/_shared` 링크를 만듭니다.
+- 첫 `protocol` 팩 `iso20022`(`motif-agent[iso20022]`)를 더했습니다. pain.001·pacs.008·camt.053·pain.002를 네임스페이스로 버전을 가려 읽고(지원하지 않는 버전은 거부), pain.001을 03·09 버전으로 씁니다. IBAN·BIC·LEI·ISO 4217 소수 자릿수 검증, `NbOfTxs`·`CtrlSum` 대조(`totals.reconcile`, `TotalsVerifier`)를 제공하고, XML은 DOCTYPE·엔티티를 거부하며 크기·요소 수·깊이에 상한을 둡니다.
 
 ## 0.3.0 - 2026-12-09
 

@@ -197,13 +197,6 @@ class Kernel:
     ) -> bytes:
         return await (await self.start_awaiting_guards(permit_id, payload, executor))
 
-    def start(
-        self, permit_id: str, payload: Snapshot, executor: str | None = None
-    ) -> Awaitable[bytes]:
-        record = self._admitted(permit_id, payload, executor)
-        self._check_execution_guards(record.operation)
-        return self._start_dispatch(record, payload)
-
     async def start_awaiting_guards(
         self,
         permit_id: str,
@@ -213,7 +206,7 @@ class Kernel:
         dispatch_by: float | None = None,
     ) -> Awaitable[bytes]:
         record = self._admitted(permit_id, payload, executor)
-        await self._check_execution_guards_awaiting(record.operation)
+        await self._check_execution_guards(record.operation)
         return self._start_dispatch(record, payload, dispatch_by)
 
     def _admitted(self, permit_id: str, payload: Snapshot, executor: str | None) -> _PermitRecord:
@@ -239,21 +232,7 @@ class Kernel:
             adapter = self._adapters[record.operation.route]
             return adapter(payload.content, record.operation)
 
-    def _check_execution_guards(self, operation: Operation) -> None:
-        with self._lock:
-            guards = self._execution_guards
-        for guard in guards:
-            try:
-                reason = guard(operation)
-            except Exception as error:
-                raise MediationDenied(RefusalReason.EXECUTION_GUARD_FAILED) from error
-            if inspect.isawaitable(reason):
-                discard_pending(reason)
-                raise MediationDenied(RefusalReason.EXECUTION_GUARD_FAILED)
-            if reason is not None:
-                raise MediationDenied(reason)
-
-    async def _check_execution_guards_awaiting(self, operation: Operation) -> None:
+    async def _check_execution_guards(self, operation: Operation) -> None:
         with self._lock:
             guards = self._execution_guards
         for guard in guards:

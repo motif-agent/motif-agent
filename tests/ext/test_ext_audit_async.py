@@ -11,7 +11,7 @@ import pytest
 
 from forking_support import in_forked_child
 from motif.agent.core.audit import AuditEvent, AuditEventType, AuditUnavailable, audit_record
-from motif.agent.core.digest import digest_of_bytes, snapshot_of
+from motif.agent.core.digest import digest_of_bytes
 from motif.agent.core.effects.errors import AsyncHookRefused
 from motif.agent.core.effects.journal import EffectMeta
 from motif.agent.core.effects.memory import InMemoryJournal
@@ -19,7 +19,6 @@ from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.authorization import ApprovalLedger, ApprovalRequirements, approved
 from motif.agent.core.mediation.kernel import (
     DeniedBeforeDispatch,
-    MediationDenied,
     Operation,
     OperationKind,
 )
@@ -621,7 +620,7 @@ def test_close_works_without_a_running_loop_and_without_a_thread() -> None:
     assert inner.closed
 
 
-async def test_an_async_guard_can_deny_dispatch_and_the_sync_start_refuses_it() -> None:
+async def test_an_async_guard_can_deny_dispatch() -> None:
     reasons: list[str | None] = [None]
 
     async def guard(operation: Operation) -> str | None:
@@ -634,15 +633,8 @@ async def test_an_async_guard_can_deny_dispatch_and_the_sync_start_refuses_it() 
         allowed = await ctx.call("bench", "read", {"n": 1}, effect_id="e1")
         reasons[0] = "blocked_async"
         denied = await ctx.call("bench", "read", {"n": 2}, effect_id="e2")
-        payload = snapshot_of({"n": 3})
-        permit = runtime.kernel.authorize(
-            ctx._operation(OperationKind.TOOL_CALL, "bench", "read", payload)
-        )
-        with pytest.raises(MediationDenied) as refusal:
-            runtime.kernel.start(permit.permit_id, payload)
     assert allowed.state is EffectState.CONFIRMED
     assert denied.state is EffectState.FAILED
-    assert refusal.value.reason == "execution_guard_failed"
     assert TOOL_CALLS == [1]
 
 

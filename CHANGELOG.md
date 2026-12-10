@@ -168,6 +168,7 @@
 - `finance`의 `npv.calculate`·`irr.calculate`는 결과를 고정소수점 문자열로 냅니다. `zh.number.extract`는 `缔约`·`相约`·`隐约`·`纽约` 뒤의 수를 어림으로 보지 않습니다. `en`의 `date.resolve`가 전각 숫자를 읽습니다.
 - `calculate.evaluate`는 `-0`을 돌려주지 않고, `batch.classify`의 `batch_size`와 `ranking.merge`·`context.pack`의 `limit`이 bool과 실수를 거부합니다. 레시피의 `fields`가 대소문자나 공백만 다른 이름을 거부합니다.
 - `scripts/new_pack.py --shared`가 `[tool.motif] shared = true`와 `packs/_shared` 링크를 만듭니다.
+- 첫 `governance` 팩 `privacy`(`motif-agent[privacy]`)와 `antimoneylaundering`(`motif-agent[antimoneylaundering]`)를 더했습니다. `privacy.retention.evaluate`는 기록 종류(전자상거래 기록, 인터넷 로그, 세무·상업장부, 서비스 계정)별 기산일로 보존(`retain`), 파기(`destroy`), 보존 가능(`may_retain`)과 마지막 날을 판정하고, `antimoneylaundering`은 고액 현금거래 보고(1거래일 지급·영수 각각 합산 1천만원 이상), 의심거래보고 사유와 기한(지체 없이), 고객확인 대상을 판정합니다. 결과는 적용한 규칙 id와 근거 조문을 담고, `RetentionVerifier`·`CurrencyVerifier`가 다시 계산합니다. 규칙 데이터는 `_rules/y2026/`에 두고 `scripts/check_rules.py`(`make lint`)가 데이터만 담는지, 조문을 적었는지, 규칙 id마다 테스트가 있는지 검사합니다.
 
 ## 0.3.0 - 2026-12-09
 

@@ -52,6 +52,8 @@ en = ["motif-pack-en==0.3.0"]
 finance = ["motif-pack-finance==0.3.0"]
 hwpx = ["motif-pack-hwpx==0.3.0"]
 dart = ["motif-pack-dart==0.3.0"]
+privacy = ["motif-pack-privacy==0.3.0"]
+antimoneylaundering = ["motif-pack-antimoneylaundering==0.3.0"]
 all = [
     "motif-pack-ko==0.3.0",
     "motif-pack-kr==0.3.0",
@@ -60,6 +62,8 @@ all = [
     "motif-pack-finance==0.3.0",
     "motif-pack-hwpx==0.3.0",
     "motif-pack-dart==0.3.0",
+    "motif-pack-privacy==0.3.0",
+    "motif-pack-antimoneylaundering==0.3.0",
 ]
 
 [tool.uv.workspace]
@@ -75,6 +79,8 @@ motif-pack-en = { workspace = true }
 motif-pack-finance = { workspace = true }
 motif-pack-hwpx = { workspace = true }
 motif-pack-dart = { workspace = true }
+motif-pack-privacy = { workspace = true }
+motif-pack-antimoneylaundering = { workspace = true }
 motif-viewer = { git = "https://github.com/motif-agent/motif-viewer", rev = "1ff261feb143dbcd10d911684444e9355a28c970" }
 
 [dependency-groups]
@@ -112,6 +118,8 @@ dev = [
     "motif-pack-finance",
     "motif-pack-hwpx",
     "motif-pack-dart",
+    "motif-pack-privacy",
+    "motif-pack-antimoneylaundering",
 ]
 
 [build-system]
@@ -226,6 +234,8 @@ mypy_path = [
     "packs/domain/finance/src",
     "packs/format/hwpx/src",
     "packs/integration/dart/src",
+    "packs/governance/privacy/src",
+    "packs/governance/antimoneylaundering/src",
 ]
 explicit_package_bases = true
 warn_unreachable = true

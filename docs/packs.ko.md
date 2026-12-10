@@ -27,6 +27,8 @@ import 경로는 `motif.packs.<팩>` 그대로입니다.
 | `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
 | `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
 | `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
+| `privacy` | `pip install "motif-agent[privacy]"` | `motif-pack-privacy` |
+| `antimoneylaundering` | `pip install "motif-agent[antimoneylaundering]"` | `motif-pack-antimoneylaundering` |
 
 여러 팩은 `motif-agent[ko,kr,finance]`처럼 함께 고르고, `motif-agent[all]`은 모든 팩을 설치합니다.
 `motif-agent pack list`로 설치된 팩을 확인합니다.
@@ -129,3 +131,32 @@ async def recent(ctx):
 키는 `KeyTransport(key)`나 환경 변수 `DART_API_KEY`에서 가져옵니다. 요청은 `http.client(ctx, "dart")`를 거쳐 외부 서비스 호출로 기록되고,
 권한 검사와 감사를 받고, 키는 그 뒤에 붙으므로 감사 기록에 남지 않습니다. 앱은 넘겨받은 transport를
 닫지 않으니 `aclose()`를 직접 호출하세요.
+
+## 거버넌스: `privacy`, `antimoneylaundering`
+
+```python
+from motif.packs.antimoneylaundering import currency, diligence, suspicious
+from motif.packs.privacy import retention
+
+kept = retention.evaluate({"contract": "2021-03-15"}, "2026-12-10", purpose_ended="2021-03-20")
+kept.obligation          # "destroy"
+kept.until.isoformat()   # "2026-03-15"
+kept.applied             # ("ecommerce_contract", "civil_period", "purpose_achieved")
+
+cash = {"customer": "A", "day": "2026-12-01", "direction": "received"}
+deposits = [
+    {**cash, "amount": {"amount": "6000000", "currency": "KRW"}},
+    {**cash, "amount": {"amount": "4000000", "currency": "KRW"}},
+]
+currency.evaluate(deposits).report  # True
+currency.evaluate(deposits).totals[0].amount.amount  # Decimal("10000000")
+wire = {"amount": "1000000", "currency": "KRW"}
+diligence.evaluate("wire_transfer", "2026-12-10", amount=wire).required  # True
+suspicious.evaluate({"illegal_property": "funds traced to fraud"}, "2026-12-10").deadline  # "without_delay"
+```
+
+판정마다 적용한 규칙 id와 근거 조문을 담고, 주어진 날짜에 시행 중인 규칙만 씁니다. 1년 미이용자 파기
+(유효기간제)는 2020-08-05부터 2023-09-14까지만 적용합니다. 기간은 기산일 다음 날부터 셉니다(민법
+제157조, 제160조). 현금은 고객별·거래일별로 지급과 영수를 따로 합산하고, 의심거래보고는 기준금액이
+없어 호출자가 보고 사유를 적습니다. `RetentionVerifier`와 `CurrencyVerifier`는 공개된 판정을 다시
+계산해 검증합니다.

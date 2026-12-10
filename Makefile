@@ -7,6 +7,7 @@ lint:
 	uv run python scripts/check_boundary.py
 	uv run python scripts/check_shared.py
 	uv run python scripts/check_style.py
+	uv run python scripts/check_rules.py
 	uv run python scripts/check_shape.py
 	uv run python scripts/check_wording.py
 	uv run vulture

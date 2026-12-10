@@ -5027,6 +5027,96 @@
    "calls:keyword_only="
   ]
  },
+ "motif.packs.antimoneylaundering": {
+  "CurrencyVerifier": [
+   "dimension_id:positional_or_keyword",
+   "field:keyword_only=",
+   "verifier_id:keyword_only="
+  ],
+  "currency": "module",
+  "diligence": "module",
+  "pack": [
+   "group:governance",
+   "tool:antimoneylaundering.currency.evaluate",
+   "tool:antimoneylaundering.diligence.evaluate",
+   "tool:antimoneylaundering.suspicious.evaluate"
+  ],
+  "suspicious": "module",
+  "verifiers": "module"
+ },
+ "motif.packs.antimoneylaundering.currency": {
+  "CashTransaction": [
+   "customer:positional_or_keyword",
+   "day:positional_or_keyword",
+   "direction:positional_or_keyword",
+   "amount:positional_or_keyword"
+  ],
+  "CurrencyReport": [
+   "transactions:positional_or_keyword",
+   "totals:positional_or_keyword",
+   "report:positional_or_keyword",
+   "applied:positional_or_keyword",
+   "sources:positional_or_keyword"
+  ],
+  "Direction": [
+   "values:var_positional"
+  ],
+  "Total": [
+   "customer:positional_or_keyword",
+   "day:positional_or_keyword",
+   "direction:positional_or_keyword",
+   "amount:positional_or_keyword",
+   "count:positional_or_keyword",
+   "report:positional_or_keyword",
+   "applied:positional_or_keyword"
+  ],
+  "evaluate": [
+   "transactions:positional_or_keyword"
+  ]
+ },
+ "motif.packs.antimoneylaundering.diligence": {
+  "Diligence": [
+   "kind:positional_or_keyword",
+   "on:positional_or_keyword",
+   "amount:positional_or_keyword",
+   "required:positional_or_keyword",
+   "threshold:positional_or_keyword",
+   "applied:positional_or_keyword",
+   "sources:positional_or_keyword"
+  ],
+  "KINDS": "tuple",
+  "evaluate": [
+   "kind:positional_or_keyword",
+   "on:positional_or_keyword",
+   "amount:keyword_only="
+  ]
+ },
+ "motif.packs.antimoneylaundering.glossary": {
+  "AVOID": "mappingproxy",
+  "TERMS": "mappingproxy"
+ },
+ "motif.packs.antimoneylaundering.suspicious": {
+  "GROUNDS": "tuple",
+  "Suspicion": [
+   "on:positional_or_keyword",
+   "grounds:positional_or_keyword",
+   "report:positional_or_keyword",
+   "deadline:positional_or_keyword",
+   "applied:positional_or_keyword",
+   "sources:positional_or_keyword"
+  ],
+  "evaluate": [
+   "grounds:positional_or_keyword",
+   "on:positional_or_keyword"
+  ]
+ },
+ "motif.packs.antimoneylaundering.verifiers": {
+  "CurrencyVerifier": [
+   "dimension_id:positional_or_keyword",
+   "field:keyword_only=",
+   "verifier_id:keyword_only="
+  ]
+ },
  "motif.packs.dart": {
   "KeyTransport": [
    "key:positional_or_keyword=",
@@ -5481,6 +5571,50 @@
   ],
   "validate": [
    "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.privacy": {
+  "RetentionVerifier": [
+   "dimension_id:positional_or_keyword",
+   "field:keyword_only=",
+   "verifier_id:keyword_only="
+  ],
+  "pack": [
+   "group:governance",
+   "tool:privacy.retention.evaluate"
+  ],
+  "retention": "module",
+  "verifiers": "module"
+ },
+ "motif.packs.privacy.glossary": {
+  "AVOID": "mappingproxy",
+  "TERMS": "mappingproxy"
+ },
+ "motif.packs.privacy.retention": {
+  "CATEGORIES": "tuple",
+  "Obligation": [
+   "values:var_positional"
+  ],
+  "Retention": [
+   "starts:positional_or_keyword",
+   "on:positional_or_keyword",
+   "purpose_ended:positional_or_keyword",
+   "obligation:positional_or_keyword",
+   "until:positional_or_keyword",
+   "applied:positional_or_keyword",
+   "sources:positional_or_keyword"
+  ],
+  "evaluate": [
+   "starts:positional_or_keyword",
+   "on:positional_or_keyword",
+   "purpose_ended:keyword_only="
+  ]
+ },
+ "motif.packs.privacy.verifiers": {
+  "RetentionVerifier": [
+   "dimension_id:positional_or_keyword",
+   "field:keyword_only=",
+   "verifier_id:keyword_only="
   ]
  },
  "motif.packs.zh": {

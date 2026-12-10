@@ -13,6 +13,7 @@ HTTP_CLIENT_KEYWORD_SDK_CLIENTS = frozenset(
     {"Anthropic", "AsyncAnthropic", "OpenAI", "AsyncOpenAI"}
 )
 MEDIATED_CLIENT_KEYWORD = "http_client"
+MEDIATED_CLIENT_FACTORIES = frozenset({"client"})
 
 
 def verifier_dimensions(runtime: Runtime) -> set[str]:
@@ -114,10 +115,23 @@ def _scope_diagnostics(graph: Graph) -> None:
                 )
 
 
-def _client_name(call: ast.Call) -> str | None:
+def _callee_name(call: ast.Call) -> str | None:
     callee = call.func
-    name = callee.id if isinstance(callee, ast.Name) else getattr(callee, "attr", None)
+    return callee.id if isinstance(callee, ast.Name) else getattr(callee, "attr", None)
+
+
+def _client_name(call: ast.Call) -> str | None:
+    name = _callee_name(call)
     return name if name in HTTP_CLIENT_KEYWORD_SDK_CLIENTS else None
+
+
+def _mediated(call: ast.Call) -> bool:
+    """Only an ``http_client=`` that is a direct call to a mediated factory, ``http.client``."""
+    for keyword in call.keywords:
+        if keyword.arg == MEDIATED_CLIENT_KEYWORD:
+            value = keyword.value
+            return isinstance(value, ast.Call) and _callee_name(value) in MEDIATED_CLIENT_FACTORIES
+    return False
 
 
 def _client_diagnostics(graph: Graph) -> None:
@@ -130,14 +144,15 @@ def _client_diagnostics(graph: Graph) -> None:
             if not isinstance(call, ast.Call):
                 continue
             name = _client_name(call)
-            if name is None or any(k.arg == MEDIATED_CLIENT_KEYWORD for k in call.keywords):
+            if name is None or _mediated(call):
                 continue
             where = f"{display_path(file)}:{first_line + call.lineno - 1}"
             graph.report(
                 "warning",
                 "unmediated_client",
-                f"{name}(...) is created without http_client, so SDK requests bypass mediation "
-                f"({where}). Pass MediatedHttp(...).client(ctx).",
+                f"{name}(...) is created without a mediated http_client, so SDK requests "
+                f"bypass mediation ({where}). Make the client with anthropic_client(ctx), "
+                "or pass http_client=http.client(ctx, provider).",
                 spec.node_id,
             )
 

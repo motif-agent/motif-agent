@@ -458,17 +458,76 @@ def build() -> AgentApp:
 """
     )
     found = diagnostics(manifest_of(module.build()), "unmediated_client")
-    assert sorted(d["message"].split("(...)")[0] for d in found) == ["Anthropic", "OpenAI"]
-    first = next(d for d in found if d["message"].startswith("Anthropic"))
+    assert sorted(d["message"].split("(...)")[0] for d in found) == [
+        "Anthropic",
+        "Anthropic",
+        "OpenAI",
+    ]
+    first = found[0]
     file = str(module.__file__)
     source = Path(file).read_text(encoding="utf-8").splitlines()
     line = next(n for n, text in enumerate(source, 1) if text.strip() == "Anthropic()")
     assert first["message"] == (
-        "Anthropic(...) is created without http_client, so SDK requests bypass mediation "
-        f"({display_path(file)}:{line}). Pass MediatedHttp(...).client(ctx)."
+        "Anthropic(...) is created without a mediated http_client, so SDK requests bypass "
+        f"mediation ({display_path(file)}:{line}). Make the client with anthropic_client(ctx), "
+        "or pass http_client=http.client(ctx, provider)."
     )
     assert first["level"] == "warning"
     assert first["node_id"] == f"{module.__name__}.direct"
+
+
+def test_only_an_http_client_from_a_mediated_factory_counts_as_mediated(
+    modules: ModuleWriter,
+) -> None:
+    module = modules.load(
+        HEADER
+        + """
+class Anthropic:
+    def __init__(self, **options: Any) -> None:
+        self.options = options
+
+
+class httpx:
+    AsyncClient = Anthropic
+
+
+class http:
+    @staticmethod
+    def client(ctx: Context, provider: str) -> Any:
+        return httpx.AsyncClient()
+
+
+client = http.client
+
+
+@agent
+async def plain(ctx: Context) -> dict[str, Any]:
+    Anthropic(http_client=httpx.AsyncClient())
+    return {}
+
+
+@agent
+async def held(ctx: Context) -> dict[str, Any]:
+    handle = http.client(ctx, "anthropic")
+    Anthropic(http_client=handle)
+    return {}
+
+
+@agent
+async def mediated(ctx: Context) -> dict[str, Any]:
+    Anthropic(http_client=http.client(ctx, "anthropic"))
+    Anthropic(http_client=client(ctx, "anthropic"), api_key="k")
+    return {}
+
+
+def build() -> AgentApp:
+    return AgentApp(runtime=Runtime.development(), agents=[plain, held, mediated])
+"""
+    )
+    found = diagnostics(manifest_of(module.build()), "unmediated_client")
+    name = module.__name__
+    assert sorted(d["node_id"] for d in found) == [f"{name}.held", f"{name}.plain"]
+    assert all("anthropic_client(ctx)" in d["message"] for d in found)
 
 
 def test_a_granted_dimension_without_a_verifier_is_an_error(modules: ModuleWriter) -> None:

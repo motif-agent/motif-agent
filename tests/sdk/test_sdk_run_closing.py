@@ -3,8 +3,9 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.audit import AuditEventType
-from motif.agent.sdk import MODEL_ACTION, OperationKind, Runtime, SdkError
+from motif.agent.core.audit import AuditEvent, AuditEventType
+from motif.agent.sdk import MODEL_ACTION, OperationKind, RunIdActive, Runtime, SdkError
+from motif.agent.sdk.audit.emitter import RUN_END_EVENTS
 from motif.agent.sdk.testing import RecordedEvents
 
 T = AuditEventType
@@ -66,3 +67,36 @@ async def test_a_run_whose_operations_ignore_cancellation_still_records_its_end(
             await asyncio.sleep(0.01)
     assert (T.RUN_FAILED, "SdkError") in ended(recorded)
     await asyncio.sleep(0.7)
+
+
+class FailsTheRunEnd:
+    def __init__(self) -> None:
+        self.ending = asyncio.Event()
+        self.gate = asyncio.Event()
+
+    async def append(self, event: AuditEvent) -> None:
+        if event.event_type in RUN_END_EVENTS:
+            self.ending.set()
+            await self.gate.wait()
+            raise OSError("disk full")
+
+
+async def test_a_run_cancelled_while_its_end_is_written_is_suspended_when_the_write_fails() -> None:
+    sink = FailsTheRunEnd()
+    runtime = Runtime.development(audit=sink)
+    runtime.audit._fail_closed = True
+
+    async def body() -> None:
+        async with runtime.run("r1"):
+            pass
+
+    task = asyncio.create_task(body())
+    await sink.ending.wait()
+    task.cancel()
+    sink.gate.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert runtime.suspended_runs() == ("r1",)
+    with pytest.raises(RunIdActive, match="run_id_suspended"):
+        async with runtime.run("r1"):
+            pass

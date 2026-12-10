@@ -2,6 +2,7 @@ import asyncio
 import logging
 import math
 import os
+import threading
 import warnings
 from collections.abc import (
     AsyncIterator,
@@ -514,6 +515,7 @@ class Runtime:
         self._run_sequence = run_sequence or RunSequence()
         self._open_runs = open_runs
         self._run_tasks = {}
+        self._run_tasks_lock = threading.RLock()
         if result_observers and security.posture is SecurityPosture.SECURE:
             raise SecurityConfigurationError(
                 f"{MODULE}: result_observers: block results and release candidates "
@@ -880,6 +882,7 @@ class Runtime:
         self._closed = True
         if drain_seconds is not None and self._draining is None:
             self._draining = asyncio.ensure_future(self._drain(drain_seconds, _current_task()))
+            self._draining.add_done_callback(self._drain_ended)
         if self._draining is not None:
             await asyncio.shield(self._draining)
         if self._released:
@@ -907,6 +910,10 @@ class Runtime:
         if releasing.cancelled() or releasing.exception() is not None:
             self._releasing = None
 
+    def _drain_ended(self, draining: "asyncio.Future[None]") -> None:
+        if draining.cancelled() or draining.exception() is not None:
+            self._draining = None
+
     async def _drain(self, seconds: float, caller: "asyncio.Task[Any] | None") -> None:
         self._closed = True
         if await self._runs_finished(seconds, caller):
@@ -924,18 +931,21 @@ class Runtime:
             )
 
     def _other_run_tasks(self, caller: "asyncio.Task[Any] | None") -> list["asyncio.Task[Any]"]:
+        with self._run_tasks_lock:
+            tasks = tuple(self._run_tasks.values())
         return [
-            task
-            for task in self._run_tasks.values()
-            if task is not None and task is not caller and not task.done()
+            task for task in tasks if task is not None and task is not caller and not task.done()
         ]
 
     async def _runs_finished(self, seconds: float, caller: "asyncio.Task[Any] | None") -> bool:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + seconds
-        while self._other_run_tasks(caller):
+        while True:
             event = asyncio.Event()
-            self._idle_waiter = (loop, event)
+            with self._run_tasks_lock:
+                if not self._other_run_tasks(caller):
+                    return True
+                self._idle_waiter = (loop, event)
             try:
                 remaining = deadline - loop.time()
                 if remaining <= 0:
@@ -945,11 +955,12 @@ class Runtime:
                 except TimeoutError:
                     return not self._other_run_tasks(caller)
             finally:
-                self._idle_waiter = None
-        return True
+                with self._run_tasks_lock:
+                    self._idle_waiter = None
 
     def _run_ended(self) -> None:
-        waiter = self._idle_waiter
+        with self._run_tasks_lock:
+            waiter = self._idle_waiter
         if waiter is None:
             return
         loop, event = waiter
@@ -1100,12 +1111,14 @@ class Runtime:
         except RunAdmissionRefused as refused:
             refusal = _RUN_REFUSALS.get(refused.reason, SdkError)
             raise refusal(f"{MODULE}: run: {refused.reason}: {refused.detail}") from refused
-        self._run_tasks[identity.key] = _current_task()
+        with self._run_tasks_lock:
+            self._run_tasks[identity.key] = _current_task()
         return identity
 
     def _unclaim_run(self, identity: RunIdentity) -> None:
-        if self._run_tasks.pop(identity.key, None) is not None or not self._run_tasks:
-            self._run_ended()
+        with self._run_tasks_lock:
+            if self._run_tasks.pop(identity.key, None) is not None or not self._run_tasks:
+                self._run_ended()
         scope = self._open_runs.peek(identity.key)
         if scope is not None and not scope.suspended:
             self._open_runs.retire(identity.key)

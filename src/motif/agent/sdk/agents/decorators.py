@@ -23,6 +23,7 @@ from motif.agent.core.effects import (
     DefinitelyNotExecuted,
     EffectState,
     IllegalTransition,
+    JournalUnavailable,
     RecoveryMode,
 )
 from motif.agent.core.effects import ToolOutcomeUnconfirmed as UnconfirmedToolOutcome
@@ -442,10 +443,11 @@ def _cause_of(outcome: object) -> BaseException | None:
     return cause if isinstance(cause, BaseException) else None
 
 
-def _recorded_state(ctx: Context, effect_id: str) -> EffectState | None:
+async def _recorded_state(ctx: Context, effect_id: str) -> EffectState | None:
+    journal_id = ctx._journal_effect_id(effect_id)
     try:
-        return ctx._runtime.effects.journal.state_of(ctx._journal_effect_id(effect_id))
-    except Exception:  # noqa: BLE001 -- an unreadable record reads as no recorded state
+        return await ctx._runtime.effects.read_journal(lambda journal: journal.state_of(journal_id))
+    except JournalUnavailable:
         return None
 
 
@@ -453,12 +455,12 @@ def _is_record_conflict(error: IllegalTransition) -> bool:
     return hasattr(error, "certainty") or "already has a record" in str(error)
 
 
-def _conflict(ctx: Context, effect_id: str, error: IllegalTransition) -> EffectIdConflict:
+async def _conflict(ctx: Context, effect_id: str, error: IllegalTransition) -> EffectIdConflict:
     if hasattr(error, "state"):
         state = getattr(error, "state", None)
         certainty = certainty_of_error(error) or certainty_of_state(state)
     else:
-        state = _recorded_state(ctx, effect_id)
+        state = await _recorded_state(ctx, effect_id)
         certainty = certainty_of_state(state)
     prefix = f"{MODULE}: tool: effect '{effect_id}'"
     name = "not readable" if state is None else str(getattr(state, "value", state))
@@ -537,7 +539,7 @@ class Registered[**P, R]:
         except IllegalTransition as error:
             if isinstance(error, EffectIdConflict) or not _is_record_conflict(error):
                 raise
-            raise _conflict(ctx, effect_id, error) from error
+            raise await _conflict(ctx, effect_id, error) from error
         if outcome.state is not EffectState.CONFIRMED or outcome.result is None:
             raise ToolOutcomeUnconfirmed(effect_id, outcome.state) from _cause_of(outcome)
         try:

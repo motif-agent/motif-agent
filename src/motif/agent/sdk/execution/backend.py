@@ -617,9 +617,7 @@ class _JournaledContext(_TrackingContext):
         else:
             meta = await effects.read_journal(lambda journal: journal.meta_of(slot.journal_id))
             if meta.payload_digest != payload.digest or meta.route != operation.route:
-                raise RetryNotSafe(
-                    f"{MODULE}: effect: '{effect_id}' differs from its recorded intent"
-                )
+                await self._refuse_changed_intent(operation, effect_id)
             if state is EffectState.FAILED or (
                 state is EffectState.UNKNOWN and meta.recovery is RecoveryMode.IDEMPOTENT_KEY
             ):
@@ -649,6 +647,12 @@ class _JournaledContext(_TrackingContext):
             self.unresolved.add(effect_id)
             raise
         return outcome
+
+    async def _refuse_changed_intent(self, operation: Operation, effect_id: str) -> None:
+        async def refuse() -> EffectOutcome:
+            raise RetryNotSafe(f"{MODULE}: effect: '{effect_id}' differs from its recorded intent")
+
+        await self._audited_effect(operation, effect_id, refuse)
 
     async def _started(
         self,

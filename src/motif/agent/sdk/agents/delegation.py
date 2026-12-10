@@ -8,7 +8,7 @@ from motif.agent.core.mediation.principal import MAX_DELEGATION_DEPTH
 from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.agent_calls import deny
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
-from motif.agent.sdk.errors import RunCapacityExceeded, SdkError
+from motif.agent.sdk.errors import RunIdActive, SdkError
 from motif.agent.sdk.execution.lifecycle import RunLifecycle
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
 from motif.agent.sdk.failures import failure_reason
@@ -49,9 +49,7 @@ def _free_run_id(ctx: "Context", name: str, state: _Delegations) -> str:
         candidate = f"{ctx.run_id}{DELEGATED_RUN_SEPARATOR}{name}.{state.issued}"
         try:
             identity = runtime._claim_run(candidate, principal=ctx.principal, delegated=True)
-        except RunCapacityExceeded:
-            raise
-        except SdkError:
+        except RunIdActive:
             continue
         runtime._unclaim_run(identity)
         return candidate

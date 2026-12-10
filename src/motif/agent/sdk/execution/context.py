@@ -135,6 +135,21 @@ def effect_unaudited(
     return EffectAuditWriteFailed(in_flight.effect_id, in_flight.state)
 
 
+async def _settled(task: "asyncio.Future[None]") -> None:
+    """Waits for the task to finish even when cancelled, then passes the cancellation on."""
+    try:
+        await asyncio.shield(task)
+    except asyncio.CancelledError:
+        while not task.done():
+            try:
+                await asyncio.wait((task,))
+            except asyncio.CancelledError:
+                continue
+        if not task.cancelled():
+            task.exception()
+        raise
+
+
 def _retried_effect_id(effect_id: str) -> str:
     if isinstance(effect_id, str) and effect_id.startswith(RESERVED_EFFECT_PREFIXES):
         return accepted_effect_id(GeneratedEffectId(effect_id))
@@ -415,7 +430,7 @@ class Context:
         closing = self._close_run(self._lifecycle.last_release, failure=failure)
         try:
             if self._runtime.audit.asynchronous:
-                await asyncio.shield(closing)
+                await _settled(asyncio.ensure_future(closing))
             else:
                 await closing
         except AuditWriteFailed as unrecorded:

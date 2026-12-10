@@ -5483,6 +5483,89 @@
    "text:positional_or_keyword"
   ]
  },
+ "motif.packs.pdf": {
+  "PdfParser": [
+   "name:positional_or_keyword=",
+   "password:keyword_only=",
+   "executor:keyword_only="
+  ],
+  "form": "module",
+  "metadata": "module",
+  "outline": "module",
+  "pack": [
+   "group:format",
+   "tool:pdf.form.extract",
+   "tool:pdf.metadata.extract",
+   "tool:pdf.outline.extract",
+   "tool:pdf.text.extract"
+  ],
+  "text": "module"
+ },
+ "motif.packs.pdf.form": {
+  "FieldKind": [
+   "values:var_positional"
+  ],
+  "FieldValue": "TypeAliasType",
+  "FormField": [
+   "name:positional_or_keyword",
+   "kind:positional_or_keyword",
+   "value:positional_or_keyword"
+  ],
+  "extract": [
+   "data:positional_or_keyword",
+   "password:keyword_only="
+  ]
+ },
+ "motif.packs.pdf.metadata": {
+  "Metadata": [
+   "title:positional_or_keyword",
+   "author:positional_or_keyword",
+   "subject:positional_or_keyword",
+   "keywords:positional_or_keyword",
+   "creator:positional_or_keyword",
+   "producer:positional_or_keyword",
+   "created:positional_or_keyword",
+   "modified:positional_or_keyword",
+   "pages:positional_or_keyword",
+   "encrypted:positional_or_keyword"
+  ],
+  "extract": [
+   "data:positional_or_keyword",
+   "password:keyword_only="
+  ]
+ },
+ "motif.packs.pdf.outline": {
+  "Bookmark": [
+   "title:positional_or_keyword",
+   "level:positional_or_keyword",
+   "page:positional_or_keyword"
+  ],
+  "extract": [
+   "data:positional_or_keyword",
+   "password:keyword_only="
+  ]
+ },
+ "motif.packs.pdf.parser": {
+  "MEDIA_TYPES": "frozenset",
+  "PdfParser": [
+   "name:positional_or_keyword=",
+   "password:keyword_only=",
+   "executor:keyword_only="
+  ]
+ },
+ "motif.packs.pdf.text": {
+  "PageText": [
+   "number:positional_or_keyword",
+   "text:positional_or_keyword"
+  ],
+  "extract": [
+   "data:positional_or_keyword",
+   "first:keyword_only=",
+   "last:keyword_only=",
+   "layout:keyword_only=",
+   "password:keyword_only="
+  ]
+ },
  "motif.packs.zh": {
   "date": "module",
   "number": "module",

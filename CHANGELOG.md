@@ -168,6 +168,7 @@
 - `finance`의 `npv.calculate`·`irr.calculate`는 결과를 고정소수점 문자열로 냅니다. `zh.number.extract`는 `缔约`·`相约`·`隐约`·`纽约` 뒤의 수를 어림으로 보지 않습니다. `en`의 `date.resolve`가 전각 숫자를 읽습니다.
 - `calculate.evaluate`는 `-0`을 돌려주지 않고, `batch.classify`의 `batch_size`와 `ranking.merge`·`context.pack`의 `limit`이 bool과 실수를 거부합니다. 레시피의 `fields`가 대소문자나 공백만 다른 이름을 거부합니다.
 - `scripts/new_pack.py --shared`가 `[tool.motif] shared = true`와 `packs/_shared` 링크를 만듭니다.
+- 새 `format` 팩 `pdf`(`motif-agent[pdf]`, pypdf 기반): 페이지별 `text.extract`(범위, 단 배치), `metadata.extract`(날짜는 `datetime`), `form.extract`(AcroForm 필드의 종류와 값), `outline.extract`(책갈피), `document.parse`용 `PdfParser`. 암호화된 PDF는 암호가 있어야 열고, 크기·페이지·풀어낸 스트림·텍스트 길이에 상한을 두며 손상된 입력은 `ValueError`입니다.
 
 ## 0.3.0 - 2026-12-09
 

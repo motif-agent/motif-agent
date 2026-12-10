@@ -58,7 +58,7 @@ COUNTER = re.compile(one_of(SINO_COUNTERS))
 
 
 def _approximate_before(before: str) -> bool:
-    return before.endswith(APPROXIMATE) and any(
+    return any(
         before.endswith(word) and not before[: -len(word)][-1:].isalnum() for word in APPROXIMATE
     )
 

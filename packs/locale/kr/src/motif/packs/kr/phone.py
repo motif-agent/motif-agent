@@ -48,7 +48,7 @@ PREFIXES: MappingProxyType[str, tuple[int, ...]] = MappingProxyType(
         **dict.fromkeys(AREA_CODES, (7, 8)),
     }
 )
-REPRESENTATIVE = re.compile(r"^1[568][0-9]{6}$")
+REPRESENTATIVE = re.compile(r"1[568][0-9]{6}")
 COUNTRY_CODE = "+82"
 INTERNATIONAL_CODE = "0082"
 LINE_DIGITS = 4
@@ -69,7 +69,7 @@ def _formatted(digits: str) -> str | None:
         return f"{digits[:LINE_DIGITS]}-{digits[LINE_DIGITS:]}"
     for prefix in sorted(PREFIXES, key=len, reverse=True):
         rest = digits[len(prefix) :]
-        if digits.startswith(prefix) and len(rest) in PREFIXES[prefix] and rest.isdigit():
+        if digits.startswith(prefix) and len(rest) in PREFIXES[prefix]:
             middle = len(rest) - LINE_DIGITS
             return f"{prefix}-{rest[:middle]}-{rest[middle:]}"
     return None

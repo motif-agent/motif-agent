@@ -45,6 +45,8 @@ class KeyTransport:
             failure = ResponseError("too large", f"larger than {error.limit} bytes")
         except UpstreamError as error:
             failure = RuntimeError(f"{MODULE}: upstream: {error.kind}: {error.detail}")
+        # Why: raised outside the except block so __context__ stays None; `from None` would
+        # still keep the upstream error, which may hold the keyed request, as __context__.
         raise failure
 
     async def aclose(self) -> None:

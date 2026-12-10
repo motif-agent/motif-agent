@@ -236,7 +236,9 @@ def test_a_number_right_after_di_is_an_ordinal_and_not_found(
 
 def test_full_width_digits_are_read_and_other_scripts_are_refused() -> None:
     assert number.parse("３亿").value == Decimal("300000000")
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match=r"^packs/zh/number.py: text: '٣亿' is not a Chinese number$"
+    ):
         number.parse("٣亿")
 
 

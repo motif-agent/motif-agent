@@ -377,6 +377,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `docs/packs*.md`의 이름과 주석에 적은 값
   - 영어와 한국어 문서의 코드가 같은지
 - 속성 기반 테스트는 `hypothesis`로 씁니다. `settings(derandomize=True, database=None, deadline=None)`으로 매번 같은 입력을 돌리고 파일을 남기지 않습니다. 대상은 입력 범위가 넓고 성질로 말할 수 있는 코드입니다: JSON 왕복(`tests/core/test_core_properties.py`), 청크가 글자를 빠짐없이 덮음(`tests/blocks/test_blocks_properties.py`), 숫자 읽기(`test_ko_properties.py`), 상환표 합계(`test_finance_properties.py`).
+- 상태가 있는 코드는 `hypothesis.stateful`의 모델 테스트로 검사합니다. 단순한 파이썬 모델과 구현에 같은 호출을 보내고 매 단계 결과를 비교합니다: 저널 계약(`tests/journal_model_support.py`, 모든 저널 구현에 적용), `ManagedEffect`의 실행·재시도·중단·경합(`test_core_effect_model.py`), 앵커가 있는 상태 로그의 잘림과 변조(`test_ext_chainlog_model.py`). 신뢰할 수 없는 입력을 읽는 코드(JSON, 숫자·날짜 팩, HWPX, 인용, PII, 체인 로그)는 `*_fuzz.py`에서 임의 입력과 유효한 입력에 가까운 변형으로 문서화된 예외 외에는 나지 않는지 확인합니다. 코어 테스트는 `tests/hypothesis_support.py`의 `examples`로, 팩 테스트는 같은 고정 설정을 직접 적어 예제 수를 정합니다.
 - 사람이 읽는 출력(추적 mermaid·JSON)은 골든 파일과 비교합니다: `tests/golden.py`의 `assert_golden`, 파일은 `tests/golden/`. 바꿀 때는 `MOTIF_UPDATE_GOLDEN=1`로 다시 쓰고 diff를 리뷰합니다. 실행마다 바뀌는 값(시간, ID)은 `ids_from(CountingIds())`와 치환으로 고정합니다.
 - 식별자가 들어가는 결과는 `ids_from(CountingIds(prefix=...))`로 고정해 비교합니다(6절).
 - 돌연변이 테스트: `make mutation`이 `mutmut`으로 `pyproject.toml`의 `[tool.mutmut]` 모듈(`core/digest.py`, `core/values.py`, `core/checks.py`, `core/text.py`)을 바꿔 보고 살아남은 돌연변이를 보여줍니다. 오래 걸려 CI에서는 돌리지 않고, 테스트를 보강할 때 씁니다. 결과는 `mutants/`(git 무시).

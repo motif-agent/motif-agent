@@ -958,3 +958,12 @@ class _MediatedVerificationCalls:
 
     async def lookup(self, resource: str, action: str, value: Any) -> Any:
         return await self._verification.invoke(OperationKind.INVOKE, resource, action, value)
+
+
+__all__ = [
+    "Context",
+    "ENTRY_ATTRIBUTE",
+    "EffectAuditWriteFailed",
+    "effect_unaudited",
+    "leased",
+]

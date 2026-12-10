@@ -24,3 +24,10 @@ class ResultObservation:
 
 class ResultObserver(Protocol):
     def observe_result(self, observation: ResultObservation) -> None: ...
+
+
+__all__ = [
+    "ResultKind",
+    "ResultObservation",
+    "ResultObserver",
+]

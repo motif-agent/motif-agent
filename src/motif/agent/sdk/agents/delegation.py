@@ -102,3 +102,9 @@ async def delegate_run(
         raise
     await scoped._audit(AuditEventType.BLOCK_COMPLETED, attributes=attributes, **unit)
     return result
+
+
+__all__ = [
+    "DELEGATED_RUN_SEPARATOR",
+    "delegate_run",
+]

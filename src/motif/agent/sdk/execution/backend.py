@@ -879,3 +879,26 @@ class JournaledBackend:
             return result
         finally:
             self._runtime._unclaim_run(record.identity)
+
+
+__all__ = [
+    "AgentFunction",
+    "AgentRegistry",
+    "BackendCapability",
+    "BackendError",
+    "ExecutionBackend",
+    "ExecutionRequest",
+    "ExecutionResult",
+    "ExecutionStatus",
+    "InMemoryRunStore",
+    "JournaledBackend",
+    "NativeBackend",
+    "RunConflict",
+    "RunNotFinished",
+    "RunRecord",
+    "RunState",
+    "RunStore",
+    "UnknownAgent",
+    "UnknownRun",
+    "UnsupportedOperation",
+]

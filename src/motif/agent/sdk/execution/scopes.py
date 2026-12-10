@@ -81,3 +81,12 @@ class InvocationScope:
     adopted: ReceiptShelf = field(default_factory=ReceiptShelf)
     stale: ReceiptShelf = field(default_factory=ReceiptShelf)
     released: RecentDigests = field(default_factory=RecentDigests)
+
+
+__all__ = [
+    "AGENT_UNIT_ATTRIBUTES",
+    "InvocationScope",
+    "ReceiptShelf",
+    "RecentDigests",
+    "RecentResults",
+]

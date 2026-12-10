@@ -293,3 +293,8 @@ def _optional(protection: Protection, enabled: bool, active_detail: str) -> Prot
     if enabled:
         return ProtectionState(protection, ProtectionStatus.ACTIVE, active_detail)
     return ProtectionState(protection, ProtectionStatus.NOT_DECLARED, NO_REQUIREMENT)
+
+
+__all__ = [
+    "build_security_report",
+]

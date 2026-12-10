@@ -201,3 +201,10 @@ def _gate_runtime(
         audit=audit,
         profile=profile,
     )
+
+
+__all__ = [
+    "GateMode",
+    "GateResult",
+    "OutputGate",
+]

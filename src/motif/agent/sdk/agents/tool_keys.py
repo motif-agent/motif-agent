@@ -171,3 +171,15 @@ def require_tool_keys(module: str, registered: Iterable[Any]) -> None:
             labels.append(f"{resource}.{action}")
     if labels:
         raise EffectKeyRequired(unkeyed_message(f"{module}: registered", labels))
+
+
+__all__ = [
+    "KeyScope",
+    "KeySource",
+    "ToolKey",
+    "accepted_effect_id",
+    "key_digest",
+    "require_tool_keys",
+    "tool_effect_id",
+    "validate_tool_key",
+]

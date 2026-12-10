@@ -80,3 +80,13 @@ def warn_when_union_mixes_requirements(agents: Sequence[Callable[..., Any]]) -> 
             SdkWarning,
             stacklevel=4,
         )
+
+
+__all__ = [
+    "AgentPolicyScope",
+    "PolicyScopeMode",
+    "agent_layers_of",
+    "build_agent_scope",
+    "require_policy_scope_mode",
+    "warn_when_union_mixes_requirements",
+]

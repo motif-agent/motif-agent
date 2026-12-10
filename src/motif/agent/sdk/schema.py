@@ -259,3 +259,11 @@ def record(cls: type, active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:
         )
 
     return schema, convert
+
+
+__all__ = [
+    "is_dataclass_type",
+    "parameters_schema",
+    "parser_of",
+    "schema_of",
+]

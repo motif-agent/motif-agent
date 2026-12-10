@@ -153,3 +153,10 @@ class SharedSlots:
         with self._lock:
             self.in_flight += change
             self.peak = max(self.peak, self.in_flight)
+
+
+__all__ = [
+    "SharedSlots",
+    "run_bounded",
+    "run_parallel",
+]

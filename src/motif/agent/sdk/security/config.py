@@ -1019,3 +1019,29 @@ class SecurityAssembly:
             config.environment_id,
             self._environment,
         )
+
+
+__all__ = [
+    "ClosedEffectJournal",
+    "DISCLOSURE_KINDS",
+    "ENVIRONMENT_VARIABLE",
+    "EffectKeyRequired",
+    "MIN_SIGNING_KEY_BYTES",
+    "OUTBOUND_SOURCE_KINDS",
+    "PRODUCTION",
+    "Protection",
+    "ProtectionFacts",
+    "ProtectionState",
+    "ProtectionStatus",
+    "RELEASE_POLICY_INVALID",
+    "ReleaseBasis",
+    "SecurityAssembly",
+    "SecurityConfig",
+    "SecurityConfigurationError",
+    "SecurityPosture",
+    "SecurityReport",
+    "SigningPath",
+    "production_environment",
+    "require_secure_posture",
+    "unavailable_release_policy",
+]

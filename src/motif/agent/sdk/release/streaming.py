@@ -238,3 +238,15 @@ class VerifiedStream:
     async def _fail(self, reason: str) -> None:
         await self._abort(reason)
         raise StreamAborted(f"{MODULE}: stream: aborted: {reason}")
+
+
+__all__ = [
+    "ListSink",
+    "StreamAborted",
+    "StreamClosed",
+    "StreamError",
+    "StreamOutcome",
+    "StreamSink",
+    "StreamState",
+    "VerifiedStream",
+]

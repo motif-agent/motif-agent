@@ -460,12 +460,12 @@ class AuditEmitter:
 
     def _transition_fields(
         self, effect_id: str, route: Route, state: EffectState
-    ) -> tuple[OperationAudit | None, str, dict[str, Any]]:
+    ) -> tuple[OperationAudit | None, dict[str, Any]]:
         current = _CURRENT_OPERATION.get()
         return (
             current,
-            RUNTIME_RUN_ID if current is None else current.run_id,
             {
+                "run_id": RUNTIME_RUN_ID if current is None else current.run_id,
                 "operation_id": None if current is None else current.operation_id,
                 "parent_operation_id": None if current is None else current.parent_operation_id,
                 "agent_id": None if current is None else current.agent_id,
@@ -478,17 +478,17 @@ class AuditEmitter:
         )
 
     def effect_transitioned(self, effect_id: str, route: Route, state: EffectState) -> None:
-        current, run_id, fields = self._transition_fields(effect_id, route, state)
+        current, fields = self._transition_fields(effect_id, route, state)
         try:
-            self.emit(AuditEventType.EFFECT_TRANSITIONED, run_id, **fields)
+            self.emit(AuditEventType.EFFECT_TRANSITIONED, **fields)
         except AuditWriteFailed:
             if not _tolerated(current, state):
                 raise
 
     async def aeffect_transitioned(self, effect_id: str, route: Route, state: EffectState) -> None:
-        current, run_id, fields = self._transition_fields(effect_id, route, state)
+        current, fields = self._transition_fields(effect_id, route, state)
         try:
-            await self.aemit(AuditEventType.EFFECT_TRANSITIONED, run_id, **fields)
+            await self.aemit(AuditEventType.EFFECT_TRANSITIONED, **fields)
         except AuditWriteFailed:
             if not _tolerated(current, state):
                 raise
@@ -713,3 +713,20 @@ def _fields(
         "replayed": replayed,
         "attributes": dict(attributes or {}),
     }
+
+
+__all__ = [
+    "AUDIT_UNAVAILABLE",
+    "AuditAsyncRequired",
+    "AuditDecision",
+    "AuditEmitter",
+    "AuditWriteFailed",
+    "FailureTally",
+    "OperationAudit",
+    "Outcome",
+    "RUNTIME_RUN_ID",
+    "RUN_END_EVENTS",
+    "RUN_IDENTITY_ATTRIBUTE",
+    "UNRECORDED_ATTRIBUTE",
+    "current_operation_id",
+]

@@ -217,3 +217,10 @@ async def _outcome_of(
         )
         return VerificationResult(Verdict.UNKNOWN, (failure,))
     return VerificationResult(Verdict.UNKNOWN)
+
+
+__all__ = [
+    "HmacSigner",
+    "LabelIssuer",
+    "ReceiptIssuer",
+]

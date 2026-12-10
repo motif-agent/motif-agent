@@ -137,6 +137,7 @@ def test_every_extra_that_uses_the_http_bridge_declares_httpx2() -> None:
         "anthropic",
         "openai",
         "openai-agents",
+        "pydantic-ai",
         "claude-agent-sdk",
         "gemini",
         "mistral",

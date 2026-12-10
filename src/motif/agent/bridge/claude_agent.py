@@ -1,8 +1,7 @@
-import inspect
 import re
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from motif.agent.bridge.ruleset import refusal
 from motif.agent.bridge.tools import (
@@ -10,44 +9,17 @@ from motif.agent.bridge.tools import (
     InputCheck,
     MediatedContext,
     MediatedTool,
-    mediated_function,
+    ToolNames,
+    described_tools,
+    tool_names,
 )
 from motif.agent.core.mediation.kernel import MediationDenied
-from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.naming import encode
-from motif.agent.sdk.schema import parameters_schema
 
 MODULE = "bridge/claude_agent.py"
 PRE_TOOL_USE = "PreToolUse"
 
 McpHandler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 HookGate = Callable[[Any, str | None, Any], Awaitable[Any]]
-ToolNames = Literal["function", "route"]
-
-
-def _name_of(tool: MediatedTool, names: ToolNames) -> str:
-    if names == "function":
-        return tool.implementation.__name__
-    if names != "route":
-        raise ValueError(f"{MODULE}: names: {names!r} must be 'function' or 'route'")
-    _, resource, action = tool.route
-    try:
-        return encode(f"{resource}.{action}")
-    except SdkError as error:
-        raise ValueError(
-            f"{MODULE}: tools: route {resource}.{action} has no reversible tool name ({error})"
-        ) from None
-
-
-def tool_names(tools: Iterable[MediatedTool], *, names: ToolNames = "function") -> list[str]:
-    named = [_name_of(tool, names) for tool in tools]
-    repeated = sorted({name for name in named if named.count(name) > 1})
-    if repeated:
-        raise ValueError(
-            f"{MODULE}: tools: more than one tool is named {repeated}; "
-            "rename the functions or pass names='route'"
-        )
-    return named
 
 
 def mcp_names(
@@ -70,12 +42,10 @@ def claude_tools[T](
     *,
     names: ToolNames = "function",
 ) -> list[T]:
-    made: list[T] = []
-    for tool, name in zip(tools, tool_names(tools, names=names), strict=True):
-        schema = parameters_schema(tool.implementation)
-        description = inspect.getdoc(tool.implementation) or name
-        made.append(make(name, description, schema, _handler(mediated_function(ctx, tool))))
-    return made
+    return [
+        make(tool.name, tool.description, tool.schema, _handler(tool.run))
+        for tool in described_tools(ctx, tools, names=names)
+    ]
 
 
 def _decision(decision: str, reason: str) -> dict[str, Any]:

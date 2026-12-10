@@ -843,6 +843,29 @@
  "motif.agent.bridge.mediation": {
   "DEFAULT_MEDIATED_BYTES": "int"
  },
+ "motif.agent.bridge.openai_agents": {
+  "AgentsApi": "TypeAliasType",
+  "PROVIDER": "str",
+  "agents_model": [
+   "ctx:positional_or_keyword",
+   "model:positional_or_keyword",
+   "provider:keyword_only=",
+   "api:keyword_only=",
+   "options:var_keyword"
+  ],
+  "function_tools": [
+   "ctx:positional_or_keyword",
+   "tools:positional_or_keyword",
+   "names:keyword_only="
+  ],
+  "run_config": [
+   "ctx:positional_or_keyword",
+   "model:positional_or_keyword",
+   "provider:keyword_only=",
+   "api:keyword_only=",
+   "options:var_keyword"
+  ]
+ },
  "motif.agent.bridge.proxy": {
   "ProxyEndpoint": [
    "base_url:positional_or_keyword",
@@ -856,6 +879,19 @@
    "timeout:keyword_only=",
    "read_timeout:keyword_only=",
    "max_connections:keyword_only="
+  ]
+ },
+ "motif.agent.bridge.pydantic_ai": {
+  "PROVIDER": "str",
+  "openai_provider": [
+   "ctx:positional_or_keyword",
+   "provider:keyword_only=",
+   "options:var_keyword"
+  ],
+  "pydantic_tools": [
+   "ctx:positional_or_keyword",
+   "tools:positional_or_keyword",
+   "names:keyword_only="
   ]
  },
  "motif.agent.bridge.ruleset": {
@@ -917,6 +953,12 @@
   ]
  },
  "motif.agent.bridge.tools": {
+  "DescribedTool": [
+   "name:positional_or_keyword",
+   "description:positional_or_keyword",
+   "schema:positional_or_keyword",
+   "run:positional_or_keyword"
+  ],
   "ExternalToolRoute": [
    "route:positional_or_keyword",
    "check:positional_or_keyword"
@@ -933,9 +975,22 @@
    "args:var_positional",
    "kwargs:var_keyword"
   ],
+  "ToolNames": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "described_tools": [
+   "ctx:positional_or_keyword",
+   "tools:positional_or_keyword",
+   "names:keyword_only="
+  ],
   "mediated_function": [
    "ctx:positional_or_keyword",
    "tool:positional_or_keyword"
+  ],
+  "tool_names": [
+   "tools:positional_or_keyword",
+   "names:keyword_only="
   ]
  },
  "motif.agent.bridge.transport": {

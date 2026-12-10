@@ -159,6 +159,8 @@
 - 모델 SDK 중재(`transport`, `bedrock_boto`, `proxy`)는 상류 응답을 끝까지(기본 32 MiB) 받은 뒤 한 번에 돌려줍니다. 스트리밍 요청도 응답이 다 도착한 뒤 전달됩니다.
 - manifest 진단 `unmediated_client`는 `http_client=`에 중재 팩토리 호출을 직접 넘긴 경우만 중재된 것으로 보고, `anthropic_client(ctx)`나 `http.client(ctx, provider)`를 안내합니다.
 - `motif-agent trace`·`check`·`dev`의 도움말을 보탰습니다.
+- OpenAI Agents SDK 브리지 `bridge/openai_agents.py`를 더했습니다. `function_tools(ctx, tools)`는 등록한 도구를 `ctx.call`로 실행하는 `FunctionTool`로 만들고, `run_config(ctx, model)`은 모든 에이전트의 모델 호출을 등록된 `openai` 공급자로 보내며 중재되지 않는 추적 내보내기를 끕니다(`agents_model`로 모델만 만들 수도 있습니다). 중재가 거부한 도구 호출은 실행을 실패시킵니다.
+- pydantic-ai 브리지 `bridge/pydantic_ai.py`와 extra `pydantic-ai`를 더했습니다. `pydantic_tools(ctx, tools)`는 등록한 도구를 `ctx.call`로 실행하는 pydantic-ai `Tool`로 만들고, `openai_provider(ctx)`는 등록된 공급자의 중재 클라이언트를 쓰는 `OpenAIProvider`를 만듭니다. `claude_tools`와 두 브리지는 도구 이름·설명·스키마를 `bridge/tools.described_tools` 하나로 만듭니다.
 
 ### 팩
 

@@ -12,7 +12,7 @@ from contextlib import AbstractContextManager, contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
-from types import MappingProxyType
+from types import MappingProxyType, ModuleType
 from typing import TYPE_CHECKING, Any, cast
 
 from motif.agent.core.assurance.receipt import Verdict
@@ -29,7 +29,7 @@ from motif.agent.sdk.audit.emitter import FailureTally, Outcome
 from motif.agent.sdk.errors import install_hint
 
 if TYPE_CHECKING:
-    from opentelemetry.metrics import MeterProvider
+    from opentelemetry.metrics import Counter, Histogram, MeterProvider
     from opentelemetry.sdk.trace import ReadableSpan
     from opentelemetry.sdk.trace import TracerProvider as SdkTracerProvider
     from opentelemetry.sdk.trace.export import SpanExportResult
@@ -165,6 +165,15 @@ class OtelUnavailable(Exception):
         super().__init__(f"{MODULE}: {package}: package is not installed; {hint}")
 
 
+def _opentelemetry() -> tuple[ModuleType, ModuleType]:
+    """Import the metrics and trace APIs late, so this module imports without the extra."""
+    try:
+        from opentelemetry import metrics, trace
+    except ImportError as error:
+        raise OtelUnavailable() from error
+    return metrics, trace
+
+
 @dataclass
 class _OpenSpan:
     span: "Span"
@@ -281,16 +290,13 @@ class OtelBridge:
         self._record_calls = record_calls and capture_bodies
         self._redact = redact
         self._max_value_chars = max_value_chars
-        try:
-            from opentelemetry import metrics, trace
-        except ImportError as error:
-            raise OtelUnavailable() from error
-        self._tracer: Tracer = trace.get_tracer(
+        metrics, self._trace = _opentelemetry()
+        self._tracer: Tracer = self._trace.get_tracer(
             INSTRUMENTATION_NAME, tracer_provider=tracer_provider
         )
         meter = metrics.get_meter(INSTRUMENTATION_NAME, meter_provider=meter_provider)
-        self._events = meter.create_counter(EVENTS_COUNTER, unit="1")
-        self._durations = meter.create_histogram(DURATION_HISTOGRAM, unit="s")
+        self._events: Counter = meter.create_counter(EVENTS_COUNTER, unit="1")
+        self._durations: Histogram = meter.create_histogram(DURATION_HISTOGRAM, unit="s")
         self._runs: dict[str, dict[str, _OpenSpan]] = {}
         self._ended_runs: OrderedDict[str, None] = OrderedDict()
         self._delegations: OrderedDict[str, SpanContext] = OrderedDict()
@@ -316,8 +322,6 @@ class OtelBridge:
         self, run_id: str, operation_id: str, parent_operation_id: str | None
     ) -> tuple[str, str] | None:
         try:
-            from opentelemetry.trace import format_span_id, format_trace_id
-
             with self._lock:
                 if run_id in self._ended_runs:
                     return None
@@ -325,20 +329,21 @@ class OtelBridge:
             context = span.get_span_context()
             if not context.is_valid:
                 return None
-            return format_trace_id(context.trace_id), format_span_id(context.span_id)
+            return (
+                self._trace.format_trace_id(context.trace_id),
+                self._trace.format_span_id(context.span_id),
+            )
         except Exception as error:  # noqa: BLE001 -- telemetry failures are recorded, never raised into the run
             self._failures.record(LINK_SITE, BRIDGE_SUBJECT, error)
             return None
 
     def activate(self, run_id: str, operation_id: str) -> AbstractContextManager[object]:
-        from opentelemetry.trace import use_span
-
         with self._lock:
             opened = self._runs.get(run_id, {}).get(operation_id)
         if opened is None:
             return nullcontext()
         return self._activated(
-            use_span(
+            self._trace.use_span(
                 opened.span,
                 end_on_exit=False,
                 record_exception=False,
@@ -419,8 +424,6 @@ class OtelBridge:
             self._ended_runs.popitem(last=False)
 
     def _open(self, run_id: str, unit_id: str, parent_id: str | None) -> _OpenSpan:
-        from opentelemetry.trace import set_span_in_context
-
         existing = self._runs.get(run_id, {}).get(unit_id)
         if existing is not None:
             return existing
@@ -429,7 +432,7 @@ class OtelBridge:
             span = self._tracer.start_span(INITIAL_SPAN_NAME)
         else:
             parent = self._open(run_id, parent_id or run_id, None)
-            context = set_span_in_context(parent.span)
+            context = self._trace.set_span_in_context(parent.span)
             span = self._tracer.start_span(INITIAL_SPAN_NAME, context=context)
         opened = _OpenSpan(span)
         self._runs.setdefault(run_id, {})[unit_id] = opened
@@ -476,8 +479,6 @@ class OtelBridge:
             span.add_link(context, {MOTIF_PARENT_RUN: parent_run})
 
     def _end(self, event: AuditEvent, unit_id: str) -> float | None:
-        from opentelemetry.trace import StatusCode
-
         open_span = self._runs.get(event.run_id, {}).pop(unit_id, None)
         if open_span is None and event.event_type in OPENED_AT_END:
             self._open(event.run_id, unit_id, event.parent_operation_id)
@@ -490,9 +491,9 @@ class OtelBridge:
         span.set_attributes(span_attributes(event))
         span.set_attributes(motif_attributes(event))
         if is_error_outcome(event):
-            span.set_status(StatusCode.ERROR, error_description(event))
+            span.set_status(self._trace.StatusCode.ERROR, error_description(event))
         else:
-            span.set_status(StatusCode.OK)
+            span.set_status(self._trace.StatusCode.OK)
         span.end()
         return time.perf_counter() - open_span.started
 
@@ -527,14 +528,12 @@ class OtelBridge:
             root.span.set_attributes(summary)
 
     def _close_unfinished(self, run_id: str, *, including_root: bool = False) -> None:
-        from opentelemetry.trace import StatusCode
-
         spans = self._runs.get(run_id, {})
         unfinished = [unit for unit in spans if including_root or unit != run_id]
         for unit in reversed(unfinished):
             span = spans.pop(unit).span
             span.set_attribute(f"{ATTRIBUTE_PREFIX}{UNFINISHED}", True)
-            span.set_status(StatusCode.ERROR, UNFINISHED)
+            span.set_status(self._trace.StatusCode.ERROR, UNFINISHED)
             span.end()
 
 
@@ -599,11 +598,7 @@ def observe[**P, R](  # noqa: C901 -- nested wrappers count here; each piece is 
     tracer_provider: "TracerProvider | None" = None,
 ) -> Callable[[Callable[P, R]], Callable[P, R]]:
     require_count(f"{MODULE}: observe", "max_chars", max_chars, at_least=1)
-    try:
-        from opentelemetry import trace
-        from opentelemetry.trace import StatusCode
-    except ImportError as error:
-        raise OtelUnavailable() from error
+    _, trace = _opentelemetry()
     fixed_attributes = dict(attributes or {})
 
     def decorate(  # noqa: C901 -- the sync and async wrappers it builds count here
@@ -652,7 +647,7 @@ def observe[**P, R](  # noqa: C901 -- nested wrappers count here; each piece is 
                 try:
                     yield finish
                 except Exception as error:
-                    span.set_status(StatusCode.ERROR, type(error).__name__)
+                    span.set_status(trace.StatusCode.ERROR, type(error).__name__)
                     raise
 
         if inspect.iscoroutinefunction(function):
@@ -719,7 +714,8 @@ class SpanFileExporter:
                 unreadable += 1
         if unreadable:
             logging.getLogger(__name__).warning(
-                f"{MODULE}: export: %s: %d spans are not strict JSON and were left out",
+                "%s: export: %s: %d spans are not strict JSON and were left out",
+                MODULE,
                 self._path,
                 unreadable,
             )
@@ -728,7 +724,8 @@ class SpanFileExporter:
                 self._append(b"".join(lines))
         except OSError:
             logging.getLogger(__name__).warning(
-                f"{MODULE}: export: %s: spans could not be written",
+                "%s: export: %s: spans could not be written",
+                MODULE,
                 self._path,
                 exc_info=True,
             )

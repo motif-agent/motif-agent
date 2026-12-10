@@ -8,7 +8,9 @@ from motif.agent.core.assurance.receipt import (
     declared_independence,
     declared_method,
 )
+from motif.agent.core.effects.ids import call_effect_prefix, generation_id
 from motif.agent.core.effects.journal import (
+    EffectMeta,
     JournalWrite,
     batch_writer,
     discard_settled_calls,
@@ -19,7 +21,8 @@ from motif.agent.core.effects.journal import (
     settlement_check,
 )
 from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.mediation.kernel import ExecutionGuard
+from motif.agent.core.effects.state import EffectState, RecoveryMode
+from motif.agent.core.mediation.kernel import ExecutionGuard, OperationKind
 from motif.agent.core.policy.genesis import is_anchored
 from motif.agent.core.policy.holder import register_execution_guard
 from motif.agent.core.signing import HmacVerifier, is_symmetric, key_state_of
@@ -141,3 +144,19 @@ def test_a_journal_that_declares_a_bad_dispatch_limit_is_refused(limit: object) 
 
     with pytest.raises(ValueError, match="max_dispatch_seconds"):
         dispatch_limit_of(Bad())
+
+
+def test_discarding_settled_calls_keeps_a_generation_chain_that_is_still_open() -> None:
+    journal = InMemoryJournal()
+    meta = EffectMeta(
+        (OperationKind.TOOL_CALL, "service", "call"), "0" * 64, RecoveryMode.IDEMPOTENT_KEY
+    )
+    base = f"{call_effect_prefix('run')}tool"
+    retried = generation_id(base, 1)
+    journal.begin(base, meta)
+    for state in (EffectState.AUTHORIZED, EffectState.DISPATCHED, EffectState.FAILED):
+        journal.append(base, state)
+    journal.begin(retried, meta)
+    assert discard_settled_calls(journal, "run") == 0
+    assert journal.state_of(base) is EffectState.FAILED
+    assert journal.state_of(retried) is EffectState.INTENT_RECORDED

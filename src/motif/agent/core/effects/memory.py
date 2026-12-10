@@ -73,7 +73,7 @@ class InMemoryJournal:
             history = self._histories.get(effect_id)
             if history is None:
                 continue
-            if history[-1] in DISCARDABLE_CALL_STATES:
+            if history[-1] in DISCARDABLE_CALL_STATES and not self._in_generation_chain(effect_id):
                 self._forget(effect_id)
             else:
                 kept.add(effect_id)

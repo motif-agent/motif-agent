@@ -298,9 +298,11 @@ async def test_a_cancelled_model_call_leaves_the_run_usable() -> None:
     quick = scripted({"text": "ok"}, name="quick")
     documents = (Document("d1", "환불은 결제 후 7일 이내에 가능합니다."),)
     async with running(writer, quick.provider) as ctx:
-        with pytest.raises(TimeoutError):
-            await asyncio.wait_for(answer(ctx, "환불?", documents, model=writer), timeout=0.05)
-        assert started.is_set()
+        call = asyncio.ensure_future(answer(ctx, "환불?", documents, model=writer))
+        await started.wait()
+        call.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await call
         assert await generate(ctx, "p", "x", model=quick.provider) == "ok"
 
 

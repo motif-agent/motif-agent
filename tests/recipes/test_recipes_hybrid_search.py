@@ -93,7 +93,7 @@ async def test_an_unregistered_source_is_a_denial_not_a_partial_result() -> None
     index = keyword_search("index", FAQ)
     unknown = fixed_source("unknown", REFUND)
     async with running(index) as ctx:
-        with pytest.raises(MediationDenied):
+        with pytest.raises(MediationDenied, match="unregistered_operation"):
             await hybrid_search(ctx, "refund", [index, unknown])
 
 

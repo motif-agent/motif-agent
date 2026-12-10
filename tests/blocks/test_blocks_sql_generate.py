@@ -90,10 +90,10 @@ async def test_sql_generate_refuses_bad_attempts_non_objects_and_unregistered_mo
             await sql.generate(
                 ctx, "q", model=model.provider, prompt="p", policy=POLICY, attempts=0
             )
-        with pytest.raises(ModelResponseInvalid):
+        with pytest.raises(ModelResponseInvalid, match="must be a JSON object"):
             await sql.generate(ctx, "q", model=model.provider, prompt="p", policy=POLICY)
     async with running() as ctx:
-        with pytest.raises(MediationDenied):
+        with pytest.raises(MediationDenied, match="unregistered_operation"):
             await sql.generate(ctx, "q", model=model.provider, prompt="p", policy=POLICY)
     assert model.calls == 1
 

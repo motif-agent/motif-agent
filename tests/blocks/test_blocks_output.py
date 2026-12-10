@@ -94,7 +94,7 @@ async def test_output_generate_validates_attempts_and_mediation() -> None:
         with pytest.raises(ValueError, match="attempts: must be at least 1"):
             await output.generate(ctx, "x", order_of, model=model.provider, attempts=0)
     async with running() as ctx:
-        with pytest.raises(MediationDenied):
+        with pytest.raises(MediationDenied, match="unregistered_operation"):
             await output.generate(ctx, "x", order_of, model=model.provider)
     assert model.calls == 0
 

@@ -155,7 +155,7 @@ async def test_the_judge_check_refuses_an_invalid_judgement(
 async def test_the_judge_check_with_an_unregistered_judge_is_denied() -> None:
     judge = scripted({"decision": "allow", "reason_code": "ok"}, name="judge")
     async with running() as ctx:
-        with pytest.raises(MediationDenied):
+        with pytest.raises(MediationDenied, match="unregistered_operation"):
             await guardrail(ctx, "x", [ModelCheck("j", judge.provider, prompt="p")], stage="input")
     assert judge.calls == 0
 

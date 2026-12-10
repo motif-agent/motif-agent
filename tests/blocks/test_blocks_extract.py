@@ -200,7 +200,7 @@ async def test_extract_refuses_text_that_is_not_a_bounded_string() -> None:
 async def test_extract_with_an_unregistered_model_is_denied() -> None:
     model = scripted({"entities": []})
     async with running() as ctx:
-        with pytest.raises(MediationDenied):
+        with pytest.raises(MediationDenied, match="unregistered_operation"):
             await extract(ctx, TEXT, TYPES, model=model.provider)
     assert model.calls == 0
 

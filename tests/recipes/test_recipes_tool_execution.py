@@ -189,7 +189,7 @@ async def test_an_effect_id_for_a_block_is_refused() -> None:
 
 async def test_an_unregistered_tool_route_is_denied() -> None:
     async with running(registered=[refund]) as ctx:
-        with pytest.raises(MediationDenied):
+        with pytest.raises(MediationDenied, match="unregistered_operation"):
             await run_tool(ctx, TOOLS, "lookup", {"order_id": "A-5"}, effect_id="l-5")
 
 

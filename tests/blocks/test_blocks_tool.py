@@ -87,7 +87,7 @@ async def test_a_registered_tool_missing_from_the_runtime_is_refused_by_the_kern
             await tool.dispatch(ctx, {"clock": clock}, "clock", effect_id="effect-0", arguments={})
             == "noon"
         )
-        with pytest.raises(MediationDenied):
+        with pytest.raises(MediationDenied, match="unregistered_operation"):
             await tool.dispatch(
                 ctx, TOOLS, "weather", effect_id="effect-1", arguments={"city": "Seoul"}
             )

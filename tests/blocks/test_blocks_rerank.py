@@ -134,7 +134,7 @@ async def test_rerank_refuses_non_object_responses() -> None:
     model = scripted(["a"])
     provider = RerankProvider("ranker", Ranker(["a"]).rank)
     async with running(model.provider, provider) as ctx:
-        with pytest.raises(ModelResponseInvalid):
+        with pytest.raises(ModelResponseInvalid, match="must be a JSON object"):
             await rerank(ctx, "fruit", DOCUMENTS, provider=model.provider)
         with pytest.raises(RerankResponseInvalid, match="must be a JSON object"):
             await rerank(ctx, "fruit", DOCUMENTS, provider=provider)
@@ -167,7 +167,7 @@ async def test_rerank_validates_its_inputs_before_calling(
 async def test_rerank_with_an_unregistered_provider_is_denied() -> None:
     ranker = Ranker({"scores": {}})
     async with running() as ctx:
-        with pytest.raises(MediationDenied):
+        with pytest.raises(MediationDenied, match="unregistered_operation"):
             await rerank(ctx, "q", DOCUMENTS, provider=RerankProvider("ranker", ranker.rank))
     assert ranker.requests == []
 

@@ -129,7 +129,7 @@ async def test_document_parse_refuses_an_invalid_parse(response: Any, message: s
 async def test_document_parse_with_an_unregistered_provider_is_denied() -> None:
     parser = Parser()
     async with running() as ctx:
-        with pytest.raises(MediationDenied):
+        with pytest.raises(MediationDenied, match="unregistered_operation"):
             await document.parse(ctx, PDF, provider=parser.provider())
     assert parser.requests == []
 

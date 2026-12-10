@@ -104,10 +104,10 @@ async def test_date_resolve_retries_then_refuses_invalid_model_dates(bad: Any) -
 async def test_date_resolve_refuses_non_object_answers_and_unregistered_models() -> None:
     model = scripted(["2026-12-24"])
     async with running(model.provider) as ctx:
-        with pytest.raises(ModelResponseInvalid):
+        with pytest.raises(ModelResponseInvalid, match="must be a JSON object"):
             await dates.resolve(ctx, "언젠가", today=TODAY, model=model.provider)
     async with running() as ctx:
-        with pytest.raises(MediationDenied):
+        with pytest.raises(MediationDenied, match="unregistered_operation"):
             await dates.resolve(ctx, "언젠가", today=TODAY, model=model.provider)
 
 

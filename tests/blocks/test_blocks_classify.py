@@ -248,7 +248,7 @@ async def test_classify_refuses_inconsistent_arguments(
 async def test_classify_with_an_unregistered_model_is_denied() -> None:
     model = scripted({"label": "refund"})
     async with running() as ctx:
-        with pytest.raises(MediationDenied):
+        with pytest.raises(MediationDenied, match="unregistered_operation"):
             await classify(ctx, "x", LABELS, model=model.provider)
     assert model.calls == 0
 

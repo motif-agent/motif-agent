@@ -124,7 +124,7 @@ async def test_sql_query_validates_maximum_rows_and_mediation(database: Database
                 ctx, "SELECT id FROM orders LIMIT 1", source=source, policy=POLICY, maximum_rows=0
             )
     async with running() as ctx:
-        with pytest.raises(MediationDenied):
+        with pytest.raises(MediationDenied, match="unregistered_operation"):
             await sql.query(ctx, "SELECT id FROM orders LIMIT 1", source=source, policy=POLICY)
     assert database.queries == []
 

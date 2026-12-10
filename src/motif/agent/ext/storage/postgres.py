@@ -417,3 +417,6 @@ class PostgresEffectJournal:
         if self._connection is not None:
             self._connection.close()
         self._connection = None
+
+
+__all__ = ["SCHEMA_SQL", "PostgresEffectJournal", "create_schema", "generated_owner_id"]

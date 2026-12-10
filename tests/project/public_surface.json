@@ -1050,6 +1050,290 @@
    "reference:positional_or_keyword"
   ]
  },
+ "motif.agent.ext.analysis.analyzer": {
+  "ANALYSIS_ASSUMPTIONS": "tuple",
+  "AnalysisConfiguration": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "AnalysisReport": [
+   "agent_name:positional_or_keyword",
+   "findings:positional_or_keyword",
+   "assumptions:positional_or_keyword"
+  ],
+  "AnalysisStatus": [
+   "values:var_positional"
+  ],
+  "DimensionRegistryView": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "Finding": [
+   "status:positional_or_keyword",
+   "code:positional_or_keyword",
+   "location:positional_or_keyword",
+   "message:positional_or_keyword"
+  ],
+  "check": [
+   "facts:positional_or_keyword",
+   "configuration:positional_or_keyword",
+   "requires_release:keyword_only="
+  ]
+ },
+ "motif.agent.ext.analysis.calls": {
+  "CallSite": [
+   "expression:positional_or_keyword",
+   "name:positional_or_keyword",
+   "dotted_path:positional_or_keyword",
+   "awaited:positional_or_keyword",
+   "conditional:positional_or_keyword",
+   "certainty:positional_or_keyword",
+   "location:positional_or_keyword",
+   "fact:positional_or_keyword=",
+   "argument_paths:positional_or_keyword="
+  ],
+  "call_graph_facts": [
+   "function:positional_or_keyword",
+   "verification_calls:keyword_only="
+  ],
+  "call_sites_from_source": [
+   "source:positional_or_keyword",
+   "file:positional_or_keyword",
+   "function_name:positional_or_keyword",
+   "first_line:positional_or_keyword=",
+   "verification_calls:keyword_only=",
+   "resolver:keyword_only="
+  ]
+ },
+ "motif.agent.ext.analysis.facts": {
+  "AWAITABLE_FACT_KINDS": "frozenset",
+  "AgentFacts": [
+   "agent_name:positional_or_keyword",
+   "location:positional_or_keyword",
+   "facts:positional_or_keyword"
+  ],
+  "AnalysisError": "callable",
+  "CORE_CONTEXT_METHODS": "tuple",
+  "CallFact": [
+   "kind:positional_or_keyword",
+   "location:positional_or_keyword",
+   "dimension:positional_or_keyword=",
+   "operation_kind:positional_or_keyword=",
+   "resource:positional_or_keyword=",
+   "action:positional_or_keyword=",
+   "unresolved_reason:positional_or_keyword=",
+   "via:positional_or_keyword=",
+   "awaited:positional_or_keyword=",
+   "target:positional_or_keyword="
+  ],
+  "Certainty": [
+   "values:var_positional"
+  ],
+  "DECLARED_API_METHODS": "tuple",
+  "EdgeKind": [
+   "values:var_positional"
+  ],
+  "FOLLOWED_HELPER_DEPTH": "int",
+  "FactCollector": [
+   "file:positional_or_keyword",
+   "helpers:positional_or_keyword",
+   "constants:positional_or_keyword",
+   "execution:positional_or_keyword",
+   "resolver:positional_or_keyword="
+  ],
+  "FactKind": [
+   "values:var_positional"
+  ],
+  "FunctionSource": [
+   "function:positional_or_keyword",
+   "file:positional_or_keyword",
+   "text:positional_or_keyword",
+   "first_line:positional_or_keyword"
+  ],
+  "ROUTE_FACT_KINDS": "frozenset",
+  "SourceLocation": [
+   "file:positional_or_keyword",
+   "line:positional_or_keyword"
+  ],
+  "facts_from_source": [
+   "source:positional_or_keyword",
+   "file:positional_or_keyword",
+   "agent_name:positional_or_keyword",
+   "resolver:positional_or_keyword=",
+   "first_line:keyword_only="
+  ],
+  "facts_of": [
+   "agent:positional_or_keyword"
+  ],
+  "function_source": [
+   "function:positional_or_keyword"
+  ],
+  "module_string_constants": [
+   "tree:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.analysis.flow": {
+  "Execution": [
+   "awaited:positional_or_keyword=",
+   "parallel_reasons:positional_or_keyword=",
+   "parallel_receivers:positional_or_keyword="
+  ],
+  "Resolver": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "execution_of": [
+   "tree:positional_or_keyword"
+  ],
+  "other_bound_names": [
+   "node:positional_or_keyword"
+  ],
+  "parallel_receiver": [
+   "node:positional_or_keyword"
+  ],
+  "resolver_for": [
+   "function:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.audit.asynchronous": {
+  "AsyncJsonlAuditSink": [
+   "path:positional_or_keyword",
+   "durable:keyword_only=",
+   "max_pending:keyword_only=",
+   "write_timeout:keyword_only=",
+   "max_batch:keyword_only="
+  ],
+  "AsyncOutboxAuditSink": [
+   "log:positional_or_keyword",
+   "max_pending_bytes:keyword_only",
+   "max_pending:keyword_only=",
+   "write_timeout:keyword_only="
+  ],
+  "AsyncSqliteAuditSink": [
+   "path:positional_or_keyword",
+   "max_pending:keyword_only=",
+   "write_timeout:keyword_only=",
+   "max_batch:keyword_only="
+  ],
+  "DEFAULT_WRITE_TIMEOUT_SECONDS": "float",
+  "ThreadedAuditSink": [
+   "inner:positional_or_keyword",
+   "max_pending:keyword_only=",
+   "write_timeout:keyword_only=",
+   "max_batch:keyword_only="
+  ]
+ },
+ "motif.agent.ext.audit.jsonl": {
+  "AuditLogRead": [
+   "events:positional_or_keyword",
+   "torn_tail:positional_or_keyword",
+   "invalid_lines:positional_or_keyword"
+  ],
+  "JsonlAuditSink": [
+   "path:positional_or_keyword",
+   "durable:keyword_only="
+  ],
+  "events_for_run": [
+   "path:positional_or_keyword",
+   "run_id:positional_or_keyword"
+  ],
+  "read_audit_log": [
+   "path:positional_or_keyword",
+   "max_bytes:keyword_only="
+  ]
+ },
+ "motif.agent.ext.audit.outbox": {
+  "InsertRecords": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "LocalAuditLog": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "OutboxAuditSink": [
+   "log:positional_or_keyword",
+   "max_pending_bytes:keyword_only"
+  ],
+  "OutboxShipper": [
+   "path:positional_or_keyword",
+   "insert:positional_or_keyword",
+   "batch_size:keyword_only=",
+   "rotate_bytes:keyword_only=",
+   "max_read_bytes:keyword_only="
+  ],
+  "offset_path": [
+   "path:positional_or_keyword"
+  ],
+  "quarantine_path": [
+   "path:positional_or_keyword"
+  ],
+  "shipped_offset": [
+   "path:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.audit.sqlite": {
+  "IN_MEMORY_DATABASE": "str",
+  "SqliteAuditSink": [
+   "path:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.fileio": {
+  "AppendRefused": "callable",
+  "NotOwnFile": "callable",
+  "OWNER_ONLY_DIRECTORY": "int",
+  "append_owned": [
+   "path:positional_or_keyword",
+   "data:positional_or_keyword",
+   "durable:keyword_only",
+   "lock_seconds:keyword_only=",
+   "line_end:keyword_only=",
+   "tighten_exposed:keyword_only="
+  ],
+  "fsync_directory": [
+   "directory:positional_or_keyword"
+  ],
+  "group_or_other_access": [
+   "descriptor:positional_or_keyword"
+  ],
+  "lock_exclusive": [
+   "descriptor:positional_or_keyword",
+   "wait:keyword_only"
+  ],
+  "lock_exclusive_within": [
+   "descriptor:positional_or_keyword",
+   "seconds:positional_or_keyword"
+  ],
+  "lock_shared": [
+   "descriptor:positional_or_keyword"
+  ],
+  "make_owner_only_directory": [
+   "directory:positional_or_keyword"
+  ],
+  "open_or_create_owned": [
+   "path:positional_or_keyword",
+   "flags:positional_or_keyword"
+  ],
+  "open_owned": [
+   "path:positional_or_keyword",
+   "flags:positional_or_keyword"
+  ],
+  "open_regular": [
+   "path:positional_or_keyword"
+  ],
+  "read_owned": [
+   "path:positional_or_keyword"
+  ],
+  "replace_file": [
+   "path:positional_or_keyword",
+   "data:positional_or_keyword",
+   "temporary_prefix:positional_or_keyword"
+  ],
+  "write_fully": [
+   "descriptor:positional_or_keyword",
+   "data:positional_or_keyword"
+  ]
+ },
  "motif.agent.ext.integrations.fastapi": {
   "DEFAULT_STATUS_MAP": "mappingproxy",
   "install": [
@@ -1064,6 +1348,213 @@
   "release_response": [
    "result:positional_or_keyword",
    "status_map:keyword_only="
+  ]
+ },
+ "motif.agent.ext.integrations.langchain": {
+  "LangChainModel": [
+   "resource:positional_or_keyword",
+   "model:positional_or_keyword"
+  ],
+  "LangChainTool": [
+   "tool:positional_or_keyword",
+   "resource:positional_or_keyword",
+   "action:positional_or_keyword"
+  ],
+  "MediatedChatModel": [
+   "context:positional_or_keyword",
+   "resource:positional_or_keyword",
+   "name:keyword_only=",
+   "cache:keyword_only=",
+   "verbose:keyword_only=",
+   "callbacks:keyword_only=",
+   "tags:keyword_only=",
+   "metadata:keyword_only=",
+   "custom_get_token_ids:keyword_only=",
+   "rate_limiter:keyword_only=",
+   "disable_streaming:keyword_only=",
+   "output_version:keyword_only=",
+   "profile:keyword_only=",
+   "tool_schemas:keyword_only=",
+   "tool_choice:keyword_only="
+  ],
+  "chat_model_adapter": [
+   "model:positional_or_keyword"
+  ],
+  "mediated_tool": [
+   "context:positional_or_keyword",
+   "tool:positional_or_keyword",
+   "resource:positional_or_keyword",
+   "action:positional_or_keyword"
+  ],
+  "tool_adapter": [
+   "tool:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.integrations.mcp": {
+  "CacheMode": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "MAX_LIST_PAGES": "int",
+  "McpConnection": [
+   "open_session:positional_or_keyword",
+   "connect_timeout_seconds:keyword_only=",
+   "reconnect_delay_seconds:keyword_only="
+  ],
+  "McpSession": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "McpTool": [
+   "resource:positional_or_keyword",
+   "action:positional_or_keyword",
+   "description:positional_or_keyword",
+   "input_schema:positional_or_keyword",
+   "call:positional_or_keyword"
+  ],
+  "McpToolFailed": "callable",
+  "McpToolset": [
+   "session:positional_or_keyword",
+   "resource:positional_or_keyword",
+   "allow:positional_or_keyword",
+   "max_result_bytes:keyword_only="
+  ],
+  "SessionOpener": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "ToolCall": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "ToolCheck": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "follow_tool_changes": [
+   "toolset:positional_or_keyword",
+   "session:positional_or_keyword",
+   "poll_seconds:keyword_only="
+  ],
+  "mcp_tools": [
+   "session:positional_or_keyword",
+   "resource:positional_or_keyword",
+   "allow:positional_or_keyword",
+   "max_result_bytes:keyword_only="
+  ],
+  "mcp_toolset": [
+   "session:positional_or_keyword",
+   "resource:positional_or_keyword",
+   "allow:positional_or_keyword",
+   "max_result_bytes:keyword_only="
+  ]
+ },
+ "motif.agent.ext.integrations.otel": {
+  "ATTRIBUTE_PREFIX": "str",
+  "CALL_FAILURE_ATTRIBUTE": "str",
+  "END_SPAN_NAMES": "mappingproxy",
+  "INPUT_ATTRIBUTE": "str",
+  "MOTIF_PREFIX": "str",
+  "OUTPUT_ATTRIBUTE": "str",
+  "OtelBridge": [
+   "tracer_provider:positional_or_keyword=",
+   "meter_provider:positional_or_keyword=",
+   "max_open_runs:keyword_only=",
+   "capture_bodies:keyword_only=",
+   "record_calls:keyword_only=",
+   "redact:keyword_only=",
+   "max_value_chars:keyword_only="
+  ],
+  "OtelUnavailable": [
+   "package:positional_or_keyword=",
+   "hint:positional_or_keyword="
+  ],
+  "RUN_EVENTS": "frozenset",
+  "RUN_SPAN": "str",
+  "START_SPAN_NAMES": "mappingproxy",
+  "SpanFileExporter": [
+   "path:positional_or_keyword"
+  ],
+  "UNFINISHED": "str",
+  "error_description": [
+   "event:positional_or_keyword"
+  ],
+  "is_error_outcome": [
+   "event:positional_or_keyword"
+  ],
+  "metric_attributes": [
+   "event:positional_or_keyword"
+  ],
+  "motif_attributes": [
+   "event:positional_or_keyword"
+  ],
+  "observe": [
+   "name:positional_or_keyword=",
+   "attributes:keyword_only=",
+   "capture_input:keyword_only=",
+   "capture_output:keyword_only=",
+   "redact:keyword_only=",
+   "max_chars:keyword_only=",
+   "tracer_provider:keyword_only="
+  ],
+  "release_attributes": [
+   "event:positional_or_keyword"
+  ],
+  "span_attributes": [
+   "event:positional_or_keyword"
+  ],
+  "span_family": [
+   "event:positional_or_keyword"
+  ],
+  "span_file_provider": [
+   "path:positional_or_keyword"
+  ],
+  "span_line": [
+   "span:positional_or_keyword"
+  ],
+  "span_name": [
+   "family:positional_or_keyword",
+   "event:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.integrations.providers.contract": {
+  "Completion": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "ModelRefused": "callable",
+  "ModelRequestLike": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "checked_options": [
+   "module:positional_or_keyword",
+   "options:positional_or_keyword",
+   "reserved:positional_or_keyword",
+   "plain:positional_or_keyword"
+  ],
+  "positive_timeout": [
+   "module:positional_or_keyword",
+   "seconds:positional_or_keyword"
+  ],
+  "reply_object": [
+   "text:positional_or_keyword"
+  ],
+  "schema_instruction": [
+   "instruction:positional_or_keyword",
+   "schema:positional_or_keyword"
+  ],
+  "texts_of": [
+   "module:positional_or_keyword",
+   "request:positional_or_keyword"
+  ],
+  "user_content": [
+   "request:positional_or_keyword"
+  ],
+  "with_usage": [
+   "reply:positional_or_keyword",
+   "input_tokens:positional_or_keyword",
+   "output_tokens:positional_or_keyword"
   ]
  },
  "motif.agent.ext.integrations.providers.openai": {
@@ -1082,6 +1573,377 @@
    "client:positional_or_keyword",
    "model:positional_or_keyword",
    "options:keyword_only="
+  ]
+ },
+ "motif.agent.ext.redaction": {
+  "AMBIGUOUS_JSON": "str",
+  "REDACTION_FAILED": "str",
+  "Redactor": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "WITHHELD": "str",
+  "observable": [
+   "raw:positional_or_keyword",
+   "redactors:var_positional",
+   "max_chars:keyword_only"
+  ],
+  "redacted": [
+   "text:positional_or_keyword",
+   "redactors:var_positional"
+  ],
+  "withheld": [
+   "value:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.replay.guard": {
+  "Consumption": [
+   "run_id:positional_or_keyword",
+   "expires_at:positional_or_keyword"
+  ],
+  "FileReplayGuard": [
+   "state_log:positional_or_keyword",
+   "clock:positional_or_keyword",
+   "state_mode:keyword_only",
+   "skew:keyword_only=",
+   "expected_log_id:keyword_only=",
+   "max_entries:keyword_only="
+  ],
+  "ReplayStateInvalid": [
+   "reason:positional_or_keyword"
+  ],
+  "ReplayStateLog": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ]
+ },
+ "motif.agent.ext.replay.recording": {
+  "FileRecordVault": [
+   "directory:positional_or_keyword",
+   "clock:positional_or_keyword",
+   "retention:positional_or_keyword",
+   "readers:positional_or_keyword",
+   "max_recordings:keyword_only=",
+   "max_recording_bytes:keyword_only="
+  ],
+  "RecordVault": [
+   "clock:positional_or_keyword",
+   "retention:positional_or_keyword",
+   "readers:positional_or_keyword",
+   "max_recordings:keyword_only=",
+   "max_bytes:keyword_only="
+  ],
+  "RecordedFailure": "callable",
+  "Recorder": [
+   "vault:positional_or_keyword",
+   "ledger:positional_or_keyword",
+   "clock:positional_or_keyword",
+   "label:keyword_only",
+   "model_id:keyword_only=",
+   "prompt_version:keyword_only=",
+   "call_id:keyword_only=",
+   "redact:keyword_only="
+  ],
+  "Recording": [
+   "call_id:positional_or_keyword",
+   "request:positional_or_keyword",
+   "response:positional_or_keyword",
+   "error:positional_or_keyword",
+   "expires_at:positional_or_keyword",
+   "route:positional_or_keyword",
+   "occurrence:positional_or_keyword"
+  ],
+  "RecordingCorrupt": "callable",
+  "RecordingEntry": [
+   "call_id:positional_or_keyword",
+   "label:positional_or_keyword",
+   "request_digest:positional_or_keyword",
+   "response_digest:positional_or_keyword",
+   "outcome:positional_or_keyword",
+   "model_id:positional_or_keyword",
+   "prompt_version:positional_or_keyword",
+   "recorded_at:positional_or_keyword",
+   "route:positional_or_keyword",
+   "occurrence:positional_or_keyword"
+  ],
+  "RecordingLedger": [],
+  "RecordingLog": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "RecordingUnvouched": "callable",
+  "ReplayMiss": "callable",
+  "Replayer": [
+   "vault:positional_or_keyword",
+   "reader:keyword_only=",
+   "fallback:keyword_only=",
+   "ledger:keyword_only="
+  ],
+  "RouteKey": "TypeAliasType",
+  "Vault": "TypeAliasType",
+  "VaultAccessDenied": "callable",
+  "VaultCapacityExceeded": "callable",
+  "route_key": [
+   "route:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.storage.chainlog": {
+  "Anchor": [
+   "sequence:positional_or_keyword",
+   "head_hash:positional_or_keyword"
+  ],
+  "AnchorFault": [
+   "values:var_positional"
+  ],
+  "AnchorStatus": [
+   "values:var_positional"
+  ],
+  "CHAIN_FIELDS": "frozenset",
+  "ChainErrors": [
+   "corrupt:positional_or_keyword",
+   "locked:positional_or_keyword",
+   "closed:positional_or_keyword",
+   "anchor_fault:positional_or_keyword"
+  ],
+  "ChainLog": [
+   "path:positional_or_keyword",
+   "policy:positional_or_keyword",
+   "anchor:keyword_only",
+   "require_anchor:keyword_only"
+  ],
+  "ChainPolicy": [
+   "module:positional_or_keyword",
+   "subject:positional_or_keyword",
+   "body_fields:positional_or_keyword",
+   "errors:positional_or_keyword",
+   "max_records_ahead_of_anchor:positional_or_keyword",
+   "adopt_unanchored_records:positional_or_keyword",
+   "catch_up_anchor_on_open:positional_or_keyword"
+  ],
+  "GENESIS_HASH": "str",
+  "HASH_PATTERN": "Pattern",
+  "HeadAnchor": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "RecordAuthenticator": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "SealedLine": [
+   "data:positional_or_keyword",
+   "record_hash:positional_or_keyword",
+   "chain_auth:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.storage.persistence": {
+  "AnchorCorrupt": "callable",
+  "AnchorMismatch": "callable",
+  "AnchorMissing": "callable",
+  "AnchorRegression": "callable",
+  "AnchorViolation": "callable",
+  "FileEffectJournal": [
+   "path:positional_or_keyword",
+   "anchor:positional_or_keyword=",
+   "require_anchor:keyword_only=",
+   "max_batch:keyword_only="
+  ],
+  "FileHeadAnchor": [
+   "path:positional_or_keyword",
+   "key:positional_or_keyword",
+   "domain:keyword_only=",
+   "counter:keyword_only="
+  ],
+  "FileRecordingLedger": [
+   "path:positional_or_keyword",
+   "entry_type:positional_or_keyword",
+   "anchor:positional_or_keyword=",
+   "require_anchor:keyword_only="
+  ],
+  "InvalidRecordKey": "callable",
+  "JournalClosed": "callable",
+  "JournalCorrupt": "callable",
+  "JournalLocked": "callable",
+  "JsonRecordStore": [
+   "directory:positional_or_keyword"
+  ],
+  "MonotonicCounter": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "PersistenceError": "callable",
+  "RecordCorrupt": "callable",
+  "StoredAnchor": [
+   "anchor:positional_or_keyword",
+   "previous_mac:positional_or_keyword",
+   "mac:positional_or_keyword"
+  ],
+  "TailTruncated": "callable",
+  "TailUnauthenticated": "callable",
+  "checked_entry_fields": [
+   "entry_type:positional_or_keyword"
+  ],
+  "decode_entry": [
+   "entry_type:positional_or_keyword",
+   "field_types:positional_or_keyword",
+   "raw:positional_or_keyword"
+  ],
+  "decode_meta": [
+   "raw:positional_or_keyword"
+  ],
+  "encode_entry": [
+   "entry:positional_or_keyword"
+  ],
+  "encode_meta": [
+   "meta:positional_or_keyword"
+  ],
+  "persistence_anchor_fault": [
+   "fault:positional_or_keyword",
+   "message:positional_or_keyword"
+  ],
+  "persistence_policy": [
+   "subject:positional_or_keyword",
+   "body_fields:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.storage.postgres": {
+  "PostgresEffectJournal": [
+   "dsn:positional_or_keyword",
+   "owner_id:keyword_only=",
+   "lease_seconds:keyword_only=",
+   "max_listed:keyword_only=",
+   "connect_timeout_seconds:keyword_only=",
+   "renew_interval_seconds:keyword_only=",
+   "max_dispatch_seconds:keyword_only="
+  ],
+  "SCHEMA_SQL": "str",
+  "create_schema": [
+   "dsn:positional_or_keyword"
+  ],
+  "generated_owner_id": []
+ },
+ "motif.agent.ext.storage.state_log": {
+  "FileStateLog": [
+   "path:positional_or_keyword",
+   "anchor:keyword_only="
+  ],
+  "StateLogClosed": "callable",
+  "StateLogCorrupt": "callable",
+  "StateLogError": "callable",
+  "StateLogFailed": "callable",
+  "StateLogLocked": "callable",
+  "state_log_anchor_fault": [
+   "fault:positional_or_keyword",
+   "message:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.trust.asymmetric": {
+  "AsymmetricUnavailable": [],
+  "DOMAIN_PREFIX": "bytes",
+  "ED25519_V1": "str",
+  "Ed25519Signer": [
+   "key_id:positional_or_keyword",
+   "private_key:positional_or_keyword"
+  ],
+  "Ed25519Verifier": [
+   "key_id:positional_or_keyword",
+   "public_key:positional_or_keyword"
+  ],
+  "KeyEntry": [
+   "key_id:positional_or_keyword",
+   "public_key:positional_or_keyword",
+   "not_before:positional_or_keyword",
+   "not_after:positional_or_keyword=",
+   "revoked:positional_or_keyword="
+  ],
+  "KeyRing": [],
+  "KeyRingError": "callable",
+  "KeyRingVerifier": [
+   "keyring:positional_or_keyword",
+   "clock:positional_or_keyword",
+   "accepted_algorithms:positional_or_keyword="
+  ],
+  "ParsedTag": [
+   "algorithm:positional_or_keyword",
+   "key_id:positional_or_keyword",
+   "signature:positional_or_keyword"
+  ],
+  "generate_private_key": [],
+  "parse_tag": [
+   "tag:positional_or_keyword"
+  ],
+  "private_key_from_pem": [
+   "pem:positional_or_keyword"
+  ],
+  "private_key_from_raw": [
+   "raw:positional_or_keyword"
+  ],
+  "private_key_to_pem": [
+   "private_key:positional_or_keyword"
+  ],
+  "private_key_to_raw": [
+   "private_key:positional_or_keyword"
+  ],
+  "public_key_from_pem": [
+   "pem:positional_or_keyword"
+  ],
+  "public_key_from_raw": [
+   "raw:positional_or_keyword"
+  ],
+  "public_key_to_pem": [
+   "public_key:positional_or_keyword"
+  ],
+  "public_key_to_raw": [
+   "public_key:positional_or_keyword"
+  ],
+  "signed_message": [
+   "algorithm:positional_or_keyword",
+   "key_id:positional_or_keyword",
+   "payload:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.trust.authoring": {
+  "ApprovalIssuer": [
+   "issuer_id:positional_or_keyword",
+   "signer:positional_or_keyword",
+   "ledger:positional_or_keyword"
+  ],
+  "DelegationIssuer": [
+   "issuer_id:positional_or_keyword",
+   "signer:positional_or_keyword",
+   "clock:positional_or_keyword",
+   "ttl:positional_or_keyword"
+  ],
+  "PlatformAttestor": [
+   "issuer_id:positional_or_keyword",
+   "signer:positional_or_keyword",
+   "clock:positional_or_keyword",
+   "ttl:positional_or_keyword"
+  ],
+  "approve_relaxation": [
+   "signer:positional_or_keyword",
+   "previous:positional_or_keyword",
+   "bundle:positional_or_keyword"
+  ],
+  "seal": [
+   "signer:positional_or_keyword",
+   "bundle:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.trust.human_review": {
+  "EVIDENCE_KEY": "str",
+  "HumanReviewVerifier": [
+   "ledger:positional_or_keyword",
+   "dimension_id:positional_or_keyword",
+   "claim:positional_or_keyword"
+  ],
+  "REVIEW_ACTION": "str",
+  "review_evidence": [
+   "request_id:positional_or_keyword",
+   "principal:positional_or_keyword"
+  ],
+  "review_route": [
+   "dimension_id:positional_or_keyword"
   ]
  },
  "motif.agent.recipes.document_comparison": {

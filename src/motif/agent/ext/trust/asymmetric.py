@@ -314,3 +314,28 @@ def _in_validity_window(entry: KeyEntry, now: datetime) -> bool:
     if now < entry.not_before:
         return False
     return entry.not_after is None or now < entry.not_after
+
+
+__all__ = [
+    "DOMAIN_PREFIX",
+    "ED25519_V1",
+    "AsymmetricUnavailable",
+    "Ed25519Signer",
+    "Ed25519Verifier",
+    "KeyEntry",
+    "KeyRing",
+    "KeyRingError",
+    "KeyRingVerifier",
+    "ParsedTag",
+    "generate_private_key",
+    "parse_tag",
+    "private_key_from_pem",
+    "private_key_from_raw",
+    "private_key_to_pem",
+    "private_key_to_raw",
+    "public_key_from_pem",
+    "public_key_from_raw",
+    "public_key_to_pem",
+    "public_key_to_raw",
+    "signed_message",
+]

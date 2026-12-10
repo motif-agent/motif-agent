@@ -276,8 +276,8 @@ class OtelBridge:
         redact: Callable[[str], str] | None = None,
         max_value_chars: int = DEFAULT_MAX_VALUE_CHARS,
     ) -> None:
-        require_count("ext/integrations/otel.py", "max_open_runs", max_open_runs, at_least=1)
-        require_count("ext/integrations/otel.py", "max_value_chars", max_value_chars, at_least=1)
+        require_count(MODULE, "max_open_runs", max_open_runs, at_least=1)
+        require_count(MODULE, "max_value_chars", max_value_chars, at_least=1)
         self._record_calls = record_calls and capture_bodies
         self._redact = redact
         self._max_value_chars = max_value_chars
@@ -754,3 +754,31 @@ def span_file_provider(path: str | Path) -> "SdkTracerProvider":
     provider = SdkTracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(cast(Any, SpanFileExporter(path))))
     return provider
+
+
+__all__ = [
+    "ATTRIBUTE_PREFIX",
+    "CALL_FAILURE_ATTRIBUTE",
+    "END_SPAN_NAMES",
+    "INPUT_ATTRIBUTE",
+    "MOTIF_PREFIX",
+    "OUTPUT_ATTRIBUTE",
+    "RUN_EVENTS",
+    "RUN_SPAN",
+    "START_SPAN_NAMES",
+    "UNFINISHED",
+    "OtelBridge",
+    "OtelUnavailable",
+    "SpanFileExporter",
+    "error_description",
+    "is_error_outcome",
+    "metric_attributes",
+    "motif_attributes",
+    "observe",
+    "release_attributes",
+    "span_attributes",
+    "span_family",
+    "span_file_provider",
+    "span_line",
+    "span_name",
+]

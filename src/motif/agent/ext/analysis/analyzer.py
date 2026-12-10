@@ -290,3 +290,14 @@ def check(
     findings.extend(_release_findings(facts, requires_release))
     findings.extend(_required_dimension_findings(facts, configuration))
     return AnalysisReport(facts.agent_name, tuple(findings), ANALYSIS_ASSUMPTIONS)
+
+
+__all__ = [
+    "ANALYSIS_ASSUMPTIONS",
+    "AnalysisConfiguration",
+    "AnalysisReport",
+    "AnalysisStatus",
+    "DimensionRegistryView",
+    "Finding",
+    "check",
+]

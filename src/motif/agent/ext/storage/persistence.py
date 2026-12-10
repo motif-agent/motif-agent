@@ -140,7 +140,7 @@ PERSISTENCE_ERRORS = ChainErrors(
 
 def persistence_policy(subject: str, body_fields: frozenset[str]) -> ChainPolicy:
     return ChainPolicy(
-        module="ext/storage/persistence.py",
+        module=MODULE,
         subject=subject,
         body_fields=body_fields,
         errors=PERSISTENCE_ERRORS,
@@ -598,3 +598,33 @@ class JsonRecordStore:
         if document["content_digest"] != digest_of_bytes(canonical_bytes(value)):
             raise RecordCorrupt(f"{MODULE}: {key}: content digest mismatch")
         return value
+
+
+__all__ = [
+    "AnchorCorrupt",
+    "AnchorMismatch",
+    "AnchorMissing",
+    "AnchorRegression",
+    "AnchorViolation",
+    "FileEffectJournal",
+    "FileHeadAnchor",
+    "FileRecordingLedger",
+    "InvalidRecordKey",
+    "JournalClosed",
+    "JournalCorrupt",
+    "JournalLocked",
+    "JsonRecordStore",
+    "MonotonicCounter",
+    "PersistenceError",
+    "RecordCorrupt",
+    "StoredAnchor",
+    "TailTruncated",
+    "TailUnauthenticated",
+    "checked_entry_fields",
+    "decode_entry",
+    "decode_meta",
+    "encode_entry",
+    "encode_meta",
+    "persistence_anchor_fault",
+    "persistence_policy",
+]

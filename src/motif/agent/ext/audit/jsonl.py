@@ -119,3 +119,6 @@ def read_audit_log(path: str | Path, *, max_bytes: int = DEFAULT_MAX_LOG_BYTES) 
 
 def events_for_run(path: str | Path, run_id: str) -> tuple[AuditEvent, ...]:
     return tuple(event for event in read_audit_log(path).events if event.run_id == run_id)
+
+
+__all__ = ["AuditLogRead", "JsonlAuditSink", "events_for_run", "read_audit_log"]

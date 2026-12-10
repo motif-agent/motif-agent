@@ -34,7 +34,7 @@ def state_log_anchor_fault(fault: AnchorFault, message: str) -> Exception:
 
 
 STATE_LOG_POLICY = ChainPolicy(
-    module="ext/storage/state_log.py",
+    module=MODULE,
     subject="log",
     body_fields=CHAIN_FIELDS | {"record"},
     errors=ChainErrors(
@@ -92,3 +92,14 @@ class FileStateLog(ChainLog):
         if not isinstance(record, dict):
             raise ValueError(f"{MODULE}: apply_replayed: record is not an object")
         self._records.append(record)
+
+
+__all__ = [
+    "FileStateLog",
+    "StateLogClosed",
+    "StateLogCorrupt",
+    "StateLogError",
+    "StateLogFailed",
+    "StateLogLocked",
+    "state_log_anchor_fault",
+]

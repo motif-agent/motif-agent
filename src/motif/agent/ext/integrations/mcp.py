@@ -453,3 +453,20 @@ class McpConnection:
         except BaseException:
             owner.cancel()
             raise
+
+
+__all__ = [
+    "MAX_LIST_PAGES",
+    "CacheMode",
+    "McpConnection",
+    "McpSession",
+    "McpTool",
+    "McpToolFailed",
+    "McpToolset",
+    "SessionOpener",
+    "ToolCall",
+    "ToolCheck",
+    "follow_tool_changes",
+    "mcp_tools",
+    "mcp_toolset",
+]

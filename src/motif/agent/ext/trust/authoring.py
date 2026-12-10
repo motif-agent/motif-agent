@@ -22,6 +22,8 @@ from motif.agent.core.policy.bundle import (
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.signing import Signer
 
+NONCE_BYTES = 16
+
 
 def seal(signer: Signer, bundle: PolicyBundle) -> PolicyBundle:
     return replace(bundle, tag=signer.sign(signed_bytes(bundle)))
@@ -105,7 +107,10 @@ class DelegationIssuer:
             scope,
             start,
             start + self._ttl,
-            secrets.token_hex(16),
+            secrets.token_hex(NONCE_BYTES),
             self._issuer_id,
         )
         return replace(unsigned, tag=self._signer.sign(delegation_payload(unsigned)))
+
+
+__all__ = ["ApprovalIssuer", "DelegationIssuer", "PlatformAttestor", "approve_relaxation", "seal"]

@@ -433,3 +433,19 @@ class ChainLog:
         write_fully(self._descriptor, line)
         os.fsync(self._descriptor)
         self._tail_needs_cleanup = False
+
+
+__all__ = [
+    "CHAIN_FIELDS",
+    "GENESIS_HASH",
+    "HASH_PATTERN",
+    "Anchor",
+    "AnchorFault",
+    "AnchorStatus",
+    "ChainErrors",
+    "ChainLog",
+    "ChainPolicy",
+    "HeadAnchor",
+    "RecordAuthenticator",
+    "SealedLine",
+]

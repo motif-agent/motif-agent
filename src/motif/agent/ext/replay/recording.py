@@ -154,8 +154,8 @@ class RecordVault:
         max_recordings: int = DEFAULT_MAX_RECORDINGS,
         max_bytes: int = DEFAULT_MAX_RECORDING_BYTES,
     ) -> None:
-        require_count("ext/replay/recording.py", "max_recordings", max_recordings, at_least=1)
-        require_count("ext/replay/recording.py", "max_bytes", max_bytes, at_least=1)
+        require_count(MODULE, "max_recordings", max_recordings, at_least=1)
+        require_count(MODULE, "max_bytes", max_bytes, at_least=1)
         self._clock = clock
         self._retention = retention
         self._readers = readers
@@ -279,10 +279,8 @@ class FileRecordVault:
         max_recordings: int = DEFAULT_MAX_RECORDINGS,
         max_recording_bytes: int = DEFAULT_MAX_SINGLE_RECORDING_BYTES,
     ) -> None:
-        require_count("ext/replay/recording.py", "max_recordings", max_recordings, at_least=1)
-        require_count(
-            "ext/replay/recording.py", "max_recording_bytes", max_recording_bytes, at_least=1
-        )
+        require_count(MODULE, "max_recordings", max_recordings, at_least=1)
+        require_count(MODULE, "max_recording_bytes", max_recording_bytes, at_least=1)
         self._directory = Path(directory)
         make_owner_only_directory(self._directory)
         os.chmod(self._directory, OWNER_ONLY_DIRECTORY)
@@ -573,3 +571,24 @@ class Replayer:
             )
         self.live_calls += 1
         return await self._fallback(content, operation)
+
+
+__all__ = [
+    "FileRecordVault",
+    "RecordVault",
+    "RecordedFailure",
+    "Recorder",
+    "Recording",
+    "RecordingCorrupt",
+    "RecordingEntry",
+    "RecordingLedger",
+    "RecordingLog",
+    "RecordingUnvouched",
+    "ReplayMiss",
+    "Replayer",
+    "RouteKey",
+    "Vault",
+    "VaultAccessDenied",
+    "VaultCapacityExceeded",
+    "route_key",
+]

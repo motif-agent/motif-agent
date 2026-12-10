@@ -213,3 +213,6 @@ class SqliteAuditSink:
         traceback: TracebackType | None,
     ) -> None:
         self.close()
+
+
+__all__ = ["IN_MEMORY_DATABASE", "SqliteAuditSink"]

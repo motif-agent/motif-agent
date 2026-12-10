@@ -235,3 +235,14 @@ class OutboxShipper:
             self._record_offset(0)
         finally:
             os.close(descriptor)
+
+
+__all__ = [
+    "InsertRecords",
+    "LocalAuditLog",
+    "OutboxAuditSink",
+    "OutboxShipper",
+    "offset_path",
+    "quarantine_path",
+    "shipped_offset",
+]

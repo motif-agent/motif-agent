@@ -76,3 +76,17 @@ def texts_of(module: str, request: ModelRequestLike) -> list[str]:
     if not isinstance(texts, list) or not all(isinstance(text, str) for text in texts):
         raise ValueError(f"{module}: embedding: input must be a list of strings")
     return texts
+
+
+__all__ = [
+    "Completion",
+    "ModelRefused",
+    "ModelRequestLike",
+    "checked_options",
+    "positive_timeout",
+    "reply_object",
+    "schema_instruction",
+    "texts_of",
+    "user_content",
+    "with_usage",
+]

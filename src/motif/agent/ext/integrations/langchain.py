@@ -156,9 +156,7 @@ def mediated_tool(
         effect_id = next(effect_ids)
         outcome = await context.call(resource, action, arguments, effect_id=effect_id)
         if outcome.state is not EffectState.CONFIRMED or outcome.result is None:
-            raise ToolOutcomeUnconfirmed(
-                effect_id, outcome.state, module="ext/integrations/langchain.py"
-            )
+            raise ToolOutcomeUnconfirmed(effect_id, outcome.state, module=MODULE)
         return exact_json(outcome.result)
 
     return StructuredTool.from_function(
@@ -199,3 +197,13 @@ class LangChainTool:
 
     def mediated(self, context: MediatedContext) -> StructuredTool:
         return mediated_tool(context, self.tool, self.resource, self.action)
+
+
+__all__ = [
+    "LangChainModel",
+    "LangChainTool",
+    "MediatedChatModel",
+    "chat_model_adapter",
+    "mediated_tool",
+    "tool_adapter",
+]

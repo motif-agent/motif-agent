@@ -16,11 +16,12 @@ from workspace import pack_projects
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = "scripts/new_pack.py"
 LINK = "[motif-agent](https://github.com/motif-agent/motif-agent)"
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 PYPROJECT = """[project]
 name = "motif-pack-{name}"
 version = "{version}"
-description = "{title} {group} pack for motif-agent{summary}"
+description = "{description}"
 readme = "README.md"
 requires-python = "{python}"
 license = "Apache-2.0"
@@ -44,7 +45,7 @@ Repository = "https://github.com/motif-agent/motif-agent"
 {name} = "motif.packs.{name}:pack"
 
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
@@ -121,6 +122,13 @@ def refuse(field: str, problem: str) -> NoReturn:
     raise ValueError(f"{MODULE}: {field}: {problem}")
 
 
+def toml_text(field: str, value: str) -> str:
+    """The value as the inside of a TOML basic string; control characters are refused."""
+    if CONTROL.search(value):
+        refuse(field, "must be one line of text without control characters")
+    return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
 def insert_after_last(text: str, pattern: str, line: str, where: str) -> str:
     found = list(re.finditer(pattern, text, re.MULTILINE))
     if not found:
@@ -181,6 +189,8 @@ def scaffold(
 ) -> Path:
     """Write the pack project and register it in the root pyproject; returns its folder."""
     spoken, locales = codes(name, group, languages or [])
+    ending = f": {summary}" if summary else ""
+    described = toml_text("title", title or name), toml_text("summary", ending)
     try:
         Pack(name, group=group, languages=spoken, locales=locales)
     except SdkError as error:
@@ -202,7 +212,8 @@ def scaffold(
         "version": version,
         "python": core["requires-python"],
         "title": title or name,
-        "summary": f": {summary}" if summary else "",
+        "summary": ending,
+        "description": f"{described[0]} {group} pack for motif-agent{described[1]}",
         "link": LINK,
         "codes": "".join(
             f", {field}={values!r}".replace("'", '"')

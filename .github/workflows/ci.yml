@@ -17,6 +17,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
+          version: "0.11.32"
           python-version: ${{ matrix.python-version }}
       - run: uv lock --check
       - run: uv sync --frozen
@@ -43,7 +44,7 @@ jobs:
         python-version: ["3.12", "3.13", "3.14"]
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
@@ -57,6 +58,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
+          version: "0.11.32"
           python-version: ${{ matrix.python-version }}
       - run: uv sync --frozen
       - run: uv run pytest -q tests/ext/test_ext_effects_postgres_live.py tests/ext/test_ext_journal_contract_postgres.py
@@ -68,11 +70,12 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
+          version: "0.11.32"
           python-version: "3.12"
       - name: Export every locked third-party dependency
         run: uv export --frozen --all-extras --all-groups --no-emit-workspace --no-emit-package motif-viewer --no-hashes -o requirements-audit.txt
       - name: Check them against known vulnerabilities
-        run: uvx --from 'pip-audit>=2.7,<3' pip-audit --strict --disable-pip --no-deps -r requirements-audit.txt
+        run: uvx --from 'pip-audit==2.10.1' pip-audit --strict --disable-pip --no-deps -r requirements-audit.txt
   bench:
     runs-on: ubuntu-latest
     steps:
@@ -81,6 +84,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
+          version: "0.11.32"
           python-version: "3.12"
       - run: uv sync --frozen
       - run: make bench
@@ -95,6 +99,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
+          version: "0.11.32"
           python-version: ${{ matrix.python-version }}
       - run: uv sync --frozen
       - run: make dist-check
@@ -122,6 +127,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
+          version: "0.11.32"
           python-version: ${{ matrix.python-version }}
       - name: Test the pack with only the core installed
         env:

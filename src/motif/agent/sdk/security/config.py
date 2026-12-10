@@ -65,7 +65,12 @@ EnvironmentRequirement = frozenset[Capability] | EnvironmentProfile
 
 RELEASE_ROUTE: Route = (OperationKind.RELEASE, "release", "release")
 DISCLOSURE_KINDS = frozenset(
-    {OperationKind.MODEL_CALL, OperationKind.SERVICE_CALL, OperationKind.RELEASE}
+    {
+        OperationKind.MODEL_CALL,
+        OperationKind.SERVICE_CALL,
+        OperationKind.STATE_WRITE,
+        OperationKind.RELEASE,
+    }
 )
 OUTBOUND_SOURCE_KINDS = frozenset({OperationKind.TOOL_CALL, OperationKind.INVOKE})
 UNAVAILABLE_DIMENSION = "security.release_policy_unavailable"
@@ -693,7 +698,7 @@ def _invalid_detail(basis: ReleaseBasis) -> str:
 
 class _HolderRelease:
     def __init__(self, holder: PolicyHolder, registry: AssuranceRegistry) -> None:
-        self._holder = holder
+        self.holder = holder
         self._registry = registry
 
     def problem(self, bundle: PolicyBundle) -> str | None:
@@ -701,19 +706,13 @@ class _HolderRelease:
         return None if basis.denial is None else _invalid_detail(basis)
 
     def basis(self) -> ReleaseBasis:
-        denial = self._holder.denial_reason(RELEASE_ROUTE)
+        denial = self.holder.denial_reason(RELEASE_ROUTE)
         if denial is not None:
             return ReleaseBasis(None, denial)
-        effective = self._holder.effective_policy()
+        effective = self.holder.effective_policy()
         if effective is None:
             return ReleaseBasis(None, "no_policy_bundle")
         return release_basis_of(effective, self._registry)
-
-    def permission_denial(self, permission: Permission) -> str | None:
-        effective = self._holder.effective_policy()
-        if effective is None:
-            return "no_policy_bundle"
-        return None if effective.permits(permission) else RefusalReason.POLICY_DENIED
 
 
 class _StaticRelease:
@@ -918,24 +917,31 @@ class SecurityAssembly:
     def release_basis(self) -> ReleaseBasis:
         return self._release.basis()
 
-    def permission_denial(self, permission: Permission) -> str | None:
-        return self._release.permission_denial(permission)
+    def permission_denial(self, operation: Operation) -> str | None:
+        """Why the kernel's permission rule refuses the operation, or None."""
+        if isinstance(self._release, _StaticRelease):
+            return self._release.permission_denial(Permission(operation.resource, operation.action))
+        return self._permission_rule(self._release.holder)(operation)
+
+    def _permission_rule(self, holder: PolicyHolder) -> Rule:
+        config = self._config
+        if config.principal_directory is None:
+            fail("principal_directory", "is required with a policy bundle")
+        permission = BundlePermissionRule(
+            holder,
+            config.principal_directory,
+            config.purposes,
+            config.allowed_delegations,
+            config.delegation_proofs,
+        )
+        return FailClosedRule("permission_rule", permission)
 
     def rules(self) -> tuple[Rule, ...]:
         rules: list[Rule] = []
-        config = self._config
         if self._holder is not None:
-            if config.principal_directory is None:
-                fail("principal_directory", "is required with a policy bundle")
+            permission = self._permission_rule(self._holder)
             rules.append(FailClosedRule("bundle_rule", BundleRule(self._holder)))
-            permission = BundlePermissionRule(
-                self._holder,
-                config.principal_directory,
-                config.purposes,
-                config.allowed_delegations,
-                config.delegation_proofs,
-            )
-            rules.append(FailClosedRule("permission_rule", permission))
+            rules.append(permission)
         if self._environment:
             rules.append(FailClosedRule("environment_rule", self._environment_rule()))
         if self._ledger is not None:

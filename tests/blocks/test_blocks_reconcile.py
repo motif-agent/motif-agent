@@ -96,3 +96,18 @@ async def test_the_verifier_recomputes_the_result_from_the_two_record_sets() -> 
     assert codes(broken) == ("evidence_not_records",)
     keyless = await verified(checker, honest, [LEDGER, [{"amount": 1}]])
     assert codes(keyless) == ("evidence_not_records",)
+
+
+@pytest.mark.parametrize(
+    ("left", "right"),
+    [
+        ([{"id": [1], "amount": 1}], [{"id": [1], "amount": 1}]),
+        ([{"id": 1, "amount": "9e999999"}], [{"id": 1, "amount": "-9e999999"}]),
+    ],
+)
+async def test_the_verifier_is_unknown_about_records_it_cannot_compare(
+    left: list[dict[str, Any]], right: list[dict[str, Any]]
+) -> None:
+    checker = ReconciliationVerifier("ledger.reconciled", key="id", tolerance={"amount": "1"})
+    result = await verified(checker, {}, [left, right])
+    assert result.verdict is Verdict.UNKNOWN and codes(result) == ("evidence_not_records",)

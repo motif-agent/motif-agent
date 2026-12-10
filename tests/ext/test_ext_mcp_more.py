@@ -1,9 +1,11 @@
 import asyncio
 import inspect
 import logging
+import urllib.request
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -317,3 +319,51 @@ async def test_a_lost_session_refuses_calls_until_reconnected(
                 await connection.call_tool("add", {})
         await connection.__aexit__(None, None, None)
     assert "connect: session ended: OSError" in caplog.text
+
+
+async def test_a_schema_that_points_outside_itself_is_refused_and_nothing_is_fetched(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fetched: list[object] = []
+
+    def record(target: object, *args: object, **kwargs: object) -> object:
+        fetched.append(target)
+        raise AssertionError("a server supplied schema must never be fetched")
+
+    monkeypatch.setattr(urllib.request, "urlopen", record)
+    local = tmp_path / "secret.json"
+    local.write_text('{"const": "secret"}')
+    for keyword, reference in (
+        ("$ref", "http://127.0.0.1:9/internal/metadata"),
+        ("$ref", local.as_uri()),
+        ("$ref", "other.json#/x"),
+        ("$dynamicRef", "https://example.invalid/schema"),
+    ):
+        schema = {"type": "object", "properties": {"q": {keyword: reference}}}
+        session = FakeSession([[Listed("search", schema)]])
+        with pytest.raises(ValueError, match=rf"search: input schema uses \{keyword} to point"):
+            await mcp_toolset(session, "web", {"search": None})
+        assert session.calls == []
+    assert fetched == []
+
+
+async def test_references_inside_the_schema_are_followed_and_broken_ones_stop_the_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fetched: list[object] = []
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *args, **kwargs: fetched.append(args))
+    schema = {
+        "type": "object",
+        "properties": {"q": {"$ref": "#/$defs/text"}, "n": {"$ref": "#/$defs/missing"}},
+        "$defs": {"text": {"type": "string"}},
+    }
+    session = FakeSession([[Listed("search", schema)]])
+    (tool,) = (await mcp_toolset(session, "web", {"search": None})).tools
+    await tool.call(q="hello")
+    assert session.calls == [("search", {"q": "hello"})]
+    with pytest.raises(DefinitelyNotExecuted, match=r"arguments break the input schema at \$\.q"):
+        await tool.call(q=1)
+    with pytest.raises(DefinitelyNotExecuted, match="the input schema could not be applied"):
+        await tool.call(n=1)
+    assert session.calls == [("search", {"q": "hello"})]
+    assert fetched == []

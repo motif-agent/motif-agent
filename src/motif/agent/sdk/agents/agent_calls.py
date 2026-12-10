@@ -163,6 +163,7 @@ class _ReleasedOnly:
         isolated = ctx._isolated
         self._decided = ctx._invocation.released if isolated else ctx._lifecycle.released
         self._span = "agent call" if isolated else "run"
+        self._withheld = ctx._lifecycle.withheld
         self._node_id = node_id
         self._open: set[int] = set()
 
@@ -196,6 +197,8 @@ class _ReleasedOnly:
         if result.decision is not ReleaseDecision.RELEASE:
             if result.content is not None:
                 raise self._refuse("a withheld ReleaseResult that carries content")
+            if result not in self._withheld:
+                raise self._refuse("a withheld ReleaseResult that this run did not decide")
             return
         if result.content is None or digest_of_bytes(result.content) not in self._decided:
             raise self._refuse(f"a ReleaseResult that this {self._span} did not decide")

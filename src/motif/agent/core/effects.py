@@ -806,13 +806,11 @@ class ManagedEffect:
             if prior is None:
                 await self._abandon_after_denial(effect_id, route)
             raise
-        await self._record_before_dispatch(effect_id, EffectState.AUTHORIZED, before)
-        await self._transitioned(effect_id, EffectState.AUTHORIZED, route)
-        dispatch_by = (
-            None if self._dispatch_limit is None else time.monotonic() + self._dispatch_limit
-        )
-        await self._record_before_dispatch(effect_id, EffectState.DISPATCHED, before)
-        await self._transitioned(effect_id, EffectState.DISPATCHED, route)
+        try:
+            dispatch_by = await self._record_dispatch_start(effect_id, route, before)
+        except BaseException:
+            self._kernel.cancel(permit.permit_id, executor)
+            raise
         try:
             pending = await self._kernel.start_awaiting_guards(
                 permit.permit_id, payload, executor=executor, dispatch_by=dispatch_by
@@ -832,6 +830,18 @@ class ManagedEffect:
             await self._settle(effect_id, EffectState.UNKNOWN, route, cause=error)
             raise
         return await self._settle(effect_id, EffectState.CONFIRMED, route, result)
+
+    async def _record_dispatch_start(
+        self, effect_id: str, route: Route, before: EffectCertainty
+    ) -> float | None:
+        await self._record_before_dispatch(effect_id, EffectState.AUTHORIZED, before)
+        await self._transitioned(effect_id, EffectState.AUTHORIZED, route)
+        dispatch_by = (
+            None if self._dispatch_limit is None else time.monotonic() + self._dispatch_limit
+        )
+        await self._record_before_dispatch(effect_id, EffectState.DISPATCHED, before)
+        await self._transitioned(effect_id, EffectState.DISPATCHED, route)
+        return dispatch_by
 
     async def _abandon_after_denial(self, effect_id: str, route: Route) -> None:
         try:

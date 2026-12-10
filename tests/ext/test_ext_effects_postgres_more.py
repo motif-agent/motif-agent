@@ -460,3 +460,38 @@ def test_a_forked_child_drops_the_connection_and_restarts_lease_renewal(
         assert database.connections[0].closed is False
     finally:
         journal.close()
+
+
+def test_background_renewal_survives_an_unexpected_error(
+    database: FakeDatabase, caplog: pytest.LogCaptureFixture
+) -> None:
+    database.renew_results = [RuntimeError("driver bug with a secret dsn"), 1, 0]
+    journal = PostgresEffectJournal(
+        "postgresql://fake", owner_id="w1", lease_seconds=1, renew_interval_seconds=0.01
+    )
+    try:
+        with caplog.at_level(logging.WARNING, logger=effects_postgres.__name__):
+            journal.begin("e1", META)
+            wait_until(lambda: not journal.renewing_leases)
+        assert database.renew_results == []
+        assert "renew_leases: failed: RuntimeError" in caplog.text
+        assert "secret dsn" not in caplog.text
+    finally:
+        journal.close()
+
+
+def test_a_stored_value_this_version_does_not_know_is_journal_unavailable(
+    database: FakeDatabase,
+) -> None:
+    with opened() as journal:
+        journal.begin("e1", META)
+        database.rows["e1"].state = "teleported"
+        database.transitions.append(("e1", 2, "teleported", "w1"))
+        for read in (journal.state_of, journal.history):
+            with pytest.raises(JournalUnavailable, match="stored record: state is not one"):
+                read("e1")
+        with pytest.raises(JournalUnavailable, match="stored record: state is not one"):
+            journal.append("e1", S.AUTHORIZED)
+        database.rows["e1"].recovery = "telepathy"
+        with pytest.raises(JournalUnavailable, match="route kind or recovery mode is not one"):
+            journal.meta_of("e1")

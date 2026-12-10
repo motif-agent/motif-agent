@@ -37,8 +37,8 @@ class ExternalRunId:
     external_id: str
 
     def __post_init__(self) -> None:
-        if not self.external_id:
-            raise _fail("external_id", "must be non-empty")
+        if not isinstance(self.external_id, str) or not self.external_id:
+            raise _fail("external_id", "must be a non-empty string")
         if self.started_at.tzinfo is None:
             raise _fail("started_at", "must be time-zone-aware")
 
@@ -57,8 +57,8 @@ class RunIdentity:
         _checked_domain(self.domain)
         if isinstance(self.sequence, bool) or not isinstance(self.sequence, int):
             raise _fail("sequence", "must be an integer")
-        if self.sequence < 1:
-            raise _fail("sequence", "must be at least 1")
+        if not 1 <= self.sequence <= MAX_SEQUENCE:
+            raise _fail("sequence", f"must be from 1 to {MAX_SEQUENCE}")
 
     @property
     def key(self) -> str:

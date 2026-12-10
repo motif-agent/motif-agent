@@ -105,7 +105,9 @@ def openai_embedding(
         texts = texts_of(MODULE, request)
         response = await client.embeddings.create(model=model, input=texts, **chosen)
         ordered = sorted(response.data, key=lambda item: item.index)
-        vectors = {"vectors": [list(item.embedding) for item in ordered]}
+        vectors: dict[str, Any] = {"vectors": [list(item.embedding) for item in ordered]}
+        if response.usage is None:
+            return vectors
         return with_usage(vectors, response.usage.prompt_tokens, 0)
 
     return embed

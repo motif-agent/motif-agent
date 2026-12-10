@@ -797,7 +797,8 @@
    "origins:keyword_only",
    "kind:keyword_only",
    "transport:keyword_only=",
-   "inspect:keyword_only="
+   "inspect:keyword_only=",
+   "max_bytes:keyword_only="
   ],
   "ResponseTooLarge": [
    "limit:positional_or_keyword"
@@ -1295,7 +1296,8 @@
    "arguments:positional_or_keyword",
    "effect_id:keyword_only",
    "input_checks:keyword_only=",
-   "output_checks:keyword_only="
+   "output_checks:keyword_only=",
+   "baseline:keyword_only="
   ]
  },
  "motif.agent.sdk": {

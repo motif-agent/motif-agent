@@ -4,6 +4,7 @@ import pytest
 
 from motif.agent.bridge.contract import RequestRefused
 from motif.agent.bridge.ruleset import Endpoint, Ruleset, ToolRules
+from motif.agent.bridge.ruleset_json import ruleset_from_json, ruleset_to_json
 from motif.agent.bridge.ruleset_recorder import RuleRecorder, SegmentRule
 
 
@@ -227,3 +228,51 @@ def test_an_export_allows_a_field_seen_both_as_text_and_as_an_object() -> None:
     ruleset = record.export()
     ruleset.check(first)
     ruleset.check(second)
+
+
+@pytest.mark.parametrize("recorded", [[], [{"type": 7}], None])
+def test_an_export_that_saw_no_usable_tool_allows_no_tool(recorded: Any) -> None:
+    record = recorder()
+    record(described({"model": "m", "tools": recorded}))
+    ruleset = record.export()
+    assert ruleset.endpoints[0].tools == ToolRules(client_types=frozenset())
+    ruleset.check(described({"model": "m", "tools": []}))
+    ruleset.check(described({"model": "m"}))
+    with pytest.raises(RequestRefused, match="server tool 'bash_20250124' is not allowed"):
+        ruleset.check(described({"tools": [{"type": "bash_20250124", "name": "bash"}]}))
+    with pytest.raises(RequestRefused, match="server tool 'function' is not allowed"):
+        ruleset.check(described({"tools": [{"type": "function", "name": "f"}]}))
+    with pytest.raises(RequestRefused, match="tools: must be a JSON array"):
+        ruleset.check(described({"tools": "anything"}))
+
+
+def test_an_export_without_a_tools_field_keeps_no_tool_rules() -> None:
+    record = recorder()
+    record(described({"model": "m"}))
+    assert record.export().endpoints[0].tools is None
+
+
+@pytest.mark.parametrize(
+    ("body", "options", "kind"),
+    [
+        ({"tools": [{"type": ""}]}, {}, "server_tool"),
+        ({"tools": [{"type": "_20250101"}]}, {"strip_pattern": r"_\d{8}$"}, "server_tool"),
+        ({"": {"a": 1}}, {}, "nested_key"),
+    ],
+)
+def test_a_name_that_a_ruleset_file_cannot_hold_is_refused(
+    body: Any, options: dict[str, Any], kind: str
+) -> None:
+    record = recorder(**options)
+    message = rf"^bridge/ruleset_recorder.py: recorder: {kind}: an empty name cannot be written"
+    with pytest.raises(RequestRefused, match=message):
+        record(described(body))
+    assert record.snapshot() == ()
+
+
+def test_an_export_can_be_written_and_loaded_again() -> None:
+    record = recorder(strip_pattern=r"_\d{8}$")
+    record(described(MESSAGE, betas=["files-api"], query=[["", "x"]]))
+    record(described({"": 1, "tools": [], "empty": {}}, path="/v1/other"))
+    ruleset = record.export()
+    assert ruleset_from_json(ruleset_to_json(ruleset)) == ruleset

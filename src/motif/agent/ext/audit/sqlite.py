@@ -15,7 +15,7 @@ from motif.agent.core.audit import (
 )
 from motif.agent.core.digest import canonical_json, strict_json
 from motif.agent.core.runs import forking
-from motif.agent.ext.fileio import OWNER_ONLY_MODE, group_or_other_access
+from motif.agent.ext.fileio import group_or_other_access, open_or_create_owned, open_owned
 
 MODULE = "ext/audit/sqlite.py"
 
@@ -41,8 +41,11 @@ INSERT_EVENT = (
 SELECT_RUN = "SELECT sequence, record FROM audit_events WHERE run_id = ? ORDER BY sequence"
 
 
-def _exposure_of(path: Path, flags: int) -> str | None:
-    descriptor = os.open(path, flags, OWNER_ONLY_MODE)
+def _exposure_of(path: Path, *, create: bool) -> str | None:
+    if create:
+        descriptor, _ = open_or_create_owned(path, os.O_RDWR)
+    else:
+        descriptor = open_owned(path, os.O_RDONLY)
     try:
         return group_or_other_access(descriptor)
     finally:
@@ -50,11 +53,11 @@ def _exposure_of(path: Path, flags: int) -> str | None:
 
 
 def _require_owner_only_files(path: Path) -> None:
-    exposures = {path: _exposure_of(path, os.O_RDWR | os.O_CREAT)}
+    exposures = {path: _exposure_of(path, create=True)}
     for suffix in SIDECAR_SUFFIXES:
         sidecar = path.with_name(path.name + suffix)
         try:
-            exposures[sidecar] = _exposure_of(sidecar, os.O_RDONLY)
+            exposures[sidecar] = _exposure_of(sidecar, create=False)
         except FileNotFoundError:
             continue
     for exposed, exposure in exposures.items():

@@ -10,11 +10,17 @@ from typing import Any, Literal
 
 from motif.agent.bridge.contract import (
     HTTP_ACTION,
+    TOKEN_FIELD,
     Inspect,
     Owned,
     RequestRefused,
     encoded_reply,
+    header_bytes,
+    header_text,
+    held_token,
+    holding,
     reply_body,
+    without_token,
 )
 from motif.agent.core.digest import strict_json
 from motif.agent.core.effects import MediatedContext
@@ -25,6 +31,10 @@ REQUEST_TOKEN_BYTES = 16
 DECODED_BODY_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding"})
 DEFAULT_PORTS = MappingProxyType({"http": 80, "https": 443})
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+DEFAULT_MEDIATED_BYTES = 32 * 1024 * 1024
+WIRE_EXTENSIONS = frozenset({"timeout"})
+HOST_HEADER = b"host"
+METHOD_OVERRIDES = frozenset({"x-http-method-override", "x-http-method", "x-method-override"})
 HIDDEN = "<hidden>"
 type HttpKind = Literal["model", "service"]
 HTTP_KINDS: Mapping[str, OperationKind] = MappingProxyType(
@@ -104,6 +114,47 @@ def _body_of(request: httpx2.Request) -> Any:
         ) from error
 
 
+def wire_extensions(extensions: Mapping[str, Any]) -> dict[str, Any]:
+    """Only extensions that leave the request line, authority and TLS name as inspected."""
+    return {name: value for name, value in extensions.items() if name in WIRE_EXTENSIONS}
+
+
+def _wire_request(request: httpx2.Request) -> httpx2.Request:
+    """The request as inspected: Host from the URL, no target, SNI or method override."""
+    overrides = sorted(name for name in METHOD_OVERRIDES if name in request.headers)
+    if overrides:
+        raise RequestRefused(
+            f"{MODULE}: headers: {overrides} would change the method after it is inspected"
+        )
+    headers = [(name, value) for name, value in request.headers.raw if name.lower() != HOST_HEADER]
+    return httpx2.Request(
+        request.method,
+        request.url,
+        headers=headers,
+        content=request.content,
+        extensions=wire_extensions(request.extensions),
+    )
+
+
+async def _bounded_body(reply: httpx2.Response, limit: int) -> bytes:
+    declared = reply.headers.get("content-length", "").strip().lstrip("0")
+    digits = declared.isascii() and declared.isdigit()
+    if digits and (len(declared) > len(str(limit)) or int(declared) > limit):
+        raise ResponseTooLarge(limit)
+    body = bytearray()
+    async for chunk in reply.aiter_bytes():
+        body += chunk
+        if len(body) > limit:
+            raise ResponseTooLarge(limit)
+    return bytes(body)
+
+
+def _require_limit(max_bytes: int) -> int:
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
+        raise ValueError(f"{MODULE}: max_bytes: must be a positive whole number of bytes")
+    return max_bytes
+
+
 def _described(token: str, request: httpx2.Request) -> dict[str, Any]:
     return {
         "token": token,
@@ -135,8 +186,9 @@ class MediatedHttp:
         kind: HttpKind,
         transport: httpx2.AsyncBaseTransport | None = None,
         inspect: Inspect | None = None,
+        max_bytes: int = DEFAULT_MEDIATED_BYTES,
     ) -> None:
-        """``kind`` is ``"model"`` for a model API, ``"service"`` for any other HTTP service."""
+        """``kind`` is ``"model"`` or ``"service"``; a reply body over ``max_bytes`` is refused."""
         if not resource:
             raise ValueError(f"{MODULE}: resource: must be non-empty")
         if kind not in HTTP_KINDS:
@@ -150,6 +202,7 @@ class MediatedHttp:
         self._upstream = transport or EnvironmentTransport()
         self._ownership = Owned(self._upstream, owned=transport is None)
         self._inspect = inspect
+        self._max_bytes = _require_limit(max_bytes)
         self._pending: dict[str, httpx2.Request] = {}
 
     @property
@@ -189,36 +242,39 @@ class MediatedHttp:
 
     async def _mediate(self, ctx: MediatedContext, request: httpx2.Request) -> httpx2.Response:
         token = secrets.token_hex(REQUEST_TOKEN_BYTES)
-        described = _described(token, request)
-        self._pending[token] = request
+        wire = _wire_request(request)
+        described = _described(token, wire)
+        self._pending[token] = wire
         try:
-            reply = await ctx.invoke(*self.route, described)
+            with holding(token):
+                reply = await ctx.invoke(*self.route, without_token(described))
         finally:
             self._pending.pop(token, None)
         return httpx2.Response(
             reply["status"],
-            headers=[(name, value) for name, value in reply["headers"]],
+            headers=header_bytes(reply["headers"]),
             content=reply_body(reply),
             request=request,
         )
 
     async def _send(self, content: bytes, operation: Operation) -> bytes:
         described = strict_json(content)
-        request = self._pending.get(described["token"])
+        token = held_token(described)
+        request = None if token is None else self._pending.get(token)
         if request is None:
             raise RequestRefused(f"{MODULE}: request: no pending request for this operation")
         self._require_allowed(request)
         if self._inspect is not None:
-            self._inspect(described)
+            self._inspect({**described, TOKEN_FIELD: token})
         response = await self._upstream.handle_async_request(request)
         try:
-            body = await response.aread()
+            body = await _bounded_body(response, self._max_bytes)
         finally:
             await response.aclose()
         headers = [
             (name, value)
-            for name, value in response.headers.multi_items()
-            if name.lower() not in DECODED_BODY_HEADERS
+            for name, value in header_text(response.headers.raw)
+            if name not in DECODED_BODY_HEADERS
         ]
         return encoded_reply(response.status_code, headers, body)
 
@@ -340,8 +396,7 @@ class CredentialTransport(httpx2.AsyncBaseTransport):
         upstream: httpx2.AsyncBaseTransport | None = None,
     ) -> None:
         _placement(query, header, prefix)
-        if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
-            raise ValueError(f"{MODULE}: max_bytes: must be a positive whole number of bytes")
+        _require_limit(max_bytes)
         self._key = _credential(key, variable)
         self._query = query
         self._header = header
@@ -357,14 +412,22 @@ class CredentialTransport(httpx2.AsyncBaseTransport):
             self._upstream = EnvironmentTransport()
         return self._upstream
 
-    def _hidden(self, text: str) -> str:
-        for form in (
+    def _forms(self) -> tuple[str, ...]:
+        return (
             self._key,
             urllib.parse.quote(self._key, safe=""),
             urllib.parse.quote_plus(self._key, safe=""),
-        ):
+        )
+
+    def _hidden(self, text: str) -> str:
+        for form in self._forms():
             text = text.replace(form, HIDDEN)
         return text
+
+    def _hidden_body(self, body: bytes) -> bytes:
+        for form in self._forms():
+            body = body.replace(form.encode("utf-8"), HIDDEN.encode("ascii"))
+        return body
 
     def _keyed(self, request: httpx2.Request) -> httpx2.Request:
         url = request.url
@@ -378,32 +441,21 @@ class CredentialTransport(httpx2.AsyncBaseTransport):
             url,
             headers=headers,
             content=request.content,
-            extensions=request.extensions,
+            extensions=wire_extensions(request.extensions),
         )
 
     async def _sent(self, request: httpx2.Request) -> httpx2.Response:
         reply = await self._sender().handle_async_request(self._keyed(request))
         try:
-            declared = reply.headers.get("content-length", "").strip().lstrip("0")
-            digits = declared.isascii() and declared.isdigit()
-            longest = len(str(self._max_bytes))
-            if digits and (len(declared) > longest or int(declared) > self._max_bytes):
-                raise ResponseTooLarge(self._max_bytes)
-            body = bytearray()
-            async for chunk in reply.aiter_bytes():
-                body += chunk
-                if len(body) > self._max_bytes:
-                    raise ResponseTooLarge(self._max_bytes)
+            body = self._hidden_body(await _bounded_body(reply, self._max_bytes))
         finally:
             await reply.aclose()
-        headers = [
+        headers = header_bytes(
             (name, self._hidden(value))
-            for name, value in reply.headers.multi_items()
-            if name.lower() not in DECODED_BODY_HEADERS
-        ]
-        return httpx2.Response(
-            reply.status_code, headers=headers, content=bytes(body), request=request
+            for name, value in header_text(reply.headers.raw)
+            if name not in DECODED_BODY_HEADERS
         )
+        return httpx2.Response(reply.status_code, headers=headers, content=body, request=request)
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         """Upstream errors are raised again as new ones with the key hidden and no keyed request."""

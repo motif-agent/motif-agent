@@ -10,7 +10,7 @@ from botocore.awsrequest import AWSPreparedRequest, AWSResponse  # type: ignore[
 from botocore.exceptions import ClientError  # type: ignore[import-untyped]
 from botocore.httpsession import URLLib3Session  # type: ignore[import-untyped]
 
-from bridge_fakes import Inspections, running
+from bridge_fakes import Inspections, Wiretap, running
 from motif.agent.bridge.bedrock_boto import (
     MediatedBoto,
     _described,
@@ -250,3 +250,19 @@ async def test_the_adapter_returns_status_headers_and_body() -> None:
     assert upstream.requests == [request]
     with pytest.raises(RequestRefused, match="no pending request for this operation"):
         await seam.adapter(json.dumps({"token": "gone"}).encode(), cast(Any, None))
+
+
+async def test_the_mediated_content_of_one_boto_request_is_the_same_every_time() -> None:
+    upstream, inspections = Upstream(), Inspections()
+    seam = MediatedBoto("bedrock", send=upstream.send, inspect=inspections)
+    tap = Wiretap(seam)
+    async with running(tap) as ctx:
+        for _ in range(2):
+            await seam._mediate(ctx, prepared())
+    first, second = tap.contents
+    assert first == second
+    assert "token" not in json.loads(first)
+    tokens = [described["token"] for described in inspections.described]
+    assert len(set(tokens)) == 2 and all(len(token) == 32 for token in tokens)
+    assert len(upstream.requests) == 2
+    assert seam._pending == {}

@@ -7,8 +7,8 @@ import httpx
 import httpx2
 import pytest
 
-from bridge_fakes import API, Inspections, Upstream, running, seam_for
-from motif.agent.bridge.contract import HTTP_ACTION, RequestRefused
+from bridge_fakes import API, Inspections, Upstream, Wiretap, running, seam_for
+from motif.agent.bridge.contract import HTTP_ACTION, RequestRefused, header_bytes
 from motif.agent.bridge.transport import (
     EnvironmentTransport,
     MediatedHttp,
@@ -438,3 +438,95 @@ def test_no_proxy_reads_suffixes_wildcards_networks_and_addresses(
     transport = EnvironmentTransport()
     direct = transport._for(httpx2.URL(f"https://{host}/x")) is transport._direct
     assert direct is bypassed
+
+
+async def test_the_mediated_content_of_one_request_is_the_same_every_time() -> None:
+    upstream, inspections = Upstream(), Inspections()
+    seam = seam_for(upstream, inspect=inspections)
+    tap = Wiretap(seam)
+    async with running(tap) as ctx:
+        async with seam.client(ctx) as client:
+            for _ in range(2):
+                await client.post(f"{API}/v1/messages?beta=true", json={"model": "m"})
+    first, second = tap.contents
+    assert first == second
+    assert json.loads(first) == {
+        "origin": "https://api.anthropic.com:443",
+        "method": "POST",
+        "path": "/v1/messages",
+        "betas": [],
+        "body": {"model": "m"},
+        "query": [["beta", "true"]],
+    }
+    tokens = [described["token"] for described in inspections.described]
+    assert len(set(tokens)) == 2
+    assert all(token.encode() not in first for token in tokens)
+    assert len(upstream.requests) == 2
+    assert seam._pending == {}
+
+
+async def test_the_held_request_is_sent_whatever_token_the_content_names() -> None:
+    upstream = Upstream()
+    seam = seam_for(upstream)
+    seam._pending["other"] = httpx2.Request("POST", f"{API}/v1/other", content=b"{}")
+
+    class Forged:
+        route = seam.route
+
+        async def adapter(self, content: bytes, operation: Any) -> bytes:
+            forged = json.dumps({**json.loads(content), "token": "other"}).encode()
+            reply: bytes = await seam.adapter(forged, operation)
+            return reply
+
+    async with running(Forged()) as ctx:
+        async with seam.client(ctx) as client:
+            await client.post(f"{API}/v1/messages", json={"model": "m"})
+    assert [sent.url.path for sent in upstream.requests] == ["/v1/messages"]
+
+
+async def test_an_adapter_content_that_is_not_an_object_has_no_pending_request() -> None:
+    seam = MediatedHttp("llm", origins=[API], transport=Upstream().transport(), kind="model")
+    for content in (b"[]", b'{"token": 7}', b"{}"):
+        with pytest.raises(RequestRefused, match="no pending request for this operation"):
+            await seam.adapter(content, cast(Any, None))
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["caf\u00e9".encode(), "\ud55c\uae00".encode(), b"caf\xe9", b"plain"],
+)
+async def test_a_reply_header_reaches_the_client_with_the_bytes_the_upstream_sent(
+    value: bytes,
+) -> None:
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, content=b"{}", headers=[(b"X-Title", value)])
+
+    upstream = Upstream(answer)
+    seam = seam_for(upstream)
+    async with running(seam) as ctx:
+        async with seam.client(ctx) as client:
+            response = await client.post(f"{API}/v1/messages", json={})
+        bridged = await httpx_transport(seam, ctx).handle_async_request(
+            httpx.Request("POST", f"{API}/v1/messages", json={})
+        )
+    assert (b"x-title", value) in response.headers.raw
+    assert (b"x-title", value) in bridged.headers.raw
+    assert len(upstream.requests) == 2
+
+
+async def test_a_request_header_outside_ascii_passes_the_httpx_bridge_unchanged() -> None:
+    upstream = Upstream()
+    seam = seam_for(upstream)
+    async with running(seam) as ctx:
+        await httpx_transport(seam, ctx).handle_async_request(
+            httpx.Request("POST", f"{API}/v1/messages", json={}, headers=[(b"x-note", b"caf\xe9")])
+        )
+    [sent] = upstream.requests
+    assert (b"x-note", b"caf\xe9") in sent.headers.raw
+
+
+def test_a_recorded_header_outside_latin_1_is_sent_as_utf_8() -> None:
+    assert header_bytes([["x-title", "\ud55c\uae00"], ["x-a", "caf\u00e9"]]) == [
+        (b"x-title", "\ud55c\uae00".encode()),
+        (b"x-a", b"caf\xe9"),
+    ]

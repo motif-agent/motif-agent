@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from motif.agent.core.checks import require_flag as require_flag
@@ -22,6 +22,6 @@ def require_decimal(module: str, field: str, value: object) -> Decimal:
 
 
 def require_date(module: str, field: str, value: object) -> date:
-    if not isinstance(value, date):
+    if isinstance(value, datetime) or not isinstance(value, date):
         raise ValueError(f"{module}: {field}: must be a date")
     return value

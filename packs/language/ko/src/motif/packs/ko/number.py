@@ -95,6 +95,7 @@ COUNTERS = (
     "가구",
 )
 ATTACHED_COUNTERS = frozenset({"원", "달러", "명", "개", "건", "가구"})
+JOINED_AFTER = ("원", "달러", "정도", "남짓", "안팎")
 NATIVE_COUNTERS = (
     "개",
     "명",
@@ -202,10 +203,11 @@ def _advance(state: State, kind: str | None, token: str) -> State | str:
     unit = BIG_UNITS[token]
     if unit >= last_big:
         return f"repeats or reverses {token}"
-    if current is None and not section and total:
+    implied = current is None and last_small == MYRIAD
+    if implied and total:
         return f"needs a count before {token}"
     section += Decimal(0) if current is None else current
-    return total + (section or Decimal(1)) * unit, Decimal(0), None, MYRIAD, unit
+    return total + (Decimal(1) if implied else section) * unit, Decimal(0), None, MYRIAD, unit
 
 
 def _value(state: State) -> Decimal:
@@ -338,6 +340,19 @@ def _approximate_after(text: str, end: int) -> bool:
     )
 
 
+def _apart(text: str, start: int, last: re.Match[str]) -> bool:
+    """Digits after a space start another number before a word that is not 원, 달러 or 정도."""
+    if last.lastgroup != "arabic" or last.start() == start:
+        return False
+    end = last.end()
+    word = end + text[end : end + 1].isspace()
+    if not text[last.start() - 1].isspace() or text.startswith(JOINED_AFTER, word):
+        return False
+    if word == end and COUNTER.match(text, end) is None and text.startswith(PARTICLES, end):
+        return False
+    return HANGUL.match(text, word) is not None
+
+
 def _digits_end(text: str, end: int, last: re.Match[str]) -> bool:
     if last.group() in DIGITS:
         return False
@@ -399,7 +414,7 @@ def _reading(text: str, start: int) -> ParsedNumber | None:
                 continue
             if not _hangul_counted(text, end, single=single, last=last.group()):
                 continue
-        elif not _digits_end(text, end, last):
+        elif _apart(text, start, last) or not _digits_end(text, end, last):
             continue
         begin = _sign_start(text, start)
         value = _value(state) if begin == start else -_value(state)

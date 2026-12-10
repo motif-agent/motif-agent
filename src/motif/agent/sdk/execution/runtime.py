@@ -71,7 +71,6 @@ from motif.agent.core.mediation.labels import (
     SecurityLabel,
     SignedLabel,
 )
-from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.policy.bundle import layer_to_json
 from motif.agent.core.policy.layers import PolicyLayer
@@ -117,10 +116,10 @@ from motif.agent.sdk.errors import (
 from motif.agent.sdk.execution.adapters import JsonFunction
 from motif.agent.sdk.execution.analysis import AnalysisSnapshot, KnownDimensions
 from motif.agent.sdk.execution.context import (
-    CANCELLED,
     ENTRY_ATTRIBUTE,
     Context,
     EffectAuditWriteFailed,
+    failure_reason,
 )
 from motif.agent.sdk.execution.development import (
     DEVELOPMENT_LAYER,
@@ -760,8 +759,8 @@ class Runtime:
             basis = self._agent_scope.basis_for(agent_node_id)
         return self.policy_version, basis
 
-    def permission_denial(self, permission: Permission) -> str | None:
-        return self._security.permission_denial(permission)
+    def permission_denial(self, operation: Operation) -> str | None:
+        return self._security.permission_denial(operation)
 
     def security_report(self) -> SecurityReport:
         return build_security_report(self._security.protection_facts())
@@ -862,6 +861,8 @@ class Runtime:
     _closed = False
     _released = False
     _draining: "asyncio.Future[None] | None" = None
+    _releasing: "asyncio.Future[None] | None" = None
+    _journal_closed = False
     _run_tasks: dict[str, "asyncio.Task[Any] | None"]
     _idle_waiter: tuple[asyncio.AbstractEventLoop, asyncio.Event] | None = None
 
@@ -878,49 +879,61 @@ class Runtime:
             _require_drain_seconds(drain_seconds)
         self._closed = True
         if drain_seconds is not None and self._draining is None:
-            self._draining = asyncio.ensure_future(self._drain(drain_seconds))
+            self._draining = asyncio.ensure_future(self._drain(drain_seconds, _current_task()))
         if self._draining is not None:
             await asyncio.shield(self._draining)
         if self._released:
             return
-        self._released = True
+        if self._releasing is None:
+            self._releasing = asyncio.ensure_future(self._release())
+            self._releasing.add_done_callback(self._release_ended)
+        await asyncio.shield(self._releasing)
+
+    async def _release(self) -> None:
         try:
             await self.audit.aclose()
         finally:
-            closing = getattr(self._security.journal, "close", None)
-            if callable(closing):
-                await self.effects.read_journal(lambda journal: closing())
+            await self._close_journal()
+        self._released = True
 
-    async def _drain(self, seconds: float) -> None:
-        self._closed = True
-        if await self._runs_finished(seconds):
+    async def _close_journal(self) -> None:
+        closing = getattr(self._security.journal, "close", None)
+        if self._journal_closed or not callable(closing):
             return
-        current = asyncio.current_task()
-        tasks = {task for task in self._other_run_tasks() if task is not current}
-        for task in tasks:
+        await self.effects.read_journal(lambda journal: closing())
+        self._journal_closed = True
+
+    def _release_ended(self, releasing: "asyncio.Future[None]") -> None:
+        if releasing.cancelled() or releasing.exception() is not None:
+            self._releasing = None
+
+    async def _drain(self, seconds: float, caller: "asyncio.Task[Any] | None") -> None:
+        self._closed = True
+        if await self._runs_finished(seconds, caller):
+            return
+        for task in set(self._other_run_tasks(caller)):
             loop = task.get_loop()
             if loop is asyncio.get_running_loop():
                 task.cancel()
             else:
                 loop.call_soon_threadsafe(task.cancel)
-        if not await self._runs_finished(CANCELLED_RUN_GRACE_SECONDS):
+        if not await self._runs_finished(CANCELLED_RUN_GRACE_SECONDS, caller):
             logging.getLogger(__name__).warning(
                 f"{MODULE}: aclose: %d runs did not end after they were cancelled; closing anyway",
-                len(self._other_run_tasks()),
+                len(self._other_run_tasks(caller)),
             )
 
-    def _other_run_tasks(self) -> list["asyncio.Task[Any]"]:
-        current = asyncio.current_task()
+    def _other_run_tasks(self, caller: "asyncio.Task[Any] | None") -> list["asyncio.Task[Any]"]:
         return [
             task
             for task in self._run_tasks.values()
-            if task is not None and task is not current and not task.done()
+            if task is not None and task is not caller and not task.done()
         ]
 
-    async def _runs_finished(self, seconds: float) -> bool:
+    async def _runs_finished(self, seconds: float, caller: "asyncio.Task[Any] | None") -> bool:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + seconds
-        while self._other_run_tasks():
+        while self._other_run_tasks(caller):
             event = asyncio.Event()
             self._idle_waiter = (loop, event)
             try:
@@ -930,7 +943,7 @@ class Runtime:
                 try:
                     await asyncio.wait_for(event.wait(), remaining)
                 except TimeoutError:
-                    return not self._other_run_tasks()
+                    return not self._other_run_tasks(caller)
             finally:
                 self._idle_waiter = None
         return True
@@ -1182,11 +1195,8 @@ class Runtime:
             in_flight: BaseException | None = None
             try:
                 yield context
-            except asyncio.CancelledError as error:
-                failure, in_flight = CANCELLED, error
-                raise
-            except Exception as error:
-                failure, in_flight = type(error).__name__, error
+            except BaseException as error:
+                failure, in_flight = failure_reason(error), error
                 raise
             finally:
                 await context._finish(failure, closing_seconds, in_flight)

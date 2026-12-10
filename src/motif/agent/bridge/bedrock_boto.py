@@ -6,10 +6,14 @@ from typing import Any, cast
 
 from motif.agent.bridge.contract import (
     HTTP_ACTION,
+    TOKEN_FIELD,
     Inspect,
     RequestRefused,
     encoded_reply,
+    held_token,
+    holding,
     reply_body,
+    without_token,
 )
 from motif.agent.core.digest import strict_json
 from motif.agent.core.effects import MediatedContext
@@ -149,7 +153,8 @@ class MediatedBoto:
         described = _described(token, request)
         self._pending[token] = (request, upstream or self._upstream or URLLib3Session().send)
         try:
-            reply = await ctx.invoke(*self.route, described)
+            with holding(token):
+                reply = await ctx.invoke(*self.route, without_token(described))
         finally:
             self._pending.pop(token, None)
         return AWSResponse(
@@ -161,12 +166,13 @@ class MediatedBoto:
 
     async def _send(self, content: bytes, operation: Operation) -> bytes:
         described = strict_json(content)
-        pending = self._pending.get(described["token"])
+        token = held_token(described)
+        pending = None if token is None else self._pending.get(token)
         if pending is None:
             raise RequestRefused(f"{MODULE}: request: no pending request for this operation")
         request, upstream = pending
         if self._inspect is not None:
-            self._inspect(described)
+            self._inspect({**described, TOKEN_FIELD: token})
         response = await asyncio.to_thread(upstream, request)
         body = await asyncio.to_thread(lambda: response.content)
         return encoded_reply(response.status_code, response.headers.items(), body)

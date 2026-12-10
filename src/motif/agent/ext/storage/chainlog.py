@@ -11,10 +11,11 @@ from typing import Any, Protocol, Self, runtime_checkable
 from motif.agent.core.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
 from motif.agent.core.runs import forking
 from motif.agent.ext.fileio import (
-    OWNER_ONLY_MODE,
+    NotOwnFile,
     fsync_directory,
     group_or_other_access,
     lock_exclusive,
+    open_or_create_owned,
     write_fully,
 )
 
@@ -183,8 +184,10 @@ class ChainLog:
 
     def _open_locked(self) -> int:
         policy = self._policy
-        existed = self._path.exists()
-        descriptor = os.open(self._path, os.O_RDWR | os.O_CREAT | os.O_APPEND, OWNER_ONLY_MODE)
+        try:
+            descriptor, created = open_or_create_owned(self._path, os.O_RDWR | os.O_APPEND)
+        except NotOwnFile as refused:
+            raise policy.errors.corrupt(f"{policy.module}: {refused}") from refused
         try:
             lock_exclusive(descriptor, wait=False)
         except BlockingIOError:
@@ -199,7 +202,7 @@ class ChainLog:
             exposure = group_or_other_access(descriptor)
             if exposure is not None:
                 raise policy.errors.corrupt(self._message(exposure))
-            if not existed:
+            if created:
                 fsync_directory(self._path.resolve().parent)
         except BaseException:
             os.close(descriptor)
@@ -243,9 +246,36 @@ class ChainLog:
             self._replay_line(index + 1, raw)
             offset += len(raw) + 1
         self._valid_end = offset
+        if partial_tail and not lines and not self._starts_a_record(partial_tail):
+            raise self._corrupt(
+                1,
+                f"the file holds no {self._policy.subject} record, only other content with no "
+                "line end; it is left as it is",
+            )
         if partial_tail:
             self._recovered_partial_tail = True
             self._tail_needs_cleanup = True
+
+    def _starts_a_record(self, partial_tail: bytes) -> bool:
+        """Whether a lone unfinished first line is the torn start of a record of this log."""
+        try:
+            record = strict_json(partial_tail.decode("utf-8"))
+        except (ValueError, RecursionError):
+            return any(
+                partial_tail[: len(opening)] == opening[: len(partial_tail)]
+                for opening in self._record_openings()
+            )
+        if not isinstance(record, dict):
+            return False
+        return set(record) - {"auth"} == self._body_fields_of(record) | {"hash"}
+
+    def _record_openings(self) -> tuple[bytes, ...]:
+        if self._authenticator is not None:
+            return (b'{"auth":',)
+        return tuple(f'{{"{min(shape | {"hash"})}":'.encode() for shape in self._record_shapes())
+
+    def _record_shapes(self) -> tuple[frozenset[str], ...]:
+        return (self._policy.body_fields,)
 
     def _body_fields_of(self, record: Mapping[str, Any]) -> frozenset[str]:
         return self._policy.body_fields

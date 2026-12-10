@@ -26,10 +26,13 @@ MAX_LIST_PAGES = 50
 SESSION_LOST_CODES = frozenset({-32000, -32001})
 INVALID_REQUEST = -32600
 SESSION_TERMINATED = "session terminated"
+REFERENCE_KEYWORDS = frozenset({"$ref", "$dynamicRef", "$recursiveRef"})
+LOCAL_REFERENCE_PREFIX = "#"
 
 try:
     from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
     from jsonschema.exceptions import SchemaError  # type: ignore[import-untyped]
+    from referencing import Registry
 except ImportError as error:
     raise ImportError(f"{MODULE}: jsonschema: package is not installed; {INSTALL_HINT}") from error
 
@@ -72,9 +75,34 @@ def _fingerprint(schema: Any) -> str:
     return json.dumps(schema, sort_keys=True, ensure_ascii=False, default=repr)
 
 
+def _outside_reference(schema: Any) -> str | None:
+    """The first keyword that would make a validator look outside the schema, if any."""
+    pending = [schema]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, Mapping):
+            for keyword, value in node.items():
+                if (
+                    keyword in REFERENCE_KEYWORDS
+                    and isinstance(value, str)
+                    and not value.startswith(LOCAL_REFERENCE_PREFIX)
+                ):
+                    return str(keyword)
+                pending.append(value)
+        elif isinstance(node, list | tuple):
+            pending.extend(node)
+    return None
+
+
 def _parameters(tool_name: str, schema: Any) -> list[inspect.Parameter]:
     if not isinstance(schema, Mapping) or schema.get("type", "object") != "object":
         raise ValueError(f"{MODULE}: {tool_name}: input schema must be an object")
+    outside = _outside_reference(schema)
+    if outside is not None:
+        raise ValueError(
+            f"{MODULE}: {tool_name}: input schema uses {outside} to point outside itself; "
+            "only references that start with '#' are followed, nothing is fetched"
+        )
     try:
         Draft202012Validator.check_schema(schema)
     except SchemaError as invalid:
@@ -172,7 +200,7 @@ class McpToolset:
 
     def _caller(self, tool_name: str, schema: Mapping[str, Any]) -> ToolCall:
         parameters = _parameters(tool_name, schema)
-        validator = Draft202012Validator(schema)
+        validator = Draft202012Validator(schema, registry=Registry())
         check = self._allow[tool_name]
         target = f"{self._resource}.{tool_name}"
 
@@ -182,7 +210,13 @@ class McpToolset:
                     f"{MODULE}: {target}: the tool changed on the server; restart to register it"
                 )
             chosen = {name: value for name, value in arguments.items() if value is not None}
-            invalid = next(iter(validator.iter_errors(chosen)), None)
+            try:
+                invalid = next(iter(validator.iter_errors(chosen)), None)
+            except Exception as unresolved:
+                raise DefinitelyNotExecuted(
+                    f"{MODULE}: {target}: the input schema could not be applied "
+                    f"({type(unresolved).__name__})"
+                ) from unresolved
             if invalid is not None:
                 raise DefinitelyNotExecuted(
                     f"{MODULE}: {target}: arguments break the input schema at {invalid.json_path} "

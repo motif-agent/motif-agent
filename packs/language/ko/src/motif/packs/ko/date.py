@@ -44,7 +44,9 @@ NOT_AFTER_DIGIT = r"(?<![0-9])(?<![0-9][.,])"
 PARTICLES = "은는이가을를에의도"
 WORD_END = f"(?=[{PARTICLES}]?(?![가-힣]))"
 PERIOD = f"{NOT_AFTER_HANGUL}(?:{one_of(PERIOD_OFFSETS)})"
-UNMODELLED_QUALIFIER = re.compile(rf"\s*(?:부터|까지|[~∼〜]|(?:이후|이전|이내|후|뒤|전){WORD_END})")
+UNMODELLED_QUALIFIER = re.compile(
+    rf"\s*(?:부터|까지|[~∼〜]|(?:전후|이후|이전|이내|후|뒤|전){WORD_END})"
+)
 DATE_EXPRESSION = re.compile(
     "|".join(
         (
@@ -74,6 +76,18 @@ RELATIVE_MENTION = re.compile(
     rf"{NOT_AFTER_HANGUL}(?:{one_of(DAY_OFFSETS)})"
     rf"|(?:{NOT_AFTER_DIGIT}[0-9]+\s*(?:{UNITS})|{WORD_COUNTED})"
     rf"\s*(?:{one_of(DIRECTIONS)})"
+)
+
+
+COUNTED_BEFORE = re.compile(rf"(?:[0-9]\s*(?:{UNITS})|{WORD_COUNTED})\s*$")
+PERIOD_BEFORE = re.compile(rf"(?:{one_of(PERIOD_OFFSETS)})\s*$")
+PARTS_BEFORE = MappingProxyType(
+    {
+        "count": COUNTED_BEFORE,
+        "word_count": COUNTED_BEFORE,
+        "week": PERIOD_BEFORE,
+        "month": PERIOD_BEFORE,
+    }
 )
 
 
@@ -158,6 +172,14 @@ def _date_of(part: Mapping[str, Any], today: date) -> date | None:
     return _day_word(part, today)
 
 
+def _continued(expression: str, found: re.Match[str]) -> bool:
+    """Whether a count or 다음 before the match makes it the end of a longer expression."""
+    return any(
+        found[group] and pattern.search(expression, 0, found.start())
+        for group, pattern in PARTS_BEFORE.items()
+    )
+
+
 def resolve(expression: str, today: date) -> date | None:
     """The one date the expression names, or None to leave it to the model."""
     if not isinstance(expression, str):
@@ -171,6 +193,8 @@ def resolve(expression: str, today: date) -> date | None:
     if len(found) != 1 or UNMODELLED_QUALIFIER.match(expression, found[0].end()):
         return None
     if APPROXIMATE_BEFORE.search(expression, 0, found[0].start()):
+        return None
+    if _continued(expression, found[0]):
         return None
     if APPROXIMATE_AFTER.match(expression, found[0].end()):
         return None

@@ -11,11 +11,17 @@ class SignatureVerifier(Protocol):
     def verify(self, payload: bytes, tag: str) -> bool: ...
 
 
+FIXED_KEY_STATE = "fixed_key"
+
+
 class HmacVerifier:
     symmetric = True
 
     def __init__(self, key: bytes) -> None:
         self._key = key
+
+    def key_state(self, tag: str) -> object:
+        return FIXED_KEY_STATE
 
     def verify(self, payload: bytes, tag: str) -> bool:
         return hmac_matches(self._key, payload, tag)
@@ -31,6 +37,18 @@ def hmac_matches(key: bytes, payload: bytes, tag: str) -> bool:
 
 def is_symmetric(verifier: object) -> bool:
     return getattr(verifier, "symmetric", True) is not False
+
+
+def key_state_of(verifier: object, tag: str) -> object | None:
+    """What decides whether the verifier still accepts the key of ``tag``; None forbids caching."""
+    declared = getattr(verifier, "key_state", None)
+    if not callable(declared):
+        return None
+    try:
+        state: object = declared(tag)
+    except Exception:  # noqa: BLE001 -- a verifier that cannot state its key state is never cached
+        return None
+    return state
 
 
 def signature_holds(verifier: SignatureVerifier, payload: bytes, tag: str) -> bool:

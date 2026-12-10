@@ -414,3 +414,88 @@ async def test_an_upstream_with_a_trailing_slash_and_explicit_port_is_normalized
         async with httpx2.AsyncClient(base_url=endpoint.base_url) as client:
             await client.get("/v1/models", headers={"x-api-key": endpoint.token})
     assert str(upstream.requests[0].url) == f"{API}/v1/models"
+
+
+async def test_headers_outside_ascii_cross_the_proxy_with_their_bytes() -> None:
+    title = "r\u00e9sum\u00e9 \ud55c\uae00".encode()
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, content=b"{}", headers=[(b"x-title", title)])
+
+    upstream = Upstream(answer)
+    async with proxied(seam_for(upstream)) as endpoint:
+        request = raw_request(
+            endpoint.token, f"content-length: {len(PAYLOAD)}", "connection: close", body=PAYLOAD
+        ).replace(b"connection: close", b"x-note: caf\xe9\r\nconnection: close")
+        answer_bytes = await raw_exchange(endpoint, request)
+    head = answer_bytes.partition(b"\r\n\r\n")[0].split(b"\r\n")
+    assert head[0] == b"HTTP/1.1 200 OK"
+    assert b"x-title: " + title in head
+    [sent] = upstream.requests
+    assert (b"x-note", b"caf\xe9") in sent.headers.raw
+    assert sent.headers.get_list("x-api-key") == [REAL_KEY]
+
+
+async def test_an_endpoint_does_not_show_its_token_when_printed() -> None:
+    async with proxied(seam_for(Upstream())) as endpoint:
+        assert endpoint.token not in repr(endpoint)
+        assert endpoint.token not in str(endpoint)
+        assert repr(endpoint) == f"ProxyEndpoint(base_url={endpoint.base_url!r})"
+
+
+@pytest.mark.parametrize("opening", [b"", b"G", b"POST /v1/messages HTTP/1.1\r\nx-api-key: no\r\n"])
+async def test_callers_without_the_token_cannot_keep_the_token_holder_out(opening: bytes) -> None:
+    upstream = Upstream()
+    async with proxied(seam_for(upstream), max_connections=2) as endpoint:
+        held = [await open_raw(endpoint) for _ in range(2)]
+        for _, writer in held:
+            writer.write(opening)
+            await writer.drain()
+        await asyncio.sleep(0.05)
+        answer = await raw_exchange(
+            endpoint,
+            raw_request(endpoint.token, "content-length: 2", "connection: close", body=b"{}"),
+            eof=False,
+        )
+        oldest, newest = held
+        assert await asyncio.wait_for(oldest[0].read(), timeout=5) == b""
+        newest[1].write(b"x")
+        await newest[1].drain()
+        for _, writer in held:
+            writer.close()
+    assert answer.startswith(b"HTTP/1.1 200 OK\r\n")
+    assert len(upstream.requests) == 1
+
+
+async def test_a_full_proxy_keeps_connections_that_have_shown_the_token() -> None:
+    upstream = Upstream()
+    async with proxied(seam_for(upstream), max_connections=1) as endpoint:
+        reader, writer = await open_raw(endpoint)
+        writer.write(raw_request(endpoint.token, "content-length: 2", body=b"{}"))
+        await writer.drain()
+        first = await asyncio.wait_for(reader.readuntil(b'{"ok":true}'), timeout=5)
+        answer = await asyncio.wait_for(raw_exchange(endpoint, b"", eof=False), timeout=0.5)
+        writer.write(raw_request(endpoint.token, "content-length: 2", body=b"{}"))
+        await writer.drain()
+        second = await asyncio.wait_for(reader.readuntil(b'{"ok":true}'), timeout=5)
+        writer.close()
+    assert first.startswith(b"HTTP/1.1 200 OK\r\n")
+    assert second.startswith(b"HTTP/1.1 200 OK\r\n")
+    assert answer.startswith(b"HTTP/1.1 503 Service Unavailable\r\n")
+    assert error_of(answer)["message"] == (
+        "bridge/proxy.py: connection: more than 1 connections are open"
+    )
+    assert len(upstream.requests) == 2
+
+
+async def test_a_late_caller_with_a_wrong_token_is_turned_away_without_replacing_anyone() -> None:
+    async with proxied(seam_for(Upstream()), max_connections=1) as endpoint:
+        reader, writer = await open_raw(endpoint)
+        await asyncio.sleep(0.05)
+        answer = await raw_exchange(endpoint, raw_request("wrong"), eof=False)
+        writer.write(raw_request(endpoint.token, "content-length: 2", body=b"{}"))
+        await writer.drain()
+        kept = await asyncio.wait_for(reader.readuntil(b'{"ok":true}'), timeout=5)
+        writer.close()
+    assert answer.startswith(b"HTTP/1.1 503 Service Unavailable\r\n")
+    assert kept.startswith(b"HTTP/1.1 200 OK\r\n")

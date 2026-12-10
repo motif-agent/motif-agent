@@ -73,6 +73,15 @@ def create_schema(dsn: str) -> None:
         connection.execute(SCHEMA_SQL)
 
 
+def _stored_state(value: Any) -> EffectState:
+    try:
+        return EffectState(value)
+    except ValueError as error:
+        raise JournalUnavailable(
+            f"{MODULE}: stored record: state is not one this version knows"
+        ) from error
+
+
 class PostgresEffectJournal:
     blocking = True
     process_local = False
@@ -165,7 +174,7 @@ class PostgresEffectJournal:
             row = cursor.fetchone()
             if row is None:
                 raise KeyError(effect_id)
-            current, steps, holder, leased = EffectState(row[0]), int(row[1]), row[2], row[3]
+            current, steps, holder, leased = _stored_state(row[0]), int(row[1]), row[2], row[3]
             if state not in LEGAL_TRANSITIONS[current]:
                 raise IllegalTransition(
                     f"{MODULE}: effect: '{effect_id}' cannot go from {current} to {state}"
@@ -206,7 +215,7 @@ class PostgresEffectJournal:
 
     def state_of(self, effect_id: str) -> EffectState | None:
         row = self._one("SELECT state FROM agent_effects WHERE effect_id = %s", (effect_id,))
-        return None if row is None else EffectState(row[0])
+        return None if row is None else _stored_state(row[0])
 
     def meta_of(self, effect_id: str) -> EffectMeta:
         row = self._one(
@@ -216,8 +225,14 @@ class PostgresEffectJournal:
         )
         if row is None:
             raise KeyError(effect_id)
-        route = (OperationKind(row[0]), str(row[1]), str(row[2]))
-        return EffectMeta(route, str(row[3]), RecoveryMode(row[4]))
+        try:
+            route = (OperationKind(row[0]), str(row[1]), str(row[2]))
+            return EffectMeta(route, str(row[3]), RecoveryMode(row[4]))
+        except ValueError as error:
+            raise JournalUnavailable(
+                f"{MODULE}: stored record: route kind or recovery mode is not one this "
+                "version knows"
+            ) from error
 
     def history(self, effect_id: str) -> tuple[EffectState, ...]:
         rows = self._all(
@@ -226,7 +241,7 @@ class PostgresEffectJournal:
         )
         if not rows:
             raise KeyError(effect_id)
-        return tuple(EffectState(row[0]) for row in rows)
+        return tuple(_stored_state(row[0]) for row in rows)
 
     def unfinished(self) -> tuple[str, ...]:
         rows = self._all(
@@ -328,6 +343,11 @@ class PostgresEffectJournal:
                 except JournalUnavailable as error:
                     logging.getLogger(__name__).warning(
                         "%s: renew_leases: failed: %s", MODULE, error
+                    )
+                    continue
+                except Exception as error:  # noqa: BLE001 -- a failed renewal is logged and retried, never ends the thread
+                    logging.getLogger(__name__).warning(
+                        "%s: renew_leases: failed: %s", MODULE, type(error).__name__
                     )
                     continue
                 if renewed == 0:

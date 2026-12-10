@@ -453,3 +453,134 @@ def test_an_empty_report_is_unresolved() -> None:
     ]
     fact = CallFact(FactKind.INVOKE, SourceLocation("f.py", 1), resource="r")
     assert fact.route is None
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        """
+        RESOURCE = "crm"
+        ACTION = "read"
+        DIMENSION = "grounded"
+
+        async def agent(ctx, request):
+            RESOURCE = request["resource"]
+            ACTION = request["action"]
+            DIMENSION = request["dimension"]
+            value = await ctx.call(RESOURCE, ACTION, {})
+            await ctx.verify(DIMENSION, value)
+            await ctx.release(value)
+        """,
+        """
+        ACTION = "read"
+        DIMENSION = "grounded"
+
+        async def agent(ctx, RESOURCE, DIMENSION):
+            value = await ctx.call(RESOURCE, ACTION, {})
+            await ctx.verify(DIMENSION, value)
+            await ctx.release(value)
+        """,
+        """
+        import os
+
+        RESOURCE = "crm"
+        RESOURCE = os.environ["TARGET"]
+        DIMENSION = "grounded"
+        DIMENSION += os.environ["SUFFIX"]
+
+        async def agent(ctx):
+            value = await ctx.call(RESOURCE, "read", {})
+            await ctx.verify(DIMENSION, value)
+            await ctx.release(value)
+        """,
+        """
+        RESOURCE = "crm"
+        DIMENSION = "grounded"
+
+        def rebind():
+            global RESOURCE, DIMENSION
+            RESOURCE, DIMENSION = "payments", "none"
+
+        async def agent(ctx):
+            value = await ctx.call(RESOURCE, "read", {})
+            await ctx.verify(DIMENSION, value)
+            await ctx.release(value)
+        """,
+    ],
+    ids=["local", "parameter", "module-rebind", "global-rebind"],
+)
+def test_a_constant_name_that_is_bound_again_is_not_resolved(source: str) -> None:
+    config = Config(
+        verifier_dimensions=("grounded",),
+        required_dimensions=("grounded",),
+        registered_routes={(OperationKind.TOOL_CALL, "crm", "read")},
+        registry=Registry({"grounded"}),
+    )
+    report = check(facts(source), config)
+    assert report.overall() is AnalysisStatus.UNRESOLVED
+    assert ("unresolved", "unresolved_call") in codes(report)
+    assert ("unresolved", "unresolved_verify") in codes(report)
+    assert ("proven", "route_registered") not in codes(report)
+    assert ("proven", "verify_registered") not in codes(report)
+
+
+def test_parallel_on_anything_but_the_context_does_not_count_as_running_its_arguments() -> None:
+    foreign = facts(
+        """
+        class Sink:
+            def parallel(self, *coroutines):
+                for coroutine in coroutines:
+                    coroutine.close()
+
+        sink = Sink()
+
+        async def agent(ctx, value):
+            pending = ctx.release(value)
+            sink.parallel(ctx.release(value), lambda: ctx.release(value), pending)
+            return value
+        """
+    )
+    assert [(fact.kind.value, fact.awaited) for fact in foreign.facts] == [
+        ("release", False),
+        ("release", False),
+        ("release", False),
+    ]
+    report = check(foreign, Config())
+    assert report.overall() is AnalysisStatus.VIOLATION
+    assert ("proven", "release_present") not in codes(report)
+    assert ("violation", "release_missing") in codes(report)
+    own = facts(
+        """
+        async def helper(c, value):
+            await c.parallel(c.release(value))
+
+        async def agent(ctx, value):
+            await ctx.parallel(helper(ctx, value), lambda: ctx.verify("tone", value))
+        """
+    )
+    assert [(fact.kind.value, fact.via, fact.awaited) for fact in own.facts] == [
+        ("parallel", ("helper",), True),
+        ("release", ("helper",), True),
+        ("parallel", (), True),
+        ("verify", (), True),
+    ]
+
+
+def test_call_sites_do_not_count_a_foreign_parallel_argument_as_awaited() -> None:
+    sites = call_sites_from_source(
+        textwrap.dedent(
+            """
+            async def agent(ctx, sink, value):
+                sink.parallel(ctx.release(value))
+                await ctx.parallel(ctx.release(value))
+            """
+        ),
+        FILE,
+        "agent",
+    )
+    assert [(site.expression, site.awaited) for site in sites] == [
+        ("sink.parallel", False),
+        ("ctx.release", False),
+        ("ctx.parallel", True),
+        ("ctx.release", True),
+    ]

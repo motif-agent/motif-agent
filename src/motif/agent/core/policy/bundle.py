@@ -7,7 +7,7 @@ from typing import Any, Protocol
 
 from motif.agent.core.assurance.receipt import VerificationMethod
 from motif.agent.core.assurance.release import AllOf, AnyOf, Requirement, RequirementNode
-from motif.agent.core.checks import require_flag, require_text
+from motif.agent.core.checks import is_count, require_flag, require_text
 from motif.agent.core.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
 from motif.agent.core.mediation.kernel import Operation, OperationKind, Route
 from motif.agent.core.mediation.permission import PermissionRule, PrincipalDirectory, ServicePurpose
@@ -23,7 +23,7 @@ from motif.agent.core.policy.genesis import (
 )
 from motif.agent.core.policy.layers import EffectivePolicy, PolicyLayer, combine
 from motif.agent.core.runs.clock import Clock, wall_clock
-from motif.agent.core.signing import SignatureVerifier, signature_holds
+from motif.agent.core.signing import SignatureVerifier, payload_signature_holds, signature_holds
 
 MODULE = "core/policy/bundle.py"
 
@@ -385,6 +385,18 @@ def _label_of(bundle: PolicyBundle | None, revoked: bool) -> str:
 BundleValidator = Callable[[PolicyBundle], str | None]
 
 
+def _require_recordable(bundle_id: object, version: object) -> None:
+    """Refuse a revocation the state log could not hold, before it is in force anywhere."""
+    if not is_count(version):
+        raise ValueError(f"{MODULE}: revoke: version: must be an integer")
+    try:
+        require_text(MODULE, "revoke: bundle_id", bundle_id).encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(
+            f"{MODULE}: revoke: bundle_id: is not valid UTF-8 (lone surrogate)"
+        ) from None
+
+
 class PolicyHolder:
     def __init__(
         self,
@@ -499,6 +511,7 @@ class PolicyHolder:
 
     def revoke(self, bundle_id: str, version: int) -> None:
         key = (bundle_id, version)
+        _require_recordable(bundle_id, version)
         with self._lock:
             if key in self._revoked and key not in self._pending_durable:
                 return
@@ -545,7 +558,10 @@ class PolicyHolder:
         current = self._current
         if current is None or self._phase() in (BundlePhase.REVOKED, BundlePhase.EXPIRED):
             return False
-        return encode_bundle(current) == encode_bundle(bundle)
+        try:
+            return encode_bundle(current) == encode_bundle(bundle)
+        except (AttributeError, TypeError, ValueError, RecursionError, OverflowError):
+            return False
 
     def _append(self, record: Mapping[str, Any]) -> None:
         if self._state is None:
@@ -622,7 +638,7 @@ class PolicyHolder:
             sink.set_policy_version(label)
 
     def _check_acceptable(self, bundle: PolicyBundle) -> None:
-        if not signature_holds(self._verifier, signed_bytes(bundle), bundle.tag):
+        if not payload_signature_holds(self._verifier, lambda: signed_bytes(bundle), bundle.tag):
             raise BundleRejected(BundleRejection.FORGED)
         if not _is_well_formed(bundle):
             raise BundleRejected(BundleRejection.MALFORMED)
@@ -656,7 +672,9 @@ class PolicyHolder:
             and approval.to_version == bundle.version
             and approval.bundle_digest == digest_of_bytes(signed_bytes(bundle))
         )
-        signed = signature_holds(verifier, relaxation_payload(approval), approval.tag)
+        signed = payload_signature_holds(
+            verifier, lambda: relaxation_payload(approval), approval.tag
+        )
         if not bound or not signed:
             raise BundleRejected(BundleRejection.RELAXATION_NOT_APPROVED)
 

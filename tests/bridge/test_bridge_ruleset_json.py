@@ -132,3 +132,20 @@ def test_duplicate_endpoints_are_refused_when_loaded() -> None:
     text = text_of(endpoint())[:-2] + ", " + json.dumps(endpoint()) + "]}"
     with pytest.raises(ValueError, match=r"endpoints\[1\]: duplicates an earlier entry"):
         ruleset_from_json(text)
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        endpoint(path=""),
+        {"path": "/x"},
+        {"method": "GET", "path_pattern": "("},
+        endpoint(nested_keys={"": []}),
+        endpoint(tools={"key": ""}),
+        endpoint(tools={"strip_pattern": "["}),
+        endpoint(tools={"server": {"": []}}),
+    ],
+)
+def test_a_loading_error_names_the_loading_module(broken: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match=r"^bridge/ruleset_json.py: ruleset.endpoints\[0\]"):
+        ruleset_from_json(text_of(broken))

@@ -260,3 +260,41 @@ async def test_a_reply_header_that_echoes_the_key_is_hidden() -> None:
     reply = await keyed.handle_async_request(httpx2.Request("GET", URL))
     assert reply.headers["location"] == "https://api.example.test/v1/items?page=2&k=<hidden>"
     assert reply.headers["x-note"] == "<hidden>"
+
+
+@pytest.mark.parametrize("value", ["caf\u00e9".encode(), b"caf\xe9"])
+async def test_a_reply_header_outside_ascii_is_passed_on_with_its_bytes(value: bytes) -> None:
+    def titled(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            200, content=b"{}", headers=[(b"X-Title", value), (b"x-k", KEY.encode())]
+        )
+
+    keyed = CredentialTransport(key=KEY, query="k", upstream=recording([], titled))
+    reply = await keyed.handle_async_request(httpx2.Request("GET", URL))
+    assert (b"x-title", value) in reply.headers.raw
+    assert reply.headers["x-k"] == "<hidden>"
+
+
+@pytest.mark.parametrize("key", [KEY, SPECIAL, "a b"])
+async def test_a_reply_body_that_echoes_the_key_is_hidden(key: str) -> None:
+    def echo(request: httpx2.Request) -> httpx2.Response:
+        text = f"bad request: {request.url} raw={key} quoted={quote(key, safe='')}"
+        return httpx2.Response(400, content=text.encode())
+
+    keyed = CredentialTransport(key=key, query="k", upstream=recording([], echo))
+    reply = await keyed.handle_async_request(httpx2.Request("GET", URL))
+    assert reply.content == (
+        b"bad request: https://api.example.test/v1/items?page=2&k=<hidden>"
+        b" raw=<hidden> quoted=<hidden>"
+    )
+    assert int(reply.headers["content-length"]) == len(reply.content)
+
+
+async def test_a_compressed_reply_body_that_echoes_the_key_is_hidden() -> None:
+    def echo(request: httpx2.Request) -> httpx2.Response:
+        packed = gzip.compress(f"sent {KEY}".encode())
+        return httpx2.Response(200, headers={"content-encoding": "gzip"}, content=packed)
+
+    keyed = CredentialTransport(key=KEY, header="X-Api-Key", upstream=recording([], echo))
+    reply = await keyed.handle_async_request(httpx2.Request("GET", URL))
+    assert reply.content == b"sent <hidden>"

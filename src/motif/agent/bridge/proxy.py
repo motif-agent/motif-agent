@@ -4,10 +4,16 @@ import json
 import secrets
 from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http import HTTPStatus
 
-from motif.agent.bridge.contract import Owned, RequestRefused
+from motif.agent.bridge.contract import (
+    HEADER_ENCODING,
+    Owned,
+    RequestRefused,
+    header_bytes,
+    header_text,
+)
 from motif.agent.bridge.transport import MediatedHttp, bare_origin
 from motif.agent.core.checks import require_count
 from motif.agent.core.effects import MediatedContext
@@ -19,6 +25,7 @@ DEFAULT_UPSTREAM = "https://api.anthropic.com"
 DEFAULT_TIMEOUT = 600.0
 DEFAULT_READ_TIMEOUT = 30.0
 DEFAULT_MAX_CONNECTIONS = 64
+DEFAULT_ADMISSION_TIMEOUT = 1.0
 TOKEN_HEADER = "x-api-key"
 HTTP_VERSION = "HTTP/1.1"
 MAX_HEAD_BYTES = 64 * 1024
@@ -51,7 +58,7 @@ Headers = list[tuple[str, str]]
 @dataclass(frozen=True)
 class ProxyEndpoint:
     base_url: str
-    token: str
+    token: str = field(repr=False)
 
     @property
     def environment(self) -> dict[str, str]:
@@ -59,8 +66,10 @@ class ProxyEndpoint:
 
 
 class _Rejected(Exception):
-    def __init__(self, status: HTTPStatus, kind: str, reason: str) -> None:
-        super().__init__(f"{MODULE}: request: {reason}")
+    def __init__(
+        self, status: HTTPStatus, kind: str, reason: str, *, subject: str = "request"
+    ) -> None:
+        super().__init__(f"{MODULE}: {subject}: {reason}")
         self.status = status
         self.kind = kind
 
@@ -92,7 +101,7 @@ def _tokens(headers: Headers, name: str) -> list[str]:
 
 
 def _parsed_head(head: bytes) -> tuple[str, str, Headers]:
-    start, *lines = head[: -len(HEAD_END)].decode("latin-1").split("\r\n")
+    start, *lines = head[: -len(HEAD_END)].decode(HEADER_ENCODING).split("\r\n")
     parts = start.split(" ")
     if len(parts) != 3:
         raise _bad("request line must be 'METHOD /path HTTP/1.1'")
@@ -217,7 +226,7 @@ def _encoded(
         f"content-length: {len(body)}",
         f"connection: {'keep-alive' if keep_alive else 'close'}",
     ]
-    head = ("\r\n".join(lines) + "\r\n\r\n").encode("latin-1")
+    head = ("\r\n".join(lines) + "\r\n\r\n").encode(HEADER_ENCODING)
     return head if head_only else head + body
 
 
@@ -241,6 +250,8 @@ class _ModelProxy:
         self._upstream = upstream
         self.token = secrets.token_urlsafe(32)
         self._connections: set[asyncio.Task[None]] = set()
+        self._late: set[asyncio.Task[None]] = set()
+        self._unproven: dict[asyncio.Task[None], None] = {}
 
     def _authenticate(self, headers: Headers) -> None:
         presented = _values(headers, TOKEN_HEADER)
@@ -260,9 +271,50 @@ class _ModelProxy:
             f"{what} was not received within {self._read_timeout} seconds",
         )
 
-    async def _read(self, reader: asyncio.StreamReader) -> _Request | None:
+    def _full(self) -> _Rejected:
+        return _Rejected(
+            HTTPStatus.SERVICE_UNAVAILABLE,
+            "overloaded_error",
+            f"more than {self._max_connections} connections are open",
+            subject="connection",
+        )
+
+    async def _read_late(
+        self, reader: asyncio.StreamReader, connection: asyncio.Task[None]
+    ) -> _Request:
+        """Over the limit, a request with the token replaces a caller that has shown none."""
+        if (
+            len(self._late) >= self._max_connections
+            or not self._unproven.keys() & self._connections
+        ):
+            raise self._full()
+        self._late.add(connection)
         try:
-            async with asyncio.timeout(self._read_timeout):
+            request = await self._read(
+                reader, patience=min(self._read_timeout, DEFAULT_ADMISSION_TIMEOUT)
+            )
+        except _Rejected:
+            if connection in self._unproven:
+                raise self._full() from None
+            raise
+        finally:
+            self._late.discard(connection)
+        if request is None:
+            raise self._full()
+        if len(self._connections) >= self._max_connections:
+            replaced = next((held for held in self._unproven if held in self._connections), None)
+            if replaced is None:
+                raise self._full()
+            self._connections.discard(replaced)
+            replaced.cancel()
+        return request
+
+    async def _read(
+        self, reader: asyncio.StreamReader, *, patience: float | None = None
+    ) -> _Request | None:
+        patience = self._read_timeout if patience is None else patience
+        try:
+            async with asyncio.timeout(patience):
                 first = await reader.read(1)
                 skipped = 0
                 while first in (b"\r", b"\n") and skipped < MAX_LEADING_LINE_BREAKS:
@@ -273,7 +325,7 @@ class _ModelProxy:
         if not first:
             return None
         try:
-            async with asyncio.timeout(self._read_timeout):
+            async with asyncio.timeout(patience):
                 rest = await _read_head(reader)
                 if rest is None:
                     if first.strip():
@@ -281,6 +333,7 @@ class _ModelProxy:
                     return None
                 method, target, headers = _parsed_head(first + rest)
                 self._authenticate(headers)
+                self._unproven.pop(asyncio.current_task(), None)  # type: ignore[arg-type]
         except TimeoutError as error:
             raise self._timed_out("request head") from error
         try:
@@ -296,7 +349,7 @@ class _ModelProxy:
             response = await self._client.request(
                 request.method,
                 self._upstream + request.target,
-                headers=_forwarded(request.headers, self._api_key),
+                headers=header_bytes(_forwarded(request.headers, self._api_key)),
                 content=request.body,
             )
         except (RequestRefused, MediationDenied) as error:
@@ -312,29 +365,26 @@ class _ModelProxy:
                 "api_error",
                 f"{MODULE}: request: upstream call failed ({type(error).__name__})",
             )
-        return response.status_code, _returned(response.headers.multi_items()), response.content
+        return response.status_code, _returned(header_text(response.headers.raw)), response.content
 
     async def serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         connection = asyncio.current_task()
-        if len(self._connections) >= self._max_connections:
-            status, headers, body = _error_answer(
-                HTTPStatus.SERVICE_UNAVAILABLE,
-                "overloaded_error",
-                f"{MODULE}: connection: more than {self._max_connections} connections are open",
-            )
-            writer.write(_encoded(status, headers, body, keep_alive=False))
-            with suppress(ConnectionError):
-                await writer.drain()
+        if connection is None:
             writer.close()
-            with suppress(ConnectionError):
-                await writer.wait_closed()
             return
-        if connection is not None:
+        self._unproven[connection] = None
+        late = len(self._connections) >= self._max_connections
+        if not late:
             self._connections.add(connection)
         try:
             while True:
                 try:
-                    request = await self._read(reader)
+                    if late:
+                        request: _Request | None = await self._read_late(reader, connection)
+                        self._connections.add(connection)
+                        late = False
+                    else:
+                        request = await self._read(reader)
                 except _Rejected as rejected:
                     status, headers, body = _error_answer(
                         rejected.status, rejected.kind, str(rejected)
@@ -363,13 +413,14 @@ class _ModelProxy:
             writer.close()
             with suppress(ConnectionError):
                 await writer.wait_closed()
-            if connection is not None:
-                self._connections.discard(connection)
+            self._connections.discard(connection)
+            self._unproven.pop(connection, None)
 
     async def aclose(self) -> None:
-        for connection in list(self._connections):
+        waiting = [*self._connections, *self._late]
+        for connection in waiting:
             connection.cancel()
-        await asyncio.gather(*self._connections, return_exceptions=True)
+        await asyncio.gather(*waiting, return_exceptions=True)
         await self._ownership.aclose()
 
 

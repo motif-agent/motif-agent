@@ -1,9 +1,13 @@
+import time
+
 import pytest
 
 from motif.agent.blocks.sql import SqlPolicy
-from motif.agent.blocks.sql.policy import violations
+from motif.agent.blocks.sql.policy import MAX_SQL_LENGTH, statement_violations, violations
 
 FUNCTION_NOT_ALLOWED = "function_not_allowed"
+CHAINED_TABLES = 4000
+TIME_LIMIT_SECONDS = 2.0
 
 
 def policy(dialect: str, functions: frozenset[str] = frozenset()) -> SqlPolicy:
@@ -123,3 +127,134 @@ def test_bind_parameters_still_pass() -> None:
 )
 def test_sql_the_parser_cannot_build_is_not_parsable(dialect: str, sql: str) -> None:
     assert violations(sql, policy(dialect)) == ("not_parsable",)
+
+
+@pytest.mark.parametrize("dialect", ["sqlite", "postgres", "mysql", "tsql"])
+@pytest.mark.parametrize(
+    "spacing",
+    [" ", " ", "　", " ", " ", "\u0085", "\u000b", "\u000c", "\u001c"],
+)
+def test_spacing_a_database_reads_as_part_of_a_name_is_not_parsable(
+    dialect: str, spacing: str
+) -> None:
+    hidden_table = f"WITH RECURSIVE{spacing}secrets AS (SELECT 1 AS x) SELECT x FROM secrets"
+    hidden_limit = f"SELECT id FROM t AS o{spacing}LIMIT{spacing}1"
+
+    assert violations(hidden_table, policy(dialect)) == ("not_parsable",)
+    assert violations(hidden_limit, policy(dialect)) == ("not_parsable",)
+
+
+def test_plain_spacing_and_text_inside_quotes_still_pass() -> None:
+    sql = "SELECT\tid,\r\n 'a b' AS \"x　y\" FROM t\nWHERE name = ' ' LIMIT 1 ;\n"
+
+    assert violations(sql, policy("postgres")) == ()
+
+
+def test_a_comment_with_unusual_spacing_is_reported_as_a_comment() -> None:
+    assert violations("SELECT id /* */ FROM t LIMIT 1", policy("postgres")) == (
+        "comment_not_allowed",
+    )
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        'SELECT id, 1 AS "X" FROM t JOIN u ON t.id = u.id ORDER BY x LIMIT 1',
+        'SELECT id, 1 AS "Secret" FROM t ORDER BY "secret" LIMIT 1',
+        'SELECT id, 1 AS secret FROM t ORDER BY "secret" LIMIT 1',
+        'SELECT id, 1 AS "SECRET" FROM t ORDER BY secret LIMIT 1',
+    ],
+)
+def test_an_order_by_name_spelled_unlike_the_output_is_checked_as_a_column(sql: str) -> None:
+    assert violations(sql, policy("postgres")) == ("column_not_allowed",)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT id, 1 AS secret FROM t ORDER BY SECRET LIMIT 1",
+        'SELECT id, 1 AS "Secret" FROM t ORDER BY "Secret" LIMIT 1',
+        "SELECT id AS secret FROM t UNION SELECT id FROM t ORDER BY secret LIMIT 1",
+    ],
+)
+def test_an_order_by_name_spelled_like_the_output_still_passes(sql: str) -> None:
+    assert violations(sql, policy("postgres")) == ()
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT TOP 1 id FROM t WITH (TABLOCKX, HOLDLOCK)",
+        "SELECT TOP 1 t.id FROM t WITH (NOLOCK) JOIN u WITH (XLOCK) ON t.id = u.id",
+        "SELECT TOP 1 id FROM t WITH (NOLOCK, UPDLOCK)",
+        "SELECT TOP 1 id FROM t (TABLOCKX)",
+    ],
+)
+def test_tsql_table_hints_that_take_locks_are_refused(sql: str) -> None:
+    assert violations(sql, policy("tsql")) == ("not_a_select",)
+
+
+@pytest.mark.parametrize(
+    ("dialect", "sql"),
+    [
+        ("tsql", "SELECT TOP 1 id FROM t WITH (NOLOCK)"),
+        ("tsql", "SELECT TOP 1 id FROM t WITH (nolock, READUNCOMMITTED)"),
+        ("mysql", "SELECT id FROM t USE INDEX (i) LIMIT 1"),
+    ],
+)
+def test_table_hints_that_take_no_lock_still_pass(dialect: str, sql: str) -> None:
+    assert violations(sql, policy(dialect)) == ()
+
+
+@pytest.mark.parametrize("name", ["##t", "#t", "tempdb..##t"])
+def test_tsql_temporary_tables_are_not_the_allowed_table(name: str) -> None:
+    assert violations(f"SELECT TOP 1 id FROM {name}", policy("tsql")) == ("table_not_allowed",)
+
+
+def chained_common_tables(count: int) -> str:
+    sources = ["t", *(f"c{index}" for index in range(count))]
+    declared = ", ".join(f"c{index} AS (SELECT id FROM {sources[index]})" for index in range(count))
+    return f"WITH {declared} SELECT id FROM c{count - 1} LIMIT 5"
+
+
+def test_a_long_chain_of_common_tables_is_checked_in_linear_time() -> None:
+    checked = policy("postgres")
+    statement = checked.resolved_dialect.parse(chained_common_tables(CHAINED_TABLES))[0]
+    assert statement is not None
+    started = time.perf_counter()
+    found = statement_violations(statement, checked)
+    assert time.perf_counter() - started < TIME_LIMIT_SECONDS
+    assert found == set()
+
+
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
+        ("WITH a AS (SELECT id FROM t), b AS (SELECT id FROM a) SELECT id FROM b LIMIT 1", ()),
+        ("WITH RECURSIVE a AS (SELECT id FROM a) SELECT id FROM a LIMIT 1", ()),
+        ("WITH a AS (SELECT 1 AS id), a AS (SELECT id FROM a) SELECT id FROM a LIMIT 1", ()),
+        (
+            "WITH a AS (SELECT id FROM b), b AS (SELECT id FROM t) SELECT id FROM a LIMIT 1",
+            ("table_not_allowed",),
+        ),
+        ("WITH a AS (SELECT id FROM a) SELECT id FROM a LIMIT 1", ("table_not_allowed",)),
+        ('WITH a AS (SELECT id FROM t) SELECT id FROM "a" LIMIT 1', ("table_not_allowed",)),
+        (
+            "SELECT id FROM (WITH a AS (SELECT id FROM t) SELECT id FROM a) AS s "
+            "JOIN a ON a.id = s.id LIMIT 1",
+            ("table_not_allowed",),
+        ),
+    ],
+)
+def test_a_common_table_is_known_only_where_it_is_in_reach(
+    sql: str, expected: tuple[str, ...]
+) -> None:
+    assert violations(sql, SqlPolicy(frozenset({"t"}), dialect="postgres")) == expected
+
+
+def test_sql_longer_than_the_limit_is_refused_before_it_is_parsed() -> None:
+    longest = "SELECT id FROM t WHERE name = '" + "x" * (MAX_SQL_LENGTH - 40) + "' LIMIT 1"
+    assert len(longest) == MAX_SQL_LENGTH
+    assert violations(longest, policy("postgres")) == ()
+    assert violations(longest + " ", policy("postgres")) == ("sql_too_long",)
+    assert violations("(" * (MAX_SQL_LENGTH + 1), policy("postgres")) == ("sql_too_long",)

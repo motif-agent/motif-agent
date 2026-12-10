@@ -254,3 +254,46 @@ def test_a_deeply_nested_line_is_reported_as_invalid_not_raised(tmp_path: Path) 
     path.write_text("[" * 100_000 + "]" * 100_000 + "\n", encoding="utf-8")
     read = read_spans(path)
     assert read.spans == () and read.invalid_lines == (1,)
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [{"links": 5}, {"events": True}, {"links": {"a": 1}}, {"events": "text"}],
+)
+def test_a_span_whose_links_or_events_are_not_lists_is_an_invalid_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], damage: dict[str, Any]
+) -> None:
+    path = tmp_path / "s.jsonl"
+    run = span_record("run", "s1", None, **{"motif.run_id": "r1", "motif.unit": "run"})
+    other = span_record("run", "s2", None, **{"motif.run_id": "other", "motif.unit": "run"})
+    write_lines(path, run, {**other, **damage})
+    assert main(["trace", "--spans", str(path), "--run", "r1", "--format", "tree"]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == "run r1 [OK]\n"
+    assert captured.err == (
+        "warning: the span file has unreadable lines (torn last line: False, invalid lines: [2]).\n"
+    )
+
+
+def test_a_span_without_links_or_events_is_still_read(tmp_path: Path) -> None:
+    path = tmp_path / "s.jsonl"
+    record = span_record("run", "s1", None, **{"motif.run_id": "r1", "motif.unit": "run"})
+    write_lines(path, {**record, "links": None, "events": None})
+    del record["links"], record["events"]
+    write_lines(tmp_path / "bare.jsonl", record)
+    for name in ("s.jsonl", "bare.jsonl"):
+        read = read_spans(tmp_path / name)
+        assert read.invalid_lines == ()
+        assert [(node.links, node.events) for node in read.spans] == [((), ())]
+
+
+@pytest.mark.parametrize("output", ["tree", "mermaid", "json"])
+def test_a_release_event_with_malformed_attributes_is_shown_without_them(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], output: str
+) -> None:
+    path = tmp_path / "s.jsonl"
+    record = span_record("run", "s1", None, **{"motif.run_id": "r1", "motif.unit": "run"})
+    record["events"] = [{"name": "release.decided", "attributes": [1]}]
+    write_lines(path, record)
+    assert main(["trace", "--spans", str(path), "--run", "r1", "--format", output]) == 0
+    assert "release.decided" in capsys.readouterr().out

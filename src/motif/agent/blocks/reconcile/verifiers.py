@@ -40,7 +40,7 @@ class ReconciliationVerifier:
             expected = json_value(
                 reconciled(left, right, self._key, self._fields, self._tolerances)
             )
-        except ValueError:
+        except (ValueError, TypeError, ArithmeticError):
             return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_not_records"),))
         claimed = part_of(subject.value, self._field)
         if claimed != expected:

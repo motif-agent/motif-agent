@@ -7,7 +7,7 @@ from typing import Any
 from motif.agent.core.digest import canonical_bytes
 from motif.agent.core.mediation.kernel import Operation, OperationKind
 from motif.agent.core.mediation.reasons import RefusalReason
-from motif.agent.core.runs.run_identity import OpenRuns
+from motif.agent.core.runs.run_identity import OpenRuns, RunNotOpen
 from motif.agent.core.signing import SignatureVerifier, payload_signature_holds, signature_holds
 
 MODULE = "core/mediation/labels.py"
@@ -172,15 +172,20 @@ class LabelAuthority:
     def accept_declassification(self, grant: DeclassificationGrant) -> None:
         if grant.issuer_id != self._issuer_id:
             raise LabelError(f"{MODULE}: declassification: issuer is not this authority")
-        if not signature_holds(self._verifier, declassification_payload(grant), grant.tag):
+        if not payload_signature_holds(
+            self._verifier, lambda: declassification_payload(grant), grant.tag
+        ):
             raise LabelError(f"{MODULE}: declassification: tag does not verify")
         declassifier = self.declassifier_for(grant.declassifier_id, grant.input_label)
         if declassifier.output != grant.output_label:
             raise LabelError(
                 f"{MODULE}: declassification: output is not the output of '{grant.declassifier_id}'"
             )
-        grants = self._open_runs.scope(grant.run_id).state(GRANTS_OWNER, _new_grants)
-        grants[grant.snapshot_digest] = grant
+        try:
+            scope = self._open_runs.scope(grant.run_id)
+        except RunNotOpen as error:
+            raise LabelError(f"{MODULE}: declassification: run is not open") from error
+        scope.state(GRANTS_OWNER, _new_grants)[grant.snapshot_digest] = grant
 
     def approved_for(self, run_id: str, snapshot_digest: str) -> DeclassificationGrant | None:
         scope = self._open_runs.peek(run_id)

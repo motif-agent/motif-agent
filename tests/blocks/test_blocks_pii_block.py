@@ -10,6 +10,7 @@ from motif.agent.blocks.pii import (
     PiiFinding,
     PiiVerifier,
 )
+from motif.agent.blocks.pii.service import masked_text
 from motif.agent.sdk import Verdict
 
 TEXT = "Pay 4111 1111 1111 1111 or mail kim@example.com"
@@ -39,6 +40,13 @@ def test_pii_detect_prefers_the_longest_overlapping_match() -> None:
     patterns = {"short": [r"\d{3}"], "long": [r"\d{3}-\d{4}"], "empty": [r"x*"]}
     assert pii.detect("123-4567 89", patterns) == (PiiFinding("long", 0, 8),)
     assert pii.detect("", DEFAULT_PATTERNS) == ()
+
+
+def test_pii_detect_keeps_the_rest_of_a_match_that_runs_past_an_earlier_one() -> None:
+    patterns = {"a": ["abc"], "b": ["bcdef"], "c": ["ef"]}
+    findings = pii.detect("abcdefg", patterns)
+    assert findings == (PiiFinding("a", 0, 3), PiiFinding("b", 3, 6))
+    assert masked_text("abcdefg", findings, "[{kind}]") == "[a][b]g"
 
 
 @pytest.mark.parametrize(

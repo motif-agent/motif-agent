@@ -3,7 +3,11 @@ from typing import Any
 
 import pytest
 
-from motif.agent.ext.integrations.providers.openai import ModelRefused, openai_completion
+from motif.agent.ext.integrations.providers.openai import (
+    ModelRefused,
+    openai_completion,
+    openai_embedding,
+)
 
 
 class Request:
@@ -80,3 +84,20 @@ async def test_a_caller_chosen_response_format_is_kept() -> None:
     chosen = {"type": "json_object"}
     await openai_completion(client, "m", options={"response_format": chosen})(SchemaRequest())
     assert sent[0]["response_format"] == chosen
+
+
+async def test_an_embedding_reply_without_usage_returns_the_vectors() -> None:
+    async def create(**kwargs: Any) -> Any:
+        return SimpleNamespace(
+            data=[
+                SimpleNamespace(index=1, embedding=[0.5]),
+                SimpleNamespace(index=0, embedding=[0.25]),
+            ],
+            usage=None,
+        )
+
+    class Texts(Request):
+        input: Any = ["a", "b"]
+
+    client: Any = SimpleNamespace(embeddings=SimpleNamespace(create=create))
+    assert await openai_embedding(client, "m")(Texts()) == {"vectors": [[0.25], [0.5]]}

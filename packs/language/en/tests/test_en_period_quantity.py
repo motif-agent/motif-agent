@@ -168,3 +168,9 @@ def test_english_numbers_periods_and_quantities_fill_the_shared_contracts() -> N
     assert isinstance(period_read, ParsedPeriod) and period_read.iso == "P1Y2M"
     assert isinstance(amount, ParsedQuantity)
     assert (str(amount.value), amount.unit) == ("2.5", "kg")
+
+
+@pytest.mark.parametrize("text", ["about 3 days", "3 or so days", "roughly two years"])
+def test_an_approximate_count_is_not_a_length_of_time(text: str) -> None:
+    with pytest.raises(ValueError, match=r"^packs/en/period.py: text: .* needs an exact count"):
+        period.parse(text)

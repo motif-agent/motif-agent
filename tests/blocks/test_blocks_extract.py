@@ -221,6 +221,8 @@ async def test_span_in_source_verifier_passes_spans_from_the_source(subject: Any
         (released({"text": "kim", "start": "27", "end": "30"}), "entities_missing"),
         (released({"text": "kim", "start": True, "end": 30}), "entities_missing"),
         (released({"text": 1}), "entities_missing"),
+        (released({"text": ""}), "entities_missing"),
+        (released({"text": "", "start": 0, "end": 0}), "entities_missing"),
         (released("kim"), "entities_missing"),  # type: ignore[arg-type]
         (released(text=None), "entities_missing"),
         ({"text": TEXT, "entities": "kim"}, "entities_missing"),
@@ -293,6 +295,12 @@ PAGES = [{"id": "page-1", "text": "Total: 1,200 KRW"}, {"id": "page-2", "text": 
             [PAGES],
             Verdict.FAIL,
             ("span_not_in_source",),
+        ),
+        (
+            [{"text": "", "start": 7, "end": 7, "evidence_id": "page-1"}],
+            [PAGES],
+            Verdict.FAIL,
+            ("entities_missing",),
         ),
         (
             [{"text": "1,200", "start": 7, "end": 12}],

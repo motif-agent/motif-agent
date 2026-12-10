@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from decimal import Context, Decimal
+from decimal import Decimal
 from typing import Any
 
 from motif.agent.blocks.calculate.service import CalculationInvalid, evaluate, exact_number
@@ -13,7 +13,7 @@ INVALID = "calculation_invalid"
 def claimed_result(calculation: Any) -> Decimal | None:
     if not isinstance(calculation, dict):
         return None
-    return exact_number(calculation.get("result"), Context())
+    return exact_number(calculation.get("result"))
 
 
 def recalculated(calculation: dict[str, Any]) -> Decimal | None:

@@ -8,7 +8,7 @@ from motif.agent.core.digest import canonical_bytes
 from motif.agent.core.mediation.kernel import Operation, Route
 from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.clock import Clock
-from motif.agent.core.signing import SignatureVerifier, signature_holds
+from motif.agent.core.signing import SignatureVerifier, payload_signature_holds
 
 
 class Capability(StrEnum):
@@ -78,7 +78,7 @@ class EnvironmentVerifier:
         verifier = self._trusted_issuers.get(evidence.issuer_id)
         if verifier is None:
             return RefusalReason.UNTRUSTED_ISSUER
-        if not signature_holds(verifier, evidence_payload(evidence), evidence.tag):
+        if not payload_signature_holds(verifier, lambda: evidence_payload(evidence), evidence.tag):
             return RefusalReason.EVIDENCE_FORGED
         if self._clock() >= evidence.expires_at:
             return RefusalReason.EVIDENCE_EXPIRED

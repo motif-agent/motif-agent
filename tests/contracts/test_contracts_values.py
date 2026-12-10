@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -64,6 +64,10 @@ def test_dates_periods_quantities_and_money_serialize_as_text() -> None:
         ),
         (
             lambda: ParsedDate(unchecked("2026-01-01"), "day", "x", 0, 1),
+            r"date.py: value: must be a date",
+        ),
+        (
+            lambda: ParsedDate(datetime(2026, 1, 1, 9, 30), "day", "x", 0, 1),
             r"date.py: value: must be a date",
         ),
         (lambda: ParsedPeriod(0, 0, 0, "x", 0, 1), r"period: must not be empty"),

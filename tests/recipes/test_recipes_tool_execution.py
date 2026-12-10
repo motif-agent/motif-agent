@@ -3,6 +3,7 @@ from typing import Any
 import pytest
 
 from block_fakes import EventLog, running
+from motif.agent.blocks import guardrail
 from motif.agent.blocks.guardrail import GuardrailDecision, LengthCheck, PatternCheck
 from motif.agent.blocks.pii import PiiVerifier
 from motif.agent.core.mediation.kernel import MediationDenied
@@ -11,6 +12,7 @@ from motif.agent.sdk import (
     Context,
     EffectIdConflict,
     EffectState,
+    Profile,
     ReleaseDecision,
     ReleaseResult,
     Runtime,
@@ -106,6 +108,52 @@ async def test_an_output_check_withholds_the_result_but_reports_that_the_tool_ra
     assert run.outcome == "withheld" and run.may_have_run and refunds == ["A-3"]
     assert run.value["result"] is None
     assert run.result["refunded"] == "10"
+
+
+async def test_the_profile_baseline_stops_a_call_that_names_no_checks() -> None:
+    refunds.clear()
+    profile = Profile("policy", {guardrail.baseline: (NO_BIG_AMOUNTS,)})
+    async with running(registered=[refund], profile=profile) as ctx:
+        run = await run_tool(
+            ctx, TOOLS, "refund", {"order_id": "A-6", "amount": "5000"}, effect_id="refund-A-6"
+        )
+    assert run.outcome == "not_run" and refunds == []
+    assert run.value["findings"] == [
+        {"check": "amount-limit", "reason": "needs_approval", "stage": "tool_input"}
+    ]
+
+
+async def test_the_profile_baseline_checks_a_result_when_only_input_checks_are_named() -> None:
+    refunds.clear()
+    profile = Profile("policy", {guardrail.baseline: (NO_EMAIL,)})
+    async with running(registered=[refund], profile=profile) as ctx:
+        run = await run_tool(
+            ctx,
+            TOOLS,
+            "refund",
+            {"order_id": "A-7", "amount": "10"},
+            effect_id="refund-A-7",
+            input_checks=[NO_BIG_AMOUNTS],
+        )
+    assert run.outcome == "withheld" and refunds == ["A-7"]
+    assert run.value["findings"] == [
+        {"check": "no-email", "reason": "pii_in_output", "stage": "tool_output"}
+    ]
+
+
+async def test_a_baseline_given_by_the_caller_checks_the_call_and_its_result() -> None:
+    refunds.clear()
+    async with running(registered=[refund]) as ctx:
+        run = await run_tool(
+            ctx,
+            TOOLS,
+            "refund",
+            {"order_id": "A-8", "amount": "10"},
+            effect_id="refund-A-8",
+            baseline=[NO_EMAIL],
+        )
+    assert run.outcome == "withheld" and refunds == ["A-8"]
+    assert run.input_check is not None and run.input_check.allowed
 
 
 async def test_the_same_effect_id_twice_does_not_refund_twice() -> None:

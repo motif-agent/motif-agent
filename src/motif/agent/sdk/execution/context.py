@@ -292,6 +292,7 @@ class Context:
         child._nested = isolated and self._isolated
         child._isolated = isolated
         child._invocation = scope or InvocationScope()
+        child._receipts = list(self._receipts)
         return child
 
     def _within(self, calls: frozenset[Route] | None) -> Self:
@@ -320,13 +321,16 @@ class Context:
         await self._audited_effect(operation, effect_id, refuse)
 
     async def _require_permission(self, permission: Permission) -> None:
-        denial = self._runtime.permission_denial(permission)
+        operation = self._operation(
+            OperationKind.INVOKE, permission.resource, permission.action, snapshot_of(None)
+        )
+        denial = self._runtime.permission_denial(operation)
         if denial is None:
             return
         await self._audit(
             AuditEventType.OPERATION_DENIED,
-            operation_id=_new_operation_id(),
-            parent_operation_id=self._scope_operation_id,
+            operation_id=operation.operation_id,
+            parent_operation_id=operation.parent_operation_id,
             target=f"permission:{permission.resource}.{permission.action}",
             reason_code=denial,
         )
@@ -727,7 +731,7 @@ class Context:
                 self._runtime.supersede_receipt(self._run_id, held, receipt)
             else:
                 kept.append(held)
-        self._receipts = [*kept, receipt]
+        self._receipts[:] = [*kept, receipt]
         self._supersede_stale(receipt)
         if self._isolated:
             self._invocation.issued.add(receipt)
@@ -791,7 +795,7 @@ class Context:
                 policy_version=judgement.policy_version,
             )
         except AuditWriteFailed:
-            return ReleaseResult(ReleaseDecision.BLOCK, None, AUDIT_UNAVAILABLE)
+            return self._decided(ReleaseResult(ReleaseDecision.BLOCK, None, AUDIT_UNAVAILABLE))
         self._observe_result(
             ResultKind.RELEASE,
             value,
@@ -804,6 +808,11 @@ class Context:
         if result.decision is ReleaseDecision.RELEASE:
             self._invocation.released.add(subject.digest)
             self._lifecycle.released.add(subject.digest)
+        return self._decided(result)
+
+    def _decided(self, result: ReleaseResult) -> ReleaseResult:
+        if result.decision is not ReleaseDecision.RELEASE:
+            self._lifecycle.withheld.add(result)
         self._invocation.last_release = result
         if not self._nested:
             self._lifecycle.last_release = result

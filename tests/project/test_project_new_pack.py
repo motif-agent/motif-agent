@@ -115,3 +115,27 @@ def test_a_root_pyproject_without_pack_entries_is_refused() -> None:
         new_pack.registered("[project]\n", "acme", "domain", "1.0.0")
     with pytest.raises(ValueError, match="already has an extra named 'sql'"):
         new_pack.registered('sql = ["sqlglot"]\n', "sql", "domain", "1.0.0")
+
+
+def test_quotes_in_a_title_or_summary_are_escaped_in_the_pyproject(copy: Path) -> None:
+    summary = 'reads "kanji" and C:\\fonts'
+    arguments = ["ja", "--group", "language", "--title", 'The "ja"', "--summary", summary]
+    assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 0
+    project = copy / "packs" / "language" / "ja"
+    pack = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert pack["description"] == f'The "ja" language pack for motif-agent: {summary}'
+    assert f"): {summary}." in (project / "README.md").read_text(encoding="utf-8")
+    assert set_version.version_problems(copy) == []
+
+
+@pytest.mark.parametrize(("option", "field"), [("--title", "title"), ("--summary", "summary")])
+def test_a_title_or_summary_of_several_lines_is_refused_before_anything_is_written(
+    copy: Path, capsys: pytest.CaptureFixture[str], option: str, field: str
+) -> None:
+    before = (copy / "pyproject.toml").read_text(encoding="utf-8")
+    arguments = ["ja", "--group", "language", option, "one\ntwo"]
+    assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 1
+    problem = f"scripts/new_pack.py: {field}: must be one line of text without control characters"
+    assert problem in capsys.readouterr().err
+    assert (copy / "pyproject.toml").read_text(encoding="utf-8") == before
+    assert not (copy / "packs" / "language" / "ja").exists()

@@ -96,13 +96,15 @@ def _kinds(match: re.Match[str]) -> tuple[Kind, ...]:
         return ("business",)
     if match.group()[GENDER + 1] not in CENTURIES:
         return ("corporate",)
-    if validate(match.group(), "resident").valid and validate(match.group(), "corporate").valid:
+    if not validate(match.group(), "corporate").valid:
+        return ("resident",)
+    if validate(match.group(), "resident").valid:
         return ("resident", "corporate")
-    return ("resident",)
+    return ("corporate",)
 
 
 def detect(text: str) -> tuple[Identifier, ...]:
-    """A 13-digit number valid both as resident and as corporate is given twice, resident first."""
+    """Valid as resident and corporate: given twice, resident first; as one: given as that."""
     text = running_text(MODULE, "text", text)
     text = ascii_digits(text)
     found: list[Identifier] = []

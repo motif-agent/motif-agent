@@ -1,12 +1,19 @@
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime
 from enum import StrEnum
 from functools import partial
 from typing import Any, Protocol
 
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
-from motif.agent.core.digest import UnverifiableValue, canonical_json, snapshot_of, strict_json
+from motif.agent.core.digest import (
+    UnverifiableValue,
+    canonical_json,
+    digest_of_bytes,
+    snapshot_of,
+    strict_json,
+)
 from motif.agent.core.effects import (
     GLOBAL_EFFECT_PREFIX,
     PRE_DISPATCH_STATES,
@@ -24,13 +31,14 @@ from motif.agent.core.effects import (
     effect_slot,
 )
 from motif.agent.core.mediation.kernel import Operation, OperationKind
-from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
+from motif.agent.core.mediation.permission_value import Permission, permissions_to_json
+from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef, SignedDelegation
 from motif.agent.core.runs.run_identity import RunIdentity
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.agents.tool_keys import accepted_effect_id
 from motif.agent.sdk.audit.emitter import AuditWriteFailed
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution.context import Context, leased
+from motif.agent.sdk.execution.context import Context, failure_reason, leased
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
 from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL, Runtime
 from motif.agent.sdk.security.config import SecurityPosture
@@ -85,6 +93,50 @@ FOREIGN_RELEASE = "foreign_release"
 REVIEW_EFFECT_STATES = frozenset({EffectState.UNKNOWN, EffectState.HUMAN_REVIEW})
 UNRESOLVED_CERTAINTIES = frozenset({EffectCertainty.UNKNOWN, EffectCertainty.IN_PROGRESS})
 SCOPE_SEPARATOR = "/"
+ESCAPED_COLON = effect_id_part(":")
+ESCAPED_PERCENT = effect_id_part("%")
+
+
+def _proof_record(proof: SignedDelegation) -> dict[str, Any]:
+    return {
+        "requester": asdict(proof.requester),
+        "parent": asdict(proof.parent),
+        "child": asdict(proof.child),
+        "tenant_id": proof.tenant_id,
+        "scope": None if proof.scope is None else permissions_to_json(proof.scope),
+        "not_before": proof.not_before.isoformat(),
+        "expires_at": proof.expires_at.isoformat(),
+        "nonce": proof.nonce,
+        "issuer_id": proof.issuer_id,
+        "tag": proof.tag,
+    }
+
+
+def _proof_from(data: Mapping[str, Any]) -> SignedDelegation:
+    scope = data["scope"]
+    return SignedDelegation(
+        requester=PrincipalRef(**data["requester"]),
+        parent=PrincipalRef(**data["parent"]),
+        child=PrincipalRef(**data["child"]),
+        tenant_id=data["tenant_id"],
+        scope=None if scope is None else frozenset(Permission(*pair) for pair in scope),
+        not_before=datetime.fromisoformat(data["not_before"]),
+        expires_at=datetime.fromisoformat(data["expires_at"]),
+        nonce=data["nonce"],
+        issuer_id=data["issuer_id"],
+        tag=data["tag"],
+    )
+
+
+def _principal_record(principal: PrincipalContext) -> dict[str, Any]:
+    return {
+        "requester": asdict(principal.requester),
+        "actor": asdict(principal.actor),
+        "service": asdict(principal.service),
+        "tenant_id": principal.tenant_id,
+        "delegation_chain": [asdict(agent) for agent in principal.delegation_chain],
+        "delegation_proofs": [_proof_record(proof) for proof in principal.delegation_proofs],
+    }
 
 
 def _principal_from(data: Mapping[str, Any]) -> PrincipalContext:
@@ -93,6 +145,8 @@ def _principal_from(data: Mapping[str, Any]) -> PrincipalContext:
         actor=PrincipalRef(**data["actor"]),
         service=PrincipalRef(**data["service"]),
         tenant_id=data["tenant_id"],
+        delegation_chain=tuple(PrincipalRef(**agent) for agent in data.get("delegation_chain", ())),
+        delegation_proofs=tuple(_proof_from(proof) for proof in data.get("delegation_proofs", ())),
     )
 
 
@@ -119,7 +173,7 @@ class ExecutionRequest:
             "run_id": self.run_id,
             "agent": self.agent,
             "input": self.input,
-            "principal": asdict(self.principal),
+            "principal": _principal_record(self.principal),
         }
 
     @classmethod
@@ -134,7 +188,11 @@ class ExecutionRequest:
     @property
     def digest(self) -> str:
         return snapshot_of(
-            {"agent": self.agent, "input": self.input, "principal": asdict(self.principal)}
+            {
+                "agent": self.agent,
+                "input": self.input,
+                "principal": _principal_record(self.principal),
+            }
         ).digest
 
 
@@ -321,6 +379,21 @@ class _TrackingContext(Context):
     ) -> EffectOutcome:
         return await Context.call(self, resource, action, value, effect_id=effect_id)
 
+    @leased
+    async def retry(
+        self, resource: str, action: str, value: Any, *, effect_id: str
+    ) -> EffectOutcome:
+        try:
+            outcome = await Context.retry(self, resource, action, value, effect_id=effect_id)
+        except asyncio.CancelledError:
+            self.cancelled.add(effect_id)
+            raise
+        return self._settled(effect_id, outcome)
+
+    def _settled(self, effect_id: str, outcome: EffectOutcome) -> EffectOutcome:
+        self.outcomes[effect_id] = outcome
+        return outcome
+
     def effects_needing_review(self) -> tuple[str, ...]:
         unresolved = [
             effect_id
@@ -340,6 +413,14 @@ class _AgentRun:
     owned: bool = False
 
 
+def _is_foreign(context: _TrackingContext, output: Any) -> bool:
+    if not isinstance(output, ReleaseResult) or output is context.last_release:
+        return False
+    if output.decision is not ReleaseDecision.RELEASE or output.content is None:
+        return True
+    return digest_of_bytes(output.content) not in context._lifecycle.released
+
+
 def agent_id_of(agent: AgentFunction, name: str) -> str:
     spec = node_spec_of(agent)
     return name if spec is None else spec.name
@@ -351,6 +432,27 @@ async def _drain_run(context: _TrackingContext, closing_seconds: float) -> None:
         return
     lifecycle.begin_closing()
     await lifecycle.drain(closing_seconds)
+
+
+def _failed_run(
+    run_id: str, error: Exception, context: _TrackingContext, *, owned: bool
+) -> _AgentRun:
+    summary = f"{type(error).__name__}: {error}"
+    review = context.effects_needing_review()
+    if review:
+        summary = (
+            f"{summary}; effects with unresolved outcome need human review: {', '.join(review)}"
+        )
+    status = ExecutionStatus.REVIEW_REQUIRED if review else ExecutionStatus.FAILED
+    result = ExecutionResult(run_id, status, None, summary)
+    return _AgentRun(result, failure=type(error).__name__, owned=owned)
+
+
+async def _end_interrupted(
+    context: _TrackingContext, error: BaseException, closing_seconds: float, *, owned: bool
+) -> None:
+    if owned:
+        await context._finish(failure_reason(error), closing_seconds, error)
 
 
 async def _run_agent(
@@ -369,21 +471,15 @@ async def _run_agent(
         raw_output = await agent(context, **request.input)
     except Exception as failure:  # noqa: BLE001 -- the agent failure becomes the run result after draining
         raised = failure
+    except BaseException as interrupted:
+        await _end_interrupted(context, interrupted, closing_seconds, owned=owned)
+        raise
     if owned:
         await _drain_run(context, closing_seconds)
     if raised is not None:
-        error = raised
-        summary = f"{type(error).__name__}: {error}"
-        review = context.effects_needing_review()
-        if review:
-            summary = (
-                f"{summary}; effects with unresolved outcome need human review: {', '.join(review)}"
-            )
-        status = ExecutionStatus.REVIEW_REQUIRED if review else ExecutionStatus.FAILED
-        result = ExecutionResult(run_id, status, None, summary)
-        return _AgentRun(result, failure=type(error).__name__, owned=owned)
+        return _failed_run(run_id, raised, context, owned=owned)
     last_release = context.last_release
-    if isinstance(raw_output, ReleaseResult) and raw_output is not last_release:
+    if _is_foreign(context, raw_output):
         result = ExecutionResult(
             run_id,
             ExecutionStatus.FAILED,
@@ -542,6 +638,9 @@ class _JournaledContext(_TrackingContext):
                 )
             else:
                 outcome = await self._replayed(operation, slot.journal_id, state, effect_id)
+        return self._settled(effect_id, outcome)
+
+    def _settled(self, effect_id: str, outcome: EffectOutcome) -> EffectOutcome:
         outcome = replace(outcome, effect_id=effect_id)
         self.outcomes[effect_id] = outcome
         try:
@@ -585,10 +684,20 @@ class _JournaledContext(_TrackingContext):
 
     def _journal_candidates(self, effect_id: str, generated: bool) -> tuple[str, ...]:
         earlier = f"{self.run_id}{SCOPE_SEPARATOR}{effect_id}"
-        current = (
-            effect_id if generated else f"{effect_id_part(self.run_id)}{SCOPE_SEPARATOR}{effect_id}"
-        )
-        return (earlier,) if earlier == current else (earlier, current)
+        if generated:
+            return (earlier, effect_id)
+        current = f"{effect_id_part(self.run_id)}{SCOPE_SEPARATOR}{effect_id}"
+        if earlier == current:
+            return (current,)
+        if self._earlier_scope_is_another_run():
+            return (current, earlier) if effect_id in self._prior else (current,)
+        return (earlier, current)
+
+    def _earlier_scope_is_another_run(self) -> bool:
+        other = self.run_id.replace(ESCAPED_COLON, ":").replace(ESCAPED_PERCENT, "%")
+        if other == self.run_id or effect_id_part(other) != self.run_id:
+            return False
+        return self._store.load(other) is not None
 
     def _recorded_outside_this_run(self, effect_id: str, generated: bool) -> bool:
         return (

@@ -11,6 +11,7 @@ from motif.agent.blocks.common import (
     selected_strings,
 )
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, object_schema
+from motif.agent.core.values import json_value
 from motif.agent.sdk.profile import Setting
 
 MODULE = "blocks/guardrail/service.py"
@@ -117,7 +118,12 @@ class PatternCheck:
         object.__setattr__(self, "rules", rules)
 
     async def __call__(self, subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
-        for _, text in selected_strings(subject, None, ""):
+        """Scans the subject's JSON form; a subject without one is blocked as ``not_readable``."""
+        try:
+            readable = json_value(subject)
+        except TypeError:
+            return GuardrailFinding(self.check_id, "not_readable", GuardrailDecision.BLOCK)
+        for _, text in selected_strings(readable, None, ""):
             if any(rule.search(text) for rule in self.rules):
                 return GuardrailFinding(self.check_id, self.reason_code, self.decision)
         return None

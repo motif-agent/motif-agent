@@ -8,6 +8,7 @@ class RefusalReason(StrEnum):
     APPROVAL_CONSUMED = "approval_consumed"
     APPROVAL_EXPIRED = "approval_expired"
     APPROVAL_FIELD_TOO_LONG = "approval_field_too_long"
+    APPROVAL_FIELD_UNENCODABLE = "approval_field_unencodable"
     APPROVAL_FORGED = "approval_forged"
     APPROVAL_PAYLOAD_MISMATCH = "approval_payload_mismatch"
     APPROVAL_POLICY_MISMATCH = "approval_policy_mismatch"

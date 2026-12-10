@@ -36,14 +36,14 @@ class HttpxBridge(httpx.AsyncBaseTransport):
             httpx2.Request(
                 request.method,
                 str(request.url),
-                headers=request.headers.multi_items(),
+                headers=request.headers.raw,
                 content=request.content,
                 extensions=_extensions_of(request),
             )
         )
         return httpx.Response(
             mediated.status_code,
-            headers=mediated.headers.multi_items(),
+            headers=mediated.headers.raw,
             content=mediated.content,
             request=request,
         )

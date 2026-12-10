@@ -18,6 +18,7 @@ from motif.agent.cli import commands as cli
 from motif.agent.cli.commands import main
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.runs.ids import CountingIds, ids_from
+from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.sdk import Protection, Runtime, SecurityPosture
 
 
@@ -755,6 +756,35 @@ def test_an_unreadable_audit_log_leaves_the_trace_id_empty(
     assert cli._trace_id(app, None) is None  # type: ignore[arg-type]
 
 
+def test_a_missing_audit_log_leaves_the_trace_id_empty(tmp_path: Path) -> None:
+    app = SimpleNamespace(audit_path=tmp_path / "absent" / "audit.jsonl")
+    assert cli._trace_id(app, "r1") is None  # type: ignore[arg-type]
+
+
+def test_run_json_still_answers_when_the_audit_log_cannot_be_read(
+    chat_app: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("DEVTOOLS_AUDIT", str(tmp_path / "audit.jsonl"))
+    monkeypatch.setattr(JsonlAuditSink, "append", lambda self, event: None)
+    monkeypatch.setattr(JsonlAuditSink, "append_many", lambda self, events: None)
+    request = {"agent": "plain", "input": {"n": 2}}
+    code, response = run_json(monkeypatch, capsys, f"{chat_app}:audited", request, "--run-id", "a1")
+    assert not (tmp_path / "audit.jsonl").exists()
+    assert code == 0
+    assert response["status"] == "ok" and response["output"] == {"n": 2, "doubled": 4}
+    assert response["run_id"] == "a1" and response["trace_id"] is None
+
+    code, response = run_json(
+        monkeypatch, capsys, f"{chat_app}:audited", {"agent": "explode", "input": {}}
+    )
+    assert code == 1
+    assert response["status"] == "error" and response["trace_id"] is None
+    assert str(response["message"]).endswith("ValueError: kaboom")
+
+
 def test_an_unenforced_release_and_text_content_are_reported() -> None:
     result = ReleaseResult(
         ReleaseDecision.RELEASE, b"plain words", "unenforced", (), ReleaseDecision.BLOCK
@@ -844,6 +874,8 @@ def test_dev_hands_the_replay_directory_to_every_run(
     [
         (["--host", "0.0.0.0"], "cli/commands.py: dev: --host: 0.0.0.0: is not a loopback"),
         (["--timeout", "0"], "cli/commands.py: dev: --timeout: must be positive"),
+        (["--port", "65536"], "cli/commands.py: dev: --port: 65536: must be 0 to 65535"),
+        (["--port", "-1"], "cli/commands.py: dev: --port: -1: must be 0 to 65535"),
         (["--replay", "missing-dir"], "cli/commands.py: dev: --replay: missing-dir: directory"),
     ],
 )
@@ -981,3 +1013,155 @@ def test_run_json_writes_dates_enums_and_dataclasses_in_their_json_form(
         "status": "ok",
         "item": {"amount": "1.50"},
     }
+
+
+NUMBERS_APP = """
+from motif.agent.devtools import AgentApp
+from motif.agent.sdk import Context, Runtime, agent
+
+
+@agent
+async def endless(ctx: Context) -> dict[str, object]:
+    return {"score": float("nan"), "limit": float("inf")}
+
+
+@agent
+async def measured(ctx: Context) -> dict[str, object]:
+    return {"score": 0.5}
+
+
+def build() -> AgentApp:
+    agents = [endless, measured]
+    return AgentApp(runtime=Runtime.development(agents=agents), agents=agents)
+"""
+NOT_JSON = "cli/commands.py: output: holds NaN or Infinity, which JSON cannot carry"
+
+
+def test_run_json_reports_a_result_that_json_cannot_carry(
+    modules: ModuleWriter, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(NUMBERS_APP, "numbers")
+    request = {"agent": "endless", "input": {}}
+    code, response = run_json(monkeypatch, capsys, f"{name}:build", request, "--run-id", "n1")
+    assert code == 1
+    assert response["status"] == "error" and response["output"] is None
+    assert response["run_id"] == "n1"
+    assert str(response["message"]).startswith(NOT_JSON)
+
+    code, response = run_json(
+        monkeypatch, capsys, f"{name}:build", {"agent": "measured", "input": {}}
+    )
+    assert code == 0 and response["output"] == {"score": 0.5}
+
+
+def test_run_reports_a_result_that_json_cannot_carry(
+    modules: ModuleWriter, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(NUMBERS_APP, "numbers")
+    assert main(["run", "--app", f"{name}:build", "--agent", "endless"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith(NOT_JSON)
+    assert main(["run", "--app", f"{name}:build", "--agent", "measured", "--run-id", "m1"]) == 0
+    assert capsys.readouterr().out == '{\n  "score": 0.5\n}\nrun_id: m1\n'
+
+
+PROVIDER_APP = """
+import os
+from datetime import timedelta
+from typing import Any
+
+import httpx2
+
+from motif.agent.bridge.transport import MediatedHttp
+from motif.agent.devtools import AgentApp
+from motif.agent.ext.replay.recording import FileRecordVault, Recorder, RecordingLedger
+from motif.agent.sdk import Context, Runtime, agent, wall_clock
+
+API = "https://api.example.test"
+
+
+def answering(request: httpx2.Request) -> httpx2.Response:
+    title = (b"x-title", b"caf\\xc3\\xa9")
+    return httpx2.Response(200, content=b'{"text": "hello"}', headers=[title])
+
+
+def unreachable(request: httpx2.Request) -> httpx2.Response:
+    raise AssertionError("a replayed run must not reach the upstream")
+
+
+def _seam(upstream: Any) -> MediatedHttp:
+    return MediatedHttp(
+        "llm", origins=[API], kind="model", transport=httpx2.MockTransport(upstream)
+    )
+
+
+def _app(seam: MediatedHttp, provider: Any) -> AgentApp:
+    @agent
+    async def ask(ctx: Context) -> dict[str, Any]:
+        async with seam.client(ctx) as client:
+            first = await client.post(f"{API}/v1/messages", content=b'{"q": "hi"}')
+            second = await client.post(f"{API}/v1/messages", content=b'{"q": "hi"}')
+        return {"titles": [first.headers["x-title"], second.headers["x-title"]]}
+
+    return AgentApp(runtime=Runtime.development(providers=[provider], agents=[ask]), agents=[ask])
+
+
+class Recorded:
+    def __init__(self, seam: MediatedHttp) -> None:
+        vault = FileRecordVault(
+            os.environ["DEVTOOLS_RECORDINGS"], wall_clock, timedelta(days=1), frozenset({"replay"})
+        )
+        recorder = Recorder(vault, RecordingLedger(), wall_clock, label="ask")
+        self.route = seam.route
+        self.adapter = recorder.wrap(seam.adapter)
+
+
+def recording() -> AgentApp:
+    seam = _seam(answering)
+    return _app(seam, Recorded(seam))
+
+
+def live() -> AgentApp:
+    seam = _seam(unreachable)
+    return _app(seam, seam)
+"""
+
+
+def test_replay_answers_the_calls_of_an_http_provider(
+    modules: ModuleWriter,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    recordings = tmp_path / "recordings"
+    monkeypatch.setenv("DEVTOOLS_RECORDINGS", str(recordings))
+    name = modules.write(PROVIDER_APP, "provider")
+    assert main(["run", "--app", f"{name}:recording", "--agent", "ask", "--run-id", "p1"]) == 0
+    assert len(list(recordings.iterdir())) == 2
+    capsys.readouterr()
+
+    code = main(
+        [
+            "run",
+            "--app",
+            f"{name}:live",
+            "--agent",
+            "ask",
+            "--run-id",
+            "p2",
+            "--replay",
+            str(recordings),
+        ]
+    )
+    assert code == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "{",
+        '  "titles": [',
+        '    "caf\u00e9",',
+        '    "caf\u00e9"',
+        "  ]",
+        "}",
+        "run_id: p2",
+        f"replay: recording {recordings}, hits 2, misses 0",
+    ]

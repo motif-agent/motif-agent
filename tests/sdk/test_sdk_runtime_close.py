@@ -1,3 +1,6 @@
+import asyncio
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -77,3 +80,58 @@ def test_the_fastapi_lifespan_closes_the_runtime_when_the_server_stops() -> None
     with TestClient(api):
         assert not runtime.closed
     assert runtime.closed
+
+
+async def test_a_close_after_a_failed_drain_still_releases_the_runtime(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runtime = Runtime.development()
+
+    async def broken(seconds: float, caller: Any) -> None:
+        raise RuntimeError("drain: broken")
+
+    monkeypatch.setattr(runtime, "_drain", broken)
+    with pytest.raises(RuntimeError, match="drain: broken"):
+        await runtime.aclose(drain_seconds=1)
+    assert not runtime.released
+    monkeypatch.undo()
+    await runtime.aclose()
+    assert runtime.released
+
+
+async def test_a_run_ending_on_another_loop_as_the_drain_starts_waiting_wakes_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runtime = Runtime.development()
+    entered = threading.Event()
+    finish = threading.Event()
+    left = threading.Event()
+
+    async def held_run() -> None:
+        async with runtime.run("elsewhere"):
+            entered.set()
+            await asyncio.to_thread(finish.wait, 5)
+        left.set()
+
+    thread = threading.Thread(target=lambda: asyncio.run(held_run()))
+    thread.start()
+    assert await asyncio.to_thread(entered.wait, 5)
+    pending = runtime._other_run_tasks
+    seen: list[int] = []
+
+    def ending_meanwhile(caller: Any) -> list[Any]:
+        tasks = pending(caller)
+        if not seen:
+            seen.append(len(tasks))
+            finish.set()
+            left.wait(0.2)
+        return tasks
+
+    monkeypatch.setattr(runtime, "_other_run_tasks", ending_meanwhile)
+    started = time.monotonic()
+    await runtime.aclose(drain_seconds=5)
+    elapsed = time.monotonic() - started
+    thread.join(5)
+    assert seen == [1]
+    assert left.is_set()
+    assert elapsed < 2

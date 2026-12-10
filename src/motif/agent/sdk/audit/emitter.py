@@ -1,4 +1,5 @@
 import asyncio
+import bisect
 import dataclasses
 import inspect
 import logging
@@ -143,6 +144,13 @@ UNRECORDED_ATTRIBUTE = "audit.unrecorded"
 RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
 
 
+@dataclass(frozen=True)
+class _PolicyChange:
+    order: int
+    previous: str | None
+    at: datetime
+
+
 class AuditEmitter:
     def __init__(
         self,
@@ -156,7 +164,9 @@ class AuditEmitter:
     ) -> None:
         self._sink = sink
         self._asynchronous = sink is not None and inspect.iscoroutinefunction(sink.append)
-        self._deferred_policy_changes: deque[tuple[str | None, datetime]] = deque()
+        self._deferred_policy_changes: deque[_PolicyChange] = deque()
+        self._policy_queue_lock = threading.Lock()
+        self._policy_changes_queued = 0
         self._policy_locks = PerLoop(asyncio.Lock)
         self._clock = clock
         self._fail_closed = fail_closed
@@ -504,7 +514,13 @@ class AuditEmitter:
         self._policy_version = policy_version
         self._policy_announced = True
         if self._asynchronous:
-            self._deferred_policy_changes.append((self._previous_policy_version, self._clock()))
+            with self._policy_queue_lock:
+                self._policy_changes_queued += 1
+                self._deferred_policy_changes.append(
+                    _PolicyChange(
+                        self._policy_changes_queued, self._previous_policy_version, self._clock()
+                    )
+                )
             return
         self._record_policy_change()
 
@@ -525,35 +541,51 @@ class AuditEmitter:
 
     async def _arecord_policy_changes(self) -> bool:
         async with self._policy_locks.get():
-            while self._deferred_policy_changes:
-                previous, at = self._deferred_policy_changes[0]
-                event = self._event(
-                    AuditEventType.POLICY_CHANGED,
-                    RUNTIME_RUN_ID,
-                    None,
-                    None,
-                    _fields(
-                        None,
-                        None,
-                        None,
-                        POLICY_TARGET,
-                        None,
-                        None,
-                        {} if previous is None else {"previous_policy_version": previous},
-                        False,
-                        self._policy_version,
-                    ),
-                    at,
-                )
+            while (change := self._take_policy_change()) is not None:
                 try:
+                    event = self._policy_event(change)
                     await self._aappend(event)
                 except AuditWriteFailed:
+                    self._requeue_policy_change(change)
                     self._policy_unrecorded = True
                     return False
-                self._deferred_policy_changes.popleft()
+                except BaseException:
+                    self._requeue_policy_change(change)
+                    raise
                 self._observe(event)
             self._policy_unrecorded = False
             return True
+
+    def _policy_event(self, change: _PolicyChange) -> AuditEvent:
+        previous = change.previous
+        return self._event(
+            AuditEventType.POLICY_CHANGED,
+            RUNTIME_RUN_ID,
+            None,
+            None,
+            _fields(
+                None,
+                None,
+                None,
+                POLICY_TARGET,
+                None,
+                None,
+                {} if previous is None else {"previous_policy_version": previous},
+                False,
+                self._policy_version,
+            ),
+            change.at,
+        )
+
+    def _take_policy_change(self) -> _PolicyChange | None:
+        with self._policy_queue_lock:
+            if not self._deferred_policy_changes:
+                return None
+            return self._deferred_policy_changes.popleft()
+
+    def _requeue_policy_change(self, change: _PolicyChange) -> None:
+        with self._policy_queue_lock:
+            bisect.insort(self._deferred_policy_changes, change, key=lambda queued: queued.order)
 
     def _operation_fields(
         self, operation: Operation, decision: AuditDecision | None

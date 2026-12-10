@@ -285,3 +285,70 @@ def test_a_run_end_that_was_not_recorded_still_reaches_observers_marked_as_such(
             emitter.emit(event_type, "r")
     assert seen.types() == [T.RUN_FAILED]
     assert seen.events[0].attributes[UNRECORDED_ATTRIBUTE] == "true"
+
+
+def test_a_deferred_policy_change_is_recorded_once_when_two_event_loops_drain_it() -> None:
+    import asyncio
+    import threading
+
+    arrived = threading.Event()
+    release = threading.Event()
+
+    class HoldsPolicyChanges(AsyncKept):
+        async def append(self, event: AuditEvent) -> None:  # type: ignore[override]
+            if event.event_type is T.POLICY_CHANGED:
+                arrived.set()
+                await asyncio.to_thread(release.wait, 5)
+            self.events.append(event)
+
+    sink = HoldsPolicyChanges()
+    emitter = emitter_with(sink)
+    emitter.set_policy_version("v2")
+    failures: list[BaseException] = []
+
+    def emit() -> None:
+        try:
+            asyncio.run(emitter.aemit(T.RELEASE_DECIDED, "r", decision=ReleaseDecision.RELEASE))
+        except BaseException as error:
+            failures.append(error)
+
+    first = threading.Thread(target=emit)
+    first.start()
+    assert arrived.wait(5)
+    second = threading.Thread(target=emit)
+    second.start()
+    second.join(1)
+    release.set()
+    first.join(5)
+    second.join(5)
+    assert failures == []
+    assert sorted(event.event_type for event in sink.events) == sorted(
+        [T.POLICY_CHANGED, T.RELEASE_DECIDED, T.RELEASE_DECIDED]
+    )
+
+
+async def test_a_policy_change_that_failed_is_recorded_again_ahead_of_later_ones() -> None:
+    from motif.agent.sdk.audit.emitter import AuditWriteFailed
+
+    class RefusesOnce(AsyncKept):
+        refused = False
+
+        async def append(self, event: AuditEvent) -> None:  # type: ignore[override]
+            if event.event_type is T.POLICY_CHANGED and not self.refused:
+                self.refused = True
+                raise OSError("disk full")
+            self.events.append(event)
+
+    sink = RefusesOnce()
+    emitter = emitter_with(sink)
+    emitter.set_policy_version("v2")
+    emitter.set_policy_version("v3")
+    with pytest.raises(AuditWriteFailed, match="policy change"):
+        await emitter.aemit(T.RELEASE_DECIDED, "r", decision=ReleaseDecision.RELEASE)
+    await emitter.aemit(T.RELEASE_DECIDED, "r", decision=ReleaseDecision.RELEASE)
+    previous = [
+        event.attributes.get("previous_policy_version")
+        for event in sink.events
+        if event.event_type is T.POLICY_CHANGED
+    ]
+    assert previous == [None, "v2"]

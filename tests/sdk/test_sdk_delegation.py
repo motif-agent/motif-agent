@@ -18,6 +18,7 @@ from motif.agent.sdk import (
     Context,
     ReleaseResult,
     Runtime,
+    RuntimeClosed,
     SdkError,
     agent,
 )
@@ -225,6 +226,25 @@ async def test_run_ids_skip_ones_that_are_already_taken() -> None:
         finally:
             runtime._unclaim_run(taken)
     assert first["run"] == "parent~worker.2"
+
+
+async def test_delegating_while_the_runtime_closes_is_refused_without_trying_other_run_ids() -> (
+    None
+):
+    runtime = runtime_of(Recorded())
+    claims: list[str] = []
+    claim = runtime._claim_run
+
+    def counted(external_id: str, **options: Any) -> Any:
+        claims.append(external_id)
+        return claim(external_id, **options)
+
+    runtime._claim_run = counted  # type: ignore[method-assign]
+    async with runtime.run("parent") as ctx:
+        runtime._closed = True
+        with pytest.raises(RuntimeClosed, match="runtime is closed"):
+            await boss_by_id(ctx)
+    assert claims == ["parent", "parent~worker.1"]
 
 
 async def test_delegation_chains_stop_at_the_principal_depth_limit() -> None:

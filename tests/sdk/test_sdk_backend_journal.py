@@ -11,9 +11,13 @@ from motif.agent.core.digest import UnverifiableValue
 from motif.agent.core.effects import (
     EffectMeta,
     EffectState,
+    IllegalTransition,
     InMemoryJournal,
+    JournalUnavailable,
     ManagedEffect,
+    RecoveryMode,
 )
+from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.sdk import (
     AgentRegistry,
     Context,
@@ -105,7 +109,9 @@ AGENTS: dict[str, AgentFunction] = {
 }
 
 
-def backend_on(journal: InMemoryJournal, store: InMemoryRunStore) -> JournaledBackend:
+def backend_on(
+    journal: InMemoryJournal, store: InMemoryRunStore, events: RecordedEvents | None = None
+) -> JournaledBackend:
     agents = AgentRegistry()
     for name, function in AGENTS.items():
         agents.register(name, function)
@@ -117,6 +123,7 @@ def backend_on(journal: InMemoryJournal, store: InMemoryRunStore) -> JournaledBa
         adapters={},
         journal=journal,
         registered=REGISTERED,
+        observers=() if events is None else [events],
     )
     return JournaledBackend(runtime, agents, journal=journal, store=store)
 
@@ -163,6 +170,21 @@ async def test_a_global_key_recorded_with_other_content_is_refused_in_another_ru
     assert second.status is ExecutionStatus.FAILED
     assert second.error is not None and "RetryNotSafe" in second.error
     assert charged == [("o1", 5)]
+
+
+async def test_a_key_recorded_with_other_content_is_refused_with_an_audited_failure() -> None:
+    journal = InMemoryJournal()
+    events = RecordedEvents()
+    backend = backend_on(journal, InMemoryRunStore(), events)
+    await backend.run(ExecutionRequest("run-1", "global"))
+    second = await backend.run(ExecutionRequest("run-2", "global", {"amount": 9}))
+    assert second.error is not None and "differs from its recorded intent" in second.error
+    failed = [
+        (event.run_id, event.reason_code, event.attributes.get("effect_id"))
+        for event in events.events
+        if event.event_type is AuditEventType.OPERATION_FAILED
+    ]
+    assert failed == [("run-2", "RetryNotSafe", GLOBAL_ID)]
 
 
 async def test_a_global_effect_of_unknown_outcome_puts_another_run_under_review() -> None:
@@ -360,6 +382,57 @@ async def test_the_journal_read_runs_on_the_thread_that_writes_a_blocking_journa
     )
     assert set(writers) == set(journal.readers)
     assert threading.get_ident() not in journal.readers
+
+
+ROUTE = (OperationKind.TOOL_CALL, "pay", "refund")
+
+
+def refuse_with_a_bare_record_conflict(backend: JournaledBackend) -> Runtime:
+    runtime = backend._runtime
+
+    async def conflicting(*args: Any, **kwargs: Any) -> Any:
+        raise IllegalTransition("effect: 'refund-1' already has a record")
+
+    runtime.effects.run = conflicting  # type: ignore[method-assign]
+    return runtime
+
+
+async def test_a_bare_record_conflict_reads_the_recorded_state_off_the_loop() -> None:
+    journal = SlowReadJournal()
+    runtime = refuse_with_a_bare_record_conflict(backend_on(journal, InMemoryRunStore()))
+    journal.begin("refund-1", EffectMeta(ROUTE, "a" * 64, RecoveryMode.NONE))
+    journal.append("refund-1", EffectState.AUTHORIZED)
+    journal.readers.clear()
+    async with runtime.run("run-1") as ctx:
+        with pytest.raises(EffectIdConflict, match="state authorized"):
+            await refund(ctx, "refund-1", order="o1")
+    assert journal.readers
+    assert threading.get_ident() not in journal.readers
+
+
+class UnreadableJournal(InMemoryJournal):
+    def __init__(self, failure: Exception) -> None:
+        super().__init__()
+        self.failure = failure
+
+    def state_of(self, effect_id: str) -> EffectState | None:
+        raise self.failure
+
+
+async def test_an_unavailable_journal_reports_the_recorded_state_as_not_readable() -> None:
+    journal = UnreadableJournal(JournalUnavailable("journal: down"))
+    runtime = refuse_with_a_bare_record_conflict(backend_on(journal, InMemoryRunStore()))
+    async with runtime.run("run-1") as ctx:
+        with pytest.raises(EffectIdConflict, match="not readable"):
+            await refund(ctx, "refund-1", order="o1")
+
+
+async def test_a_failing_state_read_that_is_not_an_outage_is_raised() -> None:
+    journal = UnreadableJournal(LookupError("journal: broken read"))
+    runtime = refuse_with_a_bare_record_conflict(backend_on(journal, InMemoryRunStore()))
+    with pytest.raises(LookupError, match="broken read"):
+        async with runtime.run("run-1") as ctx:
+            await refund(ctx, "refund-1", order="o1")
 
 
 late_gate: list[asyncio.Event] = []

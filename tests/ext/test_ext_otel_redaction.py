@@ -328,7 +328,7 @@ def test_credential_named_values_are_withheld_before_the_caller_redaction() -> N
             {
                 "Authorization": "Bearer sk-HDR",
                 "items": [{"client_secret": "cs-1", "n": 1}],
-                "PassWord": "pw-1",
+                "Password": "pw-1",
             },
         )
     request = json.dumps({"body": {"refresh_token": "rt-1", "prompt": "hi"}}).encode()

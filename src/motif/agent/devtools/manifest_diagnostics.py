@@ -9,6 +9,11 @@ from motif.agent.devtools.slots import VERIFIER_SLOT_PREFIX
 from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.execution.runtime import Runtime
 
+HTTP_CLIENT_KEYWORD_SDK_CLIENTS = frozenset(
+    {"Anthropic", "AsyncAnthropic", "OpenAI", "AsyncOpenAI"}
+)
+MEDIATED_CLIENT_KEYWORD = "http_client"
+
 
 def verifier_dimensions(runtime: Runtime) -> set[str]:
     return {verifier.dimension_id for verifier in runtime.components.verifiers}
@@ -109,12 +114,6 @@ def _scope_diagnostics(graph: Graph) -> None:
                 )
 
 
-HTTP_CLIENT_KEYWORD_SDK_CLIENTS = frozenset(
-    {"Anthropic", "AsyncAnthropic", "OpenAI", "AsyncOpenAI"}
-)
-MEDIATED_CLIENT_KEYWORD = "http_client"
-
-
 def _client_name(call: ast.Call) -> str | None:
     callee = call.func
     name = callee.id if isinstance(callee, ast.Name) else getattr(callee, "attr", None)
@@ -162,3 +161,6 @@ def _dimension_diagnostics(runtime: Runtime, graph: Graph) -> None:
             "so releases are withheld.",
             f"{VERIFIER_SLOT_PREFIX}{dimension}",
         )
+
+
+__all__ = ["configuration_diagnostics", "policy_dimensions", "verifier_dimensions"]

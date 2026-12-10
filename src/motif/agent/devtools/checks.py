@@ -16,7 +16,6 @@ MODULE = "devtools/checks.py"
 if TYPE_CHECKING:
     from motif.agent.sdk.execution.runtime import Runtime
 
-CHECK_FAILED = 4
 GLOBAL_KEY_SCOPE = "global"
 ATTENTION = (ProtectionStatus.DISABLED, ProtectionStatus.NOT_DECLARED)
 
@@ -27,10 +26,6 @@ class CheckOutcome:
     required: SecurityPosture | None
     problems: tuple[str, ...]
     warnings: tuple[str, ...] = ()
-
-    @property
-    def exit_code(self) -> int:
-        return CHECK_FAILED if self.problems else 0
 
 
 def attention(report: SecurityReport) -> tuple[ProtectionState, ...]:
@@ -64,26 +59,24 @@ def evaluate(
     required: SecurityPosture | None,
     forbid_development: bool,
     *,
+    location: str,
     warnings: Sequence[str] = (),
 ) -> CheckOutcome:
+    """Each problem starts with ``location``, the command that asked for the check."""
     problems: list[str] = []
     development = report.posture is SecurityPosture.DEVELOPMENT
     if forbid_development and development:
-        problems.append(
-            "cli/commands.py: check: runtime posture is development, which is forbidden"
-        )
+        problems.append(f"{location}: runtime posture is development, which is forbidden")
     if required is SecurityPosture.SECURE:
         if development:
             gaps = ", ".join(state.protection for state in attention(report)) or "none listed"
             problems.append(
-                "cli/commands.py: check: --posture secure: the runtime posture is development; "
+                f"{location}: --posture secure: the runtime posture is development; "
                 f"protections missing for secure: {gaps}"
             )
         elif report.weakened:
             disabled = ", ".join(sorted(protection for protection in report.disabled))
-            problems.append(
-                f"cli/commands.py: check: --posture secure: weakened protections: {disabled}"
-            )
+            problems.append(f"{location}: --posture secure: weakened protections: {disabled}")
     return CheckOutcome(report, required, tuple(problems), tuple(warnings))
 
 
@@ -123,3 +116,6 @@ def render_record(outcome: CheckOutcome) -> dict[str, Any]:
             for s in attention(report)
         ],
     }
+
+
+__all__ = ["CheckOutcome", "evaluate", "render_record", "render_text", "runtime_warnings"]

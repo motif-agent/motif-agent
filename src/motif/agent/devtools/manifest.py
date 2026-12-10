@@ -107,7 +107,7 @@ def _candidates(app: AgentApp, slot: Slot) -> list[dict[str, Any]]:
 def _slot_record(app: AgentApp, slot: Slot) -> dict[str, Any]:
     return {
         "id": slot.slot_id,
-        "kind": slot.kind,
+        "kind": str(slot.kind),
         "target": slot.target,
         "active": _active(app.runtime, slot),
         "candidates": _candidates(app, slot),
@@ -226,3 +226,6 @@ def build_manifest(app: AgentApp, *, generated_at: datetime | None = None) -> di
         ),
         "diagnostics": [d.record() for d in sorted(graph.diagnostics, key=Diagnostic.order)],
     }
+
+
+__all__ = ["agent_spec", "build_manifest"]

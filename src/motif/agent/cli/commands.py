@@ -55,9 +55,10 @@ from motif.agent.sdk.security.config import Protection, SecurityPosture
 
 MODULE = "cli/commands.py"
 
-USAGE_ERROR = 2
 FAILURE = 1
+USAGE_ERROR = 2
 BLOCKED = 3
+CHECK_FAILED = 4
 LIVE_NOT_READY = 5
 REPLAY_READER = "replay"
 REPLAY_ADAPTER_ID = "replay"
@@ -139,15 +140,7 @@ def _first_existing(names: Sequence[str]) -> str | None:
 def _trace_sources(arguments: argparse.Namespace) -> tuple[str | None, str | None]:
     if arguments.spans is not None or arguments.audit is not None:
         return arguments.spans, arguments.audit
-    spans = _first_existing(SPAN_CANDIDATES)
-    audit = _first_existing(AUDIT_CANDIDATES)
-    if spans is None and audit is None:
-        searched = ", ".join((*SPAN_CANDIDATES, *AUDIT_CANDIDATES))
-        raise CliFailure(
-            f"{MODULE}: trace: no span file or audit log found; looked for {searched}; "
-            "give --spans or --audit"
-        )
-    return spans, audit
+    return _first_existing(SPAN_CANDIDATES), _first_existing(AUDIT_CANDIDATES)
 
 
 def _execution_lines(executions: Sequence[Execution]) -> str:
@@ -193,30 +186,31 @@ def _trace_audit_only(audit: str, arguments: argparse.Namespace) -> int:
     return 0
 
 
-def _spans_or_reason(
-    spans: str, audit: str | None, run_id: str, execution: str | None
-) -> SpanTrace | str:
-    try:
-        with _executions_in(f"span file {spans}"):
-            trace = trace_spans(spans, run_id, execution)
-    except SpanFileUnavailable:
-        if audit is None:
-            raise
-        return f"span file {spans} is unavailable"
+def _read_spans(spans: str, arguments: argparse.Namespace) -> SpanTrace:
+    with _executions_in(f"span file {spans}"):
+        trace = trace_spans(spans, arguments.run, arguments.execution)
     _unreadable_warning("span file", trace.torn_tail, trace.invalid_lines)
-    if _has_spans(trace):
-        return trace
-    if audit is None:
-        raise CliFailure(f"{MODULE}: trace: run '{run_id}' has no spans in {spans}")
-    return f"no spans for run {run_id} in {spans}"
+    return trace
 
 
-def _trace_spans_first(spans: str, audit: str | None, arguments: argparse.Namespace) -> int:
-    found = _spans_or_reason(spans, audit, arguments.run, arguments.execution)
-    if isinstance(found, SpanTrace):
-        _emit_span_trace(found, arguments.format)
-        return 0
-    assert audit is not None
+def _trace_spans_only(spans: str, arguments: argparse.Namespace) -> int:
+    trace = _read_spans(spans, arguments)
+    if not _has_spans(trace):
+        raise CliFailure(f"{MODULE}: trace: run '{arguments.run}' has no spans in {spans}")
+    _emit_span_trace(trace, arguments.format)
+    return 0
+
+
+def _trace_spans_first(spans: str, audit: str, arguments: argparse.Namespace) -> int:
+    try:
+        trace = _read_spans(spans, arguments)
+    except SpanFileUnavailable:
+        found = f"span file {spans} is unavailable"
+    else:
+        if _has_spans(trace):
+            _emit_span_trace(trace, arguments.format)
+            return 0
+        found = f"no spans for run {arguments.run} in {spans}"
     rebuilt = _audit_spans(audit, arguments)
     if not _has_spans(rebuilt):
         raise CliFailure(
@@ -233,10 +227,17 @@ def _trace(arguments: argparse.Namespace) -> int:
     if arguments.run is None:
         raise CliUsageError(f"{MODULE}: trace: --run is required")
     spans, audit = _trace_sources(arguments)
-    if spans is not None:
+    if spans is not None and audit is not None:
         return _trace_spans_first(spans, audit, arguments)
-    assert audit is not None
-    return _trace_audit_only(audit, arguments)
+    if spans is not None:
+        return _trace_spans_only(spans, arguments)
+    if audit is not None:
+        return _trace_audit_only(audit, arguments)
+    searched = ", ".join((*SPAN_CANDIDATES, *AUDIT_CANDIDATES))
+    raise CliFailure(
+        f"{MODULE}: trace: no span file or audit log found; looked for {searched}; "
+        "give --spans or --audit"
+    )
 
 
 def _agent_named(app: AgentApp, name: str) -> Callable[..., Any]:
@@ -309,7 +310,7 @@ def _require_development(app: AgentApp, command: str) -> None:
     if posture is not SecurityPosture.DEVELOPMENT:
         raise CliFailure(
             f"{MODULE}: {command}: refused; runtime posture is {posture}, "
-            "Try it out runs only with the development posture"
+            "and try-it-out runs work only with the development posture"
         )
 
 
@@ -376,7 +377,7 @@ def _run(arguments: argparse.Namespace) -> int:
         return BLOCKED
     if arguments.fail_on_block and _unenforced(result):
         print(
-            f"warning: cli/commands.py: run: {arguments.agent} (run {run_id}): "
+            f"warning: {MODULE}: run: {arguments.agent} (run {run_id}): "
             f"released unenforced; enforcement would have given {result.unenforced}",
             file=sys.stderr,
         )
@@ -435,8 +436,10 @@ def _check(arguments: argparse.Namespace) -> int:
         app.runtime.security_report(),
         required,
         arguments.forbid_development,
+        location=f"{MODULE}: check",
         warnings=runtime_warnings(app.runtime),
     )
+    status = CHECK_FAILED if outcome.problems else 0
     if arguments.format == "json":
         sys.stdout.write(_json_text(render_record(outcome)))
     else:
@@ -446,21 +449,21 @@ def _check(arguments: argparse.Namespace) -> int:
     for problem in outcome.problems:
         print(problem, file=sys.stderr)
     if not arguments.live:
-        if required is SecurityPosture.SECURE and outcome.exit_code == 0:
+        if required is SecurityPosture.SECURE and status == 0:
             print(
                 "note: checked the declared configuration only; the journal and audit store "
                 "were not contacted (add --live to check them)",
                 file=sys.stderr,
             )
-        return outcome.exit_code
+        return status
     health = asyncio.run(app.runtime.health())
     for code in health.detail:
         print(f"live: {code}", file=sys.stderr)
     if not health.ready:
         print("live: not ready", file=sys.stderr)
-        return outcome.exit_code or LIVE_NOT_READY
+        return status or LIVE_NOT_READY
     print("live: ready", file=sys.stderr)
-    return outcome.exit_code
+    return status
 
 
 def _run_request(text: str) -> dict[str, Any]:
@@ -610,10 +613,14 @@ def _parser() -> argparse.ArgumentParser:
         "trace", help="show one run's span tree (spans first, audit log as fallback)"
     )
     trace.add_argument(
-        "--spans", help="span file (JSON Lines written by span_file_provider); default: spans.jsonl"
+        "--spans",
+        help="span file (JSON Lines written by span_file_provider); without --spans and "
+        "--audit, the first of ./spans.jsonl and .motif/spans.jsonl",
     )
     trace.add_argument(
-        "--audit", help="audit log JSONL file, read when there are no spans (default: audit.jsonl)"
+        "--audit",
+        help="audit log JSONL file, read when the span file is missing or has no spans for "
+        "the run; without --spans and --audit, the first of ./audit.jsonl and .motif/audit.jsonl",
     )
     trace.add_argument("--run", help="run_id")
     trace.add_argument(
@@ -638,7 +645,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--fail-on-block",
         action="store_true",
-        help="exit with 3 when the release decision is not release",
+        help=f"exit with {BLOCKED} when the release decision is not release",
     )
     run.add_argument(
         "--json",
@@ -649,17 +656,23 @@ def _parser() -> argparse.ArgumentParser:
     run.set_defaults(handler=_run)
     check = commands.add_parser("check", help="report the runtime's protection state")
     check.add_argument("--app", required=True, help="module:function that returns an AgentApp")
-    check.add_argument("--posture", choices=("secure", "development"))
+    check.add_argument(
+        "--posture",
+        choices=("secure", "development"),
+        help=f"required posture; secure exits with {CHECK_FAILED} when the runtime is in "
+        "the development posture or has weakened protections",
+    )
     check.add_argument(
         "--forbid-development",
         action="store_true",
-        help="exit with 4 when the runtime posture is development",
+        help=f"exit with {CHECK_FAILED} when the runtime posture is development",
     )
     check.add_argument("--format", choices=("text", "json"), default="text")
     check.add_argument(
         "--live",
         action="store_true",
-        help="also read the journal and audit store once; exit with 5 when they are not ready",
+        help="also read the journal and audit store once; "
+        f"exit with {LIVE_NOT_READY} when they are not ready",
     )
     check.set_defaults(handler=_check)
     dev = commands.add_parser(
@@ -667,8 +680,15 @@ def _parser() -> argparse.ArgumentParser:
     )
     dev.add_argument("--app", required=True, help="module:function that returns an AgentApp")
     dev.add_argument("--host", default="127.0.0.1", help="loopback address to bind")
-    dev.add_argument("--port", type=int, default=8000)
-    dev.add_argument("--allow-host", action="append", default=[], metavar="HOST")
+    dev.add_argument("--port", type=int, default=8000, help="port to bind (0 picks a free one)")
+    dev.add_argument(
+        "--allow-host",
+        action="append",
+        default=[],
+        metavar="HOST",
+        help="another host name the page accepts in the Host header besides the loopback "
+        "names; repeat for more",
+    )
     dev.add_argument("--replay", help="recording directory every run replays from")
     dev.add_argument(
         "--timeout",

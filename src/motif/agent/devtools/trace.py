@@ -8,8 +8,8 @@ from motif.agent.ext.audit.jsonl import read_audit_log
 
 MODULE = "devtools/trace.py"
 
-RUN_IDENTITY = "run_identity"
-PARENT_RUN = "parent_run"
+EVENT_RUN_IDENTITY = "run_identity"
+EVENT_PARENT_RUN = "parent_run"
 
 ExecutionKey = tuple[str, str | None]
 
@@ -62,7 +62,7 @@ class _Assigned:
     starts: Counter[ExecutionKey] = field(default_factory=Counter)
 
     def label_of(self, event: AuditEvent, *, started: bool) -> str | None:
-        identity = event.attributes.get(RUN_IDENTITY)
+        identity = event.attributes.get(EVENT_RUN_IDENTITY)
         if identity is None:
             return self.current.get(event.run_id)
         known = (event.run_id, identity)
@@ -83,7 +83,7 @@ def _assign_executions(events: Sequence[AuditEvent]) -> _Assigned:
         assigned.keys.append(key)
         if started or key not in assigned.started:
             assigned.started[key] = event.timestamp.isoformat()
-        parent_run = event.attributes.get(PARENT_RUN)
+        parent_run = event.attributes.get(EVENT_PARENT_RUN)
         if started and parent_run is not None:
             assigned.parents[key] = (parent_run, assigned.current.get(parent_run))
     return assigned
@@ -228,3 +228,17 @@ def trace_run(path: str | Path, run_id: str, execution: str | None = None) -> Ru
     log = read_audit_log(path)
     events = execution_events(log.events, run_id, execution)
     return build_trace(events, run_id, torn_tail=log.torn_tail, invalid_lines=log.invalid_lines)
+
+
+__all__ = [
+    "Execution",
+    "ExecutionAmbiguous",
+    "ExecutionNotFound",
+    "RunTrace",
+    "TracedOperation",
+    "build_trace",
+    "choose_execution",
+    "execution_events",
+    "run_executions",
+    "trace_run",
+]

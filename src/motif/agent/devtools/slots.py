@@ -4,6 +4,8 @@ import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from enum import StrEnum
+from types import MappingProxyType
 from typing import Any
 
 from motif.agent.core.mediation.kernel import OperationKind, Route
@@ -20,12 +22,36 @@ SEMANTIC_EQUIVALENCE_NOTE = (
 VERIFIER_IDENTITY_ATTRIBUTES = ("verifier_id", "verifier_version", "dimension_id")
 BYTES_ANNOTATIONS: tuple[object, ...] = (inspect.Parameter.empty, bytes, "bytes")
 VERIFY_ARGUMENTS = ("calls", "subject", "evidence")
+ADAPTER_CALL = "async __call__(content: bytes, operation: Operation)"
+ADAPTER_CONTRACT = "content: bytes, operation: Operation → bytes"
+
+
+class SlotKind(StrEnum):
+    MODEL = "model"
+    SERVICE = "service"
+    TOOL = "tool"
+    INVOKE = "invoke"
+    STATE_WRITE = "state_write"
+    RELEASE = "release"
+    VERIFIER = "verifier"
+
+
+ROUTE_SLOT_KINDS = MappingProxyType(
+    {
+        OperationKind.MODEL_CALL: SlotKind.MODEL,
+        OperationKind.SERVICE_CALL: SlotKind.SERVICE,
+        OperationKind.TOOL_CALL: SlotKind.TOOL,
+        OperationKind.INVOKE: SlotKind.INVOKE,
+        OperationKind.STATE_WRITE: SlotKind.STATE_WRITE,
+        OperationKind.RELEASE: SlotKind.RELEASE,
+    }
+)
 
 
 @dataclass(frozen=True)
 class Slot:
     slot_id: str
-    kind: str
+    kind: SlotKind
     target: str
     route: Route | None = None
     dimension: str | None = None
@@ -38,15 +64,8 @@ class CandidateReport:
     snippet: str | None
 
 
-def route_slot_kind(route: Route) -> str:
-    kind = route[0]
-    if kind is OperationKind.MODEL_CALL:
-        return "model"
-    if kind is OperationKind.SERVICE_CALL:
-        return "service"
-    if kind is OperationKind.TOOL_CALL:
-        return "tool"
-    return str(kind)
+def route_slot_kind(route: Route) -> SlotKind:
+    return ROUTE_SLOT_KINDS[route[0]]
 
 
 def route_slot(route: Route) -> Slot:
@@ -55,7 +74,9 @@ def route_slot(route: Route) -> Slot:
 
 
 def verifier_slot(dimension: str) -> Slot:
-    return Slot(f"{VERIFIER_SLOT_PREFIX}{dimension}", "verifier", dimension, dimension=dimension)
+    return Slot(
+        f"{VERIFIER_SLOT_PREFIX}{dimension}", SlotKind.VERIFIER, dimension, dimension=dimension
+    )
 
 
 def _wraps_a_function(value: object) -> bool:
@@ -127,10 +148,6 @@ def _binds(signature: inspect.Signature, count: int) -> bool:
     return True
 
 
-ADAPTER_CALL = "async __call__(content: bytes, operation: Operation)"
-ADAPTER_CONTRACT = "content: bytes, operation: Operation → bytes"
-
-
 def _adapter_problems(candidate: object) -> list[str]:
     target, drop_self = _call_target(candidate)
     if target is None:
@@ -180,7 +197,7 @@ def _route_problems(slot: Slot, candidate: object) -> list[str]:
         return problems + ([] if declared is None else _route_mismatch(slot, declared))
     problems = _adapter_problems(candidate)
     spec = node_spec_of(candidate)
-    if slot.kind == "tool" and spec is not None and spec.route is not None:
+    if slot.kind == SlotKind.TOOL and spec is not None and spec.route is not None:
         problems.extend(_route_mismatch(slot, spec.route))
     return problems
 
@@ -250,7 +267,7 @@ def _constructor_text(candidate: object) -> str:
 
 
 def _snippet(slot: Slot, candidate: object) -> str | None:
-    if slot.kind == "verifier":
+    if slot.kind == SlotKind.VERIFIER:
         return f"verifiers=[{_constructor_text(candidate)}]"
     decorated = _decorated_tool(candidate)
     if decorated is not None:
@@ -263,7 +280,7 @@ def _snippet(slot: Slot, candidate: object) -> str | None:
 
 
 def check_candidate(slot: Slot, candidate: object, runtime: Runtime) -> CandidateReport:
-    if slot.kind == "verifier":
+    if slot.kind == SlotKind.VERIFIER:
         problems, notes = _verifier_report(slot, candidate, runtime)
     else:
         problems = _route_problems(slot, candidate)
@@ -280,3 +297,17 @@ def check_candidate(slot: Slot, candidate: object, runtime: Runtime) -> Candidat
     return CandidateReport(
         compatible, diagnostics, _snippet(slot, candidate) if compatible else None
     )
+
+
+__all__ = [
+    "SEMANTIC_EQUIVALENCE_NOTE",
+    "CandidateReport",
+    "Slot",
+    "SlotKind",
+    "check_candidate",
+    "implementation_of",
+    "route_slot",
+    "route_slot_kind",
+    "verifier_slot",
+    "version_of",
+]

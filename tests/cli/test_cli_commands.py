@@ -45,7 +45,7 @@ from datetime import timedelta
 from typing import Any
 
 from motif.agent.core.mediation.labels import Destination, SecurityLabel
-from motif.agent.devtools import AgentApp
+from motif.agent.devtools.app import AgentApp
 from motif.agent.ext.replay.recording import FileRecordVault, Recorder, RecordingLedger
 from motif.agent.sdk import (
     MODEL_ACTION,
@@ -120,7 +120,7 @@ def labelled() -> AgentApp:
 WITHHELD_APP = """
 from typing import Any
 
-from motif.agent.devtools import AgentApp
+from motif.agent.devtools.app import AgentApp
 from motif.agent.sdk import (
     Context,
     Diagnostic,
@@ -656,7 +656,7 @@ def test_run_json_carries_withheld_decisions_and_diagnostics(
 
 
 PRINTING_APP = """
-from motif.agent.devtools import AgentApp
+from motif.agent.devtools.app import AgentApp
 from motif.agent.sdk import Context, Runtime, agent
 
 
@@ -1009,7 +1009,7 @@ from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 
-from motif.agent.devtools import AgentApp
+from motif.agent.devtools.app import AgentApp
 from motif.agent.sdk import Context, Runtime, agent
 
 
@@ -1050,7 +1050,7 @@ def test_run_json_writes_dates_enums_and_dataclasses_in_their_json_form(
 
 
 NUMBERS_APP = """
-from motif.agent.devtools import AgentApp
+from motif.agent.devtools.app import AgentApp
 from motif.agent.sdk import Context, Runtime, agent
 
 
@@ -1108,7 +1108,7 @@ from typing import Any
 import httpx2
 
 from motif.agent.bridge.transport import MediatedHttp
-from motif.agent.devtools import AgentApp
+from motif.agent.devtools.app import AgentApp
 from motif.agent.ext.replay.recording import FileRecordVault, Recorder, RecordingLedger
 from motif.agent.sdk import Context, Runtime, agent, wall_clock
 

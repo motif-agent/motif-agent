@@ -9,8 +9,8 @@ from motif.viewer.analysis import display_path
 from motif.viewer.schema import ManifestError, validate_manifest
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
-from motif.agent.devtools import AgentApp, build_manifest
-from motif.agent.devtools.manifest import agent_spec
+from motif.agent.devtools.app import AgentApp
+from motif.agent.devtools.manifest import agent_spec, build_manifest
 from motif.agent.sdk import NodeKind, Runtime
 from motif.agent.sdk.security.config import ReleaseBasis
 
@@ -39,7 +39,7 @@ def codes(manifest: dict[str, Any]) -> set[str]:
 HEADER = """
 from typing import Any
 
-from motif.agent.devtools import AgentApp
+from motif.agent.devtools.app import AgentApp
 from motif.agent.sdk import (
     MODEL_ACTION,
     Context,
@@ -601,7 +601,7 @@ def build() -> AgentApp:
 INPUTS_APP = """
 from typing import Any
 
-from motif.agent.devtools import AgentApp
+from motif.agent.devtools.app import AgentApp
 from motif.agent.sdk import Context, Runtime, agent
 
 

@@ -1,8 +1,6 @@
 import ast
-import inspect
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from motif.viewer.analysis import (
@@ -20,6 +18,7 @@ from motif.agent.ext.analysis.facts import (
     CallFact,
     FactCollector,
     SourceLocation,
+    function_source,
     module_string_constants,
 )
 from motif.agent.ext.analysis.flow import Execution, Resolver, execution_of, resolver_for
@@ -147,21 +146,12 @@ def call_sites_from_source(
 def call_graph_facts(
     function: Callable[..., Any], *, verification_calls: bool = False
 ) -> tuple[CallSite, ...]:
-    target = inspect.unwrap(function)
-    code = getattr(target, "__code__", None)
-    try:
-        file = inspect.getsourcefile(target)
-    except TypeError:
-        file = None
-    if file is None or code is None:
-        name = getattr(target, "__qualname__", repr(target))
-        raise AnalysisError(f"ext/analysis/facts.py: {name}: source file is not available")
-    source = Path(file).read_text(encoding="utf-8")
+    found = function_source(function)
     return call_sites_from_source(
-        source,
-        file,
-        target.__name__,
-        code.co_firstlineno,
+        found.text,
+        found.file,
+        found.function.__name__,
+        found.first_line,
         verification_calls=verification_calls,
-        resolver=resolver_for(target),
+        resolver=resolver_for(found.function),
     )

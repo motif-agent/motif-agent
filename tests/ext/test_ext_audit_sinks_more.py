@@ -1,7 +1,9 @@
+import asyncio
 import json
 import os
 import sqlite3
 import stat
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -348,23 +350,52 @@ def test_a_lock_held_elsewhere_fails_the_write_after_the_bound(
     assert [e.event_id for e in read_audit_log(path).events] == ["e0", "e2"]
 
 
-def test_asynchronous_sinks_bound_each_write_by_default(tmp_path: Path) -> None:
-    from motif.agent.ext.audit.asynchronous import (
-        DEFAULT_WRITE_TIMEOUT_SECONDS,
-        AsyncJsonlAuditSink,
-        ThreadedAuditSink,
-    )
+async def settled_loop() -> None:
+    for _ in range(3):
+        await asyncio.sleep(0)
 
-    sink = AsyncJsonlAuditSink(tmp_path / "audit.jsonl")
-    try:
-        assert sink._write_timeout == DEFAULT_WRITE_TIMEOUT_SECONDS == 30.0
-    finally:
-        sink.close()
+
+async def test_asynchronous_sinks_bound_each_write_by_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink, ThreadedAuditSink
+
+    loop = asyncio.get_running_loop()
+    real_time = loop.time
+    skipped = 0.0
+    monkeypatch.setattr(loop, "time", lambda: real_time() + skipped)
+    entered = threading.Semaphore(0)
+    release = threading.Event()
+    write = JsonlAuditSink.append
+
+    def held(sink: JsonlAuditSink, recorded: AuditEvent) -> None:
+        entered.release()
+        release.wait(10)
+        write(sink, recorded)
+
+    monkeypatch.setattr(JsonlAuditSink, "append", held)
+    bounded = AsyncJsonlAuditSink(tmp_path / "audit.jsonl")
     unbounded = ThreadedAuditSink(JsonlAuditSink(tmp_path / "other.jsonl"), write_timeout=None)
-    try:
-        assert unbounded._write_timeout is None
-    finally:
-        unbounded.close()
+    timed = asyncio.create_task(bounded.append(event(1)))
+    waiting = asyncio.create_task(unbounded.append(event(2)))
+    for _ in range(2):
+        assert await asyncio.to_thread(entered.acquire, True, 5)
+    # Why: time passes on the loop clock only, so the bound is seen without waiting for it.
+    skipped += 29.0
+    await settled_loop()
+    assert not timed.done()
+    skipped += 1.0
+    with pytest.raises(AuditUnavailable, match=r"did not finish within 30.0s"):
+        await timed
+    skipped += 10 * 365 * 86_400.0
+    await settled_loop()
+    assert not waiting.done()
+    release.set()
+    await waiting
+    await bounded.aclose()
+    await unbounded.aclose()
+    assert [e.event_id for e in read_audit_log(tmp_path / "audit.jsonl").events] == ["e1"]
+    assert [e.event_id for e in read_audit_log(tmp_path / "other.jsonl").events] == ["e2"]
 
 
 def test_a_forked_child_writes_through_its_own_sqlite_connection(tmp_path: Path) -> None:

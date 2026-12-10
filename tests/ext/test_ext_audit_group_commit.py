@@ -184,39 +184,57 @@ def test_batch_options_are_validated() -> None:
         ThreadedAuditSink(Batching(), max_batch=0)
 
 
-class SlowJsonl(JsonlAuditSink):
+WORKERS = 40
+WRITES = 5
+
+
+class Lockstep(JsonlAuditSink):
     def __init__(self, path: Path) -> None:
         super().__init__(path)
-        self.calls = 0
+        self.sink: ThreadedAuditSink | None = None
+        self.batches: list[int] = []
+        self._written: Counter[str] = Counter()
+
+    def _hold(self, events: Sequence[AuditEvent]) -> None:
+        assert self.sink is not None
+        unfinished = sum(1 for worker in range(WORKERS) if self._written[f"w{worker}-"] < WRITES)
+        deadline = time.monotonic() + 10
+        # Why: a write starts only once every worker still writing has its next event queued,
+        # so the batches do not depend on how the threads happen to be scheduled.
+        while self.sink.pending < unfinished:
+            assert time.monotonic() < deadline
+            time.sleep(0.001)
+        self.batches.append(len(events))
+        self._written.update(event.event_id.split("-")[0] + "-" for event in events)
 
     def append(self, event: AuditEvent) -> None:
-        self.calls += 1
-        time.sleep(0.002)
+        self._hold([event])
         super().append(event)
 
     def append_many(self, events: Sequence[AuditEvent]) -> None:
-        self.calls += 1
-        time.sleep(0.002)
+        self._hold(events)
         super().append_many(events)
 
 
-async def test_concurrent_appends_form_batches_without_any_gate(tmp_path: Path) -> None:
-    inner = SlowJsonl(tmp_path / "audit.jsonl")
+async def test_appends_queued_behind_a_write_go_out_in_one_batch(tmp_path: Path) -> None:
+    inner = Lockstep(tmp_path / "audit.jsonl")
     sink = ThreadedAuditSink(inner)
+    inner.sink = sink
 
     async def series(worker: int) -> None:
-        for n in range(5):
+        for n in range(WRITES):
             await sink.append(numbered(n, f"w{worker}-"))
 
-    await asyncio.gather(*(series(worker) for worker in range(40)))
+    await asyncio.gather(*(series(worker) for worker in range(WORKERS)))
     sink.close()
     read = read_audit_log(inner.path)
-    assert inner.calls < 200
-    assert len(read.events) == 200
+    assert sum(inner.batches) == WORKERS * WRITES
+    assert len(inner.batches) <= 2 * WRITES
+    assert len(read.events) == WORKERS * WRITES
     assert not read.torn_tail and not read.invalid_lines
-    for worker in range(40):
+    for worker in range(WORKERS):
         own = [e.event_id for e in read.events if e.event_id.startswith(f"w{worker}-")]
-        assert own == [f"w{worker}-{n}" for n in range(5)]
+        assert own == [f"w{worker}-{n}" for n in range(WRITES)]
 
 
 def count_fsyncs(monkeypatch: pytest.MonkeyPatch) -> list[int]:

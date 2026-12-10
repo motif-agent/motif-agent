@@ -32,6 +32,7 @@ from motif.agent.sdk import (
 from recipe_fakes import FAQ, failing_source, fixed_source, slow_source
 
 REFUND, SHIPPING, EXCHANGE = FAQ
+TIMEOUT = 60.0
 
 
 async def test_two_sources_are_fused_so_agreement_ranks_first() -> None:
@@ -79,11 +80,36 @@ async def test_require_all_raises_the_first_failure_itself() -> None:
             await hybrid_search(ctx, "refund", [index, broken], require_all=True)
 
 
-async def test_a_slow_source_times_out_and_the_rest_still_answers() -> None:
-    index = keyword_search("index", FAQ)
-    slow = slow_source("slow", 5)
+async def test_a_slow_source_times_out_and_the_rest_still_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loop = asyncio.get_running_loop()
+    real_time = loop.time
+    skipped = 0.0
+    monkeypatch.setattr(loop, "time", lambda: real_time() + skipped)
+    keywords = keyword_search("index", FAQ)
+    answering: list[asyncio.Task[Any]] = []
+
+    async def search_index(request: SearchRequest) -> Any:
+        task = asyncio.current_task()
+        assert task is not None
+        answering.append(task)
+        return await keywords.search(request)
+
+    async def stalled(request: SearchRequest) -> Mapping[str, Any]:
+        nonlocal skipped
+        while not answering:
+            await asyncio.sleep(0)
+        await asyncio.wait(answering)
+        # Why: the timeout passes on the loop clock only after the index has answered, so
+        # neither source races the real clock however loaded the machine is.
+        skipped += 2 * TIMEOUT
+        await asyncio.sleep(TIMEOUT)
+        return {"documents": []}
+
+    index, slow = SearchProvider("index", search_index), SearchProvider("slow", stalled)
     async with running(index, slow) as ctx:
-        found = await hybrid_search(ctx, "refunded", [slow, index], timeout=0.05)
+        found = await hybrid_search(ctx, "refunded", [slow, index], timeout=TIMEOUT)
     assert found.failures == (SourceFailure("slow", "TimeoutError"),)
     assert found.documents[0].id == "refund"
 

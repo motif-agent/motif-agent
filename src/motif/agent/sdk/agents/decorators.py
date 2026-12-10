@@ -20,10 +20,10 @@ from motif.agent.core.digest import (
 )
 from motif.agent.core.effects.errors import (
     DefinitelyNotExecuted,
-    IllegalTransition,
+    EffectAlreadyRecorded,
+    EffectRecordExists,
     JournalUnavailable,
 )
-from motif.agent.core.effects.errors import ToolOutcomeUnconfirmed as UnconfirmedToolOutcome
 from motif.agent.core.effects.ids import RUN_EFFECT_PREFIX
 from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import Operation, OperationKind, Route
@@ -56,10 +56,9 @@ from motif.agent.sdk.audit.observation import ResultKind
 from motif.agent.sdk.errors import (
     CONFIRMED,
     RETRY_SAFE_CERTAINTIES,
-    EffectError,
     EffectIdConflict,
     SdkError,
-    certainty_of_error,
+    ToolOutcomeUnconfirmed,
     certainty_of_state,
 )
 from motif.agent.sdk.execution._internals import runtime_of
@@ -91,14 +90,6 @@ class VerificationFailed(SdkError):
         self.dimension = dimension
         self.verdict = verdict
         self.reason_codes = reason_codes
-
-
-class ToolOutcomeUnconfirmed(UnconfirmedToolOutcome, EffectError):
-    effect_id: str
-    state: EffectState
-
-    def __init__(self, effect_id: str, state: EffectState) -> None:
-        super().__init__(effect_id, state, module=MODULE)
 
 
 def _mark(target: Any, spec: NodeSpec) -> None:
@@ -427,19 +418,17 @@ async def _recorded_state(ctx: Context, effect_id: str) -> EffectState | None:
         return None
 
 
-def _is_record_conflict(error: IllegalTransition) -> bool:
-    return hasattr(error, "certainty") or "already has a record" in str(error)
-
-
-async def _conflict(ctx: Context, effect_id: str, error: IllegalTransition) -> EffectIdConflict:
-    if hasattr(error, "state"):
-        state = getattr(error, "state", None)
-        certainty = certainty_of_error(error) or certainty_of_state(state)
+async def _conflict(
+    ctx: Context, effect_id: str, error: EffectAlreadyRecorded | EffectRecordExists
+) -> EffectIdConflict:
+    if isinstance(error, EffectRecordExists):
+        state = error.state
+        certainty = error.certainty.value
     else:
         state = await _recorded_state(ctx, effect_id)
         certainty = certainty_of_state(state)
     prefix = f"{MODULE}: tool: effect '{effect_id}'"
-    name = "not readable" if state is None else str(getattr(state, "value", state))
+    name = "not readable" if state is None else state.value
     if certainty == CONFIRMED:
         message = (
             f"{prefix} already completed (state {name}) and was not run again; "
@@ -462,7 +451,7 @@ async def _conflict(ctx: Context, effect_id: str, error: IllegalTransition) -> E
     return EffectIdConflict(
         message,
         effect_id=effect_id,
-        state=state if isinstance(state, EffectState) else None,
+        state=state,
         certainty=certainty,
     )
 
@@ -511,12 +500,12 @@ class Registered[**P, R]:
             outcome = await tool_context.call(
                 resource, action, dict(bound.arguments), effect_id=effect_id
             )
-        except IllegalTransition as error:
-            if isinstance(error, EffectIdConflict) or not _is_record_conflict(error):
-                raise
+        except (EffectAlreadyRecorded, EffectRecordExists) as error:
             raise await _conflict(ctx, effect_id, error) from error
         if outcome.state is not EffectState.CONFIRMED or outcome.result is None:
-            raise ToolOutcomeUnconfirmed(effect_id, outcome.state) from _cause_of(outcome)
+            raise ToolOutcomeUnconfirmed(effect_id, outcome.state, module=MODULE) from _cause_of(
+                outcome
+            )
         try:
             value = exact_json(outcome.result)
         except UnverifiableValue as lossy:
@@ -723,7 +712,6 @@ def verifier(
 __all__ = [
     "FunctionVerifier",
     "Registered",
-    "ToolOutcomeUnconfirmed",
     "VerificationFailed",
     "agent",
     "block",

@@ -333,15 +333,15 @@ def raiser_of(error: Exception) -> Callable[[], Any]:
 
 async def test_audit_failure_run_not_active_and_unconfirmed_outcomes() -> None:
     from motif.agent.core.effects.state import EffectState
-    from motif.agent.sdk.agents.decorators import ToolOutcomeUnconfirmed
     from motif.agent.sdk.audit.emitter import AuditWriteFailed
+    from motif.agent.sdk.errors import ToolOutcomeUnconfirmed
     from motif.agent.sdk.execution.lifecycle import RunNotActive
 
     api = make_app(make_runtime())
     errors: dict[str, Exception] = {
         "audit": AuditWriteFailed("secret detail"),
         "closed": RunNotActive("secret detail"),
-        "unconfirmed": ToolOutcomeUnconfirmed("fx-1", EffectState.UNKNOWN),
+        "unconfirmed": ToolOutcomeUnconfirmed("fx-1", EffectState.UNKNOWN, module="test"),
     }
 
     for name, error in errors.items():

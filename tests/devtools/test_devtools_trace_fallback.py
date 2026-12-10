@@ -17,7 +17,7 @@ from motif.agent.devtools.span_trace import (
     trace_spans,
 )
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
-from motif.agent.sdk.agents.decorators import ToolOutcomeUnconfirmed
+from motif.agent.sdk.errors import ToolOutcomeUnconfirmed
 from otel_support import crashing, file_runtime, record_both
 
 

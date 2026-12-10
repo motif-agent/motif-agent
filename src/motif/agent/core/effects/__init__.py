@@ -1,11 +1,11 @@
 from motif.agent.core.effects.errors import (
     AsyncHookRefused,
     DefinitelyNotExecuted,
+    EffectAlreadyRecorded,
     EffectRecordExists,
     IllegalTransition,
     JournalUnavailable,
     RetryNotSafe,
-    ToolOutcomeUnconfirmed,
 )
 from motif.agent.core.effects.ids import (
     GENERATION_SEPARATOR,
@@ -57,6 +57,7 @@ __all__ = [
     "AsyncHookRefused",
     "AsyncTransitionHook",
     "DefinitelyNotExecuted",
+    "EffectAlreadyRecorded",
     "EffectCertainty",
     "EffectIds",
     "EffectJournal",
@@ -76,7 +77,6 @@ __all__ = [
     "MediatedContext",
     "RecoveryMode",
     "RetryNotSafe",
-    "ToolOutcomeUnconfirmed",
     "TransitionHook",
     "call_effect_prefix",
     "certainty_of",

@@ -10,8 +10,9 @@ from langchain_core.runnables import Runnable
 from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel
 
+from block_fakes import running
 from motif.agent.core.digest import UnverifiableValue
-from motif.agent.core.effects.errors import DefinitelyNotExecuted, ToolOutcomeUnconfirmed
+from motif.agent.core.effects.errors import DefinitelyNotExecuted
 from motif.agent.core.effects.outcome import EffectOutcome
 from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.kernel import MODEL_ACTION, Operation, OperationKind
@@ -23,6 +24,10 @@ from motif.agent.ext.integrations.langchain import (
     chat_model_adapter,
     tool_adapter,
 )
+from motif.agent.recipes.tool_execution import run_tool
+from motif.agent.sdk import Context as SdkContext
+from motif.agent.sdk import block
+from motif.agent.sdk.errors import ToolOutcomeUnconfirmed
 
 ME = PrincipalRef("user", "u")
 OPERATION = Operation(
@@ -197,3 +202,15 @@ async def test_a_mediated_tool_result_is_read_as_strictly_as_an_sdk_tool_result(
     context = Context(outcome=EffectOutcome("x", EffectState.CONFIRMED, result))
     with pytest.raises(UnverifiableValue, match=problem):
         await LangChainTool(add, "calc", "add").mediated(context).ainvoke({"a": 1, "b": 2})
+
+
+@block
+async def lost_langchain_add(ctx: SdkContext, a: int, b: int) -> Any:
+    lost = Context(outcome=EffectOutcome("x", EffectState.UNKNOWN, None))
+    return await LangChainTool(add, "calc", "add").mediated(lost).ainvoke({"a": a, "b": b})
+
+
+async def test_the_tool_recipe_reports_a_lost_langchain_reply_as_unconfirmed() -> None:
+    async with running() as ctx:
+        run = await run_tool(ctx, {"add": lost_langchain_add}, "add", {"a": 1, "b": 2})
+    assert run.outcome == "unconfirmed" and run.may_have_run and not run.completed

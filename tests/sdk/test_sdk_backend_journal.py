@@ -8,7 +8,11 @@ import pytest
 
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.digest import UnverifiableValue
-from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
+from motif.agent.core.effects.errors import (
+    EffectAlreadyRecorded,
+    IllegalTransition,
+    JournalUnavailable,
+)
 from motif.agent.core.effects.journal import EffectMeta
 from motif.agent.core.effects.managed import ManagedEffect
 from motif.agent.core.effects.memory import InMemoryJournal
@@ -383,11 +387,14 @@ async def test_the_journal_read_runs_on_the_thread_that_writes_a_blocking_journa
 ROUTE = (OperationKind.TOOL_CALL, "pay", "refund")
 
 
-def refuse_with_a_bare_record_conflict(backend: JournaledBackend) -> Runtime:
+def refuse_with_a_bare_record_conflict(
+    backend: JournaledBackend,
+    refusal: IllegalTransition | None = None,
+) -> Runtime:
     runtime = backend._runtime
 
     async def conflicting(*args: Any, **kwargs: Any) -> Any:
-        raise IllegalTransition("effect: 'refund-1' already has a record")
+        raise refusal or EffectAlreadyRecorded("refund-1", module="journal")
 
     runtime.effects.run = conflicting  # type: ignore[method-assign]
     return runtime
@@ -404,6 +411,17 @@ async def test_a_bare_record_conflict_reads_the_recorded_state_off_the_loop() ->
             await refund(ctx, "refund-1", order="o1")
     assert journal.readers
     assert threading.get_ident() not in journal.readers
+
+
+async def test_only_a_typed_record_conflict_becomes_an_effect_id_conflict() -> None:
+    worded = IllegalTransition("journal: effect: 'refund-1' already has a record")
+    runtime = refuse_with_a_bare_record_conflict(
+        backend_on(InMemoryJournal(), InMemoryRunStore()), worded
+    )
+    async with runtime.run("run-1") as ctx:
+        with pytest.raises(IllegalTransition) as raised:
+            await refund(ctx, "refund-1", order="o1")
+    assert raised.value is worded
 
 
 class UnreadableJournal(InMemoryJournal):

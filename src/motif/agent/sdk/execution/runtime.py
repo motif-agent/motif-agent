@@ -185,7 +185,7 @@ class Runtime:
         self.components = components or RuntimeComponents({}, (), ())
         self.gate = gate
         self.verifiers: dict[str, tuple[Verifier, ...]] = {
-            dimension_id: _configured(group, profile) for dimension_id, group in verifiers.items()
+            dimension_id: tuple(group) for dimension_id, group in verifiers.items()
         }
         self.effects = effects
         self.kernel = kernel

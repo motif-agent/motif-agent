@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.core.digest import canonical_bytes, exact_json, strict_json
-from motif.agent.core.effects.errors import DefinitelyNotExecuted, ToolOutcomeUnconfirmed
+from motif.agent.core.effects.errors import DefinitelyNotExecuted
 from motif.agent.core.effects.outcome import MediatedContext
 from motif.agent.core.effects.registry import effect_ids_for
 from motif.agent.core.effects.state import EffectState
@@ -13,7 +13,7 @@ from motif.agent.core.mediation.kernel import (
     Operation,
     OperationKind,
 )
-from motif.agent.sdk.errors import install_hint
+from motif.agent.sdk.errors import ToolOutcomeUnconfirmed, install_hint
 
 MODULE = "ext/integrations/langchain.py"
 

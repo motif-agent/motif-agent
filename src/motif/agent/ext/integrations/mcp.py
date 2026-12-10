@@ -343,8 +343,10 @@ class McpConnection:
         connect_timeout_seconds: float = DEFAULT_CONNECT_TIMEOUT_SECONDS,
         reconnect_delay_seconds: float = DEFAULT_RECONNECT_DELAY_SECONDS,
     ) -> None:
-        if connect_timeout_seconds <= 0 or reconnect_delay_seconds < 0:
-            raise ValueError(f"{MODULE}: connect: timeouts must be positive")
+        if connect_timeout_seconds <= 0:
+            raise ValueError(f"{MODULE}: connect_timeout_seconds: must be positive")
+        if reconnect_delay_seconds < 0:
+            raise ValueError(f"{MODULE}: reconnect_delay_seconds: must be at least 0")
         self._open_session = open_session
         self._connect_timeout = connect_timeout_seconds
         self._reconnect_delay = reconnect_delay_seconds

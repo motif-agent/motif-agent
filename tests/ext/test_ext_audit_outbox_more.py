@@ -40,11 +40,12 @@ class Collector:
 
 def test_validation_of_limits(tmp_path: Path) -> None:
     log = JsonlAuditSink(tmp_path / "a.jsonl")
-    with pytest.raises(ValueError, match="max_pending_bytes: must be at least 1"):
-        OutboxAuditSink(log, max_pending_bytes=0)
-    for name in ("batch_size", "rotate_bytes", "max_read_bytes"):
-        with pytest.raises(ValueError, match=f"{name}: must be at least 1"):
-            OutboxShipper(tmp_path / "a.jsonl", Collector(), **{name: 0})
+    for refused in (0, True, 1.0):
+        with pytest.raises(ValueError, match="max_pending_bytes: must be at least 1"):
+            OutboxAuditSink(log, max_pending_bytes=refused)  # type: ignore[arg-type]
+        for name in ("batch_size", "rotate_bytes", "max_read_bytes"):
+            with pytest.raises(ValueError, match=f"{name}: must be at least 1"):
+                OutboxShipper(tmp_path / "a.jsonl", Collector(), **{name: refused})  # type: ignore[arg-type]
 
 
 def test_shipping_in_batches_advances_the_offset(tmp_path: Path) -> None:

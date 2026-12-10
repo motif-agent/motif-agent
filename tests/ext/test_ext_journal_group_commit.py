@@ -12,7 +12,11 @@ import pytest
 
 from forking_support import in_forked_child
 from motif.agent.core.digest import canonical_json, digest_of_bytes, snapshot_of
-from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
+from motif.agent.core.effects.errors import (
+    EffectAlreadyRecorded,
+    IllegalTransition,
+    JournalUnavailable,
+)
 from motif.agent.core.effects.journal import EffectMeta, JournalWrite
 from motif.agent.core.effects.managed import ManagedEffect
 from motif.agent.core.effects.state import EffectState, RecoveryMode
@@ -132,8 +136,8 @@ def test_only_the_refused_writes_of_a_batch_fail(tmp_path: Path) -> None:
     )
     assert [type(outcome) for outcome in outcomes] == [
         type(None),
-        IllegalTransition,
-        IllegalTransition,
+        EffectAlreadyRecorded,
+        EffectAlreadyRecorded,
         IllegalTransition,
         KeyError,
         type(None),
@@ -173,8 +177,9 @@ def test_max_batch_one_keeps_the_single_record_format(tmp_path: Path) -> None:
     assert journal.write_many([begin("a"), begin("b"), begin("c")]) == [None, None, None]
     journal.close()
     assert [line["kind"] for line in records(path)] == ["begin", "begin", "begin"]
-    with pytest.raises(ValueError, match="max_batch must be at least 1"):
-        FileEffectJournal(path, max_batch=0)
+    for refused in (0, True, 2.0):
+        with pytest.raises(ValueError, match=r"journal.py: max_batch: must be at least 1$"):
+            FileEffectJournal(path, max_batch=refused)  # type: ignore[arg-type]
 
 
 def test_a_larger_request_is_split_at_max_batch(tmp_path: Path) -> None:

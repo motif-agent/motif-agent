@@ -175,6 +175,16 @@ async def test_journal_errors_from_the_writer_thread_reach_the_caller() -> None:
         await run_one(effects, key)
 
 
+async def test_a_begin_refusal_that_is_not_a_record_conflict_is_raised_unchanged() -> None:
+    journal = BlockingJournal()
+    effects, key = managed(journal, echo)
+    refusal = IllegalTransition("journal: effect: 'e1' already has a record")
+    journal.fail_begin = refusal
+    with pytest.raises(IllegalTransition) as raised:
+        await run_one(effects, key)
+    assert raised.value is refusal
+
+
 async def test_a_cancelled_caller_waits_for_the_write_it_already_handed_over() -> None:
     journal = BlockingJournal()
     called: list[bytes] = []

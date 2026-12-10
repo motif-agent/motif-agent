@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from motif.agent.sdk.execution.context import Context
 
 KeyScope = Literal["global", "run", "explicit", "call"]
-UNKEYED_SCOPES = ("explicit", "call")
+KEYLESS_SCOPES: frozenset[KeyScope] = frozenset({"explicit", "call"})
 CALL_TOKEN_BYTES = 16
 KeySource = str | Callable[[dict[str, Any]], str | int]
 DIGEST_HEX_LENGTH = 32
@@ -44,7 +44,7 @@ def validate_tool_key(
         )
     scope = cast(KeyScope | None, key_scope)
     if key is None:
-        if key_scope is not None and key_scope not in UNKEYED_SCOPES:
+        if key_scope is not None and key_scope not in KEYLESS_SCOPES:
             raise SdkError(
                 f"{module}: register: key_scope '{key_scope}' needs a key; "
                 "only 'explicit' and 'call' may be given without one"
@@ -176,6 +176,7 @@ def require_tool_keys(module: str, registered: Iterable[Any]) -> None:
 
 
 __all__ = [
+    "KEYLESS_SCOPES",
     "KeyScope",
     "KeySource",
     "ToolKey",

@@ -2,7 +2,11 @@ import os
 from collections import OrderedDict
 
 from motif.agent.core.checks import is_count
-from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
+from motif.agent.core.effects.errors import (
+    EffectAlreadyRecorded,
+    IllegalTransition,
+    JournalUnavailable,
+)
 from motif.agent.core.effects.ids import GENERATION_SEPARATOR, call_run_key, generation_id
 from motif.agent.core.effects.journal import EffectMeta
 from motif.agent.core.effects.state import (
@@ -47,7 +51,7 @@ class InMemoryJournal:
     def check_begin(self, effect_id: str) -> None:
         self._require_owner_process()
         if effect_id in self._histories:
-            raise IllegalTransition(f"{MODULE}: effect: '{effect_id}' already has a record")
+            raise EffectAlreadyRecorded(effect_id, module=MODULE)
 
     def check_append(self, effect_id: str, state: EffectState) -> None:
         current = self._histories[effect_id][-1]

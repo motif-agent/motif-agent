@@ -2640,6 +2640,12 @@
    "data:positional_or_keyword"
   ]
  },
+ "motif.agent.ext.inherited": {
+  "park": [
+   "connection:positional_or_keyword"
+  ],
+  "parked": []
+ },
  "motif.agent.ext.integrations.fastapi": {
   "DEFAULT_STATUS_MAP": "mappingproxy",
   "install": [

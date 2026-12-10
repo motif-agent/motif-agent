@@ -246,7 +246,7 @@ class MediatedBoto:
         return AWSResponse(
             request.url,
             reply["status"],
-            {name: value for name, value in reply["headers"]},
+            dict(reply["headers"]),
             _ReplayedBody(reply_body(reply)),
         )
 

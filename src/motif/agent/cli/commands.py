@@ -417,9 +417,10 @@ def _pack_list(arguments: argparse.Namespace) -> int:
         records.append(record)
     if arguments.format == "json":
         print(json.dumps(records, ensure_ascii=False, indent=2))
-    elif not records:
+        return FAILURE if failed else 0
+    if not records:
         print("no packs installed")
-    for record in records if arguments.format == "text" else ():
+    for record in records:
         line = f"{record['name']}  {record['target']}  ({record['distribution'] or 'unknown'})"
         if "group" in record:
             line += f"  group={record['group']}"

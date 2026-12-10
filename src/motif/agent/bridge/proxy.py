@@ -16,7 +16,7 @@ from motif.agent.bridge.contract import (
 )
 from motif.agent.bridge.transport import MediatedHttp, bare_origin
 from motif.agent.core.checks import require_count
-from motif.agent.core.effects import MediatedContext
+from motif.agent.core.effects.outcome import MediatedContext
 from motif.agent.core.mediation.kernel import MediationDenied
 
 MODULE = "bridge/proxy.py"

@@ -12,7 +12,7 @@ from app_support import (
 )
 from motif.agent import App, Module, PostureRefused
 from motif.agent.app import SigningKeys
-from motif.agent.core.effects import InMemoryJournal
+from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
 from motif.agent.sdk import (

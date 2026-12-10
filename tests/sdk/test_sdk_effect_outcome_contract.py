@@ -12,13 +12,11 @@ from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwarg
 from motif.agent import App
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.core.digest import UnverifiableValue, exact_json, snapshot_of
-from motif.agent.core.effects import (
-    EffectOutcome,
-    IllegalTransition,
-    InMemoryJournal,
-    RecoveryMode,
-)
-from motif.agent.core.effects import ToolOutcomeUnconfirmed as CoreToolOutcomeUnconfirmed
+from motif.agent.core.effects.errors import IllegalTransition
+from motif.agent.core.effects.errors import ToolOutcomeUnconfirmed as CoreToolOutcomeUnconfirmed
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.outcome import EffectOutcome
+from motif.agent.core.effects.state import RecoveryMode
 from motif.agent.core.mediation.kernel import Operation
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.sdk import (
@@ -608,7 +606,7 @@ async def test_health_reports_a_closed_audit_sink() -> None:
 
 class RecordExists(IllegalTransition):
     def __init__(self, effect_id: str, journal_id: str, state: EffectState) -> None:
-        super().__init__("core/effects.py: effect: record exists")
+        super().__init__("core/effects/errors.py: effect: record exists")
         self.effect_id = effect_id
         self.journal_id = journal_id
         self.state = state

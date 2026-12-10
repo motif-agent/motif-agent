@@ -10,7 +10,9 @@ from typing import NoReturn
 from motif.agent.core.assurance.receipt import Diagnostic
 from motif.agent.core.assurance.registry import AssuranceRegistry, RegistryError
 from motif.agent.core.assurance.release import ReleasePolicy, dimensions_of
-from motif.agent.core.effects import EffectJournal, InMemoryJournal, JournalUnavailable
+from motif.agent.core.effects.errors import JournalUnavailable
+from motif.agent.core.effects.journal import EffectJournal
+from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.mediation.authorization import (
     ApprovalLedger,
     ApprovalRule,

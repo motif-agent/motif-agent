@@ -9,19 +9,20 @@ from typing import Any
 import pytest
 
 from motif.agent.core.digest import snapshot_of
-from motif.agent.core.effects import (
-    LEGAL_TRANSITIONS,
+from motif.agent.core.effects.errors import (
     DefinitelyNotExecuted,
-    EffectCertainty,
-    EffectJournal,
-    EffectMeta,
-    EffectOutcome,
     EffectRecordExists,
-    EffectState,
     IllegalTransition,
     JournalUnavailable,
+)
+from motif.agent.core.effects.journal import EffectJournal, EffectMeta
+from motif.agent.core.effects.managed import ManagedEffect
+from motif.agent.core.effects.outcome import EffectOutcome
+from motif.agent.core.effects.state import (
+    LEGAL_TRANSITIONS,
+    EffectCertainty,
+    EffectState,
     LookupResult,
-    ManagedEffect,
     RecoveryMode,
     certainty_of,
 )

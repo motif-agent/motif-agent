@@ -7,15 +7,10 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.effects import (
-    EffectJournal,
-    EffectMeta,
-    EffectState,
-    IllegalTransition,
-    InMemoryJournal,
-    JournalUnavailable,
-    RecoveryMode,
-)
+from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
+from motif.agent.core.effects.journal import EffectJournal, EffectMeta
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.ext.storage.persistence import FileEffectJournal
 from motif.agent.sdk import (

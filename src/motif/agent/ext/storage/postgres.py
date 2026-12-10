@@ -8,13 +8,12 @@ from contextlib import contextmanager
 from typing import Any
 
 from motif.agent.core.checks import require_count
-from motif.agent.core.effects import (
+from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
+from motif.agent.core.effects.journal import EffectMeta
+from motif.agent.core.effects.state import (
     LEGAL_TRANSITIONS,
     UNFINISHED_STATES,
-    EffectMeta,
     EffectState,
-    IllegalTransition,
-    JournalUnavailable,
     RecoveryMode,
 )
 from motif.agent.core.mediation.kernel import OperationKind

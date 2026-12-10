@@ -8,14 +8,10 @@ from pathlib import Path
 from typing import Any, Protocol, TypeAliasType, get_args, get_origin, get_type_hints
 
 from motif.agent.core.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
-from motif.agent.core.effects import (
-    EffectMeta,
-    EffectState,
-    IllegalTransition,
-    InMemoryJournal,
-    JournalWrite,
-    RecoveryMode,
-)
+from motif.agent.core.effects.errors import IllegalTransition
+from motif.agent.core.effects.journal import EffectMeta, JournalWrite
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.signing import hmac_matches, hmac_tag
 from motif.agent.ext.fileio import (

@@ -8,7 +8,8 @@ import pytest
 
 from app_support import TEST_PRINCIPAL, secure_kwargs
 from motif.agent import App
-from motif.agent.core.effects import EffectMeta, RecoveryMode
+from motif.agent.core.effects.journal import EffectMeta
+from motif.agent.core.effects.state import RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink
 from motif.agent.sdk import Context, Runtime, SdkError

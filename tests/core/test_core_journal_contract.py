@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from journal_contract import JournalContract, JournalHarness
-from motif.agent.core.effects import InMemoryJournal
+from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.ext.storage.persistence import FileEffectJournal
 
 

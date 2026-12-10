@@ -28,13 +28,10 @@ from motif.agent.core.assurance.release import (
 )
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.digest import Snapshot, exact_json, snapshot_of
-from motif.agent.core.effects import (
-    RESERVED_EFFECT_PREFIXES,
-    EffectOutcome,
-    EffectState,
-    GeneratedEffectId,
-    RetryNotSafe,
-)
+from motif.agent.core.effects.errors import RetryNotSafe
+from motif.agent.core.effects.ids import RESERVED_EFFECT_PREFIXES, GeneratedEffectId
+from motif.agent.core.effects.outcome import EffectOutcome
+from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.kernel import (
     MediationDenied,
     Operation,

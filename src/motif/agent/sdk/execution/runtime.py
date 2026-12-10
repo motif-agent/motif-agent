@@ -43,17 +43,11 @@ from motif.agent.core.audit import (
 )
 from motif.agent.core.checks import require_flag
 from motif.agent.core.digest import Snapshot, canonical_json, snapshot_of
-from motif.agent.core.effects import (
-    EffectCertainty,
-    EffectJournal,
-    EffectState,
-    IllegalTransition,
-    InMemoryJournal,
-    JournalUnavailable,
-    ManagedEffect,
-    RecoveryMode,
-    RetryNotSafe,
-)
+from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable, RetryNotSafe
+from motif.agent.core.effects.journal import EffectJournal
+from motif.agent.core.effects.managed import ManagedEffect
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.state import EffectCertainty, EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import (
     Adapter,
     Kernel,

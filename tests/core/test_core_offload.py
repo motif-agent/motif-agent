@@ -9,16 +9,11 @@ import pytest
 
 from forking_support import in_forked_child
 from motif.agent.core.digest import snapshot_of
-from motif.agent.core.effects import (
-    EffectMeta,
-    EffectState,
-    IllegalTransition,
-    InMemoryJournal,
-    JournalUnavailable,
-    LookupResult,
-    ManagedEffect,
-    RecoveryMode,
-)
+from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
+from motif.agent.core.effects.journal import EffectMeta
+from motif.agent.core.effects.managed import ManagedEffect
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.state import EffectState, LookupResult, RecoveryMode
 from motif.agent.core.mediation.kernel import Kernel, Operation, OperationKind
 from motif.agent.core.runs import forking
 from motif.agent.core.runs.offload import SerialThread, WorkAbandoned, serial_thread_for
@@ -172,7 +167,7 @@ async def test_journal_errors_from_the_writer_thread_reach_the_caller() -> None:
     journal = BlockingJournal()
     effects, key = managed(journal, echo)
     journal.fail_begin = OSError("disk full")
-    with pytest.raises(JournalUnavailable, match="core/effects.py: journal: disk full"):
+    with pytest.raises(JournalUnavailable, match="core/effects/access.py: journal: disk full"):
         await run_one(effects, key)
     journal.fail_begin = None
     assert await run_one(effects, key) is EffectState.CONFIRMED
@@ -317,7 +312,7 @@ async def test_an_abandoned_write_is_reported_as_journal_unavailable() -> None:
 
     journal = BlockingJournal()
     effects, key = managed(journal, echo)
-    effects._offload = Abandoning()
+    effects._access._offload = Abandoning()
     with pytest.raises(JournalUnavailable, match="queued before a fork") as caught:
         await effects.reconcile("e1", applied)
     assert isinstance(caught.value.__cause__, WorkAbandoned)
@@ -336,7 +331,8 @@ class UnreferencedBlockingJournal:
 
 def test_a_journal_without_weak_references_is_refused_rather_than_given_its_own_state() -> None:
     with pytest.raises(
-        TypeError, match="^core/effects.py: in_flight_for: journal must support weak references$"
+        TypeError,
+        match="^core/effects/registry.py: in_flight_for: journal must support weak references$",
     ):
         managed(UnreferencedJournal(), echo)  # type: ignore[arg-type]
     with pytest.raises(

@@ -6,7 +6,7 @@ from typing import Any, Literal
 from motif.agent.core.assurance.receipt import Verifier
 from motif.agent.core.assurance.registry import AssuranceRegistry
 from motif.agent.core.digest import UnverifiableValue, canonical_json, exact_json
-from motif.agent.core.effects import DefinitelyNotExecuted
+from motif.agent.core.effects.errors import DefinitelyNotExecuted
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
 from motif.agent.core.runs.clock import Clock
 from motif.agent.sdk.agents.nodes import node_spec_of, route_text

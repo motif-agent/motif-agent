@@ -9,13 +9,10 @@ import pytest
 
 from motif.agent import App
 from motif.agent.core.audit import AuditEventType
-from motif.agent.core.effects import (
-    EffectMeta,
-    EffectState,
-    IllegalTransition,
-    InMemoryJournal,
-    RecoveryMode,
-)
+from motif.agent.core.effects.errors import IllegalTransition
+from motif.agent.core.effects.journal import EffectMeta
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.ext.storage.persistence import FileEffectJournal

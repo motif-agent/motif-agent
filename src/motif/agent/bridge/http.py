@@ -2,7 +2,7 @@ import weakref
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from motif.agent.core.effects import MediatedContext
+from motif.agent.core.effects.outcome import MediatedContext
 from motif.agent.sdk.errors import SdkError
 
 if TYPE_CHECKING:

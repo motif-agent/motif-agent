@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from mcp import MCPError
 
-from motif.agent.core.effects import DefinitelyNotExecuted
+from motif.agent.core.effects.errors import DefinitelyNotExecuted
 from motif.agent.ext.integrations.mcp import CacheMode, McpConnection, mcp_toolset
 
 

@@ -17,7 +17,9 @@ from motif.agent.core.assurance.receipt import (
 from motif.agent.core.assurance.registry import AssuranceRegistry, RegistryError
 from motif.agent.core.assurance.release import Requirement
 from motif.agent.core.digest import snapshot_of
-from motif.agent.core.effects import EffectState, InMemoryJournal, ManagedEffect
+from motif.agent.core.effects.managed import ManagedEffect
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.kernel import (
     DeniedBeforeDispatch,
     Kernel,

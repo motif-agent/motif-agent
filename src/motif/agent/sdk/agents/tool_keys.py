@@ -4,7 +4,7 @@ import secrets
 from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, Any, Literal, cast, get_args
 
-from motif.agent.core.effects import (
+from motif.agent.core.effects.ids import (
     GENERATION_SEPARATOR,
     GLOBAL_EFFECT_PREFIX,
     RESERVED_EFFECT_PREFIXES,
@@ -12,8 +12,8 @@ from motif.agent.core.effects import (
     GeneratedEffectId,
     call_effect_prefix,
     effect_id_part,
-    effect_ids_for,
 )
+from motif.agent.core.effects.registry import effect_ids_for
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.security.config import EffectKeyRequired

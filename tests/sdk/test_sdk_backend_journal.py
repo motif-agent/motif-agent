@@ -8,15 +8,11 @@ import pytest
 
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.digest import UnverifiableValue
-from motif.agent.core.effects import (
-    EffectMeta,
-    EffectState,
-    IllegalTransition,
-    InMemoryJournal,
-    JournalUnavailable,
-    ManagedEffect,
-    RecoveryMode,
-)
+from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
+from motif.agent.core.effects.journal import EffectMeta
+from motif.agent.core.effects.managed import ManagedEffect
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.sdk import (
     AgentRegistry,

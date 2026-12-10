@@ -14,14 +14,10 @@ import psycopg
 import pytest
 
 from forking_support import in_forked_child
-from motif.agent.core.effects import (
-    EffectMeta,
-    EffectState,
-    IllegalTransition,
-    JournalUnavailable,
-    ManagedEffect,
-    RecoveryMode,
-)
+from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
+from motif.agent.core.effects.journal import EffectMeta
+from motif.agent.core.effects.managed import ManagedEffect
+from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.ext.storage import postgres as effects_postgres
 from motif.agent.ext.storage.postgres import SCHEMA_SQL, PostgresEffectJournal, create_schema

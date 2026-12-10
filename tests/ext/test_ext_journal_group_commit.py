@@ -12,15 +12,10 @@ import pytest
 
 from forking_support import in_forked_child
 from motif.agent.core.digest import canonical_json, digest_of_bytes, snapshot_of
-from motif.agent.core.effects import (
-    EffectMeta,
-    EffectState,
-    IllegalTransition,
-    JournalUnavailable,
-    JournalWrite,
-    ManagedEffect,
-    RecoveryMode,
-)
+from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
+from motif.agent.core.effects.journal import EffectMeta, JournalWrite
+from motif.agent.core.effects.managed import ManagedEffect
+from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import Kernel, Operation, OperationKind
 from motif.agent.core.runs.offload import SerialThread, WorkAbandoned, serial_thread_for
 from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
@@ -145,8 +140,8 @@ def test_only_the_refused_writes_of_a_batch_fail(tmp_path: Path) -> None:
         type(None),
         IllegalTransition,
     ]
-    assert str(outcomes[1]) == "core/effects.py: effect: 'same' already has a record"
-    assert str(outcomes[2]) == "core/effects.py: effect: 'old' already has a record"
+    assert str(outcomes[1]) == "core/effects/memory.py: effect: 'same' already has a record"
+    assert str(outcomes[2]) == "core/effects/memory.py: effect: 'old' already has a record"
     assert "'same' cannot go from intent_recorded to dispatched" in str(outcomes[3])
     assert "'old' cannot go from dispatched to authorized" in str(outcomes[7])
     assert journal.history("same") == (EffectState.INTENT_RECORDED,)

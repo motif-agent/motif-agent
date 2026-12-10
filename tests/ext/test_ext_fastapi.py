@@ -332,7 +332,7 @@ def raiser_of(error: Exception) -> Callable[[], Any]:
 
 
 async def test_audit_failure_run_not_active_and_unconfirmed_outcomes() -> None:
-    from motif.agent.core.effects import EffectState
+    from motif.agent.core.effects.state import EffectState
     from motif.agent.sdk.agents.decorators import ToolOutcomeUnconfirmed
     from motif.agent.sdk.audit.emitter import AuditWriteFailed
     from motif.agent.sdk.execution.lifecycle import RunNotActive

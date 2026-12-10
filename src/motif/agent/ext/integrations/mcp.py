@@ -12,7 +12,7 @@ from typing import Any, Literal, Protocol, Self
 
 from motif.agent.core.checks import require_count
 from motif.agent.core.digest import canonical_json
-from motif.agent.core.effects import DefinitelyNotExecuted
+from motif.agent.core.effects.errors import DefinitelyNotExecuted
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.sdk.errors import install_hint
 

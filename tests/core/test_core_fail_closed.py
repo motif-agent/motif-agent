@@ -7,7 +7,10 @@ from typing import Any
 import pytest
 
 from motif.agent.core.digest import JsonRefused, exact_json, snapshot_of, strict_json
-from motif.agent.core.effects import EffectState, InMemoryJournal, JournalUnavailable, ManagedEffect
+from motif.agent.core.effects.errors import JournalUnavailable
+from motif.agent.core.effects.managed import ManagedEffect
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.authorization import (
     ApprovalError,
     ApprovalLedger,

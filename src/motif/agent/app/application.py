@@ -25,7 +25,7 @@ from motif.agent.app.trace import development_trace, secure_trace
 from motif.agent.bridge.http import ProviderClients, attach
 from motif.agent.core.assurance.release import ReleaseResult
 from motif.agent.core.audit import AuditSink
-from motif.agent.core.effects import EffectJournal
+from motif.agent.core.effects.journal import EffectJournal
 from motif.agent.core.mediation.permission import PrincipalDirectory
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.policy.bundle import PolicyHolder

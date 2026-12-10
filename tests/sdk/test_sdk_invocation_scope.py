@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.core.effects import effect_ids_for
+from motif.agent.core.effects.registry import effect_ids_for
 from motif.agent.sdk import (
     MODEL_ACTION,
     Context,

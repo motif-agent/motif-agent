@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from mcp.types import TextContent
 
-from motif.agent.core.effects import DefinitelyNotExecuted
+from motif.agent.core.effects.errors import DefinitelyNotExecuted
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.ext.integrations.mcp import (
     MAX_LIST_PAGES,

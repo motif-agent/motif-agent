@@ -16,14 +16,13 @@ from motif.agent.core.audit import (
     TraceLink,
 )
 from motif.agent.core.digest import Snapshot
-from motif.agent.core.effects import (
+from motif.agent.core.effects.errors import (
     DefinitelyNotExecuted,
-    EffectCertainty,
-    EffectOutcome,
     EffectRecordExists,
-    EffectState,
     JournalUnavailable,
 )
+from motif.agent.core.effects.outcome import EffectOutcome
+from motif.agent.core.effects.state import EffectCertainty, EffectState
 from motif.agent.core.mediation.kernel import Adapter, MediationDenied, Operation, OperationKind
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.policy.layers import PolicyLayer

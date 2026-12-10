@@ -1,5 +1,4 @@
 import random
-import time
 
 import pytest
 
@@ -8,6 +7,7 @@ from motif.agent.blocks.chunk import chunk
 from motif.agent.blocks.chunk.service import chunks_of
 from motif.agent.blocks.document import ParsedDocument, ParsedPage
 from motif.agent.blocks.repository.search import Document
+from scaling import LINEAR_LIMIT, text_growth
 
 ARTICLE = (
     "환불 규정\n\n"
@@ -115,12 +115,12 @@ def test_chunk_invariants_hold_on_random_text(seed: int) -> None:
     assert visible <= covered(text, pieces)
 
 
-@pytest.mark.parametrize(
-    "text",
-    ["가" * 1_000_000, "a " * 500_000, "문장입니다. " * 150_000, "\n\n".join(["x" * 900] * 1000)],
-)
-def test_chunk_runs_in_linear_time_on_a_large_document(text: str) -> None:
-    started = time.perf_counter()
+def chunked(text: str) -> tuple[Document, ...]:
     pieces = chunks_of(text, "d", 1000, 200)
-    assert time.perf_counter() - started < 2.0
     assert pieces and all(len(piece.text) <= 1000 for piece in pieces)
+    return pieces
+
+
+@pytest.mark.parametrize("piece", ["가", "a ", "문장입니다. ", "x" * 900 + "\n\n"])
+def test_chunk_runs_in_linear_time_on_a_large_document(piece: str) -> None:
+    assert text_growth(chunked, piece, small=100_000) < LINEAR_LIMIT

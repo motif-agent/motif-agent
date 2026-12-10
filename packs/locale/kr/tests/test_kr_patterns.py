@@ -1,13 +1,9 @@
-import time
-
 import pytest
 
 from motif.agent.blocks import pii
 from motif.agent.blocks.pii.service import masked_text
 from motif.packs.kr.patterns import KOREAN_PATTERNS, PATTERNS
-
-BLOB_LENGTH = 200_000
-TIME_LIMIT_SECONDS = 2.0
+from scaling import LINEAR_LIMIT, text_growth
 
 
 def masked(text: str) -> str:
@@ -15,23 +11,24 @@ def masked(text: str) -> str:
 
 
 @pytest.mark.parametrize(
-    "blob",
+    ("piece", "prefix"),
     [
-        "1" * BLOB_LENGTH,
-        "010 " * (BLOB_LENGTH // 4),
-        "02 " * (BLOB_LENGTH // 3),
-        "+82-2-" * (BLOB_LENGTH // 6),
-        "123-45-" * (BLOB_LENGTH // 7),
-        "010 - " * (BLOB_LENGTH // 6),
-        "0" + " " * BLOB_LENGTH,
-        "1588" + " " * BLOB_LENGTH,
-        "880101" + "-" * BLOB_LENGTH,
+        ("1", ""),
+        ("010 ", ""),
+        ("02 ", ""),
+        ("+82-2-", ""),
+        ("123-45-", ""),
+        ("010 - ", ""),
+        (" ", "0"),
+        (" ", "1588"),
+        ("-", "880101"),
     ],
 )
-def test_korean_patterns_scan_a_long_blob_in_linear_time(blob: str) -> None:
-    started = time.perf_counter()
-    pii.detect(blob, PATTERNS)
-    assert time.perf_counter() - started < TIME_LIMIT_SECONDS
+def test_korean_patterns_scan_a_long_blob_in_linear_time(piece: str, prefix: str) -> None:
+    def scanned(blob: str) -> object:
+        return pii.detect(blob, PATTERNS)
+
+    assert text_growth(scanned, piece, prefix=prefix) < LINEAR_LIMIT
 
 
 @pytest.mark.parametrize(

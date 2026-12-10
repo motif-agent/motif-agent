@@ -1,4 +1,4 @@
-import time
+from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from types import ModuleType
@@ -7,9 +7,9 @@ import pytest
 
 from motif.packs.en import _tools, number, period, quantity
 from motif.packs.en import date as dates
+from scaling import LINEAR_LIMIT, text_growth
 
 TODAY = date(2026, 12, 6)
-TIME_LIMIT_SECONDS = 10
 THIRTY_DIGITS = "1" + "0" * 29
 TOO_MANY_DIGITS = "1" * 41
 
@@ -75,47 +75,54 @@ def test_module_constants_are_read_only(module: ModuleType) -> None:
     assert mutable == []
 
 
-ADVERSARIAL = 200_000
+@pytest.mark.parametrize(
+    ("piece", "prefix", "suffix"),
+    [
+        ("one ", "", ""),
+        ("a hundred and ", "", ""),
+        ("the one ", "", ""),
+        (" ", "about ", "5"),
+        ("nine hundred ninety-nine trillion ", "", ""),
+        ("1 million ", "", ""),
+        ("-", "", "5"),
+        (" ", "5", "or so"),
+        ("1,2", "", ""),
+        ("1", "", ""),
+        ("1.", "", ""),
+    ],
+)
+def test_extracting_from_adversarial_text_takes_linear_time(
+    piece: str, prefix: str, suffix: str
+) -> None:
+    assert text_growth(number.extract, piece, prefix=prefix, suffix=suffix) < LINEAR_LIMIT
+
+
+def refusing(read: Callable[[str], object]) -> Callable[[str], None]:
+    def refused(value: str) -> None:
+        with pytest.raises(ValueError):
+            read(value)
+
+    return refused
+
+
+def left_to_the_model(expression: str) -> None:
+    assert dates.resolve(expression, TODAY) is None
 
 
 @pytest.mark.parametrize(
-    "text",
+    ("read", "piece", "prefix", "suffix"),
     [
-        "one " * (ADVERSARIAL // 4),
-        "a hundred and " * (ADVERSARIAL // 14),
-        "the one " * (ADVERSARIAL // 8),
-        "about " + " " * ADVERSARIAL + "5",
-        "nine hundred ninety-nine trillion " * (ADVERSARIAL // 34),
-        "1 million " * (ADVERSARIAL // 10),
-        "-" * ADVERSARIAL + "5",
-        "5" + " " * ADVERSARIAL + "or so",
-        "1,2" * (ADVERSARIAL // 3),
-        "1" * ADVERSARIAL,
-        "1." * (ADVERSARIAL // 2),
+        (refusing(number.parse), " ", "1", "1"),
+        (refusing(number.parse), " ", "1", "x or so"),
+        (refusing(number.parse), "one ", "", ""),
+        (refusing(period.parse), " ", "1", "x"),
+        (refusing(period.parse), "1 day ", "", ""),
+        (refusing(quantity.parse), " ", "1", "1 kg"),
+        (refusing(lambda gap: quantity.parse(f"1{gap}sq{gap}ft")), " ", "", ""),
+        (left_to_the_model, " ", "in ", " days"),
     ],
 )
-def test_extracting_from_adversarial_text_takes_linear_time(text: str) -> None:
-    started = time.perf_counter()
-    number.extract(text)
-    assert time.perf_counter() - started < TIME_LIMIT_SECONDS
-
-
-def refused_quickly(function: object, text: str) -> None:
-    started = time.perf_counter()
-    with pytest.raises(ValueError):
-        function(text)  # type: ignore[operator]
-    assert time.perf_counter() - started < TIME_LIMIT_SECONDS
-
-
-def test_parsing_adversarial_text_takes_linear_time() -> None:
-    gap = " " * ADVERSARIAL
-    refused_quickly(number.parse, f"1{gap}1")
-    refused_quickly(number.parse, f"1{gap}x or so")
-    refused_quickly(number.parse, "one " * (ADVERSARIAL // 4))
-    refused_quickly(period.parse, f"1{gap}x")
-    refused_quickly(period.parse, "1 day " * (ADVERSARIAL // 6))
-    refused_quickly(quantity.parse, f"1{gap}1 kg")
-    refused_quickly(quantity.parse, f"1{gap}sq{gap}ft")
-    started = time.perf_counter()
-    assert dates.resolve(f"in {gap} days", TODAY) is None
-    assert time.perf_counter() - started < TIME_LIMIT_SECONDS
+def test_parsing_adversarial_text_takes_linear_time(
+    read: Callable[[str], object], piece: str, prefix: str, suffix: str
+) -> None:
+    assert text_growth(read, piece, prefix=prefix, suffix=suffix) < LINEAR_LIMIT

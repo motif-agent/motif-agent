@@ -1,4 +1,4 @@
-import time
+from functools import partial
 
 import pytest
 
@@ -9,10 +9,10 @@ from motif.agent.blocks.sql.policy import (
     statement_violations,
     violations,
 )
+from scaling import GROWTH, LINEAR_LIMIT, size_growth
 
 FUNCTION_NOT_ALLOWED = "function_not_allowed"
-CHAINED_TABLES = 4000
-TIME_LIMIT_SECONDS = 2.0
+CHAINED_TABLES = 250
 
 
 def policy(dialect: str, functions: frozenset[str] = frozenset()) -> SqlPolicy:
@@ -224,12 +224,17 @@ def chained_common_tables(count: int) -> str:
 
 def test_a_long_chain_of_common_tables_is_checked_in_linear_time() -> None:
     checked = policy("postgres")
-    statement = checked.resolved_dialect.parse(chained_common_tables(CHAINED_TABLES))[0]
-    assert statement is not None
-    started = time.perf_counter()
-    found = statement_violations(statement, checked)
-    assert time.perf_counter() - started < TIME_LIMIT_SECONDS
-    assert found == set()
+
+    def found(sql: str) -> set[str]:
+        statement = checked.resolved_dialect.parse(sql)[0]
+        assert statement is not None
+        return statement_violations(statement, checked)
+
+    assert found(chained_common_tables(CHAINED_TABLES * GROWTH)) == set()
+    assert (
+        size_growth(lambda times: partial(found, chained_common_tables(CHAINED_TABLES * times)))
+        < LINEAR_LIMIT
+    )
 
 
 @pytest.mark.parametrize(

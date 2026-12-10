@@ -1,9 +1,9 @@
-import time
 from decimal import Decimal
 
 import pytest
 
 from motif.packs.ko import _number_sino, number
+from scaling import LINEAR_LIMIT, text_growth
 
 
 @pytest.mark.parametrize(
@@ -257,26 +257,24 @@ def test_extract_skips_absurdly_long_numbers() -> None:
 
 
 @pytest.mark.parametrize(
-    "text",
+    ("piece", "suffix"),
     [
-        "삼" * 200_000,
-        "12345 " * 33_334,
-        "1" * 200_000,
-        "3억" * 100_000,
-        "약 " * 100_000,
-        "-" * 200_000 + "5",
-        "열 " * 100_000,
-        "1,0" * 100_000,
-        "만 " * 100_000,
-        "일십백천만" * 40_000,
-        "제" * 200_000 + "3",
-        "1조 2천억 3만 " * 20_000,
+        ("삼", ""),
+        ("12345 ", ""),
+        ("1", ""),
+        ("3억", ""),
+        ("약 ", ""),
+        ("-", "5"),
+        ("열 ", ""),
+        ("1,0", ""),
+        ("만 ", ""),
+        ("일십백천만", ""),
+        ("제", "3"),
+        ("1조 2천억 3만 ", ""),
     ],
 )
-def test_extract_is_fast_on_long_adversarial_input(text: str) -> None:
-    started = time.perf_counter()
-    number.extract(text)
-    assert time.perf_counter() - started < 10
+def test_extract_is_fast_on_long_adversarial_input(piece: str, suffix: str) -> None:
+    assert text_growth(number.extract, piece, suffix=suffix) < LINEAR_LIMIT
 
 
 @pytest.mark.parametrize(

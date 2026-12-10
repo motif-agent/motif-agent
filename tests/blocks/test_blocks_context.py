@@ -1,5 +1,5 @@
 import random
-import time
+from functools import partial
 
 import pytest
 
@@ -11,6 +11,7 @@ from motif.agent.blocks.context import (
 )
 from motif.agent.blocks.context.service import packed
 from motif.agent.blocks.repository.search import Document
+from scaling import GROWTH, LINEAR_LIMIT, size_growth
 
 RANKED = (
     Document("a", "환불은 7일 이내", 0.9),
@@ -106,8 +107,11 @@ def test_context_pack_never_exceeds_the_budget_and_accounts_for_every_document(s
 
 
 def test_context_pack_scales_to_many_candidates() -> None:
-    documents = [Document(f"d{n}", f"문서 {n} 본문 " * 20) for n in range(50_000)]
-    started = time.perf_counter()
+    documents = [Document(f"d{n}", f"문서 {n} 본문 " * 20) for n in range(20_000)]
     result = packed(documents, 100_000, len, 0, None)
-    assert time.perf_counter() - started < 2.0
     assert result.documents and result.used <= 100_000
+    each = len(documents) // GROWTH
+    assert (
+        size_growth(lambda times: partial(packed, documents[: each * times], 100_000, len, 0, None))
+        < LINEAR_LIMIT
+    )

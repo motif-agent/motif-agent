@@ -1,4 +1,4 @@
-.PHONY: lint typecheck test coverage quality build dist-check release-check mutation bench
+.PHONY: lint typecheck test test-fast coverage quality build dist-check release-check mutation bench
 
 lint:
 	uv run ruff check src tests scripts $(wildcard packs)
@@ -16,6 +16,9 @@ typecheck:
 
 test:
 	uv run pytest --cov --cov-report=term --durations=10
+
+test-fast:
+	uv run pytest -q -n auto -p no:randomly
 
 coverage: test
 

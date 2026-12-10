@@ -368,6 +368,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 여러 파일이 쓰는 가짜 객체는 `tests/*_fakes.py`에, 실행 도구는 `tests/*_support.py`에 둡니다. 여러 구현이 같이 통과해야 하는 계약은 `tests/*_contract.py`에 클래스로 둡니다(예: `JournalContract`).
 - 비동기 테스트는 그냥 `async def test_...`로 씁니다(`asyncio_mode = "auto"`). `unittest.mock` 대신 가짜 객체와 `monkeypatch`를 씁니다.
 - 오류는 `pytest.raises(..., match=...)`로 메시지까지 확인합니다. 에러 경로마다 테스트를 둡니다.
+- 테스트는 프로세스 병렬 실행(`make test-fast`)에서도 통과해야 합니다. 파일은 `tmp_path`에 쓰고, 서버는 0번 포트로 열고, 환경 변수와 전역 상태는 `monkeypatch`로 바꿉니다.
 - 테스트에서 네트워크를 쓰지 않습니다. 외부 연동은 가짜 transport로 시험합니다. 실제 서비스는 환경 변수(`MOTIF_TEST_POSTGRES_DSN`)가 있을 때만 실행하고, CI의 별도 작업에서 돌립니다.
 - 기대값은 근사가 아니라 정확한 값으로 적습니다.
 - 커버리지 기준:
@@ -425,6 +426,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | `make lint` | `ruff check`, `ruff format --check`(src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_shape` → `check_wording` → `vulture`(죽은 코드) |
 | `make typecheck` | `mypy`(strict) |
 | `make test` | `pytest --cov --cov-report=term --durations=10`(tests와 packs 전체, 커버리지 85%, 가장 느린 테스트 10개 표시) |
+| `make test-fast` | `pytest -q -n auto -p no:randomly`(`pytest-xdist`로 CPU 수만큼 프로세스를 나눠 실행, 커버리지 없음). 개발 중 빠른 확인용이고, `make quality`와 CI는 `make test`를 씁니다 |
 | `make quality` | lint + typecheck + test |
 | `make build` | `dist/`를 지우고 `uv build --all-packages -o dist` |
 | `make dist-check` | build → `twine check --strict dist/*` → `check_dist.py --extras --install` |

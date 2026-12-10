@@ -38,7 +38,7 @@ def valid_source(source: bytes, media_type: str, accepted: frozenset[str] = MEDI
 def parsed_document(source: bytes, response: Mapping[str, Any]) -> ParsedDocument:
     entries = response.get("pages")
     if not isinstance(entries, list) or not 1 <= len(entries) <= MAX_PAGES:
-        raise ParseResponseInvalid(f"{MODULE}: pages: must contain 1 to 100 entries")
+        raise ParseResponseInvalid(f"{MODULE}: pages: must contain 1 to {MAX_PAGES} entries")
     pages: list[ParsedPage] = []
     for number, entry in enumerate(entries, start=1):
         if not isinstance(entry, dict) or type(entry.get("number")) is not int:

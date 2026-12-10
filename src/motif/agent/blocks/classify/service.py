@@ -5,13 +5,14 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Literal
 
-from motif.agent.blocks.common import BlockInvalid, comparable
+from motif.agent.blocks.common import BlockInvalid, comparable, require_compilable, require_text
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
     embed_texts,
     object_schema,
     read_within_attempts,
+    require_attempts,
     unit_confidence,
 )
 from motif.agent.sdk import Context
@@ -73,6 +74,44 @@ class Classification:
             ],
             "decided_by": self.decided_by,
         }
+
+
+def labels_of(module: str, labels: Sequence[Label | str]) -> tuple[Label, ...]:
+    if isinstance(labels, str):
+        raise ValueError(f"{module}: labels: must be a sequence, not one string")
+    return tuple(Label(label) if isinstance(label, str) else label for label in labels)
+
+
+def require_consistent_arguments(
+    module: str,
+    texts: Sequence[str | Mapping[str, Any]],
+    labels: Sequence[Label],
+    rules: Rules | None,
+    model: ModelProvider | None,
+    prompt: str | None,
+    attempts: int,
+) -> None:
+    for text in texts:
+        if isinstance(text, str):
+            require_text(module, "text", text)
+    names = [label.name for label in labels]
+    if not names:
+        raise ValueError(f"{module}: labels: must not be empty")
+    if len({comparable(name) for name in names}) != len(names):
+        raise ValueError(f"{module}: labels: names must be unique")
+    if rules is not None and not set(rules) <= set(names):
+        raise ValueError(f"{module}: rules: name a label that is not a candidate")
+    if rules is not None:
+        require_compilable(rules, f"{module}: rules: label")
+    if rules is not None and not all(isinstance(text, str) for text in texts):
+        raise ValueError(f"{module}: text: rules need a string input")
+    if prompt is not None and model is None:
+        raise ValueError(f"{module}: prompt: is only used with a model")
+    require_attempts(attempts, module)
+
+
+def no_method(module: str) -> ValueError:
+    return ValueError(f"{module}: method: give rules, an embedder, or a model")
 
 
 def classify_by_rules(
@@ -152,7 +191,7 @@ async def classify_by_model(
     model: ModelProvider,
     subject: Any,
     labels: Sequence[Label],
-    prompt: str,
+    prompt: str | None,
     *,
     multiple: bool,
     attempts: int,

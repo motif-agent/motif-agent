@@ -3,15 +3,18 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from motif.agent.blocks.batch.service import classify_by_model
-from motif.agent.blocks.classify.block import labels_of, no_method, require_consistent_arguments
 from motif.agent.blocks.classify.service import (
     Choice,
     Classification,
     Label,
     Rules,
     classify_by_rules,
+    labels_of,
+    no_method,
+    require_consistent_arguments,
 )
 from motif.agent.blocks.repository.model import ModelProvider
+from motif.agent.core.checks import require_count
 from motif.agent.core.digest import canonical_json
 from motif.agent.sdk import Context, block
 
@@ -46,12 +49,12 @@ async def classify(
     attempts: int = 1,
     batch_size: int | None = None,
 ) -> tuple[Classification, ...]:
-    labels = labels_of(labels)
-    require_consistent_arguments(texts, labels, rules, model, prompt, attempts)
+    labels = labels_of(MODULE, labels)
+    require_consistent_arguments(MODULE, texts, labels, rules, model, prompt, attempts)
     if rules is None and model is None:
-        raise no_method()
-    if batch_size is not None and (isinstance(batch_size, bool) or batch_size < 1):
-        raise ValueError(f"{MODULE}: batch_size: must be at least 1")
+        raise no_method(MODULE)
+    if batch_size is not None:
+        require_count(MODULE, "batch_size", batch_size, at_least=1)
     matched = [
         classify_by_rules(text, labels, rules, multiple=False)
         if rules is not None and isinstance(text, str)
@@ -66,9 +69,7 @@ async def classify(
     answered: dict[str, tuple[Choice, ...]] = {}
     for batch in batches(list(remaining), batch_size):
         subjects = [remaining[key] for key in batch]
-        choices = await classify_by_model(
-            ctx, model, subjects, labels, prompt or "", attempts=attempts
-        )
+        choices = await classify_by_model(ctx, model, subjects, labels, prompt, attempts=attempts)
         answered.update(zip(batch, choices, strict=True))
     return tuple(
         Classification(choices, "rules")

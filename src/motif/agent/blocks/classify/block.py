@@ -9,47 +9,16 @@ from motif.agent.blocks.classify.service import (
     classify_by_embedding,
     classify_by_model,
     classify_by_rules,
+    labels_of,
+    no_method,
+    require_consistent_arguments,
 )
-from motif.agent.blocks.common import comparable, require_compilable, require_text
-from motif.agent.blocks.repository.model import ModelProvider, require_attempts
+from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/classify/block.py"
 
 DECIDED_BY = "decided_by"
-
-
-def labels_of(labels: Sequence[Label | str]) -> tuple[Label, ...]:
-    if isinstance(labels, str):
-        raise ValueError(f"{MODULE}: labels: must be a sequence, not one string")
-    return tuple(Label(label) if isinstance(label, str) else label for label in labels)
-
-
-def require_consistent_arguments(
-    texts: Sequence[str | Mapping[str, Any]],
-    labels: Sequence[Label],
-    rules: Rules | None,
-    model: ModelProvider | None,
-    prompt: str | None,
-    attempts: int,
-) -> None:
-    for text in texts:
-        if isinstance(text, str):
-            require_text(MODULE, "text", text)
-    names = [label.name for label in labels]
-    if not names:
-        raise ValueError(f"{MODULE}: labels: must not be empty")
-    if len({comparable(name) for name in names}) != len(names):
-        raise ValueError(f"{MODULE}: labels: names must be unique")
-    if rules is not None and not set(rules) <= set(names):
-        raise ValueError(f"{MODULE}: rules: name a label that is not a candidate")
-    if rules is not None:
-        require_compilable(rules, f"{MODULE}: rules: label")
-    if rules is not None and not all(isinstance(text, str) for text in texts):
-        raise ValueError(f"{MODULE}: text: rules need a string input")
-    if prompt is not None and model is None:
-        raise ValueError(f"{MODULE}: prompt: is only used with a model")
-    require_attempts(attempts, MODULE)
 
 
 def require_comparable_vectors(label_vectors: LabelVectors, labels: Sequence[Label]) -> None:
@@ -93,10 +62,6 @@ def require_consistent_embedding(
         )
 
 
-def no_method() -> ValueError:
-    return ValueError(f"{MODULE}: method: give rules, an embedder, or a model")
-
-
 @block(
     role="classify",
     description="Choose among candidate labels (intent, sentiment, out-of-scope detection)",
@@ -115,8 +80,8 @@ async def classify(
     multiple: bool = False,
     attempts: int = 1,
 ) -> Classification:
-    labels = labels_of(labels)
-    require_consistent_arguments((text,), labels, rules, model, prompt, attempts)
+    labels = labels_of(MODULE, labels)
+    require_consistent_arguments(MODULE, (text,), labels, rules, model, prompt, attempts)
     require_consistent_embedding(
         text, labels, embedder, label_vectors, minimum_similarity, multiple
     )
@@ -139,9 +104,9 @@ async def classify(
             ctx.annotate(DECIDED_BY, "embedding")
             return Classification(similar, "embedding")
     if model is None:
-        raise no_method()
+        raise no_method(MODULE)
     answered = await classify_by_model(
-        ctx, model, text, labels, prompt or "", multiple=multiple, attempts=attempts
+        ctx, model, text, labels, prompt, multiple=multiple, attempts=attempts
     )
     ctx.annotate(DECIDED_BY, "model")
     return Classification(answered, "model")

@@ -38,8 +38,8 @@ async def merge(
     weights: Sequence[float] | None = None,
 ) -> tuple[Document, ...]:
     require_count(MODULE, "k", k, at_least=1)
-    if limit is not None and limit < 1:
-        raise ValueError(f"{MODULE}: limit: must be at least 1")
+    if limit is not None:
+        require_count(MODULE, "limit", limit, at_least=1)
     if not all(isinstance(document, Document) for ranking in rankings for document in ranking):
         raise ValueError(f"{MODULE}: rankings: every item must be a Document")
     return fuse_by_reciprocal_rank(rankings, k, exact_weights(weights, rankings))[:limit]

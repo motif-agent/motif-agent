@@ -7,7 +7,7 @@ from motif.agent.blocks.citations import (
     comparable_documents,
     evidence_documents,
 )
-from motif.agent.blocks.common import part_of
+from motif.agent.blocks.common import EVIDENCE_CONFLICT, EVIDENCE_MISSING, part_of
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
@@ -56,9 +56,9 @@ class CitationVerifier:
         try:
             given = evidence_documents(snapshot.value for snapshot in evidence)
         except EvidenceConflict:
-            return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_conflict"),))
+            return VerificationResult(Verdict.UNKNOWN, (Diagnostic(EVIDENCE_CONFLICT),))
         if self._documents is None and not given:
-            return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_missing"),))
+            return VerificationResult(Verdict.UNKNOWN, (Diagnostic(EVIDENCE_MISSING),))
         documents = comparable_documents({**given, **(self._documents or {})})
         diagnostics = [
             diagnostic
@@ -106,7 +106,7 @@ class GroundingVerifier:
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
         if not evidence:
-            return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_missing"),))
+            return VerificationResult(Verdict.UNKNOWN, (Diagnostic(EVIDENCE_MISSING),))
         judged = {
             "subject": part_of(subject.value, self._field),
             "evidence": [snapshot.value for snapshot in evidence],

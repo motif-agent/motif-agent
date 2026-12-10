@@ -55,7 +55,7 @@ async def classify_by_model(
     model: ModelProvider,
     subjects: Sequence[Any],
     labels: Sequence[Label],
-    prompt: str,
+    prompt: str | None,
     *,
     attempts: int,
 ) -> tuple[tuple[Choice, ...], ...]:

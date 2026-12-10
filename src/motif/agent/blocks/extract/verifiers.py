@@ -2,11 +2,13 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from motif.agent.blocks.citations import EvidenceConflict, evidence_documents
-from motif.agent.blocks.common import part_of
+from motif.agent.blocks.common import EVIDENCE_CONFLICT, EVIDENCE_MISSING, part_of
 from motif.agent.core.checks import is_count
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
 
 EVIDENCE_ID = "evidence_id"
+ENTITIES_MISSING = "entities_missing"
+SPAN_NOT_IN_SOURCE = "span_not_in_source"
 
 
 def is_entity(value: Any) -> bool:
@@ -50,16 +52,14 @@ class SpanInSourceVerifier:
         released = subject.value
         entities = part_of(released, self._field)
         if not isinstance(entities, list) or not all(is_entity(entity) for entity in entities):
-            return VerificationResult(Verdict.FAIL, (Diagnostic("entities_missing", self._field),))
+            return VerificationResult(Verdict.FAIL, (Diagnostic(ENTITIES_MISSING, self._field),))
         if self._source_field is None:
             return self._checked_against_evidence(entities, evidence)
         source = part_of(released, self._source_field)
         if not isinstance(source, str):
-            return VerificationResult(Verdict.FAIL, (Diagnostic("entities_missing", self._field),))
+            return VerificationResult(Verdict.FAIL, (Diagnostic(ENTITIES_MISSING, self._field),))
         if not all(lies_in(source, entity) for entity in entities):
-            return VerificationResult(
-                Verdict.FAIL, (Diagnostic("span_not_in_source", self._field),)
-            )
+            return VerificationResult(Verdict.FAIL, (Diagnostic(SPAN_NOT_IN_SOURCE, self._field),))
         return VerificationResult(Verdict.PASS)
 
     def _checked_against_evidence(
@@ -68,11 +68,11 @@ class SpanInSourceVerifier:
         try:
             sources = evidence_documents(snapshot.value for snapshot in evidence)
         except EvidenceConflict:
-            return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_conflict"),))
+            return VerificationResult(Verdict.UNKNOWN, (Diagnostic(EVIDENCE_CONFLICT),))
         if not sources:
-            return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_missing"),))
+            return VerificationResult(Verdict.UNKNOWN, (Diagnostic(EVIDENCE_MISSING),))
         misplaced = [
-            Diagnostic("span_not_in_source", f"{self._field}[{index}]")
+            Diagnostic(SPAN_NOT_IN_SOURCE, f"{self._field}[{index}]")
             for index, entity in enumerate(entities)
             if not lies_in_evidence(sources, entity)
         ]

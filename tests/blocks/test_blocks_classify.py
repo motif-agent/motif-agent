@@ -375,12 +375,12 @@ async def test_batch_classify_refuses_inconsistent_arguments() -> None:
 
 async def test_classify_refuses_text_over_the_character_limit() -> None:
     long = "x" * (MAX_TEXT_CHARS + 1)
-    limit = f"^blocks/classify/block.py: text: must not exceed {MAX_TEXT_CHARS} characters$"
+    limit = f": text: must not exceed {MAX_TEXT_CHARS} characters$"
     model = scripted({"results": []})
     async with running(model.provider) as ctx:
-        with pytest.raises(ValueError, match=limit):
+        with pytest.raises(ValueError, match=f"^blocks/classify/block.py{limit}"):
             await classify(ctx, long, LABELS, rules=RULES)
-        with pytest.raises(ValueError, match=limit):
+        with pytest.raises(ValueError, match=f"^blocks/batch/block.py{limit}"):
             await batch.classify(ctx, ["a", long], LABELS, model=model.provider)
     assert model.calls == 0
 

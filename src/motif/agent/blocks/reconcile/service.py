@@ -31,7 +31,8 @@ class Reconciliation:
         return not (self.mismatched or self.only_left or self.only_right or self.duplicated)
 
 
-def exact_number(value: Any) -> Decimal | None:
+def decimal_of(value: Any) -> Decimal | None:
+    """A float is read by its shortest repr; None when the value is not a finite number."""
     if isinstance(value, bool) or not isinstance(value, int | float | str | Decimal):
         return None
     try:
@@ -41,13 +42,30 @@ def exact_number(value: Any) -> Decimal | None:
     return number if number.is_finite() else None
 
 
+def keys_of(module: str, key: str | Sequence[str]) -> tuple[str, ...]:
+    names = (key,) if isinstance(key, str) else tuple(key)
+    if not names or not all(isinstance(name, str) and name for name in names):
+        raise ValueError(f"{module}: key: name at least one field")
+    return names
+
+
+def tolerances_of(module: str, tolerance: Mapping[str, Number] | None) -> dict[str, Decimal]:
+    exact: dict[str, Decimal] = {}
+    for name, value in (tolerance or {}).items():
+        number = decimal_of(value)
+        if number is None or number < 0:
+            raise ValueError(f"{module}: tolerance: '{name}' must be a non-negative number")
+        exact[name] = number
+    return exact
+
+
 def is_number(value: Any) -> bool:
     return isinstance(value, int | float | Decimal) and not isinstance(value, bool)
 
 
 def agrees(left: Any, right: Any, tolerance: Decimal | None) -> bool:
     if tolerance is not None or (is_number(left) and is_number(right)):
-        one, other = exact_number(left), exact_number(right)
+        one, other = decimal_of(left), decimal_of(right)
         if one is not None and other is not None:
             return abs(one - other) <= (tolerance or Decimal(0))
     return type(left) is type(right) and bool(left == right)

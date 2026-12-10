@@ -1,11 +1,14 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from motif.agent.blocks.common import part_of
-from motif.agent.blocks.reconcile.block import keys_of, tolerances_of
-from motif.agent.blocks.reconcile.service import Number, reconciled
+from motif.agent.blocks.common import EVIDENCE_MISSING, part_of
+from motif.agent.blocks.reconcile.service import Number, keys_of, reconciled, tolerances_of
 from motif.agent.core.values import json_value
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
+
+MODULE = "blocks/reconcile/verifiers.py"
+
+EVIDENCE_NOT_RECORDS = "evidence_not_records"
 
 
 class ReconciliationVerifier:
@@ -23,25 +26,25 @@ class ReconciliationVerifier:
     ) -> None:
         self.dimension_id = dimension_id
         self.verifier_id = verifier_id
-        self._key = keys_of(key)
+        self._key = keys_of(MODULE, key)
         self._fields = None if fields is None else tuple(fields)
-        self._tolerances = tolerances_of(tolerance)
+        self._tolerances = tolerances_of(MODULE, tolerance)
         self._field = field
 
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
         if len(evidence) != 2:
-            return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_missing"),))
+            return VerificationResult(Verdict.UNKNOWN, (Diagnostic(EVIDENCE_MISSING),))
         left, right = (snapshot.value for snapshot in evidence)
         if not self._record_lists(left, right):
-            return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_not_records"),))
+            return VerificationResult(Verdict.UNKNOWN, (Diagnostic(EVIDENCE_NOT_RECORDS),))
         try:
             expected = json_value(
                 reconciled(left, right, self._key, self._fields, self._tolerances)
             )
         except (ValueError, TypeError, ArithmeticError):
-            return VerificationResult(Verdict.UNKNOWN, (Diagnostic("evidence_not_records"),))
+            return VerificationResult(Verdict.UNKNOWN, (Diagnostic(EVIDENCE_NOT_RECORDS),))
         claimed = part_of(subject.value, self._field)
         if claimed != expected:
             return VerificationResult(

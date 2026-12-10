@@ -2,9 +2,12 @@ import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import Any
 
-from motif.agent.sdk import SdkError
+from motif.agent.sdk import Diagnostic, SdkError, Verdict, VerificationResult
 
 MAX_TEXT_CHARS = 1_000_000
+EVIDENCE_CONFLICT = "evidence_conflict"
+EVIDENCE_MISSING = "evidence_missing"
+FIELD_MISSING = "field_missing"
 
 
 class BlockInvalid(SdkError): ...
@@ -30,6 +33,12 @@ def has_part(value: Any, field: str) -> bool:
 
 def missing_fields(value: Any, fields: Iterable[str] | None) -> list[str]:
     return [field for field in fields or () if not has_part(value, field)]
+
+
+def unchecked(fields: Iterable[str]) -> VerificationResult:
+    return VerificationResult(
+        Verdict.UNKNOWN, tuple(Diagnostic(FIELD_MISSING, field) for field in fields)
+    )
 
 
 def float_of(value: object) -> float | None:

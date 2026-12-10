@@ -21,10 +21,10 @@ class RerankResponseInvalid(ResponseInvalid): ...
 
 def valid_documents(query: str, documents: Sequence[Document], limit: int) -> None:
     if not isinstance(query, str) or not query.strip() or len(query) > MAX_QUERY_CHARS:
-        raise ValueError(f"{MODULE}: query: must be 1 to 4096 characters")
+        raise ValueError(f"{MODULE}: query: must be 1 to {MAX_QUERY_CHARS} characters")
     require_count(MODULE, "limit", limit, at_least=1)
     if len(documents) > MAX_DOCUMENTS:
-        raise ValueError(f"{MODULE}: documents: at most 100 documents")
+        raise ValueError(f"{MODULE}: documents: at most {MAX_DOCUMENTS} documents")
     if any(
         not isinstance(item, Document)
         or not item.id

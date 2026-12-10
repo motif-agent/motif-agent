@@ -83,10 +83,15 @@ async def test_injection_with_an_absent_field_skips_the_judge() -> None:
 
 
 @pytest.mark.parametrize(
-    "subject", [{"amex": 378282246310005}, {"card": 1234567890123456}, {"kim@example.com": "x"}]
+    "subject", [{"amex": 378282246310005}, {"card": 4111111111111111}, {"kim@example.com": "x"}]
 )
 async def test_pii_in_numbers_and_keys_is_found(subject: Any) -> None:
     assert await verdict_of(PiiVerifier("pii"), subject) is Verdict.FAIL
+
+
+@pytest.mark.parametrize("subject", [{"barcode": 8801043014809}, {"8801043014809": "x"}])
+async def test_pii_verifier_passes_a_number_the_mask_leaves(subject: Any) -> None:
+    assert await verdict_of(PiiVerifier("pii"), subject) is Verdict.PASS
 
 
 async def test_pii_with_an_absent_field_is_not_a_pass() -> None:

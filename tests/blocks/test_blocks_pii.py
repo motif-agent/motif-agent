@@ -62,19 +62,29 @@ def test_default_patterns_find_pii_of_any_country(text: str, expected: str) -> N
     [
         ("9999 888888 77777", "[card_number]"),
         ("9999-888888-7777", "[card_number]"),
-        ("1234567890123456", "[card_number]"),
+        ("1234 5678 9012 3456", "[card_number]"),
         ("1234 5678 9012 3456 789", "[card_number]"),
-        ("1234567890123", "[card_number]"),
-        ("8801043014809", "[card_number]"),
-        ("12345678901234", "[card_number]"),
-        ("12345678901234567", "[card_number]"),
-        ("123456789012345678", "[card_number]"),
-        ("1234567890123456789", "[card_number]"),
         ("1234.5678.9012.3456", "[card_number]"),
         ("1234.5678.9012.3456.789", "[card_number]"),
         ("3782.822463.10005", "[card_number]"),
         ("3056.930902.5904", "[card_number]"),
-        ("카드번호1234567890123456입니다", "카드번호[card_number]입니다"),
+        ("4111111111111111", "[card_number]"),
+        ("4222222222222", "[card_number]"),
+        ("30569309025904", "[card_number]"),
+        ("378282246310005", "[card_number]"),
+        ("4111111111111111110", "[card_number]"),
+        ("４１１１１１１１１１１１１１１１", "[card_number]"),
+        ("카드번호4111111111111111입니다", "카드번호[card_number]입니다"),
+        ("1234567890123456", "1234567890123456"),
+        ("1234567890123", "1234567890123"),
+        ("8801043014809", "8801043014809"),
+        ("1765432109876", "1765432109876"),
+        ("9001011234567", "9001011234567"),
+        ("12345678901234", "12345678901234"),
+        ("12345678901234567", "12345678901234567"),
+        ("123456789012345678", "123456789012345678"),
+        ("1234567890123456789", "1234567890123456789"),
+        ("4111111111111112", "4111111111111112"),
         ("123456789012", "123456789012"),
         ("12345678901234567890", "12345678901234567890"),
         ("1234 5678 9012", "1234 5678 9012"),
@@ -83,7 +93,7 @@ def test_default_patterns_find_pii_of_any_country(text: str, expected: str) -> N
         ("1234-5678-9012-34567", "1234-5678-9012-34567"),
     ],
 )
-def test_the_default_card_pattern_follows_lengths_and_groupings_not_issuers(
+def test_the_default_card_pattern_follows_groupings_and_the_luhn_check_not_issuers(
     text: str, expected: str
 ) -> None:
     assert masked(text) == expected
@@ -104,3 +114,10 @@ def test_patterns_find_full_width_and_other_script_digits_and_mask_the_original(
 
     findings = detect(text, {"code": (r"(?<![0-9])[0-9]{3}-[0-9]{4}(?![0-9])",)})
     assert masked_text(text, findings, "[{kind}]") == expected
+
+
+def test_the_luhn_check_applies_only_to_the_card_number_kind() -> None:
+    assert pii.detect("8801043014809", {"barcode": (r"[0-9]{13}",)}) == (
+        pii.PiiFinding("barcode", 0, 13),
+    )
+    assert pii.detect("8801043014809", {"card_number": (r"[0-9]{13}",)}) == ()

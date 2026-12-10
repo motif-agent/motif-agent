@@ -62,6 +62,8 @@ def test_decimals_and_dates_keep_their_exact_value(amount: Decimal, day: date) -
     assert converted["day"] == day.isoformat()
     read = Decimal(converted["amount"])
     assert read == amount
-    assert "E" not in converted["amount"] or abs(amount.as_tuple().exponent) > 1000
-    if amount.as_tuple().exponent <= 0:
+    exponent = amount.as_tuple().exponent
+    assert isinstance(exponent, int)
+    assert "E" not in converted["amount"] or abs(exponent) > 1000
+    if exponent <= 0:
         assert read.as_tuple() == amount.as_tuple()

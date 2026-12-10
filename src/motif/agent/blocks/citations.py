@@ -1,6 +1,7 @@
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping
+from types import MappingProxyType
 from typing import Any
 
 MODULE = "blocks/citations.py"
@@ -12,6 +13,23 @@ QUOTE_TOO_SHORT = "quote_too_short"
 QUOTE_MISMATCH = "quote_mismatch"
 JOINING_SCRIPTS = frozenset({"LATIN", "GREEK", "CYRILLIC"})
 SCRIPT_NAME_WORDS = 2
+FULL_WIDTH_FIRST = 0xFF01
+FULL_WIDTH_LAST = 0xFF5E
+FULL_WIDTH_OFFSET = 0xFEE0
+SINGLE_QUOTES = "\u2018\u2019\u201a\u201b"
+DOUBLE_QUOTES = "\u201c\u201d\u201e\u201f"
+QUOTE_FOLD: Mapping[int, str] = MappingProxyType(
+    {
+        **{
+            code: chr(code - FULL_WIDTH_OFFSET)
+            for code in range(FULL_WIDTH_FIRST, FULL_WIDTH_LAST + 1)
+        },
+        **dict.fromkeys(map(ord, SINGLE_QUOTES), "'"),
+        **dict.fromkeys(map(ord, DOUBLE_QUOTES), '"'),
+        ord("\u3000"): " ",
+        ord("\u2026"): "...",
+    }
+)
 
 
 class EvidenceConflict(ValueError): ...
@@ -25,8 +43,13 @@ def is_substantial(quote: str) -> bool:
     return len(WORD_CHARACTER.findall(quote)) >= MINIMUM_QUOTE_WORD_CHARACTERS
 
 
+def quotable_text(text: str) -> str:
+    """``comparable_text`` with full-width ASCII, curly quotes and the ellipsis folded."""
+    return comparable_text(text.translate(QUOTE_FOLD))
+
+
 def comparable_documents(documents: Mapping[str, str]) -> dict[str, str]:
-    return {identifier: comparable_text(text) for identifier, text in documents.items()}
+    return {identifier: quotable_text(text) for identifier, text in documents.items()}
 
 
 def citation_problem(evidence_id: str, quote: str, documents: Mapping[str, str]) -> str | None:
@@ -34,7 +57,7 @@ def citation_problem(evidence_id: str, quote: str, documents: Mapping[str, str])
         return EVIDENCE_NOT_FOUND
     if not is_substantial(quote):
         return QUOTE_TOO_SHORT
-    if not occurs_whole(comparable_text(quote), documents[evidence_id]):
+    if not occurs_whole(quotable_text(quote), documents[evidence_id]):
         return QUOTE_MISMATCH
     return None
 

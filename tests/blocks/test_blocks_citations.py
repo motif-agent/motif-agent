@@ -49,3 +49,38 @@ def test_a_later_occurrence_with_clean_edges_backs_the_quote() -> None:
     assert text.find("fee is 150") < text.rfind("fee is 150")
     assert problem_of("fee is 150", text) is None
     assert problem_of("fee is 150", "The fee is 1500 and the fee is 1501.") == QUOTE_MISMATCH
+
+
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        ("수수료 １５００원", "수수료 1500원을 냅니다."),
+        ("수수료 1500원", "수수료 １５００원을 냅니다."),
+        ("ＦＥＥ ＩＳ 1500", "THE FEE IS 1500 DOLLARS"),
+        ("환불（７일）　가능", "환불(7일) 가능합니다."),
+        ("the “refund” policy", 'Read the "refund" policy.'),
+        ('the "refund" policy', "Read the “refund” policy."),
+        ("the customer’s refund", "It is the customer's refund."),
+        ("„Rückgabe‟ gilt", '"Rückgabe" gilt immer.'),
+        ("and so on… refunds", "and so on... refunds apply"),
+        ("and so on... refunds", "and so on… refunds apply"),
+    ],
+)
+def test_width_quotes_and_the_ellipsis_are_folded_before_matching(quote: str, text: str) -> None:
+    assert problem_of(quote, text) is None
+
+
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        ("수수료 １５０", "수수료 1500원을 냅니다."),
+        ("fee is １５０", "The fee is 1500 dollars."),
+        ("Refunds ... are given", "Refunds of the fee are given."),
+        ("Refunds … are given", "Refunds of the fee are given."),
+        ("«refund» policy", 'Read the "refund" policy.'),
+    ],
+)
+def test_folding_keeps_the_boundary_rule_and_never_bridges_an_elision(
+    quote: str, text: str
+) -> None:
+    assert problem_of(quote, text) == QUOTE_MISMATCH

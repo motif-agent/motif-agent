@@ -215,7 +215,7 @@ def test_a_partial_adapter_is_checked_through_the_partial(runtime: Runtime) -> N
 
 @pytest.mark.xfail(
     strict=True,
-    reason="slots.py:236-240 _constructor_text renders a functools.partial candidate as "
+    reason="slots._constructor_text renders a functools.partial candidate as "
     "'partial()', which is not a usable snippet",
 )
 def test_a_partial_adapter_snippet_is_usable(runtime: Runtime) -> None:

@@ -57,6 +57,7 @@ def decode_meta(raw: object) -> EffectMeta:
 class FileEffectJournal(ChainLog):
     replay_errors = (IllegalTransition, KeyError, ValueError, TypeError)
     blocking = True
+    durable = True
     process_local = True
 
     def __init__(

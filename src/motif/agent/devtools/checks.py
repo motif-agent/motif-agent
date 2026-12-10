@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.journal import is_volatile
 from motif.agent.sdk.agents.nodes import node_spec_of, route_text
 from motif.agent.sdk.security.config import (
     ProtectionState,
@@ -44,7 +44,7 @@ def _global_key_tools(runtime: "Runtime") -> list[str]:
 
 def runtime_warnings(runtime: "Runtime") -> tuple[str, ...]:
     tools = _global_key_tools(runtime)
-    if not tools or not isinstance(runtime.effects.journal, InMemoryJournal):
+    if not tools or not is_volatile(runtime.effects.journal):
         return ()
     return (
         f"{MODULE}: journal: the effect journal is in memory, so key_scope='global' "

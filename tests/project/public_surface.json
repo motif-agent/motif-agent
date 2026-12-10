@@ -1474,6 +1474,10 @@
    "args:var_positional",
    "kwargs:var_keyword"
   ],
+  "DurableJournal": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
   "EffectJournal": [
    "args:var_positional",
    "kwargs:var_keyword"
@@ -1520,6 +1524,9 @@
    "journal:positional_or_keyword"
   ],
   "is_process_local": [
+   "journal:positional_or_keyword"
+  ],
+  "is_volatile": [
    "journal:positional_or_keyword"
   ],
   "settlement_check": [

@@ -9,7 +9,7 @@ from typing import Any
 from motif.agent.app.posture import AppSettings, PostureRefused
 from motif.agent.app.trace import with_trace
 from motif.agent.core.assurance.receipt import Verifier
-from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.journal import is_volatile
 from motif.agent.core.mediation.kernel import Adapter, Route
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import wall_clock
@@ -119,7 +119,7 @@ def build_development(settings: AppSettings, parts: AppParts) -> Runtime:
     security = SecurityConfig.development()
     if settings.mode == "report":
         security = replace(security, allow_unenforced_release=True)
-    if settings.journal is not None and not isinstance(settings.journal, InMemoryJournal):
+    if settings.journal is not None and not is_volatile(settings.journal):
         security = replace(security, allow_volatile_effect_journal=False)
     layer = PolicyLayer(
         DEVELOPMENT_LAYER,

@@ -5,8 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from motif.agent.core.audit import AuditSink
-from motif.agent.core.effects.journal import EffectJournal
-from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.journal import EffectJournal, is_volatile
 from motif.agent.core.mediation.permission import PrincipalDirectory
 from motif.agent.core.policy.holder import PolicyHolder
 from motif.agent.core.signing import SignatureVerifier, Signer
@@ -183,7 +182,7 @@ def secure_settings(
             f"{MODULE}: mode: 'report' (record-only release) is for development; the secure "
             "posture only accepts 'enforce'"
         )
-    if isinstance(journal, InMemoryJournal):
+    if is_volatile(journal):
         raise PostureRefused(
             f"{MODULE}: journal: an in-memory journal loses open effects on restart; use a "
             "durable journal (for example FileEffectJournal)"

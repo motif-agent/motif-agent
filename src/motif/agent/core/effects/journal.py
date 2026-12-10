@@ -59,6 +59,14 @@ class BlockingJournal(Protocol):
 
 
 @runtime_checkable
+class DurableJournal(Protocol):
+    """A journal that says whether it keeps effects across a restart in ``durable``."""
+
+    @property
+    def durable(self) -> bool: ...
+
+
+@runtime_checkable
 class ProcessLocalJournal(Protocol):
     """A journal only this process writes; ``process_local = True`` lets it reclaim slots."""
 
@@ -101,6 +109,11 @@ class CallDiscardingJournal(Protocol):
 def is_blocking(journal: object) -> bool:
     """True only when the journal declares ``blocking = True``; undeclared means non-blocking."""
     return isinstance(journal, BlockingJournal) and journal.blocking is True
+
+
+def is_volatile(journal: object) -> bool:
+    """True only when the journal declares ``durable = False``; undeclared means durable."""
+    return isinstance(journal, DurableJournal) and journal.durable is False
 
 
 def is_process_local(journal: object) -> bool:
@@ -196,6 +209,7 @@ __all__ = [
     "BlockingJournal",
     "CallDiscardingJournal",
     "DeadlineJournal",
+    "DurableJournal",
     "EffectJournal",
     "EffectMeta",
     "EffectSlot",
@@ -208,5 +222,6 @@ __all__ = [
     "effect_slot",
     "is_blocking",
     "is_process_local",
+    "is_volatile",
     "settlement_check",
 ]

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from motif.agent.core.effects.journal import EffectMeta
+from motif.agent.core.effects.journal import EffectMeta, is_volatile
 from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.mediation.principal import AdmitRefusal
@@ -149,3 +149,10 @@ def test_a_record_opening_is_where_canonical_json_starts_the_record() -> None:
     assert record_opening(frozenset({"seq", "prev", "hash"})) == b'{"hash":'
     assert record_opening(frozenset({"seq", "prev", "hash", "auth"})) == b'{"auth":'
     assert record_opening(frozenset({"entry", "seq", "hash"})) == b'{"entry":'
+
+
+def test_the_file_journal_declares_itself_durable(tmp_path: Path) -> None:
+    journal = FileEffectJournal(tmp_path / "journal.log")
+    assert journal.durable is True
+    assert is_volatile(journal) is False
+    journal.close()

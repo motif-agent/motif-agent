@@ -86,6 +86,7 @@ def _milliseconds(seconds: float) -> int:
 
 class PostgresEffectJournal:
     blocking = True
+    durable = True
     process_local = False
 
     def __init__(

@@ -44,9 +44,8 @@ from motif.agent.core.audit import (
 from motif.agent.core.checks import require_flag
 from motif.agent.core.digest import Snapshot, canonical_json, snapshot_of
 from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable, RetryNotSafe
-from motif.agent.core.effects.journal import EffectJournal
+from motif.agent.core.effects.journal import EffectJournal, discard_settled_calls
 from motif.agent.core.effects.managed import ManagedEffect
-from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.state import EffectCertainty, EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import (
     Adapter,
@@ -1093,9 +1092,7 @@ class Runtime:
         scope = self._open_runs.peek(identity.key)
         if scope is not None and not scope.suspended:
             self._open_runs.retire(identity.key)
-        journal = self._security.journal
-        if isinstance(journal, InMemoryJournal):
-            journal.discard_settled_calls(identity.key)
+        discard_settled_calls(self._security.journal, identity.key)
 
     def suspended_runs(self) -> tuple[str, ...]:
         return self._open_runs.suspended_external_ids()

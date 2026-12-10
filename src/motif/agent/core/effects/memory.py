@@ -17,6 +17,7 @@ MODULE = "core/effects/memory.py"
 
 
 class InMemoryJournal:
+    durable = False
     process_local = True
 
     def __init__(self, max_settled: int | None = None) -> None:

@@ -15,6 +15,7 @@ from motif.agent.core.effects.journal import (
     dispatch_limit_of,
     is_blocking,
     is_process_local,
+    is_volatile,
     settlement_check,
 )
 from motif.agent.core.effects.memory import InMemoryJournal
@@ -30,6 +31,7 @@ class Plain:
 
 class Declaring:
     blocking = True
+    durable = False
     process_local = True
     max_batch = 4
     max_dispatch_seconds = 2
@@ -57,6 +59,7 @@ class Declaring:
 
 class Loose:
     blocking = "yes"
+    durable = 0
     process_local = 1
     max_batch = True
     max_dispatch_seconds = None
@@ -74,6 +77,7 @@ def test_an_object_that_declares_nothing_gets_the_safe_defaults() -> None:
     plain = Plain()
     assert is_blocking(plain) is False
     assert is_process_local(plain) is False
+    assert is_volatile(plain) is False
     assert batch_writer(plain) == (None, 1)
     assert dispatch_limit_of(plain) is None
     assert settlement_check(plain) is None
@@ -91,6 +95,7 @@ def test_declared_capabilities_are_read_through_their_helper() -> None:
     declaring = Declaring()
     assert is_blocking(declaring) is True
     assert is_process_local(declaring) is True
+    assert is_volatile(declaring) is True
     assert batch_writer(declaring) == (declaring.write_many, 4)
     assert dispatch_limit_of(declaring) == 2.0
     check = settlement_check(declaring)
@@ -109,6 +114,7 @@ def test_a_value_that_is_not_exactly_the_declaration_keeps_the_default() -> None
     loose = Loose()
     assert is_blocking(loose) is False
     assert is_process_local(loose) is False
+    assert is_volatile(loose) is False
     assert batch_writer(loose) == (None, 1)
     assert dispatch_limit_of(loose) is None
     assert is_symmetric(loose) is True
@@ -122,6 +128,7 @@ def test_the_built_in_implementations_declare_their_capabilities() -> None:
     journal = InMemoryJournal()
     assert is_process_local(journal) is True
     assert is_blocking(journal) is False
+    assert is_volatile(journal) is True
     assert discard_settled_calls(journal, "run") == 0
     assert is_symmetric(HmacVerifier(b"k")) is True
     assert key_state_of(HmacVerifier(b"k"), "tag") is not None

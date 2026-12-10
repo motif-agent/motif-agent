@@ -11,7 +11,7 @@ from motif.agent.core.assurance.receipt import Diagnostic
 from motif.agent.core.assurance.registry import AssuranceRegistry, RegistryError
 from motif.agent.core.assurance.release import ReleasePolicy, dimensions_of
 from motif.agent.core.effects.errors import JournalUnavailable
-from motif.agent.core.effects.journal import EffectJournal
+from motif.agent.core.effects.journal import EffectJournal, is_volatile
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.mediation.authorization import (
     ApprovalLedger,
@@ -590,7 +590,7 @@ def _validate_journal(
 ) -> None:
     if journal is None and not has_tool_routes(adapters):
         return
-    volatile = journal is None or isinstance(journal, InMemoryJournal)
+    volatile = journal is None or is_volatile(journal)
     if volatile and not config.allow_volatile_effect_journal:
         fail(
             "effect_journal",
@@ -901,7 +901,7 @@ class SecurityAssembly:
 
     @property
     def volatile_journal(self) -> bool:
-        return isinstance(self.journal, InMemoryJournal)
+        return is_volatile(self.journal)
 
     @property
     def journal_in_use(self) -> bool:

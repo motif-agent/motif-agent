@@ -40,15 +40,11 @@ from motif.agent.ext.replay.recording import (
     RecordingUnvouched,
     Replayer,
 )
-from motif.agent.ext.storage.persistence import (
-    AnchorCorrupt,
-    FileEffectJournal,
-    FileHeadAnchor,
-    FileRecordingLedger,
-    JournalCorrupt,
-    JsonRecordStore,
-    RecordCorrupt,
-)
+from motif.agent.ext.storage.anchor import FileHeadAnchor
+from motif.agent.ext.storage.errors import AnchorCorrupt, JournalCorrupt
+from motif.agent.ext.storage.journal import FileEffectJournal
+from motif.agent.ext.storage.ledger import FileRecordingLedger
+from motif.agent.ext.storage.records import JsonRecordStore, RecordCorrupt
 from motif.agent.ext.storage.state_log import FileStateLog, StateLogCorrupt
 from motif.agent.ext.trust.asymmetric import (
     Ed25519Signer,
@@ -317,7 +313,7 @@ def test_trusted_files_are_not_read_through_a_planted_link(tmp_path: Path) -> No
 
 @pytest.mark.parametrize("key", [b"", b"k", b"k" * (MIN_SIGNING_KEY_BYTES - 1), "k" * 32])
 def test_a_head_anchor_refuses_a_key_shorter_than_a_signing_key(tmp_path: Path, key: Any) -> None:
-    with pytest.raises(ValueError, match="persistence.py: key: must be at least 32 bytes"):
+    with pytest.raises(ValueError, match="anchor.py: key: must be at least 32 bytes"):
         FileHeadAnchor(tmp_path / "a.anchor", key)
     assert not (tmp_path / "a.anchor").exists()
 

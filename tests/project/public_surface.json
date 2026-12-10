@@ -2993,6 +2993,23 @@
    "route:positional_or_keyword"
   ]
  },
+ "motif.agent.ext.storage.anchor": {
+  "FileHeadAnchor": [
+   "path:positional_or_keyword",
+   "key:positional_or_keyword",
+   "domain:keyword_only=",
+   "counter:keyword_only="
+  ],
+  "MonotonicCounter": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "StoredAnchor": [
+   "anchor:positional_or_keyword",
+   "previous_mac:positional_or_keyword",
+   "mac:positional_or_keyword"
+  ]
+ },
  "motif.agent.ext.storage.chainlog": {
   "Anchor": [
    "sequence:positional_or_keyword",
@@ -3050,50 +3067,7 @@
    "keys:positional_or_keyword"
   ]
  },
- "motif.agent.ext.storage.persistence": {
-  "AnchorCorrupt": "callable",
-  "AnchorMismatch": "callable",
-  "AnchorMissing": "callable",
-  "AnchorRegression": "callable",
-  "AnchorViolation": "callable",
-  "FileEffectJournal": [
-   "path:positional_or_keyword",
-   "anchor:positional_or_keyword=",
-   "require_anchor:keyword_only=",
-   "max_batch:keyword_only="
-  ],
-  "FileHeadAnchor": [
-   "path:positional_or_keyword",
-   "key:positional_or_keyword",
-   "domain:keyword_only=",
-   "counter:keyword_only="
-  ],
-  "FileRecordingLedger": [
-   "path:positional_or_keyword",
-   "entry_type:positional_or_keyword",
-   "anchor:positional_or_keyword=",
-   "require_anchor:keyword_only="
-  ],
-  "InvalidRecordKey": "callable",
-  "JournalClosed": "callable",
-  "JournalCorrupt": "callable",
-  "JournalLocked": "callable",
-  "JsonRecordStore": [
-   "directory:positional_or_keyword"
-  ],
-  "MonotonicCounter": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "PersistenceError": "callable",
-  "RecordCorrupt": "callable",
-  "StoredAnchor": [
-   "anchor:positional_or_keyword",
-   "previous_mac:positional_or_keyword",
-   "mac:positional_or_keyword"
-  ],
-  "TailTruncated": "callable",
-  "TailUnauthenticated": "callable",
+ "motif.agent.ext.storage.entries": {
   "checked_entry_fields": [
    "entry_type:positional_or_keyword"
   ],
@@ -3102,23 +3076,53 @@
    "field_types:positional_or_keyword",
    "raw:positional_or_keyword"
   ],
-  "decode_meta": [
-   "raw:positional_or_keyword"
-  ],
   "encode_entry": [
    "entry:positional_or_keyword"
-  ],
-  "encode_meta": [
-   "meta:positional_or_keyword"
-  ],
+  ]
+ },
+ "motif.agent.ext.storage.errors": {
+  "AnchorCorrupt": "callable",
+  "AnchorMismatch": "callable",
+  "AnchorMissing": "callable",
+  "AnchorRegression": "callable",
+  "AnchorViolation": "callable",
+  "JournalClosed": "callable",
+  "JournalCorrupt": "callable",
+  "JournalLocked": "callable",
+  "PERSISTENCE_ERRORS": "ChainErrors",
+  "PERSISTENCE_POLICY": "ChainLogPolicy",
+  "PersistenceError": "callable",
+  "TailTruncated": "callable",
+  "TailUnauthenticated": "callable",
   "persistence_anchor_fault": [
    "fault:positional_or_keyword",
    "message:positional_or_keyword"
-  ],
-  "persistence_policy": [
-   "subject:positional_or_keyword",
-   "body_fields:positional_or_keyword"
   ]
+ },
+ "motif.agent.ext.storage.journal": {
+  "DEFAULT_JOURNAL_MAX_BATCH": "int",
+  "FileEffectJournal": [
+   "path:positional_or_keyword",
+   "anchor:positional_or_keyword=",
+   "require_anchor:keyword_only=",
+   "max_batch:keyword_only="
+  ],
+  "JOURNAL_SPEC": "ChainSpec",
+  "decode_meta": [
+   "raw:positional_or_keyword"
+  ],
+  "encode_meta": [
+   "meta:positional_or_keyword"
+  ]
+ },
+ "motif.agent.ext.storage.ledger": {
+  "FileRecordingLedger": [
+   "path:positional_or_keyword",
+   "entry_type:positional_or_keyword",
+   "anchor:positional_or_keyword=",
+   "require_anchor:keyword_only="
+  ],
+  "LEDGER_SPEC": "ChainSpec"
  },
  "motif.agent.ext.storage.postgres": {
   "PostgresEffectJournal": [
@@ -3136,6 +3140,13 @@
    "dsn:positional_or_keyword"
   ],
   "generated_owner_id": []
+ },
+ "motif.agent.ext.storage.records": {
+  "InvalidRecordKey": "callable",
+  "JsonRecordStore": [
+   "directory:positional_or_keyword"
+  ],
+  "RecordCorrupt": "callable"
  },
  "motif.agent.ext.storage.state_log": {
   "FileStateLog": [

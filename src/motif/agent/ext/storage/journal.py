@@ -1,0 +1,218 @@
+import itertools
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from motif.agent.core.effects import (
+    EffectMeta,
+    EffectState,
+    IllegalTransition,
+    InMemoryJournal,
+    JournalWrite,
+    RecoveryMode,
+)
+from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.ext.storage.chainlog import CHAIN_FIELDS, ChainLog, ChainSpec, HeadAnchor
+from motif.agent.ext.storage.errors import PERSISTENCE_ERRORS, PERSISTENCE_POLICY
+
+MODULE = "ext/storage/journal.py"
+
+JOURNAL_ENTRY_FIELDS = frozenset({"kind", "effect_id", "state", "meta"})
+JOURNAL_BODY_FIELDS = CHAIN_FIELDS | JOURNAL_ENTRY_FIELDS
+JOURNAL_BATCH_KIND = "batch"
+JOURNAL_BATCH_FIELDS = CHAIN_FIELDS | {"kind", "entries"}
+DEFAULT_JOURNAL_MAX_BATCH = 64
+SUPPORTED_RECOVERY_MODES = frozenset(mode.value for mode in RecoveryMode)
+JOURNAL_SPEC = ChainSpec(
+    module=MODULE,
+    subject="journal",
+    body_fields=JOURNAL_BODY_FIELDS,
+    errors=PERSISTENCE_ERRORS,
+    policy=PERSISTENCE_POLICY,
+)
+
+
+def encode_meta(meta: EffectMeta) -> dict[str, Any]:
+    kind, resource, action = meta.route
+    return {
+        "route": [kind.value, resource, action],
+        "payload_digest": meta.payload_digest,
+        "recovery": meta.recovery.value,
+    }
+
+
+def decode_meta(raw: object) -> EffectMeta:
+    if not isinstance(raw, dict) or set(raw) != {"route", "payload_digest", "recovery"}:
+        raise ValueError(f"{MODULE}: meta has unexpected fields")
+    route = raw["route"]
+    if not isinstance(route, list) or len(route) != 3 or not all(isinstance(p, str) for p in route):
+        raise ValueError(f"{MODULE}: route is not three strings")
+    if not isinstance(raw["payload_digest"], str):
+        raise ValueError(f"{MODULE}: payload digest is not a string")
+    if raw["recovery"] not in SUPPORTED_RECOVERY_MODES:
+        raise ValueError(f"{MODULE}: recovery mode is not supported: {raw['recovery']!r}")
+    return EffectMeta(
+        (OperationKind(route[0]), route[1], route[2]),
+        raw["payload_digest"],
+        RecoveryMode(raw["recovery"]),
+    )
+
+
+class FileEffectJournal(ChainLog):
+    replay_errors = (IllegalTransition, KeyError, ValueError, TypeError)
+    blocking = True
+    process_local = True
+
+    def __init__(
+        self,
+        path: Path | str,
+        anchor: HeadAnchor | None = None,
+        *,
+        require_anchor: bool = False,
+        max_batch: int = DEFAULT_JOURNAL_MAX_BATCH,
+    ) -> None:
+        if max_batch < 1:
+            raise ValueError(f"{MODULE}: {path}: max_batch must be at least 1")
+        self._max_batch = max_batch
+        self._effects = InMemoryJournal()
+        super().__init__(
+            path,
+            JOURNAL_SPEC,
+            anchor=anchor,
+            require_anchor=require_anchor,
+        )
+
+    @property
+    def max_batch(self) -> int:
+        return self._max_batch
+
+    def begin(self, effect_id: str, meta: EffectMeta) -> None:
+        with self._mutating:
+            self._require_open()
+            self._effects.check_begin(effect_id)
+            entry = _entry_of(JournalWrite(effect_id, EffectState.INTENT_RECORDED, meta))
+            self._commit_record(entry)
+            self._effects.begin(effect_id, meta)
+
+    def append(self, effect_id: str, state: EffectState) -> None:
+        with self._mutating:
+            self._require_open()
+            self._effects.check_append(effect_id, state)
+            self._commit_record(_entry_of(JournalWrite(effect_id, state)))
+            self._effects.append(effect_id, state)
+
+    def write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]:
+        with self._mutating:
+            return self._write_many(writes)
+
+    def _write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]:
+        self._require_open()
+        outcomes: list[Exception | None] = []
+        accepted: list[JournalWrite] = []
+        preview = InMemoryJournal()
+        for write in writes:
+            try:
+                self._preview(preview, write)
+            except (IllegalTransition, KeyError) as refusal:
+                outcomes.append(refusal)
+            else:
+                outcomes.append(None)
+                accepted.append(write)
+        for batch in itertools.batched(accepted, self._max_batch):
+            self._commit_writes(batch)
+        return outcomes
+
+    def _preview(self, preview: InMemoryJournal, write: JournalWrite) -> None:
+        effect_id = write.effect_id
+        if write.meta is not None:
+            self._effects.check_begin(effect_id)
+            preview.begin(effect_id, write.meta)
+            return
+        if preview.state_of(effect_id) is None:
+            history = self._effects.history(effect_id)
+            preview.begin(effect_id, self._effects.meta_of(effect_id))
+            for state in history[1:]:
+                preview.append(effect_id, state)
+        preview.append(effect_id, write.state)
+
+    def _commit_writes(self, writes: Sequence[JournalWrite]) -> None:
+        if len(writes) == 1:
+            self._commit_record(_entry_of(writes[0]))
+        else:
+            self._commit_record(
+                {"kind": JOURNAL_BATCH_KIND, "entries": [_entry_of(write) for write in writes]}
+            )
+        for write in writes:
+            self._apply(write)
+
+    def _apply(self, write: JournalWrite) -> None:
+        if write.meta is not None:
+            self._effects.begin(write.effect_id, write.meta)
+        else:
+            self._effects.append(write.effect_id, write.state)
+
+    def state_of(self, effect_id: str) -> EffectState | None:
+        return self._effects.state_of(effect_id)
+
+    def meta_of(self, effect_id: str) -> EffectMeta:
+        return self._effects.meta_of(effect_id)
+
+    def history(self, effect_id: str) -> tuple[EffectState, ...]:
+        return self._effects.history(effect_id)
+
+    def unfinished(self) -> tuple[str, ...]:
+        return self._effects.unfinished()
+
+    def _record_shapes(self) -> tuple[frozenset[str], ...]:
+        return (JOURNAL_BODY_FIELDS, JOURNAL_BATCH_FIELDS)
+
+    def _body_fields_of(self, record: Mapping[str, Any]) -> frozenset[str]:
+        if record.get("kind") == JOURNAL_BATCH_KIND:
+            return JOURNAL_BATCH_FIELDS
+        return JOURNAL_BODY_FIELDS
+
+    def _apply_replayed(self, body: Mapping[str, Any]) -> None:
+        if body["kind"] != JOURNAL_BATCH_KIND:
+            self._apply_entry(body)
+            return
+        entries = body["entries"]
+        if not isinstance(entries, list) or len(entries) < 2:
+            raise ValueError(f"{MODULE}: batch must carry at least two entries")
+        for entry in entries:
+            if not isinstance(entry, dict) or set(entry) != JOURNAL_ENTRY_FIELDS:
+                raise ValueError(f"{MODULE}: batch entry has unexpected fields")
+            self._apply_entry(entry)
+
+    def _apply_entry(self, entry: Mapping[str, Any]) -> None:
+        effect_id = entry["effect_id"]
+        if not isinstance(effect_id, str):
+            raise ValueError(f"{MODULE}: effect id is not a string")
+        state = EffectState(entry["state"])
+        if entry["kind"] == "begin":
+            if state is not EffectState.INTENT_RECORDED:
+                raise ValueError(f"{MODULE}: begin must record the intent state")
+            self._effects.begin(effect_id, decode_meta(entry["meta"]))
+        elif entry["kind"] == "append":
+            if entry["meta"] is not None:
+                raise ValueError(f"{MODULE}: append must not carry meta")
+            self._effects.append(effect_id, state)
+        else:
+            raise ValueError(f"{MODULE}: unknown record kind")
+
+
+def _entry_of(write: JournalWrite) -> dict[str, Any]:
+    return {
+        "kind": "append" if write.meta is None else "begin",
+        "effect_id": write.effect_id,
+        "state": write.state.value,
+        "meta": None if write.meta is None else encode_meta(write.meta),
+    }
+
+
+__all__ = [
+    "DEFAULT_JOURNAL_MAX_BATCH",
+    "JOURNAL_SPEC",
+    "FileEffectJournal",
+    "decode_meta",
+    "encode_meta",
+]

@@ -11,27 +11,23 @@ import pytest
 from motif.agent.core.digest import canonical_json, digest_of_bytes
 from motif.agent.core.effects import EffectMeta, EffectState, IllegalTransition, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.ext.storage.anchor import FileHeadAnchor
 from motif.agent.ext.storage.chainlog import GENESIS_HASH, Anchor, AnchorStatus
-from motif.agent.ext.storage.persistence import (
+from motif.agent.ext.storage.entries import checked_entry_fields
+from motif.agent.ext.storage.errors import (
     AnchorCorrupt,
     AnchorMismatch,
     AnchorMissing,
     AnchorRegression,
-    FileEffectJournal,
-    FileHeadAnchor,
-    FileRecordingLedger,
-    InvalidRecordKey,
     JournalClosed,
     JournalCorrupt,
     JournalLocked,
-    JsonRecordStore,
-    RecordCorrupt,
     TailTruncated,
     TailUnauthenticated,
-    checked_entry_fields,
-    decode_meta,
-    encode_meta,
 )
+from motif.agent.ext.storage.journal import FileEffectJournal, decode_meta, encode_meta
+from motif.agent.ext.storage.ledger import FileRecordingLedger
+from motif.agent.ext.storage.records import InvalidRecordKey, JsonRecordStore, RecordCorrupt
 from motif.agent.ext.storage.state_log import (
     FileStateLog,
     StateLogClosed,

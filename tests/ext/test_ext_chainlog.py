@@ -9,13 +9,10 @@ from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.mediation.principal import AdmitRefusal
 from motif.agent.core.policy.genesis import StateMode
 from motif.agent.ext.replay.guard import FileReplayGuard, ReplayStateInvalid
+from motif.agent.ext.storage.anchor import FileHeadAnchor
 from motif.agent.ext.storage.chainlog import AnchorFault, AnchorStatus, record_opening
-from motif.agent.ext.storage.persistence import (
-    AnchorMissing,
-    FileEffectJournal,
-    FileHeadAnchor,
-    JournalCorrupt,
-)
+from motif.agent.ext.storage.errors import AnchorMissing, JournalCorrupt
+from motif.agent.ext.storage.journal import FileEffectJournal
 from motif.agent.ext.storage.state_log import (
     FileStateLog,
     StateLogCorrupt,

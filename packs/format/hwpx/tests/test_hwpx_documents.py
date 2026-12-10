@@ -1,6 +1,7 @@
 import hashlib
 import io
 import struct
+import tracemalloc
 import zipfile
 
 import pytest
@@ -504,3 +505,176 @@ def test_tables_outside_the_body_are_not_read_as_tables_or_text(wrapper: str) ->
     data = make(section(paragraph, tabled(cell(para("inside")))))
     assert table.extract(data) == ((("inside",),),)
     assert text.extract(data) == "body\ninside"
+
+
+END = struct.Struct("<4s4H2LH")
+CROWD = 100_000
+BOUND = 1024 * 1024
+
+
+def directory(data: bytes) -> tuple[int, int]:
+    at = data.rindex(b"PK\x05\x06")
+    _, _, _, _, _, size, offset, _ = END.unpack_from(data, at)
+    assert offset + size == at
+    return offset, at
+
+
+def ended(count: int, size: int, offset: int, comment: bytes = b"") -> bytes:
+    return END.pack(b"PK\x05\x06", 0, 0, count, count, size, offset, len(comment)) + comment
+
+
+def wide(count: int, size: int, offset: int) -> bytes:
+    record = struct.pack("<4sQ2H2L4Q", b"PK\x06\x06", 44, 45, 45, 0, 0, count, count, size, offset)
+    locator = struct.pack("<4sLQL", b"PK\x06\x07", 0, offset + size, 1)
+    return record + locator + ended(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF)
+
+
+def crowded(*, declared: int | None = None, zip64: bool = False) -> bytes:
+    start, at = directory(SIMPLE)
+    entries = SIMPLE[start:at] * CROWD
+    count = SIMPLE[start:at].count(b"PK\x01\x02") * CROWD
+    if zip64:
+        return SIMPLE[:start] + entries + wide(count, len(entries), start)
+    shown = min(count, 0xFFFF) if declared is None else declared
+    return SIMPLE[:start] + entries + ended(shown, len(entries), start)
+
+
+def unopened(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    opened: list[object] = []
+    original = zipfile.ZipFile
+
+    def opening(file: io.BytesIO) -> zipfile.ZipFile:
+        opened.append(file)
+        return original(file)
+
+    monkeypatch.setattr(zipfile, "ZipFile", opening)
+    return opened
+
+
+def peak(data: bytes) -> int:
+    tracemalloc.start()
+    try:
+        with pytest.raises(ValueError, match="^packs/hwpx/_archive.py: "):
+            text.extract(data)
+        return tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+
+@pytest.mark.parametrize(
+    "data",
+    [crowded(), crowded(declared=1), crowded(zip64=True)],
+    ids=["declared", "understated", "zip64"],
+)
+def test_a_crowded_directory_is_refused_before_the_archive_is_opened(
+    data: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = unopened(monkeypatch)
+    for extract in (text.extract, table.extract):
+        with pytest.raises(ValueError, match="_archive.py: data: more than 4096 archive entries"):
+            extract(data)
+    assert opened == []
+    assert peak(data) < BOUND
+
+
+def test_a_declared_entry_count_over_the_limit_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    start, at = directory(SIMPLE)
+    opened = unopened(monkeypatch)
+    with pytest.raises(ValueError, match="data: more than 4096 archive entries"):
+        text.extract(SIMPLE[:at] + ended(_archive.MAX_ENTRIES + 1, at - start, start))
+    assert opened == []
+
+
+def test_ordinary_end_records_are_still_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    start, at = directory(SIMPLE)
+    expected = text.extract(SIMPLE)
+    count = len(zipfile.ZipFile(io.BytesIO(SIMPLE)).infolist())
+    commented = SIMPLE[:at] + ended(count, at - start, start, b"PK\x01\x02" * 5000)
+    assert text.extract(commented) == expected
+    assert text.extract(bytearray(SIMPLE)) == expected  # type: ignore[arg-type]
+    assert text.extract(SIMPLE[:at] + wide(count, at - start, start)) == expected
+    monkeypatch.setattr(_archive, "MAX_ENTRIES", count)
+    assert text.extract(SIMPLE) == expected
+    assert text.extract(SIMPLE[:at] + wide(count, at - start, start)) == expected
+
+
+@pytest.mark.parametrize(
+    "tail", [b"PK\x05\x06", b"PK\x05\x06" + bytes(10), b"PK\x06\x07" + bytes(16)]
+)
+def test_a_cut_off_end_record_is_not_a_zip_archive(tail: bytes) -> None:
+    with pytest.raises(ValueError, match="^packs/hwpx/_archive.py: data: not a ZIP archive"):
+        text.extract(b"x" * 100 + tail)
+    with pytest.raises(ValueError, match="^packs/hwpx/_archive.py: data: not a ZIP archive"):
+        text.extract(tail)
+
+
+def test_the_attribute_count_is_limited(monkeypatch: pytest.MonkeyPatch) -> None:
+    data = make(section(*[para("x")] * 10))
+    assert text.extract(data) == "\n".join("x" * 10)
+    monkeypatch.setattr(_archive, "MAX_ATTRIBUTES", 20)
+    with pytest.raises(ValueError, match="section0.xml: more than 20 '=' signs, the bound on"):
+        text.extract(data)
+
+
+def test_attributes_are_counted_across_parts_before_any_is_parsed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    parsed: list[str] = []
+    original = _archive._Reader._parsed
+
+    def counting(self: _archive._Reader, name: str, content: bytes) -> object:
+        parsed.append(name)
+        return original(self, name, content)
+
+    monkeypatch.setattr(_archive._Reader, "_parsed", counting)
+    part = section(para("x"))
+    used = manifest("Contents/section0.xml", "Contents/section1.xml").count("=")
+    monkeypatch.setattr(_archive, "MAX_ATTRIBUTES", used + part.count("=") * 2 - 1)
+    with pytest.raises(ValueError, match="section1.xml: more than [0-9]+ '=' signs"):
+        text.extract(make(part, part))
+    assert parsed == ["Contents/content.hpf", "Contents/section0.xml"]
+    monkeypatch.setattr(_archive, "MAX_ATTRIBUTES", used + part.count("=") * 2)
+    assert text.extract(make(part, part)) == "x\nx"
+
+
+def test_a_part_of_attributes_is_refused_without_being_parsed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    names = "".join(f' a{index:x}=""' for index in range(_archive.MAX_ATTRIBUTES + 1))
+    part = f'<hs:sec xmlns:hs="{HS}" xmlns:hp="{HP}"><hp:p{names}/></hs:sec>'
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("mimetype", HWPX, compress_type=zipfile.ZIP_STORED)
+        archive.writestr("Contents/content.hpf", manifest("Contents/section0.xml"))
+        archive.writestr("Contents/section0.xml", part)
+    data = buffer.getvalue()
+    parsed: list[str] = []
+    original = _archive._Reader._parsed
+
+    def counting(self: _archive._Reader, name: str, content: bytes) -> object:
+        parsed.append(name)
+        return original(self, name, content)
+
+    monkeypatch.setattr(_archive._Reader, "_parsed", counting)
+    with pytest.raises(ValueError, match="section0.xml: more than 1000000 '=' signs"):
+        text.extract(data)
+    assert parsed == ["Contents/content.hpf"]
+    assert peak(data) < len(part) * 3
+
+
+def test_namespaced_and_plain_attributes_are_both_kept() -> None:
+    content = (
+        f'<hs:sec xmlns:hs="{HS}" xmlns:hp="{HP}"><hp:p id="7" hp:kind="k" other="o">'
+        "<hp:run><hp:t>x</hp:t></hp:run></hp:p></hs:sec>"
+    )
+    (root,) = _archive.sections(make(content))
+    assert root[0].attrib == {"id": "7", "{" + HP + "}kind": "k", "other": "o"}
+
+
+def test_the_entries_of_the_opened_archive_are_counted_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(_archive, "_crowded", lambda data: False)
+    monkeypatch.setattr(_archive, "MAX_ENTRIES", 2)
+    with pytest.raises(ValueError, match="data: more than 2 archive entries"):
+        text.extract(SIMPLE)

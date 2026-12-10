@@ -26,7 +26,7 @@ build:
 	uv build --all-packages -o dist
 
 dist-check: build
-	uv run --with 'twine>=6' twine check --strict dist/*
+	uv run --with 'twine==7.0.0' twine check --strict dist/*
 	uv run python scripts/check_dist.py --extras --install
 
 release-check: quality dist-check

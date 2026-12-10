@@ -45,7 +45,7 @@ Repository = "https://github.com/motif-agent/motif-agent"
 {name} = "motif.packs.{name}:pack"
 
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]

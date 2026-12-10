@@ -118,7 +118,7 @@ async def test_a_body_that_is_not_strict_json_never_leaves(body: bytes) -> None:
             with pytest.raises(RequestRefused, match=r"^bridge/transport.py: body: only JSON"):
                 await client.post(f"{API}/v1/messages", content=body)
     assert upstream.requests == []
-    assert seam._pending == {}
+    assert seam._pending._held == {}
 
 
 async def test_a_mediated_request_is_inspected_then_forwarded_unchanged() -> None:
@@ -148,7 +148,7 @@ async def test_a_mediated_request_is_inspected_then_forwarded_unchanged() -> Non
     assert str(sent.url) == f"{API}/v1/messages?beta=true"
     assert sent.headers["x-api-key"] == "secret"
     assert json.loads(sent.content) == {"model": "m"}
-    assert seam._pending == {}
+    assert seam._pending._held == {}
 
 
 async def test_request_tokens_stay_secret_when_identifiers_are_counted() -> None:
@@ -177,7 +177,7 @@ async def test_an_inspector_refusal_stops_the_request_before_upstream() -> None:
             with pytest.raises(RequestRefused, match="test: body: nope"):
                 await client.post(f"{API}/v1/messages", json={})
     assert upstream.requests == []
-    assert seam._pending == {}
+    assert seam._pending._held == {}
 
 
 async def test_a_request_to_another_origin_is_refused_before_inspection() -> None:
@@ -215,7 +215,7 @@ async def test_a_direct_adapter_call_returns_status_headers_and_base64_body() ->
         )
 
     seam = MediatedHttp("llm", origins=[API], transport=Upstream(answer).transport(), kind="model")
-    seam._pending["t"] = httpx2.Request("POST", f"{API}/v1/messages", content=b"{}")
+    seam._pending._held["t"] = httpx2.Request("POST", f"{API}/v1/messages", content=b"{}")
     reply = json.loads(await seam.adapter(json.dumps({"token": "t"}).encode(), cast(Any, None)))
     assert reply["status"] == 201
     assert reply["headers"] == [["x-multi", "1"], ["x-multi", "2"]]
@@ -507,13 +507,13 @@ async def test_the_mediated_content_of_one_request_is_the_same_every_time() -> N
     assert len(set(tokens)) == 2
     assert all(token.encode() not in first for token in tokens)
     assert len(upstream.requests) == 2
-    assert seam._pending == {}
+    assert seam._pending._held == {}
 
 
 async def test_the_held_request_is_sent_whatever_token_the_content_names() -> None:
     upstream = Upstream()
     seam = seam_for(upstream)
-    seam._pending["other"] = httpx2.Request("POST", f"{API}/v1/other", content=b"{}")
+    seam._pending._held["other"] = httpx2.Request("POST", f"{API}/v1/other", content=b"{}")
 
     class Forged:
         route = seam.route

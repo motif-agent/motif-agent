@@ -1,7 +1,6 @@
 import asyncio
 import ipaddress
 import os
-import secrets
 import threading
 import urllib.parse
 import urllib.request
@@ -12,28 +11,31 @@ from typing import Any, Literal
 
 from motif.agent.bridge.contract import (
     HTTP_ACTION,
-    TOKEN_FIELD,
     Inspect,
     Owned,
     RequestRefused,
     encoded_reply,
     header_bytes,
     header_text,
-    held_token,
-    holding,
     reply_body,
-    without_token,
 )
-from motif.agent.core.digest import strict_json
+from motif.agent.bridge.mediation import (
+    DEFAULT_MEDIATED_BYTES,
+    DEFAULT_PORTS,
+    BoundedBody,
+    PendingRequests,
+    checked_origins,
+    described_request,
+    json_body,
+    origin_refused,
+    require_limit,
+)
 from motif.agent.core.effects import MediatedContext
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
 
 MODULE = "bridge/transport.py"
-REQUEST_TOKEN_BYTES = 16
 DECODED_BODY_HEADERS = frozenset({"content-encoding", "content-length", "transfer-encoding"})
-DEFAULT_PORTS = MappingProxyType({"http": 80, "https": 443})
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
-DEFAULT_MEDIATED_BYTES = 32 * 1024 * 1024
 WIRE_EXTENSIONS = frozenset({"timeout"})
 HOST_HEADER = b"host"
 METHOD_OVERRIDES = frozenset({"x-http-method-override", "x-http-method", "x-method-override"})
@@ -94,26 +96,8 @@ def bare_origin(module: str, name: str, value: str) -> httpx2.URL:
     return parsed
 
 
-def _checked_origins(origins: Iterable[str]) -> frozenset[str]:
-    if isinstance(origins, str):
-        raise ValueError(f"{MODULE}: origins: pass a collection of origins, not one string")
-    checked: set[str] = set()
-    for origin in origins:
-        checked.add(origin_of(bare_origin(MODULE, "origins", origin)))
-    if not checked:
-        raise ValueError(f"{MODULE}: origins: name at least one upstream origin")
-    return frozenset(checked)
-
-
-def _body_of(request: httpx2.Request) -> Any:
-    if not request.content:
-        return None
-    try:
-        return strict_json(request.content)
-    except ValueError as error:
-        raise RequestRefused(
-            f"{MODULE}: body: only JSON request bodies with unique keys are mediated"
-        ) from error
+def _allowed_origin(origin: str) -> str:
+    return origin_of(bare_origin(MODULE, "origins", origin))
 
 
 def wire_extensions(extensions: Mapping[str, Any]) -> dict[str, Any]:
@@ -139,44 +123,26 @@ def _wire_request(request: httpx2.Request) -> httpx2.Request:
 
 
 async def _bounded_body(reply: httpx2.Response, limit: int) -> bytes:
-    declared = reply.headers.get("content-length", "").strip().lstrip("0")
-    digits = declared.isascii() and declared.isdigit()
-    if digits and (len(declared) > len(str(limit)) or int(declared) > limit):
-        raise ResponseTooLarge(limit)
-    body = bytearray()
-    async for chunk in reply.aiter_bytes():
-        body += chunk
-        if len(body) > limit:
-            raise ResponseTooLarge(limit)
-    return bytes(body)
-
-
-def _require_limit(max_bytes: int) -> int:
-    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
-        raise ValueError(f"{MODULE}: max_bytes: must be a positive whole number of bytes")
-    return max_bytes
+    declared = reply.headers.get("content-length", "")
+    body = BoundedBody(limit, declared, lambda: ResponseTooLarge(limit))
+    return await body.aread(reply.aiter_bytes())
 
 
 def _described(token: str, request: httpx2.Request) -> dict[str, Any]:
-    return {
-        "token": token,
-        "origin": _origin_text(request.url),
-        "method": request.method,
-        "path": request.url.raw_path.split(b"?", 1)[0].decode("ascii"),
-        "betas": sorted(
+    return described_request(
+        token,
+        origin=_origin_text(request.url),
+        method=request.method,
+        path=request.url.raw_path.split(b"?", 1)[0].decode("ascii"),
+        betas=sorted(
             part.strip()
             for value in request.headers.get_list("anthropic-beta")
             for part in value.split(",")
             if part.strip()
         ),
-        "body": _body_of(request),
-        "query": [
-            [name, value]
-            for name, value in urllib.parse.parse_qsl(
-                request.url.query.decode("ascii"), keep_blank_values=True
-            )
-        ],
-    }
+        body=json_body(MODULE, request.content),
+        query=request.url.query.decode("ascii"),
+    )
 
 
 class MediatedHttp:
@@ -200,12 +166,12 @@ class MediatedHttp:
             )
         self.resource = resource
         self.kind: HttpKind = kind
-        self.origins = _checked_origins(origins)
+        self.origins = checked_origins(MODULE, origins, _allowed_origin)
         self._upstream = transport or EnvironmentTransport()
         self._ownership = Owned(self._upstream, owned=transport is None)
         self._inspect = inspect
-        self._max_bytes = _require_limit(max_bytes)
-        self._pending: dict[str, httpx2.Request] = {}
+        self._max_bytes = require_limit(MODULE, max_bytes)
+        self._pending: PendingRequests[httpx2.Request] = PendingRequests(MODULE)
 
     @property
     def route(self) -> Route:
@@ -237,21 +203,14 @@ class MediatedHttp:
 
     def _require_allowed(self, request: httpx2.Request) -> None:
         if not self.allows(request.url):
-            raise RequestRefused(
-                f"{MODULE}: origin: {request.url.scheme}://{request.url.netloc.decode('ascii')} "
-                "is not an allowed upstream"
-            )
+            url = request.url
+            raise origin_refused(MODULE, f"{url.scheme}://{url.netloc.decode('ascii')}")
 
     async def _mediate(self, ctx: MediatedContext, request: httpx2.Request) -> httpx2.Response:
-        token = secrets.token_hex(REQUEST_TOKEN_BYTES)
         wire = _wire_request(request)
-        described = _described(token, wire)
-        self._pending[token] = wire
-        try:
-            with holding(token):
-                reply = await ctx.invoke(*self.route, without_token(described))
-        finally:
-            self._pending.pop(token, None)
+        reply = await self._pending.invoke(
+            ctx, self.route, wire, describe=lambda token: _described(token, wire)
+        )
         return httpx2.Response(
             reply["status"],
             headers=header_bytes(reply["headers"]),
@@ -260,14 +219,10 @@ class MediatedHttp:
         )
 
     async def _send(self, content: bytes, operation: Operation) -> bytes:
-        described = strict_json(content)
-        token = held_token(described)
-        request = None if token is None else self._pending.get(token)
-        if request is None:
-            raise RequestRefused(f"{MODULE}: request: no pending request for this operation")
+        request, seen = self._pending.claim(content)
         self._require_allowed(request)
         if self._inspect is not None:
-            self._inspect({**described, TOKEN_FIELD: token})
+            self._inspect(seen)
         response = await self._upstream.handle_async_request(request)
         try:
             body = await _bounded_body(response, self._max_bytes)
@@ -448,7 +403,7 @@ class CredentialTransport(httpx2.AsyncBaseTransport):
         upstream: httpx2.AsyncBaseTransport | None = None,
     ) -> None:
         _placement(query, header, prefix)
-        _require_limit(max_bytes)
+        require_limit(MODULE, max_bytes)
         self._key = _credential(key, variable)
         self._query = query
         self._header = header

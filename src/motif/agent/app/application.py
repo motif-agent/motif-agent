@@ -22,7 +22,7 @@ from motif.agent.app.posture import (
 )
 from motif.agent.app.registry import Registrar, ToolDeclaration
 from motif.agent.app.trace import development_trace, secure_trace
-from motif.agent.bridge.http import ProviderClients, attach
+from motif.agent.bridge.http import attach
 from motif.agent.core.assurance.release import ReleaseResult
 from motif.agent.core.audit import AuditSink
 from motif.agent.core.effects import EffectJournal
@@ -263,7 +263,7 @@ class App(Registrar):
                 providers=list(self._providers.values()),
             )
             runtime = build_runtime(self._settings, parts)
-            attach(runtime, ProviderClients(self._providers))
+            attach(runtime, self._providers)
             self._runtime = runtime
         return self._runtime
 

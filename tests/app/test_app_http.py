@@ -300,3 +300,26 @@ async def test_http_client_works_with_a_provider_given_to_the_runtime() -> None:
         opened.append(client)
         assert (await client.get(f"{API}/ping")).status_code == 200
     assert len(seen) == 1 and opened[0].is_closed
+
+
+async def test_a_context_that_is_not_a_run_context_is_refused() -> None:
+    from types import SimpleNamespace
+
+    app = app_with_provider([])
+    async with app.runtime.run("real") as ctx:
+        without_lifecycle = SimpleNamespace(_runtime=ctx._runtime, run_id="real")
+        with pytest.raises(SdkError, match=r"^bridge/http.py: ctx: SimpleNamespace is not the"):
+            http.client(without_lifecycle, "anthropic")
+        with pytest.raises(SdkError, match=r"^bridge/http.py: ctx: object is not the context"):
+            http.client(object(), "anthropic")
+
+
+async def test_a_runtime_keeps_the_provider_clients_it_was_first_given() -> None:
+    from motif.agent.bridge.http import attach, clients_of
+
+    app = app_with_provider([])
+    runtime = app.runtime
+    async with runtime.run("again") as ctx:
+        held = clients_of(ctx)
+        assert attach(runtime, {}) is held
+        assert held.provider("anthropic").resource == "anthropic"

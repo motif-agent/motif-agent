@@ -840,6 +840,9 @@
    "options:var_keyword"
   ]
  },
+ "motif.agent.bridge.mediation": {
+  "DEFAULT_MEDIATED_BYTES": "int"
+ },
  "motif.agent.bridge.proxy": {
   "ProxyEndpoint": [
    "base_url:positional_or_keyword",

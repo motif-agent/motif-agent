@@ -135,10 +135,11 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | 분류 | 판정 | 자리 | 감사 기록 |
 |---|---|---|---|
 | A. 단순 모델 호출 | motif(블록, 레시피)가 프롬프트와 형식을 정하고 모델을 `요청 → 응답` 함수로 씀 | 계약은 `blocks/repository/model.py`(`ModelProvider`), 벤더 어댑터는 `ext/integrations/providers/`, 가장 낮은 호출은 `ctx.model` | `model_call` |
-| B. 모델 SDK 기능 활용 | 벤더 SDK가 요청과 루프(도구, 스트리밍, 에이전트)를 만들고 motif는 HTTP만 중재 | `bridge/`: `transport`, `transport_httpx`, `bedrock_boto`, `proxy`, `ruleset*`, `anthropic`, `claude_agent` | `model_call` |
+| B. 모델 SDK 기능 활용 | 벤더 SDK가 요청과 루프(도구, 스트리밍 요청, 에이전트)를 만들고 motif는 HTTP만 중재 | `bridge/`: `transport`, `transport_httpx`, `bedrock_boto`, `proxy`, `ruleset*`, `anthropic`, `claude_agent` | `model_call` |
 | C. 외부 서비스 호출 | 모델이 아닌 HTTP 서비스(공시, 결제 등) | `bridge/http.py`의 `http.client(ctx, provider)` | `service_call` |
 
 - provider는 등록할 때 종류를 밝힙니다 [CI]: `app.provider(name, origins=[...], kind="model")`, 서비스는 `kind="service"`. 모델 호출과 서비스 호출은 권한·정책·감사에서 따로 다룹니다. 둘 다 데이터를 밖으로 내보내므로 레이블 검사에서는 공개(disclosure)로 봅니다.
+- B의 중재는 응답을 흘려 보내지 않고 버퍼링합니다. `transport`, `bedrock_boto`, `proxy`는 상류 응답을 끝까지(기본 32 MiB까지) 받아 기록한 뒤 SDK에 한 번에 돌려주므로, SDK가 스트리밍으로 요청해도 이벤트는 응답이 다 도착한 다음 한꺼번에 전달됩니다.
 - `Context`는 벤더를 모릅니다. 벤더 SDK 클라이언트는 `bridge`의 함수(`anthropic_client(ctx)`)로 만듭니다.
 - 모델 응답에서 JSON 객체를 찾는 일은 `core/digest.json_object_in` 하나로 합니다.
 - 도구 연동(MCP, LangChain 도구, Claude Agent 도구 이름)은 모델 호출이 아니라 `tool_call`입니다.

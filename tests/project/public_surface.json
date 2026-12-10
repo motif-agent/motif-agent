@@ -5371,6 +5371,140 @@
    "data:positional_or_keyword"
   ]
  },
+ "motif.packs.ja": {
+  "date": "module",
+  "number": "module",
+  "pack": [
+   "group:language",
+   "tool:ja.number.extract",
+   "tool:ja.number.parse",
+   "tool:ja.period.parse",
+   "tool:ja.quantity.parse"
+  ],
+  "period": "module",
+  "profile": [
+   "setting:date.rules",
+   "setting:normalize.steps"
+  ],
+  "quantity": "module",
+  "text": "module"
+ },
+ "motif.packs.ja.date": {
+  "resolve": [
+   "expression:positional_or_keyword",
+   "today:positional_or_keyword"
+  ]
+ },
+ "motif.packs.ja.number": {
+  "extract": [
+   "text:positional_or_keyword"
+  ],
+  "parse": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.ja.period": {
+  "parse": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.ja.quantity": {
+  "parse": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.ja.text": {
+  "STEPS": "tuple",
+  "normalize": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.jp": {
+  "identifier": "module",
+  "pack": [
+   "group:locale",
+   "tool:jp.identifier.detect",
+   "tool:jp.identifier.mask",
+   "tool:jp.identifier.validate",
+   "tool:jp.phone.format",
+   "tool:jp.phone.parse",
+   "tool:jp.phone.validate",
+   "tool:jp.postal.detect",
+   "tool:jp.postal.validate"
+  ],
+  "patterns": "module",
+  "phone": "module",
+  "postal": "module",
+  "profile": [
+   "setting:pii.patterns"
+  ]
+ },
+ "motif.packs.jp.glossary": {
+  "AVOID": "mappingproxy",
+  "TERMS": "mappingproxy"
+ },
+ "motif.packs.jp.identifier": {
+  "Identifier": [
+   "kind:positional_or_keyword",
+   "value:positional_or_keyword",
+   "valid:positional_or_keyword",
+   "start:positional_or_keyword",
+   "end:positional_or_keyword"
+  ],
+  "KINDS": "tuple",
+  "Kind": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "detect": [
+   "text:positional_or_keyword"
+  ],
+  "mask": [
+   "value:positional_or_keyword",
+   "kind:positional_or_keyword"
+  ],
+  "validate": [
+   "value:positional_or_keyword",
+   "kind:positional_or_keyword"
+  ]
+ },
+ "motif.packs.jp.patterns": {
+  "JAPANESE_PATTERNS": "mappingproxy",
+  "PATTERNS": "mappingproxy"
+ },
+ "motif.packs.jp.phone": {
+  "Kind": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "Phone": [
+   "kind:positional_or_keyword",
+   "value:positional_or_keyword",
+   "national:positional_or_keyword"
+  ],
+  "format": [
+   "text:positional_or_keyword"
+  ],
+  "parse": [
+   "text:positional_or_keyword"
+  ],
+  "validate": [
+   "text:positional_or_keyword"
+  ]
+ },
+ "motif.packs.jp.postal": {
+  "PostalCode": [
+   "value:positional_or_keyword",
+   "start:positional_or_keyword",
+   "end:positional_or_keyword"
+  ],
+  "detect": [
+   "text:positional_or_keyword"
+  ],
+  "validate": [
+   "text:positional_or_keyword"
+  ]
+ },
  "motif.packs.ko": {
   "date": "module",
   "hangul": "module",

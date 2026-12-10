@@ -64,10 +64,10 @@ def test_a_new_pack_is_scaffolded_and_registered_with_the_core(
 @pytest.mark.parametrize(
     ("arguments", "declared", "glossary"),
     [
-        (["ja", "--group", "language"], 'languages=["ja"]', False),
+        (["sw", "--group", "language"], 'languages=["sw"]', False),
         (
-            ["jp", "--group", "locale", "--languages", "ja"],
-            'locales=["JP"], languages=["ja"]',
+            ["tz", "--group", "locale", "--languages", "sw"],
+            'locales=["TZ"], languages=["sw"]',
             True,
         ),
     ],
@@ -89,7 +89,7 @@ def test_language_and_locale_packs_declare_their_codes(
         (["acme", "--group", "tier"], "group: 'tier' must be one of"),
         (["Acme", "--group", "domain"], "pack: sdk/naming.py: pack: 'Acme'"),
         (["pii", "--group", "domain"], "is the name of a standard block"),
-        (["jp", "--group", "locale"], "a locale pack names the languages it serves"),
+        (["tz", "--group", "locale"], "a locale pack names the languages it serves"),
     ],
 )
 def test_a_name_or_group_outside_the_rules_is_refused(
@@ -119,11 +119,11 @@ def test_a_root_pyproject_without_pack_entries_is_refused() -> None:
 
 def test_quotes_in_a_title_or_summary_are_escaped_in_the_pyproject(copy: Path) -> None:
     summary = 'reads "kanji" and C:\\fonts'
-    arguments = ["ja", "--group", "language", "--title", 'The "ja"', "--summary", summary]
+    arguments = ["sw", "--group", "language", "--title", 'The "sw"', "--summary", summary]
     assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 0
-    project = copy / "packs" / "language" / "ja"
+    project = copy / "packs" / "language" / "sw"
     pack = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    assert pack["description"] == f'The "ja" language pack for motif-agent: {summary}'
+    assert pack["description"] == f'The "sw" language pack for motif-agent: {summary}'
     assert f"): {summary}." in (project / "README.md").read_text(encoding="utf-8")
     assert set_version.version_problems(copy) == []
 
@@ -133,26 +133,26 @@ def test_a_title_or_summary_of_several_lines_is_refused_before_anything_is_writt
     copy: Path, capsys: pytest.CaptureFixture[str], option: str, field: str
 ) -> None:
     before = (copy / "pyproject.toml").read_text(encoding="utf-8")
-    arguments = ["ja", "--group", "language", option, "one\ntwo"]
+    arguments = ["sw", "--group", "language", option, "one\ntwo"]
     assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 1
     problem = f"scripts/new_pack.py: {field}: must be one line of text without control characters"
     assert problem in capsys.readouterr().err
     assert (copy / "pyproject.toml").read_text(encoding="utf-8") == before
-    assert not (copy / "packs" / "language" / "ja").exists()
+    assert not (copy / "packs" / "language" / "sw").exists()
 
 
 def test_a_shared_pack_sets_the_flag_and_links_the_shared_code(
     copy: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    arguments = ["ja", "--group", "language", "--shared", "--root", str(copy), "--no-lock"]
+    arguments = ["sw", "--group", "language", "--shared", "--root", str(copy), "--no-lock"]
     assert new_pack.main(arguments) == 0
-    project = copy / "packs" / "language" / "ja"
+    project = copy / "packs" / "language" / "sw"
     settings = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
     assert settings["tool"]["motif"] == {"shared": True}
     assert settings["tool"]["pytest"]["ini_options"]["pythonpath"] == ["tests/shared"]
     shared = copy / "packs" / "_shared"
     links = {
-        project / "src" / "motif" / "packs" / "ja" / "_shared": shared / "code",
+        project / "src" / "motif" / "packs" / "sw" / "_shared": shared / "code",
         project / "tests" / "shared": shared / "tests",
     }
     for link, target in links.items():
@@ -162,8 +162,8 @@ def test_a_shared_pack_sets_the_flag_and_links_the_shared_code(
 
 
 def test_a_pack_without_shared_has_no_flag_and_no_links(copy: Path) -> None:
-    assert new_pack.main(["ja", "--group", "language", "--root", str(copy), "--no-lock"]) == 0
-    project = copy / "packs" / "language" / "ja"
+    assert new_pack.main(["sw", "--group", "language", "--root", str(copy), "--no-lock"]) == 0
+    project = copy / "packs" / "language" / "sw"
     settings = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
     assert "motif" not in settings.get("tool", {})
     assert "pythonpath" not in settings["tool"]["pytest"]["ini_options"]

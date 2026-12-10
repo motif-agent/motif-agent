@@ -168,6 +168,7 @@
 - `finance`의 `npv.calculate`·`irr.calculate`는 결과를 고정소수점 문자열로 냅니다. `zh.number.extract`는 `缔约`·`相约`·`隐约`·`纽约` 뒤의 수를 어림으로 보지 않습니다. `en`의 `date.resolve`가 전각 숫자를 읽습니다.
 - `calculate.evaluate`는 `-0`을 돌려주지 않고, `batch.classify`의 `batch_size`와 `ranking.merge`·`context.pack`의 `limit`이 bool과 실수를 거부합니다. 레시피의 `fields`가 대소문자나 공백만 다른 이름을 거부합니다.
 - `scripts/new_pack.py --shared`가 `[tool.motif] shared = true`와 `packs/_shared` 링크를 만듭니다.
+- 일본어 팩 `ja`와 일본 팩 `jp`를 더했습니다(`motif-agent[ja,jp]`). `ja`는 한자·大字·전각 숫자(`1億2000万`, `壱万弐千`)를 읽는 `number.parse`·`number.extract`, 어림 표현(`約1年`)과 시간 단위를 `ValueError`로 거부하는 `period.parse`, UCUM 단위의 `quantity.parse`(`キロ`·`ミリ`만 쓴 단위는 거부), 연호(明治–令和, 元年, `R6.4.1`)를 읽는 `date.resolve` 규칙, 떨어진 탁점을 붙이는(`ウ゛` → `ヴ`) `text.STEPS`와 Profile을 줍니다. `jp`는 個人番号·法人番号의 검사 숫자를 보는 `identifier.validate`·`detect`·`mask`, 전화번호를 E.164로 주는 `phone.validate`·`parse`·`format`, 우편번호 `postal.validate`·`detect`, `pii` 패턴과 Profile을 줍니다.
 
 ## 0.3.0 - 2026-12-09
 

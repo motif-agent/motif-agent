@@ -192,6 +192,11 @@ def calls_only_allowed_functions(statement: exp.Expr, allowed: frozenset[str]) -
     return True
 
 
+def folded(name: exp.Expr) -> str:
+    """An unquoted name in lower case; a quoted name exactly as written."""
+    return name.name if isinstance(name, exp.Identifier) and name.quoted else name.name.lower()
+
+
 def qualified_name(table: exp.Table) -> str | None:
     parts = [table.args.get(key) for key in TABLE_NAME_KEYS]
     if parts[-1] is None:
@@ -204,7 +209,7 @@ def qualified_name(table: exp.Table) -> str | None:
         for part in named
     ):
         return None
-    return ".".join(part.name.lower() for part in named)
+    return ".".join(folded(part) for part in named)
 
 
 @dataclass(frozen=True)
@@ -273,7 +278,11 @@ def reads_only_allowed_tables(statement: exp.Expr, allowed: frozenset[str]) -> b
 
 
 def alias_of(node: exp.Expr) -> frozenset[str]:
-    return frozenset({node.alias.lower()} - {""})
+    alias = node.args.get(ALIAS_KEY)
+    named = alias.this if isinstance(alias, exp.TableAlias) else None
+    if not isinstance(named, exp.Identifier) or not named.name:
+        return frozenset()
+    return frozenset({folded(named)})
 
 
 def source_of(node: exp.Expr, restrictions: Restrictions) -> Source | None:
@@ -352,8 +361,8 @@ def names_an_output(column: exp.Column) -> bool:
 def column_is_permitted(column: exp.Column, restrictions: Restrictions) -> bool:
     in_view = [joined_sources(select, restrictions) for select in enclosing_selects(column)]
     sources = [source for joined in in_view for source in joined]
-    name = column.name.lower()
-    qualifier = ".".join(part.name.lower() for part in column.parts[:-1])
+    name = folded(column.this)
+    qualifier = ".".join(folded(part) for part in column.parts[:-1])
     if qualifier:
         owners = [source for source in sources if qualifier in source.names]
         return bool(owners) and all(
@@ -469,8 +478,8 @@ def violations(sql: str, policy: SqlPolicy) -> tuple[str, ...]:
 
 
 def schema_of_policy(policy: SqlPolicy) -> dict[str, list[str] | None]:
-    columns = policy.columns or {}
+    columns = policy.column_restrictions or {}
     return {
         table: None if table not in columns else sorted(columns[table])
-        for table in sorted(policy.tables)
+        for table in sorted(policy.allowed_tables)
     }

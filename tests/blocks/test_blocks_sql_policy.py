@@ -3,7 +3,12 @@ import time
 import pytest
 
 from motif.agent.blocks.sql import SqlPolicy
-from motif.agent.blocks.sql.policy import MAX_SQL_LENGTH, statement_violations, violations
+from motif.agent.blocks.sql.policy import (
+    MAX_SQL_LENGTH,
+    schema_of_policy,
+    statement_violations,
+    violations,
+)
 
 FUNCTION_NOT_ALLOWED = "function_not_allowed"
 CHAINED_TABLES = 4000
@@ -258,3 +263,53 @@ def test_sql_longer_than_the_limit_is_refused_before_it_is_parsed() -> None:
     assert violations(longest, policy("postgres")) == ()
     assert violations(longest + " ", policy("postgres")) == ("sql_too_long",)
     assert violations("(" * (MAX_SQL_LENGTH + 1), policy("postgres")) == ("sql_too_long",)
+
+
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
+        ('SELECT id FROM "T" LIMIT 1', ("table_not_allowed",)),
+        ('SELECT t.id FROM t JOIN "U" ON t.id = 1 LIMIT 1', ("table_not_allowed",)),
+        ('SELECT "Name" FROM t LIMIT 1', ("column_not_allowed",)),
+        ('SELECT "NAME" FROM t LIMIT 1', ("column_not_allowed",)),
+        ('SELECT t."Name" FROM t LIMIT 1', ("column_not_allowed",)),
+        ('SELECT "T".name FROM t LIMIT 1', ("column_not_allowed",)),
+        ('SELECT x."Name" FROM t AS "x" LIMIT 1', ("column_not_allowed",)),
+    ],
+)
+def test_a_quoted_name_must_match_the_allowed_name_exactly(
+    sql: str, expected: tuple[str, ...]
+) -> None:
+    assert violations(sql, policy("postgres")) == expected
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        'SELECT id FROM "t" LIMIT 1',
+        'SELECT "name" FROM "t" LIMIT 1',
+        "SELECT NAME FROM T LIMIT 1",
+        'SELECT "x".name FROM t AS "x" LIMIT 1',
+        "SELECT X.NAME FROM t AS x LIMIT 1",
+    ],
+)
+def test_unquoted_names_fold_and_quoted_names_match_as_written(sql: str) -> None:
+    assert violations(sql, policy("postgres")) == ()
+
+
+def test_a_quoted_name_matches_a_mixed_case_allow_list_after_it_is_lowered() -> None:
+    mixed = SqlPolicy(
+        frozenset({"Users"}), dialect="postgres", columns={"USERS": frozenset({"Name"})}
+    )
+    assert violations('SELECT "name" FROM "users"', mixed) == ()
+    assert violations('SELECT name FROM "Users"', mixed) == ("table_not_allowed",)
+    assert violations('SELECT "Name" FROM users', mixed) == ("column_not_allowed",)
+
+
+def test_the_schema_of_a_policy_uses_the_names_validation_compares() -> None:
+    mixed = SqlPolicy(
+        frozenset({"Users", "orders"}),
+        dialect="postgres",
+        columns={"USERS": frozenset({"Name", "id"})},
+    )
+    assert schema_of_policy(mixed) == {"orders": None, "users": ["id", "name"]}

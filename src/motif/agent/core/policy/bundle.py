@@ -47,6 +47,9 @@ class BundlePhase(StrEnum):
     REVOKED = "revoked"
 
 
+IN_FORCE_PHASES = frozenset({BundlePhase.FRESH, BundlePhase.DEGRADED})
+
+
 class BundleRejection(StrEnum):
     MALFORMED = "malformed"
     FORGED = "forged"
@@ -476,7 +479,10 @@ class PolicyHolder:
                 register_guard(self.execution_guard)
 
     def add_validator(self, validator: BundleValidator) -> None:
+        """Checks a current bundle still in force first; one the validator refuses is rejected."""
         with self._lock:
+            if self._current is not None and self._phase() in IN_FORCE_PHASES:
+                self._check_valid(self._current, validators=(validator,))
             self._validators.append(validator)
 
     def phase(self) -> BundlePhase:
@@ -651,8 +657,10 @@ class PolicyHolder:
         if bundle.version <= self._highest_version:
             raise BundleRejected(BundleRejection.ROLLBACK)
 
-    def _check_valid(self, bundle: PolicyBundle) -> None:
-        for validator in self._validators:
+    def _check_valid(
+        self, bundle: PolicyBundle, *, validators: Sequence[BundleValidator] | None = None
+    ) -> None:
+        for validator in self._validators if validators is None else validators:
             try:
                 problem = validator(bundle)
             except Exception as error:  # noqa: BLE001 -- a failing validator rejects the policy (fails closed)

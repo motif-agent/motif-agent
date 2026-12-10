@@ -1,3 +1,5 @@
+"""``HwpxParser`` for ``document.parse``: one page per section, read in a worker thread."""
+
 import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass, field

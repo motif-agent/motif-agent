@@ -2,13 +2,17 @@
 
 import re
 from collections.abc import Callable, Mapping
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from types import MappingProxyType
 
 from motif.packs.en import number
+from motif.packs.en._shared.counts import whole_count
 from motif.packs.en._shared.dates import MONTHS_PER_YEAR, day_in_month, in_week, shifted
-from motif.packs.en._shared.limits import MAX_VALUE_LENGTH
+from motif.packs.en._shared.digits import ascii_digits
+from motif.packs.en._shared.limits import resolve_text
+from motif.packs.en._shared.text import one_of
 
+MODULE = "packs/en/date.py"
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 MONTHS = (
     "january",
@@ -24,8 +28,6 @@ MONTHS = (
     "november",
     "december",
 )
-Reader = Callable[[Mapping[str, str], date], date | None]
-MODULE = "packs/en/date.py"
 MONTH_NUMBERS = MappingProxyType(
     {name: index for index, name in enumerate(MONTHS, start=1)}
     | {name[:3]: index for index, name in enumerate(MONTHS, start=1)}
@@ -43,9 +45,10 @@ DAY_WORDS = MappingProxyType(
 UNIT_DAYS = MappingProxyType({"day": 1, "week": 7, "fortnight": 14})
 WEEK_OFFSETS = MappingProxyType({"last": -1, "this": 0, "next": 1})
 MONTH_OFFSETS = MappingProxyType({"last": -1, "this": 0, "the": 0, "next": 1})
+ARTICLES = frozenset({"a", "an"})
 
 WEEKDAY = "|".join(WEEKDAYS)
-MONTH = "|".join(map(re.escape, sorted(MONTH_NUMBERS, key=len, reverse=True)))
+MONTH = one_of(MONTH_NUMBERS)
 COUNT = r"(?P<count>[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+|an?|[a-z]+(?:[\s-][a-z]+)*?)"
 UNIT = r"(?P<unit>day|week|fortnight|month|year)s?"
 PATTERNS = (
@@ -68,24 +71,15 @@ PATTERNS = (
 )
 LEADING = re.compile(r"^on\s+")
 
-
-def _count(text: str) -> int | None:
-    if text in ("a", "an"):
-        return 1
-    try:
-        reading = number.parse(text)
-    except ValueError:
-        return None
-    value = reading.value
-    if not reading.exact or value != value.to_integral_value() or value < 0:
-        return None
-    return int(value)
+type Reader = Callable[[Mapping[str, str], date], date | None]
 
 
-def _relative(found: Mapping[str, str], today: date, sign: int) -> date | None:
+def _count(text: str) -> int:
+    return 1 if text in ARTICLES else whole_count(MODULE, number.parse, text, text)
+
+
+def _relative(found: Mapping[str, str], today: date, sign: int) -> date:
     count = _count(found["count"])
-    if count is None:
-        return None
     unit = found["unit"]
     if unit in UNIT_DAYS:
         return today + timedelta(days=sign * count * UNIT_DAYS[unit])
@@ -104,7 +98,7 @@ def _day_word(found: Mapping[str, str], today: date) -> date:
     return today + timedelta(days=DAY_WORDS[found["day_word"]])
 
 
-def _counted(found: Mapping[str, str], today: date) -> date | None:
+def _counted(found: Mapping[str, str], today: date) -> date:
     return _relative(found, today, -1 if found.get("direction") == "ago" else 1)
 
 
@@ -152,13 +146,10 @@ def _read(found: Mapping[str, str], today: date) -> date | None:
 
 def resolve(expression: str, today: date) -> date | None:
     """The one date the expression names, or None for the model; a past ``this Friday`` is None."""
-    if not isinstance(expression, str):
-        raise ValueError(f"{MODULE}: expression: must be a string")
-    if not isinstance(today, date) or isinstance(today, datetime):
-        raise ValueError(f"{MODULE}: today: must be a date")
-    if len(expression) > MAX_VALUE_LENGTH:
+    checked = resolve_text(MODULE, expression, today)
+    if checked is None:
         return None
-    text = LEADING.sub("", " ".join(expression.lower().split()).rstrip(".!?"))
+    text = LEADING.sub("", " ".join(ascii_digits(checked).lower().split()).rstrip(".!?"))
     for pattern in PATTERNS:
         found = pattern.fullmatch(text)
         if found is not None:

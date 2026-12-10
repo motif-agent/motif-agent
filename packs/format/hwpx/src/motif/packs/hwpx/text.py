@@ -1,3 +1,5 @@
+"""The plain text of an HWPX document's body, one line per paragraph or table row."""
+
 from motif.packs.hwpx import _archive, _body
 
 MODULE = "packs/hwpx/text.py"

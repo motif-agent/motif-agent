@@ -1,3 +1,5 @@
+"""``KeyTransport`` adds the OpenDART key to requests and refuses oversized responses."""
+
 from typing import TYPE_CHECKING, Any
 
 from motif.packs.dart.response import ResponseError

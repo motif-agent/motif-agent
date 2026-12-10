@@ -1,3 +1,5 @@
+"""Chinese quantities for ``quantity.parse``: a number and a unit, or 百分之 and a number."""
+
 from types import MappingProxyType
 
 from motif.agent.contracts import ParsedQuantity

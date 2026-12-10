@@ -1,3 +1,5 @@
+"""Amounts in OpenDART rows, such as ``1,234`` or ``-5``; ``-`` or blank is no amount."""
+
 import re
 from decimal import Decimal
 

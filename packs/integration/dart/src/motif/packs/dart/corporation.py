@@ -1,3 +1,5 @@
+"""OpenDART corporation codes: eight digits, checked for format only."""
+
 import re
 
 MODULE = "packs/dart/corporation.py"

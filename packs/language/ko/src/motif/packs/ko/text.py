@@ -1,3 +1,5 @@
+"""Korean text normalization for the ``normalize`` block."""
+
 import re
 import unicodedata
 

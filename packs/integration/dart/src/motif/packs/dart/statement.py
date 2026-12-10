@@ -1,9 +1,11 @@
+"""Key financial statement accounts from OpenDART ``fnlttSinglAcnt.json``."""
+
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from types import MappingProxyType
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from motif.agent.sdk import Context
 from motif.packs.dart import _http, amount, corporation, response
@@ -48,10 +50,8 @@ class Account:
 
 
 def _division(value: object) -> Division | None:
-    if value is None:
-        return None
-    if value == "CFS" or value == "OFS":
-        return value
+    if value is None or (isinstance(value, str) and value in DIVISIONS):
+        return cast("Division | None", value)
     raise ValueError(f"{MODULE}: division: {value!r} must be CFS or OFS")
 
 
@@ -102,11 +102,14 @@ def _account(row: Mapping[str, Any]) -> Account:
     )
 
 
-def parse(payload: Any, *, division: Division | None = None) -> tuple[Account, ...]:
-    """Read ``fnlttSinglAcnt.json``; status ``013`` gives none; bad fields raise ResponseError."""
-    wanted = _division(division)
+def _accounts(payload: Any, wanted: Division | None) -> tuple[Account, ...]:
     accounts = (_account(row) for row in response.extract(payload))
     return tuple(found for found in accounts if wanted is None or found.division == wanted)
+
+
+def parse(payload: Any, *, division: Division | None = None) -> tuple[Account, ...]:
+    """Read ``fnlttSinglAcnt.json``; status ``013`` gives none; bad fields raise ResponseError."""
+    return _accounts(payload, _division(division))
 
 
 @pack.block(
@@ -124,7 +127,7 @@ async def fetch(
     """Block ``dart.statement.fetch``: report 11011 annual, 11012 half-year, 11013 Q1, 11014 Q3."""
     query = encode(corp_code, year, report)
     wanted = _division(division)
-    return parse(await _http.get(ctx, provider, PATH, query), division=wanted)
+    return _accounts(await _http.get(ctx, provider, PATH, query), wanted)
 
 
 __all__ = [

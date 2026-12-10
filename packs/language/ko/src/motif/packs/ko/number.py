@@ -1,3 +1,5 @@
+"""Korean numbers for ``number.parse`` and ``number.extract``: digits, Sino-Korean, native."""
+
 import re
 from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext

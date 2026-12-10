@@ -11,8 +11,9 @@ from decimal import (
     localcontext,
 )
 
-MODULE = "packs/finance/_common.py"
+from motif.agent.core.checks import is_count
 
+MODULE = "packs/finance/_common.py"
 PRECISION = 50
 MONTHS_PER_YEAR = 12
 MAX_MONTHS = 1200
@@ -61,7 +62,7 @@ def require_rate(module: str, field: str, value: object) -> Decimal:
 
 
 def require_months(module: str, value: object) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
+    if not is_count(value):
         raise ValueError(f"{module}: months: must be an int")
     if not 1 <= value <= MAX_MONTHS:
         raise ValueError(f"{module}: months: must be from 1 to {MAX_MONTHS}")
@@ -69,7 +70,7 @@ def require_months(module: str, value: object) -> int:
 
 
 def require_places(module: str, value: object) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_PLACES:
+    if not is_count(value) or not 0 <= value <= MAX_PLACES:
         raise ValueError(f"{module}: places: must be an int from 0 to {MAX_PLACES}")
     return value
 

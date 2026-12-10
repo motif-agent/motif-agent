@@ -2,15 +2,15 @@
 
 import re
 from collections.abc import Callable, Mapping
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from types import MappingProxyType
 
 from motif.packs.zh import number
+from motif.packs.zh._shared.counts import whole_count
 from motif.packs.zh._shared.dates import day_in_month, in_week, shifted
-from motif.packs.zh._shared.limits import MAX_VALUE_LENGTH
+from motif.packs.zh._shared.limits import resolve_text
 from motif.packs.zh._shared.text import one_of
 
-Reader = Callable[[Mapping[str, str], date], date | None]
 MODULE = "packs/zh/date.py"
 DAY_WORDS = MappingProxyType(
     {
@@ -115,6 +115,8 @@ PATTERNS = (
     re.compile(r"(?P<this_month_end>月底|月末)"),
 )
 
+type Reader = Callable[[Mapping[str, str], date], date | None]
+
 
 def _year(text: str) -> int:
     return int("".join(number.POSITIONAL.get(character, character) for character in text))
@@ -124,18 +126,8 @@ def _small(text: str) -> int:
     return int(number.parse(text).value)
 
 
-def _count(text: str) -> int | None:
-    try:
-        value = number.parse(text).value
-    except ValueError:
-        return None
-    return int(value) if value == value.to_integral_value() else None
-
-
-def _relative(found: Mapping[str, str], today: date) -> date | None:
-    count = _count(found["count"])
-    if count is None:
-        return None
+def _relative(found: Mapping[str, str], today: date) -> date:
+    count = whole_count(MODULE, number.parse, found["count"], found["count"])
     amount = count * DIRECTIONS[found["direction"]]
     unit = found["unit"]
     if unit in UNIT_DAYS:
@@ -186,13 +178,10 @@ def _read(found: Mapping[str, str], today: date) -> date | None:
 
 def resolve(expression: str, today: date) -> date | None:
     """The one date the whole expression names, or None to leave it to the model."""
-    if not isinstance(expression, str):
-        raise ValueError(f"{MODULE}: expression: must be a string")
-    if not isinstance(today, date) or isinstance(today, datetime):
-        raise ValueError(f"{MODULE}: today: must be a date")
-    if len(expression) > MAX_VALUE_LENGTH:
+    checked = resolve_text(MODULE, expression, today)
+    if checked is None:
         return None
-    text = "".join(expression.translate(number.HALF_WIDTH).split()).rstrip("。！？!?")
+    text = "".join(checked.translate(number.HALF_WIDTH).split()).rstrip("。！？!?")
     for pattern in PATTERNS:
         found = pattern.fullmatch(text)
         if found is not None:

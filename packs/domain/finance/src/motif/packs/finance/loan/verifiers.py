@@ -5,12 +5,14 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any
 
+from motif.agent.core.checks import is_count
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
 from motif.packs.finance._common import MAX_TEXT, MONTHS_PER_YEAR, PRECISION, bounded, rounded
 from motif.packs.finance.loan import interest, schedule
 
 MODULE = "packs/finance/loan/verifiers.py"
 ROW_FIELDS = ("period", "payment", "interest", "principal", "balance")
+DEFAULT_PLACES = 2
 
 
 @dataclass(frozen=True)
@@ -20,9 +22,6 @@ class _Row:
     interest: Decimal
     principal: Decimal
     balance: Decimal
-
-
-DEFAULT_PLACES = 2
 
 
 class _Unreadable(Exception):
@@ -73,7 +72,7 @@ def _number(value: Any, target: str) -> Decimal:
 
 
 def _whole(value: Any, target: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
+    if not is_count(value):
         raise _invalid(target, "must be an integer")
     return value
 

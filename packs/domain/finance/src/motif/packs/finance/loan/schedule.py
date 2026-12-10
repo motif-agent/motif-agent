@@ -64,21 +64,22 @@ def _part(method: Method, payment: Decimal, interest: Decimal, step: Decimal) ->
     return Decimal(0)
 
 
-def generate(
+def _planned(
+    module: str,
     principal: Decimal | int | str,
     annual_rate: Decimal | int | str,
     months: int,
     *,
-    method: Method = "annuity",
-    places: int = 2,
+    method: Method,
+    places: int,
 ) -> Schedule:
-    loan = require_principal(MODULE, principal)
-    yearly = require_rate(MODULE, "annual_rate", annual_rate)
-    count = require_months(MODULE, months)
-    chosen = cast(Method, require_choice(MODULE, "method", method, METHODS))
-    digits = require_places(MODULE, places)
+    loan = require_principal(module, principal)
+    yearly = require_rate(module, "annual_rate", annual_rate)
+    count = require_months(module, months)
+    chosen = cast(Method, require_choice(module, "method", method, METHODS))
+    digits = require_places(module, places)
     if rounded(loan, digits) != loan:
-        raise ValueError(f"{MODULE}: principal: has more than {digits} decimal places")
+        raise ValueError(f"{module}: principal: has more than {digits} decimal places")
     loan = rounded(loan, digits)
     rows: list[Installment] = []
     with localcontext(prec=PRECISION):
@@ -94,6 +95,17 @@ def generate(
             balance -= part
             rows.append(Installment(period, interest + part, interest, part, balance))
     return Schedule(chosen, loan, yearly, count, digits, tuple(rows))
+
+
+def generate(
+    principal: Decimal | int | str,
+    annual_rate: Decimal | int | str,
+    months: int,
+    *,
+    method: Method = "annuity",
+    places: int = 2,
+) -> Schedule:
+    return _planned(MODULE, principal, annual_rate, months, method=method, places=places)
 
 
 __all__ = ["METHODS", "Installment", "Method", "Schedule", "generate"]

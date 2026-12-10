@@ -37,6 +37,7 @@ langchain = ["langchain-core>=1.0"]
 sql = ["sqlglot>=30,<31"]
 openai = ["openai>=3.0", "httpx2>=2,<3"]
 openai-agents = ["openai-agents>=0.26", "httpx2>=2,<3"]
+pydantic-ai = ["pydantic-ai-slim[openai]>=2.80", "httpx2>=2,<3"]
 claude-agent-sdk = ["claude-agent-sdk>=0.2.189", "httpx2>=2,<3"]
 anthropic = ["anthropic>=1.0", "httpx2>=2,<3"]
 gemini = ["google-genai>=3.0", "httpx2>=2,<3"]
@@ -96,6 +97,7 @@ dev = [
     "langchain-core>=1.0",
     "openai>=3.0",
     "openai-agents>=0.26",
+    "pydantic-ai-slim[openai]>=2.80",
     "claude-agent-sdk>=0.2.189",
     "anthropic>=1.0",
     "google-genai>=3.0",

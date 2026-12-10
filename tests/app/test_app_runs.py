@@ -1,7 +1,6 @@
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -14,6 +13,7 @@ from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.runs.clock import wall_clock
 from motif.agent.sdk import Context, ReleaseResult, SdkError
 from motif.agent.sdk.agents.nodes import node_spec_of
+from motif.agent.sdk.agents.tool_keys import KeyScope, ToolKey
 from motif.agent.sdk.execution.development import FaultProfile, VirtualClock
 
 
@@ -256,6 +256,6 @@ def test_simulated_latency_keeps_the_virtual_clock() -> None:
     ],
 )
 def test_a_tool_key_declaration_counts_the_call_scope(
-    source: str | None, scope: str | None, keyed: bool
+    source: str | None, scope: KeyScope | None, keyed: bool
 ) -> None:
-    assert declares_key(SimpleNamespace(source=source, scope=scope)) is keyed
+    assert declares_key(ToolKey(source, scope)) is keyed

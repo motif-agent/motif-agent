@@ -25,10 +25,10 @@ def _extensions_of(request: httpx.Request) -> dict[str, Any]:
     return {"timeout": default_timeout, **request.extensions}
 
 
-class HttpxBridge(httpx.AsyncBaseTransport):
-    def __init__(self, http: MediatedHttp, ctx: MediatedContext, **options: Any) -> None:
-        self._client = http.client(ctx, **options)
-        self._ownership = Owned(self._client, owned=True)
+class _ClientBridge(httpx.AsyncBaseTransport):
+    def __init__(self, client: httpx2.AsyncClient, *, owned: bool) -> None:
+        self._client = client
+        self._ownership = Owned(client, owned=owned)
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         await request.aread()
@@ -52,4 +52,14 @@ class HttpxBridge(httpx.AsyncBaseTransport):
         await self._ownership.aclose()
 
 
-__all__ = ["HttpxBridge"]
+class HttpxBridge(_ClientBridge):
+    def __init__(self, http: MediatedHttp, ctx: MediatedContext, **options: Any) -> None:
+        super().__init__(http.client(ctx, **options), owned=True)
+
+
+def httpx_transport(client: httpx2.AsyncClient) -> httpx.AsyncBaseTransport:
+    """An httpx transport over a mediated ``client``; closing the transport leaves it open."""
+    return _ClientBridge(client, owned=False)
+
+
+__all__ = ["HttpxBridge", "httpx_transport"]

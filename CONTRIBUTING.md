@@ -136,7 +136,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | 분류 | 판정 | 자리 | 감사 기록 |
 |---|---|---|---|
 | A. 단순 모델 호출 | motif(블록, 레시피)가 프롬프트와 형식을 정하고 모델을 `요청 → 응답` 함수로 씀 | 계약은 `blocks/repository/model.py`(`ModelProvider`), 벤더 어댑터는 `ext/integrations/providers/`, 가장 낮은 호출은 `ctx.model` | `model_call` |
-| B. 모델 SDK 기능 활용 | 벤더 SDK가 요청과 루프(도구, 스트리밍 요청, 에이전트)를 만들고 motif는 HTTP만 중재 | `bridge/`: `transport`, `transport_httpx`, `bedrock_boto`, `proxy`, `ruleset*`, `anthropic`, `claude_agent`, 공통 부분(본문 상한, 대기 요청)은 `mediation` | `model_call` |
+| B. 모델 SDK 기능 활용 | 벤더 SDK가 요청과 루프(도구, 스트리밍 요청, 에이전트)를 만들고 motif는 HTTP만 중재 | `bridge/`: `transport`, `transport_httpx`, `bedrock_boto`, `proxy`, `ruleset*`, `anthropic`, `gemini`, `mistral`, `cohere`, `ollama`, `claude_agent`, 공통 부분(본문 상한, 대기 요청)은 `mediation` | `model_call` |
 | C. 외부 서비스 호출 | 모델이 아닌 HTTP 서비스(공시, 결제 등) | `bridge/http.py`의 `http.client(ctx, provider)` | `service_call` |
 
 - provider는 등록할 때 종류를 밝힙니다 [CI]: `app.provider(name, origins=[...], kind="model")`, 서비스는 `kind="service"`. 모델 호출과 서비스 호출은 권한·정책·감사에서 따로 다룹니다. 둘 다 데이터를 밖으로 내보내므로 레이블 검사에서는 공개(disclosure)로 봅니다.

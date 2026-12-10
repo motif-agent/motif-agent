@@ -9,7 +9,8 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from motif.agent.core.audit import AuditEvent
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
-from motif.agent.ext.integrations.otel import OtelBridge, span_file_provider
+from motif.agent.ext.integrations.otel.bridge import OtelBridge
+from motif.agent.ext.integrations.otel.export import span_file_provider
 from motif.agent.sdk import (
     Context,
     Diagnostic,

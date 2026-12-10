@@ -5,7 +5,9 @@ from pathlib import Path
 from typing import Any
 
 from motif.agent.app.posture import PostureRefused, TraceSetup
-from motif.agent.ext.integrations.otel import OtelBridge, OtelUnavailable, span_file_provider
+from motif.agent.ext.integrations.otel.bridge import OtelBridge
+from motif.agent.ext.integrations.otel.export import span_file_provider
+from motif.agent.ext.integrations.otel.loader import OtelUnavailable
 from motif.agent.sdk.errors import SdkError
 
 SPAN_FILE_NAME = "spans.jsonl"

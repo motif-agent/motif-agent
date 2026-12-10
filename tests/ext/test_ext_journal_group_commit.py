@@ -24,16 +24,16 @@ from motif.agent.core.effects import (
 from motif.agent.core.mediation.kernel import Kernel, Operation, OperationKind
 from motif.agent.core.runs.offload import SerialThread, WorkAbandoned, serial_thread_for
 from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from motif.agent.ext.storage.anchor import FileHeadAnchor
 from motif.agent.ext.storage.chainlog import AnchorStatus
-from motif.agent.ext.storage.persistence import (
-    FileEffectJournal,
-    FileHeadAnchor,
-    FileRecordingLedger,
+from motif.agent.ext.storage.errors import (
     JournalClosed,
     JournalCorrupt,
     JournalLocked,
     TailTruncated,
 )
+from motif.agent.ext.storage.journal import FileEffectJournal
+from motif.agent.ext.storage.ledger import FileRecordingLedger
 from motif.agent.sdk.execution.development import VirtualClock
 from motif.agent.sdk.execution.runtime import DEFAULT_PRINCIPAL
 
@@ -631,7 +631,7 @@ def test_a_forked_child_cannot_write_the_parents_journal(tmp_path: Path) -> None
     seen = json.loads(in_forked_child(child))
     assert len(seen) == 4
     for refusal in seen[:3]:
-        assert refusal.startswith("JournalClosed: ext/storage/persistence.py: ")
+        assert refusal.startswith("JournalClosed: ext/storage/journal.py: ")
         assert f"journal was opened in process {os.getpid()} and cannot be written" in refusal
     assert seen[3].startswith("JournalLocked: ")
     journal.begin("p2", META)

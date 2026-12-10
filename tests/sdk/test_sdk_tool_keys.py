@@ -17,7 +17,7 @@ from motif.agent.core.effects import (
     RecoveryMode,
 )
 from motif.agent.core.mediation.kernel import OperationKind
-from motif.agent.ext.storage.persistence import FileEffectJournal
+from motif.agent.ext.storage.journal import FileEffectJournal
 from motif.agent.sdk import (
     Context,
     EffectIdConflict,

@@ -822,10 +822,10 @@ def test_a_forked_child_opens_its_own_sqlite_connection(tmp_path: Path) -> None:
     parent_connection = inherited._connection
 
     def child() -> str:
-        from motif.agent.ext.audit import sqlite as audit_sqlite
+        from motif.agent.ext.inherited import parked
 
         asyncio.run(asyncio.wait_for(sink.append(event(2)), 5))
-        kept = any(c is parent_connection for c in audit_sqlite._INHERITED_CONNECTIONS)
+        kept = any(c is parent_connection for c in parked())
         return f"{sink.inner is inherited}:{kept}"
 
     assert in_forked_child(child) == "False:True"

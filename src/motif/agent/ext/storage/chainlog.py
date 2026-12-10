@@ -1,6 +1,7 @@
 import os
 import re
 import threading
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -22,6 +23,8 @@ from motif.agent.ext.fileio import (
 GENESIS_HASH = "0" * 64
 HASH_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 CHAIN_FIELDS = frozenset({"seq", "prev"})
+HASH_FIELDS = frozenset({"hash"})
+SEALED_FIELDS = HASH_FIELDS | {"auth"}
 READ_CHUNK = 1 << 20
 
 
@@ -70,14 +73,29 @@ class ChainErrors:
 
 
 @dataclass(frozen=True)
-class ChainPolicy:
+class ChainLogPolicy:
+    """On open: records allowed past the anchor (None: any), adopt an absent anchor, catch it up."""
+
+    max_records_ahead_of_anchor: int | None
+    adopt_unanchored_records: bool
+    catch_up_anchor_on_open: bool
+
+
+@dataclass(frozen=True)
+class ChainSpec:
+    """What a chain log is called in messages, what its records hold and how it fails."""
+
     module: str
     subject: str
     body_fields: frozenset[str]
     errors: ChainErrors
-    max_records_ahead_of_anchor: int | None
-    adopt_unanchored_records: bool
-    catch_up_anchor_on_open: bool
+    policy: ChainLogPolicy
+
+
+def record_opening(keys: frozenset[str]) -> bytes:
+    """The bytes a canonical record with these keys starts with, up to its first value."""
+    text = canonical_json(dict.fromkeys(keys))
+    return text[: text.index(":") + 1].encode("utf-8")
 
 
 @dataclass(frozen=True)
@@ -87,21 +105,24 @@ class SealedLine:
     chain_auth: str
 
 
-class ChainLog:
+class ChainLog(ABC):
+    """A hash-chained JSON Lines file; subclasses apply records and may override the hooks."""
+
     replay_errors: tuple[type[Exception], ...] = (KeyError, ValueError, TypeError)
 
     def __init__(
         self,
         path: Path | str,
-        policy: ChainPolicy,
+        spec: ChainSpec,
         *,
         anchor: HeadAnchor | None,
         require_anchor: bool,
     ) -> None:
         if require_anchor and anchor is None:
-            raise ValueError(f"{policy.module}: {path}: require_anchor needs an anchor")
+            module = spec.module
+            raise ValueError(f"{module}: {path}: require_anchor needs an anchor")
         self._path = Path(path)
-        self._policy = policy
+        self._spec = spec
         self._anchor = anchor
         self._authenticator = (
             self._anchor if isinstance(self._anchor, RecordAuthenticator) else None
@@ -173,27 +194,37 @@ class ChainLog:
     ) -> None:
         self.close()
 
+    @abstractmethod
     def _apply_replayed(self, body: Mapping[str, Any]) -> None:
-        raise NotImplementedError
+        """Apply one record body read on open; an error in replay_errors marks its line corrupt."""
+
+    def _record_shapes(self) -> tuple[frozenset[str], ...]:
+        """Every body field set a record of this log can have, to recognize a torn first line."""
+        return (self._spec.body_fields,)
+
+    def _body_fields_of(self, record: Mapping[str, Any]) -> frozenset[str]:
+        """The body fields this record must have, picked among the shapes by the record itself."""
+        return self._spec.body_fields
 
     def _on_anchor_write_failed(self) -> None:
+        """Called when the anchor refuses a record already written; by default the log closes."""
         self._release()
 
     def _message(self, reason: str) -> str:
-        return f"{self._policy.module}: {self._path}: {reason}"
+        return f"{self._spec.module}: {self._path}: {reason}"
 
     def _open_locked(self) -> int:
-        policy = self._policy
+        spec = self._spec
         try:
             descriptor, created = open_or_create_owned(self._path, os.O_RDWR | os.O_APPEND)
         except NotOwnFile as refused:
-            raise policy.errors.corrupt(f"{policy.module}: {refused}") from refused
+            raise spec.errors.corrupt(f"{spec.module}: {refused}") from refused
         try:
             lock_exclusive(descriptor, wait=False)
         except BlockingIOError:
             os.close(descriptor)
-            raise policy.errors.locked(
-                self._message(f"{policy.subject} is already open elsewhere")
+            raise spec.errors.locked(
+                self._message(f"{spec.subject} is already open elsewhere")
             ) from None
         except BaseException:
             os.close(descriptor)
@@ -201,7 +232,7 @@ class ChainLog:
         try:
             exposure = group_or_other_access(descriptor)
             if exposure is not None:
-                raise policy.errors.corrupt(self._message(exposure))
+                raise spec.errors.corrupt(self._message(exposure))
             if created:
                 fsync_directory(self._path.resolve().parent)
         except BaseException:
@@ -215,15 +246,15 @@ class ChainLog:
 
     def _require_open(self) -> None:
         if os.getpid() != self._owner_pid:
-            raise self._policy.errors.closed(
+            raise self._spec.errors.closed(
                 self._message(
-                    f"{self._policy.subject} was opened in process {self._owner_pid} and cannot "
+                    f"{self._spec.subject} was opened in process {self._owner_pid} and cannot "
                     f"be written from forked process {os.getpid()}: the fork shares the file "
                     "lock and a stale copy of the chain; open it again in this process"
                 )
             )
         if self._closed:
-            raise self._policy.errors.closed(self._message(f"{self._policy.subject} is closed"))
+            raise self._spec.errors.closed(self._message(f"{self._spec.subject} is closed"))
 
     def _read_everything(self) -> bytes:
         chunks: list[bytes] = []
@@ -236,7 +267,7 @@ class ChainLog:
             offset += len(chunk)
 
     def _corrupt(self, line_number: int, reason: str) -> Exception:
-        return self._policy.errors.corrupt(self._message(f"line {line_number}: {reason}"))
+        return self._spec.errors.corrupt(self._message(f"line {line_number}: {reason}"))
 
     def _replay(self, data: bytes) -> None:
         lines = data.split(b"\n")
@@ -249,7 +280,7 @@ class ChainLog:
         if partial_tail and not lines and not self._starts_a_record(partial_tail):
             raise self._corrupt(
                 1,
-                f"the file holds no {self._policy.subject} record, only other content with no "
+                f"the file holds no {self._spec.subject} record, only other content with no "
                 "line end; it is left as it is",
             )
         if partial_tail:
@@ -270,15 +301,9 @@ class ChainLog:
         return set(record) - {"auth"} == self._body_fields_of(record) | {"hash"}
 
     def _record_openings(self) -> tuple[bytes, ...]:
-        if self._authenticator is not None:
-            return (b'{"auth":',)
-        return tuple(f'{{"{min(shape | {"hash"})}":'.encode() for shape in self._record_shapes())
-
-    def _record_shapes(self) -> tuple[frozenset[str], ...]:
-        return (self._policy.body_fields,)
-
-    def _body_fields_of(self, record: Mapping[str, Any]) -> frozenset[str]:
-        return self._policy.body_fields
+        sealed = SEALED_FIELDS if self._authenticator is not None else HASH_FIELDS
+        openings = (record_opening(shape | sealed) for shape in self._record_shapes())
+        return tuple(dict.fromkeys(openings))
 
     def _replay_line(self, line_number: int, raw: bytes) -> None:
         try:
@@ -342,7 +367,7 @@ class ChainLog:
         raise self._corrupt(line_number, reason)
 
     def _anchor_fault(self, fault: AnchorFault, reason: str) -> Exception:
-        return self._policy.errors.anchor_fault(fault, self._message(reason))
+        return self._spec.errors.anchor_fault(fault, self._message(reason))
 
     def _reconcile_with_anchor(self) -> None:
         if self._anchor is None:
@@ -362,14 +387,14 @@ class ChainLog:
                 AnchorFault.MISMATCH,
                 f"head hash at record {pinned.sequence} differs from the anchor",
             )
-        limit = self._policy.max_records_ahead_of_anchor
+        limit = self._spec.policy.max_records_ahead_of_anchor
         if limit is not None and records_after_anchor > limit:
             raise self._anchor_fault(
                 AnchorFault.AHEAD,
                 f"{records_after_anchor} records are ahead of the anchor, at most {limit} "
                 "is a crash window",
             )
-        if records_after_anchor > 0 and self._policy.catch_up_anchor_on_open:
+        if records_after_anchor > 0 and self._spec.policy.catch_up_anchor_on_open:
             self._anchor.record(self._next_sequence, self._last_hash)
             self._anchor_status = AnchorStatus.CAUGHT_UP
         else:
@@ -382,7 +407,7 @@ class ChainLog:
             self._hash_at_pinned = GENESIS_HASH
             self._anchor_status = AnchorStatus.VERIFIED
             return
-        adopts = self._policy.adopt_unanchored_records
+        adopts = self._spec.policy.adopt_unanchored_records
         if self._require_anchor or not adopts or self._authenticator is not None:
             raise self._anchor_fault(
                 AnchorFault.MISSING,
@@ -438,14 +463,18 @@ class ChainLog:
 __all__ = [
     "CHAIN_FIELDS",
     "GENESIS_HASH",
+    "HASH_FIELDS",
     "HASH_PATTERN",
+    "SEALED_FIELDS",
     "Anchor",
     "AnchorFault",
     "AnchorStatus",
     "ChainErrors",
     "ChainLog",
-    "ChainPolicy",
+    "ChainLogPolicy",
+    "ChainSpec",
     "HeadAnchor",
     "RecordAuthenticator",
     "SealedLine",
+    "record_opening",
 ]

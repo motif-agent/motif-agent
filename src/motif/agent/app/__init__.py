@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from motif.agent.core.policy.layers import PolicyLayer as PolicyLayer
     from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink as AsyncJsonlAuditSink
     from motif.agent.ext.audit.jsonl import JsonlAuditSink as JsonlAuditSink
-    from motif.agent.ext.storage.persistence import FileEffectJournal as FileEffectJournal
+    from motif.agent.ext.storage.journal import FileEffectJournal as FileEffectJournal
     from motif.agent.ext.storage.postgres import PostgresEffectJournal as PostgresEffectJournal
     from motif.agent.ext.storage.state_log import FileStateLog as FileStateLog
     from motif.agent.ext.trust.asymmetric import Ed25519Signer as Ed25519Signer
@@ -36,7 +36,7 @@ PRODUCTION_NAMES = MappingProxyType(
         "AsyncJsonlAuditSink": "motif.agent.ext.audit.asynchronous",
         "Ed25519Signer": "motif.agent.ext.trust.asymmetric",
         "Ed25519Verifier": "motif.agent.ext.trust.asymmetric",
-        "FileEffectJournal": "motif.agent.ext.storage.persistence",
+        "FileEffectJournal": "motif.agent.ext.storage.journal",
         "FileStateLog": "motif.agent.ext.storage.state_log",
         "JsonlAuditSink": "motif.agent.ext.audit.jsonl",
         "Permission": "motif.agent.core.mediation.permission_value",

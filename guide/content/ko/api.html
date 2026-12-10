@@ -152,5 +152,5 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 </ul>
 
 <h2 id="upgrade">v0.1에서 업그레이드하기</h2>
-<p>SDK 진입점은 <code>motif.agent.sdk</code>, 운영 구성 API는 <code>motif.agent.app</code>에서 가져옵니다. <code>motif.agent.sdk.runtime</code>이나 <code>motif.agent.ext.otel</code>에서 직접 가져오던 코드는 경로를 바꾸세요. OpenTelemetry 통합 모듈은 <code>motif.agent.ext.integrations.otel</code>에 있습니다.</p>
+<p>SDK 진입점은 <code>motif.agent.sdk</code>, 운영 구성 API는 <code>motif.agent.app</code>에서 가져옵니다. <code>motif.agent.sdk.runtime</code>이나 <code>motif.agent.ext.otel</code>에서 직접 가져오던 코드는 경로를 바꾸세요. OpenTelemetry 통합은 <code>motif.agent.ext.integrations.otel</code> 패키지이고, <code>bridge</code>, <code>decorator</code>, <code>export</code>, <code>mapping</code>, <code>loader</code> 모듈에서 가져옵니다.</p>
 <p>SECURE 실행에는 명시적인 주체를 전달합니다. 감사 실패 시 HTTP 503을 받아 재시도하던 클라이언트는 <code>502 effect_unaudited</code>를 처리하고 효과의 확실성을 확인하도록 바꿉니다. 경로 없이 만든 녹화는 더 이상 읽지 않으므로 다시 녹화합니다. 그 밖의 호환성 변경은 <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">변경 기록</a>에 있습니다.</p>

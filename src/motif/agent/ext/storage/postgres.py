@@ -19,6 +19,7 @@ from motif.agent.core.effects import (
 )
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.runs import forking
+from motif.agent.ext import inherited
 from motif.agent.sdk.errors import install_hint
 
 MODULE = "ext/storage/postgres.py"
@@ -60,8 +61,6 @@ CREATE TABLE IF NOT EXISTS agent_effect_transitions (
 ALTER TABLE agent_effects ADD COLUMN IF NOT EXISTS dispatch_deadline timestamptz;
 """
 UNFINISHED_VALUES = sorted(state.value for state in UNFINISHED_STATES)
-
-_INHERITED_CONNECTIONS: list[Any] = []
 
 
 def generated_owner_id() -> str:
@@ -299,7 +298,7 @@ class PostgresEffectJournal:
 
     def after_fork_in_child(self) -> None:
         if self._connection is not None:
-            _INHERITED_CONNECTIONS.append(self._connection)
+            inherited.park(self._connection)
         self._connection = None
         self._lock = threading.Lock()
         self._renewal_lock = threading.Lock()

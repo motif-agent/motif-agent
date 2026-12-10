@@ -13,7 +13,7 @@ from motif.agent.core.mediation.permission import StaticDirectory, permissions_i
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalRef
 from motif.agent.ext.integrations.fastapi import install, motif_context
-from motif.agent.ext.storage.persistence import FileEffectJournal
+from motif.agent.ext.storage.journal import FileEffectJournal
 from motif.agent.sdk import (
     Context,
     EffectIdConflict,

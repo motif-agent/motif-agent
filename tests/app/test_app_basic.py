@@ -399,7 +399,7 @@ def test_the_banner_can_be_suppressed(capsys: pytest.CaptureFixture[str]) -> Non
 
 
 def test_development_with_a_durable_journal_requires_tool_keys(tmp_path: Path) -> None:
-    from motif.agent.ext.storage.persistence import FileEffectJournal
+    from motif.agent.ext.storage.journal import FileEffectJournal
 
     app = development(journal=FileEffectJournal(tmp_path / "j.log"))
 

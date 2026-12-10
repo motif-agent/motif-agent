@@ -5,7 +5,7 @@ import pytest
 
 from journal_contract import JournalContract, JournalHarness
 from motif.agent.core.effects import InMemoryJournal
-from motif.agent.ext.storage.persistence import FileEffectJournal
+from motif.agent.ext.storage.journal import FileEffectJournal
 
 
 def _no_leases() -> None:

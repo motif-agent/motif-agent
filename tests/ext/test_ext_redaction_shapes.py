@@ -10,8 +10,9 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.ext.integrations import otel
-from motif.agent.ext.integrations.otel import INPUT_ATTRIBUTE, OUTPUT_ATTRIBUTE, OtelBridge
+from motif.agent.ext.integrations.otel.bridge import OtelBridge
+from motif.agent.ext.integrations.otel.decorator import observe
+from motif.agent.ext.integrations.otel.mapping import INPUT_ATTRIBUTE, OUTPUT_ATTRIBUTE
 from motif.agent.ext.redaction import AMBIGUOUS_JSON, WITHHELD, observable
 
 REQUEST: dict[str, Any] = {
@@ -110,7 +111,7 @@ def test_observe_strips_headers_and_query_even_with_a_nan_argument() -> None:
     gc.collect()
     provider, exporter = memory()
 
-    @otel.observe(tracer_provider=provider, capture_input=True, capture_output=True)
+    @observe(tracer_provider=provider, capture_input=True, capture_output=True)
     def fetch(headers: dict[str, str], query: dict[str, str], score: float) -> tuple[float, str]:
         return float("-inf"), "done"
 

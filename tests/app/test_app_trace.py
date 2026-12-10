@@ -18,7 +18,7 @@ from motif.agent.cli.commands import main
 from motif.agent.core.audit import AuditEventType
 from motif.agent.devtools.span_trace import read_spans
 from motif.agent.devtools.trace import build_trace
-from motif.agent.ext.integrations.otel import OtelBridge
+from motif.agent.ext.integrations.otel.bridge import OtelBridge
 from motif.agent.sdk import Context, ReleaseResult, SdkError
 from otel_support import file_runtime, top
 

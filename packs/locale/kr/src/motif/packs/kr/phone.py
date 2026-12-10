@@ -1,3 +1,5 @@
+"""Korean telephone numbers by the prefixes of the 전기통신번호관리세칙 numbering plan."""
+
 import re
 from types import MappingProxyType
 
@@ -9,14 +11,32 @@ MODULE = "packs/kr/phone.py"
 SEPARATORS = re.compile(r"[-.\s()]")
 AREA_CODES = (
     "02",
-    *(
-        f"0{area}{line}"
-        for area, lines in (("3", "123"), ("4", "1234"), ("5", "12345"))
-        for line in lines
-    ),
-    *(f"06{line}" for line in "1234"),
+    "031",
+    "032",
+    "033",
+    "041",
+    "042",
+    "043",
+    "044",
+    "051",
+    "052",
+    "053",
+    "054",
+    "055",
+    "061",
+    "062",
+    "063",
+    "064",
 )
-SAFE_CODES = tuple(f"050{digit}" for digit in "2345678")
+SAFE_CODES = (
+    "0502",
+    "0503",
+    "0504",
+    "0505",
+    "0506",
+    "0507",
+    "0508",
+)
 PREFIXES: MappingProxyType[str, tuple[int, ...]] = MappingProxyType(
     {
         "010": (8,),

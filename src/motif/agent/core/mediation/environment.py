@@ -108,3 +108,14 @@ class EnvironmentRule:
         if not required:
             return None
         return self._verifier.check(self._evidence_source(), self._environment_id, required)
+
+
+__all__ = [
+    "Capability",
+    "EnvironmentEvidence",
+    "EnvironmentProfile",
+    "EnvironmentRule",
+    "EnvironmentVerifier",
+    "capabilities_of",
+    "evidence_payload",
+]

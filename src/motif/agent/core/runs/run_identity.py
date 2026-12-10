@@ -266,3 +266,19 @@ class OpenRuns:
 
 def _external_of(scope: RunScope) -> str:
     return scope.identity.external.external_id
+
+
+__all__ = [
+    "ExternalRunId",
+    "MAX_SEQUENCE",
+    "OpenRuns",
+    "RUN_CAPACITY_EXCEEDED",
+    "RUN_ID_ACTIVE",
+    "RUN_ID_SUSPENDED",
+    "RunAdmissionRefused",
+    "RunIdentity",
+    "RunNotOpen",
+    "RunScope",
+    "RunSequence",
+    "SUSPENDED_CAPACITY_EXCEEDED",
+]

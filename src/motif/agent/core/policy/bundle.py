@@ -698,3 +698,27 @@ class BundlePermissionRule:
             self._delegation_proofs,
         )
         return rule(operation)
+
+
+__all__ = [
+    "BundlePermissionRule",
+    "BundlePhase",
+    "BundleRejected",
+    "BundleRejection",
+    "BundleRule",
+    "BundleValidator",
+    "PolicyBundle",
+    "PolicyHolder",
+    "PolicyStateInvalid",
+    "PolicyVersionSink",
+    "RelaxationApproval",
+    "RevocationNotDurable",
+    "RiskTier",
+    "RouteRisk",
+    "decode_bundle",
+    "encode_bundle",
+    "layer_from_json",
+    "layer_to_json",
+    "relaxation_payload",
+    "signed_bytes",
+]

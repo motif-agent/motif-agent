@@ -165,3 +165,14 @@ class PermissionRule:
         if permission not in purpose.permissions:
             return RefusalReason.PURPOSE_DOES_NOT_COVER_OPERATION
         return None
+
+
+__all__ = [
+    "PermissionRule",
+    "PrincipalDirectory",
+    "SHARED_TENANT",
+    "ServicePurpose",
+    "StaticDirectory",
+    "isolates_tenants",
+    "permissions_in_tenant",
+]

@@ -236,3 +236,6 @@ def serial_thread_for(owner: Any) -> SerialThread:
             f"{MODULE}: serial_thread_for: owner must support weak references"
         ) from None
     return existing
+
+
+__all__ = ["SerialThread", "WorkAbandoned", "consume_outcome", "serial_thread_for", "settle"]

@@ -288,3 +288,22 @@ class Kernel:
         if not self._open_runs.is_active(record.operation.run_id):
             raise MediationDenied(RefusalReason.RUN_NOT_OPEN)
         return record
+
+
+__all__ = [
+    "Adapter",
+    "AsyncExecutionGuard",
+    "DEFAULT_MAX_OUTSTANDING_PERMITS",
+    "DeniedBeforeDispatch",
+    "ExecutionGuard",
+    "ExecutionMode",
+    "Kernel",
+    "MODEL_ACTION",
+    "MediationDenied",
+    "Operation",
+    "OperationKind",
+    "Permit",
+    "Route",
+    "Rule",
+    "discard_pending",
+]

@@ -589,3 +589,21 @@ def approved(
     on_consumed: ConsumptionHook | AsyncConsumptionHook | None = None,
 ) -> ApprovedAdapter:
     return ApprovedAdapter(adapter, ledger, route, on_consumed)
+
+
+__all__ = [
+    "ApprovalError",
+    "ApprovalGrant",
+    "ApprovalLedger",
+    "ApprovalRequest",
+    "ApprovalRequirement",
+    "ApprovalRequirements",
+    "ApprovalRule",
+    "ApprovalStateInvalid",
+    "ApprovedAdapter",
+    "AsyncConsumptionHook",
+    "ConsumptionHook",
+    "Decision",
+    "approved",
+    "grant_payload",
+]

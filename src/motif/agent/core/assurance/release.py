@@ -433,3 +433,21 @@ class _Evaluation:
         if requirement.max_age is None:
             return True
         return self._authority.now() - receipt.issued_at <= requirement.max_age
+
+
+__all__ = [
+    "AllOf",
+    "AnyOf",
+    "DEFAULT_STATUS_MAP",
+    "DiagnosticsByReceipt",
+    "ForgeryObserver",
+    "ReleaseDecision",
+    "ReleaseGate",
+    "ReleasePolicy",
+    "ReleaseResult",
+    "Requirement",
+    "RequirementNode",
+    "SetRejectionObserver",
+    "UNAUTHENTICATED_REASON_PREFIX",
+    "dimensions_of",
+]

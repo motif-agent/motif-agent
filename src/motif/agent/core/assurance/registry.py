@@ -44,3 +44,6 @@ class AssuranceRegistry:
     def allows_not_applicable(self, dimension_id: str) -> bool:
         self.require_known([dimension_id])
         return self._dimensions[dimension_id]
+
+
+__all__ = ["AssuranceRegistry", "RegistryError", "require_known_dimensions"]

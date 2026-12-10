@@ -178,3 +178,19 @@ class TraceExchange(Protocol):
         response: bytes | None,
         failure: str | None,
     ) -> None: ...
+
+
+__all__ = [
+    "AsyncAuditSink",
+    "AuditEvent",
+    "AuditEventType",
+    "AuditRecordInvalid",
+    "AuditSink",
+    "AuditUnavailable",
+    "EventObserver",
+    "TraceExchange",
+    "TraceLink",
+    "TraceScope",
+    "audit_event_from_record",
+    "audit_record",
+]

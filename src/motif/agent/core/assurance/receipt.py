@@ -583,3 +583,37 @@ class ReceiptAuthority:
 
     def _set_signature_holds(self, sealed: SealedReceiptSet) -> bool:
         return payload_signature_holds(self._verifier, lambda: signed_set_bytes(sealed), sealed.tag)
+
+
+__all__ = [
+    "AUTHENTICATED_CACHE_SIZE",
+    "DEFAULT_MAX_EVIDENCE_RECORDS",
+    "Diagnostic",
+    "DiagnosticRecords",
+    "EMPTY_CONTEXT",
+    "IssuanceLedger",
+    "NoRevocations",
+    "Receipt",
+    "ReceiptAuthority",
+    "ReceiptRecordRefused",
+    "ReceiptSetRefused",
+    "ReceiptState",
+    "RevocationView",
+    "SealedReceiptSet",
+    "SealedSetState",
+    "UnqualifiedVerifier",
+    "Verdict",
+    "VerificationCalls",
+    "VerificationMethod",
+    "VerificationResult",
+    "Verifier",
+    "context_digest_of",
+    "declared_evidence_use",
+    "declared_independence",
+    "declared_method",
+    "diagnostic_record_key",
+    "diagnostics_from_record",
+    "diagnostics_record",
+    "signed_receipt_bytes",
+    "signed_set_bytes",
+]

@@ -148,6 +148,23 @@ def test_jsonl_reader_accepts_a_complete_unterminated_tail_and_flags_non_objects
     assert [e.event_id for e in read.events] == ["e1"]
 
 
+def test_jsonl_reader_refuses_links_other_files_and_logs_past_the_limit(tmp_path: Path) -> None:
+    path = tmp_path / "audit.jsonl"
+    JsonlAuditSink(path).append(event(1))
+    link = tmp_path / "link.jsonl"
+    link.symlink_to(path)
+    with pytest.raises(AuditUnavailable, match="read_audit_log: .*symbolic link"):
+        read_audit_log(link)
+    with pytest.raises(AuditUnavailable, match="is not a regular file"):
+        read_audit_log(tmp_path)
+    size = path.stat().st_size
+    assert [e.event_id for e in read_audit_log(path, max_bytes=size).events] == ["e1"]
+    with pytest.raises(AuditUnavailable, match=f"larger than {size - 1} bytes"):
+        read_audit_log(path, max_bytes=size - 1)
+    with pytest.raises(ValueError, match="max_bytes: must be at least 1"):
+        read_audit_log(path, max_bytes=0)
+
+
 def test_sqlite_sink_persists_events_across_reopen(tmp_path: Path) -> None:
     path = tmp_path / "audit.db"
     with SqliteAuditSink(path) as sink:

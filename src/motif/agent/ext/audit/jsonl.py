@@ -1,3 +1,4 @@
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,16 +9,19 @@ from motif.agent.core.audit import (
     audit_event_from_record,
     audit_record,
 )
+from motif.agent.core.checks import require_count
 from motif.agent.core.digest import canonical_bytes, strict_json
 from motif.agent.ext.fileio import (
     append_owned,
     lock_shared,
+    open_regular,
 )
 
 MODULE = "ext/audit/jsonl.py"
 
 LINE_END = b"\n"
 LOCK_WAIT_SECONDS = 30.0
+DEFAULT_MAX_LOG_BYTES = 256 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -64,10 +68,15 @@ def _encoded(event: AuditEvent) -> bytes:
     return canonical_bytes(audit_record(event)) + LINE_END
 
 
-def _read_locked(path: Path) -> bytes:
-    with path.open("rb") as handle:
+def _read_locked(path: Path, max_bytes: int) -> bytes:
+    with os.fdopen(open_regular(path), "rb") as handle:
         lock_shared(handle.fileno())
-        return handle.read()
+        data = handle.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise AuditUnavailable(
+            f"{MODULE}: read_audit_log: {path}: the log is larger than {max_bytes} bytes"
+        )
+    return data
 
 
 def _parse_line(line: bytes) -> AuditEvent | None:
@@ -80,10 +89,12 @@ def _parse_line(line: bytes) -> AuditEvent | None:
         return None
 
 
-def read_audit_log(path: str | Path) -> AuditLogRead:
+def read_audit_log(path: str | Path, *, max_bytes: int = DEFAULT_MAX_LOG_BYTES) -> AuditLogRead:
+    """Any owner's log is read, but never through a link at the path or past ``max_bytes``."""
+    require_count(MODULE, "max_bytes", max_bytes, at_least=1)
     log_path = Path(path)
     try:
-        data = _read_locked(log_path)
+        data = _read_locked(log_path, max_bytes)
     except OSError as error:
         raise AuditUnavailable(f"{MODULE}: read_audit_log: {log_path}: {error}") from error
     lines = data.split(LINE_END)

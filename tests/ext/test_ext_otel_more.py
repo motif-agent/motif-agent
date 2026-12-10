@@ -1,4 +1,5 @@
 import builtins
+import gc
 import json
 import logging
 import stat
@@ -241,7 +242,7 @@ def test_a_failing_counter_does_not_stop_span_recording(caplog: pytest.LogCaptur
 
 
 def test_activate_and_observe_decorator_share_the_bridge_tracer() -> None:
-    h = Harness()
+    h = Harness(capture_bodies=True)
     assert h.bridge.link("run", "op", None) is not None
 
     @otel.observe(attributes={"team": "a"})
@@ -288,7 +289,10 @@ def test_capture_bodies_false_hides_observed_values() -> None:
 
 def test_record_exchange_redacts_and_truncates() -> None:
     h = Harness(
-        record_calls=True, redact=lambda text: text.replace("secret", "***"), max_value_chars=8
+        capture_bodies=True,
+        record_calls=True,
+        redact=lambda text: text.replace("secret", "***"),
+        max_value_chars=8,
     )
     h.bridge.record_exchange("run", "missing", b"x", None, None)
     assert h.bridge.link("run", "op", None) is not None
@@ -316,6 +320,7 @@ def test_record_exchange_redacts_and_truncates() -> None:
 async def test_observe_decorator_async_errors_and_unrecordable_values(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    gc.collect()
     exporter = InMemorySpanExporter()
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
@@ -464,11 +469,15 @@ def test_observe_applies_the_redaction_of_the_active_bridge() -> None:
     exporter = InMemorySpanExporter()
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
-    bridge = OtelBridge(provider, redact=lambda text: text.replace("sk-SECRET", "[REDACTED]"))
+    bridge = OtelBridge(
+        provider,
+        capture_bodies=True,
+        redact=lambda text: text.replace("sk-SECRET", "[REDACTED]"),
+    )
 
     @otel.observe()
-    def build_prompt(api_key: str) -> str:
-        return f"key={api_key}"
+    def build_prompt(prompt: str) -> str:
+        return f"prompt={prompt}"
 
     bridge.link("run-1", "op-1", None)
     with bridge.activate("run-1", "op-1"):
@@ -480,7 +489,6 @@ def test_observe_applies_the_redaction_of_the_active_bridge() -> None:
 
 
 def test_observe_outside_the_bridge_context_follows_the_strictest_live_bridge() -> None:
-    import gc
     from concurrent.futures import ThreadPoolExecutor
 
     exporter = InMemorySpanExporter()
@@ -488,8 +496,8 @@ def test_observe_outside_the_bridge_context_follows_the_strictest_live_bridge() 
     provider.add_span_processor(SimpleSpanProcessor(exporter))
 
     @otel.observe(tracer_provider=provider, capture_input=True)
-    def build_prompt(api_key: str) -> str:
-        return f"key={api_key}"
+    def build_prompt(prompt: str) -> str:
+        return f"prompt={prompt}"
 
     def captured() -> Any:
         exporter.clear()
@@ -503,7 +511,9 @@ def test_observe_outside_the_bridge_context_follows_the_strictest_live_bridge() 
     assert captured() is None
     del quiet
     gc.collect()
-    redacting = OtelBridge(provider, redact=lambda text: text.replace("sk-SECRET", "[R]"))
+    redacting = OtelBridge(
+        provider, capture_bodies=True, redact=lambda text: text.replace("sk-SECRET", "[R]")
+    )
     assert "[R]" in str(captured())
     del redacting
 

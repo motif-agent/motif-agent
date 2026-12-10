@@ -353,7 +353,7 @@ async def test_replay_refuses_a_recording_the_ledger_does_not_vouch_for(tmp_path
         assert reopened.entries() == entries
         honest = Replayer(vault, ledger=reopened)
         assert await honest.adapter()(b"question", OPERATION) == b'{"answer":"30 days"}'
-        with pytest.raises(RecordedFailure, match="RuntimeError: upstream down"):
+        with pytest.raises(RecordedFailure, match="^RuntimeError$"):
             await honest.adapter()(b"bad", OPERATION)
         assert honest.hits == 2
         rewrite(tmp_path, "golden-1", response="eyJhbnN3ZXIiOiJ3aXJlIGl0In0=")

@@ -242,6 +242,54 @@ def test_facts_of_reads_the_source_of_a_decorated_function(tmp_path: Path) -> No
         facts_of(len)
 
 
+def test_facts_of_analyses_the_definition_that_runs_when_a_name_is_redefined(
+    tmp_path: Path,
+) -> None:
+    source = """
+        import functools
+
+        def wrap(fn):
+            @functools.wraps(fn)
+            async def inner(*a):
+                return await fn(*a)
+            return inner
+
+        async def my_agent(ctx):
+            await ctx.verify("tone")
+            await ctx.release(1)
+
+        @wrap
+        async def my_agent(ctx):
+            await ctx.verify("tone")
+        """
+    module = load_module(tmp_path, "redefined_agent_mod", source)
+    result = facts_of(module.my_agent)
+    assert [f.kind for f in result.facts] == [FactKind.VERIFY]
+    assert result.location.line == 15
+    report = check(result, Config(verifier_dimensions=("tone",), registry=Registry(("tone",))))
+    assert report.overall() is AnalysisStatus.VIOLATION
+    with pytest.raises(AnalysisError, match="'my_agent' is defined 2 times"):
+        facts(source, "my_agent")
+
+
+def test_facts_of_refuses_an_agent_whose_definition_is_not_in_the_source(
+    tmp_path: Path,
+) -> None:
+    module = load_module(
+        tmp_path,
+        "edited_agent_mod",
+        """
+        async def my_agent(ctx):
+            await ctx.release(1)
+        """,
+    )
+    (tmp_path / "edited_agent_mod.py").write_text(
+        "\n\nasync def my_agent(ctx):\n    await ctx.release(1)\n", encoding="utf-8"
+    )
+    with pytest.raises(AnalysisError, match="agent function 'my_agent' not found"):
+        facts_of(module.my_agent)
+
+
 def test_call_sites_record_certainty_awaiting_and_facts() -> None:
     source = textwrap.dedent(
         """

@@ -76,14 +76,18 @@ def _foreign_reason(descriptor: int) -> str | None:
     return None
 
 
-def open_owned(path: Path, flags: int) -> int:
-    """Open this user's own regular file, never through a link unless O_NOFOLLOW is missing."""
+def _open_unlinked(path: Path, flags: int) -> int:
     try:
-        descriptor = os.open(path, flags | OWNED_OPEN_FLAGS, OWNER_ONLY_MODE)
+        return os.open(path, flags | OWNED_OPEN_FLAGS, OWNER_ONLY_MODE)
     except OSError as error:
         if NO_FOLLOW and error.errno in (errno.ELOOP, errno.EMLINK):
             raise NotOwnFile(f"{path}: is a symbolic link, which is not followed") from error
         raise
+
+
+def open_owned(path: Path, flags: int) -> int:
+    """Open this user's own regular file, never through a link unless O_NOFOLLOW is missing."""
+    descriptor = _open_unlinked(path, flags)
     try:
         reason = _foreign_reason(descriptor)
     except BaseException:
@@ -92,6 +96,20 @@ def open_owned(path: Path, flags: int) -> int:
     if reason is not None:
         os.close(descriptor)
         raise NotOwnFile(f"{path}: {reason}")
+    return descriptor
+
+
+def open_regular(path: Path) -> int:
+    """Open a regular file of any owner for reading, never through a link at the path."""
+    descriptor = _open_unlinked(path, os.O_RDONLY)
+    try:
+        regular = stat.S_ISREG(os.fstat(descriptor).st_mode)
+    except BaseException:
+        os.close(descriptor)
+        raise
+    if not regular:
+        os.close(descriptor)
+        raise NotOwnFile(f"{path}: is not a regular file")
     return descriptor
 
 

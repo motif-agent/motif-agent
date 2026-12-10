@@ -14,6 +14,7 @@ from motif.viewer.analysis import (
 from motif.viewer.analysis import (
     FunctionNode,
     dotted_path,
+    first_line_of,
 )
 
 from motif.agent.core.mediation.kernel import MODEL_ACTION, OperationKind, Route
@@ -532,18 +533,37 @@ def _tool_decorator(helper: FunctionNode) -> ast.Call | None:
     return None
 
 
-def _find_agent(tree: ast.Module, agent_name: str, file: str) -> FunctionNode:
-    for node in tree.body:
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name == agent_name:
-            return node
-    raise AnalysisError(f"{MODULE}: {file}: agent function '{agent_name}' not found")
+def _find_agent(
+    tree: ast.Module, agent_name: str, file: str, first_line: int | None
+) -> FunctionNode:
+    found = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        and node.name == agent_name
+        and (first_line is None or first_line_of(node) == first_line)
+    ]
+    if not found:
+        raise AnalysisError(f"{MODULE}: {file}: agent function '{agent_name}' not found")
+    if len(found) > 1:
+        raise AnalysisError(
+            f"{MODULE}: {file}: agent function '{agent_name}' is defined {len(found)} times "
+            "and the definition that runs is not known"
+        )
+    return found[0]
 
 
 def facts_from_source(
-    source: str, file: str, agent_name: str, resolver: Resolver | None = None
+    source: str,
+    file: str,
+    agent_name: str,
+    resolver: Resolver | None = None,
+    *,
+    first_line: int | None = None,
 ) -> AgentFacts:
+    """Without ``first_line`` a name defined more than once is refused as ambiguous."""
     tree = ast.parse(source, filename=file)
-    agent = _find_agent(tree, agent_name, file)
+    agent = _find_agent(tree, agent_name, file, first_line)
     parameters = [*agent.args.posonlyargs, *agent.args.args]
     if not parameters:
         raise AnalysisError(f"{MODULE}: {file}: agent '{agent_name}' has no context parameter")
@@ -560,13 +580,35 @@ def facts_from_source(
     return AgentFacts(agent_name, SourceLocation(file, agent.lineno), ordered)
 
 
-def facts_of(agent: Callable[..., Any]) -> AgentFacts:
-    agent = inspect.unwrap(agent)
+@dataclass(frozen=True)
+class FunctionSource:
+    function: Any
+    file: str
+    text: str
+    first_line: int
+
+
+def function_source(function: Callable[..., Any]) -> FunctionSource:
+    """The unwrapped function, its source file and the first line of the definition that runs."""
+    target = inspect.unwrap(function)
+    code = getattr(target, "__code__", None)
     try:
-        file = inspect.getsourcefile(agent)
+        file = inspect.getsourcefile(target)
     except TypeError:
         file = None
-    if file is None:
-        raise AnalysisError(f"{MODULE}: {agent.__name__}: source file is not available")
-    source = Path(file).read_text(encoding="utf-8")
-    return facts_from_source(source, file, agent.__name__, resolver_for(agent))
+    if file is None or code is None:
+        name = getattr(target, "__qualname__", repr(target))
+        raise AnalysisError(f"{MODULE}: {name}: source file is not available")
+    text = Path(file).read_text(encoding="utf-8")
+    return FunctionSource(target, file, text, code.co_firstlineno)
+
+
+def facts_of(agent: Callable[..., Any]) -> AgentFacts:
+    found = function_source(agent)
+    return facts_from_source(
+        found.text,
+        found.file,
+        found.function.__name__,
+        resolver_for(found.function),
+        first_line=found.first_line,
+    )

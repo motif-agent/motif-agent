@@ -11,6 +11,7 @@ from types import TracebackType
 from typing import Any, Literal, Protocol, Self
 
 from motif.agent.core.checks import require_count
+from motif.agent.core.digest import canonical_json
 from motif.agent.core.effects import DefinitelyNotExecuted
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.sdk.errors import install_hint
@@ -71,8 +72,21 @@ def _jsonable(item: Any) -> Any:
     return dump(mode="json", exclude_none=True) if callable(dump) else item
 
 
-def _fingerprint(schema: Any) -> str:
-    return json.dumps(schema, sort_keys=True, ensure_ascii=False, default=repr)
+def _fingerprint(tool_name: str, schema: Any) -> str:
+    try:
+        return canonical_json(schema)
+    except (TypeError, ValueError, RecursionError):
+        raise ValueError(f"{MODULE}: {tool_name}: input schema is not a JSON value") from None
+
+
+def _changed(tool_name: str, offered: Mapping[str, Any], fingerprint: str) -> bool:
+    """A tool that is gone or whose schema is no longer a JSON value counts as changed."""
+    if tool_name not in offered:
+        return True
+    try:
+        return _fingerprint(tool_name, offered[tool_name].input_schema) != fingerprint
+    except ValueError:
+        return True
 
 
 def _outside_reference(schema: Any) -> str | None:
@@ -173,8 +187,9 @@ class McpToolset:
         for name in sorted(self._allow):
             listed = offered[name]
             schema = listed.input_schema
+            fingerprint = _fingerprint(name, schema)
             call = self._caller(name, schema)
-            self._fingerprints[name] = _fingerprint(schema)
+            self._fingerprints[name] = fingerprint
             description = str(listed.description or "")
             tools.append(McpTool(self._resource, name, description, schema, call))
         self._tools = tuple(tools)
@@ -186,7 +201,7 @@ class McpToolset:
         changed = {
             name
             for name, fingerprint in self._fingerprints.items()
-            if name not in offered or _fingerprint(offered[name].input_schema) != fingerprint
+            if _changed(name, offered, fingerprint)
         }
         if changed != self._stale:
             logging.getLogger(__name__).warning(

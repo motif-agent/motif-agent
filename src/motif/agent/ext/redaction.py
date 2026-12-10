@@ -99,9 +99,16 @@ def _projected(value: Any, redactors: tuple[Redactor | None, ...]) -> Any:
             projected[shown] = _projected(_safe_headers(item), redactors)
         elif name == QUERY_FIELD:
             projected[shown] = _projected(_safe_query(item), redactors)
+        elif _credential_name(key):
+            projected[shown] = WITHHELD
         else:
             projected[shown] = _projected(item, redactors)
     return projected
+
+
+def withheld(value: Any) -> Any:
+    """The JSON value with values under credential-like names and unsafe headers withheld."""
+    return _projected(value, ())
 
 
 def _is_reply(value: dict[str, Any]) -> bool:

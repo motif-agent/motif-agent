@@ -32,7 +32,8 @@ from motif.agent.ext.storage.chainlog import (
     AnchorFault,
     ChainErrors,
     ChainLog,
-    ChainPolicy,
+    ChainLogPolicy,
+    ChainSpec,
     HeadAnchor,
 )
 from motif.agent.sdk.security.config import MIN_SIGNING_KEY_BYTES
@@ -137,15 +138,17 @@ PERSISTENCE_ERRORS = ChainErrors(
 )
 
 
-def persistence_policy(subject: str, body_fields: frozenset[str]) -> ChainPolicy:
-    return ChainPolicy(
+def persistence_policy(subject: str, body_fields: frozenset[str]) -> ChainSpec:
+    return ChainSpec(
         module=MODULE,
         subject=subject,
         body_fields=body_fields,
         errors=PERSISTENCE_ERRORS,
-        max_records_ahead_of_anchor=1,
-        adopt_unanchored_records=True,
-        catch_up_anchor_on_open=True,
+        policy=ChainLogPolicy(
+            max_records_ahead_of_anchor=1,
+            adopt_unanchored_records=True,
+            catch_up_anchor_on_open=True,
+        ),
     )
 
 

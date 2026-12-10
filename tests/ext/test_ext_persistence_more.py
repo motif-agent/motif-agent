@@ -529,7 +529,7 @@ def test_state_log_round_trip_and_anchor(tmp_path: Path) -> None:
     with FileStateLog(path, anchor=FileHeadAnchor(anchor_path, KEY)) as log:
         log.append({"type": "c"})
     write_log(path, b"".join(path.read_bytes().splitlines(keepends=True)[:2]))
-    with pytest.raises(StateLogCorrupt, match="log does not match its anchor"):
+    with pytest.raises(StateLogCorrupt, match="log is shorter than its anchor"):
         FileStateLog(path, anchor=FileHeadAnchor(anchor_path, KEY))
 
 

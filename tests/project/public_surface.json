@@ -3013,20 +3013,24 @@
   ],
   "ChainLog": [
    "path:positional_or_keyword",
-   "policy:positional_or_keyword",
+   "spec:positional_or_keyword",
    "anchor:keyword_only",
    "require_anchor:keyword_only"
   ],
-  "ChainPolicy": [
-   "module:positional_or_keyword",
-   "subject:positional_or_keyword",
-   "body_fields:positional_or_keyword",
-   "errors:positional_or_keyword",
+  "ChainLogPolicy": [
    "max_records_ahead_of_anchor:positional_or_keyword",
    "adopt_unanchored_records:positional_or_keyword",
    "catch_up_anchor_on_open:positional_or_keyword"
   ],
+  "ChainSpec": [
+   "module:positional_or_keyword",
+   "subject:positional_or_keyword",
+   "body_fields:positional_or_keyword",
+   "errors:positional_or_keyword",
+   "policy:positional_or_keyword"
+  ],
   "GENESIS_HASH": "str",
+  "HASH_FIELDS": "frozenset",
   "HASH_PATTERN": "Pattern",
   "HeadAnchor": [
    "args:var_positional",
@@ -3036,10 +3040,14 @@
    "args:var_positional",
    "kwargs:var_keyword"
   ],
+  "SEALED_FIELDS": "frozenset",
   "SealedLine": [
    "data:positional_or_keyword",
    "record_hash:positional_or_keyword",
    "chain_auth:positional_or_keyword"
+  ],
+  "record_opening": [
+   "keys:positional_or_keyword"
   ]
  },
  "motif.agent.ext.storage.persistence": {

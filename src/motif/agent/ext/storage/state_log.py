@@ -1,5 +1,6 @@
 from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from motif.agent.ext.storage.chainlog import (
@@ -7,11 +8,22 @@ from motif.agent.ext.storage.chainlog import (
     AnchorFault,
     ChainErrors,
     ChainLog,
-    ChainPolicy,
+    ChainLogPolicy,
+    ChainSpec,
     HeadAnchor,
 )
 
 MODULE = "ext/storage/state_log.py"
+
+ANCHOR_FAULT_MESSAGES = MappingProxyType(
+    {
+        AnchorFault.TRUNCATED: "log is shorter than its anchor",
+        AnchorFault.MISMATCH: "log differs from its anchor",
+        AnchorFault.AHEAD: "log runs further past its anchor than a crash leaves",
+        AnchorFault.MISSING: "log has records but no anchor",
+        AnchorFault.UNAUTHENTICATED: "log holds a record its anchor key did not write",
+    }
+)
 
 
 class StateLogError(Exception): ...
@@ -30,10 +42,10 @@ class StateLogFailed(StateLogError): ...
 
 
 def state_log_anchor_fault(fault: AnchorFault, message: str) -> Exception:
-    return StateLogCorrupt(f"{message}: log does not match its anchor")
+    return StateLogCorrupt(f"{message}: {ANCHOR_FAULT_MESSAGES[fault]}")
 
 
-STATE_LOG_POLICY = ChainPolicy(
+STATE_LOG_SPEC = ChainSpec(
     module=MODULE,
     subject="log",
     body_fields=CHAIN_FIELDS | {"record"},
@@ -43,9 +55,11 @@ STATE_LOG_POLICY = ChainPolicy(
         closed=StateLogClosed,
         anchor_fault=state_log_anchor_fault,
     ),
-    max_records_ahead_of_anchor=1,
-    adopt_unanchored_records=False,
-    catch_up_anchor_on_open=True,
+    policy=ChainLogPolicy(
+        max_records_ahead_of_anchor=1,
+        adopt_unanchored_records=False,
+        catch_up_anchor_on_open=True,
+    ),
 )
 
 
@@ -53,7 +67,7 @@ class FileStateLog(ChainLog):
     def __init__(self, path: str | Path, *, anchor: HeadAnchor | None = None) -> None:
         self._records: list[Mapping[str, Any]] = []
         self._failed = False
-        super().__init__(path, STATE_LOG_POLICY, anchor=anchor, require_anchor=False)
+        super().__init__(path, STATE_LOG_SPEC, anchor=anchor, require_anchor=False)
 
     @property
     def anchored(self) -> bool:

@@ -9,14 +9,18 @@ from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.mediation.principal import AdmitRefusal
 from motif.agent.core.policy.genesis import StateMode
 from motif.agent.ext.replay.guard import FileReplayGuard, ReplayStateInvalid
-from motif.agent.ext.storage.chainlog import AnchorStatus
+from motif.agent.ext.storage.chainlog import AnchorFault, AnchorStatus, record_opening
 from motif.agent.ext.storage.persistence import (
     AnchorMissing,
     FileEffectJournal,
     FileHeadAnchor,
     JournalCorrupt,
 )
-from motif.agent.ext.storage.state_log import FileStateLog, StateLogCorrupt
+from motif.agent.ext.storage.state_log import (
+    FileStateLog,
+    StateLogCorrupt,
+    state_log_anchor_fault,
+)
 
 KEY = b"k" * 32
 META = EffectMeta((OperationKind.TOOL_CALL, "r", "a"), "0" * 64, RecoveryMode.NONE)
@@ -135,3 +139,15 @@ def test_a_naive_expiry_in_the_log_is_invalid_state(tmp_path: Path) -> None:
         FileReplayGuard(
             FileStateLog(tmp_path / "state.log"), lambda: START, state_mode=StateMode.RESTORE
         )
+
+
+def test_each_anchor_fault_of_a_state_log_has_its_own_message() -> None:
+    errors = [state_log_anchor_fault(fault, "log") for fault in AnchorFault]
+    assert all(isinstance(error, StateLogCorrupt) for error in errors)
+    assert len({str(error) for error in errors}) == len(AnchorFault)
+
+
+def test_a_record_opening_is_where_canonical_json_starts_the_record() -> None:
+    assert record_opening(frozenset({"seq", "prev", "hash"})) == b'{"hash":'
+    assert record_opening(frozenset({"seq", "prev", "hash", "auth"})) == b'{"auth":'
+    assert record_opening(frozenset({"entry", "seq", "hash"})) == b'{"entry":'

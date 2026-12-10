@@ -361,9 +361,7 @@ class ReceiptAuthority:
         max_evidence_records: int = DEFAULT_MAX_EVIDENCE_RECORDS,
         evidence_blind: frozenset[tuple[str, str, str]] = frozenset(),
     ) -> None:
-        require_count(
-            "core/assurance/receipt.py", "max_evidence_records", max_evidence_records, at_least=1
-        )
+        require_count(MODULE, "max_evidence_records", max_evidence_records, at_least=1)
         self._max_evidence_records = max_evidence_records
         self._open_runs = open_runs or OpenRuns()
         self._issuer_id = issuer_id

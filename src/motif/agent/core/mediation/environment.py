@@ -86,7 +86,7 @@ class EnvironmentVerifier:
             return RefusalReason.ENVIRONMENT_MISMATCH
         missing = sorted(str(item) for item in required - evidence.capabilities)
         if missing:
-            return f"missing_capability:{missing[0]}"
+            return f"{RefusalReason.MISSING_CAPABILITY}:{missing[0]}"
         return None
 
 

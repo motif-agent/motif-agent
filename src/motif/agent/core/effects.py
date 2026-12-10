@@ -28,6 +28,8 @@ from motif.agent.core.runs.offload import SerialThread, WorkAbandoned, serial_th
 
 MODULE = "core/effects.py"
 
+EXECUTOR_ID_BYTES = 16
+
 
 class EffectState(StrEnum):
     INTENT_RECORDED = "intent_recorded"
@@ -585,7 +587,7 @@ class ManagedEffect:
         self._journal = journal
         self._recovery = dict(recovery)
         self._on_transition = on_transition
-        self._executor_id = f"managed-effect:{secrets.token_hex(16)}"
+        self._executor_id = f"managed-effect:{secrets.token_hex(EXECUTOR_ID_BYTES)}"
         self._offload: SerialThread | None = (
             serial_thread_for(journal) if getattr(journal, "blocking", False) is True else None
         )

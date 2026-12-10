@@ -553,6 +553,10 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | `noqa`에 ` -- 사유` | 코어 `src`, 팩 소스 | 실패 |
 | `raise ValueError`·`TypeError`·`SdkError`의 문자열 메시지가 실제 모듈 경로(`sdk/naming.py`, `packs/ko/text.py` 등) + `: `로 시작. `{MODULE}:`, `{BLOCK}:`, `{module}:`, `{self.module}:`, `{policy.module}:`, `{source_file}:`, 경로 문자열 상수도 인정 | 코어 `src`, 팩 소스 | 실패 |
 | 모듈이 자기 경로(`sdk/x.py: `)로 시작하는 문자열을 직접 씀. `{MODULE}`로 씀 | 코어 `src`, 팩 소스 | 실패 |
+| 모듈 경로(`core/x.py`, `core/x.py: ...`)를 문자열로 씀. 대문자 상수(`MODULE = "..."`)의 값만 예외이고, 다른 모듈의 경로는 그 모듈의 `MODULE`을 import해 씀 | 코어 `src`, 팩 소스 | 실패 |
+| `core`·`sdk`·`ext`·`bridge`·`devtools`의 공개 모듈(이름이 `_`로 시작하지 않고 `__init__.py`가 아님)에 모듈 수준 `__all__`이 없음 | 코어 `src` | 실패 |
+| `secrets.token_hex`·`token_urlsafe`·`token_bytes`에 크기를 숫자 리터럴로 주거나 생략함. `<이름>_BYTES` 상수로 줌 | 코어 `src`, 팩 소스 | 실패 |
+| `RefusalReason`의 값과 같은 문자열을 그대로 씀(`core/mediation/reasons.py`만 예외). `RefusalReason.<이름>`으로 씀 | 코어 `src`, 팩 소스 | 실패 |
 | `uuid1`·`uuid4`·`uuid7` 호출. `core/runs/ids.py`만 예외 | 코어 `src`, 팩 소스 | 실패 |
 | 현재 시각 읽기 금지: `date`/`datetime`의 `now`·`today`·`utcnow`, `time.time`·`time_ns`. 읽을 수 있는 모듈은 `core/runs/clock.py` 하나. `time.monotonic`은 허용 | 코어 `src`, 팩 소스 | 실패 |
 | `float()` 호출 금지 | 팩 소스 | 실패 |

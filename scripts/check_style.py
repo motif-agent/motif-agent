@@ -36,6 +36,10 @@ RAISED = frozenset({"ValueError", "TypeError", "SdkError"})
 MAX_PACK_MODULE_LINES = 300
 MAX_TOOLS_LINES = 150
 MAX_PACK_DIRECTORY_KINDS = 8
+EXPORTING_PARTS = frozenset({"core", "sdk", "ext", "bridge", "devtools"})
+TOKEN_CALLS = frozenset({"token_bytes", "token_hex", "token_urlsafe"})
+REASONS_OWNER = "agent/core/mediation/reasons.py"
+REASON_MEMBER = re.compile(r'^\s+[A-Z][A-Z0-9_]* = "([a-z_]+)"$', re.MULTILINE)
 
 
 def relative(path: Path) -> str:
@@ -156,6 +160,91 @@ def own_path_problems(path: Path) -> Iterator[str]:
     )
     for line in lines:
         yield f"{relative(path)}:{line}: write the module path as {{MODULE}}, not as text"
+
+
+def constant_values(tree: ast.Module) -> set[int]:
+    found: set[int] = set()
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, value = [node.target], node.value
+        else:
+            continue
+        if any(isinstance(t, ast.Name) and CONSTANT.fullmatch(t.id) for t in targets):
+            found.update(id(child) for child in ast.walk(value))
+    return found
+
+
+def path_literal_problems(path: Path, known: frozenset[str]) -> Iterator[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    allowed = constant_values(tree)
+    lines = sorted(
+        {
+            node.lineno
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and id(node) not in allowed
+            and node.value.split(": ", 1)[0] in known
+        }
+    )
+    for line in lines:
+        yield (
+            f"{relative(path)}:{line}: a module path written as text; use the MODULE "
+            "constant of that module"
+        )
+
+
+def exports_problems(path: Path) -> Iterator[str]:
+    own = motif_relative(path.resolve(), ROOT)
+    if own is None or path.name.startswith("_"):
+        return
+    parts = own.split("/")
+    if len(parts) < 3 or parts[0] != "agent" or parts[1] not in EXPORTING_PARTS:
+        return
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in tree.body:
+        targets = node.targets if isinstance(node, ast.Assign) else []
+        if any(isinstance(target, ast.Name) and target.id == "__all__" for target in targets):
+            return
+    yield f"{relative(path)}: a public module lists its exports in __all__"
+
+
+def token_problems(path: Path) -> Iterator[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if getattr(node.func, "attr", getattr(node.func, "id", None)) not in TOKEN_CALLS:
+            continue
+        sizes = [*node.args, *(keyword.value for keyword in node.keywords)]
+        if not sizes or isinstance(sizes[0], ast.Constant):
+            yield (
+                f"{relative(path)}:{node.lineno}: give a secret's size as a <NAME>_BYTES constant"
+            )
+
+
+def refusal_reasons(root: Path) -> frozenset[str]:
+    owner = root / "src" / "motif" / REASONS_OWNER
+    if not owner.exists():
+        return frozenset()
+    return frozenset(REASON_MEMBER.findall(owner.read_text(encoding="utf-8")))
+
+
+def reason_problems(path: Path, reasons: frozenset[str]) -> Iterator[str]:
+    if motif_relative(path, ROOT, SOURCE) == REASONS_OWNER:
+        return
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    lines = sorted(
+        {
+            node.lineno
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Constant) and node.value in reasons
+        }
+    )
+    for line in lines:
+        yield f"{relative(path)}:{line}: a built-in refusal reason written as text; use RefusalReason"
 
 
 def pack_problems(path: Path) -> Iterator[str]:
@@ -352,6 +441,7 @@ def problems() -> list[str]:
     for path in python_files(ROOT / "src", ROOT / "scripts", ROOT / "tests", ROOT / "packs"):
         found += comment_problems(path)
     known = module_paths()
+    reasons = refusal_reasons(ROOT)
     sources = (ROOT / "src", *(project.directory / "src" for project in projects))
     for path in python_files(*sources, *pack_code(ROOT)[len(projects) :]):
         found += docstring_problems(path)
@@ -362,6 +452,10 @@ def problems() -> list[str]:
         found += mutable_problems(path)
         found += message_problems(path, known)
         found += own_path_problems(path)
+        found += path_literal_problems(path, known)
+        found += exports_problems(path)
+        found += token_problems(path)
+        found += reason_problems(path, reasons)
     for path in python_files(*pack_code(ROOT)):
         found += pack_problems(path)
     for path in python_files(ROOT / "tests", *(project.tests for project in projects)):

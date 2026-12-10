@@ -346,3 +346,63 @@ def test_pack_constants_are_read_only(rooted: Path) -> None:
         f"packs/domain/demo/src/motif/packs/demo/words.py:{line}" for line in range(1, 8)
     ]
     assert "NAMES is a mutable constant; use MappingProxyType, tuple or frozenset" in found[0]
+
+
+def test_a_module_path_is_written_only_as_a_constant(rooted: Path) -> None:
+    path = write(
+        rooted,
+        "src/motif/agent/ext/x.py",
+        'MODULE = "ext/x.py"\n'
+        'require_text("ext/x.py", "name", name)\n'
+        'raise ValueError("core/y.py: value: wrong")\n'
+        'note = "ext/x.py is fine as a word"\n',
+    )
+    known = frozenset({"ext/x.py", "core/y.py"})
+    found = [problem.split(": ")[0] for problem in checker.path_literal_problems(path, known)]
+    assert found == ["src/motif/agent/ext/x.py:2", "src/motif/agent/ext/x.py:3"]
+
+
+def test_public_core_modules_list_their_exports(rooted: Path) -> None:
+    listed = write(rooted, "src/motif/agent/ext/a.py", 'def f():\n    pass\n__all__ = ["f"]\n')
+    unlisted = write(rooted, "src/motif/agent/sdk/b.py", "def f():\n    pass\n")
+    private = write(rooted, "src/motif/agent/sdk/_c.py", "def f():\n    pass\n")
+    block = write(rooted, "src/motif/agent/blocks/d/service.py", "def f():\n    pass\n")
+    assert list(checker.exports_problems(listed)) == []
+    assert "__all__" in next(iter(checker.exports_problems(unlisted)))
+    assert list(checker.exports_problems(private)) == []
+    assert list(checker.exports_problems(block)) == []
+
+
+def test_secret_sizes_are_named_constants(rooted: Path) -> None:
+    path = write(
+        rooted,
+        "src/motif/agent/ext/x.py",
+        "TOKEN_BYTES = 16\n"
+        "a = secrets.token_hex(TOKEN_BYTES)\n"
+        "b = secrets.token_hex(16)\n"
+        "c = secrets.token_urlsafe()\n"
+        "d = token_bytes(nbytes=8)\n",
+    )
+    found = [problem.split(": ")[0] for problem in checker.token_problems(path)]
+    assert found == [
+        "src/motif/agent/ext/x.py:3",
+        "src/motif/agent/ext/x.py:4",
+        "src/motif/agent/ext/x.py:5",
+    ]
+
+
+def test_built_in_refusal_reasons_are_named_through_the_enum(rooted: Path) -> None:
+    write(
+        rooted,
+        "src/motif/agent/core/mediation/reasons.py",
+        'class RefusalReason(StrEnum):\n    POLICY_DENIED = "policy_denied"\n',
+    )
+    path = write(
+        rooted,
+        "src/motif/agent/core/mediation/kernel.py",
+        'a = "policy_denied"\nb = RefusalReason.POLICY_DENIED\nc = "custom_reason"\n',
+    )
+    reasons = checker.refusal_reasons(rooted)
+    assert reasons == frozenset({"policy_denied"})
+    found = [problem.split(": ")[0] for problem in checker.reason_problems(path, reasons)]
+    assert found == ["src/motif/agent/core/mediation/kernel.py:1"]

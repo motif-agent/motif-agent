@@ -1,0 +1,136 @@
+from collections.abc import Sequence
+
+import pytest
+
+from motif.agent.core.assurance.receipt import (
+    VerificationMethod,
+    declared_evidence_use,
+    declared_independence,
+    declared_method,
+)
+from motif.agent.core.effects.journal import (
+    JournalWrite,
+    batch_writer,
+    discard_settled_calls,
+    dispatch_limit_of,
+    is_blocking,
+    is_process_local,
+    settlement_check,
+)
+from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.mediation.kernel import ExecutionGuard
+from motif.agent.core.policy.bundle import register_execution_guard
+from motif.agent.core.policy.genesis import is_anchored
+from motif.agent.core.signing import HmacVerifier, is_symmetric, key_state_of
+
+
+class Plain:
+    pass
+
+
+class Declaring:
+    blocking = True
+    process_local = True
+    max_batch = 4
+    max_dispatch_seconds = 2
+    symmetric = False
+    method = VerificationMethod.DETERMINISTIC
+    independent_of_generator = True
+    uses_evidence = False
+    anchored = True
+
+    def __init__(self) -> None:
+        self.guards: list[ExecutionGuard] = []
+
+    def write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]:
+        return [None for _ in writes]
+
+    def dispatch_settled(self, effect_id: str) -> bool:
+        return effect_id == "done"
+
+    def discard_settled_calls(self, run_key: str) -> int:
+        return len(run_key)
+
+    def add_execution_guard(self, guard: ExecutionGuard) -> None:
+        self.guards.append(guard)
+
+
+class Loose:
+    blocking = "yes"
+    process_local = 1
+    max_batch = True
+    max_dispatch_seconds = None
+    symmetric = 0
+    method = "deterministic"
+    independent_of_generator = 1
+    uses_evidence = 0
+    anchored = "true"
+
+    def write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]:
+        return ()
+
+
+def test_an_object_that_declares_nothing_gets_the_safe_defaults() -> None:
+    plain = Plain()
+    assert is_blocking(plain) is False
+    assert is_process_local(plain) is False
+    assert batch_writer(plain) == (None, 1)
+    assert dispatch_limit_of(plain) is None
+    assert settlement_check(plain) is None
+    assert discard_settled_calls(plain, "run") == 0
+    assert is_symmetric(plain) is True
+    assert key_state_of(plain, "tag") is None
+    assert declared_method(plain) is VerificationMethod.MODEL_BASED
+    assert declared_independence(plain) is False
+    assert declared_evidence_use(plain) is True
+    assert is_anchored(plain) is False
+    register_execution_guard(plain, lambda operation: None)
+
+
+def test_declared_capabilities_are_read_through_their_helper() -> None:
+    declaring = Declaring()
+    assert is_blocking(declaring) is True
+    assert is_process_local(declaring) is True
+    assert batch_writer(declaring) == (declaring.write_many, 4)
+    assert dispatch_limit_of(declaring) == 2.0
+    check = settlement_check(declaring)
+    assert check is not None and check("done") is True and check("open") is False
+    assert discard_settled_calls(declaring, "run") == 3
+    assert is_symmetric(declaring) is False
+    assert declared_method(declaring) is VerificationMethod.DETERMINISTIC
+    assert declared_independence(declaring) is True
+    assert declared_evidence_use(declaring) is False
+    assert is_anchored(declaring) is True
+    register_execution_guard(declaring, guard := lambda operation: None)
+    assert declaring.guards == [guard]
+
+
+def test_a_value_that_is_not_exactly_the_declaration_keeps_the_default() -> None:
+    loose = Loose()
+    assert is_blocking(loose) is False
+    assert is_process_local(loose) is False
+    assert batch_writer(loose) == (None, 1)
+    assert dispatch_limit_of(loose) is None
+    assert is_symmetric(loose) is True
+    assert declared_method(loose) is VerificationMethod.MODEL_BASED
+    assert declared_independence(loose) is False
+    assert declared_evidence_use(loose) is True
+    assert is_anchored(loose) is False
+
+
+def test_the_built_in_implementations_declare_their_capabilities() -> None:
+    journal = InMemoryJournal()
+    assert is_process_local(journal) is True
+    assert is_blocking(journal) is False
+    assert discard_settled_calls(journal, "run") == 0
+    assert is_symmetric(HmacVerifier(b"k")) is True
+    assert key_state_of(HmacVerifier(b"k"), "tag") is not None
+
+
+@pytest.mark.parametrize("limit", [0, -1, True, "1"])
+def test_a_journal_that_declares_a_bad_dispatch_limit_is_refused(limit: object) -> None:
+    class Bad:
+        max_dispatch_seconds = limit
+
+    with pytest.raises(ValueError, match="max_dispatch_seconds"):
+        dispatch_limit_of(Bad())

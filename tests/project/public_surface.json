@@ -1168,6 +1168,18 @@
    "args:var_positional",
    "kwargs:var_keyword"
   ],
+  "VerifierEvidenceUse": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "VerifierIndependence": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "VerifierMethodDeclared": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
   "context_digest_of": [
    "evidence:positional_or_keyword"
   ],
@@ -1817,6 +1829,14 @@
    "grants:positional_or_keyword=",
    "tenants:keyword_only="
   ],
+  "TenantDirectory": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "TenantScopedDirectory": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
   "isolates_tenants": [
    "directory:positional_or_keyword"
   ],
@@ -1824,6 +1844,9 @@
    "directory:positional_or_keyword",
    "principal:positional_or_keyword",
    "tenant_id:positional_or_keyword"
+  ],
+  "tenant_lookup": [
+   "directory:positional_or_keyword"
   ]
  },
  "motif.agent.core.mediation.permission_value": {
@@ -1929,6 +1952,10 @@
    "args:var_positional",
    "kwargs:var_keyword"
   ],
+  "GuardedVersionSink": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
   "PolicyBundle": [
    "bundle_id:positional_or_keyword",
    "version:positional_or_keyword",
@@ -1983,6 +2010,10 @@
   "layer_to_json": [
    "layer:positional_or_keyword"
   ],
+  "register_execution_guard": [
+   "sink:positional_or_keyword",
+   "guard:positional_or_keyword"
+  ],
   "relaxation_payload": [
    "approval:positional_or_keyword"
   ],
@@ -1991,6 +2022,10 @@
   ]
  },
  "motif.agent.core.policy.genesis": {
+  "AnchoredLog": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
   "DurableStateHolder": [],
   "DurableStateLog": [
    "log:positional_or_keyword",
@@ -2020,6 +2055,9 @@
    "state_log:positional_or_keyword",
    "state_mode:positional_or_keyword",
    "expected_log_id:positional_or_keyword"
+  ],
+  "is_anchored": [
+   "log:positional_or_keyword"
   ],
   "open_state_log": [
    "log:positional_or_keyword",
@@ -2153,6 +2191,14 @@
    "kwargs:var_keyword"
   ],
   "Signer": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "VerifierKeyState": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "VerifierSymmetry": [
    "args:var_positional",
    "kwargs:var_keyword"
   ],

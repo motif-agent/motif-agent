@@ -10,6 +10,7 @@ from motif.agent.core.mediation.permission import (
     SHARED_TENANT,
     PermissionRule,
     StaticDirectory,
+    isolates_tenants,
 )
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
@@ -106,6 +107,33 @@ def test_custom_tenant_aware_directory_is_used() -> None:
     assert decide(Iam(), principal("alice", "tenantA")) is None
     assert decide(Iam(), principal("alice", "tenantB")) == "permission_denied"
     assert {tenant for _, tenant in seen} == {"tenantA", "tenantB"}
+
+
+class PerTenantIam:
+    def permissions_of(self, ref: PrincipalRef) -> frozenset[Permission]:
+        return frozenset()
+
+    def permissions_for(self, ref: PrincipalRef, tenant_id: str) -> frozenset[Permission]:
+        return frozenset({SEARCH}) if tenant_id == "tenantA" else frozenset()
+
+
+class DeclaredIam(PerTenantIam):
+    tenant_scoped = True
+
+
+def test_a_directory_isolates_tenants_only_when_it_declares_so(tmp_path: Path) -> None:
+    assert isolates_tenants(PerTenantIam()) is False
+    assert isolates_tenants(DeclaredIam()) is True
+    assert isolates_tenants(multi_tenant_directory()) is True
+    assert isolates_tenants(StaticDirectory({})) is False
+    app = build(tmp_path, PerTenantIam())
+    detail = app.runtime.security_report().state_of(Protection.PERMISSION_POLICY).detail
+    assert "tenant isolation is not enforced by the directory" in detail
+
+
+def test_an_undeclared_directory_is_still_asked_per_tenant() -> None:
+    assert decide(PerTenantIam(), principal("alice", "tenantA")) is None
+    assert decide(PerTenantIam(), principal("alice", "tenantB")) == "permission_denied"
 
 
 async def test_async_directory_still_fails_closed(tmp_path: Path) -> None:

@@ -4,13 +4,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 from functools import partial
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 from motif.agent.core.assurance.receipt import VerificationMethod
 from motif.agent.core.assurance.release import AllOf, AnyOf, Requirement, RequirementNode
 from motif.agent.core.checks import is_count, require_flag, require_text
 from motif.agent.core.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
-from motif.agent.core.mediation.kernel import Operation, OperationKind, Route
+from motif.agent.core.mediation.kernel import ExecutionGuard, Operation, OperationKind, Route
 from motif.agent.core.mediation.permission import PermissionRule, PrincipalDirectory, ServicePurpose
 from motif.agent.core.mediation.permission_value import Permission, permissions_to_json
 from motif.agent.core.mediation.principal import AllowedDelegations, DelegationProofVerifier
@@ -379,6 +379,19 @@ class PolicyVersionSink(Protocol):
     def set_policy_version(self, policy_version: str) -> None: ...
 
 
+@runtime_checkable
+class GuardedVersionSink(Protocol):
+    """A sink that also runs the holder's execution guard; the kernel is one."""
+
+    def add_execution_guard(self, guard: ExecutionGuard) -> None: ...
+
+
+def register_execution_guard(sink: object, guard: ExecutionGuard) -> None:
+    """Hand ``guard`` to a sink that declares ``add_execution_guard``; others only get versions."""
+    if isinstance(sink, GuardedVersionSink):
+        sink.add_execution_guard(guard)
+
+
 def _label_of(bundle: PolicyBundle | None, revoked: bool) -> str:
     if bundle is None:
         return NO_BUNDLE_LABEL
@@ -460,9 +473,7 @@ class PolicyHolder(DurableStateHolder):
         with self._lock:
             self._sinks.append(sink)
             sink.set_policy_version(self._label())
-            register_guard = getattr(sink, "add_execution_guard", None)
-            if register_guard is not None:
-                register_guard(self.execution_guard)
+            register_execution_guard(sink, self.execution_guard)
 
     def add_validator(self, validator: BundleValidator) -> None:
         """Checks a current bundle still in force first; one the validator refuses is rejected."""
@@ -707,6 +718,7 @@ __all__ = [
     "BundleRejection",
     "BundleRule",
     "BundleValidator",
+    "GuardedVersionSink",
     "PolicyBundle",
     "PolicyHolder",
     "PolicyStateInvalid",
@@ -719,6 +731,7 @@ __all__ = [
     "encode_bundle",
     "layer_from_json",
     "layer_to_json",
+    "register_execution_guard",
     "relaxation_payload",
     "signed_bytes",
 ]

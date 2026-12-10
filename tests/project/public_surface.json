@@ -2012,10 +2012,6 @@
    "key:positional_or_keyword",
    "run_id:positional_or_keyword"
   ],
-  "require_replay_limits": [
-   "module:positional_or_keyword",
-   "max_entries:positional_or_keyword"
-  ],
   "require_tenant_id": [
    "module:positional_or_keyword",
    "field:positional_or_keyword",

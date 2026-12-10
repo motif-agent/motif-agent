@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import NewType, Protocol
 
-from motif.agent.core.checks import require_count, require_text
+from motif.agent.core.checks import require_text
 from motif.agent.core.digest import canonical_bytes
 from motif.agent.core.mediation.permission_value import Permission, permissions_to_json
 from motif.agent.core.mediation.reasons import RefusalReason
@@ -101,10 +101,6 @@ class AdmitRefusal(StrEnum):
 def replay_entry_fits(key: str, run_id: str) -> bool:
     size = len(key.encode("utf-8", "surrogatepass")) + len(run_id.encode("utf-8", "surrogatepass"))
     return size <= MAX_REPLAY_ENTRY_BYTES
-
-
-def require_replay_limits(module: str, max_entries: int) -> None:
-    require_count(module, "max_entries", max_entries, at_least=1)
 
 
 class ReplayGuard(Protocol):
@@ -263,6 +259,5 @@ __all__ = [
     "delegation_violation",
     "principal_to_json",
     "replay_entry_fits",
-    "require_replay_limits",
     "require_tenant_id",
 ]

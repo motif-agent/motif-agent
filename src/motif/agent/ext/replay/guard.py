@@ -4,12 +4,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
-from motif.agent.core.checks import require_text
+from motif.agent.core.checks import require_count, require_text
 from motif.agent.core.mediation.principal import (
     DEFAULT_REPLAY_MAX_ENTRIES,
     AdmitRefusal,
     replay_entry_fits,
-    require_replay_limits,
 )
 from motif.agent.core.policy.genesis import (
     GenesisInvalid,
@@ -72,7 +71,7 @@ class FileReplayGuard:
         expected_log_id: str | None = None,
         max_entries: int = DEFAULT_REPLAY_MAX_ENTRIES,
     ) -> None:
-        require_replay_limits(MODULE, max_entries)
+        require_count(MODULE, "max_entries", max_entries, at_least=1)
         if expected_log_id is not None and state_mode is not StateMode.RESTORE:
             raise ValueError(f"{MODULE}: expected_log_id: requires state_mode=restore")
         self._state_log = state_log

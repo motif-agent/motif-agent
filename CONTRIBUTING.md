@@ -489,8 +489,8 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - **mypy**:
   - `strict = true`, `python_version = 3.12`, 대상은 `src`, `tests`, `scripts`, `packs`입니다. `mypy_path`에 팩마다 `src`를 적습니다.
-  - `warn_unreachable = true`이고 `ignore-without-code`, `redundant-expr`, `truthy-bool`, `possibly-undefined` 오류 코드를 켭니다.
-  - 예외는 둘입니다. `ext.test_ext_fastapi`의 `disallow_untyped_decorators = false`, 그리고 목록에 적은 모듈의 `redundant-expr` 끄기입니다. 이 모듈들은 공개 함수, 도구 인자, dataclass 필드를 실행 중에 다시 검사합니다(`not isinstance(value, str) or not value`). 타입은 호출자(LLM이 만든 JSON, `Any`인 프로필 값, 사용자 코드)가 지킬 약속일 뿐이라 검사를 지우지 않고, 공개 시그니처를 `object`로 넓히지도 않습니다. `ext.integrations.mcp`는 `await` 뒤에 다른 작업이 바꾼 속성(`_closing`)을 mypy가 좁힌 채로 보아 들어 있습니다. 목록에 모듈을 더할 때는 리뷰에서 사유를 봅니다.
+  - `warn_unreachable = true`이고 `ignore-without-code`, `truthy-bool`, `possibly-undefined` 오류 코드를 켭니다. `redundant-expr`는 켜지 않습니다. 공개 함수, 도구 인자, dataclass 필드를 실행 중에 다시 검사하는 코드(`not isinstance(value, str) or not value`)가 많고, 타입은 호출자(LLM이 만든 JSON, `Any`인 프로필 값, 사용자 코드)가 지킬 약속일 뿐이라 이 검사를 지우지 않기 때문입니다.
+  - 예외는 `ext.test_ext_fastapi`의 `disallow_untyped_decorators = false` 하나입니다.
 - **pytest**:
   - `asyncio_mode = "auto"`, fixture 루프는 함수 단위입니다.
   - 대상은 `tests`와 `packs`이고, `pythonpath = ["scripts"]`라서 테스트가 검사 스크립트를 import할 수 있습니다.

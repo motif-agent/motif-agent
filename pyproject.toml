@@ -228,52 +228,7 @@ mypy_path = [
 ]
 explicit_package_bases = true
 warn_unreachable = true
-enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
-
-[[tool.mypy.overrides]]
-module = [
-    "motif.agent.app.application",
-    "motif.agent.app.module",
-    "motif.agent.app.pack",
-    "motif.agent.blocks.answer.block",
-    "motif.agent.blocks.chunk.block",
-    "motif.agent.blocks.document.block",
-    "motif.agent.blocks.document.service",
-    "motif.agent.blocks.extract.service",
-    "motif.agent.blocks.guardrail.service",
-    "motif.agent.blocks.ranking.block",
-    "motif.agent.blocks.reconcile.service",
-    "motif.agent.blocks.repository.provider",
-    "motif.agent.blocks.rerank.service",
-    "motif.agent.blocks.route.block",
-    "motif.agent.blocks.sql.policy",
-    "motif.agent.blocks.state.service",
-    "motif.agent.bridge.mediation",
-    "motif.agent.bridge.ruleset",
-    "motif.agent.contracts.money",
-    "motif.agent.contracts.number",
-    "motif.agent.contracts.quantity",
-    "motif.agent.core.mediation.permission",
-    "motif.agent.core.runs.run_identity",
-    "motif.agent.ext.integrations.mcp",
-    "motif.agent.ext.storage.anchor",
-    "motif.agent.recipes.hybrid_search",
-    "motif.agent.recipes.safe_sql",
-    "motif.agent.sdk.agents.decorators",
-    "motif.agent.sdk.agents.tool_keys",
-    "motif.agent.sdk.execution.context",
-    "motif.agent.sdk.execution.parallel",
-    "motif.agent.sdk.execution.resolution",
-    "motif.agent.sdk.execution.runs",
-    "motif.agent.sdk.execution.runtime",
-    "motif.agent.sdk.naming",
-    "motif.packs.dart.corporation",
-    "motif.packs.dart.filing",
-    "motif.packs.dart.statement",
-    "motif.packs.hwpx._archive",
-    "motif.packs.hwpx._tools",
-]
-disable_error_code = ["redundant-expr"]
+enable_error_code = ["ignore-without-code", "truthy-bool", "possibly-undefined"]
 
 [[tool.mypy.overrides]]
 module = ["ext.test_ext_fastapi"]

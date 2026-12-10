@@ -423,14 +423,6 @@ def agent_id_of(agent: AgentFunction, name: str) -> str:
     return name if spec is None else spec.name
 
 
-async def _drain_run(context: _TrackingContext, closing_seconds: float) -> None:
-    lifecycle = lifecycle_of(context)
-    if lifecycle.finished:
-        return
-    lifecycle.begin_closing()
-    await lifecycle.drain(closing_seconds)
-
-
 def _failed_run(
     run_id: str, error: Exception, context: _TrackingContext, *, owned: bool
 ) -> _AgentRun:
@@ -472,7 +464,7 @@ async def _run_agent(
         await _end_interrupted(context, interrupted, closing_seconds, owned=owned)
         raise
     if owned:
-        await _drain_run(context, closing_seconds)
+        await context._drain_to_end(closing_seconds, None, None)
     if raised is not None:
         return _failed_run(run_id, raised, context, owned=owned)
     last_release = context.last_release
@@ -526,7 +518,7 @@ async def _run_agent(
 
 async def _close_run(context: _TrackingContext, run: _AgentRun) -> ExecutionResult:
     if run.owned:
-        await context._close_run(run.output, failure=run.failure)
+        await context._end_run(run.output, failure=run.failure)
     return run.result
 
 

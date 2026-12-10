@@ -417,19 +417,32 @@ class Context:
         closing_seconds: float,
         in_flight: BaseException | None = None,
     ) -> None:
+        if await self._drain_to_end(closing_seconds, failure, in_flight):
+            await self._end_run(self._lifecycle.last_release, failure=failure, in_flight=in_flight)
+
+    async def _drain_to_end(
+        self, closing_seconds: float, failure: str | None, in_flight: BaseException | None
+    ) -> bool:
+        """Waits for the run's operations; False when the run had already ended."""
         lifecycle = self._lifecycle
         if lifecycle.finished:
-            return
+            return False
         lifecycle.begin_closing()
         try:
             await lifecycle.drain(closing_seconds)
         except BaseException as error:
-            await self._record_end(failure or failure_reason(error), in_flight or error)
+            await self._end_run(
+                lifecycle.last_release,
+                failure=failure or failure_reason(error),
+                in_flight=in_flight or error,
+            )
             raise
-        await self._record_end(failure, in_flight)
+        return True
 
-    async def _record_end(self, failure: str | None, in_flight: BaseException | None) -> None:
-        closing = self._close_run(self._lifecycle.last_release, failure=failure)
+    async def _end_run(
+        self, output: Any, *, failure: str | None, in_flight: BaseException | None = None
+    ) -> None:
+        closing = self._close_run(output, failure=failure)
         try:
             if self._runtime.audit.asynchronous:
                 await _settled(asyncio.ensure_future(closing))

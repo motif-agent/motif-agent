@@ -6,6 +6,11 @@ import pytest
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.sdk import MODEL_ACTION, OperationKind, RunIdActive, Runtime, SdkError
 from motif.agent.sdk.audit.emitter import RUN_END_EVENTS
+from motif.agent.sdk.execution.backend import (
+    AgentRegistry,
+    ExecutionRequest,
+    NativeBackend,
+)
 from motif.agent.sdk.testing import RecordedEvents
 
 T = AuditEventType
@@ -65,6 +70,32 @@ async def test_a_run_whose_operations_ignore_cancellation_still_records_its_end(
                 ctx.invoke(OperationKind.MODEL_CALL, "slow", MODEL_ACTION, {})
             )
             await asyncio.sleep(0.01)
+    assert (T.RUN_FAILED, "SdkError") in ended(recorded)
+    await asyncio.sleep(0.7)
+
+
+async def test_a_backend_run_whose_operations_ignore_cancellation_records_its_end() -> None:
+    async def stubborn(request: dict[str, Any]) -> dict[str, Any]:
+        for _ in range(3):
+            try:
+                await asyncio.sleep(0.2)
+            except asyncio.CancelledError:
+                continue
+        return {}
+
+    async def leaves_a_call_behind(ctx: Any) -> dict[str, str]:
+        asyncio.get_running_loop().create_task(
+            ctx.invoke(OperationKind.MODEL_CALL, "slow", MODEL_ACTION, {})
+        )
+        await asyncio.sleep(0.01)
+        return {}
+
+    recorded = RecordedEvents()
+    agents = AgentRegistry()
+    agents.register("stubborn", leaves_a_call_behind)
+    backend = NativeBackend(runtime_with(stubborn, recorded), agents, closing_seconds=0.01)
+    with pytest.raises(SdkError, match="still has 1 operations"):
+        await backend.run(ExecutionRequest("r1", "stubborn", {}))
     assert (T.RUN_FAILED, "SdkError") in ended(recorded)
     await asyncio.sleep(0.7)
 

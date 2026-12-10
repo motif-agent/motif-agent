@@ -26,6 +26,7 @@ def test_the_repository_passes() -> None:
         "cn",
         "docx",
         "en",
+        "hwpx",
         "ja",
         "jp",
         "ko",

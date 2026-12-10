@@ -3,7 +3,7 @@ from collections.abc import Iterator
 from types import MappingProxyType
 from xml.etree.ElementTree import Element
 
-from motif.packs.hwpx._archive import local
+from motif.packs.hwpx._shared.archive import local
 
 MODULE = "packs/hwpx/_body.py"
 MAX_DEPTH = 32

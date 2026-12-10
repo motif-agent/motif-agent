@@ -312,8 +312,6 @@ async def _listen(toolset: McpToolset, session: Any) -> None:
         async with listen(tools_list_changed=True) as events:
             async for _ in events:
                 await _refresh_quietly(toolset)
-    except asyncio.CancelledError:
-        raise
     except Exception as error:  # noqa: BLE001 -- without push the poller keeps the tools fresh
         logging.getLogger(__name__).warning(
             "%s: follow_tool_changes: push is unavailable: %s", MODULE, type(error).__name__

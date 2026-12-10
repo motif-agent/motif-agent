@@ -4,9 +4,8 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from typing import Any
 
-from motif.agent.core import effects as core_effects
 from motif.agent.core.assurance.release import DEFAULT_STATUS_MAP, ReleaseDecision, ReleaseResult
-from motif.agent.core.effects import JournalUnavailable
+from motif.agent.core.effects import EffectRecordExists, JournalUnavailable
 from motif.agent.core.effects import ToolOutcomeUnconfirmed as CoreToolOutcomeUnconfirmed
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.mediation.principal import PrincipalContext
@@ -135,17 +134,15 @@ HANDLERS: tuple[tuple[type[Exception], Callable[..., Any]], ...] = (
     (CoreToolOutcomeUnconfirmed, _unconfirmed),
     (ToolOutcomeUnconfirmed, _unconfirmed),
     (JournalUnavailable, _journal_unavailable),
+    (EffectRecordExists, _effect_conflict),
 )
-_RECORD_EXISTS: Any = getattr(core_effects, "EffectRecordExists", None)
-if isinstance(_RECORD_EXISTS, type) and issubclass(_RECORD_EXISTS, Exception):
-    HANDLERS = (*HANDLERS, (_RECORD_EXISTS, _effect_conflict))
 
 
 async def _shutdown(target: Any, runtime: Runtime, sink: Any) -> None:
     log = logging.getLogger(__name__)
     suspended = runtime.suspended_runs()
     if suspended:
-        log.warning(f"{MODULE}: shutdown: {len(suspended)} suspended runs remain")
+        log.warning("%s: shutdown: %d suspended runs remain", MODULE, len(suspended))
     for name in ("flush", "aclose", "close"):
         method = getattr(sink, name, None)
         if callable(method):
@@ -154,14 +151,14 @@ async def _shutdown(target: Any, runtime: Runtime, sink: Any) -> None:
                 if inspect.isawaitable(done):
                     await done
             except Exception:
-                log.warning(f"{MODULE}: shutdown: audit sink {name} failed", exc_info=True)
+                log.warning("%s: shutdown: audit sink %s failed", MODULE, name, exc_info=True)
             if name == "aclose":
                 break
     closing = getattr(target, "aclose", None)
     try:
         await (closing() if callable(closing) else runtime.aclose())
     except Exception:
-        log.warning(f"{MODULE}: shutdown: closing the runtime failed", exc_info=True)
+        log.warning("%s: shutdown: closing the runtime failed", MODULE, exc_info=True)
 
 
 def install(

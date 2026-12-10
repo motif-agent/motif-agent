@@ -162,8 +162,6 @@ class RecordVault:
         self._max_recordings = max_recordings
         self._max_bytes = max_bytes
         self._by_request: dict[str, list[Recording]] = {}
-        self._count = 0
-        self._bytes = 0
         self._lock = threading.Lock()
 
     def store(
@@ -184,11 +182,12 @@ class RecordVault:
             recording = Recording(call_id, kept, response, error, expires_at, key, occurrence)
             size = _recording_bytes(recording)
             self._purge_expired()
-            if self._count >= self._max_recordings or self._bytes + size > self._max_bytes:
+            held = [item for items in self._by_request.values() for item in items]
+            held_bytes = sum(_recording_bytes(item) for item in held)
+            if len(held) >= self._max_recordings or held_bytes + size > self._max_bytes:
                 raise VaultCapacityExceeded(
-                    f"{MODULE}: vault: capacity exceeded: {self._count} recordings "
-                    "and "
-                    f"{self._bytes} bytes are held (limits {self._max_recordings} and "
+                    f"{MODULE}: vault: capacity exceeded: {len(held)} recordings and "
+                    f"{held_bytes} bytes are held (limits {self._max_recordings} and "
                     f"{self._max_bytes}); recording '{call_id}' is refused"
                 )
             self._by_request.setdefault(request_digest, []).append(recording)
@@ -231,8 +230,6 @@ class RecordVault:
                 self._by_request[digest] = kept
             else:
                 del self._by_request[digest]
-        self._count = sum(len(items) for items in self._by_request.values())
-        self._bytes = sum(_recording_bytes(r) for items in self._by_request.values() for r in items)
         return removed
 
 
@@ -332,8 +329,7 @@ class FileRecordVault:
             held = len(self._files())
             if held >= self._max_recordings:
                 raise VaultCapacityExceeded(
-                    f"{MODULE}: vault: capacity exceeded: {held} recordings are "
-                    "held "
+                    f"{MODULE}: vault: capacity exceeded: {held} recordings are held "
                     f"(limit {self._max_recordings}); recording '{call_id}' is refused"
                 )
             document = canonical_json(
@@ -346,7 +342,7 @@ class FileRecordVault:
                     "expires_at": expires_at.isoformat(),
                     "request_digest": request_digest,
                     "format": RECORDING_FORMAT,
-                    "route": None if key is None else list(key),
+                    "route": list(key),
                     "occurrence": occurrence,
                 }
             )
@@ -355,7 +351,6 @@ class FileRecordVault:
             path = self._directory / name
             self._next += 1
             replace_file(path, document.encode("utf-8"), TEMPORARY_PREFIX)
-            fsync_directory(self._directory)
 
     def _load(self, path: Path) -> tuple[str, Recording]:
         try:

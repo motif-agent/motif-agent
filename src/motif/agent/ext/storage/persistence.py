@@ -20,7 +20,6 @@ from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.signing import hmac_matches, hmac_tag
 from motif.agent.ext.fileio import (
     NotOwnFile,
-    fsync_directory,
     make_owner_only_directory,
     read_owned,
     replace_file,
@@ -340,8 +339,7 @@ class FileHeadAnchor:
         floor = 0 if stored is None else stored.anchor.sequence
         if self._counter is not None and self._counter.current() > floor:
             raise AnchorRegression(
-                f"{MODULE}: {self._path}: anchor sequence {floor} is behind the "
-                "external "
+                f"{MODULE}: {self._path}: anchor sequence {floor} is behind the external "
                 f"counter {self._counter.current()}"
             )
         return None if stored is None else stored.anchor
@@ -433,7 +431,6 @@ class FileHeadAnchor:
         )
         replace_file(self._path, document.encode("utf-8"), ANCHOR_TEMPORARY_PREFIX)
         self._last_seen = stored
-        fsync_directory(self._path.resolve().parent)
 
 
 SUPPORTED_ENTRY_FIELD_TYPES: tuple[object, ...] = (str, str | None, datetime, int)
@@ -557,7 +554,6 @@ class JsonRecordStore:
             }
         )
         replace_file(path, document.encode("utf-8"), TEMPORARY_PREFIX)
-        fsync_directory(self._directory)
 
     def get(self, key: str) -> dict[str, Any] | None:
         path = self._path_of(key)

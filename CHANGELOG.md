@@ -179,6 +179,7 @@
 - 새 `format` 팩 `pdf`(`motif-agent[pdf]`, pypdf 기반): 페이지별 `text.extract`(범위, 단 배치), `metadata.extract`(날짜는 `datetime`), `form.extract`(AcroForm 필드의 종류와 값), `outline.extract`(책갈피), `document.parse`용 `PdfParser`. 암호화된 PDF는 암호가 있어야 열고, 크기·페이지·풀어낸 스트림·텍스트 길이에 상한을 두며 손상된 입력은 `ValueError`입니다.
 - 첫 `protocol` 팩 `iso20022`(`motif-agent[iso20022]`)를 더했습니다. pain.001·pacs.008·camt.053·pain.002를 네임스페이스로 버전을 가려 읽고(지원하지 않는 버전은 거부), pain.001을 03·09 버전으로 씁니다. IBAN·BIC·LEI·ISO 4217 소수 자릿수 검증, `NbOfTxs`·`CtrlSum` 대조(`totals.reconcile`, `TotalsVerifier`)를 제공하고, XML은 DOCTYPE·엔티티를 거부하며 크기·요소 수·깊이에 상한을 둡니다.
 - 일본어 팩 `ja`와 일본 팩 `jp`를 더했습니다(`motif-agent[ja,jp]`). `ja`는 한자·大字·전각 숫자(`1億2000万`, `壱万弐千`)를 읽는 `number.parse`·`number.extract`, 어림 표현(`約1年`)과 시간 단위를 `ValueError`로 거부하는 `period.parse`, UCUM 단위의 `quantity.parse`(`キロ`·`ミリ`만 쓴 단위는 거부), 연호(明治–令和, 元年, `R6.4.1`)를 읽는 `date.resolve` 규칙, 떨어진 탁점을 붙이는(`ウ゛` → `ヴ`) `text.STEPS`와 Profile을 줍니다. `jp`는 個人番号·法人番号의 검사 숫자를 보는 `identifier.validate`·`detect`·`mask`, 전화번호를 E.164로 주는 `phone.validate`·`parse`·`format`, 우편번호 `postal.validate`·`detect`, `pii` 패턴과 Profile을 줍니다.
+- Office Open XML 포맷 팩 `xlsx`, `docx`, `pptx`를 더했습니다. 표준 라이브러리만 쓰고, `packs/_shared`의 압축·XML 읽기(`hwpx`와 같은 크기·항목·요소 상한, DOCTYPE 거부)를 함께 씁니다. `xlsx`는 시트와 셀 값(공유·인라인 문자열, `Decimal` 수, 불리언, 오류, 1900·1904 날짜 체계의 날짜, 병합 범위, 저장된 수식 값과 선택적 수식 텍스트)과 시트별 표를, `docx`는 본문의 문단(스타일, 제목 수준, 목록 수준)과 표를, `pptx`는 슬라이드별 제목·텍스트 틀·표와 선택적 발표자 메모를 읽습니다. 각 팩의 `XlsxParser`·`DocxParser`·`PptxParser`는 `document.parse`의 Provider로 시트·구역·슬라이드 하나를 한 페이지로 읽고, 매크로는 실행하지 않습니다.
 
 ## 0.3.0 - 2026-12-09
 

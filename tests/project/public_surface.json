@@ -5530,6 +5530,53 @@
   "ORIGIN": "str",
   "PROVIDER": "str"
  },
+ "motif.packs.docx": {
+  "DocxParser": [
+   "name:positional_or_keyword="
+  ],
+  "body": "module",
+  "pack": [
+   "group:format",
+   "tool:docx.body.extract",
+   "tool:docx.table.extract",
+   "tool:docx.text.extract"
+  ],
+  "table": "module",
+  "text": "module"
+ },
+ "motif.packs.docx.body": {
+  "Block": "TypeAliasType",
+  "ListItem": [
+   "level:positional_or_keyword",
+   "ordered:positional_or_keyword"
+  ],
+  "Paragraph": [
+   "text:positional_or_keyword",
+   "style:positional_or_keyword",
+   "heading:positional_or_keyword",
+   "item:positional_or_keyword"
+  ],
+  "extract": [
+   "data:positional_or_keyword"
+  ]
+ },
+ "motif.packs.docx.parser": {
+  "DocxParser": [
+   "name:positional_or_keyword="
+  ],
+  "MEDIA_TYPES": "frozenset"
+ },
+ "motif.packs.docx.table": {
+  "Table": "TypeAliasType",
+  "extract": [
+   "data:positional_or_keyword"
+  ]
+ },
+ "motif.packs.docx.text": {
+  "extract": [
+   "data:positional_or_keyword"
+  ]
+ },
  "motif.packs.ecos": {
   "KeyTransport": [
    "key:positional_or_keyword=",
@@ -6665,6 +6712,55 @@
    "password:keyword_only="
   ]
  },
+ "motif.packs.pptx": {
+  "PptxParser": [
+   "name:positional_or_keyword=",
+   "notes:keyword_only="
+  ],
+  "pack": [
+   "group:format",
+   "tool:pptx.slide.extract",
+   "tool:pptx.table.extract",
+   "tool:pptx.text.extract"
+  ],
+  "slide": "module",
+  "table": "module",
+  "text": "module"
+ },
+ "motif.packs.pptx.parser": {
+  "MEDIA_TYPES": "frozenset",
+  "PptxParser": [
+   "name:positional_or_keyword=",
+   "notes:keyword_only="
+  ]
+ },
+ "motif.packs.pptx.slide": {
+  "Content": "TypeAliasType",
+  "Slide": [
+   "number:positional_or_keyword",
+   "title:positional_or_keyword",
+   "content:positional_or_keyword",
+   "notes:positional_or_keyword",
+   "hidden:positional_or_keyword"
+  ],
+  "Table": "TypeAliasType",
+  "extract": [
+   "data:positional_or_keyword",
+   "notes:keyword_only="
+  ]
+ },
+ "motif.packs.pptx.table": {
+  "Table": "TypeAliasType",
+  "extract": [
+   "data:positional_or_keyword"
+  ]
+ },
+ "motif.packs.pptx.text": {
+  "extract": [
+   "data:positional_or_keyword",
+   "notes:keyword_only="
+  ]
+ },
  "motif.packs.privacy": {
   "RetentionVerifier": [
    "dimension_id:positional_or_keyword",
@@ -6789,6 +6885,60 @@
  "motif.packs.us.routing": {
   "validate": [
    "value:positional_or_keyword"
+  ]
+ },
+ "motif.packs.xlsx": {
+  "XlsxParser": [
+   "name:positional_or_keyword="
+  ],
+  "pack": [
+   "group:format",
+   "tool:xlsx.sheet.extract",
+   "tool:xlsx.table.extract"
+  ],
+  "sheet": "module",
+  "table": "module"
+ },
+ "motif.packs.xlsx.parser": {
+  "MEDIA_TYPES": "frozenset",
+  "XlsxParser": [
+   "name:positional_or_keyword="
+  ]
+ },
+ "motif.packs.xlsx.sheet": {
+  "Cell": [
+   "reference:positional_or_keyword",
+   "row:positional_or_keyword",
+   "column:positional_or_keyword",
+   "value:positional_or_keyword",
+   "formula:positional_or_keyword"
+  ],
+  "CellError": [
+   "code:positional_or_keyword"
+  ],
+  "Sheet": [
+   "name:positional_or_keyword",
+   "visible:positional_or_keyword",
+   "cells:positional_or_keyword",
+   "merged:positional_or_keyword"
+  ],
+  "Value": "TypeAliasType",
+  "extract": [
+   "data:positional_or_keyword",
+   "name:keyword_only=",
+   "formulas:keyword_only="
+  ]
+ },
+ "motif.packs.xlsx.table": {
+  "Row": "TypeAliasType",
+  "Table": [
+   "sheet:positional_or_keyword",
+   "origin:positional_or_keyword",
+   "rows:positional_or_keyword"
+  ],
+  "extract": [
+   "data:positional_or_keyword",
+   "name:keyword_only="
   ]
  },
  "motif.packs.zh": {

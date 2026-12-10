@@ -39,8 +39,11 @@ def test_motif_and_motif_packs_stay_shared_namespace_packages() -> None:
 def test_the_workspace_holds_the_packs_in_their_groups() -> None:
     assert [(pack.group, pack.name) for pack in PACKS] == [
         ("domain", "finance"),
+        ("format", "docx"),
         ("format", "hwpx"),
         ("format", "pdf"),
+        ("format", "pptx"),
+        ("format", "xlsx"),
         ("governance", "antimoneylaundering"),
         ("governance", "privacy"),
         ("integration", "business"),

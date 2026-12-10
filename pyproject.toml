@@ -64,6 +64,9 @@ pdf = ["motif-pack-pdf==0.3.0"]
 iso20022 = ["motif-pack-iso20022==0.3.0"]
 ja = ["motif-pack-ja==0.3.0"]
 jp = ["motif-pack-jp==0.3.0"]
+xlsx = ["motif-pack-xlsx==0.3.0"]
+docx = ["motif-pack-docx==0.3.0"]
+pptx = ["motif-pack-pptx==0.3.0"]
 all = [
     "motif-pack-ko==0.3.0",
     "motif-pack-kr==0.3.0",
@@ -83,6 +86,9 @@ all = [
     "motif-pack-iso20022==0.3.0",
     "motif-pack-ja==0.3.0",
     "motif-pack-jp==0.3.0",
+    "motif-pack-xlsx==0.3.0",
+    "motif-pack-docx==0.3.0",
+    "motif-pack-pptx==0.3.0",
 ]
 
 [tool.uv.workspace]
@@ -109,6 +115,9 @@ motif-pack-pdf = { workspace = true }
 motif-pack-iso20022 = { workspace = true }
 motif-pack-ja = { workspace = true }
 motif-pack-jp = { workspace = true }
+motif-pack-xlsx = { workspace = true }
+motif-pack-docx = { workspace = true }
+motif-pack-pptx = { workspace = true }
 motif-viewer = { git = "https://github.com/motif-agent/motif-viewer", rev = "1ff261feb143dbcd10d911684444e9355a28c970" }
 
 [dependency-groups]
@@ -158,6 +167,9 @@ dev = [
     "motif-pack-iso20022",
     "motif-pack-ja",
     "motif-pack-jp",
+    "motif-pack-xlsx",
+    "motif-pack-docx",
+    "motif-pack-pptx",
 ]
 
 [build-system]
@@ -283,6 +295,9 @@ mypy_path = [
     "packs/protocol/iso20022/src",
     "packs/language/ja/src",
     "packs/locale/jp/src",
+    "packs/format/xlsx/src",
+    "packs/format/docx/src",
+    "packs/format/pptx/src",
 ]
 explicit_package_bases = true
 warn_unreachable = true

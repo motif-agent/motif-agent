@@ -95,6 +95,7 @@ def test_the_workspace_has_the_core_and_the_packs() -> None:
         "business",
         "cn",
         "dart",
+        "docx",
         "ecos",
         "en",
         "finance",
@@ -106,8 +107,10 @@ def test_the_workspace_has_the_core_and_the_packs() -> None:
         "kosis",
         "kr",
         "pdf",
+        "pptx",
         "privacy",
         "us",
+        "xlsx",
         "zh",
     ]
     assert PACKS["ko"].stem == "motif_pack_ko"

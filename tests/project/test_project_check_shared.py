@@ -24,12 +24,15 @@ def test_the_repository_passes() -> None:
     assert [problem for project in projects for problem in checker.problems(project, ROOT)] == []
     assert sorted(p.name for p in projects if checker.declared(p)) == [
         "cn",
+        "docx",
         "en",
         "ja",
         "jp",
         "ko",
         "kr",
+        "pptx",
         "us",
+        "xlsx",
         "zh",
     ]
 

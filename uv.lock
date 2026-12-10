@@ -20,6 +20,7 @@ members = [
     "motif-pack-business",
     "motif-pack-cn",
     "motif-pack-dart",
+    "motif-pack-docx",
     "motif-pack-ecos",
     "motif-pack-en",
     "motif-pack-finance",
@@ -31,8 +32,10 @@ members = [
     "motif-pack-kosis",
     "motif-pack-kr",
     "motif-pack-pdf",
+    "motif-pack-pptx",
     "motif-pack-privacy",
     "motif-pack-us",
+    "motif-pack-xlsx",
     "motif-pack-zh",
 ]
 
@@ -2082,6 +2085,7 @@ all = [
     { name = "motif-pack-business" },
     { name = "motif-pack-cn" },
     { name = "motif-pack-dart" },
+    { name = "motif-pack-docx" },
     { name = "motif-pack-ecos" },
     { name = "motif-pack-en" },
     { name = "motif-pack-finance" },
@@ -2093,8 +2097,10 @@ all = [
     { name = "motif-pack-kosis" },
     { name = "motif-pack-kr" },
     { name = "motif-pack-pdf" },
+    { name = "motif-pack-pptx" },
     { name = "motif-pack-privacy" },
     { name = "motif-pack-us" },
+    { name = "motif-pack-xlsx" },
     { name = "motif-pack-zh" },
 ]
 anthropic = [
@@ -2130,6 +2136,9 @@ dart = [
 ]
 docling = [
     { name = "docling" },
+]
+docx = [
+    { name = "motif-pack-docx" },
 ]
 ecos = [
     { name = "motif-pack-ecos" },
@@ -2205,6 +2214,9 @@ pdf = [
 postgres = [
     { name = "psycopg", extra = ["binary"] },
 ]
+pptx = [
+    { name = "motif-pack-pptx" },
+]
 privacy = [
     { name = "motif-pack-privacy" },
 ]
@@ -2220,6 +2232,9 @@ sql = [
 ]
 us = [
     { name = "motif-pack-us" },
+]
+xlsx = [
+    { name = "motif-pack-xlsx" },
 ]
 zh = [
     { name = "motif-pack-zh" },
@@ -2243,6 +2258,7 @@ dev = [
     { name = "motif-pack-business" },
     { name = "motif-pack-cn" },
     { name = "motif-pack-dart" },
+    { name = "motif-pack-docx" },
     { name = "motif-pack-ecos" },
     { name = "motif-pack-en" },
     { name = "motif-pack-finance" },
@@ -2254,8 +2270,10 @@ dev = [
     { name = "motif-pack-kosis" },
     { name = "motif-pack-kr" },
     { name = "motif-pack-pdf" },
+    { name = "motif-pack-pptx" },
     { name = "motif-pack-privacy" },
     { name = "motif-pack-us" },
+    { name = "motif-pack-xlsx" },
     { name = "motif-pack-zh" },
     { name = "mypy" },
     { name = "ollama" },
@@ -2307,6 +2325,8 @@ requires-dist = [
     { name = "motif-pack-cn", marker = "extra == 'cn'", editable = "packs/locale/cn" },
     { name = "motif-pack-dart", marker = "extra == 'all'", editable = "packs/integration/dart" },
     { name = "motif-pack-dart", marker = "extra == 'dart'", editable = "packs/integration/dart" },
+    { name = "motif-pack-docx", marker = "extra == 'all'", editable = "packs/format/docx" },
+    { name = "motif-pack-docx", marker = "extra == 'docx'", editable = "packs/format/docx" },
     { name = "motif-pack-ecos", marker = "extra == 'all'", editable = "packs/integration/ecos" },
     { name = "motif-pack-ecos", marker = "extra == 'ecos'", editable = "packs/integration/ecos" },
     { name = "motif-pack-en", marker = "extra == 'all'", editable = "packs/language/en" },
@@ -2329,10 +2349,14 @@ requires-dist = [
     { name = "motif-pack-kr", marker = "extra == 'kr'", editable = "packs/locale/kr" },
     { name = "motif-pack-pdf", marker = "extra == 'all'", editable = "packs/format/pdf" },
     { name = "motif-pack-pdf", marker = "extra == 'pdf'", editable = "packs/format/pdf" },
+    { name = "motif-pack-pptx", marker = "extra == 'all'", editable = "packs/format/pptx" },
+    { name = "motif-pack-pptx", marker = "extra == 'pptx'", editable = "packs/format/pptx" },
     { name = "motif-pack-privacy", marker = "extra == 'all'", editable = "packs/governance/privacy" },
     { name = "motif-pack-privacy", marker = "extra == 'privacy'", editable = "packs/governance/privacy" },
     { name = "motif-pack-us", marker = "extra == 'all'", editable = "packs/locale/us" },
     { name = "motif-pack-us", marker = "extra == 'us'", editable = "packs/locale/us" },
+    { name = "motif-pack-xlsx", marker = "extra == 'all'", editable = "packs/format/xlsx" },
+    { name = "motif-pack-xlsx", marker = "extra == 'xlsx'", editable = "packs/format/xlsx" },
     { name = "motif-pack-zh", marker = "extra == 'all'", editable = "packs/language/zh" },
     { name = "motif-pack-zh", marker = "extra == 'zh'", editable = "packs/language/zh" },
     { name = "motif-viewer", git = "https://github.com/motif-agent/motif-viewer?rev=1ff261feb143dbcd10d911684444e9355a28c970" },
@@ -2347,7 +2371,7 @@ requires-dist = [
     { name = "pymupdf", marker = "extra == 'pymupdf'", specifier = ">=1.24" },
     { name = "sqlglot", marker = "extra == 'sql'", specifier = ">=30,<31" },
 ]
-provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "pydantic-ai", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "ko", "kr", "zh", "en", "finance", "hwpx", "dart", "cn", "us", "ecos", "kosis", "business", "privacy", "antimoneylaundering", "pdf", "iso20022", "ja", "jp", "all"]
+provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "pydantic-ai", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "ko", "kr", "zh", "en", "finance", "hwpx", "dart", "cn", "us", "ecos", "kosis", "business", "privacy", "antimoneylaundering", "pdf", "iso20022", "ja", "jp", "xlsx", "docx", "pptx", "all"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2367,6 +2391,7 @@ dev = [
     { name = "motif-pack-business", editable = "packs/integration/business" },
     { name = "motif-pack-cn", editable = "packs/locale/cn" },
     { name = "motif-pack-dart", editable = "packs/integration/dart" },
+    { name = "motif-pack-docx", editable = "packs/format/docx" },
     { name = "motif-pack-ecos", editable = "packs/integration/ecos" },
     { name = "motif-pack-en", editable = "packs/language/en" },
     { name = "motif-pack-finance", editable = "packs/domain/finance" },
@@ -2378,8 +2403,10 @@ dev = [
     { name = "motif-pack-kosis", editable = "packs/integration/kosis" },
     { name = "motif-pack-kr", editable = "packs/locale/kr" },
     { name = "motif-pack-pdf", editable = "packs/format/pdf" },
+    { name = "motif-pack-pptx", editable = "packs/format/pptx" },
     { name = "motif-pack-privacy", editable = "packs/governance/privacy" },
     { name = "motif-pack-us", editable = "packs/locale/us" },
+    { name = "motif-pack-xlsx", editable = "packs/format/xlsx" },
     { name = "motif-pack-zh", editable = "packs/language/zh" },
     { name = "mypy", specifier = ">=1.11" },
     { name = "ollama", specifier = ">=0.4.7" },
@@ -2449,6 +2476,17 @@ requires-dist = [
     { name = "httpx2", specifier = ">=2,<3" },
     { name = "motif-agent", editable = "." },
 ]
+
+[[package]]
+name = "motif-pack-docx"
+version = "0.3.0"
+source = { editable = "packs/format/docx" }
+dependencies = [
+    { name = "motif-agent" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "motif-agent", editable = "." }]
 
 [[package]]
 name = "motif-pack-ecos"
@@ -2584,6 +2622,17 @@ requires-dist = [
 ]
 
 [[package]]
+name = "motif-pack-pptx"
+version = "0.3.0"
+source = { editable = "packs/format/pptx" }
+dependencies = [
+    { name = "motif-agent" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "motif-agent", editable = "." }]
+
+[[package]]
 name = "motif-pack-privacy"
 version = "0.3.0"
 source = { editable = "packs/governance/privacy" }
@@ -2598,6 +2647,17 @@ requires-dist = [{ name = "motif-agent", editable = "." }]
 name = "motif-pack-us"
 version = "0.3.0"
 source = { editable = "packs/locale/us" }
+dependencies = [
+    { name = "motif-agent" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "motif-agent", editable = "." }]
+
+[[package]]
+name = "motif-pack-xlsx"
+version = "0.3.0"
+source = { editable = "packs/format/xlsx" }
 dependencies = [
     { name = "motif-agent" },
 ]

@@ -263,6 +263,8 @@ module = [
     "motif.agent.sdk.agents.tool_keys",
     "motif.agent.sdk.execution.context",
     "motif.agent.sdk.execution.parallel",
+    "motif.agent.sdk.execution.resolution",
+    "motif.agent.sdk.execution.runs",
     "motif.agent.sdk.execution.runtime",
     "motif.agent.sdk.naming",
     "motif.packs.dart.corporation",

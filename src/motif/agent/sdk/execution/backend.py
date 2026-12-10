@@ -314,9 +314,6 @@ class InMemoryRunStore:
             if RunRecord.from_json(document).state is RunState.RUNNING
         )
 
-    def raw(self, run_id: str) -> str:
-        return self._documents[run_id]
-
 
 class AgentRegistry:
     def __init__(self) -> None:

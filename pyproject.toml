@@ -55,6 +55,9 @@ hwpx = ["motif-pack-hwpx==0.3.0"]
 dart = ["motif-pack-dart==0.3.0"]
 cn = ["motif-pack-cn==0.3.0"]
 us = ["motif-pack-us==0.3.0"]
+ecos = ["motif-pack-ecos==0.3.0"]
+kosis = ["motif-pack-kosis==0.3.0"]
+business = ["motif-pack-business==0.3.0"]
 all = [
     "motif-pack-ko==0.3.0",
     "motif-pack-kr==0.3.0",
@@ -65,6 +68,9 @@ all = [
     "motif-pack-dart==0.3.0",
     "motif-pack-cn==0.3.0",
     "motif-pack-us==0.3.0",
+    "motif-pack-ecos==0.3.0",
+    "motif-pack-kosis==0.3.0",
+    "motif-pack-business==0.3.0",
 ]
 
 [tool.uv.workspace]
@@ -82,6 +88,9 @@ motif-pack-hwpx = { workspace = true }
 motif-pack-dart = { workspace = true }
 motif-pack-cn = { workspace = true }
 motif-pack-us = { workspace = true }
+motif-pack-ecos = { workspace = true }
+motif-pack-kosis = { workspace = true }
+motif-pack-business = { workspace = true }
 motif-viewer = { git = "https://github.com/motif-agent/motif-viewer", rev = "1ff261feb143dbcd10d911684444e9355a28c970" }
 
 [dependency-groups]
@@ -122,6 +131,9 @@ dev = [
     "motif-pack-dart",
     "motif-pack-cn",
     "motif-pack-us",
+    "motif-pack-ecos",
+    "motif-pack-kosis",
+    "motif-pack-business",
 ]
 
 [build-system]
@@ -238,6 +250,9 @@ mypy_path = [
     "packs/integration/dart/src",
     "packs/locale/cn/src",
     "packs/locale/us/src",
+    "packs/integration/ecos/src",
+    "packs/integration/kosis/src",
+    "packs/integration/business/src",
 ]
 explicit_package_bases = true
 warn_unreachable = true

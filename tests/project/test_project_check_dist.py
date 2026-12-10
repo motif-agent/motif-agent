@@ -90,7 +90,20 @@ def write_all(dist: Path) -> None:
 
 def test_the_workspace_has_the_core_and_the_packs() -> None:
     assert CORE.name == "motif-agent" and CORE.package_prefix == "motif/agent/"
-    assert sorted(PACKS) == ["cn", "dart", "en", "finance", "hwpx", "ko", "kr", "us", "zh"]
+    assert sorted(PACKS) == [
+        "business",
+        "cn",
+        "dart",
+        "ecos",
+        "en",
+        "finance",
+        "hwpx",
+        "ko",
+        "kosis",
+        "kr",
+        "us",
+        "zh",
+    ]
     assert PACKS["ko"].stem == "motif_pack_ko"
     assert PACKS["ko"].package_prefix == "motif/packs/ko/"
     assert all(not name.startswith("motif/packs/") for name in checker.source_files(CORE))

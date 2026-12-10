@@ -16,12 +16,15 @@ resolution-markers = [
 [manifest]
 members = [
     "motif-agent",
+    "motif-pack-business",
     "motif-pack-cn",
     "motif-pack-dart",
+    "motif-pack-ecos",
     "motif-pack-en",
     "motif-pack-finance",
     "motif-pack-hwpx",
     "motif-pack-ko",
+    "motif-pack-kosis",
     "motif-pack-kr",
     "motif-pack-us",
     "motif-pack-zh",
@@ -2069,12 +2072,15 @@ dependencies = [
 
 [package.optional-dependencies]
 all = [
+    { name = "motif-pack-business" },
     { name = "motif-pack-cn" },
     { name = "motif-pack-dart" },
+    { name = "motif-pack-ecos" },
     { name = "motif-pack-en" },
     { name = "motif-pack-finance" },
     { name = "motif-pack-hwpx" },
     { name = "motif-pack-ko" },
+    { name = "motif-pack-kosis" },
     { name = "motif-pack-kr" },
     { name = "motif-pack-us" },
     { name = "motif-pack-zh" },
@@ -2088,6 +2094,9 @@ asymmetric = [
 ]
 bedrock = [
     { name = "boto3" },
+]
+business = [
+    { name = "motif-pack-business" },
 ]
 claude-agent-sdk = [
     { name = "claude-agent-sdk" },
@@ -2107,6 +2116,9 @@ dart = [
 docling = [
     { name = "docling" },
 ]
+ecos = [
+    { name = "motif-pack-ecos" },
+]
 en = [
     { name = "motif-pack-en" },
 ]
@@ -2125,6 +2137,9 @@ hwpx = [
 ]
 ko = [
     { name = "motif-pack-ko" },
+]
+kosis = [
+    { name = "motif-pack-kosis" },
 ]
 kr = [
     { name = "motif-pack-kr" },
@@ -2194,12 +2209,15 @@ dev = [
     { name = "hypothesis" },
     { name = "langchain-core" },
     { name = "mistralai" },
+    { name = "motif-pack-business" },
     { name = "motif-pack-cn" },
     { name = "motif-pack-dart" },
+    { name = "motif-pack-ecos" },
     { name = "motif-pack-en" },
     { name = "motif-pack-finance" },
     { name = "motif-pack-hwpx" },
     { name = "motif-pack-ko" },
+    { name = "motif-pack-kosis" },
     { name = "motif-pack-kr" },
     { name = "motif-pack-us" },
     { name = "motif-pack-zh" },
@@ -2245,10 +2263,14 @@ requires-dist = [
     { name = "langchain-core", marker = "extra == 'langchain'", specifier = ">=1.0" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.3,<3" },
     { name = "mistralai", marker = "extra == 'mistral'", specifier = ">=3.9" },
+    { name = "motif-pack-business", marker = "extra == 'all'", editable = "packs/integration/business" },
+    { name = "motif-pack-business", marker = "extra == 'business'", editable = "packs/integration/business" },
     { name = "motif-pack-cn", marker = "extra == 'all'", editable = "packs/locale/cn" },
     { name = "motif-pack-cn", marker = "extra == 'cn'", editable = "packs/locale/cn" },
     { name = "motif-pack-dart", marker = "extra == 'all'", editable = "packs/integration/dart" },
     { name = "motif-pack-dart", marker = "extra == 'dart'", editable = "packs/integration/dart" },
+    { name = "motif-pack-ecos", marker = "extra == 'all'", editable = "packs/integration/ecos" },
+    { name = "motif-pack-ecos", marker = "extra == 'ecos'", editable = "packs/integration/ecos" },
     { name = "motif-pack-en", marker = "extra == 'all'", editable = "packs/language/en" },
     { name = "motif-pack-en", marker = "extra == 'en'", editable = "packs/language/en" },
     { name = "motif-pack-finance", marker = "extra == 'all'", editable = "packs/domain/finance" },
@@ -2257,6 +2279,8 @@ requires-dist = [
     { name = "motif-pack-hwpx", marker = "extra == 'hwpx'", editable = "packs/format/hwpx" },
     { name = "motif-pack-ko", marker = "extra == 'all'", editable = "packs/language/ko" },
     { name = "motif-pack-ko", marker = "extra == 'ko'", editable = "packs/language/ko" },
+    { name = "motif-pack-kosis", marker = "extra == 'all'", editable = "packs/integration/kosis" },
+    { name = "motif-pack-kosis", marker = "extra == 'kosis'", editable = "packs/integration/kosis" },
     { name = "motif-pack-kr", marker = "extra == 'all'", editable = "packs/locale/kr" },
     { name = "motif-pack-kr", marker = "extra == 'kr'", editable = "packs/locale/kr" },
     { name = "motif-pack-us", marker = "extra == 'all'", editable = "packs/locale/us" },
@@ -2275,7 +2299,7 @@ requires-dist = [
     { name = "pymupdf", marker = "extra == 'pymupdf'", specifier = ">=1.24" },
     { name = "sqlglot", marker = "extra == 'sql'", specifier = ">=30,<31" },
 ]
-provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "pydantic-ai", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "ko", "kr", "zh", "en", "finance", "hwpx", "dart", "cn", "us", "all"]
+provides-extras = ["pymupdf", "docling", "asymmetric", "otel", "otel-file", "postgres", "mcp", "langchain", "sql", "openai", "openai-agents", "pydantic-ai", "claude-agent-sdk", "anthropic", "gemini", "mistral", "cohere", "bedrock", "ollama", "fastapi", "ko", "kr", "zh", "en", "finance", "hwpx", "dart", "cn", "us", "ecos", "kosis", "business", "all"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2291,12 +2315,15 @@ dev = [
     { name = "hypothesis", specifier = ">=6.100" },
     { name = "langchain-core", specifier = ">=1.0" },
     { name = "mistralai", specifier = ">=3.9" },
+    { name = "motif-pack-business", editable = "packs/integration/business" },
     { name = "motif-pack-cn", editable = "packs/locale/cn" },
     { name = "motif-pack-dart", editable = "packs/integration/dart" },
+    { name = "motif-pack-ecos", editable = "packs/integration/ecos" },
     { name = "motif-pack-en", editable = "packs/language/en" },
     { name = "motif-pack-finance", editable = "packs/domain/finance" },
     { name = "motif-pack-hwpx", editable = "packs/format/hwpx" },
     { name = "motif-pack-ko", editable = "packs/language/ko" },
+    { name = "motif-pack-kosis", editable = "packs/integration/kosis" },
     { name = "motif-pack-kr", editable = "packs/locale/kr" },
     { name = "motif-pack-us", editable = "packs/locale/us" },
     { name = "motif-pack-zh", editable = "packs/language/zh" },
@@ -2318,6 +2345,21 @@ dev = [
 ]
 
 [[package]]
+name = "motif-pack-business"
+version = "0.3.0"
+source = { editable = "packs/integration/business" }
+dependencies = [
+    { name = "httpx2" },
+    { name = "motif-agent" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx2", specifier = ">=2,<3" },
+    { name = "motif-agent", editable = "." },
+]
+
+[[package]]
 name = "motif-pack-cn"
 version = "0.3.0"
 source = { editable = "packs/locale/cn" }
@@ -2332,6 +2374,21 @@ requires-dist = [{ name = "motif-agent", editable = "." }]
 name = "motif-pack-dart"
 version = "0.3.0"
 source = { editable = "packs/integration/dart" }
+dependencies = [
+    { name = "httpx2" },
+    { name = "motif-agent" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx2", specifier = ">=2,<3" },
+    { name = "motif-agent", editable = "." },
+]
+
+[[package]]
+name = "motif-pack-ecos"
+version = "0.3.0"
+source = { editable = "packs/integration/ecos" }
 dependencies = [
     { name = "httpx2" },
     { name = "motif-agent" },
@@ -2386,6 +2443,21 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "motif-agent", editable = "." }]
+
+[[package]]
+name = "motif-pack-kosis"
+version = "0.3.0"
+source = { editable = "packs/integration/kosis" }
+dependencies = [
+    { name = "httpx2" },
+    { name = "motif-agent" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx2", specifier = ">=2,<3" },
+    { name = "motif-agent", editable = "." },
+]
 
 [[package]]
 name = "motif-pack-kr"

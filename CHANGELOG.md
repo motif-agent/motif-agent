@@ -174,6 +174,7 @@
 - `scripts/new_pack.py --shared`가 `[tool.motif] shared = true`와 `packs/_shared` 링크를 만듭니다.
 - 새 `locale` 팩 `cn`(중국, `motif-agent[cn]`): 주민 신분증 번호(GB 11643 검증 문자와 생년월일)와 통일사회신용코드(GB 32100)의 `identifier.validate`·`detect`·`mask`, 휴대전화(`1[3-9]`)·유선전화의 `phone.parse`·`format`·`validate`, 우편번호 `postal.validate`, `pii` 패턴과 `profile`. 15자리 옛 신분증 번호는 읽지 않습니다.
 - 새 `locale` 팩 `us`(미국, `motif-agent[us]`): SSN(발급하지 않는 000·666·9xx 지역, 00 그룹, 0000 일련번호)·ITIN·EIN(국세청 접두 번호)의 `identifier.validate`·`detect`·`mask`, NANP 전화번호(N11·N9X 제외)의 `phone.parse`·`format`·`validate`, ZIP·ZIP+4 `postal.validate`, ABA routing 번호(3-7-1 검증 숫자) `routing.validate`, `pii` 패턴과 `profile`.
+- 새 `integration` 팩 `ecos`(한국은행 ECOS 시계열·주요 통계·통계표·항목), `kosis`(KOSIS 통계자료와 통계표 검색), `business`(국세청 사업자등록 상태조회·진위확인, 호출 전 검증 숫자 확인)를 더했습니다. 모두 `http.client`로 중재되고 키는 감사 뒤에 붙으며, 값은 `Decimal`입니다.
 
 ## 0.3.0 - 2026-12-09
 

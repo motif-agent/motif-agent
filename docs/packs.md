@@ -30,6 +30,9 @@ extras of the core; the import path stays `motif.packs.<pack>`.
 | `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
 | `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
 | `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
+| `ecos` | `pip install "motif-agent[ecos]"` | `motif-pack-ecos` |
+| `kosis` | `pip install "motif-agent[kosis]"` | `motif-pack-kosis` |
+| `business` | `pip install "motif-agent[business]"` | `motif-pack-business` |
 
 Combine them (`motif-agent[ko,kr,finance]`) or take every pack with `motif-agent[all]`.
 `motif-agent pack list` shows the installed packs.
@@ -163,3 +166,63 @@ async def recent(ctx):
 The key comes from `KeyTransport(key)` or `DART_API_KEY`. Requests go through `http.client(ctx, "dart")` and are audited as service calls,
 so each one is permission-checked and audited, and the key is added after that, so it never
 reaches the audit. The app does not close a transport it was given: call `aclose()`.
+
+## Integration: `ecos`
+
+```python
+from motif.packs import ecos
+
+app.provider(ecos.PROVIDER, origins=[ecos.ORIGIN], kind="service", transport=ecos.KeyTransport())
+app.include(ecos.pack)
+
+@app.agent
+async def base_rate(ctx):
+    page = await ecos.series.fetch(ctx, "722Y001", "M", start="202301", end="202312", items=["0101000"])
+    tables = await ecos.table.fetch(ctx, code="722Y001")
+    return [(found.time, found.value) for found in page.observations]
+```
+
+ECOS is the Bank of Korea statistics service. The key comes from `KeyTransport(key)` or `ECOS_API_KEY`;
+ECOS takes it as a path segment, which the transport adds after the audit like the other keys.
+`series.fetch` reads `StatisticSearch`, `indicator.fetch` `KeyStatisticList`, `table.fetch`
+`StatisticTableList` and `item.fetch` `StatisticItemList`. Values are `Decimal`, and a blank value is `None`.
+
+## Integration: `kosis`
+
+```python
+from motif.packs import kosis
+
+app.provider(kosis.PROVIDER, origins=[kosis.ORIGIN], kind="service", transport=kosis.KeyTransport())
+app.include(kosis.pack)
+
+@app.agent
+async def population(ctx):
+    tables = await kosis.table.fetch(ctx, "주민등록인구")
+    rows = await kosis.data.fetch(ctx, "101", "DT_1B040A3", "Y", items=["T20"], levels=[["ALL"]], latest=1)
+    return [(row.classifications[0].name, row.value) for row in rows]
+```
+
+The key comes from `KeyTransport(key)` or `KOSIS_API_KEY`. `data.fetch` reads
+`statisticsParameterData.do` for one table, with `start` and `end` or the `latest` periods;
+`table.fetch` searches tables by words. `value` is `None` when the cell is not a plain number,
+and `text` keeps what KOSIS sent.
+
+## Integration: `business`
+
+```python
+from motif.packs import business
+
+app.provider(business.PROVIDER, origins=[business.ORIGIN], kind="service", transport=business.KeyTransport())
+app.include(business.pack)
+
+@app.agent
+async def check(ctx):
+    states = await business.status.fetch(ctx, ["123-45-67891"])
+    claimed = business.authenticity.Registration("123-45-67891", "20200102", "홍길동")
+    verdicts = await business.authenticity.fetch(ctx, [claimed])
+    return [(found.number, found.state) for found in states]
+```
+
+The National Tax Service status and authenticity calls on data.go.kr. The decoded service key comes
+from `KeyTransport(key)` or `DATA_GO_KR_SERVICE_KEY`. Each number's check digit is checked before
+the call (`business.number.validate`), and at most 100 numbers go in one call.

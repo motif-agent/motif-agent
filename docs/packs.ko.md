@@ -29,6 +29,9 @@ import 경로는 `motif.packs.<팩>` 그대로입니다.
 | `finance` | `pip install "motif-agent[finance]"` | `motif-pack-finance` |
 | `hwpx` | `pip install "motif-agent[hwpx]"` | `motif-pack-hwpx` |
 | `dart` | `pip install "motif-agent[dart]"` | `motif-pack-dart` |
+| `ecos` | `pip install "motif-agent[ecos]"` | `motif-pack-ecos` |
+| `kosis` | `pip install "motif-agent[kosis]"` | `motif-pack-kosis` |
+| `business` | `pip install "motif-agent[business]"` | `motif-pack-business` |
 
 여러 팩은 `motif-agent[ko,kr,finance]`처럼 함께 고르고, `motif-agent[all]`은 모든 팩을 설치합니다.
 `motif-agent pack list`로 설치된 팩을 확인합니다.
@@ -161,3 +164,62 @@ async def recent(ctx):
 키는 `KeyTransport(key)`나 환경 변수 `DART_API_KEY`에서 가져옵니다. 요청은 `http.client(ctx, "dart")`를 거쳐 외부 서비스 호출로 기록되고,
 권한 검사와 감사를 받고, 키는 그 뒤에 붙으므로 감사 기록에 남지 않습니다. 앱은 넘겨받은 transport를
 닫지 않으니 `aclose()`를 직접 호출하세요.
+
+## 연동: `ecos`
+
+```python
+from motif.packs import ecos
+
+app.provider(ecos.PROVIDER, origins=[ecos.ORIGIN], kind="service", transport=ecos.KeyTransport())
+app.include(ecos.pack)
+
+@app.agent
+async def base_rate(ctx):
+    page = await ecos.series.fetch(ctx, "722Y001", "M", start="202301", end="202312", items=["0101000"])
+    tables = await ecos.table.fetch(ctx, code="722Y001")
+    return [(found.time, found.value) for found in page.observations]
+```
+
+ECOS는 한국은행 경제통계시스템입니다. 키는 `KeyTransport(key)`나 환경 변수 `ECOS_API_KEY`에서 가져옵니다.
+ECOS는 키를 경로에 받는데, 다른 키와 같이 transport가 감사 뒤에 붙입니다. `series.fetch`는 `StatisticSearch`,
+`indicator.fetch`는 `KeyStatisticList`, `table.fetch`는 `StatisticTableList`, `item.fetch`는
+`StatisticItemList`를 읽습니다. 값은 `Decimal`이고 빈 값은 `None`입니다.
+
+## 연동: `kosis`
+
+```python
+from motif.packs import kosis
+
+app.provider(kosis.PROVIDER, origins=[kosis.ORIGIN], kind="service", transport=kosis.KeyTransport())
+app.include(kosis.pack)
+
+@app.agent
+async def population(ctx):
+    tables = await kosis.table.fetch(ctx, "주민등록인구")
+    rows = await kosis.data.fetch(ctx, "101", "DT_1B040A3", "Y", items=["T20"], levels=[["ALL"]], latest=1)
+    return [(row.classifications[0].name, row.value) for row in rows]
+```
+
+키는 `KeyTransport(key)`나 환경 변수 `KOSIS_API_KEY`에서 가져옵니다. `data.fetch`는 표 하나의
+`statisticsParameterData.do`를 `start`·`end`나 최근 시점 수 `latest`로 읽고, `table.fetch`는 낱말로 표를
+찾습니다. 셀이 숫자가 아니면 `value`는 `None`이고 `text`에 KOSIS가 보낸 값이 남습니다.
+
+## 연동: `business`
+
+```python
+from motif.packs import business
+
+app.provider(business.PROVIDER, origins=[business.ORIGIN], kind="service", transport=business.KeyTransport())
+app.include(business.pack)
+
+@app.agent
+async def check(ctx):
+    states = await business.status.fetch(ctx, ["123-45-67891"])
+    claimed = business.authenticity.Registration("123-45-67891", "20200102", "홍길동")
+    verdicts = await business.authenticity.fetch(ctx, [claimed])
+    return [(found.number, found.state) for found in states]
+```
+
+공공데이터포털(data.go.kr)의 국세청 사업자등록 상태조회와 진위확인입니다. 디코딩된 서비스 키는
+`KeyTransport(key)`나 환경 변수 `DATA_GO_KR_SERVICE_KEY`에서 가져옵니다. 번호마다 검증 숫자를 호출 전에
+확인하고(`business.number.validate`), 한 번에 100개까지 보냅니다.

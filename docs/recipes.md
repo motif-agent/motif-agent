@@ -179,9 +179,16 @@ asyncio.run(main())
 minimum_score=None, timeout=None, require_all=False)` searches every source at once, asks each
 for `candidates` results (default `4 * limit`), fuses the rankings with reciprocal rank fusion
 (the original order and scores are kept for a single source), reranks when a reranker is given
-and returns `SearchResults(documents, failures)`. A failing reranker falls back to the fused
-order and is listed in `failures`. The block annotates `search=complete|partial` so a trace
-shows a degraded search.
+and returns `SearchResults(documents, failures)`. Every argument is checked before any source
+is asked, and a bad argument raises `ValueError`. A source fails when its call times out,
+returns a malformed response or raises an error class defined outside `motif.agent` (a built-in
+such as `KeyError` or `ConnectionError` included); a failed source is listed in `failures` and
+the rest still answer, and `SearchFailed` is raised when every source fails. A reranker call that
+fails the same way falls back to the fused order and is listed in `failures`. Errors from
+motif itself (mediation, policy, runtime) are raised, as is a candidate the reranker cannot
+take (text over 32,768 characters or an id over 256), which raises `ValueError` before the
+reranker is called. `require_all=True` raises the first failure instead. The block annotates
+`search=complete|partial` so a trace shows a degraded search.
 
 ## Document Extraction
 

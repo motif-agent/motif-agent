@@ -171,8 +171,14 @@ asyncio.run(main())
 `hybrid_search(ctx, query, sources, *, limit=5, candidates=None, weights=None, reranker=None,
 minimum_score=None, timeout=None, require_all=False)`는 모든 소스를 동시에 검색하고, 소스마다
 `candidates`개(기본 `4 * limit`)를 받아 상호 순위 융합(RRF)으로 합치며(소스가 하나면 원래 순서와 점수를
-유지), 재순위 모델이 있으면 다시 정렬해 `SearchResults(documents, failures)`를 돌려줍니다. 재순위
-모델이 실패하면 융합 순서를 쓰고 `failures`에 남깁니다. 블록 주석 `search=complete|partial`로 추적에서
+유지), 재순위 모델이 있으면 다시 정렬해 `SearchResults(documents, failures)`를 돌려줍니다. 인자는
+어떤 소스에 묻기 전에 모두 검사하고, 잘못된 인자는 `ValueError`를 냅니다. 소스 호출이 시간을 넘기거나,
+형식이 잘못된 응답을 돌려주거나, `motif.agent` 밖에서 정의한 오류(`KeyError`, `ConnectionError` 같은
+내장 오류 포함)를 내면 그 소스는 실패로 보고 `failures`에 남기며, 나머지 소스로 계속 답합니다. 모든
+소스가 실패하면 `SearchFailed`를 냅니다. 재순위 모델 호출이 같은 식으로 실패하면 융합 순서를 쓰고
+`failures`에 남깁니다. motif 자체 오류(중재, 정책, 런타임)는 그대로 올라가며, 재순위 모델이 받을 수
+없는 후보(본문 32,768자 초과 또는 식별자 256자 초과)도 재순위 모델을 부르기 전에 `ValueError`를
+냅니다. `require_all=True`이면 첫 실패를 그대로 냅니다. 블록 주석 `search=complete|partial`로 추적에서
 품질이 떨어진 검색을 볼 수 있습니다.
 
 ## Document Extraction

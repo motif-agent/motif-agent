@@ -147,10 +147,15 @@ async def read_within_attempts[Answer](
     rejections: tuple[type[Exception], ...],
     attempts: int,
 ) -> Answer:
+    """Retry only rejected answers; an error from the provider call itself propagates."""
     retried: tuple[type[Exception], ...] = (*rejections, ModelResponseInvalid)
     for _ in range(attempts - 1):
         try:
-            return read(await call_model(ctx, model, request))
+            response = await call_model(ctx, model, request)
+        except ModelResponseInvalid:
+            continue
+        try:
+            return read(response)
         except retried:
             continue
     return read(await call_model(ctx, model, request))

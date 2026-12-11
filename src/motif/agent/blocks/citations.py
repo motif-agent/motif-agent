@@ -12,6 +12,8 @@ EVIDENCE_NOT_FOUND = "evidence_not_found"
 QUOTE_TOO_SHORT = "quote_too_short"
 QUOTE_MISMATCH = "quote_mismatch"
 JOINING_SCRIPTS = frozenset({"LATIN", "GREEK", "CYRILLIC"})
+NUMBER_SEPARATORS = frozenset(".,'\u066b\u066c")
+NUMBER_SIGNS = frozenset("+-\u2212")
 SCRIPT_NAME_WORDS = 2
 FULL_WIDTH_FIRST = 0xFF01
 FULL_WIDTH_LAST = 0xFF5E
@@ -70,17 +72,33 @@ def is_joining(character: str) -> bool:
     return character.isalpha() and not JOINING_SCRIPTS.isdisjoint(words)
 
 
-def cuts_between(before: str, after: str) -> bool:
+def is_digit_at(text: str, index: int) -> bool:
+    return 0 <= index < len(text) and text[index].isdecimal()
+
+
+def splits_number(text: str, index: int) -> bool:
+    """A separator between two digits, or a sign leading a number, binds it to the digits."""
+    before, after = text[index - 1], text[index]
+    if before in NUMBER_SEPARATORS:
+        return after.isdecimal() and is_digit_at(text, index - 2)
+    if after in NUMBER_SEPARATORS:
+        return before.isdecimal() and is_digit_at(text, index + 1)
+    leading = index < 2 or not is_joining(text[index - 2])
+    return before in NUMBER_SIGNS and after.isdecimal() and leading
+
+
+def cuts_at(text: str, index: int) -> bool:
+    """True when an edge between ``text[index - 1]`` and ``text[index]`` splits a word."""
+    if index <= 0 or index >= len(text):
+        return False
+    before, after = text[index - 1], text[index]
     if unicodedata.category(after).startswith("M"):
         return True
-    return is_joining(before) and is_joining(after)
+    return (is_joining(before) and is_joining(after)) or splits_number(text, index)
 
 
 def has_clean_edges(quote: str, document: str, start: int) -> bool:
-    end = start + len(quote)
-    if start > 0 and cuts_between(document[start - 1], quote[0]):
-        return False
-    return not (end < len(document) and cuts_between(quote[-1], document[end]))
+    return not (cuts_at(document, start) or cuts_at(document, start + len(quote)))
 
 
 def occurs_whole(quote: str, document: str) -> bool:

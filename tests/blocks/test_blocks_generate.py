@@ -267,3 +267,11 @@ async def test_grounding_verifier_without_a_prompt_uses_the_default(prompt: str 
     verifier = GroundingVerifier("blocks.grounded", judge.provider, prompt=prompt)
     await verified(verifier, "answer", [{"doc": 1}], calls)
     assert calls.asked[0][3]["instruction"] == GROUNDING_PROMPT
+
+
+@pytest.mark.parametrize("quote", ["5 million dollars", "500 USD.", "30 USD in fees"])
+async def test_citation_verifier_refuses_a_quote_that_starts_inside_a_number(quote: str) -> None:
+    documents = {"d1": "Revenue was 1.5 million dollars. Cap 1,500 USD. Fee is -30 USD in fees."}
+    subject = cited({"evidence_id": "d1", "quote": quote})
+    result = await verified(CitationVerifier("blocks.citation", documents), subject)
+    assert codes(result) == ("quote_mismatch",)

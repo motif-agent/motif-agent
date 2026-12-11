@@ -32,13 +32,28 @@ def parse_and_schema[T](
     return parse, response_schema
 
 
+def rejecting_parse[T](parse: Parse[T]) -> Parse[T]:
+    def read(response: Mapping[str, Any]) -> T:
+        try:
+            return parse(response)
+        except PARSE_REJECTIONS as error:
+            raise StructuredOutputInvalid(
+                f"{MODULE}: response: was rejected by the parser: {error}"
+            ) from error
+
+    return read
+
+
 async def parsed_response[T](
     ctx: Context, model: ModelProvider, request: ModelRequest, parse: Parse[T], attempts: int
 ) -> T:
-    rejections = (*PARSE_REJECTIONS, ModelResponseInvalid)
+    """Only the parse step is guarded; an error from the model call itself propagates."""
+    read = rejecting_parse(parse)
     try:
-        return await read_within_attempts(ctx, model, request, parse, rejections, attempts)
-    except rejections as error:
+        return await read_within_attempts(
+            ctx, model, request, read, (StructuredOutputInvalid,), attempts
+        )
+    except ModelResponseInvalid as error:
         raise StructuredOutputInvalid(
             f"{MODULE}: response: was rejected by the parser: {error}"
         ) from error

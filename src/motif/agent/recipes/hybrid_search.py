@@ -8,8 +8,9 @@ from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.provider import ResponseInvalid
 from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.rerank import MAX_DOCUMENTS, RerankProvider, rerank
+from motif.agent.blocks.rerank.service import valid_documents
 from motif.agent.blocks.retrieve import retrieve
-from motif.agent.core.checks import require_count
+from motif.agent.core.checks import is_count, require_count
 from motif.agent.sdk import Context, SdkError, block
 
 __all__ = ["SearchFailed", "SearchResults", "SourceFailure", "hybrid_search"]
@@ -21,6 +22,8 @@ RUNTIME_PACKAGE = "motif.agent"
 
 def is_source_failure(error: Exception) -> bool:
     """A malformed response or an error class defined outside ``motif.agent``; others propagate."""
+    # Why: arguments and candidates are checked before any call, so a built-in error that still
+    # comes out of a call was raised by the provider, not by motif's own checks.
     if isinstance(error, ResponseInvalid):
         return True
     module = type(error).__module__
@@ -50,26 +53,41 @@ class SearchFailed(SdkError):
         self.failures = failures
 
 
-def require_consistent_arguments(
-    query: str,
-    sources: Sequence[SearchProvider],
-    limit: int,
-    candidates: int | None,
-    weights: Sequence[float] | None,
-    timeout: float | None,
-) -> None:
-    if not isinstance(query, str) or not query.strip():
-        raise ValueError(f"{MODULE}: query: must be a non-empty string")
+def is_number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def require_sources(sources: Sequence[SearchProvider], weights: Sequence[float] | None) -> None:
     if not sources or not all(isinstance(source, SearchProvider) for source in sources):
         raise ValueError(f"{MODULE}: sources: give at least one SearchProvider")
     if len({source.name for source in sources}) != len(sources):
         raise ValueError(f"{MODULE}: sources: names must be unique")
-    require_count(MODULE, "limit", limit, at_least=1)
-    if candidates is not None and (isinstance(candidates, bool) or candidates < limit):
-        raise ValueError(f"{MODULE}: candidates: must be at least limit")
     if weights is not None and len(weights) != len(sources):
         raise ValueError(f"{MODULE}: weights: give one weight per source")
-    if timeout is not None and not (math.isfinite(timeout) and timeout > 0):
+    if weights is not None and not all(is_number(weight) and weight >= 0 for weight in weights):
+        raise ValueError(f"{MODULE}: weights: must be finite non-negative numbers")
+
+
+def require_consistent_arguments(
+    query: str,
+    limit: int,
+    candidates: int | None,
+    reranker: ModelProvider | RerankProvider | None,
+    minimum_score: float | None,
+    timeout: float | None,
+) -> None:
+    if not isinstance(query, str) or not query.strip():
+        raise ValueError(f"{MODULE}: query: must be a non-empty string")
+    require_count(MODULE, "limit", limit, at_least=1)
+    if candidates is not None and (not is_count(candidates) or candidates < limit):
+        raise ValueError(f"{MODULE}: candidates: must be at least limit")
+    if reranker is not None:
+        if not isinstance(reranker, ModelProvider | RerankProvider):
+            raise ValueError(f"{MODULE}: reranker: give a ModelProvider or a RerankProvider")
+        valid_documents(query, (), limit)
+    if minimum_score is not None and not is_number(minimum_score):
+        raise ValueError(f"{MODULE}: minimum_score: must be a finite number")
+    if timeout is not None and not (is_number(timeout) and timeout > 0):
         raise ValueError(f"{MODULE}: timeout: must be a positive number of seconds")
 
 
@@ -120,7 +138,8 @@ async def hybrid_search(
     timeout: float | None = None,
     require_all: bool = False,
 ) -> SearchResults:
-    require_consistent_arguments(query, sources, limit, candidates, weights, timeout)
+    require_sources(sources, weights)
+    require_consistent_arguments(query, limit, candidates, reranker, minimum_score, timeout)
     per_source = candidates or limit * CANDIDATES_PER_RESULT
     answered = await ctx.parallel(
         *(
@@ -139,6 +158,7 @@ async def hybrid_search(
     fused = await fused_rankings(ctx, answered, weights)
     documents = fused[:limit]
     if reranker is not None and fused:
+        valid_documents(query, fused[:MAX_DOCUMENTS], limit)
         reranked = await tolerated(
             rerank(ctx, query, fused[:MAX_DOCUMENTS], provider=reranker, limit=limit),
             reranker.name,

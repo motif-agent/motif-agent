@@ -88,6 +88,20 @@ async def test_output_generate_does_not_retry_other_errors() -> None:
     assert model.calls == 1
 
 
+@pytest.mark.parametrize(
+    "error", [KeyError("api_key missing"), ValueError("bad region"), TypeError("bad client")]
+)
+async def test_output_generate_raises_a_provider_error_unchanged_on_the_first_attempt(
+    error: Exception,
+) -> None:
+    model = scripted(error, {"item": "pen", "quantity": 1})
+    async with running(model.provider) as ctx:
+        with pytest.raises(type(error)) as raised:
+            await output.generate(ctx, "x", order_of, model=model.provider, attempts=3)
+    assert raised.value is error
+    assert model.calls == 1
+
+
 async def test_output_generate_validates_attempts_and_mediation() -> None:
     model = scripted({"item": "pen", "quantity": 1})
     async with running(model.provider) as ctx:

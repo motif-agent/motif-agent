@@ -76,6 +76,10 @@
 - `McpConnection`은 거부한 인자를 밝힙니다: `connect_timeout_seconds: must be positive`, `reconnect_delay_seconds: must be at least 0`.
 - `en.number.extract`는 숫자에 붙은 `k`·`M`·`mn`·`bn`·`tn`을 통화 기호가 없어도 곱합니다(`5k units` → 5000, `10M people` → 10,000,000). 전에는 `5k`를 어림 5로, `10M`을 정확한 10으로 읽었습니다. 통화 기호 없이 숫자에 붙은 소문자 `m`(`5m tall`)은 미터인지 백만인지 알 수 없어 숫자로 내지 않습니다. `en.number.parse`도 같은 규칙으로 앞의 통화 기호와 붙은 접미사를 읽고(`2k` → 2000, `$1.5m` → 1,500,000), 통화 기호 없는 `5m`은 `may be metres or million` `ValueError`로 거부합니다.
 - `us.routing.validate`는 접두 `00`(`000000000` 포함)을 거부합니다. 유효한 접두는 01–12, 21–32, 61–72, 80입니다.
+- 인용 검사(`answer` 블록, `CitationVerifier`)는 두 숫자 사이의 `.`·`,`·`'`·U+066B·U+066C와 숫자 앞의 부호(`-`·`+`·`−`)를 숫자의 일부로 봅니다. `1.5`에서 자른 `5 million`, `1,500`에서 자른 `500 USD`, `-30`에서 자른 `30`처럼 숫자 중간에서 시작하거나 끝나는 인용은 `quote_mismatch`입니다. `10-30`처럼 숫자나 글자 뒤의 하이픈은 부호로 보지 않습니다.
+- `output.generate`는 파서가 거부한 응답만 다시 시도합니다. 모델 호출 자체가 낸 `KeyError`·`ValueError`·`TypeError`는 첫 시도에서 그대로 올라갑니다. 전에는 `attempts`만큼 다시 부른 뒤 `StructuredOutputInvalid`("rejected by the parser")로 바꿨습니다. 블록이 함께 쓰는 재시도 도우미도 거부 예외를 응답을 읽는 단계에서만 잡습니다.
+- `hybrid_search`는 어떤 소스에 묻기 전에 인자를 모두 검사합니다(`minimum_score`, `weights`의 값, `candidates`의 타입, `reranker`의 타입, 재순위 모델이 있으면 질의 길이). 전에는 `minimum_score="0.5"`가 모든 소스의 `TypeError`가 되어 `SearchFailed`로 나왔습니다. 재순위 모델이 받을 수 없는 후보(본문 32,768자 초과, 식별자 256자 초과)는 재순위 모델 실패로 남기지 않고 부르기 전에 `ValueError`를 냅니다.
+- `chunk`는 문자 클러스터 안에서 자르지 않습니다. 결합 문자, ZWJ 이모지 묶음, 이체 선택자, 피부색 수식자, 국기 한 쌍, 풀어 쓴 한글의 중성·종성, 태국어 모음을 앞 글자와 함께 두고, 클러스터 하나가 `size`보다 길 때만 자릅니다. `。`·`！`·`？`·`．`는 뒤에 공백이 없어도 문장 끝입니다.
 
 ### 모듈 경로 이동
 

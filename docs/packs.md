@@ -235,8 +235,10 @@ verifier = TotalsVerifier("payment.totals")  # recomputes released XML
 pain.001 (03, 08–11), pacs.008 (02, 08–10), camt.053 (02, 04, 06, 08, 10) and pain.002
 (03, 10, 11) are read; other namespaces are refused. XML is read without DOCTYPE or entities, up to
 16 MiB, 500,000 elements and 32 levels. Amounts are `Money` with `Decimal` amounts, and dates are
-`date` or `datetime`. Encoding refuses totals that do not reconcile and IBAN, BIC, LEI or amounts
-that do not validate.
+`date` or `datetime`. `CtrlSum` is read as the schema's DecimalNumber: up to 18 digits and 17
+decimal places. Encoding refuses totals that do not reconcile, text with characters XML 1.0 does not
+allow, IBAN, BIC, LEI or amounts that do not validate, and in version 03 a BIC outside that
+version's older pattern (such as `DEUTDE01`).
 ## Format: `xlsx`, `docx`, `pptx`
 
 ```python
@@ -356,14 +358,29 @@ deposits = [
 ]
 currency.evaluate(deposits).report  # True
 currency.evaluate(deposits).totals[0].amount.amount  # Decimal("10000000")
+currency.evaluate(deposits).totals[0].due.isoformat()  # "2026-12-31"
+dollars = {**cash, "amount": {"amount": "20000", "currency": "USD"}}
+currency.evaluate([dollars]).excluded[0].reason  # "foreign_currency_cash"
 wire = {"amount": "1000000", "currency": "KRW"}
 diligence.evaluate("wire_transfer", "2026-12-10", amount=wire).required  # True
 suspicious.evaluate({"illegal_property": "funds traced to fraud"}, "2026-12-10").deadline  # "without_delay"
 ```
 
-Each judgment names the rule ids it applied and the articles behind them, and reads the rules in
-force on the given day: the one-year inactive account rule applies only from 2020-08-05 to
-2023-09-14. Periods run from the day after the start (Civil Act 157, 160). Cash paid and received
-are summed apart a customer a business day; a suspicious transaction report has no threshold, so
-the caller states the grounds. `RetentionVerifier` and `CurrencyVerifier` recompute released
-judgments.
+Both packs are decision aids, not legal advice: verify each judgment against the law in force
+before acting on it. Each judgment names the rule ids it applied and the articles behind them, and
+reads the rules in force on the given day. The one-year inactive account rule of the former
+Personal Information Protection Act applies only from 2020-08-05 to 2023-09-14, and it let the
+data be destroyed or stored apart (`"destroy_or_separate"`). Periods run from the day after the
+start (Civil Act 157, 160). Tax books are kept 5 years, or 7 for offshore transactions
+(`offshore_tax_book`). The telecommunication record periods (12 months, 6 for local and long
+distance calls, 3 for internet logs) are minimums and bind only telecommunications business
+operators.
+
+For each customer and business day, cash paid and cash received are summed separately. The
+customer key should be an identifier derived from the real-name number; it is read with Unicode
+NFKC and its white space collapsed, so `"A "` and `"A"` are one customer. Foreign currency cash is
+not counted and is listed under `excluded`; give it in its own currency, not converted to KRW. A
+reportable total is due 30 days after the transaction day (`due`), not moved off weekends or
+public holidays, so it is never later than the law's. A suspicious transaction report has no
+threshold, so the caller states the grounds. `RetentionVerifier` and `CurrencyVerifier` recompute
+released judgments.

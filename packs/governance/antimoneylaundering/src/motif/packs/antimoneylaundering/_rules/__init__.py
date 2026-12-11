@@ -24,13 +24,24 @@ class Effective:
 
 @dataclass(frozen=True)
 class Threshold:
-    """An amount at or above which a report is owed."""
+    """An amount at or above which a report is owed within ``days`` after the transaction day."""
 
     id: str
     term: str
     source: str
     effective: Effective
     amount: Money
+    days: int
+
+
+@dataclass(frozen=True)
+class Exclusion:
+    """Cash the law leaves out of the total, such as foreign currency."""
+
+    id: str
+    term: str
+    source: str
+    effective: Effective
 
 
 @dataclass(frozen=True)

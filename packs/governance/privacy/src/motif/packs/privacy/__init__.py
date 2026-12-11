@@ -1,4 +1,4 @@
-"""Korean personal information retention: keep, may keep or destroy, with the articles."""
+"""Korean personal data retention with its articles: a decision aid, not legal advice."""
 
 from motif.agent.app.pack import Pack
 from motif.packs.privacy import _tools, retention, verifiers

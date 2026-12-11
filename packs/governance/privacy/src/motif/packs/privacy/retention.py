@@ -18,6 +18,7 @@ CATEGORIES: tuple[str, ...] = tuple(dict.fromkeys(rule.category for rule in rule
 class Obligation(StrEnum):
     RETAIN = "retain"
     DESTROY = "destroy"
+    DESTROY_OR_SEPARATE = "destroy_or_separate"
     MAY_RETAIN = "may_retain"
 
 
@@ -73,10 +74,13 @@ def _judged(readings: list[_Reading], on: date, ended: date | None) -> _Judgment
     if keeping:
         kept = (rules.SEPARATION,) if purpose_over or lapsed else ()
         return _Judgment(Obligation.RETAIN, max(keeping), counted + kept)
-    if purpose_over or lapsed:
-        reasons = [*expired, *lapsed, *([ended] if ended is not None and purpose_over else [])]
-        used = (rules.PURPOSE,) if purpose_over else ()
-        return _Judgment(Obligation.DESTROY, max(reasons), counted + used)
+    if purpose_over and ended is not None:
+        return _Judgment(
+            Obligation.DESTROY, max([*expired, *lapsed, ended]), counted + (rules.PURPOSE,)
+        )
+    if lapsed:
+        # Why: the former inactive account rule let the data be destroyed or stored apart.
+        return _Judgment(Obligation.DESTROY_OR_SEPARATE, max([*expired, *lapsed]), counted)
     return _Judgment(Obligation.MAY_RETAIN, min(pending) if pending else None, counted)
 
 

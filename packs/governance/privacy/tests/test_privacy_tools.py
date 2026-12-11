@@ -38,7 +38,7 @@ def test_agents_call_the_retention_tool() -> None:
         "until": "2026-03-15",
         "applied": ["ecommerce_contract", "civil_period", "purpose_achieved"],
         "sources": [
-            "전자상거래법 제6조제1항, 같은 법 시행령 제6조제1항제2호",
+            "전자상거래법 제6조제1항·제3항, 같은 법 시행령 제6조제1항제2호",
             "민법 제155조, 제157조, 제160조",
             "개인정보 보호법 제21조제1항 본문",
         ],
@@ -46,7 +46,12 @@ def test_agents_call_the_retention_tool() -> None:
 
 
 async def test_the_tool_describes_itself_and_keeps_an_open_purpose() -> None:
-    assert _tools.evaluate_retention.__doc__
+    description = _tools.evaluate_retention.__doc__
+    assert description
+    assert "not legal advice" in " ".join(description.split())
+    assert "bind only such operators" in " ".join(description.split())
+    assert "destroy_or_separate" in description
+    assert "not legal advice" in (privacy.__doc__ or "")
     result = await _tools.evaluate_retention({"internet_log": "2026-11-30"}, "2026-12-10")
     assert (result["obligation"], result["until"], result["purpose_ended"]) == (
         "retain",

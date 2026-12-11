@@ -74,7 +74,7 @@ def _header(node: _read.Node) -> SettlementHeader:
         message_id=_read.required(node, "MsgId"),
         created=_read.timestamp(node.need("CreDtTm")),
         count=_read.count(node.need("NbOfTxs")),
-        control_sum=_read.optional(node, "CtrlSum", _read.decimal),
+        control_sum=_read.optional(node, "CtrlSum", _read.control_sum),
         total=_read.optional(node, "TtlIntrBkSttlmAmt", _read.money),
         settlement=_read.optional(node, "IntrBkSttlmDt", _read.day),
         method=_read.required(node, "SttlmInf", "SttlmMtd"),

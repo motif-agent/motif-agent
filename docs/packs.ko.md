@@ -229,8 +229,10 @@ verifier = TotalsVerifier("payment.totals")  # 내보낸 XML의 합계를 다시
 
 pain.001(03, 08–11), pacs.008(02, 08–10), camt.053(02, 04, 06, 08, 10), pain.002(03, 10, 11)를
 읽고, 다른 네임스페이스는 거부합니다. XML은 DOCTYPE과 엔티티 없이 16 MiB, 요소 500,000개, 깊이 32단까지
-읽습니다. 금액은 `Decimal` 금액의 `Money`, 날짜는 `date`나 `datetime`입니다. 쓰기는 합계가 맞지 않거나
-IBAN, BIC, LEI, 금액이 검증을 통과하지 못하면 거부합니다.
+읽습니다. 금액은 `Decimal` 금액의 `Money`, 날짜는 `date`나 `datetime`입니다. `CtrlSum`은 스키마의
+DecimalNumber(최대 18자리, 소수점 아래 17자리)로 읽습니다. 쓰기는 합계가 맞지 않거나, XML 1.0이 허용하지
+않는 문자가 텍스트에 있거나, IBAN, BIC, LEI, 금액이 검증을 통과하지 못하거나, 03 버전에서 BIC가 그 버전의
+옛 형식(예: `DEUTDE01`은 안 됨)에 맞지 않으면 거부합니다.
 ## 포맷: `xlsx`, `docx`, `pptx`
 
 ```python
@@ -348,13 +350,25 @@ deposits = [
 ]
 currency.evaluate(deposits).report  # True
 currency.evaluate(deposits).totals[0].amount.amount  # Decimal("10000000")
+currency.evaluate(deposits).totals[0].due.isoformat()  # "2026-12-31"
+dollars = {**cash, "amount": {"amount": "20000", "currency": "USD"}}
+currency.evaluate([dollars]).excluded[0].reason  # "foreign_currency_cash"
 wire = {"amount": "1000000", "currency": "KRW"}
 diligence.evaluate("wire_transfer", "2026-12-10", amount=wire).required  # True
 suspicious.evaluate({"illegal_property": "funds traced to fraud"}, "2026-12-10").deadline  # "without_delay"
 ```
 
-판정마다 적용한 규칙 id와 근거 조문을 담고, 주어진 날짜에 시행 중인 규칙만 씁니다. 1년 미이용자 파기
-(유효기간제)는 2020-08-05부터 2023-09-14까지만 적용합니다. 기간은 기산일 다음 날부터 셉니다(민법
-제157조, 제160조). 현금은 고객별·거래일별로 지급과 영수를 따로 합산하고, 의심거래보고는 기준금액이
-없어 호출자가 보고 사유를 적습니다. `RetentionVerifier`와 `CurrencyVerifier`는 공개된 판정을 다시
-계산해 검증합니다.
+두 팩은 판단을 돕는 도구이며 법률 자문이 아닙니다. 판정에 따라 행동하기 전에 시행 중인 법령과 대조해
+확인하세요. 판정마다 적용한 규칙 id와 근거 조문을 담고, 주어진 날짜에 시행 중인 규칙만 씁니다. 구
+개인정보 보호법의 1년 미이용자 조치(유효기간제)는 2020-08-05부터 2023-09-14까지만 적용하고, 파기 대신
+분리 저장·관리도 허용했으므로 `"destroy_or_separate"`로 판정합니다. 기간은 기산일 다음 날부터 셉니다(민법
+제157조, 제160조). 장부 및 증거서류는 5년, 역외거래는 7년 보존합니다(`offshore_tax_book`).
+통신사실확인자료 보관기간(12개월, 시외·시내전화는 6개월, 인터넷 로그기록은 3개월)은 최소 기간이며
+전기통신사업자에게만 적용됩니다.
+
+현금은 고객별·거래일별로 지급과 영수를 따로 합산합니다. 고객 키는 실명번호에서 만든 식별자여야 하며,
+유니코드 NFKC로 정규화하고 공백을 하나로 줄여 읽으므로 `"A "`와 `"A"`는 같은 고객입니다. 외국통화 현금은
+합산하지 않고 `excluded`에 담습니다. 원화로 환산하지 말고 그 통화 그대로 넘기세요. 보고 대상 합계의
+보고 기한(`due`)은 거래일부터 30일(거래일 불산입)이며, 토요일·공휴일이어도 미루지 않으므로 법정 기한보다
+늦지 않습니다. 의심거래보고는 기준금액이 없어 호출자가 보고 사유를 적습니다. `RetentionVerifier`와
+`CurrencyVerifier`는 공개된 판정을 다시 계산해 검증합니다.

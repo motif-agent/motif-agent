@@ -58,6 +58,19 @@ async def test_a_wrong_total_and_report_flags_fail() -> None:
     ]
 
 
+async def test_a_wrong_due_date_fails() -> None:
+    wrong = released()
+    assert [total["due"] for total in wrong["totals"]] == ["2026-12-31", None]
+    wrong["totals"][0]["due"] = "2027-01-01"
+    wrong["totals"][1]["due"] = "2026-12-31"
+    result = await verified(CurrencyVerifier("c"), wrong)
+    assert codes(result) == [("due_mismatch", "totals.0.due"), ("due_mismatch", "totals.1.due")]
+    wrong["totals"][0].pop("due")
+    result = await verified(CurrencyVerifier("c"), wrong)
+    assert result.verdict is Verdict.UNKNOWN
+    assert codes(result) == [("field_missing", "totals.0.due")]
+
+
 async def test_missing_or_misordered_totals_fail() -> None:
     short = released()
     short["totals"] = short["totals"][1:]

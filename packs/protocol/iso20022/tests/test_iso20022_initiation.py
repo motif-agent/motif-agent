@@ -255,10 +255,76 @@ def test_encoding_refuses_transfers_that_do_not_validate(
         initiation.encode(first_transfer(message, **change))
 
 
-def test_encoding_refuses_a_control_sum_beyond_the_amount_format() -> None:
-    assert _xml_write.decimal(Decimal("1500.500000")) == "1500.5"
-    with pytest.raises(ValueError, match=WRITE + "CtrlSum: 1500.500001 has more than 18 digits"):
-        _xml_write.decimal(Decimal("1500.500001"))
+def test_encoding_refuses_a_control_sum_beyond_the_decimal_number_format() -> None:
+    assert _xml_write.decimal(Decimal("1500.500000")) == "1500.500000"
+    assert _xml_write.decimal(Decimal("0.00000000000000001")) == "0.00000000000000001"
+    with pytest.raises(ValueError, match=WRITE + "CtrlSum: 0.000000000000000001 has more than 18"):
+        _xml_write.decimal(Decimal("0.000000000000000001"))
+    with pytest.raises(ValueError, match=WRITE + "CtrlSum: 1{19} has more than 18 digits or 17"):
+        _xml_write.decimal(Decimal("1" * 19))
+
+
+@pytest.mark.parametrize(
+    ("shown", "value"),
+    [
+        ("10.000000", Decimal(10)),
+        ("1.12345678901234567", Decimal("1.12345678901234567")),
+        ("0.1" + "0" * 30, Decimal("0.1")),
+        ("0001500.5", Decimal("1500.5")),
+        (".5", Decimal("0.5")),
+        ("5.", Decimal(5)),
+        ("+5", Decimal(5)),
+    ],
+)
+def test_control_sums_are_read_as_decimal_numbers(shown: str, value: Decimal) -> None:
+    message = initiation.parse(
+        CURRENT.replace("<CtrlSum>1500.50</CtrlSum>", f"<CtrlSum>{shown}</CtrlSum>")
+    )
+    assert message.header.control_sum == value
+
+
+@pytest.mark.parametrize(
+    "shown", ["0.000000000000000001", "1" * 19, "1.5E3", ".", "-", "1,5", "1.2.3"]
+)
+def test_control_sums_beyond_decimal_number_are_refused(shown: str) -> None:
+    with pytest.raises(ValueError, match=READ + "GrpHdr/CtrlSum: .* is not a decimal number of at"):
+        initiation.parse(
+            CURRENT.replace("<CtrlSum>1500.50</CtrlSum>", f"<CtrlSum>{shown}</CtrlSum>", 1)
+        )
+
+
+@pytest.mark.parametrize(
+    ("value", "code"),
+    [("Bo\x01b", "0001"), ("Bo\ud800b", "D800"), ("\ufffe", "FFFE"), ("a\x0b", "000B")],
+)
+def test_encoding_refuses_text_xml_cannot_hold(value: str, code: str) -> None:
+    message = replaced(initiation.parse(CURRENT), debtor=Party(name=value))
+    with pytest.raises(ValueError, match=WRITE + f"Nm: U\\+{code} is a character XML 1.0"):
+        initiation.encode(message)
+    remitted = first_transfer(initiation.parse(CURRENT), remittance=Remittance((value,)))
+    with pytest.raises(ValueError, match=WRITE + f"Ustrd: U\\+{code} is a character XML 1.0"):
+        initiation.encode(remitted)
+
+
+def test_text_xml_allows_is_encoded_and_read_back() -> None:
+    name = "Tab\tNew\nline \U0001f600 \ud7ff \ue000"
+    message = replaced(initiation.parse(CURRENT), debtor=Party(name=name))
+    assert initiation.parse(initiation.encode(message)).payments[0].debtor.name == name
+
+
+@pytest.mark.parametrize("bic", ["DEUTDE01", "1234DEFF", "DEUTDE1X", "DEUTDEFO", "DEUTDE01XXX"])
+def test_version_03_refuses_bics_its_schema_forbids(bic: str) -> None:
+    legacy = initiation.parse(LEGACY)
+    with pytest.raises(ValueError, match=WRITE + f"BIC: '{bic}': version 03 needs six letters"):
+        initiation.encode(replaced(legacy, debtor_agent=Agent(bic=bic)))
+    current = replaced(initiation.parse(CURRENT), debtor_agent=Agent(bic=bic))
+    assert f"<BICFI>{bic}</BICFI>".encode() in initiation.encode(current)
+
+
+@pytest.mark.parametrize("bic", ["DEUTDE2H", "DEUTDEFF500", "ABNANL2A"])
+def test_version_03_writes_bics_its_schema_allows(bic: str) -> None:
+    message = replaced(initiation.parse(LEGACY), debtor_agent=Agent(bic=bic))
+    assert f"<BIC>{bic}</BIC>".encode() in initiation.encode(message)
 
 
 @pytest.mark.parametrize("value", [Decimal("-1"), Decimal("NaN"), "1500.50", 1500])
@@ -314,7 +380,7 @@ READ = "^packs/iso20022/message/_xml_read.py: .*"
         ("2026-12-11</Dt>", "11.12.2026</Dt>", r"ReqdExctnDt/Dt: '11.12.2026' is not an ISO date"),
         ("2026-12-11</Dt>", "2026-13-11</Dt>", "ReqdExctnDt/Dt: '2026-13-11' is not a real date"),
         ("<NbOfTxs>2</NbOfTxs>", "<NbOfTxs>two</NbOfTxs>", "NbOfTxs: 'two' is not a number of"),
-        ("1500.50</CtrlSum>", "1,500.50</CtrlSum>", "CtrlSum: '1,500.50' is not an amount"),
+        ("1500.50</CtrlSum>", "1,500.50</CtrlSum>", "CtrlSum: '1,500.50' is not a decimal"),
         ("1000.00</InstdAmt>", "1E+3</InstdAmt>", r"Amt/InstdAmt: '1E\+3' is not an amount"),
         ("1000.00</InstdAmt>", "1" * 19 + "</InstdAmt>", "at most 18 digits"),
         ('Ccy="EUR">1000', 'Ccy="eur">1000', "InstdAmt: currency 'eur' is not three letters"),

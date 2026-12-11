@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GUIDES = ("docs/packs.md", "docs/packs.ko.md")
 FENCE = re.compile(r"```python\n(.*?)```", re.DOTALL)
 CLAIM = re.compile(r"^(?P<code>.*?\S)\s+# (?P<claim>.+)$")
-CHECKED_CLAIMS = 31
+CHECKED_CLAIMS = 33
 
 
 def fences(name: str) -> list[str]:

@@ -36,6 +36,7 @@ python -m pip install motif-agent==0.4.0
 
 코어와 모든 팩이 설치됩니다. 쓰는 팩은 extra로 적어 그 팩의 서드파티 의존성도 함께 설치합니다. 예: `python -m pip install "motif-agent[ko,pdf]==0.4.0"`.
 `[all]`은 모든 팩의 의존성을 설치합니다([docs/packs.ko.md](docs/packs.ko.md) 참고).
+거버넌스 팩(`privacy`, `antimoneylaundering`)은 판단을 돕는 도구이며 법률 자문이 아닙니다. 결과는 시행 중인 법령과 대조해 확인하세요.
 
 `first_run.py`로 저장한 뒤 `python first_run.py`를 실행하세요. API 키는 필요 없습니다.
 

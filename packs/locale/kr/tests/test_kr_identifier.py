@@ -129,3 +129,25 @@ def test_a_number_valid_only_as_corporate_is_given_as_corporate() -> None:
     ]
     neither = identifier.detect("134811-1002345")
     assert [(item.kind, item.valid) for item in neither] == [("resident", False)]
+
+
+@pytest.mark.parametrize(
+    ("value", "kind", "standard"),
+    [
+        ("１２４－８１－００９９８", "business", "124-81-00998"),
+        ("124 - 81 - 00998", "business", "124-81-00998"),
+        ("１３４８１１－１００２３４４", "corporate", "134811-1002344"),
+    ],
+)
+def test_a_full_width_or_spaced_hyphen_separates_like_a_hyphen(
+    value: str, kind: identifier.Kind, standard: str
+) -> None:
+    checked = identifier.validate(value, kind)
+    assert (checked.valid, checked.value) == (True, standard)
+
+
+def test_a_full_width_hyphen_separates_a_number_in_text() -> None:
+    found = identifier.detect("번호 １２４－８１－００９９８, 끝")
+    assert [(item.kind, item.value, item.valid) for item in found] == [
+        ("business", "124-81-00998", True)
+    ]

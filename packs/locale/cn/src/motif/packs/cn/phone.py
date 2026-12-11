@@ -10,7 +10,7 @@ from motif.packs.cn._shared.limits import value_text
 
 MODULE = "packs/cn/phone.py"
 Kind = Literal["mobile", "landline"]
-SEPARATORS = re.compile(r"[-.\s()]")
+SEPARATORS = re.compile(r"[-－.\s()（）]")
 COUNTRY_CODES = ("+86", "0086")
 COUNTRY_CODE = "+86"
 MOBILE = re.compile(r"1[3-9][0-9]{9}")

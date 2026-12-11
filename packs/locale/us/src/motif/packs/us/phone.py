@@ -8,7 +8,7 @@ from motif.packs.us._shared.digits import ascii_digits
 from motif.packs.us._shared.limits import value_text
 
 MODULE = "packs/us/phone.py"
-SEPARATORS = re.compile(r"[-.\s()]")
+SEPARATORS = re.compile(r"[-－.\s()（）]")
 NUMBER = re.compile(r"(?:\+?1)?([2-9][0-8][0-9])([2-9][0-9]{2})([0-9]{4})")
 SERVICE = re.compile(r"[2-9]11")
 COUNTRY_CODE = "+1"

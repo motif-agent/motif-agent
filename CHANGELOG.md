@@ -74,6 +74,8 @@
 - `sdk.agents.tool_keys.UNKEYED_SCOPES`와 `app.registry.KEYED_SCOPES`를 `tool_keys.KEYLESS_SCOPES` 하나로 합쳤습니다.
 - `FileEffectJournal(max_batch=)`와 아웃박스의 `max_pending_bytes`·`batch_size`·`rotate_bytes`·`max_read_bytes`는 bool·소수를 거부합니다. `FileEffectJournal`의 메시지는 `max_batch: must be at least 1`입니다.
 - `McpConnection`은 거부한 인자를 밝힙니다: `connect_timeout_seconds: must be positive`, `reconnect_delay_seconds: must be at least 0`.
+- `en.number.extract`는 숫자에 붙은 `k`·`M`·`mn`·`bn`·`tn`을 통화 기호가 없어도 곱합니다(`5k units` → 5000, `10M people` → 10,000,000). 전에는 `5k`를 어림 5로, `10M`을 정확한 10으로 읽었습니다. 통화 기호 없이 숫자에 붙은 소문자 `m`(`5m tall`)은 미터인지 백만인지 알 수 없어 숫자로 내지 않습니다. `en.number.parse`도 같은 규칙으로 앞의 통화 기호와 붙은 접미사를 읽고(`2k` → 2000, `$1.5m` → 1,500,000), 통화 기호 없는 `5m`은 `may be metres or million` `ValueError`로 거부합니다.
+- `us.routing.validate`는 접두 `00`(`000000000` 포함)을 거부합니다. 유효한 접두는 01–12, 21–32, 61–72, 80입니다.
 
 ### 모듈 경로 이동
 
@@ -173,6 +175,10 @@
 - `hwpx`는 ZIP·XML을 `packs/_shared`의 공용 아카이브 코드(xlsx·docx·pptx와 같은 코드)로 읽습니다. 한도와 오류 메시지는 같고, `hwpx`도 공용 코드를 쓰는 팩(`[tool.motif] shared = true`)이 되었습니다.
 - `ko.number.extract`가 금액 뒤의 수량을 붙여 읽지 않습니다(`50만 3개월` → 50만, 3).
 - `kr.identifier.detect`가 법인등록번호로만 유효한 번호를 `corporate`로 알립니다.
+- `ko.date.resolve`가 월·일 앞의 연도 말(`재작년`·`지지난해`·`작년`·`지난해`·`올해`·`금년`·`내년`·`명년`·`다음 해`·`후년`·`내후년`·`다다음 해`, 뒤에 `에`·`의`·`에는`·`엔`·`도` 같은 조사 허용)을 읽습니다(`지난해 3월 1일` → 작년 3월 1일). 전에는 연도 말을 무시해 올해 날짜를 내거나(`지난해 3월 1일`, `작년에 3월 1일`) `None`을 냈습니다(`작년 3월 1일`, `내년 3월 1일`). 연도 말 뒤에 다른 말이 붙으면(`작년부터 3월 1일`) `None`입니다.
+- `zh`·`ja`의 `number.extract`는 단위 뒤의 어림 말도 봅니다(`三千元左右`, `5年多`, `三千円程度`, `3,000円ぐらい`, `1万人余り`는 `exact=False`). `ko`처럼 수와 어림 말 사이의 단위를 건너뜁니다. `zh`의 `多少`는 어림으로 보지 않습니다.
+- `kr`·`cn`·`us`·`jp`의 번호 검증과 `pii` 패턴이 전각 하이픈(`－`)을 하이픈으로, 전화번호는 전각 괄호(`（）`)도 구분자로 읽습니다(`kr.identifier.validate("１２４－８１－００９９８", "business")`, `kr.phone.validate("１５８８－１２３４")`, `cn.phone.validate("０１０－６２３４５６７８")`). `kr`의 주민등록번호 패턴은 하이픈 앞뒤 공백도 받습니다(`900101 - 1234567`).
+- 팩 안내 문서가 `3/5`를 `None`으로 적었지만 `ko.date.resolve`는 `3/5`만 있으면 올해 3월 5일로 읽습니다. 문서를 동작에 맞췄습니다(`en`은 여전히 `None`).
 - `scripts/new_pack.py`가 제목·요약의 따옴표를 이스케이프하고, 줄바꿈이 있으면 쓰기 전에 거부합니다.
 - `finance`의 `npv.calculate`·`irr.calculate`는 결과를 고정소수점 문자열로 냅니다. `zh.number.extract`는 `缔约`·`相约`·`隐约`·`纽约` 뒤의 수를 어림으로 보지 않습니다. `en`의 `date.resolve`가 전각 숫자를 읽습니다.
 - `calculate.evaluate`는 `-0`을 돌려주지 않고, `batch.classify`의 `batch_size`와 `ranking.merge`·`context.pack`의 `limit`이 bool과 실수를 거부합니다. 레시피의 `fields`가 대소문자나 공백만 다른 이름을 거부합니다.

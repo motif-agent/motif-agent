@@ -17,6 +17,7 @@ from motif.packs.zh._hanzi import (
 )
 from motif.packs.zh._hanzi import read as read_hanzi
 from motif.packs.zh._shared.limits import running_text, value_text
+from motif.packs.zh._shared.text import one_of
 
 MODULE = "packs/zh/number.py"
 MAX_RUN = 32
@@ -92,6 +93,7 @@ COUNTERS = (
 )
 YEAR = "年"
 ORDINAL = "第"
+HEDGE_AFTER_COUNTER = re.compile(rf"\s?(?:{one_of(COUNTERS)})(?:{one_of(APPROXIMATE_AFTER)})(?!少)")
 YEAR_DIGITS = 4
 
 
@@ -158,6 +160,11 @@ def _counted(plain: str, end: int) -> bool:
     return plain.startswith(COUNTERS, end + 1 if plain[end : end + 1] in ABOUT else end)
 
 
+def _hedged_after(plain: str, end: int) -> bool:
+    """Whether 左右 or 多 follows the number, directly or after its measure word."""
+    return plain.startswith(APPROXIMATE_AFTER, end) or bool(HEDGE_AFTER_COUNTER.match(plain, end))
+
+
 def _numbered(plain: str, start: int) -> bool:
     before = plain[max(0, start - 2) : start]
     return before.removesuffix(" ").endswith(ORDINAL)
@@ -186,7 +193,7 @@ def _reading(text: str, plain: str, match: re.Match[str]) -> ParsedNumber | None
         if sign is not None:
             start, value = sign.start(), -value
         approximate = search(APPROXIMATE_BEFORE, plain, start, window=WINDOW)
-        exact = not (approximate or about or plain.startswith(APPROXIMATE_AFTER, end))
+        exact = not (approximate or about or _hedged_after(plain, end))
         return ParsedNumber(normalize(value), exact, text[start:end], start, end)
     return None
 

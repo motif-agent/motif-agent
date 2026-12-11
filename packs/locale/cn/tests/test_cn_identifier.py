@@ -190,3 +190,8 @@ def test_full_width_digits_are_folded_before_the_check() -> None:
 def test_identifier_tables_are_read_only() -> None:
     with pytest.raises(TypeError):
         identifier.CHECKS["passport"] = identifier.CHECKS["credit"]  # type: ignore[index]
+
+
+def test_a_full_width_hyphen_separates_like_a_hyphen() -> None:
+    checked = identifier.validate("110101－19900307－1233", "resident")
+    assert (checked.valid, checked.value) == (True, "110101199003071233")

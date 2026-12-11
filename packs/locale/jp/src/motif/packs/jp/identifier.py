@@ -12,7 +12,7 @@ from motif.packs.jp._shared.limits import running_text, value_text
 MODULE = "packs/jp/identifier.py"
 Kind = Literal["individual", "corporate"]
 KINDS: tuple[str, ...] = get_args(Kind)
-SEPARATORS = re.compile(r"[-\s]")
+SEPARATORS = re.compile(r"[-－\s]")
 LENGTHS = MappingProxyType({"individual": 12, "corporate": 13})
 NAMES = MappingProxyType({"individual": "an individual number", "corporate": "a corporate number"})
 INDIVIDUAL_GROUP = 4
@@ -23,8 +23,8 @@ CORPORATE_MODULUS = 9
 VISIBLE = 4
 HIDDEN = "*"
 FOUND = re.compile(
-    r"(?<![0-9-])(?:(?P<individual>[0-9]{4}(?P<gap>[- ]?)[0-9]{4}(?P=gap)[0-9]{4})"
-    r"|(?P<corporate>[0-9]{13}))(?![0-9-])"
+    r"(?<![0-9-－])(?:(?P<individual>[0-9]{4}(?P<gap>[-－ ]?)[0-9]{4}(?P=gap)[0-9]{4})"
+    r"|(?P<corporate>[0-9]{13}))(?![0-9-－])"
 )
 
 

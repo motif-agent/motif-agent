@@ -72,3 +72,17 @@ def test_chinese_patterns_find_chinese_numbers_and_the_standard_ones(
 )
 def test_other_numbers_are_left_alone(text: str) -> None:
     assert pii.detect(text, CHINESE_PATTERNS) == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("电话 ０１０－６２３４５６７８", "电话 [landline_phone]"),
+        ("电话 （010）6234 5678", "电话 [landline_phone]"),
+        ("手机 １３８－１２３４－５６７８", "手机 [mobile_phone]"),
+    ],
+)
+def test_a_full_width_hyphen_or_bracket_separates_like_an_ascii_one(
+    text: str, expected: str
+) -> None:
+    assert masked(text) == expected

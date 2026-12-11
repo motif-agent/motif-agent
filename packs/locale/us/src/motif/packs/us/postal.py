@@ -7,7 +7,7 @@ from motif.packs.us._shared.digits import ascii_digits
 from motif.packs.us._shared.limits import value_text
 
 MODULE = "packs/us/postal.py"
-CODE = re.compile(r"([0-9]{5})(?:[-\s]?([0-9]{4}))?")
+CODE = re.compile(r"([0-9]{5})(?:[-－\s]?([0-9]{4}))?")
 
 
 def validate(value: str) -> Validation:

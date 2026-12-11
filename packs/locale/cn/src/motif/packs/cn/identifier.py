@@ -13,7 +13,7 @@ from motif.packs.cn._shared.limits import running_text, value_text
 MODULE = "packs/cn/identifier.py"
 Kind = Literal["resident", "credit"]
 KINDS: tuple[Kind, ...] = get_args(Kind)
-SEPARATORS = re.compile(r"[-\s]")
+SEPARATORS = re.compile(r"[-－\s]")
 CREDIT_CHARACTERS = "0123456789ABCDEFGHJKLMNPQRTUWXY"
 CREDIT_SHAPE = r"[0-9A-HJ-NPQRTUWXY]{2}[0-9]{6}[0-9A-HJ-NPQRTUWXY]{10}"
 SHAPES = MappingProxyType(

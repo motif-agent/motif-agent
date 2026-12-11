@@ -66,3 +66,7 @@ def test_only_text_is_read() -> None:
         phone.validate(2025550123)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match=r"text: longer than 256 characters"):
         phone.parse("2" * 257)
+
+
+def test_full_width_hyphens_and_brackets_separate_like_ascii_ones() -> None:
+    assert phone.format("（２０２）５５５－０１２３") == "(202) 555-0123"

@@ -10,20 +10,6 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from motif.viewer.schema import (
-    RUN_RESPONSE_FIELDS,
-    RunContractError,
-    validate_run_request,
-    validate_run_response,
-)
-from motif.viewer.server import (
-    LOOPBACK_NAMES,
-    ManifestSource,
-    RunCommand,
-    make_server,
-    viewer_url,
-)
-
 from motif.agent.app.pack import find_packs, load_pack
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.audit import AuditUnavailable
@@ -52,6 +38,19 @@ from motif.agent.ext.audit.jsonl import events_for_run
 from motif.agent.ext.replay.recording import FileRecordVault, Replayer
 from motif.agent.sdk.execution.runtime import Runtime
 from motif.agent.sdk.security.config import Protection, SecurityPosture
+from motif.viewer.schema import (
+    RUN_RESPONSE_FIELDS,
+    RunContractError,
+    validate_run_request,
+    validate_run_response,
+)
+from motif.viewer.server import (
+    LOOPBACK_NAMES,
+    ManifestSource,
+    RunCommand,
+    make_server,
+    viewer_url,
+)
 
 MODULE = "cli/commands.py"
 

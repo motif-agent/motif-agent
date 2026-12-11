@@ -232,6 +232,10 @@ select = [
 ignore = ["N818"]
 external = ["MOT"]
 
+[tool.ruff.lint.isort]
+# Why: the core or the packs may be installed rather than in this repository, yet both are ours.
+known-first-party = ["motif"]
+
 [tool.ruff.lint.mccabe]
 max-complexity = 10
 

@@ -3,11 +3,11 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from motif.viewer.schema import validate_manifest
 
 from devtools_support import ModuleWriter, module_writer
 from motif.agent.cli.commands import main
 from motif.agent.devtools.app import load_app
+from motif.viewer.schema import validate_manifest
 
 APP_MODULE = """
 import os

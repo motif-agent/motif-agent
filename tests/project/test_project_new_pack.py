@@ -10,6 +10,11 @@ import new_pack
 import set_version
 import workspace
 
+REQUIRES_PACKS = pytest.mark.skipif(
+    not workspace.pack_projects(Path(__file__).resolve().parents[2]),
+    reason="no packs/ in this repository",
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -23,6 +28,7 @@ def copy(tmp_path: Path) -> Path:
     return tmp_path
 
 
+@REQUIRES_PACKS
 def test_a_new_pack_is_scaffolded_and_built_into_the_core(
     copy: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -68,6 +74,7 @@ def test_a_new_pack_is_scaffolded_and_built_into_the_core(
     assert (source / "glossary.py").is_file() and "glossary.AVOID" in glossary
 
 
+@REQUIRES_PACKS
 @pytest.mark.parametrize(
     ("arguments", "declared", "glossary"),
     [
@@ -89,6 +96,7 @@ def test_language_and_locale_packs_declare_their_codes(
     assert (source / "glossary.py").exists() is glossary
 
 
+@REQUIRES_PACKS
 @pytest.mark.parametrize(
     ("arguments", "problem"),
     [
@@ -108,6 +116,7 @@ def test_a_name_or_group_outside_the_rules_is_refused(
     assert (copy / "pyproject.toml").read_text(encoding="utf-8") == before
 
 
+@REQUIRES_PACKS
 def test_a_title_and_summary_describe_the_pack(copy: Path) -> None:
     arguments = ["acme", "--group", "domain", "--title", "Acme", "--summary", "Acme invoices"]
     assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 0
@@ -128,6 +137,7 @@ def test_a_root_pyproject_without_pack_entries_is_refused() -> None:
         new_pack.registered('sql = ["sqlglot"]\n', "sql", "domain")
 
 
+@REQUIRES_PACKS
 def test_quotes_in_a_title_or_summary_reach_the_readme_as_written(copy: Path) -> None:
     summary = 'reads "kanji" and C:\\fonts'
     arguments = ["sw", "--group", "language", "--title", 'The "sw"', "--summary", summary]
@@ -151,6 +161,7 @@ def test_a_title_or_summary_of_several_lines_is_refused_before_anything_is_writt
     assert not (copy / "packs" / "language" / "sw").exists()
 
 
+@REQUIRES_PACKS
 def test_a_shared_pack_sets_the_flag_and_links_the_shared_code(
     copy: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -169,6 +180,7 @@ def test_a_shared_pack_sets_the_flag_and_links_the_shared_code(
     assert "check_shared.py" in capsys.readouterr().out
 
 
+@REQUIRES_PACKS
 def test_a_pack_without_shared_has_no_flag_and_no_links(copy: Path) -> None:
     assert new_pack.main(["sw", "--group", "language", "--root", str(copy), "--no-lock"]) == 0
     project = copy / "packs" / "language" / "sw"

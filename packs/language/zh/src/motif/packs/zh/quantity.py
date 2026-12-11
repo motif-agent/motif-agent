@@ -2,9 +2,8 @@
 
 from types import MappingProxyType
 
-from motif.packs._shared.limits import value_text
-
 from motif.agent.contracts import ParsedQuantity
+from motif.packs._shared.limits import value_text
 from motif.packs.zh import number
 
 MODULE = "packs/zh/quantity.py"

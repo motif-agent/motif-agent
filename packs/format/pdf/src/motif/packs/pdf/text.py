@@ -2,9 +2,9 @@
 
 from dataclasses import dataclass
 
-from motif.packs._shared.checks import require_count, require_flag
 from pypdf import PdfReader
 
+from motif.packs._shared.checks import require_count, require_flag
 from motif.packs.pdf import _reader
 
 MODULE = "packs/pdf/text.py"

@@ -9,8 +9,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from motif.viewer.schema import validate_manifest, validate_run_response
-from motif.viewer.server import RunCommand
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
 from golden import assert_golden
@@ -20,6 +18,8 @@ from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.runs.ids import CountingIds, ids_from
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.sdk import Protection, Runtime, SecurityPosture
+from motif.viewer.schema import validate_manifest, validate_run_response
+from motif.viewer.server import RunCommand
 
 
 @pytest.fixture

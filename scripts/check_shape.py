@@ -246,7 +246,7 @@ def problems() -> list[str]:
     for directory in pack_code(ROOT):
         for path in sorted(directory.rglob("*.py")):
             found += problems_in(path)
-    return found + core_problems(read_baseline())
+    return found + (core_problems(read_baseline()) if CORE.is_dir() else [])
 
 
 def core_findings(path: Path) -> Iterator[Finding]:
@@ -310,7 +310,8 @@ def main() -> int:
     failures = problems()
     if not failures:
         print("ok  pack functions take options by keyword and keep numbers, state and cases named")
-        print(f"ok  core functions keep the shape rules; {relative(BASELINE)} lists older ones")
+        if CORE.is_dir():
+            print(f"ok  core functions keep the shape rules; {relative(BASELINE)} lists older ones")
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     return 1 if failures else 0

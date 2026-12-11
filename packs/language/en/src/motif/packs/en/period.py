@@ -3,11 +3,10 @@
 import re
 from types import MappingProxyType
 
+from motif.agent.contracts import ParsedPeriod
 from motif.packs._shared.counts import whole_count
 from motif.packs._shared.digits import ascii_digits
 from motif.packs._shared.limits import value_text
-
-from motif.agent.contracts import ParsedPeriod
 from motif.packs.en import number
 
 MODULE = "packs/en/period.py"

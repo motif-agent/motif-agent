@@ -8,8 +8,8 @@ import zipfile
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from motif.packs._shared import archive as shared
 
+from motif.packs._shared import archive as shared
 from package_support import archive
 
 FUZZ = settings(max_examples=100, derandomize=True, database=None, deadline=None)

@@ -10,7 +10,6 @@ from motif.packs._shared.dates import MONTHS_PER_YEAR, day_in_month, in_week, sh
 from motif.packs._shared.digits import ascii_digits
 from motif.packs._shared.limits import resolve_text
 from motif.packs._shared.text import one_of
-
 from motif.packs.ko import number, period
 from motif.packs.ko._number_native import NATIVE_WORD
 from motif.packs.ko._number_sino import SINO

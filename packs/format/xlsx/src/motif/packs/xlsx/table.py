@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 
 from motif.packs._shared.archive import Archive
-
 from motif.packs.xlsx import _references, _workbook, sheet
 from motif.packs.xlsx.sheet import Sheet, Value
 

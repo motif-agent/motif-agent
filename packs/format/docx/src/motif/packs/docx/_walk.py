@@ -6,7 +6,6 @@ from types import MappingProxyType
 from xml.etree.ElementTree import Element
 
 from motif.packs._shared.archive import local
-
 from motif.packs.docx._document import (
     Document,
     child,

@@ -3,9 +3,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, cast
 
-from motif.viewer.analysis import display_path, is_local, resolve
-from motif.viewer.schema import UNRESOLVED_TARGET_PREFIX, Diagnostic, strengthen_edge
-
 from motif.agent.core.mediation.kernel import OperationKind, Route
 from motif.agent.devtools.slots import VERIFIER_SLOT_PREFIX, implementation_of
 from motif.agent.ext.analysis.calls import CallSite, call_graph_facts
@@ -18,6 +15,8 @@ from motif.agent.ext.analysis.facts import (
 )
 from motif.agent.sdk.agents.decorators import FunctionVerifier
 from motif.agent.sdk.agents.nodes import NodeKind, NodeSpec, node_spec_of, route_text
+from motif.viewer.analysis import display_path, is_local, resolve
+from motif.viewer.schema import UNRESOLVED_TARGET_PREFIX, Diagnostic, strengthen_edge
 
 FOLLOWED_KINDS = frozenset({NodeKind.AGENT, NodeKind.BLOCK})
 TARGET_FACT_KINDS = frozenset({FactKind.TOOL, FactKind.DELEGATE})

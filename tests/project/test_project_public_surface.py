@@ -16,16 +16,19 @@ from motif.agent.sdk.agents.nodes import node_spec_of
 
 ROOT = Path(__file__).resolve().parents[2]
 SNAPSHOTS = {
-    "motif.agent": Path(__file__).with_name("public_surface.json"),
-    "motif.packs": ROOT / "packs" / "_shared" / "tests" / "public_surface.json",
+    "motif.agent": (
+        ROOT / "src" / "motif" / "agent",
+        Path(__file__).with_name("public_surface.json"),
+    ),
+    "motif.packs": (ROOT / "packs", ROOT / "packs" / "_shared" / "tests" / "public_surface.json"),
 }
 UPDATE_VARIABLE = "MOTIF_UPDATE_PUBLIC_SURFACE"
 SKIPPED_MODULES = ("__main__",)
 
 
 def snapshots() -> dict[str, Path]:
-    """The namespaces this repository holds, each with its own snapshot, so packs can move out."""
-    return {space: path for space, path in SNAPSHOTS.items() if path.parent.is_dir()}
+    """The namespaces whose source is in this repository, each with its own snapshot."""
+    return {space: path for space, (source, path) in SNAPSHOTS.items() if source.is_dir()}
 
 
 def public_modules(space: str) -> dict[str, Any]:

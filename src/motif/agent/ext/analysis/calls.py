@@ -3,14 +3,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from motif.viewer.analysis import (
-    Certainty,
-    FunctionNode,
-    conditional_calls,
-    dotted_path,
-    find_function,
-)
-
 from motif.agent.ext.analysis.facts import (
     AnalysisError,
     CallFact,
@@ -20,6 +12,13 @@ from motif.agent.ext.analysis.facts import (
     module_string_constants,
 )
 from motif.agent.ext.analysis.flow import Execution, Resolver, execution_of, resolver_for
+from motif.viewer.analysis import (
+    Certainty,
+    FunctionNode,
+    conditional_calls,
+    dotted_path,
+    find_function,
+)
 
 MODULE = "ext/analysis/calls.py"
 

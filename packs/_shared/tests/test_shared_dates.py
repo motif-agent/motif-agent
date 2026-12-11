@@ -1,6 +1,7 @@
 from datetime import date
 
 import pytest
+
 from motif.packs._shared import dates
 
 

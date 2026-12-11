@@ -1,9 +1,8 @@
 import asyncio
 from typing import Any
 
-from motif.packs._shared.archive import decoded
-
 from motif.agent.sdk import json_value
+from motif.packs._shared.archive import decoded
 from motif.packs.docx import body, table, text
 
 MODULE = "packs/docx/_tools.py"

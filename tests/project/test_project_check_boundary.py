@@ -94,6 +94,7 @@ def test_a_pack_may_import_public_paths_and_itself() -> None:
     assert problems_in(source, PACK_FILE, "ko") == []
 
 
+@pytest.mark.skipif(not (ROOT / "src").is_dir(), reason="no core source in this repository")
 def test_stale_and_missing_exceptions_are_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     allowed = {
         **checker.ALLOWED,

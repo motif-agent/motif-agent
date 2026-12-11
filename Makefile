@@ -1,8 +1,11 @@
 .PHONY: lint typecheck test test-fast coverage quality build dist-check release-check mutation bench
 
+# The core (src) and the packs (packs) may each be absent, so either half checks on its own.
+SOURCES := $(wildcard src) tests scripts $(wildcard packs)
+
 lint:
-	uv run ruff check src tests scripts $(wildcard packs)
-	uv run ruff format --check src tests scripts $(wildcard packs)
+	uv run ruff check $(SOURCES)
+	uv run ruff format --check $(SOURCES)
 	uv run python scripts/check_naming.py
 	uv run python scripts/check_boundary.py
 	uv run python scripts/check_shared.py
@@ -10,10 +13,10 @@ lint:
 	uv run python scripts/check_rules.py
 	uv run python scripts/check_shape.py
 	uv run python scripts/check_wording.py
-	uv run vulture
+	uv run python scripts/check_dead_code.py
 
 typecheck:
-	uv run mypy
+	uv run mypy $(SOURCES)
 
 test:
 	uv run pytest --cov --cov-report=term --durations=10

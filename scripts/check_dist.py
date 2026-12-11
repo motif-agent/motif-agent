@@ -39,11 +39,11 @@ QUICK_START_HEADING = "## Quick Start"
 INSTALL_CASES = (("core", ""), ("core[pdf]", "pdf"), ("core[all]", "all"))
 
 IMPORT_EVERY_MODULE = """
-import importlib, json, pkgutil, sys
-import motif.agent, motif.packs
+import importlib, importlib.util, json, pkgutil, sys
 failures = {}
 count = 0
-trees = [(motif.agent.__path__, "motif.agent."), (motif.packs.__path__, "motif.packs.")]
+spaces = [name for name in ("motif.agent", "motif.packs") if importlib.util.find_spec(name)]
+trees = [(importlib.import_module(name).__path__, f"{name}.") for name in spaces]
 for path, prefix in trees:
     for found in pkgutil.walk_packages(path, prefix):
         if found.name.endswith("__main__"):

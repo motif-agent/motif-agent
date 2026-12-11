@@ -2,9 +2,9 @@ from typing import Any
 from xml.etree.ElementTree import Element
 
 import pytest
+
 from motif.packs._shared import archive as shared
 from motif.packs._shared import package as opc
-
 from package_support import (
     STRICT_RELATIONSHIP,
     archive,

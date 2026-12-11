@@ -2,10 +2,9 @@
 
 import re
 
+from motif.agent.contracts import Validation
 from motif.packs._shared.digits import ascii_digits
 from motif.packs._shared.limits import value_text
-
-from motif.agent.contracts import Validation
 
 MODULE = "packs/us/postal.py"
 CODE = re.compile(r"([0-9]{5})(?:[-－\s]?([0-9]{4}))?")

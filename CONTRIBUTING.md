@@ -367,6 +367,12 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - `LICENSE`와 `py.typed`: wheel에는 루트 `LICENSE` 하나가 들어가고, 팩마다 `py.typed`를 둡니다.
 - 사용자는 `pip install "motif-agent[<이름>]"`으로 설치합니다. 코어만 설치해도 모든 팩이 `motif-agent pack list`에 나오고, 서드파티 의존성이 없는 팩은 그대로 import됩니다.
 - 버전은 `scripts/set_version.py`로 바꿉니다.
+- 코어와 팩은 서로 없이도 검사됩니다. `packs/`를 떼어 낸 코어만의 저장소와, `src/` 없이 코어를 wheel로 설치한 팩만의 저장소에서 `make lint`, `make typecheck`, 테스트가 그대로 돕니다.
+  - `Makefile`은 있는 폴더만 넘기고(`SOURCES`), 검사 스크립트는 코어나 팩이 없으면 그 쪽 규칙을 건너뜁니다(예: `check_shape`의 코어 기준선, `check_shared`).
+  - 실제 팩을 데이터로 쓰는 저장소 테스트는 `packs/`가 없으면, 코어 소스를 데이터로 쓰는 테스트는 `src/`가 없으면 건너뜁니다. API 스냅샷은 소스가 있는 이름공간만 봅니다.
+  - ruff는 설치된 쪽도 우리 코드로 보도록 `motif`를 first-party로 둡니다.
+  - 코어 전용: `scripts/bench_*`, `scripts/eval_recipes.py`, `scripts/shape_baseline.txt`와 그 테스트, `test_project_data_compatibility.py`, `test_project_quick_start.py`, `test_project_readme_examples.py`, `test_project_docs_recipes.py`, `test_project_ruff_baseline.py`. 팩 전용: `scripts/test_pack.py`, `scripts/new_pack.py`, `scripts/check_shared.py`, `docs/packs*.md`. 나머지 검사 스크립트와 그 테스트는 양쪽이 함께 씁니다.
+  - 아직 한쪽에 묶인 것: 배포 검사(`check_dist.py`, `test_project_packaging.py`)는 `motif-agent` 배포본 하나를 전제로 합니다.
 - 이 저장소 밖의 팩은 자기 배포본을 만들고 `motif-agent>=V,<다음 메이저`처럼 범위로 의존합니다.
 
 ## 10. 코드 스타일
@@ -452,7 +458,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 | 명령 | 실행하는 것 |
 |---|---|
-| `make lint` | `ruff check`, `ruff format --check`(src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_rules` → `check_shape` → `check_wording` → `vulture`(죽은 코드) |
+| `make lint` | `ruff check`, `ruff format --check`(있는 것만: src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_rules` → `check_shape` → `check_wording` → `check_dead_code`(vulture로 죽은 코드) |
 | `make typecheck` | `mypy`(strict) |
 | `make test` | `pytest --cov --cov-report=term --durations=10`(tests와 packs 전체, 커버리지 85%, 가장 느린 테스트 10개 표시) |
 | `make test-fast` | `pytest -q -n auto -p no:randomly`(`pytest-xdist`로 CPU 수만큼 프로세스를 나눠 실행, 커버리지 없음). 개발 중 빠른 확인용이고, `make quality`와 CI는 `make test`를 씁니다 |
@@ -643,8 +649,9 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   3. 그 해시를 `scripts/wording.sha256`과 비교합니다.
 - 걸린 표현은 출력하지 않고 위치만 보고합니다.
 
-### 14.8.1 `vulture` (`pyproject.toml`의 `[tool.vulture]`, `make lint`)
+### 14.8.1 `vulture` (`pyproject.toml`의 `[tool.vulture]`, `scripts/check_dead_code.py`, `make lint`)
 
+- `check_dead_code.py`가 vulture를 실행합니다. 코어 소스(`src`)가 없으면 설치된 코어를 대신 함께 읽어 코어가 쓰는 이름을 쓰인 것으로 보고, 이 저장소의 폴더(src, tests, scripts, packs)에서 나온 결과만 보고합니다.
 - src, packs, tests, scripts 전체를 보고 쓰이지 않는 함수·클래스·변수·속성을 찾습니다(확신도 60% 이상). 테스트에서만 쓰이는 공개 API는 쓰인 것으로 봅니다. 아무도 부르지 않는 공개 메서드는 지우거나 테스트를 붙입니다.
 - `ignore_decorators`: 등록용 데코레이터(`@agent`, `@*.block`, `@*.tool`, `@*.check`, `@register`, `@*.verifier`, `@pytest.fixture`, FastAPI `@*.post`)가 붙은 함수는 이름으로 불리지 않아도 쓰입니다.
 - `ignore_names`(이름마다 사유):

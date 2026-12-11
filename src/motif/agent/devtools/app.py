@@ -3,9 +3,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from motif.viewer.loader import ReferenceLoadError, load_reference
-
 from motif.agent.sdk.execution.runtime import Runtime
+from motif.viewer.loader import ReferenceLoadError, load_reference
 
 MODULE = "devtools/app.py"
 

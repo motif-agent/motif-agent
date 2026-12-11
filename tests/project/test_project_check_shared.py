@@ -3,6 +3,15 @@ import os
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
+import workspace
+
+REQUIRES_PACKS = pytest.mark.skipif(
+    not workspace.pack_projects(Path(__file__).resolve().parents[2]),
+    reason="no packs/ in this repository",
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -19,6 +28,7 @@ def load_checker() -> ModuleType:
 checker = load_checker()
 
 
+@REQUIRES_PACKS
 def test_the_repository_passes() -> None:
     projects = checker.pack_projects(ROOT)
     assert [problem for project in projects for problem in checker.problems(project, ROOT)] == []
@@ -89,6 +99,7 @@ def test_a_pack_copy_of_the_shared_code_and_an_undeclared_link_fail(tmp_path: Pa
     assert any("does not set [tool.motif] shared" in p for p in found(tmp_path))
 
 
+@REQUIRES_PACKS
 def test_the_pack_checks_scan_the_shared_code_once_beside_every_pack() -> None:
     import workspace
 

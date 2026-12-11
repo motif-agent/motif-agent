@@ -4,7 +4,6 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from motif.viewer.analysis import display_path
 
 from devtools_support import ModuleWriter, module_writer
 from motif.agent.devtools.app import AgentApp
@@ -12,6 +11,7 @@ from motif.agent.devtools.manifest import build_manifest
 from motif.agent.devtools.manifest_graph import Builder, Graph
 from motif.agent.ext.analysis.facts import Certainty
 from motif.agent.sdk import OperationKind, Verdict, node_spec_of, verifier
+from motif.viewer.analysis import display_path
 
 
 @pytest.fixture

@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 META = checker.load_meta()
 VERSION = str(META["version"])
 PACKS = workspace.pack_projects(ROOT)
+REQUIRES_PACKS = pytest.mark.skipif(not PACKS, reason="no packs/ in this repository")
 INFO = f"{checker.STEM}-{VERSION}.dist-info"
 
 Files = dict[str, bytes]
@@ -74,6 +75,7 @@ def write_all(dist: Path) -> None:
     write_sdist(dist, checker.sdist_files(ROOT))
 
 
+@REQUIRES_PACKS
 def test_the_wheel_holds_the_core_and_every_pack_with_its_shared_code() -> None:
     names = checker.wheel_files(ROOT)
     assert "motif/agent/py.typed" in names and "motif/packs/ko/py.typed" in names
@@ -113,14 +115,20 @@ def without_license(files: Files) -> None:
     [
         (without("motif/agent/py.typed"), "missing source files"),
         (without("motif/agent/sdk/execution/runtime.py"), "missing source files"),
-        (without("motif/packs/ko/py.typed"), "missing source files"),
-        (without("motif/packs/_shared/archive.py"), "missing source files"),
+        pytest.param(
+            without("motif/packs/ko/py.typed"), "missing source files", marks=REQUIRES_PACKS
+        ),
+        pytest.param(
+            without("motif/packs/_shared/archive.py"), "missing source files", marks=REQUIRES_PACKS
+        ),
         (adding("motif/__init__.py"), "namespace packages without motif/__init__.py"),
         (adding("motif/packs/__init__.py"), "without motif/packs/__init__.py"),
         (adding("motif/packs/sw/number.py"), "outside motif/agent/ and the packs"),
         (adding("tests/project/test_project_packaging.py"), "outside motif/agent/"),
         (adding("motif/agent/notes.txt"), "not package sources"),
-        (adding("motif/packs/ko/notes.txt"), "not package sources"),
+        pytest.param(
+            adding("motif/packs/ko/notes.txt"), "not package sources", marks=REQUIRES_PACKS
+        ),
         (without_license, "LICENSE"),
     ],
 )
@@ -154,8 +162,15 @@ def test_a_wheel_whose_metadata_drifts_from_pyproject_fails(
     ("old", "new", "message"),
     [
         ("motif-agent = motif.agent.cli.commands:main\n", "", "console script"),
-        ("ko = motif.packs.ko:pack\n", "", "must declare every pack"),
-        ("ko = motif.packs.ko:pack\n", "ko = motif.packs.kr:pack\n", "must declare every pack"),
+        pytest.param(
+            "ko = motif.packs.ko:pack\n", "", "must declare every pack", marks=REQUIRES_PACKS
+        ),
+        pytest.param(
+            "ko = motif.packs.ko:pack\n",
+            "ko = motif.packs.kr:pack\n",
+            "must declare every pack",
+            marks=REQUIRES_PACKS,
+        ),
         ("[motif.packs]\n", "[motif.packs]\nsw = motif.packs.sw:pack\n", "every pack"),
     ],
 )
@@ -183,14 +198,16 @@ def test_entry_point_groups_are_read_per_section() -> None:
         "README.ko.md",
         "LICENSE",
         "tests/project/test_project_packaging.py",
-        "packs/_shared/src/motif/packs/_shared/archive.py",
-        "packs/_shared/tests/test_shared_archive.py",
-        "packs/language/ko/README.md",
-        "packs/language/ko/pyproject.toml",
-        "packs/language/ko/tests/test_ko_number.py",
-        "packs/language/ko/tests/shared/test_shared_dates.py",
-        "packs/integration/dart/src/motif/packs/dart/transport.py",
-        "packs/format/xlsx/tests/shared/test_shared_checks.py",
+        pytest.param("packs/_shared/src/motif/packs/_shared/archive.py", marks=REQUIRES_PACKS),
+        pytest.param("packs/_shared/tests/test_shared_archive.py", marks=REQUIRES_PACKS),
+        pytest.param("packs/language/ko/README.md", marks=REQUIRES_PACKS),
+        pytest.param("packs/language/ko/pyproject.toml", marks=REQUIRES_PACKS),
+        pytest.param("packs/language/ko/tests/test_ko_number.py", marks=REQUIRES_PACKS),
+        pytest.param("packs/language/ko/tests/shared/test_shared_dates.py", marks=REQUIRES_PACKS),
+        pytest.param(
+            "packs/integration/dart/src/motif/packs/dart/transport.py", marks=REQUIRES_PACKS
+        ),
+        pytest.param("packs/format/xlsx/tests/shared/test_shared_checks.py", marks=REQUIRES_PACKS),
     ],
 )
 def test_an_sdist_without_its_files_fails(tmp_path: Path, missing: str) -> None:

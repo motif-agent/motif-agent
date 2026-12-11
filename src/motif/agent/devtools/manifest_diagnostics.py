@@ -3,13 +3,12 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from types import MappingProxyType
 
-from motif.viewer.analysis import definition_of, display_path
-
 from motif.agent.devtools.app import AgentApp
 from motif.agent.devtools.manifest_graph import Graph
 from motif.agent.devtools.slots import VERIFIER_SLOT_PREFIX
 from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.execution.runtime import Runtime
+from motif.viewer.analysis import definition_of, display_path
 
 HTTP_CLIENT_KEYWORD_SDK_CLIENTS = frozenset(
     {

@@ -11,7 +11,6 @@ from motif.packs._shared.dates import day_in_month, in_week, shifted
 from motif.packs._shared.digits import ascii_digits
 from motif.packs._shared.limits import resolve_text
 from motif.packs._shared.text import one_of
-
 from motif.packs.ja import number
 
 MODULE = "packs/ja/date.py"

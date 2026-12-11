@@ -5,8 +5,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
-from motif.packs._shared import pages
-
 from motif.agent.blocks.document import (
     MAX_PAGE_CHARS,
     MAX_PAGES,
@@ -14,6 +12,7 @@ from motif.agent.blocks.document import (
     ParserProvider,
     Parsing,
 )
+from motif.packs._shared import pages
 from motif.packs.hwpx import _archive, _body
 
 MODULE = "packs/hwpx/parser.py"

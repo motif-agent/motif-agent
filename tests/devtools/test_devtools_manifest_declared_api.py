@@ -4,11 +4,11 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from motif.viewer.schema import validate_manifest
 
 from devtools_support import ModuleWriter, module_writer
 from motif.agent.devtools.app import AgentApp
 from motif.agent.devtools.manifest import build_manifest
+from motif.viewer.schema import validate_manifest
 
 
 @pytest.fixture

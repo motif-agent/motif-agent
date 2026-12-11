@@ -41,6 +41,9 @@ def main() -> int:
     parser.add_argument("--link", action="store_true", help="create or repair the links")
     options = parser.parse_args()
     projects = pack_projects(ROOT)
+    if not projects:
+        print("ok  no packs in this repository; nothing shares packs/_shared")
+        return 0
     if options.link:
         for project in projects:
             link(project, ROOT)

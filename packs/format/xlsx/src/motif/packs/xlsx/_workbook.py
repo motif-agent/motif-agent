@@ -7,7 +7,6 @@ from xml.etree.ElementTree import Element
 
 from motif.packs._shared.archive import Archive, local
 from motif.packs._shared.package import Package, relation_id
-
 from motif.packs.xlsx._dates import BUILT_IN, Kind, kind
 
 MODULE = "packs/xlsx/_workbook.py"

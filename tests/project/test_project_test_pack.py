@@ -9,6 +9,11 @@ import pytest
 import test_pack
 import workspace
 
+REQUIRES_PACKS = pytest.mark.skipif(
+    not workspace.pack_projects(Path(__file__).resolve().parents[2]),
+    reason="no packs/ in this repository",
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -22,12 +27,14 @@ def test_the_test_tools_come_from_the_dev_group() -> None:
     ]
 
 
+@REQUIRES_PACKS
 def test_a_pack_is_found_by_name_and_an_unknown_one_is_refused() -> None:
     assert test_pack.find("ko", ROOT).directory == ROOT / "packs" / "language" / "ko"
     with pytest.raises(SystemExit, match="no pack 'sw'; choose one of finance, .*hwpx"):
         test_pack.find("sw", ROOT)
 
 
+@REQUIRES_PACKS
 def test_the_list_is_the_json_matrix_for_ci(capsys: pytest.CaptureFixture[str]) -> None:
     assert test_pack.main(["--list"]) == 0
     names = [project.name for project in workspace.pack_projects(ROOT)]
@@ -35,6 +42,7 @@ def test_the_list_is_the_json_matrix_for_ci(capsys: pytest.CaptureFixture[str]) 
     assert "ko" in names and "dart" in names
 
 
+@REQUIRES_PACKS
 def test_a_pack_is_tested_with_only_its_own_extra_and_the_other_packs_refused() -> None:
     names = [project.name for project in workspace.pack_projects(ROOT)]
     ko = test_pack.plan(test_pack.find("ko", ROOT), ROOT)

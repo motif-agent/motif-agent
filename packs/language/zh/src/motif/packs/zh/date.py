@@ -9,7 +9,6 @@ from motif.packs._shared.counts import whole_count
 from motif.packs._shared.dates import day_in_month, in_week, shifted
 from motif.packs._shared.limits import resolve_text
 from motif.packs._shared.text import one_of
-
 from motif.packs.zh import number
 
 MODULE = "packs/zh/date.py"

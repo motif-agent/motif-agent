@@ -2,8 +2,8 @@ from datetime import date
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from motif.packs._shared.digits import ascii_digits
 
+from motif.packs._shared.digits import ascii_digits
 from motif.packs.en import date as dates
 from motif.packs.en import number
 

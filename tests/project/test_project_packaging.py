@@ -10,6 +10,11 @@ import pytest
 import workspace
 from motif.agent.cli.commands import main
 
+REQUIRES_PACKS = pytest.mark.skipif(
+    not workspace.pack_projects(Path(__file__).resolve().parents[2]),
+    reason="no packs/ in this repository",
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 PACKS = workspace.pack_projects(ROOT)
@@ -39,6 +44,7 @@ def test_motif_and_motif_packs_stay_shared_namespace_packages() -> None:
     assert not list((ROOT / "src" / "motif" / "packs").rglob("*.py"))
 
 
+@REQUIRES_PACKS
 def test_the_wheel_the_editable_install_and_the_sdist_take_every_pack() -> None:
     wheel = TARGETS["wheel"]
     assert wheel["packages"][:2] == ["src/motif", "packs/_shared/src/motif"]
@@ -54,6 +60,7 @@ def test_the_wheel_the_editable_install_and_the_sdist_take_every_pack() -> None:
     assert {"packs/_shared/src", *(f"{folder(p)}/src" for p in PACKS)} <= set(mypy)
 
 
+@REQUIRES_PACKS
 def test_the_workspace_holds_the_packs_in_their_groups() -> None:
     assert [(pack.group, pack.name) for pack in PACKS] == [
         ("domain", "finance"),
@@ -94,6 +101,7 @@ def test_every_pack_keeps_only_tool_settings_and_ships_in_the_core(
     assert list(pack.tests.glob(f"test_{pack.name}_*.py"))
 
 
+@REQUIRES_PACKS
 def test_the_core_offers_each_pack_as_an_extra_of_its_own_dependencies() -> None:
     meta = PROJECT["project"]
     extras = meta["optional-dependencies"]

@@ -4,11 +4,10 @@ import re
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
+from motif.agent.contracts import ParsedPeriod
 from motif.packs._shared.counts import whole_count
 from motif.packs._shared.limits import value_text
 from motif.packs._shared.text import one_of
-
-from motif.agent.contracts import ParsedPeriod
 from motif.packs.ja import number
 
 MODULE = "packs/ja/period.py"

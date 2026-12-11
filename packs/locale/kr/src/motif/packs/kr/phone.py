@@ -3,10 +3,9 @@
 import re
 from types import MappingProxyType
 
+from motif.agent.contracts import Validation
 from motif.packs._shared.digits import ascii_digits
 from motif.packs._shared.limits import value_text
-
-from motif.agent.contracts import Validation
 
 MODULE = "packs/kr/phone.py"
 SEPARATORS = re.compile(r"[-－.\s()（）]")

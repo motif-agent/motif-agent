@@ -112,6 +112,30 @@ def test_formulas_give_their_saved_value_and_their_text_on_request() -> None:
     )
 
 
+def test_an_empty_saved_value_is_no_value_and_keeps_its_formula() -> None:
+    data = workbook(
+        worksheet(
+            row(
+                1,
+                cell("C1", "2"),
+                '<c r="D1"><f>C1*2</f><v></v></c>',
+                '<c r="E1" t="s"><v></v></c>',
+                '<c r="F1" t="b"><v/></c>',
+                '<c r="G1" t="str"><f>""</f><v></v></c>',
+                '<c r="H1" t="e"><v/></c><c r="I1" t="d"><v/></c>',
+            )
+        )
+    )
+    (plain,) = sheet.extract(data)
+    assert plain.cells == (Cell("C1", 1, 3, Decimal(2), None),)
+    (written,) = sheet.extract(data, formulas=True)
+    assert written.cells == (
+        Cell("C1", 1, 3, Decimal(2), None),
+        Cell("D1", 1, 4, None, "C1*2"),
+        Cell("G1", 1, 7, None, '""'),
+    )
+
+
 def test_cells_without_references_follow_the_one_before() -> None:
     data = workbook(
         worksheet(

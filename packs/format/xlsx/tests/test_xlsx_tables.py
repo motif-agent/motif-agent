@@ -108,10 +108,27 @@ async def test_the_parser_refuses_other_media_types_and_page_limits(
     assert (await found.parse(document.ParseRequest(exact, MEDIA)))["pages"][0]["text"] == (
         "123456\n12345"
     )
-    long = workbook(worksheet(row(1, cell("A1", "123456")), row(2, cell("A2", "123456"))))
-    with pytest.raises(ValueError, match="sheet 1: more than 12 characters"):
+    long = workbook(
+        worksheet(row(1, cell("A1", "123456")), row(2, cell("A2", "123456"))),
+        worksheet(row(1, cell("A1", "1234567890123"))),
+    )
+    assert (await found.parse(document.ParseRequest(long, MEDIA)))["pages"] == [
+        {"number": 1, "text": "123456"},
+        {"number": 2, "text": "123456"},
+        {"number": 3, "text": "123456789012"},
+        {"number": 4, "text": "3"},
+    ]
+    monkeypatch.setattr(parser, "MAX_PAGES", 3)
+    with pytest.raises(ValueError, match="pages: more than 3, the page limit, of 12 characters"):
         await found.parse(document.ParseRequest(long, MEDIA))
     assert MAX_PAGE_CHARS > 12
+
+
+async def test_a_long_sheet_is_cut_into_pages_at_row_ends() -> None:
+    rows = [row(number, cell(f"A{number}", "1" * 60)) for number in range(1, 2001)]
+    parsed = await XlsxParser().probe(document.ParseRequest(workbook(worksheet(*rows)), MEDIA))
+    assert [len(page.text) for page in parsed.pages] == [61 * 1639 - 1, 61 * 361 - 1]
+    assert {line for page in parsed.pages for line in page.text.split("\n")} == {"1" * 60}
 
 
 async def test_document_parse_reads_xlsx_through_the_runtime() -> None:

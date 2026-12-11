@@ -11,6 +11,7 @@ from motif.agent.blocks.document.service import MAX_PAGE_CHARS, MAX_PAGES
 from motif.agent.sdk import Runtime
 from motif.packs import hwpx
 from motif.packs.hwpx import HwpxParser, _archive, _body, table, text
+from motif.packs.hwpx import parser as hwpx_parser
 from motif.packs.hwpx._shared import archive as bounded
 from motif.packs.hwpx.parser import MEDIA_TYPES
 
@@ -128,12 +129,48 @@ def test_empty_paragraphs_give_empty_lines_and_inline_marks_become_characters() 
     assert text.extract(data) == "x\n\n\n\na\tb\nc d e-fg"
 
 
+def test_tracked_deletions_are_left_out_and_insertions_kept() -> None:
+    marked = (
+        '<hp:p><hp:run><hp:t>keep<hp:deleteBegin Id="1" TcId="1" paraend="0"/>DELETED'
+        '<hp:deleteEnd Id="1" TcId="1" paraend="0"/><hp:insertBegin Id="2" TcId="2"/>INS'
+        '<hp:insertEnd Id="2" TcId="2"/></hp:t></hp:run></hp:p>'
+    )
+    across = (
+        '<hp:p><hp:run><hp:t>a<hp:deleteBegin Id="3"/>b<hp:tab/>c</hp:t></hp:run>'
+        "<hp:run><hp:t>gone</hp:t></hp:run></hp:p>"
+        '<hp:p><hp:run><hp:t>still<hp:deleteEnd Id="3"/>d<hp:tab/>e</hp:t></hp:run></hp:p>'
+    )
+    outside = (
+        '<hp:p><hp:run><hp:t>f</hp:t><hp:deleteBegin Id="4"/><hp:t>no</hp:t>'
+        '<hp:deleteBegin Id="5"/><hp:t>no</hp:t><hp:deleteEnd Id="4"/><hp:t>no</hp:t>'
+        "<hp:deleteEnd/><hp:t>g</hp:t></hp:run></hp:p>"
+    )
+    data = make(section(marked, across, outside))
+    assert text.extract(data) == "keepINS\na\nd\te\nfg"
+    deleted_cell = tabled(
+        cell(para("x") + '<hp:p><hp:run><hp:t><hp:deleteBegin Id="6"/>y</hp:t></hp:run></hp:p>')
+        + cell('<hp:p><hp:run><hp:t>z<hp:deleteEnd Id="6"/>w</hp:t></hp:run></hp:p>')
+    )
+    assert table.extract(make(section(deleted_cell))) == ((("x\n", "w"),),)
+
+
+def test_text_pads_the_columns_a_span_covers_like_table_extract() -> None:
+    spanned = tabled(
+        cell(para("A"), 0, 0, rows=2) + cell(para("B"), 0, 1),
+        cell(para("C"), 1, 1),
+        cell(para("D"), 2, 0, cols=2),
+    )
+    data = make(section(spanned))
+    assert table.extract(data) == ((("A", "B"), ("", "C"), ("D", "")),)
+    assert text.extract(data) == "A\tB\n\tC\nD\t"
+
+
 def test_namespace_versions_are_read_by_local_name() -> None:
     data = make(section(para("2016"), paragraph=HP2016))
     assert text.extract(data) == "2016"
 
 
-def test_tables_in_text_are_tab_separated_rows_with_merged_cells_once() -> None:
+def test_tables_in_text_are_tab_separated_rows_with_covered_cells_left_empty() -> None:
     table_paragraph = tabled(
         cell(para("이름"), 0, 0) + cell(para("값"), 0, 1),
         cell(para("합계", "!") + para("둘째 줄"), 1, 0, cols=2),
@@ -142,7 +179,7 @@ def test_tables_in_text_are_tab_separated_rows_with_merged_cells_once() -> None:
     )
     only_table = tabled(cell(para("x")))
     data = make(section(para("시작"), table_paragraph, only_table))
-    assert text.extract(data) == "시작\n앞\n이름\t값\n합계! 둘째 줄\n뒤\nx"
+    assert text.extract(data) == "시작\n앞\n이름\t값\n합계! 둘째 줄\t\n뒤\nx"
 
 
 def test_a_table_directly_in_a_paragraph_is_read_too() -> None:
@@ -337,9 +374,26 @@ async def test_the_parser_refuses_other_media_types_and_page_limits(
     many = make(*[section(para(str(index))) for index in range(MAX_PAGES + 1)])
     with pytest.raises(ValueError, match=f"more than {MAX_PAGES}, the page limit"):
         await parser.parse(document.ParseRequest(many, HWPX))
-    long = make(section(para("x" * (MAX_PAGE_CHARS + 1))))
-    with pytest.raises(ValueError, match=f"more than {MAX_PAGE_CHARS} characters"):
-        await parser.parse(document.ParseRequest(long, HWPX))
+    monkeypatch.setattr(hwpx_parser, "MAX_PAGE_CHARS", 3)
+    monkeypatch.setattr(hwpx_parser, "MAX_PAGES", 2)
+    assert (await parser.parse(document.ParseRequest(make(section(para("abcdef"))), HWPX))) == {
+        "pages": [{"number": 1, "text": "abc"}, {"number": 2, "text": "def"}]
+    }
+    with pytest.raises(ValueError, match="pages: more than 2, the page limit, of 3 characters"):
+        await parser.parse(document.ParseRequest(make(section(para("abcdefg"))), HWPX))
+
+
+async def test_a_long_section_is_cut_into_pages_at_line_ends() -> None:
+    lines = [para("a" * 40_000)] * 3
+    long = make(section(*lines), section(para("x" * (MAX_PAGE_CHARS + 1))), section(para("z")))
+    parsed = await HwpxParser().probe(document.ParseRequest(long, HWPX))
+    assert [page.text for page in parsed.pages] == [
+        "a" * 40_000 + "\n" + "a" * 40_000,
+        "a" * 40_000,
+        "x" * MAX_PAGE_CHARS,
+        "x",
+        "z",
+    ]
 
 
 async def test_document_parse_reads_hwpx_through_the_runtime() -> None:

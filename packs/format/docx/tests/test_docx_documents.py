@@ -20,6 +20,7 @@ from motif.agent.blocks.document.service import MAX_PAGE_CHARS, MAX_PAGES
 from motif.agent.sdk import Runtime
 from motif.packs import docx
 from motif.packs.docx import DocxParser, _walk, body, text
+from motif.packs.docx import parser as docx_parser
 from motif.packs.docx import table as tables
 from motif.packs.docx.body import ListItem, Paragraph
 from motif.packs.docx.parser import MEDIA_TYPES
@@ -256,16 +257,35 @@ async def test_the_parser_gives_one_page_per_section() -> None:
     assert len((await DocxParser().probe(blocks.ParseRequest(document(), MEDIA))).pages) == 1
 
 
-async def test_the_parser_refuses_other_media_types_and_page_limits() -> None:
+async def test_the_parser_refuses_other_media_types_and_page_limits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     parser = DocxParser()
     with pytest.raises(ValueError, match="'application/pdf' is not DOCX"):
         await parser.parse(blocks.ParseRequest(SIMPLE, "application/pdf"))
     many = document(*[para(str(index), section=True) for index in range(MAX_PAGES + 1)])
     with pytest.raises(ValueError, match=f"sections: more than {MAX_PAGES}, the page limit"):
         await parser.parse(blocks.ParseRequest(many, MEDIA))
-    long = document(para("x" * (MAX_PAGE_CHARS + 1)))
-    with pytest.raises(ValueError, match=f"section 1: more than {MAX_PAGE_CHARS} characters"):
-        await parser.parse(blocks.ParseRequest(long, MEDIA))
+    monkeypatch.setattr(docx_parser, "MAX_PAGE_CHARS", 3)
+    monkeypatch.setattr(docx_parser, "MAX_PAGES", 2)
+    assert (await parser.parse(blocks.ParseRequest(document(para("ab"), para("cd")), MEDIA))) == {
+        "pages": [{"number": 1, "text": "ab"}, {"number": 2, "text": "cd"}]
+    }
+    with pytest.raises(ValueError, match="pages: more than 2, the page limit, of 3 characters"):
+        await parser.parse(blocks.ParseRequest(document(para("abcdefg")), MEDIA))
+
+
+async def test_a_long_section_is_cut_into_pages_at_line_ends() -> None:
+    lines = [para("a" * 40_000)] * 3
+    long = document(*lines, para("x" * (MAX_PAGE_CHARS + 1), section=True), para("z"))
+    parsed = await DocxParser().probe(blocks.ParseRequest(long, MEDIA))
+    assert [page.text for page in parsed.pages] == [
+        "a" * 40_000 + "\n" + "a" * 40_000,
+        "a" * 40_000,
+        "x" * MAX_PAGE_CHARS,
+        "x",
+        "z",
+    ]
 
 
 async def test_document_parse_reads_docx_through_the_runtime() -> None:

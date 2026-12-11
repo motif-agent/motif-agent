@@ -41,7 +41,7 @@ EPOCH_EARLY = datetime(1899, 12, 31)
 LEAP_BUG_SERIAL = 60
 LAST_DAY = datetime(9999, 12, 31)
 MAX_SERIAL = (LAST_DAY - EPOCH_1900).days + 1
-DAY_MICROSECONDS = 86_400_000_000
+DAY_MILLISECONDS = 86_400_000
 PRECISION = 60
 
 
@@ -93,13 +93,14 @@ def converted(serial: Decimal, shown: Kind, *, date1904: bool) -> Decimal | date
     """A serial as the date, time or datetime it shows; one with no real date stays a number."""
     if shown is Kind.NUMBER or serial < 0 or serial >= MAX_SERIAL:
         return serial
+    # Why: a serial is a binary float, so Excel rounds it to the millisecond; finer is noise
     with localcontext(prec=PRECISION):
-        microseconds = int((serial * DAY_MICROSECONDS).to_integral_value(ROUND_HALF_UP))
-    days, part = divmod(microseconds, DAY_MICROSECONDS)
+        milliseconds = int((serial * DAY_MILLISECONDS).to_integral_value(ROUND_HALF_UP))
+    days, part = divmod(milliseconds, DAY_MILLISECONDS)
     if shown is Kind.TIME and days == 0:
-        return (datetime.min + timedelta(microseconds=part)).time()
+        return (datetime.min + timedelta(milliseconds=part)).time()
     epoch = _epoch(days, date1904=date1904)
     if epoch is None or (LAST_DAY - epoch).days < days:
         return serial
-    moment = epoch + timedelta(days=days, microseconds=part)
+    moment = epoch + timedelta(days=days, milliseconds=part)
     return moment.date() if shown is Kind.DATE and part == 0 else moment

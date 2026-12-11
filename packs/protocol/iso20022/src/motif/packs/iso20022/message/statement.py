@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 
-from motif.agent.contracts import Money
+from motif.agent.packkit import Money
 from motif.packs.iso20022.message import _xml_read as _read
 from motif.packs.iso20022.message.kind import Kind
 from motif.packs.iso20022.message.party import Account, Remittance

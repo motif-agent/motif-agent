@@ -17,6 +17,16 @@ CORE = SOURCE / "agent"
 CORE_TESTS = ROOT / "tests"
 CORE_PACKAGE = "motif.agent"
 PACKS_PACKAGE = "motif.packs"
+PACKKIT = "motif.agent.packkit"
+PACKKIT_RULE = "a pack imports the core only from motif.agent.packkit"
+PACK_TEST_MODULES = frozenset(
+    {"motif.agent", "motif.agent.app.pack", "motif.agent.sdk", "motif.agent.sdk.testing"}
+)
+PACK_TEST_RULE = (
+    "pack tests import the core from motif.agent.packkit, motif.agent, motif.agent.sdk, "
+    "motif.agent.sdk.testing, motif.agent.app.pack, or a standard block such as "
+    "motif.agent.blocks.pii"
+)
 DYNAMIC_IMPORTS = frozenset({"__import__", "import_module"})
 LAYERS = {
     "language": 1,
@@ -30,6 +40,7 @@ LAYERS = {
 MONEY = frozenset({"motif.agent.contracts.Money", "motif.agent.contracts.money.Money"})
 LAYER_RULE = "a pack imports only lower-layer packs that its pyproject lists in [tool.motif] packs"
 CORE_LAYERS = {
+    "packkit": 5,
     "core": 0,
     "contracts": 1,
     "sdk": 1,
@@ -95,6 +106,42 @@ def imported(module: ast.Module) -> Iterator[tuple[int, str]]:
         elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
             for alias in node.names:
                 yield node.lineno, f"{node.module}.{alias.name}"
+
+
+def in_packkit(name: str) -> bool:
+    return name == PACKKIT or name.startswith(f"{PACKKIT}.")
+
+
+def core_module(node: ast.Import | ast.ImportFrom, alias: ast.alias) -> str | None:
+    """The core module an import reads: the module itself, or the one it takes names from."""
+    if isinstance(node, ast.Import):
+        return alias.name if in_core(alias.name) else None
+    if node.module is None or node.level != 0 or not in_core(node.module):
+        return None
+    submodule = f"{node.module}.{alias.name}"
+    if node.module in {CORE_PACKAGE, "motif.agent.blocks"} and loaded(submodule) is not None:
+        return submodule
+    return node.module
+
+
+def block_module(name: str) -> bool:
+    parts = name.split(".")
+    return parts[:3] == ["motif", "agent", "blocks"] and len(parts) <= 4
+
+
+def packkit_problems(path: Path, module: ast.Module, pack: str, *, tests: bool) -> Iterator[str]:
+    where = relative(path)
+    for node in ast.walk(module):
+        if not isinstance(node, ast.Import | ast.ImportFrom):
+            continue
+        for alias in node.names:
+            name = core_module(node, alias)
+            if name is None or in_packkit(name):
+                continue
+            if tests and (name in PACK_TEST_MODULES or block_module(name)):
+                continue
+            rule = PACK_TEST_RULE if tests else PACKKIT_RULE
+            yield f"{where}:{node.lineno}: pack {pack} imports {name}; {rule}"
 
 
 def import_problems(
@@ -334,10 +381,12 @@ def problems() -> list[str]:
         for path, module in modules(project.source):
             found += import_problems(path, module, project.name, allowed=allowed)
             found += public_problems(path, module, project.name)
+            found += packkit_problems(path, module, project.name, tests=False)
             if project.group == "locale":
                 found += locale_problems(path, module)
         for path, module in modules(project.tests):
             found += pack_test_problems(path, module, project.name, allowed=allowed)
+            found += packkit_problems(path, module, project.name, tests=True)
     return found
 
 
@@ -346,6 +395,7 @@ def main() -> int:
     if not failures:
         print("ok  the standard blocks import no pack and hold no language or country data")
         print("ok  core tests import no pack; packs import only lower layers they depend on")
+        print("ok  packs import the core only from motif.agent.packkit")
         print("ok  each part of motif.agent imports only lower parts")
         for where, allowed in {**ALLOWED, **ALLOWED_TESTS}.items():
             print(f"    allowed: {where}: {allowed.reason}")

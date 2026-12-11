@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from motif.agent.contracts import Money
+from motif.agent.packkit import Money
 from motif.packs.iso20022 import totals
 from motif.packs.iso20022.message import statement
 from motif.packs.iso20022.message.party import Account, Remittance

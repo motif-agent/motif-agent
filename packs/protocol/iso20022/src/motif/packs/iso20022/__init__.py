@@ -1,6 +1,6 @@
 """ISO 20022 payment messages (pain.001, pacs.008, camt.053, pain.002), IBAN, BIC, LEI, ISO 4217."""
 
-from motif.agent.app.pack import Pack
+from motif.agent.packkit import Pack
 from motif.packs.iso20022 import _tools, amount, currency, identifier, message, totals, verifiers
 from motif.packs.iso20022.verifiers import TotalsVerifier
 

@@ -4,8 +4,8 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
 
-from motif.agent.contracts import ParsedNumber
-from motif.agent.contracts.number import PRECISION, WINDOW, normalize, search
+from motif.agent.packkit import ParsedNumber
+from motif.agent.packkit.numbers import PRECISION, WINDOW, normalize, search
 from motif.packs.ko._number_native import counted_natives, native
 from motif.packs.ko._number_sino import (
     BIG_UNITS,

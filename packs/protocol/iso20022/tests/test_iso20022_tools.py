@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 
 from motif.agent import App
-from motif.agent.sdk import Context
+from motif.agent.packkit import Context
 from motif.packs import iso20022
 from motif.packs.iso20022 import _tools
 

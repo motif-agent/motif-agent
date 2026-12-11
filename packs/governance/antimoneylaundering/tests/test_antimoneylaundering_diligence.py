@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.contracts import Money
+from motif.agent.packkit import Money
 from motif.packs.antimoneylaundering import diligence
 from motif.packs.antimoneylaundering._rules.y2026 import diligence as rules
 

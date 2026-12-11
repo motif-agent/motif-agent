@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from typing import Literal
 
-from motif.agent.contracts import Money
+from motif.agent.packkit import Money
 
 PRECISION = 50
 

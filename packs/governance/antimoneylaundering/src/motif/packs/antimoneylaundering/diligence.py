@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 
-from motif.agent.contracts import Money
+from motif.agent.packkit import Money
 from motif.packs.antimoneylaundering._checks import require_date, require_money
 from motif.packs.antimoneylaundering._rules.y2026 import diligence as rules
 

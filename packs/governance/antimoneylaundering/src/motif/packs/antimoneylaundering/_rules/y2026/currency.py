@@ -3,7 +3,7 @@
 from datetime import date
 from decimal import Decimal
 
-from motif.agent.contracts import Money
+from motif.agent.packkit import Money
 from motif.packs.antimoneylaundering._rules import Effective, Exclusion, Threshold
 
 COVERED_FROM = date(2019, 7, 1)

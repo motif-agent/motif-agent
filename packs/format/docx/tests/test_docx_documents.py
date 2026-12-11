@@ -16,7 +16,7 @@ from docx_support import (
     tablerow,
 )
 from motif.agent.blocks import document as blocks
-from motif.agent.blocks.document.service import MAX_PAGE_CHARS, MAX_PAGES
+from motif.agent.packkit import MAX_PAGE_CHARS, MAX_PAGES
 from motif.agent.sdk import Runtime
 from motif.packs import docx
 from motif.packs.docx import DocxParser, _walk, body, text

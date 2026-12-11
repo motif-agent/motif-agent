@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 
-from motif.agent.contracts import Money
+from motif.agent.packkit import Money
 
 
 class Deadline(StrEnum):

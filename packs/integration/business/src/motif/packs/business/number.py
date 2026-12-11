@@ -2,7 +2,7 @@
 
 import re
 
-from motif.agent.contracts import Validation
+from motif.agent.packkit import Validation
 
 MODULE = "packs/business/number.py"
 MAX_TEXT = 32

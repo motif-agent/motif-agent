@@ -1,6 +1,6 @@
 from typing import Any
 
-from motif.agent.core.values import json_object
+from motif.agent.packkit import json_object
 from motif.packs.finance.loan import interest, repayment, schedule
 from motif.packs.finance.valuation import irr, npv
 

@@ -1,4 +1,5 @@
 import gzip
+import inspect
 import json
 from collections.abc import AsyncIterator, Callable
 from decimal import Decimal
@@ -294,7 +295,9 @@ class Upstream:
 async def test_the_default_upstream_is_owned_and_closed_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import motif.agent.bridge.transport as bridge
+    from motif.agent.packkit import CredentialTransport
+
+    bridge = inspect.getmodule(CredentialTransport)
 
     made: list[Upstream] = []
 

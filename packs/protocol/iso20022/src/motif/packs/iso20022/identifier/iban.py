@@ -3,7 +3,7 @@
 import re
 from types import MappingProxyType
 
-from motif.agent.contracts import Validation
+from motif.agent.packkit import Validation
 from motif.packs.iso20022.identifier._check import compact, remainder
 
 MODULE = "packs/iso20022/identifier/iban.py"

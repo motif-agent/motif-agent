@@ -3,7 +3,7 @@
 import re
 from types import MappingProxyType
 
-from motif.agent.contracts import ParsedPeriod
+from motif.agent.packkit import ParsedPeriod
 from motif.packs.en import number
 from motif.packs.en._shared.counts import whole_count
 from motif.packs.en._shared.digits import ascii_digits

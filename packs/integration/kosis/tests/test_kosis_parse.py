@@ -3,7 +3,7 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.core.values import json_value
+from motif.agent.packkit import json_value
 from motif.packs.kosis import data, response, table
 
 POPULATION = "DT_1B040A3"

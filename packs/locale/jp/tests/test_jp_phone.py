@@ -1,6 +1,6 @@
 import pytest
 
-from motif.agent.core.values import json_value
+from motif.agent.packkit import json_value
 from motif.packs.jp import phone
 
 

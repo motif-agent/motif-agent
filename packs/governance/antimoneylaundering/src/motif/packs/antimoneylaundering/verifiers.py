@@ -3,7 +3,7 @@
 from collections.abc import Iterator, Sequence
 from typing import Any
 
-from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
+from motif.agent.packkit import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
 from motif.packs.antimoneylaundering import currency
 from motif.packs.antimoneylaundering._checks import require_money
 

@@ -1,6 +1,6 @@
 """Office Open XML presentations: slides, text, tables, and ``PptxParser`` for documents."""
 
-from motif.agent.app.pack import Pack
+from motif.agent.packkit import Pack
 from motif.packs.pptx import _tools, slide, table, text
 from motif.packs.pptx.parser import PptxParser
 

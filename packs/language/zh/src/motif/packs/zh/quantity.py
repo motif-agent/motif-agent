@@ -2,7 +2,7 @@
 
 from types import MappingProxyType
 
-from motif.agent.contracts import ParsedQuantity
+from motif.agent.packkit import ParsedQuantity
 from motif.packs.zh import number
 from motif.packs.zh._shared.limits import value_text
 

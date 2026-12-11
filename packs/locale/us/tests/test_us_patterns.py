@@ -1,7 +1,7 @@
 import pytest
 
+from masking import masked_text
 from motif.agent.blocks import pii
-from motif.agent.blocks.pii.service import masked_text
 from motif.packs.us.patterns import PATTERNS, US_PATTERNS
 from scaling import LINEAR_LIMIT, text_growth
 

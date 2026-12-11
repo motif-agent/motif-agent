@@ -9,7 +9,7 @@ from typing import Any, ClassVar
 
 from pypdf import PdfReader
 
-from motif.agent.blocks.document import MAX_PAGES, ParseRequest, ParserProvider, Parsing
+from motif.agent.packkit import MAX_PAGES, ParseRequest, ParserProvider, Parsing
 from motif.packs.pdf import _reader
 
 MODULE = "packs/pdf/parser.py"

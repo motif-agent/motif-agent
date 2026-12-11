@@ -1,6 +1,6 @@
 """Office Open XML spreadsheets: sheets, tables, and ``XlsxParser`` for ``document.parse``."""
 
-from motif.agent.app.pack import Pack
+from motif.agent.packkit import Pack
 from motif.packs.xlsx import _tools, sheet, table
 from motif.packs.xlsx.parser import XlsxParser
 

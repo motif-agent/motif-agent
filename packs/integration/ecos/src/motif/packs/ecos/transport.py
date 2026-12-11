@@ -59,7 +59,7 @@ class KeyTransport:
     def __init__(  # noqa: MOT101 -- the key is what the transport holds
         self, key: str | None = None, *, upstream: Any = None
     ) -> None:
-        from motif.agent.bridge.transport import CredentialTransport, EnvironmentTransport
+        from motif.agent.packkit import CredentialTransport, EnvironmentTransport
 
         checked = _key(key)
         self._upstream = EnvironmentTransport() if upstream is None else upstream
@@ -76,7 +76,7 @@ class KeyTransport:
 
     async def handle_async_request(self, request: "httpx2.Request") -> "httpx2.Response":
         """Oversized bodies raise ``ResponseError``; upstream errors never carry the key."""
-        from motif.agent.bridge.transport import ResponseTooLarge, UpstreamError
+        from motif.agent.packkit import ResponseTooLarge, UpstreamError
 
         failure: Exception | None = None
         try:

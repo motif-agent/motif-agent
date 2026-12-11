@@ -7,7 +7,7 @@ from decimal import Decimal, Inexact, localcontext
 from enum import StrEnum
 from unicodedata import category, normalize
 
-from motif.agent.contracts import Money
+from motif.agent.packkit import Money
 from motif.packs.antimoneylaundering._checks import (
     MAX_DIGITS,
     require_date,

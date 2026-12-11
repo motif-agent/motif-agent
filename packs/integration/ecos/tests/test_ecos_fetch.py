@@ -316,7 +316,7 @@ class Upstream:
 async def test_the_default_upstream_is_owned_and_closed_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import motif.agent.bridge.transport as bridge
+    import motif.agent.packkit as bridge
 
     made: list[Upstream] = []
 

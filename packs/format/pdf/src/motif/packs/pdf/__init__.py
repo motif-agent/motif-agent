@@ -1,6 +1,6 @@
 """PDF on pypdf: page text, metadata, form fields, outline, and ``PdfParser`` for documents."""
 
-from motif.agent.app.pack import Pack
+from motif.agent.packkit import Pack
 from motif.packs.pdf import _tools, form, metadata, outline, text
 from motif.packs.pdf.parser import PdfParser
 

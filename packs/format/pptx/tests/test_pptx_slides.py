@@ -3,7 +3,7 @@ import hashlib
 import pytest
 
 from motif.agent.blocks import document
-from motif.agent.blocks.document.service import MAX_PAGE_CHARS, MAX_PAGES
+from motif.agent.packkit import MAX_PAGE_CHARS, MAX_PAGES
 from motif.agent.sdk import Runtime
 from motif.packs import pptx
 from motif.packs.pptx import PptxParser, _presentation, slide, table, text

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from pypdf import PdfReader
 
-from motif.agent.core.checks import require_count, require_flag
+from motif.agent.packkit import require_count, require_flag
 from motif.packs.pdf import _reader
 
 MODULE = "packs/pdf/text.py"

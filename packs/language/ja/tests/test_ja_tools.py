@@ -5,7 +5,7 @@ import pytest
 
 from motif.agent import App
 from motif.agent.app.pack import find_packs, load_pack
-from motif.agent.sdk import Context
+from motif.agent.packkit import Context
 from motif.packs.ja import _tools, pack
 
 TOOLS = {"ja.number.parse", "ja.number.extract", "ja.period.parse", "ja.quantity.parse"}

@@ -2,10 +2,7 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from motif.agent.bridge import http
-from motif.agent.core.digest import strict_json
-from motif.agent.sdk import Context
-from motif.agent.sdk.errors import install_hint
+from motif.agent.packkit import Context, http_client, install_hint, strict_json
 from motif.packs.kosis import response
 from motif.packs.kosis.transport import MAX_RESPONSE_BYTES, ORIGIN
 
@@ -44,7 +41,7 @@ def codes(module: str, field: str, values: Sequence[str]) -> str:
 
 
 async def get(ctx: Context, provider: str, path: str, query: dict[str, str]) -> Any:
-    reply = await http.client(ctx, provider).get(ORIGIN + path, params=query)
+    reply = await http_client(ctx, provider).get(ORIGIN + path, params=query)
     if reply.status_code != HTTP_OK:
         raise response.ResponseError(f"http {reply.status_code}", "KOSIS did not answer 200")
     if len(reply.content) > MAX_RESPONSE_BYTES:

@@ -1,3 +1,3 @@
-from motif.agent.app.pack import Pack
+from motif.agent.packkit import Pack
 
 pack = Pack("business", group="integration", license="Apache-2.0")

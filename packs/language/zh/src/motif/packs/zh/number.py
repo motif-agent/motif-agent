@@ -5,8 +5,8 @@ from decimal import Decimal, localcontext
 from itertools import islice
 from types import MappingProxyType
 
-from motif.agent.contracts import ParsedNumber
-from motif.agent.contracts.number import MAX_DIGITS, PRECISION, normalize, search
+from motif.agent.packkit import ParsedNumber
+from motif.agent.packkit.numbers import MAX_DIGITS, PRECISION, normalize, search
 from motif.packs.zh._hanzi import (
     ARABIC,
     BIG_UNITS,

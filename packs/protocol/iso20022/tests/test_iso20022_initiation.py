@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.contracts import Money
+from motif.agent.packkit import Money
 from motif.packs.iso20022.message import _xml_write, initiation
 from motif.packs.iso20022.message.party import Account, Agent, Party, Remittance
 

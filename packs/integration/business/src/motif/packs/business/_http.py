@@ -2,10 +2,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from motif.agent.bridge import http
-from motif.agent.core.digest import strict_json
-from motif.agent.sdk import Context
-from motif.agent.sdk.errors import install_hint
+from motif.agent.packkit import Context, http_client, install_hint, strict_json
 from motif.packs.business import response
 from motif.packs.business.transport import MAX_RESPONSE_BYTES, ORIGIN
 
@@ -42,7 +39,7 @@ def _refusal(content: bytes) -> str:
 
 
 async def post(ctx: Context, provider: str, path: str, body: dict[str, Any]) -> Any:
-    reply = await http.client(ctx, provider).post(ORIGIN + path, json=body)
+    reply = await http_client(ctx, provider).post(ORIGIN + path, json=body)
     if len(reply.content) > MAX_RESPONSE_BYTES:
         raise response.ResponseError("too large", f"larger than {MAX_RESPONSE_BYTES} bytes")
     if reply.status_code != HTTP_OK:

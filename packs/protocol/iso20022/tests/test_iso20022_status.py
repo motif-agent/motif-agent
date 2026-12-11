@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from motif.agent.contracts import Money
+from motif.agent.packkit import Money
 from motif.packs.iso20022.message import status
 from motif.packs.iso20022.message.status import Reason
 

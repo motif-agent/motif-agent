@@ -2,7 +2,7 @@
 
 from decimal import Decimal, InvalidOperation
 
-from motif.agent.contracts import Validation
+from motif.agent.packkit import Validation
 from motif.packs.iso20022 import currency as currencies
 
 MODULE = "packs/iso20022/amount.py"

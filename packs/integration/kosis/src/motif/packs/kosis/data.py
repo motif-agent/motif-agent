@@ -6,8 +6,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Literal
 
-from motif.agent.core.checks import is_count
-from motif.agent.sdk import Context
+from motif.agent.packkit import Context, is_count
 from motif.packs.kosis import _http, response
 from motif.packs.kosis._pack import pack
 from motif.packs.kosis.transport import PROVIDER

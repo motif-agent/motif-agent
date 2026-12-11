@@ -3,7 +3,7 @@
 import re
 from types import MappingProxyType
 
-from motif.agent.contracts import Validation
+from motif.agent.packkit import Validation
 
 MODULE = "packs/iso20022/currency.py"
 MAX_TEXT = 256

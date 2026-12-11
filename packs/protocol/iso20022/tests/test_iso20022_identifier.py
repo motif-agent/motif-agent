@@ -1,6 +1,6 @@
 import pytest
 
-from motif.agent.contracts import Validation
+from motif.agent.packkit import Validation
 from motif.packs.iso20022.identifier import bic, iban, lei
 
 

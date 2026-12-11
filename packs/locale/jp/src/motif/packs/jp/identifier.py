@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Literal, get_args
 
-from motif.agent.contracts import Validation
+from motif.agent.packkit import Validation
 from motif.packs.jp._shared.digits import ascii_digits
 from motif.packs.jp._shared.limits import running_text, value_text
 

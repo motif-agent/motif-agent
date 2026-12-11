@@ -11,7 +11,7 @@ from decimal import (
     localcontext,
 )
 
-from motif.agent.core.checks import is_count
+from motif.agent.packkit import is_count
 
 MODULE = "packs/finance/_common.py"
 PRECISION = 50

@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
-from motif.agent.contracts import Money
+from motif.agent.packkit import Money
 
 MAX_TEXT = 128
 MAX_DIGITS = 30

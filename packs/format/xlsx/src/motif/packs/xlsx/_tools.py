@@ -1,7 +1,7 @@
 import asyncio
 from typing import Any
 
-from motif.agent.core.values import json_value
+from motif.agent.packkit import json_value
 from motif.packs.xlsx import sheet, table
 from motif.packs.xlsx._shared.archive import decoded
 

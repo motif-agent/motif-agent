@@ -4,8 +4,7 @@ import re
 import unicodedata
 from types import MappingProxyType
 
-from motif.agent.blocks.normalize import STEPS as STANDARD_STEPS
-from motif.agent.blocks.normalize import NormalizeStep
+from motif.agent.packkit import STANDARD_STEPS, NormalizeStep
 from motif.packs.ja._shared.limits import running_text
 
 MODULE = "packs/ja/text.py"

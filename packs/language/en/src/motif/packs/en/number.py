@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from types import MappingProxyType
 
-from motif.agent.contracts import ParsedNumber
-from motif.agent.contracts.number import PRECISION, WINDOW, normalize, search
+from motif.agent.packkit import ParsedNumber
+from motif.agent.packkit.numbers import PRECISION, WINDOW, normalize, search
 from motif.packs.en._shared.digits import ascii_digits
 from motif.packs.en._shared.limits import running_text, value_text
 from motif.packs.en._walk import ARTICLES, HALF, HUNDRED, ONES, SCALES, TENS, walk

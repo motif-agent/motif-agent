@@ -1,19 +1,50 @@
 """The Korean language pack."""
 
-from motif.agent.app.pack import Pack
-from motif.agent.blocks import date as dates
-from motif.agent.blocks import normalize
-from motif.agent.sdk.profile import Profile
-from motif.packs.ko import _tools, date, hangul, number, period, quantity, text
+from importlib import import_module
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any
 
-pack = Pack("ko", group="language", languages=["ko"], license="Apache-2.0")
-pack.tool(name="number.parse")(_tools.parse_number)
-pack.tool(name="number.extract")(_tools.extract_numbers)
-pack.tool(name="period.parse")(_tools.parse_period)
-pack.tool(name="quantity.parse")(_tools.parse_quantity)
-pack.tool(name="hangul.decompose")(_tools.decompose_hangul)
-pack.tool(name="hangul.compose")(_tools.compose_hangul)
+if TYPE_CHECKING:
+    from motif.packs.ko import date as date
+    from motif.packs.ko import hangul as hangul
+    from motif.packs.ko import number as number
+    from motif.packs.ko import period as period
+    from motif.packs.ko import quantity as quantity
+    from motif.packs.ko import text as text
+    from motif.packs.ko._pack import pack as pack
+    from motif.packs.ko._pack import profile as profile
 
-profile = Profile("ko", {dates.rules: date.resolve, normalize.steps: text.STEPS})
+EXPORTS: MappingProxyType[str, tuple[str, str | None]] = MappingProxyType(
+    {
+        "date": ("motif.packs.ko.date", None),
+        "hangul": ("motif.packs.ko.hangul", None),
+        "number": ("motif.packs.ko.number", None),
+        "pack": ("motif.packs.ko._pack", "pack"),
+        "period": ("motif.packs.ko.period", None),
+        "profile": ("motif.packs.ko._pack", "profile"),
+        "quantity": ("motif.packs.ko.quantity", None),
+        "text": ("motif.packs.ko.text", None),
+    }
+)
 
-__all__ = ["date", "hangul", "number", "pack", "period", "profile", "quantity", "text"]
+__all__ = [
+    "date",
+    "hangul",
+    "number",
+    "pack",
+    "period",
+    "profile",
+    "quantity",
+    "text",
+]
+
+
+def __getattr__(name: str) -> Any:
+    """Load a public name on first use, so importing one module does not load the app."""
+    if name not in EXPORTS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module, attribute = EXPORTS[name]
+    found = import_module(module)
+    value = found if attribute is None else getattr(found, attribute)
+    globals()[name] = value
+    return value

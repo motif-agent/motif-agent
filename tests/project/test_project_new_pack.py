@@ -85,7 +85,7 @@ def test_language_and_locale_packs_declare_their_codes(
     name, _, group = arguments[:3]
     assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 0
     source = copy / "packs" / group / name / "src" / "motif" / "packs" / name
-    assert declared in (source / "__init__.py").read_text(encoding="utf-8")
+    assert declared in (source / "_pack.py").read_text(encoding="utf-8")
     assert (source / "glossary.py").exists() is glossary
 
 

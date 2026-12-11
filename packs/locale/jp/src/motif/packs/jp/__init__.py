@@ -1,20 +1,44 @@
 """The Japan locale pack."""
 
-from motif.agent.app.pack import Pack
-from motif.agent.blocks import pii
-from motif.agent.sdk.profile import Profile
-from motif.packs.jp import _tools, identifier, patterns, phone, postal
+from importlib import import_module
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any
 
-pack = Pack("jp", group="locale", locales=["JP"], languages=["ja"], license="Apache-2.0")
-pack.tool(name="identifier.validate")(_tools.validate_identifier)
-pack.tool(name="identifier.detect")(_tools.detect_identifiers)
-pack.tool(name="identifier.mask")(_tools.mask_identifier)
-pack.tool(name="phone.validate")(_tools.validate_phone)
-pack.tool(name="phone.parse")(_tools.parse_phone)
-pack.tool(name="phone.format")(_tools.format_phone)
-pack.tool(name="postal.validate")(_tools.validate_postal)
-pack.tool(name="postal.detect")(_tools.detect_postal)
+if TYPE_CHECKING:
+    from motif.packs.jp import identifier as identifier
+    from motif.packs.jp import patterns as patterns
+    from motif.packs.jp import phone as phone
+    from motif.packs.jp import postal as postal
+    from motif.packs.jp._pack import pack as pack
+    from motif.packs.jp._pack import profile as profile
 
-profile = Profile("jp", {pii.patterns: patterns.PATTERNS})
+EXPORTS: MappingProxyType[str, tuple[str, str | None]] = MappingProxyType(
+    {
+        "identifier": ("motif.packs.jp.identifier", None),
+        "pack": ("motif.packs.jp._pack", "pack"),
+        "patterns": ("motif.packs.jp.patterns", None),
+        "phone": ("motif.packs.jp.phone", None),
+        "postal": ("motif.packs.jp.postal", None),
+        "profile": ("motif.packs.jp._pack", "profile"),
+    }
+)
 
-__all__ = ["identifier", "pack", "patterns", "phone", "postal", "profile"]
+__all__ = [
+    "identifier",
+    "pack",
+    "patterns",
+    "phone",
+    "postal",
+    "profile",
+]
+
+
+def __getattr__(name: str) -> Any:
+    """Load a public name on first use, so importing one module does not load the app."""
+    if name not in EXPORTS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module, attribute = EXPORTS[name]
+    found = import_module(module)
+    value = found if attribute is None else getattr(found, attribute)
+    globals()[name] = value
+    return value

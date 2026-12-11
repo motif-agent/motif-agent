@@ -119,12 +119,13 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - **코어의 나머지 부분**(`core`, `sdk`, `ext`, `bridge`, `devtools`)은 `__init__.py`를 비워 두고, 각 모듈이 자기 `__all__`을 가집니다. 공개 진입점은 `motif.agent`, `motif.agent.sdk`, `motif.agent.app`이 내보냅니다(그래서 `sdk/__init__.py`는 비어 있지 않습니다).
   - 예외: 한 모듈을 패키지로 나눴으면 그 패키지의 `__init__.py`가 사용자가 쓰는 공개 이름을 정렬된 `__all__`로 다시 내보내고, 문서는 패키지 경로로 import합니다(지금은 `core.effects`, `ext.integrations.otel`). `src` 안의 코드는 순환 import를 피하려고 이름을 정의한 하위 모듈에서 가져옵니다.
 - **팩**은 `packs/<그룹>/<팩>/`에 두고, 주제당 모듈 하나를 둡니다.
-  - 모든 팩에 있는 것: `pyproject.toml`(저장소 도구가 읽는 pytest 설정과 `[tool.motif]`. 배포본이 아닙니다, 9.4절), `README.md`, `src/motif/packs/<팩>/__init__.py`(Pack 정의와 도구 등록), `py.typed`, `tests/`
+  - 모든 팩에 있는 것: `pyproject.toml`(저장소 도구가 읽는 pytest 설정과 `[tool.motif]`. 배포본이 아닙니다, 9.4절), `README.md`, `src/motif/packs/<팩>/__init__.py`(공개 이름을 첫 사용 때 불러오는 `EXPORTS`와 모듈 `__getattr__`), `_pack.py`(Pack 정의와 도구 등록), `py.typed`, `tests/`
+  - `__init__.py`는 앱을 불러오지 않으므로 `from motif.packs.finance.valuation import irr`처럼 주제 모듈 하나만 import하면 `motif.agent.app`이 메모리에 올라오지 않습니다. 앱을 불러오는 것은 `_pack.py`(그리고 블록을 선언하는 모듈)뿐입니다 [CI]: `test_project_packaging.py`가 팩 모듈마다 새 프로세스에서 확인합니다.
   - 주제 모듈 외에 둘 수 있는 것:
     - `_tools.py`: 모델이 쓰는 도구 함수
     - `profile`: 앱 전체에 쓰는 설정
     - `glossary.py`: 원어 용어표. `locale`, `domain`, `governance` 팩에는 반드시 둡니다 [CI].
-    - `_pack.py`: 주제 모듈이 `@pack.block`을 쓸 때 순환 import를 피하려고 Pack을 따로 정의하는 곳
+    - `_blocks.py`: 주제 모듈이 `@pack.block`을 쓰는 팩(`integration`)에서 그 모듈들을 import해 블록을 모두 등록한 `pack`을 내보내는 곳. 이때 `_pack.py`는 Pack만 정의하고 주제 모듈을 import하지 않습니다(순환 import 방지).
   - 공개 모듈은 끝에 `__all__`을 두고, 비공개 모듈(`_walk.py`, `_archive.py`)은 `__all__`을 두지 않습니다.
   - 여러 팩이 쓰는 언어·나라와 무관한 코드(날짜 계산, 정규식 조각, 숫자 접기, 인자 검사)는 `packs/_shared/src/motif/packs/_shared/`에 한 벌만 두고, wheel에도 `motif.packs._shared` 하나로 들어갑니다 [CI]. 팩은 `pyproject.toml`에 `[tool.motif] shared = true`를 적고 `from motif.packs._shared import limits`처럼 가져옵니다. 선언하지 않은 팩은 import할 수 없습니다 [CI]. 공용 코드는 코어 API를 늘리지 않고, 어떤 팩도 import하지 않습니다 [CI]. 공용 코드의 테스트와 테스트 도우미는 `packs/_shared/tests/`에 두고, `uv run python scripts/check_shared.py --link`가 만드는 `tests/shared` 링크로 각 팩의 테스트와 함께 실행됩니다. `scripts/test_pack.py`는 공용 코드를 쓰는 팩의 커버리지 100%에 `motif.packs._shared`도 넣습니다.
 - 경고 기준(CI를 실패시키지 않음): 팩 모듈 300줄, 팩 `_tools.py` 150줄, 팩 안 한 폴더에 이름 앞부분이 다른 모듈·폴더 8종. 경고가 나오면 주제를 나누거나 영역 폴더로 묶습니다(10절).
@@ -313,7 +314,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - `_tools.py`는 모델이 쓰는 도구 함수만 둡니다.
   - 도구 함수는 `async def <동사>_<주제>`이고, 주제 모듈의 동기 함수를 부릅니다.
   - 결과는 `json_value(...)`, 그 목록, 또는 문자열로 돌려줍니다. 금액과 수는 문자열로 내보냅니다.
-- 도구는 `__init__.py`에서 `pack.tool(name="<주제>.<동사>")(_tools.<동사>_<주제>)`로 등록합니다. 팩 이름은 앞에 자동으로 붙습니다.
+- 도구는 `_pack.py`에서 `pack.tool(name="<주제>.<동사>")(_tools.<동사>_<주제>)`로 등록합니다. 팩 이름은 앞에 자동으로 붙습니다.
 - 블록은 `@pack.block(role="<팩>.<주제>.<동사>")`로 등록합니다. role에는 팩 이름까지 적습니다.
 - `_tools.py`의 docstring은 모델이 읽는 도구 설명입니다. 받는 값, 돌려주는 값, 값의 형식을 적습니다.
 
@@ -646,7 +647,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | 테스트 | 검사하는 것 |
 |---|---|
 | `test_project_public_surface.py` | `__all__`이 있는 모든 코어·팩 모듈의 공개 이름, 인자 이름·종류·기본값 유무, 팩의 도구·블록·검사·agent, Profile 설정이 `public_surface.json`과 같음. 새 모듈이나 바뀐 이름은 실패. `MOTIF_UPDATE_PUBLIC_SURFACE=1`로 갱신 |
-| `test_project_packaging.py` | `py.typed`가 있음. `motif/`·`motif/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩 목록이 정해진 그룹·이름 목록과 같음. 루트 wheel의 `packages`가 `src/motif`와 모든 팩의 `src/motif`, `dev-mode-dirs`가 그 부모 폴더, sdist의 `only-include`가 `packs/_shared`와 모든 팩 폴더를 담음. `mypy_path`에 모든 팩의 `src`. 팩 폴더의 `pyproject.toml`은 `[tool.pytest.ini_options]`와 `[tool.motif]`(`shared`, `packs`)만 두고 `LICENSE`가 없으며, README와 `__init__.py`, `py.typed`, 테스트를 가짐. 코어는 팩마다 그 팩의 서드파티 의존성만 담은 extra(`integration` 팩은 `httpx2>=2,<3`, pdf는 `pypdf[crypto]>=7.3.1,<8`, 나머지는 빈 목록)를 두고, 아래층 팩 extra를 포함하며, `all`은 그 합집합이고 dev 그룹에도 있음. entry point `motif.packs`는 모든 팩. uv workspace가 없고 uv source는 `motif-viewer`뿐. 런타임 의존성은 `motif-viewer>=0.2,<0.3`뿐, 모든 코어의 `pip install '` 설치 안내가 모두 `pip install 'motif-agent[`를 담음(`INSTALL_HINT`의 나머지 문장은 리뷰로 봄) |
+| `test_project_packaging.py` | `py.typed`가 있음. `motif/`·`motif/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩 목록이 정해진 그룹·이름 목록과 같음. 루트 wheel의 `packages`가 `src/motif`와 모든 팩의 `src/motif`, `dev-mode-dirs`가 그 부모 폴더, sdist의 `only-include`가 `packs/_shared`와 모든 팩 폴더를 담음. `mypy_path`에 모든 팩의 `src`. 팩 폴더의 `pyproject.toml`은 `[tool.pytest.ini_options]`와 `[tool.motif]`(`shared`, `packs`)만 두고 `LICENSE`가 없으며, README와 `__init__.py`, `py.typed`, 테스트를 가짐. 코어는 팩마다 그 팩의 서드파티 의존성만 담은 extra(`integration` 팩은 `httpx2>=2,<3`, pdf는 `pypdf[crypto]>=7.3.1,<8`, 나머지는 빈 목록)를 두고, 아래층 팩 extra를 포함하며, `all`은 그 합집합이고 dev 그룹에도 있음. entry point `motif.packs`는 모든 팩. uv workspace가 없고 uv source는 `motif-viewer`뿐. 런타임 의존성은 `motif-viewer>=0.2,<0.3`뿐, 모든 코어의 `pip install '` 설치 안내가 모두 `pip install 'motif-agent[`를 담음(`INSTALL_HINT`의 나머지 문장은 리뷰로 봄). 팩 모듈마다 새 프로세스에서 혼자 import되고, `_pack`·`_blocks`와 그것을 import하는 모듈 말고는 `motif.agent.app`을 불러오지 않음 |
 | `test_project_data_compatibility.py` | 0.1.1의 효과 저널과 감사 로그(`fixtures/v0_1_1/`)를 지금 버전이 읽고, 복구하고, 이어 씀 |
 | `test_project_quick_start.py` | README 두 개의 Quick Start가 실행되고 바로 아래 출력과 같은 내용을 출력함. 두 언어의 코드가 같음 |
 | `test_project_readme_examples.py` | README 그림 경로가 실제 파일을 가리킴. 아키텍처 그림은 README마다 2개, script·image·foreignObject가 없는 SVG |
@@ -699,7 +700,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 ### 14.12 `scripts/new_pack.py`가 만드는 것
 
 - 이름과 그룹은 `Pack(...)`으로 검사합니다. 이미 있는 팩, 코어 extra나 entry point와 같은 이름, 표준 블록 이름은 거부합니다.
-- 배포본을 만들지 않습니다. 생성하는 파일: `pyproject.toml`(pytest 설정만), README, `__init__.py`, `py.typed`, `tests/test_<팩>_tools.py`(이름·그룹·라이선스·언어·지역 선언과 빈 도구 목록 검사)
+- 배포본을 만들지 않습니다. 생성하는 파일: `pyproject.toml`(pytest 설정만), README, 지연 로딩 `__init__.py`, `_pack.py`, `py.typed`, `tests/test_<팩>_tools.py`(이름·그룹·라이선스·언어·지역 선언과 빈 도구 목록 검사)
   - README 첫 줄은 기존 팩과 같은 꼴입니다: `<title> <그룹> pack for motif-agent: <summary>`(`--title`, `--summary`, 한 줄).
   - `language` 팩은 `languages=["<팩>"]`, `locale` 팩은 `locales=["<팩 대문자>"]`와 `--languages`로 받은 `languages`를 적습니다(`locale` 팩은 `--languages`가 필수).
   - `locale`·`domain`·`governance` 팩에는 `glossary.py`와 그 테스트도 만듭니다.

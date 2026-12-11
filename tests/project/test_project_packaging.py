@@ -1,3 +1,6 @@
+import json
+import subprocess
+import sys
 import tomllib
 from importlib.metadata import entry_points
 from importlib.resources import files
@@ -138,3 +141,43 @@ def test_every_install_hint_names_this_distribution() -> None:
     ]
     assert hints
     assert all("pip install 'motif-agent[" in hint for hint in hints)
+
+
+IMPORT_EACH = """
+import importlib, json, sys
+found = {}
+for name in sys.argv[1:]:
+    for loaded in [m for m in sys.modules if m == "motif" or m.startswith("motif.")]:
+        del sys.modules[loaded]
+    try:
+        importlib.import_module(name)
+    except Exception as error:
+        found[name] = f"{type(error).__name__}: {error}"
+    else:
+        found[name] = "motif.agent.app" in sys.modules
+print(json.dumps(found))
+"""
+
+
+def pack_modules(pack: workspace.PackProject) -> dict[str, bool]:
+    """Each module of the pack, and whether it registers on the Pack and so may load the app."""
+    found: dict[str, bool] = {}
+    for path in sorted(pack.source.rglob("*.py")):
+        parts = path.relative_to(pack.motif.parent).with_suffix("").parts
+        name = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+        source = path.read_text(encoding="utf-8")
+        registering = f"motif.packs.{pack.name}._pack import" in source
+        found[name] = path.stem in {"_pack", "_blocks"} or registering
+    return found
+
+
+@pytest.mark.parametrize("pack", PACKS, ids=lambda pack: pack.name)
+def test_each_pack_module_imports_alone_and_only_registration_loads_the_app(
+    pack: workspace.PackProject,
+) -> None:
+    modules = pack_modules(pack)
+    command = [sys.executable, "-c", IMPORT_EACH, *modules]
+    found = json.loads(subprocess.run(command, check=True, capture_output=True, text=True).stdout)
+    assert {name: result for name, result in found.items() if isinstance(result, str)} == {}
+    assert [name for name, app in found.items() if app and not modules[name]] == []
+    assert found[f"motif.packs.{pack.name}"] is False

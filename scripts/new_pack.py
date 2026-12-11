@@ -40,11 +40,38 @@ The pack ships inside `motif-agent`; the `{name}` extra adds only the third-part
 
 INIT = '''"""The {name} pack."""
 
+from importlib import import_module
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from motif.packs.{name}._pack import pack as pack
+
+EXPORTS: MappingProxyType[str, tuple[str, str | None]] = MappingProxyType(
+    {{
+        "pack": ("motif.packs.{name}._pack", "pack"),
+    }}
+)
+
+__all__ = ["pack"]
+
+
+def __getattr__(name: str) -> Any:
+    """Load a public name on first use, so importing one module does not load the app."""
+    if name not in EXPORTS:
+        raise AttributeError(f"module {{__name__!r}} has no attribute {{name!r}}")
+    module, attribute = EXPORTS[name]
+    found = import_module(module)
+    value = found if attribute is None else getattr(found, attribute)
+    globals()[name] = value
+    return value
+'''
+
+PACK = '''"""The {name} pack: its Pack and tools."""
+
 from motif.agent.app.pack import Pack
 
 pack = Pack("{name}", group="{group}"{codes}, license="Apache-2.0")
-
-__all__ = ["pack"]
 '''
 
 SHARED = """pythonpath = ["tests/shared"]
@@ -200,6 +227,7 @@ def scaffold(
     (project / "pyproject.toml").write_text(settings, encoding="utf-8")
     (project / "README.md").write_text(README.format(**fields), encoding="utf-8")
     (source / "__init__.py").write_text(INIT.format(**fields), encoding="utf-8")
+    (source / "_pack.py").write_text(PACK.format(**fields), encoding="utf-8")
     (source / "py.typed").write_text("", encoding="utf-8")
     (project / "tests" / f"test_{name}_tools.py").write_text(TEST.format(**fields), "utf-8")
     if group in GLOSSARY_GROUPS:

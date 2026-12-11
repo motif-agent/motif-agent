@@ -10,6 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PACK_PROJECTS = "packs/*/*"
 CORE_SOURCE = Path("src") / "motif"
 SHARED = Path("packs") / "_shared"
+SHARED_MOTIF = SHARED / "src" / "motif"
+SHARED_SOURCE = SHARED_MOTIF / "packs" / "_shared"
 GLOSSARY_GROUPS = frozenset({"locale", "domain", "governance"})
 
 
@@ -66,8 +68,10 @@ def pack_projects(root: Path = ROOT) -> tuple[PackProject, ...]:
 
 
 def motif_roots(root: Path = ROOT, core: Path | None = None) -> tuple[Path, ...]:
-    """Every folder that holds a part of the motif namespace, the core first."""
-    return (root / CORE_SOURCE if core is None else core, *(p.motif for p in pack_projects(root)))
+    """Every folder that holds a part of the motif namespace: the core, the packs, shared code."""
+    found = (root / CORE_SOURCE if core is None else core, *(p.motif for p in pack_projects(root)))
+    shared = root / SHARED_MOTIF
+    return (*found, shared) if shared.is_dir() else found
 
 
 def pack_sources(root: Path = ROOT) -> tuple[tuple[str, Path], ...]:
@@ -76,16 +80,15 @@ def pack_sources(root: Path = ROOT) -> tuple[tuple[str, Path], ...]:
 
 
 def pack_code(root: Path = ROOT) -> tuple[Path, ...]:
-    """Every folder of pack source: each pack's, then packs/_shared/code that packs link to."""
-    shared = root / SHARED / "code"
+    """Every folder of pack source: each pack's, then the shared code, motif.packs._shared."""
+    shared = root / SHARED_SOURCE
     folders = tuple(source for _, source in pack_sources(root))
     return (*folders, shared) if shared.is_dir() else folders
 
 
 def shared_links(project: PackProject, root: Path = ROOT) -> dict[Path, Path]:
-    """Each link a pack that uses packs/_shared keeps, and the shared folder it points to."""
-    shared = root / SHARED
-    return {project.source / "_shared": shared / "code", project.tests / "shared": shared / "tests"}
+    """The link to the shared test helpers that a pack using packs/_shared keeps."""
+    return {project.tests / "shared": root / SHARED / "tests"}
 
 
 def link_shared(project: PackProject, root: Path = ROOT) -> None:

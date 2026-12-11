@@ -1,9 +1,10 @@
 import asyncio
 from typing import Any
 
+from motif.packs._shared.archive import decoded
+
 from motif.agent.sdk import json_value
 from motif.packs.pptx import slide, table, text
-from motif.packs.pptx._shared.archive import decoded
 
 MODULE = "packs/pptx/_tools.py"
 

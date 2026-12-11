@@ -5,9 +5,10 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from xml.etree.ElementTree import Element
 
+from motif.packs._shared.archive import Archive, local
+
 from motif.packs.pptx import _presentation
 from motif.packs.pptx._presentation import child, children
-from motif.packs.pptx._shared.archive import Archive, local
 
 MODULE = "packs/pptx/slide.py"
 MAX_DEPTH = 32

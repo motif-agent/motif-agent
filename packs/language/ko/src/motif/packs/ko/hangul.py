@@ -2,7 +2,7 @@
 
 from types import MappingProxyType
 
-from motif.packs.ko._shared.limits import running_text
+from motif.packs._shared.limits import running_text
 
 MODULE = "packs/ko/hangul.py"
 FIRST_SYLLABLE = 0xAC00

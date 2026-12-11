@@ -5,12 +5,13 @@ from collections.abc import Callable, Mapping
 from datetime import date, timedelta
 from types import MappingProxyType
 
+from motif.packs._shared.counts import whole_count
+from motif.packs._shared.dates import MONTHS_PER_YEAR, day_in_month, in_week, shifted
+from motif.packs._shared.digits import ascii_digits
+from motif.packs._shared.limits import resolve_text
+from motif.packs._shared.text import one_of
+
 from motif.packs.en import number
-from motif.packs.en._shared.counts import whole_count
-from motif.packs.en._shared.dates import MONTHS_PER_YEAR, day_in_month, in_week, shifted
-from motif.packs.en._shared.digits import ascii_digits
-from motif.packs.en._shared.limits import resolve_text
-from motif.packs.en._shared.text import one_of
 
 MODULE = "packs/en/date.py"
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")

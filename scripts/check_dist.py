@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from set_version import version_problems
-from workspace import ROOT, SHARED, PackProject, pack_projects
+from workspace import ROOT, SHARED, SHARED_MOTIF, SHARED_SOURCE, PackProject, pack_projects
 
 CORE_NAME = "motif-agent"
 STEM = "motif_agent"
@@ -113,7 +113,7 @@ def artifacts(dist: Path, version: str) -> tuple[Path, Path]:
 
 
 def files_under(tree: Path) -> Iterator[Path]:
-    """Every file below ``tree``, following linked folders such as a pack's ``_shared``."""
+    """Every file below ``tree``, following linked folders such as a pack's ``tests/shared``."""
     for folder, _, names in os.walk(tree, followlinks=True):
         for name in names:
             path = Path(folder) / name
@@ -122,9 +122,11 @@ def files_under(tree: Path) -> Iterator[Path]:
 
 
 def wheel_files(root: Path = ROOT, packs: Iterable[PackProject] | None = None) -> set[str]:
-    """What the wheel must hold: motif/agent/ and every pack's motif/packs/<name>/."""
+    """What the wheel must hold: motif/agent/, each pack's motif/packs/<name>/, the shared code."""
     sources = root / "src"
     found = {path.relative_to(sources).as_posix() for path in files_under(sources / "motif")}
+    shared = root / SHARED_MOTIF
+    found |= {path.relative_to(shared.parent).as_posix() for path in files_under(shared)}
     for project in pack_projects(root) if packs is None else packs:
         found |= {
             path.relative_to(project.directory / "src").as_posix()
@@ -134,7 +136,7 @@ def wheel_files(root: Path = ROOT, packs: Iterable[PackProject] | None = None) -
 
 
 def pack_prefixes(packs: Iterable[PackProject]) -> tuple[str, ...]:
-    return tuple(f"motif/packs/{project.name}/" for project in packs)
+    return (*(f"motif/packs/{project.name}/" for project in packs), "motif/packs/_shared/")
 
 
 def check_wheel(wheel: Path, meta: dict[str, Any], version: str, root: Path = ROOT) -> None:
@@ -225,7 +227,7 @@ def _normalized(requirement: str) -> str:
 def sdist_files(root: Path = ROOT) -> list[str]:
     """What the sdist must hold: the required files, every source and every test module."""
     names = [*SDIST_REQUIRED]
-    trees = [root / "src" / "motif", root / SHARED / "code"]
+    trees = [root / "src" / "motif", root / SHARED_SOURCE]
     tests = [root / "tests", root / SHARED / "tests"]
     for project in pack_projects(root):
         names += [

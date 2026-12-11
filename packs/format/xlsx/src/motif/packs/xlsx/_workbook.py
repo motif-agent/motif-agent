@@ -5,9 +5,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from xml.etree.ElementTree import Element
 
+from motif.packs._shared.archive import Archive, local
+from motif.packs._shared.package import Package, relation_id
+
 from motif.packs.xlsx._dates import BUILT_IN, Kind, kind
-from motif.packs.xlsx._shared.archive import Archive, local
-from motif.packs.xlsx._shared.package import Package, relation_id
 
 MODULE = "packs/xlsx/_workbook.py"
 MAIN_TYPES = frozenset(

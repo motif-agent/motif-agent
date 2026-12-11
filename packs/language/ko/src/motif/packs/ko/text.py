@@ -3,9 +3,10 @@
 import re
 import unicodedata
 
+from motif.packs._shared.limits import running_text
+
 from motif.agent.blocks.normalize import STEPS as STANDARD_STEPS
 from motif.agent.blocks.normalize import NormalizeStep
-from motif.packs.ko._shared.limits import running_text
 
 MODULE = "packs/ko/text.py"
 COMPATIBILITY_JAMO = re.compile("[\u3130-\u318f]+")

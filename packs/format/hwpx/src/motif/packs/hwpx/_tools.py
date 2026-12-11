@@ -1,7 +1,8 @@
 import asyncio
 
+from motif.packs._shared.archive import decoded
+
 from motif.packs.hwpx import table, text
-from motif.packs.hwpx._shared.archive import decoded
 
 MODULE = "packs/hwpx/_tools.py"
 

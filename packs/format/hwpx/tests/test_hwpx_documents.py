@@ -5,6 +5,7 @@ import tracemalloc
 import zipfile
 
 import pytest
+from motif.packs._shared import archive as bounded
 
 from motif.agent.blocks import document
 from motif.agent.blocks.document import MAX_PAGE_CHARS, MAX_PAGES
@@ -12,7 +13,6 @@ from motif.agent.sdk import Runtime
 from motif.packs import hwpx
 from motif.packs.hwpx import HwpxParser, _archive, _body, table, text
 from motif.packs.hwpx import parser as hwpx_parser
-from motif.packs.hwpx._shared import archive as bounded
 from motif.packs.hwpx.parser import MEDIA_TYPES
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"

@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Any
 
-from motif.packs.kosis._shared.checks import is_count
+from motif.packs._shared.checks import is_count
 
 MODULE = "packs/kosis/response.py"
 INVALID = "invalid"

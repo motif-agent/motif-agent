@@ -5,6 +5,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
+from motif.packs._shared import pages
+
 from motif.agent.blocks.document import (
     MAX_PAGE_CHARS,
     MAX_PAGES,
@@ -13,7 +15,6 @@ from motif.agent.blocks.document import (
     Parsing,
 )
 from motif.packs.docx import _walk, body
-from motif.packs.docx._shared import pages
 
 MODULE = "packs/docx/parser.py"
 MEDIA_TYPES = frozenset(

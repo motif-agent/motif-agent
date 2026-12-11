@@ -6,7 +6,7 @@ from decimal import Decimal
 from types import MappingProxyType
 from typing import Any
 
-from motif.packs.ecos._shared.checks import is_count
+from motif.packs._shared.checks import is_count
 
 MODULE = "packs/ecos/response.py"
 INVALID = "invalid"

@@ -8,8 +8,9 @@ from decimal import Decimal
 from types import MappingProxyType
 from xml.etree.ElementTree import Element
 
+from motif.packs._shared.archive import Archive
+
 from motif.packs.xlsx import _dates, _references, _workbook
-from motif.packs.xlsx._shared.archive import Archive
 from motif.packs.xlsx._workbook import Book, child, children, rich_text, unescaped
 
 MODULE = "packs/xlsx/sheet.py"

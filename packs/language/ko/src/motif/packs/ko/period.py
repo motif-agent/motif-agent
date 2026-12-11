@@ -5,11 +5,12 @@ from collections.abc import Iterator
 from types import MappingProxyType
 from typing import NoReturn
 
+from motif.packs._shared.counts import whole_count
+from motif.packs._shared.limits import value_text
+from motif.packs._shared.text import one_of
+
 from motif.agent.contracts import ParsedPeriod
 from motif.packs.ko import number
-from motif.packs.ko._shared.counts import whole_count
-from motif.packs.ko._shared.limits import value_text
-from motif.packs.ko._shared.text import one_of
 
 MODULE = "packs/ko/period.py"
 type Part = tuple[str, str, int]

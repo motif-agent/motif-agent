@@ -14,6 +14,12 @@ def declared(project: PackProject) -> bool:
 
 def problems(project: PackProject, root: Path) -> Iterator[str]:
     wanted = declared(project)
+    copy = project.source / "_shared"
+    if copy.exists() or copy.is_symlink():
+        yield (
+            f"{copy.relative_to(root).as_posix()}: shared code lives once in "
+            "motif.packs._shared; remove the pack's own copy or link"
+        )
     for link, target in shared_links(project, root).items():
         where, folder = link.relative_to(root).as_posix(), target.relative_to(root).as_posix()
         if not wanted:
@@ -43,7 +49,8 @@ def main() -> int:
         print(f"FAIL {problem}", file=sys.stderr)
     if not found:
         users = sorted(project.name for project in projects if declared(project))
-        print(f"ok  packs/_shared is linked, not copied, into {', '.join(users)}")
+        print(f"ok  packs/_shared/tests is linked into {', '.join(users)}")
+        print("ok  shared code ships once, as motif.packs._shared")
     return 1 if found else 0
 
 

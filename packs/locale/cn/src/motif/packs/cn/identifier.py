@@ -6,9 +6,10 @@ from datetime import date
 from types import MappingProxyType
 from typing import Literal, get_args
 
+from motif.packs._shared.digits import ascii_digits
+from motif.packs._shared.limits import running_text, value_text
+
 from motif.agent.contracts import Validation
-from motif.packs.cn._shared.digits import ascii_digits
-from motif.packs.cn._shared.limits import running_text, value_text
 
 MODULE = "packs/cn/identifier.py"
 Kind = Literal["resident", "credit"]

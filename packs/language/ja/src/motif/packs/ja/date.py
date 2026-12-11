@@ -6,12 +6,13 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from types import MappingProxyType
 
+from motif.packs._shared.counts import whole_count
+from motif.packs._shared.dates import day_in_month, in_week, shifted
+from motif.packs._shared.digits import ascii_digits
+from motif.packs._shared.limits import resolve_text
+from motif.packs._shared.text import one_of
+
 from motif.packs.ja import number
-from motif.packs.ja._shared.counts import whole_count
-from motif.packs.ja._shared.dates import day_in_month, in_week, shifted
-from motif.packs.ja._shared.digits import ascii_digits
-from motif.packs.ja._shared.limits import resolve_text
-from motif.packs.ja._shared.text import one_of
 
 MODULE = "packs/ja/date.py"
 

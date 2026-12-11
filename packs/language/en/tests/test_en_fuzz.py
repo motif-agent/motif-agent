@@ -2,10 +2,10 @@ from datetime import date
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from motif.packs._shared.digits import ascii_digits
 
 from motif.packs.en import date as dates
 from motif.packs.en import number
-from motif.packs.en._shared.digits import ascii_digits
 
 FUZZ = settings(max_examples=200, derandomize=True, database=None, deadline=None)
 PIECES = st.sampled_from(

@@ -4,8 +4,9 @@ import posixpath
 import re
 from xml.etree import ElementTree
 
+from motif.packs._shared.archive import Archive, local
+
 from motif.packs.hwpx import _body
-from motif.packs.hwpx._shared.archive import Archive, local
 
 MODULE = "packs/hwpx/_archive.py"
 MIMETYPE = "application/hwp+zip"

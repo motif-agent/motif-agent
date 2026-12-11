@@ -63,7 +63,7 @@ Pack이 표준 블록과 이어지는 방법:
 - 하지 않는 것:
   - 표준 블록의 상태를 바꾸거나 몽키패치하기
   - `motif.agent`의 `_`로 시작하는 내부 경로나 `__all__`에 없는 이름을 import하기 [CI]
-  - 코어를 `contracts`, `sdk`, `blocks`, `bridge` 밖에서 import하기 [CI]. 예외는 `motif.agent.app.pack`의 `Pack` 하나입니다. `core`는 커널 내부라 팩이 직접 쓰지 않습니다. 팩에 필요한 `core`의 기능은 `sdk`가 다시 내보내고(`json_value`, `json_object`, `strict_json`), 짧은 인자 검사는 `packs/_shared/code/checks.py`에 둡니다. 팩 테스트는 여기에 더해 앱 API(`motif.agent`, `motif.agent.app.pack`)를 쓸 수 있습니다 [CI].
+  - 코어를 `contracts`, `sdk`, `blocks`, `bridge` 밖에서 import하기 [CI]. 예외는 `motif.agent.app.pack`의 `Pack` 하나입니다. `core`는 커널 내부라 팩이 직접 쓰지 않습니다. 팩에 필요한 `core`의 기능은 `sdk`가 다시 내보내고(`json_value`, `json_object`, `strict_json`), 짧은 인자 검사는 공용 코드 `motif.packs._shared.checks`에 둡니다. 팩 테스트는 여기에 더해 앱 API(`motif.agent`, `motif.agent.app.pack`)를 쓸 수 있습니다 [CI].
   - `ctx`의 비공개 속성(`ctx._runtime` 등)에 접근하기
   - 코어(`motif.agent` 전체)의 문자열에 한글·한자·가나나 국가 전화 코드(`+82` 등)를 두기 [CI]. 독스트링, 주석, 전각·CJK 문장 부호는 검사하지 않습니다. 예외 목록(`ALLOWED`)은 비어 있고, 언어 자료가 아닌데 검사에 걸릴 때만 사유를 적어 추가합니다.
 - 승격과 강등:
@@ -126,7 +126,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
     - `glossary.py`: 원어 용어표. `locale`, `domain`, `governance` 팩에는 반드시 둡니다 [CI].
     - `_pack.py`: 주제 모듈이 `@pack.block`을 쓸 때 순환 import를 피하려고 Pack을 따로 정의하는 곳
   - 공개 모듈은 끝에 `__all__`을 두고, 비공개 모듈(`_walk.py`, `_archive.py`)은 `__all__`을 두지 않습니다.
-  - 여러 팩이 쓰는 언어·나라와 무관한 코드(날짜 계산, 정규식 조각, 숫자 접기)는 `packs/_shared/code/`에 한 벌만 둡니다 [CI]. 팩은 `pyproject.toml`에 `[tool.motif] shared = true`를 적고 `uv run python scripts/check_shared.py --link`로 링크를 만듭니다. 링크는 `motif/packs/<팩>/_shared`(코드)와 `tests/shared`(테스트) 두 개이고, 빌드할 때 실제 파일로 들어가므로 팩마다 자기 사본을 가집니다. 코어 API를 늘리지 않고, 팩끼리 의존하지도 않습니다. 공용 코드의 테스트는 `packs/_shared/tests/`에 두고, 각 팩의 테스트로 실행되어 팩 커버리지 100%에 들어갑니다.
+  - 여러 팩이 쓰는 언어·나라와 무관한 코드(날짜 계산, 정규식 조각, 숫자 접기, 인자 검사)는 `packs/_shared/src/motif/packs/_shared/`에 한 벌만 두고, wheel에도 `motif.packs._shared` 하나로 들어갑니다 [CI]. 팩은 `pyproject.toml`에 `[tool.motif] shared = true`를 적고 `from motif.packs._shared import limits`처럼 가져옵니다. 선언하지 않은 팩은 import할 수 없습니다 [CI]. 공용 코드는 코어 API를 늘리지 않고, 어떤 팩도 import하지 않습니다 [CI]. 공용 코드의 테스트와 테스트 도우미는 `packs/_shared/tests/`에 두고, `uv run python scripts/check_shared.py --link`가 만드는 `tests/shared` 링크로 각 팩의 테스트와 함께 실행됩니다. `scripts/test_pack.py`는 공용 코드를 쓰는 팩의 커버리지 100%에 `motif.packs._shared`도 넣습니다.
 - 경고 기준(CI를 실패시키지 않음): 팩 모듈 300줄, 팩 `_tools.py` 150줄, 팩 안 한 폴더에 이름 앞부분이 다른 모듈·폴더 8종. 경고가 나오면 주제를 나누거나 영역 폴더로 묶습니다(10절).
 - 함수가 50줄을 넘으면 나눌지 검토합니다. 인자가 6개를 넘으면 설정 객체로 묶습니다(팩 [CI] `PLR0913`, 3절).
 
@@ -279,7 +279,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - 외부 입력에는 크기·개수·깊이의 상한을 둡니다.
   - 상한은 `MAX_*` 상수로 두고, 공개 함수 입구에서 검사합니다.
-  - 언어·지역 팩의 텍스트 입력은 공통 기준을 따릅니다(`packs/_shared/code/limits.py`): 값 하나를 통째로 읽는 함수(`parse`, `resolve`, `validate`)는 256자, 긴 텍스트를 훑는 함수(`extract`, `detect`, `compose` 같은 변환)는 1,000,000자입니다. 입구에서 `value_text`·`running_text`로 검사하고, 넘으면 `ValueError`입니다. 날짜 `resolve`만은 넘는 입력을 모델에게 넘기도록 `None`을 돌려줍니다.
+  - 언어·지역 팩의 텍스트 입력은 공통 기준을 따릅니다(`motif.packs._shared.limits`): 값 하나를 통째로 읽는 함수(`parse`, `resolve`, `validate`)는 256자, 긴 텍스트를 훑는 함수(`extract`, `detect`, `compose` 같은 변환)는 1,000,000자입니다. 입구에서 `value_text`·`running_text`로 검사하고, 넘으면 `ValueError`입니다. 날짜 `resolve`만은 넘는 입력을 모델에게 넘기도록 `None`을 돌려줍니다.
   - 금액·코드처럼 형식이 정해진 도메인 필드는 더 짧은 자체 상한을 둘 수 있습니다(finance `MAX_TEXT`, dart `amount.MAX_TEXT`).
   - 바꿀 수 있는 상한은 `DEFAULT_*`를 기본값으로 하는 설정 객체에 두고, 만들 때 검사합니다.
 - 신뢰할 수 없는 텍스트에 쓰는 정규식은 선형 시간이어야 하고, 긴 적대적 입력 테스트를 둡니다(언어 팩은 `test_<팩>_limits.py`). 테스트는 절대 초가 아니라 입력을 8배로 늘렸을 때 CPU 시간이 몇 배 느는지를 같은 순간에 재서 확인합니다(`packs/_shared/tests/scaling.py`의 `text_growth`·`size_growth`, 저장소 테스트와 팩 테스트가 함께 씁니다). 병렬 부하에서도 결과가 흔들리지 않습니다.
@@ -558,16 +558,17 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ### 14.5.1 `scripts/check_shared.py`
 
-- `[tool.motif] shared = true`인 팩은 `src/motif/packs/<팩>/_shared` → `packs/_shared/code`, `tests/shared` → `packs/_shared/tests` 링크를 가져야 합니다. 링크가 없거나, 다른 곳을 가리키거나, 실제 폴더로 복사되어 있으면 실패합니다.
+- `[tool.motif] shared = true`인 팩은 `tests/shared` → `packs/_shared/tests` 링크를 가져야 합니다. 링크가 없거나, 다른 곳을 가리키거나, 실제 폴더로 복사되어 있으면 실패합니다.
+- 팩 소스 안에 `_shared` 폴더나 링크가 있으면 실패합니다. 공용 코드는 `motif.packs._shared` 한 곳에만 있습니다.
 - 선언하지 않은 팩에 링크가 있어도 실패합니다.
 - `--link`는 링크를 만들거나 고칩니다. 실제 파일이나 폴더는 지우지 않습니다.
 - pytest는 `packs/_shared`를 직접 모으지 않습니다(팩의 링크로만 실행).
-- hatchling은 빌드 한 번에 같은 폴더를 한 번만 담습니다. 그래서 sdist는 `only-include`에 팩 폴더를 하나씩 적어 팩마다 공용 코드의 실제 파일 사본을 담고, wheel은 팩마다 `packages`에 적어 같은 사본을 담습니다.
+- wheel은 `packages`의 `packs/_shared/src/motif`로 공용 코드를 한 번 담고, sdist는 `packs/_shared` 전체를 담습니다. 팩 테스트의 `tests/shared` 링크는 sdist에 실제 파일로 들어갑니다.
 - `make dist-check`는 링크를 따라가 배포본과 소스를 비교하고, sdist에 링크가 남아 있으면 실패합니다.
 
 ### 14.6 `scripts/check_style.py`
 
-14.6·14.7과 `vulture`의 "팩 소스"는 팩마다의 `src/motif/packs/<팩>`과 공용 코드 `packs/_shared/code`입니다. 공용 코드는 링크로 들어가 팩 폴더를 훑을 때는 보이지 않으므로 따로 한 번 검사합니다. `check_naming`·`check_boundary`는 공용 코드를 보지 않습니다. 공용 코드에는 공개 이름이 없고, 표준 라이브러리만 import하는 것은 리뷰로 봅니다.
+14.6·14.7과 `vulture`의 "팩 소스"는 팩마다의 `src/motif/packs/<팩>`과 공용 코드 `packs/_shared/src/motif/packs/_shared`입니다. `check_boundary`는 공용 코드에도 팩의 import 규칙을 적용하고, 공용 코드가 팩을 import하지 않는지 봅니다. `check_naming`은 공용 코드를 보지 않습니다. 공용 코드에는 공개 이름이 없습니다.
 
 | 규칙 | 범위 | 결과 |
 |---|---|---|
@@ -702,7 +703,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - README 첫 줄은 기존 팩과 같은 꼴입니다: `<title> <그룹> pack for motif-agent: <summary>`(`--title`, `--summary`, 한 줄).
   - `language` 팩은 `languages=["<팩>"]`, `locale` 팩은 `locales=["<팩 대문자>"]`와 `--languages`로 받은 `languages`를 적습니다(`locale` 팩은 `--languages`가 필수).
   - `locale`·`domain`·`governance` 팩에는 `glossary.py`와 그 테스트도 만듭니다.
-- `--shared`는 `pyproject.toml`에 `[tool.motif] shared = true`를 적고 `check_shared.py --link`와 같은 두 링크(`src/motif/packs/<팩>/_shared` → `packs/_shared/code`, `tests/shared` → `packs/_shared/tests`)를 만듭니다.
+- `--shared`는 `pyproject.toml`에 `[tool.motif] shared = true`를 적고 `check_shared.py --link`와 같은 링크(`tests/shared` → `packs/_shared/tests`)를 만듭니다.
 - 루트 `pyproject.toml`에 빈 extra(`<팩> = []`, `all` 앞), entry point, wheel `packages`와 `dev-mode-dirs`, sdist `only-include`, `mypy_path`를 더하고 `uv lock`, `uv sync`를 실행합니다(`--no-lock`이면 건너뜀). 서드파티 의존성은 직접 extra와 `all`에 적습니다.
 
 ## 15. 알려진 예외

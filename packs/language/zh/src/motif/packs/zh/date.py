@@ -5,11 +5,12 @@ from collections.abc import Callable, Mapping
 from datetime import date, timedelta
 from types import MappingProxyType
 
+from motif.packs._shared.counts import whole_count
+from motif.packs._shared.dates import day_in_month, in_week, shifted
+from motif.packs._shared.limits import resolve_text
+from motif.packs._shared.text import one_of
+
 from motif.packs.zh import number
-from motif.packs.zh._shared.counts import whole_count
-from motif.packs.zh._shared.dates import day_in_month, in_week, shifted
-from motif.packs.zh._shared.limits import resolve_text
-from motif.packs.zh._shared.text import one_of
 
 MODULE = "packs/zh/date.py"
 DAY_WORDS = MappingProxyType(

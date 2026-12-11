@@ -10,13 +10,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
-from workspace import ROOT, PackProject, pack_projects
+from workspace import ROOT, SHARED_SOURCE, PackProject, pack_projects
 
 SOURCE = ROOT / "src" / "motif"
 CORE = SOURCE / "agent"
 CORE_TESTS = ROOT / "tests"
 CORE_PACKAGE = "motif.agent"
 PACKS_PACKAGE = "motif.packs"
+SHARED_PACK = frozenset({"_shared"})
 PACK_PARTS = frozenset({"contracts", "sdk", "blocks", "bridge"})
 PACK_NAMES = frozenset({("motif.agent.app.pack", "Pack")})
 PACK_TEST_MODULES = frozenset({"motif.agent", "motif.agent.app.pack"})
@@ -365,7 +366,7 @@ def problems() -> list[str]:
         found.append("packs: the core holds no pack; a pack lives in packs/<group>/<pack>/")
     projects = pack_projects(ROOT)
     for project in projects:
-        allowed = lower_layers(project, projects)
+        allowed = lower_layers(project, projects) | (SHARED_PACK if project.shared else frozenset())
         found += declared_problems(project, projects)
         for path, module in modules(project.source):
             found += import_problems(path, module, project.name, allowed=allowed)
@@ -377,6 +378,17 @@ def problems() -> list[str]:
             found += pack_test_problems(path, module, project.name, allowed=allowed)
             found += public_problems(path, module, project.name)
             found += pack_part_problems(path, module, project.name, tests=True)
+    found += shared_problems(ROOT / SHARED_SOURCE)
+    return found
+
+
+def shared_problems(shared: Path) -> list[str]:
+    """The shared code keeps the pack rules and imports no pack."""
+    found: list[str] = []
+    for path, module in modules(shared) if shared.is_dir() else ():
+        found += import_problems(path, module, "_shared")
+        found += public_problems(path, module, "_shared")
+        found += pack_part_problems(path, module, "_shared", tests=False)
     return found
 
 

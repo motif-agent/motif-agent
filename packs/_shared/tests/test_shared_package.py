@@ -1,9 +1,9 @@
-import importlib
-from pathlib import Path
 from typing import Any
 from xml.etree.ElementTree import Element
 
 import pytest
+from motif.packs._shared import archive as shared
+from motif.packs._shared import package as opc
 
 from package_support import (
     STRICT_RELATIONSHIP,
@@ -13,9 +13,6 @@ from package_support import (
     relationships,
 )
 
-PACK = Path(__file__).parents[2].name
-shared = importlib.import_module(f"motif.packs.{PACK}._shared.archive")
-opc = importlib.import_module(f"motif.packs.{PACK}._shared.package")
 MAIN_TYPE = "application/vnd.example.main+xml"
 ACCEPTED = frozenset({MAIN_TYPE})
 

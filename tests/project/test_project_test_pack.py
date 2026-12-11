@@ -38,12 +38,13 @@ def test_a_pack_is_tested_with_only_its_own_extra_and_the_other_packs_refused() 
     names = [project.name for project in workspace.pack_projects(ROOT)]
     ko = test_pack.plan(test_pack.find("ko", ROOT), ROOT)
     assert ko == {
-        "allowed": ["ko"],
+        "allowed": ["_shared", "ko"],
         "others": sorted(set(names) - {"ko"}),
         "foreign": ["httpx2", "pypdf"],
     }
     assert test_pack.plan(test_pack.find("pdf", ROOT), ROOT)["foreign"] == ["httpx2"]
     assert test_pack.plan(test_pack.find("dart", ROOT), ROOT)["foreign"] == ["pypdf"]
+    assert test_pack.plan(test_pack.find("business", ROOT), ROOT)["allowed"] == ["business"]
 
 
 def test_the_guard_refuses_a_pack_outside_the_allowed_ones(monkeypatch: pytest.MonkeyPatch) -> None:

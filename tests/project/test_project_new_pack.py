@@ -161,10 +161,8 @@ def test_a_shared_pack_sets_the_flag_and_links_the_shared_code(
     assert settings["tool"]["motif"] == {"shared": True}
     assert settings["tool"]["pytest"]["ini_options"]["pythonpath"] == ["tests/shared"]
     shared = copy / "packs" / "_shared"
-    links = {
-        project / "src" / "motif" / "packs" / "sw" / "_shared": shared / "code",
-        project / "tests" / "shared": shared / "tests",
-    }
+    assert not (project / "src" / "motif" / "packs" / "sw" / "_shared").exists()
+    links = {project / "tests" / "shared": shared / "tests"}
     for link, target in links.items():
         assert link.is_symlink() and link.resolve() == target.resolve()
         assert not link.readlink().is_absolute()

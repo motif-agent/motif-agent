@@ -1,7 +1,8 @@
 """The body of a DOCX document in reading order: paragraphs with their style, and tables."""
 
+from motif.packs._shared.archive import Archive
+
 from motif.packs.docx import _document, _walk
-from motif.packs.docx._shared.archive import Archive
 from motif.packs.docx._walk import Block, ListItem, Paragraph
 
 MODULE = "packs/docx/body.py"

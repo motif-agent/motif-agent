@@ -44,17 +44,17 @@ def test_motif_and_motif_packs_stay_shared_namespace_packages() -> None:
 
 def test_the_wheel_the_editable_install_and_the_sdist_take_every_pack() -> None:
     wheel = TARGETS["wheel"]
-    assert wheel["packages"][0] == "src/motif"
-    assert sorted(wheel["packages"][1:]) == sorted(f"{folder(p)}/src/motif" for p in PACKS)
+    assert wheel["packages"][:2] == ["src/motif", "packs/_shared/src/motif"]
+    assert sorted(wheel["packages"][2:]) == sorted(f"{folder(p)}/src/motif" for p in PACKS)
     assert wheel["dev-mode-dirs"] == [path.removesuffix("/motif") for path in wheel["packages"]]
     included = TARGETS["sdist"]["only-include"]
     assert "include" not in TARGETS["sdist"]
     assert [item for item in included if item.startswith("packs/")] == [
         "packs/_shared",
-        *(path.removesuffix("/src/motif") for path in wheel["packages"][1:]),
+        *(path.removesuffix("/src/motif") for path in wheel["packages"][2:]),
     ]
     mypy = PROJECT["tool"]["mypy"]["mypy_path"]
-    assert {f"{folder(p)}/src" for p in PACKS} <= set(mypy)
+    assert {"packs/_shared/src", *(f"{folder(p)}/src" for p in PACKS)} <= set(mypy)
 
 
 def test_the_workspace_holds_the_packs_in_their_groups() -> None:

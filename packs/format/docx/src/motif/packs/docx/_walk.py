@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from xml.etree.ElementTree import Element
 
+from motif.packs._shared.archive import local
+
 from motif.packs.docx._document import (
     Document,
     child,
@@ -16,7 +18,6 @@ from motif.packs.docx._document import (
     resolved,
     value,
 )
-from motif.packs.docx._shared.archive import local
 
 MODULE = "packs/docx/_walk.py"
 MAX_DEPTH = 32

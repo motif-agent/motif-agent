@@ -4,9 +4,10 @@ import re
 import unicodedata
 from types import MappingProxyType
 
+from motif.packs._shared.limits import running_text
+
 from motif.agent.blocks.normalize import STEPS as STANDARD_STEPS
 from motif.agent.blocks.normalize import NormalizeStep
-from motif.packs.ja._shared.limits import running_text
 
 MODULE = "packs/ja/text.py"
 SOUND_MARKS = MappingProxyType({"゛": "゙", "゜": "゚"})

@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from xml.etree.ElementTree import Element
 
-from motif.packs.docx._shared.archive import Archive, local
-from motif.packs.docx._shared.package import Package
+from motif.packs._shared.archive import Archive, local
+from motif.packs._shared.package import Package
 
 MODULE = "packs/docx/_document.py"
 MAIN_TYPES = frozenset(

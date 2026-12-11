@@ -2,9 +2,10 @@
 
 import re
 
+from motif.packs._shared.digits import ascii_digits
+from motif.packs._shared.limits import value_text
+
 from motif.agent.contracts import Validation
-from motif.packs.us._shared.digits import ascii_digits
-from motif.packs.us._shared.limits import value_text
 
 MODULE = "packs/us/routing.py"
 SEPARATORS = re.compile(r"[-－\s]")

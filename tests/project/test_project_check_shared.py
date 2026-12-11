@@ -45,7 +45,7 @@ def test_the_repository_passes() -> None:
 
 def fake_pack(tmp_path: Path, setting: str) -> Path:
     shared = tmp_path / "packs" / "_shared"
-    (shared / "code").mkdir(parents=True)
+    (shared / "src" / "motif" / "packs" / "_shared").mkdir(parents=True)
     (shared / "tests").mkdir()
     pack = tmp_path / "packs" / "language" / "xx"
     (pack / "src" / "motif" / "packs" / "xx").mkdir(parents=True)
@@ -65,22 +65,26 @@ def found(tmp_path: Path) -> list[str]:
 def test_missing_links_are_reported_and_link_creates_relative_ones(tmp_path: Path) -> None:
     pack = fake_pack(tmp_path, "shared = true")
     assert [p.split(": ")[1] for p in found(tmp_path)] == [
-        "must be a link to packs/_shared/code; run --link",
         "must be a link to packs/_shared/tests; run --link",
     ]
     for project in checker.pack_projects(tmp_path):
         checker.link(project, tmp_path)
     assert found(tmp_path) == []
-    code = pack / "src/motif/packs/xx/_shared"
-    assert code.is_symlink() and not os.path.isabs(os.readlink(code))
+    helpers = pack / "tests/shared"
+    assert helpers.is_symlink() and not os.path.isabs(os.readlink(helpers))
+    assert not (pack / "src/motif/packs/xx/_shared").exists()
 
 
-def test_a_copied_folder_and_an_undeclared_link_fail(tmp_path: Path) -> None:
+def test_a_pack_copy_of_the_shared_code_and_an_undeclared_link_fail(tmp_path: Path) -> None:
     pack = fake_pack(tmp_path, "shared = true")
     (pack / "src/motif/packs/xx/_shared").mkdir()
     for project in checker.pack_projects(tmp_path):
         checker.link(project, tmp_path)
-    assert any("_shared: must be a link" in p for p in found(tmp_path))
+    assert found(tmp_path) == [
+        "packs/language/xx/src/motif/packs/xx/_shared: shared code lives once in "
+        "motif.packs._shared; remove the pack's own copy or link"
+    ]
+    (pack / "src/motif/packs/xx/_shared").rmdir()
     (pack / "pyproject.toml").write_text("[tool.motif]\n", "utf-8")
     assert any("does not set [tool.motif] shared" in p for p in found(tmp_path))
 
@@ -89,7 +93,7 @@ def test_the_pack_checks_scan_the_shared_code_once_beside_every_pack() -> None:
     import workspace
 
     folders = workspace.pack_code(ROOT)
-    shared = ROOT / "packs" / "_shared" / "code"
+    shared = ROOT / "packs" / "_shared" / "src" / "motif" / "packs" / "_shared"
     assert folders[-1] == shared
     assert folders[:-1] == tuple(source for _, source in workspace.pack_sources(ROOT))
     assert not any(

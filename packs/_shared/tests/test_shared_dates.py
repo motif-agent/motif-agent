@@ -1,11 +1,7 @@
-import importlib
 from datetime import date
-from pathlib import Path
 
 import pytest
-
-PACK = Path(__file__).parents[2].name
-dates = importlib.import_module(f"motif.packs.{PACK}._shared.dates")
+from motif.packs._shared import dates
 
 
 @pytest.mark.parametrize(

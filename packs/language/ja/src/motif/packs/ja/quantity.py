@@ -3,9 +3,10 @@
 import unicodedata
 from types import MappingProxyType
 
+from motif.packs._shared.limits import value_text
+
 from motif.agent.contracts import ParsedQuantity
 from motif.packs.ja import number
-from motif.packs.ja._shared.limits import value_text
 
 MODULE = "packs/ja/quantity.py"
 UNITS = MappingProxyType(

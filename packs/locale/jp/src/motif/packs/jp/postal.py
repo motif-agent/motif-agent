@@ -3,9 +3,10 @@
 import re
 from dataclasses import dataclass
 
+from motif.packs._shared.digits import ascii_digits
+from motif.packs._shared.limits import running_text, value_text
+
 from motif.agent.contracts import Validation
-from motif.packs.jp._shared.digits import ascii_digits
-from motif.packs.jp._shared.limits import running_text, value_text
 
 MODULE = "packs/jp/postal.py"
 POSTAL_MARKS = ("〒", "〠", "〶")

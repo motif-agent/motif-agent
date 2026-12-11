@@ -96,12 +96,17 @@ def requirement_names(requirements: list[str]) -> set[str]:
 
 def plan(project: PackProject, root: Path = ROOT) -> dict[str, Any]:
     """The packs the tests may import, the others, and the requirements that must be absent."""
-    allowed = sorted({project.name, *project.packs})
+    allowed = sorted({project.name, *project.packs, *shared_code(project)})
     others = sorted(p.name for p in pack_projects(root) if p.name not in allowed)
     listed = extras(root)
     foreign = set().union(*(requirement_names(listed[o]) for o in others))
     foreign -= requirement_names(listed[project.name])
     return {"allowed": allowed, "others": others, "foreign": sorted(foreign)}
+
+
+def shared_code(project: PackProject) -> list[str]:
+    """motif.packs._shared if the pack uses it; its tests run with the pack's and must cover it."""
+    return ["_shared"] if project.shared else []
 
 
 def run(command: list[str], cwd: Path | None = None) -> None:
@@ -151,7 +156,8 @@ def test(name: str, python: str, root: Path = ROOT) -> None:
             "COVERAGE_FILE": str(work / ".coverage"),
         }
         isolated(interpreter, name, chosen, env)
-        coverage = [f"--cov=motif.packs.{name}", "--cov-branch", "--cov-fail-under=100"]
+        coverage = [f"--cov=motif.packs.{package}" for package in [name, *shared_code(project)]]
+        coverage += ["--cov-branch", "--cov-fail-under=100"]
         options = ["-q", "-p", "no:cacheprovider", "-p", GUARD]
         options += ["--cov-report=term-missing:skip-covered"]
         subprocess.run(

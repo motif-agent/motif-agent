@@ -1,20 +1,17 @@
-import importlib
 import io
 import itertools
 import struct
 import time
 import tracemalloc
 import zipfile
-from pathlib import Path
 
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from motif.packs._shared import archive as shared
 
 from package_support import archive
 
-PACK = Path(__file__).parents[2].name
-shared = importlib.import_module(f"motif.packs.{PACK}._shared.archive")
 FUZZ = settings(max_examples=100, derandomize=True, database=None, deadline=None)
 TIME_LIMIT_SECONDS = 5
 SIMPLE = archive({"a.xml": "<a><b>one</b></a>", "b.xml": "<b>two</b>"})
@@ -144,7 +141,7 @@ def test_a_part_of_attributes_is_refused_without_being_parsed(
     parsed: list[str] = []
     original = shared.Archive._parsed
 
-    def counting(self: object, name: str, content: bytes) -> object:
+    def counting(self: shared.Archive, name: str, content: bytes) -> object:
         parsed.append(name)
         return original(self, name, content)
 

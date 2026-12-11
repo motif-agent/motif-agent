@@ -5,9 +5,10 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Literal
 
+from motif.packs._shared.digits import ascii_digits
+from motif.packs._shared.limits import value_text
+
 from motif.agent.contracts import Validation
-from motif.packs.jp._shared.digits import ascii_digits
-from motif.packs.jp._shared.limits import value_text
 
 MODULE = "packs/jp/phone.py"
 Kind = Literal["mobile", "landline", "internet", "freephone", "unified"]

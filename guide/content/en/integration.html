@@ -14,7 +14,7 @@ block failed:answer.present</code></pre>
 <p>Complete registration before first access to <code>app.runtime</code>. Group declarations with <code>Module</code> and include them with <code>app.include</code>. Use <code>await app.aclose()</code> to release runtime resources and connections owned by the app.</p>
 
 <h2 id="fastapi">Expose a release decision over HTTP</h2>
-<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[fastapi]==0.3.0&quot; uvicorn</code></pre>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[fastapi]==0.4.0&quot; uvicorn</code></pre>
 <p>Install the <code>fastapi</code> extra. This local endpoint opens one run per request and sends a response through the release-result adapter.</p>
 <div class="snip"><div class="snip-head"><span>service.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%SERVICE_CODE%%</code></pre></div>
 <p>Save the file as <code>service.py</code>. Declare a development environment when starting Uvicorn locally. With a SECURE runtime, pass an authenticated request-to-principal function as <code>install(api, runtime, principal=...)</code>.</p>

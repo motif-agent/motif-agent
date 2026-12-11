@@ -1,6 +1,6 @@
 [project]
 name = "motif-agent"
-version = "0.3.0"
+version = "0.4.0"
 description = "Contract-based runtime that mediates agent model and tool calls"
 readme = "README.md"
 requires-python = ">=3.12"

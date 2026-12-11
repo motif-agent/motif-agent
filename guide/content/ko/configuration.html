@@ -105,7 +105,7 @@ app = App.development(runtime_options={&quot;limits&quot;: limits})</code></pre>
 </tbody></table>
 <p>Permit은 30초 후 만료됩니다. Receipt의 기본 유효 기간은 5분이며, 송출 조건에 더 짧은 최대 경과 시간을 지정할 수 있습니다.</p>
 <h2 id="extras">선택 의존성</h2>
-<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[asymmetric,fastapi]==0.3.0&quot;</code></pre>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[asymmetric,fastapi]==0.4.0&quot;</code></pre>
 <table><thead><tr><th scope="col">패키지 extra</th><th scope="col">설치 목적</th></tr></thead><tbody>
 <tr><th scope="row"><code>asymmetric</code></th><td>Ed25519 서명 및 검증</td></tr>
 <tr><th scope="row"><code>fastapi</code></th><td>FastAPI 연동. HTTP 요청을 처리하려면 Uvicorn 등의 ASGI 서버를 추가합니다.</td></tr>

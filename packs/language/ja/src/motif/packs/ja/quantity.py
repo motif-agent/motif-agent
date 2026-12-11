@@ -3,7 +3,7 @@
 import unicodedata
 from types import MappingProxyType
 
-from motif.agent.packkit import ParsedQuantity
+from motif.agent.contracts import ParsedQuantity
 from motif.packs.ja import number
 from motif.packs.ja._shared.limits import value_text
 

@@ -3,7 +3,8 @@ from decimal import Decimal
 
 import pytest
 
-from motif.agent.packkit import Diagnostic, Money, Verdict, VerificationResult
+from motif.agent.contracts import Money
+from motif.agent.sdk import Diagnostic, Verdict, VerificationResult
 from motif.agent.sdk.testing import verified
 from motif.packs.iso20022 import TotalsVerifier, totals
 from motif.packs.iso20022.message import initiation

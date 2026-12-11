@@ -1,6 +1,6 @@
 """Hancom Office HWPX: text, tables, and ``HwpxParser`` for ``document.parse``."""
 
-from motif.agent.packkit import Pack
+from motif.agent.app.pack import Pack
 from motif.packs.hwpx import _tools, table, text
 from motif.packs.hwpx.parser import HwpxParser
 

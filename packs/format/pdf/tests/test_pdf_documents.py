@@ -9,7 +9,7 @@ import pytest
 from pypdf import PdfWriter
 
 from motif.agent.blocks import document
-from motif.agent.packkit import MAX_PAGE_CHARS, MAX_PAGES
+from motif.agent.blocks.document import MAX_PAGE_CHARS, MAX_PAGES
 from motif.agent.sdk import Runtime
 from motif.packs import pdf
 from motif.packs.pdf import PdfParser, _reader, form, metadata, outline, text

@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from motif.agent.packkit import Context
+from motif.agent.sdk import Context
 from motif.packs.ecos import _http, response
 from motif.packs.ecos._http import DEFAULT_COUNT, Language
 from motif.packs.ecos._pack import pack

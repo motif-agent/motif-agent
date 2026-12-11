@@ -7,7 +7,7 @@ import zipfile
 import pytest
 
 from motif.agent.blocks import document
-from motif.agent.packkit import MAX_PAGE_CHARS, MAX_PAGES
+from motif.agent.blocks.document import MAX_PAGE_CHARS, MAX_PAGES
 from motif.agent.sdk import Runtime
 from motif.packs import hwpx
 from motif.packs.hwpx import HwpxParser, _archive, _body, table, text

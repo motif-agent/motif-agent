@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from xml.etree.ElementTree import Element
 
-from motif.agent.packkit import Money
+from motif.agent.contracts import Money
 from motif.packs.iso20022 import _xml
 from motif.packs.iso20022.message import kind
 from motif.packs.iso20022.message.party import Account, Agent, Party, Remittance

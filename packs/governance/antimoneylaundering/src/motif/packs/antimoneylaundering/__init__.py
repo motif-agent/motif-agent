@@ -1,6 +1,6 @@
 """Korean anti-money laundering reports and due diligence: a decision aid, not legal advice."""
 
-from motif.agent.packkit import Pack
+from motif.agent.app.pack import Pack
 from motif.packs.antimoneylaundering import _tools, currency, diligence, suspicious, verifiers
 from motif.packs.antimoneylaundering.verifiers import CurrencyVerifier
 

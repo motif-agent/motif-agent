@@ -1,6 +1,8 @@
 """The English language pack."""
 
-from motif.agent.packkit import Pack, Profile, date_rules
+from motif.agent.app.pack import Pack
+from motif.agent.blocks import date as dates
+from motif.agent.sdk.profile import Profile
 from motif.packs.en import _tools, date, number, period, quantity
 
 pack = Pack("en", group="language", languages=["en"], license="Apache-2.0")
@@ -9,6 +11,6 @@ pack.tool(name="number.extract")(_tools.extract_numbers)
 pack.tool(name="period.parse")(_tools.parse_period)
 pack.tool(name="quantity.parse")(_tools.parse_quantity)
 
-profile = Profile("en", {date_rules: date.resolve})
+profile = Profile("en", {dates.rules: date.resolve})
 
 __all__ = ["date", "number", "pack", "period", "profile", "quantity"]

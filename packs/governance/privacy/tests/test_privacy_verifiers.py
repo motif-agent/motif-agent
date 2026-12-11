@@ -2,7 +2,8 @@ from typing import Any
 
 import pytest
 
-from motif.agent.packkit import Diagnostic, Verdict, VerificationResult, json_object
+from motif.agent.core.values import json_object
+from motif.agent.sdk import Diagnostic, Verdict, VerificationResult
 from motif.agent.sdk.testing import verified
 from motif.packs.privacy import RetentionVerifier, retention
 

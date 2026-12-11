@@ -6,7 +6,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
-from motif.agent.packkit import MAX_PAGE_CHARS, MAX_PAGES, ParseRequest, ParserProvider, Parsing
+from motif.agent.blocks.document import (
+    MAX_PAGE_CHARS,
+    MAX_PAGES,
+    ParseRequest,
+    ParserProvider,
+    Parsing,
+)
 from motif.packs.pptx import _presentation, slide, text
 from motif.packs.pptx._shared.archive import Archive
 

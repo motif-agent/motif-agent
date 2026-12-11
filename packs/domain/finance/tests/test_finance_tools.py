@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 
 from motif.agent import App
-from motif.agent.packkit import Context
+from motif.agent.sdk import Context
 from motif.packs import finance
 from motif.packs.finance import _tools, pack
 from motif.packs.finance.loan import interest

@@ -4,7 +4,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from motif.agent.packkit import Context, is_count
+from motif.agent.core.checks import is_count
+from motif.agent.sdk import Context
 from motif.packs.kosis import _http, response
 from motif.packs.kosis._pack import pack
 from motif.packs.kosis.transport import PROVIDER

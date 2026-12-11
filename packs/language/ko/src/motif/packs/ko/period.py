@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from types import MappingProxyType
 from typing import NoReturn
 
-from motif.agent.packkit import ParsedPeriod
+from motif.agent.contracts import ParsedPeriod
 from motif.packs.ko import number
 from motif.packs.ko._shared.counts import whole_count
 from motif.packs.ko._shared.limits import value_text

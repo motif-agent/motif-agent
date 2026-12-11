@@ -5,14 +5,8 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any
 
-from motif.agent.packkit import (
-    Diagnostic,
-    Snapshot,
-    Verdict,
-    VerificationCalls,
-    VerificationResult,
-    is_count,
-)
+from motif.agent.core.checks import is_count
+from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
 from motif.packs.finance._common import MAX_TEXT, MONTHS_PER_YEAR, PRECISION, bounded, rounded
 from motif.packs.finance.loan import interest, schedule
 

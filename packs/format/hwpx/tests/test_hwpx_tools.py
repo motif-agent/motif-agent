@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from motif.agent import App
-from motif.agent.packkit import Context
+from motif.agent.sdk import Context
 from motif.packs.hwpx import _tools, pack
 from motif.packs.hwpx._shared import archive as bounded
 

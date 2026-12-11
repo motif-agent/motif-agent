@@ -1,6 +1,6 @@
 """Korean personal data retention with its articles: a decision aid, not legal advice."""
 
-from motif.agent.packkit import Pack
+from motif.agent.app.pack import Pack
 from motif.packs.privacy import _tools, retention, verifiers
 from motif.packs.privacy.verifiers import RetentionVerifier
 

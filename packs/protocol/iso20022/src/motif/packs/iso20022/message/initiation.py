@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from xml.etree.ElementTree import Element
 
-from motif.agent.packkit import Money
+from motif.agent.contracts import Money
 from motif.packs.iso20022.message import _xml_read as _read
 from motif.packs.iso20022.message import _xml_write as _write
 from motif.packs.iso20022.message._totals import Discrepancy, compared

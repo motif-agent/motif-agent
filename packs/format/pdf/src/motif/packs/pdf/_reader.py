@@ -3,7 +3,8 @@
 from collections.abc import Callable
 from io import BytesIO
 
-from motif.agent.packkit import MAX_PAGE_CHARS, install_hint
+from motif.agent.blocks.document import MAX_PAGE_CHARS
+from motif.agent.sdk.errors import install_hint
 
 MODULE = "packs/pdf/_reader.py"
 

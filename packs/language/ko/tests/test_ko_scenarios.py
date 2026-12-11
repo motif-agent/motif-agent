@@ -4,7 +4,7 @@ from typing import Any
 from motif.agent.blocks import date as dates
 from motif.agent.blocks import json_value, normalize, template
 from motif.agent.blocks.date import DateVerifier
-from motif.agent.packkit import ParsedNumber, ParsedQuantity
+from motif.agent.contracts import ParsedNumber, ParsedQuantity
 from motif.agent.sdk import ReleaseDecision, Runtime, agent
 from motif.agent.sdk.testing import running
 from motif.packs import ko

@@ -1,6 +1,6 @@
 from typing import Any
 
-from motif.agent.packkit import json_object
+from motif.agent.core.values import json_object
 from motif.packs.privacy import retention
 
 

@@ -2,7 +2,7 @@
 
 from types import MappingProxyType
 
-from motif.agent.packkit import DEFAULT_PII_PATTERNS, PiiPatterns
+from motif.agent.blocks.pii import DEFAULT_PATTERNS, Patterns
 from motif.packs.kr import phone
 
 GAP = r"(?:\s{0,3}[-.－]\s{0,3}|\s{0,3})"
@@ -11,7 +11,7 @@ LANDLINE_CODES = "|".join(
     code[1:] for code in sorted(phone.PREFIXES, key=len, reverse=True) if code[:2] != "01"
 )
 BIRTH = r"[0-9]{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01])"
-KOREAN_PATTERNS: PiiPatterns = MappingProxyType(
+KOREAN_PATTERNS: Patterns = MappingProxyType(
     {
         "mobile_phone": (
             rf"(?<![0-9])(?:\+82{GAP}1[016789]|01[016789]){GAP}[0-9]{{3,4}}{GAP}[0-9]{{4}}(?![0-9])",
@@ -34,6 +34,6 @@ KOREAN_PATTERNS: PiiPatterns = MappingProxyType(
         ),
     }
 )
-PATTERNS: PiiPatterns = MappingProxyType({**KOREAN_PATTERNS, **DEFAULT_PII_PATTERNS})
+PATTERNS: Patterns = MappingProxyType({**KOREAN_PATTERNS, **DEFAULT_PATTERNS})
 
 __all__ = ["KOREAN_PATTERNS", "PATTERNS"]

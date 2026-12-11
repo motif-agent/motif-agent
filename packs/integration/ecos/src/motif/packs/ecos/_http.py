@@ -2,7 +2,11 @@ import re
 from collections.abc import Sequence
 from typing import Any, Literal
 
-from motif.agent.packkit import Context, http_client, install_hint, is_count, strict_json
+from motif.agent.bridge import http
+from motif.agent.core.checks import is_count
+from motif.agent.core.digest import strict_json
+from motif.agent.sdk import Context
+from motif.agent.sdk.errors import install_hint
 from motif.packs.ecos import response
 from motif.packs.ecos.transport import MAX_RESPONSE_BYTES, ORIGIN
 
@@ -53,7 +57,7 @@ def address(
 
 
 async def get(ctx: Context, provider: str, path: str) -> Any:
-    reply = await http_client(ctx, provider).get(ORIGIN + path)
+    reply = await http.client(ctx, provider).get(ORIGIN + path)
     if reply.status_code != HTTP_OK:
         raise response.ResponseError(f"http {reply.status_code}", "ECOS did not answer 200")
     if len(reply.content) > MAX_RESPONSE_BYTES:

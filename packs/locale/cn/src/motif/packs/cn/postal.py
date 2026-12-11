@@ -2,7 +2,7 @@
 
 import re
 
-from motif.agent.packkit import Validation
+from motif.agent.contracts import Validation
 from motif.packs.cn._shared.digits import ascii_digits
 from motif.packs.cn._shared.limits import value_text
 

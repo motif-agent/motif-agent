@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 
 from motif.agent import App
-from motif.agent.packkit import Context
+from motif.agent.sdk import Context
 from motif.packs.pptx import _tools, pack
 from pptx_support import cell, frame, notes, paragraph, presentation, shape, slide, title
 

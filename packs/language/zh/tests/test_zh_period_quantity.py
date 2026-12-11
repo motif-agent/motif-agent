@@ -1,6 +1,7 @@
 import pytest
 
-from motif.agent.packkit import ParsedNumber, ParsedQuantity, json_value
+from motif.agent.contracts import ParsedNumber, ParsedQuantity
+from motif.agent.core.values import json_value
 from motif.packs.zh import number, pack, period, quantity
 
 

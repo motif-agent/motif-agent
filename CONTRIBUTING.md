@@ -60,6 +60,9 @@ Pack이 표준 블록과 이어지는 방법:
 - 같은 설정을 앱 전체에 쓸 때는 Pack이 `Profile`을 제공하고 앱이 한 번 고릅니다: `App.development(profile=Profile.merge(ko.profile, kr.profile))`. 우선순위는 호출 인자, Profile, 블록 기본값 순입니다(3절).
 - 자기 도구와 블록을 `<pack>.<주제>.<동사>` 이름으로 등록합니다. 앱은 `app.include(pack)`로 명시한 Pack만 씁니다.
 - 의존은 한 방향입니다. Pack은 표준 블록을 쓰고, 표준 블록은 Pack을 import하지 않습니다 [CI]. 코어 테스트(`tests/`)도 Pack을 import하지 않습니다 [CI]. 예외는 설치된 팩의 공개 API를 기록하는 `test_project_public_surface.py` 하나입니다.
+- Pack이 코어에서 import하는 이름은 `scripts/check_boundary.py`의 `PACK_API`에 있는 것뿐입니다 [CI]. 이 목록이 코어가 Pack에게 약속하는 범위입니다. 목록에 있는 이름을 바꾸거나 옮기는 일은 deprecation을 거치고, 시그니처 변경은 공개 표면 스냅샷이 잡습니다.
+  - 새 이름이 필요하면 `__all__`에 있는 공개 이름을 목록에 더하고, PR에 그 이름을 약속해도 되는 이유를 적습니다. 어떤 Pack도 쓰지 않게 된 이름은 검사가 실패로 보고합니다.
+  - Pack 테스트는 목록의 이름과 함께, 앱 개발자가 쓰는 API(`motif.agent`, `motif.agent.sdk`, `motif.agent.sdk.testing`, `motif.agent.app.pack`)와 표준 블록 모듈(`motif.agent.blocks.<블록>`)을 쓸 수 있습니다. 블록의 `service` 같은 하위 모듈은 쓰지 않습니다 [CI].
 - 하지 않는 것:
   - 표준 블록의 상태를 바꾸거나 몽키패치하기
   - `motif.agent`의 `_`로 시작하는 내부 경로나 `__all__`에 없는 이름을 import하기 [CI]

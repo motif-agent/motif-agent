@@ -1,6 +1,6 @@
 """Office Open XML documents: body, text, tables, and ``DocxParser`` for ``document.parse``."""
 
-from motif.agent.packkit import Pack
+from motif.agent.app.pack import Pack
 from motif.packs.docx import _tools, body, table, text
 from motif.packs.docx.parser import DocxParser
 

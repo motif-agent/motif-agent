@@ -2,7 +2,7 @@
 
 import re
 
-from motif.agent.packkit import Validation
+from motif.agent.contracts import Validation
 from motif.packs.iso20022.identifier._check import compact
 
 MODULE = "packs/iso20022/identifier/bic.py"

@@ -3,7 +3,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from xml.etree.ElementTree import Element, SubElement, tostring
 
-from motif.agent.packkit import Money, Validation
+from motif.agent.contracts import Money, Validation
 from motif.packs.iso20022 import amount, currency
 from motif.packs.iso20022.identifier import bic, iban, lei
 from motif.packs.iso20022.message import _xml_read

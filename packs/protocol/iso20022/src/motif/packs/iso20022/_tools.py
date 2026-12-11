@@ -3,7 +3,7 @@ from collections.abc import Callable
 from types import MappingProxyType
 from typing import Any
 
-from motif.agent.packkit import json_object, json_value
+from motif.agent.core.values import json_object, json_value
 from motif.packs.iso20022 import amount, totals
 from motif.packs.iso20022 import currency as currencies
 from motif.packs.iso20022.identifier import bic, iban, lei

@@ -170,6 +170,7 @@ def test_the_core_holds_no_pack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(checker, "CORE_TESTS", tmp_path / "tests")
     monkeypatch.setattr(checker, "ALLOWED_TESTS", {})
     monkeypatch.setattr(checker, "ALLOWED_UPWARD", {})
+    monkeypatch.setattr(checker, "PACK_API", {})
     assert checker.problems() == []
     (core / "packs" / "ko").mkdir()
     (core / "packs" / "ko" / "__init__.py").write_text("", "utf-8")
@@ -396,4 +397,68 @@ def test_stale_upward_exceptions_are_reported(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(checker, "ALLOWED_UPWARD", allowed)
     assert checker.problems() == [
         "agent/sdk/basic.py: may import motif.agent.app.pack but no longer does"
+    ]
+
+
+PACK_TEST_FILE = ROOT / "packs" / "language" / "ko" / "tests" / "test_example.py"
+
+
+@pytest.mark.parametrize(
+    ("source", "target"),
+    [
+        ("from motif.agent.core.values import converted", "motif.agent.core.values.converted"),
+        ("from motif.agent import App", "motif.agent.App"),
+        ("from motif.agent.sdk import Runtime", "motif.agent.sdk.Runtime"),
+        ("import motif.agent.blocks.pii.service", "motif.agent.blocks.pii.service"),
+    ],
+)
+def test_a_pack_imports_only_the_names_in_pack_api(source: str, target: str) -> None:
+    [reported] = checker.pack_api_problems(PACK_FILE, ast.parse(source), "ko", set(), tests=False)
+    assert reported.startswith(
+        f"packs/language/ko/src/motif/packs/ko/example.py:1: pack ko imports {target};"
+    )
+    assert "PACK_API" in reported
+
+
+def test_names_in_pack_api_pass_and_are_recorded_as_used() -> None:
+    source = (
+        "from motif.agent.contracts import Money\n"
+        "from motif.agent.blocks import date as dates\n"
+        "import motif.agent.bridge.transport\n"
+    )
+    used: set[tuple[str, str]] = set()
+    found = checker.pack_api_problems(PACK_FILE, ast.parse(source), "ko", used, tests=False)
+    assert list(found) == []
+    assert used == {("motif.agent.contracts", "Money"), ("motif.agent.blocks", "date")}
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from motif.agent import App",
+        "from motif.agent.sdk import Runtime, agent",
+        "from motif.agent.sdk.testing import running",
+        "from motif.agent.app.pack import find_packs",
+        "from motif.agent.blocks import json_value",
+        "from motif.agent.blocks.pii import PiiVerifier",
+    ],
+)
+def test_pack_tests_may_also_use_the_app_api_and_standard_blocks(source: str) -> None:
+    found = checker.pack_api_problems(PACK_TEST_FILE, ast.parse(source), "ko", set(), tests=True)
+    assert list(found) == []
+
+
+def test_pack_tests_do_not_reach_into_a_block() -> None:
+    source = "from motif.agent.blocks.pii.service import masked_text"
+    [reported] = checker.pack_api_problems(
+        PACK_TEST_FILE, ast.parse(source), "ko", set(), tests=True
+    )
+    assert "imports motif.agent.blocks.pii.service.masked_text; pack tests" in reported
+
+
+def test_names_no_pack_imports_are_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    api = {**checker.PACK_API, "motif.agent.sdk.profile": frozenset({"Profile", "Unused"})}
+    monkeypatch.setattr(checker, "PACK_API", api)
+    assert checker.problems() == [
+        "PACK_API: motif.agent.sdk.profile.Unused is allowed but no pack imports it"
     ]

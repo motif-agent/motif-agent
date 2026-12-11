@@ -1,6 +1,6 @@
 """Decimal interest, repayment, NPV and IRR; rates are fractions (0.05 is 5%)."""
 
-from motif.agent.packkit import Pack
+from motif.agent.app.pack import Pack
 from motif.packs.finance import _tools, loan, valuation
 
 pack = Pack("finance", group="domain", license="Apache-2.0")

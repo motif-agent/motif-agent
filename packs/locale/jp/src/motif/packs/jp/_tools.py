@@ -1,6 +1,6 @@
 from typing import Any
 
-from motif.agent.packkit import json_object, json_value
+from motif.agent.core.values import json_object, json_value
 from motif.packs.jp import identifier, phone, postal
 
 

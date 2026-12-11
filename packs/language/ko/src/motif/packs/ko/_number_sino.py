@@ -3,7 +3,7 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from types import MappingProxyType
 
-from motif.agent.packkit.numbers import MAX_DIGITS, convert
+from motif.agent.contracts.number import MAX_DIGITS, convert
 
 DIGITS = MappingProxyType(
     {

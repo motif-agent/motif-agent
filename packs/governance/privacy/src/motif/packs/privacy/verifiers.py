@@ -3,7 +3,7 @@
 from collections.abc import Iterator, Sequence
 from typing import Any
 
-from motif.agent.packkit import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
+from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
 from motif.packs.privacy import retention
 
 MODULE = "packs/privacy/verifiers.py"

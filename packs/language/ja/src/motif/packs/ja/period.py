@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
-from motif.agent.packkit import ParsedPeriod
+from motif.agent.contracts import ParsedPeriod
 from motif.packs.ja import number
 from motif.packs.ja._shared.counts import whole_count
 from motif.packs.ja._shared.limits import value_text

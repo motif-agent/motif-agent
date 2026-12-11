@@ -17,15 +17,40 @@ CORE = SOURCE / "agent"
 CORE_TESTS = ROOT / "tests"
 CORE_PACKAGE = "motif.agent"
 PACKS_PACKAGE = "motif.packs"
-PACKKIT = "motif.agent.packkit"
-PACKKIT_RULE = "a pack imports the core only from motif.agent.packkit"
+PACK_API: dict[str, frozenset[str]] = {
+    "motif.agent.app.pack": frozenset({"Pack"}),
+    "motif.agent.blocks": frozenset({"date", "normalize", "pii"}),
+    "motif.agent.blocks.document": frozenset(
+        {"MAX_PAGES", "MAX_PAGE_CHARS", "ParseRequest", "ParserProvider", "Parsing"}
+    ),
+    "motif.agent.blocks.normalize": frozenset({"NormalizeStep", "STEPS"}),
+    "motif.agent.blocks.pii": frozenset({"DEFAULT_PATTERNS", "Patterns"}),
+    "motif.agent.bridge": frozenset({"http"}),
+    "motif.agent.bridge.transport": frozenset(
+        {"CredentialTransport", "EnvironmentTransport", "ResponseTooLarge", "UpstreamError"}
+    ),
+    "motif.agent.contracts": frozenset(
+        {"Money", "ParsedNumber", "ParsedPeriod", "ParsedQuantity", "Validation"}
+    ),
+    "motif.agent.contracts.number": frozenset(
+        {"MAX_DIGITS", "PRECISION", "WINDOW", "convert", "normalize", "search"}
+    ),
+    "motif.agent.core.checks": frozenset({"is_count", "require_count", "require_flag"}),
+    "motif.agent.core.digest": frozenset({"strict_json"}),
+    "motif.agent.core.values": frozenset({"json_object", "json_value"}),
+    "motif.agent.sdk": frozenset(
+        {"Context", "Diagnostic", "Snapshot", "Verdict", "VerificationCalls", "VerificationResult"}
+    ),
+    "motif.agent.sdk.errors": frozenset({"install_hint"}),
+    "motif.agent.sdk.profile": frozenset({"Profile"}),
+}
+PACK_API_RULE = "a pack imports from the core only the names in PACK_API (see CONTRIBUTING)"
 PACK_TEST_MODULES = frozenset(
     {"motif.agent", "motif.agent.app.pack", "motif.agent.sdk", "motif.agent.sdk.testing"}
 )
 PACK_TEST_RULE = (
-    "pack tests import the core from motif.agent.packkit, motif.agent, motif.agent.sdk, "
-    "motif.agent.sdk.testing, motif.agent.app.pack, or a standard block such as "
-    "motif.agent.blocks.pii"
+    "pack tests import from the core the names in PACK_API, the app API in motif.agent, "
+    "motif.agent.sdk, motif.agent.sdk.testing and motif.agent.app.pack, or a standard block"
 )
 DYNAMIC_IMPORTS = frozenset({"__import__", "import_module"})
 LAYERS = {
@@ -40,7 +65,6 @@ LAYERS = {
 MONEY = frozenset({"motif.agent.contracts.Money", "motif.agent.contracts.money.Money"})
 LAYER_RULE = "a pack imports only lower-layer packs that its pyproject lists in [tool.motif] packs"
 CORE_LAYERS = {
-    "packkit": 5,
     "core": 0,
     "contracts": 1,
     "sdk": 1,
@@ -108,20 +132,17 @@ def imported(module: ast.Module) -> Iterator[tuple[int, str]]:
                 yield node.lineno, f"{node.module}.{alias.name}"
 
 
-def in_packkit(name: str) -> bool:
-    return name == PACKKIT or name.startswith(f"{PACKKIT}.")
-
-
-def core_module(node: ast.Import | ast.ImportFrom, alias: ast.alias) -> str | None:
-    """The core module an import reads: the module itself, or the one it takes names from."""
-    if isinstance(node, ast.Import):
-        return alias.name if in_core(alias.name) else None
-    if node.module is None or node.level != 0 or not in_core(node.module):
-        return None
-    submodule = f"{node.module}.{alias.name}"
-    if node.module in {CORE_PACKAGE, "motif.agent.blocks"} and loaded(submodule) is not None:
-        return submodule
-    return node.module
+def core_names(module: ast.Module) -> Iterator[tuple[int, str, str | None]]:
+    """Each core import as its line, module and the name taken from it (None for a module)."""
+    for node in ast.walk(module):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if in_core(alias.name):
+                    yield node.lineno, alias.name, None
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            if in_core(node.module):
+                for alias in node.names:
+                    yield node.lineno, node.module, alias.name
 
 
 def block_module(name: str) -> bool:
@@ -129,19 +150,26 @@ def block_module(name: str) -> bool:
     return parts[:3] == ["motif", "agent", "blocks"] and len(parts) <= 4
 
 
-def packkit_problems(path: Path, module: ast.Module, pack: str, *, tests: bool) -> Iterator[str]:
+def in_pack_api(module: str, name: str | None) -> bool:
+    if name is None:
+        return module in PACK_API
+    return name in PACK_API.get(module, frozenset())
+
+
+def pack_api_problems(
+    path: Path, module: ast.Module, pack: str, used: set[tuple[str, str]], *, tests: bool
+) -> Iterator[str]:
     where = relative(path)
-    for node in ast.walk(module):
-        if not isinstance(node, ast.Import | ast.ImportFrom):
+    for line, source, name in core_names(module):
+        if in_pack_api(source, name):
+            if name is not None:
+                used.add((source, name))
             continue
-        for alias in node.names:
-            name = core_module(node, alias)
-            if name is None or in_packkit(name):
-                continue
-            if tests and (name in PACK_TEST_MODULES or block_module(name)):
-                continue
-            rule = PACK_TEST_RULE if tests else PACKKIT_RULE
-            yield f"{where}:{node.lineno}: pack {pack} imports {name}; {rule}"
+        if tests and (source in PACK_TEST_MODULES or block_module(source)):
+            continue
+        target = source if name is None else f"{source}.{name}"
+        rule = PACK_TEST_RULE if tests else PACK_API_RULE
+        yield f"{where}:{line}: pack {pack} imports {target}; {rule}"
 
 
 def import_problems(
@@ -375,18 +403,25 @@ def problems() -> list[str]:
     if any((SOURCE / "packs").rglob("*.py")):
         found.append("packs: the core holds no pack; a pack lives in packs/<group>/<pack>/")
     projects = pack_projects(ROOT)
+    used: set[tuple[str, str]] = set()
     for project in projects:
         allowed = lower_layers(project, projects)
         found += declared_problems(project, projects)
         for path, module in modules(project.source):
             found += import_problems(path, module, project.name, allowed=allowed)
             found += public_problems(path, module, project.name)
-            found += packkit_problems(path, module, project.name, tests=False)
+            found += pack_api_problems(path, module, project.name, used, tests=False)
             if project.group == "locale":
                 found += locale_problems(path, module)
         for path, module in modules(project.tests):
             found += pack_test_problems(path, module, project.name, allowed=allowed)
-            found += packkit_problems(path, module, project.name, tests=True)
+            found += pack_api_problems(path, module, project.name, used, tests=True)
+    found += [
+        f"PACK_API: {module}.{name} is allowed but no pack imports it"
+        for module, names in sorted(PACK_API.items())
+        for name in sorted(names)
+        if (module, name) not in used
+    ]
     return found
 
 
@@ -395,7 +430,7 @@ def main() -> int:
     if not failures:
         print("ok  the standard blocks import no pack and hold no language or country data")
         print("ok  core tests import no pack; packs import only lower layers they depend on")
-        print("ok  packs import the core only from motif.agent.packkit")
+        print("ok  packs import from the core only the names in PACK_API")
         print("ok  each part of motif.agent imports only lower parts")
         for where, allowed in {**ALLOWED, **ALLOWED_TESTS}.items():
             print(f"    allowed: {where}: {allowed.reason}")

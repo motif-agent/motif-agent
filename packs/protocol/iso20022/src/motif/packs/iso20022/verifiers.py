@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import Any
 
-from motif.agent.packkit import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
+from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
 from motif.packs.iso20022 import totals
 
 

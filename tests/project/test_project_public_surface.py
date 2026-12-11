@@ -3,6 +3,8 @@ import inspect
 import json
 import os
 import pkgutil
+import types
+import typing
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +60,12 @@ def shape_of(target: object) -> list[str] | str:
         return pack_shape(target)
     if isinstance(target, Profile):
         return sorted(f"setting:{name}" for name in target.settings)
+    if isinstance(target, types.UnionType):
+        # Why: Python 3.14 merged types.UnionType into typing.Union, so the type's name differs.
+        return "UnionType"
+    if typing.get_origin(target) is not None:
+        # Why: a generic alias such as tuple[...] has a different signature on each Python version.
+        return "GenericAlias"
     if not callable(target):
         return type(target).__name__
     try:

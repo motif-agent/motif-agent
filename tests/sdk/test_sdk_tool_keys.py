@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from forking_support import FORKING
 from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
 from motif.agent.core.effects.journal import EffectJournal, EffectMeta
 from motif.agent.core.effects.memory import InMemoryJournal
@@ -543,6 +544,7 @@ def test_a_memory_journal_refuses_to_begin_in_another_process(
     assert journal.state_of("after") is None
 
 
+@FORKING
 def test_a_forked_child_cannot_reuse_the_parents_memory_journal() -> None:
     rt = runtime()
 

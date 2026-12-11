@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from forking_support import in_forked_child
+from forking_support import FORKING, in_forked_child
 from motif.agent.core.digest import snapshot_of
 from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
 from motif.agent.core.effects.journal import EffectMeta
@@ -26,7 +26,7 @@ START = datetime(2026, 1, 1, tzinfo=UTC)
 SEQUENCE = RunSequence()
 PAYLOAD = {"to": "a"}
 
-pytestmark = pytest.mark.filterwarnings("ignore::DeprecationWarning")
+pytestmark = FORKING
 
 
 class TracingJournal(InMemoryJournal):

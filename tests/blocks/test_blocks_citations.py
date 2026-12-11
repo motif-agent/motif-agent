@@ -84,3 +84,50 @@ def test_folding_keeps_the_boundary_rule_and_never_bridges_an_elision(
     quote: str, text: str
 ) -> None:
     assert problem_of(quote, text) == QUOTE_MISMATCH
+
+
+FIGURES = (
+    "Revenue was 1.5 million dollars this year. Rate 4.25% p.a. Total $12,000,000 approx. "
+    "Fee is -30 USD and the cap is 1,500 USD. Pages 10-30 list COVID-19 cases."
+)
+
+
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        ("5 million dollars", FIGURES),
+        ("25% p.a. Total", FIGURES),
+        ("000,000 approx", FIGURES),
+        ("500 USD.", FIGURES),
+        ("30 USD and", FIGURES),
+        ("Revenue was 1", FIGURES),
+        ("Total $12,000", FIGURES),
+        ("the fee is 2", "So the fee is 2.5 euros."),
+        ("5 euros in total", "The fee is 2.5 euros in total."),
+        ("000 francs in total", "Le prix est 5'000 francs in total."),
+        ("٥ ريال في المجموع", "الرسوم ١٫٥ ريال في المجموع"),
+        ("50 points below zero", "It reached +50 points below zero."),
+        ("40 degrees below zero", "It reached \u221240 degrees below zero."),
+    ],
+)
+def test_a_quote_that_starts_or_stops_inside_a_number_is_a_mismatch(quote: str, text: str) -> None:
+    assert quote in text
+    assert problem_of(quote, text) == QUOTE_MISMATCH
+
+
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        ("1.5 million dollars", FIGURES),
+        ("Rate 4.25% p.a.", FIGURES),
+        ("$12,000,000 approx", FIGURES),
+        ("-30 USD and", FIGURES),
+        ("Fee is -30 USD", FIGURES),
+        ("cap is 1,500 USD.", FIGURES),
+        ("30 list COVID", FIGURES),
+        ("19 cases.", FIGURES),
+        ("the cap is 1,500", FIGURES),
+    ],
+)
+def test_a_quote_of_whole_numbers_is_accepted(quote: str, text: str) -> None:
+    assert problem_of(quote, text) is None

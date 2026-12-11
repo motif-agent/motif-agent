@@ -1,11 +1,9 @@
-"""Scaffold packs/<group>/<name>/ as a new distribution and register it with the core."""
+"""Scaffold packs/<group>/<name>/ and build it into motif-agent: extra, entry point, paths."""
 
 import argparse
 import re
-import shutil
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 from typing import NoReturn
 
@@ -17,41 +15,7 @@ MODULE = "scripts/new_pack.py"
 LINK = "[motif-agent](https://github.com/motif-agent/motif-agent)"
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
-PYPROJECT = """[project]
-name = "motif-pack-{name}"
-version = "{version}"
-description = "{description}"
-readme = "README.md"
-requires-python = "{python}"
-license = "Apache-2.0"
-license-files = ["LICENSE"]
-dependencies = ["motif-agent=={version}"]
-classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Intended Audience :: Developers",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14",
-    "Typing :: Typed",
-]
-
-[project.urls]
-Documentation = "https://motif-agent.github.io/motif-doc/"
-Repository = "https://github.com/motif-agent/motif-agent"
-
-[project.entry-points."motif.packs"]
-{name} = "motif.packs.{name}:pack"
-
-[build-system]
-requires = ["hatchling==1.33.0"]
-build-backend = "hatchling.build"
-
-[tool.hatch.build.targets.wheel]
-packages = ["src/motif"]
-
-[tool.hatch.build.targets.sdist]
-include = ["src", "tests", "README.md", "LICENSE", "pyproject.toml"]
+PYPROJECT = """# Settings for the repository tools only: the pack ships inside motif-agent.
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -59,7 +23,7 @@ asyncio_default_fixture_loop_scope = "function"
 addopts = "--strict-markers"
 """
 
-README = """# motif-pack-{name}
+README = """# motif.packs.{name}
 
 {title} {group} pack for {link}{summary}.
 
@@ -71,7 +35,7 @@ pip install "motif-agent[{name}]"
 from motif.packs import {name}
 ```
 
-The pack is released together with `motif-agent` and requires the same version.
+The pack ships inside `motif-agent`; the `{name}` extra adds only the third-party packages it needs.
 """
 
 INIT = '''"""The {name} pack."""
@@ -126,47 +90,56 @@ def refuse(field: str, problem: str) -> NoReturn:
     raise ValueError(f"{MODULE}: {field}: {problem}")
 
 
-def toml_text(field: str, value: str) -> str:
-    """The value as the inside of a TOML basic string; control characters are refused."""
+def one_line(field: str, value: str) -> str:
+    """The value for the README's first line; control characters are refused."""
     if CONTROL.search(value):
         refuse(field, "must be one line of text without control characters")
-    return value.replace("\\", "\\\\").replace('"', '\\"')
+    return value
 
 
-def insert_after_last(text: str, pattern: str, line: str, where: str) -> str:
-    found = list(re.finditer(pattern, text, re.MULTILINE))
-    if not found:
-        refuse("pyproject", f"cannot find {where} in the root pyproject.toml")
-    end = found[-1].end()
-    return f"{text[:end]}\n{line}{text[end:]}"
+def insert_before(text: str, found: int, line: str) -> str:
+    return f"{text[:found]}{line}\n{text[found:]}"
 
 
-def registered(text: str, name: str, group: str, version: str) -> str:
-    """The root pyproject with the pack's extra, all entry, source, dev entry and mypy path."""
-    pin = f'"motif-pack-{name}=={version}"'
-    if re.search(rf"^{name} = \[", text, re.MULTILINE):
-        refuse("name", f"the core already has an extra named {name!r}")
-    text = insert_after_last(
-        text, r"^[a-z0-9-]+ = \[\"motif-pack-[^\n]*$", f"{name} = [{pin}]", "the pack extras"
-    )
-    text = insert_after_last(
-        text, r'^all = \[(?:\n    "motif-pack-[^\n]*",)*', f"    {pin},", "the all extra"
-    )
-    text = insert_after_last(
-        text,
-        r"^motif-(?:agent|pack-[a-z0-9]+) = \{ workspace = true \}$",
-        f"motif-pack-{name} = {{ workspace = true }}",
-        "the workspace sources",
-    )
-    text = insert_after_last(
-        text, r'^    "motif-pack-[a-z0-9]+",$', f'    "motif-pack-{name}",', "the dev packs"
-    )
-    return insert_after_last(
-        text,
-        r'^    "packs/[a-z]+/[a-z0-9]+/src",$',
-        f'    "packs/{group}/{name}/src",',
-        "the mypy path",
-    )
+def section(text: str, header: str) -> int:
+    found = text.find(f"\n{header}\n")
+    if found < 0:
+        refuse("pyproject", f"cannot find {header} in the root pyproject.toml")
+    return found + len(header) + 2
+
+
+def append_to_table(text: str, header: str, line: str) -> str:
+    """The text with ``line`` as the last entry of the table under ``header``."""
+    start = section(text, header)
+    end = text.find("\n\n", start)
+    return insert_before(text, len(text) if end < 0 else end + 1, line)
+
+
+def append_to_array(text: str, header: str, key: str, item: str) -> str:
+    """The text with ``item`` as the last element of the multi-line array ``key``."""
+    start = text.find(f"\n{key} = [\n", section(text, header) - 1)
+    if start < 0:
+        refuse("pyproject", f"cannot find {key} under {header} in the root pyproject.toml")
+    return insert_before(text, text.index("\n]", start) + 1, f'    "{item}",')
+
+
+def registered(text: str, name: str, group: str) -> str:
+    """The root pyproject with the pack's extra, entry point, wheel, sdist and mypy paths."""
+    if re.search(rf"^{name} = ", text, re.MULTILINE):
+        refuse("name", f"the core already has an extra or entry point named {name!r}")
+    extras = section(text, "[project.optional-dependencies]")
+    found = re.compile(r"^all = \[", re.MULTILINE).search(text, extras)
+    if found is None:
+        refuse("pyproject", "cannot find the all extra in the root pyproject.toml")
+    text = insert_before(text, found.start(), f"{name} = []")
+    entry = f'{name} = "motif.packs.{name}:pack"'
+    text = append_to_table(text, '[project.entry-points."motif.packs"]', entry)
+    folder = f"packs/{group}/{name}"
+    wheel = "[tool.hatch.build.targets.wheel]"
+    text = append_to_array(text, wheel, "packages", f"{folder}/src/motif")
+    text = append_to_array(text, wheel, "dev-mode-dirs", f"{folder}/src")
+    text = append_to_array(text, "[tool.hatch.build.targets.sdist]", "only-include", folder)
+    return append_to_array(text, "[tool.mypy]", "mypy_path", f"{folder}/src")
 
 
 def codes(name: str, group: str, languages: list[str]) -> tuple[list[str], list[str]]:
@@ -195,7 +168,7 @@ def scaffold(
     """Write the pack project and register it in the root pyproject; returns its folder."""
     spoken, locales = codes(name, group, languages or [])
     ending = f": {summary}" if summary else ""
-    described = toml_text("title", title or name), toml_text("summary", ending)
+    described = one_line("title", title or name), one_line("summary", ending)
     try:
         Pack(name, group=group, languages=spoken, locales=locales)
     except SdkError as error:
@@ -204,9 +177,7 @@ def scaffold(
         refuse("name", f"the pack {name!r} already exists")
     path = root / "pyproject.toml"
     text = path.read_text(encoding="utf-8")
-    core = tomllib.loads(text)["project"]
-    version = str(core["version"])
-    updated = registered(text, name, group, version)
+    updated = registered(text, name, group)
     project = root / "packs" / group / name
     source = project / "src" / "motif" / "packs" / name
     source.mkdir(parents=True)
@@ -214,11 +185,8 @@ def scaffold(
     fields = {
         "name": name,
         "group": group,
-        "version": version,
-        "python": core["requires-python"],
-        "title": title or name,
-        "summary": ending,
-        "description": f"{described[0]} {group} pack for motif-agent{described[1]}",
+        "title": described[0],
+        "summary": described[1],
         "link": LINK,
         "codes": "".join(
             f", {field}={values!r}".replace("'", '"')
@@ -231,7 +199,6 @@ def scaffold(
     settings = PYPROJECT.format(**fields) + (SHARED if shared else "")
     (project / "pyproject.toml").write_text(settings, encoding="utf-8")
     (project / "README.md").write_text(README.format(**fields), encoding="utf-8")
-    shutil.copyfile(root / "LICENSE", project / "LICENSE")
     (source / "__init__.py").write_text(INIT.format(**fields), encoding="utf-8")
     (source / "py.typed").write_text("", encoding="utf-8")
     (project / "tests" / f"test_{name}_tools.py").write_text(TEST.format(**fields), "utf-8")
@@ -274,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL {error}", file=sys.stderr)
         return 1
     print(f"ok  created {project.relative_to(options.root).as_posix()}")
-    print(f"ok  added the {options.name} extra, all, workspace source, dev dependency, mypy path")
+    print(f"ok  added the {options.name} extra, entry point, wheel, sdist and mypy paths")
     if options.shared:
         print("ok  linked packs/_shared; uv run python scripts/check_shared.py checks the links")
     if not options.no_lock:

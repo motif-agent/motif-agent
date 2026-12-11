@@ -391,7 +391,10 @@ async def chat(ctx: Context) -> dict[str, Any]:
 
 
 def build() -> AgentApp:
-    runtime = Runtime.development(verifiers=[judged, rule, Graded(), Opaque()])
+    runtime = Runtime.development(
+        verifiers=[judged, rule, Graded(), Opaque()],
+        require=["demo.judged", "demo.rule", "demo.graded", "demo.opaque"],
+    )
     return AgentApp(runtime=runtime, agents=[chat])
 """
     )

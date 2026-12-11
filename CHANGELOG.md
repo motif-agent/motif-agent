@@ -1,15 +1,17 @@
 # 변경 기록
 
-## Unreleased
+## 0.4.0 - 2026-12-11
 
 코드 검토에서 찾은 결함을 고치고, 큰 모듈을 관심사별로 나누고, 표준 블록의 인자 모양을 통일했습니다. 호환되지 않는 변경이 많아 다음 릴리스는 0.4입니다. 옮긴 import 경로는 [모듈 경로 이동](#모듈-경로-이동) 표를 보세요. 동작이 달라지는 곳을 영역별로 적습니다.
 
 ### 호환되지 않는 변경
 
+- 팩은 더 이상 별도 배포본이 아닙니다. 모든 팩이 `motif-agent` wheel 하나에 들어 있고 `motif-pack-*` 배포본은 PyPI에 올리지 않습니다. `motif-agent[ko]`, `motif-agent[pdf]`, `motif-agent[all]` 같은 extra는 그대로이며, 이제 그 팩에 필요한 서드파티 의존성만 설치합니다(`pdf`는 `pypdf[crypto]`, `integration` 팩은 `httpx2`, 나머지는 없음). 코어만 설치해도 모든 팩이 `motif-agent pack list`에 나오고, `pypdf` 없이 `motif.packs.pdf`를 import하면 `pip install 'motif-agent[pdf]'`를, `httpx2` 없이 `dart`·`ecos`·`kosis`·`business` 팩의 도구를 불러오면 그 팩의 extra를 안내하는 `ModuleNotFoundError`가 납니다.
 - `zh`·`en`의 `period.parse`는 어림 표현(`约一年`, `about 3 days`)을 `ValueError`로 거부합니다. 전에는 정확한 기간으로 돌려줬습니다(`ko`는 이미 거부).
 - `ko.date.resolve`는 여러 단위가 이어진 상대 날짜(`1년 2개월 후`), `다음 다음 주`, `전후`에 `None`을 돌려줍니다. 전에는 마지막 부분만 읽어 틀린 날짜를 냈습니다.
 - `ko`·`zh` 숫자 읽기에서 큰 단위 앞의 0은 0입니다(`0만` → 0, `0억 5천만` → 50,000,000). 전에는 1로 읽었습니다. `zh`는 큰 단위 뒤에 수 없이 오는 작은 단위(`一亿万`)를 거부합니다.
 - `hwpx.table.extract`는 본문의 표만 돌려줍니다. 머리말·각주·글상자 안의 표는 `text.extract`와 같이 읽지 않습니다.
+- `hwpx.text.extract`와 `HwpxParser`는 표를 `table.extract`와 같은 격자로 씁니다. 병합된 셀이 덮은 열은 빈 칸이 되어(`rowSpan=2`인 `A` 옆 행은 `\tC`) 열이 어긋나지 않습니다. 변경 추적으로 삭제 표시한 텍스트(`hp:deleteBegin`–`hp:deleteEnd` 사이)는 읽지 않고, 삽입 표시한 텍스트는 그대로 읽습니다.
 - SQL 정책은 토큰 사이에 공백·탭·줄바꿈 외의 문자(U+00A0, U+3000 등)가 있으면 `not_parsable`, T-SQL 잠금 힌트(`WITH (TABLOCKX)` 등)는 `not_a_select`로 거부하고, `##이름`을 허용된 표로 보지 않습니다. `ORDER BY`의 별칭 예외는 따옴표와 대소문자까지 같은 이름에만 적용합니다.
 - `calculate.evaluate`는 28자리로 반올림해야 하는 덧셈·곱셈을 `CalculationInvalid`로 거부합니다(나눗셈과 거듭제곱은 전처럼 반올림). 변수와 리터럴은 자릿수를 그대로 둡니다.
 - `ParsedDate`는 `datetime`을 받지 않습니다.
@@ -72,6 +74,12 @@
 - `sdk.agents.tool_keys.UNKEYED_SCOPES`와 `app.registry.KEYED_SCOPES`를 `tool_keys.KEYLESS_SCOPES` 하나로 합쳤습니다.
 - `FileEffectJournal(max_batch=)`와 아웃박스의 `max_pending_bytes`·`batch_size`·`rotate_bytes`·`max_read_bytes`는 bool·소수를 거부합니다. `FileEffectJournal`의 메시지는 `max_batch: must be at least 1`입니다.
 - `McpConnection`은 거부한 인자를 밝힙니다: `connect_timeout_seconds: must be positive`, `reconnect_delay_seconds: must be at least 0`.
+- `en.number.extract`는 숫자에 붙은 `k`·`M`·`mn`·`bn`·`tn`을 통화 기호가 없어도 곱합니다(`5k units` → 5000, `10M people` → 10,000,000). 전에는 `5k`를 어림 5로, `10M`을 정확한 10으로 읽었습니다. 통화 기호 없이 숫자에 붙은 소문자 `m`(`5m tall`)은 미터인지 백만인지 알 수 없어 숫자로 내지 않습니다. `en.number.parse`도 같은 규칙으로 앞의 통화 기호와 붙은 접미사를 읽고(`2k` → 2000, `$1.5m` → 1,500,000), 통화 기호 없는 `5m`은 `may be metres or million` `ValueError`로 거부합니다.
+- `us.routing.validate`는 접두 `00`(`000000000` 포함)을 거부합니다. 유효한 접두는 01–12, 21–32, 61–72, 80입니다.
+- 인용 검사(`answer` 블록, `CitationVerifier`)는 두 숫자 사이의 `.`·`,`·`'`·U+066B·U+066C와 숫자 앞의 부호(`-`·`+`·`−`)를 숫자의 일부로 봅니다. `1.5`에서 자른 `5 million`, `1,500`에서 자른 `500 USD`, `-30`에서 자른 `30`처럼 숫자 중간에서 시작하거나 끝나는 인용은 `quote_mismatch`입니다. `10-30`처럼 숫자나 글자 뒤의 하이픈은 부호로 보지 않습니다.
+- `output.generate`는 파서가 거부한 응답만 다시 시도합니다. 모델 호출 자체가 낸 `KeyError`·`ValueError`·`TypeError`는 첫 시도에서 그대로 올라갑니다. 전에는 `attempts`만큼 다시 부른 뒤 `StructuredOutputInvalid`("rejected by the parser")로 바꿨습니다. 블록이 함께 쓰는 재시도 도우미도 거부 예외를 응답을 읽는 단계에서만 잡습니다.
+- `hybrid_search`는 어떤 소스에 묻기 전에 인자를 모두 검사합니다(`minimum_score`, `weights`의 값, `candidates`의 타입, `reranker`의 타입, 재순위 모델이 있으면 질의 길이). 전에는 `minimum_score="0.5"`가 모든 소스의 `TypeError`가 되어 `SearchFailed`로 나왔습니다. 재순위 모델이 받을 수 없는 후보(본문 32,768자 초과, 식별자 256자 초과)는 재순위 모델 실패로 남기지 않고 부르기 전에 `ValueError`를 냅니다.
+- `chunk`는 문자 클러스터 안에서 자르지 않습니다. 결합 문자, ZWJ 이모지 묶음, 이체 선택자, 피부색 수식자, 국기 한 쌍, 풀어 쓴 한글의 중성·종성, 태국어 모음을 앞 글자와 함께 두고, 클러스터 하나가 `size`보다 길 때만 자릅니다. `。`·`！`·`？`·`．`는 뒤에 공백이 없어도 문장 끝입니다.
 
 ### 모듈 경로 이동
 
@@ -158,16 +166,44 @@
 - 중재 도구 결과는 `json_value`로 JSON이 됩니다. `manifest`와 `run --json`은 앱을 불러오는 동안의 출력을 표준 오류로 보냅니다.
 - 모델 SDK 중재(`transport`, `bedrock_boto`, `proxy`)는 상류 응답을 끝까지(기본 32 MiB) 받은 뒤 한 번에 돌려줍니다. 스트리밍 요청도 응답이 다 도착한 뒤 전달됩니다.
 - manifest 진단 `unmediated_client`는 `http_client=`에 중재 팩토리 호출을 직접 넘긴 경우만 중재된 것으로 보고, `anthropic_client(ctx)`나 `http.client(ctx, provider)`를 안내합니다.
+- `motif-agent pack list --load`는 팩의 extra가 설치되지 않아 불러오지 못하면(`motif` 밖의 모듈이 없을 때) 실패 대신 `NEEDS EXTRA`(JSON은 `missing`)로 적고 종료 코드 0을 냅니다.
+- `unmediated_client`는 `AzureOpenAI`·`AsyncAzureOpenAI`와 pydantic-ai의 `OpenAIProvider`·`AnthropicProvider`도 `http_client=`로 검사하고, `http_client=`가 없는 SDK 클라이언트(`genai.Client`, `Mistral`, cohere `ClientV2`·`AsyncClientV2`·`cohere.Client`·`cohere.AsyncClient`, `ollama.Client`·`ollama.AsyncClient`)를 직접 만들면 `gemini_client(ctx)` 등 해당 브리지 함수를 안내합니다. `Client`처럼 흔한 이름은 모듈 이름이 붙은 호출이나 그 모듈에서 import한 이름만 봅니다(`from ollama import AsyncClient`, `google.genai.Client`).
 - `motif-agent trace`·`check`·`dev`의 도움말을 보탰습니다.
+- `gemini`·`mistral`·`cohere`·`ollama` extra에 `anthropic_client`와 같은 꼴의 클라이언트 함수를 더했습니다: `motif.agent.bridge.gemini.gemini_client`(`Client(...).aio`, Vertex AI 포함), `bridge.mistral.mistral_client`(비동기 메서드만 중재하고 동기 호출은 `SdkError`로 거부), `bridge.cohere.cohere_client`(`AsyncClientV2`), `bridge.ollama.ollama_client`(`AsyncClient`). 모두 `app.provider(..., kind="model")`로 등록한 공급자를 거쳐 `model_call`로 감사되고, 등록하지 않은 오리진은 나가기 전에 거부됩니다. httpx를 쓰는 SDK(cohere, ollama)는 새 `transport_httpx.httpx_transport(client)`로 실행의 중재 클라이언트를 쓰고 환경 변수의 프록시를 따르지 않습니다.
+- Azure OpenAI, vLLM, Groq 같은 OpenAI 호환 서버와 Vertex AI의 지역 오리진을 중재 경로로 쓰는 테스트를 더했습니다. Azure `api-key`는 `CredentialTransport(header="api-key")`로 상류에서만 붙이고 감사 기록에 남지 않습니다.
+- OpenAI Agents SDK 브리지 `bridge/openai_agents.py`를 더했습니다. `function_tools(ctx, tools)`는 등록한 도구를 `ctx.call`로 실행하는 `FunctionTool`로 만들고, `run_config(ctx, model)`은 모든 에이전트의 모델 호출을 등록된 `openai` 공급자로 보내며 중재되지 않는 추적 내보내기를 끕니다(`agents_model`로 모델만 만들 수도 있습니다). 중재가 거부한 도구 호출은 실행을 실패시킵니다.
+- pydantic-ai 브리지 `bridge/pydantic_ai.py`와 extra `pydantic-ai`를 더했습니다. `pydantic_tools(ctx, tools)`는 등록한 도구를 `ctx.call`로 실행하는 pydantic-ai `Tool`로 만들고, `openai_provider(ctx)`는 등록된 공급자의 중재 클라이언트를 쓰는 `OpenAIProvider`를 만듭니다. `claude_tools`와 두 브리지는 도구 이름·설명·스키마를 `bridge/tools.described_tools` 하나로 만듭니다.
 
 ### 팩
 
+- `hwpx`는 ZIP·XML을 `packs/_shared`의 공용 아카이브 코드(xlsx·docx·pptx와 같은 코드)로 읽습니다. 한도와 오류 메시지는 같고, `hwpx`도 공용 코드를 쓰는 팩(`[tool.motif] shared = true`)이 되었습니다.
 - `ko.number.extract`가 금액 뒤의 수량을 붙여 읽지 않습니다(`50만 3개월` → 50만, 3).
 - `kr.identifier.detect`가 법인등록번호로만 유효한 번호를 `corporate`로 알립니다.
+- `ko.date.resolve`가 월·일 앞의 연도 말(`재작년`·`지지난해`·`작년`·`지난해`·`올해`·`금년`·`내년`·`명년`·`다음 해`·`후년`·`내후년`·`다다음 해`, 뒤에 `에`·`의`·`에는`·`엔`·`도` 같은 조사 허용)을 읽습니다(`지난해 3월 1일` → 작년 3월 1일). 전에는 연도 말을 무시해 올해 날짜를 내거나(`지난해 3월 1일`, `작년에 3월 1일`) `None`을 냈습니다(`작년 3월 1일`, `내년 3월 1일`). 연도 말 뒤에 다른 말이 붙으면(`작년부터 3월 1일`) `None`입니다.
+- `zh`·`ja`의 `number.extract`는 단위 뒤의 어림 말도 봅니다(`三千元左右`, `5年多`, `三千円程度`, `3,000円ぐらい`, `1万人余り`는 `exact=False`). `ko`처럼 수와 어림 말 사이의 단위를 건너뜁니다. `zh`의 `多少`는 어림으로 보지 않습니다.
+- `kr`·`cn`·`us`·`jp`의 번호 검증과 `pii` 패턴이 전각 하이픈(`－`)을 하이픈으로, 전화번호는 전각 괄호(`（）`)도 구분자로 읽습니다(`kr.identifier.validate("１２４－８１－００９９８", "business")`, `kr.phone.validate("１５８８－１２３４")`, `cn.phone.validate("０１０－６２３４５６７８")`). `kr`의 주민등록번호 패턴은 하이픈 앞뒤 공백도 받습니다(`900101 - 1234567`).
+- 팩 안내 문서가 `3/5`를 `None`으로 적었지만 `ko.date.resolve`는 `3/5`만 있으면 올해 3월 5일로 읽습니다. 문서를 동작에 맞췄습니다(`en`은 여전히 `None`).
 - `scripts/new_pack.py`가 제목·요약의 따옴표를 이스케이프하고, 줄바꿈이 있으면 쓰기 전에 거부합니다.
 - `finance`의 `npv.calculate`·`irr.calculate`는 결과를 고정소수점 문자열로 냅니다. `zh.number.extract`는 `缔约`·`相约`·`隐约`·`纽约` 뒤의 수를 어림으로 보지 않습니다. `en`의 `date.resolve`가 전각 숫자를 읽습니다.
 - `calculate.evaluate`는 `-0`을 돌려주지 않고, `batch.classify`의 `batch_size`와 `ranking.merge`·`context.pack`의 `limit`이 bool과 실수를 거부합니다. 레시피의 `fields`가 대소문자나 공백만 다른 이름을 거부합니다.
 - `scripts/new_pack.py --shared`가 `[tool.motif] shared = true`와 `packs/_shared` 링크를 만듭니다.
+- 새 `locale` 팩 `cn`(중국, `motif-agent[cn]`): 주민 신분증 번호(GB 11643 검증 문자와 생년월일)와 통일사회신용코드(GB 32100)의 `identifier.validate`·`detect`·`mask`, 휴대전화(`1[3-9]`)·유선전화의 `phone.parse`·`format`·`validate`, 우편번호 `postal.validate`, `pii` 패턴과 `profile`. 15자리 옛 신분증 번호는 읽지 않습니다.
+- 새 `locale` 팩 `us`(미국, `motif-agent[us]`): SSN(발급하지 않는 000·666·9xx 지역, 00 그룹, 0000 일련번호)·ITIN·EIN(국세청 접두 번호)의 `identifier.validate`·`detect`·`mask`, NANP 전화번호(N11·N9X 제외)의 `phone.parse`·`format`·`validate`, ZIP·ZIP+4 `postal.validate`, ABA routing 번호(3-7-1 검증 숫자) `routing.validate`, `pii` 패턴과 `profile`.
+- 새 `integration` 팩 `ecos`(한국은행 ECOS 시계열·주요 통계·통계표·항목), `kosis`(KOSIS 통계자료와 통계표 검색), `business`(국세청 사업자등록 상태조회·진위확인, 호출 전 검증 숫자 확인)를 더했습니다. 모두 `http.client`로 중재되고 키는 감사 뒤에 붙으며, 값은 `Decimal`입니다.
+- 첫 `governance` 팩 `privacy`(`motif-agent[privacy]`)와 `antimoneylaundering`(`motif-agent[antimoneylaundering]`)를 더했습니다. `privacy.retention.evaluate`는 기록 종류(전자상거래 기록, 인터넷 로그, 세무·상업장부, 서비스 계정)별 기산일로 보존(`retain`), 파기(`destroy`), 보존 가능(`may_retain`)과 마지막 날을 판정하고, `antimoneylaundering`은 고액 현금거래 보고(1거래일 지급·영수 각각 합산 1천만원 이상), 의심거래보고 사유와 기한(지체 없이), 고객확인 대상을 판정합니다. 결과는 적용한 규칙 id와 근거 조문을 담고, `RetentionVerifier`·`CurrencyVerifier`가 다시 계산합니다. 규칙 데이터는 `_rules/y2026/`에 두고 `scripts/check_rules.py`(`make lint`)가 데이터만 담는지, 조문을 적었는지, 규칙 id마다 테스트가 있는지 검사합니다.
+- 새 `format` 팩 `pdf`(`motif-agent[pdf]`, pypdf 기반): 페이지별 `text.extract`(범위, 단 배치), `metadata.extract`(날짜는 `datetime`), `form.extract`(AcroForm 필드의 종류와 값), `outline.extract`(책갈피), `document.parse`용 `PdfParser`. 암호화된 PDF는 암호가 있어야 열고, 크기·페이지·풀어낸 스트림·텍스트 길이에 상한을 두며 손상된 입력은 `ValueError`입니다.
+- 첫 `protocol` 팩 `iso20022`(`motif-agent[iso20022]`)를 더했습니다. pain.001·pacs.008·camt.053·pain.002를 네임스페이스로 버전을 가려 읽고(지원하지 않는 버전은 거부), pain.001을 03·09 버전으로 씁니다. IBAN·BIC·LEI·ISO 4217 소수 자릿수 검증, `NbOfTxs`·`CtrlSum` 대조(`totals.reconcile`, `TotalsVerifier`)를 제공하고, XML은 DOCTYPE·엔티티를 거부하며 크기·요소 수·깊이에 상한을 둡니다.
+- `iso20022`의 `initiation.encode`는 XML 1.0이 허용하지 않는 문자(제어 문자 `\x01`, 짝 없는 서로게이트 `\ud800`, `\ufffe` 등)가 든 텍스트를 요소 이름을 밝힌 `ValueError`로 거부합니다. 전에는 자기 파서가 다시 읽지 못하는 XML을 썼습니다. 03 버전은 그 스키마의 `BICIdentifier` 형식(`[A-Z]{6}[A-Z2-9][A-NP-Z0-9]`와 선택적 지점 코드)에 맞지 않는 BIC(`DEUTDE01`, `1234DEFF`)를 거부합니다. `CtrlSum`·`OrgnlCtrlSum`은 스키마의 DecimalNumber(최대 18자리, 소수점 아래 17자리, 앞뒤 0은 세지 않음)로 읽고 씁니다. 전에는 금액 형식(소수점 아래 5자리)으로 읽어 `10.000000`을 거부했습니다.
+- `privacy`에 역외거래 장부 및 증거서류(`offshore_tax_book`, 7년, 국세기본법 제85조의3제2항)와 통신사실확인자료(`telecom_record` 12개월, `local_call_record` 시외·시내전화 6개월, 통신비밀보호법 시행령 제41조제2항제1호)를 더했습니다. 통신사실확인자료 기간(인터넷 로그 3개월 포함)은 최소 기간이며 전기통신사업자에게만 적용된다고 규칙과 도구 설명에 적었습니다. 전자상거래 기록은 `전자상거래법 제6조제1항·제3항`을 인용합니다.
+- `privacy`의 1년 미이용자 규칙은 `구 개인정보 보호법(2023. 3. 14. 법률 제19234호로 개정되기 전의 것) 제39조의6`을 인용하고, 그 규칙이 분리 저장·관리도 허용했으므로 그 규칙만으로 끝나는 경우 `destroy` 대신 새 값 `destroy_or_separate`(`Obligation.DESTROY_OR_SEPARATE`)를 냅니다. 처리 목적이 끝났으면 전처럼 `destroy`입니다.
+- `antimoneylaundering`의 고액 현금거래 합계에 보고 기한 `due`(거래일 다음 날부터 30일, 특정금융정보법 제4조의2제1항)를 더했습니다. 토요일·공휴일이어도 미루지 않으므로 법정 기한보다 늦지 않습니다. `CurrencyVerifier`도 `due`를 다시 계산합니다.
+- `antimoneylaundering`의 `currency.evaluate`는 원화가 아닌 현금을 거부하지 않고 합산에서 빼 `excluded`(거래와 사유 `foreign_currency_cash`)에 담습니다. 법은 외국통화를 현금에서 제외하므로 원화로 환산해 넘기면 안 됩니다. 고객 키는 NFKC로 정규화하고 앞뒤 공백을 지우며 안쪽 공백을 하나로 줄여 읽고(`"A "`와 `"A"`는 같은 고객), 제어 문자와 보이지 않는 문자는 거부합니다. 고객 키는 실명번호에서 만든 식별자여야 합니다.
+- `privacy`와 `antimoneylaundering`의 모듈 설명, 도구 설명, README, `docs/packs*.md`에 판단을 돕는 도구이며 법률 자문이 아니라는 안내를 적었습니다.
+- 일본어 팩 `ja`와 일본 팩 `jp`를 더했습니다(`motif-agent[ja,jp]`). `ja`는 한자·大字·전각 숫자(`1億2000万`, `壱万弐千`)를 읽는 `number.parse`·`number.extract`, 어림 표현(`約1年`)과 시간 단위를 `ValueError`로 거부하는 `period.parse`, UCUM 단위의 `quantity.parse`(`キロ`·`ミリ`만 쓴 단위는 거부), 연호(明治–令和, 元年, `R6.4.1`)를 읽는 `date.resolve` 규칙, 떨어진 탁점을 붙이는(`ウ゛` → `ヴ`) `text.STEPS`와 Profile을 줍니다. `jp`는 個人番号·法人番号의 검사 숫자를 보는 `identifier.validate`·`detect`·`mask`, 전화번호를 E.164로 주는 `phone.validate`·`parse`·`format`, 우편번호 `postal.validate`·`detect`, `pii` 패턴과 Profile을 줍니다.
+- Office Open XML 포맷 팩 `xlsx`, `docx`, `pptx`를 더했습니다. 표준 라이브러리만 쓰고, `packs/_shared`의 압축·XML 읽기(`hwpx`와 같은 크기·항목·요소 상한, DOCTYPE 거부)를 함께 씁니다. `xlsx`는 시트와 셀 값(공유·인라인 문자열, `Decimal` 수, 불리언, 오류, 1900·1904 날짜 체계의 날짜, 병합 범위, 저장된 수식 값과 선택적 수식 텍스트)과 시트별 표를, `docx`는 본문의 문단(스타일, 제목 수준, 목록 수준)과 표를, `pptx`는 슬라이드별 제목·텍스트 틀·표와 선택적 발표자 메모를 읽습니다. 각 팩의 `XlsxParser`·`DocxParser`·`PptxParser`는 `document.parse`의 Provider로 시트·구역은 새 페이지에서 시작해 읽고 슬라이드 하나는 한 페이지로 읽으며, 매크로는 실행하지 않습니다.
+- `DocxParser`·`HwpxParser`·`XlsxParser`는 100,000자를 넘는 구역·시트를 거부하지 않고, 한도 안에서 가장 늦은 줄 끝(없으면 100,000자 자리)에서 잘라 다음 페이지로 잇습니다. 페이지 번호는 문서 전체에서 이어지고, 100페이지를 넘어야 하는 문서는 `pages: more than 100, the page limit` 오류입니다.
+- `xlsx`는 값이 빈 `<v></v>`(openpyxl이 수식마다 쓰는 형태)를 값 없음(`None`)으로 읽고, `formulas=True`면 수식은 그대로 둡니다. 전에는 통합 문서 전체가 `'' is not a number`로 실패했습니다. 날짜 일련번호는 Excel처럼 밀리초로 반올림해 `45292.52083333334`가 `12:30:00.000001`이 아니라 `12:30:00`입니다.
+- `docs/packs.md`·`docs/packs.ko.md`의 상한을 바로잡았습니다. PDF의 32 MiB·2,000페이지는 팩의 함수와 도구의 상한이고 `document.parse`는 원본 4 MiB·100페이지·페이지당 100,000자입니다. `hwpx`·`xlsx`·`docx`·`pptx`의 압축 파일 상한(32 MiB, 항목 4,096개, 부분 16 MiB, 풀어낸 전체 64 MiB, XML 요소 500,000개)을 적고, `pptx` 발표자 노트는 `notes=True`(도구는 늘)일 때 읽는다고 고쳤습니다.
 
 ## 0.3.0 - 2026-12-09
 

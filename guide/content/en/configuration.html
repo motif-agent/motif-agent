@@ -105,7 +105,7 @@ app = App.development(runtime_options={&quot;limits&quot;: limits})</code></pre>
 </tbody></table>
 <p>Permits expire after 30 seconds. The default receipt lifetime is five minutes. A release requirement can specify a shorter maximum age.</p>
 <h2 id="extras">Optional dependencies</h2>
-<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[asymmetric,fastapi]==0.3.0&quot;</code></pre>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[asymmetric,fastapi]==0.4.0&quot;</code></pre>
 <table><thead><tr><th scope="col">Package extra</th><th scope="col">Install to use</th></tr></thead><tbody>
 <tr><th scope="row"><code>asymmetric</code></th><td>Ed25519 signing and verification</td></tr>
 <tr><th scope="row"><code>fastapi</code></th><td>FastAPI integration. Add an ASGI server such as Uvicorn to serve requests.</td></tr>
@@ -115,7 +115,7 @@ app = App.development(runtime_options={&quot;limits&quot;: limits})</code></pre>
 <tr><th scope="row"><code>sql</code></th><td>SQL parsing and validation with SQLGlot. A query still needs a database provider.</td></tr>
 <tr><th scope="row"><code>pymupdf, docling</code></th><td>Optional document parsers. Install the parser you select.</td></tr>
 <tr><th scope="row"><code>mcp, langchain</code></th><td>MCP tool and LangChain integrations</td></tr>
-<tr><th scope="row"><code>openai, openai-agents, claude-agent-sdk</code></th><td>OpenAI or agent SDK integrations</td></tr>
+<tr><th scope="row"><code>openai, openai-agents, claude-agent-sdk, pydantic-ai</code></th><td>OpenAI or agent SDK integrations</td></tr>
 <tr><th scope="row"><code>anthropic, gemini, bedrock</code></th><td>Anthropic, Gemini or Amazon Bedrock clients</td></tr>
 <tr><th scope="row"><code>mistral, cohere, ollama</code></th><td>Mistral or Cohere clients, or an Ollama endpoint</td></tr>
 </tbody></table>

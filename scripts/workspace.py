@@ -1,8 +1,10 @@
-"""Where the core and each pack keep their sources and tests in the workspace."""
+"""Where the core and each pack keep their sources, tests and settings in the repository."""
 
 import os
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK_PROJECTS = "packs/*/*"
@@ -13,7 +15,7 @@ GLOSSARY_GROUPS = frozenset({"locale", "domain", "governance"})
 
 @dataclass(frozen=True)
 class PackProject:
-    """One distribution under packs/<group>/<name>/ with src/ and tests/."""
+    """One pack under packs/<group>/<name>/ with src/, tests/ and a pyproject.toml of settings."""
 
     directory: Path
 
@@ -36,6 +38,22 @@ class PackProject:
     @property
     def tests(self) -> Path:
         return self.directory / "tests"
+
+    def settings(self) -> dict[str, Any]:
+        """The ``[tool.motif]`` table of the pack's pyproject.toml; empty when it has none."""
+        text = (self.directory / "pyproject.toml").read_text(encoding="utf-8")
+        found: dict[str, Any] = tomllib.loads(text).get("tool", {}).get("motif", {})
+        return found
+
+    @property
+    def shared(self) -> bool:
+        """The pack uses packs/_shared: ``[tool.motif] shared = true``."""
+        return self.settings().get("shared") is True
+
+    @property
+    def packs(self) -> tuple[str, ...]:
+        """The lower-layer packs it may import: ``[tool.motif] packs = [...]``."""
+        return tuple(self.settings().get("packs", ()))
 
 
 def pack_projects(root: Path = ROOT) -> tuple[PackProject, ...]:

@@ -13,7 +13,7 @@ from typing import Any
 import psycopg
 import pytest
 
-from forking_support import in_forked_child
+from forking_support import FORKING, in_forked_child
 from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
 from motif.agent.core.effects.journal import EffectMeta
 from motif.agent.core.effects.managed import ManagedEffect
@@ -361,9 +361,6 @@ def test_background_renewal_survives_failures_and_stops_when_idle(
     finally:
         journal.close()
     assert journal.renewing_leases is False
-
-
-FORKING = pytest.mark.filterwarnings("ignore::DeprecationWarning")
 
 
 def test_the_default_owner_id_is_unique_per_journal_and_explicit_ones_are_kept() -> None:

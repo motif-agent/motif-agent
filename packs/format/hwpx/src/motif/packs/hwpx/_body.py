@@ -3,28 +3,75 @@ from collections.abc import Iterator
 from types import MappingProxyType
 from xml.etree.ElementTree import Element
 
-from motif.packs.hwpx._archive import local
+from motif.packs.hwpx._shared.archive import local
 
 MODULE = "packs/hwpx/_body.py"
 MAX_DEPTH = 32
 MAX_CELLS = 100_000
+MAX_TOTAL_CELLS = 1_000_000
 DIGITS = re.compile(r"[0-9]{1,9}")
 INLINE = MappingProxyType(
     {"tab": "\t", "lineBreak": "\n", "nbSpace": " ", "fwSpace": " ", "hyphen": "-"}
 )
+# Why: OWPML marks a tracked change with empty begin and end elements inside hp:t, paired by Id;
+# insertBegin and insertEnd need no entry, since inserted text is read as it stands
+DELETIONS = MappingProxyType({"deleteBegin": True, "deleteEnd": False})
 type Table = tuple[tuple[str, ...], ...]
+
+
+class Budget:
+    """Cells of every table one call lays out, covered cells included, against one bound."""
+
+    def __init__(self, module: str) -> None:
+        self.module = module
+        self.cells = 0
+
+    def spend(self, cells: int) -> None:
+        self.cells += cells
+        if self.cells > MAX_TOTAL_CELLS:
+            raise ValueError(f"{self.module}: data: tables with more than {MAX_TOTAL_CELLS} cells")
+
+
+class _Deletions:
+    def __init__(self) -> None:
+        self.open: set[str] = set()
+
+    def mark(self, element: Element) -> None:
+        begins = DELETIONS.get(local(element.tag))
+        if begins is None:
+            return
+        key = element.get("Id", "")
+        if begins:
+            self.open.add(key)
+        elif key:
+            self.open.discard(key)
+        else:
+            self.open.clear()
 
 
 def _children(element: Element, name: str) -> Iterator[Element]:
     return (child for child in element if local(child.tag) == name)
 
 
-def _run_text(t: Element) -> str:
-    parts = [t.text or ""]
-    for child in t:
-        parts.append(INLINE.get(local(child.tag), ""))
-        parts.append(child.tail or "")
-    return "".join(parts)
+def accepted(section: Element) -> Element:
+    """The section with tracked deletions dropped and each hp:t's marks made characters."""
+    deletions = _Deletions()
+    inside: set[int] = set()
+    for element in list(section.iter()):
+        if id(element) in inside:
+            continue
+        if local(element.tag) != "t":
+            deletions.mark(element)
+            continue
+        parts = [] if deletions.open else [element.text or ""]
+        for child in list(element):
+            inside.add(id(child))
+            deletions.mark(child)
+            if not deletions.open:
+                parts += [INLINE.get(local(child.tag), ""), child.tail or ""]
+            element.remove(child)
+        element.text = "".join(parts)
+    return section
 
 
 def _items(paragraph: Element) -> Iterator[Element]:
@@ -35,48 +82,44 @@ def _items(paragraph: Element) -> Iterator[Element]:
             yield child
 
 
-def paragraph_lines(paragraph: Element, *, depth: int = 0) -> list[str]:
+def paragraph_lines(paragraph: Element, budget: Budget, *, depth: int = 0) -> list[str]:
     lines: list[str] = []
     buffer: list[str] = []
     pending = True
     for item in _items(paragraph):
         name = local(item.tag)
         if name == "t":
-            buffer.append(_run_text(item))
+            buffer.append(item.text or "")
             pending = True
         elif name == "tbl":
             if buffer:
                 lines.append("".join(buffer))
             buffer, pending = [], False
-            lines.extend(table_lines(item, depth + 1))
+            lines.extend(table_lines(item, budget, depth + 1))
     if pending:
         lines.append("".join(buffer))
     return lines
 
 
-def section_lines(section: Element) -> list[str]:
-    return [line for p in _children(section, "p") for line in paragraph_lines(p)]
+def section_lines(section: Element, budget: Budget) -> list[str]:
+    return [line for p in _children(section, "p") for line in paragraph_lines(p, budget)]
 
 
-def cell_text(cell: Element, depth: int) -> str:
+def cell_text(cell: Element, budget: Budget, depth: int) -> str:
     lines = [
         line
         for sublist in _children(cell, "subList")
         for p in _children(sublist, "p")
-        for line in paragraph_lines(p, depth=depth)
+        for line in paragraph_lines(p, budget, depth=depth)
     ]
     return "\n".join(lines)
 
 
-def table_lines(table: Element, depth: int) -> list[str]:
-    if depth > MAX_DEPTH:
-        raise ValueError(f"{MODULE}: tbl: tables nested more than {MAX_DEPTH} deep")
+def table_lines(table: Element, budget: Budget, depth: int) -> list[str]:
+    """Rows of the laid-out grid, so a cell covered by a span leaves an empty column."""
     return [
-        "\t".join(
-            " ".join(cell_text(cell, depth).replace("\t", " ").split("\n"))
-            for cell in _children(row, "tc")
-        )
-        for row in _children(table, "tr")
+        "\t".join(" ".join(cell.replace("\t", " ").split("\n")) for cell in row)
+        for row in table_grid(table, budget, depth=depth)
     ]
 
 
@@ -106,7 +149,10 @@ def _origin(
     return row_index, column
 
 
-def table_grid(table: Element) -> Table:
+def table_grid(table: Element, budget: Budget, *, depth: int = 1) -> Table:
+    """Rows of cell text; a merged cell's text is at its top-left, covered cells are empty."""
+    if depth > MAX_DEPTH:
+        raise ValueError(f"{MODULE}: tbl: tables nested more than {MAX_DEPTH} deep")
     placed: dict[tuple[int, int], str] = {}
     covered: set[tuple[int, int]] = set()
     height = width = work = 0
@@ -120,8 +166,9 @@ def table_grid(table: Element) -> Table:
             if height * width > MAX_CELLS or work > MAX_CELLS:
                 raise ValueError(f"{MODULE}: tbl: more than {MAX_CELLS} cells")
             covered.update((top + r, left + c) for r in range(rows) for c in range(columns))
-            placed[top, left] = cell_text(cell, 1)
+            placed[top, left] = cell_text(cell, budget, depth)
             column = left + columns
+    budget.spend(height * width)
     return tuple(tuple(placed.get((r, c), "") for c in range(width)) for r in range(height))
 
 

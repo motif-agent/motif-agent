@@ -1,4 +1,4 @@
-# motif-pack-kr
+# motif.packs.kr
 
 Korea locale pack for [motif-agent](https://github.com/motif-agent/motif-agent): Korean identifiers, phone numbers and PII patterns.
 
@@ -10,4 +10,4 @@ pip install "motif-agent[kr]"
 from motif.packs import kr
 ```
 
-The pack is released together with `motif-agent` and requires the same version.
+The pack ships inside `motif-agent`; the `kr` extra adds only the third-party packages it needs.

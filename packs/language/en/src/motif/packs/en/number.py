@@ -30,6 +30,8 @@ APPROXIMATE_ENDINGS = ("or so", "odd")
 CURRENCIES = "$€£¥"
 SUFFIXES = MappingProxyType({"k": 10**3, "m": 10**6, "mn": 10**6, "bn": 10**9, "tn": 10**12})
 SUFFIX = re.compile(r"(?:k|mn|m|bn|tn)(?![^\W0-9_])", re.IGNORECASE)
+METRES = "m"
+SUFFIXED = re.compile(r"(?P<number>.*[0-9])(?P<suffix>k|mn|m|bn|tn)", re.IGNORECASE | re.DOTALL)
 NEGATIVE = ("minus", "negative", "-", "−")
 SIGN_BEFORE = re.compile(
     rf"(?:(?<![^\W_])[-−]|\b(?:minus|negative)\s+)[{re.escape(CURRENCIES)}]?$", re.IGNORECASE
@@ -83,6 +85,27 @@ def _without_ending(body: str) -> tuple[str, bool]:
     return body, False
 
 
+def _multiplier(suffix: str, *, currency: bool) -> int | None:
+    """What a suffix glued to digits multiplies by; None for a bare ``m``, metres or million."""
+    if suffix == METRES and not currency:
+        return None
+    return SUFFIXES[suffix.lower()]
+
+
+def _scaled(text: str, body: str) -> tuple[str, int]:
+    """The body without a leading currency symbol or a glued 5k, bn or $1.5m suffix."""
+    currency = body[:1] in CURRENCIES and body[1:].strip() != ""
+    if currency:
+        body = body[1:].lstrip()
+    suffixed = SUFFIXED.fullmatch(body)
+    if suffixed is None:
+        return body, 1
+    multiplier = _multiplier(suffixed["suffix"], currency=currency)
+    if multiplier is None:
+        raise ValueError(f"{MODULE}: text: {text!r} may be metres or million")
+    return suffixed["number"], multiplier
+
+
 def parse(text: str) -> ParsedNumber:
     """Read the whole text as one number; ``about`` or ``or so`` make it inexact."""
     text = value_text(MODULE, "text", text)
@@ -99,6 +122,7 @@ def parse(text: str) -> ParsedNumber:
         if _starts_with_word(body, word):
             body, sign = body[len(word) :].lstrip(), Decimal(-1)
             break
+    body, scale = _scaled(text, body)
     words = _words(body)
     if words is None:
         raise ValueError(f"{MODULE}: text: {text!r} is not an English number")
@@ -106,7 +130,7 @@ def parse(text: str) -> ParsedNumber:
         walked = walk(words)
         if walked.problem:
             raise ValueError(f"{MODULE}: text: {text!r} {walked.problem}")
-        value = walked.value
+        value = walked.value * scale
         start = len(text) - len(text.lstrip())
         end = len(text.rstrip())
         return ParsedNumber(
@@ -144,16 +168,17 @@ def _approximate_before(text: str, start: int) -> bool:
 class _Suffixed:
     stop: int
     value: Decimal
-    plain: bool
 
 
-def _suffixed(text: str, start: int, stop: int, value: Decimal) -> _Suffixed:
+def _suffixed(text: str, start: int, stop: int, value: Decimal) -> _Suffixed | None:
     suffix = SUFFIX.match(text, stop)
     if suffix is None:
-        return _Suffixed(stop, value, plain=True)
-    if start > 0 and text[start - 1] in CURRENCIES:
-        return _Suffixed(suffix.end(), value * SUFFIXES[suffix.group().lower()], plain=True)
-    return _Suffixed(stop, value, plain=suffix.group().lower() == "m")
+        return _Suffixed(stop, value)
+    currency = start > 0 and text[start - 1] in CURRENCIES
+    multiplier = _multiplier(suffix.group(), currency=currency)
+    if multiplier is None:
+        return None
+    return _Suffixed(suffix.end(), value * multiplier)
 
 
 def _reading(
@@ -163,13 +188,13 @@ def _reading(
     if ORDINAL_AFTER.match(text, stop):
         return None
     suffixed = _suffixed(text, start, stop, value)
-    stop, value, plain = suffixed.stop, suffixed.value, suffixed.plain
+    if suffixed is None:
+        return None
+    stop, value = suffixed.stop, suffixed.value
     sign = search(SIGN_BEFORE, text, start)
     if sign is not None and (after is None or text[after : sign.start()].strip()):
         start, value = sign.start(), -value
-    exact = (
-        plain and not _approximate_before(text, start) and not APPROXIMATE_AFTER.match(text, stop)
-    )
+    exact = not _approximate_before(text, start) and not APPROXIMATE_AFTER.match(text, stop)
     return ParsedNumber(normalize(value), exact, text[start:stop], start, stop)
 
 

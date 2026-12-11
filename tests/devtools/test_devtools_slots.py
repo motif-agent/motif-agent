@@ -58,7 +58,7 @@ class Polite:
 
 @pytest.fixture(scope="module")
 def runtime() -> Runtime:
-    return Runtime.development(models={"chat-model": echo}, verifiers=[Polite()])
+    return Runtime.development(models={"chat-model": echo}, verifiers=[Polite()], require=[TONE])
 
 
 def problems(report: CandidateReport) -> list[str]:

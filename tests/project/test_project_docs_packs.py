@@ -1,6 +1,7 @@
 import ast
 import builtins
 import re
+import warnings
 from decimal import Decimal
 from pathlib import Path
 
@@ -10,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GUIDES = ("docs/packs.md", "docs/packs.ko.md")
 FENCE = re.compile(r"```python\n(.*?)```", re.DOTALL)
 CLAIM = re.compile(r"^(?P<code>.*?\S)\s+# (?P<claim>.+)$")
-CHECKED_CLAIMS = 7
+CHECKED_CLAIMS = 33
 
 
 def fences(name: str) -> list[str]:
@@ -31,10 +32,12 @@ def claims(code: str) -> dict[int, str]:
 
 
 def expected_value(claim: str) -> tuple[bool, object]:
-    try:
-        return True, eval(claim, {"Decimal": Decimal})
-    except (SyntaxError, NameError, TypeError):
-        return False, None
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", SyntaxWarning)
+        try:
+            return True, eval(claim, {"Decimal": Decimal})
+        except (SyntaxError, SyntaxWarning, NameError, TypeError):
+            return False, None
 
 
 def dotted(node: ast.Attribute) -> list[str] | None:
@@ -111,6 +114,8 @@ def test_every_pack_guide_name_resolves_and_every_shown_value_is_what_the_code_r
     name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("DART_API_KEY", "guide-key")
+    for variable in ("ECOS_API_KEY", "KOSIS_API_KEY", "DATA_GO_KR_SERVICE_KEY"):
+        monkeypatch.setenv(variable, "guidekey")
     assert run_guide(name) == CHECKED_CLAIMS
 
 

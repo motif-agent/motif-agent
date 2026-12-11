@@ -1,19 +1,13 @@
 import asyncio
-import base64
 
-from motif.packs.hwpx import _archive, table, text
+from motif.packs.hwpx import table, text
+from motif.packs.hwpx._shared.archive import decoded
 
 MODULE = "packs/hwpx/_tools.py"
-MAX_BASE64 = (_archive.MAX_BYTES + 2) // 3 * 4
 
 
 def _decoded(data_base64: str) -> bytes:
-    if not isinstance(data_base64, str) or len(data_base64) > MAX_BASE64:
-        raise ValueError(f"{MODULE}: data_base64: must be base64 text of at most {MAX_BASE64}")
-    try:
-        return base64.b64decode(data_base64, validate=True)
-    except ValueError:
-        raise ValueError(f"{MODULE}: data_base64: not valid base64") from None
+    return decoded(MODULE, data_base64)
 
 
 def _text(data_base64: str) -> str:

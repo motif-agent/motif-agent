@@ -129,7 +129,7 @@ def main():
     page = (
         '<!doctype html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
-        '<title>Motif v0.3.0</title>\n</head>\n<body>\n'
+        '<title>Motif v0.4.0</title>\n</head>\n<body>\n'
         + build() + '</body>\n</html>\n'
     )
     if args.check:

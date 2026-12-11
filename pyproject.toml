@@ -1,6 +1,6 @@
 [project]
 name = "motif-agent"
-version = "0.3.0"
+version = "0.4.0"
 description = "Contract-based runtime that mediates agent model and tool calls"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -25,6 +25,29 @@ Repository = "https://github.com/motif-agent/motif-agent"
 [project.scripts]
 motif-agent = "motif.agent.cli.commands:main"
 
+[project.entry-points."motif.packs"]
+ko = "motif.packs.ko:pack"
+kr = "motif.packs.kr:pack"
+zh = "motif.packs.zh:pack"
+en = "motif.packs.en:pack"
+finance = "motif.packs.finance:pack"
+hwpx = "motif.packs.hwpx:pack"
+dart = "motif.packs.dart:pack"
+cn = "motif.packs.cn:pack"
+us = "motif.packs.us:pack"
+ecos = "motif.packs.ecos:pack"
+kosis = "motif.packs.kosis:pack"
+business = "motif.packs.business:pack"
+privacy = "motif.packs.privacy:pack"
+antimoneylaundering = "motif.packs.antimoneylaundering:pack"
+pdf = "motif.packs.pdf:pack"
+iso20022 = "motif.packs.iso20022:pack"
+ja = "motif.packs.ja:pack"
+jp = "motif.packs.jp:pack"
+xlsx = "motif.packs.xlsx:pack"
+docx = "motif.packs.docx:pack"
+pptx = "motif.packs.pptx:pack"
+
 [project.optional-dependencies]
 pymupdf = ["pymupdf>=1.24"]
 docling = ["docling>=2"]
@@ -37,6 +60,7 @@ langchain = ["langchain-core>=1.0"]
 sql = ["sqlglot>=30,<31"]
 openai = ["openai>=3.0", "httpx2>=2,<3"]
 openai-agents = ["openai-agents>=0.26", "httpx2>=2,<3"]
+pydantic-ai = ["pydantic-ai-slim[openai]>=2.80", "httpx2>=2,<3"]
 claude-agent-sdk = ["claude-agent-sdk>=0.2.189", "httpx2>=2,<3"]
 anthropic = ["anthropic>=1.0", "httpx2>=2,<3"]
 gemini = ["google-genai>=3.0", "httpx2>=2,<3"]
@@ -45,36 +69,33 @@ cohere = ["cohere>=5.0", "httpx>=0.28", "httpx2>=2,<3"]
 bedrock = ["boto3>=1.35"]
 ollama = ["ollama>=0.4.7", "httpx>=0.28", "httpx2>=2,<3"]
 fastapi = ["fastapi>=0.110"]
-ko = ["motif-pack-ko==0.3.0"]
-kr = ["motif-pack-kr==0.3.0"]
-zh = ["motif-pack-zh==0.3.0"]
-en = ["motif-pack-en==0.3.0"]
-finance = ["motif-pack-finance==0.3.0"]
-hwpx = ["motif-pack-hwpx==0.3.0"]
-dart = ["motif-pack-dart==0.3.0"]
+ko = []
+kr = []
+zh = []
+en = []
+finance = []
+hwpx = []
+dart = ["httpx2>=2,<3"]
+cn = []
+us = []
+ecos = ["httpx2>=2,<3"]
+kosis = ["httpx2>=2,<3"]
+business = ["httpx2>=2,<3"]
+privacy = []
+antimoneylaundering = []
+pdf = ["pypdf[crypto]>=7.3.1,<8"]
+iso20022 = []
+ja = []
+jp = []
+xlsx = []
+docx = []
+pptx = []
 all = [
-    "motif-pack-ko==0.3.0",
-    "motif-pack-kr==0.3.0",
-    "motif-pack-zh==0.3.0",
-    "motif-pack-en==0.3.0",
-    "motif-pack-finance==0.3.0",
-    "motif-pack-hwpx==0.3.0",
-    "motif-pack-dart==0.3.0",
+    "httpx2>=2,<3",
+    "pypdf[crypto]>=7.3.1,<8",
 ]
 
-[tool.uv.workspace]
-members = ["packs/*/*"]
-exclude = ["packs/_shared/*"]
-
 [tool.uv.sources]
-motif-agent = { workspace = true }
-motif-pack-ko = { workspace = true }
-motif-pack-kr = { workspace = true }
-motif-pack-zh = { workspace = true }
-motif-pack-en = { workspace = true }
-motif-pack-finance = { workspace = true }
-motif-pack-hwpx = { workspace = true }
-motif-pack-dart = { workspace = true }
 motif-viewer = { git = "https://github.com/motif-agent/motif-viewer", rev = "1ff261feb143dbcd10d911684444e9355a28c970" }
 
 [dependency-groups]
@@ -96,6 +117,7 @@ dev = [
     "langchain-core>=1.0",
     "openai>=3.0",
     "openai-agents>=0.26",
+    "pydantic-ai-slim[openai]>=2.80",
     "claude-agent-sdk>=0.2.189",
     "anthropic>=1.0",
     "google-genai>=3.0",
@@ -105,13 +127,7 @@ dev = [
     "ollama>=0.4.7",
     "psycopg[binary]>=3.2",
     "fastapi>=0.110",
-    "motif-pack-ko",
-    "motif-pack-kr",
-    "motif-pack-zh",
-    "motif-pack-en",
-    "motif-pack-finance",
-    "motif-pack-hwpx",
-    "motif-pack-dart",
+    "pypdf[crypto]>=7.3.1,<8",
 ]
 
 [build-system]
@@ -119,10 +135,57 @@ requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/motif"]
+packages = [
+    "src/motif",
+    "packs/language/ko/src/motif",
+    "packs/locale/kr/src/motif",
+    "packs/language/zh/src/motif",
+    "packs/language/en/src/motif",
+    "packs/domain/finance/src/motif",
+    "packs/format/hwpx/src/motif",
+    "packs/integration/dart/src/motif",
+    "packs/locale/cn/src/motif",
+    "packs/locale/us/src/motif",
+    "packs/integration/ecos/src/motif",
+    "packs/integration/kosis/src/motif",
+    "packs/integration/business/src/motif",
+    "packs/governance/privacy/src/motif",
+    "packs/governance/antimoneylaundering/src/motif",
+    "packs/format/pdf/src/motif",
+    "packs/protocol/iso20022/src/motif",
+    "packs/language/ja/src/motif",
+    "packs/locale/jp/src/motif",
+    "packs/format/xlsx/src/motif",
+    "packs/format/docx/src/motif",
+    "packs/format/pptx/src/motif",
+]
+dev-mode-dirs = [
+    "src",
+    "packs/language/ko/src",
+    "packs/locale/kr/src",
+    "packs/language/zh/src",
+    "packs/language/en/src",
+    "packs/domain/finance/src",
+    "packs/format/hwpx/src",
+    "packs/integration/dart/src",
+    "packs/locale/cn/src",
+    "packs/locale/us/src",
+    "packs/integration/ecos/src",
+    "packs/integration/kosis/src",
+    "packs/integration/business/src",
+    "packs/governance/privacy/src",
+    "packs/governance/antimoneylaundering/src",
+    "packs/format/pdf/src",
+    "packs/protocol/iso20022/src",
+    "packs/language/ja/src",
+    "packs/locale/jp/src",
+    "packs/format/xlsx/src",
+    "packs/format/docx/src",
+    "packs/format/pptx/src",
+]
 
 [tool.hatch.build.targets.sdist]
-include = [
+only-include = [
     "src/motif",
     "tests",
     "scripts",
@@ -131,6 +194,28 @@ include = [
     "docs",
     "LICENSE",
     "pyproject.toml",
+    "packs/_shared",
+    "packs/language/ko",
+    "packs/locale/kr",
+    "packs/language/zh",
+    "packs/language/en",
+    "packs/domain/finance",
+    "packs/format/hwpx",
+    "packs/integration/dart",
+    "packs/locale/cn",
+    "packs/locale/us",
+    "packs/integration/ecos",
+    "packs/integration/kosis",
+    "packs/integration/business",
+    "packs/governance/privacy",
+    "packs/governance/antimoneylaundering",
+    "packs/format/pdf",
+    "packs/protocol/iso20022",
+    "packs/language/ja",
+    "packs/locale/jp",
+    "packs/format/xlsx",
+    "packs/format/docx",
+    "packs/format/pptx",
 ]
 
 [tool.ruff]
@@ -226,6 +311,20 @@ mypy_path = [
     "packs/domain/finance/src",
     "packs/format/hwpx/src",
     "packs/integration/dart/src",
+    "packs/locale/cn/src",
+    "packs/locale/us/src",
+    "packs/integration/ecos/src",
+    "packs/integration/kosis/src",
+    "packs/integration/business/src",
+    "packs/governance/privacy/src",
+    "packs/governance/antimoneylaundering/src",
+    "packs/format/pdf/src",
+    "packs/protocol/iso20022/src",
+    "packs/language/ja/src",
+    "packs/locale/jp/src",
+    "packs/format/xlsx/src",
+    "packs/format/docx/src",
+    "packs/format/pptx/src",
 ]
 explicit_package_bases = true
 warn_unreachable = true

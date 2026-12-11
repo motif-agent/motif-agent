@@ -8,6 +8,7 @@ import pytest
 from motif.agent import App
 from motif.agent.sdk import Context
 from motif.packs.hwpx import _tools, pack
+from motif.packs.hwpx._shared import archive as bounded
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
 MANIFEST = (
@@ -72,7 +73,7 @@ def test_agents_call_the_pack_tools_with_base64() -> None:
     [
         ("not base64!", "not valid base64"),
         ("\u2212", "^packs/hwpx/_tools.py: data_base64: not valid base64"),
-        ("A" * (_tools.MAX_BASE64 + 4), "must be base64 text"),
+        ("A" * (bounded.MAX_BASE64 + 4), "must be base64 text"),
         (b"bytes", "must be base64 text"),
         (base64.b64encode(b"plain").decode(), "not a ZIP archive"),
     ],

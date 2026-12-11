@@ -8,7 +8,7 @@ from motif.packs.kr._shared.digits import ascii_digits
 from motif.packs.kr._shared.limits import value_text
 
 MODULE = "packs/kr/phone.py"
-SEPARATORS = re.compile(r"[-.\s()]")
+SEPARATORS = re.compile(r"[-－.\s()（）]")
 AREA_CODES = (
     "02",
     "031",

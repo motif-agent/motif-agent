@@ -31,12 +31,14 @@ Release a sourced answer, block an unsupported one, then inspect the run.
 ## Quick Start
 
 ```bash
-python -m pip install motif-agent==0.3.0
+python -m pip install motif-agent==0.4.0
 ```
 
-This installs the core only. Add packs as extras, for example
-`python -m pip install "motif-agent[ko,finance]==0.3.0"`, or `[all]` for every pack
-(see [docs/packs.md](docs/packs.md)).
+This installs the core with every pack. Name the packs you use as extras so that their
+third-party dependencies come along, for example `python -m pip install "motif-agent[ko,pdf]==0.4.0"`,
+or `[all]` for every pack (see [docs/packs.md](docs/packs.md)). The governance packs (`privacy`,
+`antimoneylaundering`) are decision aids, not legal advice: verify their results against the law
+in force.
 
 Save as `first_run.py` and run `python first_run.py`. No API key needed.
 

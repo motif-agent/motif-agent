@@ -7,6 +7,7 @@ lint:
 	uv run python scripts/check_boundary.py
 	uv run python scripts/check_shared.py
 	uv run python scripts/check_style.py
+	uv run python scripts/check_rules.py
 	uv run python scripts/check_shape.py
 	uv run python scripts/check_wording.py
 	uv run vulture
@@ -26,7 +27,7 @@ quality: lint typecheck test
 
 build:
 	rm -rf dist
-	uv build --all-packages -o dist
+	uv build -o dist
 
 dist-check: build
 	uv run --with 'twine==7.0.0' twine check --strict dist/*

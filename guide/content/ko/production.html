@@ -1,7 +1,7 @@
 <p class="lead">서명된 정책, 인증된 신원, Receipt 서명 키, 감사 싱크, 효과 저널을 연결해 SECURE App을 구성합니다.</p>
 <h2 id="configure">SECURE App 구성하기</h2>
 %%DIAGRAM:production%%
-<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[asymmetric]==0.3.0&quot;</code></pre>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[asymmetric]==0.4.0&quot;</code></pre>
 <h3 id="sign-policy">1. 정책 키가 있는 환경에서 번들 서명하기</h3>
 <p>첫 배포에서는 정책용 Ed25519 서명기와 <code>version=1</code>을 <code>sign_policy</code>에 전달합니다. 반환된 번들과 신뢰할 공개 키를 배포 설정을 통해 전달하세요. 정책 개인 키는 발급 환경에서 관리합니다.</p><div class="snip"><div class="snip-head"><span>policy_bundle.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%POLICY_BUNDLE_CODE%%</code></pre></div><table><thead><tr><th scope="col">정책 필드</th><th scope="col">값 선택 기준</th></tr></thead><tbody>
 <tr><th scope="row"><code>bundle_id</code></th><td>비어 있지 않은 필수 문자열. 같은 정책 계열을 업데이트할 때는 <code>"support"</code>를 유지합니다.</td></tr>

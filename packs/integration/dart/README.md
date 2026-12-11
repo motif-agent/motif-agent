@@ -1,4 +1,4 @@
-# motif-pack-dart
+# motif.packs.dart
 
 OpenDART integration pack for [motif-agent](https://github.com/motif-agent/motif-agent): filings, financial statements and amounts from OpenDART.
 
@@ -10,4 +10,4 @@ pip install "motif-agent[dart]"
 from motif.packs import dart
 ```
 
-The pack is released together with `motif-agent` and requires the same version.
+The pack ships inside `motif-agent`; the `dart` extra adds only the third-party packages it needs.

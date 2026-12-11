@@ -284,7 +284,9 @@ async def chat(ctx: Context) -> dict[str, Any]:
 
 
 def build() -> AgentApp:
-    runtime = Runtime.development(models={"chat-model": echo}, verifiers=[Polite()])
+    runtime = Runtime.development(
+        models={"chat-model": echo}, verifiers=[Polite()], require=["demo.tone"]
+    )
     return AgentApp(
         runtime=runtime,
         agents=[chat],
@@ -528,6 +530,109 @@ def build() -> AgentApp:
     name = module.__name__
     assert sorted(d["node_id"] for d in found) == [f"{name}.held", f"{name}.plain"]
     assert all("anthropic_client(ctx)" in d["message"] for d in found)
+
+
+def test_sdk_clients_without_http_client_name_their_mediating_helper(
+    modules: ModuleWriter,
+) -> None:
+    module = modules.load(
+        HEADER
+        + """
+class Made:
+    def __init__(self, *args: Any, **options: Any) -> None:
+        self.options = options
+
+
+class genai:
+    Client = Made
+
+
+class ollama:
+    AsyncClient = Made
+
+
+class httpx:
+    AsyncClient = Made
+
+
+Mistral = AsyncClientV2 = AsyncAzureOpenAI = OpenAIProvider = Client = Made
+
+
+@agent
+async def direct(ctx: Context) -> dict[str, Any]:
+    genai.Client(api_key="k")
+    Mistral(api_key="k")
+    AsyncClientV2()
+    ollama.AsyncClient(host="h")
+    AsyncAzureOpenAI(api_key="k")
+    OpenAIProvider(api_key="k")
+    httpx.AsyncClient()
+    Client()
+    return {}
+
+
+def build() -> AgentApp:
+    return AgentApp(runtime=Runtime.development(), agents=[direct])
+"""
+    )
+    found = diagnostics(manifest_of(module.build()), "unmediated_client")
+    messages = {d["message"].split("(...)")[0]: d["message"] for d in found}
+    assert sorted(messages) == [
+        "AsyncAzureOpenAI",
+        "AsyncClientV2",
+        "Mistral",
+        "OpenAIProvider",
+        "genai.Client",
+        "ollama.AsyncClient",
+    ]
+    assert messages["genai.Client"].endswith(
+        "Make the client with gemini_client(ctx) from motif.agent.bridge.gemini."
+    )
+    assert "mistral_client(ctx)" in messages["Mistral"]
+    assert "cohere_client(ctx)" in messages["AsyncClientV2"]
+    assert "ollama_client(ctx)" in messages["ollama.AsyncClient"]
+    assert "http_client=http.client(ctx, provider)" in messages["OpenAIProvider"]
+
+
+def test_imported_sdk_clients_are_followed_through_their_import(modules: ModuleWriter) -> None:
+    module = modules.load(
+        HEADER
+        + """
+import google.genai
+import google.genai as gg
+from cohere import Client as CohereClient
+from ollama import AsyncClient
+from openai import AzureOpenAI
+
+
+@agent
+async def imported(ctx: Context) -> dict[str, Any]:
+    if ctx is None:
+        AsyncClient(host="h")
+        google.genai.Client(api_key="k")
+        gg.Client(api_key="k")
+        CohereClient(api_key="k")
+        AzureOpenAI(api_key="k")
+    return {}
+
+
+def build() -> AgentApp:
+    return AgentApp(runtime=Runtime.development(), agents=[imported])
+"""
+    )
+    found = diagnostics(manifest_of(module.build()), "unmediated_client")
+    messages = sorted(d["message"].split("(...)")[0] for d in found)
+    assert messages == [
+        "AzureOpenAI",
+        "cohere.Client",
+        "genai.Client",
+        "genai.Client",
+        "ollama.AsyncClient",
+    ]
+    azure = next(d["message"] for d in found if d["message"].startswith("AzureOpenAI"))
+    assert "anthropic_client" not in azure and azure.endswith(
+        "Pass http_client=http.client(ctx, provider)."
+    )
 
 
 def test_a_granted_dimension_without_a_verifier_is_an_error(modules: ModuleWriter) -> None:

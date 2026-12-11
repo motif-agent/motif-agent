@@ -11,6 +11,8 @@ from motif.agent.blocks.document.service import MAX_PAGE_CHARS, MAX_PAGES
 from motif.agent.sdk import Runtime
 from motif.packs import hwpx
 from motif.packs.hwpx import HwpxParser, _archive, _body, table, text
+from motif.packs.hwpx import parser as hwpx_parser
+from motif.packs.hwpx._shared import archive as bounded
 from motif.packs.hwpx.parser import MEDIA_TYPES
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
@@ -127,12 +129,48 @@ def test_empty_paragraphs_give_empty_lines_and_inline_marks_become_characters() 
     assert text.extract(data) == "x\n\n\n\na\tb\nc d e-fg"
 
 
+def test_tracked_deletions_are_left_out_and_insertions_kept() -> None:
+    marked = (
+        '<hp:p><hp:run><hp:t>keep<hp:deleteBegin Id="1" TcId="1" paraend="0"/>DELETED'
+        '<hp:deleteEnd Id="1" TcId="1" paraend="0"/><hp:insertBegin Id="2" TcId="2"/>INS'
+        '<hp:insertEnd Id="2" TcId="2"/></hp:t></hp:run></hp:p>'
+    )
+    across = (
+        '<hp:p><hp:run><hp:t>a<hp:deleteBegin Id="3"/>b<hp:tab/>c</hp:t></hp:run>'
+        "<hp:run><hp:t>gone</hp:t></hp:run></hp:p>"
+        '<hp:p><hp:run><hp:t>still<hp:deleteEnd Id="3"/>d<hp:tab/>e</hp:t></hp:run></hp:p>'
+    )
+    outside = (
+        '<hp:p><hp:run><hp:t>f</hp:t><hp:deleteBegin Id="4"/><hp:t>no</hp:t>'
+        '<hp:deleteBegin Id="5"/><hp:t>no</hp:t><hp:deleteEnd Id="4"/><hp:t>no</hp:t>'
+        "<hp:deleteEnd/><hp:t>g</hp:t></hp:run></hp:p>"
+    )
+    data = make(section(marked, across, outside))
+    assert text.extract(data) == "keepINS\na\nd\te\nfg"
+    deleted_cell = tabled(
+        cell(para("x") + '<hp:p><hp:run><hp:t><hp:deleteBegin Id="6"/>y</hp:t></hp:run></hp:p>')
+        + cell('<hp:p><hp:run><hp:t>z<hp:deleteEnd Id="6"/>w</hp:t></hp:run></hp:p>')
+    )
+    assert table.extract(make(section(deleted_cell))) == ((("x\n", "w"),),)
+
+
+def test_text_pads_the_columns_a_span_covers_like_table_extract() -> None:
+    spanned = tabled(
+        cell(para("A"), 0, 0, rows=2) + cell(para("B"), 0, 1),
+        cell(para("C"), 1, 1),
+        cell(para("D"), 2, 0, cols=2),
+    )
+    data = make(section(spanned))
+    assert table.extract(data) == ((("A", "B"), ("", "C"), ("D", "")),)
+    assert text.extract(data) == "A\tB\n\tC\nD\t"
+
+
 def test_namespace_versions_are_read_by_local_name() -> None:
     data = make(section(para("2016"), paragraph=HP2016))
     assert text.extract(data) == "2016"
 
 
-def test_tables_in_text_are_tab_separated_rows_with_merged_cells_once() -> None:
+def test_tables_in_text_are_tab_separated_rows_with_covered_cells_left_empty() -> None:
     table_paragraph = tabled(
         cell(para("이름"), 0, 0) + cell(para("값"), 0, 1),
         cell(para("합계", "!") + para("둘째 줄"), 1, 0, cols=2),
@@ -141,7 +179,7 @@ def test_tables_in_text_are_tab_separated_rows_with_merged_cells_once() -> None:
     )
     only_table = tabled(cell(para("x")))
     data = make(section(para("시작"), table_paragraph, only_table))
-    assert text.extract(data) == "시작\n앞\n이름\t값\n합계! 둘째 줄\n뒤\nx"
+    assert text.extract(data) == "시작\n앞\n이름\t값\n합계! 둘째 줄\t\n뒤\nx"
 
 
 def test_a_table_directly_in_a_paragraph_is_read_too() -> None:
@@ -213,6 +251,7 @@ def test_non_zip_and_empty_input_are_refused() -> None:
     [
         (build({"Contents/content.hpf": manifest()}, mimetype=None), "mimetype: missing part"),
         (build({}, mimetype="application/zip"), "is not 'application/hwp\\+zip'"),
+        (build({}, mimetype=HWPX + " " * 300), "mimetype: part is larger than 256 bytes"),
         (build({"Contents/section0.xml": section(para("a"))}), "content.hpf: missing part"),
         (build({"Contents/content.hpf": manifest()}), "lists no sections"),
         (
@@ -275,9 +314,9 @@ def test_a_corrupt_compressed_part_is_refused() -> None:
 
 def test_oversize_archives_and_parts_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ValueError, match="larger than"):
-        text.extract(b"\0" * (_archive.MAX_BYTES + 1))
+        text.extract(b"\0" * (bounded.MAX_BYTES + 1))
     large = make(section(para("x" * 5000)))
-    monkeypatch.setattr(_archive, "MAX_PART_BYTES", 4096)
+    monkeypatch.setattr(bounded, "MAX_PART_BYTES", 4096)
     with pytest.raises(ValueError, match="part is larger than 4096 bytes"):
         text.extract(large)
 
@@ -298,13 +337,13 @@ def test_a_part_larger_than_its_header_says_is_cut_off(monkeypatch: pytest.Monke
 
 
 def test_total_size_entries_and_sections_are_limited(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(_archive, "MAX_TOTAL_BYTES", 1000)
+    monkeypatch.setattr(bounded, "MAX_TOTAL_BYTES", 1000)
     with pytest.raises(ValueError, match="more than 1000 bytes uncompressed"):
         text.extract(make(section(para("x" * 600)), section(para("y" * 600))))
-    monkeypatch.setattr(_archive, "MAX_ENTRIES", 2)
+    monkeypatch.setattr(bounded, "MAX_ENTRIES", 2)
     with pytest.raises(ValueError, match="more than 2 archive entries"):
         text.extract(SIMPLE)
-    monkeypatch.setattr(_archive, "MAX_ENTRIES", 100)
+    monkeypatch.setattr(bounded, "MAX_ENTRIES", 100)
     monkeypatch.setattr(_archive, "MAX_SECTIONS", 1)
     with pytest.raises(ValueError, match="more than 1 sections"):
         text.extract(SIMPLE)
@@ -335,9 +374,26 @@ async def test_the_parser_refuses_other_media_types_and_page_limits(
     many = make(*[section(para(str(index))) for index in range(MAX_PAGES + 1)])
     with pytest.raises(ValueError, match=f"more than {MAX_PAGES}, the page limit"):
         await parser.parse(document.ParseRequest(many, HWPX))
-    long = make(section(para("x" * (MAX_PAGE_CHARS + 1))))
-    with pytest.raises(ValueError, match=f"more than {MAX_PAGE_CHARS} characters"):
-        await parser.parse(document.ParseRequest(long, HWPX))
+    monkeypatch.setattr(hwpx_parser, "MAX_PAGE_CHARS", 3)
+    monkeypatch.setattr(hwpx_parser, "MAX_PAGES", 2)
+    assert (await parser.parse(document.ParseRequest(make(section(para("abcdef"))), HWPX))) == {
+        "pages": [{"number": 1, "text": "abc"}, {"number": 2, "text": "def"}]
+    }
+    with pytest.raises(ValueError, match="pages: more than 2, the page limit, of 3 characters"):
+        await parser.parse(document.ParseRequest(make(section(para("abcdefg"))), HWPX))
+
+
+async def test_a_long_section_is_cut_into_pages_at_line_ends() -> None:
+    lines = [para("a" * 40_000)] * 3
+    long = make(section(*lines), section(para("x" * (MAX_PAGE_CHARS + 1))), section(para("z")))
+    parsed = await HwpxParser().probe(document.ParseRequest(long, HWPX))
+    assert [page.text for page in parsed.pages] == [
+        "a" * 40_000 + "\n" + "a" * 40_000,
+        "a" * 40_000,
+        "x" * MAX_PAGE_CHARS,
+        "x",
+        "z",
+    ]
 
 
 async def test_document_parse_reads_hwpx_through_the_runtime() -> None:
@@ -382,13 +438,13 @@ def test_an_encoding_declaration_does_not_change_utf8_reading() -> None:
 
 
 def test_the_element_count_is_limited(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(_archive, "MAX_ELEMENTS", 20)
+    monkeypatch.setattr(bounded, "MAX_ELEMENTS", 20)
     with pytest.raises(ValueError, match="section0.xml: more than 20 XML elements"):
         text.extract(make(section(*[para("x")] * 10)))
 
 
 def test_the_total_size_counts_parts_already_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(_archive, "MAX_TOTAL_BYTES", 100)
+    monkeypatch.setattr(bounded, "MAX_TOTAL_BYTES", 100)
     with pytest.raises(ValueError, match="archive: more than 100 bytes uncompressed"):
         text.extract(SIMPLE)
 
@@ -408,14 +464,14 @@ def test_a_section_listed_under_several_ids_is_read_once() -> None:
 
 def test_sections_are_sized_before_any_is_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
     parsed: list[str] = []
-    original = _archive._Reader._parsed
+    original = bounded.Archive._parsed
 
-    def counting(self: _archive._Reader, name: str, content: bytes) -> object:
+    def counting(self: bounded.Archive, name: str, content: bytes) -> object:
         parsed.append(name)
         return original(self, name, content)
 
-    monkeypatch.setattr(_archive._Reader, "_parsed", counting)
-    monkeypatch.setattr(_archive, "MAX_TOTAL_BYTES", 1000)
+    monkeypatch.setattr(bounded.Archive, "_parsed", counting)
+    monkeypatch.setattr(bounded, "MAX_TOTAL_BYTES", 1000)
     with pytest.raises(ValueError, match="more than 1000 bytes uncompressed"):
         text.extract(make(section(para("x" * 300)), section(para("y" * 600))))
     assert parsed == ["Contents/content.hpf"]
@@ -581,7 +637,7 @@ def test_a_declared_entry_count_over_the_limit_is_refused(monkeypatch: pytest.Mo
     start, at = directory(SIMPLE)
     opened = unopened(monkeypatch)
     with pytest.raises(ValueError, match="data: more than 4096 archive entries"):
-        text.extract(SIMPLE[:at] + ended(_archive.MAX_ENTRIES + 1, at - start, start))
+        text.extract(SIMPLE[:at] + ended(bounded.MAX_ENTRIES + 1, at - start, start))
     assert opened == []
 
 
@@ -593,7 +649,7 @@ def test_ordinary_end_records_are_still_read(monkeypatch: pytest.MonkeyPatch) ->
     assert text.extract(commented) == expected
     assert text.extract(bytearray(SIMPLE)) == expected  # type: ignore[arg-type]
     assert text.extract(SIMPLE[:at] + wide(count, at - start, start)) == expected
-    monkeypatch.setattr(_archive, "MAX_ENTRIES", count)
+    monkeypatch.setattr(bounded, "MAX_ENTRIES", count)
     assert text.extract(SIMPLE) == expected
     assert text.extract(SIMPLE[:at] + wide(count, at - start, start)) == expected
 
@@ -611,7 +667,7 @@ def test_a_cut_off_end_record_is_not_a_zip_archive(tail: bytes) -> None:
 def test_the_attribute_count_is_limited(monkeypatch: pytest.MonkeyPatch) -> None:
     data = make(section(*[para("x")] * 10))
     assert text.extract(data) == "\n".join("x" * 10)
-    monkeypatch.setattr(_archive, "MAX_ATTRIBUTES", 20)
+    monkeypatch.setattr(bounded, "MAX_ATTRIBUTES", 20)
     with pytest.raises(ValueError, match="section0.xml: more than 20 '=' signs, the bound on"):
         text.extract(data)
 
@@ -620,27 +676,27 @@ def test_attributes_are_counted_across_parts_before_any_is_parsed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     parsed: list[str] = []
-    original = _archive._Reader._parsed
+    original = bounded.Archive._parsed
 
-    def counting(self: _archive._Reader, name: str, content: bytes) -> object:
+    def counting(self: bounded.Archive, name: str, content: bytes) -> object:
         parsed.append(name)
         return original(self, name, content)
 
-    monkeypatch.setattr(_archive._Reader, "_parsed", counting)
+    monkeypatch.setattr(bounded.Archive, "_parsed", counting)
     part = section(para("x"))
     used = manifest("Contents/section0.xml", "Contents/section1.xml").count("=")
-    monkeypatch.setattr(_archive, "MAX_ATTRIBUTES", used + part.count("=") * 2 - 1)
+    monkeypatch.setattr(bounded, "MAX_ATTRIBUTES", used + part.count("=") * 2 - 1)
     with pytest.raises(ValueError, match="section1.xml: more than [0-9]+ '=' signs"):
         text.extract(make(part, part))
     assert parsed == ["Contents/content.hpf", "Contents/section0.xml"]
-    monkeypatch.setattr(_archive, "MAX_ATTRIBUTES", used + part.count("=") * 2)
+    monkeypatch.setattr(bounded, "MAX_ATTRIBUTES", used + part.count("=") * 2)
     assert text.extract(make(part, part)) == "x\nx"
 
 
 def test_a_part_of_attributes_is_refused_without_being_parsed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    names = "".join(f' a{index:x}=""' for index in range(_archive.MAX_ATTRIBUTES + 1))
+    names = "".join(f' a{index:x}=""' for index in range(bounded.MAX_ATTRIBUTES + 1))
     part = f'<hs:sec xmlns:hs="{HS}" xmlns:hp="{HP}"><hp:p{names}/></hs:sec>'
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -649,13 +705,13 @@ def test_a_part_of_attributes_is_refused_without_being_parsed(
         archive.writestr("Contents/section0.xml", part)
     data = buffer.getvalue()
     parsed: list[str] = []
-    original = _archive._Reader._parsed
+    original = bounded.Archive._parsed
 
-    def counting(self: _archive._Reader, name: str, content: bytes) -> object:
+    def counting(self: bounded.Archive, name: str, content: bytes) -> object:
         parsed.append(name)
         return original(self, name, content)
 
-    monkeypatch.setattr(_archive._Reader, "_parsed", counting)
+    monkeypatch.setattr(bounded.Archive, "_parsed", counting)
     with pytest.raises(ValueError, match="section0.xml: more than 1000000 '=' signs"):
         text.extract(data)
     assert parsed == ["Contents/content.hpf"]
@@ -674,7 +730,7 @@ def test_namespaced_and_plain_attributes_are_both_kept() -> None:
 def test_the_entries_of_the_opened_archive_are_counted_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(_archive, "_crowded", lambda data: False)
-    monkeypatch.setattr(_archive, "MAX_ENTRIES", 2)
+    monkeypatch.setattr(bounded, "_crowded", lambda data: False)
+    monkeypatch.setattr(bounded, "MAX_ENTRIES", 2)
     with pytest.raises(ValueError, match="data: more than 2 archive entries"):
         text.extract(SIMPLE)

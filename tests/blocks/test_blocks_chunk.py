@@ -1,4 +1,5 @@
 import random
+import unicodedata
 
 import pytest
 
@@ -124,3 +125,66 @@ def chunked(text: str) -> tuple[Document, ...]:
 @pytest.mark.parametrize("piece", ["가", "a ", "문장입니다. ", "x" * 900 + "\n\n"])
 def test_chunk_runs_in_linear_time_on_a_large_document(piece: str) -> None:
     assert text_growth(chunked, piece, small=100_000) < LINEAR_LIMIT
+
+
+def texts_of(text: str, size: int, overlap: int = 0) -> list[str]:
+    return [piece.text for piece in chunks_of(text, "d", size, overlap)]
+
+
+@pytest.mark.parametrize(
+    ("text", "size", "expected"),
+    [
+        ("第一句。第二句。第三句。第四句。", 6, ["第一句。", "第二句。", "第三句。", "第四句。"]),
+        ("最初の文！次の文？最後", 7, ["最初の文！", "次の文？最後"]),
+        ("ａｂ．ｃｄ．ｅｆ", 4, ["ａｂ．", "ｃｄ．", "ｅｆ"]),
+    ],
+)
+def test_chunk_ends_a_sentence_at_cjk_punctuation_without_a_following_space(
+    text: str, size: int, expected: list[str]
+) -> None:
+    assert texts_of(text, size) == expected
+
+
+FAMILY = "\U0001f468\u200d\U0001f469\u200d\U0001f467\u200d\U0001f466"
+
+
+@pytest.mark.parametrize(
+    ("text", "size", "expected"),
+    [
+        (unicodedata.normalize("NFD", "한국어문장"), 7, ["한국", "어문", "장"]),
+        (unicodedata.normalize("NFD", "갃갃갃"), 4, ["갃", "갃", "갃"]),
+        ("cafe\u0301" * 3, 7, ["caf\u00e9ca", "f\u00e9caf", "\u00e9"]),
+        (FAMILY * 2, 9, [FAMILY, FAMILY]),
+        ("\U0001f1f0\U0001f1f7\U0001f1ef\U0001f1f5\U0001f1fa\U0001f1f8", 3, None),
+        ("\U0001f44d\U0001f3fd" * 3, 3, ["\U0001f44d\U0001f3fd"] * 3),
+        ("\u2764\ufe0f" * 3, 3, ["\u2764\ufe0f"] * 3),
+        ("สวัสดีครับสวัสดี", 7, ["สวัสดีค", "รับสวัส", "ดี"]),
+        ("กำกำกำ", 3, ["กำ", "กำ", "กำ"]),
+        ("ab\r\ncd", 3, ["ab", "cd"]),
+    ],
+)
+def test_chunk_never_cuts_inside_a_character_cluster(
+    text: str, size: int, expected: list[str] | None
+) -> None:
+    pieces = texts_of(text, size)
+    assert "".join(pieces) == text.replace("\r\n", "")
+    if expected is None:
+        assert all(len(piece) % 2 == 0 for piece in pieces)
+    else:
+        assert [unicodedata.normalize("NFC", piece) for piece in pieces] == expected
+
+
+def test_chunk_with_overlap_starts_on_a_character_boundary() -> None:
+    text = "e\u0301" * 30
+    pieces = chunks_of(text, "d", 9, 4)
+    for piece in pieces:
+        assert unicodedata.category(piece.text[0]) == "Ll"
+        assert unicodedata.category(piece.text[-1]) == "Mn"
+    assert covered(text, pieces) == set(range(len(text)))
+
+
+def test_chunk_cuts_a_cluster_longer_than_the_size_rather_than_exceed_it() -> None:
+    text = "a" + "\u0301" * 20
+    pieces = chunks_of(text, "d", 5, 2)
+    assert all(len(piece.text) <= 5 for piece in pieces)
+    assert covered(text, pieces) == set(range(len(text)))

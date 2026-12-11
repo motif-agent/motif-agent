@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from forking_support import in_forked_child
+from forking_support import FORKING, in_forked_child
 from motif.agent.core.digest import canonical_json, digest_of_bytes, snapshot_of
 from motif.agent.core.effects.errors import (
     EffectAlreadyRecorded,
@@ -48,7 +48,6 @@ FULL = (
     EffectState.DISPATCHED,
     EffectState.CONFIRMED,
 )
-FORKING = pytest.mark.filterwarnings("ignore::DeprecationWarning")
 
 
 @dataclass(frozen=True)

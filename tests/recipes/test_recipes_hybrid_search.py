@@ -1,4 +1,5 @@
 import asyncio
+import math
 from collections.abc import Mapping
 from typing import Any
 
@@ -141,6 +142,9 @@ async def scores_by_length(request: RerankRequest) -> Mapping[str, Any]:
     return {"scores": {document.id: -len(document.text) for document in request.documents}}
 
 
+RERANKER = RerankProvider("rr", scores_by_length)
+
+
 async def test_a_reranker_reorders_the_fused_candidates() -> None:
     keywords = fixed_source("keywords", REFUND, EXCHANGE, SHIPPING)
     reranker = RerankProvider("reranker", scores_by_length)
@@ -191,18 +195,34 @@ async def test_each_source_is_asked_for_more_candidates_than_the_final_limit() -
         ("q", {"limit": 5, "candidates": 2}, "candidates: must be at least limit"),
         ("q", {"weights": [1.0, 2.0]}, "weights: give one weight per source"),
         ("q", {"timeout": 0}, "timeout: must be a positive number"),
+        ("q", {"timeout": "1"}, "timeout: must be a positive number"),
+        ("q", {"candidates": 7.5}, "candidates: must be at least limit"),
+        ("q", {"candidates": True}, "candidates: must be at least limit"),
+        ("q", {"minimum_score": "0.5"}, "minimum_score: must be a finite number"),
+        ("q", {"minimum_score": math.nan}, "minimum_score: must be a finite number"),
+        ("q", {"weights": [-1.0]}, "weights: must be finite non-negative numbers"),
+        ("q", {"weights": ["1"]}, "weights: must be finite non-negative numbers"),
+        ("q", {"reranker": "rr"}, "reranker: give a ModelProvider or a RerankProvider"),
+        ("q" * 5000, {"reranker": RERANKER}, "query: must be 1 to 4096 characters"),
     ],
 )
 async def test_inconsistent_arguments_are_refused_before_any_search(
     query: str, options: dict[str, Any], message: str
 ) -> None:
-    index = keyword_search("index", FAQ)
+    asked: list[SearchRequest] = []
+
+    async def search(request: SearchRequest) -> list[Document]:
+        asked.append(request)
+        return list(FAQ)
+
+    index = SearchProvider("index", search)
     sources = options.pop("sources", [index])
     if sources == "twice":
         sources = [index, index]
-    async with running(index) as ctx:
+    async with running(index, RERANKER) as ctx:
         with pytest.raises(ValueError, match=message):
             await hybrid_search(ctx, query, sources, **options)
+    assert asked == []
 
 
 @pytest.mark.parametrize(
@@ -255,3 +275,37 @@ async def test_an_error_defined_outside_the_runtime_is_a_failed_source(error: Ex
     async with running(index, bad) as ctx:
         found = await hybrid_search(ctx, "refunded", [bad, index])
     assert found.failures == (SourceFailure("bad", type(error).__name__),)
+
+
+async def test_a_candidate_the_reranker_cannot_take_is_raised_not_a_failed_reranker() -> None:
+    long = Document("long", "word " * 7000)
+    keywords = fixed_source("keywords", REFUND, long)
+    ranked: list[RerankRequest] = []
+
+    async def rank(request: RerankRequest) -> Mapping[str, Any]:
+        ranked.append(request)
+        return await scores_by_length(request)
+
+    reranker = RerankProvider("rr", rank)
+    async with running(keywords, reranker) as ctx:
+        with pytest.raises(ValueError, match="documents: invalid document"):
+            await hybrid_search(ctx, "policy", [keywords], reranker=reranker)
+    assert ranked == []
+
+
+@pytest.mark.parametrize(
+    "error", [KeyError("api_key missing"), ConnectionError("down"), ValueError("bad model")]
+)
+async def test_an_error_from_the_reranker_call_falls_back_to_the_fused_order(
+    error: Exception,
+) -> None:
+    keywords = fixed_source("keywords", REFUND, SHIPPING)
+
+    async def rank(request: RerankRequest) -> Mapping[str, Any]:
+        raise error
+
+    reranker = RerankProvider("rr", rank)
+    async with running(keywords, reranker) as ctx:
+        found = await hybrid_search(ctx, "policy", [keywords], reranker=reranker)
+    assert [document.id for document in found.documents] == ["refund", "shipping"]
+    assert found.failures == (SourceFailure("rr", type(error).__name__),)

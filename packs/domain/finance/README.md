@@ -1,4 +1,4 @@
-# motif-pack-finance
+# motif.packs.finance
 
 Finance pack for [motif-agent](https://github.com/motif-agent/motif-agent): Decimal interest, repayment schedules, NPV and IRR.
 
@@ -10,4 +10,4 @@ pip install "motif-agent[finance]"
 from motif.packs import finance
 ```
 
-The pack is released together with `motif-agent` and requires the same version.
+The pack ships inside `motif-agent`; the `finance` extra adds only the third-party packages it needs.

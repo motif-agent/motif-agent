@@ -70,3 +70,15 @@ def test_prefixes_are_read_only() -> None:
 def test_full_width_digits_are_folded_and_other_scripts_are_not_numbers() -> None:
     assert phone.normalize("０１０-１２３４-５６７８") == "010-1234-5678"
     assert not phone.validate("٠١٠-١٢٣٤-٥٦٧٨").valid
+
+
+@pytest.mark.parametrize(
+    ("text", "standard"),
+    [
+        ("１５８８－１２３４", "1588-1234"),
+        ("０１０－１２３４－５６７８", "010-1234-5678"),
+        ("（02）123-4567", "02-123-4567"),
+    ],
+)
+def test_full_width_hyphens_and_brackets_separate_like_ascii_ones(text: str, standard: str) -> None:
+    assert phone.normalize(text) == standard

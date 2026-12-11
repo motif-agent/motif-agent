@@ -439,10 +439,7 @@
    "entities:positional_or_keyword"
   ],
   "ExtractionInvalid": "callable",
-  "FoundBy": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "FoundBy": "GenericAlias",
   "SpanInSourceVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
@@ -488,14 +485,8 @@
   ]
  },
  "motif.agent.blocks.guardrail": {
-  "Ask": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "GuardrailCheck": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Ask": "GenericAlias",
+  "GuardrailCheck": "GenericAlias",
   "GuardrailDecision": [
    "values:var_positional"
   ],
@@ -534,10 +525,7 @@
    "reason_code:keyword_only",
    "decision:keyword_only="
   ],
-  "Stage": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Stage": "GenericAlias",
   "baseline": "Setting",
   "guardrail": [
    "ctx:positional_or_keyword",
@@ -683,10 +671,7 @@
  },
  "motif.agent.blocks.route": {
   "ROUTE_PROMPT": "str",
-  "RouteReason": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "RouteReason": "GenericAlias",
   "RouteRule": [
    "name:positional_or_keyword",
    "destination:positional_or_keyword",
@@ -835,10 +820,7 @@
  },
  "motif.agent.bridge.contract": {
   "HTTP_ACTION": "str",
-  "Inspect": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Inspect": "GenericAlias",
   "RequestRefused": "callable"
  },
  "motif.agent.bridge.gemini": {
@@ -1000,18 +982,12 @@
    "resource:positional_or_keyword",
    "checks:positional_or_keyword"
   ],
-  "InputCheck": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "InputCheck": "GenericAlias",
   "MediatedTool": [
    "args:var_positional",
    "kwargs:var_keyword"
   ],
-  "ToolNames": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "ToolNames": "GenericAlias",
   "described_tools": [
    "ctx:positional_or_keyword",
    "tools:positional_or_keyword",
@@ -1116,10 +1092,7 @@
    "start:positional_or_keyword",
    "end:positional_or_keyword"
   ],
-  "Precision": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ]
+  "Precision": "GenericAlias"
  },
  "motif.agent.contracts.money": {
   "Money": [
@@ -1322,14 +1295,8 @@
    "items:positional_or_keyword"
   ],
   "DEFAULT_STATUS_MAP": "mappingproxy",
-  "DiagnosticsByReceipt": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "ForgeryObserver": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "DiagnosticsByReceipt": "GenericAlias",
+  "ForgeryObserver": "GenericAlias",
   "ReleaseDecision": [
    "values:var_positional"
   ],
@@ -1361,10 +1328,7 @@
    "max_age:positional_or_keyword="
   ],
   "RequirementNode": "UnionType",
-  "SetRejectionObserver": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "SetRejectionObserver": "GenericAlias",
   "UNAUTHENTICATED_REASON_PREFIX": "str",
   "dimensions_of": [
    "node:positional_or_keyword"
@@ -1483,10 +1447,7 @@
  },
  "motif.agent.core.effects": {
   "AsyncHookRefused": "callable",
-  "AsyncTransitionHook": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "AsyncTransitionHook": "GenericAlias",
   "DefinitelyNotExecuted": "callable",
   "EffectAlreadyRecorded": [
    "effect_id:positional_or_keyword",
@@ -1544,10 +1505,7 @@
    "meta:positional_or_keyword="
   ],
   "LEGAL_TRANSITIONS": "mappingproxy",
-  "Lookup": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Lookup": "GenericAlias",
   "LookupResult": [
    "values:var_positional"
   ],
@@ -1568,10 +1526,7 @@
    "values:var_positional"
   ],
   "RetryNotSafe": "callable",
-  "TransitionHook": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "TransitionHook": "GenericAlias",
   "UNFINISHED_STATES": "frozenset",
   "call_effect_prefix": [
    "run_key:positional_or_keyword"
@@ -1710,28 +1665,19 @@
   ]
  },
  "motif.agent.core.effects.outcome": {
-  "AsyncTransitionHook": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "AsyncTransitionHook": "GenericAlias",
   "EffectOutcome": [
    "effect_id:positional_or_keyword",
    "state:positional_or_keyword",
    "result:positional_or_keyword",
    "cause:positional_or_keyword="
   ],
-  "Lookup": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Lookup": "GenericAlias",
   "MediatedContext": [
    "args:var_positional",
    "kwargs:var_keyword"
   ],
-  "TransitionHook": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ]
+  "TransitionHook": "GenericAlias"
  },
  "motif.agent.core.effects.registry": {
   "effect_ids_for": [
@@ -1815,14 +1761,8 @@
    "route:positional_or_keyword",
    "on_consumed:positional_or_keyword="
   ],
-  "AsyncConsumptionHook": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "ConsumptionHook": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "AsyncConsumptionHook": "GenericAlias",
+  "ConsumptionHook": "GenericAlias",
   "Decision": [
    "values:var_positional"
   ],
@@ -1869,23 +1809,14 @@
   ]
  },
  "motif.agent.core.mediation.kernel": {
-  "Adapter": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "AsyncExecutionGuard": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Adapter": "GenericAlias",
+  "AsyncExecutionGuard": "GenericAlias",
   "DEFAULT_MAX_OUTSTANDING_PERMITS": "int",
   "DeniedBeforeDispatch": [
    "reason:positional_or_keyword",
    "detail:positional_or_keyword="
   ],
-  "ExecutionGuard": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "ExecutionGuard": "GenericAlias",
   "ExecutionMode": [
    "values:var_positional"
   ],
@@ -1926,13 +1857,8 @@
    "operation:positional_or_keyword",
    "executor:positional_or_keyword="
   ],
-  "Route": [
-   "iterable:positional_only="
-  ],
-  "Rule": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Route": "GenericAlias",
+  "Rule": "GenericAlias",
   "discard_pending": [
    "pending:positional_or_keyword"
   ]
@@ -2215,10 +2141,7 @@
   "BundlePhase": [
    "values:var_positional"
   ],
-  "BundleValidator": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "BundleValidator": "GenericAlias",
   "PolicyHolder": [
    "verifier:positional_or_keyword",
    "clock:positional_or_keyword=",
@@ -2276,10 +2199,7 @@
   ]
  },
  "motif.agent.core.runs.clock": {
-  "Clock": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Clock": "GenericAlias",
   "wall_clock": []
  },
  "motif.agent.core.runs.forking": {
@@ -2784,10 +2704,7 @@
    "parallel_reasons:positional_or_keyword=",
    "parallel_receivers:positional_or_keyword="
   ],
-  "Resolver": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Resolver": "GenericAlias",
   "execution_of": [
    "tree:positional_or_keyword"
   ],
@@ -2849,10 +2766,7 @@
   ]
  },
  "motif.agent.ext.audit.outbox": {
-  "InsertRecords": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "InsertRecords": "GenericAlias",
   "LocalAuditLog": [
    "args:var_positional",
    "kwargs:var_keyword"
@@ -3003,10 +2917,7 @@
   ]
  },
  "motif.agent.ext.integrations.mcp": {
-  "CacheMode": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "CacheMode": "GenericAlias",
   "MAX_LIST_PAGES": "int",
   "McpConnection": [
    "open_session:positional_or_keyword",
@@ -3031,18 +2942,9 @@
    "allow:positional_or_keyword",
    "max_result_bytes:keyword_only="
   ],
-  "SessionOpener": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "ToolCall": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
-  "ToolCheck": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "SessionOpener": "GenericAlias",
+  "ToolCall": "GenericAlias",
+  "ToolCheck": "GenericAlias",
   "follow_tool_changes": [
    "toolset:positional_or_keyword",
    "session:positional_or_keyword",
@@ -3195,10 +3097,7 @@
  "motif.agent.ext.redaction": {
   "AMBIGUOUS_JSON": "str",
   "REDACTION_FAILED": "str",
-  "Redactor": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Redactor": "GenericAlias",
   "WITHHELD": "str",
   "observable": [
    "raw:positional_or_keyword",
@@ -3591,10 +3490,7 @@
    "left:positional_or_keyword",
    "right:positional_or_keyword"
   ],
-  "FieldStatus": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "FieldStatus": "GenericAlias",
   "compare_documents": [
    "ctx:positional_or_keyword",
    "left:positional_or_keyword",
@@ -3736,10 +3632,7 @@
    "unresolved:positional_or_keyword",
    "clarification:positional_or_keyword"
   ],
-  "UnresolvedReason": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "UnresolvedReason": "GenericAlias",
   "fill_slots": [
    "ctx:positional_or_keyword",
    "message:positional_or_keyword",
@@ -3773,10 +3666,7 @@
   ]
  },
  "motif.agent.recipes.tool_execution": {
-  "ToolOutcome": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "ToolOutcome": "GenericAlias",
   "ToolRun": [
    "name:positional_or_keyword",
    "outcome:positional_or_keyword",
@@ -3796,10 +3686,7 @@
   ]
  },
  "motif.agent.sdk": {
-  "Adapter": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Adapter": "GenericAlias",
   "AgentRegistry": [],
   "AssuranceRegistry": [],
   "AsyncAuditSink": [
@@ -4402,10 +4289,7 @@
    "base:positional_or_keyword",
    "by_agent:positional_or_keyword"
   ],
-  "PolicyScopeMode": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "PolicyScopeMode": "GenericAlias",
   "agent_layers_of": [
    "agents:positional_or_keyword"
   ],
@@ -4423,10 +4307,7 @@
  },
  "motif.agent.sdk.agents.tool_keys": {
   "KEYLESS_SCOPES": "frozenset",
-  "KeyScope": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "KeyScope": "GenericAlias",
   "KeySource": "UnionType",
   "ToolKey": [
    "source:positional_or_keyword",
@@ -4559,10 +4440,7 @@
   ]
  },
  "motif.agent.sdk.execution.adapters": {
-  "JsonFunction": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "JsonFunction": "GenericAlias",
   "MODEL_ACTION": "str",
   "json_adapter": [
    "function:positional_or_keyword"
@@ -4580,10 +4458,7 @@
   ]
  },
  "motif.agent.sdk.execution.backend": {
-  "AgentFunction": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "AgentFunction": "GenericAlias",
   "AgentRegistry": [],
   "BackendCapability": [
    "values:var_positional"
@@ -4674,10 +4549,7 @@
    "faults:positional_or_keyword",
    "clock:positional_or_keyword"
   ],
-  "Fidelity": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Fidelity": "GenericAlias",
   "RemoteContractViolation": "callable",
   "VirtualClock": [],
   "declared_registry": [
@@ -4744,10 +4616,7 @@
   ]
  },
  "motif.agent.sdk.execution.resolution": {
-  "EffectResolution": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ]
+  "EffectResolution": "GenericAlias"
  },
  "motif.agent.sdk.execution.runs": {
   "DEFAULT_PRINCIPAL": "PrincipalContext",
@@ -5350,10 +5219,7 @@
    "end:positional_or_keyword"
   ],
   "KINDS": "tuple",
-  "Kind": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Kind": "GenericAlias",
   "detect": [
    "text:positional_or_keyword"
   ],
@@ -5371,10 +5237,7 @@
   "PATTERNS": "mappingproxy"
  },
  "motif.packs.cn.phone": {
-  "Kind": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Kind": "GenericAlias",
   "Phone": [
    "kind:positional_or_keyword",
    "area:positional_or_keyword",
@@ -5501,10 +5364,7 @@
    "earlier:positional_or_keyword"
   ],
   "DIVISIONS": "frozenset",
-  "Division": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Division": "GenericAlias",
   "FIRST_YEAR": "int",
   "PATH": "str",
   "REPORTS": "mappingproxy",
@@ -5678,10 +5538,7 @@
   ]
  },
  "motif.packs.ecos.series": {
-  "Cycle": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Cycle": "GenericAlias",
   "Label": [
    "code:positional_or_keyword",
    "name:positional_or_keyword"
@@ -5842,10 +5699,7 @@
  },
  "motif.packs.finance.loan.interest": {
   "CONVENTIONS": "tuple",
-  "Convention": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Convention": "GenericAlias",
   "Interest": [
    "principal:positional_or_keyword",
    "rate:positional_or_keyword",
@@ -5894,10 +5748,7 @@
    "balance:positional_or_keyword"
   ],
   "METHODS": "tuple",
-  "Method": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Method": "GenericAlias",
   "Schedule": [
    "method:positional_or_keyword",
    "principal:positional_or_keyword",
@@ -6346,10 +6197,7 @@
    "end:positional_or_keyword"
   ],
   "KINDS": "tuple",
-  "Kind": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Kind": "GenericAlias",
   "detect": [
    "text:positional_or_keyword"
   ],
@@ -6367,10 +6215,7 @@
   "PATTERNS": "mappingproxy"
  },
  "motif.packs.jp.phone": {
-  "Kind": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Kind": "GenericAlias",
   "Phone": [
    "kind:positional_or_keyword",
    "value:positional_or_keyword",
@@ -6483,10 +6328,7 @@
    "name:positional_or_keyword",
    "dimension:positional_or_keyword"
   ],
-  "Cycle": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Cycle": "GenericAlias",
   "Datum": [
    "organization:positional_or_keyword",
    "table:positional_or_keyword",
@@ -6540,10 +6382,7 @@
  },
  "motif.packs.kosis.table": {
   "ORDERS": "frozenset",
-  "Order": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Order": "GenericAlias",
   "PATH": "str",
   "Table": [
    "organization:positional_or_keyword",
@@ -6612,10 +6451,7 @@
    "end:positional_or_keyword"
   ],
   "KINDS": "tuple",
-  "Kind": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Kind": "GenericAlias",
   "detect": [
    "text:positional_or_keyword"
   ],
@@ -6846,10 +6682,7 @@
    "end:positional_or_keyword"
   ],
   "KINDS": "tuple",
-  "Kind": [
-   "args:var_positional",
-   "kwargs:var_keyword"
-  ],
+  "Kind": "GenericAlias",
   "detect": [
    "text:positional_or_keyword"
   ],

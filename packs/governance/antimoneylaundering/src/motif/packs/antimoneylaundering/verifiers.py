@@ -20,7 +20,7 @@ class _Unreadable(Exception):
 
 
 class CurrencyVerifier:
-    """Recomputes the daily totals and report flags from the released transactions."""
+    """Recomputes the daily totals, report flags and due dates from the released transactions."""
 
     verifier_version = "1"
 
@@ -93,6 +93,9 @@ class CurrencyVerifier:
             yield Diagnostic("amount_mismatch", at(f"{path}.amount"), f"expected {total.amount}")
         if reported != total.report:
             yield Diagnostic("report_mismatch", at(f"{path}.report"), f"expected {total.report}")
+        due = None if total.due is None else total.due.isoformat()
+        if self._entry(given, "due", f"{path}.due") != due:
+            yield Diagnostic("due_mismatch", at(f"{path}.due"), f"expected {due}")
 
     def _entry(self, value: Any, key: str, path: str) -> Any:
         if not isinstance(value, dict):

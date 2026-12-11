@@ -102,7 +102,7 @@ def parse(data: bytes | str) -> StatusReport:
         original_message_id=_read.required(original, "OrgnlMsgId"),
         original_kind=_read.required(original, "OrgnlMsgNmId"),
         original_count=_read.optional(original, "OrgnlNbOfTxs", _read.count),
-        original_sum=_read.optional(original, "OrgnlCtrlSum", _read.decimal),
+        original_sum=_read.optional(original, "OrgnlCtrlSum", _read.control_sum),
         status=_read.text(original, "GrpSts"),
         reasons=_reasons(original),
         payments=tuple(_payment(item) for item in body.all("OrgnlPmtInfAndSts")),

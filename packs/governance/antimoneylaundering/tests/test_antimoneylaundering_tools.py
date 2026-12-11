@@ -70,9 +70,11 @@ def test_agents_call_the_pack_tools() -> None:
             "amount": {"amount": "10000000", "currency": "KRW"},
             "count": 1,
             "report": True,
+            "due": "2026-12-31",
             "applied": ["cash_threshold"],
         }
     ]
+    assert cash["excluded"] == []
     assert (suspicion["report"], suspicion["deadline"]) == (True, "without_delay")
     assert (diligence["required"], diligence["threshold"]) == (
         True,
@@ -82,7 +84,19 @@ def test_agents_call_the_pack_tools() -> None:
 
 async def test_tool_functions_describe_themselves() -> None:
     for tool in (_tools.evaluate_currency, _tools.evaluate_suspicious, _tools.evaluate_diligence):
-        assert tool.__doc__
+        assert "not legal advice" in " ".join((tool.__doc__ or "").split())
+    assert "not legal advice" in (antimoneylaundering.__doc__ or "")
+    described = " ".join((_tools.evaluate_currency.__doc__ or "").split())
+    for phrase in ("real-name number", "plus 30 days", "not converted to KRW", "excluded"):
+        assert phrase in described
+    dollars = {
+        "customer": "A",
+        "day": "2026-12-01",
+        "direction": "paid",
+        "amount": {"amount": "20000", "currency": "USD"},
+    }
+    excluded = (await _tools.evaluate_currency([dollars]))["excluded"]
+    assert excluded == [{"transaction": dollars, "reason": "foreign_currency_cash"}]
     assert (await _tools.evaluate_currency([]))["report"] is False
     assert (await _tools.evaluate_suspicious({}, "2026-12-10"))["deadline"] is None
     assert (await _tools.evaluate_diligence("account_opening", "2026-12-10"))["required"] is True

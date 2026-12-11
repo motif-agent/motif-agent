@@ -18,6 +18,8 @@ TIMESTAMP = re.compile(
 )
 AMOUNT = re.compile(r"(?P<whole>[0-9]{1,18})(?:\.(?P<fraction>[0-9]{1,5}))?")
 MAX_DIGITS = 18
+DECIMAL = re.compile(r"[+-]?(?=\.?[0-9])(?P<whole>[0-9]*)(?:\.(?P<fraction>[0-9]*))?")
+MAX_DECIMAL_PLACES = 17
 COUNT = re.compile(r"[0-9]{1,15}")
 CURRENCY = re.compile(r"[A-Z]{3}")
 
@@ -133,6 +135,27 @@ def decimal(node: Node) -> Decimal:
     if not fits(value):
         raise ValueError(
             f"{MODULE}: {node.path}: {value!r} is not an amount of at most {MAX_DIGITS} digits"
+        )
+    return Decimal(value)
+
+
+def countable(value: str) -> bool:
+    """DecimalNumber text: at most 17 decimal places and 18 digits, outer zeros not counted."""
+    match = DECIMAL.fullmatch(value)
+    if match is None:
+        return False
+    fraction = (match["fraction"] or "").rstrip("0")
+    whole = match["whole"].lstrip("0")
+    return len(fraction) <= MAX_DECIMAL_PLACES and len(whole + fraction) <= MAX_DIGITS
+
+
+def control_sum(node: Node) -> Decimal:
+    """A ``CtrlSum``: the schema's DecimalNumber, wider than an amount."""
+    value = node.text
+    if not countable(value):
+        raise ValueError(
+            f"{MODULE}: {node.path}: {value!r} is not a decimal number of at most "
+            f"{MAX_DIGITS} digits and {MAX_DECIMAL_PLACES} decimal places"
         )
     return Decimal(value)
 

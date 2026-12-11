@@ -31,7 +31,7 @@ class Principle:
 
 @dataclass(frozen=True)
 class Rule:
-    """``KEEP``: kept ``months`` under a law; ``EXPIRE``: destroyed after ``months`` unused."""
+    """``KEEP``: kept at least ``months``; ``EXPIRE``: destroyed or stored apart after unused."""
 
     id: str
     term: str

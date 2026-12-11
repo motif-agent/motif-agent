@@ -5145,12 +5145,17 @@
   "CurrencyReport": [
    "transactions:positional_or_keyword",
    "totals:positional_or_keyword",
+   "excluded:positional_or_keyword",
    "report:positional_or_keyword",
    "applied:positional_or_keyword",
    "sources:positional_or_keyword"
   ],
   "Direction": [
    "values:var_positional"
+  ],
+  "Excluded": [
+   "transaction:positional_or_keyword",
+   "reason:positional_or_keyword"
   ],
   "Total": [
    "customer:positional_or_keyword",
@@ -5159,6 +5164,7 @@
    "amount:positional_or_keyword",
    "count:positional_or_keyword",
    "report:positional_or_keyword",
+   "due:positional_or_keyword",
    "applied:positional_or_keyword"
   ],
   "evaluate": [

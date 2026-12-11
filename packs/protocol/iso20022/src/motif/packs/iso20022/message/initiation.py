@@ -98,7 +98,7 @@ def _header(node: _read.Node) -> GroupHeader:
         message_id=_read.required(node, "MsgId"),
         created=_read.timestamp(node.need("CreDtTm")),
         count=_read.count(node.need("NbOfTxs")),
-        control_sum=_read.optional(node, "CtrlSum", _read.decimal),
+        control_sum=_read.optional(node, "CtrlSum", _read.control_sum),
         initiator=_read.party(node.need("InitgPty")),
     )
 
@@ -123,7 +123,7 @@ def _batch(node: _read.Node) -> PaymentBatch:
         payment_id=_read.required(node, "PmtInfId"),
         method=_read.required(node, "PmtMtd"),
         count=_read.optional(node, "NbOfTxs", _read.count),
-        control_sum=_read.optional(node, "CtrlSum", _read.decimal),
+        control_sum=_read.optional(node, "CtrlSum", _read.control_sum),
         execution=_read.moment(node.need("ReqdExctnDt")),
         debtor=_read.party(node.need("Dbtr")),
         debtor_account=_read.account(node.need("DbtrAcct")),
@@ -170,7 +170,7 @@ def _write_batch(parent: Element, batch: PaymentBatch, *, legacy: bool) -> None:
 
 
 def encode(message: Initiation) -> bytes:
-    """UTF-8 XML; refuses unreconciled totals and IBAN, BIC, LEI or amounts that do not validate."""
+    """UTF-8 XML; refuses unreconciled totals, text XML 1.0 forbids, bad IBAN, BIC, LEI, amounts."""
     if message.version not in WRITTEN:
         raise ValueError(f"{MODULE}: version: writes only {list(WRITTEN)}, not {message.version}")
     if message.discrepancies:

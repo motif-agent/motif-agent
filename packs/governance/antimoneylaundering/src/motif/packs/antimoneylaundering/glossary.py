@@ -15,6 +15,8 @@ TERMS = MappingProxyType(
         "보고 대상": "report",
         "기준금액": "threshold",
         "합산 금액": "total",
+        "보고 기한(30일 이내)": "due",
+        "외국통화(현금에서 제외)": "excluded",
         "보고 사유": "grounds",
         "지체 없이": "without_delay",
         "계좌의 신규 개설": "account_opening",

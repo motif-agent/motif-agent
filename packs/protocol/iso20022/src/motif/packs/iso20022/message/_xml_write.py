@@ -17,9 +17,10 @@ MAX_LEGACY_NAME = 70
 MAX_LINE = 70
 MAX_LINES = 7
 MAX_REMITTANCE = 140
-MAX_FRACTION = 5
 COUNTRY = re.compile(r"[A-Z]{2}")
 CODE = re.compile(r"[A-Z]{3,4}")
+FORBIDDEN = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+LEGACY_BIC = re.compile(r"[A-Z]{6}[A-Z2-9][A-NP-Z0-9](?:[A-Z0-9]{3})?")
 
 
 def child(parent: Element, name: str) -> Element:
@@ -29,7 +30,17 @@ def child(parent: Element, name: str) -> Element:
 def add(parent: Element, name: str, value: str | None) -> None:
     """A child with ``value`` as its text; ``None`` writes nothing."""
     if value is not None:
-        SubElement(parent, name).text = value
+        SubElement(parent, name).text = _characters(name, value)
+
+
+def _characters(name: str, value: str) -> str:
+    # Why: ElementTree writes any character, so a control character or a lone surrogate
+    # would give XML that no XML 1.0 parser, ours included, reads back.
+    if (found := FORBIDDEN.search(value)) is not None:
+        raise ValueError(
+            f"{MODULE}: {name}: U+{ord(found.group()):04X} is a character XML 1.0 does not allow"
+        )
+    return value
 
 
 def text(name: str, value: object, limit: int) -> str | None:
@@ -64,12 +75,10 @@ def decimal(value: object) -> str | None:
     if not isinstance(value, Decimal) or not value.is_finite() or value < 0:
         raise ValueError(f"{MODULE}: CtrlSum: must be a finite Decimal that is not negative")
     shown = format(value, "f")
-    if not _xml_read.fits(shown):
-        shown = format(value.normalize(), "f")
-    if not _xml_read.fits(shown):
+    if not _xml_read.countable(shown):
         raise ValueError(
             f"{MODULE}: CtrlSum: {shown} has more than {_xml_read.MAX_DIGITS} digits or "
-            f"{MAX_FRACTION} decimal places"
+            f"{_xml_read.MAX_DECIMAL_PLACES} decimal places"
         )
     return shown
 
@@ -158,12 +167,22 @@ def agent(parent: Element, name: str, value: object, *, legacy: bool) -> None:
         raise ValueError(f"{MODULE}: {name}: must be an Agent")
     institution = child(child(parent, name), "FinInstnId")
     if value.bic is not None:
-        add(institution, "BIC" if legacy else "BICFI", _checked("BIC", bic.validate(value.bic)))
+        add(institution, "BIC" if legacy else "BICFI", _bic(value.bic, legacy=legacy))
     if value.member is not None:
         add(child(institution, "ClrSysMmbId"), "MmbId", identifier("MmbId", value.member))
     add(institution, "Nm", text("Nm", value.name, MAX_LEGACY_NAME if legacy else MAX_NAME))
     if value.other is not None:
         add(child(institution, "Othr"), "Id", identifier("Othr", value.other))
+
+
+def _bic(value: str, *, legacy: bool) -> str:
+    checked = _checked("BIC", bic.validate(value))
+    if legacy and not LEGACY_BIC.fullmatch(checked):
+        raise ValueError(
+            f"{MODULE}: BIC: {checked!r}: version 03 needs six letters, then a letter or a digit "
+            "2 to 9, then a letter other than O or a digit"
+        )
+    return checked
 
 
 def remittance(parent: Element, value: object) -> None:

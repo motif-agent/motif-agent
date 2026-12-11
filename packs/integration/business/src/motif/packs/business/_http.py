@@ -5,8 +5,19 @@ from typing import Any
 from motif.agent.bridge import http
 from motif.agent.core.digest import strict_json
 from motif.agent.sdk import Context
+from motif.agent.sdk.errors import install_hint
 from motif.packs.business import response
 from motif.packs.business.transport import MAX_RESPONSE_BYTES, ORIGIN
+
+MODULE = "packs/business/_http.py"
+
+try:
+    import httpx2  # noqa: F401 -- imported only to check that the extra is installed
+except ModuleNotFoundError as error:
+    raise ModuleNotFoundError(
+        f"{MODULE}: httpx2: package is not installed; {install_hint('business')}",
+        name="httpx2",
+    ) from error
 
 HTTP_OK = 200
 REFUSAL = re.compile(r"[A-Z_]{1,40}")

@@ -6,7 +6,7 @@
 
 ### 호환되지 않는 변경
 
-- 팩은 더 이상 별도 배포본이 아닙니다. 모든 팩이 `motif-agent` wheel 하나에 들어 있고 `motif-pack-*` 배포본은 PyPI에 올리지 않습니다. `motif-agent[ko]`, `motif-agent[pdf]`, `motif-agent[all]` 같은 extra는 그대로이며, 이제 그 팩에 필요한 서드파티 의존성만 설치합니다(`pdf`는 `pypdf[crypto]`, `integration` 팩은 `httpx2`, 나머지는 없음). 코어만 설치해도 모든 팩이 `motif-agent pack list`에 나오고, `pypdf` 없이 `motif.packs.pdf`를 import하면 `pip install 'motif-agent[pdf]'`를 안내하는 `ModuleNotFoundError`가 납니다.
+- 팩은 더 이상 별도 배포본이 아닙니다. 모든 팩이 `motif-agent` wheel 하나에 들어 있고 `motif-pack-*` 배포본은 PyPI에 올리지 않습니다. `motif-agent[ko]`, `motif-agent[pdf]`, `motif-agent[all]` 같은 extra는 그대로이며, 이제 그 팩에 필요한 서드파티 의존성만 설치합니다(`pdf`는 `pypdf[crypto]`, `integration` 팩은 `httpx2`, 나머지는 없음). 코어만 설치해도 모든 팩이 `motif-agent pack list`에 나오고, `pypdf` 없이 `motif.packs.pdf`를 import하면 `pip install 'motif-agent[pdf]'`를, `httpx2` 없이 `dart`·`ecos`·`kosis`·`business` 팩의 도구를 불러오면 그 팩의 extra를 안내하는 `ModuleNotFoundError`가 납니다.
 - `zh`·`en`의 `period.parse`는 어림 표현(`约一年`, `about 3 days`)을 `ValueError`로 거부합니다. 전에는 정확한 기간으로 돌려줬습니다(`ko`는 이미 거부).
 - `ko.date.resolve`는 여러 단위가 이어진 상대 날짜(`1년 2개월 후`), `다음 다음 주`, `전후`에 `None`을 돌려줍니다. 전에는 마지막 부분만 읽어 틀린 날짜를 냈습니다.
 - `ko`·`zh` 숫자 읽기에서 큰 단위 앞의 0은 0입니다(`0만` → 0, `0억 5천만` → 50,000,000). 전에는 1로 읽었습니다. `zh`는 큰 단위 뒤에 수 없이 오는 작은 단위(`一亿万`)를 거부합니다.

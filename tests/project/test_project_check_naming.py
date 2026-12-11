@@ -308,7 +308,7 @@ def test_long_abbreviated_and_avoided_identifiers_are_reported(
     monkeypatch.setattr(checker, "ROOT", tmp_path)
     glossary = (
         "from types import MappingProxyType\n\n"
-        'TERMS = MappingProxyType({"주민등록번호": "resident"})\n'
+        'TERMS = MappingProxyType({"주민등록번호": "resident", "숫자": "number"})\n'
         'AVOID = MappingProxyType({"rrn": "resident"})\n'
     )
     code = "def check_rrn(idx):\n    months_and_a_half = idx\n    return months_and_a_half\n"
@@ -350,3 +350,15 @@ def test_an_annotated_glossary_table_like_the_generated_one_is_read(tmp_path: Pa
         "utf-8",
     )
     assert checker.glossary_table(path, "AVOID") == {"tel": "phone"}
+
+
+def test_each_topic_of_a_glossary_pack_names_its_source_term(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(checker, "ROOT", tmp_path)
+    glossary = 'TERMS = {"전화번호": "phone"}\nAVOID = {}\n'
+    files = {"glossary.py": glossary, "phone.py": "", "postal.py": "", "identifier.py": ""}
+    write_pack(tmp_path, "locale", {**files, "_tools.py": "", "patterns.py": ""})
+    assert checker.source_problems() == [
+        "pack acme: topic 'postal' has no source-language term in glossary.py TERMS"
+    ]

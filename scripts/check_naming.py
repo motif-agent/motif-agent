@@ -68,6 +68,7 @@ MAX_WORDS = 3
 CODE = re.compile(r"^[a-z]{2}$")
 WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z]|[0-9]|$)|[A-Z]?[a-z]+|[0-9]+")
 GLOSSARY = "glossary.py"
+UNTERMED_TOPICS = frozenset({"identifier", "verifiers", "glossary", "patterns", "profile"})
 LOCALE_VERBS = frozenset(
     {"detect", "extract", "format", "mask", "match", "normalize", "parse", "resolve", "validate"}
 )
@@ -244,6 +245,17 @@ def identifier_problems(path: Path, avoided: Mapping[str, str]) -> Iterator[str]
                 yield f"{where}: the glossary names this {avoided[word]!r}, not {word!r}"
 
 
+def term_problems(pack: str, source: Path, glossary: Path) -> list[str]:
+    termed = set(glossary_table(glossary, "TERMS").values())
+    return [
+        f"pack {pack}: topic {path.stem!r} has no source-language term in {GLOSSARY} TERMS"
+        for path in sorted(source.glob("*.py"))
+        if not path.stem.startswith("_")
+        and path.stem not in UNTERMED_TOPICS
+        and path.stem not in termed
+    ]
+
+
 def source_problems() -> list[str]:
     found: list[str] = []
     for project in pack_projects(ROOT):
@@ -256,6 +268,7 @@ def source_problems() -> list[str]:
                 )
             else:
                 avoided = glossary_table(glossary, "AVOID")
+                found += term_problems(project.name, project.source, glossary)
         for path in sorted(project.source.rglob("*.py")):
             if path != glossary:
                 found += identifier_problems(path, avoided)

@@ -1,3 +1,4 @@
+import re
 import tomllib
 from importlib.metadata import entry_points
 from importlib.resources import files
@@ -12,12 +13,8 @@ from motif.agent.cli.commands import main
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 PACKS = workspace.pack_projects(ROOT)
-OWN_DEPENDENCIES = {"pdf": ["pypdf[crypto]>=7.3.1,<8"]}
+BOUNDED = re.compile(r"^[a-z0-9][a-z0-9-]*(\[[a-z0-9,-]+\])?>=[0-9][0-9.]*,<[0-9][0-9.]*$")
 TARGETS = PROJECT["tool"]["hatch"]["build"]["targets"]
-
-
-def own_dependencies(pack: workspace.PackProject) -> list[str]:
-    return OWN_DEPENDENCIES.get(pack.name, ["httpx2>=2,<3"] if pack.group == "integration" else [])
 
 
 def pyproject(project: workspace.PackProject) -> dict[str, Any]:
@@ -100,7 +97,10 @@ def test_every_pack_keeps_only_tool_settings_and_ships_in_the_core(
 def test_the_core_offers_each_pack_as_an_extra_of_its_own_dependencies() -> None:
     meta = PROJECT["project"]
     extras = meta["optional-dependencies"]
-    assert {p.name: extras[p.name] for p in PACKS} == {p.name: own_dependencies(p) for p in PACKS}
+    unbounded = [
+        (p.name, item) for p in PACKS for item in extras[p.name] if not BOUNDED.match(item)
+    ]
+    assert unbounded == [], "pack requirements are index names with a floor and a major cap"
     for pack in PACKS:
         for lower in pack.packs:
             assert set(extras[lower]) <= set(extras[pack.name]), (pack.name, lower)

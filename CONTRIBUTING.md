@@ -304,7 +304,22 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 한 함수만 선택 의존성을 쓰면 그 함수 안에서 import합니다.
 - 타입에만 필요하면 `TYPE_CHECKING` 아래에서 import합니다.
 - 설치 안내는 `INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[<extra>]'"` 형식으로 씁니다.
-- 팩의 서드파티 의존성도 같습니다. 의존성은 그 팩 이름의 extra에 적고(9.4절), 코어만 설치한 환경에서 팩을 import하면 `pip install 'motif-agent[<팩>]'`를 안내하는 `ImportError`를 냅니다(예: `motif.packs.pdf._reader`).
+- 팩의 서드파티 의존성도 같습니다. 의존성은 그 팩 이름의 extra에 적고(9.4절), 코어만 설치한 환경에서 팩을 import하면 `pip install 'motif-agent[<팩>]'`를 안내하는 `ImportError`를 냅니다(예: `motif.packs.pdf._reader`). 안내 문장은 `motif.agent.sdk.errors.install_hint("<팩>")`로 만듭니다.
+
+### 8.1 팩이 쓰는 라이브러리
+
+팩은 바퀴를 다시 만들지 않습니다. 공개된 형식·프로토콜·표준을 다루는 검증된 라이브러리가 있으면 그것을 팩 extra로 씁니다.
+
+- 직접 구현은 아래 중 하나일 때만 하고, 이유를 PR에 적습니다.
+  - 쓸 만한 라이브러리가 없습니다(예: `hwpx`).
+  - 신뢰할 수 없는 입력을 읽는데 라이브러리가 7절의 한도(크기·개수 제한, DOCTYPE 거부)를 지킬 수 없고, 필요한 것이 읽기의 일부뿐입니다. `xlsx`·`docx`·`pptx`는 이 이유로 `packs/_shared`의 한도 있는 ZIP·XML 리더로 본문과 표만 읽습니다. 쓰기나 서식처럼 범위가 넓어지면 라이브러리로 옮깁니다.
+  - 필요한 부분이 짧은데 라이브러리가 그보다 훨씬 큰 의존성을 끌어옵니다.
+- 고르는 기준:
+  - 라이선스: 그 팩 extra가 설치하는 모든 배포본(하위 의존성 포함)이 MIT, BSD, Apache-2.0, ISC, MPL-2.0, PSF-2.0 같은 허용 목록만으로 충족되어야 합니다 [CI]. GPL·LGPL·AGPL과 라이선스를 밝히지 않은 배포본은 실패합니다. 메타데이터에 라이선스가 없는 배포본은 그 저장소에서 확인해 `scripts/test_pack.py`의 `REVIEWED`에 적습니다.
+  - 버전: 패키지 색인의 이름으로 `이름>=하한,<다음 메이저`처럼 적습니다 [CI]. URL이나 경로 의존성은 쓰지 않습니다 [CI].
+  - 알려진 취약점이 없어야 합니다 [CI](`audit`).
+  - Python 3.12·3.13·3.14용 wheel, 최근의 릴리스, 타입 정보(`py.typed`나 stub)는 리뷰로 봅니다.
+- 붙이는 순서는 13절 "새 팩 체크리스트"의 4단계와 같습니다. extra에 적으면 `test_pack.py`가 그 extra만 설치한 환경에서 테스트와 라이선스를 확인합니다.
 
 ## 9. 팩 구현
 
@@ -343,7 +358,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - 모든 팩은 `motif-agent` 배포본 하나에 들어 있습니다. 팩마다 따로 배포본이나 PyPI 프로젝트를 만들지 않습니다(`motif-pack-*`는 올리지 않습니다). 릴리스마다 `dist/`에는 `motif_agent`의 wheel과 sdist 두 파일만 있습니다.
 - 팩의 정보가 있는 곳:
-  - 서드파티 의존성: 루트 `pyproject.toml`의 팩 이름 extra(`pdf = ["pypdf[crypto]>=7.3.1,<8"]`, 없으면 `ko = []`). `all`은 모든 팩 extra의 합집합입니다 [CI]. 아래층 팩을 import하는 팩의 extra는 그 팩 extra의 의존성도 담습니다 [CI].
+  - 서드파티 의존성: 루트 `pyproject.toml`의 팩 이름 extra(`pdf = ["pypdf[crypto]>=7.3.1,<8"]`, 없으면 `ko = []`). 고르는 기준과 버전 범위는 8.1절에 있습니다. `all`은 모든 팩 extra의 합집합입니다 [CI]. 아래층 팩을 import하는 팩의 extra는 그 팩 extra의 의존성도 담습니다 [CI].
   - entry point: 루트 `[project.entry-points."motif.packs"]`의 `<이름> = "motif.packs.<이름>:pack"` [CI].
   - 빌드 경로: 루트 wheel의 `packages`(`packs/<그룹>/<팩>/src/motif`)와 `dev-mode-dirs`(편집 설치), sdist의 `only-include`(`packs/<그룹>/<팩>`) [CI].
   - 그룹: 폴더 `packs/<그룹>/`.
@@ -425,7 +440,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
    - `--shared`는 `[tool.motif] shared = true`와 두 링크를 만듭니다. 이미 있는 팩에 공용 코드를 들이면 플래그를 적고 `uv run python scripts/check_shared.py --link`를 실행합니다.
 2. 주제 모듈, `_tools.py`, `profile`을 채우고 `packs/<그룹>/<팩>/tests/`에 테스트를 둡니다(커버리지 100%). `locale`, `domain`, `governance` Pack은 생성된 `glossary.py`에 원어 용어를 적습니다.
 3. `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`로 스냅샷을 갱신하고, 패키징 테스트의 팩 목록에 추가합니다.
-4. 팩이 서드파티 패키지를 쓰면 루트 `pyproject.toml`의 그 팩 extra와 `all`, dev 그룹에 적고 `uv lock`을 실행합니다. 아래층 팩을 import하면 `[tool.motif] packs`에 적습니다.
+4. 팩이 서드파티 패키지를 쓰면 루트 `pyproject.toml`의 그 팩 extra와 `all`, dev 그룹에 적고 `uv lock`을 실행합니다(기준은 8.1절). 아래층 팩을 import하면 `[tool.motif] packs`에 적습니다.
 5. `make quality`, `uv run python scripts/test_pack.py <이름>`, `make dist-check`가 통과하는지 확인합니다. 팩은 `motif-agent`에 들어가므로 PyPI에서 할 일은 없습니다.
 6. `docs/packs.md`, `docs/packs.ko.md`, CHANGELOG에 설치와 사용 예를 적습니다.
 
@@ -646,7 +661,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | 테스트 | 검사하는 것 |
 |---|---|
 | `test_project_public_surface.py` | `__all__`이 있는 모든 코어·팩 모듈의 공개 이름, 인자 이름·종류·기본값 유무, 팩의 도구·블록·검사·agent, Profile 설정이 `public_surface.json`과 같음. 새 모듈이나 바뀐 이름은 실패. `MOTIF_UPDATE_PUBLIC_SURFACE=1`로 갱신 |
-| `test_project_packaging.py` | `py.typed`가 있음. `motif/`·`motif/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩 목록이 정해진 그룹·이름 목록과 같음. 루트 wheel의 `packages`가 `src/motif`와 모든 팩의 `src/motif`, `dev-mode-dirs`가 그 부모 폴더, sdist의 `only-include`가 `packs/_shared`와 모든 팩 폴더를 담음. `mypy_path`에 모든 팩의 `src`. 팩 폴더의 `pyproject.toml`은 `[tool.pytest.ini_options]`와 `[tool.motif]`(`shared`, `packs`)만 두고 `LICENSE`가 없으며, README와 `__init__.py`, `py.typed`, 테스트를 가짐. 코어는 팩마다 그 팩의 서드파티 의존성만 담은 extra(`integration` 팩은 `httpx2>=2,<3`, pdf는 `pypdf[crypto]>=7.3.1,<8`, 나머지는 빈 목록)를 두고, 아래층 팩 extra를 포함하며, `all`은 그 합집합이고 dev 그룹에도 있음. entry point `motif.packs`는 모든 팩. uv workspace가 없고 uv source는 `motif-viewer`뿐. 런타임 의존성은 `motif-viewer>=0.2,<0.3`뿐, 모든 코어의 `pip install '` 설치 안내가 모두 `pip install 'motif-agent[`를 담음(`INSTALL_HINT`의 나머지 문장은 리뷰로 봄) |
+| `test_project_packaging.py` | `py.typed`가 있음. `motif/`·`motif/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩 목록이 정해진 그룹·이름 목록과 같음. 루트 wheel의 `packages`가 `src/motif`와 모든 팩의 `src/motif`, `dev-mode-dirs`가 그 부모 폴더, sdist의 `only-include`가 `packs/_shared`와 모든 팩 폴더를 담음. `mypy_path`에 모든 팩의 `src`. 팩 폴더의 `pyproject.toml`은 `[tool.pytest.ini_options]`와 `[tool.motif]`(`shared`, `packs`)만 두고 `LICENSE`가 없으며, README와 `__init__.py`, `py.typed`, 테스트를 가짐. 코어는 팩마다 그 팩 이름의 extra를 두고, 그 요구 사항은 모두 `이름>=하한,<상한` 꼴이며(URL·경로 없음), 아래층 팩 extra를 포함하며, `all`은 그 합집합이고 dev 그룹에도 있음. entry point `motif.packs`는 모든 팩. uv workspace가 없고 uv source는 `motif-viewer`뿐. 런타임 의존성은 `motif-viewer>=0.2,<0.3`뿐, 모든 코어의 `pip install '` 설치 안내가 모두 `pip install 'motif-agent[`를 담음(`INSTALL_HINT`의 나머지 문장은 리뷰로 봄) |
 | `test_project_data_compatibility.py` | 0.1.1의 효과 저널과 감사 로그(`fixtures/v0_1_1/`)를 지금 버전이 읽고, 복구하고, 이어 씀 |
 | `test_project_quick_start.py` | README 두 개의 Quick Start가 실행되고 바로 아래 출력과 같은 내용을 출력함. 두 언어의 코드가 같음 |
 | `test_project_readme_examples.py` | README 그림 경로가 실제 파일을 가리킴. 아키텍처 그림은 README마다 2개, script·image·foreignObject가 없는 SVG |
@@ -668,7 +683,8 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
    - `find_packs()`의 배포본이 `motif-agent` 하나입니다.
    - 다른 팩의 extra에만 있는 서드파티 의존성(예: `ko`에는 `httpx2`, `pypdf`)이 설치되어 있지 않습니다.
    - 실행 중 import 차단기(pytest 플러그인 `motif_pack_guard`)가 그 팩과 `[tool.motif] packs`에 적은 팩 말고는 `motif.packs.*` import를 모두 거부합니다. `check_boundary.py`가 소스에서 보는 규칙을 동적 import까지 실제로 확인합니다.
-3. 그 팩의 테스트를 차단기를 켠 채 **분기 커버리지 100%** 기준으로 실행합니다.
+3. 그 팩 extra가 설치한 배포본을 `motif-agent`의 요구 사항부터 하위 의존성까지 따라가며 라이선스를 확인합니다(8.1절). `License-Expression`, 라이선스 분류자, `License` 순서로 읽고, SPDX 식을 허용 목록만으로 충족할 수 있어야 통과합니다. 읽을 수 없으면 `REVIEWED`에 적으라고 안내하며 실패합니다.
+4. 그 팩의 테스트를 차단기를 켠 채 **분기 커버리지 100%** 기준으로 실행합니다.
 
 ### 14.11 `scripts/check_dist.py`, `scripts/set_version.py` (`make dist-check`)
 

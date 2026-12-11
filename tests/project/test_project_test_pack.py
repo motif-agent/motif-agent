@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -61,3 +62,67 @@ def test_the_guard_refuses_a_pack_outside_the_allowed_ones(monkeypatch: pytest.M
             finder.find_spec("motif.packs.kr")
     finally:
         sys.meta_path[:] = [item for item in sys.meta_path if not isinstance(item, guard)]
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ("MIT", True),
+        ("Apache-2.0 OR BSD-3-Clause", True),
+        ("MPL-2.0 AND (Apache-2.0 OR MIT)", True),
+        ("GPL-3.0-only OR MIT", True),
+        ("Apache-2.0 WITH LLVM-exception", True),
+        ("LGPL-3.0-only", False),
+        ("MIT AND GPL-2.0-only", False),
+        ("(MIT", False),
+        ("MIT OR", False),
+        ("MIT BSD-3-Clause", False),
+        ("", False),
+    ],
+)
+def test_a_license_is_permitted_only_when_permissive_terms_meet_it(
+    expression: str, *, expected: bool
+) -> None:
+    assert test_pack.permitted(expression) is expected
+
+
+def test_a_license_is_read_from_the_expression_then_classifiers_then_the_text() -> None:
+    def metadata(expression: str = "", classifiers: tuple[str, ...] = (), text: str = "") -> Any:
+        return {"expression": expression, "classifiers": list(classifiers), "license": text}
+
+    assert test_pack.license_of("a", metadata("MIT", ("GNU GPL",))) == "MIT"
+    both = ("MIT License", "Apache Software License")
+    assert test_pack.license_of("a", metadata(classifiers=both)) == "Apache-2.0 AND MIT"
+    assert (
+        test_pack.license_of("a", metadata(classifiers=("GNU GPL",), text="MIT License")) == "MIT"
+    )
+    assert test_pack.license_of("a", metadata(text="BSD-2-Clause")) == "BSD-2-Clause"
+    assert test_pack.license_of("a", metadata(text="Proprietary")) is None
+    assert test_pack.license_of("a", metadata()) is None
+
+
+def test_a_dependency_without_a_permissive_license_fails_the_pack(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    found = {
+        "good": {"expression": "MIT", "classifiers": [], "license": ""},
+        "copyleft": {"expression": "LGPL-3.0-only", "classifiers": [], "license": ""},
+        "silent": {"expression": "", "classifiers": [], "license": ""},
+    }
+    problems = test_pack.license_problems(found)
+    assert problems[0].startswith("copyleft: LGPL-3.0-only is not one of 0BSD, Apache-2.0")
+    assert problems[1:] == ["silent: no license in its metadata; read it and add it to REVIEWED"]
+    monkeypatch.setitem(test_pack.REVIEWED, "silent", "MIT")
+    assert len(test_pack.license_problems(found)) == 1
+
+
+def test_the_licenses_follow_the_requirements_of_the_pack_extra() -> None:
+    script = test_pack.DEPENDENCY_LICENSES
+    pdf = json.loads(
+        subprocess.run(
+            [sys.executable, "-c", script, "pdf"], check=True, capture_output=True, text=True
+        ).stdout
+    )
+    assert {"motif-agent", "motif-viewer", "pypdf", "cryptography"} <= set(pdf)
+    assert "httpx2" not in pdf
+    assert test_pack.license_problems(pdf) == []

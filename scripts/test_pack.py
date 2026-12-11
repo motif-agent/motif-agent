@@ -69,6 +69,71 @@ print(json.dumps({
 }))
 """
 
+DEPENDENCY_LICENSES = """
+import json, sys
+from importlib.metadata import PackageNotFoundError, distribution
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
+found, seen, todo = {}, set(), [("motif-agent", (sys.argv[1],))]
+while todo:
+    name, wanted = todo.pop()
+    key = canonicalize_name(name)
+    if (key, wanted) in seen:
+        continue
+    seen.add((key, wanted))
+    try:
+        installed = distribution(name)
+    except PackageNotFoundError:
+        continue
+    meta = installed.metadata
+    classifiers = meta.get_all("Classifier") or []
+    found[key] = {
+        "expression": meta.get("License-Expression") or "",
+        "classifiers": [c.split(" :: ")[-1] for c in classifiers if c.startswith("License ::")],
+        "license": (meta.get("License") or "").strip().split("\\n")[0],
+    }
+    for text in installed.requires or []:
+        requirement = Requirement(text)
+        marker = requirement.marker
+        if marker is None or any(marker.evaluate({"extra": extra}) for extra in ("", *wanted)):
+            todo.append((requirement.name, tuple(sorted(requirement.extras))))
+print(json.dumps(found))
+"""
+PERMISSIVE = frozenset(
+    {
+        "0BSD",
+        "Apache-2.0",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "CNRI-Python",
+        "ISC",
+        "MIT",
+        "MIT-0",
+        "MPL-2.0",
+        "PSF-2.0",
+        "Unlicense",
+    }
+)
+CLASSIFIERS = {
+    "Apache Software License": "Apache-2.0",
+    "BSD License": "BSD-3-Clause",
+    "ISC License (ISCL)": "ISC",
+    "MIT License": "MIT",
+    "Mozilla Public License 2.0 (MPL 2.0)": "MPL-2.0",
+    "Python Software Foundation License": "PSF-2.0",
+    "The Unlicense (Unlicense)": "Unlicense",
+}
+LICENSE_NAMES = {
+    "apache 2.0": "Apache-2.0",
+    "apache license 2.0": "Apache-2.0",
+    "apache license, version 2.0": "Apache-2.0",
+    "bsd": "BSD-3-Clause",
+    "mit license": "MIT",
+    "the mit license (mit)": "MIT",
+}
+REVIEWED: dict[str, str] = {}
+LICENSE_TOKEN = re.compile(r"\(|\)|[A-Za-z0-9.+-]+")
+
 
 def test_tools(root: Path = ROOT) -> list[str]:
     """The pytest requirements of the root dev group, so versions stay in one place."""
@@ -135,6 +200,89 @@ def isolated(interpreter: Path, name: str, chosen: dict[str, Any], env: dict[str
     )
 
 
+def license_of(name: str, found: dict[str, Any]) -> str | None:
+    """A distribution's SPDX expression, from its metadata or REVIEWED; None if unknown."""
+    if name in REVIEWED:
+        return REVIEWED[name]
+    if found["expression"]:
+        return str(found["expression"])
+    classifiers = [CLASSIFIERS.get(item) for item in found["classifiers"]]
+    if classifiers and all(classifiers):
+        return " AND ".join(sorted({item for item in classifiers if item}))
+    text = str(found["license"]).strip()
+    if text.lower() in LICENSE_NAMES:
+        return LICENSE_NAMES[text.lower()]
+    return text if text and permitted(text) else None
+
+
+def permitted(expression: str) -> bool:
+    """Whether an SPDX expression can be met with PERMISSIVE licenses alone; malformed is False."""
+    tokens = LICENSE_TOKEN.findall(expression)
+    position = 0
+
+    def either() -> bool:
+        nonlocal position
+        met = both()
+        while position < len(tokens) and tokens[position] == "OR":
+            position += 1
+            met = both() or met
+        return met
+
+    def both() -> bool:
+        nonlocal position
+        met = single()
+        while position < len(tokens) and tokens[position] == "AND":
+            position += 1
+            met = single() and met
+        return met
+
+    def single() -> bool:
+        nonlocal position
+        if position >= len(tokens):
+            raise ValueError(expression)
+        token = tokens[position]
+        position += 1
+        if token == "(":
+            met = either()
+            if position >= len(tokens) or tokens[position] != ")":
+                raise ValueError(expression)
+            position += 1
+            return met
+        if position < len(tokens) and tokens[position] == "WITH":
+            position += 2
+        return token in PERMISSIVE
+
+    try:
+        met = either()
+    except ValueError:
+        return False
+    return met and position == len(tokens)
+
+
+def license_problems(found: dict[str, dict[str, Any]]) -> list[str]:
+    problems = []
+    for name, metadata in sorted(found.items()):
+        expression = license_of(name, metadata)
+        if expression is None:
+            problems.append(f"{name}: no license in its metadata; read it and add it to REVIEWED")
+        elif not permitted(expression):
+            problems.append(f"{name}: {expression} is not one of {', '.join(sorted(PERMISSIVE))}")
+    return problems
+
+
+def licensed(interpreter: Path, name: str, env: dict[str, str]) -> None:
+    command = [str(interpreter), "-c", DEPENDENCY_LICENSES, name]
+    output = subprocess.run(
+        command, check=True, capture_output=True, text=True, env=env, cwd=interpreter.parent
+    ).stdout
+    found: dict[str, dict[str, Any]] = json.loads(output)
+    problems = license_problems(found)
+    if problems:
+        listed = "\n".join(f"  {problem}" for problem in problems)
+        raise SystemExit(f"scripts/test_pack.py: {name}: dependency licenses:\n{listed}")
+    print(f"ok  {name}: the {len(found)} distributions it installs are under permissive licenses")
+
+
 def test(name: str, python: str, root: Path = ROOT) -> None:
     project = find(name, root)
     chosen = plan(project, root)
@@ -156,6 +304,7 @@ def test(name: str, python: str, root: Path = ROOT) -> None:
             "COVERAGE_FILE": str(work / ".coverage"),
         }
         isolated(interpreter, name, chosen, env)
+        licensed(interpreter, name, env)
         coverage = [f"--cov=motif.packs.{package}" for package in [name, *shared_code(project)]]
         coverage += ["--cov-branch", "--cov-fail-under=100"]
         options = ["-q", "-p", "no:cacheprovider", "-p", GUARD]

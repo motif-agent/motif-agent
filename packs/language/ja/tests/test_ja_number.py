@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from motif.agent.core.values import json_value
+from motif.agent.sdk import json_value
 from motif.packs.ja import number
 
 

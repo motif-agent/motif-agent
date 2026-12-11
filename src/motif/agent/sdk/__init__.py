@@ -15,7 +15,7 @@ from motif.agent.core.audit import (
     EventObserver,
     TraceLink,
 )
-from motif.agent.core.digest import Snapshot
+from motif.agent.core.digest import Snapshot, strict_json
 from motif.agent.core.effects.errors import (
     DefinitelyNotExecuted,
     EffectRecordExists,
@@ -27,6 +27,7 @@ from motif.agent.core.mediation.kernel import Adapter, MediationDenied, Operatio
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import wall_clock
+from motif.agent.core.values import json_object, json_value
 from motif.agent.sdk.agents.decorators import (
     Registered,
     VerificationFailed,
@@ -150,6 +151,9 @@ __all__ = [
     "VirtualClock",
     "json_adapter",
     "wall_clock",
+    "json_object",
+    "json_value",
+    "strict_json",
     "Protection",
     "ProtectionState",
     "ProtectionStatus",

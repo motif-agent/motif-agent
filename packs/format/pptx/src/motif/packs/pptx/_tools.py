@@ -1,7 +1,7 @@
 import asyncio
 from typing import Any
 
-from motif.agent.core.values import json_value
+from motif.agent.sdk import json_value
 from motif.packs.pptx import slide, table, text
 from motif.packs.pptx._shared.archive import decoded
 

@@ -4,8 +4,8 @@ from dataclasses import dataclass
 
 from pypdf import PdfReader
 
-from motif.agent.core.checks import require_count, require_flag
 from motif.packs.pdf import _reader
+from motif.packs.pdf._shared.checks import require_count, require_flag
 
 MODULE = "packs/pdf/text.py"
 MAX_TEXT_CHARS = 1_000_000

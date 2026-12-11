@@ -7,8 +7,7 @@ import httpx2
 import pytest
 
 from motif.agent import App
-from motif.agent.core.digest import strict_json
-from motif.agent.sdk import AuditEvent, Context, SdkError, node_spec_of
+from motif.agent.sdk import AuditEvent, Context, SdkError, node_spec_of, strict_json
 from motif.packs import business
 from motif.packs.business import authenticity, response, status, transport
 

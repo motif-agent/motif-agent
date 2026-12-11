@@ -3,11 +3,10 @@ from collections.abc import Sequence
 from typing import Any, Literal
 
 from motif.agent.bridge import http
-from motif.agent.core.checks import is_count
-from motif.agent.core.digest import strict_json
-from motif.agent.sdk import Context
+from motif.agent.sdk import Context, strict_json
 from motif.agent.sdk.errors import install_hint
 from motif.packs.ecos import response
+from motif.packs.ecos._shared.checks import is_count
 from motif.packs.ecos.transport import MAX_RESPONSE_BYTES, ORIGIN
 
 MODULE = "packs/ecos/_http.py"

@@ -5,8 +5,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.values import json_object, json_value
-from motif.agent.sdk import Diagnostic, Verdict, VerificationResult
+from motif.agent.sdk import Diagnostic, Verdict, VerificationResult, json_object, json_value
 from motif.agent.sdk.testing import verified
 from motif.packs.finance.loan import InterestVerifier, RepaymentVerifier, interest, schedule
 

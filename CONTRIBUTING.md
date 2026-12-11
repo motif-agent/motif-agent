@@ -60,12 +60,10 @@ Pack이 표준 블록과 이어지는 방법:
 - 같은 설정을 앱 전체에 쓸 때는 Pack이 `Profile`을 제공하고 앱이 한 번 고릅니다: `App.development(profile=Profile.merge(ko.profile, kr.profile))`. 우선순위는 호출 인자, Profile, 블록 기본값 순입니다(3절).
 - 자기 도구와 블록을 `<pack>.<주제>.<동사>` 이름으로 등록합니다. 앱은 `app.include(pack)`로 명시한 Pack만 씁니다.
 - 의존은 한 방향입니다. Pack은 표준 블록을 쓰고, 표준 블록은 Pack을 import하지 않습니다 [CI]. 코어 테스트(`tests/`)도 Pack을 import하지 않습니다 [CI]. 예외는 설치된 팩의 공개 API를 기록하는 `test_project_public_surface.py` 하나입니다.
-- Pack이 코어에서 import하는 이름은 `scripts/check_boundary.py`의 `PACK_API`에 있는 것뿐입니다 [CI]. 이 목록이 코어가 Pack에게 약속하는 범위입니다. 목록에 있는 이름을 바꾸거나 옮기는 일은 deprecation을 거치고, 시그니처 변경은 공개 표면 스냅샷이 잡습니다.
-  - 새 이름이 필요하면 `__all__`에 있는 공개 이름을 목록에 더하고, PR에 그 이름을 약속해도 되는 이유를 적습니다. 어떤 Pack도 쓰지 않게 된 이름은 검사가 실패로 보고합니다.
-  - Pack 테스트는 목록의 이름과 함께, 앱 개발자가 쓰는 API(`motif.agent`, `motif.agent.sdk`, `motif.agent.sdk.testing`, `motif.agent.app.pack`)와 표준 블록 모듈(`motif.agent.blocks.<블록>`)을 쓸 수 있습니다. 블록의 `service` 같은 하위 모듈은 쓰지 않습니다 [CI].
 - 하지 않는 것:
   - 표준 블록의 상태를 바꾸거나 몽키패치하기
   - `motif.agent`의 `_`로 시작하는 내부 경로나 `__all__`에 없는 이름을 import하기 [CI]
+  - 코어를 `contracts`, `sdk`, `blocks`, `bridge` 밖에서 import하기 [CI]. 예외는 `motif.agent.app.pack`의 `Pack` 하나입니다. `core`는 커널 내부라 팩이 직접 쓰지 않습니다. 팩에 필요한 `core`의 기능은 `sdk`가 다시 내보내고(`json_value`, `json_object`, `strict_json`), 짧은 인자 검사는 `packs/_shared/code/checks.py`에 둡니다. 팩 테스트는 여기에 더해 앱 API(`motif.agent`, `motif.agent.app.pack`)를 쓸 수 있습니다 [CI].
   - `ctx`의 비공개 속성(`ctx._runtime` 등)에 접근하기
   - 코어(`motif.agent` 전체)의 문자열에 한글·한자·가나나 국가 전화 코드(`+82` 등)를 두기 [CI]. 독스트링, 주석, 전각·CJK 문장 부호는 검사하지 않습니다. 예외 목록(`ALLOWED`)은 비어 있고, 언어 자료가 아닌데 검사에 걸릴 때만 사유를 적어 추가합니다.
 - 승격과 강등:

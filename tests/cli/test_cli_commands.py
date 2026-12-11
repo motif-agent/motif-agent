@@ -977,6 +977,14 @@ pack = Pack("ko", group="language", languages=["ko"], license="Apache-2.0")
 wrong = Pack("zh", group="language")
 """
 
+NEEDS_EXTRA_MODULE = """
+import motif_test_absent_dependency
+"""
+
+BROKEN_MODULE = """
+import motif.packs.motif_test_absent_pack
+"""
+
 
 def test_pack_list_shows_installed_packs_and_loads_them_only_when_asked(
     modules: ModuleWriter, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -1001,6 +1009,30 @@ def test_pack_list_shows_installed_packs_and_loads_them_only_when_asked(
     ja, ko = json.loads(capsys.readouterr().out)
     assert (ko["group"], ko["languages"]) == ("language", ["ko"])
     assert "is the pack 'zh', not the one its entry point names" in ja["error"]
+
+
+def test_pack_list_reports_a_missing_extra_without_failing(
+    modules: ModuleWriter, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from importlib.metadata import EntryPoint
+
+    from motif.agent.app import pack as pack_module
+
+    extra = modules.write(NEEDS_EXTRA_MODULE, "extra")
+    broken = modules.write(BROKEN_MODULE, "broken")
+    points = (EntryPoint("pdf", f"{extra}:pack", "motif.packs"),)
+    monkeypatch.setattr(pack_module, "entry_points", lambda group: points)
+    assert main(["pack", "list", "--load", "--format", "json"]) == 0
+    [pdf] = json.loads(capsys.readouterr().out)
+    assert "motif_test_absent_dependency" in pdf["missing"] and "error" not in pdf
+    assert main(["pack", "list", "--load"]) == 0
+    assert "NEEDS EXTRA" in capsys.readouterr().out
+
+    points = (EntryPoint("ko", f"{broken}:pack", "motif.packs"),)
+    monkeypatch.setattr(pack_module, "entry_points", lambda group: points)
+    assert main(["pack", "list", "--load", "--format", "json"]) == 1
+    [ko] = json.loads(capsys.readouterr().out)
+    assert "motif.packs.motif_test_absent_pack" in ko["error"]
 
 
 TYPED_APP = """

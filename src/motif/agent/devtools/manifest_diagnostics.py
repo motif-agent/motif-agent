@@ -1,5 +1,6 @@
 import ast
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from pathlib import Path
 from types import MappingProxyType
 
 from motif.viewer.analysis import definition_of, display_path
@@ -20,6 +21,13 @@ HTTP_CLIENT_KEYWORD_SDK_CLIENTS = frozenset(
         "AsyncAzureOpenAI",
         "OpenAIProvider",
         "AnthropicProvider",
+    }
+)
+HTTP_CLIENT_HELPERS = MappingProxyType(
+    {
+        "Anthropic": "anthropic_client(ctx)",
+        "AsyncAnthropic": "anthropic_client(ctx)",
+        "OpenAIProvider": "openai_provider(ctx) from motif.agent.bridge.pydantic_ai",
     }
 )
 MEDIATED_CLIENT_KEYWORD = "http_client"
@@ -151,16 +159,47 @@ def _client_name(call: ast.Call) -> str | None:
     return name if name in HTTP_CLIENT_KEYWORD_SDK_CLIENTS else None
 
 
-def _helper_of(call: ast.Call) -> tuple[str, str] | None:
+def _imported(file: str) -> Mapping[str, str]:
+    """Each name the module imports, mapped to the dotted path it stands for."""
+    try:
+        tree = ast.parse(Path(file).read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError):
+        return {}
+    names: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                names[alias.asname or alias.name.partition(".")[0]] = (
+                    alias.name if alias.asname else alias.name.partition(".")[0]
+                )
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            for alias in node.names:
+                names[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+    return names
+
+
+def _dotted(callee: ast.expr, imported: Mapping[str, str]) -> list[str] | None:
+    parts: list[str] = []
+    while isinstance(callee, ast.Attribute):
+        parts.insert(0, callee.attr)
+        callee = callee.value
+    if not isinstance(callee, ast.Name):
+        return None
+    return [*imported.get(callee.id, callee.id).split("."), *parts]
+
+
+def _helper_of(call: ast.Call, imported: Mapping[str, str]) -> tuple[str, str] | None:
     """The client and its mediating helper; a generic name such as ``Client`` needs its module."""
-    callee = call.func
-    name = _callee_name(call)
-    if name is not None and name in HELPER_SDK_CLIENTS:
+    path = _dotted(call.func, imported)
+    if path is None:
+        return None
+    name = path[-1]
+    if name in HELPER_SDK_CLIENTS:
         return name, HELPER_SDK_CLIENTS[name]
-    if isinstance(callee, ast.Attribute) and isinstance(callee.value, ast.Name):
-        helper = QUALIFIED_SDK_CLIENTS.get((callee.value.id, callee.attr))
+    if len(path) > 1:
+        helper = QUALIFIED_SDK_CLIENTS.get((path[-2], name))
         if helper is not None:
-            return f"{callee.value.id}.{callee.attr}", helper
+            return f"{path[-2]}.{name}", helper
     return None
 
 
@@ -179,27 +218,29 @@ def _client_diagnostics(graph: Graph) -> None:
         if found is None:
             continue
         tree, file, first_line = found
+        imported = _imported(file)
         for call in ast.walk(tree):
             if not isinstance(call, ast.Call):
                 continue
             message = _unmediated_message(
-                call, f"{display_path(file)}:{first_line + call.lineno - 1}"
+                call, imported, f"{display_path(file)}:{first_line + call.lineno - 1}"
             )
             if message is not None:
                 graph.report("warning", "unmediated_client", message, spec.node_id)
 
 
-def _unmediated_message(call: ast.Call, where: str) -> str | None:
+def _unmediated_message(call: ast.Call, imported: Mapping[str, str], where: str) -> str | None:
     name = _client_name(call)
     if name is not None:
         if _mediated(call):
             return None
+        helper = HTTP_CLIENT_HELPERS.get(name)
+        advice = "Pass" if helper is None else f"Make the client with {helper}, or pass"
         return (
             f"{name}(...) is created without a mediated http_client, so SDK requests "
-            f"bypass mediation ({where}). Make the client with anthropic_client(ctx), "
-            "or pass http_client=http.client(ctx, provider)."
+            f"bypass mediation ({where}). {advice} http_client=http.client(ctx, provider)."
         )
-    found = _helper_of(call)
+    found = _helper_of(call, imported)
     if found is None:
         return None
     name, helper = found

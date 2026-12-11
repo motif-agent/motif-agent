@@ -65,6 +65,8 @@ def decimal(value: object) -> str | None:
         raise ValueError(f"{MODULE}: CtrlSum: must be a finite Decimal that is not negative")
     shown = format(value, "f")
     if not _xml_read.fits(shown):
+        shown = format(value.normalize(), "f")
+    if not _xml_read.fits(shown):
         raise ValueError(
             f"{MODULE}: CtrlSum: {shown} has more than {_xml_read.MAX_DIGITS} digits or "
             f"{MAX_FRACTION} decimal places"
@@ -119,6 +121,13 @@ def party(parent: Element, name: str, value: object, *, legacy: bool) -> None:
     add(node, "Nm", text("Nm", value.name, MAX_LEGACY_NAME if legacy else MAX_NAME))
     _address(node, value)
     if value.lei is None and value.identifier is None:
+        return
+    if value.private:
+        add(
+            child(child(child(node, "Id"), "PrvtId"), "Othr"),
+            "Id",
+            identifier("Othr", value.identifier),
+        )
         return
     organisation = child(child(node, "Id"), "OrgId")
     if value.lei is not None:

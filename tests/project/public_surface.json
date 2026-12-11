@@ -6111,7 +6111,8 @@
    "town:positional_or_keyword=",
    "lines:positional_or_keyword=",
    "lei:positional_or_keyword=",
-   "identifier:positional_or_keyword="
+   "identifier:positional_or_keyword=",
+   "private:positional_or_keyword="
   ],
   "Remittance": [
    "unstructured:positional_or_keyword=",

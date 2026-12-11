@@ -3,16 +3,22 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, Inexact, localcontext
 from enum import StrEnum
 
 from motif.agent.contracts import Money
-from motif.packs.antimoneylaundering._checks import require_date, require_money, require_text
+from motif.packs.antimoneylaundering._checks import (
+    MAX_DIGITS,
+    require_date,
+    require_money,
+    require_text,
+)
 from motif.packs.antimoneylaundering._rules import Threshold
 from motif.packs.antimoneylaundering._rules.y2026 import currency as rules
 
 MODULE = "packs/antimoneylaundering/currency.py"
 MAX_TRANSACTIONS = 10000
+SUM_PRECISION = 2 * MAX_DIGITS + 8
 
 
 class Direction(StrEnum):
@@ -103,7 +109,14 @@ def _total(key: tuple[date, str, Direction], items: list[CashTransaction]) -> To
     limit = rule.amount
     if any(item.amount.currency != limit.currency for item in items):
         raise ValueError(f"{MODULE}: amount: cash must be counted in {limit.currency}")
-    summed = sum((item.amount.amount for item in items), Decimal(0))
+    with localcontext(prec=SUM_PRECISION) as context:
+        context.traps[Inexact] = True
+        try:
+            summed = sum((item.amount.amount for item in items), Decimal(0))
+        except Inexact:
+            raise ValueError(
+                f"{MODULE}: amount: the cash of {customer} on {day} cannot be summed exactly"
+            ) from None
     report = summed >= limit.amount
     return Total(
         customer, day, direction, Money(summed, limit.currency), len(items), report, (rule.id,)

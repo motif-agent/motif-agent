@@ -594,6 +594,47 @@ def build() -> AgentApp:
     assert "http_client=http.client(ctx, provider)" in messages["OpenAIProvider"]
 
 
+def test_imported_sdk_clients_are_followed_through_their_import(modules: ModuleWriter) -> None:
+    module = modules.load(
+        HEADER
+        + """
+import google.genai
+import google.genai as gg
+from cohere import Client as CohereClient
+from ollama import AsyncClient
+from openai import AzureOpenAI
+
+
+@agent
+async def imported(ctx: Context) -> dict[str, Any]:
+    if ctx is None:
+        AsyncClient(host="h")
+        google.genai.Client(api_key="k")
+        gg.Client(api_key="k")
+        CohereClient(api_key="k")
+        AzureOpenAI(api_key="k")
+    return {}
+
+
+def build() -> AgentApp:
+    return AgentApp(runtime=Runtime.development(), agents=[imported])
+"""
+    )
+    found = diagnostics(manifest_of(module.build()), "unmediated_client")
+    messages = sorted(d["message"].split("(...)")[0] for d in found)
+    assert messages == [
+        "AzureOpenAI",
+        "cohere.Client",
+        "genai.Client",
+        "genai.Client",
+        "ollama.AsyncClient",
+    ]
+    azure = next(d["message"] for d in found if d["message"].startswith("AzureOpenAI"))
+    assert "anthropic_client" not in azure and azure.endswith(
+        "Pass http_client=http.client(ctx, provider)."
+    )
+
+
 def test_a_granted_dimension_without_a_verifier_is_an_error(modules: ModuleWriter) -> None:
     module = modules.load(
         HEADER

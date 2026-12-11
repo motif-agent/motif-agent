@@ -20,6 +20,7 @@ MAIN_TYPES = frozenset(
 )
 MAX_STYLE_DEPTH = 16
 OUTLINE_LEVELS = 9
+BODY_TEXT = 0
 HEADING = re.compile(r"heading ([1-9])", re.IGNORECASE)
 DIGITS = re.compile(r"[0-9]{1,9}")
 UNNUMBERED = frozenset({"bullet", "none"})
@@ -65,9 +66,16 @@ def number(element: Element | None) -> int | None:
 
 
 def outline(properties: Element | None) -> int | None:
-    """A heading level from 1 to 9 for outline levels 0 to 8; level 9 is body text."""
+    """A heading level 1 to 9 for outline levels 0 to 8, ``BODY_TEXT`` for 9, else None."""
     level = number(child(properties, "outlineLvl"))
-    return level + 1 if level is not None and level < OUTLINE_LEVELS else None
+    if level is None or level > OUTLINE_LEVELS:
+        return None
+    return BODY_TEXT if level == OUTLINE_LEVELS else level + 1
+
+
+def list_level(properties: Element | None) -> int | None:
+    """The ``ilvl`` a paragraph sets in its own ``numPr``, with or without a ``numId``."""
+    return number(child(child(properties, "numPr"), "ilvl"))
 
 
 def numbering(properties: Element | None) -> tuple[str, int] | None:
@@ -148,6 +156,6 @@ def resolved(document: Document, identifier: str | None) -> list[Style]:
 def heading(chain: list[Style]) -> int | None:
     for style in chain:
         if style.outline is not None:
-            return style.outline
+            return style.outline or None
     match = HEADING.fullmatch(chain[0].name) if chain else None
     return int(match[1]) if match else None

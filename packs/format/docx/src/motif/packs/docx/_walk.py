@@ -9,6 +9,7 @@ from motif.packs.docx._document import (
     Document,
     child,
     heading,
+    list_level,
     number,
     numbering,
     outline,
@@ -90,13 +91,16 @@ def paragraph(document: Document, element: Element) -> Paragraph:
     properties = child(element, "pPr")
     identifier = value(child(properties, "pStyle"))
     chain = resolved(document, identifier)
-    own = numbering(properties)
-    listed = own or next((style.numbering for style in chain if style.numbering), None)
+    listed = numbering(properties)
+    if listed is None:
+        inherited = next((style.numbering for style in chain if style.numbering), None)
+        own_level = list_level(properties)
+        listed = inherited if inherited is None or own_level is None else (inherited[0], own_level)
     level = outline(properties)
     return Paragraph(
         paragraph_text(element),
         (chain[0].name if chain else identifier),
-        heading(chain) if level is None else level,
+        heading(chain) if level is None else level or None,
         _item(document, listed),
     )
 

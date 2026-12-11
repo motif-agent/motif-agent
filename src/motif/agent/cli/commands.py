@@ -392,29 +392,38 @@ def _unenforced(result: Any) -> bool:
     return isinstance(result, ReleaseResult) and result.unenforced is not None
 
 
+def _belongs_to_motif(module: str | None) -> bool:
+    """A missing ``motif`` module is a broken install; any other is an extra not installed."""
+    return module is None or module == "motif" or module.startswith("motif.")
+
+
+def _pack_record(found: Any, load: bool) -> dict[str, Any]:
+    record: dict[str, Any] = {
+        "name": found.name,
+        "target": found.target,
+        "distribution": found.distribution,
+    }
+    if not load:
+        return record
+    try:
+        pack = load_pack(found)
+    except ModuleNotFoundError as error:
+        record["error" if _belongs_to_motif(error.name) else "missing"] = str(error)
+    except Exception as error:  # noqa: BLE001 -- a pack that fails to load is listed with its error
+        record["error"] = str(error)
+    else:
+        record.update(
+            group=pack.group,
+            license=pack.license,
+            languages=list(pack.languages),
+            locales=list(pack.locales),
+        )
+    return record
+
+
 def _pack_list(arguments: argparse.Namespace) -> int:
-    records: list[dict[str, Any]] = []
-    failed = False
-    for found in find_packs():
-        record: dict[str, Any] = {
-            "name": found.name,
-            "target": found.target,
-            "distribution": found.distribution,
-        }
-        if arguments.load:
-            try:
-                pack = load_pack(found)
-            except Exception as error:  # noqa: BLE001 -- a pack that fails to load is listed with its error
-                failed = True
-                record["error"] = str(error)
-            else:
-                record.update(
-                    group=pack.group,
-                    license=pack.license,
-                    languages=list(pack.languages),
-                    locales=list(pack.locales),
-                )
-        records.append(record)
+    records = [_pack_record(found, arguments.load) for found in find_packs()]
+    failed = any("error" in record for record in records)
     if arguments.format == "json":
         print(json.dumps(records, ensure_ascii=False, indent=2))
         return FAILURE if failed else 0
@@ -424,6 +433,8 @@ def _pack_list(arguments: argparse.Namespace) -> int:
         line = f"{record['name']}  {record['target']}  ({record['distribution'] or 'unknown'})"
         if "group" in record:
             line += f"  group={record['group']}"
+        if "missing" in record:
+            line += f"  NEEDS EXTRA {record['missing']}"
         if "error" in record:
             line += f"  FAIL {record['error']}"
         print(line)

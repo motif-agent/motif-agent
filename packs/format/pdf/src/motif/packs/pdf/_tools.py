@@ -24,7 +24,8 @@ async def extract_text(
     """Give the text of a base64-encoded PDF's pages as [{"number": 1, "text": "..."}, ...].
 
     Pages run from ``first_page`` to ``last_page`` (1-based, inclusive; omit ``last_page`` for the
-    final page). ``layout`` keeps the page's columns with spaces. Encrypted PDFs are refused.
+    final page). ``layout`` keeps the page's columns with spaces.
+    A PDF that needs a password to open is refused.
     """
     found = await asyncio.to_thread(
         lambda: text.extract(_decoded(data_base64), first=first_page, last=last_page, layout=layout)

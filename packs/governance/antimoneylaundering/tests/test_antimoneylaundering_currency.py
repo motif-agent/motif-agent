@@ -122,3 +122,30 @@ def test_foreign_cash_and_too_many_transactions_are_refused() -> None:
         currency.evaluate([dollars])
     with pytest.raises(ValueError, match="transactions: must be at most 10000"):
         currency.evaluate([dollars] * (currency.MAX_TRANSACTIONS + 1))
+
+
+def test_a_total_just_below_the_threshold_is_not_rounded_up_to_it() -> None:
+    below = "9999999.99999999999999999999999"
+    found = currency.evaluate(
+        [
+            {
+                "customer": "a",
+                "day": "2024-01-02",
+                "direction": "paid",
+                "amount": {"amount": below, "currency": "KRW"},
+            }
+        ]
+    )
+    assert found.totals[0].amount.amount == Decimal(below)
+    assert not found.report
+
+
+def test_amounts_too_far_apart_to_sum_exactly_are_refused() -> None:
+    cash = {"customer": "a", "day": "2024-01-02", "direction": "paid"}
+    with pytest.raises(ValueError, match="cannot be summed exactly"):
+        currency.evaluate(
+            [
+                {**cash, "amount": {"amount": "1E+30", "currency": "KRW"}},
+                {**cash, "amount": {"amount": "1E-40", "currency": "KRW"}},
+            ]
+        )

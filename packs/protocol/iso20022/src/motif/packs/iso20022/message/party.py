@@ -17,7 +17,7 @@ def _optional(field: str, value: object) -> None:
 
 @dataclass(frozen=True)
 class Party:
-    """``lei`` and ``identifier`` come from ``Id``; ``lines`` are the free address lines."""
+    """``lei`` and ``identifier`` come from ``Id``; ``private`` reads them from ``PrvtId``."""
 
     name: str | None = None
     country: str | None = None
@@ -25,11 +25,16 @@ class Party:
     lines: tuple[str, ...] = ()
     lei: str | None = None
     identifier: str | None = None
+    private: bool = False
 
     def __post_init__(self) -> None:
         for field in ("name", "country", "town", "lei", "identifier"):
             _optional(field, getattr(self, field))
         _texts("lines", self.lines)
+        if not isinstance(self.private, bool):
+            raise ValueError(f"{MODULE}: private: must be a bool")
+        if self.private and (self.identifier is None or self.lei is not None):
+            raise ValueError(f"{MODULE}: private: a private person has an identifier and no LEI")
 
 
 @dataclass(frozen=True)

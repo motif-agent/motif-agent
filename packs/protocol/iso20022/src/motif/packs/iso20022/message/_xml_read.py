@@ -169,6 +169,7 @@ def party(node: Node) -> Party:
         lines=() if address is None else tuple(line.text for line in address.all("AdrLine")),
         lei=None if organisation is None else text(organisation, "LEI"),
         identifier=None if holder is None else _first_other(holder),
+        private=organisation is None and person is not None and _first_other(person) is not None,
     )
 
 

@@ -256,10 +256,9 @@ def test_encoding_refuses_transfers_that_do_not_validate(
 
 
 def test_encoding_refuses_a_control_sum_beyond_the_amount_format() -> None:
-    message = initiation.parse(CURRENT)
-    header = dataclasses.replace(message.header, control_sum=Decimal("1500.500000"))
-    with pytest.raises(ValueError, match=WRITE + "CtrlSum: 1500.500000 has more than 18 digits"):
-        initiation.encode(dataclasses.replace(message, header=header))
+    assert _xml_write.decimal(Decimal("1500.500000")) == "1500.5"
+    with pytest.raises(ValueError, match=WRITE + "CtrlSum: 1500.500001 has more than 18 digits"):
+        _xml_write.decimal(Decimal("1500.500001"))
 
 
 @pytest.mark.parametrize("value", [Decimal("-1"), Decimal("NaN"), "1500.50", 1500])
@@ -356,3 +355,32 @@ def test_party_values_are_checked_when_built() -> None:
         Party(lines=["1 High Street"])  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="party.py: unstructured: must be a tuple"):
         Remittance(unstructured=("",))
+
+
+def test_a_private_person_identifier_stays_under_prvtid_on_a_round_trip() -> None:
+    person = Party(name="Jane Doe", identifier="ID-123", private=True)
+    message = first_transfer(initiation.parse(LEGACY), creditor=person)
+    data = initiation.encode(message)
+    assert b"<PrvtId><Othr><Id>ID-123</Id></Othr></PrvtId>" in data and b"OrgId" not in data
+    assert initiation.parse(data).payments[0].transfers[0].creditor == person
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [{"private": True}, {"private": True, "identifier": "x", "lei": "529900T8BM49AURSDO55"}],
+)
+def test_a_private_party_needs_an_identifier_and_no_lei(fields: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match="private: a private person has an identifier"):
+        Party(**fields)
+    with pytest.raises(ValueError, match="private: must be a bool"):
+        Party(identifier="x", private="yes")  # type: ignore[arg-type]
+
+
+def test_a_control_sum_with_trailing_zeros_is_written_without_them() -> None:
+    message = initiation.parse(CURRENT)
+    total = message.header.control_sum
+    assert total is not None
+    padded = total.quantize(Decimal("0.0000001"))
+    header = dataclasses.replace(message.header, control_sum=padded)
+    data = initiation.encode(dataclasses.replace(message, header=header))
+    assert initiation.parse(data).header.control_sum == total

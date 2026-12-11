@@ -44,7 +44,7 @@ extra 없이 설치한 팩은 빠진 패키지가 필요한 순간에 `ImportErr
 | `iso20022` | `pip install "motif-agent[iso20022]"` | 없음 |
 
 여러 팩은 `motif-agent[ko,kr,finance]`처럼 함께 고르고, `motif-agent[all]`은 모든 팩의 의존성을 설치합니다.
-`motif-agent pack list`로 설치된 팩을 확인합니다.
+`motif-agent pack list --load`는 모든 팩을 보여 주고, 아직 extra가 필요한 팩은 그 extra를 알려 줍니다.
 
 ## 언어: `ko`, `zh`, `en`
 

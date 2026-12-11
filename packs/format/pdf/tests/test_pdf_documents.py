@@ -214,11 +214,10 @@ def test_encrypted_pdfs_need_their_password() -> None:
         assert (found.pages, found.encrypted) == (3, True)
 
 
-def test_an_empty_user_password_must_still_be_given() -> None:
+def test_a_pdf_with_an_empty_user_password_opens_without_one() -> None:
     locked = encrypted(SIMPLE, "")
-    with pytest.raises(ValueError, match="the PDF is encrypted; give its password"):
-        outline.extract(locked)
-    assert outline.extract(locked, password="") == ()
+    assert outline.extract(locked) == outline.extract(locked, password="") == ()
+    assert metadata.extract(locked).encrypted is True
 
 
 @pytest.mark.parametrize("password", [b"secret", 7, "x" * (_reader.MAX_PASSWORD_CHARS + 1)])

@@ -86,13 +86,15 @@ def _unlock(reader: PdfReader, password: str | None) -> None:
     if not reader.is_encrypted:
         return
     if password is None:
-        raise PdfRefused(f"{MODULE}: password: the PDF is encrypted; give its password")
+        if reader.decrypt("") is PasswordType.NOT_DECRYPTED:
+            raise PdfRefused(f"{MODULE}: password: the PDF is encrypted; give its password")
+        return
     if reader.decrypt(password) is PasswordType.NOT_DECRYPTED:
         raise PdfRefused(f"{MODULE}: password: does not open the PDF")
 
 
 def read[T](data: bytes, work: Callable[[PdfReader], T], *, password: str | None = None) -> T:
-    """Run ``work`` on the opened PDF; an encrypted PDF needs ``password`` even when it is empty."""
+    """Run ``work`` on the opened PDF; an empty user password needs no ``password``."""
     source, secret = _source(data), require_password(password)
     with pypdf.apply_configuration(CONFIGURATION):
         try:

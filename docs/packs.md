@@ -46,7 +46,7 @@ for the missing package.
 | `iso20022` | `pip install "motif-agent[iso20022]"` | nothing |
 
 Combine them (`motif-agent[ko,kr,finance]`) or take the dependencies of every pack with
-`motif-agent[all]`. `motif-agent pack list` shows the installed packs.
+`motif-agent[all]`. `motif-agent pack list --load` shows every pack and names the extra a pack still needs.
 
 ## Languages: `ko`, `zh`, `en`
 

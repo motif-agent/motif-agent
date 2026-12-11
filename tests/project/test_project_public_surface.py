@@ -3,6 +3,7 @@ import inspect
 import json
 import os
 import pkgutil
+import types
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +59,9 @@ def shape_of(target: object) -> list[str] | str:
         return pack_shape(target)
     if isinstance(target, Profile):
         return sorted(f"setting:{name}" for name in target.settings)
+    if isinstance(target, types.UnionType):
+        # Why: Python 3.14 merged types.UnionType into typing.Union, so the type's name differs.
+        return "UnionType"
     if not callable(target):
         return type(target).__name__
     try:

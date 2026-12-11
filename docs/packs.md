@@ -182,7 +182,12 @@ async with runtime.run("read") as ctx:
     parsed = await document.parse(ctx, data, provider=parser, media_type="application/hwp+zip")
 ```
 
-Each section is one page. Only paragraphs and tables of the body are read.
+Only paragraphs and tables of the body are read. Text marked as a tracked deletion is left out,
+and in `text.extract`, as in `table.extract`, a column covered by a merged cell stays empty.
+`document.parse` takes a source of at most 4 MiB and gives at most 100 pages of at most 100,000
+characters each, whichever parser reads it. Each section starts a page, and a longer section goes
+on to the next pages, cut at a line end where one fits; a document that needs more than 100 pages
+is refused.
 
 ## Format: `pdf`
 
@@ -206,9 +211,10 @@ async with runtime.run("read") as ctx:
 The pack reads PDFs with pypdf (BSD, pure Python). It never fetches external resources, runs
 JavaScript or calls an external decoder. Each PDF page is one `document.parse` page, and
 `PdfParser(password=..., executor=...)` opens an encrypted PDF and can run in a process pool.
-A PDF is limited to 32 MiB and 2,000 pages, a decoded stream to 8 MiB, decoded content to 64 MiB
-per call, a page's text to 100,000 characters and a call's text to 1,000,000. A malformed or
-oversized PDF raises `ValueError`. The tools refuse encrypted PDFs, so a password never becomes a
+The pack's functions and tools read a PDF of up to 32 MiB and 2,000 pages, a decoded stream of up
+to 8 MiB, decoded content of up to 64 MiB per call, a page's text of up to 100,000 characters and
+a call's text of up to 1,000,000. Through `document.parse` the source is at most 4 MiB and
+`PdfParser` reads at most 100 pages. A malformed or oversized PDF raises `ValueError`. The tools refuse encrypted PDFs, so a password never becomes a
 tool argument.
 ## Protocol: `iso20022`
 
@@ -247,7 +253,7 @@ xlsx.sheet.extract(data, formulas=True)  # with the text of each formula
 xlsx.table.extract(data)                 # each sheet as rows of values
 docx.body.extract(data)                  # paragraphs with style, heading and list level, and tables
 docx.text.extract(data)                  # one line per paragraph or table row
-pptx.slide.extract(data, notes=True)     # title, text frames and tables of each slide, and notes
+pptx.slide.extract(data, notes=True)     # title, text frames and tables of each slide, and speaker notes
 pptx.table.extract(data)                 # tables as rows of cell strings
 
 parser = pptx.PptxParser(notes=True)  # also xlsx.XlsxParser(), docx.DocxParser()
@@ -255,10 +261,14 @@ parser = pptx.PptxParser(notes=True)  # also xlsx.XlsxParser(), docx.DocxParser(
 
 Spreadsheet numbers are `Decimal`, never `float`. A number shown in a date format is a `date`,
 `datetime` or `time` in the workbook's 1900 or 1904 date system, a formula gives the value saved
-with it, and a merged range keeps its value at its top-left cell. For `document.parse` a sheet,
-a section and a slide are each one page. As with `hwpx`, only the body of a document is read, not
-headers, footers, notes, comments or text boxes, and macros are never run. The three packs read
-archives with the same limits as `hwpx`.
+with it, and a merged range keeps its value at its top-left cell. For `document.parse` a sheet and
+a section each start a page and go on to the next pages past 100,000 characters, as with `hwpx`; a
+slide is one page. As with `hwpx`, only the body of a document is read, not headers, footers,
+footnotes, comments or text boxes, and macros are never run. Speaker notes are read only with
+`notes=True`, which the `pptx` tools always set. The four packs `hwpx`, `xlsx`, `docx` and `pptx`
+read a file of up to 32 MiB with up to 4,096 archive entries, a part of up to 16 MiB, up to 64 MiB
+uncompressed in all and up to 500,000 XML elements and 1,000,000 attributes, without DOCTYPE or
+entity declarations.
 
 ## Integration: `dart`
 

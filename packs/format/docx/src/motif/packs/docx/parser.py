@@ -1,4 +1,4 @@
-"""``DocxParser`` for ``document.parse``: one page per section, read in a worker thread."""
+"""``DocxParser`` for ``document.parse``: pages per section, read in a worker thread."""
 
 import asyncio
 from collections.abc import Mapping
@@ -13,6 +13,7 @@ from motif.agent.blocks.document import (
     Parsing,
 )
 from motif.packs.docx import _walk, body
+from motif.packs.docx._shared import pages
 
 MODULE = "packs/docx/parser.py"
 MEDIA_TYPES = frozenset(
@@ -31,13 +32,10 @@ def _pages(request: ParseRequest) -> Mapping[str, Any]:
     sections = body.read(request.source)
     if len(sections) > MAX_PAGES:
         raise ValueError(f"{MODULE}: sections: more than {MAX_PAGES}, the page limit")
-    pages = []
-    for number, section in enumerate(sections, start=1):
-        text = "\n".join(line for block in section for line in _walk.lines(block))
-        if len(text) > MAX_PAGE_CHARS:
-            raise ValueError(f"{MODULE}: section {number}: more than {MAX_PAGE_CHARS} characters")
-        pages.append({"number": number, "text": text})
-    return {"pages": pages}
+    texts = (
+        "\n".join(line for block in section for line in _walk.lines(block)) for section in sections
+    )
+    return {"pages": pages.numbered(MODULE, texts, limit=MAX_PAGE_CHARS, pages=MAX_PAGES)}
 
 
 async def _parse(request: ParseRequest) -> Mapping[str, Any]:
@@ -46,7 +44,7 @@ async def _parse(request: ParseRequest) -> Mapping[str, Any]:
 
 @dataclass(frozen=True)
 class DocxParser(ParserProvider):
-    """A ``document.parse`` provider: one page per DOCX section."""
+    """A ``document.parse`` provider: a page per DOCX section, a long one cut into more."""
 
     name: str = "docx"
     parse: Parsing = field(default_factory=lambda: _parse, init=False, repr=False)

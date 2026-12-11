@@ -178,7 +178,10 @@ async with runtime.run("read") as ctx:
     parsed = await document.parse(ctx, data, provider=parser, media_type="application/hwp+zip")
 ```
 
-구역 하나가 한 페이지입니다. 본문의 문단과 표만 읽습니다.
+본문의 문단과 표만 읽습니다. 변경 추적으로 삭제 표시된 텍스트는 빼고, `text.extract`도 `table.extract`처럼
+병합된 셀이 덮은 열을 빈 칸으로 둡니다. `document.parse`는 어느 파서로 읽든 원본을 4 MiB까지 받고, 한
+페이지에 100,000자까지 최대 100페이지를 돌려줍니다. 구역마다 새 페이지에서 시작하고, 더 긴 구역은 들어가는
+곳의 줄 끝에서 잘라 다음 페이지로 이어집니다. 100페이지를 넘어야 하는 문서는 거부합니다.
 
 ## 포맷: `pdf`
 
@@ -202,8 +205,9 @@ async with runtime.run("read") as ctx:
 pypdf(BSD, 순수 파이썬)로 PDF를 읽습니다. 외부 자원을 가져오거나 JavaScript를 실행하거나 외부
 디코더를 부르지 않습니다. PDF 페이지 하나가 `document.parse`의 한 페이지이고,
 `PdfParser(password=..., executor=...)`는 암호화된 PDF를 열고 프로세스 풀에서 실행할 수 있습니다.
-PDF는 32 MiB와 2,000페이지, 풀어낸 스트림 하나는 8 MiB, 한 번 호출에서 풀어낸 내용은 64 MiB,
-페이지 하나의 텍스트는 100,000자, 호출 하나의 텍스트는 1,000,000자까지이고, 손상되었거나 한도를
+팩의 함수와 도구는 PDF를 32 MiB와 2,000페이지, 풀어낸 스트림 하나는 8 MiB, 한 번 호출에서 풀어낸
+내용은 64 MiB, 페이지 하나의 텍스트는 100,000자, 호출 하나의 텍스트는 1,000,000자까지 읽습니다.
+`document.parse`에서는 원본이 4 MiB까지이고 `PdfParser`는 100페이지까지 읽습니다. 손상되었거나 한도를
 넘는 PDF는 `ValueError`입니다. 도구는 암호화된 PDF를 거부하므로 암호가 도구 인자에 들어가지 않습니다.
 ## 프로토콜: `iso20022`
 
@@ -241,7 +245,7 @@ xlsx.sheet.extract(data, formulas=True)  # 수식의 텍스트까지
 xlsx.table.extract(data)                 # 시트마다 값의 행으로
 docx.body.extract(data)                  # 스타일·제목 수준·목록 수준을 가진 문단과 표
 docx.text.extract(data)                  # 문단이나 표의 행마다 한 줄
-pptx.slide.extract(data, notes=True)     # 슬라이드마다 제목, 텍스트 틀, 표, 그리고 메모
+pptx.slide.extract(data, notes=True)     # 슬라이드마다 제목, 텍스트 틀, 표, 그리고 발표자 노트
 pptx.table.extract(data)                 # 표를 셀 문자열의 행으로
 
 parser = pptx.PptxParser(notes=True)  # xlsx.XlsxParser(), docx.DocxParser()도 같음
@@ -249,9 +253,12 @@ parser = pptx.PptxParser(notes=True)  # xlsx.XlsxParser(), docx.DocxParser()도 
 
 스프레드시트의 수는 `float`가 아니라 `Decimal`입니다. 날짜 서식으로 보이는 수는 통합 문서의 1900·1904
 날짜 체계에 따라 `date`, `datetime`, `time`이 되고, 수식은 함께 저장된 값을 돌려주며, 병합된 범위의
-값은 왼쪽 위 셀에 둡니다. `document.parse`에서는 시트, 구역, 슬라이드가 각각 한 페이지입니다. `hwpx`와
-같이 문서의 본문만 읽고 머리글·바닥글·각주·메모·글상자는 읽지 않으며, 매크로는 실행하지 않습니다. 세 팩은
-`hwpx`와 같은 상한으로 압축 파일을 읽습니다.
+값은 왼쪽 위 셀에 둡니다. `document.parse`에서 시트와 구역은 `hwpx`처럼 새 페이지에서 시작해 100,000자를
+넘으면 다음 페이지로 이어지고, 슬라이드는 한 페이지입니다. `hwpx`와 같이 문서의 본문만 읽고
+머리글·바닥글·각주·댓글·글상자는 읽지 않으며, 매크로는 실행하지 않습니다. 발표자 노트는 `notes=True`일
+때만 읽고, `pptx` 도구는 늘 이 값을 씁니다. `hwpx`, `xlsx`, `docx`, `pptx` 네 팩은 32 MiB까지의 파일을
+압축 항목 4,096개, 부분 하나 16 MiB, 풀어낸 전체 64 MiB, XML 요소 500,000개와 속성 1,000,000개까지
+DOCTYPE과 엔티티 선언 없이 읽습니다.
 
 ## 연동: `dart`
 

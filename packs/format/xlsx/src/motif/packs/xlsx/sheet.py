@@ -63,8 +63,9 @@ class _Budget:
 
 
 def _stored(cell: Element) -> str | None:
+    """The saved value's text; an empty ``<v>``, as written with every formula, is no value."""
     value = child(cell, "v")
-    return None if value is None else value.text or ""
+    return None if value is None else value.text or None
 
 
 def _number(cell: Element, book: Book, where: str) -> Value | None:

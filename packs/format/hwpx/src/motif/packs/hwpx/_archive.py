@@ -4,6 +4,7 @@ import posixpath
 import re
 from xml.etree import ElementTree
 
+from motif.packs.hwpx import _body
 from motif.packs.hwpx._shared.archive import Archive, local
 
 MODULE = "packs/hwpx/_archive.py"
@@ -61,4 +62,4 @@ def _check_mimetype(archive: Archive) -> None:
 def sections(data: bytes) -> tuple[ElementTree.Element, ...]:
     with Archive(MODULE, data) as archive:
         _check_mimetype(archive)
-        return tuple(archive.xml(name) for name in _section_names(archive))
+        return tuple(_body.accepted(archive.xml(name)) for name in _section_names(archive))

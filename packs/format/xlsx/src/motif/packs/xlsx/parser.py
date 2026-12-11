@@ -1,4 +1,4 @@
-"""``XlsxParser`` for ``document.parse``: one page per sheet, read in a worker thread."""
+"""``XlsxParser`` for ``document.parse``: pages per sheet, read in a worker thread."""
 
 import asyncio
 import re
@@ -15,6 +15,7 @@ from motif.agent.blocks.document import (
     Parsing,
 )
 from motif.packs.xlsx import _workbook, sheet, table
+from motif.packs.xlsx._shared import pages
 from motif.packs.xlsx._shared.archive import Archive
 from motif.packs.xlsx.sheet import CellError, Value
 
@@ -42,15 +43,8 @@ def _text(value: Value | None) -> str:
     return BREAKS.sub(" ", str(value))
 
 
-def _page(found: table.Table, number: int) -> str:
-    lines: list[str] = []
-    size = -1
-    for row in found.rows:
-        lines.append("\t".join(_text(value) for value in row))
-        size += len(lines[-1]) + 1
-        if size > MAX_PAGE_CHARS:
-            raise ValueError(f"{MODULE}: sheet {number}: more than {MAX_PAGE_CHARS} characters")
-    return "\n".join(lines)
+def _page(found: table.Table) -> str:
+    return "\n".join("\t".join(_text(value) for value in row) for row in found.rows)
 
 
 def _pages(request: ParseRequest) -> Mapping[str, Any]:
@@ -62,12 +56,8 @@ def _pages(request: ParseRequest) -> Mapping[str, Any]:
             raise ValueError(f"{MODULE}: sheets: more than {MAX_PAGES}, the page limit")
         sheets = sheet.read(archive, book, formulas=False)
     budget = table.Budget()
-    return {
-        "pages": [
-            {"number": number, "text": _page(table.grid(found, budget), number)}
-            for number, found in enumerate(sheets, start=1)
-        ]
-    }
+    texts = (_page(table.grid(found, budget)) for found in sheets)
+    return {"pages": pages.numbered(MODULE, texts, limit=MAX_PAGE_CHARS, pages=MAX_PAGES)}
 
 
 async def _parse(request: ParseRequest) -> Mapping[str, Any]:
@@ -76,7 +66,7 @@ async def _parse(request: ParseRequest) -> Mapping[str, Any]:
 
 @dataclass(frozen=True)
 class XlsxParser(ParserProvider):
-    """A ``document.parse`` provider: one page per sheet, a tab between the cells of a row."""
+    """A ``document.parse`` provider: a page per sheet, a long one cut into more, tabs in rows."""
 
     name: str = "xlsx"
     parse: Parsing = field(default_factory=lambda: _parse, init=False, repr=False)

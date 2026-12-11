@@ -1,4 +1,4 @@
-"""``HwpxParser`` for ``document.parse``: one page per section, read in a worker thread."""
+"""``HwpxParser`` for ``document.parse``: pages per section, read in a worker thread."""
 
 import asyncio
 from collections.abc import Mapping
@@ -13,6 +13,7 @@ from motif.agent.blocks.document import (
     Parsing,
 )
 from motif.packs.hwpx import _archive, _body
+from motif.packs.hwpx._shared import pages
 
 MODULE = "packs/hwpx/parser.py"
 MEDIA_TYPES = frozenset(
@@ -26,13 +27,9 @@ def _pages(request: ParseRequest) -> Mapping[str, Any]:
     sections = _archive.sections(request.source)
     if len(sections) > MAX_PAGES:
         raise ValueError(f"{MODULE}: sections: more than {MAX_PAGES}, the page limit")
-    pages = []
-    for number, section in enumerate(sections, start=1):
-        text = "\n".join(_body.section_lines(section))
-        if len(text) > MAX_PAGE_CHARS:
-            raise ValueError(f"{MODULE}: section {number}: more than {MAX_PAGE_CHARS} characters")
-        pages.append({"number": number, "text": text})
-    return {"pages": pages}
+    budget = _body.Budget(MODULE)
+    texts = ("\n".join(_body.section_lines(section, budget)) for section in sections)
+    return {"pages": pages.numbered(MODULE, texts, limit=MAX_PAGE_CHARS, pages=MAX_PAGES)}
 
 
 async def _parse(request: ParseRequest) -> Mapping[str, Any]:
@@ -41,7 +38,7 @@ async def _parse(request: ParseRequest) -> Mapping[str, Any]:
 
 @dataclass(frozen=True)
 class HwpxParser(ParserProvider):
-    """A ``document.parse`` provider: one page per HWPX section."""
+    """A ``document.parse`` provider: a page per HWPX section, a long one cut into more."""
 
     name: str = "hwpx"
     parse: Parsing = field(default_factory=lambda: _parse, init=False, repr=False)

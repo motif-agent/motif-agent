@@ -85,6 +85,23 @@ def test_serials_with_a_date_format_become_dates(
     assert dated(value, number_format) == expected
 
 
+@pytest.mark.parametrize(
+    ("value", "number_format", "expected"),
+    [
+        ("45292.52083333334", 22, datetime(2024, 1, 1, 12, 30)),
+        ("44927.99999999999", 22, datetime(2023, 1, 2)),
+        ("0.5208333333333334", 21, time(12, 30)),
+        ("45292.5208333", 22, datetime(2024, 1, 1, 12, 29, 59, 997000)),
+        ("45292.0000000058", 22, datetime(2024, 1, 1, 0, 0, 0, 1000)),
+        ("45292.0000000057", 14, date(2024, 1, 1)),
+    ],
+)
+def test_serials_are_rounded_to_the_millisecond_like_excel(
+    value: str, number_format: int, expected: object
+) -> None:
+    assert dated(value, number_format) == expected
+
+
 def test_the_1904_date_system_counts_from_1904() -> None:
     assert dated("0", 14, date1904=True) == date(1904, 1, 1)
     assert dated("43890", 14, date1904=True) == date(2024, 3, 1)

@@ -13,7 +13,7 @@ src/motif/agent/core/assurance/receipt.py MOT102 1
 src/motif/agent/core/assurance/release.py MOT101 3
 src/motif/agent/core/effects/memory.py MOT101 1
 src/motif/agent/core/mediation/authorization.py MOT101 2
-src/motif/agent/core/mediation/kernel.py MOT101 5
+src/motif/agent/core/mediation/kernel.py MOT101 4
 src/motif/agent/core/mediation/permission.py MOT101 2
 src/motif/agent/core/mediation/principal.py MOT101 4
 src/motif/agent/core/policy/bundle.py MOT101 1

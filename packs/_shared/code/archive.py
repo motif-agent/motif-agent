@@ -17,6 +17,7 @@ MAX_ENTRIES = 4096
 MAX_PART_BYTES = 16 * 1024 * 1024
 MAX_TOTAL_BYTES = 64 * 1024 * 1024
 MAX_ELEMENTS = 500_000
+MAX_DEPTH = 256
 MAX_ATTRIBUTES = 1_000_000
 MAX_COMMENT_BYTES = 65_535
 END_RECORD = struct.Struct("<4s4H2LH")
@@ -38,9 +39,12 @@ def decoded(module: str, data_base64: object) -> bytes:
     if not isinstance(data_base64, str) or len(data_base64) > MAX_BASE64:
         raise ValueError(f"{module}: data_base64: must be base64 text of at most {MAX_BASE64}")
     try:
-        return base64.b64decode(data_base64, validate=True)
+        data = base64.b64decode(data_base64, validate=True)
     except ValueError:
         raise ValueError(f"{module}: data_base64: not valid base64") from None
+    if len(data) > MAX_BYTES:
+        raise ValueError(f"{module}: data_base64: larger than {MAX_BYTES} bytes once decoded")
+    return data
 
 
 def _qualified(name: str) -> str:
@@ -83,9 +87,13 @@ def _opened(module: str, data: object) -> zipfile.ZipFile:
         archive = zipfile.ZipFile(BytesIO(data))
     except OPEN_ERRORS as error:
         raise ValueError(f"{module}: data: not a ZIP archive ({error})") from None
-    if len(archive.infolist()) > MAX_ENTRIES:
+    names = archive.namelist()
+    if len(names) > MAX_ENTRIES:
         archive.close()
         raise ValueError(f"{module}: data: more than {MAX_ENTRIES} archive entries")
+    if len(set(names)) != len(names):
+        archive.close()
+        raise ValueError(f"{module}: data: two archive entries have the same name")
     return archive
 
 
@@ -149,20 +157,30 @@ class Archive:
     def _parsed(self, name: str, content: bytes) -> ElementTree.Element:
         builder = ElementTree.TreeBuilder()
         parser = expat.ParserCreate("UTF-8", "}")
+        depth = 0
 
         def refuse(*_: object) -> NoReturn:
             raise ValueError(f"{self.module}: {name}: DOCTYPE and ENTITY declarations are refused")
 
         def start(tag: str, attributes: dict[str, str]) -> None:
+            nonlocal depth
             self.elements += 1
+            depth += 1
             if self.elements > MAX_ELEMENTS:
                 raise ValueError(f"{self.module}: {name}: more than {MAX_ELEMENTS} XML elements")
+            if depth > MAX_DEPTH:
+                raise ValueError(f"{self.module}: {name}: XML nested deeper than {MAX_DEPTH}")
             builder.start(_qualified(tag), _attributes(attributes))
+
+        def end(tag: str) -> None:
+            nonlocal depth
+            depth -= 1
+            builder.end(_qualified(tag))
 
         parser.StartDoctypeDeclHandler = refuse
         parser.EntityDeclHandler = refuse
         parser.StartElementHandler = start
-        parser.EndElementHandler = lambda tag: builder.end(_qualified(tag))
+        parser.EndElementHandler = end
         parser.CharacterDataHandler = builder.data
         try:
             parser.Parse(content, True)

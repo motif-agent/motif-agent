@@ -206,8 +206,12 @@ class Kernel:
         dispatch_by: float | None = None,
     ) -> Awaitable[bytes]:
         record = self._admitted(permit_id, payload, executor)
-        await self._check_execution_guards(record.operation)
-        return self._start_dispatch(record, payload, dispatch_by)
+        checked = 0
+        while True:
+            checked = await self._check_execution_guards(record.operation, checked)
+            started = self._start_dispatch(record, payload, dispatch_by, checked)
+            if started is not None:
+                return started
 
     def _admitted(self, permit_id: str, payload: Snapshot, executor: str | None) -> _PermitRecord:
         record = self._consume(permit_id, executor)
@@ -220,9 +224,14 @@ class Kernel:
         return record
 
     def _start_dispatch(
-        self, record: _PermitRecord, payload: Snapshot, dispatch_by: float | None = None
-    ) -> Awaitable[bytes]:
+        self, record: _PermitRecord, payload: Snapshot, dispatch_by: float | None, checked: int
+    ) -> Awaitable[bytes] | None:
+        """Call the adapter, or None when a guard was added after the guards were checked."""
         with self._lock:
+            if len(self._execution_guards) != checked:
+                return None
+            if not self._open_runs.is_active(record.operation.run_id):
+                raise MediationDenied(RefusalReason.RUN_NOT_OPEN)
             if dispatch_by is not None and time.monotonic() >= dispatch_by:
                 raise DeniedBeforeDispatch(RefusalReason.DISPATCH_DEADLINE_PASSED)
             if self._clock() >= record.expires_at:
@@ -232,10 +241,11 @@ class Kernel:
             adapter = self._adapters[record.operation.route]
             return adapter(payload.content, record.operation)
 
-    async def _check_execution_guards(self, operation: Operation) -> None:
+    async def _check_execution_guards(self, operation: Operation, checked: int) -> int:
+        """Run the guards from index checked on and return how many are now checked."""
         with self._lock:
             guards = self._execution_guards
-        for guard in guards:
+        for guard in guards[checked:]:
             try:
                 outcome = guard(operation)
                 reason = await outcome if inspect.isawaitable(outcome) else outcome
@@ -243,6 +253,7 @@ class Kernel:
                 raise MediationDenied(RefusalReason.EXECUTION_GUARD_FAILED) from error
             if reason is not None:
                 raise MediationDenied(reason)
+        return len(guards)
 
     def _binding_for(self, route: Route) -> _Binding | None:
         with self._lock:

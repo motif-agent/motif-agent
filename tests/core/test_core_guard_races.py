@@ -1,0 +1,96 @@
+import asyncio
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from motif.agent.core.digest import snapshot_of
+from motif.agent.core.mediation.kernel import Kernel, MediationDenied, Operation, OperationKind
+from motif.agent.core.mediation.reasons import RefusalReason
+from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from motif.agent.sdk.execution.development import VirtualClock
+from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+
+ROUTE = (OperationKind.TOOL_CALL, "pay", "charge")
+PAYLOAD = snapshot_of({"order": "o1"})
+SEQUENCE = RunSequence()
+
+
+def setup(calls: list[str]) -> tuple[Kernel, OpenRuns, Operation]:
+    async def adapter(content: bytes, op: Operation) -> bytes:
+        calls.append("called")
+        return b"{}"
+
+    runs = OpenRuns()
+    kernel = Kernel(
+        adapters={ROUTE: adapter},
+        rules=[],
+        clock=VirtualClock(),
+        permit_ttl=timedelta(seconds=30),
+        open_runs=runs,
+    )
+    issued = SEQUENCE.allocate(ExternalRunId(datetime(2026, 1, 1, tzinfo=UTC), "run-1"))
+    runs.admit(issued, max_open=10, max_suspended=10)
+    operation = Operation(
+        kind=ROUTE[0],
+        principal=DEFAULT_PRINCIPAL,
+        resource=ROUTE[1],
+        action=ROUTE[2],
+        payload_digest=PAYLOAD.digest,
+        run_id=issued.key,
+        operation_id="op-1",
+    )
+    return kernel, runs, operation
+
+
+async def test_a_run_retired_while_a_guard_waits_is_not_dispatched() -> None:
+    calls: list[str] = []
+    kernel, runs, operation = setup(calls)
+
+    async def retiring_guard(op: Operation) -> None:
+        await asyncio.sleep(0)
+        runs.retire(op.run_id)
+
+    kernel.add_execution_guard(retiring_guard)
+    permit = kernel.authorize(operation)
+    with pytest.raises(MediationDenied) as denied:
+        await kernel.execute(permit.permit_id, PAYLOAD)
+    assert denied.value.reason is RefusalReason.RUN_NOT_OPEN
+    assert calls == []
+
+
+async def test_a_guard_added_while_a_guard_waits_also_runs() -> None:
+    calls: list[str] = []
+    kernel, _, operation = setup(calls)
+
+    def blocking_guard(op: Operation) -> RefusalReason:
+        return RefusalReason.EXECUTION_GUARD_FAILED
+
+    async def adding_guard(op: Operation) -> None:
+        await asyncio.sleep(0)
+        kernel.add_execution_guard(blocking_guard)
+
+    kernel.add_execution_guard(adding_guard)
+    permit = kernel.authorize(operation)
+    with pytest.raises(MediationDenied) as denied:
+        await kernel.execute(permit.permit_id, PAYLOAD)
+    assert denied.value.reason is RefusalReason.EXECUTION_GUARD_FAILED
+    assert calls == []
+
+
+async def test_a_guard_added_late_that_allows_lets_the_call_through() -> None:
+    calls: list[str] = []
+    kernel, _, operation = setup(calls)
+    late: list[str] = []
+
+    def allowing_guard(op: Operation) -> None:
+        late.append("checked")
+
+    async def adding_guard(op: Operation) -> None:
+        await asyncio.sleep(0)
+        kernel.add_execution_guard(allowing_guard)
+
+    kernel.add_execution_guard(adding_guard)
+    permit = kernel.authorize(operation)
+    assert await kernel.execute(permit.permit_id, PAYLOAD) == b"{}"
+    assert late == ["checked"]
+    assert calls == ["called"]

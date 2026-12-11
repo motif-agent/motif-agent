@@ -352,3 +352,32 @@ def test_tool_arguments_must_be_base64_within_the_limit(value: object, message: 
     with pytest.raises(ValueError, match=message):
         shared.decoded("m", value)
     assert shared.decoded("m", "cGs=") == b"pk"
+
+
+def test_base64_that_decodes_past_the_limit_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(shared, "MAX_BYTES", 2)
+    with pytest.raises(ValueError, match="^m: data_base64: larger than 2 bytes once decoded$"):
+        shared.decoded("m", "cGtx")
+
+
+def test_two_entries_with_the_same_name_are_refused() -> None:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as written:
+        written.writestr("a.xml", "<a>first</a>")
+        with pytest.warns(UserWarning, match="Duplicate name"):
+            written.writestr("a.xml", "<a>second</a>")
+    with pytest.raises(ValueError, match="^m: data: two archive entries have the same name$"):
+        shared.Archive("m", buffer.getvalue())
+
+
+def test_xml_nested_past_the_depth_bound_is_refused() -> None:
+    depth = shared.MAX_DEPTH
+    within = archive({"a.xml": "<a>" * depth + "</a>" * depth})
+    with shared.Archive("m", within) as opened:
+        assert opened.xml("a.xml").tag == "a"
+    deeper = archive({"a.xml": "<a>" * (depth + 1) + "</a>" * (depth + 1)})
+    with (
+        shared.Archive("m", deeper) as opened,
+        pytest.raises(ValueError, match=f"^m: a.xml: XML nested deeper than {depth}$"),
+    ):
+        opened.xml("a.xml")

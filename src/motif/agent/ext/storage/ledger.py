@@ -37,7 +37,7 @@ class FileRecordingLedger[E](ChainLog):
         )
 
     def append(self, entry: E) -> None:
-        with self._mutating:
+        with self._mutating_lock:
             self._require_open()
             self._commit_record({"entry": encode_entry(entry)})
             self._entries.append(entry)

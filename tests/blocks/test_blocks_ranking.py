@@ -73,8 +73,8 @@ async def test_ranking_merge_weights_let_one_ranking_count_more() -> None:
         only_keyword = await ranking.merge(ctx, [keyword, vector], k=1, weights=[1, 0])
     assert ids(even) == ["a", "b"]
     assert ids(favour_vector) == ["b", "a"]
-    assert favour_vector[0].score == pytest.approx(0.7 / 2 + 0.3 / 3)
-    assert ids(only_keyword) == ["a", "b"] and only_keyword[1].score == pytest.approx(1 / 3)
+    assert favour_vector[0].score == float(Fraction(0.7) / 2 + Fraction(0.3) / 3)
+    assert ids(only_keyword) == ["a", "b"] and only_keyword[1].score == float(Fraction(1, 3))
 
 
 @pytest.mark.parametrize(

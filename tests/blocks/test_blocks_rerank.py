@@ -101,7 +101,7 @@ async def test_a_cross_encoder_scores_query_document_pairs() -> None:
 async def test_a_cross_encoder_refuses_a_short_prediction() -> None:
     provider = RerankProvider.cross_encoder("cross", Encoder([0.1]))
     async with running(provider) as ctx:
-        with pytest.raises(ValueError):
+        with pytest.raises(RerankResponseInvalid, match="predict: gave 1 scores for 3 documents"):
             await rerank(ctx, "fruit", DOCUMENTS, provider=provider)
 
 

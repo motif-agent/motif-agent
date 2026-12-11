@@ -1,4 +1,4 @@
-"""Check the boundary between the standard blocks and packs (see CONTRIBUTING)."""
+"""Check the boundary between the standard blocks and packs."""
 
 import ast
 import importlib

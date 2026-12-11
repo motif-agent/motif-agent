@@ -63,7 +63,7 @@ def test_assembled_messages_give_a_result_or_a_value_error(pieces: list[str], ch
 @FUZZ
 @given(data=st.binary(max_size=200))
 def test_arbitrary_bytes_give_a_result_or_a_value_error(data: bytes) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"^packs/iso20022/"):
         kind.parse(data)
 
 

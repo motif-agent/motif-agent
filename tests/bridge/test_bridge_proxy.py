@@ -373,7 +373,7 @@ async def test_shutdown_cancels_a_request_still_waiting_on_upstream() -> None:
             await asyncio.wait_for(started.wait(), timeout=5)
         assert await asyncio.wait_for(reader.read(), timeout=5) == b""
         writer.close()
-        with pytest.raises(OSError):
+        with pytest.raises(ConnectionRefusedError):
             await open_raw(endpoint)
 
 

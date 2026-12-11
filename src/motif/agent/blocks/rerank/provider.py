@@ -55,7 +55,11 @@ class RerankProvider(JsonProvider):
 
         async def rank(request: RerankRequest) -> Mapping[str, Any]:
             pairs = [(request.query, document.text) for document in request.documents]
-            predicted = await asyncio.to_thread(encoder.predict, pairs)
+            predicted = list(await asyncio.to_thread(encoder.predict, pairs))
+            if len(predicted) != len(pairs):
+                raise RerankResponseInvalid(
+                    f"{MODULE}: predict: gave {len(predicted)} scores for {len(pairs)} documents"
+                )
             scores = {
                 document.id: float(score)
                 for document, score in zip(request.documents, predicted, strict=True)

@@ -1,4 +1,4 @@
-"""Check the code style rules that ruff does not cover (see CONTRIBUTING)."""
+"""Check the code style rules that ruff does not cover."""
 
 import ast
 import io
@@ -7,7 +7,9 @@ import sys
 import tokenize
 from collections.abc import Iterator
 from pathlib import Path
+from types import MappingProxyType
 
+from motif.agent.sdk.naming import VERBS
 from workspace import ROOT, motif_relative, motif_roots, pack_code, pack_projects, pack_sources
 
 SOURCE = ROOT / "src" / "motif"
@@ -43,6 +45,10 @@ REASONS_OWNER = "agent/core/mediation/reasons.py"
 REASON_MEMBER = re.compile(r'^\s+[A-Z][A-Z0-9_]* = "([a-z_]+)"$', re.MULTILINE)
 ANY_DIGIT = "\\d"
 STRING_TOKENS = frozenset({tokenize.STRING, getattr(tokenize, "FSTRING_MIDDLE", tokenize.STRING)})
+LOCK_CLASSES = frozenset({"Lock", "RLock"})
+LOCK_ATTRIBUTE = re.compile(r"^_(?:[a-z][a-z0-9_]*_)?lock$")
+LOCK_GLOBAL = re.compile(r"^_?[A-Z][A-Z0-9_]*_LOCK$")
+REPRODUCIBLE = MappingProxyType({"derandomize": True, "database": None, "deadline": None})
 COMPUTED_PREFIX = re.compile(r"^\{([^{}]+)\}:")
 COMPUTED_PATHS = frozenset(
     {"BLOCK", "MODULE", "module", "policy.module", "self.module", "source_file"}
@@ -378,6 +384,82 @@ def clock_problems(path: Path) -> Iterator[str]:
         yield f"{relative(path)}:{number}: read the time from an injected clock or argument"
 
 
+def builds_lock(node: ast.expr) -> bool:
+    if not isinstance(node, ast.Call):
+        return False
+    function = node.func
+    name = function.attr if isinstance(function, ast.Attribute) else getattr(function, "id", "")
+    return name in LOCK_CLASSES
+
+
+def every_assignment(tree: ast.Module) -> Iterator[tuple[ast.stmt, list[ast.expr], ast.expr]]:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            yield node, node.targets, node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            yield node, [node.target], node.value
+
+
+def lock_problems(path: Path) -> Iterator[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for statement, targets, value in every_assignment(tree):
+        if not builds_lock(value):
+            continue
+        for target in targets:
+            if isinstance(target, ast.Attribute) and not LOCK_ATTRIBUTE.match(target.attr):
+                yield (
+                    f"{relative(path)}:{statement.lineno}: a lock attribute is named "
+                    f"_lock or _<subject>_lock, not {target.attr}"
+                )
+            elif isinstance(target, ast.Name) and not LOCK_GLOBAL.match(target.id):
+                yield (
+                    f"{relative(path)}:{statement.lineno}: a module lock is named "
+                    f"_<SUBJECT>_LOCK, not {target.id}"
+                )
+
+
+def imports_settings(tree: ast.Module) -> bool:
+    return any(
+        isinstance(node, ast.ImportFrom)
+        and node.module == "hypothesis"
+        and any(alias.name == "settings" for alias in node.names)
+        for node in ast.walk(tree)
+    )
+
+
+def hypothesis_problems(path: Path) -> Iterator[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    if not imports_settings(tree):
+        return
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or getattr(node.func, "id", None) != "settings":
+            continue
+        given = {
+            keyword.arg: keyword.value.value
+            for keyword in node.keywords
+            if keyword.arg in REPRODUCIBLE and isinstance(keyword.value, ast.Constant)
+        }
+        if any(given.get(name, ...) is not wanted for name, wanted in REPRODUCIBLE.items()):
+            yield (
+                f"{relative(path)}:{node.lineno}: hypothesis settings(...) give "
+                "derandomize=True, database=None, deadline=None so every run is the same"
+            )
+
+
+def tool_problems(path: Path) -> Iterator[str]:
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        if node.name.startswith("_"):
+            continue
+        verb, _, topic = node.name.partition("_")
+        if not isinstance(node, ast.AsyncFunctionDef) or verb not in VERBS or not topic:
+            yield (
+                f"{relative(path)}:{node.lineno}: a tool in _tools.py is "
+                f"async def <verb>_<topic> with a verb from sdk.naming.VERBS, not {node.name}"
+            )
+
+
 def test_name_problems(path: Path) -> Iterator[str]:
     folder = path.parent.name
     project = path.parent.parent
@@ -463,10 +545,14 @@ def problems() -> list[str]:
         found += exports_problems(path)
         found += token_problems(path)
         found += reason_problems(path, reasons)
+        found += lock_problems(path)
     for path in python_files(*pack_code(ROOT)):
         found += pack_problems(path)
+        if path.name == TOOL_DESCRIPTIONS:
+            found += tool_problems(path)
     for path in python_files(ROOT / "tests", *(project.tests for project in projects)):
         found += test_name_problems(path)
+        found += hypothesis_problems(path)
     return found
 
 
@@ -475,7 +561,7 @@ def main() -> int:
         print(f"warn {warning}")
     failures = problems()
     if not failures:
-        print("ok  comments, one-line docstrings, error prefixes, clocks, floats, constants, tests")
+        print("ok  comments, docstrings, errors, clocks, floats, constants, locks, tools, tests")
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     return 1 if failures else 0

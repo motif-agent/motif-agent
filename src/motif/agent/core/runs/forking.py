@@ -62,25 +62,25 @@ def _in_child() -> None:
 
 class Quiesce:
     def __init__(self) -> None:
-        self._busy = threading.RLock()
+        self._busy_lock = threading.RLock()
         self._held = False
 
     def __enter__(self) -> None:
-        self._busy.acquire()
+        self._busy_lock.acquire()
 
     def __exit__(self, *exc: object) -> None:
-        self._busy.release()
+        self._busy_lock.release()
 
     def hold_for_fork(self) -> None:
-        self._held = self._busy.acquire(timeout=QUIESCE_SECONDS)
+        self._held = self._busy_lock.acquire(timeout=QUIESCE_SECONDS)
 
     def release_in_parent(self) -> None:
         if self._held:
             self._held = False
-            self._busy.release()
+            self._busy_lock.release()
 
     def renew_in_child(self) -> None:
-        self._busy = threading.RLock()
+        self._busy_lock = threading.RLock()
         self._held = False
 
 

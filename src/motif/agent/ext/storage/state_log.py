@@ -77,7 +77,7 @@ class FileStateLog(ChainLog):
         return tuple(self._records)
 
     def append(self, record: Mapping[str, Any]) -> None:
-        with self._mutating:
+        with self._mutating_lock:
             self._require_open()
             if self._failed:
                 raise StateLogFailed(self._message("an earlier write failed"))

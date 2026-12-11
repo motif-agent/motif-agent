@@ -254,7 +254,7 @@ def test_observe_records_only_the_exception_type_as_status() -> None:
     def fails() -> None:
         raise ValueError("ssn 123-45-6789")
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="ssn"):
         fails()
     (span,) = exporter.get_finished_spans()
     assert span.status.description == "ValueError"

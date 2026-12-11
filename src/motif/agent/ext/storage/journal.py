@@ -83,7 +83,7 @@ class FileEffectJournal(ChainLog):
         return self._max_batch
 
     def begin(self, effect_id: str, meta: EffectMeta) -> None:
-        with self._mutating:
+        with self._mutating_lock:
             self._require_open()
             self._effects.check_begin(effect_id)
             entry = _entry_of(JournalWrite(effect_id, EffectState.INTENT_RECORDED, meta))
@@ -91,14 +91,14 @@ class FileEffectJournal(ChainLog):
             self._effects.begin(effect_id, meta)
 
     def append(self, effect_id: str, state: EffectState) -> None:
-        with self._mutating:
+        with self._mutating_lock:
             self._require_open()
             self._effects.check_append(effect_id, state)
             self._commit_record(_entry_of(JournalWrite(effect_id, state)))
             self._effects.append(effect_id, state)
 
     def write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]:
-        with self._mutating:
+        with self._mutating_lock:
             self._require_open()
             outcomes: list[Exception | None] = []
             accepted: list[JournalWrite] = []

@@ -451,3 +451,61 @@ def test_built_in_refusal_reasons_are_named_through_the_enum(rooted: Path) -> No
     assert reasons == frozenset({"policy_denied"})
     found = [problem.split(": ")[0] for problem in checker.reason_problems(path, reasons)]
     assert found == ["src/motif/agent/core/mediation/kernel.py:1"]
+
+
+def test_locks_are_named_for_what_they_guard(rooted: Path) -> None:
+    path = write(
+        rooted,
+        "a.py",
+        "import threading\n"
+        "_ATTACHING_LOCK = threading.Lock()\n"
+        "_ATTACHING = threading.Lock()\n"
+        "class A:\n"
+        "    def __init__(self) -> None:\n"
+        "        self._lock = threading.Lock()\n"
+        "        self._state_lock = threading.RLock()\n"
+        "        self._busy = threading.RLock()\n",
+    )
+    assert [problem.split(": ")[0] for problem in checker.lock_problems(path)] == [
+        "a.py:3",
+        "a.py:8",
+    ]
+
+
+def test_hypothesis_settings_must_repeat_the_same_examples(rooted: Path) -> None:
+    path = write(
+        rooted,
+        "test_a.py",
+        "from hypothesis import settings\n"
+        "GOOD = settings(max_examples=5, derandomize=True, database=None, deadline=None)\n"
+        "BAD = settings(max_examples=5, derandomize=True)\n"
+        "WRONG = settings(derandomize=False, database=None, deadline=None)\n",
+    )
+    assert [problem.split(": ")[0] for problem in checker.hypothesis_problems(path)] == [
+        "test_a.py:3",
+        "test_a.py:4",
+    ]
+
+
+def test_hypothesis_settings_are_only_checked_where_hypothesis_is_imported(
+    rooted: Path,
+) -> None:
+    path = write(rooted, "test_a.py", "settings = dict\nX = settings(a=1)\n")
+    assert list(checker.hypothesis_problems(path)) == []
+
+
+def test_pack_tools_are_async_verb_topic_functions(rooted: Path) -> None:
+    path = write(
+        rooted,
+        "_tools.py",
+        "async def parse_number(text: str) -> str:\n    return text\n"
+        "def _decoded(data: str) -> bytes:\n    return data.encode()\n"
+        "def parse_period(text: str) -> str:\n    return text\n"
+        "async def number(text: str) -> str:\n    return text\n"
+        "async def guess_number(text: str) -> str:\n    return text\n",
+    )
+    assert [problem.split(": ")[0] for problem in checker.tool_problems(path)] == [
+        "_tools.py:5",
+        "_tools.py:7",
+        "_tools.py:9",
+    ]

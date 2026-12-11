@@ -97,7 +97,7 @@ def test_extracting_from_adversarial_text_takes_linear_time(piece: str, suffix: 
 
 def refusing(read: Callable[[str], object]) -> Callable[[str], None]:
     def refused(value: str) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"^packs/ja/"):
             read(value)
 
     return refused

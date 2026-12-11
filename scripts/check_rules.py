@@ -1,4 +1,4 @@
-"""Check the rule data of regulation-based packs: _rules/y<year>/<topic>.py (see CONTRIBUTING)."""
+"""Check the rule data of regulation-based packs: _rules/y<year>/<topic>.py."""
 
 import ast
 import re

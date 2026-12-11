@@ -226,6 +226,7 @@ src = ["src", "tests", "scripts", "packs/*/*/src", "packs/*/*/tests", "packs/_sh
 select = [
     "E", "F", "I", "B", "UP", "N", "BLE", "T20", "TID",
     "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "PLC2401", "PLC2403", "RUF100",
+    "PT011", "PLW0603",
 ]
 ignore = ["N818"]
 external = ["MOT"]
@@ -240,10 +241,14 @@ max-positional-args = 4
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
 
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"unittest.mock".msg = "use a fake object and monkeypatch"
+"pytest.approx".msg = "write the exact expected value"
+
 [tool.ruff.lint.per-file-ignores]
 "src/**" = ["PLR0913"]
 "scripts/**" = ["T20", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "RUF100"]
-"tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "RUF100"]
+"tests/**" = ["PLW0603", "T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "RUF100"]
 "packs/*/*/tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002"]
 "src/motif/agent/cli/commands.py" = ["T20", "FBT001", "PLR0917"]
 "src/motif/agent/app/application.py" = ["T20"]

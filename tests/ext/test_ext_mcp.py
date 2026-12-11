@@ -141,7 +141,7 @@ async def test_closing_does_not_wait_out_the_reconnect_delay() -> None:
     connection = McpConnection(failing_open, reconnect_delay_seconds=3600)
     async with asyncio.timeout(5):
         await connection.__aenter__()
-        with pytest.raises(OSError):
+        with pytest.raises(OSError, match="transport lost"):
             await connection.call_tool("add", {})
         while opened < 2:
             await asyncio.sleep(0.01)

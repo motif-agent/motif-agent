@@ -60,7 +60,7 @@ def test_a_journal_recovers_from_a_crash_before_its_first_anchor(tmp_path: Path)
     anchor = CrashingAnchor(tmp_path / "journal.anchor", KEY)
     journal = FileEffectJournal(tmp_path / "journal.log", anchor, require_anchor=True)
     anchor.crash = True
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="simulated crash"):
         journal.begin("e1", META)
     reopened = FileEffectJournal(
         tmp_path / "journal.log",

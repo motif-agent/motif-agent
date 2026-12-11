@@ -137,7 +137,7 @@ async def test_classify_by_embedding_picks_the_most_similar_label() -> None:
         )
     assert nearest.decided_by == "embedding"
     assert nearest.label == "refund"
-    assert nearest.confidence == pytest.approx(0.96)
+    assert nearest.confidence is not None and round(nearest.confidence, 12) == 0.96
     assert [(choice.name, round(choice.confidence or 0, 2)) for choice in several.choices] == [
         ("refund", 0.96),
         ("delivery", 0.8),

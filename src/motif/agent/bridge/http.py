@@ -51,7 +51,7 @@ class ProviderClients:
 
 
 _BY_RUNTIME: "weakref.WeakKeyDictionary[Runtime, ProviderClients]" = weakref.WeakKeyDictionary()
-_ATTACHING = threading.Lock()
+_ATTACHING_LOCK = threading.Lock()
 
 
 def _run_context(ctx: object) -> Context:
@@ -65,7 +65,7 @@ def _run_context(ctx: object) -> Context:
 
 def attach(runtime: "Runtime", providers: "Mapping[str, MediatedHttp]") -> ProviderClients:
     """The runtime's provider clients, made once and closed with each run; later calls keep them."""
-    with _ATTACHING:
+    with _ATTACHING_LOCK:
         clients = _BY_RUNTIME.get(runtime)
         if clients is None:
             clients = _BY_RUNTIME[runtime] = ProviderClients(providers)

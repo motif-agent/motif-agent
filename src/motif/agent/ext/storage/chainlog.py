@@ -137,7 +137,7 @@ class ChainLog(ABC):
         self._tail_needs_cleanup = False
         self._recovered_partial_tail = False
         self._closed = False
-        self._mutating = threading.RLock()
+        self._mutating_lock = threading.RLock()
         self._owner_pid = os.getpid()
         self._descriptor = self._open_locked()
         try:
@@ -158,7 +158,7 @@ class ChainLog(ABC):
         return
 
     def after_fork_in_child(self) -> None:
-        self._mutating = threading.RLock()
+        self._mutating_lock = threading.RLock()
         if not self._closed:
             self._release()
 

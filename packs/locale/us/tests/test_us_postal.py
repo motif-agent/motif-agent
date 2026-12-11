@@ -32,3 +32,7 @@ def test_anything_else_is_not_a_zip_code(value: str) -> None:
 def test_only_text_is_read() -> None:
     with pytest.raises(ValueError, match=r"^packs/us/postal.py: value: must be a string"):
         postal.validate(12345)  # type: ignore[arg-type]
+
+
+def test_a_full_width_hyphen_separates_the_add_on() -> None:
+    assert postal.validate("１２３４５－６７８９").value == "12345-6789"

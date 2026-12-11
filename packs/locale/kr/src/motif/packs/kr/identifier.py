@@ -13,7 +13,7 @@ from motif.packs.kr._shared.limits import running_text, value_text
 MODULE = "packs/kr/identifier.py"
 Kind = Literal["resident", "business", "corporate"]
 KINDS: tuple[str, ...] = get_args(Kind)
-SEPARATORS = re.compile(r"[-\s]")
+SEPARATORS = re.compile(r"[-－\s]")
 LENGTHS = MappingProxyType({"resident": 13, "business": 10, "corporate": 13})
 LAYOUTS = MappingProxyType({"resident": (6, 7), "business": (3, 2, 5), "corporate": (6, 7)})
 BUSINESS_WEIGHTS = (1, 3, 7, 1, 3, 7, 1, 3, 5)
@@ -23,7 +23,8 @@ GENDER = 6
 BIRTH_PARTS = (slice(0, 2), slice(2, 4), slice(4, 6))
 CENTURIES = MappingProxyType(dict.fromkeys("1256", 1900) | dict.fromkeys("3478", 2000))
 FOUND = re.compile(
-    r"(?<![0-9-])(?:(?P<resident>[0-9]{6}-[0-9]{7})|(?P<business>[0-9]{3}-[0-9]{2}-[0-9]{5}))(?![0-9-])"
+    r"(?<![0-9-－])(?:(?P<resident>[0-9]{6}[-－][0-9]{7})"
+    r"|(?P<business>[0-9]{3}[-－][0-9]{2}[-－][0-9]{5}))(?![0-9-－])"
 )
 
 

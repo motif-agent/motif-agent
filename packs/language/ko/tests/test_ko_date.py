@@ -256,3 +256,57 @@ def test_a_longer_expression_is_not_read_by_its_last_part(expression: str) -> No
 )
 def test_a_single_count_or_period_word_still_resolves(expression: str, expected: date) -> None:
     assert resolve(expression, TODAY) == expected
+
+
+AUDIT_DAY = date(2026, 12, 11)
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ("지난해 3월 1일", date(2025, 3, 1)),
+        ("지난 해의 3월 1일", date(2025, 3, 1)),
+        ("작년에 3월 1일", date(2025, 3, 1)),
+        ("작년 3월 1일", date(2025, 3, 1)),
+        ("작년3월1일", date(2025, 3, 1)),
+        ("작년엔  3월 1일", date(2025, 3, 1)),
+        ("재작년 2월 29일", date(2024, 2, 29)),
+        ("지지난해 12월 31일", date(2024, 12, 31)),
+        ("올해 3월 1일", date(2026, 3, 1)),
+        ("금년 3월 1일", date(2026, 3, 1)),
+        ("올해부터 3월 1일", date(2026, 3, 1)),
+        ("내년 3월 1일", date(2027, 3, 1)),
+        ("명년의 3월 1일", date(2027, 3, 1)),
+        ("다음 해 3월 1일", date(2027, 3, 1)),
+        ("다음해에는 3월 1일", date(2027, 3, 1)),
+        ("후년 3월 1일", date(2028, 3, 1)),
+        ("내후년 3월 1일", date(2028, 3, 1)),
+        ("다다음 해 3월 1일", date(2028, 3, 1)),
+        ("작년 3월 1일 대비", date(2025, 3, 1)),
+        ("작년 대비 올해 3월 1일", date(2026, 3, 1)),
+    ],
+)
+def test_a_year_word_before_a_month_and_day_moves_the_year(expression: str, expected: date) -> None:
+    assert resolve(expression, AUDIT_DAY) == expected
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "내년 2월 29일",
+        "작년부터 3월 1일",
+        "작년쯤 3월 1일",
+        "작년 3월 1일쯤",
+        "작년 3월 1일부터",
+        "약 작년 3월 1일",
+        "작년 3월 1일과 올해 3월 1일",
+        "작년 3월 1일 오늘",
+        "작년 3/5",
+    ],
+)
+def test_a_year_word_that_does_not_name_one_date_is_left_to_the_model(expression: str) -> None:
+    assert resolve(expression, AUDIT_DAY) is None
+
+
+def test_a_lone_slashed_month_and_day_is_this_year() -> None:
+    assert resolve("3/5", AUDIT_DAY) == date(2026, 3, 5)

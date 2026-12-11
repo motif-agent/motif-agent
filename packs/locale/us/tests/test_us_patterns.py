@@ -66,3 +66,18 @@ def test_us_patterns_find_us_numbers_and_the_standard_ones(text: str, expected: 
 )
 def test_other_numbers_are_left_alone(text: str) -> None:
     assert pii.detect(text, US_PATTERNS) == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("SSN １２３－４５－６７８９", "SSN [social_security_number]"),
+        ("ITIN 912－70－1234", "ITIN [taxpayer_number]"),
+        ("EIN 12－3456789", "EIN [employer_number]"),
+        ("call （202）555－0123", "call [phone_number]"),
+    ],
+)
+def test_a_full_width_hyphen_or_bracket_separates_like_an_ascii_one(
+    text: str, expected: str
+) -> None:
+    assert masked(text) == expected

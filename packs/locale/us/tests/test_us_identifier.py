@@ -141,3 +141,10 @@ def test_full_width_digits_are_folded_before_the_check() -> None:
 def test_identifier_tables_are_read_only() -> None:
     with pytest.raises(TypeError):
         identifier.CHECKS["passport"] = identifier.CHECKS["social"]  # type: ignore[index]
+
+
+def test_a_full_width_hyphen_separates_like_a_hyphen() -> None:
+    checked = identifier.validate("１２３－４５－６７８９", "social")
+    assert (checked.valid, checked.value) == (True, "123-45-6789")
+    found = identifier.detect("SSN 123－45－6789.")
+    assert [(item.kind, item.value) for item in found] == [("social", "123-45-6789")]

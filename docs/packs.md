@@ -76,7 +76,9 @@ await normalize.normalize(ctx, text, steps=ko.text.STEPS)  # keeps ㅋㅋ, ㄱ
 ```
 
 Date rules read one whole date. A range, a deadline, or a form people read differently
-(`next Friday`, `3/5`, `星期五`) gives `None`, and `date.resolve` asks the model if one is given.
+(`next Friday`, `星期五`, or `3/5` in English) gives `None`, and `date.resolve` asks the model if
+one is given. Korean writes the month first, so `ko.date.resolve` reads a lone `3/5` as 5 March
+of this year.
 
 ## Locale: `kr`
 

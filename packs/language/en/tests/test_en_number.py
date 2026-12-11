@@ -220,21 +220,62 @@ def test_a_compound_word_that_is_not_an_ordinal_still_counts() -> None:
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("€2.1m, 5k", [("2.1m", "2100000", True), ("5", "5", False)]),
+        ("€2.1m, 5k", [("2.1m", "2100000", True), ("5k", "5000", True)]),
         ("$5K.", [("5K", "5000", True)]),
         ("£2tn budget", [("2tn", "2000000000000", True)]),
         ("¥3Mn", [("3Mn", "3000000", True)]),
         ("$4mn and $1 bn", [("4mn", "4000000", True), ("1", "1", True)]),
-        ("5bn", [("5", "5", False)]),
-        ("ran 5k", [("5", "5", False)]),
-        ("5m tall", [("5", "5", True)]),
+        ("5bn", [("5bn", "5000000000", True)]),
+        ("we sold 5k units", [("5k", "5000", True)]),
+        ("10M people", [("10M", "10000000", True)]),
+        ("2.5K and 3mn", [("2.5K", "2500", True), ("3mn", "3000000", True)]),
+        ("about 5k", [("5k", "5000", False)]),
         ("5km and $5kg", [("5", "5", True), ("5", "5", True)]),
+        ("5mm and 10MB", [("5", "5", True), ("10", "10", True)]),
+        ("5 m and 5 k", [("5", "5", True), ("5", "5", True)]),
     ],
 )
-def test_a_glued_suffix_scales_only_after_a_currency_symbol(
+def test_a_glued_suffix_scales_the_digits_before_it(
     text: str, expected: list[tuple[str, str, bool]]
 ) -> None:
     assert found(text) == expected
+
+
+@pytest.mark.parametrize("text", ["5m tall", "a 5m budget"])
+def test_a_bare_lowercase_m_without_a_currency_symbol_is_left_out(text: str) -> None:
+    assert found(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "value", "exact"),
+    [
+        ("2k", "2000", True),
+        ("$1.5m", "1500000", True),
+        ("5M", "5000000", True),
+        ("-$2bn", "-2000000000", True),
+        ("about $5k", "5000", False),
+        ("5k or so", "5000", False),
+        ("$ 3bn", "3000000000", True),
+        ("$5", "5", True),
+    ],
+)
+def test_parse_reads_a_currency_symbol_and_a_glued_suffix_as_extract_does(
+    text: str, value: str, exact: bool
+) -> None:
+    parsed = number.parse(text)
+    assert (str(parsed.value), parsed.exact, parsed.text) == (value, exact, text)
+    assert [(item.value, item.exact) for item in number.extract(text)] == [
+        (parsed.value, parsed.exact)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [("5m", "may be metres or million"), ("$", "is not an English number"), ("5 k", "is not")],
+)
+def test_parse_refuses_a_bare_m_and_a_lone_symbol(text: str, message: str) -> None:
+    with pytest.raises(ValueError, match=rf"^packs/en/number.py: text: .*{message}"):
+        number.parse(text)
 
 
 @pytest.mark.parametrize(

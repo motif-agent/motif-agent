@@ -78,3 +78,16 @@ def test_only_text_is_read() -> None:
         phone.validate(13812345678)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match=r"text: longer than 256 characters"):
         phone.parse("1" * 257)
+
+
+@pytest.mark.parametrize(
+    ("text", "domestic"),
+    [
+        ("０１０－６２３４５６７８", "010 6234 5678"),
+        ("（010）62345678", "010 6234 5678"),
+        ("１３８－１２３４－５６７８", "138 1234 5678"),
+    ],
+)
+def test_full_width_hyphens_and_brackets_separate_like_ascii_ones(text: str, domestic: str) -> None:
+    checked = phone.validate(text)
+    assert (checked.valid, checked.value) == (True, domestic)

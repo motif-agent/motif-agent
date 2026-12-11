@@ -127,3 +127,10 @@ def test_detection_reports_grouped_numbers_and_unseparated_ones_that_pass() -> N
 )
 def test_detection_skips_runs_that_are_not_these_numbers(text: str) -> None:
     assert identifier.detect(text) == ()
+
+
+def test_a_full_width_hyphen_separates_like_a_hyphen() -> None:
+    checked = identifier.validate("１２３４－５６７８－９０１８", "individual")
+    assert (checked.valid, checked.value) == (True, "1234 5678 9018")
+    found = identifier.detect("番号 １２３４－５６７８－９０１８")
+    assert [(item.value, item.valid) for item in found] == [("1234 5678 9018", True)]

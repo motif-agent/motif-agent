@@ -12,7 +12,7 @@ from motif.packs.us._shared.limits import running_text, value_text
 MODULE = "packs/us/identifier.py"
 Kind = Literal["social", "taxpayer", "employer"]
 KINDS: tuple[Kind, ...] = get_args(Kind)
-SEPARATORS = re.compile(r"[-\s]")
+SEPARATORS = re.compile(r"[-－\s]")
 LENGTH = 9
 LAYOUTS = MappingProxyType({"social": (3, 2, 4), "taxpayer": (3, 2, 4), "employer": (2, 7)})
 NAMES = MappingProxyType(
@@ -37,7 +37,8 @@ EMPLOYER_PREFIXES = re.compile(
 VISIBLE = 4
 HIDDEN = "*"
 FOUND = re.compile(
-    r"(?<![0-9-])(?:(?P<social>[0-9]{3}-[0-9]{2}-[0-9]{4})|(?P<employer>[0-9]{2}-[0-9]{7}))(?![0-9-])"
+    r"(?<![0-9-－])(?:(?P<social>[0-9]{3}[-－][0-9]{2}[-－][0-9]{4})"
+    r"|(?P<employer>[0-9]{2}[-－][0-9]{7}))(?![0-9-－])"
 )
 
 

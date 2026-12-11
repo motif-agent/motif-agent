@@ -31,6 +31,22 @@ DAY_OFFSETS = MappingProxyType(
 PERIOD_OFFSETS = MappingProxyType(
     {"저번": -1, "지난": -1, "이번": 0, "다음": 1, "담": 1, "다다음": 2}
 )
+YEAR_OFFSETS = MappingProxyType(
+    {
+        "재작년": -2,
+        "지지난해": -2,
+        "작년": -1,
+        "지난해": -1,
+        "올해": 0,
+        "금년": 0,
+        "내년": 1,
+        "명년": 1,
+        "다음해": 1,
+        "내후년": 2,
+        "후년": 2,
+        "다다음해": 2,
+    }
+)
 DIRECTIONS = MappingProxyType({"전": -1, "후": 1, "뒤": 1})
 DAYS_PER_UNIT = MappingProxyType({"일": 1, "주": 7, "주일": 7})
 MONTH_UNITS = ("개월", "달")
@@ -48,6 +64,10 @@ NOT_AFTER_DIGIT = r"(?<![0-9])(?<![0-9][.,])"
 PARTICLES = "은는이가을를에의도"
 WORD_END = f"(?=[{PARTICLES}]?(?![가-힣]))"
 PERIOD = f"{NOT_AFTER_HANGUL}(?:{one_of(PERIOD_OFFSETS)})"
+SPACED_HAE = r"\s?해"
+YEAR_WORD = f"{NOT_AFTER_HANGUL}(?:{one_of(YEAR_OFFSETS).replace('해', SPACED_HAE)})"
+OTHER_YEAR = one_of(word for word, offset in YEAR_OFFSETS.items() if offset)
+YEAR_PARTICLE = "(?:에는|에도|엔|[에의은는도])?"
 UNMODELLED_QUALIFIER = re.compile(
     rf"\s*(?:부터|까지|[~∼〜]|(?:전후|이후|이전|이내|후|뒤|전){WORD_END})"
 )
@@ -58,6 +78,8 @@ DATE_EXPRESSION = re.compile(
             rf"(?P<iso_month>[0-9]{{1,2}})(?P=separator)(?P<iso_day>[0-9]{{1,2}})(?![0-9])",
             rf"{NOT_AFTER_DIGIT}(?P<full_year>[0-9]{{4}})년\s*"
             rf"(?P<full_month>[0-9]{{1,2}})월\s*(?P<full_day>[0-9]{{1,2}})일",
+            rf"(?P<year_word>{YEAR_WORD}){YEAR_PARTICLE}\s*"
+            r"(?P<year_month>[0-9]{1,2})월\s*(?P<year_day>[0-9]{1,2})일",
             r"(?<![0-9년])(?<!년\s)(?P<named_month>[0-9]{1,2})월\s*(?P<named_day>[0-9]{1,2})일",
             r"^\s*(?P<slash_month>[0-9]{1,2})/(?P<slash_day>[0-9]{1,2})"
             rf"(?=\s*(?:\([{WEEKDAYS}]\))?[{PARTICLES}]?\s*$)",
@@ -85,8 +107,12 @@ RELATIVE_MENTION = re.compile(
 
 COUNTED_BEFORE = re.compile(rf"(?:[0-9]\s*(?:{UNITS})|{WORD_COUNTED})\s*$")
 PERIOD_BEFORE = re.compile(rf"(?:{one_of(PERIOD_OFFSETS)})\s*$")
+YEAR_BEFORE = re.compile(
+    rf"{NOT_AFTER_HANGUL}(?:{OTHER_YEAR.replace('해', SPACED_HAE)})[가-힣]*\s*$"
+)
 PARTS_BEFORE = MappingProxyType(
     {
+        "named_month": YEAR_BEFORE,
         "count": COUNTED_BEFORE,
         "word_count": COUNTED_BEFORE,
         "week": PERIOD_BEFORE,
@@ -112,6 +138,11 @@ def _full(part: Mapping[str, Any], today: date) -> date:
 
 def _named(part: Mapping[str, Any], today: date) -> date:
     return date(today.year, int(part["named_month"]), int(part["named_day"]))
+
+
+def _in_year(part: Mapping[str, Any], today: date) -> date:
+    year = today.year + YEAR_OFFSETS[re.sub(r"\s", "", part["year_word"])]
+    return date(year, int(part["year_month"]), int(part["year_day"]))
 
 
 def _slashed(part: Mapping[str, Any], today: date) -> date:
@@ -158,6 +189,7 @@ def _day_word(part: Mapping[str, Any], today: date) -> date:
 READERS: tuple[tuple[str, Reader], ...] = (
     ("iso_year", _iso),
     ("full_year", _full),
+    ("year_word", _in_year),
     ("named_month", _named),
     ("slash_month", _slashed),
     ("count", _counted),
@@ -177,7 +209,7 @@ def _date_of(part: Mapping[str, Any], today: date) -> date | None:
 
 
 def _continued(expression: str, found: re.Match[str]) -> bool:
-    """Whether a count or 다음 before the match makes it the end of a longer expression."""
+    """Whether a count, 다음 or year word before the match makes it part of a longer one."""
     return any(
         found[group] and pattern.search(expression, 0, found.start())
         for group, pattern in PARTS_BEFORE.items()

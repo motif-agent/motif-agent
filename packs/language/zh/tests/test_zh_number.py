@@ -159,6 +159,24 @@ def test_words_that_only_look_like_numbers_are_not_found(text: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("三千元左右", [("三千", "3000", False)]),
+        ("3000 元左右", [("3000", "3000", False)]),
+        ("3000美元上下", [("3000", "3000", False)]),
+        ("5年多", [("5", "5", False)]),
+        ("这3个多少钱", [("3", "3", True)]),
+        ("三千元", [("三千", "3000", True)]),
+        ("三千元，左右两边", [("三千", "3000", True)]),
+    ],
+)
+def test_an_approximation_word_after_the_measure_word_makes_it_inexact(
+    text: str, expected: list[tuple[str, str, bool]]
+) -> None:
+    assert found(text) == expected
+
+
+@pytest.mark.parametrize(
     ("text", "message"),
     [
         ("五万三万", "repeats 万"),

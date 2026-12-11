@@ -22,6 +22,8 @@ def masked(text: str) -> str:
         (" ", "0"),
         (" ", "1588"),
         ("-", "880101"),
+        ("－", "880101"),
+        (" - ", "880101"),
     ],
 )
 def test_korean_patterns_scan_a_long_blob_in_linear_time(piece: str, prefix: str) -> None:
@@ -84,3 +86,19 @@ def test_a_korean_barcode_is_not_a_resident_number() -> None:
     assert [finding.kind for finding in pii.detect("8801011234567", KOREAN_PATTERNS)] == []
     found = pii.detect("880101-1234567", KOREAN_PATTERNS)
     assert [finding.kind for finding in found] == ["resident_number"]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("주민 ９００１０１－１２３４５６７", "주민 [resident_number]"),
+        ("주민 900101 - 1234567", "주민 [resident_number]"),
+        ("주민 900101－1234567", "주민 [resident_number]"),
+        ("사업자 １２４－８１－００９９８", "사업자 [business_number]"),
+        ("휴대 ０１０－１２３４－５６７８", "휴대 [mobile_phone]"),
+        ("대표 １５８８－１２３４", "대표 [landline_phone]"),
+        ("면허 11－22－333333－44", "면허 [driver_license]"),
+    ],
+)
+def test_a_full_width_or_spaced_hyphen_separates_like_a_hyphen(text: str, expected: str) -> None:
+    assert masked(text) == expected

@@ -74,7 +74,8 @@ await normalize.normalize(ctx, text, steps=ko.text.STEPS)  # ㅋㅋ, ㄱ을 그�
 ```
 
 날짜 규칙은 표현 전체가 날짜 하나일 때만 읽습니다. 범위, 기한, 사람마다 다르게 읽는 표현(`next Friday`,
-`3/5`, `星期五`)은 `None`을 돌려주고, `date.resolve`는 모델이 있으면 모델에 묻습니다.
+`星期五`, 영어의 `3/5`)은 `None`을 돌려주고, `date.resolve`는 모델이 있으면 모델에 묻습니다. 한국어는
+월을 먼저 쓰므로 `ko.date.resolve`는 `3/5`만 있으면 올해 3월 5일로 읽습니다.
 
 ## 국가: `kr`
 

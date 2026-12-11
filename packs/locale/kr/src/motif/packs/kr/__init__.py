@@ -1,41 +1,16 @@
 """The Korea locale pack."""
 
-from importlib import import_module
-from types import MappingProxyType
-from typing import TYPE_CHECKING, Any
+from motif.agent.app.pack import Pack
+from motif.agent.blocks import pii
+from motif.agent.sdk.profile import Profile
+from motif.packs.kr import _tools, identifier, patterns, phone
 
-if TYPE_CHECKING:
-    from motif.packs.kr import identifier as identifier
-    from motif.packs.kr import patterns as patterns
-    from motif.packs.kr import phone as phone
-    from motif.packs.kr._pack import pack as pack
-    from motif.packs.kr._pack import profile as profile
+pack = Pack("kr", group="locale", locales=["KR"], languages=["ko"], license="Apache-2.0")
+pack.tool(name="identifier.validate")(_tools.validate_identifier)
+pack.tool(name="identifier.detect")(_tools.detect_identifiers)
+pack.tool(name="phone.validate")(_tools.validate_phone)
+pack.tool(name="phone.normalize")(_tools.normalize_phone)
 
-EXPORTS: MappingProxyType[str, tuple[str, str | None]] = MappingProxyType(
-    {
-        "identifier": ("motif.packs.kr.identifier", None),
-        "pack": ("motif.packs.kr._pack", "pack"),
-        "patterns": ("motif.packs.kr.patterns", None),
-        "phone": ("motif.packs.kr.phone", None),
-        "profile": ("motif.packs.kr._pack", "profile"),
-    }
-)
+profile = Profile("kr", {pii.patterns: patterns.PATTERNS})
 
-__all__ = [
-    "identifier",
-    "pack",
-    "patterns",
-    "phone",
-    "profile",
-]
-
-
-def __getattr__(name: str) -> Any:
-    """Load a public name on first use, so importing one module does not load the app."""
-    if name not in EXPORTS:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    module, attribute = EXPORTS[name]
-    found = import_module(module)
-    value = found if attribute is None else getattr(found, attribute)
-    globals()[name] = value
-    return value
+__all__ = ["identifier", "pack", "patterns", "phone", "profile"]

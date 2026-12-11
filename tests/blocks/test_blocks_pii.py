@@ -3,7 +3,7 @@ import pytest
 from motif.agent.blocks import pii
 from motif.agent.blocks.pii import DEFAULT_PATTERNS
 from motif.agent.blocks.pii.service import masked_text
-from scaling import LINEAR_LIMIT, text_growth
+from motif.agent.sdk.testing import LINEAR_LIMIT, text_growth
 
 
 def masked(text: str) -> str:

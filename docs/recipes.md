@@ -269,13 +269,12 @@ message, convert them (a date, a phone number), keep earlier values, accept corr
 only for what is still missing, and not silently pick one of two values the user gave.
 
 ```python
-from datetime import date
+from datetime import date, timedelta
 
 from motif.agent.blocks.clarify import Slot
 from motif.agent.blocks import date as dates
 from motif.agent.blocks.state import DialogueState
 from motif.agent.recipes.slot_filling import fill_slots
-from motif.packs import ko
 
 FIELDS = [
     EntityType("phone", "mobile number", patterns=[r"01\d-\d{3,4}-\d{4}"]),
@@ -284,8 +283,13 @@ FIELDS = [
 REQUIRED = [Slot("phone", "Which number can we call?"), Slot("visit", "Which day suits you?")]
 
 
+def relative_day(text: str, today: date) -> date | None:
+    offset = {"내일": 1, "모레": 2}.get(text.strip())
+    return None if offset is None else today + timedelta(days=offset)
+
+
 async def visit_day(ctx: Context, text: str) -> str | None:
-    resolved = await dates.resolve(ctx, text, today=date(2026, 11, 30), rules=ko.date.resolve)
+    resolved = await dates.resolve(ctx, text, today=date(2026, 11, 30), rules=relative_day)
     return None if resolved.value is None else resolved.value.isoformat()
 
 
@@ -311,6 +315,8 @@ True () {'phone': '010-1234-5678', 'visit': '2026-12-01'}
 **Flow.** `extract` on the message → one value per slot (two different values: unresolved
 `conflicting_values`) → optional reader per slot (returns `None`: unresolved `unreadable`) →
 `state.track` → `clarify`, asking unresolved slots first.
+
+**Date rules.** `relative_day` in the example knows two words. For Korean date expressions in full, pass the `ko` pack's `ko.date.resolve` as `rules` (`pip install 'motif-agent[ko]'`).
 
 **Inputs and defaults.** `fields` (`EntityType`s), `required` (`Slot`s from `clarify`, with the
 question to ask), `model=None` when patterns suffice, `readers={}` (async

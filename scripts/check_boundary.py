@@ -81,11 +81,7 @@ class Allowed:
 
 ALLOWED: dict[str, Allowed] = {}
 ALLOWED_UPWARD: dict[tuple[str, str], Allowed] = {}
-ALLOWED_TESTS: dict[str, Allowed] = {
-    "tests/project/test_project_public_surface.py": Allowed(
-        "records the public surface of every pack installed in the workspace"
-    ),
-}
+ALLOWED_TESTS: dict[str, Allowed] = {}
 
 
 def relative(path: Path) -> str:

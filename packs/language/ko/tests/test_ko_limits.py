@@ -4,9 +4,9 @@ from typing import Any, cast
 
 import pytest
 
+from motif.agent.sdk.testing import LINEAR_LIMIT, text_growth
 from motif.packs.ko import date as dates
 from motif.packs.ko import hangul, number, period, quantity, text
-from scaling import LINEAR_LIMIT, text_growth
 
 TODAY = date(2026, 12, 6)
 

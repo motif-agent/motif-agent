@@ -2,8 +2,8 @@ from decimal import Decimal
 
 import pytest
 
+from motif.agent.sdk.testing import LINEAR_LIMIT, text_growth
 from motif.packs.ko import _number_sino, number
-from scaling import LINEAR_LIMIT, text_growth
 
 
 @pytest.mark.parametrize(

@@ -982,7 +982,7 @@ import motif_test_absent_dependency
 """
 
 BROKEN_MODULE = """
-import motif.packs.motif_test_absent_pack
+import motif.agent.motif_test_absent_module
 """
 
 
@@ -1032,7 +1032,7 @@ def test_pack_list_reports_a_missing_extra_without_failing(
     monkeypatch.setattr(pack_module, "entry_points", lambda group: points)
     assert main(["pack", "list", "--load", "--format", "json"]) == 1
     [ko] = json.loads(capsys.readouterr().out)
-    assert "motif.packs.motif_test_absent_pack" in ko["error"]
+    assert "motif.agent.motif_test_absent_module" in ko["error"]
 
 
 TYPED_APP = """

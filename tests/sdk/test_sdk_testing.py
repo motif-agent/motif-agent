@@ -4,7 +4,15 @@ import pytest
 
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.sdk import Snapshot, Verdict, VerificationCalls, VerificationResult
-from motif.agent.sdk.testing import RecordedEvents, running, verified
+from motif.agent.sdk.testing import (
+    GROWTH,
+    LINEAR_LIMIT,
+    RecordedEvents,
+    running,
+    size_growth,
+    text_growth,
+    verified,
+)
 
 
 class Calling:
@@ -61,3 +69,14 @@ async def test_verified_hands_the_given_calls_to_the_verifier() -> None:
     calls = Recording()
     assert (await verified(Calling("invoke"), "x", calls=calls)).diagnostics == ()
     assert calls.asked == [("search", "query")]
+
+
+def test_growth_stays_flat_for_constant_work_and_climbs_for_quadratic_work() -> None:
+    assert text_growth(len, "a") < LINEAR_LIMIT
+
+    def quadratic(text: str) -> int:
+        return sum(1 for _ in range(len(text)) for _ in range(len(text)))
+
+    assert text_growth(quadratic, "a", small=150) > LINEAR_LIMIT
+    assert size_growth(lambda times: lambda: list(range(1000 * times))) > 1
+    assert GROWTH == 8

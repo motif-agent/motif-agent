@@ -8,7 +8,7 @@ from motif.agent.blocks.chunk import chunk
 from motif.agent.blocks.chunk.service import chunks_of
 from motif.agent.blocks.document import ParsedDocument, ParsedPage
 from motif.agent.blocks.repository.search import Document
-from scaling import LINEAR_LIMIT, text_growth
+from motif.agent.sdk.testing import LINEAR_LIMIT, text_growth
 
 ARTICLE = (
     "환불 규정\n\n"

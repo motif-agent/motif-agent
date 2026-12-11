@@ -10,24 +10,28 @@ from typing import Any
 
 import pytest
 
-import motif.agent
-import motif.packs
 from motif.agent.app.pack import Pack
 from motif.agent.sdk import Profile
 from motif.agent.sdk.agents.nodes import node_spec_of
 
-SNAPSHOT = Path(__file__).with_name("public_surface.json")
+ROOT = Path(__file__).resolve().parents[2]
+SNAPSHOTS = {
+    "motif.agent": Path(__file__).with_name("public_surface.json"),
+    "motif.packs": ROOT / "packs" / "_shared" / "tests" / "public_surface.json",
+}
 UPDATE_VARIABLE = "MOTIF_UPDATE_PUBLIC_SURFACE"
 SKIPPED_MODULES = ("__main__",)
 
 
-def public_modules() -> dict[str, Any]:
+def snapshots() -> dict[str, Path]:
+    """The namespaces this repository holds, each with its own snapshot, so packs can move out."""
+    return {space: path for space, path in SNAPSHOTS.items() if path.parent.is_dir()}
+
+
+def public_modules(space: str) -> dict[str, Any]:
     found: dict[str, Any] = {}
-    infos = [
-        *pkgutil.walk_packages(motif.agent.__path__, "motif.agent."),
-        *pkgutil.walk_packages(motif.packs.__path__, "motif.packs."),
-    ]
-    for info in infos:
+    namespace = importlib.import_module(space)
+    for info in pkgutil.walk_packages(namespace.__path__, f"{space}."):
         if info.name.rsplit(".", 1)[-1] in SKIPPED_MODULES:
             continue
         try:
@@ -83,21 +87,28 @@ def surface_of(module: Any) -> dict[str, list[str] | str]:
     return {name: shape_of(getattr(module, name)) for name in sorted(module.__all__)}
 
 
-def recorded() -> dict[str, dict[str, list[str] | str]]:
-    loaded: dict[str, dict[str, list[str] | str]] = json.loads(SNAPSHOT.read_text("utf-8"))
+def recorded(space: str | None = None) -> dict[str, dict[str, list[str] | str]]:
+    loaded: dict[str, dict[str, list[str] | str]] = {}
+    for name, path in snapshots().items():
+        if space in (None, name):
+            loaded |= json.loads(path.read_text("utf-8"))
     return loaded
 
 
 def test_update_the_snapshot_when_asked() -> None:
     if os.environ.get(UPDATE_VARIABLE) != "1":
-        pytest.skip(f"set {UPDATE_VARIABLE}=1 to rewrite {SNAPSHOT.name}")
-    current = {name: surface_of(module) for name, module in sorted(public_modules().items())}
-    SNAPSHOT.write_text(json.dumps(current, indent=1, sort_keys=True) + "\n", "utf-8")
+        pytest.skip(f"set {UPDATE_VARIABLE}=1 to rewrite the snapshots")
+    for space, path in snapshots().items():
+        modules = sorted(public_modules(space).items())
+        current = {name: surface_of(module) for name, module in modules}
+        path.write_text(json.dumps(current, indent=1, sort_keys=True) + "\n", "utf-8")
 
 
-def test_every_public_module_is_in_the_snapshot() -> None:
-    unrecorded = sorted(set(public_modules()) - set(recorded()))
+@pytest.mark.parametrize("space", sorted(snapshots()))
+def test_every_public_module_is_in_the_snapshot_of_its_namespace(space: str) -> None:
+    unrecorded = sorted(set(public_modules(space)) - set(recorded(space)))
     assert unrecorded == [], f"new public modules; rerun with {UPDATE_VARIABLE}=1"
+    assert all(name.startswith(f"{space}.") for name in recorded(space))
 
 
 @pytest.mark.parametrize("module_name", sorted(recorded()))

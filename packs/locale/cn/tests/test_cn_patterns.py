@@ -2,8 +2,8 @@ import pytest
 
 from masking import masked_text
 from motif.agent.blocks import pii
+from motif.agent.sdk.testing import LINEAR_LIMIT, text_growth
 from motif.packs.cn.patterns import CHINESE_PATTERNS, PATTERNS
-from scaling import LINEAR_LIMIT, text_growth
 
 
 def masked(text: str) -> str:

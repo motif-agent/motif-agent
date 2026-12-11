@@ -9,7 +9,7 @@ from motif.agent.blocks.sql.policy import (
     statement_violations,
     violations,
 )
-from scaling import GROWTH, LINEAR_LIMIT, size_growth
+from motif.agent.sdk.testing import GROWTH, LINEAR_LIMIT, size_growth
 
 FUNCTION_NOT_ALLOWED = "function_not_allowed"
 CHAINED_TABLES = 250

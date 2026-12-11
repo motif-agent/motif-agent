@@ -259,13 +259,12 @@ missing: ['due'] conflicting: ['total']
 않아야 합니다.
 
 ```python
-from datetime import date
+from datetime import date, timedelta
 
 from motif.agent.blocks.clarify import Slot
 from motif.agent.blocks import date as dates
 from motif.agent.blocks.state import DialogueState
 from motif.agent.recipes.slot_filling import fill_slots
-from motif.packs import ko
 
 FIELDS = [
     EntityType("phone", "mobile number", patterns=[r"01\d-\d{3,4}-\d{4}"]),
@@ -274,8 +273,13 @@ FIELDS = [
 REQUIRED = [Slot("phone", "Which number can we call?"), Slot("visit", "Which day suits you?")]
 
 
+def relative_day(text: str, today: date) -> date | None:
+    offset = {"내일": 1, "모레": 2}.get(text.strip())
+    return None if offset is None else today + timedelta(days=offset)
+
+
 async def visit_day(ctx: Context, text: str) -> str | None:
-    resolved = await dates.resolve(ctx, text, today=date(2026, 11, 30), rules=ko.date.resolve)
+    resolved = await dates.resolve(ctx, text, today=date(2026, 11, 30), rules=relative_day)
     return None if resolved.value is None else resolved.value.isoformat()
 
 
@@ -301,6 +305,8 @@ True () {'phone': '010-1234-5678', 'visit': '2026-12-01'}
 **흐름.** 메시지에 `extract` → 슬롯마다 값 하나(서로 다른 값 두 개면 미해결 `conflicting_values`) →
 슬롯별 선택적 reader(`None`을 돌려주면 미해결 `unreadable`) → `state.track` → 미해결 슬롯을 먼저 묻는
 `clarify`.
+
+**날짜 규칙.** 예제의 `relative_day`는 두 단어만 압니다. 한국어 날짜 표현 전체는 `ko` 팩의 `ko.date.resolve`를 `rules`로 넘기면 됩니다(`pip install 'motif-agent[ko]'`).
 
 **입력과 기본값.** `fields`(`EntityType`), `required`(물을 질문을 담은 `clarify`의 `Slot`), 패턴으로
 충분하면 `model=None`, `readers={}`(비동기 `(ctx, text) -> JSON 값 또는 None`), 턴마다 질문 `limit=1`개,

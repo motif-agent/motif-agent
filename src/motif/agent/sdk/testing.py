@@ -1,5 +1,9 @@
-from collections.abc import AsyncIterator, Sequence
+import math
+import time
+import timeit
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
+from functools import partial
 from typing import Any
 
 from motif.agent.core.assurance.receipt import VerificationCalls, VerificationResult, Verifier
@@ -9,6 +13,11 @@ from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.runtime import Runtime
 
 MODULE = "sdk/testing.py"
+GROWTH = 8
+LINEAR_LIMIT = GROWTH**1.5
+SMALL_TEXT = 5_000
+REPEATS = 5
+MIN_SECONDS = 0.005
 
 
 class Scripted:
@@ -68,4 +77,41 @@ async def verified(
     return result if isinstance(result, VerificationResult) else VerificationResult(result)
 
 
-__all__ = ["RecordedEvents", "Scripted", "running", "verified"]
+def size_growth(prepare: Callable[[int], Callable[[], object]]) -> float:
+    """How many times longer the work ``prepare(GROWTH)`` returns takes than ``prepare(1)``."""
+    # Why: the CPU time of this process leaves out other processes competing for the machine.
+    small = timeit.Timer(prepare(1), timer=time.process_time)
+    large = timeit.Timer(prepare(GROWTH), timer=time.process_time)
+    number = 1
+    while small.timeit(number) < MIN_SECONDS:
+        number *= 2
+    fastest_small = fastest_large = math.inf
+    for _ in range(REPEATS):
+        fastest_small = min(fastest_small, small.timeit(number))
+        fastest_large = min(fastest_large, large.timeit(number))
+    return fastest_large / fastest_small
+
+
+def text_growth(
+    read: Callable[[str], object],
+    piece: str,
+    *,
+    prefix: str = "",
+    suffix: str = "",
+    small: int = SMALL_TEXT,
+) -> float:
+    """How many times longer ``read`` takes when ``piece`` repeats GROWTH times as often."""
+    count = max(1, small // len(piece))
+    return size_growth(lambda times: partial(read, prefix + piece * (count * times) + suffix))
+
+
+__all__ = [
+    "GROWTH",
+    "LINEAR_LIMIT",
+    "RecordedEvents",
+    "Scripted",
+    "running",
+    "size_growth",
+    "text_growth",
+    "verified",
+]

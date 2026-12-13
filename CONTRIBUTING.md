@@ -321,6 +321,16 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - Python 3.12·3.13·3.14용 wheel, 최근의 릴리스, 타입 정보(`py.typed`나 stub)는 리뷰로 봅니다.
 - 붙이는 순서는 13절 "새 팩 체크리스트"의 4단계와 같습니다. extra에 적으면 `test_pack.py`가 그 extra만 설치한 환경에서 테스트와 라이선스를 확인합니다.
 
+### 8.2 설계 결정 기록(ADR)
+
+아래 중 하나를 더하는 PR은 `docs/adr/`에 ADR을 함께 씁니다(`docs/adr/0000-template.md`를 복사해 다음 번호로).
+
+- 프로토콜, 파일 형식 파서, 범용 엔진(스키마, 검증, 재시도, 정책 평가 등)을 직접 구현할 때. 공개된 라이브러리가 있으면 그것이 왜 맞지 않는지 적습니다(8.1절).
+- 코어의 필수 의존성을 더할 때.
+- 배포본이나 저장소 구조처럼 되돌리기 어려운 결정을 바꿀 때.
+
+ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost, Verification, Removal Criteria를 이 순서로 적고 `docs/adr/README.md`의 목록에 더합니다 [CI]. 직접 구현의 Verification에는 참조 구현과 비교하는 차등 테스트를 둡니다(11절). 결정을 바꾸면 기존 ADR의 상태를 `대체됨(NNNN)`으로 고치고 새 ADR을 씁니다.
+
 ## 9. 팩 구현
 
 ### 9.1 도구
@@ -671,6 +681,7 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 | `test_project_quick_start.py` | README 두 개의 Quick Start가 실행되고 바로 아래 출력과 같은 내용을 출력함. 두 언어의 코드가 같음 |
 | `test_project_readme_examples.py` | README 그림 경로가 실제 파일을 가리킴. 아키텍처 그림은 README마다 2개, script·image·foreignObject가 없는 SVG |
 | `test_project_docs_recipes.py` | `docs/recipes.md`의 예제 10개가 실행되고 적힌 출력과 같음. 두 언어가 같음 |
+| `test_project_adr.py` | `docs/adr/`의 기록이 템플릿의 일곱 절을 순서대로 갖고, 목록(`README.md`)에 모두 있음 |
 | `test_project_docs_packs.py` | `docs/packs*.md`의 이름이 모두 있고, 주석에 적은 값 15개가 실제 결과와 같음. 두 언어의 코드가 같음 |
 | `test_project_bench_recipes.py` | 레시피가 그 블록을 직접 쓴 코드와 같은 호출을 함. `json_value`의 dataclass 필드 캐시가 `MAX_CACHED_CLASSES`를 넘지 않음 |
 | `test_project_bench_verification.py` | 두 검증 벤치마크의 `failures()`가 잘못 공개·차단, 남은 작업만 실패로 보고 속도는 보지 않음 |

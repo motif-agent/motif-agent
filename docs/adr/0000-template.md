@@ -1,6 +1,6 @@
 # NNNN. 결정 제목
 
-- 상태: 제안 | 채택 | 대체됨(NNNN)
+- 상태: 제안 | 채택 | 보류 | 대체됨(NNNN)
 - 날짜: YYYY-MM-DD
 
 ## Problem

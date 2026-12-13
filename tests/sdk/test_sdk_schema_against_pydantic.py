@@ -123,3 +123,30 @@ def test_a_tool_asks_for_a_decimal_as_text_where_pydantic_offers_a_number_or_tex
     assert schema.schema_of(Decimal) == {"type": ["string", "number"]}
     offered = pydantic.TypeAdapter(Decimal).json_schema()["anyOf"]
     assert {part["type"] for part in offered} == {"number", "string"}
+
+
+def choices(schema_part: dict[str, Any]) -> list[Any]:
+    if "anyOf" in schema_part:
+        return [choice for part in schema_part["anyOf"] for choice in choices(canonical(part))]
+    if isinstance(schema_part.get("type"), list):
+        rest = {key: value for key, value in schema_part.items() if key != "type"}
+        return [{**rest, "type": kind} for kind in schema_part["type"]]
+    return [schema_part]
+
+
+def canonical(schema_part: Any) -> Any:
+    """One spelling of a schema: unions flattened and sorted, a list of types as a union."""
+    if isinstance(schema_part, list):
+        return [canonical(value) for value in schema_part]
+    if not isinstance(schema_part, dict):
+        return schema_part
+    spelled = {key: canonical(value) for key, value in schema_part.items()}
+    options = sorted(choices(spelled), key=lambda part: json.dumps(part, sort_keys=True))
+    return options[0] if len(options) == 1 else {"anyOf": options}
+
+
+@CORPUS
+@given(NESTED)
+def test_a_schema_says_what_the_pydantic_schema_says(annotation: Any) -> None:
+    expected = canonical(pydantic.TypeAdapter(annotation).json_schema())
+    assert canonical(schema.schema_of(annotation)) == expected

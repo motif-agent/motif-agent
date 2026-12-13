@@ -137,7 +137,7 @@ def test_profile_and_setting_names_follow_the_part_rules(
     module = ModuleType("demo")
     module.rate = Setting("acmecheck.sample")  # type: ignore[attr-defined]
     module.profile = Profile("demo", {module.rate: 1})  # type: ignore[attr-defined]
-    module.fine = Setting("acmecheck.rate")  # type: ignore[attr-defined]
+    setattr(module, "fine", Setting("acmecheck.rate"))  # noqa: B010 -- a name nothing reads
     assert checker.profile_problems(module) == [
         "demo.rate: setting acmecheck.sample: 'sample' is a reserved word; name what it does",
         "demo.profile: setting acmecheck.sample: 'sample' is a reserved word; name what it does",

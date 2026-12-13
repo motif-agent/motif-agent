@@ -1,9 +1,6 @@
-import importlib
 import re
-from pathlib import Path
 
-PACK = Path(__file__).parents[2].name
-text = importlib.import_module(f"motif.packs.{PACK}._shared.text")
+from motif.packs._shared import text
 
 
 def test_one_of_prefers_the_longest_word_and_escapes_markup() -> None:

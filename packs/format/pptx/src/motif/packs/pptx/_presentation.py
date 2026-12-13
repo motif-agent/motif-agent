@@ -4,8 +4,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from xml.etree.ElementTree import Element
 
-from motif.packs.pptx._shared.archive import Archive, local
-from motif.packs.pptx._shared.package import Package, relation_id
+from motif.packs._shared.archive import Archive, local
+from motif.packs._shared.package import Package, relation_id
 
 MODULE = "packs/pptx/_presentation.py"
 MAIN_TYPES = frozenset(

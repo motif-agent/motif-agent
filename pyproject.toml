@@ -61,8 +61,8 @@ sql = ["sqlglot>=30,<31"]
 openai = ["openai>=3.0", "httpx2>=2,<3"]
 openai-agents = ["openai-agents>=0.26", "httpx2>=2,<3"]
 pydantic-ai = ["pydantic-ai-slim[openai]>=2.80", "httpx2>=2,<3"]
-claude-agent-sdk = ["claude-agent-sdk>=0.2.189", "httpx2>=2,<3"]
-anthropic = ["anthropic>=1.0", "httpx2>=2,<3"]
+claude-agent-sdk = ["claude-agent-sdk>=0.2.189", "httpx2>=2,<3", "h11>=0.16,<1"]
+anthropic = ["anthropic>=1.0", "httpx2>=2,<3", "h11>=0.16,<1"]
 gemini = ["google-genai>=3.0", "httpx2>=2,<3"]
 mistral = ["mistralai>=3.9", "httpx2>=2,<3"]
 cohere = ["cohere>=5.0", "httpx>=0.28", "httpx2>=2,<3"]
@@ -128,6 +128,10 @@ dev = [
     "psycopg[binary]>=3.2",
     "fastapi>=0.110",
     "pypdf[crypto]>=7.3.1,<8",
+    "openpyxl>=3.1,<4",
+    "python-docx>=1.1,<2",
+    "python-pptx>=1.0,<2",
+    "numpy-financial>=1.0,<2",
 ]
 
 [build-system]
@@ -137,6 +141,7 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = [
     "src/motif",
+    "packs/_shared/src/motif",
     "packs/language/ko/src/motif",
     "packs/locale/kr/src/motif",
     "packs/language/zh/src/motif",
@@ -161,6 +166,7 @@ packages = [
 ]
 dev-mode-dirs = [
     "src",
+    "packs/_shared/src",
     "packs/language/ko/src",
     "packs/locale/kr/src",
     "packs/language/zh/src",
@@ -224,11 +230,15 @@ src = ["src", "tests", "scripts", "packs/*/*/src", "packs/*/*/tests", "packs/_sh
 
 [tool.ruff.lint]
 select = [
-    "E", "F", "I", "B", "UP", "N", "BLE", "T20", "TID",
+    "E", "F", "I", "B", "UP", "N", "BLE", "T20", "TID", "ERA",
     "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "PLC2401", "PLC2403", "RUF100",
 ]
 ignore = ["N818"]
 external = ["MOT"]
+
+[tool.ruff.lint.isort]
+# Why: the core or the packs may be installed rather than in this repository, yet both are ours.
+known-first-party = ["motif"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
@@ -304,6 +314,7 @@ mypy_path = [
     "tests",
     "scripts",
     "packs/_shared/tests",
+    "packs/_shared/src",
     "packs/language/ko/src",
     "packs/locale/kr/src",
     "packs/language/zh/src",

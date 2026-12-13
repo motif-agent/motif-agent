@@ -5,10 +5,10 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from motif.agent.contracts import ParsedPeriod
+from motif.packs._shared.counts import whole_count
+from motif.packs._shared.limits import value_text
+from motif.packs._shared.text import one_of
 from motif.packs.ja import number
-from motif.packs.ja._shared.counts import whole_count
-from motif.packs.ja._shared.limits import value_text
-from motif.packs.ja._shared.text import one_of
 
 MODULE = "packs/ja/period.py"
 FIELDS = ("years", "months", "days")

@@ -94,6 +94,7 @@ def test_a_pack_may_import_public_paths_and_itself() -> None:
     assert problems_in(source, PACK_FILE, "ko") == []
 
 
+@pytest.mark.skipif(not (ROOT / "src").is_dir(), reason="no core source in this repository")
 def test_stale_and_missing_exceptions_are_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     allowed = {
         **checker.ALLOWED,
@@ -397,3 +398,54 @@ def test_stale_upward_exceptions_are_reported(monkeypatch: pytest.MonkeyPatch) -
     assert checker.problems() == [
         "agent/sdk/basic.py: may import motif.agent.app.pack but no longer does"
     ]
+
+
+PACK_TEST_FILE = ROOT / "packs" / "language" / "ko" / "tests" / "test_example.py"
+
+
+@pytest.mark.parametrize(
+    ("source", "target"),
+    [
+        ("from motif.agent.core.values import json_value", "motif.agent.core.values.json_value"),
+        ("import motif.agent.core.digest", "motif.agent.core.digest"),
+        ("from motif.agent import App", "motif.agent.App"),
+        ("from motif.agent.app.pack import find_packs", "motif.agent.app.pack.find_packs"),
+        ("from motif.agent.ext.fileio import read_bytes", "motif.agent.ext.fileio.read_bytes"),
+    ],
+)
+def test_a_pack_imports_the_core_only_from_the_pack_parts(source: str, target: str) -> None:
+    [reported] = checker.pack_part_problems(PACK_FILE, ast.parse(source), "ko", tests=False)
+    assert reported == (
+        f"packs/language/ko/src/motif/packs/ko/example.py:1: pack ko imports {target}; "
+        f"{checker.PACK_PART_RULE}"
+    )
+
+
+def test_a_pack_may_import_contracts_sdk_blocks_bridge_and_pack() -> None:
+    source = (
+        "from motif.agent.contracts import Money\n"
+        "from motif.agent.sdk import Context, json_value\n"
+        "from motif.agent.blocks import date as dates\n"
+        "import motif.agent.bridge.transport\n"
+        "from motif.agent.app.pack import Pack\n"
+    )
+    assert list(checker.pack_part_problems(PACK_FILE, ast.parse(source), "ko", tests=False)) == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    ["from motif.agent import App", "from motif.agent.app.pack import find_packs, load_pack"],
+)
+def test_pack_tests_may_also_use_the_app_api(source: str) -> None:
+    assert (
+        list(checker.pack_part_problems(PACK_TEST_FILE, ast.parse(source), "ko", tests=True)) == []
+    )
+
+
+@pytest.mark.parametrize(
+    "source",
+    ["import motif.agent.core.mediation.kernel", "from motif.agent.app import Module"],
+)
+def test_pack_tests_do_not_import_the_kernel_or_the_rest_of_the_app(source: str) -> None:
+    [reported] = checker.pack_part_problems(PACK_TEST_FILE, ast.parse(source), "ko", tests=True)
+    assert reported.endswith(checker.PACK_TEST_RULE)

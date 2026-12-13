@@ -10,13 +10,24 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
-from workspace import ROOT, PackProject, pack_projects
+from workspace import ROOT, SHARED_SOURCE, PackProject, pack_projects
 
 SOURCE = ROOT / "src" / "motif"
 CORE = SOURCE / "agent"
 CORE_TESTS = ROOT / "tests"
 CORE_PACKAGE = "motif.agent"
 PACKS_PACKAGE = "motif.packs"
+SHARED_PACK = frozenset({"_shared"})
+PACK_PARTS = frozenset({"contracts", "sdk", "blocks", "bridge"})
+PACK_NAMES = frozenset({("motif.agent.app.pack", "Pack")})
+PACK_TEST_MODULES = frozenset({"motif.agent", "motif.agent.app.pack"})
+PACK_PART_RULE = (
+    "a pack imports the core from contracts, sdk, blocks and bridge, and Pack from app.pack"
+)
+PACK_TEST_RULE = (
+    "pack tests import the core from contracts, sdk, blocks and bridge, "
+    "or the app API in motif.agent and motif.agent.app.pack"
+)
 DYNAMIC_IMPORTS = frozenset({"__import__", "import_module"})
 LAYERS = {
     "language": 1,
@@ -70,11 +81,7 @@ class Allowed:
 
 ALLOWED: dict[str, Allowed] = {}
 ALLOWED_UPWARD: dict[tuple[str, str], Allowed] = {}
-ALLOWED_TESTS: dict[str, Allowed] = {
-    "tests/project/test_project_public_surface.py": Allowed(
-        "records the public surface of every pack installed in the workspace"
-    ),
-}
+ALLOWED_TESTS: dict[str, Allowed] = {}
 
 
 def relative(path: Path) -> str:
@@ -95,6 +102,32 @@ def imported(module: ast.Module) -> Iterator[tuple[int, str]]:
         elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
             for alias in node.names:
                 yield node.lineno, f"{node.module}.{alias.name}"
+
+
+def pack_part_allowed(module: str, name: str | None, *, tests: bool) -> bool:
+    parts = module.split(".")
+    if len(parts) > 2 and parts[2] in PACK_PARTS:
+        return True
+    if tests and module in PACK_TEST_MODULES and name is not None:
+        return True
+    return (module, name) in PACK_NAMES
+
+
+def pack_part_problems(path: Path, module: ast.Module, pack: str, *, tests: bool) -> Iterator[str]:
+    where = relative(path)
+    rule = PACK_TEST_RULE if tests else PACK_PART_RULE
+    for node in ast.walk(module):
+        found: list[tuple[str, str | None]]
+        if isinstance(node, ast.Import):
+            found = [(alias.name, None) for alias in node.names if in_core(alias.name)]
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            found = [(node.module, a.name) for a in node.names] if in_core(node.module) else []
+        else:
+            continue
+        for source, name in found:
+            if not pack_part_allowed(source, name, tests=tests):
+                target = source if name is None else f"{source}.{name}"
+                yield f"{where}:{node.lineno}: pack {pack} imports {target}; {rule}"
 
 
 def import_problems(
@@ -329,15 +362,29 @@ def problems() -> list[str]:
         found.append("packs: the core holds no pack; a pack lives in packs/<group>/<pack>/")
     projects = pack_projects(ROOT)
     for project in projects:
-        allowed = lower_layers(project, projects)
+        allowed = lower_layers(project, projects) | (SHARED_PACK if project.shared else frozenset())
         found += declared_problems(project, projects)
         for path, module in modules(project.source):
             found += import_problems(path, module, project.name, allowed=allowed)
             found += public_problems(path, module, project.name)
+            found += pack_part_problems(path, module, project.name, tests=False)
             if project.group == "locale":
                 found += locale_problems(path, module)
         for path, module in modules(project.tests):
             found += pack_test_problems(path, module, project.name, allowed=allowed)
+            found += public_problems(path, module, project.name)
+            found += pack_part_problems(path, module, project.name, tests=True)
+    found += shared_problems(ROOT / SHARED_SOURCE)
+    return found
+
+
+def shared_problems(shared: Path) -> list[str]:
+    """The shared code keeps the pack rules and imports no pack."""
+    found: list[str] = []
+    for path, module in modules(shared) if shared.is_dir() else ():
+        found += import_problems(path, module, "_shared")
+        found += public_problems(path, module, "_shared")
+        found += pack_part_problems(path, module, "_shared", tests=False)
     return found
 
 
@@ -346,6 +393,7 @@ def main() -> int:
     if not failures:
         print("ok  the standard blocks import no pack and hold no language or country data")
         print("ok  core tests import no pack; packs import only lower layers they depend on")
+        print("ok  packs import the core only from contracts, sdk, blocks, bridge and app.pack")
         print("ok  each part of motif.agent imports only lower parts")
         for where, allowed in {**ALLOWED, **ALLOWED_TESTS}.items():
             print(f"    allowed: {where}: {allowed.reason}")

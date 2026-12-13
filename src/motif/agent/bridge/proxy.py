@@ -33,10 +33,9 @@ PROXY_TOKEN_BYTES = 32
 HTTP_VERSION = "HTTP/1.1"
 MAX_HEAD_BYTES = 64 * 1024
 MAX_BODY_BYTES = 32 * 1024 * 1024
+READ_BYTES = 64 * 1024
 HEAD_END = b"\r\n\r\n"
 MAX_LEADING_LINE_BREAKS = 8
-LINE_END = b"\r\n"
-HEX_DIGITS = frozenset(b"0123456789abcdefABCDEF")
 HOP_BY_HOP = frozenset(
     {
         "connection",
@@ -55,7 +54,13 @@ HOP_BY_HOP = frozenset(
 NOT_FORWARDED = HOP_BY_HOP | {TOKEN_HEADER, "authorization", "accept-encoding"}
 NOT_RETURNED = HOP_BY_HOP | {"content-encoding"}
 
+INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[claude-agent-sdk]'"
 Headers = list[tuple[str, str]]
+
+try:
+    import h11
+except ImportError as error:
+    raise ImportError(f"{MODULE}: h11: package is not installed; {INSTALL_HINT}") from error
 
 
 @dataclass(frozen=True)
@@ -103,40 +108,39 @@ def _tokens(headers: Headers, name: str) -> list[str]:
     ]
 
 
-def _parsed_head(head: bytes) -> tuple[str, str, Headers]:
-    start, *lines = head[: -len(HEAD_END)].decode(HEADER_ENCODING).split("\r\n")
-    parts = start.split(" ")
-    if len(parts) != 3:
-        raise _bad("request line must be 'METHOD /path HTTP/1.1'")
-    method, target, version = parts
-    if version != HTTP_VERSION:
-        raise _Rejected(
-            HTTPStatus.HTTP_VERSION_NOT_SUPPORTED, "invalid_request_error", "only HTTP/1.1"
-        )
-    if not target.startswith("/"):
-        raise _bad("only origin-form targets such as /v1/messages are served")
-    headers: Headers = []
-    for line in lines:
-        name, separator, value = line.partition(":")
-        if not separator or not name or name != name.strip():
-            raise _bad(f"malformed header line {line[:40]!r}")
-        headers.append((name.lower(), value.strip()))
-    return method, target, headers
+@dataclass
+class _Wire:
+    """The connection's reader, with the bytes a parser read past the end of the last request."""
+
+    reader: asyncio.StreamReader
+    left: bytes = b""
+
+    async def read(self) -> bytes:
+        if self.left:
+            data, self.left = self.left, b""
+            return data
+        return await self.reader.read(READ_BYTES)
 
 
-async def _read_head(reader: asyncio.StreamReader) -> bytes | None:
-    try:
-        return await reader.readuntil(HEAD_END)
-    except asyncio.IncompleteReadError as error:
-        if not error.partial.strip():
-            return None
-        raise _bad("connection closed inside the request head") from error
-    except asyncio.LimitOverrunError as error:
-        raise _Rejected(
-            HTTPStatus.REQUEST_HEADER_FIELDS_TOO_LARGE,
-            "invalid_request_error",
-            f"request head is larger than {MAX_HEAD_BYTES} bytes",
-        ) from error
+async def _opening(wire: _Wire) -> bytes:
+    """The first bytes of a request, after the line breaks a client may send between requests."""
+    skipped = 0
+    while data := await wire.read():
+        stripped = data.lstrip(b"\r\n")
+        skipped += len(data) - len(stripped)
+        if skipped > MAX_LEADING_LINE_BREAKS:
+            raise _bad("too many line breaks before the request line")
+        if stripped:
+            return stripped
+    return b""
+
+
+def _head_too_large() -> _Rejected:
+    return _Rejected(
+        HTTPStatus.REQUEST_HEADER_FIELDS_TOO_LARGE,
+        "invalid_request_error",
+        f"request head is larger than {MAX_HEAD_BYTES} bytes",
+    )
 
 
 def _too_large() -> _Rejected:
@@ -147,29 +151,47 @@ def _too_large() -> _Rejected:
     )
 
 
-async def _read_chunked(reader: asyncio.StreamReader) -> bytes:
-    body = bytearray()
+def _next_event(parser: h11.Connection, part: str) -> object:
+    try:
+        return parser.next_event()
+    except h11.RemoteProtocolError as error:
+        if error.error_status_hint == HTTPStatus.REQUEST_HEADER_FIELDS_TOO_LARGE:
+            raise _head_too_large() from error
+        raise _Rejected(
+            HTTPStatus(error.error_status_hint),
+            "invalid_request_error",
+            f"request {part} is not valid HTTP/1.1",
+        ) from error
+
+
+async def _read_head(wire: _Wire, parser: h11.Connection, data: bytes) -> h11.Request:
+    received = bytearray()
     while True:
-        size_text = (await reader.readuntil(LINE_END))[: -len(LINE_END)].split(b";", 1)[0].strip()
-        if not size_text or not set(size_text) <= HEX_DIGITS:
-            raise _bad("malformed chunk size")
-        size = int(size_text, 16)
-        if size == 0:
+        received += data
+        parser.receive_data(data)
+        event = _next_event(parser, "head")
+        if isinstance(event, h11.Request):
             break
-        if len(body) + size > MAX_BODY_BYTES:
-            raise _too_large()
-        body += await reader.readexactly(size)
-        if await reader.readexactly(len(LINE_END)) != LINE_END:
-            raise _bad("chunk is not followed by CRLF")
-    while await reader.readuntil(LINE_END) != LINE_END:
-        pass
-    return bytes(body)
+        if not (data := await wire.read()):
+            raise _bad("connection closed inside the request head")
+    head = received[: received.index(HEAD_END)]
+    if len(head) + len(HEAD_END) > MAX_HEAD_BYTES:
+        raise _head_too_large()
+    # Why: h11 joins a folded line to the header above it; a proxy refuses it instead.
+    if b"\n " in head or b"\n\t" in head:
+        raise _bad("folded header lines are not accepted")
+    return event
 
 
-async def _read_body(reader: asyncio.StreamReader, headers: Headers) -> bytes:
-    codings = _tokens(headers, "transfer-encoding")
-    lengths = _values(headers, "content-length")
-    if codings and lengths:
+def _checked(request: h11.Request, headers: Headers) -> None:
+    if request.http_version != b"1.1":
+        raise _Rejected(
+            HTTPStatus.HTTP_VERSION_NOT_SUPPORTED, "invalid_request_error", "only HTTP/1.1"
+        )
+    if not request.target.startswith(b"/"):
+        raise _bad("only origin-form targets such as /v1/messages are served")
+    # Why: h11 frames such a request by Transfer-Encoding; a proxy refuses it against smuggling.
+    if _values(headers, "transfer-encoding") and _values(headers, "content-length"):
         raise _bad("Transfer-Encoding and Content-Length must not be sent together")
     if _tokens(headers, "content-encoding") not in ([], ["identity"]):
         raise _Rejected(
@@ -181,24 +203,23 @@ async def _read_body(reader: asyncio.StreamReader, headers: Headers) -> bytes:
         raise _Rejected(
             HTTPStatus.EXPECTATION_FAILED, "invalid_request_error", "Expect is not supported"
         )
-    try:
-        if codings:
-            if codings != ["chunked"]:
-                raise _Rejected(
-                    HTTPStatus.NOT_IMPLEMENTED,
-                    "invalid_request_error",
-                    f"transfer coding {codings} is not supported",
-                )
-            return await _read_chunked(reader)
-        if not lengths:
-            return b""
-        if len(set(lengths)) != 1 or not (lengths[0].isascii() and lengths[0].isdigit()):
-            raise _bad("Content-Length must be one decimal number")
-        if int(lengths[0]) > MAX_BODY_BYTES:
-            raise _too_large()
-        return await reader.readexactly(int(lengths[0]))
-    except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, ValueError) as error:
-        raise _bad("request body ended early or is malformed") from error
+    if any(int(length) > MAX_BODY_BYTES for length in _values(headers, "content-length")):
+        raise _too_large()
+
+
+async def _read_body(wire: _Wire, parser: h11.Connection) -> bytes:
+    body = bytearray()
+    while not isinstance(event := _next_event(parser, "body"), h11.EndOfMessage):
+        if isinstance(event, h11.Data):
+            body += event.data
+            if len(body) > MAX_BODY_BYTES:
+                raise _too_large()
+        elif data := await wire.read():
+            parser.receive_data(data)
+        else:
+            raise _bad("request body ended early or is malformed")
+    wire.left = parser.trailing_data[0]
+    return bytes(body)
 
 
 def _forwarded(headers: Headers, api_key: str) -> Headers:
@@ -282,9 +303,7 @@ class _ModelProxy:
             subject="connection",
         )
 
-    async def _read_late(
-        self, reader: asyncio.StreamReader, connection: asyncio.Task[None]
-    ) -> _Request:
+    async def _read_late(self, wire: _Wire, connection: asyncio.Task[None]) -> _Request:
         """Over the limit, a request with the token replaces a caller that has shown none."""
         if (
             len(self._late) >= self._max_connections
@@ -294,7 +313,7 @@ class _ModelProxy:
         self._late.add(connection)
         try:
             request = await self._read(
-                reader, patience=min(self._read_timeout, DEFAULT_ADMISSION_TIMEOUT)
+                wire, patience=min(self._read_timeout, DEFAULT_ADMISSION_TIMEOUT)
             )
         except _Rejected:
             if connection in self._unproven:
@@ -312,40 +331,33 @@ class _ModelProxy:
             replaced.cancel()
         return request
 
-    async def _read(
-        self, reader: asyncio.StreamReader, *, patience: float | None = None
-    ) -> _Request | None:
+    async def _read(self, wire: _Wire, *, patience: float | None = None) -> _Request | None:
         patience = self._read_timeout if patience is None else patience
         try:
             async with asyncio.timeout(patience):
-                first = await reader.read(1)
-                skipped = 0
-                while first in (b"\r", b"\n") and skipped < MAX_LEADING_LINE_BREAKS:
-                    first = await reader.read(1)
-                    skipped += 1
+                first = await _opening(wire)
         except TimeoutError:
             return None
         if not first:
             return None
+        parser = h11.Connection(h11.SERVER, max_incomplete_event_size=MAX_HEAD_BYTES)
         try:
             async with asyncio.timeout(patience):
-                rest = await _read_head(reader)
-                if rest is None:
-                    if first.strip():
-                        raise _bad("connection closed inside the request head")
-                    return None
-                method, target, headers = _parsed_head(first + rest)
+                request = await _read_head(wire, parser, first)
+                headers = header_text(request.headers.raw_items())
                 self._authenticate(headers)
                 self._unproven.pop(asyncio.current_task(), None)  # type: ignore[arg-type]
         except TimeoutError as error:
             raise self._timed_out("request head") from error
+        _checked(request, headers)
         try:
             async with asyncio.timeout(self._read_timeout):
-                body = await _read_body(reader, headers)
+                body = await _read_body(wire, parser)
         except TimeoutError as error:
             raise self._timed_out("request body") from error
         keep_alive = "close" not in _tokens(headers, "connection")
-        return _Request(method, target, headers, body, keep_alive)
+        method = request.method.decode(HEADER_ENCODING)
+        return _Request(method, request.target.decode(HEADER_ENCODING), headers, body, keep_alive)
 
     async def _answer(self, request: _Request) -> tuple[int, Headers, bytes]:
         try:
@@ -376,6 +388,7 @@ class _ModelProxy:
             writer.close()
             return
         self._unproven[connection] = None
+        wire = _Wire(reader)
         late = len(self._connections) >= self._max_connections
         if not late:
             self._connections.add(connection)
@@ -383,11 +396,11 @@ class _ModelProxy:
             while True:
                 try:
                     if late:
-                        request: _Request | None = await self._read_late(reader, connection)
+                        request: _Request | None = await self._read_late(wire, connection)
                         self._connections.add(connection)
                         late = False
                     else:
-                        request = await self._read(reader)
+                        request = await self._read(wire)
                 except _Rejected as rejected:
                     status, headers, body = _error_answer(
                         rejected.status, rejected.kind, str(rejected)
@@ -461,7 +474,7 @@ async def model_proxy(
         max_connections=max_connections,
     )
     try:
-        server = await asyncio.start_server(proxy.serve, LOOPBACK, 0, limit=MAX_HEAD_BYTES)
+        server = await asyncio.start_server(proxy.serve, LOOPBACK, 0, limit=READ_BYTES)
     except BaseException:
         await proxy.aclose()
         raise

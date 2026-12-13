@@ -160,6 +160,7 @@
 
 ### 브리지와 CLI
 
+- `model_proxy`는 요청을 직접 짠 파서 대신 h11로 읽습니다. `anthropic`·`claude-agent-sdk` extra에 `h11`이 들어갑니다(httpx2가 이미 설치하던 배포본). h11이 받아 주지만 프록시는 거부하는 요청은 그대로 거부합니다: `Transfer-Encoding`과 `Content-Length`가 함께 온 요청, 접힌 헤더 줄, 64 KiB를 넘는 머리(한 번에 와도), HTTP/1.1 밖의 버전, origin-form 밖의 대상. 이제 `Host`가 없는 요청과 `HTTP/2` 요청줄은 400이며(전에는 `Host` 없이 받고, `HTTP/2`는 505), 잘못된 요청줄과 헤더의 오류 메시지는 `request head is not valid HTTP/1.1`입니다.
 - ASCII 밖의 헤더 바이트가 중재 클라이언트와 프록시를 그대로 지납니다. 전에는 업스트림 호출 뒤 `UnicodeEncodeError`가 났습니다.
 - `run --json`은 감사 로그를 읽을 수 없어도 응답을 씁니다. 잘못된 span 줄 하나가 `trace`를 끝내지 않습니다.
 - `EnvironmentTransport`는 이벤트 루프마다 연결 풀을 따로 두고, `aclose`를 부른 루프나 끝나는 루프에서 그 풀을 닫습니다.
@@ -176,6 +177,16 @@
 
 ### 팩
 
+- 팩은 코어를 `contracts`, `sdk`, `blocks`, `bridge`와 `motif.agent.app.pack`의 `Pack`에서만 import합니다(`scripts/check_boundary.py`가 검사). `motif.agent.sdk`가 `json_value`, `json_object`, `strict_json`을 내보내고, 팩은 `motif.agent.core`를 직접 쓰지 않습니다. `finance`·`pdf`·`dart`·`ecos`·`kosis`는 인자 검사(`is_count` 등)를 `packs/_shared`에서 가져오는 공용 코드 팩이 되었습니다.
+- 팩 공용 코드는 wheel에 `motif.packs._shared` 하나로 들어갑니다. 전에는 공용 코드를 쓰는 팩마다 자기 사본(`motif.packs.<팩>._shared`)을 담았습니다.
+- 코어가 팩에 기대던 곳을 없앴습니다. 코어 테스트는 팩을 import하지 않고(예외 없음), 공개 API 스냅샷은 코어(`tests/project/public_surface.json`)와 팩(`packs/_shared/tests/public_surface.json`)으로 나뉘었으며, Slot Filling 레시피 예제는 `ko` 팩 없이 돕니다. `packs/`를 떼어 내도 코어의 런타임 테스트가 통과합니다. 선형 시간 테스트 도우미 `size_growth`, `text_growth`, `GROWTH`, `LINEAR_LIMIT`는 `motif.agent.sdk.testing`에서 공개합니다(전에는 저장소 안의 `scaling` 모듈).
+- 저장소 검사가 코어와 팩 어느 한쪽 없이도 돕니다. `make lint`·`make typecheck`·테스트를 `packs/` 없는 사본과 `src/` 없는(코어를 wheel로 설치한) 사본에서 확인했습니다. 죽은 코드 검사는 `scripts/check_dead_code.py`가 vulture를 감싸 이 저장소의 결과만 보고하고, ruff는 `motif`를 first-party로 봅니다(그래서 `motif.packs._shared` import가 제자리로 정렬되었습니다). 배포 검사는 아직 `motif-agent` 배포본 하나를 전제로 합니다.
+- 팩이 서드파티 라이브러리를 고르는 기준을 정했습니다(CONTRIBUTING 8.1절). `scripts/test_pack.py`는 팩 extra가 설치하는 모든 배포본의 라이선스가 허용 목록(MIT, BSD, Apache-2.0, ISC, MPL-2.0, PSF-2.0 등)으로 충족되는지 확인하고, 팩 extra의 요구 사항은 `이름>=하한,<상한` 꼴이어야 합니다. 팩 의존성 목록을 그대로 적어 두던 테스트는 이 규칙으로 바뀌어, 팩에 라이브러리를 더할 때 테스트를 고치지 않아도 됩니다.
+- `scripts/set_version.py`는 README, `docs/`, 가이드 본문과 홈 화면에 적힌 버전(`motif-agent==`, `motif-agent[...]==`, 홈의 `vX.Y.Z`)도 바꾸고, 하나라도 다르면 실패합니다. 가이드 홈이 아직 0.2.0을 안내하던 것을 고쳤습니다.
+- `sdk/execution/backend.py`에서 실행 요청·결과·기록과 저장소·백엔드 계약을 비공개 모듈 `sdk/execution/_records.py`로 옮겼습니다. 실행 엔진(`NativeBackend`, `JournaledBackend`)과 바뀌는 이유가 달라서입니다. `backend.py`의 `__all__`과 import 경로는 그대로입니다. `sdk/security/config.py`와 `sdk/execution/context.py`는 한 가지 이유로 함께 바뀌는 코드라 나누지 않았습니다. 간단한 에이전트의 실행 경로를 CONTRIBUTING 1.1.1절에 적었습니다.
+- 설계 결정 기록(`docs/adr/`)을 두었습니다. 직접 만드는 프로토콜·파서·범용 엔진, 코어 필수 의존성, 배포 구조를 바꾸는 PR은 ADR을 함께 씁니다(CONTRIBUTING 8.2절). OOXML 리더, 도구 스키마, 단일 배포본 결정을 소급해 적었습니다. phonenumbers, Presidio, 작은 표준 블록의 파일 구조는 평가 결과만 적고 결정을 미뤘습니다(0004–0006).
+- 저장소 검사 스크립트에서 ruff와 겹치거나 효과가 적은 규칙을 뺐습니다. `check_style`의 주석 형식 검사(`# Why: `만 허용)는 ruff `ERA001`(주석으로 남긴 코드)로, 팩 모듈 크기·폴더 항목 수 경고는 리뷰 기준으로 바뀌었습니다. `check_shape`는 코어의 `MOT101`·`MOT102` 기준선(`scripts/shape_baseline.txt`, `--write-baseline`)을 없애고, `check_style`과 겹치던 `MOT107`(`noqa` 사유)을 뺐습니다. 고유한 불변식을 보는 `check_boundary`, `check_dist`, `check_shared`, `check_rules`, `check_wording`과 `check_naming`(ruff `N`은 대소문자만 봄)은 그대로입니다.
+- 직접 만든 파서와 계산을 널리 쓰이는 라이브러리와 비교하는 차등 테스트를 더했습니다. `xlsx`는 openpyxl, `docx`는 python-docx, `pptx`는 python-pptx, `finance`의 NPV·IRR·원리금 균등 상환은 numpy-financial, 도구 인자 스키마는 Pydantic `TypeAdapter`의 JSON Schema(유니온을 펼친 같은 표기로 비교)와, 값 변환은 Pydantic의 strict JSON 모드와 같은 결과를 내는지 Hypothesis로 만든 입력에서 확인합니다. 라이브러리는 dev 그룹에만 있고, 없으면 테스트를 건너뜁니다. 의도한 차이는 각각 테스트로 적었습니다: 병합된 표 셀의 글자를 한 번만 씀(python-docx는 칸마다 반복), 유니온은 맞는 첫 타입을 고름, 데이터클래스는 모르는 필드를 거부함, `Literal[1]`은 `true`를 받지 않음, JSON 모양이 하나가 아닌 타입(`set`, `datetime`, `bytes`, 길이 고정 `tuple`)은 거부함, IRR은 -0.99부터 1000 사이에서만 찾음.
 - `hwpx`는 ZIP·XML을 `packs/_shared`의 공용 아카이브 코드(xlsx·docx·pptx와 같은 코드)로 읽습니다. 한도와 오류 메시지는 같고, `hwpx`도 공용 코드를 쓰는 팩(`[tool.motif] shared = true`)이 되었습니다.
 - `ko.number.extract`가 금액 뒤의 수량을 붙여 읽지 않습니다(`50만 3개월` → 50만, 3).
 - `kr.identifier.detect`가 법인등록번호로만 유효한 번호를 `corporate`로 알립니다.

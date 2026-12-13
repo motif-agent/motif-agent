@@ -6,10 +6,10 @@ from types import MappingProxyType
 
 from motif.agent.contracts import ParsedQuantity
 from motif.agent.contracts.number import search
+from motif.packs._shared.digits import ascii_digits
+from motif.packs._shared.limits import value_text
+from motif.packs._shared.text import one_of
 from motif.packs.en import number
-from motif.packs.en._shared.digits import ascii_digits
-from motif.packs.en._shared.limits import value_text
-from motif.packs.en._shared.text import one_of
 
 MODULE = "packs/en/quantity.py"
 WORDS = MappingProxyType(

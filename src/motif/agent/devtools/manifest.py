@@ -3,14 +3,6 @@ from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import Any
 
-from motif.viewer.analysis import display_path, interface_of
-from motif.viewer.schema import (
-    AGENT_INPUT_FIELDS,
-    MANIFEST_SCHEMA_VERSION,
-    Diagnostic,
-    ManifestError,
-)
-
 from motif.agent.core.runs.clock import wall_clock
 from motif.agent.devtools.app import AgentApp
 from motif.agent.devtools.manifest_diagnostics import (
@@ -37,6 +29,13 @@ from motif.agent.sdk.agents.nodes import (
     route_text,
 )
 from motif.agent.sdk.execution.runtime import Runtime
+from motif.viewer.analysis import display_path, interface_of
+from motif.viewer.schema import (
+    AGENT_INPUT_FIELDS,
+    MANIFEST_SCHEMA_VERSION,
+    Diagnostic,
+    ManifestError,
+)
 
 MODULE = "devtools/manifest.py"
 

@@ -12,8 +12,8 @@ from motif.agent.blocks.document import (
     ParserProvider,
     Parsing,
 )
+from motif.packs._shared import pages
 from motif.packs.hwpx import _archive, _body
-from motif.packs.hwpx._shared import pages
 
 MODULE = "packs/hwpx/parser.py"
 MEDIA_TYPES = frozenset(

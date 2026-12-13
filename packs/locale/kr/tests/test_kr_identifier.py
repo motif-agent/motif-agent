@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from motif.agent.core.values import json_value
+from motif.agent.sdk import json_value
 from motif.packs.kr import identifier
 
 BUSINESS_WEIGHTS = (1, 3, 7, 1, 3, 7, 1, 3, 5)

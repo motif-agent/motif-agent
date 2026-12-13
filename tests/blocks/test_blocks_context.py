@@ -11,7 +11,7 @@ from motif.agent.blocks.context import (
 )
 from motif.agent.blocks.context.service import packed
 from motif.agent.blocks.repository.search import Document
-from scaling import GROWTH, LINEAR_LIMIT, size_growth
+from motif.agent.sdk.testing import GROWTH, LINEAR_LIMIT, size_growth
 
 RANKED = (
     Document("a", "환불은 7일 이내", 0.9),

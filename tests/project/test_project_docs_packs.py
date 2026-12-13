@@ -7,6 +7,13 @@ from pathlib import Path
 
 import pytest
 
+import workspace
+
+REQUIRES_PACKS = pytest.mark.skipif(
+    not workspace.pack_projects(Path(__file__).resolve().parents[2]),
+    reason="no packs/ in this repository",
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 GUIDES = ("docs/packs.md", "docs/packs.ko.md")
 FENCE = re.compile(r"```python\n(.*?)```", re.DOTALL)
@@ -109,6 +116,7 @@ def run_guide(name: str) -> int:
     return checked
 
 
+@REQUIRES_PACKS
 @pytest.mark.parametrize("name", GUIDES)
 def test_every_pack_guide_name_resolves_and_every_shown_value_is_what_the_code_returns(
     name: str, monkeypatch: pytest.MonkeyPatch

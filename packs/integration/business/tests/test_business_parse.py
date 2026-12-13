@@ -3,7 +3,7 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.core.values import json_value
+from motif.agent.sdk import json_value
 from motif.packs.business import authenticity, number, response, status
 
 ACTIVE = "1234567891"

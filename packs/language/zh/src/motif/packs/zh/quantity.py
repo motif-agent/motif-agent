@@ -3,8 +3,8 @@
 from types import MappingProxyType
 
 from motif.agent.contracts import ParsedQuantity
+from motif.packs._shared.limits import value_text
 from motif.packs.zh import number
-from motif.packs.zh._shared.limits import value_text
 
 MODULE = "packs/zh/quantity.py"
 PERCENT = "百分之"

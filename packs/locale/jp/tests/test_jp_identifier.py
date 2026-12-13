@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from motif.agent.core.values import json_value
+from motif.agent.sdk import json_value
 from motif.packs.jp import identifier
 
 INDIVIDUAL_WEIGHTS = (6, 5, 4, 3, 2, 7, 6, 5, 4, 3, 2)

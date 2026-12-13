@@ -6,6 +6,9 @@ from decimal import Decimal, localcontext
 
 from motif.agent.contracts import ParsedNumber
 from motif.agent.contracts.number import PRECISION, WINDOW, normalize, search
+from motif.packs._shared.digits import ascii_digits
+from motif.packs._shared.limits import running_text, value_text
+from motif.packs._shared.text import one_of
 from motif.packs.ko._number_native import counted_natives, native
 from motif.packs.ko._number_sino import (
     BIG_UNITS,
@@ -17,9 +20,6 @@ from motif.packs.ko._number_sino import (
     read,
     value_of,
 )
-from motif.packs.ko._shared.digits import ascii_digits
-from motif.packs.ko._shared.limits import running_text, value_text
-from motif.packs.ko._shared.text import one_of
 
 MODULE = "packs/ko/number.py"
 ORDINAL_MARK = "제"

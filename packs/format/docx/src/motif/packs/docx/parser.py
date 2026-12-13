@@ -12,8 +12,8 @@ from motif.agent.blocks.document import (
     ParserProvider,
     Parsing,
 )
+from motif.packs._shared import pages
 from motif.packs.docx import _walk, body
-from motif.packs.docx._shared import pages
 
 MODULE = "packs/docx/parser.py"
 MEDIA_TYPES = frozenset(

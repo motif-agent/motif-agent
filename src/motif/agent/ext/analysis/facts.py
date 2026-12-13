@@ -8,13 +8,6 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-from motif.viewer.analysis import (
-    Certainty,
-    FunctionNode,
-    dotted_path,
-    first_line_of,
-)
-
 from motif.agent.core.mediation.kernel import MODEL_ACTION, OperationKind, Route
 from motif.agent.ext.analysis.flow import (
     Execution,
@@ -24,6 +17,12 @@ from motif.agent.ext.analysis.flow import (
     resolver_for,
 )
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
+from motif.viewer.analysis import (
+    Certainty,
+    FunctionNode,
+    dotted_path,
+    first_line_of,
+)
 
 MODULE = "ext/analysis/facts.py"
 

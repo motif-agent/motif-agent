@@ -7,8 +7,8 @@ import pytest
 
 from motif.agent import App
 from motif.agent.sdk import Context
+from motif.packs._shared import archive as bounded
 from motif.packs.hwpx import _tools, pack
-from motif.packs.hwpx._shared import archive as bounded
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
 MANIFEST = (

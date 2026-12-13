@@ -1,8 +1,7 @@
 from typing import Any
 
 from motif.agent.bridge import http
-from motif.agent.core.digest import strict_json
-from motif.agent.sdk import Context
+from motif.agent.sdk import Context, strict_json
 from motif.agent.sdk.errors import install_hint
 from motif.packs.dart import response
 from motif.packs.dart.transport import MAX_RESPONSE_BYTES, ORIGIN

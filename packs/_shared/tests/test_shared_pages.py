@@ -1,10 +1,6 @@
-import importlib
-from pathlib import Path
-
 import pytest
 
-PACK = Path(__file__).parents[2].name
-pages = importlib.import_module(f"motif.packs.{PACK}._shared.pages")
+from motif.packs._shared import pages
 
 
 @pytest.mark.parametrize(

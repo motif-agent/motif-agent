@@ -2,7 +2,7 @@ import re
 from collections.abc import Iterator
 from types import MappingProxyType
 
-from motif.packs.ko._shared.text import one_of
+from motif.packs._shared.text import one_of
 
 NATIVE_TENS = MappingProxyType(
     {

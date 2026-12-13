@@ -13,8 +13,8 @@ from motif.agent.blocks.document import (
     ParserProvider,
     Parsing,
 )
+from motif.packs._shared.archive import Archive
 from motif.packs.pptx import _presentation, slide, text
-from motif.packs.pptx._shared.archive import Archive
 
 MODULE = "packs/pptx/parser.py"
 MEDIA_TYPES = frozenset(

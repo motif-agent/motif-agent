@@ -7,6 +7,8 @@ from types import MappingProxyType
 
 from motif.agent.contracts import ParsedNumber
 from motif.agent.contracts.number import MAX_DIGITS, PRECISION, normalize, search
+from motif.packs._shared.limits import running_text, value_text
+from motif.packs._shared.text import one_of
 from motif.packs.zh._hanzi import (
     ARABIC,
     BIG_UNITS,
@@ -16,8 +18,6 @@ from motif.packs.zh._hanzi import (
     Unreadable,
 )
 from motif.packs.zh._hanzi import read as read_hanzi
-from motif.packs.zh._shared.limits import running_text, value_text
-from motif.packs.zh._shared.text import one_of
 
 MODULE = "packs/zh/number.py"
 MAX_RUN = 32

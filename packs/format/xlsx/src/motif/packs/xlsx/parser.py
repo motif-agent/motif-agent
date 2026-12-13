@@ -14,9 +14,9 @@ from motif.agent.blocks.document import (
     ParserProvider,
     Parsing,
 )
+from motif.packs._shared import pages
+from motif.packs._shared.archive import Archive
 from motif.packs.xlsx import _workbook, sheet, table
-from motif.packs.xlsx._shared import pages
-from motif.packs.xlsx._shared.archive import Archive
 from motif.packs.xlsx.sheet import CellError, Value
 
 MODULE = "packs/xlsx/parser.py"

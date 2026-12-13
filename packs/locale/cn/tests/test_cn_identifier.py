@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from motif.agent.core.values import json_value
+from motif.agent.sdk import json_value
 from motif.packs.cn import identifier
 
 RESIDENT_WEIGHTS = [pow(2, 17 - position, 11) for position in range(17)]

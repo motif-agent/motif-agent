@@ -5,9 +5,9 @@ from types import ModuleType
 
 import pytest
 
+from motif.agent.sdk.testing import LINEAR_LIMIT, text_growth
 from motif.packs.ja import _tools, number, period, quantity, text
 from motif.packs.ja import date as dates
-from scaling import LINEAR_LIMIT, text_growth
 
 TODAY = date(2026, 12, 6)
 THIRTY_DIGITS = "1" + "0" * 29

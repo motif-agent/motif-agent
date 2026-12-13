@@ -87,3 +87,23 @@ def test_a_version_that_is_not_a_release_is_refused(
     assert "is not a release version" in set_version.version_problems(root)[0]
     with pytest.raises(ValueError, match="has no version line"):
         set_version.rewritten("[project]\n", "1.0.0")
+
+
+def test_a_version_is_set_and_checked_where_the_guide_and_readme_state_it(tmp_path: Path) -> None:
+    root = workspace(tmp_path)
+    (root / "README.md").write_text("pip install motif-agent==1.0.0\n", encoding="utf-8")
+    site = root / "guide" / "site"
+    site.mkdir(parents=True)
+    (site / "home.html").write_text(
+        "<code>pip install 'motif-agent[ko]==0.9.0'</code>\n<span>Guide for v0.9.0</span>\n",
+        encoding="utf-8",
+    )
+    assert set_version.version_problems(root) == [
+        "guide/site/home.html:1: states 'motif-agent[ko]==0.9.0'; the version is 1.0.0",
+        "guide/site/home.html:2: states 'v0.9.0'; the version is 1.0.0",
+    ]
+    assert set_version.main(["2.0.0", "--root", str(root), "--no-lock"]) == 0
+    assert (site / "home.html").read_text(encoding="utf-8") == (
+        "<code>pip install 'motif-agent[ko]==2.0.0'</code>\n<span>Guide for v2.0.0</span>\n"
+    )
+    assert (root / "README.md").read_text(encoding="utf-8") == "pip install motif-agent==2.0.0\n"

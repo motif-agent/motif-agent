@@ -160,6 +160,7 @@
 
 ### 브리지와 CLI
 
+- `model_proxy`는 요청을 직접 짠 파서 대신 h11로 읽습니다. `anthropic`·`claude-agent-sdk` extra에 `h11`이 들어갑니다(httpx2가 이미 설치하던 배포본). h11이 받아 주지만 프록시는 거부하는 요청은 그대로 거부합니다: `Transfer-Encoding`과 `Content-Length`가 함께 온 요청, 접힌 헤더 줄, 64 KiB를 넘는 머리(한 번에 와도), HTTP/1.1 밖의 버전, origin-form 밖의 대상. 이제 `Host`가 없는 요청과 `HTTP/2` 요청줄은 400이며(전에는 `Host` 없이 받고, `HTTP/2`는 505), 잘못된 요청줄과 헤더의 오류 메시지는 `request head is not valid HTTP/1.1`입니다.
 - ASCII 밖의 헤더 바이트가 중재 클라이언트와 프록시를 그대로 지납니다. 전에는 업스트림 호출 뒤 `UnicodeEncodeError`가 났습니다.
 - `run --json`은 감사 로그를 읽을 수 없어도 응답을 씁니다. 잘못된 span 줄 하나가 `trace`를 끝내지 않습니다.
 - `EnvironmentTransport`는 이벤트 루프마다 연결 풀을 따로 두고, `aclose`를 부른 루프나 끝나는 루프에서 그 풀을 닫습니다.

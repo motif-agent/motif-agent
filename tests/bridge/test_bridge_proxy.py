@@ -200,8 +200,8 @@ async def test_a_head_request_is_forwarded_as_head() -> None:
         ("CONNECT api.anthropic.com:443 HTTP/1.1", b"400", "only origin-form targets"),
         ("POST https://evil.example/v1/messages HTTP/1.1", b"400", "only origin-form targets"),
         ("POST /v1/messages HTTP/1.0", b"505", "only HTTP/1.1"),
-        ("POST /v1/messages HTTP/2", b"505", "only HTTP/1.1"),
-        ("POST  /v1/messages HTTP/1.1", b"400", "request line must be"),
+        ("POST /v1/messages HTTP/2", b"400", "request head is not valid HTTP/1.1"),
+        ("POST  /v1/messages HTTP/1.1", b"400", "request head is not valid HTTP/1.1"),
     ],
     ids=["connect", "absolute_form", "http_1_0", "http_2", "double_space"],
 )
@@ -235,8 +235,17 @@ async def test_only_origin_form_http_1_1_is_served(start: str, status: bytes, me
         (["transfer-encoding: chunked"], b"\r\n", b"400", "invalid_request_error"),
         (["transfer-encoding: chunked"], b"2\r\n{}", b"400", "invalid_request_error"),
         (["transfer-encoding: chunked"], b"2\r\n{}XX0\r\n\r\n", b"400", "invalid_request_error"),
-        (["transfer-encoding: chunked"], b"2000001\r\n", b"413", "request_too_large"),
+        (
+            ["transfer-encoding: chunked"],
+            b"2000001\r\n" + b"a" * 0x2000001,
+            b"413",
+            "request_too_large",
+        ),
         (["transfer-encoding: chunked", "content-length: 5"], b"", b"400", "invalid_request_error"),
+        (["content-length: 5", "transfer-encoding: chunked"], b"", b"400", "invalid_request_error"),
+        (["transfer-encoding: identity"], b"", b"501", "invalid_request_error"),
+        (["content-length: 1x"], b"", b"400", "invalid_request_error"),
+        (["x-bad\x01: value"], b"", b"400", "invalid_request_error"),
         (["content-length: 2", "expect: 100-continue"], b"{}", b"417", "invalid_request_error"),
         ([f"x-padding: {'a' * 65536}"], b"", b"431", "invalid_request_error"),
     ],
@@ -254,6 +263,10 @@ async def test_only_origin_form_http_1_1_is_served(start: str, status: bytes, me
         "chunk_without_crlf",
         "chunk_too_large",
         "length_and_chunked",
+        "chunked_and_length",
+        "identity_coding",
+        "length_not_a_number",
+        "control_byte_in_name",
         "expect",
         "head_too_large",
     ],
@@ -267,6 +280,50 @@ async def test_malformed_or_unsupported_bodies_are_rejected(
     assert answer.startswith(b"HTTP/1.1 " + status)
     assert error_of(answer)["type"] == kind
     assert upstream.requests == []
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        (b"POST /v1/messages HTTP/1.1\r\ncontent-length: 0\r\n\r\n", "request head is not"),
+        (b"\r\n" * 9 + b"GET / HTTP/1.1\r\n\r\n", "too many line breaks"),
+        (b"GET / HTTP/1.1\r\nhost: x\r\nx-a: 1\r\n\tfolded\r\n\r\n", "folded header lines"),
+    ],
+    ids=["no_host", "line_breaks", "tab_fold"],
+)
+async def test_requests_h11_would_take_or_cannot_frame_are_rejected(
+    data: bytes, message: str
+) -> None:
+    upstream = Upstream()
+    async with proxied(seam_for(upstream)) as endpoint:
+        answer = await raw_exchange(endpoint, data)
+    assert answer.startswith(b"HTTP/1.1 400")
+    assert error_of(answer)["message"].startswith("bridge/proxy.py: request: " + message)
+    assert upstream.requests == []
+
+
+async def test_a_head_that_never_ends_is_cut_off_at_64_kib() -> None:
+    upstream = Upstream()
+    async with proxied(seam_for(upstream)) as endpoint:
+        answer = await raw_exchange(endpoint, raw_request(endpoint.token)[:-2] + b"x-a: " * 20000)
+    assert answer.startswith(b"HTTP/1.1 431")
+    assert error_of(answer)["message"].endswith("request head is larger than 65536 bytes")
+
+
+@pytest.mark.parametrize("size", [65536, 65537])
+async def test_a_head_is_held_to_64_kib_however_it_arrives(size: int) -> None:
+    upstream = Upstream()
+    async with proxied(seam_for(upstream)) as endpoint:
+        bare = len(raw_request(endpoint.token, "x-padding: "))
+        request = raw_request(endpoint.token, "x-padding: " + "a" * (size - bare))
+        assert len(request) == size
+        answer = await raw_exchange(endpoint, request + b"GET")
+    if size == 65536:
+        assert answer.startswith(b"HTTP/1.1 200 OK")
+        assert len(upstream.requests) == 1
+    else:
+        assert answer.startswith(b"HTTP/1.1 431")
+        assert upstream.requests == []
 
 
 async def test_identity_content_encoding_is_accepted() -> None:

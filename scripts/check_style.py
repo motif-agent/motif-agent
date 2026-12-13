@@ -8,20 +8,9 @@ import tokenize
 from collections.abc import Iterator
 from pathlib import Path
 
-from workspace import ROOT, motif_relative, motif_roots, pack_code, pack_projects, pack_sources
+from workspace import ROOT, motif_relative, motif_roots, pack_code, pack_projects
 
 SOURCE = ROOT / "src" / "motif"
-ONE_DIRECTIVE = (
-    r"#\s*(?:"
-    r"noqa(?::\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*(?:\s+--\s+\S[^#]*)?)?"
-    r"|type:\s*ignore(?:\[[a-z0-9_-]+(?:\s*,\s*[a-z0-9_-]+)*\])?"
-    r"|pragma:\s*no\s+(?:cover|branch)"
-    r"|fmt:\s*(?:off|on|skip)"
-    r")"
-)
-DIRECTIVE = re.compile(rf"{ONE_DIRECTIVE}(?:\s+{ONE_DIRECTIVE})*\s*")
-WHY_COMMENT = re.compile(r"# Why: \S.*")
-CONTINUED = re.compile(r"# \S.*")
 TOOL_DESCRIPTIONS = "_tools.py"
 CLOCK_READS = frozenset({"now", "today", "utcnow"})
 CLOCK_CLASSES = frozenset({"date", "datetime"})
@@ -34,9 +23,6 @@ JSON_OWNER = "agent/core/digest.py"
 ID_OWNER = "agent/core/runs/ids.py"
 RANDOM_IDS = frozenset({"uuid1", "uuid4", "uuid7"})
 RAISED = frozenset({"ValueError", "TypeError", "SdkError"})
-MAX_PACK_MODULE_LINES = 300
-MAX_TOOLS_LINES = 150
-MAX_PACK_DIRECTORY_KINDS = 8
 EXPORTING_PARTS = frozenset({"core", "sdk", "ext", "bridge", "devtools"})
 TOKEN_CALLS = frozenset({"token_bytes", "token_hex", "token_urlsafe"})
 REASONS_OWNER = "agent/core/mediation/reasons.py"
@@ -56,28 +42,6 @@ def relative(path: Path) -> str:
 def python_files(*trees: Path) -> Iterator[Path]:
     for tree in trees:
         yield from sorted(tree.rglob("*.py"))
-
-
-def comment_problems(path: Path) -> Iterator[str]:
-    source = path.read_text(encoding="utf-8")
-    lines = source.splitlines()
-    reason_ends = 0
-    for token in tokenize.generate_tokens(io.StringIO(source).readline):
-        if token.type != tokenize.COMMENT:
-            continue
-        row, column = token.start
-        alone = not lines[row - 1][:column].strip()
-        if WHY_COMMENT.fullmatch(token.string):
-            reason_ends = row if alone else 0
-            continue
-        if alone and reason_ends and row == reason_ends + 1 and CONTINUED.fullmatch(token.string):
-            reason_ends = row
-            continue
-        if not DIRECTIVE.fullmatch(token.string):
-            yield (
-                f"{relative(path)}:{row}: a comment; name and structure explain code, and "
-                "only a non-obvious reason is written, as '# Why: ...'"
-            )
 
 
 def noqa_problems(path: Path) -> Iterator[str]:
@@ -393,60 +357,9 @@ def test_name_problems(path: Path) -> Iterator[str]:
             yield f"{relative(path)}: tests in tests/{folder} are named test_{folder}_<topic>.py"
 
 
-def line_count(path: Path) -> int:
-    return len(path.read_text(encoding="utf-8").splitlines())
-
-
-def size_warnings(path: Path) -> Iterator[str]:
-    lines = line_count(path)
-    if path.name == TOOL_DESCRIPTIONS and lines > MAX_TOOLS_LINES:
-        yield (
-            f"{relative(path)}: {lines} lines of tool wrappers (over {MAX_TOOLS_LINES}); "
-            "keep each tool a thin call into its topic module"
-        )
-    elif lines > MAX_PACK_MODULE_LINES:
-        yield (
-            f"{relative(path)}: {lines} lines (over {MAX_PACK_MODULE_LINES}); "
-            "consider splitting the topic"
-        )
-
-
-def entry_kind(entry: Path) -> str:
-    return entry.stem.lstrip("_").split("_")[0]
-
-
-def directory_warnings(directory: Path) -> Iterator[str]:
-    for folder in sorted([directory, *(p for p in directory.rglob("*") if p.is_dir())]):
-        if folder.name == "__pycache__":
-            continue
-        entries = [
-            entry
-            for entry in folder.iterdir()
-            if entry.name not in {"__init__.py", "__pycache__", "py.typed"}
-            and (entry.is_dir() or entry.suffix == ".py")
-        ]
-        kinds = sorted({entry_kind(entry) for entry in entries})
-        if len(kinds) > MAX_PACK_DIRECTORY_KINDS:
-            yield (
-                f"{relative(folder)}: {len(kinds)} different modules and folders (over "
-                f"{MAX_PACK_DIRECTORY_KINDS}); consider grouping them into areas"
-            )
-
-
-def warnings() -> list[str]:
-    found: list[str] = []
-    for _, directory in pack_sources(ROOT):
-        for path in python_files(directory):
-            found += size_warnings(path)
-        found += directory_warnings(directory)
-    return found
-
-
 def problems() -> list[str]:
     found: list[str] = []
     projects = pack_projects(ROOT)
-    for path in python_files(ROOT / "src", ROOT / "scripts", ROOT / "tests", ROOT / "packs"):
-        found += comment_problems(path)
     known = module_paths()
     reasons = refusal_reasons(ROOT)
     sources = (ROOT / "src", *(project.directory / "src" for project in projects))
@@ -471,11 +384,9 @@ def problems() -> list[str]:
 
 
 def main() -> int:
-    for warning in warnings():
-        print(f"warn {warning}")
     failures = problems()
     if not failures:
-        print("ok  comments, one-line docstrings, error prefixes, clocks, floats, constants, tests")
+        print("ok  noqa reasons, docstrings, error prefixes, clocks, floats, constants, tests")
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     return 1 if failures else 0

@@ -230,7 +230,7 @@ src = ["src", "tests", "scripts", "packs/*/*/src", "packs/*/*/tests", "packs/_sh
 
 [tool.ruff.lint]
 select = [
-    "E", "F", "I", "B", "UP", "N", "BLE", "T20", "TID",
+    "E", "F", "I", "B", "UP", "N", "BLE", "T20", "TID", "ERA",
     "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "PLC2401", "PLC2403", "RUF100",
 ]
 ignore = ["N818"]

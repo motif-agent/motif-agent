@@ -12,16 +12,13 @@ from pathlib import Path
 from workspace import ROOT, pack_code
 
 CORE = ROOT / "src" / "motif" / "agent"
-BASELINE = ROOT / "scripts" / "shape_baseline.txt"
-BASELINE_CODES = frozenset({"MOT101", "MOT102"})
-CORE_CODES = BASELINE_CODES | {"MOT104", "MOT105", "MOT106", "MOT108"}
+CORE_CODES = frozenset({"MOT104", "MOT105", "MOT106", "MOT108"})
 PLAIN_NUMBERS = frozenset({0, 1, 2, 10, 100})
 MAX_TUPLE_ITEMS = 2
 MAX_STRING_STATES = 2
 MAX_LOOP_NAMES = 10
 MAX_CHAIN = 4
 NOQA = re.compile(r"#\s*noqa(?::\s*(?P<codes>[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*))?(?P<rest>.*)")
-REASON = re.compile(r"\s+--\s+\S")
 NUMBER_WORDS = frozenset(
     "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
     "fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy "
@@ -220,24 +217,22 @@ def findings(tree: ast.Module) -> Iterator[Finding]:
     yield from number_names(tree)
 
 
-def directives(source: str) -> dict[int, tuple[frozenset[str], str]]:
-    found: dict[int, tuple[frozenset[str], str]] = {}
+def directives(source: str) -> dict[int, frozenset[str]]:
+    found: dict[int, frozenset[str]] = {}
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
         match = NOQA.match(token.string) if token.type == tokenize.COMMENT else None
         if match is not None:
-            codes = frozenset(re.split(r"\s*,\s*", match.group("codes") or ""))
-            found[token.start[0]] = (codes, match.group("rest"))
+            found[token.start[0]] = frozenset(re.split(r"\s*,\s*", match.group("codes") or ""))
     return found
 
 
-def problems_in(path: Path) -> Iterator[str]:
+def problems_in(path: Path, codes: frozenset[str] | None = None) -> Iterator[str]:
     source = path.read_text(encoding="utf-8")
     noqa = directives(source)
-    for line, (_, rest) in sorted(noqa.items()):
-        if not REASON.match(rest):
-            yield f"{relative(path)}:{line}: MOT107 a noqa without a reason; add ' -- <reason>'"
     for finding in findings(ast.parse(source)):
-        if finding.code not in noqa.get(finding.line, (frozenset(), ""))[0]:
+        if (codes is None or finding.code in codes) and finding.code not in noqa.get(
+            finding.line, frozenset()
+        ):
             yield f"{relative(path)}:{finding.line}: {finding.code} {finding.message}"
 
 
@@ -246,72 +241,18 @@ def problems() -> list[str]:
     for directory in pack_code(ROOT):
         for path in sorted(directory.rglob("*.py")):
             found += problems_in(path)
-    return found + (core_problems(read_baseline()) if CORE.is_dir() else [])
-
-
-def core_findings(path: Path) -> Iterator[Finding]:
-    source = path.read_text(encoding="utf-8")
-    noqa = directives(source)
-    for finding in findings(ast.parse(source)):
-        allowed = noqa.get(finding.line, (frozenset(), ""))[0]
-        if finding.code in CORE_CODES and finding.code not in allowed:
-            yield finding
-
-
-def core_counts() -> dict[tuple[str, str], list[Finding]]:
-    counted: dict[tuple[str, str], list[Finding]] = {}
-    for path in sorted(CORE.rglob("*.py")):
-        for finding in core_findings(path):
-            counted.setdefault((relative(path), finding.code), []).append(finding)
-    return counted
-
-
-def read_baseline() -> dict[tuple[str, str], int]:
-    if not BASELINE.exists():
-        return {}
-    allowed: dict[tuple[str, str], int] = {}
-    for line in BASELINE.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            path, code, count = line.split()
-            allowed[(path, code)] = int(count)
-    return allowed
-
-
-def core_problems(allowed: dict[tuple[str, str], int]) -> list[str]:
-    found: list[str] = []
-    counted = core_counts()
-    for key in sorted(set(counted) | set(allowed)):
-        path, code = key
-        have, limit = counted.get(key, []), allowed.get(key, 0)
-        if len(have) > limit:
-            found += [f"{path}:{f.line}: {f.code} {f.message}" for f in have[limit:]]
-            if limit:
-                found.append(f"{path}: {code}: {len(have)} found; the baseline allows {limit}")
-        elif len(have) < limit:
-            found.append(
-                f"{relative(BASELINE)}: {path} {code} allows {limit} but {len(have)} remain; "
-                "run --write-baseline to lower it"
-            )
+    if CORE.is_dir():
+        for path in sorted(CORE.rglob("*.py")):
+            found += problems_in(path, CORE_CODES)
     return found
 
 
-def write_baseline() -> None:
-    lines = [
-        f"{path} {code} {len(have)}"
-        for (path, code), have in sorted(core_counts().items())
-        if code in BASELINE_CODES
-    ]
-    BASELINE.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
 def main() -> int:
-    if "--write-baseline" in sys.argv[1:]:
-        write_baseline()
     failures = problems()
     if not failures:
         print("ok  pack functions take options by keyword and keep numbers, state and cases named")
         if CORE.is_dir():
-            print(f"ok  core functions keep the shape rules; {relative(BASELINE)} lists older ones")
+            print("ok  core functions keep the state, branch and constant name rules")
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     return 1 if failures else 0

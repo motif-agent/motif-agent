@@ -127,7 +127,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
     - `_pack.py`: 주제 모듈이 `@pack.block`을 쓸 때 순환 import를 피하려고 Pack을 따로 정의하는 곳
   - 공개 모듈은 끝에 `__all__`을 두고, 비공개 모듈(`_walk.py`, `_archive.py`)은 `__all__`을 두지 않습니다.
   - 여러 팩이 쓰는 언어·나라와 무관한 코드(날짜 계산, 정규식 조각, 숫자 접기, 인자 검사)는 `packs/_shared/src/motif/packs/_shared/`에 한 벌만 두고, wheel에도 `motif.packs._shared` 하나로 들어갑니다 [CI]. 팩은 `pyproject.toml`에 `[tool.motif] shared = true`를 적고 `from motif.packs._shared import limits`처럼 가져옵니다. 선언하지 않은 팩은 import할 수 없습니다 [CI]. 공용 코드는 코어 API를 늘리지 않고, 어떤 팩도 import하지 않습니다 [CI]. 공용 코드의 테스트와 테스트 도우미는 `packs/_shared/tests/`에 두고, `uv run python scripts/check_shared.py --link`가 만드는 `tests/shared` 링크로 각 팩의 테스트와 함께 실행됩니다. `scripts/test_pack.py`는 공용 코드를 쓰는 팩의 커버리지 100%에 `motif.packs._shared`도 넣습니다.
-- 경고 기준(CI를 실패시키지 않음): 팩 모듈 300줄, 팩 `_tools.py` 150줄, 팩 안 한 폴더에 이름 앞부분이 다른 모듈·폴더 8종. 경고가 나오면 주제를 나누거나 영역 폴더로 묶습니다(10절).
+- 리뷰 기준: 팩 모듈 300줄, 팩 `_tools.py` 150줄, 팩 안 한 폴더에 이름 앞부분이 다른 모듈·폴더 8종을 넘으면 주제를 나누거나 영역 폴더로 묶습니다.
 - 함수가 50줄을 넘으면 나눌지 검토합니다. 인자가 6개를 넘으면 설정 객체로 묶습니다(팩 [CI] `PLR0913`, 3절).
 
 ### 1.5 모델과 외부 호출
@@ -186,7 +186,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 ## 3. 공개 API
 
 - 처리 대상은 위치 인자로, 옵션은 키워드 전용 인자(`*` 뒤)로 받습니다.
-  - 기본값이 있는 인자는 키워드 전용입니다 [CI] `MOT101`. 팩은 전부, 코어는 `scripts/shape_baseline.txt`의 기존 개수를 넘지 못합니다.
+  - 기본값이 있는 인자는 키워드 전용입니다. 팩은 [CI] `MOT101`, 코어는 리뷰로 봅니다(bool은 `FBT002`가 코어에도 적용).
   - bool 인자는 키워드 전용입니다 [CI] `FBT001`·`FBT002`. 코어의 `FBT001`은 `pyproject.toml`의 파일별 기준선까지만 허용합니다.
   - 위치 인자는 `ctx`를 포함해 4개 이하입니다 [CI] `PLR0917`(코어는 파일별 기준선). 인자는 모두 6개 이하입니다(팩 [CI] `PLR0913`).
 - 위치 전용 `/`는 함수를 받는 데코레이터와 래퍼(`ctx.delegate`, `run`/`arun`)에만 씁니다.
@@ -371,7 +371,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `Makefile`은 있는 폴더만 넘기고(`SOURCES`), 검사 스크립트는 코어나 팩이 없으면 그 쪽 규칙을 건너뜁니다(예: `check_shape`의 코어 기준선, `check_shared`).
   - 실제 팩을 데이터로 쓰는 저장소 테스트는 `packs/`가 없으면, 코어 소스를 데이터로 쓰는 테스트는 `src/`가 없으면 건너뜁니다. API 스냅샷은 소스가 있는 이름공간만 봅니다.
   - ruff는 설치된 쪽도 우리 코드로 보도록 `motif`를 first-party로 둡니다.
-  - 코어 전용: `scripts/bench_*`, `scripts/eval_recipes.py`, `scripts/shape_baseline.txt`와 그 테스트, `test_project_data_compatibility.py`, `test_project_quick_start.py`, `test_project_readme_examples.py`, `test_project_docs_recipes.py`, `test_project_ruff_baseline.py`. 팩 전용: `scripts/test_pack.py`, `scripts/new_pack.py`, `scripts/check_shared.py`, `docs/packs*.md`. 나머지 검사 스크립트와 그 테스트는 양쪽이 함께 씁니다.
+  - 코어 전용: `scripts/bench_*`, `scripts/eval_recipes.py`, `test_project_data_compatibility.py`, `test_project_quick_start.py`, `test_project_readme_examples.py`, `test_project_docs_recipes.py`, `test_project_ruff_baseline.py`. 팩 전용: `scripts/test_pack.py`, `scripts/new_pack.py`, `scripts/check_shared.py`, `docs/packs*.md`. 나머지 검사 스크립트와 그 테스트는 양쪽이 함께 씁니다.
   - 아직 한쪽에 묶인 것: 배포 검사(`check_dist.py`, `test_project_packaging.py`)는 `motif-agent` 배포본 하나를 전제로 합니다.
 - 이 저장소 밖의 팩은 자기 배포본을 만들고 `motif-agent>=V,<다음 메이저`처럼 범위로 의존합니다.
 
@@ -381,12 +381,10 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 변경 가능한 기본 인자와 흔한 버그 패턴을 쓰지 않습니다 [CI].
 - 상대 import를 쓰지 않습니다 [CI].
 - `print`를 쓰지 않습니다 [CI]. CLI, 앱 배너, trace, fork 보고, scripts, tests만 예외입니다.
-- 주석은 코드가 하는 일을 설명하지 않습니다. 이름과 구조로 설명합니다 [CI]. 허용하는 주석은 둘입니다.
-  - 도구 지시(`type:`, `noqa`, `pragma`, `fmt:`)
-  - 정확히 `# Why: `로 시작하는 이유 주석. 코드만 읽어서는 틀리게 이해하기 쉬운 이유(안전 논증, 불변식, 의도한 특이점)만 한두 줄로 적습니다. 바로 아래 줄에 `# `로 이어 쓸 수 있습니다. 코드를 다시 말하는 주석은 리뷰에서 지웁니다.
+- 주석은 코드가 하는 일을 설명하지 않습니다. 이름과 구조로 설명합니다. 주석으로 남긴 코드는 두지 않습니다 [CI] `ERA001`. 그 밖의 주석은 리뷰로 봅니다.
+  - 쓰는 주석은 코드만 읽어서는 틀리게 이해하기 쉬운 이유(안전 논증, 불변식, 의도한 특이점)이고, 관례로 `# Why: `로 시작합니다. 코드를 다시 말하는 주석은 리뷰에서 지웁니다.
     - 좋은 예: `# Why: DISPATCHED is durable before the call leaves, so a crash at any later point recovers as UNKNOWN (maybe executed)` — 순서를 바꾸면 안 되는 이유
     - 나쁜 예: `# Why: record DISPATCHED, then dispatch` — 코드가 하는 일의 반복
-  - 코어와 팩이 같은 규칙을 따릅니다.
 - `noqa`에는 코드와 사유를 적습니다(`# noqa: CODE -- 사유`) [CI]. 코어와 팩 모두 필수입니다. 사유는 그 예외가 왜 정당한지(예: "관측 실패는 기록만 하고 실행을 멈추지 않음", "검증 오류는 서명이 맞지 않는 것으로 봄")를 씁니다.
 - docstring은 한 줄입니다 [CI]. `_tools.py`만 예외입니다.
   - docstring에는 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 적습니다.
@@ -429,7 +427,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ## 13. 성장 기준
 
-구조는 커질 때 정한 자리로만 늘어납니다. 한 폴더에서 이름 앞부분이 다른 항목은 8종 안팎을 넘기지 않습니다(`tax.py`, `tax_rules.py`, `_tax/`는 한 종, CI 경고).
+구조는 커질 때 정한 자리로만 늘어납니다. 한 폴더에서 이름 앞부분이 다른 항목은 8종 안팎을 넘기지 않습니다(`tax.py`, `tax_rules.py`, `_tax/`는 한 종, 리뷰로 봄).
 
 | 상황 | 하는 일 |
 |---|---|
@@ -498,6 +496,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | 규칙 | 뜻 | 코어 `src` | 팩 소스 | `tests`, 팩 tests | `scripts` |
 |---|---|---|---|---|---|
 | `E`, `F`, `I`, `B`, `UP`, `N` | pycodestyle, pyflakes, import 순서, 버그 패턴, 최신 문법, PEP 8 이름(`N818` 제외) | ○ | ○ | ○ | ○ |
+| `ERA` | 주석으로 남긴 코드 | ○ | ○ | ○ | ○ |
 | `TID` | 상대 import 금지(`ban-relative-imports = "all"`) | ○ | ○ | ○ | ○ |
 | `T20` | `print` 금지 | ○(아래 4개 파일 제외) | ○ | - | - |
 | `BLE` | `except Exception` | ○ | ○ | - | ○ |
@@ -590,11 +589,12 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ### 14.6 `scripts/check_style.py`
 
+ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과 팩 모듈 크기·폴더 항목 수 경고는 0.4에서 뺐습니다. 주석으로 남긴 코드는 ruff `ERA001`이 잡고, 나머지는 리뷰로 봅니다.
+
 14.6·14.7과 `vulture`의 "팩 소스"는 팩마다의 `src/motif/packs/<팩>`과 공용 코드 `packs/_shared/src/motif/packs/_shared`입니다. `check_boundary`는 공용 코드에도 팩의 import 규칙을 적용하고, 공용 코드가 팩을 import하지 않는지 봅니다. `check_naming`은 공용 코드를 보지 않습니다. 공용 코드에는 공개 이름이 없습니다.
 
 | 규칙 | 범위 | 결과 |
 |---|---|---|
-| 주석 금지. 허용: `# noqa`, `# noqa: CODE[, CODE]`(+ ` -- 사유`), `# type: ignore[...]`, `# pragma: no cover`·`no branch`, `# fmt: off`·`on`·`skip`, 그리고 `# Why: `(대소문자, 공백까지 정확히)로 시작해 내용이 있는 주석과, 그 바로 아래 줄들에 혼자 있는 `# <내용>` 주석. 코드 없이 `# noqa -- 사유`만 쓰는 것은 안 됨. 이유 주석이 코드를 되풀이하지 않는지는 리뷰로 봄 | `src`, `scripts`, `tests`, `packs` 전체 | 실패 |
 | docstring은 한 줄(`_tools.py` 제외) | 코어 `src`, 팩 소스 | 실패 |
 | `noqa`에 ` -- 사유` | 코어 `src`, 팩 소스 | 실패 |
 | `raise ValueError`·`TypeError`·`SdkError`의 문자열 메시지가 실제 모듈 경로(`sdk/naming.py`, `packs/ko/text.py` 등) + `: `로 시작. `{MODULE}:`, `{BLOCK}:`, `{module}:`, `{self.module}:`, `{policy.module}:`, `{source_file}:`, 경로 문자열 상수도 인정 | 코어 `src`, 팩 소스 | 실패 |
@@ -610,8 +610,6 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | `json.loads`·`json.load`·`JSONDecoder`·`.json()` 금지(`core/digest.py`만 예외) | 코어 `src`, 팩 소스 | 실패 |
 | 대문자 모듈 상수에 dict·list·set(리터럴, 컴프리헨션, `dict()` 등) 금지. `MappingProxyType`, tuple, frozenset을 씀 | 코어 `src`, 팩 소스 | 실패 |
 | 테스트 파일 이름: 팩은 `test_<팩>_*.py`, 그 밖의 폴더는 `test_<바로 위 폴더>_*.py`. `tests/` 바로 아래 파일은 검사하지 않음 | `tests`, 팩 tests | 실패 |
-| `_tools.py` 150줄, 다른 모듈 300줄 초과 | 팩 소스 | 경고 |
-| 한 폴더에 이름 앞부분이 다른 모듈·폴더가 8종 초과(`tax.py`, `tax_rules.py`, `_tax/`는 한 종) | 팩 소스 | 경고 |
 
 ### 14.6.1 `scripts/check_rules.py`
 
@@ -624,7 +622,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ### 14.7 `scripts/check_shape.py`
 
-팩 소스는 모든 규칙을 따릅니다. 코어(`src/motif/agent`)는 `MOT104`·`MOT105`·`MOT106`·`MOT108`을 따르고, `MOT101`·`MOT102`는 `scripts/shape_baseline.txt`의 파일별 개수까지만 허용합니다(늘면 실패, 줄면 `--write-baseline`으로 낮추지 않으면 실패). `MOT103`(숫자)은 코어의 HTTP 상태 코드·바이트 크기 같은 값 때문에 팩에만 적용하고, `MOT107`은 코어에서 `check_style`의 `noqa` 사유 규칙이 대신합니다.
+팩 소스는 모든 규칙을 따릅니다. 코어(`src/motif/agent`)는 `MOT104`·`MOT105`·`MOT106`·`MOT108`만 따릅니다. `MOT101`·`MOT102`는 코어의 기존 공개 시그니처를 바꾸지 않고는 지킬 수 없어 기준선으로 묶어 두던 것을 없앴고, `MOT103`(숫자)은 코어의 HTTP 상태 코드·바이트 크기 같은 값 때문에 팩에만 적용합니다. `noqa`의 사유는 `check_style`이 코어와 팩 모두에서 봅니다.
 
 예외는 보고된 줄에 `# noqa: MOTnnn -- 사유`를 붙입니다. 코드 없는 `# noqa`는 MOT 규칙을 끄지 않습니다.
 
@@ -636,7 +634,6 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 | `MOT104` | 한 함수에서 같은 변수를 서로 다른 문자열 3개 이상과 비교함(`x in ("a", "b", "c")` 포함) |
 | `MOT105` | 루프 안에서 값이 바뀌는 이름이 10개 초과 |
 | `MOT106` | `if`/`elif` 사슬, 또는 `else` 없이 같은 값을 `x[...]`, `x.get(...)`, `"키" in x`로 시험하는 `if`가 5번 이상 이어짐 |
-| `MOT107` | `noqa`에 ` -- 사유`가 없음 |
 | `MOT108` | 숫자 값을 가진 대문자 상수의 이름이 숫자 낱말로만 됨(`TWELVE`, `ONE_HUNDRED`) |
 
 ### 14.8 `scripts/check_wording.py`

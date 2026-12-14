@@ -13,7 +13,7 @@ from motif.agent.core.effects.errors import (
     IllegalTransition,
     JournalUnavailable,
 )
-from motif.agent.core.effects.ids import GENERATION_SEPARATOR, call_effect_prefix, generation_id
+from motif.agent.core.effects.ids import GENERATION_SEPARATOR, call_run_key, generation_id
 from motif.agent.core.effects.journal import EffectMeta
 from motif.agent.core.effects.state import (
     DISCARDABLE_CALL_STATES,
@@ -68,7 +68,7 @@ ALTER TABLE agent_effects ADD COLUMN IF NOT EXISTS dispatch_deadline timestamptz
 UNFINISHED_VALUES = sorted(state.value for state in UNFINISHED_STATES)
 DISCARDABLE_VALUES = sorted(state.value for state in DISCARDABLE_CALL_STATES)
 SETTLED_CALLS_SQL = (
-    "SELECT effect_id FROM agent_effects WHERE left(effect_id, %s) = %s"
+    "SELECT effect_id FROM agent_effects WHERE effect_id = ANY(%s)"
     " AND state = ANY(%s) AND position(%s in effect_id) = 0"
     " AND NOT EXISTS (SELECT 1 FROM agent_effects AS later"
     " WHERE later.effect_id = agent_effects.effect_id || %s)"
@@ -153,6 +153,7 @@ class PostgresEffectJournal:
         self._connection: psycopg.Connection[Any] | None = None
         self._held: set[str] = set()
         self._held_lock = threading.Lock()
+        self._call_ids: dict[str, set[str]] = {}
         forking.track(self)
 
     @property
@@ -187,6 +188,10 @@ class PostgresEffectJournal:
 
         self._transaction(write)
         self._hold(effect_id, True)
+        run_key = call_run_key(effect_id)
+        if run_key is not None:
+            with self._held_lock:
+                self._call_ids.setdefault(run_key, set()).add(effect_id)
         self._keep_leases_renewed()
 
     def append(self, effect_id: str, state: EffectState) -> None:
@@ -279,14 +284,16 @@ class PostgresEffectJournal:
         return tuple(str(row[0]) for row in rows)
 
     def discard_settled_calls(self, run_key: str) -> int:
-        """Delete the settled per-call effects of ``run_key``; a retried one keeps its chain."""
-        prefix = call_effect_prefix(run_key)
+        """Delete settled per-call effects begun here for ``run_key``; a retry keeps its chain."""
+        with self._held_lock:
+            begun = sorted(self._call_ids.pop(run_key, ()))
+        if not begun:
+            return 0
         later = generation_id("", 1)
 
         def write(cursor: psycopg.Cursor[Any]) -> int:
             cursor.execute(
-                SETTLED_CALLS_SQL,
-                (len(prefix), prefix, DISCARDABLE_VALUES, GENERATION_SEPARATOR, later),
+                SETTLED_CALLS_SQL, (begun, DISCARDABLE_VALUES, GENERATION_SEPARATOR, later)
             )
             settled = [str(row[0]) for row in cursor.fetchall()]
             if not settled:
@@ -348,6 +355,7 @@ class PostgresEffectJournal:
         self._renewer = None
         self._renewal_stop = threading.Event()
         self._held = set()
+        self._call_ids = {}
         if self._owner_generated:
             self._owner_id = generated_owner_id()
 

@@ -237,3 +237,15 @@ def test_settled_calls_of_a_finished_run_are_deleted_and_the_rest_kept(dsn: str)
         assert journal.discard_settled_calls("run1") == 0
     finally:
         journal.close()
+
+
+def test_only_the_calls_this_journal_began_are_deleted(dsn: str) -> None:
+    first, second = journal_on(dsn, "a"), journal_on(dsn, "b")
+    try:
+        settled(first, "c:run1:parse:1", S.CONFIRMED)
+        assert second.discard_settled_calls("run1") == 0
+        assert first.state_of("c:run1:parse:1") is S.CONFIRMED
+        assert first.discard_settled_calls("run1") == 1
+    finally:
+        first.close()
+        second.close()

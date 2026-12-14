@@ -9,8 +9,11 @@ from motif.agent import App, Module, Pack
 from motif.agent.app import Permission
 from motif.agent.app import pack as pack_module
 from motif.agent.app.pack import ENTRY_POINTS, FoundPack, find_packs, load_pack
+from motif.agent.core.mediation.permission import StaticDirectory
+from motif.agent.core.mediation.principal import PrincipalRef
 from motif.agent.sdk import Context, SdkError
 from motif.agent.sdk.agents.nodes import node_spec_of
+from motif.agent.sdk.security.config import Protection
 
 
 def development() -> App:
@@ -321,7 +324,8 @@ def test_every_installed_pack_joins_a_secure_app_and_its_calls_leave_no_journal_
     tools = {
         ".".join(d.registered.route[1:]): d.registered for p in packs for d in p.declarations.tools
     }
-    permissions = tuple(Permission(*name.rsplit(".", 1)) for name in tools)
+    permissions = tuple(permission for pack in packs for permission in pack.permissions())
+    assert {f"{p.resource}.{p.action}" for p in permissions} == set(tools)
     arguments = secure_kwargs(tmp_path, permissions=permissions)
     journal = arguments["journal"]
     app = App.secure(**arguments, summary=False)
@@ -335,7 +339,38 @@ def test_every_installed_pack_joins_a_secure_app_and_its_calls_leave_no_journal_
     async def read(ctx: Context) -> tuple[Any, frozenset[str]]:
         return await ctx.tool(parse, "three"), ctx.effects_reached
 
+    report = app.runtime.security_report()
+    assert report.granted_permissions == frozenset(permissions)
+    detail = report.state_of(Protection.PERMISSION_POLICY).detail
+    assert f"grants {len(set(permissions))} routes in all" in detail
     value, effects = app.run(read, principal=TEST_PRINCIPAL)
     assert value["value"] == "3"
     assert len(effects) == 1
     assert all(journal.state_of(effect_id) is None for effect_id in effects)
+
+
+def test_a_pack_lists_the_permissions_its_tools_need() -> None:
+    ko = korean()
+
+    @ko.tool(name="number.parse", key_scope="call")
+    async def parse(text: str) -> int:
+        return 3
+
+    @ko.tool(name="number.format", key_scope="call")
+    async def format_(number: int) -> str:
+        return "삼"
+
+    both = (Permission("ko.number", "parse"), Permission("ko.number", "format"))
+    assert ko.permissions() == both
+    assert ko.permissions("number.format", "ko.number.format") == both[1:]
+    with pytest.raises(SdkError, match="'number.read' is not a tool of this pack"):
+        ko.permissions("number.read")
+
+
+def test_a_static_directory_lists_what_it_grants_in_every_tenant() -> None:
+    first, second = Permission("a", "read"), Permission("b", "write")
+    alice = PrincipalRef("user", "alice")
+    assert StaticDirectory({alice: frozenset({first})}).granted() == {first}
+    tenants = {"t1": {alice: frozenset({first})}, "t2": {alice: frozenset({second})}}
+    assert StaticDirectory(tenants=tenants).granted() == {first, second}
+    assert StaticDirectory().granted() == frozenset()

@@ -25,6 +25,7 @@ def build_security_report(facts: ProtectionFacts) -> SecurityReport:
         facts.policy_label,
         facts.policy_phase in DENYING_PHASES,
         facts.pending_revocations,
+        facts.granted_permissions,
     )
 
 
@@ -89,14 +90,19 @@ def _audit_state(facts: ProtectionFacts) -> ProtectionState:
 
 
 def _permission_detail(facts: ProtectionFacts) -> str:
+    granted = facts.granted_permissions
+    count = "" if granted is None else f"; the directory grants {len(granted)} routes in all"
     if facts.directory_isolates_tenants:
-        return "bundle policy and directory enforced; tenant isolation enforced by the directory"
+        return (
+            "bundle policy and directory enforced; tenant isolation enforced by the "
+            f"directory{count}"
+        )
     return (
         "bundle policy and directory enforced; the directory does not declare tenant "
         "isolation (permissions_for with tenant_scoped = True), so tenant isolation is not "
         "enforced by the directory (single-tenant semantics: a user "
         "id holds the same grants in every tenant; use StaticDirectory(tenants=...) for "
-        "multi-tenant deployments)"
+        f"multi-tenant deployments){count}"
     )
 
 

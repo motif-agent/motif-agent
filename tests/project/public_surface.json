@@ -1552,6 +1552,10 @@
  "motif.agent.core.effects.access": {
   "JournalAccess": [
    "journal:positional_or_keyword"
+  ],
+  "discard_settled_calls_off_loop": [
+   "journal:positional_or_keyword",
+   "run_key:positional_or_keyword"
   ]
  },
  "motif.agent.core.effects.dispatch": {
@@ -3306,6 +3310,7 @@
   "TailUnauthenticated": "callable"
  },
  "motif.agent.ext.storage.journal": {
+  "ARCHIVE_SUFFIX": "str",
   "DEFAULT_JOURNAL_MAX_BATCH": "int",
   "FileEffectJournal": [
    "path:positional_or_keyword",
@@ -4027,7 +4032,8 @@
    "policy_phase:positional_or_keyword",
    "policy_label:positional_or_keyword",
    "execution_denied:positional_or_keyword",
-   "pending_revocations:positional_or_keyword="
+   "pending_revocations:positional_or_keyword=",
+   "granted_permissions:positional_or_keyword="
   ],
   "Setting": [
    "name:positional_or_keyword",
@@ -4868,7 +4874,8 @@
    "audit_write_failures:positional_or_keyword",
    "audit_fail_closed:positional_or_keyword",
    "release_enforced:positional_or_keyword=",
-   "directory_isolates_tenants:positional_or_keyword="
+   "directory_isolates_tenants:positional_or_keyword=",
+   "granted_permissions:positional_or_keyword="
   ],
   "ProtectionState": [
    "protection:positional_or_keyword",
@@ -4937,7 +4944,8 @@
    "policy_phase:positional_or_keyword",
    "policy_label:positional_or_keyword",
    "execution_denied:positional_or_keyword",
-   "pending_revocations:positional_or_keyword="
+   "pending_revocations:positional_or_keyword=",
+   "granted_permissions:positional_or_keyword="
   ],
   "SigningPath": [
    "name:positional_or_keyword",

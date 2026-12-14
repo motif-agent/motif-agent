@@ -2,6 +2,7 @@ import os
 import sys
 import warnings
 from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
@@ -137,6 +138,7 @@ class SecurityReport:
     policy_label: str | None
     execution_denied: bool
     pending_revocations: frozenset[tuple[str, int]] = frozenset()
+    granted_permissions: frozenset[Permission] | None = None
 
     def state_of(self, protection: Protection) -> ProtectionState:
         for state in self.protections:
@@ -210,6 +212,17 @@ class SecurityConfig:
             "environment_requirements",
             MappingProxyType(dict(self.environment_requirements)),
         )
+
+
+def granted_permissions(directory: object) -> frozenset[Permission] | None:
+    """What the directory grants anyone, when it can list that (``granted()``), else None."""
+    listed = getattr(directory, "granted", None)
+    if not callable(listed):
+        return None
+    held = listed()
+    if not isinstance(held, AbstractSet) or not all(isinstance(p, Permission) for p in held):
+        fail("principal_directory", "granted() must return a set of Permission")
+    return frozenset(held)
 
 
 def fail(item: str, reason: str) -> NoReturn:
@@ -831,6 +844,7 @@ class ProtectionFacts:
     audit_fail_closed: bool
     release_enforced: bool = True
     directory_isolates_tenants: bool = False
+    granted_permissions: frozenset[Permission] | None = None
 
 
 class SecurityAssembly:
@@ -997,6 +1011,7 @@ class SecurityAssembly:
                 config.principal_directory is not None
                 and isolates_tenants(config.principal_directory)
             ),
+            granted_permissions=granted_permissions(config.principal_directory),
         )
 
     @property

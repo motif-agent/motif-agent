@@ -29,6 +29,34 @@ PACK_TEST_RULE = (
     "or the app API in motif.agent and motif.agent.app.pack"
 )
 DYNAMIC_IMPORTS = frozenset({"__import__", "import_module"})
+IO_GROUP = "integration"
+IO_MODULES = frozenset(
+    {
+        "aiohttp",
+        "ftplib",
+        "glob",
+        "http",
+        "httpx",
+        "mmap",
+        "os",
+        "pathlib",
+        "requests",
+        "shutil",
+        "smtplib",
+        "socket",
+        "sqlite3",
+        "ssl",
+        "subprocess",
+        "tempfile",
+        "urllib",
+        "urllib3",
+    }
+)
+PURE_SUBMODULES = frozenset({"urllib.parse"})
+PURE_TOOL_RULE = (
+    "a pack outside the integration group computes from its arguments only: its tools "
+    "declare key_scope='call' and it opens no file, socket or process"
+)
 LAYERS = {
     "language": 1,
     "locale": 2,
@@ -128,6 +156,35 @@ def pack_part_problems(path: Path, module: ast.Module, pack: str, *, tests: bool
             if not pack_part_allowed(source, name, tests=tests):
                 target = source if name is None else f"{source}.{name}"
                 yield f"{where}:{node.lineno}: pack {pack} imports {target}; {rule}"
+
+
+def io_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:
+    where = relative(path)
+    for line, name in imported(module):
+        parts = name.split(".")
+        dotted = {".".join(parts[: end + 1]) for end in range(len(parts))}
+        if parts[0] in IO_MODULES and not dotted & PURE_SUBMODULES:
+            yield f"{where}:{line}: pack {pack} imports {name}; {PURE_TOOL_RULE}"
+    for node in ast.walk(module):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id == "open":
+                yield f"{where}:{node.lineno}: pack {pack} calls open(); {PURE_TOOL_RULE}"
+
+
+def tool_scope_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:
+    where = relative(path)
+    for node in ast.walk(module):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            continue
+        keywords = {keyword.arg: keyword.value for keyword in node.keywords}
+        if node.func.attr != "tool" or "name" not in keywords:
+            continue
+        scope = keywords.get("key_scope")
+        if not (isinstance(scope, ast.Constant) and scope.value == "call"):
+            yield (
+                f"{where}:{node.lineno}: pack {pack} registers a tool without "
+                f"key_scope='call'; {PURE_TOOL_RULE}"
+            )
 
 
 def import_problems(
@@ -370,6 +427,9 @@ def problems() -> list[str]:
             found += pack_part_problems(path, module, project.name, tests=False)
             if project.group == "locale":
                 found += locale_problems(path, module)
+            if project.group != IO_GROUP:
+                found += io_problems(path, module, project.name)
+                found += tool_scope_problems(path, module, project.name)
         for path, module in modules(project.tests):
             found += pack_test_problems(path, module, project.name, allowed=allowed)
             found += public_problems(path, module, project.name)
@@ -385,6 +445,7 @@ def shared_problems(shared: Path) -> list[str]:
         found += import_problems(path, module, "_shared")
         found += public_problems(path, module, "_shared")
         found += pack_part_problems(path, module, "_shared", tests=False)
+        found += io_problems(path, module, "_shared")
     return found
 
 
@@ -395,6 +456,7 @@ def main() -> int:
         print("ok  core tests import no pack; packs import only lower layers they depend on")
         print("ok  packs import the core only from contracts, sdk, blocks, bridge and app.pack")
         print("ok  each part of motif.agent imports only lower parts")
+        print("ok  packs outside the integration group declare key_scope='call' and do no I/O")
         for where, allowed in {**ALLOWED, **ALLOWED_TESTS}.items():
             print(f"    allowed: {where}: {allowed.reason}")
         for (where, target), allowed in ALLOWED_UPWARD.items():

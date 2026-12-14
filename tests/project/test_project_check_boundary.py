@@ -449,3 +449,40 @@ def test_pack_tests_may_also_use_the_app_api(source: str) -> None:
 def test_pack_tests_do_not_import_the_kernel_or_the_rest_of_the_app(source: str) -> None:
     [reported] = checker.pack_part_problems(PACK_TEST_FILE, ast.parse(source), "ko", tests=True)
     assert reported.endswith(checker.PACK_TEST_RULE)
+
+
+@pytest.mark.parametrize(
+    ("source", "reported"),
+    [
+        ("import socket", 1),
+        ("import os.path", 1),
+        ("from pathlib import Path", 1),
+        ("from urllib.request import urlopen", 1),
+        ("data = open('x').read()", 1),
+        ("from urllib.parse import quote", 0),
+        ("from io import BytesIO", 0),
+        ("import zipfile", 0),
+    ],
+)
+def test_a_pack_outside_the_integration_group_does_no_io(source: str, reported: int) -> None:
+    found = list(checker.io_problems(PACK_FILE, ast.parse(source), "ko"))
+    assert len(found) == reported
+    assert all("opens no file, socket or process" in problem for problem in found)
+
+
+@pytest.mark.parametrize(
+    ("source", "reported"),
+    [
+        ('@ko.tool(name="number.parse")\ndef f(): ...', 1),
+        ('@ko.tool(name="number.parse", key_scope="run")\ndef f(): ...', 1),
+        ('@ko.tool(name="number.parse", key_scope="call")\ndef f(): ...', 0),
+        ('ko.tool(name="number.parse", key_scope="call")(f)', 0),
+        ("ko.block(role='ko.number.parse')(f)", 0),
+    ],
+)
+def test_a_pack_outside_the_integration_group_runs_each_tool_call_apart(
+    source: str, reported: int
+) -> None:
+    found = list(checker.tool_scope_problems(PACK_FILE, ast.parse(source), "ko"))
+    assert len(found) == reported
+    assert all("key_scope='call'" in problem for problem in found)

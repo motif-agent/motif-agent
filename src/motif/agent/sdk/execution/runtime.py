@@ -20,6 +20,7 @@ from motif.agent.core.assurance.release import ReleaseGate, ReleasePolicy
 from motif.agent.core.audit import AsyncAuditSink, AuditSink, EventObserver, TraceLink
 from motif.agent.core.checks import require_flag
 from motif.agent.core.digest import Snapshot
+from motif.agent.core.effects.access import discard_settled_calls_off_loop
 from motif.agent.core.effects.journal import EffectJournal, discard_settled_calls
 from motif.agent.core.effects.managed import ManagedEffect
 from motif.agent.core.effects.state import EffectState, RecoveryMode
@@ -577,6 +578,11 @@ class Runtime:
         self._runs.release(identity)
         discard_settled_calls(self._security.journal, identity.key)
 
+    async def _release_run(self, identity: RunIdentity) -> None:
+        """Like _unclaim_run, with a blocking journal's cleanup kept off the event loop."""
+        self._runs.release(identity)
+        await discard_settled_calls_off_loop(self._security.journal, identity.key)
+
     def suspended_runs(self) -> tuple[str, ...]:
         return self._runs.suspended_runs()
 
@@ -631,7 +637,7 @@ class Runtime:
             try:
                 await self._runs.close_resources(external_id)
             finally:
-                self._unclaim_run(identity)
+                await self._release_run(identity)
 
     def _opened_attributes(
         self, entry: str | None, attributes: Mapping[str, str] | None

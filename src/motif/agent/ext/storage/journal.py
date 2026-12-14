@@ -1,10 +1,12 @@
 import itertools
+import logging
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from motif.agent.core.checks import require_count
 from motif.agent.core.effects.errors import IllegalTransition
+from motif.agent.core.effects.ids import STABLE_RUN_MARK
 from motif.agent.core.effects.journal import EffectMeta, JournalWrite
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.state import EffectState, RecoveryMode
@@ -18,6 +20,9 @@ JOURNAL_ENTRY_FIELDS = frozenset({"kind", "effect_id", "state", "meta"})
 JOURNAL_BODY_FIELDS = CHAIN_FIELDS | JOURNAL_ENTRY_FIELDS
 JOURNAL_BATCH_KIND = "batch"
 JOURNAL_BATCH_FIELDS = CHAIN_FIELDS | {"kind", "entries"}
+JOURNAL_SNAPSHOT_KIND = "snapshot"
+JOURNAL_SNAPSHOT_FIELDS = JOURNAL_BATCH_FIELDS | {"prev_auth"}
+ARCHIVE_SUFFIX = ".archive"
 DEFAULT_JOURNAL_MAX_BATCH = 64
 SUPPORTED_RECOVERY_MODES = frozenset(mode.value for mode in RecoveryMode)
 JOURNAL_SPEC = ChainSpec(
@@ -71,12 +76,64 @@ class FileEffectJournal(ChainLog):
     ) -> None:
         self._max_batch = require_count(MODULE, "max_batch", max_batch, at_least=1)
         self._effects = InMemoryJournal()
+        self._snapshot_sequence: int | None = None
+        self._compacted_on_open = 0
         super().__init__(
             path,
             JOURNAL_SPEC,
             anchor=anchor,
             require_anchor=require_anchor,
         )
+        try:
+            self._compact_finished_calls()
+        except BaseException:
+            if not self._closed:
+                self._release()
+            raise
+
+    @property
+    def compacted_on_open(self) -> int:
+        """How many settled per-call effects of finished runs the open dropped from the file."""
+        return self._compacted_on_open
+
+    def _compact_finished_calls(self) -> None:
+        # Why: a per-call id that is not stable (no '=' run key) belongs to a run of an earlier
+        # process, which ended when that process did; nothing can look it up again, so its
+        # settled records only grow the file. Stable ids are what a resumed run looks up.
+        with self._mutating:
+            dropped = sum(
+                self._effects.discard_settled_calls(run_key)
+                for run_key in self._effects.call_run_keys()
+                if not run_key.startswith(STABLE_RUN_MARK)
+            )
+            if dropped == 0:
+                return
+            archive = self.path.with_name(f"{self.path.name}.{self._next_sequence}{ARCHIVE_SUFFIX}")
+            snapshot = {
+                "kind": JOURNAL_SNAPSHOT_KIND,
+                "entries": self._snapshot_entries(),
+                "prev_auth": self._last_auth,
+            }
+            try:
+                self._replace_with(snapshot, archive)
+            except OSError as error:
+                logging.getLogger(__name__).warning(
+                    "%s: %s: kept the file as it is; compacting it failed: %s",
+                    MODULE,
+                    self.path,
+                    error,
+                )
+                return
+            self._compacted_on_open = dropped
+
+    def _snapshot_entries(self) -> list[dict[str, Any]]:
+        entries: list[dict[str, Any]] = []
+        for effect_id in self._effects.effect_ids():
+            history = self._effects.history(effect_id)
+            meta = self._effects.meta_of(effect_id)
+            entries.append(_entry_of(JournalWrite(effect_id, history[0], meta)))
+            entries.extend(_entry_of(JournalWrite(effect_id, state)) for state in history[1:])
+        return entries
 
     @property
     def max_batch(self) -> int:
@@ -162,40 +219,80 @@ class FileEffectJournal(ChainLog):
             return self._effects.discard_settled_calls(run_key)
 
     def _record_shapes(self) -> tuple[frozenset[str], ...]:
-        return (JOURNAL_BODY_FIELDS, JOURNAL_BATCH_FIELDS)
+        return (JOURNAL_BODY_FIELDS, JOURNAL_BATCH_FIELDS, JOURNAL_SNAPSHOT_FIELDS)
 
     def _body_fields_of(self, record: Mapping[str, Any]) -> frozenset[str]:
-        if record.get("kind") == JOURNAL_BATCH_KIND:
+        kind = record.get("kind")
+        if kind == JOURNAL_BATCH_KIND:
             return JOURNAL_BATCH_FIELDS
+        if kind == JOURNAL_SNAPSHOT_KIND:
+            return JOURNAL_SNAPSHOT_FIELDS
         return JOURNAL_BODY_FIELDS
 
-    def _apply_replayed(self, body: Mapping[str, Any]) -> None:
-        if body["kind"] != JOURNAL_BATCH_KIND:
-            self._apply_entry(body)
-            return
-        entries = body["entries"]
-        if not isinstance(entries, list) or len(entries) < 2:
-            raise ValueError(f"{MODULE}: batch must carry at least two entries")
-        for entry in entries:
-            if not isinstance(entry, dict) or set(entry) != JOURNAL_ENTRY_FIELDS:
-                raise ValueError(f"{MODULE}: batch entry has unexpected fields")
-            self._apply_entry(entry)
+    def _chain_base_of(self, record: Mapping[str, Any]) -> tuple[object, object, object] | None:
+        if record.get("kind") != JOURNAL_SNAPSHOT_KIND:
+            return None
+        sequence = record.get("seq")
+        self._snapshot_sequence = sequence if type(sequence) is int else None
+        return sequence, record.get("prev"), record.get("prev_auth")
 
-    def _apply_entry(self, entry: Mapping[str, Any]) -> None:
-        effect_id = entry["effect_id"]
-        if not isinstance(effect_id, str):
-            raise ValueError(f"{MODULE}: effect id is not a string")
-        state = EffectState(entry["state"])
-        if entry["kind"] == "begin":
-            if state is not EffectState.INTENT_RECORDED:
-                raise ValueError(f"{MODULE}: begin must record the intent state")
-            self._effects.begin(effect_id, decode_meta(entry["meta"]))
-        elif entry["kind"] == "append":
-            if entry["meta"] is not None:
-                raise ValueError(f"{MODULE}: append must not carry meta")
-            self._effects.append(effect_id, state)
-        else:
-            raise ValueError(f"{MODULE}: unknown record kind")
+    def _check_replacement(self, body: Mapping[str, Any]) -> None:
+        rebuilt = InMemoryJournal()
+        for entry in _entries_of(body, minimum=0):
+            _apply_entry_to(rebuilt, entry)
+        held = self._effects
+        same = rebuilt.effect_ids() == held.effect_ids() and all(
+            rebuilt.history(effect_id) == held.history(effect_id)
+            and rebuilt.meta_of(effect_id) == held.meta_of(effect_id)
+            for effect_id in held.effect_ids()
+        )
+        if not same:
+            raise JOURNAL_SPEC.errors.corrupt(
+                f"{MODULE}: {self.path}: the compacted journal does not hold the same effects"
+            )
+
+    def _apply_replayed(self, body: Mapping[str, Any]) -> None:
+        kind = body["kind"]
+        if kind == JOURNAL_SNAPSHOT_KIND:
+            if body["seq"] != self._snapshot_sequence:
+                raise ValueError(f"{MODULE}: a snapshot may only open the file")
+            for entry in _entries_of(body, minimum=0):
+                _apply_entry_to(self._effects, entry)
+            return
+        if kind != JOURNAL_BATCH_KIND:
+            _apply_entry_to(self._effects, body)
+            return
+        for entry in _entries_of(body, minimum=2):
+            _apply_entry_to(self._effects, entry)
+
+
+def _entries_of(body: Mapping[str, Any], *, minimum: int) -> list[Mapping[str, Any]]:
+    entries = body["entries"]
+    if not isinstance(entries, list):
+        raise ValueError(f"{MODULE}: {body['kind']} entries are not a list")
+    if len(entries) < minimum:
+        raise ValueError(f"{MODULE}: batch must carry at least two entries")
+    for entry in entries:
+        if not isinstance(entry, dict) or set(entry) != JOURNAL_ENTRY_FIELDS:
+            raise ValueError(f"{MODULE}: {body['kind']} entry has unexpected fields")
+    return entries
+
+
+def _apply_entry_to(effects: InMemoryJournal, entry: Mapping[str, Any]) -> None:
+    effect_id = entry["effect_id"]
+    if not isinstance(effect_id, str):
+        raise ValueError(f"{MODULE}: effect id is not a string")
+    state = EffectState(entry["state"])
+    if entry["kind"] == "begin":
+        if state is not EffectState.INTENT_RECORDED:
+            raise ValueError(f"{MODULE}: begin must record the intent state")
+        effects.begin(effect_id, decode_meta(entry["meta"]))
+    elif entry["kind"] == "append":
+        if entry["meta"] is not None:
+            raise ValueError(f"{MODULE}: append must not carry meta")
+        effects.append(effect_id, state)
+    else:
+        raise ValueError(f"{MODULE}: unknown record kind")
 
 
 def _entry_of(write: JournalWrite) -> dict[str, Any]:
@@ -208,6 +305,7 @@ def _entry_of(write: JournalWrite) -> dict[str, Any]:
 
 
 __all__ = [
+    "ARCHIVE_SUFFIX",
     "DEFAULT_JOURNAL_MAX_BATCH",
     "JOURNAL_SPEC",
     "FileEffectJournal",

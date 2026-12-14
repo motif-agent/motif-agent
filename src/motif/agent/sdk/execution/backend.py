@@ -271,7 +271,7 @@ class NativeBackend:
             run = await _run_agent(agent, request, context, self._closing_seconds)
             return await _close_run(context, run)
         finally:
-            self._runtime._unclaim_run(identity)
+            await self._runtime._release_run(identity)
 
     async def resume(self, run_id: str) -> ExecutionResult:
         raise UnsupportedOperation(
@@ -582,7 +582,7 @@ class JournaledBackend:
             self._store.save(replace(stored, state=RunState(result.status.value), result=result))
             return result
         finally:
-            self._runtime._unclaim_run(record.identity)
+            await self._runtime._release_run(record.identity)
 
 
 __all__ = [

@@ -57,6 +57,11 @@ class StaticDirectory:
     def tenant_scoped(self) -> bool:
         return self._tenants is not None
 
+    def granted(self) -> frozenset[Permission]:
+        """Every permission any principal holds in any tenant."""
+        tables = [self._grants, *(self._tenants or {}).values()]
+        return frozenset().union(*(held for table in tables for held in table.values()))
+
     def permissions_of(self, principal: PrincipalRef) -> frozenset[Permission]:
         if self._tenants is not None:
             return frozenset()

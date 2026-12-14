@@ -648,3 +648,25 @@ def test_a_trailing_newline_does_not_pass_as_a_record_key_or_a_head_hash(tmp_pat
     with pytest.raises(ValueError, match="head hash is not lowercase sha256 hex"):
         anchor.record(1, "a" * 64 + "\n")
     assert anchor.load() is None
+
+
+def test_a_file_journal_forgets_settled_calls_in_memory_and_the_file_keeps_them(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "effects.journal"
+    journal = FileEffectJournal(path)
+    for effect_id, last in (("c:run1:parse:1", EffectState.CONFIRMED), ("c:run1:parse:2", None)):
+        journal.begin(effect_id, META)
+        journal.append(effect_id, EffectState.AUTHORIZED)
+        journal.append(effect_id, EffectState.DISPATCHED)
+        if last is not None:
+            journal.append(effect_id, last)
+    lines = path.read_bytes().count(b"\n")
+    assert journal.discard_settled_calls("run1") == 1
+    assert journal.state_of("c:run1:parse:1") is None
+    assert journal.state_of("c:run1:parse:2") is EffectState.DISPATCHED
+    assert path.read_bytes().count(b"\n") == lines
+    journal.close()
+    reopened = FileEffectJournal(path)
+    assert reopened.state_of("c:run1:parse:1") is EffectState.CONFIRMED
+    reopened.close()

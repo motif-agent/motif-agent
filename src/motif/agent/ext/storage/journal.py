@@ -156,6 +156,11 @@ class FileEffectJournal(ChainLog):
     def unfinished(self) -> tuple[str, ...]:
         return self._effects.unfinished()
 
+    def discard_settled_calls(self, run_key: str) -> int:
+        """Forget the settled per-call effects of ``run_key`` in memory; the file keeps them."""
+        with self._mutating:
+            return self._effects.discard_settled_calls(run_key)
+
     def _record_shapes(self) -> tuple[frozenset[str], ...]:
         return (JOURNAL_BODY_FIELDS, JOURNAL_BATCH_FIELDS)
 

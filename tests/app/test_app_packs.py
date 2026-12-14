@@ -1,9 +1,12 @@
 from importlib.metadata import EntryPoint
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from app_support import TEST_PRINCIPAL, secure_kwargs
 from motif.agent import App, Module, Pack
+from motif.agent.app import Permission
 from motif.agent.app import pack as pack_module
 from motif.agent.app.pack import ENTRY_POINTS, FoundPack, find_packs, load_pack
 from motif.agent.sdk import Context, SdkError
@@ -292,3 +295,47 @@ def test_a_refused_extension_leaves_the_base_open() -> None:
         return flows
 
     assert len(base.declarations.tools) == 2
+
+
+def installed_packs() -> list[Pack]:
+    packs = [load_pack(found) for found in find_packs()]
+    if not packs:
+        pytest.skip("no pack is installed")
+    return packs
+
+
+def test_every_installed_pack_tool_declares_how_its_effects_are_told_apart() -> None:
+    unkeyed = [
+        declaration.label
+        for pack in installed_packs()
+        for declaration in pack.declarations.tools
+        if not declaration.keyed
+    ]
+    assert unkeyed == []
+
+
+def test_every_installed_pack_joins_a_secure_app_and_its_calls_leave_no_journal_records(
+    tmp_path: Path,
+) -> None:
+    packs = installed_packs()
+    tools = {
+        ".".join(d.registered.route[1:]): d.registered for p in packs for d in p.declarations.tools
+    }
+    permissions = tuple(Permission(*name.rsplit(".", 1)) for name in tools)
+    arguments = secure_kwargs(tmp_path, permissions=permissions)
+    journal = arguments["journal"]
+    app = App.secure(**arguments, summary=False)
+    for pack in packs:
+        app.include(pack)
+    parse = tools.get("en.number.parse")
+    if parse is None:
+        pytest.skip("the en pack is not installed")
+
+    @app.agent
+    async def read(ctx: Context) -> tuple[Any, frozenset[str]]:
+        return await ctx.tool(parse, "three"), ctx.effects_reached
+
+    value, effects = app.run(read, principal=TEST_PRINCIPAL)
+    assert value["value"] == "3"
+    assert len(effects) == 1
+    assert all(journal.state_of(effect_id) is None for effect_id in effects)

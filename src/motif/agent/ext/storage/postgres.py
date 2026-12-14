@@ -13,8 +13,10 @@ from motif.agent.core.effects.errors import (
     IllegalTransition,
     JournalUnavailable,
 )
+from motif.agent.core.effects.ids import GENERATION_SEPARATOR, call_effect_prefix, generation_id
 from motif.agent.core.effects.journal import EffectMeta
 from motif.agent.core.effects.state import (
+    DISCARDABLE_CALL_STATES,
     LEGAL_TRANSITIONS,
     UNFINISHED_STATES,
     EffectState,
@@ -64,6 +66,14 @@ CREATE TABLE IF NOT EXISTS agent_effect_transitions (
 ALTER TABLE agent_effects ADD COLUMN IF NOT EXISTS dispatch_deadline timestamptz;
 """
 UNFINISHED_VALUES = sorted(state.value for state in UNFINISHED_STATES)
+DISCARDABLE_VALUES = sorted(state.value for state in DISCARDABLE_CALL_STATES)
+SETTLED_CALLS_SQL = (
+    "SELECT effect_id FROM agent_effects WHERE left(effect_id, %s) = %s"
+    " AND state = ANY(%s) AND position(%s in effect_id) = 0"
+    " AND NOT EXISTS (SELECT 1 FROM agent_effects AS later"
+    " WHERE later.effect_id = agent_effects.effect_id || %s)"
+    " FOR UPDATE"
+)
 
 
 def generated_owner_id() -> str:
@@ -267,6 +277,34 @@ class PostgresEffectJournal:
             (UNFINISHED_VALUES, self._max_listed),
         )
         return tuple(str(row[0]) for row in rows)
+
+    def discard_settled_calls(self, run_key: str) -> int:
+        """Delete the settled per-call effects of ``run_key``; a retried one keeps its chain."""
+        prefix = call_effect_prefix(run_key)
+        later = generation_id("", 1)
+
+        def write(cursor: psycopg.Cursor[Any]) -> int:
+            cursor.execute(
+                SETTLED_CALLS_SQL,
+                (len(prefix), prefix, DISCARDABLE_VALUES, GENERATION_SEPARATOR, later),
+            )
+            settled = [str(row[0]) for row in cursor.fetchall()]
+            if not settled:
+                return 0
+            cursor.execute(
+                "DELETE FROM agent_effect_transitions WHERE effect_id = ANY(%s)", (settled,)
+            )
+            cursor.execute("DELETE FROM agent_effects WHERE effect_id = ANY(%s)", (settled,))
+            return int(cursor.rowcount)
+
+        try:
+            return self._transaction(write)
+        except JournalUnavailable as error:
+            # Why: the run has ended either way; records left behind are only extra rows.
+            logging.getLogger(__name__).warning(
+                "%s: discard_settled_calls: kept the records of '%s': %s", MODULE, run_key, error
+            )
+            return 0
 
     def dispatch_settled(self, effect_id: str) -> bool:
         row = self._one(

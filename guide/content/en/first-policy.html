@@ -3,9 +3,23 @@
 <h2 id="scope">Declare a call scope</h2>
 <p>Save this as <code>first_policy.py</code> in the same directory as <a href="#getting-started/run">first_agent.py</a>.</p>
 <div class="snip"><div class="snip-head"><span>first_policy.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%FIRST_POLICY_CODE%%</code></pre></div>
+<table><thead><tr><th scope="col">Code</th><th scope="col">What happens</th></tr></thead><tbody>
+<tr><th scope="row"><code>app.model("local", …)</code><br><code>app.model("backup", …)</code></th><td>Registers two routes backed by the same local function. Registration makes a route callable. It does not let any agent use it.</td></tr>
+<tr><th scope="row"><code>calls=[(OperationKind.MODEL_CALL, "local", MODEL_ACTION)]</code></th><td>Declares the only route the <code>answer</code> agent may use.</td></tr>
+<tr><th scope="row"><code>ctx.model(route, …)</code></th><td>Asks the runtime to mediate the call. With <code>route="backup"</code> the call falls outside the declared scope.</td></tr>
+<tr><th scope="row"><code>except MediationDenied</code></th><td>Catches the denial. <code>app.arun</code> raises it, so the denied run never reaches <code>ctx.release</code>.</td></tr>
+</tbody></table>
 <h2 id="compare">Compare the two calls</h2>
 <pre class="code" data-language="bash" tabindex="0"><code>python first_policy.py</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>release refunds
 out-of-scope call denied</code></pre>
+<p>The second line comes from <code>MediationDenied</code>. Its <code>reason</code> attribute is <code>node_scope</code>: the route is registered, but the agent did not declare it in <code>calls=</code>. The <code>backup</code> model function is never called. A route with no registered model or adapter fails with <code>unregistered_operation</code> instead. <a href="#ts/denials">Denial reasons</a> lists the other values.</p>
 <p>A route is a tuple of operation kind, resource and action. For <code>ctx.model("local", …)</code>, use <code>(OperationKind.MODEL_CALL, "local", MODEL_ACTION)</code>. <code>MODEL_ACTION</code> is <code>"complete"</code>. In SECURE posture, the route also needs authorization under the active policy and principal grants.</p>
+<h2 id="widen">Widen the scope</h2>
+<p>Add the second route to the declaration and run the script again.</p>
+<pre class="code" data-language="python" tabindex="0"><code>@app.agent(calls=[
+    (OperationKind.MODEL_CALL, "local", MODEL_ACTION),
+    (OperationKind.MODEL_CALL, "backup", MODEL_ACTION),
+])</code></pre>
+<p>Both calls now pass the scope check. The script prints only <code>release refunds</code> because the second run raises no exception. Restore the single route before you continue.</p>
 <p>Next, <a href="#first-verification">require a check on the value returned by the allowed call</a>.</p>

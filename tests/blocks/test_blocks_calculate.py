@@ -151,6 +151,11 @@ def test_evaluate_refuses_overlong_and_deeply_nested_expressions() -> None:
         ("x + 1", {"x": "10000000000000000000000000000"}),
         ("-x * 3", {"x": Decimal("0.12345678901234567890123456789")}),
         ("0.12345678901234567890123456789 - 1", {}),
+        ("x + 1 / 1", {"x": "1234567890123456789012345678901"}),
+        ("x * (2 / 2)", {"x": "1234567890123456789012345678901"}),
+        ("x + 0 ** 1", {"x": "1234567890123456789012345678901"}),
+        ("(x + 1) / 1", {"x": "1234567890123456789012345678901"}),
+        ("-x + 0", {"x": "1234567890123456789012345678901"}),
     ],
 )
 def test_evaluate_refuses_sums_and_products_it_would_have_to_round(
@@ -170,6 +175,27 @@ def test_evaluate_rounds_only_where_it_divides_or_raises() -> None:
     )
     assert str(evaluate("1 / 3 + 1000", {})) == "1000.333333333333333333333333"
     assert str(evaluate("x / 4", {"x": wide})) == "2500000000000000000000000000"
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ("-x", "-1234567890123456789012345678901"),
+        ("--x", "1234567890123456789012345678901"),
+        ("+x", "1234567890123456789012345678901"),
+        ("-(-x)", "1234567890123456789012345678901"),
+        ("abs(-x)", "1234567890123456789012345678901"),
+    ],
+)
+def test_evaluate_negates_a_wide_number_exactly(expression: str, expected: str) -> None:
+    assert str(evaluate(expression, {"x": "1234567890123456789012345678901"})) == expected
+
+
+def test_evaluate_rounds_a_sum_only_when_an_operand_was_already_rounded() -> None:
+    wide = {"x": "1234567890123456789012345678901"}
+    assert str(evaluate("x / 1", wide)) == "1.234567890123456789012345679E+30"
+    assert str(evaluate("x + 1 / 3", wide)) == "1.234567890123456789012345679E+30"
+    assert str(evaluate("-(1 / 3) * 3", {})) == "-0.9999999999999999999999999999"
 
 
 def test_evaluate_refuses_a_non_string_expression() -> None:

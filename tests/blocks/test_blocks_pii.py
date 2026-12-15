@@ -21,6 +21,12 @@ def masked(text: str) -> str:
         ("3782 ", ""),
         ("3782.", ""),
         ("1234-567890-", ""),
+        ("é", ""),
+        ("é.", "é@"),
+        ("1234 \u2013 ", ""),
+        ("1234  /  ", ""),
+        ("1234   ", ""),
+        ("4111_", ""),
     ],
 )
 def test_default_patterns_scan_a_long_blob_in_linear_time(piece: str, prefix: str) -> None:
@@ -36,7 +42,7 @@ def test_default_patterns_scan_a_long_blob_in_linear_time(piece: str, prefix: st
         ("a@b.co", "[email]"),
         ("user.name+tag@example.co.kr", "[email]"),
         ("메일은 hong@example.com 입니다", "메일은 [email] 입니다"),
-        ("홍길동hong@example.com", "홍길동[email]"),
+        ("홍길동hong@example.com", "[email]"),
         ("<hong@example.com>", "<[email]>"),
         ("(hong@example.com),", "([email]),"),
         ("mailto:hong@example.com", "mailto:[email]"),
@@ -91,6 +97,45 @@ def test_default_patterns_find_pii_of_any_country(text: str, expected: str) -> N
     ],
 )
 def test_the_default_card_pattern_follows_groupings_and_the_luhn_check_not_issuers(
+    text: str, expected: str
+) -> None:
+    assert masked(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("mail josé@example.com now", "mail [email] now"),
+        ("mail jöhn.smith@example.com", "mail [email]"),
+        ("mail jo\u0308hn.smith@example.com", "mail [email]"),
+        ("홍길동@example.co.kr", "[email]"),
+        ("Ünïcödé.ñame+tag@example.org,", "[email],"),
+    ],
+)
+def test_the_default_email_pattern_masks_a_whole_unicode_local_part(
+    text: str, expected: str
+) -> None:
+    assert masked(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("card 4111  1111 1111 1111", "card [card_number]"),
+        ("card 4111\u20131111\u20131111\u20131111", "card [card_number]"),
+        ("card 4111\u20141111\u20141111\u20141111", "card [card_number]"),
+        ("card 4111 - 1111 - 1111 - 1111", "card [card_number]"),
+        ("card 4111/1111/1111/1111", "card [card_number]"),
+        ("card 4111_1111_1111_1111", "card [card_number]"),
+        ("card 3782\u2013822463\u201310005", "card [card_number]"),
+        ("card 1234/5678/9012/3456", "card 1234/5678/9012/3456"),
+        ("card 1234  5678  9012  3456", "card 1234  5678  9012  3456"),
+        ("card 1234_5678_9012_3456", "card 1234_5678_9012_3456"),
+        ("card 4111    1111 1111 1111", "card 4111    1111 1111 1111"),
+        ("card 4111 -- 1111 -- 1111 -- 1111", "card 4111 -- 1111 -- 1111 -- 1111"),
+    ],
+)
+def test_the_default_card_pattern_accepts_other_separators_when_luhn_passes(
     text: str, expected: str
 ) -> None:
     assert masked(text) == expected

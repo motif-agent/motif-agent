@@ -13,12 +13,16 @@ MODULE = "blocks/pii/service.py"
 type Patterns = Mapping[str, Sequence[str]]
 
 DEFAULT_MASK = "[{kind}]"
-EMAIL = (r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}",)
+EMAIL_LOCAL = r"[\w.%+\-\u0300-\u036f]"
+EMAIL = (rf"(?<!{EMAIL_LOCAL}){EMAIL_LOCAL}+@(?:[\w-]+\.)+[A-Za-z]{{2,}}",)
+CARD_PAD = r"[ \t\u00a0\u3000]{0,2}"
+CARD_SEPARATOR = rf"(?:{CARD_PAD}[-./_\u2010-\u2015\u2212\uff0d\uff0f]{CARD_PAD}|\s{{1,3}})"
 CARD_NUMBER = (
     r"(?<![0-9])(?:[0-9]{13,19}"
-    r"|[0-9]{4}(?:[-.\s][0-9]{4}){3}(?:[-.\s][0-9]{3})?"
-    r"|[0-9]{4}[-.\s][0-9]{6}[-.\s][0-9]{4,5})(?![0-9])",
+    rf"|[0-9]{{4}}(?:{CARD_SEPARATOR}[0-9]{{4}}){{3}}(?:{CARD_SEPARATOR}[0-9]{{3}})?"
+    rf"|[0-9]{{4}}{CARD_SEPARATOR}[0-9]{{6}}{CARD_SEPARATOR}[0-9]{{4,5}})(?![0-9])",
 )
+PLAIN_GROUPING = r"[0-9]+(?:[-.\s][0-9]+)*"
 CARD_KIND = "card_number"
 DEFAULT_PATTERNS: Patterns = MappingProxyType({"email": EMAIL, CARD_KIND: CARD_NUMBER})
 LUHN_DOUBLED = (0, 2, 4, 6, 8, 1, 3, 5, 7, 9)
@@ -81,10 +85,12 @@ def passes_luhn(digits: str) -> bool:
 
 
 def is_finding(kind: str, matched: str) -> bool:
-    """A card_number written as digits alone must pass the Luhn check; grouped ones need not."""
-    if not matched or kind != CARD_KIND or not (matched.isascii() and matched.isdigit()):
+    """A card_number needs Luhn unless grouped by single hyphens, dots or whitespace."""
+    if not matched or kind != CARD_KIND:
         return bool(matched)
-    return passes_luhn(matched)
+    if not matched.isdigit() and re.fullmatch(PLAIN_GROUPING, matched):
+        return True
+    return passes_luhn("".join(ch for ch in matched if ch in string.digits))
 
 
 def detect(text: str, patterns: Patterns) -> tuple[PiiFinding, ...]:

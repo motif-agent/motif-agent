@@ -534,6 +534,11 @@ PACK_TEST_FILE = ROOT / "packs" / "language" / "ko" / "tests" / "test_example.py
         ("from motif.agent import App", "motif.agent.App"),
         ("from motif.agent.app.pack import find_packs", "motif.agent.app.pack.find_packs"),
         ("from motif.agent.ext.fileio import read_bytes", "motif.agent.ext.fileio.read_bytes"),
+        (
+            "from motif.agent.sdk.execution.runtime import Runtime",
+            "motif.agent.sdk.execution.runtime.Runtime",
+        ),
+        ("from motif.agent.bridge import mediation", "motif.agent.bridge.mediation"),
     ],
 )
 def test_a_pack_imports_the_core_only_from_the_pack_parts(source: str, target: str) -> None:
@@ -550,6 +555,8 @@ def test_a_pack_may_import_contracts_sdk_blocks_bridge_and_pack() -> None:
         "from motif.agent.sdk import Context, json_value\n"
         "from motif.agent.blocks import date as dates\n"
         "import motif.agent.bridge.transport\n"
+        "from motif.agent.bridge import http\n"
+        "from motif.agent.sdk.testing import ToolHarness\n"
         "from motif.agent.app.pack import Pack\n"
     )
     assert list(checker.pack_part_problems(PACK_FILE, ast.parse(source), "ko", tests=False)) == []

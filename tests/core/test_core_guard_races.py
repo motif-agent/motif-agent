@@ -1,4 +1,6 @@
 import asyncio
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -94,3 +96,91 @@ async def test_a_guard_added_late_that_allows_lets_the_call_through() -> None:
     assert await kernel.execute(permit.permit_id, PAYLOAD) == b"{}"
     assert late == ["checked"]
     assert calls == ["called"]
+
+
+async def test_a_policy_change_while_a_guard_waits_refuses_the_dispatch() -> None:
+    calls: list[str] = []
+    kernel, _, operation = setup(calls)
+
+    async def reloading_guard(op: Operation) -> None:
+        await asyncio.sleep(0)
+        kernel.set_policy_version("policy-2")
+
+    kernel.add_execution_guard(reloading_guard)
+    permit = kernel.authorize(operation)
+    with pytest.raises(MediationDenied) as denied:
+        await kernel.execute(permit.permit_id, PAYLOAD)
+    assert denied.value.reason is RefusalReason.BINDING_CHANGED
+    assert calls == []
+
+
+async def test_an_adapter_swapped_while_a_guard_waits_is_not_called() -> None:
+    calls: list[str] = []
+    kernel, _, operation = setup(calls)
+
+    async def replacement(content: bytes, op: Operation) -> bytes:
+        calls.append("replacement")
+        return b"{}"
+
+    async def swapping_guard(op: Operation) -> None:
+        await asyncio.sleep(0)
+        kernel.replace_adapter(ROUTE, replacement, "adapter-2")
+
+    kernel.add_execution_guard(swapping_guard)
+    permit = kernel.authorize(operation)
+    with pytest.raises(MediationDenied) as denied:
+        await kernel.execute(permit.permit_id, PAYLOAD)
+    assert denied.value.reason is RefusalReason.BINDING_CHANGED
+    assert calls == []
+
+
+async def test_one_permit_dispatches_once_under_concurrent_executors() -> None:
+    calls: list[str] = []
+    kernel, _, operation = setup(calls)
+    permit = kernel.authorize(operation)
+
+    async def attempt() -> str:
+        try:
+            await kernel.execute(permit.permit_id, PAYLOAD)
+        except MediationDenied as denied:
+            return str(denied.reason)
+        return "dispatched"
+
+    outcomes = await asyncio.gather(*(attempt() for _ in range(8)))
+    assert outcomes.count("dispatched") == 1
+    assert outcomes.count(str(RefusalReason.PERMIT_UNKNOWN_OR_CONSUMED)) == 7
+    assert calls == ["called"]
+
+
+def test_threads_racing_a_policy_change_never_dispatch_a_stale_permit() -> None:
+    calls: list[str] = []
+    kernel, _, operation = setup(calls)
+    permits = [kernel.authorize(operation).permit_id for _ in range(64)]
+    start = threading.Barrier(9)
+
+    def dispatch(chunk: list[str]) -> list[str]:
+        start.wait()
+        outcomes = []
+        for permit_id in chunk:
+            try:
+                asyncio.run(kernel.execute(permit_id, PAYLOAD))
+            except MediationDenied as denied:
+                outcomes.append(str(denied.reason))
+            else:
+                outcomes.append("dispatched")
+        return outcomes
+
+    def reload() -> None:
+        start.wait()
+        kernel.set_policy_version("policy-2")
+
+    with ThreadPoolExecutor(max_workers=9) as pool:
+        futures = [pool.submit(dispatch, permits[index::8]) for index in range(8)]
+        pool.submit(reload).result()
+        outcomes = [outcome for future in futures for outcome in future.result()]
+    assert len(outcomes) == len(permits)
+    assert set(outcomes) <= {"dispatched", str(RefusalReason.BINDING_CHANGED)}
+    assert outcomes.count("dispatched") == len(calls)
+    fresh = kernel.authorize(operation)
+    asyncio.run(kernel.execute(fresh.permit_id, PAYLOAD))
+    assert len(calls) == outcomes.count("dispatched") + 1

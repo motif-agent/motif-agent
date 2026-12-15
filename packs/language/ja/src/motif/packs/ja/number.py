@@ -35,6 +35,7 @@ APPROXIMATE = (*WORDS_BEFORE, ROUGHLY)
 APPROXIMATE_AFTER = ("余り", "あまり", "前後", "程度", "ほど", "くらい", "ぐらい", "余", "強", "弱")
 LEVEL_GRADES = ("強", "弱")
 GRADED_LEVELS = ("震度",)
+GRADE_WINDOW = len(GRADED_LEVELS[0]) + 1
 AGREEMENT_FIRST = "予契節規要制集婚公条誓解確特違盟先成協密締旧新"
 APPROXIMATE_BEFORE = re.compile(
     rf"(?:{one_of(WORDS_BEFORE)}|(?<![{AGREEMENT_FIRST}]){ROUGHLY})\s?$"
@@ -149,9 +150,8 @@ def _counted(plain: str, end: int) -> bool:
 
 def _hedged_after(plain: str, start: int, end: int) -> bool:
     """Whether 程度 or 余り follows the number, directly or after its counter."""
-    if plain.startswith(LEVEL_GRADES, end) and plain[max(0, start - 3) : start].rstrip().endswith(
-        GRADED_LEVELS
-    ):
+    graded = plain[max(0, start - GRADE_WINDOW) : start].rstrip().endswith(GRADED_LEVELS)
+    if graded and plain.startswith(LEVEL_GRADES, end):
         return False
     return plain.startswith(APPROXIMATE_AFTER, end) or bool(HEDGE_AFTER_COUNTER.match(plain, end))
 

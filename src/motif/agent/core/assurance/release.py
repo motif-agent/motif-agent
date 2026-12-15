@@ -41,6 +41,13 @@ _WITHHOLDING_PRIORITY = (
 )
 
 _ALL_METHODS = frozenset(VerificationMethod)
+SHORTFALL_REASON_PREFIXES = (
+    "failed:",
+    "unknown:",
+    "missing_receipt:",
+    "insufficient_assurance:",
+    "human_review:",
+)
 
 
 @dataclass(frozen=True)
@@ -162,8 +169,15 @@ def _remembered(
     return found[key]
 
 
+def _ranked(unmet: _Unmet) -> tuple[int, bool, str]:
+    # Within one decision a forged or mismatched receipt outranks a verification shortfall, so
+    # an unenforced release, which lets shortfalls through, never lets it through by sorting.
+    shortfall = unmet.reason.startswith(SHORTFALL_REASON_PREFIXES)
+    return _WITHHOLDING_PRIORITY.index(unmet.decision), shortfall, unmet.reason
+
+
 def _strongest(unmet: Sequence[_Unmet]) -> _Unmet:
-    return min(unmet, key=lambda u: (_WITHHOLDING_PRIORITY.index(u.decision), u.reason))
+    return min(unmet, key=_ranked)
 
 
 ForgeryObserver = Callable[[Receipt, str], None]
@@ -448,6 +462,7 @@ __all__ = [
     "ReleaseResult",
     "Requirement",
     "RequirementNode",
+    "SHORTFALL_REASON_PREFIXES",
     "SetRejectionObserver",
     "UNAUTHENTICATED_REASON_PREFIX",
     "dimensions_of",

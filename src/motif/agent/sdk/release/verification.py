@@ -9,7 +9,12 @@ from motif.agent.core.assurance.receipt import (
     Verifier,
     context_digest_of,
 )
-from motif.agent.core.assurance.release import ReleaseDecision, ReleasePolicy, ReleaseResult
+from motif.agent.core.assurance.release import (
+    SHORTFALL_REASON_PREFIXES,
+    ReleaseDecision,
+    ReleasePolicy,
+    ReleaseResult,
+)
 from motif.agent.core.digest import Snapshot
 from motif.agent.sdk.security.config import ReleaseBasis
 
@@ -20,13 +25,6 @@ RELEASE_TARGET = "release"
 POLICY_CHANGED = "policy_changed"
 RELEASE_POLICY_UNAVAILABLE = "release_policy_unavailable"
 UNENFORCED_REASON_PREFIX = "unenforced:"
-SHORTFALL_REASON_PREFIXES = (
-    "failed:",
-    "unknown:",
-    "missing_receipt:",
-    "insufficient_assurance:",
-    "human_review:",
-)
 MAX_RELEASE_EVALUATIONS = 3
 
 type VerifierIdentity = tuple[str, str, str]

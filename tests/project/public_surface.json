@@ -1331,6 +1331,7 @@
    "max_age:positional_or_keyword="
   ],
   "RequirementNode": "UnionType",
+  "SHORTFALL_REASON_PREFIXES": "tuple",
   "SetRejectionObserver": "GenericAlias",
   "UNAUTHENTICATED_REASON_PREFIX": "str",
   "dimensions_of": [

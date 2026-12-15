@@ -89,7 +89,7 @@ block None
 
 ## 기존 에이전트에 적용하기
 
-기존 출력은 `OutputGate`로 검증하세요. 권한 확인이 필요한 호출은 실행 컨텍스트나 SDK 브리지로 연결할 수 있습니다. 직접 SDK를 호출하는 경로와 결과 전달은 앱이 담당합니다. [통합 가이드](https://motif-agent.github.io/motif-doc/#a1) · [런타임 경계](https://motif-agent.github.io/motif-doc/#c1) · [운영 설정](https://motif-agent.github.io/motif-doc/#quickstart)
+기존 출력은 `OutputGate`로 검증하세요. 권한 확인이 필요한 호출은 실행 컨텍스트나 SDK 브리지로 연결할 수 있습니다. 직접 SDK를 호출하는 경로와 결과 전달은 앱이 담당합니다. [통합 가이드](https://motif-agent.github.io/motif-doc/#integration) · [런타임 경계](https://motif-agent.github.io/motif-doc/#architecture) · [운영 설정](https://motif-agent.github.io/motif-doc/#production)
 
 ## 프로젝트 참여
 

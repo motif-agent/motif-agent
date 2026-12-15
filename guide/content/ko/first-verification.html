@@ -24,11 +24,11 @@ block failed:answer.present None</code></pre>
 <tr><th scope="row"><code>Verdict</code> 또는 <code>VerificationResult</code></th><td>반환한 그대로 사용</td><td><code>Verdict.UNKNOWN</code>과 허용되지 않은 <code>Verdict.NOT_APPLICABLE</code>은 <code>unknown:&lt;차원&gt;</code> 사유로 보류</td></tr>
 <tr><th scope="row">그 밖의 값이나 예외</th><td>판정 불가. 오류는 로그에 남습니다.</td><td><code>abstain</code>, 사유 <code>unknown:&lt;차원&gt;</code></td></tr>
 </tbody></table>
-<p>어떤 규칙이 실패했는지 호출자가 알아야 한다면 짧은 진단 코드 문자열을 돌려주세요. 판정별 대처는 <a href="#c4/decisions">송출 결정 처리하기</a>에, 다른 사유 값은 <a href="#ts/release-reasons">송출 사유</a>에 정리되어 있습니다.</p>
+<p>어떤 규칙이 실패했는지 호출자가 알아야 한다면 짧은 진단 코드 문자열을 돌려주세요. 판정별 대처는 <a href="#verification/decisions">송출 결정 처리하기</a>에, 다른 사유 값은 <a href="#troubleshooting/release-reasons">송출 사유</a>에 정리되어 있습니다.</p>
 <h2 id="next">프로젝트에 적용하기</h2>
 <ul>
-<li><code>OutputGate</code>로 <a href="#a1/output">기존 워크플로의 결과를 검사합니다</a>.</li>
-<li><a href="#a1/fastapi">FastAPI에서 송출 판정을 반영한 응답</a>을 반환합니다.</li>
-<li>출처를 확인하는 검사에는 <a href="#c4/evidence">근거를 첨부합니다</a>.</li>
-<li>인증된 운영 요청을 처리하려면 <a href="#quickstart">SECURE 런타임을 구성합니다</a>.</li>
+<li><code>OutputGate</code>로 <a href="#integration/output">기존 워크플로의 결과를 검사합니다</a>.</li>
+<li><a href="#integration/fastapi">FastAPI에서 송출 판정을 반영한 응답</a>을 반환합니다.</li>
+<li>출처를 확인하는 검사에는 <a href="#verification/evidence">근거를 첨부합니다</a>.</li>
+<li>인증된 운영 요청을 처리하려면 <a href="#production">SECURE 런타임을 구성합니다</a>.</li>
 </ul>

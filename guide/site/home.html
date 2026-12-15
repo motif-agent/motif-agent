@@ -12,7 +12,7 @@
       </button>
       <nav id="home-navigation" class="home-nav" aria-label="Primary" data-ko-label="주 메뉴">
         <a href="#getting-started" data-ko="문서">Documentation</a>
-        <a href="#c1" data-ko="런타임">Runtime</a>
+        <a href="#architecture" data-ko="런타임">Runtime</a>
         <a href="https://github.com/motif-agent/motif-agent">GitHub <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
         <a class="home-button solid" href="#home-start"><span data-ko="시작하기">Get started</span> <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
       </nav>
@@ -31,7 +31,7 @@
       <p class="home-lede" data-ko="Motif는 Python 에이전트를 위한 계약 기반 런타임입니다. 에이전트가 호출할 작업을 등록하고, 애플리케이션이 결과를 전달하기 전에 통과해야 할 검사를 지정할 수 있습니다.">Motif is a contract-based runtime for Python agents. Register the operations your agent can call, then define the checks a result needs before your application delivers it.</p>
       <div class="home-actions">
         <a class="home-button solid" href="#home-start"><span data-ko="시작하기">Get started</span> <span aria-hidden="true">→</span></a>
-        <a class="home-button outline" href="#c1"><span data-ko="런타임 살펴보기">Explore the runtime</span> <span aria-hidden="true">↗</span></a>
+        <a class="home-button outline" href="#architecture"><span data-ko="런타임 살펴보기">Explore the runtime</span> <span aria-hidden="true">↗</span></a>
       </div>
     </section>
 
@@ -53,20 +53,20 @@
     <section class="home-section" aria-labelledby="home-guarantees">
       <h2 id="home-guarantees" data-ko="런타임이 제어하는 것"><span data-ko="런타임이 제어하는 것">What the runtime controls</span></h2>
       <dl class="home-contracts">
-        <div><dt>Permit</dt><dd data-ko="중재 호출에는 승인된 요청에 연결된 일회용 Permit이 필요합니다.">A mediated call runs only with a single-use Permit bound to the request that was authorized.</dd><dd><a href="#c2" data-ko="Permit과 커널 ↗">Permit and the kernel ↗</a></dd></div>
-        <div><dt data-ko="효과 저널">Effect Journal</dt><dd data-ko="저널을 사용하는 도구는 호출 전에 실행 의도를 기록합니다. 결과가 불확실하면 복구 절차를 따릅니다.">Journaled tools record intent before dispatch. Uncertain outcomes require recovery.</dd><dd><a href="#c3" data-ko="효과 저널 ↗">Effect Journal ↗</a></dd></div>
-        <div><dt>Receipt</dt><dd data-ko="Receipt는 검증 판정을 후보 결과와 검증 맥락에 연결합니다.">A receipt binds a verifier verdict to the candidate and its verification context.</dd><dd><a href="#c4" data-ko="검증과 Receipt ↗">Verification and Receipt ↗</a></dd></div>
-        <div><dt data-ko="송출 게이트">Release Gate</dt><dd data-ko="강제 모드에서는 후보 결과가 활성 송출 정책을 충족해야 전달할 수 있습니다.">In enforcement mode the gate releases a candidate when it meets the active release policy.</dd><dd><a href="#c5" data-ko="송출 게이트 ↗">Release Gate ↗</a></dd></div>
+        <div><dt>Permit</dt><dd data-ko="중재 호출에는 승인된 요청에 연결된 일회용 Permit이 필요합니다.">A mediated call runs only with a single-use Permit bound to the request that was authorized.</dd><dd><a href="#mediation" data-ko="Permit과 커널 ↗">Permit and the kernel ↗</a></dd></div>
+        <div><dt data-ko="효과 저널">Effect Journal</dt><dd data-ko="저널을 사용하는 도구는 호출 전에 실행 의도를 기록합니다. 결과가 불확실하면 복구 절차를 따릅니다.">Journaled tools record intent before dispatch. Uncertain outcomes require recovery.</dd><dd><a href="#effects" data-ko="효과 저널 ↗">Effect Journal ↗</a></dd></div>
+        <div><dt>Receipt</dt><dd data-ko="Receipt는 검증 판정을 후보 결과와 검증 맥락에 연결합니다.">A receipt binds a verifier verdict to the candidate and its verification context.</dd><dd><a href="#verification" data-ko="검증과 Receipt ↗">Verification and Receipt ↗</a></dd></div>
+        <div><dt data-ko="송출 게이트">Release Gate</dt><dd data-ko="강제 모드에서는 후보 결과가 활성 송출 정책을 충족해야 전달할 수 있습니다.">In enforcement mode the gate releases a candidate when it meets the active release policy.</dd><dd><a href="#verification/decisions" data-ko="송출 게이트 ↗">Release Gate ↗</a></dd></div>
         <div><dt data-ko="감사">Audit</dt><dd data-ko="감사 이벤트에는 Motif의 호출 승인, 검증, 송출 판정이 기록됩니다.">Audit events report what Motif authorized, verified, and decided.</dd><dd><a href="#audit" data-ko="감사 이벤트 ↗">Audit events ↗</a></dd></div>
       </dl>
-      <p class="home-note"><span data-ko="애플리케이션에서 중재할 호출과 필수 검증 차원을 선택합니다. 런타임을 거치지 않는 SDK 및 HTTP 호출도 애플리케이션이 관리합니다.">The application chooses which calls to mediate and which verification dimensions to require. Direct SDK or HTTP calls outside the runtime remain under application control.</span> <a class="home-text-link" href="#c1/boundaries" data-ko="런타임의 적용 범위 ↗">Runtime boundaries ↗</a></p>
+      <p class="home-note"><span data-ko="애플리케이션에서 중재할 호출과 필수 검증 차원을 선택합니다. 런타임을 거치지 않는 SDK 및 HTTP 호출도 애플리케이션이 관리합니다.">The application chooses which calls to mediate and which verification dimensions to require. Direct SDK or HTTP calls outside the runtime remain under application control.</span> <a class="home-text-link" href="#architecture/boundaries" data-ko="런타임의 적용 범위 ↗">Runtime boundaries ↗</a></p>
     </section>
 
     <section class="home-section home-developer" id="home-start" tabindex="-1" aria-labelledby="home-python">
       <div>
         <p class="home-kicker" data-ko="시작하기">Getting started</p>
         <h2 id="home-python" data-ko="첫 에이전트 실행하기"><span data-ko="첫 에이전트 실행하기">Run your first agent</span></h2>
-        <p data-ko="일반 Python 함수를 모델 어댑터로 사용합니다. 검증기가 후보 답변을 검사하면 런타임이 송출 여부를 결정합니다.">Use a plain Python function as the model adapter. A verifier checks the proposed answer, and the runtime makes the release decision.</p>
+        <p data-ko="일반 Python 함수를 모델로 등록하고, 에이전트가 호출할 수 있는 경로와 송출 전에 통과해야 할 검사를 선언합니다. 빈 답변은 송출되지 않습니다.">Register a plain Python function as the model, then declare the route the agent may call and the check its answer must pass. The empty answer is withheld.</p>
         <p class="home-note" data-ko="Linux 또는 macOS에서 Python 3.12 이상을 사용합니다. 가상 환경에 설치하세요.">Python 3.12+ on Linux or macOS. Use a virtual environment for the installation.</p>
         <pre class="home-install" data-language="bash"><code>python -m pip install motif-agent==0.4.0
 python demo.py</code></pre>
@@ -86,10 +86,10 @@ python demo.py</code></pre>
       <h2 id="home-docs-title" data-ko="런타임 알아보기"><span data-ko="런타임 알아보기">Understand the runtime.</span></h2>
       <nav class="home-doc-links" aria-label="Documentation entry points" data-ko-label="문서 바로가기">
         <a href="#getting-started"><strong><span data-ko="시작하기">Get Started</span> <span aria-hidden="true">↗</span></strong><span data-ko="로컬 에이전트를 실행하고 호출 범위와 결과를 확인합니다.">Run a local agent, restrict calls, and check its output.</span></a>
-        <a href="#a1"><strong><span data-ko="연동">Integration</span> <span aria-hidden="true">↗</span></strong><span data-ko="기존 코드에 송출 검사를 추가하거나 호출을 중재합니다.">Add a release check or manage calls in existing code.</span></a>
-        <a href="#c1"><strong><span data-ko="런타임">Runtime</span> <span aria-hidden="true">↗</span></strong><span data-ko="호출과 효과, 송출이 처리되는 원리를 살펴봅니다.">How calls, effects, and releases are decided.</span></a>
-        <a href="#quickstart"><strong><span data-ko="운영">Operations</span> <span aria-hidden="true">↗</span></strong><span data-ko="신원, 정책, 준비 상태, 저장소를 구성합니다.">Configure identity, policy, readiness, and storage.</span></a>
-        <a href="#d1"><strong><span data-ko="레퍼런스">Reference</span> <span aria-hidden="true">↗</span></strong><span data-ko="Python API와 기본값, 결과 타입을 찾아봅니다.">Find Python entry points, defaults, and result types.</span></a>
+        <a href="#integration"><strong><span data-ko="연동">Integration</span> <span aria-hidden="true">↗</span></strong><span data-ko="기존 코드에 송출 검사를 추가하거나 호출을 중재합니다.">Add a release check or manage calls in existing code.</span></a>
+        <a href="#architecture"><strong><span data-ko="런타임">Runtime</span> <span aria-hidden="true">↗</span></strong><span data-ko="호출과 효과, 송출이 처리되는 원리를 살펴봅니다.">How calls, effects, and releases are decided.</span></a>
+        <a href="#production"><strong><span data-ko="운영">Operations</span> <span aria-hidden="true">↗</span></strong><span data-ko="신원, 정책, 준비 상태, 저장소를 구성합니다.">Configure identity, policy, readiness, and storage.</span></a>
+        <a href="#api"><strong><span data-ko="레퍼런스">Reference</span> <span aria-hidden="true">↗</span></strong><span data-ko="Python API와 기본값, 결과 타입을 찾아봅니다.">Find Python entry points, defaults, and result types.</span></a>
       </nav>
     </section>
 
@@ -98,7 +98,7 @@ python demo.py</code></pre>
   <footer class="home-footer">
     <div class="home-wrap home-footer-inner">
       <a class="home-brand" href="#home">motif-agent</a>
-      <nav aria-label="Project links" data-ko-label="프로젝트 링크"><a href="#getting-started" data-ko="문서">Documentation</a><a href="#c1" data-ko="런타임">Runtime</a><a href="https://github.com/motif-agent/motif-agent">GitHub</a><a href="https://github.com/motif-agent/motif-doc/blob/main/LICENSE" aria-label="Documentation license, Apache 2.0" data-ko-label="문서 라이선스 Apache 2.0" data-ko="문서 라이선스">Docs license</a></nav>
+      <nav aria-label="Project links" data-ko-label="프로젝트 링크"><a href="#getting-started" data-ko="문서">Documentation</a><a href="#architecture" data-ko="런타임">Runtime</a><a href="https://github.com/motif-agent/motif-agent">GitHub</a><a href="https://github.com/motif-agent/motif-doc/blob/main/LICENSE" aria-label="Documentation license, Apache 2.0" data-ko-label="문서 라이선스 Apache 2.0" data-ko="문서 라이선스">Docs license</a></nav>
       <span class="home-kicker" data-ko="v0.4.0 가이드">Guide for v0.4.0</span>
     </div>
   </footer>

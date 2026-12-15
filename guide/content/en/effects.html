@@ -44,4 +44,4 @@ async def record_ticket() -&gt; None:
 <li>Use <code>ctx.retry</code> for a recorded <code>failed</code> effect, or for an <code>unknown</code> idempotent-key effect after its dispatch deadline. The provider must actually deduplicate that key.</li>
 <li>For an uncertain effect without a safe retry, check the provider and record the verified outcome with <code>runtime.resolve_effect</code>. A live dispatch deadline can prevent a <code>failed</code> resolution.</li>
 </ol>
-<p>Resolution records a decision and performs no external action. Keep access to this API behind your operator authorization. A journal cannot make an arbitrary provider call exactly-once. Choose a <a href="#quickstart/storage">journal suited to your worker topology</a>.</p>
+<p>Resolution records a decision and performs no external action. Keep access to this API behind your operator authorization. A journal cannot make an arbitrary provider call exactly-once. Choose a <a href="#production/storage">journal suited to your worker topology</a>.</p>

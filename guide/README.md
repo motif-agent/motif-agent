@@ -21,7 +21,7 @@ python3 guide/site/build.py
 python3 -m http.server 8000 --directory _site
 ```
 
-Open `http://localhost:8000/#getting-started`. For an offline view, open `guide/index.html` directly. The guide uses `#page/section` links such as `#c1/boundaries`. Choose section IDs in both language files and add a catalog alias when moving a linked page.
+Open `http://localhost:8000/#getting-started`. For an offline view, open `guide/index.html` directly. The guide uses `#page/section` links such as `#architecture/boundaries`. Choose section IDs in both language files and add a catalog alias when moving a linked page.
 
 Diagrams inherit the site theme and keep their node sizes on small screens by scrolling inside the figure. To write the standalone light and dark SVGs used by the README into `.github/assets`, run this from `guide/generator`. `--check` reports when they differ.
 

@@ -18,7 +18,7 @@ App.secure(*, policy=None, principals=None, keys=None, audit=None, journal=None,
 <tr><th scope="row"><code>banner / summary</code></th><td><code>bool</code><br><code>True</code></td><td><code>banner</code>는 stderr의 개발 모드 안내를, <code>summary</code>는 송출 값이 포함될 수 있는 실행 요약을 제어합니다. 민감한 결과를 다루는 서비스에서는 <code>summary=False</code>를 사용하세요.</td></tr>
 <tr><th scope="row"><code>trace</code></th><td><code>bool | path | TracerProvider | None</code><br><code>Development: True; SECURE: None</code></td><td>개발 환경의 <code>True</code>는 필요한 의존성이 있을 때 파일 추적을 자동으로 설정합니다. 경로로 스팬 파일을 지정하거나 <code>False</code>로 끌 수 있습니다. SECURE에서 추적하려면 프로바이더를 전달합니다.</td></tr>
 </tbody></table>
-<p>위 개발용 설정은 모두 선택 사항입니다. SECURE에 필요한 <a href="#quickstart/configure">정책, 서명 키, 신원, 저장소 설정</a>은 운영 가이드를 참고하세요. <code>runtime_options</code>와 SECURE의 <code>security_options</code>에는 매핑을 전달할 수 있으며 기본값은 <code>None</code>입니다. <code>runtime_options</code>에서 <code>audit</code>, <code>journal</code>, <code>security</code>처럼 App이 관리하는 설정을 넘기면 <code>SdkError</code>가 발생합니다.</p>
+<p>위 개발용 설정은 모두 선택 사항입니다. SECURE에 필요한 <a href="#production/configure">정책, 서명 키, 신원, 저장소 설정</a>은 운영 가이드를 참고하세요. <code>runtime_options</code>와 SECURE의 <code>security_options</code>에는 매핑을 전달할 수 있으며 기본값은 <code>None</code>입니다. <code>runtime_options</code>에서 <code>audit</code>, <code>journal</code>, <code>security</code>처럼 App이 관리하는 설정을 넘기면 <code>SdkError</code>가 발생합니다.</p>
 <h2 id="runtime">Runtime.development 직접 구성하기</h2>
 <pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime
 Runtime.development(*, models=None, providers=(), agents=(), registered=(),

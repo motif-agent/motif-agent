@@ -24,11 +24,11 @@ block failed:answer.present None</code></pre>
 <tr><th scope="row"><code>Verdict</code> or <code>VerificationResult</code></th><td>Used as returned</td><td><code>Verdict.UNKNOWN</code> and an unaccepted <code>Verdict.NOT_APPLICABLE</code> abstain with <code>unknown:&lt;dimension&gt;</code></td></tr>
 <tr><th scope="row">Any other value, or an exception</th><td>Undecided. The error is logged.</td><td><code>abstain</code>, reason <code>unknown:&lt;dimension&gt;</code></td></tr>
 </tbody></table>
-<p>Return a short diagnostic string when the caller needs to know which rule failed. <a href="#c4/decisions">Handle a release decision</a> describes what to do for each decision, and <a href="#ts/release-reasons">release reasons</a> lists the other reason values.</p>
+<p>Return a short diagnostic string when the caller needs to know which rule failed. <a href="#verification/decisions">Handle a release decision</a> describes what to do for each decision, and <a href="#troubleshooting/release-reasons">release reasons</a> lists the other reason values.</p>
 <h2 id="next">Apply Motif to your project</h2>
 <ul>
-<li><a href="#a1/output">Check the output of an existing workflow</a> with <code>OutputGate</code>.</li>
-<li><a href="#a1/fastapi">Return a gated response from FastAPI</a>.</li>
-<li><a href="#c4/evidence">Attach evidence</a> when a check depends on source documents.</li>
-<li><a href="#quickstart">Configure a SECURE runtime</a> for authenticated production requests.</li>
+<li><a href="#integration/output">Check the output of an existing workflow</a> with <code>OutputGate</code>.</li>
+<li><a href="#integration/fastapi">Return a gated response from FastAPI</a>.</li>
+<li><a href="#verification/evidence">Attach evidence</a> when a check depends on source documents.</li>
+<li><a href="#production">Configure a SECURE runtime</a> for authenticated production requests.</li>
 </ul>

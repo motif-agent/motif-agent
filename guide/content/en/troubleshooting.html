@@ -3,23 +3,23 @@
 <h2 id="reasons">Match the symptom to a recovery action</h2>
 <table><thead><tr><th scope="col">Error or reason</th><th scope="col">When it occurs</th><th scope="col">What to do</th></tr></thead><tbody>
 <tr><th scope="row"><code>unregistered_operation</code></th><td>No adapter matches the managed route.</td><td>Compare kind, resource and action with registration.</td></tr>
-<tr><th scope="row"><code>MediationDenied</code></th><td>Registration, scope or an authorization rule prevents dispatch.</td><td>Inspect <code>reason</code> and correct the route or grant. See <a href="#ts/denials">denial reasons</a>.</td></tr>
+<tr><th scope="row"><code>MediationDenied</code></th><td>Registration, scope or an authorization rule prevents dispatch.</td><td>Inspect <code>reason</code> and correct the route or grant. See <a href="#troubleshooting/denials">denial reasons</a>.</td></tr>
 <tr><th scope="row"><code>failed:&lt;dimension&gt;</code></th><td>A required verification fails.</td><td>Read diagnostics and evaluate a corrected candidate.</td></tr>
 <tr><th scope="row"><code>audit_unavailable</code></th><td>A required audit write fails.</td><td>Check sink readiness and permissions. If a tool may have run, consult its journal before retrying.</td></tr>
 <tr><th scope="row"><code>RunIdActive</code></th><td>The ID is active or suspended.</td><td>Use a new run ID for an independent execution. Keep the effect ID for the same business operation.</td></tr>
 <tr><th scope="row"><code>RunCapacityExceeded</code></th><td>A run or suspension limit is reached.</td><td>Wait for capacity or adjust <a href="#configuration/capacity">runtime limits</a>.</td></tr>
 <tr><th scope="row"><code>RuntimeClosed</code></th><td>The runtime refuses new work during or after shutdown.</td><td>Route new requests to a ready instance.</td></tr>
-<tr><th scope="row"><code>EffectIdConflict</code></th><td>An effect is already recorded or a retry is unsafe.</td><td>Inspect <a href="#c3/recovery">the current journal state</a>.</td></tr>
+<tr><th scope="row"><code>EffectIdConflict</code></th><td>An effect is already recorded or a retry is unsafe.</td><td>Inspect <a href="#effects/recovery">the current journal state</a>.</td></tr>
 </tbody></table>
 
 <h2 id="denials">Read a denial reason</h2>
 <p><code>MediationDenied</code> carries the reason in its <code>reason</code> attribute. The managed call was not dispatched, so a denied model or tool call had no effect. A custom rule or guard can return its own reason text.</p>
 <table><thead><tr><th scope="col">Reason</th><th scope="col">When it occurs</th><th scope="col">What to do</th></tr></thead><tbody>
-<tr><th scope="row"><code>node_scope</code></th><td>The route is registered, but the agent did not declare it in <code>calls=</code>.</td><td>Add the route to the agent’s <a href="#c2/scopes">call scope</a>, or call a declared route.</td></tr>
+<tr><th scope="row"><code>node_scope</code></th><td>The route is registered, but the agent did not declare it in <code>calls=</code>.</td><td>Add the route to the agent’s <a href="#mediation/scopes">call scope</a>, or call a declared route.</td></tr>
 <tr><th scope="row"><code>unregistered_operation</code></th><td>No model, tool or adapter is registered for the route.</td><td>Compare kind, resource and action with the registration.</td></tr>
-<tr><th scope="row"><code>policy_denied</code></th><td>The active policy does not allow this resource and action.</td><td>Add the permission to the policy and <a href="#quickstart/updates">update the active policy</a>.</td></tr>
-<tr><th scope="row"><code>permission_denied</code></th><td>The requester, service or an agent in the chain lacks the permission in the principal’s tenant.</td><td>Grant the permission to that principal. See <a href="#quickstart/principals">identity and grants</a>.</td></tr>
-<tr><th scope="row"><code>no_policy_bundle</code><br><code>bundle_expired</code><br><code>bundle_revoked</code><br><code>bundle_stale_high_risk</code></th><td>No valid policy is active, or the active one is too old for a high-risk operation.</td><td>Load or refresh the policy. See <a href="#quickstart/updates">policy updates</a>.</td></tr>
+<tr><th scope="row"><code>policy_denied</code></th><td>The active policy does not allow this resource and action.</td><td>Add the permission to the policy and <a href="#production/updates">update the active policy</a>.</td></tr>
+<tr><th scope="row"><code>permission_denied</code></th><td>The requester, service or an agent in the chain lacks the permission in the principal’s tenant.</td><td>Grant the permission to that principal. See <a href="#production/principals">identity and grants</a>.</td></tr>
+<tr><th scope="row"><code>no_policy_bundle</code><br><code>bundle_expired</code><br><code>bundle_revoked</code><br><code>bundle_stale_high_risk</code></th><td>No valid policy is active, or the active one is too old for a high-risk operation.</td><td>Load or refresh the policy. See <a href="#production/updates">policy updates</a>.</td></tr>
 <tr><th scope="row"><code>unknown_purpose</code><br><code>purpose_not_bound_to_service</code><br><code>purpose_does_not_cover_operation</code><br><code>cross_tenant</code></th><td>A service-mode call names no known purpose, a purpose of another service or tenant, or a purpose without this permission.</td><td>Pass the right purpose, or add the permission to it.</td></tr>
 <tr><th scope="row"><code>unknown_destination</code><br><code>label_exceeds_destination_clearance</code></th><td>A state write targets an undeclared destination, or the run read data above the destination’s clearance.</td><td>Declare a <code>Destination</code> for the resource, or write to a destination cleared for the run’s labels.</td></tr>
 <tr><th scope="row"><code>delegation_*</code></th><td>A delegated call has a chain or proof that is missing, unverified, expired, replayed, too deep or wider than its parent.</td><td>Delegate from the parent context with <code>ctx.delegate</code> and keep the child’s routes within the parent’s scope.</td></tr>
@@ -32,7 +32,7 @@
 </tbody></table>
 
 <h2 id="release-reasons">Read a release reason</h2>
-<p><code>ReleaseResult.reason</code> explains a decision. When several requirements are unmet, the reason of the strongest decision is reported. See <a href="#c4/decisions">Handle a release decision</a> for the action to take on each decision.</p>
+<p><code>ReleaseResult.reason</code> explains a decision. When several requirements are unmet, the reason of the strongest decision is reported. See <a href="#verification/decisions">Handle a release decision</a> for the action to take on each decision.</p>
 <table><thead><tr><th scope="col">Reason</th><th scope="col">Decision</th><th scope="col">Meaning and action</th></tr></thead><tbody>
 <tr><th scope="row"><code>ok</code></th><td><code>release</code></td><td>Every requirement is met.</td></tr>
 <tr><th scope="row"><code>failed:&lt;dimension&gt;</code></th><td><code>block</code> or <code>revise</code></td><td>A check failed. The decision is <code>revise</code> when policy marks the dimension revisable. Read <code>diagnostics</code>.</td></tr>
@@ -54,4 +54,4 @@
 <tr><th scope="row"><code>502 journal_unavailable</code></th><td>The integration cannot establish that a request retry is safe.</td></tr>
 <tr><th scope="row"><code>503 journal_unavailable</code></th><td>The request is classified as safe to retry. The response includes <code>Retry-After</code>.</td></tr>
 </tbody></table>
-<p>Use <code>certainty</code> and <code>retry_safe</code> where the response includes them. The latter considers other effects reached by the request. See <a href="#c3/recovery">effect recovery</a> for uncertain outcomes and <a href="#audit/cli">trace reconstruction</a> to investigate a run.</p>
+<p>Use <code>certainty</code> and <code>retry_safe</code> where the response includes them. The latter considers other effects reached by the request. See <a href="#effects/recovery">effect recovery</a> for uncertain outcomes and <a href="#audit/cli">trace reconstruction</a> to investigate a run.</p>

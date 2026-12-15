@@ -21,7 +21,7 @@ from motif.agent.core.audit import AsyncAuditSink, AuditSink, EventObserver, Tra
 from motif.agent.core.checks import require_flag
 from motif.agent.core.digest import Snapshot
 from motif.agent.core.effects.access import discard_settled_calls_off_loop
-from motif.agent.core.effects.journal import EffectJournal, discard_settled_calls
+from motif.agent.core.effects.journal import EffectJournal, discard_settled_calls, is_volatile
 from motif.agent.core.effects.managed import ManagedEffect
 from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import Adapter, Kernel, Operation, Route, Rule
@@ -583,6 +583,27 @@ class Runtime:
         """Like _unclaim_run, with a blocking journal's cleanup kept off the event loop."""
         self._runs.release(identity)
         await discard_settled_calls_off_loop(self._security.journal, identity.key)
+
+    def end_run(self, key: str, *, recorded: bool) -> None:
+        """Retire the open run ``key``, or keep it suspended when its end went unrecorded."""
+        self._runs.end(key, recorded=recorded)
+
+    def run_is_open(self, key: str) -> bool:
+        return self._runs.is_open(key)
+
+    @property
+    def effect_journal_volatile(self) -> bool:
+        return is_volatile(self._security.journal)
+
+    @property
+    def effect_keys_required(self) -> bool:
+        """Whether an unkeyed tool is refused: the journal is in use and outlives the process."""
+        security = self._security
+        return security.journal_in_use and not security.volatile_journal
+
+    @property
+    def http_providers(self) -> Mapping[str, Any]:
+        return self._http_providers
 
     def suspended_runs(self) -> tuple[str, ...]:
         return self._runs.suspended_runs()

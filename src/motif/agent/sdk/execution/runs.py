@@ -147,6 +147,16 @@ class RunAdmission:
         if scope is not None and not scope.suspended:
             self.open_runs.retire(identity.key)
 
+    def end(self, key: str, *, recorded: bool) -> None:
+        """A run whose end was recorded retires; an unrecorded end stays suspended for review."""
+        if recorded:
+            self.open_runs.retire(key)
+        else:
+            self.open_runs.suspend(key)
+
+    def is_open(self, key: str) -> bool:
+        return self.open_runs.is_open(key)
+
     def suspended_runs(self) -> tuple[str, ...]:
         return self.open_runs.suspended_external_ids()
 

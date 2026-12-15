@@ -519,7 +519,7 @@ class JournaledBackend:
         marked: list[str] = []
         for run_id in running:
             record = self._store.load(run_id)
-            if record is None or self._runtime._runs.open_runs.is_open(record.identity.key):
+            if record is None or self._runtime.run_is_open(record.identity.key):
                 continue
             result = ExecutionResult(
                 run_id,

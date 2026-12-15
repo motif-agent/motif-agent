@@ -1,4 +1,6 @@
 import importlib
+import subprocess
+import sys
 from collections.abc import Callable
 from typing import Any
 
@@ -34,3 +36,24 @@ def test_the_standard_names_list_every_block_role() -> None:
 def test_a_function_that_is_not_a_block_has_no_role() -> None:
     with pytest.raises(ValueError, match=r"^blocks/catalog.py: block: .* is not a standard block"):
         catalog.role_of(len)
+
+
+def test_a_table_entry_that_names_another_block_is_refused() -> None:
+    with pytest.raises(ValueError, match="is not the standard block 'chunk'"):
+        catalog._defined("chunk", "motif.agent.blocks.answer", "answer")
+
+
+def test_reading_the_standard_names_loads_no_block() -> None:
+    script = (
+        "import sys\n"
+        "import motif.agent.app.pack\n"
+        "from motif.agent.blocks.standard import standard_names\n"
+        "assert 'pii.mask' in standard_names()\n"
+        "print(sorted(m for m in sys.modules if m.startswith('motif.agent.blocks')))\n"
+    )
+    printed = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, check=True
+    ).stdout
+    assert printed.strip() == str(
+        ["motif.agent.blocks", "motif.agent.blocks.common", "motif.agent.blocks.standard"]
+    )

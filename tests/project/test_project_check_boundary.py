@@ -41,6 +41,7 @@ def test_the_repository_passes(capsys: pytest.CaptureFixture[str]) -> None:
     assert checker.ALLOWED == {}
     assert sorted(checker.ALLOWED_RUN_TIME) == [
         "agent/app/__init__.py",
+        "agent/blocks/catalog.py",
         "agent/blocks/document/provider.py",
     ]
 
@@ -360,12 +361,12 @@ def test_stale_and_missing_run_time_exceptions_are_reported(
 ) -> None:
     allowed = {
         **checker.ALLOWED_RUN_TIME,
-        "agent/blocks/catalog.py": checker.Allowed("reads its constant"),
+        "agent/cli/commands.py": checker.Allowed("reads its constant"),
         "agent/blocks/gone.py": checker.Allowed("removed"),
     }
     monkeypatch.setattr(checker, "ALLOWED_RUN_TIME", allowed)
     assert checker.problems() == [
-        "agent/blocks/catalog.py: may import at run time but no longer does",
+        "agent/cli/commands.py: may import at run time but no longer does",
         "agent/blocks/gone.py: may import at run time but does not exist",
     ]
 

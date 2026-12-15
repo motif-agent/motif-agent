@@ -734,6 +734,11 @@
    "parameters:keyword_only="
   ]
  },
+ "motif.agent.blocks.standard": {
+  "SQL_PACKAGE": "str",
+  "STANDARD_BLOCKS": "tuple",
+  "standard_names": []
+ },
  "motif.agent.blocks.state": {
   "DialogueState": [
    "slots:positional_or_keyword",

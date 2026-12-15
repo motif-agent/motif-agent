@@ -6,7 +6,7 @@ from typing import Any
 
 from motif.agent.app.module import Module
 from motif.agent.app.registry import ToolDeclaration
-from motif.agent.blocks.catalog import standard_names
+from motif.agent.blocks.standard import standard_names
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError

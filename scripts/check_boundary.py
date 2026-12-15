@@ -124,6 +124,9 @@ ALLOWED_RUN_TIME: dict[str, Allowed] = {
     "agent/app/__init__.py": Allowed(
         "loads each production name from its motif.agent module in PRODUCTION_NAMES"
     ),
+    "agent/blocks/catalog.py": Allowed(
+        "loads each standard block from the module that blocks/standard.py names for it"
+    ),
     "agent/blocks/document/provider.py": Allowed(
         "loads the optional third-party parser that its provider names"
     ),

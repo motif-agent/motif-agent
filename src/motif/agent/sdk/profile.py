@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterable, Mapping
 from types import MappingProxyType
 from typing import Any, Protocol, Self, runtime_checkable
 
+from motif.agent.core.mediation.kernel import PayloadGuard
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.naming import require_part, split_name
 
@@ -16,12 +17,17 @@ _REGISTERED: "weakref.WeakValueDictionary[str, Setting[Any]]" = weakref.WeakValu
 
 
 class Setting[T]:
-    """A keyword argument a profile may fill; one per name; ``append`` adds to the caller's."""
+    """A keyword argument a profile may fill; ``append`` adds; ``enforce`` makes a kernel guard."""
 
-    __slots__ = ("__weakref__", "_check", "append", "name", "parameter")
+    __slots__ = ("__weakref__", "_check", "append", "enforce", "name", "parameter")
 
     def __init__(
-        self, name: str, *, check: Callable[[T], None] | None = None, append: bool = False
+        self,
+        name: str,
+        *,
+        check: Callable[[T], None] | None = None,
+        append: bool = False,
+        enforce: Callable[[T], PayloadGuard] | None = None,
     ) -> None:
         parts = split_name(name)
         if len(parts) < 2:
@@ -35,7 +41,10 @@ class Setting[T]:
             )
         self.name = name
         self.parameter = parts[-1]
+        if enforce is not None and not callable(enforce):
+            raise SdkError(f"{MODULE}: setting {name}: enforce: must be callable")
         self.append = append
+        self.enforce = enforce
         self._check = check
         _REGISTERED[name] = self
 
@@ -81,6 +90,14 @@ class Profile:
         except KeyError:
             raise SdkError(f"{MODULE}: profile {self.name}: has no {setting.name}") from None
         return value
+
+    def guards(self) -> tuple[PayloadGuard, ...]:
+        """The kernel guards of the settings that declare ``enforce``."""
+        return tuple(
+            setting.enforce(self._values[setting.name])
+            for setting in self._held
+            if setting.enforce is not None
+        )
 
     @classmethod
     def merge(cls, *profiles: "Profile") -> Self:

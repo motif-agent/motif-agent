@@ -1,9 +1,16 @@
+import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from motif.agent.blocks import tool
-from motif.agent.blocks.guardrail import GuardrailCheck, GuardrailResult, guardrail
+from motif.agent.blocks.guardrail import (
+    GuardrailCheck,
+    GuardrailDecision,
+    GuardrailFinding,
+    GuardrailResult,
+    guardrail,
+)
 from motif.agent.blocks.guardrail import baseline as baseline_setting
 from motif.agent.blocks.tool import Offered
 from motif.agent.blocks.tool.service import checked_effect_id
@@ -15,6 +22,8 @@ __all__ = ["ToolOutcome", "ToolRun", "run_tool"]
 MODULE = "recipes/tool_execution.py"
 
 ToolOutcome = Literal["completed", "not_run", "unconfirmed", "withheld"]
+
+CHECK_FAILED = "check_failed"
 
 
 @dataclass(frozen=True)
@@ -94,11 +103,29 @@ async def run_tool(
         return ToolRun(name, "unconfirmed", None, asked)
     answered = None
     if output_checks or baseline:
-        answered = await guardrail(
-            ctx, json_value(result), output_checks, stage="tool_output", baseline=baseline
-        )
+        answered = await _output_checked(ctx, result, output_checks, baseline)
         if not answered.allowed:
             ctx.annotate("tool", "withheld")
-            return ToolRun(name, "withheld", result, asked, answered)
+            return ToolRun(name, "withheld", None, asked, answered)
     ctx.annotate("tool", "completed")
     return ToolRun(name, "completed", result, asked, answered)
+
+
+async def _output_checked(
+    ctx: Context,
+    result: Any,
+    output_checks: Sequence[GuardrailCheck],
+    baseline: Sequence[GuardrailCheck],
+) -> GuardrailResult:
+    """The tool already ran: a check that raises withholds the result instead of hiding that."""
+    try:
+        return await guardrail(
+            ctx, json_value(result), output_checks, stage="tool_output", baseline=baseline
+        )
+    except Exception:  # withheld; the cause is logged and annotated
+        logging.getLogger(__name__).warning(
+            f"{MODULE}: output check failed after the tool ran", exc_info=True
+        )
+        ctx.annotate("output_check", CHECK_FAILED)
+        failed = GuardrailFinding("guardrail", CHECK_FAILED, GuardrailDecision.BLOCK)
+        return GuardrailResult(GuardrailDecision.BLOCK, (failed,), "tool_output")

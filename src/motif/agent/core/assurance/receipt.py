@@ -147,12 +147,19 @@ def diagnostics_from_record(value: Mapping[str, object]) -> tuple[Diagnostic, ..
 
 @dataclass(frozen=True)
 class VerificationResult:
+    """``revisable=False`` marks a FAIL that release must block even on a revisable dimension."""
+
     verdict: Verdict
     diagnostics: tuple[Diagnostic, ...] = ()
+    revisable: bool = True
 
     def __post_init__(self) -> None:
         if not isinstance(self.verdict, Verdict):
             raise TypeError(f"{MODULE}: verification_result: verdict must be a Verdict")
+        if type(self.revisable) is not bool:
+            raise TypeError(f"{MODULE}: verification_result: revisable must be True or False")
+        if not self.revisable and self.verdict is not Verdict.FAIL:
+            raise ValueError(f"{MODULE}: verification_result: only a FAIL can be not revisable")
         object.__setattr__(self, "diagnostics", _bounded_diagnostics(tuple(self.diagnostics)))
 
 
@@ -203,6 +210,7 @@ class Receipt:
     tag: str
     method: VerificationMethod = VerificationMethod.MODEL_BASED
     independent_of_generator: bool = False
+    revisable: bool = True
 
     @property
     def verifier_identity(self) -> tuple[str, str, str]:
@@ -253,6 +261,8 @@ def signed_receipt_bytes(receipt: Receipt) -> bytes:
         "method": str(receipt.method),
         "independent_of_generator": receipt.independent_of_generator,
     }
+    if receipt.revisable is not True:
+        fields["revisable"] = receipt.revisable
     return RECEIPT_DOMAIN + canonical_bytes(fields)
 
 
@@ -261,6 +271,7 @@ def _signed_field_types_hold(receipt: Receipt) -> bool:
         type(receipt.verdict) is Verdict
         and type(receipt.method) is VerificationMethod
         and type(receipt.independent_of_generator) is bool
+        and type(receipt.revisable) is bool
     )
 
 
@@ -327,6 +338,7 @@ def _signed_fingerprint(receipt: Receipt) -> tuple[object, ...] | None:
         receipt.verdict,
         receipt.method,
         receipt.independent_of_generator,
+        receipt.revisable,
         *((at, at.utcoffset()) for at in times),
     )
 

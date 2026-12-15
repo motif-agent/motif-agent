@@ -411,6 +411,7 @@ def test_a_receipt_is_authenticated_once_and_then_recognised() -> None:
         {"verifier_version": "2"},
         {"expires_at": START + timedelta(days=1)},
         {"independent_of_generator": True},
+        {"revisable": False},
         {"method": VerificationMethod.DETERMINISTIC},
     ],
 )

@@ -366,7 +366,9 @@ def check_selective_install(
     with tempfile.TemporaryDirectory() as workdir:
         interpreter = new_environment(Path(workdir), python)
         target = ["--python", str(interpreter)]
-        run(["uv", "pip", "install", "--quiet", *target, *outside_requirements(meta, extra)])
+        outside = outside_requirements(meta, extra)
+        if outside:
+            run(["uv", "pip", "install", "--quiet", *target, *outside])
         local = ["--no-index", "--find-links", str(dist)]
         run(["uv", "pip", "install", "--quiet", *target, *local, requirement])
         report = probe(interpreter, workdir)

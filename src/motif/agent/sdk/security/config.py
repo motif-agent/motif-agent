@@ -2,6 +2,7 @@ import os
 import sys
 import warnings
 from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
@@ -137,6 +138,7 @@ class SecurityReport:
     policy_label: str | None
     execution_denied: bool
     pending_revocations: frozenset[tuple[str, int]] = frozenset()
+    granted_permissions: frozenset[Permission] | None = None
 
     def state_of(self, protection: Protection) -> ProtectionState:
         for state in self.protections:
@@ -191,6 +193,7 @@ class SecurityConfig:
     label_signer: Signer | None = field(default=None, repr=False)
     label_verifier: SignatureVerifier | None = None
     allow_symmetric_labels: bool = False
+    audit_principal_key: bytes | None = field(default=None, repr=False)
 
     @classmethod
     def development(cls) -> "SecurityConfig":
@@ -210,6 +213,17 @@ class SecurityConfig:
             "environment_requirements",
             MappingProxyType(dict(self.environment_requirements)),
         )
+
+
+def granted_permissions(directory: object) -> frozenset[Permission] | None:
+    """What the directory grants anyone, when it can list that (``granted()``), else None."""
+    listed = getattr(directory, "granted", None)
+    if not callable(listed):
+        return None
+    held = listed()
+    if not isinstance(held, AbstractSet) or not all(isinstance(p, Permission) for p in held):
+        fail("principal_directory", "granted() must return a set of Permission")
+    return frozenset(held)
 
 
 def fail(item: str, reason: str) -> NoReturn:
@@ -285,20 +299,32 @@ def environment_capabilities(config: SecurityConfig) -> dict[Route, frozenset[Ca
     return resolved
 
 
+def validate_settings(config: SecurityConfig) -> None:
+    """The checks that need the configuration alone, so an App can run them when it is built."""
+    _validate_exemptions(config)
+    _validate_delegation(config)
+    _validate_replay_guard(config)
+    _validate_state_durability(config)
+    _validate_audit_principal_key(config)
+
+
 def _validate_declarations(
     config: SecurityConfig,
     adapters: Mapping[Route, object],
     policy_layers: Sequence[PolicyLayer] | None,
     journal: EffectJournal | None,
 ) -> None:
-    _validate_exemptions(config)
+    validate_settings(config)
     _validate_policy(config, policy_layers)
     _validate_journal(config, journal, adapters)
-    _validate_delegation(config)
-    _validate_replay_guard(config)
-    _validate_state_durability(config)
     _validate_approval(config, adapters)
     _validate_environment(config, adapters)
+
+
+def _validate_audit_principal_key(config: SecurityConfig) -> None:
+    key = config.audit_principal_key
+    if key is not None and (not isinstance(key, bytes) or len(key) < MIN_SIGNING_KEY_BYTES):
+        fail("audit_principal_key", f"must be at least {MIN_SIGNING_KEY_BYTES} bytes")
 
 
 def _validate_delegation(config: SecurityConfig) -> None:
@@ -831,6 +857,8 @@ class ProtectionFacts:
     audit_fail_closed: bool
     release_enforced: bool = True
     directory_isolates_tenants: bool = False
+    granted_permissions: frozenset[Permission] | None = None
+    audit_principals_fingerprinted: bool = False
 
 
 class SecurityAssembly:
@@ -997,6 +1025,8 @@ class SecurityAssembly:
                 config.principal_directory is not None
                 and isolates_tenants(config.principal_directory)
             ),
+            granted_permissions=granted_permissions(config.principal_directory),
+            audit_principals_fingerprinted=config.audit_principal_key is not None,
         )
 
     @property
@@ -1042,4 +1072,5 @@ __all__ = [
     "production_environment",
     "require_secure_posture",
     "unavailable_release_policy",
+    "validate_settings",
 ]

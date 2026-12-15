@@ -3,6 +3,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from types import MappingProxyType
 
+import motif.agent.ext.viewer  # noqa: F401 -- names the 'viewer' extra when it is missing
 from motif.agent.devtools.app import AgentApp
 from motif.agent.devtools.manifest_graph import Graph
 from motif.agent.devtools.slots import VERIFIER_SLOT_PREFIX

@@ -5,13 +5,13 @@ from motif.packs.iso20022 import _tools, amount, currency, identifier, message, 
 from motif.packs.iso20022.verifiers import TotalsVerifier
 
 pack = Pack("iso20022", group="protocol", license="Apache-2.0")
-pack.tool(name="message.parse")(_tools.parse_message)
-pack.tool(name="totals.reconcile")(_tools.reconcile_totals)
-pack.tool(name="iban.validate")(_tools.validate_iban)
-pack.tool(name="bic.validate")(_tools.validate_bic)
-pack.tool(name="lei.validate")(_tools.validate_lei)
-pack.tool(name="currency.validate")(_tools.validate_currency)
-pack.tool(name="amount.validate")(_tools.validate_amount)
+pack.tool(name="message.parse", key_scope="call")(_tools.parse_message)
+pack.tool(name="totals.reconcile", key_scope="call")(_tools.reconcile_totals)
+pack.tool(name="iban.validate", key_scope="call")(_tools.validate_iban)
+pack.tool(name="bic.validate", key_scope="call")(_tools.validate_bic)
+pack.tool(name="lei.validate", key_scope="call")(_tools.validate_lei)
+pack.tool(name="currency.validate", key_scope="call")(_tools.validate_currency)
+pack.tool(name="amount.validate", key_scope="call")(_tools.validate_amount)
 
 __all__ = [
     "TotalsVerifier",

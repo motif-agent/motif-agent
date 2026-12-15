@@ -146,7 +146,7 @@ def test_a_wheel_with_the_wrong_contents_fails(
     [
         ({"version": "9.9.9"}, "Version"),
         ({"license": "MIT"}, "License-Expression"),
-        ({"dependencies": []}, "requires"),
+        ({"dependencies": ["extra-dependency>=1"]}, "requires"),
         ({"optional-dependencies": {"sql": ["sqlglot"]}}, "extras"),
     ],
 )
@@ -252,14 +252,11 @@ def test_versions_and_packs_that_disagree_fail(
 
 
 def test_only_requirements_outside_the_project_come_from_the_index() -> None:
-    assert checker.outside_requirements(META, "") == ["motif-viewer>=0.2,<0.3"]
-    assert checker.outside_requirements(META, "pdf") == [
-        "motif-viewer>=0.2,<0.3",
-        "pypdf[crypto]>=7.3.1,<8",
-    ]
+    assert checker.outside_requirements(META, "") == []
+    assert checker.outside_requirements(META, "pdf") == ["pypdf[crypto]>=7.3.1,<8"]
+    assert checker.outside_requirements(META, "viewer") == ["motif-viewer>=0.2,<0.3"]
     assert checker.outside_requirements(META, "all") == [
         "httpx2>=2,<3",
-        "motif-viewer>=0.2,<0.3",
         "pypdf[crypto]>=7.3.1,<8",
     ]
 

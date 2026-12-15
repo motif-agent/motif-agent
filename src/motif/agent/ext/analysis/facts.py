@@ -8,6 +8,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
+import motif.agent.ext.viewer  # noqa: F401 -- names the 'viewer' extra when it is missing
 from motif.agent.core.mediation.kernel import MODEL_ACTION, OperationKind, Route
 from motif.agent.ext.analysis.flow import (
     Execution,

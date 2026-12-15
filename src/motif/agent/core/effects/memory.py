@@ -68,6 +68,14 @@ class InMemoryJournal:
         if run_key is not None:
             self._call_ids.setdefault(run_key, set()).add(effect_id)
 
+    def call_run_keys(self) -> tuple[str, ...]:
+        """The run keys that still hold per-call effects, in no particular order."""
+        return tuple(self._call_ids)
+
+    def effect_ids(self) -> tuple[str, ...]:
+        """Every effect id held, in the order the effects began."""
+        return tuple(self._histories)
+
     def discard_settled_calls(self, run_key: str) -> int:
         effect_ids = self._call_ids.pop(run_key, None)
         if not effect_ids:

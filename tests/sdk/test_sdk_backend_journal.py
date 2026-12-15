@@ -1,6 +1,7 @@
 import asyncio
 import threading
 import time
+import warnings
 from dataclasses import replace
 from typing import Any
 
@@ -35,8 +36,15 @@ from motif.agent.sdk import (
     register,
 )
 from motif.agent.sdk.agents.tool_keys import key_digest
-from motif.agent.sdk.execution.backend import AgentFunction, RunState
+from motif.agent.sdk.errors import ExperimentalWarning
+from motif.agent.sdk.execution.backend import (
+    AgentFunction,
+    BackendError,
+    RunState,
+    _admit_experimental,
+)
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from motif.agent.sdk.security.config import ENVIRONMENT_VARIABLE, PRODUCTION
 from motif.agent.sdk.testing import RecordedEvents
 
 charged: list[tuple[str, int]] = []
@@ -604,3 +612,19 @@ def test_a_request_too_deep_to_read_back_is_refused_before_it_is_stored() -> Non
         deep = [deep]
     with pytest.raises(UnverifiableValue, match="nested deeper than 256"):
         ExecutionRequest("deep", "agent", {"x": deep})
+
+
+def test_the_journaled_backend_says_it_is_experimental() -> None:
+    with pytest.warns(ExperimentalWarning, match="JournaledBackend is experimental"):
+        backend_on(InMemoryJournal(), InMemoryRunStore())
+
+
+def test_production_refuses_the_journaled_backend_unless_it_is_allowed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(ENVIRONMENT_VARIABLE, PRODUCTION)
+    with pytest.raises(BackendError, match="refuses it unless allow_experimental=True"):
+        _admit_experimental(allow_experimental=False)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        _admit_experimental(allow_experimental=True)

@@ -3,6 +3,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, cast
 
+import motif.agent.ext.viewer  # noqa: F401 -- names the 'viewer' extra when it is missing
 from motif.agent.core.mediation.kernel import OperationKind, Route
 from motif.agent.devtools.slots import VERIFIER_SLOT_PREFIX, implementation_of
 from motif.agent.ext.analysis.calls import CallSite, call_graph_facts

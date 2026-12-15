@@ -6,6 +6,7 @@ from motif.agent.core.effects.journal import (
     EffectJournal,
     JournalWrite,
     batch_writer,
+    discard_settled_calls,
     is_blocking,
 )
 from motif.agent.core.runs.offload import SerialThread, WorkAbandoned, serial_thread_for
@@ -56,4 +57,16 @@ class JournalAccess:
             self._journal.append(write.effect_id, write.state)
 
 
-__all__ = ["JournalAccess"]
+async def discard_settled_calls_off_loop(journal: object, run_key: str) -> int:
+    """discard_settled_calls on the journal's serial thread when it blocks; 0 if that fails."""
+    if not is_blocking(journal):
+        return discard_settled_calls(journal, run_key)
+    try:
+        return await serial_thread_for(journal).call(
+            partial(discard_settled_calls, journal, run_key)
+        )
+    except Exception:  # noqa: BLE001 -- forgetting settled calls is housekeeping; keep the records
+        return 0
+
+
+__all__ = ["JournalAccess", "discard_settled_calls_off_loop"]

@@ -1,6 +1,8 @@
 import argparse
 import asyncio
 import contextlib
+import importlib
+import inspect
 import json
 import re
 import sys
@@ -8,6 +10,7 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 from motif.agent.app.pack import find_packs, load_pack
@@ -20,7 +23,6 @@ from motif.agent.core.values import json_value
 from motif.agent.devtools.app import AgentApp, load_app
 from motif.agent.devtools.audit_spans import trace_audit_as_spans
 from motif.agent.devtools.checks import evaluate, render_record, render_text, runtime_warnings
-from motif.agent.devtools.manifest import agent_spec, build_manifest
 from motif.agent.devtools.span_trace import (
     SpanFileUnavailable,
     SpanTrace,
@@ -36,23 +38,13 @@ from motif.agent.devtools.trace import (
 )
 from motif.agent.ext.audit.jsonl import events_for_run
 from motif.agent.ext.replay.recording import FileRecordVault, Replayer
+from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.execution.runtime import Runtime
 from motif.agent.sdk.security.config import Protection, SecurityPosture
-from motif.viewer.schema import (
-    RUN_RESPONSE_FIELDS,
-    RunContractError,
-    validate_run_request,
-    validate_run_response,
-)
-from motif.viewer.server import (
-    LOOPBACK_NAMES,
-    ManifestSource,
-    RunCommand,
-    make_server,
-    viewer_url,
-)
 
 MODULE = "cli/commands.py"
+VIEWER_PARTS = "motif.agent.cli._viewer"
+VIEWER_DISTRIBUTION = "motif.viewer"
 
 FAILURE = 1
 USAGE_ERROR = 2
@@ -73,6 +65,19 @@ class CliUsageError(Exception): ...
 
 
 class CliFailure(Exception): ...
+
+
+def _viewer(command: str) -> ModuleType:
+    """The viewer-backed parts; a missing motif-viewer is a usage error with the extra to add."""
+    try:
+        return importlib.import_module(VIEWER_PARTS)
+    except ModuleNotFoundError as missing:
+        if not (missing.name or "").startswith(VIEWER_DISTRIBUTION):
+            raise
+        raise CliUsageError(
+            f"{MODULE}: {command}: needs motif-viewer, which is not installed; "
+            "pip install 'motif-agent[viewer]'"
+        ) from None
 
 
 def _app(reference: str) -> AgentApp:
@@ -100,7 +105,7 @@ def _json_text(value: Any) -> str:
 
 def _manifest(arguments: argparse.Namespace) -> int:
     with contextlib.redirect_stdout(sys.stderr):
-        text = _json_text(build_manifest(_app(arguments.app)))
+        text = _json_text(_viewer("manifest").build_manifest(_app(arguments.app)))
     if arguments.output is None:
         sys.stdout.write(text)
         return 0
@@ -239,8 +244,13 @@ def _trace(arguments: argparse.Namespace) -> int:
     )
 
 
+def _agent_name(agent: Callable[..., Any]) -> str:
+    spec = node_spec_of(agent)
+    return inspect.unwrap(agent).__name__ if spec is None else spec.name
+
+
 def _agent_named(app: AgentApp, name: str) -> Callable[..., Any]:
-    agents = {agent_spec(agent).name: agent for agent in app.agents}
+    agents = {_agent_name(agent): agent for agent in app.agents}
     if name not in agents:
         raise CliUsageError(
             f"{MODULE}: run: --agent: unknown agent '{name}'; available: {sorted(agents)}"
@@ -453,11 +463,18 @@ def _check(arguments: argparse.Namespace) -> int:
         location=f"{MODULE}: check",
         warnings=runtime_warnings(app.runtime),
     )
-    status = CHECK_FAILED if outcome.problems else 0
+    static = _static_reports(app) if arguments.static else None
+    failed = bool(outcome.problems) or (static is not None and static[1])
+    status = CHECK_FAILED if failed else 0
     if arguments.format == "json":
-        sys.stdout.write(_json_text(render_record(outcome)))
+        record = render_record(outcome)
+        if static is not None:
+            record["static"] = static[0]
+        sys.stdout.write(_json_text(record))
     else:
         sys.stdout.write(render_text(outcome))
+        if static is not None:
+            sys.stdout.write(_static_text(static[0]))
     for warning in outcome.warnings:
         print(f"warning: {warning}", file=sys.stderr)
     for problem in outcome.problems:
@@ -480,14 +497,40 @@ def _check(arguments: argparse.Namespace) -> int:
     return status
 
 
+def _static_reports(app: AgentApp) -> tuple[list[dict[str, Any]], bool]:
+    """Each agent's static findings, and whether any is an error (a definite violation)."""
+    viewer = _viewer("check --static")
+    configuration = app.runtime.analysis_configuration()
+    secure = app.runtime.posture is SecurityPosture.SECURE
+    reports = [
+        viewer.analyze(agent, configuration, requires_release=secure) for agent in app.agents
+    ]
+    records = [viewer.static_record(report) for report in reports]
+    return records, any(viewer.has_violation(report) for report in reports)
+
+
+def _static_text(records: Sequence[dict[str, Any]]) -> str:
+    lines = ["static analysis (advice for development; it does not replace runtime checks):"]
+    for record in records:
+        lines.append(f"  {record['agent']}: {record['overall']}")
+        lines.extend(
+            f"    {finding['outcome']}: {finding['location']}: {finding['code']}: "
+            f"{finding['message']}"
+            for finding in record["findings"]
+            if finding["outcome"] != "ok"
+        )
+    return "\n".join(lines) + "\n"
+
+
 def _run_request(text: str) -> dict[str, Any]:
     try:
         request = strict_json(text)
     except (ValueError, RecursionError) as error:
         raise CliUsageError(f"{MODULE}: run: --json: invalid JSON: {error}") from error
+    viewer = _viewer("run")
     try:
-        validate_run_request(request)
-    except RunContractError as error:
+        viewer.validate_run_request(request)
+    except viewer.RunContractError as error:
         raise CliUsageError(str(error)) from error
     return dict(request)
 
@@ -513,10 +556,11 @@ def _released_output(content: bytes | None) -> Any:
 
 
 def _run_response(**fields: Any) -> dict[str, Any]:
-    response: dict[str, Any] = {name: None for name in RUN_RESPONSE_FIELDS}
+    viewer = _viewer("run")
+    response: dict[str, Any] = {name: None for name in viewer.RUN_RESPONSE_FIELDS}
     response["diagnostics"] = []
     response.update(fields)
-    validate_run_response(response)
+    viewer.validate_run_response(response)
     return response
 
 
@@ -539,6 +583,7 @@ def _result_response(result: Any, run_id: str, trace_id: str | None) -> dict[str
 
 
 def _run_json(arguments: argparse.Namespace) -> int:
+    _viewer("run --json")
     app: AgentApp | None = None
     run_id: str | None = None
     code = 0
@@ -590,7 +635,8 @@ def _replay_directory(directory: str | None) -> str | None:
 
 
 def _dev(arguments: argparse.Namespace) -> int:
-    if arguments.host not in LOOPBACK_NAMES:
+    viewer = _viewer("dev")
+    if arguments.host not in viewer.LOOPBACK_NAMES:
         raise CliUsageError(
             f"{MODULE}: dev: --host: {arguments.host}: is not a loopback address; "
             "the page can run agents, so it is served on this machine only"
@@ -604,20 +650,20 @@ def _dev(arguments: argparse.Namespace) -> int:
     _require_development(app, "dev")
     root = Path.cwd()
     tools = [sys.executable, "-m", CLI_MODULE]
-    source = ManifestSource([*tools, "manifest", "--app", arguments.app], root)
+    source = viewer.ManifestSource([*tools, "manifest", "--app", arguments.app], root)
     run_command = [*tools, "run", "--app", arguments.app, "--json"]
     if replay is not None:
         run_command += ["--replay", replay]
-    runner = RunCommand(run_command, root, arguments.timeout)
+    runner = viewer.RunCommand(run_command, root, arguments.timeout)
     try:
-        server = make_server(
+        server = viewer.make_server(
             source, arguments.host, arguments.port, arguments.allow_host, runner=runner
         )
     except OSError as error:
         raise CliFailure(
             f"{MODULE}: dev: {arguments.host}:{arguments.port}: {error.strerror}"
         ) from error
-    print(f"agent viewer: http://{arguments.host}:{server.server_port}{viewer_url(runner)}")
+    print(f"agent viewer: http://{arguments.host}:{server.server_port}{viewer.viewer_url(runner)}")
     if replay is not None:
         print(f"replay: models and tools answer from {replay}")
     print("runs use the development runtime; press Ctrl+C to stop")
@@ -700,6 +746,12 @@ def _parser() -> argparse.ArgumentParser:
         help=f"exit with {CHECK_FAILED} when the runtime posture is development",
     )
     check.add_argument("--format", choices=("text", "json"), default="text")
+    check.add_argument(
+        "--static",
+        action="store_true",
+        help=f"also analyze each agent's source; exit with {CHECK_FAILED} on an error "
+        "(a definite violation); unknown and warning findings are reported only",
+    )
     check.add_argument(
         "--live",
         action="store_true",

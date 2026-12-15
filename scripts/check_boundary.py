@@ -23,7 +23,8 @@ PACK_PARTS = frozenset({"contracts", "sdk", "blocks", "bridge"})
 PACK_NAMES = frozenset({("motif.agent.app.pack", "Pack")})
 PACK_TEST_MODULES = frozenset({"motif.agent", "motif.agent.app.pack"})
 PACK_PART_RULE = (
-    "a pack imports the core from contracts, sdk, blocks and bridge, and Pack from app.pack"
+    "a pack imports the core from the Public and Extension modules of contracts, sdk, "
+    "blocks and bridge (motif/agent/_surface.py), and Pack from app.pack"
 )
 PACK_TEST_RULE = (
     "pack tests import the core from contracts, sdk, blocks and bridge, "
@@ -37,6 +38,34 @@ RELATIVE_RULE = "import by the absolute path, so the boundary rules can check it
 RUN_TIME_RULE = (
     "name the module in a string or a module-level string constant, "
     "so the boundary rules can check it"
+)
+IO_GROUP = "integration"
+IO_MODULES = frozenset(
+    {
+        "aiohttp",
+        "ftplib",
+        "glob",
+        "http",
+        "httpx",
+        "mmap",
+        "os",
+        "pathlib",
+        "requests",
+        "shutil",
+        "smtplib",
+        "socket",
+        "sqlite3",
+        "ssl",
+        "subprocess",
+        "tempfile",
+        "urllib",
+        "urllib3",
+    }
+)
+PURE_SUBMODULES = frozenset({"urllib.parse"})
+PURE_TOOL_RULE = (
+    "a pack outside the integration group computes from its arguments only: its tools "
+    "declare key_scope='call' and it opens no file, socket or process"
 )
 LAYERS = {
     "language": 1,
@@ -94,6 +123,9 @@ ALLOWED_TESTS: dict[str, Allowed] = {}
 ALLOWED_RUN_TIME: dict[str, Allowed] = {
     "agent/app/__init__.py": Allowed(
         "loads each production name from its motif.agent module in PRODUCTION_NAMES"
+    ),
+    "agent/blocks/catalog.py": Allowed(
+        "loads each standard block from the module that blocks/standard.py names for it"
     ),
     "agent/blocks/document/provider.py": Allowed(
         "loads the optional third-party parser that its provider names"
@@ -265,10 +297,18 @@ def run_time_problems(path: Path, module: ast.Module) -> Iterator[str]:
             )
 
 
+def supported_module(module: str) -> bool:
+    """Public or Extension per motif.agent._surface; without the core, any module passes."""
+    surface = loaded("motif.agent._surface")
+    return surface is None or bool(surface.supported(module))
+
+
 def pack_part_allowed(module: str, name: str | None, *, tests: bool) -> bool:
     parts = module.split(".")
     if len(parts) > 2 and parts[2] in PACK_PARTS:
-        return True
+        if supported_module(module):
+            return True
+        return name is not None and supported_module(f"{module}.{name}")
     if tests and module in PACK_TEST_MODULES and name is not None:
         return True
     return (module, name) in PACK_NAMES
@@ -293,6 +333,35 @@ def pack_part_problems(path: Path, module: ast.Module, pack: str, *, tests: bool
         name = loading.name
         if name is not None and in_core(name) and not pack_part_allowed(name, None, tests=tests):
             yield f"{where}:{loading.line}: pack {pack} imports {name}{RUN_TIME}; {rule}"
+
+
+def io_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:
+    where = relative(path)
+    for line, name, how in imported(module):
+        parts = name.split(".")
+        dotted = {".".join(parts[: end + 1]) for end in range(len(parts))}
+        if parts[0] in IO_MODULES and not dotted & PURE_SUBMODULES:
+            yield f"{where}:{line}: pack {pack} imports {name}{how}; {PURE_TOOL_RULE}"
+    for node in ast.walk(module):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id == "open":
+                yield f"{where}:{node.lineno}: pack {pack} calls open(); {PURE_TOOL_RULE}"
+
+
+def tool_scope_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:
+    where = relative(path)
+    for node in ast.walk(module):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            continue
+        keywords = {keyword.arg: keyword.value for keyword in node.keywords}
+        if node.func.attr != "tool" or "name" not in keywords:
+            continue
+        scope = keywords.get("key_scope")
+        if not (isinstance(scope, ast.Constant) and scope.value == "call"):
+            yield (
+                f"{where}:{node.lineno}: pack {pack} registers a tool without "
+                f"key_scope='call'; {PURE_TOOL_RULE}"
+            )
 
 
 def import_problems(
@@ -529,6 +598,9 @@ def problems() -> list[str]:
             found += pack_part_problems(path, module, project.name, tests=False)
             if project.group == "locale":
                 found += locale_problems(path, module)
+            if project.group != IO_GROUP:
+                found += io_problems(path, module, project.name)
+                found += tool_scope_problems(path, module, project.name)
         for path, module in modules(project.tests):
             found += pack_module_problems(path, module)
             found += pack_test_problems(path, module, project.name, allowed=allowed)
@@ -552,6 +624,7 @@ def shared_problems(shared: Path) -> list[str]:
         found += import_problems(path, module, "_shared")
         found += public_problems(path, module, "_shared")
         found += pack_part_problems(path, module, "_shared", tests=False)
+        found += io_problems(path, module, "_shared")
     return found
 
 
@@ -560,8 +633,9 @@ def main() -> int:
     if not failures:
         print("ok  the standard blocks import no pack and hold no language or country data")
         print("ok  core tests import no pack; packs import only lower layers they depend on")
-        print("ok  packs import the core only from contracts, sdk, blocks, bridge and app.pack")
+        print("ok  packs import the core only from its Public and Extension modules and app.pack")
         print("ok  each part of motif.agent imports only lower parts")
+        print("ok  packs outside the integration group declare key_scope='call' and do no I/O")
         print("ok  imports are absolute, and each run-time import names its module")
         for where, allowed in {**ALLOWED, **ALLOWED_TESTS, **ALLOWED_RUN_TIME}.items():
             print(f"    allowed: {where}: {allowed.reason}")

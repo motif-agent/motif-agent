@@ -5,8 +5,8 @@ from motif.packs.antimoneylaundering import _tools, currency, diligence, suspici
 from motif.packs.antimoneylaundering.verifiers import CurrencyVerifier
 
 pack = Pack("antimoneylaundering", group="governance", license="Apache-2.0")
-pack.tool(name="currency.evaluate")(_tools.evaluate_currency)
-pack.tool(name="suspicious.evaluate")(_tools.evaluate_suspicious)
-pack.tool(name="diligence.evaluate")(_tools.evaluate_diligence)
+pack.tool(name="currency.evaluate", key_scope="call")(_tools.evaluate_currency)
+pack.tool(name="suspicious.evaluate", key_scope="call")(_tools.evaluate_suspicious)
+pack.tool(name="diligence.evaluate", key_scope="call")(_tools.evaluate_diligence)
 
 __all__ = ["CurrencyVerifier", "currency", "diligence", "pack", "suspicious", "verifiers"]

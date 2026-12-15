@@ -41,6 +41,7 @@ def test_the_repository_passes(capsys: pytest.CaptureFixture[str]) -> None:
     assert checker.ALLOWED == {}
     assert sorted(checker.ALLOWED_RUN_TIME) == [
         "agent/app/__init__.py",
+        "agent/blocks/catalog.py",
         "agent/blocks/document/provider.py",
     ]
 
@@ -360,12 +361,12 @@ def test_stale_and_missing_run_time_exceptions_are_reported(
 ) -> None:
     allowed = {
         **checker.ALLOWED_RUN_TIME,
-        "agent/blocks/catalog.py": checker.Allowed("reads its constant"),
+        "agent/cli/commands.py": checker.Allowed("reads its constant"),
         "agent/blocks/gone.py": checker.Allowed("removed"),
     }
     monkeypatch.setattr(checker, "ALLOWED_RUN_TIME", allowed)
     assert checker.problems() == [
-        "agent/blocks/catalog.py: may import at run time but no longer does",
+        "agent/cli/commands.py: may import at run time but no longer does",
         "agent/blocks/gone.py: may import at run time but does not exist",
     ]
 
@@ -534,6 +535,11 @@ PACK_TEST_FILE = ROOT / "packs" / "language" / "ko" / "tests" / "test_example.py
         ("from motif.agent import App", "motif.agent.App"),
         ("from motif.agent.app.pack import find_packs", "motif.agent.app.pack.find_packs"),
         ("from motif.agent.ext.fileio import read_bytes", "motif.agent.ext.fileio.read_bytes"),
+        (
+            "from motif.agent.sdk.execution.runtime import Runtime",
+            "motif.agent.sdk.execution.runtime.Runtime",
+        ),
+        ("from motif.agent.bridge import mediation", "motif.agent.bridge.mediation"),
     ],
 )
 def test_a_pack_imports_the_core_only_from_the_pack_parts(source: str, target: str) -> None:
@@ -550,6 +556,8 @@ def test_a_pack_may_import_contracts_sdk_blocks_bridge_and_pack() -> None:
         "from motif.agent.sdk import Context, json_value\n"
         "from motif.agent.blocks import date as dates\n"
         "import motif.agent.bridge.transport\n"
+        "from motif.agent.bridge import http\n"
+        "from motif.agent.sdk.testing import ToolHarness\n"
         "from motif.agent.app.pack import Pack\n"
     )
     assert list(checker.pack_part_problems(PACK_FILE, ast.parse(source), "ko", tests=False)) == []
@@ -572,3 +580,40 @@ def test_pack_tests_may_also_use_the_app_api(source: str) -> None:
 def test_pack_tests_do_not_import_the_kernel_or_the_rest_of_the_app(source: str) -> None:
     [reported] = checker.pack_part_problems(PACK_TEST_FILE, ast.parse(source), "ko", tests=True)
     assert reported.endswith(checker.PACK_TEST_RULE)
+
+
+@pytest.mark.parametrize(
+    ("source", "reported"),
+    [
+        ("import socket", 1),
+        ("import os.path", 1),
+        ("from pathlib import Path", 1),
+        ("from urllib.request import urlopen", 1),
+        ("data = open('x').read()", 1),
+        ("from urllib.parse import quote", 0),
+        ("from io import BytesIO", 0),
+        ("import zipfile", 0),
+    ],
+)
+def test_a_pack_outside_the_integration_group_does_no_io(source: str, reported: int) -> None:
+    found = list(checker.io_problems(PACK_FILE, ast.parse(source), "ko"))
+    assert len(found) == reported
+    assert all("opens no file, socket or process" in problem for problem in found)
+
+
+@pytest.mark.parametrize(
+    ("source", "reported"),
+    [
+        ('@ko.tool(name="number.parse")\ndef f(): ...', 1),
+        ('@ko.tool(name="number.parse", key_scope="run")\ndef f(): ...', 1),
+        ('@ko.tool(name="number.parse", key_scope="call")\ndef f(): ...', 0),
+        ('ko.tool(name="number.parse", key_scope="call")(f)', 0),
+        ("ko.block(role='ko.number.parse')(f)", 0),
+    ],
+)
+def test_a_pack_outside_the_integration_group_runs_each_tool_call_apart(
+    source: str, reported: int
+) -> None:
+    found = list(checker.tool_scope_problems(PACK_FILE, ast.parse(source), "ko"))
+    assert len(found) == reported
+    assert all("key_scope='call'" in problem for problem in found)

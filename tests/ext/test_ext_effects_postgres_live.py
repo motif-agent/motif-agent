@@ -207,3 +207,45 @@ def test_an_existing_table_gains_the_deadline_column_and_old_rows_keep_the_lease
         assert survivor.dispatch_settled("legacy") is True
     finally:
         survivor.close()
+
+
+def settled(journal: PostgresEffectJournal, effect_id: str, state: EffectState) -> None:
+    dispatched(journal, effect_id)
+    journal.append(effect_id, state)
+
+
+def test_settled_calls_of_a_finished_run_are_deleted_and_the_rest_kept(dsn: str) -> None:
+    journal = journal_on(dsn, "a")
+    try:
+        settled(journal, "c:run1:parse:1", S.CONFIRMED)
+        settled(journal, "c:run1:parse:2", S.FAILED)
+        dispatched(journal, "c:run1:parse:3")
+        settled(journal, "c:run1:send:1", S.FAILED)
+        settled(journal, "c:run1:send:1#1", S.CONFIRMED)
+        settled(journal, "c:run10:parse:1", S.CONFIRMED)
+        settled(journal, "g:transfer", S.CONFIRMED)
+        assert journal.discard_settled_calls("run1") == 2
+        assert journal.state_of("c:run1:parse:1") is None
+        assert journal.state_of("c:run1:parse:2") is None
+        with pytest.raises(KeyError):
+            journal.history("c:run1:parse:1")
+        assert journal.state_of("c:run1:parse:3") is S.DISPATCHED
+        assert journal.state_of("c:run1:send:1") is S.FAILED
+        assert journal.state_of("c:run1:send:1#1") is S.CONFIRMED
+        assert journal.state_of("c:run10:parse:1") is S.CONFIRMED
+        assert journal.state_of("g:transfer") is S.CONFIRMED
+        assert journal.discard_settled_calls("run1") == 0
+    finally:
+        journal.close()
+
+
+def test_only_the_calls_this_journal_began_are_deleted(dsn: str) -> None:
+    first, second = journal_on(dsn, "a"), journal_on(dsn, "b")
+    try:
+        settled(first, "c:run1:parse:1", S.CONFIRMED)
+        assert second.discard_settled_calls("run1") == 0
+        assert first.state_of("c:run1:parse:1") is S.CONFIRMED
+        assert first.discard_settled_calls("run1") == 1
+    finally:
+        first.close()
+        second.close()

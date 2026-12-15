@@ -30,7 +30,6 @@ from motif.agent.core.audit import AuditEventType
 from motif.agent.core.digest import Snapshot, exact_json, snapshot_of
 from motif.agent.core.effects.errors import RetryNotSafe
 from motif.agent.core.effects.ids import RESERVED_EFFECT_PREFIXES, GeneratedEffectId
-from motif.agent.core.effects.journal import is_volatile
 from motif.agent.core.effects.outcome import EffectOutcome
 from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.kernel import (
@@ -224,7 +223,7 @@ class Context:
 
     @property
     def effect_run_key(self) -> str | None:
-        return self._identity.key if is_volatile(self._runtime._security.journal) else None
+        return self._identity.key if self._runtime.effect_journal_volatile else None
 
     @property
     def principal(self) -> PrincipalContext:
@@ -399,11 +398,11 @@ class Context:
                 await self._audit(AuditEventType.RUN_COMPLETED, decision=_run_decision(output))
         except AuditWriteFailed:
             lifecycle.end(recorded=False)
-            self._runtime._runs.open_runs.suspend(self._identity.key)
+            self._runtime.end_run(self._identity.key, recorded=False)
             self._release_run_references()
             raise
         lifecycle.end(recorded=True)
-        self._runtime._runs.open_runs.retire(self._identity.key)
+        self._runtime.end_run(self._identity.key, recorded=True)
         self._release_run_references()
 
     def _release_run_references(self) -> None:

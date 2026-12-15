@@ -6,7 +6,8 @@ from typing import Any
 
 from motif.agent.app.module import Module
 from motif.agent.app.registry import ToolDeclaration
-from motif.agent.blocks.catalog import standard_names
+from motif.agent.blocks.standard import standard_names
+from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.naming import require_part, require_verb, split_name
@@ -75,6 +76,25 @@ class Pack(Module):
         self.group = group
         self.languages, self.locales = codes
         self.license = license
+
+    def permissions(self, *names: str) -> tuple[Permission, ...]:
+        """One Permission per named tool ('<subject>.<verb>' or full name), or per tool if none."""
+        held = {
+            f"{route[1]}.{route[2]}": Permission(route[1], route[2])
+            for route in (d.registered.route for d in self.declarations.tools)
+        }
+        if not names:
+            return tuple(held.values())
+        chosen: dict[str, Permission] = {}
+        for name in names:
+            full = name if name.startswith(f"{self.name}.") else f"{self.name}.{name}"
+            if full not in held:
+                raise SdkError(
+                    f"{MODULE}: {self.name}: permissions: {name!r} is not a tool of this pack; "
+                    f"it has {sorted(held)}"
+                )
+            chosen[full] = held[full]
+        return tuple(chosen.values())
 
     def _ensure_open(self, what: str) -> None:
         """A pack that another extends is closed, so the extension sees all of it."""

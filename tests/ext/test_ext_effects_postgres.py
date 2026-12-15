@@ -130,3 +130,15 @@ def test_the_renew_interval_must_be_below_the_lease() -> None:
 def test_the_postgres_journal_declares_itself_durable() -> None:
     assert PostgresEffectJournal.durable is True
     assert is_volatile(PostgresEffectJournal) is False
+
+
+def test_discarding_settled_calls_without_a_database_keeps_them_and_warns(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    journal = PostgresEffectJournal("host=/nonexistent port=1", connect_timeout_seconds=1)
+    assert journal.discard_settled_calls("run1") == 0
+    monkeypatch.setattr(journal, "_call_ids", {"run1": {"c:run1:parse:1"}})
+    with caplog.at_level("WARNING"):
+        assert journal.discard_settled_calls("run1") == 0
+    assert "discard_settled_calls: kept the records of 'run1'" in caplog.text
+    journal.close()

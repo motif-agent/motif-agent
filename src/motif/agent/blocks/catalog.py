@@ -2,65 +2,22 @@ import importlib
 from collections.abc import Callable
 from typing import Any
 
-from motif.agent.blocks import (
-    batch,
-    context,
-    document,
-    entity,
-    output,
-    pii,
-    ranking,
-    template,
-    tool,
-)
-from motif.agent.blocks import date as dates
-from motif.agent.blocks import state as states
-from motif.agent.blocks.answer import answer
-from motif.agent.blocks.calculate import calculate
-from motif.agent.blocks.chunk import chunk
-from motif.agent.blocks.clarify import clarify
-from motif.agent.blocks.classify import classify
-from motif.agent.blocks.extract import extract
-from motif.agent.blocks.generate import generate
-from motif.agent.blocks.guardrail import guardrail
-from motif.agent.blocks.normalize import normalize
-from motif.agent.blocks.reconcile import reconcile
-from motif.agent.blocks.rerank import rerank
-from motif.agent.blocks.retrieve import retrieve
-from motif.agent.blocks.route import route
+from motif.agent.blocks.standard import SQL_PACKAGE as SQL_PACKAGE
+from motif.agent.blocks.standard import STANDARD_BLOCKS
+from motif.agent.blocks.standard import standard_names as standard_names
 from motif.agent.sdk.agents.nodes import node_spec_of
 
 MODULE = "blocks/catalog.py"
 
 SQL_DEPENDENCY = "sqlglot"
-SQL_PACKAGE = "motif.agent.blocks.sql"
-SQL_BLOCKS = ("generate", "query")
-CORE_BLOCKS: tuple[Callable[..., Any], ...] = (
-    answer,
-    batch.classify,
-    calculate,
-    chunk,
-    clarify,
-    classify,
-    context.pack,
-    dates.resolve,
-    document.parse,
-    entity.link,
-    extract,
-    generate,
-    guardrail,
-    normalize,
-    output.generate,
-    pii.mask,
-    ranking.merge,
-    reconcile,
-    rerank,
-    retrieve,
-    route,
-    states.track,
-    template.render,
-    tool.dispatch,
-)
+SQL_BLOCKS = tuple(name for _, module, name in STANDARD_BLOCKS if module == SQL_PACKAGE)
+
+
+def _defined(role: str, module: str, name: str) -> Callable[..., Any]:
+    block: Callable[..., Any] = getattr(importlib.import_module(module), name)
+    if role_of(block) != role:
+        raise ValueError(f"{MODULE}: {module}.{name}: is not the standard block '{role}'")
+    return block
 
 
 def sql_blocks() -> tuple[Callable[..., Any], ...]:
@@ -84,7 +41,8 @@ def role_of(block: Callable[..., Any]) -> str:
     return spec.role
 
 
-def standard_names() -> tuple[str, ...]:
-    """Every standard block's role, the SQL blocks included even without sqlglot."""
-    subject = SQL_PACKAGE.rsplit(".", 1)[1]
-    return (*map(role_of, CORE_BLOCKS), *(f"{subject}.{name}" for name in SQL_BLOCKS))
+# Why: the table in blocks/standard.py is the one list of standard blocks; reading names
+# from it loads nothing, and only this catalog loads the blocks themselves.
+CORE_BLOCKS: tuple[Callable[..., Any], ...] = tuple(
+    _defined(role, module, name) for role, module, name in STANDARD_BLOCKS if module != SQL_PACKAGE
+)

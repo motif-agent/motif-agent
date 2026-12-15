@@ -434,7 +434,8 @@ not_run None [{'check': 'large-amount', 'reason': 'needs_approval', 'stage': 'to
 
 **결과.** `ToolRun`의 `outcome`: `completed`, `not_run`(입력 검사가 막음: block, revise, review),
 `unconfirmed`(`ToolOutcomeUnconfirmed`: 실행됐을 수 있으니 같은 효과 id로 다시 시도하기 전에 해결),
-`withheld`(실행됐지만 출력 검사가 결과를 막음. 결과는 `result`에 남고 `value`에서는 빠짐).
+`withheld`(실행됐지만 출력 검사가 결과를 막았거나 출력 검사가 실패함. 결과는 `result`와 `value`
+모두에서 빠짐. 실행됐다는 사실은 효과 저널에 남음).
 `may_have_run`은 `not_run`을 뺀 모든 경우에 참입니다.
 
 **하지 않는 일.** 허가, 승인, 효과 저널은 코어에 남습니다. 정책이 금지한 경로는 거부되고, 같은 효과 id를

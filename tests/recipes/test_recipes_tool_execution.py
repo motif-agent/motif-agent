@@ -106,8 +106,47 @@ async def test_an_output_check_withholds_the_result_but_reports_that_the_tool_ra
             output_checks=[NO_EMAIL, LengthCheck(maximum=10_000)],
         )
     assert run.outcome == "withheld" and run.may_have_run and refunds == ["A-3"]
-    assert run.value["result"] is None
-    assert run.result["refunded"] == "10"
+    assert run.value["result"] is None and run.result is None
+
+
+class Broken:
+    check_id = "broken"
+
+    async def __call__(self, subject: Any, stage: Any, ask: Any) -> Any:
+        raise RuntimeError("detector unavailable")
+
+
+async def test_an_output_check_that_fails_after_the_tool_ran_withholds_the_result() -> None:
+    refunds.clear()
+    async with running(registered=[refund]) as ctx:
+        run = await run_tool(
+            ctx,
+            TOOLS,
+            "refund",
+            {"order_id": "A-5", "amount": "10"},
+            effect_id="refund-A-5",
+            output_checks=[Broken()],
+        )
+    assert run.outcome == "withheld" and run.may_have_run and refunds == ["A-5"]
+    assert run.result is None
+    assert run.value["findings"] == [
+        {"check": "guardrail", "reason": "check_failed", "stage": "tool_output"}
+    ]
+
+
+async def test_an_input_check_that_fails_stops_the_call_before_it_runs() -> None:
+    refunds.clear()
+    async with running(registered=[refund]) as ctx:
+        with pytest.raises(RuntimeError):
+            await run_tool(
+                ctx,
+                TOOLS,
+                "refund",
+                {"order_id": "A-10", "amount": "10"},
+                effect_id="refund-A-10",
+                input_checks=[Broken()],
+            )
+    assert refunds == []
 
 
 async def test_the_profile_baseline_stops_a_call_that_names_no_checks() -> None:

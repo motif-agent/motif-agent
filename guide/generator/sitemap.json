@@ -24,6 +24,13 @@
           "ko": "첫 검증",
           "icon": "check",
           "source": "guide/content/{lang}/first-verification.html"
+        },
+        {
+          "id": "connect-model",
+          "en": "Connect a real model",
+          "ko": "실제 모델 연결하기",
+          "icon": "plug",
+          "source": "guide/content/{lang}/connect-model.html"
         }
       ]
     },
@@ -44,6 +51,13 @@
           "ko": "결과 검증과 송출",
           "icon": "check",
           "source": "guide/content/{lang}/verification.html"
+        },
+        {
+          "id": "architecture",
+          "en": "Runtime architecture and boundaries",
+          "ko": "런타임 아키텍처와 책임 범위",
+          "icon": "spark",
+          "source": "guide/content/{lang}/architecture.html"
         }
       ]
     },
@@ -59,6 +73,13 @@
           "source": "guide/content/{lang}/integration.html"
         },
         {
+          "id": "testing",
+          "en": "Test agents and run them in CI",
+          "ko": "에이전트 테스트와 CI",
+          "icon": "check",
+          "source": "guide/content/{lang}/testing.html"
+        },
+        {
           "id": "effects",
           "en": "Record and recover tool effects",
           "ko": "도구 효과 기록과 복구",
@@ -71,38 +92,26 @@
           "ko": "실행 감사와 추적",
           "icon": "pulse",
           "source": "guide/content/{lang}/audit.html"
-        }
-      ]
-    },
-    {
-      "en": "Architecture",
-      "ko": "아키텍처",
-      "items": [
-        {
-          "id": "architecture",
-          "en": "Runtime architecture and boundaries",
-          "ko": "런타임 아키텍처와 책임 범위",
-          "icon": "spark",
-          "source": "guide/content/{lang}/architecture.html"
-        }
-      ]
-    },
-    {
-      "en": "Security",
-      "ko": "보안",
-      "items": [
+        },
         {
           "id": "production",
           "en": "Configure a production runtime",
           "ko": "운영 런타임 구성하기",
           "icon": "box",
           "source": "guide/content/{lang}/production.html"
+        },
+        {
+          "id": "troubleshooting",
+          "en": "Troubleshoot a run",
+          "ko": "실행 문제 해결하기",
+          "icon": "alert",
+          "source": "guide/content/{lang}/troubleshooting.html"
         }
       ]
     },
     {
-      "en": "API Reference",
-      "ko": "API 레퍼런스",
+      "en": "Reference",
+      "ko": "레퍼런스",
       "items": [
         {
           "id": "api",
@@ -117,32 +126,27 @@
           "ko": "표준 블록과 레시피",
           "icon": "grid",
           "source": "guide/content/{lang}/blocks.html"
-        }
-      ]
-    },
-    {
-      "en": "Configuration",
-      "ko": "설정",
-      "items": [
+        },
+        {
+          "id": "packs",
+          "en": "Language, locale and format packs",
+          "ko": "언어·지역·형식 팩",
+          "icon": "grid",
+          "source": "guide/content/{lang}/packs.html"
+        },
         {
           "id": "configuration",
           "en": "Runtime settings and extras",
           "ko": "런타임 설정과 선택 의존성",
           "icon": "box",
           "source": "guide/content/{lang}/configuration.html"
-        }
-      ]
-    },
-    {
-      "en": "Troubleshooting",
-      "ko": "문제 해결",
-      "items": [
+        },
         {
-          "id": "troubleshooting",
-          "en": "Troubleshoot a run",
-          "ko": "실행 문제 해결하기",
-          "icon": "alert",
-          "source": "guide/content/{lang}/troubleshooting.html"
+          "id": "glossary",
+          "en": "Glossary",
+          "ko": "용어집",
+          "icon": "book",
+          "source": "guide/content/{lang}/glossary.html"
         }
       ]
     }

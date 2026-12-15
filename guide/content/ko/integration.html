@@ -37,10 +37,4 @@ block failed:answer.present</code></pre>
 <p>구성한 전송 계층이나 래퍼를 거친 작업이 중재 대상입니다. 직접 작성한 어댑터에서는 입력과 출력의 계약을 모두 검사하세요. 모델과 도구 값은 Motif의 JSON 스냅샷으로 표현할 수 있어야 합니다. 부동소수점으로 반올림될 수 있는 정확한 소수 값은 문자열로 전달합니다.</p>
 
 <h2 id="testing">호출과 송출 결정 테스트하기</h2>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk.testing import Scripted
-from motif.agent.sdk import Runtime
-
-runtime = Runtime.development(models={
-    &quot;local&quot;: Scripted({&quot;answer&quot;: &quot;refunds&quot;}, {&quot;answer&quot;: &quot;&quot;}),
-})</code></pre>
-<p><code>motif.agent.sdk.testing.Scripted</code>로 모델 응답을 고정하고 <code>RecordedEvents</code>를 런타임 옵저버로 연결합니다. 허용된 호출, 어댑터를 실행하기 전에 거부되는 호출, 유효하지 않은 후보를 보류하는 송출을 각각 테스트하세요. 효과가 있는 도구는 디스패치했을 수 있으나 공급자의 응답을 잃은 경우도 확인합니다.</p>
+<p><code>motif.agent.sdk.testing.Scripted</code>로 모델을 바꾸고, 허용된 호출, 어댑터 실행 전에 거부되는 호출, 유효하지 않은 후보를 보류하는 송출을 각각 테스트하세요. 완성된 pytest 예제와 CI용 <code>motif-agent run --fail-on-block</code> 명령은 <a href="#testing">에이전트 테스트와 CI</a>에 있습니다.</p>

@@ -27,6 +27,7 @@ block failed:answer.present None</code></pre>
 <p>어떤 규칙이 실패했는지 호출자가 알아야 한다면 짧은 진단 코드 문자열을 돌려주세요. 판정별 대처는 <a href="#verification/decisions">송출 결정 처리하기</a>에, 다른 사유 값은 <a href="#troubleshooting/release-reasons">송출 사유</a>에 정리되어 있습니다.</p>
 <h2 id="next">프로젝트에 적용하기</h2>
 <ul>
+<li>로컬 함수 대신 <a href="#connect-model">실제 모델을 연결합니다</a>.</li>
 <li><code>OutputGate</code>로 <a href="#integration/output">기존 워크플로의 결과를 검사합니다</a>.</li>
 <li><a href="#integration/fastapi">FastAPI에서 송출 판정을 반영한 응답</a>을 반환합니다.</li>
 <li>출처를 확인하는 검사에는 <a href="#verification/evidence">근거를 첨부합니다</a>.</li>

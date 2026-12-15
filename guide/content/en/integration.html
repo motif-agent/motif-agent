@@ -37,10 +37,4 @@ block failed:answer.present</code></pre>
 <p>Only operations sent through the configured transport or wrapper are mediated. For adapters you own, verify both the input and the output contract. Model and tool values must be representable in Motif’s JSON snapshot format. Use strings for exact decimal amounts that a float would round.</p>
 
 <h2 id="testing">Test both decisions</h2>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk.testing import Scripted
-from motif.agent.sdk import Runtime
-
-runtime = Runtime.development(models={
-    &quot;local&quot;: Scripted({&quot;answer&quot;: &quot;refunds&quot;}, {&quot;answer&quot;: &quot;&quot;}),
-})</code></pre>
-<p>Use <code>motif.agent.sdk.testing.Scripted</code> to return predetermined model responses, and <code>RecordedEvents</code> as a runtime observer. Test an authorized route, a denied route that never calls its adapter, and a gate that withholds an invalid candidate. For effectful tools, add a test where dispatch may have happened and the provider response is lost.</p>
+<p>Replace the model with <code>motif.agent.sdk.testing.Scripted</code> and test an authorized route, a denied route that never calls its adapter, and a gate that withholds an invalid candidate. <a href="#testing">Test agents and run them in CI</a> has a complete pytest example and the <code>motif-agent run --fail-on-block</code> command for CI.</p>

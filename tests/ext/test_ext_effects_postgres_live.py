@@ -10,7 +10,7 @@ import pytest
 psycopg = pytest.importorskip("psycopg")
 
 from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable  # noqa: E402
-from motif.agent.core.effects.journal import EffectMeta  # noqa: E402
+from motif.agent.core.effects.journal import EffectMeta, discard_settled_calls  # noqa: E402
 from motif.agent.core.effects.managed import ManagedEffect  # noqa: E402
 from motif.agent.core.effects.state import EffectState, RecoveryMode  # noqa: E402
 from motif.agent.core.mediation.kernel import OperationKind  # noqa: E402
@@ -214,38 +214,11 @@ def settled(journal: PostgresEffectJournal, effect_id: str, state: EffectState) 
     journal.append(effect_id, state)
 
 
-def test_settled_calls_of_a_finished_run_are_deleted_and_the_rest_kept(dsn: str) -> None:
+def test_settled_stable_calls_outlive_the_end_of_their_run(dsn: str) -> None:
     journal = journal_on(dsn, "a")
     try:
-        settled(journal, "c:run1:parse:1", S.CONFIRMED)
-        settled(journal, "c:run1:parse:2", S.FAILED)
-        dispatched(journal, "c:run1:parse:3")
-        settled(journal, "c:run1:send:1", S.FAILED)
-        settled(journal, "c:run1:send:1#1", S.CONFIRMED)
-        settled(journal, "c:run10:parse:1", S.CONFIRMED)
-        settled(journal, "g:transfer", S.CONFIRMED)
-        assert journal.discard_settled_calls("run1") == 2
-        assert journal.state_of("c:run1:parse:1") is None
-        assert journal.state_of("c:run1:parse:2") is None
-        with pytest.raises(KeyError):
-            journal.history("c:run1:parse:1")
-        assert journal.state_of("c:run1:parse:3") is S.DISPATCHED
-        assert journal.state_of("c:run1:send:1") is S.FAILED
-        assert journal.state_of("c:run1:send:1#1") is S.CONFIRMED
-        assert journal.state_of("c:run10:parse:1") is S.CONFIRMED
-        assert journal.state_of("g:transfer") is S.CONFIRMED
-        assert journal.discard_settled_calls("run1") == 0
+        settled(journal, "c:=run1:parse:1", S.CONFIRMED)
+        assert discard_settled_calls(journal, "=run1") == 0
+        assert journal.state_of("c:=run1:parse:1") is S.CONFIRMED
     finally:
         journal.close()
-
-
-def test_only_the_calls_this_journal_began_are_deleted(dsn: str) -> None:
-    first, second = journal_on(dsn, "a"), journal_on(dsn, "b")
-    try:
-        settled(first, "c:run1:parse:1", S.CONFIRMED)
-        assert second.discard_settled_calls("run1") == 0
-        assert first.state_of("c:run1:parse:1") is S.CONFIRMED
-        assert first.discard_settled_calls("run1") == 1
-    finally:
-        first.close()
-        second.close()

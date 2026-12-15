@@ -349,10 +349,23 @@ class ChainLog(ABC):
         if self._pinned is not None and self._next_sequence == self._pinned.sequence:
             self._hash_at_pinned = self._last_hash
 
+    def _can_be_replaced(self) -> bool:
+        """Whether a replaced file can be checked on open: no anchor, or one that signs records."""
+        # Why: a replacement's first record names the chain it continues in its own fields; only
+        # a record authenticator binds them. A plain anchor vouches for the head hash alone, so
+        # one forged record at the anchored sequence would stand in for everything before it.
+        return self._anchor is None or self._authenticator is not None
+
     def _adopt_chain_base(self, line_number: int, record: Mapping[str, Any]) -> None:
         base = self._chain_base_of(record) if line_number == 1 else None
         if base is None:
             return
+        if not self._can_be_replaced():
+            raise self._anchor_fault(
+                AnchorFault.UNAUTHENTICATED,
+                "line 1 continues a replaced file, which only an anchor that authenticates "
+                "records can vouch for; refusing to adopt it",
+            )
         sequence, previous_hash, previous_auth = base
         if (
             type(sequence) is not int
@@ -485,8 +498,10 @@ class ChainLog(ABC):
         self._commit_sealed(self._seal(fields))
         self._advance_anchor()
 
-    def _replace_with(self, fields: Mapping[str, Any], archive: Path) -> None:
-        """Replace the file by one record continuing the chain; the old file moves to archive."""
+    def _stage_replacement(
+        self, fields: Mapping[str, Any], archive: Path
+    ) -> tuple[int, SealedLine]:
+        """Put a record continuing the chain at the path, the old file at archive; or neither."""
         # Why: the record is written to a locked temporary file, read back and checked before
         # it takes the path, so a failure before that leaves the old file in place untouched.
         sealed = self._seal(fields)
@@ -505,6 +520,10 @@ class ChainLog(ABC):
             if linked:
                 archive.unlink(missing_ok=True)
             raise
+        return descriptor, sealed
+
+    def _adopt_replacement(self, descriptor: int, sealed: SealedLine) -> None:
+        """Continue the log in the staged replacement; an error here closes the log."""
         os.close(self._descriptor)
         self._descriptor = descriptor
         self._next_sequence += 1
@@ -513,7 +532,11 @@ class ChainLog(ABC):
         self._valid_end = len(sealed.data)
         self._tail_needs_cleanup = False
         self._recovered_partial_tail = False
-        fsync_directory(self._path.resolve().parent)
+        try:
+            fsync_directory(self._path.resolve().parent)
+        except BaseException:
+            self._release()
+            raise
         self._advance_anchor()
 
     def _write_replacement(self, temporary: Path, data: bytes) -> int:

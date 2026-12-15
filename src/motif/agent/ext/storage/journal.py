@@ -101,6 +101,8 @@ class FileEffectJournal(ChainLog):
         # process, which ended when that process did; nothing can look it up again, so its
         # settled records only grow the file. Stable ids are what a resumed run looks up.
         with self._mutating:
+            if not self._can_be_replaced():
+                return
             dropped = sum(
                 self._effects.discard_settled_calls(run_key)
                 for run_key in self._effects.call_run_keys()
@@ -115,7 +117,7 @@ class FileEffectJournal(ChainLog):
                 "prev_auth": self._last_auth,
             }
             try:
-                self._replace_with(snapshot, archive)
+                staged = self._stage_replacement(snapshot, archive)
             except OSError as error:
                 logging.getLogger(__name__).warning(
                     "%s: %s: kept the file as it is; compacting it failed: %s",
@@ -124,6 +126,14 @@ class FileEffectJournal(ChainLog):
                     error,
                 )
                 return
+            try:
+                self._adopt_replacement(*staged)
+            except BaseException as error:
+                error.add_note(
+                    f"{MODULE}: {self.path}: the file was already replaced by its compacted "
+                    f"snapshot and the old one kept as {archive}; the journal is closed"
+                )
+                raise
             self._compacted_on_open = dropped
 
     def _snapshot_entries(self) -> list[dict[str, Any]]:
@@ -212,11 +222,6 @@ class FileEffectJournal(ChainLog):
 
     def unfinished(self) -> tuple[str, ...]:
         return self._effects.unfinished()
-
-    def discard_settled_calls(self, run_key: str) -> int:
-        """Forget the settled per-call effects of ``run_key`` in memory; the file keeps them."""
-        with self._mutating:
-            return self._effects.discard_settled_calls(run_key)
 
     def _record_shapes(self) -> tuple[frozenset[str], ...]:
         return (JOURNAL_BODY_FIELDS, JOURNAL_BATCH_FIELDS, JOURNAL_SNAPSHOT_FIELDS)

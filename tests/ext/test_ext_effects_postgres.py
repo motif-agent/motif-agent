@@ -7,7 +7,7 @@ from typing import Any
 import psycopg
 import pytest
 
-from motif.agent.core.effects.journal import EffectMeta, is_volatile
+from motif.agent.core.effects.journal import EffectMeta, discard_settled_calls, is_volatile
 from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.ext.storage.postgres import PostgresEffectJournal
@@ -132,13 +132,8 @@ def test_the_postgres_journal_declares_itself_durable() -> None:
     assert is_volatile(PostgresEffectJournal) is False
 
 
-def test_discarding_settled_calls_without_a_database_keeps_them_and_warns(
-    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_postgres_journal_keeps_call_effects_when_a_run_ends() -> None:
     journal = PostgresEffectJournal("host=/nonexistent port=1", connect_timeout_seconds=1)
-    assert journal.discard_settled_calls("run1") == 0
-    monkeypatch.setattr(journal, "_call_ids", {"run1": {"c:run1:parse:1"}})
-    with caplog.at_level("WARNING"):
-        assert journal.discard_settled_calls("run1") == 0
-    assert "discard_settled_calls: kept the records of 'run1'" in caplog.text
+    assert getattr(journal, "discard_settled_calls", None) is None
+    assert discard_settled_calls(journal, "=run1") == 0
     journal.close()

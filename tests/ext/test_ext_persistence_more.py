@@ -10,9 +10,10 @@ import pytest
 
 from motif.agent.core.digest import canonical_json, digest_of_bytes
 from motif.agent.core.effects.errors import IllegalTransition
-from motif.agent.core.effects.journal import EffectMeta
+from motif.agent.core.effects.journal import EffectMeta, discard_settled_calls
 from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.ext.storage import chainlog
 from motif.agent.ext.storage.anchor import FileHeadAnchor
 from motif.agent.ext.storage.chainlog import GENESIS_HASH, Anchor, AnchorStatus
 from motif.agent.ext.storage.entries import checked_entry_fields
@@ -88,6 +89,17 @@ class MemoryAnchor:
         if self.fail:
             raise OSError("anchor store down")
         self.current = Anchor(sequence, head_hash)
+
+
+class FailingKeyedAnchor(FileHeadAnchor):
+    def __init__(self, path: Path) -> None:
+        super().__init__(path, KEY)
+        self.fail = False
+
+    def record(self, sequence: int, head_hash: str) -> None:
+        if self.fail:
+            raise OSError("anchor store down")
+        super().record(sequence, head_hash)
 
 
 class Counter:
@@ -660,17 +672,19 @@ def settle_calls(journal: FileEffectJournal, run_key: str = "run1") -> None:
             journal.append(effect_id, last)
 
 
-def test_a_file_journal_forgets_settled_calls_in_memory_and_the_file_keeps_them(
-    tmp_path: Path,
-) -> None:
+def test_a_run_end_keeps_the_stable_calls_of_a_file_journal(tmp_path: Path) -> None:
+    with FileEffectJournal(tmp_path / "effects.journal") as journal:
+        settle_calls(journal, "=run1")
+        assert discard_settled_calls(journal, "=run1") == 0
+        assert journal.state_of("c:=run1:parse:1") is S.CONFIRMED
+        assert journal.state_of("c:=run1:parse:3") is S.FAILED
+
+
+def test_a_file_journal_compacts_settled_calls_of_ended_runs_on_open(tmp_path: Path) -> None:
     path = tmp_path / "effects.journal"
     journal = FileEffectJournal(path)
     settle_calls(journal)
     lines = path.read_bytes().count(b"\n")
-    assert journal.discard_settled_calls("run1") == 2
-    assert journal.state_of("c:run1:parse:1") is None
-    assert journal.state_of("c:run1:parse:2") is S.DISPATCHED
-    assert path.read_bytes().count(b"\n") == lines
     journal.close()
     archived = path.read_bytes()
     reopened = FileEffectJournal(path)
@@ -769,6 +783,84 @@ def test_a_snapshot_that_names_no_chain_is_refused(tmp_path: Path) -> None:
     write_log(path, (canonical_json(record) + "\n").encode())
     with pytest.raises(JournalCorrupt, match="line 1: record does not name the chain"):
         FileEffectJournal(path)
+
+
+def forge_snapshot(path: Path) -> None:
+    last = json.loads(path.read_bytes().splitlines()[-1])
+    body = {
+        "seq": last["seq"] + 1,
+        "prev": last["hash"],
+        "kind": "snapshot",
+        "entries": [],
+        "prev_auth": GENESIS_HASH,
+    }
+    record = {**body, "hash": digest_of_bytes(canonical_json(body).encode())}
+    path.write_bytes((canonical_json(record) + "\n").encode())
+
+
+def test_a_forged_snapshot_cannot_erase_effects_behind_a_plain_anchor(tmp_path: Path) -> None:
+    path, anchor = tmp_path / "effects.journal", MemoryAnchor()
+    with FileEffectJournal(path, anchor, require_anchor=True) as journal:
+        settle_calls(journal, "=run1")
+    forge_snapshot(path)
+    with pytest.raises(TailUnauthenticated, match="only an anchor that authenticates records"):
+        FileEffectJournal(path, anchor, require_anchor=True)
+
+
+def test_a_journal_behind_a_plain_anchor_is_not_compacted(tmp_path: Path) -> None:
+    path, anchor = tmp_path / "effects.journal", MemoryAnchor()
+    with FileEffectJournal(path, anchor) as journal:
+        settle_calls(journal)
+    before = path.read_bytes()
+    with FileEffectJournal(path, anchor) as reopened:
+        assert reopened.compacted_on_open == 0
+        assert reopened.state_of("c:run1:parse:1") is S.CONFIRMED
+    assert path.read_bytes() == before
+    assert list(tmp_path.glob("*.archive")) == []
+
+
+def test_a_keyed_anchor_refuses_a_forged_snapshot(tmp_path: Path) -> None:
+    with anchored(tmp_path) as journal:
+        settle_calls(journal, "=run1")
+    forge_snapshot(tmp_path / "j.log")
+    with pytest.raises(TailUnauthenticated, match="record 1 ahead of the anchor"):
+        anchored(tmp_path)
+
+
+def test_an_anchor_failure_after_compaction_fails_the_open(tmp_path: Path) -> None:
+    path, anchor = tmp_path / "effects.journal", FailingKeyedAnchor(tmp_path / "anchor")
+    with FileEffectJournal(path, anchor) as journal:
+        settle_calls(journal)
+    lines = path.read_bytes().count(b"\n")
+    anchor.fail = True
+    with pytest.raises(OSError, match="anchor store down") as raised:
+        FileEffectJournal(path, anchor)
+    assert any("already replaced by its compacted snapshot" in n for n in raised.value.__notes__)
+    assert json.loads(path.read_bytes())["kind"] == "snapshot"
+    assert (tmp_path / f"effects.journal.{lines}.archive").exists()
+    anchor.fail = False
+    with FileEffectJournal(path, anchor) as recovered:
+        assert recovered.anchor_status is AnchorStatus.CAUGHT_UP
+        assert recovered.compacted_on_open == 0
+        assert recovered.state_of("c:run1:parse:2") is S.DISPATCHED
+
+
+def test_a_directory_sync_failure_after_compaction_fails_the_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "effects.journal"
+    with FileEffectJournal(path) as journal:
+        settle_calls(journal)
+
+    def refuse(directory: Path) -> None:
+        raise OSError("sync refused")
+
+    monkeypatch.setattr(chainlog, "fsync_directory", refuse)
+    with pytest.raises(OSError, match="sync refused"):
+        FileEffectJournal(path)
+    monkeypatch.undo()
+    with FileEffectJournal(path) as reopened:
+        assert reopened.state_of("c:run1:parse:2") is S.DISPATCHED
 
 
 def test_a_failed_compaction_keeps_the_file(

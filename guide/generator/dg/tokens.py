@@ -104,6 +104,8 @@ def docs_css():
         f".dg-scroll:focus-visible{{outline:2px solid var(--focus);outline-offset:2px}}\n"
         f".dg svg{{display:block;width:100%;height:auto;margin:0 auto;font-family:var(--font-body)}}\n"
         f".dg figcaption{{margin-top:8px;color:var(--muted);font-size:12.5px;line-height:1.45}}\n"
+        f"@media (max-width:760px){{.dg-scroll{{background-size:36px 100%,36px 100%,20px 100%,20px 100%;--dg-fade:rgba(120,120,120,.45)}}"
+        f".dg figcaption::before{{content:\"\\21C6  \";font-family:var(--font-mono)}}}}\n"
         f"{scoped}"
     )
 

@@ -678,6 +678,7 @@ html:not([data-theme="light"]) #project-home .dg{--dg-surface:#151515;--dg-regio
 .dg-scroll:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .dg svg{display:block;width:100%;height:auto;margin:0 auto;font-family:var(--font-body)}
 .dg figcaption{margin-top:8px;color:var(--muted);font-size:12.5px;line-height:1.45}
+@media (max-width:760px){.dg-scroll{background-size:36px 100%,36px 100%,20px 100%,20px 100%;--dg-fade:rgba(120,120,120,.45)}.dg figcaption::before{content:"\21C6  ";font-family:var(--font-mono)}}
 .dg .dg-canvas{fill:var(--dg-bg);stroke:var(--dg-line);stroke-width:1}
 .dg .dg-region{fill:var(--dg-region);stroke:var(--dg-line);stroke-width:1}
 .dg .dg-region.trust{stroke:var(--dg-ink3);stroke-width:1.25}
@@ -1370,7 +1371,7 @@ export ANTHROPIC_API_KEY=...</code></pre>
 <p>호출이 거부되면 경로와 해당 주체에 부여된 권한을 확인하세요. 같은 요청을 반복해도 권한 결정은 그대로입니다. 도구가 이미 디스패치되었을 가능성이 있다면 <a href="#effects">효과 복구 절차</a>를 따르세요.</p>
 
 <h2 id="v-mediation-scopes">에이전트의 호출 범위 제한하기</h2>
-<p>에이전트의 <code>calls=</code> 선언으로 사용할 수 있는 경로를 제한합니다. 범위 안에 있는 호출도 서비스의 권한 검사를 거칩니다. 같은 실행 안에서 다른 에이전트를 호출할 때는 기존 컨텍스트를 넘깁니다. 자식에 별도 실행 식별자가 필요하면 <code>ctx.delegate</code>를 사용하세요. 자식 실행은 부모의 경로 제약과 정보 흐름 라벨을 이어받으며, 자식이 읽은 라벨은 부모에도 합쳐집니다.</p>
+<p>허용된 경로와 거부된 경로를 실행해 보는 완성된 예제는 <a href="#first-policy">첫 정책</a>에 있습니다. 에이전트의 <code>calls=</code> 선언으로 사용할 수 있는 경로를 제한합니다. 범위 안에 있는 호출도 서비스의 권한 검사를 거칩니다. 같은 실행 안에서 다른 에이전트를 호출할 때는 기존 컨텍스트를 넘깁니다. 자식에 별도 실행 식별자가 필요하면 <code>ctx.delegate</code>를 사용하세요. 자식 실행은 부모의 경로 제약과 정보 흐름 라벨을 이어받으며, 자식이 읽은 라벨은 부모에도 합쳐집니다.</p>
 <p>여러 테넌트를 처리하는 서비스에서는 인증된 요청의 테넌트에 따라 권한을 확인해야 합니다. <a href="#production/principals">테넌트별 주체 구성</a>을 참고하세요.</p>
 </template><template data-language="en"><h1>Control model and tool calls</h1><p class="lead">Register the calls your agent may attempt, then run them through the context. Motif can deny a managed operation before invoking its adapter.</p>
 
@@ -1384,7 +1385,7 @@ export ANTHROPIC_API_KEY=...</code></pre>
 <p>When a managed request is denied, fix the route or the applicable grant. Retrying the same unauthorized request leaves the authorization decision unchanged. See <a href="#effects">effect recovery</a> once a tool may have been dispatched.</p>
 
 <h2 id="v-mediation-scopes">Scope calls to an agent</h2>
-<p>Use an agent’s <code>calls=</code> declaration to constrain the routes it can use. Service authorization still applies inside that scope. Pass the existing context for an in-run agent call. Use <code>ctx.delegate</code> when the child needs its own run identity. Delegation carries the caller’s route constraints and information-flow labels into the child and merges labels read by the child back into the parent.</p>
+<p>Use an agent’s <code>calls=</code> declaration to constrain the routes it can use. <a href="#first-policy">First Policy</a> runs a complete example of an allowed and a denied route. Service authorization still applies inside that scope. Pass the existing context for an in-run agent call. Use <code>ctx.delegate</code> when the child needs its own run identity. Delegation carries the caller’s route constraints and information-flow labels into the child and merges labels read by the child back into the parent.</p>
 <p>In a multi-tenant service, resolve permissions for the tenant of the authenticated request. See <a href="#production/principals">tenant-aware principals</a> for directory configuration.</p>
 </template></section>
 <section class="view" id="v-verification" data-nav="verification"><article class="doc notranslate"></article><template data-language="ko"><h1>결과 검증과 송출</h1><p class="lead">검증은 결과 후보가 이름 붙은 조건을 충족하는지 평가합니다. 송출 게이트는 활성 정책에 따라 해당 후보의 검증 근거가 충분한지 판단합니다.</p>
@@ -1396,11 +1397,14 @@ export ANTHROPIC_API_KEY=...</code></pre>
 <p>검증기의 조건도 점검하세요. 인용문 검사는 제공된 텍스트에 해당 문장이 있는지 확인할 수 있습니다. 출처를 신뢰할 수 있는지, 그 인용이 주장을 뒷받침하는지는 별도의 판단이 필요합니다.</p>
 
 <h3 id="v-verification-attach">출처 텍스트 첨부하기</h3>
-<p>후보 결과를 출처와 비교하는 필수 검사를 등록합니다. 비동기 코드에서 <code>await app.arun("answer")</code>를 실행하면 사유가 <code>ok</code>인 <code>release</code> 판정을 받습니다. 종료할 때 <code>await app.aclose()</code>를 호출하세요.</p>
-<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> <span class="syntax-symbol">App</span></span>
+<p>후보 결과를 출처와 비교하는 필수 검사를 등록하고, 출처를 <code>evidence</code>로 넘깁니다. 인용한 답변은 송출되고, 출처에 없는 답변은 차단됩니다.</p>
+<div class="snip"><div class="snip-head"><span>evidence.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">import</span> asyncio</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> <span class="syntax-symbol">App</span></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">Context</span>, <span class="syntax-symbol">ReleaseResult</span></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
-<span class="syntax-line" style="--syntax-indent:0">app <span class="syntax-option">=</span> <span class="syntax-symbol">App</span>.development(trace<span class="syntax-option">=</span><span class="syntax-number">False</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0">app <span class="syntax-option">=</span> <span class="syntax-symbol">App</span>.development(audit<span class="syntax-option">=</span><span class="syntax-number">None</span>, banner<span class="syntax-option">=</span><span class="syntax-number">False</span>, summary<span class="syntax-option">=</span><span class="syntax-number">False</span>, trace<span class="syntax-option">=</span><span class="syntax-number">False</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-symbol">SOURCES</span> <span class="syntax-option">=</span> [<span class="syntax-string">&quot;Refund requests are accepted within 30 days of purchase.&quot;</span>]</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-option">@</span><span class="syntax-symbol">app</span>.check(<span class="syntax-string">&quot;answer.quoted&quot;</span>, needs_evidence<span class="syntax-option">=</span><span class="syntax-number">True</span>)</span>
@@ -1409,10 +1413,24 @@ export ANTHROPIC_API_KEY=...</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-option">@</span><span class="syntax-symbol">app</span>.agent(requires<span class="syntax-option">=</span>[<span class="syntax-string">&quot;answer.quoted&quot;</span>])</span>
-<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">async</span> <span class="syntax-keyword">def</span> <span class="syntax-symbol">answer</span>(ctx: <span class="syntax-symbol">Context</span>) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">ReleaseResult</span>:</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>candidate <span class="syntax-option">=</span> <span class="syntax-string">&quot;within 30 days&quot;</span></span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>sources <span class="syntax-option">=</span> [<span class="syntax-string">&quot;Refund requests are accepted within 30 days of purchase.&quot;</span>]</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">return</span> <span class="syntax-keyword">await</span> ctx.release(candidate, evidence<span class="syntax-option">=</span>sources)</span></code></pre>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">async</span> <span class="syntax-keyword">def</span> <span class="syntax-symbol">answer</span>(ctx: <span class="syntax-symbol">Context</span>, candidate: str) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">ReleaseResult</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">return</span> <span class="syntax-keyword">await</span> ctx.release(candidate, evidence<span class="syntax-option">=</span><span class="syntax-symbol">SOURCES</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">async</span> <span class="syntax-keyword">def</span> <span class="syntax-symbol">main</span>() <span class="syntax-option">-&gt;</span> <span class="syntax-number">None</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">try</span>:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">for</span> candidate <span class="syntax-keyword">in</span> (<span class="syntax-string">&quot;within 30 days&quot;</span>, <span class="syntax-string">&quot;within 90 days&quot;</span>):</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>result <span class="syntax-option">=</span> <span class="syntax-keyword">await</span> app.arun(<span class="syntax-string">&quot;answer&quot;</span>, candidate<span class="syntax-option">=</span>candidate)</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>print(result.decision, result.reason)</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">finally</span>:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">await</span> app.aclose()</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">if</span> __name__ == <span class="syntax-string">&quot;__main__&quot;</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>asyncio.run(main())</span></code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> evidence.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code><span class="syntax-success">release</span> ok
+<span class="syntax-failure">block</span> <span class="syntax-reason">failed:answer.quoted</span></code></pre>
 <table><thead><tr><th scope="col">검증 판정</th><th scope="col">의미</th></tr></thead><tbody>
 <tr><th scope="row"><code>PASS</code></th><td>후보 결과가 검사를 통과했습니다.</td></tr>
 <tr><th scope="row"><code>FAIL</code></th><td>후보 결과가 검사 조건을 위반했습니다.</td></tr>
@@ -1431,15 +1449,46 @@ export ANTHROPIC_API_KEY=...</code></pre>
 <p>복구 방법은 <code>reason</code>과 진단 내용을 함께 보고 결정하세요. 정책은 검증 방법, 최신성, 독립성에 조건을 두거나 특정 차원에서 <code>NOT_APPLICABLE</code>을 명시적으로 허용할 수 있습니다.</p>
 
 <h2 id="v-verification-delivery">결과 전송 경계 정하기</h2>
-<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">ListSink</span>, <span class="syntax-symbol">VerifiedStream</span></span>
+<p>스트리밍 텍스트도 사용자에게 보내기 전에 게이트를 거칩니다. 두 번째 스트림은 공백뿐이라 보류되고, 싱크에는 아무것도 쓰이지 않습니다.</p>
+<div class="snip"><div class="snip-head"><span>stream.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">import</span> asyncio</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
-<span class="syntax-line" style="--syntax-indent:0">sink <span class="syntax-option">=</span> <span class="syntax-symbol">ListSink</span>()</span>
-<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">async</span> <span class="syntax-keyword">with</span> <span class="syntax-symbol">VerifiedStream</span>.for_context(sink, ctx, max_buffer_bytes<span class="syntax-option">=</span><span class="syntax-number">16_384</span>) <span class="syntax-keyword">as</span> stream:</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">await</span> stream.feed(<span class="syntax-string">&quot;Returns within 30 days.&quot;</span>.encode(<span class="syntax-string">&quot;utf-8&quot;</span>))</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>outcome <span class="syntax-option">=</span> <span class="syntax-keyword">await</span> stream.finish()</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> <span class="syntax-symbol">App</span></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">Context</span>, <span class="syntax-symbol">ListSink</span>, <span class="syntax-symbol">VerifiedStream</span></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
-<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">if</span> outcome.released:</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>print(sink.content.decode(<span class="syntax-string">&quot;utf-8&quot;</span>))</span></code></pre>
+<span class="syntax-line" style="--syntax-indent:0">app <span class="syntax-option">=</span> <span class="syntax-symbol">App</span>.development(audit<span class="syntax-option">=</span><span class="syntax-number">None</span>, banner<span class="syntax-option">=</span><span class="syntax-number">False</span>, summary<span class="syntax-option">=</span><span class="syntax-number">False</span>, trace<span class="syntax-option">=</span><span class="syntax-number">False</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-option">@</span><span class="syntax-symbol">app</span>.check(<span class="syntax-string">&quot;answer.present&quot;</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">def</span> <span class="syntax-symbol">answer_present</span>(candidate: str, evidence: list) <span class="syntax-option">-&gt;</span> bool:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">return</span> bool(candidate.strip())</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-option">@</span><span class="syntax-symbol">app</span>.agent(requires<span class="syntax-option">=</span>[<span class="syntax-string">&quot;answer.present&quot;</span>])</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">async</span> <span class="syntax-keyword">def</span> <span class="syntax-symbol">stream_answer</span>(ctx: <span class="syntax-symbol">Context</span>, chunks: list[str]) <span class="syntax-option">-&gt;</span> <span class="syntax-number">None</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>sink <span class="syntax-option">=</span> <span class="syntax-symbol">ListSink</span>()</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">async</span> <span class="syntax-keyword">with</span> <span class="syntax-symbol">VerifiedStream</span>.for_context(sink, ctx, max_buffer_bytes<span class="syntax-option">=</span><span class="syntax-number">16_384</span>) <span class="syntax-keyword">as</span> stream:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">for</span> chunk <span class="syntax-keyword">in</span> chunks:</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span><span class="syntax-keyword">await</span> stream.feed(chunk.encode(<span class="syntax-string">&quot;utf-8&quot;</span>))</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>outcome <span class="syntax-option">=</span> <span class="syntax-keyword">await</span> stream.finish()</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">if</span> outcome.released:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;released:&quot;</span>, sink.content.decode(<span class="syntax-string">&quot;utf-8&quot;</span>))</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">else</span>:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;withheld&quot;</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">async</span> <span class="syntax-keyword">def</span> <span class="syntax-symbol">main</span>() <span class="syntax-option">-&gt;</span> <span class="syntax-number">None</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">try</span>:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">await</span> app.arun(<span class="syntax-string">&quot;stream_answer&quot;</span>, chunks<span class="syntax-option">=</span>[<span class="syntax-string">&quot;Returns within &quot;</span>, <span class="syntax-string">&quot;30 days.&quot;</span>])</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">await</span> app.arun(<span class="syntax-string">&quot;stream_answer&quot;</span>, chunks<span class="syntax-option">=</span>[<span class="syntax-string">&quot;  &quot;</span>])</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">finally</span>:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">await</span> app.aclose()</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">if</span> __name__ == <span class="syntax-string">&quot;__main__&quot;</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>asyncio.run(main())</span></code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> stream.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>released: Returns within 30 days.
+withheld</code></pre>
 <p><code>ctx.release</code>는 실행 안에서 값을 평가합니다. <code>OutputGate</code>는 기존 코드에 송출 검사를 붙이는 진입점입니다. 사용자나 다른 서비스로 데이터를 보내는 경로는 애플리케이션이 관리합니다. 텍스트를 스트리밍할 때 <code>VerifiedStream.for_context(sink, ctx)</code>는 UTF-8 바이트를 <code>max_buffer_bytes</code>까지 버퍼에 모읍니다. <code>finish()</code>는 전체 텍스트를 검사한 뒤 싱크에 씁니다. 송출을 거부하면 후보를 전송하지 않고 중단합니다. 전송 시작 후 싱크가 실패하면 일부만 전달될 수 있습니다.</p>
 <p>개발용 보고 모드는 검증 조건을 충족하지 못해도 송출하고 원래 판정을 남깁니다. 무결성 검사 실패, 정책을 확인할 수 없는 경우, 감사 실패 시 차단하도록 설정된 경우에는 결과를 보류합니다. SECURE 모드는 송출 정책을 강제합니다.</p>
 
@@ -1457,11 +1506,14 @@ export ANTHROPIC_API_KEY=...</code></pre>
 <p>Validate the verifier itself. A citation check can establish that a quotation exists in the supplied text. The application still needs a trusted source and a check that connects the citation to the claim.</p>
 
 <h3 id="v-verification-attach">Attach source text</h3>
-<p>Register a required check that compares the candidate with the source. Run <code>await app.arun("answer")</code> from async code to get <code>release</code> with reason <code>ok</code>. Close the app with <code>await app.aclose()</code> at shutdown.</p>
-<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> <span class="syntax-symbol">App</span></span>
+<p>Register a required check that compares the candidate with the source, and pass the source as <code>evidence</code>. The quoted answer is released; the answer the source does not contain is blocked.</p>
+<div class="snip"><div class="snip-head"><span>evidence.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">import</span> asyncio</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> <span class="syntax-symbol">App</span></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">Context</span>, <span class="syntax-symbol">ReleaseResult</span></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
-<span class="syntax-line" style="--syntax-indent:0">app <span class="syntax-option">=</span> <span class="syntax-symbol">App</span>.development(trace<span class="syntax-option">=</span><span class="syntax-number">False</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0">app <span class="syntax-option">=</span> <span class="syntax-symbol">App</span>.development(audit<span class="syntax-option">=</span><span class="syntax-number">None</span>, banner<span class="syntax-option">=</span><span class="syntax-number">False</span>, summary<span class="syntax-option">=</span><span class="syntax-number">False</span>, trace<span class="syntax-option">=</span><span class="syntax-number">False</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-symbol">SOURCES</span> <span class="syntax-option">=</span> [<span class="syntax-string">&quot;Refund requests are accepted within 30 days of purchase.&quot;</span>]</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-option">@</span><span class="syntax-symbol">app</span>.check(<span class="syntax-string">&quot;answer.quoted&quot;</span>, needs_evidence<span class="syntax-option">=</span><span class="syntax-number">True</span>)</span>
@@ -1470,10 +1522,24 @@ export ANTHROPIC_API_KEY=...</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-option">@</span><span class="syntax-symbol">app</span>.agent(requires<span class="syntax-option">=</span>[<span class="syntax-string">&quot;answer.quoted&quot;</span>])</span>
-<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">async</span> <span class="syntax-keyword">def</span> <span class="syntax-symbol">answer</span>(ctx: <span class="syntax-symbol">Context</span>) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">ReleaseResult</span>:</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>candidate <span class="syntax-option">=</span> <span class="syntax-string">&quot;within 30 days&quot;</span></span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>sources <span class="syntax-option">=</span> [<span class="syntax-string">&quot;Refund requests are accepted within 30 days of purchase.&quot;</span>]</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">return</span> <span class="syntax-keyword">await</span> ctx.release(candidate, evidence<span class="syntax-option">=</span>sources)</span></code></pre>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">async</span> <span class="syntax-keyword">def</span> <span class="syntax-symbol">answer</span>(ctx: <span class="syntax-symbol">Context</span>, candidate: str) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">ReleaseResult</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">return</span> <span class="syntax-keyword">await</span> ctx.release(candidate, evidence<span class="syntax-option">=</span><span class="syntax-symbol">SOURCES</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">async</span> <span class="syntax-keyword">def</span> <span class="syntax-symbol">main</span>() <span class="syntax-option">-&gt;</span> <span class="syntax-number">None</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">try</span>:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">for</span> candidate <span class="syntax-keyword">in</span> (<span class="syntax-string">&quot;within 30 days&quot;</span>, <span class="syntax-string">&quot;within 90 days&quot;</span>):</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>result <span class="syntax-option">=</span> <span class="syntax-keyword">await</span> app.arun(<span class="syntax-string">&quot;answer&quot;</span>, candidate<span class="syntax-option">=</span>candidate)</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>print(result.decision, result.reason)</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">finally</span>:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">await</span> app.aclose()</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">if</span> __name__ == <span class="syntax-string">&quot;__main__&quot;</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>asyncio.run(main())</span></code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> evidence.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code><span class="syntax-success">release</span> ok
+<span class="syntax-failure">block</span> <span class="syntax-reason">failed:answer.quoted</span></code></pre>
 <table><thead><tr><th scope="col">Verdict</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>PASS</code></th><td>The candidate satisfies this check.</td></tr>
 <tr><th scope="row"><code>FAIL</code></th><td>The candidate violates this check.</td></tr>
@@ -1492,15 +1558,46 @@ export ANTHROPIC_API_KEY=...</code></pre>
 <p>Use <code>reason</code> and diagnostics when choosing a recovery action. Policy can require certain methods, freshness or independence, and can explicitly accept <code>NOT_APPLICABLE</code> for a dimension.</p>
 
 <h2 id="v-verification-delivery">Choose a delivery boundary</h2>
-<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">ListSink</span>, <span class="syntax-symbol">VerifiedStream</span></span>
+<p>Gate streamed text before any of it reaches the user. The second stream holds only spaces, so it is withheld and nothing is written to the sink.</p>
+<div class="snip"><div class="snip-head"><span>stream.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">import</span> asyncio</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
-<span class="syntax-line" style="--syntax-indent:0">sink <span class="syntax-option">=</span> <span class="syntax-symbol">ListSink</span>()</span>
-<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">async</span> <span class="syntax-keyword">with</span> <span class="syntax-symbol">VerifiedStream</span>.for_context(sink, ctx, max_buffer_bytes<span class="syntax-option">=</span><span class="syntax-number">16_384</span>) <span class="syntax-keyword">as</span> stream:</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">await</span> stream.feed(<span class="syntax-string">&quot;Returns within 30 days.&quot;</span>.encode(<span class="syntax-string">&quot;utf-8&quot;</span>))</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>outcome <span class="syntax-option">=</span> <span class="syntax-keyword">await</span> stream.finish()</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> <span class="syntax-symbol">App</span></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">Context</span>, <span class="syntax-symbol">ListSink</span>, <span class="syntax-symbol">VerifiedStream</span></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
-<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">if</span> outcome.released:</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>print(sink.content.decode(<span class="syntax-string">&quot;utf-8&quot;</span>))</span></code></pre>
+<span class="syntax-line" style="--syntax-indent:0">app <span class="syntax-option">=</span> <span class="syntax-symbol">App</span>.development(audit<span class="syntax-option">=</span><span class="syntax-number">None</span>, banner<span class="syntax-option">=</span><span class="syntax-number">False</span>, summary<span class="syntax-option">=</span><span class="syntax-number">False</span>, trace<span class="syntax-option">=</span><span class="syntax-number">False</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-option">@</span><span class="syntax-symbol">app</span>.check(<span class="syntax-string">&quot;answer.present&quot;</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">def</span> <span class="syntax-symbol">answer_present</span>(candidate: str, evidence: list) <span class="syntax-option">-&gt;</span> bool:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">return</span> bool(candidate.strip())</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-option">@</span><span class="syntax-symbol">app</span>.agent(requires<span class="syntax-option">=</span>[<span class="syntax-string">&quot;answer.present&quot;</span>])</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">async</span> <span class="syntax-keyword">def</span> <span class="syntax-symbol">stream_answer</span>(ctx: <span class="syntax-symbol">Context</span>, chunks: list[str]) <span class="syntax-option">-&gt;</span> <span class="syntax-number">None</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>sink <span class="syntax-option">=</span> <span class="syntax-symbol">ListSink</span>()</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">async</span> <span class="syntax-keyword">with</span> <span class="syntax-symbol">VerifiedStream</span>.for_context(sink, ctx, max_buffer_bytes<span class="syntax-option">=</span><span class="syntax-number">16_384</span>) <span class="syntax-keyword">as</span> stream:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">for</span> chunk <span class="syntax-keyword">in</span> chunks:</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span><span class="syntax-keyword">await</span> stream.feed(chunk.encode(<span class="syntax-string">&quot;utf-8&quot;</span>))</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>outcome <span class="syntax-option">=</span> <span class="syntax-keyword">await</span> stream.finish()</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">if</span> outcome.released:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;released:&quot;</span>, sink.content.decode(<span class="syntax-string">&quot;utf-8&quot;</span>))</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">else</span>:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;withheld&quot;</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">async</span> <span class="syntax-keyword">def</span> <span class="syntax-symbol">main</span>() <span class="syntax-option">-&gt;</span> <span class="syntax-number">None</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">try</span>:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">await</span> app.arun(<span class="syntax-string">&quot;stream_answer&quot;</span>, chunks<span class="syntax-option">=</span>[<span class="syntax-string">&quot;Returns within &quot;</span>, <span class="syntax-string">&quot;30 days.&quot;</span>])</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">await</span> app.arun(<span class="syntax-string">&quot;stream_answer&quot;</span>, chunks<span class="syntax-option">=</span>[<span class="syntax-string">&quot;  &quot;</span>])</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">finally</span>:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">await</span> app.aclose()</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">if</span> __name__ == <span class="syntax-string">&quot;__main__&quot;</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>asyncio.run(main())</span></code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> stream.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>released: Returns within 30 days.
+withheld</code></pre>
 <p><code>ctx.release</code> evaluates a value inside a run. <code>OutputGate</code> provides a release check around existing code. The application owns every path that sends data to a user or another service. For streamed text, <code>VerifiedStream.for_context(sink, ctx)</code> buffers UTF-8 bytes up to <code>max_buffer_bytes</code>. Call <code>finish()</code> to gate the complete text before writing it to the sink. On denial it aborts without emitting the candidate. A sink failure after emission begins can leave a partial delivery.</p>
 <p>Development report mode allows release for verification shortfalls and preserves the judgement. Integrity failures, an unavailable policy and fail-closed audit errors still withhold the result. SECURE posture requires enforcement.</p>
 
@@ -1567,7 +1664,7 @@ export ANTHROPIC_API_KEY=...</code></pre>
 </template></section>
 <section class="view" id="v-integration" data-nav="integration"><article class="doc notranslate"></article><template data-language="ko"><h1>애플리케이션에 Motif 적용하기</h1><p class="lead">제어할 동작에 맞춰 Motif를 적용할 범위를 선택하세요.</p>
 <h2 id="v-integration-choose">API 고르기</h2>
-<p><code>App</code>으로 시작하세요. 이 가이드의 모든 예제가 <code>App</code>을 쓰며, 모델, 도구, 검사, 에이전트를 한곳에서 등록합니다. 코드가 이미 만든 결과만 검사하려면 <code>OutputGate</code>를 쓰세요. 요청 수명 주기를 이미 관리하는 프레임워크 안처럼 실행을 직접 열어야 할 때만 <code>Runtime</code>을 직접 쓰세요. 앱에서는 <code>app.runtime</code>으로 같은 객체를 얻을 수 있습니다.</p>
+<p><code>App</code>으로 시작하세요. 가이드의 예제는 <code>App</code>을 쓰며, 모델, 도구, 검사, 에이전트를 한곳에서 등록합니다. 코드가 이미 만든 결과만 검사하려면 <code>OutputGate</code>를 쓰세요. 요청 수명 주기를 이미 관리하는 프레임워크 안처럼 실행을 직접 열어야 할 때만 <code>Runtime</code>을 직접 쓰세요. 앱에서는 <code>app.runtime</code>으로 같은 객체를 얻을 수 있습니다.</p>
 <table><thead><tr><th scope="col">API</th><th scope="col">선택 기준</th><th scope="col">결과</th></tr></thead><tbody>
 <tr><th scope="row"><code>OutputGate.check / acheck</code></th><td>기존 코드가 후보 결과를 이미 생성합니다.</td><td><code>GateResult</code></td></tr>
 <tr><th scope="row"><code>App.run / arun</code></th><td>에이전트, 경로, 검사를 함께 등록합니다.</td><td>에이전트의 반환값</td></tr>
@@ -1696,7 +1793,7 @@ export ANTHROPIC_API_KEY=...</code></pre>
 <p><code>motif.agent.sdk.testing.Scripted</code>로 모델을 바꾸고, 허용된 호출, 어댑터 실행 전에 거부되는 호출, 유효하지 않은 후보를 보류하는 송출을 각각 테스트하세요. 완성된 pytest 예제와 CI용 <code>motif-agent run --fail-on-block</code> 명령은 <a href="#testing">에이전트 테스트와 CI</a>에 있습니다.</p>
 </template><template data-language="en"><h1>Integrate Motif into an application</h1><p class="lead">Choose the smallest boundary that covers the behavior you want to control.</p>
 <h2 id="v-integration-choose">Choose an API</h2>
-<p>Start with <code>App</code>: every example in this guide uses it, and it registers models, tools, checks and agents in one place. Use <code>OutputGate</code> when you only want to check results your code already produces. Use <code>Runtime</code> directly only when you need to open runs yourself, for example inside a framework that already owns the request lifecycle; <code>app.runtime</code> gives you the same object from an app.</p>
+<p>Start with <code>App</code>: the guide’s examples use it, and it registers models, tools, checks and agents in one place. Use <code>OutputGate</code> when you only want to check results your code already produces. Use <code>Runtime</code> directly only when you need to open runs yourself, for example inside a framework that already owns the request lifecycle; <code>app.runtime</code> gives you the same object from an app.</p>
 <table><thead><tr><th scope="col">API</th><th scope="col">Choose when</th><th scope="col">Result</th></tr></thead><tbody>
 <tr><th scope="row"><code>OutputGate.check / acheck</code></th><td>Existing code already returns a candidate.</td><td><code>GateResult</code></td></tr>
 <tr><th scope="row"><code>App.run / arun</code></th><td>Register agents, routes and checks together.</td><td>Agent return value</td></tr>
@@ -2150,10 +2247,9 @@ second call refused: effect already recorded</code></pre>
 <p><code>run_id</code>, <code>operation_id</code>, <code>parent_operation_id</code>로 이벤트를 연결합니다. 결정 이벤트에는 <code>policy_version</code>, <code>decision</code>, <code>reason_code</code>가 포함될 수 있습니다. 요청 본문과 검증기 진단은 민감한 데이터로 다루세요.</p>
 
 <h2 id="v-audit-storage">감사 로그 저장소 구성하기</h2>
-<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> <span class="syntax-symbol">JsonlAuditSink</span></span>
-<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">Runtime</span></span>
+<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> <span class="syntax-symbol">App</span>, <span class="syntax-symbol">JsonlAuditSink</span></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
-<span class="syntax-line" style="--syntax-indent:0">runtime <span class="syntax-option">=</span> <span class="syntax-symbol">Runtime</span>.development(audit<span class="syntax-option">=</span><span class="syntax-symbol">JsonlAuditSink</span>(<span class="syntax-string">&quot;audit.jsonl&quot;</span>))</span></code></pre>
+<span class="syntax-line" style="--syntax-indent:0">app <span class="syntax-option">=</span> <span class="syntax-symbol">App</span>.development(audit<span class="syntax-option">=</span><span class="syntax-symbol">JsonlAuditSink</span>(<span class="syntax-string">&quot;audit.jsonl&quot;</span>))</span></code></pre>
 <p><code>JsonlAuditSink</code>로 JSON Lines 파일에 기록합니다. 배포 환경에 맞춰 접근 권한, 로그 보존 기간, 전송 방법을 설정하세요. 옵저버에 이벤트가 전달되는 것과 영속 저장은 별개입니다. 예를 들어 기록하지 못한 실행 종료 이벤트는 <code>audit.unrecorded=true</code>가 붙어 옵저버에 전달될 수 있습니다.</p>
 <p>기록 실패 시 작업을 차단하도록 설정했다면 관리 대상 호출이 중단되거나 <code>audit_unavailable</code> 사유로 송출이 보류될 수 있습니다. 도구 디스패치 이후의 실패는 효과 상태를 함께 확인해야 합니다. 감사 로그에 대한 위변조 방지는 배포한 저장소와 접근 제어에 달려 있습니다.</p>
 
@@ -2182,10 +2278,9 @@ second call refused: effect already recorded</code></pre>
 <p>Correlate <code>run_id</code>, <code>operation_id</code> and <code>parent_operation_id</code>. Decision events can include <code>policy_version</code>, <code>decision</code> and <code>reason_code</code>. Treat request bodies and verifier diagnostics as sensitive data.</p>
 
 <h2 id="v-audit-storage">Configure audit storage</h2>
-<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> <span class="syntax-symbol">JsonlAuditSink</span></span>
-<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">Runtime</span></span>
+<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> <span class="syntax-symbol">App</span>, <span class="syntax-symbol">JsonlAuditSink</span></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
-<span class="syntax-line" style="--syntax-indent:0">runtime <span class="syntax-option">=</span> <span class="syntax-symbol">Runtime</span>.development(audit<span class="syntax-option">=</span><span class="syntax-symbol">JsonlAuditSink</span>(<span class="syntax-string">&quot;audit.jsonl&quot;</span>))</span></code></pre>
+<span class="syntax-line" style="--syntax-indent:0">app <span class="syntax-option">=</span> <span class="syntax-symbol">App</span>.development(audit<span class="syntax-option">=</span><span class="syntax-symbol">JsonlAuditSink</span>(<span class="syntax-string">&quot;audit.jsonl&quot;</span>))</span></code></pre>
 <p>Use <code>JsonlAuditSink</code> for a JSON Lines file. Configure permissions, log retention and transport to suit your deployment. An observer notification is separate from a durable write. For example, a run-termination event that could not be recorded can reach an observer with <code>audit.unrecorded=true</code>.</p>
 <p>When audit is fail-closed, a write failure can stop a managed call or withhold a release with <code>audit_unavailable</code>. A failure after tool dispatch needs effect-aware handling. Audit logs support inspection. Tamper resistance depends on the storage and controls you deploy.</p>
 
@@ -2746,9 +2841,17 @@ second call refused: effect already recorded</code></pre>
 <li><code>ExecutionBackend</code>와 <code>ExecutionRequest</code>는 별도의 실행 경계를 정의합니다. <code>NativeBackend</code>는 등록된 에이전트를 로컬에서 실행합니다. <code>JournaledBackend</code>는 <code>RunStore</code>에 실행 상태도 기록합니다. 백엔드별 기능을 쓰기 전에 <code>BackendCapability</code>를 확인하세요.</li>
 </ul>
 
-<h2 id="v-api-upgrade">v0.1에서 업그레이드하기</h2>
-<p>SDK 진입점은 <code>motif.agent.sdk</code>, 운영 구성 API는 <code>motif.agent.app</code>에서 가져옵니다. <code>motif.agent.sdk.runtime</code>이나 <code>motif.agent.ext.otel</code>에서 직접 가져오던 코드는 경로를 바꾸세요. OpenTelemetry 통합은 <code>motif.agent.ext.integrations.otel</code> 패키지이고, <code>OtelBridge</code>, <code>observe</code>, <code>SpanFileExporter</code>, <code>span_file_provider</code>, <code>OtelUnavailable</code>을 패키지에서 가져옵니다. <code>EffectJournal</code>, <code>InMemoryJournal</code>, <code>ManagedEffect</code>, <code>EffectState</code>와 효과 오류 같은 효과 저널 이름은 지금도 <code>motif.agent.core.effects</code> 패키지에서 가져옵니다.</p>
-<p>SECURE 실행에는 명시적인 주체를 전달합니다. 감사 실패 시 HTTP 503을 받아 재시도하던 클라이언트는 <code>502 effect_unaudited</code>를 처리하고 효과의 확실성을 확인하도록 바꿉니다. 경로 없이 만든 녹화는 더 이상 읽지 않으므로 다시 녹화합니다. 그 밖의 호환성 변경은 <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">변경 기록</a>에 있습니다.</p>
+<h2 id="v-api-upgrade">0.4로 업그레이드하기</h2>
+<p>0.4.0에는 호환되지 않는 변경이 많습니다. 아래 항목을 먼저 확인하세요. 옮긴 import 경로 표를 포함한 전체 목록은 <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">변경 기록</a>에 있습니다.</p>
+<table><thead><tr><th scope="col">영역</th><th scope="col">바꿀 것</th></tr></thead><tbody>
+<tr><th scope="row">설치</th><td>팩은 더 이상 별도 <code>motif-pack-*</code> 배포본이 아닙니다. <code>motif-agent[ko]</code>, <code>motif-agent[pdf]</code>, <code>motif-agent[all]</code>로 설치합니다. <a href="#packs">팩</a>을 참고하세요.</td></tr>
+<tr><th scope="row">import</th><td><code>motif.agent.app</code>, <code>motif.agent.sdk</code>의 이름은 그대로입니다. <code>core.policy.bundle</code>, <code>ext.storage.persistence</code>, <code>sdk.execution.runtime</code> 같은 내부 모듈에서 가져오던 이름은 옮겨졌고 옛 경로는 남지 않았습니다.</td></tr>
+<tr><th scope="row">표준 블록</th><td><code>answer</code>, <code>generate</code>, <code>output.generate</code>는 모델을 <code>model=</code>로 받습니다. <code>DEFAULT_PROMPT</code>는 <code>ANSWER_PROMPT</code>, <code>RERANK_PROMPT</code>, <code>PARSE_PROMPT</code>가 되었습니다.</td></tr>
+<tr><th scope="row">권한</th><td>에이전트와 블록의 <code>@register(resource, action)</code>도 도구 호출과 같은 권한 규칙을 거칩니다. 목적지를 선언한 앱은 상태 쓰기 리소스마다 <code>Destination</code>이 필요합니다.</td></tr>
+<tr><th scope="row">HTTP 브리지</th><td>32 MiB를 넘는 응답은 <code>ResponseTooLarge</code>입니다(<code>MediatedHttp(max_bytes=...)</code>). <code>MediatedBoto</code>는 기본이 아닌 엔드포인트에 <code>origins=</code>가 필요합니다. 0.4 이전에 녹화한 HTTP provider 녹화는 다시 녹화하세요.</td></tr>
+<tr><th scope="row">파일</th><td>감사 로그, 저널, 녹화는 심볼릭 링크를 따라가지 않고 호출자 소유의 일반 파일에만 씁니다.</td></tr>
+</tbody></table>
+<p>0.1에서 올라온다면 SECURE 실행에 주체를 명시하고, 감사 실패 뒤 HTTP 503을 재시도하던 클라이언트는 <code>502 effect_unaudited</code>를 처리하도록 바꾸세요.</p>
 </template><template data-language="en"><h1>Python API</h1><p class="lead">Use <code>motif.agent.app</code> for app composition and <code>motif.agent.sdk</code> for run, call and release APIs.</p>
 <h2 id="v-api-runtime">Start a run</h2>
 <h3 id="v-api-app-run">App.run / App.arun</h3>
@@ -2902,9 +3005,17 @@ second call refused: effect already recorded</code></pre>
 <li><code>ExecutionBackend</code> and <code>ExecutionRequest</code> define a separate run boundary. <code>NativeBackend</code> executes registered agents locally. <code>JournaledBackend</code> also records run state in a <code>RunStore</code>. Check <code>BackendCapability</code> before using backend-specific features.</li>
 </ul>
 
-<h2 id="v-api-upgrade">Upgrade from v0.1</h2>
-<p>Import SDK entry points from <code>motif.agent.sdk</code> and production assembly from <code>motif.agent.app</code>. If you imported directly from a module such as <code>motif.agent.sdk.runtime</code> or <code>motif.agent.ext.otel</code>, update the path. The OpenTelemetry integration is now the <code>motif.agent.ext.integrations.otel</code> package: import <code>OtelBridge</code>, <code>observe</code>, <code>SpanFileExporter</code>, <code>span_file_provider</code> and <code>OtelUnavailable</code> from the package. Effect journal names such as <code>EffectJournal</code>, <code>InMemoryJournal</code>, <code>ManagedEffect</code>, <code>EffectState</code> and the effect errors still import from the <code>motif.agent.core.effects</code> package.</p>
-<p>Pass an explicit principal to SECURE runs. Update clients that retried HTTP 503 after an audit failure to handle <code>502 effect_unaudited</code> and inspect effect certainty. Recordings made without a route are no longer read; record them again. See the <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">change log</a> for other compatibility changes.</p>
+<h2 id="v-api-upgrade">Upgrade to 0.4</h2>
+<p>0.4.0 has many incompatible changes. Check these first; the <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">change log</a> lists every one, including a table of moved import paths.</p>
+<table><thead><tr><th scope="col">Area</th><th scope="col">What to change</th></tr></thead><tbody>
+<tr><th scope="row">Installation</th><td>Packs are no longer separate <code>motif-pack-*</code> distributions. Install <code>motif-agent[ko]</code>, <code>motif-agent[pdf]</code> or <code>motif-agent[all]</code>; see <a href="#packs">packs</a>.</td></tr>
+<tr><th scope="row">Imports</th><td>Names in <code>motif.agent.app</code> and <code>motif.agent.sdk</code> are unchanged. Names imported from inner modules such as <code>core.policy.bundle</code>, <code>ext.storage.persistence</code> or <code>sdk.execution.runtime</code> moved; old paths were not kept.</td></tr>
+<tr><th scope="row">Standard blocks</th><td><code>answer</code>, <code>generate</code> and <code>output.generate</code> take the model as <code>model=</code>. <code>DEFAULT_PROMPT</code> became <code>ANSWER_PROMPT</code>, <code>RERANK_PROMPT</code> and <code>PARSE_PROMPT</code>.</td></tr>
+<tr><th scope="row">Authorization</th><td><code>@register(resource, action)</code> on agents and blocks goes through the same permission rules as tool calls. Apps that declare destinations need a <code>Destination</code> for every state-write resource.</td></tr>
+<tr><th scope="row">HTTP bridges</th><td>Responses over 32 MiB raise <code>ResponseTooLarge</code> (<code>MediatedHttp(max_bytes=...)</code>). <code>MediatedBoto</code> needs <code>origins=</code> for non-default endpoints. Re-record HTTP provider recordings made before 0.4.</td></tr>
+<tr><th scope="row">Files</th><td>Audit logs, journals and recordings are written only as regular files owned by the caller, without following symbolic links.</td></tr>
+</tbody></table>
+<p>From 0.1, also pass an explicit principal to SECURE runs and handle <code>502 effect_unaudited</code> instead of retrying HTTP 503 after an audit failure.</p>
 </template></section>
 <section class="view" id="v-blocks" data-nav="blocks"><article class="doc notranslate"></article><template data-language="ko"><h1>표준 블록과 레시피</h1><p class="lead">개별 단계는 재사용 가능한 블록으로 조합합니다. 근거 기반 답변, 문서 추출, 슬롯 채우기처럼 정형화된 흐름에는 레시피를 사용할 수 있습니다. 결과 송출은 에이전트가 결정 요청을 맡습니다.</p>
 <h2 id="v-blocks-usage">조합 수준 선택하기</h2>

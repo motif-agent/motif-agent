@@ -51,6 +51,9 @@ jobs:
             echo "$example"
             uv run --frozen python "$example" > /dev/null || exit 1
           done
+      - name: Run the guide's test example
+        working-directory: guide/generator/testing
+        run: uv run --frozen python -m pytest -q -p no:cacheprovider test_support.py
 
   deploy:
     needs: check

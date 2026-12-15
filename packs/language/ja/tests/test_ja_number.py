@@ -159,3 +159,26 @@ def test_found_numbers_keep_their_place_in_the_original_text() -> None:
         "start": 2,
         "end": 7,
     }
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["数百人が集まった", "数千万円の損失", "数十万円", "何百人も", "幾千人", "百数十人", "十数人"],
+)
+def test_a_vague_count_such_as_suuhyaku_is_not_read_as_a_number(text: str) -> None:
+    assert number.extract(text) == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "value"), [("数字は三百人", "300"), ("変数3個", "3"), ("数十人と30人", "30")]
+)
+def test_a_count_near_the_kanji_for_several_is_still_read(text: str, value: str) -> None:
+    assert [(str(item.value), item.exact) for item in number.extract(text)] == [(value, True)]
+
+
+@pytest.mark.parametrize(
+    ("text", "value"), [("5千万円強", "50000000"), ("100人強", "100"), ("3割弱", "3")]
+)
+def test_kyou_and_jaku_after_a_number_make_it_inexact(text: str, value: str) -> None:
+    assert [(str(item.value), item.exact) for item in number.extract(text)] == [(value, False)]
+    assert number.parse(text.replace("円", "").replace("人", "").replace("割", "")).exact is False

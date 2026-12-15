@@ -89,6 +89,8 @@ def test_module_constants_are_read_only(module: ModuleType) -> None:
         ("1,2", "", ""),
         ("1", "", ""),
         ("1.", "", ""),
+        ("several hundred ", "", ""),
+        ("a couple of ", "", "hundred"),
     ],
 )
 def test_extracting_from_adversarial_text_takes_linear_time(

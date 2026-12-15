@@ -10,7 +10,15 @@ from motif.agent.contracts.number import MAX_DIGITS, PRECISION, normalize, searc
 from motif.packs._shared.digits import ascii_digits
 from motif.packs._shared.limits import running_text, value_text
 from motif.packs._shared.text import one_of
-from motif.packs.ja._kanji import ARABIC, BIG_UNITS, DIGITS, KANJI, Misfit, Unreadable
+from motif.packs.ja._kanji import (
+    ARABIC,
+    BIG_UNITS,
+    DIGITS,
+    KANJI,
+    SMALL_UNITS,
+    Misfit,
+    Unreadable,
+)
 from motif.packs.ja._kanji import read as read_kanji
 
 MODULE = "packs/ja/number.py"
@@ -24,7 +32,7 @@ ABOUT = "余"
 ROUGHLY = "約"
 WORDS_BEFORE = ("おおよそ", "およそ", "凡そ", "大体", "だいたい", "概ね", "おおむね", "ほぼ")
 APPROXIMATE = (*WORDS_BEFORE, ROUGHLY)
-APPROXIMATE_AFTER = ("余り", "あまり", "前後", "程度", "ほど", "くらい", "ぐらい", "余")
+APPROXIMATE_AFTER = ("余り", "あまり", "前後", "程度", "ほど", "くらい", "ぐらい", "余", "強", "弱")
 AGREEMENT_FIRST = "予契節規要制集婚公条誓解確特違盟先成協密締旧新"
 APPROXIMATE_BEFORE = re.compile(
     rf"(?:{one_of(WORDS_BEFORE)}|(?<![{AGREEMENT_FIRST}]){ROUGHLY})\s?$"
@@ -78,6 +86,8 @@ COUNTERS = (
     "世帯",
 )
 ORDINAL = "第"
+VAGUE_COUNT = "数何幾"
+VAGUE = re.compile(rf"(?<=[{VAGUE_COUNT}])[{''.join((*SMALL_UNITS, *BIG_UNITS))}]")
 HEDGE_AFTER_COUNTER = re.compile(rf"\s?(?:{one_of(COUNTERS)})(?:{one_of(APPROXIMATE_AFTER)})")
 
 
@@ -169,13 +179,13 @@ def _reading(text: str, plain: str, match: re.Match[str]) -> ParsedNumber | None
 
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
-    """Find numbers in running text; kanji alone needs a counter such as 人 or 円; 第 marks none."""
+    """Find numbers in running text; kanji alone needs a counter (人); 第 or 数百 mark none."""
     text = running_text(MODULE, "text", text)
     plain = ascii_digits(text).translate(PUNCTUATION)
     found: list[ParsedNumber] = []
     with localcontext(prec=PRECISION):
         for match in CANDIDATE.finditer(plain):
-            if _numbered(plain, match.start()):
+            if _numbered(plain, match.start()) or VAGUE.match(plain, match.start()):
                 continue
             reading = _reading(text, plain, match)
             if reading is not None:

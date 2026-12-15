@@ -90,6 +90,8 @@ def test_module_constants_are_read_only(module: ModuleType) -> None:
         ("三点", ""),
         ("二〇", "年"),
         ("多", ""),
+        ("几百", ""),
+        ("上", "百人"),
     ],
 )
 def test_extracting_from_adversarial_text_takes_linear_time(piece: str, suffix: str) -> None:

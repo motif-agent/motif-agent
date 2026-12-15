@@ -14,6 +14,7 @@ from motif.packs.zh._hanzi import (
     BIG_UNITS,
     DIGITS,
     HANZI,
+    SMALL_UNITS,
     Misfit,
     Unreadable,
 )
@@ -93,6 +94,12 @@ COUNTERS = (
 )
 YEAR = "年"
 ORDINAL = "第"
+VAGUE_COUNT = "几幾数數"
+UPWARDS = "上"
+VAGUE = re.compile(
+    rf"(?<=[{VAGUE_COUNT}])[{''.join((*SMALL_UNITS, *BIG_UNITS))}]"
+    rf"|(?<={UPWARDS})[百佰千仟{BIG}]"
+)
 HEDGE_AFTER_COUNTER = re.compile(rf"\s?(?:{one_of(COUNTERS)})(?:{one_of(APPROXIMATE_AFTER)})(?!少)")
 YEAR_DIGITS = 4
 
@@ -199,13 +206,13 @@ def _reading(text: str, plain: str, match: re.Match[str]) -> ParsedNumber | None
 
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
-    """Find numbers in running text; Hanzi alone needs a measure word such as 个; 第 marks none."""
+    """Find numbers in running text; Hanzi alone needs a measure word (个); 第, 几百 mark none."""
     text = running_text(MODULE, "text", text)
     plain = text.translate(HALF_WIDTH)
     found: list[ParsedNumber] = []
     with localcontext(prec=PRECISION):
         for match in CANDIDATE.finditer(plain):
-            if _numbered(plain, match.start()):
+            if _numbered(plain, match.start()) or VAGUE.match(plain, match.start()):
                 continue
             reading = _reading(text, plain, match)
             if reading is not None:

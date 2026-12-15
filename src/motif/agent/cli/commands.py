@@ -67,17 +67,21 @@ class CliUsageError(Exception): ...
 class CliFailure(Exception): ...
 
 
+def _viewer_missing(command: str, missing: ModuleNotFoundError) -> CliUsageError:
+    if not (missing.name or "").startswith(VIEWER_DISTRIBUTION):
+        raise missing
+    return CliUsageError(
+        f"{MODULE}: {command}: needs motif-viewer, which is not installed; "
+        "pip install 'motif-agent[viewer]'"
+    )
+
+
 def _viewer(command: str) -> ModuleType:
     """The viewer-backed parts; a missing motif-viewer is a usage error with the extra to add."""
     try:
         return importlib.import_module(VIEWER_PARTS)
     except ModuleNotFoundError as missing:
-        if not (missing.name or "").startswith(VIEWER_DISTRIBUTION):
-            raise
-        raise CliUsageError(
-            f"{MODULE}: {command}: needs motif-viewer, which is not installed; "
-            "pip install 'motif-agent[viewer]'"
-        ) from None
+        raise _viewer_missing(command, missing) from None
 
 
 def _app(reference: str) -> AgentApp:
@@ -86,7 +90,10 @@ def _app(reference: str) -> AgentApp:
         raise CliUsageError(
             f"{MODULE}: --app: '{reference}' must be 'module:function' returning an AgentApp"
         )
-    return load_app(reference)
+    try:
+        return load_app(reference)
+    except ModuleNotFoundError as missing:
+        raise _viewer_missing("--app", missing) from None
 
 
 def _finite_json(value: Any, *, indent: int | None = None) -> str:

@@ -32,6 +32,7 @@
 
 - `RuleRecorder`는 늘 빈 객체였던 본문 키도 기록해, 내보낸 규칙이 그 안의 하위 키를 거부합니다. 전에는 아무 하위 키나 받았습니다.
 - `motif-agent run --json --fail-on-block`은 막힌 공개에 종료 코드 3입니다.
+- `motif-viewer` 없이 `check`·`check --static`·`run --app`을 실행하면 `pip install 'motif-agent[viewer]'`를 안내하는 사용법 오류(종료 코드 2)입니다. 전에는 `ModuleNotFoundError`로 종료 코드 1이었습니다.
 
 ### 팩
 

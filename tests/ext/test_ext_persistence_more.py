@@ -10,7 +10,7 @@ import pytest
 
 from motif.agent.core.digest import canonical_json, digest_of_bytes
 from motif.agent.core.effects.errors import IllegalTransition
-from motif.agent.core.effects.journal import EffectMeta, discard_settled_calls
+from motif.agent.core.effects.journal import EffectMeta
 from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.ext.storage import chainlog
@@ -672,12 +672,32 @@ def settle_calls(journal: FileEffectJournal, run_key: str = "run1") -> None:
             journal.append(effect_id, last)
 
 
-def test_a_run_end_keeps_the_stable_calls_of_a_file_journal(tmp_path: Path) -> None:
-    with FileEffectJournal(tmp_path / "effects.journal") as journal:
-        settle_calls(journal, "=run1")
-        assert discard_settled_calls(journal, "=run1") == 0
-        assert journal.state_of("c:=run1:parse:1") is S.CONFIRMED
-        assert journal.state_of("c:=run1:parse:3") is S.FAILED
+def test_a_file_journal_forgets_settled_calls_in_memory_and_the_file_keeps_them(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "effects.journal"
+    journal = FileEffectJournal(path)
+    settle_calls(journal)
+    lines = path.read_bytes().count(b"\n")
+    assert journal.discard_settled_calls("run1") == 2
+    assert journal.state_of("c:run1:parse:1") is None
+    assert journal.state_of("c:run1:parse:2") is S.DISPATCHED
+    assert path.read_bytes().count(b"\n") == lines
+    journal.close()
+    archived = path.read_bytes()
+    reopened = FileEffectJournal(path)
+    assert reopened.compacted_on_open == 2
+    assert reopened.state_of("c:run1:parse:1") is None
+    assert reopened.state_of("c:run1:parse:3") is None
+    assert reopened.history("c:run1:parse:2") == (S.INTENT_RECORDED, S.AUTHORIZED, S.DISPATCHED)
+    assert path.read_bytes().count(b"\n") == 1
+    assert (tmp_path / f"effects.journal.{lines}.archive").read_bytes() == archived
+    reopened.append("c:run1:parse:2", S.CONFIRMED)
+    reopened.close()
+    with FileEffectJournal(path) as again:
+        assert again.compacted_on_open == 1
+        assert again.unfinished() == ()
+    assert path.read_bytes().count(b"\n") == 1
 
 
 def test_a_file_journal_compacts_settled_calls_of_ended_runs_on_open(tmp_path: Path) -> None:

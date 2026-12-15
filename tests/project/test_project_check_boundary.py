@@ -39,6 +39,10 @@ def test_the_repository_passes(capsys: pytest.CaptureFixture[str]) -> None:
     captured = capsys.readouterr()
     assert captured.err == ""
     assert checker.ALLOWED == {}
+    assert sorted(checker.ALLOWED_RUN_TIME) == [
+        "agent/app/__init__.py",
+        "agent/blocks/document/provider.py",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -126,7 +130,7 @@ def test_stale_and_missing_test_exceptions_are_reported(monkeypatch: pytest.Monk
     [
         ("from motif.packs import ko", "a core test imports the pack module motif.packs.ko"),
         ("import motif.packs.kr.patterns", "a core test imports the pack module motif.packs.kr"),
-        ('import_module("motif.packs.zh")', "import the pack module motif.packs.zh at run time"),
+        ('import_module("motif.packs.zh")', "imports the pack module motif.packs.zh at run time"),
     ],
 )
 def test_core_tests_import_no_pack(source: str, problem: str) -> None:
@@ -171,6 +175,7 @@ def test_the_core_holds_no_pack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(checker, "CORE_TESTS", tmp_path / "tests")
     monkeypatch.setattr(checker, "ALLOWED_TESTS", {})
     monkeypatch.setattr(checker, "ALLOWED_UPWARD", {})
+    monkeypatch.setattr(checker, "ALLOWED_RUN_TIME", {})
     assert checker.problems() == []
     (core / "packs" / "ko").mkdir()
     (core / "packs" / "ko" / "__init__.py").write_text("", "utf-8")
@@ -225,26 +230,144 @@ def test_a_pack_may_import_exported_names_and_public_submodules() -> None:
     [
         'importlib.import_module("motif.packs.ko")',
         'import_module("motif.packs.kr.patterns")',
-        '__import__("motif.packs")',
-        'importlib.import_module(f"motif.packs.{name}")',
+        '__import__("motif.packs.kr")',
+        'importlib.import_module(".ko", "motif.packs")',
+        'importlib.import_module(".ko", package="motif.packs")',
+        'importlib.import_module("motif" + ".packs.ko")',
+        'NAME = "motif.packs.ko"\nimportlib.import_module(NAME)',
+        'PACKS = "motif.packs"\nimportlib.import_module(f"{PACKS}.ko")',
+        'from importlib import import_module as load\nload("motif.packs.ko")',
+        'importlib.util.find_spec("motif.packs.ko")',
+        'pkgutil.resolve_name("motif.packs.ko:patterns")',
     ],
 )
 def test_the_standard_blocks_import_no_pack_at_run_time(source: str) -> None:
-    [reported] = checker.dynamic_problems(CORE_FILE, ast.parse(source))
-    assert "at run time" in reported
-    assert reported.startswith("agent/blocks/example.py:1:")
+    [reported] = checker.import_problems(CORE_FILE, ast.parse(source), None)
+    assert "import the pack module motif.packs.ko" in reported or "motif.packs.kr" in reported
+    assert reported.endswith("at run time")
+    assert reported.startswith("agent/blocks/example.py:")
+
+
+def test_a_run_time_import_by_a_prefix_reports_the_prefix_and_that_it_cannot_be_read() -> None:
+    module = ast.parse('importlib.import_module(f"motif.packs.{name}")')
+    [imported] = checker.import_problems(CORE_FILE, module, None)
+    [unread] = checker.run_time_problems(CORE_FILE, module)
+    assert "the pack module motif.packs at run time" in imported
+    assert checker.RUN_TIME_RULE in unread
 
 
 @pytest.mark.parametrize(
     "source",
     [
         'importlib.import_module("motif.agent.blocks.pii")',
-        "importlib.import_module(name)",
         'getattr(module, "motif.packs.ko")',
+        'finder.find_spec("motif.packs.ko")',
     ],
 )
-def test_other_dynamic_imports_pass(source: str) -> None:
-    assert list(checker.dynamic_problems(CORE_FILE, ast.parse(source))) == []
+def test_other_run_time_imports_pass(source: str) -> None:
+    module = ast.parse(source)
+    assert list(checker.import_problems(CORE_FILE, module, None)) == []
+    assert list(checker.run_time_problems(CORE_FILE, module)) == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "importlib.import_module(name)",
+        'importlib.import_module(".ko", package)',
+        '__import__("ko", globals(), locals(), [], 1)',
+        'importlib.import_module(f"motif.agent.{part}")',
+    ],
+)
+def test_a_run_time_import_must_name_its_module(source: str) -> None:
+    [reported] = checker.run_time_problems(PACK_FILE, ast.parse(source))
+    assert reported.startswith("packs/language/ko/src/motif/packs/ko/example.py:1: ")
+    assert checker.RUN_TIME_RULE in reported
+
+
+@pytest.mark.parametrize(
+    ("path", "source", "target"),
+    [
+        (checker.CORE / "core" / "example.py", 'import_module("motif.agent.app")', "app"),
+        (checker.CORE / "blocks" / "example.py", '__import__("motif.agent.cli.commands")', "cli"),
+    ],
+)
+def test_a_part_of_the_core_does_not_import_a_higher_layer_at_run_time(
+    path: Path, source: str, target: str
+) -> None:
+    found, _ = layer_problems_in(source, path)
+    [reported] = found
+    assert f"imports motif.agent.{target}" in reported
+    assert f"at run time; {checker.CORE_LAYER_RULE}" in reported
+
+
+@pytest.mark.parametrize(
+    ("source", "problem"),
+    [
+        ('importlib.import_module("motif.packs.kr")', "imports motif.packs.kr at run time"),
+        ('__import__("motif.agent.blocks._rules")', "internal path motif.agent.blocks._rules"),
+    ],
+)
+def test_a_pack_keeps_its_import_rules_at_run_time(source: str, problem: str) -> None:
+    [reported] = problems_in(source, PACK_FILE, "ko")
+    assert problem in reported
+
+
+@pytest.mark.parametrize(
+    ("source", "tests"),
+    [
+        ('importlib.import_module("motif.agent.core.kernel")', False),
+        ('importlib.import_module("motif.agent.app.build")', True),
+    ],
+)
+def test_a_pack_imports_the_core_only_from_the_pack_parts_at_run_time(
+    source: str, *, tests: bool
+) -> None:
+    [reported] = checker.pack_part_problems(PACK_FILE, ast.parse(source), "ko", tests=tests)
+    assert "at run time;" in reported
+
+
+def test_pack_tests_import_no_other_pack_at_run_time() -> None:
+    path = ROOT / "packs" / "language" / "ko" / "tests" / "test_ko_x.py"
+    source = 'importlib.import_module("motif.packs.kr")'
+    [reported] = checker.pack_test_problems(path, ast.parse(source), "ko")
+    assert "another pack, motif.packs.kr at run time" in reported
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from . import number",
+        "from ..kr import patterns",
+        "from ...agent.core import kernel",
+    ],
+)
+def test_a_relative_import_is_reported(source: str) -> None:
+    [reported] = checker.relative_problems(PACK_FILE, ast.parse(source))
+    assert reported.startswith("packs/language/ko/src/motif/packs/ko/example.py:1: ")
+    assert checker.RELATIVE_RULE in reported
+
+
+def test_core_tests_import_absolutely() -> None:
+    path = checker.CORE_TESTS / "blocks" / "test_blocks_example.py"
+    [reported] = checker.test_problems(path, ast.parse("from .support import thing"))
+    assert checker.RELATIVE_RULE in reported
+
+
+@pytest.mark.skipif(not (ROOT / "src").is_dir(), reason="no core source in this repository")
+def test_stale_and_missing_run_time_exceptions_are_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    allowed = {
+        **checker.ALLOWED_RUN_TIME,
+        "agent/blocks/catalog.py": checker.Allowed("reads its constant"),
+        "agent/blocks/gone.py": checker.Allowed("removed"),
+    }
+    monkeypatch.setattr(checker, "ALLOWED_RUN_TIME", allowed)
+    assert checker.problems() == [
+        "agent/blocks/catalog.py: may import at run time but no longer does",
+        "agent/blocks/gone.py: may import at run time but does not exist",
+    ]
 
 
 @pytest.mark.parametrize(

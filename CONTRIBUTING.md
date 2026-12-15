@@ -582,7 +582,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 ### 14.5 `scripts/check_boundary.py`
 
 - **코어가 팩을 import하지 않음**:
-  - `src/motif/agent`가 `motif.packs`를 import하지 않습니다. 문자열로 시작하는 `__import__`, `import_module`도 찾습니다.
+  - `src/motif/agent`가 `motif.packs`를 import하지 않습니다.
   - `src/motif/packs`에는 `.py`가 하나도 없어야 합니다.
 - **`motif.agent` 안의 층**: 1.1절의 표. 같은 층끼리도 import하지 않습니다.
   - 층이 없는 새 폴더는 실패합니다.
@@ -598,6 +598,10 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
   - `motif.agent`에서 `_`로 시작하는 경로는 import하지 않습니다.
   - `from motif.agent.X import N`의 `N`은 `X.__all__`에 있어야 하고, `import motif.agent.X`의 `X`는 `__all__`이 있는 모듈이어야 합니다.
 - **`locale` 팩**: `Money`를 import하지 않습니다.
+- **import 쓰는 법**: 코어, 코어 테스트, 팩, 팩 테스트, 공용 코드에 적용합니다.
+  - 상대 import는 실패입니다. ruff `TID252`를 `noqa`로 끄더라도 이 검사는 막습니다.
+  - 실행 중 import(`import_module`, `__import__`, `pkgutil.resolve_name`, `importlib.util.find_spec`, `as`로 바꾼 이름 포함)도 위의 모든 규칙을 정적 import와 똑같이 거칩니다. 대상은 문자열, 모듈 수준 문자열 상수, 그 둘을 `+`나 f-string으로 이은 것, `import_module(".x", package=...)`까지 읽습니다.
+  - 코어, 팩, 팩 테스트, 공용 코드에서는 대상을 끝까지 읽을 수 없는 실행 중 import가 실패입니다. 코어의 예외 목록 `ALLOWED_RUN_TIME`에는 `app/__init__.py`(`PRODUCTION_NAMES`의 지연 로딩)와 `blocks/document/provider.py`(선택 파서 라이브러리)가 사유와 함께 있고, 쓰이지 않게 된 예외는 실패로 보고합니다.
 - 모든 예외 목록은 대상이 사라지거나 더는 필요 없으면 실패로 보고합니다.
 
 ### 14.5.1 `scripts/check_shared.py`

@@ -460,11 +460,18 @@ def _check(arguments: argparse.Namespace) -> int:
         location=f"{MODULE}: check",
         warnings=runtime_warnings(app.runtime),
     )
-    status = CHECK_FAILED if outcome.problems else 0
+    static = _static_reports(app) if arguments.static else None
+    failed = bool(outcome.problems) or (static is not None and static[1])
+    status = CHECK_FAILED if failed else 0
     if arguments.format == "json":
-        sys.stdout.write(_json_text(render_record(outcome)))
+        record = render_record(outcome)
+        if static is not None:
+            record["static"] = static[0]
+        sys.stdout.write(_json_text(record))
     else:
         sys.stdout.write(render_text(outcome))
+        if static is not None:
+            sys.stdout.write(_static_text(static[0]))
     for warning in outcome.warnings:
         print(f"warning: {warning}", file=sys.stderr)
     for problem in outcome.problems:
@@ -485,6 +492,31 @@ def _check(arguments: argparse.Namespace) -> int:
         return status or LIVE_NOT_READY
     print("live: ready", file=sys.stderr)
     return status
+
+
+def _static_reports(app: AgentApp) -> tuple[list[dict[str, Any]], bool]:
+    """Each agent's static findings, and whether any is an error (a definite violation)."""
+    viewer = _viewer("check --static")
+    configuration = app.runtime.analysis_configuration()
+    secure = app.runtime.posture is SecurityPosture.SECURE
+    reports = [
+        viewer.analyze(agent, configuration, requires_release=secure) for agent in app.agents
+    ]
+    records = [viewer.static_record(report) for report in reports]
+    return records, any(viewer.has_violation(report) for report in reports)
+
+
+def _static_text(records: Sequence[dict[str, Any]]) -> str:
+    lines = ["static analysis (advice for development; it does not replace runtime checks):"]
+    for record in records:
+        lines.append(f"  {record['agent']}: {record['overall']}")
+        lines.extend(
+            f"    {finding['outcome']}: {finding['location']}: {finding['code']}: "
+            f"{finding['message']}"
+            for finding in record["findings"]
+            if finding["outcome"] != "ok"
+        )
+    return "\n".join(lines) + "\n"
 
 
 def _run_request(text: str) -> dict[str, Any]:
@@ -693,6 +725,12 @@ def _parser() -> argparse.ArgumentParser:
         help=f"exit with {CHECK_FAILED} when the runtime posture is development",
     )
     check.add_argument("--format", choices=("text", "json"), default="text")
+    check.add_argument(
+        "--static",
+        action="store_true",
+        help=f"also analyze each agent's source; exit with {CHECK_FAILED} on an error "
+        "(a definite violation); unknown and warning findings are reported only",
+    )
     check.add_argument(
         "--live",
         action="store_true",

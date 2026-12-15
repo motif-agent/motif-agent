@@ -1,4 +1,5 @@
 import asyncio
+import warnings
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
@@ -27,6 +28,7 @@ from motif.agent.core.runs.run_identity import RunIdentity
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.agents.tool_keys import accepted_effect_id
 from motif.agent.sdk.audit.emitter import AuditWriteFailed
+from motif.agent.sdk.errors import ExperimentalWarning
 from motif.agent.sdk.execution._records import (
     FINISHED_STATES,
     MODULE,
@@ -55,7 +57,12 @@ from motif.agent.sdk.execution.context import Context, leased
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
 from motif.agent.sdk.execution.runtime import Runtime
 from motif.agent.sdk.failures import failure_reason
-from motif.agent.sdk.security.config import SecurityPosture
+from motif.agent.sdk.security.config import (
+    ENVIRONMENT_VARIABLE,
+    PRODUCTION,
+    SecurityPosture,
+    production_environment,
+)
 
 FOREIGN_RELEASE = "foreign_release"
 REVIEW_EFFECT_STATES = frozenset({EffectState.UNKNOWN, EffectState.HUMAN_REVIEW})
@@ -427,6 +434,23 @@ class _JournaledContext(_TrackingContext):
         self._store.save(replace(record, effects={**record.effects, effect_id: entry}))
 
 
+EXPERIMENTAL_BACKEND = (
+    "JournaledBackend is experimental: it resumes a run from its RunStore and keyed effects, "
+    "but no durable RunStore ships yet and the guarantees across a store and a journal are "
+    "not defined; it is not part of the supported production surface"
+)
+
+
+def _admit_experimental(*, allow_experimental: bool) -> None:
+    if production_environment() and not allow_experimental:
+        raise BackendError(
+            f"{MODULE}: {EXPERIMENTAL_BACKEND}; {ENVIRONMENT_VARIABLE}={PRODUCTION} refuses it "
+            "unless allow_experimental=True is passed"
+        )
+    if not allow_experimental:
+        warnings.warn(f"{MODULE}: {EXPERIMENTAL_BACKEND}", ExperimentalWarning, stacklevel=3)
+
+
 class JournaledBackend:
     def __init__(
         self,
@@ -437,7 +461,9 @@ class JournaledBackend:
         store: RunStore,
         require_secure: bool = False,
         closing_seconds: float = DEFAULT_CLOSING_SECONDS,
+        allow_experimental: bool = False,
     ) -> None:
+        _admit_experimental(allow_experimental=allow_experimental)
         if require_secure and (
             runtime.posture is not SecurityPosture.SECURE or runtime.security_report().weakened
         ):

@@ -2560,7 +2560,8 @@
    "journal:keyword_only",
    "store:keyword_only",
    "require_secure:keyword_only=",
-   "closing_seconds:keyword_only="
+   "closing_seconds:keyword_only=",
+   "allow_experimental:keyword_only="
   ],
   "ListSink": [],
   "MODEL_ACTION": "str",
@@ -2909,6 +2910,7 @@
    "state:keyword_only=",
    "certainty:keyword_only="
   ],
+  "ExperimentalWarning": "callable",
   "RETRY_SAFE_CERTAINTIES": "frozenset",
   "RunCapacityExceeded": "callable",
   "RunIdActive": "callable",

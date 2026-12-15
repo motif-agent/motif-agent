@@ -455,6 +455,13 @@ outcome except `not_run`.
 the policy forbids is denied, and the same effect id twice raises `EffectIdConflict`. A
 `review` finding does not approve anything; route it to your approval flow.
 
+**The profile baseline in the kernel.** The deterministic checks of a profile's
+`guardrail.baseline` (`PatternCheck`, `LengthCheck` and any check that declares
+`deterministic = True`) also run in the kernel on every tool call, on
+`{"tool": "<resource>.<action>", "arguments": ...}`, so `tool.dispatch` or a direct call to a
+registered tool cannot skip them: the call is refused with `guardrail_refused:<check_id>` before
+it runs. A `ModelCheck` runs only inside `guardrail` and `run_tool`.
+
 ## Document Summarization
 
 `summarize_document(ctx, source, *, model, maximum_length=None, chunk_size=4000,
@@ -538,7 +545,8 @@ release 2 (('too_long',),) {'text': 'Refunds: 14 days.'}
 ```
 
 `revise_until_released(ctx, draft, *, evidence=(), attempts=3)` calls `ctx.release` with each
-draft. Only a `revise` decision (a failure on a dimension the policy lists as revisable) leads to
+draft. Only a `revise` decision (a failure on a dimension the policy lists as revisable, which
+the verifier did not mark `revisable=False`; `GuardrailVerifier` marks a `block`) leads to
 another draft, which receives the diagnostics; `release`, `block`, `abstain` and `human_review`
 end the loop at once, and the last attempt keeps its decision. This is the one recipe that calls
 `ctx.release`, because the release decision is what it iterates on; the policy still decides

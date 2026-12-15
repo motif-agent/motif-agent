@@ -77,4 +77,5 @@ class GuardrailVerifier:
         diagnostics = tuple(
             Diagnostic(finding.reason_code, finding.check_id) for finding in result.findings
         )
-        return VerificationResult(VERDICT_OF[result.decision], diagnostics)
+        blocked = result.decision is GuardrailDecision.BLOCK
+        return VerificationResult(VERDICT_OF[result.decision], diagnostics, revisable=not blocked)

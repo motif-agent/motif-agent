@@ -94,3 +94,33 @@ async def test_a_guard_added_late_that_allows_lets_the_call_through() -> None:
     assert await kernel.execute(permit.permit_id, PAYLOAD) == b"{}"
     assert late == ["checked"]
     assert calls == ["called"]
+
+
+async def test_a_payload_guard_sees_the_exact_payload_and_refuses_before_dispatch() -> None:
+    calls: list[str] = []
+    kernel, _, operation = setup(calls)
+    seen: list[bytes] = []
+
+    def payload_guard(op: Operation, payload: bytes) -> str | None:
+        seen.append(payload)
+        return "too_much"
+
+    kernel.add_payload_guard(payload_guard)
+    permit = kernel.authorize(operation)
+    with pytest.raises(MediationDenied, match="too_much"):
+        await kernel.execute(permit.permit_id, PAYLOAD)
+    assert seen == [PAYLOAD.content] and calls == []
+
+
+async def test_a_payload_guard_that_raises_refuses_the_call() -> None:
+    calls: list[str] = []
+    kernel, _, operation = setup(calls)
+
+    async def broken(op: Operation, payload: bytes) -> str | None:
+        raise RuntimeError("down")
+
+    kernel.add_payload_guard(broken)
+    permit = kernel.authorize(operation)
+    with pytest.raises(MediationDenied) as denied:
+        await kernel.execute(permit.permit_id, PAYLOAD)
+    assert denied.value.reason == RefusalReason.EXECUTION_GUARD_FAILED and calls == []

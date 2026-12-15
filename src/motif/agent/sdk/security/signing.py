@@ -123,6 +123,7 @@ class ReceiptIssuer:
             tag="",
             method=declared_method(verifier),
             independent_of_generator=declared_independence(verifier),
+            revisable=outcome.revisable,
         )
         receipt = replace(unsigned, tag=self._signer.sign(signed_receipt_bytes(unsigned)))
         self._retain_diagnostics(receipt, outcome.diagnostics)
@@ -209,7 +210,7 @@ async def _outcome_of(
         if isinstance(outcome, Verdict):
             return VerificationResult(outcome)
         if type(outcome) is VerificationResult:
-            return VerificationResult(outcome.verdict, outcome.diagnostics)
+            return VerificationResult(outcome.verdict, outcome.diagnostics, outcome.revisable)
     except Exception as error:
         logging.getLogger(__name__).warning(f"{MODULE}: outcome_of: verifier failed", exc_info=True)
         failure = Diagnostic(

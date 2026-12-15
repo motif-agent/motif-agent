@@ -2,9 +2,15 @@ from typing import Any
 
 import pytest
 
-from block_fakes import EventLog, running
-from motif.agent.blocks import guardrail
-from motif.agent.blocks.guardrail import GuardrailDecision, LengthCheck, PatternCheck
+from block_fakes import EventLog, running, scripted
+from motif.agent.blocks import guardrail, tool
+from motif.agent.blocks.guardrail import (
+    GUARDRAIL_REFUSED,
+    GuardrailDecision,
+    LengthCheck,
+    ModelCheck,
+    PatternCheck,
+)
 from motif.agent.blocks.pii import PiiVerifier
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.recipes.tool_execution import run_tool
@@ -160,6 +166,38 @@ async def test_the_profile_baseline_stops_a_call_that_names_no_checks() -> None:
     assert run.value["findings"] == [
         {"check": "amount-limit", "reason": "needs_approval", "stage": "tool_input"}
     ]
+
+
+async def test_the_profile_baseline_stops_a_tool_called_without_run_tool() -> None:
+    refunds.clear()
+    profile = Profile("policy", {guardrail.baseline: (NO_BIG_AMOUNTS,)})
+    async with running(registered=[refund], profile=profile) as ctx:
+        with pytest.raises(ToolOutcomeUnconfirmed) as dispatched:
+            await tool.dispatch(
+                ctx,
+                TOOLS,
+                "refund",
+                arguments={"order_id": "A-11", "amount": "5000"},
+                effect_id="refund-A-11",
+            )
+        with pytest.raises(ToolOutcomeUnconfirmed) as called:
+            await refund(ctx, "refund-A-12", order_id="A-12", amount="5000")
+        await refund(ctx, "refund-A-13", order_id="A-13", amount="10")
+    for refused in (dispatched.value, called.value):
+        assert refused.state is EffectState.FAILED
+        cause = refused.__cause__
+        assert isinstance(cause, MediationDenied)
+        assert cause.reason == f"{GUARDRAIL_REFUSED}:amount-limit"
+    assert refunds == ["A-13"]
+
+
+async def test_a_model_check_in_the_profile_baseline_is_left_to_run_tool() -> None:
+    refunds.clear()
+    judge = ModelCheck("judge", scripted({}, name="judge").provider)
+    profile = Profile("policy", {guardrail.baseline: (judge,)})
+    async with running(registered=[refund], profile=profile) as ctx:
+        await refund(ctx, "refund-A-14", order_id="A-14", amount="10")
+    assert refunds == ["A-14"]
 
 
 async def test_the_profile_baseline_checks_a_result_when_only_input_checks_are_named() -> None:

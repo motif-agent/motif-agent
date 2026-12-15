@@ -353,7 +353,9 @@ class _Evaluation:
         failed = self._standing_in(dimension, Verdict.FAIL)
         if not failed:
             return None
-        revisable = dimension in self._policy.revisable_dimensions
+        revisable = dimension in self._policy.revisable_dimensions and all(
+            r.revisable for r in failed
+        )
         decision = ReleaseDecision.REVISE if revisable else ReleaseDecision.BLOCK
         return _Unmet(decision, f"failed:{dimension}", self._diagnostics_in(failed))
 

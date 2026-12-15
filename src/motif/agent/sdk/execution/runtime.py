@@ -293,6 +293,7 @@ class Runtime:
             execution_guards=assembly.guards(),
             open_runs=open_runs,
             max_outstanding_permits=limits.max_outstanding_permits,
+            payload_guards=() if profile is None else profile.guards(),
         )
         assembly.bind(kernel)
         if assembly.journal_in_use and not assembly.volatile_journal:

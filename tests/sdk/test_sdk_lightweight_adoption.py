@@ -96,6 +96,25 @@ def test_revisable_turns_a_failure_into_revise_with_diagnostics() -> None:
     assert [d.code for d in result.diagnostics] == ["bad"]
 
 
+@verifier("answer.ok", verifier_id="never-revisable")
+def never_revisable(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
+    return VerificationResult(Verdict.FAIL, (Diagnostic("bad"),), revisable=False)
+
+
+def test_a_failure_marked_not_revisable_blocks_on_a_revisable_dimension() -> None:
+    runtime = Runtime.development(
+        verifiers=[never_revisable], require=["answer.ok"], revisable=["answer.ok"]
+    )
+    result = asyncio.run(release_once(runtime))
+    assert (result.decision, result.reason) == (ReleaseDecision.BLOCK, "failed:answer.ok")
+
+
+@pytest.mark.parametrize("verdict", [Verdict.PASS, Verdict.UNKNOWN, Verdict.NOT_APPLICABLE])
+def test_only_a_failure_can_be_marked_not_revisable(verdict: Verdict) -> None:
+    with pytest.raises(ValueError, match="only a FAIL"):
+        VerificationResult(verdict, revisable=False)
+
+
 def test_development_writes_to_the_given_audit_sink(tmp_path: Path) -> None:
     path = tmp_path / "audit.jsonl"
     runtime = Runtime.development(

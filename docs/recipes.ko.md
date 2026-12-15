@@ -441,6 +441,12 @@ not_run None [{'check': 'large-amount', 'reason': 'needs_approval', 'stage': 'to
 **하지 않는 일.** 허가, 승인, 효과 저널은 코어에 남습니다. 정책이 금지한 경로는 거부되고, 같은 효과 id를
 두 번 쓰면 `EffectIdConflict`입니다. `review` 결과는 아무것도 승인하지 않으니 승인 흐름으로 넘기세요.
 
+**커널에서 강제하는 프로필 기준.** 프로필 `guardrail.baseline`의 결정적 검사(`PatternCheck`, `LengthCheck`,
+`deterministic = True`를 선언한 검사)는 모든 도구 호출에서 커널이
+`{"tool": "<resource>.<action>", "arguments": ...}`에 대해 다시 실행합니다. 그래서 `tool.dispatch`나 등록된
+도구를 직접 불러도 건너뛸 수 없고, 실행 전에 `guardrail_refused:<check_id>`로 거부됩니다. `ModelCheck`는
+`guardrail`과 `run_tool` 안에서만 실행됩니다.
+
 ## Document Summarization
 
 `summarize_document(ctx, source, *, model, maximum_length=None, chunk_size=4000,
@@ -522,7 +528,8 @@ release 2 (('too_long',),) {'text': 'Refunds: 14 days.'}
 ```
 
 `revise_until_released(ctx, draft, *, evidence=(), attempts=3)`는 초안마다 `ctx.release`를 부릅니다.
-`revise` 결정(정책이 수정 가능하다고 둔 차원의 실패)일 때만 진단을 넘겨 다시 작성하고, `release`, `block`,
+`revise` 결정(정책이 수정 가능하다고 둔 차원의 실패 중 검증기가 `revisable=False`로 표시하지 않은 것.
+`GuardrailVerifier`는 `block`을 그렇게 표시함)일 때만 진단을 넘겨 다시 작성하고, `release`, `block`,
 `abstain`, `human_review`는 곧바로 끝냅니다. 마지막 시도는 그 결정을 그대로 돌려줍니다. 송출 결정을 두고
 반복하는 일이므로 `ctx.release`를 부르는 유일한 레시피입니다. 무엇이 필요하고 무엇이 수정 가능한지는 여전히
 정책이 정합니다.

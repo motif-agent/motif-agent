@@ -1,26 +1,12 @@
 <p class="lead">외부에 부수 효과를 남기는 작업은 저널에 기록하는 호출로 실행하세요. 시간이 초과되거나 응답을 잃으면 실행을 종료한 뒤에도 도구가 작업을 적용했는지 알 수 없을 수 있습니다.</p>
 
 <h2 id="identity">업무 작업마다 안정적인 키 지정하기</h2>
-<p>이 코드는 외부 서비스 없이 효과를 기록합니다. 비동기 코드에서 <code>await record_ticket()</code>을 실행하면 <code>confirmed True</code>가 출력됩니다.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime, register
-
-
-@register(&quot;ticket&quot;, &quot;create&quot;)
-async def create_ticket(ticket_id: str) -&gt; dict:
-    return {&quot;ticket_id&quot;: ticket_id, &quot;status&quot;: &quot;created&quot;}
-
-
-async def record_ticket() -&gt; None:
-    runtime = Runtime.development(registered=[create_ticket])
-    try:
-        async with runtime.run(&quot;request-42&quot;) as ctx:
-            result = await ctx.call(
-                &quot;ticket&quot;, &quot;create&quot;, {&quot;ticket_id&quot;: &quot;T-42&quot;}, effect_id=&quot;ticket-T-42&quot;
-            )
-            print(result.state, result.succeeded)
-    finally:
-        await runtime.aclose()</code></pre>
-<p><code>ctx.call(resource, action, value, effect_id=...)</code>은 디스패치 전에 실행 의도를 기록합니다. 같은 작업과 페이로드에는 같은 ID를 사용하고 <code>#</code>은 저널에 예약해 둡니다. 이미 기록된 ID로 다시 호출하면 도구를 실행하지 않고 <code>EffectIdConflict</code>를 발생시킵니다. 외부 API가 멱등성을 지원한다면 어댑터에서 <code>Operation.effect_id</code>를 외부 요청의 멱등 키로 전달하세요.</p>
+<p>이 예제는 외부 서비스 없이 효과를 기록한 뒤, 같은 키로는 도구를 두 번 실행할 수 없음을 보여 줍니다.</p>
+<div class="snip"><div class="snip-head"><span>effects.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%EFFECTS_CODE%%</code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code>python effects.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>confirmed ticket-T-42
+second call refused: effect already recorded</code></pre>
+<p><code>@app.tool(name="ticket.create")</code>은 도구를 리소스 <code>ticket</code>, 액션 <code>create</code>로 등록합니다. <code>ctx.call(resource, action, value, effect_id=...)</code>은 디스패치 전에 실행 의도를 기록하고, <code>state</code>, <code>effect_id</code>, 응답 바이트인 <code>result</code>를 담은 <code>EffectOutcome</code>을 돌려줍니다. 같은 작업과 페이로드에는 같은 ID를 사용하고 <code>#</code>은 저널에 예약해 둡니다. 이미 기록된 ID로 다시 호출하면 도구를 실행하지 않고 <code>EffectRecordExists</code>를 발생시킵니다. 외부 API가 멱등성을 지원한다면 어댑터에서 <code>Operation.effect_id</code>를 외부 요청의 멱등 키로 전달하세요.</p>
 
 <h2 id="states">저널 상태 읽기</h2>
 %%DIAGRAM:effect_states%%

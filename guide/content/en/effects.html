@@ -1,26 +1,12 @@
 <p class="lead">Use journaled calls for operations whose external effects matter. A timeout or a lost response can leave the effect unknown even if the run has ended.</p>
 
 <h2 id="identity">Give each business operation a stable key</h2>
-<p>This local snippet records the effect without calling an external service. Run <code>await record_ticket()</code> in async code to see <code>confirmed True</code>.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime, register
-
-
-@register(&quot;ticket&quot;, &quot;create&quot;)
-async def create_ticket(ticket_id: str) -&gt; dict:
-    return {&quot;ticket_id&quot;: ticket_id, &quot;status&quot;: &quot;created&quot;}
-
-
-async def record_ticket() -&gt; None:
-    runtime = Runtime.development(registered=[create_ticket])
-    try:
-        async with runtime.run(&quot;request-42&quot;) as ctx:
-            result = await ctx.call(
-                &quot;ticket&quot;, &quot;create&quot;, {&quot;ticket_id&quot;: &quot;T-42&quot;}, effect_id=&quot;ticket-T-42&quot;
-            )
-            print(result.state, result.succeeded)
-    finally:
-        await runtime.aclose()</code></pre>
-<p><code>ctx.call(resource, action, value, effect_id=...)</code> records intent before dispatch. Use a stable ID for that action and payload, and reserve <code>#</code> for the journal. Reusing an ID for a recorded effect raises <code>EffectIdConflict</code> without running it again. For a remote API with idempotency support, pass <code>Operation.effect_id</code> from the adapter as the remote key.</p>
+<p>This local example records an effect without calling an external service, then shows that the same key cannot run the tool twice.</p>
+<div class="snip"><div class="snip-head"><span>effects.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%EFFECTS_CODE%%</code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code>python effects.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>confirmed ticket-T-42
+second call refused: effect already recorded</code></pre>
+<p><code>@app.tool(name="ticket.create")</code> registers the tool under resource <code>ticket</code> and action <code>create</code>. <code>ctx.call(resource, action, value, effect_id=...)</code> records intent before dispatch and returns an <code>EffectOutcome</code> with <code>state</code>, <code>effect_id</code> and the response bytes in <code>result</code>. Use a stable ID for that action and payload, and reserve <code>#</code> for the journal. Reusing an ID for a recorded effect raises <code>EffectRecordExists</code> without running the tool again. For a remote API with idempotency support, pass <code>Operation.effect_id</code> from the adapter as the remote key.</p>
 
 <h2 id="states">Read the journal state</h2>
 %%DIAGRAM:effect_states%%

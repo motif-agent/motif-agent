@@ -36,7 +36,7 @@
 <table><thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><a href="#api/tools">Tool</a></th><td>A function registered with <code>@app.tool</code> or <code>@register</code> that changes something outside the run.</td></tr>
 <tr><th scope="row"><a href="#effects">Effect</a></th><td>The external change a tool call makes, such as creating a ticket.</td></tr>
-<tr><th scope="row"><a href="#effects/identity"><code>effect_id</code></a></th><td>A stable key for one business operation. Reusing it for a recorded effect raises <code>EffectIdConflict</code> instead of running the tool twice.</td></tr>
+<tr><th scope="row"><a href="#effects/identity"><code>effect_id</code></a></th><td>A stable key for one business operation. Reusing it for a recorded effect raises <code>EffectRecordExists</code> instead of running the tool twice.</td></tr>
 <tr><th scope="row"><a href="#effects/states">Effect journal</a></th><td>Storage that records a tool call’s intent before dispatch and its outcome after, so an interrupted call can be recovered.</td></tr>
 <tr><th scope="row"><a href="#effects/recovery">Recovery mode</a></th><td>How an uncertain effect can be resolved: <code>idempotent_key</code>, <code>status_lookup</code> or <code>none</code>.</td></tr>
 </tbody></table>

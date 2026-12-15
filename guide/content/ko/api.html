@@ -55,7 +55,7 @@ await ctx.retry(resource: str, action: str, value: Any, *, effect_id: str) -&gt;
 <tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>필수</td><td>JSON 페이로드(예: <code>{"ticket_id": "T-42"}</code>). 재시도할 때 최초 경로와 페이로드를 유지합니다.</td></tr>
 <tr><th scope="row"><code>effect_id</code></th><td><code>str</code></td><td>필수</td><td><code>"ticket-T-42"</code>처럼 업무 작업을 식별하는 고정 키. 직접 만드는 ID는 비울 수 없으며 <code>#</code>와 예약 접두사 <code>r:</code>, <code>g:</code>, <code>c:</code>를 피합니다. 재시도에는 기록된 ID를 사용합니다.</td></tr>
 </tbody></table>
-<p><code>EffectOutcome</code>에는 <code>state</code>, <code>effect_id</code>, 응답 바이트인 <code>result</code>, 원인인 <code>cause</code>가 들어갑니다. 응답을 사용하기 전에 <code>succeeded</code>를 확인하세요. <code>call</code>에는 새 키가 필요합니다. 충돌하거나 재시도가 거부되면 <code>EffectIdConflict</code>가 발생합니다. <a href="#effects/recovery">복구 조건</a>을 참고하세요.</p>
+<p><code>EffectOutcome</code>에는 <code>state</code>, <code>effect_id</code>, 응답 바이트인 <code>result</code>, 원인인 <code>cause</code>가 들어갑니다. 응답을 사용하기 전에 <code>state</code>가 <code>confirmed</code>인지 확인하세요. <code>call</code>에는 새 키가 필요합니다. <code>ctx.call</code>에 이미 기록된 키를 다시 쓰면 <code>EffectRecordExists</code>가, 등록된 도구를 기록된 키로 호출하거나 재시도가 거부되면 <code>EffectIdConflict</code>가 발생합니다. <a href="#effects/recovery">복구 조건</a>을 참고하세요.</p>
 <h3 id="verify">Context.verify / Context.release</h3>
 <pre class="code" data-language="python" tabindex="0"><code>await ctx.verify(dimension_id: str, value: Any, evidence: Sequence[Any] = (),
                  *, verifier_id: str | None = None) -&gt; Verdict

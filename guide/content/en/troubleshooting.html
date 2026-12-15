@@ -9,7 +9,7 @@
 <tr><th scope="row"><code>RunIdActive</code></th><td>The ID is active or suspended.</td><td>Use a new run ID for an independent execution. Keep the effect ID for the same business operation.</td></tr>
 <tr><th scope="row"><code>RunCapacityExceeded</code></th><td>A run or suspension limit is reached.</td><td>Wait for capacity or adjust <a href="#configuration/capacity">runtime limits</a>.</td></tr>
 <tr><th scope="row"><code>RuntimeClosed</code></th><td>The runtime refuses new work during or after shutdown.</td><td>Route new requests to a ready instance.</td></tr>
-<tr><th scope="row"><code>EffectIdConflict</code></th><td>An effect is already recorded or a retry is unsafe.</td><td>Inspect <a href="#effects/recovery">the current journal state</a>.</td></tr>
+<tr><th scope="row"><code>EffectIdConflict</code><br><code>EffectRecordExists</code></th><td>An effect is already recorded or a retry is unsafe.</td><td>Inspect <a href="#effects/recovery">the current journal state</a>.</td></tr>
 </tbody></table>
 
 <h2 id="denials">Read a denial reason</h2>

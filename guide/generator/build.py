@@ -56,6 +56,7 @@ def build(*, embed_code_styles=True):
         "OUTPUT_GATE": HERE / "snippets/output_gate.py",
         "POLICY_BUNDLE": HERE / "snippets/policy_bundle.py",
         "SECURE": HERE / "snippets/secure_app.py",
+        "EFFECTS": HERE / "snippets/effects.py",
         "ANTHROPIC_AGENT": HERE / "models/anthropic_agent.py",
         "OPENAI_AGENT": HERE / "models/openai_agent.py",
         "TEST_SUPPORT": HERE / "testing/support.py",

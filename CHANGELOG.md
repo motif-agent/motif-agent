@@ -80,6 +80,10 @@
 - `output.generate`는 파서가 거부한 응답만 다시 시도합니다. 모델 호출 자체가 낸 `KeyError`·`ValueError`·`TypeError`는 첫 시도에서 그대로 올라갑니다. 전에는 `attempts`만큼 다시 부른 뒤 `StructuredOutputInvalid`("rejected by the parser")로 바꿨습니다. 블록이 함께 쓰는 재시도 도우미도 거부 예외를 응답을 읽는 단계에서만 잡습니다.
 - `hybrid_search`는 어떤 소스에 묻기 전에 인자를 모두 검사합니다(`minimum_score`, `weights`의 값, `candidates`의 타입, `reranker`의 타입, 재순위 모델이 있으면 질의 길이). 전에는 `minimum_score="0.5"`가 모든 소스의 `TypeError`가 되어 `SearchFailed`로 나왔습니다. 재순위 모델이 받을 수 없는 후보(본문 32,768자 초과, 식별자 256자 초과)는 재순위 모델 실패로 남기지 않고 부르기 전에 `ValueError`를 냅니다.
 - `chunk`는 문자 클러스터 안에서 자르지 않습니다. 결합 문자, ZWJ 이모지 묶음, 이체 선택자, 피부색 수식자, 국기 한 쌍, 풀어 쓴 한글의 중성·종성, 태국어 모음을 앞 글자와 함께 두고, 클러스터 하나가 `size`보다 길 때만 자릅니다. `。`·`！`·`？`·`．`는 뒤에 공백이 없어도 문장 끝입니다.
+- `motif-agent`에 필수 의존성이 없습니다. `motif-viewer`는 새 extra `viewer`로 옮겼습니다(`pip install 'motif-agent[viewer]'`, `all`에는 들지 않음). 런타임과 `motif.agent.app` import는 viewer를 불러오지 않고, `manifest`·`run --json`·`dev`·`check --static`과 정적 분석(`ext.analysis`)처럼 viewer가 필요한 곳은 설치할 extra를 알려 주는 오류를 냅니다.
+- `motif/agent/_surface.py`가 공개 계층을 정합니다. Public(애플리케이션이 import하는 모듈)과 Extension(바깥 저널·싱크·디렉터리·검증기·전송이 구현하는 프로토콜)이 아닌 모듈은 Internal입니다. 공개 API 스냅샷(`tests/project/public_surface.json`)은 Public·Extension 모듈만 고정합니다(186개 중 104개). 팩은 `contracts`·`sdk`·`blocks`·`bridge`를 Public·Extension 모듈로만 import하므로 `from motif.agent.sdk.execution.runtime import Runtime` 같은 import는 `check_boundary`에서 실패합니다.
+- `JournaledBackend`는 실험 기능입니다. 만들 때 `ExperimentalWarning`(`sdk.errors`)을 내고, `MOTIF_ENV=production`에서는 `allow_experimental=True` 없이 `BackendError`입니다. 효과 저널의 복구는 그대로입니다.
+- 보안 태세(SECURE) 앱의 실행 요약은 공개한 값을 출력하지 않고 결정과 값의 타입만 적습니다.
 
 ### 모듈 경로 이동
 
@@ -117,6 +121,8 @@
 - CI: Pages 배포 action을 커밋 SHA로, uv·twine·hatchling·pip-audit과 Postgres 이미지를 정확한 버전으로 고정했고, 릴리스는 태그된 커밋이 `main`에 있을 때만 빌드합니다.
 - `permissions_for`가 있어도 `tenant_scoped = True`를 선언하지 않은 디렉터리는 테넌트를 격리한다고 보지 않고, 보안 보고서도 그렇게 적습니다. 전에는 선언 없이도 격리한다고 보고했습니다.
 - `PrincipalContext`, `SignedDelegation`, `ServicePurpose`, `StaticDirectory.permissions_for`, `ApprovalLedger.request`는 문자열이 아닌 테넌트를 바로 `ValueError`로 거부합니다. 내부에서는 테넌트를 `TenantId`(`core.mediation.principal`)로 다룹니다.
+- `SecurityConfig.audit_principal_key`(32바이트 이상)를 주면 감사 기록의 `principal_id`를 키 지문(`hmac:v1:...`)으로 남깁니다. 보안 보고서의 감사 항목이 요청자 id를 지문으로 남기는지 그대로 남기는지 알립니다(`ProtectionFacts.audit_principals_fingerprinted`).
+- 설정만으로 판단할 수 있는 보안 검사(면제, 위임, 재생 방지, 상태 내구성, 감사 키 길이)를 `validate_settings`로 나눠 `App.secure`가 앱을 만들 때 돌립니다. 금지된 옵션이 첫 실행이 아니라 앱을 만들 때 실패합니다. 런타임은 여전히 모든 검사를 돌립니다.
 
 ### 공개와 권한
 
@@ -130,6 +136,10 @@
 - 직렬화할 수 없는 번들·기밀 해제 승인·환경 증거는 예외 대신 거부로 답합니다.
 - `strict_json`은 무한대로 넘치는 수 리터럴(`1e999`)을 거부합니다.
 - `SpanInSourceVerifier`는 텍스트가 빈 엔터티를 통과시키지 않고, `ReconciliationVerifier`는 비교할 수 없는 레코드에 예외 대신 UNKNOWN으로 답합니다.
+- 순수 팩 도구가 `key_scope="call"`을 선언해 `App.secure`가 21개 팩을 모두 받습니다(전에는 17개를 거부).
+- `Pack.permissions()`가 팩의 도구(또는 고른 일부)를 명시적인 `Permission`으로 펼치고, `StaticDirectory.granted()`로 보안 보고서가 디렉터리가 허용한 경로 수를 셉니다.
+- `Context`, 백엔드, 도구 키, HTTP 브리지가 `Runtime`의 내부 상태(`_runs`, `_security`, `_http_providers`)를 직접 만지지 않고 `end_run`·`run_is_open`·`effect_journal_volatile`·`effect_keys_required`·`http_providers`를 씁니다. 실행을 어떻게 끝낼지는 `RunAdmission.end`가 정합니다. `runtime.py` 밖에서 이 상태를 만지면 테스트가 실패합니다.
+- 커널은 잠금 하나를 그대로 씁니다. 가드가 기다리는 동안 정책이 바뀌거나 어댑터가 바뀌면 `binding_changed`로 거부하고, permit 하나는 동시에 실행해도 한 번만 디스패치되며, 정책을 다시 읽는 중에 옛 정책의 permit이 디스패치되지 않는다는 것을 테스트로 고정했습니다.
 
 ### 실행과 종료
 
@@ -157,6 +167,7 @@
 - `SpanFileExporter`는 쓸 수 없는 span을 빼고 나머지를 쓴 뒤 `FAILURE`를 돌려줍니다. `openai_embedding`은 `usage` 없는 응답을 받습니다. Postgres 저널은 모르는 저장 값을 `JournalUnavailable`로 알리고, 임대 갱신 스레드는 오류 뒤에도 계속 돕니다.
 - `FileRecordVault`는 목록을 읽은 뒤 지워진 녹화를 없는 것으로 봅니다. 감사 아웃박스는 다 보낸 로그를 비우고 동기화한 뒤 오프셋을 0으로 적습니다.
 - MCP 도구 스키마의 지문을 정규 JSON으로 만듭니다. `PostgresEffectJournal`에 `statement_timeout_seconds`를 더했습니다.
+- 지속 효과 저널도 끝난 실행의 정산된 호출별 효과를 잊습니다. `PostgresEffectJournal`은 실행마다 시작한 호출 id를 기억해 기본 키로 지우고, 지우기는 저널의 직렬 스레드에서 돌아 이벤트 루프를 막지 않습니다. `FileEffectJournal`은 열 때 끝난 실행의 정산된 효과를 버리고 해시 사슬을 잇는 스냅샷 레코드 하나로 파일을 바꿉니다. 옛 파일은 `<이름>.<번호>.archive`로 남으니 보존 기간에 맞춰 직접 지워야 합니다.
 
 ### 브리지와 CLI
 
@@ -174,6 +185,7 @@
 - Azure OpenAI, vLLM, Groq 같은 OpenAI 호환 서버와 Vertex AI의 지역 오리진을 중재 경로로 쓰는 테스트를 더했습니다. Azure `api-key`는 `CredentialTransport(header="api-key")`로 상류에서만 붙이고 감사 기록에 남지 않습니다.
 - OpenAI Agents SDK 브리지 `bridge/openai_agents.py`를 더했습니다. `function_tools(ctx, tools)`는 등록한 도구를 `ctx.call`로 실행하는 `FunctionTool`로 만들고, `run_config(ctx, model)`은 모든 에이전트의 모델 호출을 등록된 `openai` 공급자로 보내며 중재되지 않는 추적 내보내기를 끕니다(`agents_model`로 모델만 만들 수도 있습니다). 중재가 거부한 도구 호출은 실행을 실패시킵니다.
 - pydantic-ai 브리지 `bridge/pydantic_ai.py`와 extra `pydantic-ai`를 더했습니다. `pydantic_tools(ctx, tools)`는 등록한 도구를 `ctx.call`로 실행하는 pydantic-ai `Tool`로 만들고, `openai_provider(ctx)`는 등록된 공급자의 중재 클라이언트를 쓰는 `OpenAIProvider`를 만듭니다. `claude_tools`와 두 브리지는 도구 이름·설명·스키마를 `bridge/tools.described_tools` 하나로 만듭니다.
+- `motif-agent check --static`이 각 에이전트의 소스를 런타임의 분석 설정으로 정적 분석합니다. 결과는 error(위반), unknown(판단 불가), warning(미룸), ok(증명)로 적고, error가 있을 때만 종료 코드 4입니다. JSON 출력에 `static` 키가 붙습니다. 개발용 조언이며 런타임 검사를 대신하지 않습니다.
 
 ### 팩
 
@@ -216,6 +228,8 @@
 - `DocxParser`·`HwpxParser`·`XlsxParser`는 100,000자를 넘는 구역·시트를 거부하지 않고, 한도 안에서 가장 늦은 줄 끝(없으면 100,000자 자리)에서 잘라 다음 페이지로 잇습니다. 페이지 번호는 문서 전체에서 이어지고, 100페이지를 넘어야 하는 문서는 `pages: more than 100, the page limit` 오류입니다.
 - `xlsx`는 값이 빈 `<v></v>`(openpyxl이 수식마다 쓰는 형태)를 값 없음(`None`)으로 읽고, `formulas=True`면 수식은 그대로 둡니다. 전에는 통합 문서 전체가 `'' is not a number`로 실패했습니다. 날짜 일련번호는 Excel처럼 밀리초로 반올림해 `45292.52083333334`가 `12:30:00.000001`이 아니라 `12:30:00`입니다.
 - `docs/packs.md`·`docs/packs.ko.md`의 상한을 바로잡았습니다. PDF의 32 MiB·2,000페이지는 팩의 함수와 도구의 상한이고 `document.parse`는 원본 4 MiB·100페이지·페이지당 100,000자입니다. `hwpx`·`xlsx`·`docx`·`pptx`의 압축 파일 상한(32 MiB, 항목 4,096개, 부분 16 MiB, 풀어낸 전체 64 MiB, XML 요소 500,000개)을 적고, `pptx` 발표자 노트는 `notes=True`(도구는 늘)일 때 읽는다고 고쳤습니다.
+- 통합 그룹 밖의 팩은 `key_scope='call'`을 선언하고 파일·네트워크·프로세스 모듈을 import하지 않습니다(`check_boundary`가 검사). 팩 테스트는 팩 코드의 그런 접근을 거부하는 audit hook 아래에서 돕니다.
+- 표준 블록의 역할·모듈·이름을 `blocks/standard.py` 표 하나에 적었습니다. 팩 로더는 이 표로 예약된 이름을 확인해 블록 모듈을 90여 개 대신 3개만 불러오고, `blocks/catalog.py`도 같은 표로 블록을 불러오며 역할이 다른 항목을 거부합니다.
 
 ## 0.3.0 - 2026-12-09
 

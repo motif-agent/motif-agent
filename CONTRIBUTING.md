@@ -213,7 +213,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `service.py`에 `<이름>: Setting[T] = Setting("<주제>.<인자>", check=require_x)`로 선언합니다.
   - 블록이 `@block(settings=[...])`로 Profile이 채울 인자를 선언합니다.
   - 블록 본문은 Profile을 읽지 않습니다.
-  - 공개 이름, 시그니처, 팩 도구 ID, Profile 설정이 바뀌면 스냅샷을 갱신합니다 [CI]: `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`. 코어 API는 `tests/project/public_surface.json`, 팩 API는 `packs/_shared/tests/public_surface.json`에 따로 기록합니다.
+  - 공개 이름, 시그니처, 팩 도구 ID, Profile 설정이 바뀌면 스냅샷을 갱신합니다 [CI]: `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`. 코어 API는 `tests/project/public_surface.json`, 팩 API는 `packs/_shared/tests/public_surface.json`에 따로 기록합니다. 코어 스냅샷은 `src/motif/agent/_surface.py`가 Public·Extension으로 정한 모듈만 기록합니다. 그 밖의 모듈은 Internal이라 스냅샷 없이 바꿀 수 있고, 팩은 Public·Extension 모듈로만 코어를 import합니다. 애플리케이션이 쓸 새 모듈은 `PUBLIC`에, 바깥 구현이 맞출 프로토콜 모듈은 `EXTENSION`에 더합니다.
 - 확장은 코어를 고치지 않고 정해진 지점으로 합니다: Profile/Setting, Provider, `Pack(extends=)`, `motif.agent.bridge.http.client`.
   - 런타임이 주입하는 확장 지점(저널, 감사 싱크, 서명기)은 작은 `Protocol`로, 함수 하나면 되는 것(clock, ID 생성)은 `Callable` 별칭으로 정의합니다. 쓰는 쪽은 구현이 아니라 이 타입에 의존합니다.
   - 블록의 Provider는 비동기 호출 하나를 감싼 frozen dataclass(`JsonProvider` 계열)입니다. 구현은 `ParserProvider.pymupdf()` 같은 클래스 메서드로 만듭니다.
@@ -692,7 +692,7 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 
 | 테스트 | 검사하는 것 |
 |---|---|
-| `test_project_public_surface.py` | `__all__`이 있는 모든 코어·팩 모듈의 공개 이름, 인자 이름·종류·기본값 유무, 팩의 도구·블록·검사·agent, Profile 설정이 이름공간별 스냅샷(`motif.agent`는 `tests/project/public_surface.json`, `motif.packs`는 `packs/_shared/tests/public_surface.json`)과 같음. `packs/`가 없으면 코어만 봄. 새 모듈이나 바뀐 이름은 실패. `MOTIF_UPDATE_PUBLIC_SURFACE=1`로 갱신 |
+| `test_project_public_surface.py` | `__all__`이 있는 코어의 Public·Extension 모듈과 모든 팩 모듈의 공개 이름, 인자 이름·종류·기본값 유무, 팩의 도구·블록·검사·agent, Profile 설정이 이름공간별 스냅샷(`motif.agent`는 `tests/project/public_surface.json`, `motif.packs`는 `packs/_shared/tests/public_surface.json`)과 같음. `packs/`가 없으면 코어만 봄. 새 모듈이나 바뀐 이름은 실패. `MOTIF_UPDATE_PUBLIC_SURFACE=1`로 갱신 |
 | `test_project_packaging.py` | `py.typed`가 있음. `motif/`·`motif/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩 목록이 정해진 그룹·이름 목록과 같음. 루트 wheel의 `packages`가 `src/motif`와 모든 팩의 `src/motif`, `dev-mode-dirs`가 그 부모 폴더, sdist의 `only-include`가 `packs/_shared`와 모든 팩 폴더를 담음. `mypy_path`에 모든 팩의 `src`. 팩 폴더의 `pyproject.toml`은 `[tool.pytest.ini_options]`와 `[tool.motif]`(`shared`, `packs`)만 두고 `LICENSE`가 없으며, README와 `__init__.py`, `py.typed`, 테스트를 가짐. 코어는 팩마다 그 팩 이름의 extra를 두고, 그 요구 사항은 모두 `이름>=하한,<상한` 꼴이며(URL·경로 없음), 아래층 팩 extra를 포함하며, `all`은 그 합집합이고 dev 그룹에도 있음. entry point `motif.packs`는 모든 팩. uv workspace가 없고 uv source는 `motif-viewer`뿐. 런타임 의존성은 `motif-viewer>=0.2,<0.3`뿐, 모든 코어의 `pip install '` 설치 안내가 모두 `pip install 'motif-agent[`를 담음(`INSTALL_HINT`의 나머지 문장은 리뷰로 봄) |
 | `test_project_data_compatibility.py` | 0.1.1의 효과 저널과 감사 로그(`fixtures/v0_1_1/`)를 지금 버전이 읽고, 복구하고, 이어 씀 |
 | `test_project_quick_start.py` | README 두 개의 Quick Start가 실행되고 바로 아래 출력과 같은 내용을 출력함. 두 언어의 코드가 같음 |

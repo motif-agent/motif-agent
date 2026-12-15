@@ -231,7 +231,7 @@ def test_a_secure_app_records_requesters_as_keyed_fingerprints(tmp_path: Path) -
         return 1
 
     app.run(plain, principal=TEST_PRINCIPAL)
-    seen = {event.principal_id for event in sink.events} - {None}
+    seen = {event.principal_id for event in sink.events if event.principal_id is not None}
     assert seen == {principal_fingerprint(key, TEST_PRINCIPAL.requester.id)}
     assert all(value.startswith("hmac:v1:") and len(value) == 40 for value in seen)
     assert principal_fingerprint(b"q" * 32, TEST_PRINCIPAL.requester.id) not in seen

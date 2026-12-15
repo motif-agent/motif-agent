@@ -12,6 +12,7 @@ import pytest
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
 from golden import assert_golden
+from motif.agent.cli import _viewer as cli_viewer
 from motif.agent.cli import commands as cli
 from motif.agent.cli.commands import main
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
@@ -859,7 +860,7 @@ def served(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
         )
         return server
 
-    monkeypatch.setattr(cli, "make_server", fake_make_server)
+    monkeypatch.setattr(cli_viewer, "make_server", fake_make_server)
     return captured
 
 
@@ -943,7 +944,7 @@ def test_dev_reports_a_port_it_cannot_bind(
     def refuse(*args: object, **kwargs: object) -> None:
         raise OSError(98, "Address already in use")
 
-    monkeypatch.setattr(cli, "make_server", refuse)
+    monkeypatch.setattr(cli_viewer, "make_server", refuse)
     assert main(["dev", "--app", f"{chat_app}:build", "--port", "1"]) == 1
     assert capsys.readouterr().err == (
         "cli/commands.py: dev: 127.0.0.1:1: Address already in use\n"

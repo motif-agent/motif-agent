@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-dependencies = ["motif-viewer>=0.2,<0.3"]
+dependencies = []
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -49,6 +49,7 @@ docx = "motif.packs.docx:pack"
 pptx = "motif.packs.pptx:pack"
 
 [project.optional-dependencies]
+viewer = ["motif-viewer>=0.2,<0.3"]
 pymupdf = ["pymupdf>=1.24"]
 docling = ["docling>=2"]
 asymmetric = ["cryptography>=43"]
@@ -100,6 +101,7 @@ motif-viewer = { git = "https://github.com/motif-agent/motif-viewer", rev = "1ff
 
 [dependency-groups]
 dev = [
+    "motif-viewer>=0.2,<0.3",
     "pytest>=8.0",
     "pytest-asyncio>=0.24",
     "pytest-cov>=5",

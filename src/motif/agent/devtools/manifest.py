@@ -3,6 +3,7 @@ from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import Any
 
+import motif.agent.ext.viewer  # noqa: F401 -- names the 'viewer' extra when it is missing
 from motif.agent.core.runs.clock import wall_clock
 from motif.agent.devtools.app import AgentApp
 from motif.agent.devtools.manifest_diagnostics import (

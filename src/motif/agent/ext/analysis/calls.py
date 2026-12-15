@@ -3,6 +3,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+import motif.agent.ext.viewer  # noqa: F401 -- names the 'viewer' extra when it is missing
 from motif.agent.ext.analysis.facts import (
     AnalysisError,
     CallFact,

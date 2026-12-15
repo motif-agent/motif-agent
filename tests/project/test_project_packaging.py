@@ -121,9 +121,11 @@ def test_the_core_offers_each_pack_as_an_extra_of_its_own_dependencies() -> None
     assert set(PROJECT["tool"]["uv"]["sources"]) == {"motif-viewer"}
 
 
-def test_the_distribution_depends_only_on_the_viewer() -> None:
+def test_the_distribution_has_no_required_dependency_and_offers_the_viewer() -> None:
     assert PROJECT["project"]["name"] == "motif-agent"
-    assert PROJECT["project"]["dependencies"] == ["motif-viewer>=0.2,<0.3"]
+    assert PROJECT["project"]["dependencies"] == []
+    assert PROJECT["project"]["optional-dependencies"]["viewer"] == ["motif-viewer>=0.2,<0.3"]
+    assert "motif-viewer>=0.2,<0.3" in PROJECT["dependency-groups"]["dev"]
 
 
 def test_the_command_points_at_the_cli() -> None:

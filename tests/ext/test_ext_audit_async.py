@@ -399,7 +399,7 @@ async def test_policy_changes_made_synchronously_are_recorded_before_authorizing
     assert inner.events == []
     assert await emitter.aauthorization_guard(an_operation()) is None
     assert [(e.event_type, e.policy_version) for e in inner.events] == [
-        (AuditEventType.POLICY_CHANGED, "v2"),
+        (AuditEventType.POLICY_CHANGED, "v1"),
         (AuditEventType.POLICY_CHANGED, "v2"),
         (AuditEventType.OPERATION_AUTHORIZED, "v2"),
     ]

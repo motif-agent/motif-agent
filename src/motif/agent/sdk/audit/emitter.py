@@ -144,6 +144,7 @@ def _trace_ids(value: object) -> tuple[str, str] | None:
 class _PolicyChange:
     order: int
     previous: str | None
+    version: str
     at: datetime
 
 
@@ -162,14 +163,13 @@ class AuditEmitter:
         self._asynchronous = sink is not None and inspect.iscoroutinefunction(sink.append)
         self._deferred_policy_changes: deque[_PolicyChange] = deque()
         self._policy_queue_lock = threading.Lock()
+        self._policy_drain_lock = threading.RLock()
         self._policy_changes_queued = 0
         self._policy_locks = PerLoop(asyncio.Lock)
         self._clock = clock
         self._fail_closed = fail_closed
         self._policy_version = policy_version
         self._policy_announced = False
-        self._policy_unrecorded = False
-        self._previous_policy_version: str | None = None
         self._observers = tuple(observers)
         self._trace_link = trace_link
         self._write_failures = 0
@@ -441,12 +441,10 @@ class AuditEmitter:
         return await self._arecord_operation(AuditEventType.OPERATION_AUTHORIZED, operation)
 
     def _policy_recorded(self) -> bool:
-        return not self._policy_unrecorded or self._record_policy_change()
+        return not self._deferred_policy_changes or self._record_policy_changes()
 
     async def _apolicy_recorded(self) -> bool:
-        if self._deferred_policy_changes:
-            return await self._arecord_policy_changes()
-        return self._policy_recorded()
+        return not self._deferred_policy_changes or await self._arecord_policy_changes()
 
     def approval_consumed(self, operation: Operation) -> str | None:
         return self._record_operation(
@@ -496,34 +494,30 @@ class AuditEmitter:
     def set_policy_version(self, policy_version: str) -> None:
         if self._policy_announced and policy_version == self._policy_version:
             return
-        self._previous_policy_version = self._policy_version if self._policy_announced else None
+        previous = self._policy_version if self._policy_announced else None
         self._policy_version = policy_version
         self._policy_announced = True
-        if self._asynchronous:
-            with self._policy_queue_lock:
-                self._policy_changes_queued += 1
-                self._deferred_policy_changes.append(
-                    _PolicyChange(
-                        self._policy_changes_queued, self._previous_policy_version, self._clock()
-                    )
-                )
-            return
-        self._record_policy_change()
-
-    def _record_policy_change(self) -> bool:
-        previous = self._previous_policy_version
-        try:
-            self.emit(
-                AuditEventType.POLICY_CHANGED,
-                RUNTIME_RUN_ID,
-                target=POLICY_TARGET,
-                attributes={} if previous is None else {"previous_policy_version": previous},
+        with self._policy_queue_lock:
+            self._policy_changes_queued += 1
+            self._deferred_policy_changes.append(
+                _PolicyChange(self._policy_changes_queued, previous, policy_version, self._clock())
             )
-        except AuditWriteFailed:
-            self._policy_unrecorded = True
-            return False
-        self._policy_unrecorded = False
-        return True
+        if not self._asynchronous:
+            self._record_policy_changes()
+
+    def _record_policy_changes(self) -> bool:
+        with self._policy_drain_lock:
+            while (change := self._take_policy_change()) is not None:
+                try:
+                    event = self._policy_event(change)
+                    self._append(event)
+                except BaseException as error:
+                    self._requeue_policy_change(change)
+                    if isinstance(error, AuditWriteFailed):
+                        return False
+                    raise
+                self._observe(event)
+            return True
 
     async def _arecord_policy_changes(self) -> bool:
         async with self._policy_locks.get():
@@ -531,15 +525,12 @@ class AuditEmitter:
                 try:
                     event = self._policy_event(change)
                     await self._aappend(event)
-                except AuditWriteFailed:
+                except BaseException as error:
                     self._requeue_policy_change(change)
-                    self._policy_unrecorded = True
-                    return False
-                except BaseException:
-                    self._requeue_policy_change(change)
+                    if isinstance(error, AuditWriteFailed):
+                        return False
                     raise
                 self._observe(event)
-            self._policy_unrecorded = False
             return True
 
     def _policy_event(self, change: _PolicyChange) -> AuditEvent:
@@ -552,7 +543,7 @@ class AuditEmitter:
             _fields(
                 target=POLICY_TARGET,
                 attributes={} if previous is None else {"previous_policy_version": previous},
-                policy_version=self._policy_version,
+                policy_version=change.version,
             ),
             change.at,
         )

@@ -384,7 +384,7 @@ class McpConnection:
         try:
             return await session.list_tools(cursor=cursor, cache_mode=cache_mode)
         except Exception as error:
-            self._mark_broken_by(error)
+            self._mark_broken_by(error, session)
             raise
 
     async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
@@ -392,7 +392,7 @@ class McpConnection:
         try:
             return await session.call_tool(name, arguments)
         except Exception as error:
-            self._mark_broken_by(error)
+            self._mark_broken_by(error, session)
             raise
 
     @asynccontextmanager
@@ -401,8 +401,9 @@ class McpConnection:
         async with session.listen(**filters) as events:
             yield events
 
-    def _mark_broken_by(self, error: Exception) -> None:
-        if _session_lost(error):
+    def _mark_broken_by(self, error: Exception, session: Any) -> None:
+        """Only the current session is torn down; a late error from a replaced one is ignored."""
+        if session is self._session and _session_lost(error):
             self._ready.clear()
             self._broken.set()
 

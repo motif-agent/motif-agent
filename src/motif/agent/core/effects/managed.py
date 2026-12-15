@@ -153,6 +153,10 @@ class ManagedEffect:
             found = await lookup(effect_id)
         except Exception:  # noqa: BLE001 -- an unreadable lookup leaves the effect UNKNOWN, never applied
             return EffectState.UNKNOWN
+        try:
+            found = LookupResult(found)
+        except (ValueError, TypeError):  # a lookup answer that is not a LookupResult proves nothing
+            return EffectState.UNKNOWN
         if found is LookupResult.NOT_APPLIED and not await self._dispatch_settled(effect_id):
             return EffectState.UNKNOWN
         target = {

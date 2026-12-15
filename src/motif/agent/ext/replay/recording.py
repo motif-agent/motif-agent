@@ -1,4 +1,5 @@
 import base64
+import logging
 import os
 import secrets
 import threading
@@ -120,10 +121,13 @@ class RecordingLedger:
         return tuple(self._entries)
 
 
+def _request_bytes(call_id: str, kept: bytes) -> int:
+    return len(call_id.encode("utf-8", "surrogatepass")) + len(kept)
+
+
 def _recording_bytes(recording: Recording) -> int:
     return (
-        len(recording.call_id.encode("utf-8", "surrogatepass"))
-        + len(recording.request)
+        _request_bytes(recording.call_id, recording.request)
         + (0 if recording.response is None else len(recording.response))
         + (0 if recording.error is None else len(recording.error.encode("utf-8", "surrogatepass")))
     )
@@ -162,7 +166,32 @@ class RecordVault:
         self._max_recordings = max_recordings
         self._max_bytes = max_bytes
         self._by_request: dict[str, list[Recording]] = {}
+        self._reserved: list[int] = []
         self._lock = threading.Lock()
+
+    def reserve(self, call_id: str, request: bytes) -> int:
+        """Hold room for one recording before its call runs; pass the result to store or release."""
+        size = _request_bytes(call_id, _stored_request(request))
+        with self._lock:
+            self._purge_expired()
+            self._require_room(call_id, size)
+            self._reserved.append(size)
+        return size
+
+    def release(self, reservation: int) -> None:
+        with self._lock:
+            self._reserved.remove(reservation)
+
+    def _require_room(self, call_id: str, size: int) -> None:
+        held = [item for items in self._by_request.values() for item in items]
+        count = len(held) + len(self._reserved)
+        held_bytes = sum(_recording_bytes(item) for item in held) + sum(self._reserved)
+        if count >= self._max_recordings or held_bytes + size > self._max_bytes:
+            raise VaultCapacityExceeded(
+                f"{MODULE}: vault: capacity exceeded: {count} recordings and "
+                f"{held_bytes} bytes are held or reserved (limits {self._max_recordings} and "
+                f"{self._max_bytes}); recording '{call_id}' is refused"
+            )
 
     def store(
         self,
@@ -173,23 +202,19 @@ class RecordVault:
         *,
         route: Route | RouteKey,
         occurrence: int,
+        reservation: int | None = None,
     ) -> None:
+        """A ``reservation`` from reserve is given up whether or not the recording fits."""
         key = _identity(route, occurrence)
         request_digest = digest_of_bytes(request)
         kept = _stored_request(request)
         with self._lock:
+            if reservation is not None:
+                self._reserved.remove(reservation)
             expires_at = self._clock() + self._retention
             recording = Recording(call_id, kept, response, error, expires_at, key, occurrence)
-            size = _recording_bytes(recording)
             self._purge_expired()
-            held = [item for items in self._by_request.values() for item in items]
-            held_bytes = sum(_recording_bytes(item) for item in held)
-            if len(held) >= self._max_recordings or held_bytes + size > self._max_bytes:
-                raise VaultCapacityExceeded(
-                    f"{MODULE}: vault: capacity exceeded: {len(held)} recordings and "
-                    f"{held_bytes} bytes are held (limits {self._max_recordings} and "
-                    f"{self._max_bytes}); recording '{call_id}' is refused"
-                )
+            self._require_room(call_id, _recording_bytes(recording))
             self._by_request.setdefault(request_digest, []).append(recording)
 
     def read(self, reader: str, call_id: str) -> Recording | None:
@@ -285,6 +310,7 @@ class FileRecordVault:
         self._max_recordings = max_recordings
         self._max_recording_bytes = max_recording_bytes
         self._lock = threading.Lock()
+        self._reserved = 0
         self._next = 1 + max(
             (
                 int(prefix)
@@ -299,6 +325,33 @@ class FileRecordVault:
             path for path in self._directory.iterdir() if path.name.endswith(RECORDING_SUFFIX)
         )
 
+    def reserve(self, call_id: str, request: bytes) -> int:
+        """Hold room for one recording before its call runs; pass the result to store or release."""
+        size = _request_bytes(call_id, _stored_request(request))
+        with self._lock:
+            self._require_room(call_id, size)
+            self._reserved += 1
+        return size
+
+    def release(self, reservation: int) -> None:
+        with self._lock:
+            self._reserved -= 1
+
+    def _require_room(self, call_id: str, size: int) -> None:
+        if size > self._max_recording_bytes:
+            raise VaultCapacityExceeded(
+                f"{MODULE}: vault: recording too large: {size} bytes "
+                f"(limit {self._max_recording_bytes}); recording '{call_id}' is refused"
+            )
+        if len(self._files()) + self._reserved >= self._max_recordings:
+            self._purge_expired()
+        held = len(self._files()) + self._reserved
+        if held >= self._max_recordings:
+            raise VaultCapacityExceeded(
+                f"{MODULE}: vault: capacity exceeded: {held} recordings are held or reserved "
+                f"(limit {self._max_recordings}); recording '{call_id}' is refused"
+            )
+
     def store(
         self,
         call_id: str,
@@ -308,28 +361,20 @@ class FileRecordVault:
         *,
         route: Route | RouteKey,
         occurrence: int,
+        reservation: int | None = None,
     ) -> None:
+        """A ``reservation`` from reserve is given up whether or not the recording fits."""
         key = _identity(route, occurrence)
         request_digest = digest_of_bytes(request)
         kept = _stored_request(request)
         with self._lock:
+            if reservation is not None:
+                self._reserved -= 1
             expires_at = self._clock() + self._retention
             size = _recording_bytes(
                 Recording(call_id, kept, response, error, expires_at, key, occurrence)
             )
-            if size > self._max_recording_bytes:
-                raise VaultCapacityExceeded(
-                    f"{MODULE}: vault: recording too large: {size} bytes "
-                    f"(limit {self._max_recording_bytes}); recording '{call_id}' is refused"
-                )
-            if len(self._files()) >= self._max_recordings:
-                self._purge_expired()
-            held = len(self._files())
-            if held >= self._max_recordings:
-                raise VaultCapacityExceeded(
-                    f"{MODULE}: vault: capacity exceeded: {held} recordings are held "
-                    f"(limit {self._max_recordings}); recording '{call_id}' is refused"
-                )
+            self._require_room(call_id, size)
             document = canonical_json(
                 {
                     "call_id": call_id,
@@ -449,13 +494,24 @@ class Recorder:
         self._redact = redact
         self._count = 0
         self._calls = _CallSequence()
+        self._unrecorded: list[tuple[str, Exception]] = []
+
+    @property
+    def unrecorded(self) -> tuple[tuple[str, Exception], ...]:
+        """Calls that ran but whose recording failed afterwards, with the recording failure."""
+        return tuple(self._unrecorded)
 
     def wrap(self, adapter: Adapter) -> Adapter:
         async def call(content: bytes, operation: Operation) -> bytes:
             self._count += 1
             given = None if self._call_id is None else self._call_id()
             call_id = given or f"{self._label}-{self._count}"
-            identity = self._calls.start(content, operation)
+            reservation = self._vault.reserve(call_id, content)
+            try:
+                identity = self._calls.start(content, operation)
+            except BaseException:
+                self._vault.release(reservation)
+                raise
             try:
                 response = await adapter(content, operation)
             except Exception as error:
@@ -464,12 +520,36 @@ class Recorder:
                     if self._redact is None
                     else redacted(f"{type(error).__name__}: {error}", self._redact)
                 )
-                self._keep(call_id, content, None, failure, identity)
+                self._settle(call_id, content, None, failure, identity, reservation)
                 raise
-            self._keep(call_id, content, response, None, identity)
+            except BaseException:
+                self._vault.release(reservation)
+                raise
+            self._settle(call_id, content, response, None, identity, reservation)
             return response
 
         return call
+
+    def _settle(
+        self,
+        call_id: str,
+        request: bytes,
+        response: bytes | None,
+        error: str | None,
+        identity: tuple[RouteKey, str, int],
+        reservation: int,
+    ) -> None:
+        """The call already ran, so a recording failure is kept in ``unrecorded``, never raised."""
+        try:
+            self._keep(call_id, request, response, error, identity, reservation)
+        except Exception as failure:  # noqa: BLE001 -- raising would report a call that ran as failed
+            self._unrecorded.append((call_id, failure))
+            logging.getLogger(__name__).warning(
+                "%s: recorder: call '%s' ran but was not recorded: %s",
+                MODULE,
+                call_id,
+                type(failure).__name__,
+            )
 
     def _keep(
         self,
@@ -478,9 +558,18 @@ class Recorder:
         response: bytes | None,
         error: str | None,
         identity: tuple[RouteKey, str, int],
+        reservation: int,
     ) -> None:
         route, digest, occurrence = identity
-        self._vault.store(call_id, request, response, error, route=route, occurrence=occurrence)
+        self._vault.store(
+            call_id,
+            request,
+            response,
+            error,
+            route=route,
+            occurrence=occurrence,
+            reservation=reservation,
+        )
         self._ledger.append(
             RecordingEntry(
                 call_id=call_id,

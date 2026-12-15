@@ -11,6 +11,8 @@ from motif.agent.blocks.common import (
     selected_strings,
 )
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, object_schema
+from motif.agent.core.digest import strict_json
+from motif.agent.core.mediation.kernel import Operation, OperationKind, PayloadGuard
 from motif.agent.core.values import json_value
 from motif.agent.sdk.profile import Setting
 
@@ -81,6 +83,7 @@ class LengthCheck:
     maximum: int
     minimum: int = 1
     check_id: str = "length"
+    deterministic = True
 
     def __post_init__(self) -> None:
         require_name("check_id", self.check_id)
@@ -106,6 +109,7 @@ class PatternCheck:
     reason_code: str = field(kw_only=True)
     decision: GuardrailDecision = field(default=GuardrailDecision.BLOCK, kw_only=True)
     rules: Rules = field(init=False, repr=False, compare=False)
+    deterministic = True
 
     def __post_init__(self) -> None:
         require_name("check_id", self.check_id)
@@ -194,6 +198,37 @@ def require_checks(value: object) -> None:
         raise ValueError(f"{MODULE}: must be a sequence of guardrail checks")
 
 
+GUARDRAIL_REFUSED = "guardrail_refused"
+
+
+async def _no_model(judge: ModelProvider, request: ModelRequest) -> Mapping[str, Any]:
+    raise GuardrailInvalid(f"{MODULE}: baseline_guard: a deterministic check asked a model")
+
+
+def is_deterministic(check: GuardrailCheck) -> bool:
+    """True only when the check declares ``deterministic = True``: it never asks a model."""
+    return getattr(check, "deterministic", None) is True
+
+
+def baseline_guard(checks: Sequence[GuardrailCheck]) -> PayloadGuard:
+    """Refuse in the kernel a tool call that a deterministic baseline check withholds."""
+    enforced = tuple(check for check in checks if is_deterministic(check))
+
+    async def guard(operation: Operation, payload: bytes) -> str | None:
+        if operation.kind is not OperationKind.TOOL_CALL or not enforced:
+            return None
+        subject = {
+            "tool": f"{operation.resource}.{operation.action}",
+            "arguments": strict_json(payload),
+        }
+        result = await checked(subject, "tool_input", enforced, _no_model)
+        if result.allowed:
+            return None
+        return f"{GUARDRAIL_REFUSED}:{result.findings[-1].check_id}"
+
+    return guard
+
+
 baseline: Setting[Sequence[GuardrailCheck]] = Setting(
-    "guardrail.baseline", check=require_checks, append=True
+    "guardrail.baseline", check=require_checks, append=True, enforce=baseline_guard
 )

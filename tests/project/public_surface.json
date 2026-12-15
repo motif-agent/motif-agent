@@ -486,6 +486,7 @@
  },
  "motif.agent.blocks.guardrail": {
   "Ask": "GenericAlias",
+  "GUARDRAIL_REFUSED": "str",
   "GuardrailCheck": "GenericAlias",
   "GuardrailDecision": [
    "values:var_positional"
@@ -1192,7 +1193,8 @@
    "expires_at:positional_or_keyword",
    "tag:positional_or_keyword",
    "method:positional_or_keyword=",
-   "independent_of_generator:positional_or_keyword="
+   "independent_of_generator:positional_or_keyword=",
+   "revisable:positional_or_keyword="
   ],
   "ReceiptAuthority": [
    "issuer_id:keyword_only",
@@ -1245,7 +1247,8 @@
   ],
   "VerificationResult": [
    "verdict:positional_or_keyword",
-   "diagnostics:positional_or_keyword="
+   "diagnostics:positional_or_keyword=",
+   "revisable:positional_or_keyword="
   ],
   "Verifier": [
    "args:var_positional",
@@ -1829,7 +1832,8 @@
    "policy_version:keyword_only=",
    "execution_guards:keyword_only=",
    "open_runs:keyword_only",
-   "max_outstanding_permits:keyword_only="
+   "max_outstanding_permits:keyword_only=",
+   "payload_guards:keyword_only="
   ],
   "MODEL_ACTION": "str",
   "MediationDenied": [
@@ -1852,6 +1856,7 @@
   "OperationKind": [
    "values:var_positional"
   ],
+  "PayloadGuard": "GenericAlias",
   "Permit": [
    "permit_id:positional_or_keyword",
    "operation:positional_or_keyword",
@@ -4032,7 +4037,8 @@
   "Setting": [
    "name:positional_or_keyword",
    "check:keyword_only=",
-   "append:keyword_only="
+   "append:keyword_only=",
+   "enforce:keyword_only="
   ],
   "Snapshot": [
    "content:positional_or_keyword",
@@ -4078,7 +4084,8 @@
   ],
   "VerificationResult": [
    "verdict:positional_or_keyword",
-   "diagnostics:positional_or_keyword="
+   "diagnostics:positional_or_keyword=",
+   "revisable:positional_or_keyword="
   ],
   "VerifiedStream": [
    "sink:positional_or_keyword",
@@ -4719,7 +4726,8 @@
   "Setting": [
    "name:positional_or_keyword",
    "check:keyword_only=",
-   "append:keyword_only="
+   "append:keyword_only=",
+   "enforce:keyword_only="
   ]
  },
  "motif.agent.sdk.release.gate": {

@@ -21,7 +21,15 @@ from motif.agent.blocks.guardrail import (
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
 from motif.agent.blocks.repository.search import Document
 from motif.agent.core.mediation.kernel import MediationDenied
-from motif.agent.sdk import MODEL_ACTION, Verdict
+from motif.agent.sdk import (
+    MODEL_ACTION,
+    Context,
+    ReleaseDecision,
+    ReleaseResult,
+    Runtime,
+    Verdict,
+    agent,
+)
 
 PHONE = PatternCheck("pii", [r"010-\d{4}-\d{4}"], reason_code="phone")
 SOFT = PatternCheck("tone", [r"(?i)stupid"], reason_code="rude", decision=GuardrailDecision.REVISE)
@@ -222,9 +230,31 @@ async def test_guardrail_verifier_maps_decisions_to_verdicts() -> None:
     unsure = await verified(verifier, {"answer": "odd"})
     assert passed.verdict is Verdict.PASS and passed.diagnostics == ()
     assert revised.verdict is Verdict.FAIL and codes(revised) == ("rude",)
-    assert blocked.verdict is Verdict.FAIL
+    assert revised.revisable is True
+    assert blocked.verdict is Verdict.FAIL and blocked.revisable is False
     assert [(item.code, item.target) for item in blocked.diagnostics] == [("phone", "pii")]
     assert unsure.verdict is Verdict.UNKNOWN and codes(unsure) == ("odd",)
+
+
+@pytest.mark.parametrize(
+    ("text", "decision"),
+    [("stupid", ReleaseDecision.REVISE), ("010-1234-5678", ReleaseDecision.BLOCK)],
+)
+async def test_a_blocking_finding_stays_blocked_on_a_revisable_dimension(
+    text: str, decision: ReleaseDecision
+) -> None:
+    @agent(requires=["blocks.guard"])
+    async def reply(ctx: Context) -> ReleaseResult:
+        return await ctx.release(text)
+
+    runtime = Runtime.development(
+        agents=[reply],
+        verifiers=[GuardrailVerifier("blocks.guard", [SOFT, PHONE])],
+        revisable=["blocks.guard"],
+    )
+    async with runtime.run("guard") as ctx:
+        result = await reply(ctx)
+    assert result.decision is decision
 
 
 async def test_guardrail_verifier_asks_a_judge_through_verification_calls() -> None:

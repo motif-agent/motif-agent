@@ -72,6 +72,9 @@ Adapter = Callable[[bytes, Operation], Awaitable[bytes]]
 Rule = Callable[[Operation], str | None]
 ExecutionGuard = Callable[[Operation], str | None]
 AsyncExecutionGuard = Callable[[Operation], Awaitable[str | None]]
+PayloadGuard = Callable[[Operation, bytes], str | None | Awaitable[str | None]]
+"""Sees the exact payload the adapter will get; a reason refuses the call before dispatch."""
+_Guard = tuple[ExecutionGuard | AsyncExecutionGuard | PayloadGuard, bool]
 
 
 def discard_pending(pending: object) -> None:
@@ -117,6 +120,7 @@ class Kernel:
         execution_guards: Sequence[ExecutionGuard | AsyncExecutionGuard] = (),
         open_runs: OpenRuns,
         max_outstanding_permits: int = DEFAULT_MAX_OUTSTANDING_PERMITS,
+        payload_guards: Sequence[PayloadGuard] = (),
     ) -> None:
         require_count(MODULE, "max_outstanding_permits", max_outstanding_permits, at_least=1)
         self._max_outstanding_permits = max_outstanding_permits
@@ -126,7 +130,10 @@ class Kernel:
         self._adapter_ids.update(adapter_ids or {})
         self._adapter_generations = {route: 1 for route in self._adapters}
         self._rules = tuple(rules)
-        self._execution_guards = tuple(execution_guards)
+        self._execution_guards: tuple[_Guard, ...] = (
+            *((guard, False) for guard in execution_guards),
+            *((guard, True) for guard in payload_guards),
+        )
         self._clock = clock
         self._permit_ttl = permit_ttl
         self._policy_version = policy_version
@@ -142,7 +149,11 @@ class Kernel:
 
     def add_execution_guard(self, guard: ExecutionGuard | AsyncExecutionGuard) -> None:
         with self._lock:
-            self._execution_guards = (*self._execution_guards, guard)
+            self._execution_guards = (*self._execution_guards, (guard, False))
+
+    def add_payload_guard(self, guard: PayloadGuard) -> None:
+        with self._lock:
+            self._execution_guards = (*self._execution_guards, (guard, True))
 
     def registered_routes(self) -> frozenset[Route]:
         with self._lock:
@@ -208,7 +219,7 @@ class Kernel:
         record = self._admitted(permit_id, payload, executor)
         checked = 0
         while True:
-            checked = await self._check_execution_guards(record.operation, checked)
+            checked = await self._check_execution_guards(record.operation, payload, checked)
             started = self._start_dispatch(record, payload, dispatch_by, checked)
             if started is not None:
                 return started
@@ -241,13 +252,19 @@ class Kernel:
             adapter = self._adapters[record.operation.route]
             return adapter(payload.content, record.operation)
 
-    async def _check_execution_guards(self, operation: Operation, checked: int) -> int:
+    async def _check_execution_guards(
+        self, operation: Operation, payload: Snapshot, checked: int
+    ) -> int:
         """Run the guards from index checked on and return how many are now checked."""
         with self._lock:
             guards = self._execution_guards
-        for guard in guards[checked:]:
+        for guard, takes_payload in guards[checked:]:
             try:
-                outcome = guard(operation)
+                outcome = (
+                    guard(operation, payload.content)  # type: ignore[call-arg]
+                    if takes_payload
+                    else guard(operation)  # type: ignore[call-arg]
+                )
                 reason = await outcome if inspect.isawaitable(outcome) else outcome
             except Exception as error:
                 raise MediationDenied(RefusalReason.EXECUTION_GUARD_FAILED) from error
@@ -292,6 +309,7 @@ __all__ = [
     "MediationDenied",
     "Operation",
     "OperationKind",
+    "PayloadGuard",
     "Permit",
     "Route",
     "Rule",

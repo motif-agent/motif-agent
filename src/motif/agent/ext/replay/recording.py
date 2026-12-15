@@ -515,12 +515,7 @@ class Recorder:
             try:
                 response = await adapter(content, operation)
             except Exception as error:
-                failure = (
-                    type(error).__name__
-                    if self._redact is None
-                    else redacted(f"{type(error).__name__}: {error}", self._redact)
-                )
-                self._settle(call_id, content, None, failure, identity, reservation)
+                self._settle(call_id, content, None, self._failure(error), identity, reservation)
                 raise
             except BaseException:
                 self._vault.release(reservation)
@@ -529,6 +524,16 @@ class Recorder:
             return response
 
         return call
+
+    def _failure(self, error: Exception) -> str:
+        """Describe a failed call; an error that cannot be printed is named by its type."""
+        name = type(error).__name__
+        if self._redact is None:
+            return name
+        try:
+            return redacted(f"{name}: {error}", self._redact)
+        except Exception:  # noqa: BLE001 -- the call's own error must reach the caller, not this one
+            return name
 
     def _settle(
         self,

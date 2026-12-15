@@ -163,3 +163,16 @@ def test_the_luhn_check_applies_only_to_the_card_number_kind() -> None:
         pii.PiiFinding("barcode", 0, 13),
     )
     assert pii.detect("8801043014809", {"card_number": (r"[0-9]{13}",)}) == ()
+
+
+@pytest.mark.parametrize(
+    ("pattern", "text", "span"),
+    [
+        (r"[0-9]{4}\*{8}[0-9]{4}", "paid with 4111********1234 today", (10, 26)),
+        (r"card no\. [0-9]{4}(?:\s[0-9]{4}){3}", "card no. 4111 1111 1111 1112", (0, 28)),
+    ],
+)
+def test_a_custom_card_pattern_with_other_text_needs_no_luhn_check(
+    pattern: str, text: str, span: tuple[int, int]
+) -> None:
+    assert pii.detect(text, {"card_number": (pattern,)}) == (pii.PiiFinding("card_number", *span),)

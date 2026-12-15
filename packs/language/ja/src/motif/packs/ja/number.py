@@ -33,6 +33,8 @@ ROUGHLY = "約"
 WORDS_BEFORE = ("おおよそ", "およそ", "凡そ", "大体", "だいたい", "概ね", "おおむね", "ほぼ")
 APPROXIMATE = (*WORDS_BEFORE, ROUGHLY)
 APPROXIMATE_AFTER = ("余り", "あまり", "前後", "程度", "ほど", "くらい", "ぐらい", "余", "強", "弱")
+LEVEL_GRADES = ("強", "弱")
+GRADED_LEVELS = ("震度",)
 AGREEMENT_FIRST = "予契節規要制集婚公条誓解確特違盟先成協密締旧新"
 APPROXIMATE_BEFORE = re.compile(
     rf"(?:{one_of(WORDS_BEFORE)}|(?<![{AGREEMENT_FIRST}]){ROUGHLY})\s?$"
@@ -87,7 +89,11 @@ COUNTERS = (
 )
 ORDINAL = "第"
 VAGUE_COUNT = "数何幾"
-VAGUE = re.compile(rf"(?<=[{VAGUE_COUNT}])[{''.join((*SMALL_UNITS, *BIG_UNITS))}]")
+VAGUE_PRECEDED_BY = f"約{KANJI}"
+VAGUE = re.compile(
+    rf"(?:^|(?<=[^\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff])|(?<=[{VAGUE_PRECEDED_BY}]))"
+    rf"[{VAGUE_COUNT}][{''.join((*SMALL_UNITS, *BIG_UNITS))}]"
+)
 HEDGE_AFTER_COUNTER = re.compile(rf"\s?(?:{one_of(COUNTERS)})(?:{one_of(APPROXIMATE_AFTER)})")
 
 
@@ -141,9 +147,18 @@ def _counted(plain: str, end: int) -> bool:
     return plain.startswith(COUNTERS, end + 1 if plain[end : end + 1] == ABOUT else end)
 
 
-def _hedged_after(plain: str, end: int) -> bool:
+def _hedged_after(plain: str, start: int, end: int) -> bool:
     """Whether 程度 or 余り follows the number, directly or after its counter."""
+    if plain.startswith(LEVEL_GRADES, end) and plain[max(0, start - 3) : start].rstrip().endswith(
+        GRADED_LEVELS
+    ):
+        return False
     return plain.startswith(APPROXIMATE_AFTER, end) or bool(HEDGE_AFTER_COUNTER.match(plain, end))
+
+
+def _vague(plain: str, start: int) -> bool:
+    """数百, 何千 or 百数十 hedge the count; 数 ending a word (人数百人, 変数十個) does not."""
+    return start > 0 and VAGUE.match(plain, start - 1) is not None
 
 
 def _numbered(plain: str, start: int) -> bool:
@@ -173,7 +188,7 @@ def _reading(text: str, plain: str, match: re.Match[str]) -> ParsedNumber | None
         if sign is not None:
             start, value = sign.start(), -value
         approximate = search(APPROXIMATE_BEFORE, plain, start, window=WINDOW)
-        exact = not (approximate or about or _hedged_after(plain, end))
+        exact = not (approximate or about or _hedged_after(plain, start, end))
         return ParsedNumber(normalize(value), exact, text[start:end], start, end)
     return None
 
@@ -185,7 +200,7 @@ def extract(text: str) -> tuple[ParsedNumber, ...]:
     found: list[ParsedNumber] = []
     with localcontext(prec=PRECISION):
         for match in CANDIDATE.finditer(plain):
-            if _numbered(plain, match.start()) or VAGUE.match(plain, match.start()):
+            if _numbered(plain, match.start()) or _vague(plain, match.start()):
                 continue
             reading = _reading(text, plain, match)
             if reading is not None:

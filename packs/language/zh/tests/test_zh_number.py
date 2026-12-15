@@ -385,3 +385,22 @@ def test_a_count_near_the_hanzi_for_several_is_still_read(
     text: str, expected: list[tuple[str, str, bool]]
 ) -> None:
     assert found(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("加上百元", "100"),
+        ("马上千人报名", "1000"),
+        ("总数百个", "100"),
+        ("以上千元", "1000"),
+        ("函数十个", "10"),
+    ],
+)
+def test_extract_reads_a_count_after_a_word_ending_in_shu_or_shang(text: str, value: str) -> None:
+    assert [(str(item.value), item.exact) for item in number.extract(text)] == [(value, True)]
+
+
+@pytest.mark.parametrize("text", ["有上百人", "成千上万人", "约数百人"])
+def test_extract_skips_a_vague_count_after_a_hedge(text: str) -> None:
+    assert [item for item in number.extract(text) if item.value >= 100] == []

@@ -96,9 +96,11 @@ YEAR = "年"
 ORDINAL = "第"
 VAGUE_COUNT = "几幾数數"
 UPWARDS = "上"
+NOT_HANZI = r"[^\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]"
+UNITS = "".join((*SMALL_UNITS, *BIG_UNITS))
 VAGUE = re.compile(
-    rf"(?<=[{VAGUE_COUNT}])[{''.join((*SMALL_UNITS, *BIG_UNITS))}]"
-    rf"|(?<={UPWARDS})[百佰千仟{BIG}]"
+    rf"(?:^|(?<={NOT_HANZI})|(?<=[约約{HANZI}]))[{VAGUE_COUNT}][{UNITS}]"
+    rf"|(?:^|(?<={NOT_HANZI})|(?<=[有达達近成{HANZI}])){UPWARDS}[百佰千仟{BIG}]"
 )
 HEDGE_AFTER_COUNTER = re.compile(rf"\s?(?:{one_of(COUNTERS)})(?:{one_of(APPROXIMATE_AFTER)})(?!少)")
 YEAR_DIGITS = 4
@@ -172,6 +174,11 @@ def _hedged_after(plain: str, end: int) -> bool:
     return plain.startswith(APPROXIMATE_AFTER, end) or bool(HEDGE_AFTER_COUNTER.match(plain, end))
 
 
+def _vague(plain: str, start: int) -> bool:
+    """几百 or 有上百 hedge the count; 数 or 上 ending a word (总数百个, 加上百元) does not."""
+    return start > 0 and VAGUE.match(plain, start - 1) is not None
+
+
 def _numbered(plain: str, start: int) -> bool:
     before = plain[max(0, start - 2) : start]
     return before.removesuffix(" ").endswith(ORDINAL)
@@ -212,7 +219,7 @@ def extract(text: str) -> tuple[ParsedNumber, ...]:
     found: list[ParsedNumber] = []
     with localcontext(prec=PRECISION):
         for match in CANDIDATE.finditer(plain):
-            if _numbered(plain, match.start()) or VAGUE.match(plain, match.start()):
+            if _numbered(plain, match.start()) or _vague(plain, match.start()):
                 continue
             reading = _reading(text, plain, match)
             if reading is not None:

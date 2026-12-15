@@ -655,3 +655,26 @@ async def test_a_ledger_failure_keeps_the_original_call_error() -> None:
     [(call_id, failure)] = recorder.unrecorded
     assert call_id == "tool-1"
     assert isinstance(failure, OSError)
+
+
+async def test_a_recorder_names_an_unprintable_failure_by_its_type(tmp_path: Path) -> None:
+    class Unprintable(Exception):
+        def __str__(self) -> str:
+            raise ValueError("cannot print")
+
+    clock = Clock()
+    vault = FileRecordVault(tmp_path, clock, timedelta(hours=1), READERS, max_recordings=2)
+    recorder = Recorder(vault, RecordingLedger(), clock, label="llm", redact=lambda text: text)
+
+    async def failing(content: bytes, operation: Operation) -> bytes:
+        raise Unprintable
+
+    with pytest.raises(Unprintable):
+        await recorder.wrap(failing)(b"q", OPERATION)
+    kept = vault.read("auditor", "llm-1")
+    assert kept is not None and kept.error == "Unprintable"
+
+    async def upstream(content: bytes, operation: Operation) -> bytes:
+        return b"ok"
+
+    assert await recorder.wrap(upstream)(b"q2", OPERATION) == b"ok"

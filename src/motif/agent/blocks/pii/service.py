@@ -22,7 +22,9 @@ CARD_NUMBER = (
     rf"|[0-9]{{4}}(?:{CARD_SEPARATOR}[0-9]{{4}}){{3}}(?:{CARD_SEPARATOR}[0-9]{{3}})?"
     rf"|[0-9]{{4}}{CARD_SEPARATOR}[0-9]{{6}}{CARD_SEPARATOR}[0-9]{{4,5}})(?![0-9])",
 )
-PLAIN_GROUPING = r"[0-9]+(?:[-.\s][0-9]+)*"
+CARD_DIGITS_ONLY = re.compile(r"[0-9]+")
+CARD_NEW_GROUPING = re.compile(rf"[0-9]+(?:{CARD_SEPARATOR}[0-9]+)+")
+PLAIN_GROUPING = re.compile(r"[0-9]+(?:[-.\s][0-9]+)*")
 CARD_KIND = "card_number"
 DEFAULT_PATTERNS: Patterns = MappingProxyType({"email": EMAIL, CARD_KIND: CARD_NUMBER})
 LUHN_DOUBLED = (0, 2, 4, 6, 8, 1, 3, 5, 7, 9)
@@ -85,12 +87,14 @@ def passes_luhn(digits: str) -> bool:
 
 
 def is_finding(kind: str, matched: str) -> bool:
-    """A card_number needs Luhn unless grouped by single hyphens, dots or whitespace."""
+    """A card_number of bare digits or wide separators needs Luhn; other matches are findings."""
     if not matched or kind != CARD_KIND:
         return bool(matched)
-    if not matched.isdigit() and re.fullmatch(PLAIN_GROUPING, matched):
-        return True
-    return passes_luhn("".join(ch for ch in matched if ch in string.digits))
+    if CARD_DIGITS_ONLY.fullmatch(matched):
+        return passes_luhn(matched)
+    if CARD_NEW_GROUPING.fullmatch(matched) and not PLAIN_GROUPING.fullmatch(matched):
+        return passes_luhn("".join(ch for ch in matched if ch in string.digits))
+    return True
 
 
 def detect(text: str, patterns: Patterns) -> tuple[PiiFinding, ...]:

@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 AGENT_NOT_DECLARED = "agent_not_declared"
 AGENT_CYCLE = "agent_cycle"
 AGENT_DEPTH_EXCEEDED = "agent_depth_exceeded"
+MAX_FIELD_NAME_CHARS = 64
 MAX_RESULT_DEPTH = 64
 
 type AgentRef = Callable[..., Any] | str
@@ -187,12 +188,25 @@ class _ReleasedOnly:
             return
         if depth >= MAX_RESULT_DEPTH:
             raise self._refuse(f"a result nested deeper than {MAX_RESULT_DEPTH} containers")
+        if isinstance(value, dict):
+            self._field_names(value)
         self._open.add(id(value))
         try:
             for item in value.values() if isinstance(value, dict) else value:
                 self.check(item, depth + 1)
         finally:
             self._open.discard(id(value))
+
+    def _field_names(self, value: dict[Any, Any]) -> None:
+        """A dict key is returned unverified, so it may only be a short field name."""
+        for key in value:
+            if not (
+                isinstance(key, str) and key.isidentifier() and len(key) <= MAX_FIELD_NAME_CHARS
+            ):
+                raise self._refuse(
+                    f"a dict key that is not a field name of at most {MAX_FIELD_NAME_CHARS} "
+                    "characters"
+                )
 
     def _decided_here(self, result: ReleaseResult) -> None:
         if result.decision is not ReleaseDecision.RELEASE:

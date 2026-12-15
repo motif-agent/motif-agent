@@ -149,7 +149,31 @@ async def unrequiring(ctx: Context) -> dict[str, str]:
     return {"text": "raw"}
 
 
-UNRELEASED = [returns_value, returns_raw, returns_decision, returns_mixed, returns_set]
+@agent(requires=["safe.ok"])
+async def returns_data_key(ctx: Context) -> dict[str, ReleaseResult]:
+    return {"SECRET ssn=123-45-6789": await ctx.release({"text": "checked"})}
+
+
+@agent(requires=["safe.ok"])
+async def returns_long_key(ctx: Context) -> dict[str, ReleaseResult]:
+    return {"k" * 65: await ctx.release({"text": "checked"})}
+
+
+@agent(requires=["safe.ok"])
+async def returns_number_key(ctx: Context) -> dict[int, ReleaseResult]:
+    return {123456789: await ctx.release({"text": "checked"})}
+
+
+UNRELEASED = [
+    returns_value,
+    returns_raw,
+    returns_decision,
+    returns_mixed,
+    returns_set,
+    returns_data_key,
+    returns_long_key,
+    returns_number_key,
+]
 FORGED = [returns_forged, returns_loaded_block]
 
 

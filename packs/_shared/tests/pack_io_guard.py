@@ -12,7 +12,39 @@ INTEGRATION = frozenset(
     for path in INTEGRATION_PACKS.glob("*")
     if path.is_dir() and path.name != "__pycache__"
 )
-GUARDED = ("open", "socket.", "subprocess.", "os.system", "os.exec", "os.posix_spawn", "os.spawn")
+# Why: every os.* audit event touches the file system, a process or the environment.
+GUARDED = (
+    "open",
+    "os.",
+    "shutil.",
+    "pathlib.",
+    "glob.",
+    "tempfile.",
+    "fcntl.",
+    "mmap.",
+    "dbm.",
+    "sqlite3.",
+    "ctypes.",
+    "socket.",
+    "ssl.",
+    "http.client.",
+    "urllib.",
+    "ftplib.",
+    "smtplib.",
+    "poplib.",
+    "imaplib.",
+    "nntplib.",
+    "telnetlib.",
+    "webbrowser.",
+    "subprocess.",
+    "pty.",
+    "signal.",
+    "resource.",
+    "syslog.",
+    "_winapi.",
+    "msvcrt.",
+    "winreg.",
+)
 PACK_MODULES = "motif.packs."
 IMPORT_MACHINERY = ("importlib", "zipimport")
 

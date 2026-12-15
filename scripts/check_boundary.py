@@ -42,24 +42,106 @@ RUN_TIME_RULE = (
 IO_GROUP = "integration"
 IO_MODULES = frozenset(
     {
+        "_io",
+        "_posixsubprocess",
+        "_socket",
+        "_sqlite3",
+        "_ssl",
+        "_winapi",
         "aiohttp",
+        "asyncio.subprocess",
+        "concurrent.futures.process",
+        "ctypes",
+        "dbm",
+        "fcntl",
+        "filecmp",
+        "fileinput",
         "ftplib",
         "glob",
         "http",
         "httpx",
+        "imaplib",
+        "linecache",
+        "mailbox",
         "mmap",
+        "msvcrt",
+        "multiprocessing",
+        "netrc",
+        "nntplib",
+        "nt",
         "os",
         "pathlib",
+        "poplib",
+        "posix",
+        "pty",
         "requests",
+        "shelve",
         "shutil",
         "smtplib",
         "socket",
+        "socketserver",
         "sqlite3",
         "ssl",
         "subprocess",
         "tempfile",
         "urllib",
         "urllib3",
+        "webbrowser",
+        "winreg",
+        "xmlrpc",
+        "zipimport",
+    }
+)
+IO_FUNCTIONS = frozenset(
+    {
+        "asyncio.create_subprocess_exec",
+        "asyncio.create_subprocess_shell",
+        "asyncio.open_connection",
+        "asyncio.open_unix_connection",
+        "asyncio.start_server",
+        "asyncio.start_unix_server",
+        "builtins.open",
+        "codecs.open",
+        "concurrent.futures.ProcessPoolExecutor",
+        "io.FileIO",
+        "io.open",
+        "io.open_code",
+    }
+)
+IO_NAMES = IO_MODULES | IO_FUNCTIONS
+# Why: these read or write a file, unless they wrap an in-memory stream.
+IO_OPENERS = frozenset(
+    {
+        "bz2.BZ2File",
+        "bz2.open",
+        "gzip.GzipFile",
+        "gzip.open",
+        "lzma.LZMAFile",
+        "lzma.open",
+        "tarfile.TarFile",
+        "tarfile.TarFile.open",
+        "tarfile.open",
+        "wave.open",
+        "zipfile.Path",
+        "zipfile.PyZipFile",
+        "zipfile.ZipFile",
+    }
+)
+MEMORY_STREAMS = frozenset({"io.BytesIO", "io.StringIO"})
+STREAM_KEYWORDS = frozenset({"file", "fileobj"})
+LOOP_IO_METHODS = frozenset(
+    {
+        "connect_read_pipe",
+        "connect_write_pipe",
+        "create_connection",
+        "create_datagram_endpoint",
+        "create_server",
+        "create_unix_connection",
+        "create_unix_server",
+        "sock_accept",
+        "sock_connect",
+        "subprocess_exec",
+        "subprocess_shell",
     }
 )
 PURE_SUBMODULES = frozenset({"urllib.parse"})
@@ -335,17 +417,69 @@ def pack_part_problems(path: Path, module: ast.Module, pack: str, *, tests: bool
             yield f"{where}:{loading.line}: pack {pack} imports {name}{RUN_TIME}; {rule}"
 
 
+def module_aliases(module: ast.Module) -> dict[str, str]:
+    """Each local name an import binds, with the dotted name it stands for."""
+    found: dict[str, str] = {}
+    for node in ast.walk(module):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                local = alias.asname or alias.name.partition(".")[0]
+                found[local] = alias.name if alias.asname else local
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            for alias in node.names:
+                found[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+    return found
+
+
+def qualified(node: ast.expr, aliases: dict[str, str]) -> str | None:
+    """The dotted name an expression of names and attributes reads, through the imports."""
+    if isinstance(node, ast.Name):
+        return aliases.get(node.id)
+    if isinstance(node, ast.Attribute):
+        owner = qualified(node.value, aliases)
+        return None if owner is None else f"{owner}.{node.attr}"
+    return None
+
+
+def in_memory(call: ast.Call, aliases: dict[str, str]) -> bool:
+    """Whether an opener wraps a BytesIO or StringIO built in the call, not a path."""
+    streams = [item.value for item in call.keywords if item.arg in STREAM_KEYWORDS]
+    streams += call.args[:1]
+    return any(
+        isinstance(stream, ast.Call) and qualified(stream.func, aliases) in MEMORY_STREAMS
+        for stream in streams
+    )
+
+
+def io_call_problem(node: ast.Call, aliases: dict[str, str]) -> str | None:
+    function = node.func
+    name = qualified(function, aliases)
+    if isinstance(function, ast.Name) and function.id == "open" and name is None:
+        return "calls open()"
+    if name in IO_OPENERS and not in_memory(node, aliases):
+        return f"opens {name} on a path, not on an in-memory stream"
+    if isinstance(function, ast.Attribute) and function.attr in LOOP_IO_METHODS:
+        return f"calls {function.attr}()"
+    return None
+
+
 def io_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:
     where = relative(path)
     for line, name, how in imported(module):
         parts = name.split(".")
         dotted = {".".join(parts[: end + 1]) for end in range(len(parts))}
-        if parts[0] in IO_MODULES and not dotted & PURE_SUBMODULES:
+        if dotted & IO_NAMES and not dotted & PURE_SUBMODULES:
             yield f"{where}:{line}: pack {pack} imports {name}{how}; {PURE_TOOL_RULE}"
+    aliases = module_aliases(module)
     for node in ast.walk(module):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-            if node.func.id == "open":
-                yield f"{where}:{node.lineno}: pack {pack} calls open(); {PURE_TOOL_RULE}"
+        if isinstance(node, ast.Attribute):
+            used = qualified(node, aliases)
+            if used in IO_NAMES:
+                yield f"{where}:{node.lineno}: pack {pack} uses {used}; {PURE_TOOL_RULE}"
+        elif isinstance(node, ast.Call):
+            problem = io_call_problem(node, aliases)
+            if problem is not None:
+                yield f"{where}:{node.lineno}: pack {pack} {problem}; {PURE_TOOL_RULE}"
 
 
 def tool_scope_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:

@@ -250,6 +250,7 @@ class Runtime:
             policy_version=policy_version,
             observers=observers,
             trace_link=trace_link,
+            principal_key=config.audit_principal_key,
         )
         assembly = SecurityAssembly(
             config,

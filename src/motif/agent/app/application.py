@@ -56,6 +56,12 @@ def with_profile(
     return {**(runtime_options or {}), "profile": profile}
 
 
+def _shown(value: Any, *, withheld: bool) -> str:
+    if withheld:
+        return f"withheld in the secure posture ({type(value).__name__})"
+    return json.dumps(value, ensure_ascii=False, default=repr)
+
+
 class App(Registrar):
     def __init__(
         self,
@@ -365,6 +371,9 @@ class App(Registrar):
         )
 
     def _print_summary(self, run_id: str, result: Any) -> None:
+        # Why: a caller may receive a released value, but standard output is a record of
+        # its own; in the secure posture the summary names the outcome and never the value.
+        withheld = not self._settings.development
         print(f"[motif] run {run_id}")
         if isinstance(result, ReleaseResult):
             print(f"decision: {result.decision}")
@@ -372,11 +381,11 @@ class App(Registrar):
             if result.unenforced is not None:
                 print(f"unenforced: {result.unenforced}")
             if result.content is not None:
-                print(f"value: {json.dumps(result.value, ensure_ascii=False)}")
+                print(f"value: {_shown(result.value, withheld=withheld)}")
             for diagnostic in result.diagnostics:
                 print(f"diagnostic: {diagnostic.code}")
         else:
-            print(f"result: {json.dumps(result, ensure_ascii=False, default=repr)}")
+            print(f"result: {_shown(result, withheld=withheld)}")
         if self.span_path is not None:
             print(f"trace: motif-agent trace --spans {self.span_path} --run {run_id}")
         elif self.audit_path is not None:

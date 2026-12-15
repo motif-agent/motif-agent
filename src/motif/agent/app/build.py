@@ -22,7 +22,7 @@ from motif.agent.sdk.execution.development import (
     development_adapters,
 )
 from motif.agent.sdk.execution.runtime import Runtime
-from motif.agent.sdk.security.config import SecurityConfig
+from motif.agent.sdk.security.config import SecurityConfig, validate_settings
 
 DEVELOPMENT_POLICY_SCOPE = "agent"
 SECURE_POLICY_SCOPE = "union"
@@ -179,9 +179,10 @@ def build_secure(settings: AppSettings, parts: AppParts) -> Runtime:
 
 
 def check_settings(settings: AppSettings) -> None:
+    """Refuse what the settings alone decide when the App is built, not at its first run."""
     _checked_options(settings.runtime_options)
     if not settings.development:
-        _checked_security(settings.security_options)
+        validate_settings(_secure_config(settings))
 
 
 def build_runtime(settings: AppSettings, parts: AppParts) -> Runtime:

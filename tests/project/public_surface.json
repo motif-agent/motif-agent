@@ -4020,7 +4020,8 @@
    "label_key:positional_or_keyword=",
    "label_signer:positional_or_keyword=",
    "label_verifier:positional_or_keyword=",
-   "allow_symmetric_labels:positional_or_keyword="
+   "allow_symmetric_labels:positional_or_keyword=",
+   "audit_principal_key:positional_or_keyword="
   ],
   "SecurityConfigurationError": "callable",
   "SecurityPosture": [
@@ -4370,7 +4371,8 @@
    "fail_closed:keyword_only",
    "policy_version:keyword_only",
    "observers:keyword_only=",
-   "trace_link:keyword_only="
+   "trace_link:keyword_only=",
+   "principal_key:keyword_only="
   ],
   "AuditWriteFailed": "callable",
   "FailureTally": [
@@ -4394,7 +4396,11 @@
   "RUN_END_EVENTS": "frozenset",
   "RUN_IDENTITY_ATTRIBUTE": "str",
   "UNRECORDED_ATTRIBUTE": "str",
-  "current_operation_id": []
+  "current_operation_id": [],
+  "principal_fingerprint": [
+   "key:positional_or_keyword",
+   "principal_id:positional_or_keyword"
+  ]
  },
  "motif.agent.sdk.audit.observation": {
   "ResultKind": [
@@ -4875,7 +4881,8 @@
    "audit_fail_closed:positional_or_keyword",
    "release_enforced:positional_or_keyword=",
    "directory_isolates_tenants:positional_or_keyword=",
-   "granted_permissions:positional_or_keyword="
+   "granted_permissions:positional_or_keyword=",
+   "audit_principals_fingerprinted:positional_or_keyword="
   ],
   "ProtectionState": [
    "protection:positional_or_keyword",
@@ -4932,7 +4939,8 @@
    "label_key:positional_or_keyword=",
    "label_signer:positional_or_keyword=",
    "label_verifier:positional_or_keyword=",
-   "allow_symmetric_labels:positional_or_keyword="
+   "allow_symmetric_labels:positional_or_keyword=",
+   "audit_principal_key:positional_or_keyword="
   ],
   "SecurityConfigurationError": "callable",
   "SecurityPosture": [
@@ -4959,7 +4967,10 @@
   "require_secure_posture": [
    "target:positional_or_keyword"
   ],
-  "unavailable_release_policy": []
+  "unavailable_release_policy": [],
+  "validate_settings": [
+   "config:positional_or_keyword"
+  ]
  },
  "motif.agent.sdk.security.report": {
   "build_security_report": [

@@ -26,16 +26,21 @@ from motif.agent.core.audit import (
     TraceLink,
     TraceScope,
 )
+from motif.agent.core.digest import canonical_bytes
 from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.authorization import Decision
 from motif.agent.core.mediation.kernel import Adapter, Operation, Route
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.runs.ids import new_id
 from motif.agent.core.runs.loops import PerLoop
+from motif.agent.core.signing import hmac_tag
 from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.errors import SdkError
 
 MODULE = "sdk/audit/emitter.py"
+PRINCIPAL_FINGERPRINT_LABEL = "motif-audit-principal-v1"
+PRINCIPAL_FINGERPRINT_PREFIX = "hmac:v1:"
+PRINCIPAL_FINGERPRINT_HEX = 32
 AUDIT_UNAVAILABLE = "audit_unavailable"
 RUNTIME_RUN_ID = "runtime"
 RUN_IDENTITY_ATTRIBUTE = "run_identity"
@@ -157,8 +162,10 @@ class AuditEmitter:
         policy_version: str,
         observers: Sequence[EventObserver] = (),
         trace_link: TraceLink | None = None,
+        principal_key: bytes | None = None,
     ) -> None:
         self._sink = sink
+        self._principal_key = principal_key
         self._asynchronous = sink is not None and inspect.iscoroutinefunction(sink.append)
         self._deferred_policy_changes: deque[_PolicyChange] = deque()
         self._policy_queue_lock = threading.Lock()
@@ -234,6 +241,12 @@ class AuditEmitter:
         at: datetime | None = None,
     ) -> AuditEvent:
         self._identified(event_type, run_id, fields["attributes"])
+        principal = fields.get("principal_id")
+        if self._principal_key is not None and principal is not None:
+            fields = {
+                **fields,
+                "principal_id": principal_fingerprint(self._principal_key, principal),
+            }
         ids = self._link(event_type, run_id, operation_id, parent_operation_id)
         return AuditEvent(
             event_id=new_id(),
@@ -690,6 +703,12 @@ def _tolerated(current: OperationAudit | None, state: EffectState) -> bool:
     return True
 
 
+def principal_fingerprint(key: bytes, principal_id: str) -> str:
+    """A keyed fingerprint that links one requester's records without holding the id itself."""
+    tag = hmac_tag(key, canonical_bytes([PRINCIPAL_FINGERPRINT_LABEL, principal_id]))
+    return f"{PRINCIPAL_FINGERPRINT_PREFIX}{tag[:PRINCIPAL_FINGERPRINT_HEX]}"
+
+
 def _fields(
     *,
     policy_version: str,
@@ -716,6 +735,7 @@ def _fields(
 
 
 __all__ = [
+    "principal_fingerprint",
     "AUDIT_UNAVAILABLE",
     "AuditAsyncRequired",
     "AuditDecision",

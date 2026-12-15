@@ -23,6 +23,7 @@ from motif.agent.sdk import (
     SecurityConfigurationError,
     SecurityPosture,
 )
+from motif.agent.sdk.audit.emitter import principal_fingerprint
 from motif.agent.sdk.security.config import Protection
 
 TOOL_PERMISSION = Permission("documents", "search")
@@ -210,8 +211,32 @@ def test_a_secure_app_runs_with_signed_policy_and_a_durable_journal(
     assert Protection.POLICY_BUNDLE in report.active
     assert Protection.DURABLE_EFFECT_JOURNAL in report.active
     assert Protection.RECEIPT_ASYMMETRIC in report.active
-    assert "[motif] development" not in capsys.readouterr().err
+    printed = capsys.readouterr()
+    assert "[motif] development" not in printed.err
+    assert "value: withheld in the secure posture (dict)" in printed.out
+    assert "hello" not in printed.out
     assert sink.events
+    requester = TEST_PRINCIPAL.requester.id
+    assert requester in {event.principal_id for event in sink.events}
+    assert "recorded as given" in report.state_of(Protection.AUDIT).detail
+
+
+def test_a_secure_app_records_requesters_as_keyed_fingerprints(tmp_path: Path) -> None:
+    sink = Recorded()
+    key = b"p" * 32
+    app = secure(tmp_path, audit=sink, security_options={"audit_principal_key": key})
+
+    @app.agent
+    async def plain(ctx: Context) -> int:
+        return 1
+
+    app.run(plain, principal=TEST_PRINCIPAL)
+    seen = {event.principal_id for event in sink.events} - {None}
+    assert seen == {principal_fingerprint(key, TEST_PRINCIPAL.requester.id)}
+    assert all(value.startswith("hmac:v1:") and len(value) == 40 for value in seen)
+    assert principal_fingerprint(b"q" * 32, TEST_PRINCIPAL.requester.id) not in seen
+    detail = app.runtime.security_report().state_of(Protection.AUDIT).detail
+    assert "recorded as keyed fingerprints" in detail
 
 
 def test_a_secure_app_blocks_when_the_required_check_fails(tmp_path: Path) -> None:
@@ -245,14 +270,16 @@ def test_secure_uses_the_union_policy_scope_because_the_bundle_is_the_policy(
         _ = secure(tmp_path, runtime_options={"policy_scope": "agent"}).runtime
 
 
-def test_security_options_reach_the_security_config(tmp_path: Path) -> None:
-    app = secure(tmp_path, security_options={"allow_unanchored_state": True})
+def test_security_options_are_refused_when_the_app_is_built(tmp_path: Path) -> None:
     with pytest.raises(SecurityConfigurationError, match="allow_unanchored_state"):
-        _ = app.runtime
+        secure(tmp_path, security_options={"allow_unanchored_state": True})
     with pytest.raises(SdkError, match="not settable here"):
         secure(tmp_path, security_options={"posture": "x"})
-    with pytest.raises(SecurityConfigurationError, match="allow_development_keys"):
-        _ = secure(tmp_path, security_options={"allow_development_keys": True}).runtime
+    for flag in ("allow_development_keys", "allow_unenforced_release", "allow_static_policy"):
+        with pytest.raises(SecurityConfigurationError, match=flag):
+            secure(tmp_path, security_options={flag: True})
+    with pytest.raises(SecurityConfigurationError, match="audit_principal_key: must be"):
+        secure(tmp_path, security_options={"audit_principal_key": b"short"})
 
 
 def test_secure_agent_requirements_must_be_in_the_bundle(tmp_path: Path) -> None:

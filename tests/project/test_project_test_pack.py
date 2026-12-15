@@ -131,6 +131,7 @@ def test_the_licenses_follow_the_requirements_of_the_pack_extra() -> None:
             [sys.executable, "-c", script, "pdf"], check=True, capture_output=True, text=True
         ).stdout
     )
-    assert {"motif-agent", "motif-viewer", "pypdf", "cryptography"} <= set(pdf)
+    assert {"motif-agent", "pypdf", "cryptography"} <= set(pdf)
     assert "httpx2" not in pdf
+    assert "motif-viewer" not in pdf
     assert test_pack.license_problems(pdf) == []

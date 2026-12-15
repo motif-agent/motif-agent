@@ -77,8 +77,8 @@ def clients_of(ctx: Any) -> ProviderClients:
     """The clients the App attached, else those of the providers given to the runtime."""
     runtime = _run_context(ctx)._runtime
     clients = _BY_RUNTIME.get(runtime)
-    if clients is None and runtime._http_providers:
-        clients = attach(runtime, runtime._http_providers)
+    if clients is None and runtime.http_providers:
+        clients = attach(runtime, runtime.http_providers)
     if clients is None:
         raise SdkError(
             f"{MODULE}: clients: this run has no HTTP providers; register one with "

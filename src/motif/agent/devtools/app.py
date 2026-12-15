@@ -4,7 +4,6 @@ from pathlib import Path
 from typing import Any
 
 from motif.agent.sdk.execution.runtime import Runtime
-from motif.viewer.loader import ReferenceLoadError, load_reference
 
 MODULE = "devtools/app.py"
 
@@ -24,6 +23,9 @@ class AgentApp:
 
 
 def load_app(reference: str) -> AgentApp:
+    # Why: AgentApp is built by every App; only loading one by reference needs motif-viewer.
+    from motif.viewer.loader import ReferenceLoadError, load_reference
+
     try:
         factory = load_reference(reference, expected="'module:function' returning an AgentApp")
     except ReferenceLoadError as error:

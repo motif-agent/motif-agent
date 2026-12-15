@@ -1,13 +1,19 @@
 from importlib.metadata import EntryPoint
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from app_support import TEST_PRINCIPAL, secure_kwargs
 from motif.agent import App, Module, Pack
+from motif.agent.app import Permission
 from motif.agent.app import pack as pack_module
 from motif.agent.app.pack import ENTRY_POINTS, FoundPack, find_packs, load_pack
+from motif.agent.core.mediation.permission import StaticDirectory
+from motif.agent.core.mediation.principal import PrincipalRef
 from motif.agent.sdk import Context, SdkError
 from motif.agent.sdk.agents.nodes import node_spec_of
+from motif.agent.sdk.security.config import Protection
 
 
 def development() -> App:
@@ -292,3 +298,79 @@ def test_a_refused_extension_leaves_the_base_open() -> None:
         return flows
 
     assert len(base.declarations.tools) == 2
+
+
+def installed_packs() -> list[Pack]:
+    packs = [load_pack(found) for found in find_packs()]
+    if not packs:
+        pytest.skip("no pack is installed")
+    return packs
+
+
+def test_every_installed_pack_tool_declares_how_its_effects_are_told_apart() -> None:
+    unkeyed = [
+        declaration.label
+        for pack in installed_packs()
+        for declaration in pack.declarations.tools
+        if not declaration.keyed
+    ]
+    assert unkeyed == []
+
+
+def test_every_installed_pack_joins_a_secure_app_and_its_calls_leave_no_journal_records(
+    tmp_path: Path,
+) -> None:
+    packs = installed_packs()
+    tools = {
+        ".".join(d.registered.route[1:]): d.registered for p in packs for d in p.declarations.tools
+    }
+    permissions = tuple(permission for pack in packs for permission in pack.permissions())
+    assert {f"{p.resource}.{p.action}" for p in permissions} == set(tools)
+    arguments = secure_kwargs(tmp_path, permissions=permissions)
+    journal = arguments["journal"]
+    app = App.secure(**arguments, summary=False)
+    for pack in packs:
+        app.include(pack)
+    parse = tools.get("en.number.parse")
+    if parse is None:
+        pytest.skip("the en pack is not installed")
+
+    @app.agent
+    async def read(ctx: Context) -> tuple[Any, frozenset[str]]:
+        return await ctx.tool(parse, "three"), ctx.effects_reached
+
+    report = app.runtime.security_report()
+    assert report.granted_permissions == frozenset(permissions)
+    detail = report.state_of(Protection.PERMISSION_POLICY).detail
+    assert f"grants {len(set(permissions))} routes in all" in detail
+    value, effects = app.run(read, principal=TEST_PRINCIPAL)
+    assert value["value"] == "3"
+    assert len(effects) == 1
+    assert all(journal.state_of(effect_id) is None for effect_id in effects)
+
+
+def test_a_pack_lists_the_permissions_its_tools_need() -> None:
+    ko = korean()
+
+    @ko.tool(name="number.parse", key_scope="call")
+    async def parse(text: str) -> int:
+        return 3
+
+    @ko.tool(name="number.format", key_scope="call")
+    async def format_(number: int) -> str:
+        return "삼"
+
+    both = (Permission("ko.number", "parse"), Permission("ko.number", "format"))
+    assert ko.permissions() == both
+    assert ko.permissions("number.format", "ko.number.format") == both[1:]
+    with pytest.raises(SdkError, match="'number.read' is not a tool of this pack"):
+        ko.permissions("number.read")
+
+
+def test_a_static_directory_lists_what_it_grants_in_every_tenant() -> None:
+    first, second = Permission("a", "read"), Permission("b", "write")
+    alice = PrincipalRef("user", "alice")
+    assert StaticDirectory({alice: frozenset({first})}).granted() == {first}
+    tenants = {"t1": {alice: frozenset({first})}, "t2": {alice: frozenset({second})}}
+    assert StaticDirectory(tenants=tenants).granted() == {first, second}
+    assert StaticDirectory().granted() == frozenset()

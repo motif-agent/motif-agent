@@ -353,3 +353,67 @@ def test_live_check_exits_five_when_the_journal_cannot_be_read(
     assert "live: journal_unavailable:ConnectionRefusedError" in err
     assert "live: not ready" in err
     assert "unreachable" not in err.replace("journal host", "")
+
+
+UNAWAITED_APP = """
+from typing import Any
+
+from motif.agent.devtools.app import AgentApp
+from motif.agent.sdk import Context, ReleaseResult, Runtime, agent
+
+
+@agent()
+async def forgetful(ctx: Context, text: str) -> ReleaseResult:
+    ctx.release({"text": text})
+    return await ctx.release({"text": text})
+
+
+def build() -> AgentApp:
+    return AgentApp(runtime=Runtime.development(agents=[forgetful]), agents=[forgetful])
+"""
+
+
+def test_check_static_reports_each_agent(
+    modules: ModuleWriter, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(CHAT_APP, "chat")
+    assert main(["check", "--app", f"{name}:build", "--static"]) == 0
+    out = capsys.readouterr().out
+    assert "static analysis (advice for development" in out
+    assert "  chat: " in out
+
+
+def test_check_static_fails_on_a_definite_violation(
+    modules: ModuleWriter, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(UNAWAITED_APP, "unawaited")
+    assert main(["check", "--app", f"{name}:build", "--static"]) == 4
+    out = capsys.readouterr().out
+    assert "  forgetful: error" in out
+    assert "not_awaited" in out
+
+
+def test_check_static_violation_is_not_checked_without_the_option(
+    modules: ModuleWriter,
+) -> None:
+    name = modules.write(UNAWAITED_APP, "unawaited")
+    assert main(["check", "--app", f"{name}:build"]) == 0
+
+
+def test_check_static_writes_json(
+    modules: ModuleWriter, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(UNAWAITED_APP, "unawaited")
+    assert main(["check", "--app", f"{name}:build", "--static", "--format", "json"]) == 4
+    record = json.loads(capsys.readouterr().out)
+    (agent,) = record["static"]
+    assert agent["agent"] == "forgetful"
+    assert agent["overall"] == "error"
+    assert {"error"} <= {finding["outcome"] for finding in agent["findings"]}
+    assert "static" not in json.loads(_json_without_static(modules, capsys))
+
+
+def _json_without_static(modules: ModuleWriter, capsys: pytest.CaptureFixture[str]) -> str:
+    name = modules.write(CHAT_APP, "chat")
+    main(["check", "--app", f"{name}:build", "--format", "json"])
+    return capsys.readouterr().out

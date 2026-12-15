@@ -1,5 +1,6 @@
 import os
 import re
+import secrets
 import threading
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
@@ -26,6 +27,7 @@ CHAIN_FIELDS = frozenset({"seq", "prev"})
 HASH_FIELDS = frozenset({"hash"})
 SEALED_FIELDS = HASH_FIELDS | {"auth"}
 READ_CHUNK = 1 << 20
+TEMPORARY_NAME_BYTES = 8
 
 
 @dataclass(frozen=True)
@@ -193,6 +195,14 @@ class ChainLog(ABC):
     ) -> None:
         self.close()
 
+    def _chain_base_of(self, record: Mapping[str, Any]) -> tuple[object, object, object] | None:
+        """For a first record that continues a replaced file: its sequence, prev hash and auth."""
+        return None
+
+    def _check_replacement(self, body: Mapping[str, Any]) -> None:
+        """Raise if a replacement record read back from disk does not hold what the log holds."""
+        return
+
     @abstractmethod
     def _apply_replayed(self, body: Mapping[str, Any]) -> None:
         """Apply one record body read on open; an error in replay_errors marks its line corrupt."""
@@ -313,6 +323,7 @@ class ChainLog(ABC):
             raise self._corrupt(line_number, "line is not valid JSON") from None
         if not isinstance(record, dict):
             raise self._corrupt(line_number, "record has unexpected fields")
+        self._adopt_chain_base(line_number, record)
         body_fields = self._body_fields_of(record)
         if set(record) - {"auth"} != body_fields | {"hash"}:
             raise self._corrupt(line_number, "record has unexpected fields")
@@ -338,6 +349,28 @@ class ChainLog(ABC):
         if self._pinned is not None and self._next_sequence == self._pinned.sequence:
             self._hash_at_pinned = self._last_hash
 
+    def _adopt_chain_base(self, line_number: int, record: Mapping[str, Any]) -> None:
+        base = self._chain_base_of(record) if line_number == 1 else None
+        if base is None:
+            return
+        sequence, previous_hash, previous_auth = base
+        if (
+            type(sequence) is not int
+            or sequence < 1
+            or not isinstance(previous_hash, str)
+            or not HASH_PATTERN.fullmatch(previous_hash)
+            or not isinstance(previous_auth, str)
+        ):
+            raise self._corrupt(1, "record does not name the chain it continues")
+        self._next_sequence = sequence
+        self._last_hash = previous_hash
+        self._last_auth = previous_auth
+        pinned = self._pinned
+        if pinned is not None and pinned.sequence <= sequence:
+            # Why: records before the base are gone, so only an anchor at the base itself
+            # can be checked; an older one cannot vouch for this file.
+            self._hash_at_pinned = previous_hash if pinned.sequence == sequence else None
+
     def _check_authenticator(self, line_number: int, record: Mapping[str, Any]) -> None:
         authenticator = self._authenticator
         if authenticator is None:
@@ -359,7 +392,7 @@ class ChainLog(ABC):
             else "record authenticator does not verify"
         )
         pinned = self._pinned
-        if pinned is not None and line_number > pinned.sequence:
+        if pinned is not None and self._next_sequence >= pinned.sequence:
             raise self._anchor_fault(
                 AnchorFault.UNAUTHENTICATED,
                 f"record {line_number} ahead of the anchor has no valid authenticator: "
@@ -451,6 +484,63 @@ class ChainLog(ABC):
         # one record ahead of the anchor; the policies allow that one and no more.
         self._commit_sealed(self._seal(fields))
         self._advance_anchor()
+
+    def _replace_with(self, fields: Mapping[str, Any], archive: Path) -> None:
+        """Replace the file by one record continuing the chain; the old file moves to archive."""
+        # Why: the record is written to a locked temporary file, read back and checked before
+        # it takes the path, so a failure before that leaves the old file in place untouched.
+        sealed = self._seal(fields)
+        temporary = self._path.with_name(
+            f".{self._path.name}.{secrets.token_hex(TEMPORARY_NAME_BYTES)}.new"
+        )
+        descriptor = self._write_replacement(temporary, sealed.data)
+        linked = False
+        try:
+            os.link(self._path, archive, follow_symlinks=False)
+            linked = True
+            os.replace(temporary, self._path)
+        except BaseException:
+            os.close(descriptor)
+            temporary.unlink(missing_ok=True)
+            if linked:
+                archive.unlink(missing_ok=True)
+            raise
+        os.close(self._descriptor)
+        self._descriptor = descriptor
+        self._next_sequence += 1
+        self._last_hash = sealed.record_hash
+        self._last_auth = sealed.chain_auth
+        self._valid_end = len(sealed.data)
+        self._tail_needs_cleanup = False
+        self._recovered_partial_tail = False
+        fsync_directory(self._path.resolve().parent)
+        self._advance_anchor()
+
+    def _write_replacement(self, temporary: Path, data: bytes) -> int:
+        spec = self._spec
+        try:
+            descriptor, created = open_or_create_owned(temporary, os.O_RDWR | os.O_APPEND)
+        except NotOwnFile as refused:
+            raise spec.errors.corrupt(f"{spec.module}: {refused}") from refused
+        try:
+            if not created:
+                raise spec.errors.corrupt(self._message(f"{temporary} already exists"))
+            lock_exclusive(descriptor, wait=False)
+            write_fully(descriptor, data)
+            os.fsync(descriptor)
+            if os.pread(descriptor, len(data) + 1, 0) != data:
+                raise spec.errors.corrupt(self._message("replacement did not read back as written"))
+            record = strict_json(data.decode("utf-8"))
+            body = {name: record[name] for name in self._body_fields_of(record)}
+            if digest_of_bytes(canonical_bytes(body)) != record["hash"]:
+                raise spec.errors.corrupt(self._message("replacement record hash does not match"))
+            self._check_replacement(body)
+        except BaseException:
+            os.close(descriptor)
+            if created:
+                temporary.unlink(missing_ok=True)
+            raise
+        return descriptor
 
     def _write_durably(self, line: bytes) -> None:
         if self._tail_needs_cleanup:

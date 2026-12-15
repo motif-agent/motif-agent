@@ -3,6 +3,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
+import motif.agent.ext.viewer  # noqa: F401 -- names the 'viewer' extra when it is missing
 from motif.viewer.analysis import resolve
 
 PARALLEL_METHOD = "parallel"

@@ -648,3 +648,145 @@ def test_a_trailing_newline_does_not_pass_as_a_record_key_or_a_head_hash(tmp_pat
     with pytest.raises(ValueError, match="head hash is not lowercase sha256 hex"):
         anchor.record(1, "a" * 64 + "\n")
     assert anchor.load() is None
+
+
+def settle_calls(journal: FileEffectJournal, run_key: str = "run1") -> None:
+    for number, last in ((1, S.CONFIRMED), (2, None), (3, S.FAILED)):
+        effect_id = f"c:{run_key}:parse:{number}"
+        journal.begin(effect_id, META)
+        journal.append(effect_id, S.AUTHORIZED)
+        journal.append(effect_id, S.DISPATCHED)
+        if last is not None:
+            journal.append(effect_id, last)
+
+
+def test_a_file_journal_forgets_settled_calls_in_memory_and_the_file_keeps_them(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "effects.journal"
+    journal = FileEffectJournal(path)
+    settle_calls(journal)
+    lines = path.read_bytes().count(b"\n")
+    assert journal.discard_settled_calls("run1") == 2
+    assert journal.state_of("c:run1:parse:1") is None
+    assert journal.state_of("c:run1:parse:2") is S.DISPATCHED
+    assert path.read_bytes().count(b"\n") == lines
+    journal.close()
+    archived = path.read_bytes()
+    reopened = FileEffectJournal(path)
+    assert reopened.compacted_on_open == 2
+    assert reopened.state_of("c:run1:parse:1") is None
+    assert reopened.state_of("c:run1:parse:3") is None
+    assert reopened.history("c:run1:parse:2") == (S.INTENT_RECORDED, S.AUTHORIZED, S.DISPATCHED)
+    assert path.read_bytes().count(b"\n") == 1
+    assert (tmp_path / f"effects.journal.{lines}.archive").read_bytes() == archived
+    reopened.append("c:run1:parse:2", S.CONFIRMED)
+    reopened.close()
+    with FileEffectJournal(path) as again:
+        assert again.compacted_on_open == 1
+        assert again.unfinished() == ()
+    assert path.read_bytes().count(b"\n") == 1
+
+
+def test_compacting_keeps_stable_calls_and_other_effects(tmp_path: Path) -> None:
+    path = tmp_path / "effects.journal"
+    with FileEffectJournal(path) as journal:
+        settle_calls(journal)
+        settle_calls(journal, "=run%3A1")
+        journal.begin("g:pay.charge:x", META)
+        journal.append("g:pay.charge:x", S.AUTHORIZED)
+    with FileEffectJournal(path) as reopened:
+        assert reopened.compacted_on_open == 2
+        assert reopened.state_of("c:=run%3A1:parse:1") is S.CONFIRMED
+        assert reopened.state_of("c:=run%3A1:parse:3") is S.FAILED
+        assert reopened.state_of("g:pay.charge:x") is S.AUTHORIZED
+        assert reopened.state_of("c:run1:parse:2") is S.DISPATCHED
+
+
+def test_a_journal_with_nothing_to_drop_is_left_as_it_is(tmp_path: Path) -> None:
+    path = tmp_path / "effects.journal"
+    with FileEffectJournal(path) as journal:
+        settle_calls(journal, "=stable")
+    before = path.read_bytes()
+    with FileEffectJournal(path) as reopened:
+        assert reopened.compacted_on_open == 0
+    assert path.read_bytes() == before
+    assert list(tmp_path.glob("*.archive")) == []
+
+
+def test_an_anchored_journal_compacts_and_keeps_its_anchor_moving(tmp_path: Path) -> None:
+    with anchored(tmp_path, require_anchor=True) as journal:
+        settle_calls(journal)
+    lines = (tmp_path / "j.log").read_bytes().count(b"\n")
+    before = (tmp_path / "j.anchor").read_bytes()
+    with anchored(tmp_path, require_anchor=True) as reopened:
+        assert reopened.compacted_on_open == 2
+        reopened.append("c:run1:parse:2", S.FAILED)
+    snapshot = json.loads((tmp_path / "j.log").read_bytes().splitlines()[0])
+    assert snapshot["kind"] == "snapshot"
+    assert snapshot["seq"] == lines
+    assert "auth" in snapshot
+    assert json.loads((tmp_path / "j.anchor").read_bytes())["sequence"] == lines + 2
+    with anchored(tmp_path, require_anchor=True) as again:
+        assert again.anchor_status is AnchorStatus.VERIFIED
+        assert again.compacted_on_open == 1
+    (tmp_path / "j.anchor").write_bytes(before)
+    with pytest.raises(AnchorMismatch, match=f"head hash at record {lines} differs"):
+        anchored(tmp_path)
+
+
+def test_a_crash_before_the_anchor_moves_is_caught_up(tmp_path: Path) -> None:
+    with anchored(tmp_path) as journal:
+        settle_calls(journal)
+    before = (tmp_path / "j.anchor").read_bytes()
+    with anchored(tmp_path) as reopened:
+        assert reopened.compacted_on_open == 2
+    (tmp_path / "j.anchor").write_bytes(before)
+    with anchored(tmp_path) as recovered:
+        assert recovered.anchor_status is AnchorStatus.CAUGHT_UP
+        assert recovered.state_of("c:run1:parse:2") is S.DISPATCHED
+
+
+def test_a_snapshot_after_the_first_line_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "effects.journal"
+    with FileEffectJournal(path) as journal:
+        settle_calls(journal)
+    FileEffectJournal(path).close()
+    first = json.loads(path.read_bytes().splitlines()[0])
+    body = {k: v for k, v in first.items() if k != "hash"}
+    body.update(seq=first["seq"] + 1, prev=first["hash"])
+    second = {**body, "hash": digest_of_bytes(canonical_json(body).encode())}
+    with path.open("ab") as log:
+        log.write((canonical_json(second) + "\n").encode())
+    with pytest.raises(JournalCorrupt, match="line 2: .*a snapshot may only open the file"):
+        FileEffectJournal(path)
+
+
+def test_a_snapshot_that_names_no_chain_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "effects.journal"
+    body = {"seq": 0, "prev": GENESIS_HASH, "kind": "snapshot", "entries": [], "prev_auth": "x"}
+    record = {**body, "hash": digest_of_bytes(canonical_json(body).encode())}
+    write_log(path, (canonical_json(record) + "\n").encode())
+    with pytest.raises(JournalCorrupt, match="line 1: record does not name the chain"):
+        FileEffectJournal(path)
+
+
+def test_a_failed_compaction_keeps_the_file(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = tmp_path / "effects.journal"
+    with FileEffectJournal(path) as journal:
+        settle_calls(journal)
+    before = path.read_bytes()
+    lines = before.count(b"\n")
+    (tmp_path / f"effects.journal.{lines}.archive").write_bytes(b"taken")
+    with FileEffectJournal(path) as reopened:
+        assert reopened.compacted_on_open == 0
+        assert reopened.state_of("c:run1:parse:2") is S.DISPATCHED
+        reopened.append("c:run1:parse:2", S.CONFIRMED)
+    assert path.read_bytes().startswith(before)
+    assert "compacting it failed" in caplog.text
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "effects.journal",
+        f"effects.journal.{lines}.archive",
+    ]

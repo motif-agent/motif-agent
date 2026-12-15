@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from motif.agent._surface import EXTENSION, PUBLIC, supported
 from motif.agent.app.pack import Pack
 from motif.agent.sdk import Profile
 from motif.agent.sdk.agents.nodes import node_spec_of
@@ -41,7 +42,7 @@ def public_modules(space: str) -> dict[str, Any]:
             module = importlib.import_module(info.name)
         except ImportError:
             continue
-        if hasattr(module, "__all__"):
+        if hasattr(module, "__all__") and (space != "motif.agent" or supported(info.name)):
             found[info.name] = module
     return found
 
@@ -112,6 +113,17 @@ def test_every_public_module_is_in_the_snapshot_of_its_namespace(space: str) -> 
     unrecorded = sorted(set(public_modules(space)) - set(recorded(space)))
     assert unrecorded == [], f"new public modules; rerun with {UPDATE_VARIABLE}=1"
     assert all(name.startswith(f"{space}.") for name in recorded(space))
+
+
+def test_every_named_contract_module_exists_and_publishes_names() -> None:
+    for name in sorted(PUBLIC | EXTENSION):
+        assert hasattr(importlib.import_module(name), "__all__"), name
+
+
+def test_internal_modules_are_not_fixed_by_the_snapshot() -> None:
+    assert "motif.agent.sdk.execution.runtime" not in recorded("motif.agent")
+    assert "motif.agent.sdk.security.config" in recorded("motif.agent")
+    assert all(supported(name) for name in recorded("motif.agent"))
 
 
 @pytest.mark.parametrize("module_name", sorted(recorded()))

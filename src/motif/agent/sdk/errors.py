@@ -64,6 +64,10 @@ class SdkError(Exception): ...
 class SdkWarning(UserWarning): ...
 
 
+class ExperimentalWarning(SdkWarning):
+    """A feature whose guarantees are not yet complete enough for production use."""
+
+
 class EffectError(SdkError):
     effect_id: str | None = None
     state: EffectState | None = None
@@ -121,6 +125,7 @@ __all__ = [
     "CONFIRMED",
     "EffectError",
     "EffectIdConflict",
+    "ExperimentalWarning",
     "RETRY_SAFE_CERTAINTIES",
     "RunCapacityExceeded",
     "RunIdActive",

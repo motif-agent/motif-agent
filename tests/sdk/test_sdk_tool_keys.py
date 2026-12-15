@@ -9,6 +9,7 @@ import pytest
 
 from forking_support import FORKING
 from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
+from motif.agent.core.effects.ids import STABLE_RUN_MARK, EffectIds, call_run_key
 from motif.agent.core.effects.journal import EffectJournal, EffectMeta
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.state import EffectState, RecoveryMode
@@ -420,6 +421,30 @@ async def test_call_scope_is_allowed_on_a_durable_journal(tmp_path: Path) -> Non
         finally:
             journal.close()
     assert lookups == ["q"] * 4
+
+
+async def test_reopening_a_file_journal_drops_the_calls_of_ended_runs(tmp_path: Path) -> None:
+    path = tmp_path / "j.log"
+    journal = FileEffectJournal(path)
+    try:
+        async with runtime(journal, [search]).run("r1") as ctx:
+            await ctx.tool(search, "q")
+            (called,) = ctx.effects_reached
+        stable = next(EffectIds("r1", "resume"))
+        meta = EffectMeta((OperationKind.TOOL_CALL, "docs", "resume"), "a" * 64, RecoveryMode.NONE)
+        journal.begin(stable, meta)
+        for state in (EffectState.AUTHORIZED, EffectState.DISPATCHED, EffectState.CONFIRMED):
+            journal.append(stable, state)
+    finally:
+        journal.close()
+    keys = (call_run_key(called), call_run_key(stable))
+    assert [key is not None and key.startswith(STABLE_RUN_MARK) for key in keys] == [False, True]
+    with FileEffectJournal(path) as reopened:
+        assert reopened.compacted_on_open == 1
+        assert reopened.state_of(called) is None
+        assert reopened.state_of(stable) is EffectState.CONFIRMED
+    assert path.read_bytes().count(b"\n") == 1
+    assert len(list(tmp_path.glob("j.log.*.archive"))) == 1
 
 
 def test_call_scope_refuses_a_key() -> None:

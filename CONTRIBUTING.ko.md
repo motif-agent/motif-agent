@@ -297,7 +297,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 값의 종류가 정해져 있으면 문자열 대신 타입으로 표현합니다.
   - 상태와 종류: `StrEnum`
   - 작은 결과 표시: `Literal`
-  - 같은 변수를 세 가지 이상의 문자열과 비교하지 않습니다([CI] `MOT104`).
+  - 같은 이름이나 속성(`x`, `x.kind`)을 세 가지 이상의 문자열과 비교하지 않습니다(`match`의 `case` 포함, [CI] `MOT104`).
   - Enum이나 `Literal` 값마다 갈라지는 `if`/`elif`가 모든 값을 다뤄야 하면 값마다 `is`로 비교하고 끝에 `typing.assert_never(value)`를 둡니다(예: `certainty_of`, `PolicyHolder.denial_reason`). 값을 더하면 mypy가 다루지 않은 곳을 모두 알려 줍니다. 나머지 값이 모두 같은 처리를 받는 것이 의도인 곳(허용 목록 뒤의 거부, 기본값)에는 두지 않습니다.
   - 중재가 내장 규칙으로 거부한 사유는 `core/mediation/reasons.RefusalReason`, 감사 `decision`은 `sdk/audit/emitter.AuditDecision`(판정·공개·승인·효과 상태 Enum과 `Outcome`)입니다. 사용자가 만든 규칙과 guard는 다른 문자열도 돌려줄 수 있습니다.
 - 함수 인자와 dataclass의 JSON Schema는 `sdk/schema.py` 하나가 만듭니다(구조화 출력, Claude 도구). `Annotated[T, "설명"]`의 문자열은 `description`이 됩니다. 도구 인자는 변환 없이 함수에 가므로 `Decimal` 인자는 문자열로 받습니다(구조화 출력은 문자열과 숫자를 모두 받아 `Decimal`로 바꿉니다).
@@ -699,22 +699,24 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 |---|---|---|
 | `BND101` | `src/motif/agent` | `motif.packs`를 import함 |
 | `BND102` | `src/motif/packs` | `.py` 파일이 있음 |
-| `BND103` | `motif.agent` 안의 층(1.1절) | 같은 층이나 위층을 import하거나, 층이 없는 폴더가 있음(`ALLOWED_UPWARD` 제외, 지금 비어 있음) |
+| `BND103` | `motif.agent` 안의 층(1.1절, `motif.agent` 바로 아래 파일 제외) | 같은 층이나 위층을 import하거나, 층이 없는 폴더가 있음(`ALLOWED_UPWARD` 제외, 지금 비어 있음) |
 | `BND104` | 코어 문자열 상수(docstring 제외) | 한글, 한자, 가나(반각·호환·확장 영역 포함)나, NFKC 정규화 뒤 국가 전화 코드(`+82` 등)가 있음(`ALLOWED` 제외, 지금 비어 있음) |
 | `BND105` | 코어 테스트 | `motif.packs`를 import함 |
 | `BND106` | 팩, 팩 테스트 | 층이 낮지 않거나 자기 `[tool.motif] packs`에 적지 않은 팩을 import함 |
 | `BND107` | 팩 `pyproject.toml`의 `[tool.motif] packs` | 낮은 층이 아닌 팩이나 없는 팩을 적음 |
 | `BND108` | 팩, 팩 테스트, 공용 코드 | `motif.agent`의 `_`로 시작하는 경로를 import하거나, `from motif.agent.X import N`의 `N`이 `X.__all__`에 없거나, `import motif.agent.X`의 `X`에 `__all__`이 없음 |
-| `BND109` | `integration` 밖의 팩, 공용 코드 | 도구를 `key_scope='call'` 없이 등록하거나, `PURE_STDLIB` 밖의 표준 라이브러리나 `motif`와 자기 extra 밖의 모듈을 import하거나, 내장 `open`을 씀 |
-| `BND110` | 공용 코드 | 팩을 import함 |
-| `BND111` | `locale` 팩 | `Money`를 import함 |
-| `BND112` | 코어, 코어 테스트, 팩, 팩 테스트, 공용 코드 | 상대 import를 씀(ruff `TID252`를 `noqa`로 꺼도 실패) |
-| `BND113` | 코어, 코어 테스트, 팩, 팩 테스트, 공용 코드 | 실행 중 import(`import_module`, `__import__`, `pkgutil.resolve_name`, `importlib.util.find_spec`, `as`로 바꾼 이름 포함)가 정적 import와 같은 위 규칙을 어김 |
-| `BND114` | 코어, 팩, 팩 테스트, 공용 코드 | 대상을 끝까지 읽을 수 없는 실행 중 import가 있음(`ALLOWED_RUN_TIME` 제외) |
-| `BND115` | 모든 예외 목록 | 대상이 사라졌거나 더는 필요 없음 |
+| `BND109` | 팩 | 코어를 `contracts`·`sdk`·`blocks`·`bridge`의 Public·Extension 모듈(`motif/agent/_surface.py`)과 `app.pack`의 `Pack` 밖에서 import함. 팩 테스트는 `motif.agent`와 `motif.agent.app.pack`도 쓸 수 있음 |
+| `BND110` | `integration` 밖의 팩 | 도구 등록(`@….tool`, `await` 없이 부른 `….tool(...)`)에 `key_scope='call'`이 없음 |
+| `BND111` | `integration` 밖의 팩, 공용 코드 | `PURE_STDLIB` 밖의 표준 라이브러리나, `motif`와 자기 extra의 의존성 밖의 모듈을 import하거나, 내장 `open`을 씀 |
+| `BND112` | 공용 코드 | 팩을 import함 |
+| `BND113` | `locale` 팩 | `Money`를 import함 |
+| `BND114` | 코어, 코어 테스트, 팩, 팩 테스트, 공용 코드 | 상대 import를 씀(ruff `TID252`를 `noqa`로 꺼도 실패) |
+| `BND115` | 코어, 코어 테스트, 팩, 팩 테스트, 공용 코드 | 실행 중 import(`import_module`, `__import__`, `pkgutil.resolve_name`, `importlib.util.find_spec`, `as`로 바꾼 이름 포함)가 정적 import와 같은 위 규칙을 어김 |
+| `BND116` | 코어, 팩, 팩 테스트, 공용 코드 | 대상을 끝까지 읽을 수 없는 실행 중 import가 있음(`ALLOWED_RUN_TIME` 제외) |
+| `BND117` | 모든 예외 목록 | 대상이 사라졌거나 더는 필요 없음 |
 
 - 실행 중 import는 대상을 문자열, 모듈 수준 문자열 상수, 그 둘을 `+`나 f-string으로 이은 것, `import_module(".x", package=...)`까지 읽습니다.
-- `ALLOWED_RUN_TIME`에는 `app/__init__.py`(`PRODUCTION_NAMES`의 지연 로딩)와 `blocks/document/provider.py`(선택 파서 라이브러리)가 사유와 함께 있습니다.
+- `ALLOWED_RUN_TIME`에는 `app/__init__.py`(`PRODUCTION_NAMES`의 지연 로딩), `blocks/catalog.py`(`blocks/standard.py`가 적은 모듈에서 표준 블록 로딩), `blocks/document/provider.py`(선택 파서 라이브러리)가 사유와 함께 있습니다.
 - 팩 API 스냅샷은 코어 테스트가 아니라 `test_project_public_surface.py`가 `importlib`로 `motif.packs`를 찾아 기록합니다.
 - 팩이 실제로 일으키는 I/O는 팩 테스트의 `packs/_shared/tests/pack_io_guard.py`가 막습니다. 이 감사 훅은 `ALLOWED_EVENTS`에 없는 감사 이벤트를 모두 거부합니다(팩이 시작한 스레드의 이벤트 포함, import 중 이벤트 제외).
 
@@ -741,8 +743,8 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 |---|---|---|
 | `STY101` | 코어 `src`, 팩 소스 | docstring이 여러 줄임(`_tools.py` 제외) |
 | `STY102` | 코어 `src`, 팩 소스 | `noqa`에 ` -- 사유`가 없음 |
-| `STY103` | 코어 `src`, 팩 소스 | `raise ValueError`·`TypeError`·`SdkError`의 문자열 메시지가 실제 모듈 경로(`sdk/naming.py`, `packs/ko/text.py` 등) + `: `로 시작하지 않음. `{MODULE}:`, `{BLOCK}:`, `{module}:`, `{self.module}:`, `{policy.module}:`, `{source_file}:`, 경로 문자열 상수도 인정 |
-| `STY104` | 코어 `src`, 팩 소스 | 모듈이 자기 경로(`sdk/x.py: `)로 시작하는 문자열을 직접 씀. `{MODULE}`로 씀 |
+| `STY103` | 코어 `src`, 팩 소스 | `raise ValueError`·`TypeError`·`SdkError`의 첫 인자가 문자열 리터럴이나 f-string인데 실제 모듈 경로(`sdk/naming.py`, `packs/ko/text.py` 등) + `: `로 시작하지 않음. `{MODULE}:`, `{BLOCK}:`, `{module}:`, `{self.module}:`, `{policy.module}:`, `{source_file}:`, 경로 문자열 상수도 인정 |
+| `STY104` | 코어 `src`, 팩 소스 | 모듈이 자기 경로(`sdk/x.py: `)로 시작하는 문자열을 직접 쓰거나(`{MODULE}`로 씀), `MODULE` 상수의 값이 자기 경로가 아님 |
 | `STY105` | 코어 `src`, 팩 소스 | 모듈 경로(`core/x.py`, `core/x.py: ...`)를 문자열로 씀. 대문자 상수(`MODULE = "..."`)의 값만 예외이고, 다른 모듈의 경로는 그 모듈의 `MODULE`을 import해 씀 |
 | `STY106` | 코어 `src` | `core`·`sdk`·`ext`·`bridge`·`devtools`의 공개 모듈(이름이 `_`로 시작하지 않고 `__init__.py`가 아님)에 모듈 수준 `__all__`이 없음 |
 | `STY107` | 코어 `src`, 팩 소스 | `secrets.token_hex`·`token_urlsafe`·`token_bytes`에 크기를 숫자 리터럴로 주거나 생략함. `<이름>_BYTES` 상수로 줌 |
@@ -761,11 +763,12 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 
 | 코드 | 대상 | 실패 조건 |
 |---|---|---|
-| `RUL101` | `_rules` 폴더 | `__init__.py`와 `y<네 자리 연도>` 폴더 밖의 항목이 있음 |
+| `RUL101` | `_rules` 폴더 | `__init__.py`와 `y<네 자리 연도>` 폴더 밖의 항목이 있거나, 연도 폴더 안에 폴더가 있음 |
 | `RUL102` | 연도 폴더의 `__init__.py` | 없거나 docstring 밖의 문장이 있음 |
-| `RUL103` | 연도 폴더의 모듈 | docstring, import, 대입 밖의 문장(함수·클래스 정의, `if`·반복문)이 있거나, 조건식, 비교, `and`·`or`, 컴프리헨션, `lambda`, 입출력 호출(`open`, `print`, `eval` 등)이 있음 |
-| `RUL104` | 규칙 항목(`id=`를 받는 생성자 호출) | `id`(ASCII snake_case 문자열), `term`(비지 않은 원어 문자열), `source`(`제N조`를 담은 문자열), `effective` 중 빠진 것이 있거나 꼴이 틀림 |
-| `RUL105` | 규칙 id | 팩 안에서 겹치거나, 팩 테스트 어딘가에 따옴표로 둘러싼 그대로(`"<id>"`) 나오지 않음 |
+| `RUL103` | 연도 폴더의 모듈 | docstring, `from` import, 대입 밖의 문장(`import`, 함수·클래스 정의, `if`·반복문, 식 문장)이 있거나, 조건식, 비교, `and`·`or`, 컴프리헨션, `lambda`가 있음 |
+| `RUL104` | 연도 폴더의 모듈 | `datetime`·`decimal`·`motif` 밖에서 import하거나, 그 모듈이 import한 이름 밖의 것을 부름(`open()`, `date.today()` 등) |
+| `RUL105` | 규칙 항목(`id=`를 받는 생성자 호출) | `id`(ASCII snake_case 문자열), `term`(비지 않은 원어 문자열), `source`(`제N조`를 담은 문자열), `effective` 중 빠진 것이 있거나 꼴이 틀림 |
+| `RUL106` | 규칙 id | 팩 안에서 겹치거나, 팩 `tests/` 바로 아래 `test_*.py` 어디에도 따옴표로 둘러싼 그대로(`"<id>"`) 나오지 않음 |
 
 ### 14.7 `scripts/check_shape.py`
 
@@ -777,8 +780,8 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 |---|---|---|
 | `MOT101` | 팩 소스 | 위치 인자에 기본값이 있음 |
 | `MOT102` | 팩 소스 | 공개 모듈의 공개 함수·메서드(이름이 `_`로 시작하지 않고 다른 함수 안에 있지 않음)의 반환 타입 `tuple[...]`이 항목 3개 이상이고 항목의 타입이 모두 같지는 않음. 같은 모듈의 타입 별칭(`type X = tuple[...]`, `X = tuple[...]`)은 풀어서 봄. `tuple[X, ...]`, `tuple[int, int, int]`, `_`로 시작하는 모듈은 통과 |
-| `MOT103` | 팩 소스 | 이름을 `_`로 나눈 낱말에 `POLICY_WORDS`(`timeout`, `deadline`, `retries`, `attempts`, `limit`, `max`, `capacity`, `delay`, `backoff`, `interval`, `ttl`, `seconds`, `bytes` 등)가 있는 매개변수의 기본값, 또는 그런 이름의 키워드 인자에 숫자 리터럴(부호 포함)을 씀. 그 밖의 숫자(인덱스, `months * 12`)는 검사하지 않음 |
-| `MOT104` | 코어 `src/motif/agent`, 팩 소스 | 한 함수에서 같은 변수를 서로 다른 문자열 3개 이상과 비교함(`x in ("a", "b", "c")` 포함) |
+| `MOT103` | 팩 소스(함수 본문, 모듈·클래스 본문, 데코레이터) | 이름을 `_`로 나눈 낱말에 `POLICY_WORDS`(`timeout`, `deadline`, `retries`, `attempts`, `limit`, `max`, `capacity`, `delay`, `backoff`, `interval`, `ttl`, `seconds`, `bytes` 등)가 있는 매개변수의 기본값, 또는 그런 이름의 키워드 인자에 숫자 리터럴(부호 포함)을 씀. 그 밖의 숫자(인덱스, `months * 12`)는 검사하지 않음 |
+| `MOT104` | 코어 `src/motif/agent`, 팩 소스 | 한 함수에서 같은 이름이나 속성(`x`, `x.kind`)을 서로 다른 문자열 3개 이상과 비교함. `==`·`!=`(어느 쪽에 있든), `x in ("a", "b")`, `match x`의 `case "a"`를 셈. `"a" in x`(키 확인)는 세지 않음 |
 | `MOT105` | 코어 `src/motif/agent`, 팩 소스 | 루프 안에서 값이 바뀌는 이름이 10개 초과 |
 | `MOT106` | 코어 `src/motif/agent`, 팩 소스 | `if`/`elif` 사슬, 또는 `else` 없이 같은 값을 `x[...]`, `x.get(...)`, `"키" in x`로 시험하는 `if`가 5번 이상 이어짐 |
 | `MOT108` | 코어 `src/motif/agent`, 팩 소스 | 숫자 값을 가진 대문자 상수의 이름이 숫자 낱말로만 됨(`TWELVE`, `ONE_HUNDRED`) |
@@ -805,7 +808,7 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 
 - 코어 소스(`src`)가 없으면 설치된 코어를 대신 함께 읽어 코어가 쓰는 이름을 쓰인 것으로 보고, 이 저장소의 폴더(src, tests, scripts, packs)에서 나온 결과만 보고합니다.
 - 테스트에서만 쓰이는 공개 API는 쓰인 것으로 봅니다. 아무도 부르지 않는 공개 메서드는 지우거나 테스트를 붙입니다.
-- `ignore_decorators`: 등록용 데코레이터(`@agent`, `@*.block`, `@*.tool`, `@*.check`, `@register`, `@*.verifier`, `@pytest.fixture`, FastAPI `@*.post`)가 붙은 함수는 이름으로 불리지 않아도 쓰입니다.
+- `ignore_decorators`: 등록용 데코레이터(`@agent`, `@*.agent`, `@*.block`, `@*.tool`, `@*.check`, `@register`, `@*.verifier`, `@pytest.fixture`, `@*.fixture`, FastAPI `@*.post`, hypothesis 상태 기계의 `@rule`·`@invariant`·`@precondition`)가 붙은 함수는 이름으로 불리지 않아도 쓰입니다.
 - `ignore_names`(이름마다 사유):
   - 인터페이스가 정한 인자: `__exit__`의 `exc`·`traceback`·`error_type`, `__deepcopy__`의 `memo`, botocore·LangChain·OTel·Claude 훅 콜백의 `amt`·`run_manager`·`timeout_millis`·`tool_use_id`, 테스트 가짜의 `addresses`·`calls_`
   - 프로토콜이 부르는 이름: expat 핸들러(`StartElementHandler` 등), LangChain `_generate`·`_arun`, `http.server`의 `do_GET`·`log_message`·`protocol_version`, `flush`
@@ -853,18 +856,19 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 | 코드 | 대상 | 실패 조건 |
 |---|---|---|
 | `DST101` | 루트 `pyproject.toml` | 버전이 릴리스 형식(`1.2.3`, `1.2.3rc1` 등)이 아님 |
-| `DST102` | 런타임 의존성, extra, dependency group | `motif-pack-*`를 요구함 |
-| `DST103` | 팩 폴더의 `pyproject.toml` | `[project]` 표가 있음 |
-| `DST104` | `--tag`(기본값 `RELEASE_TAG`) | `v<버전>`과 다름 |
-| `DST105` | `dist/` | `motif_agent`의 wheel(`.whl`) 하나와 sdist(`.tar.gz`) 하나가 아님 |
-| `DST106` | wheel 파일 | `motif/__init__.py`나 `motif/packs/__init__.py`가 있거나, `motif/agent/`·`motif/packs/<팩>/` 밖의 파일이 있거나, 파일 목록이 소스 트리(링크를 따라간 `_shared` 포함)와 다르거나, `LICENSE`가 없음 |
-| `DST107` | wheel 메타데이터 | 이름, 버전, Python 범위, 라이선스, 의존성, extra가 `pyproject.toml`과 다르거나, entry point가 console script와 `packs/`의 모든 팩(`motif.packs`)이 아님 |
-| `DST108` | sdist | `pyproject.toml`, `PKG-INFO`, 영어·한국어 README, recipes 문서, `LICENSE`, `check_dist.py`, `tests/conftest.py`, 코어 소스, `packs/_shared`, 팩마다 `pyproject.toml`·`README.md`·소스·모든 `test_*.py` 중 빠진 것이 있거나, 링크가 있음 |
-| `DST109` | 코어만 설치한 새 가상 환경 | `motif.agent.*`·`motif.packs.*` import가 `pip install 'motif-agent[`를 안내하는 `ImportError` 밖의 이유로 실패하거나, `motif-agent --help`가 `usage: motif-agent`로 시작하지 않거나, `python -m motif.agent.cli --help`가 실패하거나, README Quick Start 출력이 다름 |
-| `DST110` | `--extras`: `docling`을 뺀 모든 extra를 설치한 새 가상 환경 | 모듈 import가 실패함 |
-| `DST111` | `--install`: `dist/`에서만 `core`, `core[pdf]`, `core[all]`을 설치한 새 가상 환경 | 모든 팩이 `find_packs()`와 `motif-agent pack list`에 배포본 `motif-agent`로 나오지 않거나, `load_pack`이 설치하지 않은 extra 안내 밖의 이유로 실패함 |
+| `DST102` | README·`docs/`·`guide/`의 버전 표기(`motif-agent==`, `guide/site/home.html`·`build.py`의 `v<버전>`) | `pyproject.toml`의 버전과 다름 |
+| `DST103` | 런타임 의존성, extra, dependency group | `motif-pack-*`를 요구함 |
+| `DST104` | 팩 폴더의 `pyproject.toml` | `[project]` 표가 있음 |
+| `DST105` | `--tag`(기본값 `RELEASE_TAG`) | `v<버전>`과 다름 |
+| `DST106` | `dist/` | `motif_agent`의 wheel(`.whl`) 하나와 sdist(`.tar.gz`) 하나가 아님 |
+| `DST107` | wheel 파일 | `motif/__init__.py`나 `motif/packs/__init__.py`가 있거나, `motif/agent/`·`motif/packs/<팩>/` 밖의 파일이 있거나, 파일 목록이 소스 트리(링크를 따라간 `_shared` 포함)와 다르거나, `LICENSE`가 없음 |
+| `DST108` | wheel 메타데이터 | 이름, 버전, Python 범위, 라이선스, 의존성, extra가 `pyproject.toml`과 다르거나, entry point가 console script와 `packs/`의 모든 팩(`motif.packs`)이 아님 |
+| `DST109` | sdist | `pyproject.toml`, `PKG-INFO`, 영어·한국어 README, recipes 문서, `LICENSE`, `check_dist.py`, `tests/conftest.py`, 코어 소스, `packs/_shared`, 팩마다 `pyproject.toml`·`README.md`·소스·모든 `test_*.py` 중 빠진 것이 있거나, 링크가 있음 |
+| `DST110` | 코어만 설치한 새 가상 환경 | `motif.agent.*`·`motif.packs.*` import가 `pip install 'motif-agent[`를 안내하는 `ImportError` 밖의 이유로 실패하거나, `motif-agent --help`가 `usage: motif-agent`로 시작하지 않거나, `python -m motif.agent.cli --help`가 실패하거나, README Quick Start 출력이 다름 |
+| `DST111` | `--extras`: `docling`을 뺀 모든 extra를 설치한 새 가상 환경 | 모듈 import가 실패함 |
+| `DST112` | `--install`: `dist/`에서만 `core`, `core[pdf]`, `core[all]`을 설치한 새 가상 환경 | 모든 팩이 `find_packs()`와 `motif-agent pack list`에 배포본 `motif-agent`로 나오지 않거나, `load_pack`이 설치하지 않은 extra 안내 밖의 이유로 실패함 |
 
-- 버전은 루트 `pyproject.toml`에만 있고 `set_version.py`로만 바꿉니다. 루트 버전을 고치고 `uv lock`을 실행합니다.
+- 버전의 원본은 루트 `pyproject.toml`이고 `set_version.py`로만 바꿉니다. 루트 버전과 README·`docs/`·`guide/`의 버전 표기를 함께 고치고 `uv lock`을 실행합니다.
 - `check_dist.py`는 `dist/`에서 `.whl`과 `.tar.gz`만 세고, 다른 파일이 섞이면 배포 작업(`publish.yml`)이 거부합니다.
 - `make build`는 sdist에서 wheel을 빌드하므로 sdist가 같은 wheel을 만든다는 것도 함께 확인됩니다.
 - `--extras`가 `docling`을 빼는 이유: torch 같은 수 GB의 모델 의존성을 끌어와 작업마다 설치하기에 너무 큽니다. 그 연결 코드(`blocks/document/provider.py`)는 `tests/blocks/test_blocks_document.py`가 가짜 `docling` 모듈로 검사합니다.

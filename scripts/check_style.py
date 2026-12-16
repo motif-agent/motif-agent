@@ -193,8 +193,7 @@ def exports_problems(path: Path) -> Iterator[str]:
     if len(parts) < 3 or parts[0] != "agent" or parts[1] not in EXPORTING_PARTS:
         return
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    for node in tree.body:
-        targets = node.targets if isinstance(node, ast.Assign) else []
+    for _, targets, _ in assignments(tree):
         if any(isinstance(target, ast.Name) and target.id == "__all__" for target in targets):
             return
     yield f"{relative(path)}: a public module lists its exports in __all__"
@@ -411,15 +410,16 @@ RULES = (
     Rule(
         "STY103",
         "코어 `src`, 팩 소스",
-        "`raise ValueError`·`TypeError`·`SdkError`의 문자열 메시지가 실제 모듈 "
-        "경로(`sdk/naming.py`, `packs/ko/text.py` 등) + `: `로 시작하지 않음. `{MODULE}:`, "
-        "`{BLOCK}:`, `{module}:`, `{self.module}:`, `{policy.module}:`, `{source_file}:`, "
-        "경로 문자열 상수도 인정",
+        "`raise ValueError`·`TypeError`·`SdkError`의 첫 인자가 문자열 리터럴이나 "
+        "f-string인데 실제 모듈 경로(`sdk/naming.py`, `packs/ko/text.py` 등) + `: `로 "
+        "시작하지 않음. `{MODULE}:`, `{BLOCK}:`, `{module}:`, `{self.module}:`, "
+        "`{policy.module}:`, `{source_file}:`, 경로 문자열 상수도 인정",
     ),
     Rule(
         "STY104",
         "코어 `src`, 팩 소스",
-        "모듈이 자기 경로(`sdk/x.py: `)로 시작하는 문자열을 직접 씀. `{MODULE}`로 씀",
+        "모듈이 자기 경로(`sdk/x.py: `)로 시작하는 문자열을 직접 쓰거나(`{MODULE}`로 씀), "
+        "`MODULE` 상수의 값이 자기 경로가 아님",
     ),
     Rule(
         "STY105",

@@ -644,6 +644,10 @@ def test_an_integration_pack_may_import_any_module(monkeypatch: pytest.MonkeyPat
         ('@ko.tool(name="number.parse", key_scope="call")\ndef f(): ...', 0),
         ('ko.tool(name="number.parse", key_scope="call")(f)', 0),
         ("ko.block(role='ko.number.parse')(f)", 0),
+        ("@ko.tool\nasync def parse(): ...", 1),
+        ("ko.tool(parse)", 1),
+        ('ko.tool(key_scope="run")(parse)', 1),
+        ("async def f(ctx):\n    return await ctx.tool(parse, 1)", 0),
     ],
 )
 def test_a_pack_outside_the_integration_group_runs_each_tool_call_apart(

@@ -374,18 +374,31 @@ def io_problems(
             yield f"{where}:{node.lineno}: pack {pack} uses {node.id}; {PURE_TOOL_RULE}"
 
 
+def tool_registrations(module: ast.Module) -> Iterator[tuple[int, ast.Call | None]]:
+    """Each ``.tool`` that registers a tool: a bare decorator, or a call that is not awaited."""
+    awaited = {id(node.value) for node in ast.walk(module) if isinstance(node, ast.Await)}
+    for node in ast.walk(module):
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            for decorator in node.decorator_list:
+                if isinstance(decorator, ast.Attribute) and decorator.attr == "tool":
+                    yield decorator.lineno, None
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "tool"
+            and id(node) not in awaited
+        ):
+            yield node.lineno, node
+
+
 def tool_scope_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:
     where = relative(path)
-    for node in ast.walk(module):
-        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
-            continue
-        keywords = {keyword.arg: keyword.value for keyword in node.keywords}
-        if node.func.attr != "tool" or "name" not in keywords:
-            continue
+    for line, call in tool_registrations(module):
+        keywords = {} if call is None else {k.arg: k.value for k in call.keywords}
         scope = keywords.get("key_scope")
         if not (isinstance(scope, ast.Constant) and scope.value == "call"):
             yield (
-                f"{where}:{node.lineno}: pack {pack} registers a tool without "
+                f"{where}:{line}: pack {pack} registers a tool without "
                 f"key_scope='call'; {PURE_TOOL_RULE}"
             )
 
@@ -667,7 +680,7 @@ RULES = (
     ),
     Rule(
         "BND103",
-        "`motif.agent` 안의 층(1.1절)",
+        "`motif.agent` 안의 층(1.1절, `motif.agent` 바로 아래 파일 제외)",
         "같은 층이나 위층을 import하거나, 층이 없는 폴더가 있음(`ALLOWED_UPWARD` 제외, 지금 "
         "비어 있음)",
     ),
@@ -700,39 +713,51 @@ RULES = (
     ),
     Rule(
         "BND109",
-        "`integration` 밖의 팩, 공용 코드",
-        "도구를 `key_scope='call'` 없이 등록하거나, `PURE_STDLIB` 밖의 표준 라이브러리나 "
-        "`motif`와 자기 extra 밖의 모듈을 import하거나, 내장 `open`을 씀",
+        "팩",
+        "코어를 `contracts`·`sdk`·`blocks`·`bridge`의 Public·Extension "
+        "모듈(`motif/agent/_surface.py`)과 `app.pack`의 `Pack` 밖에서 import함. 팩 테스트는 "
+        "`motif.agent`와 `motif.agent.app.pack`도 쓸 수 있음",
     ),
     Rule(
         "BND110",
+        "`integration` 밖의 팩",
+        "도구 등록(`@….tool`, `await` 없이 부른 `….tool(...)`)에 `key_scope='call'`이 없음",
+    ),
+    Rule(
+        "BND111",
+        "`integration` 밖의 팩, 공용 코드",
+        "`PURE_STDLIB` 밖의 표준 라이브러리나, `motif`와 자기 extra의 의존성 밖의 모듈을 "
+        "import하거나, 내장 `open`을 씀",
+    ),
+    Rule(
+        "BND112",
         "공용 코드",
         "팩을 import함",
     ),
     Rule(
-        "BND111",
+        "BND113",
         "`locale` 팩",
         "`Money`를 import함",
     ),
     Rule(
-        "BND112",
+        "BND114",
         "코어, 코어 테스트, 팩, 팩 테스트, 공용 코드",
         "상대 import를 씀(ruff `TID252`를 `noqa`로 꺼도 실패)",
     ),
     Rule(
-        "BND113",
+        "BND115",
         "코어, 코어 테스트, 팩, 팩 테스트, 공용 코드",
         "실행 중 import(`import_module`, `__import__`, `pkgutil.resolve_name`, "
         "`importlib.util.find_spec`, `as`로 바꾼 이름 포함)가 정적 import와 같은 위 규칙을 "
         "어김",
     ),
     Rule(
-        "BND114",
+        "BND116",
         "코어, 팩, 팩 테스트, 공용 코드",
         "대상을 끝까지 읽을 수 없는 실행 중 import가 있음(`ALLOWED_RUN_TIME` 제외)",
     ),
     Rule(
-        "BND115",
+        "BND117",
         "모든 예외 목록",
         "대상이 사라졌거나 더는 필요 없음",
     ),

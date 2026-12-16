@@ -60,6 +60,22 @@ def test_the_repository_passes(capsys: pytest.CaptureFixture[str]) -> None:
         ("def f(*, retries=3):\n    return retries\n", "MOT103"),
         ("def f(text, *, timeout_seconds=-0.5):\n    return text\n", "MOT103"),
         ("def f(fetch):\n    return fetch(max_items=50)\n", "MOT103"),
+        ("CLIENT = Client(timeout=30)\n", "MOT103"),
+        ("class Reader:\n    client = Client(retries=3)\n", "MOT103"),
+        ("@retry(attempts=3)\ndef f():\n    return 1\n", "MOT103"),
+        (
+            "def f(state):\n    return state.kind == 'a' or state.kind in ('b', 'c')\n",
+            "MOT104",
+        ),
+        ("def f(kind):\n    return 'a' == kind or 'b' == kind or 'c' != kind\n", "MOT104"),
+        (
+            "def f(kind):\n"
+            "    match kind:\n"
+            "        case 'a' | 'b':\n            return 1\n"
+            "        case 'c':\n            return 2\n"
+            "    return 0\n",
+            "MOT104",
+        ),
         (
             "def f(last):\n"
             "    if last == 'ones':\n        return 1\n"
@@ -150,6 +166,9 @@ def test_each_shape_rule_reports_its_code(rooted: Path, source: str, code: str) 
         "def f(text, strict=False):  # noqa: MOT101 -- mirrors the service query\n"
         "    return text\n",
         "def f(a, b, c, d, e, g, h):  # noqa: PLR0913 -- mirrors the service query\n    return a\n",
+        "def f(found):\n    return 'a' in found or 'b' in found or 'c' in found\n",
+        "def f(a, b):\n    return a.kind == 'x' or b.kind == 'y' or a.name == 'z'\n",
+        "LIMIT = 3\nCLIENT = Client(timeout=LIMIT)\n",
     ],
 )
 def test_shapes_inside_the_rules_or_excused_with_a_reason_pass(rooted: Path, source: str) -> None:

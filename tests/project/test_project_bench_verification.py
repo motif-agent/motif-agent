@@ -26,3 +26,15 @@ def test_work_left_behind_fails_the_extended_benchmark() -> None:
         {"scenario": "timing", "p50_ms": 9000.0},
     ]
     assert bench_verification_extended.failures(results) == ["leaky", "stuck"]
+
+
+async def test_the_rate_limited_scenario_counts_flagged_answers_it_released(
+    monkeypatch: Any,
+) -> None:
+    async def passes_everything(self: Any, content: bytes, operation: Any) -> bytes:
+        return b'{"ok": true}'
+
+    monkeypatch.setattr(bench_verification_extended.Provider, "__call__", passes_everything)
+    measured = await bench_verification_extended.rate_limited("probe", 32, quick=True)
+    assert measured["wrong_releases"] == 32
+    assert bench_verification_extended.failures([measured]) == ["probe"]

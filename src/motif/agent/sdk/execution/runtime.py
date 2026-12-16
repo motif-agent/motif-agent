@@ -161,6 +161,7 @@ class Runtime:
         )
         self.allow_agent_cycles = require_flag(MODULE, "allow_agent_cycles", allow_agent_cycles)
         self.max_agent_depth = limits.max_agent_depth
+        self.max_release_records = limits.max_release_records
         self.max_parallel_verifications = limits.max_parallel_verifications
         self.verification_slots = SharedSlots(limits.max_verifications_in_flight)
         self.policy_scope = policy_scope
@@ -415,10 +416,10 @@ class Runtime:
         return self._security.release_basis()
 
     def release_state(self, agent_node_id: str | None = None) -> tuple[str, ReleaseBasis]:
-        basis = self._security.release_basis()
+        version, basis = self._security.release_state()
         if self._agent_scope is not None and agent_node_id is not None:
             basis = self._agent_scope.basis_for(agent_node_id)
-        return self.policy_version, basis
+        return self.policy_version if version is None else version, basis
 
     def permission_denial(self, operation: Operation) -> str | None:
         return self._security.permission_denial(operation)

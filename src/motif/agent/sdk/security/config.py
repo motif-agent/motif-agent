@@ -726,13 +726,18 @@ class _HolderRelease:
         return None if basis.denial is None else _invalid_detail(basis)
 
     def basis(self) -> ReleaseBasis:
-        denial = self.holder.denial_reason(RELEASE_ROUTE)
+        return self.state()[1]
+
+    def state(self) -> tuple[str | None, ReleaseBasis]:
+        # Why: one view, so the denial, the policy and the version label describe the same bundle.
+        view = self.holder.view()
+        denial = view.denial_reason(RELEASE_ROUTE)
         if denial is not None:
-            return ReleaseBasis(None, denial)
-        effective = self.holder.effective_policy()
+            return view.label, ReleaseBasis(None, denial)
+        effective = view.effective_policy()
         if effective is None:
-            return ReleaseBasis(None, RefusalReason.NO_POLICY_BUNDLE)
-        return release_basis_of(effective, self._registry)
+            return view.label, ReleaseBasis(None, RefusalReason.NO_POLICY_BUNDLE)
+        return view.label, release_basis_of(effective, self._registry)
 
 
 class _StaticRelease:
@@ -742,6 +747,9 @@ class _StaticRelease:
 
     def basis(self) -> ReleaseBasis:
         return self._basis
+
+    def state(self) -> tuple[str | None, ReleaseBasis]:
+        return None, self._basis
 
     def permission_denial(self, permission: Permission) -> str | None:
         return None if self._effective.permits(permission) else RefusalReason.POLICY_DENIED
@@ -937,6 +945,10 @@ class SecurityAssembly:
 
     def release_basis(self) -> ReleaseBasis:
         return self._release.basis()
+
+    def release_state(self) -> tuple[str | None, ReleaseBasis]:
+        """The policy version label (None without a holder) and the basis, read together."""
+        return self._release.state()
 
     def permission_denial(self, operation: Operation) -> str | None:
         """Why the kernel's permission rule refuses the operation, or None."""

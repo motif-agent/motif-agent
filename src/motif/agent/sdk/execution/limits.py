@@ -4,6 +4,7 @@ from motif.agent.core.assurance.receipt import DEFAULT_MAX_EVIDENCE_RECORDS
 from motif.agent.core.checks import require_count
 from motif.agent.core.mediation.kernel import DEFAULT_MAX_OUTSTANDING_PERMITS
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.execution.scopes import DEFAULT_MAX_RELEASE_RECORDS
 
 MODULE = "sdk/execution/limits.py"
 
@@ -19,6 +20,7 @@ COUNTED_LIMITS = (
     "max_agent_depth",
     "max_parallel_verifications",
     "max_verifications_in_flight",
+    "max_release_records",
 )
 
 
@@ -31,6 +33,7 @@ class RuntimeLimits:
     max_agent_depth: int = DEFAULT_MAX_AGENT_DEPTH
     max_parallel_verifications: int = DEFAULT_MAX_PARALLEL_VERIFICATIONS
     max_verifications_in_flight: int = DEFAULT_MAX_VERIFICATIONS_IN_FLIGHT
+    max_release_records: int = DEFAULT_MAX_RELEASE_RECORDS
 
     def __post_init__(self) -> None:
         for field in COUNTED_LIMITS:
@@ -47,6 +50,7 @@ __all__ = [
     "DEFAULT_CLOSING_SECONDS",
     "DEFAULT_LIMITS",
     "DEFAULT_MAX_OPEN_RUNS",
+    "DEFAULT_MAX_RELEASE_RECORDS",
     "DEFAULT_MAX_SUSPENDED_RUNS",
     "RuntimeLimits",
 ]

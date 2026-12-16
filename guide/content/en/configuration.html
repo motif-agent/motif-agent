@@ -102,6 +102,7 @@ app = App.development(runtime_options={&quot;limits&quot;: limits})</code></pre>
 <tr><th scope="row"><code>max_agent_depth</code></th><td>200</td><td>Maximum nested agent depth.</td></tr>
 <tr><th scope="row"><code>max_parallel_verifications</code></th><td>8</td><td>Concurrency within a verification batch.</td></tr>
 <tr><th scope="row"><code>max_verifications_in_flight</code></th><td>64</td><td>Concurrent verifier work across runs.</td></tr>
+<tr><th scope="row"><code>max_release_records</code></th><td>65,536</td><td>Distinct results one run or agent call decides in <code>ctx.release</code>; past it <code>ReleaseHistoryFull</code>.</td></tr>
 </tbody></table>
 <p>Permits expire after 30 seconds. The default receipt lifetime is five minutes. A release requirement can specify a shorter maximum age.</p>
 <h2 id="extras">Optional dependencies</h2>

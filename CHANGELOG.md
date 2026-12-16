@@ -1,54 +1,6 @@
 # 변경 기록
 
-## Unreleased
-
-코드 검토에서 찾은 결함을 고쳤습니다.
-
-### 호환되지 않는 변경
-
-- `require_released_returns`는 키가 문자열이 아닌 dict를 `UnreleasedReturn`으로 거부합니다. dict의 키는 호출자의 필드 이름으로 보고 검증하지 않으므로, 검증되지 않은 데이터를 키에 담지 마세요.
-- `motif-agent run --json`은 `--agent`·`--input`을 사용법 오류(종료 코드 2)로 거부합니다. 전에는 말없이 무시했습니다.
-- `xlsx`에서 기준 셀이 없는 공유 수식 셀의 수식은 `None`이 아니라 `#REF!`입니다.
-- `Recorder`는 호출 뒤의 녹화 실패를 예외로 올리지 않고 `Recorder.unrecorded`에 남기고 경고 로그를 씁니다. 녹화할 자리는 호출 전에 `reserve`로 확보하고, 자리가 없으면 호출하지 않고 `VaultCapacityExceeded`입니다.
-
-### 공개와 검증
-
-- 같은 결정 안에서는 위조·대상 불일치 같은 사유가 검증 미달(`failed:` 등)보다 앞섭니다. 전에는 사유를 이름순으로 골라 `failed:`가 `forged_receipt:`를 가렸고, `allow_unenforced_release`에서 위조 영수증이 섞인 결과가 공개될 수 있었습니다. 게이트는 사유를 종류로 분류하고, 문자열이 검증 미달인지는 `core.assurance.release.is_shortfall_reason`으로 봅니다.
-- `GuardrailVerifier`·`GroundingVerifier`는 검사할 필드가 없으면 `field_missing`으로 UNKNOWN입니다. 전에는 가드레일이 PASS했고, grounding은 judge에게 `None`을 물었습니다.
-- `@block(grants=...)`는 `BLOCK_COMPLETED`와 결과 관찰자보다 먼저 grant를 검증하고, 실패하면 `BLOCK_FAILED`로 기록합니다.
-- 기본 PII 패턴은 ASCII가 아닌 이메일 아이디(`josé@…`)를 찾고 통째로 가립니다. 카드 번호는 대시류·`/`·`_`·두세 칸 공백으로 나뉘어도 찾고, 이 구분자는 Luhn 검사를 통과해야 합니다.
-- `calculate`는 `/`·`**`와 이미 반올림된 값을 쓰는 연산만 반올림합니다. `x + 1/1`처럼 정확해야 할 덧셈은 28자리를 넘으면 거부하고, 부호 바꾸기는 정확합니다.
-- 정적 분석기는 helper의 `*args`·`**kwargs`로 넘어간 컨텍스트를 `unresolved`로 보고합니다. 전에는 아무것도 따라가지 않고 증명됐다고 했습니다.
-
-### 실행과 기록
-
-- `reconcile`은 문자열로 온 조회 결과(`"not_applied"`)도 dispatch가 끝났는지 확인합니다. 전에는 이 확인을 건너뛰어, 진행 중일 수 있는 효과를 `retry`가 다시 실행할 수 있었습니다. `LookupResult`가 아닌 답은 UNKNOWN입니다.
-- 저널의 `max_dispatch_seconds`는 NaN과 무한대를 거부합니다.
-- 정책 변경 감사 이벤트마다 그때 설치된 버전이 기록됩니다. 동기 싱크가 끊긴 동안의 변경도 모두 순서대로 기록합니다.
-- outbox 회전이 중간에 끊겨도 그 뒤에 쌓인 기록을 잃지 않습니다. offset 파일에 마지막으로 보낸 줄의 길이와 SHA-256을 함께 적고, 맞지 않으면 처음부터 보냅니다. 숫자만 적힌 이전 형식도 읽습니다.
-- 바뀐 MCP 세션에서 늦게 온 오류가 새 세션을 닫지 않습니다.
-- 다른 프로세스와 공유하는(또는 `max_dispatch_seconds`를 밝힌) 저널에 `dispatch_settled`가 없으면, 그 검사에 기대는 첫 순간에 `JournalCapabilityWarning`(`core.effects`)을 냅니다. 그런 저널에서는 진행 중인 dispatch를 끝난 것으로 보아 한 번만 실행한다는 보장이 약해집니다. 다음 메이저에서 오류로 바꿀 예정입니다.
-- 파일 저널 압축이 원본에 보관 이름을 건 뒤 교체 전에 끊기면, 다음에 열 때 그 보관 이름을 지우고 엽니다. 전에는 링크가 둘인 파일이라 손으로 지울 때까지 열리지 않았습니다.
-- `RecordVault`·`FileRecordVault.store`가 잠금 전에 실패해도 녹화 자리 예약을 돌려줍니다.
-
-- 파일 저널은 레코드를 인증하지 않는 앵커 뒤에서는 열 때 압축하지 않고, 첫 줄이 압축 snapshot인 파일을 그런 앵커 뒤에서 열지 않습니다. 전에는 위조한 snapshot 한 줄로 앵커 이전의 기록을 모두 지울 수 있었습니다.
-- 압축으로 파일을 바꾼 뒤 디렉터리 동기화나 앵커 쓰기가 실패하면 저널을 닫고 그 오류를 생성자에서 올립니다. 전에는 "파일을 그대로 뒀다"고 기록하고 닫힌 저널을 돌려줬습니다.
-
-### 브리지와 CLI
-
-- `RuleRecorder`는 늘 빈 객체였던 본문 키도 기록해, 내보낸 규칙이 그 안의 하위 키를 거부합니다. 전에는 아무 하위 키나 받았습니다.
-- `motif-agent run --json --fail-on-block`은 막힌 공개에 종료 코드 3입니다.
-- `motif-viewer` 없이 `check`·`check --static`·`run --app`을 실행하면 `pip install 'motif-agent[viewer]'`를 안내하는 사용법 오류(종료 코드 2)입니다. 전에는 `ModuleNotFoundError`로 종료 코드 1이었습니다.
-
-### 팩
-
-- 순수 팩의 I/O 검사를 닫힌 목록으로 바꿨습니다. 팩 테스트의 가드는 허용 목록(`ALLOWED_EVENTS`)에 없는 감사 이벤트를 모두 거부하고, 팩이 시작한 스레드 안의 이벤트도 팩의 것으로 봅니다. `check_boundary.py`는 순수 팩이 `PURE_STDLIB`의 표준 라이브러리, `motif`, 자기 extra의 의존성만 import하게 하고 내장 `open`을 쓰지 못하게 합니다. 전에는 두 검사가 각자 차단 목록을 들고 있어 함께 빈 곳(`posix.remove` 등)으로 파일을 지울 수 있었습니다.
-- `ja`·`zh`·`en`의 `number.extract`는 `数百`·`几千万`·`上百`·`several hundred` 같은 어림수를 읽지 않습니다. 전에는 정확한 100 등으로 읽었습니다. 단어 끝의 `数`·`上`(`人数百人`, `加上百元`) 뒤의 수는 그대로 읽습니다.
-- `ja`는 수 뒤의 `強`·`弱`를 어림으로 봅니다(`震度5弱`은 정확한 값).
-- `xlsx`는 공유 수식을 셀마다 상대 참조를 옮겨 돌려줍니다.
-- `docx`는 루비의 본문(`w:rubyBase`)을 읽고 읽는 법(`w:rt`)은 건너뜁니다.
-
-## 0.4.0 - 2026-12-11
+## 0.4.0 - 배포 전
 
 코드 검토에서 찾은 결함을 고치고, 큰 모듈을 관심사별로 나누고, 표준 블록의 인자 모양을 통일했습니다. 호환되지 않는 변경이 많아 다음 릴리스는 0.4입니다. 옮긴 import 경로는 [모듈 경로 이동](#모듈-경로-이동) 표를 보세요. 동작이 달라지는 곳을 영역별로 적습니다.
 
@@ -132,6 +84,14 @@
 - `motif/agent/_surface.py`가 공개 계층을 정합니다. Public(애플리케이션이 import하는 모듈)과 Extension(바깥 저널·싱크·디렉터리·검증기·전송이 구현하는 프로토콜)이 아닌 모듈은 Internal입니다. 공개 API 스냅샷(`tests/project/public_surface.json`)은 Public·Extension 모듈만 고정합니다(186개 중 104개). 팩은 `contracts`·`sdk`·`blocks`·`bridge`를 Public·Extension 모듈로만 import하므로 `from motif.agent.sdk.execution.runtime import Runtime` 같은 import는 `check_boundary`에서 실패합니다.
 - `JournaledBackend`는 실험 기능입니다. 만들 때 `ExperimentalWarning`(`sdk.errors`)을 내고, `MOTIF_ENV=production`에서는 `allow_experimental=True` 없이 `BackendError`입니다. 효과 저널의 복구는 그대로입니다.
 - 보안 태세(SECURE) 앱의 실행 요약은 공개한 값을 출력하지 않고 결정과 값의 타입만 적습니다.
+- `run_tool`은 출력 검사가 결과를 보류하면 `ToolRun.result`를 `None`으로 둡니다. 전에는 보류된 결과도 원래 값을 돌려줬습니다. 도구가 실행된 뒤 출력 검사가 예외를 내면 예외 대신 `outcome="withheld"`와 `check_failed` 판정을 돌려줍니다. 입력 검사가 실패하면 전처럼 도구를 실행하기 전에 예외가 납니다.
+- 프로필의 `guardrail.baseline`은 커널에서 강제됩니다. 결정적 검사(`PatternCheck`, `LengthCheck`, `deterministic = True`를 선언한 검사)는 `tool.dispatch`나 등록된 도구를 직접 부르는 경로에서도 도구 호출을 `guardrail_refused:<check_id>`로 거부합니다. 전에는 `guardrail()`과 `run_tool()` 안에서만 돌았습니다. `ModelCheck`는 전처럼 `guardrail()`과 `run_tool()`에서만 돕니다.
+- `GuardrailVerifier`의 block 판정은 `revisable=False`인 영수증을 냅니다. 이런 영수증이 있는 차원은 정책이 수정 가능으로 두어도 릴리스에서 REVISE가 아니라 BLOCK입니다.
+- 한 실행이나 에이전트 호출이 `ctx.release`로 판정한 서로 다른 결과가 `RuntimeLimits.max_release_records`(기본 65,536)에 이르면 다음 `ctx.release`는 판정하기 전에 `ReleaseHistoryFull`을 냅니다. 전에는 1,024개를 넘으면 오래된 판정을 조용히 잊어, 첫 결과를 돌려주는 에이전트를 `require_released_returns`와 백엔드가 거부했습니다. 같은 결과를 다시 공개하면 새로 세지 않습니다.
+- `require_released_returns`는 키가 문자열이 아닌 dict를 `UnreleasedReturn`으로 거부합니다. dict의 키는 호출자의 필드 이름으로 보고 검증하지 않으므로, 검증되지 않은 데이터를 키에 담지 마세요.
+- `motif-agent run --json`은 `--agent`·`--input`을 사용법 오류(종료 코드 2)로 거부합니다. 전에는 말없이 무시했습니다.
+- `xlsx`에서 기준 셀이 없는 공유 수식 셀의 수식은 `None`이 아니라 `#REF!`입니다.
+- `Recorder`는 호출 뒤의 녹화 실패를 예외로 올리지 않고 `Recorder.unrecorded`에 남기고 경고 로그를 씁니다. 녹화할 자리는 호출 전에 `reserve`로 확보하고, 자리가 없으면 호출하지 않고 `VaultCapacityExceeded`입니다.
 
 ### 모듈 경로 이동
 
@@ -171,6 +131,7 @@
 - `PrincipalContext`, `SignedDelegation`, `ServicePurpose`, `StaticDirectory.permissions_for`, `ApprovalLedger.request`는 문자열이 아닌 테넌트를 바로 `ValueError`로 거부합니다. 내부에서는 테넌트를 `TenantId`(`core.mediation.principal`)로 다룹니다.
 - `SecurityConfig.audit_principal_key`(32바이트 이상)를 주면 감사 기록의 `principal_id`를 키 지문(`hmac:v1:...`)으로 남깁니다. 보안 보고서의 감사 항목이 요청자 id를 지문으로 남기는지 그대로 남기는지 알립니다(`ProtectionFacts.audit_principals_fingerprinted`).
 - 설정만으로 판단할 수 있는 보안 검사(면제, 위임, 재생 방지, 상태 내구성, 감사 키 길이)를 `validate_settings`로 나눠 `App.secure`가 앱을 만들 때 돌립니다. 금지된 옵션이 첫 실행이 아니라 앱을 만들 때 실패합니다. 런타임은 여전히 모든 검사를 돌립니다.
+- 알려진 위험: `motif-agent[langchain]` extra와 dev 그룹이 `langchain-core → langsmith`로 설치하는 `orjson` 3.13.0에는 수정 버전이 없는 권고 4건(PYSEC-2026-4403~4406)이 있습니다. Motif는 `orjson`을 import하지 않으며, CI 감사는 이 4건만 예외로 둡니다(#26).
 
 ### 공개와 권한
 
@@ -188,6 +149,15 @@
 - `Pack.permissions()`가 팩의 도구(또는 고른 일부)를 명시적인 `Permission`으로 펼치고, `StaticDirectory.granted()`로 보안 보고서가 디렉터리가 허용한 경로 수를 셉니다.
 - `Context`, 백엔드, 도구 키, HTTP 브리지가 `Runtime`의 내부 상태(`_runs`, `_security`, `_http_providers`)를 직접 만지지 않고 `end_run`·`run_is_open`·`effect_journal_volatile`·`effect_keys_required`·`http_providers`를 씁니다. 실행을 어떻게 끝낼지는 `RunAdmission.end`가 정합니다. `runtime.py` 밖에서 이 상태를 만지면 테스트가 실패합니다.
 - 커널은 잠금 하나를 그대로 씁니다. 가드가 기다리는 동안 정책이 바뀌거나 어댑터가 바뀌면 `binding_changed`로 거부하고, permit 하나는 동시에 실행해도 한 번만 디스패치되며, 정책을 다시 읽는 중에 옛 정책의 permit이 디스패치되지 않는다는 것을 테스트로 고정했습니다.
+- `VerificationResult`와 `Receipt`에 `revisable`(기본 `True`)이 생겼습니다. `revisable=False`는 서명에 들어가 바꿀 수 없습니다. 기본값인 영수증의 서명 바이트는 그대로입니다.
+- `Setting`은 `enforce=`로 프로필 값을 커널의 페이로드 가드로 만들 수 있습니다.
+- 공개 판정의 정책과 정책 버전을 `PolicyHolder.view()` 한 번으로 읽습니다. 전에는 거부 사유와 유효 정책을 따로 읽어, 사이에 번들이 폐기되거나 만료되면 `bundle_revoked`·`bundle_expired` 대신 `no_policy_bundle`로 막았습니다.
+- 같은 결정 안에서는 위조·대상 불일치 같은 사유가 검증 미달(`failed:` 등)보다 앞섭니다. 전에는 사유를 이름순으로 골라 `failed:`가 `forged_receipt:`를 가렸고, `allow_unenforced_release`에서 위조 영수증이 섞인 결과가 공개될 수 있었습니다. 게이트는 사유를 종류로 분류하고, 문자열이 검증 미달인지는 `core.assurance.release.is_shortfall_reason`으로 봅니다.
+- `GuardrailVerifier`·`GroundingVerifier`는 검사할 필드가 없으면 `field_missing`으로 UNKNOWN입니다. 전에는 가드레일이 PASS했고, grounding은 judge에게 `None`을 물었습니다.
+- `@block(grants=...)`는 `BLOCK_COMPLETED`와 결과 관찰자보다 먼저 grant를 검증하고, 실패하면 `BLOCK_FAILED`로 기록합니다.
+- 기본 PII 패턴은 ASCII가 아닌 이메일 아이디(`josé@…`)를 찾고 통째로 가립니다. 카드 번호는 대시류·`/`·`_`·두세 칸 공백으로 나뉘어도 찾고, 이 구분자는 Luhn 검사를 통과해야 합니다.
+- `calculate`는 `/`·`**`와 이미 반올림된 값을 쓰는 연산만 반올림합니다. `x + 1/1`처럼 정확해야 할 덧셈은 28자리를 넘으면 거부하고, 부호 바꾸기는 정확합니다.
+- 정적 분석기는 helper의 `*args`·`**kwargs`로 넘어간 컨텍스트를 `unresolved`로 보고합니다. 전에는 아무것도 따라가지 않고 증명됐다고 했습니다.
 
 ### 실행과 종료
 
@@ -206,6 +176,12 @@
 - `ManagedEffect.retry`는 기록이 없는 효과를 `RetryNotSafe`로 거부합니다. `InMemoryJournal`은 run의 정산된 호출을 버릴 때 아직 열린 재시도 세대의 원래 기록을 지우지 않습니다.
 - 효과 저널은 `durable`로 재시작 뒤에도 효과를 지키는지 밝힙니다(`InMemoryJournal`은 `False`, `FileEffectJournal`·`PostgresEffectJournal`은 `True`). 밝히지 않은 저널은 전처럼 영속 저널로 봅니다.
 - `Runtime`의 `require_released_returns`·`allow_agent_cycles`에 bool이 아닌 값을 주면 `ValueError`, `RuntimeLimits`는 bool 값을 거부합니다. `SecurityConfigurationError`, `StreamError`, `RemoteContractViolation`은 `SdkError`의 하위 클래스입니다.
+- 백엔드는 에이전트가 돌려준 보류 결과가 이 실행의 판정이면 마지막 공개가 아니어도 그 결과로 실행 상태를 정합니다. 전에는 외부 결과로 보고 실패시켰습니다.
+- `ExecutionRequest`·`ExecutionResult`·`AgentRegistry` 등 `sdk/execution/_records.py`의 오류 메시지는 `sdk/execution/_records.py:`로 시작합니다. 전에는 `sdk/execution/backend.py:`였습니다.
+- 감사 싱크와 오프로드 스레드가 fork 전 `QUIESCE_SECONDS` 안에 작업을 멈추지 못하면 stderr에 한 줄을 쓰고 `Quiesce.unquiesced_forks`를 셉니다. 전에는 아무 흔적 없이 fork했습니다.
+- `reconcile`은 문자열로 온 조회 결과(`"not_applied"`)도 dispatch가 끝났는지 확인합니다. 전에는 이 확인을 건너뛰어, 진행 중일 수 있는 효과를 `retry`가 다시 실행할 수 있었습니다. `LookupResult`가 아닌 답은 UNKNOWN입니다.
+- 저널의 `max_dispatch_seconds`는 NaN과 무한대를 거부합니다.
+- 다른 프로세스와 공유하는(또는 `max_dispatch_seconds`를 밝힌) 저널에 `dispatch_settled`가 없으면, 그 검사에 기대는 첫 순간에 `JournalCapabilityWarning`(`core.effects`)을 냅니다. 그런 저널에서는 진행 중인 dispatch를 끝난 것으로 보아 한 번만 실행한다는 보장이 약해집니다. 다음 메이저에서 오류로 바꿀 예정입니다.
 
 ### 기록과 저장
 
@@ -216,6 +192,14 @@
 - `FileRecordVault`는 목록을 읽은 뒤 지워진 녹화를 없는 것으로 봅니다. 감사 아웃박스는 다 보낸 로그를 비우고 동기화한 뒤 오프셋을 0으로 적습니다.
 - MCP 도구 스키마의 지문을 정규 JSON으로 만듭니다. `PostgresEffectJournal`에 `statement_timeout_seconds`를 더했습니다.
 - 지속 효과 저널도 끝난 실행의 정산된 호출별 효과를 잊습니다. `PostgresEffectJournal`은 실행마다 시작한 호출 id를 기억해 기본 키로 지우고, 지우기는 저널의 직렬 스레드에서 돌아 이벤트 루프를 막지 않습니다. `FileEffectJournal`은 열 때 끝난 실행의 정산된 효과를 버리고 해시 사슬을 잇는 스냅샷 레코드 하나로 파일을 바꿉니다. 옛 파일은 `<이름>.<번호>.archive`로 남으니 보존 기간에 맞춰 직접 지워야 합니다.
+- 비동기 감사 싱크에서 정책 버전을 여러 번 바꾼 뒤 기록하면 모든 `policy.changed` 이벤트의 `policy_version`이 마지막 버전이었습니다. 이제 각 이벤트가 그 변경으로 바뀐 버전을 적고, 동기 싱크와 같은 이벤트를 남깁니다.
+- 동기 감사 싱크가 끊긴 동안 정책을 여러 번 바꾸면 마지막 변경만 남았습니다. 이제 비동기 싱크와 같은 대기열에 쌓아 모든 변경을 순서대로 기록합니다.
+- outbox 회전이 중간에 끊겨도 그 뒤에 쌓인 기록을 잃지 않습니다. offset 파일에 마지막으로 보낸 줄의 길이와 SHA-256을 함께 적고, 맞지 않으면 처음부터 보냅니다. 숫자만 적힌 이전 형식도 읽습니다.
+- 바뀐 MCP 세션에서 늦게 온 오류가 새 세션을 닫지 않습니다.
+- 파일 저널 압축이 원본에 보관 이름을 건 뒤 교체 전에 끊기면, 다음에 열 때 그 보관 이름을 지우고 엽니다. 전에는 링크가 둘인 파일이라 손으로 지울 때까지 열리지 않았습니다.
+- `RecordVault`·`FileRecordVault.store`가 잠금 전에 실패해도 녹화 자리 예약을 돌려줍니다.
+- 파일 저널은 레코드를 인증하지 않는 앵커 뒤에서는 열 때 압축하지 않고, 첫 줄이 압축 snapshot인 파일을 그런 앵커 뒤에서 열지 않습니다. 전에는 위조한 snapshot 한 줄로 앵커 이전의 기록을 모두 지울 수 있었습니다.
+- 압축으로 파일을 바꾼 뒤 디렉터리 동기화나 앵커 쓰기가 실패하면 저널을 닫고 그 오류를 생성자에서 올립니다. 전에는 "파일을 그대로 뒀다"고 기록하고 닫힌 저널을 돌려줬습니다.
 
 ### 브리지와 CLI
 
@@ -234,6 +218,9 @@
 - OpenAI Agents SDK 브리지 `bridge/openai_agents.py`를 더했습니다. `function_tools(ctx, tools)`는 등록한 도구를 `ctx.call`로 실행하는 `FunctionTool`로 만들고, `run_config(ctx, model)`은 모든 에이전트의 모델 호출을 등록된 `openai` 공급자로 보내며 중재되지 않는 추적 내보내기를 끕니다(`agents_model`로 모델만 만들 수도 있습니다). 중재가 거부한 도구 호출은 실행을 실패시킵니다.
 - pydantic-ai 브리지 `bridge/pydantic_ai.py`와 extra `pydantic-ai`를 더했습니다. `pydantic_tools(ctx, tools)`는 등록한 도구를 `ctx.call`로 실행하는 pydantic-ai `Tool`로 만들고, `openai_provider(ctx)`는 등록된 공급자의 중재 클라이언트를 쓰는 `OpenAIProvider`를 만듭니다. `claude_tools`와 두 브리지는 도구 이름·설명·스키마를 `bridge/tools.described_tools` 하나로 만듭니다.
 - `motif-agent check --static`이 각 에이전트의 소스를 런타임의 분석 설정으로 정적 분석합니다. 결과는 error(위반), unknown(판단 불가), warning(미룸), ok(증명)로 적고, error가 있을 때만 종료 코드 4입니다. JSON 출력에 `static` 키가 붙습니다. 개발용 조언이며 런타임 검사를 대신하지 않습니다.
+- `RuleRecorder`는 늘 빈 객체였던 본문 키도 기록해, 내보낸 규칙이 그 안의 하위 키를 거부합니다. 전에는 아무 하위 키나 받았습니다.
+- `motif-agent run --json --fail-on-block`은 막힌 공개에 종료 코드 3입니다.
+- `motif-viewer` 없이 `check`·`check --static`·`run --app`을 실행하면 `pip install 'motif-agent[viewer]'`를 안내하는 사용법 오류(종료 코드 2)입니다. 전에는 `ModuleNotFoundError`로 종료 코드 1이었습니다.
 
 ### 팩
 
@@ -278,6 +265,11 @@
 - `docs/packs.md`·`docs/packs.ko.md`의 상한을 바로잡았습니다. PDF의 32 MiB·2,000페이지는 팩의 함수와 도구의 상한이고 `document.parse`는 원본 4 MiB·100페이지·페이지당 100,000자입니다. `hwpx`·`xlsx`·`docx`·`pptx`의 압축 파일 상한(32 MiB, 항목 4,096개, 부분 16 MiB, 풀어낸 전체 64 MiB, XML 요소 500,000개)을 적고, `pptx` 발표자 노트는 `notes=True`(도구는 늘)일 때 읽는다고 고쳤습니다.
 - 통합 그룹 밖의 팩은 `key_scope='call'`을 선언하고 파일·네트워크·프로세스 모듈을 import하지 않습니다(`check_boundary`가 검사). 팩 테스트는 팩 코드의 그런 접근을 거부하는 audit hook 아래에서 돕니다.
 - 표준 블록의 역할·모듈·이름을 `blocks/standard.py` 표 하나에 적었습니다. 팩 로더는 이 표로 예약된 이름을 확인해 블록 모듈을 90여 개 대신 3개만 불러오고, `blocks/catalog.py`도 같은 표로 블록을 불러오며 역할이 다른 항목을 거부합니다.
+- 순수 팩의 I/O 검사를 닫힌 목록으로 바꿨습니다. 팩 테스트의 가드는 허용 목록(`ALLOWED_EVENTS`)에 없는 감사 이벤트를 모두 거부하고, 팩이 시작한 스레드 안의 이벤트도 팩의 것으로 봅니다. `check_boundary.py`는 순수 팩이 `PURE_STDLIB`의 표준 라이브러리, `motif`, 자기 extra의 의존성만 import하게 하고 내장 `open`을 쓰지 못하게 합니다. 전에는 두 검사가 각자 차단 목록을 들고 있어 함께 빈 곳(`posix.remove` 등)으로 파일을 지울 수 있었습니다.
+- `ja`·`zh`·`en`의 `number.extract`는 `数百`·`几千万`·`上百`·`several hundred` 같은 어림수를 읽지 않습니다. 전에는 정확한 100 등으로 읽었습니다. 단어 끝의 `数`·`上`(`人数百人`, `加上百元`) 뒤의 수는 그대로 읽습니다.
+- `ja`는 수 뒤의 `強`·`弱`를 어림으로 봅니다(`震度5弱`은 정확한 값).
+- `xlsx`는 공유 수식을 셀마다 상대 참조를 옮겨 돌려줍니다.
+- `docx`는 루비의 본문(`w:rubyBase`)을 읽고 읽는 법(`w:rt`)은 건너뜁니다.
 
 ## 0.3.0 - 2026-12-09
 

@@ -10,7 +10,15 @@ from motif.agent.contracts.number import MAX_DIGITS, PRECISION, normalize, searc
 from motif.packs._shared.digits import ascii_digits
 from motif.packs._shared.limits import running_text, value_text
 from motif.packs._shared.text import one_of
-from motif.packs.ja._kanji import ARABIC, BIG_UNITS, DIGITS, KANJI, Misfit, Unreadable
+from motif.packs.ja._kanji import (
+    ARABIC,
+    BIG_UNITS,
+    DIGITS,
+    KANJI,
+    SMALL_UNITS,
+    Misfit,
+    Unreadable,
+)
 from motif.packs.ja._kanji import read as read_kanji
 
 MODULE = "packs/ja/number.py"
@@ -24,7 +32,10 @@ ABOUT = "余"
 ROUGHLY = "約"
 WORDS_BEFORE = ("おおよそ", "およそ", "凡そ", "大体", "だいたい", "概ね", "おおむね", "ほぼ")
 APPROXIMATE = (*WORDS_BEFORE, ROUGHLY)
-APPROXIMATE_AFTER = ("余り", "あまり", "前後", "程度", "ほど", "くらい", "ぐらい", "余")
+APPROXIMATE_AFTER = ("余り", "あまり", "前後", "程度", "ほど", "くらい", "ぐらい", "余", "強", "弱")
+LEVEL_GRADES = ("強", "弱")
+GRADED_LEVELS = ("震度",)
+GRADE_WINDOW = len(GRADED_LEVELS[0]) + 1
 AGREEMENT_FIRST = "予契節規要制集婚公条誓解確特違盟先成協密締旧新"
 APPROXIMATE_BEFORE = re.compile(
     rf"(?:{one_of(WORDS_BEFORE)}|(?<![{AGREEMENT_FIRST}]){ROUGHLY})\s?$"
@@ -78,6 +89,12 @@ COUNTERS = (
     "世帯",
 )
 ORDINAL = "第"
+VAGUE_COUNT = "数何幾"
+VAGUE_PRECEDED_BY = f"約{KANJI}"
+VAGUE = re.compile(
+    rf"(?:^|(?<=[^\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff])|(?<=[{VAGUE_PRECEDED_BY}]))"
+    rf"[{VAGUE_COUNT}][{''.join((*SMALL_UNITS, *BIG_UNITS))}]"
+)
 HEDGE_AFTER_COUNTER = re.compile(rf"\s?(?:{one_of(COUNTERS)})(?:{one_of(APPROXIMATE_AFTER)})")
 
 
@@ -131,9 +148,17 @@ def _counted(plain: str, end: int) -> bool:
     return plain.startswith(COUNTERS, end + 1 if plain[end : end + 1] == ABOUT else end)
 
 
-def _hedged_after(plain: str, end: int) -> bool:
+def _hedged_after(plain: str, start: int, end: int) -> bool:
     """Whether 程度 or 余り follows the number, directly or after its counter."""
+    graded = plain[max(0, start - GRADE_WINDOW) : start].rstrip().endswith(GRADED_LEVELS)
+    if graded and plain.startswith(LEVEL_GRADES, end):
+        return False
     return plain.startswith(APPROXIMATE_AFTER, end) or bool(HEDGE_AFTER_COUNTER.match(plain, end))
+
+
+def _vague(plain: str, start: int) -> bool:
+    """数百, 何千 or 百数十 hedge the count; 数 ending a word (人数百人, 変数十個) does not."""
+    return start > 0 and VAGUE.match(plain, start - 1) is not None
 
 
 def _numbered(plain: str, start: int) -> bool:
@@ -163,19 +188,19 @@ def _reading(text: str, plain: str, match: re.Match[str]) -> ParsedNumber | None
         if sign is not None:
             start, value = sign.start(), -value
         approximate = search(APPROXIMATE_BEFORE, plain, start, window=WINDOW)
-        exact = not (approximate or about or _hedged_after(plain, end))
+        exact = not (approximate or about or _hedged_after(plain, start, end))
         return ParsedNumber(normalize(value), exact, text[start:end], start, end)
     return None
 
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
-    """Find numbers in running text; kanji alone needs a counter such as 人 or 円; 第 marks none."""
+    """Find numbers in running text; kanji alone needs a counter (人); 第 or 数百 mark none."""
     text = running_text(MODULE, "text", text)
     plain = ascii_digits(text).translate(PUNCTUATION)
     found: list[ParsedNumber] = []
     with localcontext(prec=PRECISION):
         for match in CANDIDATE.finditer(plain):
-            if _numbered(plain, match.start()):
+            if _numbered(plain, match.start()) or _vague(plain, match.start()):
                 continue
             reading = _reading(text, plain, match)
             if reading is not None:

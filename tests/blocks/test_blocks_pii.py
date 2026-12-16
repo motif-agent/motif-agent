@@ -21,6 +21,12 @@ def masked(text: str) -> str:
         ("3782 ", ""),
         ("3782.", ""),
         ("1234-567890-", ""),
+        ("é", ""),
+        ("é.", "é@"),
+        ("1234 \u2013 ", ""),
+        ("1234  /  ", ""),
+        ("1234   ", ""),
+        ("4111_", ""),
     ],
 )
 def test_default_patterns_scan_a_long_blob_in_linear_time(piece: str, prefix: str) -> None:
@@ -36,7 +42,7 @@ def test_default_patterns_scan_a_long_blob_in_linear_time(piece: str, prefix: st
         ("a@b.co", "[email]"),
         ("user.name+tag@example.co.kr", "[email]"),
         ("메일은 hong@example.com 입니다", "메일은 [email] 입니다"),
-        ("홍길동hong@example.com", "홍길동[email]"),
+        ("홍길동hong@example.com", "[email]"),
         ("<hong@example.com>", "<[email]>"),
         ("(hong@example.com),", "([email]),"),
         ("mailto:hong@example.com", "mailto:[email]"),
@@ -99,6 +105,45 @@ def test_the_default_card_pattern_follows_groupings_and_the_luhn_check_not_issue
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
+        ("mail josé@example.com now", "mail [email] now"),
+        ("mail jöhn.smith@example.com", "mail [email]"),
+        ("mail jo\u0308hn.smith@example.com", "mail [email]"),
+        ("홍길동@example.co.kr", "[email]"),
+        ("Ünïcödé.ñame+tag@example.org,", "[email],"),
+    ],
+)
+def test_the_default_email_pattern_masks_a_whole_unicode_local_part(
+    text: str, expected: str
+) -> None:
+    assert masked(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("card 4111  1111 1111 1111", "card [card_number]"),
+        ("card 4111\u20131111\u20131111\u20131111", "card [card_number]"),
+        ("card 4111\u20141111\u20141111\u20141111", "card [card_number]"),
+        ("card 4111 - 1111 - 1111 - 1111", "card [card_number]"),
+        ("card 4111/1111/1111/1111", "card [card_number]"),
+        ("card 4111_1111_1111_1111", "card [card_number]"),
+        ("card 3782\u2013822463\u201310005", "card [card_number]"),
+        ("card 1234/5678/9012/3456", "card 1234/5678/9012/3456"),
+        ("card 1234  5678  9012  3456", "card 1234  5678  9012  3456"),
+        ("card 1234_5678_9012_3456", "card 1234_5678_9012_3456"),
+        ("card 4111    1111 1111 1111", "card 4111    1111 1111 1111"),
+        ("card 4111 -- 1111 -- 1111 -- 1111", "card 4111 -- 1111 -- 1111 -- 1111"),
+    ],
+)
+def test_the_default_card_pattern_accepts_other_separators_when_luhn_passes(
+    text: str, expected: str
+) -> None:
+    assert masked(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
         ("code 123-4567 end", "code [code] end"),
         ("code １２３-４５６７ end", "code [code] end"),
         ("code ١٢٣-٤٥٦٧ end", "code [code] end"),
@@ -118,3 +163,16 @@ def test_the_luhn_check_applies_only_to_the_card_number_kind() -> None:
         pii.PiiFinding("barcode", 0, 13),
     )
     assert pii.detect("8801043014809", {"card_number": (r"[0-9]{13}",)}) == ()
+
+
+@pytest.mark.parametrize(
+    ("pattern", "text", "span"),
+    [
+        (r"[0-9]{4}\*{8}[0-9]{4}", "paid with 4111********1234 today", (10, 26)),
+        (r"card no\. [0-9]{4}(?:\s[0-9]{4}){3}", "card no. 4111 1111 1111 1112", (0, 28)),
+    ],
+)
+def test_a_custom_card_pattern_with_other_text_needs_no_luhn_check(
+    pattern: str, text: str, span: tuple[int, int]
+) -> None:
+    assert pii.detect(text, {"card_number": (pattern,)}) == (pii.PiiFinding("card_number", *span),)

@@ -367,3 +367,40 @@ def test_extract_skips_a_number_too_large_for_its_place(text: str) -> None:
 
 def test_extract_keeps_a_number_that_fits_after_its_unit() -> None:
     assert found("价格1万5000元") == [("1万5000", "15000", True)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["几百人参加", "几千万元的损失", "数十万元", "上百人", "上万人", "数百人", "几万人", "十几人"],
+)
+def test_a_vague_count_such_as_jibai_is_not_read_as_a_number(text: str) -> None:
+    assert number.extract(text) == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("数据显示三百人", [("三百", "300", True)]), ("加上十个", [("十", "10", True)])],
+)
+def test_a_count_near_the_hanzi_for_several_is_still_read(
+    text: str, expected: list[tuple[str, str, bool]]
+) -> None:
+    assert found(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("加上百元", "100"),
+        ("马上千人报名", "1000"),
+        ("总数百个", "100"),
+        ("以上千元", "1000"),
+        ("函数十个", "10"),
+    ],
+)
+def test_extract_reads_a_count_after_a_word_ending_in_shu_or_shang(text: str, value: str) -> None:
+    assert [(str(item.value), item.exact) for item in number.extract(text)] == [(value, True)]
+
+
+@pytest.mark.parametrize("text", ["有上百人", "成千上万人", "约数百人"])
+def test_extract_skips_a_vague_count_after_a_hedge(text: str) -> None:
+    assert [item for item in number.extract(text) if item.value >= 100] == []

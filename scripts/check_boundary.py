@@ -5,6 +5,7 @@ import importlib
 import importlib.util
 import re
 import sys
+import tomllib
 import unicodedata
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
@@ -40,32 +41,44 @@ RUN_TIME_RULE = (
     "so the boundary rules can check it"
 )
 IO_GROUP = "integration"
-IO_MODULES = frozenset(
+# Why: closed world; a pure pack imports from the standard library only these modules or names.
+# What they could still reach at run time, pack_io_guard refuses in the pack tests.
+PURE_STDLIB = frozenset(
     {
-        "aiohttp",
-        "ftplib",
-        "glob",
-        "http",
-        "httpx",
-        "mmap",
-        "os",
-        "pathlib",
-        "requests",
-        "shutil",
-        "smtplib",
-        "socket",
-        "sqlite3",
-        "ssl",
-        "subprocess",
-        "tempfile",
-        "urllib",
-        "urllib3",
+        "asyncio",
+        "base64",
+        "calendar",
+        "collections",
+        "concurrent.futures.Executor",
+        "contextlib",
+        "dataclasses",
+        "datetime",
+        "decimal",
+        "enum",
+        "functools",
+        "io.BytesIO",
+        "itertools",
+        "lzma",
+        "posixpath",
+        "re",
+        "string",
+        "struct",
+        "types",
+        "typing",
+        "unicodedata",
+        "urllib.parse",
+        "xml.etree.ElementTree",
+        "xml.parsers.expat",
+        "zipfile",
+        "zlib",
     }
 )
-PURE_SUBMODULES = frozenset({"urllib.parse"})
+# Why: a built-in that opens a file needs no import; handed to a thread, no pack frame calls it.
+IO_BUILTINS = frozenset({"open"})
+REQUIREMENT = re.compile(r"[A-Za-z0-9._-]+")
 PURE_TOOL_RULE = (
     "a pack outside the integration group computes from its arguments only: its tools "
-    "declare key_scope='call' and it opens no file, socket or process"
+    "declare key_scope='call', and besides motif it imports only PURE_STDLIB and its own extra"
 )
 LAYERS = {
     "language": 1,
@@ -335,17 +348,29 @@ def pack_part_problems(path: Path, module: ast.Module, pack: str, *, tests: bool
             yield f"{where}:{loading.line}: pack {pack} imports {name}{RUN_TIME}; {rule}"
 
 
-def io_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:
+def dependencies(project: PackProject) -> frozenset[str]:
+    """The import names of the requirements in the pack's extra of motif-agent."""
+    extras = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    listed = extras["optional-dependencies"].get(project.name, [])
+    return frozenset(
+        found.group().lower().replace("-", "_")
+        for item in listed
+        if (found := REQUIREMENT.match(item))
+    )
+
+
+def io_problems(
+    path: Path, module: ast.Module, pack: str, *, allowed: frozenset[str] = frozenset()
+) -> Iterator[str]:
     where = relative(path)
     for line, name, how in imported(module):
         parts = name.split(".")
         dotted = {".".join(parts[: end + 1]) for end in range(len(parts))}
-        if parts[0] in IO_MODULES and not dotted & PURE_SUBMODULES:
+        if parts[0] != "motif" and not dotted & (PURE_STDLIB | allowed):
             yield f"{where}:{line}: pack {pack} imports {name}{how}; {PURE_TOOL_RULE}"
     for node in ast.walk(module):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-            if node.func.id == "open":
-                yield f"{where}:{node.lineno}: pack {pack} calls open(); {PURE_TOOL_RULE}"
+        if isinstance(node, ast.Name) and node.id in IO_BUILTINS:
+            yield f"{where}:{node.lineno}: pack {pack} uses {node.id}; {PURE_TOOL_RULE}"
 
 
 def tool_scope_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:
@@ -599,7 +624,7 @@ def problems() -> list[str]:
             if project.group == "locale":
                 found += locale_problems(path, module)
             if project.group != IO_GROUP:
-                found += io_problems(path, module, project.name)
+                found += io_problems(path, module, project.name, allowed=dependencies(project))
                 found += tool_scope_problems(path, module, project.name)
         for path, module in modules(project.tests):
             found += pack_module_problems(path, module)
@@ -635,7 +660,7 @@ def main() -> int:
         print("ok  core tests import no pack; packs import only lower layers they depend on")
         print("ok  packs import the core only from its Public and Extension modules and app.pack")
         print("ok  each part of motif.agent imports only lower parts")
-        print("ok  packs outside the integration group declare key_scope='call' and do no I/O")
+        print("ok  packs outside the integration group declare key_scope='call', import no I/O")
         print("ok  imports are absolute, and each run-time import names its module")
         for where, allowed in {**ALLOWED, **ALLOWED_TESTS, **ALLOWED_RUN_TIME}.items():
             print(f"    allowed: {where}: {allowed.reason}")

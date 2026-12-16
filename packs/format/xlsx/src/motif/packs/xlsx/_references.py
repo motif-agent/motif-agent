@@ -32,16 +32,22 @@ def name(row: int, column: int) -> str:
     return f"{letters(column)}{row}"
 
 
+def column(text: str) -> int:
+    """The 1-based column a run of letters names, such as 28 for ``AB``."""
+    found = 0
+    for letter in text.upper():
+        found = found * ALPHABET + ord(letter) - ord("A") + 1
+    return found
+
+
 def position(reference: str, where: str) -> tuple[int, int]:
     """The 1-based (row, column) of an A1 reference inside Excel's grid."""
     match = REFERENCE.fullmatch(reference)
-    column = 0
-    for letter in match[1].upper() if match else "":
-        column = column * ALPHABET + ord(letter) - ord("A") + 1
+    across = column(match[1]) if match else 0
     row = int(match[2]) if match else 0
-    if not 1 <= row <= MAX_ROWS or not 1 <= column <= MAX_COLUMNS:
+    if not 1 <= row <= MAX_ROWS or not 1 <= across <= MAX_COLUMNS:
         raise ValueError(f"{MODULE}: {where}: {reference!r} is not a cell reference")
-    return row, column
+    return row, across
 
 
 def area(text: str, where: str) -> Area:

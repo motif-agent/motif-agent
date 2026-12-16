@@ -159,3 +159,49 @@ def test_found_numbers_keep_their_place_in_the_original_text() -> None:
         "start": 2,
         "end": 7,
     }
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["数百人が集まった", "数千万円の損失", "数十万円", "何百人も", "幾千人", "百数十人", "十数人"],
+)
+def test_a_vague_count_such_as_suuhyaku_is_not_read_as_a_number(text: str) -> None:
+    assert number.extract(text) == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "value"), [("数字は三百人", "300"), ("変数3個", "3"), ("数十人と30人", "30")]
+)
+def test_a_count_near_the_kanji_for_several_is_still_read(text: str, value: str) -> None:
+    assert [(str(item.value), item.exact) for item in number.extract(text)] == [(value, True)]
+
+
+@pytest.mark.parametrize(
+    ("text", "value"), [("5千万円強", "50000000"), ("100人強", "100"), ("3割弱", "3")]
+)
+def test_kyou_and_jaku_after_a_number_make_it_inexact(text: str, value: str) -> None:
+    assert [(str(item.value), item.exact) for item in number.extract(text)] == [(value, False)]
+    assert number.parse(text.replace("円", "").replace("人", "").replace("割", "")).exact is False
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("点数百点を取った", "100"),
+        ("件数千件", "1000"),
+        ("変数十個", "10"),
+        ("参加人数百人", "100"),
+    ],
+)
+def test_extract_reads_a_count_after_a_word_ending_in_su(text: str, value: str) -> None:
+    assert [(str(item.value), item.exact) for item in number.extract(text)] == [(value, True)]
+
+
+@pytest.mark.parametrize("text", ["約数百人", "、数百人", "人が数千人"])
+def test_extract_skips_a_vague_count_after_a_hedge_or_kana(text: str) -> None:
+    assert [item for item in number.extract(text) if item.value >= 100] == []
+
+
+@pytest.mark.parametrize("text", ["震度5弱の地震", "震度 6強"])
+def test_extract_keeps_a_seismic_grade_exact(text: str) -> None:
+    assert all(item.exact for item in number.extract(text))

@@ -1,3 +1,4 @@
+import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
@@ -77,9 +78,9 @@ def dispatch_limit_of(journal: object) -> float | None:
     limit = getattr(journal, "max_dispatch_seconds", None)
     if limit is None:
         return None
-    if isinstance(limit, bool) or not isinstance(limit, int | float) or limit <= 0:
+    if isinstance(limit, bool) or not isinstance(limit, int | float) or not 0 < limit < math.inf:
         raise ValueError(
-            f"{MODULE}: max_dispatch_seconds: the journal must declare a positive number"
+            f"{MODULE}: max_dispatch_seconds: the journal must declare a positive finite number"
         )
     return float(limit)
 

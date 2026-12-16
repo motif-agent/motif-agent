@@ -237,6 +237,19 @@ async def test_guardrail_verifier_maps_decisions_to_verdicts() -> None:
 
 
 @pytest.mark.parametrize(
+    "subject",
+    ["010-1234-5678", {"answr": "010-1234-5678"}, {"other": {"answer": "x"}}, None],
+)
+async def test_guardrail_verifier_is_unknown_when_the_field_is_missing(subject: Any) -> None:
+    verifier = GuardrailVerifier("blocks.guard", [PHONE], field="answer")
+    result = await verified(verifier, subject)
+    assert result.verdict is Verdict.UNKNOWN
+    assert [(item.code, item.target) for item in result.diagnostics] == [
+        ("field_missing", "answer")
+    ]
+
+
+@pytest.mark.parametrize(
     ("text", "decision"),
     [("stupid", ReleaseDecision.REVISE), ("010-1234-5678", ReleaseDecision.BLOCK)],
 )

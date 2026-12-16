@@ -333,6 +333,10 @@ def _wrap_block[**P, R](
         try:
             with scoped._trace_scope(operation_id):
                 result = await function(scoped, *args, **kwargs)
+                for dimension in grants:
+                    verdict, codes = await scoped._verify_with_codes(dimension, result)
+                    if verdict is not Verdict.PASS:
+                        raise VerificationFailed(dimension, verdict, codes)
         except BaseException as error:
             await scoped._audit_failed(error, attributes={**attributes, **annotations}, **unit)
             raise
@@ -340,10 +344,6 @@ def _wrap_block[**P, R](
             AuditEventType.BLOCK_COMPLETED, attributes={**attributes, **annotations}, **unit
         )
         scoped._observe_result(ResultKind.BLOCK, result, **unit)
-        for dimension in grants:
-            verdict, codes = await scoped._verify_with_codes(dimension, result)
-            if verdict is not Verdict.PASS:
-                raise VerificationFailed(dimension, verdict, codes)
         return result
 
     _mark(

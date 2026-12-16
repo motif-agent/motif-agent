@@ -39,6 +39,8 @@ SIGN_BEFORE = re.compile(
 PRONOUN_BEFORE = re.compile(
     r"(?:\b(?:the|this|that|no|any|every|each|which|some)\s+|\bno-)$", re.IGNORECASE
 )
+VAGUE_BEFORE = re.compile(r"\b(?:several|few|couple(?:\s+of)?)\s+$", re.IGNORECASE)
+SCALE_WORDS = frozenset({HUNDRED, *SCALES})
 ORDINAL_AFTER = re.compile(
     r"-(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth"
     r"|(?:thir|four|fif|six|seven|eigh|nine)teenth|(?:twen|thir|for|fif|six|seven|eigh|nine)tieth"
@@ -199,7 +201,7 @@ def _reading(
 
 
 def extract(text: str) -> tuple[ParsedNumber, ...]:
-    """Find numbers in running text; a pronoun ``one`` (the one, no one) is skipped."""
+    """Find numbers in running text; pronoun ``one`` and vague ``several hundred`` are skipped."""
     text = running_text(MODULE, "text", text)
     text = ascii_digits(text)
     found: list[ParsedNumber] = []
@@ -217,6 +219,8 @@ def extract(text: str) -> tuple[ParsedNumber, ...]:
                 index += longest
                 pronoun = longest == 1 and words[index - 1] == "one"
                 if pronoun and search(PRONOUN_BEFORE, text, start):
+                    continue
+                if words[index - longest] in SCALE_WORDS and search(VAGUE_BEFORE, text, start):
                     continue
                 after = found[-1].end if found else None
                 reading = _reading(text, (start, stop), value, after)

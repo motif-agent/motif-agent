@@ -325,3 +325,31 @@ def test_full_width_digits_are_read_and_other_scripts_are_refused() -> None:
         ValueError, match=r"^packs/en/number.py: text: '٣ million' is not an English"
     ):
         number.parse("٣ million")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "several hundred people",
+        "a few thousand dollars",
+        "a couple hundred",
+        "a couple of million",
+        "Several hundred thousand",
+    ],
+)
+def test_a_vague_count_such_as_several_hundred_is_not_read_as_a_number(text: str) -> None:
+    assert found(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("a few 300 people", [("300", "300", True)]),
+        ("a hundred people", [("a hundred", "100", True)]),
+        ("few, three hundred", [("three hundred", "300", True)]),
+    ],
+)
+def test_a_count_after_few_is_read_when_it_is_not_a_bare_scale(
+    text: str, expected: list[tuple[str, str, bool]]
+) -> None:
+    assert found(text) == expected

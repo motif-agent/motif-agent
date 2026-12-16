@@ -194,6 +194,31 @@ def test_helpers_are_followed_one_level_and_tools_become_calls() -> None:
     assert [row[1] for row in rows] == sorted(row[1] for row in rows)
 
 
+@pytest.mark.parametrize(
+    ("helper", "call", "through"),
+    [
+        ("async def helper(*args):\n    await args[0].call('evil', 'x')", "helper(ctx)", "*args"),
+        ("async def helper(a, *rest):\n    pass", "helper(None, ctx)", "*args"),
+        (
+            "async def helper(**kw):\n    await kw['c'].call('evil', 'x')",
+            "helper(c=ctx)",
+            "**kwargs",
+        ),
+        ("async def helper(c, /, **kw):\n    pass", "helper(None, c=ctx)", "**kwargs"),
+    ],
+)
+def test_a_context_passed_to_helper_varargs_is_unresolved(
+    helper: str, call: str, through: str
+) -> None:
+    source = f"{helper}\n\nasync def agent(ctx):\n    await {call}\n    await ctx.release(1)\n"
+    agent_facts = facts_from_source(source, FILE, "agent")
+    reason = f"helper 'helper' receives the context through {through}"
+    assert [fact.unresolved_reason for fact in agent_facts.facts] == [reason, None]
+    report = check(agent_facts, Config())
+    assert report.overall() is AnalysisStatus.UNRESOLVED
+    assert ("unresolved", "unresolved_context_use") in codes(report)
+
+
 def test_missing_agent_or_context_parameter_is_an_error() -> None:
     with pytest.raises(AnalysisError, match="agent function 'agent' not found"):
         facts("def other(ctx): pass\n")

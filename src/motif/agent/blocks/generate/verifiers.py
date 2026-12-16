@@ -7,7 +7,13 @@ from motif.agent.blocks.citations import (
     comparable_documents,
     evidence_documents,
 )
-from motif.agent.blocks.common import EVIDENCE_CONFLICT, EVIDENCE_MISSING, part_of
+from motif.agent.blocks.common import (
+    EVIDENCE_CONFLICT,
+    EVIDENCE_MISSING,
+    missing_fields,
+    part_of,
+    unchecked,
+)
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
@@ -105,6 +111,9 @@ class GroundingVerifier:
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
+        absent = missing_fields(subject.value, [self._field] if self._field else None)
+        if absent:
+            return unchecked(absent)
         if not evidence:
             return VerificationResult(Verdict.UNKNOWN, (Diagnostic(EVIDENCE_MISSING),))
         judged = {

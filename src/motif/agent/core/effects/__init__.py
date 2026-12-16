@@ -24,7 +24,7 @@ from motif.agent.core.effects.journal import (
     JournalWrite,
     effect_slot,
 )
-from motif.agent.core.effects.managed import ManagedEffect
+from motif.agent.core.effects.managed import JournalCapabilityWarning, ManagedEffect
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.outcome import (
     AsyncTransitionHook,
@@ -69,6 +69,7 @@ __all__ = [
     "GeneratedEffectId",
     "IllegalTransition",
     "InMemoryJournal",
+    "JournalCapabilityWarning",
     "JournalUnavailable",
     "JournalWrite",
     "Lookup",

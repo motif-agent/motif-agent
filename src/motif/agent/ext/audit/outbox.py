@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import os
 from collections.abc import Callable, Mapping, Sequence
@@ -52,21 +53,62 @@ def _size_of(path: Path) -> int:
         return 0
 
 
+def _tail_digest(tail: bytes) -> str:
+    return hashlib.sha256(tail).hexdigest()
+
+
+def _offset_text(offset: int, tail: bytes) -> bytes:
+    if not tail:
+        return str(offset).encode("ascii")
+    return f"{offset} {len(tail)} {_tail_digest(tail)}".encode("ascii")
+
+
+def _tail_matches(path: Path, offset: int, length: int, digest: str) -> bool:
+    """Whether the bytes before the offset are still the line it was recorded after."""
+    # A rotation truncates the log before it resets the offset, so a crash between the two
+    # leaves an offset that points into newer records, whose bytes never match the shipped line.
+    if not 0 < length <= offset:
+        return False
+    try:
+        descriptor = open_owned(path, os.O_RDONLY)
+    except FileNotFoundError:
+        return False
+    except NotOwnFile as refused:
+        raise AuditUnavailable(f"{MODULE}: shipped_offset: {refused}") from refused
+    try:
+        return _tail_digest(os.pread(descriptor, length, offset - length)) == digest
+    finally:
+        os.close(descriptor)
+
+
+def _ships_from_the_start(path: Path, why: str) -> int:
+    logging.getLogger(__name__).warning(
+        "%s: shipped_offset: %s: %s, shipping from the start", MODULE, offset_path(path), why
+    )
+    return 0
+
+
 def shipped_offset(path: Path) -> int:
     try:
-        recorded = int(read_owned(offset_path(path)).decode("ascii").strip() or 0)
+        fields = read_owned(offset_path(path)).decode("ascii").split()
     except FileNotFoundError:
         return 0
     except NotOwnFile as refused:
         raise AuditUnavailable(f"{MODULE}: shipped_offset: {refused}") from refused
     except ValueError:
-        logging.getLogger(__name__).warning(
-            "%s: shipped_offset: %s: unreadable offset, shipping from the start",
-            MODULE,
-            offset_path(path),
-        )
+        return _ships_from_the_start(path, "unreadable offset")
+    if len(fields) not in (0, 1, 3):
+        return _ships_from_the_start(path, "unreadable offset")
+    try:
+        recorded = int(fields[0]) if fields else 0
+        tail = (int(fields[1]), fields[2]) if len(fields) == 3 else None
+    except ValueError:
+        return _ships_from_the_start(path, "unreadable offset")
+    if not 0 <= recorded <= _size_of(path):
         return 0
-    return recorded if 0 <= recorded <= _size_of(path) else 0
+    if tail is not None and not _tail_matches(path, recorded, *tail):
+        return _ships_from_the_start(path, "the log was rotated after this offset")
+    return recorded
 
 
 class OutboxAuditSink:
@@ -140,13 +182,13 @@ class OutboxShipper:
     def _ship_locked(self) -> int:
         start = shipped_offset(self._path)
         chunk = self._read_from(start)
-        records, damaged, consumed = self._complete_lines(chunk)
+        records, damaged, consumed, tail_start = self._complete_lines(chunk)
         if records:
             self._insert(records)
         if damaged:
             self._quarantine(damaged)
         if consumed:
-            self._record_offset(start + consumed)
+            self._record_offset(start + consumed, chunk[tail_start:consumed])
         self._rotate_if_shipped()
         return len(records)
 
@@ -170,10 +212,16 @@ class OutboxShipper:
         except NotOwnFile as refused:
             raise AuditUnavailable(f"{MODULE}: ship: {refused}") from refused
 
-    def _complete_lines(self, chunk: bytes) -> tuple[list[Mapping[str, Any]], list[bytes], int]:
+    def _complete_lines(
+        self, chunk: bytes
+    ) -> tuple[list[Mapping[str, Any]], list[bytes], int, int]:
+        """Return the records, damaged lines, bytes consumed and where the last line starts."""
+        # The last line is the last one that is not blank, so the offset is later checked
+        # against a line that names its event.
         records: list[Mapping[str, Any]] = []
         damaged: list[bytes] = []
         consumed = 0
+        tail_start = 0
         while len(records) < self._batch_size:
             end = chunk.find(LINE_END, consumed)
             if end < 0:
@@ -184,15 +232,17 @@ class OutboxShipper:
                     )
                 break
             line = chunk[consumed:end]
+            line_start = consumed
             consumed = end + len(LINE_END)
             if not line.strip():
                 continue
+            tail_start = line_start
             record = self._record_of(line)
             if record is None:
                 damaged.append(line)
             else:
                 records.append(record)
-        return records, damaged, consumed
+        return records, damaged, consumed, tail_start
 
     def _record_of(self, line: bytes) -> Mapping[str, Any] | None:
         try:
@@ -213,11 +263,13 @@ class OutboxShipper:
         except NotOwnFile as refused:
             raise AuditUnavailable(f"{MODULE}: quarantine: {refused}") from refused
 
-    def _record_offset(self, offset: int) -> None:
-        replace_file(offset_path(self._path), str(offset).encode("ascii"), ".shipped-")
+    def _record_offset(self, offset: int, tail: bytes = b"") -> None:
+        replace_file(offset_path(self._path), _offset_text(offset, tail), ".shipped-")
 
     def _rotate_if_shipped(self) -> None:
         """Truncate before resetting the offset, so a crash between them never ships twice."""
+        # The offset such a crash leaves still names the line it was recorded after, so
+        # shipped_offset sees that newer records replaced it and ships them from the start.
         if _size_of(self._path) < self._rotate_bytes:
             return
         descriptor = self._open_log(os.O_RDWR)

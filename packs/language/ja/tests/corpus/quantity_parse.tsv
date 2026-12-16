@@ -1,0 +1,36 @@
+# Golden corpus for ja quantity.parse: input<TAB>reading as the reader returns it today.
+# A reading is value, ~ when inexact, a space and the UCUM unit; "!" means the reader refuses the text.
+# Lines after [known_wrong] are wrong today: input<TAB>current<TAB>correct (a strict xfail).
+
+2.5キログラム	2.5 kg
+3kg	3 kg
+3㎏	3 kg
+十キロメートル	10 km
+100メートル	100 m
+5センチ	5 cm
+3平方キロメートル	3 km2
+2リットル	2 L
+500ml	500 mL
+50%	50 %
+30パーセント	30 %
+1.5トン	1.5 t
+約2メートル	2~ m
+およそ5キログラム	5~ kg
+3kg程度	3~ kg
+10km前後	10~ km
+2リットルほど	2~ L
+5kgくらい	5~ kg
+100mぐらい	100~ m
+3kg強	3~ kg
+3kg弱	3~ kg
+5千万トン強	50000000~ t
+三割弱	!
+3キロ	!
+5ミリ	!
+りんごkg	!
+数百キロメートル	!
+マイナス5メートル	-5 m
+1万平方メートル	10000 m2
+
+[known_wrong]
+二十キログラム余り	!	20~ kg

@@ -585,20 +585,55 @@ def test_pack_tests_do_not_import_the_kernel_or_the_rest_of_the_app(source: str)
 @pytest.mark.parametrize(
     ("source", "reported"),
     [
+        ("import re\nfrom decimal import Decimal\nimport xml.etree.ElementTree", 0),
+        ("import zipfile\nfrom io import BytesIO\nzipfile.ZipFile(BytesIO(data))", 0),
+        ("from urllib.parse import quote", 0),
+        ("from concurrent.futures import Executor", 0),
+        ("import asyncio\nasyncio.to_thread(f, data)", 0),
+        ("from motif.agent.sdk import Pack", 0),
         ("import socket", 1),
         ("import os.path", 1),
         ("from pathlib import Path", 1),
         ("from urllib.request import urlopen", 1),
+        ("import io", 1),
+        ("from io import FileIO", 1),
+        ("from concurrent.futures import ProcessPoolExecutor", 1),
+        ("import json", 1),
+        ("import pypdf", 1),
+        ("from importlib import import_module\nimport_module('mmap')", 2),
         ("data = open('x').read()", 1),
-        ("from urllib.parse import quote", 0),
-        ("from io import BytesIO", 0),
-        ("import zipfile", 0),
+        ("import asyncio\nasyncio.to_thread(open, 'x')", 1),
     ],
 )
-def test_a_pack_outside_the_integration_group_does_no_io(source: str, reported: int) -> None:
+def test_a_pack_outside_the_integration_group_imports_only_listed_modules(
+    source: str, reported: int
+) -> None:
     found = list(checker.io_problems(PACK_FILE, ast.parse(source), "ko"))
     assert len(found) == reported
-    assert all("opens no file, socket or process" in problem for problem in found)
+    assert all(problem.endswith(checker.PURE_TOOL_RULE) for problem in found)
+
+
+def test_a_pure_pack_may_import_the_requirements_of_its_extra() -> None:
+    [pdf] = [project for project in workspace.pack_projects() if project.name == "pdf"]
+    allowed = checker.dependencies(pdf)
+    assert allowed == {"pypdf"}
+    source = ast.parse("from pypdf import PdfReader\nimport pypdf.generic")
+    assert list(checker.io_problems(PACK_FILE, source, "pdf", allowed=allowed)) == []
+
+
+def test_an_integration_pack_may_import_any_module(monkeypatch: pytest.MonkeyPatch) -> None:
+    checked: list[Path] = []
+
+    def record(path: Path, *_: object, **__: object) -> list[str]:
+        checked.append(path)
+        return []
+
+    monkeypatch.setattr(checker, "io_problems", record)
+    assert checker.problems() == []
+    integration = [p.directory for p in workspace.pack_projects() if p.group == checker.IO_GROUP]
+    assert integration
+    assert checked
+    assert not any(path.is_relative_to(folder) for path in checked for folder in integration)
 
 
 @pytest.mark.parametrize(

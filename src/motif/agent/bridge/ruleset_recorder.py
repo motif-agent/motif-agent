@@ -17,7 +17,7 @@ from motif.agent.core.checks import require_count
 MODULE = "bridge/ruleset_recorder.py"
 DEFAULT_MAX_ENTRIES = 1000
 MAX_NAME_LENGTH = 256
-NAMED_FACTS = frozenset({"nested_key", "server_tool"})
+NAMED_FACTS = frozenset({"nested_key", "nested_object", "server_tool"})
 
 
 class Fact(NamedTuple):
@@ -110,6 +110,7 @@ class RuleRecorder:
                 if key == self._template.key:
                     found.update(self._tool_facts(method, path, value))
                 elif isinstance(value, Mapping):
+                    found.add(Fact("nested_object", method, path, key))
                     found.update(Fact("nested_key", method, path, key, inner) for inner in value)
                 else:
                     scalar.add(key)
@@ -130,7 +131,7 @@ class RuleRecorder:
         return found
 
     def _admit(self, found: set[Fact]) -> None:
-        for fact in found:
+        for fact in sorted(found):
             if any(len(part) > MAX_NAME_LENGTH for part in fact):
                 raise RequestRefused(
                     f"{MODULE}: recorder: name is longer than {MAX_NAME_LENGTH} characters"
@@ -183,7 +184,9 @@ class RuleRecorder:
 
         nested: dict[str, set[str]] = {}
         for fact in facts:
-            if fact.kind == "nested_key":
+            if fact.kind == "nested_object":
+                nested.setdefault(fact.name, set())
+            elif fact.kind == "nested_key":
                 nested.setdefault(fact.name, set()).add(fact.inner)
         client = set(names("client_tool"))
         server = set(names("server_tool"))

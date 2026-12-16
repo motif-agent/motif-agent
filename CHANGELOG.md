@@ -131,7 +131,7 @@
 - `PrincipalContext`, `SignedDelegation`, `ServicePurpose`, `StaticDirectory.permissions_for`, `ApprovalLedger.request`는 문자열이 아닌 테넌트를 바로 `ValueError`로 거부합니다. 내부에서는 테넌트를 `TenantId`(`core.mediation.principal`)로 다룹니다.
 - `SecurityConfig.audit_principal_key`(32바이트 이상)를 주면 감사 기록의 `principal_id`를 키 지문(`hmac:v1:...`)으로 남깁니다. 보안 보고서의 감사 항목이 요청자 id를 지문으로 남기는지 그대로 남기는지 알립니다(`ProtectionFacts.audit_principals_fingerprinted`).
 - 설정만으로 판단할 수 있는 보안 검사(면제, 위임, 재생 방지, 상태 내구성, 감사 키 길이)를 `validate_settings`로 나눠 `App.secure`가 앱을 만들 때 돌립니다. 금지된 옵션이 첫 실행이 아니라 앱을 만들 때 실패합니다. 런타임은 여전히 모든 검사를 돌립니다.
-- 알려진 위험: `motif-agent[langchain]` extra와 dev 그룹이 `langchain-core → langsmith`로 설치하는 `orjson` 3.13.0에는 수정 버전이 없는 권고 4건(PYSEC-2026-4403~4406)이 있습니다. Motif는 `orjson`을 import하지 않으며, CI 감사는 이 4건만 예외로 둡니다(#26).
+- CI 의존성 감사의 orjson 예외(PYSEC-2026-4403~4406, #26)를 없앴습니다. `langsmith` 0.17.0이 orjson 대신 Trail of Bits의 `meteorjson` 포크를 쓰므로 잠금 파일에 orjson이 없습니다.
 
 ### 공개와 권한
 
@@ -140,6 +140,7 @@
 - `PatternCheck`는 튜플·dataclass·`Decimal`도 읽고, 읽을 수 없는 대상은 `not_readable`로 막습니다. 전에는 `tuple[Document, ...]`을 그대로 통과시켰습니다.
 - `RuleRecorder.export`는 `tools` 필드를 본 적이 있으면 보지 못한 도구를 허용하지 않습니다(전에는 `"tools": []`만 보면 제한이 없었습니다). 규칙 파일에 담을 수 없는 빈 이름은 녹화할 때 거부합니다.
 - `require_released_returns`는 이 실행의 `ctx.release`가 만들지 않은 보류 결과를 거부합니다.
+- 백엔드는 에이전트가 돌려준 `ReleaseResult`의 결정으로 실행 상태를 정합니다. 전에는 앞서 공개된 결과를 돌려줘도 뒤의 공개가 보류되면 마지막 판정을 따라 실행을 `failed`로 끝냈습니다.
 - 인코딩할 수 없는 승인 요청은 기록하기 전에 `approval_field_unencodable`로 거부해, 요청 하나가 승인 원장을 멈추지 못합니다. `decide()`는 등록된 요청으로 다이제스트를 만듭니다.
 - 디스패치 시작을 기록하지 못하면 permit을 취소합니다(`Kernel.cancel`). 전에는 저널 장애 뒤 `permit_capacity_exceeded`가 TTL까지 이어졌습니다.
 - 직렬화할 수 없는 번들·기밀 해제 승인·환경 증거는 예외 대신 거부로 답합니다.
@@ -179,6 +180,7 @@
 - 백엔드는 에이전트가 돌려준 보류 결과가 이 실행의 판정이면 마지막 공개가 아니어도 그 결과로 실행 상태를 정합니다. 전에는 외부 결과로 보고 실패시켰습니다.
 - `ExecutionRequest`·`ExecutionResult`·`AgentRegistry` 등 `sdk/execution/_records.py`의 오류 메시지는 `sdk/execution/_records.py:`로 시작합니다. 전에는 `sdk/execution/backend.py:`였습니다.
 - 감사 싱크와 오프로드 스레드가 fork 전 `QUIESCE_SECONDS` 안에 작업을 멈추지 못하면 stderr에 한 줄을 쓰고 `Quiesce.unquiesced_forks`를 셉니다. 전에는 아무 흔적 없이 fork했습니다.
+- `make bench`의 `mixed-load` 두 시나리오는 함께 돌아 메모리를 따로 잴 수 없으므로 `mem=n/a`(`--json`은 `null`)로 적습니다. 전에는 재지 않은 `0.0KB`를 적었습니다.
 - `reconcile`은 문자열로 온 조회 결과(`"not_applied"`)도 dispatch가 끝났는지 확인합니다. 전에는 이 확인을 건너뛰어, 진행 중일 수 있는 효과를 `retry`가 다시 실행할 수 있었습니다. `LookupResult`가 아닌 답은 UNKNOWN입니다.
 - 저널의 `max_dispatch_seconds`는 NaN과 무한대를 거부합니다.
 - 다른 프로세스와 공유하는(또는 `max_dispatch_seconds`를 밝힌) 저널에 `dispatch_settled`가 없으면, 그 검사에 기대는 첫 순간에 `JournalCapabilityWarning`(`core.effects`)을 냅니다. 그런 저널에서는 진행 중인 dispatch를 끝난 것으로 보아 한 번만 실행한다는 보장이 약해집니다. 다음 메이저에서 오류로 바꿀 예정입니다.
@@ -270,6 +272,18 @@
 - `ja`는 수 뒤의 `強`·`弱`를 어림으로 봅니다(`震度5弱`은 정확한 값).
 - `xlsx`는 공유 수식을 셀마다 상대 참조를 옮겨 돌려줍니다.
 - `docx`는 루비의 본문(`w:rubyBase`)을 읽고 읽는 법(`w:rt`)은 건너뜁니다.
+
+### 기여 환경
+
+- `examples/`에 혼자 실행되는 예제 다섯 개(첫 실행, 기존 답 검증, 근거 없는 답 보류, 도구 실행 통제, 불확실한 결제 복구)와 영어·한국어 안내를 두었습니다. `tests/project/test_project_examples.py`가 예제를 실행해 안내의 출력과 비교합니다.
+- 공개 API 등급(Public, Extension, Experimental, Internal, Deprecated), 0.x 버전 규칙, 지원 중단 절차, 1.0 조건을 `docs/api-stability.md`·`docs/api-stability.ko.md`에 적었습니다.
+- 연동별 extra 버전 범위, 진입점, 중재하는 것과 하지 않는 것을 `docs/integrations.md`·`docs/integrations.ko.md`에 표로 적었습니다.
+- `make setup`, `make test-core`, `make test-sdk`, `make test-pack PACK=<팩>`, `make test-docs`를 더했습니다.
+- 전체 기여 규칙을 `CONTRIBUTING.ko.md`로 옮기고, `CONTRIBUTING.md`에 처음 기여하는 사람을 위한 영어 안내(개발 환경, 특정 테스트 실행, 영역별 검사, 검사 실패 해결, 먼저 논의할 변경)를 두었습니다.
+- `SECURITY.md`(비공개 신고 경로와 처리 기한), `CODE_OF_CONDUCT.md`(Contributor Covenant 2.1), `SUPPORT.md`, `GOVERNANCE.md`, `ROADMAP.md`, Issue·PR 템플릿을 더했습니다.
+- `CONTRIBUTING.ko.md` 맨 앞에 16개 상위 원칙(구조·상태·계약·변경)과 규칙을 더하거나 바꾸는 기준을 두고, 원칙마다 강제 수단을 적었습니다. 변경의 폐쇄성, 동적 속성 접근, 설정과 플래그, 영속 형식, 상태 스냅샷, 자원 생명주기, 캐시와 판정 근거 규칙을 더했습니다. 함수 길이·인자 수·튜플 길이·숫자 리터럴은 리뷰 신호로 바꾸고, 오류 테스트는 오류 계약에 따라, `float` 수치 계산은 허용 오차로 비교하도록 했습니다.
+- `check_shape`의 `MOT103`은 함수 본문의 모든 숫자(0, 1, 2, 10, 100 밖) 대신, 이름이 정책을 뜻하는 매개변수 기본값과 키워드 인자(`retries=3`, `timeout=30`)의 숫자만 막습니다. `MOT102`는 팩 공개 함수가 종류가 다른 값 3개 이상을 튜플로 돌려줄 때만 막고, 같은 모듈의 타입 별칭을 풀어서 봅니다(`tuple[int, int, int]`은 통과, 별칭으로 감싼 `tuple[str, int, bool]`은 실패). 안쪽 함수의 위반을 바깥 함수에서 한 번 더 보고하던 문제를 고쳤습니다.
+- 코어의 `PLR0917`·`FBT001` 파일별 기준선에 위반 개수를 기록합니다(`tests/project/ruff_baseline.json`). 기준선 파일에 새 위반을 더하면 `test_project_ruff_baseline.py`가 실패합니다. 전에는 위반이 사라진 파일만 찾았습니다.
 
 ## 0.3.0 - 2026-12-09
 

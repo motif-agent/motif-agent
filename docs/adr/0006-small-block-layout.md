@@ -5,7 +5,7 @@
 
 ## Problem
 
-표준 블록은 주제마다 `__init__.py`·`block.py`·`service.py`로 나눕니다(CONTRIBUTING 1.4절). `template`(41줄), `clarify`(62줄), `ranking`(73줄), `normalize`(88줄)는 세 파일을 합쳐도 100줄이 안 되어, 파일을 나눈 덕을 보지 못합니다.
+표준 블록은 주제마다 `__init__.py`·`block.py`·`service.py`로 나눕니다(CONTRIBUTING.ko.md 1.4절). `template`(41줄), `clarify`(62줄), `ranking`(73줄), `normalize`(88줄)는 세 파일을 합쳐도 100줄이 안 되어, 파일을 나눈 덕을 보지 못합니다.
 
 ## Existing Solutions
 

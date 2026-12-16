@@ -1,13 +1,18 @@
+import json
+import os
 import subprocess
 import sys
 import tomllib
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE_CODES = frozenset({"PLR0917", "FBT001"})
+COUNTS = Path(__file__).with_name("ruff_baseline.json")
+UPDATE = "MOTIF_UPDATE_RUFF_BASELINE"
 
 
-def baseline() -> dict[str, list[str]]:
+def excused() -> dict[str, list[str]]:
     lint = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["tool"]["ruff"]["lint"]
     return {
         path: sorted(BASELINE_CODES & set(codes))
@@ -16,29 +21,62 @@ def baseline() -> dict[str, list[str]]:
     }
 
 
-def test_every_core_file_in_the_ruff_baseline_still_needs_it() -> None:
-    entries = baseline()
+def found(paths: list[str]) -> dict[str, dict[str, int]]:
+    report = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ruff",
+            "check",
+            "--isolated",
+            "--select",
+            ",".join(sorted(BASELINE_CODES)),
+            "--config",
+            "lint.pylint.max-positional-args=4",
+            "--output-format",
+            "json",
+            *paths,
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
+    counted = Counter(
+        (Path(item["filename"]).resolve().relative_to(ROOT).as_posix(), item["code"])
+        for item in json.loads(report)
+    )
+    totals: dict[str, dict[str, int]] = {}
+    for (path, code), count in sorted(counted.items()):
+        totals.setdefault(path, {})[code] = count
+    return totals
+
+
+def test_the_recorded_counts_cover_exactly_the_excused_files() -> None:
+    recorded = json.loads(COUNTS.read_text("utf-8"))
+    assert {path: sorted(codes) for path, codes in recorded.items()} == excused()
+
+
+def test_an_excused_file_keeps_exactly_its_recorded_violations() -> None:
+    entries = excused()
     assert entries
-    stale = []
-    for path, codes in sorted(entries.items()):
-        found = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "ruff",
-                "check",
-                "--isolated",
-                "--select",
-                ",".join(codes),
-                "--config",
-                "lint.pylint.max-positional-args=4",
-                "--output-format",
-                "concise",
-                str(ROOT / path),
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        ).stdout
-        stale += [f"{path}: {code}" for code in codes if f" {code} " not in found]
-    assert stale == [], "remove these entries from pyproject.toml per-file-ignores"
+    actual = found(sorted(entries))
+    if UPDATE in os.environ:
+        COUNTS.write_text(json.dumps(actual, indent=2, sort_keys=True) + "\n", "utf-8")
+    recorded = json.loads(COUNTS.read_text("utf-8"))
+    grown = [
+        f"{path}: {code}: {recorded.get(path, {}).get(code, 0)} -> {count}"
+        for path, codes in actual.items()
+        for code, count in codes.items()
+        if count > recorded.get(path, {}).get(code, 0)
+    ]
+    assert grown == [], "a new violation may not ride the file's existing exception"
+    shrunk = [
+        f"{path}: {code}: {count} -> {actual.get(path, {}).get(code, 0)}"
+        for path, codes in recorded.items()
+        for code, count in codes.items()
+        if actual.get(path, {}).get(code, 0) < count
+    ]
+    assert shrunk == [], (
+        f"lower the count with {UPDATE}=1, and drop the file from per-file-ignores at zero"
+    )

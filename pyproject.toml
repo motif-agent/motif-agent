@@ -254,6 +254,7 @@ ban-relative-imports = "all"
 
 [tool.ruff.lint.per-file-ignores]
 "src/**" = ["PLR0913"]
+"examples/**" = ["T20"]
 "scripts/**" = ["T20", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "RUF100"]
 "tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "RUF100"]
 "packs/*/*/tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002"]
@@ -309,7 +310,7 @@ ban-relative-imports = "all"
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["src", "tests", "scripts", "packs"]
+files = ["src", "tests", "scripts", "packs", "examples"]
 mypy_path = [
     "src",
     "tests",

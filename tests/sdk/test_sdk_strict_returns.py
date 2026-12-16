@@ -222,6 +222,25 @@ async def test_strict_returns_accept_a_withheld_result(scope: str) -> None:
     assert result.content is None
 
 
+@pytest.mark.parametrize("scope", ["agent", "union"])
+@pytest.mark.parametrize("verdict", [Verdict.PASS, Verdict.FAIL])
+async def test_strict_returns_accept_the_first_of_many_decisions(
+    scope: str, verdict: Verdict
+) -> None:
+    @agent(requires=["safe.ok"])
+    async def decides_many(ctx: Context) -> ReleaseResult:
+        first = await ctx.release({"n": 0})
+        for number in range(1, 1100):
+            await ctx.release({"n": number})
+        return first
+
+    runtime = runtime_of([decides_many], scope=scope, verdict=verdict)
+    async with runtime.run("run-1") as ctx:
+        result = await decides_many(ctx)
+    expected = ReleaseDecision.RELEASE if verdict is Verdict.PASS else ReleaseDecision.BLOCK
+    assert result.decision is expected
+
+
 async def test_strict_returns_accept_a_childs_release_once_rejudged() -> None:
     audit = Recorded()
     runtime = runtime_of([child, forwards_child], audit=audit)

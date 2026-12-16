@@ -45,10 +45,21 @@ def test_the_repository_passes(capsys: pytest.CaptureFixture[str]) -> None:
     ("source", "code"),
     [
         ("def f(text, strict=False):\n    return text\n", "MOT101"),
-        ("def f() -> tuple[int, int, int]:\n    return 1, 2, 0\n", "MOT102"),
+        ("def f() -> tuple[str, int, bool]:\n    return '', 1, True\n", "MOT102"),
         ("def f() -> tuple[str, int, bool, bool] | None:\n    return None\n", "MOT102"),
-        ("def f(months):\n    return months * 12\n", "MOT103"),
-        ("def f(rate):\n    return rate / 0.25\n", "MOT103"),
+        (
+            "type Entry = tuple[str, int, bool]\n\n\ndef f() -> Entry:\n    return '', 1, True\n",
+            "MOT102",
+        ),
+        (
+            "class Reader:\n"
+            "    def read(self) -> tuple[str, int, bool]:\n"
+            "        return '', 1, True\n",
+            "MOT102",
+        ),
+        ("def f(*, retries=3):\n    return retries\n", "MOT103"),
+        ("def f(text, *, timeout_seconds=-0.5):\n    return text\n", "MOT103"),
+        ("def f(fetch):\n    return fetch(max_items=50)\n", "MOT103"),
         (
             "def f(last):\n"
             "    if last == 'ones':\n        return 1\n"
@@ -119,6 +130,18 @@ def test_each_shape_rule_reports_its_code(rooted: Path, source: str, code: str) 
     [
         "def f(text, *, strict=False):\n    return text\n",
         "def f() -> tuple[int, int]:\n    return 1, 2\n",
+        "def f() -> tuple[int, int, int]:\n    return 1, 2, 0\n",
+        "type RGB = tuple[int, int, int]\n\n\ndef f() -> RGB:\n    return 1, 2, 0\n",
+        "def _f() -> tuple[str, int, bool]:\n    return '', 1, True\n",
+        "def f():\n"
+        "    def g() -> tuple[str, int, bool]:\n"
+        "        return '', 1, True\n"
+        "    return g\n",
+        "def retry():\n    return 3\n",
+        "def f(months):\n    return months * 12\n",
+        "def f(pixels):\n    red, green, blue = pixels[:3]\n    return red\n",
+        "DEFAULT_RETRIES = 3\n\n\ndef f(*, retries=DEFAULT_RETRIES):\n    return retries\n",
+        "def f(fetch):\n    return fetch(page=3)\n",
         "def f() -> tuple[int, ...]:\n    return (1, 2, 0)\n",
         "MONTHS_PER_YEAR = 12\n\n\ndef f(months):\n    return months * MONTHS_PER_YEAR\n",
         "def f(value):\n    return value * 100 + 10 - 2 * -1 + 0\n",
@@ -145,15 +168,32 @@ def test_a_failure_is_printed_and_fails_the_run(
     source = project / "src" / "motif" / "packs" / "demo"
     source.mkdir(parents=True)
     (project / "pyproject.toml").write_text("", encoding="utf-8")
-    (source / "rates.py").write_text("def f(rate):\n    return rate * 12\n", encoding="utf-8")
+    (source / "rates.py").write_text("def f(*, retries=3):\n    return retries\n", encoding="utf-8")
     assert checker.main() == 1
-    assert "MOT103 f: the number 12" in capsys.readouterr().err
+    assert "MOT103 f: the default of retries is a bare number" in capsys.readouterr().err
+
+
+def test_a_private_module_may_return_a_tuple_of_mixed_kinds(rooted: Path) -> None:
+    path = rooted / "packs" / "language" / "demo" / "_walk.py"
+    path.parent.mkdir(parents=True)
+    path.write_text("def f() -> tuple[str, int, bool]:\n    return '', 1, True\n", "utf-8")
+    assert list(checker.problems_in(path)) == []
+
+
+def test_a_nested_function_is_reported_once(rooted: Path) -> None:
+    source = (
+        "def outer(items):\n"
+        "    def inner(kind):\n"
+        "        return kind == 'a' or kind == 'b' or kind == 'c'\n"
+        "    return inner\n"
+    )
+    assert [problem.split(" ", 1)[0] for problem in problems_of(rooted, source)] == ["MOT104"]
 
 
 def test_the_core_keeps_the_state_and_branch_rules_only(rooted: Path) -> None:
     core = rooted / "src" / "motif" / "agent" / "x.py"
     core.write_text(
-        "def f(kind, a=1) -> tuple[int, int, int]:\n"
+        "def f(kind, a=1, *, retries=3) -> tuple[str, int, bool]:\n"
         "    return kind == 'a' or kind == 'b' or kind == 'c' or 12\n",
         encoding="utf-8",
     )

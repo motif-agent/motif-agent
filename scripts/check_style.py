@@ -1,4 +1,4 @@
-"""Check the code style rules that ruff does not cover (see CONTRIBUTING)."""
+"""Check the code style rules that ruff does not cover (see CONTRIBUTING.ko.md)."""
 
 import ast
 import io

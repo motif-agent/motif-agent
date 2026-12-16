@@ -134,9 +134,6 @@
     "FBT001": 4,
     "PLR0917": 4
   },
-  "src/motif/agent/sdk/execution/runtime.py": {
-    "PLR0917": 1
-  },
   "src/motif/agent/sdk/release/gate.py": {
     "PLR0917": 1
   },

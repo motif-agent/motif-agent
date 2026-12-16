@@ -5,6 +5,7 @@ import importlib
 import importlib.util
 import re
 import sys
+import tomllib
 import unicodedata
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
@@ -40,114 +41,44 @@ RUN_TIME_RULE = (
     "so the boundary rules can check it"
 )
 IO_GROUP = "integration"
-IO_MODULES = frozenset(
+# Why: closed world; a pure pack imports from the standard library only these modules or names.
+# What they could still reach at run time, pack_io_guard refuses in the pack tests.
+PURE_STDLIB = frozenset(
     {
-        "_io",
-        "_posixsubprocess",
-        "_socket",
-        "_sqlite3",
-        "_ssl",
-        "_winapi",
-        "aiohttp",
-        "asyncio.subprocess",
-        "concurrent.futures.process",
-        "ctypes",
-        "dbm",
-        "fcntl",
-        "filecmp",
-        "fileinput",
-        "ftplib",
-        "glob",
-        "http",
-        "httpx",
-        "imaplib",
-        "linecache",
-        "mailbox",
-        "mmap",
-        "msvcrt",
-        "multiprocessing",
-        "netrc",
-        "nntplib",
-        "nt",
-        "os",
-        "pathlib",
-        "poplib",
-        "posix",
-        "pty",
-        "requests",
-        "shelve",
-        "shutil",
-        "smtplib",
-        "socket",
-        "socketserver",
-        "sqlite3",
-        "ssl",
-        "subprocess",
-        "tempfile",
-        "urllib",
-        "urllib3",
-        "webbrowser",
-        "winreg",
-        "xmlrpc",
-        "zipimport",
+        "asyncio",
+        "base64",
+        "calendar",
+        "collections",
+        "concurrent.futures.Executor",
+        "contextlib",
+        "dataclasses",
+        "datetime",
+        "decimal",
+        "enum",
+        "functools",
+        "io.BytesIO",
+        "itertools",
+        "lzma",
+        "posixpath",
+        "re",
+        "string",
+        "struct",
+        "types",
+        "typing",
+        "unicodedata",
+        "urllib.parse",
+        "xml.etree.ElementTree",
+        "xml.parsers.expat",
+        "zipfile",
+        "zlib",
     }
 )
-IO_FUNCTIONS = frozenset(
-    {
-        "asyncio.create_subprocess_exec",
-        "asyncio.create_subprocess_shell",
-        "asyncio.open_connection",
-        "asyncio.open_unix_connection",
-        "asyncio.start_server",
-        "asyncio.start_unix_server",
-        "builtins.open",
-        "codecs.open",
-        "concurrent.futures.ProcessPoolExecutor",
-        "io.FileIO",
-        "io.open",
-        "io.open_code",
-    }
-)
-IO_NAMES = IO_MODULES | IO_FUNCTIONS
-# Why: these read or write a file, unless they wrap an in-memory stream.
-IO_OPENERS = frozenset(
-    {
-        "bz2.BZ2File",
-        "bz2.open",
-        "gzip.GzipFile",
-        "gzip.open",
-        "lzma.LZMAFile",
-        "lzma.open",
-        "tarfile.TarFile",
-        "tarfile.TarFile.open",
-        "tarfile.open",
-        "wave.open",
-        "zipfile.Path",
-        "zipfile.PyZipFile",
-        "zipfile.ZipFile",
-    }
-)
-MEMORY_STREAMS = frozenset({"io.BytesIO", "io.StringIO"})
-STREAM_KEYWORDS = frozenset({"file", "fileobj"})
-LOOP_IO_METHODS = frozenset(
-    {
-        "connect_read_pipe",
-        "connect_write_pipe",
-        "create_connection",
-        "create_datagram_endpoint",
-        "create_server",
-        "create_unix_connection",
-        "create_unix_server",
-        "sock_accept",
-        "sock_connect",
-        "subprocess_exec",
-        "subprocess_shell",
-    }
-)
-PURE_SUBMODULES = frozenset({"urllib.parse"})
+# Why: a built-in that opens a file needs no import; handed to a thread, no pack frame calls it.
+IO_BUILTINS = frozenset({"open"})
+REQUIREMENT = re.compile(r"[A-Za-z0-9._-]+")
 PURE_TOOL_RULE = (
     "a pack outside the integration group computes from its arguments only: its tools "
-    "declare key_scope='call' and it opens no file, socket or process"
+    "declare key_scope='call', and besides motif it imports only PURE_STDLIB and its own extra"
 )
 LAYERS = {
     "language": 1,
@@ -417,69 +348,29 @@ def pack_part_problems(path: Path, module: ast.Module, pack: str, *, tests: bool
             yield f"{where}:{loading.line}: pack {pack} imports {name}{RUN_TIME}; {rule}"
 
 
-def module_aliases(module: ast.Module) -> dict[str, str]:
-    """Each local name an import binds, with the dotted name it stands for."""
-    found: dict[str, str] = {}
-    for node in ast.walk(module):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                local = alias.asname or alias.name.partition(".")[0]
-                found[local] = alias.name if alias.asname else local
-        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-            for alias in node.names:
-                found[alias.asname or alias.name] = f"{node.module}.{alias.name}"
-    return found
-
-
-def qualified(node: ast.expr, aliases: dict[str, str]) -> str | None:
-    """The dotted name an expression of names and attributes reads, through the imports."""
-    if isinstance(node, ast.Name):
-        return aliases.get(node.id)
-    if isinstance(node, ast.Attribute):
-        owner = qualified(node.value, aliases)
-        return None if owner is None else f"{owner}.{node.attr}"
-    return None
-
-
-def in_memory(call: ast.Call, aliases: dict[str, str]) -> bool:
-    """Whether an opener wraps a BytesIO or StringIO built in the call, not a path."""
-    streams = [item.value for item in call.keywords if item.arg in STREAM_KEYWORDS]
-    streams += call.args[:1]
-    return any(
-        isinstance(stream, ast.Call) and qualified(stream.func, aliases) in MEMORY_STREAMS
-        for stream in streams
+def dependencies(project: PackProject) -> frozenset[str]:
+    """The import names of the requirements in the pack's extra of motif-agent."""
+    extras = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    listed = extras["optional-dependencies"].get(project.name, [])
+    return frozenset(
+        found.group().lower().replace("-", "_")
+        for item in listed
+        if (found := REQUIREMENT.match(item))
     )
 
 
-def io_call_problem(node: ast.Call, aliases: dict[str, str]) -> str | None:
-    function = node.func
-    name = qualified(function, aliases)
-    if isinstance(function, ast.Name) and function.id == "open" and name is None:
-        return "calls open()"
-    if name in IO_OPENERS and not in_memory(node, aliases):
-        return f"opens {name} on a path, not on an in-memory stream"
-    if isinstance(function, ast.Attribute) and function.attr in LOOP_IO_METHODS:
-        return f"calls {function.attr}()"
-    return None
-
-
-def io_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:
+def io_problems(
+    path: Path, module: ast.Module, pack: str, *, allowed: frozenset[str] = frozenset()
+) -> Iterator[str]:
     where = relative(path)
     for line, name, how in imported(module):
         parts = name.split(".")
         dotted = {".".join(parts[: end + 1]) for end in range(len(parts))}
-        if dotted & IO_NAMES and not dotted & PURE_SUBMODULES:
+        if parts[0] != "motif" and not dotted & (PURE_STDLIB | allowed):
             yield f"{where}:{line}: pack {pack} imports {name}{how}; {PURE_TOOL_RULE}"
-    aliases = module_aliases(module)
     for node in ast.walk(module):
-        if isinstance(node, ast.Attribute):
-            used = qualified(node, aliases)
-            if used in IO_NAMES:
-                yield f"{where}:{node.lineno}: pack {pack} uses {used}; {PURE_TOOL_RULE}"
-        elif isinstance(node, ast.Call):
-            problem = io_call_problem(node, aliases)
-            if problem is not None:
-                yield f"{where}:{node.lineno}: pack {pack} {problem}; {PURE_TOOL_RULE}"
+        if isinstance(node, ast.Name) and node.id in IO_BUILTINS:
+            yield f"{where}:{node.lineno}: pack {pack} uses {node.id}; {PURE_TOOL_RULE}"
 
 
 def tool_scope_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:
@@ -733,7 +624,7 @@ def problems() -> list[str]:
             if project.group == "locale":
                 found += locale_problems(path, module)
             if project.group != IO_GROUP:
-                found += io_problems(path, module, project.name)
+                found += io_problems(path, module, project.name, allowed=dependencies(project))
                 found += tool_scope_problems(path, module, project.name)
         for path, module in modules(project.tests):
             found += pack_module_problems(path, module)
@@ -769,7 +660,7 @@ def main() -> int:
         print("ok  core tests import no pack; packs import only lower layers they depend on")
         print("ok  packs import the core only from its Public and Extension modules and app.pack")
         print("ok  each part of motif.agent imports only lower parts")
-        print("ok  packs outside the integration group declare key_scope='call' and do no I/O")
+        print("ok  packs outside the integration group declare key_scope='call', import no I/O")
         print("ok  imports are absolute, and each run-time import names its module")
         for where, allowed in {**ALLOWED, **ALLOWED_TESTS, **ALLOWED_RUN_TIME}.items():
             print(f"    allowed: {where}: {allowed.reason}")

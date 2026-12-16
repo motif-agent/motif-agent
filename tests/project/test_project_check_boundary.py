@@ -585,50 +585,55 @@ def test_pack_tests_do_not_import_the_kernel_or_the_rest_of_the_app(source: str)
 @pytest.mark.parametrize(
     ("source", "reported"),
     [
+        ("import re\nfrom decimal import Decimal\nimport xml.etree.ElementTree", 0),
+        ("import zipfile\nfrom io import BytesIO\nzipfile.ZipFile(BytesIO(data))", 0),
+        ("from urllib.parse import quote", 0),
+        ("from concurrent.futures import Executor", 0),
+        ("import asyncio\nasyncio.to_thread(f, data)", 0),
+        ("from motif.agent.sdk import Pack", 0),
         ("import socket", 1),
         ("import os.path", 1),
         ("from pathlib import Path", 1),
         ("from urllib.request import urlopen", 1),
-        ("data = open('x').read()", 1),
-        ("from urllib.parse import quote", 0),
-        ("from io import BytesIO", 0),
-        ("import zipfile", 0),
-        ("import posix", 1),
-        ("import nt", 1),
-        ("import _io", 1),
-        ("import multiprocessing", 1),
-        ("import ctypes", 1),
-        ("import shelve", 1),
-        ("import dbm.dumb", 1),
-        ("import fileinput", 1),
+        ("import io", 1),
+        ("from io import FileIO", 1),
         ("from concurrent.futures import ProcessPoolExecutor", 1),
-        ("from concurrent.futures import ThreadPoolExecutor", 0),
-        ("import io\nio.open('x', 'w')", 1),
-        ("import io as stream\nstream.FileIO('x')", 1),
-        ("from io import open", 1),
-        ("import builtins\nbuiltins.open('x')", 1),
-        ("import codecs\ncodecs.open('x')", 1),
-        ("import codecs\ncodecs.decode(b'x', 'utf-8')", 0),
-        ("import asyncio\nasyncio.create_subprocess_exec('ls')", 1),
-        ("import asyncio\nasyncio.open_connection('h', 1)", 1),
-        ("import asyncio.subprocess", 1),
-        ("loop.create_connection(f, 'h', 1)", 1),
-        ("import asyncio\nasyncio.to_thread(f, data)", 0),
-        ("import zipfile\nzipfile.ZipFile('x.zip')", 1),
-        ("from zipfile import ZipFile\nZipFile(path, 'w')", 1),
-        ("import gzip\ngzip.open('x.gz')", 1),
-        ("import tarfile\ntarfile.open('x.tar')", 1),
-        ("import lzma\nlzma.LZMAFile(path)", 1),
-        ("import zipfile\nfrom io import BytesIO\nzipfile.ZipFile(BytesIO(data))", 0),
-        ("import io, tarfile\ntarfile.open(fileobj=io.BytesIO(data))", 0),
-        ("import gzip\ngzip.decompress(data)", 0),
-        ("import zipfile\ndef f() -> zipfile.ZipFile: ...", 0),
+        ("import json", 1),
+        ("import pypdf", 1),
+        ("from importlib import import_module\nimport_module('mmap')", 2),
+        ("data = open('x').read()", 1),
+        ("import asyncio\nasyncio.to_thread(open, 'x')", 1),
     ],
 )
-def test_a_pack_outside_the_integration_group_does_no_io(source: str, reported: int) -> None:
+def test_a_pack_outside_the_integration_group_imports_only_listed_modules(
+    source: str, reported: int
+) -> None:
     found = list(checker.io_problems(PACK_FILE, ast.parse(source), "ko"))
     assert len(found) == reported
-    assert all("opens no file, socket or process" in problem for problem in found)
+    assert all(problem.endswith(checker.PURE_TOOL_RULE) for problem in found)
+
+
+def test_a_pure_pack_may_import_the_requirements_of_its_extra() -> None:
+    [pdf] = [project for project in workspace.pack_projects() if project.name == "pdf"]
+    allowed = checker.dependencies(pdf)
+    assert allowed == {"pypdf"}
+    source = ast.parse("from pypdf import PdfReader\nimport pypdf.generic")
+    assert list(checker.io_problems(PACK_FILE, source, "pdf", allowed=allowed)) == []
+
+
+def test_an_integration_pack_may_import_any_module(monkeypatch: pytest.MonkeyPatch) -> None:
+    checked: list[Path] = []
+
+    def record(path: Path, *_: object, **__: object) -> list[str]:
+        checked.append(path)
+        return []
+
+    monkeypatch.setattr(checker, "io_problems", record)
+    assert checker.problems() == []
+    integration = [p.directory for p in workspace.pack_projects() if p.group == checker.IO_GROUP]
+    assert integration
+    assert checked
+    assert not any(path.is_relative_to(folder) for path in checked for folder in integration)
 
 
 @pytest.mark.parametrize(

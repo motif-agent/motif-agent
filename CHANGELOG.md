@@ -42,7 +42,7 @@
 
 ### 팩
 
-- 팩 테스트의 I/O 가드는 `os.*`(파일 삭제·이름 바꾸기·디렉터리 만들기 등)·`shutil`·`sqlite3`·`ctypes` 등의 감사 이벤트도 막고, `check_boundary.py`는 `posix`·`io.open`·`builtins.open`·`codecs.open`·`ctypes`·`multiprocessing`·`asyncio` 하위 프로세스와 연결, 파일을 여는 압축 모듈(`ZipFile` 등, 그 자리에서 만든 `BytesIO`는 허용)을 I/O로 봅니다. 전에는 순수 팩이 이 경로로 파일을 지울 수 있었습니다.
+- 순수 팩의 I/O 검사를 닫힌 목록으로 바꿨습니다. 팩 테스트의 가드는 허용 목록(`ALLOWED_EVENTS`)에 없는 감사 이벤트를 모두 거부하고, 팩이 시작한 스레드 안의 이벤트도 팩의 것으로 봅니다. `check_boundary.py`는 순수 팩이 `PURE_STDLIB`의 표준 라이브러리, `motif`, 자기 extra의 의존성만 import하게 하고 내장 `open`을 쓰지 못하게 합니다. 전에는 두 검사가 각자 차단 목록을 들고 있어 함께 빈 곳(`posix.remove` 등)으로 파일을 지울 수 있었습니다.
 - `ja`·`zh`·`en`의 `number.extract`는 `数百`·`几千万`·`上百`·`several hundred` 같은 어림수를 읽지 않습니다. 전에는 정확한 100 등으로 읽었습니다. 단어 끝의 `数`·`上`(`人数百人`, `加上百元`) 뒤의 수는 그대로 읽습니다.
 - `ja`는 수 뒤의 `強`·`弱`를 어림으로 봅니다(`震度5弱`은 정확한 값).
 - `xlsx`는 공유 수식을 셀마다 상대 참조를 옮겨 돌려줍니다.

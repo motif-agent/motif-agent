@@ -14,7 +14,7 @@ A contributor who has landed several substantial pull requests and reviews other
 ## How changes are accepted
 
 - Every change goes through a pull request with green CI. Maintainers do not push to `main` directly.
-- A pull request needs one maintainer approval. A maintainer's own pull request needs another maintainer's approval when one is available; while there is a single maintainer, it may merge its own pull request after CI passes and the change has been open for review.
+- A pull request needs one maintainer approval. A maintainer's own pull request needs another maintainer's approval when one is available; while there is a single maintainer, it may merge its own pull request once CI passes. A pull request that changes `tests/project/public_surface.json`, a stored format or a security check stays open for at least 48 hours before that merge, so others can comment.
 - Changes listed under "Changes that need discussion first" in [CONTRIBUTING.md](CONTRIBUTING.md) start as a `proposal` issue. A proposal is accepted when a maintainer labels it `accepted` after the discussion; the reasons go in the issue, and lasting structural decisions also go in an [ADR](docs/adr/README.md).
 
 ## What belongs in the core
@@ -33,7 +33,7 @@ The tiers, the version rules and the conditions for 1.0 are in [docs/api-stabili
 
 - Public names are those in each module's `__all__`; `tests/project/public_surface.json` records them. Changing that file is an API change and is called out in the pull request.
 - While Motif is 0.x, a minor release (0.4 → 0.5) may break the public API; every break is listed in [CHANGELOG.md](CHANGELOG.md) with what to use instead. A patch release (0.4.0 → 0.4.1) does not break it.
-- Where a replacement exists, the old name keeps working for at least one minor release and emits a `DeprecationWarning` that names the replacement and the release that removes it.
+- Where a replacement exists, the old name keeps working for at least one minor release and emits a `DeprecationWarning` that names the replacement and the release that removes it. This applies from 0.5.0; 0.4.0 moved and removed names without a warning period, and its CHANGELOG lists where each one went.
 
 ## Dependencies and licenses
 

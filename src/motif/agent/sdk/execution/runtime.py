@@ -161,6 +161,7 @@ class Runtime:
         )
         self.allow_agent_cycles = require_flag(MODULE, "allow_agent_cycles", allow_agent_cycles)
         self.max_agent_depth = limits.max_agent_depth
+        self.max_release_records = limits.max_release_records
         self.max_parallel_verifications = limits.max_parallel_verifications
         self.verification_slots = SharedSlots(limits.max_verifications_in_flight)
         self.policy_scope = policy_scope

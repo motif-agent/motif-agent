@@ -65,7 +65,7 @@ from motif.agent.sdk.errors import EffectError, EffectIdConflict, SdkError, cert
 from motif.agent.sdk.execution.adapters import MODEL_ACTION
 from motif.agent.sdk.execution.lifecycle import RunLifecycle
 from motif.agent.sdk.execution.parallel import run_bounded, run_parallel
-from motif.agent.sdk.execution.scopes import InvocationScope
+from motif.agent.sdk.execution.scopes import InvocationScope, ReleaseLedger
 from motif.agent.sdk.failures import failure_reason
 from motif.agent.sdk.release.verification import (
     MAX_RELEASE_EVALUATIONS,
@@ -180,6 +180,36 @@ def _run_decision(output: Any) -> AuditDecision:
     return output.decision if isinstance(output, ReleaseResult) else Outcome.COMPLETED
 
 
+# Why: derived contexts are shallow copies, so each field's lifetime decides whether a
+# derivation shares it or replaces it. A new field needs an entry here
+# (tests/sdk/test_sdk_context_state.py checks the list against __init__).
+# - "run": one object for the whole run; every derivation shares it.
+# - "invocation": shared within an agent invocation; _enter_invocation gives the child
+#   a fresh InvocationScope and a copy of the receipts list.
+# - "scope": an immutable value (or a block's own annotations dict) that a derivation
+#   may replace on the child; the parent never sees the change.
+_STATE_LIFETIMES: dict[str, str] = {
+    "_runtime": "run",
+    "_identity": "run",
+    "_run_id": "run",
+    "_principal": "run",
+    "_entry": "run",
+    "_run_audit": "run",
+    "_lifecycle": "run",
+    "_effects_reached": "run",
+    "_invocation": "invocation",
+    "_receipts": "invocation",
+    "_isolated": "invocation",
+    "_nested": "invocation",
+    "_scope_operation_id": "scope",
+    "_node_id": "scope",
+    "_agent_id": "scope",
+    "_agent_node_id": "scope",
+    "_annotations": "scope",
+    "_call_scopes": "scope",
+}
+
+
 class Context:
     def __init__(
         self, runtime: "Runtime", identity: RunIdentity, principal: PrincipalContext
@@ -197,8 +227,10 @@ class Context:
         self._call_scopes: tuple[frozenset[Route], ...] = ()
         self._entry: str | None = None
         self._run_audit = _RunAudit()
-        self._lifecycle = RunLifecycle(identity.external.external_id)
-        self._invocation = InvocationScope()
+        self._lifecycle = RunLifecycle(
+            identity.external.external_id, max_release_records=runtime.max_release_records
+        )
+        self._invocation = InvocationScope(releases=ReleaseLedger(runtime.max_release_records))
         self._isolated = False
         self._nested = False
         self._effects_reached: set[str] = set()
@@ -294,7 +326,9 @@ class Context:
         isolated = self._runtime.policy_scope == "agent"
         child._nested = isolated and self._isolated
         child._isolated = isolated
-        child._invocation = scope or InvocationScope()
+        child._invocation = scope or InvocationScope(
+            releases=ReleaseLedger(self._runtime.max_release_records)
+        )
         child._receipts = list(self._receipts)
         return child
 
@@ -789,6 +823,8 @@ class Context:
     async def release(self, value: Any, evidence: Sequence[Any] = ()) -> ReleaseResult:
         subject = snapshot_of(value)
         evidence_snapshots = tuple(snapshot_of(item) for item in evidence)
+        self._lifecycle.releases.require_room("run")
+        self._invocation.releases.require_room("agent call")
         self._invocation.last_subject = subject.digest
         try:
             judgement = await self._judge_release(subject, evidence_snapshots)
@@ -822,13 +858,13 @@ class Context:
         )
         result = released_unenforced(judged, subject) if unenforced else judged
         if result.decision is ReleaseDecision.RELEASE:
-            self._invocation.released.add(subject.digest)
-            self._lifecycle.released.add(subject.digest)
+            self._invocation.releases.record_released(subject.digest)
+            self._lifecycle.releases.record_released(subject.digest)
         return self._decided(result)
 
     def _decided(self, result: ReleaseResult) -> ReleaseResult:
         if result.decision is not ReleaseDecision.RELEASE:
-            self._lifecycle.withheld.add(result)
+            result = self._lifecycle.releases.record_withheld(result)
         self._invocation.last_release = result
         if not self._nested:
             self._lifecycle.last_release = result

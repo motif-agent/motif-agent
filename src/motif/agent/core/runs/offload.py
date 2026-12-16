@@ -70,7 +70,7 @@ class SerialThread:
         self._queue: queue.SimpleQueue[_Call] = queue.SimpleQueue()
         self._pending: set[_Call] = set()
         self._thread: threading.Thread | None = None
-        self._quiesce = forking.Quiesce(type(self).__name__)
+        self._quiesce = forking.Quiesce()
         forking.track(self)
 
     @property

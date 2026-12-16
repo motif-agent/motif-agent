@@ -25,8 +25,7 @@ def parse_and_schema[T](
     parse: Parse[T] | type[T], response_schema: Mapping[str, Any] | None
 ) -> tuple[Parse[T], Mapping[str, Any] | None]:
     if is_dataclass_type(parse):
-        cls: type[T] = parse  # type: ignore[assignment]
-        return parser_of(cls), response_schema or schema_of(cls)
+        return parser_of(parse), response_schema or schema_of(parse)
     if not callable(parse):
         raise ValueError(f"{MODULE}: parse: must be a dataclass or a function")
     return parse, response_schema

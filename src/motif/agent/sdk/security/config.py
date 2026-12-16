@@ -729,14 +729,15 @@ class _HolderRelease:
         return self.state()[1]
 
     def state(self) -> tuple[str | None, ReleaseBasis]:
-        snapshot = self.holder.snapshot()
-        denial = snapshot.denial_reason(RELEASE_ROUTE)
+        # Why: one view, so the denial, the policy and the version label describe the same bundle.
+        view = self.holder.view()
+        denial = view.denial_reason(RELEASE_ROUTE)
         if denial is not None:
-            return snapshot.label, ReleaseBasis(None, denial)
-        effective = snapshot.effective_policy()
+            return view.label, ReleaseBasis(None, denial)
+        effective = view.effective_policy()
         if effective is None:
-            return snapshot.label, ReleaseBasis(None, RefusalReason.NO_POLICY_BUNDLE)
-        return snapshot.label, release_basis_of(effective, self._registry)
+            return view.label, ReleaseBasis(None, RefusalReason.NO_POLICY_BUNDLE)
+        return view.label, release_basis_of(effective, self._registry)
 
 
 class _StaticRelease:
@@ -946,7 +947,7 @@ class SecurityAssembly:
         return self._release.basis()
 
     def release_state(self) -> tuple[str | None, ReleaseBasis]:
-        """The bundle label and the release basis read from one policy snapshot."""
+        """The policy version label (None without a holder) and the basis, read together."""
         return self._release.state()
 
     def permission_denial(self, operation: Operation) -> str | None:

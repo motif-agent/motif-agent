@@ -346,7 +346,9 @@ class _ModelProxy:
                 request = await _read_head(wire, parser, first)
                 headers = header_text(request.headers.raw_items())
                 self._authenticate(headers)
-                self._unproven.pop(asyncio.current_task(), None)  # type: ignore[arg-type]
+                task = asyncio.current_task()
+                if task is not None:
+                    self._unproven.pop(task, None)
         except TimeoutError as error:
             raise self._timed_out("request head") from error
         _checked(request, headers)

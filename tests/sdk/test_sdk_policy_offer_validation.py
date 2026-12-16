@@ -191,3 +191,38 @@ def _verifier() -> HmacVerifier:
 
 def _clock() -> datetime:
     return datetime.now(UTC)
+
+
+class SteppingClock:
+    def __init__(self, now: datetime) -> None:
+        self.now = now
+        self.later: datetime | None = None
+
+    def __call__(self) -> datetime:
+        current = self.now
+        if self.later is not None:
+            self.now = self.later
+        return current
+
+
+def test_the_release_basis_and_version_come_from_one_view_of_the_holder() -> None:
+    sealed = bundle(1, set())
+    clock = SteppingClock(sealed.issued_at)
+    holder = PolicyHolder(_verifier(), clock)
+    holder.offer(sealed)
+    clock.later = sealed.hard_expires_at
+    version, basis = _HolderRelease(holder, AssuranceRegistry()).state()
+    assert version == "bundle:central@1"
+    assert basis.denial is None
+    assert basis.policy is not None
+    version, basis = _HolderRelease(holder, AssuranceRegistry()).state()
+    assert (version, basis.denial, basis.policy) == ("bundle:central@1", "bundle_expired", None)
+
+
+def test_a_revoked_bundle_reports_its_revoked_version_with_its_denial() -> None:
+    holder = PolicyHolder(_verifier(), _clock)
+    holder.offer(bundle(1, set()))
+    holder.revoke("central", 1)
+    version, basis = _HolderRelease(holder, AssuranceRegistry()).state()
+    assert version == "bundle:central@1:revoked"
+    assert basis.denial == "bundle_revoked"

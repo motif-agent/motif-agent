@@ -138,11 +138,19 @@ class _AgentRun:
 def _is_foreign(context: _TrackingContext, output: Any) -> bool:
     if not isinstance(output, ReleaseResult) or output is context.last_release:
         return False
+    releases = context._lifecycle.releases
     if output.decision is not ReleaseDecision.RELEASE:
-        return output not in context._lifecycle.withheld
+        return output.content is not None or not releases.has_withheld(output)
     if output.content is None:
         return True
-    return digest_of_bytes(output.content) not in context._lifecycle.released
+    return not releases.has_released(digest_of_bytes(output.content))
+
+
+def _deciding_release(context: _TrackingContext, output: Any) -> ReleaseResult | None:
+    # Why: the result the agent returns decides the run even when a later release ran.
+    if isinstance(output, ReleaseResult):
+        return output
+    return context.last_release
 
 
 def agent_id_of(agent: AgentFunction, name: str) -> str:
@@ -194,6 +202,7 @@ async def _run_agent(
         await context._drain_to_end(closing_seconds, None, None)
     if raised is not None:
         return _failed_run(run_id, raised, context, owned=owned)
+    release = _deciding_release(context, raw_output)
     if _is_foreign(context, raw_output):
         result = ExecutionResult(
             run_id,
@@ -202,7 +211,6 @@ async def _run_agent(
             "agent returned a ReleaseResult that ctx.release did not decide in this run",
         )
         return _AgentRun(result, failure=FOREIGN_RELEASE, owned=owned)
-    release = raw_output if isinstance(raw_output, ReleaseResult) else context.last_release
     if release is not None and release.decision is not ReleaseDecision.RELEASE:
         status = (
             ExecutionStatus.REVIEW_REQUIRED

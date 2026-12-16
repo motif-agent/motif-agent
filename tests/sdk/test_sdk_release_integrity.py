@@ -27,7 +27,7 @@ from motif.agent.sdk import (
 )
 from motif.agent.sdk.agents.agent_calls import MAX_RESULT_DEPTH, adopt_receipts
 from motif.agent.sdk.execution.development import declared_registry
-from motif.agent.sdk.execution.scopes import ReceiptShelf, WithheldResults
+from motif.agent.sdk.execution.scopes import ReceiptShelf
 from multi_agent_support import Recorded, counting
 
 Pair = namedtuple("Pair", ["first", "second"])
@@ -398,11 +398,3 @@ def test_a_shelf_finds_receipts_by_subject() -> None:
     assert [r.tag for r in shelf.about("s2")] == ["t2"]
     shelf.discard(receipt_about("s1", "t1b"))
     assert shelf.about("s1") == []
-
-
-def test_withheld_results_match_by_identity_and_not_an_equal_copy() -> None:
-    withheld = WithheldResults()
-    held = ReleaseResult(ReleaseDecision.BLOCK, None, "failed:safe.ok")
-    withheld.add(held)
-    assert held in withheld
-    assert ReleaseResult(ReleaseDecision.BLOCK, None, "failed:safe.ok") not in withheld

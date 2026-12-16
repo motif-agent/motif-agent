@@ -66,7 +66,7 @@ class ThreadedAuditSink:
         self._failure: BaseException | None = None
         self._closed = False
         self._inner_closed = False
-        self._quiesce = forking.Quiesce(type(self).__name__)
+        self._quiesce = forking.Quiesce()
         forking.track(self)
 
     @property

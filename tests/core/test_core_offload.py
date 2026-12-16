@@ -360,11 +360,11 @@ def test_the_idle_time_must_be_a_positive_finite_number(idle: Any) -> None:
         SerialThread(idle_seconds=idle)
 
 
-def test_a_fork_that_does_not_wait_for_running_work_is_reported(
+def test_a_fork_that_cannot_quiesce_is_counted_and_reported(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(forking, "QUIESCE_SECONDS", 0.05)
-    quiesce = forking.Quiesce("Writer")
+    monkeypatch.setattr(forking, "QUIESCE_SECONDS", 0.01)
+    quiesce = forking.Quiesce()
     entered = threading.Event()
     leave = threading.Event()
 
@@ -379,17 +379,9 @@ def test_a_fork_that_does_not_wait_for_running_work_is_reported(
     quiesce.hold_for_fork()
     quiesce.release_in_parent()
     leave.set()
-    worker.join(5)
-    assert capsys.readouterr().err == (
-        "core/runs/forking.py: before_fork: Writer: work was still running after 0.05s; "
-        "the fork went ahead without waiting for it\n"
-    )
-
-
-def test_a_fork_that_waits_for_idle_work_reports_nothing(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    quiesce = forking.Quiesce("Writer")
+    worker.join()
+    assert quiesce.unquiesced_forks == 1
+    assert "forking without quiescing" in capsys.readouterr().err
     quiesce.hold_for_fork()
     quiesce.release_in_parent()
-    assert capsys.readouterr().err == ""
+    assert quiesce.unquiesced_forks == 1

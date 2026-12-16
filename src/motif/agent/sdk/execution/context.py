@@ -180,6 +180,36 @@ def _run_decision(output: Any) -> AuditDecision:
     return output.decision if isinstance(output, ReleaseResult) else Outcome.COMPLETED
 
 
+# Why: derived contexts are shallow copies, so each field's lifetime decides whether a
+# derivation shares it or replaces it. A new field needs an entry here
+# (tests/sdk/test_sdk_context_state.py checks the list against __init__).
+# - "run": one object for the whole run; every derivation shares it.
+# - "invocation": shared within an agent invocation; _enter_invocation gives the child
+#   a fresh InvocationScope and a copy of the receipts list.
+# - "scope": an immutable value (or a block's own annotations dict) that a derivation
+#   may replace on the child; the parent never sees the change.
+_STATE_LIFETIMES: dict[str, str] = {
+    "_runtime": "run",
+    "_identity": "run",
+    "_run_id": "run",
+    "_principal": "run",
+    "_entry": "run",
+    "_run_audit": "run",
+    "_lifecycle": "run",
+    "_effects_reached": "run",
+    "_invocation": "invocation",
+    "_receipts": "invocation",
+    "_isolated": "invocation",
+    "_nested": "invocation",
+    "_scope_operation_id": "scope",
+    "_node_id": "scope",
+    "_agent_id": "scope",
+    "_agent_node_id": "scope",
+    "_annotations": "scope",
+    "_call_scopes": "scope",
+}
+
+
 class Context:
     def __init__(
         self, runtime: "Runtime", identity: RunIdentity, principal: PrincipalContext

@@ -58,7 +58,7 @@
 - `ko`·`en`·`zh`의 `quantity.parse`는 `mg`·`mm`·`ml`의 `m`을 대문자로 쓰면 거부합니다(`5Mm`, `5MG`, `500ML`). `M`은 메가입니다.
 - `dart`의 `filing.parse`·`statement.parse`는 형식이 틀린 응답 필드를 `ResponseError`(status `invalid`)로 냅니다. 없거나 빈 필드는 `""` 대신 `None`입니다.
 - 옮긴 코드가 내는 오류 메시지와 로거 이름의 경로가 새 모듈을 가리킵니다(예: `core/effects/memory.py: effect: ...`, `sdk/execution/runs.py: run: ...`).
-- `RecentDigests`와 `RecentResults`를 `Recent`로 합쳤습니다. 기본은 값 자체로, `Recent(key=id)`는 객체 동일성으로 찾고, 최근 1024개를 넘으면 가장 오래된 것부터 잊습니다. `limit` 인자는 없어졌습니다.
+- `RecentDigests`와 `RecentResults`를 없앴습니다. 실행과 호출 범위는 공개한 내용의 다이제스트를 실행이 끝날 때까지 `set[str]`로 모두 기억하고, 보류 결과는 `WithheldResults`(`sdk/execution/scopes.py`)가 호출자가 결과를 쥐고 있는 동안 객체 동일성으로 기억합니다. 전에는 최근 1024개만 기억해, 그보다 앞서 공개하거나 보류한 결과를 돌려주면 `require_released_returns`와 백엔드가 이 실행이 정하지 않은 결과로 거부했습니다.
 - `Kernel.start`를 없앴습니다. `execute`나 `start_awaiting_guards`를 쓰세요.
 - `JournalWrite.begins`, `InMemoryRunStore.raw`, `SerialThread`의 `name` 인자를 없앴습니다.
 - `motif.agent.core.mediation.principal`이 `require_replay_limits`를 내보내지 않습니다.
@@ -118,6 +118,7 @@
 - `Replayer(ledger=...)`는 원장이 응답 다이제스트를 보증하는 녹화만 재생하고, 아니면 `RecordingUnvouched`입니다. `FileRecordingLedger`가 `RecordingEntry`를 담습니다. 원장 없이 만든 `Replayer`(CLI의 `--replay` 포함)는 전처럼 저장소를 그대로 믿습니다.
 - SQL 정책이 이어진 공통 표(CTE)를 선형 시간에 검사합니다.
 - `hwpx`는 ZIP 중앙 디렉터리의 항목 수를 열기 전에 확인합니다.
+- CI 의존성 감사의 orjson 예외(PYSEC-2026-4403~4406)를 없앴습니다. `langsmith` 0.17.0이 orjson 대신 Trail of Bits의 `meteorjson` 포크를 쓰므로 잠금 파일에 orjson이 없습니다.
 - CI: Pages 배포 action을 커밋 SHA로, uv·twine·hatchling·pip-audit과 Postgres 이미지를 정확한 버전으로 고정했고, 릴리스는 태그된 커밋이 `main`에 있을 때만 빌드합니다.
 - `permissions_for`가 있어도 `tenant_scoped = True`를 선언하지 않은 디렉터리는 테넌트를 격리한다고 보지 않고, 보안 보고서도 그렇게 적습니다. 전에는 선언 없이도 격리한다고 보고했습니다.
 - `PrincipalContext`, `SignedDelegation`, `ServicePurpose`, `StaticDirectory.permissions_for`, `ApprovalLedger.request`는 문자열이 아닌 테넌트를 바로 `ValueError`로 거부합니다. 내부에서는 테넌트를 `TenantId`(`core.mediation.principal`)로 다룹니다.
@@ -131,6 +132,8 @@
 - `PatternCheck`는 튜플·dataclass·`Decimal`도 읽고, 읽을 수 없는 대상은 `not_readable`로 막습니다. 전에는 `tuple[Document, ...]`을 그대로 통과시켰습니다.
 - `RuleRecorder.export`는 `tools` 필드를 본 적이 있으면 보지 못한 도구를 허용하지 않습니다(전에는 `"tools": []`만 보면 제한이 없었습니다). 규칙 파일에 담을 수 없는 빈 이름은 녹화할 때 거부합니다.
 - `require_released_returns`는 이 실행의 `ctx.release`가 만들지 않은 보류 결과를 거부합니다.
+- 백엔드는 에이전트가 돌려준 `ReleaseResult`의 결정으로 실행 상태를 정합니다. 전에는 마지막 공개 판단만 봐서, 앞서 공개된 결과를 돌려주고 뒤의 공개가 보류된 실행을 `failed`로 끝냈습니다. 이 실행이 보류한 결과는 마지막 판단이 아니어도 받고, 손으로 만든 보류 결과는 거부합니다.
+- 공개 판단은 정책 번들, 그 단계, 감사 레이블을 `PolicyHolder.snapshot()`(`PolicySnapshot`) 한 번으로 읽습니다. 전에는 거부 사유, 유효 정책, 레이블을 따로 읽어 번들이 바뀌는 중에 판단한 기준과 기록한 버전이 어긋날 수 있었습니다.
 - 인코딩할 수 없는 승인 요청은 기록하기 전에 `approval_field_unencodable`로 거부해, 요청 하나가 승인 원장을 멈추지 못합니다. `decide()`는 등록된 요청으로 다이제스트를 만듭니다.
 - 디스패치 시작을 기록하지 못하면 permit을 취소합니다(`Kernel.cancel`). 전에는 저널 장애 뒤 `permit_capacity_exceeded`가 TTL까지 이어졌습니다.
 - 직렬화할 수 없는 번들·기밀 해제 승인·환경 증거는 예외 대신 거부로 답합니다.
@@ -155,6 +158,8 @@
 - 위임은 run id가 이미 쓰이고 있을 때(`RunIdActive`)만 다른 id를 시도하고, 런타임이 닫히는 중이면 `RuntimeClosed`를 바로 냅니다.
 - `Runtime.aclose(drain_seconds=...)`가 다른 이벤트 루프의 실행도 놓치지 않고 기다립니다. drain이 실패해도 다음 `aclose`는 감사 싱크와 저널을 닫습니다.
 - 재개한 실행에서 기록된 의도와 다른 도구 호출을 `RetryNotSafe`로 거부할 때 `OPERATION_FAILED`를 남깁니다. 미뤄 둔 `POLICY_CHANGED`는 여러 이벤트 루프에서도 한 번만 기록합니다.
+- 비동기 감사 싱크에 미뤄 둔 `POLICY_CHANGED`는 바뀐 그때의 정책 버전을 씁니다. 전에는 여러 번 바뀌면 모든 이벤트가 마지막 버전을 적었습니다.
+- fork 직전 기다리는 작업(`ThreadedAuditSink`, `SerialThread`)이 5초 안에 끝나지 않으면 기다리지 않고 fork했다는 사실을 표준 오류에 남깁니다(`core/runs/forking.py: before_fork: ...`).
 - `ManagedEffect.retry`는 기록이 없는 효과를 `RetryNotSafe`로 거부합니다. `InMemoryJournal`은 run의 정산된 호출을 버릴 때 아직 열린 재시도 세대의 원래 기록을 지우지 않습니다.
 - 효과 저널은 `durable`로 재시작 뒤에도 효과를 지키는지 밝힙니다(`InMemoryJournal`은 `False`, `FileEffectJournal`·`PostgresEffectJournal`은 `True`). 밝히지 않은 저널은 전처럼 영속 저널로 봅니다.
 - `Runtime`의 `require_released_returns`·`allow_agent_cycles`에 bool이 아닌 값을 주면 `ValueError`, `RuntimeLimits`는 bool 값을 거부합니다. `SecurityConfigurationError`, `StreamError`, `RemoteContractViolation`은 `SdkError`의 하위 클래스입니다.
@@ -168,6 +173,8 @@
 - `FileRecordVault`는 목록을 읽은 뒤 지워진 녹화를 없는 것으로 봅니다. 감사 아웃박스는 다 보낸 로그를 비우고 동기화한 뒤 오프셋을 0으로 적습니다.
 - MCP 도구 스키마의 지문을 정규 JSON으로 만듭니다. `PostgresEffectJournal`에 `statement_timeout_seconds`를 더했습니다.
 - 지속 효과 저널도 끝난 실행의 정산된 호출별 효과를 잊습니다. `PostgresEffectJournal`은 실행마다 시작한 호출 id를 기억해 기본 키로 지우고, 지우기는 저널의 직렬 스레드에서 돌아 이벤트 루프를 막지 않습니다. `FileEffectJournal`은 열 때 끝난 실행의 정산된 효과를 버리고 해시 사슬을 잇는 스냅샷 레코드 하나로 파일을 바꿉니다. 옛 파일은 `<이름>.<번호>.archive`로 남으니 보존 기간에 맞춰 직접 지워야 합니다.
+- `ExecutionRequest`·`ExecutionResult`·`RunRecord`·`AgentRegistry`의 오류 메시지는 `sdk/execution/_records.py: ...`로 시작합니다(전에는 `sdk/execution/backend.py`). `scripts/check_style.py`가 `MODULE` 상수가 자기 파일 경로와 같은지 검사합니다.
+- `make bench`의 `mixed-load` 두 시나리오는 함께 돌아 메모리를 따로 잴 수 없으므로 `mem=n/a`(`--json`은 `null`)로 적습니다. 전에는 재지 않은 `0.0KB`를 적었습니다.
 
 ### 브리지와 CLI
 

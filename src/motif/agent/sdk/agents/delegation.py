@@ -1,5 +1,4 @@
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from motif.agent.core.audit import AuditEventType
@@ -10,6 +9,7 @@ from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import RunIdActive, SdkError
 from motif.agent.sdk.execution._internals import runtime_of
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
+from motif.agent.sdk.execution.scopes import Delegations
 
 MODULE = "sdk/agents/delegation.py"
 
@@ -22,14 +22,6 @@ DELEGATION_NOT_DECLARED = "delegation_not_declared"
 DELEGATION_DEPTH_EXCEEDED = "delegation_depth_exceeded"
 MAX_RUN_ID_ATTEMPTS = 1000
 DELEGATED_RUN_SEPARATOR = "~"
-
-
-@dataclass
-class Delegations:
-    """How deep one run sits in a delegation chain and how many child run ids it issued."""
-
-    depth: int = 0
-    issued: int = 0
 
 
 def _free_run_id(ctx: "Context", name: str, state: Delegations) -> str:
@@ -55,7 +47,7 @@ async def delegate_run(
     spec = node_spec_of(agent)
     if spec is None or spec.kind is not NodeKind.AGENT:
         raise SdkError(f"{MODULE}: delegate: {agent!r} is not decorated with @agent")
-    state = ctx._delegations
+    state = ctx._run.delegations
     declared = ctx._invocation.delegates_to
     reason: str | None = None
     if declared is None or spec.node_id not in declared:
@@ -80,14 +72,14 @@ async def delegate_run(
                 attributes={PARENT_RUN_ATTRIBUTE: ctx.run_id},
                 delegated=True,
             ) as child:
-                child._delegations.depth = state.depth + 1
+                child._run.delegations.depth = state.depth + 1
                 child._call_scopes = ctx._call_scopes
                 tracker = runtime_of(ctx).tracker
-                tracker.observe(child._run_id, tracker.current(ctx._run_id))
+                tracker.observe(child._run.key, tracker.current(ctx._run.key))
                 try:
                     result = await agent(child, *args, **kwargs)
                 finally:
-                    tracker.observe(ctx._run_id, tracker.current(child._run_id))
+                    tracker.observe(ctx._run.key, tracker.current(child._run.key))
     except BaseException as error:
         await scoped._audit_failed(error, attributes=attributes, **unit)
         raise
@@ -97,6 +89,5 @@ async def delegate_run(
 
 __all__ = [
     "DELEGATED_RUN_SEPARATOR",
-    "Delegations",
     "delegate_run",
 ]

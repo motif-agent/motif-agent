@@ -1,10 +1,14 @@
+import asyncio
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from motif.agent.core.assurance.receipt import Receipt
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.digest import digest_of_bytes
+from motif.agent.core.mediation.principal import PrincipalContext
+from motif.agent.core.runs.run_identity import RunIdentity
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.execution.lifecycle import RunLifecycle
 
 MODULE = "sdk/execution/scopes.py"
 
@@ -91,11 +95,52 @@ class InvocationScope:
     releases: ReleaseLedger = field(default_factory=ReleaseLedger)
 
 
+@dataclass
+class Delegations:
+    """How deep one run sits in a delegation chain and how many child run ids it issued."""
+
+    depth: int = 0
+    issued: int = 0
+
+
+@dataclass
+class RunAudit:
+    started: bool = False
+    opening: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+class RunScope:
+    """The state one run owns; every context derived within the run shares this one object."""
+
+    def __init__(
+        self,
+        identity: RunIdentity,
+        principal: PrincipalContext,
+        *,
+        max_release_records: int = DEFAULT_MAX_RELEASE_RECORDS,
+    ) -> None:
+        self.identity = identity
+        self.principal = principal
+        self.entry: str | None = None
+        self.audit = RunAudit()
+        self.lifecycle = RunLifecycle(identity.external.external_id)
+        self.releases = ReleaseLedger(max_release_records)
+        self.delegations = Delegations()
+        self.effects_reached: set[str] = set()
+
+    @property
+    def key(self) -> str:
+        return self.identity.key
+
+
 __all__ = [
     "AGENT_UNIT_ATTRIBUTES",
     "DEFAULT_MAX_RELEASE_RECORDS",
+    "Delegations",
     "InvocationScope",
     "ReceiptShelf",
     "ReleaseHistoryFull",
     "ReleaseLedger",
+    "RunAudit",
+    "RunScope",
 ]

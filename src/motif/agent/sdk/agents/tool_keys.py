@@ -134,7 +134,7 @@ def tool_effect_id(
     if tool_key.scope == "explicit":
         raise SdkError(f"{module}: tool: {label}: key_scope 'explicit' needs effect_id=")
     if tool_key.scope == "call":
-        prefix = call_effect_prefix(ctx._identity.key)
+        prefix = call_effect_prefix(ctx._run.identity.key)
         token = secrets.token_hex(CALL_TOKEN_BYTES)
         return GeneratedEffectId(f"{prefix}{route_label(resource, action)}:{token}")
     if tool_key.source is None:

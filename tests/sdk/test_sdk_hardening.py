@@ -237,13 +237,13 @@ async def test_a_relabelled_failure_cannot_be_superseded() -> None:
         subject = snapshot_of({"a": 1})
         (check,) = runtime.verifiers_for("q.safe")
         mediated = _MediatedVerificationCalls(ctx)
-        failed = await runtime.issue_receipt(check, mediated, subject, run_id=ctx._run_id)
-        passed = await runtime.issue_receipt(check, mediated, subject, run_id=ctx._run_id)
+        failed = await runtime.issue_receipt(check, mediated, subject, run_id=ctx._run.key)
+        passed = await runtime.issue_receipt(check, mediated, subject, run_id=ctx._run.key)
         relabelled = dataclasses.replace(failed, verdict=Verdict.UNKNOWN)
         with pytest.raises(ReceiptRecordRefused, match="not_genuine"):
-            runtime.supersede_receipt(ctx._run_id, relabelled, passed)
+            runtime.supersede_receipt(ctx._run.key, relabelled, passed)
         with pytest.raises(ReceiptRecordRefused, match="still_standing"):
-            runtime.supersede_receipt(ctx._run_id, failed, passed)
+            runtime.supersede_receipt(ctx._run.key, failed, passed)
 
 
 async def test_verifying_the_same_unknown_twice_under_a_frozen_clock_is_not_an_error() -> None:

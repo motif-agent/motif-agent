@@ -398,7 +398,7 @@ class _JournaledContext(_TrackingContext):
     async def _replayed(
         self, operation: Operation, journal_id: str, state: EffectState, effect_id: str
     ) -> EffectOutcome:
-        self._runtime.observe_replayed_source(operation.route, self._run_id)
+        self._runtime.observe_replayed_source(operation.route, self._run.key)
         result = None
         if state is EffectState.CONFIRMED:
             entry = self._prior.get(effect_id)

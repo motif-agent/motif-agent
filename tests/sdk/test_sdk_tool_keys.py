@@ -159,7 +159,7 @@ async def test_unkeyed_tools_get_sequential_ids_on_a_volatile_journal() -> None:
     async with rt.run("r1") as ctx:
         await ctx.tool(unkeyed, "A")
         await ctx.tool(unkeyed, "A")
-        prefix = f"c:{ctx._identity.key}:pay.unkeyed"
+        prefix = f"c:{ctx._run.identity.key}:pay.unkeyed"
         assert rt.effects.journal.state_of(f"{prefix}:1") is not None
         assert rt.effects.journal.state_of(f"{prefix}:2") is not None
 
@@ -602,5 +602,7 @@ async def test_bridge_effect_ids_follow_the_run_identity_on_a_memory_journal() -
         async with rt.run("same") as ctx:
             call = mediated_function(ctx, unkeyed)
             await call(order="A")
-            assert rt.effects.journal.state_of(f"c:{ctx._identity.key}:pay.unkeyed:1") is not None
+            assert (
+                rt.effects.journal.state_of(f"c:{ctx._run.identity.key}:pay.unkeyed:1") is not None
+            )
     assert charged == ["A", "A"]

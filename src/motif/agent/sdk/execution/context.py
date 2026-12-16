@@ -11,7 +11,6 @@ from collections.abc import (
     Sequence,
 )
 from contextlib import AbstractContextManager
-from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Concatenate, Self
 
 from motif.agent.core.assurance.receipt import (
@@ -49,7 +48,7 @@ from motif.agent.core.runs.ids import new_id
 from motif.agent.core.runs.run_identity import (
     RunIdentity,
 )
-from motif.agent.sdk.agents.delegation import Delegations, delegate_run
+from motif.agent.sdk.agents.delegation import delegate_run
 from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.agents.tool_keys import accepted_effect_id, tool_effect_id
 from motif.agent.sdk.audit.emitter import (
@@ -63,9 +62,8 @@ from motif.agent.sdk.audit.emitter import (
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
 from motif.agent.sdk.errors import EffectError, EffectIdConflict, SdkError, certainty_of_state
 from motif.agent.sdk.execution.adapters import MODEL_ACTION
-from motif.agent.sdk.execution.lifecycle import RunLifecycle
 from motif.agent.sdk.execution.parallel import run_bounded, run_parallel
-from motif.agent.sdk.execution.scopes import InvocationScope, ReleaseLedger
+from motif.agent.sdk.execution.scopes import InvocationScope, ReleaseLedger, RunScope
 from motif.agent.sdk.failures import failure_reason
 from motif.agent.sdk.release.verification import (
     MAX_RELEASE_EVALUATIONS,
@@ -148,17 +146,11 @@ def _retried_effect_id(effect_id: str) -> str:
     return accepted_effect_id(MODULE, effect_id)
 
 
-@dataclass
-class _RunAudit:
-    started: bool = False
-    opening: asyncio.Lock = field(default_factory=asyncio.Lock)
-
-
 def leased[C: Context, **P, R](
     method: Callable[Concatenate[C, P], Coroutine[Any, Any, R]],
 ) -> Callable[Concatenate[C, P], Coroutine[Any, Any, R]]:
     async def guarded(self: C, /, *args: P.args, **kwargs: P.kwargs) -> R:
-        with self._lifecycle.lease():
+        with self._run.lifecycle.lease():
             return await method(self, *args, **kwargs)
 
     functools.update_wrapper(guarded, method)
@@ -183,22 +175,15 @@ def _run_decision(output: Any) -> AuditDecision:
 # Why: derived contexts are shallow copies, so each field's lifetime decides whether a
 # derivation shares it or replaces it. A new field needs an entry here
 # (tests/sdk/test_sdk_context_state.py checks the list against __init__).
-# - "run": one object for the whole run; every derivation shares it.
+# - "run": one object for the whole run; every derivation shares it. State the run owns
+#   goes in RunScope, not in a new field.
 # - "invocation": shared within an agent invocation; _enter_invocation gives the child
 #   a fresh InvocationScope and a copy of the receipts list.
 # - "scope": an immutable value (or a block's own annotations dict) that a derivation
 #   may replace on the child; the parent never sees the change.
 _STATE_LIFETIMES: dict[str, str] = {
     "_runtime": "run",
-    "_identity": "run",
-    "_run_id": "run",
-    "_principal": "run",
-    "_entry": "run",
-    "_run_audit": "run",
-    "_lifecycle": "run",
-    "_releases": "run",
-    "_delegations": "run",
-    "_effects_reached": "run",
+    "_run": "run",
     "_invocation": "invocation",
     "_receipts": "invocation",
     "_isolated": "invocation",
@@ -217,9 +202,7 @@ class Context:
         self, runtime: "Runtime", identity: RunIdentity, principal: PrincipalContext
     ) -> None:
         self._runtime = runtime
-        self._identity = identity
-        self._run_id = identity.key
-        self._principal = principal
+        self._run = RunScope(identity, principal, max_release_records=runtime.max_release_records)
         self._receipts: list[Receipt] = []
         self._scope_operation_id: str | None = None
         self._node_id: str | None = None
@@ -227,41 +210,35 @@ class Context:
         self._agent_node_id: str | None = None
         self._annotations: dict[str, str] | None = None
         self._call_scopes: tuple[frozenset[Route], ...] = ()
-        self._entry: str | None = None
-        self._run_audit = _RunAudit()
-        self._lifecycle = RunLifecycle(identity.external.external_id)
-        self._releases = ReleaseLedger(runtime.max_release_records)
-        self._delegations = Delegations()
         self._invocation = InvocationScope(releases=ReleaseLedger(runtime.max_release_records))
         self._isolated = False
         self._nested = False
-        self._effects_reached: set[str] = set()
 
     @property
     def effects_reached(self) -> frozenset[str]:
-        return frozenset(self._effects_reached)
+        return frozenset(self._run.effects_reached)
 
     @property
     def run_id(self) -> str:
-        return self._identity.external.external_id
+        return self._run.identity.external.external_id
 
     @property
     def last_release(self) -> ReleaseResult | None:
         if self._isolated:
             return self._invocation.releases.last
-        return self._releases.last
+        return self._run.releases.last
 
     @property
     def effect_id_scope(self) -> object:
-        return self._lifecycle
+        return self._run.lifecycle
 
     @property
     def effect_run_key(self) -> str | None:
-        return self._identity.key if self._runtime.effect_journal_volatile else None
+        return self._run.identity.key if self._runtime.effect_journal_volatile else None
 
     @property
     def principal(self) -> PrincipalContext:
-        return self._principal
+        return self._run.principal
 
     @property
     def scope_operation_id(self) -> str | None:
@@ -388,13 +365,13 @@ class Context:
             await self._open_run()
         fields["attributes"] = {
             **(fields.get("attributes") or {}),
-            RUN_IDENTITY_ATTRIBUTE: self._identity.trail_text,
+            RUN_IDENTITY_ATTRIBUTE: self._run.identity.trail_text,
         }
         await self._runtime.audit.aemit(
             event_type,
             self.run_id,
             agent_id=self._agent_id,
-            principal_id=self._principal.requester.id,
+            principal_id=self._run.principal.requester.id,
             node_id=self._node_id,
             **fields,
         )
@@ -412,7 +389,7 @@ class Context:
             raise kept from unrecorded
 
     async def _open_run(self, attributes: Mapping[str, str] | None = None) -> bool:
-        run_audit = self._run_audit
+        run_audit = self._run.audit
         async with run_audit.opening:
             if run_audit.started:
                 return False
@@ -423,7 +400,7 @@ class Context:
             return True
 
     async def _close_run(self, output: Any = None, *, failure: str | None = None) -> None:
-        lifecycle = self._lifecycle
+        lifecycle = self._run.lifecycle
         if lifecycle.finished:
             return
         lifecycle.begin_closing()
@@ -434,35 +411,35 @@ class Context:
                 await self._audit(AuditEventType.RUN_COMPLETED, decision=_run_decision(output))
         except AuditWriteFailed:
             lifecycle.end(recorded=False)
-            self._runtime.end_run(self._identity.key, recorded=False)
+            self._runtime.end_run(self._run.identity.key, recorded=False)
             self._release_run_references()
             raise
         lifecycle.end(recorded=True)
-        self._runtime.end_run(self._identity.key, recorded=True)
+        self._runtime.end_run(self._run.identity.key, recorded=True)
         self._release_run_references()
 
     def _release_run_references(self) -> None:
         self._receipts.clear()
-        self._releases.last = None
+        self._run.releases.last = None
 
     @property
     def _release_span(self) -> str:
         return "agent call" if self._isolated else "run"
 
     def _decided_in_run(self, result: ReleaseResult) -> bool:
-        return self._releases.decided(result)
+        return self._run.releases.decided(result)
 
     def _decided_here(self, result: ReleaseResult) -> bool:
         """Released by the scope that decides for this context, or withheld by the run."""
         if result.decision is not ReleaseDecision.RELEASE or not self._isolated:
-            return self._releases.decided(result)
+            return self._run.releases.decided(result)
         return self._invocation.releases.decided(result)
 
     def _released_in_call(self, digest: str) -> bool:
         return self._invocation.releases.has_released(digest)
 
     def _require_active(self) -> None:
-        self._lifecycle.require_active()
+        self._run.lifecycle.require_active()
 
     async def _finish(
         self,
@@ -471,13 +448,13 @@ class Context:
         in_flight: BaseException | None = None,
     ) -> None:
         if await self._drain_to_end(closing_seconds, failure, in_flight):
-            await self._end_run(self._releases.last, failure=failure, in_flight=in_flight)
+            await self._end_run(self._run.releases.last, failure=failure, in_flight=in_flight)
 
     async def _drain_to_end(
         self, closing_seconds: float, failure: str | None, in_flight: BaseException | None
     ) -> bool:
         """Waits for the run's operations; False when the run had already ended."""
-        lifecycle = self._lifecycle
+        lifecycle = self._run.lifecycle
         if lifecycle.finished:
             return False
         lifecycle.begin_closing()
@@ -485,7 +462,7 @@ class Context:
             await lifecycle.drain(closing_seconds)
         except BaseException as error:
             await self._end_run(
-                self._releases.last,
+                self._run.releases.last,
                 failure=failure or failure_reason(error),
                 in_flight=in_flight or error,
             )
@@ -514,8 +491,8 @@ class Context:
             parent_operation_id=operation.parent_operation_id,
             agent_id=self._agent_id,
             node_id=self._node_id,
-            principal_id=self._principal.requester.id,
-            run_identity=self._identity.trail_text,
+            principal_id=self._run.principal.requester.id,
+            run_identity=self._run.identity.trail_text,
         )
 
     async def _audit_operation(
@@ -640,7 +617,7 @@ class Context:
         attributes = {"effect_id": effect_id}
         if retried:
             attributes[EFFECT_RETRY_ATTRIBUTE] = "true"
-        self._effects_reached.add(effect_id)
+        self._run.effects_reached.add(effect_id)
         with self._runtime.audit.operation(self._operation_audit(operation)) as unit:
             try:
                 outcome = await dispatch()
@@ -715,11 +692,11 @@ class Context:
     ) -> Operation:
         return Operation(
             kind=kind,
-            principal=self._principal,
+            principal=self._run.principal,
             resource=resource,
             action=action,
             payload_digest=payload.digest,
-            run_id=self._run_id,
+            run_id=self._run.key,
             operation_id=new_id(),
             parent_operation_id=self._scope_operation_id,
         )
@@ -799,7 +776,7 @@ class Context:
         kept: list[Receipt] = []
         for held in self._receipts:
             if is_superseded(self._runtime, held, receipt):
-                self._runtime.supersede_receipt(self._run_id, held, receipt)
+                self._runtime.supersede_receipt(self._run.key, held, receipt)
             else:
                 kept.append(held)
         self._receipts[:] = [*kept, receipt]
@@ -811,7 +788,7 @@ class Context:
         stale = self._invocation.stale
         for old in stale.about(receipt.subject_digest):
             if is_superseded(self._runtime, old, receipt):
-                self._runtime.supersede_receipt(self._run_id, old, receipt)
+                self._runtime.supersede_receipt(self._run.key, old, receipt)
                 stale.discard(old)
 
     def _own_receipts(self, subject_digest: str) -> list[Receipt]:
@@ -844,7 +821,7 @@ class Context:
     async def release(self, value: Any, evidence: Sequence[Any] = ()) -> ReleaseResult:
         subject = snapshot_of(value)
         evidence_snapshots = tuple(snapshot_of(item) for item in evidence)
-        self._releases.require_room("run")
+        self._run.releases.require_room("run")
         self._invocation.releases.require_room("agent call")
         self._invocation.last_subject = subject.digest
         try:
@@ -856,8 +833,8 @@ class Context:
             attributes = {"required_dimensions": ",".join(required)}
             if unenforced:
                 attributes[ENFORCED_ATTRIBUTE] = "false"
-            if self._entry is not None:
-                attributes[ENTRY_ATTRIBUTE] = self._entry
+            if self._run.entry is not None:
+                attributes[ENTRY_ATTRIBUTE] = self._run.entry
             await self._audit(
                 AuditEventType.RELEASE_DECIDED,
                 parent_operation_id=self._scope_operation_id,
@@ -880,22 +857,22 @@ class Context:
         result = released_unenforced(judged, subject) if unenforced else judged
         if result.decision is ReleaseDecision.RELEASE:
             self._invocation.releases.record_released(subject.digest)
-            self._releases.record_released(subject.digest)
+            self._run.releases.record_released(subject.digest)
         return self._decided(result)
 
     def _decided(self, result: ReleaseResult) -> ReleaseResult:
         if result.decision is not ReleaseDecision.RELEASE:
-            result = self._releases.record_withheld(result)
+            result = self._run.releases.record_withheld(result)
         self._invocation.releases.last = result
         if not self._nested:
-            self._releases.last = result
+            self._run.releases.last = result
         return result
 
     async def _judge_release(
         self, subject: Snapshot, evidence: Sequence[Snapshot] = ()
     ) -> ReleaseJudgement:
         version, basis = self._runtime.release_state(agent_node_id=self._agent_node_id)
-        disclosure_denial = self._runtime.release_disclosure_denial(self._run_id, subject.digest)
+        disclosure_denial = self._runtime.release_disclosure_denial(self._run.key, subject.digest)
         if disclosure_denial is not None:
             blocked = ReleaseResult(ReleaseDecision.BLOCK, None, disclosure_denial)
             return ReleaseJudgement(blocked, basis, version)
@@ -925,12 +902,12 @@ class Context:
             *self._adopted_receipts(subject.digest),
         ]
         try:
-            sealed = self._runtime.seal_receipts(self._run_id, subject.digest, members)
+            sealed = self._runtime.seal_receipts(self._run.key, subject.digest, members)
         except ReceiptSetRefused as refusal:
             reason = UNAUTHENTICATED_REASON_PREFIX + refusal.reason
             return ReleaseResult(ReleaseDecision.ABSTAIN, None, reason)
         return self._runtime.gate.release_sealed(
-            subject, sealed, policy, run_id=self._run_id, context_digest=context
+            subject, sealed, policy, run_id=self._run.key, context_digest=context
         )
 
     async def _issue_missing_receipts(
@@ -949,7 +926,7 @@ class Context:
         calls = _MediatedVerificationCalls(self)
         async with self._runtime.verification_slots.held():
             receipt = await self._runtime.issue_receipt(
-                verifier, calls, subject, evidence, run_id=self._run_id
+                verifier, calls, subject, evidence, run_id=self._run.key
             )
         diagnostic_codes = ",".join(d.code for d in self._runtime.diagnostics_of(receipt))
         await self._audit(
@@ -970,28 +947,28 @@ class Context:
     @_active
     def read(self, label: SecurityLabel) -> None:
         self._runtime.require_labels()
-        self._runtime.tracker.observe(self._run_id, label)
+        self._runtime.tracker.observe(self._run.key, label)
 
     @_active
     def label(self, value: Any, label: SecurityLabel) -> SignedLabel:
-        return self._runtime.issue_label(self._run_id, snapshot_of(value), label)
+        return self._runtime.issue_label(self._run.key, snapshot_of(value), label)
 
     @_active
     def read_signed(self, value: Any, signed: SignedLabel) -> None:
         self._runtime.require_labels()
-        label = self._runtime.labels.admit(signed, self._run_id, snapshot_of(value).digest)
-        self._runtime.tracker.observe(self._run_id, label)
+        label = self._runtime.labels.admit(signed, self._run.key, snapshot_of(value).digest)
+        self._runtime.tracker.observe(self._run.key, label)
 
     @_active
     def declassify(self, declassifier_id: str, value: Any) -> Any:
         self._runtime.require_labels()
-        input_label = self._runtime.tracker.current(self._run_id)
+        input_label = self._runtime.tracker.current(self._run.key)
         declassifier = self._runtime.labels.declassifier_for(declassifier_id, input_label)
         if declassifier.transform is None:
             raise LabelError(f"{MODULE}: declassifier: '{declassifier_id}' has no transform")
         output = declassifier.transform(value)
         self._runtime.issue_declassification(
-            self._run_id, declassifier_id, input_label, snapshot_of(output)
+            self._run.key, declassifier_id, input_label, snapshot_of(output)
         )
         return output
 

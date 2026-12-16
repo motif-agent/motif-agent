@@ -624,11 +624,11 @@ class Runtime:
         identity = self._claim_run(external_id, principal=principal, delegated=delegated)
         try:
             context = Context(self, identity, principal)
-            context._entry = entry
+            context._run.entry = entry
             await context._open_run(self._opened_attributes(entry, attributes))
             failure: str | None = None
             in_flight: BaseException | None = None
-            lifecycle = context._lifecycle
+            lifecycle = context._run.lifecycle
             try:
                 previous = enter_run(lifecycle)
                 try:

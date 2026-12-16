@@ -1628,6 +1628,11 @@
    "state_mode:keyword_only=",
    "expected_log_id:keyword_only="
   ],
+  "PolicySnapshot": [
+   "bundle:positional_or_keyword",
+   "phase:positional_or_keyword",
+   "label:positional_or_keyword"
+  ],
   "PolicyStateInvalid": [
    "reason:positional_or_keyword"
   ],

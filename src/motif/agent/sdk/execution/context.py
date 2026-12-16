@@ -11,6 +11,7 @@ from collections.abc import (
     Sequence,
 )
 from contextlib import AbstractContextManager
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Concatenate, Self
 
 from motif.agent.core.assurance.receipt import (
@@ -181,20 +182,22 @@ def _run_decision(output: Any) -> AuditDecision:
 #   a fresh InvocationScope and a copy of the receipts list.
 # - "scope": an immutable value (or a block's own annotations dict) that a derivation
 #   may replace on the child; the parent never sees the change.
-_STATE_LIFETIMES: dict[str, str] = {
-    "_runtime": "run",
-    "_run": "run",
-    "_invocation": "invocation",
-    "_receipts": "invocation",
-    "_isolated": "invocation",
-    "_nested": "invocation",
-    "_scope_operation_id": "scope",
-    "_node_id": "scope",
-    "_agent_id": "scope",
-    "_agent_node_id": "scope",
-    "_annotations": "scope",
-    "_call_scopes": "scope",
-}
+_STATE_LIFETIMES: Mapping[str, str] = MappingProxyType(
+    {
+        "_runtime": "run",
+        "_run": "run",
+        "_invocation": "invocation",
+        "_receipts": "invocation",
+        "_isolated": "invocation",
+        "_nested": "invocation",
+        "_scope_operation_id": "scope",
+        "_node_id": "scope",
+        "_agent_id": "scope",
+        "_agent_node_id": "scope",
+        "_annotations": "scope",
+        "_call_scopes": "scope",
+    }
+)
 
 
 class Context:

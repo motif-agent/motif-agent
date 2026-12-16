@@ -1,23 +1,6 @@
 # 변경 기록
 
-## Unreleased
-
-### 호환되지 않는 변경
-
-- `run_tool`은 출력 검사가 결과를 보류하면 `ToolRun.result`를 `None`으로 둡니다. 전에는 보류된 결과도 원래 값을 돌려줬습니다. 도구가 실행된 뒤 출력 검사가 예외를 내면 예외 대신 `outcome="withheld"`와 `check_failed` 판정을 돌려줍니다. 입력 검사가 실패하면 전처럼 도구를 실행하기 전에 예외가 납니다.
-- 프로필의 `guardrail.baseline`은 커널에서 강제됩니다. 결정적 검사(`PatternCheck`, `LengthCheck`, `deterministic = True`를 선언한 검사)는 `tool.dispatch`나 등록된 도구를 직접 부르는 경로에서도 도구 호출을 `guardrail_refused:<check_id>`로 거부합니다. 전에는 `guardrail()`과 `run_tool()` 안에서만 돌았습니다. `ModelCheck`는 전처럼 `guardrail()`과 `run_tool()`에서만 돕니다.
-- `GuardrailVerifier`의 block 판정은 `revisable=False`인 영수증을 냅니다. 이런 영수증이 있는 차원은 정책이 수정 가능으로 두어도 릴리스에서 REVISE가 아니라 BLOCK입니다.
-
-### 신규 기능
-
-- `VerificationResult`와 `Receipt`에 `revisable`(기본 `True`)이 생겼습니다. `revisable=False`는 서명에 들어가 바꿀 수 없습니다. 기본값인 영수증의 서명 바이트는 그대로입니다.
-- `Setting`은 `enforce=`로 프로필 값을 커널의 페이로드 가드로 만들 수 있습니다.
-
-### 오류 수정
-
-- 비동기 감사 싱크에서 정책 버전을 여러 번 바꾼 뒤 기록하면 모든 `policy.changed` 이벤트의 `policy_version`이 마지막 버전이었습니다. 이제 각 이벤트가 그 변경으로 바뀐 버전을 적고, 동기 싱크와 같은 이벤트를 남깁니다.
-
-## 0.4.0 - 2026-12-11
+## 0.4.0 - 배포 전
 
 코드 검토에서 찾은 결함을 고치고, 큰 모듈을 관심사별로 나누고, 표준 블록의 인자 모양을 통일했습니다. 호환되지 않는 변경이 많아 다음 릴리스는 0.4입니다. 옮긴 import 경로는 [모듈 경로 이동](#모듈-경로-이동) 표를 보세요. 동작이 달라지는 곳을 영역별로 적습니다.
 
@@ -101,6 +84,10 @@
 - `motif/agent/_surface.py`가 공개 계층을 정합니다. Public(애플리케이션이 import하는 모듈)과 Extension(바깥 저널·싱크·디렉터리·검증기·전송이 구현하는 프로토콜)이 아닌 모듈은 Internal입니다. 공개 API 스냅샷(`tests/project/public_surface.json`)은 Public·Extension 모듈만 고정합니다(186개 중 104개). 팩은 `contracts`·`sdk`·`blocks`·`bridge`를 Public·Extension 모듈로만 import하므로 `from motif.agent.sdk.execution.runtime import Runtime` 같은 import는 `check_boundary`에서 실패합니다.
 - `JournaledBackend`는 실험 기능입니다. 만들 때 `ExperimentalWarning`(`sdk.errors`)을 내고, `MOTIF_ENV=production`에서는 `allow_experimental=True` 없이 `BackendError`입니다. 효과 저널의 복구는 그대로입니다.
 - 보안 태세(SECURE) 앱의 실행 요약은 공개한 값을 출력하지 않고 결정과 값의 타입만 적습니다.
+- `run_tool`은 출력 검사가 결과를 보류하면 `ToolRun.result`를 `None`으로 둡니다. 전에는 보류된 결과도 원래 값을 돌려줬습니다. 도구가 실행된 뒤 출력 검사가 예외를 내면 예외 대신 `outcome="withheld"`와 `check_failed` 판정을 돌려줍니다. 입력 검사가 실패하면 전처럼 도구를 실행하기 전에 예외가 납니다.
+- 프로필의 `guardrail.baseline`은 커널에서 강제됩니다. 결정적 검사(`PatternCheck`, `LengthCheck`, `deterministic = True`를 선언한 검사)는 `tool.dispatch`나 등록된 도구를 직접 부르는 경로에서도 도구 호출을 `guardrail_refused:<check_id>`로 거부합니다. 전에는 `guardrail()`과 `run_tool()` 안에서만 돌았습니다. `ModelCheck`는 전처럼 `guardrail()`과 `run_tool()`에서만 돕니다.
+- `GuardrailVerifier`의 block 판정은 `revisable=False`인 영수증을 냅니다. 이런 영수증이 있는 차원은 정책이 수정 가능으로 두어도 릴리스에서 REVISE가 아니라 BLOCK입니다.
+- 한 실행이나 에이전트 호출이 `ctx.release`로 판정한 서로 다른 결과가 `RuntimeLimits.max_release_records`(기본 65,536)에 이르면 다음 `ctx.release`는 판정하기 전에 `ReleaseHistoryFull`을 냅니다. 전에는 1,024개를 넘으면 오래된 판정을 조용히 잊어, 첫 결과를 돌려주는 에이전트를 `require_released_returns`와 백엔드가 거부했습니다. 같은 결과를 다시 공개하면 새로 세지 않습니다.
 
 ### 모듈 경로 이동
 
@@ -140,6 +127,7 @@
 - `PrincipalContext`, `SignedDelegation`, `ServicePurpose`, `StaticDirectory.permissions_for`, `ApprovalLedger.request`는 문자열이 아닌 테넌트를 바로 `ValueError`로 거부합니다. 내부에서는 테넌트를 `TenantId`(`core.mediation.principal`)로 다룹니다.
 - `SecurityConfig.audit_principal_key`(32바이트 이상)를 주면 감사 기록의 `principal_id`를 키 지문(`hmac:v1:...`)으로 남깁니다. 보안 보고서의 감사 항목이 요청자 id를 지문으로 남기는지 그대로 남기는지 알립니다(`ProtectionFacts.audit_principals_fingerprinted`).
 - 설정만으로 판단할 수 있는 보안 검사(면제, 위임, 재생 방지, 상태 내구성, 감사 키 길이)를 `validate_settings`로 나눠 `App.secure`가 앱을 만들 때 돌립니다. 금지된 옵션이 첫 실행이 아니라 앱을 만들 때 실패합니다. 런타임은 여전히 모든 검사를 돌립니다.
+- 알려진 위험: `motif-agent[langchain]` extra와 dev 그룹이 `langchain-core → langsmith`로 설치하는 `orjson` 3.13.0에는 수정 버전이 없는 권고 4건(PYSEC-2026-4403~4406)이 있습니다. Motif는 `orjson`을 import하지 않으며, CI 감사는 이 4건만 예외로 둡니다(#26).
 
 ### 공개와 권한
 
@@ -157,6 +145,9 @@
 - `Pack.permissions()`가 팩의 도구(또는 고른 일부)를 명시적인 `Permission`으로 펼치고, `StaticDirectory.granted()`로 보안 보고서가 디렉터리가 허용한 경로 수를 셉니다.
 - `Context`, 백엔드, 도구 키, HTTP 브리지가 `Runtime`의 내부 상태(`_runs`, `_security`, `_http_providers`)를 직접 만지지 않고 `end_run`·`run_is_open`·`effect_journal_volatile`·`effect_keys_required`·`http_providers`를 씁니다. 실행을 어떻게 끝낼지는 `RunAdmission.end`가 정합니다. `runtime.py` 밖에서 이 상태를 만지면 테스트가 실패합니다.
 - 커널은 잠금 하나를 그대로 씁니다. 가드가 기다리는 동안 정책이 바뀌거나 어댑터가 바뀌면 `binding_changed`로 거부하고, permit 하나는 동시에 실행해도 한 번만 디스패치되며, 정책을 다시 읽는 중에 옛 정책의 permit이 디스패치되지 않는다는 것을 테스트로 고정했습니다.
+- `VerificationResult`와 `Receipt`에 `revisable`(기본 `True`)이 생겼습니다. `revisable=False`는 서명에 들어가 바꿀 수 없습니다. 기본값인 영수증의 서명 바이트는 그대로입니다.
+- `Setting`은 `enforce=`로 프로필 값을 커널의 페이로드 가드로 만들 수 있습니다.
+- 공개 판정의 정책과 정책 버전을 `PolicyHolder.view()` 한 번으로 읽습니다. 전에는 거부 사유와 유효 정책을 따로 읽어, 사이에 번들이 폐기되거나 만료되면 `bundle_revoked`·`bundle_expired` 대신 `no_policy_bundle`로 막았습니다.
 
 ### 실행과 종료
 
@@ -175,6 +166,7 @@
 - `ManagedEffect.retry`는 기록이 없는 효과를 `RetryNotSafe`로 거부합니다. `InMemoryJournal`은 run의 정산된 호출을 버릴 때 아직 열린 재시도 세대의 원래 기록을 지우지 않습니다.
 - 효과 저널은 `durable`로 재시작 뒤에도 효과를 지키는지 밝힙니다(`InMemoryJournal`은 `False`, `FileEffectJournal`·`PostgresEffectJournal`은 `True`). 밝히지 않은 저널은 전처럼 영속 저널로 봅니다.
 - `Runtime`의 `require_released_returns`·`allow_agent_cycles`에 bool이 아닌 값을 주면 `ValueError`, `RuntimeLimits`는 bool 값을 거부합니다. `SecurityConfigurationError`, `StreamError`, `RemoteContractViolation`은 `SdkError`의 하위 클래스입니다.
+- 백엔드는 에이전트가 돌려준 보류 결과가 이 실행의 판정이면 마지막 공개가 아니어도 그 결과로 실행 상태를 정합니다. 전에는 외부 결과로 보고 실패시켰습니다.
 
 ### 기록과 저장
 
@@ -185,6 +177,7 @@
 - `FileRecordVault`는 목록을 읽은 뒤 지워진 녹화를 없는 것으로 봅니다. 감사 아웃박스는 다 보낸 로그를 비우고 동기화한 뒤 오프셋을 0으로 적습니다.
 - MCP 도구 스키마의 지문을 정규 JSON으로 만듭니다. `PostgresEffectJournal`에 `statement_timeout_seconds`를 더했습니다.
 - 지속 효과 저널도 끝난 실행의 정산된 호출별 효과를 잊습니다. `PostgresEffectJournal`은 실행마다 시작한 호출 id를 기억해 기본 키로 지우고, 지우기는 저널의 직렬 스레드에서 돌아 이벤트 루프를 막지 않습니다. `FileEffectJournal`은 열 때 끝난 실행의 정산된 효과를 버리고 해시 사슬을 잇는 스냅샷 레코드 하나로 파일을 바꿉니다. 옛 파일은 `<이름>.<번호>.archive`로 남으니 보존 기간에 맞춰 직접 지워야 합니다.
+- 비동기 감사 싱크에서 정책 버전을 여러 번 바꾼 뒤 기록하면 모든 `policy.changed` 이벤트의 `policy_version`이 마지막 버전이었습니다. 이제 각 이벤트가 그 변경으로 바뀐 버전을 적고, 동기 싱크와 같은 이벤트를 남깁니다.
 
 ### 브리지와 CLI
 

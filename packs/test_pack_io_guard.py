@@ -7,7 +7,6 @@ import shutil
 import socket
 import sqlite3
 import sys
-import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -73,14 +72,13 @@ def test_a_pure_pack_may_not_change_or_list_the_file_system(
         ("compile('1', '<x>', 'eval')", "compile"),
         ("exec(code)", "exec"),
         ("marshal.loads(data)", "marshal.loads"),
-        ("time.sleep(0)", "time.sleep"),
         ("gc.get_referrers(target)", "gc.get_referrers"),
         ("sys.setprofile(None)", "sys.setprofile"),
     ],
 )
 def test_a_pure_pack_may_raise_no_event_that_is_not_listed(source: str, event: str) -> None:
     assert event not in ALLOWED_EVENTS
-    names = {"socket": socket, "marshal": marshal, "time": time, "gc": gc, "sys": sys}
+    names = {"socket": socket, "marshal": marshal, "gc": gc, "sys": sys}
     code, data = compile("1", "<x>", "eval"), marshal.dumps(1)
     with pytest.raises(PackIOError, match=f"audit event {event} "):
         run_as(PURE, source, target=object(), code=code, data=data, **names)

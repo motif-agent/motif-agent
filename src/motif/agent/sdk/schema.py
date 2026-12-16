@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from enum import Enum
 from types import MappingProxyType
-from typing import Annotated, Any, Literal, Union
+from typing import Annotated, Any, Literal, TypeGuard, Union
 
 MODULE = "sdk/schema.py"
 
@@ -33,7 +33,7 @@ def rejected(path: str, reason: str) -> ValueError:
     return ValueError(f"{MODULE}: {path}: {reason}")
 
 
-def is_dataclass_type(value: Any) -> bool:
+def is_dataclass_type(value: Any) -> TypeGuard[type[Any]]:
     return isinstance(value, type) and dataclasses.is_dataclass(value)
 
 

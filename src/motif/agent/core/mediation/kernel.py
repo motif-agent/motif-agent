@@ -74,7 +74,13 @@ ExecutionGuard = Callable[[Operation], str | None]
 AsyncExecutionGuard = Callable[[Operation], Awaitable[str | None]]
 PayloadGuard = Callable[[Operation, bytes], str | None | Awaitable[str | None]]
 """Sees the exact payload the adapter will get; a reason refuses the call before dispatch."""
-_Guard = tuple[ExecutionGuard | AsyncExecutionGuard | PayloadGuard, bool]
+
+
+def _ignoring_payload(guard: ExecutionGuard | AsyncExecutionGuard) -> PayloadGuard:
+    def check(operation: Operation, content: bytes) -> str | None | Awaitable[str | None]:
+        return guard(operation)
+
+    return check
 
 
 def discard_pending(pending: object) -> None:
@@ -130,9 +136,9 @@ class Kernel:
         self._adapter_ids.update(adapter_ids or {})
         self._adapter_generations = {route: 1 for route in self._adapters}
         self._rules = tuple(rules)
-        self._execution_guards: tuple[_Guard, ...] = (
-            *((guard, False) for guard in execution_guards),
-            *((guard, True) for guard in payload_guards),
+        self._execution_guards: tuple[PayloadGuard, ...] = (
+            *(_ignoring_payload(guard) for guard in execution_guards),
+            *payload_guards,
         )
         self._clock = clock
         self._permit_ttl = permit_ttl
@@ -149,11 +155,11 @@ class Kernel:
 
     def add_execution_guard(self, guard: ExecutionGuard | AsyncExecutionGuard) -> None:
         with self._lock:
-            self._execution_guards = (*self._execution_guards, (guard, False))
+            self._execution_guards = (*self._execution_guards, _ignoring_payload(guard))
 
     def add_payload_guard(self, guard: PayloadGuard) -> None:
         with self._lock:
-            self._execution_guards = (*self._execution_guards, (guard, True))
+            self._execution_guards = (*self._execution_guards, guard)
 
     def registered_routes(self) -> frozenset[Route]:
         with self._lock:
@@ -258,13 +264,9 @@ class Kernel:
         """Run the guards from index checked on and return how many are now checked."""
         with self._lock:
             guards = self._execution_guards
-        for guard, takes_payload in guards[checked:]:
+        for guard in guards[checked:]:
             try:
-                outcome = (
-                    guard(operation, payload.content)  # type: ignore[call-arg]
-                    if takes_payload
-                    else guard(operation)  # type: ignore[call-arg]
-                )
+                outcome = guard(operation, payload.content)
                 reason = await outcome if inspect.isawaitable(outcome) else outcome
             except Exception as error:
                 raise MediationDenied(RefusalReason.EXECUTION_GUARD_FAILED) from error

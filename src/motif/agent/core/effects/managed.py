@@ -21,6 +21,8 @@ from motif.agent.core.effects.journal import (
     EffectMeta,
     EffectSlot,
     JournalWrite,
+    declares_dispatch_limit,
+    declares_process_locality,
     dispatch_limit_of,
     effect_slot,
     is_process_local,
@@ -57,12 +59,12 @@ def _settlement_gap(journal: object) -> tuple[str, bool] | None:
     """Why every dispatch would count as settled, and whether the journal itself declares it."""
     if settlement_check(journal) is not None:
         return None
-    if getattr(journal, "max_dispatch_seconds", None) is not None:
+    if declares_dispatch_limit(journal):
         return "declares max_dispatch_seconds", True
     if not is_process_local(journal):
         # Why: an undeclared journal is presumed shared, but one that never records (the closed
         # journal of a runtime without tools) never reaches the check; it is named on first use.
-        return "is shared (not process_local)", hasattr(journal, "process_local")
+        return "is shared (not process_local)", declares_process_locality(journal)
     return None
 
 

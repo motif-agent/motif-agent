@@ -64,6 +64,22 @@ def is_process_local(journal: object) -> bool:
     return getattr(journal, "process_local", False) is True
 
 
+def declares_process_locality(journal: object) -> bool:
+    """Whether the journal declares ``process_local`` at all, True or False."""
+    return hasattr(journal, "process_local")
+
+
+def declares_dispatch_limit(journal: object) -> bool:
+    """Whether the journal sets ``max_dispatch_seconds``, before it is checked as a number."""
+    return getattr(journal, "max_dispatch_seconds", None) is not None
+
+
+def owner_pid_of(journal: object) -> int | None:
+    """The process that opened a process-local journal, or None when it declares none."""
+    owner = getattr(journal, "owner_pid", None)
+    return owner if type(owner) is int else None
+
+
 def batch_writer(journal: object) -> tuple[JournalWriteMany | None, int]:
     """The journal's ``write_many`` and batch size, or (None, 1) unless it batches two or more."""
     write_many = getattr(journal, "write_many", None)
@@ -151,11 +167,14 @@ __all__ = [
     "EffectSlot",
     "JournalWrite",
     "batch_writer",
+    "declares_dispatch_limit",
+    "declares_process_locality",
     "discard_settled_calls",
     "dispatch_limit_of",
     "effect_slot",
     "is_blocking",
     "is_process_local",
     "is_volatile",
+    "owner_pid_of",
     "settlement_check",
 ]

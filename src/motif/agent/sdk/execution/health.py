@@ -66,7 +66,7 @@ async def check_health(
     except Exception as error:  # noqa: BLE001 -- health reports a failing journal instead of raising
         journal_ok = False
         detail.append(f"journal_unavailable:{type(error).__name__}")
-    sink = getattr(audit, "_sink", None)
+    sink = audit.sink
     audit_detail = _audit_detail(sink)
     queued = _attribute_of(sink, "pending")
     detail.extend(audit_detail)

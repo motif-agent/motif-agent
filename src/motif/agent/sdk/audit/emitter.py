@@ -200,6 +200,10 @@ class AuditEmitter:
         return self._failures.counts(*TRACE_SITES)
 
     @property
+    def sink(self) -> AuditSink | AsyncAuditSink | None:
+        return self._sink
+
+    @property
     def recording(self) -> bool:
         return self._sink is not None
 

@@ -1360,6 +1360,12 @@
   "batch_writer": [
    "journal:positional_or_keyword"
   ],
+  "declares_dispatch_limit": [
+   "journal:positional_or_keyword"
+  ],
+  "declares_process_locality": [
+   "journal:positional_or_keyword"
+  ],
   "discard_settled_calls": [
    "journal:positional_or_keyword",
    "run_key:positional_or_keyword"
@@ -1378,6 +1384,9 @@
    "journal:positional_or_keyword"
   ],
   "is_volatile": [
+   "journal:positional_or_keyword"
+  ],
+  "owner_pid_of": [
    "journal:positional_or_keyword"
   ],
   "settlement_check": [

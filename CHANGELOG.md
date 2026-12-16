@@ -167,6 +167,8 @@
 - 효과 저널은 `durable`로 재시작 뒤에도 효과를 지키는지 밝힙니다(`InMemoryJournal`은 `False`, `FileEffectJournal`·`PostgresEffectJournal`은 `True`). 밝히지 않은 저널은 전처럼 영속 저널로 봅니다.
 - `Runtime`의 `require_released_returns`·`allow_agent_cycles`에 bool이 아닌 값을 주면 `ValueError`, `RuntimeLimits`는 bool 값을 거부합니다. `SecurityConfigurationError`, `StreamError`, `RemoteContractViolation`은 `SdkError`의 하위 클래스입니다.
 - 백엔드는 에이전트가 돌려준 보류 결과가 이 실행의 판정이면 마지막 공개가 아니어도 그 결과로 실행 상태를 정합니다. 전에는 외부 결과로 보고 실패시켰습니다.
+- `ExecutionRequest`·`ExecutionResult`·`AgentRegistry` 등 `sdk/execution/_records.py`의 오류 메시지는 `sdk/execution/_records.py:`로 시작합니다. 전에는 `sdk/execution/backend.py:`였습니다.
+- 감사 싱크와 오프로드 스레드가 fork 전 `QUIESCE_SECONDS` 안에 작업을 멈추지 못하면 stderr에 한 줄을 쓰고 `Quiesce.unquiesced_forks`를 셉니다. 전에는 아무 흔적 없이 fork했습니다.
 
 ### 기록과 저장
 

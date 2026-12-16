@@ -240,9 +240,13 @@ async def test_a_durable_journal_rejects_a_repeat_order_across_a_restart(tmp_pat
     assert charged == ["A-1", "A-1", "A-1"]
 
 
+class DeclaredDurable:
+    durable = True
+
+
 async def test_a_durable_journal_refuses_auto_ids_at_call_time() -> None:
     rt = runtime()
-    object.__setattr__(rt._security, "journal", object())
+    object.__setattr__(rt._security, "journal", DeclaredDurable())
     async with rt.run("r1") as ctx:
         with pytest.raises(EffectKeyRequired):
             await ctx.tool(unkeyed, "A")

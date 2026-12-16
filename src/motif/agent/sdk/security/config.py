@@ -12,7 +12,7 @@ from motif.agent.core.assurance.receipt import Diagnostic
 from motif.agent.core.assurance.registry import AssuranceRegistry, RegistryError
 from motif.agent.core.assurance.release import ReleasePolicy, dimensions_of
 from motif.agent.core.effects.errors import JournalUnavailable
-from motif.agent.core.effects.journal import EffectJournal, is_volatile
+from motif.agent.core.effects.journal import EffectJournal, declares_durability, is_volatile
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.mediation.authorization import (
     ApprovalLedger,
@@ -616,6 +616,12 @@ def _validate_journal(
 ) -> None:
     if journal is None and not has_tool_routes(adapters):
         return
+    if journal is not None and not declares_durability(journal):
+        fail(
+            "effect_journal",
+            f"{type(journal).__name__} must declare durable = True or False; a journal that "
+            "does not say whether it survives a restart is not assumed to",
+        )
     volatile = journal is None or is_volatile(journal)
     if volatile and not config.allow_volatile_effect_journal:
         fail(
@@ -815,6 +821,8 @@ def _validate_information_flow(
 
 
 class ClosedEffectJournal:
+    durable = True
+
     def begin(self, effect_id: str, meta: object) -> None:
         raise JournalUnavailable(
             f"{MODULE}: effect_journal: not in use; no tool routes were registered, "

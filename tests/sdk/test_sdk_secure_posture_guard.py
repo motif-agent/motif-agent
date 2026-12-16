@@ -1,5 +1,6 @@
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -81,3 +82,24 @@ def _weakened_runtime(tmp_path: Path) -> Runtime:
         journal=InMemoryJournal(),
         audit=Recorded(),
     )
+
+
+class SilentAboutRestarts(InMemoryJournal):
+    pass
+
+
+def test_a_journal_that_does_not_say_whether_it_is_durable_is_refused(tmp_path: Path) -> None:
+    kwargs = secure_kwargs(tmp_path)
+    journal: Any = SilentAboutRestarts()
+    journal.durable = None
+    with pytest.raises(
+        SecurityConfigurationError,
+        match=r"effect_journal: SilentAboutRestarts must declare durable = True or False",
+    ):
+        Runtime.local(
+            registry=AssuranceRegistry(),
+            verifiers=[],
+            security=security_for(kwargs),
+            journal=journal,
+            audit=Recorded(),
+        )

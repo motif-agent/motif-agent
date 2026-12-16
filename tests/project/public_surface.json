@@ -1363,6 +1363,9 @@
   "declares_dispatch_limit": [
    "journal:positional_or_keyword"
   ],
+  "declares_durability": [
+   "journal:positional_or_keyword"
+  ],
   "declares_process_locality": [
    "journal:positional_or_keyword"
   ],

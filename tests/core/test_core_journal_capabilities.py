@@ -38,7 +38,9 @@ class SettlingSharedJournal(SharedJournal):
 
 
 class UndeclaredJournal:
-    """Declares nothing, so the core presumes it shared; it forwards to an in-memory journal."""
+    """Declares no process_local, so the core presumes it shared; it forwards to memory."""
+
+    durable = False
 
     def __init__(self) -> None:
         self._inner = InMemoryJournal()

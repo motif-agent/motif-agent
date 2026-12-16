@@ -69,6 +69,7 @@ class FaultyJournal:
     def __init__(self, inner: EffectJournal) -> None:
         self.inner = inner
         self.process_local = getattr(inner, "process_local", False) is True
+        self.durable = inner.durable
         self.armed: list[EffectState] = []
 
     def arm(self, *states: EffectState) -> None:

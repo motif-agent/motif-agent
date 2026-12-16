@@ -466,6 +466,39 @@ async def test_a_backend_still_refuses_a_release_result_the_run_did_not_decide(
     assert result.error is not None and "did not decide in this run" in result.error
 
 
+@agent(requires=[CHECKED])
+async def keeps_the_first(ctx: Context) -> ReleaseResult:
+    first = await ctx.release({"text": "first"})
+    await ctx.release({"text": "second"})
+    return first
+
+
+@agent
+async def returns_a_handmade_block(ctx: Context) -> ReleaseResult:
+    await ctx.release({"text": "kept"})
+    return ReleaseResult(ReleaseDecision.BLOCK, None, "failed:made.up")
+
+
+async def test_a_backend_judges_the_returned_release_and_not_the_last_one() -> None:
+    @verifier(CHECKED, verifier_id="only_first")
+    def only_first(subject: Snapshot, evidence: tuple[Snapshot, ...]) -> Verdict:
+        return Verdict.PASS if subject.value == {"text": "first"} else Verdict.FAIL
+
+    runtime = quiet_development(agents=[keeps_the_first], verifiers=[only_first])
+    backend = NativeBackend(runtime, registry_of("a", keeps_the_first))
+    result = await backend.run(ExecutionRequest("run-1", "a", {}))
+    assert result.status is ExecutionStatus.COMPLETED
+    assert result.output == {"text": "first"}
+
+
+async def test_a_backend_refuses_a_withheld_result_the_run_did_not_decide() -> None:
+    runtime = quiet_development(agents=[returns_a_handmade_block], verifiers=[always])
+    backend = NativeBackend(runtime, registry_of("a", returns_a_handmade_block))
+    result = await backend.run(ExecutionRequest("run-1", "a", {}))
+    assert result.status is ExecutionStatus.FAILED
+    assert result.error is not None and "did not decide in this run" in result.error
+
+
 async def priced(amount: Annotated[Decimal, "amount to charge"], plain: Decimal) -> None:
     return None
 

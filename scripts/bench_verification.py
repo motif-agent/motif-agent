@@ -72,7 +72,7 @@ class Measurement:
     verifier_runs_per_request: float
     peak_model_concurrency: int
     loop_lag_max_ms: float
-    peak_traced_kb: float
+    peak_traced_kb: float | None
     decisions: dict[str, int] = field(default_factory=dict)
     wrong_releases: int = 0
     wrong_blocks: int = 0
@@ -191,7 +191,7 @@ async def _loop_lag(stop: asyncio.Event, worst: list[float]) -> None:
         worst[0] = max(worst[0], (time.perf_counter() - started - interval) * 1000)
 
 
-async def measure(scenario: Scenario) -> Measurement:
+async def measure(scenario: Scenario, *, trace_memory: bool = True) -> Measurement:
     counters = Counters()
     verifiers = _verifiers(scenario, counters)
     required = [v.dimension_id for v in verifiers]
@@ -237,7 +237,8 @@ async def measure(scenario: Scenario) -> Measurement:
                 wrong_blocks += not should_withhold and not released
 
         gc.collect()
-        tracemalloc.start()
+        if trace_memory:
+            tracemalloc.start()
         stop = asyncio.Event()
         lag = [0.0]
         lag_task = asyncio.create_task(_loop_lag(stop, lag))
@@ -250,8 +251,10 @@ async def measure(scenario: Scenario) -> Measurement:
         elapsed = time.perf_counter() - started
         stop.set()
         await lag_task
-        _, peak = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
+        peak: int | None = None
+        if trace_memory:
+            _, peak = tracemalloc.get_traced_memory()
+            tracemalloc.stop()
         closer = getattr(sink, "aclose", None)
         if closer is not None:
             await closer()
@@ -276,7 +279,7 @@ async def measure(scenario: Scenario) -> Measurement:
         verifier_runs_per_request=counters.verifier_runs / scenario.requests,
         peak_model_concurrency=counters.peak_in_flight,
         loop_lag_max_ms=round(lag[0], 2),
-        peak_traced_kb=round(peak / 1024, 1),
+        peak_traced_kb=None if peak is None else round(peak / 1024, 1),
         decisions=dict(decisions),
         wrong_releases=wrong,
         wrong_blocks=wrong_blocks,
@@ -381,6 +384,12 @@ def mixed_load(quick: bool) -> tuple[Scenario, Scenario]:
     return heavy, light
 
 
+def _memory(measured: Measurement) -> str:
+    if measured.peak_traced_kb is None:
+        return f"{'n/a':>11}"
+    return f"{measured.peak_traced_kb:9.1f}KB"
+
+
 def _report(measured: Measurement) -> None:
     print(
         f"{measured.name:28} p50={measured.p50_ms:8.2f} p95={measured.p95_ms:8.2f} "
@@ -388,7 +397,7 @@ def _report(measured: Measurement) -> None:
         f"calls/req={measured.model_calls_per_request:4.1f} "
         f"verifies/req={measured.verifier_runs_per_request:4.1f} "
         f"peak_llm={measured.peak_model_concurrency:3d} lag={measured.loop_lag_max_ms:7.2f}ms "
-        f"mem={measured.peak_traced_kb:9.1f}KB {measured.decisions} "
+        f"mem={_memory(measured)} {measured.decisions} "
         f"wrong_release={measured.wrong_releases} wrong_block={measured.wrong_blocks} "
         f"detected={measured.detected}/{measured.defective}",
         flush=True,
@@ -405,7 +414,10 @@ async def main_async(quick: bool, only: str | None) -> list[Measurement]:
         _report(measured)
     if not only or "mixed-load" in only:
         heavy, light = mixed_load(quick)
-        for measured in await asyncio.gather(measure(heavy), measure(light)):
+        shared = await asyncio.gather(
+            measure(heavy, trace_memory=False), measure(light, trace_memory=False)
+        )
+        for measured in shared:
             results.append(measured)
             _report(measured)
     return results

@@ -147,8 +147,8 @@ def _is_foreign(context: _TrackingContext, output: Any) -> bool:
 
 
 def _deciding_release(context: _TrackingContext, output: Any) -> ReleaseResult | None:
-    # Why: a withheld result the agent returns decides the run even when a later release ran.
-    if isinstance(output, ReleaseResult) and output.decision is not ReleaseDecision.RELEASE:
+    # Why: the result the agent returns decides the run even when a later release ran.
+    if isinstance(output, ReleaseResult):
         return output
     return context.last_release
 

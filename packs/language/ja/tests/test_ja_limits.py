@@ -89,6 +89,9 @@ def test_module_constants_are_read_only(module: ModuleType) -> None:
         ("余", ""),
         ("万", ""),
         ("1万", ""),
+        ("数百", ""),
+        ("数", "百人"),
+        ("1強", ""),
     ],
 )
 def test_extracting_from_adversarial_text_takes_linear_time(piece: str, suffix: str) -> None:

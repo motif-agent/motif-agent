@@ -32,6 +32,8 @@ INLINE_WRAPPERS = WRAPPERS | {
     "moveTo",
     "bdo",
     "dir",
+    "ruby",
+    "rubyBase",
 }
 INLINE = MappingProxyType({"tab": "\t", "ptab": "\t", "br": "\n", "cr": "\n", "noBreakHyphen": "-"})
 type Table = tuple[tuple[str, ...], ...]
@@ -72,7 +74,7 @@ def unwrapped(element: Element, names: frozenset[str]) -> Iterator[Element]:
 
 
 def paragraph_text(paragraph: Element) -> str:
-    """Runs, links and insertions; deleted text, field codes, drawings and notes are skipped."""
+    """Runs, links, insertions and ruby bases; deletions, ruby guides, fields, notes are skipped."""
     parts: list[str] = []
     for item in unwrapped(paragraph, INLINE_WRAPPERS):
         name = local(item.tag)

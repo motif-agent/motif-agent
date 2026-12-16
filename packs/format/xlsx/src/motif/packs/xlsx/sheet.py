@@ -2,14 +2,14 @@
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time
 from decimal import Decimal
 from types import MappingProxyType
 from xml.etree.ElementTree import Element
 
 from motif.packs._shared.archive import Archive
-from motif.packs.xlsx import _dates, _references, _workbook
+from motif.packs.xlsx import _dates, _formulas, _references, _workbook
 from motif.packs.xlsx._workbook import Book, child, children, rich_text, unescaped
 
 MODULE = "packs/xlsx/sheet.py"
@@ -32,7 +32,7 @@ type Value = str | Decimal | bool | date | datetime | time | CellError
 
 @dataclass(frozen=True)
 class Cell:
-    """``value`` is the value last calculated for a formula; ``None`` when none was saved."""
+    """``value`` is the saved result or ``None``; a shared formula that can't move is ``#REF!``."""
 
     reference: str
     row: int
@@ -54,6 +54,7 @@ class _Budget:
         self.characters = 0
 
     def spend(self, value: Value | None, where: str) -> None:
+        """Count text values and formulas against the workbook's limit of characters."""
         if isinstance(value, str):
             self.characters += len(value)
             if self.characters > MAX_CHARACTERS:
@@ -151,9 +152,50 @@ def _value(cell: Element, book: Book, where: str) -> Value | None:
     return reader(cell, book, where)
 
 
-def _formula(cell: Element, *, formulas: bool) -> str | None:
-    found = child(cell, "f") if formulas else None
-    return found.text if found is not None and found.text else None
+type _Anchor = tuple[int, int, str]
+
+
+class _Formulas:
+    """Formulas by cell; a shared one (ECMA-376 18.3.1.40) moves from the cell with its text."""
+
+    def __init__(self, *, wanted: bool) -> None:
+        self.wanted = wanted
+        self.anchors: dict[str, _Anchor] = {}
+        self.waiting: list[tuple[int, str, int, int]] = []
+
+    def read(self, cell: Element, at: int, column: int, index: int) -> str | None:
+        found = child(cell, "f") if self.wanted else None
+        if found is None:
+            return None
+        shared = found.get("t") == "shared"
+        group = found.get("si")
+        if found.text:
+            if shared and group is not None:
+                self.anchors.setdefault(group, (at, column, found.text))
+            return found.text
+        if not shared:
+            return None
+        if group is None:
+            return _formulas.UNRESOLVED
+        anchor = self.anchors.get(group)
+        if anchor is None:
+            self.waiting.append((index, group, at, column))
+            return _formulas.UNRESOLVED
+        return _moved(anchor, at, column)
+
+    def settle(self, cells: list[Cell], budget: _Budget, part: str) -> None:
+        """Move the formulas of cells that came before the cell holding their text."""
+        for index, group, at, column in self.waiting:
+            anchor = self.anchors.get(group)
+            if anchor is not None:
+                formula = _moved(anchor, at, column)
+                budget.spend(formula, part)
+                cells[index] = replace(cells[index], formula=formula)
+
+
+def _moved(anchor: _Anchor, at: int, column: int) -> str:
+    row, left, text = anchor
+    return _formulas.moved(text, at - row, column - left)
 
 
 def _row(given: str | None, previous: int, part: str) -> int:
@@ -167,6 +209,7 @@ def _row(given: str | None, previous: int, part: str) -> int:
 def _cells(root: Element, book: Book, part: str, *, formulas: bool, budget: _Budget) -> list[Cell]:
     found: list[Cell] = []
     seen: set[tuple[int, int]] = set()
+    written = _Formulas(wanted=formulas)
     row = 0
     for data in children(root, "sheetData"):
         for line in children(data, "row"):
@@ -184,10 +227,12 @@ def _cells(root: Element, book: Book, part: str, *, formulas: bool, budget: _Bud
                     raise ValueError(f"{MODULE}: {part}: cell {name} appears twice")
                 seen.add((at, column))
                 value = _value(cell, book, f"{part}: {name}")
-                formula = _formula(cell, formulas=formulas)
+                formula = written.read(cell, at, column, len(found))
                 if value is not None or formula is not None:
                     budget.spend(value, part)
+                    budget.spend(formula, part)
                     found.append(Cell(name, at, column, value, formula))
+    written.settle(found, budget, part)
     return found
 
 

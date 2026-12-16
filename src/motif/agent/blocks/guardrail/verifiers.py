@@ -2,7 +2,7 @@ from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import Any
 
-from motif.agent.blocks.common import part_of
+from motif.agent.blocks.common import missing_fields, part_of, unchecked
 from motif.agent.blocks.guardrail.service import (
     STAGES,
     GuardrailCheck,
@@ -69,6 +69,9 @@ class GuardrailVerifier:
                 await calls.invoke(judge.name, MODEL_ACTION, request_payload(request))
             )
 
+        absent = missing_fields(subject.value, [self._field] if self._field else None)
+        if absent:
+            return unchecked(absent)
         checked_value = part_of(subject.value, self._field)
         try:
             result = await checked(checked_value, self._stage, self._checks, ask)

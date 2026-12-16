@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import os
@@ -58,7 +59,9 @@ def test_shipping_in_batches_advances_the_offset(tmp_path: Path) -> None:
     assert shipper.ship_once() == 2
     lines = path.read_bytes().splitlines(keepends=True)
     assert shipped_offset(path) == len(lines[0]) + len(lines[1])
-    assert offset_path(path).read_text(encoding="ascii") == str(shipped_offset(path))
+    assert offset_path(path).read_text(encoding="ascii") == (
+        f"{shipped_offset(path)} {len(lines[1])} {hashlib.sha256(lines[1]).hexdigest()}"
+    )
     assert shipper.ship_once() == 2
     assert shipper.ship_once() == 1
     assert shipper.ship_once() == 0
@@ -238,10 +241,10 @@ def test_a_crash_while_rotating_never_ships_the_log_again(
     assert OutboxShipper(path, collected, batch_size=1).ship_once() == 1
     recorded = OutboxShipper._record_offset
 
-    def crash_on_reset(shipper: OutboxShipper, offset: int) -> None:
+    def crash_on_reset(shipper: OutboxShipper, offset: int, tail: bytes = b"") -> None:
         if offset == 0:
             raise OSError("crashed while rotating")
-        recorded(shipper, offset)
+        recorded(shipper, offset, tail)
 
     monkeypatch.setattr(OutboxShipper, "_record_offset", crash_on_reset)
     with pytest.raises(OSError, match="crashed while rotating"):
@@ -252,3 +255,53 @@ def test_a_crash_while_rotating_never_ships_the_log_again(
     log.append(event(3))
     assert OutboxShipper(path, collected).ship_once() == 1
     assert collected.batches == [["e1"], ["e2"], ["e3"]]
+
+
+def test_a_crash_while_rotating_loses_no_record_appended_past_the_old_offset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = tmp_path / "audit.jsonl"
+    log = JsonlAuditSink(path)
+    for number in range(3):
+        log.append(event(number))
+    collected = Collector()
+    assert OutboxShipper(path, collected).ship_once() == 3
+    old_offset = shipped_offset(path)
+    recorded = OutboxShipper._record_offset
+
+    def crash_on_reset(shipper: OutboxShipper, offset: int, tail: bytes = b"") -> None:
+        if offset == 0:
+            raise OSError("crashed while rotating")
+        recorded(shipper, offset, tail)
+
+    monkeypatch.setattr(OutboxShipper, "_record_offset", crash_on_reset)
+    with pytest.raises(OSError, match="crashed while rotating"):
+        OutboxShipper(path, collected, rotate_bytes=10).ship_once()
+    monkeypatch.undo()
+    for number in range(3, 9):
+        log.append(event(number))
+    assert path.stat().st_size > old_offset
+    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.audit.outbox"):
+        assert shipped_offset(path) == 0
+        assert OutboxShipper(path, collected).ship_once() == 6
+    assert "the log was rotated after this offset" in caplog.text
+    assert collected.batches == [["e0", "e1", "e2"], [f"e{n}" for n in range(3, 9)]]
+
+
+@pytest.mark.parametrize("text", ["5 1", "5 1 x y", "5 0 abc", "5 9 abc"])
+def test_an_offset_with_a_bad_tail_ships_from_the_start(tmp_path: Path, text: str) -> None:
+    path = tmp_path / "audit.jsonl"
+    JsonlAuditSink(path).append(event(1))
+    offset_path(path).write_text(text, encoding="ascii")
+    assert shipped_offset(path) == 0
+
+
+def test_an_offset_without_a_tail_is_still_read(tmp_path: Path) -> None:
+    path = tmp_path / "audit.jsonl"
+    JsonlAuditSink(path).append(event(1))
+    JsonlAuditSink(path).append(event(2))
+    first = len(path.read_bytes().splitlines(keepends=True)[0])
+    offset_path(path).write_text(str(first), encoding="ascii")
+    collected = Collector()
+    assert OutboxShipper(path, collected).ship_once() == 1
+    assert collected.batches == [["e2"]]

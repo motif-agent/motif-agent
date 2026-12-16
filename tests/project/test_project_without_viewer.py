@@ -65,3 +65,35 @@ def test_a_secure_app_runs_without_motif_viewer() -> None:
     assert "pip install 'motif-agent[viewer]'" in report["manifest"]
     assert report["code"] == 2
     assert "needs motif-viewer, which is not installed" in report["cli"]
+
+
+APP_COMMANDS = """
+import contextlib, io, json
+from motif.agent.cli.commands import main
+
+found = []
+for argv in (
+    ["check", "--app", "devtools_support:build"],
+    ["check", "--app", "devtools_support:build", "--static"],
+    ["run", "--app", "devtools_support:build", "--agent", "a"],
+):
+    errors = io.StringIO()
+    with contextlib.redirect_stderr(errors), contextlib.redirect_stdout(io.StringIO()):
+        code = main(argv)
+    found.append([code, errors.getvalue()])
+print(json.dumps(found))
+"""
+
+
+def test_commands_that_load_an_app_name_the_missing_viewer_extra() -> None:
+    result = subprocess.run(
+        [sys.executable, "-c", WITHOUT_VIEWER + APP_COMMANDS],
+        capture_output=True,
+        text=True,
+        check=True,
+        env=None,
+        cwd=TESTS,
+    )
+    for code, errors in json.loads(result.stdout.strip().splitlines()[-1]):
+        assert code == 2
+        assert "pip install 'motif-agent[viewer]'" in errors

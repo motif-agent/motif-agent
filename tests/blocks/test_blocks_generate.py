@@ -225,6 +225,33 @@ async def test_grounding_verifier_fail_and_unknown_cases(
 
 
 @pytest.mark.parametrize(
+    "subject",
+    ["made up", {"answr": "made up"}, {"other": {"answer": "x"}}, {}, None],
+)
+async def test_grounding_verifier_is_unknown_without_asking_when_the_field_is_missing(
+    subject: Any,
+) -> None:
+    judge = scripted({"grounded": True}, name="judge")
+    calls = FakeCalls(invoked={"grounded": True})
+    verifier = GroundingVerifier("blocks.grounded", judge.provider, field="answer")
+    result = await verified(verifier, subject, [{"doc": 1}], calls)
+    assert result.verdict is Verdict.UNKNOWN
+    assert [(item.code, item.target) for item in result.diagnostics] == [
+        ("field_missing", "answer")
+    ]
+    assert calls.asked == []
+
+
+async def test_grounding_verifier_asks_about_a_present_null_field() -> None:
+    judge = scripted({"grounded": True}, name="judge")
+    calls = FakeCalls(invoked={"grounded": False})
+    verifier = GroundingVerifier("blocks.grounded", judge.provider, field="answer.text")
+    result = await verified(verifier, {"answer": {"text": None}}, [{"doc": 1}], calls)
+    assert codes(result) == ("not_grounded",)
+    assert calls.asked[0][3]["input"]["subject"] is None
+
+
+@pytest.mark.parametrize(
     ("grounded", "verdict", "decision"),
     [(True, Verdict.PASS, ReleaseDecision.RELEASE), (False, Verdict.FAIL, None)],
 )

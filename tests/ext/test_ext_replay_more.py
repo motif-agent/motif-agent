@@ -1,3 +1,4 @@
+import asyncio
 import json
 import stat
 from collections.abc import Mapping
@@ -17,6 +18,7 @@ from motif.agent.ext.replay.recording import (
     RecordedFailure,
     Recorder,
     RecordingCorrupt,
+    RecordingEntry,
     RecordingLedger,
     RecordVault,
     Replayer,
@@ -536,3 +538,143 @@ def test_a_recording_purged_between_listing_and_reading_counts_as_absent(
     assert vault.read("auditor", "gone") is None
     clock.now = T0 + timedelta(hours=2)
     assert vault.purge_expired() == 1
+
+
+async def test_a_full_vault_refuses_a_call_before_it_runs() -> None:
+    clock = Clock()
+    vault = RecordVault(clock, timedelta(hours=1), READERS, max_recordings=1)
+    ran: list[bytes] = []
+
+    async def transfer(content: bytes, operation: Operation) -> bytes:
+        ran.append(content)
+        return b"done"
+
+    recorded = Recorder(vault, RecordingLedger(), clock, label="tool").wrap(transfer)
+    assert await recorded(b"first", OPERATION) == b"done"
+    with pytest.raises(VaultCapacityExceeded, match="capacity exceeded"):
+        await recorded(b"second", OPERATION)
+    assert ran == [b"first"]
+
+
+async def test_a_file_vault_refuses_a_call_whose_request_alone_is_too_large(tmp_path: Path) -> None:
+    clock = Clock()
+    vault = FileRecordVault(tmp_path, clock, timedelta(hours=1), READERS, max_recording_bytes=8)
+    ran: list[bytes] = []
+
+    async def transfer(content: bytes, operation: Operation) -> bytes:
+        ran.append(content)
+        return b"done"
+
+    recorded = Recorder(vault, RecordingLedger(), clock, label="tool").wrap(transfer)
+    with pytest.raises(VaultCapacityExceeded, match="too large"):
+        await recorded(b"0123456789", OPERATION)
+    assert ran == []
+
+
+@pytest.mark.parametrize("kind", ["memory", "file"])
+async def test_concurrent_calls_reserve_room_so_only_recordable_calls_run(
+    kind: str, tmp_path: Path
+) -> None:
+    clock = Clock()
+    vault: RecordVault | FileRecordVault = (
+        RecordVault(clock, timedelta(hours=1), READERS, max_recordings=1)
+        if kind == "memory"
+        else FileRecordVault(tmp_path, clock, timedelta(hours=1), READERS, max_recordings=1)
+    )
+    ran: list[bytes] = []
+    gate = asyncio.Event()
+
+    async def transfer(content: bytes, operation: Operation) -> bytes:
+        ran.append(content)
+        await gate.wait()
+        return b"done"
+
+    recorded = Recorder(vault, RecordingLedger(), clock, label="tool").wrap(transfer)
+    first = asyncio.ensure_future(recorded(b"a", OPERATION))
+    await asyncio.sleep(0)
+    with pytest.raises(VaultCapacityExceeded, match="reserved"):
+        await asyncio.wait_for(recorded(b"b", OPERATION), 1)
+    gate.set()
+    assert await first == b"done"
+    assert ran == [b"a"]
+
+
+async def test_a_cancelled_call_gives_its_reservation_back() -> None:
+    clock = Clock()
+    vault = RecordVault(clock, timedelta(hours=1), READERS, max_recordings=1)
+
+    async def hang(content: bytes, operation: Operation) -> bytes:
+        await asyncio.Event().wait()
+        return b""
+
+    async def echo(content: bytes, operation: Operation) -> bytes:
+        return content
+
+    recorder = Recorder(vault, RecordingLedger(), clock, label="tool")
+    pending = asyncio.ensure_future(recorder.wrap(hang)(b"a", OPERATION))
+    await asyncio.sleep(0)
+    pending.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await pending
+    assert await recorder.wrap(echo)(b"b", OPERATION) == b"b"
+
+
+class BrokenLedger(RecordingLedger):
+    def append(self, entry: RecordingEntry) -> None:
+        raise OSError("ledger disk full")
+
+
+async def test_a_recording_failure_after_a_call_ran_returns_the_result_and_is_reported() -> None:
+    clock = Clock()
+    vault = RecordVault(clock, timedelta(hours=1), READERS, max_bytes=16)
+    ran: list[bytes] = []
+
+    async def transfer(content: bytes, operation: Operation) -> bytes:
+        ran.append(content)
+        return b"x" * 32
+
+    recorder = Recorder(vault, RecordingLedger(), clock, label="tool")
+    assert await recorder.wrap(transfer)(b"pay", OPERATION) == b"x" * 32
+    assert ran == [b"pay"]
+    [(call_id, failure)] = recorder.unrecorded
+    assert call_id == "tool-1"
+    assert isinstance(failure, VaultCapacityExceeded)
+    assert vault.read("auditor", "tool-1") is None
+
+
+async def test_a_ledger_failure_keeps_the_original_call_error() -> None:
+    clock = Clock()
+    vault = RecordVault(clock, timedelta(hours=1), READERS)
+
+    async def failing(content: bytes, operation: Operation) -> bytes:
+        raise RuntimeError("upstream down")
+
+    recorder = Recorder(vault, BrokenLedger(), clock, label="tool")
+    with pytest.raises(RuntimeError, match="upstream down"):
+        await recorder.wrap(failing)(b"q", OPERATION)
+    [(call_id, failure)] = recorder.unrecorded
+    assert call_id == "tool-1"
+    assert isinstance(failure, OSError)
+
+
+async def test_a_recorder_names_an_unprintable_failure_by_its_type(tmp_path: Path) -> None:
+    class Unprintable(Exception):
+        def __str__(self) -> str:
+            raise ValueError("cannot print")
+
+    clock = Clock()
+    vault = FileRecordVault(tmp_path, clock, timedelta(hours=1), READERS, max_recordings=2)
+    recorder = Recorder(vault, RecordingLedger(), clock, label="llm", redact=lambda text: text)
+
+    async def failing(content: bytes, operation: Operation) -> bytes:
+        raise Unprintable
+
+    with pytest.raises(Unprintable):
+        await recorder.wrap(failing)(b"q", OPERATION)
+    kept = vault.read("auditor", "llm-1")
+    assert kept is not None and kept.error == "Unprintable"
+
+    async def upstream(content: bytes, operation: Operation) -> bytes:
+        return b"ok"
+
+    assert await recorder.wrap(upstream)(b"q2", OPERATION) == b"ok"

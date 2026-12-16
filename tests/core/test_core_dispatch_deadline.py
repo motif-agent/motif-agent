@@ -138,6 +138,34 @@ async def test_a_lookup_that_finds_nothing_settles_only_after_the_dispatch_deadl
     assert await effects.reconcile("e1", not_applied) is EffectState.FAILED
 
 
+async def test_a_plain_string_lookup_answer_still_waits_for_the_dispatch_deadline() -> None:
+    async def plain(effect_id: str) -> LookupResult:
+        return "not_applied"  # type: ignore[return-value]
+
+    journal = DeadlineJournal(5, settled=False)
+    effects, key = managed(journal, lost, RecoveryMode.STATUS_LOOKUP)
+    assert await run(effects, key) is EffectState.UNKNOWN
+    assert await effects.reconcile("e1", plain) is EffectState.UNKNOWN
+    with pytest.raises(RetryNotSafe, match="not safe to retry"):
+        await effects.retry(operation(key), snapshot_of(PAYLOAD), effect_id="e1")
+    journal.settled = True
+    assert await effects.reconcile("e1", plain) is EffectState.FAILED
+
+
+@pytest.mark.parametrize("answer", ["applied?", None, 1, ["applied"]])
+async def test_a_lookup_answer_that_is_not_a_lookup_result_leaves_the_effect_unknown(
+    answer: object,
+) -> None:
+    async def odd(effect_id: str) -> LookupResult:
+        return answer  # type: ignore[return-value]
+
+    journal = DeadlineJournal(5)
+    effects, key = managed(journal, lost, RecoveryMode.STATUS_LOOKUP)
+    assert await run(effects, key) is EffectState.UNKNOWN
+    assert await effects.reconcile("e1", odd) is EffectState.UNKNOWN
+    assert journal.state_of("e1") is EffectState.UNKNOWN
+
+
 def test_a_journal_must_declare_a_positive_dispatch_limit() -> None:
     with pytest.raises(ValueError, match="max_dispatch_seconds"):
         managed(DeadlineJournal(0), None, RecoveryMode.NONE)

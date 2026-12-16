@@ -53,6 +53,20 @@ def test_runs_links_and_insertions_are_read_and_the_rest_skipped() -> None:
     assert text.extract(document(inline)) == "a\tb\nc\n-\tlink+new7 control tag"
 
 
+RUBY = (
+    '<w:r><w:ruby><w:rubyPr><w:lid w:val="ja-JP"/></w:rubyPr>'
+    "<w:rt>" + run("かんじ") + "</w:rt><w:rubyBase>" + run("漢字") + "</w:rubyBase>"
+    "</w:ruby></w:r>"
+)
+
+
+def test_ruby_reads_its_base_text_and_skips_the_reading_guide() -> None:
+    line = "<w:p>" + run("私は") + RUBY + run("を書く") + "</w:p>"
+    data = document(line, table(tablerow(cell(line))))
+    assert text.extract(data) == "私は漢字を書く\n私は漢字を書く"
+    assert tables.extract(data) == ((("私は漢字を書く",),),)
+
+
 def test_content_controls_around_paragraphs_and_tables_are_read_through() -> None:
     wrapped = (
         "<w:sdt><w:sdtPr/><w:sdtContent>"

@@ -20,8 +20,7 @@ from motif.agent.core.digest import Snapshot, digest_of_bytes, strict_json
 
 MODULE = "core/assurance/release.py"
 UNSEALED_REASON = "receipt_set_unsealed"
-EVIDENCE_MISMATCH_PREFIX = "evidence_mismatch:"
-FORGED_OUTSIDE_POLICY_REASON = "forged_receipt:unreferenced_dimension"
+_UNREFERENCED_DIMENSION = "unreferenced_dimension"
 UNAUTHENTICATED_REASON_PREFIX = "receipt_set_unauthenticated:"
 
 
@@ -41,6 +40,36 @@ _WITHHOLDING_PRIORITY = (
 )
 
 _ALL_METHODS = frozenset(VerificationMethod)
+
+
+class _ReasonKind(StrEnum):
+    FAILED = "failed"
+    UNKNOWN = "unknown"
+    MISSING_RECEIPT = "missing_receipt"
+    INSUFFICIENT_ASSURANCE = "insufficient_assurance"
+    HUMAN_REVIEW = "human_review"
+    FORGED_RECEIPT = "forged_receipt"
+    SUBJECT_MISMATCH = "subject_mismatch"
+    INVALID_RECEIPT = "invalid_receipt"
+    EVIDENCE_MISMATCH = "evidence_mismatch"
+
+    @property
+    def shortfall(self) -> bool:
+        return self in _SHORTFALL_KINDS
+
+
+# Why: a shortfall is verification that did not reach the policy; an unenforced release lets
+# it through, while a forged, mismatched or invalid receipt is never let through.
+_SHORTFALL_KINDS = frozenset(
+    {
+        _ReasonKind.FAILED,
+        _ReasonKind.UNKNOWN,
+        _ReasonKind.MISSING_RECEIPT,
+        _ReasonKind.INSUFFICIENT_ASSURANCE,
+        _ReasonKind.HUMAN_REVIEW,
+    }
+)
+_SHORTFALL_PREFIXES = tuple(sorted(f"{kind}:" for kind in _SHORTFALL_KINDS))
 
 
 @dataclass(frozen=True)
@@ -140,11 +169,20 @@ class ReleaseResult:
         return statuses[self.decision], body
 
 
+def is_shortfall_reason(reason: str) -> bool:
+    return reason.startswith(_SHORTFALL_PREFIXES)
+
+
 @dataclass(frozen=True)
 class _Unmet:
     decision: ReleaseDecision
-    reason: str
+    kind: _ReasonKind
+    detail: str
     diagnostics: tuple[Diagnostic, ...] = ()
+
+    @property
+    def reason(self) -> str:
+        return f"{self.kind}:{self.detail}"
 
 
 def _withheld(
@@ -162,8 +200,14 @@ def _remembered(
     return found[key]
 
 
+def _ranked(unmet: _Unmet) -> tuple[int, bool, str]:
+    # Within one decision a forged or mismatched receipt outranks a verification shortfall, so
+    # an unenforced release, which lets shortfalls through, never lets it through by sorting.
+    return _WITHHOLDING_PRIORITY.index(unmet.decision), unmet.kind.shortfall, unmet.reason
+
+
 def _strongest(unmet: Sequence[_Unmet]) -> _Unmet:
-    return min(unmet, key=lambda u: (_WITHHOLDING_PRIORITY.index(u.decision), u.reason))
+    return min(unmet, key=_ranked)
 
 
 ForgeryObserver = Callable[[Receipt, str], None]
@@ -305,9 +349,8 @@ class _Evaluation:
         return [
             _Unmet(
                 ReleaseDecision.BLOCK,
-                f"forged_receipt:{r.dimension_id}"
-                if r.dimension_id in referenced
-                else FORGED_OUTSIDE_POLICY_REASON,
+                _ReasonKind.FORGED_RECEIPT,
+                r.dimension_id if r.dimension_id in referenced else _UNREFERENCED_DIMENSION,
             )
             for r in forged
         ]
@@ -357,7 +400,7 @@ class _Evaluation:
             r.revisable for r in failed
         )
         decision = ReleaseDecision.REVISE if revisable else ReleaseDecision.BLOCK
-        return _Unmet(decision, f"failed:{dimension}", self._diagnostics_in(failed))
+        return _Unmet(decision, _ReasonKind.FAILED, dimension, self._diagnostics_in(failed))
 
     def _diagnostics_in(self, failed: list[Receipt]) -> tuple[Diagnostic, ...]:
         if self._diagnostics is None:
@@ -392,16 +435,18 @@ class _Evaluation:
             requirement.requires_human and dimension in self._policy.human_review_dimensions
         )
         if not in_dimension:
-            return self._shortfall(dimension, needs_human, f"missing_receipt:{dimension}")
+            return self._shortfall(dimension, needs_human, _ReasonKind.MISSING_RECEIPT)
         if not matching:
-            return _Unmet(ReleaseDecision.BLOCK, f"subject_mismatch:{dimension}")
+            return _Unmet(ReleaseDecision.BLOCK, _ReasonKind.SUBJECT_MISMATCH, dimension)
         escalate_undecided = dimension in self._policy.human_review_dimensions
         if self._standing_in(dimension, Verdict.UNKNOWN):
-            return self._shortfall(dimension, escalate_undecided, f"unknown:{dimension}")
+            return self._shortfall(dimension, escalate_undecided, _ReasonKind.UNKNOWN)
         valid = self._valid_in(dimension)
         if not valid:
             states = sorted({str(self._state_of(r)) for r in matching})
-            return _Unmet(ReleaseDecision.ABSTAIN, f"invalid_receipt:{dimension}:{states}")
+            return _Unmet(
+                ReleaseDecision.ABSTAIN, _ReasonKind.INVALID_RECEIPT, f"{dimension}:{states}"
+            )
         qualifying = [r for r in valid if self._meets_attributes(r, requirement)]
         eligible = [r for r in qualifying if self._about_release_evidence(r)]
         if any(r.verdict is Verdict.PASS for r in eligible):
@@ -409,10 +454,10 @@ class _Evaluation:
         if any(r.verdict is Verdict.NOT_APPLICABLE for r in eligible):
             if dimension in self._policy.accepted_not_applicable:
                 return None
-            return self._shortfall(dimension, escalate_undecided, f"unknown:{dimension}")
+            return self._shortfall(dimension, escalate_undecided, _ReasonKind.UNKNOWN)
         if any(r.verdict in _SATISFYING for r in qualifying):
-            return _Unmet(ReleaseDecision.ABSTAIN, f"{EVIDENCE_MISMATCH_PREFIX}{dimension}")
-        return self._shortfall(dimension, needs_human, f"insufficient_assurance:{dimension}")
+            return _Unmet(ReleaseDecision.ABSTAIN, _ReasonKind.EVIDENCE_MISMATCH, dimension)
+        return self._shortfall(dimension, needs_human, _ReasonKind.INSUFFICIENT_ASSURANCE)
 
     def _about_release_evidence(self, receipt: Receipt) -> bool:
         if self._context_digest is None:
@@ -421,10 +466,10 @@ class _Evaluation:
             return True
         return self._authority.ignores_evidence(receipt)
 
-    def _shortfall(self, dimension: str, escalate: bool, reason: str) -> _Unmet:
+    def _shortfall(self, dimension: str, escalate: bool, kind: _ReasonKind) -> _Unmet:
         if escalate:
-            return _Unmet(ReleaseDecision.HUMAN_REVIEW, f"human_review:{dimension}")
-        return _Unmet(ReleaseDecision.ABSTAIN, reason)
+            return _Unmet(ReleaseDecision.HUMAN_REVIEW, _ReasonKind.HUMAN_REVIEW, dimension)
+        return _Unmet(ReleaseDecision.ABSTAIN, kind, dimension)
 
     def _meets_attributes(self, receipt: Receipt, requirement: Requirement) -> bool:
         if receipt.method not in requirement.methods:
@@ -451,4 +496,5 @@ __all__ = [
     "SetRejectionObserver",
     "UNAUTHENTICATED_REASON_PREFIX",
     "dimensions_of",
+    "is_shortfall_reason",
 ]

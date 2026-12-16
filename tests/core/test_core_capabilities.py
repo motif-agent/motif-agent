@@ -146,7 +146,7 @@ def test_the_built_in_implementations_declare_their_capabilities() -> None:
     assert key_state_of(HmacVerifier(b"k"), "tag") is not None
 
 
-@pytest.mark.parametrize("limit", [0, -1, True, "1"])
+@pytest.mark.parametrize("limit", [0, -1, True, "1", float("nan"), float("inf")])
 def test_a_journal_that_declares_a_bad_dispatch_limit_is_refused(limit: object) -> None:
     class Bad:
         max_dispatch_seconds = limit

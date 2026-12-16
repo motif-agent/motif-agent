@@ -1,0 +1,88 @@
+# Golden corpus for en number.extract: input<TAB>readings as the reader returns them today.
+# A reading is value, ~ when inexact, and @start:end of its span; readings are joined by "; ", "-" is none.
+# Lines after [known_wrong] are wrong today: input<TAB>current<TAB>correct. The current column guards
+# against regressions; the correct column is a strict xfail, so a fix must move the line up deliberately.
+
+# ordinary counts
+Thirty people attended the meeting.	30@0:6
+300 people attended the meeting.	300@0:3
+a hundred people came.	100@0:9
+She bought three apples.	3@11:16
+The company has 1,200 employees.	1200@16:21
+The price is $1,500.	1500@14:19
+Revenue reached $3.5 million.	3500000@17:28
+The budget is 120 million dollars.	120000000@14:25
+Debt rose to $1.2 trillion.	1200000000000@14:26
+Sales hit $2bn last year.	2000000000@11:14
+They raised $500k in funding.	500000@13:17
+It was completed in 2024.	2024@20:24
+We leave on March 15, 2024.	15@18:20; 2024@22:26
+Meet me at 3 pm.	3@11:12
+The temperature was minus 5 degrees.	-5@20:27
+The temperature was -5 degrees.	-5@20:22
+Growth was -12% year on year.	-12@11:14
+Rates fell to 0.5%.	0.5@14:17
+Output grew 2.5 times.	2.5@12:15
+One hundred and twenty-five students passed.	125@0:27
+two thousand three hundred votes were cast.	2300@0:26
+fifteen years old.	15@0:7
+twenty-five students.	25@0:11
+3,000 companies joined.	3000@0:5
+We went three times.	3@8:13
+one and a half hours.	1.5@0:14
+# large units
+1.5 billion dollars were invested.	1500000000@0:11
+3.5 million people attended.	3500000@0:11
+two million people.	2000000@0:11
+a million reasons.	1000000@0:9
+# hedges
+about 300 people came.	300~@6:9
+around three hundred people came.	300~@7:20
+roughly 100 people.	100~@8:11
+approximately 2,000 users.	2000~@14:19
+nearly 50 people.	50~@7:9
+almost 1,000 votes.	1000~@7:12
+circa 1900.	1900~@6:10
+~200 ms latency.	200~@1:4
+fifty or so people.	50~@0:5
+about $3 million.	3000000~@7:16
+# vague counts (must yield nothing)
+several hundred people came.	-
+a few thousand people.	-
+a couple of hundred people.	-
+a couple hundred people.	-
+few hundred dollars.	-
+hundreds of people came.	-
+thousands of people.	-
+# pronoun one and ordinals
+the one on the left.	-
+no one came.	-
+every one of them.	-
+the 3rd time.	-
+the twenty-first century.	-
+one-third of voters.	-
+the first two weeks.	2@10:13
+# mixed
+Version 2.0 shipped.	2@8:11
+Call 911 now.	911@5:8
+Room 101 is empty.	101@5:8
+It costs 5m for the house.	-
+The track is 5m long.	-
+# more
+about a hundred people.	100~@6:15
+dozens of people.	-
+100 or so people.	100~@0:3
+in the 1990s.	1990@7:11
+one or two people.	1@0:3; 2@7:10
+more than 100 people.	100@10:13
+upwards of 200 people.	200@11:14
+a hundred thousand people.	100000@0:18
+several thousand dollars.	-
+Several hundred thousand people.	-
+nine hundred ninety-nine.	999@0:24
+
+[known_wrong]
+twenty-odd people.	20@0:6	20~@0:6
+1,000-odd people.	1000@0:5	1000~@0:5
+some 300 people came.	300@5:8	300~@5:8
+a dozen eggs.	-	12@0:7

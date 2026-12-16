@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from motif.packs import xlsx
-from motif.packs.xlsx import _workbook, sheet
+from motif.packs.xlsx import _formulas, _workbook, sheet
 from motif.packs.xlsx.sheet import Cell, CellError, Sheet
 from package_support import STRICT_RELATIONSHIP, content_types, relationships
 from xlsx_support import book, cell, row, strings, workbook, worksheet
@@ -108,7 +108,7 @@ def test_formulas_give_their_saved_value_and_their_text_on_request() -> None:
     assert written.cells == (
         Cell("A1", 1, 1, Decimal(3), "1+2"),
         Cell("B1", 1, 2, None, "NOW()"),
-        Cell("C1", 1, 3, Decimal(4), None),
+        Cell("C1", 1, 3, Decimal(4), "#REF!"),
     )
 
 
@@ -134,6 +134,64 @@ def test_an_empty_saved_value_is_no_value_and_keeps_its_formula() -> None:
         Cell("D1", 1, 4, None, "C1*2"),
         Cell("G1", 1, 7, None, '""'),
     )
+
+
+def shared(reference: str, group: str | None, text: str = "", kind: str = "shared") -> str:
+    """A cell of a shared formula group; only the cell that holds the text names its range."""
+    named = "" if group is None else f' si="{group}"'
+    return f'<c r="{reference}"><f t="{kind}"{named}>{text}</f><v>0</v></c>'
+
+
+def test_shared_formulas_move_from_the_cell_holding_their_text() -> None:
+    data = workbook(
+        worksheet(
+            row(1, shared("B1", "1"), shared("C1", "0", "A1*$A$1+SUM(A:A)")),
+            row(2, shared("C2", "0"), shared("D2", "1", 'Data!C$2&amp;"A1"')),
+            row(3, shared("C3", "0"), shared("A3", "0"), shared("D3", "2"), shared("E3", None)),
+            row(4, shared("C4", "3", "A1", kind="array"), shared("D4", "3", kind="array")),
+        )
+    )
+    (written,) = sheet.extract(data, formulas=True)
+    assert {item.reference: item.formula for item in written.cells} == {
+        "B1": 'Data!A$2&"A1"',
+        "C1": "A1*$A$1+SUM(A:A)",
+        "C2": "A2*$A$1+SUM(A:A)",
+        "D2": 'Data!C$2&"A1"',
+        "C3": "A3*$A$1+SUM(A:A)",
+        "A3": "#REF!",
+        "D3": "#REF!",
+        "E3": "#REF!",
+        "C4": "A1",
+        "D4": None,
+    }
+    (plain,) = sheet.extract(data)
+    assert {item.formula for item in plain.cells} == {None}
+
+
+@pytest.mark.parametrize(
+    ("formula", "rows", "columns", "expected"),
+    [
+        ("A1*2", 1, 1, "B2*2"),
+        ("$A$1+A$1+$A1+a1", 1, 1, "$A$1+B$1+$A2+B2"),
+        ("SUM(A1:B2)+LOG10(A1)", 1, 0, "SUM(A2:B3)+LOG10(A2)"),
+        ('IF(A1>1,"x""A1",B1)', 0, 1, 'IF(B1>1,"x""A1",C1)'),
+        ("'My A1'!A1+Sheet2!B2+[1]S!C3", 1, 0, "'My A1'!A2+Sheet2!B3+[1]S!C4"),
+        ("Table1[[#This Row],[A1]]+T1[x]+named", 1, 1, "Table1[[#This Row],[A1]]+T1[x]+named"),
+        ("A:A+1:1+$B:$B+$3:$3", 1, 1, "B:B+2:2+$B:$B+$3:$3"),
+        ("ZZZZ1+A0+名A1+1.5E+3*#N/A+{1,2}", 1, 1, "ZZZZ1+A0+名A1+1.5E+3*#N/A+{1,2}"),
+        ('"open', 1, 1, '"open'),
+        ("T[x", 1, 1, "T[x"),
+        ("A2", -1, 0, "A1"),
+        ("A1", -1, 0, "#REF!"),
+        ("XFD1", 0, 1, "#REF!"),
+        ("A:A", 0, -1, "#REF!"),
+        ("1:1", -1, 0, "#REF!"),
+    ],
+)
+def test_a_formula_moves_its_relative_references_only(
+    formula: str, rows: int, columns: int, expected: str
+) -> None:
+    assert _formulas.moved(formula, rows, columns) == expected
 
 
 def test_cells_without_references_follow_the_one_before() -> None:
@@ -268,6 +326,11 @@ def test_the_sheet_count_and_text_are_limited(monkeypatch: pytest.MonkeyPatch) -
     assert len(sheet.extract(workbook(twice, shared=strings("12345")))[0].cells) == 2
     with pytest.raises(ValueError, match="sheet1.xml: more than 10 characters of text"):
         sheet.extract(workbook(twice, shared=strings("123456")))
+    late = worksheet(row(1, shared("A1", "0")), row(9, shared("A9", "0", "B9")))
+    assert len(sheet.extract(workbook(late), formulas=True)[0].cells) == 2
+    longer = worksheet(row(1, shared("A1", "0")), row(9, shared("A9", "0", "B100")))
+    with pytest.raises(ValueError, match="sheet1.xml: more than 10 characters of text"):
+        sheet.extract(workbook(longer), formulas=True)
 
 
 def test_the_pack_exports_its_api() -> None:

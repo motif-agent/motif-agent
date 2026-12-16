@@ -119,3 +119,25 @@ def test_a_key_state_that_cannot_be_read_is_never_remembered() -> None:
 def test_a_fixed_hmac_key_states_one_key_state() -> None:
     assert key_state_of(HmacVerifier(KEY), "any-tag") == FIXED_KEY_STATE
     assert key_state_of(object(), "any-tag") is None
+
+
+def receipt_for(dimension: str, verdict: Verdict) -> Receipt:
+    unsigned = replace(signed(), dimension_id=dimension, verdict=verdict, tag="")
+    return replace(unsigned, tag=hmac_tag(KEY, signed_receipt_bytes(unsigned)))
+
+
+def test_a_forged_receipt_outranks_a_failure_that_sorts_first() -> None:
+    checker = ReceiptAuthority(
+        issuer_id="issuer",
+        verifier=HmacVerifier(KEY),
+        clock=lambda: START,
+        qualified=frozenset({("v", "1", "core.a"), ("v", "1", "core.b")}),
+        policy_version="p",
+        open_runs=OpenRuns(),
+    )
+    forged = replace(receipt_for("core.b", Verdict.PASS), tag="0" * 64)
+    receipts = [receipt_for("core.a", Verdict.FAIL), forged]
+    result = ReleaseGate(checker).release(
+        SUBJECT, receipts, ReleasePolicy(frozenset({"core.a", "core.b"}))
+    )
+    assert (result.decision, result.reason) == (ReleaseDecision.BLOCK, "forged_receipt:core.b")

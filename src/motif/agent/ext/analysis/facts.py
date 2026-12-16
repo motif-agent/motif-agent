@@ -432,19 +432,16 @@ class FactCollector:
         tool = _tool_decorator(helper)
         if tool is not None:
             return self._tool_facts(call, tool, context_name, via, handled)
-        parameters = [*helper.args.posonlyargs, *helper.args.args]
-        bound_names: list[str] = []
-        for position, argument in enumerate(call.args):
-            if isinstance(argument, ast.Name) and argument.id == context_name:
-                handled.add(id(argument))
-                if position < len(parameters):
-                    bound_names.append(parameters[position].arg)
-        for keyword in call.keywords:
-            value = keyword.value
-            if keyword.arg and isinstance(value, ast.Name) and value.id == context_name:
-                handled.add(id(value))
-                bound_names.append(keyword.arg)
-        facts: list[CallFact] = []
+        bound_names, escapes = _context_bindings(call, helper, context_name, handled)
+        facts = [
+            self._unresolved(
+                FactKind.CONTEXT_USE,
+                call,
+                f"helper '{helper_name}' receives the context through {escape}",
+                via,
+            )
+            for escape in escapes
+        ]
         for bound_name in bound_names:
             if depth + 1 > FOLLOWED_HELPER_DEPTH:
                 reason = (
@@ -475,6 +472,32 @@ class FactCollector:
         handled.add(id(context))
         fact = self._call_fact(tool, via, self._location(call))
         return [replace(fact, awaited=self._execution.runs(call, context_name))]
+
+
+def _context_bindings(
+    call: ast.Call, helper: FunctionNode, context_name: str, handled: set[int]
+) -> tuple[list[str], list[str]]:
+    """Return the helper parameters bound to the context and the catch-alls that receive it."""
+    parameters = [*helper.args.posonlyargs, *helper.args.args]
+    keyword_names = {parameter.arg for parameter in [*helper.args.args, *helper.args.kwonlyargs]}
+    bound_names: list[str] = []
+    escapes: list[str] = []
+    for position, argument in enumerate(call.args):
+        if isinstance(argument, ast.Name) and argument.id == context_name:
+            handled.add(id(argument))
+            if position < len(parameters):
+                bound_names.append(parameters[position].arg)
+            else:
+                escapes.append("*args")
+    for keyword in call.keywords:
+        value = keyword.value
+        if keyword.arg and isinstance(value, ast.Name) and value.id == context_name:
+            handled.add(id(value))
+            if keyword.arg in keyword_names:
+                bound_names.append(keyword.arg)
+            else:
+                escapes.append("**kwargs")
+    return bound_names, escapes
 
 
 UNDERSTOOD_CONTEXT_METHODS = MappingProxyType(

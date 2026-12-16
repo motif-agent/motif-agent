@@ -156,3 +156,43 @@ def test_a_terminated_session_counts_as_lost_but_other_invalid_requests_do_not()
     assert _session_lost(MCPError(-32600, "Session terminated"))
     assert not _session_lost(MCPError(-32600, "Invalid request: bad params"))
     assert not _session_lost(MCPError(-32602, "Invalid params"))
+
+
+class GatedSession(CachingSession):
+    def __init__(self, gate: asyncio.Event) -> None:
+        super().__init__()
+        self.gate = gate
+
+    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+        self.calls += 1
+        if name == "slow":
+            await self.gate.wait()
+        if name in {"slow", "die"}:
+            raise MCPError(-32000, "Connection closed")
+        return Result()
+
+
+async def test_a_late_error_from_a_replaced_session_keeps_the_new_session() -> None:
+    gate = asyncio.Event()
+    sessions: list[GatedSession] = []
+
+    @asynccontextmanager
+    async def open_session() -> AsyncIterator[Any]:
+        session = GatedSession(gate)
+        sessions.append(session)
+        yield session
+
+    async with asyncio.timeout(5), McpConnection(open_session) as connection:
+        late = asyncio.ensure_future(connection.call_tool("slow", {}))
+        await asyncio.sleep(0)
+        with pytest.raises(MCPError, match="Connection closed"):
+            await connection.call_tool("die", {})
+        await connection.call_tool("add", {})
+        assert len(sessions) == 2
+        gate.set()
+        with pytest.raises(MCPError, match="Connection closed"):
+            await late
+        await asyncio.sleep(0.01)
+        await connection.call_tool("add", {})
+        assert len(sessions) == 2
+        assert sessions[1].calls == 2

@@ -67,17 +67,21 @@ class CliUsageError(Exception): ...
 class CliFailure(Exception): ...
 
 
+def _viewer_missing(command: str, missing: ModuleNotFoundError) -> CliUsageError:
+    if not (missing.name or "").startswith(VIEWER_DISTRIBUTION):
+        raise missing
+    return CliUsageError(
+        f"{MODULE}: {command}: needs motif-viewer, which is not installed; "
+        "pip install 'motif-agent[viewer]'"
+    )
+
+
 def _viewer(command: str) -> ModuleType:
     """The viewer-backed parts; a missing motif-viewer is a usage error with the extra to add."""
     try:
         return importlib.import_module(VIEWER_PARTS)
     except ModuleNotFoundError as missing:
-        if not (missing.name or "").startswith(VIEWER_DISTRIBUTION):
-            raise
-        raise CliUsageError(
-            f"{MODULE}: {command}: needs motif-viewer, which is not installed; "
-            "pip install 'motif-agent[viewer]'"
-        ) from None
+        raise _viewer_missing(command, missing) from None
 
 
 def _app(reference: str) -> AgentApp:
@@ -86,7 +90,10 @@ def _app(reference: str) -> AgentApp:
         raise CliUsageError(
             f"{MODULE}: --app: '{reference}' must be 'module:function' returning an AgentApp"
         )
-    return load_app(reference)
+    try:
+        return load_app(reference)
+    except ModuleNotFoundError as missing:
+        raise _viewer_missing("--app", missing) from None
 
 
 def _finite_json(value: Any, *, indent: int | None = None) -> str:
@@ -361,14 +368,13 @@ def _run(arguments: argparse.Namespace) -> int:
         return _run_json(arguments)
     if arguments.agent is None:
         raise CliUsageError(f"{MODULE}: run: --agent: is required without --json")
-    keywords = _keyword_input(arguments.input)
+    keywords = _keyword_input("{}" if arguments.input is None else arguments.input)
     app = _app(arguments.app)
     agent = _developing_agent(app, arguments.agent, "run")
     run_id = arguments.run_id or _new_run_id()
     result, replayer = _execute(app, agent, arguments.agent, keywords, run_id, arguments.replay)
     _print_result(result)
     print(f"run_id: {run_id}")
-    blocked = _blocked(result)
     if replayer is not None:
         print(
             f"replay: recording {arguments.replay}, hits {replayer.hits}, misses {replayer.misses}"
@@ -377,16 +383,20 @@ def _run(arguments: argparse.Namespace) -> int:
         print(f"view the run: motif-agent trace --spans {app.span_path} --run {run_id}")
     elif app.audit_path is not None:
         print(f"view the run: motif-agent trace --audit {app.audit_path} --run {run_id}")
-    if arguments.fail_on_block and blocked:
+    return _fail_on_block_code(arguments.fail_on_block, result, arguments.agent, run_id)
+
+
+def _fail_on_block_code(fail_on_block: bool, result: Any, name: str, run_id: str) -> int:
+    """Exit with ``BLOCKED`` for a blocked release under ``--fail-on-block``, else 0."""
+    if fail_on_block and _blocked(result):
         print(
-            f"{MODULE}: run: {arguments.agent} (run {run_id}): "
-            f"the release decision is {result.decision}",
+            f"{MODULE}: run: {name} (run {run_id}): the release decision is {result.decision}",
             file=sys.stderr,
         )
         return BLOCKED
-    if arguments.fail_on_block and _unenforced(result):
+    if fail_on_block and _unenforced(result):
         print(
-            f"warning: {MODULE}: run: {arguments.agent} (run {run_id}): "
+            f"warning: {MODULE}: run: {name} (run {run_id}): "
             f"released unenforced; enforcement would have given {result.unenforced}",
             file=sys.stderr,
         )
@@ -584,8 +594,19 @@ def _run_json(arguments: argparse.Namespace) -> int:
     app: AgentApp | None = None
     run_id: str | None = None
     code = 0
+    finished: tuple[Any, str, str] | None = None
     with contextlib.redirect_stdout(sys.stderr):
         try:
+            ignored = [
+                option
+                for option, value in (("--agent", arguments.agent), ("--input", arguments.input))
+                if value is not None
+            ]
+            if ignored:
+                raise CliUsageError(
+                    f"{MODULE}: run: {' and '.join(ignored)}: cannot be used with --json; "
+                    "the agent and its input are read from standard input"
+                )
             request = _run_request(sys.stdin.read())
             app = _app(arguments.app)
             agent = _developing_agent(app, request["agent"], "run")
@@ -594,6 +615,7 @@ def _run_json(arguments: argparse.Namespace) -> int:
                 app, agent, request["agent"], request["input"], run_id, arguments.replay
             )
             response = _result_response(result, run_id, _trace_id(app, run_id))
+            finished = (result, request["agent"], run_id)
         except CliUsageError as error:
             code = USAGE_ERROR
             response = _run_response(status="error", message=str(error))
@@ -606,7 +628,9 @@ def _run_json(arguments: argparse.Namespace) -> int:
                 message=_failure_message("run", error),
             )
     sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
-    return code
+    if finished is None:
+        return code
+    return _fail_on_block_code(arguments.fail_on_block, *finished)
 
 
 def _replay_directory(directory: str | None) -> str | None:
@@ -691,8 +715,12 @@ def _parser() -> argparse.ArgumentParser:
         "run", help="run an agent once in the development configuration (try it out)"
     )
     run.add_argument("--app", required=True, help="module:function that returns an AgentApp")
-    run.add_argument("--agent", help="name of the agent to run (required without --json)")
-    run.add_argument("--input", default="{}", help="keyword arguments as a JSON object")
+    run.add_argument(
+        "--agent", help="name of the agent to run (required without --json; refused with it)"
+    )
+    run.add_argument(
+        "--input", help="keyword arguments as a JSON object (default {}; refused with --json)"
+    )
     run.add_argument("--run-id", help="run_id (generated if omitted)")
     run.add_argument(
         "--replay",
@@ -702,7 +730,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--fail-on-block",
         action="store_true",
-        help=f"exit with {BLOCKED} when the release decision is not release",
+        help=f"exit with {BLOCKED} when the release decision is not release (also with --json)",
     )
     run.add_argument(
         "--json",

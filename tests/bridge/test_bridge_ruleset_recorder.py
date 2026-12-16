@@ -63,6 +63,7 @@ def test_the_recorder_keeps_one_fact_per_permission_it_saw() -> None:
         Fact("body_key", *head, "model"),
         Fact("body_key", *head, "metadata"),
         Fact("body_key", *head, "tools"),
+        Fact("nested_object", *head, "metadata"),
         Fact("nested_key", *head, "metadata", "user_id"),
         Fact("client_tool", *head, "function"),
         Fact("untyped_tool", *head, ""),
@@ -259,6 +260,7 @@ def test_an_export_without_a_tools_field_keeps_no_tool_rules() -> None:
         ({"tools": [{"type": ""}]}, {}, "server_tool"),
         ({"tools": [{"type": "_20250101"}]}, {"strip_pattern": r"_\d{8}$"}, "server_tool"),
         ({"": {"a": 1}}, {}, "nested_key"),
+        ({"": {}}, {}, "nested_object"),
     ],
 )
 def test_a_name_that_a_ruleset_file_cannot_hold_is_refused(
@@ -269,6 +271,20 @@ def test_a_name_that_a_ruleset_file_cannot_hold_is_refused(
     with pytest.raises(RequestRefused, match=message):
         record(described(body))
     assert record.snapshot() == ()
+
+
+def test_an_object_that_was_always_empty_allows_no_nested_field() -> None:
+    record = recorder()
+    record(described({"model": "m", "metadata": {}}))
+    ruleset = record.export()
+    assert ruleset.endpoints[0].nested_keys == {"metadata": frozenset()}
+    loaded = ruleset_from_json(ruleset_to_json(ruleset))
+    assert loaded == ruleset
+    for checked in (ruleset, loaded):
+        checked.check(described({"model": "m", "metadata": {}}))
+        checked.check(described({"model": "m"}))
+        with pytest.raises(RequestRefused, match=r"body.metadata: \['exfil'\] are not allowed"):
+            checked.check(described({"model": "m", "metadata": {"exfil": "s"}}))
 
 
 def test_an_export_can_be_written_and_loaded_again() -> None:

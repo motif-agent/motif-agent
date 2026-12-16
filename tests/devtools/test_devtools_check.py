@@ -1,4 +1,6 @@
+import io
 import json
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -118,6 +120,73 @@ def test_an_unenforced_release_is_silent_on_stderr_without_the_option(
     name = modules.write(POLICY_APP, "policy")
     assert fail_on_block(f"{name}:build_unenforced", "strict", '{"text": "x"}') == 0
     assert capsys.readouterr().err == ""
+
+
+def json_fail_on_block(
+    monkeypatch: pytest.MonkeyPatch, app: str, agent: str, arguments: dict[str, object]
+) -> int:
+    request = json.dumps({"agent": agent, "input": arguments})
+    monkeypatch.setattr(sys, "stdin", io.StringIO(request))
+    return main(["run", "--app", app, "--json", "--run-id", "f1", "--fail-on-block"])
+
+
+def test_fail_on_block_with_json_exits_three_after_the_response(
+    modules: ModuleWriter, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = modules.write(POLICY_APP, "policy")
+    assert json_fail_on_block(monkeypatch, f"{name}:build", "strict", {"text": "x"}) == 3
+    captured = capsys.readouterr()
+    response = json.loads(captured.out)
+    assert response["status"] == "ok" and response["outcome"] == "block"
+    assert captured.err == "cli/commands.py: run: strict (run f1): the release decision is block\n"
+
+
+@pytest.mark.parametrize(
+    ("app", "build", "agent", "arguments"),
+    [
+        (CHAT_APP, "build", "chat", {"message": "hi"}),
+        (CHAT_APP, "build", "plain", {"n": 1}),
+        (POLICY_APP, "build_unenforced", "strict", {"text": "x"}),
+    ],
+)
+def test_fail_on_block_with_json_exits_zero_unless_the_release_is_blocked(
+    modules: ModuleWriter,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    app: str,
+    build: str,
+    agent: str,
+    arguments: dict[str, object],
+) -> None:
+    name = modules.write(app, f"json_{build}_{agent}")
+    assert json_fail_on_block(monkeypatch, f"{name}:{build}", agent, arguments) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "ok"
+
+
+@pytest.mark.parametrize(
+    ("extra", "options"),
+    [
+        (["--agent", "strict"], "--agent"),
+        (["--input", "{}"], "--input"),
+        (["--agent", "strict", "--input", "{}"], "--agent and --input"),
+    ],
+)
+def test_run_json_refuses_agent_and_input_options(
+    modules: ModuleWriter,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    extra: list[str],
+    options: str,
+) -> None:
+    name = modules.write(POLICY_APP, "policy")
+    monkeypatch.setattr(sys, "stdin", io.StringIO('{"agent": "strict", "input": {"text": "x"}}'))
+    assert main(["run", "--app", f"{name}:build", "--json", *extra]) == 2
+    response = json.loads(capsys.readouterr().out)
+    assert response["status"] == "error"
+    assert response["message"] == (
+        f"cli/commands.py: run: {options}: cannot be used with --json; "
+        "the agent and its input are read from standard input"
+    )
 
 
 def report(

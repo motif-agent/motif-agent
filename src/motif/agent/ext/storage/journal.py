@@ -1,5 +1,7 @@
+import glob
 import itertools
 import logging
+import os
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -60,6 +62,24 @@ def decode_meta(raw: object) -> EffectMeta:
     )
 
 
+def _drop_unswapped_archives(path: Path) -> None:
+    """Remove an archive name left on the live file by a compaction that stopped before swapping."""
+    # Why: compaction links the live file to its archive name, then swaps the snapshot in. A
+    # crash between the two leaves the archive as a second name of the untouched live file,
+    # which the one-link check would refuse forever; that name holds nothing of its own.
+    try:
+        live = os.lstat(path)
+    except FileNotFoundError:
+        return
+    for archive in path.parent.glob(f"{glob.escape(path.name)}.*{ARCHIVE_SUFFIX}"):
+        try:
+            kept = os.lstat(archive)
+        except FileNotFoundError:
+            continue
+        if (kept.st_dev, kept.st_ino) == (live.st_dev, live.st_ino):
+            archive.unlink(missing_ok=True)
+
+
 class FileEffectJournal(ChainLog):
     replay_errors = (IllegalTransition, KeyError, ValueError, TypeError)
     blocking = True
@@ -78,6 +98,7 @@ class FileEffectJournal(ChainLog):
         self._effects = InMemoryJournal()
         self._snapshot_sequence: int | None = None
         self._compacted_on_open = 0
+        _drop_unswapped_archives(Path(path))
         super().__init__(
             path,
             JOURNAL_SPEC,
@@ -101,6 +122,8 @@ class FileEffectJournal(ChainLog):
         # process, which ended when that process did; nothing can look it up again, so its
         # settled records only grow the file. Stable ids are what a resumed run looks up.
         with self._mutating:
+            if not self._can_be_replaced():
+                return
             dropped = sum(
                 self._effects.discard_settled_calls(run_key)
                 for run_key in self._effects.call_run_keys()
@@ -115,7 +138,7 @@ class FileEffectJournal(ChainLog):
                 "prev_auth": self._last_auth,
             }
             try:
-                self._replace_with(snapshot, archive)
+                staged = self._stage_replacement(snapshot, archive)
             except OSError as error:
                 logging.getLogger(__name__).warning(
                     "%s: %s: kept the file as it is; compacting it failed: %s",
@@ -124,6 +147,14 @@ class FileEffectJournal(ChainLog):
                     error,
                 )
                 return
+            try:
+                self._adopt_replacement(*staged)
+            except BaseException as error:
+                error.add_note(
+                    f"{MODULE}: {self.path}: the file was already replaced by its compacted "
+                    f"snapshot and the old one kept as {archive}; the journal is closed"
+                )
+                raise
             self._compacted_on_open = dropped
 
     def _snapshot_entries(self) -> list[dict[str, Any]]:

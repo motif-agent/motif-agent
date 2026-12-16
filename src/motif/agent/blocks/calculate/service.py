@@ -122,14 +122,6 @@ BINARY_OPERATIONS: Mapping[type[ast.operator], Callable[[Context, Decimal, Decim
         }
     )
 )
-UNARY_OPERATIONS: Mapping[type[ast.unaryop], Callable[[Context, Decimal], Decimal]] = (
-    MappingProxyType(
-        {
-            ast.UAdd: Context.plus,
-            ast.USub: Context.minus,
-        }
-    )
-)
 FUNCTIONS: Mapping[str, Function] = MappingProxyType(
     {
         "round": rounding_to_places("round", ROUND_HALF_UP),
@@ -141,6 +133,12 @@ FUNCTIONS: Mapping[str, Function] = MappingProxyType(
         "max": largest,
     }
 )
+
+
+@dataclass(frozen=True)
+class Computed:
+    number: Decimal
+    rounded: bool
 
 
 def literal(node: ast.Constant, scope: Scope) -> Decimal:
@@ -157,38 +155,47 @@ def variable(node: ast.Name, scope: Scope) -> Decimal:
     return scope.variables[node.id]
 
 
-def function_result(node: ast.Call, scope: Scope, depth: int) -> Decimal:
+def function_result(node: ast.Call, scope: Scope, depth: int) -> Computed:
     if not isinstance(node.func, ast.Name) or node.func.id not in FUNCTIONS or node.keywords:
         raise refused("expression", f"only {', '.join(FUNCTIONS)} may be called")
-    arguments = [number_of(argument, scope, depth) for argument in node.args]
-    return FUNCTIONS[node.func.id](scope.arithmetic, arguments)
+    arguments = [computed(argument, scope, depth) for argument in node.args]
+    number = FUNCTIONS[node.func.id](scope.arithmetic, [argument.number for argument in arguments])
+    return Computed(number, any(argument.rounded for argument in arguments))
 
 
-def divides_or_raises(node: ast.expr) -> bool:
-    return any(
-        isinstance(inner, ast.BinOp) and isinstance(inner.op, ast.Div | ast.Pow)
-        for inner in ast.walk(node)
-    )
+def binary_result(node: ast.BinOp, scope: Scope, depth: int) -> Computed:
+    """Only / and ** round; another operation rounds only an operand that was already rounded."""
+    left = computed(node.left, scope, depth + 1)
+    right = computed(node.right, scope, depth + 1)
+    operation = BINARY_OPERATIONS[type(node.op)]
+    try:
+        return Computed(
+            operation(scope.exact, left.number, right.number), left.rounded or right.rounded
+        )
+    except Inexact:
+        if not (isinstance(node.op, ast.Div | ast.Pow) or left.rounded or right.rounded):
+            raise
+    return Computed(operation(scope.arithmetic, left.number, right.number), True)
 
 
-def arithmetic_of(node: ast.expr, scope: Scope) -> Context:
-    return scope.arithmetic if divides_or_raises(node) else scope.exact
+def unary_result(node: ast.UnaryOp, scope: Scope, depth: int) -> Computed:
+    operand = computed(node.operand, scope, depth + 1)
+    if isinstance(node.op, ast.USub):
+        return Computed(operand.number.copy_negate(), operand.rounded)
+    return operand
 
 
-def number_of(node: ast.expr, scope: Scope, depth: int) -> Decimal:
+def computed(node: ast.expr, scope: Scope, depth: int) -> Computed:
     if depth > MAX_DEPTH:
         raise refused("expression", f"must not nest deeper than {MAX_DEPTH} levels")
     if isinstance(node, ast.Constant):
-        return literal(node, scope)
+        return Computed(literal(node, scope), False)
     if isinstance(node, ast.Name):
-        return variable(node, scope)
+        return Computed(variable(node, scope), False)
     if isinstance(node, ast.BinOp) and type(node.op) in BINARY_OPERATIONS:
-        left = number_of(node.left, scope, depth + 1)
-        right = number_of(node.right, scope, depth + 1)
-        return BINARY_OPERATIONS[type(node.op)](arithmetic_of(node, scope), left, right)
-    if isinstance(node, ast.UnaryOp) and type(node.op) in UNARY_OPERATIONS:
-        operand = number_of(node.operand, scope, depth + 1)
-        return UNARY_OPERATIONS[type(node.op)](arithmetic_of(node, scope), operand)
+        return binary_result(node, scope, depth)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.UAdd | ast.USub):
+        return unary_result(node, scope, depth)
     if isinstance(node, ast.Call):
         return function_result(node, scope, depth + 1)
     raise refused("expression", f"{type(node).__name__} is not allowed in a calculation")
@@ -220,7 +227,7 @@ def evaluate(expression: str, variables: Mapping[str, Number]) -> Decimal:
     source, body = parsed(expression)
     scope = Scope(source, exact_variables(variables), arithmetic, exact)
     try:
-        return unsigned_zero(number_of(body, scope, 1))
+        return unsigned_zero(computed(body, scope, 1).number)
     except (Overflow, Underflow) as error:
         raise refused("expression", "cannot be computed as a finite decimal") from error
     except Inexact as error:

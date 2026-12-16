@@ -280,6 +280,7 @@ class NativeBackend:
 
     async def run(self, request: ExecutionRequest) -> ExecutionResult:
         agent = self._agents.get(request.agent)
+        await self._runtime._recover_before_first_run()
         identity = self._runtime._claim_run(request.run_id, principal=request.principal)
         try:
             context = _agent_context(
@@ -496,6 +497,7 @@ class JournaledBackend:
         agent = self._agents.get(request.agent)
         existing = self._store.load(request.run_id)
         if existing is None:
+            await self._runtime._recover_before_first_run()
             identity = self._runtime._claim_run(request.run_id, principal=request.principal)
             record = RunRecord.started(request, identity)
             try:

@@ -2726,6 +2726,7 @@
    "journal_ok:positional_or_keyword",
    "audit_ok:positional_or_keyword",
    "audit_pending:positional_or_keyword=",
+   "stalled_effects:positional_or_keyword=",
    "detail:positional_or_keyword="
   ],
   "SdkError": "callable",

@@ -98,6 +98,11 @@ class ManagedEffect:
     async def read_journal[R](self, read: Callable[[EffectJournal], R]) -> R:
         return await self._access.read(partial(read, self._journal))
 
+    async def stalled(self) -> tuple[str, ...]:
+        """Unfinished effects that no call in this process holds, such as a stopped process left."""
+        unfinished = await self._access.read(self._journal.unfinished)
+        return tuple(effect_id for effect_id in unfinished if self._in_flight[effect_id] <= 0)
+
     async def run(
         self, operation: Operation, payload: Snapshot, *, effect_id: str
     ) -> EffectOutcome:

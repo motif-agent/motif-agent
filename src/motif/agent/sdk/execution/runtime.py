@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -20,7 +21,12 @@ from motif.agent.core.audit import AsyncAuditSink, AuditSink, EventObserver, Tra
 from motif.agent.core.checks import require_flag
 from motif.agent.core.digest import Snapshot
 from motif.agent.core.effects.access import discard_settled_calls_off_loop
-from motif.agent.core.effects.journal import EffectJournal, discard_settled_calls, is_volatile
+from motif.agent.core.effects.journal import (
+    EffectJournal,
+    discard_settled_calls,
+    is_process_local,
+    is_volatile,
+)
 from motif.agent.core.effects.managed import ManagedEffect
 from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import Adapter, Operation, Route, Rule
@@ -108,6 +114,7 @@ class Runtime:
     _draining: "asyncio.Future[None] | None" = None
     _releasing: "asyncio.Future[None] | None" = None
     _journal_closed = False
+    _journal_recovered = False
 
     def __init__(self, parts: RuntimeParts) -> None:
         settings, assembly, limits = parts.settings, parts.assembly, parts.limits
@@ -494,6 +501,31 @@ class Runtime:
             self.effects, self.audit, closed=self._closed, open_runs=self._runs.count
         )
 
+    async def recover_effects(self) -> Mapping[str, EffectState]:
+        """Closes effects a stopped process left unfinished; a dispatched one becomes unknown."""
+        if self._released:
+            raise RuntimeClosed(
+                f"{MODULE}: recover_effects: the runtime is closed; recover from a running one"
+            )
+        return MappingProxyType(await self.effects.arecover())
+
+    async def _recover_before_first_run(self) -> None:
+        # Why: a durable process-local journal is a file locked to one process, so an unfinished
+        # effect it holds before the first run was left by a process that stopped. A memory journal
+        # cannot outlive its process, and a shared one may still be dispatching the effect
+        # elsewhere, so those are recovered only when an operator calls recover_effects.
+        journal = self._security.journal
+        if self._journal_recovered or is_volatile(journal) or not is_process_local(journal):
+            return
+        self._journal_recovered = True
+        recovered = await self.effects.arecover()
+        if recovered:
+            logging.getLogger(__name__).warning(
+                f"{MODULE}: recover: a stopped process left {len(recovered)} effects unfinished; "
+                f"they are now {sorted({state.value for state in recovered.values()})}; "
+                "settle unknown ones with runtime.resolve_effect"
+            )
+
     async def resolve_effect(
         self, effect_id: str, outcome: EffectResolution, *, operator: str
     ) -> EffectState:
@@ -584,6 +616,7 @@ class Runtime:
         attributes: Mapping[str, str] | None = None,
         delegated: bool = False,
     ) -> AsyncIterator[Context]:
+        await self._recover_before_first_run()
         identity = self._claim_run(external_id, principal=principal, delegated=delegated)
         try:
             context = Context(self, identity, principal)

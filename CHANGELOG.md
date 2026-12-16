@@ -276,6 +276,7 @@
 ### 기여 환경
 
 - `examples/`에 혼자 실행되는 예제 다섯 개(첫 실행, 기존 답 검증, 근거 없는 답 보류, 도구 실행 통제, 불확실한 결제 복구)와 영어·한국어 안내를 두었습니다. `tests/project/test_project_examples.py`가 예제를 실행해 안내의 출력과 비교합니다.
+- `examples/browser/`에 브라우저 예제 두 개(항공 지연 보상, 연말정산 공제 찾기)를 두었습니다. 방문자 자신의 Claude 계정이나 규칙 엔진이 답하고 송출 게이트가 규정 데이터로 다시 계산합니다. `scripts/build_browser_examples.py`가 이 릴리스의 Motif 소스, manifest, 뷰어로 페이지 파일을 만들고, `tests/project/test_project_browser_examples.py`가 두 앱과 시연 스위치를 확인합니다.
 - 공개 API 등급(Public, Extension, Experimental, Internal, Deprecated), 0.x 버전 규칙, 지원 중단 절차, 1.0 조건을 `docs/api-stability.md`·`docs/api-stability.ko.md`에 적었습니다.
 - 연동별 extra 버전 범위, 진입점, 중재하는 것과 하지 않는 것을 `docs/integrations.md`·`docs/integrations.ko.md`에 표로 적었습니다.
 - `make setup`, `make test-core`, `make test-sdk`, `make test-pack PACK=<팩>`, `make test-docs`를 더했습니다.

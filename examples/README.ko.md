@@ -65,3 +65,16 @@ second attempt: refused: this payment is already recorded
 provider charges: [('P-7', 1200)]
 operator resolution: confirmed
 ```
+
+## 브라우저 예제
+
+[browser/](browser/) 아래 두 페이지는 Pyodide로 브라우저 안에서 Motif를 실행합니다. 방문자는 누가 답할지 고릅니다. 방문자 자신의 Claude 계정으로 Claude가 답하거나, 계정 없이 도는 규칙 엔진이 답합니다. 어느 쪽이든 송출 게이트가 규정 데이터로 답을 다시 계산해 통과한 것만 보여 줍니다. 시연 스위치는 답을 일부러 망가뜨려 게이트가 막는 모습을 보여 줍니다.
+
+| 페이지 | 검사하는 것 |
+|---|---|
+| [flight_claim](browser/flight_claim/) | 지연·결항·탑승 거부 항공편의 EU261, UK261 보상: 규정 인용, 다시 계산한 금액, 송출된 금액을 적어야 하는 청구 편지 |
+| [yearend](browser/yearend/) | 2025년 귀속 연말정산 공제(월세, 의료비, 연금계좌, 부양가족): 항목마다 조문 인용, 다시 계산한 금액, 보여 주는 내용에 주민등록번호가 없는지 |
+
+`python scripts/build_browser_examples.py`는 이 릴리스로 각 페이지의 파일을 `dist/browser/<페이지>/`에 씁니다. 페이지, 앱 코드, 규정 데이터, manifest, 에이전트 뷰어, Motif 소스입니다. Pyodide 0.27.7은 그 옆 `pyodide/`에서 제공하며 빌드하지 않습니다. `tests/project/test_project_browser_examples.py`가 두 앱을 규칙 엔진으로 실행하고 모든 시연 스위치를 확인합니다.
+
+두 페이지는 프로토타입이며 법률·세무 자문이 아닙니다. 연말정산 조문은 요지이며 아직 법제처 원문과 대조하지 않았습니다.

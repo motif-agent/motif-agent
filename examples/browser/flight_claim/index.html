@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flight delay compensation</title>
+<meta name="claude:search" content="A phone-first tool that checks whether a delayed, cancelled or overbooked flight is owed compensation under EU261 or UK261, works out the amount from the great circle distance and writes a claim letter. Results appear as a boarding pass stamped verified or blocked. Tabs switch to the agent's structure graph and a developer log of every run's audit events. Everything runs in the browser with Python.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0f1c,#e7eaf5);--muted:light-dark(#4f5873,#a2aac4);--cobalt:#1240e0;--field:light-dark(#eef2ff,#141a33);--line:light-dark(#d6dcf0,#27304f);--card:light-dark(#ffffff,#10152a);--ok:#1d7a3a;--bad:#d4442f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3,.num{font-family:"Space Grotesk",Inter,sans-serif}
+header{background:var(--cobalt);color:#fff;padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}
+header h1{font-size:clamp(22px,6vw,36px);line-height:1.1;margin:0;text-wrap:balance}
+header p{margin:6px 0 0;color:#dbe3ff;font-size:14px;max-width:60ch}
+.status{display:inline-flex;gap:8px;align-items:center;margin-top:10px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.14);font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:#ffd34d}.ready .dot{background:#7ee29a}.failed .dot{background:#ff8a78}
+nav.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--cobalt);padding:0 max(8px,env(safe-area-inset-left));box-shadow:0 1px 0 rgba(0,0,0,.15)}
+nav.tabs button{appearance:none;background:none;border:0;border-radius:0;border-bottom:3px solid transparent;color:#cdd8ff;font:600 15px Inter,sans-serif;min-height:48px;cursor:pointer;display:flex;gap:6px;align-items:center;justify-content:center}
+nav.tabs button[aria-selected=true]{color:#fff;border-bottom-color:#fff}
+.count{font-size:12px;background:rgba(255,255,255,.2);border-radius:999px;padding:0 7px}
+.panel{padding:16px max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left));max-width:1240px;margin:0 auto}
+#tab-check{display:grid;gap:18px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+@media(min-width:960px){#tab-check{grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:32px;align-items:start;padding-bottom:40px}#out{position:sticky;top:64px}}
+form{display:grid;gap:12px}
+fieldset{border:1px solid var(--line);border-radius:14px;padding:12px 14px 14px;margin:0;display:grid;gap:10px;background:var(--card)}
+legend{font-weight:600;padding:0 6px}
+label{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+label.inline{display:flex;gap:10px;align-items:center;color:var(--ink);min-height:40px}
+input,select{font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);min-height:48px;width:100%}
+input[type=checkbox],input[type=radio]{width:22px;min-height:22px;height:22px;accent-color:var(--cobalt);flex:none}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #7aa2ff;outline-offset:2px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg label{display:block;position:relative}
+.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font-size:14px;font-weight:600}
+.seg input:checked+span{background:var(--cobalt);border-color:var(--cobalt);color:#fff}
+.seg input:focus-visible+span{outline:3px solid #7aa2ff;outline-offset:2px}
+button{font:600 16px Inter,sans-serif;min-height:48px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+button.go{background:var(--cobalt);border-color:var(--cobalt);color:#fff;width:100%}button:disabled{opacity:.55;cursor:wait}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>button{flex:1}
+.hint{font-size:13px;color:var(--muted);margin:0}
+[hidden]{display:none!important}
+details.demo{border:1px dashed var(--line);border-radius:14px;padding:4px 14px}details.demo summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.cta{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:10px max(16px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+@media(min-width:960px){.cta{position:static;padding:0;background:none;border:0;backdrop-filter:none}}
+.out{display:grid;gap:16px;align-content:start;scroll-margin-top:60px}
+.pass{display:grid;grid-template-columns:minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 14px 30px -22px rgba(10,30,120,.5)}
+.pass .main{padding:18px 18px 16px;position:relative}
+.stub{background:var(--field);border-top:2px dashed var(--line);padding:12px 18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:12px;color:var(--muted)}
+.stub b{display:block;color:var(--ink);font:600 17px "Space Grotesk",sans-serif;white-space:nowrap}
+@media(min-width:600px){.pass{grid-template-columns:minmax(0,1fr) 150px}.stub{border-top:0;border-left:2px dashed var(--line);grid-template-columns:1fr;align-content:space-between;padding:18px 16px}.stub b{font-size:21px}}
+.route{font:700 clamp(30px,9vw,46px)/1 "Space Grotesk",sans-serif;margin:4px 0 4px}
+.place{font-size:14px;color:var(--muted);padding-right:110px}
+.amount{font:700 clamp(46px,14vw,66px)/1 "Space Grotesk",sans-serif;margin:12px 0 4px;white-space:nowrap}
+.stamp{position:absolute;top:16px;right:14px;transform:rotate(-7deg);border:3px solid currentColor;border-radius:6px;padding:1px 8px;font:700 15px "Space Grotesk",sans-serif;letter-spacing:.06em}
+.release .stamp{color:var(--ok)}.block .stamp{color:var(--bad)}.block{border-color:var(--bad)}
+.reasons{margin:8px 0 0;padding-left:18px}
+details.cites{margin-top:12px;border-top:1px solid var(--line);padding-top:6px}
+details.cites>summary{cursor:pointer;font-weight:600;font-size:14px;min-height:40px;display:flex;align-items:center}
+.cite{border-left:3px solid var(--cobalt);padding:4px 0 4px 12px;margin:10px 0 0;font-size:14px}
+.cite b{display:block}.cite mark{background:light-dark(#dfe7ff,#26387a);color:inherit;padding:0 2px}
+.cite a{color:var(--muted);font-size:13px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 8px;margin-left:6px;font-weight:400}
+.checks{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chk{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--field)}.chk.ok{color:var(--ok)}.chk.no{color:#fff;background:var(--bad)}
+.why{color:var(--bad);margin:10px 0 0;font-size:15px}
+.letter{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;position:relative}
+.letter pre{white-space:pre-wrap;font:15px/1.6 Inter,sans-serif;margin:12px 0 0;background:var(--field);padding:14px;border-radius:10px}
+.empty{color:var(--muted);border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center}
+.devlink{font-size:14px;color:var(--muted);margin:0}.devlink a{color:var(--cobalt)}
+.engine{font-size:13px;color:var(--muted);margin:8px 0 0}.engine b{color:var(--ink)}
+.work{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.work h3{margin:0 0 6px;font-size:18px}.work ol{margin:8px 0 12px;padding-left:20px;color:var(--muted);font-size:14px}.work ol li b{color:var(--ink)}
+.pulse{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--cobalt);margin-right:8px;vertical-align:middle}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:pulse 1s ease-in-out infinite alternate}@keyframes pulse{to{opacity:.25}}}
+.seg.two-way{grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg input:disabled+span{opacity:.45}
+#tab-agent{padding-left:0;padding-right:0;padding-bottom:0;max-width:none}
+#tab-agent .intro{padding:0 max(16px,env(safe-area-inset-left)) 10px;margin:0;font-size:14px;color:var(--muted)}
+#viewer-frame{display:block;width:100%;height:calc(100dvh - 48px);min-height:480px;border:0;border-top:1px solid var(--line);background:#fff}
+.loghead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.loghead h2{font-size:20px;margin:0;flex:1 1 100%}
+.loghead button{flex:1;min-height:44px;font-size:15px}
+footer{border-top:1px solid var(--line);padding:16px max(16px,env(safe-area-inset-left)) calc(110px + env(safe-area-inset-bottom));color:var(--muted);font-size:13px;max-width:1240px;margin:0 auto}
+@media(min-width:960px){footer{padding-bottom:40px}}
+footer a{color:inherit}
+@media(prefers-reduced-motion:no-preference){.pass,.letter{animation:in .35s ease-out both}@keyframes in{from{opacity:0;transform:translateY(8px)}}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Was your flight late? See what the airline owes you</h1>
+  <p>A Claude agent checks EU261 and UK261 with airport tools and writes your claim letter. Motif recomputes every answer and blocks one that does not check out.</p>
+  <div class="status" id="status" role="status"><span class="dot"></span><span id="statusText">Loading Python…</span></div>
+</header>
+<nav class="tabs" role="tablist" aria-label="Views">
+  <button role="tab" data-tab="check" aria-controls="tab-check">Check</button>
+  <button role="tab" data-tab="agent" aria-controls="tab-agent">Agent</button>
+  <button role="tab" data-tab="logs" aria-controls="tab-logs">Logs <span class="count" id="log-count">0</span></button>
+</nav>
+
+<main>
+<section class="panel" id="tab-check" role="tabpanel">
+  <form id="form" novalidate>
+    <div class="row"><button type="button" id="sample">Fill an example</button><button type="button" id="clear">Clear</button></div>
+    <fieldset><legend>Who answers</legend>
+      <div class="seg two-way" role="radiogroup" aria-label="Who answers">
+        <label><input type="radio" name="engine" value="claude" disabled><span>Claude agent</span></label>
+        <label><input type="radio" name="engine" value="rules" checked><span>Rules (offline)</span></label>
+      </div>
+      <p class="hint" id="engineNote">Checking whether Claude is available here…</p>
+    </fieldset>
+    <fieldset><legend>Flight</legend>
+      <div class="two">
+        <label>From<input id="origin" list="airports" autocomplete="off" autocapitalize="characters" placeholder="DUB" maxlength="3"></label>
+        <label>Final destination<input id="destination" list="airports" autocomplete="off" autocapitalize="characters" placeholder="ATH" maxlength="3"></label>
+      </div>
+      <datalist id="airports"></datalist>
+      <label>Airline that operated the flight
+        <select id="carrier"><option value="eu">An EU, EEA or Swiss airline</option><option value="uk">A UK airline</option><option value="other">Any other airline</option></select>
+      </label>
+      <p class="hint" id="places"></p>
+    </fieldset>
+    <fieldset><legend>What happened</legend>
+      <div class="seg" role="radiogroup" aria-label="What happened">
+        <label><input type="radio" name="event" value="delay" checked><span>Delayed</span></label>
+        <label><input type="radio" name="event" value="cancellation"><span>Cancelled</span></label>
+        <label><input type="radio" name="event" value="denied"><span>Denied boarding</span></label>
+      </div>
+      <div id="delayBox" class="two">
+        <label>Arrived late by (hours)<input id="delay_h" inputmode="numeric"></label>
+        <label>and minutes<input id="delay_m" inputmode="numeric"></label>
+      </div>
+      <div id="cancelBox" hidden>
+        <label>Days of notice before departure<input id="notice_days" inputmode="numeric"></label>
+        <label class="inline"><input type="checkbox" id="rerouted">I was offered a replacement flight</label>
+        <div class="two" id="rerouteBox" hidden>
+          <label>Left earlier by (min)<input id="early" inputmode="numeric"></label>
+          <label>Arrived later by (min)<input id="late" inputmode="numeric"></label>
+        </div>
+      </div>
+    </fieldset>
+    <fieldset><legend>For the letter (optional)</legend>
+      <label>Your name<input id="passenger" autocomplete="name"></label>
+      <div class="two">
+        <label>Flight number<input id="flight" autocapitalize="characters"></label>
+        <label>Date<input id="date" type="date"></label>
+      </div>
+      <label>Booking reference<input id="booking" autocapitalize="characters"></label>
+    </fieldset>
+    <details class="demo"><summary>Demo: tamper with the answer</summary>
+      <p class="hint">Damages the engine's answer on purpose, to show that Motif stops it before you see it.</p>
+      <label class="inline"><input type="checkbox" name="bug" value="overclaim">Always claim the top amount</label>
+      <label class="inline"><input type="checkbox" name="bug" value="cite">Quote a sentence the regulation does not contain</label>
+      <label class="inline"><input type="checkbox" name="bug" value="letter">Put a higher amount in the letter</label>
+    </details>
+    <div class="cta"><button class="go" id="go" type="submit" disabled>Check my flight</button></div>
+  </form>
+  <section class="out" id="out" aria-live="polite"><div class="empty">Fill in your flight or tap <b>Fill an example</b>, then <b>Check my flight</b>.</div></section>
+</section>
+
+<section class="panel" id="tab-agent" role="tabpanel" hidden>
+  <p class="intro">Declared structure: agents, blocks, model slots and the verifiers the release gate requires. Tap an agent, then 실행 to run it here; runs also appear under Logs.</p>
+  <iframe id="viewer-frame" title="Motif agent viewer"></iframe>
+</section>
+
+<section class="panel" id="tab-logs" role="tabpanel" hidden>
+  <div class="loghead"><h2>Run log</h2><button type="button" id="log-copy">Copy as JSONL</button><button type="button" id="log-clear">Clear</button><span class="hint" id="log-status" role="status"></span></div>
+  <p class="hint" style="margin:0 0 12px">Motif audit events for each run: blocks, authorised model calls, each verifier's verdict and receipt, and the release decision. Tap an event for its details.</p>
+  <div id="log-list"></div>
+</section>
+</main>
+
+<footer>
+  The Claude agent uses your own Claude account; the first check asks your permission. A prototype, not legal advice. The airline does not have to pay if it proves extraordinary circumstances, and you can only claim once per flight. Regulation text is quoted from <a href="https://www.legislation.gov.uk/eur/2004/261/contents">legislation.gov.uk</a>; the EU rule on long delays (Sturgeon) is summarised. EEA countries and Switzerland are treated as EU. Airports: <a href="https://ourairports.com/data/">OurAirports</a>.
+  <br>Built with <a href="https://github.com/motif-agent/motif-agent">Motif</a> · Python in your browser with Pyodide
+</footer>
+<script src="pyodide/pyodide.js"></script>
+<script src="pyodide/stdlib_zip.js"></script>
+<script src="devtools.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const SAMPLE = {origin:"DUB",destination:"ATH",carrier:"eu",event:"delay",delay_h:3,delay_m:40,passenger:"Alex Morgan",flight:"ZZ 2610",date:"2026-11-14",booking:"K7QX2P"};
+const TEXT = ["origin","destination","delay_h","delay_m","notice_days","early","late","passenger","flight","date","booking"];
+const CHECKS = [["Regulation quote",["quote_mismatch","unknown_rule","no_citation"]],["Recomputed amount",["amount_mismatch","regime_mismatch","distance_mismatch","no_trip"]]];
+const SIGN = {EUR:"€",GBP:"£"};
+let py = null, airports = {}, lastTrip = null, lastClaim = null;
+let sampleFn = null, toolsOK = false, runCtl = null, toolEvents = [];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const status = (t, c) => { $("statusText").textContent = t; $("status").className = "status " + (c || ""); };
+const chosen = () => document.querySelector("input[name=event]:checked").value;
+const num = v => Math.max(0, Math.round(Number(String(v).replace(/[^\d.]/g, "")) || 0));
+const bugs = () => [...document.querySelectorAll("input[name=bug]:checked")].map(b => b.value);
+
+const engine = () => document.querySelector("input[name=engine]:checked").value;
+function useEngine(name, note) {
+  const claudeBox = document.querySelector("input[name=engine][value=claude]");
+  claudeBox.disabled = !sampleFn;
+  document.querySelector(`input[name=engine][value=${sampleFn ? name : "rules"}]`).checked = true;
+  if (note) $("engineNote").textContent = note;
+}
+
+(async () => {
+  if (!window.claude?.use) { useEngine("rules", "Claude is only available when this page is opened in Claude. Using the offline rules engine."); return; }
+  const found = await window.claude.use("sample").catch(() => null);
+  if (!found) { useEngine("rules", "Claude is not available in this view. Using the offline rules engine."); return; }
+  const limits = await found.limits().catch(() => null);
+  sampleFn = found;
+  toolsOK = !!limits?.tools;
+  useEngine("claude", "Claude decides on your own Claude account, using airport tools; Motif checks the answer. The first check asks your permission.");
+})();
+
+function haversine(a, b) {
+  const r = Math.PI / 180, p1 = a[4] * r, p2 = b[4] * r, dp = p2 - p1, dl = (b[5] - a[5]) * r;
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return Math.round(2 * 6371 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h)));
+}
+
+function step(text) {
+  const list = $("steps");
+  if (!list) return;
+  const li = document.createElement("li");
+  li.textContent = text;
+  list.append(li);
+}
+
+function traced(name, input, result) {
+  toolEvents.push({at: new Date().toISOString(), type: "tool.called", run: "page", agent: null, node: "page tool", operation: null, parent: null, target: name, decision: null, reason: null,
+    attributes: {input: JSON.stringify(input), result: JSON.stringify(result)}});
+}
+
+const FLIGHT_TOOLS = [
+  {name: "lookup_airport", description: "Look up an airport by its three-letter IATA code. Returns its name, city, ISO country code and coordinates.",
+   inputSchema: {type: "object", properties: {code: {type: "string", description: "IATA code, such as LHR"}}, required: ["code"]},
+   execute: ({code}) => {
+     const c = String(code || "").trim().toUpperCase(), a = airports[c];
+     if (!a) { traced("lookup_airport", {code: c}, "not found"); throw new Error(`No airport with code ${c}`); }
+     const result = {code: c, name: a[1], city: a[2], country: a[3], lat: a[4], lon: a[5]};
+     traced("lookup_airport", {code: c}, result);
+     step(`Looked up ${c}: ${a[1]}, ${a[3]}`);
+     return result;
+   }},
+  {name: "great_circle_km", description: "Great circle distance in kilometres between two airports given by IATA code, the method Article 7(4) requires. Returns an integer.",
+   inputSchema: {type: "object", properties: {from: {type: "string"}, to: {type: "string"}}, required: ["from", "to"]},
+   execute: ({from, to}) => {
+     const f = String(from || "").trim().toUpperCase(), t = String(to || "").trim().toUpperCase();
+     if (!airports[f] || !airports[t]) throw new Error("Unknown airport code");
+     const km = haversine(airports[f], airports[t]);
+     traced("great_circle_km", {from: f, to: t}, km);
+     step(`Measured ${f}–${t}: ${km} km`);
+     return km;
+   }}
+];
+
+window.motifAsk = async (prompt, toolset) => {
+  if (!sampleFn) throw new Error("unavailable: Claude is not available in this view");
+  const claim = toolset === "flight";
+  if (claim && !toolsOK) {
+    const codes = [...new Set(prompt.match(/"(?:origin|destination)": "([A-Z]{3})"/g)?.map(m => m.slice(-4, -1)) || [])];
+    prompt += "\n\nTools are not available in this view, so here is what they would return:\n" + codes.map(c => JSON.stringify(FLIGHT_TOOLS[0].execute({code: c}))).join("\n")
+      + (codes.length === 2 ? `\ngreat_circle_km(${codes[0]}, ${codes[1]}) = ${FLIGHT_TOOLS[1].execute({from: codes[0], to: codes[1]})}` : "");
+  }
+  step(claim ? "Claude is reading the regulation and the trip" : "Claude is writing your letter");
+  try {
+    const value = await sampleFn.json(prompt, {signal: runCtl?.signal, modelTier: claim ? "default" : "quick", ...(claim && toolsOK ? {tools: FLIGHT_TOOLS} : {})});
+    step(claim ? "Claude answered; Motif is checking it" : "Letter written; Motif is checking it");
+    return JSON.stringify(value);
+  } catch (e) {
+    throw new Error(`${e?.code || "error"}: ${e?.message || e}`);
+  }
+};
+
+function working() {
+  $("out").innerHTML = `<article class="work"><h3><span class="pulse"></span>Claude is working</h3>
+    <p class="hint">The first check asks your permission to use Claude. Then it usually takes 20 to 60 seconds.</p>
+    <ol id="steps"></ol><button type="button" id="stop">Stop</button></article>`;
+  $("stop").onclick = () => runCtl?.abort();
+}
+
+function failed(message) {
+  const code = (message.match(/(not_granted|sampling_disabled|not_declared|capability_disabled|unavailable|cancelled|rate_limited|session_expired|refused|invalid_json|upstream_error)/) || [])[1];
+  if (["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "unavailable"].includes(code)) {
+    sampleFn = null;
+    useEngine("rules", "Claude is off for this page, so the offline rules engine answers.");
+    return "Claude is not allowed or not available here, so I switched to the offline rules engine. Press Check my flight again.";
+  }
+  return {cancelled: "Stopped.", rate_limited: "Claude is busy or your usage limit is reached. Try again later, or use the offline rules engine.",
+    session_expired: "Your Claude session expired. Sign in again and retry.", refused: "Claude declined this request.",
+    invalid_json: "Claude's answer could not be read. Try again.", upstream_error: "Claude could not be reached. Try again."}[code] || `Something went wrong: ${message.split("\n").slice(-1)[0]}`;
+}
+
+function sync() {
+  const e = chosen();
+  $("delayBox").hidden = e !== "delay";
+  $("cancelBox").hidden = e !== "cancellation";
+  $("rerouteBox").hidden = !$("rerouted").checked;
+  const a = airports[$("origin").value.toUpperCase()], b = airports[$("destination").value.toUpperCase()];
+  $("places").textContent = [a, b].filter(Boolean).map(x => `${x[0]}: ${x[1]}, ${x[3]}`).join(" · ");
+}
+
+function fill(v) {
+  for (const k of TEXT) $(k).value = v[k] ?? "";
+  $("carrier").value = v.carrier || "eu";
+  document.querySelector(`input[name=event][value=${v.event || "delay"}]`).checked = true;
+  $("rerouted").checked = !!v.rerouted;
+  sync();
+}
+
+function read() {
+  return {
+    origin: $("origin").value.trim().toUpperCase(), destination: $("destination").value.trim().toUpperCase(),
+    carrier: $("carrier").value, event: chosen(),
+    arrival_delay_minutes: num($("delay_h").value) * 60 + num($("delay_m").value),
+    notice_days: num($("notice_days").value), rerouted: $("rerouted").checked,
+    reroute_departs_earlier_minutes: num($("early").value), reroute_arrives_later_minutes: num($("late").value),
+    passenger: $("passenger").value.trim(), flight: $("flight").value.trim(), date: $("date").value, booking: $("booking").value.trim()
+  };
+}
+
+function checks(diags) {
+  const failed = new Set(diags.map(d => d.code));
+  return CHECKS.map(([name, codes]) => {
+    const bad = codes.some(c => failed.has(c));
+    return `<span class="chk ${bad ? "no" : "ok"}">${bad ? "✗" : "✓"} ${name}</span>`;
+  }).join("");
+}
+
+function why(d) {
+  if (d.code === "amount_mismatch") {
+    const m = d.detail.match(/claimed (\S+) (\S+), expected (\S+) (\S+)/);
+    return m ? `The engine said ${SIGN[m[2]] || ""}${esc(m[1])}; recomputed from the regulation and the distance it is ${SIGN[m[4]] || ""}${esc(m[3])}.` : esc(d.detail);
+  }
+  if (d.code === "quote_mismatch") return `The engine quoted “${esc(d.detail)}”, which is not in the regulation.`;
+  if (d.code === "letter_amount") {
+    const m = d.detail.match(/letter (\S+), verified (\S+)/);
+    return m ? `The letter asks for ${esc(m[1])} but the verified amount is ${esc(m[2])}.` : esc(d.detail);
+  }
+  if (d.code === "letter_text") return "";
+  return esc(`${d.code} ${d.detail}`);
+}
+
+function render(out, trip) {
+  if (out.error) { $("out").innerHTML = `<div class="empty">${esc(out.error)}</div>`; return; }
+  const r = out.claim, v = r.value, ok = r.decision === "release";
+  const a = airports[trip.origin], b = airports[trip.destination];
+  const money = v.currency ? `${SIGN[v.currency]}${v.amount}` : "—";
+  const head = !ok ? "Not shown" : !v.regime ? "Not covered" : v.eligible ? money : "Nothing due";
+  const cites = ok ? v.citations.map(c => {
+    const rule = out.rules[c.rule]; if (!rule) return "";
+    const body = esc(rule.text || "").replace(esc(c.quote), `<mark>${esc(c.quote)}</mark>`);
+    return `<div class="cite"><b>${esc(rule.source)} · ${esc(rule.article)}<span class="tag">${esc(rule.status)}</span></b>${body}${rule.url ? ` <a href="${esc(rule.url)}">source</a>` : ""}</div>`;
+  }).join("") : "";
+  let html = `<article class="pass ${ok ? "release" : "block"}"><div class="main">
+      <span class="stamp">${ok ? "VERIFIED" : "BLOCKED"}</span>
+      <div class="place">${esc(a ? a[2] || a[1] : trip.origin)} → ${esc(b ? b[2] || b[1] : trip.destination)}</div>
+      <div class="route">${esc(trip.origin)} → ${esc(trip.destination)}</div>
+      <div class="amount num">${esc(head)}</div>
+      ${ok ? `<div class="place" style="padding:0">${v.regime ? esc(v.regime) + " · " : ""}${esc(v.distance_km)} km great circle${v.reduced ? " · halved because of the replacement flight" : ""}</div>
+        <ul class="reasons">${v.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+        ${cites ? `<details class="cites"><summary>Regulation text (${v.citations.length})</summary>${cites}</details>` : ""}`
+        : `<p class="why">${r.diagnostics.map(why).filter(Boolean).join("<br>")}</p><p class="hint">This answer failed a check, so it is not shown and no letter was written.</p>`}
+      <div class="checks">${checks(r.diagnostics)}</div>
+      <p class="engine">Answered by <b>${v.engine === "claude" ? "Claude" : "the offline rules engine"}</b> · checked by Motif before you see it</p>
+    </div>
+    <aside class="stub"><div>Regulation<b>${ok && v.regime ? esc(v.regime) : "—"}</b></div><div>Distance<b>${ok ? esc(v.distance_km) + " km" : "—"}</b></div><div>Owed<b>${ok && v.eligible ? esc(money) : "—"}</b></div></aside>
+  </article>`;
+  const l = out.letter;
+  if (l) {
+    const lok = l.decision === "release";
+    html += `<article class="letter ${lok ? "release" : "block"}"><span class="stamp">${lok ? "VERIFIED" : "BLOCKED"}</span>
+      <h3 style="margin:0">Your claim letter</h3>
+      ${lok ? `<pre id="letterText">${esc(l.value.text)}</pre><div class="row" style="margin-top:10px"><button type="button" id="copy">Copy letter</button></div><p class="hint" id="copied" role="status" style="margin-top:6px"></p>
+               <p class="hint">Send it through the airline's claim form or customer relations email.</p>`
+            : `<p class="why">${l.diagnostics.map(why).filter(Boolean).join("<br>") || "The letter does not state the verified amount."}</p><p class="hint">The letter was held back because it did not match the verified claim.</p>`}
+    </article>`;
+  }
+  html += `<p class="devlink">See how this was decided: <a href="#logs">run log</a> · <a href="#agent">agent structure</a></p>`;
+  $("out").innerHTML = html;
+  const copy = $("copy");
+  if (copy) copy.onclick = () => navigator.clipboard.writeText($("letterText").textContent).then(() => $("copied").textContent = "Copied", () => $("copied").textContent = "Copy was blocked; select the text instead");
+}
+
+function logRuns(out, trip, source) {
+  const byRun = {};
+  for (const e of out.log || []) (byRun[e.run] ||= []).push(e);
+  const [claimRun, letterRun] = Object.keys(byRun);
+  const claimEvents = [...(byRun[claimRun] || []), ...toolEvents].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  if (out.claim) MotifDevtools.addRun({source, agent: "flight_claim", decision: out.claim.decision, reason: out.claim.reason, events: claimEvents, input: {trip, engine: out.engine}, output: out.claim.decision === "release" ? out.claim.value : null});
+  else if (out.error) MotifDevtools.addRun({source, agent: "flight_claim", decision: null, reason: out.error, events: claimEvents, input: {trip, engine: out.engine}, output: null});
+  if (out.letter) MotifDevtools.addRun({source, agent: "claim_letter", decision: out.letter.decision, reason: out.letter.reason, events: byRun[letterRun], input: {trip, claim: out.claim.value}, output: out.letter.decision === "release" ? out.letter.value : null});
+}
+
+async function call(code, values) {
+  for (const [k, v] of Object.entries(values)) py.globals.set(k, JSON.stringify(v));
+  return JSON.parse(await py.runPythonAsync(code));
+}
+
+async function runAgent(agent, input) {
+  if (!py) return {run_id: null, status: "error", outcome: null, reason: null, output: null, diagnostics: [], trace_id: null, message: "Python is still loading"};
+  runCtl = new AbortController(); toolEvents = [];
+  const out = await call("import json\njson.dumps(await flight.run_agent(json.loads(agent_id), json.loads(payload), json.loads(bugs), engine=json.loads(engine_name)))", {agent_id: agent, payload: input, bugs: bugs(), engine_name: engine()});
+  const r = out.response;
+  const events = [...out.log, ...toolEvents].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  MotifDevtools.addRun({source: "viewer", agent, decision: r.outcome, reason: r.reason || r.message, events, input: {...input, engine: engine()}, output: r.output});
+  return r;
+}
+
+async function boot() {
+  try {
+    const get = async (url, json) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`); return json ? r.json() : r.text(); };
+    const list = await get("airports.json", true);
+    for (const row of list) airports[row[0]] = row;
+    $("airports").innerHTML = list.map(r => `<option value="${esc(r[0])}">${esc(r[1])}${r[2] ? ", " + esc(r[2]) : ""}</option>`).join("");
+    sync();
+    const timeout = new Promise((_, no) => setTimeout(() => no(new Error("Python took too long to load")), 90000));
+    py = await Promise.race([pyodideStdlibUrl("pyodide/python_stdlib.json").then(stdLibURL => loadPyodide({indexURL: new URL("pyodide/", location.href).href, stdLibURL})), timeout]);
+    status("Installing Motif…");
+    const files = await get("motif_src.json", true);
+    const site = py.runPython("import site; site.getsitepackages()[0]");
+    for (const [path, src] of Object.entries(files)) {
+      const full = `${site}/${path}`;
+      py.FS.mkdirTree(full.slice(0, full.lastIndexOf("/")));
+      py.FS.writeFile(full, src);
+    }
+    for (const [name, src] of Object.entries(await get("app_src.json", true))) py.FS.writeFile(`/home/pyodide/${name}`, src);
+    for (const name of ["rules.json", "airports.json"]) py.FS.writeFile(`/home/pyodide/${name}`, await get(name));
+    await py.runPythonAsync("import sys; sys.path.insert(0, '/home/pyodide'); import flight");
+    status("Ready · everything runs in this browser", "ready");
+    $("go").disabled = false;
+  } catch (e) { py = null; status("Could not load: " + e.message, "failed"); console.error(e); }
+}
+
+const SAMPLE_TRIP = {origin:"DUB",destination:"ATH",carrier:"eu",event:"delay",arrival_delay_minutes:220,passenger:"Alex Morgan",flight:"ZZ 2610",date:"2026-11-14",booking:"K7QX2P"};
+const SAMPLE_CLAIM = {route:"DUB–ATH",distance_km:2876,regime:"EU261",eligible:true,amount:400,currency:"EUR",reduced:false,reasons:[],citations:[]};
+MotifDevtools.init({
+  tabs: ["check", "agent", "logs"],
+  runAgent,
+  samples: {flight_claim: () => ({trip: lastTrip || SAMPLE_TRIP}), claim_letter: () => ({trip: lastTrip || SAMPLE_TRIP, claim: lastClaim || SAMPLE_CLAIM})},
+  labels: {empty: "No runs yet. Check a flight, or run an agent from the Agent tab.", events: "events", service: "from Check", viewer: "from Agent", input: "Input", output: "Released output", error: "error", copied: "Copied", copyFailed: "Copy was blocked"}
+});
+
+document.querySelectorAll("input[name=event]").forEach(r => r.onchange = sync);
+$("rerouted").onchange = sync;
+$("origin").oninput = $("destination").oninput = sync;
+$("sample").onclick = () => fill(SAMPLE);
+$("clear").onclick = () => fill({});
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  if (!py) return;
+  const trip = read();
+  if (!airports[trip.origin] || !airports[trip.destination]) { $("out").innerHTML = `<div class="empty">Enter two airport codes from the list, such as LHR or JFK.</div>`; $("out").scrollIntoView({block: "start"}); return; }
+  if (trip.origin === trip.destination) { $("out").innerHTML = `<div class="empty">The two airports are the same.</div>`; return; }
+  $("go").disabled = true;
+  const eng = engine();
+  $("go").textContent = eng === "claude" ? "Claude is working…" : "Checking…";
+  runCtl = new AbortController(); toolEvents = [];
+  if (eng === "claude") { working(); if (innerWidth < 960) $("out").scrollIntoView({block: "start"}); }
+  try {
+    const out = await call("import json\njson.dumps(await flight.run(json.loads(payload), json.loads(bugs), json.loads(engine_name)))", {payload: trip, bugs: bugs(), engine_name: eng});
+    logRuns(out, trip, "service");
+    if (out.error && !out.claim) { $("out").innerHTML = `<div class="empty">${esc(failed(out.error))}</div>`; return; }
+    render(out, trip);
+    lastTrip = trip;
+    if (out.claim && out.claim.decision === "release") lastClaim = out.claim.value;
+    if (innerWidth < 960) $("out").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
+  } catch (err) {
+    $("out").innerHTML = `<div class="empty">Something went wrong: ${esc(err.message.split("\n").slice(-2).join(" "))}</div>`;
+  } finally { $("go").disabled = false; $("go").textContent = "Check my flight"; }
+};
+fill({});
+boot();
+}
+</script>
+</body>
+</html>

@@ -90,7 +90,7 @@ def clients_of(ctx: Any) -> ProviderClients:
 
 def _require_active(ctx: Context) -> None:
     try:
-        ctx._lifecycle.require_active()
+        ctx._require_active()
     except SdkError as error:
         raise SdkError(
             f"{MODULE}: client: {error}; make clients inside the run, before it closes"

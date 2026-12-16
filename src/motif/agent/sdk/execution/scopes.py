@@ -2,7 +2,8 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from motif.agent.core.assurance.receipt import Receipt
-from motif.agent.core.assurance.release import ReleaseResult
+from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
+from motif.agent.core.digest import digest_of_bytes
 from motif.agent.sdk.errors import SdkError
 
 MODULE = "sdk/execution/scopes.py"
@@ -35,7 +36,7 @@ class ReleaseHistoryFull(SdkError): ...
 
 
 class ReleaseLedger:
-    """What one run or agent call decided in ``ctx.release``: released digests, withheld results."""
+    """What one run or agent call decided in ``ctx.release``, and the latest decision."""
 
     # Why: nothing is dropped while the scope lives, so an agent can return any result its scope
     # decided. A repeated release adds nothing and an equal withheld result is the one already
@@ -45,6 +46,7 @@ class ReleaseLedger:
         self._limit = limit
         self._released: set[str] = set()
         self._withheld: dict[ReleaseResult, ReleaseResult] = {}
+        self.last: ReleaseResult | None = None
 
     def __len__(self) -> int:
         return len(self._released) + len(self._withheld)
@@ -70,10 +72,15 @@ class ReleaseLedger:
     def has_withheld(self, result: ReleaseResult) -> bool:
         return self._withheld.get(result) is result
 
+    def decided(self, result: ReleaseResult) -> bool:
+        """Whether this scope released the result's content, or withheld this very result."""
+        if result.decision is not ReleaseDecision.RELEASE:
+            return result.content is None and self.has_withheld(result)
+        return result.content is not None and self.has_released(digest_of_bytes(result.content))
+
 
 @dataclass
 class InvocationScope:
-    last_release: ReleaseResult | None = None
     stack: tuple[str, ...] = ()
     calls_agents: frozenset[str] | None = None
     delegates_to: frozenset[str] | None = None

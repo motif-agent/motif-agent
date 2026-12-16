@@ -8,7 +8,6 @@ from typing import Any
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.digest import (
     UnverifiableValue,
-    digest_of_bytes,
     snapshot_of,
     strict_json,
 )
@@ -138,12 +137,7 @@ class _AgentRun:
 def _is_foreign(context: _TrackingContext, output: Any) -> bool:
     if not isinstance(output, ReleaseResult) or output is context.last_release:
         return False
-    releases = context._lifecycle.releases
-    if output.decision is not ReleaseDecision.RELEASE:
-        return output.content is not None or not releases.has_withheld(output)
-    if output.content is None:
-        return True
-    return not releases.has_released(digest_of_bytes(output.content))
+    return not context._decided_in_run(output)
 
 
 def _deciding_release(context: _TrackingContext, output: Any) -> ReleaseResult | None:

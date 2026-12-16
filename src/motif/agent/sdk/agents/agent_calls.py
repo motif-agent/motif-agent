@@ -146,7 +146,7 @@ class _OwnReleases:
         if result.decision is not ReleaseDecision.RELEASE or result.content is None:
             return result
         digest = digest_of_bytes(result.content)
-        if self._ctx._invocation.releases.has_released(digest):
+        if self._ctx._released_in_call(digest):
             return result
         if digest not in self._judged:
             self._judged[digest] = await self._ctx.release(result.value)
@@ -162,10 +162,7 @@ class UnreleasedReturn(SdkError): ...
 
 class _ReleasedOnly:
     def __init__(self, ctx: "Context", node_id: str) -> None:
-        isolated = ctx._isolated
-        self._decided = ctx._invocation.releases if isolated else ctx._lifecycle.releases
-        self._span = "agent call" if isolated else "run"
-        self._withheld = ctx._lifecycle.releases
+        self._ctx = ctx
         self._node_id = node_id
         self._open: set[int] = set()
 
@@ -206,16 +203,14 @@ class _ReleasedOnly:
             raise self._refuse("a dict key that is not text")
 
     def _decided_here(self, result: ReleaseResult) -> None:
-        if result.decision is not ReleaseDecision.RELEASE:
-            if result.content is not None:
-                raise self._refuse("a withheld ReleaseResult that carries content")
-            if not self._withheld.has_withheld(result):
-                raise self._refuse("a withheld ReleaseResult that this run did not decide")
+        withheld = result.decision is not ReleaseDecision.RELEASE
+        if withheld and result.content is not None:
+            raise self._refuse("a withheld ReleaseResult that carries content")
+        if self._ctx._decided_here(result):
             return
-        if result.content is None or not self._decided.has_released(
-            digest_of_bytes(result.content)
-        ):
-            raise self._refuse(f"a ReleaseResult that this {self._span} did not decide")
+        if withheld:
+            raise self._refuse("a withheld ReleaseResult that this run did not decide")
+        raise self._refuse(f"a ReleaseResult that this {self._ctx._release_span} did not decide")
 
 
 def require_released_return(ctx: "Context", node_id: str, value: Any) -> None:

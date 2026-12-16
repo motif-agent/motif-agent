@@ -49,7 +49,7 @@ from motif.agent.core.runs.ids import new_id
 from motif.agent.core.runs.run_identity import (
     RunIdentity,
 )
-from motif.agent.sdk.agents.delegation import delegate_run
+from motif.agent.sdk.agents.delegation import Delegations, delegate_run
 from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.agents.tool_keys import accepted_effect_id, tool_effect_id
 from motif.agent.sdk.audit.emitter import (
@@ -169,7 +169,7 @@ def _active[**P, R](
     method: Callable[Concatenate["Context", P], R],
 ) -> Callable[Concatenate["Context", P], R]:
     def guarded(self: "Context", /, *args: P.args, **kwargs: P.kwargs) -> R:
-        self._lifecycle.require_active()
+        self._require_active()
         return method(self, *args, **kwargs)
 
     functools.update_wrapper(guarded, method)
@@ -196,6 +196,8 @@ _STATE_LIFETIMES: dict[str, str] = {
     "_entry": "run",
     "_run_audit": "run",
     "_lifecycle": "run",
+    "_releases": "run",
+    "_delegations": "run",
     "_effects_reached": "run",
     "_invocation": "invocation",
     "_receipts": "invocation",
@@ -227,9 +229,9 @@ class Context:
         self._call_scopes: tuple[frozenset[Route], ...] = ()
         self._entry: str | None = None
         self._run_audit = _RunAudit()
-        self._lifecycle = RunLifecycle(
-            identity.external.external_id, max_release_records=runtime.max_release_records
-        )
+        self._lifecycle = RunLifecycle(identity.external.external_id)
+        self._releases = ReleaseLedger(runtime.max_release_records)
+        self._delegations = Delegations()
         self._invocation = InvocationScope(releases=ReleaseLedger(runtime.max_release_records))
         self._isolated = False
         self._nested = False
@@ -246,8 +248,8 @@ class Context:
     @property
     def last_release(self) -> ReleaseResult | None:
         if self._isolated:
-            return self._invocation.last_release
-        return self._lifecycle.last_release
+            return self._invocation.releases.last
+        return self._releases.last
 
     @property
     def effect_id_scope(self) -> object:
@@ -441,7 +443,26 @@ class Context:
 
     def _release_run_references(self) -> None:
         self._receipts.clear()
-        self._lifecycle.last_release = None
+        self._releases.last = None
+
+    @property
+    def _release_span(self) -> str:
+        return "agent call" if self._isolated else "run"
+
+    def _decided_in_run(self, result: ReleaseResult) -> bool:
+        return self._releases.decided(result)
+
+    def _decided_here(self, result: ReleaseResult) -> bool:
+        """Released by the scope that decides for this context, or withheld by the run."""
+        if result.decision is not ReleaseDecision.RELEASE or not self._isolated:
+            return self._releases.decided(result)
+        return self._invocation.releases.decided(result)
+
+    def _released_in_call(self, digest: str) -> bool:
+        return self._invocation.releases.has_released(digest)
+
+    def _require_active(self) -> None:
+        self._lifecycle.require_active()
 
     async def _finish(
         self,
@@ -450,7 +471,7 @@ class Context:
         in_flight: BaseException | None = None,
     ) -> None:
         if await self._drain_to_end(closing_seconds, failure, in_flight):
-            await self._end_run(self._lifecycle.last_release, failure=failure, in_flight=in_flight)
+            await self._end_run(self._releases.last, failure=failure, in_flight=in_flight)
 
     async def _drain_to_end(
         self, closing_seconds: float, failure: str | None, in_flight: BaseException | None
@@ -464,7 +485,7 @@ class Context:
             await lifecycle.drain(closing_seconds)
         except BaseException as error:
             await self._end_run(
-                lifecycle.last_release,
+                self._releases.last,
                 failure=failure or failure_reason(error),
                 in_flight=in_flight or error,
             )
@@ -823,7 +844,7 @@ class Context:
     async def release(self, value: Any, evidence: Sequence[Any] = ()) -> ReleaseResult:
         subject = snapshot_of(value)
         evidence_snapshots = tuple(snapshot_of(item) for item in evidence)
-        self._lifecycle.releases.require_room("run")
+        self._releases.require_room("run")
         self._invocation.releases.require_room("agent call")
         self._invocation.last_subject = subject.digest
         try:
@@ -859,15 +880,15 @@ class Context:
         result = released_unenforced(judged, subject) if unenforced else judged
         if result.decision is ReleaseDecision.RELEASE:
             self._invocation.releases.record_released(subject.digest)
-            self._lifecycle.releases.record_released(subject.digest)
+            self._releases.record_released(subject.digest)
         return self._decided(result)
 
     def _decided(self, result: ReleaseResult) -> ReleaseResult:
         if result.decision is not ReleaseDecision.RELEASE:
-            result = self._lifecycle.releases.record_withheld(result)
-        self._invocation.last_release = result
+            result = self._releases.record_withheld(result)
+        self._invocation.releases.last = result
         if not self._nested:
-            self._lifecycle.last_release = result
+            self._releases.last = result
         return result
 
     async def _judge_release(

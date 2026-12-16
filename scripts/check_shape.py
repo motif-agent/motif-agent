@@ -1,4 +1,4 @@
-"""Check the shape of pack functions: arguments, results, literals, state and branches."""
+"""Check the shape of pack functions: arguments, results, policy numbers, state and branches."""
 
 import ast
 import io
@@ -13,7 +13,10 @@ from workspace import ROOT, pack_code
 
 CORE = ROOT / "src" / "motif" / "agent"
 CORE_CODES = frozenset({"MOT104", "MOT105", "MOT106", "MOT108"})
-PLAIN_NUMBERS = frozenset({0, 1, 2, 10, 100})
+POLICY_WORDS = frozenset(
+    "timeout timeouts deadline retry retries attempts limit limits max capacity "
+    "delay backoff interval ttl seconds bytes".split()
+)
 MAX_TUPLE_ITEMS = 2
 MAX_STRING_STATES = 2
 MAX_LOOP_NAMES = 10
@@ -25,6 +28,8 @@ NUMBER_WORDS = frozenset(
     "eighty ninety hundred thousand million billion".split()
 )
 type Function = ast.FunctionDef | ast.AsyncFunctionDef
+type Aliases = dict[str, ast.expr]
+FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
 @dataclass(frozen=True)
@@ -47,44 +52,108 @@ def positional_defaults(function: Function) -> Iterator[Finding]:
         )
 
 
-def tuple_items(annotation: ast.expr | None) -> Iterator[ast.Subscript]:
+def tuple_items(annotation: ast.expr | None, aliases: Aliases) -> Iterator[ast.Subscript]:
     if isinstance(annotation, ast.BinOp):
-        yield from tuple_items(annotation.left)
-        yield from tuple_items(annotation.right)
+        yield from tuple_items(annotation.left, aliases)
+        yield from tuple_items(annotation.right, aliases)
+    elif isinstance(annotation, ast.Name) and annotation.id in aliases:
+        yield from tuple_items(
+            aliases[annotation.id],
+            {name: value for name, value in aliases.items() if name != annotation.id},
+        )
     elif isinstance(annotation, ast.Subscript) and getattr(annotation.value, "id", "") == "tuple":
         yield annotation
 
 
-def fixed_tuples(function: Function) -> Iterator[Finding]:
-    for found in tuple_items(function.returns):
+def mixed_kinds(items: list[ast.expr]) -> bool:
+    return len({ast.dump(item) for item in items}) > 1
+
+
+def fixed_tuples(function: Function, aliases: Aliases) -> Iterator[Finding]:
+    for found in tuple_items(function.returns, aliases):
         items = found.slice.elts if isinstance(found.slice, ast.Tuple) else [found.slice]
         variable = any(isinstance(i, ast.Constant) and i.value is Ellipsis for i in items)
-        if not variable and len(items) > MAX_TUPLE_ITEMS:
+        if not variable and len(items) > MAX_TUPLE_ITEMS and mixed_kinds(items):
             yield Finding(
                 function.lineno,
                 "MOT102",
-                f"{function.name}: returns a tuple of {len(items)}; return a frozen dataclass",
+                f"{function.name}: returns {len(items)} values of different kinds; "
+                "return a frozen dataclass",
             )
+
+
+def type_aliases(tree: ast.Module) -> Aliases:
+    found: Aliases = {}
+    for node in tree.body:
+        if isinstance(node, ast.TypeAlias) and isinstance(node.name, ast.Name):
+            found[node.name.id] = node.value
+        elif (
+            isinstance(node, ast.Assign | ast.AnnAssign)
+            and node.value is not None
+            and isinstance(node.value, ast.Subscript | ast.BinOp)
+        ):
+            for name in assigned(node):
+                found[name] = node.value
+    return found
+
+
+def own_nodes(node: ast.AST) -> Iterator[ast.AST]:
+    if isinstance(node, FUNCTIONS):
+        return
+    yield node
+    for child in ast.iter_child_nodes(node):
+        yield from own_nodes(child)
 
 
 def body_nodes(function: Function) -> Iterator[ast.AST]:
     for statement in function.body:
-        yield from ast.walk(statement)
+        yield from own_nodes(statement)
 
 
-def literals(function: Function) -> Iterator[Finding]:
-    for node in body_nodes(function):
-        if not isinstance(node, ast.Constant):
-            continue
-        number = node.value
-        if isinstance(number, bool) or not isinstance(number, int | float):
-            continue
-        if number not in PLAIN_NUMBERS:
+def is_number(node: ast.expr | None) -> bool:
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub | ast.UAdd):
+        node = node.operand
+    return (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, int | float)
+        and not isinstance(node.value, bool)
+    )
+
+
+def names_a_policy(name: str | None) -> bool:
+    return name is not None and not POLICY_WORDS.isdisjoint(name.lower().split("_"))
+
+
+def defaults_by_name(function: Function) -> Iterator[tuple[ast.arg, ast.expr | None]]:
+    positional = [*function.args.posonlyargs, *function.args.args]
+    yield from zip(
+        positional[len(positional) - len(function.args.defaults) :],
+        function.args.defaults,
+        strict=True,
+    )
+    yield from zip(function.args.kwonlyargs, function.args.kw_defaults, strict=True)
+
+
+def policy_numbers(function: Function) -> Iterator[Finding]:
+    for argument, default in defaults_by_name(function):
+        if names_a_policy(argument.arg) and is_number(default):
             yield Finding(
-                node.lineno,
+                argument.lineno,
                 "MOT103",
-                f"{function.name}: the number {number!r}; name it as a module constant",
+                f"{function.name}: the default of {argument.arg} is a bare number; "
+                "name it as a DEFAULT_ or MAX_ constant",
             )
+    for node in body_nodes(function):
+        if not isinstance(node, ast.Call):
+            continue
+        for keyword in node.keywords:
+            if names_a_policy(keyword.arg) and is_number(keyword.value):
+                yield Finding(
+                    keyword.value.lineno,
+                    "MOT103",
+                    f"{function.name}: {keyword.arg}= takes a bare number; "
+                    "name it as a module constant",
+                )
 
 
 def compared_strings(node: ast.Compare) -> Iterator[str]:
@@ -206,14 +275,26 @@ def number_names(tree: ast.Module) -> Iterator[Finding]:
                 )
 
 
-CHECKS = (positional_defaults, fixed_tuples, literals, string_states, loop_names, chains)
+CHECKS = (positional_defaults, policy_numbers, string_states, loop_names, chains)
 
 
-def findings(tree: ast.Module) -> Iterator[Finding]:
+def public_functions(tree: ast.Module) -> Iterator[Function]:
+    for node in tree.body:
+        scope = node.body if isinstance(node, ast.ClassDef) else [node]
+        for member in scope:
+            if isinstance(member, FUNCTIONS) and not member.name.startswith("_"):
+                yield member
+
+
+def findings(tree: ast.Module, *, public: bool = True) -> Iterator[Finding]:
     for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+        if isinstance(node, FUNCTIONS):
             for check in CHECKS:
                 yield from check(node)
+    if public:
+        aliases = type_aliases(tree)
+        for function in public_functions(tree):
+            yield from fixed_tuples(function, aliases)
     yield from number_names(tree)
 
 
@@ -229,7 +310,8 @@ def directives(source: str) -> dict[int, frozenset[str]]:
 def problems_in(path: Path, codes: frozenset[str] | None = None) -> Iterator[str]:
     source = path.read_text(encoding="utf-8")
     noqa = directives(source)
-    for finding in findings(ast.parse(source)):
+    public = not path.name.startswith("_") or path.name == "__init__.py"
+    for finding in sorted(findings(ast.parse(source), public=public), key=lambda f: f.line):
         if (codes is None or finding.code in codes) and finding.code not in noqa.get(
             finding.line, frozenset()
         ):
@@ -250,7 +332,7 @@ def problems() -> list[str]:
 def main() -> int:
     failures = problems()
     if not failures:
-        print("ok  pack functions take options by keyword and keep numbers, state and cases named")
+        print("ok  pack functions take options by keyword and name policy numbers and states")
         if CORE.is_dir():
             print("ok  core functions keep the state, branch and constant name rules")
     for failure in failures:

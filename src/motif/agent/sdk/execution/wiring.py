@@ -12,7 +12,9 @@ from motif.agent.core.assurance.receipt import (
     declared_evidence_use,
 )
 from motif.agent.core.assurance.registry import AssuranceRegistry
+from motif.agent.core.assurance.release import ReleaseGate
 from motif.agent.core.digest import canonical_json, snapshot_of
+from motif.agent.core.effects.managed import ManagedEffect
 from motif.agent.core.effects.state import RecoveryMode
 from motif.agent.core.mediation.kernel import Adapter, Kernel, Operation, OperationKind, Route, Rule
 from motif.agent.core.mediation.labels import (
@@ -26,7 +28,7 @@ from motif.agent.core.mediation.labels import (
 from motif.agent.core.policy.codec import layer_to_json
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import Clock, wall_clock
-from motif.agent.core.runs.run_identity import OpenRuns
+from motif.agent.core.runs.run_identity import OpenRuns, RunSequence
 from motif.agent.core.signing import HmacVerifier, SignatureVerifier, Signer
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of, route_text
 from motif.agent.sdk.agents.policy_scope import (
@@ -38,6 +40,7 @@ from motif.agent.sdk.agents.policy_scope import (
     warn_when_union_mixes_requirements,
 )
 from motif.agent.sdk.audit.emitter import AuditEmitter
+from motif.agent.sdk.audit.observation import ResultObserver
 from motif.agent.sdk.errors import SdkError, SdkWarning
 from motif.agent.sdk.execution.development import FaultyTransport, VirtualClock
 from motif.agent.sdk.execution.limits import RuntimeLimits
@@ -362,6 +365,30 @@ def assemble_mediation(
         payload_guards=() if profile is None else profile.guards(),
     )
     return MediationParts(kernel, tracker, labels, label_issuer, disclosure)
+
+
+@dataclass(frozen=True)
+class RuntimeParts:
+    """Everything Runtime.local assembles; a Runtime is built from this and nothing else."""
+
+    settings: LocalSettings
+    assembly: SecurityAssembly
+    emitter: AuditEmitter
+    authority: ReceiptAuthority
+    issuer: ReceiptIssuer
+    mediation: MediationParts
+    effects: ManagedEffect
+    gate: ReleaseGate
+    open_runs: OpenRuns
+    registry: AssuranceRegistry
+    components: RuntimeComponents
+    source_labels: Mapping[Route, SecurityLabel]
+    result_observers: tuple[ResultObserver, ...]
+    limits: RuntimeLimits
+    run_sequence: RunSequence | None
+    allow_agent_cycles: bool
+    require_released_returns: bool
+    profile: Profile | None
 
 
 def resolve_clock(clock: Clock | None, config: SecurityConfig) -> Clock:

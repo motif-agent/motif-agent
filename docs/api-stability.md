@@ -28,6 +28,8 @@ Motif follows [semantic versioning](https://semver.org) with the 0.x rules:
 
 A change that cannot keep the old behavior, such as a security fix, skips the warning and says so in CHANGELOG.md.
 
+These steps apply from 0.5.0. 0.4.0 moved and removed names without a warning period; its CHANGELOG lists where each one went.
+
 ## Before 1.0
 
 1.0 fixes the Public and Extension tiers for the whole 1.x series. It needs:

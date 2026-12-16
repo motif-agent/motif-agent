@@ -1,5 +1,6 @@
 """Check the boundary between the standard blocks and packs (see CONTRIBUTING.ko.md)."""
 
+import argparse
 import ast
 import importlib
 import importlib.util
@@ -12,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
-from workspace import ROOT, SHARED_SOURCE, PackProject, pack_projects
+from workspace import ROOT, SHARED_SOURCE, PackProject, Rule, pack_projects, rule_table
 
 SOURCE = ROOT / "src" / "motif"
 CORE = SOURCE / "agent"
@@ -373,18 +374,31 @@ def io_problems(
             yield f"{where}:{node.lineno}: pack {pack} uses {node.id}; {PURE_TOOL_RULE}"
 
 
+def tool_registrations(module: ast.Module) -> Iterator[tuple[int, ast.Call | None]]:
+    """Each ``.tool`` that registers a tool: a bare decorator, or a call that is not awaited."""
+    awaited = {id(node.value) for node in ast.walk(module) if isinstance(node, ast.Await)}
+    for node in ast.walk(module):
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            for decorator in node.decorator_list:
+                if isinstance(decorator, ast.Attribute) and decorator.attr == "tool":
+                    yield decorator.lineno, None
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "tool"
+            and id(node) not in awaited
+        ):
+            yield node.lineno, node
+
+
 def tool_scope_problems(path: Path, module: ast.Module, pack: str) -> Iterator[str]:
     where = relative(path)
-    for node in ast.walk(module):
-        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
-            continue
-        keywords = {keyword.arg: keyword.value for keyword in node.keywords}
-        if node.func.attr != "tool" or "name" not in keywords:
-            continue
+    for line, call in tool_registrations(module):
+        keywords = {} if call is None else {k.arg: k.value for k in call.keywords}
         scope = keywords.get("key_scope")
         if not (isinstance(scope, ast.Constant) and scope.value == "call"):
             yield (
-                f"{where}:{node.lineno}: pack {pack} registers a tool without "
+                f"{where}:{line}: pack {pack} registers a tool without "
                 f"key_scope='call'; {PURE_TOOL_RULE}"
             )
 
@@ -653,7 +667,114 @@ def shared_problems(shared: Path) -> list[str]:
     return found
 
 
-def main() -> int:
+RULES = (
+    Rule(
+        "BND101",
+        "`src/motif/agent`",
+        "`motif.packs`를 import함",
+    ),
+    Rule(
+        "BND102",
+        "`src/motif/packs`",
+        "`.py` 파일이 있음",
+    ),
+    Rule(
+        "BND103",
+        "`motif.agent` 안의 층(1.1절, `motif.agent` 바로 아래 파일 제외)",
+        "같은 층이나 위층을 import하거나, 층이 없는 폴더가 있음(`ALLOWED_UPWARD` 제외, 지금 "
+        "비어 있음)",
+    ),
+    Rule(
+        "BND104",
+        "코어 문자열 상수(docstring 제외)",
+        "한글, 한자, 가나(반각·호환·확장 영역 포함)나, NFKC 정규화 뒤 국가 전화 코드(`+82` "
+        "등)가 있음(`ALLOWED` 제외, 지금 비어 있음)",
+    ),
+    Rule(
+        "BND105",
+        "코어 테스트",
+        "`motif.packs`를 import함",
+    ),
+    Rule(
+        "BND106",
+        "팩, 팩 테스트",
+        "층이 낮지 않거나 자기 `[tool.motif] packs`에 적지 않은 팩을 import함",
+    ),
+    Rule(
+        "BND107",
+        "팩 `pyproject.toml`의 `[tool.motif] packs`",
+        "낮은 층이 아닌 팩이나 없는 팩을 적음",
+    ),
+    Rule(
+        "BND108",
+        "팩, 팩 테스트, 공용 코드",
+        "`motif.agent`의 `_`로 시작하는 경로를 import하거나, `from motif.agent.X import N`의 "
+        "`N`이 `X.__all__`에 없거나, `import motif.agent.X`의 `X`에 `__all__`이 없음",
+    ),
+    Rule(
+        "BND109",
+        "팩",
+        "코어를 `contracts`·`sdk`·`blocks`·`bridge`의 Public·Extension "
+        "모듈(`motif/agent/_surface.py`)과 `app.pack`의 `Pack` 밖에서 import함. 팩 테스트는 "
+        "`motif.agent`와 `motif.agent.app.pack`도 쓸 수 있음",
+    ),
+    Rule(
+        "BND110",
+        "`integration` 밖의 팩",
+        "도구 등록(`@….tool`, `await` 없이 부른 `….tool(...)`)에 `key_scope='call'`이 없음",
+    ),
+    Rule(
+        "BND111",
+        "`integration` 밖의 팩, 공용 코드",
+        "`PURE_STDLIB` 밖의 표준 라이브러리나, `motif`와 자기 extra의 의존성 밖의 모듈을 "
+        "import하거나, 내장 `open`을 씀",
+    ),
+    Rule(
+        "BND112",
+        "공용 코드",
+        "팩을 import함",
+    ),
+    Rule(
+        "BND113",
+        "`locale` 팩",
+        "`Money`를 import함",
+    ),
+    Rule(
+        "BND114",
+        "코어, 코어 테스트, 팩, 팩 테스트, 공용 코드",
+        "상대 import를 씀(ruff `TID252`를 `noqa`로 꺼도 실패)",
+    ),
+    Rule(
+        "BND115",
+        "코어, 코어 테스트, 팩, 팩 테스트, 공용 코드",
+        "실행 중 import(`import_module`, `__import__`, `pkgutil.resolve_name`, "
+        "`importlib.util.find_spec`, `as`로 바꾼 이름 포함)가 정적 import와 같은 위 규칙을 "
+        "어김",
+    ),
+    Rule(
+        "BND116",
+        "코어, 팩, 팩 테스트, 공용 코드",
+        "대상을 끝까지 읽을 수 없는 실행 중 import가 있음(`ALLOWED_RUN_TIME` 제외)",
+    ),
+    Rule(
+        "BND117",
+        "모든 예외 목록",
+        "대상이 사라졌거나 더는 필요 없음",
+    ),
+)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--table",
+        action="store_true",
+        help="print the rule table of CONTRIBUTING.ko.md section 14 and exit",
+    )
+    options = parser.parse_args(argv)
+    if options.table:
+        print(rule_table(RULES))
+        return 0
     failures = problems()
     if not failures:
         print("ok  the standard blocks import no pack and hold no language or country data")

@@ -1,5 +1,6 @@
 """Check the code style rules that ruff does not cover (see CONTRIBUTING.ko.md)."""
 
+import argparse
 import ast
 import io
 import re
@@ -8,7 +9,15 @@ import tokenize
 from collections.abc import Iterator
 from pathlib import Path
 
-from workspace import ROOT, motif_relative, motif_roots, pack_code, pack_projects
+from workspace import (
+    ROOT,
+    Rule,
+    motif_relative,
+    motif_roots,
+    pack_code,
+    pack_projects,
+    rule_table,
+)
 
 SOURCE = ROOT / "src" / "motif"
 TOOL_DESCRIPTIONS = "_tools.py"
@@ -184,8 +193,7 @@ def exports_problems(path: Path) -> Iterator[str]:
     if len(parts) < 3 or parts[0] != "agent" or parts[1] not in EXPORTING_PARTS:
         return
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    for node in tree.body:
-        targets = node.targets if isinstance(node, ast.Assign) else []
+    for _, targets, _ in assignments(tree):
         if any(isinstance(target, ast.Name) and target.id == "__all__" for target in targets):
             return
     yield f"{relative(path)}: a public module lists its exports in __all__"
@@ -388,7 +396,108 @@ def problems() -> list[str]:
     return found
 
 
-def main() -> int:
+RULES = (
+    Rule(
+        "STY101",
+        "코어 `src`, 팩 소스",
+        "docstring이 여러 줄임(`_tools.py` 제외)",
+    ),
+    Rule(
+        "STY102",
+        "코어 `src`, 팩 소스",
+        "`noqa`에 ` -- 사유`가 없음",
+    ),
+    Rule(
+        "STY103",
+        "코어 `src`, 팩 소스",
+        "`raise ValueError`·`TypeError`·`SdkError`의 첫 인자가 문자열 리터럴이나 "
+        "f-string인데 실제 모듈 경로(`sdk/naming.py`, `packs/ko/text.py` 등) + `: `로 "
+        "시작하지 않음. `{MODULE}:`, `{BLOCK}:`, `{module}:`, `{self.module}:`, "
+        "`{policy.module}:`, `{source_file}:`, 경로 문자열 상수도 인정",
+    ),
+    Rule(
+        "STY104",
+        "코어 `src`, 팩 소스",
+        "모듈이 자기 경로(`sdk/x.py: `)로 시작하는 문자열을 직접 쓰거나(`{MODULE}`로 씀), "
+        "`MODULE` 상수의 값이 자기 경로가 아님",
+    ),
+    Rule(
+        "STY105",
+        "코어 `src`, 팩 소스",
+        "모듈 경로(`core/x.py`, `core/x.py: ...`)를 문자열로 씀. 대문자 상수(`MODULE = "
+        '"..."`)의 값만 예외이고, 다른 모듈의 경로는 그 모듈의 `MODULE`을 import해 씀',
+    ),
+    Rule(
+        "STY106",
+        "코어 `src`",
+        "`core`·`sdk`·`ext`·`bridge`·`devtools`의 공개 모듈(이름이 `_`로 시작하지 않고 "
+        "`__init__.py`가 아님)에 모듈 수준 `__all__`이 없음",
+    ),
+    Rule(
+        "STY107",
+        "코어 `src`, 팩 소스",
+        "`secrets.token_hex`·`token_urlsafe`·`token_bytes`에 크기를 숫자 리터럴로 주거나 "
+        "생략함. `<이름>_BYTES` 상수로 줌",
+    ),
+    Rule(
+        "STY108",
+        "코어 `src`, 팩 소스",
+        "`RefusalReason`의 값과 같은 문자열을 그대로 씀(`core/mediation/reasons.py`만 예외). "
+        "`RefusalReason.<이름>`으로 씀",
+    ),
+    Rule(
+        "STY109",
+        "코어 `src`, 팩 소스",
+        "`uuid1`·`uuid4`·`uuid7`을 부름(`core/runs/ids.py`만 예외)",
+    ),
+    Rule(
+        "STY110",
+        "코어 `src`, 팩 소스",
+        "현재 시각을 읽음: `date`/`datetime`의 `now`·`today`·`utcnow`, "
+        "`time.time`·`time_ns`. 읽을 수 있는 모듈은 `core/runs/clock.py` 하나이고 "
+        "`time.monotonic`은 허용",
+    ),
+    Rule(
+        "STY111",
+        "팩 소스",
+        "`float()`를 부름",
+    ),
+    Rule(
+        "STY112",
+        "팩 소스",
+        "문자열 안에 `\\d`를 씀. `[0-9]`를 씀",
+    ),
+    Rule(
+        "STY113",
+        "코어 `src`, 팩 소스",
+        "`json.loads`·`json.load`·`JSONDecoder`·`.json()`을 씀(`core/digest.py`만 예외)",
+    ),
+    Rule(
+        "STY114",
+        "코어 `src`, 팩 소스",
+        "대문자 모듈 상수가 dict·list·set(리터럴, 컴프리헨션, `dict()` 등)임. "
+        "`MappingProxyType`, tuple, frozenset을 씀",
+    ),
+    Rule(
+        "STY115",
+        "`tests`, 팩 tests(`tests/` 바로 아래 파일 제외)",
+        "테스트 파일 이름이 팩은 `test_<팩>_*.py`, 그 밖의 폴더는 `test_<바로 위 "
+        "폴더>_*.py`가 아님",
+    ),
+)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--table",
+        action="store_true",
+        help="print the rule table of CONTRIBUTING.ko.md section 14 and exit",
+    )
+    options = parser.parse_args(argv)
+    if options.table:
+        print(rule_table(RULES))
+        return 0
     failures = problems()
     if not failures:
         print("ok  noqa reasons, docstrings, error prefixes, clocks, floats, constants, tests")

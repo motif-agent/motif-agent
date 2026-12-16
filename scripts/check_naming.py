@@ -24,9 +24,11 @@ from workspace import (
     GLOSSARY_GROUPS,
     ROOT,
     PackProject,
+    Rule,
     motif_roots,
     pack_projects,
     pack_sources,
+    rule_table,
 )
 
 SOURCE = ROOT / "src" / "motif"
@@ -373,12 +375,85 @@ def export_problems(modules: Iterable[str] | None = None) -> list[str]:
     return sorted(dict.fromkeys(found))
 
 
+RULES = (
+    Rule(
+        "NAM101",
+        "공개 import 경로: `agent/blocks`, `agent/contracts`, 각 팩 아래의 모듈 경로(`_`로 "
+        "시작하는 부분부터 아래는 제외)",
+        "경로의 이름 부분이 아래 이름 부분 규칙을 어김",
+    ),
+    Rule(
+        "NAM102",
+        "표준 블록 이름(`blocks.catalog`의 모든 이름)",
+        "이름 부분 규칙을 어기거나, 마지막 부분이 `VERBS`의 동사가 아님(`NOUN_BLOCKS`의 "
+        "`guardrail` 제외)",
+    ),
+    Rule(
+        "NAM103",
+        "내보낸 함수: 팩의 공개 모듈, 표준 블록 모듈, `contracts`, `sdk.naming`, "
+        "`sdk.profile`의 `__all__`",
+        "함수 이름이 `VERBS`의 동사 한 단어가 아님(`EXEMPT_FUNCTIONS` 제외)",
+    ),
+    Rule(
+        "NAM104",
+        "`EXEMPT_FUNCTIONS`",
+        "예외로 적은 이름이 내보낸 함수가 아니거나, 예외로 적은 모듈을 검사하지 않음",
+    ),
+    Rule(
+        "NAM105",
+        "NAM103 모듈의 `Profile`·`Setting` 설정 이름",
+        "이름 부분 규칙을 어김(동사는 요구하지 않음)",
+    ),
+    Rule(
+        "NAM106",
+        "설치된 팩(`--no-packs`면 건너뜀)",
+        "`packs/` 아래 팩이 entry point로 설치되어 있지 않음",
+    ),
+    Rule(
+        "NAM107",
+        "설치된 팩",
+        "팩 이름이 이름 부분 규칙을 어기거나, 도구 이름이나 블록 role이 동사로 끝나지 않음",
+    ),
+    Rule(
+        "NAM108",
+        "설치된 팩",
+        "팩 폴더의 그룹이 `Pack.group`과 다름",
+    ),
+    Rule(
+        "NAM109",
+        "설치된 `language`·`locale` 팩",
+        "`language` 팩의 두 글자 이름이 `languages`에 없거나, `locale` 팩의 두 글자 이름의 "
+        "대문자가 `locales`에 없거나, `locale` 팩 도구가 `LOCALE_VERBS` 밖의 동사를 씀",
+    ),
+    Rule(
+        "NAM110",
+        "팩 식별자: `glossary.py`를 뺀 팩 소스의 함수·클래스·타입 별칭 이름, 대입한 이름, "
+        "모든 인자",
+        "단어가 3개를 넘거나(snake_case는 `_`, CamelCase는 대문자로 나눔), 약어나 "
+        "`glossary.py`의 `AVOID` 낱말을 씀",
+    ),
+    Rule(
+        "NAM111",
+        "`locale`·`domain`·`governance` 팩",
+        "`glossary.py`가 없음",
+    ),
+)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="check public names")
     parser.add_argument(
         "--no-packs", action="store_true", help="skip packs installed through entry points"
     )
+    parser.add_argument(
+        "--table",
+        action="store_true",
+        help="print the rule table of CONTRIBUTING.ko.md section 14 and exit",
+    )
     options = parser.parse_args(argv)
+    if options.table:
+        print(rule_table(RULES))
+        return 0
     failures = path_problems()
     if not failures:
         print("ok  public import paths have no underscores, abbreviations or reserved words")

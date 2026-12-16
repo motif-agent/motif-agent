@@ -5,7 +5,7 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-from workspace import ROOT, PackProject, link_shared, pack_projects, shared_links
+from workspace import ROOT, PackProject, Rule, link_shared, pack_projects, rule_table, shared_links
 
 
 def declared(project: PackProject) -> bool:
@@ -36,10 +36,38 @@ def link(project: PackProject, root: Path) -> None:
         link_shared(project, root)
 
 
-def main() -> int:
+RULES = (
+    Rule(
+        "SHR101",
+        "`[tool.motif] shared = true`인 팩",
+        "`tests/shared` 링크가 없거나, `packs/_shared/tests`가 아닌 곳을 가리키거나, 실제 "
+        "폴더로 복사되어 있음",
+    ),
+    Rule(
+        "SHR102",
+        "팩 소스",
+        "`_shared` 폴더나 링크가 있음",
+    ),
+    Rule(
+        "SHR103",
+        "`shared`를 선언하지 않은 팩",
+        "`tests/shared`가 있음",
+    ),
+)
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--link", action="store_true", help="create or repair the links")
-    options = parser.parse_args()
+    parser.add_argument(
+        "--table",
+        action="store_true",
+        help="print the rule table of CONTRIBUTING.ko.md section 14 and exit",
+    )
+    options = parser.parse_args(argv)
+    if options.table:
+        print(rule_table(RULES))
+        return 0
     projects = pack_projects(ROOT)
     if not projects:
         print("ok  no packs in this repository; nothing shares packs/_shared")

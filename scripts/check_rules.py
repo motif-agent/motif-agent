@@ -1,19 +1,21 @@
 """Check the rule data of regulation-based packs (see CONTRIBUTING.ko.md)."""
 
+import argparse
 import ast
 import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-from workspace import ROOT, PackProject, pack_projects
+from workspace import ROOT, PackProject, Rule, pack_projects, rule_table
 
-RULES = "_rules"
+RULES_FOLDER = "_rules"
 YEAR = re.compile(r"y[0-9]{4}")
 RULE_ID = re.compile(r"[a-z][a-z0-9_]*")
 ARTICLE = re.compile(r"제[0-9]+조")
 REQUIRED = ("id", "term", "source", "effective")
-DATA_STATEMENTS = (ast.Import, ast.ImportFrom, ast.Assign, ast.AnnAssign)
+DATA_STATEMENTS = (ast.ImportFrom, ast.Assign, ast.AnnAssign)
+DATA_SOURCES = frozenset({"datetime", "decimal", "motif"})
 LOGIC_NODES = (
     ast.Lambda,
     ast.IfExp,
@@ -28,35 +30,55 @@ LOGIC_NODES = (
     ast.Yield,
     ast.YieldFrom,
 )
-EFFECT_CALLS = frozenset(
-    {"open", "print", "input", "eval", "exec", "compile", "__import__", "getattr", "setattr"}
-)
+
+
+def _is_docstring(node: ast.stmt) -> bool:
+    return (
+        isinstance(node, ast.Expr)
+        and isinstance(node.value, ast.Constant)
+        and isinstance(node.value.value, str)
+    )
 
 
 def _docstring_only(tree: ast.Module) -> bool:
-    return all(
-        isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) for node in tree.body
+    return len(tree.body) == 1 and _is_docstring(tree.body[0])
+
+
+def _data_import(node: ast.stmt) -> bool:
+    return (
+        isinstance(node, ast.ImportFrom)
+        and node.level == 0
+        and (node.module or "").split(".")[0] in DATA_SOURCES
+    )
+
+
+def _imported(tree: ast.Module) -> frozenset[str]:
+    return frozenset(
+        alias.asname or alias.name
+        for node in tree.body
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
     )
 
 
 def _statement_problems(where: str, tree: ast.Module) -> Iterator[str]:
+    imported = _imported(tree)
     for index, node in enumerate(tree.body):
-        is_docstring = index == 0 and isinstance(node, ast.Expr)
-        if not is_docstring and not isinstance(node, DATA_STATEMENTS):
+        if index == 0 and _is_docstring(node):
+            continue
+        if not isinstance(node, DATA_STATEMENTS):
             yield f"{where}:{node.lineno}: rule modules hold data only, not {type(node).__name__}"
+            continue
+        if isinstance(node, ast.ImportFrom) and not _data_import(node):
+            yield f"{where}:{node.lineno}: rule modules import only from datetime, decimal, motif"
             continue
         for inner in ast.walk(node):
             if isinstance(inner, LOGIC_NODES):
                 yield f"{where}:{inner.lineno}: rule modules hold no {type(inner).__name__}"
-            elif isinstance(inner, ast.Call) and _called(inner) in EFFECT_CALLS:
-                yield f"{where}:{inner.lineno}: rule modules do no input or output"
-
-
-def _called(call: ast.Call) -> str:
-    function = call.func
-    if isinstance(function, ast.Attribute):
-        return function.attr
-    return function.id if isinstance(function, ast.Name) else ""
+            elif isinstance(inner, ast.Call) and not (
+                isinstance(inner.func, ast.Name) and inner.func.id in imported
+            ):
+                yield f"{where}:{inner.lineno}: rule modules call only the names they import"
 
 
 def _text(call: ast.Call, name: str) -> str | None:
@@ -97,15 +119,19 @@ def _folder_problems(rules: Path, root: Path) -> Iterator[str]:
         if path.name in {"__init__.py", "__pycache__"}:
             continue
         if not path.is_dir() or not YEAR.fullmatch(path.name):
-            yield f"{where}: {RULES} holds __init__.py and y<year> folders only"
+            yield f"{where}: {RULES_FOLDER} holds __init__.py and y<year> folders only"
             continue
+        for inner in sorted(path.iterdir()):
+            if inner.is_dir() and inner.name != "__pycache__":
+                where = inner.relative_to(root).as_posix()
+                yield f"{where}: a year folder holds modules only, not folders"
         init = path / "__init__.py"
         if not init.is_file() or not _docstring_only(ast.parse(init.read_text("utf-8"))):
             yield f"{where}/__init__.py: must exist and hold a docstring only"
 
 
 def problems(project: PackProject, root: Path = ROOT) -> Iterator[str]:
-    rules = project.source / RULES
+    rules = project.source / RULES_FOLDER
     if not rules.is_dir():
         return
     yield from _folder_problems(rules, root)
@@ -129,8 +155,58 @@ def problems(project: PackProject, root: Path = ROOT) -> Iterator[str]:
             yield f"{project.name}: rule {rule_id!r} has no test naming it"
 
 
-def main() -> int:
-    projects = [project for project in pack_projects(ROOT) if (project.source / RULES).is_dir()]
+RULES = (
+    Rule(
+        "RUL101",
+        "`_rules` 폴더",
+        "`__init__.py`와 `y<네 자리 연도>` 폴더 밖의 항목이 있거나, 연도 폴더 안에 폴더가 있음",
+    ),
+    Rule(
+        "RUL102",
+        "연도 폴더의 `__init__.py`",
+        "없거나 docstring 밖의 문장이 있음",
+    ),
+    Rule(
+        "RUL103",
+        "연도 폴더의 모듈",
+        "docstring, `from` import, 대입 밖의 문장(`import`, 함수·클래스 정의, `if`·반복문, "
+        "식 문장)이 있거나, 조건식, 비교, `and`·`or`, 컴프리헨션, `lambda`가 있음",
+    ),
+    Rule(
+        "RUL104",
+        "연도 폴더의 모듈",
+        "`datetime`·`decimal`·`motif` 밖에서 import하거나, 그 모듈이 import한 이름 밖의 것을 "
+        "부름(`open()`, `date.today()` 등)",
+    ),
+    Rule(
+        "RUL105",
+        "규칙 항목(`id=`를 받는 생성자 호출)",
+        "`id`(ASCII snake_case 문자열), `term`(비지 않은 원어 문자열), `source`(`제N조`를 "
+        "담은 문자열), `effective` 중 빠진 것이 있거나 꼴이 틀림",
+    ),
+    Rule(
+        "RUL106",
+        "규칙 id",
+        "팩 안에서 겹치거나, 팩 `tests/` 바로 아래 `test_*.py` 어디에도 따옴표로 둘러싼 "
+        '그대로(`"<id>"`) 나오지 않음',
+    ),
+)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--table",
+        action="store_true",
+        help="print the rule table of CONTRIBUTING.ko.md section 14 and exit",
+    )
+    options = parser.parse_args(argv)
+    if options.table:
+        print(rule_table(RULES))
+        return 0
+    projects = [
+        project for project in pack_projects(ROOT) if (project.source / RULES_FOLDER).is_dir()
+    ]
     found = [problem for project in projects for problem in problems(project, ROOT)]
     for problem in found:
         print(f"FAIL {problem}", file=sys.stderr)

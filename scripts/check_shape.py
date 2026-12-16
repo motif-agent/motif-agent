@@ -1,15 +1,16 @@
 """Check the shape of pack functions: arguments, results, policy numbers, state and branches."""
 
+import argparse
 import ast
 import io
 import re
 import sys
 import tokenize
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from workspace import ROOT, pack_code
+from workspace import ROOT, Rule, pack_code, rule_table
 
 CORE = ROOT / "src" / "motif" / "agent"
 CORE_CODES = frozenset({"MOT104", "MOT105", "MOT106", "MOT108"})
@@ -134,6 +135,19 @@ def defaults_by_name(function: Function) -> Iterator[tuple[ast.arg, ast.expr | N
     yield from zip(function.args.kwonlyargs, function.args.kw_defaults, strict=True)
 
 
+def keyword_numbers(owner: str, nodes: Iterable[ast.AST]) -> Iterator[Finding]:
+    for node in nodes:
+        if not isinstance(node, ast.Call):
+            continue
+        for keyword in node.keywords:
+            if names_a_policy(keyword.arg) and is_number(keyword.value):
+                yield Finding(
+                    keyword.value.lineno,
+                    "MOT103",
+                    f"{owner}: {keyword.arg}= takes a bare number; name it as a module constant",
+                )
+
+
 def policy_numbers(function: Function) -> Iterator[Finding]:
     for argument, default in defaults_by_name(function):
         if names_a_policy(argument.arg) and is_number(default):
@@ -143,34 +157,68 @@ def policy_numbers(function: Function) -> Iterator[Finding]:
                 f"{function.name}: the default of {argument.arg} is a bare number; "
                 "name it as a DEFAULT_ or MAX_ constant",
             )
-    for node in body_nodes(function):
-        if not isinstance(node, ast.Call):
-            continue
-        for keyword in node.keywords:
-            if names_a_policy(keyword.arg) and is_number(keyword.value):
-                yield Finding(
-                    keyword.value.lineno,
-                    "MOT103",
-                    f"{function.name}: {keyword.arg}= takes a bare number; "
-                    "name it as a module constant",
-                )
+    yield from keyword_numbers(function.name, body_nodes(function))
 
 
-def compared_strings(node: ast.Compare) -> Iterator[str]:
-    for compared in node.comparators:
-        items = (
-            compared.elts if isinstance(compared, ast.Tuple | ast.Set | ast.List) else [compared]
-        )
-        for item in items:
-            if isinstance(item, ast.Constant) and isinstance(item.value, str):
-                yield item.value
+def outer_policy_numbers(tree: ast.Module) -> Iterator[Finding]:
+    """Policy keywords outside function bodies: at module and class level and in decorators."""
+    decorators = (
+        inner
+        for node in ast.walk(tree)
+        if isinstance(node, FUNCTIONS)
+        for decorator in node.decorator_list
+        for inner in ast.walk(decorator)
+    )
+    yield from keyword_numbers("<module>", own_nodes(tree))
+    yield from keyword_numbers("<decorator>", decorators)
+
+
+def subject_name(node: ast.expr) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        owner = subject_name(node.value)
+        return None if owner is None else f"{owner}.{node.attr}"
+    return None
+
+
+def strings_in(node: ast.expr | ast.pattern) -> Iterator[str]:
+    if isinstance(node, ast.Tuple | ast.Set | ast.List):
+        for item in node.elts:
+            yield from strings_in(item)
+    elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+        yield node.value
+    elif isinstance(node, ast.MatchValue):
+        yield from strings_in(node.value)
+    elif isinstance(node, ast.MatchOr):
+        for pattern in node.patterns:
+            yield from strings_in(pattern)
+
+
+def compared_strings(node: ast.AST) -> Iterator[tuple[str, str]]:
+    if isinstance(node, ast.Match):
+        subject = subject_name(node.subject)
+        if subject is not None:
+            for case in node.cases:
+                yield from ((subject, text) for text in strings_in(case.pattern))
+        return
+    if not isinstance(node, ast.Compare):
+        return
+    operands = [node.left, *node.comparators]
+    for left, operator, right in zip(operands, node.ops, operands[1:], strict=False):
+        subject = subject_name(left)
+        if subject is not None:
+            yield from ((subject, text) for text in strings_in(right))
+        reversed_subject = subject_name(right)
+        if reversed_subject is not None and isinstance(operator, ast.Eq | ast.NotEq):
+            yield from ((reversed_subject, text) for text in strings_in(left))
 
 
 def string_states(function: Function) -> Iterator[Finding]:
     seen: dict[str, set[str]] = {}
     for node in body_nodes(function):
-        if isinstance(node, ast.Compare) and isinstance(node.left, ast.Name):
-            seen.setdefault(node.left.id, set()).update(compared_strings(node))
+        for name, text in compared_strings(node):
+            seen.setdefault(name, set()).add(text)
     for name, values in sorted(seen.items()):
         if len(values) > MAX_STRING_STATES:
             yield Finding(
@@ -295,6 +343,7 @@ def findings(tree: ast.Module, *, public: bool = True) -> Iterator[Finding]:
         aliases = type_aliases(tree)
         for function in public_functions(tree):
             yield from fixed_tuples(function, aliases)
+    yield from outer_policy_numbers(tree)
     yield from number_names(tree)
 
 
@@ -329,7 +378,65 @@ def problems() -> list[str]:
     return found
 
 
-def main() -> int:
+RULES = (
+    Rule(
+        "MOT101",
+        "팩 소스",
+        "위치 인자에 기본값이 있음",
+    ),
+    Rule(
+        "MOT102",
+        "팩 소스",
+        "공개 모듈의 공개 함수·메서드(이름이 `_`로 시작하지 않고 다른 함수 안에 있지 않음)의 "
+        "반환 타입 `tuple[...]`이 항목 3개 이상이고 항목의 타입이 모두 같지는 않음. 같은 "
+        "모듈의 타입 별칭(`type X = tuple[...]`, `X = tuple[...]`)은 풀어서 봄. `tuple[X, "
+        "...]`, `tuple[int, int, int]`, `_`로 시작하는 모듈은 통과",
+    ),
+    Rule(
+        "MOT103",
+        "팩 소스(함수 본문, 모듈·클래스 본문, 데코레이터)",
+        "이름을 `_`로 나눈 낱말에 `POLICY_WORDS`(`timeout`, `deadline`, `retries`, "
+        "`attempts`, `limit`, `max`, `capacity`, `delay`, `backoff`, `interval`, `ttl`, "
+        "`seconds`, `bytes` 등)가 있는 매개변수의 기본값, 또는 그런 이름의 키워드 인자에 "
+        "숫자 리터럴(부호 포함)을 씀. 그 밖의 숫자(인덱스, `months * 12`)는 검사하지 않음",
+    ),
+    Rule(
+        "MOT104",
+        "코어 `src/motif/agent`, 팩 소스",
+        "한 함수에서 같은 이름이나 속성(`x`, `x.kind`)을 서로 다른 문자열 3개 이상과 비교함. "
+        '`==`·`!=`(어느 쪽에 있든), `x in ("a", "b")`, `match x`의 `case "a"`를 셈. '
+        '`"a" in x`(키 확인)는 세지 않음',
+    ),
+    Rule(
+        "MOT105",
+        "코어 `src/motif/agent`, 팩 소스",
+        "루프 안에서 값이 바뀌는 이름이 10개 초과",
+    ),
+    Rule(
+        "MOT106",
+        "코어 `src/motif/agent`, 팩 소스",
+        '`if`/`elif` 사슬, 또는 `else` 없이 같은 값을 `x[...]`, `x.get(...)`, `"키" in '
+        "x`로 시험하는 `if`가 5번 이상 이어짐",
+    ),
+    Rule(
+        "MOT108",
+        "코어 `src/motif/agent`, 팩 소스",
+        "숫자 값을 가진 대문자 상수의 이름이 숫자 낱말로만 됨(`TWELVE`, `ONE_HUNDRED`)",
+    ),
+)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--table",
+        action="store_true",
+        help="print the rule table of CONTRIBUTING.ko.md section 14 and exit",
+    )
+    options = parser.parse_args(argv)
+    if options.table:
+        print(rule_table(RULES))
+        return 0
     failures = problems()
     if not failures:
         print("ok  pack functions take options by keyword and name policy numbers and states")

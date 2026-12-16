@@ -1,9 +1,10 @@
 .PHONY: setup lint typecheck test test-fast test-core test-sdk test-pack test-docs coverage quality build dist-check release-check mutation bench
 
 # The core (src) and the packs (packs) may each be absent, so either half checks on its own.
-SOURCES := $(wildcard src) tests scripts $(wildcard packs)
+SOURCES := $(wildcard src) tests scripts examples $(wildcard packs)
 DOC_TESTS := tests/project/test_project_quick_start.py tests/project/test_project_readme_examples.py \
-	tests/project/test_project_docs_packs.py tests/project/test_project_docs_recipes.py
+	tests/project/test_project_docs_packs.py tests/project/test_project_docs_recipes.py \
+	tests/project/test_project_examples.py
 
 setup:
 	uv sync --frozen

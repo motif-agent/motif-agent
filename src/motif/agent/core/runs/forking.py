@@ -64,6 +64,7 @@ class Quiesce:
     def __init__(self) -> None:
         self._busy = threading.RLock()
         self._held = False
+        self.unquiesced_forks = 0
 
     def __enter__(self) -> None:
         self._busy.acquire()
@@ -73,6 +74,14 @@ class Quiesce:
 
     def hold_for_fork(self) -> None:
         self._held = self._busy.acquire(timeout=QUIESCE_SECONDS)
+        if not self._held:
+            # Why: the fork goes ahead mid-write; count it and say so, without taking a lock.
+            self.unquiesced_forks += 1
+            print(
+                f"{MODULE}: hold_for_fork: work still running after {QUIESCE_SECONDS}s; "
+                "forking without quiescing",
+                file=sys.stderr,
+            )
 
     def release_in_parent(self) -> None:
         if self._held:

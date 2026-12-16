@@ -358,3 +358,30 @@ def test_a_journal_without_weak_references_is_refused_rather_than_given_its_own_
 def test_the_idle_time_must_be_a_positive_finite_number(idle: Any) -> None:
     with pytest.raises(ValueError, match="core/runs/offload.py: idle_seconds: must be positive"):
         SerialThread(idle_seconds=idle)
+
+
+def test_a_fork_that_cannot_quiesce_is_counted_and_reported(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(forking, "QUIESCE_SECONDS", 0.01)
+    quiesce = forking.Quiesce()
+    entered = threading.Event()
+    leave = threading.Event()
+
+    def busy() -> None:
+        with quiesce:
+            entered.set()
+            leave.wait(5)
+
+    worker = threading.Thread(target=busy)
+    worker.start()
+    entered.wait(5)
+    quiesce.hold_for_fork()
+    quiesce.release_in_parent()
+    leave.set()
+    worker.join()
+    assert quiesce.unquiesced_forks == 1
+    assert "forking without quiescing" in capsys.readouterr().err
+    quiesce.hold_for_fork()
+    quiesce.release_in_parent()
+    assert quiesce.unquiesced_forks == 1

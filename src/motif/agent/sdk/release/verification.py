@@ -10,10 +10,10 @@ from motif.agent.core.assurance.receipt import (
     context_digest_of,
 )
 from motif.agent.core.assurance.release import (
-    SHORTFALL_REASON_PREFIXES,
     ReleaseDecision,
     ReleasePolicy,
     ReleaseResult,
+    is_shortfall_reason,
 )
 from motif.agent.core.digest import Snapshot
 from motif.agent.sdk.security.config import ReleaseBasis
@@ -63,7 +63,7 @@ def blocked_by(basis: ReleaseBasis) -> ReleaseResult:
 def is_shortfall(result: ReleaseResult) -> bool:
     if result.decision is ReleaseDecision.RELEASE:
         return False
-    return result.reason.startswith(SHORTFALL_REASON_PREFIXES)
+    return is_shortfall_reason(result.reason)
 
 
 def released_unenforced(judged: ReleaseResult, subject: Snapshot) -> ReleaseResult:

@@ -13,7 +13,7 @@
 
 ### 공개와 검증
 
-- 같은 결정 안에서는 위조·대상 불일치 같은 사유가 검증 미달(`failed:` 등)보다 앞섭니다. 전에는 사유를 이름순으로 골라 `failed:`가 `forged_receipt:`를 가렸고, `allow_unenforced_release`에서 위조 영수증이 섞인 결과가 공개될 수 있었습니다. 검증 미달 사유 목록은 `core.assurance.release.SHORTFALL_REASON_PREFIXES`입니다.
+- 같은 결정 안에서는 위조·대상 불일치 같은 사유가 검증 미달(`failed:` 등)보다 앞섭니다. 전에는 사유를 이름순으로 골라 `failed:`가 `forged_receipt:`를 가렸고, `allow_unenforced_release`에서 위조 영수증이 섞인 결과가 공개될 수 있었습니다. 게이트는 사유를 종류로 분류하고, 문자열이 검증 미달인지는 `core.assurance.release.is_shortfall_reason`으로 봅니다.
 - `GuardrailVerifier`·`GroundingVerifier`는 검사할 필드가 없으면 `field_missing`으로 UNKNOWN입니다. 전에는 가드레일이 PASS했고, grounding은 judge에게 `None`을 물었습니다.
 - `@block(grants=...)`는 `BLOCK_COMPLETED`와 결과 관찰자보다 먼저 grant를 검증하고, 실패하면 `BLOCK_FAILED`로 기록합니다.
 - 기본 PII 패턴은 ASCII가 아닌 이메일 아이디(`josé@…`)를 찾고 통째로 가립니다. 카드 번호는 대시류·`/`·`_`·두세 칸 공백으로 나뉘어도 찾고, 이 구분자는 Luhn 검사를 통과해야 합니다.

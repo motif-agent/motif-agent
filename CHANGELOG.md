@@ -1,5 +1,22 @@
 # 변경 기록
 
+## Unreleased
+
+### 호환되지 않는 변경
+
+- `run_tool`은 출력 검사가 결과를 보류하면 `ToolRun.result`를 `None`으로 둡니다. 전에는 보류된 결과도 원래 값을 돌려줬습니다. 도구가 실행된 뒤 출력 검사가 예외를 내면 예외 대신 `outcome="withheld"`와 `check_failed` 판정을 돌려줍니다. 입력 검사가 실패하면 전처럼 도구를 실행하기 전에 예외가 납니다.
+- 프로필의 `guardrail.baseline`은 커널에서 강제됩니다. 결정적 검사(`PatternCheck`, `LengthCheck`, `deterministic = True`를 선언한 검사)는 `tool.dispatch`나 등록된 도구를 직접 부르는 경로에서도 도구 호출을 `guardrail_refused:<check_id>`로 거부합니다. 전에는 `guardrail()`과 `run_tool()` 안에서만 돌았습니다. `ModelCheck`는 전처럼 `guardrail()`과 `run_tool()`에서만 돕니다.
+- `GuardrailVerifier`의 block 판정은 `revisable=False`인 영수증을 냅니다. 이런 영수증이 있는 차원은 정책이 수정 가능으로 두어도 릴리스에서 REVISE가 아니라 BLOCK입니다.
+
+### 신규 기능
+
+- `VerificationResult`와 `Receipt`에 `revisable`(기본 `True`)이 생겼습니다. `revisable=False`는 서명에 들어가 바꿀 수 없습니다. 기본값인 영수증의 서명 바이트는 그대로입니다.
+- `Setting`은 `enforce=`로 프로필 값을 커널의 페이로드 가드로 만들 수 있습니다.
+
+### 오류 수정
+
+- 비동기 감사 싱크에서 정책 버전을 여러 번 바꾼 뒤 기록하면 모든 `policy.changed` 이벤트의 `policy_version`이 마지막 버전이었습니다. 이제 각 이벤트가 그 변경으로 바뀐 버전을 적고, 동기 싱크와 같은 이벤트를 남깁니다.
+
 ## 0.4.0 - 2026-12-11
 
 코드 검토에서 찾은 결함을 고치고, 큰 모듈을 관심사별로 나누고, 표준 블록의 인자 모양을 통일했습니다. 호환되지 않는 변경이 많아 다음 릴리스는 0.4입니다. 옮긴 import 경로는 [모듈 경로 이동](#모듈-경로-이동) 표를 보세요. 동작이 달라지는 곳을 영역별로 적습니다.

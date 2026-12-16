@@ -11,7 +11,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, TypedDict, Unpack
 
 from motif.agent.core.assurance.receipt import Verdict
 from motif.agent.core.assurance.release import ReleaseDecision
@@ -153,6 +153,20 @@ class _PolicyChange:
     at: datetime
 
 
+class EventFields(TypedDict, total=False):
+    operation_id: str | None
+    parent_operation_id: str | None
+    agent_id: str | None
+    principal_id: str | None
+    node_id: str | None
+    target: str | None
+    decision: AuditDecision | None
+    reason_code: str | None
+    attributes: Mapping[str, str] | None
+    replayed: bool
+    policy_version: str | None
+
+
 class AuditEmitter:
     def __init__(
         self,
@@ -265,23 +279,7 @@ class AuditEmitter:
             **fields,
         )
 
-    def emit(
-        self,
-        event_type: AuditEventType,
-        run_id: str,
-        *,
-        operation_id: str | None = None,
-        parent_operation_id: str | None = None,
-        agent_id: str | None = None,
-        principal_id: str | None = None,
-        node_id: str | None = None,
-        target: str | None = None,
-        decision: AuditDecision | None = None,
-        reason_code: str | None = None,
-        attributes: Mapping[str, str] | None = None,
-        replayed: bool = False,
-        policy_version: str | None = None,
-    ) -> None:
+    def emit(self, event_type: AuditEventType, run_id: str, **fields: Unpack[EventFields]) -> None:
         if self._asynchronous:
             raise AuditAsyncRequired(
                 f"{MODULE}: emit: {event_type}: the audit sink is asynchronous and only "
@@ -289,64 +287,46 @@ class AuditEmitter:
             )
         if event_type is not AuditEventType.POLICY_CHANGED:
             self._require_policy_recorded(event_type, recorded=self._policy_recorded())
-        event = self._event(
-            event_type,
-            run_id,
-            operation_id,
-            parent_operation_id,
-            fields=_fields(
-                agent_id=agent_id,
-                principal_id=principal_id,
-                node_id=node_id,
-                target=target,
-                decision=decision,
-                reason_code=reason_code,
-                attributes=attributes,
-                replayed=replayed,
-                policy_version=policy_version or self._policy_version,
-            ),
-        )
+        event = self._emitted(event_type, run_id, fields)
         with self._observed(event):
             self._append(event)
 
     async def aemit(
-        self,
-        event_type: AuditEventType,
-        run_id: str,
-        *,
-        operation_id: str | None = None,
-        parent_operation_id: str | None = None,
-        agent_id: str | None = None,
-        principal_id: str | None = None,
-        node_id: str | None = None,
-        target: str | None = None,
-        decision: AuditDecision | None = None,
-        reason_code: str | None = None,
-        attributes: Mapping[str, str] | None = None,
-        replayed: bool = False,
-        policy_version: str | None = None,
+        self, event_type: AuditEventType, run_id: str, **fields: Unpack[EventFields]
     ) -> None:
         if event_type is not AuditEventType.POLICY_CHANGED:
             self._require_policy_recorded(event_type, recorded=await self._apolicy_recorded())
-        event = self._event(
-            event_type,
-            run_id,
-            operation_id,
-            parent_operation_id,
-            fields=_fields(
-                agent_id=agent_id,
-                principal_id=principal_id,
-                node_id=node_id,
-                target=target,
-                decision=decision,
-                reason_code=reason_code,
-                attributes=attributes,
-                replayed=replayed,
-                policy_version=policy_version or self._policy_version,
-            ),
-        )
+        event = self._emitted(event_type, run_id, fields)
         with self._observed(event):
             await self._aappend(event)
+
+    def _emitted(
+        self,
+        event_type: AuditEventType,
+        run_id: str,
+        given: EventFields,
+        *,
+        at: datetime | None = None,
+    ) -> AuditEvent:
+        decision = given.get("decision")
+        return self._event(
+            event_type,
+            run_id,
+            given.get("operation_id"),
+            given.get("parent_operation_id"),
+            fields={
+                "agent_id": given.get("agent_id"),
+                "principal_id": given.get("principal_id"),
+                "node_id": given.get("node_id"),
+                "target": given.get("target"),
+                "policy_version": given.get("policy_version") or self._policy_version,
+                "decision": None if decision is None else decision.value,
+                "reason_code": given.get("reason_code"),
+                "replayed": given.get("replayed", False),
+                "attributes": dict(given.get("attributes") or {}),
+            },
+            at=at,
+        )
 
     def _require_policy_recorded(self, event_type: AuditEventType, *, recorded: bool) -> None:
         if self._fail_closed and not recorded:
@@ -555,16 +535,14 @@ class AuditEmitter:
 
     def _policy_event(self, change: _PolicyChange) -> AuditEvent:
         previous = change.previous
-        return self._event(
+        return self._emitted(
             AuditEventType.POLICY_CHANGED,
             RUNTIME_RUN_ID,
-            None,
-            None,
-            fields=_fields(
-                target=POLICY_TARGET,
-                attributes={} if previous is None else {"previous_policy_version": previous},
-                policy_version=change.version,
-            ),
+            {
+                "target": POLICY_TARGET,
+                "attributes": {} if previous is None else {"previous_policy_version": previous},
+                "policy_version": change.version,
+            },
             at=change.at,
         )
 
@@ -707,37 +685,13 @@ def principal_fingerprint(key: bytes, principal_id: str) -> str:
     return f"{PRINCIPAL_FINGERPRINT_PREFIX}{tag[:PRINCIPAL_FINGERPRINT_HEX]}"
 
 
-def _fields(
-    *,
-    policy_version: str,
-    agent_id: str | None = None,
-    principal_id: str | None = None,
-    node_id: str | None = None,
-    target: str | None = None,
-    decision: AuditDecision | None = None,
-    reason_code: str | None = None,
-    attributes: Mapping[str, str] | None = None,
-    replayed: bool = False,
-) -> dict[str, Any]:
-    return {
-        "agent_id": agent_id,
-        "principal_id": principal_id,
-        "node_id": node_id,
-        "target": target,
-        "policy_version": policy_version,
-        "decision": None if decision is None else decision.value,
-        "reason_code": reason_code,
-        "replayed": replayed,
-        "attributes": dict(attributes or {}),
-    }
-
-
 __all__ = [
     "principal_fingerprint",
     "AUDIT_UNAVAILABLE",
     "AuditAsyncRequired",
     "AuditDecision",
     "AuditEmitter",
+    "EventFields",
     "AuditWriteFailed",
     "FailureTally",
     "OperationAudit",

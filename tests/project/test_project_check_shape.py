@@ -37,7 +37,7 @@ def problems_of(root: Path, source: str) -> list[str]:
 
 
 def test_the_repository_passes(capsys: pytest.CaptureFixture[str]) -> None:
-    assert checker.main() == 0
+    assert checker.main([]) == 0
     assert capsys.readouterr().err == ""
 
 
@@ -169,7 +169,7 @@ def test_a_failure_is_printed_and_fails_the_run(
     source.mkdir(parents=True)
     (project / "pyproject.toml").write_text("", encoding="utf-8")
     (source / "rates.py").write_text("def f(*, retries=3):\n    return retries\n", encoding="utf-8")
-    assert checker.main() == 1
+    assert checker.main([]) == 1
     assert "MOT103 f: the default of retries is a bare number" in capsys.readouterr().err
 
 

@@ -1,14 +1,15 @@
 """Check the rule data of regulation-based packs (see CONTRIBUTING.ko.md)."""
 
+import argparse
 import ast
 import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-from workspace import ROOT, PackProject, pack_projects
+from workspace import ROOT, PackProject, Rule, pack_projects, rule_table
 
-RULES = "_rules"
+RULES_FOLDER = "_rules"
 YEAR = re.compile(r"y[0-9]{4}")
 RULE_ID = re.compile(r"[a-z][a-z0-9_]*")
 ARTICLE = re.compile(r"제[0-9]+조")
@@ -97,7 +98,7 @@ def _folder_problems(rules: Path, root: Path) -> Iterator[str]:
         if path.name in {"__init__.py", "__pycache__"}:
             continue
         if not path.is_dir() or not YEAR.fullmatch(path.name):
-            yield f"{where}: {RULES} holds __init__.py and y<year> folders only"
+            yield f"{where}: {RULES_FOLDER} holds __init__.py and y<year> folders only"
             continue
         init = path / "__init__.py"
         if not init.is_file() or not _docstring_only(ast.parse(init.read_text("utf-8"))):
@@ -105,7 +106,7 @@ def _folder_problems(rules: Path, root: Path) -> Iterator[str]:
 
 
 def problems(project: PackProject, root: Path = ROOT) -> Iterator[str]:
-    rules = project.source / RULES
+    rules = project.source / RULES_FOLDER
     if not rules.is_dir():
         return
     yield from _folder_problems(rules, root)
@@ -129,8 +130,52 @@ def problems(project: PackProject, root: Path = ROOT) -> Iterator[str]:
             yield f"{project.name}: rule {rule_id!r} has no test naming it"
 
 
-def main() -> int:
-    projects = [project for project in pack_projects(ROOT) if (project.source / RULES).is_dir()]
+RULES = (
+    Rule(
+        "RUL101",
+        "`_rules` 폴더",
+        "`__init__.py`와 `y<네 자리 연도>` 폴더 밖의 항목이 있음",
+    ),
+    Rule(
+        "RUL102",
+        "연도 폴더의 `__init__.py`",
+        "없거나 docstring 밖의 문장이 있음",
+    ),
+    Rule(
+        "RUL103",
+        "연도 폴더의 모듈",
+        "docstring, import, 대입 밖의 문장(함수·클래스 정의, `if`·반복문)이 있거나, 조건식, "
+        "비교, `and`·`or`, 컴프리헨션, `lambda`, 입출력 호출(`open`, `print`, `eval` 등)이 "
+        "있음",
+    ),
+    Rule(
+        "RUL104",
+        "규칙 항목(`id=`를 받는 생성자 호출)",
+        "`id`(ASCII snake_case 문자열), `term`(비지 않은 원어 문자열), `source`(`제N조`를 "
+        "담은 문자열), `effective` 중 빠진 것이 있거나 꼴이 틀림",
+    ),
+    Rule(
+        "RUL105",
+        "규칙 id",
+        '팩 안에서 겹치거나, 팩 테스트 어딘가에 따옴표로 둘러싼 그대로(`"<id>"`) 나오지 않음',
+    ),
+)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--table",
+        action="store_true",
+        help="print the rule table of CONTRIBUTING.ko.md section 14 and exit",
+    )
+    options = parser.parse_args(argv)
+    if options.table:
+        print(rule_table(RULES))
+        return 0
+    projects = [
+        project for project in pack_projects(ROOT) if (project.source / RULES_FOLDER).is_dir()
+    ]
     found = [problem for project in projects for problem in problems(project, ROOT)]
     for problem in found:
         print(f"FAIL {problem}", file=sys.stderr)

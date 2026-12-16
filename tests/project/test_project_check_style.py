@@ -35,7 +35,7 @@ def rooted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_the_repository_passes(capsys: pytest.CaptureFixture[str]) -> None:
-    assert checker.main() == 0
+    assert checker.main([]) == 0
     assert capsys.readouterr().err == ""
 
 
@@ -171,7 +171,7 @@ def test_failures_are_reported(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(checker, "problems", lambda: ["a.py:1: a comment"])
-    assert checker.main() == 1
+    assert checker.main([]) == 1
     assert "FAIL a.py:1: a comment" in capsys.readouterr().err
 
 

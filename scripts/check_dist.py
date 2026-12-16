@@ -15,7 +15,16 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from set_version import version_problems
-from workspace import ROOT, SHARED, SHARED_MOTIF, SHARED_SOURCE, PackProject, pack_projects
+from workspace import (
+    ROOT,
+    SHARED,
+    SHARED_MOTIF,
+    SHARED_SOURCE,
+    PackProject,
+    Rule,
+    pack_projects,
+    rule_table,
+)
 
 CORE_NAME = "motif-agent"
 STEM = "motif_agent"
@@ -382,6 +391,74 @@ def check_selective_install(
     return {"requirement": requirement, **report}
 
 
+RULES = (
+    Rule(
+        "DST101",
+        "루트 `pyproject.toml`",
+        "버전이 릴리스 형식(`1.2.3`, `1.2.3rc1` 등)이 아님",
+    ),
+    Rule(
+        "DST102",
+        "런타임 의존성, extra, dependency group",
+        "`motif-pack-*`를 요구함",
+    ),
+    Rule(
+        "DST103",
+        "팩 폴더의 `pyproject.toml`",
+        "`[project]` 표가 있음",
+    ),
+    Rule(
+        "DST104",
+        "`--tag`(기본값 `RELEASE_TAG`)",
+        "`v<버전>`과 다름",
+    ),
+    Rule(
+        "DST105",
+        "`dist/`",
+        "`motif_agent`의 wheel(`.whl`) 하나와 sdist(`.tar.gz`) 하나가 아님",
+    ),
+    Rule(
+        "DST106",
+        "wheel 파일",
+        "`motif/__init__.py`나 `motif/packs/__init__.py`가 있거나, "
+        "`motif/agent/`·`motif/packs/<팩>/` 밖의 파일이 있거나, 파일 목록이 소스 트리(링크를 "
+        "따라간 `_shared` 포함)와 다르거나, `LICENSE`가 없음",
+    ),
+    Rule(
+        "DST107",
+        "wheel 메타데이터",
+        "이름, 버전, Python 범위, 라이선스, 의존성, extra가 `pyproject.toml`과 다르거나, "
+        "entry point가 console script와 `packs/`의 모든 팩(`motif.packs`)이 아님",
+    ),
+    Rule(
+        "DST108",
+        "sdist",
+        "`pyproject.toml`, `PKG-INFO`, 영어·한국어 README, recipes 문서, `LICENSE`, "
+        "`check_dist.py`, `tests/conftest.py`, 코어 소스, `packs/_shared`, 팩마다 "
+        "`pyproject.toml`·`README.md`·소스·모든 `test_*.py` 중 빠진 것이 있거나, 링크가 있음",
+    ),
+    Rule(
+        "DST109",
+        "코어만 설치한 새 가상 환경",
+        "`motif.agent.*`·`motif.packs.*` import가 `pip install 'motif-agent[`를 안내하는 "
+        "`ImportError` 밖의 이유로 실패하거나, `motif-agent --help`가 `usage: motif-agent`로 "
+        "시작하지 않거나, `python -m motif.agent.cli --help`가 실패하거나, README Quick "
+        "Start 출력이 다름",
+    ),
+    Rule(
+        "DST110",
+        "`--extras`: `docling`을 뺀 모든 extra를 설치한 새 가상 환경",
+        "모듈 import가 실패함",
+    ),
+    Rule(
+        "DST111",
+        "`--install`: `dist/`에서만 `core`, `core[pdf]`, `core[all]`을 설치한 새 가상 환경",
+        "모든 팩이 `find_packs()`와 `motif-agent pack list`에 배포본 `motif-agent`로 나오지 "
+        "않거나, `load_pack`이 설치하지 않은 extra 안내 밖의 이유로 실패함",
+    ),
+)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="check built distributions before release")
     parser.add_argument("--dist", type=Path, default=ROOT / "dist")
@@ -397,7 +474,15 @@ def main(argv: list[str] | None = None) -> int:
         help="also install the core alone, with [pdf] and with [all] from dist/ in fresh venvs",
     )
     parser.add_argument("--python", default=f"{sys.version_info.major}.{sys.version_info.minor}")
+    parser.add_argument(
+        "--table",
+        action="store_true",
+        help="print the rule table of CONTRIBUTING.ko.md section 14 and exit",
+    )
     options = parser.parse_args(argv)
+    if options.table:
+        print(rule_table(RULES))
+        return 0
     meta = load_meta()
     version = str(meta["version"])
     try:

@@ -35,7 +35,7 @@ def problems_in(source: str, path: Path, pack: str | None = None) -> list[str]:
 
 
 def test_the_repository_passes(capsys: pytest.CaptureFixture[str]) -> None:
-    assert checker.main() == 0
+    assert checker.main([]) == 0
     captured = capsys.readouterr()
     assert captured.err == ""
     assert checker.ALLOWED == {}

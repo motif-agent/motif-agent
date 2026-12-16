@@ -1,5 +1,6 @@
 """Check the shape of pack functions: arguments, results, policy numbers, state and branches."""
 
+import argparse
 import ast
 import io
 import re
@@ -9,7 +10,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from workspace import ROOT, pack_code
+from workspace import ROOT, Rule, pack_code, rule_table
 
 CORE = ROOT / "src" / "motif" / "agent"
 CORE_CODES = frozenset({"MOT104", "MOT105", "MOT106", "MOT108"})
@@ -329,7 +330,63 @@ def problems() -> list[str]:
     return found
 
 
-def main() -> int:
+RULES = (
+    Rule(
+        "MOT101",
+        "팩 소스",
+        "위치 인자에 기본값이 있음",
+    ),
+    Rule(
+        "MOT102",
+        "팩 소스",
+        "공개 모듈의 공개 함수·메서드(이름이 `_`로 시작하지 않고 다른 함수 안에 있지 않음)의 "
+        "반환 타입 `tuple[...]`이 항목 3개 이상이고 항목의 타입이 모두 같지는 않음. 같은 "
+        "모듈의 타입 별칭(`type X = tuple[...]`, `X = tuple[...]`)은 풀어서 봄. `tuple[X, "
+        "...]`, `tuple[int, int, int]`, `_`로 시작하는 모듈은 통과",
+    ),
+    Rule(
+        "MOT103",
+        "팩 소스",
+        "이름을 `_`로 나눈 낱말에 `POLICY_WORDS`(`timeout`, `deadline`, `retries`, "
+        "`attempts`, `limit`, `max`, `capacity`, `delay`, `backoff`, `interval`, `ttl`, "
+        "`seconds`, `bytes` 등)가 있는 매개변수의 기본값, 또는 그런 이름의 키워드 인자에 "
+        "숫자 리터럴(부호 포함)을 씀. 그 밖의 숫자(인덱스, `months * 12`)는 검사하지 않음",
+    ),
+    Rule(
+        "MOT104",
+        "코어 `src/motif/agent`, 팩 소스",
+        '한 함수에서 같은 변수를 서로 다른 문자열 3개 이상과 비교함(`x in ("a", "b", "c")` 포함)',
+    ),
+    Rule(
+        "MOT105",
+        "코어 `src/motif/agent`, 팩 소스",
+        "루프 안에서 값이 바뀌는 이름이 10개 초과",
+    ),
+    Rule(
+        "MOT106",
+        "코어 `src/motif/agent`, 팩 소스",
+        '`if`/`elif` 사슬, 또는 `else` 없이 같은 값을 `x[...]`, `x.get(...)`, `"키" in '
+        "x`로 시험하는 `if`가 5번 이상 이어짐",
+    ),
+    Rule(
+        "MOT108",
+        "코어 `src/motif/agent`, 팩 소스",
+        "숫자 값을 가진 대문자 상수의 이름이 숫자 낱말로만 됨(`TWELVE`, `ONE_HUNDRED`)",
+    ),
+)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--table",
+        action="store_true",
+        help="print the rule table of CONTRIBUTING.ko.md section 14 and exit",
+    )
+    options = parser.parse_args(argv)
+    if options.table:
+        print(rule_table(RULES))
+        return 0
     failures = problems()
     if not failures:
         print("ok  pack functions take options by keyword and name policy numbers and states")

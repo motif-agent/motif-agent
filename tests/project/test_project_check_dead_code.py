@@ -23,4 +23,4 @@ def test_only_findings_in_this_repository_are_reported() -> None:
 
 
 def test_the_repository_passes() -> None:
-    assert checker.main() == 0
+    assert checker.main([]) == 0

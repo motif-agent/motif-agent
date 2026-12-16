@@ -9,6 +9,8 @@ import sys
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
+from workspace import Rule, rule_table
+
 ROOT = Path(__file__).resolve().parents[1]
 DIGESTS = Path(__file__).with_name("wording.sha256")
 SUFFIXES = frozenset({".py", ".md", ".toml", ".yml", ".yaml", ".txt", ".json"})
@@ -80,11 +82,34 @@ def commit_problems(revisions: str, known: frozenset[str]) -> list[str]:
     return found
 
 
+RULES = (
+    Rule(
+        "WRD101",
+        "`git ls-files`의 `.py`, `.md`, `.toml`, `.yml`, `.yaml`, `.txt`, `.json`(`LICENSE`, "
+        "`uv.lock`, `wording.sha256` 제외)",
+        "줄에 `scripts/wording.sha256`에 있는 표현이 있음",
+    ),
+    Rule(
+        "WRD102",
+        "`--commits`로 준 커밋 메시지, `--env`로 준 글(CI에서는 PR의 커밋 메시지와 제목·설명)",
+        "`scripts/wording.sha256`에 있는 표현이 있음",
+    ),
+)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--commits", help="also check the messages of a revision range")
     parser.add_argument("--env", help="also check the text in this environment variable")
+    parser.add_argument(
+        "--table",
+        action="store_true",
+        help="print the rule table of CONTRIBUTING.ko.md section 14 and exit",
+    )
     options = parser.parse_args(argv)
+    if options.table:
+        print(rule_table(RULES))
+        return 0
     known = digests()
     failures = file_problems(tracked_files(ROOT), ROOT, known)
     if options.commits:

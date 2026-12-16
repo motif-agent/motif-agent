@@ -2,6 +2,7 @@
 
 import os
 import tomllib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ SHARED = Path("packs") / "_shared"
 SHARED_MOTIF = SHARED / "src" / "motif"
 SHARED_SOURCE = SHARED_MOTIF / "packs" / "_shared"
 GLOSSARY_GROUPS = frozenset({"locale", "domain", "governance"})
+RULE_TABLE_HEADER = ("| 코드 | 대상 | 실패 조건 |", "|---|---|---|")
 
 
 @dataclass(frozen=True)
@@ -107,3 +109,18 @@ def motif_relative(path: Path, root: Path = ROOT, core: Path | None = None) -> s
         if path.is_relative_to(motif):
             return path.relative_to(motif).as_posix()
     return None
+
+
+@dataclass(frozen=True)
+class Rule:
+    """One row of a checker's table in CONTRIBUTING.ko.md section 14."""
+
+    code: str
+    target: str
+    failure: str
+
+
+def rule_table(rules: Iterable[Rule]) -> str:
+    """The Markdown table that ``--table`` prints and CONTRIBUTING.ko.md section 14 holds."""
+    rows = (f"| `{rule.code}` | {rule.target} | {rule.failure} |" for rule in rules)
+    return "\n".join((*RULE_TABLE_HEADER, *rows))

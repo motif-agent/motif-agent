@@ -56,7 +56,7 @@ def found(tmp_path: Path) -> list[str]:
 def test_the_repository_passes() -> None:
     projects = checker.pack_projects(ROOT)
     assert [p for project in projects for p in checker.problems(project, ROOT)] == []
-    assert checker.main() == 0
+    assert checker.main([]) == 0
 
 
 def test_well_formed_rule_data_passes_and_packs_without_rules_are_skipped(tmp_path: Path) -> None:
@@ -129,4 +129,4 @@ def test_the_rules_folder_holds_only_year_folders_with_bare_inits(tmp_path: Path
 def test_main_reports_failures(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_pack(tmp_path, GOOD, tests="")
     monkeypatch.setattr(checker, "ROOT", tmp_path)
-    assert checker.main() == 1
+    assert checker.main([]) == 1

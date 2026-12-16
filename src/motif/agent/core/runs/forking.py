@@ -61,7 +61,8 @@ def _in_child() -> None:
 
 
 class Quiesce:
-    def __init__(self) -> None:
+    def __init__(self, owner: str) -> None:
+        self._owner = owner
         self._busy = threading.RLock()
         self._held = False
 
@@ -73,6 +74,12 @@ class Quiesce:
 
     def hold_for_fork(self) -> None:
         self._held = self._busy.acquire(timeout=QUIESCE_SECONDS)
+        if not self._held:
+            print(
+                f"{MODULE}: before_fork: {self._owner}: work was still running after "
+                f"{QUIESCE_SECONDS}s; the fork went ahead without waiting for it",
+                file=sys.stderr,
+            )
 
     def release_in_parent(self) -> None:
         if self._held:

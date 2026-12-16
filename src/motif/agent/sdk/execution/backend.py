@@ -196,6 +196,12 @@ async def _run_agent(
         await context._drain_to_end(closing_seconds, None, None)
     if raised is not None:
         return _failed_run(run_id, raised, context, owned=owned)
+    return _judged_output(run_id, raw_output, context, owned=owned)
+
+
+def _judged_output(
+    run_id: str, raw_output: Any, context: _TrackingContext, *, owned: bool
+) -> _AgentRun:
     release = _deciding_release(context, raw_output)
     if _is_foreign(context, raw_output):
         result = ExecutionResult(

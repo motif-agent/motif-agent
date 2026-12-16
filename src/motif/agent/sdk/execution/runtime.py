@@ -397,7 +397,7 @@ class Runtime:
     def release_basis(self) -> ReleaseBasis:
         return self._security.release_basis()
 
-    def release_state(self, agent_node_id: str | None = None) -> tuple[str, ReleaseBasis]:
+    def release_state(self, *, agent_node_id: str | None = None) -> tuple[str, ReleaseBasis]:
         version, basis = self._security.release_state()
         if self._agent_scope is not None and agent_node_id is not None:
             basis = self._agent_scope.basis_for(agent_node_id)
@@ -415,6 +415,7 @@ class Runtime:
         calls: VerificationCalls,
         subject: Snapshot,
         evidence: Sequence[Snapshot] = (),
+        *,
         run_id: str | None = None,
     ) -> Receipt:
         self.require_receipts()

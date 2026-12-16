@@ -66,7 +66,7 @@ class Profile:
     __slots__ = ("_held", "_values", "name")
 
     def __init__(self, name: str, values: Mapping[Setting[Any], Any]) -> None:
-        require_part(name, "profile name")
+        require_part(name, what="profile name")
         held: dict[str, Any] = {}
         for setting, value in values.items():
             if not isinstance(setting, Setting):

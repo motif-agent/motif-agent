@@ -147,6 +147,46 @@ async def _listed_tools(session: McpSession) -> dict[str, Any]:
     raise ValueError(f"{MODULE}: list_tools: more than {MAX_LIST_PAGES} pages")
 
 
+def _refuse_before_dispatch(
+    target: str, validator: Any, check: ToolCheck | None, chosen: dict[str, Any]
+) -> None:
+    """Raises DefinitelyNotExecuted for arguments the schema or the input check refuses."""
+    try:
+        invalid = next(iter(validator.iter_errors(chosen)), None)
+    except Exception as unresolved:
+        raise DefinitelyNotExecuted(
+            f"{MODULE}: {target}: the input schema could not be applied "
+            f"({type(unresolved).__name__})"
+        ) from unresolved
+    if invalid is not None:
+        raise DefinitelyNotExecuted(
+            f"{MODULE}: {target}: arguments break the input schema at {invalid.json_path} "
+            f"({invalid.validator})"
+        )
+    if check is not None:
+        try:
+            check(chosen)
+        except Exception as refused:
+            raise DefinitelyNotExecuted(
+                f"{MODULE}: {target}: input check refused the call"
+            ) from refused
+
+
+def _reply_of(target: str, result: Any, max_result_bytes: int) -> dict[str, Any]:
+    if getattr(result, "is_error", False):
+        raise McpToolFailed(f"{MODULE}: {target}: the server reported an error")
+    reply: dict[str, Any] = {"content": [_jsonable(item) for item in result.content or ()]}
+    structured = getattr(result, "structured_content", None)
+    if structured is not None:
+        reply["structured"] = _jsonable(structured)
+    size = len(json.dumps(reply, ensure_ascii=False).encode("utf-8"))
+    if size > max_result_bytes:
+        raise McpToolFailed(
+            f"{MODULE}: {target}: result of {size} bytes exceeds {max_result_bytes}"
+        )
+    return reply
+
+
 class McpToolset:
     def __init__(
         self,
@@ -225,38 +265,9 @@ class McpToolset:
                     f"{MODULE}: {target}: the tool changed on the server; restart to register it"
                 )
             chosen = {name: value for name, value in arguments.items() if value is not None}
-            try:
-                invalid = next(iter(validator.iter_errors(chosen)), None)
-            except Exception as unresolved:
-                raise DefinitelyNotExecuted(
-                    f"{MODULE}: {target}: the input schema could not be applied "
-                    f"({type(unresolved).__name__})"
-                ) from unresolved
-            if invalid is not None:
-                raise DefinitelyNotExecuted(
-                    f"{MODULE}: {target}: arguments break the input schema at {invalid.json_path} "
-                    f"({invalid.validator})"
-                )
-            if check is not None:
-                try:
-                    check(chosen)
-                except Exception as refused:
-                    raise DefinitelyNotExecuted(
-                        f"{MODULE}: {target}: input check refused the call"
-                    ) from refused
+            _refuse_before_dispatch(target, validator, check, chosen)
             result = await self._session.call_tool(tool_name, chosen)
-            if getattr(result, "is_error", False):
-                raise McpToolFailed(f"{MODULE}: {target}: the server reported an error")
-            reply: dict[str, Any] = {"content": [_jsonable(item) for item in result.content or ()]}
-            structured = getattr(result, "structured_content", None)
-            if structured is not None:
-                reply["structured"] = _jsonable(structured)
-            size = len(json.dumps(reply, ensure_ascii=False).encode("utf-8"))
-            if size > self._max_result_bytes:
-                raise McpToolFailed(
-                    f"{MODULE}: {target}: result of {size} bytes exceeds {self._max_result_bytes}"
-                )
-            return reply
+            return _reply_of(target, result, self._max_result_bytes)
 
         identifier = re.sub(r"\W", "_", tool_name)
         call.__name__ = f"mcp_{identifier}"

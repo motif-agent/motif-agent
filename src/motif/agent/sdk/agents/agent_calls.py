@@ -104,7 +104,7 @@ class _OwnReleases:
         self._judged: dict[str, ReleaseResult] = {}
         self._open: set[int] = set()
 
-    async def of(self, value: Any, depth: int = 0) -> Any:
+    async def of(self, value: Any, *, depth: int = 0) -> Any:
         if isinstance(value, ReleaseResult):
             return await self._own(value)
         if not isinstance(value, list | tuple | dict) or id(value) in self._open:
@@ -123,7 +123,7 @@ class _OwnReleases:
             self._open.discard(id(value))
 
     async def _mapping(self, value: dict[Any, Any], depth: int) -> Any:
-        items = {key: await self.of(item, depth + 1) for key, item in value.items()}
+        items = {key: await self.of(item, depth=depth + 1) for key, item in value.items()}
         if all(items[key] is item for key, item in value.items()):
             return value
         rebuilt = copy.copy(value)
@@ -131,7 +131,7 @@ class _OwnReleases:
         return rebuilt
 
     async def _sequence(self, value: list[Any] | tuple[Any, ...], depth: int) -> Any:
-        items = [await self.of(item, depth + 1) for item in value]
+        items = [await self.of(item, depth=depth + 1) for item in value]
         if all(new is old for new, old in zip(items, value, strict=True)):
             return value
         if isinstance(value, list):
@@ -173,7 +173,7 @@ class _ReleasedOnly:
             "None, or a list, tuple or dict holding only those"
         )
 
-    def check(self, value: Any, depth: int = 0) -> None:
+    def check(self, value: Any, *, depth: int = 0) -> None:
         if value is None:
             return
         if isinstance(value, ReleaseResult):
@@ -190,7 +190,7 @@ class _ReleasedOnly:
         self._open.add(id(value))
         try:
             for item in value.values() if isinstance(value, dict) else value:
-                self.check(item, depth + 1)
+                self.check(item, depth=depth + 1)
         finally:
             self._open.discard(id(value))
 

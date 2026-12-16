@@ -829,7 +829,7 @@ class Context:
         return fresh
 
     async def parallel(self, *calls: Any, limit: int | None = None) -> list[Any]:
-        return await run_parallel(calls, limit)
+        return await run_parallel(calls, limit=limit)
 
     @leased
     async def delegate(
@@ -894,7 +894,7 @@ class Context:
     async def _judge_release(
         self, subject: Snapshot, evidence: Sequence[Snapshot] = ()
     ) -> ReleaseJudgement:
-        version, basis = self._runtime.release_state(self._agent_node_id)
+        version, basis = self._runtime.release_state(agent_node_id=self._agent_node_id)
         disclosure_denial = self._runtime.release_disclosure_denial(self._run_id, subject.digest)
         if disclosure_denial is not None:
             blocked = ReleaseResult(ReleaseDecision.BLOCK, None, disclosure_denial)
@@ -906,7 +906,7 @@ class Context:
             if self._runtime.receipts_in_use:
                 await self._issue_missing_receipts(subject, policy, evidence)
             judged = (version, basis)
-            version, basis = self._runtime.release_state(self._agent_node_id)
+            version, basis = self._runtime.release_state(agent_node_id=self._agent_node_id)
             if (version, basis) == judged:
                 gated = self._gate_release(subject, policy, declared_context(evidence))
                 return ReleaseJudgement(gated, basis, version)

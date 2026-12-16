@@ -78,7 +78,99 @@ def _capture_of(
     )
 
 
-def observe[**P, R](  # noqa: C901 -- nested wrappers count here; each piece is small
+@dataclass(frozen=True)
+class _ObserveOptions:
+    attributes: Mapping[str, str]
+    capture_input: bool | None
+    capture_output: bool | None
+    redact: Callable[[str], str] | None
+    max_chars: int
+    tracer_provider: Any
+
+
+class _ObservedFunction:
+    """The span settings of one decorated function, shared by its sync and async wrappers."""
+
+    def __init__(
+        self, function: Callable[..., Any], name: str | None, options: _ObserveOptions
+    ) -> None:
+        self._signature = inspect.signature(function)
+        self._name = name or function.__name__
+        self._options = options
+        self._failures = FailureTally(MODULE, __name__)
+        _, self._trace = load_api()
+
+    def _record(
+        self,
+        span: "Span",
+        key: str,
+        value: Callable[[], object],
+        bridge_redactors: tuple[Redactor | None, ...],
+    ) -> None:
+        options = self._options
+        try:
+            text = _value_text(value(), (options.redact, *bridge_redactors), options.max_chars)
+            span.set_attribute(key, text)
+        except Exception as error:  # noqa: BLE001 -- telemetry failures are recorded, never raised into the run
+            self._failures.record(f"{DECORATOR_SITE}: {self._name}", key, error)
+
+    def _arguments(self, args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
+        bound = self._signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        return {k: v for k, v in bound.arguments.items() if k != CONTEXT_PARAMETER}
+
+    @contextmanager
+    def span(
+        self, args: tuple[Any, ...], kwargs: dict[str, Any]
+    ) -> Iterator[Callable[[object], None]]:
+        options = self._options
+        active = _scope.current()
+        tracer = _tracer_for(self._trace, active, options.tracer_provider)
+        capture = _capture_of(
+            active, capture_input=options.capture_input, capture_output=options.capture_output
+        )
+        with tracer.start_as_current_span(
+            self._name, record_exception=False, set_status_on_exception=False
+        ) as span:
+            span.set_attributes(dict(options.attributes))
+            if capture.inputs:
+                arguments = functools.partial(self._arguments, args, kwargs)
+                self._record(span, INPUT_ATTRIBUTE, arguments, capture.redactors)
+
+            def finish(result: object) -> None:
+                if capture.outputs:
+                    self._record(span, OUTPUT_ATTRIBUTE, lambda: result, capture.redactors)
+
+            try:
+                yield finish
+            except Exception as error:
+                span.set_status(self._trace.StatusCode.ERROR, type(error).__name__)
+                raise
+
+
+def _wrapped[**P, R](function: Callable[P, R], observed: _ObservedFunction) -> Callable[P, R]:
+    if inspect.iscoroutinefunction(function):
+
+        @functools.wraps(function)
+        async def run_async(*args: P.args, **kwargs: P.kwargs) -> Any:
+            with observed.span(args, kwargs) as finish:
+                result = await function(*args, **kwargs)
+                finish(result)
+                return result
+
+        return cast(Callable[P, R], run_async)
+
+    @functools.wraps(function)
+    def run(*args: P.args, **kwargs: P.kwargs) -> R:
+        with observed.span(args, kwargs) as finish:
+            result = function(*args, **kwargs)
+            finish(result)
+            return result
+
+    return run
+
+
+def observe[**P, R](
     name: str | None = None,
     *,
     attributes: Mapping[str, str] | None = None,
@@ -89,79 +181,13 @@ def observe[**P, R](  # noqa: C901 -- nested wrappers count here; each piece is 
     tracer_provider: "TracerProvider | None" = None,
 ) -> Callable[[Callable[P, R]], Callable[P, R]]:
     require_count(f"{MODULE}: observe", "max_chars", max_chars, at_least=1)
-    _, trace = load_api()
-    fixed_attributes = dict(attributes or {})
+    load_api()
+    options = _ObserveOptions(
+        dict(attributes or {}), capture_input, capture_output, redact, max_chars, tracer_provider
+    )
 
-    def decorate(  # noqa: C901 -- the sync and async wrappers it builds count here
-        function: Callable[P, R],
-    ) -> Callable[P, R]:
-        signature = inspect.signature(function)
-        observed_name = name or function.__name__
-        failures = FailureTally(MODULE, __name__)
-
-        def record(
-            span: "Span",
-            key: str,
-            value: Callable[[], object],
-            bridge_redactors: tuple[Redactor | None, ...],
-        ) -> None:
-            try:
-                text = _value_text(value(), (redact, *bridge_redactors), max_chars)
-                span.set_attribute(key, text)
-            except Exception as error:  # noqa: BLE001 -- telemetry failures are recorded, never raised into the run
-                failures.record(f"{DECORATOR_SITE}: {observed_name}", key, error)
-
-        def arguments(args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
-            bound = signature.bind(*args, **kwargs)
-            bound.apply_defaults()
-            return {k: v for k, v in bound.arguments.items() if k != CONTEXT_PARAMETER}
-
-        @contextmanager
-        def observed(
-            args: tuple[Any, ...], kwargs: dict[str, Any]
-        ) -> Iterator[Callable[[object], None]]:
-            active = _scope.current()
-            tracer = _tracer_for(trace, active, tracer_provider)
-            capture = _capture_of(
-                active, capture_input=capture_input, capture_output=capture_output
-            )
-            inputs, outputs, bridge_redactors = capture.inputs, capture.outputs, capture.redactors
-            with tracer.start_as_current_span(
-                observed_name, record_exception=False, set_status_on_exception=False
-            ) as span:
-                span.set_attributes(fixed_attributes)
-                if inputs:
-                    record(span, INPUT_ATTRIBUTE, lambda: arguments(args, kwargs), bridge_redactors)
-
-                def finish(result: object) -> None:
-                    if outputs:
-                        record(span, OUTPUT_ATTRIBUTE, lambda: result, bridge_redactors)
-
-                try:
-                    yield finish
-                except Exception as error:
-                    span.set_status(trace.StatusCode.ERROR, type(error).__name__)
-                    raise
-
-        if inspect.iscoroutinefunction(function):
-
-            @functools.wraps(function)
-            async def run_async(*args: P.args, **kwargs: P.kwargs) -> Any:
-                with observed(args, kwargs) as finish:
-                    result = await function(*args, **kwargs)
-                    finish(result)
-                    return result
-
-            return cast(Callable[P, R], run_async)
-
-        @functools.wraps(function)
-        def run(*args: P.args, **kwargs: P.kwargs) -> R:
-            with observed(args, kwargs) as finish:
-                result = function(*args, **kwargs)
-                finish(result)
-                return result
-
-        return run
+    def decorate(function: Callable[P, R]) -> Callable[P, R]:
+        return _wrapped(function, _ObservedFunction(function, name, options))
 
     return decorate
 

@@ -38,7 +38,7 @@ def test_a_wire_name_with_a_double_separator_is_refused() -> None:
 
 def test_a_part_names_what_it_was_given_for() -> None:
     with pytest.raises(SdkError, match=r"^sdk/naming.py: pack: 'my_pack'"):
-        require_part("my_pack", "pack")
+        require_part("my_pack", what="pack")
 
 
 def test_only_approved_verbs_are_actions() -> None:

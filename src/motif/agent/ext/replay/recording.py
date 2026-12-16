@@ -205,9 +205,14 @@ class RecordVault:
         reservation: int | None = None,
     ) -> None:
         """A ``reservation`` from reserve is given up whether or not the recording fits."""
-        key = _identity(route, occurrence)
-        request_digest = digest_of_bytes(request)
-        kept = _stored_request(request)
+        try:
+            key = _identity(route, occurrence)
+            request_digest = digest_of_bytes(request)
+            kept = _stored_request(request)
+        except BaseException:
+            if reservation is not None:
+                self.release(reservation)
+            raise
         with self._lock:
             if reservation is not None:
                 self._reserved.remove(reservation)
@@ -364,9 +369,14 @@ class FileRecordVault:
         reservation: int | None = None,
     ) -> None:
         """A ``reservation`` from reserve is given up whether or not the recording fits."""
-        key = _identity(route, occurrence)
-        request_digest = digest_of_bytes(request)
-        kept = _stored_request(request)
+        try:
+            key = _identity(route, occurrence)
+            request_digest = digest_of_bytes(request)
+            kept = _stored_request(request)
+        except BaseException:
+            if reservation is not None:
+                self.release(reservation)
+            raise
         with self._lock:
             if reservation is not None:
                 self._reserved -= 1

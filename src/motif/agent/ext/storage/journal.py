@@ -1,5 +1,7 @@
+import glob
 import itertools
 import logging
+import os
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -60,6 +62,24 @@ def decode_meta(raw: object) -> EffectMeta:
     )
 
 
+def _drop_unswapped_archives(path: Path) -> None:
+    """Remove an archive name left on the live file by a compaction that stopped before swapping."""
+    # Why: compaction links the live file to its archive name, then swaps the snapshot in. A
+    # crash between the two leaves the archive as a second name of the untouched live file,
+    # which the one-link check would refuse forever; that name holds nothing of its own.
+    try:
+        live = os.lstat(path)
+    except FileNotFoundError:
+        return
+    for archive in path.parent.glob(f"{glob.escape(path.name)}.*{ARCHIVE_SUFFIX}"):
+        try:
+            kept = os.lstat(archive)
+        except FileNotFoundError:
+            continue
+        if (kept.st_dev, kept.st_ino) == (live.st_dev, live.st_ino):
+            archive.unlink(missing_ok=True)
+
+
 class FileEffectJournal(ChainLog):
     replay_errors = (IllegalTransition, KeyError, ValueError, TypeError)
     blocking = True
@@ -78,6 +98,7 @@ class FileEffectJournal(ChainLog):
         self._effects = InMemoryJournal()
         self._snapshot_sequence: int | None = None
         self._compacted_on_open = 0
+        _drop_unswapped_archives(Path(path))
         super().__init__(
             path,
             JOURNAL_SPEC,

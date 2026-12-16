@@ -1,4 +1,5 @@
 import secrets
+import warnings
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from functools import partial
@@ -48,6 +49,23 @@ MODULE = "core/effects/managed.py"
 EXECUTOR_ID_BYTES = 16
 
 
+class JournalCapabilityWarning(UserWarning):
+    """A journal declares capabilities that weaken a guarantee the core gives with them."""
+
+
+def _settlement_gap(journal: object) -> tuple[str, bool] | None:
+    """Why every dispatch would count as settled, and whether the journal itself declares it."""
+    if settlement_check(journal) is not None:
+        return None
+    if getattr(journal, "max_dispatch_seconds", None) is not None:
+        return "declares max_dispatch_seconds", True
+    if not is_process_local(journal):
+        # Why: an undeclared journal is presumed shared, but one that never records (the closed
+        # journal of a runtime without tools) never reaches the check; it is named on first use.
+        return "is shared (not process_local)", hasattr(journal, "process_local")
+    return None
+
+
 class ManagedEffect:
     def __init__(
         self,
@@ -67,6 +85,9 @@ class ManagedEffect:
             kernel, self._access, self._transitions, dispatch_limit=dispatch_limit_of(journal)
         )
         self._in_flight = in_flight_for(journal)
+        self._settlement_gap = _settlement_gap(journal)
+        if self._settlement_gap is not None and self._settlement_gap[1]:
+            self._warn_settlement_gap(stacklevel=3)
 
     @property
     def journal(self) -> EffectJournal:
@@ -306,8 +327,24 @@ class ManagedEffect:
     async def _dispatch_settled(self, effect_id: str) -> bool:
         settled = settlement_check(self._journal)
         if settled is None:
+            if self._settlement_gap is not None:
+                self._warn_settlement_gap(stacklevel=4)
             return True
         return bool(await self._access.read(partial(settled, effect_id)))
+
+    def _warn_settlement_gap(self, *, stacklevel: int) -> None:
+        """Warn once per ManagedEffect that reconcile, retry and resolve trust every dispatch."""
+        gap, self._settlement_gap = self._settlement_gap, None
+        if gap is None:
+            return
+        warnings.warn(
+            f"{MODULE}: journal: {type(self._journal).__name__} {gap[0]} but has no callable "
+            "dispatch_settled, so reconcile, retry and resolve count every dispatch as settled "
+            "and an effect still in flight elsewhere may run twice; declare dispatch_settled, "
+            "or process_local = True for a journal only this process writes",
+            JournalCapabilityWarning,
+            stacklevel=stacklevel,
+        )
 
     def _read(self, effect_id: str) -> tuple[EffectState | None, EffectMeta]:
         return self._journal.state_of(effect_id), self._journal.meta_of(effect_id)
@@ -329,4 +366,4 @@ class ManagedEffect:
         return path[-1]
 
 
-__all__ = ["ManagedEffect"]
+__all__ = ["JournalCapabilityWarning", "ManagedEffect"]

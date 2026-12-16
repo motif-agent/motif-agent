@@ -49,6 +49,7 @@ from motif.agent.sdk.agents.tool_keys import require_tool_keys
 from motif.agent.sdk.audit.emitter import AuditEmitter
 from motif.agent.sdk.audit.observation import ResultObserver
 from motif.agent.sdk.errors import RuntimeClosed, SdkError
+from motif.agent.sdk.execution._internals import run_scope_of
 from motif.agent.sdk.execution.adapters import JsonFunction
 from motif.agent.sdk.execution.analysis import AnalysisSnapshot, KnownDimensions
 from motif.agent.sdk.execution.context import ENTRY_ATTRIBUTE, Context
@@ -623,11 +624,11 @@ class Runtime:
         identity = self._claim_run(external_id, principal=principal, delegated=delegated)
         try:
             context = Context(self, identity, principal)
-            context._run.entry = entry
+            run_scope_of(context).entry = entry
             await context._open_run(self._opened_attributes(entry, attributes))
             failure: str | None = None
             in_flight: BaseException | None = None
-            lifecycle = context._run.lifecycle
+            lifecycle = run_scope_of(context).lifecycle
             try:
                 previous = enter_run(lifecycle)
                 try:

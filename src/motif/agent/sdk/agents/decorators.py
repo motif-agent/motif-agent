@@ -61,7 +61,7 @@ from motif.agent.sdk.errors import (
     ToolOutcomeUnconfirmed,
     certainty_of_state,
 )
-from motif.agent.sdk.execution._internals import runtime_of
+from motif.agent.sdk.execution._internals import decides_in_call, runtime_of
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
 from motif.agent.sdk.profile import Setting
@@ -166,14 +166,14 @@ def _wrap_agent[**P, R](
         try:
             with bound._trace_scope(operation_id):
                 result = await function(bound, *args, **kwargs)
-                if requires and bound._isolated:
+                if requires and decides_in_call(bound):
                     result = await own_releases(bound, result)
                 if requires and runtime_of(bound).require_released_returns:
                     require_released_return(bound, node_id, result)
         except BaseException as error:
             await bound._audit_failed(error, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
             raise
-        if bound._isolated:
+        if decides_in_call(bound):
             adopt_receipts(ctx, bound)
         await bound._audit(AuditEventType.BLOCK_COMPLETED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
         return result
@@ -329,9 +329,8 @@ def _wrap_block[**P, R](
         profile = _from_profile(ctx, declared, kwargs, none_by_default) if declared else None
         attributes = role_attributes if profile is None else {**role_attributes, "profile": profile}
         operation_id = new_id()
-        scoped = ctx.scoped(operation_id, node_id=node_id)._within(calls)
         annotations: dict[str, str] = {}
-        scoped._annotations = annotations
+        scoped = ctx.scoped(operation_id, node_id=node_id)._within(calls)._collecting(annotations)
         unit = {
             "operation_id": operation_id,
             "parent_operation_id": ctx.scope_operation_id,

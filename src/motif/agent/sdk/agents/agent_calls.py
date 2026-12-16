@@ -9,7 +9,7 @@ from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution._internals import runtime_of
+from motif.agent.sdk.execution._internals import invocation_of, runtime_of
 from motif.agent.sdk.execution.scopes import InvocationScope, ReleaseLedger
 from motif.agent.sdk.release.verification import is_expired
 
@@ -55,7 +55,7 @@ async def deny(ctx: "Context", target: str, reason: str) -> MediationDenied:
 
 
 def _violation(ctx: "Context", node_id: str) -> str | None:
-    caller = ctx._invocation
+    caller = invocation_of(ctx)
     runtime = runtime_of(ctx)
     if caller.calls_agents is not None and node_id not in caller.calls_agents:
         return AGENT_NOT_DECLARED
@@ -76,7 +76,7 @@ async def enter_agent(
     if reason is not None:
         raise await deny(ctx, f"agent:{node_id}", reason)
     return InvocationScope(
-        stack=(*ctx._invocation.stack, node_id),
+        stack=(*invocation_of(ctx).stack, node_id),
         releases=ReleaseLedger(runtime_of(ctx).max_release_records),
         calls_agents=calls_agents,
         delegates_to=delegates_to,
@@ -84,11 +84,11 @@ async def enter_agent(
 
 
 def adopt_receipts(parent: "Context", child: "Context") -> None:
-    scope = child._invocation
+    scope = invocation_of(child)
     subject = scope.last_subject
     if subject is None:
         return
-    destination = parent._invocation
+    destination = invocation_of(parent)
     for shelf in (scope.issued, scope.adopted, scope.stale):
         for receipt in shelf.about(subject):
             if is_expired(runtime_of(parent), receipt):

@@ -321,6 +321,14 @@ class Context:
         child._call_scopes = (*self._call_scopes, calls)
         return child
 
+    def _collecting(self, annotations: dict[str, str]) -> Self:
+        child = copy.copy(self)
+        child._annotations = annotations
+        return child
+
+    def _share_call_scopes(self, caller: "Context") -> None:
+        self._call_scopes = caller._call_scopes
+
     def _outside_call_scopes(self) -> Self:
         child = copy.copy(self)
         child._call_scopes = ()

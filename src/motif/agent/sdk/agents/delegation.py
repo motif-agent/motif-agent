@@ -7,7 +7,7 @@ from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.agent_calls import deny
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import RunIdActive, SdkError
-from motif.agent.sdk.execution._internals import runtime_of
+from motif.agent.sdk.execution._internals import invocation_of, run_scope_of, runtime_of
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
 from motif.agent.sdk.execution.scopes import Delegations
 
@@ -47,8 +47,8 @@ async def delegate_run(
     spec = node_spec_of(agent)
     if spec is None or spec.kind is not NodeKind.AGENT:
         raise SdkError(f"{MODULE}: delegate: {agent!r} is not decorated with @agent")
-    state = ctx._run.delegations
-    declared = ctx._invocation.delegates_to
+    state = run_scope_of(ctx).delegations
+    declared = invocation_of(ctx).delegates_to
     reason: str | None = None
     if declared is None or spec.node_id not in declared:
         reason = DELEGATION_NOT_DECLARED
@@ -72,14 +72,14 @@ async def delegate_run(
                 attributes={PARENT_RUN_ATTRIBUTE: ctx.run_id},
                 delegated=True,
             ) as child:
-                child._run.delegations.depth = state.depth + 1
-                child._call_scopes = ctx._call_scopes
+                run_scope_of(child).delegations.depth = state.depth + 1
+                child._share_call_scopes(ctx)
                 tracker = runtime_of(ctx).tracker
-                tracker.observe(child._run.key, tracker.current(ctx._run.key))
+                tracker.observe(run_scope_of(child).key, tracker.current(run_scope_of(ctx).key))
                 try:
                     result = await agent(child, *args, **kwargs)
                 finally:
-                    tracker.observe(ctx._run.key, tracker.current(child._run.key))
+                    tracker.observe(run_scope_of(ctx).key, tracker.current(run_scope_of(child).key))
     except BaseException as error:
         await scoped._audit_failed(error, attributes=attributes, **unit)
         raise

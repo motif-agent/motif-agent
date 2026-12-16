@@ -143,6 +143,18 @@ def own_path_problems(path: Path) -> Iterator[str]:
         yield f"{relative(path)}:{line}: write the module path as {{MODULE}}, not as text"
 
 
+def module_constant_problems(path: Path) -> Iterator[str]:
+    own = motif_relative(path.resolve(), ROOT)
+    if own is None:
+        return
+    expected = own.removeprefix("agent/")
+    for statement, targets, value in assignments(ast.parse(path.read_text(encoding="utf-8"))):
+        named = any(isinstance(target, ast.Name) and target.id == "MODULE" for target in targets)
+        if not named or not isinstance(value, ast.Constant) or value.value == expected:
+            continue
+        yield f"{relative(path)}:{statement.lineno}: MODULE is {value.value!r}, not {expected!r}"
+
+
 def constant_values(tree: ast.Module) -> set[int]:
     found: set[int] = set()
     for _, targets, value in assignments(tree):
@@ -372,6 +384,7 @@ def problems() -> list[str]:
         found += mutable_problems(path)
         found += message_problems(path, known)
         found += own_path_problems(path)
+        found += module_constant_problems(path)
         found += path_literal_problems(path, known)
         found += exports_problems(path)
         found += token_problems(path)

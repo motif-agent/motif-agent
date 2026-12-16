@@ -124,6 +124,17 @@ def test_a_module_writes_its_own_path_through_module(rooted: Path) -> None:
     assert list(checker.own_path_problems(named)) == []
 
 
+def test_the_module_constant_names_its_own_file(rooted: Path) -> None:
+    right = write(rooted, "src/motif/agent/ext/x.py", 'MODULE = "ext/x.py"\n')
+    wrong = write(rooted, "src/motif/agent/ext/_y.py", 'MODULE = "ext/x.py"\n')
+    pack = write(
+        rooted, "packs/integration/demo/src/motif/packs/demo/h.py", 'MODULE = "packs/demo/h.py"\n'
+    )
+    assert list(checker.module_constant_problems(right)) == []
+    assert list(checker.module_constant_problems(pack)) == []
+    assert "not 'ext/_y.py'" in next(iter(checker.module_constant_problems(wrong)))
+
+
 def test_a_noqa_in_the_core_or_a_pack_gives_its_reason(rooted: Path) -> None:
     bare = write(rooted, "src/motif/agent/ext/x.py", "except Exception:  # noqa: BLE001\n")
     told = write(rooted, "src/motif/agent/ext/y.py", "except Exception:  # noqa: BLE001 -- why\n")

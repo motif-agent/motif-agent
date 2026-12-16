@@ -1,7 +1,6 @@
-from collections import OrderedDict
-from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
 from types import MappingProxyType
+from weakref import WeakValueDictionary
 
 from motif.agent.core.assurance.receipt import Receipt
 from motif.agent.core.assurance.release import ReleaseResult
@@ -9,7 +8,6 @@ from motif.agent.core.assurance.release import ReleaseResult
 MODULE = "sdk/execution/scopes.py"
 
 AGENT_UNIT_ATTRIBUTES = MappingProxyType({"unit": "agent"})
-RECENT_LIMIT = 1024
 
 
 class ReceiptShelf:
@@ -32,26 +30,17 @@ class ReceiptShelf:
             del self._subjects[receipt.subject_digest]
 
 
-class Recent:
-    """The last ``RECENT_LIMIT`` values added, matched by ``key`` (the value itself by default)."""
+class WithheldResults:
+    """Withheld results this run decided, matched by identity while the caller still holds them."""
 
-    def __init__(self, *, key: Callable[[object], Hashable] | None = None) -> None:
-        self._key = key
-        self._values: OrderedDict[Hashable, object] = OrderedDict()
+    def __init__(self) -> None:
+        self._results: WeakValueDictionary[int, ReleaseResult] = WeakValueDictionary()
 
-    def _key_of(self, value: object) -> Hashable:
-        return value if self._key is None else self._key(value)
+    def add(self, result: ReleaseResult) -> None:
+        self._results[id(result)] = result
 
-    def add(self, value: object) -> None:
-        key = self._key_of(value)
-        # Why: holding the value keeps an id() key from being reused while it is remembered.
-        self._values[key] = value
-        self._values.move_to_end(key)
-        while len(self._values) > RECENT_LIMIT:
-            self._values.popitem(last=False)
-
-    def __contains__(self, value: object) -> bool:
-        return self._key_of(value) in self._values
+    def __contains__(self, result: object) -> bool:
+        return self._results.get(id(result)) is result
 
 
 @dataclass
@@ -64,12 +53,12 @@ class InvocationScope:
     issued: ReceiptShelf = field(default_factory=ReceiptShelf)
     adopted: ReceiptShelf = field(default_factory=ReceiptShelf)
     stale: ReceiptShelf = field(default_factory=ReceiptShelf)
-    released: Recent = field(default_factory=Recent)
+    released: set[str] = field(default_factory=set)
 
 
 __all__ = [
     "AGENT_UNIT_ATTRIBUTES",
     "InvocationScope",
     "ReceiptShelf",
-    "Recent",
+    "WithheldResults",
 ]

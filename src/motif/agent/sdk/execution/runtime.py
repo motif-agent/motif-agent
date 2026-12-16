@@ -108,6 +108,8 @@ def _require_profile(profile: object) -> None:
 
 
 class Runtime:
+    """Made by Runtime.local, Runtime.development or App; the constructor is internal."""
+
     _http_providers: Mapping[str, Any] = MappingProxyType({})
     _closed = False
     _released = False
@@ -116,7 +118,8 @@ class Runtime:
     _journal_closed = False
     _journal_recovered = False
 
-    def __init__(self, parts: RuntimeParts) -> None:
+    def __init__(self, _parts: RuntimeParts, /) -> None:
+        parts = _parts
         settings, assembly, limits = parts.settings, parts.assembly, parts.limits
         _require_profile(parts.profile)
         self.profile = parts.profile

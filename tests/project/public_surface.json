@@ -2720,7 +2720,7 @@
    "kwargs:var_keyword"
   ],
   "Runtime": [
-   "parts:positional_or_keyword"
+   "_parts:positional_only"
   ],
   "RuntimeClosed": "callable",
   "RuntimeHealth": [

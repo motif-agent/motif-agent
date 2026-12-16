@@ -1,5 +1,6 @@
 import threading
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from enum import StrEnum
 from functools import partial
 from typing import Any, Protocol, assert_never
@@ -93,6 +94,36 @@ def _label_of(bundle: PolicyBundle | None, *, revoked: bool) -> str:
 BundleValidator = Callable[[PolicyBundle], str | None]
 
 
+@dataclass(frozen=True)
+class PolicyView:
+    """The holder's bundle, phase and version label, read together under one lock."""
+
+    label: str
+    phase: BundlePhase
+    bundle: PolicyBundle | None
+
+    def denial_reason(self, route: Route) -> str | None:
+        bundle, phase = self.bundle, self.phase
+        if bundle is None:
+            return RefusalReason.NO_POLICY_BUNDLE
+        if phase is BundlePhase.REVOKED:
+            return RefusalReason.BUNDLE_REVOKED
+        if phase is BundlePhase.EXPIRED:
+            return RefusalReason.BUNDLE_EXPIRED
+        if phase is BundlePhase.DEGRADED:
+            if bundle.risk_of(route) is RiskTier.HIGH:
+                return RefusalReason.BUNDLE_STALE_HIGH_RISK
+            return None
+        if phase is BundlePhase.FRESH or phase is BundlePhase.NONE:
+            return None
+        assert_never(phase)
+
+    def effective_policy(self) -> EffectivePolicy | None:
+        if self.bundle is None or self.phase not in IN_FORCE_PHASES:
+            return None
+        return self.bundle.effective_policy()
+
+
 def _require_recordable(bundle_id: object, version: object) -> None:
     """Refuse a revocation the state log could not hold, before it is in force anywhere."""
     if not is_count(version):
@@ -177,29 +208,17 @@ class PolicyHolder(DurableStateHolder):
         with self._lock:
             return self._phase()
 
-    def effective_policy(self) -> EffectivePolicy | None:
-        with self._lock:
-            if self._current is None or self._phase() not in IN_FORCE_PHASES:
-                return None
-            return self._current.effective_policy()
-
-    def denial_reason(self, route: Route) -> str | None:
+    def view(self) -> PolicyView:
         with self._lock:
             phase = self._phase()
             bundle = self._current
-        if bundle is None:
-            return RefusalReason.NO_POLICY_BUNDLE
-        if phase is BundlePhase.REVOKED:
-            return RefusalReason.BUNDLE_REVOKED
-        if phase is BundlePhase.EXPIRED:
-            return RefusalReason.BUNDLE_EXPIRED
-        if phase is BundlePhase.DEGRADED:
-            if bundle.risk_of(route) is RiskTier.HIGH:
-                return RefusalReason.BUNDLE_STALE_HIGH_RISK
-            return None
-        if phase is BundlePhase.FRESH or phase is BundlePhase.NONE:
-            return None
-        assert_never(phase)
+        return PolicyView(_label_of(bundle, revoked=phase is BundlePhase.REVOKED), phase, bundle)
+
+    def effective_policy(self) -> EffectivePolicy | None:
+        return self.view().effective_policy()
+
+    def denial_reason(self, route: Route) -> str | None:
+        return self.view().denial_reason(route)
 
     def execution_guard(self, operation: Operation) -> str | None:
         return self.denial_reason(operation.route)
@@ -370,6 +389,7 @@ __all__ = [
     "BundlePhase",
     "BundleValidator",
     "PolicyHolder",
+    "PolicyView",
     "PolicyStateInvalid",
     "PolicyVersionSink",
     "RevocationNotDurable",

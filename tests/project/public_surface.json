@@ -1635,6 +1635,11 @@
    "args:var_positional",
    "kwargs:var_keyword"
   ],
+  "PolicyView": [
+   "label:positional_or_keyword",
+   "phase:positional_or_keyword",
+   "bundle:positional_or_keyword"
+  ],
   "RevocationNotDurable": [],
   "register_execution_guard": [
    "sink:positional_or_keyword",

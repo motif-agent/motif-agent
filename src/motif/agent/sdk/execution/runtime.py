@@ -416,10 +416,10 @@ class Runtime:
         return self._security.release_basis()
 
     def release_state(self, agent_node_id: str | None = None) -> tuple[str, ReleaseBasis]:
-        basis = self._security.release_basis()
+        version, basis = self._security.release_state()
         if self._agent_scope is not None and agent_node_id is not None:
             basis = self._agent_scope.basis_for(agent_node_id)
-        return self.policy_version, basis
+        return self.policy_version if version is None else version, basis
 
     def permission_denial(self, operation: Operation) -> str | None:
         return self._security.permission_denial(operation)

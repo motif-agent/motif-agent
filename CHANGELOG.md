@@ -241,6 +241,7 @@
 ### 기여 환경
 
 - `examples/`에 혼자 실행되는 예제 다섯 개(첫 실행, 기존 답 검증, 근거 없는 답 보류, 도구 실행 통제, 불확실한 결제 복구)와 영어·한국어 안내를 두었습니다. `tests/project/test_project_examples.py`가 예제를 실행해 안내의 출력과 비교합니다.
+- 공개 API 등급(Public, Extension, Experimental, Internal, Deprecated), 0.x 버전 규칙, 지원 중단 절차, 1.0 조건을 `docs/api-stability.md`·`docs/api-stability.ko.md`에 적었습니다.
 - `make setup`, `make test-core`, `make test-sdk`, `make test-pack PACK=<팩>`, `make test-docs`를 더했습니다.
 - 전체 기여 규칙을 `CONTRIBUTING.ko.md`로 옮기고, `CONTRIBUTING.md`에 처음 기여하는 사람을 위한 영어 안내(개발 환경, 특정 테스트 실행, 영역별 검사, 검사 실패 해결, 먼저 논의할 변경)를 두었습니다.
 - `SECURITY.md`(비공개 신고 경로와 처리 기한), `CODE_OF_CONDUCT.md`(Contributor Covenant 2.1), `SUPPORT.md`, `GOVERNANCE.md`, `ROADMAP.md`, Issue·PR 템플릿을 더했습니다.

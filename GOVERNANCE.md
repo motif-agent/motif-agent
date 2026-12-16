@@ -29,6 +29,8 @@ A feature is added to the core only when every answer below is yes; otherwise it
 
 ## Public API and deprecation
 
+The tiers, the version rules and the conditions for 1.0 are in [docs/api-stability.md](docs/api-stability.md).
+
 - Public names are those in each module's `__all__`; `tests/project/public_surface.json` records them. Changing that file is an API change and is called out in the pull request.
 - While Motif is 0.x, a minor release (0.4 → 0.5) may break the public API; every break is listed in [CHANGELOG.md](CHANGELOG.md) with what to use instead. A patch release (0.4.0 → 0.4.1) does not break it.
 - Where a replacement exists, the old name keeps working for at least one minor release and emits a `DeprecationWarning` that names the replacement and the release that removes it.

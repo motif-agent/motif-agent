@@ -399,12 +399,34 @@ async def test_policy_changes_made_synchronously_are_recorded_before_authorizing
     assert inner.events == []
     assert await emitter.aauthorization_guard(an_operation()) is None
     assert [(e.event_type, e.policy_version) for e in inner.events] == [
-        (AuditEventType.POLICY_CHANGED, "v2"),
+        (AuditEventType.POLICY_CHANGED, "v1"),
         (AuditEventType.POLICY_CHANGED, "v2"),
         (AuditEventType.OPERATION_AUTHORIZED, "v2"),
     ]
     assert inner.events[1].attributes == {"previous_policy_version": "v1"}
     assert inner.events[0].timestamp == datetime(2026, 1, 1, tzinfo=UTC)
+    await sink.aclose()
+
+
+async def test_queued_policy_changes_record_the_same_versions_as_the_sync_path() -> None:
+    def versions(events: list[AuditEvent]) -> list[tuple[str | None, dict[str, str]]]:
+        return [
+            (e.policy_version, dict(e.attributes))
+            for e in events
+            if e.event_type is AuditEventType.POLICY_CHANGED
+        ]
+
+    sync_inner = RecordingInner()
+    sync_emitter = an_emitter(sync_inner, closed=True, version="v0")
+    async_inner = RecordingInner()
+    sink = ThreadedAuditSink(async_inner)
+    async_emitter = an_emitter(sink, closed=True, version="v0")
+    for version in ("v1", "v2", "v3"):
+        sync_emitter.set_policy_version(version)
+        async_emitter.set_policy_version(version)
+    assert await async_emitter.aauthorization_guard(an_operation()) is None
+    assert versions(async_inner.events) == versions(sync_inner.events)
+    assert [v for v, _ in versions(async_inner.events)] == ["v1", "v2", "v3"]
     await sink.aclose()
 
 

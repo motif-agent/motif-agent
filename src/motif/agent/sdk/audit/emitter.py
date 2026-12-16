@@ -149,6 +149,7 @@ def _trace_ids(value: object) -> tuple[str, str] | None:
 class _PolicyChange:
     order: int
     previous: str | None
+    version: str
     at: datetime
 
 
@@ -517,7 +518,10 @@ class AuditEmitter:
                 self._policy_changes_queued += 1
                 self._deferred_policy_changes.append(
                     _PolicyChange(
-                        self._policy_changes_queued, self._previous_policy_version, self._clock()
+                        self._policy_changes_queued,
+                        self._previous_policy_version,
+                        policy_version,
+                        self._clock(),
                     )
                 )
             return
@@ -565,7 +569,7 @@ class AuditEmitter:
             _fields(
                 target=POLICY_TARGET,
                 attributes={} if previous is None else {"previous_policy_version": previous},
-                policy_version=self._policy_version,
+                policy_version=change.version,
             ),
             change.at,
         )

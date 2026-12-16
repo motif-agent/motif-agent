@@ -1,0 +1,54 @@
+name: Bug report
+description: Motif did something its documentation says it does not.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Report security vulnerabilities privately as described in SECURITY.md, not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction
+      description: A short script that shows the problem. Leave out API keys and other secrets.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or traceback
+      render: text
+  - type: input
+    id: motif-version
+    attributes:
+      label: Motif version
+      description: Output of `python -m pip show motif-agent`, or the commit.
+    validations:
+      required: true
+  - type: input
+    id: python-version
+    attributes:
+      label: Python version and OS
+      placeholder: Python 3.13, Ubuntu 24.04
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - core (runtime, context, policy, release, audit, effects)
+        - standard blocks
+        - SDK bridge or integration
+        - pack
+        - CLI
+        - documentation
+        - not sure

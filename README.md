@@ -97,4 +97,4 @@ Start with `OutputGate` for existing outputs. Use the run context or a configure
 
 [Star Motif](https://github.com/motif-agent/motif-agent) · [Open an issue](https://github.com/motif-agent/motif-agent/issues) · [Changelog](https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md)
 
-Contributing code? Run `make quality` before opening a pull request.
+Contributing code? Start with [CONTRIBUTING.md](https://github.com/motif-agent/motif-agent/blob/main/CONTRIBUTING.md) and run `make quality` before opening a pull request. Report vulnerabilities privately as described in [SECURITY.md](https://github.com/motif-agent/motif-agent/blob/main/SECURITY.md). Where the project is heading: [ROADMAP.md](https://github.com/motif-agent/motif-agent/blob/main/ROADMAP.md).

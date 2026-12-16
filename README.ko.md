@@ -95,4 +95,4 @@ block None
 
 [Star 누르기](https://github.com/motif-agent/motif-agent) · [이슈 등록](https://github.com/motif-agent/motif-agent/issues) · [변경 기록](https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md)
 
-코드에 기여한다면 PR을 열기 전에 `make quality`를 실행해 주세요.
+코드에 기여한다면 [기여 안내](https://github.com/motif-agent/motif-agent/blob/main/CONTRIBUTING.md)와 [기여 규칙](https://github.com/motif-agent/motif-agent/blob/main/CONTRIBUTING.ko.md)을 읽고, PR을 열기 전에 `make quality`를 실행해 주세요. 보안 문제는 [SECURITY.md](https://github.com/motif-agent/motif-agent/blob/main/SECURITY.md)에 따라 비공개로 알려 주세요. 앞으로의 방향은 [ROADMAP.md](https://github.com/motif-agent/motif-agent/blob/main/ROADMAP.md)에 있습니다.

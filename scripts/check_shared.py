@@ -1,4 +1,4 @@
-"""Link shared pack code into the packs that declare it, and check the links (see CONTRIBUTING)."""
+"""Link shared pack code into the packs that declare it and check it (see CONTRIBUTING.ko.md)."""
 
 import argparse
 import sys

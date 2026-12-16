@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/motif-agent/motif-agent/security/advisories/new
+    about: Report vulnerabilities privately, never in a public issue.
+  - name: Developer guide
+    url: https://motif-agent.github.io/motif-doc/
+    about: Usage questions are often answered in the guide and its Troubleshooting page.

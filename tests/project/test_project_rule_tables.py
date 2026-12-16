@@ -30,7 +30,6 @@ RUFF_SCOPES = {
     "pack tests": "packs/group/name/tests/module.py",
     "scripts": "scripts/module.py",
 }
-BASELINE_CODES = frozenset({"PLR0917", "FBT001"})
 PRINTING_FILES = "- `print`를 쓸 수 있는 코어 파일:"
 CODE = re.compile(r"`([A-Z]+[0-9]*)`")
 
@@ -119,8 +118,6 @@ def core_cell(code: str) -> str:
     excused = core_files_excusing(code)
     if not excused:
         return "○"
-    if code in BASELINE_CODES:
-        return "기준선"
     return f"○(아래 {len(excused)}개 파일 제외)"
 
 

@@ -45,6 +45,6 @@ async def answer(
         ctx.annotate("outcome", "abstained")
         return Answer(None, ())
     request = answer_request(prompt or ANSWER_PROMPT, question, documents, parameters or {})
-    answered = await answer_by_model(ctx, model, request, documents, attempts)
+    answered = await answer_by_model(ctx, model, request, documents, attempts=attempts)
     ctx.annotate("outcome", "abstained" if answered.abstained else "answered")
     return answered

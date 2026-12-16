@@ -185,7 +185,7 @@ def _fact_finding(fact: CallFact, configuration: AnalysisConfiguration) -> Findi
     return None
 
 
-def _release_findings(facts: AgentFacts, requires_release: bool) -> list[Finding]:
+def _release_findings(facts: AgentFacts, *, requires_release: bool) -> list[Finding]:
     releases = [fact for fact in facts.facts if fact.kind is FactKind.RELEASE and fact.awaited]
     if releases:
         return [
@@ -284,7 +284,7 @@ def check(
         finding = _fact_finding(fact, configuration)
         if finding is not None:
             findings.append(finding)
-    findings.extend(_release_findings(facts, requires_release))
+    findings.extend(_release_findings(facts, requires_release=requires_release))
     findings.extend(_required_dimension_findings(facts, configuration))
     return AnalysisReport(facts.agent_name, tuple(findings), ANALYSIS_ASSUMPTIONS)
 

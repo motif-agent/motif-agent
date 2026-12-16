@@ -977,7 +977,7 @@ class SecurityAssembly:
             config.principal_directory,
             config.purposes,
             config.allowed_delegations,
-            config.delegation_proofs,
+            delegation_proofs=config.delegation_proofs,
         )
         return FailClosedRule("permission_rule", permission)
 

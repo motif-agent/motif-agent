@@ -36,7 +36,7 @@ def _is_provider(value: object) -> bool:
     return callable(getattr(value, "get_tracer", None))
 
 
-def _default_path(audit_path: Path | None, audit_given: bool) -> Path | None:
+def _default_path(audit_path: Path | None, *, audit_given: bool) -> Path | None:
     if audit_path is not None:
         return audit_path.parent / SPAN_FILE_NAME
     return Path(FALLBACK_SPAN_PATH) if audit_given else None
@@ -85,7 +85,7 @@ def development_trace(
             )
         return TraceSetup()
     if trace is True:
-        default = _default_path(audit_path, audit_given)
+        default = _default_path(audit_path, audit_given=audit_given)
         return TraceSetup() if default is None else _file_bridge(default)
     if isinstance(trace, str | os.PathLike):
         return _file_bridge(Path(trace))

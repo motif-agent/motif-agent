@@ -74,13 +74,15 @@ async def resolve_by_model(
     model: ModelProvider,
     expression: str,
     today: date,
-    prompt: str | None,
     *,
+    prompt: str | None,
     attempts: int,
 ) -> date | None:
     reference = {"today": today.isoformat(), "weekday": today.weekday()}
     request = ModelRequest(prompt or RESOLVE_PROMPT, expression, reference, DATE_SCHEMA)
-    return await read_within_attempts(ctx, model, request, answered_date, (DateInvalid,), attempts)
+    return await read_within_attempts(
+        ctx, model, request, answered_date, rejections=(DateInvalid,), attempts=attempts
+    )
 
 
 def require_rules(value: DateRules) -> None:

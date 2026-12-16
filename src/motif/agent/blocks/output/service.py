@@ -44,13 +44,13 @@ def rejecting_parse[T](parse: Parse[T]) -> Parse[T]:
 
 
 async def parsed_response[T](
-    ctx: Context, model: ModelProvider, request: ModelRequest, parse: Parse[T], attempts: int
+    ctx: Context, model: ModelProvider, request: ModelRequest, parse: Parse[T], *, attempts: int
 ) -> T:
     """Only the parse step is guarded; an error from the model call itself propagates."""
     read = rejecting_parse(parse)
     try:
         return await read_within_attempts(
-            ctx, model, request, read, (StructuredOutputInvalid,), attempts
+            ctx, model, request, read, rejections=(StructuredOutputInvalid,), attempts=attempts
         )
     except ModelResponseInvalid as error:
         raise StructuredOutputInvalid(

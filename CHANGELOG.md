@@ -8,6 +8,7 @@
 
 - 직접 만든 효과 저널은 `durable = True` 또는 `False`를 선언해야 합니다. 선언하지 않은 저널은 런타임을 만들 때 `SecurityConfigurationError`(`effect_journal: ... must declare durable`)입니다. 전에는 선언이 없으면 재시작해도 남는 저널로 보았습니다. `is_volatile`도 `durable = True`가 아니면 휘발성으로 봅니다.
 - `Runtime`의 생성자는 내부용입니다. `Runtime.local`이 조립한 `RuntimeParts` 하나를 위치 전용 인자 `_parts`로 받습니다. 전에는 kernel, tracker, issuer 같은 내부 부품 25개를 키워드 인자로 받았습니다. 런타임은 `Runtime.local`이나 `Runtime.development`(또는 `App`)로 만듭니다.
+- `PermissionRule`의 `delegation_proofs`, `ReceiptIssuer`의 `ttl`·`policy_version`·`qualified`, `TraceExchange.record_exchange`의 `failure`는 키워드 전용입니다. 코어 함수 전체가 위치 인자 4개 이하, bool 위치 인자 없음 규칙을 지키고, 이를 위해 내부 함수(블록 서비스, 분석기, 감사 span, 백엔드)의 뒤쪽 인자도 키워드 전용이 되었습니다.
 - 내부 함수 `require_part`의 `what`, `run_parallel`의 `limit`, `Runtime.release_state`의 `agent_node_id`, `Runtime.issue_receipt`의 `run_id`는 키워드 전용입니다.
 - 팩은 더 이상 별도 배포본이 아닙니다. 모든 팩이 `motif-agent` wheel 하나에 들어 있고 `motif-pack-*` 배포본은 PyPI에 올리지 않습니다. `motif-agent[ko]`, `motif-agent[pdf]`, `motif-agent[all]` 같은 extra는 그대로이며, 이제 그 팩에 필요한 서드파티 의존성만 설치합니다(`pdf`는 `pypdf[crypto]`, `integration` 팩은 `httpx2`, 나머지는 없음). 코어만 설치해도 모든 팩이 `motif-agent pack list`에 나오고, `pypdf` 없이 `motif.packs.pdf`를 import하면 `pip install 'motif-agent[pdf]'`를, `httpx2` 없이 `dart`·`ecos`·`kosis`·`business` 팩의 도구를 불러오면 그 팩의 extra를 안내하는 `ModuleNotFoundError`가 납니다.
 - `zh`·`en`의 `period.parse`는 어림 표현(`约一年`, `about 3 days`)을 `ValueError`로 거부합니다. 전에는 정확한 기간으로 돌려줬습니다(`ko`는 이미 거부).
@@ -291,7 +292,7 @@
 - `SECURITY.md`(비공개 신고 경로와 처리 기한), `CODE_OF_CONDUCT.md`(Contributor Covenant 2.1), `SUPPORT.md`, `GOVERNANCE.md`, `ROADMAP.md`, Issue·PR 템플릿을 더했습니다.
 - `CONTRIBUTING.ko.md` 맨 앞에 16개 상위 원칙(구조·상태·계약·변경)과 규칙을 더하거나 바꾸는 기준을 두고, 원칙마다 강제 수단을 적었습니다. 변경의 폐쇄성, 동적 속성 접근, 설정과 플래그, 영속 형식, 상태 스냅샷, 자원 생명주기, 캐시와 판정 근거 규칙을 더했습니다. 함수 길이·인자 수·튜플 길이·숫자 리터럴은 리뷰 신호로 바꾸고, 오류 테스트는 오류 계약에 따라, `float` 수치 계산은 허용 오차로 비교하도록 했습니다.
 - `check_shape`의 `MOT103`은 함수 본문의 모든 숫자(0, 1, 2, 10, 100 밖) 대신, 이름이 정책을 뜻하는 매개변수 기본값과 키워드 인자(`retries=3`, `timeout=30`)의 숫자만 막습니다. `MOT102`는 팩 공개 함수가 종류가 다른 값 3개 이상을 튜플로 돌려줄 때만 막고, 같은 모듈의 타입 별칭을 풀어서 봅니다(`tuple[int, int, int]`은 통과, 별칭으로 감싼 `tuple[str, int, bool]`은 실패). 안쪽 함수의 위반을 바깥 함수에서 한 번 더 보고하던 문제를 고쳤습니다.
-- 코어의 `PLR0917`·`FBT001` 파일별 기준선에 위반 개수를 기록합니다(`tests/project/ruff_baseline.json`). 기준선 파일에 새 위반을 더하면 `test_project_ruff_baseline.py`가 실패합니다. 전에는 위반이 사라진 파일만 찾았습니다.
+- 코어의 `PLR0917`·`FBT001` 파일별 기준선을 없앴습니다. 코어의 모든 파일이 두 규칙을 바로 지키고, 기준선 기록(`ruff_baseline.json`)과 그 시험도 지웠습니다.
 
 ## 0.3.0 - 2026-12-09
 

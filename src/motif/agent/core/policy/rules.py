@@ -22,6 +22,7 @@ class BundlePermissionRule:
         directory: PrincipalDirectory,
         purposes: Mapping[str, ServicePurpose],
         allowed_delegations: AllowedDelegations | None = None,
+        *,
         delegation_proofs: DelegationProofVerifier | None = None,
     ) -> None:
         self._holder = holder
@@ -39,7 +40,7 @@ class BundlePermissionRule:
             self._purposes,
             policy,
             self._allowed_delegations,
-            self._delegation_proofs,
+            delegation_proofs=self._delegation_proofs,
         )
         return rule(operation)
 

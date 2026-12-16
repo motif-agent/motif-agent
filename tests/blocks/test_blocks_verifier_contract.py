@@ -54,7 +54,7 @@ JUDGE = ModelProvider("judge", never_completes)
 MASTER = MasterProvider("drugs", never_looks_up)
 LEFT = [{"id": 1, "amount": "1.00"}, {"id": 2, "amount": "2.00"}]
 RIGHT = [{"id": 1, "amount": "1.00"}, {"id": 3, "amount": "3.00"}]
-RECONCILED = json_value(reconciled(LEFT, RIGHT, ("id",), None, {}))
+RECONCILED = json_value(reconciled(LEFT, RIGHT, ("id",), None, tolerances={}))
 POLICY = SqlPolicy(frozenset({"orders"}), dialect="sqlite", maximum_limit=100)
 
 

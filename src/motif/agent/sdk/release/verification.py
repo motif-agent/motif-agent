@@ -99,6 +99,7 @@ def uncovered_verifiers(
     policy: ReleasePolicy,
     evidence: Sequence[Snapshot],
     own: Collection[Receipt],
+    *,
     adopted: Collection[Receipt],
 ) -> list[Verifier]:
     context = context_digest_of(evidence)

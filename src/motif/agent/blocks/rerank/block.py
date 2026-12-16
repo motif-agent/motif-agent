@@ -61,8 +61,8 @@ async def rerank(
             provider,
             request,
             lambda response: ranked_documents(documents, response, limit),
-            (RerankResponseInvalid,),
-            attempts,
+            rejections=(RerankResponseInvalid,),
+            attempts=attempts,
         )
     response = await rank_documents(ctx, provider, RerankRequest(query, tuple(documents)))
     return ranked_documents(documents, response, limit)

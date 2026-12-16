@@ -241,6 +241,7 @@ class AuditEmitter:
         run_id: str,
         operation_id: str | None,
         parent_operation_id: str | None,
+        *,
         fields: Mapping[str, Any],
         at: datetime | None = None,
     ) -> AuditEvent:
@@ -287,13 +288,13 @@ class AuditEmitter:
                 "the awaited path records to it"
             )
         if event_type is not AuditEventType.POLICY_CHANGED:
-            self._require_policy_recorded(event_type, self._policy_recorded())
+            self._require_policy_recorded(event_type, recorded=self._policy_recorded())
         event = self._event(
             event_type,
             run_id,
             operation_id,
             parent_operation_id,
-            _fields(
+            fields=_fields(
                 agent_id=agent_id,
                 principal_id=principal_id,
                 node_id=node_id,
@@ -326,13 +327,13 @@ class AuditEmitter:
         policy_version: str | None = None,
     ) -> None:
         if event_type is not AuditEventType.POLICY_CHANGED:
-            self._require_policy_recorded(event_type, await self._apolicy_recorded())
+            self._require_policy_recorded(event_type, recorded=await self._apolicy_recorded())
         event = self._event(
             event_type,
             run_id,
             operation_id,
             parent_operation_id,
-            _fields(
+            fields=_fields(
                 agent_id=agent_id,
                 principal_id=principal_id,
                 node_id=node_id,
@@ -347,7 +348,7 @@ class AuditEmitter:
         with self._observed(event):
             await self._aappend(event)
 
-    def _require_policy_recorded(self, event_type: AuditEventType, recorded: bool) -> None:
+    def _require_policy_recorded(self, event_type: AuditEventType, *, recorded: bool) -> None:
         if self._fail_closed and not recorded:
             raise AuditWriteFailed(
                 f"{MODULE}: append: the policy change before {event_type} was not recorded"
@@ -447,7 +448,9 @@ class AuditEmitter:
         if not isinstance(link, TraceExchange):
             return
         try:
-            link.record_exchange(current.run_id, current.operation_id, request, response, failure)
+            link.record_exchange(
+                current.run_id, current.operation_id, request, response, failure=failure
+            )
         except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
             self._failures.record(EXCHANGE_SITE, subject_of(link), error)
 
@@ -557,12 +560,12 @@ class AuditEmitter:
             RUNTIME_RUN_ID,
             None,
             None,
-            _fields(
+            fields=_fields(
                 target=POLICY_TARGET,
                 attributes={} if previous is None else {"previous_policy_version": previous},
                 policy_version=change.version,
             ),
-            change.at,
+            at=change.at,
         )
 
     def _take_policy_change(self) -> _PolicyChange | None:

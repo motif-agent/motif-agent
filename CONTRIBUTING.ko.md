@@ -36,7 +36,7 @@ PR을 열기 전에 `make quality`를 실행합니다. 팩을 바꿨다면 `uv r
 | C3 | 공개 API와 영속 데이터의 호환성을 지킵니다. | 공개 API 스냅샷 [CI], 이전 버전 데이터 fixture [CI] | 3, 4 |
 | C4 | 실패·취소·시간 초과·상한 도달은 정해진 뜻을 가집니다. | 오류 계약과 상태 테스트 | 5, 6, 7 |
 | D1 | 핵심 불변조건은 실행되는 테스트로 지킵니다. | pytest, 속성 기반·상태 모델 테스트 | 11 |
-| D2 | 새 변경은 기존 예외에 기대어 위반을 늘리지 못합니다. | 줄 단위 `noqa`와 사유 [CI], 파일별 기준선의 위반 개수 [CI], 쓰이지 않는 예외 보고 [CI] | 10, 14.2 |
+| D2 | 새 변경은 기존 예외에 기대어 위반을 늘리지 못합니다. | 줄 단위 `noqa`와 사유 [CI], 쓰이지 않는 예외 보고 [CI] | 10, 14.2 |
 | D3 | 새 의존성·추상화·설정은 실제 요구와 유지 비용에 근거합니다. | 의존성 기준 [CI], ADR, 리뷰 | 4, 8 |
 | D4 | 변경으로 쓰이지 않게 된 코드·설정·검사·문서는 같은 변경에서 지웁니다. | vulture·`RUF100` [CI], 쓰이지 않는 예외 보고 [CI] | 10 |
 
@@ -249,8 +249,8 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - 처리 대상은 위치 인자로, 옵션은 키워드 전용 인자(`*` 뒤)로 받습니다.
   - 기본값이 있는 인자는 키워드 전용입니다. 팩은 [CI] `MOT101`, 코어는 리뷰로 봅니다(bool은 `FBT002`가 코어에도 적용).
-  - bool 인자는 키워드 전용입니다 [CI] `FBT001`·`FBT002`. 코어의 `FBT001`은 `pyproject.toml`의 파일별 기준선까지만 허용합니다.
-  - 위치 인자는 `ctx`를 포함해 4개 이하입니다 [CI] `PLR0917`(코어는 파일별 기준선).
+  - bool 인자는 키워드 전용입니다 [CI] `FBT001`·`FBT002`.
+  - 위치 인자는 `ctx`를 포함해 4개 이하입니다 [CI] `PLR0917`.
   - 인자는 모두 6개 이하가 기준이고 팩은 [CI] `PLR0913`이 봅니다. 외부 API의 요청 구조를 그대로 옮기는 integration 어댑터(`encode`, `fetch`)는 `# noqa: PLR0913 -- 사유`로 넘길 수 있습니다. 코어의 조립 함수(`Runtime.local` 등)는 리뷰로 봅니다.
   - 인자를 줄이려고 설정 객체를 만들지 않습니다. 함께 바뀌고 함께 검사되는 값만 하나로 묶습니다. 서로 관련 없는 인자를 객체 하나에 넣어도 복잡성은 그대로입니다.
 - 위치 전용 `/`는 함수를 받는 데코레이터와 래퍼(`ctx.delegate`, `run`/`arun`)에만 씁니다.
@@ -504,7 +504,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
   - `Makefile`은 있는 폴더만 넘기고(`SOURCES`), 검사 스크립트는 코어나 팩이 없으면 그 쪽 규칙을 건너뜁니다(예: `check_shape`의 코어 기준선, `check_shared`).
   - 실제 팩을 데이터로 쓰는 저장소 테스트는 `packs/`가 없으면, 코어 소스를 데이터로 쓰는 테스트는 `src/`가 없으면 건너뜁니다. API 스냅샷은 소스가 있는 이름공간만 봅니다.
   - ruff는 설치된 쪽도 우리 코드로 보도록 `motif`를 first-party로 둡니다.
-  - 코어 전용: `scripts/bench_*`, `scripts/eval_recipes.py`, `test_project_data_compatibility.py`, `test_project_quick_start.py`, `test_project_readme_examples.py`, `test_project_docs_recipes.py`, `test_project_ruff_baseline.py`. 팩 전용: `scripts/test_pack.py`, `scripts/new_pack.py`, `scripts/check_shared.py`, `docs/packs*.md`. 나머지 검사 스크립트와 그 테스트는 양쪽이 함께 씁니다.
+  - 코어 전용: `scripts/bench_*`, `scripts/eval_recipes.py`, `test_project_data_compatibility.py`, `test_project_quick_start.py`, `test_project_readme_examples.py`, `test_project_docs_recipes.py`. 팩 전용: `scripts/test_pack.py`, `scripts/new_pack.py`, `scripts/check_shared.py`, `docs/packs*.md`. 나머지 검사 스크립트와 그 테스트는 양쪽이 함께 씁니다.
   - 아직 한쪽에 묶인 것: 배포 검사(`check_dist.py`, `test_project_packaging.py`)는 `motif-agent` 배포본 하나를 전제로 합니다.
 - 이 저장소 밖의 팩은 자기 배포본을 만들고 `motif-agent>=V,<다음 메이저`처럼 범위로 의존합니다.
 
@@ -610,7 +610,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 
 | CI 작업(`.github/workflows/ci.yml`) | 언제 | 하는 일 |
 |---|---|---|
-| `checks` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `uv lock --check`(`uv.lock`이 `pyproject.toml`과 맞는지), `uv sync --frozen` 후 `make quality`. 전체 이력을 받고 `MOTIF_RUFF_BASELINE_BASE=origin/main`을 두어 ruff 기준선을 `main`과 비교합니다(14.2절) |
+| `checks` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `uv lock --check`(`uv.lock`이 `pyproject.toml`과 맞는지), `uv sync --frozen` 후 `make quality`. |
 | `wording` | PR만 | PR의 커밋 메시지(`origin/<base>..HEAD`)와 PR 제목·설명에 `check_wording.py` |
 | `postgres` | 모든 PR, `main` push | Postgres 16 서비스에서 `test_ext_effects_postgres_live.py`, `test_ext_journal_contract_postgres.py`(Python 3.12, 3.13, 3.14) |
 | `audit` | 모든 PR, `main` push | `uv export`로 잠긴 서드파티 의존성 전체(모든 extra와 그룹)를 뽑아 `pip-audit --strict`로 알려진 취약점을 검사. 우리 저장소의 `motif-viewer`(git 소스)는 버전으로 조회할 수 없어 뺍니다 |
@@ -643,13 +643,13 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `C90` | 순환 복잡도 10 이하 | ○ | ○ | - | - |
 | `PLR0912` | 분기 12개 이하 | ○ | ○ | - | - |
 | `PLR0913` | 인자 6개 이하 | - | ○ | - | - |
-| `PLR0917` | 위치 인자 4개 이하 | 기준선 | ○ | - | - |
-| `FBT001` | bool 위치 인자 금지 | 기준선 | ○ | - | - |
+| `PLR0917` | 위치 인자 4개 이하 | ○ | ○ | - | - |
+| `FBT001` | bool 위치 인자 금지 | ○ | ○ | - | - |
 | `FBT002` | bool 기본값 위치 인자 금지 | ○ | ○ | - | - |
 | `PLC2401`, `PLC2403` | ASCII 이름, ASCII import 이름 | ○ | ○ | ○ | ○ |
 | `RUF100` | 쓰이지 않는 `noqa` 금지 | ○ | ○ | 팩 tests만 ○ | - |
 
-- **기준선**: 코어의 `PLR0917`, `FBT001`은 지금 위반이 있는 파일(`pyproject.toml`의 `per-file-ignores` 목록)에만 파일 단위 예외를 두고, 새 파일에는 바로 적용합니다. 파일 단위 예외에 새 위반이 묻히지 않도록 파일·규칙마다 위반 개수를 `tests/project/ruff_baseline.json`에 적어 둡니다. `tests/project/test_project_ruff_baseline.py`는 개수가 늘면 실패하고(D2), 줄어도 실패해 기록을 낮추게 합니다(`MOTIF_UPDATE_RUFF_BASELINE=1`로 다시 적고, 0이 된 파일은 `per-file-ignores`에서 지웁니다). 목록의 파일과 기록의 파일이 다르면 역시 실패합니다. 기준선은 줄어들기만 합니다. `MOTIF_RUFF_BASELINE_BASE`에 리비전(CI는 `origin/main`)을 주면 그 리비전의 `ruff_baseline.json`에 없는 파일·규칙 쌍이 기록에 생길 때 실패합니다. 변수가 없으면 이 비교는 건너뜁니다. `PLR0913`(인자 6개)은 코어의 조립 함수(`Runtime.local` 등)가 키워드 인자를 많이 받는 설계라 팩에만 적용합니다.
+- `PLR0913`(인자 6개)은 코어의 조립 함수(`Runtime.local` 등)가 키워드 인자를 많이 받는 설계라 팩에만 적용합니다.
 - `print`를 쓸 수 있는 코어 파일: `cli/commands.py`, `app/application.py`, `app/trace.py`, `core/runs/forking.py`.
 - `external = ["MOT"]`: `check_shape`의 `# noqa: MOTnnn`을 ruff가 모르는 코드로 보고하지 않습니다.
 
@@ -833,7 +833,6 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 | `test_project_docs_packs.py` | `docs/packs*.md`의 이름이 모두 있고, 주석에 적은 값 15개가 실제 결과와 같음. 두 언어의 코드가 같음 |
 | `test_project_bench_recipes.py` | 레시피가 그 블록을 직접 쓴 코드와 같은 호출을 함. `json_value`의 dataclass 필드 캐시가 `MAX_CACHED_CLASSES`를 넘지 않음 |
 | `test_project_bench_verification.py` | 두 검증 벤치마크의 `failures()`가 잘못 공개·차단, 남은 작업만 실패로 보고 속도는 보지 않음 |
-| `test_project_ruff_baseline.py` | 코어의 `PLR0917`·`FBT001` 기준선 파일마다 위반 개수가 `ruff_baseline.json`과 정확히 같음(늘면 기존 예외 편승, 줄면 기록 갱신). 기록과 `per-file-ignores` 목록의 파일이 같음. `MOTIF_RUFF_BASELINE_BASE`가 있으면 그 리비전의 기록에 없는 파일·규칙 쌍이 없음 |
 | `test_project_rule_tables.py` | 14.4–14.11절의 규칙표가 각 검사 스크립트의 `--table` 출력과 같고 규칙 코드가 겹치지 않음. 14.2절 ruff 표가 `select`의 규칙을 모두 담고, 범위 칸이 `per-file-ignores`와 맞으며, `ignore`의 규칙과 `print`를 쓸 수 있는 코어 파일을 적음 |
 | `test_project_eval_recipes.py` | 평가 도구가 기준 답에 만점, 침묵하는 모델에 0점을 줌 |
 | `test_project_check_*.py`, `test_project_set_version.py`, `test_project_new_pack.py`, `test_project_test_pack.py` | 각 검사 스크립트의 규칙과, 저장소 자체가 모든 검사를 통과함 |

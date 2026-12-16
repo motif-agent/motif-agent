@@ -242,9 +242,9 @@ def receipt_services(
         signer,
         authority,
         clock,
-        RECEIPT_TTL,
-        policy_version,
-        qualified,
+        ttl=RECEIPT_TTL,
+        policy_version=policy_version,
+        qualified=qualified,
         diagnostic_records=diagnostic_records,
         evidence_blind=evidence_blind,
     )

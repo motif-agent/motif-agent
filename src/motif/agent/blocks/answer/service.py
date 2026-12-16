@@ -150,6 +150,7 @@ async def answer_by_model(
     model: ModelProvider,
     request: ModelRequest,
     documents: Sequence[Document],
+    *,
     attempts: int,
 ) -> Answer:
     comparable = comparable_documents({document.id: document.text for document in documents})
@@ -158,6 +159,6 @@ async def answer_by_model(
         model,
         request,
         lambda response: answer_of(response, comparable),
-        (AnswerInvalid,),
-        attempts,
+        rejections=(AnswerInvalid,),
+        attempts=attempts,
     )

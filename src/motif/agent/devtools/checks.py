@@ -57,8 +57,8 @@ def runtime_warnings(runtime: "Runtime") -> tuple[str, ...]:
 def evaluate(
     report: SecurityReport,
     required: SecurityPosture | None,
-    forbid_development: bool,
     *,
+    forbid_development: bool,
     location: str,
     warnings: Sequence[str] = (),
 ) -> CheckOutcome:

@@ -142,6 +142,7 @@ def _wrap_agent[**P, R](
     requires: tuple[str, ...],
     description: str | None,
     calls: frozenset[Route] | None = None,
+    *,
     calls_agents: frozenset[str] | None = None,
     delegates_to: frozenset[str] | None = None,
 ) -> ContextFunction[P, R]:
@@ -225,7 +226,12 @@ def agent[**P, R](
     delegable_agents = declared_agents(delegates_to, "delegates_to")
     if function is not None:
         return _wrap_agent(
-            function, required, description, scope, callable_agents, delegable_agents
+            function,
+            required,
+            description,
+            scope,
+            calls_agents=callable_agents,
+            delegates_to=delegable_agents,
         )
     return functools.partial(
         _wrap_agent,
@@ -307,6 +313,7 @@ def _wrap_block[**P, R](
     grants: tuple[str, ...],
     role: str | None,
     description: str | None,
+    *,
     calls: frozenset[Route] | None = None,
     settings: Iterable[Setting[Any]] = (),
 ) -> ContextFunction[P, R]:
@@ -392,7 +399,7 @@ def block[**P, R](
     scope = _call_scope(calls)
     declared = tuple(settings)
     if function is not None:
-        return _wrap_block(function, granted, role, description, scope, declared)
+        return _wrap_block(function, granted, role, description, calls=scope, settings=declared)
     return functools.partial(
         _wrap_block,
         grants=granted,
@@ -635,8 +642,8 @@ class FunctionVerifier:
         dimension: str,
         verifier_id: str,
         version: str,
-        description: str | None = None,
         *,
+        description: str | None = None,
         mediated: bool | None = None,
         needs_evidence: bool = False,
         uses_evidence: bool = True,
@@ -650,7 +657,7 @@ class FunctionVerifier:
         self.verifier_id = verifier_id
         self.verifier_version = version
         self.dimension_id = dimension
-        self.mediated = is_mediated(function, mediated)
+        self.mediated = is_mediated(function, declared=mediated)
         self.needs_evidence = needs_evidence
         self.uses_evidence = uses_evidence
         self._function = function
@@ -700,7 +707,7 @@ def verifier(
             dimension,
             verifier_id or function.__name__,
             version,
-            description,
+            description=description,
             mediated=mediated,
             needs_evidence=needs_evidence,
             uses_evidence=uses_evidence,

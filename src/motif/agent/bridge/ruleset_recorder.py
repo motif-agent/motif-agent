@@ -168,7 +168,9 @@ class RuleRecorder:
         for method, path in sorted(paths):
             exported, pattern = _generalized(path, wholes, segments)
             group = (method, pattern, exported)
-            grouped.setdefault(group, []).append(self._endpoint(method, path, exported, pattern))
+            grouped.setdefault(group, []).append(
+                self._endpoint(method, path, exported, pattern=pattern)
+            )
             scalar.setdefault(group, set()).update(
                 key for seen, at, key in self._scalar_keys if (seen, at) == (method, path)
             )
@@ -176,7 +178,7 @@ class RuleRecorder:
             tuple(_merge_endpoints(found, scalar[group]) for group, found in grouped.items())
         )
 
-    def _endpoint(self, method: str, path: str, exported: str, pattern: bool) -> Endpoint:
+    def _endpoint(self, method: str, path: str, exported: str, *, pattern: bool) -> Endpoint:
         facts = [fact for fact in self._facts if (fact.method, fact.path) == (method, path)]
 
         def names(kind: str) -> list[str]:

@@ -392,7 +392,7 @@ class Runtime:
         run_id: str | None = None,
     ) -> Receipt:
         self.require_receipts()
-        return await self._receipt_issuer.issue(verifier, calls, subject, evidence, run_id)
+        return await self._receipt_issuer.issue(verifier, calls, subject, evidence, run_id=run_id)
 
     def seal_receipts(
         self, run_id: str, subject_digest: str, receipts: Sequence[Receipt]

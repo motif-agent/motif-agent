@@ -31,8 +31,8 @@ async def generate(
         model,
         question,
         prompt,
-        policy,
-        schema_of_policy(policy) if schema is None else schema,
+        policy=policy,
+        schema=schema_of_policy(policy) if schema is None else schema,
         attempts=attempts,
     )
 
@@ -48,4 +48,6 @@ async def query(
     parameters: Mapping[str, Any] | None = None,
 ) -> Rows:
     require_count(MODULE, "maximum_rows", maximum_rows, at_least=1)
-    return await rows_of_permitted_sql(ctx, source, sql, policy, maximum_rows, parameters or {})
+    return await rows_of_permitted_sql(
+        ctx, source, sql, policy, maximum_rows=maximum_rows, parameters=parameters or {}
+    )

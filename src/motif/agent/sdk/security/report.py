@@ -35,15 +35,48 @@ def _protection_states(facts: ProtectionFacts) -> tuple[ProtectionState, ...]:
     phase = facts.policy_phase
     denial = f"; bundle phase {phase} denies every operation" if phase in DENYING_PHASES else ""
     return (
-        _gated(Protection.POLICY_BUNDLE, bundle, f"bundle attached{denial}", absent),
-        _gated(Protection.RISK_TIERING, bundle, "unclassified routes are high risk", absent),
-        _gated(Protection.EXECUTION_GUARD, bundle, "bundle guard runs at execute time", absent),
-        _gated(Protection.PERMISSION_POLICY, bundle, _permission_detail(facts), absent),
-        _gated(Protection.DELEGATION_CONTROL, bundle, _delegation_detail(facts), absent),
+        _gated(
+            Protection.POLICY_BUNDLE,
+            enabled=bundle,
+            active_detail=f"bundle attached{denial}",
+            disabled_detail=absent,
+        ),
+        _gated(
+            Protection.RISK_TIERING,
+            enabled=bundle,
+            active_detail="unclassified routes are high risk",
+            disabled_detail=absent,
+        ),
+        _gated(
+            Protection.EXECUTION_GUARD,
+            enabled=bundle,
+            active_detail="bundle guard runs at execute time",
+            disabled_detail=absent,
+        ),
+        _gated(
+            Protection.PERMISSION_POLICY,
+            enabled=bundle,
+            active_detail=_permission_detail(facts),
+            disabled_detail=absent,
+        ),
+        _gated(
+            Protection.DELEGATION_CONTROL,
+            enabled=bundle,
+            active_detail=_delegation_detail(facts),
+            disabled_detail=absent,
+        ),
         _signed_delegation(facts),
         _sealed_release(facts),
-        _optional(Protection.APPROVAL, facts.approval_enforced, "approval ledger enforced"),
-        _optional(Protection.ENVIRONMENT_EVIDENCE, facts.environment_enforced, "evidence enforced"),
+        _optional(
+            Protection.APPROVAL,
+            enabled=facts.approval_enforced,
+            active_detail="approval ledger enforced",
+        ),
+        _optional(
+            Protection.ENVIRONMENT_EVIDENCE,
+            enabled=facts.environment_enforced,
+            active_detail="evidence enforced",
+        ),
         _effect_journal(facts),
         _receipt_key_secrecy(facts),
         _receipt_asymmetric(facts),
@@ -54,10 +87,12 @@ def _protection_states(facts: ProtectionFacts) -> tuple[ProtectionState, ...]:
         _audit_state(facts),
         _gated(
             Protection.RELEASE_ENFORCEMENT,
-            facts.release_enforced,
-            "release decisions are enforced",
-            "allow_unenforced_release is set: a verification shortfall is recorded but the "
-            "value is released",
+            enabled=facts.release_enforced,
+            active_detail="release decisions are enforced",
+            disabled_detail=(
+                "allow_unenforced_release is set: a verification shortfall is recorded but the "
+                "value is released"
+            ),
         ),
     )
 
@@ -127,9 +162,9 @@ def _sealed_release(facts: ProtectionFacts) -> ProtectionState:
         )
     return _gated(
         Protection.SEALED_RELEASE,
-        facts.require_sealed,
-        "release requires a sealed receipt set",
-        "allow_unsealed_release is set",
+        enabled=facts.require_sealed,
+        active_detail="release requires a sealed receipt set",
+        disabled_detail="allow_unsealed_release is set",
     )
 
 
@@ -142,9 +177,9 @@ def _effect_journal(facts: ProtectionFacts) -> ProtectionState:
         )
     return _gated(
         Protection.DURABLE_EFFECT_JOURNAL,
-        not facts.volatile_journal,
-        "effect journal is durable",
-        "in-memory journal: open effects are lost on restart",
+        enabled=not facts.volatile_journal,
+        active_detail="effect journal is durable",
+        disabled_detail="in-memory journal: open effects are lost on restart",
     )
 
 
@@ -162,9 +197,9 @@ def _receipt_key_secrecy(facts: ProtectionFacts) -> ProtectionState:
         )
     return _gated(
         Protection.RECEIPT_KEY_SECRECY,
-        path.key is not None,
-        "receipt signing key is supplied by the caller",
-        "the development receipt key is public in the source code",
+        enabled=path.key is not None,
+        active_detail="receipt signing key is supplied by the caller",
+        disabled_detail="the development receipt key is public in the source code",
     )
 
 
@@ -295,14 +330,14 @@ def _signed_delegation(facts: ProtectionFacts) -> ProtectionState:
 
 
 def _gated(
-    protection: Protection, enabled: bool, active_detail: str, disabled_detail: str
+    protection: Protection, *, enabled: bool, active_detail: str, disabled_detail: str
 ) -> ProtectionState:
     if enabled:
         return ProtectionState(protection, ProtectionStatus.ACTIVE, active_detail)
     return ProtectionState(protection, ProtectionStatus.DISABLED, disabled_detail)
 
 
-def _optional(protection: Protection, enabled: bool, active_detail: str) -> ProtectionState:
+def _optional(protection: Protection, *, enabled: bool, active_detail: str) -> ProtectionState:
     if enabled:
         return ProtectionState(protection, ProtectionStatus.ACTIVE, active_detail)
     return ProtectionState(protection, ProtectionStatus.NOT_DECLARED, NO_REQUIREMENT)

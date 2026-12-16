@@ -78,7 +78,7 @@ class OutputGate:
             self._runtime = runtime
             return
         self._runtime = _gate_runtime(
-            verifiers, require, revisable, human_review, mode, audit, profile
+            verifiers, require, revisable, human_review, mode=mode, audit=audit, profile=profile
         )
 
     @property
@@ -166,6 +166,7 @@ def _gate_runtime(
     require: Iterable[str] | None,
     revisable: Iterable[str],
     human_review: Iterable[str],
+    *,
     mode: GateMode,
     audit: AuditSink | None,
     profile: Profile | None,

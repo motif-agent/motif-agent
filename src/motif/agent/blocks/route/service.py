@@ -62,6 +62,7 @@ def chosen_route(
     routes: Mapping[str, str],
     fallback: str,
     rules: Sequence[RouteRule],
+    *,
     minimum_confidence: float | None,
 ) -> RoutingResult:
     for rule in rules:
@@ -91,6 +92,7 @@ async def route_by_model(
     model: ModelProvider,
     text: str | Mapping[str, Any],
     prompt: str | None,
+    *,
     candidates: Sequence[str],
     attempts: int,
 ) -> RoutingResult:
@@ -101,7 +103,7 @@ async def route_by_model(
         model,
         request,
         lambda response: destination_of(response, candidates),
-        (RoutingInvalid,),
-        attempts,
+        rejections=(RoutingInvalid,),
+        attempts=attempts,
     )
     return RoutingResult(destination, "model")

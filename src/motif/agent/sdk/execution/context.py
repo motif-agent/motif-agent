@@ -918,7 +918,7 @@ class Context:
     ) -> None:
         own = self._own_receipts(subject.digest)
         adopted = self._adopted_receipts(subject.digest)
-        missing = uncovered_verifiers(self._runtime, policy, evidence, own, adopted)
+        missing = uncovered_verifiers(self._runtime, policy, evidence, own, adopted=adopted)
         if missing:
             await self._issue_receipts(missing, subject, evidence)
 

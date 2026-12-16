@@ -88,7 +88,7 @@ class _TrackingContext(Context):
         first_use = effect_id not in self._seen
         self._seen.add(effect_id)
         try:
-            outcome = await self._dispatch(resource, action, value, effect_id, first_use)
+            outcome = await self._dispatch(resource, action, value, effect_id, first_use=first_use)
         except asyncio.CancelledError:
             self.cancelled.add(effect_id)
             raise
@@ -96,7 +96,7 @@ class _TrackingContext(Context):
         return outcome
 
     async def _dispatch(
-        self, resource: str, action: str, value: Any, effect_id: str, first_use: bool
+        self, resource: str, action: str, value: Any, effect_id: str, *, first_use: bool
     ) -> EffectOutcome:
         return await Context.call(self, resource, action, value, effect_id=effect_id)
 
@@ -178,6 +178,7 @@ async def _run_agent(
     request: ExecutionRequest,
     context: _TrackingContext,
     closing_seconds: float,
+    *,
     attributes: Mapping[str, str] | None = None,
 ) -> _AgentRun:
     run_id = request.run_id
@@ -311,6 +312,7 @@ class _JournaledContext(_TrackingContext):
         store: RunStore,
         request: ExecutionRequest,
         identity: RunIdentity,
+        *,
         prior: Mapping[str, EffectEntry],
     ) -> None:
         super().__init__(runtime, identity, request.principal)
@@ -319,7 +321,7 @@ class _JournaledContext(_TrackingContext):
         self._journal_ids: dict[str, str] = {}
 
     async def _dispatch(
-        self, resource: str, action: str, value: Any, effect_id: str, first_use: bool
+        self, resource: str, action: str, value: Any, effect_id: str, *, first_use: bool
     ) -> EffectOutcome:
         generated = isinstance(effect_id, GeneratedEffectId)
         effect_id = accepted_effect_id(CONTEXT_MODULE, effect_id)
@@ -328,7 +330,7 @@ class _JournaledContext(_TrackingContext):
         await self._refuse_out_of_scope(operation, effect_id)
         effects = self._runtime.effects
         slot = await effects.read_journal(
-            partial(_slot_in, candidates=self._journal_candidates(effect_id, generated))
+            partial(_slot_in, candidates=self._journal_candidates(effect_id, generated=generated))
         )
         state = slot.state
         self._journal_ids[effect_id] = slot.next_id if slot.restartable else slot.journal_id
@@ -350,7 +352,7 @@ class _JournaledContext(_TrackingContext):
                     effect_id,
                     lambda: effects.retry(operation, payload, effect_id=slot.journal_id),
                 )
-            elif self._recorded_outside_this_run(effect_id, generated):
+            elif self._recorded_outside_this_run(effect_id, generated=generated):
                 if state in REVIEW_EFFECT_STATES:
                     self.outcomes[effect_id] = EffectOutcome(effect_id, state, None)
                 outcome = await self._started(
@@ -410,7 +412,7 @@ class _JournaledContext(_TrackingContext):
         await self._audit_effect_outcome(operation, outcome, effect_id, replayed=True)
         return outcome
 
-    def _journal_candidates(self, effect_id: str, generated: bool) -> tuple[str, ...]:
+    def _journal_candidates(self, effect_id: str, *, generated: bool) -> tuple[str, ...]:
         earlier = f"{self.run_id}{SCOPE_SEPARATOR}{effect_id}"
         if generated:
             return (earlier, effect_id)
@@ -427,7 +429,7 @@ class _JournaledContext(_TrackingContext):
             return False
         return self._store.load(other) is not None
 
-    def _recorded_outside_this_run(self, effect_id: str, generated: bool) -> bool:
+    def _recorded_outside_this_run(self, effect_id: str, *, generated: bool) -> bool:
         return (
             generated
             and effect_id.startswith(GLOBAL_EFFECT_PREFIX)
@@ -592,7 +594,7 @@ class JournaledBackend:
                     self._store,
                     request,
                     record.identity,
-                    record.effects,
+                    prior=record.effects,
                 ),
                 agent,
                 request,
@@ -602,7 +604,9 @@ class JournaledBackend:
                 if resumed_from is None
                 else {"resumed": "true", "resumed_from": resumed_from.trail_text}
             )
-            run = await _run_agent(agent, request, context, self._closing_seconds, attributes)
+            run = await _run_agent(
+                agent, request, context, self._closing_seconds, attributes=attributes
+            )
             stored = self._store.load(request.run_id)
             if stored is None:
                 raise BackendError(f"{MODULE}: run: '{request.run_id}' has no stored record")

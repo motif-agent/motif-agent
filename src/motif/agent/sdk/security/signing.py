@@ -57,10 +57,10 @@ class ReceiptIssuer:
         signer: Signer,
         ledger: IssuanceLedger,
         clock: Clock,
+        *,
         ttl: timedelta,
         policy_version: str,
         qualified: frozenset[tuple[str, str, str]],
-        *,
         diagnostic_records: DiagnosticRecords | None = None,
         max_diagnostic_entries: int = DEFAULT_MAX_DIAGNOSTIC_ENTRIES,
         evidence_blind: frozenset[tuple[str, str, str]] | None = None,
@@ -99,6 +99,7 @@ class ReceiptIssuer:
         calls: VerificationCalls,
         subject: Snapshot,
         evidence: Sequence[Snapshot] = (),
+        *,
         run_id: str | None = None,
     ) -> Receipt:
         identity = (verifier.verifier_id, verifier.verifier_version, verifier.dimension_id)

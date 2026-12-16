@@ -1482,7 +1482,7 @@
    "purposes:positional_or_keyword",
    "policy:positional_or_keyword",
    "allowed_delegations:positional_or_keyword=",
-   "delegation_proofs:positional_or_keyword="
+   "delegation_proofs:keyword_only="
   ],
   "PrincipalDirectory": [
    "args:var_positional",
@@ -3100,9 +3100,9 @@
    "signer:positional_or_keyword",
    "ledger:positional_or_keyword",
    "clock:positional_or_keyword",
-   "ttl:positional_or_keyword",
-   "policy_version:positional_or_keyword",
-   "qualified:positional_or_keyword",
+   "ttl:keyword_only",
+   "policy_version:keyword_only",
+   "qualified:keyword_only",
    "diagnostic_records:keyword_only=",
    "max_diagnostic_entries:keyword_only=",
    "evidence_blind:keyword_only="

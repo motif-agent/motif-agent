@@ -55,8 +55,8 @@ async def classify_by_model(
     model: ModelProvider,
     subjects: Sequence[Any],
     labels: Sequence[Label],
-    prompt: str | None,
     *,
+    prompt: str | None,
     attempts: int,
 ) -> tuple[tuple[Choice, ...], ...]:
     request = ModelRequest(
@@ -71,6 +71,6 @@ async def classify_by_model(
         model,
         request,
         lambda response: batch_choices(response, candidates, len(subjects)),
-        (ClassificationInvalid,),
-        attempts,
+        rejections=(ClassificationInvalid,),
+        attempts=attempts,
     )

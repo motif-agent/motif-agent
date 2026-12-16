@@ -32,4 +32,6 @@ async def generate_text(
     attempts: int,
 ) -> str:
     read = partial(generated_text, maximum_length=maximum_length)
-    return await read_within_attempts(ctx, model, request, read, (GenerationInvalid,), attempts)
+    return await read_within_attempts(
+        ctx, model, request, read, rejections=(GenerationInvalid,), attempts=attempts
+    )

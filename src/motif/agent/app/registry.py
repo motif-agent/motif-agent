@@ -218,7 +218,7 @@ class Registrar:
                 dimension,
                 verifier_id or function.__name__,
                 version,
-                description,
+                description=description,
                 mediated=False,
                 needs_evidence=needs_evidence,
             )

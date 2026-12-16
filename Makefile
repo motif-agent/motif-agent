@@ -4,7 +4,7 @@
 SOURCES := $(wildcard src) tests scripts examples $(wildcard packs)
 DOC_TESTS := tests/project/test_project_quick_start.py tests/project/test_project_readme_examples.py \
 	tests/project/test_project_docs_packs.py tests/project/test_project_docs_recipes.py \
-	tests/project/test_project_examples.py
+	tests/project/test_project_examples.py tests/project/test_project_guide_examples.py
 
 setup:
 	uv sync --frozen

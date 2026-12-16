@@ -152,13 +152,4 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 </ul>
 
 <h2 id="upgrade">Upgrade to 0.4</h2>
-<p>0.4.0 has many incompatible changes. Check these first; the <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">change log</a> lists every one, including a table of moved import paths.</p>
-<table><thead><tr><th scope="col">Area</th><th scope="col">What to change</th></tr></thead><tbody>
-<tr><th scope="row">Installation</th><td>Packs are no longer separate <code>motif-pack-*</code> distributions. Install <code>motif-agent[ko]</code>, <code>motif-agent[pdf]</code> or <code>motif-agent[all]</code>; see <a href="#packs">packs</a>.</td></tr>
-<tr><th scope="row">Imports</th><td>Names in <code>motif.agent.app</code> and <code>motif.agent.sdk</code> are unchanged. Names imported from inner modules such as <code>core.policy.bundle</code>, <code>ext.storage.persistence</code> or <code>sdk.execution.runtime</code> moved; old paths were not kept.</td></tr>
-<tr><th scope="row">Standard blocks</th><td><code>answer</code>, <code>generate</code> and <code>output.generate</code> take the model as <code>model=</code>. <code>DEFAULT_PROMPT</code> became <code>ANSWER_PROMPT</code>, <code>RERANK_PROMPT</code> and <code>PARSE_PROMPT</code>.</td></tr>
-<tr><th scope="row">Authorization</th><td><code>@register(resource, action)</code> on agents and blocks goes through the same permission rules as tool calls. Apps that declare destinations need a <code>Destination</code> for every state-write resource.</td></tr>
-<tr><th scope="row">HTTP bridges</th><td>Responses over 32 MiB raise <code>ResponseTooLarge</code> (<code>MediatedHttp(max_bytes=...)</code>). <code>MediatedBoto</code> needs <code>origins=</code> for non-default endpoints. Re-record HTTP provider recordings made before 0.4.</td></tr>
-<tr><th scope="row">Files</th><td>Audit logs, journals and recordings are written only as regular files owned by the caller, without following symbolic links.</td></tr>
-</tbody></table>
-<p>From 0.1, also pass an explicit principal to SECURE runs and handle <code>502 effect_unaudited</code> instead of retrying HTTP 503 after an audit failure.</p>
+<p>0.4.0 has many incompatible changes: packs are installed as extras of <code>motif-agent</code>, names in inner modules moved, and standard blocks take the model as <code>model=</code>. <a href="#migration">Upgrade to 0.4</a> lists what to change and in which order.</p>

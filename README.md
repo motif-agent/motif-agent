@@ -95,6 +95,21 @@ Start with `OutputGate` for existing outputs. Use the run context or a configure
 
 Five runnable examples need no API key or service: a first run, checking an existing service's answers, withholding an answer its sources do not support, limiting which tools an agent may call, and recovering a payment whose outcome is unknown. Supported frameworks and what each one mediates: [docs/integrations.md](https://github.com/motif-agent/motif-agent/blob/main/docs/integrations.md). See [examples/](https://github.com/motif-agent/motif-agent/blob/main/examples/README.md).
 
+## Documentation
+
+| If you want to | Read |
+|---|---|
+| Run Motif for the first time | [Run your first agent](https://motif-agent.github.io/motif-doc/#getting-started), then [First Policy](https://motif-agent.github.io/motif-doc/#first-policy) and [First Verification](https://motif-agent.github.io/motif-doc/#first-verification) |
+| Decide how much of Motif to use | [Adopt Motif step by step](https://motif-agent.github.io/motif-doc/#adoption) |
+| Understand what Motif decides and why | [Control model and tool calls](https://motif-agent.github.io/motif-doc/#mediation), [Verify and release results](https://motif-agent.github.io/motif-doc/#verification), [Policy, permissions and principals](https://motif-agent.github.io/motif-doc/#policy), [Runtime architecture](https://motif-agent.github.io/motif-doc/#architecture) |
+| Add Motif to an existing application or framework | [Integrate Motif](https://motif-agent.github.io/motif-doc/#integration), [Connect a real model](https://motif-agent.github.io/motif-doc/#connect-model), [docs/integrations.md](https://github.com/motif-agent/motif-agent/blob/main/docs/integrations.md) |
+| Run it in production | [Configure a production runtime](https://motif-agent.github.io/motif-doc/#production), [Record and recover tool effects](https://motif-agent.github.io/motif-doc/#effects), [Audit and trace executions](https://motif-agent.github.io/motif-doc/#audit) |
+| Find out why something failed | [Troubleshoot a run](https://motif-agent.github.io/motif-doc/#troubleshooting), [Errors and recovery](https://motif-agent.github.io/motif-doc/#errors), [Command line](https://motif-agent.github.io/motif-doc/#cli) |
+| Look up an exact signature | [Python API](https://motif-agent.github.io/motif-doc/#api), [Runtime settings and extras](https://motif-agent.github.io/motif-doc/#configuration), [Standard blocks](https://motif-agent.github.io/motif-doc/#blocks), [Packs](https://motif-agent.github.io/motif-doc/#packs) |
+| Write your own verifier, rule, audit sink, journal or pack | [Extend Motif](https://motif-agent.github.io/motif-doc/#extensions), [API stability](https://github.com/motif-agent/motif-agent/blob/main/docs/api-stability.md) |
+| Upgrade from 0.3 | [Upgrade to 0.4](https://motif-agent.github.io/motif-doc/#migration) |
+| See why a design was chosen | [Architecture decision records](https://github.com/motif-agent/motif-agent/blob/main/docs/adr/README.md) |
+
 ## Get involved
 
 [Star Motif](https://github.com/motif-agent/motif-agent) · [Open an issue](https://github.com/motif-agent/motif-agent/issues) · [Changelog](https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md)

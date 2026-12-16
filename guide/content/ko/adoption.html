@@ -1,0 +1,61 @@
+<p class="lead">처음부터 Motif의 모든 부분이 필요하지는 않습니다. 아래 단계는 각각 독립적으로 동작하고, 보호 한 가지를 더하며, 표에 적은 개념만 알면 됩니다. 위험을 덮는 단계에서 멈추세요.</p>
+
+<h2 id="levels">도입 단계</h2>
+%%DIAGRAM:architecture%%
+<table><thead><tr><th scope="col">단계</th><th scope="col">얻는 것</th><th scope="col">배울 것</th><th scope="col">시작점</th></tr></thead><tbody>
+<tr><th scope="row">1. 출력 검사</th><td>코드가 이미 만드는 답변을 검사를 통과할 때만 내보냅니다.</td><td><code>OutputGate</code>, 검사, 공개 결정</td><td><a href="https://github.com/motif-agent/motif-agent/blob/main/examples/02_verify_existing_answer.py"><code>02_verify_existing_answer.py</code></a></td></tr>
+<tr><th scope="row">2. 에이전트 실행</th><td>모델과 도구 호출이 런타임을 거치고, 에이전트마다 선언한 경로로 제한됩니다.</td><td><code>App</code>, <code>Context</code>, 경로, <code>calls=</code></td><td><a href="#getting-started">첫 에이전트 실행하기</a>, <a href="https://github.com/motif-agent/motif-agent/blob/main/examples/04_controlled_tool_execution.py"><code>04_controlled_tool_execution.py</code></a></td></tr>
+<tr><th scope="row">3. 정책 적용</th><td>서명된 정책과 테넌트별 권한이 인증된 요청자 기준으로 모든 호출과 공개를 판단합니다.</td><td>정책 층, 번들, 주체</td><td><a href="#policy">정책, 권한과 주체</a></td></tr>
+<tr><th scope="row">4. 운영과 복구</th><td>모든 결정을 감사하고, 모든 도구 효과를 저널에 남기며, 불확실한 효과를 실수로 반복하지 않습니다.</td><td>감사 싱크, 효과 키, 저널 상태</td><td><a href="#effects">도구 효과 기록과 복구</a>, <a href="https://github.com/motif-agent/motif-agent/blob/main/examples/05_uncertain_payment.py"><code>05_uncertain_payment.py</code></a></td></tr>
+<tr><th scope="row">5. 확장</th><td>직접 만든 검사, 규칙, 저장소, 팩.</td><td>확장 프로토콜</td><td><a href="#extensions">Motif 확장하기</a></td></tr>
+</tbody></table>
+
+<h2 id="level-1">1단계: 기존 코드의 출력 검사</h2>
+<p>답변을 만드는 코드와 보내는 코드 사이에 <code>OutputGate</code>를 두세요. 애플리케이션의 다른 부분은 바뀌지 않고, 모델 호출도 Motif를 거치지 않습니다. 과정은 <a href="#integration/output">기존 코드의 결과 검사</a>에 있습니다.</p>
+<p>보호 범위: 전달만입니다. 답변은 게이트의 결정을 거쳐서만 사용자에게 갑니다. 기존 코드가 하는 호출은 중재되지 않습니다.</p>
+
+<h2 id="level-2">2단계: Motif로 에이전트 실행</h2>
+<p><code>App</code>에 모델과 도구를 등록하고 <code>ctx</code>로 호출하세요. 에이전트마다 쓸 경로를 선언하고, Motif는 나머지 경로를 실행 전에 거부합니다. 공개 결정은 1단계처럼 실행 안에서 동작합니다.</p>
+<p>보호 범위: <code>ctx</code>나 구성한 브리지를 거친 호출. 에이전트 안의 직접 SDK 호출이나 임의의 Python 코드는 중재되지 않습니다. 기존 클라이언트의 호출도 중재하려면 <a href="#integration/bridges">SDK 클라이언트나 프레임워크 재사용</a>으로 연결하세요.</p>
+
+<h2 id="level-3">3단계: 서명된 정책 적용</h2>
+<p><code>App.development</code>를 <code>App.secure</code>로 바꾸세요. 정책은 서명된 번들에서 오고, 실행마다 인증된 주체가 있으며, 권한은 테넌트별로 확인합니다. <a href="#production">운영 런타임 구성하기</a>가 이 앱을 처음부터 끝까지 만듭니다.</p>
+
+<h2 id="level-4">4단계: 감사와 복구</h2>
+<p>도구에 안정적인 효과 키를 주고, 영속 저널과 감사 싱크를 두세요. 시간 초과 뒤에도 저널이 효과가 일어났을 수 있는지 알려 주고, Motif는 그 효과를 반복하지 않습니다. 실행을 다시 읽는 방법은 <a href="#audit">실행 감사와 추적</a>에 있습니다.</p>
+
+<h2 id="level-5">5단계: 확장</h2>
+<p>업무 영역의 검증기, 조직의 규칙, 로그 시스템용 감사 싱크, 데이터베이스용 저널, 다른 사람이 설치할 수 있는 팩을 만드세요. 계약은 <a href="#extensions">Motif 확장하기</a>에 있습니다.</p>
+
+<h2 id="verify-install">설치 확인</h2>
+<p><a href="#getting-started/install">설치</a>한 뒤 아래 명령으로 패키지와 entry point를 확인하세요. 네트워크 연결이나 API 키가 필요하지 않습니다.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>python -c &quot;from importlib.metadata import version; print(version(&#x27;motif-agent&#x27;))&quot;
+motif-agent pack list</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>0.4.0
+antimoneylaundering  motif.packs.antimoneylaundering:pack  (motif-agent)
+business  motif.packs.business:pack  (motif-agent)
+...</code></pre>
+<p>이어서 <a href="#getting-started/run"><code>first_agent.py</code></a>를 실행하면 <code>refunds</code>가 출력됩니다. 실패하면 다음을 확인하세요.</p>
+<table><thead><tr><th scope="col">증상</th><th scope="col">원인과 해결</th></tr></thead><tbody>
+<tr><th scope="row"><code>ERROR: ... requires a different Python</code></th><td>Python 3.12 이상이 필요합니다. <code>python3.12</code> 이상으로 가상 환경을 만드세요.</td></tr>
+<tr><th scope="row"><code>motif-agent: command not found</code></th><td>가상 환경이 활성화되지 않았습니다. <code>source .venv/bin/activate</code>를 실행하거나 <code>python -m motif.agent.cli</code>를 쓰세요.</td></tr>
+<tr><th scope="row"><code>PostureRefused: ... MOTIF_ENV=production does not allow App.development()</code></th><td>셸에 <code>MOTIF_ENV=production</code>이 있어 개발 앱을 거부합니다. 로컬 작업에서는 지우세요.</td></tr>
+<tr><th scope="row"><code>needs motif-viewer, which is not installed</code></th><td><code>--app</code>을 받는 명령에는 <code>viewer</code> extra가 필요합니다. <a href="#cli/commands">명령줄</a>을 보세요.</td></tr>
+</tbody></table>
+
+<h2 id="environments">개발과 운영</h2>
+<p>에이전트 코드는 두 환경에서 같습니다. 달라지는 것은 앱을 만드는 방법입니다.</p>
+<table><thead><tr><th scope="col"></th><th scope="col"><code>App.development</code></th><th scope="col"><code>App.secure</code></th></tr></thead><tbody>
+<tr><th scope="row">정책</th><td>정적: 에이전트마다의 <code>requires=</code>와 <code>calls=</code>.</td><td><code>PolicyHolder</code>의 서명된 번들.</td></tr>
+<tr><th scope="row">주체</th><td>로컬 기본 주체.</td><td>실행마다 인증된 요청에서 받아야 합니다.</td></tr>
+<tr><th scope="row">영수증 키</th><td>소스 코드에 공개된 개발용 키.</td><td>직접 관리하는 서명 키.</td></tr>
+<tr><th scope="row">감사</th><td><code>.motif/audit.jsonl</code>. 쓰기 실패는 세기만 합니다.</td><td>필수. 쓰기에 실패하면 결과를 보류합니다.</td></tr>
+<tr><th scope="row">효과 저널</th><td>메모리, 종료하면 사라짐.</td><td>필수이며 영속: 파일이나 PostgreSQL.</td></tr>
+<tr><th scope="row">보고 모드</th><td><code>mode="report"</code>는 검증 미달을 기록하고 공개합니다.</td><td>거부합니다.</td></tr>
+<tr><th scope="row">출력</th><td>표준 오류에 배너, 표준 출력에 공개된 값을 포함한 실행 요약.</td><td>결정과 값의 타입만 담은 요약.</td></tr>
+<tr><th scope="row"><code>MOTIF_ENV=production</code>에서</th><td>거부합니다.</td><td>허용합니다.</td></tr>
+</tbody></table>
+<p>배포 파이프라인에서 <code>motif-agent check --posture secure --live</code>를 실행해 개발 방식으로 만든 앱을 잡아내세요.</p>
+
+<h2 id="remove">Motif 다시 빼기</h2>
+<p>어느 단계든 애플리케이션을 다시 쓰지 않고 뺄 수 있습니다. 1단계는 게이트 대신 기존 코드의 답변을 바로 쓰면 됩니다. 2단계의 에이전트는 컨텍스트를 받는 평범한 비동기 함수이므로 <code>ctx.model(...)</code>을 모델 함수로, <code>ctx.release(value)</code>를 <code>value</code>로 바꾸면 됩니다. 감사 로그와 저널은 Motif 없이도 읽을 수 있는 JSON Lines 파일이나 PostgreSQL 행입니다.</p>

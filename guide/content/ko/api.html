@@ -152,13 +152,4 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 </ul>
 
 <h2 id="upgrade">0.4로 업그레이드하기</h2>
-<p>0.4.0에는 호환되지 않는 변경이 많습니다. 아래 항목을 먼저 확인하세요. 옮긴 import 경로 표를 포함한 전체 목록은 <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">변경 기록</a>에 있습니다.</p>
-<table><thead><tr><th scope="col">영역</th><th scope="col">바꿀 것</th></tr></thead><tbody>
-<tr><th scope="row">설치</th><td>팩은 더 이상 별도 <code>motif-pack-*</code> 배포본이 아닙니다. <code>motif-agent[ko]</code>, <code>motif-agent[pdf]</code>, <code>motif-agent[all]</code>로 설치합니다. <a href="#packs">팩</a>을 참고하세요.</td></tr>
-<tr><th scope="row">import</th><td><code>motif.agent.app</code>, <code>motif.agent.sdk</code>의 이름은 그대로입니다. <code>core.policy.bundle</code>, <code>ext.storage.persistence</code>, <code>sdk.execution.runtime</code> 같은 내부 모듈에서 가져오던 이름은 옮겨졌고 옛 경로는 남지 않았습니다.</td></tr>
-<tr><th scope="row">표준 블록</th><td><code>answer</code>, <code>generate</code>, <code>output.generate</code>는 모델을 <code>model=</code>로 받습니다. <code>DEFAULT_PROMPT</code>는 <code>ANSWER_PROMPT</code>, <code>RERANK_PROMPT</code>, <code>PARSE_PROMPT</code>가 되었습니다.</td></tr>
-<tr><th scope="row">권한</th><td>에이전트와 블록의 <code>@register(resource, action)</code>도 도구 호출과 같은 권한 규칙을 거칩니다. 목적지를 선언한 앱은 상태 쓰기 리소스마다 <code>Destination</code>이 필요합니다.</td></tr>
-<tr><th scope="row">HTTP 브리지</th><td>32 MiB를 넘는 응답은 <code>ResponseTooLarge</code>입니다(<code>MediatedHttp(max_bytes=...)</code>). <code>MediatedBoto</code>는 기본이 아닌 엔드포인트에 <code>origins=</code>가 필요합니다. 0.4 이전에 녹화한 HTTP provider 녹화는 다시 녹화하세요.</td></tr>
-<tr><th scope="row">파일</th><td>감사 로그, 저널, 녹화는 심볼릭 링크를 따라가지 않고 호출자 소유의 일반 파일에만 씁니다.</td></tr>
-</tbody></table>
-<p>0.1에서 올라온다면 SECURE 실행에 주체를 명시하고, 감사 실패 뒤 HTTP 503을 재시도하던 클라이언트는 <code>502 effect_unaudited</code>를 처리하도록 바꾸세요.</p>
+<p>0.4.0에는 호환되지 않는 변경이 많습니다. 팩은 <code>motif-agent</code>의 extra로 설치하고, 내부 모듈의 이름이 옮겨졌으며, 표준 블록은 모델을 <code>model=</code>로 받습니다. 바꿀 것과 순서는 <a href="#migration">0.4로 올리기</a>에 있습니다.</p>

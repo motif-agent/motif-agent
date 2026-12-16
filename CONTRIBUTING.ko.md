@@ -482,10 +482,15 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 
 | 명령 | 실행하는 것 |
 |---|---|
+| `make setup` | `uv sync --frozen`(잠금 파일 그대로 개발 환경 설치) |
 | `make lint` | `ruff check`, `ruff format --check`(있는 것만: src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_rules` → `check_shape` → `check_wording` → `check_dead_code`(vulture로 죽은 코드) |
 | `make typecheck` | `mypy`(strict) |
 | `make test` | `pytest --cov --cov-report=term --durations=10`(tests와 packs 전체, 커버리지 85%, 가장 느린 테스트 10개 표시) |
 | `make test-fast` | `pytest -q -n auto -p no:randomly`(`pytest-xdist`로 CPU 수만큼 프로세스를 나눠 실행, 커버리지 없음). 개발 중 빠른 확인용이고, `make quality`와 CI는 `make test`를 씁니다 |
+| `make test-core` | `pytest -q -n auto -p no:randomly tests`(코어 테스트만, 팩 제외, 커버리지 없음) |
+| `make test-sdk` | `tests/sdk`만 같은 방식으로 |
+| `make test-pack PACK=<팩>` | `scripts/test_pack.py <팩>`(배포본에 그 팩 extra만 설치해 테스트, 커버리지 100%). `PACK` 없이 부르면 팩 목록을 보이고 종료 코드 2 |
+| `make test-docs` | README Quick Start·예제와 `docs/packs*.md`·`docs/recipes*.md` 테스트, `guide/generator/build.py --check`, `guide/generator/check_sources.py` |
 | `make quality` | lint + typecheck + test |
 | `make build` | `dist/`를 지우고 `uv build -o dist`(sdist를 만들고, 그 sdist에서 wheel을 빌드) |
 | `make dist-check` | build → `twine check --strict dist/*` → `check_dist.py --extras --install` |

@@ -1,7 +1,12 @@
-.PHONY: lint typecheck test test-fast coverage quality build dist-check release-check mutation bench
+.PHONY: setup lint typecheck test test-fast test-core test-sdk test-pack test-docs coverage quality build dist-check release-check mutation bench
 
 # The core (src) and the packs (packs) may each be absent, so either half checks on its own.
 SOURCES := $(wildcard src) tests scripts $(wildcard packs)
+DOC_TESTS := tests/project/test_project_quick_start.py tests/project/test_project_readme_examples.py \
+	tests/project/test_project_docs_packs.py tests/project/test_project_docs_recipes.py
+
+setup:
+	uv sync --frozen
 
 lint:
 	uv run ruff check $(SOURCES)
@@ -23,6 +28,21 @@ test:
 
 test-fast:
 	uv run pytest -q -n auto -p no:randomly
+
+test-core:
+	uv run pytest -q -n auto -p no:randomly tests
+
+test-sdk:
+	uv run pytest -q -n auto -p no:randomly tests/sdk
+
+test-pack:
+	@test -n "$(PACK)" || { echo "usage: make test-pack PACK=<pack>, one of: $$(python3 scripts/test_pack.py --list)"; exit 2; }
+	uv run python scripts/test_pack.py $(PACK)
+
+test-docs:
+	uv run pytest -q $(DOC_TESTS)
+	uv run python guide/generator/build.py --check
+	uv run python guide/generator/check_sources.py
 
 coverage: test
 

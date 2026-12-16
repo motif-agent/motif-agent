@@ -11,11 +11,11 @@ You need Python 3.12 or later, [uv](https://docs.astral.sh/uv/) and `make`. Linu
 ```bash
 git clone https://github.com/motif-agent/motif-agent.git
 cd motif-agent
-uv sync --frozen
+make setup
 make quality
 ```
 
-`uv sync --frozen` installs the locked development environment, including every optional dependency the tests use. `make quality` runs lint, the type checker and the whole test suite; it passes on `main`.
+`make setup` (`uv sync --frozen`) installs the locked development environment, including every optional dependency the tests use. `make quality` runs lint, the type checker and the whole test suite; it passes on `main`.
 
 ## Run only what you changed
 
@@ -23,8 +23,11 @@ make quality
 |---|---|
 | one test file | `uv run pytest tests/sdk/test_sdk_strict_returns.py` |
 | one test | `uv run pytest tests/sdk/test_sdk_strict_returns.py -k first_of_many` |
-| the core tests in parallel | `make test-fast` |
-| one pack, installed alone from the wheel | `uv run python scripts/test_pack.py ko` |
+| the core tests in parallel, without packs | `make test-core` |
+| the SDK tests only | `make test-sdk` |
+| everything in parallel, without coverage | `make test-fast` |
+| one pack, installed alone from the wheel | `make test-pack PACK=ko` |
+| the README, docs and guide checks | `make test-docs` |
 | lint and the repository checks | `make lint` |
 | the type checker | `make typecheck` |
 | the package build and install checks | `make dist-check` |
@@ -35,10 +38,10 @@ make quality
 | You changed | Run before you push |
 |---|---|
 | core code under `src/motif/agent` | `make quality` |
-| a pack under `packs/` | `make quality` and `uv run python scripts/test_pack.py <pack>` |
+| a pack under `packs/` | `make quality` and `make test-pack PACK=<pack>` |
 | `pyproject.toml`, the extras or the build | `make dist-check` |
 | a public name (anything in a module's `__all__`) | `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`, then review the diff of `tests/project/public_surface.json` |
-| the developer guide under `guide/` | `python3 guide/generator/build.py` and `python3 guide/generator/build.py --check` (see [guide/README.md](guide/README.md)) |
+| the developer guide under `guide/` | `python3 guide/generator/build.py`, then `make test-docs` (see [guide/README.md](guide/README.md)) |
 | `README.md` or `README.ko.md` | change both; the Quick Start in each is run by the tests |
 
 ## Kinds of contribution

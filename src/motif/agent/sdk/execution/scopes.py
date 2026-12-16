@@ -1,15 +1,14 @@
-from collections import OrderedDict
-from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from motif.agent.core.assurance.receipt import Receipt
 from motif.agent.core.assurance.release import ReleaseResult
+from motif.agent.sdk.errors import SdkError
 
 MODULE = "sdk/execution/scopes.py"
 
 AGENT_UNIT_ATTRIBUTES = MappingProxyType({"unit": "agent"})
-RECENT_LIMIT = 1024
+DEFAULT_MAX_RELEASE_RECORDS = 65536
 
 
 class ReceiptShelf:
@@ -32,26 +31,44 @@ class ReceiptShelf:
             del self._subjects[receipt.subject_digest]
 
 
-class Recent:
-    """The last ``RECENT_LIMIT`` values added, matched by ``key`` (the value itself by default)."""
+class ReleaseHistoryFull(SdkError): ...
 
-    def __init__(self, *, key: Callable[[object], Hashable] | None = None) -> None:
-        self._key = key
-        self._values: OrderedDict[Hashable, object] = OrderedDict()
 
-    def _key_of(self, value: object) -> Hashable:
-        return value if self._key is None else self._key(value)
+class ReleaseLedger:
+    """What one run or agent call decided in ``ctx.release``: released digests, withheld results."""
 
-    def add(self, value: object) -> None:
-        key = self._key_of(value)
-        # Why: holding the value keeps an id() key from being reused while it is remembered.
-        self._values[key] = value
-        self._values.move_to_end(key)
-        while len(self._values) > RECENT_LIMIT:
-            self._values.popitem(last=False)
+    # Why: nothing is dropped while the scope lives, so an agent can return any result its scope
+    # decided. A repeated release adds nothing and an equal withheld result is the one already
+    # held, so only distinct decisions count toward the limit; past it require_room refuses.
 
-    def __contains__(self, value: object) -> bool:
-        return self._key_of(value) in self._values
+    def __init__(self, limit: int = DEFAULT_MAX_RELEASE_RECORDS) -> None:
+        self._limit = limit
+        self._released: set[str] = set()
+        self._withheld: dict[ReleaseResult, ReleaseResult] = {}
+
+    def __len__(self) -> int:
+        return len(self._released) + len(self._withheld)
+
+    def require_room(self, span: str) -> None:
+        if len(self) >= self._limit:
+            raise ReleaseHistoryFull(
+                f"{MODULE}: release: this {span} already decided {self._limit} distinct "
+                "results; raise RuntimeLimits.max_release_records or split the work into runs"
+            )
+
+    def record_released(self, digest: str) -> None:
+        self._released.add(digest)
+
+    def has_released(self, digest: str) -> bool:
+        return digest in self._released
+
+    def record_withheld(self, result: ReleaseResult) -> ReleaseResult:
+        # Why: an equal result decided earlier is returned instead, so a repeat holds nothing new
+        # and the identity check in has_withheld still refuses a copy made outside the run.
+        return self._withheld.setdefault(result, result)
+
+    def has_withheld(self, result: ReleaseResult) -> bool:
+        return self._withheld.get(result) is result
 
 
 @dataclass
@@ -64,12 +81,14 @@ class InvocationScope:
     issued: ReceiptShelf = field(default_factory=ReceiptShelf)
     adopted: ReceiptShelf = field(default_factory=ReceiptShelf)
     stale: ReceiptShelf = field(default_factory=ReceiptShelf)
-    released: Recent = field(default_factory=Recent)
+    releases: ReleaseLedger = field(default_factory=ReleaseLedger)
 
 
 __all__ = [
     "AGENT_UNIT_ATTRIBUTES",
+    "DEFAULT_MAX_RELEASE_RECORDS",
     "InvocationScope",
     "ReceiptShelf",
-    "Recent",
+    "ReleaseHistoryFull",
+    "ReleaseLedger",
 ]

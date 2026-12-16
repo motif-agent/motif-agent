@@ -287,7 +287,7 @@ async def rate_limited(name: str, in_flight: int | None, quick: bool) -> dict[st
 
     async def one(index: int) -> ReleaseResult:
         async with rt.run(f"{name}-{index}") as ctx:
-            return await ctx.release({"answer": index})
+            return await ctx.release({"answer": index, "flags": ["bad"] if index % 2 else []})
 
     latencies, results, elapsed = await timed(count, 64, one)
     return {
@@ -297,7 +297,9 @@ async def rate_limited(name: str, in_flight: int | None, quick: bool) -> dict[st
         "provider_peak": provider.peak,
         "provider_rejections": provider.rejected,
         "decisions": decisions(results),
-        "wrong_releases": 0,
+        "wrong_releases": sum(
+            r.decision is ReleaseDecision.RELEASE and "bad" in json.dumps(r.value) for r in results
+        ),
     }
 
 

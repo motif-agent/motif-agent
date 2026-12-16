@@ -141,6 +141,11 @@ def own_path_problems(path: Path) -> Iterator[str]:
     )
     for line in lines:
         yield f"{relative(path)}:{line}: write the module path as {{MODULE}}, not as text"
+    expected = own.removeprefix("agent/")
+    for node, targets, value in assignments(tree):
+        named = any(isinstance(t, ast.Name) and t.id == "MODULE" for t in targets)
+        if named and isinstance(value, ast.Constant) and value.value != expected:
+            yield f"{relative(path)}:{node.lineno}: MODULE is {value.value!r}, not {expected!r}"
 
 
 def constant_values(tree: ast.Module) -> set[int]:

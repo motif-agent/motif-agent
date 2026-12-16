@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>연말정산 공제 찾기</title>
+<meta name="claude:search" content="휴대폰에서 쓰기 좋게 만든 연말정산 공제 찾기 도구입니다. 간소화 PDF나 직접 입력한 금액으로 월세, 의료비, 연금계좌, 부양가족 공제를 계산하고, 항목마다 검증 통과나 송출 차단 도장이 찍힌 영수증으로 보여 줍니다. 탭을 바꾸면 에이전트 구조 그래프와 실행마다의 감사 이벤트 로그를 볼 수 있습니다. 모든 계산은 브라우저 안의 Python에서 돕니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1714);--ink:light-dark(#10201c,#e8efe9);--muted:light-dark(#53645f,#9fb1ab);--green:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--card:light-dark(#ffffff,#15231f);--line:light-dark(#d9e3df,#2a3b36);--field:light-dark(#f4f7f6,#1b2b27)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+h1,h2,h3,.num{font-family:"Inter Tight","Noto Sans KR",sans-serif}
+header{background:var(--green);color:#fff;padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}
+header h1{font-size:clamp(22px,6vw,36px);line-height:1.15;margin:0;text-wrap:balance}
+header p{margin:6px 0 0;color:#d6e8e2;font-size:14px;max-width:60ch}
+.status{display:inline-flex;gap:8px;align-items:center;margin-top:10px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.12);font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:#f5c542}.ready .dot{background:#9be27a}.failed .dot{background:var(--coral)}
+nav.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--green);padding:0 max(8px,env(safe-area-inset-left));box-shadow:0 1px 0 rgba(0,0,0,.15)}
+nav.tabs button{appearance:none;background:none;border:0;border-radius:0;border-bottom:3px solid transparent;color:#b9d6cc;font:700 15px "Noto Sans KR",sans-serif;min-height:48px;cursor:pointer;display:flex;gap:6px;align-items:center;justify-content:center}
+nav.tabs button[aria-selected=true]{color:#fff;border-bottom-color:var(--lime)}
+.count{font-size:12px;background:rgba(255,255,255,.18);border-radius:999px;padding:0 7px}
+.panel{padding:16px max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left));max-width:1240px;margin:0 auto}
+#tab-check{display:grid;gap:18px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+@media(min-width:960px){#tab-check{grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:32px;align-items:start;padding-bottom:40px}#out{position:sticky;top:64px}}
+form{display:grid;gap:12px}
+fieldset{border:1px solid var(--line);border-radius:14px;padding:12px 14px 14px;margin:0;display:grid;gap:10px;background:var(--card)}
+legend{font-weight:700;padding:0 6px}
+label{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+label.check{display:flex;gap:10px;align-items:flex-start;color:var(--ink);min-height:40px}
+input,select{font:16px "Noto Sans KR",sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);min-height:48px;width:100%}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;margin-top:2px;accent-color:var(--green);flex:none}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #7cc4ff;outline-offset:2px}
+.unit{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}.unit span{color:var(--muted);font-size:14px}
+.dep{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1fr) 48px;gap:6px;align-items:end}
+button{font:700 16px "Noto Sans KR",sans-serif;min-height:48px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+button.go{background:var(--green);color:#fff;border-color:var(--green);width:100%}button:disabled{opacity:.55;cursor:wait}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>button{flex:1}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:14px;text-align:center;color:var(--muted);font-size:14px;background:var(--card)}
+.drop.over{border-color:var(--green);background:var(--field)}
+.drop input{margin-top:8px;font-size:14px}
+.hint{font-size:13px;color:var(--muted);margin:0}
+[hidden]{display:none!important}
+details.demo{border:1px dashed var(--line);border-radius:14px;padding:4px 14px}details.demo summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.cta{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:10px max(16px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+@media(min-width:960px){.cta{position:static;padding:0;background:none;border:0;backdrop-filter:none}}
+.slips{display:grid;gap:16px;align-content:start;scroll-margin-top:60px}
+.slip{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:18px 18px 16px;position:relative;box-shadow:0 1px 0 var(--line),0 10px 24px -18px rgba(0,40,30,.45)}
+.slip::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:7px;background:radial-gradient(circle at 7px -1px,transparent 6px,var(--card) 6.5px) 0 0/14px 7px repeat-x}
+.slip h3{margin:0 0 2px;font-size:19px;padding-right:96px}
+.amount{font-size:clamp(28px,8vw,36px);font-weight:700;white-space:nowrap}
+.total{background:var(--green);color:#fff;border:0}.total::after{background:radial-gradient(circle at 7px -1px,transparent 6px,var(--green) 6.5px) 0 0/14px 7px repeat-x}
+.total .amount{font-size:clamp(40px,12vw,56px);line-height:1.05;margin-top:4px}
+.total p{color:#d6e8e2;margin:6px 0 0;font-size:14px}
+.stamp{position:absolute;top:14px;right:14px;transform:rotate(-6deg);border:2px solid currentColor;border-radius:6px;padding:1px 8px;font-weight:700;font-size:14px}
+.release .stamp{color:#2c7a1f;background:var(--lime)}.block .stamp{color:#b5321f;background:#ffe3dd}
+.block{border-color:var(--coral)}
+.calc{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px;margin:2px 0 8px}
+details.cites{margin-top:10px;border-top:1px solid var(--line);padding-top:4px}
+details.cites>summary{cursor:pointer;font-weight:700;font-size:14px;min-height:40px;display:flex;align-items:center}
+.cite{border-left:3px solid var(--green);padding:4px 0 4px 12px;margin:8px 0 0;font-size:14px}
+.cite b{display:block}.cite mark{background:var(--lime);color:#10201c;padding:0 2px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 8px;margin-left:6px;font-weight:400}
+.checks{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chk{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--field)}.chk.ok{color:#2c7a1f}.chk.no{color:#fff;background:#c9412c}
+.why{font-size:14px;color:#b5321f;margin:8px 0 0}
+.empty{color:var(--muted);border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center}
+.devlink{font-size:14px;color:var(--muted);margin:0}.devlink a{color:var(--green)}
+.engine{font-size:13px;color:var(--muted);margin:8px 0 0}.engine b{color:var(--ink)}.total .engine{color:#d6e8e2}.total .engine b{color:#fff}
+.work{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:18px}
+.work h3{margin:0 0 6px;font-size:18px}.work ol{margin:8px 0 12px;padding-left:20px;color:var(--muted);font-size:14px}
+.pulse{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--green);margin-right:8px;vertical-align:middle}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:pulse 1s ease-in-out infinite alternate}@keyframes pulse{to{opacity:.25}}}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.seg label{display:block;position:relative}
+.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font-size:14px;font-weight:700}
+.seg input:checked+span{background:var(--green);border-color:var(--green);color:#fff}.seg input:focus-visible+span{outline:3px solid #7cc4ff;outline-offset:2px}.seg input:disabled+span{opacity:.45}
+#tab-agent{padding-left:0;padding-right:0;padding-bottom:0;max-width:none}
+#tab-agent .intro{padding:0 max(16px,env(safe-area-inset-left)) 10px;margin:0;font-size:14px;color:var(--muted)}
+#viewer-frame{display:block;width:100%;height:calc(100dvh - 48px);min-height:480px;border:0;border-top:1px solid var(--line);background:#fff}
+.loghead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.loghead h2{font-size:20px;margin:0;flex:1 1 100%}
+.loghead button{flex:1;min-height:44px;font-size:15px}
+footer{border-top:1px solid var(--line);padding:16px max(16px,env(safe-area-inset-left)) calc(110px + env(safe-area-inset-bottom));color:var(--muted);font-size:13px;max-width:1240px;margin:0 auto}
+@media(min-width:960px){footer{padding-bottom:40px}}
+footer a{color:inherit}
+@media(prefers-reduced-motion:no-preference){.slip{animation:in .35s ease-out both}@keyframes in{from{opacity:0;transform:translateY(8px)}}}
+</style>
+</head>
+<body>
+<header>
+  <h1>놓친 연말정산 공제, 브라우저 안에서 찾기</h1>
+  <p>Claude 에이전트가 계산 도구로 놓친 공제를 찾고, Motif가 금액·근거·개인정보를 다시 검사해 통과한 항목만 보여 줍니다. PDF는 이 기기를 떠나지 않습니다.</p>
+  <div class="status" id="status" role="status"><span class="dot"></span><span id="statusText">Python 런타임 내려받는 중…</span></div>
+</header>
+<nav class="tabs" role="tablist" aria-label="보기">
+  <button role="tab" data-tab="check" aria-controls="tab-check">공제 찾기</button>
+  <button role="tab" data-tab="agent" aria-controls="tab-agent">에이전트</button>
+  <button role="tab" data-tab="logs" aria-controls="tab-logs">로그 <span class="count" id="log-count">0</span></button>
+</nav>
+
+<main>
+<section class="panel" id="tab-check" role="tabpanel">
+  <form id="form" novalidate>
+    <div class="drop" id="drop">
+      <label for="pdf" style="color:inherit">홈택스 간소화 PDF 올리기<br><small>읽은 값은 아래 칸에 채워지고, 직접 고칠 수 있습니다</small></label>
+      <input id="pdf" type="file" accept="application/pdf">
+      <p class="hint" id="pdfInfo"></p>
+    </div>
+    <div class="row"><button type="button" id="sample">예시 값 채우기</button><button type="button" id="clear">비우기</button></div>
+    <fieldset><legend>누가 판단하나요</legend>
+      <div class="seg" role="radiogroup" aria-label="누가 판단하나요">
+        <label><input type="radio" name="engine" value="claude" disabled><span>Claude 에이전트</span></label>
+        <label><input type="radio" name="engine" value="rules" checked><span>규칙 엔진(오프라인)</span></label>
+      </div>
+      <p class="hint" id="engineNote">이 화면에서 Claude를 쓸 수 있는지 확인하는 중…</p>
+    </fieldset>
+    <fieldset><legend>기본</legend>
+      <label>총급여<span class="unit"><input id="gross_pay" inputmode="numeric"><span>만원</span></span></label>
+      <label>이미 받는 소득공제 (국민연금·건강보험료 등)<span class="unit"><input id="other_deductions" inputmode="numeric"><span>만원</span></span></label>
+    </fieldset>
+    <fieldset><legend>월세</legend>
+      <label>올해 낸 월세 합계<span class="unit"><input id="rent_paid" inputmode="numeric"><span>만원</span></span></label>
+      <label class="check"><input type="checkbox" id="homeless_householder">무주택 세대주이고, 국민주택규모 이하이거나 기준시가 4억원 이하 주택입니다</label>
+    </fieldset>
+    <fieldset><legend>의료비</legend>
+      <label>일반 의료비<span class="unit"><input id="medical_general" inputmode="numeric"><span>만원</span></span></label>
+      <label>본인·65세 이상·장애인·6세 이하 의료비<span class="unit"><input id="medical_special" inputmode="numeric"><span>만원</span></span></label>
+    </fieldset>
+    <fieldset><legend>연금계좌</legend>
+      <label>연금저축 납입액<span class="unit"><input id="pension_savings" inputmode="numeric"><span>만원</span></span></label>
+      <label>IRP(퇴직연금) 납입액<span class="unit"><input id="pension_irp" inputmode="numeric"><span>만원</span></span></label>
+    </fieldset>
+    <fieldset><legend>부양가족</legend>
+      <div id="deps" style="display:grid;gap:8px"></div>
+      <button type="button" id="addDep">가족 추가</button>
+      <p class="hint">연간 소득금액이 100만원을 넘으면 공제 대상이 아닙니다.</p>
+    </fieldset>
+    <details class="demo"><summary>검증 시연: 답을 일부러 망가뜨리기</summary>
+      <p class="hint">엔진의 답을 일부러 망가뜨려, Motif가 보여 주기 전에 막는지 확인합니다.</p>
+      <label class="check"><input type="checkbox" name="bug" value="rate">월세 공제율을 20%로 잘못 적용</label>
+      <label class="check"><input type="checkbox" name="bug" value="cite">의료비 근거로 없는 조문 문장을 인용</label>
+      <label class="check"><input type="checkbox" name="bug" value="pii">설명에 PDF 원문(주민번호 포함)을 그대로 붙임</label>
+    </details>
+    <div class="cta"><button class="go" id="go" type="submit" disabled>공제 찾기</button></div>
+  </form>
+  <section class="slips" id="out" aria-live="polite"><div class="empty">예시 값을 채우거나 PDF를 올린 뒤 <b>공제 찾기</b>를 눌러 주세요.</div></section>
+</section>
+
+<section class="panel" id="tab-agent" role="tabpanel" hidden>
+  <p class="intro">선언된 구조: 에이전트, 블록, 모델 슬롯, 송출 게이트가 요구하는 검증기. 에이전트를 누르고 실행하면 이 브라우저에서 돌고, 실행 기록은 로그 탭에 쌓입니다.</p>
+  <iframe id="viewer-frame" title="Motif 에이전트 뷰어"></iframe>
+</section>
+
+<section class="panel" id="tab-logs" role="tabpanel" hidden>
+  <div class="loghead"><h2>실행 로그</h2><button type="button" id="log-copy">JSONL로 복사</button><button type="button" id="log-clear">지우기</button><span class="hint" id="log-status" role="status"></span></div>
+  <p class="hint" style="margin:0 0 12px">실행마다의 Motif 감사 이벤트입니다. 블록, 허가된 모델 호출, 검증기별 판정과 영수증, 송출 결정이 순서대로 남습니다. 이벤트를 누르면 세부 정보가 열립니다.</p>
+  <div id="log-list"></div>
+</section>
+</main>
+
+<footer>
+  Claude 에이전트는 보는 사람의 Claude 계정으로 동작하고, 처음 쓸 때 허락을 묻습니다. 주민번호가 들어갈 수 있는 PDF 원문은 Claude에게 보내지 않습니다. 2025년 귀속 규정을 바탕으로 만든 프로토타입입니다. 2026년 귀속 개정 사항은 반영되지 않았습니다. 세무 대리나 신고 대행이 아닌 정보 제공이며, 실제 신고 전에 회사 담당자나 세무 전문가와 확인하세요. 조문은 요지이며 법제처 원문과 대조하기 전입니다.
+  <br>Built with <a href="https://github.com/motif-agent/motif-agent">Motif</a> · 브라우저 실행: Pyodide
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="pyodide/pyodide.js"></script>
+<script src="pyodide/stdlib_zip.js"></script>
+<script src="devtools.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const MAN = 10000;
+const FIELDS = ["gross_pay","other_deductions","rent_paid","medical_general","medical_special","pension_savings","pension_irp"];
+const RELATIONS = ["부모","배우자","자녀","형제자매"];
+const SAMPLE = {gross_pay:4800,other_deductions:380,rent_paid:600,homeless_householder:true,medical_general:210,medical_special:0,pension_savings:300,pension_irp:0,
+  dependents:[{relation:"부모",age:63,income:0},{relation:"형제자매",age:25,income:0}],note:"홍길동 900101-1234567(예시용 가짜 번호) 2025년 귀속 간소화 자료"};
+const SAMPLE_PROFILE = {gross_pay:48000000,other_deductions:3800000,rent_paid:6000000,homeless_householder:true,medical_general:2100000,medical_special:0,pension_savings:3000000,pension_irp:0,
+  dependents:[{relation:"부모",age:63,income:0},{relation:"형제자매",age:25,income:0}]};
+const CHECKS = [["조문 인용",["quote_mismatch","unknown_statute","no_citation"]],["금액 재계산",["amount_mismatch","no_profile"]],["주민번호 노출",["rrn_exposed"]]];
+let py = null, note = "", lastProfile = null;
+let sampleFn = null, toolsOK = false, runCtl = null, toolEvents = [], currentProfile = null;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const won = n => Math.round(n).toLocaleString("ko-KR") + "원";
+const status = (text, cls) => { $("statusText").textContent = text; $("status").className = "status " + (cls || ""); };
+const bugs = () => [...document.querySelectorAll("input[name=bug]:checked")].map(b => b.value);
+const RRN = /\d{6}\s*-?\s*[1-8]\d{6}/g;
+
+const engine = () => document.querySelector("input[name=engine]:checked").value;
+function useEngine(name, text) {
+  document.querySelector("input[name=engine][value=claude]").disabled = !sampleFn;
+  document.querySelector(`input[name=engine][value=${sampleFn ? name : "rules"}]`).checked = true;
+  if (text) $("engineNote").textContent = text;
+}
+
+(async () => {
+  if (!window.claude?.use) { useEngine("rules", "Claude 안에서 열었을 때만 Claude를 쓸 수 있습니다. 규칙 엔진으로 계산합니다."); return; }
+  const found = await window.claude.use("sample").catch(() => null);
+  if (!found) { useEngine("rules", "이 화면에서는 Claude를 쓸 수 없습니다. 규칙 엔진으로 계산합니다."); return; }
+  const limits = await found.limits().catch(() => null);
+  sampleFn = found;
+  toolsOK = !!limits?.tools;
+  useEngine("claude", "Claude가 보는 사람의 Claude 계정으로 판단하고, Motif가 그 답을 검사합니다. 처음 쓸 때 허락을 묻습니다.");
+})();
+
+function calculate(expression) {
+  const tokens = String(expression).replace(/[,_\s]/g, "").match(/\d+(?:\.\d+)?|[-+*/()]/g) || [];
+  if (tokens.join("") !== String(expression).replace(/[,_\s]/g, "")) throw new Error("Only numbers, + - * / and parentheses are allowed");
+  let i = 0;
+  const peek = () => tokens[i], next = () => tokens[i++];
+  const atom = () => {
+    const t = next();
+    if (t === "(") { const v = sum(); if (next() !== ")") throw new Error("Missing )"); return v; }
+    if (t === "-") return -atom();
+    if (t === undefined || isNaN(Number(t))) throw new Error("Unexpected end of expression");
+    return Number(t);
+  };
+  const product = () => { let v = atom(); while (peek() === "*" || peek() === "/") v = next() === "*" ? v * atom() : v / atom(); return v; };
+  const sum = () => { let v = product(); while (peek() === "+" || peek() === "-") v = next() === "+" ? v + product() : v - product(); return v; };
+  const value = sum();
+  if (i !== tokens.length) throw new Error("Unexpected input");
+  return value;
+}
+
+function step(text) {
+  const list = $("steps");
+  if (!list) return;
+  const li = document.createElement("li");
+  li.textContent = text;
+  list.append(li);
+}
+
+function traced(name, input, result) {
+  toolEvents.push({at: new Date().toISOString(), type: "tool.called", run: "page", agent: null, node: "page tool", operation: null, parent: null, target: name, decision: null, reason: null,
+    attributes: {input: JSON.stringify(input), result: JSON.stringify(result)}});
+}
+
+const TAX_TOOLS = [
+  {name: "calculate", description: "Evaluates an arithmetic expression with numbers, + - * / and parentheses, and returns the number. Use it for every multiplication and division.",
+   inputSchema: {type: "object", properties: {expression: {type: "string", description: "such as 6000000 * 0.17"}}, required: ["expression"]},
+   execute: ({expression}) => { const v = Math.round(calculate(expression) * 1e6) / 1e6; traced("calculate", {expression}, v); step(`계산: ${expression} = ${v.toLocaleString("ko-KR")}`); return v; }},
+  {name: "dependent_tax_effect", description: "Returns how many won the determined income tax falls when the given number of dependents are added to the basic deduction, for this worker. Use it for the dependents amount.",
+   inputSchema: {type: "object", properties: {count: {type: "integer"}}, required: ["count"]},
+   execute: ({count}) => {
+     const n = Math.max(0, Math.floor(Number(count) || 0));
+     py.globals.set("tool_profile", JSON.stringify(currentProfile)); py.globals.set("tool_count", n);
+     const v = py.runPython("import json\nyearend.dependent_tax_effect(json.loads(tool_profile), tool_count)");
+     traced("dependent_tax_effect", {count: n}, v); step(`부양가족 ${n}명 공제로 줄어드는 세금: ${won(v)}`); return v;
+   }}
+];
+
+window.motifAsk = async (prompt) => {
+  if (!sampleFn) throw new Error("unavailable: Claude is not available in this view");
+  if (!toolsOK && currentProfile) {
+    const n = (currentProfile.dependents || []).length;
+    prompt += "\n\n도구를 쓸 수 없는 화면이라 도구 결과를 미리 적습니다: " + Array.from({length: n + 1}, (_, k) => `dependent_tax_effect(${k}) = ${TAX_TOOLS[1].execute({count: k})}`).join(", ");
+  }
+  step("Claude가 근로자 정보와 조문을 읽는 중");
+  try {
+    const value = await sampleFn.json(prompt, {signal: runCtl?.signal, modelTier: "default", ...(toolsOK ? {tools: TAX_TOOLS} : {})});
+    step("Claude가 답했습니다. Motif가 검사하는 중");
+    return JSON.stringify(value);
+  } catch (e) {
+    throw new Error(`${e?.code || "error"}: ${e?.message || e}`);
+  }
+};
+
+function working() {
+  $("out").innerHTML = `<article class="work"><h3><span class="pulse"></span>Claude가 공제를 찾는 중</h3>
+    <p class="hint">처음에는 Claude 사용 허락을 묻습니다. 그다음 보통 20~60초 걸립니다.</p>
+    <ol id="steps"></ol><button type="button" id="stop">멈추기</button></article>`;
+  $("stop").onclick = () => runCtl?.abort();
+}
+
+function failed(message) {
+  const code = (message.match(/(not_granted|sampling_disabled|not_declared|capability_disabled|unavailable|cancelled|rate_limited|session_expired|refused|invalid_json|upstream_error)/) || [])[1];
+  if (["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "unavailable"].includes(code)) {
+    sampleFn = null;
+    useEngine("rules", "이 페이지에서 Claude를 쓸 수 없어 규칙 엔진으로 계산합니다.");
+    return "Claude 사용이 허락되지 않았거나 쓸 수 없어 규칙 엔진으로 바꿨습니다. 공제 찾기를 다시 눌러 주세요.";
+  }
+  return {cancelled: "멈췄습니다.", rate_limited: "Claude가 바쁘거나 사용 한도에 닿았습니다. 잠시 뒤 다시 하거나 규칙 엔진을 쓰세요.",
+    session_expired: "Claude 로그인이 만료됐습니다. 다시 로그인해 주세요.", refused: "Claude가 이 요청을 거절했습니다.",
+    invalid_json: "Claude의 답을 읽지 못했습니다. 다시 시도해 주세요.", upstream_error: "Claude에 연결하지 못했습니다. 다시 시도해 주세요."}[code] || `계산 중 오류: ${message.split("\n").slice(-1)[0]}`;
+}
+
+function depRow(d = {relation:"부모",age:"",income:0}) {
+  const row = document.createElement("div");
+  row.className = "dep";
+  row.innerHTML = `<label>관계<select>${RELATIONS.map(r => `<option${r === d.relation ? " selected" : ""}>${r}</option>`).join("")}</select></label>
+    <label>나이<input inputmode="numeric" value="${esc(d.age)}"></label>
+    <label>소득(만원)<input inputmode="numeric" value="${esc(d.income ?? 0)}"></label>
+    <button type="button" aria-label="이 가족 삭제">×</button>`;
+  row.querySelector("button").onclick = () => row.remove();
+  $("deps").append(row);
+}
+
+function fill(v) {
+  for (const f of FIELDS) $(f).value = v[f] ?? "";
+  $("homeless_householder").checked = !!v.homeless_householder;
+  $("deps").innerHTML = "";
+  (v.dependents || []).forEach(depRow);
+  note = v.note || "";
+}
+
+function read() {
+  const num = s => Math.max(0, Math.round(Number(String(s).replace(/[^\d.]/g, "")) || 0));
+  const p = {homeless_householder: $("homeless_householder").checked, note};
+  for (const f of FIELDS) p[f] = num($(f).value) * MAN;
+  p.dependents = [...$("deps").children].map(r => {
+    const [rel, age, inc] = r.querySelectorAll("select,input");
+    return {relation: rel.value, age: num(age.value), income: num(inc.value) * MAN};
+  }).filter(d => d.age > 0);
+  return p;
+}
+
+async function readPdf(file) {
+  const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+  let text = "";
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    text += (await page.getTextContent()).items.map(t => t.str).join(" ") + "\n";
+  }
+  const found = {};
+  const keys = {medical_general:/의료비/g, pension_savings:/연금저축/g, pension_irp:/퇴직연금/g, rent_paid:/월세/g};
+  for (const [field, re] of Object.entries(keys)) {
+    let best = 0;
+    for (const m of text.matchAll(re)) {
+      const near = text.slice(m.index, m.index + 80).match(/\d{1,3}(?:,\d{3})+/g) || [];
+      for (const n of near) best = Math.max(best, Number(n.replace(/,/g, "")));
+    }
+    if (best) { found[field] = Math.round(best / MAN); $(field).value = found[field]; }
+  }
+  note = text.slice(0, 400);
+  const names = {medical_general:"의료비", pension_savings:"연금저축", pension_irp:"퇴직연금", rent_paid:"월세"};
+  $("pdfInfo").textContent = Object.keys(found).length
+    ? `${pdf.numPages}쪽에서 읽음: ` + Object.entries(found).map(([k, v]) => `${names[k]} ${v.toLocaleString()}만원`).join(", ") + ". 값이 맞는지 확인해 주세요."
+    : `${pdf.numPages}쪽을 읽었지만 금액을 찾지 못했습니다. 직접 입력해 주세요.`;
+}
+
+function mismatch(detail) {
+  const [claimed, expected] = (detail.match(/-?\d+|None/g) || []);
+  const fmt = v => v === "None" || v === undefined ? "해당 없음" : won(Number(v));
+  return `엔진 ${fmt(claimed)} · 재계산 ${fmt(expected)}`;
+}
+
+function slip(r) {
+  const f = r.finding, ok = r.decision === "release";
+  const failed = new Set(r.diagnostics.map(d => d.code));
+  const checks = CHECKS.map(([name, codes]) => {
+    const bad = codes.some(c => failed.has(c));
+    return `<span class="chk ${bad ? "no" : "ok"}">${bad ? "✗" : "✓"} ${name}</span>`;
+  }).join("");
+  const why = r.diagnostics.map(d => d.code === "amount_mismatch" ? `금액이 조문으로 다시 계산한 값과 다릅니다 (${mismatch(d.detail)})`
+    : d.code === "quote_mismatch" ? `인용한 문장 "${esc(d.detail)}"이(가) 조문에 없습니다`
+    : d.code === "rrn_exposed" ? "설명에 주민등록번호가 들어 있어 내보내지 않았습니다" : esc(d.code)).join("<br>");
+  const cites = ok ? r.statutes.map((s, i) => {
+    const q = f.citations[i]?.quote || "";
+    const body = esc(s.text).replace(esc(q), `<mark>${esc(q)}</mark>`);
+    return `<div class="cite"><b>${esc(s.law)} ${esc(s.article)} · ${esc(s.title)}<span class="tag">${esc(s.status)}</span></b>${body}</div>`;
+  }).join("") : "";
+  const calc = f.rate ? `${won(f.base)} × ${Math.round(f.rate * 100)}%` : f.kind === "deduction" ? `소득공제 ${won(f.base)} → 줄어드는 세금` : "";
+  return `<article class="slip ${ok ? "release" : "block"}">
+    <span class="stamp">${ok ? "검증 통과" : "송출 차단"}</span>
+    <h3>${esc(f.title)}</h3>
+    ${ok ? `<div class="amount num">${won(f.amount)}</div><div class="calc">${esc(calc)}</div><p style="margin:0">${esc(f.summary)}</p>${cites ? `<details class="cites"><summary>근거 조문 보기</summary>${cites}</details>` : ""}`
+         : `<p class="why">${why}</p><p class="hint">이 항목은 결과와 합계에서 빠졌습니다.</p>`}
+    <div class="checks">${checks}</div></article>`;
+}
+
+function render(rep) {
+  const s = rep.summary;
+  const passed = rep.findings.filter(r => r.decision === "release").length;
+  $("out").innerHTML = `<article class="slip total">
+      <div>검증된 ${passed}개 항목으로 줄어드는 세금 (지방소득세 포함, 추정)</div>
+      <div class="amount num">${won(s.saved_with_local)}</div>
+      <p class="engine">판단: <b>${rep.engine === "claude" ? "Claude" : "규칙 엔진"}</b> · 송출 전에 Motif가 검사</p>
+      <p>결정세액 ${won(s.determined_before)} → ${won(s.determined_after)}${s.use_standard_credit ? ` · 월세·의료비 공제가 표준세액공제 ${won(s.standard_credit)}보다 작아 표준세액공제로 계산` : ""}${s.capped ? " · 공제액이 세액보다 커서 결정세액 0원까지만 반영" : ""}</p>
+    </article>` + (rep.findings.length ? rep.findings.map(slip).join("") : `<div class="empty">입력값으로 찾은 공제 항목이 없습니다.</div>`)
+    + `<p class="devlink">어떻게 판정됐는지 보기: <a href="#logs">실행 로그</a> · <a href="#agent">에이전트 구조</a></p>`;
+}
+
+const masked = (p) => ({...p, note: p.note ? p.note.replace(RRN, "******-*******") : p.note});
+
+async function call(code, values) {
+  for (const [k, v] of Object.entries(values)) py.globals.set(k, JSON.stringify(v));
+  return JSON.parse(await py.runPythonAsync(code));
+}
+
+async function runAgent(agent, input) {
+  if (!py) return {run_id: null, status: "error", outcome: null, reason: null, output: null, diagnostics: [], trace_id: null, message: "Python을 아직 불러오는 중입니다"};
+  runCtl = new AbortController(); toolEvents = []; currentProfile = input.profile || null;
+  const out = await call("import json\njson.dumps(await yearend.run_agent(json.loads(agent_id), json.loads(payload), json.loads(bugs), engine=json.loads(engine_name)))", {agent_id: agent, payload: input, bugs: bugs(), engine_name: engine()});
+  const r = out.response;
+  const events = [...out.log, ...toolEvents].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  MotifDevtools.addRun({source: "viewer", agent, decision: r.outcome, reason: r.reason || r.message, events, input: {...(input.profile ? {profile: masked(input.profile)} : input), engine: engine()}, output: r.output});
+  return r;
+}
+
+async function boot() {
+  try {
+    const get = async (url, json) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`); return json ? r.json() : r.text(); };
+    const timeout = new Promise((_, no) => setTimeout(() => no(new Error("Python을 불러오는 시간이 너무 깁니다")), 90000));
+    py = await Promise.race([pyodideStdlibUrl("pyodide/python_stdlib.json").then(stdLibURL => loadPyodide({indexURL: new URL("pyodide/", location.href).href, stdLibURL})), timeout]);
+    status("Motif 설치 중…");
+    const files = await get("motif_src.json", true);
+    const site = py.runPython("import site; site.getsitepackages()[0]");
+    for (const [path, src] of Object.entries(files)) {
+      const full = `${site}/${path}`;
+      py.FS.mkdirTree(full.slice(0, full.lastIndexOf("/")));
+      py.FS.writeFile(full, src);
+    }
+    for (const [name, src] of Object.entries(await get("app_src.json", true))) py.FS.writeFile(`/home/pyodide/${name}`, src);
+    for (const name of ["statutes.json"]) py.FS.writeFile(`/home/pyodide/${name}`, await get(name));
+    await py.runPythonAsync("import sys; sys.path.insert(0, '/home/pyodide'); import yearend");
+    status("준비됨 · 모든 계산이 이 브라우저 안에서 돕니다", "ready");
+    $("go").disabled = false;
+  } catch (e) { py = null; status("불러오지 못했습니다: " + e.message, "failed"); console.error(e); }
+}
+
+MotifDevtools.init({
+  tabs: ["check", "agent", "logs"],
+  runAgent,
+  samples: {find_deductions: () => ({profile: lastProfile ? masked(lastProfile) : SAMPLE_PROFILE})},
+  labels: {empty: "아직 실행이 없습니다. 공제를 찾거나 에이전트 탭에서 실행해 보세요.", events: "이벤트", service: "공제 찾기에서", viewer: "에이전트 탭에서", input: "입력", output: "송출된 결과", error: "오류", copied: "복사했습니다", copyFailed: "복사가 막혔습니다"}
+});
+
+$("sample").onclick = () => fill(SAMPLE);
+$("clear").onclick = () => { fill({}); $("pdfInfo").textContent = ""; };
+$("addDep").onclick = () => depRow();
+$("pdf").onchange = e => e.target.files[0] && readPdf(e.target.files[0]).catch(err => $("pdfInfo").textContent = "PDF를 읽지 못했습니다: " + err.message);
+const drop = $("drop");
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) readPdf(f).catch(err => $("pdfInfo").textContent = "PDF를 읽지 못했습니다: " + err.message); };
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  if (!py) return;
+  const p = read();
+  if (!p.gross_pay) { $("out").innerHTML = `<div class="empty">총급여를 입력해 주세요.</div>`; $("out").scrollIntoView({block: "start"}); return; }
+  $("go").disabled = true;
+  const eng = engine();
+  $("go").textContent = eng === "claude" ? "Claude가 찾는 중…" : "찾는 중…";
+  runCtl = new AbortController(); toolEvents = []; currentProfile = p;
+  if (eng === "claude") { working(); if (innerWidth < 960) $("out").scrollIntoView({block: "start"}); }
+  try {
+    const out = await call("import json\njson.dumps(await yearend.run(json.loads(payload), json.loads(bugs), json.loads(engine_name)))", {payload: p, bugs: bugs(), engine_name: eng});
+    const released = out.findings.filter(r => r.decision === "release").map(r => r.finding);
+    const blocked = out.findings.length - released.length;
+    const events = [...out.log, ...toolEvents].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    MotifDevtools.addRun({source: "service", agent: "find_deductions", decision: out.error ? null : blocked ? "block" : "release", reason: out.error || `${released.length} released, ${blocked} blocked`, events, input: {profile: masked(p), engine: eng}, output: released});
+    if (out.error) { $("out").innerHTML = `<div class="empty">${esc(failed(out.error))}</div>`; return; }
+    render(out);
+    lastProfile = p;
+    if (innerWidth < 960) $("out").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
+  } catch (err) {
+    $("out").innerHTML = `<div class="empty">계산 중 오류: ${esc(err.message.split("\n").slice(-2).join(" "))}</div>`;
+  } finally { $("go").disabled = false; $("go").textContent = "공제 찾기"; }
+};
+fill({dependents: []});
+boot();
+}
+</script>
+</body>
+</html>

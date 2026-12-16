@@ -1,0 +1,282 @@
+[
+ {
+  "id": "eu-art3-1",
+  "source": "Regulation (EC) No 261/2004 (as adopted by the EU)",
+  "article": "Article 3(1)",
+  "title": "Scope",
+  "status": "verbatim",
+  "url": "https://www.legislation.gov.uk/eur/2004/261/article/3/adopted",
+  "text": "This Regulation shall apply: (a) to passengers departing from an airport located in the territory of a Member State to which the Treaty applies; (b) to passengers departing from an airport located in a third country to an airport situated in the territory of a Member State to which the Treaty applies, unless they received benefits or compensation and were given assistance in that third country, if the operating air carrier of the flight concerned is a Community carrier.",
+  "params": {}
+ },
+ {
+  "id": "uk-art3-1",
+  "source": "Regulation (EC) No 261/2004 as it applies in the UK (UK261)",
+  "article": "Article 3(1)",
+  "title": "Scope",
+  "status": "verbatim",
+  "url": "https://www.legislation.gov.uk/eur/2004/261/article/3",
+  "text": "This Regulation shall apply: (a) to passengers departing from an airport located in the United Kingdom; (b) to passengers departing from an airport located in a country other than the United Kingdom to an airport situated in— (i) the United Kingdom if the operating air carrier of the flight concerned is a Community carrier or a UK air carrier; or (ii) the territory of a Member State to which the Treaty applies if the operating air carrier of the flight concerned is a UK air carrier, unless the passengers received benefits or compensation and were given assistance in that other country.",
+  "params": {}
+ },
+ {
+  "id": "scope",
+  "source": "Derived from Article 3(1) of each regulation",
+  "article": "",
+  "title": "Which regulation applies",
+  "status": "derived; EEA countries and Switzerland treated as EU by agreement",
+  "url": "",
+  "text": "",
+  "params": {
+   "eu_zone": [
+    "AT",
+    "BE",
+    "BG",
+    "HR",
+    "CY",
+    "CZ",
+    "DK",
+    "EE",
+    "FI",
+    "FR",
+    "DE",
+    "GR",
+    "IE",
+    "IT",
+    "LV",
+    "LT",
+    "LU",
+    "MT",
+    "NL",
+    "PL",
+    "PT",
+    "RO",
+    "SK",
+    "SI",
+    "ES",
+    "SE",
+    "RE",
+    "GP",
+    "MQ",
+    "GF",
+    "YT",
+    "MF",
+    "IS",
+    "NO",
+    "LI",
+    "CH"
+   ],
+   "uk_zone": [
+    "GB"
+   ],
+   "departure": [
+    [
+     "eu_zone",
+     "EU261"
+    ],
+    [
+     "uk_zone",
+     "UK261"
+    ]
+   ],
+   "arrival": [
+    [
+     "eu_zone",
+     [
+      "eu"
+     ],
+     "EU261"
+    ],
+    [
+     "uk_zone",
+     [
+      "eu",
+      "uk"
+     ],
+     "UK261"
+    ],
+    [
+     "eu_zone",
+     [
+      "uk"
+     ],
+     "UK261"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eu-art4-3",
+  "source": "Regulation (EC) No 261/2004 (as adopted by the EU)",
+  "article": "Article 4(3)",
+  "title": "Denied boarding",
+  "status": "verbatim",
+  "url": "https://www.legislation.gov.uk/eur/2004/261/article/4/adopted",
+  "text": "If boarding is denied to passengers against their will, the operating air carrier shall immediately compensate them in accordance with Article 7 and assist them in accordance with Articles 8 and 9.",
+  "params": {}
+ },
+ {
+  "id": "uk-art4-3",
+  "source": "Regulation (EC) No 261/2004 as it applies in the UK (UK261)",
+  "article": "Article 4(3)",
+  "title": "Denied boarding",
+  "status": "verbatim",
+  "url": "https://www.legislation.gov.uk/eur/2004/261/article/4",
+  "text": "If boarding is denied to passengers against their will, the operating air carrier shall immediately compensate them in accordance with Article 7 and assist them in accordance with Articles 8 and 9.",
+  "params": {}
+ },
+ {
+  "id": "eu-art5-1c",
+  "source": "Regulation (EC) No 261/2004 (as adopted by the EU)",
+  "article": "Article 5(1)(c)",
+  "title": "Cancellation",
+  "status": "verbatim",
+  "url": "https://www.legislation.gov.uk/eur/2004/261/article/5/adopted",
+  "text": "(c) have the right to compensation by the operating air carrier in accordance with Article 7, unless: (i) they are informed of the cancellation at least two weeks before the scheduled time of departure; or (ii) they are informed of the cancellation between two weeks and seven days before the scheduled time of departure and are offered re-routing, allowing them to depart no more than two hours before the scheduled time of departure and to reach their final destination less than four hours after the scheduled time of arrival; or (iii) they are informed of the cancellation less than seven days before the scheduled time of departure and are offered re-routing, allowing them to depart no more than one hour before the scheduled time of departure and to reach their final destination less than two hours after the scheduled time of arrival.",
+  "params": {
+   "notice_days": [
+    14,
+    7
+   ],
+   "mid": [
+    120,
+    240
+   ],
+   "short": [
+    60,
+    120
+   ]
+  }
+ },
+ {
+  "id": "uk-art5-1c",
+  "source": "Regulation (EC) No 261/2004 as it applies in the UK (UK261)",
+  "article": "Article 5(1)(c)",
+  "title": "Cancellation",
+  "status": "verbatim",
+  "url": "https://www.legislation.gov.uk/eur/2004/261/article/5",
+  "text": "(c) have the right to compensation by the operating air carrier in accordance with Article 7, unless: (i) they are informed of the cancellation at least two weeks before the scheduled time of departure; or (ii) they are informed of the cancellation between two weeks and seven days before the scheduled time of departure and are offered re-routing, allowing them to depart no more than two hours before the scheduled time of departure and to reach their final destination less than four hours after the scheduled time of arrival; or (iii) they are informed of the cancellation less than seven days before the scheduled time of departure and are offered re-routing, allowing them to depart no more than one hour before the scheduled time of departure and to reach their final destination less than two hours after the scheduled time of arrival.",
+  "params": {
+   "notice_days": [
+    14,
+    7
+   ],
+   "mid": [
+    120,
+    240
+   ],
+   "short": [
+    60,
+    120
+   ]
+  }
+ },
+ {
+  "id": "uk-art6-3",
+  "source": "Regulation (EC) No 261/2004 as it applies in the UK (UK261)",
+  "article": "Article 6(3)",
+  "title": "Delay",
+  "status": "verbatim",
+  "url": "https://www.legislation.gov.uk/eur/2004/261/article/6",
+  "text": "In case of a delay of three hours or more in reaching the final destination, the passengers concerned have the right to compensation laid down in Article 7.",
+  "params": {
+   "delay_minutes": 180
+  }
+ },
+ {
+  "id": "sturgeon",
+  "source": "Court of Justice of the EU, Joined Cases C-402/07 and C-432/07 (Sturgeon), 19 November 2009",
+  "article": "Operative part",
+  "title": "Long delay",
+  "status": "summary; court text not retrieved",
+  "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:62007CJ0402",
+  "text": "Passengers whose flights are delayed may be treated, for the application of the right to compensation, as passengers whose flights are cancelled, and may rely on the right to compensation laid down in Article 7 where they reach their final destination three hours or more after the arrival time originally scheduled by the air carrier.",
+  "params": {
+   "delay_minutes": 180
+  }
+ },
+ {
+  "id": "eu-art7-1",
+  "source": "Regulation (EC) No 261/2004 (as adopted by the EU)",
+  "article": "Article 7(1)",
+  "title": "Right to compensation",
+  "status": "verbatim",
+  "url": "https://www.legislation.gov.uk/eur/2004/261/article/7/adopted",
+  "text": "Where reference is made to this Article, passengers shall receive compensation amounting to: (a) EUR 250 for all flights of 1500 kilometres or less; (b) EUR 400 for all intra-Community flights of more than 1500 kilometres, and for all other flights between 1500 and 3500 kilometres; (c) EUR 600 for all flights not falling under (a) or (b). In determining the distance, the basis shall be the last destination at which the denial of boarding or cancellation will delay the passenger's arrival after the scheduled time.",
+  "params": {
+   "amounts": [
+    250,
+    400,
+    600
+   ],
+   "currency": "EUR",
+   "short_km": 1500,
+   "long_km": 3500,
+   "intra_rule": true
+  }
+ },
+ {
+  "id": "eu-art7-2",
+  "source": "Regulation (EC) No 261/2004 (as adopted by the EU)",
+  "article": "Article 7(2)",
+  "title": "Reduction after re-routing",
+  "status": "verbatim",
+  "url": "https://www.legislation.gov.uk/eur/2004/261/article/7/adopted",
+  "text": "When passengers are offered re-routing to their final destination on an alternative flight pursuant to Article 8, the arrival time of which does not exceed the scheduled arrival time of the flight originally booked (a) by two hours, in respect of all flights of 1500 kilometres or less; or (b) by three hours, in respect of all intra-Community flights of more than 1500 kilometres and for all other flights between 1500 and 3500 kilometres; or (c) by four hours, in respect of all flights not falling under (a) or (b), the operating air carrier may reduce the compensation provided for in paragraph 1 by 50 %.",
+  "params": {
+   "reroute_limits": [
+    120,
+    180,
+    240
+   ]
+  }
+ },
+ {
+  "id": "eu-art7-4",
+  "source": "Regulation (EC) No 261/2004 (as adopted by the EU)",
+  "article": "Article 7(4)",
+  "title": "Distance",
+  "status": "verbatim",
+  "url": "https://www.legislation.gov.uk/eur/2004/261/article/7/adopted",
+  "text": "The distances given in paragraphs 1 and 2 shall be measured by the great circle route method.",
+  "params": {
+   "earth_radius_km": 6371.0
+  }
+ },
+ {
+  "id": "uk-art7-1",
+  "source": "Regulation (EC) No 261/2004 as it applies in the UK (UK261)",
+  "article": "Article 7(1)",
+  "title": "Right to compensation",
+  "status": "verbatim",
+  "url": "https://www.legislation.gov.uk/eur/2004/261/article/7",
+  "text": "Where reference is made to this Article, passengers shall receive compensation amounting to— (a) £220 for all flights of 1500 kilometres or less; (b) £350 for all flights between 1500 and 3500 kilometres; (c) £520 for all flights not falling under (a) or (b). In determining the distance, the basis shall be the last destination at which the denial of boarding, delay or cancellation will delay the passenger's arrival after the scheduled time.",
+  "params": {
+   "amounts": [
+    220,
+    350,
+    520
+   ],
+   "currency": "GBP",
+   "short_km": 1500,
+   "long_km": 3500,
+   "intra_rule": false
+  }
+ },
+ {
+  "id": "uk-art7-2",
+  "source": "Regulation (EC) No 261/2004 as it applies in the UK (UK261)",
+  "article": "Article 7(2)",
+  "title": "Reduction after re-routing",
+  "status": "verbatim",
+  "url": "https://www.legislation.gov.uk/eur/2004/261/article/7",
+  "text": "When passengers are offered re-routing to their final destination on an alternative flight pursuant to Article 8, the arrival time of which does not exceed the scheduled arrival time of the flight originally booked (a) by two hours, in respect of all flights of 1500 kilometres or less; or (b) by three hours, in respect of all ... flights between 1500 and 3500 kilometres; or (c) by four hours, in respect of all flights not falling under (a) or (b), the operating air carrier may reduce the compensation provided for in paragraph 1 by 50 %.",
+  "params": {
+   "reroute_limits": [
+    120,
+    180,
+    240
+   ]
+  }
+ }
+]

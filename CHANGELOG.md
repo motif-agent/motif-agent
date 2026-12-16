@@ -238,6 +238,11 @@
 - 통합 그룹 밖의 팩은 `key_scope='call'`을 선언하고 파일·네트워크·프로세스 모듈을 import하지 않습니다(`check_boundary`가 검사). 팩 테스트는 팩 코드의 그런 접근을 거부하는 audit hook 아래에서 돕니다.
 - 표준 블록의 역할·모듈·이름을 `blocks/standard.py` 표 하나에 적었습니다. 팩 로더는 이 표로 예약된 이름을 확인해 블록 모듈을 90여 개 대신 3개만 불러오고, `blocks/catalog.py`도 같은 표로 블록을 불러오며 역할이 다른 항목을 거부합니다.
 
+### 기여 환경
+
+- 전체 기여 규칙을 `CONTRIBUTING.ko.md`로 옮기고, `CONTRIBUTING.md`에 처음 기여하는 사람을 위한 영어 안내(개발 환경, 특정 테스트 실행, 영역별 검사, 검사 실패 해결, 먼저 논의할 변경)를 두었습니다.
+- `SECURITY.md`(비공개 신고 경로와 처리 기한), `CODE_OF_CONDUCT.md`(Contributor Covenant 2.1), `SUPPORT.md`, `GOVERNANCE.md`, `ROADMAP.md`, Issue·PR 템플릿을 더했습니다.
+
 ## 0.3.0 - 2026-12-09
 
 호환되지 않는 변경이 있어 마이너 버전을 올렸습니다(0.x에서는 마이너 버전이 호환을 깨는 변경을 담습니다). 옮길 곳은 아래 "호환되지 않는 변경" 표에 모았고, 공개 이름과 시그니처는 `tests/project/public_surface.json`이 고정합니다.

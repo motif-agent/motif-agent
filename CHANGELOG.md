@@ -6,7 +6,7 @@
 
 ### 호환되지 않는 변경
 
-- `require_released_returns`는 키가 64자 이하의 식별자가 아닌 dict(숫자 키, 공백·하이픈이 든 키 등)를 `UnreleasedReturn`으로 거부합니다. 키는 검증 없이 반환되기 때문입니다.
+- `require_released_returns`는 키가 문자열이 아닌 dict를 `UnreleasedReturn`으로 거부합니다. dict의 키는 호출자의 필드 이름으로 보고 검증하지 않으므로, 검증되지 않은 데이터를 키에 담지 마세요.
 - `motif-agent run --json`은 `--agent`·`--input`을 사용법 오류(종료 코드 2)로 거부합니다. 전에는 말없이 무시했습니다.
 - `xlsx`에서 기준 셀이 없는 공유 수식 셀의 수식은 `None`이 아니라 `#REF!`입니다.
 - `Recorder`는 호출 뒤의 녹화 실패를 예외로 올리지 않고 `Recorder.unrecorded`에 남기고 경고 로그를 씁니다. 녹화할 자리는 호출 전에 `reserve`로 확보하고, 자리가 없으면 호출하지 않고 `VaultCapacityExceeded`입니다.

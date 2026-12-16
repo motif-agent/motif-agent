@@ -21,7 +21,6 @@ if TYPE_CHECKING:
 AGENT_NOT_DECLARED = "agent_not_declared"
 AGENT_CYCLE = "agent_cycle"
 AGENT_DEPTH_EXCEEDED = "agent_depth_exceeded"
-MAX_FIELD_NAME_CHARS = 64
 MAX_RESULT_DEPTH = 64
 
 type AgentRef = Callable[..., Any] | str
@@ -198,15 +197,12 @@ class _ReleasedOnly:
             self._open.discard(id(value))
 
     def _field_names(self, value: dict[Any, Any]) -> None:
-        """A dict key is returned unverified, so it may only be a short field name."""
-        for key in value:
-            if not (
-                isinstance(key, str) and key.isidentifier() and len(key) <= MAX_FIELD_NAME_CHARS
-            ):
-                raise self._refuse(
-                    f"a dict key that is not a field name of at most {MAX_FIELD_NAME_CHARS} "
-                    "characters"
-                )
+        """A dict key must be text; keys are the caller's field names and are not verified."""
+        # Why: verifying keys would need a schema the agent does not declare, and a narrower
+        # rule (identifier-shaped keys) still passes data such as 'ssn_123456789'. Keys are
+        # therefore documented as unverified; only a non-text key, never a field name, is refused.
+        if not all(isinstance(key, str) for key in value):
+            raise self._refuse("a dict key that is not text")
 
     def _decided_here(self, result: ReleaseResult) -> None:
         if result.decision is not ReleaseDecision.RELEASE:

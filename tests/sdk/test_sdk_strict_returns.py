@@ -150,13 +150,8 @@ async def unrequiring(ctx: Context) -> dict[str, str]:
 
 
 @agent(requires=["safe.ok"])
-async def returns_data_key(ctx: Context) -> dict[str, ReleaseResult]:
-    return {"SECRET ssn=123-45-6789": await ctx.release({"text": "checked"})}
-
-
-@agent(requires=["safe.ok"])
-async def returns_long_key(ctx: Context) -> dict[str, ReleaseResult]:
-    return {"k" * 65: await ctx.release({"text": "checked"})}
+async def returns_text_key(ctx: Context) -> dict[str, ReleaseResult]:
+    return {"any text, not verified": await ctx.release({"text": "checked"})}
 
 
 @agent(requires=["safe.ok"])
@@ -170,8 +165,6 @@ UNRELEASED = [
     returns_decision,
     returns_mixed,
     returns_set,
-    returns_data_key,
-    returns_long_key,
     returns_number_key,
 ]
 FORGED = [returns_forged, returns_loaded_block]
@@ -554,3 +547,10 @@ def test_the_app_accepts_a_capped_memory_journal() -> None:
     app.run("many")
     assert seen == ["q0", "q1", "q2", "q3", "q4", "q5", "q0"]
     assert len(journal._histories) == 2
+
+
+async def test_strict_returns_accept_any_text_key_which_is_not_verified() -> None:
+    runtime = runtime_of([returns_text_key])
+    async with runtime.run("run-1") as ctx:
+        held = await returns_text_key(ctx)
+    assert list(held) == ["any text, not verified"]

@@ -946,6 +946,10 @@ class SecurityAssembly:
     def release_basis(self) -> ReleaseBasis:
         return self._release.basis()
 
+    def policy_label(self) -> str | None:
+        """The policy holder's version label, or None when the policy is static layers."""
+        return None if self._holder is None else self._holder.policy_version
+
     def release_state(self) -> tuple[str | None, ReleaseBasis]:
         """The policy version label (None without a holder) and the basis, read together."""
         return self._release.state()

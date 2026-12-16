@@ -2,7 +2,7 @@ import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import datetime
 from types import MappingProxyType
 from typing import Any, Self
 
@@ -43,8 +43,6 @@ from motif.agent.core.runs.run_identity import OpenRuns, RunIdentity, RunSequenc
 from motif.agent.sdk.agents.policy_scope import (
     AgentPolicyScope,
     PolicyScopeMode,
-    require_policy_scope_mode,
-    warn_when_union_mixes_requirements,
 )
 from motif.agent.sdk.agents.tool_keys import require_tool_keys
 from motif.agent.sdk.audit.emitter import AuditEmitter
@@ -78,18 +76,11 @@ from motif.agent.sdk.execution.runs import (
 from motif.agent.sdk.execution.wiring import (
     LOCAL_POLICY_VERSION,
     RuntimeComponents,
-    assemble_adapters,
-    disclosure_rule,
-    group_by_dimension,
+    assemble_mediation,
     http_providers,
-    label_services,
-    local_policy_version,
     receipt_services,
-    resolve_agent_scope,
-    resolve_clock,
-    resolve_routes,
+    resolve_local_settings,
     warn_unrequired_verifiers,
-    with_agent_layers,
 )
 from motif.agent.sdk.failures import failure_reason
 from motif.agent.sdk.profile import Profile, _configured
@@ -108,7 +99,6 @@ from motif.agent.sdk.security.signing import LabelIssuer, ReceiptIssuer
 
 MODULE = "sdk/execution/runtime.py"
 
-PERMIT_TTL = timedelta(seconds=30)
 PROFILE_ATTRIBUTE = "profile"
 
 
@@ -228,27 +218,25 @@ class Runtime:
         profile: Profile | None = None,
     ) -> Self:
         _require_profile(profile)
-        verifiers = _configured(verifiers, profile)
-        config = security if security is not None else SecurityConfig()
-        if policy_scope is None:
-            policy_scope = "union" if config.policy_holder is not None else "agent"
-        require_policy_scope_mode(policy_scope)
-        clock = resolve_clock(clock, config)
-        grouped = group_by_dimension(verifiers)
-        adapters, recovery = resolve_routes(adapters, recovery, registered)
-        layers = with_agent_layers(config, policy_layers, agents)
-        agent_scope = resolve_agent_scope(
-            policy_scope, config, registry, policy_layers=policy_layers, agents=agents
+        settings = resolve_local_settings(
+            registry=registry,
+            verifiers=_configured(verifiers, profile),
+            security=security,
+            policy_layers=policy_layers,
+            policy_scope=policy_scope,
+            clock=clock,
+            adapters=adapters,
+            recovery=recovery,
+            agents=agents,
+            registered=registered,
         )
-        if policy_scope == "union" and config.policy_holder is None:
-            warn_when_union_mixes_requirements(agents)
+        config, clock = settings.config, settings.clock
         open_runs = OpenRuns()
-        policy_version = local_policy_version(layers)
         emitter = AuditEmitter(
             sink=audit,
             clock=audit_clock or wall_clock,
             fail_closed=config.posture is SecurityPosture.SECURE,
-            policy_version=policy_version,
+            policy_version=settings.policy_version,
             observers=observers,
             trace_link=trace_link,
             principal_key=config.audit_principal_key,
@@ -256,10 +244,10 @@ class Runtime:
         assembly = SecurityAssembly(
             config,
             registry=registry,
-            policy_layers=layers,
+            policy_layers=settings.layers,
             journal=journal,
-            adapters=adapters,
-            has_verifiers=bool(verifiers),
+            adapters=settings.adapters,
+            has_verifiers=bool(settings.verifiers),
             destinations=destinations,
             declassifiers=declassifiers,
             source_labels=source_labels,
@@ -267,9 +255,9 @@ class Runtime:
         )
         authority, issuer = receipt_services(
             assembly,
-            verifiers,
+            settings.verifiers,
             clock=clock,
-            policy_version=policy_version,
+            policy_version=settings.policy_version,
             diagnostic_records=diagnostic_records,
             open_runs=open_runs,
             max_evidence_records=limits.max_evidence_records,
@@ -277,27 +265,20 @@ class Runtime:
         if config.policy_holder is not None:
             config.policy_holder.attach(authority)
             config.policy_holder.attach(issuer)
-        labels, label_issuer = label_services(assembly, declassifiers or {}, open_runs)
-        tracker = LabelTracker(open_runs=open_runs)
-        disclosure = disclosure_rule(destinations, tracker, labels)
-        transport = FaultyTransport(fidelity, faults or FaultProfile(), clock)
-        kernel = Kernel(
-            adapters=assemble_adapters(
-                adapters,
-                assembly,
-                transport=transport,
-                emitter=emitter,
-                tracker=tracker,
-                source_labels=source_labels or {},
-            ),
-            rules=(*assembly.rules(), *(() if disclosure is None else (disclosure,)), *rules),
-            clock=clock,
-            permit_ttl=PERMIT_TTL,
-            execution_guards=assembly.guards(),
-            open_runs=open_runs,
-            max_outstanding_permits=limits.max_outstanding_permits,
-            payload_guards=() if profile is None else profile.guards(),
+        mediation = assemble_mediation(
+            settings,
+            assembly,
+            emitter,
+            open_runs,
+            rules=rules,
+            destinations=destinations,
+            declassifiers=declassifiers,
+            source_labels=source_labels,
+            transport=FaultyTransport(fidelity, faults or FaultProfile(), clock),
+            limits=limits,
+            profile=profile,
         )
+        kernel = mediation.kernel
         assembly.bind(kernel)
         if assembly.journal_in_use and not assembly.volatile_journal:
             require_tool_keys(MODULE, registered)
@@ -310,30 +291,30 @@ class Runtime:
                 diagnostics=issuer.diagnostics,
             ),
             security=assembly,
-            verifiers=grouped,
+            verifiers=settings.grouped,
             effects=ManagedEffect(
-                kernel, assembly.journal, recovery, on_transition=emitter.transition_hook
+                kernel, assembly.journal, settings.recovery, on_transition=emitter.transition_hook
             ),
             kernel=kernel,
-            tracker=tracker,
-            labels=labels,
-            label_issuer=label_issuer,
+            tracker=mediation.tracker,
+            labels=mediation.labels,
+            label_issuer=mediation.label_issuer,
             source_labels=source_labels or {},
-            disclosure=disclosure,
+            disclosure=mediation.disclosure,
             limits=limits,
             run_sequence=run_sequence,
             open_runs=open_runs,
-            agent_scope=agent_scope,
-            policy_scope=policy_scope,
+            agent_scope=settings.agent_scope,
+            policy_scope=settings.policy_scope,
             allow_agent_cycles=allow_agent_cycles,
             require_released_returns=require_released_returns,
             profile=profile,
             clock=clock,
             registry=registry,
             components=RuntimeComponents(
-                dict(adapters),
-                tuple(verifiers),
-                tuple(layers or ()),
+                dict(settings.adapters),
+                settings.verifiers,
+                tuple(settings.layers or ()),
                 tuple(agents),
                 tuple(registered),
             ),
@@ -400,7 +381,8 @@ class Runtime:
 
     @property
     def policy_version(self) -> str:
-        return self.audit.policy_version
+        label = self._security.policy_label()
+        return self.audit.policy_version if label is None else label
 
     def diagnostics_of(self, receipt: Receipt) -> tuple[Diagnostic, ...]:
         return self._receipt_issuer.diagnostics.get(receipt, ())

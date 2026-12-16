@@ -7,7 +7,7 @@ await app.arun(entry, /, *, run_id=None, principal=DEFAULT_PRINCIPAL, **kwargs) 
 <table><thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Required / default</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>entry</code></th><td><code>str | Callable[..., Awaitable[Any]]</code></td><td>Yes</td><td>Registered agent name, e.g. <code>"answer"</code>, or an async callable that takes <code>Context</code> first.</td></tr>
 <tr><th scope="row"><code>run_id</code></th><td><code>str | None</code></td><td><code>None</code></td><td>Omit to generate an ID. An explicit ID such as <code>"request-42"</code> must be available in the runtime.</td></tr>
-<tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>Local principal</td><td>Required explicitly in SECURE. Use the <a href="#quickstart/principals">authenticated request identity</a>.</td></tr>
+<tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>Local principal</td><td>Required explicitly in SECURE. Use the <a href="#production/principals">authenticated request identity</a>.</td></tr>
 <tr><th scope="row"><code>**kwargs</code></th><td><code>Any</code></td><td>Depends on entry</td><td>Inputs forwarded to the entry, e.g. <code>topic="refunds"</code>.</td></tr>
 </tbody></table>
 <p>Returns whatever the entry returns. Unknown names and nested App runs raise <code>SdkError</code>. In an event loop use <code>await app.arun(...)</code>. Register models, agents and checks before the first runtime access.</p>
@@ -17,7 +17,7 @@ async with runtime.run(&quot;request-42&quot;, closing_seconds=30.0) as ctx:
     result = await ctx.release({&quot;answer&quot;: &quot;refunds&quot;})</code></pre>
 <table><thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Required / default</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>external_id</code></th><td><code>str</code></td><td>Yes</td><td>Caller-chosen run ID, e.g. <code>"request-42"</code>. Active or suspended IDs can raise <code>RunIdActive</code>.</td></tr>
-<tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>Local principal</td><td>Required explicitly in SECURE. Use the <a href="#quickstart/principals">authenticated request identity</a>.</td></tr>
+<tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>Local principal</td><td>Required explicitly in SECURE. Use the <a href="#production/principals">authenticated request identity</a>.</td></tr>
 <tr><th scope="row"><code>closing_seconds</code></th><td><code>float</code></td><td><code>30.0</code></td><td>Time allowed for leased work to finish at run exit, in seconds.</td></tr>
 </tbody></table>
 <p>The async context manager yields <code>Context</code>. A runtime that is closing rejects new runs with <code>RuntimeClosed</code>. <code>await runtime.aclose(drain_seconds=None)</code> closes immediately. Pass a finite non-negative number of seconds to drain first. <code>App.aclose</code> takes the same keyword.</p>
@@ -25,7 +25,7 @@ async with runtime.run(&quot;request-42&quot;, closing_seconds=30.0) as ctx:
 <table><thead><tr><th scope="col">Constructor</th><th scope="col">Choose when</th><th scope="col">Configuration</th></tr></thead><tbody>
 <tr><th scope="row"><code>App.development</code></th><td>Compose a local app with decorators.</td><td><a href="#configuration/app">App</a></td></tr>
 <tr><th scope="row"><code>Runtime.development</code></th><td>Supply model functions, registered tools, verifiers and adapters directly.</td><td><a href="#configuration/runtime">Runtime</a></td></tr>
-<tr><th scope="row"><code>App.secure</code></th><td>Serve authenticated requests with a signed policy bundle and durable state for effects.</td><td><a href="#quickstart/configure">SECURE</a></td></tr>
+<tr><th scope="row"><code>App.secure</code></th><td>Serve authenticated requests with a signed policy bundle and durable state for effects.</td><td><a href="#production/configure">SECURE</a></td></tr>
 <tr><th scope="row"><code>Runtime.local</code></th><td>Assemble a runtime with explicit policy, security and extension options.</td><td><a href="#configuration/runtime-local">Runtime.local</a></td></tr>
 </tbody></table>
 <h2 id="context">Call, verify and release</h2>
@@ -55,7 +55,7 @@ await ctx.retry(resource: str, action: str, value: Any, *, effect_id: str) -&gt;
 <tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>Yes</td><td>JSON payload, e.g. <code>{"ticket_id": "T-42"}</code>. Keep the same route and payload for retry.</td></tr>
 <tr><th scope="row"><code>effect_id</code></th><td><code>str</code></td><td>Yes</td><td>Stable business key such as <code>"ticket-T-42"</code>. Keep it non-empty and avoid <code>#</code> and reserved <code>r:</code>, <code>g:</code> or <code>c:</code> prefixes when creating your own ID. For retry, reuse the recorded ID.</td></tr>
 </tbody></table>
-<p><code>EffectOutcome</code> includes <code>state</code>, <code>effect_id</code>, optional response bytes in <code>result</code> and an optional <code>cause</code>. Check <code>succeeded</code> before consuming the response. <code>call</code> needs a new key. A conflict or refused retry raises <code>EffectIdConflict</code>. See <a href="#c3/recovery">recovery eligibility</a>.</p>
+<p><code>EffectOutcome</code> includes <code>state</code>, <code>effect_id</code>, optional response bytes in <code>result</code> and an optional <code>cause</code>. Check that <code>state</code> is <code>confirmed</code> before consuming the response. <code>call</code> needs a new key. Reusing a recorded key with <code>ctx.call</code> raises <code>EffectRecordExists</code>. Calling a registered tool with a recorded key, or a refused retry, raises <code>EffectIdConflict</code>. See <a href="#effects/recovery">recovery eligibility</a>.</p>
 <h3 id="verify">Context.verify / Context.release</h3>
 <pre class="code" data-language="python" tabindex="0"><code>await ctx.verify(dimension_id: str, value: Any, evidence: Sequence[Any] = (),
                  *, verifier_id: str | None = None) -&gt; Verdict
@@ -89,7 +89,7 @@ VerifiedStream.for_context(sink, context, *, chunk_size=4096,
                            max_buffer_bytes=1_048_576) -&gt; VerifiedStream
 await stream.feed(chunk: bytes) -&gt; None
 await stream.finish() -&gt; StreamOutcome</code></pre>
-<p>Supply an active <code>Context</code> and a <code>StreamSink</code> with async <code>write</code>, <code>close</code> and <code>abort</code>. Both size settings are positive byte counts. The buffer cap applies to UTF-8 input. The output chunk size preserves whole characters. <code>StreamOutcome</code> provides <code>released</code> and <code>reason</code>. See <a href="#c4/delivery">stream delivery and failure</a>.</p>
+<p>Supply an active <code>Context</code> and a <code>StreamSink</code> with async <code>write</code>, <code>close</code> and <code>abort</code>. Both size settings are positive byte counts. The buffer cap applies to UTF-8 input. The output chunk size preserves whole characters. <code>StreamOutcome</code> provides <code>released</code> and <code>reason</code>. See <a href="#verification/delivery">stream delivery and failure</a>.</p>
 <h2 id="decorators">Register models, agents, checks and tools</h2>
 <h3 id="model-registration">App.model / App.agent</h3>
 <pre class="code" data-language="python" tabindex="0"><code>app.model(name: str, function: JsonFunction) -&gt; None
@@ -128,7 +128,7 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 <tr><th scope="row"><code>key</code></th><td><code>KeySource | None = None</code></td><td>Parameter name such as <code>"ticket_id"</code> or a callable mapping bound arguments to a string or integer.</td></tr>
 <tr><th scope="row"><code>key_scope</code></th><td><code>KeyScope | None = None</code></td><td>With a key, default scope is <code>"run"</code>. For SECURE, supply a key or choose <code>"explicit"</code> or <code>"call"</code>.</td></tr>
 <tr><th scope="row"><code>encode / decode</code></th><td><code>Callable[[Any], Any] | None = None</code></td><td>Optional conversion around the tool’s JSON result. <code>encode</code> prepares the result and <code>decode</code> converts the invoked result for the caller.</td></tr>
-<tr><th scope="row"><code>recovery</code></th><td><code>RecoveryMode | None = None</code></td><td>Declares the provider’s <a href="#c3/recovery">recovery contract</a>.</td></tr>
+<tr><th scope="row"><code>recovery</code></th><td><code>RecoveryMode | None = None</code></td><td>Declares the provider’s <a href="#effects/recovery">recovery contract</a>.</td></tr>
 <tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>Metadata for tooling.</td></tr>
 </tbody></table>
 <table><thead><tr><th scope="col">Key scope literal</th><th scope="col">Effect identity</th></tr></thead><tbody>
@@ -140,17 +140,25 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 <p>Both decorators wrap an async tool in a <code>Registered</code> object. App registers the route immediately. With SDK <code>register</code>, pass the wrapper in <code>registered=[...]</code> when building the runtime. Use SDK <code>@block</code> for reusable Python steps called with a context.</p>
 <h2 id="results">Results and HTTP mapping</h2>
 <p><code>ReleaseResult</code> contains <code>decision</code>, <code>reason</code>, <code>diagnostics</code> and optional <code>content</code> and <code>unenforced</code>. <code>value</code> decodes content as JSON. <code>GateResult</code> also exposes <code>released</code>, <code>judged</code>, <code>enforced</code> and <code>run_id</code>.</p>
-<p><code>ReleaseResult.to_response()</code> and FastAPI’s <code>release_response</code> default to HTTP 200 for <code>release</code>, 202 for <code>human_review</code> and 422 for <code>block</code>, <code>abstain</code> and <code>revise</code>. Pass a <code>status_map</code> to override individual decisions. Exceptions use a <a href="#ts/http">separate mapping</a>.</p>
+<p><code>ReleaseResult.to_response()</code> and FastAPI’s <code>release_response</code> default to HTTP 200 for <code>release</code>, 202 for <code>human_review</code> and 422 for <code>block</code>, <code>abstain</code> and <code>revise</code>. Pass a <code>status_map</code> to override individual decisions. Exceptions use a <a href="#troubleshooting/http">separate mapping</a>.</p>
 
 <h2 id="configuration">Runtime settings</h2>
 <p>See <a href="#configuration">Configuration</a> for posture, limits, policy scope and optional dependencies.</p>
 <h2 id="extensions">Extension interfaces</h2>
 <ul>
 <li><code>Adapter</code> and <code>Verifier</code> extend managed execution and verification. Use <code>Operation</code> for request metadata and <code>Snapshot</code> for verifier input.</li>
-<li><code>AuditSink</code>, <code>AsyncAuditSink</code> and <code>EventObserver</code> cover writes and observation. Connect a provider or framework through the <a href="#a1/bridges">integration interfaces</a>.</li>
+<li><code>AuditSink</code>, <code>AsyncAuditSink</code> and <code>EventObserver</code> cover writes and observation. Connect a provider or framework through the <a href="#integration/bridges">integration interfaces</a>.</li>
 <li><code>ExecutionBackend</code> and <code>ExecutionRequest</code> define a separate run boundary. <code>NativeBackend</code> executes registered agents locally. <code>JournaledBackend</code> also records run state in a <code>RunStore</code>. Check <code>BackendCapability</code> before using backend-specific features.</li>
 </ul>
 
-<h2 id="upgrade">Upgrade from v0.1</h2>
-<p>Import SDK entry points from <code>motif.agent.sdk</code> and production assembly from <code>motif.agent.app</code>. If you imported directly from a module such as <code>motif.agent.sdk.runtime</code> or <code>motif.agent.ext.otel</code>, update the path. The OpenTelemetry integration is now the <code>motif.agent.ext.integrations.otel</code> package: import <code>OtelBridge</code>, <code>observe</code>, <code>SpanFileExporter</code>, <code>span_file_provider</code> and <code>OtelUnavailable</code> from the package. Effect journal names such as <code>EffectJournal</code>, <code>InMemoryJournal</code>, <code>ManagedEffect</code>, <code>EffectState</code> and the effect errors still import from the <code>motif.agent.core.effects</code> package.</p>
-<p>Pass an explicit principal to SECURE runs. Update clients that retried HTTP 503 after an audit failure to handle <code>502 effect_unaudited</code> and inspect effect certainty. Recordings made without a route are no longer read; record them again. See the <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">change log</a> for other compatibility changes.</p>
+<h2 id="upgrade">Upgrade to 0.4</h2>
+<p>0.4.0 has many incompatible changes. Check these first; the <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">change log</a> lists every one, including a table of moved import paths.</p>
+<table><thead><tr><th scope="col">Area</th><th scope="col">What to change</th></tr></thead><tbody>
+<tr><th scope="row">Installation</th><td>Packs are no longer separate <code>motif-pack-*</code> distributions. Install <code>motif-agent[ko]</code>, <code>motif-agent[pdf]</code> or <code>motif-agent[all]</code>; see <a href="#packs">packs</a>.</td></tr>
+<tr><th scope="row">Imports</th><td>Names in <code>motif.agent.app</code> and <code>motif.agent.sdk</code> are unchanged. Names imported from inner modules such as <code>core.policy.bundle</code>, <code>ext.storage.persistence</code> or <code>sdk.execution.runtime</code> moved; old paths were not kept.</td></tr>
+<tr><th scope="row">Standard blocks</th><td><code>answer</code>, <code>generate</code> and <code>output.generate</code> take the model as <code>model=</code>. <code>DEFAULT_PROMPT</code> became <code>ANSWER_PROMPT</code>, <code>RERANK_PROMPT</code> and <code>PARSE_PROMPT</code>.</td></tr>
+<tr><th scope="row">Authorization</th><td><code>@register(resource, action)</code> on agents and blocks goes through the same permission rules as tool calls. Apps that declare destinations need a <code>Destination</code> for every state-write resource.</td></tr>
+<tr><th scope="row">HTTP bridges</th><td>Responses over 32 MiB raise <code>ResponseTooLarge</code> (<code>MediatedHttp(max_bytes=...)</code>). <code>MediatedBoto</code> needs <code>origins=</code> for non-default endpoints. Re-record HTTP provider recordings made before 0.4.</td></tr>
+<tr><th scope="row">Files</th><td>Audit logs, journals and recordings are written only as regular files owned by the caller, without following symbolic links.</td></tr>
+</tbody></table>
+<p>From 0.1, also pass an explicit principal to SECURE runs and handle <code>502 effect_unaudited</code> instead of retrying HTTP 503 after an audit failure.</p>

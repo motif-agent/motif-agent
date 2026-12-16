@@ -7,6 +7,7 @@ The guide builds from English and Korean page fragments and a shared navigation 
 | `content/en`, `content/ko` | Paired pages. Keep section IDs, examples, behavior and constraints aligned across languages. |
 | `generator/sitemap.json` | Page titles, navigation order, content paths and old route aliases. |
 | `generator/start/demo.py`, `generator/snippets` | Python source included in both languages. The landing page also uses `demo.py`. |
+| `generator/testing`, `generator/models` | The testing page’s pytest example, run in CI, and the hosted-model examples, which need an API key and are not run in CI. |
 | `generator/dg` | Technical diagrams drawn as custom SVG: design tokens (`tokens.py`), drawing kit (`kit.py`) and one hand-laid function per diagram (`specs.py`). Pages reference them as `%%DIAGRAM:name%%`. |
 | `generator/template.html`, `generator/i18n_en.json` | Standalone guide layout and interface translations. |
 | `index.html` | Generated standalone guide. Regenerate it when changing the sources above. |
@@ -21,7 +22,7 @@ python3 guide/site/build.py
 python3 -m http.server 8000 --directory _site
 ```
 
-Open `http://localhost:8000/#getting-started`. For an offline view, open `guide/index.html` directly. The guide uses `#page/section` links such as `#c1/boundaries`. Choose section IDs in both language files and add a catalog alias when moving a linked page.
+Open `http://localhost:8000/#getting-started`. For an offline view, open `guide/index.html` directly. The guide uses `#page/section` links such as `#architecture/boundaries`. Choose section IDs in both language files and add a catalog alias when moving a linked page.
 
 Diagrams inherit the site theme and keep their node sizes on small screens by scrolling inside the figure. To write the standalone light and dark SVGs used by the README into `.github/assets`, run this from `guide/generator`. `--check` reports when they differ.
 

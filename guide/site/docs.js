@@ -6,12 +6,13 @@
   const repo = "https://github.com/motif-agent/motif-agent";
   const related = {
     "getting-started": ["first-policy", "first-verification"],
-    "first-policy": ["first-verification", "c2"], "first-verification": ["a1", "c4"],
-    configuration: ["quickstart", "d1"], a1: ["c2", "quickstart", "blocks"],
-    quickstart: ["c1", "c3", "audit"], ts: ["c3", "c4", "audit"],
-    c1: ["c2", "c4", "quickstart"], c2: ["a1", "c3"],
-    c4: ["getting-started", "d1", "ts"], c3: ["quickstart", "ts"],
-    audit: ["ts", "quickstart"], d1: ["a1", "blocks"], blocks: ["a1", "d1"],
+    "first-policy": ["first-verification", "mediation"], "first-verification": ["integration", "verification"],
+    configuration: ["production", "api"], "integration": ["mediation", "production", "blocks"],
+    "production": ["architecture", "effects", "audit"], "troubleshooting": ["effects", "verification", "audit"],
+    "architecture": ["mediation", "verification", "production"], "mediation": ["integration", "effects"],
+    "verification": ["getting-started", "api", "troubleshooting"], "effects": ["production", "troubleshooting"],
+    audit: ["troubleshooting", "production"], "connect-model": ["integration", "testing"],
+    testing: ["integration", "effects"], packs: ["blocks", "configuration"], glossary: ["architecture", "api"], "api": ["integration", "blocks"], blocks: ["integration", "api"],
   };
   const language = () => window.LANG === "en" ? 0 : 1;
   const tr = (en, ko) => language() === 0 ? en : ko;
@@ -182,6 +183,20 @@
       nav.setAttribute("aria-label", label);
       nav.append(element("strong", "", label), ...ids.map((item) => link(title(item), hash(item))));
       footer.append(nav);
+    }
+    const order = categories.flatMap((category) => category.items.map((item) => item.id));
+    const at = order.indexOf(id);
+    if (at >= 0) {
+      const pager = element("nav", "docs-pager");
+      pager.setAttribute("aria-label", tr("Previous and next page", "이전·다음 문서"));
+      const step = (target, label, className) => {
+        const a = link("", hash(target), className);
+        a.append(element("span", "docs-pager-label", label), element("span", "docs-pager-title", title(target)));
+        return a;
+      };
+      if (at > 0) pager.append(step(order[at - 1], tr("Previous", "이전"), "docs-pager-prev"));
+      if (at < order.length - 1) pager.append(step(order[at + 1], tr("Next", "다음"), "docs-pager-next"));
+      footer.append(pager);
     }
     footer.append(link(tr("Edit on GitHub ↗", "GitHub에서 편집 ↗"), repo + "/edit/main/" + meta.source.replace("{lang}", tr("en", "ko")), "docs-edit"));
     view.append(footer);
@@ -451,7 +466,7 @@
     const brand = document.querySelector("#project-home .home-brand").cloneNode(true);
     brand.classList.add("docs-brand");
     ui.globalLinks = element("nav", "docs-global-links notranslate");
-    ui.globalLinks.append(link("Documentation", "#getting-started"), link("Runtime", "#c1"));
+    ui.globalLinks.append(link("Documentation", "#getting-started"), link("Runtime", "#architecture"));
     ui.bar.querySelector(".crumb").hidden = true;
     ui.bar.firstElementChild.append(brand, ui.globalLinks);
     container.prepend(ui.bar);

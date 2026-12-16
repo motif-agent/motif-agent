@@ -1,0 +1,59 @@
+<p class="lead">Short definitions of the terms the guide uses, grouped by where you meet them. Each term links to the page that explains it.</p>
+
+<h2 id="run">Running agents</h2>
+<table><thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><a href="#integration/app">App</a></th><td>The entry point that collects models, agents, checks and tools, then builds a runtime. <code>App.development()</code> needs no keys; <code>App.secure()</code> needs policy, identity and storage.</td></tr>
+<tr><th scope="row"><a href="#api/runtime">Runtime</a></th><td>The engine behind an app. It owns configuration and opens runs. You can use it directly with <code>Runtime.development()</code> when you need lower-level control.</td></tr>
+<tr><th scope="row"><a href="#api/app-run">Run</a></th><td>One execution with its own <code>run_id</code>. <code>app.arun</code> opens and closes a run for you.</td></tr>
+<tr><th scope="row"><a href="#api/context">Context (<code>ctx</code>)</a></th><td>The object an agent receives for one run. Every managed call goes through it: <code>ctx.model</code>, <code>ctx.call</code>, <code>ctx.release</code>.</td></tr>
+<tr><th scope="row"><a href="#api/model-registration">Agent</a></th><td>An async function registered with <code>@app.agent</code>. It receives <code>ctx</code> and returns a result, usually from <code>ctx.release</code>.</td></tr>
+</tbody></table>
+
+<h2 id="calls">Controlling calls</h2>
+<table><thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><a href="#mediation/routes">Route</a></th><td>The address of a managed call: a tuple of operation kind, resource and action, such as <code>(OperationKind.MODEL_CALL, "local", "complete")</code>.</td></tr>
+<tr><th scope="row"><a href="#mediation/routes">Adapter</a></th><td>The function that actually performs a route, for example your model function or a provider client.</td></tr>
+<tr><th scope="row"><a href="#mediation/permits">Mediation</a></th><td>Motif’s check of a call before its adapter runs. A denied call raises <code>MediationDenied</code> and the adapter is never called.</td></tr>
+<tr><th scope="row"><a href="#mediation/scopes">Call scope</a></th><td>The routes an agent may use, declared with <code>calls=</code> on <code>@app.agent</code>. A registered route outside it is denied with <code>node_scope</code>.</td></tr>
+<tr><th scope="row"><a href="#mediation/permits">Permit</a></th><td>A short-lived, single-use authorization issued for one approved call and checked again at dispatch.</td></tr>
+<tr><th scope="row"><a href="#integration/bridges">Provider / bridge</a></th><td>A registered upstream service (such as an LLM API) and the helper that routes an existing SDK client through Motif.</td></tr>
+</tbody></table>
+
+<h2 id="results">Verifying results</h2>
+<table><thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><a href="#verification/evidence">Candidate</a></th><td>A value an agent wants to deliver, before the release gate decides.</td></tr>
+<tr><th scope="row"><a href="#first-verification/returns">Check / verifier</a></th><td>A function that judges a candidate. <code>@app.check</code> is the simple form; a verifier returns a <code>VerificationResult</code>.</td></tr>
+<tr><th scope="row"><a href="#verification/evidence">Dimension</a></th><td>The name of a condition a check evaluates, such as <code>answer.present</code>. <code>requires=</code> lists the dimensions a release needs.</td></tr>
+<tr><th scope="row"><a href="#verification/evidence">Verdict</a></th><td>A check’s outcome: <code>PASS</code>, <code>FAIL</code>, <code>UNKNOWN</code> or <code>NOT_APPLICABLE</code>.</td></tr>
+<tr><th scope="row"><a href="#first-verification/returns">Diagnostics</a></th><td>Short codes a failed check attaches so the caller knows which rule failed.</td></tr>
+<tr><th scope="row"><a href="#verification/evidence">Evidence</a></th><td>Source values passed with a candidate, such as documents an answer must quote.</td></tr>
+<tr><th scope="row"><a href="#verification/evidence">Receipt</a></th><td>The runtime’s signed record of one verdict, bound to the candidate and its evidence.</td></tr>
+<tr><th scope="row"><a href="#verification/decisions">Release gate</a></th><td>The step that applies policy to the receipts and returns a <code>ReleaseResult</code>.</td></tr>
+<tr><th scope="row"><a href="#verification/decisions">Release decision</a></th><td><code>release</code>, <code>revise</code>, <code>abstain</code>, <code>block</code> or <code>human_review</code>. Only <code>release</code> carries a value.</td></tr>
+</tbody></table>
+
+<h2 id="effects">Tools and effects</h2>
+<table><thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><a href="#api/tools">Tool</a></th><td>A function registered with <code>@app.tool</code> or <code>@register</code> that changes something outside the run.</td></tr>
+<tr><th scope="row"><a href="#effects">Effect</a></th><td>The external change a tool call makes, such as creating a ticket.</td></tr>
+<tr><th scope="row"><a href="#effects/identity"><code>effect_id</code></a></th><td>A stable key for one business operation. Reusing it for a recorded effect raises <code>EffectRecordExists</code> instead of running the tool twice.</td></tr>
+<tr><th scope="row"><a href="#effects/states">Effect journal</a></th><td>Storage that records a tool call’s intent before dispatch and its outcome after, so an interrupted call can be recovered.</td></tr>
+<tr><th scope="row"><a href="#effects/recovery">Recovery mode</a></th><td>How an uncertain effect can be resolved: <code>idempotent_key</code>, <code>status_lookup</code> or <code>none</code>.</td></tr>
+</tbody></table>
+
+<h2 id="security">Security and identity</h2>
+<table><thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><a href="#production/configure">Posture</a></th><td><code>DEVELOPMENT</code> for local work or <code>SECURE</code> for production. SECURE refuses to start without signed policy, identity, keys, audit and a journal.</td></tr>
+<tr><th scope="row"><a href="#configuration/app">Enforce / report mode</a></th><td>Enforce withholds results that miss requirements. Report, available only in development, releases them and records the shortfall.</td></tr>
+<tr><th scope="row"><a href="#production/principals">Principal</a></th><td>Who a request is for and who acts on it: requester, actor (agent), service and tenant, passed as <code>PrincipalContext</code>.</td></tr>
+<tr><th scope="row"><a href="#production/configure">Policy bundle</a></th><td>A signed set of allowed permissions and required dimensions, loaded into a <code>PolicyHolder</code>.</td></tr>
+<tr><th scope="row"><a href="#troubleshooting/denials">Label / destination</a></th><td>Information-flow controls. A run carries labels for what it read; a state write must target a declared destination cleared for them.</td></tr>
+<tr><th scope="row"><a href="#audit/events">Audit event</a></th><td>A record of what Motif authorized, verified and decided, written to an audit sink such as <code>JsonlAuditSink</code>.</td></tr>
+</tbody></table>
+
+<h2 id="extend">Building blocks</h2>
+<table><thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><a href="#blocks">Block</a></th><td>A reusable step such as <code>answer</code>, <code>extract</code> or <code>classify</code> that runs through <code>ctx</code> and has its own checks.</td></tr>
+<tr><th scope="row"><a href="#blocks/recipes">Recipe</a></th><td>A ready-made composition of blocks for a common task, such as grounded answers or safe SQL.</td></tr>
+<tr><th scope="row"><a href="#packs">Pack</a></th><td>A bundle of language, locale, format or domain helpers, such as Korean dates or PDF parsing, installed with an extra.</td></tr>
+</tbody></table>

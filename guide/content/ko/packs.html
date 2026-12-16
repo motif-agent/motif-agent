@@ -1,0 +1,62 @@
+<p class="lead">팩은 “삼억 오천만”을 350,000,000으로 읽거나 PDF를 파싱하는 것처럼 표준 블록에 언어, 지역, 형식, 도메인 지식을 더합니다. 모든 팩은 <code>motif-agent</code> 안에 들어 있고, extra는 그 팩에 필요한 서드파티 패키지만 설치합니다.</p>
+
+<h2 id="use">팩 사용하기</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[ko,kr]==0.4.0&quot;</code></pre>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent import App, Profile
+from motif.packs import ko, kr
+from motif.packs.ko import number, period
+from motif.packs.kr import phone
+
+app = App.development(profile=Profile.merge(ko.profile, kr.profile))
+app.include(ko.pack)  # tools ko.number.parse, ko.period.parse, …
+
+number.parse(&quot;삼억 오천만&quot;).value     # Decimal(&quot;350000000&quot;)
+period.parse(&quot;1년 2개월&quot;).iso         # &quot;P1Y2M&quot;
+phone.normalize(&quot;+82 10 1234 5678&quot;)  # &quot;010-1234-5678&quot;</code></pre>
+<p>팩의 함수는 단독으로도 쓸 수 있습니다. <code>profile</code>은 <code>pii.mask</code>의 개인정보 패턴처럼 표준 블록에 팩의 기본값을 주고, <code>app.include(pack)</code>은 팩의 도구를 등록합니다. 블록은 호출자가 준 인자, 프로필, 블록 기본값 순서로 값을 씁니다.</p>
+
+<h2 id="catalog">팩 고르기</h2>
+<p>팩 이름과 같은 extra로 설치합니다. <code>motif-agent[ko,kr,finance]</code>처럼 여러 개를 합치거나 <code>motif-agent[all]</code>로 모두 설치할 수 있습니다.</p>
+<h3 id="language">언어</h3>
+<table><thead><tr><th scope="col">팩</th><th scope="col">기능</th><th scope="col">extra가 설치하는 것</th></tr></thead><tbody>
+<tr><th scope="row"><code>ko</code></th><td>한국어 숫자, 날짜, 기간, 수량, 한글, 텍스트 정규화</td><td>없음</td></tr>
+<tr><th scope="row"><code>en</code></th><td>영어 숫자, 날짜, 기간, 수량</td><td>없음</td></tr>
+<tr><th scope="row"><code>zh</code></th><td>중국어 숫자, 날짜, 기간, 수량</td><td>없음</td></tr>
+<tr><th scope="row"><code>ja</code></th><td>일본어 숫자, 연호 날짜, 기간, 수량, 가나 정규화</td><td>없음</td></tr>
+</tbody></table>
+<h3 id="locale">지역</h3>
+<table><thead><tr><th scope="col">팩</th><th scope="col">기능</th><th scope="col">extra가 설치하는 것</th></tr></thead><tbody>
+<tr><th scope="row"><code>kr</code></th><td>한국 식별번호, 전화번호, 개인정보 패턴</td><td>없음</td></tr>
+<tr><th scope="row"><code>us</code></th><td>미국 SSN, 납세자·고용주 번호, 은행 routing 번호, 전화번호</td><td>없음</td></tr>
+<tr><th scope="row"><code>cn</code></th><td>중국 식별번호, 전화번호, 우편번호, 개인정보 패턴</td><td>없음</td></tr>
+<tr><th scope="row"><code>jp</code></th><td>일본 식별번호, 전화번호, 우편번호, 개인정보 패턴</td><td>없음</td></tr>
+</tbody></table>
+<h3 id="format">문서 형식</h3>
+<table><thead><tr><th scope="col">팩</th><th scope="col">기능</th><th scope="col">extra가 설치하는 것</th></tr></thead><tbody>
+<tr><th scope="row"><code>pdf</code></th><td>PDF의 텍스트, 메타데이터, 양식 필드, 목차</td><td><code>pypdf[crypto]</code></td></tr>
+<tr><th scope="row"><code>hwpx</code></th><td>한컴오피스 HWPX의 텍스트와 표</td><td>없음</td></tr>
+<tr><th scope="row"><code>docx, xlsx, pptx</code></th><td>Office 파일의 텍스트, 표, 시트, 슬라이드, 노트</td><td>없음</td></tr>
+</tbody></table>
+<h3 id="domain">도메인과 프로토콜</h3>
+<table><thead><tr><th scope="col">팩</th><th scope="col">기능</th><th scope="col">extra가 설치하는 것</th></tr></thead><tbody>
+<tr><th scope="row"><code>finance</code></th><td>Decimal 이자, 상환 일정, NPV, IRR과 송출 값을 다시 계산하는 검증기</td><td>없음</td></tr>
+<tr><th scope="row"><code>iso20022</code></th><td>pain.001, pacs.008, camt.053, pain.002 지급 메시지</td><td>없음</td></tr>
+</tbody></table>
+<h3 id="integration">한국 공공 API</h3>
+<table><thead><tr><th scope="col">팩</th><th scope="col">기능</th><th scope="col">extra가 설치하는 것</th></tr></thead><tbody>
+<tr><th scope="row"><code>dart</code></th><td>OpenDART 공시와 재무제표</td><td><code>httpx2</code></td></tr>
+<tr><th scope="row"><code>ecos</code></th><td>한국은행 ECOS 통계</td><td><code>httpx2</code></td></tr>
+<tr><th scope="row"><code>kosis</code></th><td>KOSIS 통계표</td><td><code>httpx2</code></td></tr>
+<tr><th scope="row"><code>business</code></th><td>사업자등록 상태와 진위 확인</td><td><code>httpx2</code></td></tr>
+</tbody></table>
+<h3 id="governance">거버넌스</h3>
+<table><thead><tr><th scope="col">팩</th><th scope="col">기능</th><th scope="col">extra가 설치하는 것</th></tr></thead><tbody>
+<tr><th scope="row"><code>privacy</code></th><td>개인정보 보존 기간과 파기 의무</td><td>없음</td></tr>
+<tr><th scope="row"><code>antimoneylaundering</code></th><td>고액 현금·의심 거래 보고 규칙</td><td>없음</td></tr>
+</tbody></table>
+
+<h2 id="list">설치된 팩 확인하기</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>motif-agent pack list
+motif-agent pack list --load</code></pre>
+<p><code>pack list</code>는 아무것도 import하지 않고 <code>motif.packs</code> 진입점을 읽습니다. <code>--load</code>는 각 팩을 import해 아직 필요한 extra를 알려 줍니다.</p>
+<p>각 팩의 함수, 프로필, 검증기와 예제는 <a href="https://github.com/motif-agent/motif-agent/blob/main/docs/packs.ko.md">팩 레퍼런스</a>에 정리되어 있습니다.</p>

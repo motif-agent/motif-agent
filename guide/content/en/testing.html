@@ -1,0 +1,31 @@
+<p class="lead">Test the three outcomes that matter: an answer that is released, one that is withheld and a call that is denied. Replace the model with scripted responses so the tests need no network or API key.</p>
+
+<h2 id="factory">Build the app in a function</h2>
+<p>Put registration in a function that takes the model. Tests pass a scripted model, and the application passes the real one, such as the <a href="#connect-model">Claude agent</a>.</p>
+<div class="snip"><div class="snip-head"><span>support.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%TEST_SUPPORT_CODE%%</code></pre></div>
+
+<h2 id="pytest">Write the tests</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install pytest
+python -m pytest test_support.py</code></pre>
+<div class="snip"><div class="snip-head"><span>test_support.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%TEST_TESTS_CODE%%</code></pre></div>
+<pre class="code" data-language="txt" tabindex="0"><code>3 passed</code></pre>
+<table><thead><tr><th scope="col">Helper</th><th scope="col">Use</th></tr></thead><tbody>
+<tr><th scope="row"><code>Scripted(*responses)</code></th><td>Returns the responses in order and repeats the last one. <code>requests</code> lists what the model received. <code>app.model</code> needs an async function, so register <code>Scripted(…).__call__</code>.</td></tr>
+<tr><th scope="row"><code>app.run(…)</code></th><td>The synchronous form of <code>arun</code>, so the tests need no async test plugin.</td></tr>
+<tr><th scope="row"><code>pytest.raises(MediationDenied)</code></th><td>Checks a denial and its <code>reason</code>. <code>model.requests == []</code> proves the model never ran.</td></tr>
+</tbody></table>
+<p>For journaled tools, also test a call whose provider response is lost after dispatch. See <a href="#effects/recovery">Recover an uncertain effect</a>.</p>
+
+<h2 id="ci">Run an agent in CI</h2>
+<p><code>motif-agent run</code> runs one agent in the development configuration. <code>--app</code> names a function that returns <code>App.agent_app()</code>, such as <code>agent_app</code> in <code>support.py</code>.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>motif-agent run --app support:agent_app --agent answer --fail-on-block</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>decision: release
+reason: ok
+content: {"answer":"Refunds are accepted within 30 days."}
+run_id: try-…</code></pre>
+<table><thead><tr><th scope="col">Exit code</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><code>0</code></th><td>The run finished. Without <code>--fail-on-block</code> this includes a withheld result.</td></tr>
+<tr><th scope="row"><code>3</code></th><td>With <code>--fail-on-block</code>, the release decision was not <code>release</code>.</td></tr>
+<tr><th scope="row"><code>1</code></th><td>The run raised an error, such as <code>MediationDenied</code>. The message names the agent, run and reason.</td></tr>
+</tbody></table>
+<p>Pass keyword arguments as JSON with <code>--input '{"route": "local"}'</code>. <code>--json</code> reads <code>{agent, input}</code> from standard input and writes one JSON response.</p>

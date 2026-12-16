@@ -222,3 +222,10 @@ html:not([data-theme="light"]) #documentation {
 @media (max-width: 380px) {
   #documentation .bar a.iconbtn { display: none; }
 }
+#documentation .docs-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+#documentation .docs-pager a { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; color: inherit; }
+#documentation .docs-pager a:hover, #documentation .docs-pager a:focus-visible { border-color: var(--muted); background: var(--hover); }
+#documentation .docs-pager-next { grid-column: 2; text-align: right; }
+#documentation .docs-pager-label { font-size: 12px; color: var(--muted); }
+#documentation .docs-pager-title { font-weight: 600; }
+@media (max-width: 600px) { #documentation .docs-pager { grid-template-columns: 1fr; } #documentation .docs-pager-next { grid-column: 1; } }

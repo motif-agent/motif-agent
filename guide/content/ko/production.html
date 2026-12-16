@@ -18,7 +18,7 @@
 <tr><th scope="row"><code>audit: AuditSink</code></th><td>쓰기 가능한 감사 싱크. 이 App은 <code>audit.jsonl</code>을 사용합니다.</td></tr>
 <tr><th scope="row"><code>journal: EffectJournal</code></th><td>영속 저널. 이 단일 프로세스 App은 <code>effects.journal</code>을 사용합니다.</td></tr>
 </tbody></table>
-<p>시작 단계에서 보안 모드를 검사하고 <a href="#quickstart/lifecycle">실시간 준비 상태</a>가 확인된 뒤 트래픽을 받으세요. 필수 입력을 생략하거나 <code>mode="report"</code>를 사용하면 <code>PostureRefused</code>가 발생합니다.</p>
+<p>시작 단계에서 보안 모드를 검사하고 <a href="#production/lifecycle">실시간 준비 상태</a>가 확인된 뒤 트래픽을 받으세요. 필수 입력을 생략하거나 <code>mode="report"</code>를 사용하면 <code>PostureRefused</code>가 발생합니다.</p>
 
 <h2 id="principals">요청별 주체와 권한 확인하기</h2>
 <pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import PrincipalContext, PrincipalRef

@@ -1,34 +1,35 @@
 import asyncio
-import json
-from collections.abc import Sequence
 
-from motif.agent.sdk import Runtime, Snapshot, Verdict, VerificationResult, verifier
+from motif.agent.app import App
+from motif.agent.sdk import MODEL_ACTION, Context, OperationKind, ReleaseResult
 
 
 async def local_model(request: dict) -> dict:
     return {"answer": request["topic"]}
 
 
-@verifier("answer.present", verifier_id="nonempty")
-def nonempty(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
-    answer = json.loads(subject.content)["answer"]
-    return VerificationResult(Verdict.PASS if answer.strip() else Verdict.FAIL)
-
-
 async def main() -> None:
-    runtime = Runtime.development(
-        models={"local": local_model},
-        verifiers=[nonempty],
-        require=["answer.present"],
+    app = App.development(audit=None, banner=False, summary=False, trace=False)
+    app.model("local", local_model)
+
+    @app.check("answer.present")
+    def answer_present(candidate: dict, evidence: list) -> bool:
+        return bool(candidate["answer"].strip())
+
+    @app.agent(
+        requires=["answer.present"],
+        calls=[(OperationKind.MODEL_CALL, "local", MODEL_ACTION)],
     )
+    async def answer(ctx: Context, topic: str) -> ReleaseResult:
+        candidate = await ctx.model("local", {"topic": topic})
+        return await ctx.release(candidate)
+
     try:
-        for run_id, topic in [("first-run", "refunds"), ("second-run", "")]:
-            async with runtime.run(run_id) as ctx:
-                candidate = await ctx.model("local", {"topic": topic})
-                result = await ctx.release(candidate)
-                print(result.decision, result.reason)
+        for topic in ("refunds", ""):
+            result = await app.arun("answer", topic=topic)
+            print(result.decision, result.reason)
     finally:
-        await runtime.aclose()
+        await app.aclose()
 
 
 asyncio.run(main())

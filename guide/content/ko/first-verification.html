@@ -7,11 +7,29 @@
 <pre class="code" data-language="bash" tabindex="0"><code>python first_verification.py</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>release ok refunds
 block failed:answer.present None</code></pre>
-<p><code>@app.check</code>로 검사를 등록합니다. <code>requires</code>에는 이 에이전트에 적용할 필수 검사를 지정합니다. 두 이름이 일치해야 합니다. 적합한 검증 기록이 없으면 <code>ctx.release</code>가 필수 검사를 실행합니다.</p>
+<table><thead><tr><th scope="col">코드</th><th scope="col">동작</th></tr></thead><tbody>
+<tr><th scope="row"><code>@app.check("answer.present")</code></th><td><code>answer.present</code> 차원의 검사를 등록합니다. 함수는 디코딩된 후보 결과와 근거 값 목록을 받습니다.</td></tr>
+<tr><th scope="row"><code>requires=["answer.present"]</code></th><td>이 에이전트가 결과를 송출하려면 이 차원을 반드시 통과해야 한다고 지정합니다. 이름은 검사 이름과 정확히 같아야 합니다.</td></tr>
+<tr><th scope="row"><code>ctx.release(candidate)</code></th><td>적합한 검증 기록이 없으면 필수 검사를 실행한 뒤 <code>ReleaseResult</code>를 돌려줍니다.</td></tr>
+<tr><th scope="row"><code>result.value</code></th><td>송출된 값입니다. 후보 결과가 보류되면 <code>None</code>입니다.</td></tr>
+</tbody></table>
+<p>주제가 빈 문자열이면 검사가 <code>False</code>를 돌려줍니다. 결과의 판정은 <code>block</code>, 사유는 <code>failed:answer.present</code>이고, <code>result.diagnostics</code>에는 진단 코드 <code>answer.present_failed</code>가 들어 있습니다. <code>result.to_response()</code>는 HTTP 응답용으로 <code>(422, {"decision": "block", "reason": "failed:answer.present", "diagnostics": ["answer.present_failed"]})</code>를 만듭니다. 송출된 결과는 상태 코드 <code>200</code>과 <code>value</code>를 담습니다.</p>
+<p><code>requires</code>에 적은 차원에 등록된 검사가 없으면 검증할 방법이 없으므로 송출은 <code>missing_receipt:answer.present</code> 사유로 보류(<code>abstain</code>)됩니다.</p>
+<h2 id="returns">검사 함수의 반환값 정하기</h2>
+<p>검사 함수는 일반 함수와 비동기 함수 모두 쓸 수 있습니다. 반환값에 따라 판정이 정해집니다.</p>
+<table><thead><tr><th scope="col">반환값</th><th scope="col">판정</th><th scope="col">송출 결과</th></tr></thead><tbody>
+<tr><th scope="row"><code>True</code></th><td>통과</td><td>다른 요구사항도 충족하면 <code>release</code></td></tr>
+<tr><th scope="row"><code>False</code></th><td>실패, 진단 코드 <code>&lt;차원&gt;_failed</code></td><td><code>block</code>, 사유 <code>failed:&lt;차원&gt;</code></td></tr>
+<tr><th scope="row"><code>"answer_empty"</code> 같은 비어 있지 않은 문자열</th><td>실패, 그 문자열이 진단 코드가 됩니다. 빈 문자열은 <code>False</code>와 같습니다.</td><td><code>block</code>, 사유 <code>failed:&lt;차원&gt;</code></td></tr>
+<tr><th scope="row"><code>Verdict</code> 또는 <code>VerificationResult</code></th><td>반환한 그대로 사용</td><td><code>Verdict.UNKNOWN</code>과 허용되지 않은 <code>Verdict.NOT_APPLICABLE</code>은 <code>unknown:&lt;차원&gt;</code> 사유로 보류</td></tr>
+<tr><th scope="row">그 밖의 값이나 예외</th><td>판정 불가. 오류는 로그에 남습니다.</td><td><code>abstain</code>, 사유 <code>unknown:&lt;차원&gt;</code></td></tr>
+</tbody></table>
+<p>어떤 규칙이 실패했는지 호출자가 알아야 한다면 짧은 진단 코드 문자열을 돌려주세요. 판정별 대처는 <a href="#verification/decisions">송출 결정 처리하기</a>에, 다른 사유 값은 <a href="#troubleshooting/release-reasons">송출 사유</a>에 정리되어 있습니다.</p>
 <h2 id="next">프로젝트에 적용하기</h2>
 <ul>
-<li><code>OutputGate</code>로 <a href="#a1/output">기존 워크플로의 결과를 검사합니다</a>.</li>
-<li><a href="#a1/fastapi">FastAPI에서 송출 판정을 반영한 응답</a>을 반환합니다.</li>
-<li>출처를 확인하는 검사에는 <a href="#c4/evidence">근거를 첨부합니다</a>.</li>
-<li>인증된 운영 요청을 처리하려면 <a href="#quickstart">SECURE 런타임을 구성합니다</a>.</li>
+<li>로컬 함수 대신 <a href="#connect-model">실제 모델을 연결합니다</a>.</li>
+<li><code>OutputGate</code>로 <a href="#integration/output">기존 워크플로의 결과를 검사합니다</a>.</li>
+<li><a href="#integration/fastapi">FastAPI에서 송출 판정을 반영한 응답</a>을 반환합니다.</li>
+<li>출처를 확인하는 검사에는 <a href="#verification/evidence">근거를 첨부합니다</a>.</li>
+<li>인증된 운영 요청을 처리하려면 <a href="#production">SECURE 런타임을 구성합니다</a>.</li>
 </ul>

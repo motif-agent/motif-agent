@@ -91,7 +91,7 @@ Same draft, different evidence. Motif withholds the quote when the source doesn�
 
 ## Add Motif to your agent
 
-Start with `OutputGate` for existing outputs. Use the run context or a configured SDK bridge for calls you want Motif to authorize. Your app owns delivery and direct SDK calls. [Integration](https://motif-agent.github.io/motif-doc/#a1) · [Runtime boundaries](https://motif-agent.github.io/motif-doc/#c1) · [Production setup](https://motif-agent.github.io/motif-doc/#quickstart)
+Start with `OutputGate` for existing outputs. Use the run context or a configured SDK bridge for calls you want Motif to authorize. Your app owns delivery and direct SDK calls. [Integration](https://motif-agent.github.io/motif-doc/#integration) · [Runtime boundaries](https://motif-agent.github.io/motif-doc/#architecture) · [Production setup](https://motif-agent.github.io/motif-doc/#production)
 
 ## Get involved
 

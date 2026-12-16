@@ -7,23 +7,11 @@
 <p>Validate the verifier itself. A citation check can establish that a quotation exists in the supplied text. The application still needs a trusted source and a check that connects the citation to the claim.</p>
 
 <h3 id="attach">Attach source text</h3>
-<p>Register a required check that compares the candidate with the source. Run <code>await app.arun("answer")</code> from async code to get <code>release</code> with reason <code>ok</code>. Close the app with <code>await app.aclose()</code> at shutdown.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
-from motif.agent.sdk import Context, ReleaseResult
-
-app = App.development(trace=False)
-
-
-@app.check(&quot;answer.quoted&quot;, needs_evidence=True)
-def quote_present(candidate: str, sources: list[str]) -&gt; bool:
-    return bool(candidate.strip()) and any(candidate in source for source in sources)
-
-
-@app.agent(requires=[&quot;answer.quoted&quot;])
-async def answer(ctx: Context) -&gt; ReleaseResult:
-    candidate = &quot;within 30 days&quot;
-    sources = [&quot;Refund requests are accepted within 30 days of purchase.&quot;]
-    return await ctx.release(candidate, evidence=sources)</code></pre>
+<p>Register a required check that compares the candidate with the source, and pass the source as <code>evidence</code>. The quoted answer is released; the answer the source does not contain is blocked.</p>
+<div class="snip"><div class="snip-head"><span>evidence.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%EVIDENCE_CODE%%</code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code>python evidence.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>release ok
+block failed:answer.quoted</code></pre>
 <table><thead><tr><th scope="col">Verdict</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>PASS</code></th><td>The candidate satisfies this check.</td></tr>
 <tr><th scope="row"><code>FAIL</code></th><td>The candidate violates this check.</td></tr>
@@ -42,15 +30,11 @@ async def answer(ctx: Context) -&gt; ReleaseResult:
 <p>Use <code>reason</code> and diagnostics when choosing a recovery action. Policy can require certain methods, freshness or independence, and can explicitly accept <code>NOT_APPLICABLE</code> for a dimension.</p>
 
 <h2 id="delivery">Choose a delivery boundary</h2>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import ListSink, VerifiedStream
-
-sink = ListSink()
-async with VerifiedStream.for_context(sink, ctx, max_buffer_bytes=16_384) as stream:
-    await stream.feed(&quot;Returns within 30 days.&quot;.encode(&quot;utf-8&quot;))
-    outcome = await stream.finish()
-
-if outcome.released:
-    print(sink.content.decode(&quot;utf-8&quot;))</code></pre>
+<p>Gate streamed text before any of it reaches the user. The second stream holds only spaces, so it is withheld and nothing is written to the sink.</p>
+<div class="snip"><div class="snip-head"><span>stream.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%STREAM_CODE%%</code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code>python stream.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>released: Returns within 30 days.
+withheld</code></pre>
 <p><code>ctx.release</code> evaluates a value inside a run. <code>OutputGate</code> provides a release check around existing code. The application owns every path that sends data to a user or another service. For streamed text, <code>VerifiedStream.for_context(sink, ctx)</code> buffers UTF-8 bytes up to <code>max_buffer_bytes</code>. Call <code>finish()</code> to gate the complete text before writing it to the sink. On denial it aborts without emitting the candidate. A sink failure after emission begins can leave a partial delivery.</p>
 <p>Development report mode allows release for verification shortfalls and preserves the judgement. Integrity failures, an unavailable policy and fail-closed audit errors still withhold the result. SECURE posture requires enforcement.</p>
 

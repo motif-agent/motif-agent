@@ -18,7 +18,7 @@
 <tr><th scope="row"><code>audit: AuditSink</code></th><td>Writable audit sink. This app uses <code>audit.jsonl</code>.</td></tr>
 <tr><th scope="row"><code>journal: EffectJournal</code></th><td>Durable journal. This single-process app uses <code>effects.journal</code>.</td></tr>
 </tbody></table>
-<p>Check posture during startup and gate traffic on <a href="#quickstart/lifecycle">live readiness</a>. Missing inputs or <code>mode="report"</code> raise <code>PostureRefused</code>.</p>
+<p>Check posture during startup and gate traffic on <a href="#production/lifecycle">live readiness</a>. Missing inputs or <code>mode="report"</code> raise <code>PostureRefused</code>.</p>
 
 <h2 id="principals">Resolve identity and grants per request</h2>
 <pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import PrincipalContext, PrincipalRef

@@ -1,4 +1,6 @@
 <p class="lead">Choose the smallest boundary that covers the behavior you want to control.</p>
+<h2 id="choose">Choose an API</h2>
+<p>Start with <code>App</code>: the guide’s examples use it, and it registers models, tools, checks and agents in one place. Use <code>OutputGate</code> when you only want to check results your code already produces. Use <code>Runtime</code> directly only when you need to open runs yourself, for example inside a framework that already owns the request lifecycle; <code>app.runtime</code> gives you the same object from an app.</p>
 <table><thead><tr><th scope="col">API</th><th scope="col">Choose when</th><th scope="col">Result</th></tr></thead><tbody>
 <tr><th scope="row"><code>OutputGate.check / acheck</code></th><td>Existing code already returns a candidate.</td><td><code>GateResult</code></td></tr>
 <tr><th scope="row"><code>App.run / arun</code></th><td>Register agents, routes and checks together.</td><td>Agent return value</td></tr>
@@ -17,7 +19,7 @@ block failed:answer.present</code></pre>
 <pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[fastapi]==0.4.0&quot; uvicorn</code></pre>
 <p>Install the <code>fastapi</code> extra. This local endpoint opens one run per request and sends a response through the release-result adapter.</p>
 <div class="snip"><div class="snip-head"><span>service.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%SERVICE_CODE%%</code></pre></div>
-<p>Save the file as <code>service.py</code>. Declare a development environment when starting Uvicorn locally. With a SECURE runtime, pass an authenticated request-to-principal function as <code>install(api, runtime, principal=...)</code>.</p>
+<p>Save the file as <code>service.py</code>. Declare a development environment when starting Uvicorn locally. With a SECURE runtime, pass an authenticated request-to-principal function as <code>install(api, app, principal=...)</code>.</p>
 <pre class="code" data-language="bash" tabindex="0"><code>MOTIF_ENV=development uvicorn service:api</code></pre>
 <pre class="code" data-language="bash" tabindex="0"><code>curl -i http://127.0.0.1:8000/greeting</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>HTTP/1.1 200 OK
@@ -26,21 +28,60 @@ block failed:answer.present</code></pre>
 
 <h2 id="bridges">Reuse an SDK client or framework</h2>
 %%DIAGRAM:bridges%%
-<table><thead><tr><th scope="col">Integration</th><th scope="col">Managed path</th></tr></thead><tbody>
-<tr><th scope="row">HTTP and provider SDKs</th><td>Register a provider with <code>app.provider(name, origins=[...], kind="model")</code>, or <code>kind="service"</code> for a service that is not a model; the audit records its calls as <code>model_call</code> or <code>service_call</code>. Within the run, <code>http.client(ctx, name)</code> (<code>from motif.agent.bridge import http</code>) gives an HTTP client over the managed transport, and <code>anthropic_client(ctx, provider=name)</code> (<code>motif.agent.bridge.anthropic</code>) uses the registered Anthropic provider. Allow only the upstream origins your app needs.</td></tr>
-<tr><th scope="row">Other model SDKs</th><td>Each helper builds the vendor's async client over the registered provider (default name in brackets) and needs the extra of the same name. Gemini: <code>gemini_client(ctx)</code> (<code>gemini</code>) in <code>motif.agent.bridge.gemini</code> returns <code>Client(...).aio</code>; for Vertex AI pass <code>vertexai=True</code>, <code>project=</code>, <code>location=</code> and allow <code>https://&lt;location&gt;-aiplatform.googleapis.com</code>. Mistral: <code>mistral_client(ctx)</code> (<code>mistral</code>) in <code>motif.agent.bridge.mistral</code>; only the <code>*_async</code> methods are mediated, and synchronous calls are refused. Cohere: <code>cohere_client(ctx)</code> (<code>cohere</code>) in <code>motif.agent.bridge.cohere</code> returns <code>AsyncClientV2</code>. Ollama: <code>ollama_client(ctx, host=...)</code> (<code>ollama</code>) in <code>motif.agent.bridge.ollama</code>; the default host is <code>http://127.0.0.1:11434</code>. For OpenAI-compatible servers (Azure OpenAI, vLLM, Groq) pass <code>http_client=http.client(ctx, name)</code> to <code>AsyncOpenAI</code> or <code>AsyncAzureOpenAI</code> and allow the origin of their <code>base_url</code>; to keep the Azure <code>api-key</code> out of the run, give the provider <code>transport=CredentialTransport(header="api-key", variable=...)</code>.</td></tr>
-<tr><th scope="row">LangChain</th><td>The <code>langchain</code> extra exposes <code>chat_model_adapter</code> and <code>MediatedChatModel</code> in <code>motif.agent.ext.integrations.langchain</code>. Use <code>ainvoke</code> with the mediated model and register the matching model route.</td></tr>
-<tr><th scope="row">OpenAI Agents SDK</th><td>The <code>openai-agents</code> extra exposes <code>function_tools</code>, <code>agents_model</code> and <code>run_config</code> in <code>motif.agent.bridge.openai_agents</code>. Pass <code>run_config(ctx, model)</code> to <code>Runner.run</code> so every agent's model calls use the registered <code>openai</code> provider and tracing, which sends outside the transport, is off; registered tools run through <code>ctx.call</code>.</td></tr>
-<tr><th scope="row">pydantic-ai</th><td>The <code>pydantic-ai</code> extra exposes <code>pydantic_tools</code> and <code>openai_provider</code> in <code>motif.agent.bridge.pydantic_ai</code>. Give a model <code>provider=openai_provider(ctx)</code>, or any other pydantic-ai provider <code>http_client=http.client(ctx, name)</code>; registered tools run through <code>ctx.call</code>.</td></tr>
-<tr><th scope="row">MCP</th><td>The <code>mcp</code> extra supports MCP connections and tools in <code>motif.agent.ext.integrations.mcp</code>. Register the configured tool as a managed route and assign recovery behavior appropriate to its side effects.</td></tr>
-</tbody></table>
-<p>Only operations sent through the configured transport or wrapper are mediated. For adapters you own, verify both the input and the output contract. Model and tool values must be representable in Motif’s JSON snapshot format. Use strings for exact decimal amounts that a float would round.</p>
+<p>Register a provider for each upstream service, then build the vendor’s client inside the agent from the current <code>ctx</code>. Only requests sent through that client are mediated. <a href="#connect-model">Connect a real model</a> has complete Claude and OpenAI examples.</p>
+<h3 id="bridge-http">HTTP, Anthropic and OpenAI</h3>
+<p><code>app.provider(name, origins=[...], kind="model")</code> registers a provider. Use <code>kind="service"</code> for a service that is not a model; the audit records its calls as <code>model_call</code> or <code>service_call</code>. Inside a run, <code>http.client(ctx, name)</code> (<code>from motif.agent.bridge import http</code>) returns an HTTP client over the managed transport, and <code>anthropic_client(ctx)</code> (<code>motif.agent.bridge.anthropic</code>) returns an <code>AsyncAnthropic</code> client. Allow only the origins the app needs.</p>
+<h3 id="bridge-sdks">Gemini, Mistral, Cohere and Ollama</h3>
+<p>Each helper needs the extra of the same name and uses the provider of the same name unless you pass <code>provider=</code>. For Vertex AI, pass <code>vertexai=True, project=…, location=…</code> to <code>gemini_client</code> and allow <code>https://&lt;location&gt;-aiplatform.googleapis.com</code>. Mistral’s synchronous methods are refused because mediation would not see them.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.bridge.gemini import gemini_client
+from motif.agent.bridge.mistral import mistral_client
+from motif.agent.bridge.cohere import cohere_client
+from motif.agent.bridge.ollama import ollama_client
+
+app.provider(&quot;gemini&quot;, origins=[&quot;https://generativelanguage.googleapis.com&quot;], kind=&quot;model&quot;)
+app.provider(&quot;mistral&quot;, origins=[&quot;https://api.mistral.ai&quot;], kind=&quot;model&quot;)
+app.provider(&quot;cohere&quot;, origins=[&quot;https://api.cohere.com&quot;], kind=&quot;model&quot;)
+app.provider(&quot;ollama&quot;, origins=[&quot;http://127.0.0.1:11434&quot;], kind=&quot;model&quot;)
+
+# inside an agent, from the current ctx
+gemini = gemini_client(ctx)            # google-genai Client(...).aio
+mistral = mistral_client(ctx)          # only *_async methods
+cohere = cohere_client(ctx)            # AsyncClientV2
+ollama = ollama_client(ctx, host=&quot;http://127.0.0.1:11434&quot;)</code></pre>
+<h3 id="bridge-compatible">Azure OpenAI, vLLM and Groq</h3>
+<p>Pass <code>http_client=http.client(ctx, name)</code> to <code>AsyncOpenAI</code> or <code>AsyncAzureOpenAI</code> and allow the origin of their <code>base_url</code>. To keep the Azure key out of the run, let the provider add it with <code>CredentialTransport</code>.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from openai import AsyncAzureOpenAI
+from motif.agent.bridge import http
+from motif.agent.bridge.transport import CredentialTransport
+
+app.provider(
+    &quot;azure&quot;,
+    origins=[&quot;https://my-resource.openai.azure.com&quot;],
+    kind=&quot;model&quot;,
+    transport=CredentialTransport(header=&quot;api-key&quot;, variable=&quot;AZURE_OPENAI_API_KEY&quot;),
+)
+
+# inside an agent
+client = AsyncAzureOpenAI(http_client=http.client(ctx, &quot;azure&quot;), ...)</code></pre>
+<h3 id="bridge-openai-agents">OpenAI Agents SDK</h3>
+<p>The <code>openai-agents</code> extra exposes <code>function_tools</code>, <code>agents_model</code> and <code>run_config</code> in <code>motif.agent.bridge.openai_agents</code>. <code>run_config(ctx, model)</code> sends every agent’s model calls through the registered <code>openai</code> provider and turns off the SDK’s tracing, which would send data outside the transport. Tools from <code>function_tools</code> run through <code>ctx.call</code>.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from agents import Agent, Runner
+from motif.agent.bridge.openai_agents import run_config
+
+# inside a Motif agent
+result = await Runner.run(agent, question, run_config=run_config(ctx, &quot;gpt-4.1-mini&quot;))</code></pre>
+<h3 id="bridge-pydantic-ai">pydantic-ai</h3>
+<p>The <code>pydantic-ai</code> extra exposes <code>pydantic_tools</code> and <code>openai_provider</code> in <code>motif.agent.bridge.pydantic_ai</code>. For another pydantic-ai provider, pass <code>http_client=http.client(ctx, name)</code>. Registered tools run through <code>ctx.call</code>.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from pydantic_ai import Agent
+from pydantic_ai.models.openai import OpenAIChatModel
+from motif.agent.bridge.pydantic_ai import openai_provider
+
+# inside a Motif agent
+model = OpenAIChatModel(&quot;gpt-4.1-mini&quot;, provider=openai_provider(ctx))
+result = await Agent(model).run(question)</code></pre>
+<h3 id="bridge-frameworks">LangChain and MCP</h3>
+<p>The <code>langchain</code> extra exposes <code>chat_model_adapter</code> and <code>MediatedChatModel</code> in <code>motif.agent.ext.integrations.langchain</code>; register the matching model route and call <code>ainvoke</code> on the mediated model. The <code>mcp</code> extra supports MCP connections and tools in <code>motif.agent.ext.integrations.mcp</code>; register each tool as a managed route and give it a recovery mode that fits its side effects.</p>
+<p>For adapters you own, verify both the input and the output contract. Model and tool values must be representable in Motif’s JSON snapshot format. Use strings for exact decimal amounts that a float would round.</p>
 
 <h2 id="testing">Test both decisions</h2>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk.testing import Scripted
-from motif.agent.sdk import Runtime
-
-runtime = Runtime.development(models={
-    &quot;local&quot;: Scripted({&quot;answer&quot;: &quot;refunds&quot;}, {&quot;answer&quot;: &quot;&quot;}),
-})</code></pre>
-<p>Use <code>motif.agent.sdk.testing.Scripted</code> to return predetermined model responses, and <code>RecordedEvents</code> as a runtime observer. Test an authorized route, a denied route that never calls its adapter, and a gate that withholds an invalid candidate. For effectful tools, add a test where dispatch may have happened and the provider response is lost.</p>
+<p>Replace the model with <code>motif.agent.sdk.testing.Scripted</code> and test an authorized route, a denied route that never calls its adapter, and a gate that withholds an invalid candidate. <a href="#testing">Test agents and run them in CI</a> has a complete pytest example and the <code>motif-agent run --fail-on-block</code> command for CI.</p>

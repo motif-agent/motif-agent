@@ -7,11 +7,29 @@
 <pre class="code" data-language="bash" tabindex="0"><code>python first_verification.py</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>release ok refunds
 block failed:answer.present None</code></pre>
-<p><code>@app.check</code> registers the check. <code>requires</code> makes it mandatory for this agent. The two strings must match. <code>ctx.release</code> runs the required check when suitable verification is missing.</p>
+<table><thead><tr><th scope="col">Code</th><th scope="col">What happens</th></tr></thead><tbody>
+<tr><th scope="row"><code>@app.check("answer.present")</code></th><td>Registers a check for the dimension <code>answer.present</code>. The function receives the decoded candidate and a list of evidence values.</td></tr>
+<tr><th scope="row"><code>requires=["answer.present"]</code></th><td>Makes that dimension mandatory before this agent can release a result. The name must match the check exactly.</td></tr>
+<tr><th scope="row"><code>ctx.release(candidate)</code></th><td>Runs the required check when suitable verification is missing, then returns a <code>ReleaseResult</code>.</td></tr>
+<tr><th scope="row"><code>result.value</code></th><td>The released value, or <code>None</code> when the candidate is withheld.</td></tr>
+</tbody></table>
+<p>For the empty topic the check returns <code>False</code>. The result has decision <code>block</code>, reason <code>failed:answer.present</code> and the diagnostic code <code>answer.present_failed</code> in <code>result.diagnostics</code>. <code>result.to_response()</code> turns it into <code>(422, {"decision": "block", "reason": "failed:answer.present", "diagnostics": ["answer.present_failed"]})</code> for an HTTP response. A released result maps to status <code>200</code> and includes <code>value</code>.</p>
+<p>If <code>requires</code> names a dimension that has no registered check, nothing can verify it. The release then abstains with reason <code>missing_receipt:answer.present</code>.</p>
+<h2 id="returns">Choose what a check returns</h2>
+<p>A check can be a regular or an async function. Its return value decides the verdict.</p>
+<table><thead><tr><th scope="col">Return value</th><th scope="col">Verdict</th><th scope="col">Release result</th></tr></thead><tbody>
+<tr><th scope="row"><code>True</code></th><td>Pass</td><td><code>release</code> when every other requirement is met</td></tr>
+<tr><th scope="row"><code>False</code></th><td>Fail with diagnostic <code>&lt;dimension&gt;_failed</code></td><td><code>block</code>, reason <code>failed:&lt;dimension&gt;</code></td></tr>
+<tr><th scope="row">Non-empty string, such as <code>"answer_empty"</code></th><td>Fail with that string as the diagnostic code. An empty string behaves like <code>False</code>.</td><td><code>block</code>, reason <code>failed:&lt;dimension&gt;</code></td></tr>
+<tr><th scope="row"><code>Verdict</code> or <code>VerificationResult</code></th><td>Used as returned</td><td><code>Verdict.UNKNOWN</code> and an unaccepted <code>Verdict.NOT_APPLICABLE</code> abstain with <code>unknown:&lt;dimension&gt;</code></td></tr>
+<tr><th scope="row">Any other value, or an exception</th><td>Undecided. The error is logged.</td><td><code>abstain</code>, reason <code>unknown:&lt;dimension&gt;</code></td></tr>
+</tbody></table>
+<p>Return a short diagnostic string when the caller needs to know which rule failed. <a href="#verification/decisions">Handle a release decision</a> describes what to do for each decision, and <a href="#troubleshooting/release-reasons">release reasons</a> lists the other reason values.</p>
 <h2 id="next">Apply Motif to your project</h2>
 <ul>
-<li><a href="#a1/output">Check the output of an existing workflow</a> with <code>OutputGate</code>.</li>
-<li><a href="#a1/fastapi">Return a gated response from FastAPI</a>.</li>
-<li><a href="#c4/evidence">Attach evidence</a> when a check depends on source documents.</li>
-<li><a href="#quickstart">Configure a SECURE runtime</a> for authenticated production requests.</li>
+<li><a href="#connect-model">Connect a real model</a> in place of the local function.</li>
+<li><a href="#integration/output">Check the output of an existing workflow</a> with <code>OutputGate</code>.</li>
+<li><a href="#integration/fastapi">Return a gated response from FastAPI</a>.</li>
+<li><a href="#verification/evidence">Attach evidence</a> when a check depends on source documents.</li>
+<li><a href="#production">Configure a SECURE runtime</a> for authenticated production requests.</li>
 </ul>

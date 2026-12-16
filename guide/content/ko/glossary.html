@@ -1,0 +1,59 @@
+<p class="lead">가이드에서 쓰는 용어를 처음 만나는 순서대로 묶어 짧게 정의합니다. 각 용어는 자세히 설명하는 페이지로 연결됩니다.</p>
+
+<h2 id="run">에이전트 실행</h2>
+<table><thead><tr><th scope="col">용어</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><a href="#integration/app">App</a></th><td>모델, 에이전트, 검사, 도구를 모아 런타임을 만드는 진입점입니다. <code>App.development()</code>는 키 없이 쓸 수 있고, <code>App.secure()</code>는 정책, 신원, 저장소가 필요합니다.</td></tr>
+<tr><th scope="row"><a href="#api/runtime">Runtime</a></th><td>앱 뒤에서 동작하는 엔진입니다. 설정을 갖고 실행을 엽니다. 더 낮은 수준의 제어가 필요하면 <code>Runtime.development()</code>로 직접 쓸 수 있습니다.</td></tr>
+<tr><th scope="row"><a href="#api/app-run">실행 (run)</a></th><td>고유한 <code>run_id</code>를 가진 한 번의 실행입니다. <code>app.arun</code>이 실행을 열고 닫습니다.</td></tr>
+<tr><th scope="row"><a href="#api/context">컨텍스트 (<code>ctx</code>)</a></th><td>에이전트가 실행마다 받는 객체입니다. 관리되는 호출은 모두 이 객체를 거칩니다: <code>ctx.model</code>, <code>ctx.call</code>, <code>ctx.release</code>.</td></tr>
+<tr><th scope="row"><a href="#api/model-registration">에이전트</a></th><td><code>@app.agent</code>로 등록한 비동기 함수입니다. <code>ctx</code>를 받아 결과를 돌려주며, 보통 <code>ctx.release</code>의 결과를 돌려줍니다.</td></tr>
+</tbody></table>
+
+<h2 id="calls">호출 제어</h2>
+<table><thead><tr><th scope="col">용어</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><a href="#mediation/routes">경로 (route)</a></th><td>관리되는 호출의 주소입니다. 작업 종류, 리소스, 액션의 튜플로, 예를 들면 <code>(OperationKind.MODEL_CALL, "local", "complete")</code>입니다.</td></tr>
+<tr><th scope="row"><a href="#mediation/routes">어댑터</a></th><td>경로를 실제로 수행하는 함수입니다. 모델 함수나 provider 클라이언트가 여기에 해당합니다.</td></tr>
+<tr><th scope="row"><a href="#mediation/permits">중재 (mediation)</a></th><td>어댑터가 실행되기 전에 Motif가 호출을 검사하는 과정입니다. 거부된 호출은 <code>MediationDenied</code>를 던지고 어댑터는 호출되지 않습니다.</td></tr>
+<tr><th scope="row"><a href="#mediation/scopes">호출 범위</a></th><td><code>@app.agent</code>의 <code>calls=</code>로 선언한, 에이전트가 쓸 수 있는 경로입니다. 범위 밖의 등록된 경로는 <code>node_scope</code>로 거부됩니다.</td></tr>
+<tr><th scope="row"><a href="#mediation/permits">허가 (permit)</a></th><td>승인된 호출 하나에 발급되는 짧은 수명의 일회용 허가입니다. 실제 전송 시점에 다시 확인합니다.</td></tr>
+<tr><th scope="row"><a href="#integration/bridges">provider / 브리지</a></th><td>등록된 외부 서비스(LLM API 등)와, 기존 SDK 클라이언트를 Motif를 거치게 만드는 도우미입니다.</td></tr>
+</tbody></table>
+
+<h2 id="results">결과 검증</h2>
+<table><thead><tr><th scope="col">용어</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><a href="#verification/evidence">후보 결과</a></th><td>송출 게이트가 판정하기 전, 에이전트가 내보내려는 값입니다.</td></tr>
+<tr><th scope="row"><a href="#first-verification/returns">검사 / 검증기</a></th><td>후보 결과를 판정하는 함수입니다. <code>@app.check</code>가 간단한 형태이고, 검증기(verifier)는 <code>VerificationResult</code>를 돌려줍니다.</td></tr>
+<tr><th scope="row"><a href="#verification/evidence">차원 (dimension)</a></th><td>검사가 평가하는 조건의 이름입니다. 예를 들어 <code>answer.present</code>입니다. <code>requires=</code>에는 송출에 필요한 차원을 적습니다.</td></tr>
+<tr><th scope="row"><a href="#verification/evidence">판정 (verdict)</a></th><td>검사 결과입니다: <code>PASS</code>, <code>FAIL</code>, <code>UNKNOWN</code>, <code>NOT_APPLICABLE</code>.</td></tr>
+<tr><th scope="row"><a href="#first-verification/returns">진단 코드</a></th><td>검사가 실패할 때 붙이는 짧은 코드로, 호출자가 어떤 규칙이 실패했는지 알 수 있게 합니다.</td></tr>
+<tr><th scope="row"><a href="#verification/evidence">근거 (evidence)</a></th><td>후보 결과와 함께 넘기는 출처 값입니다. 답변이 인용해야 하는 문서 등이 해당합니다.</td></tr>
+<tr><th scope="row"><a href="#verification/evidence">영수증 (receipt)</a></th><td>판정 하나를 런타임이 서명해 남긴 기록으로, 후보 결과와 근거에 묶입니다.</td></tr>
+<tr><th scope="row"><a href="#verification/decisions">송출 게이트</a></th><td>영수증에 정책을 적용해 <code>ReleaseResult</code>를 돌려주는 단계입니다.</td></tr>
+<tr><th scope="row"><a href="#verification/decisions">송출 판정</a></th><td><code>release</code>, <code>revise</code>, <code>abstain</code>, <code>block</code>, <code>human_review</code> 중 하나입니다. 값은 <code>release</code>일 때만 담깁니다.</td></tr>
+</tbody></table>
+
+<h2 id="effects">도구와 효과</h2>
+<table><thead><tr><th scope="col">용어</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><a href="#api/tools">도구</a></th><td><code>@app.tool</code>이나 <code>@register</code>로 등록해 실행 바깥의 무언가를 바꾸는 함수입니다.</td></tr>
+<tr><th scope="row"><a href="#effects">효과 (effect)</a></th><td>도구 호출이 일으키는 외부 변화입니다. 티켓 생성 같은 것이 해당합니다.</td></tr>
+<tr><th scope="row"><a href="#effects/identity"><code>effect_id</code></a></th><td>업무 작업 하나에 붙이는 고정 키입니다. 이미 기록된 효과에 같은 키를 쓰면 도구를 두 번 실행하지 않고 <code>EffectRecordExists</code>를 던집니다.</td></tr>
+<tr><th scope="row"><a href="#effects/states">효과 저널</a></th><td>도구 호출의 의도를 전송 전에, 결과를 전송 후에 기록하는 저장소입니다. 중단된 호출을 복구할 수 있게 합니다.</td></tr>
+<tr><th scope="row"><a href="#effects/recovery">복구 방식</a></th><td>결과가 불확실한 효과를 해결하는 방법입니다: <code>idempotent_key</code>, <code>status_lookup</code>, <code>none</code>.</td></tr>
+</tbody></table>
+
+<h2 id="security">보안과 신원</h2>
+<table><thead><tr><th scope="col">용어</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><a href="#production/configure">보안 모드 (posture)</a></th><td>로컬 작업용 <code>DEVELOPMENT</code>와 운영용 <code>SECURE</code>가 있습니다. SECURE는 서명된 정책, 신원, 키, 감사, 저널이 없으면 시작하지 않습니다.</td></tr>
+<tr><th scope="row"><a href="#configuration/app">enforce / report 모드</a></th><td>enforce는 요구사항을 충족하지 못한 결과를 보류합니다. 개발 환경에서만 쓸 수 있는 report는 결과를 송출하고 부족한 점을 기록합니다.</td></tr>
+<tr><th scope="row"><a href="#production/principals">주체 (principal)</a></th><td>요청의 대상과 수행자입니다. 요청자, 행위자(에이전트), 서비스, 테넌트를 <code>PrincipalContext</code>로 전달합니다.</td></tr>
+<tr><th scope="row"><a href="#production/configure">정책 번들</a></th><td>허용 권한과 필수 차원을 담은 서명된 묶음으로, <code>PolicyHolder</code>에 불러옵니다.</td></tr>
+<tr><th scope="row"><a href="#troubleshooting/denials">레이블 / 목적지</a></th><td>정보 흐름 제어입니다. 실행은 읽은 데이터의 레이블을 갖고, 상태 쓰기는 그 레이블을 허용하는 선언된 목적지로만 할 수 있습니다.</td></tr>
+<tr><th scope="row"><a href="#audit/events">감사 이벤트</a></th><td>Motif가 승인, 검증, 판정한 내용의 기록입니다. <code>JsonlAuditSink</code> 같은 감사 싱크에 씁니다.</td></tr>
+</tbody></table>
+
+<h2 id="extend">구성 요소</h2>
+<table><thead><tr><th scope="col">용어</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><a href="#blocks">블록</a></th><td><code>answer</code>, <code>extract</code>, <code>classify</code>처럼 <code>ctx</code>를 거쳐 실행되고 자체 검사를 갖는 재사용 단계입니다.</td></tr>
+<tr><th scope="row"><a href="#blocks/recipes">레시피</a></th><td>근거 기반 답변, 안전한 SQL 같은 흔한 작업을 위해 블록을 미리 조합한 것입니다.</td></tr>
+<tr><th scope="row"><a href="#packs">팩</a></th><td>한국어 날짜, PDF 파싱처럼 언어, 지역, 형식, 도메인별 도우미 묶음으로, extra로 설치합니다.</td></tr>
+</tbody></table>

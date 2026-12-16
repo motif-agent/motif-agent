@@ -1,0 +1,31 @@
+<p class="lead">중요한 세 가지 결과를 테스트합니다. 송출되는 답변, 보류되는 답변, 거부되는 호출입니다. 모델을 미리 정한 응답으로 바꾸면 네트워크나 API 키 없이 테스트할 수 있습니다.</p>
+
+<h2 id="factory">앱을 함수 안에서 만들기</h2>
+<p>등록 코드를 모델을 인자로 받는 함수에 넣으세요. 테스트는 미리 정한 응답을 주는 모델을, 애플리케이션은 <a href="#connect-model">Claude 에이전트</a> 같은 실제 모델을 넘깁니다.</p>
+<div class="snip"><div class="snip-head"><span>support.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%TEST_SUPPORT_CODE%%</code></pre></div>
+
+<h2 id="pytest">테스트 작성하기</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install pytest
+python -m pytest test_support.py</code></pre>
+<div class="snip"><div class="snip-head"><span>test_support.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%TEST_TESTS_CODE%%</code></pre></div>
+<pre class="code" data-language="txt" tabindex="0"><code>3 passed</code></pre>
+<table><thead><tr><th scope="col">도우미</th><th scope="col">용도</th></tr></thead><tbody>
+<tr><th scope="row"><code>Scripted(*responses)</code></th><td>응답을 순서대로 돌려주고 마지막 응답을 반복합니다. <code>requests</code>에 모델이 받은 요청이 쌓입니다. <code>app.model</code>은 비동기 함수를 받으므로 <code>Scripted(…).__call__</code>을 등록합니다.</td></tr>
+<tr><th scope="row"><code>app.run(…)</code></th><td><code>arun</code>의 동기 버전이라 비동기 테스트 플러그인이 필요 없습니다.</td></tr>
+<tr><th scope="row"><code>pytest.raises(MediationDenied)</code></th><td>거부와 그 <code>reason</code>을 확인합니다. <code>model.requests == []</code>이면 모델이 실행되지 않았다는 뜻입니다.</td></tr>
+</tbody></table>
+<p>저널을 쓰는 도구라면 전송 후 provider 응답을 잃은 경우도 테스트하세요. <a href="#effects/recovery">결과를 알 수 없는 효과 복구하기</a>를 참고하세요.</p>
+
+<h2 id="ci">CI에서 에이전트 실행하기</h2>
+<p><code>motif-agent run</code>은 개발 구성으로 에이전트를 한 번 실행합니다. <code>--app</code>에는 <code>support.py</code>의 <code>agent_app</code>처럼 <code>App.agent_app()</code>을 돌려주는 함수를 적습니다.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>motif-agent run --app support:agent_app --agent answer --fail-on-block</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>decision: release
+reason: ok
+content: {"answer":"Refunds are accepted within 30 days."}
+run_id: try-…</code></pre>
+<table><thead><tr><th scope="col">종료 코드</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>0</code></th><td>실행이 끝났습니다. <code>--fail-on-block</code>이 없으면 결과가 보류된 경우도 포함됩니다.</td></tr>
+<tr><th scope="row"><code>3</code></th><td><code>--fail-on-block</code>을 주었고 송출 판정이 <code>release</code>가 아니었습니다.</td></tr>
+<tr><th scope="row"><code>1</code></th><td><code>MediationDenied</code> 같은 오류가 났습니다. 메시지에 에이전트, 실행, 사유가 나옵니다.</td></tr>
+</tbody></table>
+<p>키워드 인자는 <code>--input '{"route": "local"}'</code>처럼 JSON으로 넘깁니다. <code>--json</code>을 주면 표준 입력에서 <code>{agent, input}</code>을 읽고 JSON 응답 하나를 씁니다.</p>

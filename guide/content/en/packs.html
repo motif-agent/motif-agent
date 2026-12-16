@@ -1,0 +1,62 @@
+<p class="lead">Packs add language, locale, format and domain knowledge to the standard blocks, such as reading “삼억 오천만” as 350,000,000 or parsing a PDF. Every pack ships inside <code>motif-agent</code>; an extra installs only the third-party packages it needs.</p>
+
+<h2 id="use">Use a pack</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[ko,kr]==0.4.0&quot;</code></pre>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent import App, Profile
+from motif.packs import ko, kr
+from motif.packs.ko import number, period
+from motif.packs.kr import phone
+
+app = App.development(profile=Profile.merge(ko.profile, kr.profile))
+app.include(ko.pack)  # tools ko.number.parse, ko.period.parse, …
+
+number.parse(&quot;삼억 오천만&quot;).value     # Decimal(&quot;350000000&quot;)
+period.parse(&quot;1년 2개월&quot;).iso         # &quot;P1Y2M&quot;
+phone.normalize(&quot;+82 10 1234 5678&quot;)  # &quot;010-1234-5678&quot;</code></pre>
+<p>A pack’s functions work on their own. <code>profile</code> gives standard blocks the pack’s defaults, such as PII patterns for <code>pii.mask</code>, and <code>app.include(pack)</code> registers its tools. A block uses the caller’s argument first, then the profile, then its own default.</p>
+
+<h2 id="catalog">Choose a pack</h2>
+<p>Install a pack with the extra of the same name, combine several such as <code>motif-agent[ko,kr,finance]</code>, or take all of them with <code>motif-agent[all]</code>.</p>
+<h3 id="language">Language</h3>
+<table><thead><tr><th scope="col">Pack</th><th scope="col">Provides</th><th scope="col">Extra installs</th></tr></thead><tbody>
+<tr><th scope="row"><code>ko</code></th><td>Korean numbers, dates, periods, quantities, Hangul and text normalization</td><td>nothing</td></tr>
+<tr><th scope="row"><code>en</code></th><td>English numbers, dates, periods and quantities</td><td>nothing</td></tr>
+<tr><th scope="row"><code>zh</code></th><td>Chinese numbers, dates, periods and quantities</td><td>nothing</td></tr>
+<tr><th scope="row"><code>ja</code></th><td>Japanese numbers, era dates, periods, quantities and kana normalization</td><td>nothing</td></tr>
+</tbody></table>
+<h3 id="locale">Locale</h3>
+<table><thead><tr><th scope="col">Pack</th><th scope="col">Provides</th><th scope="col">Extra installs</th></tr></thead><tbody>
+<tr><th scope="row"><code>kr</code></th><td>Korean identifiers, phone numbers and PII patterns</td><td>nothing</td></tr>
+<tr><th scope="row"><code>us</code></th><td>US Social Security, taxpayer, employer and routing numbers, phone numbers</td><td>nothing</td></tr>
+<tr><th scope="row"><code>cn</code></th><td>Chinese identifiers, phone numbers, postal codes and PII patterns</td><td>nothing</td></tr>
+<tr><th scope="row"><code>jp</code></th><td>Japanese identifiers, phone numbers, postal codes and PII patterns</td><td>nothing</td></tr>
+</tbody></table>
+<h3 id="format">Document format</h3>
+<table><thead><tr><th scope="col">Pack</th><th scope="col">Provides</th><th scope="col">Extra installs</th></tr></thead><tbody>
+<tr><th scope="row"><code>pdf</code></th><td>Text, metadata, form fields and outlines from PDF</td><td><code>pypdf[crypto]</code></td></tr>
+<tr><th scope="row"><code>hwpx</code></th><td>Text and tables from Hancom Office HWPX</td><td>nothing</td></tr>
+<tr><th scope="row"><code>docx, xlsx, pptx</code></th><td>Text, tables, sheets, slides and notes from Office files</td><td>nothing</td></tr>
+</tbody></table>
+<h3 id="domain">Domain and protocol</h3>
+<table><thead><tr><th scope="col">Pack</th><th scope="col">Provides</th><th scope="col">Extra installs</th></tr></thead><tbody>
+<tr><th scope="row"><code>finance</code></th><td>Decimal interest, repayment schedules, NPV and IRR, with verifiers that recompute released figures</td><td>nothing</td></tr>
+<tr><th scope="row"><code>iso20022</code></th><td>pain.001, pacs.008, camt.053 and pain.002 payment messages</td><td>nothing</td></tr>
+</tbody></table>
+<h3 id="integration">Korean public APIs</h3>
+<table><thead><tr><th scope="col">Pack</th><th scope="col">Provides</th><th scope="col">Extra installs</th></tr></thead><tbody>
+<tr><th scope="row"><code>dart</code></th><td>Filings and financial statements from OpenDART</td><td><code>httpx2</code></td></tr>
+<tr><th scope="row"><code>ecos</code></th><td>Bank of Korea statistics from ECOS</td><td><code>httpx2</code></td></tr>
+<tr><th scope="row"><code>kosis</code></th><td>Statistical tables from KOSIS</td><td><code>httpx2</code></td></tr>
+<tr><th scope="row"><code>business</code></th><td>Korean business registration status and authenticity</td><td><code>httpx2</code></td></tr>
+</tbody></table>
+<h3 id="governance">Governance</h3>
+<table><thead><tr><th scope="col">Pack</th><th scope="col">Provides</th><th scope="col">Extra installs</th></tr></thead><tbody>
+<tr><th scope="row"><code>privacy</code></th><td>Personal information retention periods and destruction duties</td><td>nothing</td></tr>
+<tr><th scope="row"><code>antimoneylaundering</code></th><td>Currency and suspicious transaction reporting rules</td><td>nothing</td></tr>
+</tbody></table>
+
+<h2 id="list">List installed packs</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>motif-agent pack list
+motif-agent pack list --load</code></pre>
+<p><code>pack list</code> reads the <code>motif.packs</code> entry points without importing anything. <code>--load</code> imports each pack and names the extra a pack still needs.</p>
+<p>Every function, profile and verifier is described with examples in the <a href="https://github.com/motif-agent/motif-agent/blob/main/docs/packs.md">pack reference</a> on GitHub.</p>

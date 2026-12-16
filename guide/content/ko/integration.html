@@ -1,4 +1,6 @@
 <p class="lead">제어할 동작에 맞춰 Motif를 적용할 범위를 선택하세요.</p>
+<h2 id="choose">API 고르기</h2>
+<p><code>App</code>으로 시작하세요. 가이드의 예제는 <code>App</code>을 쓰며, 모델, 도구, 검사, 에이전트를 한곳에서 등록합니다. 코드가 이미 만든 결과만 검사하려면 <code>OutputGate</code>를 쓰세요. 요청 수명 주기를 이미 관리하는 프레임워크 안처럼 실행을 직접 열어야 할 때만 <code>Runtime</code>을 직접 쓰세요. 앱에서는 <code>app.runtime</code>으로 같은 객체를 얻을 수 있습니다.</p>
 <table><thead><tr><th scope="col">API</th><th scope="col">선택 기준</th><th scope="col">결과</th></tr></thead><tbody>
 <tr><th scope="row"><code>OutputGate.check / acheck</code></th><td>기존 코드가 후보 결과를 이미 생성합니다.</td><td><code>GateResult</code></td></tr>
 <tr><th scope="row"><code>App.run / arun</code></th><td>에이전트, 경로, 검사를 함께 등록합니다.</td><td>에이전트의 반환값</td></tr>
@@ -17,7 +19,7 @@ block failed:answer.present</code></pre>
 <pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[fastapi]==0.4.0&quot; uvicorn</code></pre>
 <p><code>fastapi</code> 추가 의존성을 설치합니다. 아래 로컬 엔드포인트는 요청마다 실행을 하나 열고 송출 결정을 HTTP 응답으로 변환합니다.</p>
 <div class="snip"><div class="snip-head"><span>service.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%SERVICE_CODE%%</code></pre></div>
-<p><code>service.py</code>로 저장하고 로컬에서 Uvicorn을 시작할 때 개발 환경임을 명시하세요. SECURE 런타임에서는 인증된 요청에서 주체를 만드는 함수를 <code>install(api, runtime, principal=...)</code>에 전달합니다.</p>
+<p><code>service.py</code>로 저장하고 로컬에서 Uvicorn을 시작할 때 개발 환경임을 명시하세요. SECURE 런타임에서는 인증된 요청에서 주체를 만드는 함수를 <code>install(api, app, principal=...)</code>에 전달합니다.</p>
 <pre class="code" data-language="bash" tabindex="0"><code>MOTIF_ENV=development uvicorn service:api</code></pre>
 <pre class="code" data-language="bash" tabindex="0"><code>curl -i http://127.0.0.1:8000/greeting</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>HTTP/1.1 200 OK
@@ -26,21 +28,60 @@ block failed:answer.present</code></pre>
 
 <h2 id="bridges">기존 SDK와 프레임워크 연결하기</h2>
 %%DIAGRAM:bridges%%
-<table><thead><tr><th scope="col">통합 대상</th><th scope="col">관리 경로</th></tr></thead><tbody>
-<tr><th scope="row">HTTP와 공급자 SDK</th><td><code>app.provider(name, origins=[...], kind="model")</code>로 공급자를 등록합니다. 모델이 아닌 서비스는 <code>kind="service"</code>로 등록하고, 감사 기록에는 각각 <code>model_call</code>, <code>service_call</code>로 남습니다. 실행 안에서 <code>http.client(ctx, name)</code>(<code>from motif.agent.bridge import http</code>)로 관리 전송 계층을 사용하는 HTTP 클라이언트를 얻고, <code>anthropic_client(ctx, provider=name)</code>(<code>motif.agent.bridge.anthropic</code>)은 등록된 Anthropic 공급자를 사용합니다. 애플리케이션에 필요한 업스트림 오리진만 허용하세요.</td></tr>
-<tr><th scope="row">그 밖의 모델 SDK</th><td>각 함수는 등록된 공급자(괄호 안이 기본 이름)를 거치는 벤더의 비동기 클라이언트를 만들고, 같은 이름의 추가 의존성이 필요합니다. Gemini: <code>motif.agent.bridge.gemini</code>의 <code>gemini_client(ctx)</code>(<code>gemini</code>)는 <code>Client(...).aio</code>를 돌려줍니다. Vertex AI는 <code>vertexai=True</code>, <code>project=</code>, <code>location=</code>을 넘기고 <code>https://&lt;location&gt;-aiplatform.googleapis.com</code>을 허용합니다. Mistral: <code>motif.agent.bridge.mistral</code>의 <code>mistral_client(ctx)</code>(<code>mistral</code>)는 <code>*_async</code> 메서드만 중재하고 동기 호출은 거부합니다. Cohere: <code>motif.agent.bridge.cohere</code>의 <code>cohere_client(ctx)</code>(<code>cohere</code>)는 <code>AsyncClientV2</code>를 돌려줍니다. Ollama: <code>motif.agent.bridge.ollama</code>의 <code>ollama_client(ctx, host=...)</code>(<code>ollama</code>)의 기본 호스트는 <code>http://127.0.0.1:11434</code>입니다. OpenAI 호환 서버(Azure OpenAI, vLLM, Groq)는 <code>AsyncOpenAI</code>나 <code>AsyncAzureOpenAI</code>에 <code>http_client=http.client(ctx, name)</code>을 넘기고 <code>base_url</code>의 오리진을 허용합니다. Azure <code>api-key</code>를 실행 밖에 두려면 공급자에 <code>transport=CredentialTransport(header="api-key", variable=...)</code>를 줍니다.</td></tr>
-<tr><th scope="row">LangChain</th><td><code>langchain</code> 추가 의존성을 설치하면 <code>motif.agent.ext.integrations.langchain</code>의 <code>chat_model_adapter</code>와 <code>MediatedChatModel</code>을 사용할 수 있습니다. 대응하는 모델 경로를 등록하고 중재 모델의 <code>ainvoke</code>를 사용하세요.</td></tr>
-<tr><th scope="row">OpenAI Agents SDK</th><td><code>openai-agents</code> 추가 의존성을 설치하면 <code>motif.agent.bridge.openai_agents</code>의 <code>function_tools</code>, <code>agents_model</code>, <code>run_config</code>를 사용할 수 있습니다. <code>Runner.run</code>에 <code>run_config(ctx, model)</code>을 넘기면 모든 에이전트의 모델 호출이 등록된 <code>openai</code> 공급자를 거치고, 전송 계층 밖으로 보내는 추적은 꺼집니다. 등록한 도구는 <code>ctx.call</code>로 실행됩니다.</td></tr>
-<tr><th scope="row">pydantic-ai</th><td><code>pydantic-ai</code> 추가 의존성을 설치하면 <code>motif.agent.bridge.pydantic_ai</code>의 <code>pydantic_tools</code>와 <code>openai_provider</code>를 사용할 수 있습니다. 모델에 <code>provider=openai_provider(ctx)</code>를 주거나, 다른 pydantic-ai 공급자에는 <code>http_client=http.client(ctx, name)</code>을 줍니다. 등록한 도구는 <code>ctx.call</code>로 실행됩니다.</td></tr>
-<tr><th scope="row">MCP</th><td><code>mcp</code> 추가 의존성을 설치하면 <code>motif.agent.ext.integrations.mcp</code>에서 MCP 연결과 도구를 사용할 수 있습니다. 구성한 도구를 관리 경로에 등록하고 부수 효과에 맞는 복구 방식을 지정합니다.</td></tr>
-</tbody></table>
-<p>구성한 전송 계층이나 래퍼를 거친 작업이 중재 대상입니다. 직접 작성한 어댑터에서는 입력과 출력의 계약을 모두 검사하세요. 모델과 도구 값은 Motif의 JSON 스냅샷으로 표현할 수 있어야 합니다. 부동소수점으로 반올림될 수 있는 정확한 소수 값은 문자열로 전달합니다.</p>
+<p>업스트림 서비스마다 provider를 등록하고, 에이전트 안에서 현재 <code>ctx</code>로 공급사 클라이언트를 만듭니다. 그 클라이언트를 거친 요청만 중재됩니다. Claude와 OpenAI의 완성된 예제는 <a href="#connect-model">실제 모델 연결하기</a>에 있습니다.</p>
+<h3 id="bridge-http">HTTP, Anthropic, OpenAI</h3>
+<p><code>app.provider(name, origins=[...], kind="model")</code>로 provider를 등록합니다. 모델이 아닌 서비스는 <code>kind="service"</code>로 등록하며, 감사 기록에는 각각 <code>model_call</code>, <code>service_call</code>로 남습니다. 실행 안에서 <code>http.client(ctx, name)</code>(<code>from motif.agent.bridge import http</code>)은 관리 전송 계층을 쓰는 HTTP 클라이언트를, <code>anthropic_client(ctx)</code>(<code>motif.agent.bridge.anthropic</code>)는 <code>AsyncAnthropic</code> 클라이언트를 돌려줍니다. 앱에 필요한 출처만 허용하세요.</p>
+<h3 id="bridge-sdks">Gemini, Mistral, Cohere, Ollama</h3>
+<p>각 도우미는 같은 이름의 extra가 필요하고, <code>provider=</code>를 주지 않으면 같은 이름의 provider를 씁니다. Vertex AI는 <code>gemini_client</code>에 <code>vertexai=True, project=…, location=…</code>을 넘기고 <code>https://&lt;location&gt;-aiplatform.googleapis.com</code>을 허용합니다. Mistral의 동기 메서드는 중재가 볼 수 없으므로 거부됩니다.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.bridge.gemini import gemini_client
+from motif.agent.bridge.mistral import mistral_client
+from motif.agent.bridge.cohere import cohere_client
+from motif.agent.bridge.ollama import ollama_client
+
+app.provider(&quot;gemini&quot;, origins=[&quot;https://generativelanguage.googleapis.com&quot;], kind=&quot;model&quot;)
+app.provider(&quot;mistral&quot;, origins=[&quot;https://api.mistral.ai&quot;], kind=&quot;model&quot;)
+app.provider(&quot;cohere&quot;, origins=[&quot;https://api.cohere.com&quot;], kind=&quot;model&quot;)
+app.provider(&quot;ollama&quot;, origins=[&quot;http://127.0.0.1:11434&quot;], kind=&quot;model&quot;)
+
+# inside an agent, from the current ctx
+gemini = gemini_client(ctx)            # google-genai Client(...).aio
+mistral = mistral_client(ctx)          # only *_async methods
+cohere = cohere_client(ctx)            # AsyncClientV2
+ollama = ollama_client(ctx, host=&quot;http://127.0.0.1:11434&quot;)</code></pre>
+<h3 id="bridge-compatible">Azure OpenAI, vLLM, Groq</h3>
+<p><code>AsyncOpenAI</code>나 <code>AsyncAzureOpenAI</code>에 <code>http_client=http.client(ctx, name)</code>을 넘기고 <code>base_url</code>의 출처를 허용합니다. Azure 키를 실행 밖에 두려면 provider가 <code>CredentialTransport</code>로 키를 붙이게 합니다.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from openai import AsyncAzureOpenAI
+from motif.agent.bridge import http
+from motif.agent.bridge.transport import CredentialTransport
+
+app.provider(
+    &quot;azure&quot;,
+    origins=[&quot;https://my-resource.openai.azure.com&quot;],
+    kind=&quot;model&quot;,
+    transport=CredentialTransport(header=&quot;api-key&quot;, variable=&quot;AZURE_OPENAI_API_KEY&quot;),
+)
+
+# inside an agent
+client = AsyncAzureOpenAI(http_client=http.client(ctx, &quot;azure&quot;), ...)</code></pre>
+<h3 id="bridge-openai-agents">OpenAI Agents SDK</h3>
+<p><code>openai-agents</code> extra를 설치하면 <code>motif.agent.bridge.openai_agents</code>의 <code>function_tools</code>, <code>agents_model</code>, <code>run_config</code>를 쓸 수 있습니다. <code>run_config(ctx, model)</code>은 모든 에이전트의 모델 호출을 등록된 <code>openai</code> provider로 보내고, 전송 계층 밖으로 데이터를 보내는 SDK 추적을 끕니다. <code>function_tools</code>의 도구는 <code>ctx.call</code>로 실행됩니다.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from agents import Agent, Runner
+from motif.agent.bridge.openai_agents import run_config
+
+# inside a Motif agent
+result = await Runner.run(agent, question, run_config=run_config(ctx, &quot;gpt-4.1-mini&quot;))</code></pre>
+<h3 id="bridge-pydantic-ai">pydantic-ai</h3>
+<p><code>pydantic-ai</code> extra를 설치하면 <code>motif.agent.bridge.pydantic_ai</code>의 <code>pydantic_tools</code>와 <code>openai_provider</code>를 쓸 수 있습니다. 다른 pydantic-ai provider에는 <code>http_client=http.client(ctx, name)</code>을 넘깁니다. 등록한 도구는 <code>ctx.call</code>로 실행됩니다.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from pydantic_ai import Agent
+from pydantic_ai.models.openai import OpenAIChatModel
+from motif.agent.bridge.pydantic_ai import openai_provider
+
+# inside a Motif agent
+model = OpenAIChatModel(&quot;gpt-4.1-mini&quot;, provider=openai_provider(ctx))
+result = await Agent(model).run(question)</code></pre>
+<h3 id="bridge-frameworks">LangChain, MCP</h3>
+<p><code>langchain</code> extra는 <code>motif.agent.ext.integrations.langchain</code>의 <code>chat_model_adapter</code>와 <code>MediatedChatModel</code>을 제공합니다. 대응하는 모델 경로를 등록하고 중재 모델의 <code>ainvoke</code>를 쓰세요. <code>mcp</code> extra는 <code>motif.agent.ext.integrations.mcp</code>에서 MCP 연결과 도구를 지원합니다. 각 도구를 관리 경로로 등록하고 부수 효과에 맞는 복구 방식을 지정하세요.</p>
+<p>직접 작성한 어댑터에서는 입력과 출력의 계약을 모두 검사하세요. 모델과 도구 값은 Motif의 JSON 스냅샷으로 표현할 수 있어야 합니다. 부동소수점으로 반올림될 수 있는 정확한 소수 값은 문자열로 전달합니다.</p>
 
 <h2 id="testing">호출과 송출 결정 테스트하기</h2>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk.testing import Scripted
-from motif.agent.sdk import Runtime
-
-runtime = Runtime.development(models={
-    &quot;local&quot;: Scripted({&quot;answer&quot;: &quot;refunds&quot;}, {&quot;answer&quot;: &quot;&quot;}),
-})</code></pre>
-<p><code>motif.agent.sdk.testing.Scripted</code>로 모델 응답을 고정하고 <code>RecordedEvents</code>를 런타임 옵저버로 연결합니다. 허용된 호출, 어댑터를 실행하기 전에 거부되는 호출, 유효하지 않은 후보를 보류하는 송출을 각각 테스트하세요. 효과가 있는 도구는 디스패치했을 수 있으나 공급자의 응답을 잃은 경우도 확인합니다.</p>
+<p><code>motif.agent.sdk.testing.Scripted</code>로 모델을 바꾸고, 허용된 호출, 어댑터 실행 전에 거부되는 호출, 유효하지 않은 후보를 보류하는 송출을 각각 테스트하세요. 완성된 pytest 예제와 CI용 <code>motif-agent run --fail-on-block</code> 명령은 <a href="#testing">에이전트 테스트와 CI</a>에 있습니다.</p>

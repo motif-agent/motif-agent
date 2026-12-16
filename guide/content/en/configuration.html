@@ -18,7 +18,7 @@ App.secure(*, policy=None, principals=None, keys=None, audit=None, journal=None,
 <tr><th scope="row"><code>banner / summary</code></th><td><code>bool</code><br><code>True</code></td><td><code>banner</code> controls the development warning on stderr. <code>summary</code> controls execution output, including released values. Set it to <code>False</code> for services handling sensitive results.</td></tr>
 <tr><th scope="row"><code>trace</code></th><td><code>bool | path | TracerProvider | None</code><br><code>Development: True; SECURE: None</code></td><td>In development <code>True</code> enables automatic file tracing when available. A path selects a span file, and <code>False</code> disables tracing. For SECURE, supply an explicit provider.</td></tr>
 </tbody></table>
-<p>All development settings above are optional. For SECURE, see the <a href="#quickstart/configure">required policy, signing, identity and storage inputs</a>. <code>runtime_options</code> and SECURE’s <code>security_options</code> accept mappings and default to <code>None</code>. App-managed arguments such as <code>audit</code>, <code>journal</code> and <code>security</code> in <code>runtime_options</code> raise <code>SdkError</code>.</p>
+<p>All development settings above are optional. For SECURE, see the <a href="#production/configure">required policy, signing, identity and storage inputs</a>. <code>runtime_options</code> and SECURE’s <code>security_options</code> accept mappings and default to <code>None</code>. App-managed arguments such as <code>audit</code>, <code>journal</code> and <code>security</code> in <code>runtime_options</code> raise <code>SdkError</code>.</p>
 <h2 id="runtime">Compose Runtime.development directly</h2>
 <pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime
 Runtime.development(*, models=None, providers=(), agents=(), registered=(),
@@ -118,6 +118,7 @@ app = App.development(runtime_options={&quot;limits&quot;: limits})</code></pre>
 <tr><th scope="row"><code>openai, openai-agents, claude-agent-sdk, pydantic-ai</code></th><td>OpenAI or agent SDK integrations</td></tr>
 <tr><th scope="row"><code>anthropic, gemini, bedrock</code></th><td>Anthropic, Gemini or Amazon Bedrock clients</td></tr>
 <tr><th scope="row"><code>mistral, cohere, ollama</code></th><td>Mistral or Cohere clients, or an Ollama endpoint</td></tr>
+<tr><th scope="row"><code>ko, kr, pdf, hwpx, finance, all</code> …</th><td>Language, locale, format and domain packs. See <a href="#packs/catalog">the pack list</a> for every pack extra.</td></tr>
 </tbody></table>
 <h2 id="environment">Environment and credentials</h2>
 <table><thead><tr><th scope="col">Input</th><th scope="col">When to supply it</th></tr></thead><tbody>

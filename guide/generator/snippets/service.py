@@ -1,11 +1,13 @@
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
+from motif.agent.app import App
 from motif.agent.ext.integrations.fastapi import install, motif_context, release_response
-from motif.agent.sdk import Context, Runtime
+from motif.agent.sdk import Context
 
+app = App.development(trace=False)
 api = FastAPI()
-install(api, Runtime.development())
+install(api, app)
 
 
 @api.get("/greeting")

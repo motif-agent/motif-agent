@@ -188,7 +188,7 @@ PARTS.append(dict(
         dict(html=RESTART + verify(ask("f4"), "답이 <code>규정: 연차휴가는 ...</code>로 시작하면 R2가 지켜진 것입니다."), file="출력"),
         dict(html="<b>실행 ID가 왜 요청마다 달라야 하는지 확인합니다.</b> 엔드포인트의 실행 ID를 고정값으로 바꾸고 서버를 다시 띄운 뒤 두 번 요청합니다." + snippet('    run_id = "req-fixed"', "python", "app.py에서 바꿀 줄") + verify_server("f4x", "첫 요청은 성공하고, 두 번째 요청이 500으로 끝나며 서버 로그에 <code>'req-fixed:search' already has a record</code>가 찍히면 성공입니다. 같은 도구 효과가 두 번 실행되지 않도록 막은 것입니다. 확인한 뒤 <code>uuid</code>로 되돌립니다.")),
     ],
-    recap=["모델·조회는 <code>ctx.invoke</code>, 외부를 바꿀 수 있는 동작은 도구로 등록합니다.", "실행 ID는 요청마다 새로 만듭니다. 클라이언트가 재시도를 위해 요청 ID를 보낸다면, 그 ID로 실행을 열어 중복 실행을 막는 데 쓸 수 있습니다.", "도구가 예외를 던지면 결과는 <code>unknown</code>으로 남고 자동 재시도하지 않습니다(<a href='#c3'>Effect Journal</a>)."],
+    recap=["모델·조회는 <code>ctx.invoke</code>, 외부를 바꿀 수 있는 동작은 도구로 등록합니다.", "실행 ID는 요청마다 새로 만듭니다. 클라이언트가 재시도를 위해 요청 ID를 보낸다면, 그 ID로 실행을 열어 중복 실행을 막는 데 쓸 수 있습니다.", "도구가 예외를 던지면 결과는 <code>unknown</code>으로 남고 자동 재시도하지 않습니다(<a href='#effects'>Effect Journal</a>)."],
     next=("a5", "A5. 호출 범위 좁히기"),
 ))
 
@@ -265,7 +265,7 @@ PARTS.append(dict(
         dict(html="그 실행 ID로 호출 트리를 봅니다." + verify(("uv run motif-agent trace --audit audit.jsonl --run <RUN_ID> --format mermaid", OUT2["f8_trace"]["text"]), "트리에 <code>mask_pii</code>, <code>draft_answer</code> 아래의 <code>search_handbook</code>(효과 기록 4단계)와 모델 호출, 그리고 <code>verification.completed:pass</code>가 보이면 R4가 지켜진 것입니다."), file="출력"),
         dict(html="뷰어로 에이전트 구조를 보고 실행해 봅니다. 출력된 주소를 열고 에이전트를 고르면 질문을 넣어 실행할 수 있습니다." + shell("uv run motif-agent dev --app app:agent_app", OUT2["f8_viewer"]["text"])),
     ],
-    recap=["감사 이벤트에는 프롬프트·응답·도구 인자가 없습니다. 무엇이 일어났는지만 남습니다(<a href='#audit'>감사 이벤트</a>).", "응답에 <code>run_id</code>를 실어 두면 고객 문의 한 건을 감사 기록 한 묶음으로 바로 찾을 수 있습니다.", "운영에서는 감사 저장소가 실패하면 실행이 막힙니다. 다음은 SECURE 구성을 docker compose로 띄워 보는 <a href='#quickstart'>퀵스타트</a>입니다."],
+    recap=["감사 이벤트에는 프롬프트·응답·도구 인자가 없습니다. 무엇이 일어났는지만 남습니다(<a href='#audit'>감사 이벤트</a>).", "응답에 <code>run_id</code>를 실어 두면 고객 문의 한 건을 감사 기록 한 묶음으로 바로 찾을 수 있습니다.", "운영에서는 감사 저장소가 실패하면 실행이 막힙니다. 다음은 SECURE 구성을 docker compose로 띄워 보는 <a href='#production'>퀵스타트</a>입니다."],
     next=("quickstart", "Docker Compose로 보안 구성 실행하기"),
 ))
 
@@ -300,7 +300,7 @@ A0 = (
     '<h2>준비</h2><ol class="steps plainsteps"><li>새 프로젝트를 만들고 패키지를 설치합니다. Python 3.12 이상과 <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a>가 필요하고, Linux나 macOS에서 실행합니다. motif-agent는 PyPI에서 설치하고, FastAPI, uvicorn, 시험용 httpx·pytest를 함께 설치합니다.'
     + shell("mkdir support-agent && cd support-agent\nuv init --bare\nuv add motif-agent fastapi uvicorn httpx pytest")
     + '</li><li>설치를 확인합니다.' + verify(('uv run python -c "import motif.agent.sdk, fastapi; print(\'ok\')"', "ok"), "<code>ok</code>가 나오면 준비가 끝났습니다.")
-    + '</li></ol><a class="next" href="#a1">시작: A1. FastAPI 엔드포인트에 에이전트 붙이기 →</a></div>'
+    + '</li></ol><a class="next" href="#integration">시작: A1. FastAPI 엔드포인트에 에이전트 붙이기 →</a></div>'
 )
 
 TOC_LABELS = {

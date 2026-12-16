@@ -3,13 +3,47 @@
 <h2 id="reasons">증상에 맞는 조치 선택하기</h2>
 <table><thead><tr><th scope="col">오류 또는 사유</th><th scope="col">발생 조건</th><th scope="col">해결 방법</th></tr></thead><tbody>
 <tr><th scope="row"><code>unregistered_operation</code></th><td>관리 호출과 일치하는 어댑터 경로가 없습니다.</td><td>등록한 작업 종류, 리소스, 액션과 비교합니다.</td></tr>
-<tr><th scope="row"><code>MediationDenied</code></th><td>등록, 범위 또는 권한 규칙으로 인해 호출이 거부됩니다.</td><td><code>reason</code>을 확인하고 경로 또는 권한을 수정합니다.</td></tr>
+<tr><th scope="row"><code>MediationDenied</code></th><td>등록, 범위 또는 권한 규칙으로 인해 호출이 거부됩니다.</td><td><code>reason</code>을 확인하고 경로 또는 권한을 수정합니다. <a href="#troubleshooting/denials">거부 사유</a>를 참고하세요.</td></tr>
 <tr><th scope="row"><code>failed:&lt;dimension&gt;</code></th><td>필수 검증에 실패했습니다.</td><td>진단 정보를 확인하고 수정한 후보 결과를 평가합니다.</td></tr>
 <tr><th scope="row"><code>audit_unavailable</code></th><td>필수 감사 기록을 쓰지 못했습니다.</td><td>싱크 준비 상태와 권한을 확인합니다. 도구가 실행됐을 가능성이 있으면 재시도 전 저널을 확인합니다.</td></tr>
 <tr><th scope="row"><code>RunIdActive</code></th><td>ID가 활성 또는 일시 중단 상태입니다.</td><td>별개 실행에는 새 실행 ID를 사용합니다. 같은 업무 작업의 효과 ID는 유지합니다.</td></tr>
 <tr><th scope="row"><code>RunCapacityExceeded</code></th><td>활성 또는 일시 중단 실행이 한도에 도달했습니다.</td><td>여유가 생길 때까지 기다리거나 <a href="#configuration/capacity">런타임 용량</a>을 조정합니다.</td></tr>
 <tr><th scope="row"><code>RuntimeClosed</code></th><td>종료 중이거나 종료된 런타임이 새 작업을 거부합니다.</td><td>준비된 인스턴스로 새 요청을 전달합니다.</td></tr>
-<tr><th scope="row"><code>EffectIdConflict</code></th><td>효과가 이미 기록됐거나 재시도 조건을 충족하지 않습니다.</td><td><a href="#c3/recovery">현재 저널 상태</a>를 확인합니다.</td></tr>
+<tr><th scope="row"><code>EffectIdConflict</code><br><code>EffectRecordExists</code></th><td>효과가 이미 기록됐거나 재시도 조건을 충족하지 않습니다.</td><td><a href="#effects/recovery">현재 저널 상태</a>를 확인합니다.</td></tr>
+</tbody></table>
+
+<h2 id="denials">거부 사유 읽기</h2>
+<p><code>MediationDenied</code>의 <code>reason</code> 속성에 거부 사유가 들어 있습니다. 관리 호출은 전송되지 않았으므로 거부된 모델·도구 호출은 아무 효과도 남기지 않습니다. 직접 만든 규칙이나 가드는 자체 사유 문자열을 돌려줄 수 있습니다.</p>
+<table><thead><tr><th scope="col">사유</th><th scope="col">발생 조건</th><th scope="col">해결 방법</th></tr></thead><tbody>
+<tr><th scope="row"><code>node_scope</code></th><td>등록된 경로지만 에이전트가 <code>calls=</code>에 선언하지 않았습니다.</td><td>에이전트의 <a href="#mediation/scopes">호출 범위</a>에 경로를 추가하거나 선언한 경로를 호출합니다.</td></tr>
+<tr><th scope="row"><code>unregistered_operation</code></th><td>경로에 등록된 모델, 도구, 어댑터가 없습니다.</td><td>등록한 작업 종류, 리소스, 액션과 비교합니다.</td></tr>
+<tr><th scope="row"><code>policy_denied</code></th><td>활성 정책이 이 리소스와 액션을 허용하지 않습니다.</td><td>정책에 권한을 추가하고 <a href="#production/updates">활성 정책을 갱신합니다</a>.</td></tr>
+<tr><th scope="row"><code>permission_denied</code></th><td>요청자, 서비스 또는 호출 체인의 에이전트가 주체의 테넌트에서 해당 권한을 갖고 있지 않습니다.</td><td>그 주체에게 권한을 부여합니다. <a href="#production/principals">신원과 권한</a>을 참고하세요.</td></tr>
+<tr><th scope="row"><code>no_policy_bundle</code><br><code>bundle_expired</code><br><code>bundle_revoked</code><br><code>bundle_stale_high_risk</code></th><td>유효한 활성 정책이 없거나, 고위험 작업에 쓰기에는 활성 정책이 너무 오래되었습니다.</td><td>정책을 불러오거나 갱신합니다. <a href="#production/updates">정책 갱신</a>을 참고하세요.</td></tr>
+<tr><th scope="row"><code>unknown_purpose</code><br><code>purpose_not_bound_to_service</code><br><code>purpose_does_not_cover_operation</code><br><code>cross_tenant</code></th><td>서비스 모드 호출의 목적이 등록되지 않았거나, 다른 서비스나 테넌트의 목적이거나, 이 권한을 포함하지 않습니다.</td><td>올바른 목적을 전달하거나 목적에 권한을 추가합니다.</td></tr>
+<tr><th scope="row"><code>unknown_destination</code><br><code>label_exceeds_destination_clearance</code></th><td>상태 쓰기 대상이 선언되지 않은 목적지이거나, 실행이 읽은 데이터의 등급이 목적지 허용 등급보다 높습니다.</td><td>리소스에 <code>Destination</code>을 선언하거나, 실행의 레이블을 허용하는 목적지에 씁니다.</td></tr>
+<tr><th scope="row"><code>delegation_*</code></th><td>위임 호출의 체인이나 증명이 없거나, 검증되지 않았거나, 만료·재사용되었거나, 너무 깊거나, 부모보다 범위가 넓습니다.</td><td>부모 컨텍스트에서 <code>ctx.delegate</code>로 위임하고 자식의 경로를 부모 범위 안으로 유지합니다.</td></tr>
+<tr><th scope="row"><code>approval_*</code><br><code>approver_*</code></th><td>승인이 필요한 경로에 승인이 없거나, 승인이 만료·사용·위조되었거나, 다른 경로·페이로드·요청자·테넌트용입니다.</td><td>이 작업에 대한 승인을 새로 요청합니다.</td></tr>
+<tr><th scope="row"><code>no_environment_evidence</code><br><code>untrusted_issuer</code><br><code>evidence_forged</code><br><code>evidence_expired</code><br><code>environment_mismatch</code><br><code>missing_capability:&lt;이름&gt;</code></th><td>경로가 서명된 환경 증거를 요구하는데 증거가 없거나, 신뢰할 수 없거나, 만료되었거나, 다른 환경용이거나, 필요한 기능이 빠져 있습니다.</td><td>신뢰하는 발급자가 이 환경에 발급한 최신 증거를 제공합니다.</td></tr>
+<tr><th scope="row"><code>run_not_open</code></th><td>호출을 승인하거나 보내는 시점에 실행이 끝났거나 활성 상태가 아닙니다.</td><td>실행이 활성인 동안에만 호출합니다. <code>arun</code>이 반환된 뒤에는 컨텍스트를 쓰지 않습니다.</td></tr>
+<tr><th scope="row"><code>permit_expired</code><br><code>permit_unknown_or_consumed</code><br><code>binding_changed</code><br><code>payload_mismatch</code><br><code>executor_mismatch</code><br><code>dispatch_deadline_passed</code></th><td>호출에 발급된 허가가 실제 전송 시점에 유효하지 않았습니다. 어댑터, 정책, 페이로드가 바뀌었거나 기한이 지났습니다.</td><td>호출을 다시 합니다. 허가는 한 번만 쓸 수 있고 하나의 페이로드에 묶입니다.</td></tr>
+<tr><th scope="row"><code>permit_capacity_exceeded</code><br><code>approval_capacity_requests</code><br><code>delegation_replay_capacity_exceeded</code></th><td>처리 중인 허가, 승인 요청, 위임 기록이 한도에 도달했습니다.</td><td>부하가 줄면 다시 시도하거나 <a href="#configuration/capacity">런타임 용량</a>을 늘립니다.</td></tr>
+<tr><th scope="row"><code>execution_guard_failed</code></th><td>실행 가드가 예외를 던졌습니다.</td><td>로그에서 가드의 오류를 확인합니다. 호출은 전송되지 않았습니다.</td></tr>
+</tbody></table>
+
+<h2 id="release-reasons">송출 사유 읽기</h2>
+<p><code>ReleaseResult.reason</code>은 판정의 이유를 알려 줍니다. 충족하지 못한 요구사항이 여럿이면 가장 강한 판정의 사유가 표시됩니다. 판정별 대처는 <a href="#verification/decisions">송출 결정 처리하기</a>를 참고하세요.</p>
+<table><thead><tr><th scope="col">사유</th><th scope="col">판정</th><th scope="col">의미와 대처</th></tr></thead><tbody>
+<tr><th scope="row"><code>ok</code></th><td><code>release</code></td><td>모든 요구사항을 충족했습니다.</td></tr>
+<tr><th scope="row"><code>failed:&lt;차원&gt;</code></th><td><code>block</code> 또는 <code>revise</code></td><td>검사가 실패했습니다. 정책이 그 차원을 수정 가능으로 지정했으면 <code>revise</code>입니다. <code>diagnostics</code>를 확인하세요.</td></tr>
+<tr><th scope="row"><code>missing_receipt:&lt;차원&gt;</code></th><td><code>abstain</code></td><td>필수 차원에 대한 검사 결과가 없습니다. <code>requires</code>에 쓴 이름과 정확히 같은 이름으로 검사를 등록하세요.</td></tr>
+<tr><th scope="row"><code>unknown:&lt;차원&gt;</code></th><td><code>abstain</code></td><td>검사가 <code>UNKNOWN</code>, 허용되지 않은 <code>NOT_APPLICABLE</code>, 지원하지 않는 값을 돌려줬거나 예외를 던졌습니다. 로그에서 오류를 확인하세요.</td></tr>
+<tr><th scope="row"><code>insufficient_assurance:&lt;차원&gt;</code></th><td><code>abstain</code></td><td>검사 결과는 있지만 정책이 요구하는 방법, 독립성, 최신성을 충족하지 않습니다.</td></tr>
+<tr><th scope="row"><code>evidence_mismatch:&lt;차원&gt;</code></th><td><code>abstain</code></td><td>통과한 결과가 송출에 쓰는 근거와 다른 근거로 만들어졌습니다. 현재 근거로 다시 검증하세요.</td></tr>
+<tr><th scope="row"><code>subject_mismatch:&lt;차원&gt;</code></th><td><code>block</code></td><td>검증 결과가 다른 후보 결과에 대한 것입니다. 송출하려는 후보 결과를 검증하세요.</td></tr>
+<tr><th scope="row"><code>human_review:&lt;차원&gt;</code></th><td><code>human_review</code></td><td>정책이 판정되지 않은 차원을 사람 검토로 보냅니다. 애플리케이션의 검토 절차로 넘기세요.</td></tr>
+<tr><th scope="row"><code>forged_receipt:&lt;차원&gt;</code><br><code>invalid_receipt:&lt;차원&gt;:…</code><br><code>receipt_set_unsealed</code><br><code>receipt_set_unauthenticated:…</code></th><td><code>block</code> 또는 <code>abstain</code></td><td>검증 영수증이 서명 또는 유효성 확인을 통과하지 못했습니다. 감사 로그와 서명 키를 확인하세요.</td></tr>
+<tr><th scope="row"><code>snapshot_corrupt</code></th><td><code>block</code></td><td>후보 결과가 다이제스트와 일치하지 않습니다.</td></tr>
 </tbody></table>
 
 <h2 id="http">FastAPI 효과 오류 해석하기</h2>
@@ -20,4 +54,4 @@
 <tr><th scope="row"><code>502 journal_unavailable</code></th><td>통합 모듈이 요청을 안전하게 재시도할 수 있는지 확인하지 못했습니다.</td></tr>
 <tr><th scope="row"><code>503 journal_unavailable</code></th><td>해당 요청은 재시도해도 안전하다고 판정했습니다. 응답에 <code>Retry-After</code>가 포함됩니다.</td></tr>
 </tbody></table>
-<p>응답에 포함된 <code>certainty</code>와 <code>retry_safe</code>를 함께 확인합니다. <code>retry_safe</code>에는 같은 요청에서 도달한 다른 효과도 반영됩니다. 결과가 불확실하면 <a href="#c3/recovery">효과 복구</a>를, 실행을 조사하려면 <a href="#audit/cli">트레이스 복원</a>을 참고하세요.</p>
+<p>응답에 포함된 <code>certainty</code>와 <code>retry_safe</code>를 함께 확인합니다. <code>retry_safe</code>에는 같은 요청에서 도달한 다른 효과도 반영됩니다. 결과가 불확실하면 <a href="#effects/recovery">효과 복구</a>를, 실행을 조사하려면 <a href="#audit/cli">트레이스 복원</a>을 참고하세요.</p>

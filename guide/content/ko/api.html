@@ -7,7 +7,7 @@ await app.arun(entry, /, *, run_id=None, principal=DEFAULT_PRINCIPAL, **kwargs) 
 <table><thead><tr><th scope="col">파라미터</th><th scope="col">타입</th><th scope="col">필수 여부 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
 <tr><th scope="row"><code>entry</code></th><td><code>str | Callable[..., Awaitable[Any]]</code></td><td>필수</td><td>등록된 에이전트 이름(예: <code>"answer"</code>) 또는 첫 인수로 <code>Context</code>를 받는 비동기 함수.</td></tr>
 <tr><th scope="row"><code>run_id</code></th><td><code>str | None</code></td><td><code>None</code></td><td>생략하면 ID를 생성합니다. <code>"request-42"</code>처럼 지정할 경우 해당 런타임에서 사용 가능한 ID여야 합니다.</td></tr>
-<tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>로컬 기본 주체</td><td>SECURE에서는 <a href="#quickstart/principals">인증된 요청 신원</a>을 명시적으로 전달해야 합니다.</td></tr>
+<tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>로컬 기본 주체</td><td>SECURE에서는 <a href="#production/principals">인증된 요청 신원</a>을 명시적으로 전달해야 합니다.</td></tr>
 <tr><th scope="row"><code>**kwargs</code></th><td><code>Any</code></td><td>엔트리에 따라 다름</td><td>엔트리 함수에 그대로 전달할 입력. 예를 들어 <code>topic="refunds"</code>.</td></tr>
 </tbody></table>
 <p>엔트리 함수의 값을 반환합니다. 등록되지 않은 이름이나 중첩 App 실행에는 <code>SdkError</code>가 발생합니다. 이벤트 루프에서는 <code>await app.arun(...)</code>을 사용하세요. 첫 런타임 접근 전에 모델, 에이전트, 검사를 등록합니다.</p>
@@ -17,7 +17,7 @@ async with runtime.run(&quot;request-42&quot;, closing_seconds=30.0) as ctx:
     result = await ctx.release({&quot;answer&quot;: &quot;refunds&quot;})</code></pre>
 <table><thead><tr><th scope="col">파라미터</th><th scope="col">타입</th><th scope="col">필수 여부 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
 <tr><th scope="row"><code>external_id</code></th><td><code>str</code></td><td>필수</td><td>호출자가 정한 실행 ID(예: <code>"request-42"</code>). 활성 또는 일시 중단 상태인 ID는 <code>RunIdActive</code>를 일으킬 수 있습니다.</td></tr>
-<tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>로컬 기본 주체</td><td>SECURE에서는 <a href="#quickstart/principals">인증된 요청 신원</a>을 명시적으로 전달해야 합니다.</td></tr>
+<tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>로컬 기본 주체</td><td>SECURE에서는 <a href="#production/principals">인증된 요청 신원</a>을 명시적으로 전달해야 합니다.</td></tr>
 <tr><th scope="row"><code>closing_seconds</code></th><td><code>float</code></td><td><code>30.0</code></td><td>실행 종료 시 진행 중인 작업의 완료를 기다리는 시간(초).</td></tr>
 </tbody></table>
 <p>비동기 컨텍스트 관리자가 <code>Context</code>를 제공합니다. 종료 중인 런타임에서는 새 실행에 <code>RuntimeClosed</code>가 발생합니다. <code>await runtime.aclose(drain_seconds=None)</code>은 즉시 종료합니다. 진행 중인 실행을 기다리려면 0 이상의 유한한 초 단위를 전달합니다. <code>App.aclose</code>도 같은 키워드를 받습니다.</p>
@@ -25,7 +25,7 @@ async with runtime.run(&quot;request-42&quot;, closing_seconds=30.0) as ctx:
 <table><thead><tr><th scope="col">생성 API</th><th scope="col">선택 기준</th><th scope="col">설정</th></tr></thead><tbody>
 <tr><th scope="row"><code>App.development</code></th><td>데코레이터로 로컬 App을 구성합니다.</td><td><a href="#configuration/app">App</a></td></tr>
 <tr><th scope="row"><code>Runtime.development</code></th><td>모델 함수, 등록 도구, 검증기, 어댑터를 직접 전달합니다.</td><td><a href="#configuration/runtime">Runtime</a></td></tr>
-<tr><th scope="row"><code>App.secure</code></th><td>인증된 요청에 서명된 정책 번들과 영속 효과 저널을 적용합니다.</td><td><a href="#quickstart/configure">SECURE</a></td></tr>
+<tr><th scope="row"><code>App.secure</code></th><td>인증된 요청에 서명된 정책 번들과 영속 효과 저널을 적용합니다.</td><td><a href="#production/configure">SECURE</a></td></tr>
 <tr><th scope="row"><code>Runtime.local</code></th><td>정책, 보안, 확장 옵션을 직접 지정합니다.</td><td><a href="#configuration/runtime-local">Runtime.local</a></td></tr>
 </tbody></table>
 <h2 id="context">호출, 검증, 송출</h2>
@@ -55,7 +55,7 @@ await ctx.retry(resource: str, action: str, value: Any, *, effect_id: str) -&gt;
 <tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>필수</td><td>JSON 페이로드(예: <code>{"ticket_id": "T-42"}</code>). 재시도할 때 최초 경로와 페이로드를 유지합니다.</td></tr>
 <tr><th scope="row"><code>effect_id</code></th><td><code>str</code></td><td>필수</td><td><code>"ticket-T-42"</code>처럼 업무 작업을 식별하는 고정 키. 직접 만드는 ID는 비울 수 없으며 <code>#</code>와 예약 접두사 <code>r:</code>, <code>g:</code>, <code>c:</code>를 피합니다. 재시도에는 기록된 ID를 사용합니다.</td></tr>
 </tbody></table>
-<p><code>EffectOutcome</code>에는 <code>state</code>, <code>effect_id</code>, 응답 바이트인 <code>result</code>, 원인인 <code>cause</code>가 들어갑니다. 응답을 사용하기 전에 <code>succeeded</code>를 확인하세요. <code>call</code>에는 새 키가 필요합니다. 충돌하거나 재시도가 거부되면 <code>EffectIdConflict</code>가 발생합니다. <a href="#c3/recovery">복구 조건</a>을 참고하세요.</p>
+<p><code>EffectOutcome</code>에는 <code>state</code>, <code>effect_id</code>, 응답 바이트인 <code>result</code>, 원인인 <code>cause</code>가 들어갑니다. 응답을 사용하기 전에 <code>state</code>가 <code>confirmed</code>인지 확인하세요. <code>call</code>에는 새 키가 필요합니다. <code>ctx.call</code>에 이미 기록된 키를 다시 쓰면 <code>EffectRecordExists</code>가, 등록된 도구를 기록된 키로 호출하거나 재시도가 거부되면 <code>EffectIdConflict</code>가 발생합니다. <a href="#effects/recovery">복구 조건</a>을 참고하세요.</p>
 <h3 id="verify">Context.verify / Context.release</h3>
 <pre class="code" data-language="python" tabindex="0"><code>await ctx.verify(dimension_id: str, value: Any, evidence: Sequence[Any] = (),
                  *, verifier_id: str | None = None) -&gt; Verdict
@@ -89,7 +89,7 @@ VerifiedStream.for_context(sink, context, *, chunk_size=4096,
                            max_buffer_bytes=1_048_576) -&gt; VerifiedStream
 await stream.feed(chunk: bytes) -&gt; None
 await stream.finish() -&gt; StreamOutcome</code></pre>
-<p>활성 <code>Context</code>와 비동기 <code>write</code>, <code>close</code>, <code>abort</code>를 구현한 <code>StreamSink</code>를 전달합니다. 크기 설정은 모두 양의 바이트 수입니다. UTF-8 입력에는 버퍼 한도가 적용되며, 출력 청크 경계에서 문자를 자르지 않습니다. <code>StreamOutcome</code>에는 <code>released</code>와 <code>reason</code>이 있습니다. <a href="#c4/delivery">스트림 송출과 실패</a>를 참고하세요.</p>
+<p>활성 <code>Context</code>와 비동기 <code>write</code>, <code>close</code>, <code>abort</code>를 구현한 <code>StreamSink</code>를 전달합니다. 크기 설정은 모두 양의 바이트 수입니다. UTF-8 입력에는 버퍼 한도가 적용되며, 출력 청크 경계에서 문자를 자르지 않습니다. <code>StreamOutcome</code>에는 <code>released</code>와 <code>reason</code>이 있습니다. <a href="#verification/delivery">스트림 송출과 실패</a>를 참고하세요.</p>
 <h2 id="decorators">모델, 에이전트, 검사, 도구 등록하기</h2>
 <h3 id="model-registration">App.model / App.agent</h3>
 <pre class="code" data-language="python" tabindex="0"><code>app.model(name: str, function: JsonFunction) -&gt; None
@@ -128,7 +128,7 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 <tr><th scope="row"><code>key</code></th><td><code>KeySource | None = None</code></td><td><code>"ticket_id"</code>처럼 매개변수 이름을 쓰거나, 바인딩된 인수를 문자열 또는 정수로 변환하는 함수를 전달합니다.</td></tr>
 <tr><th scope="row"><code>key_scope</code></th><td><code>KeyScope | None = None</code></td><td>키를 지정하면 기본 범위는 <code>"run"</code>입니다. SECURE에서는 키를 지정하거나 <code>"explicit"</code>, <code>"call"</code> 중 하나를 선택해야 합니다.</td></tr>
 <tr><th scope="row"><code>encode / decode</code></th><td><code>Callable[[Any], Any] | None = None</code></td><td>도구 JSON 결과에 적용할 선택 변환 함수입니다. <code>encode</code>로 결과를 준비하고 <code>decode</code>로 호출자가 사용할 값으로 변환합니다.</td></tr>
-<tr><th scope="row"><code>recovery</code></th><td><code>RecoveryMode | None = None</code></td><td>프로바이더의 <a href="#c3/recovery">복구 계약</a>을 선언합니다.</td></tr>
+<tr><th scope="row"><code>recovery</code></th><td><code>RecoveryMode | None = None</code></td><td>프로바이더의 <a href="#effects/recovery">복구 계약</a>을 선언합니다.</td></tr>
 <tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>개발 도구에 표시할 설명.</td></tr>
 </tbody></table>
 <table><thead><tr><th scope="col">키 범위 리터럴</th><th scope="col">효과 식별 방식</th></tr></thead><tbody>
@@ -140,17 +140,25 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 <p>두 데코레이터는 비동기 도구를 <code>Registered</code> 객체로 감쌉니다. App은 경로를 바로 등록합니다. SDK의 <code>register</code>를 사용하면 런타임 생성 시 <code>registered=[...]</code>로 객체를 전달합니다. Context를 받는 재사용 Python 단계에는 SDK <code>@block</code>을 사용하세요.</p>
 <h2 id="results">결과와 HTTP 상태 매핑</h2>
 <p><code>ReleaseResult</code>에는 <code>decision</code>, <code>reason</code>, <code>diagnostics</code>와 선택적인 <code>content</code>, <code>unenforced</code>가 있습니다. <code>value</code>는 콘텐츠를 JSON으로 디코딩합니다. <code>GateResult</code>는 <code>released</code>, <code>judged</code>, <code>enforced</code>, <code>run_id</code>도 제공합니다.</p>
-<p><code>ReleaseResult.to_response()</code>와 FastAPI의 <code>release_response</code>는 기본적으로 <code>release</code>에 HTTP 200, <code>human_review</code>에 202, <code>block</code>, <code>abstain</code>, <code>revise</code>에 422를 반환합니다. <code>status_map</code>으로 결정별 상태를 바꿀 수 있습니다. 예외에는 <a href="#ts/http">별도 매핑</a>을 적용합니다.</p>
+<p><code>ReleaseResult.to_response()</code>와 FastAPI의 <code>release_response</code>는 기본적으로 <code>release</code>에 HTTP 200, <code>human_review</code>에 202, <code>block</code>, <code>abstain</code>, <code>revise</code>에 422를 반환합니다. <code>status_map</code>으로 결정별 상태를 바꿀 수 있습니다. 예외에는 <a href="#troubleshooting/http">별도 매핑</a>을 적용합니다.</p>
 
 <h2 id="configuration">런타임 설정</h2>
 <p>모드, 용량 제한, 정책 적용 범위, 선택 의존성은 <a href="#configuration">설정</a>에서 확인할 수 있습니다.</p>
 <h2 id="extensions">확장 인터페이스</h2>
 <ul>
 <li><code>Adapter</code>와 <code>Verifier</code>로 관리 대상 실행과 검증을 확장합니다. 요청 메타데이터는 <code>Operation</code>, 검증기 입력은 <code>Snapshot</code>으로 다룹니다.</li>
-<li><code>AuditSink</code>, <code>AsyncAuditSink</code>, <code>EventObserver</code>는 기록과 관측에 사용합니다. 공급자와 프레임워크는 <a href="#a1/bridges">통합 인터페이스</a>로 연결합니다.</li>
+<li><code>AuditSink</code>, <code>AsyncAuditSink</code>, <code>EventObserver</code>는 기록과 관측에 사용합니다. 공급자와 프레임워크는 <a href="#integration/bridges">통합 인터페이스</a>로 연결합니다.</li>
 <li><code>ExecutionBackend</code>와 <code>ExecutionRequest</code>는 별도의 실행 경계를 정의합니다. <code>NativeBackend</code>는 등록된 에이전트를 로컬에서 실행합니다. <code>JournaledBackend</code>는 <code>RunStore</code>에 실행 상태도 기록합니다. 백엔드별 기능을 쓰기 전에 <code>BackendCapability</code>를 확인하세요.</li>
 </ul>
 
-<h2 id="upgrade">v0.1에서 업그레이드하기</h2>
-<p>SDK 진입점은 <code>motif.agent.sdk</code>, 운영 구성 API는 <code>motif.agent.app</code>에서 가져옵니다. <code>motif.agent.sdk.runtime</code>이나 <code>motif.agent.ext.otel</code>에서 직접 가져오던 코드는 경로를 바꾸세요. OpenTelemetry 통합은 <code>motif.agent.ext.integrations.otel</code> 패키지이고, <code>OtelBridge</code>, <code>observe</code>, <code>SpanFileExporter</code>, <code>span_file_provider</code>, <code>OtelUnavailable</code>을 패키지에서 가져옵니다. <code>EffectJournal</code>, <code>InMemoryJournal</code>, <code>ManagedEffect</code>, <code>EffectState</code>와 효과 오류 같은 효과 저널 이름은 지금도 <code>motif.agent.core.effects</code> 패키지에서 가져옵니다.</p>
-<p>SECURE 실행에는 명시적인 주체를 전달합니다. 감사 실패 시 HTTP 503을 받아 재시도하던 클라이언트는 <code>502 effect_unaudited</code>를 처리하고 효과의 확실성을 확인하도록 바꿉니다. 경로 없이 만든 녹화는 더 이상 읽지 않으므로 다시 녹화합니다. 그 밖의 호환성 변경은 <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">변경 기록</a>에 있습니다.</p>
+<h2 id="upgrade">0.4로 업그레이드하기</h2>
+<p>0.4.0에는 호환되지 않는 변경이 많습니다. 아래 항목을 먼저 확인하세요. 옮긴 import 경로 표를 포함한 전체 목록은 <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">변경 기록</a>에 있습니다.</p>
+<table><thead><tr><th scope="col">영역</th><th scope="col">바꿀 것</th></tr></thead><tbody>
+<tr><th scope="row">설치</th><td>팩은 더 이상 별도 <code>motif-pack-*</code> 배포본이 아닙니다. <code>motif-agent[ko]</code>, <code>motif-agent[pdf]</code>, <code>motif-agent[all]</code>로 설치합니다. <a href="#packs">팩</a>을 참고하세요.</td></tr>
+<tr><th scope="row">import</th><td><code>motif.agent.app</code>, <code>motif.agent.sdk</code>의 이름은 그대로입니다. <code>core.policy.bundle</code>, <code>ext.storage.persistence</code>, <code>sdk.execution.runtime</code> 같은 내부 모듈에서 가져오던 이름은 옮겨졌고 옛 경로는 남지 않았습니다.</td></tr>
+<tr><th scope="row">표준 블록</th><td><code>answer</code>, <code>generate</code>, <code>output.generate</code>는 모델을 <code>model=</code>로 받습니다. <code>DEFAULT_PROMPT</code>는 <code>ANSWER_PROMPT</code>, <code>RERANK_PROMPT</code>, <code>PARSE_PROMPT</code>가 되었습니다.</td></tr>
+<tr><th scope="row">권한</th><td>에이전트와 블록의 <code>@register(resource, action)</code>도 도구 호출과 같은 권한 규칙을 거칩니다. 목적지를 선언한 앱은 상태 쓰기 리소스마다 <code>Destination</code>이 필요합니다.</td></tr>
+<tr><th scope="row">HTTP 브리지</th><td>32 MiB를 넘는 응답은 <code>ResponseTooLarge</code>입니다(<code>MediatedHttp(max_bytes=...)</code>). <code>MediatedBoto</code>는 기본이 아닌 엔드포인트에 <code>origins=</code>가 필요합니다. 0.4 이전에 녹화한 HTTP provider 녹화는 다시 녹화하세요.</td></tr>
+<tr><th scope="row">파일</th><td>감사 로그, 저널, 녹화는 심볼릭 링크를 따라가지 않고 호출자 소유의 일반 파일에만 씁니다.</td></tr>
+</tbody></table>
+<p>0.1에서 올라온다면 SECURE 실행에 주체를 명시하고, 감사 실패 뒤 HTTP 503을 재시도하던 클라이언트는 <code>502 effect_unaudited</code>를 처리하도록 바꾸세요.</p>

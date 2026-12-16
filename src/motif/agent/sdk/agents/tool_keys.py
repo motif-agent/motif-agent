@@ -117,7 +117,7 @@ def _key_of(module: str, label: str, tool_key: ToolKey, arguments: dict[str, Any
         ) from error
 
 
-def tool_effect_id(
+def tool_effect_id(  # noqa: MOT104 -- KeyScope is a public Literal that mypy checks
     ctx: "Context",
     registered: Any,
     args: tuple[Any, ...],

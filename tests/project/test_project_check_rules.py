@@ -56,7 +56,7 @@ def found(tmp_path: Path) -> list[str]:
 def test_the_repository_passes() -> None:
     projects = checker.pack_projects(ROOT)
     assert [p for project in projects for p in checker.problems(project, ROOT)] == []
-    assert checker.main() == 0
+    assert checker.main([]) == 0
 
 
 def test_well_formed_rule_data_passes_and_packs_without_rules_are_skipped(tmp_path: Path) -> None:
@@ -80,8 +80,20 @@ def test_well_formed_rule_data_passes_and_packs_without_rules_are_skipped(tmp_pa
             ("START = date(2026, 1, 1)", "START = tuple(x for x in ())"),
             "rule modules hold no GeneratorExp",
         ),
-        (("START = date(2026, 1, 1)", "START = open('x')"), "rule modules do no input or output"),
-        (("START = date(2026, 1, 1)", "START = x.open('x')"), "rule modules do no input or output"),
+        (
+            ("START = date(2026, 1, 1)", "START = open('x')"),
+            "rule modules call only the names they import",
+        ),
+        (
+            ("START = date(2026, 1, 1)", "START = date.today()"),
+            "rule modules call only the names they import",
+        ),
+        (('"""Rules."""', 'print("x")'), "rule modules hold data only, not Expr"),
+        (('"""Rules."""', "import os"), "rule modules hold data only, not Import"),
+        (
+            ("from datetime import date", "from os import remove as date"),
+            "rule modules import only from datetime, decimal, motif",
+        ),
         ((", effective=Effective()", ""), "a rule item needs effective"),
         (('id="first_rule"', 'id="First Rule"'), "id must be ASCII snake_case text"),
         (('term="용어"', 'term=""'), "term must be the source-language term as text"),
@@ -118,9 +130,11 @@ def test_the_rules_folder_holds_only_year_folders_with_bare_inits(tmp_path: Path
     (rules / "helpers.py").write_text("", "utf-8")
     (rules / "y2027").mkdir()
     (rules / "y2026" / "__init__.py").write_text("X = 1\n", "utf-8")
+    (rules / "y2026" / "nested").mkdir()
     (rules / "__pycache__").mkdir()
     assert found(tmp_path) == [
         "_rules holds __init__.py and y<year> folders only",
+        "a year folder holds modules only, not folders",
         "must exist and hold a docstring only",
         "must exist and hold a docstring only",
     ]
@@ -129,4 +143,4 @@ def test_the_rules_folder_holds_only_year_folders_with_bare_inits(tmp_path: Path
 def test_main_reports_failures(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_pack(tmp_path, GOOD, tests="")
     monkeypatch.setattr(checker, "ROOT", tmp_path)
-    assert checker.main() == 1
+    assert checker.main([]) == 1

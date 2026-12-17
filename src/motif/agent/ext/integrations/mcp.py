@@ -228,14 +228,15 @@ class McpToolset:
         if missing:
             raise ValueError(f"{MODULE}: allow: {missing} are not offered by {self._resource}")
         tools: list[McpTool] = []
+        fingerprints: dict[str, str] = {}
         for name in sorted(self._allow):
             listed = offered[name]
             schema = listed.input_schema
-            fingerprint = _fingerprint(name, schema)
+            fingerprints[name] = _fingerprint(name, schema)
             call = self._caller(name, schema)
-            self._fingerprints[name] = fingerprint
             description = str(listed.description or "")
             tools.append(McpTool(self._resource, name, description, schema, call))
+        self._fingerprints = fingerprints
         self._tools = tuple(tools)
         self._stale.clear()
         return self._tools
@@ -423,13 +424,17 @@ class McpConnection:
             self._broken.set()
 
     async def _current(self) -> Any:
+        """The open session; one that ended between the wake and now is waited out again."""
         try:
-            await asyncio.wait_for(self._ready.wait(), self._connect_timeout)
+            async with asyncio.timeout(self._connect_timeout):
+                while True:
+                    await self._ready.wait()
+                    if self._ready.is_set():
+                        return self._session
         except TimeoutError:
             raise DefinitelyNotExecuted(
                 f"{MODULE}: call: the MCP server is not connected; nothing was sent"
             ) from None
-        return self._session
 
     async def _own(self) -> None:
         while not self._closing:

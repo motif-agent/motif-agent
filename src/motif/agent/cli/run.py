@@ -27,7 +27,7 @@ from motif.agent.core.runs.clock import wall_clock
 from motif.agent.core.runs.ids import new_id
 from motif.agent.core.values import json_value
 from motif.agent.devtools.app import AgentApp
-from motif.agent.ext.audit.jsonl import events_for_run
+from motif.agent.ext.audit.jsonl import read_audit_log
 from motif.agent.ext.replay.recording import FileRecordVault, Replayer
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.runtime import Runtime
@@ -180,10 +180,12 @@ def trace_id(app: AgentApp | None, run_id: str | None) -> str | None:
     if app is None or app.audit_path is None or run_id is None:
         return None
     try:
-        events = events_for_run(app.audit_path, run_id)
+        events = read_audit_log(app.audit_path).events
     except (OSError, AuditUnavailable):
         return None
-    return next((event.trace_id for event in events if event.trace_id), None)
+    return next(
+        (event.trace_id for event in events if event.run_id == run_id and event.trace_id), None
+    )
 
 
 def _released_output(content: bytes | None) -> Any:

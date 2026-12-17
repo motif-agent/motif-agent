@@ -499,6 +499,8 @@ def test_record_store_round_trip_and_keys(tmp_path: Path) -> None:
     document = json.loads(path.read_bytes())
     assert document["content_digest"] == digest_of_bytes(b'{"x":2}')
     (store.directory / "ignored.txt").write_text("x")
+    for unsafe in (".hidden.json", "a b.json", "a..b.json", "-lead.json"):
+        (store.directory / unsafe).write_text("{}")
     assert store.keys() == ("a.2", "b-1")
 
 

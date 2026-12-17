@@ -46,7 +46,12 @@ async def run_charge(order: str) -> dict[str, str]:
     return {"order": order}
 
 
-@register("pay", "computed", key=lambda arguments: f"{arguments['order']}-{arguments['n']}")
+@register(
+    "pay",
+    "computed",
+    key_scope="run",
+    key=lambda arguments: f"{arguments['order']}-{arguments['n']}",
+)
 async def computed(order: str, n: int = 1) -> dict[str, str]:
     return {"order": order}
 
@@ -181,7 +186,7 @@ async def test_a_conflict_is_still_an_illegal_transition_and_an_sdk_error() -> N
 def test_a_key_must_name_a_parameter() -> None:
     with pytest.raises(SdkError, match="key 'missing' is not a parameter"):
 
-        @register("pay", "bad", key="missing")
+        @register("pay", "bad", key_scope="run", key="missing")
         async def bad(order: str) -> None: ...
 
 
@@ -201,7 +206,7 @@ def test_key_options_do_not_apply_to_nodes() -> None:
 
     with pytest.raises(SdkError, match="key and key_scope"):
 
-        @register("pay", "node", key="x")
+        @register("pay", "node", key_scope="run", key="x")
         @block
         async def node(ctx: Context) -> None: ...
 
@@ -300,7 +305,7 @@ async def colon_global(order: str) -> dict[str, str]:
     return {"order": order}
 
 
-@register("pay", "charge", key="order")
+@register("pay", "charge", key_scope="run", key="order")
 async def colon_run(order: str) -> dict[str, str]:
     charged.append(f"run:{order}")
     return {"order": order}
@@ -321,7 +326,7 @@ async def any_number(n: Any) -> dict[str, Any]:
     return {"n": n}
 
 
-@register("pay", "broken_key", key=lambda arguments: arguments["missing"])
+@register("pay", "broken_key", key_scope="run", key=lambda arguments: arguments["missing"])
 async def broken_key(order: str) -> dict[str, str]:
     return {"order": order}
 

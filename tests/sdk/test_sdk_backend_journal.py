@@ -56,7 +56,7 @@ async def charge_once(order: str, amount: int) -> dict[str, int]:
     return {"charged": amount}
 
 
-@register("pay", "reserve", key="order")
+@register("pay", "reserve", key_scope="run", key="order")
 async def reserve_in_run(order: str, amount: int) -> dict[str, int]:
     charged.append((order, amount))
     return {"reserved": amount}

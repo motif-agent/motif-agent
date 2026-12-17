@@ -342,13 +342,13 @@ def test_the_app_default_still_returns_an_unreleased_value() -> None:
     app.run("raw")
 
 
-@register("docs", "find", key="query")
+@register("docs", "find", key_scope="run", key="query")
 async def find(query: str) -> dict[str, str]:
     await asyncio.sleep(0)
     return {"query": query}
 
 
-@register("docs", "slow_find", key="query")
+@register("docs", "slow_find", key_scope="run", key="query")
 async def slow_find(query: str) -> dict[str, str]:
     await asyncio.sleep(30)
     return {"query": query}
@@ -548,7 +548,7 @@ def test_the_app_accepts_a_capped_memory_journal() -> None:
     app = app_of(journal=journal)
     seen: list[str] = []
 
-    @app.tool(name="docs.search", key="query")
+    @app.tool(name="docs.search", key_scope="run", key="query")
     async def search(query: str) -> list[str]:
         seen.append(query)
         return [query]

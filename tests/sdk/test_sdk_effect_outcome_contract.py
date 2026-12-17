@@ -170,7 +170,7 @@ def secure_app(tmp_path: Path, sink: FailsAfterTheEffect) -> tuple[App, Any]:
     kwargs["audit"] = sink
     app = App.secure(**kwargs)
 
-    @app.tool(name="documents.search", key="query")
+    @app.tool(name="documents.search", key_scope="run", key="query")
     async def search(query: str) -> list[str]:
         sink.sent.append(query)
         return [f"doc:{query}"]
@@ -517,7 +517,7 @@ async def test_an_audit_failure_inside_a_block_keeps_the_effect_facts(tmp_path: 
     kwargs["audit"] = sink
     app = App.secure(**kwargs)
 
-    @app.tool(name="documents.search", key="query")
+    @app.tool(name="documents.search", key_scope="run", key="query")
     async def search(query: str) -> list[str]:
         sink.sent.append(query)
         return [f"doc:{query}"]

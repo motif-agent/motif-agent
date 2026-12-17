@@ -167,7 +167,7 @@ def test_a_tool_is_called_through_ctx_tool_with_a_declared_key() -> None:
     app = development()
     calls: list[str] = []
 
-    @app.tool(name="documents.search", key="query")
+    @app.tool(name="documents.search", key_scope="run", key="query")
     async def search(query: str) -> list[str]:
         calls.append(query)
         return [f"doc:{query}"]

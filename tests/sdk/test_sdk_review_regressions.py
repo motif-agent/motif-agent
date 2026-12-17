@@ -63,7 +63,7 @@ DELEGATED = PrincipalContext(
 sent: list[str] = []
 
 
-@register("mail", "send", key="to")
+@register("mail", "send", key_scope="run", key="to")
 async def send(to: str) -> dict[str, str]:
     sent.append(to)
     return {"sent": to}

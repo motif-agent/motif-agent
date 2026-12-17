@@ -15,6 +15,7 @@
 - `AuditEmitter.set_policy_version`은 변경을 대기열에 넣기만 합니다. 동기 싱크도 `policy.changed`를 바로 쓰지 않고 다음 이벤트나 `aclose`에서 순서대로 씁니다.
 - 표준 블록 검증기는 읽어야 할 필드가 없거나 대상이 객체가 아니면 모두 `fail`(`field_missing`)을 냅니다. 전에는 `GroundingVerifier`, `GuardrailVerifier`, `PiiVerifier`, `ComplianceVerifier`, `InjectionVerifier`가 `unknown`을 냈고 나머지는 `fail`이었습니다. 필드가 빠진 후보는 판단할 수 없는 것이 아니라 틀린 후보이므로, 수정 가능 차원이면 `revise`, 아니면 `block`이 됩니다.
 - `retry_safe_of_error`의 `context=`는 `effects_reached=`(이 실행이 도달한 effect id 집합)로 바뀌었습니다. 컨텍스트 속성을 이름으로 찾지 않습니다.
+- 도구에 `key=`를 주면 `key_scope='global'`(실행을 넘어 키 값마다 효과 하나) 또는 `'run'`(한 실행 안에서 키 값마다 효과 하나)을 함께 적어야 합니다. 빠지면 등록할 때 `SdkError`입니다. 전에는 기본이 `'run'`이라 웹 요청마다 새 실행이 되는 앱에서 같은 키의 재시도가 다시 실행됐습니다. 0.3 동작을 유지하려면 `key_scope='run'`을 적습니다.
 - `Runtime`의 생성자는 내부용입니다. `Runtime.local`이 조립한 `RuntimeParts` 하나를 위치 전용 인자 `_parts`로 받습니다. 전에는 kernel, tracker, issuer 같은 내부 부품 25개를 키워드 인자로 받았습니다. 런타임은 `Runtime.local`이나 `Runtime.development`(또는 `App`)로 만듭니다.
 - `PermissionRule`의 `delegation_proofs`, `ReceiptIssuer`의 `ttl`·`policy_version`·`qualified`, `TraceExchange.record_exchange`의 `failure`는 키워드 전용입니다. 코어 함수 전체가 위치 인자 4개 이하, bool 위치 인자 없음 규칙을 지키고, 이를 위해 내부 함수(블록 서비스, 분석기, 감사 span, 백엔드)의 뒤쪽 인자도 키워드 전용이 되었습니다.
 - 내부 함수 `require_part`의 `what`, `run_parallel`의 `limit`, `Runtime.release_state`의 `agent_node_id`, `Runtime.issue_receipt`의 `run_id`는 키워드 전용입니다.

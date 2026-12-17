@@ -196,7 +196,7 @@ def test_facts_of_resolves_tools_and_delegates_through_the_namespace(
 
         app = App.development(audit=None, banner=False)
 
-        @app.tool(name="crm.lookup", key="ident")
+        @app.tool(name="crm.lookup", key_scope="run", key="ident")
         async def lookup(ident: str) -> str:
             return ident
 

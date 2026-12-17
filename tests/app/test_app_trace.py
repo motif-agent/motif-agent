@@ -46,7 +46,7 @@ def chat_app(app: App) -> App:
     def ok(value: Any, evidence: Any) -> bool:
         return True
 
-    @app.tool(name="documents.search", key="query")
+    @app.tool(name="documents.search", key_scope="run", key="query")
     async def search(query: str) -> list[str]:
         return [query]
 

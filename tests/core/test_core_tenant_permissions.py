@@ -55,7 +55,7 @@ def build(tmp_path: Path, directory: object) -> App:
     kwargs["principals"] = directory
     app = App.secure(**{**kwargs, "summary": False})
 
-    @app.tool(name="documents.search", key="q")
+    @app.tool(name="documents.search", key_scope="run", key="q")
     async def search(q: str) -> list[str]:
         return [f"doc:{q}"]
 

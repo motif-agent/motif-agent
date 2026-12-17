@@ -35,7 +35,7 @@ Node = Callable[[Context, str], Awaitable[dict[str, str]]]
 ran: list[str] = []
 
 
-@register("payments", "refund", key="order")
+@register("payments", "refund", key_scope="run", key="order")
 async def refund_tool(order: str) -> dict[str, str]:
     ran.append(f"tool:{order}")
     return {"refunded": order}

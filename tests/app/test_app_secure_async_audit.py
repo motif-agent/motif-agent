@@ -87,7 +87,7 @@ class Harness:
         def cited(value: Any, evidence: list[Any]) -> bool:
             return bool(evidence)
 
-        @self.app.tool(name="documents.search", key="query")
+        @self.app.tool(name="documents.search", key_scope="run", key="query")
         async def search(query: str) -> list[str]:
             harness.tool_calls.append(query)
             return [f"doc:{query}"]

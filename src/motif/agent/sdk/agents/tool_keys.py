@@ -60,12 +60,17 @@ def validate_tool_key(
             "a separate effect with no duplicate protection, so drop the key or choose "
             "'global' or 'run'"
         )
+    if scope is None:
+        raise SdkError(
+            f"{module}: register: key needs key_scope 'global' (one effect per key value across "
+            "runs) or 'run' (one effect per key value within a run)"
+        )
     if isinstance(key, str):
         if signature is not None and key not in signature.parameters:
             raise SdkError(f"{module}: register: key '{key}' is not a parameter")
     elif not callable(key):
         raise SdkError(f"{module}: register: key must be a parameter name or a callable")
-    return ToolKey(cast(KeySource, key), scope or "run")
+    return ToolKey(cast(KeySource, key), scope)
 
 
 def _key_value(module: str, label: str, value: object) -> str | int:
@@ -153,7 +158,8 @@ def tool_effect_id(  # noqa: MOT104 -- KeyScope is a public Literal that mypy ch
 def unkeyed_message(prefix: str, labels: Iterable[str]) -> str:
     return (
         f"{prefix}: {', '.join(labels)} declare no key and no key_scope but the effect "
-        "journal is durable; declare register(..., key=...) to prevent duplicates, "
+        "journal is durable; declare register(..., key=..., key_scope='global' or 'run') to "
+        "prevent duplicates, "
         "key_scope='explicit' and pass effect_id=, or key_scope='call' for a side-effect-free "
         "lookup where every call is a separate effect with no duplicate protection"
     )

@@ -104,7 +104,7 @@ def test_secure_refuses_development_conveniences_at_declaration(tmp_path: Path) 
     app = secure(tmp_path)
     with pytest.raises(PostureRefused, match="name='resource.action'"):
 
-        @app.tool(key="query")
+        @app.tool(key_scope="run", key="query")
         async def by_function_name(query: str) -> str:
             return query
 
@@ -124,7 +124,7 @@ def test_secure_refuses_development_conveniences_at_declaration(tmp_path: Path) 
 def test_secure_accepts_named_keyed_and_explicit_tools(tmp_path: Path) -> None:
     app = secure(tmp_path)
 
-    @app.tool(name="documents.search", key="query")
+    @app.tool(name="documents.search", key_scope="run", key="query")
     async def search(query: str) -> str:
         return query
 
@@ -148,7 +148,7 @@ def test_a_module_tool_is_refused_at_include_in_secure(tmp_path: Path) -> None:
 
     unnamed = Module("reports")
 
-    @unnamed.tool(key="page")
+    @unnamed.tool(key_scope="run", key="page")
     async def by_name(page: int) -> int:
         return page
 
@@ -171,7 +171,7 @@ def test_the_matrix_of_development_conveniences_in_secure(tmp_path: Path) -> Non
     app = secure(tmp_path)
     declarations: list[Callable[[], Any]] = [
         lambda: app.tool(name="documents.search")(_keyless),
-        lambda: app.tool(key="query")(_keyless),
+        lambda: app.tool(key_scope="run", key="query")(_keyless),
     ]
     for declare in declarations:
         with pytest.raises(PostureRefused) as refused:
@@ -195,7 +195,7 @@ def test_a_secure_app_runs_with_signed_policy_and_a_durable_journal(
     def cited(value: Any, evidence: list[Any]) -> bool:
         return bool(evidence)
 
-    @app.tool(name="documents.search", key="query")
+    @app.tool(name="documents.search", key_scope="run", key="query")
     async def search(query: str) -> list[str]:
         return [f"doc:{query}"]
 

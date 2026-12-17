@@ -5,12 +5,7 @@ from dataclasses import replace
 from typing import Any, Concatenate, cast, overload
 
 from motif.agent.core.checks import is_nonempty_text
-from motif.agent.core.digest import (
-    UnverifiableValue,
-    canonical_bytes,
-    exact_json,
-    strict_json,
-)
+from motif.agent.core.digest import UnverifiableValue, canonical_bytes, exact_json, strict_json
 from motif.agent.core.effects.errors import (
     DefinitelyNotExecuted,
     EffectAlreadyRecorded,
@@ -50,7 +45,6 @@ from motif.agent.sdk.execution.context import Context
 type ContextFunction[**P, R] = Callable[Concatenate[Context, P], Awaitable[R]]
 
 MODULE = "sdk/agents/registered.py"
-
 
 LOOKUP_HINT = (
     "; if the tool only reads and repeating it is harmless, there is nothing to protect or "

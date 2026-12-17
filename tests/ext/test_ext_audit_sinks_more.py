@@ -10,12 +10,7 @@ from pathlib import Path
 import pytest
 
 from forking_support import FORKING, in_forked_child
-from motif.agent.core.audit import (
-    AuditEvent,
-    AuditEventType,
-    AuditRecordInvalid,
-    AuditUnavailable,
-)
+from motif.agent.core.audit import AuditEvent, AuditEventType, AuditRecordInvalid, AuditUnavailable
 from motif.agent.ext import fileio
 from motif.agent.ext.audit.jsonl import JsonlAuditSink, events_for_run, read_audit_log
 from motif.agent.ext.audit.sqlite import SqliteAuditSink

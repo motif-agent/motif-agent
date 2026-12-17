@@ -5,11 +5,7 @@ from functools import partial
 from typing import Any
 
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
-from motif.agent.core.digest import (
-    UnverifiableValue,
-    snapshot_of,
-    strict_json,
-)
+from motif.agent.core.digest import UnverifiableValue, snapshot_of, strict_json
 from motif.agent.core.effects.errors import (
     EffectRecordExists,
     JournalUnavailable,

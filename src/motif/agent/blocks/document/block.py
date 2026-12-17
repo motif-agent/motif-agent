@@ -1,8 +1,4 @@
-from motif.agent.blocks.document.provider import (
-    ParserProvider,
-    document_payload,
-    read_document,
-)
+from motif.agent.blocks.document.provider import ParserProvider, document_payload, read_document
 from motif.agent.blocks.document.service import (
     MAX_PAGES,
     MEDIA_TYPES,

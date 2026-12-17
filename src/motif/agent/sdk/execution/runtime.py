@@ -43,9 +43,7 @@ from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import Clock, wall_clock
 from motif.agent.core.runs.run_identity import OpenRuns, RunIdentity, RunSequence
-from motif.agent.sdk.agents.policy_scope import (
-    PolicyScopeMode,
-)
+from motif.agent.sdk.agents.policy_scope import PolicyScopeMode
 from motif.agent.sdk.agents.tool_keys import require_tool_keys
 from motif.agent.sdk.audit.emitter import AuditEmitter
 from motif.agent.sdk.audit.observation import ResultObserver
@@ -120,7 +118,6 @@ class RuntimeInventory:
     journal: EffectJournal
     release_basis: ReleaseBasis
     analysis: AnalysisSnapshot
-    labels_in_use: bool
 
 
 class Runtime:
@@ -706,11 +703,17 @@ class Runtime:
             journal=self._effects.journal,
             release_basis=self._release_basis(),
             analysis=self._analysis_configuration(),
-            labels_in_use=self._labels_in_use,
         )
 
     def replay_through(self, adapter: Adapter, adapter_id: str) -> None:
         """Serve every registered route from one recorded adapter, unless that bypasses checks."""
+        if self._closed:
+            raise RuntimeClosed(f"{MODULE}: replay: the runtime is closed")
+        if self._runs.count:
+            raise SdkError(
+                f"{MODULE}: replay: refused; {self._runs.count} run(s) are open and would mix "
+                "live and recorded calls; replay before the first run"
+            )
         if self._labels_in_use:
             protection = "information labels"
         elif Protection.APPROVAL in self.security_report().active:

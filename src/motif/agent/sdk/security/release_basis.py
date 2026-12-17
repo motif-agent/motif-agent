@@ -4,12 +4,7 @@ from dataclasses import dataclass
 from motif.agent.core.assurance.receipt import Diagnostic
 from motif.agent.core.assurance.registry import AssuranceRegistry, RegistryError
 from motif.agent.core.assurance.release import ReleasePolicy, dimensions_of
-from motif.agent.core.mediation.kernel import (
-    Operation,
-    OperationKind,
-    Route,
-    Rule,
-)
+from motif.agent.core.mediation.kernel import Operation, OperationKind, Route, Rule
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.policy.bundle import PolicyBundle
@@ -19,15 +14,11 @@ from motif.agent.sdk.security.config import SecurityConfig, fail
 
 MODULE = "sdk/security/release_basis.py"
 
-
 RELEASE_ROUTE: Route = (OperationKind.RELEASE, "release", "release")
-
 
 UNAVAILABLE_DIMENSION = "security.release_policy_unavailable"
 
-
 RELEASE_POLICY_INVALID = "release_policy_invalid"
-
 
 UNKNOWN_DIMENSION = "unknown_dimension"
 

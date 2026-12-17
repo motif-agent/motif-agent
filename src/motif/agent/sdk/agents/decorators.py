@@ -3,9 +3,7 @@ import inspect
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any, overload
 
-from motif.agent.core.assurance.receipt import (
-    Verdict,
-)
+from motif.agent.core.assurance.receipt import Verdict
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.mediation.kernel import OperationKind, Route
 from motif.agent.core.runs.ids import new_id
@@ -27,9 +25,7 @@ from motif.agent.sdk.agents.nodes import (
 )
 from motif.agent.sdk.agents.registered import ContextFunction, Registered
 from motif.agent.sdk.audit.observation import ResultKind
-from motif.agent.sdk.errors import (
-    SdkError,
-)
+from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
 from motif.agent.sdk.profile import Setting

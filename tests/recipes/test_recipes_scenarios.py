@@ -11,10 +11,7 @@ from motif.agent.blocks import document, json_value, pii, template
 from motif.agent.blocks.calculate import CalculationVerifier, calculate
 from motif.agent.blocks.clarify import Slot
 from motif.agent.blocks.classify import Label, classify
-from motif.agent.blocks.document import (
-    ParseRequest,
-    ParserProvider,
-)
+from motif.agent.blocks.document import ParseRequest, ParserProvider
 from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier
 from motif.agent.blocks.generate import CitationVerifier
 from motif.agent.blocks.guardrail import LengthCheck, guardrail

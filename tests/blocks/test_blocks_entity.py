@@ -5,10 +5,7 @@ import pytest
 
 from block_fakes import FakeCalls, codes, running, verified
 from motif.agent.blocks import entity
-from motif.agent.blocks.entity import (
-    Linked,
-    MasterCodeVerifier,
-)
+from motif.agent.blocks.entity import Linked, MasterCodeVerifier
 from motif.agent.blocks.repository.master import (
     MASTER_ACTION,
     MasterProvider,
@@ -89,7 +86,10 @@ async def test_entity_link_minimum_score_needs_scored_records() -> None:
 
 @pytest.mark.parametrize(
     ("mention", "kind", "message"),
-    [(" ", "drug", "mention: must not be empty"), ("x", "", "kind: must not be empty")],
+    [
+        (" ", "drug", "mention: must be a non-empty string"),
+        ("x", "", "kind: must be a non-empty string"),
+    ],
 )
 async def test_entity_link_validates_mention_and_kind(
     mention: str, kind: str, message: str

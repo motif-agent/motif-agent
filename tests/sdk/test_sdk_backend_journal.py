@@ -37,10 +37,7 @@ from motif.agent.sdk import (
     register,
 )
 from motif.agent.sdk.agents.tool_keys import key_digest
-from motif.agent.sdk.execution.backend import (
-    AgentFunction,
-    RunState,
-)
+from motif.agent.sdk.execution.backend import AgentFunction, RunState
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 from motif.agent.sdk.testing import RecordedEvents
 from waiting import run_ready_tasks

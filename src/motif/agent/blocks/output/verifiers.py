@@ -2,11 +2,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from motif.agent.blocks.common import part_of
-from motif.agent.blocks.output.service import (
-    PARSE_REJECTIONS,
-    Parse,
-    parse_and_schema,
-)
+from motif.agent.blocks.output.service import PARSE_REJECTIONS, Parse, parse_and_schema
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
 
 

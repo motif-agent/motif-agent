@@ -2,12 +2,7 @@ import argparse
 import sys
 from collections.abc import Callable, Sequence
 
-from motif.agent.cli.common import (
-    FAILURE,
-    USAGE_ERROR,
-    CliUsageError,
-    failure_message,
-)
+from motif.agent.cli.common import FAILURE, USAGE_ERROR, CliUsageError, failure_message
 from motif.agent.cli.dev import dev_command
 from motif.agent.cli.inspection import (
     CHECK_FAILED,

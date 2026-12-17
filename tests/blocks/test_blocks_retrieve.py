@@ -61,7 +61,7 @@ async def test_retrieve_validates_its_arguments_before_searching() -> None:
     index = Index()
     source = index.provider()
     async with running(source) as ctx:
-        with pytest.raises(ValueError, match="query: must not be empty"):
+        with pytest.raises(ValueError, match="query: must be a non-empty string"):
             await retrieve(ctx, "   ", source=source)
         with pytest.raises(ValueError, match="limit: must be at least 1"):
             await retrieve(ctx, "q", source=source, limit=0)

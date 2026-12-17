@@ -16,11 +16,7 @@ from motif.agent.core.effects.journal import EffectMeta
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.authorization import ApprovalLedger, ApprovalRequirements, approved
-from motif.agent.core.mediation.kernel import (
-    DeniedBeforeDispatch,
-    Operation,
-    OperationKind,
-)
+from motif.agent.core.mediation.kernel import DeniedBeforeDispatch, Operation, OperationKind
 from motif.agent.core.runs import forking
 from motif.agent.ext.audit.asynchronous import (
     AsyncJsonlAuditSink,

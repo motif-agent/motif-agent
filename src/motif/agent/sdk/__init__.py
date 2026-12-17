@@ -32,10 +32,7 @@ from motif.agent.sdk.agents.decorators import VerificationFailed, agent, block
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.agents.registered import Registered, register
 from motif.agent.sdk.agents.verifiers import verifier
-from motif.agent.sdk.audit.emitter import (
-    AuditWriteFailed,
-    current_operation_id,
-)
+from motif.agent.sdk.audit.emitter import AuditWriteFailed, current_operation_id
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation, ResultObserver
 from motif.agent.sdk.errors import (
     EffectError,

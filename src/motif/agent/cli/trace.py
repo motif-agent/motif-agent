@@ -4,11 +4,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
-from motif.agent.cli.common import (
-    CliFailure,
-    CliUsageError,
-    json_text,
-)
+from motif.agent.cli.common import CliFailure, CliUsageError, json_text
 from motif.agent.devtools.audit_spans import trace_audit_as_spans
 from motif.agent.devtools.span_trace import (
     SpanFileUnavailable,
@@ -18,17 +14,11 @@ from motif.agent.devtools.span_trace import (
     span_trace_tree,
     trace_spans,
 )
-from motif.agent.devtools.trace import (
-    Execution,
-    ExecutionAmbiguous,
-    ExecutionNotFound,
-)
+from motif.agent.devtools.trace import Execution, ExecutionAmbiguous, ExecutionNotFound
 
 MODULE = "cli/trace.py"
 
-
 SPAN_CANDIDATES = ("spans.jsonl", ".motif/spans.jsonl")
-
 
 AUDIT_CANDIDATES = ("audit.jsonl", ".motif/audit.jsonl")
 

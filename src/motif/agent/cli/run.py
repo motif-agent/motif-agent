@@ -34,12 +34,9 @@ from motif.agent.sdk.execution.runtime import Runtime
 
 MODULE = "cli/run.py"
 
-
 BLOCKED = 3
 
-
 REPLAY_READER = "replay"
-
 
 REPLAY_ADAPTER_ID = "replay"
 

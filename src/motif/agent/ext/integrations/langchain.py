@@ -7,12 +7,7 @@ from motif.agent.core.digest import canonical_bytes, exact_json, strict_json
 from motif.agent.core.effects.errors import DefinitelyNotExecuted
 from motif.agent.core.effects.outcome import MediatedContext
 from motif.agent.core.effects.state import EffectState
-from motif.agent.core.mediation.kernel import (
-    MODEL_ACTION,
-    Adapter,
-    Operation,
-    OperationKind,
-)
+from motif.agent.core.mediation.kernel import MODEL_ACTION, Adapter, Operation, OperationKind
 from motif.agent.sdk.errors import ToolOutcomeUnconfirmed, install_hint
 
 MODULE = "ext/integrations/langchain.py"

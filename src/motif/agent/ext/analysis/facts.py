@@ -16,12 +16,7 @@ from motif.agent.ext.analysis.flow import (
     other_bound_names,
     resolver_for,
 )
-from motif.agent.ext.viewer import (
-    Certainty,
-    FunctionNode,
-    dotted_path,
-    first_line_of,
-)
+from motif.agent.ext.viewer import Certainty, FunctionNode, dotted_path, first_line_of
 from motif.agent.sdk.agents.nodes import NodeKind, SourceLocation, node_spec_of
 
 MODULE = "ext/analysis/facts.py"

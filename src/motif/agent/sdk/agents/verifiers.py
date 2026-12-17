@@ -9,20 +9,10 @@ from motif.agent.core.assurance.receipt import (
     VerificationCalls,
     VerificationResult,
 )
-from motif.agent.core.digest import (
-    Snapshot,
-)
-from motif.agent.sdk.agents.nodes import (
-    NodeKind,
-    NodeSpec,
-    location_of,
-    mark_node,
-    node_id_of,
-)
+from motif.agent.core.digest import Snapshot
+from motif.agent.sdk.agents.nodes import NodeKind, NodeSpec, location_of, mark_node, node_id_of
 from motif.agent.sdk.agents.verifier_shape import is_mediated
-from motif.agent.sdk.errors import (
-    SdkError,
-)
+from motif.agent.sdk.errors import SdkError
 
 MODULE = "sdk/agents/verifiers.py"
 

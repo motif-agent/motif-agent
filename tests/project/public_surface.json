@@ -3774,8 +3774,7 @@
    "routes:positional_or_keyword",
    "journal:positional_or_keyword",
    "release_basis:positional_or_keyword",
-   "analysis:positional_or_keyword",
-   "labels_in_use:positional_or_keyword"
+   "analysis:positional_or_keyword"
   ],
   "SdkError": "callable",
   "SdkWarning": "callable",

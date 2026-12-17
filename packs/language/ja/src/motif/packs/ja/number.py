@@ -10,15 +10,7 @@ from motif.agent.contracts.number import MAX_DIGITS, PRECISION, normalize, searc
 from motif.packs._shared.digits import ascii_digits
 from motif.packs._shared.limits import running_text, value_text
 from motif.packs._shared.text import one_of
-from motif.packs.ja._kanji import (
-    ARABIC,
-    BIG_UNITS,
-    DIGITS,
-    KANJI,
-    SMALL_UNITS,
-    Misfit,
-    Unreadable,
-)
+from motif.packs.ja._kanji import ARABIC, BIG_UNITS, DIGITS, KANJI, SMALL_UNITS, Misfit, Unreadable
 from motif.packs.ja._kanji import read as read_kanji
 
 MODULE = "packs/ja/number.py"

@@ -3,47 +3,23 @@ import copy
 import functools
 import logging
 import re
-from collections.abc import (
-    Awaitable,
-    Callable,
-    Coroutine,
-    Mapping,
-    Sequence,
-)
+from collections.abc import Awaitable, Callable, Coroutine, Mapping, Sequence
 from contextlib import AbstractContextManager
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Concatenate, Self
 
-from motif.agent.core.assurance.receipt import (
-    Receipt,
-    Verdict,
-)
-from motif.agent.core.assurance.release import (
-    ReleaseDecision,
-    ReleasePolicy,
-    ReleaseResult,
-)
+from motif.agent.core.assurance.receipt import Receipt, Verdict
+from motif.agent.core.assurance.release import ReleaseDecision, ReleasePolicy, ReleaseResult
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.digest import snapshot_of
 from motif.agent.core.effects.ids import EffectIds
 from motif.agent.core.effects.outcome import EffectOutcome
-from motif.agent.core.mediation.kernel import (
-    MediationDenied,
-    Operation,
-    OperationKind,
-    Route,
-)
-from motif.agent.core.mediation.labels import (
-    LabelError,
-    SecurityLabel,
-    SignedLabel,
-)
+from motif.agent.core.mediation.kernel import MediationDenied, Operation, OperationKind, Route
+from motif.agent.core.mediation.labels import LabelError, SecurityLabel, SignedLabel
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalContext
-from motif.agent.core.runs.run_identity import (
-    RunIdentity,
-)
+from motif.agent.core.runs.run_identity import RunIdentity
 from motif.agent.sdk.agents.delegation import delegate_run
 from motif.agent.sdk.audit.emitter import (
     AUDIT_UNAVAILABLE,

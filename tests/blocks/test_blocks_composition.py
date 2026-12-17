@@ -24,10 +24,7 @@ from motif.agent.blocks.calculate import CalculationVerifier, calculate
 from motif.agent.blocks.chunk import chunk
 from motif.agent.blocks.clarify import Slot, clarify
 from motif.agent.blocks.date import DateVerifier
-from motif.agent.blocks.document import (
-    ParseRequest,
-    ParserProvider,
-)
+from motif.agent.blocks.document import ParseRequest, ParserProvider
 from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier, extract
 from motif.agent.blocks.generate import CitationVerifier, generate
 from motif.agent.blocks.guardrail import LengthCheck, guardrail
@@ -37,10 +34,7 @@ from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
 from motif.agent.blocks.rerank import RerankProvider, rerank
 from motif.agent.blocks.retrieve import retrieve
-from motif.agent.blocks.sql import (
-    SqlPolicy,
-    SqlPolicyVerifier,
-)
+from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
 from motif.agent.blocks.state import DialogueState
 from motif.agent.sdk import NodeKind, ReleaseDecision, Runtime, Verdict, agent, node_spec_of
 from waiting import park

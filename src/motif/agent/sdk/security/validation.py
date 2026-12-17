@@ -5,16 +5,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from motif.agent.core.effects.journal import EffectJournal, declares_durability, is_volatile
-from motif.agent.core.mediation.authorization import (
-    ApprovedAdapter,
-)
-from motif.agent.core.mediation.kernel import (
-    OperationKind,
-    Route,
-)
-from motif.agent.core.mediation.principal import (
-    ReplayGuard,
-)
+from motif.agent.core.mediation.authorization import ApprovedAdapter
+from motif.agent.core.mediation.kernel import OperationKind, Route
+from motif.agent.core.mediation.principal import ReplayGuard
 from motif.agent.core.policy.genesis import StateMode
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.signing import is_symmetric
@@ -36,7 +29,6 @@ from motif.agent.sdk.security.config import (
 
 MODULE = "sdk/security/validation.py"
 
-
 DISCLOSURE_KINDS = frozenset(
     {
         OperationKind.MODEL_CALL,
@@ -46,12 +38,9 @@ DISCLOSURE_KINDS = frozenset(
     }
 )
 
-
 PRODUCTION_ALIASES = frozenset({"prod", "prd", "live"})
 
-
 DECLARED_NON_PRODUCTION = frozenset({"development", "dev", "local", "test", "testing", "ci"})
-
 
 SERVER_LAUNCHERS = frozenset({"gunicorn", "uvicorn", "hypercorn", "daphne", "granian"})
 

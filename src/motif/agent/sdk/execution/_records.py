@@ -7,14 +7,8 @@ from enum import StrEnum
 from typing import Any, Protocol
 
 from motif.agent.core.checks import is_nonempty_text, require_nonempty_text
-from motif.agent.core.digest import (
-    canonical_json,
-    snapshot_of,
-    strict_json,
-)
-from motif.agent.core.effects.state import (
-    EffectState,
-)
+from motif.agent.core.digest import canonical_json, snapshot_of, strict_json
+from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.permission_value import Permission, permissions_to_json
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef, SignedDelegation
 from motif.agent.core.runs.run_identity import RunIdentity

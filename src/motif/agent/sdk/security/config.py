@@ -7,9 +7,7 @@ from types import MappingProxyType
 from typing import NoReturn
 
 from motif.agent.core.checks import require_nonempty_text
-from motif.agent.core.mediation.authorization import (
-    ApprovalLedger,
-)
+from motif.agent.core.mediation.authorization import ApprovalLedger
 from motif.agent.core.mediation.environment import (
     Capability,
     EnvironmentEvidence,
@@ -17,19 +15,10 @@ from motif.agent.core.mediation.environment import (
     EnvironmentVerifier,
     capabilities_of,
 )
-from motif.agent.core.mediation.kernel import (
-    OperationKind,
-    Route,
-)
-from motif.agent.core.mediation.permission import (
-    PrincipalDirectory,
-    ServicePurpose,
-)
+from motif.agent.core.mediation.kernel import OperationKind, Route
+from motif.agent.core.mediation.permission import PrincipalDirectory, ServicePurpose
 from motif.agent.core.mediation.permission_value import Permission
-from motif.agent.core.mediation.principal import (
-    AllowedDelegations,
-    DelegationProofVerifier,
-)
+from motif.agent.core.mediation.principal import AllowedDelegations, DelegationProofVerifier
 from motif.agent.core.policy.holder import BundlePhase, PolicyHolder
 from motif.agent.core.signing import SignatureVerifier, Signer
 from motif.agent.sdk.errors import SdkError

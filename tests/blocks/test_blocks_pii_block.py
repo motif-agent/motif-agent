@@ -5,12 +5,7 @@ import pytest
 from block_fakes import codes, running, verified
 from motif.agent.blocks import pii
 from motif.agent.blocks.common import MAX_TEXT_CHARS
-from motif.agent.blocks.pii import (
-    DEFAULT_PATTERNS,
-    Masked,
-    PiiFinding,
-    PiiVerifier,
-)
+from motif.agent.blocks.pii import DEFAULT_PATTERNS, Masked, PiiFinding, PiiVerifier
 from motif.agent.blocks.pii.service import masked_text
 from motif.agent.sdk import Verdict
 
@@ -54,7 +49,7 @@ def test_pii_detect_keeps_the_rest_of_a_match_that_runs_past_an_earlier_one() ->
     ("options", "message"),
     [
         ({"patterns": {}}, "patterns: must not be empty"),
-        ({"patterns": {"": ["x"]}}, "kind must not be empty"),
+        ({"patterns": {"": ["x"]}}, "kind must be a non-empty string"),
         ({"patterns": {"id": []}}, "kind 'id' has no pattern"),
         ({"patterns": {"id": ["(x"]}}, "kind 'id' has an invalid pattern"),
         ({"mask": "{other}"}, "may only use the {kind} placeholder"),

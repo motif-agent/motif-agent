@@ -1,12 +1,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from motif.agent.blocks.answer.service import (
-    ANSWER_PROMPT,
-    Answer,
-    answer_by_model,
-    answer_request,
-)
+from motif.agent.blocks.answer.service import ANSWER_PROMPT, Answer, answer_by_model, answer_request
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.repository.search import Document
 from motif.agent.core.checks import require_nonempty_text

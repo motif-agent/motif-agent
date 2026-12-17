@@ -12,9 +12,7 @@ from motif.agent.cli.common import (
 
 MODULE = "cli/dev.py"
 
-
 CLI_MODULE = "motif.agent.cli"
-
 
 MAX_PORT = 65535
 

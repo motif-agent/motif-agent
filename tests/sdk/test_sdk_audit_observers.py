@@ -8,11 +8,7 @@ import pytest
 
 from motif.agent.core.assurance.release import ReleaseDecision
 from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.sdk.audit.emitter import (
-    AuditEmitter,
-    FailureTally,
-    OperationAudit,
-)
+from motif.agent.sdk.audit.emitter import AuditEmitter, FailureTally, OperationAudit
 from motif.agent.sdk.testing import RecordedEvents
 
 T = AuditEventType

@@ -6,16 +6,7 @@ import pytest
 from block_fakes import EventLog, running, verified
 from motif.agent.blocks import date, normalize, pii
 from motif.agent.core.audit import AuditEventType
-from motif.agent.sdk import (
-    Context,
-    OutputGate,
-    Profile,
-    Runtime,
-    SdkError,
-    Setting,
-    Verdict,
-    block,
-)
+from motif.agent.sdk import Context, OutputGate, Profile, Runtime, SdkError, Setting, Verdict, block
 from motif.agent.sdk.profile import _configured
 
 greeting: Setting[str] = Setting("greet.word", check=lambda value: _require_text(value))

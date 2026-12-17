@@ -3,12 +3,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Literal, get_args
 
-from motif.agent.blocks.common import (
-    BlockInvalid,
-    Rules,
-    compiled_rules,
-    selected_strings,
-)
+from motif.agent.blocks.common import BlockInvalid, Rules, compiled_rules, selected_strings
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, object_schema
 from motif.agent.core.checks import is_nonempty_text, require_nonempty_text
 from motif.agent.core.digest import strict_json

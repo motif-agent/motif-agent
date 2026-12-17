@@ -28,11 +28,7 @@ from motif.agent.blocks.assurance import InjectionVerifier
 from motif.agent.blocks.calculate import calculate
 from motif.agent.blocks.chunk import chunk
 from motif.agent.blocks.clarify import Slot, clarify
-from motif.agent.blocks.classify import (
-    Classification,
-    ClassificationInvalid,
-    classify,
-)
+from motif.agent.blocks.classify import Classification, ClassificationInvalid, classify
 from motif.agent.blocks.document import ParserProvider
 from motif.agent.blocks.extract import extract
 from motif.agent.blocks.generate import GroundingVerifier, generate

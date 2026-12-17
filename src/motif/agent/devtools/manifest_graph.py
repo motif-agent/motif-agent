@@ -6,13 +6,7 @@ from typing import Any, cast
 from motif.agent.core.mediation.kernel import OperationKind, Route
 from motif.agent.devtools.slots import VERIFIER_SLOT_PREFIX, implementation_of
 from motif.agent.ext.analysis.calls import CallSite, call_graph_facts
-from motif.agent.ext.analysis.facts import (
-    AnalysisError,
-    CallFact,
-    Certainty,
-    EdgeKind,
-    FactKind,
-)
+from motif.agent.ext.analysis.facts import AnalysisError, CallFact, Certainty, EdgeKind, FactKind
 from motif.agent.ext.viewer import (
     UNRESOLVED_TARGET_PREFIX,
     Diagnostic,

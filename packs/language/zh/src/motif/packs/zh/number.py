@@ -9,15 +9,7 @@ from motif.agent.contracts import ParsedNumber
 from motif.agent.contracts.number import MAX_DIGITS, PRECISION, normalize, search
 from motif.packs._shared.limits import running_text, value_text
 from motif.packs._shared.text import one_of
-from motif.packs.zh._hanzi import (
-    ARABIC,
-    BIG_UNITS,
-    DIGITS,
-    HANZI,
-    SMALL_UNITS,
-    Misfit,
-    Unreadable,
-)
+from motif.packs.zh._hanzi import ARABIC, BIG_UNITS, DIGITS, HANZI, SMALL_UNITS, Misfit, Unreadable
 from motif.packs.zh._hanzi import read as read_hanzi
 
 MODULE = "packs/zh/number.py"

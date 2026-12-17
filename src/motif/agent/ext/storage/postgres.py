@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from motif.agent.core.checks import require_count
+from motif.agent.core.checks import require_count, require_nonempty_text
 from motif.agent.core.effects.errors import (
     EffectAlreadyRecorded,
     IllegalTransition,
@@ -116,8 +116,8 @@ class PostgresEffectJournal:
         statement_timeout_seconds: float | None = None,
     ) -> None:
         """Lock waits stop at the renew interval, and statements too unless given their own."""
-        if owner_id is not None and not owner_id:
-            raise ValueError(f"{MODULE}: owner_id: must not be empty")
+        if owner_id is not None:
+            require_nonempty_text(MODULE, "owner_id", owner_id)
         if lease_seconds <= 0:
             raise ValueError(f"{MODULE}: lease_seconds: must be positive")
         renew_interval = (

@@ -6,10 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from motif.agent.core.digest import strict_json
-from motif.agent.devtools.trace import (
-    Execution,
-    choose_execution,
-)
+from motif.agent.devtools.trace import Execution, choose_execution
 
 MODULE = "devtools/span_trace.py"
 

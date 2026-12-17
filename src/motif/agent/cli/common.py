@@ -15,15 +15,11 @@ from motif.agent.sdk.security.config import SecurityPosture
 
 MODULE = "cli/common.py"
 
-
 VIEWER_PARTS = "motif.agent.cli._viewer"
-
 
 FAILURE = 1
 
-
 USAGE_ERROR = 2
-
 
 LOCATED_MESSAGE = re.compile(r"^[\w./-]+\.py: ")
 

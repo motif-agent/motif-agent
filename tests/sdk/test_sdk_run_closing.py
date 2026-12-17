@@ -6,11 +6,7 @@ import pytest
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.sdk import MODEL_ACTION, OperationKind, RunIdActive, Runtime, SdkError
 from motif.agent.sdk.audit.emitter import RUN_END_EVENTS
-from motif.agent.sdk.execution.backend import (
-    AgentRegistry,
-    ExecutionRequest,
-    NativeBackend,
-)
+from motif.agent.sdk.execution.backend import AgentRegistry, ExecutionRequest, NativeBackend
 from motif.agent.sdk.execution.lifecycle import current_run
 from motif.agent.sdk.testing import RecordedEvents
 from waiting import park, until

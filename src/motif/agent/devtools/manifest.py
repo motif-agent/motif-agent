@@ -64,7 +64,8 @@ def agent_spec(agent: Callable[..., Any]) -> NodeSpec:
 
 
 def _route_slots(runtime: Runtime, graph: Graph) -> dict[str, ImplementationSlot]:
-    routes = {*runtime.inventory().routes, *runtime.inventory().components.adapters, *graph.routes}
+    inventory = runtime.inventory()
+    routes = {*inventory.routes, *inventory.components.adapters, *graph.routes}
     return {slot.slot_id: slot for slot in map(route_slot, routes)}
 
 

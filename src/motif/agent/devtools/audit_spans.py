@@ -19,12 +19,7 @@ from motif.agent.devtools.span_trace import (
     SpanTrace,
     build_span_trace,
 )
-from motif.agent.devtools.trace import (
-    RunTrace,
-    TracedOperation,
-    build_trace,
-    execution_events,
-)
+from motif.agent.devtools.trace import RunTrace, TracedOperation, build_trace, execution_events
 from motif.agent.ext.audit.jsonl import read_audit_log
 from motif.agent.ext.integrations.otel.mapping import (
     ATTRIBUTE_PREFIX,

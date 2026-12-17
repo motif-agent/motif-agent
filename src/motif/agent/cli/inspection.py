@@ -8,12 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from motif.agent.app.pack import find_packs, load_pack
-from motif.agent.cli.common import (
-    FAILURE,
-    json_text,
-    load_viewer,
-    loaded_app,
-)
+from motif.agent.cli.common import FAILURE, json_text, load_viewer, loaded_app
 from motif.agent.devtools.app import AgentApp
 from motif.agent.devtools.checks import (
     evaluate_posture,
@@ -25,9 +20,7 @@ from motif.agent.sdk.security.config import SecurityPosture
 
 MODULE = "cli/inspection.py"
 
-
 CHECK_FAILED = 4
-
 
 LIVE_NOT_READY = 5
 

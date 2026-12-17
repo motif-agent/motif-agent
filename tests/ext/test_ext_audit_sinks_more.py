@@ -116,7 +116,7 @@ def test_jsonl_sink_maps_os_errors_to_audit_unavailable(tmp_path: Path) -> None:
         read_audit_log(tmp_path / "nope.jsonl")
 
 
-def test_jsonl_append_after_torn_tail_starts_a_new_line(tmp_path: Path) -> None:
+def test_jsonl_append_after_torn_tail_cuts_the_fragment(tmp_path: Path) -> None:
     path = tmp_path / "audit.jsonl"
     sink = JsonlAuditSink(path)
     sink.append(event(1))
@@ -129,10 +129,31 @@ def test_jsonl_append_after_torn_tail_starts_a_new_line(tmp_path: Path) -> None:
     sink.append(event(2))
     after = read_audit_log(path)
     assert after.torn_tail is False
-    assert after.invalid_lines == (2,)
+    assert after.invalid_lines == ()
     assert [e.event_id for e in after.events] == ["e1", "e2"]
-    with pytest.raises(AuditRecordInvalid, match=r"events_for_run: .*lines \[2\] are not audit"):
-        events_for_run(path, "run")
+    assert [e.event_id for e in events_for_run(path, "run")] == ["e1", "e2"]
+
+
+def test_jsonl_append_after_a_whole_unterminated_record_keeps_it(tmp_path: Path) -> None:
+    path = tmp_path / "audit.jsonl"
+    sink = JsonlAuditSink(path)
+    sink.append(event(1))
+    path.write_bytes(path.read_bytes().rstrip(b"\n"))
+    sink.append(event(2))
+    after = read_audit_log(path)
+    assert after.invalid_lines == ()
+    assert [e.event_id for e in after.events] == ["e1", "e2"]
+
+
+def test_jsonl_append_cuts_a_torn_first_line(tmp_path: Path) -> None:
+    path = tmp_path / "audit.jsonl"
+    sink = JsonlAuditSink(path)
+    sink.append(event(1))
+    path.write_bytes(path.read_bytes()[:7])
+    sink.append(event(2))
+    after = read_audit_log(path)
+    assert after.invalid_lines == ()
+    assert [e.event_id for e in after.events] == ["e2"]
 
 
 def test_jsonl_reader_accepts_a_complete_unterminated_tail_and_flags_non_objects(

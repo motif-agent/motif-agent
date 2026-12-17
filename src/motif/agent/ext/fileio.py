@@ -3,6 +3,7 @@ import os
 import secrets
 import stat
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 MODULE = "ext/fileio.py"
@@ -20,6 +21,7 @@ OPEN_ATTEMPTS = 3
 TEMPORARY_NAME_BYTES = 16
 GROUP_AND_OTHER_BITS = 0o077
 LOCK_POLL_SECONDS = 0.005
+TAIL_SCAN_BYTES = 64 * 1024
 
 
 def lock_exclusive(descriptor: int, *, wait: bool) -> None:
@@ -154,9 +156,10 @@ def append_owned(
     durable: bool,
     lock_seconds: float | None = None,
     line_end: bytes | None = None,
+    is_whole_line: Callable[[bytes], bool] | None = None,
     tighten_exposed: bool = False,
 ) -> None:
-    """Append to an owner-only file, first ending a torn last line; a failed write is undone."""
+    """Append to an owner-only file; a torn last line ``is_whole_line`` rejects is cut off first."""
     descriptor, created = open_or_create_owned(path, os.O_RDWR | os.O_APPEND)
     try:
         if lock_seconds is not None and not lock_exclusive_within(descriptor, lock_seconds):
@@ -171,7 +174,13 @@ def append_owned(
         size = os.fstat(descriptor).st_size
         if line_end and size >= len(line_end):
             if os.pread(descriptor, len(line_end), size - len(line_end)) != line_end:
-                data = line_end + data
+                start = _last_line_start(descriptor, size, line_end)
+                fragment = os.pread(descriptor, size - start, start)
+                if is_whole_line is None or is_whole_line(fragment):
+                    data = line_end + data
+                else:
+                    os.ftruncate(descriptor, start)
+                    size = start
         try:
             write_fully(descriptor, data)
             if durable:
@@ -181,6 +190,18 @@ def append_owned(
             raise
     finally:
         os.close(descriptor)
+
+
+def _last_line_start(descriptor: int, size: int, line_end: bytes) -> int:
+    end = size
+    while end > 0:
+        begin = max(0, end - TAIL_SCAN_BYTES)
+        chunk = os.pread(descriptor, end - begin + len(line_end) - 1, begin)[: size - begin]
+        found = chunk.rfind(line_end)
+        if found != -1:
+            return begin + found + len(line_end)
+        end = begin
+    return 0
 
 
 def _truncate_quietly(descriptor: int, size: int) -> None:

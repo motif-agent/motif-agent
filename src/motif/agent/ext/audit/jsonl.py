@@ -53,6 +53,7 @@ class JsonlAuditSink:
                 durable=self._durable,
                 lock_seconds=LOCK_WAIT_SECONDS,
                 line_end=LINE_END,
+                is_whole_line=_is_audit_line,
             )
         except OSError as error:
             raise AuditUnavailable(f"{MODULE}: {action}: {self._path}: {error}") from error
@@ -60,6 +61,10 @@ class JsonlAuditSink:
 
 def _encoded(event: AuditEvent) -> bytes:
     return canonical_bytes(audit_record(event)) + LINE_END
+
+
+def _is_audit_line(line: bytes) -> bool:
+    return _parse_line(line) is not None
 
 
 def _read_locked(path: Path, max_bytes: int) -> bytes:

@@ -555,8 +555,11 @@ class Context:
 
     @leased
     async def call(
-        self, resource: str, action: str, value: Any, *, effect_id: str
+        self, resource: str, action: str, value: Any, *, effect_id: str | None = None
     ) -> EffectOutcome:
+        """Without ``effect_id``, the registered tool of the route names the effect by its key."""
+        if effect_id is None:
+            effect_id = self._declared_effect_id(resource, action, value)
         effect_id = accepted_effect_id(MODULE, effect_id)
         payload = snapshot_of(value)
         operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
@@ -567,6 +570,15 @@ class Context:
             return await effects.run(operation, payload, effect_id=effect_id)
 
         return await self._audited_effect(operation, effect_id, dispatch)
+
+    def _declared_effect_id(self, resource: str, action: str, value: Any) -> str:
+        for registered in self._runtime.components.registered:
+            if registered.route[1:] == (resource, action) and isinstance(value, dict):
+                return tool_effect_id(self, registered, (), value, module=MODULE)
+        raise SdkError(
+            f"{MODULE}: call: {resource}.{action} is not a registered tool called with its "
+            "arguments; pass effect_id="
+        )
 
     @leased
     async def retry(
@@ -609,9 +621,7 @@ class Context:
         effect_id: str | None = None,
         **kwargs: Any,
     ) -> R:
-        if effect_id is None:
-            effect_id = tool_effect_id(self, registered, args, kwargs, module=MODULE)
-        return await registered(self, effect_id, *args, **kwargs)
+        return await registered.dispatch(self, args, kwargs, effect_id=effect_id)
 
     async def _audited_effect(
         self,

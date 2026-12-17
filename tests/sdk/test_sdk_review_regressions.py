@@ -80,7 +80,7 @@ async def sends(ctx: Context) -> Any:
 
 
 async def reminds(ctx: Context) -> Any:
-    return await remind(ctx, "welcome", to="a@example.com")
+    return await ctx.tool(remind, to="a@example.com", effect_id="welcome")
 
 
 def quiet_development(**options: Any) -> Runtime:

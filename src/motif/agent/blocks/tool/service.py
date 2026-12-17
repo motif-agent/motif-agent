@@ -41,15 +41,13 @@ def dispatchable(
 
 
 def checked_effect_id(module: str, offered: Offered, effect_id: str | None) -> str | None:
-    """A registered tool needs ``effect_id``; a block or agent takes none."""
+    """A registered tool may take ``effect_id`` over its declared key; a block or agent none."""
     if not isinstance(offered, Registered):
         if effect_id is not None:
             raise ValueError(f"{module}: effect_id: is only used with a registered tool")
         return None
-    if not isinstance(effect_id, str) or not effect_id:
-        raise ValueError(
-            f"{module}: effect_id: a registered tool needs the id that makes a repeat a no-op"
-        )
+    if effect_id is not None and (not isinstance(effect_id, str) or not effect_id):
+        raise ValueError(f"{module}: effect_id: must be a non-empty string when given")
     return effect_id
 
 

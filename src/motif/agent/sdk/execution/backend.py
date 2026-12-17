@@ -82,8 +82,10 @@ class _TrackingContext(Context):
 
     @leased
     async def call(
-        self, resource: str, action: str, value: Any, *, effect_id: str
+        self, resource: str, action: str, value: Any, *, effect_id: str | None = None
     ) -> EffectOutcome:
+        if effect_id is None:
+            effect_id = self._declared_effect_id(resource, action, value)
         first_use = effect_id not in self._seen
         self._seen.add(effect_id)
         try:

@@ -181,8 +181,8 @@ async def test_the_profile_baseline_stops_a_tool_called_without_run_tool() -> No
                 effect_id="refund-A-11",
             )
         with pytest.raises(ToolOutcomeUnconfirmed) as called:
-            await refund(ctx, "refund-A-12", order_id="A-12", amount="5000")
-        await refund(ctx, "refund-A-13", order_id="A-13", amount="10")
+            await ctx.tool(refund, order_id="A-12", amount="5000", effect_id="refund-A-12")
+        await ctx.tool(refund, order_id="A-13", amount="10", effect_id="refund-A-13")
     for refused in (dispatched.value, called.value):
         assert refused.state is EffectState.FAILED
         cause = refused.__cause__
@@ -196,7 +196,7 @@ async def test_a_model_check_in_the_profile_baseline_is_left_to_run_tool() -> No
     judge = ModelCheck("judge", scripted({}, name="judge").provider)
     profile = Profile("policy", {guardrail.baseline: (judge,)})
     async with running(registered=[refund], profile=profile) as ctx:
-        await refund(ctx, "refund-A-14", order_id="A-14", amount="10")
+        await ctx.tool(refund, order_id="A-14", amount="10", effect_id="refund-A-14")
     assert refunds == ["A-14"]
 
 
@@ -274,7 +274,7 @@ async def test_an_unregistered_tool_route_is_denied() -> None:
     ("name", "effect_id", "arguments", "message"),
     [
         ("delete", "e", {}, "name: 'delete' is not one of the offered tools"),
-        ("lookup", "", {"order_id": "x"}, "effect_id: a registered tool needs the id"),
+        ("lookup", "", {"order_id": "x"}, "effect_id: must be a non-empty string when given"),
         ("lookup", "e", ["x"], "arguments: must be a mapping"),
     ],
 )

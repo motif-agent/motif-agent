@@ -73,6 +73,14 @@ async def test_tool_dispatch_runs_a_registered_tool_through_the_journal() -> Non
     assert forecasts == [("Seoul", "c"), ("Busan", "f")]
 
 
+async def test_tool_dispatch_without_an_effect_id_uses_the_declared_key() -> None:
+    forecasts.clear()
+    async with running(registered=[weather], agents=[doubler]) as ctx:
+        answer = await tool.dispatch(ctx, TOOLS, "weather", arguments={"city": "Jeju"})
+    assert answer["city"] == "Jeju"
+    assert forecasts == [("Jeju", "c")]
+
+
 async def test_tool_dispatch_runs_blocks_and_agents_with_the_context() -> None:
     async with running(registered=[weather], agents=[doubler]) as ctx:
         assert await tool.dispatch(ctx, TOOLS, "shout", arguments={"text": "hi"}) == "HI"
@@ -129,10 +137,8 @@ async def test_tool_dispatch_refuses_undecorated_callables_and_misplaced_effect_
                 "shout",
                 arguments={"text": "x"},
             )
-        with pytest.raises(ValueError, match="effect_id: a registered tool needs the id"):
+        with pytest.raises(ValueError, match="effect_id: must be a non-empty string when given"):
             await tool.dispatch(ctx, TOOLS, "weather", effect_id="", arguments={"city": "Seoul"})
-        with pytest.raises(ValueError, match="effect_id: a registered tool needs the id"):
-            await tool.dispatch(ctx, TOOLS, "weather", arguments={"city": "Seoul"})
         for name, arguments in (("shout", {"text": "x"}), ("doubler", {"number": 1})):
             with pytest.raises(ValueError, match="effect_id: is only used with a registered tool"):
                 await tool.dispatch(ctx, TOOLS, name, effect_id="e", arguments=arguments)

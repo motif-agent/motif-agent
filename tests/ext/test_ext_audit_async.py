@@ -705,7 +705,7 @@ class CrashingStore(InMemoryRunStore):
 
 async def test_a_journaled_backend_recovers_through_the_awaited_variant() -> None:
     async def pay_agent(ctx: Context) -> Any:
-        return await bench_tool(ctx, "c1", n=5)
+        return await ctx.tool(bench_tool, n=5, effect_id="c1")
 
     agents = AgentRegistry()
     agents.register("pay", pay_agent)

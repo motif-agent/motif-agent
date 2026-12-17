@@ -85,16 +85,16 @@ async def run_scoped_agent(ctx: Context) -> Any:
 
 
 async def repeating_agent(ctx: Context) -> Any:
-    await refund(ctx, "refund-1", order="o1")
+    await ctx.tool(refund, order="o1", effect_id="refund-1")
     try:
-        await refund(ctx, "refund-1", order="o1")
+        await ctx.tool(refund, order="o1", effect_id="refund-1")
     except EffectIdConflict as conflict:
         return {"conflict": None if conflict.state is None else conflict.state.value}
     return {"conflict": "none raised"}
 
 
 async def explicit_agent(ctx: Context) -> Any:
-    return await refund(ctx, "b.c:k", order="o1")
+    return await ctx.tool(refund, order="o1", effect_id="b.c:k")
 
 
 async def reserved_agent(ctx: Context) -> Any:
@@ -103,7 +103,7 @@ async def reserved_agent(ctx: Context) -> Any:
 
 async def many_agent(ctx: Context, count: int) -> Any:
     for index in range(count):
-        await refund(ctx, f"refund-{index}", order=f"o{index}")
+        await ctx.tool(refund, order=f"o{index}", effect_id=f"refund-{index}")
     return {"count": count}
 
 
@@ -416,7 +416,7 @@ async def test_a_bare_record_conflict_reads_the_recorded_state_off_the_loop() ->
     journal.readers.clear()
     async with runtime.run("run-1") as ctx:
         with pytest.raises(EffectIdConflict, match="state authorized"):
-            await refund(ctx, "refund-1", order="o1")
+            await ctx.tool(refund, order="o1", effect_id="refund-1")
     assert journal.readers
     assert threading.get_ident() not in journal.readers
 
@@ -428,7 +428,7 @@ async def test_only_a_typed_record_conflict_becomes_an_effect_id_conflict() -> N
     )
     async with runtime.run("run-1") as ctx:
         with pytest.raises(IllegalTransition) as raised:
-            await refund(ctx, "refund-1", order="o1")
+            await ctx.tool(refund, order="o1", effect_id="refund-1")
     assert raised.value is worded
 
 
@@ -446,7 +446,7 @@ async def test_an_unavailable_journal_reports_the_recorded_state_as_not_readable
     runtime = refuse_with_a_bare_record_conflict(backend_on(journal, InMemoryRunStore()))
     async with runtime.run("run-1") as ctx:
         with pytest.raises(EffectIdConflict, match="not readable"):
-            await refund(ctx, "refund-1", order="o1")
+            await ctx.tool(refund, order="o1", effect_id="refund-1")
 
 
 async def test_a_failing_state_read_that_is_not_an_outage_is_raised() -> None:
@@ -454,7 +454,7 @@ async def test_a_failing_state_read_that_is_not_an_outage_is_raised() -> None:
     runtime = refuse_with_a_bare_record_conflict(backend_on(journal, InMemoryRunStore()))
     with pytest.raises(LookupError, match="broken read"):
         async with runtime.run("run-1") as ctx:
-            await refund(ctx, "refund-1", order="o1")
+            await ctx.tool(refund, order="o1", effect_id="refund-1")
 
 
 late_gate: list[asyncio.Event] = []
@@ -471,7 +471,7 @@ async def slow_send(to: str) -> dict[str, str]:
 
 
 async def straggling_agent(ctx: Context) -> Any:
-    straggler = asyncio.create_task(slow_send(ctx, "late-1", to="a"))
+    straggler = asyncio.create_task(ctx.tool(slow_send, to="a", effect_id="late-1"))
     STRAGGLERS.append(straggler)
     await asyncio.sleep(0)
     return {"returned": True}

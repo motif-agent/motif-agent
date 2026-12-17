@@ -1,6 +1,6 @@
 import functools
 import inspect
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, Concatenate, cast, overload
 
@@ -49,6 +49,7 @@ from motif.agent.sdk.agents.tool_keys import (
     KeyScope,
     KeySource,
     ToolKey,
+    tool_effect_id,
     validate_tool_key,
 )
 from motif.agent.sdk.agents.verifier_shape import is_mediated
@@ -495,9 +496,21 @@ class Registered[**P, R]:
             ),
         )
 
-    async def __call__(
-        self, ctx: Context, effect_id: str, /, *args: P.args, **kwargs: P.kwargs
+    async def __call__(self, ctx: Context, /, *args: P.args, **kwargs: P.kwargs) -> R:
+        """Run the tool once under the id its declared key gives."""
+        return await self.dispatch(ctx, args, kwargs)
+
+    async def dispatch(
+        self,
+        ctx: Context,
+        args: tuple[Any, ...],
+        kwargs: Mapping[str, Any],
+        *,
+        effect_id: str | None = None,
     ) -> R:
+        """Run the tool once under ``effect_id``, or under the id its declared key gives."""
+        if effect_id is None:
+            effect_id = tool_effect_id(ctx, self, args, kwargs, module=MODULE)
         bound = self._signature.bind(*args, **kwargs)
         bound.apply_defaults()
         _, resource, action = self.route

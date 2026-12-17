@@ -165,12 +165,15 @@ async def test_unkeyed_tools_get_sequential_ids_on_a_volatile_journal() -> None:
         assert rt.effects.journal.state_of(f"{prefix}:2") is not None
 
 
-async def test_the_classic_call_form_still_works() -> None:
+async def test_a_direct_call_uses_the_declared_key() -> None:
     rt = runtime()
     async with rt.run("r1") as ctx:
-        assert await global_charge(ctx, "e1", order="A-1") == {"order": "A-1"}
-        with pytest.raises(IllegalTransition):
-            await global_charge(ctx, "e1", order="A-1")
+        assert await global_charge(ctx, order="A-1") == {"order": "A-1"}
+        with pytest.raises(EffectIdConflict):
+            await ctx.tool(global_charge, order="A-1")
+        assert await global_charge.dispatch(ctx, (), {"order": "A-2"}, effect_id="e2") == {
+            "order": "A-2"
+        }
 
 
 async def test_a_conflict_is_still_an_illegal_transition_and_an_sdk_error() -> None:
@@ -371,7 +374,7 @@ async def test_an_explicit_effect_id_may_not_use_a_reserved_prefix(prefix: str) 
         with pytest.raises(SdkError, match="reserved for generated ids"):
             await ctx.tool(manual, "bob", effect_id=forged)
         with pytest.raises(SdkError, match="reserved for generated ids"):
-            await manual(ctx, forged, order="bob")
+            await manual.dispatch(ctx, (), {"order": "bob"}, effect_id=forged)
         with pytest.raises(SdkError, match="reserved for generated ids"):
             await ctx.call("pay", "manual", {"order": "bob"}, effect_id=forged)
         await ctx.tool(global_charge, "A-1")

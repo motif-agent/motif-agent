@@ -121,7 +121,7 @@ async def test_a_cancelled_tool_call_is_audited_and_left_unknown() -> None:
     runtime = Runtime.development(registered=[slow], observers=[events])
     async with runtime.run("run-1") as ctx:
         with pytest.raises(TimeoutError):
-            await asyncio.wait_for(slow(ctx, "e1", to="x"), 0.05)
+            await asyncio.wait_for(ctx.tool(slow, to="x", effect_id="e1"), 0.05)
     assert runtime.effects.journal.state_of("e1") is EffectState.UNKNOWN
     failed = [e for e in events.events if e.event_type.value == "operation.failed"]
     assert [e.reason_code for e in failed] == ["cancelled"]
@@ -185,7 +185,7 @@ async def test_a_resume_that_lost_a_confirmed_result_needs_review_not_a_rerun() 
         return {"charged": amount}
 
     async def pay_agent(ctx: Context) -> Any:
-        return await charge(ctx, "c1", amount=5)
+        return await ctx.tool(charge, amount=5, effect_id="c1")
 
     journal = InMemoryJournal()
     store = CrashingStore()

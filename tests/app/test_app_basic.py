@@ -1,6 +1,7 @@
 import json
 import os
 import warnings
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -537,3 +538,22 @@ def test_agent_calls_scopes_accept_registered_tools() -> None:
 
     with pytest.raises(MediationDenied):
         app.run(reader)
+
+
+async def by_run_id(ctx: Context, run_id: str) -> str:
+    return run_id
+
+
+async def by_principal(ctx: Context, principal: str) -> str:
+    return principal
+
+
+@pytest.mark.parametrize(
+    ("function", "taken"), [(by_run_id, "run_id"), (by_principal, "principal")]
+)
+def test_an_agent_parameter_that_run_keeps_for_itself_is_refused_when_registered(
+    function: Callable[..., Awaitable[str]], taken: str
+) -> None:
+    app = App.development(audit=None, banner=False)
+    with pytest.raises(SdkError, match=f"takes \\['{taken}'\\].*rename the parameter"):
+        app.agent(function)

@@ -8,9 +8,9 @@ from motif.agent.core.effects.journal import EffectJournal, declares_durability,
 from motif.agent.core.mediation.authorization import ApprovedAdapter
 from motif.agent.core.mediation.kernel import OperationKind, Route
 from motif.agent.core.mediation.principal import ReplayGuard
-from motif.agent.core.policy.genesis import StateMode
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.signing import is_symmetric
+from motif.agent.core.state_log import StateMode
 from motif.agent.sdk.audit.emitter import AuditEmitter
 from motif.agent.sdk.errors import SdkWarning
 from motif.agent.sdk.security.config import (

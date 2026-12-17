@@ -10,14 +10,14 @@ from motif.agent.core.mediation.principal import (
     AdmitRefusal,
     replay_entry_fits,
 )
-from motif.agent.core.policy.genesis import (
+from motif.agent.core.runs.clock import Clock
+from motif.agent.core.state_log import (
     GenesisInvalid,
     StateMode,
     StatePurpose,
     is_anchored,
     open_state_log,
 )
-from motif.agent.core.runs.clock import Clock
 
 MODULE = "ext/replay/guard.py"
 

@@ -11,7 +11,7 @@ import pytest
 from motif.agent.core.digest import digest_of_bytes
 from motif.agent.core.mediation.kernel import Operation, OperationKind
 from motif.agent.core.mediation.principal import AdmitRefusal, PrincipalContext, PrincipalRef
-from motif.agent.core.policy.genesis import StateMode
+from motif.agent.core.state_log import StateMode
 from motif.agent.ext.replay.guard import FileReplayGuard, ReplayStateInvalid
 from motif.agent.ext.replay.recording import (
     FileRecordVault,

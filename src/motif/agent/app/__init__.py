@@ -16,9 +16,9 @@ if TYPE_CHECKING:
     from motif.agent.core.mediation.principal import PrincipalRef as PrincipalRef
     from motif.agent.core.policy.bundle import PolicyBundle as PolicyBundle
     from motif.agent.core.policy.bundle import RiskTier as RiskTier
-    from motif.agent.core.policy.genesis import StateMode as StateMode
     from motif.agent.core.policy.holder import PolicyHolder as PolicyHolder
     from motif.agent.core.policy.layers import PolicyLayer as PolicyLayer
+    from motif.agent.core.state_log import StateMode as StateMode
     from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink as AsyncJsonlAuditSink
     from motif.agent.ext.audit.jsonl import JsonlAuditSink as JsonlAuditSink
     from motif.agent.ext.storage.journal import FileEffectJournal as FileEffectJournal
@@ -50,7 +50,7 @@ PRODUCTION_NAMES = MappingProxyType(
         "PrincipalRef": "motif.agent.core.mediation.principal",
         "RiskTier": "motif.agent.core.policy.bundle",
         "SHARED_TENANT": "motif.agent.core.mediation.permission",
-        "StateMode": "motif.agent.core.policy.genesis",
+        "StateMode": "motif.agent.core.state_log",
         "StaticDirectory": "motif.agent.core.mediation.permission",
         "generate_private_key": "motif.agent.ext.trust.asymmetric",
         "private_key_from_pem": "motif.agent.ext.trust.asymmetric",

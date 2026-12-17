@@ -87,6 +87,13 @@
           "source": "guide/content/{lang}/integration.html"
         },
         {
+          "id": "recipes",
+          "en": "Compose blocks with recipes",
+          "ko": "레시피로 블록 조합하기",
+          "icon": "layers",
+          "source": "guide/content/{lang}/recipes.html"
+        },
+        {
           "id": "testing",
           "en": "Test agents and run them in CI",
           "ko": "에이전트 테스트와 CI",
@@ -148,6 +155,13 @@
           "source": "guide/content/{lang}/api.html"
         },
         {
+          "id": "stability",
+          "en": "API stability and versions",
+          "ko": "API 안정성과 버전",
+          "icon": "key",
+          "source": "guide/content/{lang}/stability.html"
+        },
+        {
           "id": "blocks",
           "en": "Standard blocks and recipes",
           "ko": "표준 블록과 레시피",
@@ -160,6 +174,13 @@
           "ko": "언어·지역·형식 팩",
           "icon": "grid",
           "source": "guide/content/{lang}/packs.html"
+        },
+        {
+          "id": "pack-reference",
+          "en": "Pack reference",
+          "ko": "팩 레퍼런스",
+          "icon": "list",
+          "source": "guide/content/{lang}/pack-reference.html"
         },
         {
           "id": "configuration",
@@ -256,7 +277,9 @@
     "ts": "troubleshooting",
     "upgrade": "migration",
     "cli-reference": "cli",
-    "extend": "extensions"
+    "extend": "extensions",
+    "api-stability": "stability",
+    "integrations": "integration/frameworks"
   },
   "project": [
     {

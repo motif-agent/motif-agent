@@ -1,5 +1,6 @@
 import ast
 import builtins
+import html
 import re
 import warnings
 from decimal import Decimal
@@ -15,14 +16,17 @@ REQUIRES_PACKS = pytest.mark.skipif(
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-GUIDES = ("docs/packs.md", "docs/packs.ko.md")
-FENCE = re.compile(r"```python\n(.*?)```", re.DOTALL)
+GUIDES = ("guide/content/en/pack-reference.html", "guide/content/ko/pack-reference.html")
+FENCE = re.compile(
+    r'<pre class="code" data-language="python" tabindex="0"><code>(.*?)</code></pre>', re.DOTALL
+)
 CLAIM = re.compile(r"^(?P<code>.*?\S)\s+# (?P<claim>.+)$")
 CHECKED_CLAIMS = 33
 
 
 def fences(name: str) -> list[str]:
-    return FENCE.findall((ROOT / name).read_text(encoding="utf-8"))
+    guide = (ROOT / name).read_text(encoding="utf-8")
+    return [html.unescape(code) for code in FENCE.findall(guide)]
 
 
 def without_comments(code: str) -> str:

@@ -1,0 +1,386 @@
+<p class="lead">Recipes compose <a href="#blocks">standard blocks</a> for common tasks such as document extraction and grounded answers. Call them as async functions inside an agent. Provider calls use the active context, while your code submits the result and its evidence to the release gate.</p>
+<table><thead><tr><th scope="col">You want to</th><th scope="col">Use</th></tr></thead><tbody>
+<tr><th scope="row">answer from your documents, with every claim citing a verbatim quote</th><td><code>grounded_rag.answer_from_sources</code></td></tr>
+<tr><th scope="row">search several indexes at once and survive one of them failing</th><td><code>hybrid_search.hybrid_search</code></td></tr>
+<tr><th scope="row">read fields out of a long document and keep where each was found</th><td><code>document_extraction.extract_document</code></td></tr>
+<tr><th scope="row">collect required values over several conversation turns</th><td><code>slot_filling.fill_slots</code></td></tr>
+<tr><th scope="row">answer a question with read-only SQL your policy allows</th><td><code>safe_sql.ask_database</code></td></tr>
+<tr><th scope="row">run a tool once, with checks before and after</th><td><code>tool_execution.run_tool</code></td></tr>
+<tr><th scope="row">summarize a document longer than one model call</th><td><code>summarization.summarize_document</code></td></tr>
+<tr><th scope="row">say which fields differ between two documents</th><td><code>document_comparison.compare_documents</code></td></tr>
+<tr><th scope="row">draft again while the release gate says revise</th><td><code>iterative_refinement.revise_until_released</code></td></tr>
+<tr><th scope="row">match two record sets and list every difference</th><td>the <code>reconcile</code> block</td></tr>
+</tbody></table>
+<p>Every recipe returns its own small result type. Each one has <code>value</code>, the JSON value to release, and <code>evidence</code>, what the recommended verifier needs to check it, so releasing is always the same line:</p>
+<pre class="code" data-language="txt" tabindex="0"><code>return await ctx.release(result.value, evidence=result.evidence)</code></pre>
+<h2 id="levels">Three ways to use them</h2>
+<ol><li><strong>Use the recipe.</strong> One call with the inputs and providers; use the supplied defaults as a starting point.</li><li><strong>Reuse part of it.</strong> <code>hybrid_search</code> and <code>answer_from_documents</code> are the two halves of <code>answer_from_sources</code>. Put your own filtering, ranking or business rule between them.</li><li><strong>Compose blocks yourself.</strong> Every recipe is a few block calls. Read its source as an example, copy it and change the step you need. Nothing in the runtime knows about recipes.</li></ol>
+<p>There is no recipe base class, registry, DSL or result type shared by all recipes.</p>
+<h2 id="setup">Setup used by the examples</h2>
+<p>The examples run offline. <code>llm</code> stands in for a real model: in an application, wrap your client with <code>chat_model("llm", your_chat_function)</code> or pass any <code>ModelProvider</code>. The examples run in this order and share these names.</p>
+<pre class="code" data-language="python" tabindex="0"><code>import asyncio
+import sqlite3
+from collections.abc import Mapping
+from typing import Any
+
+from motif.agent.blocks import json_value
+from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
+from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
+
+POLICIES = [
+    Document("refund", "Unused items can be refunded within 14 days of delivery."),
+    Document("shipping", "Orders ship within 2 business days."),
+]
+
+
+async def keyword_search(request: SearchRequest) -&gt; list[Document]:
+    words = set(request.query.lower().strip("?").split())
+    hits = [d for d in POLICIES if words &amp; set(d.text.lower().rstrip(".").split())]
+    return hits[: request.limit]
+
+
+async def offline_llm(request: ModelRequest) -&gt; Mapping[str, Any]:
+    task = request.parameters.get("task")
+    if task == "answer":
+        first = request.input["documents"][0]
+        quote = first["text"].rstrip(".")
+        citation = {"evidence_id": first["id"], "quote": quote}
+        return {"text": quote, "claims": [{"text": quote, "citations": [citation]}]}
+    if "sql" in request.response_schema["properties"]:
+        return {"sql": "SELECT status, COUNT(*) AS orders FROM orders GROUP BY status LIMIT 10"}
+    return {"entities": []}
+
+
+policies = SearchProvider("policies", keyword_search)
+llm = ModelProvider("llm", offline_llm)</code></pre>
+<h2 id="grounded-rag">Grounded RAG</h2>
+<p><strong>Problem.</strong> Answering from documents takes searching, fusing, fitting the context into a budget, asking for an answer whose claims cite verbatim quotes, retrying when a quote does not match, and handing the exact context to the release as evidence. Leaving any step out gives uncited answers or a verifier that has nothing to check against.</p>
+<p><strong>Use it</strong> for knowledge-base, FAQ and policy question answering, and multi-document QA. <strong>Do not use it</strong> to summarize or write freely (use <code>generate</code>), or when the answer is a number from a database (use <code>safe_sql</code>).</p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.generate import CitationVerifier
+from motif.agent.recipes.grounded_rag import answer_from_sources
+from motif.agent.sdk import Context, ReleaseResult, Runtime, agent
+
+
+@agent(requires=["answer.cited"])
+async def ask(ctx: Context, question: str) -&gt; ReleaseResult:
+    found = await answer_from_sources(ctx, question, [policies], model=llm)
+    return await ctx.release(found.value, evidence=found.evidence)
+
+
+runtime = Runtime.development(
+    providers=[policies, llm], agents=[ask], verifiers=[CitationVerifier("answer.cited")]
+)
+
+
+async def main() -&gt; None:
+    for number, question in enumerate(["Can unused items be refunded?", "Gift cards?"]):
+        async with runtime.run(f"rag-{number}") as ctx:
+            result = await ask(ctx, question)
+        text = None if result.value is None else result.value["text"]
+        print(result.decision, result.reason, text)
+
+
+asyncio.run(main())</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>release ok Unused items can be refunded within 14 days of delivery
+block failed:answer.cited None</code></pre>
+<p>The second question finds nothing. The recipe abstains without calling the model (<code>text</code> is <code>None</code>, <code>claims</code> is empty), and <code>CitationVerifier</code> fails an answer with no claims, so the gate blocks it. Release an abstention yourself if your application wants a "not found" reply; the recipe does not decide that for you.</p>
+<p><strong>Flow.</strong> <code>hybrid_search</code> (<code>retrieve</code> per source in parallel, <code>ranking.merge</code>, optional <code>rerank</code>) → <code>context.pack</code> → <code>answer</code>.</p>
+<p><strong>Inputs and defaults.</strong> <code>question</code>, <code>sources</code>, <code>model</code> are required. <code>limit=5</code> documents, <code>budget=6000</code> characters of context (<code>measure=</code> counts tokens instead in <code>answer_from_documents</code>), <code>attempts=2</code> so one misquoted answer is retried, <code>reranker=None</code>, <code>weights=None</code>, <code>timeout=None</code> per source, <code>require_all=False</code>.</p>
+<p><strong>Result.</strong> <code>GroundedAnswer</code>: <code>answer</code> (the <code>Answer</code> block result), <code>documents</code> (exactly the context the model saw), <code>dropped</code> (what did not fit and why), <code>failures</code> (sources that failed), <code>text</code>, <code>abstained</code>, <code>cited</code>, <code>value</code>, <code>evidence</code>.</p>
+<p><strong>Failures.</strong> A source that fails or times out is listed in <code>failures</code> and the answer is built from the others (<code>require_all=True</code> raises instead). All sources failing raises <code>SearchFailed</code>. A route nobody registered raises <code>MediationDenied</code>; it is never treated as a failed source. A model that keeps misquoting raises <code>AnswerInvalid</code> after <code>attempts</code>. Cancellation is never swallowed.</p>
+<p><strong>Verification.</strong> <code>CitationVerifier("answer.cited")</code> checks every quote against the released evidence, deterministically. Add <code>GroundingVerifier(dimension, judge, field="text")</code> when a model should judge that nothing goes beyond the evidence. Which dimensions are required is the application's policy.</p>
+<p><strong>Reuse a part (level 2).</strong></p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.recipes.grounded_rag import answer_from_documents
+from motif.agent.recipes.hybrid_search import hybrid_search
+
+
+async def main() -&gt; None:
+    async with Runtime.development(providers=[policies, llm]).run("rag-level-2") as ctx:
+        found = await hybrid_search(ctx, "how fast do orders ship", [policies], limit=3)
+        allowed = [document for document in found.documents if document.id != "refund"]
+        grounded = await answer_from_documents(ctx, "Shipping time?", allowed, model=llm)
+    print([document.id for document in grounded.cited], found.failures)
+
+
+asyncio.run(main())</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>['shipping'] ()</code></pre>
+<h2 id="hybrid-search">Hybrid Search</h2>
+<p><code>hybrid_search(ctx, query, sources, *, limit=5, candidates=None, weights=None, reranker=None, minimum_score=None, timeout=None, require_all=False)</code> searches every source at once, asks each for <code>candidates</code> results (default <code>4 * limit</code>), fuses the rankings with reciprocal rank fusion (the original order and scores are kept for a single source), reranks when a reranker is given and returns <code>SearchResults(documents, failures)</code>. Every argument is checked before any source is asked, and a bad argument raises <code>ValueError</code>. A source fails when its call times out, returns a malformed response or raises an error class defined outside <code>motif.agent</code> (a built-in such as <code>KeyError</code> or <code>ConnectionError</code> included); a failed source is listed in <code>failures</code> and the rest still answer, and <code>SearchFailed</code> is raised when every source fails. A reranker call that fails the same way falls back to the fused order and is listed in <code>failures</code>. Errors from motif itself (mediation, policy, runtime) are raised, as is a candidate the reranker cannot take (text over 32,768 characters or an id over 256), which raises <code>ValueError</code> before the reranker is called. <code>require_all=True</code> raises the first failure instead. The block annotates <code>search=complete|partial</code> so a trace shows a degraded search.</p>
+<h2 id="extraction">Document Extraction</h2>
+<p><strong>Problem.</strong> Reading fields out of a long document means chunking it, extracting from each chunk in parallel without flooding the model, mapping every value back to its page and offset, removing duplicates from overlapping chunks, and noticing values that are missing or that disagree. A value that cannot be traced to the source should not be released.</p>
+<p><strong>Use it</strong> for invoices, contracts, forms, reports and email bodies. <strong>Do not use it</strong> to classify a whole document (<code>classify</code>) or to produce a free-form summary.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier
+from motif.agent.recipes.document_extraction import extract_document
+
+INVOICE = EntityType("invoice", "invoice number", patterns=[r"INV-\d{4}"])
+TOTAL = EntityType("total", "amount due", patterns=[r"\d[\d,]*\.\d{2} USD"])
+DUE = EntityType("due", "payment due date", patterns=[r"\d{4}-\d{2}-\d{2}"])
+
+
+@agent(requires=["invoice.in_source"])
+async def read_invoice(ctx: Context, text: str) -&gt; ReleaseResult:
+    fields = await extract_document(ctx, text, [INVOICE, TOTAL, DUE], model=llm)
+    return await ctx.release(fields.value, evidence=fields.evidence)
+
+
+runtime = Runtime.development(
+    providers=[llm],
+    agents=[read_invoice],
+    verifiers=[SpanInSourceVerifier("invoice.in_source", source_field=None)],
+)
+
+
+async def main() -&gt; None:
+    text = "Invoice INV-0042. Total 1,200.00 USD. Late fee 30.00 USD."
+    async with runtime.run("invoice-1") as ctx:
+        result = await read_invoice(ctx, text)
+    print(result.decision, result.value["values"])
+    print("missing:", result.value["missing"], "conflicting:", result.value["conflicting"])
+
+
+asyncio.run(main())</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>release {'due': [], 'invoice': ['INV-0042'], 'total': ['1,200.00 USD', '30.00 USD']}
+missing: ['due'] conflicting: ['total']</code></pre>
+<p><code>total</code> matched twice with different values, so it is listed in <code>conflicting</code> and <code>text_of("total")</code> is <code>None</code>: the recipe does not guess which one is right. <code>due</code> is required (every field is, unless <code>required=</code> says otherwise) and was not found.</p>
+<p><strong>Flow.</strong> <code>chunk</code> → <code>extract</code> per chunk (<code>ctx.parallel(..., limit=concurrency)</code>) → offsets mapped to the page → duplicates removed → missing and conflicting fields listed.</p>
+<p><strong>Inputs and defaults.</strong> <code>source</code> is text, a search <code>Document</code> or a <code>ParsedDocument</code> from <code>document.parse</code> (bytes: call <code>document.parse</code> first). <code>fields</code> are <code>EntityType</code>s; patterns on a field are matched deterministically before the model is asked, and a field list with patterns needs no model. <code>required=None</code> (all), <code>multiple=()</code> (fields that may hold several values), <code>chunk_size=4000</code>, <code>overlap=200</code>, <code>concurrency=4</code>, <code>attempts=2</code>.</p>
+<p><strong>Result.</strong> <code>DocumentFields</code>: <code>values</code> (distinct texts per field), <code>found</code> (<code>FieldValue</code>s with <code>evidence_id</code>, <code>start</code>, <code>end</code>, <code>found_by</code>, <code>confidence</code>), <code>missing</code>, <code>conflicting</code>, <code>sources</code> (one evidence document per page), <code>complete</code>, <code>text_of(field)</code>, <code>value</code>, <code>evidence</code>.</p>
+<p><strong>Verification.</strong> <code>SpanInSourceVerifier(dimension, source_field=None)</code> reads the pages from the evidence and checks every released span against its page. A value the model invents is refused before that, by <code>extract</code>, and retried up to <code>attempts</code> times.</p>
+<p><strong>Cost.</strong> One model call per chunk, none with patterns only; a 35,000 character document is 10 chunks. Values are compared after Unicode and whitespace normalization and case folding.</p>
+<h2 id="slot-filling">Slot Filling</h2>
+<p><strong>Problem.</strong> A conversation must collect required values over several turns: find them in each message, convert them (a date, a phone number), keep earlier values, accept corrections, ask only for what is still missing, and not silently pick one of two values the user gave.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from datetime import date, timedelta
+
+from motif.agent.blocks.clarify import Slot
+from motif.agent.blocks import date as dates
+from motif.agent.blocks.state import DialogueState
+from motif.agent.recipes.slot_filling import fill_slots
+
+FIELDS = [
+    EntityType("phone", "mobile number", patterns=[r"01\d-\d{3,4}-\d{4}"]),
+    EntityType("visit", "visit date", patterns=[r"\d{4}-\d{2}-\d{2}", "내일", "모레"]),
+]
+REQUIRED = [Slot("phone", "Which number can we call?"), Slot("visit", "Which day suits you?")]
+
+
+def relative_day(text: str, today: date) -&gt; date | None:
+    offset = {"내일": 1, "모레": 2}.get(text.strip())
+    return None if offset is None else today + timedelta(days=offset)
+
+
+async def visit_day(ctx: Context, text: str) -&gt; str | None:
+    resolved = await dates.resolve(ctx, text, today=date(2026, 11, 30), rules=relative_day)
+    return None if resolved.value is None else resolved.value.isoformat()
+
+
+async def main() -&gt; None:
+    state = DialogueState({})
+    async with Runtime.development().run("booking") as ctx:
+        for message in ["Hi, I'd like to visit", "010-1234-5678, 내일 please"]:
+            turn = await fill_slots(
+                ctx, message, state, fields=FIELDS, required=REQUIRED, readers={"visit": visit_day}
+            )
+            state = turn.state
+            print(turn.complete, turn.questions, dict(turn.slots))
+
+
+asyncio.run(main())</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>False ('Which number can we call?',) {}
+True () {'phone': '010-1234-5678', 'visit': '2026-12-01'}</code></pre>
+<p><strong>Flow.</strong> <code>extract</code> on the message → one value per slot (two different values: unresolved <code>conflicting_values</code>) → optional reader per slot (returns <code>None</code>: unresolved <code>unreadable</code>) → <code>state.track</code> → <code>clarify</code>, asking unresolved slots first.</p>
+<p><strong>Date rules.</strong> <code>relative_day</code> in the example knows two words. For Korean date expressions in full, pass the <code>ko</code> pack's <code>ko.date.resolve</code> as <code>rules</code> (<code>pip install 'motif-agent[ko]'</code>).</p>
+<p><strong>Inputs and defaults.</strong> <code>fields</code> (<code>EntityType</code>s), <code>required</code> (<code>Slot</code>s from <code>clarify</code>, with the question to ask), <code>model=None</code> when patterns suffice, <code>readers={}</code> (async <code>(ctx, text) -&gt; JSON value or None</code>), <code>limit=1</code> question per turn, <code>attempts=2</code>.</p>
+<p><strong>Result.</strong> <code>SlotTurn</code>: <code>state</code> (keep it for the next turn), <code>updated</code>, <code>unresolved</code> (slot → reason), <code>clarification</code>, <code>questions</code>, <code>complete</code>, <code>slots</code>.</p>
+<h2 id="sql">Safe Text-to-SQL</h2>
+<p><strong>Problem.</strong> A question becomes SQL only through a model, so the SQL must be checked against a policy before it runs, checked again where it runs, limited in rows, and released with the SQL so the policy can be verified at release.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
+from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
+from motif.agent.recipes.safe_sql import ask_database
+
+POLICY = SqlPolicy(
+    frozenset({"orders"}),
+    dialect="sqlite",
+    columns={"orders": frozenset({"id", "status"})},
+    maximum_limit=100,
+)
+database = sqlite3.connect(":memory:")
+database.executescript(
+    "CREATE TABLE orders (id INTEGER, status TEXT);"
+    "INSERT INTO orders VALUES (1, 'paid'), (2, 'paid'), (3, 'refunded');"
+)
+
+
+async def run_query(query: SqlQuery) -&gt; Mapping[str, Any]:
+    cursor = database.execute(query.sql)
+    rows = cursor.fetchmany(query.maximum_rows)
+    return {"columns": [c[0] for c in cursor.description], "rows": [list(r) for r in rows]}
+
+
+warehouse = SqlProvider("warehouse", run_query)
+
+
+@agent(requires=["report.sql"])
+async def report(ctx: Context, question: str) -&gt; ReleaseResult:
+    found = await ask_database(ctx, question, model=llm, source=warehouse, policy=POLICY)
+    return await ctx.release(found.value, evidence=found.evidence)
+
+
+runtime = Runtime.development(
+    providers=[llm, warehouse], agents=[report], verifiers=[SqlPolicyVerifier("report.sql", POLICY)]
+)
+
+
+async def main() -&gt; None:
+    async with runtime.run("report-1") as ctx:
+        result = await report(ctx, "How many orders per status?")
+    print(result.decision, result.value["rows"], "truncated:", result.value["truncated"])
+
+
+asyncio.run(main())
+database.close()</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>release [['paid', 2], ['refunded', 1]] truncated: False</code></pre>
+<p><strong>Flow.</strong> <code>sql.generate</code> (policy check, retried <code>attempts=2</code> times) → <code>sql.query</code> (policy checked again, <code>maximum_rows + 1</code> fetched so truncation is known exactly) → <code>QueryAnswer</code>.</p>
+<p><strong>Inputs and defaults.</strong> <code>model</code>, <code>source</code>, <code>policy</code> are required. Without <code>schema=</code>, the model is told the tables and columns of the policy. <code>maximum_rows=100</code>.</p>
+<p><strong>Result.</strong> <code>QueryAnswer</code>: <code>sql</code>, <code>rows</code>, <code>truncated</code>, <code>empty</code>, <code>records()</code>, <code>value</code>, <code>evidence</code>. SQL the policy forbids raises <code>SqlInvalid</code> and never reaches the database; a database error is raised as is, never turned into an empty answer.</p>
+<p><strong>Verification.</strong> <code>SqlPolicyVerifier(dimension, POLICY)</code> re-checks the released SQL. For totals, compute with <code>calculate</code> and add <code>CalculationVerifier</code>.</p>
+<h2 id="tool-execution">Controlled Tool Execution</h2>
+<p><strong>Problem.</strong> A tool with side effects must be checked before it runs, run at most once for a given effect id, reported honestly when its outcome is unknown, and its output checked before an agent or a model sees it.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.guardrail import GuardrailDecision, PatternCheck
+from motif.agent.recipes.tool_execution import run_tool
+from motif.agent.sdk import register
+
+
+@register("payments", "refund", key_scope="explicit")
+async def refund(order_id: str, amount: str) -&gt; dict[str, str]:
+    return {"order_id": order_id, "refunded": amount}
+
+
+LARGE_AMOUNT = PatternCheck(
+    "large-amount", [r"^\d{4,}$"], reason_code="needs_approval", decision=GuardrailDecision.REVIEW
+)
+
+
+async def main() -&gt; None:
+    async with Runtime.development(registered=[refund]).run("refunds") as ctx:
+        for order_id, amount in [("A-1", "30"), ("A-2", "5000")]:
+            run = await run_tool(
+                ctx,
+                {"refund": refund},
+                "refund",
+                {"order_id": order_id, "amount": amount},
+                effect_id=f"refund-{order_id}",
+                input_checks=[LARGE_AMOUNT],
+            )
+            print(run.outcome, run.value["result"], run.value["findings"])
+
+
+asyncio.run(main())</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>completed {'order_id': 'A-1', 'refunded': '30'} []
+not_run None [{'check': 'large-amount', 'reason': 'needs_approval', 'stage': 'tool_input'}]</code></pre>
+<p><strong>Flow.</strong> <code>guardrail(stage="tool_input")</code> on the tool name and arguments → <code>tool.dispatch</code> through the effect journal → <code>guardrail(stage="tool_output")</code> on the result. A registered tool uses its declared key unless <code>effect_id</code> overrides it; a block or agent takes none and refuses one.</p>
+<p><strong>Result.</strong> <code>ToolRun</code> with <code>outcome</code>: <code>completed</code>; <code>not_run</code> (an input check withheld it: block, revise or review); <code>unconfirmed</code> (<code>ToolOutcomeUnconfirmed</code>: the tool may have run, resolve it before retrying under the same effect id); <code>withheld</code> (it ran, but an output check withheld the result, or an output check failed; <code>result</code> and <code>value</code> leave the result out, and the effect journal still records that it ran). <code>may_have_run</code> is true for every outcome except <code>not_run</code>.</p>
+<p><strong>What it does not do.</strong> Permits, approvals and the effect journal stay in the core: a route the policy forbids is denied, and the same effect id twice raises <code>EffectIdConflict</code>. A <code>review</code> finding does not approve anything; route it to your approval flow.</p>
+<p><strong>The profile baseline in the kernel.</strong> The deterministic checks of a profile's <code>guardrail.baseline</code> (<code>PatternCheck</code>, <code>LengthCheck</code> and any check that declares <code>deterministic = True</code>) also run in the kernel on every tool call, on <code>{"tool": "&lt;resource&gt;.&lt;action&gt;", "arguments": ...}</code>, so <code>tool.dispatch</code> or a direct call to a registered tool cannot skip them: the call is refused with <code>guardrail_refused:&lt;check_id&gt;</code> before it runs. A <code>ModelCheck</code> runs only inside <code>guardrail</code> and <code>run_tool</code>.</p>
+<h2 id="summarization">Document Summarization</h2>
+<p><code>summarize_document(ctx, source, *, model, maximum_length=None, chunk_size=4000, group_size=8, concurrency=4, attempts=2)</code> summarizes each chunk (bounded by <code>concurrency</code>), then combines the partial summaries in order, <code>group_size</code> at a time, until one remains; <code>maximum_length</code> applies to the last step. <code>Summary</code> has <code>text</code>, <code>parts</code>, <code>sources</code> (the chunks), <code>rounds</code>, <code>value</code> and <code>evidence</code>. A summary is free text, so the recommended check is <code>GroundingVerifier(dimension, judge, field="text")</code> with the chunks as evidence. The call count is one per chunk plus about one per <code>group_size</code> partial summaries.</p>
+<h2 id="comparison">Document Comparison</h2>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.recipes.document_comparison import compare_documents
+
+RATE = EntityType("rate", "interest rate", patterns=[r"\d+(?:\.\d+)?%"])
+TERM = EntityType("term", "loan term", patterns=[r"\d+ months"])
+
+
+async def main() -&gt; None:
+    draft = "The loan runs 12 months at 4.5% interest."
+    signed = "The loan runs 12 months at 5% interest."
+    async with Runtime.development().run("compare-1") as ctx:
+        compared = await compare_documents(ctx, draft, signed, [RATE, TERM])
+    for field in compared.fields:
+        print(field.field, field.status, field.left, field.right)
+
+
+asyncio.run(main())</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>rate different ('4.5%',) ('5%',)
+term same ('12 months',) ('12 months',)</code></pre>
+<p><code>compare_documents</code> reads the same fields from both documents with <code>extract_document</code> (in parallel) and compares the distinct values per field: <code>same</code>, <code>different</code>, <code>only_left</code>, <code>only_right</code> or <code>missing</code>. Its <code>value</code> carries the spans of both sides and its <code>evidence</code> both documents, so <code>SpanInSourceVerifier(dimension, source_field=None)</code> checks every value it cites.</p>
+<h2 id="refinement">Iterative Refinement</h2>
+<pre class="code" data-language="python" tabindex="0"><code>import json
+from collections.abc import Sequence
+
+from motif.agent.recipes.iterative_refinement import revise_until_released
+from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationResult, verifier
+
+
+@verifier("reply.short", uses_evidence=False)
+def short_reply(subject: Snapshot, evidence: Sequence[Snapshot]) -&gt; VerificationResult:
+    if len(json.loads(subject.content)["text"]) &lt;= 20:
+        return VerificationResult(Verdict.PASS)
+    return VerificationResult(Verdict.FAIL, (Diagnostic("too_long", "text"),))
+
+
+async def draft_reply(feedback: tuple[Diagnostic, ...]) -&gt; dict[str, str]:
+    if any(diagnostic.code == "too_long" for diagnostic in feedback):
+        return {"text": "Refunds: 14 days."}
+    return {"text": "Unused items can be refunded within 14 days of delivery."}
+
+
+runtime = Runtime.development(
+    verifiers=[short_reply], require=["reply.short"], revisable=["reply.short"]
+)
+
+
+async def main() -&gt; None:
+    async with runtime.run("reply-1") as ctx:
+        refined = await revise_until_released(ctx, draft_reply, attempts=3)
+    print(refined.release.decision, refined.rounds, refined.feedback, refined.release.value)
+
+
+asyncio.run(main())</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>release 2 (('too_long',),) {'text': 'Refunds: 14 days.'}</code></pre>
+<p><code>revise_until_released(ctx, draft, *, evidence=(), attempts=3)</code> calls <code>ctx.release</code> with each draft. Only a <code>revise</code> decision (a failure on a dimension the policy lists as revisable, which the verifier did not mark <code>revisable=False</code>; <code>GuardrailVerifier</code> marks a <code>block</code>) leads to another draft, which receives the diagnostics; <code>release</code>, <code>block</code>, <code>abstain</code> and <code>human_review</code> end the loop at once, and the last attempt keeps its decision. This is the one recipe that calls <code>ctx.release</code>, because the release decision is what it iterates on; the policy still decides what is required and what is revisable.</p>
+<h2 id="reconcile">Data Reconciliation (the <code>reconcile</code> block)</h2>
+<p>Matching two record sets is deterministic and has no model in it, so it is a standard block, not a recipe.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.reconcile import ReconciliationVerifier, reconcile
+
+LEDGER = [{"id": 1, "amount": "19.99"}, {"id": 2, "amount": "5.00"}, {"id": 3, "amount": "7.50"}]
+BANK = [{"id": 1, "amount": 19.99}, {"id": 2, "amount": "5.01"}, {"id": 4, "amount": "1.00"}]
+
+
+@agent(requires=["ledger.reconciled"])
+async def check_ledger(ctx: Context) -&gt; ReleaseResult:
+    result = await reconcile(ctx, LEDGER, BANK, key="id", tolerance={"amount": "0.001"})
+    return await ctx.release(json_value(result), evidence=[LEDGER, BANK])
+
+
+runtime = Runtime.development(
+    agents=[check_ledger],
+    verifiers=[
+        ReconciliationVerifier("ledger.reconciled", key="id", tolerance={"amount": "0.001"})
+    ],
+)
+
+
+async def main() -&gt; None:
+    async with runtime.run("ledger-1") as ctx:
+        result = await check_ledger(ctx)
+    print(result.decision, result.value["mismatched"])
+    print("only_left:", result.value["only_left"], "only_right:", result.value["only_right"])
+
+
+asyncio.run(main())</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>release [{'field': 'amount', 'key': [2], 'left': '5.00', 'right': '5.01'}]
+only_left: [[3]] only_right: [[4]]</code></pre>
+<p><code>reconcile(ctx, left, right, *, key, fields=None, tolerance=None)</code> returns <code>matched</code>, <code>mismatched</code> (key, field, both values), <code>only_left</code>, <code>only_right</code> and <code>duplicated</code> (a key seen twice on one side is reported, never guessed), and <code>consistent</code>. Numbers compare by value; <code>tolerance</code> per field also accepts numbers written as text. <code>ReconciliationVerifier</code> recomputes the result from the two record sets given as evidence: the release above passes because the reconciliation is correct, not because the records agree. Release on <code>consistent</code> if that is what your application needs.</p>
+<h2 id="combine">Combining recipes</h2>
+<p>Recipes are functions, so an agent combines them with plain Python. <code>tests/recipes/test_recipes_scenarios.py</code> runs these end to end through the release gate:</p>
+<ul><li>a support agent that masks personal data, classifies and routes the message, answers policy</li></ul>
+<p>questions with <code>answer_from_sources</code> and books visits with <code>fill_slots</code>, guarded and released without personal data</p>
+<ul><li>an invoice agent: <code>document.parse</code> → <code>extract_document</code> → <code>calculate</code>, released with the</li></ul>
+<p>spans and the arithmetic verified</p>
+<ul><li>a report agent: <code>ask_database</code> → <code>calculate</code> → <code>template.render</code></li><li>many questions over several sources in one run with <code>ctx.parallel(..., limit=4)</code> and across</li></ul>
+<p>concurrent runs</p>
+<h2 id="checks">Block checks and release policy</h2>
+<p>Each block checks its inputs and outputs. For example, a quote must appear in its cited document and a SQL query must satisfy the configured policy. The release gate separately evaluates the dimensions required by the active policy. Insufficient verification withholds the candidate. The policy and the reason determine the decision.</p>
+<p><code>hybrid_search</code> treats connection errors, timeouts and malformed responses as source failures. It propagates denials, label violations, audit, run-state and security errors.</p>
+<h2 id="evaluation">Evaluating quality</h2>
+<p><code>scripts/eval_recipes.py --chat module:function</code> runs the recipes over labelled cases with your model (an async prompt-to-reply function wrapped with <code>chat_model</code>) and reports citation validity, abstention, field accuracy, missing-field detection, SQL policy compliance and result accuracy, slot accuracy and the number of questions asked. Without <code>--chat</code> it runs an offline reference model that only proves the harness, and says <code>"quality_measured": false</code>.</p>

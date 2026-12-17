@@ -2,6 +2,7 @@ import asyncio
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -13,6 +14,7 @@ from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailabl
 from motif.agent.core.effects.journal import EffectMeta
 from motif.agent.core.effects.managed import ManagedEffect
 from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.core.effects.registry import InFlightCalls
 from motif.agent.core.effects.state import EffectState, LookupResult, RecoveryMode
 from motif.agent.core.mediation.kernel import Kernel, Operation, OperationKind
 from motif.agent.core.runs import forking
@@ -382,3 +384,21 @@ def test_a_fork_that_cannot_quiesce_is_counted_and_reported(
     quiesce.hold_for_fork()
     quiesce.release_in_parent()
     assert quiesce.unquiesced_forks == 1
+
+
+def test_calls_held_from_many_threads_are_counted_without_losing_any() -> None:
+    calls = InFlightCalls()
+    rounds = 20_000
+
+    def hold_then_release(effect_id: str) -> None:
+        for _ in range(rounds):
+            calls.hold(effect_id)
+        for _ in range(rounds - 1):
+            calls.release(effect_id)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(hold_then_release, ["e1"] * 8))
+    assert calls.holders("e1") == 8
+    for _ in range(8):
+        calls.release("e1")
+    assert calls.holders("e1") == 0

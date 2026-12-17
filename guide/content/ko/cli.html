@@ -59,7 +59,7 @@ cli/run.py: run: answer (run r2): the release decision is block</code></pre>
 <p><code>check</code>는 <code>runtime.security_report()</code>를 읽고 꺼져 있거나 선언되지 않은 보호 항목을 모두 출력합니다. 시작할 때나 CI에서 실행해 개발용 런타임이 운영 환경에 올라가지 않게 막으세요.</p>
 <pre class="code" data-language="bash" tabindex="0"><code>motif-agent check --app support:agent_app --posture secure --live</code></pre>
 <table><thead><tr><th scope="col">옵션</th><th scope="col">의미</th></tr></thead><tbody>
-<tr><th scope="row"><code>--posture secure|development</code></th><td>요구하는 태세. <code>secure</code>는 런타임이 개발 태세이거나 약해진 보호가 있으면 종료 코드 4입니다.</td></tr>
+<tr><th scope="row"><code>--posture secure</code></th><td>secure 태세를 요구합니다. 런타임이 개발 태세이거나 약해진 보호가 있으면 종료 코드 4입니다.</td></tr>
 <tr><th scope="row"><code>--forbid-development</code></th><td>SECURE 보호를 모두 요구하지 않고, 태세가 개발이면 종료 코드 4입니다.</td></tr>
 <tr><th scope="row"><code>--static</code></th><td>각 에이전트의 소스도 분석합니다. 확실한 위반은 종료 코드 4이고, 판단할 수 없는 결과와 경고는 보고만 합니다.</td></tr>
 <tr><th scope="row"><code>--live</code></th><td>효과 저널과 감사 저장소도 한 번 읽습니다. 준비되지 않았으면 종료 코드 5입니다.</td></tr>

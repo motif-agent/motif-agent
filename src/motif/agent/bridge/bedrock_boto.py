@@ -9,6 +9,7 @@ from motif.agent.bridge.contract import (
     HTTP_ACTION,
     Inspect,
     RequestRefused,
+    ResponseTooLarge,
     encoded_reply,
     reply_body,
 )
@@ -16,6 +17,7 @@ from motif.agent.bridge.mediation import (
     DEFAULT_MEDIATED_BYTES,
     BoundedBody,
     PendingRequests,
+    checked_origin,
     checked_origins,
     described_request,
     json_body,
@@ -52,18 +54,8 @@ READ_CHUNK_BYTES = 64 * 1024
 Send = Callable[[Any], Any]
 
 
-def _bare_origin(origin: Any) -> str:
-    found = url_origin(origin) if isinstance(origin, str) else None
-    if found is None:
-        raise ValueError(f"{MODULE}: origins: each must be an absolute http(s) URL")
-    parts = urllib.parse.urlsplit(origin)
-    extra = parts.username or parts.password or parts.query or parts.fragment
-    if extra or "?" in origin or "#" in origin or parts.path not in {"", "/"}:
-        raise ValueError(
-            f"{MODULE}: origins: each must be scheme://host[:port], with no user name, password, "
-            "path, query or fragment"
-        )
-    return found
+def _bare_origin(origin: str) -> str:
+    return checked_origin(MODULE, "origins", origin)
 
 
 def _region_origins(client: Any) -> frozenset[str]:
@@ -110,17 +102,15 @@ def _betas(body: Any) -> list[str]:
     return sorted(found)
 
 
-def _too_large(response: Any, limit: int) -> RequestRefused:
-    close = getattr(response.raw, "close", None)
-    if callable(close):
-        close()
-    return RequestRefused(f"{MODULE}: response: larger than {limit} bytes")
-
-
 def _bounded_content(response: Any, limit: int) -> bytes:
     declared = str(response.headers.get("content-length", ""))
-    body = BoundedBody(limit, declared, lambda: _too_large(response, limit))
-    return body.read(response.raw.stream(READ_CHUNK_BYTES))
+    try:
+        return BoundedBody(limit, declared).read(response.raw.stream(READ_CHUNK_BYTES))
+    except ResponseTooLarge:
+        close = getattr(response.raw, "close", None)
+        if callable(close):
+            close()
+        raise
 
 
 def _described(token: str, request: Any) -> dict[str, Any]:

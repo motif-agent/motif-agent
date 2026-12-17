@@ -1,8 +1,10 @@
+import inspect
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from motif.agent.sdk.agents.nodes import NodeKind, NodeSpec, location_of, node_id_of, node_spec_of
 from motif.agent.sdk.execution.runtime import Runtime
 
 MODULE = "devtools/app.py"
@@ -38,4 +40,28 @@ def load_app(reference: str) -> AgentApp:
     return app
 
 
-__all__ = ["AgentApp", "AppLoadError", "load_app"]
+def agent_spec(agent: Callable[..., Any]) -> NodeSpec:
+    """The node of an agent: its ``@agent`` spec, or one named after the bare function."""
+    spec = node_spec_of(agent)
+    if spec is None:
+        target = inspect.unwrap(agent)
+        return NodeSpec(
+            NodeKind.AGENT, node_id_of(target), target.__name__, location=location_of(target)
+        )
+    if spec.kind is not NodeKind.AGENT:
+        raise AppLoadError(f"{MODULE}: agents: {spec.node_id} is a {spec.kind} node, not an agent")
+    return spec
+
+
+def agents_by_name(app: AgentApp) -> dict[str, tuple[NodeSpec, Callable[..., Any]]]:
+    """Each agent of ``app`` by its node name; two agents with one name are refused."""
+    agents: dict[str, tuple[NodeSpec, Callable[..., Any]]] = {}
+    for agent in app.agents:
+        spec = agent_spec(agent)
+        if spec.name in agents:
+            raise AppLoadError(f"{MODULE}: agents: duplicate agent name {spec.name}")
+        agents[spec.name] = (spec, agent)
+    return agents
+
+
+__all__ = ["AgentApp", "AppLoadError", "agent_spec", "agents_by_name", "load_app"]

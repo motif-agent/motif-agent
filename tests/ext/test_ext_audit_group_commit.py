@@ -265,7 +265,7 @@ def test_jsonl_append_many_syncs_once_and_keeps_order(
     assert sink.path.read_bytes().count(b"\n") == 30
 
 
-def test_jsonl_append_many_starts_on_a_new_line_after_a_torn_tail(tmp_path: Path) -> None:
+def test_jsonl_append_many_cuts_a_torn_tail_first(tmp_path: Path) -> None:
     path = tmp_path / "audit.jsonl"
     sink = JsonlAuditSink(path)
     sink.append(numbered(0))
@@ -274,7 +274,7 @@ def test_jsonl_append_many_starts_on_a_new_line_after_a_torn_tail(tmp_path: Path
     sink.append_many([numbered(1), numbered(2)])
     read = read_audit_log(path)
     assert [e.event_id for e in read.events] == ["e0", "e1", "e2"]
-    assert read.invalid_lines == (2,)
+    assert read.invalid_lines == ()
 
 
 def test_jsonl_append_many_reports_a_failed_write(

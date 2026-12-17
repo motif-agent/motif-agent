@@ -132,6 +132,6 @@ async def test_a_tolerance_compares_numbers_of_any_size_exactly_without_overflow
 async def test_a_float_tolerance_is_refused() -> None:
     async with running() as ctx:
         with pytest.raises(ValueError, match="tolerance: 'amount' must be a non-negative Decimal"):
-            await reconcile(ctx, LEDGER, BANK, key="id", tolerance={"amount": 0.1})
+            await reconcile(ctx, LEDGER, BANK, key="id", tolerance={"amount": 0.1})  # type: ignore[dict-item]
     with pytest.raises(ValueError, match="tolerance: 'amount' must be a non-negative Decimal"):
-        ReconciliationVerifier("ledger.reconciled", key="id", tolerance={"amount": 0.1})
+        ReconciliationVerifier("ledger.reconciled", key="id", tolerance={"amount": 0.1})  # type: ignore[dict-item]

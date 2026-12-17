@@ -1082,7 +1082,10 @@
  "motif.agent.bridge.contract": {
   "HTTP_ACTION": "str",
   "Inspect": "GenericAlias",
-  "RequestRefused": "callable"
+  "RequestRefused": "callable",
+  "ResponseTooLarge": [
+   "limit:positional_or_keyword"
+  ]
  },
  "motif.agent.bridge.gemini": {
   "PROVIDER": "str",

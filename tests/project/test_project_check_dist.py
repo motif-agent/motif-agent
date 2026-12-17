@@ -276,6 +276,26 @@ def test_a_pack_may_fail_to_load_only_for_want_of_its_own_extra() -> None:
     ]
 
 
+def test_with_the_all_extra_installed_no_pack_may_fail_to_load() -> None:
+    hint = "ModuleNotFoundError: x: pip install 'motif-agent[dart]'"
+    report: dict[str, Any] = {"errors": {"ko": None, "dart": hint}}
+    assert checker.load_problems(report, META, "all") == [f"dart: {hint}"]
+
+
+def test_the_all_extra_holds_every_requirement_of_every_pack_extra() -> None:
+    packs = workspace.pack_projects()
+    assert checker.all_extra_problems(META, packs) == []
+    extras = META["optional-dependencies"]
+    trimmed = {**META, "optional-dependencies": {**extras, "all": ["pypdf[crypto]>=7.3.1,<8"]}}
+    dropped = {**META, "optional-dependencies": {k: v for k, v in extras.items() if k != "ko"}}
+    assert "the all extra leaves out 'httpx2>=2,<3' of the dart extra" in "\n".join(
+        checker.all_extra_problems(trimmed, packs)
+    )
+    assert checker.all_extra_problems(dropped, packs) == [
+        "pyproject.toml: pack ko has no extra of its own"
+    ]
+
+
 def test_requirements_compare_regardless_of_specifier_order() -> None:
     assert checker._normalized("motif-viewer<0.2,>=0.1") == checker._normalized(
         "motif-viewer >= 0.1, < 0.2"

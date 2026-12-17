@@ -522,7 +522,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 - docstring은 한 줄입니다 [CI]. `_tools.py`만 예외입니다.
   - docstring에는 시그니처로 알 수 없는 계약(반올림, `None`의 뜻, 우선순위, 보안 동작)만 적습니다.
   - 사용 예는 `docs/`에 둡니다.
-- 코어와 팩 소스는 순환 복잡도 10 이하, 함수 하나의 분기 12개 이하이고 [CI] `C901`·`PLR0912`, 이름은 ASCII입니다 [CI]. 쓰이지 않는 `noqa`는 두지 않습니다 [CI] `RUF100`. 쓰이지 않는 코드는 지웁니다 [CI] `vulture`.
+- 코어와 팩 소스는 순환 복잡도 10 이하, 함수 하나의 분기 12개 이하이고 [CI] `C901`·`PLR0912`, 이름은 ASCII입니다 [CI]. 쓰이지 않는 `noqa`는 소스, 테스트, scripts 어디에도 두지 않습니다 [CI] `RUF100`. 쓰이지 않는 코드는 지웁니다 [CI] `vulture`.
 
 ## 11. 테스트
 
@@ -647,7 +647,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `FBT001` | bool 위치 인자 금지 | ○ | ○ | - | - |
 | `FBT002` | bool 기본값 위치 인자 금지 | ○ | ○ | - | - |
 | `PLC2401`, `PLC2403` | ASCII 이름, ASCII import 이름 | ○ | ○ | ○ | ○ |
-| `RUF100` | 쓰이지 않는 `noqa` 금지 | ○ | ○ | 팩 tests만 ○ | - |
+| `RUF100` | 쓰이지 않는 `noqa` 금지 | ○ | ○ | ○ | ○ |
 
 - `PLR0913`(인자 6개)은 코어의 조립 함수(`Runtime.local` 등)가 키워드 인자를 많이 받는 설계라 팩에만 적용합니다.
 - `print`를 쓸 수 있는 코어 파일: `cli/commands.py`, `cli/dev.py`, `cli/inspection.py`, `cli/run.py`, `cli/trace.py`, `app/application.py`, `app/trace.py`, `core/runs/forking.py`.
@@ -818,6 +818,7 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 |---|---|---|
 | `DEA101` | `src`(없으면 설치된 코어를 함께 읽음), `tests`, `scripts`, `packs` | vulture가 이 저장소의 폴더에서 쓰이지 않는 함수·클래스·변수·속성을 찾음(확신도 60% 이상, `ignore_decorators`·`ignore_names` 제외) |
 | `DEA102` | vulture 실행 | vulture가 0이나 3이 아닌 종료 코드로 끝남 |
+| `DEA103` | `pyproject.toml`의 `[tool.vulture] ignore_names` | 이 저장소 폴더의 어떤 발견에도 해당하지 않는 이름이 있음 |
 
 - 코어 소스(`src`)가 없으면 설치된 코어를 대신 함께 읽어 코어가 쓰는 이름을 쓰인 것으로 보고, 이 저장소의 폴더(src, tests, scripts, packs)에서 나온 결과만 보고합니다.
 - 테스트에서만 쓰이는 공개 API는 쓰인 것으로 봅니다. 아무도 부르지 않는 공개 메서드는 지우거나 테스트를 붙입니다.
@@ -879,7 +880,8 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 | `DST109` | sdist | `pyproject.toml`, `PKG-INFO`, 영어·한국어 README, recipes 문서, `LICENSE`, `check_dist.py`, `tests/conftest.py`, 코어 소스, `packs/_shared`, 팩마다 `pyproject.toml`·`README.md`·소스·모든 `test_*.py` 중 빠진 것이 있거나, 링크가 있음 |
 | `DST110` | 코어만 설치한 새 가상 환경 | `motif.agent.*`·`motif.packs.*` import가 `pip install 'motif-agent[`를 안내하는 `ImportError` 밖의 이유로 실패하거나, `motif-agent --help`가 `usage: motif-agent`로 시작하지 않거나, `python -m motif.agent.cli --help`가 실패하거나, README Quick Start 출력이 다름 |
 | `DST111` | `--extras`: `docling`을 뺀 모든 extra를 설치한 새 가상 환경 | 모듈 import가 실패함 |
-| `DST112` | `--install`: `dist/`에서만 `core`, `core[pdf]`, `core[all]`을 설치한 새 가상 환경 | 모든 팩이 `find_packs()`와 `motif-agent pack list`에 배포본 `motif-agent`로 나오지 않거나, `load_pack`이 설치하지 않은 extra 안내 밖의 이유로 실패함 |
+| `DST112` | `--install`: `dist/`에서만 `core`, `core[pdf]`, `core[all]`을 설치한 새 가상 환경 | 모든 팩이 `find_packs()`와 `motif-agent pack list`에 배포본 `motif-agent`로 나오지 않거나, `load_pack`이 설치하지 않은 extra 안내 밖의 이유로 실패함(`core[all]`에서는 어떤 이유로든 실패함) |
+| `DST113` | 루트 `pyproject.toml`의 extra | 팩에 같은 이름의 extra가 없거나, `all` extra가 어느 팩 extra의 요구사항을 빠뜨림 |
 
 - 버전의 원본은 루트 `pyproject.toml`이고 `set_version.py`로만 바꿉니다. 루트 버전과 README·`docs/`·`guide/`의 버전 표기를 함께 고치고 `uv lock`을 실행합니다.
 - `check_dist.py`는 `dist/`에서 `.whl`과 `.tar.gz`만 세고, 다른 파일이 섞이면 배포 작업(`publish.yml`)이 거부합니다.

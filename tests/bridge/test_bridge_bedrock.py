@@ -19,7 +19,7 @@ from motif.agent.bridge.bedrock_boto import (
     _ReplayedBody,
     _session_send_of,
 )
-from motif.agent.bridge.contract import HTTP_ACTION, RequestRefused
+from motif.agent.bridge.contract import HTTP_ACTION, RequestRefused, ResponseTooLarge
 from motif.agent.bridge.ruleset import Endpoint, Ruleset
 from motif.agent.core.mediation.kernel import OperationKind
 
@@ -332,10 +332,10 @@ async def test_install_without_origins_needs_a_known_region_and_partition(
     [
         ("https://a.example", "pass a collection of origins, not one string"),
         ((), "name at least one upstream origin"),
-        (("bedrock-runtime.us-east-1.amazonaws.com",), "each must be an absolute http"),
-        (("https://user:pw@a.example",), "each must be scheme://host"),
-        (("https://a.example/model",), "each must be scheme://host"),
-        (("https://a.example?x=1",), "each must be scheme://host"),
+        (("bedrock-runtime.us-east-1.amazonaws.com",), "must be an absolute http"),
+        (("https://user:pw@a.example",), "must be scheme://host"),
+        (("https://a.example/model",), "must be scheme://host"),
+        (("https://a.example?x=1",), "must be scheme://host"),
     ],
 )
 def test_configured_origins_must_be_bare_http_origins(origins: Any, message: str) -> None:
@@ -417,7 +417,7 @@ async def test_a_reply_body_over_max_bytes_is_refused_while_it_streams() -> None
 
     seam = MediatedBoto("bedrock", send=send, origins=ORIGINS, max_bytes=10)
     seam._pending._held["t"] = (prepared(), send)
-    with pytest.raises(RequestRefused, match=r"^bridge/bedrock_boto.py: response: larger than 10"):
+    with pytest.raises(ResponseTooLarge, match=r"^bridge/contract.py: response: larger than 10"):
         await seam.adapter(json.dumps({"token": "t"}).encode(), cast(Any, None))
     assert streamed == [True]
     assert body.read_chunks == 2 and body.closed
@@ -431,7 +431,7 @@ async def test_a_declared_reply_length_over_max_bytes_is_refused_unread() -> Non
 
     seam = MediatedBoto("bedrock", send=send, origins=ORIGINS, max_bytes=10)
     seam._pending._held["t"] = (prepared(), send)
-    with pytest.raises(RequestRefused, match="response: larger than 10 bytes"):
+    with pytest.raises(ResponseTooLarge, match="response: larger than 10 bytes"):
         await seam.adapter(json.dumps({"token": "t"}).encode(), cast(Any, None))
     assert body.read_chunks == 0 and body.closed
     with pytest.raises(ValueError, match=r"^bridge/bedrock_boto.py: max_bytes: must be a positive"):

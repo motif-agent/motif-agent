@@ -508,6 +508,36 @@ def test_the_command_line_sits_above_the_app() -> None:
     assert len(upward) == 1
 
 
+@pytest.mark.parametrize(
+    "source", ["from motif.agent import App\n", "from motif.agent import Pack as Packed\n"]
+)
+def test_a_name_from_the_package_itself_counts_as_an_import_of_the_app(source: str) -> None:
+    [found], _ = layer_problems_in(source, checker.CORE / "sdk" / "example.py")
+    assert found.startswith("agent/sdk/example.py:1: sdk imports motif.agent.")
+    assert layer_problems_in(source, checker.CORE / "cli" / "example.py") == ([], set())
+    assert layer_problems_in(
+        "from motif.agent import _surface\n", checker.CORE / "sdk" / "example.py"
+    ) == ([], set())
+
+
+def test_a_module_that_fails_to_import_stops_the_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def failing(name: str) -> ModuleType:
+        raise ModuleNotFoundError("No module named 'httpx2'", name="httpx2")
+
+    monkeypatch.setattr(checker.importlib, "import_module", failing)
+    with pytest.raises(checker.CannotImport, match="^motif.agent.bridge.transport: "):
+        checker.exports("motif.agent.bridge.transport")
+    monkeypatch.setattr(checker, "problems", lambda: checker.exports("motif.agent.x"))
+    assert checker.main([]) == 1
+
+
+def test_a_module_that_does_not_exist_has_no_names() -> None:
+    assert checker.exports("motif.agent.blocks.missing") is None
+    assert checker.loaded("motif.nothing_here.deeper") is None
+
+
 def test_a_part_without_a_layer_is_reported() -> None:
     found, _ = layer_problems_in("import json\n", checker.CORE / "plugins" / "example.py")
     assert found == ["agent/plugins/example.py: plugins has no layer; add it to CORE_LAYERS"]

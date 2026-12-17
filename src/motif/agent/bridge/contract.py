@@ -14,7 +14,17 @@ _HELD_TOKEN: ContextVar[str | None] = ContextVar("motif_bridge_held_token", defa
 Inspect = Callable[[Mapping[str, Any]], None]
 
 
+MODULE = "bridge/contract.py"
+
+
 class RequestRefused(Exception): ...
+
+
+class ResponseTooLarge(RuntimeError):
+    def __init__(self, limit: int) -> None:
+        """An upstream reply body over ``limit`` bytes, refused by every seam alike."""
+        super().__init__(f"{MODULE}: response: larger than {limit} bytes")
+        self.limit = limit
 
 
 class Owned:
@@ -91,4 +101,4 @@ def held_token(described: Any) -> str | None:
     return named if isinstance(named, str) else None
 
 
-__all__ = ["HTTP_ACTION", "Inspect", "RequestRefused"]
+__all__ = ["HTTP_ACTION", "Inspect", "RequestRefused", "ResponseTooLarge"]

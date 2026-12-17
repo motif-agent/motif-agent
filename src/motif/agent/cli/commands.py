@@ -79,7 +79,7 @@ def _parser() -> argparse.ArgumentParser:
     check.add_argument("--app", required=True, help="module:function that returns an AgentApp")
     check.add_argument(
         "--posture",
-        choices=("secure", "development"),
+        choices=("secure",),
         help=f"required posture; secure exits with {CHECK_FAILED} when the runtime is in "
         "the development posture or has weakened protections",
     )

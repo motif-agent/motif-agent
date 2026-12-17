@@ -54,7 +54,7 @@
 - `tool.dispatch`와 `tool_execution.run_tool`의 `effect_id`는 `None`이 기본값입니다. 등록된 도구에는 필요하고, 블록이나 에이전트에 넘기면 `ValueError`입니다. `context.pack`의 `budget` 오류 메시지는 `budget: must be at least 1`입니다.
 - `Kernel`, `LabelTracker`, `LabelAuthority`, `ReceiptAuthority`의 `open_runs`가 필수 키워드 인자입니다. 생략하면 따로 만든 `OpenRuns`를 쓰던 동작이 없어졌습니다.
 - `bridge.http.client`는 실행의 `ctx`가 아닌 객체(런타임이나 실행 수명 정보가 없는 객체)를 `SdkError`로 거부합니다. 전에는 실행이 아직 열려 있는지 확인하지 않고 클라이언트를 만들었습니다.
-- `MediatedBoto`는 허용한 업스트림 출처로만 요청을 보냅니다. `origins=`를 주지 않으면 클라이언트 리전과 파티션의 `bedrock-runtime`·`bedrock-runtime-fips` 엔드포인트만 허용하고, 리전이 없거나 모르는 파티션이면 `ValueError`입니다. `endpoint_url`로 바꾼 VPC 엔드포인트 등은 `origins=`로 넘깁니다. 응답 본문이 32 MiB를 넘으면 `RequestRefused`입니다(`max_bytes=`).
+- `MediatedBoto`는 허용한 업스트림 출처로만 요청을 보냅니다. `origins=`를 주지 않으면 클라이언트 리전과 파티션의 `bedrock-runtime`·`bedrock-runtime-fips` 엔드포인트만 허용하고, 리전이 없거나 모르는 파티션이면 `ValueError`입니다. `endpoint_url`로 바꾼 VPC 엔드포인트 등은 `origins=`로 넘깁니다. 응답 본문이 32 MiB를 넘으면 `ResponseTooLarge`입니다(`max_bytes=`). `transport`·`proxy`와 같은 예외입니다.
 - Bedrock 요청 본문의 `anthropic_beta`(Converse는 `additionalModelRequestFields.anthropic_beta`)를 베타로 읽어 규칙 세트의 베타 허용 목록을 적용합니다. 문자열 목록이 아니면 `RequestRefused`입니다.
 - `Endpoint`의 `body_keys`에 `tools`가 있고 `tools` 규칙이 없으면 클라이언트 도구만 받고 서버 도구는 모두 거부합니다. 중재 도구 결과에 NaN·Infinity가 있으면 `ValueError`입니다.
 - `OtelBridge`는 기본으로 인자·반환값·호출 본문을 기록하지 않습니다(`capture_bodies=False`). 값 수집을 켜도 자격 증명으로 보이는 이름 아래의 값은 중첩된 객체·목록까지 `[withheld]`로 가리고, 그다음에 `redact=`를 적용합니다.

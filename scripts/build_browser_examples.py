@@ -3,7 +3,6 @@ import asyncio
 import importlib
 import json
 import sys
-import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -12,8 +11,8 @@ import motif.viewer
 from motif.agent.devtools.app import AgentApp
 from motif.agent.devtools.manifest import build_manifest
 from motif.viewer.page import viewer_html
+from workspace import ROOT, pyproject
 
-ROOT = Path(__file__).resolve().parents[1]
 BROWSER = ROOT / "examples" / "browser"
 SHARED_FILES = ("devtools.js",)
 BUNDLED_SUFFIXES = frozenset({".py", ".html", ".typed"})
@@ -21,8 +20,7 @@ APP_MODULES = {"flight_claim": "flight", "yearend": "yearend"}
 
 
 def project_version() -> str:
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    version: str = project["version"]
+    version: str = pyproject(ROOT)["project"]["version"]
     return version
 
 

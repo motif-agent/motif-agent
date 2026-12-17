@@ -263,6 +263,26 @@ async def test_gemini_refuses_http_options_that_would_route_around_mediation(fie
     assert fake.seen == []
 
 
+async def test_gemini_refuses_an_http_option_it_does_not_know(monkeypatch: Any) -> None:
+    from google.genai import types
+
+    class NewerHttpOptions(types.HttpOptions):
+        transport: Any = None
+
+    monkeypatch.setattr(types, "HttpOptions", NewerHttpOptions)
+    sdk = SDKS[0]
+    fake = Fake(sdk.reply)
+    app, _ = app_for(sdk, fake)
+
+    @app.agent
+    async def ask(ctx: Context) -> Any:
+        return gemini_client(ctx, api_key="test-key", http_options={"transport": object()})
+
+    with pytest.raises(ValueError, match=r"^bridge/gemini.py: http_options: transport cannot be"):
+        await app.arun(ask)
+    assert fake.seen == []
+
+
 async def test_gemini_keeps_the_http_options_that_shape_the_request() -> None:
     sdk = SDKS[0]
     fake = Fake(sdk.reply)

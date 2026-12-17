@@ -363,6 +363,22 @@ def test_run_rejects_an_unknown_agent(chat_app: str, capsys: pytest.CaptureFixtu
     )
 
 
+def test_run_refuses_an_app_whose_agents_share_a_name(
+    modules: ModuleWriter, capsys: pytest.CaptureFixture[str]
+) -> None:
+    twice = (
+        CHAT_APP
+        + """
+
+def twice() -> AgentApp:
+    return AgentApp(runtime=Runtime.development(), agents=[plain, plain])
+"""
+    )
+    name = modules.write(twice, "twice")
+    assert main(["run", "--app", f"{name}:twice", "--agent", "plain", "--input", "{}"]) == 2
+    assert capsys.readouterr().err == ("devtools/app.py: agents: duplicate agent name plain\n")
+
+
 def test_run_rejects_invalid_json_input(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["run", "--app", "x:y", "--agent", "a", "--input", "{not json"]) == 2
     assert capsys.readouterr().err.startswith("cli/run.py: run: --input: invalid JSON: ")
@@ -908,7 +924,9 @@ def test_dev_hands_the_replay_directory_to_every_run(
     ("extra", "message"),
     [
         (["--host", "0.0.0.0"], "cli/dev.py: dev: --host: 0.0.0.0: is not a loopback"),
-        (["--timeout", "0"], "cli/dev.py: dev: --timeout: must be positive"),
+        (["--timeout", "0"], "cli/dev.py: dev: --timeout: must be a positive finite number"),
+        (["--timeout", "nan"], "cli/dev.py: dev: --timeout: must be a positive finite number"),
+        (["--timeout", "inf"], "cli/dev.py: dev: --timeout: must be a positive finite number"),
         (["--port", "65536"], "cli/dev.py: dev: --port: 65536: must be 0 to 65535"),
         (["--port", "-1"], "cli/dev.py: dev: --port: -1: must be 0 to 65535"),
         (["--replay", "missing-dir"], "cli/dev.py: dev: --replay: missing-dir: directory"),

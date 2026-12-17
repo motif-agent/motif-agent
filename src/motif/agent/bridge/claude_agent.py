@@ -13,6 +13,7 @@ from motif.agent.bridge.tools import (
     described_tools,
     tool_names,
 )
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.mediation.kernel import MediationDenied
 
 MODULE = "bridge/claude_agent.py"
@@ -90,6 +91,11 @@ def tool_gate(
 
 
 def paths_inside(root: str | Path, *fields: str) -> InputCheck:
+    """Each of ``fields`` must be an absolute path under ``root``; at least one is required."""
+    if not fields:
+        raise ValueError(f"{MODULE}: paths_inside: name at least one input field to check")
+    for field in fields:
+        require_nonempty_text(MODULE, "paths_inside", field)
     base = Path(root).resolve()
 
     def check(tool_input: Mapping[str, Any]) -> None:

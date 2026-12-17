@@ -9,14 +9,13 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from workspace import ROOT, pack_projects
+from workspace import ROOT, pack_projects, pyproject, requirement_name
 
 PACK_PREFIX = "motif-pack-"
 VERSION = re.compile(r"^\d+(?:\.\d+)*(?:(?:a|b|rc)\d+)?(?:\.post\d+)?(?:\.dev\d+)?$")
 VERSION_LINE = re.compile(r'^version = "[^"]*"$', re.MULTILINE)
-REQUIREMENT = re.compile(r"^\s*([A-Za-z0-9._-]+)")
 PIN = re.compile(r"(motif-agent(?:\[[A-Za-z0-9,_-]+\])?==)([0-9][0-9A-Za-z.]*[0-9])")
-TAG = re.compile(r"(\bv)([0-9]+\.[0-9]+\.[0-9]+)\b")
+TAG = re.compile(r"(\bv)(\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?(?:\.post\d+)?(?:\.dev\d+)?)\b")
 PINNED = ("README*.md", "docs/**/*.md", "guide/content/**/*.html", "guide/site/*.html")
 TAGGED = ("guide/site/home.html", "guide/generator/build.py")
 
@@ -70,15 +69,15 @@ def requirements(loaded: dict[str, Any]) -> Iterator[str]:
 
 def version_problems(root: Path = ROOT) -> list[str]:
     """A release version, stated alike everywhere; nothing requires a pack; no pack is a project."""
-    loaded = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    loaded = pyproject(root)
     version = str(loaded["project"]["version"])
     found: list[str] = []
     if not VERSION.fullmatch(version):
         found.append(f"pyproject.toml: version {version!r} is not a release version")
     found += stale(root, version)
     for requirement in requirements(loaded):
-        named = REQUIREMENT.match(requirement)
-        if named is not None and named.group(1).lower().startswith(PACK_PREFIX):
+        named = requirement_name(requirement)
+        if named is not None and named.startswith(PACK_PREFIX):
             found.append(
                 f"pyproject.toml: {requirement!r}: packs ship inside motif-agent, "
                 "so nothing requires a motif-pack-* distribution"

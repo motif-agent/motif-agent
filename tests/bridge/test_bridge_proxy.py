@@ -438,7 +438,8 @@ async def test_shutdown_cancels_a_request_still_waiting_on_upstream() -> None:
     ("options", "message"),
     [
         ({"api_key": ""}, "api_key: must be a non-empty string"),
-        ({"read_timeout": -1}, "read_timeout: must be positive"),
+        ({"read_timeout": -1}, "read_timeout: must be a positive finite number"),
+        ({"read_timeout": float("nan")}, "read_timeout: must be a positive finite number"),
         ({"max_connections": 0}, "max_connections: must be at least 1"),
         ({"upstream": "api.anthropic.com"}, "upstream: must be an absolute http"),
         ({"upstream": "https://"}, "upstream: must be an absolute http"),

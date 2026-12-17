@@ -253,8 +253,8 @@ ban-relative-imports = "all"
 [tool.ruff.lint.per-file-ignores]
 "src/**" = ["PLR0913"]
 "examples/**" = ["T20"]
-"scripts/**" = ["T20", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "RUF100"]
-"tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "RUF100"]
+"scripts/**" = ["T20", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002"]
+"tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002"]
 "packs/*/*/tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002"]
 "src/motif/agent/cli/commands.py" = ["T20"]
 "src/motif/agent/cli/dev.py" = ["T20"]
@@ -339,16 +339,16 @@ exclude = ["mutants/"]
 min_confidence = 60
 ignore_decorators = ["@pytest.fixture", "@*.fixture", "@agent", "@*.agent", "@*.block", "@*.tool", "@register", "@*.verifier", "@*.check", "@*.post", "@rule", "@invariant", "@precondition"]
 ignore_names = [
-    "amt", "exc", "error_type", "memo", "run_manager", "timeout_millis", "tool_use_id",
+    "amt", "error_type", "memo", "run_manager", "timeout_millis", "tool_use_id",
     "traceback",
     "CharacterDataHandler", "EndElementHandler", "EntityDeclHandler", "StartDoctypeDeclHandler",
     "StartElementHandler",
     "_generate",
-    "adapter_generation", "execution_denied", "last_payment", "policy_epoch", "previous_term",
-    "ANY_OF", "CONTROLLED_RELEASE", "FILESYSTEM_RESTRICTION", "INTERNAL", "RESTRICTED",
-    "SERVICE", "STATE_WRITE", "SUPERSEDED", "TRUSTED_RECEIPT_ISSUER", "UNREGISTERED",
-    "Span", "cryptography",
+    "adapter_generation", "last_payment", "policy_epoch", "previous_term",
+    "CONTROLLED_RELEASE", "FILESYSTEM_RESTRICTION", "INTERNAL",
+    "SUPERSEDED", "TRUSTED_RECEIPT_ISSUER", "UNREGISTERED",
+    "Span",
     "pytestmark", "do_GET", "log_message", "protocol_version", "_arun", "flush",
-    "addresses", "calls_", "params", "model_bytes_per_request", "RED", "BLUE", "USD",
-    "MISNAMED", "NOT_A_PACK", "unlisted", "teardown",
+    "addresses", "calls_", "model_bytes_per_request", "RED", "BLUE", "USD",
+    "MISNAMED", "NOT_A_PACK", "teardown",
 ]

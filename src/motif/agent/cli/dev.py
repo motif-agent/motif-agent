@@ -1,4 +1,5 @@
 import argparse
+import math
 import sys
 from pathlib import Path
 
@@ -32,8 +33,8 @@ def dev_command(arguments: argparse.Namespace) -> int:
             f"{MODULE}: dev: --host: {arguments.host}: is not a loopback address; "
             "the page can run agents, so it is served on this machine only"
         )
-    if arguments.timeout <= 0:
-        raise CliUsageError(f"{MODULE}: dev: --timeout: must be positive")
+    if not math.isfinite(arguments.timeout) or arguments.timeout <= 0:
+        raise CliUsageError(f"{MODULE}: dev: --timeout: must be a positive finite number")
     if not 0 <= arguments.port <= MAX_PORT:
         raise CliUsageError(f"{MODULE}: dev: --port: {arguments.port}: must be 0 to {MAX_PORT}")
     replay = _replay_directory(arguments.replay)

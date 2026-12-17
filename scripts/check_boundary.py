@@ -6,14 +6,22 @@ import importlib
 import importlib.util
 import re
 import sys
-import tomllib
 import unicodedata
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
-from workspace import ROOT, SHARED_SOURCE, PackProject, Rule, pack_projects, rule_table
+from workspace import (
+    ROOT,
+    SHARED_SOURCE,
+    PackProject,
+    Rule,
+    pack_projects,
+    pyproject,
+    requirement_name,
+    rule_table,
+)
 
 SOURCE = ROOT / "src" / "motif"
 CORE = SOURCE / "agent"
@@ -76,7 +84,6 @@ PURE_STDLIB = frozenset(
 )
 # Why: a built-in that opens a file needs no import; handed to a thread, no pack frame calls it.
 IO_BUILTINS = frozenset({"open"})
-REQUIREMENT = re.compile(r"[A-Za-z0-9._-]+")
 PURE_TOOL_RULE = (
     "a pack outside the integration group computes from its arguments only: its tools "
     "declare key_scope='call', and besides motif it imports only PURE_STDLIB and its own extra"
@@ -104,6 +111,9 @@ CORE_LAYERS = {
     "app": 4,
     "cli": 5,
 }
+# Why: motif.agent lends the names of motif.agent.app (App, Pack, ...) lazily, so importing a
+# name from the package itself reaches the app part.
+PACKAGE_NAMES_PART = "app"
 CORE_LAYER_RULE = (
     "a part of motif.agent imports only lower parts: "
     "core < contracts, sdk < blocks, bridge, ext < devtools, recipes < app < cli"
@@ -351,12 +361,9 @@ def pack_part_problems(path: Path, module: ast.Module, pack: str, *, tests: bool
 
 def dependencies(project: PackProject) -> frozenset[str]:
     """The import names of the requirements in the pack's extra of motif-agent."""
-    extras = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    listed = extras["optional-dependencies"].get(project.name, [])
+    listed = pyproject(ROOT)["project"]["optional-dependencies"].get(project.name, [])
     return frozenset(
-        found.group().lower().replace("-", "_")
-        for item in listed
-        if (found := REQUIREMENT.match(item))
+        name.replace("-", "_") for item in listed if (name := requirement_name(item)) is not None
     )
 
 
@@ -425,6 +432,15 @@ def part_of(path: Path) -> str | None:
     return parts[0] if len(parts) > 1 else None
 
 
+def imported_part(name: str) -> str | None:
+    """The part an import of ``motif.agent.<name>`` reaches; None for a top-level module."""
+    if name in CORE_LAYERS:
+        return name
+    if (CORE / f"{name}.py").is_file() or (CORE / name).is_dir():
+        return None
+    return PACKAGE_NAMES_PART
+
+
 def layer_problems(path: Path, module: ast.Module, used: set[tuple[str, str]]) -> Iterator[str]:
     part = part_of(path)
     if part is None:
@@ -434,10 +450,10 @@ def layer_problems(path: Path, module: ast.Module, used: set[tuple[str, str]]) -
         return
     for line, name, how in imported(module):
         parts = name.split(".")
-        if parts[:2] != ["motif", "agent"] or len(parts) < 3 or parts[2] == part:
+        if parts[:2] != ["motif", "agent"] or len(parts) < 3:
             continue
-        target = parts[2]
-        if CORE_LAYERS.get(target, -1) < CORE_LAYERS[part]:
+        target = imported_part(parts[2])
+        if target is None or target == part or CORE_LAYERS[target] < CORE_LAYERS[part]:
             continue
         key = (relative(path), ".".join(parts[:4]))
         if key in ALLOWED_UPWARD:
@@ -514,11 +530,20 @@ def core_test_problems() -> list[str]:
     return found + [f"{where}: is allowed but does not exist" for where in missing]
 
 
+class CannotImport(Exception): ...
+
+
 def loaded(name: str) -> ModuleType | None:
+    """The module, or None when it does not exist; any other import failure stops the check."""
     try:
         return importlib.import_module(name)
-    except ImportError:
-        return None
+    except ModuleNotFoundError as missing:
+        absent = missing.name
+        if absent is not None and (name == absent or name.startswith(f"{absent}.")):
+            return None
+        raise CannotImport(f"{name}: {type(missing).__name__}: {missing}") from missing
+    except Exception as error:
+        raise CannotImport(f"{name}: {type(error).__name__}: {error}") from error
 
 
 def exports(name: str) -> frozenset[str] | None:
@@ -775,7 +800,10 @@ def main(argv: list[str] | None = None) -> int:
     if options.table:
         print(rule_table(RULES))
         return 0
-    failures = problems()
+    try:
+        failures = problems()
+    except CannotImport as error:
+        failures = [f"cannot import {error} to read its names; fix the import and run again"]
     if not failures:
         print("ok  the standard blocks import no pack and hold no language or country data")
         print("ok  core tests import no pack; packs import only lower layers they depend on")

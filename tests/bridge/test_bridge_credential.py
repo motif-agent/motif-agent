@@ -170,7 +170,7 @@ async def test_a_body_over_the_limit_is_refused_by_header_or_while_streaming(
     handler: Handler,
 ) -> None:
     keyed = CredentialTransport(key=KEY, query="k", max_bytes=100, upstream=recording([], handler))
-    with pytest.raises(ResponseTooLarge, match="^bridge/transport.py: response: larger than 100 "):
+    with pytest.raises(ResponseTooLarge, match="^bridge/contract.py: response: larger than 100 "):
         await keyed.handle_async_request(httpx2.Request("GET", URL))
 
 

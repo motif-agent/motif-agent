@@ -1,5 +1,4 @@
 import importlib
-import inspect
 import json
 import re
 from collections.abc import Callable
@@ -7,9 +6,8 @@ from types import ModuleType
 from typing import Any
 
 from motif.agent.core.values import json_value
-from motif.agent.devtools.app import AgentApp, load_app
+from motif.agent.devtools.app import AgentApp, AppLoadError, agents_by_name, load_app
 from motif.agent.ext.extras import VIEWER_EXTRA, viewer_is_missing
-from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import install_hint
 from motif.agent.sdk.security.config import SecurityPosture
 
@@ -73,18 +71,16 @@ def json_text(value: Any) -> str:
     return finite_json(json_value(value), indent=2) + "\n"
 
 
-def _agent_name(agent: Callable[..., Any]) -> str:
-    spec = node_spec_of(agent)
-    return inspect.unwrap(agent).__name__ if spec is None else spec.name
-
-
 def _agent_named(app: AgentApp, name: str) -> Callable[..., Any]:
-    agents = {_agent_name(agent): agent for agent in app.agents}
+    try:
+        agents = agents_by_name(app)
+    except AppLoadError as error:
+        raise CliUsageError(str(error)) from error
     if name not in agents:
         raise CliUsageError(
             f"{MODULE}: run: --agent: unknown agent '{name}'; available: {sorted(agents)}"
         )
-    return agents[name]
+    return agents[name][1]
 
 
 def developing_agent(app: AgentApp, name: str, command: str) -> Callable[..., Any]:

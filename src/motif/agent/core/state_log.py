@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Protocol
 
-MODULE = "core/policy/genesis.py"
+MODULE = "core/state_log.py"
 
 GENESIS_RECORD = "genesis"
 GENESIS_FORMAT = 1

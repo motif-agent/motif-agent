@@ -33,9 +33,9 @@ from motif.agent.core.mediation.permission import (
 )
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalRef, TenantId
-from motif.agent.core.policy.genesis import is_anchored
 from motif.agent.core.policy.holder import register_execution_guard
 from motif.agent.core.signing import HmacVerifier, is_symmetric, key_state_of
+from motif.agent.core.state_log import is_anchored
 
 
 class Plain:

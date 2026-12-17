@@ -7,9 +7,9 @@ import pytest
 
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.mediation.kernel import OperationKind
-from motif.agent.core.policy.genesis import StateMode
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.signing import HmacVerifier
+from motif.agent.core.state_log import StateMode
 from motif.agent.sdk.security import validation as security
 from motif.agent.sdk.security.config import (
     DEVELOPMENT_RECEIPT_KEY,

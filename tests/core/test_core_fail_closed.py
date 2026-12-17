@@ -40,7 +40,6 @@ from motif.agent.core.policy.bundle import (
     RelaxationApproval,
 )
 from motif.agent.core.policy.codec import decode_bundle, encode_bundle, signed_bytes
-from motif.agent.core.policy.genesis import StateMode
 from motif.agent.core.policy.holder import PolicyHolder
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.run_identity import (
@@ -52,6 +51,7 @@ from motif.agent.core.runs.run_identity import (
     RunSequence,
 )
 from motif.agent.core.signing import HmacVerifier, hmac_tag
+from motif.agent.core.state_log import StateMode
 from motif.agent.core.text import shortened
 from motif.agent.ext.storage.state_log import FileStateLog
 

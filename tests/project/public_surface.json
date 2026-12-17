@@ -1946,6 +1946,11 @@
   ]
  },
  "motif.agent.core.mediation.permission": {
+  "PermissionPolicy": [
+   "args:var_positional",
+   "kwargs:var_keyword",
+   ".permits:method(self:positional_or_keyword,permission:positional_or_keyword)"
+  ],
   "PermissionRule": [
    "directory:positional_or_keyword",
    "purposes:positional_or_keyword",

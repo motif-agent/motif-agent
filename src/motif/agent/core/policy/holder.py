@@ -24,7 +24,10 @@ from motif.agent.core.policy.codec import (
     relaxation_payload,
     signed_bytes,
 )
-from motif.agent.core.policy.genesis import (
+from motif.agent.core.policy.layers import EffectivePolicy
+from motif.agent.core.runs.clock import Clock, wall_clock
+from motif.agent.core.signing import SignatureVerifier, payload_signature_holds, signature_holds
+from motif.agent.core.state_log import (
     DurableStateHolder,
     DurableStateLog,
     StateAppendFailed,
@@ -33,9 +36,6 @@ from motif.agent.core.policy.genesis import (
     StatePurpose,
     check_state_arguments,
 )
-from motif.agent.core.policy.layers import EffectivePolicy
-from motif.agent.core.runs.clock import Clock, wall_clock
-from motif.agent.core.signing import SignatureVerifier, payload_signature_holds, signature_holds
 
 MODULE = "core/policy/holder.py"
 

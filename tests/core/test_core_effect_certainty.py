@@ -12,7 +12,7 @@ MAX_HISTORY = 9
 
 
 def legal_histories() -> Iterator[tuple[EffectState, ...]]:
-    pending = [(EffectState.INTENT_RECORDED,)]
+    pending: list[tuple[EffectState, ...]] = [(EffectState.INTENT_RECORDED,)]
     while pending:
         history = pending.pop()
         yield history

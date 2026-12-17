@@ -5,19 +5,23 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from motif.agent.core.audit import AuditEventType
 from motif.agent.core.digest import strict_json
 from motif.agent.devtools.trace import Execution, choose_execution
+from motif.agent.ext.integrations.otel.mapping import (
+    CHILD_RUN_EVENT_ATTRIBUTE,
+    MOTIF_PARENT_RUN,
+    MOTIF_PREFIX,
+    MOTIF_RUN_ID,
+    MOTIF_UNIT,
+    RUN_IDENTITY_EVENT_ATTRIBUTE,
+    RUN_UNIT,
+    VERIFICATION_UNIT,
+)
 
 MODULE = "devtools/span_trace.py"
 
-SPAN_RUN_ID = "motif.run_id"
-SPAN_UNIT = "motif.unit"
-SPAN_PARENT_RUN = "motif.parent_run"
-SPAN_CHILD_RUN = "agent.attr.child_run"
-SPAN_RUN_IDENTITY = "agent.attr.run_identity"
-RUN_UNIT = "run"
-VERIFICATION_UNIT = "verification"
-RELEASE_EVENT = "release.decided"
+RELEASE_EVENT = str(AuditEventType.RELEASE_DECIDED)
 OK_STATUS = "OK"
 ERROR_STATUS = "ERROR"
 UNSET_STATUS = "UNSET"
@@ -46,12 +50,12 @@ class SpanNode:
 
     @property
     def unit(self) -> str | None:
-        value = self.attributes.get(SPAN_UNIT)
+        value = self.attributes.get(MOTIF_UNIT)
         return value if isinstance(value, str) else None
 
     @property
     def run_id(self) -> str | None:
-        value = self.attributes.get(SPAN_RUN_ID)
+        value = self.attributes.get(MOTIF_RUN_ID)
         return value if isinstance(value, str) else None
 
     @property
@@ -216,7 +220,7 @@ def _walk(node: SpanNode) -> Iterator[SpanNode]:
 
 def _delegate_for(root: SpanNode, child_run: str) -> SpanNode | None:
     return next(
-        (n for n in _walk(root) if n.attributes.get(SPAN_CHILD_RUN) == child_run),
+        (n for n in _walk(root) if n.attributes.get(CHILD_RUN_EVENT_ATTRIBUTE) == child_run),
         None,
     )
 
@@ -244,7 +248,7 @@ def _nest_child_runs(
         for child_id, child_roots in runs.items():
             if child_id in seen:
                 continue
-            if not any(c.attributes.get(SPAN_PARENT_RUN) == root.run_id for c in child_roots):
+            if not any(c.attributes.get(MOTIF_PARENT_RUN) == root.run_id for c in child_roots):
                 continue
             if one_execution:
                 child_roots = [c for c in child_roots if _started_under(root, c)]
@@ -259,7 +263,7 @@ def _nest_child_runs(
 
 
 def _identity(node: SpanNode) -> str | None:
-    return _text(node.attributes.get(SPAN_RUN_IDENTITY))
+    return _text(node.attributes.get(RUN_IDENTITY_EVENT_ATTRIBUTE))
 
 
 def span_executions(roots: Sequence[SpanNode]) -> tuple[Execution, ...]:
@@ -360,24 +364,20 @@ def _clean(value: object) -> str:
 def _detail(node: SpanNode) -> str:
     parts: list[str] = []
     if node.unit == VERIFICATION_UNIT:
-        for key in ("motif.verifier_id", "motif.decision", "motif.diagnostic_codes"):
-            value = node.attributes.get(key)
+        for name in ("verifier_id", "decision", "diagnostic_codes"):
+            value = node.attributes.get(f"{MOTIF_PREFIX}{name}")
             if value:
-                parts.append(f"{key.removeprefix('motif.')}={_clean(value)}")
+                parts.append(f"{name}={_clean(value)}")
     elif node.unit == RUN_UNIT:
-        parent = node.attributes.get(SPAN_PARENT_RUN)
+        parent = node.attributes.get(MOTIF_PARENT_RUN)
         if parent:
             parts.append(f"parent_run={_clean(parent)}")
     return " ".join(parts)
 
 
 def _release_text(release: Mapping[str, Any]) -> str:
-    fields = (
-        ("decision", release.get("motif.decision")),
-        ("reason_code", release.get("motif.reason_code")),
-        ("required_dimensions", release.get("motif.required_dimensions")),
-        ("enforced", release.get("motif.enforced")),
-    )
+    names = ("decision", "reason_code", "required_dimensions", "enforced")
+    fields = ((name, release.get(f"{MOTIF_PREFIX}{name}")) for name in names)
     return " ".join(f"{k}={_clean(v)}" for k, v in fields if v)
 
 

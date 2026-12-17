@@ -191,7 +191,7 @@ class Runtime:
         run_sequence: RunSequence | None = None,
         policy_scope: PolicyScopeMode | None = None,
         allow_agent_cycles: bool = False,
-        require_released_returns: bool = False,
+        require_released_returns: bool | None = None,
         profile: Profile | None = None,
     ) -> Self:
         _require_profile(profile)
@@ -292,7 +292,11 @@ class Runtime:
                 limits=limits,
                 run_sequence=run_sequence,
                 allow_agent_cycles=allow_agent_cycles,
-                require_released_returns=require_released_returns,
+                require_released_returns=(
+                    config.posture is SecurityPosture.SECURE
+                    if require_released_returns is None
+                    else require_released_returns
+                ),
                 profile=profile,
             )
         )
@@ -316,7 +320,7 @@ class Runtime:
         enforce: bool = True,
         policy_scope: PolicyScopeMode | None = None,
         allow_agent_cycles: bool = False,
-        require_released_returns: bool = False,
+        require_released_returns: bool | None = None,
         profile: Profile | None = None,
     ) -> Self:
         required = frozenset(require)

@@ -227,8 +227,8 @@ def test_a_secure_app_records_requesters_as_keyed_fingerprints(tmp_path: Path) -
     app = secure(tmp_path, audit=sink, security_options={"audit_principal_key": key})
 
     @app.agent
-    async def plain(ctx: Context) -> int:
-        return 1
+    async def plain(ctx: Context) -> None:
+        return None
 
     app.run(plain, principal=TEST_PRINCIPAL)
     seen = {event.principal_id for event in sink.events if event.principal_id is not None}
@@ -262,8 +262,8 @@ def test_secure_uses_the_union_policy_scope_because_the_bundle_is_the_policy(
     app = secure(tmp_path)
 
     @app.agent
-    async def plain(ctx: Context) -> int:
-        return 1
+    async def plain(ctx: Context) -> None:
+        return None
 
     assert app.runtime.policy_scope == "union"
     with pytest.raises(SecurityConfigurationError, match="policy_scope"):
@@ -304,8 +304,8 @@ def test_the_production_environment_leaves_secure_untouched(
     app = secure(tmp_path)
 
     @app.agent
-    async def plain(ctx: Context) -> int:
-        return 1
+    async def plain(ctx: Context) -> None:
+        return None
 
     assert app.posture is SecurityPosture.SECURE
     with pytest.raises(SecurityConfigurationError, match="MOTIF_ENV=production"):

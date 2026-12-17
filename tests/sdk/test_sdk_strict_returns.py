@@ -7,6 +7,7 @@ from typing import Any, cast
 
 import pytest
 
+from app_support import secure_kwargs
 from motif.agent import App
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.effects.errors import IllegalTransition
@@ -275,10 +276,37 @@ async def test_agent_scope_rejudges_a_handmade_result_under_strict_returns() -> 
     assert result.decision is ReleaseDecision.BLOCK
 
 
-async def test_agents_without_requires_are_not_checked() -> None:
+async def test_an_agent_without_requires_is_checked_too() -> None:
     runtime = runtime_of([unrequiring])
     async with runtime.run("run-1") as ctx:
-        assert await unrequiring(ctx) == {"text": "raw"}
+        with pytest.raises(UnreleasedReturn, match="did not pass ctx.release"):
+            await unrequiring(ctx)
+
+
+@agent
+async def forwards_child_release(ctx: Context) -> ReleaseResult:
+    return await child(ctx)
+
+
+async def test_an_agent_without_requires_may_forward_a_release_its_run_decided() -> None:
+    runtime = runtime_of([child, forwards_child_release])
+    async with runtime.run("run-1") as ctx:
+        result = await forwards_child_release(ctx)
+    assert result.decision is ReleaseDecision.RELEASE
+
+
+def test_a_secure_app_checks_returns_unless_told_otherwise(tmp_path: Path) -> None:
+    (tmp_path / "checked").mkdir()
+    (tmp_path / "waived").mkdir()
+    checked = App.secure(**secure_kwargs(tmp_path / "checked"), summary=False)
+    assert checked.runtime.require_released_returns is True
+    waived = App.secure(
+        **secure_kwargs(tmp_path / "waived"),
+        runtime_options={"require_released_returns": False},
+        summary=False,
+    )
+    assert waived.runtime.require_released_returns is False
+    assert runtime_of([], strict=None).require_released_returns is False
 
 
 @pytest.mark.parametrize("scope", ["agent", "union"])

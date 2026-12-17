@@ -73,6 +73,7 @@ def secure_runtime(tmp_path: Path, holders: tuple[PrincipalRef, ...]) -> Runtime
         registry=declared_registry((), (), frozenset()),
         verifiers=[],
         security=SecurityConfig(policy_holder=holder, principal_directory=directory),
+        require_released_returns=False,
         audit=JsonlAuditSink(tmp_path / "audit.jsonl"),
         journal=FileEffectJournal(tmp_path / "effects.journal"),
         agents=[refund_agent],

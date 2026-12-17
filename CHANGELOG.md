@@ -17,6 +17,8 @@
 - `retry_safe_of_error`의 `context=`는 `effects_reached=`(이 실행이 도달한 effect id 집합)로 바뀌었습니다. 컨텍스트 속성을 이름으로 찾지 않습니다.
 - 도구에 `key=`를 주면 `key_scope='global'`(실행을 넘어 키 값마다 효과 하나) 또는 `'run'`(한 실행 안에서 키 값마다 효과 하나)을 함께 적어야 합니다. 빠지면 등록할 때 `SdkError`입니다. 전에는 기본이 `'run'`이라 웹 요청마다 새 실행이 되는 앱에서 같은 키의 재시도가 다시 실행됐습니다. 0.3 동작을 유지하려면 `key_scope='run'`을 적습니다.
 - `App`에 등록하는 에이전트의 인자 이름으로 `run_id`와 `principal`을 쓸 수 없습니다. `App.run`·`App.arun`이 실행 자체를 위해 쓰는 이름이라, 등록할 때 `SdkError`입니다. 전에는 값이 실행 id로 들어가고 에이전트에는 인자가 빠졌습니다.
+- SECURE 런타임(`App.secure` 포함)은 `require_released_returns`가 기본으로 켜져 있습니다. 에이전트는 `ctx.release`가 돌려준 `ReleaseResult`, `None`, 또는 그것만 담은 list·tuple·dict를 반환해야 하고, 다른 값은 `UnreleasedReturn`입니다. 끄려면 `require_released_returns=False`(App은 `runtime_options`)를 적습니다. DEVELOPMENT 기본은 그대로 꺼져 있습니다.
+- `require_released_returns`는 `requires`를 선언하지 않은 에이전트에도 적용됩니다. 그런 에이전트는 같은 실행이 판정한 결과(예: 하위 에이전트의 `ReleaseResult`)를 그대로 넘길 수 있습니다. 전에는 `requires`가 없는 에이전트의 반환을 검사하지 않았습니다.
 - `Runtime`의 생성자는 내부용입니다. `Runtime.local`이 조립한 `RuntimeParts` 하나를 위치 전용 인자 `_parts`로 받습니다. 전에는 kernel, tracker, issuer 같은 내부 부품 25개를 키워드 인자로 받았습니다. 런타임은 `Runtime.local`이나 `Runtime.development`(또는 `App`)로 만듭니다.
 - `PermissionRule`의 `delegation_proofs`, `ReceiptIssuer`의 `ttl`·`policy_version`·`qualified`, `TraceExchange.record_exchange`의 `failure`는 키워드 전용입니다. 코어 함수 전체가 위치 인자 4개 이하, bool 위치 인자 없음 규칙을 지키고, 이를 위해 내부 함수(블록 서비스, 분석기, 감사 span, 백엔드)의 뒤쪽 인자도 키워드 전용이 되었습니다.
 - 내부 함수 `require_part`의 `what`, `run_parallel`의 `limit`, `Runtime.release_state`의 `agent_node_id`, `Runtime.issue_receipt`의 `run_id`는 키워드 전용입니다.

@@ -25,8 +25,8 @@ def secure_app(tmp_path: Path, *, required: frozenset[str] = frozenset()) -> App
     app = App.secure(**secure_kwargs(tmp_path, required=required))
 
     @app.agent
-    async def plain(ctx: Context) -> int:
-        return 1
+    async def plain(ctx: Context) -> None:
+        return None
 
     return app
 
@@ -35,7 +35,7 @@ async def test_a_secure_app_refuses_to_run_as_the_default_principal(tmp_path: Pa
     app = secure_app(tmp_path)
     with pytest.raises(SecurityConfigurationError, match="principal of the caller"):
         await app.arun("plain")
-    assert await app.arun("plain", principal=TEST_PRINCIPAL) == 1
+    assert await app.arun("plain", principal=TEST_PRINCIPAL) is None
     assert app.runtime.suspended_runs() == ()
 
 
@@ -54,8 +54,8 @@ async def test_a_secure_backend_refuses_before_it_stores_the_run(tmp_path: Path)
     app = secure_app(tmp_path)
     agents = AgentRegistry()
 
-    async def plain(ctx: Context) -> int:
-        return 1
+    async def plain(ctx: Context) -> None:
+        return None
 
     agents.register("plain", plain)
     store = InMemoryRunStore()
@@ -65,7 +65,7 @@ async def test_a_secure_backend_refuses_before_it_stores_the_run(tmp_path: Path)
         await backend.run(ExecutionRequest("r1", "plain", {}))
     assert store.load("r1") is None
     result = await backend.run(ExecutionRequest("r2", "plain", {}, principal=TEST_PRINCIPAL))
-    assert result.output == 1
+    assert result.output is None
 
 
 def test_the_fastapi_extension_needs_a_principal_function_in_the_secure_posture(
@@ -105,10 +105,10 @@ async def test_the_development_posture_keeps_the_default_principal() -> None:
     app = App.development(audit=None, banner=False, summary=False, trace=False)
 
     @app.agent
-    async def plain(ctx: Context) -> int:
-        return 1
+    async def plain(ctx: Context) -> None:
+        return None
 
-    assert await app.arun("plain") == 1
+    assert await app.arun("plain") is None
 
 
 async def test_a_new_policy_bundle_reverifies_instead_of_trusting_older_receipts(

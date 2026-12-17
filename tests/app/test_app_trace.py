@@ -232,8 +232,8 @@ def test_secure_accepts_a_tracer_provider_only(tmp_path: Path) -> None:
 
 def chat_app_secure(app: App) -> App:
     @app.agent
-    async def plain(ctx: Context) -> int:
-        return 1
+    async def plain(ctx: Context) -> None:
+        return None
 
     return app
 

@@ -161,9 +161,10 @@ class UnreleasedReturn(SdkError): ...
 
 
 class _ReleasedOnly:
-    def __init__(self, ctx: "Context", node_id: str) -> None:
+    def __init__(self, ctx: "Context", node_id: str, *, decides_itself: bool) -> None:
         self._ctx = ctx
         self._node_id = node_id
+        self._decides_itself = decides_itself
         self._open: set[int] = set()
 
     def _refuse(self, what: str) -> UnreleasedReturn:
@@ -206,15 +207,23 @@ class _ReleasedOnly:
         withheld = result.decision is not ReleaseDecision.RELEASE
         if withheld and result.content is not None:
             raise self._refuse("a withheld ReleaseResult that carries content")
-        if self._ctx._decided_here(result):
+        ctx = self._ctx
+        if self._decides_itself:
+            decided, span = ctx._decided_here(result), ctx._release_span
+        else:
+            decided, span = ctx._decided_in_run(result), "run"
+        if decided:
             return
         if withheld:
             raise self._refuse("a withheld ReleaseResult that this run did not decide")
-        raise self._refuse(f"a ReleaseResult that this {self._ctx._release_span} did not decide")
+        raise self._refuse(f"a ReleaseResult that this {span} did not decide")
 
 
-def require_released_return(ctx: "Context", node_id: str, value: Any) -> None:
-    _ReleasedOnly(ctx, node_id).check(value)
+def require_released_return(
+    ctx: "Context", node_id: str, value: Any, *, decides_itself: bool
+) -> None:
+    """Refuse a return that did not pass ctx.release; an agent without requires may forward any."""
+    _ReleasedOnly(ctx, node_id, decides_itself=decides_itself).check(value)
 
 
 __all__ = [

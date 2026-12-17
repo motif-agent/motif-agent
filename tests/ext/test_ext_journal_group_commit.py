@@ -312,11 +312,11 @@ def test_a_tampered_or_malformed_batch_is_refused(tmp_path: Path) -> None:
         FileEffectJournal(path)
     fresh()
     rewrite_last(path, lambda record: record["entries"].pop())
-    with pytest.raises(JournalCorrupt, match="batch must carry at least two entries"):
+    with pytest.raises(JournalCorrupt, match="batch: must carry at least two entries"):
         FileEffectJournal(path)
     fresh()
     rewrite_last(path, lambda record: record["entries"][0].update(extra=1))
-    with pytest.raises(JournalCorrupt, match="batch entry has unexpected fields"):
+    with pytest.raises(JournalCorrupt, match="batch: entry has unexpected fields"):
         FileEffectJournal(path)
     fresh()
     rewrite_last(path, lambda record: record["entries"].append(dict(record["entries"][0])))

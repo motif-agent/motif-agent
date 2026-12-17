@@ -449,7 +449,9 @@ class PostgresEffectJournal:
                 ) from error
             except psycopg.Error as error:
                 self._discard()
-                raise JournalUnavailable(f"{MODULE}: {type(error).__name__}") from error
+                raise JournalUnavailable(
+                    f"{MODULE}: transaction: {type(error).__name__}"
+                ) from error
 
     @contextmanager
     def _cursor(self) -> Iterator[psycopg.Cursor[Any]]:

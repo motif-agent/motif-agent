@@ -76,7 +76,11 @@ class OtelBridge:
     ) -> None:
         require_count(MODULE, "max_open_runs", max_open_runs, at_least=1)
         require_count(MODULE, "max_value_chars", max_value_chars, at_least=1)
-        self._record_calls = record_calls and capture_bodies
+        if record_calls and not capture_bodies:
+            raise ValueError(
+                f"{MODULE}: record_calls: call bodies are recorded only with capture_bodies=True"
+            )
+        self._record_calls = record_calls
         self._redact = redact
         self._max_value_chars = max_value_chars
         metrics, self._trace = load_api()

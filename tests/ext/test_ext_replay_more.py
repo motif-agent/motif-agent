@@ -400,11 +400,11 @@ LATER = T0 + timedelta(hours=1)
 @pytest.mark.parametrize(
     ("records", "message"),
     [
-        ([{"type": "other"}], "unknown record shape"),
-        ([{**consume("k", "r", LATER, T0), "extra": 1}], "unknown record shape"),
+        ([{"type": "other"}], "has an unknown shape"),
+        ([{**consume("k", "r", LATER, T0), "extra": 1}], "has an unknown shape"),
         (
             [{k: v for k, v in consume("k", "r", LATER, T0).items() if k != "observed_at"}],
-            "predates clock tracking",
+            "observed_at: missing; the log predates clock tracking",
         ),
         ([{**consume("k", "r", LATER, T0), "key": 1}], "key: must be a string"),
         ([consume("k" * 600, "r", LATER, T0)], "exceeds the replay entry bound"),
@@ -412,7 +412,7 @@ LATER = T0 + timedelta(hours=1)
         ([consume("k", "r", LATER, T0), consume("k", "s", LATER, T0)], "proof consumed twice"),
         (
             [consume("a", "r", LATER, T0 + timedelta(minutes=1)), consume("b", "r", LATER, T0)],
-            "observed_at decreases",
+            "observed_at: decreases",
         ),
         (
             [consume("a", "r", LATER, T0), consume("b", "r", LATER, T0)],

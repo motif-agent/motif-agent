@@ -298,7 +298,7 @@ def _stored_identity(document: dict[str, object]) -> tuple[RouteKey, int]:
         or len(route) != ROUTE_PARTS
         or not all(isinstance(part, str) for part in route)
     ):
-        raise ValueError(f"{MODULE}: route must be [kind, resource, action]")
+        raise ValueError(f"{MODULE}: route: must be [kind, resource, action]")
     return (route[0], route[1], route[2]), occurrence
 
 
@@ -422,7 +422,7 @@ class FileRecordVault:
                 document.get("request_withheld") is not True
                 and digest_of_bytes(request) != document["request_digest"]
             ):
-                raise ValueError(f"{MODULE}: request does not match its digest")
+                raise ValueError(f"{MODULE}: request: does not match its digest")
             route, occurrence = _stored_identity(document)
             recording = Recording(
                 str(document["call_id"]),

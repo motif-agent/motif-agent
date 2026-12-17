@@ -10,9 +10,9 @@ from motif.agent.blocks.citations import (
 from motif.agent.blocks.common import (
     EVIDENCE_CONFLICT,
     EVIDENCE_MISSING,
+    fields_missing,
     missing_fields,
     part_of,
-    unchecked,
 )
 from motif.agent.blocks.repository.model import (
     ModelProvider,
@@ -113,7 +113,7 @@ class GroundingVerifier:
     ) -> VerificationResult:
         absent = missing_fields(subject.value, [self._field] if self._field else None)
         if absent:
-            return unchecked(absent)
+            return fields_missing(absent)
         if not evidence:
             return VerificationResult(Verdict.UNKNOWN, (Diagnostic(EVIDENCE_MISSING),))
         judged = {

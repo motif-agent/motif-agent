@@ -131,7 +131,7 @@ async def test_pii_verifier_with_custom_patterns_and_fields() -> None:
     assert (await verified(verifier, {"a": {"b": "ORD-1"}})).verdict is Verdict.FAIL
     assert (await verified(verifier, {"a": {"b": TEXT}, "c": "ORD-1"})).verdict is Verdict.PASS
     unknown = await verified(verifier, {"a": {}})
-    assert unknown.verdict is Verdict.UNKNOWN
+    assert unknown.verdict is Verdict.FAIL
     assert [(item.code, item.target) for item in unknown.diagnostics] == [("field_missing", "a.b")]
     with pytest.raises(ValueError, match="patterns: must not be empty"):
         PiiVerifier("blocks.pii", patterns={})

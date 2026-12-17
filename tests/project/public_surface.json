@@ -2936,7 +2936,7 @@
   ],
   "retry_safe_of_error": [
    "error:positional_or_keyword",
-   "context:keyword_only="
+   "effects_reached:keyword_only="
   ]
  },
  "motif.agent.sdk.profile": {

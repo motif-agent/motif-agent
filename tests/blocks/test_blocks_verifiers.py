@@ -40,7 +40,7 @@ def compliance(fields: Sequence[str] | None = None) -> ComplianceVerifier:
 )
 async def test_compliance_with_an_absent_field_is_not_a_pass(subject: Any) -> None:
     fields = ["answer.body"] if isinstance(subject, dict) and "answer" in subject else ["answer"]
-    assert await verdict_of(compliance(fields), subject) is Verdict.UNKNOWN
+    assert await verdict_of(compliance(fields), subject) is Verdict.FAIL
 
 
 async def test_compliance_still_fails_and_passes_on_present_fields() -> None:
@@ -60,14 +60,14 @@ async def test_compliance_without_fields_scans_keys_and_numbers() -> None:
 
 async def test_compliance_required_notice_with_an_absent_field_is_not_a_pass() -> None:
     verifier = ComplianceVerifier("compliance", required=["disclaimer"], fields=["answer"])
-    assert await verdict_of(verifier, {"answr": "disclaimer"}) is Verdict.UNKNOWN
+    assert await verdict_of(verifier, {"answr": "disclaimer"}) is Verdict.FAIL
     assert await verdict_of(verifier, {"answer": "disclaimer"}) is Verdict.PASS
     assert await verdict_of(verifier, {"answer": "none"}) is Verdict.FAIL
 
 
 async def test_injection_with_an_absent_field_is_not_a_pass() -> None:
     verifier = InjectionVerifier("injection", patterns=["ignore previous"], fields=["text"])
-    assert await verdict_of(verifier, {"body": INJECTION}) is Verdict.UNKNOWN
+    assert await verdict_of(verifier, {"body": INJECTION}) is Verdict.FAIL
     assert await verdict_of(verifier, {"text": "fine"}) is Verdict.PASS
     assert await verdict_of(verifier, {"text": INJECTION}) is Verdict.FAIL
     assert await verdict_of(verifier, {"body": "fine"}, [{"note": INJECTION}]) is Verdict.FAIL
@@ -79,7 +79,7 @@ async def test_injection_with_an_absent_field_skips_the_judge() -> None:
 
     judge = ModelProvider("judge", complete)
     verifier = InjectionVerifier("injection", judge=judge, fields=["text"])
-    assert await verdict_of(verifier, {"body": INJECTION}) is Verdict.UNKNOWN
+    assert await verdict_of(verifier, {"body": INJECTION}) is Verdict.FAIL
 
 
 @pytest.mark.parametrize(
@@ -96,8 +96,8 @@ async def test_pii_verifier_passes_a_number_the_mask_leaves(subject: Any) -> Non
 
 async def test_pii_with_an_absent_field_is_not_a_pass() -> None:
     verifier = PiiVerifier("pii", fields=["text"])
-    assert await verdict_of(verifier, {"txt": "mail kim@example.com"}) is Verdict.UNKNOWN
-    assert await verdict_of(verifier, "mail kim@example.com") is Verdict.UNKNOWN
+    assert await verdict_of(verifier, {"txt": "mail kim@example.com"}) is Verdict.FAIL
+    assert await verdict_of(verifier, "mail kim@example.com") is Verdict.FAIL
     assert await verdict_of(verifier, {"text": "call me"}) is Verdict.PASS
     assert await verdict_of(verifier, {"text": "mail kim@example.com"}) is Verdict.FAIL
     assert await verdict_of(PiiVerifier("pii"), {"flag": True, "n": 3}) is Verdict.PASS

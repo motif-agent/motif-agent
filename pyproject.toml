@@ -200,6 +200,7 @@ only-include = [
     "README.md",
     "README.ko.md",
     "docs",
+    "guide/content",
     "LICENSE",
     "pyproject.toml",
     "packs/_shared",

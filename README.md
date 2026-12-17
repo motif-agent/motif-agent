@@ -36,7 +36,7 @@ python -m pip install motif-agent==0.4.0
 
 This installs the core with every pack. Name the packs you use as extras so that their
 third-party dependencies come along, for example `python -m pip install "motif-agent[ko,pdf]==0.4.0"`,
-or `[all]` for every pack (see [docs/packs.md](docs/packs.md)). The governance packs (`privacy`,
+or `[all]` for every pack (see [the pack reference](https://motif-agent.github.io/motif-doc/#pack-reference)). The governance packs (`privacy`,
 `antimoneylaundering`) are decision aids, not legal advice: verify their results against the law
 in force.
 
@@ -93,7 +93,7 @@ Same draft, different evidence. Motif withholds the quote when the source doesn�
 
 Start with `OutputGate` for existing outputs. Use the run context or a configured SDK bridge for calls you want Motif to authorize. Your app owns delivery and direct SDK calls. [Integration](https://motif-agent.github.io/motif-doc/#integration) · [Runtime boundaries](https://motif-agent.github.io/motif-doc/#architecture) · [Production setup](https://motif-agent.github.io/motif-doc/#production)
 
-Five runnable examples need no API key or service: a first run, checking an existing service's answers, withholding an answer its sources do not support, limiting which tools an agent may call, and recovering a payment whose outcome is unknown. Supported frameworks and what each one mediates: [docs/integrations.md](https://github.com/motif-agent/motif-agent/blob/main/docs/integrations.md). See [examples/](https://github.com/motif-agent/motif-agent/blob/main/examples/README.md).
+Five runnable examples need no API key or service: a first run, checking an existing service's answers, withholding an answer its sources do not support, limiting which tools an agent may call, and recovering a payment whose outcome is unknown. Supported frameworks and what each one mediates: [Supported frameworks](https://motif-agent.github.io/motif-doc/#integration/frameworks). See [examples/](https://github.com/motif-agent/motif-agent/blob/main/examples/README.md).
 
 ## Documentation
 
@@ -102,11 +102,11 @@ Five runnable examples need no API key or service: a first run, checking an exis
 | Run Motif for the first time | [Run your first agent](https://motif-agent.github.io/motif-doc/#getting-started), then [First Policy](https://motif-agent.github.io/motif-doc/#first-policy) and [First Verification](https://motif-agent.github.io/motif-doc/#first-verification) |
 | Decide how much of Motif to use | [Adopt Motif step by step](https://motif-agent.github.io/motif-doc/#adoption) |
 | Understand what Motif decides and why | [Control model and tool calls](https://motif-agent.github.io/motif-doc/#mediation), [Verify and release results](https://motif-agent.github.io/motif-doc/#verification), [Policy, permissions and principals](https://motif-agent.github.io/motif-doc/#policy), [Runtime architecture](https://motif-agent.github.io/motif-doc/#architecture) |
-| Add Motif to an existing application or framework | [Integrate Motif](https://motif-agent.github.io/motif-doc/#integration), [Connect a real model](https://motif-agent.github.io/motif-doc/#connect-model), [docs/integrations.md](https://github.com/motif-agent/motif-agent/blob/main/docs/integrations.md) |
+| Add Motif to an existing application or framework | [Integrate Motif](https://motif-agent.github.io/motif-doc/#integration), [Connect a real model](https://motif-agent.github.io/motif-doc/#connect-model), [Supported frameworks](https://motif-agent.github.io/motif-doc/#integration/frameworks) |
 | Run it in production | [Configure a production runtime](https://motif-agent.github.io/motif-doc/#production), [Record and recover tool effects](https://motif-agent.github.io/motif-doc/#effects), [Audit and trace executions](https://motif-agent.github.io/motif-doc/#audit) |
 | Find out why something failed | [Troubleshoot a run](https://motif-agent.github.io/motif-doc/#troubleshooting), [Errors and recovery](https://motif-agent.github.io/motif-doc/#errors), [Command line](https://motif-agent.github.io/motif-doc/#cli) |
 | Look up an exact signature | [Python API](https://motif-agent.github.io/motif-doc/#api), [Runtime settings and extras](https://motif-agent.github.io/motif-doc/#configuration), [Standard blocks](https://motif-agent.github.io/motif-doc/#blocks), [Packs](https://motif-agent.github.io/motif-doc/#packs) |
-| Write your own verifier, rule, audit sink, journal or pack | [Extend Motif](https://motif-agent.github.io/motif-doc/#extensions), [API stability](https://github.com/motif-agent/motif-agent/blob/main/docs/api-stability.md) |
+| Write your own verifier, rule, audit sink, journal or pack | [Extend Motif](https://motif-agent.github.io/motif-doc/#extensions), [API stability](https://motif-agent.github.io/motif-doc/#stability) |
 | Upgrade from 0.3 | [Upgrade to 0.4](https://motif-agent.github.io/motif-doc/#migration) |
 | See why a design was chosen | [Architecture decision records](https://github.com/motif-agent/motif-agent/blob/main/docs/adr/README.md) |
 

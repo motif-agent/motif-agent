@@ -1,17 +1,24 @@
 import contextlib
+import html
 import io
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-GUIDES = ("docs/recipes.md", "docs/recipes.ko.md")
-FENCE = re.compile(r"```(\w+)\n(.*?)```(?:\s*```text\n(.*?)```)?", re.DOTALL)
+GUIDES = ("guide/content/en/recipes.html", "guide/content/ko/recipes.html")
+BLOCK = '<pre class="code" data-language="{}" tabindex="0"><code>(.*?)</code></pre>'
+FENCE = re.compile(
+    rf"{BLOCK.format('(\\w+)')}(?:\s*{BLOCK.format('txt')})?",
+    re.DOTALL,
+)
 
 
 def examples(name: str) -> list[tuple[str, str | None]]:
     guide = (ROOT / name).read_text(encoding="utf-8")
     return [
-        (code, printed) for language, code, printed in FENCE.findall(guide) if language == "python"
+        (html.unescape(code) + "\n", html.unescape(printed) + "\n" if printed else None)
+        for language, code, printed in FENCE.findall(guide)
+        if language == "python"
     ]
 
 

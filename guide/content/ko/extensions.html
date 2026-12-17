@@ -11,7 +11,7 @@
 <tr><th scope="row">권한 조회</th><td><code>PrincipalDirectory</code></td><td><code>core.mediation.permission</code></td><td><code>App.secure(principals=)</code></td></tr>
 <tr><th scope="row">언어·지역·업무용 도구 배포</th><td><code>Pack</code></td><td><code>app.pack</code></td><td><code>app.include(pack)</code>와 <code>motif.packs</code> entry point</td></tr>
 </tbody></table>
-<p>모듈 경로는 <code>motif.agent</code> 아래입니다. 프로토콜은 정의한 모듈에서 import하세요. 이 모듈의 이름은 Extension 등급이라 <a href="https://github.com/motif-agent/motif-agent/blob/main/docs/api-stability.ko.md">API 안정성</a>에 적힌 대로 마이너 릴리스에서만 바뀝니다. 여기 나온 확장은 모두 애플리케이션 프로세스 안에서 그 권한으로 실행되며, Motif가 따로 격리하지 않습니다.</p>
+<p>모듈 경로는 <code>motif.agent</code> 아래입니다. 프로토콜은 정의한 모듈에서 import하세요. 이 모듈의 이름은 Extension 등급이라 <a href="#stability">API 안정성</a>에 적힌 대로 마이너 릴리스에서만 바뀝니다. 여기 나온 확장은 모두 애플리케이션 프로세스 안에서 그 권한으로 실행되며, Motif가 따로 격리하지 않습니다.</p>
 
 <h2 id="verifiers">검증기 만들기</h2>
 <p>검증기는 후보 하나에 대해 <code>refund.window</code> 같은 차원 하나를 판정합니다. 설정이 있거나 검사 방식을 선언해야 하는 검사는 클래스로 만드세요. 단순한 함수라면 <a href="#api/decorators">API 레퍼런스</a>의 <code>@app.check</code>와 <code>@verifier</code>가 더 짧습니다.</p>

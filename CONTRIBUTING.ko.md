@@ -541,8 +541,8 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
   - 팩은 코어와 그 팩만 설치한 환경에서 100% [CI]: `scripts/test_pack.py`
 - 문서 예제는 테스트가 실행합니다 [CI]:
   - README의 Quick Start
-  - `docs/recipes*.md`의 출력
-  - `docs/packs*.md`의 이름과 주석에 적은 값
+  - 가이드 레시피 페이지(`guide/content/*/recipes.html`)의 출력
+  - 가이드 팩 레퍼런스(`guide/content/*/pack-reference.html`)의 이름과 주석에 적은 값
   - 영어와 한국어 문서의 코드가 같은지
 - 속성 기반 테스트는 `hypothesis`로 씁니다. `settings(derandomize=True, database=None, deadline=None)`으로 매번 같은 입력을 돌리고 파일을 남기지 않습니다. 대상은 입력 범위가 넓고 성질로 말할 수 있는 코드입니다: JSON 왕복(`tests/core/test_core_properties.py`), 청크가 글자를 빠짐없이 덮음(`tests/blocks/test_blocks_properties.py`), 숫자 읽기(`test_ko_properties.py`), 상환표 합계(`test_finance_properties.py`).
 - 상태가 있는 코드는 `hypothesis.stateful`의 모델 테스트로 검사합니다. 단순한 파이썬 모델과 구현에 같은 호출을 보내고 매 단계 결과를 비교합니다: 저널 계약(`tests/journal_model_support.py`, 모든 저널 구현에 적용), `ManagedEffect`의 실행·재시도·중단·경합(`test_core_effect_model.py`), 앵커가 있는 상태 로그의 잘림과 변조(`test_ext_chainlog_model.py`). 신뢰할 수 없는 입력을 읽는 코드(JSON, 숫자·날짜 팩, HWPX, 인용, PII, 체인 로그)는 `*_fuzz.py`에서 임의 입력과 유효한 입력에 가까운 변형으로 문서화된 예외 외에는 나지 않는지 확인합니다. 코어 테스트는 `tests/hypothesis_support.py`의 `examples`로, 팩 테스트는 같은 고정 설정을 직접 적어 예제 수를 정합니다.
@@ -580,7 +580,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 3. `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`로 스냅샷을 갱신하고, 패키징 테스트의 팩 목록에 추가합니다.
 4. 팩이 서드파티 패키지를 쓰면 루트 `pyproject.toml`의 그 팩 extra와 `all`, dev 그룹에 적고 `uv lock`을 실행합니다(기준은 8.1절). 아래층 팩을 import하면 `[tool.motif] packs`에 적습니다.
 5. `make quality`, `uv run python scripts/test_pack.py <이름>`, `make dist-check`가 통과하는지 확인합니다. 팩은 `motif-agent`에 들어가므로 PyPI에서 할 일은 없습니다.
-6. `docs/packs.md`, `docs/packs.ko.md`, CHANGELOG에 설치와 사용 예를 적습니다.
+6. 가이드 팩 레퍼런스(`guide/content/{en,ko}/pack-reference.html`)와 CHANGELOG에 설치와 사용 예를 적습니다.
 
 ## 14. 자동 검사 전체 목록
 
@@ -600,7 +600,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `make test-core` | `pytest -q -n auto -p no:randomly tests`(코어 테스트만, 팩 제외, 커버리지 없음) |
 | `make test-sdk` | `tests/sdk`만 같은 방식으로 |
 | `make test-pack PACK=<팩>` | `scripts/test_pack.py <팩>`(배포본에 그 팩 extra만 설치해 테스트, 커버리지 100%). `PACK` 없이 부르면 팩 목록을 보이고 종료 코드 2 |
-| `make test-docs` | README Quick Start·예제, 가이드 예제 출력과 `docs/packs*.md`·`docs/recipes*.md` 테스트, `guide/generator/build.py --check`, `guide/generator/check_sources.py` |
+| `make test-docs` | README Quick Start·예제, 가이드 예제 출력과 팩 레퍼런스·레시피 페이지 테스트, `guide/generator/build.py --check`, `guide/generator/check_sources.py` |
 | `make quality` | lint + typecheck + test |
 | `make build` | `dist/`를 지우고 `uv build -o dist`(sdist를 만들고, 그 sdist에서 wheel을 빌드) |
 | `make dist-check` | build → `twine check --strict dist/*` → `check_dist.py --extras --install` |
@@ -829,9 +829,9 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 | `test_project_quick_start.py` | README 두 개의 Quick Start가 실행되고 바로 아래 출력과 같은 내용을 출력함. 두 언어의 코드가 같음 |
 | `test_project_guide_examples.py` | `guide/generator/snippets`의 예제가 영어·한국어 가이드에 `python <파일>` 바로 아래 적힌 출력과 같은 내용을 출력함. 두 언어에 적힌 출력이 같음 |
 | `test_project_readme_examples.py` | README 그림 경로가 실제 파일을 가리킴. 아키텍처 그림은 README마다 2개, script·image·foreignObject가 없는 SVG |
-| `test_project_docs_recipes.py` | `docs/recipes.md`의 예제 10개가 실행되고 적힌 출력과 같음. 두 언어가 같음 |
+| `test_project_docs_recipes.py` | 가이드 레시피 페이지의 예제 10개가 실행되고 적힌 출력과 같음. 두 언어가 같음 |
 | `test_project_adr.py` | `docs/adr/`의 기록이 템플릿의 일곱 절을 순서대로 갖고, 목록(`README.md`)에 모두 있음 |
-| `test_project_docs_packs.py` | `docs/packs*.md`의 이름이 모두 있고, 주석에 적은 값 15개가 실제 결과와 같음. 두 언어의 코드가 같음 |
+| `test_project_docs_packs.py` | 가이드 팩 레퍼런스의 이름이 모두 있고, 주석에 적은 값 33개가 실제 결과와 같음. 두 언어의 코드가 같음 |
 | `test_project_bench_recipes.py` | 레시피가 그 블록을 직접 쓴 코드와 같은 호출을 함. `json_value`의 dataclass 필드 캐시가 `MAX_CACHED_CLASSES`를 넘지 않음 |
 | `test_project_bench_verification.py` | 두 검증 벤치마크의 `failures()`가 잘못 공개·차단, 남은 작업만 실패로 보고 속도는 보지 않음 |
 | `test_project_ruff_baseline.py` | 코어의 `PLR0917`·`FBT001` 기준선 파일마다 위반 개수가 `ruff_baseline.json`과 정확히 같음(늘면 기존 예외 편승, 줄면 기록 갱신). 기록과 `per-file-ignores` 목록의 파일이 같음. `MOTIF_RUFF_BASELINE_BASE`가 있으면 그 리비전의 기록에 없는 파일·규칙 쌍이 없음 |

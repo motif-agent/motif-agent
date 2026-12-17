@@ -197,7 +197,7 @@ async def test_cycles_can_be_allowed_for_intended_recursion() -> None:
 
 async def test_local_runtime_exposes_the_same_cycle_option() -> None:
     for allowed in (False, True):
-        assert local([selfish], 5, allow_agent_cycles=allowed).allow_agent_cycles is allowed
+        assert local([selfish], 5, allow_agent_cycles=allowed)._allow_agent_cycles is allowed
 
 
 async def test_depth_beyond_the_limit_is_denied_even_when_cycles_are_allowed() -> None:

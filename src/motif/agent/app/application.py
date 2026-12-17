@@ -22,9 +22,9 @@ from motif.agent.app.posture import (
 )
 from motif.agent.app.registry import Registrar, ToolDeclaration
 from motif.agent.app.trace import development_trace, secure_trace
-from motif.agent.bridge.http import attach
 from motif.agent.core.assurance.release import ReleaseResult
 from motif.agent.core.audit import AuditSink
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.effects.journal import EffectJournal
 from motif.agent.core.mediation.permission import PrincipalDirectory
 from motif.agent.core.mediation.principal import PrincipalContext
@@ -35,6 +35,7 @@ from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.adapters import JsonFunction
 from motif.agent.sdk.execution.lifecycle import current_run
+from motif.agent.sdk.execution.providers import ProviderClients
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from motif.agent.sdk.execution.runtime import Runtime
 from motif.agent.sdk.profile import Profile
@@ -208,8 +209,7 @@ class App(Registrar):
 
     def model(self, name: str, function: JsonFunction) -> None:
         self._ensure_open("model")
-        if not (isinstance(name, str) and name):
-            raise SdkError(f"{MODULE}: model: name must be non-empty text")
+        require_nonempty_text(MODULE, "model", name, error=SdkError)
         if not iscoroutinefunction(function):
             raise SdkError(f"{MODULE}: model: '{name}' must be an async function (async def)")
         if name in self._models:
@@ -269,32 +269,14 @@ class App(Registrar):
                 models=self._models,
                 providers=list(self._providers.values()),
             )
-            runtime = build_runtime(self._settings, parts)
-            attach(runtime, self._providers)
-            self._runtime = runtime
+            self._runtime = build_runtime(self._settings, parts)
         return self._runtime
 
     async def aclose(self, *, drain_seconds: float | None = None) -> None:
-        runtime = self._runtime
-        try:
-            if runtime is not None:
-                await runtime.aclose(drain_seconds=drain_seconds)
-        except BaseException:
-            if runtime is not None and not runtime.released:
-                raise
-            await self._close_providers()
-            raise
-        await self._close_providers()
-
-    async def _close_providers(self) -> None:
-        failures: list[BaseException] = []
-        for provider in self._providers.values():
-            try:
-                await provider.aclose()
-            except Exception as error:  # noqa: BLE001 -- close every provider; the first failure is raised after
-                failures.append(error)
-        if failures:
-            raise failures[0]
+        if self._runtime is None:
+            await ProviderClients(list(self._providers.values())).aclose()
+            return
+        await self._runtime.aclose(drain_seconds=drain_seconds)
 
     def agent_app(
         self,

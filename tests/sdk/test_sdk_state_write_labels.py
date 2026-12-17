@@ -4,7 +4,7 @@ import pytest
 
 from motif.agent.core.digest import snapshot_of
 from motif.agent.core.mediation.kernel import MediationDenied, OperationKind, Route
-from motif.agent.core.mediation.labels import Classification, Destination, SecurityLabel
+from motif.agent.core.mediation.labels import ClassificationLevel, Destination, SecurityLabel
 from motif.agent.sdk import Runtime
 from motif.agent.sdk.execution.adapters import json_adapter
 from motif.agent.sdk.execution.development import declared_registry
@@ -14,8 +14,8 @@ from motif.agent.sdk.security.config import (
     SecurityConfig,
 )
 
-CONFIDENTIAL = SecurityLabel(Classification.CONFIDENTIAL)
-PUBLIC = SecurityLabel(Classification.PUBLIC)
+CONFIDENTIAL = SecurityLabel(ClassificationLevel.CONFIDENTIAL)
+PUBLIC = SecurityLabel(ClassificationLevel.PUBLIC)
 SOURCE: Route = (OperationKind.INVOKE, "hr", "read")
 NEEDS_DESTINATION = "refused unless its resource is a declared destination that clears the run"
 PUBLIC_UNLESS_DECLARED = "checked against its declared destination, or PUBLIC when undeclared"
@@ -114,6 +114,6 @@ async def test_a_confidential_run_is_refused_on_an_undeclared_route_of_every_kin
         await ctx.invoke(*SOURCE, {})
         operation = ctx._operation(kind, "elsewhere", "go", snapshot_of({}))
         with pytest.raises(MediationDenied) as denied:
-            runtime.kernel.authorize(operation)
+            runtime._kernel.authorize(operation)
     await runtime.aclose()
     assert denied.value.reason == REFUSAL_WHEN_UNDECLARED[CHECKS[kind]]

@@ -21,6 +21,9 @@ class SourceLocation:
     file: str
     line: int
 
+    def render(self) -> str:
+        return f"{self.file}:{self.line}"
+
 
 @dataclass(frozen=True)
 class NodeSpec:

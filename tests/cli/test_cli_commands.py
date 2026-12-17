@@ -484,8 +484,8 @@ def test_replay_is_refused_when_labels_protect_the_routes(
 ) -> None:
     assert run_chat(f"{recording_app}:labelled", "r4", "--replay", str(tmp_path)) == 1
     assert capsys.readouterr().err == (
-        "cli/commands.py: run: --replay: refused; the runtime enforces information labels "
-        "on adapter routes, which a replay would bypass\n"
+        "cli/commands.py: run: --replay: sdk/execution/runtime.py: replay: refused; the runtime "
+        "enforces information labels on adapter routes, which a replay would bypass\n"
     )
 
 

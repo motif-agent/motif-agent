@@ -56,7 +56,6 @@ UNITS = MappingProxyType(
 )
 SPELLINGS = tuple(sorted(UNITS, key=len, reverse=True))
 CASED = frozenset({"mg", "mm", "ml", "mL"})
-APPROXIMATE_AFTER = ("左右", "上下")
 
 
 def _unit(body: str) -> tuple[str, str] | None:
@@ -69,7 +68,7 @@ def _unit(body: str) -> tuple[str, str] | None:
 
 
 def _without_ending(body: str) -> tuple[str, bool]:
-    for word in APPROXIMATE_AFTER:
+    for word in number.APPROXIMATE_AFTER:
         if body.endswith(word):
             return body[: -len(word)].rstrip(), True
     return body, False

@@ -1,3 +1,5 @@
+from enum import StrEnum
+
 from motif.agent.core.effects.state import EffectCertainty, EffectState
 
 MODULE = "core/effects/errors.py"
@@ -47,7 +49,17 @@ class JournalUnavailable(Exception):
         return self.certainty == EffectCertainty.NOT_EXECUTED
 
 
-class RetryNotSafe(Exception): ...
+class RetryRefusal(StrEnum):
+    NO_RECORD = "no_record"
+    STATE = "state"
+    INTENT_CHANGED = "intent_changed"
+    IN_FLIGHT = "in_flight"
+
+
+class RetryNotSafe(Exception):
+    def __init__(self, message: str, *, refusal: RetryRefusal) -> None:
+        super().__init__(message)
+        self.refusal = refusal
 
 
 class DefinitelyNotExecuted(Exception): ...
@@ -65,4 +77,5 @@ __all__ = [
     "IllegalTransition",
     "JournalUnavailable",
     "RetryNotSafe",
+    "RetryRefusal",
 ]

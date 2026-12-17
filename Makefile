@@ -18,6 +18,7 @@ lint:
 	uv run python scripts/check_style.py
 	uv run python scripts/check_rules.py
 	uv run python scripts/check_shape.py
+	uv run python scripts/check_structure.py
 	uv run python scripts/check_wording.py
 	uv run python scripts/check_dead_code.py
 

@@ -49,6 +49,7 @@ from motif.agent.sdk.execution.development import declared_registry
 from motif.agent.sdk.execution.limits import RuntimeLimits
 from motif.agent.sdk.execution.parallel import run_bounded
 from motif.agent.sdk.security.signing import HmacSigner
+from waiting import park
 
 JUDGE = "judge-model"
 JUDGE_ROUTE = (OperationKind.MODEL_CALL, JUDGE, MODEL_ACTION)
@@ -123,7 +124,7 @@ def runtime_with(
             audit=audit,
         )
     if limit is not None:
-        runtime.max_parallel_verifications = limit
+        runtime._max_parallel_verifications = limit
     return runtime
 
 
@@ -256,7 +257,7 @@ async def test_an_audit_failure_during_parallel_verification_blocks_the_release(
             adapters={JUDGE_ROUTE: judge},
             audit=FailingAfter(1),
         )
-    runtime.audit._fail_closed = True
+    runtime._audit._fail_closed = True
     async with runtime.run("r") as ctx:
         result = await ctx.release({"answer": 1})
     assert result.decision is ReleaseDecision.BLOCK
@@ -290,7 +291,7 @@ async def test_run_bounded_raises_the_first_failure_and_cancels_the_rest() -> No
     async def slow() -> int:
         started.set()
         try:
-            await asyncio.sleep(10)
+            await park()
         except asyncio.CancelledError:
             cancelled.append(1)
             raise
@@ -356,7 +357,7 @@ KEY = b"k" * 32
 def signed(**changes: Any) -> Receipt:
     unsigned = Receipt(
         subject_digest="s" * 64,
-        context_digest="",
+        context_digest="context",
         verifier_id="v",
         verifier_version="1",
         dimension_id="core.a",
@@ -478,7 +479,7 @@ async def test_an_output_gate_checks_its_dimensions_together_with_the_evidence()
         async def check(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
             in_flight[0] += 1
             in_flight[1] = max(in_flight[1], in_flight[0])
-            await asyncio.sleep(0.01)
+            await asyncio.sleep(0)
             in_flight[0] -= 1
             seen.append((name, len(evidence)))
             return VerificationResult(Verdict.PASS if evidence else Verdict.UNKNOWN)
@@ -589,8 +590,8 @@ async def test_verifications_across_runs_share_the_runtime_bound() -> None:
     results = await asyncio.gather(*(one(f"r{i}") for i in range(6)))
     assert all(r.decision is ReleaseDecision.RELEASE for r in results)
     assert judge.peak == 3
-    assert runtime.verification_slots.peak == 3
-    assert runtime.verification_slots.in_flight == 0
+    assert runtime._verification_slots.peak == 3
+    assert runtime._verification_slots.in_flight == 0
     assert len(judge.calls) == 24
 
 
@@ -612,7 +613,7 @@ async def test_a_release_cancelled_while_waiting_for_a_slot_leaks_nothing() -> N
             await waiting
         judge.gate.set()
         assert (await held).decision is ReleaseDecision.RELEASE
-        assert runtime.verification_slots.in_flight == 0
+        assert runtime._verification_slots.in_flight == 0
         assert (await waiter.release({"answer": 2})).decision is ReleaseDecision.RELEASE
 
 

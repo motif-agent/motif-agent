@@ -10,7 +10,7 @@ from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.rerank import MAX_DOCUMENTS, RerankProvider, rerank
 from motif.agent.blocks.rerank.service import valid_documents
 from motif.agent.blocks.retrieve import retrieve
-from motif.agent.core.checks import is_count, require_count
+from motif.agent.core.checks import is_count, require_count, require_nonempty_text
 from motif.agent.sdk import Context, SdkError, block
 
 __all__ = ["SearchFailed", "SearchResults", "SourceFailure", "hybrid_search"]
@@ -77,8 +77,7 @@ def require_consistent_arguments(
     minimum_score: float | None,
     timeout: float | None,
 ) -> None:
-    if not isinstance(query, str) or not query.strip():
-        raise ValueError(f"{MODULE}: query: must be a non-empty string")
+    require_nonempty_text(MODULE, "query", query)
     require_count(MODULE, "limit", limit, at_least=1)
     if candidates is not None and (not is_count(candidates) or candidates < limit):
         raise ValueError(f"{MODULE}: candidates: must be at least limit")

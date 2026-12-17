@@ -24,6 +24,8 @@ TENS = MappingProxyType(
     }
 )
 HUNDRED = "hundred"
+DOZEN = "dozen"
+A_DOZEN = 12
 HALF = "half"
 A_HALF = ("a", HALF)
 HALF_HUNDRED = 50
@@ -46,6 +48,7 @@ class _Last(StrEnum):
     HALF = "half"
     FRACTION = "fraction"
     ARTICLE = "article"
+    DOZEN = "dozen"
 
 
 BEFORE_A_HALF = frozenset({_Last.ONES, _Last.TENS, _Last.ARABIC, _Last.HUNDRED, _Last.SCALE})
@@ -106,7 +109,7 @@ def _article(state: _Walk, index: int, word: str) -> str | bool:
         state.last = _Last.AND_A
         return False
     following = state.following(index)
-    if state.last != _Last.NONE or not (following == HUNDRED or following in SCALES):
+    if state.last != _Last.NONE or not (following in (HUNDRED, DOZEN) or following in SCALES):
         return f"has a misplaced {word!r}"
     state.small, state.last = Decimal(1), _Last.ARTICLE
     return False
@@ -131,6 +134,13 @@ def _hundred(state: _Walk, index: int, word: str) -> str | bool:
         return "misplaces 'hundred'"
     counted = state.small if state.last != _Last.NONE else Decimal(1)
     state.small, state.last = counted * 100, _Last.HUNDRED
+    return True
+
+
+def _dozen(state: _Walk, index: int, word: str) -> str | bool:
+    if state.last not in (_Last.ONES, _Last.ARTICLE):
+        return "misplaces 'dozen'"
+    state.small, state.last = state.small * A_DOZEN, _Last.DOZEN
     return True
 
 
@@ -164,6 +174,7 @@ STEPS: MappingProxyType[str, Step] = MappingProxyType(
         **dict.fromkeys(ONES, _ones),
         **dict.fromkeys(TENS, _tens),
         HUNDRED: _hundred,
+        DOZEN: _dozen,
         **dict.fromkeys(SCALES, _scale),
     }
 )
@@ -174,6 +185,8 @@ def walk(words: Sequence[str]) -> Walked:
     state = _Walk(words)
     longest, value = 0, Decimal(0)
     for index, word in enumerate(words):
+        if state.last == _Last.DOZEN:
+            return Walked(longest, value, "has a word after 'dozen'")
         step = STEPS.get(word, _arabic)(state, index, word)
         if isinstance(step, str):
             return Walked(longest, value, step)

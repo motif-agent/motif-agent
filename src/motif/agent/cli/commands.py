@@ -37,14 +37,15 @@ from motif.agent.devtools.trace import (
     ExecutionNotFound,
 )
 from motif.agent.ext.audit.jsonl import events_for_run
+from motif.agent.ext.extras import VIEWER_EXTRA, viewer_is_missing
 from motif.agent.ext.replay.recording import FileRecordVault, Replayer
 from motif.agent.sdk.agents.nodes import node_spec_of
+from motif.agent.sdk.errors import SdkError, install_hint
 from motif.agent.sdk.execution.runtime import Runtime
-from motif.agent.sdk.security.config import Protection, SecurityPosture
+from motif.agent.sdk.security.config import SecurityPosture
 
 MODULE = "cli/commands.py"
 VIEWER_PARTS = "motif.agent.cli._viewer"
-VIEWER_DISTRIBUTION = "motif.viewer"
 
 FAILURE = 1
 USAGE_ERROR = 2
@@ -68,11 +69,11 @@ class CliFailure(Exception): ...
 
 
 def _viewer_missing(command: str, missing: ModuleNotFoundError) -> CliUsageError:
-    if not (missing.name or "").startswith(VIEWER_DISTRIBUTION):
+    if not viewer_is_missing(missing):
         raise missing
     return CliUsageError(
         f"{MODULE}: {command}: needs motif-viewer, which is not installed; "
-        "pip install 'motif-agent[viewer]'"
+        f"{install_hint(VIEWER_EXTRA)}"
     )
 
 
@@ -291,29 +292,15 @@ def _print_result(result: Any) -> None:
     sys.stdout.write(_json_text(result))
 
 
-def _bypassed_route_protection(runtime: Runtime) -> str | None:
-    if runtime.labels_in_use:
-        return "information labels"
-    if Protection.APPROVAL in runtime.security_report().active:
-        return "approval"
-    return None
-
-
 def _replay_into(runtime: Runtime, directory: str) -> Replayer:
     if not Path(directory).is_dir():
         raise CliUsageError(f"{MODULE}: run: --replay: {directory}: directory not found")
-    protection = _bypassed_route_protection(runtime)
-    if protection is not None:
-        raise CliFailure(
-            f"{MODULE}: run: --replay: refused; the runtime enforces {protection} "
-            "on adapter routes, which a replay would bypass"
-        )
     vault = FileRecordVault(directory, wall_clock, timedelta(0), frozenset({REPLAY_READER}))
-    routes = runtime.kernel.registered_routes()
     replayer = Replayer(vault, reader=REPLAY_READER)
-    replayed = replayer.adapter()
-    for route in routes:
-        runtime.kernel.replace_adapter(route, replayed, REPLAY_ADAPTER_ID)
+    try:
+        runtime.replay_through(replayer.adapter(), REPLAY_ADAPTER_ID)
+    except SdkError as refused:
+        raise CliFailure(f"{MODULE}: run: --replay: {refused}") from refused
     return replayer
 
 
@@ -514,7 +501,7 @@ def _check(arguments: argparse.Namespace) -> int:
 def _static_reports(app: AgentApp) -> tuple[list[dict[str, Any]], bool]:
     """Each agent's static findings, and whether any is an error (a definite violation)."""
     viewer = _viewer("check --static")
-    configuration = app.runtime.analysis_configuration()
+    configuration = app.runtime.inventory().analysis
     secure = app.runtime.posture is SecurityPosture.SECURE
     reports = [
         viewer.analyze(agent, configuration, requires_release=secure) for agent in app.agents

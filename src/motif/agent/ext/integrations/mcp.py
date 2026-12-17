@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from types import TracebackType
 from typing import Any, Literal, Protocol, Self
 
-from motif.agent.core.checks import require_count
+from motif.agent.core.checks import require_count, require_nonempty_text
 from motif.agent.core.digest import canonical_json
 from motif.agent.core.effects.errors import DefinitelyNotExecuted
 from motif.agent.core.mediation.permission_value import Permission
@@ -61,6 +61,10 @@ class McpTool:
     description: str
     input_schema: Mapping[str, Any]
     call: ToolCall
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "resource", self.resource)
+        require_nonempty_text(MODULE, "action", self.action)
 
     @property
     def permission(self) -> Permission:

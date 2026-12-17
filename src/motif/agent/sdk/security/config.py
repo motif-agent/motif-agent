@@ -11,6 +11,7 @@ from typing import NoReturn
 from motif.agent.core.assurance.receipt import Diagnostic
 from motif.agent.core.assurance.registry import AssuranceRegistry, RegistryError
 from motif.agent.core.assurance.release import ReleasePolicy, dimensions_of
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.effects.errors import JournalUnavailable
 from motif.agent.core.effects.journal import EffectJournal, declares_durability, is_volatile
 from motif.agent.core.effects.memory import InMemoryJournal
@@ -449,6 +450,9 @@ class SigningPath:
     verifier: SignatureVerifier | None
     allow_symmetric: bool
     development_key: bytes = field(repr=False)
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "name", self.name)
 
     @property
     def plural(self) -> str:

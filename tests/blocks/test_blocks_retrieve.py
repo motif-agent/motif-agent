@@ -103,5 +103,7 @@ async def test_retrieve_from_an_unregistered_source_is_denied() -> None:
 
 
 def test_search_provider_needs_a_name() -> None:
-    with pytest.raises(ValueError, match="blocks/repository/search.py: name: must be non-empty"):
+    with pytest.raises(
+        ValueError, match="blocks/repository/search.py: name: must be a non-empty string"
+    ):
         SearchProvider("", Index().search)

@@ -5,7 +5,7 @@ from enum import StrEnum
 from functools import partial
 from typing import Any, Protocol, assert_never
 
-from motif.agent.core.checks import is_count, require_text
+from motif.agent.core.checks import is_count, require_nonempty_text, require_text
 from motif.agent.core.digest import digest_of_bytes
 from motif.agent.core.mediation.kernel import ExecutionGuard, Operation, Route
 from motif.agent.core.mediation.reasons import RefusalReason
@@ -27,8 +27,8 @@ from motif.agent.core.policy.codec import (
 from motif.agent.core.policy.genesis import (
     DurableStateHolder,
     DurableStateLog,
+    StateAppendFailed,
     StateLog,
-    StateLogFailed,
     StateMode,
     StatePurpose,
     check_state_arguments,
@@ -101,6 +101,9 @@ class PolicyView:
     label: str
     phase: BundlePhase
     bundle: PolicyBundle | None
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "label", self.label)
 
     def denial_reason(self, route: Route) -> str | None:
         bundle, phase = self.bundle, self.phase
@@ -244,7 +247,7 @@ class PolicyHolder(DurableStateHolder):
         record = {"type": REVOKE_RECORD, "bundle_id": bundle_id, "version": version}
         try:
             self._state.append(record, refuse_when_failed=False)
-        except StateLogFailed as error:
+        except StateAppendFailed as error:
             raise RevocationNotDurable() from error.__cause__
 
     def offer(self, bundle: PolicyBundle, approval: RelaxationApproval | None = None) -> None:

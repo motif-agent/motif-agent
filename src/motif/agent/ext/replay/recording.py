@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Protocol
 
-from motif.agent.core.checks import require_count
+from motif.agent.core.checks import require_count, require_nonempty_text
 from motif.agent.core.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
 from motif.agent.core.mediation.kernel import Adapter, Operation, Route
 from motif.agent.core.runs.clock import Clock
@@ -65,6 +65,9 @@ class Recording:
     route: RouteKey
     occurrence: int
 
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "call_id", self.call_id)
+
 
 def route_key(route: Route | RouteKey) -> RouteKey:
     kind, resource, action = route
@@ -102,6 +105,12 @@ class RecordingEntry:
     recorded_at: datetime
     route: RouteKey
     occurrence: int
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "call_id", self.call_id)
+        require_nonempty_text(MODULE, "label", self.label)
+        require_nonempty_text(MODULE, "request_digest", self.request_digest)
+        require_nonempty_text(MODULE, "outcome", self.outcome)
 
 
 class RecordingLog(Protocol):
@@ -494,6 +503,7 @@ class Recorder:
         redact: Callable[[str], str] | None = None,
     ) -> None:
         """Without ``redact`` a failed call keeps only the exception type, never its message."""
+        require_nonempty_text(MODULE, "label", label)
         self._vault = vault
         self._ledger = ledger
         self._clock = clock

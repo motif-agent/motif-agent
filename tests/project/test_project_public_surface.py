@@ -1,3 +1,4 @@
+import enum
 import importlib
 import inspect
 import json
@@ -25,6 +26,7 @@ SNAPSHOTS = {
 }
 UPDATE_VARIABLE = "MOTIF_UPDATE_PUBLIC_SURFACE"
 SKIPPED_MODULES = ("__main__",)
+MOTIF_MODULES = ("motif.agent", "motif.packs")
 
 
 def snapshots() -> dict[str, Path]:
@@ -76,6 +78,13 @@ def shape_of(target: object) -> list[str] | str:
         return "GenericAlias"
     if not callable(target):
         return type(target).__name__
+    parameters = parameters_of(target)
+    if isinstance(target, type):
+        return [*parameters, *members_of(target)] if isinstance(parameters, list) else parameters
+    return parameters
+
+
+def parameters_of(target: Any) -> list[str] | str:
     try:
         signature = inspect.signature(target)
     except (TypeError, ValueError):
@@ -85,6 +94,31 @@ def shape_of(target: object) -> list[str] | str:
         + ("=" if parameter.default is not inspect.Parameter.empty else "")
         for parameter in signature.parameters.values()
     ]
+
+
+def member_kind(owner: type, name: str, declared: object) -> str:
+    if isinstance(declared, property):
+        return "property"
+    if isinstance(declared, (classmethod, staticmethod)):
+        kind = type(declared).__name__
+        return f"{kind}({','.join(parameters_of(getattr(owner, name)))})"
+    if inspect.isfunction(declared):
+        return f"method({','.join(parameters_of(declared))})"
+    if isinstance(owner, type) and issubclass(owner, enum.Enum) and name in owner.__members__:
+        return "member"
+    return type(declared).__name__
+
+
+def members_of(cls: type) -> list[str]:
+    """Each public attribute a motif class declares or inherits from another motif class."""
+    found: dict[str, str] = {}
+    for owner in reversed(cls.__mro__):
+        if not owner.__module__.startswith(MOTIF_MODULES):
+            continue
+        for name, declared in vars(owner).items():
+            if not name.startswith("_"):
+                found[name] = member_kind(owner, name, declared)
+    return [f".{name}:{kind}" for name, kind in sorted(found.items())]
 
 
 def surface_of(module: Any) -> dict[str, list[str] | str]:

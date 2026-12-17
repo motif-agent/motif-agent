@@ -1,9 +1,9 @@
-import asyncio
 from collections.abc import Mapping
 from typing import Any
 
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
+from waiting import park
 
 FAQ = (
     Document("refund", "Unused items can be refunded within 14 days of delivery."),
@@ -19,9 +19,9 @@ def failing_source(name: str, error: BaseException) -> SearchProvider:
     return SearchProvider(name, search)
 
 
-def slow_source(name: str, seconds: float) -> SearchProvider:
+def slow_source(name: str) -> SearchProvider:
     async def search(request: SearchRequest) -> Mapping[str, Any]:
-        await asyncio.sleep(seconds)
+        await park()
         return {"documents": []}
 
     return SearchProvider(name, search)

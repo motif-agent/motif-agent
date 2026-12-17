@@ -117,8 +117,7 @@ def test_the_core_offers_each_pack_as_an_extra_of_its_own_dependencies() -> None
     assert meta["entry-points"] == {
         "motif.packs": {p.name: f"motif.packs.{p.name}:pack" for p in PACKS}
     }
-    assert "workspace" not in PROJECT["tool"]["uv"]
-    assert set(PROJECT["tool"]["uv"]["sources"]) == {"motif-viewer"}
+    assert "uv" not in PROJECT["tool"], "every dependency comes from the package index"
 
 
 def test_the_distribution_has_no_required_dependency_and_offers_the_viewer() -> None:

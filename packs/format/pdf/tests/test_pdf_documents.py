@@ -461,7 +461,7 @@ def test_the_parser_is_a_document_parser_provider() -> None:
     assert PdfParser.media_types == MEDIA_TYPES == frozenset({PDF})
     with pytest.raises(ValueError, match="^packs/pdf/_reader.py: password: must be text"):
         PdfParser(password=NOT_TEXT)
-    with pytest.raises(ValueError, match="^packs/pdf/parser.py: name: must be non-empty"):
+    with pytest.raises(ValueError, match="^packs/pdf/parser.py: name: must be a non-empty string"):
         PdfParser("")
 
 

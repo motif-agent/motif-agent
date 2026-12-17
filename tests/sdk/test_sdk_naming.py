@@ -51,7 +51,7 @@ def test_only_approved_verbs_are_actions() -> None:
 def test_empty_names_are_refused() -> None:
     with pytest.raises(SdkError, match=r"^sdk/naming.py: name: give at least one part"):
         join_name()
-    with pytest.raises(SdkError, match=r"^sdk/naming.py: wire name: '' must be non-empty"):
+    with pytest.raises(SdkError, match=r"^sdk/naming.py: wire name: must be a non-empty string"):
         decode("")
-    with pytest.raises(SdkError, match=r"^sdk/naming.py: name: None must be non-empty"):
+    with pytest.raises(SdkError, match=r"^sdk/naming.py: name: must be a non-empty string"):
         split_name(None)

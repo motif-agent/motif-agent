@@ -5,6 +5,8 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Protocol, runtime_checkable
 
+from motif.agent.core.checks import require_nonempty_text
+
 MODULE = "core/audit.py"
 
 AUDIT_SCHEMA_VERSION = "1"
@@ -56,6 +58,8 @@ class AuditEvent:
     schema_version: str = AUDIT_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "event_id", self.event_id)
+        require_nonempty_text(MODULE, "run_id", self.run_id)
         if self.timestamp.tzinfo is None:
             raise AuditRecordInvalid(f"{MODULE}: timestamp: must be timezone aware")
         if any(not isinstance(v, str) for v in self.attributes.values()):
@@ -115,9 +119,7 @@ def _optional_text(record: Mapping[str, Any], name: str) -> str | None:
 
 def _required_text(record: Mapping[str, Any], name: str) -> str:
     value = record.get(name)
-    if not isinstance(value, str) or not value:
-        raise AuditRecordInvalid(f"{MODULE}: {name}: must be a non-empty str")
-    return value
+    return require_nonempty_text(MODULE, name, value, error=AuditRecordInvalid)
 
 
 def audit_event_from_record(record: Mapping[str, Any]) -> AuditEvent:

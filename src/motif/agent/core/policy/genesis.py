@@ -100,7 +100,7 @@ def _restore(log: StateLog, purpose: StatePurpose, expected_log_id: str | None) 
     return OpenedState(log_id, records[1:])
 
 
-class StateLogFailed(Exception): ...
+class StateAppendFailed(Exception): ...
 
 
 def check_state_arguments(
@@ -151,12 +151,12 @@ class DurableStateLog:
 
     def append(self, record: Mapping[str, Any], *, refuse_when_failed: bool = True) -> None:
         if refuse_when_failed and self._failed:
-            raise StateLogFailed from OSError(self._failed_earlier_message)
+            raise StateAppendFailed from OSError(self._failed_earlier_message)
         try:
             self._log.append(record)
         except Exception as error:
             self._failed = True
-            raise StateLogFailed from error
+            raise StateAppendFailed from error
         except BaseException:
             self._failed = True
             raise
@@ -188,7 +188,7 @@ class DurableStateHolder:
             return
         try:
             self._state.append(record)
-        except StateLogFailed as error:
+        except StateAppendFailed as error:
             raise self._state.unavailable() from error.__cause__
 
 
@@ -197,7 +197,7 @@ __all__ = [
     "DurableStateLog",
     "GenesisInvalid",
     "StateLog",
-    "StateLogFailed",
+    "StateAppendFailed",
     "StateMode",
     "StatePurpose",
     "check_state_arguments",

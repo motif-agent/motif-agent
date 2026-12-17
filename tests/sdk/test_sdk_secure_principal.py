@@ -152,7 +152,7 @@ async def test_a_new_policy_bundle_reverifies_instead_of_trusting_older_receipts
                 ),
             )
         )
-        assert runtime.authority.standing_of(first) is ReceiptState.POLICY_MISMATCH
+        assert runtime._authority.standing_of(first) is ReceiptState.POLICY_MISMATCH
         result = await ctx.release({"a": 1})
     assert result.decision is ReleaseDecision.RELEASE
     assert len(calls) == 2

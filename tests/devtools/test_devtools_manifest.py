@@ -714,7 +714,7 @@ def test_a_missing_release_policy_is_an_error(
     basis: ReleaseBasis,
     detail: str,
 ) -> None:
-    monkeypatch.setattr(Runtime, "release_basis", lambda self: basis)
+    monkeypatch.setattr(Runtime, "_release_basis", lambda self: basis)
     manifest = manifest_of(chat.build())
     assert manifest["policy"]["required_dimensions"] == []
     assert diagnostics(manifest, "release_policy_unavailable") == [

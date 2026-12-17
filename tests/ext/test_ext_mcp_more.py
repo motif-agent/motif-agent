@@ -239,7 +239,7 @@ class ListeningSession(FakeSession):
 async def wait_for(condition: Any) -> None:
     async with asyncio.timeout(5):
         while not condition():
-            await asyncio.sleep(0.001)
+            await asyncio.sleep(0)
 
 
 async def test_follow_tool_changes_refreshes_on_push_and_poll(

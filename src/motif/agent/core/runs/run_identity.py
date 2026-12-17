@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Self, cast
 
-from motif.agent.core.checks import is_count
+from motif.agent.core.checks import is_count, is_nonempty_text
 
 MODULE = "core/runs/run_identity.py"
 
@@ -39,7 +39,7 @@ class ExternalRunId:
     external_id: str
 
     def __post_init__(self) -> None:
-        if not isinstance(self.external_id, str) or not self.external_id:
+        if not is_nonempty_text(self.external_id):
             raise _fail("external_id", "must be a non-empty string")
         if self.started_at.tzinfo is None:
             raise _fail("started_at", "must be time-zone-aware")
@@ -148,7 +148,7 @@ class RunAdmissionRefused(Exception):
         self.detail = detail
 
 
-class RunScope:
+class AdmittedRun:
     __slots__ = ("key", "identity", "suspended", "_state")
 
     def __init__(self, key: str, identity: RunIdentity) -> None:
@@ -173,7 +173,7 @@ class RunScope:
 
 class OpenRuns:
     def __init__(self) -> None:
-        self._scopes: dict[str, RunScope] = {}
+        self._scopes: dict[str, AdmittedRun] = {}
         self._suspended = 0
         self._lock = threading.RLock()
 
@@ -184,7 +184,7 @@ class OpenRuns:
         max_open: int,
         max_suspended: int,
         resumes_suspended: bool = False,
-    ) -> RunScope:
+    ) -> AdmittedRun:
         with self._lock:
             external_id = identity.external.external_id
             same = [s for s in self._scopes.values() if _external_of(s) == external_id]
@@ -210,11 +210,11 @@ class OpenRuns:
                 )
             for scope in same:
                 self._remove(scope.key)
-            scope = RunScope(identity.key, identity)
+            scope = AdmittedRun(identity.key, identity)
             self._scopes[identity.key] = scope
             return scope
 
-    def scope(self, key: str) -> RunScope:
+    def scope(self, key: str) -> AdmittedRun:
         with self._lock:
             found = self._scopes.get(key)
             if found is not None:
@@ -230,7 +230,7 @@ class OpenRuns:
             scope = self._scopes.get(key)
             return scope is not None and not scope.suspended
 
-    def peek(self, key: str) -> RunScope | None:
+    def peek(self, key: str) -> AdmittedRun | None:
         with self._lock:
             return self._scopes.get(key)
 
@@ -264,7 +264,7 @@ class OpenRuns:
             self._suspended -= 1
 
 
-def _external_of(scope: RunScope) -> str:
+def _external_of(scope: AdmittedRun) -> str:
     return scope.identity.external.external_id
 
 
@@ -278,7 +278,7 @@ __all__ = [
     "RunAdmissionRefused",
     "RunIdentity",
     "RunNotOpen",
-    "RunScope",
+    "AdmittedRun",
     "RunSequence",
     "SUSPENDED_CAPACITY_EXCEEDED",
 ]

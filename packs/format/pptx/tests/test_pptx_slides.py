@@ -160,7 +160,7 @@ def test_the_parser_is_a_document_parser_provider() -> None:
     assert repr(parser) == "PptxParser(name='pptx', notes=False)"
     assert PptxParser(notes=True).notes
     assert MEDIA in MEDIA_TYPES and PptxParser.media_types == MEDIA_TYPES
-    with pytest.raises(ValueError, match="name: must be non-empty"):
+    with pytest.raises(ValueError, match="name: must be a non-empty string"):
         PptxParser("")
 
 

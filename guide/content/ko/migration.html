@@ -46,7 +46,8 @@
 <tr><th scope="row">파일</th><td>감사 로그, span 파일, 저널, 원장, 상태 로그, 앵커, 녹화는 호출자가 소유한 일반 파일에만 쓰고 심볼릭 링크를 따라가지 않습니다.</td><td>경로가 실제 파일을 가리키게 하고 서비스를 파일 소유자로 실행하세요.</td></tr>
 <tr><th scope="row">OpenTelemetry</th><td><code>OtelBridge</code>는 <code>capture_bodies=True</code>가 아니면 인자, 결과, 본문을 기록하지 않고, 켜도 자격 증명으로 보이는 이름의 값을 가립니다.</td><td>데이터를 저장해도 되는 곳에서만 켜세요.</td></tr>
 <tr><th scope="row">명령줄</th><td><code>run --json</code>은 <code>--agent</code>와 <code>--input</code>을 거부합니다. NaN이나 Infinity가 든 결과는 종료 코드 1입니다. <code>motif-viewer</code> 없이 앱을 불러오는 명령은 종료 코드 2입니다.</td><td><a href="#cli/exit">종료 코드</a>를 보세요.</td></tr>
-<tr><th scope="row">실험 백엔드</th><td><code>JournaledBackend</code>는 <code>ExperimentalWarning</code>을 내고 <code>MOTIF_ENV=production</code>에서 시작하지 않습니다.</td><td>위험을 받아들이면 <code>allow_experimental=True</code>를 주세요.</td></tr>
+<tr><th scope="row">저널 백엔드</th><td><code>recover_interrupted</code>가 없어졌고, 실행 기록을 <code>FileRunStore</code>로 디스크에 둘 수 있습니다.</td><td><code>await backend.arecover_interrupted()</code>를 부르세요.</td></tr>
+<tr><th scope="row">Runtime</th><td><code>effects</code>, <code>gate</code> 같은 부품 속성과 실행 내부 메서드는 내부용입니다. HTTP 제공자는 런타임을 만들 때 넘깁니다.</td><td><code>App</code>이나 변경 기록이 적은 멤버를 쓰고, <code>Runtime.local</code>에 <code>providers=</code>를 주세요.</td></tr>
 <tr><th scope="row">팩</th><td>여러 숫자·날짜·기간·수량 읽기가 전에 잘못 읽던 입력(어림 기간, 섞인 상대 날짜 등)을 거부합니다.</td><td>변경 기록에 적힌 팩에서 <code>ValueError</code>나 <code>None</code>을 처리하세요.</td></tr>
 </tbody></table>
 

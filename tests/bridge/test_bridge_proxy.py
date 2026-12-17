@@ -437,7 +437,7 @@ async def test_shutdown_cancels_a_request_still_waiting_on_upstream() -> None:
 @pytest.mark.parametrize(
     ("options", "message"),
     [
-        ({"api_key": ""}, "api_key: must be non-empty"),
+        ({"api_key": ""}, "api_key: must be a non-empty string"),
         ({"read_timeout": -1}, "read_timeout: must be positive"),
         ({"max_connections": 0}, "max_connections: must be at least 1"),
         ({"upstream": "api.anthropic.com"}, "upstream: must be an absolute http"),

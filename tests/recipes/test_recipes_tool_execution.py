@@ -274,7 +274,7 @@ async def test_an_unregistered_tool_route_is_denied() -> None:
     ("name", "effect_id", "arguments", "message"),
     [
         ("delete", "e", {}, "name: 'delete' is not one of the offered tools"),
-        ("lookup", "", {"order_id": "x"}, "effect_id: must be a non-empty string when given"),
+        ("lookup", "", {"order_id": "x"}, "effect_id: must be a non-empty string"),
         ("lookup", "e", ["x"], "arguments: must be a mapping"),
     ],
 )

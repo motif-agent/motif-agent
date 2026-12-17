@@ -116,7 +116,7 @@ class FailsTheRunEnd:
 async def test_a_run_cancelled_while_its_end_is_written_is_suspended_when_the_write_fails() -> None:
     sink = FailsTheRunEnd()
     runtime = Runtime.development(audit=sink)
-    runtime.audit._fail_closed = True
+    runtime._audit._fail_closed = True
 
     async def body() -> None:
         async with runtime.run("r1"):
@@ -146,7 +146,7 @@ async def test_a_backend_run_opens_and_closes_like_a_runtime_run() -> None:
         inside.append(current_run() is not None)
         return {"ok": 1}
 
-    runtime.add_run_closer(closer)
+    runtime._runs.add_closer(closer)
     agents = AgentRegistry()
     agents.register("a", agent)
     async with runtime.run("plain"):

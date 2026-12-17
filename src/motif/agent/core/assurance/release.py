@@ -407,10 +407,10 @@ class _Evaluation:
         decision = ReleaseDecision.REVISE if revisable else ReleaseDecision.BLOCK
         return _Unmet(decision, _ReasonKind.FAILED, dimension, self._diagnostics_in(failed))
 
-    def _diagnostics_in(self, failed: list[Receipt]) -> tuple[Diagnostic, ...]:
+    def _diagnostics_in(self, receipts: list[Receipt]) -> tuple[Diagnostic, ...]:
         if self._diagnostics is None:
             return ()
-        ordered = sorted(failed, key=lambda r: (r.verifier_identity, r.tag))
+        ordered = sorted(receipts, key=lambda r: (r.verifier_identity, r.tag))
         found: dict[Diagnostic, None] = {}
         for receipt in ordered:
             try:
@@ -446,8 +446,14 @@ class _Evaluation:
         if not matching:
             return _Unmet(ReleaseDecision.BLOCK, _ReasonKind.SUBJECT_MISMATCH, dimension)
         escalate_undecided = dimension in self._policy.human_review_dimensions
-        if self._standing_in(dimension, Verdict.UNKNOWN):
-            return self._shortfall(dimension, escalate=escalate_undecided, kind=_ReasonKind.UNKNOWN)
+        undecided = self._standing_in(dimension, Verdict.UNKNOWN)
+        if undecided:
+            return self._shortfall(
+                dimension,
+                escalate=escalate_undecided,
+                kind=_ReasonKind.UNKNOWN,
+                diagnostics=self._diagnostics_in(undecided),
+            )
         valid = self._valid_in(dimension)
         if not valid:
             states = sorted({str(self._state_of(r)) for r in matching})
@@ -475,10 +481,19 @@ class _Evaluation:
             return True
         return self._authority.ignores_evidence(receipt)
 
-    def _shortfall(self, dimension: str, *, escalate: bool, kind: _ReasonKind) -> _Unmet:
+    def _shortfall(
+        self,
+        dimension: str,
+        *,
+        escalate: bool,
+        kind: _ReasonKind,
+        diagnostics: tuple[Diagnostic, ...] = (),
+    ) -> _Unmet:
         if escalate:
-            return _Unmet(ReleaseDecision.HUMAN_REVIEW, _ReasonKind.HUMAN_REVIEW, dimension)
-        return _Unmet(ReleaseDecision.ABSTAIN, kind, dimension)
+            return _Unmet(
+                ReleaseDecision.HUMAN_REVIEW, _ReasonKind.HUMAN_REVIEW, dimension, diagnostics
+            )
+        return _Unmet(ReleaseDecision.ABSTAIN, kind, dimension, diagnostics)
 
     def _meets_attributes(self, receipt: Receipt, requirement: Requirement) -> bool:
         if receipt.method not in requirement.methods:

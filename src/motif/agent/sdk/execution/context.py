@@ -24,8 +24,9 @@ from motif.agent.core.assurance.release import (
     ReleaseResult,
 )
 from motif.agent.core.audit import AuditEventType
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.digest import Snapshot, exact_json, snapshot_of
-from motif.agent.core.effects.errors import RetryNotSafe
+from motif.agent.core.effects.errors import RetryNotSafe, RetryRefusal
 from motif.agent.core.effects.ids import RESERVED_EFFECT_PREFIXES, EffectIds, GeneratedEffectId
 from motif.agent.core.effects.outcome import EffectOutcome
 from motif.agent.core.effects.state import EffectState
@@ -87,6 +88,20 @@ MAX_BLOCK_ANNOTATIONS = 8
 RESERVED_ANNOTATIONS = frozenset({"role"})
 NODE_SCOPE_DENIAL = "node_scope"
 EFFECT_RETRY_ATTRIBUTE = "effect_retry"
+RETRY_REFUSAL_REASONS: Mapping[RetryRefusal, str] = MappingProxyType(
+    {
+        RetryRefusal.NO_RECORD: "it has no record; start it with ctx.call",
+        RetryRefusal.STATE: (
+            "a retry needs state failed, or state unknown with recovery idempotent_key; "
+            "settle an unknown effect with runtime.resolve_effect"
+        ),
+        RetryRefusal.INTENT_CHANGED: (
+            "the route or value differs from the recorded intent; retry with the same "
+            "route and arguments"
+        ),
+        RetryRefusal.IN_FLIGHT: "it may still be in flight until its dispatch deadline",
+    }
+)
 
 
 class EffectAuditWriteFailed(AuditWriteFailed, EffectError):
@@ -195,7 +210,7 @@ class Context:
         self, runtime: "Runtime", identity: RunIdentity, principal: PrincipalContext
     ) -> None:
         self._runtime = runtime
-        self._run = RunScope(identity, principal, max_release_records=runtime.max_release_records)
+        self._run = RunScope(identity, principal, max_release_records=runtime._max_release_records)
         self._receipts: list[Receipt] = []
         self._scope_operation_id: str | None = None
         self._node_id: str | None = None
@@ -203,7 +218,7 @@ class Context:
         self._agent_node_id: str | None = None
         self._annotations: dict[str, str] | None = None
         self._call_scopes: tuple[frozenset[Route], ...] = ()
-        self._invocation = InvocationScope(releases=ReleaseLedger(runtime.max_release_records))
+        self._invocation = InvocationScope(releases=ReleaseLedger(runtime._max_release_records))
         self._isolated = False
         self._nested = False
 
@@ -226,7 +241,7 @@ class Context:
         sequences = self._run.effect_ids
         found = sequences.get(label)
         if found is None:
-            run_key = self._run.identity.key if self._runtime.effect_journal_volatile else None
+            run_key = self._run.identity.key if self._runtime._effect_journal_volatile else None
             found = sequences.setdefault(label, EffectIds(self.run_id, label, run_key=run_key))
         return found
 
@@ -247,8 +262,7 @@ class Context:
         return self._agent_id
 
     def scoped(self, operation_id: str, *, node_id: str | None = None) -> Self:
-        if not operation_id:
-            raise SdkError(f"{MODULE}: scoped: operation_id must be non-empty")
+        require_nonempty_text(MODULE, "scoped: operation_id", operation_id, error=SdkError)
         child = copy.copy(self)
         child._scope_operation_id = operation_id
         if node_id is not None:
@@ -256,7 +270,7 @@ class Context:
         return child
 
     def _observe_result(self, kind: ResultKind, value: Any, **fields: Any) -> None:
-        for observer in self._runtime.result_observers:
+        for observer in self._runtime._result_observers:
             try:
                 observation = ResultObservation(
                     kind,
@@ -296,11 +310,11 @@ class Context:
 
     def _enter_invocation(self, scope: InvocationScope | None = None) -> Self:
         child = copy.copy(self)
-        isolated = self._runtime.policy_scope == "agent"
+        isolated = self._runtime._policy_scope == "agent"
         child._nested = isolated and self._isolated
         child._isolated = isolated
         child._invocation = scope or InvocationScope(
-            releases=ReleaseLedger(self._runtime.max_release_records)
+            releases=ReleaseLedger(self._runtime._max_release_records)
         )
         child._receipts = list(self._receipts)
         return child
@@ -342,7 +356,7 @@ class Context:
         operation = self._operation(
             OperationKind.INVOKE, permission.resource, permission.action, snapshot_of(None)
         )
-        denial = self._runtime.permission_denial(operation)
+        denial = self._runtime._permission_denial(operation)
         if denial is None:
             return
         await self._audit(
@@ -360,7 +374,7 @@ class Context:
         return child
 
     def _trace_scope(self, unit_id: str | None = None) -> AbstractContextManager[None]:
-        return self._runtime.audit.trace_scope(self.run_id, unit_id or self.run_id)
+        return self._runtime._audit.trace_scope(self.run_id, unit_id or self.run_id)
 
     async def _audit(self, event_type: AuditEventType, **fields: Any) -> None:
         if event_type is not AuditEventType.RUN_STARTED:
@@ -369,7 +383,7 @@ class Context:
             **(fields.get("attributes") or {}),
             RUN_IDENTITY_ATTRIBUTE: self._run.identity.trail_text,
         }
-        await self._runtime.audit.aemit(
+        await self._runtime._audit.aemit(
             event_type,
             self.run_id,
             agent_id=self._agent_id,
@@ -413,11 +427,11 @@ class Context:
                 await self._audit(AuditEventType.RUN_COMPLETED, decision=_run_decision(output))
         except AuditWriteFailed:
             lifecycle.end(recorded=False)
-            self._runtime.end_run(self._run.identity.key, recorded=False)
+            self._runtime._end_run(self._run.identity.key, recorded=False)
             self._release_run_references()
             raise
         lifecycle.end(recorded=True)
-        self._runtime.end_run(self._run.identity.key, recorded=True)
+        self._runtime._end_run(self._run.identity.key, recorded=True)
         self._release_run_references()
 
     def _release_run_references(self) -> None:
@@ -548,12 +562,17 @@ class Context:
         self, resource: str, action: str, value: Any, *, effect_id: str | None = None
     ) -> EffectOutcome:
         """Without ``effect_id``, the registered tool of the route names the effect by its key."""
-        if effect_id is None:
-            effect_id = self._declared_effect_id(resource, action, value)
+        value, effect_id = self._call_request(resource, action, value, effect_id)
+        return await self._call_requested(resource, action, value, effect_id)
+
+    async def _call_requested(
+        self, resource: str, action: str, value: Any, effect_id: str
+    ) -> EffectOutcome:
+        """Dispatch a call whose value and effect id ``_call_request`` already settled."""
         effect_id = accepted_effect_id(MODULE, effect_id)
         payload = snapshot_of(value)
         operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
-        effects = self._runtime.effects
+        effects = self._runtime._effects
 
         async def dispatch() -> EffectOutcome:
             self._require_in_scope(operation)
@@ -561,23 +580,48 @@ class Context:
 
         return await self._audited_effect(operation, effect_id, dispatch)
 
-    def _declared_effect_id(self, resource: str, action: str, value: Any) -> str:
-        for registered in self._runtime.components.registered:
-            if registered.route[1:] == (resource, action) and isinstance(value, dict):
-                return tool_effect_id(self, registered, (), value, module=MODULE)
-        raise SdkError(
-            f"{MODULE}: call: {resource}.{action} is not a registered tool called with its "
-            "arguments; pass effect_id="
-        )
+    def _call_request(
+        self, resource: str, action: str, value: Any, effect_id: str | None
+    ) -> tuple[Any, str]:
+        """The recorded value and effect id of a call; every call path goes through here."""
+        registered = self._registered_tool(resource, action)
+        if registered is not None:
+            value = self._tool_arguments(registered, value)
+            if effect_id is None:
+                effect_id = tool_effect_id(self, registered, value, module=MODULE)
+        if effect_id is None:
+            raise SdkError(
+                f"{MODULE}: call: {resource}.{action} is not a registered tool; pass effect_id="
+            )
+        accepted_effect_id(MODULE, effect_id)
+        return value, effect_id
+
+    def _registered_tool(self, resource: str, action: str) -> "Registered[..., Any] | None":
+        for registered in self._runtime._components.registered:
+            if registered.route[1:] == (resource, action):
+                return registered
+        return None
+
+    def _tool_arguments(self, registered: "Registered[..., Any]", value: Any) -> dict[str, Any]:
+        if not isinstance(value, Mapping):
+            _, resource, action = registered.route
+            raise SdkError(
+                f"{MODULE}: call: {resource}.{action} is a registered tool; pass its arguments "
+                "as a dict by parameter name"
+            )
+        return registered.arguments((), value, module=MODULE)
 
     @leased
     async def retry(
         self, resource: str, action: str, value: Any, *, effect_id: str
     ) -> EffectOutcome:
         effect_id = _retried_effect_id(effect_id)
+        registered = self._registered_tool(resource, action)
+        if registered is not None:
+            value = self._tool_arguments(registered, value)
         payload = snapshot_of(value)
         operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
-        effects = self._runtime.effects
+        effects = self._runtime._effects
 
         async def redispatch() -> EffectOutcome:
             self._require_in_scope(operation)
@@ -592,11 +636,9 @@ class Context:
                 return await effects.retry(operation, payload, effect_id=journal_id)
             except RetryNotSafe as refused:
                 raise EffectIdConflict(
-                    f"{MODULE}: retry: effect '{effect_id}' in state "
-                    f"{state.value} (certainty: {slot.certainty.value}) is not safe to retry: "
-                    "a retry needs state failed, or state unknown with recovery "
-                    "idempotent_key after its dispatch deadline, and the same route and "
-                    "value; settle an unknown effect with runtime.resolve_effect",
+                    f"{MODULE}: retry: effect '{effect_id}' in state {state.value} "
+                    f"(certainty: {slot.certainty.value}) is not safe to retry: "
+                    f"{RETRY_REFUSAL_REASONS[refused.refusal]}",
                     effect_id=effect_id,
                     state=state,
                     certainty=slot.certainty.value,
@@ -626,7 +668,7 @@ class Context:
         if retried:
             attributes[EFFECT_RETRY_ATTRIBUTE] = "true"
         self._run.effects_reached.add(effect_id)
-        with self._runtime.audit.operation(self._operation_audit(operation)) as unit:
+        with self._runtime._audit.operation(self._operation_audit(operation)) as unit:
             try:
                 outcome = await dispatch()
             except MediationDenied as denial:
@@ -675,9 +717,9 @@ class Context:
             )
         payload = snapshot_of(value)
         operation = self._operation(kind, resource, action, payload)
-        kernel = self._runtime.kernel
+        kernel = self._runtime._kernel
         await self._open_run()
-        with self._runtime.audit.operation(self._operation_audit(operation)):
+        with self._runtime._audit.operation(self._operation_audit(operation)):
             try:
                 self._require_in_scope(operation)
                 permit = kernel.authorize(operation)
@@ -734,7 +776,7 @@ class Context:
         codes = tuple(
             diagnostic.code
             for receipt in receipts
-            for diagnostic in self._runtime.diagnostics_of(receipt)
+            for diagnostic in self._runtime._diagnostics_of(receipt)
         )
         return combine_verdicts([receipt.verdict for receipt in receipts]), codes
 
@@ -766,7 +808,7 @@ class Context:
         try:
             judgement = await judge_release(self, subject, evidence_snapshots)
             judged = judgement.result
-            unenforced = not self._runtime.release_enforced and is_shortfall(judged)
+            unenforced = not self._runtime._release_enforced and is_shortfall(judged)
             policy = judgement.basis.policy
             required = () if policy is None else sorted(policy.referenced_dimensions)
             attributes = {"required_dimensions": ",".join(required)}
@@ -809,28 +851,28 @@ class Context:
 
     @_active
     def read(self, label: SecurityLabel) -> None:
-        self._runtime.require_labels()
-        self._runtime.tracker.observe(self._run.key, label)
+        self._runtime._require_labels()
+        self._runtime._tracker.observe(self._run.key, label)
 
     @_active
     def label(self, value: Any, label: SecurityLabel) -> SignedLabel:
-        return self._runtime.issue_label(self._run.key, snapshot_of(value), label)
+        return self._runtime._issue_label(self._run.key, snapshot_of(value), label)
 
     @_active
     def read_signed(self, value: Any, signed: SignedLabel) -> None:
-        self._runtime.require_labels()
-        label = self._runtime.labels.admit(signed, self._run.key, snapshot_of(value).digest)
-        self._runtime.tracker.observe(self._run.key, label)
+        self._runtime._require_labels()
+        label = self._runtime._labels.admit(signed, self._run.key, snapshot_of(value).digest)
+        self._runtime._tracker.observe(self._run.key, label)
 
     @_active
     def declassify(self, declassifier_id: str, value: Any) -> Any:
-        self._runtime.require_labels()
-        input_label = self._runtime.tracker.current(self._run.key)
-        declassifier = self._runtime.labels.declassifier_for(declassifier_id, input_label)
+        self._runtime._require_labels()
+        input_label = self._runtime._tracker.current(self._run.key)
+        declassifier = self._runtime._labels.declassifier_for(declassifier_id, input_label)
         if declassifier.transform is None:
             raise LabelError(f"{MODULE}: declassifier: '{declassifier_id}' has no transform")
         output = declassifier.transform(value)
-        self._runtime.issue_declassification(
+        self._runtime._issue_declassification(
             self._run.key, declassifier_id, input_label, snapshot_of(output)
         )
         return output

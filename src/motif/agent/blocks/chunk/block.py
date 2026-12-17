@@ -1,6 +1,7 @@
 from motif.agent.blocks.chunk.service import chunks_of, require_sizes
 from motif.agent.blocks.document.service import ParsedDocument
 from motif.agent.blocks.repository.search import Document
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/chunk/block.py"
@@ -8,8 +9,7 @@ MODULE = "blocks/chunk/block.py"
 
 def identity_of(document: str | Document | ParsedDocument, document_id: str | None) -> str:
     if document_id is not None:
-        if not isinstance(document_id, str) or not document_id:
-            raise ValueError(f"{MODULE}: document_id: must be a non-empty string")
+        require_nonempty_text(MODULE, "document_id", document_id)
         return document_id
     if isinstance(document, Document):
         return document.id

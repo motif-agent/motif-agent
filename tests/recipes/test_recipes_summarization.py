@@ -79,7 +79,7 @@ async def test_parts_are_summarized_with_bounded_concurrency() -> None:
         nonlocal in_flight, peak
         in_flight += 1
         peak = max(peak, in_flight)
-        await asyncio.sleep(0.002)
+        await asyncio.sleep(0)
         in_flight -= 1
         return {"text": "s"}
 

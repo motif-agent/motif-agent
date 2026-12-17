@@ -15,7 +15,6 @@ from motif.agent.core.effects.ids import (
 )
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution._internals import run_scope_of, runtime_of
 from motif.agent.sdk.security.config import EffectKeyRequired
 
 if TYPE_CHECKING:
@@ -125,8 +124,7 @@ def _key_of(module: str, label: str, tool_key: ToolKey, arguments: dict[str, Any
 def tool_effect_id(  # noqa: MOT104 -- KeyScope is a public Literal that mypy checks
     ctx: "Context",
     registered: "Registered[..., Any]",
-    args: tuple[Any, ...],
-    kwargs: Mapping[str, Any],
+    arguments: Mapping[str, Any],
     *,
     module: str,
 ) -> str:
@@ -139,16 +137,14 @@ def tool_effect_id(  # noqa: MOT104 -- KeyScope is a public Literal that mypy ch
     if tool_key.scope == "explicit":
         raise SdkError(f"{module}: tool: {label}: key_scope 'explicit' needs effect_id=")
     if tool_key.scope == "call":
-        prefix = call_effect_prefix(run_scope_of(ctx).identity.key)
+        prefix = call_effect_prefix(ctx._run.identity.key)
         token = secrets.token_hex(CALL_TOKEN_BYTES)
         return GeneratedEffectId(f"{prefix}{route_label(resource, action)}:{token}")
     if tool_key.source is None:
-        if runtime_of(ctx).effect_keys_required:
+        if ctx._runtime._effect_keys_required:
             raise EffectKeyRequired(unkeyed_message(f"{module}: tool", [label]))
         return next(ctx.effect_ids(label))
-    bound = registered._signature.bind(*args, **kwargs)
-    bound.apply_defaults()
-    value = _key_value(module, label, _key_of(module, label, tool_key, dict(bound.arguments)))
+    value = _key_value(module, label, _key_of(module, label, tool_key, dict(arguments)))
     text = key_digest(value)
     routed = route_label(resource, action)
     if tool_key.scope == "global":

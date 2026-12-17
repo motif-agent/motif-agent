@@ -18,10 +18,30 @@ def require_text(module: str, field: str, value: object) -> str:
     return value
 
 
+def is_nonempty_text(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def require_nonempty_text(
+    module: str, field: str, value: object, *, error: type[Exception] = ValueError
+) -> str:
+    """A string with at least one character that is not white space."""
+    if not is_nonempty_text(value):
+        raise error(f"{module}: {field}: must be a non-empty string")
+    return value
+
+
 def require_flag(module: str, field: str, value: object) -> bool:
     if not isinstance(value, bool):
         raise ValueError(f"{module}: {field}: must be True or False")
     return value
 
 
-__all__ = ["is_count", "require_count", "require_flag", "require_text"]
+__all__ = [
+    "is_count",
+    "is_nonempty_text",
+    "require_count",
+    "require_flag",
+    "require_nonempty_text",
+    "require_text",
+]

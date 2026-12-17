@@ -1,12 +1,11 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from motif.agent.core.checks import require_count
+from motif.agent.core.checks import require_count, require_nonempty_text
 
 
 def require_span(module: str, text: object, start: object, end: object) -> None:
-    if not isinstance(text, str) or not text:
-        raise ValueError(f"{module}: text: must be the non-empty source text")
+    require_nonempty_text(module, "text", text)
     first = require_count(module, "start", start)
     last = require_count(module, "end", end)
     if first > last:

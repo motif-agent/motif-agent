@@ -421,7 +421,7 @@ class Counted(KeyRingVerifier):
 def receipt_signed_by(signer: Ed25519Signer) -> Receipt:
     unsigned = Receipt(
         subject_digest=snapshot_of({"answer": 1}).digest,
-        context_digest="",
+        context_digest="context",
         verifier_id="v",
         verifier_version="1",
         dimension_id="core.a",

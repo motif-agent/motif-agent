@@ -98,7 +98,9 @@ def test_an_amount_with_a_unit_is_read(text: str, value: str, unit: str) -> None
     assert (str(reading.value), reading.unit) == (value, unit)
 
 
-@pytest.mark.parametrize("text", ["5公斤左右", "约5公斤", "5公斤上下", "三十多公斤"])
+@pytest.mark.parametrize(
+    "text", ["5公斤左右", "约5公斤", "5公斤上下", "三十多公斤", "20公斤多", "5千克余"]
+)
 def test_words_of_approximation_around_a_quantity_make_it_inexact(text: str) -> None:
     assert quantity.parse(text).exact is False
 

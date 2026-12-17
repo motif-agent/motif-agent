@@ -3,7 +3,9 @@
   "CurrencyVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
-   "verifier_id:keyword_only="
+   "verifier_id:keyword_only=",
+   ".verifier_version:str",
+   ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ],
   "currency": "module",
   "diligence": "module",
@@ -32,7 +34,9 @@
    "sources:positional_or_keyword"
   ],
   "Direction": [
-   "values:var_positional"
+   "values:var_positional",
+   ".PAID:member",
+   ".RECEIVED:member"
   ],
   "Excluded": [
    "transaction:positional_or_keyword",
@@ -92,13 +96,17 @@
   "CurrencyVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
-   "verifier_id:keyword_only="
+   "verifier_id:keyword_only=",
+   ".verifier_version:str",
+   ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ]
  },
  "motif.packs.business": {
   "KeyTransport": [
    "key:positional_or_keyword=",
-   "upstream:keyword_only="
+   "upstream:keyword_only=",
+   ".aclose:method(self:positional_or_keyword)",
+   ".handle_async_request:method(self:positional_or_keyword,request:positional_or_keyword)"
   ],
   "ORIGIN": "str",
   "PROVIDER": "str",
@@ -126,7 +134,9 @@
    "start:positional_or_keyword",
    "representative:positional_or_keyword",
    "name:positional_or_keyword=",
-   "corporate_number:positional_or_keyword="
+   "corporate_number:positional_or_keyword=",
+   ".corporate_number:NoneType",
+   ".name:NoneType"
   ],
   "VERDICTS": "mappingproxy",
   "encode": [
@@ -164,7 +174,10 @@
   "PATH": "str",
   "STATES": "frozenset",
   "State": [
-   "values:var_positional"
+   "values:var_positional",
+   ".ACTIVE:member",
+   ".CLOSED:member",
+   ".SUSPENDED:member"
   ],
   "Status": [
    "number:positional_or_keyword",
@@ -194,7 +207,9 @@
   "KEY_PARAMETER": "str",
   "KeyTransport": [
    "key:positional_or_keyword=",
-   "upstream:keyword_only="
+   "upstream:keyword_only=",
+   ".aclose:method(self:positional_or_keyword)",
+   ".handle_async_request:method(self:positional_or_keyword,request:positional_or_keyword)"
   ],
   "ORIGIN": "str",
   "PROVIDER": "str"
@@ -275,7 +290,9 @@
  "motif.packs.dart": {
   "KeyTransport": [
    "key:positional_or_keyword=",
-   "upstream:keyword_only="
+   "upstream:keyword_only=",
+   ".aclose:method(self:positional_or_keyword)",
+   ".handle_async_request:method(self:positional_or_keyword,request:positional_or_keyword)"
   ],
   "ORIGIN": "str",
   "PROVIDER": "str",
@@ -311,7 +328,9 @@
    "receipt_number:positional_or_keyword",
    "filer:positional_or_keyword",
    "receipt_date:positional_or_keyword",
-   "remark:positional_or_keyword"
+   "remark:positional_or_keyword",
+   ".to_dict:method(self:positional_or_keyword)",
+   ".url:property"
   ],
   "FilingPage": [
    "filings:positional_or_keyword",
@@ -403,14 +422,28 @@
   "KEY_PARAMETER": "str",
   "KeyTransport": [
    "key:positional_or_keyword=",
-   "upstream:keyword_only="
+   "upstream:keyword_only=",
+   ".aclose:method(self:positional_or_keyword)",
+   ".handle_async_request:method(self:positional_or_keyword,request:positional_or_keyword)"
   ],
   "ORIGIN": "str",
   "PROVIDER": "str"
  },
  "motif.packs.docx": {
   "DocxParser": [
-   "name:positional_or_keyword="
+   "name:positional_or_keyword=",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".docling:classmethod(name:positional_or_keyword=)",
+   ".kind:OperationKind",
+   ".media_types:frozenset",
+   ".module:str",
+   ".name:str",
+   ".probe:method(self:positional_or_keyword,request:positional_or_keyword)",
+   ".pymupdf:classmethod(name:positional_or_keyword=,executor:keyword_only=)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
   ],
   "body": "module",
   "pack": [
@@ -440,7 +473,19 @@
  },
  "motif.packs.docx.parser": {
   "DocxParser": [
-   "name:positional_or_keyword="
+   "name:positional_or_keyword=",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".docling:classmethod(name:positional_or_keyword=)",
+   ".kind:OperationKind",
+   ".media_types:frozenset",
+   ".module:str",
+   ".name:str",
+   ".probe:method(self:positional_or_keyword,request:positional_or_keyword)",
+   ".pymupdf:classmethod(name:positional_or_keyword=,executor:keyword_only=)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
   ],
   "MEDIA_TYPES": "frozenset"
  },
@@ -458,7 +503,9 @@
  "motif.packs.ecos": {
   "KeyTransport": [
    "key:positional_or_keyword=",
-   "upstream:keyword_only="
+   "upstream:keyword_only=",
+   ".aclose:method(self:positional_or_keyword)",
+   ".handle_async_request:method(self:positional_or_keyword,request:positional_or_keyword)"
   ],
   "ORIGIN": "str",
   "PROVIDER": "str",
@@ -632,7 +679,9 @@
   "ENVIRONMENT": "str",
   "KeyTransport": [
    "key:positional_or_keyword=",
-   "upstream:keyword_only="
+   "upstream:keyword_only=",
+   ".aclose:method(self:positional_or_keyword)",
+   ".handle_async_request:method(self:positional_or_keyword,request:positional_or_keyword)"
   ],
   "ORIGIN": "str",
   "PROVIDER": "str"
@@ -697,12 +746,16 @@
   "InterestVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
-   "verifier_id:keyword_only="
+   "verifier_id:keyword_only=",
+   ".verifier_version:str",
+   ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ],
   "RepaymentVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
-   "verifier_id:keyword_only="
+   "verifier_id:keyword_only=",
+   ".verifier_version:str",
+   ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ],
   "interest": "module",
   "repayment": "module",
@@ -767,7 +820,9 @@
    "annual_rate:positional_or_keyword",
    "months:positional_or_keyword",
    "places:positional_or_keyword",
-   "rows:positional_or_keyword"
+   "rows:positional_or_keyword",
+   ".total_interest:property",
+   ".total_payment:property"
   ],
   "generate": [
    "principal:positional_or_keyword",
@@ -781,12 +836,16 @@
   "InterestVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
-   "verifier_id:keyword_only="
+   "verifier_id:keyword_only=",
+   ".verifier_version:str",
+   ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ],
   "RepaymentVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
-   "verifier_id:keyword_only="
+   "verifier_id:keyword_only=",
+   ".verifier_version:str",
+   ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ]
  },
  "motif.packs.finance.valuation": {
@@ -809,7 +868,19 @@
  },
  "motif.packs.hwpx": {
   "HwpxParser": [
-   "name:positional_or_keyword="
+   "name:positional_or_keyword=",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".docling:classmethod(name:positional_or_keyword=)",
+   ".kind:OperationKind",
+   ".media_types:frozenset",
+   ".module:str",
+   ".name:str",
+   ".probe:method(self:positional_or_keyword,request:positional_or_keyword)",
+   ".pymupdf:classmethod(name:positional_or_keyword=,executor:keyword_only=)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
   ],
   "pack": [
    "group:format",
@@ -821,7 +892,19 @@
  },
  "motif.packs.hwpx.parser": {
   "HwpxParser": [
-   "name:positional_or_keyword="
+   "name:positional_or_keyword=",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".docling:classmethod(name:positional_or_keyword=)",
+   ".kind:OperationKind",
+   ".media_types:frozenset",
+   ".module:str",
+   ".name:str",
+   ".probe:method(self:positional_or_keyword,request:positional_or_keyword)",
+   ".pymupdf:classmethod(name:positional_or_keyword=,executor:keyword_only=)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
   ],
   "MEDIA_TYPES": "frozenset"
  },
@@ -840,7 +923,9 @@
   "TotalsVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
-   "verifier_id:keyword_only="
+   "verifier_id:keyword_only=",
+   ".verifier_version:str",
+   ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ],
   "amount": "module",
   "currency": "module",
@@ -894,11 +979,16 @@
  },
  "motif.packs.iso20022.message": {
   "Kind": [
-   "values:var_positional"
+   "values:var_positional",
+   ".INITIATION:member",
+   ".STATEMENT:member",
+   ".STATUS:member",
+   ".TRANSFER:member"
   ],
   "MessageType": [
    "kind:positional_or_keyword",
-   "version:positional_or_keyword"
+   "version:positional_or_keyword",
+   ".namespace:property"
   ],
   "initiation": "module",
   "kind": "module",
@@ -915,19 +1005,25 @@
    "creditor_account:positional_or_keyword=",
    "creditor_agent:positional_or_keyword=",
    "instruction_id:positional_or_keyword=",
-   "remittance:positional_or_keyword="
+   "remittance:positional_or_keyword=",
+   ".creditor_account:NoneType",
+   ".creditor_agent:NoneType",
+   ".instruction_id:NoneType",
+   ".remittance:NoneType"
   ],
   "GroupHeader": [
    "message_id:positional_or_keyword",
    "created:positional_or_keyword",
    "count:positional_or_keyword",
    "initiator:positional_or_keyword",
-   "control_sum:positional_or_keyword="
+   "control_sum:positional_or_keyword=",
+   ".control_sum:NoneType"
   ],
   "Initiation": [
    "version:positional_or_keyword",
    "header:positional_or_keyword",
-   "payments:positional_or_keyword"
+   "payments:positional_or_keyword",
+   ".discrepancies:property"
   ],
   "PaymentBatch": [
    "payment_id:positional_or_keyword",
@@ -939,7 +1035,11 @@
    "method:positional_or_keyword=",
    "count:positional_or_keyword=",
    "control_sum:positional_or_keyword=",
-   "charges:positional_or_keyword="
+   "charges:positional_or_keyword=",
+   ".charges:NoneType",
+   ".control_sum:NoneType",
+   ".count:NoneType",
+   ".method:str"
   ],
   "encode": [
    "message:positional_or_keyword"
@@ -950,11 +1050,16 @@
  },
  "motif.packs.iso20022.message.kind": {
   "Kind": [
-   "values:var_positional"
+   "values:var_positional",
+   ".INITIATION:member",
+   ".STATEMENT:member",
+   ".STATUS:member",
+   ".TRANSFER:member"
   ],
   "MessageType": [
    "kind:positional_or_keyword",
-   "version:positional_or_keyword"
+   "version:positional_or_keyword",
+   ".namespace:property"
   ],
   "ROOTS": "mappingproxy",
   "VERSIONS": "mappingproxy",
@@ -966,13 +1071,20 @@
   "Account": [
    "iban:positional_or_keyword=",
    "other:positional_or_keyword=",
-   "currency:positional_or_keyword="
+   "currency:positional_or_keyword=",
+   ".currency:NoneType",
+   ".iban:NoneType",
+   ".other:NoneType"
   ],
   "Agent": [
    "bic:positional_or_keyword=",
    "member:positional_or_keyword=",
    "name:positional_or_keyword=",
-   "other:positional_or_keyword="
+   "other:positional_or_keyword=",
+   ".bic:NoneType",
+   ".member:NoneType",
+   ".name:NoneType",
+   ".other:NoneType"
   ],
   "Party": [
    "name:positional_or_keyword=",
@@ -981,11 +1093,20 @@
    "lines:positional_or_keyword=",
    "lei:positional_or_keyword=",
    "identifier:positional_or_keyword=",
-   "private:positional_or_keyword="
+   "private:positional_or_keyword=",
+   ".country:NoneType",
+   ".identifier:NoneType",
+   ".lei:NoneType",
+   ".lines:tuple",
+   ".name:NoneType",
+   ".private:bool",
+   ".town:NoneType"
   ],
   "Remittance": [
    "unstructured:positional_or_keyword=",
-   "references:positional_or_keyword="
+   "references:positional_or_keyword=",
+   ".references:tuple",
+   ".unstructured:tuple"
   ]
  },
  "motif.packs.iso20022.message.statement": {
@@ -997,16 +1118,25 @@
    "sequence:positional_or_keyword=",
    "created:positional_or_keyword=",
    "start:positional_or_keyword=",
-   "end:positional_or_keyword="
+   "end:positional_or_keyword=",
+   ".balances:tuple",
+   ".created:NoneType",
+   ".end:NoneType",
+   ".entries:tuple",
+   ".sequence:NoneType",
+   ".start:NoneType"
   ],
   "Balance": [
    "kind:positional_or_keyword",
    "amount:positional_or_keyword",
    "direction:positional_or_keyword",
-   "day:positional_or_keyword"
+   "day:positional_or_keyword",
+   ".signed:property"
   ],
   "Direction": [
-   "values:var_positional"
+   "values:var_positional",
+   ".CREDIT:member",
+   ".DEBIT:member"
   ],
   "Entry": [
    "amount:positional_or_keyword",
@@ -1017,7 +1147,14 @@
    "reversal:positional_or_keyword=",
    "reference:positional_or_keyword=",
    "servicer_reference:positional_or_keyword=",
-   "details:positional_or_keyword="
+   "details:positional_or_keyword=",
+   ".booking:NoneType",
+   ".details:tuple",
+   ".reference:NoneType",
+   ".reversal:bool",
+   ".servicer_reference:NoneType",
+   ".signed:property",
+   ".value:NoneType"
   ],
   "EntryDetail": [
    "end_to_end:positional_or_keyword=",
@@ -1026,7 +1163,14 @@
    "creditor:positional_or_keyword=",
    "debtor_account:positional_or_keyword=",
    "creditor_account:positional_or_keyword=",
-   "remittance:positional_or_keyword="
+   "remittance:positional_or_keyword=",
+   ".amount:NoneType",
+   ".creditor:NoneType",
+   ".creditor_account:NoneType",
+   ".debtor:NoneType",
+   ".debtor_account:NoneType",
+   ".end_to_end:NoneType",
+   ".remittance:NoneType"
   ],
   "Statement": [
    "version:positional_or_keyword",
@@ -1043,12 +1187,18 @@
    "payment_id:positional_or_keyword",
    "status:positional_or_keyword=",
    "reasons:positional_or_keyword=",
-   "transactions:positional_or_keyword="
+   "transactions:positional_or_keyword=",
+   ".reasons:tuple",
+   ".status:NoneType",
+   ".transactions:tuple"
   ],
   "Reason": [
    "code:positional_or_keyword=",
    "proprietary:positional_or_keyword=",
-   "information:positional_or_keyword="
+   "information:positional_or_keyword=",
+   ".code:NoneType",
+   ".information:tuple",
+   ".proprietary:NoneType"
   ],
   "StatusReport": [
    "version:positional_or_keyword",
@@ -1060,14 +1210,24 @@
    "original_sum:positional_or_keyword=",
    "status:positional_or_keyword=",
    "reasons:positional_or_keyword=",
-   "payments:positional_or_keyword="
+   "payments:positional_or_keyword=",
+   ".original_count:NoneType",
+   ".original_sum:NoneType",
+   ".payments:tuple",
+   ".reasons:tuple",
+   ".status:NoneType"
   ],
   "TransactionStatus": [
    "end_to_end:positional_or_keyword=",
    "instruction_id:positional_or_keyword=",
    "status:positional_or_keyword=",
    "reasons:positional_or_keyword=",
-   "amount:positional_or_keyword="
+   "amount:positional_or_keyword=",
+   ".amount:NoneType",
+   ".end_to_end:NoneType",
+   ".instruction_id:NoneType",
+   ".reasons:tuple",
+   ".status:NoneType"
   ],
   "parse": [
    "data:positional_or_keyword"
@@ -1089,7 +1249,16 @@
    "settlement:positional_or_keyword=",
    "instructed:positional_or_keyword=",
    "charges:positional_or_keyword=",
-   "remittance:positional_or_keyword="
+   "remittance:positional_or_keyword=",
+   ".charges:NoneType",
+   ".creditor_account:NoneType",
+   ".debtor_account:NoneType",
+   ".instructed:NoneType",
+   ".instruction_id:NoneType",
+   ".remittance:NoneType",
+   ".settlement:NoneType",
+   ".transaction_id:NoneType",
+   ".uetr:NoneType"
   ],
   "SettlementHeader": [
    "message_id:positional_or_keyword",
@@ -1098,12 +1267,16 @@
    "method:positional_or_keyword",
    "control_sum:positional_or_keyword=",
    "total:positional_or_keyword=",
-   "settlement:positional_or_keyword="
+   "settlement:positional_or_keyword=",
+   ".control_sum:NoneType",
+   ".settlement:NoneType",
+   ".total:NoneType"
   ],
   "Transfer": [
    "version:positional_or_keyword",
    "header:positional_or_keyword",
-   "transfers:positional_or_keyword"
+   "transfers:positional_or_keyword",
+   ".discrepancies:property"
   ],
   "parse": [
    "data:positional_or_keyword"
@@ -1125,7 +1298,9 @@
   "TotalsVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
-   "verifier_id:keyword_only="
+   "verifier_id:keyword_only=",
+   ".verifier_version:str",
+   ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ]
  },
  "motif.packs.ja": {
@@ -1319,7 +1494,9 @@
  "motif.packs.kosis": {
   "KeyTransport": [
    "key:positional_or_keyword=",
-   "upstream:keyword_only="
+   "upstream:keyword_only=",
+   ".aclose:method(self:positional_or_keyword)",
+   ".handle_async_request:method(self:positional_or_keyword,request:positional_or_keyword)"
   ],
   "ORIGIN": "str",
   "PROVIDER": "str",
@@ -1430,7 +1607,9 @@
   "KEY_PARAMETER": "str",
   "KeyTransport": [
    "key:positional_or_keyword=",
-   "upstream:keyword_only="
+   "upstream:keyword_only=",
+   ".aclose:method(self:positional_or_keyword)",
+   ".handle_async_request:method(self:positional_or_keyword,request:positional_or_keyword)"
   ],
   "ORIGIN": "str",
   "PROVIDER": "str"
@@ -1488,7 +1667,21 @@
   "PdfParser": [
    "name:positional_or_keyword=",
    "password:keyword_only=",
-   "executor:keyword_only="
+   "executor:keyword_only=",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".docling:classmethod(name:positional_or_keyword=)",
+   ".executor:NoneType",
+   ".kind:OperationKind",
+   ".media_types:frozenset",
+   ".module:str",
+   ".name:str",
+   ".password:NoneType",
+   ".probe:method(self:positional_or_keyword,request:positional_or_keyword)",
+   ".pymupdf:classmethod(name:positional_or_keyword=,executor:keyword_only=)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
   ],
   "form": "module",
   "metadata": "module",
@@ -1504,7 +1697,12 @@
  },
  "motif.packs.pdf.form": {
   "FieldKind": [
-   "values:var_positional"
+   "values:var_positional",
+   ".CHECKBOX:member",
+   ".CHOICE:member",
+   ".RADIO:member",
+   ".SIGNATURE:member",
+   ".TEXT:member"
   ],
   "FieldValue": "TypeAliasType",
   "FormField": [
@@ -1551,7 +1749,21 @@
   "PdfParser": [
    "name:positional_or_keyword=",
    "password:keyword_only=",
-   "executor:keyword_only="
+   "executor:keyword_only=",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".docling:classmethod(name:positional_or_keyword=)",
+   ".executor:NoneType",
+   ".kind:OperationKind",
+   ".media_types:frozenset",
+   ".module:str",
+   ".name:str",
+   ".password:NoneType",
+   ".probe:method(self:positional_or_keyword,request:positional_or_keyword)",
+   ".pymupdf:classmethod(name:positional_or_keyword=,executor:keyword_only=)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
   ]
  },
  "motif.packs.pdf.text": {
@@ -1570,7 +1782,20 @@
  "motif.packs.pptx": {
   "PptxParser": [
    "name:positional_or_keyword=",
-   "notes:keyword_only="
+   "notes:keyword_only=",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".docling:classmethod(name:positional_or_keyword=)",
+   ".kind:OperationKind",
+   ".media_types:frozenset",
+   ".module:str",
+   ".name:str",
+   ".notes:bool",
+   ".probe:method(self:positional_or_keyword,request:positional_or_keyword)",
+   ".pymupdf:classmethod(name:positional_or_keyword=,executor:keyword_only=)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
   ],
   "pack": [
    "group:format",
@@ -1586,7 +1811,20 @@
   "MEDIA_TYPES": "frozenset",
   "PptxParser": [
    "name:positional_or_keyword=",
-   "notes:keyword_only="
+   "notes:keyword_only=",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".docling:classmethod(name:positional_or_keyword=)",
+   ".kind:OperationKind",
+   ".media_types:frozenset",
+   ".module:str",
+   ".name:str",
+   ".notes:bool",
+   ".probe:method(self:positional_or_keyword,request:positional_or_keyword)",
+   ".pymupdf:classmethod(name:positional_or_keyword=,executor:keyword_only=)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
   ]
  },
  "motif.packs.pptx.slide": {
@@ -1620,7 +1858,9 @@
   "RetentionVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
-   "verifier_id:keyword_only="
+   "verifier_id:keyword_only=",
+   ".verifier_version:str",
+   ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ],
   "pack": [
    "group:governance",
@@ -1636,7 +1876,11 @@
  "motif.packs.privacy.retention": {
   "CATEGORIES": "tuple",
   "Obligation": [
-   "values:var_positional"
+   "values:var_positional",
+   ".DESTROY:member",
+   ".DESTROY_OR_SEPARATE:member",
+   ".MAY_RETAIN:member",
+   ".RETAIN:member"
   ],
   "Retention": [
    "starts:positional_or_keyword",
@@ -1657,7 +1901,9 @@
   "RetentionVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
-   "verifier_id:keyword_only="
+   "verifier_id:keyword_only=",
+   ".verifier_version:str",
+   ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ]
  },
  "motif.packs.us": {
@@ -1741,7 +1987,19 @@
  },
  "motif.packs.xlsx": {
   "XlsxParser": [
-   "name:positional_or_keyword="
+   "name:positional_or_keyword=",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".docling:classmethod(name:positional_or_keyword=)",
+   ".kind:OperationKind",
+   ".media_types:frozenset",
+   ".module:str",
+   ".name:str",
+   ".probe:method(self:positional_or_keyword,request:positional_or_keyword)",
+   ".pymupdf:classmethod(name:positional_or_keyword=,executor:keyword_only=)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
   ],
   "pack": [
    "group:format",
@@ -1754,7 +2012,19 @@
  "motif.packs.xlsx.parser": {
   "MEDIA_TYPES": "frozenset",
   "XlsxParser": [
-   "name:positional_or_keyword="
+   "name:positional_or_keyword=",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".docling:classmethod(name:positional_or_keyword=)",
+   ".kind:OperationKind",
+   ".media_types:frozenset",
+   ".module:str",
+   ".name:str",
+   ".probe:method(self:positional_or_keyword,request:positional_or_keyword)",
+   ".pymupdf:classmethod(name:positional_or_keyword=,executor:keyword_only=)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
   ]
  },
  "motif.packs.xlsx.sheet": {

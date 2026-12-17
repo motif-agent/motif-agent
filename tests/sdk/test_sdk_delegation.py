@@ -6,7 +6,7 @@ from motif.agent.core.assurance.registry import AssuranceRegistry
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.mediation.kernel import MediationDenied, Operation, OperationKind
 from motif.agent.core.mediation.labels import (
-    Classification,
+    ClassificationLevel,
     Destination,
     LabelError,
     SecurityLabel,
@@ -369,7 +369,7 @@ def labelled_runtime(sent: list[bytes]) -> Runtime:
         security=SecurityConfig.development(),
         adapters={HR_ROUTE: hr_db, PUBLIC_ROUTE: public_llm},
         destinations={"public-llm": Destination("public-llm", SecurityLabel())},
-        source_labels={HR_ROUTE: SecurityLabel(Classification.CONFIDENTIAL)},
+        source_labels={HR_ROUTE: SecurityLabel(ClassificationLevel.CONFIDENTIAL)},
         agents=[label_boss, leaker, reader],
     )
 
@@ -387,7 +387,7 @@ async def test_a_label_crosses_delegation_in_both_directions(direction: str) -> 
 async def test_a_signed_label_is_read_back_only_for_its_own_value() -> None:
     sent: list[bytes] = []
     runtime = labelled_runtime(sent)
-    confidential = SecurityLabel(Classification.CONFIDENTIAL)
+    confidential = SecurityLabel(ClassificationLevel.CONFIDENTIAL)
     async with runtime.run("signed") as ctx:
         signed = ctx.label({"salary": "x"}, confidential)
         with pytest.raises(LabelError, match="signed for a different value"):

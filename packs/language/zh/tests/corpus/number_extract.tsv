@@ -1,7 +1,6 @@
-# Golden corpus for zh number.extract: input<TAB>readings as the reader returns them today.
+# Golden corpus for zh number.extract: input<TAB>readings the reader must return.
 # A reading is value, ~ when inexact, and @start:end of its span; readings are joined by "; ", "-" is none.
-# Lines after [known_wrong] are wrong today: input<TAB>current<TAB>correct. The current column guards
-# against regressions; the correct column is a strict xfail, so a fix must move the line up deliberately.
+# A wrong reading is fixed in the reader, never recorded here.
 
 # ordinary counts
 会议有30人参加。	30@3:5
@@ -86,8 +85,10 @@
 一千零五元。	1005@0:4
 1千人。	1000@0:2
 百分之三十的人。	-
-
-[known_wrong]
-气温零下5度。	5@4:5	-5@2:5
-好几百人。	100@2:3	-
-1万几千人参加。	10000@0:2	-
+气温零下5度。	-5@2:5
+好几百人。	-
+1万几千人参加。	-
+# 零下 and vague tails
+零下10度。	-10@0:4
+3亿几千万元。	-
+茶几上有三个杯子。	3@4:5

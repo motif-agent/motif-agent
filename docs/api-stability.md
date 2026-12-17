@@ -6,7 +6,6 @@ Every module under `motif.agent` belongs to one tier. The tier says who may depe
 |---|---|---|---|
 | Public | `motif.agent.app`, `motif.agent.sdk`, the standard blocks (`motif.agent.blocks.*`), contracts, recipes, the SDK bridges and the listed `ext` storage, audit, trust and integration modules | applications | only in a minor release, listed in CHANGELOG.md with what to use instead |
 | Extension | the protocols an outside implementation is written against: effect journals, audit events, principals and directories, policy bundles and holders, signing, clocks, bridge transports and rule sets | journals, audit sinks, directories, transports and verifiers written outside this repository | only in a minor release, listed in CHANGELOG.md; a new required method is a breaking change |
-| Experimental | a Public feature that emits `ExperimentalWarning` when used: today `JournaledBackend`, which also refuses to start under `MOTIF_ENV=production` unless `allow_experimental=True` | early adopters who accept change | may change in any minor release; the warning names the feature |
 | Internal | every other module, and any name or parameter that starts with `_`, such as the `Runtime` constructor's `_parts` | nothing outside this repository | may change in any release, including a patch |
 | Deprecated | a Public or Extension name that still works and emits `DeprecationWarning` naming its replacement and the release that removes it | existing callers, until they move | removed no earlier than the next minor release |
 
@@ -34,7 +33,6 @@ These steps apply from 0.5.0. 0.4.0 moved and removed names without a warning pe
 
 1.0 fixes the Public and Extension tiers for the whole 1.x series. It needs:
 
-- no Experimental feature left in the Public tier, or the feature moved out of it
 - every Extension protocol with a contract test that an outside implementation can run
 - a full minor release with no breaking change to the Public tier
 - stored formats readable across that release

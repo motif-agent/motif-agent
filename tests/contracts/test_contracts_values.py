@@ -55,7 +55,7 @@ def test_dates_periods_quantities_and_money_serialize_as_text() -> None:
             lambda: ParsedNumber(Decimal(1), unchecked(1), "1", 0, 1),
             r"exact: must be True or False",
         ),
-        (lambda: ParsedNumber(Decimal(1), True, "", 0, 0), r"text: must be the non-empty"),
+        (lambda: ParsedNumber(Decimal(1), True, "", 0, 0), r"text: must be a non-empty string"),
         (lambda: ParsedNumber(Decimal(1), True, "1", 2, 1), r"span: start 2 is after end 1"),
         (lambda: ParsedNumber(Decimal(1), True, "1", True, 1), r"start: must be at least 0"),
         (

@@ -5,7 +5,12 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Literal
 
-from motif.agent.blocks.common import BlockInvalid, comparable, require_compilable, require_text
+from motif.agent.blocks.common import (
+    BlockInvalid,
+    comparable,
+    require_bounded_text,
+    require_compilable,
+)
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
@@ -94,7 +99,7 @@ def require_consistent_arguments(
 ) -> None:
     for text in texts:
         if isinstance(text, str):
-            require_text(module, "text", text)
+            require_bounded_text(module, "text", text)
     names = [label.name for label in labels]
     if not names:
         raise ValueError(f"{module}: labels: must not be empty")

@@ -8,22 +8,21 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-import motif.agent.ext.viewer  # noqa: F401 -- names the 'viewer' extra when it is missing
 from motif.agent.core.mediation.kernel import MODEL_ACTION, OperationKind, Route
 from motif.agent.ext.analysis.flow import (
-    Execution,
+    FlowExecution,
     Resolver,
     execution_of,
     other_bound_names,
     resolver_for,
 )
-from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
-from motif.viewer.analysis import (
+from motif.agent.ext.viewer import (
     Certainty,
     FunctionNode,
     dotted_path,
     first_line_of,
 )
+from motif.agent.sdk.agents.nodes import NodeKind, SourceLocation, node_spec_of
 
 MODULE = "ext/analysis/facts.py"
 
@@ -54,15 +53,6 @@ class FactKind(StrEnum):
 class EdgeKind(StrEnum):
     CALL = "call"
     DELEGATE = "delegate"
-
-
-@dataclass(frozen=True)
-class SourceLocation:
-    file: str
-    line: int
-
-    def render(self) -> str:
-        return f"{self.file}:{self.line}"
 
 
 @dataclass(frozen=True)
@@ -197,7 +187,7 @@ class FactCollector:
         file: str,
         helpers: dict[str, FunctionNode],
         constants: dict[str, str],
-        execution: Execution,
+        execution: FlowExecution,
         *,
         resolver: Resolver | None = None,
     ) -> None:

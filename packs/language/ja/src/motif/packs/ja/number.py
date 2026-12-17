@@ -95,6 +95,7 @@ VAGUE = re.compile(
     rf"(?:^|(?<=[^\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff])|(?<=[{VAGUE_PRECEDED_BY}]))"
     rf"[{VAGUE_COUNT}][{''.join((*SMALL_UNITS, *BIG_UNITS))}]"
 )
+VAGUE_TAIL = re.compile(rf"[{VAGUE_COUNT}][{''.join((*SMALL_UNITS, *BIG_UNITS))}]")
 HEDGE_AFTER_COUNTER = re.compile(rf"\s?(?:{one_of(COUNTERS)})(?:{one_of(APPROXIMATE_AFTER)})")
 
 
@@ -178,6 +179,8 @@ def _reading(text: str, plain: str, match: re.Match[str]) -> ParsedNumber | None
             continue
         if has_digits and last.group() in DIGITS:
             continue
+        if VAGUE_TAIL.match(plain, end):
+            return None
         try:
             value, about = _value(plain[start:end])
         except Misfit:

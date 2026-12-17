@@ -11,6 +11,7 @@ from motif.agent.core.assurance.receipt import (
     VerificationResult,
 )
 from motif.agent.core.audit import AuditEventType
+from motif.agent.core.checks import is_nonempty_text
 from motif.agent.core.digest import (
     Snapshot,
     UnverifiableValue,
@@ -62,7 +63,6 @@ from motif.agent.sdk.errors import (
     ToolOutcomeUnconfirmed,
     certainty_of_state,
 )
-from motif.agent.sdk.execution._internals import decides_in_call, runtime_of
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
 from motif.agent.sdk.profile import Setting
@@ -167,14 +167,14 @@ def _wrap_agent[**P, R](
         try:
             with bound._trace_scope(operation_id):
                 result = await function(bound, *args, **kwargs)
-                if requires and decides_in_call(bound):
+                if requires and bound._isolated:
                     result = await own_releases(bound, result)
-                if runtime_of(bound).require_released_returns:
+                if bound._runtime._require_released_returns:
                     require_released_return(bound, node_id, result, decides_itself=bool(requires))
         except BaseException as error:
             await bound._audit_failed(error, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
             raise
-        if decides_in_call(bound):
+        if bound._isolated:
             adopt_receipts(ctx, bound)
         await bound._audit(AuditEventType.BLOCK_COMPLETED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
         return result
@@ -290,7 +290,7 @@ def _from_profile(
     kwargs: dict[str, Any],
     none_by_default: frozenset[str],
 ) -> str | None:
-    profile = runtime_of(ctx).profile
+    profile = ctx._runtime._profile
     if profile is None:
         return None
     filled = False
@@ -418,7 +418,7 @@ def _cause_of(outcome: object) -> BaseException | None:
 async def _recorded_state(ctx: Context, effect_id: str) -> EffectState | None:
     journal_id = ctx._journal_effect_id(effect_id)
     try:
-        return await runtime_of(ctx).effects.read_journal(
+        return await ctx._runtime._effects.read_journal(
             lambda journal: journal.state_of(journal_id)
         )
     except JournalUnavailable:
@@ -509,16 +509,13 @@ class Registered[**P, R]:
         effect_id: str | None = None,
     ) -> R:
         """Run the tool once under ``effect_id``, or under the id its declared key gives."""
+        arguments = self.arguments(args, kwargs, module=MODULE)
         if effect_id is None:
-            effect_id = tool_effect_id(ctx, self, args, kwargs, module=MODULE)
-        bound = self._signature.bind(*args, **kwargs)
-        bound.apply_defaults()
+            effect_id = tool_effect_id(ctx, self, arguments, module=MODULE)
         _, resource, action = self.route
         tool_context = ctx._at_node(self._node_id)
         try:
-            outcome = await tool_context.call(
-                resource, action, dict(bound.arguments), effect_id=effect_id
-            )
+            outcome = await tool_context.call(resource, action, arguments, effect_id=effect_id)
         except (EffectAlreadyRecorded, EffectRecordExists) as error:
             raise await _conflict(ctx, effect_id, error) from error
         if outcome.state is not EffectState.CONFIRMED or outcome.result is None:
@@ -534,6 +531,21 @@ class Registered[**P, R]:
                 "return amounts as strings and each key once from the tool"
             ) from lossy
         return cast(R, value if self._decode is None else self._decode(value))
+
+    def arguments(
+        self, args: tuple[Any, ...], kwargs: Mapping[str, Any], *, module: str
+    ) -> dict[str, Any]:
+        """The arguments by parameter name, defaults filled: the value every tool path records."""
+        try:
+            bound = self._signature.bind(*args, **kwargs)
+        except TypeError as error:
+            _, resource, action = self.route
+            raise SdkError(
+                f"{module}: tool: {resource}.{action}: arguments do not match "
+                f"{self.implementation.__name__}{self._signature}: {error}"
+            ) from None
+        bound.apply_defaults()
+        return dict(bound.arguments)
 
     async def adapter(self, content: bytes, operation: Operation) -> bytes:
         bound = self._bind_payload(content)
@@ -635,7 +647,7 @@ def register(
     recovery: RecoveryMode | None = None,
     description: str | None = None,
 ) -> _Registration:
-    if not (isinstance(resource, str) and resource and isinstance(action, str) and action):
+    if not (is_nonempty_text(resource) and is_nonempty_text(action)):
         raise SdkError(f"{MODULE}: register: resource and action must be non-empty text")
     return _Registration(
         Permission(resource, action),

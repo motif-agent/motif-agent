@@ -1,5 +1,4 @@
 import asyncio
-import warnings
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
@@ -11,7 +10,12 @@ from motif.agent.core.digest import (
     snapshot_of,
     strict_json,
 )
-from motif.agent.core.effects.errors import EffectRecordExists, JournalUnavailable, RetryNotSafe
+from motif.agent.core.effects.errors import (
+    EffectRecordExists,
+    JournalUnavailable,
+    RetryNotSafe,
+    RetryRefusal,
+)
 from motif.agent.core.effects.ids import GLOBAL_EFFECT_PREFIX, GeneratedEffectId, effect_id_part
 from motif.agent.core.effects.journal import EffectJournal, EffectSlot, effect_slot
 from motif.agent.core.effects.outcome import EffectOutcome
@@ -27,7 +31,6 @@ from motif.agent.core.runs.run_identity import RunIdentity
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.agents.tool_keys import accepted_effect_id
 from motif.agent.sdk.audit.emitter import AuditWriteFailed
-from motif.agent.sdk.errors import ExperimentalWarning
 from motif.agent.sdk.execution._records import (
     FINISHED_STATES,
     MODULE,
@@ -55,12 +58,7 @@ from motif.agent.sdk.execution.context import MODULE as CONTEXT_MODULE
 from motif.agent.sdk.execution.context import Context, leased
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
 from motif.agent.sdk.execution.runtime import Runtime
-from motif.agent.sdk.security.config import (
-    ENVIRONMENT_VARIABLE,
-    PRODUCTION,
-    SecurityPosture,
-    production_environment,
-)
+from motif.agent.sdk.security.config import SecurityPosture
 
 FOREIGN_RELEASE = "foreign_release"
 REVIEW_EFFECT_STATES = frozenset({EffectState.UNKNOWN, EffectState.HUMAN_REVIEW})
@@ -84,8 +82,7 @@ class _TrackingContext(Context):
     async def call(
         self, resource: str, action: str, value: Any, *, effect_id: str | None = None
     ) -> EffectOutcome:
-        if effect_id is None:
-            effect_id = self._declared_effect_id(resource, action, value)
+        value, effect_id = self._call_request(resource, action, value, effect_id)
         first_use = effect_id not in self._seen
         self._seen.add(effect_id)
         try:
@@ -99,7 +96,7 @@ class _TrackingContext(Context):
     async def _dispatch(
         self, resource: str, action: str, value: Any, effect_id: str, *, first_use: bool
     ) -> EffectOutcome:
-        return await Context.call(self, resource, action, value, effect_id=effect_id)
+        return await self._call_requested(resource, action, value, effect_id)
 
     @leased
     async def retry(
@@ -305,7 +302,7 @@ class _JournaledContext(_TrackingContext):
         payload = snapshot_of(value)
         operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
         await self._refuse_out_of_scope(operation, effect_id)
-        effects = self._runtime.effects
+        effects = self._runtime._effects
         slot = await effects.read_journal(
             partial(_slot_in, candidates=self._journal_candidates(effect_id, generated=generated))
         )
@@ -353,7 +350,10 @@ class _JournaledContext(_TrackingContext):
 
     async def _refuse_changed_intent(self, operation: Operation, effect_id: str) -> None:
         async def refuse() -> EffectOutcome:
-            raise RetryNotSafe(f"{MODULE}: effect: '{effect_id}' differs from its recorded intent")
+            raise RetryNotSafe(
+                f"{MODULE}: effect: '{effect_id}' differs from its recorded intent",
+                refusal=RetryRefusal.INTENT_CHANGED,
+            )
 
         await self._audited_effect(operation, effect_id, refuse)
 
@@ -378,7 +378,7 @@ class _JournaledContext(_TrackingContext):
     async def _replayed(
         self, operation: Operation, journal_id: str, state: EffectState, effect_id: str
     ) -> EffectOutcome:
-        self._runtime.observe_replayed_source(operation.route, self._run.key)
+        self._runtime._observe_replayed_source(operation.route, self._run.key)
         result = None
         if state is EffectState.CONFIRMED:
             entry = self._prior.get(effect_id)
@@ -424,23 +424,6 @@ class _JournaledContext(_TrackingContext):
         self._store.save(replace(record, effects={**record.effects, effect_id: entry}))
 
 
-EXPERIMENTAL_BACKEND = (
-    "JournaledBackend is experimental: it resumes a run from its RunStore and keyed effects, "
-    "but no durable RunStore ships yet and the guarantees across a store and a journal are "
-    "not defined; it is not part of the supported production surface"
-)
-
-
-def _admit_experimental(*, allow_experimental: bool) -> None:
-    if production_environment() and not allow_experimental:
-        raise BackendError(
-            f"{MODULE}: {EXPERIMENTAL_BACKEND}; {ENVIRONMENT_VARIABLE}={PRODUCTION} refuses it "
-            "unless allow_experimental=True is passed"
-        )
-    if not allow_experimental:
-        warnings.warn(f"{MODULE}: {EXPERIMENTAL_BACKEND}", ExperimentalWarning, stacklevel=3)
-
-
 class JournaledBackend:
     def __init__(
         self,
@@ -451,9 +434,7 @@ class JournaledBackend:
         store: RunStore,
         require_secure: bool = False,
         closing_seconds: float = DEFAULT_CLOSING_SECONDS,
-        allow_experimental: bool = False,
     ) -> None:
-        _admit_experimental(allow_experimental=allow_experimental)
         if require_secure and (
             runtime.posture is not SecurityPosture.SECURE or runtime.security_report().weakened
         ):
@@ -461,7 +442,7 @@ class JournaledBackend:
                 f"{MODULE}: runtime: a secure, unweakened runtime is required "
                 f"but the runtime is {runtime.posture} with disabled protections"
             )
-        if runtime.effects.journal is not journal:
+        if runtime._effects.journal is not journal:
             raise BackendError(f"{MODULE}: journal: runtime was not built with this journal")
         self._runtime = runtime
         self._agents = agents
@@ -515,7 +496,7 @@ class JournaledBackend:
         running = sorted(self._store.running())
         unrecorded: AuditWriteFailed | None = None
         try:
-            await self._runtime.effects.arecover()
+            await self._runtime._effects.arecover()
         except AuditWriteFailed as failure:
             unrecorded = failure
         return self._interrupted(running, unrecorded)
@@ -526,7 +507,7 @@ class JournaledBackend:
         marked: list[str] = []
         for run_id in running:
             record = self._store.load(run_id)
-            if record is None or self._runtime.run_is_open(record.identity.key):
+            if record is None or self._runtime._run_is_open(record.identity.key):
                 continue
             result = ExecutionResult(
                 run_id,

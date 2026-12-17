@@ -48,7 +48,6 @@ SHORTENED = MappingProxyType(
 )
 CASELESS = frozenset({"kg", "km", "cm", "km2", "cc"})
 LONGEST = 2 * max(map(len, (*UNITS, *SHORTENED)))
-APPROXIMATE_AFTER = ("前後", "程度", "ほど", "くらい", "ぐらい", "強", "弱")
 
 
 def _folded(spelling: str) -> str:
@@ -65,7 +64,7 @@ def _unit_suffix(body: str) -> tuple[str, str] | None:
 
 
 def _without_ending(body: str) -> tuple[str, bool]:
-    for word in APPROXIMATE_AFTER:
+    for word in number.APPROXIMATE_AFTER:
         if body.endswith(word):
             return body[: -len(word)].rstrip(), True
     return body, False

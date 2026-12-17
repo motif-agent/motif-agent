@@ -11,7 +11,7 @@ from motif.agent.blocks.repository.model import (
     read_within_attempts,
     unit_confidence,
 )
-from motif.agent.core.checks import is_count
+from motif.agent.core.checks import is_count, require_nonempty_text
 from motif.agent.sdk import Context
 from motif.agent.sdk.profile import Setting
 
@@ -98,9 +98,7 @@ def candidate_type(answer: Any, candidates: Mapping[str, str]) -> str:
 
 
 def text_of(value: Any) -> str:
-    if not isinstance(value, str) or not value:
-        raise ExtractionInvalid(f"{MODULE}: text: must be a non-empty string")
-    return value
+    return require_nonempty_text(MODULE, "text", value, error=ExtractionInvalid)
 
 
 def occurrences(source: str, entity_text: str) -> list[int]:
@@ -230,8 +228,7 @@ def require_library(value: Patterns) -> None:
     if not hasattr(value, "items"):
         raise ValueError(f"{MODULE}: must map type names to patterns")
     for name, expressions in value.items():
-        if not isinstance(name, str) or not name:
-            raise ValueError(f"{MODULE}: type names must be non-empty strings")
+        require_nonempty_text(MODULE, "type name", name)
         if isinstance(expressions, str) or not all(isinstance(e, str) for e in expressions):
             raise ValueError(f"{MODULE}: type '{name}' must have a sequence of pattern strings")
 

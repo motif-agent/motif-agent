@@ -137,7 +137,7 @@ async def test_tool_dispatch_refuses_undecorated_callables_and_misplaced_effect_
                 "shout",
                 arguments={"text": "x"},
             )
-        with pytest.raises(ValueError, match="effect_id: must be a non-empty string when given"):
+        with pytest.raises(ValueError, match="effect_id: must be a non-empty string"):
             await tool.dispatch(ctx, TOOLS, "weather", effect_id="", arguments={"city": "Seoul"})
         for name, arguments in (("shout", {"text": "x"}), ("doubler", {"number": 1})):
             with pytest.raises(ValueError, match="effect_id: is only used with a registered tool"):

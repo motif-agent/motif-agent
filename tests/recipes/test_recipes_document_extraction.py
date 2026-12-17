@@ -147,7 +147,7 @@ async def test_chunks_are_read_with_bounded_concurrency() -> None:
         nonlocal in_flight, peak
         in_flight += 1
         peak = max(peak, in_flight)
-        await asyncio.sleep(0.005)
+        await asyncio.sleep(0)
         in_flight -= 1
         return {"entities": []}
 

@@ -4,6 +4,7 @@ from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
 from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.values import json_value
 from motif.agent.sdk import Context, OperationKind
 
@@ -56,10 +57,9 @@ class SearchProvider(JsonProvider):
 def document_from(entry: Any) -> Document:
     if not isinstance(entry, dict):
         raise SearchResponseInvalid(f"{MODULE}: documents: every entry must be a JSON object")
-    identifier, text = entry.get("id"), entry.get("text")
+    identifier = require_nonempty_text(MODULE, "id", entry.get("id"), error=SearchResponseInvalid)
+    text = entry.get("text")
     score, metadata = entry.get("score"), entry.get("metadata", {})
-    if not isinstance(identifier, str) or not identifier:
-        raise SearchResponseInvalid(f"{MODULE}: id: must be a non-empty string")
     if not isinstance(text, str):
         raise SearchResponseInvalid(f"{MODULE}: text: must be a string")
     if score is not None and float_of(score) is None:

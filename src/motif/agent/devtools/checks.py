@@ -34,7 +34,7 @@ def attention(report: SecurityReport) -> tuple[ProtectionState, ...]:
 
 def _global_key_tools(runtime: "Runtime") -> list[str]:
     names: list[str] = []
-    for tool in runtime.components.registered:
+    for tool in runtime.inventory().components.registered:
         spec = node_spec_of(tool)
         if tool.tool_key.scope == GLOBAL_KEY_SCOPE and spec is not None and spec.route is not None:
             names.append(route_text(spec.route))
@@ -43,7 +43,7 @@ def _global_key_tools(runtime: "Runtime") -> list[str]:
 
 def runtime_warnings(runtime: "Runtime") -> tuple[str, ...]:
     tools = _global_key_tools(runtime)
-    if not tools or not is_volatile(runtime.effects.journal):
+    if not tools or not is_volatile(runtime.inventory().journal):
         return ()
     return (
         f"{MODULE}: journal: the effect journal is in memory, so key_scope='global' "

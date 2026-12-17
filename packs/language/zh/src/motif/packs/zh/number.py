@@ -53,8 +53,9 @@ APPROXIMATE_BEFORE = re.compile(
     rf"(?:大概|(?<!最)近|(?<![{AGREEMENT_FIRST}])[约約](?:有|为|為|合)?)"
     rf"(?:{'|'.join(CURRENCY_WORDS)})?$"
 )
-NEGATIVE = ("负", "負", "-", "−")
-SIGN_BEFORE = re.compile(r"(?:(?<![0-9A-Za-z.,])[-−]|[负負])$")
+BELOW_ZERO = "零下"
+NEGATIVE = ("负", "負", BELOW_ZERO, "-", "−")
+SIGN_BEFORE = re.compile(rf"(?:(?<![0-9A-Za-z.,])[-−]|[负負]|{BELOW_ZERO})$")
 HALF_WIDTH = MappingProxyType(str.maketrans("０１２３４５６７８９，．", "0123456789,."))
 BIG = "".join(BIG_UNITS)
 ABOUT_UNIT = re.compile(rf"(?<=[0-9{HANZI}])[{ABOUT}](?=[{BIG}])")
@@ -94,14 +95,17 @@ COUNTERS = (
 )
 YEAR = "年"
 ORDINAL = "第"
-VAGUE_COUNT = "几幾数數"
+ALWAYS_VAGUE = "几幾"
+VAGUE_COUNT = f"{ALWAYS_VAGUE}数數"
 UPWARDS = "上"
 NOT_HANZI = r"[^\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]"
 UNITS = "".join((*SMALL_UNITS, *BIG_UNITS))
 VAGUE = re.compile(
-    rf"(?:^|(?<={NOT_HANZI})|(?<=[约約{HANZI}]))[{VAGUE_COUNT}][{UNITS}]"
+    rf"[{ALWAYS_VAGUE}][{UNITS}]"
+    rf"|(?:^|(?<={NOT_HANZI})|(?<=[约約{HANZI}]))[{VAGUE_COUNT}][{UNITS}]"
     rf"|(?:^|(?<={NOT_HANZI})|(?<=[有达達近成{HANZI}])){UPWARDS}[百佰千仟{BIG}]"
 )
+VAGUE_TAIL = re.compile(rf"[{VAGUE_COUNT}][{UNITS}]")
 HEDGE_AFTER_COUNTER = re.compile(rf"\s?(?:{one_of(COUNTERS)})(?:{one_of(APPROXIMATE_AFTER)})(?!少)")
 YEAR_DIGITS = 4
 
@@ -197,6 +201,8 @@ def _reading(text: str, plain: str, match: re.Match[str]) -> ParsedNumber | None
             continue
         if has_digits and last.group() in DIGITS:
             continue
+        if VAGUE_TAIL.match(plain, end):
+            return None
         try:
             value, about = _value(plain[start:end], year=year)
         except Misfit:

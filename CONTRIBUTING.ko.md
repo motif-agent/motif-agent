@@ -404,7 +404,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 언어·지역 팩의 텍스트 입력은 공통 기준을 따릅니다(`motif.packs._shared.limits`): 값 하나를 통째로 읽는 함수(`parse`, `resolve`, `validate`)는 256자, 긴 텍스트를 훑는 함수(`extract`, `detect`, `compose` 같은 변환)는 1,000,000자입니다. 입구에서 `value_text`·`running_text`로 검사하고, 넘으면 `ValueError`입니다. 날짜 `resolve`만은 넘는 입력을 모델에게 넘기도록 `None`을 돌려줍니다.
   - 금액·코드처럼 형식이 정해진 도메인 필드는 더 짧은 자체 상한을 둘 수 있습니다(finance `MAX_TEXT`, dart `amount.MAX_TEXT`).
   - 바꿀 수 있는 상한은 `DEFAULT_*`를 기본값으로 하는 설정 객체에 두고, 만들 때 검사합니다.
-- 휴리스틱 텍스트 규칙(숫자·수량·날짜 읽기)을 바꾸면 그 팩의 `tests/corpus/*.tsv` 기준 말뭉치가 그대로 통과해야 합니다. 회귀는 말뭉치가 아니라 코드를 고쳐 해결합니다. `[known_wrong]` 줄을 바로잡았으면 같은 변경에서 표시 위로 옮기고, 새 규칙에는 잡아야 할 문장과 건드리지 말아야 할 문장을 함께 더합니다.
+- 휴리스틱 텍스트 규칙(숫자·수량·날짜 읽기)을 바꾸면 그 팩의 `tests/corpus/*.tsv` 기준 말뭉치가 그대로 통과해야 합니다. 회귀는 말뭉치가 아니라 코드를 고쳐 해결합니다. 말뭉치에는 올바른 결과만 적고, 틀리게 읽는 문장은 따로 표시해 두지 않고 같은 변경에서 코드를 고칩니다. 새 규칙에는 잡아야 할 문장과 건드리지 말아야 할 문장을 함께 더합니다.
 - 신뢰할 수 없는 텍스트에 쓰는 정규식은 선형 시간이어야 하고, 긴 적대적 입력 테스트를 둡니다(언어 팩은 `test_<팩>_limits.py`). 테스트는 절대 초가 아니라 입력을 8배로 늘렸을 때 CPU 시간이 몇 배 느는지를 같은 순간에 재서 확인합니다(`motif.agent.sdk.testing`의 `text_growth`·`size_growth`, 코어 테스트와 팩 테스트가 함께 씁니다). 병렬 부하에서도 결과가 흔들리지 않습니다.
 - 팩의 정규식은 `\d` 대신 `[0-9]`로 숫자를 찾습니다 [CI]. `\d`는 아라비아-인도 숫자(`٣`) 같은 다른 문자 체계의 숫자도 맞춥니다. 전각 숫자(`３`)는 공개 함수 입구에서 `_shared.digits.ascii_digits`로 접습니다(길이와 위치는 그대로). NFKC 전체 정규화는 한글 호환 자모(`ㅋ`)까지 바꾸므로 쓰지 않습니다.
 - 개인정보 마스킹(`pii.mask`)은 숫자를 ASCII로 접은 사본에서 패턴을 맞추고 원문의 같은 위치를 가립니다. 패턴은 `[0-9]`로 쓰면 되고, 전각이나 다른 문자 체계의 숫자로 쓴 번호도 가려집니다. `\d`는 다른 문자 체계의 숫자도 맞춥니다.
@@ -586,14 +586,14 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 
 이 절은 CI, Makefile, 설정 파일, 검사 스크립트, 저장소 규칙 테스트가 실제로 검사하는 것을 모두 적습니다. 다른 절의 [CI] 표시는 여기 있는 검사를 가리킵니다. 검사 코드를 바꾸면 이 절도 함께 고칩니다.
 
-검사 스크립트 9개(`check_naming`, `check_boundary`, `check_shared`, `check_style`, `check_rules`, `check_shape`, `check_wording`, `check_dead_code`, `check_dist`)는 규칙마다 코드, 대상, 실패 조건을 모듈의 `RULES` 상수에 두고, `--table`로 그 표를 출력합니다. 14.4–14.11절의 `| 코드 | 대상 | 실패 조건 |` 표는 그 출력을 그대로 붙인 것이고, `test_project_rule_tables.py`가 둘이 같은지 봅니다. 규칙을 바꾸면 `RULES`를 고치고 `uv run python scripts/<검사>.py --table`의 출력을 해당 절에 붙입니다. 14.2절 ruff 표는 같은 테스트가 `pyproject.toml`과 비교합니다.
+검사 스크립트 10개(`check_naming`, `check_boundary`, `check_shared`, `check_style`, `check_rules`, `check_shape`, `check_structure`, `check_wording`, `check_dead_code`, `check_dist`)는 규칙마다 코드, 대상, 실패 조건을 모듈의 `RULES` 상수에 두고, `--table`로 그 표를 출력합니다. 14.4–14.11절의 `| 코드 | 대상 | 실패 조건 |` 표는 그 출력을 그대로 붙인 것이고, `test_project_rule_tables.py`가 둘이 같은지 봅니다. 규칙을 바꾸면 `RULES`를 고치고 `uv run python scripts/<검사>.py --table`의 출력을 해당 절에 붙입니다. 14.2절 ruff 표는 같은 테스트가 `pyproject.toml`과 비교합니다.
 
 ### 14.1 언제 무엇이 실행되나
 
 | 명령 | 실행하는 것 |
 |---|---|
 | `make setup` | `uv sync --frozen`(잠금 파일 그대로 개발 환경 설치) |
-| `make lint` | `ruff check`, `ruff format --check`(있는 것만: src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_rules` → `check_shape` → `check_wording` → `check_dead_code`(vulture로 죽은 코드) |
+| `make lint` | `ruff check`, `ruff format --check`(있는 것만: src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_rules` → `check_shape` → `check_structure` → `check_wording` → `check_dead_code`(vulture로 죽은 코드) |
 | `make typecheck` | `mypy`(strict) |
 | `make test` | `pytest --cov --cov-report=term --durations=10`(tests와 packs 전체, 커버리지 85%, 가장 느린 테스트 10개 표시) |
 | `make test-fast` | `pytest -q -n auto -p no:randomly`(`pytest-xdist`로 CPU 수만큼 프로세스를 나눠 실행, 커버리지 없음). 개발 중 빠른 확인용이고, `make quality`와 CI는 `make test`를 씁니다 |
@@ -613,7 +613,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `checks` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `uv lock --check`(`uv.lock`이 `pyproject.toml`과 맞는지), `uv sync --frozen` 후 `make quality`. |
 | `wording` | PR만 | PR의 커밋 메시지(`origin/<base>..HEAD`)와 PR 제목·설명에 `check_wording.py` |
 | `postgres` | 모든 PR, `main` push | Postgres 16 서비스에서 `test_ext_effects_postgres_live.py`, `test_ext_journal_contract_postgres.py`(Python 3.12, 3.13, 3.14) |
-| `audit` | 모든 PR, `main` push | `uv export`로 잠긴 서드파티 의존성 전체(모든 extra와 그룹)를 뽑아 `pip-audit --strict`로 알려진 취약점을 검사. 우리 저장소의 `motif-viewer`(git 소스)는 버전으로 조회할 수 없어 뺍니다 |
+| `audit` | 모든 PR, `main` push | `uv export`로 잠긴 서드파티 의존성 전체(모든 extra와 그룹)를 뽑아 `pip-audit --strict`로 알려진 취약점을 검사. `motif-viewer`도 PyPI 배포본으로 잠가 함께 검사합니다 |
 | `bench` | 모든 PR, `main` push | `make bench` |
 | `dist` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `make dist-check` |
 | `guide`(`.github/workflows/guide.yml`) | `guide/`, `src/`, 의존성이 바뀐 PR과 `main` push | `build.py --check`(생성물이 최신), `dg.assets --check`(README 그림), `check_sources.py`(감사 이벤트·런타임 한도), `guide/generator/snippets`와 `start/demo.py` 실행. `v*` 태그에서는 GitHub Pages로 배포 |
@@ -786,6 +786,18 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 | `MOT106` | 코어 `src/motif/agent`, 팩 소스 | `if`/`elif` 사슬, 또는 `else` 없이 같은 값을 `x[...]`, `x.get(...)`, `"키" in x`로 시험하는 `if`가 5번 이상 이어짐 |
 | `MOT108` | 코어 `src/motif/agent`, 팩 소스 | 숫자 값을 가진 대문자 상수의 이름이 숫자 낱말로만 됨(`TWELVE`, `ONE_HUNDRED`) |
 
+### 14.7.1 `scripts/check_structure.py`
+
+고친 결함이 같은 이유로 다시 생기지 않게 막는 구조 규칙입니다. 예외는 `noqa`가 아니라 스크립트의 표에 이유와 함께 적습니다. `FRIENDS`는 `_` 이름을 정의한 모듈마다 그것을 읽어도 되는 모듈과 이유를, `MODULE_STATE`는 프로세스 전체에서 하나여야 하는 모듈 상태와 이유를, `REAL_TIME_TESTS`는 실제 스레드나 서버의 시간을 재야 해서 벽시계로 기다리는 시험 파일과 이유를 적습니다. 표에 적은 파일이 없어지면 그 항목도 실패로 보고합니다. 시험은 `tests/waiting.py`의 `park`(취소될 때까지 기다림), `until`(조건이 설 때까지 루프를 양보함), `run_ready_tasks`(준비된 태스크를 다음 대기까지 돌림)로 기다립니다.
+
+| 코드 | 대상 | 실패 조건 |
+|---|---|---|
+| `STR101` | 코어 `src/motif/agent` | 다른 모듈이 정의한 `_` 이름을 `x._name`으로 읽거나 `from ... import _name`으로 가져옴. `x`가 클래스로 주석된 매개변수면 그 클래스를 정의한 모듈을 주인으로 보고, 아니면 같은 이름을 정의한 모든 모듈을 주인으로 봄. 주인 모듈이 `FRIENDS`에 이유와 함께 읽는 모듈을 적었거나, 같은 패키지의 `_` 모듈을 가져오면 통과. `self`·`cls`의 속성은 검사하지 않음 |
+| `STR102` | 코어 `src/motif/agent` | 모듈 최상단에서 바뀌는 값(`[]`, `{}`, `set()`, `dict()`, `defaultdict()`, `WeakSet()`, `WeakKeyDictionary()` 등)을 이름에 묶음, 또는 `global`을 씀. `__all__`과 `MODULE_STATE`에 이유와 함께 적은 이름은 통과 |
+| `STR103` | 코어 `src/motif/agent`, 팩 소스 | 한 클래스에 동기 메서드 `name`과 비동기 `aname`(`_name`/`_aname`, `__enter__`/`__aenter__`)이 함께 있는데 한쪽이 다른 쪽을 부르지 않고, 같은 `_` 도우미를 함께 부르지 않고, 짝 메서드(`close`/`aclose`)를 나란히 부르지도 않음. 동기 쪽이 `raise` 한 줄이거나 두 본문이 같으면 통과 |
+| `STR104` | 코어 `src/motif/agent` | `_`로 시작하지 않는 같은 이름의 클래스를 모듈 최상단에 두 곳 이상에서 정의함 |
+| `STR105` | `tests`, 팩 `tests` | `time.sleep(...)`이나 `asyncio.sleep(...)`을 0이 아닌 값으로 부름. `REAL_TIME_TESTS`에 이유와 함께 적은 파일은 통과 |
+
 ### 14.8 `scripts/check_wording.py`
 
 | 코드 | 대상 | 실패 조건 |
@@ -823,9 +835,8 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 
 | 테스트 | 검사하는 것 |
 |---|---|
-| `test_project_public_surface.py` | `__all__`이 있는 코어의 Public·Extension 모듈과 모든 팩 모듈의 공개 이름, 인자 이름·종류·기본값 유무, 팩의 도구·블록·검사·agent, Profile 설정이 이름공간별 스냅샷(`motif.agent`는 `tests/project/public_surface.json`, `motif.packs`는 `packs/_shared/tests/public_surface.json`)과 같음. `packs/`가 없으면 코어만 봄. 새 모듈이나 바뀐 이름은 실패. `MOTIF_UPDATE_PUBLIC_SURFACE=1`로 갱신 |
-| `test_project_packaging.py` | `py.typed`가 있음. `motif/`·`motif/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩 목록이 정해진 그룹·이름 목록과 같음. 루트 wheel의 `packages`가 `src/motif`와 모든 팩의 `src/motif`, `dev-mode-dirs`가 그 부모 폴더, sdist의 `only-include`가 `packs/_shared`와 모든 팩 폴더를 담음. `mypy_path`에 모든 팩의 `src`. 팩 폴더의 `pyproject.toml`은 `[tool.pytest.ini_options]`와 `[tool.motif]`(`shared`, `packs`)만 두고 `LICENSE`가 없으며, README와 `__init__.py`, `py.typed`, 테스트를 가짐. 코어는 팩마다 그 팩 이름의 extra를 두고, 그 요구 사항은 모두 `이름>=하한,<상한` 꼴이며(URL·경로 없음), 아래층 팩 extra를 포함하며, `all`은 그 합집합이고 dev 그룹에도 있음. entry point `motif.packs`는 모든 팩. uv workspace가 없고 uv source는 `motif-viewer`뿐. 런타임 의존성은 `motif-viewer>=0.2,<0.3`뿐, 모든 코어의 `pip install '` 설치 안내가 모두 `pip install 'motif-agent[`를 담음(`INSTALL_HINT`의 나머지 문장은 리뷰로 봄) |
-| `test_project_context_state.py` | `Context`의 상태 필드(`_STATE_LIFETIMES`의 이름)를 `sdk/execution/context.py`와 `sdk/execution/_internals.py` 밖에서 읽거나 쓰지 않음. 다른 모듈은 `runtime_of`, `run_scope_of`, `invocation_of`, `decides_in_call`, `receipts_of`, `agent_node_of`로 읽음 |
+| `test_project_public_surface.py` | `__all__`이 있는 코어의 Public·Extension 모듈과 모든 팩 모듈의 공개 이름, 인자 이름·종류·기본값 유무, 클래스가 선언하거나 motif 클래스에게서 물려받은 공개 메서드·속성·열거 멤버와 그 인자, 팩의 도구·블록·검사·agent, Profile 설정이 이름공간별 스냅샷(`motif.agent`는 `tests/project/public_surface.json`, `motif.packs`는 `packs/_shared/tests/public_surface.json`)과 같음. `packs/`가 없으면 코어만 봄. 새 모듈이나 바뀐 이름은 실패. `MOTIF_UPDATE_PUBLIC_SURFACE=1`로 갱신 |
+| `test_project_packaging.py` | `py.typed`가 있음. `motif/`·`motif/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩 목록이 정해진 그룹·이름 목록과 같음. 루트 wheel의 `packages`가 `src/motif`와 모든 팩의 `src/motif`, `dev-mode-dirs`가 그 부모 폴더, sdist의 `only-include`가 `packs/_shared`와 모든 팩 폴더를 담음. `mypy_path`에 모든 팩의 `src`. 팩 폴더의 `pyproject.toml`은 `[tool.pytest.ini_options]`와 `[tool.motif]`(`shared`, `packs`)만 두고 `LICENSE`가 없으며, README와 `__init__.py`, `py.typed`, 테스트를 가짐. 코어는 팩마다 그 팩 이름의 extra를 두고, 그 요구 사항은 모두 `이름>=하한,<상한` 꼴이며(URL·경로 없음), 아래층 팩 extra를 포함하며, `all`은 그 합집합이고 dev 그룹에도 있음. entry point `motif.packs`는 모든 팩. `[tool.uv]` 설정이 없어 모든 의존성(`motif-viewer` 포함)을 패키지 색인에서 받음. 런타임 의존성은 `motif-viewer>=0.2,<0.3`뿐, 모든 코어의 `pip install '` 설치 안내가 모두 `pip install 'motif-agent[`를 담음(`INSTALL_HINT`의 나머지 문장은 리뷰로 봄) |
 | `test_project_data_compatibility.py` | 0.1.1의 효과 저널과 감사 로그(`fixtures/v0_1_1/`)를 지금 버전이 읽고, 복구하고, 이어 씀 |
 | `test_project_quick_start.py` | README 두 개의 Quick Start가 실행되고 바로 아래 출력과 같은 내용을 출력함. 두 언어의 코드가 같음 |
 | `test_project_guide_examples.py` | `guide/generator/snippets`의 예제가 영어·한국어 가이드에 `python <파일>` 바로 아래 적힌 출력과 같은 내용을 출력함. 두 언어에 적힌 출력이 같음 |

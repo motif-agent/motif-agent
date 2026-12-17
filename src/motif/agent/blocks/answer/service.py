@@ -11,6 +11,7 @@ from motif.agent.blocks.repository.model import (
     read_within_attempts,
 )
 from motif.agent.blocks.repository.search import Document
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.sdk import Context
 
 MODULE = "blocks/answer/service.py"
@@ -81,12 +82,6 @@ def refused(target: str, reason: str) -> AnswerInvalid:
     return AnswerInvalid(f"{MODULE}: {target}: {reason}")
 
 
-def non_empty_text(value: Any, target: str) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise refused(target, "must be a non-empty string")
-    return value
-
-
 def citation_of(value: Any, target: str, documents: Mapping[str, str]) -> Citation:
     if not isinstance(value, dict):
         raise refused(target, "each citation must be an object")
@@ -106,7 +101,7 @@ def claim_of(value: Any, target: str, documents: Mapping[str, str]) -> Claim:
     if not isinstance(citations, list) or not citations:
         raise refused(target, "every claim must cite at least one document")
     return Claim(
-        non_empty_text(value.get(TEXT_FIELD), target),
+        require_nonempty_text(MODULE, target, value.get(TEXT_FIELD), error=AnswerInvalid),
         tuple(citation_of(citation, target, documents) for citation in citations),
     )
 
@@ -121,7 +116,7 @@ def answer_of(response: Mapping[str, Any], documents: Mapping[str, str]) -> Answ
         if claims:
             raise refused("claims", "an abstained answer must not make claims")
         return Answer(None, ())
-    text = non_empty_text(response[TEXT_FIELD], "text")
+    text = require_nonempty_text(MODULE, "text", response[TEXT_FIELD], error=AnswerInvalid)
     if not claims:
         raise refused("claims", "an answer must back its text with at least one claim")
     return Answer(

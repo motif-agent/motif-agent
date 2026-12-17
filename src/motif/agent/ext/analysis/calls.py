@@ -3,7 +3,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-import motif.agent.ext.viewer  # noqa: F401 -- names the 'viewer' extra when it is missing
 from motif.agent.ext.analysis.facts import (
     AnalysisError,
     CallFact,
@@ -12,8 +11,8 @@ from motif.agent.ext.analysis.facts import (
     function_source,
     module_string_constants,
 )
-from motif.agent.ext.analysis.flow import Execution, Resolver, execution_of, resolver_for
-from motif.viewer.analysis import (
+from motif.agent.ext.analysis.flow import FlowExecution, Resolver, execution_of, resolver_for
+from motif.agent.ext.viewer import (
     Certainty,
     FunctionNode,
     conditional_calls,
@@ -48,7 +47,7 @@ class _CallSiteCollector:
         file: str,
         context_name: str | None,
         constants: dict[str, str],
-        execution: Execution,
+        execution: FlowExecution,
         *,
         verification_calls: bool,
         resolver: Resolver | None = None,

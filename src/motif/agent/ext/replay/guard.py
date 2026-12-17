@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
-from motif.agent.core.checks import require_count, require_text
+from motif.agent.core.checks import require_count, require_nonempty_text, require_text
 from motif.agent.core.mediation.principal import (
     DEFAULT_REPLAY_MAX_ENTRIES,
     AdmitRefusal,
@@ -42,6 +42,9 @@ class ReplayStateInvalid(Exception):
 class Consumption:
     run_id: str
     expires_at: datetime
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "run_id", self.run_id)
 
 
 def _aware(moment: datetime) -> datetime:

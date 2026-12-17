@@ -3,6 +3,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.effects.ids import generation_id
 from motif.agent.core.effects.state import (
     EffectCertainty,
@@ -21,6 +22,9 @@ class EffectMeta:
     route: Route
     payload_digest: str
     recovery: RecoveryMode
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "payload_digest", self.payload_digest)
 
 
 class EffectJournal(Protocol):
@@ -46,6 +50,9 @@ class JournalWrite:
     effect_id: str
     state: EffectState
     meta: EffectMeta | None = None
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "effect_id", self.effect_id)
 
 
 JournalWriteMany = Callable[[Sequence[JournalWrite]], Sequence[Exception | None]]
@@ -129,6 +136,9 @@ class EffectSlot:
     generation: int
     state: EffectState | None
     history: tuple[EffectState, ...]
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "base_id", self.base_id)
 
     @property
     def journal_id(self) -> str:

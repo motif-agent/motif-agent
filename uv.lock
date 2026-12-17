@@ -2274,7 +2274,7 @@ requires-dist = [
     { name = "langchain-core", marker = "extra == 'langchain'", specifier = ">=1.0" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.3,<3" },
     { name = "mistralai", marker = "extra == 'mistral'", specifier = ">=3.9" },
-    { name = "motif-viewer", marker = "extra == 'viewer'", git = "https://github.com/motif-agent/motif-viewer?rev=1ff261feb143dbcd10d911684444e9355a28c970" },
+    { name = "motif-viewer", marker = "extra == 'viewer'", specifier = ">=0.2,<0.3" },
     { name = "ollama", marker = "extra == 'ollama'", specifier = ">=0.4.7" },
     { name = "openai", marker = "extra == 'openai'", specifier = ">=3.0" },
     { name = "openai-agents", marker = "extra == 'openai-agents'", specifier = ">=0.26" },
@@ -2304,7 +2304,7 @@ dev = [
     { name = "hypothesis", specifier = ">=6.100" },
     { name = "langchain-core", specifier = ">=1.0" },
     { name = "mistralai", specifier = ">=3.9" },
-    { name = "motif-viewer", git = "https://github.com/motif-agent/motif-viewer?rev=1ff261feb143dbcd10d911684444e9355a28c970" },
+    { name = "motif-viewer", specifier = ">=0.2,<0.3" },
     { name = "mypy", specifier = ">=1.11" },
     { name = "numpy-financial", specifier = ">=1.0,<2" },
     { name = "ollama", specifier = ">=0.4.7" },
@@ -2330,7 +2330,11 @@ dev = [
 [[package]]
 name = "motif-viewer"
 version = "0.2.0"
-source = { git = "https://github.com/motif-agent/motif-viewer?rev=1ff261feb143dbcd10d911684444e9355a28c970#1ff261feb143dbcd10d911684444e9355a28c970" }
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/46/e4/52cd69676318444bb384a5fe77d18150799d670dfe7fe9d3ef0c9e464922/motif_viewer-0.2.0.tar.gz", hash = "sha256:028a692a9b87d98d81ebd5e0733d062e123e62188e24f7efd8d6f8ce4ecfc90a", size = 57301, upload-time = "2026-11-30T13:14:53.513Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e4/38/818f94584f368cf4078d0b7cb1d5c78969036e3d6981d87b050d26a14908/motif_viewer-0.2.0-py3-none-any.whl", hash = "sha256:a5ec307237e2f3c1f9c0db7ff8fd1ea801733b3f8e15b937454db0b32ee2c3b9", size = 48735, upload-time = "2026-11-30T13:14:52.259Z" },
+]
 
 [[package]]
 name = "mpire"

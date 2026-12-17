@@ -9,6 +9,7 @@ from mcp import MCPError
 
 from motif.agent.core.effects.errors import DefinitelyNotExecuted
 from motif.agent.ext.integrations.mcp import CacheMode, McpConnection, mcp_toolset
+from waiting import park, run_ready_tasks
 
 
 @dataclass
@@ -61,7 +62,7 @@ async def test_refresh_sees_a_schema_change_behind_a_listing_cache() -> None:
 
 @asynccontextmanager
 async def hanging_open() -> AsyncIterator[Any]:
-    await asyncio.sleep(3600)
+    await park()
     yield None
 
 
@@ -144,7 +145,7 @@ async def test_closing_does_not_wait_out_the_reconnect_delay() -> None:
         with pytest.raises(OSError):
             await connection.call_tool("add", {})
         while opened < 2:
-            await asyncio.sleep(0.01)
+            await asyncio.sleep(0)
         await connection.__aexit__(None, None, None)
 
 
@@ -192,7 +193,7 @@ async def test_a_late_error_from_a_replaced_session_keeps_the_new_session() -> N
         gate.set()
         with pytest.raises(MCPError, match="Connection closed"):
             await late
-        await asyncio.sleep(0.01)
+        await run_ready_tasks()
         await connection.call_tool("add", {})
         assert len(sessions) == 2
         assert sessions[1].calls == 2

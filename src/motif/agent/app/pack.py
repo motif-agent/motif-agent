@@ -7,6 +7,7 @@ from typing import Any
 from motif.agent.app.module import Module
 from motif.agent.app.registry import ToolDeclaration
 from motif.agent.blocks.standard import standard_names
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
@@ -143,6 +144,10 @@ class FoundPack:
     name: str
     target: str
     distribution: str | None
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "name", self.name)
+        require_nonempty_text(MODULE, "target", self.target)
 
 
 def find_packs() -> tuple[FoundPack, ...]:

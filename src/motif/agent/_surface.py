@@ -53,6 +53,7 @@ PUBLIC = frozenset(
         "motif.agent.ext.storage.ledger",
         "motif.agent.ext.storage.postgres",
         "motif.agent.ext.storage.records",
+        "motif.agent.ext.storage.runs",
         "motif.agent.ext.storage.state_log",
         "motif.agent.ext.trust.asymmetric",
         "motif.agent.ext.trust.authoring",

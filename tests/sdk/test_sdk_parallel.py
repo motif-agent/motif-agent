@@ -7,13 +7,14 @@ import pytest
 from motif.agent.core.audit import AuditEventType
 from motif.agent.sdk import Context, RunNotActive, Runtime, SdkError, agent
 from multi_agent_support import Recorded, echo
+from waiting import park, run_ready_tasks, until
 
 
 async def test_parallel_returns_results_in_input_order() -> None:
     @agent
     async def entry(ctx: Context) -> list[Any]:
         async def slow() -> str:
-            await asyncio.sleep(0.02)
+            await run_ready_tasks()
             return "slow"
 
         async def fast() -> str:
@@ -59,7 +60,7 @@ async def test_parallel_raises_the_first_error_itself_and_cancels_the_rest() -> 
     async def sibling(name: str) -> None:
         started.set()
         try:
-            await asyncio.sleep(10)
+            await park()
         except asyncio.CancelledError:
             cancelled.append(name)
             raise
@@ -96,9 +97,9 @@ async def test_parallel_waits_for_cancelled_children_before_it_raises() -> None:
 
     async def cleanup_slowly() -> None:
         try:
-            await asyncio.sleep(10)
+            await park()
         except asyncio.CancelledError:
-            await asyncio.sleep(0.05)
+            await run_ready_tasks()
             finished.append("cleaned")
             raise
 
@@ -121,13 +122,13 @@ async def test_parallel_cancellation_ends_before_the_run_closes() -> None:
     async def entry(ctx: Context) -> None:
         async def writes(name: str) -> None:
             try:
-                await asyncio.sleep(10)
+                await park()
             except asyncio.CancelledError:
                 seen.append(f"{name}:cancelled")
                 raise
 
         async def fails() -> None:
-            await asyncio.sleep(0.01)
+            await run_ready_tasks()
             raise ValueError("child failed")
 
         await ctx.parallel(writes("a"), writes("b"), fails())
@@ -163,7 +164,7 @@ async def test_gather_leaves_siblings_alive_and_they_die_with_run_not_active() -
             tasks = [asyncio.ensure_future(sibling(ctx)), asyncio.ensure_future(failing())]
             await asyncio.gather(*tasks)
     gate.set()
-    await asyncio.sleep(0.05)
+    await until(lambda: "gather" in outcomes)
     assert outcomes == {"gather": "RunNotActive"}
 
 
@@ -190,7 +191,7 @@ async def test_parallel_siblings_never_see_run_not_active() -> None:
         async with runtime.run("run-1") as ctx:
             await ctx.parallel(lambda: sibling(ctx), failing)
     gate.set()
-    await asyncio.sleep(0.05)
+    await until(lambda: bool(outcomes))
     assert outcomes == ["cancelled"]
 
 
@@ -202,7 +203,7 @@ async def test_parallel_with_a_limit_keeps_order_and_bounds_calls_in_flight() ->
         nonlocal in_flight, peak
         in_flight += 1
         peak = max(peak, in_flight)
-        await asyncio.sleep(0.001)
+        await asyncio.sleep(0)
         in_flight -= 1
         return number
 
@@ -221,7 +222,7 @@ async def test_parallel_with_a_limit_raises_the_first_failure_and_closes_unstart
 
     async def later(name: str) -> None:
         started.append(name)
-        await asyncio.sleep(1)
+        await park()
 
     async with Runtime.development(models={}).run("bounded-fail") as ctx:
         with pytest.raises(ValueError, match="boom"):

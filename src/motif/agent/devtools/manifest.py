@@ -3,7 +3,6 @@ from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import Any
 
-import motif.agent.ext.viewer  # noqa: F401 -- names the 'viewer' extra when it is missing
 from motif.agent.core.runs.clock import wall_clock
 from motif.agent.devtools.app import AgentApp
 from motif.agent.devtools.manifest_diagnostics import (
@@ -13,12 +12,20 @@ from motif.agent.devtools.manifest_diagnostics import (
 )
 from motif.agent.devtools.manifest_graph import Builder, Graph
 from motif.agent.devtools.slots import (
-    Slot,
+    ImplementationSlot,
     check_candidate,
     implementation_of,
     route_slot,
     verifier_slot,
     version_of,
+)
+from motif.agent.ext.viewer import (
+    AGENT_INPUT_FIELDS,
+    MANIFEST_SCHEMA_VERSION,
+    Diagnostic,
+    ManifestError,
+    display_path,
+    interface_of,
 )
 from motif.agent.sdk.agents.nodes import (
     NodeKind,
@@ -30,13 +37,6 @@ from motif.agent.sdk.agents.nodes import (
     route_text,
 )
 from motif.agent.sdk.execution.runtime import Runtime
-from motif.viewer.analysis import display_path, interface_of
-from motif.viewer.schema import (
-    AGENT_INPUT_FIELDS,
-    MANIFEST_SCHEMA_VERSION,
-    Diagnostic,
-    ManifestError,
-)
 
 MODULE = "devtools/manifest.py"
 
@@ -63,12 +63,12 @@ def agent_spec(agent: Callable[..., Any]) -> NodeSpec:
     return spec
 
 
-def _route_slots(runtime: Runtime, graph: Graph) -> dict[str, Slot]:
-    routes = {*runtime.kernel.registered_routes(), *runtime.components.adapters, *graph.routes}
+def _route_slots(runtime: Runtime, graph: Graph) -> dict[str, ImplementationSlot]:
+    routes = {*runtime.inventory().routes, *runtime.inventory().components.adapters, *graph.routes}
     return {slot.slot_id: slot for slot in map(route_slot, routes)}
 
 
-def _verifier_slots(runtime: Runtime, graph: Graph) -> dict[str, Slot]:
+def _verifier_slots(runtime: Runtime, graph: Graph) -> dict[str, ImplementationSlot]:
     dimensions = verifier_dimensions(runtime) | set(graph.dimensions) | policy_dimensions(runtime)
     return {slot.slot_id: slot for slot in map(verifier_slot, dimensions)}
 
@@ -77,19 +77,19 @@ def _implementation_record(value: object) -> dict[str, Any]:
     return {"implementation": implementation_of(value), "version": version_of(value)}
 
 
-def _active(runtime: Runtime, slot: Slot) -> list[dict[str, Any]]:
+def _active(runtime: Runtime, slot: ImplementationSlot) -> list[dict[str, Any]]:
     if slot.route is not None:
-        adapter = runtime.components.adapters.get(slot.route)
+        adapter = runtime.inventory().components.adapters.get(slot.route)
         return [] if adapter is None else [_implementation_record(adapter)]
     records = [
         _implementation_record(verifier)
-        for verifier in runtime.components.verifiers
+        for verifier in runtime.inventory().components.verifiers
         if verifier.dimension_id == slot.dimension
     ]
     return sorted(records, key=lambda r: (r["implementation"], r["version"] or ""))
 
 
-def _candidates(app: AgentApp, slot: Slot) -> list[dict[str, Any]]:
+def _candidates(app: AgentApp, slot: ImplementationSlot) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
     for candidate in app.candidates.get(slot.slot_id, ()):
         report = check_candidate(slot, candidate, app.runtime)
@@ -104,7 +104,7 @@ def _candidates(app: AgentApp, slot: Slot) -> list[dict[str, Any]]:
     return records
 
 
-def _slot_record(app: AgentApp, slot: Slot) -> dict[str, Any]:
+def _slot_record(app: AgentApp, slot: ImplementationSlot) -> dict[str, Any]:
     return {
         "id": slot.slot_id,
         "kind": str(slot.kind),
@@ -162,7 +162,7 @@ def _agent_record(spec: NodeSpec, agent: Callable[..., Any]) -> dict[str, Any]:
 
 
 def _policy_record(runtime: Runtime) -> dict[str, Any]:
-    policy = runtime.release_basis().policy
+    policy = runtime.inventory().release_basis.policy
     return {
         "required_dimensions": [] if policy is None else sorted(policy.required_dimensions),
         "layers": [
@@ -170,7 +170,7 @@ def _policy_record(runtime: Runtime) -> dict[str, Any]:
                 "name": layer.name,
                 "source": "agent" if layer.name.startswith(AGENT_LAYER_PREFIX) else "static",
             }
-            for layer in runtime.components.policy_layers
+            for layer in runtime.inventory().components.policy_layers
         ],
         "policy_version": runtime.security_report().policy_label,
     }
@@ -192,12 +192,12 @@ def build_manifest(app: AgentApp, *, generated_at: datetime | None = None) -> di
             raise ManifestError(f"{MODULE}: agents: duplicate agent name {spec.name}")
         agents[spec.name] = (spec, agent)
         builder.add(spec, agent)
-    for verifier in app.runtime.components.verifiers:
+    for verifier in app.runtime.inventory().components.verifiers:
         verifier_spec = node_spec_of(verifier)
         if verifier_spec is not None and verifier_spec.kind is NodeKind.VERIFIER:
             builder.add(verifier_spec, verifier)
     builder.follow()
-    for verifier in app.runtime.components.verifiers:
+    for verifier in app.runtime.inventory().components.verifiers:
         builder.follow_verifier(verifier)
     graph = builder.graph
     slots = {**_route_slots(app.runtime, graph), **_verifier_slots(app.runtime, graph)}

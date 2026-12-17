@@ -6,6 +6,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, Protocol
 
+from motif.agent.core.checks import is_nonempty_text, require_nonempty_text
 from motif.agent.core.digest import (
     canonical_json,
     snapshot_of,
@@ -130,11 +131,12 @@ class ExecutionRequest:
     principal: PrincipalContext = DEFAULT_PRINCIPAL
 
     def __post_init__(self) -> None:
-        if not self.run_id or SCOPE_SEPARATOR in self.run_id:
+        if not is_nonempty_text(self.run_id) or SCOPE_SEPARATOR in self.run_id:
             raise BackendError(
                 f"{MODULE}: run_id: '{self.run_id}' must be non-empty and contain no "
                 f"'{SCOPE_SEPARATOR}'"
             )
+        require_nonempty_text(MODULE, "agent", self.agent, error=BackendError)
         if not isinstance(self.input, dict):
             raise BackendError(f"{MODULE}: input: must be a dict of JSON values")
         snapshot_of(self.input)
@@ -175,6 +177,7 @@ class ExecutionResult:
     error: str | None = None
 
     def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "run_id", self.run_id)
         if not isinstance(self.status, ExecutionStatus):
             raise TypeError(f"{MODULE}: status: must be an ExecutionStatus")
         if self.status is ExecutionStatus.COMPLETED:
@@ -230,24 +233,28 @@ class RunRecord:
     def request_digest(self) -> str:
         return self.request.digest
 
-    def to_json(self) -> str:
-        return canonical_json(
-            {
-                "request": self.request.to_dict(),
-                "identity": self.identity.to_record(),
-                "request_digest": self.request_digest,
-                "state": self.state.value,
-                "result": None if self.result is None else self.result.to_dict(),
-                "effects": {
-                    effect_id: {"state": entry.state.value, "result_hex": entry.result_hex}
-                    for effect_id, entry in self.effects.items()
-                },
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "request": self.request.to_dict(),
+            "identity": self.identity.to_record(),
+            "request_digest": self.request_digest,
+            "state": self.state.value,
+            "result": None if self.result is None else self.result.to_dict(),
+            "effects": {
+                effect_id: {"state": entry.state.value, "result_hex": entry.result_hex}
+                for effect_id, entry in self.effects.items()
             },
-        )
+        }
+
+    def to_json(self) -> str:
+        return canonical_json(self.to_dict())
 
     @classmethod
     def from_json(cls, text: str) -> "RunRecord":
-        data = strict_json(text)
+        return cls.from_dict(strict_json(text))
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "RunRecord":
         record = cls(
             request=ExecutionRequest.from_dict(data["request"]),
             identity=RunIdentity.from_record(data["identity"]),
@@ -295,8 +302,7 @@ class AgentRegistry:
         self._agents: dict[str, AgentFunction] = {}
 
     def register(self, name: str, agent: AgentFunction) -> None:
-        if not name:
-            raise BackendError(f"{MODULE}: agent: name must be non-empty")
+        require_nonempty_text(MODULE, "agent", name, error=BackendError)
         if name in self._agents:
             raise BackendError(f"{MODULE}: agent: '{name}' is already registered")
         self._agents[name] = agent

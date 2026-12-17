@@ -332,7 +332,7 @@ async def cancellation(quick: bool) -> dict[str, Any]:
         "leftover_tasks": len(asyncio.all_tasks()) - before,
         "provider_in_flight_after": provider.in_flight,
         "slots_in_flight_after": None if slots is None else slots.in_flight,
-        "outstanding_permits_after": len(rt.kernel._outstanding),
+        "outstanding_permits_after": len(rt._kernel._outstanding),
     }
 
 

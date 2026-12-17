@@ -181,7 +181,7 @@ async def test_a_runtime_with_a_profile_configures_its_verifiers() -> None:
     runtime = Runtime.development(
         verifiers=[pii.PiiVerifier("demo.pii")], require=["demo.pii"], profile=orders
     )
-    [configured] = runtime.verifiers["demo.pii"]
+    [configured] = runtime._verifiers["demo.pii"]
     assert (await verified(configured, {"text": "ORD-12"})).verdict is Verdict.FAIL
 
 
@@ -231,8 +231,8 @@ def test_every_runtime_path_applies_the_profile_to_a_verifier_once() -> None:
     )
     gate = OutputGate(verifiers=[_CountingVerifier()], require=["count.d"], profile=profile)
     for runtime in (development, gate.runtime):
-        [configured] = runtime.verifiers["count.d"]
-        [component] = runtime.components.verifiers
+        [configured] = runtime._verifiers["count.d"]
+        [component] = runtime._components.verifiers
         assert isinstance(configured, _CountingVerifier)
         assert isinstance(component, _CountingVerifier)
         assert (configured.generation, component.generation) == (1, 1)

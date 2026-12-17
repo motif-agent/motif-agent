@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 
-from motif.agent.blocks.common import compiled_pattern, require_text
+from motif.agent.blocks.common import compiled_pattern, require_bounded_text
 from motif.agent.sdk.profile import Setting
 
 MODULE = "blocks/pii/service.py"
@@ -99,7 +99,7 @@ def is_finding(kind: str, matched: str) -> bool:
 
 def detect(text: str, patterns: Patterns) -> tuple[PiiFinding, ...]:
     """Matches ASCII digits; unseparated card numbers need Luhn; an overlap keeps its rest."""
-    require_text(MODULE, "text", text)
+    require_bounded_text(MODULE, "text", text)
     view = ascii_digits(text)
     candidates = [
         PiiFinding(kind, match.start(), match.end())

@@ -113,7 +113,8 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <p>애플리케이션은 <code>pack.permissions()</code>나 <code>pack.permissions("fee.calculate")</code>로 팩의 도구 권한을 줍니다. 팩에 필요한 서드파티 라이브러리는 배포본의 의존성으로 선언하세요. <code>pack list --load</code>는 빠진 라이브러리를 <code>NEEDS EXTRA</code>로 알립니다. 이 저장소의 팩이 따르는 I/O와 층 규칙은 <code>CONTRIBUTING.ko.md</code>에 있습니다.</p>
 
 <h2 id="backends">자기 경계 뒤에서 에이전트 실행하기</h2>
-<p><code>ExecutionBackend</code>는 <code>ExecutionRequest</code>를 실행해 <code>ExecutionResult</code>를 돌려주고, <code>idempotent_run</code>, <code>resumable</code> 같은 <code>capabilities</code>를 밝힙니다. <code>NativeBackend</code>는 등록된 에이전트를 프로세스 안에서 실행합니다. <code>JournaledBackend</code>는 실행 기록을 <code>RunStore</code>(<code>save</code>, <code>load</code>, <code>running</code>)에 저장해 실행을 이어 갈 수 있게 하며, 실험 기능이라 <code>ExperimentalWarning</code>을 냅니다.</p>
+<p><code>ExecutionBackend</code>는 <code>ExecutionRequest</code>를 실행해 <code>ExecutionResult</code>를 돌려주고, <code>idempotent_run</code>, <code>resumable</code> 같은 <code>capabilities</code>를 밝힙니다. <code>NativeBackend</code>는 등록된 에이전트를 프로세스 안에서 실행합니다. <code>JournaledBackend</code>는 실행 기록을 <code>RunStore</code>(<code>save</code>, <code>load</code>, <code>running</code>)에 저장해 실행을 이어 갈 수 있게 합니다. <code>FileRunStore</code>는 실행마다 소유자 전용 파일 하나를 두고 저장할 때마다 디스크에 동기화하며, <code>InMemoryRunStore</code>는 시험용입니다.</p>
+<p>효과가 무엇을 했는지는 효과 저널이 정하고, 실행의 상태와 돌려줄 결과는 실행 저장소가 갖습니다. 실행은 에이전트가 시작하기 전에 저장됩니다. 효과는 먼저 저널에서 결정된 뒤 실행 기록에 복사되므로, 둘 사이에 프로세스가 죽으면 결과 없이 확정된 효과가 남습니다. 이 효과는 이어 갈 때 다시 보내지 않고 실행은 <code>review_required</code>로 끝납니다. 재시작한 뒤 <code>await backend.arecover_interrupted()</code>가 저널을 복구하고 아직 실행 중이던 실행을 중단됨으로 표시하며, <code>await backend.resume(run_id)</code>는 에이전트를 처음부터 다시 실행하되 확정된 효과는 보내지 않고 기록에서 재생합니다.</p>
 
 <h2 id="compatibility">확장의 호환성 지키기</h2>
 <ul>

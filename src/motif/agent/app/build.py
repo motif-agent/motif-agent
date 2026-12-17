@@ -26,7 +26,16 @@ from motif.agent.sdk.security.config import SecurityConfig, validate_settings
 DEVELOPMENT_POLICY_SCOPE = "agent"
 SECURE_POLICY_SCOPE = "union"
 RESERVED_OPTIONS = frozenset(
-    {"verifiers", "policy_layers", "security", "registered", "agents", "journal", "audit"}
+    {
+        "verifiers",
+        "policy_layers",
+        "security",
+        "registered",
+        "agents",
+        "journal",
+        "audit",
+        "providers",
+    }
 )
 RESERVED_SECURITY = frozenset(
     {
@@ -79,7 +88,7 @@ def _checked_security(options: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _adapters(parts: AppParts, extra: Mapping[Route, Adapter] | None) -> dict[Route, Adapter]:
-    return development_adapters(parts.models, parts.providers, extra or {})
+    return development_adapters(parts.models, (), extra or {})
 
 
 def _warn_unrequired(parts: AppParts, demanded: set[str]) -> None:
@@ -140,6 +149,7 @@ def build_development(settings: AppSettings, parts: AppParts) -> Runtime:
         audit=settings.audit,
         agents=parts.agents,
         registered=parts.tools,
+        providers=parts.providers,
         **options,
     )
 
@@ -171,6 +181,7 @@ def build_secure(settings: AppSettings, parts: AppParts) -> Runtime:
         audit=settings.audit,
         agents=parts.agents,
         registered=parts.tools,
+        providers=parts.providers,
         **options,
     )
 

@@ -3,9 +3,12 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.effects.ids import EffectIds
 from motif.agent.core.effects.state import EffectState, LookupResult
 from motif.agent.core.mediation.kernel import OperationKind, Route
+
+MODULE = "core/effects/outcome.py"
 
 
 @dataclass(frozen=True)
@@ -14,6 +17,9 @@ class EffectOutcome:
     state: EffectState
     result: bytes | None
     cause: BaseException | None = field(default=None, compare=False, repr=False)
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "effect_id", self.effect_id)
 
 
 class MediatedContext(Protocol):

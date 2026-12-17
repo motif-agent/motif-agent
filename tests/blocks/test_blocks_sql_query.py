@@ -169,5 +169,7 @@ async def test_sql_query_accepts_scalar_values_of_every_kind() -> None:
 
 
 def test_sql_provider_needs_a_name() -> None:
-    with pytest.raises(ValueError, match="blocks/repository/sql.py: name: must be non-empty"):
+    with pytest.raises(
+        ValueError, match="blocks/repository/sql.py: name: must be a non-empty string"
+    ):
         SqlProvider("", Canned({}).query)

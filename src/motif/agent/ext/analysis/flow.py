@@ -3,8 +3,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-import motif.agent.ext.viewer  # noqa: F401 -- names the 'viewer' extra when it is missing
-from motif.viewer.analysis import resolve
+from motif.agent.ext.viewer import resolve
 
 PARALLEL_METHOD = "parallel"
 PARALLEL_ARGUMENT_REASON = "parallel arguments must be call expressions, lambdas or plain names"
@@ -32,7 +31,7 @@ class _Binding:
 
 
 @dataclass
-class Execution:
+class FlowExecution:
     awaited: set[int] = field(default_factory=set)
     parallel_reasons: dict[int, str] = field(default_factory=dict)
     parallel_receivers: dict[int, str] = field(default_factory=dict)
@@ -101,7 +100,7 @@ def other_bound_names(node: ast.AST) -> list[str | None]:
 
 
 class _Scope:
-    def __init__(self, root: ast.AST, execution: Execution) -> None:
+    def __init__(self, root: ast.AST, execution: FlowExecution) -> None:
         self._execution = execution
         self._receiver = ""
         self._stores: Counter[str] = Counter()
@@ -206,8 +205,8 @@ def _unfollowed_reason(name: str) -> str:
     )
 
 
-def execution_of(tree: ast.AST) -> Execution:
-    execution = Execution()
+def execution_of(tree: ast.AST) -> FlowExecution:
+    execution = FlowExecution()
     for node in ast.walk(tree):
         if isinstance(node, ast.Await) and isinstance(node.value, ast.Call):
             execution.awaited.add(id(node.value))
@@ -225,7 +224,7 @@ def resolver_for(function: object) -> Resolver:
 
 
 __all__ = [
-    "Execution",
+    "FlowExecution",
     "Resolver",
     "execution_of",
     "other_bound_names",

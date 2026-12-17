@@ -5,6 +5,7 @@ from motif.agent.core.effects.errors import (
     IllegalTransition,
     JournalUnavailable,
     RetryNotSafe,
+    RetryRefusal,
 )
 from motif.agent.core.effects.ids import (
     GENERATION_SEPARATOR,
@@ -75,6 +76,7 @@ __all__ = [
     "MediatedContext",
     "RecoveryMode",
     "RetryNotSafe",
+    "RetryRefusal",
     "TransitionHook",
     "call_effect_prefix",
     "certainty_of",

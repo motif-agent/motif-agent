@@ -2,6 +2,7 @@ from typing import Any, ClassVar
 
 from motif.agent.blocks.common import BlockInvalid
 from motif.agent.core import digest
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.sdk import Adapter, OperationKind, json_adapter
 
 type Route = tuple[OperationKind, str, str]
@@ -24,8 +25,7 @@ class JsonProvider:
     action: ClassVar[str]
 
     def __post_init__(self) -> None:
-        if not isinstance(self.name, str) or not self.name:
-            raise ValueError(f"{self.module}: name: must be non-empty")
+        require_nonempty_text(self.module, "name", self.name)
 
     @property
     def route(self) -> Route:

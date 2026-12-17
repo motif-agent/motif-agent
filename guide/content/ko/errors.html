@@ -57,7 +57,7 @@
 <tr><th scope="row"><code>ToolOutcomeUnconfirmed</code></th><td>등록된 도구가 <code>confirmed</code>가 아닌 상태로 끝났습니다.</td><td><code>retry_safe</code>이면 같은 효과 ID로 <code>ctx.retry</code>를 부르세요. 아니면 외부 시스템과 맞춰 보세요. <code>unknown</code>은 조회나 사람이 필요합니다.</td></tr>
 <tr><th scope="row"><code>EffectIdConflict</code></th><td>저널에 이미 있는 효과 ID로 등록된 도구를 불렀거나 재시도가 거부되었습니다.</td><td><code>state</code>를 읽으세요. <code>confirmed</code> 효과는 이미 일어났으니 다시 내지 마세요.</td></tr>
 <tr><th scope="row"><code>EffectRecordExists</code></th><td><code>ctx.call</code>에 저널에 이미 있는 효과 ID를 줬습니다.</td><td>같은 작업이면 <code>ctx.retry</code>를, 새 작업이면 새 효과 ID를 쓰세요.</td></tr>
-<tr><th scope="row"><code>RetryNotSafe</code></th><td><code>ctx.retry</code>가 기록을 찾지 못했거나, 경로나 페이로드가 다르거나, 다시 시도하기에 안전하지 않은 상태입니다.</td><td><code>failed</code>, 또는 멱등 키가 있는 <code>unknown</code>만 원래 페이로드로 다시 시도하세요.</td></tr>
+<tr><th scope="row"><code>RetryNotSafe</code></th><td><code>ctx.retry</code>가 기록을 찾지 못했거나, 경로나 페이로드가 다르거나, 다시 시도하기에 안전하지 않은 상태입니다. <code>refusal</code>(<code>RetryRefusal</code>)이 그중 무엇인지 알려 줍니다: <code>no_record</code>, <code>intent_changed</code>, <code>state</code>, <code>in_flight</code>.</td><td><code>failed</code>, 또는 멱등 키가 있는 <code>unknown</code>만 원래 페이로드로 다시 시도하세요.</td></tr>
 <tr><th scope="row"><code>JournalUnavailable</code></th><td>저널을 읽거나 쓰지 못했습니다.</td><td>저장소를 확인하세요. <code>retry_safe</code>는 호출이 디스패치되지 않았을 때만 <code>True</code>입니다.</td></tr>
 <tr><th scope="row"><code>AuditWriteFailed</code></th><td>닫힌 쪽으로 실패하는 감사 싱크가 이벤트를 기록하지 못했습니다. SECURE 싱크는 닫힌 쪽으로 실패합니다.</td><td>싱크 저장소를 확인하세요. 도구가 관련되어 있으면 다시 시도하기 전에 저널 상태를 읽으세요.</td></tr>
 </tbody></table>

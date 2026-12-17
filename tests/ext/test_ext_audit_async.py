@@ -147,7 +147,7 @@ async def settle(condition: Any, timeout: float = 5.0) -> None:
 
 
 def fail_closed(runtime: Runtime) -> Runtime:
-    runtime.audit._fail_closed = True
+    runtime._audit._fail_closed = True
     return runtime
 
 
@@ -257,7 +257,7 @@ async def test_a_dead_writer_does_not_stop_a_development_posture_run() -> None:
     async with runtime.run("run-1") as ctx:
         await ctx.call("bench", "read", {"n": 1}, effect_id="e1")
     assert TOOL_CALLS == [1]
-    assert runtime.audit.write_failures > 0
+    assert runtime._audit.write_failures > 0
 
 
 def normalized(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -505,10 +505,10 @@ async def test_recovery_records_its_transitions_through_an_async_sink() -> None:
     inner = RecordingInner()
     sink = ThreadedAuditSink(inner)
     runtime = Runtime.development(registered=[bench_tool], audit=sink)
-    journal = runtime.effects.journal
+    journal = runtime._effects.journal
     meta = EffectMeta((OperationKind.TOOL_CALL, "bench", "read"), "digest", RecoveryMode.NONE)
     journal.begin("stale", meta)
-    assert await runtime.effects.arecover() == {"stale": EffectState.ABANDONED}
+    assert await runtime._effects.arecover() == {"stale": EffectState.ABANDONED}
     await sink.aclose()
     [recorded] = [e for e in inner.events if e.event_type is AuditEventType.EFFECT_TRANSITIONED]
     assert recorded.decision == "abandoned"
@@ -648,7 +648,7 @@ async def test_an_async_guard_can_deny_dispatch() -> None:
         return reasons[0]
 
     runtime = Runtime.development(registered=[bench_tool])
-    runtime.kernel.add_execution_guard(guard)
+    runtime._kernel.add_execution_guard(guard)
     async with runtime.run("run-1") as ctx:
         allowed = await ctx.call("bench", "read", {"n": 1}, effect_id="e1")
         reasons[0] = "blocked_async"

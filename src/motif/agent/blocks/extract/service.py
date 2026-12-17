@@ -3,7 +3,13 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from motif.agent.blocks.common import BlockInvalid, comparable
+from motif.agent.blocks.common import (
+    BlockInvalid,
+    PatternTable,
+    comparable,
+    require_pattern_table,
+    string_tuple,
+)
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
@@ -18,7 +24,6 @@ from motif.agent.sdk.profile import Setting
 MODULE = "blocks/extract/service.py"
 
 FoundBy = Literal["patterns", "model"]
-Patterns = Mapping[str, Sequence[str]]
 ENTITIES_FIELD = "entities"
 EXTRACT_PROMPT = (
     "Find every entity of the given types in the input text. Copy each entity's text exactly "
@@ -36,9 +41,7 @@ class EntityType:
     patterns: Sequence[str] = ()
 
     def __post_init__(self) -> None:
-        if isinstance(self.patterns, str):
-            raise ValueError(f"{MODULE}: patterns: must be a sequence of patterns, not a string")
-        object.__setattr__(self, "patterns", tuple(self.patterns))
+        object.__setattr__(self, "patterns", string_tuple(MODULE, "patterns", self.patterns))
 
 
 @dataclass(frozen=True)
@@ -76,7 +79,7 @@ def distinct_in_reading_order(entities: Iterable[Entity]) -> tuple[Entity, ...]:
 
 
 def extract_by_patterns(
-    text: str, types: Sequence[EntityType], patterns: Patterns
+    text: str, types: Sequence[EntityType], patterns: PatternTable
 ) -> tuple[Entity, ...]:
     return tuple(
         Entity(entity_type.name, match.group(0), match.start(), match.end(), None, "patterns")
@@ -144,31 +147,41 @@ def answered_mention(answer: Any, candidates: Mapping[str, str]) -> Mention:
     )
 
 
+def unclaimed_starts(
+    source: str, mention: Mention, claimed: set[tuple[str, int, int]]
+) -> list[int]:
+    starts = occurrences(source, mention.text)
+    if not starts:
+        raise ExtractionInvalid(f"{MODULE}: text: model answered a value that is not in the source")
+    width = len(mention.text)
+    open_starts = [start for start in starts if (mention.type, start, start + width) not in claimed]
+    return open_starts or starts[:1]
+
+
 def placed(source: str, mentions: Sequence[Mention]) -> tuple[Entity, ...]:
+    """An unpositioned text is placed only when its mentions cover every unclaimed occurrence."""
     spans: dict[int, tuple[int, int]] = {
         index: checked_span(source, mention.text, mention.start, mention.end)
         for index, mention in enumerate(mentions)
         if mention.positioned
     }
     claimed = {(mentions[index].type, *span) for index, span in spans.items()}
-    found: dict[str, list[int]] = {}
+    unplaced: dict[tuple[str, str], list[int]] = {}
     for index, mention in enumerate(mentions):
-        if mention.positioned:
-            continue
-        if mention.text not in found:
-            found[mention.text] = occurrences(source, mention.text)
-        starts = found[mention.text]
-        if not starts:
+        if not mention.positioned:
+            unplaced.setdefault((mention.type, mention.text), []).append(index)
+    for indices in unplaced.values():
+        first = mentions[indices[0]]
+        starts = unclaimed_starts(source, first, claimed)
+        if len(indices) < len(starts):
             raise ExtractionInvalid(
-                f"{MODULE}: text: model answered a value that is not in the source"
+                f"{MODULE}: position: '{first.text}' occurs {len(starts)} times; "
+                "give start and end for each mention"
             )
-        width = len(mention.text)
-        start = next(
-            (start for start in starts if (mention.type, start, start + width) not in claimed),
-            starts[0],
-        )
-        spans[index] = (start, start + width)
-        claimed.add((mention.type, start, start + width))
+        width = len(first.text)
+        for number, index in enumerate(indices):
+            start = starts[min(number, len(starts) - 1)]
+            spans[index] = (start, start + width)
     return tuple(
         Entity(mention.type, mention.text, *spans[index], mention.confidence, "model")
         for index, mention in enumerate(mentions)
@@ -224,13 +237,8 @@ async def extract_by_model(
     )
 
 
-def require_library(value: Patterns) -> None:
-    if not hasattr(value, "items"):
-        raise ValueError(f"{MODULE}: must map type names to patterns")
-    for name, expressions in value.items():
-        require_nonempty_text(MODULE, "type name", name)
-        if isinstance(expressions, str) or not all(isinstance(e, str) for e in expressions):
-            raise ValueError(f"{MODULE}: type '{name}' must have a sequence of pattern strings")
+def require_library(value: PatternTable) -> None:
+    require_pattern_table(MODULE, "library", value, entry="type")
 
 
-library: Setting[Patterns] = Setting("extract.library", check=require_library)
+library: Setting[PatternTable] = Setting("extract.library", check=require_library)

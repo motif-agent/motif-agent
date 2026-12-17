@@ -3,7 +3,7 @@ from typing import Any, ClassVar
 from motif.agent.blocks.common import BlockInvalid
 from motif.agent.core import digest
 from motif.agent.core.checks import require_nonempty_text
-from motif.agent.sdk import Adapter, OperationKind, json_adapter
+from motif.agent.sdk import Adapter, Context, OperationKind, json_adapter
 
 type Route = tuple[OperationKind, str, str]
 
@@ -41,3 +41,7 @@ class JsonProvider:
     async def answer_as_runtime(self, payload: Any) -> Any:
         sent = response_json(payload, self.module, "request")
         return response_json(await self.respond(sent), self.module, "response")
+
+
+async def invoke_provider(ctx: Context, provider: JsonProvider, payload: Any) -> Any:
+    return await ctx.invoke(provider.kind, provider.name, provider.action, payload)

@@ -6,6 +6,7 @@ from motif.agent.blocks.citations import (
     citation_problem,
     comparable_documents,
     evidence_documents,
+    evidence_key,
 )
 from motif.agent.blocks.common import (
     EVIDENCE_CONFLICT,
@@ -17,11 +18,10 @@ from motif.agent.blocks.common import (
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
+    judged_flag,
     object_schema,
-    request_payload,
 )
 from motif.agent.sdk import (
-    MODEL_ACTION,
     Diagnostic,
     Snapshot,
     Verdict,
@@ -80,13 +80,14 @@ class CitationVerifier:
         found: list[Diagnostic] = []
         for citation in citations:
             cited = citation if isinstance(citation, dict) else {}
-            evidence_id = str(cited.get("evidence_id"))
+            evidence_id = evidence_key(cited.get("evidence_id"))
             quote = cited.get("quote")
             problem = citation_problem(
                 evidence_id, quote if isinstance(quote, str) else "", documents
             )
             if problem is not None:
-                found.append(Diagnostic(problem, target, f"evidence {evidence_id}"))
+                cited_as = "no evidence id" if evidence_id is None else f"evidence {evidence_id}"
+                found.append(Diagnostic(problem, target, cited_as))
         return found
 
 
@@ -121,10 +122,8 @@ class GroundingVerifier:
             "evidence": [snapshot.value for snapshot in evidence],
         }
         request = ModelRequest(self._prompt, judged, {}, GROUNDING_SCHEMA)
-        payload = request_payload(request)
-        judgement = await calls.invoke(self._judge.name, MODEL_ACTION, payload)
-        grounded = judgement.get(GROUNDED_FIELD) if isinstance(judgement, dict) else None
-        if not isinstance(grounded, bool):
+        grounded = await judged_flag(calls, self._judge, request, GROUNDED_FIELD)
+        if grounded is None:
             return VerificationResult(Verdict.UNKNOWN)
         if not grounded:
             return VerificationResult(

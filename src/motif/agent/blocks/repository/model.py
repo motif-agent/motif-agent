@@ -6,10 +6,10 @@ from types import MappingProxyType
 from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
-from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
+from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid, invoke_provider
 from motif.agent.core.checks import require_count
 from motif.agent.core.digest import json_object_in
-from motif.agent.sdk import MODEL_ACTION, Context, OperationKind
+from motif.agent.sdk import MODEL_ACTION, Context, OperationKind, VerificationCalls
 
 MODULE = "blocks/repository/model.py"
 
@@ -133,10 +133,25 @@ def unit_confidence(value: Any, rejection: type[Exception], module: str) -> floa
 async def call_model(
     ctx: Context, provider: ModelProvider, request: ModelRequest
 ) -> Mapping[str, Any]:
-    payload = request_payload(request)
-    return model_response(
-        await ctx.invoke(OperationKind.MODEL_CALL, provider.name, MODEL_ACTION, payload)
-    )
+    return model_response(await invoke_provider(ctx, provider, request_payload(request)))
+
+
+async def judgement_of(
+    calls: VerificationCalls, judge: ModelProvider, request: ModelRequest
+) -> Mapping[str, Any]:
+    return model_response(await calls.invoke(judge.name, judge.action, request_payload(request)))
+
+
+async def judged_flag(
+    calls: VerificationCalls, judge: ModelProvider, request: ModelRequest, field: str
+) -> bool | None:
+    """The judge's boolean answer in ``field``; None when it answered anything else."""
+    try:
+        judgement = await judgement_of(calls, judge, request)
+    except ModelResponseInvalid:
+        return None
+    flag = judgement.get(field)
+    return flag if isinstance(flag, bool) else None
 
 
 async def read_within_attempts[Answer](

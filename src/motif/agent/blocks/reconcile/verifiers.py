@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from motif.agent.blocks.common import EVIDENCE_MISSING, part_of
+from motif.agent.blocks.common import EVIDENCE_MISSING, part_of, string_tuple
 from motif.agent.blocks.reconcile.service import Number, keys_of, reconciled, tolerances_of
 from motif.agent.core.values import json_value
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
@@ -27,7 +27,7 @@ class ReconciliationVerifier:
         self.dimension_id = dimension_id
         self.verifier_id = verifier_id
         self._key = keys_of(MODULE, key)
-        self._fields = None if fields is None else tuple(fields)
+        self._fields = None if fields is None else string_tuple(MODULE, "fields", fields)
         self._tolerances = tolerances_of(MODULE, tolerance)
         self._field = field
 
@@ -43,7 +43,7 @@ class ReconciliationVerifier:
             expected = json_value(
                 reconciled(left, right, self._key, self._fields, tolerances=self._tolerances)
             )
-        except (ValueError, TypeError, ArithmeticError):
+        except (ValueError, TypeError):
             return VerificationResult(Verdict.UNKNOWN, (Diagnostic(EVIDENCE_NOT_RECORDS),))
         claimed = part_of(subject.value, self._field)
         if claimed != expected:

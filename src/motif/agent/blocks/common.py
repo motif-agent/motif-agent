@@ -1,10 +1,22 @@
 import re
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence, Sized
+from decimal import (
+    MAX_PREC,
+    Context,
+    Decimal,
+    DecimalException,
+    Inexact,
+    InvalidOperation,
+    Overflow,
+)
 from typing import Any
 
+from motif.agent.core.checks import is_nonempty_text
+from motif.agent.core.digest import canonical_json
 from motif.agent.sdk import Diagnostic, SdkError, Verdict, VerificationResult
 
 MAX_TEXT_CHARS = 1_000_000
+MAX_ITEMS = 10_000
 EVIDENCE_CONFLICT = "evidence_conflict"
 EVIDENCE_MISSING = "evidence_missing"
 FIELD_MISSING = "field_missing"
@@ -51,6 +63,21 @@ def float_of(value: object) -> float | None:
         return None
 
 
+def lossless() -> Context:
+    return Context(prec=MAX_PREC, traps=[InvalidOperation, Overflow, Inexact])
+
+
+def exact_number(value: Any) -> Decimal | None:
+    """The value with every digit kept; None when it is not a finite number."""
+    if isinstance(value, bool) or not isinstance(value, Decimal | int | str):
+        return None
+    try:
+        number = lossless().create_decimal(value)
+    except DecimalException:
+        return None
+    return number if number.is_finite() else None
+
+
 def is_empty(value: object) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
@@ -88,6 +115,23 @@ def require_bounded_text(module: str, target: str, text: object) -> None:
         raise ValueError(f"{module}: {target}: must not exceed {MAX_TEXT_CHARS} characters")
 
 
+def require_bounded_count(module: str, target: str, items: Sized) -> None:
+    if len(items) > MAX_ITEMS:
+        raise ValueError(f"{module}: {target}: must not hold more than {MAX_ITEMS} items")
+
+
+def require_bounded_json(module: str, target: str, value: object) -> None:
+    """Refuse a JSON form over ``MAX_TEXT_CHARS`` characters; the runtime refuses non-JSON."""
+    try:
+        written = canonical_json(value)
+    except (TypeError, ValueError):
+        return
+    if len(written) > MAX_TEXT_CHARS:
+        raise ValueError(
+            f"{module}: {target}: its JSON form must not exceed {MAX_TEXT_CHARS} characters"
+        )
+
+
 def compiled_pattern(expression: str, invalid_message: str) -> re.Pattern[str]:
     try:
         return re.compile(expression)
@@ -96,17 +140,31 @@ def compiled_pattern(expression: str, invalid_message: str) -> re.Pattern[str]:
 
 
 type Rules = tuple[re.Pattern[str], ...]
+type PatternTable = Mapping[str, Sequence[str]]
+
+
+def string_tuple(module: str, target: str, values: Iterable[str]) -> tuple[str, ...]:
+    if isinstance(values, str):
+        raise ValueError(f"{module}: {target}: must be a sequence of strings, not one string")
+    return tuple(values)
 
 
 def compiled_rules(module: str, target: str, rules: Sequence[str]) -> Rules:
-    if isinstance(rules, str):
-        raise ValueError(f"{module}: {target}: must be a sequence of patterns, not a string")
     return tuple(
         compiled_pattern(
             rule, f"{module}: {target}: rule {number} is not a valid regular expression"
         )
-        for number, rule in enumerate(rules, start=1)
+        for number, rule in enumerate(string_tuple(module, target, rules), start=1)
     )
+
+
+def require_pattern_table(module: str, target: str, table: PatternTable, *, entry: str) -> None:
+    if not isinstance(table, Mapping):
+        raise ValueError(f"{module}: {target}: must map each {entry} to its patterns")
+    for name, patterns in table.items():
+        if not is_nonempty_text(name):
+            raise ValueError(f"{module}: {target}: each {entry} must be a non-empty string")
+        compiled_rules(module, f"{target}.{name}", patterns)
 
 
 def selected_strings(
@@ -123,10 +181,3 @@ def selected_strings(
             keys_and_numbers=keys_and_numbers,
         )
     ]
-
-
-def require_compilable(table: Mapping[str, Iterable[str]], where: str) -> None:
-    """Every pattern compiles; ``where`` is the error prefix, e.g. ``<module>: rules: label``."""
-    for name, patterns in table.items():
-        for pattern in patterns:
-            compiled_pattern(pattern, f"{where} '{name}' has an invalid pattern")

@@ -8,16 +8,16 @@ from motif.agent.blocks.common import (
     missing_fields,
     part_of,
     selected_strings,
+    string_tuple,
     string_values,
 )
 from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
+    judged_flag,
     object_schema,
-    request_payload,
 )
 from motif.agent.sdk import (
-    MODEL_ACTION,
     Diagnostic,
     Snapshot,
     Verdict,
@@ -72,7 +72,7 @@ class ComplianceVerifier:
             raise ValueError(f"{MODULE}: forbidden: forbidden or required needs a rule")
         self.dimension_id = dimension_id
         self.verifier_id = verifier_id
-        self._fields = None if fields is None else tuple(fields)
+        self._fields = None if fields is None else string_tuple(MODULE, "fields", fields)
 
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
@@ -116,7 +116,7 @@ class InjectionVerifier:
         self.verifier_id = verifier_id
         self._judge = judge
         self._prompt = prompt or INJECTION_PROMPT
-        self._fields = None if fields is None else tuple(fields)
+        self._fields = None if fields is None else string_tuple(MODULE, "fields", fields)
 
     async def verify(
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
@@ -136,10 +136,8 @@ class InjectionVerifier:
             return VerificationResult(Verdict.PASS)
         judged = {"subject": self._judged_part(released), "evidence": documents}
         request = ModelRequest(self._prompt, judged, {}, INJECTION_SCHEMA)
-        payload = request_payload(request)
-        judgement = await calls.invoke(self._judge.name, MODEL_ACTION, payload)
-        injected = judgement.get(INJECTED_FIELD) if isinstance(judgement, dict) else None
-        if not isinstance(injected, bool):
+        injected = await judged_flag(calls, self._judge, request, INJECTED_FIELD)
+        if injected is None:
             return VerificationResult(Verdict.UNKNOWN)
         if injected:
             return VerificationResult(Verdict.FAIL, (Diagnostic(INJECTION_SUSPECTED, "", "judge"),))

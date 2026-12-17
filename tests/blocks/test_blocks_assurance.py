@@ -36,7 +36,7 @@ def test_compliance_verifier_needs_a_rule() -> None:
         ComplianceVerifier("blocks.compliance")
     with pytest.raises(ValueError, match="forbidden: rule 1 is not a valid regular expression"):
         ComplianceVerifier("blocks.compliance", forbidden=["("])
-    with pytest.raises(ValueError, match="required: must be a sequence of patterns"):
+    with pytest.raises(ValueError, match="required: must be a sequence of strings, not one string"):
         ComplianceVerifier("blocks.compliance", required="notice")
 
 

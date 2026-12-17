@@ -1,8 +1,10 @@
 from collections.abc import Iterable, Sequence
 from typing import Any
 
-from motif.agent.blocks.common import part_of
+from motif.agent.blocks.common import part_of, string_tuple
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
+
+MODULE = "blocks/classify/verifiers.py"
 
 
 class AllowedLabelVerifier:
@@ -18,7 +20,7 @@ class AllowedLabelVerifier:
     ) -> None:
         self.dimension_id = dimension_id
         self.verifier_id = verifier_id
-        self._allowed = frozenset(labels)
+        self._allowed = frozenset(string_tuple(MODULE, "labels", labels))
         self._field = field
 
     async def verify(

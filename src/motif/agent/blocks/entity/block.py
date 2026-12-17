@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 from typing import Any
 
+from motif.agent.blocks.common import require_bounded_text
 from motif.agent.blocks.entity.service import Linked, link_by_master
 from motif.agent.blocks.repository.master import MasterProvider
 from motif.agent.core.checks import require_nonempty_text
@@ -20,6 +21,7 @@ async def link(
     parameters: Mapping[str, Any] | None = None,
 ) -> Linked:
     require_nonempty_text(MODULE, "mention", mention)
+    require_bounded_text(MODULE, "mention", mention)
     require_nonempty_text(MODULE, "kind", kind)
     return await link_by_master(
         ctx, master, mention, kind, minimum_score=minimum_score, parameters=parameters or {}

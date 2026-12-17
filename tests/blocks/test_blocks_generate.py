@@ -302,3 +302,12 @@ async def test_citation_verifier_refuses_a_quote_that_starts_inside_a_number(quo
     subject = cited({"evidence_id": "d1", "quote": quote})
     result = await verified(CitationVerifier("blocks.citation", documents), subject)
     assert codes(result) == ("quote_mismatch",)
+
+
+async def test_a_citation_without_an_evidence_id_never_matches_a_document_named_none() -> None:
+    documents = {"None": "The quarterly revenue grew by 12 percent in Seoul."}
+    subject = cited({"quote": "revenue grew by 12 percent"})
+    result = await verified(CitationVerifier("blocks.citation", documents), subject)
+    assert [(item.code, item.detail) for item in result.diagnostics] == [
+        ("evidence_not_found", "no evidence id")
+    ]

@@ -2,6 +2,7 @@ from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from motif.agent.blocks.classify import Classification
+from motif.agent.blocks.common import string_tuple
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.route.service import RouteRule, RoutingResult, chosen_route, route_by_model
 from motif.agent.core.checks import is_nonempty_text
@@ -65,7 +66,9 @@ def require_consistent_arguments(
     require_destinations(routes, fallback, rules, minimum_confidence)
     require_model_arguments(model, prompt, text, attempts)
     reachable = {*routes.values(), fallback, *(rule.destination for rule in rules)}
-    if destinations is not None and not reachable <= set(destinations):
+    if destinations is not None and not reachable <= set(
+        string_tuple(MODULE, "destinations", destinations)
+    ):
         raise ValueError(f"{MODULE}: destinations: a route leads outside the allowed destinations")
 
 

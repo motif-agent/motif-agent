@@ -172,7 +172,11 @@ async def test_extract_by_model_retries_then_refuses_invalid_answers(bad: Any) -
         ((), {"patterns": {}}, "types: must not be empty"),
         ((EntityType("a"), EntityType("A")), {"patterns": {}}, "names must be unique"),
         (TYPES, {"patterns": {"address": ["x"]}}, "name a type that is not a candidate"),
-        (TYPES, {"patterns": {"phone": ["("]}}, "type 'phone' has an invalid pattern"),
+        (
+            TYPES,
+            {"patterns": {"phone": ["("]}},
+            "patterns.phone: rule 1 is not a valid regular expression",
+        ),
         (TYPES, {"patterns": {}, "prompt": "p"}, "prompt: is only used with a model"),
         (TYPES, {}, r"give patterns \(on the types or as patterns=\), a model, or both"),
         (TYPES, {"patterns": {}, "attempts": 0}, "attempts: must be at least 1"),
@@ -277,7 +281,7 @@ async def test_patterns_on_the_types_and_the_mapping_are_both_used() -> None:
 
 
 def test_an_entity_type_refuses_one_string_as_its_patterns() -> None:
-    with pytest.raises(ValueError, match="patterns: must be a sequence of patterns, not a string"):
+    with pytest.raises(ValueError, match="patterns: must be a sequence of strings, not one string"):
         EntityType("order", patterns=r"A-\d+")
 
 
@@ -320,6 +324,12 @@ PAGES = [{"id": "page-1", "text": "Total: 1,200 KRW"}, {"id": "page-2", "text": 
             Verdict.FAIL,
             ("span_not_in_source",),
         ),
+        (
+            [{"text": "1,200", "start": 7, "end": 12}],
+            [[{"id": "None", "text": "Total: 1,200 KRW"}]],
+            Verdict.FAIL,
+            ("span_not_in_source",),
+        ),
         ([{"text": "1,200", "evidence_id": "page-1"}], [PAGES], Verdict.PASS, ()),
         ([{"text": "1,200", "evidence_id": "page-1"}], [], Verdict.UNKNOWN, ("evidence_missing",)),
         (
@@ -337,3 +347,21 @@ async def test_span_in_source_reads_the_sources_from_evidence_when_told_to(
     result = await verified(checker, {"entities": entities}, evidence)
     assert result.verdict is verdict
     assert codes(result) == found
+
+
+async def test_extract_by_model_refuses_to_guess_which_occurrence_an_unpositioned_mention_is() -> (
+    None
+):
+    text = "서울에서 서울까지"
+    unpositioned = {"entities": [{"type": "city", "text": "서울"}]}
+    guessing = scripted(
+        unpositioned, {"entities": [{"type": "city", "text": "서울", "start": 5, "end": 7}]}
+    )
+    async with running(guessing.provider) as ctx:
+        found = await extract(ctx, text, (EntityType("city"),), model=guessing.provider, attempts=2)
+    assert [(entity.start, entity.end) for entity in found.entities] == [(5, 7)]
+    assert guessing.calls == 2
+    refused = scripted(unpositioned)
+    async with running(refused.provider) as ctx:
+        with pytest.raises(ExtractionInvalid, match="occurs 2 times"):
+            await extract(ctx, text, (EntityType("city"),), model=refused.provider)

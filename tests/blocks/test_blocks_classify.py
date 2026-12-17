@@ -206,7 +206,11 @@ async def test_classify_by_embedding_refuses_unusable_vectors(
         ("x", {"labels": ()}, "labels: must not be empty"),
         ("x", {"labels": (Label("a"), Label(" A "))}, "names must be unique"),
         ("x", {"rules": {"billing": ["x"]}}, "name a label that is not a candidate"),
-        ("x", {"rules": {"refund": ["[a"]}}, "label 'refund' has an invalid pattern"),
+        (
+            "x",
+            {"rules": {"refund": ["[a"]}},
+            "rules.refund: rule 1 is not a valid regular expression",
+        ),
         ({"t": "x"}, {"rules": RULES}, "rules need a string input"),
         ("x", {"rules": RULES, "prompt": "p"}, "prompt: is only used with a model"),
         ("x", {"rules": RULES, "attempts": 0}, "attempts: must be at least 1"),

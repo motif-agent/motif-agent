@@ -213,7 +213,7 @@ def test_check_factories_refuse_bad_configuration() -> None:
         PatternCheck("p", ["x"], reason_code="r", decision="block")  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="patterns: must not be empty"):
         PatternCheck("p", [], reason_code="r")
-    with pytest.raises(ValueError, match="not a string"):
+    with pytest.raises(ValueError, match="not one string"):
         PatternCheck("p", "abc", reason_code="r")
     with pytest.raises(ValueError, match="rule 2 is not a valid regular expression"):
         PatternCheck("p", ["ok", "(bad"], reason_code="r")

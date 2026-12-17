@@ -5,7 +5,6 @@ from motif.agent.blocks.classify.service import (
     Classification,
     Label,
     LabelVectors,
-    Rules,
     classify_by_embedding,
     classify_by_model,
     classify_by_rules,
@@ -13,6 +12,7 @@ from motif.agent.blocks.classify.service import (
     no_method,
     require_consistent_arguments,
 )
+from motif.agent.blocks.common import PatternTable
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.sdk import Context, block
 
@@ -72,7 +72,7 @@ async def classify(
     text: str | Mapping[str, Any],
     labels: Sequence[Label | str],
     *,
-    rules: Rules | None = None,
+    rules: PatternTable | None = None,
     embedder: ModelProvider | None = None,
     label_vectors: LabelVectors | None = None,
     minimum_similarity: float | None = None,

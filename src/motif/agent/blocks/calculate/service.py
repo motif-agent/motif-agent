@@ -2,7 +2,6 @@ import ast
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import (
-    MAX_PREC,
     ROUND_CEILING,
     ROUND_DOWN,
     ROUND_FLOOR,
@@ -19,7 +18,7 @@ from decimal import (
 from types import MappingProxyType
 from typing import Any
 
-from motif.agent.blocks.common import BlockInvalid
+from motif.agent.blocks.common import BlockInvalid, exact_number, lossless
 
 MODULE = "blocks/calculate/service.py"
 
@@ -42,21 +41,6 @@ class Scope:
 
 def refused(target: str, reason: str) -> CalculationInvalid:
     return CalculationInvalid(f"{MODULE}: {target}: {reason}")
-
-
-def lossless() -> Context:
-    return Context(prec=MAX_PREC, traps=[InvalidOperation, Overflow, Inexact])
-
-
-def exact_number(value: Any) -> Decimal | None:
-    """The value with every digit kept; None when it is not a finite number."""
-    if isinstance(value, bool) or not isinstance(value, Decimal | int | str):
-        return None
-    try:
-        number = lossless().create_decimal(value)
-    except DecimalException:
-        return None
-    return number if number.is_finite() else None
 
 
 def exact_variables(variables: Mapping[str, Any]) -> dict[str, Decimal]:

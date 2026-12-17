@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from motif.agent.blocks.citations import EvidenceConflict, evidence_documents
+from motif.agent.blocks.citations import EvidenceConflict, evidence_documents, evidence_key
 from motif.agent.blocks.common import EVIDENCE_CONFLICT, EVIDENCE_MISSING, part_of
 from motif.agent.core.checks import is_count
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
@@ -26,7 +26,8 @@ def lies_in(source: str, entity: dict[str, Any]) -> bool:
 
 
 def lies_in_evidence(sources: Mapping[str, str], entity: dict[str, Any]) -> bool:
-    source = sources.get(str(entity.get(EVIDENCE_ID)))
+    identifier = evidence_key(entity.get(EVIDENCE_ID))
+    source = None if identifier is None else sources.get(identifier)
     return source is not None and lies_in(source, entity)
 
 

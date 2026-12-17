@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 
+from motif.agent.blocks.common import string_tuple
 from motif.agent.blocks.reconcile.service import (
     Number,
     Reconciliation,
@@ -24,8 +25,8 @@ async def reconcile(
     tolerance: Mapping[str, Number] | None = None,
 ) -> Reconciliation:
     names = keys_of(MODULE, key)
-    if isinstance(fields, str):
-        raise ValueError(f"{MODULE}: fields: must be a sequence of field names, not one string")
+    if fields is not None:
+        fields = string_tuple(MODULE, "fields", fields)
     if fields is not None and set(fields) & set(names):
         raise ValueError(f"{MODULE}: fields: must not repeat a key field")
     result = reconciled(left, right, names, fields, tolerances=tolerances_of(MODULE, tolerance))

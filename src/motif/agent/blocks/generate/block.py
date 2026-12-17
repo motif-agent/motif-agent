@@ -1,6 +1,11 @@
 from collections.abc import Mapping
 from typing import Any
 
+from motif.agent.blocks.common import (
+    MAX_TEXT_CHARS,
+    require_bounded_json,
+    require_bounded_text,
+)
 from motif.agent.blocks.generate.service import generate_text
 from motif.agent.blocks.repository.model import (
     ModelProvider,
@@ -25,8 +30,12 @@ async def generate(
     maximum_length: int | None = None,
     attempts: int = 1,
 ) -> str:
+    require_bounded_text(MODULE, "prompt", prompt)
+    require_bounded_json(MODULE, "input", input)
     if maximum_length is not None:
         require_count(MODULE, "maximum_length", maximum_length, at_least=1)
+        if maximum_length > MAX_TEXT_CHARS:
+            raise ValueError(f"{MODULE}: maximum_length: must not exceed {MAX_TEXT_CHARS}")
     require_attempts(attempts, MODULE)
     text: dict[str, Any] = {"type": "string", "minLength": 1}
     if maximum_length is not None:

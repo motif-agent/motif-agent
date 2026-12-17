@@ -185,7 +185,7 @@ def require_checks(value: object) -> None:
         or not isinstance(value, Sequence)
         or not all(callable(check) for check in value)
     ):
-        raise ValueError(f"{MODULE}: must be a sequence of guardrail checks")
+        raise ValueError(f"{MODULE}: checks: must be a sequence of guardrail checks")
 
 
 GUARDRAIL_REFUSED = "guardrail_refused"

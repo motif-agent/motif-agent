@@ -1,12 +1,26 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import (
+    MAX_EMAX,
+    MIN_EMIN,
+    ROUND_CEILING,
+    ROUND_FLOOR,
+    Context,
+    Decimal,
+    DecimalException,
+    Inexact,
+)
 from typing import Any
+
+from motif.agent.blocks.common import exact_number
 
 MODULE = "blocks/reconcile/service.py"
 
+MAX_EXACT_DIGITS = 10_000
+BOUND_DIGITS = 28
+
 type Record = Mapping[str, Any]
-type Number = Decimal | int | float | str
+type Number = Decimal | int | str
 type Key = tuple[Any, ...]
 
 
@@ -33,13 +47,9 @@ class Reconciliation:
 
 def decimal_of(value: Any) -> Decimal | None:
     """A float is read by its shortest repr; None when the value is not a finite number."""
-    if isinstance(value, bool) or not isinstance(value, int | float | str | Decimal):
-        return None
-    try:
-        number = Decimal(str(value))
-    except InvalidOperation:
-        return None
-    return number if number.is_finite() else None
+    if isinstance(value, float):
+        return exact_number(repr(value))
+    return exact_number(value)
 
 
 def keys_of(module: str, key: str | Sequence[str]) -> tuple[str, ...]:
@@ -52,9 +62,12 @@ def keys_of(module: str, key: str | Sequence[str]) -> tuple[str, ...]:
 def tolerances_of(module: str, tolerance: Mapping[str, Number] | None) -> dict[str, Decimal]:
     exact: dict[str, Decimal] = {}
     for name, value in (tolerance or {}).items():
-        number = decimal_of(value)
+        number = exact_number(value)
         if number is None or number < 0:
-            raise ValueError(f"{module}: tolerance: '{name}' must be a non-negative number")
+            raise ValueError(
+                f"{module}: tolerance: '{name}' must be a non-negative Decimal, int "
+                "or numeric string"
+            )
         exact[name] = number
     return exact
 
@@ -63,11 +76,38 @@ def is_comparable_number(value: Any) -> bool:
     return isinstance(value, int | float | Decimal) and not isinstance(value, bool)
 
 
+def exact_context(digits: int, rounding: str | None = None) -> Context:
+    return Context(prec=digits, rounding=rounding, Emax=MAX_EMAX, Emin=MIN_EMIN, traps=[])
+
+
+def digit_span(*numbers: Decimal) -> int:
+    highest = max(number.adjusted() for number in numbers)
+    lowest = min(int(number.as_tuple().exponent) for number in numbers)
+    return highest - lowest + 2
+
+
+def within(one: Decimal, other: Decimal, tolerance: Decimal) -> bool:
+    """Exact up to ``MAX_EXACT_DIGITS`` digits; past it, a difference too close to call differs."""
+    if not tolerance:
+        return one == other
+    span = digit_span(one, other, tolerance)
+    if span <= MAX_EXACT_DIGITS:
+        exact = exact_context(span)
+        difference = exact.subtract(one, other)
+        return not exact.flags[Inexact] and abs(difference) <= tolerance
+    lowest = exact_context(BOUND_DIGITS, ROUND_FLOOR).subtract(one, other)
+    highest = exact_context(BOUND_DIGITS, ROUND_CEILING).subtract(one, other)
+    return -tolerance <= lowest and highest <= tolerance
+
+
 def agrees(left: Any, right: Any, tolerance: Decimal | None) -> bool:
     if tolerance is not None or (is_comparable_number(left) and is_comparable_number(right)):
         one, other = decimal_of(left), decimal_of(right)
         if one is not None and other is not None:
-            return abs(one - other) <= (tolerance or Decimal(0))
+            try:
+                return within(one, other, tolerance or Decimal(0))
+            except DecimalException:
+                return False
     return type(left) is type(right) and bool(left == right)
 
 

@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from motif.agent.blocks.common import object_response
-from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
+from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid, invoke_provider
 from motif.agent.sdk import Context, OperationKind
 
 MODULE = "blocks/repository/sql.py"
@@ -85,5 +85,5 @@ def rows_of(response: Any, maximum_rows: int) -> Rows:
 
 async def run_query(ctx: Context, provider: SqlProvider, query: SqlQuery) -> Rows:
     payload = query_payload(query)
-    response = await ctx.invoke(OperationKind.INVOKE, provider.name, SQL_ACTION, payload)
+    response = await invoke_provider(ctx, provider, payload)
     return rows_of(response, query.maximum_rows)

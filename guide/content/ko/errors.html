@@ -1,0 +1,96 @@
+<p class="lead">Motif가 내는 예외는 모두 어디서 왜 났는지 알려 줍니다. 이 페이지는 호출한 쪽이 다음에 할 일, 곧 코드 수정, 구성 수정, 재시도, 이미 일어난 일 확인에 따라 예외를 나눕니다.</p>
+
+<h2 id="message">오류 메시지 읽기</h2>
+<p>메시지는 <code>경로: 대상: 사유</code> 형식입니다. 경로는 오류를 낸 <code>motif/agent/</code>나 <code>motif/packs/</code> 아래의 소스 파일이고, 대상은 문제가 된 인자·이름·작업이며, 사유는 무엇이 잘못됐는지입니다. 한 검사가 다른 검사를 감싸면 바깥 대상 뒤에 안쪽 메시지가 이어집니다.</p>
+<pre class="code" data-language="txt" tabindex="0"><code>motif.agent.sdk.errors.SdkError: app/pack.py: shipping: tool: sdk/naming.py: action: &#x27;quote&#x27; is not an approved verb</code></pre>
+<table><thead><tr><th scope="col">부분</th><th scope="col">이 메시지에서</th></tr></thead><tbody>
+<tr><th scope="row">예외 타입</th><td><code>SdkError</code>: 코드가 API를 받아들이지 않는 방식으로 썼습니다. 코드를 고치세요. 다시 시도해도 똑같이 실패합니다.</td></tr>
+<tr><th scope="row">위치</th><td><code>app/pack.py</code>에서, 팩 <code>shipping</code>의 도구를 등록하는 중입니다.</td></tr>
+<tr><th scope="row">안쪽 검사</th><td><code>sdk/naming.py</code>가 도구 이름의 동작 부분을 거부했습니다.</td></tr>
+<tr><th scope="row">문제가 된 값</th><td>도구 이름의 동작 <code>quote</code>. 팩의 도구 이름은 <code>&lt;대상&gt;.&lt;동사&gt;</code>이며 규칙은 <a href="#extensions/packs">팩 만들기</a>에 있습니다.</td></tr>
+</tbody></table>
+<p>거부나 보류가 늘 예외인 것은 아닙니다. <code>ctx.release</code>는 결정과 사유를 담은 <code>ReleaseResult</code>를 돌려주고, 중재된 호출은 사유 코드와 함께 <code>MediationDenied</code>를 냅니다. 그 코드는 <a href="#troubleshooting">실행 문제 해결하기</a>에 있습니다.</p>
+
+<h2 id="fix-code">코드에서 고칠 오류</h2>
+<p>같은 입력이면 매번 똑같이 납니다. 다시 시도하지 마세요.</p>
+<table><thead><tr><th scope="col">예외</th><th scope="col">나는 경우</th><th scope="col">바꿀 것</th></tr></thead><tbody>
+<tr><th scope="row"><code>SdkError</code></th><td>잘못되거나 중복된 등록, 모르는 에이전트·차원·검증기, 실행 중인 이벤트 루프 안의 동기 호출, 중첩된 <code>App</code> 실행.</td><td>메시지의 대상을 읽고 그 인자나 호출을 고치세요.</td></tr>
+<tr><th scope="row"><code>VerifierSignatureError</code></th><td><code>@verifier</code>나 <code>@app.check</code>에 넘긴 함수의 모양을 데코레이터가 받지 않습니다.</td><td><code>@app.check</code>는 <code>(candidate, evidence)</code>, <code>@verifier</code>는 스냅샷을 받는 <code>(subject, evidence)</code>를 쓰세요.</td></tr>
+<tr><th scope="row"><code>BlockInvalid</code>와 하위 클래스(<code>AnswerInvalid</code>, <code>ExtractionInvalid</code>, <code>SqlInvalid</code> 등)</th><td>표준 블록이 쓸 수 없는 인자를 받았거나, 모델의 답이 모든 시도에서 유효하지 않았습니다.</td><td>인자라면 고치세요. 모델의 답이라면 사유를 읽고 <code>attempts=</code>를 늘리거나 지시문이나 모델을 바꾸세요.</td></tr>
+<tr><th scope="row"><code>VerificationFailed</code></th><td><code>@block(grants=[...])</code>의 결과가 블록이 보장하는 차원을 통과하지 못했습니다.</td><td><code>dimension</code>, <code>verdict</code>, <code>reason_codes</code>를 읽고 블록이나 입력을 고치세요.</td></tr>
+<tr><th scope="row"><code>RunNotActive</code></th><td>실행이 끝난 뒤 컨텍스트를 썼습니다.</td><td><code>runtime.run</code> 안이나 에이전트가 실행되는 동안에만 호출하세요. <code>arun</code>이 끝난 뒤 <code>Context</code>를 들고 있지 마세요.</td></tr>
+<tr><th scope="row"><code>UnreleasedReturn</code></th><td>런타임이 <code>require_released_returns=True</code>인데 에이전트가 이 실행의 <code>ctx.release</code>가 공개하지 않은 값을 돌려줬습니다.</td><td><code>ReleaseResult</code>를 돌려주거나, 돌려주기 전에 값을 공개하세요.</td></tr>
+<tr><th scope="row"><code>StreamClosed</code></th><td>이미 끝난 <code>VerifiedStream</code>에 <code>feed</code>나 <code>finish</code>를 불렀습니다.</td><td>응답마다 새 스트림을 만드세요.</td></tr>
+<tr><th scope="row"><code>AuditAsyncRequired</code></th><td>동기 경로가 비동기 감사 싱크에 쓰려 했습니다.</td><td>비동기 싱크에는 비동기 API(<code>arun</code>, <code>acheck</code>)를 쓰거나 동기 싱크를 쓰세요.</td></tr>
+</tbody></table>
+
+<h2 id="fix-configuration">구성에서 고칠 오류</h2>
+<p>앱이나 런타임을 만들 때 또는 첫 실행에서 나므로, 구성이 잘못된 서비스는 요청을 받기 전에 실패합니다.</p>
+<table><thead><tr><th scope="col">예외</th><th scope="col">나는 경우</th><th scope="col">바꿀 것</th></tr></thead><tbody>
+<tr><th scope="row"><code>SecurityConfigurationError</code></th><td>설정이 서로 맞지 않습니다. 예를 들어 정적 정책 층과 정책 홀더를 함께 줬거나, SECURE 런타임에 주체 디렉터리가 없습니다.</td><td>메시지가 설정 이름을 알려 줍니다. 태세별로 필요한 값은 <a href="#configuration">런타임 설정</a>에 있습니다.</td></tr>
+<tr><th scope="row"><code>PostureRefused</code></th><td><code>App.secure</code>에 정책, 주체, 키, 감사, 저널 중 하나가 없거나 <code>mode="report"</code>를 줬습니다.</td><td>안내된 입력을 주세요. <a href="#production">운영 런타임 구성하기</a>가 완전한 SECURE 앱을 만듭니다.</td></tr>
+<tr><th scope="row"><code>EffectKeyRequired</code></th><td>SECURE 앱의 도구에 효과 키가 없습니다.</td><td>도구에 <code>key=</code>를 주거나 <code>key_scope="explicit"</code>·<code>"call"</code>을 고르세요. <a href="#effects/identity">효과 키</a>를 보세요.</td></tr>
+<tr><th scope="row"><code>BundleRejected</code></th><td>정책 홀더가 받은 번들을 거부했습니다. <code>reason</code>은 <code>malformed</code>, <code>forged</code>, <code>expired</code>, <code>revoked</code>, <code>wrong_bundle</code>, <code>rollback</code>, <code>relaxation_not_approved</code>, <code>state_unavailable</code>, <code>invalid_policy</code>(런타임에 필요한 차원의 검증기가 없음) 중 하나입니다. 현재 번들은 그대로 유지됩니다.</td><td><code>reason</code>과 <code>detail</code>이 가리키는 것을 고친 뒤 더 높은 버전으로 서명한 번들을 다시 주세요. 앞 번들보다 더 많이 허용하는 번들은 완화 승인도 함께 필요합니다.</td></tr>
+<tr><th scope="row"><code>ReleaseHistoryFull</code></th><td>실행이나 에이전트 호출 하나가 <code>ctx.release</code>로 판정한 서로 다른 값이 <code>max_release_records</code>(기본 65,536)를 넘었습니다.</td><td>작업을 여러 실행으로 나누거나 <code>RuntimeLimits.max_release_records</code>를 늘리세요.</td></tr>
+<tr><th scope="row">extra를 안내하는 <code>ModuleNotFoundError</code></th><td>연동이나 팩에 필요한 패키지가 설치되지 않았습니다.</td><td>메시지의 <code>pip install 'motif-agent[...]'</code> 명령을 실행하세요.</td></tr>
+</tbody></table>
+<p>배포 환경에는 <code>MOTIF_ENV=production</code>을 두세요. 그러면 개발용 생성자가 정책을 강제하지 않는 런타임을 띄우는 대신 예외를 냅니다.</p>
+
+<h2 id="retry">다시 시도할 수 있는 오류</h2>
+<table><thead><tr><th scope="col">예외</th><th scope="col">나는 경우</th><th scope="col">다시 시도할 때</th></tr></thead><tbody>
+<tr><th scope="row"><code>RunCapacityExceeded</code></th><td>런타임에 활성 실행이 <code>max_open_runs</code>개, 또는 정지된 실행이 <code>max_suspended_runs</code>개 있습니다.</td><td>실행이 하나 끝난 뒤. 자주 나면 <a href="#configuration/capacity">런타임 용량</a>에서 한도를 늘리세요.</td></tr>
+<tr><th scope="row"><code>RunIdActive</code></th><td>같은 ID의 다른 실행이 활성이거나 정지되어 있습니다.</td><td>독립된 작업이면 새 실행 ID로. 같은 업무 작업이면 효과 ID는 유지하세요.</td></tr>
+<tr><th scope="row"><code>RuntimeClosed</code></th><td>런타임이 정리 중이거나 닫혔습니다.</td><td>준비된 다른 인스턴스에서.</td></tr>
+<tr><th scope="row"><code>permit_*</code>, <code>dispatch_deadline_passed</code>, <code>*_capacity_*</code> 사유의 <code>MediationDenied</code></th><td>호출에 발급된 일회용 permit이 만료되었거나 더 이상 맞지 않거나, 대기 중인 permit이 너무 많습니다.</td><td>호출을 다시 하세요. 다른 사유는 권한 판단이므로 다시 시도해도 바뀌지 않습니다.</td></tr>
+</tbody></table>
+
+<h2 id="effects">도구가 실행됐을 수 있는 오류</h2>
+<p>도구 호출이 실패하면 외부 시스템이 바뀌었는지가 핵심입니다. 효과 오류가 그 답을 담고 있습니다.</p>
+<table><thead><tr><th scope="col">속성</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>effect_id</code></th><td>저널이 호출을 기록한 업무 키.</td></tr>
+<tr><th scope="row"><code>state</code></th><td><code>failed</code>, <code>unknown</code>, <code>confirmed</code> 같은 저널 상태.</td></tr>
+<tr><th scope="row"><code>certainty</code></th><td><code>not_executed</code>, <code>in_progress</code>, <code>failed</code>, <code>confirmed</code>, <code>unknown</code> 중 하나.</td></tr>
+<tr><th scope="row"><code>retry_safe</code></th><td><code>not_executed</code>와 <code>failed</code>일 때만 <code>True</code>: 외부 시스템이 바뀌지 않았습니다.</td></tr>
+</tbody></table>
+<p><code>motif.agent.sdk.effect_fields(error)</code>는 이 네 필드를 로그와 HTTP 응답에 쓸 사전으로 돌려주고, 효과와 관계없는 오류에는 <code>None</code>을 돌려줍니다.</p>
+<table><thead><tr><th scope="col">예외</th><th scope="col">나는 경우</th><th scope="col">할 일</th></tr></thead><tbody>
+<tr><th scope="row"><code>ToolOutcomeUnconfirmed</code></th><td>등록된 도구가 <code>confirmed</code>가 아닌 상태로 끝났습니다.</td><td><code>retry_safe</code>이면 같은 효과 ID로 <code>ctx.retry</code>를 부르세요. 아니면 외부 시스템과 맞춰 보세요. <code>unknown</code>은 조회나 사람이 필요합니다.</td></tr>
+<tr><th scope="row"><code>EffectIdConflict</code></th><td>저널에 이미 있는 효과 ID로 등록된 도구를 불렀거나 재시도가 거부되었습니다.</td><td><code>state</code>를 읽으세요. <code>confirmed</code> 효과는 이미 일어났으니 다시 내지 마세요.</td></tr>
+<tr><th scope="row"><code>EffectRecordExists</code></th><td><code>ctx.call</code>에 저널에 이미 있는 효과 ID를 줬습니다.</td><td>같은 작업이면 <code>ctx.retry</code>를, 새 작업이면 새 효과 ID를 쓰세요.</td></tr>
+<tr><th scope="row"><code>RetryNotSafe</code></th><td><code>ctx.retry</code>가 기록을 찾지 못했거나, 경로나 페이로드가 다르거나, 다시 시도하기에 안전하지 않은 상태입니다.</td><td><code>failed</code>, 또는 멱등 키가 있는 <code>unknown</code>만 원래 페이로드로 다시 시도하세요.</td></tr>
+<tr><th scope="row"><code>JournalUnavailable</code></th><td>저널을 읽거나 쓰지 못했습니다.</td><td>저장소를 확인하세요. <code>retry_safe</code>는 호출이 디스패치되지 않았을 때만 <code>True</code>입니다.</td></tr>
+<tr><th scope="row"><code>AuditWriteFailed</code></th><td>닫힌 쪽으로 실패하는 감사 싱크가 이벤트를 기록하지 못했습니다. SECURE 싱크는 닫힌 쪽으로 실패합니다.</td><td>싱크 저장소를 확인하세요. 도구가 관련되어 있으면 다시 시도하기 전에 저널 상태를 읽으세요.</td></tr>
+</tbody></table>
+<p>FastAPI 연동은 이 오류를 HTTP 409, 502, 503으로 바꿉니다. 각 응답은 <a href="#troubleshooting/http">FastAPI 효과 오류 해석</a>에, 복구 코드는 <a href="#effects/recovery">불확실한 효과 복구</a>에 있습니다.</p>
+
+<h2 id="hierarchy">예외 클래스</h2>
+<p>SDK 계층이 내는 오류는 <code>SdkError</code>로 잡을 수 있습니다. 코어와 저장 계층이 내는 <code>MediationDenied</code>, <code>JournalUnavailable</code>, <code>PersistenceError</code> 같은 오류는 그 하위 클래스가 아닙니다.</p>
+<pre class="code" data-language="txt" tabindex="0"><code>SdkError
+├── SecurityConfigurationError
+│   ├── PostureRefused
+│   └── EffectKeyRequired
+├── EffectError
+│   ├── EffectIdConflict          (also IllegalTransition)
+│   └── ToolOutcomeUnconfirmed
+├── RunIdActive, RunCapacityExceeded, RuntimeClosed, RunNotActive, ReleaseHistoryFull
+├── AuditWriteFailed              (also AuditUnavailable)
+├── AuditAsyncRequired
+├── VerificationFailed, VerifierSignatureError, UnreleasedReturn
+├── StreamError
+│   ├── StreamAborted
+│   └── StreamClosed
+├── BackendError
+│   └── UnknownAgent, UnknownRun, RunConflict, RunNotFinished, UnsupportedOperation
+└── BlockInvalid
+    └── AnswerInvalid, ExtractionInvalid, SqlInvalid, ... (one per block)
+
+MediationDenied
+└── DeniedBeforeDispatch
+IllegalTransition
+├── EffectAlreadyRecorded
+└── EffectRecordExists
+JournalUnavailable, RetryNotSafe, DefinitelyNotExecuted
+BundleRejected
+└── RevocationNotDurable
+PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
+<p>명령줄은 이 예외들을 메시지와 종료 코드로 바꿉니다. <a href="#cli/exit">종료 코드</a>를 보세요.</p>

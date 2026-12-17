@@ -93,6 +93,21 @@ block None
 
 API 키나 외부 서비스 없이 실행되는 예제 다섯 개가 있습니다: 첫 실행, 기존 서비스의 답 검사, 출처가 뒷받침하지 않는 답 보류, 에이전트가 부를 수 있는 도구 제한, 결과를 모르는 결제의 복구. 연동별로 무엇을 중재하는지는 [docs/integrations.ko.md](https://github.com/motif-agent/motif-agent/blob/main/docs/integrations.ko.md)에 있습니다. [examples/](https://github.com/motif-agent/motif-agent/blob/main/examples/README.ko.md)를 보세요.
 
+## 문서
+
+| 하려는 일 | 읽을 문서 |
+|---|---|
+| 처음 실행하기 | [첫 에이전트 실행하기](https://motif-agent.github.io/motif-doc/#getting-started), 이어서 [첫 정책](https://motif-agent.github.io/motif-doc/#first-policy)과 [첫 검증](https://motif-agent.github.io/motif-doc/#first-verification) |
+| Motif를 어디까지 쓸지 정하기 | [단계별로 도입하기](https://motif-agent.github.io/motif-doc/#adoption) |
+| Motif가 무엇을 왜 판단하는지 이해하기 | [모델과 도구 호출 제어](https://motif-agent.github.io/motif-doc/#mediation), [결과 검증과 송출](https://motif-agent.github.io/motif-doc/#verification), [정책, 권한과 주체](https://motif-agent.github.io/motif-doc/#policy), [런타임 아키텍처](https://motif-agent.github.io/motif-doc/#architecture) |
+| 기존 애플리케이션이나 프레임워크에 붙이기 | [애플리케이션에 Motif 적용하기](https://motif-agent.github.io/motif-doc/#integration), [실제 모델 연결하기](https://motif-agent.github.io/motif-doc/#connect-model), [docs/integrations.ko.md](https://github.com/motif-agent/motif-agent/blob/main/docs/integrations.ko.md) |
+| 운영 환경에서 쓰기 | [운영 런타임 구성하기](https://motif-agent.github.io/motif-doc/#production), [도구 효과 기록과 복구](https://motif-agent.github.io/motif-doc/#effects), [실행 감사와 추적](https://motif-agent.github.io/motif-doc/#audit) |
+| 실패한 이유 찾기 | [실행 문제 해결하기](https://motif-agent.github.io/motif-doc/#troubleshooting), [오류와 대처](https://motif-agent.github.io/motif-doc/#errors), [명령줄](https://motif-agent.github.io/motif-doc/#cli) |
+| 정확한 시그니처 찾기 | [Python API](https://motif-agent.github.io/motif-doc/#api), [런타임 설정과 선택 의존성](https://motif-agent.github.io/motif-doc/#configuration), [표준 블록](https://motif-agent.github.io/motif-doc/#blocks), [팩](https://motif-agent.github.io/motif-doc/#packs) |
+| 검증기, 규칙, 감사 싱크, 저널, 팩 직접 만들기 | [Motif 확장하기](https://motif-agent.github.io/motif-doc/#extensions), [API 안정성](https://github.com/motif-agent/motif-agent/blob/main/docs/api-stability.ko.md) |
+| 0.3에서 올리기 | [0.4로 올리기](https://motif-agent.github.io/motif-doc/#migration) |
+| 설계를 그렇게 정한 이유 보기 | [설계 결정 기록](https://github.com/motif-agent/motif-agent/blob/main/docs/adr/README.md) |
+
 ## 프로젝트 참여
 
 [Star 누르기](https://github.com/motif-agent/motif-agent) · [이슈 등록](https://github.com/motif-agent/motif-agent/issues) · [변경 기록](https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md)

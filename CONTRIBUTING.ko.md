@@ -504,7 +504,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
   - `Makefile`은 있는 폴더만 넘기고(`SOURCES`), 검사 스크립트는 코어나 팩이 없으면 그 쪽 규칙을 건너뜁니다(예: `check_shape`의 코어 기준선, `check_shared`).
   - 실제 팩을 데이터로 쓰는 저장소 테스트는 `packs/`가 없으면, 코어 소스를 데이터로 쓰는 테스트는 `src/`가 없으면 건너뜁니다. API 스냅샷은 소스가 있는 이름공간만 봅니다.
   - ruff는 설치된 쪽도 우리 코드로 보도록 `motif`를 first-party로 둡니다.
-  - 코어 전용: `scripts/bench_*`, `scripts/eval_recipes.py`, `test_project_data_compatibility.py`, `test_project_quick_start.py`, `test_project_readme_examples.py`, `test_project_docs_recipes.py`, `test_project_ruff_baseline.py`. 팩 전용: `scripts/test_pack.py`, `scripts/new_pack.py`, `scripts/check_shared.py`, `docs/packs*.md`. 나머지 검사 스크립트와 그 테스트는 양쪽이 함께 씁니다.
+  - 코어 전용: `scripts/bench_*`, `scripts/eval_recipes.py`, `test_project_data_compatibility.py`, `test_project_quick_start.py`, `test_project_readme_examples.py`, `test_project_guide_examples.py`, `test_project_docs_recipes.py`, `test_project_ruff_baseline.py`. 팩 전용: `scripts/test_pack.py`, `scripts/new_pack.py`, `scripts/check_shared.py`, `docs/packs*.md`. 나머지 검사 스크립트와 그 테스트는 양쪽이 함께 씁니다.
   - 아직 한쪽에 묶인 것: 배포 검사(`check_dist.py`, `test_project_packaging.py`)는 `motif-agent` 배포본 하나를 전제로 합니다.
 - 이 저장소 밖의 팩은 자기 배포본을 만들고 `motif-agent>=V,<다음 메이저`처럼 범위로 의존합니다.
 
@@ -600,7 +600,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `make test-core` | `pytest -q -n auto -p no:randomly tests`(코어 테스트만, 팩 제외, 커버리지 없음) |
 | `make test-sdk` | `tests/sdk`만 같은 방식으로 |
 | `make test-pack PACK=<팩>` | `scripts/test_pack.py <팩>`(배포본에 그 팩 extra만 설치해 테스트, 커버리지 100%). `PACK` 없이 부르면 팩 목록을 보이고 종료 코드 2 |
-| `make test-docs` | README Quick Start·예제와 `docs/packs*.md`·`docs/recipes*.md` 테스트, `guide/generator/build.py --check`, `guide/generator/check_sources.py` |
+| `make test-docs` | README Quick Start·예제, 가이드 예제 출력과 `docs/packs*.md`·`docs/recipes*.md` 테스트, `guide/generator/build.py --check`, `guide/generator/check_sources.py` |
 | `make quality` | lint + typecheck + test |
 | `make build` | `dist/`를 지우고 `uv build -o dist`(sdist를 만들고, 그 sdist에서 wheel을 빌드) |
 | `make dist-check` | build → `twine check --strict dist/*` → `check_dist.py --extras --install` |
@@ -827,6 +827,7 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 | `test_project_packaging.py` | `py.typed`가 있음. `motif/`·`motif/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩 목록이 정해진 그룹·이름 목록과 같음. 루트 wheel의 `packages`가 `src/motif`와 모든 팩의 `src/motif`, `dev-mode-dirs`가 그 부모 폴더, sdist의 `only-include`가 `packs/_shared`와 모든 팩 폴더를 담음. `mypy_path`에 모든 팩의 `src`. 팩 폴더의 `pyproject.toml`은 `[tool.pytest.ini_options]`와 `[tool.motif]`(`shared`, `packs`)만 두고 `LICENSE`가 없으며, README와 `__init__.py`, `py.typed`, 테스트를 가짐. 코어는 팩마다 그 팩 이름의 extra를 두고, 그 요구 사항은 모두 `이름>=하한,<상한` 꼴이며(URL·경로 없음), 아래층 팩 extra를 포함하며, `all`은 그 합집합이고 dev 그룹에도 있음. entry point `motif.packs`는 모든 팩. uv workspace가 없고 uv source는 `motif-viewer`뿐. 런타임 의존성은 `motif-viewer>=0.2,<0.3`뿐, 모든 코어의 `pip install '` 설치 안내가 모두 `pip install 'motif-agent[`를 담음(`INSTALL_HINT`의 나머지 문장은 리뷰로 봄) |
 | `test_project_data_compatibility.py` | 0.1.1의 효과 저널과 감사 로그(`fixtures/v0_1_1/`)를 지금 버전이 읽고, 복구하고, 이어 씀 |
 | `test_project_quick_start.py` | README 두 개의 Quick Start가 실행되고 바로 아래 출력과 같은 내용을 출력함. 두 언어의 코드가 같음 |
+| `test_project_guide_examples.py` | `guide/generator/snippets`의 예제가 영어·한국어 가이드에 `python <파일>` 바로 아래 적힌 출력과 같은 내용을 출력함. 두 언어에 적힌 출력이 같음 |
 | `test_project_readme_examples.py` | README 그림 경로가 실제 파일을 가리킴. 아키텍처 그림은 README마다 2개, script·image·foreignObject가 없는 SVG |
 | `test_project_docs_recipes.py` | `docs/recipes.md`의 예제 10개가 실행되고 적힌 출력과 같음. 두 언어가 같음 |
 | `test_project_adr.py` | `docs/adr/`의 기록이 템플릿의 일곱 절을 순서대로 갖고, 목록(`README.md`)에 모두 있음 |

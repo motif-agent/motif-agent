@@ -31,6 +31,13 @@
           "ko": "실제 모델 연결하기",
           "icon": "plug",
           "source": "guide/content/{lang}/connect-model.html"
+        },
+        {
+          "id": "adoption",
+          "en": "Adopt Motif step by step",
+          "ko": "단계별로 도입하기",
+          "icon": "layers",
+          "source": "guide/content/{lang}/adoption.html"
         }
       ]
     },
@@ -51,6 +58,13 @@
           "ko": "결과 검증과 송출",
           "icon": "check",
           "source": "guide/content/{lang}/verification.html"
+        },
+        {
+          "id": "policy",
+          "en": "Policy, permissions and principals",
+          "ko": "정책, 권한과 주체",
+          "icon": "key",
+          "source": "guide/content/{lang}/policy.html"
         },
         {
           "id": "architecture",
@@ -110,6 +124,19 @@
       ]
     },
     {
+      "en": "Extend",
+      "ko": "확장",
+      "items": [
+        {
+          "id": "extensions",
+          "en": "Extend Motif",
+          "ko": "Motif 확장하기",
+          "icon": "wheel",
+          "source": "guide/content/{lang}/extensions.html"
+        }
+      ]
+    },
+    {
       "en": "Reference",
       "ko": "레퍼런스",
       "items": [
@@ -140,6 +167,27 @@
           "ko": "런타임 설정과 선택 의존성",
           "icon": "box",
           "source": "guide/content/{lang}/configuration.html"
+        },
+        {
+          "id": "cli",
+          "en": "Command line",
+          "ko": "명령줄",
+          "icon": "list",
+          "source": "guide/content/{lang}/cli.html"
+        },
+        {
+          "id": "errors",
+          "en": "Errors and recovery",
+          "ko": "오류와 대처",
+          "icon": "alert",
+          "source": "guide/content/{lang}/errors.html"
+        },
+        {
+          "id": "migration",
+          "en": "Upgrade to 0.4",
+          "ko": "0.4로 올리기",
+          "icon": "up",
+          "source": "guide/content/{lang}/migration.html"
         },
         {
           "id": "glossary",
@@ -205,7 +253,10 @@
     "a1": "integration",
     "d1": "api",
     "quickstart": "production",
-    "ts": "troubleshooting"
+    "ts": "troubleshooting",
+    "upgrade": "migration",
+    "cli-reference": "cli",
+    "extend": "extensions"
   },
   "project": [
     {

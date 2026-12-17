@@ -1,0 +1,64 @@
+<p class="lead">0.4.0은 설치 방식을 바꾸고, 큰 모듈의 이름을 옮기고, 여러 검사를 엄격하게 했습니다. 이 페이지는 코드가 하는 일에 따라 바꿀 것을 묶어 적습니다. 모든 변경은 <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">변경 기록</a>에 있습니다.</p>
+
+<h2 id="steps">단계별로 올리기</h2>
+<ol>
+<li>새 버전으로 고정하세요: <code>motif-agent==0.4.0</code>, 그리고 쓰는 extra를 함께 적습니다(예: <code>motif-agent[ko,pdf,viewer]==0.4.0</code>).</li>
+<li><code>motif-pack-*</code> 요구 사항을 지우세요. 이제 모든 팩이 <code>motif-agent</code> wheel에 들어 있습니다.</li>
+<li>import 검사, 타입 검사, 테스트를 실행하세요. <code>ImportError</code>는 옮긴 이름이며, 새 모듈은 <a href="#migration/imports">옮긴 import 경로</a>에 있습니다.</li>
+<li><a href="#migration/behavior">달라진 동작</a>에 있는 호출을 코드에서 찾아 고치세요.</li>
+<li>저널, 감사 싱크, 디렉터리, 전송을 직접 만들었다면 <a href="#migration/extensions">확장을 만든 경우</a>를 읽으세요.</li>
+<li>0.4 이전에 녹화한 HTTP 공급자 녹화를 다시 녹화하세요.</li>
+<li>운영 구성에 <code>motif-agent check --app module:factory --posture secure --live</code>를 실행하세요.</li>
+</ol>
+
+<h2 id="install">설치</h2>
+<table><thead><tr><th scope="col">이전</th><th scope="col">0.4.0</th></tr></thead><tbody>
+<tr><th scope="row"><code>motif-pack-ko</code> 같은 팩 배포본</th><td>없어졌습니다. <code>motif-agent[ko]</code>를 설치하세요. extra는 팩에 필요한 서드파티 의존성만 설치합니다. extra가 없어도 모든 팩이 <code>motif-agent pack list</code>에 나옵니다.</td></tr>
+<tr><th scope="row"><code>motif-agent</code>와 함께 설치되던 <code>motif-viewer</code></th><td><code>motif-agent</code>에는 필수 의존성이 없습니다. <code>run</code>, <code>check</code>, <code>manifest</code>, <code>dev</code>와 정적 분석에는 <code>viewer</code> extra를 설치하세요. <code>all</code>에는 들어 있지 않습니다.</td></tr>
+<tr><th scope="row">라이브러리가 없는 팩을 import하면 그냥 <code>ModuleNotFoundError</code></th><td>오류가 <code>pip install 'motif-agent[pdf]'</code>처럼 설치할 extra를 알려 줍니다.</td></tr>
+</tbody></table>
+
+<h2 id="imports">옮긴 import 경로</h2>
+<p><code>motif.agent.app</code>, <code>motif.agent.sdk</code>, <code>motif.agent.core.effects</code>, <code>motif.agent.ext.integrations.otel</code>에서 가져오는 이름은 그대로입니다. 아래 모듈에서 가져오던 이름은 옮겼고, 옛 경로는 남기지 않았습니다.</p>
+<table><thead><tr><th scope="col"><code>motif.agent</code> 아래 옛 경로</th><th scope="col">새 경로</th></tr></thead><tbody>
+<tr><th scope="row"><code>core.policy.bundle</code>: <code>PolicyHolder</code>, <code>BundlePhase</code>, <code>BundleValidator</code>, <code>PolicyStateInvalid</code>, <code>RevocationNotDurable</code>, <code>PolicyVersionSink</code></th><td><code>core.policy.holder</code></td></tr>
+<tr><th scope="row"><code>core.policy.bundle</code>: <code>encode_bundle</code>, <code>decode_bundle</code>, <code>signed_bytes</code>, <code>layer_to_json</code>, <code>layer_from_json</code></th><td><code>core.policy.codec</code></td></tr>
+<tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileEffectJournal</code></th><td><code>ext.storage.journal</code></td></tr>
+<tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileHeadAnchor</code>, <code>MonotonicCounter</code>, <code>StoredAnchor</code></th><td><code>ext.storage.anchor</code></td></tr>
+<tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileRecordingLedger</code> / <code>JsonRecordStore</code></th><td><code>ext.storage.ledger</code> / <code>ext.storage.records</code></td></tr>
+<tr><th scope="row"><code>ext.storage.persistence</code>: <code>PersistenceError</code>와 저널·앵커 오류</th><td><code>ext.storage.errors</code></td></tr>
+<tr><th scope="row"><code>sdk.execution.runtime</code>: <code>RuntimeHealth</code></th><td><code>motif.agent.sdk</code></td></tr>
+<tr><th scope="row"><code>devtools</code>: <code>AgentApp</code>, <code>load_app</code></th><td><code>devtools.app</code></td></tr>
+<tr><th scope="row"><code>bridge.rules</code></th><td><code>bridge.ruleset</code>. <code>ruleset_inspector</code>는 <code>Ruleset.check</code>가 되었습니다.</td></tr>
+<tr><th scope="row"><code>core.effects.errors</code>나 <code>sdk.agents.decorators</code>의 <code>ToolOutcomeUnconfirmed</code></th><td><code>motif.agent.sdk</code></td></tr>
+<tr><th scope="row"><code>blocks.answer</code>, <code>blocks.rerank</code>, <code>blocks.document</code>의 <code>DEFAULT_PROMPT</code></th><td><code>ANSWER_PROMPT</code>, <code>RERANK_PROMPT</code>, <code>PARSE_PROMPT</code></td></tr>
+</tbody></table>
+<p>0.4.0부터 모든 모듈에 안정성 등급이 있습니다. Public과 Extension 모듈에서 import하세요. 목록은 <a href="https://github.com/motif-agent/motif-agent/blob/main/docs/api-stability.ko.md">API 안정성</a>에 있습니다. Internal 모듈은 어느 릴리스에서든 바뀔 수 있습니다.</p>
+
+<h2 id="behavior">달라진 동작</h2>
+<table><thead><tr><th scope="col">영역</th><th scope="col">바뀐 것</th><th scope="col">할 일</th></tr></thead><tbody>
+<tr><th scope="row">표준 블록</th><td><code>answer</code>, <code>generate</code>, <code>output.generate</code>는 모델을 키워드 <code>model=</code>로 받습니다. <code>rerank</code>, <code>document.parse</code>, <code>GroundingVerifier</code>, <code>ModelCheck</code>의 <code>prompt</code>는 키워드 전용입니다.</td><td><code>answer(ctx, question, documents, model=llm)</code>처럼 쓰세요.</td></tr>
+<tr><th scope="row">권한</th><td>에이전트나 블록에 붙인 <code>@register(resource, action)</code>이 도구 호출과 같은 권한 규칙을 거칩니다.</td><td>정책 홀더가 있으면 테넌트에서 요청자, 서비스, 각 에이전트에 권한을 주세요. 아니면 <code>permission_denied</code>로 실패합니다.</td></tr>
+<tr><th scope="row">상태 쓰기</th><td>목적지를 선언한 앱에서는 모든 <code>STATE_WRITE</code> 리소스에 <code>Destination</code>이 필요합니다.</td><td>상태 쓰기 리소스마다 하나씩 선언하세요.</td></tr>
+<tr><th scope="row">공개 기록</th><td>한 실행이 서로 다른 값을 <code>max_release_records</code>(65,536)개 넘게 공개하면 <code>ReleaseHistoryFull</code>입니다. 전에는 1,024개가 넘으면 오래된 판정을 잊었습니다.</td><td>값을 많이 공개하는 긴 실행은 한도를 늘리세요.</td></tr>
+<tr><th scope="row">가드레일</th><td>프로필의 결정적 <code>guardrail.baseline</code> 검사가 <code>guardrail()</code>과 <code>run_tool()</code> 밖에서도 도구 호출을 거부합니다.</td><td>도구를 직접 부를 때 <code>guardrail_refused:&lt;check_id&gt;</code>를 예상하세요.</td></tr>
+<tr><th scope="row">HTTP 브리지</th><td>32 MiB를 넘는 응답은 <code>ResponseTooLarge</code>입니다. <code>MediatedBoto</code>는 <code>origins=</code>가 없으면 클라이언트의 Bedrock 엔드포인트로만 보냅니다. 메서드를 바꾸는 헤더는 거부합니다.</td><td>필요한 곳에 <code>max_bytes=</code>나 <code>origins=</code>를 주세요.</td></tr>
+<tr><th scope="row">파일</th><td>감사 로그, span 파일, 저널, 원장, 상태 로그, 앵커, 녹화는 호출자가 소유한 일반 파일에만 쓰고 심볼릭 링크를 따라가지 않습니다.</td><td>경로가 실제 파일을 가리키게 하고 서비스를 파일 소유자로 실행하세요.</td></tr>
+<tr><th scope="row">OpenTelemetry</th><td><code>OtelBridge</code>는 <code>capture_bodies=True</code>가 아니면 인자, 결과, 본문을 기록하지 않고, 켜도 자격 증명으로 보이는 이름의 값을 가립니다.</td><td>데이터를 저장해도 되는 곳에서만 켜세요.</td></tr>
+<tr><th scope="row">명령줄</th><td><code>run --json</code>은 <code>--agent</code>와 <code>--input</code>을 거부합니다. NaN이나 Infinity가 든 결과는 종료 코드 1입니다. <code>motif-viewer</code> 없이 앱을 불러오는 명령은 종료 코드 2입니다.</td><td><a href="#cli/exit">종료 코드</a>를 보세요.</td></tr>
+<tr><th scope="row">실험 백엔드</th><td><code>JournaledBackend</code>는 <code>ExperimentalWarning</code>을 내고 <code>MOTIF_ENV=production</code>에서 시작하지 않습니다.</td><td>위험을 받아들이면 <code>allow_experimental=True</code>를 주세요.</td></tr>
+<tr><th scope="row">팩</th><td>여러 숫자·날짜·기간·수량 읽기가 전에 잘못 읽던 입력(어림 기간, 섞인 상대 날짜 등)을 거부합니다.</td><td>변경 기록에 적힌 팩에서 <code>ValueError</code>나 <code>None</code>을 처리하세요.</td></tr>
+</tbody></table>
+
+<h2 id="extensions">확장을 만든 경우</h2>
+<ul>
+<li>저널은 이미 가진 ID로 <code>begin</code>이 불리면 <code>EffectAlreadyRecorded</code>(<code>motif.agent.core.effects</code>)를 내야 합니다. 등록된 도구는 이 예외와 <code>EffectRecordExists</code>만 <code>EffectIdConflict</code>로 바꿉니다.</li>
+<li>저널은 <code>durable</code>을 선언할 수 있으며, 선언하지 않으면 영속으로 봅니다. 여러 프로세스가 공유하는데 <code>dispatch_settled</code>가 없는 저널은 <code>JournalCapabilityWarning</code>을 냅니다.</li>
+<li><code>Kernel</code>, <code>LabelTracker</code>, <code>LabelAuthority</code>, <code>ReceiptAuthority</code>는 키워드 <code>open_runs=</code>가 필요합니다. <code>Kernel.start</code>는 없어졌으니 <code>execute</code>나 <code>start_awaiting_guards</code>를 쓰세요.</li>
+<li><code>permissions_for</code>가 있는 디렉터리는 <code>tenant_scoped = True</code>도 선언해야 테넌트를 격리한다고 봅니다.</li>
+<li><code>CredentialTransport</code>는 <code>upstream=</code>으로 받은 전송을 닫지 않습니다.</li>
+<li><code>VerificationResult</code>에 <code>revisable</code>이 생겼습니다. <code>revisable=False</code>인 FAIL은 수정 가능한 차원에서도 막습니다.</li>
+</ul>
+
+<h2 id="older">0.1이나 0.2에서</h2>
+<p>먼저 0.3의 동작에 맞추세요. SECURE 실행에는 주체를 명시적으로 넘기고, 감사 실패 뒤 HTTP 503을 재시도하는 대신 <code>502 effect_unaudited</code>를 처리합니다. 그다음 위 단계를 따르세요.</p>

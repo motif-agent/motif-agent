@@ -1,0 +1,102 @@
+<p class="lead"><code>motif-agent</code> 명령은 에이전트를 한 번 실행하고, 런타임의 보호 상태를 확인하고, 기록된 실행을 보여 주고, 설치된 팩을 나열합니다. 패키지와 함께 설치됩니다.</p>
+
+<h2 id="commands">명령</h2>
+<table><thead><tr><th scope="col">명령</th><th scope="col">하는 일</th><th scope="col">필요한 것</th></tr></thead><tbody>
+<tr><th scope="row"><code>run</code></th><td>개발 구성에서 에이전트 하나를 실행하고 결과를 출력합니다.</td><td><code>--app</code>, <code>viewer</code> extra</td></tr>
+<tr><th scope="row"><code>check</code></th><td>런타임의 태세와 꺼져 있거나 선언되지 않은 보호 항목을 출력합니다.</td><td><code>--app</code>, <code>viewer</code> extra</td></tr>
+<tr><th scope="row"><code>trace</code></th><td>span 파일이나 감사 로그에서 실행 하나를 트리, Mermaid, JSON으로 보여 줍니다.</td><td>span 파일이나 감사 로그</td></tr>
+<tr><th scope="row"><code>manifest</code></th><td>앱의 에이전트, 경로, 검사를 JSON으로 씁니다.</td><td><code>--app</code>, <code>viewer</code> extra</td></tr>
+<tr><th scope="row"><code>dev</code></th><td>에이전트를 실행하는 버튼이 있는 뷰어를 루프백 주소에서 띄웁니다.</td><td><code>--app</code>, <code>viewer</code> extra</td></tr>
+<tr><th scope="row"><code>pack list</code></th><td><code>motif.packs</code> entry point에서 팩 목록을 읽습니다.</td><td>없음</td></tr>
+</tbody></table>
+<p><code>--app</code>을 받는 명령은 모두 <code>motif-viewer</code>로 앱을 불러옵니다. 설치되어 있지 않으면 종료 코드 2로 끝나고 설치할 extra를 알려 줍니다.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[viewer]==0.4.0&quot;</code></pre>
+
+<h2 id="app">명령에 앱 지정하기</h2>
+<p><code>--app</code>은 <code>module:function</code> 형식입니다. 모듈은 현재 디렉터리에서 import하고, 함수는 인자 없이 호출합니다. 함수는 <code>AgentApp</code>을 돌려줘야 하며 <code>App.agent_app()</code>이 이를 만듭니다. 아래 코드를 <code>support.py</code>로 저장하세요. 이 페이지의 예시가 이 파일을 씁니다.</p>
+<div class="snip"><div class="snip-head"><span>support.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
+from motif.agent.sdk import Context, ReleaseResult
+
+
+def agent_app():
+    app = App.development(audit=&quot;audit.jsonl&quot;, banner=False, summary=False, trace=False)
+
+    @app.check(&quot;answer.present&quot;)
+    def answer_present(candidate: dict, evidence: list) -&gt; bool:
+        return bool(candidate.get(&quot;answer&quot;, &quot;&quot;).strip())
+
+    @app.agent(requires=[&quot;answer.present&quot;])
+    async def answer(ctx: Context, text: str) -&gt; ReleaseResult:
+        return await ctx.release({&quot;answer&quot;: text})
+
+    return app.agent_app()</code></pre></div>
+<p><code>module:function</code> 형식이 아니거나, 모듈을 import할 수 없거나, 함수가 <code>AgentApp</code>이 아닌 값을 돌려주면 실패한 코드의 경로와 함께 표준 오류에 알립니다.</p>
+
+<h2 id="run">motif-agent run</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>motif-agent run --app support:agent_app --agent answer --input &#x27;{&quot;text&quot;: &quot;Returns within 30 days.&quot;}&#x27; --run-id r1</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>decision: release
+reason: ok
+content: {&quot;answer&quot;:&quot;Returns within 30 days.&quot;}
+run_id: r1
+view the run: motif-agent trace --audit audit.jsonl --run r1</code></pre>
+<table><thead><tr><th scope="col">옵션</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>--agent NAME</code></th><td>실행할 등록된 에이전트. <code>--json</code>이 없으면 필수이고, 있으면 거부합니다.</td></tr>
+<tr><th scope="row"><code>--input JSON</code></th><td>키워드 인자를 담은 JSON 객체. 기본값은 <code>{}</code>이고 <code>--json</code>과 함께 쓰면 거부합니다.</td></tr>
+<tr><th scope="row"><code>--run-id ID</code></th><td>실행 ID. 생략하면 새로 만듭니다.</td></tr>
+<tr><th scope="row"><code>--replay DIR</code></th><td>녹화 디렉터리. 모델과 도구를 호출하지 않고 녹화에서 재생합니다.</td></tr>
+<tr><th scope="row"><code>--fail-on-block</code></th><td>공개 결정이 <code>release</code>가 아니면 종료 코드 3으로 끝냅니다. 앱이 보고 모드라서 공개된 값이면 경고만 출력합니다.</td></tr>
+<tr><th scope="row"><code>--json</code></th><td>표준 입력에서 <code>{"agent": ..., "input": {...}}</code>를 읽고 JSON 응답 하나를 씁니다. 뷰어의 실행 버튼이 쓰는 계약입니다.</td></tr>
+</tbody></table>
+<p>SECURE 태세의 앱은 실행하지 않습니다. 빈 답변을 <code>--fail-on-block</code>으로 실행하면 결정을 출력하고 종료 코드 3으로 끝납니다.</p>
+<pre class="code" data-language="txt" tabindex="0"><code>decision: block
+reason: failed:answer.present
+diagnostic: answer.present_failed
+run_id: r2
+view the run: motif-agent trace --audit audit.jsonl --run r2
+cli/commands.py: run: answer (run r2): the release decision is block</code></pre>
+
+<h2 id="check">motif-agent check</h2>
+<p><code>check</code>는 <code>runtime.security_report()</code>를 읽고 꺼져 있거나 선언되지 않은 보호 항목을 모두 출력합니다. 시작할 때나 CI에서 실행해 개발용 런타임이 운영 환경에 올라가지 않게 막으세요.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>motif-agent check --app support:agent_app --posture secure --live</code></pre>
+<table><thead><tr><th scope="col">옵션</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>--posture secure|development</code></th><td>요구하는 태세. <code>secure</code>는 런타임이 개발 태세이거나 약해진 보호가 있으면 종료 코드 4입니다.</td></tr>
+<tr><th scope="row"><code>--forbid-development</code></th><td>SECURE 보호를 모두 요구하지 않고, 태세가 개발이면 종료 코드 4입니다.</td></tr>
+<tr><th scope="row"><code>--static</code></th><td>각 에이전트의 소스도 분석합니다. 확실한 위반은 종료 코드 4이고, 판단할 수 없는 결과와 경고는 보고만 합니다.</td></tr>
+<tr><th scope="row"><code>--live</code></th><td>효과 저널과 감사 저장소도 한 번 읽습니다. 준비되지 않았으면 종료 코드 5입니다.</td></tr>
+<tr><th scope="row"><code>--format text|json</code></th><td>출력 형식. 기본값은 <code>text</code>입니다.</td></tr>
+</tbody></table>
+<p><code>--live</code> 없이 <code>--posture secure</code> 검사를 통과하면 선언된 구성만 확인했다고 알려 줍니다. 어디서 실행할지는 <a href="#production/lifecycle">운영 가이드</a>를 보세요.</p>
+
+<h2 id="trace">motif-agent trace</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>motif-agent trace --audit audit.jsonl --run r1 --format tree</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>run r1 [OK]
+`-- agent.invoke support.agent_app.&lt;locals&gt;.answer [OK]
+      * release.decided: decision=release reason_code=ok required_dimensions=answer.present
+    `-- agent.verification answer.present [OK] verifier_id=answer_present decision=pass</code></pre>
+<table><thead><tr><th scope="col">옵션</th><th scope="col">의미</th></tr></thead><tbody>
+<tr><th scope="row"><code>--run ID</code></th><td>보여 줄 실행. 필수입니다.</td></tr>
+<tr><th scope="row"><code>--spans FILE</code></th><td><code>span_file_provider</code>가 쓴 span 파일. 주면 먼저 읽습니다.</td></tr>
+<tr><th scope="row"><code>--audit FILE</code></th><td>감사 로그. span 파일이 없거나 그 실행의 span이 없을 때 읽습니다.</td></tr>
+<tr><th scope="row"><code>--execution N|IDENTITY</code></th><td>같은 실행 ID가 여러 번 실행됐을 때 보여 줄 실행: 목록 순서의 번호나 실행 식별자.</td></tr>
+<tr><th scope="row"><code>--format json|mermaid|tree</code></th><td>출력 형식. 기본값은 <code>json</code>입니다.</td></tr>
+</tbody></table>
+<p><code>--spans</code>와 <code>--audit</code>를 모두 생략하면 <code>./spans.jsonl</code>, <code>.motif/spans.jsonl</code>, <code>./audit.jsonl</code>, <code>.motif/audit.jsonl</code> 중 처음 있는 파일을 씁니다. 각 노드의 의미는 <a href="#audit/cli">로컬에서 실행 살펴보기</a>에 있습니다.</p>
+
+<h2 id="manifest">motif-agent manifest와 dev</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>motif-agent manifest --app support:agent_app -o manifest.json
+motif-agent dev --app support:agent_app --port 8000</code></pre>
+<p><code>manifest</code>는 <code>-o FILE</code>이 없으면 표준 출력에 JSON을 씁니다. <code>dev</code>는 기본으로 <code>127.0.0.1:8000</code>에 바인딩하고, <code>--port 0</code>은 빈 포트를 고릅니다. <code>--host</code>는 루프백 주소만 받으며, <code>--allow-host NAME</code>은 페이지가 <code>Host</code> 헤더로 받을 호스트 이름을 더합니다. <code>--replay DIR</code>은 모든 실행을 녹화에서 재생하고, <code>--timeout SECONDS</code>(기본 300)는 실행 하나의 시간을 제한합니다.</p>
+
+<h2 id="pack">motif-agent pack list</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>motif-agent pack list --load</code></pre>
+<p><code>--load</code>가 없으면 entry point만 읽고 아무것도 import하지 않습니다. <code>--load</code>를 주면 팩마다 import해서 entry point가 같은 이름의 <code>Pack</code>을 가리키는지 확인합니다. extra가 설치되지 않은 팩은 <code>NEEDS EXTRA</code>로, 불러오지 못한 팩은 <code>FAIL</code>로 적고 후자가 있으면 종료 코드 1입니다. <code>--format json</code>은 같은 기록을 JSON으로 씁니다.</p>
+
+<h2 id="exit">종료 코드</h2>
+<table><thead><tr><th scope="col">코드</th><th scope="col">의미</th><th scope="col">할 일</th></tr></thead><tbody>
+<tr><th scope="row">0</th><td>명령이 끝났습니다. <code>run</code>은 <code>--fail-on-block</code>이 없으면 결정과 상관없이 에이전트가 끝났다는 뜻입니다.</td><td>없음.</td></tr>
+<tr><th scope="row">1</th><td>명령이 실패했습니다: 에이전트가 예외를 냈거나, 파일을 읽지 못했거나, 팩을 불러오지 못했거나, 결과가 유한한 JSON이 아닙니다.</td><td>표준 오류의 메시지를 읽으세요. 실패한 코드의 경로로 시작합니다.</td></tr>
+<tr><th scope="row">2</th><td>사용법 오류: 옵션이 없거나 충돌하거나, <code>--input</code> JSON이 잘못됐거나, <code>--app</code> 참조가 틀렸거나, <code>viewer</code> extra가 없습니다.</td><td>명령줄을 고치거나 안내된 extra를 설치하세요.</td></tr>
+<tr><th scope="row">3</th><td><code>run --fail-on-block</code>: 공개 결정이 <code>release</code>가 아닙니다.</td><td>메시지 위에 출력된 사유와 진단을 읽으세요.</td></tr>
+<tr><th scope="row">4</th><td><code>check</code>: 태세나 보호 항목이 <code>--posture</code>나 <code>--forbid-development</code>를 만족하지 않거나, <code>--static</code>이 위반을 찾았습니다.</td><td>“protections needing attention” 아래 항목을 구성하세요.</td></tr>
+<tr><th scope="row">5</th><td><code>check --live</code>: 저널이나 감사 저장소가 준비되지 않았습니다.</td><td><code>live:</code> 줄을 읽고 저장소 접근을 확인하세요.</td></tr>
+</tbody></table>

@@ -1,0 +1,64 @@
+<p class="lead">0.4.0 changes how Motif is installed, moves names out of large modules, and tightens several checks. This page lists what to change, grouped by what your code does. The <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">change log</a> lists every change, in Korean.</p>
+
+<h2 id="steps">Upgrade step by step</h2>
+<ol>
+<li>Pin the new version: <code>motif-agent==0.4.0</code>, plus the extras you use, such as <code>motif-agent[ko,pdf,viewer]==0.4.0</code>.</li>
+<li>Remove any <code>motif-pack-*</code> requirement. Every pack is in the <code>motif-agent</code> wheel now.</li>
+<li>Run your import check, type checker or tests. Each <code>ImportError</code> is a moved name; <a href="#migration/imports">Moved import paths</a> gives the new module.</li>
+<li>Search your code for the calls in <a href="#migration/behavior">Changed behavior</a> and adjust them.</li>
+<li>If you wrote a journal, audit sink, directory or transport, read <a href="#migration/extensions">For extension authors</a>.</li>
+<li>Re-record HTTP provider recordings made before 0.4.</li>
+<li>Run <code>motif-agent check --app module:factory --posture secure --live</code> against your production configuration.</li>
+</ol>
+
+<h2 id="install">Installation</h2>
+<table><thead><tr><th scope="col">Before</th><th scope="col">In 0.4.0</th></tr></thead><tbody>
+<tr><th scope="row"><code>motif-pack-ko</code> and other pack distributions</th><td>Removed. Install <code>motif-agent[ko]</code>; the extra installs only the pack's third-party dependencies. All packs appear in <code>motif-agent pack list</code> even without their extra.</td></tr>
+<tr><th scope="row"><code>motif-viewer</code> installed with <code>motif-agent</code></th><td><code>motif-agent</code> has no required dependency. Install the <code>viewer</code> extra for <code>run</code>, <code>check</code>, <code>manifest</code>, <code>dev</code> and static analysis. <code>all</code> does not include it.</td></tr>
+<tr><th scope="row">Importing a pack whose library is missing failed with a plain <code>ModuleNotFoundError</code></th><td>The error names the extra to install, such as <code>pip install 'motif-agent[pdf]'</code>.</td></tr>
+</tbody></table>
+
+<h2 id="imports">Moved import paths</h2>
+<p>Names imported from <code>motif.agent.app</code>, <code>motif.agent.sdk</code>, <code>motif.agent.core.effects</code> and <code>motif.agent.ext.integrations.otel</code> did not move. Names imported from the modules below did, and the old paths were not kept.</p>
+<table><thead><tr><th scope="col">Old path under <code>motif.agent</code></th><th scope="col">New path</th></tr></thead><tbody>
+<tr><th scope="row"><code>core.policy.bundle</code>: <code>PolicyHolder</code>, <code>BundlePhase</code>, <code>BundleValidator</code>, <code>PolicyStateInvalid</code>, <code>RevocationNotDurable</code>, <code>PolicyVersionSink</code></th><td><code>core.policy.holder</code></td></tr>
+<tr><th scope="row"><code>core.policy.bundle</code>: <code>encode_bundle</code>, <code>decode_bundle</code>, <code>signed_bytes</code>, <code>layer_to_json</code>, <code>layer_from_json</code></th><td><code>core.policy.codec</code></td></tr>
+<tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileEffectJournal</code></th><td><code>ext.storage.journal</code></td></tr>
+<tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileHeadAnchor</code>, <code>MonotonicCounter</code>, <code>StoredAnchor</code></th><td><code>ext.storage.anchor</code></td></tr>
+<tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileRecordingLedger</code> / <code>JsonRecordStore</code></th><td><code>ext.storage.ledger</code> / <code>ext.storage.records</code></td></tr>
+<tr><th scope="row"><code>ext.storage.persistence</code>: <code>PersistenceError</code> and journal and anchor errors</th><td><code>ext.storage.errors</code></td></tr>
+<tr><th scope="row"><code>sdk.execution.runtime</code>: <code>RuntimeHealth</code></th><td><code>motif.agent.sdk</code></td></tr>
+<tr><th scope="row"><code>devtools</code>: <code>AgentApp</code>, <code>load_app</code></th><td><code>devtools.app</code></td></tr>
+<tr><th scope="row"><code>bridge.rules</code></th><td><code>bridge.ruleset</code>; <code>ruleset_inspector</code> became <code>Ruleset.check</code></td></tr>
+<tr><th scope="row"><code>ToolOutcomeUnconfirmed</code> from <code>core.effects.errors</code> or <code>sdk.agents.decorators</code></th><td><code>motif.agent.sdk</code></td></tr>
+<tr><th scope="row"><code>DEFAULT_PROMPT</code> in <code>blocks.answer</code>, <code>blocks.rerank</code>, <code>blocks.document</code></th><td><code>ANSWER_PROMPT</code>, <code>RERANK_PROMPT</code>, <code>PARSE_PROMPT</code></td></tr>
+</tbody></table>
+<p>0.4.0 also assigns every module a stability tier. Import from Public and Extension modules; <a href="https://github.com/motif-agent/motif-agent/blob/main/docs/api-stability.md">API stability</a> lists them. Internal modules can change in any release.</p>
+
+<h2 id="behavior">Changed behavior</h2>
+<table><thead><tr><th scope="col">Area</th><th scope="col">What changed</th><th scope="col">What to do</th></tr></thead><tbody>
+<tr><th scope="row">Standard blocks</th><td><code>answer</code>, <code>generate</code> and <code>output.generate</code> take the model as the keyword <code>model=</code>. <code>prompt</code> on <code>rerank</code>, <code>document.parse</code>, <code>GroundingVerifier</code> and <code>ModelCheck</code> is keyword-only.</td><td>Write <code>answer(ctx, question, documents, model=llm)</code>.</td></tr>
+<tr><th scope="row">Authorization</th><td><code>@register(resource, action)</code> on an agent or block goes through the same permission rules as a tool call.</td><td>With a policy holder, grant the permission to the requester, the service and each agent in the tenant; otherwise the call fails with <code>permission_denied</code>.</td></tr>
+<tr><th scope="row">State writes</th><td>In an app that declares destinations, every <code>STATE_WRITE</code> resource needs a <code>Destination</code>.</td><td>Declare one for each state-write resource.</td></tr>
+<tr><th scope="row">Release history</th><td>A run that releases more than <code>max_release_records</code> (65,536) distinct values raises <code>ReleaseHistoryFull</code>. Before, old decisions were forgotten after 1,024.</td><td>Raise the limit for long runs that release many values.</td></tr>
+<tr><th scope="row">Guardrails</th><td>A profile's deterministic <code>guardrail.baseline</code> checks refuse tool calls everywhere, not only inside <code>guardrail()</code> and <code>run_tool()</code>.</td><td>Expect <code>guardrail_refused:&lt;check_id&gt;</code> on direct tool calls.</td></tr>
+<tr><th scope="row">HTTP bridges</th><td>Responses over 32 MiB raise <code>ResponseTooLarge</code>. <code>MediatedBoto</code> sends only to the client's Bedrock endpoints unless <code>origins=</code> is given. Method-override headers are refused.</td><td>Pass <code>max_bytes=</code> or <code>origins=</code> where needed.</td></tr>
+<tr><th scope="row">Files</th><td>Audit logs, span files, journals, ledgers, state logs, anchors and recordings are written only as regular files owned by the caller, never through a symbolic link.</td><td>Point paths at real files and run the service as the file owner.</td></tr>
+<tr><th scope="row">OpenTelemetry</th><td><code>OtelBridge</code> does not record arguments, results or bodies unless <code>capture_bodies=True</code>, and then masks values under credential-like names.</td><td>Turn capture on only where the data may be stored.</td></tr>
+<tr><th scope="row">Command line</th><td><code>run --json</code> refuses <code>--agent</code> and <code>--input</code>. A result with NaN or Infinity exits with 1. Commands that load an app without <code>motif-viewer</code> exit with 2.</td><td>See <a href="#cli/exit">exit codes</a>.</td></tr>
+<tr><th scope="row">Experimental backend</th><td><code>JournaledBackend</code> warns with <code>ExperimentalWarning</code> and refuses to start under <code>MOTIF_ENV=production</code>.</td><td>Pass <code>allow_experimental=True</code> if you accept the risk.</td></tr>
+<tr><th scope="row">Packs</th><td>Several number, date, period and quantity readers refuse input they used to misread, such as approximate periods and mixed relative dates.</td><td>Handle <code>ValueError</code> or <code>None</code> where the change log lists the pack.</td></tr>
+</tbody></table>
+
+<h2 id="extensions">For extension authors</h2>
+<ul>
+<li>A journal must raise <code>EffectAlreadyRecorded</code> (from <code>motif.agent.core.effects</code>) when <code>begin</code> is called for an ID it already holds. Registered tools turn only this and <code>EffectRecordExists</code> into <code>EffectIdConflict</code>.</li>
+<li>A journal may declare <code>durable</code>; undeclared is treated as durable. A journal shared between processes without <code>dispatch_settled</code> emits <code>JournalCapabilityWarning</code>.</li>
+<li><code>Kernel</code>, <code>LabelTracker</code>, <code>LabelAuthority</code> and <code>ReceiptAuthority</code> need the keyword <code>open_runs=</code>. <code>Kernel.start</code> was removed; use <code>execute</code> or <code>start_awaiting_guards</code>.</li>
+<li>A directory with <code>permissions_for</code> must also declare <code>tenant_scoped = True</code> to count as isolating tenants.</li>
+<li><code>CredentialTransport</code> no longer closes a transport passed as <code>upstream=</code>.</li>
+<li><code>VerificationResult</code> has <code>revisable</code>; a FAIL with <code>revisable=False</code> blocks even on a revisable dimension.</li>
+</ul>
+
+<h2 id="older">From 0.1 or 0.2</h2>
+<p>Upgrade to 0.3 behavior first: pass an explicit principal to SECURE runs, and handle <code>502 effect_unaudited</code> instead of retrying an HTTP 503 after an audit failure. Then follow the steps above.</p>

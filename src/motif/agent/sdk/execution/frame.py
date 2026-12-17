@@ -3,7 +3,7 @@ import copy
 import logging
 from collections.abc import Mapping
 from contextlib import AbstractContextManager
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Self
 
@@ -99,24 +99,30 @@ class Frame:
     annotations: dict[str, str] | None = None
     call_scopes: tuple[frozenset[Route], ...] = ()
 
+    def _replaced(self, **changes: Any) -> Self:
+        # Why: a derivation runs on every block and agent call; copying the field dict is
+        # several times faster than dataclasses.replace, which re-runs __init__.
+        child = object.__new__(type(self))
+        child.__dict__.update(self.__dict__, **changes)
+        return child
+
     @property
     def run_id(self) -> str:
         return self.run.identity.external.external_id
 
     def scoped(self, operation_id: str, *, node_id: str | None = None) -> Self:
         if node_id is None:
-            return replace(self, scope_operation_id=operation_id)
-        return replace(self, scope_operation_id=operation_id, node_id=node_id)
+            return self._replaced(scope_operation_id=operation_id)
+        return self._replaced(scope_operation_id=operation_id, node_id=node_id)
 
     def for_agent(self, agent_id: str, *, node_id: str | None = None) -> Self:
         if node_id is None:
-            return replace(self, agent_id=agent_id)
-        return replace(self, agent_id=agent_id, node_id=node_id, agent_node_id=node_id)
+            return self._replaced(agent_id=agent_id)
+        return self._replaced(agent_id=agent_id, node_id=node_id, agent_node_id=node_id)
 
     def enter_invocation(self, scope: InvocationScope | None = None) -> Self:
         isolated = self.services.policy_scope == "agent"
-        return replace(
-            self,
+        return self._replaced(
             nested=isolated and self.isolated,
             isolated=isolated,
             invocation=scope
@@ -127,16 +133,16 @@ class Frame:
     def within(self, calls: frozenset[Route] | None) -> Self:
         if calls is None:
             return self
-        return replace(self, call_scopes=(*self.call_scopes, calls))
+        return self._replaced(call_scopes=(*self.call_scopes, calls))
 
     def collecting(self, annotations: dict[str, str]) -> Self:
-        return replace(self, annotations=annotations)
+        return self._replaced(annotations=annotations)
 
     def outside_call_scopes(self) -> Self:
-        return replace(self, call_scopes=())
+        return self._replaced(call_scopes=())
 
     def at_node(self, node_id: str) -> Self:
-        return replace(self, node_id=node_id)
+        return self._replaced(node_id=node_id)
 
     def effect_ids(self, label: str) -> EffectIds:
         """The effect id sequence of ``label`` in this run; every frame of the run shares it."""
@@ -151,7 +157,7 @@ class Frame:
         return self.journal_ids.get(effect_id, effect_id)
 
     def require_in_scope(self, operation: Operation) -> None:
-        if any(operation.route not in scope for scope in self.call_scopes):
+        if not self.in_scope(operation):
             raise MediationDenied(NODE_SCOPE_DENIAL)
 
     def in_scope(self, operation: Operation) -> bool:
@@ -219,7 +225,7 @@ class Frame:
             run_audit.started = True
             return True
 
-    async def close_run(self, output: Any = None, *, failure: str | None = None) -> None:
+    async def _close_run(self, output: Any = None, *, failure: str | None = None) -> None:
         lifecycle = self.run.lifecycle
         if lifecycle.finished:
             return
@@ -232,13 +238,13 @@ class Frame:
         except AuditWriteFailed:
             lifecycle.end(recorded=False)
             self.services.end_run(self.run.identity.key, recorded=False)
-            self.release_run_references()
+            self._release_run_references()
             raise
         lifecycle.end(recorded=True)
         self.services.end_run(self.run.identity.key, recorded=True)
-        self.release_run_references()
+        self._release_run_references()
 
-    def release_run_references(self) -> None:
+    def _release_run_references(self) -> None:
         self.receipts.clear()
         self.run.releases.last = None
 
@@ -290,7 +296,7 @@ class Frame:
         self, output: Any, *, failure: str | None, in_flight: BaseException | None = None
     ) -> None:
         try:
-            await _settled(asyncio.ensure_future(self.close_run(output, failure=failure)))
+            await _settled(asyncio.ensure_future(self._close_run(output, failure=failure)))
         except AuditWriteFailed as unrecorded:
             kept = effect_unaudited(in_flight, unrecorded)
             if kept is None:

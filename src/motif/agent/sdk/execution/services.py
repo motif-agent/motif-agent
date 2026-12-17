@@ -67,10 +67,10 @@ class RuntimeServices:
         self.runtime = runtime
         self.closed = False
         self.released = False
-        self.journal_recovered = False
-        self.journal_closed = False
-        self.draining: asyncio.Future[None] | None = None
-        self.releasing: asyncio.Future[None] | None = None
+        self._journal_recovered = False
+        self._journal_closed = False
+        self._draining: asyncio.Future[None] | None = None
+        self._releasing: asyncio.Future[None] | None = None
         self.profile = parts.profile
         self.require_released_returns = require_flag(
             MODULE, "require_released_returns", parts.require_released_returns
@@ -141,7 +141,7 @@ class RuntimeServices:
     def release_enforced(self) -> bool:
         return self.security.release_enforced
 
-    def require_receipts(self) -> None:
+    def _require_receipts(self) -> None:
         if not self.receipts_in_use:
             raise SdkError(
                 f"{MODULE}: receipts: not in use; register a verifier and configure receipt "
@@ -157,17 +157,17 @@ class RuntimeServices:
         *,
         run_id: str | None = None,
     ) -> Receipt:
-        self.require_receipts()
+        self._require_receipts()
         return await self.receipt_issuer.issue(verifier, calls, subject, evidence, run_id=run_id)
 
     def seal_receipts(
         self, run_id: str, subject_digest: str, receipts: Sequence[Receipt]
     ) -> SealedReceiptSet:
-        self.require_receipts()
+        self._require_receipts()
         return self.receipt_issuer.seal(run_id, subject_digest, receipts)
 
     def supersede_receipt(self, run_id: str, held: Receipt, newer: Receipt) -> None:
-        self.require_receipts()
+        self._require_receipts()
         self.receipt_issuer.supersede(run_id, held, newer)
 
     def release_disclosure_denial(self, run_id: str, payload_digest: str) -> str | None:
@@ -236,7 +236,7 @@ class RuntimeServices:
         self.runs.release(identity)
         discard_settled_calls(self.security.journal, identity.key)
 
-    async def release_run(self, identity: RunIdentity) -> None:
+    async def _release_run(self, identity: RunIdentity) -> None:
         """Like unclaim_run, with a blocking journal's cleanup kept off the event loop."""
         self.runs.release(identity)
         await discard_settled_calls_off_loop(self.security.journal, identity.key)
@@ -248,15 +248,15 @@ class RuntimeServices:
     def run_is_open(self, key: str) -> bool:
         return self.runs.is_open(key)
 
-    async def recover_before_first_run(self) -> None:
+    async def _recover_before_first_run(self) -> None:
         # Why: a durable process-local journal is a file locked to one process, so an unfinished
         # effect it holds before the first run was left by a process that stopped. A memory journal
         # cannot outlive its process, and a shared one may still be dispatching the effect
         # elsewhere, so those are recovered only when an operator calls recover_effects.
         journal = self.security.journal
-        if self.journal_recovered or is_volatile(journal) or not is_process_local(journal):
+        if self._journal_recovered or is_volatile(journal) or not is_process_local(journal):
             return
-        self.journal_recovered = True
+        self._journal_recovered = True
         recovered = await self.effects.arecover()
         if recovered:
             logging.getLogger(__name__).warning(
@@ -269,17 +269,17 @@ class RuntimeServices:
         if drain_seconds is not None:
             require_drain_seconds(drain_seconds)
         self.closed = True
-        if drain_seconds is not None and self.draining is None:
-            self.draining = asyncio.ensure_future(self.runs.drain(drain_seconds, current_task()))
-            self.draining.add_done_callback(self._drain_ended)
-        if self.draining is not None:
-            await asyncio.shield(self.draining)
+        if drain_seconds is not None and self._draining is None:
+            self._draining = asyncio.ensure_future(self.runs.drain(drain_seconds, current_task()))
+            self._draining.add_done_callback(self._drain_ended)
+        if self._draining is not None:
+            await asyncio.shield(self._draining)
         if self.released:
             return
-        if self.releasing is None:
-            self.releasing = asyncio.ensure_future(self._release())
-            self.releasing.add_done_callback(self._release_ended)
-        await asyncio.shield(self.releasing)
+        if self._releasing is None:
+            self._releasing = asyncio.ensure_future(self._release())
+            self._releasing.add_done_callback(self._release_ended)
+        await asyncio.shield(self._releasing)
 
     async def _release(self) -> None:
         try:
@@ -293,18 +293,18 @@ class RuntimeServices:
 
     async def _close_journal(self) -> None:
         closing = getattr(self.security.journal, "close", None)
-        if self.journal_closed or not callable(closing):
+        if self._journal_closed or not callable(closing):
             return
         await self.effects.read_journal(lambda journal: closing())
-        self.journal_closed = True
+        self._journal_closed = True
 
     def _release_ended(self, releasing: "asyncio.Future[None]") -> None:
         if releasing.cancelled() or releasing.exception() is not None:
-            self.releasing = None
+            self._releasing = None
 
     def _drain_ended(self, draining: "asyncio.Future[None]") -> None:
         if draining.cancelled() or draining.exception() is not None:
-            self.draining = None
+            self._draining = None
 
     @asynccontextmanager
     async def run_scope(
@@ -339,12 +339,12 @@ class RuntimeServices:
     ) -> AsyncIterator[C]:
         """The one way a run opens and closes; the run is released however it ends."""
         try:
-            await self.recover_before_first_run()
+            await self._recover_before_first_run()
             context = context_for(identity)
             frame = frame_of(context)
             run = frame.run
             run.entry = entry
-            await frame.open_run(self.opened_attributes(entry, attributes))
+            await frame.open_run(self._opened_attributes(entry, attributes))
             failure: str | None = None
             in_flight: BaseException | None = None
             try:
@@ -362,9 +362,9 @@ class RuntimeServices:
             try:
                 await self.runs.close_resources(identity.external.external_id)
             finally:
-                await self.release_run(identity)
+                await self._release_run(identity)
 
-    def opened_attributes(
+    def _opened_attributes(
         self, entry: str | None, attributes: Mapping[str, str] | None
     ) -> dict[str, str] | None:
         opened = {

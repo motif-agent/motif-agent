@@ -15,10 +15,7 @@ from motif.agent.core.mediation.labels import LabelError, SecurityLabel, SignedL
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.runs.run_identity import RunIdentity
 from motif.agent.sdk.agents.delegation import delegate_run
-from motif.agent.sdk.audit.emitter import (
-    AUDIT_UNAVAILABLE,
-    AuditWriteFailed,
-)
+from motif.agent.sdk.audit.emitter import AUDIT_UNAVAILABLE, AuditWriteFailed
 from motif.agent.sdk.audit.observation import ResultKind
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution import effect_calls
@@ -46,7 +43,6 @@ ENTRY_ATTRIBUTE = "entry"
 ANNOTATION_CODE = re.compile(r"[a-z][a-z0-9_.-]{0,63}")
 MAX_BLOCK_ANNOTATIONS = 8
 RESERVED_ANNOTATIONS = frozenset({"role"})
-NODE_SCOPE_DENIAL = "node_scope"
 
 
 def leased[C: Context, **P, R](

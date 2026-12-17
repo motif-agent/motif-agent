@@ -41,7 +41,7 @@ async def test_a_derived_context_shares_run_state_and_keeps_the_parent_unchanged
         child = DERIVATIONS[name](frame)
         assert fields(frame) == before
         assert all(fields(frame)[f] is before[f] for f in before)
-        assert set(fields(child)) == set(STATE_LIFETIMES)
+        assert set(vars(child)) == set(STATE_LIFETIMES)
         for field, lifetime in STATE_LIFETIMES.items():
             if lifetime == "run":
                 assert fields(child)[field] is fields(frame)[field], field

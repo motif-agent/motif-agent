@@ -11,6 +11,7 @@
 - `allow_volatile_effect_journal`은 SECURE에서만 필요합니다. `SecurityConfig.development()`는 이 값을 켜지 않고, DEVELOPMENT는 메모리 저널을 면제 없이 받습니다. 면제를 켠 채 영속 저널을 넘기면 어느 자세에서든 `allow_volatile_effect_journal: contradicts the durable journal`입니다. `ClosedEffectJournal`은 `durable = False`를 선언합니다.
 - `App.development()`의 `MOTIF_ENV=production` 거부와 `App.secure()`의 메모리 저널 거부는 SDK 검사(`validate_settings`)가 냅니다. 예외는 `PostureRefused`가 아니라 `SecurityConfigurationError`이고 메시지는 `Runtime`과 같습니다. `validate_settings`는 키워드 전용 `journal=`을 받아 저널 검사도 앱 생성 시점에 합니다.
 - `motif.agent.core.effects.effect_ids_for`를 없앴습니다. 실행이 이름별 effect id 순서를 직접 가지며 `ctx.effect_ids(label)`로 받습니다. `MediatedContext`를 직접 구현한 컨텍스트는 `effect_ids(label) -> EffectIds`를 더해야 합니다. 전에는 모듈 전역 표가 컨텍스트 속성을 getattr로 읽어 순서를 찾았습니다.
+- `AuditEmitter.asynchronous`를 없앴습니다. 싱크 종류에 따라 갈리는 경로가 남아 있지 않습니다. 실행 종료 기록은 싱크와 관계없이 취소되어도 끝까지 쓴 뒤 취소를 전달합니다(전에는 비동기 싱크만).
 - `AuditEmitter.set_policy_version`은 변경을 대기열에 넣기만 합니다. 동기 싱크도 `policy.changed`를 바로 쓰지 않고 다음 이벤트나 `aclose`에서 순서대로 씁니다.
 - `Runtime`의 생성자는 내부용입니다. `Runtime.local`이 조립한 `RuntimeParts` 하나를 위치 전용 인자 `_parts`로 받습니다. 전에는 kernel, tracker, issuer 같은 내부 부품 25개를 키워드 인자로 받았습니다. 런타임은 `Runtime.local`이나 `Runtime.development`(또는 `App`)로 만듭니다.
 - `PermissionRule`의 `delegation_proofs`, `ReceiptIssuer`의 `ttl`·`policy_version`·`qualified`, `TraceExchange.record_exchange`의 `failure`는 키워드 전용입니다. 코어 함수 전체가 위치 인자 4개 이하, bool 위치 인자 없음 규칙을 지키고, 이를 위해 내부 함수(블록 서비스, 분석기, 감사 span, 백엔드)의 뒤쪽 인자도 키워드 전용이 되었습니다.

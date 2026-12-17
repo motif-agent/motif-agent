@@ -484,12 +484,8 @@ class Context:
     async def _end_run(
         self, output: Any, *, failure: str | None, in_flight: BaseException | None = None
     ) -> None:
-        closing = self._close_run(output, failure=failure)
         try:
-            if self._runtime.audit.asynchronous:
-                await _settled(asyncio.ensure_future(closing))
-            else:
-                await closing
+            await _settled(asyncio.ensure_future(self._close_run(output, failure=failure)))
         except AuditWriteFailed as unrecorded:
             kept = effect_unaudited(in_flight, unrecorded)
             if kept is None:

@@ -190,7 +190,6 @@ async def test_an_append_that_returns_an_awaitable_is_awaited_before_it_counts_a
     emitter = AuditEmitter(
         sink=Forwarding(inner), clock=fixed_clock, fail_closed=True, policy_version="v"
     )
-    assert emitter.asynchronous is False
     await emitter.aemit(T.RUN_STARTED, "r")
     assert emitter.write_failures == 0
     assert [event.event_type for event in inner.events] == [T.RUN_STARTED]

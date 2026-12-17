@@ -178,7 +178,6 @@ class AuditEmitter:
     ) -> None:
         self._sink = sink
         self._principal_key = principal_key
-        self._asynchronous = sink is not None and inspect.iscoroutinefunction(sink.append)
         self._deferred_policy_changes: deque[_PolicyChange] = deque()
         self._policy_queue_lock = threading.Lock()
         self._policy_changes_queued = 0
@@ -216,10 +215,6 @@ class AuditEmitter:
     @property
     def recording(self) -> bool:
         return self._sink is not None
-
-    @property
-    def asynchronous(self) -> bool:
-        return self._asynchronous
 
     @property
     def execution_guard(self) -> Callable[[Operation], Any]:

@@ -369,7 +369,6 @@ def an_emitter(sink: Any, *, closed: bool, version: str = "v1") -> AuditEmitter:
 def test_every_sink_gets_the_awaited_hooks(threaded: bool) -> None:
     inner = RecordingInner()
     emitter = an_emitter(ThreadedAuditSink(inner) if threaded else inner, closed=True)
-    assert emitter.asynchronous is threaded
     assert emitter.execution_guard == emitter.aauthorization_guard
     assert emitter.consumption_hook == emitter.aapproval_consumed
     assert emitter.transition_hook == emitter.aeffect_transitioned

@@ -83,7 +83,6 @@ class Harness:
             policy_version="v1",
             observers=[self.watcher],
         )
-        assert self.emitter.asynchronous is (self.kind == "async")
 
     async def emit(self, event_type: AuditEventType) -> None:
         await self.emitter.aemit(event_type, "r")

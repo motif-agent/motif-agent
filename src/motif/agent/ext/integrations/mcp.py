@@ -446,7 +446,7 @@ class McpConnection:
                     self._session = session
                     self._ready.set()
                     await self._broken.wait()
-            except Exception as error:  # noqa: BLE001 -- a lost session is logged; callers see it closed
+            except Exception as error:  # noqa: BLE001 -- a lost session is logged and the loop opens a new one
                 logging.getLogger(__name__).warning(
                     "%s: connect: session ended: %s", MODULE, type(error).__name__
                 )

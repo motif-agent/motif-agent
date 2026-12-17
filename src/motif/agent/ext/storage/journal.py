@@ -48,14 +48,14 @@ def encode_meta(meta: EffectMeta) -> dict[str, Any]:
 
 def decode_meta(raw: object) -> EffectMeta:
     if not isinstance(raw, dict) or set(raw) != {"route", "payload_digest", "recovery"}:
-        raise ValueError(f"{MODULE}: meta has unexpected fields")
+        raise ValueError(f"{MODULE}: meta: has unexpected fields")
     route = raw["route"]
     if not isinstance(route, list) or len(route) != 3 or not all(isinstance(p, str) for p in route):
-        raise ValueError(f"{MODULE}: route is not three strings")
+        raise ValueError(f"{MODULE}: meta: route is not three strings")
     if not isinstance(raw["payload_digest"], str):
-        raise ValueError(f"{MODULE}: payload digest is not a string")
+        raise ValueError(f"{MODULE}: meta: payload digest is not a string")
     if raw["recovery"] not in SUPPORTED_RECOVERY_MODES:
-        raise ValueError(f"{MODULE}: recovery mode is not supported: {raw['recovery']!r}")
+        raise ValueError(f"{MODULE}: meta: recovery mode {raw['recovery']!r} is not supported")
     return EffectMeta(
         (OperationKind(route[0]), route[1], route[2]),
         raw["payload_digest"],
@@ -305,7 +305,7 @@ class FileEffectJournal(ChainLog):
         kind = body["kind"]
         if kind == JOURNAL_SNAPSHOT_KIND:
             if body["seq"] != self._snapshot_sequence:
-                raise ValueError(f"{MODULE}: a snapshot may only open the file")
+                raise ValueError(f"{MODULE}: snapshot: may only open the file")
             for entry in _entries_of(body, minimum=0):
                 _apply_entry_to(self._effects, entry)
             return
@@ -319,30 +319,30 @@ class FileEffectJournal(ChainLog):
 def _entries_of(body: Mapping[str, Any], *, minimum: int) -> list[Mapping[str, Any]]:
     entries = body["entries"]
     if not isinstance(entries, list):
-        raise ValueError(f"{MODULE}: {body['kind']} entries are not a list")
+        raise ValueError(f"{MODULE}: {body['kind']}: entries are not a list")
     if len(entries) < minimum:
-        raise ValueError(f"{MODULE}: batch must carry at least two entries")
+        raise ValueError(f"{MODULE}: batch: must carry at least two entries")
     for entry in entries:
         if not isinstance(entry, dict) or set(entry) != JOURNAL_ENTRY_FIELDS:
-            raise ValueError(f"{MODULE}: {body['kind']} entry has unexpected fields")
+            raise ValueError(f"{MODULE}: {body['kind']}: entry has unexpected fields")
     return entries
 
 
 def _apply_entry_to(effects: InMemoryJournal, entry: Mapping[str, Any]) -> None:
     effect_id = entry["effect_id"]
     if not isinstance(effect_id, str):
-        raise ValueError(f"{MODULE}: effect id is not a string")
+        raise ValueError(f"{MODULE}: effect_id: is not a string")
     state = EffectState(entry["state"])
     if entry["kind"] == "begin":
         if state is not EffectState.INTENT_RECORDED:
-            raise ValueError(f"{MODULE}: begin must record the intent state")
+            raise ValueError(f"{MODULE}: begin: must record the intent state")
         effects.begin(effect_id, decode_meta(entry["meta"]))
     elif entry["kind"] == "append":
         if entry["meta"] is not None:
-            raise ValueError(f"{MODULE}: append must not carry meta")
+            raise ValueError(f"{MODULE}: append: must not carry meta")
         effects.append(effect_id, state)
     else:
-        raise ValueError(f"{MODULE}: unknown record kind")
+        raise ValueError(f"{MODULE}: kind: unknown record kind")
 
 
 def _entry_of(write: JournalWrite) -> dict[str, Any]:

@@ -43,7 +43,7 @@ except ModuleNotFoundError as missing:
     if not viewer_is_missing(missing):
         raise
     raise ModuleNotFoundError(
-        f"{MODULE}: the manifest, analysis and viewer tools need motif-viewer; "
+        f"{MODULE}: motif-viewer: the manifest, analysis and viewer tools need it; "
         f"{install_hint(VIEWER_EXTRA)}",
         name=VIEWER_PACKAGE,
     ) from None

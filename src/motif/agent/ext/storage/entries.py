@@ -46,7 +46,7 @@ def encode_entry(entry: Any) -> dict[str, object]:
 def _decoded_field(name: str, field_type: object, value: object) -> object:
     if field_type is int:
         if type(value) is not int:
-            raise ValueError(f"{MODULE}: entry field '{name}' is not an integer")
+            raise ValueError(f"{MODULE}: entry: {name}: is not an integer")
         return value
     if get_origin(field_type) is tuple:
         if (
@@ -55,20 +55,19 @@ def _decoded_field(name: str, field_type: object, value: object) -> object:
             or not all(isinstance(part, str) for part in value)
         ):
             raise ValueError(
-                f"{MODULE}: entry field '{name}' is not a list of "
-                f"{len(get_args(field_type))} strings"
+                f"{MODULE}: entry: {name}: is not a list of {len(get_args(field_type))} strings"
             )
         return tuple(value)
     if value is None and field_type == (str | None):
         return None
     if not isinstance(value, str):
-        raise ValueError(f"{MODULE}: entry field '{name}' is not a string")
+        raise ValueError(f"{MODULE}: entry: {name}: is not a string")
     return datetime.fromisoformat(value) if field_type is datetime else value
 
 
 def decode_entry[E](entry_type: type[E], field_types: Mapping[str, object], raw: object) -> E:
     if not isinstance(raw, dict) or set(raw) != set(field_types):
-        raise ValueError(f"{MODULE}: entry has unexpected fields")
+        raise ValueError(f"{MODULE}: entry: has unexpected fields")
     values = {
         name: _decoded_field(name, field_type, raw[name])
         for name, field_type in field_types.items()

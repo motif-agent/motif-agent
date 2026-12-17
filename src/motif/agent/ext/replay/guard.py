@@ -168,33 +168,33 @@ class FileReplayGuard:
             try:
                 self._restore_record(record)
             except (KeyError, TypeError, ValueError) as error:
-                raise ReplayStateInvalid(f"record {index} is not restorable: {error}") from error
+                raise ReplayStateInvalid(f"record {index}: not restorable: {error}") from error
         if self._high_water is not None:
             self._forget_expired(self._high_water)
         if len(self._consumed) > self._max_entries:
-            raise ReplayStateInvalid("live proofs in the log exceed the replay capacity")
+            raise ReplayStateInvalid(
+                f"live proofs exceed the replay capacity of {self._max_entries}"
+            )
 
     def _restore_record(self, record: Mapping[str, Any]) -> None:
         if record.get("type") != CONSUME_RECORD:
-            raise ValueError(f"{MODULE}: unknown record shape")
+            raise ValueError(f"{MODULE}: record: has an unknown shape")
         if set(record) == CONSUME_FIELDS - {"observed_at"}:
-            raise ValueError(
-                f"{MODULE}: consume record has no observed_at: the log predates clock tracking"
-            )
+            raise ValueError(f"{MODULE}: observed_at: missing; the log predates clock tracking")
         if set(record) != CONSUME_FIELDS:
-            raise ValueError(f"{MODULE}: unknown record shape")
+            raise ValueError(f"{MODULE}: record: has an unknown shape")
         key = require_text(MODULE, "key", record["key"])
         run_id = require_text(MODULE, "run_id", record["run_id"])
         if not replay_entry_fits(key, run_id):
-            raise ValueError(f"{MODULE}: consume record entry exceeds the replay entry bound")
+            raise ValueError(f"{MODULE}: record: entry exceeds the replay entry bound")
         observed_at = _aware(
             datetime.fromisoformat(require_text(MODULE, "observed_at", record["observed_at"]))
         )
         earlier = self._consumed.get(key)
         if earlier is not None and self._is_live(earlier, observed_at):
-            raise ValueError(f"{MODULE}: proof consumed twice")
+            raise ValueError(f"{MODULE}: record: proof consumed twice")
         if self._high_water is not None and observed_at < self._high_water:
-            raise ValueError(f"{MODULE}: observed_at decreases along the log")
+            raise ValueError(f"{MODULE}: observed_at: decreases along the log")
         self._high_water = observed_at
         self._consumed[key] = Consumption(
             run_id,

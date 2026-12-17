@@ -274,7 +274,9 @@ def test_activate_and_observe_decorator_share_the_bridge_tracer() -> None:
 
 
 def test_capture_bodies_false_hides_observed_values() -> None:
-    h = Harness(capture_bodies=False, record_calls=True)
+    with pytest.raises(ValueError, match="record_calls: call bodies are recorded only with"):
+        Harness(capture_bodies=False, record_calls=True)
+    h = Harness(capture_bodies=False)
     assert h.bridge.link("run", "op", None) is not None
 
     @observe("named")

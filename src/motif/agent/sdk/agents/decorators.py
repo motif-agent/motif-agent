@@ -169,9 +169,7 @@ def _wrap_agent[**P, R](
                 if requires and decides_in_call(bound):
                     result = await own_releases(bound, result)
                 if runtime_of(bound).require_released_returns:
-                    require_released_return(
-                        bound, node_id, result, decides_itself=bool(requires)
-                    )
+                    require_released_return(bound, node_id, result, decides_itself=bool(requires))
         except BaseException as error:
             await bound._audit_failed(error, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
             raise

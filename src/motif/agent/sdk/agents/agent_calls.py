@@ -10,7 +10,7 @@ from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.frame import Frame, frame_of
-from motif.agent.sdk.execution.scopes import InvocationScope, ReleaseLedger
+from motif.agent.sdk.execution.scopes import InvocationScope
 from motif.agent.sdk.release.verification import is_expired
 
 MODULE = "sdk/agents/agent_calls.py"
@@ -75,9 +75,9 @@ async def enter_agent(
     reason = _violation(frame, node_id)
     if reason is not None:
         raise await deny(frame, f"agent:{node_id}", reason)
-    return InvocationScope(
+    return InvocationScope.opened(
+        frame.services.max_release_records,
         stack=(*frame.invocation.stack, node_id),
-        releases=ReleaseLedger(frame.services.max_release_records),
         calls_agents=calls_agents,
         delegates_to=delegates_to,
     )

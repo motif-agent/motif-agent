@@ -85,7 +85,7 @@ class Runtime:
 
     def __init__(self, _parts: RuntimeParts, /) -> None:
         _require_profile(_parts.profile)
-        self._services = RuntimeServices(self, _parts)
+        self._services = RuntimeServices(_parts)
 
     @classmethod
     def local(
@@ -292,7 +292,7 @@ class Runtime:
 
     def recall_diagnostics(self, receipt_id: str) -> tuple[Diagnostic, ...]:
         """The diagnostics of a receipt by its id, from memory or the diagnostic_records store."""
-        return self._services.receipt_issuer.recall_diagnostics(receipt_id)
+        return self._services.recall_diagnostics(receipt_id)
 
     @property
     def release_policy(self) -> ReleasePolicy:
@@ -301,7 +301,7 @@ class Runtime:
     def security_report(self) -> SecurityReport:
         services = self._services
         facts = replace(
-            services.security.protection_facts(),
+            services.protection_facts(),
             released_returns_checked=services.require_released_returns,
         )
         return build_security_report(facts)
@@ -320,7 +320,7 @@ class Runtime:
     async def health(self) -> RuntimeHealth:
         services = self._services
         return await check_health(
-            services.effects, services.audit, closed=services.closed, open_runs=services.runs.count
+            services.effects, services.audit, closed=services.closed, open_runs=services.open_runs
         )
 
     async def recover_effects(self) -> Mapping[str, EffectState]:
@@ -345,10 +345,10 @@ class Runtime:
         )
 
     def suspended_runs(self) -> tuple[str, ...]:
-        return self._services.runs.suspended_runs()
+        return self._services.suspended_runs()
 
     def abandon_suspended(self, external_id: str) -> bool:
-        return self._services.runs.abandon_suspended(external_id)
+        return self._services.abandon_suspended(external_id)
 
     @asynccontextmanager
     async def run(
@@ -376,9 +376,9 @@ class Runtime:
         services = self._services
         if services.closed:
             raise RuntimeClosed(f"{MODULE}: replay: the runtime is closed")
-        if services.runs.count:
+        if services.open_runs:
             raise SdkError(
-                f"{MODULE}: replay: refused; {services.runs.count} run(s) are open and would mix "
+                f"{MODULE}: replay: refused; {services.open_runs} run(s) are open and would mix "
                 "live and recorded calls; replay before the first run"
             )
         if services.labels_in_use:
@@ -395,7 +395,7 @@ class Runtime:
         )
 
     def _release_basis(self) -> ReleaseBasis:
-        return self._services.security.release_basis()
+        return self._services.release_basis()
 
     def _analysis_configuration(self) -> AnalysisSnapshot:
         services = self._services
@@ -403,7 +403,7 @@ class Runtime:
             verifier_dimensions=frozenset(services.verifiers),
             required_dimensions=self.release_policy.required_dimensions,
             registered_routes=services.kernel.registered_routes(),
-            registry=KnownDimensions(services.registry.known_dimensions()),
+            registry=KnownDimensions(services.known_dimensions()),
         )
 
 

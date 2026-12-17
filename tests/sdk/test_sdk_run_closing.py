@@ -156,7 +156,7 @@ async def test_a_backend_run_opens_and_closes_like_a_runtime_run() -> None:
         inside.append(current_run() is not None)
         return {"ok": 1}
 
-    services_of(runtime).runs.add_closer(closer)
+    services_of(runtime)._runs.add_closer(closer)
     agents = AgentRegistry()
     agents.register("a", agent)
     async with runtime.run("plain"):

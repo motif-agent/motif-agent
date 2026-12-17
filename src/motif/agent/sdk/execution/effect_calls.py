@@ -22,7 +22,6 @@ from motif.agent.sdk.failures import failure_reason
 if TYPE_CHECKING:
     from motif.agent.sdk.agents.registered import Registered
 
-
 MODULE = "sdk/execution/effect_calls.py"
 
 EFFECT_FAILED = "effect_failed"
@@ -68,7 +67,7 @@ def operation_of(
     )
 
 
-def operation_audit(frame: Frame, operation: Operation) -> OperationAudit:
+def _operation_audit(frame: Frame, operation: Operation) -> OperationAudit:
     return OperationAudit(
         run_id=frame.run_id,
         operation_id=operation.operation_id,
@@ -111,7 +110,7 @@ async def require_permission(frame: Frame, permission: Permission) -> None:
     raise MediationDenied(denial)
 
 
-async def audit_operation(
+async def _audit_operation(
     frame: Frame,
     event_type: AuditEventType,
     operation: Operation,
@@ -144,7 +143,7 @@ async def audit_effect_outcome(
     if retried:
         attributes[EFFECT_RETRY_ATTRIBUTE] = "true"
     if outcome.state is EffectState.CONFIRMED:
-        await audit_operation(
+        await _audit_operation(
             frame,
             AuditEventType.OPERATION_COMPLETED,
             operation,
@@ -155,7 +154,7 @@ async def audit_effect_outcome(
     reason = {EffectState.FAILED: EFFECT_FAILED, EffectState.UNKNOWN: UNKNOWN_OUTCOME}.get(
         outcome.state, outcome.state.value
     )
-    await audit_operation(
+    await _audit_operation(
         frame,
         AuditEventType.OPERATION_FAILED,
         operation,
@@ -185,9 +184,9 @@ def call_request(
     frame: Frame, resource: str, action: str, value: Any, *, effect_id: str | None
 ) -> tuple[Any, str]:
     """The recorded value and effect id of a call; every call path goes through here."""
-    registered = registered_tool(frame, resource, action)
+    registered = _registered_tool(frame, resource, action)
     if registered is not None:
-        value = tool_arguments(frame, registered, value)
+        value = _tool_arguments(frame, registered, value)
         if effect_id is None:
             effect_id = tool_effect_id(frame, registered, value, module=MODULE)
     if effect_id is None:
@@ -198,14 +197,14 @@ def call_request(
     return value, effect_id
 
 
-def registered_tool(frame: Frame, resource: str, action: str) -> "Registered[..., Any] | None":
+def _registered_tool(frame: Frame, resource: str, action: str) -> "Registered[..., Any] | None":
     for registered in frame.services.components.registered:
         if registered.route[1:] == (resource, action):
             return registered
     return None
 
 
-def tool_arguments(frame: Frame, registered: "Registered[..., Any]", value: Any) -> dict[str, Any]:
+def _tool_arguments(frame: Frame, registered: "Registered[..., Any]", value: Any) -> dict[str, Any]:
     if not isinstance(value, Mapping):
         _, resource, action = registered.route
         raise SdkError(
@@ -228,11 +227,11 @@ async def audited_effect(
     if retried:
         attributes[EFFECT_RETRY_ATTRIBUTE] = "true"
     frame.run.effects_reached.add(effect_id)
-    with frame.services.audit.operation(operation_audit(frame, operation)) as unit:
+    with frame.services.audit.operation(_operation_audit(frame, operation)) as unit:
         try:
             outcome = await dispatch()
         except MediationDenied as denial:
-            await audit_operation(
+            await _audit_operation(
                 frame,
                 AuditEventType.OPERATION_DENIED,
                 operation,
@@ -244,7 +243,7 @@ async def audited_effect(
             raise
         except BaseException as error:
             try:
-                await audit_operation(
+                await _audit_operation(
                     frame,
                     AuditEventType.OPERATION_FAILED,
                     operation,
@@ -272,9 +271,9 @@ async def retry_call(
     frame: Frame, resource: str, action: str, value: Any, *, effect_id: str
 ) -> EffectOutcome:
     effect_id = _retried_effect_id(effect_id)
-    registered = registered_tool(frame, resource, action)
+    registered = _registered_tool(frame, resource, action)
     if registered is not None:
-        value = tool_arguments(frame, registered, value)
+        value = _tool_arguments(frame, registered, value)
     payload = snapshot_of(value)
     operation = operation_of(frame, OperationKind.TOOL_CALL, resource, action, payload=payload)
     effects = frame.services.effects
@@ -315,22 +314,22 @@ async def invoke_operation(
     operation = operation_of(frame, kind, resource, action, payload=payload)
     kernel = frame.services.kernel
     await frame.open_run()
-    with frame.services.audit.operation(operation_audit(frame, operation)):
+    with frame.services.audit.operation(_operation_audit(frame, operation)):
         try:
             frame.require_in_scope(operation)
             permit = kernel.authorize(operation)
             content = await kernel.execute(permit.permit_id, payload)
         except MediationDenied as denial:
-            await audit_operation(
+            await _audit_operation(
                 frame, AuditEventType.OPERATION_DENIED, operation, reason_code=denial.reason
             )
             raise
         except BaseException as error:
-            await audit_operation(
+            await _audit_operation(
                 frame, AuditEventType.OPERATION_FAILED, operation, reason_code=failure_reason(error)
             )
             raise
-    await audit_operation(frame, AuditEventType.OPERATION_COMPLETED, operation)
+    await _audit_operation(frame, AuditEventType.OPERATION_COMPLETED, operation)
     return exact_json(content)
 
 

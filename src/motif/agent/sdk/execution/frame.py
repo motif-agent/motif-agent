@@ -19,7 +19,7 @@ from motif.agent.sdk.audit.emitter import (
     Outcome,
 )
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
-from motif.agent.sdk.execution.scopes import InvocationScope, ReleaseLedger, RunScope
+from motif.agent.sdk.execution.scopes import InvocationScope, RunScope
 from motif.agent.sdk.execution.unaudited import effect_unaudited
 from motif.agent.sdk.failures import failure_reason
 
@@ -125,8 +125,7 @@ class Frame:
         return self._replaced(
             nested=isolated and self.isolated,
             isolated=isolated,
-            invocation=scope
-            or InvocationScope(releases=ReleaseLedger(self.services.max_release_records)),
+            invocation=scope or InvocationScope.opened(self.services.max_release_records),
             receipts=list(self.receipts),
         )
 
@@ -137,6 +136,12 @@ class Frame:
 
     def collecting(self, annotations: dict[str, str]) -> Self:
         return self._replaced(annotations=annotations)
+
+    def sharing_call_scopes(self, caller: "Frame") -> Self:
+        return self._replaced(call_scopes=caller.call_scopes)
+
+    def journaling(self, journal_ids: Mapping[str, str]) -> Self:
+        return self._replaced(journal_ids=journal_ids)
 
     def outside_call_scopes(self) -> Self:
         return self._replaced(call_scopes=())
@@ -162,6 +167,9 @@ class Frame:
 
     def in_scope(self, operation: Operation) -> bool:
         return all(operation.route in scope for scope in self.call_scopes)
+
+    def lease(self) -> AbstractContextManager[None]:
+        return self.run.lifecycle.lease()
 
     def require_active(self) -> None:
         self.run.lifecycle.require_active()
@@ -237,11 +245,11 @@ class Frame:
                 await self.audit(AuditEventType.RUN_COMPLETED, decision=_run_decision(output))
         except AuditWriteFailed:
             lifecycle.end(recorded=False)
-            self.services.end_run(self.run.identity.key, recorded=False)
+            self.services.retire_run(self.run.identity.key, recorded=False)
             self._release_run_references()
             raise
         lifecycle.end(recorded=True)
-        self.services.end_run(self.run.identity.key, recorded=True)
+        self.services.retire_run(self.run.identity.key, recorded=True)
         self._release_run_references()
 
     def _release_run_references(self) -> None:
@@ -266,15 +274,20 @@ class Frame:
 
     async def finish(
         self,
-        failure: str | None,
         closing_seconds: float,
+        *,
+        failure: str | None = None,
         in_flight: BaseException | None = None,
     ) -> None:
-        if await self.drain_to_end(closing_seconds, failure, in_flight):
+        if await self.drain_to_end(closing_seconds, failure=failure, in_flight=in_flight):
             await self.end_run(self.run.releases.last, failure=failure, in_flight=in_flight)
 
     async def drain_to_end(
-        self, closing_seconds: float, failure: str | None, in_flight: BaseException | None
+        self,
+        closing_seconds: float,
+        *,
+        failure: str | None = None,
+        in_flight: BaseException | None = None,
     ) -> bool:
         """Waits for the run's operations; False when the run had already ended."""
         lifecycle = self.run.lifecycle

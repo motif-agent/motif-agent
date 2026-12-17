@@ -1,5 +1,4 @@
 from collections.abc import Awaitable, Callable
-from dataclasses import replace
 from typing import Any
 
 from motif.agent.core.audit import AuditEventType
@@ -13,7 +12,6 @@ from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
 from motif.agent.sdk.execution.scopes import Delegations
 
 MODULE = "sdk/agents/delegation.py"
-
 
 PARENT_RUN_ATTRIBUTE = "parent_run"
 DELEGATE_UNIT = "delegate"
@@ -70,7 +68,7 @@ async def delegate_run(
                 attributes={PARENT_RUN_ATTRIBUTE: frame.run_id},
                 delegated=True,
             ) as opened:
-                child_frame = replace(frame_of(opened), call_scopes=frame.call_scopes)
+                child_frame = frame_of(opened).sharing_call_scopes(frame)
                 child = derived(opened, child_frame)
                 child_frame.run.delegations.nest_under(state)
                 tracker = frame.services.tracker

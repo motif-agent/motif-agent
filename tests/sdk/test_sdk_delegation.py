@@ -244,7 +244,7 @@ async def test_delegating_while_the_runtime_closes_is_refused_without_trying_oth
 
     services_of(runtime).claim_run = counted  # type: ignore[method-assign]
     async with runtime.run("parent") as ctx:
-        services_of(runtime).closed = True
+        services_of(runtime)._closed = True
         with pytest.raises(RuntimeClosed, match="runtime is closed"):
             await boss_by_id(ctx)
     assert claims == ["parent", "parent~worker.1"]

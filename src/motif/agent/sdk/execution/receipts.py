@@ -252,7 +252,7 @@ class MediatedVerificationCalls:
 
     async def _mediated(self, kind: OperationKind, resource: str, action: str, value: Any) -> Any:
         verification = self._verification
-        with verification.run.lifecycle.lease():
+        with verification.lease():
             return await invoke_operation(verification, kind, resource, action, value=value)
 
 

@@ -623,6 +623,6 @@ async def test_a_journaled_run_closes_its_resources() -> None:
     async def closer(run_id: str) -> None:
         closed.append(run_id)
 
-    services_of(backend._runtime).runs.add_closer(closer)
+    services_of(backend._runtime)._runs.add_closer(closer)
     await backend.run(ExecutionRequest("run-1", "global"))
     assert closed == ["run-1"]

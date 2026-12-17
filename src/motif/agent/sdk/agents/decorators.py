@@ -30,6 +30,7 @@ from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.frame import derived, frame_of
 from motif.agent.sdk.execution.receipts import verify_with_codes
 from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
+from motif.agent.sdk.execution.services import PROFILE_ATTRIBUTE
 from motif.agent.sdk.profile import Setting
 
 MODULE = "sdk/agents/decorators.py"
@@ -274,7 +275,9 @@ def _wrap_block[**P, R](
     @functools.wraps(function)
     async def run_block(ctx: Context, /, *args: P.args, **kwargs: P.kwargs) -> R:
         profile = _from_profile(ctx, declared, kwargs, none_by_default) if declared else None
-        attributes = role_attributes if profile is None else {**role_attributes, "profile": profile}
+        attributes = (
+            role_attributes if profile is None else {**role_attributes, PROFILE_ATTRIBUTE: profile}
+        )
         operation_id = new_id()
         annotations: dict[str, str] = {}
         frame = (

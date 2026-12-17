@@ -1,6 +1,7 @@
 import asyncio
 from dataclasses import dataclass, field
 from types import MappingProxyType
+from typing import Self
 
 from motif.agent.core.assurance.receipt import Receipt
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
@@ -94,6 +95,22 @@ class InvocationScope:
     adopted: ReceiptShelf = field(default_factory=ReceiptShelf)
     stale: ReceiptShelf = field(default_factory=ReceiptShelf)
     releases: ReleaseLedger = field(default_factory=ReleaseLedger)
+
+    @classmethod
+    def opened(
+        cls,
+        max_release_records: int,
+        *,
+        stack: tuple[str, ...] = (),
+        calls_agents: frozenset[str] | None = None,
+        delegates_to: frozenset[str] | None = None,
+    ) -> Self:
+        return cls(
+            stack=stack,
+            calls_agents=calls_agents,
+            delegates_to=delegates_to,
+            releases=ReleaseLedger(max_release_records),
+        )
 
 
 @dataclass

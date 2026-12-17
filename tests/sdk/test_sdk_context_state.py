@@ -1,4 +1,3 @@
-import dataclasses
 from collections.abc import Callable
 from typing import Any
 
@@ -13,16 +12,17 @@ DERIVATIONS: dict[str, Callable[[Frame], Frame]] = {
     "enter_invocation": lambda frame: frame.enter_invocation(),
     "within": lambda frame: frame.within(frozenset()),
     "collecting": lambda frame: frame.collecting({}),
+    "sharing_call_scopes": lambda frame: frame.sharing_call_scopes(frame.within(frozenset())),
     "outside_call_scopes": lambda frame: frame.outside_call_scopes(),
     "at_node": lambda frame: frame.at_node("node-1"),
 }
 
 
 def fields(frame: Frame) -> dict[str, Any]:
-    return {field.name: getattr(frame, field.name) for field in dataclasses.fields(frame)}
+    return dict(vars(frame))
 
 
-async def test_every_context_field_declares_its_lifetime() -> None:
+async def test_a_context_holds_only_its_frame_and_every_frame_field_declares_its_lifetime() -> None:
     runtime = Runtime.development()
     async with runtime.run("run-1") as ctx:
         assert vars(ctx) == {"_frame": frame_of(ctx)}
@@ -31,20 +31,32 @@ async def test_every_context_field_declares_its_lifetime() -> None:
 
 
 @pytest.mark.parametrize("name", DERIVATIONS)
-async def test_a_derived_context_shares_run_state_and_keeps_the_parent_unchanged(
+async def test_a_derived_frame_shares_run_state_and_keeps_the_parent_unchanged(
     name: str,
 ) -> None:
     runtime = Runtime.development()
     async with runtime.run("run-1") as ctx:
         frame = frame_of(ctx)
-        before = dict(fields(frame))
+        before = fields(frame)
         child = DERIVATIONS[name](frame)
         assert fields(frame) == before
         assert all(fields(frame)[f] is before[f] for f in before)
-        assert set(vars(child)) == set(STATE_LIFETIMES)
+        assert set(fields(child)) == set(STATE_LIFETIMES)
         for field, lifetime in STATE_LIFETIMES.items():
             if lifetime == "run":
                 assert fields(child)[field] is fields(frame)[field], field
+
+
+async def test_a_scoped_context_is_a_new_context_and_leaves_its_parent_unchanged() -> None:
+    runtime = Runtime.development()
+    async with runtime.run("run-1") as ctx:
+        frame = frame_of(ctx)
+        child = ctx.scoped("op-1", node_id="node-1")
+        assert type(child) is type(ctx) and child is not ctx
+        assert frame_of(ctx) is frame
+        assert (ctx.scope_operation_id, ctx.node_id) == (None, None)
+        assert (child.scope_operation_id, child.node_id) == ("op-1", "node-1")
+        assert frame_of(child).run is frame.run
 
 
 async def test_entering_an_invocation_gives_fresh_invocation_state() -> None:

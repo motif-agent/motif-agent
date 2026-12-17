@@ -109,7 +109,7 @@ class OutputGate:
             external_id, principal, DEFAULT_CLOSING_SECONDS, entry=GATE_ENTRY
         ) as ctx:
             frame = frame_of(ctx)
-            with frame.run.lifecycle.lease():
+            with frame.lease():
                 await verify_dimensions(frame, dimensions, subject, documents)
             result = await ctx.release(subject, documents)
         released = result.decision is ReleaseDecision.RELEASE

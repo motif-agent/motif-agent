@@ -263,7 +263,7 @@ class DeclaredDurable:
 
 async def test_a_durable_journal_refuses_auto_ids_at_call_time() -> None:
     rt = runtime()
-    object.__setattr__(services_of(rt).security, "journal", DeclaredDurable())
+    object.__setattr__(services_of(rt)._security, "journal", DeclaredDurable())
     async with rt.run("r1") as ctx:
         with pytest.raises(EffectKeyRequired):
             await ctx.tool(unkeyed, "A")

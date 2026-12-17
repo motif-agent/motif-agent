@@ -175,7 +175,7 @@ async def _run_agent(
         raw_output = await agent(context, **request.input)
     except Exception as failure:  # noqa: BLE001 -- the agent failure becomes the run result after draining
         raised = failure
-    await frame_of(context).drain_to_end(closing_seconds, None, None)
+    await frame_of(context).drain_to_end(closing_seconds)
     if raised is not None:
         return _failed_run(request.run_id, raised, context)
     return _judged_output(request.run_id, raw_output, context)
@@ -296,7 +296,7 @@ class _JournaledContext(_TrackingContext):
         self._store = store
         self._prior = prior
         self._journal_ids: dict[str, str] = {}
-        self._frame = replace(self._frame, journal_ids=self._journal_ids)
+        self._frame = self._frame.journaling(self._journal_ids)
 
     async def _dispatch(
         self, resource: str, action: str, value: Any, effect_id: str, *, first_use: bool

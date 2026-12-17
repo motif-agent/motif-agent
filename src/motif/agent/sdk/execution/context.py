@@ -23,7 +23,7 @@ from motif.agent.sdk.execution.adapters import MODEL_ACTION
 from motif.agent.sdk.execution.frame import Frame, derived
 from motif.agent.sdk.execution.parallel import run_parallel
 from motif.agent.sdk.execution.receipts import judge_release, verify_receipts
-from motif.agent.sdk.execution.scopes import InvocationScope, ReleaseLedger, RunScope
+from motif.agent.sdk.execution.scopes import InvocationScope, RunScope
 from motif.agent.sdk.release.verification import (
     RELEASE_TARGET,
     combine_verdicts,
@@ -36,6 +36,7 @@ MODULE = "sdk/execution/context.py"
 if TYPE_CHECKING:
     from motif.agent.sdk.agents.registered import Registered
     from motif.agent.sdk.execution.runtime import Runtime
+    from motif.agent.sdk.execution.services import RuntimeServices
 
 
 ENFORCED_ATTRIBUTE = "enforced"
@@ -45,11 +46,19 @@ MAX_BLOCK_ANNOTATIONS = 8
 RESERVED_ANNOTATIONS = frozenset({"role"})
 
 
+def open_context(
+    services: "RuntimeServices", identity: RunIdentity, principal: PrincipalContext
+) -> "Context":
+    context = Context.__new__(Context)
+    context._frame = _frame_for(services, identity, principal)
+    return context
+
+
 def leased[C: Context, **P, R](
     method: Callable[Concatenate[C, P], Coroutine[Any, Any, R]],
 ) -> Callable[Concatenate[C, P], Coroutine[Any, Any, R]]:
     async def guarded(self: C, /, *args: P.args, **kwargs: P.kwargs) -> R:
-        with self._frame.run.lifecycle.lease():
+        with self._frame.lease():
             return await method(self, *args, **kwargs)
 
     functools.update_wrapper(guarded, method)
@@ -67,16 +76,21 @@ def _active[**P, R](
     return guarded
 
 
+def _frame_for(
+    services: "RuntimeServices", identity: RunIdentity, principal: PrincipalContext
+) -> Frame:
+    return Frame(
+        services,
+        RunScope(identity, principal, max_release_records=services.max_release_records),
+        InvocationScope.opened(services.max_release_records),
+    )
+
+
 class Context:
     def __init__(
         self, runtime: "Runtime", identity: RunIdentity, principal: PrincipalContext
     ) -> None:
-        services = runtime._services
-        self._frame = Frame(
-            services,
-            RunScope(identity, principal, max_release_records=services.max_release_records),
-            InvocationScope(releases=ReleaseLedger(services.max_release_records)),
-        )
+        self._frame = _frame_for(runtime._services, identity, principal)
 
     @property
     def effects_reached(self) -> frozenset[str]:
@@ -282,4 +296,5 @@ __all__ = [
     "Context",
     "ENTRY_ATTRIBUTE",
     "leased",
+    "open_context",
 ]

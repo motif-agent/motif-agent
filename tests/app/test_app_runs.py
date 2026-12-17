@@ -207,8 +207,8 @@ async def test_a_failing_run_closer_is_logged_and_does_not_change_the_result(
     async def record(run_id: str) -> None:
         closed.append(run_id)
 
-    services_of(app.runtime).runs.add_closer(broken)
-    services_of(app.runtime).runs.add_closer(record)
+    services_of(app.runtime)._runs.add_closer(broken)
+    services_of(app.runtime)._runs.add_closer(record)
     with caplog.at_level(logging.WARNING):
         assert await app.arun(echo, run_id="closing") == "ok"
     assert closed == ["closing"]

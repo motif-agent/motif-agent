@@ -1,4 +1,6 @@
+import fcntl
 import json
+import os
 import stat
 import threading
 from dataclasses import dataclass
@@ -746,6 +748,33 @@ def test_a_journal_with_nothing_to_drop_is_left_as_it_is(tmp_path: Path) -> None
         assert reopened.compacted_on_open == 0
     assert path.read_bytes() == before
     assert list(tmp_path.glob("*.archive")) == []
+
+
+def test_an_archive_left_by_a_stopped_compaction_is_dropped_on_open(tmp_path: Path) -> None:
+    path = tmp_path / "effects.journal"
+    with FileEffectJournal(path) as journal:
+        settle_calls(journal, "=stable")
+    leftover = tmp_path / "effects.journal.7.archive"
+    os.link(path, leftover)
+    with FileEffectJournal(path) as reopened:
+        assert reopened.compacted_on_open == 0
+    assert not leftover.exists()
+
+
+def test_an_archive_of_a_compaction_still_running_elsewhere_is_kept(tmp_path: Path) -> None:
+    path = tmp_path / "effects.journal"
+    with FileEffectJournal(path) as journal:
+        settle_calls(journal, "=stable")
+    compacting = tmp_path / "effects.journal.7.archive"
+    holder = os.open(path, os.O_RDONLY)
+    try:
+        fcntl.flock(holder, fcntl.LOCK_EX)
+        os.link(path, compacting)
+        with pytest.raises(JournalLocked, match="journal is already open elsewhere"):
+            FileEffectJournal(path)
+        assert compacting.exists()
+    finally:
+        os.close(holder)
 
 
 def test_an_anchored_journal_compacts_and_keeps_its_anchor_moving(tmp_path: Path) -> None:

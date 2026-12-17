@@ -13,6 +13,7 @@ from motif.agent.core.effects.journal import EffectMeta, JournalWrite
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.ext.fileio import NotOwnFile, lock_exclusive, open_regular
 from motif.agent.ext.storage.chainlog import CHAIN_FIELDS, ChainLog, ChainSpec, HeadAnchor
 from motif.agent.ext.storage.errors import PERSISTENCE_ERRORS, PERSISTENCE_POLICY
 
@@ -66,18 +67,36 @@ def _drop_unswapped_archives(path: Path) -> None:
     """Remove an archive name left on the live file by a compaction that stopped before swapping."""
     # Why: compaction links the live file to its archive name, then swaps the snapshot in. A
     # crash between the two leaves the archive as a second name of the untouched live file,
-    # which the one-link check would refuse forever; that name holds nothing of its own.
+    # which the one-link check would refuse forever; that name holds nothing of its own. The
+    # live file's lock is held while looking, so a compaction still running elsewhere keeps
+    # its archive, and the path must still name the locked file.
     try:
-        live = os.lstat(path)
-    except FileNotFoundError:
+        descriptor = open_regular(path)
+    except (FileNotFoundError, NotOwnFile):
         return
-    for archive in path.parent.glob(f"{glob.escape(path.name)}.*{ARCHIVE_SUFFIX}"):
+    try:
         try:
-            kept = os.lstat(archive)
+            lock_exclusive(descriptor, wait=False)
+        except BlockingIOError:
+            raise PERSISTENCE_ERRORS.locked(
+                f"{MODULE}: {path}: journal is already open elsewhere"
+            ) from None
+        live = os.fstat(descriptor)
+        try:
+            named = os.lstat(path)
         except FileNotFoundError:
-            continue
-        if (kept.st_dev, kept.st_ino) == (live.st_dev, live.st_ino):
-            archive.unlink(missing_ok=True)
+            return
+        if (named.st_dev, named.st_ino) != (live.st_dev, live.st_ino):
+            return
+        for archive in path.parent.glob(f"{glob.escape(path.name)}.*{ARCHIVE_SUFFIX}"):
+            try:
+                kept = os.lstat(archive)
+            except FileNotFoundError:
+                continue
+            if (kept.st_dev, kept.st_ino) == (live.st_dev, live.st_ino):
+                archive.unlink(missing_ok=True)
+    finally:
+        os.close(descriptor)
 
 
 class FileEffectJournal(ChainLog):

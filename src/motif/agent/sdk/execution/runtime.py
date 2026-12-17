@@ -5,25 +5,15 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Self
 
-from motif.agent.core.assurance.receipt import (
-    Diagnostic,
-    DiagnosticRecords,
-    Verifier,
-)
+from motif.agent.core.assurance.receipt import Diagnostic, DiagnosticRecords, Verifier
 from motif.agent.core.assurance.registry import AssuranceRegistry
 from motif.agent.core.assurance.release import ReleaseGate, ReleasePolicy
 from motif.agent.core.audit import AsyncAuditSink, AuditSink, EventObserver, TraceLink
-from motif.agent.core.effects.journal import (
-    EffectJournal,
-)
+from motif.agent.core.effects.journal import EffectJournal
 from motif.agent.core.effects.managed import ManagedEffect
 from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import Adapter, Route, Rule
-from motif.agent.core.mediation.labels import (
-    Declassifier,
-    Destination,
-    SecurityLabel,
-)
+from motif.agent.core.mediation.labels import Declassifier, Destination, SecurityLabel
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import Clock, wall_clock
@@ -48,11 +38,7 @@ from motif.agent.sdk.execution.health import RuntimeHealth, check_health
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS, DEFAULT_LIMITS, RuntimeLimits
 from motif.agent.sdk.execution.providers import ProviderClients
 from motif.agent.sdk.execution.resolution import EffectResolution, resolve_effect
-from motif.agent.sdk.execution.runs import (
-    DEFAULT_PRINCIPAL,
-    current_task,
-    require_drain_seconds,
-)
+from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL, current_task, require_drain_seconds
 from motif.agent.sdk.execution.services import RuntimeServices
 from motif.agent.sdk.execution.wiring import (
     RuntimeComponents,
@@ -102,7 +88,6 @@ class Runtime:
     _draining: "asyncio.Future[None] | None" = None
     _releasing: "asyncio.Future[None] | None" = None
     _journal_closed = False
-    _journal_recovered = False
 
     def __init__(self, _parts: RuntimeParts, /) -> None:
         _require_profile(_parts.profile)

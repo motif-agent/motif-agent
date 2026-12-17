@@ -8,7 +8,18 @@ OWNERS = frozenset(
         SOURCE / "sdk" / "execution" / "services.py",
     }
 )
-STATE = frozenset({"runs", "security"})
+STATE = frozenset(
+    {
+        "agent_scope",
+        "disclosure",
+        "label_issuer",
+        "receipt_issuer",
+        "registry",
+        "runs",
+        "security",
+        "source_labels",
+    }
+)
 
 
 def names_a_runtime(node: ast.expr) -> bool:
@@ -38,7 +49,7 @@ def reaches() -> list[str]:
     return found
 
 
-def test_only_the_runtime_touches_its_run_and_security_state() -> None:
+def test_only_the_runtime_and_its_services_touch_their_inner_parts() -> None:
     assert reaches() == []
 
 

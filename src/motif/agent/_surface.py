@@ -83,6 +83,7 @@ EXTENSION = frozenset(
         "motif.agent.core.runs.clock",
         "motif.agent.core.signing",
         "motif.agent.sdk.security.config",
+        "motif.agent.sdk.security.release_basis",
         "motif.agent.sdk.security.signing",
     }
 )

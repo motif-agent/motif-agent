@@ -7,7 +7,7 @@ from motif.agent.core.assurance.registry import AssuranceRegistry
 from motif.agent.core.policy.layers import PolicyLayer, combine
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError, SdkWarning
-from motif.agent.sdk.security.config import ReleaseBasis
+from motif.agent.sdk.security.release_basis import ReleaseBasis
 
 MODULE = "sdk/agents/policy_scope.py"
 

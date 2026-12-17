@@ -15,7 +15,7 @@ from motif.agent.core.signing import HmacVerifier
 from motif.agent.ext.storage.state_log import FileStateLog
 from motif.agent.ext.trust.authoring import seal
 from motif.agent.sdk import Context, Runtime, Verdict
-from motif.agent.sdk.security.config import RELEASE_POLICY_INVALID, _HolderRelease
+from motif.agent.sdk.security.release_basis import RELEASE_POLICY_INVALID, HolderRelease
 from motif.agent.sdk.security.signing import HmacSigner
 
 
@@ -129,7 +129,7 @@ def test_invalid_basis_names_the_dimension() -> None:
     holder = PolicyHolder(_verifier(), _clock)
     holder.offer(bundle(1, {"answer.saef"}))
     registry = AssuranceRegistry()
-    basis = _HolderRelease(holder, registry).basis()
+    basis = HolderRelease(holder, registry).basis()
     assert basis.denial == RELEASE_POLICY_INVALID
     assert [(d.code, d.target) for d in basis.diagnostics] == [("unknown_dimension", "answer.saef")]
 
@@ -154,7 +154,7 @@ def test_a_validator_added_later_checks_the_bundle_restored_from_the_state_log(
     registry = AssuranceRegistry()
     registry.register("answer.grounded", owner="test")
     with pytest.raises(BundleRejected) as caught:
-        restored.add_validator(_HolderRelease(restored, registry).problem)
+        restored.add_validator(HolderRelease(restored, registry).problem)
     assert caught.value.reason is BundleRejection.INVALID_POLICY
     assert "answer.saef" in caught.value.detail
     restored.offer(bundle(2, {"answer.grounded", "answer.saef"}))
@@ -211,11 +211,11 @@ def test_the_release_basis_and_version_come_from_one_view_of_the_holder() -> Non
     holder = PolicyHolder(_verifier(), clock)
     holder.offer(sealed)
     clock.later = sealed.hard_expires_at
-    version, basis = _HolderRelease(holder, AssuranceRegistry()).state()
+    version, basis = HolderRelease(holder, AssuranceRegistry()).state()
     assert version == "bundle:central@1"
     assert basis.denial is None
     assert basis.policy is not None
-    version, basis = _HolderRelease(holder, AssuranceRegistry()).state()
+    version, basis = HolderRelease(holder, AssuranceRegistry()).state()
     assert (version, basis.denial, basis.policy) == ("bundle:central@1", "bundle_expired", None)
 
 
@@ -223,7 +223,7 @@ def test_a_revoked_bundle_reports_its_revoked_version_with_its_denial() -> None:
     holder = PolicyHolder(_verifier(), _clock)
     holder.offer(bundle(1, set()))
     holder.revoke("central", 1)
-    version, basis = _HolderRelease(holder, AssuranceRegistry()).state()
+    version, basis = HolderRelease(holder, AssuranceRegistry()).state()
     assert version == "bundle:central@1:revoked"
     assert basis.denial == "bundle_revoked"
 

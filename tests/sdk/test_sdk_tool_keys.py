@@ -201,7 +201,7 @@ def test_a_key_must_name_a_parameter() -> None:
     [("order", "weird"), (None, "global"), (None, "run"), ("order", "explicit"), (3, None)],
 )
 def test_invalid_key_and_scope_combinations_are_refused(key: Any, scope: Any) -> None:
-    with pytest.raises(SdkError, match="sdk/agents/decorators.py: register"):
+    with pytest.raises(SdkError, match="sdk/agents/registered.py: register"):
 
         @register("pay", "bad", key=key, key_scope=scope)
         async def bad(order: str) -> None: ...

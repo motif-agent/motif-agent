@@ -13,7 +13,7 @@ import pytest
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
 from golden import assert_golden
 from motif.agent.cli import _viewer as cli_viewer
-from motif.agent.cli import commands as cli
+from motif.agent.cli import run as cli
 from motif.agent.cli.commands import main
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.runs.ids import CountingIds, ids_from
@@ -248,7 +248,7 @@ def test_manifest_reports_an_unwritable_output(
     output = tmp_path / "missing-directory" / "manifest.json"
     assert main(["manifest", "--app", f"{chat_app}:build", "--output", str(output)]) == 1
     err = capsys.readouterr().err
-    assert err.startswith("cli/commands.py: manifest: FileNotFoundError: ")
+    assert err.startswith("cli/common.py: manifest: FileNotFoundError: ")
     assert not output.exists()
 
 
@@ -258,7 +258,7 @@ def test_a_malformed_app_reference_is_a_usage_error(
 ) -> None:
     assert main(["manifest", "--app", reference]) == 2
     assert capsys.readouterr().err == (
-        f"cli/commands.py: --app: '{reference}' must be 'module:function' returning an AgentApp\n"
+        f"cli/common.py: --app: '{reference}' must be 'module:function' returning an AgentApp\n"
     )
 
 
@@ -297,7 +297,7 @@ def test_a_raising_factory_is_reported_with_its_type(
 ) -> None:
     name = modules.write("def build():\n    raise RuntimeError('boom')\n")
     assert main(["manifest", "--app", f"{name}:build"]) == 1
-    assert capsys.readouterr().err == "cli/commands.py: manifest: RuntimeError: boom\n"
+    assert capsys.readouterr().err == "cli/common.py: manifest: RuntimeError: boom\n"
 
 
 def test_a_located_failure_message_is_printed_unchanged(
@@ -358,20 +358,20 @@ def test_run_points_at_the_trace_command_when_the_app_has_an_audit_log(
 def test_run_rejects_an_unknown_agent(chat_app: str, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["run", "--app", f"{chat_app}:build", "--agent", "nobody"]) == 2
     assert capsys.readouterr().err == (
-        "cli/commands.py: run: --agent: unknown agent 'nobody'; "
+        "cli/common.py: run: --agent: unknown agent 'nobody'; "
         "available: ['chat', 'explode', 'plain']\n"
     )
 
 
 def test_run_rejects_invalid_json_input(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["run", "--app", "x:y", "--agent", "a", "--input", "{not json"]) == 2
-    assert capsys.readouterr().err.startswith("cli/commands.py: run: --input: invalid JSON: ")
+    assert capsys.readouterr().err.startswith("cli/run.py: run: --input: invalid JSON: ")
 
 
 def test_run_rejects_input_that_is_not_an_object(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["run", "--app", "x:y", "--agent", "a", "--input", "[1, 2]"]) == 2
     assert capsys.readouterr().err == (
-        "cli/commands.py: run: --input: must be a JSON object of arguments\n"
+        "cli/run.py: run: --input: must be a JSON object of arguments\n"
     )
 
 
@@ -380,7 +380,7 @@ def test_run_reports_an_agent_failure(chat_app: str, capsys: pytest.CaptureFixtu
     assert main(arguments) == 1
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert captured.err == "cli/commands.py: run: explode (run r9): ValueError: kaboom\n"
+    assert captured.err == "cli/run.py: run: explode (run r9): ValueError: kaboom\n"
 
 
 def test_run_reports_arguments_the_agent_does_not_take(
@@ -388,7 +388,7 @@ def test_run_reports_arguments_the_agent_does_not_take(
 ) -> None:
     arguments = ["run", "--app", f"{chat_app}:build", "--agent", "plain", "--input", '{"m": 1}']
     assert main([*arguments, "--run-id", "r8"]) == 1
-    assert capsys.readouterr().err.startswith("cli/commands.py: run: plain (run r8): TypeError: ")
+    assert capsys.readouterr().err.startswith("cli/run.py: run: plain (run r8): TypeError: ")
 
 
 def test_run_refuses_a_runtime_without_the_development_posture(
@@ -397,7 +397,7 @@ def test_run_refuses_a_runtime_without_the_development_posture(
     monkeypatch.setattr(Runtime, "posture", property(lambda self: SecurityPosture.SECURE))
     assert run_chat(f"{chat_app}:build", "r1") == 1
     err = capsys.readouterr().err
-    assert err.startswith("cli/commands.py: run: refused; runtime posture is ")
+    assert err.startswith("cli/common.py: run: refused; runtime posture is ")
     assert "only with the development posture" in err
 
 
@@ -448,7 +448,7 @@ def test_replay_needs_an_existing_directory(
     missing = tmp_path / "nowhere"
     assert run_chat(f"{recording_app}:live", "r1", "--replay", str(missing)) == 2
     assert capsys.readouterr().err == (
-        f"cli/commands.py: run: --replay: {missing}: directory not found\n"
+        f"cli/run.py: run: --replay: {missing}: directory not found\n"
     )
 
 
@@ -459,7 +459,7 @@ def test_replay_from_an_empty_directory_fails_the_run(
     empty.mkdir()
     assert run_chat(f"{recording_app}:live", "r2", "--replay", str(empty)) == 1
     err = capsys.readouterr().err
-    assert err.startswith("cli/commands.py: run: chat (run r2): ReplayMiss: ")
+    assert err.startswith("cli/run.py: run: chat (run r2): ReplayMiss: ")
     assert "no recording for digest" in err
 
 
@@ -474,7 +474,7 @@ def test_replay_misses_swallowed_by_the_agent_still_fail(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err == (
-        f"cli/commands.py: run: --replay: tolerant (run r3): 1 of 1 calls had no recording in "
+        f"cli/run.py: run: --replay: tolerant (run r3): 1 of 1 calls had no recording in "
         f"{empty}; the run is not a replay\n"
     )
 
@@ -484,7 +484,7 @@ def test_replay_is_refused_when_labels_protect_the_routes(
 ) -> None:
     assert run_chat(f"{recording_app}:labelled", "r4", "--replay", str(tmp_path)) == 1
     assert capsys.readouterr().err == (
-        "cli/commands.py: run: --replay: sdk/execution/runtime.py: replay: refused; the runtime "
+        "cli/run.py: run: --replay: sdk/execution/runtime.py: replay: refused; the runtime "
         "enforces information labels on adapter routes, which a replay would bypass\n"
     )
 
@@ -586,7 +586,7 @@ def test_trace_reports_a_log_without_the_run(
     garbage.write_text("not json\n[1, 2]\n", encoding="utf-8")
     assert main(["trace", "--audit", str(garbage), "--run", "r1"]) == 1
     assert capsys.readouterr().err == (
-        f"cli/commands.py: trace: run 'r1' has no events in {garbage}\n"
+        f"cli/trace.py: trace: run 'r1' has no events in {garbage}\n"
     )
 
 
@@ -720,11 +720,11 @@ def test_manifest_keeps_what_the_app_prints_on_import_off_standard_output(
 @pytest.mark.parametrize(
     ("request_text", "message"),
     [
-        ("{not json", "cli/commands.py: run: --json: invalid JSON: "),
+        ("{not json", "cli/run.py: run: --json: invalid JSON: "),
         ('{"agent": "chat"}', "motif/viewer/schema.py: run request: input must be a JSON object"),
         (
             '{"agent": "nobody", "input": {}}',
-            "cli/commands.py: run: --agent: unknown agent 'nobody'; ",
+            "cli/common.py: run: --agent: unknown agent 'nobody'; ",
         ),
     ],
 )
@@ -748,7 +748,7 @@ def test_run_json_reports_an_agent_failure_with_its_run_id(
     code, response = run_json(monkeypatch, capsys, f"{chat_app}:build", request, "--run-id", "j9")
     assert code == 1
     assert response["status"] == "error" and response["run_id"] == "j9"
-    assert response["message"] == "cli/commands.py: run: explode (run j9): ValueError: kaboom"
+    assert response["message"] == "cli/run.py: run: explode (run j9): ValueError: kaboom"
 
 
 def test_run_json_refuses_a_runtime_without_the_development_posture(
@@ -758,7 +758,7 @@ def test_run_json_refuses_a_runtime_without_the_development_posture(
     request = {"agent": "chat", "input": {"message": "hi"}}
     code, response = run_json(monkeypatch, capsys, f"{chat_app}:build", request)
     assert code == 1 and response["run_id"] is None
-    assert str(response["message"]).startswith("cli/commands.py: run: refused; runtime posture")
+    assert str(response["message"]).startswith("cli/common.py: run: refused; runtime posture")
 
 
 def test_run_json_reads_the_trace_id_from_the_audit_log(
@@ -787,13 +787,13 @@ def test_an_unreadable_audit_log_leaves_the_trace_id_empty(
 
     monkeypatch.setattr(cli, "events_for_run", unreadable)
     app = SimpleNamespace(audit_path="audit.jsonl")
-    assert cli._trace_id(app, "r1") is None  # type: ignore[arg-type]
-    assert cli._trace_id(app, None) is None  # type: ignore[arg-type]
+    assert cli.trace_id(app, "r1") is None  # type: ignore[arg-type]
+    assert cli.trace_id(app, None) is None  # type: ignore[arg-type]
 
 
 def test_a_missing_audit_log_leaves_the_trace_id_empty(tmp_path: Path) -> None:
     app = SimpleNamespace(audit_path=tmp_path / "absent" / "audit.jsonl")
-    assert cli._trace_id(app, "r1") is None  # type: ignore[arg-type]
+    assert cli.trace_id(app, "r1") is None  # type: ignore[arg-type]
 
 
 def test_run_json_still_answers_when_the_audit_log_cannot_be_read(
@@ -824,14 +824,14 @@ def test_an_unenforced_release_and_text_content_are_reported() -> None:
     result = ReleaseResult(
         ReleaseDecision.RELEASE, b"plain words", "unenforced", (), ReleaseDecision.BLOCK
     )
-    response = cli._result_response(result, "u1", None)
+    response = cli.result_response(result, "u1", None)
     assert response["output"] == "plain words"
     assert response["message"] == "unenforced: block"
 
 
 def test_run_without_json_still_needs_an_agent(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["run", "--app", "x:y"]) == 2
-    assert capsys.readouterr().err == "cli/commands.py: run: --agent: is required without --json\n"
+    assert capsys.readouterr().err == "cli/run.py: run: --agent: is required without --json\n"
 
 
 class StoppedServer:
@@ -907,11 +907,11 @@ def test_dev_hands_the_replay_directory_to_every_run(
 @pytest.mark.parametrize(
     ("extra", "message"),
     [
-        (["--host", "0.0.0.0"], "cli/commands.py: dev: --host: 0.0.0.0: is not a loopback"),
-        (["--timeout", "0"], "cli/commands.py: dev: --timeout: must be positive"),
-        (["--port", "65536"], "cli/commands.py: dev: --port: 65536: must be 0 to 65535"),
-        (["--port", "-1"], "cli/commands.py: dev: --port: -1: must be 0 to 65535"),
-        (["--replay", "missing-dir"], "cli/commands.py: dev: --replay: missing-dir: directory"),
+        (["--host", "0.0.0.0"], "cli/dev.py: dev: --host: 0.0.0.0: is not a loopback"),
+        (["--timeout", "0"], "cli/dev.py: dev: --timeout: must be positive"),
+        (["--port", "65536"], "cli/dev.py: dev: --port: 65536: must be 0 to 65535"),
+        (["--port", "-1"], "cli/dev.py: dev: --port: -1: must be 0 to 65535"),
+        (["--replay", "missing-dir"], "cli/dev.py: dev: --replay: missing-dir: directory"),
     ],
 )
 def test_dev_rejects_unsafe_or_unusable_options(
@@ -934,7 +934,7 @@ def test_dev_refuses_a_runtime_without_the_development_posture(
 ) -> None:
     monkeypatch.setattr(Runtime, "posture", property(lambda self: SecurityPosture.SECURE))
     assert main(["dev", "--app", f"{chat_app}:build"]) == 1
-    assert capsys.readouterr().err.startswith("cli/commands.py: dev: refused; runtime posture")
+    assert capsys.readouterr().err.startswith("cli/common.py: dev: refused; runtime posture")
     assert not served
 
 
@@ -946,9 +946,7 @@ def test_dev_reports_a_port_it_cannot_bind(
 
     monkeypatch.setattr(cli_viewer, "make_server", refuse)
     assert main(["dev", "--app", f"{chat_app}:build", "--port", "1"]) == 1
-    assert capsys.readouterr().err == (
-        "cli/commands.py: dev: 127.0.0.1:1: Address already in use\n"
-    )
+    assert capsys.readouterr().err == ("cli/dev.py: dev: 127.0.0.1:1: Address already in use\n")
 
 
 def test_dev_commands_build_the_manifest_and_run_agents_in_subprocesses(
@@ -1101,7 +1099,7 @@ def build() -> AgentApp:
     agents = [endless, measured]
     return AgentApp(runtime=Runtime.development(agents=agents), agents=agents)
 """
-NOT_JSON = "cli/commands.py: output: holds NaN or Infinity, which JSON cannot carry"
+NOT_JSON = "cli/common.py: output: holds NaN or Infinity, which JSON cannot carry"
 
 
 def test_run_json_reports_a_result_that_json_cannot_carry(
@@ -1163,7 +1161,7 @@ def _seam(upstream: Any) -> MediatedHttp:
     )
 
 
-def _app(seam: MediatedHttp, provider: Any) -> AgentApp:
+def app(seam: MediatedHttp, provider: Any) -> AgentApp:
     @agent
     async def ask(ctx: Context) -> dict[str, Any]:
         async with seam.client(ctx) as client:
@@ -1186,12 +1184,12 @@ class Recorded:
 
 def recording() -> AgentApp:
     seam = _seam(answering)
-    return _app(seam, Recorded(seam))
+    return app(seam, Recorded(seam))
 
 
 def live() -> AgentApp:
     seam = _seam(unreachable)
-    return _app(seam, seam)
+    return app(seam, seam)
 """
 
 

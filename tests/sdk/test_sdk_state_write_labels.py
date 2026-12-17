@@ -6,13 +6,11 @@ from motif.agent.core.digest import snapshot_of
 from motif.agent.core.mediation.kernel import MediationDenied, OperationKind, Route
 from motif.agent.core.mediation.labels import ClassificationLevel, Destination, SecurityLabel
 from motif.agent.sdk import Runtime
+from motif.agent.sdk.execution import effect_calls
 from motif.agent.sdk.execution.adapters import json_adapter
 from motif.agent.sdk.execution.development import declared_registry
-from motif.agent.sdk.security.config import (
-    DISCLOSURE_KINDS,
-    OUTBOUND_SOURCE_KINDS,
-    SecurityConfig,
-)
+from motif.agent.sdk.security.config import OUTBOUND_SOURCE_KINDS, SecurityConfig
+from motif.agent.sdk.security.validation import DISCLOSURE_KINDS
 
 CONFIDENTIAL = SecurityLabel(ClassificationLevel.CONFIDENTIAL)
 PUBLIC = SecurityLabel(ClassificationLevel.PUBLIC)
@@ -112,7 +110,7 @@ async def test_a_confidential_run_is_refused_on_an_undeclared_route_of_every_kin
     runtime = labeled_runtime([], (route,))
     async with runtime.run("r1") as ctx:
         await ctx.invoke(*SOURCE, {})
-        operation = ctx._operation(kind, "elsewhere", "go", snapshot_of({}))
+        operation = effect_calls.operation_of(ctx, kind, "elsewhere", "go", payload=snapshot_of({}))
         with pytest.raises(MediationDenied) as denied:
             runtime._kernel.authorize(operation)
     await runtime.aclose()

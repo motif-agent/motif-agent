@@ -21,7 +21,8 @@ from motif.agent.sdk.execution.development import (
     development_adapters,
 )
 from motif.agent.sdk.execution.runtime import Runtime
-from motif.agent.sdk.security.config import SecurityConfig, validate_settings
+from motif.agent.sdk.security.config import SecurityConfig
+from motif.agent.sdk.security.validation import validate_settings
 
 DEVELOPMENT_POLICY_SCOPE = "agent"
 SECURE_POLICY_SCOPE = "union"

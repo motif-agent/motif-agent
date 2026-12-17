@@ -8,9 +8,11 @@ from motif.agent.app.checks import CheckFunction, adapt_check
 from motif.agent.core.effects.state import RecoveryMode
 from motif.agent.core.mediation.kernel import Route
 from motif.agent.sdk.agents.agent_calls import AgentRef
-from motif.agent.sdk.agents.decorators import FunctionVerifier, Registered, agent, block, register
+from motif.agent.sdk.agents.decorators import agent, block
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of, route_text
+from motif.agent.sdk.agents.registered import Registered, register
 from motif.agent.sdk.agents.tool_keys import KEYLESS_SCOPES, KeyScope, KeySource, ToolKey
+from motif.agent.sdk.agents.verifiers import FunctionVerifier
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.profile import Setting
 

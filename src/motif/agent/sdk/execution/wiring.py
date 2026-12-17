@@ -46,19 +46,19 @@ from motif.agent.sdk.execution.limits import RuntimeLimits
 from motif.agent.sdk.execution.providers import ProviderClients
 from motif.agent.sdk.profile import Profile
 from motif.agent.sdk.release.verification import identity_of as _identity_of
+from motif.agent.sdk.security.assembly import SecurityAssembly
 from motif.agent.sdk.security.config import (
-    DISCLOSURE_KINDS,
     OUTBOUND_SOURCE_KINDS,
-    SecurityAssembly,
     SecurityConfig,
     SecurityConfigurationError,
     SecurityPosture,
     SigningPath,
 )
 from motif.agent.sdk.security.signing import HmacSigner, LabelIssuer, ReceiptIssuer
+from motif.agent.sdk.security.validation import DISCLOSURE_KINDS
 
 if TYPE_CHECKING:
-    from motif.agent.sdk.agents.decorators import Registered
+    from motif.agent.sdk.agents.registered import Registered
 
 MODULE = "sdk/execution/wiring.py"
 

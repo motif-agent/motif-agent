@@ -107,7 +107,8 @@ def test_a_journal_that_does_not_say_whether_it_is_durable_is_refused(tmp_path: 
 
 def test_only_the_secure_posture_needs_a_waiver_for_a_volatile_journal(tmp_path: Path) -> None:
     from motif.agent.ext.storage.journal import FileEffectJournal
-    from motif.agent.sdk.security.config import SecurityConfig, validate_settings
+    from motif.agent.sdk.security.config import SecurityConfig
+    from motif.agent.sdk.security.validation import validate_settings
 
     durable = FileEffectJournal(tmp_path / "effects.log")
     try:

@@ -83,7 +83,7 @@ PR을 열기 전에 `make quality`를 실행합니다. 팩을 바꿨다면 `uv r
 
 README의 빠른 시작(`Runtime.development` → `runtime.run` → `ctx.model` → `ctx.release` → `aclose`)이 거치는 객체와 상태입니다. 경로는 `src/motif/agent/` 기준이고, 이름으로 찾습니다(줄 번호는 적지 않습니다).
 
-1. **조립** `sdk/execution/runtime.py`의 `Runtime.development`가 `SecurityConfig.development()`, `quote.in_source`를 요구하는 정책 층, 개발용 모델 어댑터를 만들고 `Runtime.local`을 부릅니다. `local`은 먼저 `resolve_local_settings`(`sdk/execution/wiring.py`)로 기본값과 검사를 끝낸 뒤 이 순서로 만듭니다: `AuditEmitter` → `SecurityAssembly`(`sdk/security/config.py`, `MOTIF_ENV=production`이면 개발 자세를 거부) → 영수증 발급자 → `assemble_mediation`이 만드는 레이블 서비스, `LabelTracker`, `Kernel`(어댑터, `assembly.rules()`, 가드) → `assembly.bind(kernel)` → `RuntimeParts`로 `Runtime`(`ReleaseGate`, `ManagedEffect`, `RunAdmission`). 실행이 소유하는 상태(신원, 수명, 공개 판단 이력, 위임)는 `RunScope`(`sdk/execution/scopes.py`) 하나에 있고 파생 컨텍스트가 모두 공유합니다. 도구 경로가 없으면 효과 저널은 `ClosedEffectJournal`입니다.
+1. **조립** `sdk/execution/runtime.py`의 `Runtime.development`가 `SecurityConfig.development()`, `quote.in_source`를 요구하는 정책 층, 개발용 모델 어댑터를 만들고 `Runtime.local`을 부릅니다. `local`은 먼저 `resolve_local_settings`(`sdk/execution/wiring.py`)로 기본값과 검사를 끝낸 뒤 이 순서로 만듭니다: `AuditEmitter` → `SecurityAssembly`(`sdk/security/assembly.py`, 설정 검사는 `sdk/security/validation.py`, `MOTIF_ENV=production`이면 개발 자세를 거부) → 영수증 발급자 → `assemble_mediation`이 만드는 레이블 서비스, `LabelTracker`, `Kernel`(어댑터, `assembly.rules()`, 가드) → `assembly.bind(kernel)` → `RuntimeParts`로 `Runtime`(`ReleaseGate`, `ManagedEffect`, `RunAdmission`). 실행이 소유하는 상태(신원, 수명, 공개 판단 이력, 위임)는 `RunScope`(`sdk/execution/scopes.py`) 하나에 있고 파생 컨텍스트가 모두 공유합니다. 도구 경로가 없으면 효과 저널은 `ClosedEffectJournal`입니다.
 2. **실행 시작** `runtime.run`이 `_claim_run`으로 principal과 저널을 확인하고, `RunAdmission.admit`과 `OpenRuns.admit`(`core/runs/run_identity.py`)이 `RunIdentity`를 냅니다. `Context`가 만들어지고 `RunLifecycle`(`core/runs/run_lifecycle.py`)은 `ACTIVE`입니다. `_open_run`이 감사 이벤트 `RUN_STARTED`를 쓴 뒤에야 컨텍스트 변수가 설정됩니다.
 3. **연산** `ctx.model`은 `invoke`로 갑니다. `@leased`가 실행의 임대를 하나 잡고, `Operation`을 만든 뒤 `kernel.authorize`(`core/mediation/kernel.py`)가 경로, 규칙, 실행이 열려 있는지를 보고 `Permit`을 냅니다. `kernel.execute`가 실행 가드를 거쳐 어댑터를 부르고, 컨텍스트가 `OPERATION_COMPLETED`(또는 `OPERATION_DENIED`·`OPERATION_FAILED`)를 씁니다.
 4. **공개 판단** `ctx.release`가 `judge_release`(`sdk/execution/receipts.py`)로 영수증이 없는 검증기를 돌려 `VERIFICATION_COMPLETED`를 쓰고, 영수증을 봉인해 `ReleaseGate.release_sealed`(`core/assurance/release.py`)에 넘깁니다. 결과는 `RELEASE_DECIDED`로 남고 `last_release`에 저장됩니다.
@@ -638,7 +638,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `E`, `F`, `I`, `B`, `UP`, `N` | pycodestyle, pyflakes, import 순서, 버그 패턴, 최신 문법, PEP 8 이름(`N818` 제외) | ○ | ○ | ○ | ○ |
 | `ERA` | 주석으로 남긴 코드 | ○ | ○ | ○ | ○ |
 | `TID` | 상대 import 금지(`ban-relative-imports = "all"`) | ○ | ○ | ○ | ○ |
-| `T20` | `print` 금지 | ○(아래 4개 파일 제외) | ○ | - | - |
+| `T20` | `print` 금지 | ○(아래 8개 파일 제외) | ○ | - | - |
 | `BLE` | `except Exception` | ○ | ○ | - | ○ |
 | `C90` | 순환 복잡도 10 이하 | ○ | ○ | - | - |
 | `PLR0912` | 분기 12개 이하 | ○ | ○ | - | - |
@@ -650,7 +650,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `RUF100` | 쓰이지 않는 `noqa` 금지 | ○ | ○ | 팩 tests만 ○ | - |
 
 - `PLR0913`(인자 6개)은 코어의 조립 함수(`Runtime.local` 등)가 키워드 인자를 많이 받는 설계라 팩에만 적용합니다.
-- `print`를 쓸 수 있는 코어 파일: `cli/commands.py`, `app/application.py`, `app/trace.py`, `core/runs/forking.py`.
+- `print`를 쓸 수 있는 코어 파일: `cli/commands.py`, `cli/dev.py`, `cli/inspection.py`, `cli/run.py`, `cli/trace.py`, `app/application.py`, `app/trace.py`, `core/runs/forking.py`.
 - `external = ["MOT"]`: `check_shape`의 `# noqa: MOTnnn`을 ruff가 모르는 코드로 보고하지 않습니다.
 
 ### 14.3 mypy, pytest, 커버리지

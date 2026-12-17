@@ -25,11 +25,9 @@ from motif.agent.core.assurance.release import (
 )
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.checks import require_nonempty_text
-from motif.agent.core.digest import Snapshot, exact_json, snapshot_of
-from motif.agent.core.effects.errors import RetryNotSafe, RetryRefusal
-from motif.agent.core.effects.ids import RESERVED_EFFECT_PREFIXES, EffectIds, GeneratedEffectId
+from motif.agent.core.digest import snapshot_of
+from motif.agent.core.effects.ids import EffectIds
 from motif.agent.core.effects.outcome import EffectOutcome
-from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.kernel import (
     MediationDenied,
     Operation,
@@ -43,24 +41,22 @@ from motif.agent.core.mediation.labels import (
 )
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import PrincipalContext
-from motif.agent.core.runs.ids import new_id
 from motif.agent.core.runs.run_identity import (
     RunIdentity,
 )
 from motif.agent.sdk.agents.delegation import delegate_run
-from motif.agent.sdk.agents.nodes import route_text
-from motif.agent.sdk.agents.tool_keys import accepted_effect_id, tool_effect_id
 from motif.agent.sdk.audit.emitter import (
     AUDIT_UNAVAILABLE,
     RUN_IDENTITY_ATTRIBUTE,
     AuditDecision,
     AuditWriteFailed,
-    OperationAudit,
     Outcome,
 )
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
-from motif.agent.sdk.errors import EffectError, EffectIdConflict, SdkError, certainty_text_of
+from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.execution import effect_calls
 from motif.agent.sdk.execution.adapters import MODEL_ACTION
+from motif.agent.sdk.execution.effect_calls import effect_unaudited
 from motif.agent.sdk.execution.parallel import run_parallel
 from motif.agent.sdk.execution.receipts import judge_release, verify_dimensions, verify_receipts
 from motif.agent.sdk.execution.scopes import InvocationScope, ReleaseLedger, RunScope
@@ -75,60 +71,16 @@ from motif.agent.sdk.release.verification import (
 MODULE = "sdk/execution/context.py"
 
 if TYPE_CHECKING:
-    from motif.agent.sdk.agents.decorators import Registered
+    from motif.agent.sdk.agents.registered import Registered
     from motif.agent.sdk.execution.runtime import Runtime
 
 
-EFFECT_FAILED = "effect_failed"
-UNKNOWN_OUTCOME = "unknown_outcome"
 ENFORCED_ATTRIBUTE = "enforced"
 ENTRY_ATTRIBUTE = "entry"
 ANNOTATION_CODE = re.compile(r"[a-z][a-z0-9_.-]{0,63}")
 MAX_BLOCK_ANNOTATIONS = 8
 RESERVED_ANNOTATIONS = frozenset({"role"})
 NODE_SCOPE_DENIAL = "node_scope"
-EFFECT_RETRY_ATTRIBUTE = "effect_retry"
-RETRY_REFUSAL_REASONS: Mapping[RetryRefusal, str] = MappingProxyType(
-    {
-        RetryRefusal.NO_RECORD: "it has no record; start it with ctx.call",
-        RetryRefusal.STATE: (
-            "a retry needs state failed, or state unknown with recovery idempotent_key; "
-            "settle an unknown effect with runtime.resolve_effect"
-        ),
-        RetryRefusal.INTENT_CHANGED: (
-            "the route or value differs from the recorded intent; retry with the same "
-            "route and arguments"
-        ),
-        RetryRefusal.IN_FLIGHT: "it may still be in flight until its dispatch deadline",
-    }
-)
-
-
-class EffectAuditWriteFailed(AuditWriteFailed, EffectError):
-    def __init__(
-        self,
-        effect_id: str,
-        state: EffectState | None,
-        missing: str = "the audit sink did not record it",
-    ) -> None:
-        name = "not readable" if state is None else state.value
-        super().__init__(
-            f"{MODULE}: audit: effect '{effect_id}' reached state {name} "
-            f"(certainty: {certainty_text_of(state)}) but {missing}; the journal holds the effect "
-            "state; do not retry before inspecting it"
-        )
-        self.effect_id = effect_id
-        self.state = state
-
-
-def effect_unaudited(
-    in_flight: BaseException | None, failure: AuditWriteFailed
-) -> EffectAuditWriteFailed | None:
-    if isinstance(failure, EffectError) or not isinstance(in_flight, EffectError):
-        return None
-    if in_flight.effect_id is None:
-        return None
-    return EffectAuditWriteFailed(in_flight.effect_id, in_flight.state)
 
 
 async def _settled(task: "asyncio.Future[None]") -> None:
@@ -144,12 +96,6 @@ async def _settled(task: "asyncio.Future[None]") -> None:
         if not task.cancelled():
             task.exception()
         raise
-
-
-def _retried_effect_id(effect_id: str) -> str:
-    if isinstance(effect_id, str) and effect_id.startswith(RESERVED_EFFECT_PREFIXES):
-        return accepted_effect_id(MODULE, GeneratedEffectId(effect_id))
-    return accepted_effect_id(MODULE, effect_id)
 
 
 def leased[C: Context, **P, R](
@@ -350,11 +296,15 @@ class Context:
         async def refuse() -> EffectOutcome:
             raise MediationDenied(NODE_SCOPE_DENIAL)
 
-        await self._audited_effect(operation, effect_id, refuse)
+        await effect_calls.audited_effect(self, operation, effect_id, refuse)
 
     async def _require_permission(self, permission: Permission) -> None:
-        operation = self._operation(
-            OperationKind.INVOKE, permission.resource, permission.action, snapshot_of(None)
+        operation = effect_calls.operation_of(
+            self,
+            OperationKind.INVOKE,
+            permission.resource,
+            permission.action,
+            payload=snapshot_of(None),
         )
         denial = self._runtime._permission_denial(operation)
         if denial is None:
@@ -496,155 +446,21 @@ class Context:
                 raise
             raise kept from unrecorded
 
-    def _operation_audit(self, operation: Operation) -> OperationAudit:
-        return OperationAudit(
-            run_id=self.run_id,
-            operation_id=operation.operation_id,
-            parent_operation_id=operation.parent_operation_id,
-            agent_id=self._agent_id,
-            node_id=self._node_id,
-            principal_id=self._run.principal.requester.id,
-            run_identity=self._run.identity.trail_text,
-        )
-
-    async def _audit_operation(
-        self,
-        event_type: AuditEventType,
-        operation: Operation,
-        *,
-        reason_code: str | None = None,
-        attributes: Mapping[str, str] | None = None,
-        replayed: bool = False,
-    ) -> None:
-        await self._audit(
-            event_type,
-            operation_id=operation.operation_id,
-            parent_operation_id=operation.parent_operation_id,
-            target=route_text(operation.route),
-            reason_code=reason_code,
-            attributes=attributes,
-            replayed=replayed,
-        )
-
-    async def _audit_effect_outcome(
-        self,
-        operation: Operation,
-        outcome: EffectOutcome,
-        effect_id: str,
-        *,
-        replayed: bool,
-        retried: bool = False,
-    ) -> None:
-        attributes = {"effect_id": effect_id, "effect_state": outcome.state.value}
-        if retried:
-            attributes[EFFECT_RETRY_ATTRIBUTE] = "true"
-        if outcome.state is EffectState.CONFIRMED:
-            await self._audit_operation(
-                AuditEventType.OPERATION_COMPLETED,
-                operation,
-                attributes=attributes,
-                replayed=replayed,
-            )
-            return
-        reason = {EffectState.FAILED: EFFECT_FAILED, EffectState.UNKNOWN: UNKNOWN_OUTCOME}.get(
-            outcome.state, outcome.state.value
-        )
-        await self._audit_operation(
-            AuditEventType.OPERATION_FAILED,
-            operation,
-            reason_code=reason,
-            attributes=attributes,
-            replayed=replayed,
-        )
-
     @leased
     async def call(
         self, resource: str, action: str, value: Any, *, effect_id: str | None = None
     ) -> EffectOutcome:
         """Without ``effect_id``, the registered tool of the route names the effect by its key."""
-        value, effect_id = self._call_request(resource, action, value, effect_id)
-        return await self._call_requested(resource, action, value, effect_id)
-
-    async def _call_requested(
-        self, resource: str, action: str, value: Any, effect_id: str
-    ) -> EffectOutcome:
-        """Dispatch a call whose value and effect id ``_call_request`` already settled."""
-        effect_id = accepted_effect_id(MODULE, effect_id)
-        payload = snapshot_of(value)
-        operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
-        effects = self._runtime._effects
-
-        async def dispatch() -> EffectOutcome:
-            self._require_in_scope(operation)
-            return await effects.run(operation, payload, effect_id=effect_id)
-
-        return await self._audited_effect(operation, effect_id, dispatch)
-
-    def _call_request(
-        self, resource: str, action: str, value: Any, effect_id: str | None
-    ) -> tuple[Any, str]:
-        """The recorded value and effect id of a call; every call path goes through here."""
-        registered = self._registered_tool(resource, action)
-        if registered is not None:
-            value = self._tool_arguments(registered, value)
-            if effect_id is None:
-                effect_id = tool_effect_id(self, registered, value, module=MODULE)
-        if effect_id is None:
-            raise SdkError(
-                f"{MODULE}: call: {resource}.{action} is not a registered tool; pass effect_id="
-            )
-        accepted_effect_id(MODULE, effect_id)
-        return value, effect_id
-
-    def _registered_tool(self, resource: str, action: str) -> "Registered[..., Any] | None":
-        for registered in self._runtime._components.registered:
-            if registered.route[1:] == (resource, action):
-                return registered
-        return None
-
-    def _tool_arguments(self, registered: "Registered[..., Any]", value: Any) -> dict[str, Any]:
-        if not isinstance(value, Mapping):
-            _, resource, action = registered.route
-            raise SdkError(
-                f"{MODULE}: call: {resource}.{action} is a registered tool; pass its arguments "
-                "as a dict by parameter name"
-            )
-        return registered.arguments((), value, module=MODULE)
+        value, effect_id = effect_calls.call_request(
+            self, resource, action, value, effect_id=effect_id
+        )
+        return await effect_calls.call_requested(self, resource, action, value, effect_id=effect_id)
 
     @leased
     async def retry(
         self, resource: str, action: str, value: Any, *, effect_id: str
     ) -> EffectOutcome:
-        effect_id = _retried_effect_id(effect_id)
-        registered = self._registered_tool(resource, action)
-        if registered is not None:
-            value = self._tool_arguments(registered, value)
-        payload = snapshot_of(value)
-        operation = self._operation(OperationKind.TOOL_CALL, resource, action, payload)
-        effects = self._runtime._effects
-
-        async def redispatch() -> EffectOutcome:
-            self._require_in_scope(operation)
-            slot = await effects.latest_slot(self._journal_effect_id(effect_id))
-            journal_id, state = slot.journal_id, slot.state
-            if state is None:
-                raise SdkError(
-                    f"{MODULE}: retry: effect '{effect_id}' has no record to "
-                    "retry; start it with ctx.call"
-                )
-            try:
-                return await effects.retry(operation, payload, effect_id=journal_id)
-            except RetryNotSafe as refused:
-                raise EffectIdConflict(
-                    f"{MODULE}: retry: effect '{effect_id}' in state {state.value} "
-                    f"(certainty: {slot.certainty.value}) is not safe to retry: "
-                    f"{RETRY_REFUSAL_REASONS[refused.refusal]}",
-                    effect_id=effect_id,
-                    state=state,
-                    certainty=slot.certainty.value,
-                ) from refused
-
-        return await self._audited_effect(operation, effect_id, redispatch, retried=True)
+        return await effect_calls.retry_call(self, resource, action, value, effect_id=effect_id)
 
     async def tool[R](
         self,
@@ -655,101 +471,12 @@ class Context:
     ) -> R:
         return await registered.dispatch(self, args, kwargs, effect_id=effect_id)
 
-    async def _audited_effect(
-        self,
-        operation: Operation,
-        effect_id: str,
-        dispatch: Callable[[], Awaitable[EffectOutcome]],
-        *,
-        retried: bool = False,
-    ) -> EffectOutcome:
-        await self._open_run()
-        attributes = {"effect_id": effect_id}
-        if retried:
-            attributes[EFFECT_RETRY_ATTRIBUTE] = "true"
-        self._run.effects_reached.add(effect_id)
-        with self._runtime._audit.operation(self._operation_audit(operation)) as unit:
-            try:
-                outcome = await dispatch()
-            except MediationDenied as denial:
-                await self._audit_operation(
-                    AuditEventType.OPERATION_DENIED,
-                    operation,
-                    reason_code=denial.reason,
-                    attributes=attributes,
-                )
-                raise
-            except AuditWriteFailed:
-                raise
-            except BaseException as error:
-                try:
-                    await self._audit_operation(
-                        AuditEventType.OPERATION_FAILED,
-                        operation,
-                        reason_code=failure_reason(error),
-                        attributes=attributes,
-                    )
-                except AuditWriteFailed as unrecorded:
-                    kept = effect_unaudited(error, unrecorded)
-                    if kept is None:
-                        raise
-                    raise kept from unrecorded
-                raise
-        try:
-            await self._audit_effect_outcome(
-                operation, outcome, effect_id, replayed=False, retried=retried
-            )
-        except AuditWriteFailed as unrecorded:
-            raise EffectAuditWriteFailed(effect_id, outcome.state) from unrecorded
-        if unit.unrecorded:
-            raise EffectAuditWriteFailed(effect_id, outcome.state, "a transition was not recorded")
-        return outcome
-
     def _journal_effect_id(self, effect_id: str) -> str:
         return effect_id
 
     @leased
     async def invoke(self, kind: OperationKind, resource: str, action: str, value: Any) -> Any:
-        if kind is OperationKind.TOOL_CALL:
-            raise SdkError(
-                f"{MODULE}: invoke: tool call '{resource}.{action}' is not journaled "
-                "through invoke; use ctx.call with an effect_id"
-            )
-        payload = snapshot_of(value)
-        operation = self._operation(kind, resource, action, payload)
-        kernel = self._runtime._kernel
-        await self._open_run()
-        with self._runtime._audit.operation(self._operation_audit(operation)):
-            try:
-                self._require_in_scope(operation)
-                permit = kernel.authorize(operation)
-                content = await kernel.execute(permit.permit_id, payload)
-            except MediationDenied as denial:
-                await self._audit_operation(
-                    AuditEventType.OPERATION_DENIED, operation, reason_code=denial.reason
-                )
-                raise
-            except BaseException as error:
-                await self._audit_operation(
-                    AuditEventType.OPERATION_FAILED, operation, reason_code=failure_reason(error)
-                )
-                raise
-        await self._audit_operation(AuditEventType.OPERATION_COMPLETED, operation)
-        return exact_json(content)
-
-    def _operation(
-        self, kind: OperationKind, resource: str, action: str, payload: Snapshot
-    ) -> Operation:
-        return Operation(
-            kind=kind,
-            principal=self._run.principal,
-            resource=resource,
-            action=action,
-            payload_digest=payload.digest,
-            run_id=self._run.key,
-            operation_id=new_id(),
-            parent_operation_id=self._scope_operation_id,
-        )
+        return await effect_calls.invoke_operation(self, kind, resource, action, value=value)
 
     @property
     def release_policy(self) -> ReleasePolicy:
@@ -881,7 +608,5 @@ class Context:
 __all__ = [
     "Context",
     "ENTRY_ATTRIBUTE",
-    "EffectAuditWriteFailed",
-    "effect_unaudited",
     "leased",
 ]

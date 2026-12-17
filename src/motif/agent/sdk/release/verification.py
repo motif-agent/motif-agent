@@ -16,7 +16,7 @@ from motif.agent.core.assurance.release import (
     is_shortfall_reason,
 )
 from motif.agent.core.digest import Snapshot
-from motif.agent.sdk.security.config import ReleaseBasis
+from motif.agent.sdk.security.release_basis import ReleaseBasis
 
 if TYPE_CHECKING:
     from motif.agent.sdk.execution.runtime import Runtime

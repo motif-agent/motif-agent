@@ -23,7 +23,7 @@ from motif.agent.sdk import (
     SdkError,
     SecurityConfig,
 )
-from motif.agent.sdk.agents.decorators import register
+from motif.agent.sdk.agents.registered import register
 from motif.agent.sdk.errors import effect_fields
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 

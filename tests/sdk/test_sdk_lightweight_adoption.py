@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.cli.commands import _print_result
+from motif.agent.cli.run import print_result
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.devtools.audit_spans import trace_audit_as_spans
 from motif.agent.devtools.span_trace import span_trace_mermaid, span_trace_tree
@@ -224,7 +224,7 @@ def test_the_cli_prints_the_unenforced_decision(capsys: pytest.CaptureFixture[st
         (Diagnostic("bad"),),
         unenforced=ReleaseDecision.BLOCK,
     )
-    _print_result(result)
+    print_result(result)
     assert capsys.readouterr().out.splitlines() == [
         "decision: release",
         "reason: unenforced:failed:d",

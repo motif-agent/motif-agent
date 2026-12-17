@@ -4095,16 +4095,6 @@
   ]
  },
  "motif.agent.sdk.security.config": {
-  "ClosedEffectJournal": [
-   ".append:method(self:positional_or_keyword,effect_id:positional_or_keyword,state:positional_or_keyword)",
-   ".begin:method(self:positional_or_keyword,effect_id:positional_or_keyword,meta:positional_or_keyword)",
-   ".durable:bool",
-   ".history:method(self:positional_or_keyword,effect_id:positional_or_keyword)",
-   ".meta_of:method(self:positional_or_keyword,effect_id:positional_or_keyword)",
-   ".state_of:method(self:positional_or_keyword,effect_id:positional_or_keyword)",
-   ".unfinished:method(self:positional_or_keyword)"
-  ],
-  "DISCLOSURE_KINDS": "frozenset",
   "ENVIRONMENT_VARIABLE": "str",
   "EffectKeyRequired": "callable",
   "MIN_SIGNING_KEY_BYTES": "int",
@@ -4132,42 +4122,6 @@
    ".SIGNED_DELEGATION:member",
    ".STATE_ROLLBACK_FLOOR:member"
   ],
-  "ProtectionFacts": [
-   "posture:positional_or_keyword",
-   "policy_phase:positional_or_keyword",
-   "policy_label:positional_or_keyword",
-   "pending_revocations:positional_or_keyword",
-   "bundle_attached:positional_or_keyword",
-   "allowed_delegations_declared:positional_or_keyword",
-   "delegation_proofs_declared:positional_or_keyword",
-   "allow_unsigned_delegation_chains:positional_or_keyword",
-   "approval_enforced:positional_or_keyword",
-   "environment_enforced:positional_or_keyword",
-   "receipts_in_use:positional_or_keyword",
-   "require_sealed:positional_or_keyword",
-   "policy_requires_assurance:positional_or_keyword",
-   "labels_in_use:positional_or_keyword",
-   "journal_in_use:positional_or_keyword",
-   "volatile_journal:positional_or_keyword",
-   "receipt_signing:positional_or_keyword",
-   "label_signing:positional_or_keyword",
-   "information_flow:positional_or_keyword",
-   "durable_state:positional_or_keyword",
-   "replay_guard_durable:positional_or_keyword",
-   "audit_recording:positional_or_keyword",
-   "audit_write_failures:positional_or_keyword",
-   "audit_fail_closed:positional_or_keyword",
-   "release_enforced:positional_or_keyword=",
-   "directory_isolates_tenants:positional_or_keyword=",
-   "granted_permissions:positional_or_keyword=",
-   "audit_principals_fingerprinted:positional_or_keyword=",
-   "released_returns_checked:positional_or_keyword=",
-   ".audit_principals_fingerprinted:bool",
-   ".directory_isolates_tenants:bool",
-   ".granted_permissions:NoneType",
-   ".release_enforced:bool",
-   ".released_returns_checked:bool"
-  ],
   "ProtectionState": [
    "protection:positional_or_keyword",
    "status:positional_or_keyword",
@@ -4178,44 +4132,6 @@
    ".ACTIVE:member",
    ".DISABLED:member",
    ".NOT_DECLARED:member"
-  ],
-  "RELEASE_POLICY_INVALID": "str",
-  "ReleaseBasis": [
-   "policy:positional_or_keyword",
-   "denial:positional_or_keyword",
-   "diagnostics:positional_or_keyword=",
-   ".diagnostics:tuple"
-  ],
-  "SecurityAssembly": [
-   "config:positional_or_keyword",
-   "registry:keyword_only",
-   "policy_layers:keyword_only",
-   "journal:keyword_only",
-   "adapters:keyword_only",
-   "has_verifiers:keyword_only",
-   "destinations:keyword_only=",
-   "declassifiers:keyword_only=",
-   "source_labels:keyword_only=",
-   "audit:keyword_only=",
-   ".bind:method(self:positional_or_keyword,kernel:positional_or_keyword)",
-   ".guards:method(self:positional_or_keyword)",
-   ".journal_in_use:property",
-   ".label_signing:property",
-   ".labels_in_use:property",
-   ".permission_denial:method(self:positional_or_keyword,operation:positional_or_keyword)",
-   ".policy_label:method(self:positional_or_keyword)",
-   ".policy_requires_assurance:method(self:positional_or_keyword)",
-   ".posture:property",
-   ".protect:method(self:positional_or_keyword,route:positional_or_keyword,adapter:positional_or_keyword)",
-   ".protection_facts:method(self:positional_or_keyword)",
-   ".receipt_signing:property",
-   ".receipts_in_use:property",
-   ".release_basis:method(self:positional_or_keyword)",
-   ".release_enforced:property",
-   ".release_state:method(self:positional_or_keyword)",
-   ".require_sealed:property",
-   ".rules:method(self:positional_or_keyword)",
-   ".volatile_journal:property"
   ],
   "SecurityConfig": [
    "posture:positional_or_keyword=",
@@ -4315,12 +4231,17 @@
   "production_environment": [],
   "require_secure_posture": [
    "target:positional_or_keyword"
-  ],
-  "unavailable_release_policy": [],
-  "validate_settings": [
-   "config:positional_or_keyword",
-   "journal:keyword_only="
   ]
+ },
+ "motif.agent.sdk.security.release_basis": {
+  "RELEASE_POLICY_INVALID": "str",
+  "ReleaseBasis": [
+   "policy:positional_or_keyword",
+   "denial:positional_or_keyword",
+   "diagnostics:positional_or_keyword=",
+   ".diagnostics:tuple"
+  ],
+  "unavailable_release_policy": []
  },
  "motif.agent.sdk.security.signing": {
   "HmacSigner": [

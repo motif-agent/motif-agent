@@ -18,7 +18,7 @@ from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.security.config import EffectKeyRequired
 
 if TYPE_CHECKING:
-    from motif.agent.sdk.agents.decorators import Registered
+    from motif.agent.sdk.agents.registered import Registered
     from motif.agent.sdk.execution.context import Context
 
 KeyScope = Literal["global", "run", "explicit", "call"]

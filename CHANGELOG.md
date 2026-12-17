@@ -141,6 +141,13 @@
 | `bridge.rules` | `bridge.ruleset` (`ruleset_inspector`는 `Ruleset.check`로, `transport_httpx.httpx_transport`는 `HttpxBridge(http, ctx)`로) |
 | `blocks.answer`·`blocks.rerank`·`blocks.document`의 `DEFAULT_PROMPT` | `ANSWER_PROMPT`·`RERANK_PROMPT`·`PARSE_PROMPT` |
 | `core.effects.errors`·`sdk.agents.decorators`의 `ToolOutcomeUnconfirmed` | `sdk.errors` |
+| `sdk.security.config`의 `validate_settings`, `DurableStateFacts`, `InformationFlowDeclaration`, `has_tool_routes`, `durable_state_facts` | `sdk.security.validation` |
+| `sdk.security.config`의 `ReleaseBasis`, `FailClosedRule`, `release_basis_of`, `unavailable_release_policy`, `RELEASE_POLICY_INVALID`, `UNKNOWN_DIMENSION`, `UNAVAILABLE_DIMENSION` | `sdk.security.release_basis` |
+| `sdk.security.config`의 `SecurityAssembly`, `ProtectionFacts`, `ClosedEffectJournal` | `sdk.security.assembly` |
+| `sdk.agents.decorators`의 `Registered`, `register`, `ContextFunction` | `sdk.agents.registered` |
+| `sdk.agents.decorators`의 `FunctionVerifier`, `verifier`, `MediatedCheck`, `RuleCheck`, `VerifierOutcome` | `sdk.agents.verifiers` |
+| `sdk.execution.context`의 `EffectAuditWriteFailed`, `effect_unaudited` | `sdk.execution.effect_calls` |
+| `cli.commands`의 명령 처리 함수 | `cli.trace`, `cli.run`, `cli.inspection`, `cli.dev`, 공용 도우미는 `cli.common` |
 
 ### 보안
 

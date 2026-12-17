@@ -28,15 +28,10 @@ from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import wall_clock
 from motif.agent.core.values import json_object, json_value
-from motif.agent.sdk.agents.decorators import (
-    Registered,
-    VerificationFailed,
-    agent,
-    block,
-    register,
-    verifier,
-)
+from motif.agent.sdk.agents.decorators import VerificationFailed, agent, block
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
+from motif.agent.sdk.agents.registered import Registered, register
+from motif.agent.sdk.agents.verifiers import verifier
 from motif.agent.sdk.audit.emitter import (
     AuditWriteFailed,
     current_operation_id,

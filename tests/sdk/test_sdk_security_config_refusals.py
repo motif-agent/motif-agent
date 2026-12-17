@@ -10,15 +10,15 @@ from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.policy.genesis import StateMode
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.signing import HmacVerifier
-from motif.agent.sdk.security import config as security
+from motif.agent.sdk.security import validation as security
 from motif.agent.sdk.security.config import (
     DEVELOPMENT_RECEIPT_KEY,
     SecurityConfig,
     SecurityConfigurationError,
     SecurityPosture,
     SigningPath,
-    validate_settings,
 )
+from motif.agent.sdk.security.validation import validate_settings
 
 KEY = b"k" * 32
 ROUTE = (OperationKind.TOOL_CALL, "mail", "send")
@@ -330,6 +330,6 @@ REFUSALS: list[tuple[str, Callable[[], None], str]] = [
 def test_a_contradictory_or_missing_setting_is_refused_by_name(
     refused: Callable[[], None], expected: str
 ) -> None:
-    with pytest.raises(SecurityConfigurationError, match=r"^sdk/security/config.py: ") as caught:
+    with pytest.raises(SecurityConfigurationError, match=r"^sdk/security/\w+\.py: ") as caught:
         refused()
     assert expected in str(caught.value)

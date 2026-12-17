@@ -10,7 +10,7 @@ from devtools_support import CHAT_APP, ModuleWriter, module_writer
 from motif.agent.devtools.app import AgentApp
 from motif.agent.devtools.manifest import agent_spec, build_manifest
 from motif.agent.sdk import NodeKind, Runtime
-from motif.agent.sdk.security.config import ReleaseBasis
+from motif.agent.sdk.security.release_basis import ReleaseBasis
 from motif.viewer.analysis import display_path
 from motif.viewer.schema import ManifestError, validate_manifest
 

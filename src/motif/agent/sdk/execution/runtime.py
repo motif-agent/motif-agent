@@ -87,20 +87,19 @@ from motif.agent.sdk.execution.wiring import (
 from motif.agent.sdk.failures import failure_reason
 from motif.agent.sdk.profile import Profile, _configured
 from motif.agent.sdk.release.verification import RELEASE_TARGET
+from motif.agent.sdk.security.assembly import SecurityAssembly
 from motif.agent.sdk.security.config import (
     Protection,
-    ReleaseBasis,
-    SecurityAssembly,
     SecurityConfig,
     SecurityConfigurationError,
     SecurityPosture,
     SecurityReport,
-    unavailable_release_policy,
 )
+from motif.agent.sdk.security.release_basis import ReleaseBasis, unavailable_release_policy
 from motif.agent.sdk.security.report import build_security_report
 
 if TYPE_CHECKING:
-    from motif.agent.sdk.agents.decorators import Registered
+    from motif.agent.sdk.agents.registered import Registered
 
 MODULE = "sdk/execution/runtime.py"
 

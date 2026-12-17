@@ -21,8 +21,8 @@ from motif.agent.ext.viewer import (
     resolve,
     strengthen_edge,
 )
-from motif.agent.sdk.agents.decorators import FunctionVerifier
 from motif.agent.sdk.agents.nodes import NodeKind, NodeSpec, node_spec_of, route_text
+from motif.agent.sdk.agents.verifiers import FunctionVerifier
 
 FOLLOWED_KINDS = frozenset({NodeKind.AGENT, NodeKind.BLOCK})
 TARGET_FACT_KINDS = frozenset({FactKind.TOOL, FactKind.DELEGATE})

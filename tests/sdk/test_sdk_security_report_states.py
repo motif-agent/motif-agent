@@ -7,16 +7,15 @@ from motif.agent.app import Permission
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.policy.holder import BundlePhase
 from motif.agent.core.signing import HmacVerifier
+from motif.agent.sdk.security.assembly import ProtectionFacts
 from motif.agent.sdk.security.config import (
-    DurableStateFacts,
-    InformationFlowDeclaration,
     Protection,
-    ProtectionFacts,
     ProtectionStatus,
     SecurityPosture,
     SigningPath,
 )
 from motif.agent.sdk.security.report import build_security_report
+from motif.agent.sdk.security.validation import DurableStateFacts, InformationFlowDeclaration
 
 ACTIVE = ProtectionStatus.ACTIVE
 DISABLED = ProtectionStatus.DISABLED

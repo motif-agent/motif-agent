@@ -85,9 +85,9 @@ async def accepted(content: bytes, operation: Operation) -> bytes:
     ("state", "certainty", "retry_safe"),
     [
         (EffectState.INTENT_RECORDED, "in_progress", False),
-        (EffectState.AUTHORIZED, "in_progress", False),
-        (EffectState.DISPATCHED, "in_progress", False),
-        (EffectState.ABANDONED, "not_executed", True),
+        (EffectState.AUTHORIZED, "unknown", False),
+        (EffectState.DISPATCHED, "unknown", False),
+        (EffectState.ABANDONED, "unknown", False),
         (EffectState.FAILED, "failed", True),
         (EffectState.CONFIRMED, "confirmed", False),
         (EffectState.UNKNOWN, "unknown", False),
@@ -554,7 +554,7 @@ def test_effect_fields_reads_an_unconfirmed_tool_outcome() -> None:
     assert effect_fields(error) == {
         "effect_id": "fx",
         "state": "dispatched",
-        "certainty": "in_progress",
+        "certainty": "unknown",
         "retry_safe": False,
     }
 

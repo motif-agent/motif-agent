@@ -69,9 +69,9 @@ RESOLUTION_TARGETS = (EffectState.CONFIRMED, EffectState.FAILED, EffectState.HUM
 STATE_CERTAINTY: Mapping[EffectState, EffectCertainty] = MappingProxyType(
     {
         EffectState.INTENT_RECORDED: EffectCertainty.IN_PROGRESS,
-        EffectState.AUTHORIZED: EffectCertainty.IN_PROGRESS,
-        EffectState.DISPATCHED: EffectCertainty.IN_PROGRESS,
-        EffectState.ABANDONED: EffectCertainty.NOT_EXECUTED,
+        EffectState.AUTHORIZED: EffectCertainty.UNKNOWN,
+        EffectState.DISPATCHED: EffectCertainty.UNKNOWN,
+        EffectState.ABANDONED: EffectCertainty.UNKNOWN,
         EffectState.FAILED: EffectCertainty.FAILED,
         EffectState.CONFIRMED: EffectCertainty.CONFIRMED,
         EffectState.UNKNOWN: EffectCertainty.UNKNOWN,
@@ -152,6 +152,7 @@ def certainty_of(history: Sequence[EffectState]) -> EffectCertainty:
 
 
 def certainty_of_state(state: EffectState) -> EffectCertainty:
+    """What every history ending in ``state`` agrees on; UNKNOWN where earlier states decide."""
     return STATE_CERTAINTY[state]
 
 

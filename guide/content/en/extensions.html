@@ -11,7 +11,7 @@
 <tr><th scope="row">Look up grants</th><td><code>PrincipalDirectory</code></td><td><code>core.mediation.permission</code></td><td><code>App.secure(principals=)</code></td></tr>
 <tr><th scope="row">Publish tools for a language, place or domain</th><td><code>Pack</code></td><td><code>app.pack</code></td><td><code>app.include(pack)</code> and a <code>motif.packs</code> entry point</td></tr>
 </tbody></table>
-<p>Module paths are under <code>motif.agent</code>. Import protocols from the module that defines them; names in those modules are in the Extension tier and change only in a minor release, as <a href="https://github.com/motif-agent/motif-agent/blob/main/docs/api-stability.md">API stability</a> describes. Everything listed here runs inside your application's process with its privileges, so Motif does not sandbox it.</p>
+<p>Module paths are under <code>motif.agent</code>. Import protocols from the module that defines them; names in those modules are in the Extension tier and change only in a minor release, as <a href="#stability">API stability</a> describes. Everything listed here runs inside your application's process with its privileges, so Motif does not sandbox it.</p>
 
 <h2 id="verifiers">Write a verifier</h2>
 <p>A verifier decides one dimension, such as <code>refund.window</code>, for one candidate. Write a class when the check has settings or must declare how it checks. For a plain function, <code>@app.check</code> and <code>@verifier</code> in <a href="#api/decorators">the API reference</a> are shorter.</p>

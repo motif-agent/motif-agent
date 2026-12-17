@@ -4,8 +4,10 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from motif.agent.core.checks import require_nonempty_text
+from motif.agent.core.effects.errors import IllegalTransition
 from motif.agent.core.effects.ids import generation_id
 from motif.agent.core.effects.state import (
+    LEGAL_TRANSITIONS,
     EffectCertainty,
     EffectState,
     RecoveryMode,
@@ -25,6 +27,16 @@ class EffectMeta:
 
     def __post_init__(self) -> None:
         require_nonempty_text(MODULE, "payload_digest", self.payload_digest)
+
+
+def require_legal_transition(
+    module: str, effect_id: str, current: EffectState, state: EffectState
+) -> None:
+    """Refuse a journal write that does not follow LEGAL_TRANSITIONS from ``current``."""
+    if state not in LEGAL_TRANSITIONS[current]:
+        raise IllegalTransition(
+            f"{module}: effect: '{effect_id}' cannot go from {current} to {state}"
+        )
 
 
 class EffectJournal(Protocol):
@@ -194,5 +206,6 @@ __all__ = [
     "is_process_local",
     "is_volatile",
     "owner_pid_of",
+    "require_legal_transition",
     "settlement_check",
 ]

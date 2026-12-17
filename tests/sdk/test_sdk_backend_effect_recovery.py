@@ -22,6 +22,7 @@ from motif.agent.sdk import (
 from motif.agent.sdk.agents.tool_keys import key_digest
 from motif.agent.sdk.execution.backend import RunRecord, RunState
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from motif.agent.sdk.execution.runtime import services_of
 
 S = EffectState
 charges: list[str] = []
@@ -105,12 +106,12 @@ async def test_dx001_backend_never_reruns_a_doubtful_charge_under_a_new_key() ->
     first = await backend.run(ExecutionRequest("run-1", "pay", {"ref": "INV-9"}))
     assert first.status is ExecutionStatus.REVIEW_REQUIRED
     journal.fail_on = set()
-    assert await runtime._effects.arecover() == {CHARGE_ID: S.UNKNOWN}
+    assert await services_of(runtime).effects.arecover() == {CHARGE_ID: S.UNKNOWN}
     journal.fail_on = {S.DISPATCHED}
     second = await backend.run(ExecutionRequest("run-2", "pay", {"ref": "INV-9"}))
     journal.fail_on = set()
     assert second.status is ExecutionStatus.REVIEW_REQUIRED
-    await runtime._effects.arecover()
+    await services_of(runtime).effects.arecover()
     assert charges == ["INV-9"]
     assert journal.state_of(CHARGE_ID) in (S.UNKNOWN, S.HUMAN_REVIEW)
     assert S.ABANDONED not in journal.history(CHARGE_ID)

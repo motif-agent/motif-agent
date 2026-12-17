@@ -13,6 +13,7 @@ from motif.agent.core.effects.state import RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink
 from motif.agent.sdk import Context, Runtime, SdkError
+from motif.agent.sdk.execution.runtime import services_of
 
 
 async def test_closing_a_runtime_closes_its_sink_and_journal_and_refuses_new_runs(
@@ -91,7 +92,7 @@ async def test_a_close_after_a_failed_drain_still_releases_the_runtime(
     async def broken(seconds: float, caller: Any) -> None:
         raise RuntimeError("drain: broken")
 
-    monkeypatch.setattr(runtime._runs, "drain", broken)
+    monkeypatch.setattr(services_of(runtime).runs, "drain", broken)
     with pytest.raises(RuntimeError, match="drain: broken"):
         await runtime.aclose(drain_seconds=1)
     assert not runtime.released
@@ -117,7 +118,7 @@ async def test_a_run_ending_on_another_loop_as_the_drain_starts_waiting_wakes_it
     thread = threading.Thread(target=lambda: asyncio.run(held_run()))
     thread.start()
     assert await asyncio.to_thread(entered.wait, 5)
-    pending = runtime._runs.other_tasks
+    pending = services_of(runtime).runs.other_tasks
     seen: list[int] = []
 
     def ending_meanwhile(caller: Any) -> list[Any]:
@@ -128,7 +129,7 @@ async def test_a_run_ending_on_another_loop_as_the_drain_starts_waiting_wakes_it
             left.wait(0.2)
         return tasks
 
-    monkeypatch.setattr(runtime._runs, "other_tasks", ending_meanwhile)
+    monkeypatch.setattr(services_of(runtime).runs, "other_tasks", ending_meanwhile)
     started = time.monotonic()
     await runtime.aclose(drain_seconds=5)
     elapsed = time.monotonic() - started

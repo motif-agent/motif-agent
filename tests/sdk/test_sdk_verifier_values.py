@@ -19,6 +19,7 @@ from motif.agent.sdk import (
     agent,
     verifier,
 )
+from motif.agent.sdk.execution.runtime import services_of
 from motif.agent.sdk.testing import RecordedEvents
 
 Evidence = tuple[Snapshot, ...]
@@ -149,7 +150,7 @@ async def test_a_verifier_exception_is_unknown_with_a_type_only_diagnostic(
 
 
 def _all_diagnostics(runtime: Runtime) -> list[Diagnostic]:
-    return [d for ds in runtime._receipt_issuer.diagnostics.values() for d in ds]
+    return [d for ds in services_of(runtime).receipt_issuer.diagnostics.values() for d in ds]
 
 
 async def test_a_class_verifier_exception_gets_the_same_diagnostic() -> None:
@@ -343,7 +344,7 @@ async def test_recall_diagnostics_reads_the_store_a_new_runtime_shares() -> None
     first = runtime(records)
     async with first.run("r") as ctx:
         assert await ctx.verify("v.stored", {"a": 1}) is Verdict.UNKNOWN
-    (receipt,) = first._receipt_issuer.diagnostics
+    (receipt,) = services_of(first).receipt_issuer.diagnostics
     expected = (Diagnostic("verifier_error", target="failing", detail="KeyError"),)
     assert first.recall_diagnostics(receipt.tag) == expected
     assert runtime(records).recall_diagnostics(receipt.tag) == expected

@@ -40,7 +40,8 @@ from motif.agent.sdk import (
 )
 from motif.agent.sdk.errors import certainty_text_of, retry_safe_of_error
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.execution.effect_calls import EffectAuditWriteFailed, effect_unaudited
+from motif.agent.sdk.execution.runtime import services_of
+from motif.agent.sdk.execution.unaudited import EffectAuditWriteFailed, effect_unaudited
 
 ROUTE = (OperationKind.TOOL_CALL, "crm", "update")
 FIXTURES = Path(__file__).parents[1] / "project" / "fixtures" / "v0_1_1"
@@ -312,7 +313,7 @@ async def test_an_operator_resolves_an_unknown_effect_and_the_decision_is_audite
         await ctx.call("crm", "update", {"id": 7}, effect_id="fx-resolve")
     state = await runtime.resolve_effect("fx-resolve", "confirmed", operator="oncall-1")
     assert state is EffectState.CONFIRMED
-    assert runtime._effects.journal.state_of("fx-resolve") is EffectState.CONFIRMED
+    assert services_of(runtime).effects.journal.state_of("fx-resolve") is EffectState.CONFIRMED
     decided = [e for e in sink.events if e.principal_id == "oncall-1"]
     assert [(e.event_type, e.decision) for e in decided] == [
         (AuditEventType.OPERATION_AUTHORIZED, "confirmed"),
@@ -371,7 +372,7 @@ async def test_draining_waits_for_a_run_in_flight_and_its_effect_stays_confirmed
     outcome = await run
     await closing
     assert outcome.state is EffectState.CONFIRMED
-    assert runtime._effects.journal.state_of("fx-drain") is EffectState.CONFIRMED
+    assert services_of(runtime).effects.journal.state_of("fx-drain") is EffectState.CONFIRMED
 
 
 async def test_a_run_still_in_flight_after_the_drain_is_cancelled() -> None:
@@ -394,7 +395,7 @@ async def test_a_run_still_in_flight_after_the_drain_is_cancelled() -> None:
     assert run.done()
     with pytest.raises(asyncio.CancelledError):
         await run
-    assert runtime._effects.journal.state_of("fx-stuck") is EffectState.UNKNOWN
+    assert services_of(runtime).effects.journal.state_of("fx-stuck") is EffectState.UNKNOWN
 
 
 async def test_aclose_rejects_a_drain_that_is_not_a_finite_number() -> None:
@@ -632,7 +633,7 @@ async def test_a_tool_conflict_uses_the_state_the_core_conflict_carries(
 
 async def test_resolve_acts_on_the_latest_generation_of_an_effect() -> None:
     runtime = local_runtime(lost_response)
-    journal = runtime._effects.journal
+    journal = services_of(runtime).effects.journal
     async with runtime.run("seed") as ctx:
         await ctx.call("crm", "update", {"id": 7}, effect_id="fx-seed")
     abandoned = "fx-abandoned"

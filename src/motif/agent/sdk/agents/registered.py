@@ -41,6 +41,8 @@ from motif.agent.sdk.errors import (
     certainty_text_of,
 )
 from motif.agent.sdk.execution.context import Context
+from motif.agent.sdk.execution.effect_calls import require_permission
+from motif.agent.sdk.execution.frame import derived, frame_of
 
 type ContextFunction[**P, R] = Callable[Concatenate[Context, P], Awaitable[R]]
 
@@ -58,9 +60,10 @@ def _cause_of(outcome: object) -> BaseException | None:
 
 
 async def _recorded_state(ctx: Context, effect_id: str) -> EffectState | None:
-    journal_id = ctx._journal_effect_id(effect_id)
+    frame = frame_of(ctx)
+    journal_id = frame.journal_effect_id(effect_id)
     try:
-        return await ctx._runtime._effects.read_journal(
+        return await frame.services.effects.read_journal(
             lambda journal: journal.state_of(journal_id)
         )
     except JournalUnavailable:
@@ -155,7 +158,7 @@ class Registered[**P, R]:
         if effect_id is None:
             effect_id = tool_effect_id(ctx, self, arguments, module=MODULE)
         _, resource, action = self.route
-        tool_context = ctx._at_node(self._node_id)
+        tool_context = derived(ctx, frame_of(ctx).at_node(self._node_id))
         try:
             outcome = await tool_context.call(resource, action, arguments, effect_id=effect_id)
         except (EffectAlreadyRecorded, EffectRecordExists) as error:
@@ -271,7 +274,7 @@ class _Registration:
 
         @functools.wraps(node)
         async def run_registered(ctx: Context, /, *args: Any, **kwargs: Any) -> Any:
-            await ctx._require_permission(permission)
+            await require_permission(ctx, permission)
             return await node(ctx, *args, **kwargs)
 
         mark_node(run_registered, replace(spec, permission=permission))

@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING, Any
 
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.context import Context
+from motif.agent.sdk.execution.frame import frame_of
 from motif.agent.sdk.execution.providers import ProviderClients
 
 if TYPE_CHECKING:
@@ -21,7 +22,7 @@ def _run_context(ctx: object) -> Context:
 
 def clients_of(ctx: Any) -> ProviderClients:
     """The provider clients of the runtime that started the run of ``ctx``."""
-    clients = _run_context(ctx)._runtime._providers
+    clients = frame_of(_run_context(ctx)).services.providers
     if not clients.providers:
         raise SdkError(
             f"{MODULE}: clients: this run has no HTTP providers; register one with "
@@ -33,7 +34,7 @@ def clients_of(ctx: Any) -> ProviderClients:
 
 def _require_active(ctx: Context) -> None:
     try:
-        ctx._require_active()
+        frame_of(ctx).require_active()
     except SdkError as error:
         raise SdkError(
             f"{MODULE}: client: {error}; make clients inside the run, before it closes"

@@ -19,7 +19,7 @@ from motif.agent.core.digest import Snapshot
 from motif.agent.sdk.security.release_basis import ReleaseBasis
 
 if TYPE_CHECKING:
-    from motif.agent.sdk.execution.runtime import Runtime
+    from motif.agent.sdk.execution.services import RuntimeServices
 
 RELEASE_TARGET = "release"
 POLICY_CHANGED = "policy_changed"
@@ -76,11 +76,11 @@ def released_unenforced(judged: ReleaseResult, subject: Snapshot) -> ReleaseResu
     )
 
 
-def is_expired(runtime: "Runtime", receipt: Receipt) -> bool:
-    return runtime._clock() >= receipt.expires_at
+def is_expired(services: "RuntimeServices", receipt: Receipt) -> bool:
+    return services.clock() >= receipt.expires_at
 
 
-def is_superseded(runtime: "Runtime", held: Receipt, newer: Receipt) -> bool:
+def is_superseded(services: "RuntimeServices", held: Receipt, newer: Receipt) -> bool:
     if held.tag == newer.tag:
         return False
     if held.subject_digest != newer.subject_digest:
@@ -89,13 +89,13 @@ def is_superseded(runtime: "Runtime", held: Receipt, newer: Receipt) -> bool:
         return False
     return (
         held.verdict is Verdict.UNKNOWN
-        or is_expired(runtime, held)
-        or runtime._authority.standing_of(held) is ReceiptState.POLICY_MISMATCH
+        or is_expired(services, held)
+        or services.authority.standing_of(held) is ReceiptState.POLICY_MISMATCH
     )
 
 
 def uncovered_verifiers(
-    runtime: "Runtime",
+    services: "RuntimeServices",
     policy: ReleasePolicy,
     evidence: Sequence[Snapshot],
     own: Collection[Receipt],
@@ -104,7 +104,7 @@ def uncovered_verifiers(
 ) -> list[Verifier]:
     context = context_digest_of(evidence)
     declared = declared_context(evidence)
-    authority = runtime._authority
+    authority = services.authority
 
     def bound(receipt: Receipt) -> bool:
         return receipt.context_digest == context or authority.ignores_evidence(receipt)
@@ -119,7 +119,7 @@ def uncovered_verifiers(
     return [
         verifier
         for dimension_id in sorted(policy.referenced_dimensions)
-        for verifier in runtime._verifiers_for(dimension_id)
+        for verifier in services.verifiers_for(dimension_id)
         if identity_of(verifier) not in covered
     ]
 

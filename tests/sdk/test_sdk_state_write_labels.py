@@ -9,6 +9,7 @@ from motif.agent.sdk import Runtime
 from motif.agent.sdk.execution import effect_calls
 from motif.agent.sdk.execution.adapters import json_adapter
 from motif.agent.sdk.execution.development import declared_registry
+from motif.agent.sdk.execution.runtime import services_of
 from motif.agent.sdk.security.config import OUTBOUND_SOURCE_KINDS, SecurityConfig
 from motif.agent.sdk.security.validation import DISCLOSURE_KINDS
 
@@ -112,6 +113,6 @@ async def test_a_confidential_run_is_refused_on_an_undeclared_route_of_every_kin
         await ctx.invoke(*SOURCE, {})
         operation = effect_calls.operation_of(ctx, kind, "elsewhere", "go", payload=snapshot_of({}))
         with pytest.raises(MediationDenied) as denied:
-            runtime._kernel.authorize(operation)
+            services_of(runtime).kernel.authorize(operation)
     await runtime.aclose()
     assert denied.value.reason == REFUSAL_WHEN_UNDECLARED[CHECKS[kind]]

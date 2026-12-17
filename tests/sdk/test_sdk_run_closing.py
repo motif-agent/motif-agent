@@ -8,6 +8,7 @@ from motif.agent.sdk import MODEL_ACTION, OperationKind, RunIdActive, Runtime, S
 from motif.agent.sdk.audit.emitter import RUN_END_EVENTS
 from motif.agent.sdk.execution.backend import AgentRegistry, ExecutionRequest, NativeBackend
 from motif.agent.sdk.execution.lifecycle import current_run
+from motif.agent.sdk.execution.runtime import services_of
 from motif.agent.sdk.testing import RecordedEvents
 from waiting import park, until
 
@@ -125,7 +126,7 @@ class FailsTheRunEnd:
 async def test_a_run_cancelled_while_its_end_is_written_is_suspended_when_the_write_fails() -> None:
     sink = FailsTheRunEnd()
     runtime = Runtime.development(audit=sink)
-    runtime._audit._fail_closed = True
+    services_of(runtime).audit._fail_closed = True
 
     async def body() -> None:
         async with runtime.run("r1"):
@@ -155,7 +156,7 @@ async def test_a_backend_run_opens_and_closes_like_a_runtime_run() -> None:
         inside.append(current_run() is not None)
         return {"ok": 1}
 
-    runtime._runs.add_closer(closer)
+    services_of(runtime).runs.add_closer(closer)
     agents = AgentRegistry()
     agents.register("a", agent)
     async with runtime.run("plain"):

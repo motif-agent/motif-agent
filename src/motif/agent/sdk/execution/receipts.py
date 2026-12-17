@@ -2,7 +2,7 @@ import functools
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
-from motif.agent.core.assurance.receipt import Receipt, ReceiptSetRefused, Verifier
+from motif.agent.core.assurance.receipt import Receipt, ReceiptSetRefused, Verdict, Verifier
 from motif.agent.core.assurance.release import (
     UNAUTHENTICATED_REASON_PREFIX,
     ReleaseDecision,
@@ -15,12 +15,14 @@ from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.execution.frame import Frame, derived, frame_of
 from motif.agent.sdk.execution.parallel import run_bounded
 from motif.agent.sdk.release.verification import (
     MAX_RELEASE_EVALUATIONS,
     POLICY_CHANGED,
     ReleaseJudgement,
     blocked_by,
+    combine_verdicts,
     declared_context,
     is_expired,
     is_superseded,
@@ -42,7 +44,7 @@ async def verify_receipts(
     verifier_id: str | None = None,
 ) -> tuple[Receipt, ...]:
     """Issue and keep a receipt from each verifier of ``dimension_id`` for ``value``."""
-    verifiers = ctx._runtime._verifiers_for(dimension_id)
+    verifiers = frame_of(ctx).services.verifiers_for(dimension_id)
     if not verifiers:
         raise SdkError(f"{MODULE}: verifier: none registered for '{dimension_id}'")
     if verifier_id is not None:
@@ -60,13 +62,24 @@ async def verify_dimensions(
     ctx: "Context", dimension_ids: Sequence[str], value: Any, evidence: Sequence[Any] = ()
 ) -> None:
     """Issue and keep a receipt from every verifier of each dimension, if any is registered."""
-    runtime = ctx._runtime
-    verifiers = [v for d in dimension_ids for v in runtime._verifiers_for(d)]
+    services = frame_of(ctx).services
+    verifiers = [v for d in dimension_ids for v in services.verifiers_for(d)]
     if not verifiers:
         return
     subject = snapshot_of(value)
     evidence_snapshots = [snapshot_of(item) for item in evidence]
     await issue_receipts(ctx, verifiers, subject, evidence_snapshots)
+
+
+async def verify_with_codes(
+    ctx: "Context", dimension_id: str, value: Any
+) -> tuple[Verdict, tuple[str, ...]]:
+    receipts = await verify_receipts(ctx, dimension_id, value)
+    services = frame_of(ctx).services
+    codes = tuple(
+        diagnostic.code for receipt in receipts for diagnostic in services.diagnostics_of(receipt)
+    )
+    return combine_verdicts([receipt.verdict for receipt in receipts]), codes
 
 
 async def issue_receipts(
@@ -82,47 +95,46 @@ async def issue_receipts(
         _remember_receipt(ctx, receipt)
         return receipt
 
-    limit = ctx._runtime._max_parallel_verifications
+    limit = frame_of(ctx).services.max_parallel_verifications
     if len(verifiers) == 1 or limit == 1:
         return tuple([await issue(verifier) for verifier in verifiers])
     return tuple(await run_bounded([functools.partial(issue, v) for v in verifiers], limit))
 
 
 def _remember_receipt(ctx: "Context", receipt: Receipt) -> None:
-    runtime = ctx._runtime
-    run_key = ctx._run.key
-    held = ctx._receipts
+    frame = frame_of(ctx)
+    services = frame.services
+    held = frame.receipts
     kept: list[Receipt] = []
     for earlier in held:
-        if is_superseded(runtime, earlier, receipt):
-            runtime._supersede_receipt(run_key, earlier, receipt)
+        if is_superseded(services, earlier, receipt):
+            services.supersede_receipt(frame.run.key, earlier, receipt)
         else:
             kept.append(earlier)
     held[:] = [*kept, receipt]
-    _supersede_stale(ctx, receipt)
-    if ctx._isolated:
-        ctx._invocation.issued.add(receipt)
+    _supersede_stale(frame, receipt)
+    if frame.isolated:
+        frame.invocation.issued.add(receipt)
 
 
-def _supersede_stale(ctx: "Context", receipt: Receipt) -> None:
-    runtime = ctx._runtime
-    stale = ctx._invocation.stale
+def _supersede_stale(frame: Frame, receipt: Receipt) -> None:
+    services = frame.services
+    stale = frame.invocation.stale
     for old in stale.about(receipt.subject_digest):
-        if is_superseded(runtime, old, receipt):
-            runtime._supersede_receipt(ctx._run.key, old, receipt)
+        if is_superseded(services, old, receipt):
+            services.supersede_receipt(frame.run.key, old, receipt)
             stale.discard(old)
 
 
-def _own_receipts(ctx: "Context", subject_digest: str) -> list[Receipt]:
-    return [r for r in ctx._receipts if r.subject_digest == subject_digest]
+def _own_receipts(frame: Frame, subject_digest: str) -> list[Receipt]:
+    return [r for r in frame.receipts if r.subject_digest == subject_digest]
 
 
-def _adopted_receipts(ctx: "Context", subject_digest: str) -> list[Receipt]:
-    runtime = ctx._runtime
-    scope = ctx._invocation
+def _adopted_receipts(frame: Frame, subject_digest: str) -> list[Receipt]:
+    scope = frame.invocation
     fresh: list[Receipt] = []
     for receipt in scope.adopted.about(subject_digest):
-        if is_expired(runtime, receipt):
+        if is_expired(frame.services, receipt):
             scope.adopted.discard(receipt)
             scope.stale.add(receipt)
         else:
@@ -134,11 +146,11 @@ async def judge_release(
     ctx: "Context", subject: Snapshot, evidence: Sequence[Snapshot] = ()
 ) -> ReleaseJudgement:
     """Judge ``subject`` against the policy in force, issuing the receipts it still lacks."""
-    runtime = ctx._runtime
-    run_key = ctx._run.key
-    agent_node_id = ctx._agent_node_id
-    version, basis = runtime._release_state(agent_node_id=agent_node_id)
-    disclosure_denial = runtime._release_disclosure_denial(run_key, subject.digest)
+    frame = frame_of(ctx)
+    services = frame.services
+    agent_node_id = frame.agent_node_id
+    version, basis = services.release_state(agent_node_id=agent_node_id)
+    disclosure_denial = services.release_disclosure_denial(frame.run.key, subject.digest)
     if disclosure_denial is not None:
         blocked = ReleaseResult(ReleaseDecision.BLOCK, None, disclosure_denial)
         return ReleaseJudgement(blocked, basis, version)
@@ -146,12 +158,12 @@ async def judge_release(
         policy = basis.policy
         if policy is None or basis.denial is not None:
             return ReleaseJudgement(blocked_by(basis), basis, version)
-        if runtime._receipts_in_use:
+        if services.receipts_in_use:
             await _issue_missing_receipts(ctx, subject, policy, evidence)
         judged = (version, basis)
-        version, basis = runtime._release_state(agent_node_id=agent_node_id)
+        version, basis = services.release_state(agent_node_id=agent_node_id)
         if (version, basis) == judged:
-            gated = _gate_release(ctx, subject, policy, declared_context(evidence))
+            gated = _gate_release(frame, subject, policy, declared_context(evidence))
             return ReleaseJudgement(gated, basis, version)
     if basis.policy is None or basis.denial is not None:
         return ReleaseJudgement(blocked_by(basis), basis, version)
@@ -160,22 +172,22 @@ async def judge_release(
 
 
 def _gate_release(
-    ctx: "Context", subject: Snapshot, policy: ReleasePolicy, context: str | None
+    frame: Frame, subject: Snapshot, policy: ReleasePolicy, context: str | None
 ) -> ReleaseResult:
-    runtime = ctx._runtime
-    if not runtime._receipts_in_use:
-        return runtime._gate.release(subject, (), policy, context_digest=context)
-    run_key = ctx._run.key
+    services = frame.services
+    if not services.receipts_in_use:
+        return services.gate.release(subject, (), policy, context_digest=context)
+    run_key = frame.run.key
     members = [
-        *_own_receipts(ctx, subject.digest),
-        *_adopted_receipts(ctx, subject.digest),
+        *_own_receipts(frame, subject.digest),
+        *_adopted_receipts(frame, subject.digest),
     ]
     try:
-        sealed = runtime._seal_receipts(run_key, subject.digest, members)
+        sealed = services.seal_receipts(run_key, subject.digest, members)
     except ReceiptSetRefused as refusal:
         reason = UNAUTHENTICATED_REASON_PREFIX + refusal.reason
         return ReleaseResult(ReleaseDecision.ABSTAIN, None, reason)
-    return runtime._gate.release_sealed(
+    return services.gate.release_sealed(
         subject, sealed, policy, run_id=run_key, context_digest=context
     )
 
@@ -183,9 +195,10 @@ def _gate_release(
 async def _issue_missing_receipts(
     ctx: "Context", subject: Snapshot, policy: ReleasePolicy, evidence: Sequence[Snapshot] = ()
 ) -> None:
-    own = _own_receipts(ctx, subject.digest)
-    adopted = _adopted_receipts(ctx, subject.digest)
-    missing = uncovered_verifiers(ctx._runtime, policy, evidence, own, adopted=adopted)
+    frame = frame_of(ctx)
+    own = _own_receipts(frame, subject.digest)
+    adopted = _adopted_receipts(frame, subject.digest)
+    missing = uncovered_verifiers(frame.services, policy, evidence, own, adopted=adopted)
     if missing:
         await issue_receipts(ctx, missing, subject, evidence)
 
@@ -193,15 +206,16 @@ async def _issue_missing_receipts(
 async def _issue_receipt(
     ctx: "Context", verifier: Verifier, subject: Snapshot, evidence: Sequence[Snapshot]
 ) -> Receipt:
-    runtime = ctx._runtime
-    await ctx._open_run()
+    frame = frame_of(ctx)
+    services = frame.services
+    await frame.open_run()
     calls = MediatedVerificationCalls(ctx)
-    async with runtime._verification_slots.held():
-        receipt = await runtime._issue_receipt(
-            verifier, calls, subject, evidence, run_id=ctx._run.key
+    async with services.verification_slots.held():
+        receipt = await services.issue_receipt(
+            verifier, calls, subject, evidence, run_id=frame.run.key
         )
-    diagnostic_codes = ",".join(d.code for d in runtime._diagnostics_of(receipt))
-    await ctx._audit(
+    diagnostic_codes = ",".join(d.code for d in services.diagnostics_of(receipt))
+    await frame.audit(
         AuditEventType.VERIFICATION_COMPLETED,
         operation_id=calls.operation_id,
         parent_operation_id=calls.parent_operation_id,
@@ -222,7 +236,8 @@ class MediatedVerificationCalls:
         """The calls a verifier makes, each mediated under its own operation id."""
         self._operation_id = new_id()
         self._parent_operation_id = context.scope_operation_id
-        self._verification = context.scoped(self._operation_id)._outside_call_scopes()
+        scoped = context.scoped(self._operation_id)
+        self._verification = derived(scoped, frame_of(scoped).outside_call_scopes())
 
     @property
     def principal(self) -> PrincipalContext:
@@ -249,4 +264,5 @@ __all__ = [
     "judge_release",
     "verify_dimensions",
     "verify_receipts",
+    "verify_with_codes",
 ]

@@ -26,6 +26,7 @@ from motif.agent.sdk import (
 from motif.agent.sdk.agents.registered import register
 from motif.agent.sdk.errors import effect_fields
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from motif.agent.sdk.execution.runtime import services_of
 
 calls: list[str] = []
 fail_adapter = False
@@ -119,7 +120,7 @@ async def test_n2_a_successor_with_another_intent_is_not_a_generation() -> None:
     other = journal.meta_of("inv")
     journal.begin("inv#1", type(other)(("tool_call", "other", "x"), "digest", other.recovery))  # type: ignore[arg-type]
     journal.append("inv#1", S.AUTHORIZED)
-    slot = await runtime._effects.latest_slot("inv")
+    slot = await services_of(runtime).effects.latest_slot("inv")
     assert slot.journal_id == "inv"
 
 

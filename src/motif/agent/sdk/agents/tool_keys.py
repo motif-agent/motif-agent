@@ -15,6 +15,7 @@ from motif.agent.core.effects.ids import (
 )
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.execution.frame import frame_of
 from motif.agent.sdk.security.config import EffectKeyRequired
 
 if TYPE_CHECKING:
@@ -137,11 +138,11 @@ def tool_effect_id(  # noqa: MOT104 -- KeyScope is a public Literal that mypy ch
     if tool_key.scope == "explicit":
         raise SdkError(f"{module}: tool: {label}: key_scope 'explicit' needs effect_id=")
     if tool_key.scope == "call":
-        prefix = call_effect_prefix(ctx._run.identity.key)
+        prefix = call_effect_prefix(frame_of(ctx).run.identity.key)
         token = secrets.token_hex(CALL_TOKEN_BYTES)
         return GeneratedEffectId(f"{prefix}{route_label(resource, action)}:{token}")
     if tool_key.source is None:
-        if ctx._runtime._effect_keys_required:
+        if frame_of(ctx).services.effect_keys_required:
             raise EffectKeyRequired(unkeyed_message(f"{module}: tool", [label]))
         return next(ctx.effect_ids(label))
     value = _key_value(module, label, _key_of(module, label, tool_key, dict(arguments)))

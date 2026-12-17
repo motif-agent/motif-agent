@@ -9,6 +9,7 @@ from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.execution.frame import frame_of
 from motif.agent.sdk.execution.scopes import InvocationScope, ReleaseLedger
 from motif.agent.sdk.release.verification import is_expired
 
@@ -43,7 +44,7 @@ def declared_agents(items: Iterable[AgentRef] | None, option: str) -> frozenset[
 
 
 async def deny(ctx: "Context", target: str, reason: str) -> MediationDenied:
-    await ctx._audit(
+    await frame_of(ctx).audit(
         AuditEventType.OPERATION_DENIED,
         operation_id=new_id(),
         parent_operation_id=ctx.scope_operation_id,
@@ -54,13 +55,14 @@ async def deny(ctx: "Context", target: str, reason: str) -> MediationDenied:
 
 
 def _violation(ctx: "Context", node_id: str) -> str | None:
-    caller = ctx._invocation
-    runtime = ctx._runtime
+    frame = frame_of(ctx)
+    caller = frame.invocation
+    services = frame.services
     if caller.calls_agents is not None and node_id not in caller.calls_agents:
         return AGENT_NOT_DECLARED
-    if node_id in caller.stack and not runtime._allow_agent_cycles:
+    if node_id in caller.stack and not services.allow_agent_cycles:
         return AGENT_CYCLE
-    if len(caller.stack) + 1 > runtime._max_agent_depth:
+    if len(caller.stack) + 1 > services.max_agent_depth:
         return AGENT_DEPTH_EXCEEDED
     return None
 
@@ -74,23 +76,25 @@ async def enter_agent(
     reason = _violation(ctx, node_id)
     if reason is not None:
         raise await deny(ctx, f"agent:{node_id}", reason)
+    frame = frame_of(ctx)
     return InvocationScope(
-        stack=(*ctx._invocation.stack, node_id),
-        releases=ReleaseLedger(ctx._runtime._max_release_records),
+        stack=(*frame.invocation.stack, node_id),
+        releases=ReleaseLedger(frame.services.max_release_records),
         calls_agents=calls_agents,
         delegates_to=delegates_to,
     )
 
 
 def adopt_receipts(parent: "Context", child: "Context") -> None:
-    scope = child._invocation
+    scope = frame_of(child).invocation
     subject = scope.last_subject
     if subject is None:
         return
-    destination = parent._invocation
+    parent_frame = frame_of(parent)
+    destination = parent_frame.invocation
     for shelf in (scope.issued, scope.adopted, scope.stale):
         for receipt in shelf.about(subject):
-            if is_expired(parent._runtime, receipt):
+            if is_expired(parent_frame.services, receipt):
                 destination.adopted.discard(receipt)
                 destination.stale.add(receipt)
             else:
@@ -145,7 +149,7 @@ class _OwnReleases:
         if result.decision is not ReleaseDecision.RELEASE or result.content is None:
             return result
         digest = digest_of_bytes(result.content)
-        if self._ctx._released_in_call(digest):
+        if frame_of(self._ctx).released_in_call(digest):
             return result
         if digest not in self._judged:
             self._judged[digest] = await self._ctx.release(result.value)
@@ -206,11 +210,11 @@ class _ReleasedOnly:
         withheld = result.decision is not ReleaseDecision.RELEASE
         if withheld and result.content is not None:
             raise self._refuse("a withheld ReleaseResult that carries content")
-        ctx = self._ctx
+        frame = frame_of(self._ctx)
         if self._decides_itself:
-            decided, span = ctx._decided_here(result), ctx._release_span
+            decided, span = frame.decided_here(result), frame.release_span
         else:
-            decided, span = ctx._decided_in_run(result), "run"
+            decided, span = frame.decided_in_run(result), "run"
         if decided:
             return
         if withheld:

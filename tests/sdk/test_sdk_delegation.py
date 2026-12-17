@@ -23,6 +23,7 @@ from motif.agent.sdk import (
     agent,
 )
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from motif.agent.sdk.execution.runtime import services_of
 from motif.agent.sdk.security.config import SecurityConfig
 from multi_agent_support import Recorded, echo, node_id
 
@@ -220,11 +221,13 @@ async def test_a_failing_delegate_is_recorded_on_both_sides_and_reraised() -> No
 async def test_run_ids_skip_ones_that_are_already_taken() -> None:
     runtime = runtime_of(Recorded())
     async with runtime.run("parent") as ctx:
-        taken = runtime._claim_run("parent~worker.1", principal=DEFAULT_PRINCIPAL, delegated=True)
+        taken = services_of(runtime).claim_run(
+            "parent~worker.1", principal=DEFAULT_PRINCIPAL, delegated=True
+        )
         try:
             first = await boss_by_id(ctx)
         finally:
-            runtime._unclaim_run(taken)
+            services_of(runtime).unclaim_run(taken)
     assert first["run"] == "parent~worker.2"
 
 
@@ -233,15 +236,15 @@ async def test_delegating_while_the_runtime_closes_is_refused_without_trying_oth
 ):
     runtime = runtime_of(Recorded())
     claims: list[str] = []
-    claim = runtime._claim_run
+    claim = services_of(runtime).claim_run
 
     def counted(external_id: str, **options: Any) -> Any:
         claims.append(external_id)
         return claim(external_id, **options)
 
-    runtime._claim_run = counted  # type: ignore[method-assign]
+    services_of(runtime).claim_run = counted  # type: ignore[method-assign]
     async with runtime.run("parent") as ctx:
-        runtime._closed = True
+        services_of(runtime).closed = True
         with pytest.raises(RuntimeClosed, match="runtime is closed"):
             await boss_by_id(ctx)
     assert claims == ["parent", "parent~worker.1"]

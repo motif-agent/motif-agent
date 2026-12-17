@@ -6,7 +6,7 @@ from dataclasses import replace
 from datetime import datetime
 from functools import partial
 from types import MappingProxyType
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self
 
 from motif.agent.core.assurance.receipt import (
     Diagnostic,
@@ -99,6 +99,9 @@ from motif.agent.sdk.security.config import (
 )
 from motif.agent.sdk.security.report import build_security_report
 
+if TYPE_CHECKING:
+    from motif.agent.sdk.agents.decorators import Registered
+
 MODULE = "sdk/execution/runtime.py"
 
 PROFILE_ATTRIBUTE = "profile"
@@ -185,7 +188,7 @@ class Runtime:
         result_observers: Sequence[ResultObserver] = (),
         trace_link: TraceLink | None = None,
         agents: Sequence[Callable[..., Any]] = (),
-        registered: Sequence[Any] = (),
+        registered: Sequence["Registered[..., Any]"] = (),
         diagnostic_records: DiagnosticRecords | None = None,
         limits: RuntimeLimits = DEFAULT_LIMITS,
         run_sequence: RunSequence | None = None,
@@ -308,7 +311,7 @@ class Runtime:
         models: Mapping[str, JsonFunction] | None = None,
         providers: Sequence[Any] = (),
         agents: Sequence[Callable[..., Any]] = (),
-        registered: Sequence[Any] = (),
+        registered: Sequence["Registered[..., Any]"] = (),
         verifiers: Sequence[Verifier] = (),
         registry: AssuranceRegistry | None = None,
         observers: Sequence[EventObserver] = (),
@@ -386,7 +389,11 @@ class Runtime:
         return self._security.permission_denial(operation)
 
     def security_report(self) -> SecurityReport:
-        return build_security_report(self._security.protection_facts())
+        facts = replace(
+            self._security.protection_facts(),
+            released_returns_checked=self.require_released_returns,
+        )
+        return build_security_report(facts)
 
     async def issue_receipt(
         self,

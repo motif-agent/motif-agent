@@ -94,6 +94,14 @@ def _protection_states(facts: ProtectionFacts) -> tuple[ProtectionState, ...]:
                 "value is released"
             ),
         ),
+        _gated(
+            Protection.RELEASED_RETURNS,
+            enabled=facts.released_returns_checked,
+            active_detail="agents return only what ctx.release decided in the run",
+            disabled_detail=(
+                "require_released_returns is off: an agent may return a value no release decided"
+            ),
+        ),
     )
 
 

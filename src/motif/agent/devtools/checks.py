@@ -36,8 +36,7 @@ def _global_key_tools(runtime: "Runtime") -> list[str]:
     names: list[str] = []
     for tool in runtime.components.registered:
         spec = node_spec_of(tool)
-        scope = getattr(getattr(tool, "tool_key", None), "scope", None)
-        if scope == GLOBAL_KEY_SCOPE and spec is not None and spec.route is not None:
+        if tool.tool_key.scope == GLOBAL_KEY_SCOPE and spec is not None and spec.route is not None:
             names.append(route_text(spec.route))
     return sorted(names)
 

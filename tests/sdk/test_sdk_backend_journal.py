@@ -30,6 +30,7 @@ from motif.agent.sdk import (
     JournaledBackend,
     NativeBackend,
     PolicyLayer,
+    Registered,
     Runtime,
     SdkError,
     SecurityConfig,
@@ -68,7 +69,7 @@ async def refund(order: str) -> dict[str, str]:
     return {"refunded": order}
 
 
-REGISTERED = [charge_once, reserve_in_run, refund]
+REGISTERED: list[Registered[..., Any]] = [charge_once, reserve_in_run, refund]
 GLOBAL_ID = f"g:pay.charge:{key_digest('o1')}"
 RUN_SCOPED_ID = f"r:run-1:pay.reserve:{key_digest('o1')}"
 

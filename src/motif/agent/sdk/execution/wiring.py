@@ -3,7 +3,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from types import MappingProxyType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from motif.agent.core.assurance.receipt import (
     DiagnosticRecords,
@@ -57,6 +57,9 @@ from motif.agent.sdk.security.config import (
 )
 from motif.agent.sdk.security.signing import HmacSigner, LabelIssuer, ReceiptIssuer
 
+if TYPE_CHECKING:
+    from motif.agent.sdk.agents.decorators import Registered
+
 MODULE = "sdk/execution/wiring.py"
 
 LOCAL_ISSUER = "local-authority"
@@ -72,7 +75,7 @@ class RuntimeComponents:
     verifiers: tuple[Verifier, ...]
     policy_layers: tuple[PolicyLayer, ...]
     agents: tuple[Callable[..., Any], ...] = ()
-    registered: tuple[Any, ...] = ()
+    registered: tuple["Registered[..., Any]", ...] = ()
 
 
 class _ClosedSigningPath:
@@ -145,7 +148,7 @@ def _merge_routes(
 
 
 def _registered_routes(
-    registered: Sequence[Any],
+    registered: Sequence["Registered[..., Any]"],
 ) -> tuple[dict[Route, Adapter], dict[Route, RecoveryMode]]:
     adapters: dict[Route, Adapter] = {}
     recovery: dict[Route, RecoveryMode] = {}
@@ -291,7 +294,7 @@ def resolve_local_settings(
     adapters: Mapping[Route, Adapter] | None,
     recovery: Mapping[Route, RecoveryMode] | None,
     agents: Sequence[Callable[..., Any]],
-    registered: Sequence[Any],
+    registered: Sequence["Registered[..., Any]"],
 ) -> LocalSettings:
     config = security if security is not None else SecurityConfig()
     if policy_scope is None:
@@ -402,7 +405,7 @@ def resolve_clock(clock: Clock | None, config: SecurityConfig) -> Clock:
 def resolve_routes(
     adapters: Mapping[Route, Adapter] | None,
     recovery: Mapping[Route, RecoveryMode] | None,
-    registered: Sequence[Any],
+    registered: Sequence["Registered[..., Any]"],
 ) -> tuple[dict[Route, Adapter], dict[Route, RecoveryMode]]:
     tool_adapters, tool_recovery = _registered_routes(registered)
     merged_adapters = _merge_routes("adapters", adapters or {}, tool_adapters)

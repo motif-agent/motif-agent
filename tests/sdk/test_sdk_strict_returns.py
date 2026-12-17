@@ -20,6 +20,8 @@ from motif.agent.ext.storage.journal import FileEffectJournal
 from motif.agent.sdk import (
     Context,
     EffectIdConflict,
+    Protection,
+    ProtectionStatus,
     ReleaseDecision,
     ReleaseResult,
     Runtime,
@@ -307,6 +309,11 @@ def test_a_secure_app_checks_returns_unless_told_otherwise(tmp_path: Path) -> No
     )
     assert waived.runtime.require_released_returns is False
     assert runtime_of([], strict=None).require_released_returns is False
+    returns = Protection.RELEASED_RETURNS
+    assert checked.runtime.security_report().state_of(returns).status is ProtectionStatus.ACTIVE
+    report = waived.runtime.security_report()
+    assert report.state_of(returns).status is ProtectionStatus.DISABLED
+    assert report.weakened
 
 
 @pytest.mark.parametrize("scope", ["agent", "union"])

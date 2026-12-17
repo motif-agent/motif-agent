@@ -2994,7 +2994,8 @@
    "release_enforced:positional_or_keyword=",
    "directory_isolates_tenants:positional_or_keyword=",
    "granted_permissions:positional_or_keyword=",
-   "audit_principals_fingerprinted:positional_or_keyword="
+   "audit_principals_fingerprinted:positional_or_keyword=",
+   "released_returns_checked:positional_or_keyword="
   ],
   "ProtectionState": [
    "protection:positional_or_keyword",

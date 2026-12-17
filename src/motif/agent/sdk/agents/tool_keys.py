@@ -19,6 +19,7 @@ from motif.agent.sdk.execution._internals import run_scope_of, runtime_of
 from motif.agent.sdk.security.config import EffectKeyRequired
 
 if TYPE_CHECKING:
+    from motif.agent.sdk.agents.decorators import Registered
     from motif.agent.sdk.execution.context import Context
 
 KeyScope = Literal["global", "run", "explicit", "call"]
@@ -123,7 +124,7 @@ def _key_of(module: str, label: str, tool_key: ToolKey, arguments: dict[str, Any
 
 def tool_effect_id(  # noqa: MOT104 -- KeyScope is a public Literal that mypy checks
     ctx: "Context",
-    registered: Any,
+    registered: "Registered[..., Any]",
     args: tuple[Any, ...],
     kwargs: Mapping[str, Any],
     *,
@@ -165,13 +166,13 @@ def unkeyed_message(prefix: str, labels: Iterable[str]) -> str:
     )
 
 
-def require_tool_keys(module: str, registered: Iterable[Any]) -> None:
+def require_tool_keys(module: str, registered: Iterable["Registered[..., Any]"]) -> None:
     labels: list[str] = []
     for function in registered:
         spec = node_spec_of(function)
-        tool_key = getattr(function, "tool_key", None)
-        if spec is None or spec.route is None or tool_key is None:
+        if spec is None or spec.route is None:
             continue
+        tool_key = function.tool_key
         if tool_key.source is None and tool_key.scope is None:
             _, resource, action = spec.route
             labels.append(f"{resource}.{action}")

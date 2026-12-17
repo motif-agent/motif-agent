@@ -115,6 +115,7 @@ class Protection(StrEnum):
     INFORMATION_FLOW = "information_flow"
     AUDIT = "audit"
     RELEASE_ENFORCEMENT = "release_enforcement"
+    RELEASED_RETURNS = "released_returns"
 
 
 class ProtectionStatus(StrEnum):
@@ -889,6 +890,7 @@ class ProtectionFacts:
     directory_isolates_tenants: bool = False
     granted_permissions: frozenset[Permission] | None = None
     audit_principals_fingerprinted: bool = False
+    released_returns_checked: bool = False
 
 
 class SecurityAssembly:

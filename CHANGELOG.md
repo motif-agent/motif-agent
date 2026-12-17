@@ -166,6 +166,7 @@
 
 ### 실행과 종료
 
+- `NativeBackend`와 `JournaledBackend`도 `Runtime.run`과 같은 실행 범위로 실행을 열고 닫습니다. 전에는 백엔드 실행이 `add_run_closer`로 등록한 정리(예: `bridge.http.client`의 실행별 HTTP 클라이언트)를 부르지 않았고, 실행 안에서 `current_run()`이 `None`이었습니다.
 - 멈춘 프로세스가 남긴 효과를 복구합니다. 한 프로세스가 잠그는 영속 저널(`FileEffectJournal`)은 첫 실행 전에 한 번 `arecover`를 돌려, 기록만 된 효과는 `abandoned`, 보낸 뒤 결과를 모르는 효과는 `unknown`으로 닫고 경고 로그를 남깁니다. `unknown`은 `runtime.resolve_effect`로 정합니다. 공유 저널은 다른 프로세스가 아직 보내는 중일 수 있어 자동으로 복구하지 않고, 운영자가 `await runtime.recover_effects()`를 부릅니다. 메모리 저널은 복구하지 않습니다.
 - `RuntimeHealth.stalled_effects`는 이 프로세스의 어떤 호출도 잡고 있지 않은 미완료 효과 수이고, 0이 아니면 `detail`에 `effects_stalled:N`이 붙습니다.
 - `JournaledBackend`가 위임 사슬이 있는 principal을 저장하고 다시 읽습니다. 성공한 `ctx.retry`를 추적해 실행이 `review_required`로 남지 않습니다.

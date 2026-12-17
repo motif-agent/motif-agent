@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mappin
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import datetime
+from functools import partial
 from types import MappingProxyType
 from typing import Any, Self
 
@@ -620,21 +621,41 @@ class Runtime:
         attributes: Mapping[str, str] | None = None,
         delegated: bool = False,
     ) -> AsyncIterator[Context]:
-        await self._recover_before_first_run()
         identity = self._claim_run(external_id, principal=principal, delegated=delegated)
+        async with self._claimed_run(
+            identity,
+            partial(Context, self, principal=principal),
+            closing_seconds,
+            entry=entry,
+            attributes=attributes,
+        ) as context:
+            yield context
+
+    @asynccontextmanager
+    async def _claimed_run[C: Context](
+        self,
+        identity: RunIdentity,
+        context_for: Callable[[RunIdentity], C],
+        closing_seconds: float,
+        *,
+        entry: str | None = None,
+        attributes: Mapping[str, str] | None = None,
+    ) -> AsyncIterator[C]:
+        """The one way a run opens and closes; the run is released however it ends."""
         try:
-            context = Context(self, identity, principal)
-            run_scope_of(context).entry = entry
+            await self._recover_before_first_run()
+            context = context_for(identity)
+            run = run_scope_of(context)
+            run.entry = entry
             await context._open_run(self._opened_attributes(entry, attributes))
             failure: str | None = None
             in_flight: BaseException | None = None
-            lifecycle = run_scope_of(context).lifecycle
             try:
-                previous = enter_run(lifecycle)
+                previous = enter_run(run.lifecycle)
                 try:
                     yield context
                 finally:
-                    leave_run(lifecycle, previous)
+                    leave_run(run.lifecycle, previous)
             except BaseException as error:
                 failure, in_flight = failure_reason(error), error
                 raise
@@ -642,7 +663,7 @@ class Runtime:
                 await context._finish(failure, closing_seconds, in_flight)
         finally:
             try:
-                await self._runs.close_resources(external_id)
+                await self._runs.close_resources(identity.external.external_id)
             finally:
                 await self._release_run(identity)
 

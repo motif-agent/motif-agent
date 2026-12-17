@@ -628,3 +628,15 @@ def test_production_refuses_the_journaled_backend_unless_it_is_allowed(
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         _admit_experimental(allow_experimental=True)
+
+
+async def test_a_journaled_run_closes_its_resources() -> None:
+    backend = backend_on(InMemoryJournal(), InMemoryRunStore())
+    closed: list[str] = []
+
+    async def closer(run_id: str) -> None:
+        closed.append(run_id)
+
+    backend._runtime.add_run_closer(closer)
+    await backend.run(ExecutionRequest("run-1", "global"))
+    assert closed == ["run-1"]

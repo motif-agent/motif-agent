@@ -11,6 +11,7 @@ from motif.agent.sdk.execution.backend import (
     ExecutionRequest,
     NativeBackend,
 )
+from motif.agent.sdk.execution.lifecycle import current_run
 from motif.agent.sdk.testing import RecordedEvents
 
 T = AuditEventType
@@ -131,3 +132,25 @@ async def test_a_run_cancelled_while_its_end_is_written_is_suspended_when_the_wr
     with pytest.raises(RunIdActive, match="run_id_suspended"):
         async with runtime.run("r1"):
             pass
+
+
+async def test_a_backend_run_opens_and_closes_like_a_runtime_run() -> None:
+    runtime = Runtime.development()
+    closed: list[str] = []
+    inside: list[bool] = []
+
+    async def closer(run_id: str) -> None:
+        closed.append(run_id)
+
+    async def agent(ctx: Any) -> dict[str, int]:
+        inside.append(current_run() is not None)
+        return {"ok": 1}
+
+    runtime.add_run_closer(closer)
+    agents = AgentRegistry()
+    agents.register("a", agent)
+    async with runtime.run("plain"):
+        inside.append(current_run() is not None)
+    await NativeBackend(runtime, agents).run(ExecutionRequest("via-backend", "a", {}))
+    assert closed == ["plain", "via-backend"]
+    assert inside == [True, True]

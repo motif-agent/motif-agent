@@ -1518,7 +1518,8 @@
    ".set_policy_version:method(self:positional_or_keyword,policy_version:positional_or_keyword)",
    ".standing_of:method(self:positional_or_keyword,receipt:positional_or_keyword)",
    ".state_of:method(self:positional_or_keyword,receipt:positional_or_keyword)",
-   ".supersede:method(self:positional_or_keyword,run_id:positional_or_keyword,held:positional_or_keyword,newer:positional_or_keyword)"
+   ".supersede:method(self:positional_or_keyword,run_id:positional_or_keyword,held:positional_or_keyword,newer:positional_or_keyword)",
+   ".supersedes:method(self:positional_or_keyword,held:positional_or_keyword,newer:positional_or_keyword)"
   ],
   "ReceiptRecordRefused": [
    "reason:positional_or_keyword"

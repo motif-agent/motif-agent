@@ -87,6 +87,7 @@ def require_consistent_arguments(
     texts: Sequence[str | Mapping[str, Any]],
     labels: Sequence[Label],
     rules: Rules | None,
+    *,
     model: ModelProvider | None,
     prompt: str | None,
     attempts: int,
@@ -191,8 +192,8 @@ async def classify_by_model(
     model: ModelProvider,
     subject: Any,
     labels: Sequence[Label],
-    prompt: str | None,
     *,
+    prompt: str | None,
     multiple: bool,
     attempts: int,
 ) -> tuple[Choice, ...]:
@@ -209,8 +210,8 @@ async def classify_by_model(
         model,
         request,
         lambda response: read(response, candidates),
-        (ClassificationInvalid,),
-        attempts,
+        rejections=(ClassificationInvalid,),
+        attempts=attempts,
     )
 
 
@@ -234,8 +235,8 @@ async def classify_by_embedding(
     embedder: ModelProvider,
     text: str,
     labels: Sequence[Label],
-    label_vectors: LabelVectors,
     *,
+    label_vectors: LabelVectors,
     minimum_similarity: float | None,
     multiple: bool,
 ) -> tuple[Choice, ...]:

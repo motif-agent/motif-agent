@@ -11,7 +11,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, TypedDict, Unpack
 
 from motif.agent.core.assurance.receipt import Verdict
 from motif.agent.core.assurance.release import ReleaseDecision
@@ -69,9 +69,6 @@ AuditDecision = Verdict | ReleaseDecision | Decision | EffectState | Outcome
 
 
 class AuditWriteFailed(SdkError, AuditUnavailable): ...
-
-
-class AuditAsyncRequired(SdkError): ...
 
 
 class FailureTally:
@@ -153,6 +150,20 @@ class _PolicyChange:
     at: datetime
 
 
+class EventFields(TypedDict, total=False):
+    operation_id: str | None
+    parent_operation_id: str | None
+    agent_id: str | None
+    principal_id: str | None
+    node_id: str | None
+    target: str | None
+    decision: AuditDecision | None
+    reason_code: str | None
+    attributes: Mapping[str, str] | None
+    replayed: bool
+    policy_version: str | None
+
+
 class AuditEmitter:
     def __init__(
         self,
@@ -167,10 +178,8 @@ class AuditEmitter:
     ) -> None:
         self._sink = sink
         self._principal_key = principal_key
-        self._asynchronous = sink is not None and inspect.iscoroutinefunction(sink.append)
         self._deferred_policy_changes: deque[_PolicyChange] = deque()
         self._policy_queue_lock = threading.Lock()
-        self._policy_drain_lock = threading.RLock()
         self._policy_changes_queued = 0
         self._policy_locks = PerLoop(asyncio.Lock)
         self._clock = clock
@@ -200,24 +209,24 @@ class AuditEmitter:
         return self._failures.counts(*TRACE_SITES)
 
     @property
+    def sink(self) -> AuditSink | AsyncAuditSink | None:
+        return self._sink
+
+    @property
     def recording(self) -> bool:
         return self._sink is not None
 
     @property
-    def asynchronous(self) -> bool:
-        return self._asynchronous
-
-    @property
     def execution_guard(self) -> Callable[[Operation], Any]:
-        return self.aauthorization_guard if self._asynchronous else self.authorization_guard
+        return self.aauthorization_guard
 
     @property
     def consumption_hook(self) -> Callable[[Operation], Any]:
-        return self.aapproval_consumed if self._asynchronous else self.approval_consumed
+        return self.aapproval_consumed
 
     @property
     def transition_hook(self) -> Callable[[str, Route, EffectState], Any]:
-        return self.aeffect_transitioned if self._asynchronous else self.effect_transitioned
+        return self.aeffect_transitioned
 
     @property
     def fail_closed(self) -> bool:
@@ -237,6 +246,7 @@ class AuditEmitter:
         run_id: str,
         operation_id: str | None,
         parent_operation_id: str | None,
+        *,
         fields: Mapping[str, Any],
         at: datetime | None = None,
     ) -> AuditEvent:
@@ -260,90 +270,44 @@ class AuditEmitter:
             **fields,
         )
 
-    def emit(
-        self,
-        event_type: AuditEventType,
-        run_id: str,
-        *,
-        operation_id: str | None = None,
-        parent_operation_id: str | None = None,
-        agent_id: str | None = None,
-        principal_id: str | None = None,
-        node_id: str | None = None,
-        target: str | None = None,
-        decision: AuditDecision | None = None,
-        reason_code: str | None = None,
-        attributes: Mapping[str, str] | None = None,
-        replayed: bool = False,
-        policy_version: str | None = None,
-    ) -> None:
-        if self._asynchronous:
-            raise AuditAsyncRequired(
-                f"{MODULE}: emit: {event_type}: the audit sink is asynchronous and only "
-                "the awaited path records to it"
-            )
-        if event_type is not AuditEventType.POLICY_CHANGED:
-            self._require_policy_recorded(event_type, self._policy_recorded())
-        event = self._event(
-            event_type,
-            run_id,
-            operation_id,
-            parent_operation_id,
-            _fields(
-                agent_id=agent_id,
-                principal_id=principal_id,
-                node_id=node_id,
-                target=target,
-                decision=decision,
-                reason_code=reason_code,
-                attributes=attributes,
-                replayed=replayed,
-                policy_version=policy_version or self._policy_version,
-            ),
-        )
-        with self._observed(event):
-            self._append(event)
-
     async def aemit(
-        self,
-        event_type: AuditEventType,
-        run_id: str,
-        *,
-        operation_id: str | None = None,
-        parent_operation_id: str | None = None,
-        agent_id: str | None = None,
-        principal_id: str | None = None,
-        node_id: str | None = None,
-        target: str | None = None,
-        decision: AuditDecision | None = None,
-        reason_code: str | None = None,
-        attributes: Mapping[str, str] | None = None,
-        replayed: bool = False,
-        policy_version: str | None = None,
+        self, event_type: AuditEventType, run_id: str, **fields: Unpack[EventFields]
     ) -> None:
         if event_type is not AuditEventType.POLICY_CHANGED:
-            self._require_policy_recorded(event_type, await self._apolicy_recorded())
-        event = self._event(
-            event_type,
-            run_id,
-            operation_id,
-            parent_operation_id,
-            _fields(
-                agent_id=agent_id,
-                principal_id=principal_id,
-                node_id=node_id,
-                target=target,
-                decision=decision,
-                reason_code=reason_code,
-                attributes=attributes,
-                replayed=replayed,
-                policy_version=policy_version or self._policy_version,
-            ),
-        )
+            self._require_policy_recorded(event_type, recorded=await self._apolicy_recorded())
+        event = self._emitted(event_type, run_id, fields)
         with self._observed(event):
             await self._aappend(event)
 
-    def _require_policy_recorded(self, event_type: AuditEventType, recorded: bool) -> None:
+    def _emitted(
+        self,
+        event_type: AuditEventType,
+        run_id: str,
+        given: EventFields,
+        *,
+        at: datetime | None = None,
+    ) -> AuditEvent:
+        decision = given.get("decision")
+        return self._event(
+            event_type,
+            run_id,
+            given.get("operation_id"),
+            given.get("parent_operation_id"),
+            fields={
+                "agent_id": given.get("agent_id"),
+                "principal_id": given.get("principal_id"),
+                "node_id": given.get("node_id"),
+                "target": given.get("target"),
+                "policy_version": given.get("policy_version") or self._policy_version,
+                "decision": None if decision is None else decision.value,
+                "reason_code": given.get("reason_code"),
+                "replayed": given.get("replayed", False),
+                "attributes": dict(given.get("attributes") or {}),
+            },
+            at=at,
+        )
+
+    def _require_policy_recorded(self, event_type: AuditEventType, *, recorded: bool) -> None:
         if self._fail_closed and not recorded:
             raise AuditWriteFailed(
                 f"{MODULE}: append: the policy change before {event_type} was not recorded"
@@ -443,26 +407,17 @@ class AuditEmitter:
         if not isinstance(link, TraceExchange):
             return
         try:
-            link.record_exchange(current.run_id, current.operation_id, request, response, failure)
+            link.record_exchange(
+                current.run_id, current.operation_id, request, response, failure=failure
+            )
         except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
             self._failures.record(EXCHANGE_SITE, subject_of(link), error)
-
-    def authorization_guard(self, operation: Operation) -> str | None:
-        return self._record_operation(AuditEventType.OPERATION_AUTHORIZED, operation)
 
     async def aauthorization_guard(self, operation: Operation) -> str | None:
         return await self._arecord_operation(AuditEventType.OPERATION_AUTHORIZED, operation)
 
-    def _policy_recorded(self) -> bool:
-        return not self._deferred_policy_changes or self._record_policy_changes()
-
     async def _apolicy_recorded(self) -> bool:
         return not self._deferred_policy_changes or await self._arecord_policy_changes()
-
-    def approval_consumed(self, operation: Operation) -> str | None:
-        return self._record_operation(
-            AuditEventType.APPROVAL_CONSUMED, operation, decision=Outcome.CONSUMED
-        )
 
     async def aapproval_consumed(self, operation: Operation) -> str | None:
         return await self._arecord_operation(
@@ -488,14 +443,6 @@ class AuditEmitter:
             },
         )
 
-    def effect_transitioned(self, effect_id: str, route: Route, state: EffectState) -> None:
-        current, fields = self._transition_fields(effect_id, route, state)
-        try:
-            self.emit(AuditEventType.EFFECT_TRANSITIONED, **fields)
-        except AuditWriteFailed:
-            if not _tolerated(current, state):
-                raise
-
     async def aeffect_transitioned(self, effect_id: str, route: Route, state: EffectState) -> None:
         current, fields = self._transition_fields(effect_id, route, state)
         try:
@@ -515,22 +462,6 @@ class AuditEmitter:
             self._deferred_policy_changes.append(
                 _PolicyChange(self._policy_changes_queued, previous, policy_version, self._clock())
             )
-        if not self._asynchronous:
-            self._record_policy_changes()
-
-    def _record_policy_changes(self) -> bool:
-        with self._policy_drain_lock:
-            while (change := self._take_policy_change()) is not None:
-                try:
-                    event = self._policy_event(change)
-                    self._append(event)
-                except BaseException as error:
-                    self._requeue_policy_change(change)
-                    if isinstance(error, AuditWriteFailed):
-                        return False
-                    raise
-                self._observe(event)
-            return True
 
     async def _arecord_policy_changes(self) -> bool:
         async with self._policy_locks.get():
@@ -548,17 +479,15 @@ class AuditEmitter:
 
     def _policy_event(self, change: _PolicyChange) -> AuditEvent:
         previous = change.previous
-        return self._event(
+        return self._emitted(
             AuditEventType.POLICY_CHANGED,
             RUNTIME_RUN_ID,
-            None,
-            None,
-            _fields(
-                target=POLICY_TARGET,
-                attributes={} if previous is None else {"previous_policy_version": previous},
-                policy_version=change.version,
-            ),
-            change.at,
+            {
+                "target": POLICY_TARGET,
+                "attributes": {} if previous is None else {"previous_policy_version": previous},
+                "policy_version": change.version,
+            },
+            at=change.at,
         )
 
     def _take_policy_change(self) -> _PolicyChange | None:
@@ -586,19 +515,6 @@ class AuditEmitter:
             "decision": decision,
         }
 
-    def _record_operation(
-        self,
-        event_type: AuditEventType,
-        operation: Operation,
-        decision: AuditDecision | None = None,
-    ) -> str | None:
-        run_id, fields = self._operation_fields(operation, decision)
-        try:
-            self.emit(event_type, run_id, **fields)
-        except AuditWriteFailed:
-            return AUDIT_UNAVAILABLE
-        return None
-
     async def _arecord_operation(
         self,
         event_type: AuditEventType,
@@ -612,27 +528,6 @@ class AuditEmitter:
             return AUDIT_UNAVAILABLE
         return None
 
-    def _append(self, event: AuditEvent) -> None:
-        sink = self._sink
-        if sink is None:
-            return
-        try:
-            outcome = sink.append(event)
-        except Exception as error:  # noqa: BLE001 -- a failed write goes to the audit failure policy
-            self._write_failed(event, error)
-            return
-        if inspect.isawaitable(outcome):
-            if inspect.iscoroutine(outcome):
-                outcome.close()
-            self._write_failed(
-                event,
-                TypeError(
-                    f"{MODULE}: append: {type(sink).__name__}.append returned an awaitable "
-                    "to a synchronous caller, so the event was not written; declare it "
-                    "'async def append' so the runtime awaits it"
-                ),
-            )
-
     async def _aappend(self, event: AuditEvent) -> None:
         sink = self._sink
         if sink is None:
@@ -645,6 +540,11 @@ class AuditEmitter:
             self._write_failed(event, error)
 
     async def aclose(self) -> None:
+        if not await self._apolicy_recorded():
+            raise AuditWriteFailed(
+                f"{MODULE}: aclose: the audit sink did not record a policy change; "
+                "the sink stays open so a later aclose can record it"
+            )
         sink = self._sink
         closing = getattr(sink, "aclose", None)
         if callable(closing):
@@ -700,37 +600,12 @@ def principal_fingerprint(key: bytes, principal_id: str) -> str:
     return f"{PRINCIPAL_FINGERPRINT_PREFIX}{tag[:PRINCIPAL_FINGERPRINT_HEX]}"
 
 
-def _fields(
-    *,
-    policy_version: str,
-    agent_id: str | None = None,
-    principal_id: str | None = None,
-    node_id: str | None = None,
-    target: str | None = None,
-    decision: AuditDecision | None = None,
-    reason_code: str | None = None,
-    attributes: Mapping[str, str] | None = None,
-    replayed: bool = False,
-) -> dict[str, Any]:
-    return {
-        "agent_id": agent_id,
-        "principal_id": principal_id,
-        "node_id": node_id,
-        "target": target,
-        "policy_version": policy_version,
-        "decision": None if decision is None else decision.value,
-        "reason_code": reason_code,
-        "replayed": replayed,
-        "attributes": dict(attributes or {}),
-    }
-
-
 __all__ = [
     "principal_fingerprint",
     "AUDIT_UNAVAILABLE",
-    "AuditAsyncRequired",
     "AuditDecision",
     "AuditEmitter",
+    "EventFields",
     "AuditWriteFailed",
     "FailureTally",
     "OperationAudit",

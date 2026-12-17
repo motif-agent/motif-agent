@@ -48,12 +48,12 @@ await ctx.invoke(kind: OperationKind, resource: str, action: str, value: Any) -&
 <tr><th scope="row"><code>RELEASE</code></th><td><code>release</code></td><td>Release authorization. Use <code>ctx.release</code> to evaluate a candidate.</td></tr>
 </tbody></table>
 <h3 id="call">Context.call / Context.retry</h3>
-<pre class="code" data-language="python" tabindex="0"><code>await ctx.call(resource: str, action: str, value: Any, *, effect_id: str) -&gt; EffectOutcome
+<pre class="code" data-language="python" tabindex="0"><code>await ctx.call(resource: str, action: str, value: Any, *, effect_id: str | None = None) -&gt; EffectOutcome
 await ctx.retry(resource: str, action: str, value: Any, *, effect_id: str) -&gt; EffectOutcome</code></pre>
 <table><thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Required / default</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>resource / action</code></th><td><code>str</code></td><td>Yes</td><td>Exact components of a registered tool route, e.g. <code>"ticket"</code> and <code>"create"</code>.</td></tr>
 <tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>Yes</td><td>JSON payload, e.g. <code>{"ticket_id": "T-42"}</code>. Keep the same route and payload for retry.</td></tr>
-<tr><th scope="row"><code>effect_id</code></th><td><code>str</code></td><td>Yes</td><td>Stable business key such as <code>"ticket-T-42"</code>. Keep it non-empty and avoid <code>#</code> and reserved <code>r:</code>, <code>g:</code> or <code>c:</code> prefixes when creating your own ID. For retry, reuse the recorded ID.</td></tr>
+<tr><th scope="row"><code>effect_id</code></th><td><code>str | None</code></td><td>For <code>call</code>, <code>None</code>: the route’s registered tool names the effect by its declared key, and a route with no registered tool raises <code>SdkError</code>. Required for <code>retry</code>.</td><td>Stable business key such as <code>"ticket-T-42"</code>. Keep it non-empty and avoid <code>#</code> and reserved <code>r:</code>, <code>g:</code> or <code>c:</code> prefixes when creating your own ID. For retry, reuse the recorded ID.</td></tr>
 </tbody></table>
 <p><code>EffectOutcome</code> includes <code>state</code>, <code>effect_id</code>, optional response bytes in <code>result</code> and an optional <code>cause</code>. Check that <code>state</code> is <code>confirmed</code> before consuming the response. <code>call</code> needs a new key. Reusing a recorded key with <code>ctx.call</code> raises <code>EffectRecordExists</code>. Calling a registered tool with a recorded key, or a refused retry, raises <code>EffectIdConflict</code>. See <a href="#effects/recovery">recovery eligibility</a>.</p>
 <h3 id="verify">Context.verify / Context.release</h3>
@@ -102,7 +102,7 @@ async def answer(ctx: Context, topic: str) -&gt; ReleaseResult: ...</code></pre>
 <tr><th scope="row"><code>calls_agents / delegates_to</code></th><td><code>Iterable[AgentRef] | None = None</code></td><td>Allow named agent IDs or decorated agents for in-run calls or child runs. Empty means none. <code>None</code> leaves the edge undeclared.</td></tr>
 <tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>Metadata for manifests and tooling.</td></tr>
 </tbody></table>
-<p>Use <code>@app.agent</code> for automatic App registration, or <code>@agent</code> from <code>motif.agent.sdk</code> with explicit runtime composition. The wrapped agent remains async.</p>
+<p>Use <code>@app.agent</code> for automatic App registration, or <code>@agent</code> from <code>motif.agent.sdk</code> with explicit runtime composition. The wrapped agent remains async. An App agent may not take a parameter named <code>run_id</code> or <code>principal</code>, which <code>App.run</code> and <code>App.arun</code> keep for the run; registering one raises <code>SdkError</code>.</p>
 <h3 id="checks">App.check / verifier</h3>
 <pre class="code" data-language="python" tabindex="0"><code>@app.check(dimension, *, verifier_id=None, version=&quot;1&quot;, description=None,
            needs_evidence=False)
@@ -126,7 +126,7 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 <table><thead><tr><th scope="col">Parameter</th><th scope="col">Type / default</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>name / resource / action</code></th><td>str. App name defaults to None.</td><td>Assign a stable <code>"resource.action"</code> in SECURE. SDK <code>register</code> always requires the two non-empty components.</td></tr>
 <tr><th scope="row"><code>key</code></th><td><code>KeySource | None = None</code></td><td>Parameter name such as <code>"ticket_id"</code> or a callable mapping bound arguments to a string or integer.</td></tr>
-<tr><th scope="row"><code>key_scope</code></th><td><code>KeyScope | None = None</code></td><td>With a key, default scope is <code>"run"</code>. For SECURE, supply a key or choose <code>"explicit"</code> or <code>"call"</code>.</td></tr>
+<tr><th scope="row"><code>key_scope</code></th><td><code>KeyScope | None = None</code></td><td>Required with a key: <code>"global"</code> or <code>"run"</code>; a key without a scope raises <code>SdkError</code> at registration. Without a key, choose <code>"explicit"</code> or <code>"call"</code>; SECURE refuses a tool with neither.</td></tr>
 <tr><th scope="row"><code>encode / decode</code></th><td><code>Callable[[Any], Any] | None = None</code></td><td>Optional conversion around the tool’s JSON result. <code>encode</code> prepares the result and <code>decode</code> converts the invoked result for the caller.</td></tr>
 <tr><th scope="row"><code>recovery</code></th><td><code>RecoveryMode | None = None</code></td><td>Declares the provider’s <a href="#effects/recovery">recovery contract</a>.</td></tr>
 <tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>Metadata for tooling.</td></tr>
@@ -138,6 +138,7 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 <tr><th scope="row"><code>"call"</code></th><td>Every call is a distinct effect. Omit <code>key</code>.</td></tr>
 </tbody></table>
 <p>Both decorators wrap an async tool in a <code>Registered</code> object. App registers the route immediately. With SDK <code>register</code>, pass the wrapper in <code>registered=[...]</code> when building the runtime. Use SDK <code>@block</code> for reusable Python steps called with a context.</p>
+<p>Every call path uses the declared key: <code>await create_ticket(ctx, ticket_id="T-42")</code>, <code>ctx.tool(create_ticket, ticket_id="T-42")</code> and <code>ctx.call("ticket", "create", {"ticket_id": "T-42"})</code> name the same effect. To choose the ID yourself, pass <code>effect_id=</code> to <code>ctx.tool</code> or <code>ctx.call</code>, or call <code>create_ticket.dispatch(ctx, args, kwargs, effect_id=...)</code>; a <code>"explicit"</code> tool always needs one.</p>
 <h2 id="results">Results and HTTP mapping</h2>
 <p><code>ReleaseResult</code> contains <code>decision</code>, <code>reason</code>, <code>diagnostics</code> and optional <code>content</code> and <code>unenforced</code>. <code>value</code> decodes content as JSON. <code>GateResult</code> also exposes <code>released</code>, <code>judged</code>, <code>enforced</code> and <code>run_id</code>.</p>
 <p><code>ReleaseResult.to_response()</code> and FastAPI’s <code>release_response</code> default to HTTP 200 for <code>release</code>, 202 for <code>human_review</code> and 422 for <code>block</code>, <code>abstain</code> and <code>revise</code>. Pass a <code>status_map</code> to override individual decisions. Exceptions use a <a href="#troubleshooting/http">separate mapping</a>.</p>

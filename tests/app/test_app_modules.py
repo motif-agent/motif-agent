@@ -15,7 +15,7 @@ def development() -> App:
 def test_a_module_tool_lives_in_the_module_namespace() -> None:
     billing = Module("billing")
 
-    @billing.tool(name="invoices.list", key="page")
+    @billing.tool(name="invoices.list", key_scope="run", key="page")
     async def list_invoices(page: int) -> list[int]:
         return [page]
 
@@ -44,7 +44,7 @@ def test_a_module_tool_lives_in_the_module_namespace() -> None:
 def test_a_module_builds_no_runtime_and_opens_nothing_by_itself() -> None:
     billing = Module("billing")
 
-    @billing.tool(name="invoices.list", key="page")
+    @billing.tool(name="invoices.list", key_scope="run", key="page")
     async def list_invoices(page: int) -> list[int]:
         return [page]
 
@@ -145,7 +145,7 @@ def test_checks_and_agents_of_two_modules_collide_at_include() -> None:
 def test_module_requires_and_calls_are_defaults_for_its_agents_and_blocks() -> None:
     billing = Module("billing", requires=["answer.cited"], calls=[])
 
-    @billing.tool(name="invoices.list", key="page")
+    @billing.tool(name="invoices.list", key_scope="run", key="page")
     async def list_invoices(page: int) -> list[int]:
         return [page]
 
@@ -189,7 +189,7 @@ def test_module_requires_and_calls_are_defaults_for_its_agents_and_blocks() -> N
 def test_a_module_agent_can_declare_its_own_narrower_calls() -> None:
     billing = Module("billing", calls=[])
 
-    @billing.tool(name="invoices.list", key="page")
+    @billing.tool(name="invoices.list", key_scope="run", key="page")
     async def list_invoices(page: int) -> list[int]:
         return [page]
 

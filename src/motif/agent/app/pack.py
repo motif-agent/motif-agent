@@ -57,7 +57,7 @@ class Pack(Module):
         calls: Iterable[Any] | None = None,
         extends: "Pack | None" = None,
     ) -> None:
-        require_part(name, "pack")
+        require_part(name, what="pack")
         if name in RESERVED:
             raise SdkError(f"{MODULE}: pack: {name!r} is the name of a standard block")
         if group not in GROUPS:
@@ -156,7 +156,7 @@ def find_packs() -> tuple[FoundPack, ...]:
 
 def load_pack(found: FoundPack) -> Pack:
     """Import a found pack and check that it is the pack its entry point names."""
-    require_part(found.name, "pack")
+    require_part(found.name, what="pack")
     value = EntryPoint(found.name, found.target, ENTRY_POINTS).load()
     if not isinstance(value, Pack):
         raise SdkError(f"{MODULE}: {found.name}: {found.target} is not a Pack")

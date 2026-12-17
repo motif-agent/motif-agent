@@ -49,7 +49,7 @@ async def test_deferred_policy_changes_each_carry_the_version_they_announced() -
     assert changes_in(sink) == [("v1", None), ("v2", "v1"), ("v3", "v2")]
 
 
-def test_every_policy_change_during_a_sink_outage_is_recorded_in_order_afterwards() -> None:
+async def test_every_policy_change_during_a_sink_outage_is_recorded_in_order_afterwards() -> None:
     sink = Outage()
     emitter = emitter_on(sink)
     emitter.set_policy_version("v1")
@@ -57,14 +57,14 @@ def test_every_policy_change_during_a_sink_outage_is_recorded_in_order_afterward
     emitter.set_policy_version("v2")
     emitter.set_policy_version("v3")
     with pytest.raises(AuditWriteFailed, match="policy change before run.started"):
-        emitter.emit(T.RUN_STARTED, "r")
+        await emitter.aemit(T.RUN_STARTED, "r")
     sink.down = False
-    emitter.emit(T.RUN_STARTED, "r")
+    await emitter.aemit(T.RUN_STARTED, "r")
     assert changes_in(sink) == [("v1", None), ("v2", "v1"), ("v3", "v2")]
     assert [event.event_type for event in sink.events][-1] is T.RUN_STARTED
 
 
-def test_a_policy_change_recorded_late_keeps_the_time_it_was_announced() -> None:
+async def test_a_policy_change_recorded_late_keeps_the_time_it_was_announced() -> None:
     moments = iter(datetime(2026, 1, day, tzinfo=UTC) for day in range(1, 10))
     sink = Outage()
     emitter = AuditEmitter(
@@ -73,5 +73,5 @@ def test_a_policy_change_recorded_late_keeps_the_time_it_was_announced() -> None
     sink.down = True
     emitter.set_policy_version("v2")
     sink.down = False
-    emitter.emit(T.RUN_STARTED, "r")
+    await emitter.aemit(T.RUN_STARTED, "r")
     assert [event.timestamp.day for event in sink.events] == [1, 2]

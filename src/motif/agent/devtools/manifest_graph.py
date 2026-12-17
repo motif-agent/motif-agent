@@ -215,14 +215,14 @@ class Builder:
             return
         certainty = _positional(site)
         if fact.kind in TARGET_FACT_KINDS and function is not None:
-            self._target_site(caller_id, site, fact, function, certainty)
+            self._target_site(caller_id, site, fact, function, certainty=certainty)
         elif fact.route is not None:
             self.graph.route(caller_id, fact.route, certainty)
         elif fact.dimension is not None:
             self.graph.dimension(caller_id, fact.dimension, certainty)
 
     def _target_site(
-        self, caller_id: str, site: CallSite, fact: CallFact, function: Any, certainty: Certainty
+        self, caller_id: str, site: CallSite, fact: CallFact, function: Any, *, certainty: Certainty
     ) -> None:
         resolved, value = resolve(function, fact.target)
         spec = node_spec_of(value) if resolved else None

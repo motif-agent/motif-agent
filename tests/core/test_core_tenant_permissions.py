@@ -55,20 +55,21 @@ def build(tmp_path: Path, directory: object) -> App:
     kwargs["principals"] = directory
     app = App.secure(**{**kwargs, "summary": False})
 
-    @app.tool(name="documents.search", key="q")
+    @app.tool(name="documents.search", key_scope="run", key="q")
     async def search(q: str) -> list[str]:
         return [f"doc:{q}"]
 
     @app.agent
     async def a(ctx: Context, q: str) -> object:
-        return await ctx.tool(search, q)
+        return await ctx.release(await ctx.tool(search, q))
 
     return app
 
 
 async def test_same_user_id_in_other_tenant_is_denied_end_to_end(tmp_path: Path) -> None:
     app = build(tmp_path, multi_tenant_directory())
-    assert await app.arun("a", principal=principal("alice", "tenantA"), q="x") == ["doc:x"]
+    released = await app.arun("a", principal=principal("alice", "tenantA"), q="x")
+    assert released.value == ["doc:x"]
     with pytest.raises(Exception, match="permission_denied"):
         await app.arun("a", principal=principal("alice", "tenantB"), q="x")
     detail = app.runtime.security_report().state_of(Protection.PERMISSION_POLICY).detail

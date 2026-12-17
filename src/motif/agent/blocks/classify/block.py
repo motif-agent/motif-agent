@@ -40,6 +40,7 @@ def require_consistent_embedding(
     labels: Sequence[Label],
     embedder: ModelProvider | None,
     label_vectors: LabelVectors | None,
+    *,
     minimum_similarity: float | None,
     multiple: bool,
 ) -> None:
@@ -81,9 +82,16 @@ async def classify(
     attempts: int = 1,
 ) -> Classification:
     labels = labels_of(MODULE, labels)
-    require_consistent_arguments(MODULE, (text,), labels, rules, model, prompt, attempts)
+    require_consistent_arguments(
+        MODULE, (text,), labels, rules, model=model, prompt=prompt, attempts=attempts
+    )
     require_consistent_embedding(
-        text, labels, embedder, label_vectors, minimum_similarity, multiple
+        text,
+        labels,
+        embedder,
+        label_vectors,
+        minimum_similarity=minimum_similarity,
+        multiple=multiple,
     )
     if rules is not None and isinstance(text, str):
         matched = classify_by_rules(text, labels, rules, multiple=multiple)
@@ -96,7 +104,7 @@ async def classify(
             embedder,
             text,
             labels,
-            label_vectors,
+            label_vectors=label_vectors,
             minimum_similarity=minimum_similarity,
             multiple=multiple,
         )
@@ -106,7 +114,7 @@ async def classify(
     if model is None:
         raise no_method(MODULE)
     answered = await classify_by_model(
-        ctx, model, text, labels, prompt, multiple=multiple, attempts=attempts
+        ctx, model, text, labels, prompt=prompt, multiple=multiple, attempts=attempts
     )
     ctx.annotate(DECIDED_BY, "model")
     return Classification(answered, "model")

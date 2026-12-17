@@ -8,7 +8,6 @@ from typing import Any
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.digest import (
     UnverifiableValue,
-    digest_of_bytes,
     snapshot_of,
     strict_json,
 )
@@ -56,7 +55,6 @@ from motif.agent.sdk.execution.context import MODULE as CONTEXT_MODULE
 from motif.agent.sdk.execution.context import Context, leased
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
 from motif.agent.sdk.execution.runtime import Runtime
-from motif.agent.sdk.failures import failure_reason
 from motif.agent.sdk.security.config import (
     ENVIRONMENT_VARIABLE,
     PRODUCTION,
@@ -84,12 +82,14 @@ class _TrackingContext(Context):
 
     @leased
     async def call(
-        self, resource: str, action: str, value: Any, *, effect_id: str
+        self, resource: str, action: str, value: Any, *, effect_id: str | None = None
     ) -> EffectOutcome:
+        if effect_id is None:
+            effect_id = self._declared_effect_id(resource, action, value)
         first_use = effect_id not in self._seen
         self._seen.add(effect_id)
         try:
-            outcome = await self._dispatch(resource, action, value, effect_id, first_use)
+            outcome = await self._dispatch(resource, action, value, effect_id, first_use=first_use)
         except asyncio.CancelledError:
             self.cancelled.add(effect_id)
             raise
@@ -97,7 +97,7 @@ class _TrackingContext(Context):
         return outcome
 
     async def _dispatch(
-        self, resource: str, action: str, value: Any, effect_id: str, first_use: bool
+        self, resource: str, action: str, value: Any, effect_id: str, *, first_use: bool
     ) -> EffectOutcome:
         return await Context.call(self, resource, action, value, effect_id=effect_id)
 
@@ -132,18 +132,12 @@ class _AgentRun:
     result: ExecutionResult
     output: Any = None
     failure: str | None = None
-    owned: bool = False
 
 
 def _is_foreign(context: _TrackingContext, output: Any) -> bool:
     if not isinstance(output, ReleaseResult) or output is context.last_release:
         return False
-    releases = context._lifecycle.releases
-    if output.decision is not ReleaseDecision.RELEASE:
-        return output.content is not None or not releases.has_withheld(output)
-    if output.content is None:
-        return True
-    return not releases.has_released(digest_of_bytes(output.content))
+    return not context._decided_in_run(output)
 
 
 def _deciding_release(context: _TrackingContext, output: Any) -> ReleaseResult | None:
@@ -158,9 +152,7 @@ def agent_id_of(agent: AgentFunction, name: str) -> str:
     return name if spec is None else spec.name
 
 
-def _failed_run(
-    run_id: str, error: Exception, context: _TrackingContext, *, owned: bool
-) -> _AgentRun:
+def _failed_run(run_id: str, error: Exception, context: _TrackingContext) -> _AgentRun:
     summary = f"{type(error).__name__}: {error}"
     review = context.effects_needing_review()
     if review:
@@ -169,14 +161,7 @@ def _failed_run(
         )
     status = ExecutionStatus.REVIEW_REQUIRED if review else ExecutionStatus.FAILED
     result = ExecutionResult(run_id, status, None, summary)
-    return _AgentRun(result, failure=type(error).__name__, owned=owned)
-
-
-async def _end_interrupted(
-    context: _TrackingContext, error: BaseException, closing_seconds: float, *, owned: bool
-) -> None:
-    if owned:
-        await context._finish(failure_reason(error), closing_seconds, error)
+    return _AgentRun(result, failure=type(error).__name__)
 
 
 async def _run_agent(
@@ -184,24 +169,20 @@ async def _run_agent(
     request: ExecutionRequest,
     context: _TrackingContext,
     closing_seconds: float,
-    attributes: Mapping[str, str] | None = None,
 ) -> _AgentRun:
-    run_id = request.run_id
-    owned = False
     raw_output: Any = None
     raised: Exception | None = None
     try:
-        owned = await context._open_run(attributes)
         raw_output = await agent(context, **request.input)
     except Exception as failure:  # noqa: BLE001 -- the agent failure becomes the run result after draining
         raised = failure
-    except BaseException as interrupted:
-        await _end_interrupted(context, interrupted, closing_seconds, owned=owned)
-        raise
-    if owned:
-        await context._drain_to_end(closing_seconds, None, None)
+    await context._drain_to_end(closing_seconds, None, None)
     if raised is not None:
-        return _failed_run(run_id, raised, context, owned=owned)
+        return _failed_run(request.run_id, raised, context)
+    return _judged_output(request.run_id, raw_output, context)
+
+
+def _judged_output(run_id: str, raw_output: Any, context: _TrackingContext) -> _AgentRun:
     release = _deciding_release(context, raw_output)
     if _is_foreign(context, raw_output):
         result = ExecutionResult(
@@ -210,7 +191,7 @@ async def _run_agent(
             None,
             "agent returned a ReleaseResult that ctx.release did not decide in this run",
         )
-        return _AgentRun(result, failure=FOREIGN_RELEASE, owned=owned)
+        return _AgentRun(result, failure=FOREIGN_RELEASE)
     if release is not None and release.decision is not ReleaseDecision.RELEASE:
         status = (
             ExecutionStatus.REVIEW_REQUIRED
@@ -218,7 +199,7 @@ async def _run_agent(
             else ExecutionStatus.FAILED
         )
         summary = f"release withheld: {release.decision.value}: {release.reason}"
-        return _AgentRun(ExecutionResult(run_id, status, None, summary), release, owned=owned)
+        return _AgentRun(ExecutionResult(run_id, status, None, summary), release)
     if isinstance(raw_output, ReleaseResult):
         content = raw_output.content
         output = None if content is None else strict_json(content)
@@ -230,7 +211,7 @@ async def _run_agent(
             result = ExecutionResult(
                 run_id, ExecutionStatus.FAILED, None, f"output is not JSON serializable: {error}"
             )
-            return _AgentRun(result, failure=type(error).__name__, owned=owned)
+            return _AgentRun(result, failure=type(error).__name__)
         output = snapshot.value
         released_as_is = release is not None and release.content == snapshot.content
         raw_output_for_audit = release if released_as_is else raw_output
@@ -242,17 +223,15 @@ async def _run_agent(
             output,
             f"effects with unresolved outcome need human review: {', '.join(review)}",
         )
-        return _AgentRun(result, raw_output_for_audit, owned=owned)
+        return _AgentRun(result, raw_output_for_audit)
     return _AgentRun(
         ExecutionResult(run_id, ExecutionStatus.COMPLETED, output),
         raw_output_for_audit,
-        owned=owned,
     )
 
 
 async def _close_run(context: _TrackingContext, run: _AgentRun) -> ExecutionResult:
-    if run.owned:
-        await context._end_run(run.output, failure=run.failure)
+    await context._end_run(run.output, failure=run.failure)
     return run.result
 
 
@@ -281,14 +260,14 @@ class NativeBackend:
     async def run(self, request: ExecutionRequest) -> ExecutionResult:
         agent = self._agents.get(request.agent)
         identity = self._runtime._claim_run(request.run_id, principal=request.principal)
-        try:
-            context = _agent_context(
-                _TrackingContext(self._runtime, identity, request.principal), agent, request
-            )
+        async with self._runtime._claimed_run(
+            identity,
+            partial(_TrackingContext, self._runtime, principal=request.principal),
+            self._closing_seconds,
+        ) as opened:
+            context = _agent_context(opened, agent, request)
             run = await _run_agent(agent, request, context, self._closing_seconds)
             return await _close_run(context, run)
-        finally:
-            await self._runtime._release_run(identity)
 
     async def resume(self, run_id: str) -> ExecutionResult:
         raise UnsupportedOperation(
@@ -310,6 +289,7 @@ class _JournaledContext(_TrackingContext):
         store: RunStore,
         request: ExecutionRequest,
         identity: RunIdentity,
+        *,
         prior: Mapping[str, EffectEntry],
     ) -> None:
         super().__init__(runtime, identity, request.principal)
@@ -318,7 +298,7 @@ class _JournaledContext(_TrackingContext):
         self._journal_ids: dict[str, str] = {}
 
     async def _dispatch(
-        self, resource: str, action: str, value: Any, effect_id: str, first_use: bool
+        self, resource: str, action: str, value: Any, effect_id: str, *, first_use: bool
     ) -> EffectOutcome:
         generated = isinstance(effect_id, GeneratedEffectId)
         effect_id = accepted_effect_id(CONTEXT_MODULE, effect_id)
@@ -327,7 +307,7 @@ class _JournaledContext(_TrackingContext):
         await self._refuse_out_of_scope(operation, effect_id)
         effects = self._runtime.effects
         slot = await effects.read_journal(
-            partial(_slot_in, candidates=self._journal_candidates(effect_id, generated))
+            partial(_slot_in, candidates=self._journal_candidates(effect_id, generated=generated))
         )
         state = slot.state
         self._journal_ids[effect_id] = slot.next_id if slot.restartable else slot.journal_id
@@ -349,7 +329,7 @@ class _JournaledContext(_TrackingContext):
                     effect_id,
                     lambda: effects.retry(operation, payload, effect_id=slot.journal_id),
                 )
-            elif self._recorded_outside_this_run(effect_id, generated):
+            elif self._recorded_outside_this_run(effect_id, generated=generated):
                 if state in REVIEW_EFFECT_STATES:
                     self.outcomes[effect_id] = EffectOutcome(effect_id, state, None)
                 outcome = await self._started(
@@ -398,7 +378,7 @@ class _JournaledContext(_TrackingContext):
     async def _replayed(
         self, operation: Operation, journal_id: str, state: EffectState, effect_id: str
     ) -> EffectOutcome:
-        self._runtime.observe_replayed_source(operation.route, self._run_id)
+        self._runtime.observe_replayed_source(operation.route, self._run.key)
         result = None
         if state is EffectState.CONFIRMED:
             entry = self._prior.get(effect_id)
@@ -409,7 +389,7 @@ class _JournaledContext(_TrackingContext):
         await self._audit_effect_outcome(operation, outcome, effect_id, replayed=True)
         return outcome
 
-    def _journal_candidates(self, effect_id: str, generated: bool) -> tuple[str, ...]:
+    def _journal_candidates(self, effect_id: str, *, generated: bool) -> tuple[str, ...]:
         earlier = f"{self.run_id}{SCOPE_SEPARATOR}{effect_id}"
         if generated:
             return (earlier, effect_id)
@@ -426,7 +406,7 @@ class _JournaledContext(_TrackingContext):
             return False
         return self._store.load(other) is not None
 
-    def _recorded_outside_this_run(self, effect_id: str, generated: bool) -> bool:
+    def _recorded_outside_this_run(self, effect_id: str, *, generated: bool) -> bool:
         return (
             generated
             and effect_id.startswith(GLOBAL_EFFECT_PREFIX)
@@ -531,15 +511,6 @@ class JournaledBackend:
             raise
         return await self._execute(agent, restarted, resumed_from=record.identity)
 
-    def recover_interrupted(self) -> tuple[str, ...]:
-        running = sorted(self._store.running())
-        unrecorded: AuditWriteFailed | None = None
-        try:
-            self._runtime.effects.recover()
-        except AuditWriteFailed as failure:
-            unrecorded = failure
-        return self._interrupted(running, unrecorded)
-
     async def arecover_interrupted(self) -> tuple[str, ...]:
         running = sorted(self._store.running())
         unrecorded: AuditWriteFailed | None = None
@@ -575,7 +546,7 @@ class JournaledBackend:
         next_step = (
             "call resume"
             if record.state is RunState.INTERRUPTED
-            else "call recover_interrupted and then resume"
+            else "call arecover_interrupted and then resume"
         )
         raise RunNotFinished(f"{MODULE}: run: '{record.run_id}' is {record.state}; {next_step}")
 
@@ -583,24 +554,19 @@ class JournaledBackend:
         self, agent: AgentFunction, record: RunRecord, *, resumed_from: RunIdentity | None = None
     ) -> ExecutionResult:
         request = record.request
-        try:
-            context = _agent_context(
-                _JournaledContext(
-                    self._runtime,
-                    self._store,
-                    request,
-                    record.identity,
-                    record.effects,
-                ),
-                agent,
-                request,
-            )
-            attributes = (
-                None
-                if resumed_from is None
-                else {"resumed": "true", "resumed_from": resumed_from.trail_text}
-            )
-            run = await _run_agent(agent, request, context, self._closing_seconds, attributes)
+        attributes = (
+            None
+            if resumed_from is None
+            else {"resumed": "true", "resumed_from": resumed_from.trail_text}
+        )
+        async with self._runtime._claimed_run(
+            record.identity,
+            partial(_JournaledContext, self._runtime, self._store, request, prior=record.effects),
+            self._closing_seconds,
+            attributes=attributes,
+        ) as opened:
+            context = _agent_context(opened, agent, request)
+            run = await _run_agent(agent, request, context, self._closing_seconds)
             stored = self._store.load(request.run_id)
             if stored is None:
                 raise BackendError(f"{MODULE}: run: '{request.run_id}' has no stored record")
@@ -617,8 +583,6 @@ class JournaledBackend:
                 raise
             self._store.save(replace(stored, state=RunState(result.status.value), result=result))
             return result
-        finally:
-            await self._runtime._release_run(record.identity)
 
 
 __all__ = [

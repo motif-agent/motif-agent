@@ -1,6 +1,6 @@
 import functools
 import inspect
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, Concatenate, cast, overload
 
@@ -49,6 +49,7 @@ from motif.agent.sdk.agents.tool_keys import (
     KeyScope,
     KeySource,
     ToolKey,
+    tool_effect_id,
     validate_tool_key,
 )
 from motif.agent.sdk.agents.verifier_shape import is_mediated
@@ -61,7 +62,7 @@ from motif.agent.sdk.errors import (
     ToolOutcomeUnconfirmed,
     certainty_of_state,
 )
-from motif.agent.sdk.execution._internals import runtime_of
+from motif.agent.sdk.execution._internals import decides_in_call, runtime_of
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
 from motif.agent.sdk.profile import Setting
@@ -142,6 +143,7 @@ def _wrap_agent[**P, R](
     requires: tuple[str, ...],
     description: str | None,
     calls: frozenset[Route] | None = None,
+    *,
     calls_agents: frozenset[str] | None = None,
     delegates_to: frozenset[str] | None = None,
 ) -> ContextFunction[P, R]:
@@ -165,14 +167,14 @@ def _wrap_agent[**P, R](
         try:
             with bound._trace_scope(operation_id):
                 result = await function(bound, *args, **kwargs)
-                if requires and bound._isolated:
+                if requires and decides_in_call(bound):
                     result = await own_releases(bound, result)
-                if requires and runtime_of(bound).require_released_returns:
-                    require_released_return(bound, node_id, result)
+                if runtime_of(bound).require_released_returns:
+                    require_released_return(bound, node_id, result, decides_itself=bool(requires))
         except BaseException as error:
             await bound._audit_failed(error, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
             raise
-        if bound._isolated:
+        if decides_in_call(bound):
             adopt_receipts(ctx, bound)
         await bound._audit(AuditEventType.BLOCK_COMPLETED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
         return result
@@ -225,7 +227,12 @@ def agent[**P, R](
     delegable_agents = declared_agents(delegates_to, "delegates_to")
     if function is not None:
         return _wrap_agent(
-            function, required, description, scope, callable_agents, delegable_agents
+            function,
+            required,
+            description,
+            scope,
+            calls_agents=callable_agents,
+            delegates_to=delegable_agents,
         )
     return functools.partial(
         _wrap_agent,
@@ -307,6 +314,7 @@ def _wrap_block[**P, R](
     grants: tuple[str, ...],
     role: str | None,
     description: str | None,
+    *,
     calls: frozenset[Route] | None = None,
     settings: Iterable[Setting[Any]] = (),
 ) -> ContextFunction[P, R]:
@@ -322,9 +330,8 @@ def _wrap_block[**P, R](
         profile = _from_profile(ctx, declared, kwargs, none_by_default) if declared else None
         attributes = role_attributes if profile is None else {**role_attributes, "profile": profile}
         operation_id = new_id()
-        scoped = ctx.scoped(operation_id, node_id=node_id)._within(calls)
         annotations: dict[str, str] = {}
-        scoped._annotations = annotations
+        scoped = ctx.scoped(operation_id, node_id=node_id)._within(calls)._collecting(annotations)
         unit = {
             "operation_id": operation_id,
             "parent_operation_id": ctx.scope_operation_id,
@@ -392,7 +399,7 @@ def block[**P, R](
     scope = _call_scope(calls)
     declared = tuple(settings)
     if function is not None:
-        return _wrap_block(function, granted, role, description, scope, declared)
+        return _wrap_block(function, granted, role, description, calls=scope, settings=declared)
     return functools.partial(
         _wrap_block,
         grants=granted,
@@ -489,9 +496,21 @@ class Registered[**P, R]:
             ),
         )
 
-    async def __call__(
-        self, ctx: Context, effect_id: str, /, *args: P.args, **kwargs: P.kwargs
+    async def __call__(self, ctx: Context, /, *args: P.args, **kwargs: P.kwargs) -> R:
+        """Run the tool once under the id its declared key gives."""
+        return await self.dispatch(ctx, args, kwargs)
+
+    async def dispatch(
+        self,
+        ctx: Context,
+        args: tuple[Any, ...],
+        kwargs: Mapping[str, Any],
+        *,
+        effect_id: str | None = None,
     ) -> R:
+        """Run the tool once under ``effect_id``, or under the id its declared key gives."""
+        if effect_id is None:
+            effect_id = tool_effect_id(ctx, self, args, kwargs, module=MODULE)
         bound = self._signature.bind(*args, **kwargs)
         bound.apply_defaults()
         _, resource, action = self.route
@@ -635,8 +654,8 @@ class FunctionVerifier:
         dimension: str,
         verifier_id: str,
         version: str,
-        description: str | None = None,
         *,
+        description: str | None = None,
         mediated: bool | None = None,
         needs_evidence: bool = False,
         uses_evidence: bool = True,
@@ -650,7 +669,7 @@ class FunctionVerifier:
         self.verifier_id = verifier_id
         self.verifier_version = version
         self.dimension_id = dimension
-        self.mediated = is_mediated(function, mediated)
+        self.mediated = is_mediated(function, declared=mediated)
         self.needs_evidence = needs_evidence
         self.uses_evidence = uses_evidence
         self._function = function
@@ -700,7 +719,7 @@ def verifier(
             dimension,
             verifier_id or function.__name__,
             version,
-            description,
+            description=description,
             mediated=mediated,
             needs_evidence=needs_evidence,
             uses_evidence=uses_evidence,

@@ -525,12 +525,21 @@ class Recorder:
             try:
                 response = await adapter(content, operation)
             except Exception as error:
-                self._settle(call_id, content, None, self._failure(error), identity, reservation)
+                self._settle(
+                    call_id,
+                    content,
+                    None,
+                    self._failure(error),
+                    identity=identity,
+                    reservation=reservation,
+                )
                 raise
             except BaseException:
                 self._vault.release(reservation)
                 raise
-            self._settle(call_id, content, response, None, identity, reservation)
+            self._settle(
+                call_id, content, response, None, identity=identity, reservation=reservation
+            )
             return response
 
         return call
@@ -551,12 +560,15 @@ class Recorder:
         request: bytes,
         response: bytes | None,
         error: str | None,
+        *,
         identity: tuple[RouteKey, str, int],
         reservation: int,
     ) -> None:
         """The call already ran, so a recording failure is kept in ``unrecorded``, never raised."""
         try:
-            self._keep(call_id, request, response, error, identity, reservation)
+            self._keep(
+                call_id, request, response, error, identity=identity, reservation=reservation
+            )
         except Exception as failure:  # noqa: BLE001 -- raising would report a call that ran as failed
             self._unrecorded.append((call_id, failure))
             logging.getLogger(__name__).warning(
@@ -572,6 +584,7 @@ class Recorder:
         request: bytes,
         response: bytes | None,
         error: str | None,
+        *,
         identity: tuple[RouteKey, str, int],
         reservation: int,
     ) -> None:

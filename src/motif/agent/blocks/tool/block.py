@@ -9,7 +9,7 @@ from motif.agent.blocks.tool.service import (
     is_offerable,
     require_depth_below_limit,
 )
-from motif.agent.sdk import Context, block
+from motif.agent.sdk import Context, Registered, block
 
 MODULE = "blocks/tool/block.py"
 
@@ -25,13 +25,13 @@ async def dispatch(
     arguments: Mapping[str, Any],
     effect_id: str | None = None,
 ) -> Any:
-    """``effect_id`` is required for a registered tool and refused for a block or agent."""
+    """A registered tool runs under its declared key unless ``effect_id`` is given."""
     if not all(is_offerable(offered) for offered in tools.values()):
         raise ValueError(f"{MODULE}: tools: every value must be a registered tool, agent or block")
     chosen = dispatchable(tools, name, ctx, arguments)
     key = checked_effect_id(MODULE, chosen, effect_id)
-    if key is not None:
-        return await chosen(ctx, key, **arguments)
+    if isinstance(chosen, Registered):
+        return await chosen.dispatch(ctx, (), arguments, effect_id=key)
     depth = _dispatch_depth.get()
     require_depth_below_limit(depth)
     token = _dispatch_depth.set(depth + 1)

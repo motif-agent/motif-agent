@@ -48,13 +48,13 @@ async def pay(ref: str) -> dict[str, str]:
     return {"paid": ref}
 
 
-@register("mail", "send", key="ref")
+@register("mail", "send", key_scope="run", key="ref")
 async def send(ref: str) -> dict[str, str]:
     calls.append(f"mail:{ref}")
     return {"sent": ref}
 
 
-@register("bank", "charge", key="ref")
+@register("bank", "charge", key_scope="run", key="ref")
 async def charge(ref: str) -> dict[str, str]:
     calls.append(f"charge:{ref}")
     return {"charged": ref}

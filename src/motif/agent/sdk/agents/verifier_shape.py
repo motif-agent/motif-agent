@@ -27,7 +27,7 @@ def _positional_count(function: Callable[..., Any]) -> tuple[int, bool]:
     return count, variadic
 
 
-def is_mediated(function: Callable[..., Any], declared: bool | None) -> bool:
+def is_mediated(function: Callable[..., Any], *, declared: bool | None) -> bool:
     count, variadic = _positional_count(function)
     name = _name(function)
     if declared is not None:

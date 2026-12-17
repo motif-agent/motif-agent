@@ -36,7 +36,7 @@ PR을 열기 전에 `make quality`를 실행합니다. 팩을 바꿨다면 `uv r
 | C3 | 공개 API와 영속 데이터의 호환성을 지킵니다. | 공개 API 스냅샷 [CI], 이전 버전 데이터 fixture [CI] | 3, 4 |
 | C4 | 실패·취소·시간 초과·상한 도달은 정해진 뜻을 가집니다. | 오류 계약과 상태 테스트 | 5, 6, 7 |
 | D1 | 핵심 불변조건은 실행되는 테스트로 지킵니다. | pytest, 속성 기반·상태 모델 테스트 | 11 |
-| D2 | 새 변경은 기존 예외에 기대어 위반을 늘리지 못합니다. | 줄 단위 `noqa`와 사유 [CI], 파일별 기준선의 위반 개수 [CI], 쓰이지 않는 예외 보고 [CI] | 10, 14.2 |
+| D2 | 새 변경은 기존 예외에 기대어 위반을 늘리지 못합니다. | 줄 단위 `noqa`와 사유 [CI], 쓰이지 않는 예외 보고 [CI] | 10, 14.2 |
 | D3 | 새 의존성·추상화·설정은 실제 요구와 유지 비용에 근거합니다. | 의존성 기준 [CI], ADR, 리뷰 | 4, 8 |
 | D4 | 변경으로 쓰이지 않게 된 코드·설정·검사·문서는 같은 변경에서 지웁니다. | vulture·`RUF100` [CI], 쓰이지 않는 예외 보고 [CI] | 10 |
 
@@ -83,10 +83,10 @@ PR을 열기 전에 `make quality`를 실행합니다. 팩을 바꿨다면 `uv r
 
 README의 빠른 시작(`Runtime.development` → `runtime.run` → `ctx.model` → `ctx.release` → `aclose`)이 거치는 객체와 상태입니다. 경로는 `src/motif/agent/` 기준이고, 이름으로 찾습니다(줄 번호는 적지 않습니다).
 
-1. **조립** `sdk/execution/runtime.py`의 `Runtime.development`가 `SecurityConfig.development()`, `quote.in_source`를 요구하는 정책 층, 개발용 모델 어댑터를 만들고 `Runtime.local`을 부릅니다. `local`은 이 순서로 만듭니다: `AuditEmitter` → `SecurityAssembly`(`sdk/security/config.py`, `MOTIF_ENV=production`이면 개발 자세를 거부) → 영수증 발급자 → 레이블 서비스와 `LabelTracker` → `Kernel`(어댑터, `assembly.rules()`, 가드) → `assembly.bind(kernel)` → `Runtime`(`ReleaseGate`, `ManagedEffect`, `RunAdmission`). 도구 경로가 없으면 효과 저널은 `ClosedEffectJournal`입니다.
+1. **조립** `sdk/execution/runtime.py`의 `Runtime.development`가 `SecurityConfig.development()`, `quote.in_source`를 요구하는 정책 층, 개발용 모델 어댑터를 만들고 `Runtime.local`을 부릅니다. `local`은 먼저 `resolve_local_settings`(`sdk/execution/wiring.py`)로 기본값과 검사를 끝낸 뒤 이 순서로 만듭니다: `AuditEmitter` → `SecurityAssembly`(`sdk/security/config.py`, `MOTIF_ENV=production`이면 개발 자세를 거부) → 영수증 발급자 → `assemble_mediation`이 만드는 레이블 서비스, `LabelTracker`, `Kernel`(어댑터, `assembly.rules()`, 가드) → `assembly.bind(kernel)` → `RuntimeParts`로 `Runtime`(`ReleaseGate`, `ManagedEffect`, `RunAdmission`). 실행이 소유하는 상태(신원, 수명, 공개 판단 이력, 위임)는 `RunScope`(`sdk/execution/scopes.py`) 하나에 있고 파생 컨텍스트가 모두 공유합니다. 도구 경로가 없으면 효과 저널은 `ClosedEffectJournal`입니다.
 2. **실행 시작** `runtime.run`이 `_claim_run`으로 principal과 저널을 확인하고, `RunAdmission.admit`과 `OpenRuns.admit`(`core/runs/run_identity.py`)이 `RunIdentity`를 냅니다. `Context`가 만들어지고 `RunLifecycle`(`core/runs/run_lifecycle.py`)은 `ACTIVE`입니다. `_open_run`이 감사 이벤트 `RUN_STARTED`를 쓴 뒤에야 컨텍스트 변수가 설정됩니다.
 3. **연산** `ctx.model`은 `invoke`로 갑니다. `@leased`가 실행의 임대를 하나 잡고, `Operation`을 만든 뒤 `kernel.authorize`(`core/mediation/kernel.py`)가 경로, 규칙, 실행이 열려 있는지를 보고 `Permit`을 냅니다. `kernel.execute`가 실행 가드를 거쳐 어댑터를 부르고, 컨텍스트가 `OPERATION_COMPLETED`(또는 `OPERATION_DENIED`·`OPERATION_FAILED`)를 씁니다.
-4. **공개 판단** `ctx.release`가 영수증이 없는 검증기를 돌려 `VERIFICATION_COMPLETED`를 쓰고, 영수증을 봉인해 `ReleaseGate.release_sealed`(`core/assurance/release.py`)에 넘깁니다. 결과는 `RELEASE_DECIDED`로 남고 `last_release`에 저장됩니다.
+4. **공개 판단** `ctx.release`가 `judge_release`(`sdk/execution/receipts.py`)로 영수증이 없는 검증기를 돌려 `VERIFICATION_COMPLETED`를 쓰고, 영수증을 봉인해 `ReleaseGate.release_sealed`(`core/assurance/release.py`)에 넘깁니다. 결과는 `RELEASE_DECIDED`로 남고 `last_release`에 저장됩니다.
 5. **종료** `async with`를 나가면 `_finish`가 `CLOSING`으로 바꾸고 남은 임대를 기다린 뒤 `RUN_COMPLETED`(마지막 공개 판단의 결정) 또는 `RUN_FAILED`를 씁니다. 그다음 `CLOSED`가 되고 `OpenRuns.retire`를 부릅니다. 감사 기록이 실패하면 `SUSPENDED`가 되고 `OpenRuns.suspend`를 부릅니다. 마지막으로 실행 자원을 닫고 `RunAdmission.release`를 부릅니다.
 6. **정리** `runtime.aclose`가 감사 발행기와 저널을 닫습니다.
 
@@ -249,8 +249,8 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - 처리 대상은 위치 인자로, 옵션은 키워드 전용 인자(`*` 뒤)로 받습니다.
   - 기본값이 있는 인자는 키워드 전용입니다. 팩은 [CI] `MOT101`, 코어는 리뷰로 봅니다(bool은 `FBT002`가 코어에도 적용).
-  - bool 인자는 키워드 전용입니다 [CI] `FBT001`·`FBT002`. 코어의 `FBT001`은 `pyproject.toml`의 파일별 기준선까지만 허용합니다.
-  - 위치 인자는 `ctx`를 포함해 4개 이하입니다 [CI] `PLR0917`(코어는 파일별 기준선).
+  - bool 인자는 키워드 전용입니다 [CI] `FBT001`·`FBT002`.
+  - 위치 인자는 `ctx`를 포함해 4개 이하입니다 [CI] `PLR0917`.
   - 인자는 모두 6개 이하가 기준이고 팩은 [CI] `PLR0913`이 봅니다. 외부 API의 요청 구조를 그대로 옮기는 integration 어댑터(`encode`, `fetch`)는 `# noqa: PLR0913 -- 사유`로 넘길 수 있습니다. 코어의 조립 함수(`Runtime.local` 등)는 리뷰로 봅니다.
   - 인자를 줄이려고 설정 객체를 만들지 않습니다. 함께 바뀌고 함께 검사되는 값만 하나로 묶습니다. 서로 관련 없는 인자를 객체 하나에 넣어도 복잡성은 그대로입니다.
 - 위치 전용 `/`는 함수를 받는 데코레이터와 래퍼(`ctx.delegate`, `run`/`arun`)에만 씁니다.
@@ -610,7 +610,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 
 | CI 작업(`.github/workflows/ci.yml`) | 언제 | 하는 일 |
 |---|---|---|
-| `checks` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `uv lock --check`(`uv.lock`이 `pyproject.toml`과 맞는지), `uv sync --frozen` 후 `make quality`. 전체 이력을 받고 `MOTIF_RUFF_BASELINE_BASE=origin/main`을 두어 ruff 기준선을 `main`과 비교합니다(14.2절) |
+| `checks` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `uv lock --check`(`uv.lock`이 `pyproject.toml`과 맞는지), `uv sync --frozen` 후 `make quality`. |
 | `wording` | PR만 | PR의 커밋 메시지(`origin/<base>..HEAD`)와 PR 제목·설명에 `check_wording.py` |
 | `postgres` | 모든 PR, `main` push | Postgres 16 서비스에서 `test_ext_effects_postgres_live.py`, `test_ext_journal_contract_postgres.py`(Python 3.12, 3.13, 3.14) |
 | `audit` | 모든 PR, `main` push | `uv export`로 잠긴 서드파티 의존성 전체(모든 extra와 그룹)를 뽑아 `pip-audit --strict`로 알려진 취약점을 검사. 우리 저장소의 `motif-viewer`(git 소스)는 버전으로 조회할 수 없어 뺍니다 |
@@ -643,13 +643,13 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `C90` | 순환 복잡도 10 이하 | ○ | ○ | - | - |
 | `PLR0912` | 분기 12개 이하 | ○ | ○ | - | - |
 | `PLR0913` | 인자 6개 이하 | - | ○ | - | - |
-| `PLR0917` | 위치 인자 4개 이하 | 기준선 | ○ | - | - |
-| `FBT001` | bool 위치 인자 금지 | 기준선 | ○ | - | - |
+| `PLR0917` | 위치 인자 4개 이하 | ○ | ○ | - | - |
+| `FBT001` | bool 위치 인자 금지 | ○ | ○ | - | - |
 | `FBT002` | bool 기본값 위치 인자 금지 | ○ | ○ | - | - |
 | `PLC2401`, `PLC2403` | ASCII 이름, ASCII import 이름 | ○ | ○ | ○ | ○ |
 | `RUF100` | 쓰이지 않는 `noqa` 금지 | ○ | ○ | 팩 tests만 ○ | - |
 
-- **기준선**: 코어의 `PLR0917`, `FBT001`은 지금 위반이 있는 파일(`pyproject.toml`의 `per-file-ignores` 목록)에만 파일 단위 예외를 두고, 새 파일에는 바로 적용합니다. 파일 단위 예외에 새 위반이 묻히지 않도록 파일·규칙마다 위반 개수를 `tests/project/ruff_baseline.json`에 적어 둡니다. `tests/project/test_project_ruff_baseline.py`는 개수가 늘면 실패하고(D2), 줄어도 실패해 기록을 낮추게 합니다(`MOTIF_UPDATE_RUFF_BASELINE=1`로 다시 적고, 0이 된 파일은 `per-file-ignores`에서 지웁니다). 목록의 파일과 기록의 파일이 다르면 역시 실패합니다. 기준선은 줄어들기만 합니다. `MOTIF_RUFF_BASELINE_BASE`에 리비전(CI는 `origin/main`)을 주면 그 리비전의 `ruff_baseline.json`에 없는 파일·규칙 쌍이 기록에 생길 때 실패합니다. 변수가 없으면 이 비교는 건너뜁니다. `PLR0913`(인자 6개)은 코어의 조립 함수(`Runtime.local` 등)가 키워드 인자를 많이 받는 설계라 팩에만 적용합니다.
+- `PLR0913`(인자 6개)은 코어의 조립 함수(`Runtime.local` 등)가 키워드 인자를 많이 받는 설계라 팩에만 적용합니다.
 - `print`를 쓸 수 있는 코어 파일: `cli/commands.py`, `app/application.py`, `app/trace.py`, `core/runs/forking.py`.
 - `external = ["MOT"]`: `check_shape`의 `# noqa: MOTnnn`을 ruff가 모르는 코드로 보고하지 않습니다.
 
@@ -825,6 +825,7 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 |---|---|
 | `test_project_public_surface.py` | `__all__`이 있는 코어의 Public·Extension 모듈과 모든 팩 모듈의 공개 이름, 인자 이름·종류·기본값 유무, 팩의 도구·블록·검사·agent, Profile 설정이 이름공간별 스냅샷(`motif.agent`는 `tests/project/public_surface.json`, `motif.packs`는 `packs/_shared/tests/public_surface.json`)과 같음. `packs/`가 없으면 코어만 봄. 새 모듈이나 바뀐 이름은 실패. `MOTIF_UPDATE_PUBLIC_SURFACE=1`로 갱신 |
 | `test_project_packaging.py` | `py.typed`가 있음. `motif/`·`motif/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩 목록이 정해진 그룹·이름 목록과 같음. 루트 wheel의 `packages`가 `src/motif`와 모든 팩의 `src/motif`, `dev-mode-dirs`가 그 부모 폴더, sdist의 `only-include`가 `packs/_shared`와 모든 팩 폴더를 담음. `mypy_path`에 모든 팩의 `src`. 팩 폴더의 `pyproject.toml`은 `[tool.pytest.ini_options]`와 `[tool.motif]`(`shared`, `packs`)만 두고 `LICENSE`가 없으며, README와 `__init__.py`, `py.typed`, 테스트를 가짐. 코어는 팩마다 그 팩 이름의 extra를 두고, 그 요구 사항은 모두 `이름>=하한,<상한` 꼴이며(URL·경로 없음), 아래층 팩 extra를 포함하며, `all`은 그 합집합이고 dev 그룹에도 있음. entry point `motif.packs`는 모든 팩. uv workspace가 없고 uv source는 `motif-viewer`뿐. 런타임 의존성은 `motif-viewer>=0.2,<0.3`뿐, 모든 코어의 `pip install '` 설치 안내가 모두 `pip install 'motif-agent[`를 담음(`INSTALL_HINT`의 나머지 문장은 리뷰로 봄) |
+| `test_project_context_state.py` | `Context`의 상태 필드(`_STATE_LIFETIMES`의 이름)를 `sdk/execution/context.py`와 `sdk/execution/_internals.py` 밖에서 읽거나 쓰지 않음. 다른 모듈은 `runtime_of`, `run_scope_of`, `invocation_of`, `decides_in_call`, `receipts_of`, `agent_node_of`로 읽음 |
 | `test_project_data_compatibility.py` | 0.1.1의 효과 저널과 감사 로그(`fixtures/v0_1_1/`)를 지금 버전이 읽고, 복구하고, 이어 씀 |
 | `test_project_quick_start.py` | README 두 개의 Quick Start가 실행되고 바로 아래 출력과 같은 내용을 출력함. 두 언어의 코드가 같음 |
 | `test_project_guide_examples.py` | `guide/generator/snippets`의 예제가 영어·한국어 가이드에 `python <파일>` 바로 아래 적힌 출력과 같은 내용을 출력함. 두 언어에 적힌 출력이 같음 |
@@ -834,7 +835,6 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 | `test_project_docs_packs.py` | `docs/packs*.md`의 이름이 모두 있고, 주석에 적은 값 15개가 실제 결과와 같음. 두 언어의 코드가 같음 |
 | `test_project_bench_recipes.py` | 레시피가 그 블록을 직접 쓴 코드와 같은 호출을 함. `json_value`의 dataclass 필드 캐시가 `MAX_CACHED_CLASSES`를 넘지 않음 |
 | `test_project_bench_verification.py` | 두 검증 벤치마크의 `failures()`가 잘못 공개·차단, 남은 작업만 실패로 보고 속도는 보지 않음 |
-| `test_project_ruff_baseline.py` | 코어의 `PLR0917`·`FBT001` 기준선 파일마다 위반 개수가 `ruff_baseline.json`과 정확히 같음(늘면 기존 예외 편승, 줄면 기록 갱신). 기록과 `per-file-ignores` 목록의 파일이 같음. `MOTIF_RUFF_BASELINE_BASE`가 있으면 그 리비전의 기록에 없는 파일·규칙 쌍이 없음 |
 | `test_project_rule_tables.py` | 14.4–14.11절의 규칙표가 각 검사 스크립트의 `--table` 출력과 같고 규칙 코드가 겹치지 않음. 14.2절 ruff 표가 `select`의 규칙을 모두 담고, 범위 칸이 `per-file-ignores`와 맞으며, `ignore`의 규칙과 `print`를 쓸 수 있는 코어 파일을 적음 |
 | `test_project_eval_recipes.py` | 평가 도구가 기준 답에 만점, 침묵하는 모델에 0점을 줌 |
 | `test_project_check_*.py`, `test_project_set_version.py`, `test_project_new_pack.py`, `test_project_test_pack.py` | 각 검사 스크립트의 규칙과, 저장소 자체가 모든 검사를 통과함 |

@@ -161,7 +161,7 @@ def test_record_exchange_withholds_text_that_is_not_utf8() -> None:
     provider, exporter = memory()
     bridge = OtelBridge(provider, capture_bodies=True, record_calls=True)
     bridge.link("run", "op", None)
-    bridge.record_exchange("run", "op", b"\xffJohn\xfe", b'{"a": 1}', None)
+    bridge.record_exchange("run", "op", b"\xffJohn\xfe", b'{"a": 1}', failure=None)
     bridge.observe(_event("run.started"))
     bridge.observe(_event("run.completed"))
     recorded = every_attribute(exporter)
@@ -298,7 +298,7 @@ def test_a_bridge_records_no_bodies_unless_capture_is_turned_on() -> None:
     bridge.link("run", "op", None)
     with bridge.activate("run", "op"):
         step("John")
-    bridge.record_exchange("run", "op", b'{"q": "John"}', b'{"a": "John"}', None)
+    bridge.record_exchange("run", "op", b'{"q": "John"}', b'{"a": "John"}', failure=None)
     bridge.observe(_event("run.started"))
     bridge.observe(_event("run.completed"))
     recorded = every_attribute(exporter)
@@ -333,7 +333,7 @@ def test_credential_named_values_are_withheld_before_the_caller_redaction() -> N
             },
         )
     request = json.dumps({"body": {"refresh_token": "rt-1", "prompt": "hi"}}).encode()
-    bridge.record_exchange("run", "op", request, None, None)
+    bridge.record_exchange("run", "op", request, None, failure=None)
     bridge.observe(_event("run.started"))
     bridge.observe(_event("run.completed"))
     recorded = every_attribute(exporter)

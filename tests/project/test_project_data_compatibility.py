@@ -18,7 +18,7 @@ def copied(name: str, directory: Path) -> Path:
     return target
 
 
-def test_a_journal_written_by_0_1_1_opens_and_its_open_effects_are_recovered(
+async def test_a_journal_written_by_0_1_1_opens_and_its_open_effects_are_recovered(
     tmp_path: Path,
 ) -> None:
     path = copied("journal.log", tmp_path)
@@ -29,7 +29,9 @@ def test_a_journal_written_by_0_1_1_opens_and_its_open_effects_are_recovered(
         EffectState.AUTHORIZED,
         EffectState.DISPATCHED,
     )
-    assert ManagedEffect(NO_KERNEL, journal, {}).recover() == {"inflight": EffectState.UNKNOWN}
+    assert await ManagedEffect(NO_KERNEL, journal, {}).arecover() == {
+        "inflight": EffectState.UNKNOWN
+    }
     journal.close()
     reopened = FileEffectJournal(path)
     assert reopened.state_of("inflight") is EffectState.UNKNOWN

@@ -1,9 +1,15 @@
+import asyncio
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from motif.agent.core.assurance.receipt import Receipt
-from motif.agent.core.assurance.release import ReleaseResult
+from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
+from motif.agent.core.digest import digest_of_bytes
+from motif.agent.core.effects.ids import EffectIds
+from motif.agent.core.mediation.principal import PrincipalContext
+from motif.agent.core.runs.run_identity import RunIdentity
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.execution.lifecycle import RunLifecycle
 
 MODULE = "sdk/execution/scopes.py"
 
@@ -35,7 +41,7 @@ class ReleaseHistoryFull(SdkError): ...
 
 
 class ReleaseLedger:
-    """What one run or agent call decided in ``ctx.release``: released digests, withheld results."""
+    """What one run or agent call decided in ``ctx.release``, and the latest decision."""
 
     # Why: nothing is dropped while the scope lives, so an agent can return any result its scope
     # decided. A repeated release adds nothing and an equal withheld result is the one already
@@ -45,6 +51,7 @@ class ReleaseLedger:
         self._limit = limit
         self._released: set[str] = set()
         self._withheld: dict[ReleaseResult, ReleaseResult] = {}
+        self.last: ReleaseResult | None = None
 
     def __len__(self) -> int:
         return len(self._released) + len(self._withheld)
@@ -70,10 +77,15 @@ class ReleaseLedger:
     def has_withheld(self, result: ReleaseResult) -> bool:
         return self._withheld.get(result) is result
 
+    def decided(self, result: ReleaseResult) -> bool:
+        """Whether this scope released the result's content, or withheld this very result."""
+        if result.decision is not ReleaseDecision.RELEASE:
+            return result.content is None and self.has_withheld(result)
+        return result.content is not None and self.has_released(digest_of_bytes(result.content))
+
 
 @dataclass
 class InvocationScope:
-    last_release: ReleaseResult | None = None
     stack: tuple[str, ...] = ()
     calls_agents: frozenset[str] | None = None
     delegates_to: frozenset[str] | None = None
@@ -84,11 +96,60 @@ class InvocationScope:
     releases: ReleaseLedger = field(default_factory=ReleaseLedger)
 
 
+@dataclass
+class Delegations:
+    """How deep one run sits in a delegation chain and how many child run ids it issued."""
+
+    depth: int = 0
+    issued: int = 0
+
+    def next_child_number(self) -> int:
+        self.issued += 1
+        return self.issued
+
+    def nest_under(self, parent: "Delegations") -> None:
+        self.depth = parent.depth + 1
+
+
+@dataclass
+class RunAudit:
+    started: bool = False
+    opening: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+class RunScope:
+    """The state one run owns; every context derived within the run shares this one object."""
+
+    def __init__(
+        self,
+        identity: RunIdentity,
+        principal: PrincipalContext,
+        *,
+        max_release_records: int = DEFAULT_MAX_RELEASE_RECORDS,
+    ) -> None:
+        self.identity = identity
+        self.principal = principal
+        self.entry: str | None = None
+        self.audit = RunAudit()
+        self.lifecycle = RunLifecycle(identity.external.external_id)
+        self.effect_ids: dict[str, EffectIds] = {}
+        self.releases = ReleaseLedger(max_release_records)
+        self.delegations = Delegations()
+        self.effects_reached: set[str] = set()
+
+    @property
+    def key(self) -> str:
+        return self.identity.key
+
+
 __all__ = [
     "AGENT_UNIT_ATTRIBUTES",
     "DEFAULT_MAX_RELEASE_RECORDS",
+    "Delegations",
     "InvocationScope",
     "ReceiptShelf",
     "ReleaseHistoryFull",
     "ReleaseLedger",
+    "RunAudit",
+    "RunScope",
 ]

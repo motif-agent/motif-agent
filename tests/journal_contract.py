@@ -69,6 +69,7 @@ class FaultyJournal:
     def __init__(self, inner: EffectJournal) -> None:
         self.inner = inner
         self.process_local = getattr(inner, "process_local", False) is True
+        self.durable = inner.durable
         self.armed: list[EffectState] = []
 
     def arm(self, *states: EffectState) -> None:
@@ -205,14 +206,12 @@ MODEL_EXAMPLES = 25
 MODEL_STEPS = 30
 
 
-def _cases() -> list[tuple[str, Behaviour, Any, bool]]:
+def _cases() -> list[tuple[str, Behaviour, Any]]:
     cases = []
-    for phase, behaviour, fault, sync in itertools.product(
-        PHASES, Behaviour, FAULT_POINTS, (True, False)
-    ):
+    for phase, behaviour, fault in itertools.product(PHASES, Behaviour, FAULT_POINTS):
         if phase != "first" and fault is S.INTENT_RECORDED:
             continue
-        cases.append((phase, behaviour, fault, sync))
+        cases.append((phase, behaviour, fault))
     return cases
 
 
@@ -290,7 +289,6 @@ class JournalContract:
         harness.expire()
         assert set(journal.unfinished()) == {"u-intent", "u-auth", "u-sent"}
 
-    @pytest.mark.parametrize("asynchronous", [False, True], ids=["recover", "arecover"])
     @pytest.mark.parametrize(
         ("prefix", "closed", "certainty"),
         [
@@ -313,16 +311,13 @@ class JournalContract:
     async def test_recovery_closes_an_open_record_from_its_history(
         self,
         harness: JournalHarness,
-        asynchronous: bool,
         prefix: tuple[EffectState, ...],
         closed: EffectState,
         certainty: EffectCertainty,
     ) -> None:
         recorded(harness.journal, "r1", *prefix)
         harness.expire()
-        effects = rig(harness.journal).effects
-        recovered = await effects.arecover() if asynchronous else effects.recover()
-        assert recovered == {"r1": closed}
+        assert await rig(harness.journal).effects.arecover() == {"r1": closed}
         history = harness.journal.history("r1")
         assert history[: len(prefix) + 1] == (S.INTENT_RECORDED, *prefix)
         assert history[-1] is closed
@@ -448,14 +443,13 @@ class JournalContract:
         assert await subject.effects.reconcile("l1", not_applied) is S.FAILED
         assert certainty_of(harness.journal.history("l1")) is EffectCertainty.FAILED
 
-    @pytest.mark.parametrize(("phase", "behaviour", "fault", "sync"), _cases())
+    @pytest.mark.parametrize(("phase", "behaviour", "fault"), _cases())
     async def test_fault_matrix(
         self,
         harness: JournalHarness,
         phase: str,
         behaviour: Behaviour,
         fault: Any,
-        sync: bool,
     ) -> None:
         subject = rig(harness.journal)
         refusals: list[bool] = []
@@ -504,11 +498,7 @@ class JournalContract:
             if behaviour is not Behaviour.APPLIED and fault != "settle":
                 assert outcome.cause is not None
         harness.expire()
-        effects = subject.effects
-        if sync:
-            effects.recover()
-        else:
-            await effects.arecover()
+        await subject.effects.arecover()
         if expected is None:
             assert harness.journal.state_of("e1") is None
             history: tuple[EffectState, ...] = ()

@@ -121,7 +121,7 @@ async def test_a_cancelled_tool_call_is_audited_and_left_unknown() -> None:
     runtime = Runtime.development(registered=[slow], observers=[events])
     async with runtime.run("run-1") as ctx:
         with pytest.raises(TimeoutError):
-            await asyncio.wait_for(slow(ctx, "e1", to="x"), 0.05)
+            await asyncio.wait_for(ctx.tool(slow, to="x", effect_id="e1"), 0.05)
     assert runtime.effects.journal.state_of("e1") is EffectState.UNKNOWN
     failed = [e for e in events.events if e.event_type.value == "operation.failed"]
     assert [e.reason_code for e in failed] == ["cancelled"]
@@ -185,7 +185,7 @@ async def test_a_resume_that_lost_a_confirmed_result_needs_review_not_a_rerun() 
         return {"charged": amount}
 
     async def pay_agent(ctx: Context) -> Any:
-        return await charge(ctx, "c1", amount=5)
+        return await ctx.tool(charge, amount=5, effect_id="c1")
 
     journal = InMemoryJournal()
     store = CrashingStore()
@@ -208,7 +208,7 @@ async def test_a_resume_that_lost_a_confirmed_result_needs_review_not_a_rerun() 
         )
     store.crash = False
     backend = JournaledBackend(runtime(), agents, journal=journal, store=store)
-    backend.recover_interrupted()
+    await backend.arecover_interrupted()
     result = await backend.resume("run-1")
     assert result.status is ExecutionStatus.REVIEW_REQUIRED
     assert charged == [5]
@@ -219,7 +219,7 @@ async def test_a_relabelled_failure_cannot_be_superseded() -> None:
 
     from motif.agent.core.assurance.receipt import ReceiptRecordRefused
     from motif.agent.core.digest import snapshot_of
-    from motif.agent.sdk.execution.context import _MediatedVerificationCalls
+    from motif.agent.sdk.execution.receipts import MediatedVerificationCalls
 
     calls = {"count": 0}
 
@@ -236,14 +236,14 @@ async def test_a_relabelled_failure_cannot_be_superseded() -> None:
     async with runtime.run("run-1") as ctx:
         subject = snapshot_of({"a": 1})
         (check,) = runtime.verifiers_for("q.safe")
-        mediated = _MediatedVerificationCalls(ctx)
-        failed = await runtime.issue_receipt(check, mediated, subject, run_id=ctx._run_id)
-        passed = await runtime.issue_receipt(check, mediated, subject, run_id=ctx._run_id)
+        mediated = MediatedVerificationCalls(ctx)
+        failed = await runtime.issue_receipt(check, mediated, subject, run_id=ctx._run.key)
+        passed = await runtime.issue_receipt(check, mediated, subject, run_id=ctx._run.key)
         relabelled = dataclasses.replace(failed, verdict=Verdict.UNKNOWN)
         with pytest.raises(ReceiptRecordRefused, match="not_genuine"):
-            runtime.supersede_receipt(ctx._run_id, relabelled, passed)
+            runtime.supersede_receipt(ctx._run.key, relabelled, passed)
         with pytest.raises(ReceiptRecordRefused, match="still_standing"):
-            runtime.supersede_receipt(ctx._run_id, failed, passed)
+            runtime.supersede_receipt(ctx._run.key, failed, passed)
 
 
 async def test_verifying_the_same_unknown_twice_under_a_frozen_clock_is_not_an_error() -> None:

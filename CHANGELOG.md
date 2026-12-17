@@ -6,6 +6,25 @@
 
 ### 호환되지 않는 변경
 
+- 직접 만든 효과 저널은 `durable = True` 또는 `False`를 선언해야 합니다. 선언하지 않은 저널은 런타임을 만들 때 `SecurityConfigurationError`(`effect_journal: ... must declare durable`)입니다. 전에는 선언이 없으면 재시작해도 남는 저널로 보았습니다. `is_volatile`도 `durable = True`가 아니면 휘발성으로 봅니다.
+- 동기 복구 API를 없앴습니다. `ManagedEffect.recover`는 `await ManagedEffect.arecover()`(또는 `await runtime.recover_effects()`), `JournaledBackend.recover_interrupted`는 `await JournaledBackend.arecover_interrupted()`로 바꿉니다. 동기 경로가 비동기 감사 싱크를 거부할 때 쓰던 `AuditAsyncRequired`(`motif.agent.sdk`)와 `AsyncHookRefused`(`motif.agent.core.effects.errors`)도 없앴습니다. `AuditEmitter`는 동기 `emit`·`authorization_guard`·`approval_consumed`·`effect_transitioned` 없이 `aemit`과 `a`로 시작하는 훅만 가지며, 동기 싱크에도 같은 훅을 씁니다.
+- `allow_volatile_effect_journal`은 SECURE에서만 필요합니다. `SecurityConfig.development()`는 이 값을 켜지 않고, DEVELOPMENT는 메모리 저널을 면제 없이 받습니다. 면제를 켠 채 영속 저널을 넘기면 어느 자세에서든 `allow_volatile_effect_journal: contradicts the durable journal`입니다. `ClosedEffectJournal`은 `durable = False`를 선언합니다.
+- `App.development()`의 `MOTIF_ENV=production` 거부와 `App.secure()`의 메모리 저널 거부는 SDK 검사(`validate_settings`)가 냅니다. 예외는 `PostureRefused`가 아니라 `SecurityConfigurationError`이고 메시지는 `Runtime`과 같습니다. `validate_settings`는 키워드 전용 `journal=`을 받아 저널 검사도 앱 생성 시점에 합니다.
+- `motif.agent.core.effects.effect_ids_for`를 없앴습니다. 실행이 이름별 effect id 순서를 직접 가지며 `ctx.effect_ids(label)`로 받습니다. `MediatedContext`를 직접 구현한 컨텍스트는 `effect_ids(label) -> EffectIds`를 더해야 합니다. 전에는 모듈 전역 표가 컨텍스트 속성을 getattr로 읽어 순서를 찾았습니다.
+- `AuditEmitter.asynchronous`를 없앴습니다. 싱크 종류에 따라 갈리는 경로가 남아 있지 않습니다. 실행 종료 기록은 싱크와 관계없이 취소되어도 끝까지 쓴 뒤 취소를 전달합니다(전에는 비동기 싱크만).
+- `AuditEmitter.set_policy_version`은 변경을 대기열에 넣기만 합니다. 동기 싱크도 `policy.changed`를 바로 쓰지 않고 다음 이벤트나 `aclose`에서 순서대로 씁니다.
+- 표준 블록 검증기는 읽어야 할 필드가 없거나 대상이 객체가 아니면 모두 `fail`(`field_missing`)을 냅니다. 전에는 `GroundingVerifier`, `GuardrailVerifier`, `PiiVerifier`, `ComplianceVerifier`, `InjectionVerifier`가 `unknown`을 냈고 나머지는 `fail`이었습니다. 필드가 빠진 후보는 판단할 수 없는 것이 아니라 틀린 후보이므로, 수정 가능 차원이면 `revise`, 아니면 `block`이 됩니다.
+- `retry_safe_of_error`의 `context=`는 `effects_reached=`(이 실행이 도달한 effect id 집합)로 바뀌었습니다. 컨텍스트 속성을 이름으로 찾지 않습니다.
+- 도구에 `key=`를 주면 `key_scope='global'`(실행을 넘어 키 값마다 효과 하나) 또는 `'run'`(한 실행 안에서 키 값마다 효과 하나)을 함께 적어야 합니다. 빠지면 등록할 때 `SdkError`입니다. 전에는 기본이 `'run'`이라 웹 요청마다 새 실행이 되는 앱에서 같은 키의 재시도가 다시 실행됐습니다. 0.3 동작을 유지하려면 `key_scope='run'`을 적습니다.
+- `App`에 등록하는 에이전트의 인자 이름으로 `run_id`와 `principal`을 쓸 수 없습니다. `App.run`·`App.arun`이 실행 자체를 위해 쓰는 이름이라, 등록할 때 `SdkError`입니다. 전에는 값이 실행 id로 들어가고 에이전트에는 인자가 빠졌습니다.
+- SECURE 런타임(`App.secure` 포함)은 `require_released_returns`가 기본으로 켜져 있습니다. 에이전트는 `ctx.release`가 돌려준 `ReleaseResult`, `None`, 또는 그것만 담은 list·tuple·dict를 반환해야 하고, 다른 값은 `UnreleasedReturn`입니다. 끄려면 `require_released_returns=False`(App은 `runtime_options`)를 적습니다. DEVELOPMENT 기본은 그대로 꺼져 있습니다.
+- `require_released_returns`는 `requires`를 선언하지 않은 에이전트에도 적용됩니다. 그런 에이전트는 같은 실행이 판정한 결과(예: 하위 에이전트의 `ReleaseResult`)를 그대로 넘길 수 있습니다. 전에는 `requires`가 없는 에이전트의 반환을 검사하지 않았습니다.
+- 등록된 도구는 모든 경로에서 선언된 키로 효과 id를 정합니다. `await tool(ctx, *args)`처럼 직접 부르면 `key=`와 `key_scope`가 정한 id로 실행되고, 첫 위치 인자를 효과 id로 받지 않습니다. 전에는 직접 호출만 `tool(ctx, "id", ...)`처럼 id를 첫 인자로 받아 같은 도구가 경로에 따라 다른 id를 썼습니다. id를 직접 정하려면 `ctx.tool(tool, ..., effect_id=)`, `tool.dispatch(ctx, args, kwargs, effect_id=)`, `ctx.call(..., effect_id=)` 중 하나로 덮어씁니다.
+- `ctx.call(resource, action, arguments)`는 `effect_id`가 없으면 그 경로에 등록된 도구의 선언된 키를 씁니다. `blocks.tool.dispatch`와 `recipes.run_tool`도 등록된 도구에 `effect_id`를 요구하지 않으며, 주어진 값은 비어 있지 않은 문자열이어야 합니다. 브리지의 `mediated_function`도 선언된 키로 실행합니다.
+- 보안 보고서에 `released_returns` 보호 항목이 생겼습니다. `require_released_returns`가 켜져 있으면 `active`, 꺼져 있으면 `disabled`입니다. 그래서 `require_released_returns=False`로 연 SECURE 런타임은 `weakened`이고, `require_secure_posture`, `motif-agent check --posture secure`, `require_secure=True`인 백엔드가 거부합니다.
+- `Runtime`의 생성자는 내부용입니다. `Runtime.local`이 조립한 `RuntimeParts` 하나를 위치 전용 인자 `_parts`로 받습니다. 전에는 kernel, tracker, issuer 같은 내부 부품 25개를 키워드 인자로 받았습니다. 런타임은 `Runtime.local`이나 `Runtime.development`(또는 `App`)로 만듭니다.
+- `PermissionRule`의 `delegation_proofs`, `ReceiptIssuer`의 `ttl`·`policy_version`·`qualified`, `TraceExchange.record_exchange`의 `failure`는 키워드 전용입니다. 코어 함수 전체가 위치 인자 4개 이하, bool 위치 인자 없음 규칙을 지키고, 이를 위해 내부 함수(블록 서비스, 분석기, 감사 span, 백엔드)의 뒤쪽 인자도 키워드 전용이 되었습니다.
+- 내부 함수 `require_part`의 `what`, `run_parallel`의 `limit`, `Runtime.release_state`의 `agent_node_id`, `Runtime.issue_receipt`의 `run_id`는 키워드 전용입니다.
 - 팩은 더 이상 별도 배포본이 아닙니다. 모든 팩이 `motif-agent` wheel 하나에 들어 있고 `motif-pack-*` 배포본은 PyPI에 올리지 않습니다. `motif-agent[ko]`, `motif-agent[pdf]`, `motif-agent[all]` 같은 extra는 그대로이며, 이제 그 팩에 필요한 서드파티 의존성만 설치합니다(`pdf`는 `pypdf[crypto]`, `integration` 팩은 `httpx2`, 나머지는 없음). 코어만 설치해도 모든 팩이 `motif-agent pack list`에 나오고, `pypdf` 없이 `motif.packs.pdf`를 import하면 `pip install 'motif-agent[pdf]'`를, `httpx2` 없이 `dart`·`ecos`·`kosis`·`business` 팩의 도구를 불러오면 그 팩의 extra를 안내하는 `ModuleNotFoundError`가 납니다.
 - `zh`·`en`의 `period.parse`는 어림 표현(`约一年`, `about 3 days`)을 `ValueError`로 거부합니다. 전에는 정확한 기간으로 돌려줬습니다(`ko`는 이미 거부).
 - `ko.date.resolve`는 여러 단위가 이어진 상대 날짜(`1년 2개월 후`), `다음 다음 주`, `전후`에 `None`을 돌려줍니다. 전에는 마지막 부분만 읽어 틀린 날짜를 냈습니다.
@@ -148,6 +167,7 @@
 - `SpanInSourceVerifier`는 텍스트가 빈 엔터티를 통과시키지 않고, `ReconciliationVerifier`는 비교할 수 없는 레코드에 예외 대신 UNKNOWN으로 답합니다.
 - 순수 팩 도구가 `key_scope="call"`을 선언해 `App.secure`가 21개 팩을 모두 받습니다(전에는 17개를 거부).
 - `Pack.permissions()`가 팩의 도구(또는 고른 일부)를 명시적인 `Permission`으로 펼치고, `StaticDirectory.granted()`로 보안 보고서가 디렉터리가 허용한 경로 수를 셉니다.
+- 영수증 발급·보관과 공개 판정 절차를 `Context`에서 `sdk/execution/receipts.py`로 옮겼습니다. `ctx.verify`와 `ctx.release`의 동작은 같고, `Context`는 1,025줄에서 845줄이 되었습니다. 검증기가 쓰는 호출 객체는 `MediatedVerificationCalls`(`sdk/execution/receipts.py`)입니다.
 - `Context`, 백엔드, 도구 키, HTTP 브리지가 `Runtime`의 내부 상태(`_runs`, `_security`, `_http_providers`)를 직접 만지지 않고 `end_run`·`run_is_open`·`effect_journal_volatile`·`effect_keys_required`·`http_providers`를 씁니다. 실행을 어떻게 끝낼지는 `RunAdmission.end`가 정합니다. `runtime.py` 밖에서 이 상태를 만지면 테스트가 실패합니다.
 - 커널은 잠금 하나를 그대로 씁니다. 가드가 기다리는 동안 정책이 바뀌거나 어댑터가 바뀌면 `binding_changed`로 거부하고, permit 하나는 동시에 실행해도 한 번만 디스패치되며, 정책을 다시 읽는 중에 옛 정책의 permit이 디스패치되지 않는다는 것을 테스트로 고정했습니다.
 - `VerificationResult`와 `Receipt`에 `revisable`(기본 `True`)이 생겼습니다. `revisable=False`는 서명에 들어가 바꿀 수 없습니다. 기본값인 영수증의 서명 바이트는 그대로입니다.
@@ -162,6 +182,9 @@
 
 ### 실행과 종료
 
+- `NativeBackend`와 `JournaledBackend`도 `Runtime.run`과 같은 실행 범위로 실행을 열고 닫습니다. 전에는 백엔드 실행이 `add_run_closer`로 등록한 정리(예: `bridge.http.client`의 실행별 HTTP 클라이언트)를 부르지 않았고, 실행 안에서 `current_run()`이 `None`이었습니다.
+- 멈춘 프로세스가 남긴 효과를 복구합니다. 한 프로세스가 잠그는 영속 저널(`FileEffectJournal`)은 첫 실행 전에 한 번 `arecover`를 돌려, 기록만 된 효과는 `abandoned`, 보낸 뒤 결과를 모르는 효과는 `unknown`으로 닫고 경고 로그를 남깁니다. `unknown`은 `runtime.resolve_effect`로 정합니다. 공유 저널은 다른 프로세스가 아직 보내는 중일 수 있어 자동으로 복구하지 않고, 운영자가 `await runtime.recover_effects()`를 부릅니다. 메모리 저널은 복구하지 않습니다.
+- `RuntimeHealth.stalled_effects`는 이 프로세스의 어떤 호출도 잡고 있지 않은 미완료 효과 수이고, 0이 아니면 `detail`에 `effects_stalled:N`이 붙습니다.
 - `JournaledBackend`가 위임 사슬이 있는 principal을 저장하고 다시 읽습니다. 성공한 `ctx.retry`를 추적해 실행이 `review_required`로 남지 않습니다.
 - `@block` 안에서 받은 영수증을 바깥 에이전트의 `ctx.release`가 씁니다.
 - 백엔드 실행이 취소되면 `run.failed`를 기록하고, `Exception`이 아닌 예외로 끝난 실행도 `run.failed`입니다.
@@ -194,6 +217,7 @@
 - `FileRecordVault`는 목록을 읽은 뒤 지워진 녹화를 없는 것으로 봅니다. 감사 아웃박스는 다 보낸 로그를 비우고 동기화한 뒤 오프셋을 0으로 적습니다.
 - MCP 도구 스키마의 지문을 정규 JSON으로 만듭니다. `PostgresEffectJournal`에 `statement_timeout_seconds`를 더했습니다.
 - 지속 효과 저널도 끝난 실행의 정산된 호출별 효과를 잊습니다. `PostgresEffectJournal`은 실행마다 시작한 호출 id를 기억해 기본 키로 지우고, 지우기는 저널의 직렬 스레드에서 돌아 이벤트 루프를 막지 않습니다. `FileEffectJournal`은 열 때 끝난 실행의 정산된 효과를 버리고 해시 사슬을 잇는 스냅샷 레코드 하나로 파일을 바꿉니다. 옛 파일은 `<이름>.<번호>.archive`로 남으니 보존 기간에 맞춰 직접 지워야 합니다.
+- 마지막 이벤트 뒤에 바꾼 정책 버전을 비동기 감사 싱크가 기록하지 못하고 닫히던 문제를 고쳤습니다. `aclose`가 남은 `policy.changed`를 먼저 쓰고, 쓰지 못하면 싱크를 열어 둔 채 `AuditWriteFailed`를 냅니다.
 - 비동기 감사 싱크에서 정책 버전을 여러 번 바꾼 뒤 기록하면 모든 `policy.changed` 이벤트의 `policy_version`이 마지막 버전이었습니다. 이제 각 이벤트가 그 변경으로 바뀐 버전을 적고, 동기 싱크와 같은 이벤트를 남깁니다.
 - 동기 감사 싱크가 끊긴 동안 정책을 여러 번 바꾸면 마지막 변경만 남았습니다. 이제 비동기 싱크와 같은 대기열에 쌓아 모든 변경을 순서대로 기록합니다.
 - outbox 회전이 중간에 끊겨도 그 뒤에 쌓인 기록을 잃지 않습니다. offset 파일에 마지막으로 보낸 줄의 길이와 SHA-256을 함께 적고, 맞지 않으면 처음부터 보냅니다. 숫자만 적힌 이전 형식도 읽습니다.
@@ -286,7 +310,7 @@
 - `SECURITY.md`(비공개 신고 경로와 처리 기한), `CODE_OF_CONDUCT.md`(Contributor Covenant 2.1), `SUPPORT.md`, `GOVERNANCE.md`, `ROADMAP.md`, Issue·PR 템플릿을 더했습니다.
 - `CONTRIBUTING.ko.md` 맨 앞에 16개 상위 원칙(구조·상태·계약·변경)과 규칙을 더하거나 바꾸는 기준을 두고, 원칙마다 강제 수단을 적었습니다. 변경의 폐쇄성, 동적 속성 접근, 설정과 플래그, 영속 형식, 상태 스냅샷, 자원 생명주기, 캐시와 판정 근거 규칙을 더했습니다. 함수 길이·인자 수·튜플 길이·숫자 리터럴은 리뷰 신호로 바꾸고, 오류 테스트는 오류 계약에 따라, `float` 수치 계산은 허용 오차로 비교하도록 했습니다.
 - `check_shape`의 `MOT103`은 함수 본문의 모든 숫자(0, 1, 2, 10, 100 밖) 대신, 이름이 정책을 뜻하는 매개변수 기본값과 키워드 인자(`retries=3`, `timeout=30`)의 숫자만 막습니다. `MOT102`는 팩 공개 함수가 종류가 다른 값 3개 이상을 튜플로 돌려줄 때만 막고, 같은 모듈의 타입 별칭을 풀어서 봅니다(`tuple[int, int, int]`은 통과, 별칭으로 감싼 `tuple[str, int, bool]`은 실패). 안쪽 함수의 위반을 바깥 함수에서 한 번 더 보고하던 문제를 고쳤습니다.
-- 코어의 `PLR0917`·`FBT001` 파일별 기준선에 위반 개수를 기록합니다(`tests/project/ruff_baseline.json`). 기준선 파일에 새 위반을 더하면 `test_project_ruff_baseline.py`가 실패합니다. 전에는 위반이 사라진 파일만 찾았습니다.
+- 코어의 `PLR0917`·`FBT001` 파일별 기준선을 없앴습니다. 코어의 모든 파일이 두 규칙을 바로 지키고, 기준선 기록(`ruff_baseline.json`)과 그 시험도 지웠습니다.
 
 ## 0.3.0 - 2026-12-09
 

@@ -38,7 +38,6 @@ from motif.agent.sdk.agents.decorators import (
 )
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.audit.emitter import (
-    AuditAsyncRequired,
     AuditWriteFailed,
     current_operation_id,
 )
@@ -171,7 +170,6 @@ __all__ = [
     "register",
     "verifier",
     "AsyncAuditSink",
-    "AuditAsyncRequired",
     "AuditEvent",
     "AuditEventType",
     "AuditSink",

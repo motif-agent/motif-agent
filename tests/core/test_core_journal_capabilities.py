@@ -38,7 +38,9 @@ class SettlingSharedJournal(SharedJournal):
 
 
 class UndeclaredJournal:
-    """Declares nothing, so the core presumes it shared; it forwards to an in-memory journal."""
+    """Declares no process_local, so the core presumes it shared; it forwards to memory."""
+
+    durable = False
 
     def __init__(self) -> None:
         self._inner = InMemoryJournal()
@@ -139,7 +141,7 @@ async def test_the_journals_in_the_repository_are_not_warned_about(tmp_path: Pat
         for journal in journals:
             effects = ManagedEffect(NO_KERNEL, journal, {})  # type: ignore[arg-type]
             if not isinstance(journal, PostgresEffectJournal):
-                effects.recover()
+                await effects.arecover()
         closed = ManagedEffect(NO_KERNEL, ClosedEffectJournal(), {})
         with pytest.raises(RetryNotSafe, match="cannot be resolved"):
             await closed.resolve("e1", S.FAILED)

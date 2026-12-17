@@ -1,16 +1,17 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import datetime
+from functools import partial
 from types import MappingProxyType
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self
 
 from motif.agent.core.assurance.receipt import (
     Diagnostic,
     DiagnosticRecords,
     Receipt,
-    ReceiptAuthority,
     SealedReceiptSet,
     VerificationCalls,
     Verifier,
@@ -21,18 +22,20 @@ from motif.agent.core.audit import AsyncAuditSink, AuditSink, EventObserver, Tra
 from motif.agent.core.checks import require_flag
 from motif.agent.core.digest import Snapshot
 from motif.agent.core.effects.access import discard_settled_calls_off_loop
-from motif.agent.core.effects.journal import EffectJournal, discard_settled_calls, is_volatile
+from motif.agent.core.effects.journal import (
+    EffectJournal,
+    discard_settled_calls,
+    is_process_local,
+    is_volatile,
+)
 from motif.agent.core.effects.managed import ManagedEffect
 from motif.agent.core.effects.state import EffectState, RecoveryMode
-from motif.agent.core.mediation.kernel import Adapter, Kernel, Operation, Route, Rule
+from motif.agent.core.mediation.kernel import Adapter, Operation, Route, Rule
 from motif.agent.core.mediation.labels import (
     DeclassificationGrant,
     Declassifier,
     Destination,
-    DisclosureRule,
-    LabelAuthority,
     LabelError,
-    LabelTracker,
     SecurityLabel,
     SignedLabel,
 )
@@ -41,15 +44,13 @@ from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import Clock, wall_clock
 from motif.agent.core.runs.run_identity import OpenRuns, RunIdentity, RunSequence
 from motif.agent.sdk.agents.policy_scope import (
-    AgentPolicyScope,
     PolicyScopeMode,
-    require_policy_scope_mode,
-    warn_when_union_mixes_requirements,
 )
 from motif.agent.sdk.agents.tool_keys import require_tool_keys
 from motif.agent.sdk.audit.emitter import AuditEmitter
 from motif.agent.sdk.audit.observation import ResultObserver
 from motif.agent.sdk.errors import RuntimeClosed, SdkError
+from motif.agent.sdk.execution._internals import run_scope_of
 from motif.agent.sdk.execution.adapters import JsonFunction
 from motif.agent.sdk.execution.analysis import AnalysisSnapshot, KnownDimensions
 from motif.agent.sdk.execution.context import ENTRY_ATTRIBUTE, Context
@@ -76,20 +77,13 @@ from motif.agent.sdk.execution.runs import (
     require_principal,
 )
 from motif.agent.sdk.execution.wiring import (
-    LOCAL_POLICY_VERSION,
     RuntimeComponents,
-    assemble_adapters,
-    disclosure_rule,
-    group_by_dimension,
+    RuntimeParts,
+    assemble_mediation,
     http_providers,
-    label_services,
-    local_policy_version,
     receipt_services,
-    resolve_agent_scope,
-    resolve_clock,
-    resolve_routes,
+    resolve_local_settings,
     warn_unrequired_verifiers,
-    with_agent_layers,
 )
 from motif.agent.sdk.failures import failure_reason
 from motif.agent.sdk.profile import Profile, _configured
@@ -104,11 +98,12 @@ from motif.agent.sdk.security.config import (
     unavailable_release_policy,
 )
 from motif.agent.sdk.security.report import build_security_report
-from motif.agent.sdk.security.signing import LabelIssuer, ReceiptIssuer
+
+if TYPE_CHECKING:
+    from motif.agent.sdk.agents.decorators import Registered
 
 MODULE = "sdk/execution/runtime.py"
 
-PERMIT_TTL = timedelta(seconds=30)
 PROFILE_ATTRIBUTE = "profile"
 
 
@@ -118,81 +113,56 @@ def _require_profile(profile: object) -> None:
 
 
 class Runtime:
+    """Made by Runtime.local, Runtime.development or App; the constructor is internal."""
+
     _http_providers: Mapping[str, Any] = MappingProxyType({})
     _closed = False
     _released = False
     _draining: "asyncio.Future[None] | None" = None
     _releasing: "asyncio.Future[None] | None" = None
     _journal_closed = False
+    _journal_recovered = False
 
-    def __init__(
-        self,
-        *,
-        authority: ReceiptAuthority,
-        issuer: ReceiptIssuer,
-        gate: ReleaseGate,
-        security: SecurityAssembly,
-        verifiers: Mapping[str, Sequence[Verifier]],
-        effects: ManagedEffect,
-        kernel: Kernel,
-        tracker: LabelTracker,
-        labels: LabelAuthority,
-        label_issuer: LabelIssuer,
-        source_labels: Mapping[Route, SecurityLabel],
-        clock: Clock,
-        registry: AssuranceRegistry,
-        components: RuntimeComponents | None = None,
-        audit: AuditEmitter | None = None,
-        result_observers: tuple[ResultObserver, ...] = (),
-        disclosure: DisclosureRule | None = None,
-        limits: RuntimeLimits = DEFAULT_LIMITS,
-        run_sequence: RunSequence | None = None,
-        open_runs: OpenRuns,
-        agent_scope: AgentPolicyScope | None = None,
-        policy_scope: PolicyScopeMode = "union",
-        allow_agent_cycles: bool = False,
-        require_released_returns: bool = False,
-        profile: Profile | None = None,
-    ) -> None:
-        _require_profile(profile)
-        self.profile = profile
+    def __init__(self, _parts: RuntimeParts, /) -> None:
+        parts = _parts
+        settings, assembly, limits = parts.settings, parts.assembly, parts.limits
+        _require_profile(parts.profile)
+        self.profile = parts.profile
         self.require_released_returns = require_flag(
-            MODULE, "require_released_returns", require_released_returns
+            MODULE, "require_released_returns", parts.require_released_returns
         )
-        self.allow_agent_cycles = require_flag(MODULE, "allow_agent_cycles", allow_agent_cycles)
+        self.allow_agent_cycles = require_flag(
+            MODULE, "allow_agent_cycles", parts.allow_agent_cycles
+        )
         self.max_agent_depth = limits.max_agent_depth
         self.max_release_records = limits.max_release_records
         self.max_parallel_verifications = limits.max_parallel_verifications
         self.verification_slots = SharedSlots(limits.max_verifications_in_flight)
-        self.policy_scope = policy_scope
-        self._runs = RunAdmission(open_runs, limits, sequence=run_sequence)
-        if result_observers and security.posture is SecurityPosture.SECURE:
+        self.policy_scope = settings.policy_scope
+        self._runs = RunAdmission(parts.open_runs, limits, sequence=parts.run_sequence)
+        if parts.result_observers and assembly.posture is SecurityPosture.SECURE:
             raise SecurityConfigurationError(
                 f"{MODULE}: result_observers: block results and release candidates "
                 "leave the mediation boundary, so they are refused in the SECURE posture"
             )
-        self.result_observers = result_observers
-        self.audit = audit or AuditEmitter(
-            sink=None, clock=clock, fail_closed=False, policy_version=LOCAL_POLICY_VERSION
-        )
-        self._security = security
-        self._receipt_issuer = issuer
-        self.tracker = tracker
-        self._label_issuer = label_issuer
-        self._source_labels = dict(source_labels)
-        self._disclosure = disclosure
-        self._agent_scope = agent_scope
-        self.authority = authority
-        self._registry = registry
-        self.components = components or RuntimeComponents({}, (), ())
-        self.gate = gate
-        self.verifiers: dict[str, tuple[Verifier, ...]] = {
-            dimension_id: tuple(group) for dimension_id, group in verifiers.items()
-        }
-        self.effects = effects
-        self.kernel = kernel
-        self.labels = labels
-        self.clock = clock
+        self.result_observers = parts.result_observers
+        self.audit = parts.emitter
+        self._security = assembly
+        self._receipt_issuer = parts.issuer
+        self.tracker = parts.mediation.tracker
+        self._label_issuer = parts.mediation.label_issuer
+        self._source_labels = dict(parts.source_labels)
+        self._disclosure = parts.mediation.disclosure
+        self._agent_scope = settings.agent_scope
+        self.authority = parts.authority
+        self._registry = parts.registry
+        self.components = parts.components
+        self.gate = parts.gate
+        self.verifiers: dict[str, tuple[Verifier, ...]] = dict(settings.grouped)
+        self.effects = parts.effects
+        self.kernel = parts.mediation.kernel
+        self.labels = parts.mediation.labels
+        self.clock = settings.clock
 
     @classmethod
     def local(
@@ -218,37 +188,35 @@ class Runtime:
         result_observers: Sequence[ResultObserver] = (),
         trace_link: TraceLink | None = None,
         agents: Sequence[Callable[..., Any]] = (),
-        registered: Sequence[Any] = (),
+        registered: Sequence["Registered[..., Any]"] = (),
         diagnostic_records: DiagnosticRecords | None = None,
         limits: RuntimeLimits = DEFAULT_LIMITS,
         run_sequence: RunSequence | None = None,
         policy_scope: PolicyScopeMode | None = None,
         allow_agent_cycles: bool = False,
-        require_released_returns: bool = False,
+        require_released_returns: bool | None = None,
         profile: Profile | None = None,
     ) -> Self:
         _require_profile(profile)
-        verifiers = _configured(verifiers, profile)
-        config = security if security is not None else SecurityConfig()
-        if policy_scope is None:
-            policy_scope = "union" if config.policy_holder is not None else "agent"
-        require_policy_scope_mode(policy_scope)
-        clock = resolve_clock(clock, config)
-        grouped = group_by_dimension(verifiers)
-        adapters, recovery = resolve_routes(adapters, recovery, registered)
-        layers = with_agent_layers(config, policy_layers, agents)
-        agent_scope = resolve_agent_scope(
-            policy_scope, config, registry, policy_layers=policy_layers, agents=agents
+        settings = resolve_local_settings(
+            registry=registry,
+            verifiers=_configured(verifiers, profile),
+            security=security,
+            policy_layers=policy_layers,
+            policy_scope=policy_scope,
+            clock=clock,
+            adapters=adapters,
+            recovery=recovery,
+            agents=agents,
+            registered=registered,
         )
-        if policy_scope == "union" and config.policy_holder is None:
-            warn_when_union_mixes_requirements(agents)
+        config, clock = settings.config, settings.clock
         open_runs = OpenRuns()
-        policy_version = local_policy_version(layers)
         emitter = AuditEmitter(
             sink=audit,
             clock=audit_clock or wall_clock,
             fail_closed=config.posture is SecurityPosture.SECURE,
-            policy_version=policy_version,
+            policy_version=settings.policy_version,
             observers=observers,
             trace_link=trace_link,
             principal_key=config.audit_principal_key,
@@ -256,10 +224,10 @@ class Runtime:
         assembly = SecurityAssembly(
             config,
             registry=registry,
-            policy_layers=layers,
+            policy_layers=settings.layers,
             journal=journal,
-            adapters=adapters,
-            has_verifiers=bool(verifiers),
+            adapters=settings.adapters,
+            has_verifiers=bool(settings.verifiers),
             destinations=destinations,
             declassifiers=declassifiers,
             source_labels=source_labels,
@@ -267,9 +235,9 @@ class Runtime:
         )
         authority, issuer = receipt_services(
             assembly,
-            verifiers,
+            settings.verifiers,
             clock=clock,
-            policy_version=policy_version,
+            policy_version=settings.policy_version,
             diagnostic_records=diagnostic_records,
             open_runs=open_runs,
             max_evidence_records=limits.max_evidence_records,
@@ -277,68 +245,63 @@ class Runtime:
         if config.policy_holder is not None:
             config.policy_holder.attach(authority)
             config.policy_holder.attach(issuer)
-        labels, label_issuer = label_services(assembly, declassifiers or {}, open_runs)
-        tracker = LabelTracker(open_runs=open_runs)
-        disclosure = disclosure_rule(destinations, tracker, labels)
-        transport = FaultyTransport(fidelity, faults or FaultProfile(), clock)
-        kernel = Kernel(
-            adapters=assemble_adapters(
-                adapters,
-                assembly,
-                transport=transport,
-                emitter=emitter,
-                tracker=tracker,
-                source_labels=source_labels or {},
-            ),
-            rules=(*assembly.rules(), *(() if disclosure is None else (disclosure,)), *rules),
-            clock=clock,
-            permit_ttl=PERMIT_TTL,
-            execution_guards=assembly.guards(),
-            open_runs=open_runs,
-            max_outstanding_permits=limits.max_outstanding_permits,
-            payload_guards=() if profile is None else profile.guards(),
+        mediation = assemble_mediation(
+            settings,
+            assembly,
+            emitter,
+            open_runs,
+            rules=rules,
+            destinations=destinations,
+            declassifiers=declassifiers,
+            source_labels=source_labels,
+            transport=FaultyTransport(fidelity, faults or FaultProfile(), clock),
+            limits=limits,
+            profile=profile,
         )
+        kernel = mediation.kernel
         assembly.bind(kernel)
         if assembly.journal_in_use and not assembly.volatile_journal:
             require_tool_keys(MODULE, registered)
         return cls(
-            authority=authority,
-            issuer=issuer,
-            gate=ReleaseGate(
-                authority,
-                require_sealed=assembly.require_sealed,
-                diagnostics=issuer.diagnostics,
-            ),
-            security=assembly,
-            verifiers=grouped,
-            effects=ManagedEffect(
-                kernel, assembly.journal, recovery, on_transition=emitter.transition_hook
-            ),
-            kernel=kernel,
-            tracker=tracker,
-            labels=labels,
-            label_issuer=label_issuer,
-            source_labels=source_labels or {},
-            disclosure=disclosure,
-            limits=limits,
-            run_sequence=run_sequence,
-            open_runs=open_runs,
-            agent_scope=agent_scope,
-            policy_scope=policy_scope,
-            allow_agent_cycles=allow_agent_cycles,
-            require_released_returns=require_released_returns,
-            profile=profile,
-            clock=clock,
-            registry=registry,
-            components=RuntimeComponents(
-                dict(adapters),
-                tuple(verifiers),
-                tuple(layers or ()),
-                tuple(agents),
-                tuple(registered),
-            ),
-            audit=emitter,
-            result_observers=tuple(result_observers),
+            RuntimeParts(
+                settings=settings,
+                assembly=assembly,
+                emitter=emitter,
+                authority=authority,
+                issuer=issuer,
+                mediation=mediation,
+                effects=ManagedEffect(
+                    kernel,
+                    assembly.journal,
+                    settings.recovery,
+                    on_transition=emitter.transition_hook,
+                ),
+                gate=ReleaseGate(
+                    authority,
+                    require_sealed=assembly.require_sealed,
+                    diagnostics=issuer.diagnostics,
+                ),
+                open_runs=open_runs,
+                registry=registry,
+                components=RuntimeComponents(
+                    dict(settings.adapters),
+                    settings.verifiers,
+                    tuple(settings.layers or ()),
+                    tuple(agents),
+                    tuple(registered),
+                ),
+                source_labels=source_labels or {},
+                result_observers=tuple(result_observers),
+                limits=limits,
+                run_sequence=run_sequence,
+                allow_agent_cycles=allow_agent_cycles,
+                require_released_returns=(
+                    config.posture is SecurityPosture.SECURE
+                    if require_released_returns is None
+                    else require_released_returns
+                ),
+                profile=profile,
+            )
         )
 
     @classmethod
@@ -348,7 +311,7 @@ class Runtime:
         models: Mapping[str, JsonFunction] | None = None,
         providers: Sequence[Any] = (),
         agents: Sequence[Callable[..., Any]] = (),
-        registered: Sequence[Any] = (),
+        registered: Sequence["Registered[..., Any]"] = (),
         verifiers: Sequence[Verifier] = (),
         registry: AssuranceRegistry | None = None,
         observers: Sequence[EventObserver] = (),
@@ -360,7 +323,7 @@ class Runtime:
         enforce: bool = True,
         policy_scope: PolicyScopeMode | None = None,
         allow_agent_cycles: bool = False,
-        require_released_returns: bool = False,
+        require_released_returns: bool | None = None,
         profile: Profile | None = None,
     ) -> Self:
         required = frozenset(require)
@@ -400,7 +363,8 @@ class Runtime:
 
     @property
     def policy_version(self) -> str:
-        return self.audit.policy_version
+        label = self._security.policy_label()
+        return self.audit.policy_version if label is None else label
 
     def diagnostics_of(self, receipt: Receipt) -> tuple[Diagnostic, ...]:
         return self._receipt_issuer.diagnostics.get(receipt, ())
@@ -415,7 +379,7 @@ class Runtime:
     def release_basis(self) -> ReleaseBasis:
         return self._security.release_basis()
 
-    def release_state(self, agent_node_id: str | None = None) -> tuple[str, ReleaseBasis]:
+    def release_state(self, *, agent_node_id: str | None = None) -> tuple[str, ReleaseBasis]:
         version, basis = self._security.release_state()
         if self._agent_scope is not None and agent_node_id is not None:
             basis = self._agent_scope.basis_for(agent_node_id)
@@ -425,7 +389,11 @@ class Runtime:
         return self._security.permission_denial(operation)
 
     def security_report(self) -> SecurityReport:
-        return build_security_report(self._security.protection_facts())
+        facts = replace(
+            self._security.protection_facts(),
+            released_returns_checked=self.require_released_returns,
+        )
+        return build_security_report(facts)
 
     async def issue_receipt(
         self,
@@ -433,10 +401,11 @@ class Runtime:
         calls: VerificationCalls,
         subject: Snapshot,
         evidence: Sequence[Snapshot] = (),
+        *,
         run_id: str | None = None,
     ) -> Receipt:
         self.require_receipts()
-        return await self._receipt_issuer.issue(verifier, calls, subject, evidence, run_id)
+        return await self._receipt_issuer.issue(verifier, calls, subject, evidence, run_id=run_id)
 
     def seal_receipts(
         self, run_id: str, subject_digest: str, receipts: Sequence[Receipt]
@@ -548,6 +517,31 @@ class Runtime:
             self.effects, self.audit, closed=self._closed, open_runs=self._runs.count
         )
 
+    async def recover_effects(self) -> Mapping[str, EffectState]:
+        """Closes effects a stopped process left unfinished; a dispatched one becomes unknown."""
+        if self._released:
+            raise RuntimeClosed(
+                f"{MODULE}: recover_effects: the runtime is closed; recover from a running one"
+            )
+        return MappingProxyType(await self.effects.arecover())
+
+    async def _recover_before_first_run(self) -> None:
+        # Why: a durable process-local journal is a file locked to one process, so an unfinished
+        # effect it holds before the first run was left by a process that stopped. A memory journal
+        # cannot outlive its process, and a shared one may still be dispatching the effect
+        # elsewhere, so those are recovered only when an operator calls recover_effects.
+        journal = self._security.journal
+        if self._journal_recovered or is_volatile(journal) or not is_process_local(journal):
+            return
+        self._journal_recovered = True
+        recovered = await self.effects.arecover()
+        if recovered:
+            logging.getLogger(__name__).warning(
+                f"{MODULE}: recover: a stopped process left {len(recovered)} effects unfinished; "
+                f"they are now {sorted({state.value for state in recovered.values()})}; "
+                "settle unknown ones with runtime.resolve_effect"
+            )
+
     async def resolve_effect(
         self, effect_id: str, outcome: EffectResolution, *, operator: str
     ) -> EffectState:
@@ -595,7 +589,7 @@ class Runtime:
 
     @property
     def effect_journal_volatile(self) -> bool:
-        return is_volatile(self._security.journal)
+        return self._security.volatile_journal
 
     @property
     def effect_keys_required(self) -> bool:
@@ -639,19 +633,40 @@ class Runtime:
         delegated: bool = False,
     ) -> AsyncIterator[Context]:
         identity = self._claim_run(external_id, principal=principal, delegated=delegated)
+        async with self._claimed_run(
+            identity,
+            partial(Context, self, principal=principal),
+            closing_seconds,
+            entry=entry,
+            attributes=attributes,
+        ) as context:
+            yield context
+
+    @asynccontextmanager
+    async def _claimed_run[C: Context](
+        self,
+        identity: RunIdentity,
+        context_for: Callable[[RunIdentity], C],
+        closing_seconds: float,
+        *,
+        entry: str | None = None,
+        attributes: Mapping[str, str] | None = None,
+    ) -> AsyncIterator[C]:
+        """The one way a run opens and closes; the run is released however it ends."""
         try:
-            context = Context(self, identity, principal)
-            context._entry = entry
+            await self._recover_before_first_run()
+            context = context_for(identity)
+            run = run_scope_of(context)
+            run.entry = entry
             await context._open_run(self._opened_attributes(entry, attributes))
             failure: str | None = None
             in_flight: BaseException | None = None
-            lifecycle = context._lifecycle
             try:
-                previous = enter_run(lifecycle)
+                previous = enter_run(run.lifecycle)
                 try:
                     yield context
                 finally:
-                    leave_run(lifecycle, previous)
+                    leave_run(run.lifecycle, previous)
             except BaseException as error:
                 failure, in_flight = failure_reason(error), error
                 raise
@@ -659,7 +674,7 @@ class Runtime:
                 await context._finish(failure, closing_seconds, in_flight)
         finally:
             try:
-                await self._runs.close_resources(external_id)
+                await self._runs.close_resources(identity.external.external_id)
             finally:
                 await self._release_run(identity)
 

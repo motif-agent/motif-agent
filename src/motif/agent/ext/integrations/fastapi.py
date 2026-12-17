@@ -85,7 +85,8 @@ async def _capacity(request: Request, error: Exception) -> "JSONResponse":
 
 def _request_retry_safe(request: Request, error: Exception) -> bool:
     context = getattr(request.state, CONTEXT_KEY, None)
-    return retry_safe_of_error(error, context=context)
+    reached = context.effects_reached if isinstance(context, Context) else frozenset()
+    return retry_safe_of_error(error, effects_reached=reached)
 
 
 async def _audit_failed(request: Request, error: Exception) -> "JSONResponse":

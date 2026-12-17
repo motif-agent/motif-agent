@@ -14,7 +14,7 @@
 block failed:answer.quoted</code></pre>
 <table><thead><tr><th scope="col">검증 판정</th><th scope="col">의미</th></tr></thead><tbody>
 <tr><th scope="row"><code>PASS</code></th><td>후보 결과가 검사를 통과했습니다.</td></tr>
-<tr><th scope="row"><code>FAIL</code></th><td>후보 결과가 검사 조건을 위반했습니다.</td></tr>
+<tr><th scope="row"><code>FAIL</code></th><td>후보 결과가 검사 조건을 위반했습니다. 표준 검증기는 읽어야 할 필드가 없는 후보도 실패로 봅니다(<code>field_missing</code>).</td></tr>
 <tr><th scope="row"><code>UNKNOWN</code></th><td>필수 근거 누락 등의 이유로 검증기가 결과를 판단할 수 없습니다.</td></tr>
 <tr><th scope="row"><code>NOT_APPLICABLE</code></th><td>검사 조건을 적용할 수 없습니다. 정책에서 해당 차원에 이 판정을 허용해야 합니다.</td></tr>
 </tbody></table>

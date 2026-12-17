@@ -399,7 +399,7 @@ def _label(node: SpanNode) -> str:
     return f"{base} [{_status_text(node)}]" + (f" {detail}" if detail else "")
 
 
-def _tree_lines(node: SpanNode, prefix: str, last: bool, top: bool) -> Iterator[str]:
+def _tree_lines(node: SpanNode, prefix: str, *, last: bool, top: bool) -> Iterator[str]:
     if top:
         yield _label(node)
         child_prefix = ""
@@ -409,17 +409,17 @@ def _tree_lines(node: SpanNode, prefix: str, last: bool, top: bool) -> Iterator[
     for release in node.releases():
         yield f"{child_prefix}  * {RELEASE_EVENT}: {_release_text(release)}"
     for index, child in enumerate(node.children):
-        yield from _tree_lines(child, child_prefix, index == len(node.children) - 1, False)
+        yield from _tree_lines(child, child_prefix, last=index == len(node.children) - 1, top=False)
 
 
 def span_trace_tree(trace: SpanTrace) -> str:
     lines: list[str] = []
     for root in trace.roots:
-        lines.extend(_tree_lines(root, "", True, True))
+        lines.extend(_tree_lines(root, "", last=True, top=True))
     if trace.orphans:
         lines.append("spans without a known parent:")
         for orphan in trace.orphans:
-            lines.extend(f"  {line}" for line in _tree_lines(orphan, "", True, True))
+            lines.extend(f"  {line}" for line in _tree_lines(orphan, "", last=True, top=True))
     return "\n".join(lines) + "\n"
 
 

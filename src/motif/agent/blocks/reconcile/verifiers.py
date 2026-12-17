@@ -41,7 +41,7 @@ class ReconciliationVerifier:
             return VerificationResult(Verdict.UNKNOWN, (Diagnostic(EVIDENCE_NOT_RECORDS),))
         try:
             expected = json_value(
-                reconciled(left, right, self._key, self._fields, self._tolerances)
+                reconciled(left, right, self._key, self._fields, tolerances=self._tolerances)
             )
         except (ValueError, TypeError, ArithmeticError):
             return VerificationResult(Verdict.UNKNOWN, (Diagnostic(EVIDENCE_NOT_RECORDS),))

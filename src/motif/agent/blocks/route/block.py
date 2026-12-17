@@ -50,6 +50,7 @@ def require_consistent_arguments(
     routes: Mapping[str, str],
     fallback: str,
     rules: Sequence[RouteRule],
+    *,
     minimum_confidence: float | None,
     destinations: Collection[str] | None,
     model: ModelProvider | None,
@@ -86,17 +87,21 @@ async def route(
         routes,
         fallback,
         rules,
-        minimum_confidence,
-        destinations,
-        model,
-        prompt,
-        text,
-        attempts,
+        minimum_confidence=minimum_confidence,
+        destinations=destinations,
+        model=model,
+        prompt=prompt,
+        text=text,
+        attempts=attempts,
     )
-    routing = chosen_route(classification, routes, fallback, rules, minimum_confidence)
+    routing = chosen_route(
+        classification, routes, fallback, rules, minimum_confidence=minimum_confidence
+    )
     if model is not None and routing.fell_back and text is not None:
         candidates = sorted({*routes.values(), fallback})
-        routing = await route_by_model(ctx, model, text, prompt, candidates, attempts)
+        routing = await route_by_model(
+            ctx, model, text, prompt, candidates=candidates, attempts=attempts
+        )
     ctx.annotate("destination", routing.destination)
     ctx.annotate("route_reason", routing.reason)
     if routing.matched_rule is not None:

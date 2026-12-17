@@ -144,6 +144,7 @@ async def read_within_attempts[Answer](
     model: ModelProvider,
     request: ModelRequest,
     read: Callable[[Mapping[str, Any]], Answer],
+    *,
     rejections: tuple[type[Exception], ...],
     attempts: int,
 ) -> Answer:

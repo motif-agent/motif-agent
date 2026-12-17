@@ -176,6 +176,7 @@ class TraceExchange(Protocol):
         operation_id: str,
         request: bytes,
         response: bytes | None,
+        *,
         failure: str | None,
     ) -> None: ...
 

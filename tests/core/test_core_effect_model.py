@@ -195,8 +195,8 @@ class ManagedEffectMachine(RuleBasedStateMachine):
         outcome = self.perform(call, behaviour, fault, None)
         assert (outcome.effect_id, outcome.state) == (journal_id, state)
 
-    @rule(asynchronous=st.booleans())
-    def crash_and_recover(self, asynchronous: bool) -> None:
+    @rule()
+    def crash_and_recover(self) -> None:
         if isinstance(self.journal, FileEffectJournal):
             self.journal.close()
             assert self.path is not None
@@ -207,11 +207,7 @@ class ManagedEffectMachine(RuleBasedStateMachine):
             if history[-1] in UNFINISHED:
                 history.extend(closing_path(history))
                 expected[journal_id] = history[-1]
-        effects = self.subject.effects
-        recovered = (
-            self.loop.run_until_complete(effects.arecover()) if asynchronous else effects.recover()
-        )
-        assert recovered == expected
+        assert self.loop.run_until_complete(self.subject.effects.arecover()) == expected
 
     @rule(base=st.sampled_from(BASES))
     def second_claimant_while_dispatching(self, base: str) -> None:

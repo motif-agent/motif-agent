@@ -9,7 +9,7 @@ from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution._internals import runtime_of
+from motif.agent.sdk.execution._internals import invocation_of, runtime_of
 from motif.agent.sdk.execution.scopes import InvocationScope, ReleaseLedger
 from motif.agent.sdk.release.verification import is_expired
 
@@ -55,7 +55,7 @@ async def deny(ctx: "Context", target: str, reason: str) -> MediationDenied:
 
 
 def _violation(ctx: "Context", node_id: str) -> str | None:
-    caller = ctx._invocation
+    caller = invocation_of(ctx)
     runtime = runtime_of(ctx)
     if caller.calls_agents is not None and node_id not in caller.calls_agents:
         return AGENT_NOT_DECLARED
@@ -76,7 +76,7 @@ async def enter_agent(
     if reason is not None:
         raise await deny(ctx, f"agent:{node_id}", reason)
     return InvocationScope(
-        stack=(*ctx._invocation.stack, node_id),
+        stack=(*invocation_of(ctx).stack, node_id),
         releases=ReleaseLedger(runtime_of(ctx).max_release_records),
         calls_agents=calls_agents,
         delegates_to=delegates_to,
@@ -84,11 +84,11 @@ async def enter_agent(
 
 
 def adopt_receipts(parent: "Context", child: "Context") -> None:
-    scope = child._invocation
+    scope = invocation_of(child)
     subject = scope.last_subject
     if subject is None:
         return
-    destination = parent._invocation
+    destination = invocation_of(parent)
     for shelf in (scope.issued, scope.adopted, scope.stale):
         for receipt in shelf.about(subject):
             if is_expired(runtime_of(parent), receipt):
@@ -104,7 +104,7 @@ class _OwnReleases:
         self._judged: dict[str, ReleaseResult] = {}
         self._open: set[int] = set()
 
-    async def of(self, value: Any, depth: int = 0) -> Any:
+    async def of(self, value: Any, *, depth: int = 0) -> Any:
         if isinstance(value, ReleaseResult):
             return await self._own(value)
         if not isinstance(value, list | tuple | dict) or id(value) in self._open:
@@ -123,7 +123,7 @@ class _OwnReleases:
             self._open.discard(id(value))
 
     async def _mapping(self, value: dict[Any, Any], depth: int) -> Any:
-        items = {key: await self.of(item, depth + 1) for key, item in value.items()}
+        items = {key: await self.of(item, depth=depth + 1) for key, item in value.items()}
         if all(items[key] is item for key, item in value.items()):
             return value
         rebuilt = copy.copy(value)
@@ -131,7 +131,7 @@ class _OwnReleases:
         return rebuilt
 
     async def _sequence(self, value: list[Any] | tuple[Any, ...], depth: int) -> Any:
-        items = [await self.of(item, depth + 1) for item in value]
+        items = [await self.of(item, depth=depth + 1) for item in value]
         if all(new is old for new, old in zip(items, value, strict=True)):
             return value
         if isinstance(value, list):
@@ -146,7 +146,7 @@ class _OwnReleases:
         if result.decision is not ReleaseDecision.RELEASE or result.content is None:
             return result
         digest = digest_of_bytes(result.content)
-        if self._ctx._invocation.releases.has_released(digest):
+        if self._ctx._released_in_call(digest):
             return result
         if digest not in self._judged:
             self._judged[digest] = await self._ctx.release(result.value)
@@ -161,12 +161,10 @@ class UnreleasedReturn(SdkError): ...
 
 
 class _ReleasedOnly:
-    def __init__(self, ctx: "Context", node_id: str) -> None:
-        isolated = ctx._isolated
-        self._decided = ctx._invocation.releases if isolated else ctx._lifecycle.releases
-        self._span = "agent call" if isolated else "run"
-        self._withheld = ctx._lifecycle.releases
+    def __init__(self, ctx: "Context", node_id: str, *, decides_itself: bool) -> None:
+        self._ctx = ctx
         self._node_id = node_id
+        self._decides_itself = decides_itself
         self._open: set[int] = set()
 
     def _refuse(self, what: str) -> UnreleasedReturn:
@@ -176,7 +174,7 @@ class _ReleasedOnly:
             "None, or a list, tuple or dict holding only those"
         )
 
-    def check(self, value: Any, depth: int = 0) -> None:
+    def check(self, value: Any, *, depth: int = 0) -> None:
         if value is None:
             return
         if isinstance(value, ReleaseResult):
@@ -193,7 +191,7 @@ class _ReleasedOnly:
         self._open.add(id(value))
         try:
             for item in value.values() if isinstance(value, dict) else value:
-                self.check(item, depth + 1)
+                self.check(item, depth=depth + 1)
         finally:
             self._open.discard(id(value))
 
@@ -206,20 +204,26 @@ class _ReleasedOnly:
             raise self._refuse("a dict key that is not text")
 
     def _decided_here(self, result: ReleaseResult) -> None:
-        if result.decision is not ReleaseDecision.RELEASE:
-            if result.content is not None:
-                raise self._refuse("a withheld ReleaseResult that carries content")
-            if not self._withheld.has_withheld(result):
-                raise self._refuse("a withheld ReleaseResult that this run did not decide")
+        withheld = result.decision is not ReleaseDecision.RELEASE
+        if withheld and result.content is not None:
+            raise self._refuse("a withheld ReleaseResult that carries content")
+        ctx = self._ctx
+        if self._decides_itself:
+            decided, span = ctx._decided_here(result), ctx._release_span
+        else:
+            decided, span = ctx._decided_in_run(result), "run"
+        if decided:
             return
-        if result.content is None or not self._decided.has_released(
-            digest_of_bytes(result.content)
-        ):
-            raise self._refuse(f"a ReleaseResult that this {self._span} did not decide")
+        if withheld:
+            raise self._refuse("a withheld ReleaseResult that this run did not decide")
+        raise self._refuse(f"a ReleaseResult that this {span} did not decide")
 
 
-def require_released_return(ctx: "Context", node_id: str, value: Any) -> None:
-    _ReleasedOnly(ctx, node_id).check(value)
+def require_released_return(
+    ctx: "Context", node_id: str, value: Any, *, decides_itself: bool
+) -> None:
+    """Refuse a return that did not pass ctx.release; an agent without requires may forward any."""
+    _ReleasedOnly(ctx, node_id, decides_itself=decides_itself).check(value)
 
 
 __all__ = [

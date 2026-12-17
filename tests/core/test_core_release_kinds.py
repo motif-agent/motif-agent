@@ -184,8 +184,8 @@ def evaluation_of(case: Case) -> _Evaluation:
         SUBJECT,
         case.receipts,
         case.policy,
-        None,
-        None,
+        on_forgery=None,
+        diagnostics=None,
         every_member_must_be_authentic=case.sealed,
         context_digest=case.context,
     )

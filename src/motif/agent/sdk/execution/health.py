@@ -15,6 +15,7 @@ class RuntimeHealth:
     journal_ok: bool
     audit_ok: bool
     audit_pending: int | None = None
+    stalled_effects: int = 0
     detail: tuple[str, ...] = ()
 
     @property
@@ -61,12 +62,15 @@ async def check_health(
     """Reads the journal and the audit sink; a failing part is reported, not raised."""
     detail: list[str] = []
     journal_ok = True
+    stalled: tuple[str, ...] = ()
     try:
-        await effects.read_journal(lambda journal: journal.unfinished())
+        stalled = await effects.stalled()
     except Exception as error:  # noqa: BLE001 -- health reports a failing journal instead of raising
         journal_ok = False
         detail.append(f"journal_unavailable:{type(error).__name__}")
-    sink = getattr(audit, "_sink", None)
+    if stalled:
+        detail.append(f"effects_stalled:{len(stalled)}")
+    sink = audit.sink
     audit_detail = _audit_detail(sink)
     queued = _attribute_of(sink, "pending")
     detail.extend(audit_detail)
@@ -78,6 +82,7 @@ async def check_health(
         journal_ok=journal_ok,
         audit_ok=not audit_detail,
         audit_pending=queued if isinstance(queued, int) and not isinstance(queued, bool) else None,
+        stalled_effects=len(stalled),
         detail=tuple(detail),
     )
 

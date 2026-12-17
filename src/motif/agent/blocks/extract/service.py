@@ -205,8 +205,8 @@ async def extract_by_model(
     model: ModelProvider,
     text: str,
     types: Sequence[EntityType],
-    prompt: str | None,
     *,
+    prompt: str | None,
     attempts: int,
 ) -> tuple[Entity, ...]:
     described = [
@@ -221,8 +221,8 @@ async def extract_by_model(
         model,
         request,
         lambda response: answered_entities(response, text, candidates),
-        (ExtractionInvalid,),
-        attempts,
+        rejections=(ExtractionInvalid,),
+        attempts=attempts,
     )
 
 

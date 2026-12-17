@@ -22,7 +22,7 @@
 <p>Move from <code>App.development</code> to <code>App.secure</code>. Policy comes from a signed bundle, every run carries the authenticated principal, and grants are checked per tenant. <a href="#production">Configure a production runtime</a> builds this app end to end.</p>
 
 <h2 id="level-4">Level 4: audit and recover</h2>
-<p>Give tools stable effect keys, use a durable journal, and keep an audit sink. After a timeout, the journal tells you whether the effect may have happened, and Motif refuses to repeat it. <a href="#audit">Audit and trace executions</a> shows how to read a run back.</p>
+<p>Give tools stable effect keys with <code>key=</code> and a <code>key_scope</code> (<code>"global"</code> for one effect per key value across runs, <code>"run"</code> for one within a run), use a durable journal, and keep an audit sink. After a timeout, the journal tells you whether the effect may have happened, and Motif refuses to repeat it. <a href="#audit">Audit and trace executions</a> shows how to read a run back.</p>
 
 <h2 id="level-5">Level 5: extend</h2>
 <p>Write a verifier for your domain, a rule for your organization, an audit sink for your log system, a journal for your database, or a pack others can install. <a href="#extensions">Extend Motif</a> lists the contracts.</p>
@@ -39,7 +39,7 @@ business  motif.packs.business:pack  (motif-agent)
 <table><thead><tr><th scope="col">Symptom</th><th scope="col">Cause and fix</th></tr></thead><tbody>
 <tr><th scope="row"><code>ERROR: ... requires a different Python</code></th><td>Motif needs Python 3.12 or later. Create the virtual environment with <code>python3.12</code> or newer.</td></tr>
 <tr><th scope="row"><code>motif-agent: command not found</code></th><td>The virtual environment is not active. Run <code>source .venv/bin/activate</code>, or call <code>python -m motif.agent.cli</code>.</td></tr>
-<tr><th scope="row"><code>PostureRefused: ... MOTIF_ENV=production does not allow App.development()</code></th><td>The shell has <code>MOTIF_ENV=production</code>, which refuses development apps. Unset it for local work.</td></tr>
+<tr><th scope="row"><code>SecurityConfigurationError: ... MOTIF_ENV=production does not allow the DEVELOPMENT posture</code></th><td>The shell has <code>MOTIF_ENV=production</code>, which refuses development apps. Unset it for local work.</td></tr>
 <tr><th scope="row"><code>needs motif-viewer, which is not installed</code></th><td>Commands with <code>--app</code> need the <code>viewer</code> extra. See <a href="#cli/commands">the command line</a>.</td></tr>
 </tbody></table>
 
@@ -51,6 +51,7 @@ business  motif.packs.business:pack  (motif-agent)
 <tr><th scope="row">Receipt keys</th><td>A development key published in the source code.</td><td>Your own signing keys.</td></tr>
 <tr><th scope="row">Audit</th><td><code>.motif/audit.jsonl</code>; a write failure is counted.</td><td>Required; a write failure withholds the result.</td></tr>
 <tr><th scope="row">Effect journal</th><td>In memory, lost on exit.</td><td>Required and durable: a file or PostgreSQL.</td></tr>
+<tr><th scope="row">Agent returns</th><td>Any value.</td><td>Only what <code>ctx.release</code> decided in the run (<code>require_released_returns</code>), or <code>None</code>.</td></tr>
 <tr><th scope="row">Report mode</th><td><code>mode="report"</code> releases verification shortfalls and records them.</td><td>Refused.</td></tr>
 <tr><th scope="row">Output</th><td>A banner on standard error and a run summary on standard output, including released values.</td><td>A summary with decisions and value types only.</td></tr>
 <tr><th scope="row">Under <code>MOTIF_ENV=production</code></th><td>Refused.</td><td>Allowed.</td></tr>

@@ -122,14 +122,16 @@ async def test_read_within_attempts_retries_only_listed_rejections() -> None:
     model = scripted({"ok": False}, ["not", "an", "object"], {"ok": True})
     async with running(model.provider) as ctx:
         answer = await read_within_attempts(
-            ctx, model.provider, ModelRequest("", None), read, (Rejected,), 3
+            ctx, model.provider, ModelRequest("", None), read, rejections=(Rejected,), attempts=3
         )
         assert answer == "done"
         assert model.calls == 3
         other = scripted({"ok": False})
     async with running(other.provider) as ctx:
         with pytest.raises(Rejected):
-            await read_within_attempts(ctx, other.provider, ModelRequest("", None), read, (), 3)
+            await read_within_attempts(
+                ctx, other.provider, ModelRequest("", None), read, rejections=(), attempts=3
+            )
     assert other.calls == 1
 
 

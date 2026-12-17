@@ -1,7 +1,6 @@
 import asyncio
 import os
 from collections.abc import Sequence
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -47,7 +46,12 @@ async def run_charge(order: str) -> dict[str, str]:
     return {"order": order}
 
 
-@register("pay", "computed", key=lambda arguments: f"{arguments['order']}-{arguments['n']}")
+@register(
+    "pay",
+    "computed",
+    key_scope="run",
+    key=lambda arguments: f"{arguments['order']}-{arguments['n']}",
+)
 async def computed(order: str, n: int = 1) -> dict[str, str]:
     return {"order": order}
 
@@ -78,14 +82,11 @@ def runtime(
     registered: Sequence[Any] = (),
     limits: RuntimeLimits | None = None,
 ) -> Runtime:
-    security = SecurityConfig.development()
-    if journal is not None and not isinstance(journal, InMemoryJournal):
-        security = replace(security, allow_volatile_effect_journal=False)
     return Runtime.local(
         registry=declared_registry([], []),
         verifiers=[],
         policy_layers=[PolicyLayer(DEVELOPMENT_LAYER)],
-        security=security,
+        security=SecurityConfig.development(),
         adapters={},
         journal=journal if journal is not None else InMemoryJournal(),
         registered=registered or [global_charge, run_charge, computed, numbered, unkeyed, manual],
@@ -159,17 +160,20 @@ async def test_unkeyed_tools_get_sequential_ids_on_a_volatile_journal() -> None:
     async with rt.run("r1") as ctx:
         await ctx.tool(unkeyed, "A")
         await ctx.tool(unkeyed, "A")
-        prefix = f"c:{ctx._identity.key}:pay.unkeyed"
+        prefix = f"c:{ctx._run.identity.key}:pay.unkeyed"
         assert rt.effects.journal.state_of(f"{prefix}:1") is not None
         assert rt.effects.journal.state_of(f"{prefix}:2") is not None
 
 
-async def test_the_classic_call_form_still_works() -> None:
+async def test_a_direct_call_uses_the_declared_key() -> None:
     rt = runtime()
     async with rt.run("r1") as ctx:
-        assert await global_charge(ctx, "e1", order="A-1") == {"order": "A-1"}
-        with pytest.raises(IllegalTransition):
-            await global_charge(ctx, "e1", order="A-1")
+        assert await global_charge(ctx, order="A-1") == {"order": "A-1"}
+        with pytest.raises(EffectIdConflict):
+            await ctx.tool(global_charge, order="A-1")
+        assert await global_charge.dispatch(ctx, (), {"order": "A-2"}, effect_id="e2") == {
+            "order": "A-2"
+        }
 
 
 async def test_a_conflict_is_still_an_illegal_transition_and_an_sdk_error() -> None:
@@ -185,7 +189,7 @@ async def test_a_conflict_is_still_an_illegal_transition_and_an_sdk_error() -> N
 def test_a_key_must_name_a_parameter() -> None:
     with pytest.raises(SdkError, match="key 'missing' is not a parameter"):
 
-        @register("pay", "bad", key="missing")
+        @register("pay", "bad", key_scope="run", key="missing")
         async def bad(order: str) -> None: ...
 
 
@@ -205,7 +209,7 @@ def test_key_options_do_not_apply_to_nodes() -> None:
 
     with pytest.raises(SdkError, match="key and key_scope"):
 
-        @register("pay", "node", key="x")
+        @register("pay", "node", key_scope="run", key="x")
         @block
         async def node(ctx: Context) -> None: ...
 
@@ -240,9 +244,13 @@ async def test_a_durable_journal_rejects_a_repeat_order_across_a_restart(tmp_pat
     assert charged == ["A-1", "A-1", "A-1"]
 
 
+class DeclaredDurable:
+    durable = True
+
+
 async def test_a_durable_journal_refuses_auto_ids_at_call_time() -> None:
     rt = runtime()
-    object.__setattr__(rt._security, "journal", object())
+    object.__setattr__(rt._security, "journal", DeclaredDurable())
     async with rt.run("r1") as ctx:
         with pytest.raises(EffectKeyRequired):
             await ctx.tool(unkeyed, "A")
@@ -300,7 +308,7 @@ async def colon_global(order: str) -> dict[str, str]:
     return {"order": order}
 
 
-@register("pay", "charge", key="order")
+@register("pay", "charge", key_scope="run", key="order")
 async def colon_run(order: str) -> dict[str, str]:
     charged.append(f"run:{order}")
     return {"order": order}
@@ -321,7 +329,7 @@ async def any_number(n: Any) -> dict[str, Any]:
     return {"n": n}
 
 
-@register("pay", "broken_key", key=lambda arguments: arguments["missing"])
+@register("pay", "broken_key", key_scope="run", key=lambda arguments: arguments["missing"])
 async def broken_key(order: str) -> dict[str, str]:
     return {"order": order}
 
@@ -366,7 +374,7 @@ async def test_an_explicit_effect_id_may_not_use_a_reserved_prefix(prefix: str) 
         with pytest.raises(SdkError, match="reserved for generated ids"):
             await ctx.tool(manual, "bob", effect_id=forged)
         with pytest.raises(SdkError, match="reserved for generated ids"):
-            await manual(ctx, forged, order="bob")
+            await manual.dispatch(ctx, (), {"order": "bob"}, effect_id=forged)
         with pytest.raises(SdkError, match="reserved for generated ids"):
             await ctx.call("pay", "manual", {"order": "bob"}, effect_id=forged)
         await ctx.tool(global_charge, "A-1")
@@ -602,5 +610,7 @@ async def test_bridge_effect_ids_follow_the_run_identity_on_a_memory_journal() -
         async with rt.run("same") as ctx:
             call = mediated_function(ctx, unkeyed)
             await call(order="A")
-            assert rt.effects.journal.state_of(f"c:{ctx._identity.key}:pay.unkeyed:1") is not None
+            assert (
+                rt.effects.journal.state_of(f"c:{ctx._run.identity.key}:pay.unkeyed:1") is not None
+            )
     assert charged == ["A", "A"]

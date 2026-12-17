@@ -4,10 +4,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
-from motif.agent.core.assurance.release import ReleaseResult
 from motif.agent.core.runs.run_lifecycle import RunEvent, RunPhase, RunSnapshot, apply, initial
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution.scopes import DEFAULT_MAX_RELEASE_RECORDS, ReleaseLedger
 
 MODULE = "sdk/execution/lifecycle.py"
 
@@ -16,14 +14,10 @@ class RunNotActive(SdkError): ...
 
 
 class RunLifecycle:
-    def __init__(
-        self, run_id: str, *, max_release_records: int = DEFAULT_MAX_RELEASE_RECORDS
-    ) -> None:
+    def __init__(self, run_id: str) -> None:
         self.run_id = run_id
         self.snapshot: RunSnapshot = initial()
         self.holders: set[asyncio.Task[Any]] = set()
-        self.last_release: ReleaseResult | None = None
-        self.releases = ReleaseLedger(max_release_records)
 
     def _refuse(self) -> RunNotActive:
         return RunNotActive(f"{MODULE}: run: '{self.run_id}' is {self.snapshot.phase.value}")

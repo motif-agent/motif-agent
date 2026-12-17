@@ -71,11 +71,15 @@ async def test_a_development_app_and_runtime_development_emit_the_same_events() 
         app_sink, runtime_sink = Recorded(), Recorded()
         app = App.development(audit=app_sink, banner=False, summary=False)
         app.model("chat-model", echo_model)
-        search_app = app.tool(name="documents.search", key="query")(search_documents)
+        search_app = app.tool(name="documents.search", key_scope="run", key="query")(
+            search_documents
+        )
         app.check("answer.cited")(cited)
         chat_app = app.agent(requires=["answer.cited"])(_agent_body(search_app))
 
-        search_runtime = register("documents", "search", key="query")(search_documents)
+        search_runtime = register("documents", "search", key_scope="run", key="query")(
+            search_documents
+        )
         chat_runtime = agent(requires=["answer.cited"])(_agent_body(search_runtime))
         runtime = Runtime.development(
             models={"chat-model": echo_model},
@@ -103,12 +107,16 @@ async def test_a_secure_app_and_runtime_local_emit_the_same_events(tmp_path: Pat
         arguments = secure_kwargs(tmp_path, required=CITED, permissions=permissions, sink=app_sink)
         app = App.secure(**arguments)
         app.model("chat-model", echo_model)
-        search_app = app.tool(name="documents.search", key="query")(search_documents)
+        search_app = app.tool(name="documents.search", key_scope="run", key="query")(
+            search_documents
+        )
         app.check("answer.cited")(cited)
         chat_app = app.agent(requires=["answer.cited"])(_agent_body(search_app))
 
         other = secure_kwargs(tmp_path, required=CITED, permissions=permissions, sink=runtime_sink)
-        search_runtime = register("documents", "search", key="query")(search_documents)
+        search_runtime = register("documents", "search", key_scope="run", key="query")(
+            search_documents
+        )
         chat_runtime = agent(requires=["answer.cited"])(_agent_body(search_runtime))
         checks = [verifier("answer.cited", mediated=False, verifier_id="cited")(cited_plain)]
         runtime = Runtime.local(

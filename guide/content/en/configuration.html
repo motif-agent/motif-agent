@@ -25,7 +25,7 @@ Runtime.development(*, models=None, providers=(), agents=(), registered=(),
                     verifiers=(), registry=None, observers=(), result_observers=(),
                     adapters=None, audit=None, require=(), revisable=(),
                     enforce=True, policy_scope=None, allow_agent_cycles=False,
-                    require_released_returns=False) -&gt; Runtime</code></pre>
+                    require_released_returns=None) -&gt; Runtime</code></pre>
 <table><thead><tr><th scope="col">Parameter</th><th scope="col">Type / default</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>models / adapters</code></th><td><code>Mapping | None = None</code></td><td>Use <code>{"local": local_model}</code> for async JSON functions. Key low-level adapters by a route tuple.</td></tr>
 <tr><th scope="row"><code>agents / registered / verifiers</code></th><td><code>Sequence = ()</code></td><td>Pass SDK-decorated agents, registered tools and verifiers respectively.</td></tr>
@@ -35,7 +35,7 @@ Runtime.development(*, models=None, providers=(), agents=(), registered=(),
 <tr><th scope="row"><code>require / revisable</code></th><td><code>Iterable[str] = ()</code></td><td>Name required and revisable dimensions as in the App settings.</td></tr>
 <tr><th scope="row"><code>enforce</code></th><td><code>bool = True</code></td><td>Set <code>False</code> for development report behavior.</td></tr>
 <tr><th scope="row"><code>policy_scope</code></th><td><code>PolicyScopeMode | None = None</code></td><td>Uses <code>"agent"</code> when omitted. See below.</td></tr>
-<tr><th scope="row"><code>allow_agent_cycles / require_released_returns</code></th><td><code>bool = False</code></td><td>Allow cycles in the declared agent graph or require agents to return released values.</td></tr>
+<tr><th scope="row"><code>allow_agent_cycles / require_released_returns</code></th><td><code>bool = False</code> / <code>bool | None = None</code></td><td>Allow cycles in the declared agent graph, or require agents to return only what <code>ctx.release</code> decided in the run. <code>None</code> turns the return check on for SECURE and off for DEVELOPMENT.</td></tr>
 </tbody></table>
 <h2 id="runtime-local">Compose Runtime.local directly</h2>
 <p>Use this constructor when you need to configure the runtime below the App layer. Pass the required registry and verifiers, then choose either an explicit development configuration with static layers or a SECURE configuration with a policy holder.</p>
@@ -68,7 +68,7 @@ Runtime.development(*, models=None, providers=(), agents=(), registered=(),
     run_sequence: RunSequence | None = None,
     policy_scope: PolicyScopeMode | None = None,
     allow_agent_cycles: bool = False,
-    require_released_returns: bool = False,
+    require_released_returns: bool | None = None,
 ) -&gt; Runtime</code></pre>
 <table><thead><tr><th scope="col">Inputs</th><th scope="col">When to supply them</th></tr></thead><tbody>
 <tr><th scope="row"><code>registry</code>, <code>verifiers</code></th><td>Required. Define each verifier’s dimension in the assurance registry.</td></tr>

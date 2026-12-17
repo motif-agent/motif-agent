@@ -3,7 +3,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from types import MappingProxyType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from motif.agent.core.assurance.receipt import (
     DiagnosticRecords,
@@ -12,9 +12,11 @@ from motif.agent.core.assurance.receipt import (
     declared_evidence_use,
 )
 from motif.agent.core.assurance.registry import AssuranceRegistry
+from motif.agent.core.assurance.release import ReleaseGate
 from motif.agent.core.digest import canonical_json, snapshot_of
+from motif.agent.core.effects.managed import ManagedEffect
 from motif.agent.core.effects.state import RecoveryMode
-from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
+from motif.agent.core.mediation.kernel import Adapter, Kernel, Operation, OperationKind, Route, Rule
 from motif.agent.core.mediation.labels import (
     Declassifier,
     Destination,
@@ -26,7 +28,7 @@ from motif.agent.core.mediation.labels import (
 from motif.agent.core.policy.codec import layer_to_json
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import Clock, wall_clock
-from motif.agent.core.runs.run_identity import OpenRuns
+from motif.agent.core.runs.run_identity import OpenRuns, RunSequence
 from motif.agent.core.signing import HmacVerifier, SignatureVerifier, Signer
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of, route_text
 from motif.agent.sdk.agents.policy_scope import (
@@ -34,10 +36,15 @@ from motif.agent.sdk.agents.policy_scope import (
     PolicyScopeMode,
     agent_layers_of,
     build_agent_scope,
+    require_policy_scope_mode,
+    warn_when_union_mixes_requirements,
 )
 from motif.agent.sdk.audit.emitter import AuditEmitter
+from motif.agent.sdk.audit.observation import ResultObserver
 from motif.agent.sdk.errors import SdkError, SdkWarning
 from motif.agent.sdk.execution.development import FaultyTransport, VirtualClock
+from motif.agent.sdk.execution.limits import RuntimeLimits
+from motif.agent.sdk.profile import Profile
 from motif.agent.sdk.release.verification import identity_of as _identity_of
 from motif.agent.sdk.security.config import (
     DISCLOSURE_KINDS,
@@ -50,12 +57,16 @@ from motif.agent.sdk.security.config import (
 )
 from motif.agent.sdk.security.signing import HmacSigner, LabelIssuer, ReceiptIssuer
 
+if TYPE_CHECKING:
+    from motif.agent.sdk.agents.decorators import Registered
+
 MODULE = "sdk/execution/wiring.py"
 
 LOCAL_ISSUER = "local-authority"
 LOCAL_POLICY_VERSION = "local-policy"
 LOCAL_LABEL_ISSUER = "local-label-authority"
 RECEIPT_TTL = timedelta(minutes=5)
+PERMIT_TTL = timedelta(seconds=30)
 
 
 @dataclass(frozen=True)
@@ -64,7 +75,7 @@ class RuntimeComponents:
     verifiers: tuple[Verifier, ...]
     policy_layers: tuple[PolicyLayer, ...]
     agents: tuple[Callable[..., Any], ...] = ()
-    registered: tuple[Any, ...] = ()
+    registered: tuple["Registered[..., Any]", ...] = ()
 
 
 class _ClosedSigningPath:
@@ -137,7 +148,7 @@ def _merge_routes(
 
 
 def _registered_routes(
-    registered: Sequence[Any],
+    registered: Sequence["Registered[..., Any]"],
 ) -> tuple[dict[Route, Adapter], dict[Route, RecoveryMode]]:
     adapters: dict[Route, Adapter] = {}
     recovery: dict[Route, RecoveryMode] = {}
@@ -234,9 +245,9 @@ def receipt_services(
         signer,
         authority,
         clock,
-        RECEIPT_TTL,
-        policy_version,
-        qualified,
+        ttl=RECEIPT_TTL,
+        policy_version=policy_version,
+        qualified=qualified,
         diagnostic_records=diagnostic_records,
         evidence_blind=evidence_blind,
     )
@@ -253,6 +264,136 @@ def label_services(
     return labels, LabelIssuer(LOCAL_LABEL_ISSUER, label_signer, labels)
 
 
+@dataclass(frozen=True)
+class LocalSettings:
+    """The arguments of Runtime.local after defaults and checks, before any object is built."""
+
+    config: SecurityConfig
+    policy_scope: PolicyScopeMode
+    clock: Clock
+    verifiers: tuple[Verifier, ...]
+    grouped: dict[str, tuple[Verifier, ...]]
+    adapters: Mapping[Route, Adapter]
+    recovery: Mapping[Route, RecoveryMode]
+    layers: list[PolicyLayer] | None
+    agent_scope: AgentPolicyScope | None
+
+    @property
+    def policy_version(self) -> str:
+        return local_policy_version(self.layers)
+
+
+def resolve_local_settings(
+    *,
+    registry: AssuranceRegistry,
+    verifiers: Sequence[Verifier],
+    security: SecurityConfig | None,
+    policy_layers: Sequence[PolicyLayer] | None,
+    policy_scope: PolicyScopeMode | None,
+    clock: Clock | None,
+    adapters: Mapping[Route, Adapter] | None,
+    recovery: Mapping[Route, RecoveryMode] | None,
+    agents: Sequence[Callable[..., Any]],
+    registered: Sequence["Registered[..., Any]"],
+) -> LocalSettings:
+    config = security if security is not None else SecurityConfig()
+    if policy_scope is None:
+        policy_scope = "union" if config.policy_holder is not None else "agent"
+    require_policy_scope_mode(policy_scope)
+    resolved_clock = resolve_clock(clock, config)
+    grouped = group_by_dimension(verifiers)
+    resolved_adapters, resolved_recovery = resolve_routes(adapters, recovery, registered)
+    layers = with_agent_layers(config, policy_layers, agents)
+    agent_scope = resolve_agent_scope(
+        policy_scope, config, registry, policy_layers=policy_layers, agents=agents
+    )
+    if policy_scope == "union" and config.policy_holder is None:
+        warn_when_union_mixes_requirements(agents)
+    return LocalSettings(
+        config=config,
+        policy_scope=policy_scope,
+        clock=resolved_clock,
+        verifiers=tuple(verifiers),
+        grouped=grouped,
+        adapters=resolved_adapters,
+        recovery=resolved_recovery,
+        layers=layers,
+        agent_scope=agent_scope,
+    )
+
+
+@dataclass(frozen=True)
+class MediationParts:
+    """The kernel and the label services it consults, built together for one runtime."""
+
+    kernel: Kernel
+    tracker: LabelTracker
+    labels: LabelAuthority
+    label_issuer: LabelIssuer
+    disclosure: DisclosureRule | None
+
+
+def assemble_mediation(
+    settings: LocalSettings,
+    assembly: SecurityAssembly,
+    emitter: AuditEmitter,
+    open_runs: OpenRuns,
+    *,
+    rules: Sequence[Rule],
+    destinations: Mapping[str, Destination] | None,
+    declassifiers: Mapping[str, Declassifier] | None,
+    source_labels: Mapping[Route, SecurityLabel] | None,
+    transport: FaultyTransport,
+    limits: RuntimeLimits,
+    profile: Profile | None,
+) -> MediationParts:
+    labels, label_issuer = label_services(assembly, declassifiers or {}, open_runs)
+    tracker = LabelTracker(open_runs=open_runs)
+    disclosure = disclosure_rule(destinations, tracker, labels)
+    kernel = Kernel(
+        adapters=assemble_adapters(
+            settings.adapters,
+            assembly,
+            transport=transport,
+            emitter=emitter,
+            tracker=tracker,
+            source_labels=source_labels or {},
+        ),
+        rules=(*assembly.rules(), *(() if disclosure is None else (disclosure,)), *rules),
+        clock=settings.clock,
+        permit_ttl=PERMIT_TTL,
+        execution_guards=assembly.guards(),
+        open_runs=open_runs,
+        max_outstanding_permits=limits.max_outstanding_permits,
+        payload_guards=() if profile is None else profile.guards(),
+    )
+    return MediationParts(kernel, tracker, labels, label_issuer, disclosure)
+
+
+@dataclass(frozen=True)
+class RuntimeParts:
+    """Everything Runtime.local assembles; a Runtime is built from this and nothing else."""
+
+    settings: LocalSettings
+    assembly: SecurityAssembly
+    emitter: AuditEmitter
+    authority: ReceiptAuthority
+    issuer: ReceiptIssuer
+    mediation: MediationParts
+    effects: ManagedEffect
+    gate: ReleaseGate
+    open_runs: OpenRuns
+    registry: AssuranceRegistry
+    components: RuntimeComponents
+    source_labels: Mapping[Route, SecurityLabel]
+    result_observers: tuple[ResultObserver, ...]
+    limits: RuntimeLimits
+    run_sequence: RunSequence | None
+    allow_agent_cycles: bool
+    require_released_returns: bool
+    profile: Profile | None
+
+
 def resolve_clock(clock: Clock | None, config: SecurityConfig) -> Clock:
     if clock is None:
         clock = wall_clock if config.posture is SecurityPosture.SECURE else VirtualClock()
@@ -264,7 +405,7 @@ def resolve_clock(clock: Clock | None, config: SecurityConfig) -> Clock:
 def resolve_routes(
     adapters: Mapping[Route, Adapter] | None,
     recovery: Mapping[Route, RecoveryMode] | None,
-    registered: Sequence[Any],
+    registered: Sequence["Registered[..., Any]"],
 ) -> tuple[dict[Route, Adapter], dict[Route, RecoveryMode]]:
     tool_adapters, tool_recovery = _registered_routes(registered)
     merged_adapters = _merge_routes("adapters", adapters or {}, tool_adapters)

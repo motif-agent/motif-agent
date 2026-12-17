@@ -76,8 +76,8 @@ async def parse(
             provider,
             request,
             lambda response: parsed_document(source, response),
-            (ParseResponseInvalid,),
-            attempts,
+            rejections=(ParseResponseInvalid,),
+            attempts=attempts,
         )
     response = await read_document(ctx, provider, source, media_type)
     return parsed_document(source, response)

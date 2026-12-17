@@ -49,17 +49,18 @@ class _CallSiteCollector:
         context_name: str | None,
         constants: dict[str, str],
         execution: Execution,
+        *,
         verification_calls: bool,
         resolver: Resolver | None = None,
     ) -> None:
         self._file = file
         self._context_name = context_name
         self._verification_calls = verification_calls
-        self._facts = FactCollector(file, {}, constants, execution, resolver)
+        self._facts = FactCollector(file, {}, constants, execution, resolver=resolver)
         self._execution = execution
         self.sites: list[tuple[int, int, CallSite]] = []
 
-    def record(self, call: ast.Call, conditional: bool) -> None:
+    def record(self, call: ast.Call, *, conditional: bool) -> None:
         function = call.func
         path = dotted_path(function)
         fact: CallFact | None = None
@@ -135,11 +136,11 @@ def call_sites_from_source(
         parameters[0].arg if parameters else None,
         module_string_constants(tree),
         execution_of(function),
-        verification_calls,
-        resolver,
+        verification_calls=verification_calls,
+        resolver=resolver,
     )
     for call, conditional in conditional_calls(function.body):
-        collector.record(call, conditional)
+        collector.record(call, conditional=conditional)
     return tuple(site for _, _, site in sorted(collector.sites, key=lambda e: (e[0], e[1])))
 
 

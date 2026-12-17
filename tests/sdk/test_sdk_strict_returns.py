@@ -7,6 +7,7 @@ from typing import Any, cast
 
 import pytest
 
+from app_support import secure_kwargs
 from motif.agent import App
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.effects.errors import IllegalTransition
@@ -19,6 +20,8 @@ from motif.agent.ext.storage.journal import FileEffectJournal
 from motif.agent.sdk import (
     Context,
     EffectIdConflict,
+    Protection,
+    ProtectionStatus,
     ReleaseDecision,
     ReleaseResult,
     Runtime,
@@ -275,10 +278,42 @@ async def test_agent_scope_rejudges_a_handmade_result_under_strict_returns() -> 
     assert result.decision is ReleaseDecision.BLOCK
 
 
-async def test_agents_without_requires_are_not_checked() -> None:
+async def test_an_agent_without_requires_is_checked_too() -> None:
     runtime = runtime_of([unrequiring])
     async with runtime.run("run-1") as ctx:
-        assert await unrequiring(ctx) == {"text": "raw"}
+        with pytest.raises(UnreleasedReturn, match="did not pass ctx.release"):
+            await unrequiring(ctx)
+
+
+@agent
+async def forwards_child_release(ctx: Context) -> ReleaseResult:
+    return await child(ctx)
+
+
+async def test_an_agent_without_requires_may_forward_a_release_its_run_decided() -> None:
+    runtime = runtime_of([child, forwards_child_release])
+    async with runtime.run("run-1") as ctx:
+        result = await forwards_child_release(ctx)
+    assert result.decision is ReleaseDecision.RELEASE
+
+
+def test_a_secure_app_checks_returns_unless_told_otherwise(tmp_path: Path) -> None:
+    (tmp_path / "checked").mkdir()
+    (tmp_path / "waived").mkdir()
+    checked = App.secure(**secure_kwargs(tmp_path / "checked"), summary=False)
+    assert checked.runtime.require_released_returns is True
+    waived = App.secure(
+        **secure_kwargs(tmp_path / "waived"),
+        runtime_options={"require_released_returns": False},
+        summary=False,
+    )
+    assert waived.runtime.require_released_returns is False
+    assert runtime_of([], strict=None).require_released_returns is False
+    returns = Protection.RELEASED_RETURNS
+    assert checked.runtime.security_report().state_of(returns).status is ProtectionStatus.ACTIVE
+    report = waived.runtime.security_report()
+    assert report.state_of(returns).status is ProtectionStatus.DISABLED
+    assert report.weakened
 
 
 @pytest.mark.parametrize("scope", ["agent", "union"])
@@ -342,13 +377,13 @@ def test_the_app_default_still_returns_an_unreleased_value() -> None:
     app.run("raw")
 
 
-@register("docs", "find", key="query")
+@register("docs", "find", key_scope="run", key="query")
 async def find(query: str) -> dict[str, str]:
     await asyncio.sleep(0)
     return {"query": query}
 
 
-@register("docs", "slow_find", key="query")
+@register("docs", "slow_find", key_scope="run", key="query")
 async def slow_find(query: str) -> dict[str, str]:
     await asyncio.sleep(30)
     return {"query": query}
@@ -548,7 +583,7 @@ def test_the_app_accepts_a_capped_memory_journal() -> None:
     app = app_of(journal=journal)
     seen: list[str] = []
 
-    @app.tool(name="docs.search", key="query")
+    @app.tool(name="docs.search", key_scope="run", key="query")
     async def search(query: str) -> list[str]:
         seen.append(query)
         return [query]

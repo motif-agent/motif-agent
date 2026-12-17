@@ -42,7 +42,7 @@ async def send_mail(to: str) -> dict[str, Any]:
 
 @block(calls=[(OperationKind.MODEL_CALL, "chat-model", MODEL_ACTION)])
 async def model_only(ctx: Context) -> Any:
-    return await send_mail(ctx, "mail-1", to="someone")
+    return await ctx.tool(send_mail, to="someone", effect_id="mail-1")
 
 
 @agent

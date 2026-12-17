@@ -223,7 +223,7 @@ async def test_a_cancelled_dispatch_is_still_recorded_as_unknown_through_the_thr
     assert journal.state_of("e1") is EffectState.UNKNOWN
 
 
-async def test_arecover_goes_through_the_writer_thread_and_recover_stays_direct() -> None:
+async def test_arecover_goes_through_the_writer_thread() -> None:
     journal = BlockingJournal()
     seen: list[tuple[str, EffectState]] = []
     effects, _ = managed(journal, echo, on_transition=lambda i, r, s: seen.append((i, s)))
@@ -235,10 +235,6 @@ async def test_arecover_goes_through_the_writer_thread_and_recover_stays_direct(
     assert await effects.arecover() == {"a": EffectState.ABANDONED, "b": EffectState.UNKNOWN}
     assert seen == [("a", EffectState.ABANDONED), ("b", EffectState.UNKNOWN)]
     assert threading.get_ident() not in {ident for _, ident in journal.threads}
-    journal.threads.clear()
-    InMemoryJournal.begin(journal, "c", meta)
-    assert effects.recover() == {"c": EffectState.ABANDONED}
-    assert {ident for _, ident in journal.threads} == {threading.get_ident()}
 
 
 async def test_managed_effects_on_one_journal_share_one_writer_thread() -> None:

@@ -42,6 +42,7 @@ def packed(
     budget: int,
     measure: Measure,
     per_document: int,
+    *,
     limit: int | None,
 ) -> Packed:
     kept: list[Document] = []

@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from motif.agent.core.effects.outcome import MediatedContext
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.execution._internals import runtime_of
 from motif.agent.sdk.execution.context import Context
 
 if TYPE_CHECKING:
@@ -75,7 +76,7 @@ def attach(runtime: "Runtime", providers: "Mapping[str, MediatedHttp]") -> Provi
 
 def clients_of(ctx: Any) -> ProviderClients:
     """The clients the App attached, else those of the providers given to the runtime."""
-    runtime = _run_context(ctx)._runtime
+    runtime = runtime_of(_run_context(ctx))
     clients = _BY_RUNTIME.get(runtime)
     if clients is None and runtime.http_providers:
         clients = attach(runtime, runtime.http_providers)
@@ -90,7 +91,7 @@ def clients_of(ctx: Any) -> ProviderClients:
 
 def _require_active(ctx: Context) -> None:
     try:
-        ctx._lifecycle.require_active()
+        ctx._require_active()
     except SdkError as error:
         raise SdkError(
             f"{MODULE}: client: {error}; make clients inside the run, before it closes"

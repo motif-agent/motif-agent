@@ -14,6 +14,7 @@ from motif.agent.core.effects.journal import (
     EffectMeta,
     JournalWrite,
     batch_writer,
+    declares_durability,
     discard_settled_calls,
     dispatch_limit_of,
     is_blocking,
@@ -89,7 +90,8 @@ def test_an_object_that_declares_nothing_gets_the_safe_defaults() -> None:
     plain = Plain()
     assert is_blocking(plain) is False
     assert is_process_local(plain) is False
-    assert is_volatile(plain) is False
+    assert is_volatile(plain) is True
+    assert declares_durability(plain) is False
     assert batch_writer(plain) == (None, 1)
     assert dispatch_limit_of(plain) is None
     assert settlement_check(plain) is None
@@ -126,7 +128,8 @@ def test_a_value_that_is_not_exactly_the_declaration_keeps_the_default() -> None
     loose = Loose()
     assert is_blocking(loose) is False
     assert is_process_local(loose) is False
-    assert is_volatile(loose) is False
+    assert is_volatile(loose) is True
+    assert declares_durability(loose) is False
     assert batch_writer(loose) == (None, 1)
     assert dispatch_limit_of(loose) is None
     assert is_symmetric(loose) is True

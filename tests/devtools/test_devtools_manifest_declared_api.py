@@ -32,12 +32,12 @@ async def answer(request: dict[str, Any]) -> dict[str, Any]:
 app.model("answer-model", answer)
 
 
-@app.tool(name="documents.search", key="question")
+@app.tool(name="documents.search", key_scope="run", key="question")
 async def search_documents(question: str) -> list[str]:
     return [question]
 
 
-@app.tool(name="documents.fetch", key="ident")
+@app.tool(name="documents.fetch", key_scope="run", key="ident")
 async def fetch_document(ident: str) -> str:
     return ident
 """

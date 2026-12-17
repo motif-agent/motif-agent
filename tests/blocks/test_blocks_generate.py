@@ -228,14 +228,14 @@ async def test_grounding_verifier_fail_and_unknown_cases(
     "subject",
     ["made up", {"answr": "made up"}, {"other": {"answer": "x"}}, {}, None],
 )
-async def test_grounding_verifier_is_unknown_without_asking_when_the_field_is_missing(
+async def test_grounding_verifier_fails_without_asking_when_the_field_is_missing(
     subject: Any,
 ) -> None:
     judge = scripted({"grounded": True}, name="judge")
     calls = FakeCalls(invoked={"grounded": True})
     verifier = GroundingVerifier("blocks.grounded", judge.provider, field="answer")
     result = await verified(verifier, subject, [{"doc": 1}], calls)
-    assert result.verdict is Verdict.UNKNOWN
+    assert result.verdict is Verdict.FAIL
     assert [(item.code, item.target) for item in result.diagnostics] == [
         ("field_missing", "answer")
     ]

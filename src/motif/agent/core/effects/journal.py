@@ -24,7 +24,9 @@ class EffectMeta:
 
 
 class EffectJournal(Protocol):
-    """Optional members, read with getattr by the helpers below, which name each default."""
+    """``durable`` is required; optional members are read with getattr by the helpers below."""
+
+    durable: bool
 
     def begin(self, effect_id: str, meta: EffectMeta) -> None: ...
 
@@ -55,13 +57,34 @@ def is_blocking(journal: object) -> bool:
 
 
 def is_volatile(journal: object) -> bool:
-    """True only when the journal declares ``durable = False``; undeclared means durable."""
-    return getattr(journal, "durable", True) is False
+    """True unless the journal declares ``durable = True``; undeclared is not durable."""
+    return getattr(journal, "durable", False) is not True
+
+
+def declares_durability(journal: object) -> bool:
+    """Whether the journal sets ``durable`` to a bool; the runtime refuses one that does not."""
+    return type(getattr(journal, "durable", None)) is bool
 
 
 def is_process_local(journal: object) -> bool:
     """True only when the journal declares ``process_local = True``; undeclared means shared."""
     return getattr(journal, "process_local", False) is True
+
+
+def declares_process_locality(journal: object) -> bool:
+    """Whether the journal declares ``process_local`` at all, True or False."""
+    return hasattr(journal, "process_local")
+
+
+def declares_dispatch_limit(journal: object) -> bool:
+    """Whether the journal sets ``max_dispatch_seconds``, before it is checked as a number."""
+    return getattr(journal, "max_dispatch_seconds", None) is not None
+
+
+def owner_pid_of(journal: object) -> int | None:
+    """The process that opened a process-local journal, or None when it declares none."""
+    owner = getattr(journal, "owner_pid", None)
+    return owner if type(owner) is int else None
 
 
 def batch_writer(journal: object) -> tuple[JournalWriteMany | None, int]:
@@ -151,11 +174,15 @@ __all__ = [
     "EffectSlot",
     "JournalWrite",
     "batch_writer",
+    "declares_dispatch_limit",
+    "declares_durability",
+    "declares_process_locality",
     "discard_settled_calls",
     "dispatch_limit_of",
     "effect_slot",
     "is_blocking",
     "is_process_local",
     "is_volatile",
+    "owner_pid_of",
     "settlement_check",
 ]

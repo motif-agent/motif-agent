@@ -48,7 +48,9 @@ async def classify(
     batch_size: int | None = None,
 ) -> tuple[Classification, ...]:
     labels = labels_of(MODULE, labels)
-    require_consistent_arguments(MODULE, texts, labels, rules, model, prompt, attempts)
+    require_consistent_arguments(
+        MODULE, texts, labels, rules, model=model, prompt=prompt, attempts=attempts
+    )
     if rules is None and model is None:
         raise no_method(MODULE)
     if batch_size is not None:
@@ -67,7 +69,9 @@ async def classify(
     answered: dict[str, tuple[Choice, ...]] = {}
     for batch in batches(list(remaining), batch_size):
         subjects = [remaining[key] for key in batch]
-        choices = await classify_by_model(ctx, model, subjects, labels, prompt, attempts=attempts)
+        choices = await classify_by_model(
+            ctx, model, subjects, labels, prompt=prompt, attempts=attempts
+        )
         answered.update(zip(batch, choices, strict=True))
     return tuple(
         Classification(choices, "rules")

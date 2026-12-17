@@ -45,7 +45,7 @@ async def test_an_audit_failure_after_the_effect_is_not_answered_as_retryable(
     kwargs["audit"] = sink
     app = App.secure(**kwargs)
 
-    @app.tool(name="documents.search", key="query")
+    @app.tool(name="documents.search", key_scope="run", key="query")
     async def search(query: str) -> list[str]:
         sink.sent.append(query)
         return [f"doc:{query}"]

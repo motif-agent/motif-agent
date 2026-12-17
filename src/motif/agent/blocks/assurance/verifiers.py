@@ -4,11 +4,11 @@ from typing import Any
 from motif.agent.blocks.common import (
     Rules,
     compiled_rules,
+    fields_missing,
     missing_fields,
     part_of,
     selected_strings,
     string_values,
-    unchecked,
 )
 from motif.agent.blocks.repository.model import (
     ModelProvider,
@@ -84,7 +84,7 @@ class ComplianceVerifier:
             return VerificationResult(Verdict.FAIL, tuple(diagnostics))
         absent = missing_fields(released, self._fields)
         if absent:
-            return unchecked(absent)
+            return fields_missing(absent)
         texts = selected_strings(released, self._fields, "", keys_and_numbers=False)
         diagnostics = [
             Diagnostic("required_notice_missing", "", f"rule {number}")
@@ -131,7 +131,7 @@ class InjectionVerifier:
             return VerificationResult(Verdict.FAIL, tuple(diagnostics))
         absent = missing_fields(released, self._fields)
         if absent:
-            return unchecked(absent)
+            return fields_missing(absent)
         if self._judge is None:
             return VerificationResult(Verdict.PASS)
         judged = {"subject": self._judged_part(released), "evidence": documents}

@@ -198,6 +198,7 @@ class FactCollector:
         helpers: dict[str, FunctionNode],
         constants: dict[str, str],
         execution: Execution,
+        *,
         resolver: Resolver | None = None,
     ) -> None:
         self._file = file
@@ -214,7 +215,7 @@ class FactCollector:
         nodes = list(ast.walk(function))
         for node in nodes:
             if isinstance(node, ast.Call):
-                facts.extend(self._facts_of_call(node, context_name, depth, via, handled))
+                facts.extend(self._facts_of_call(node, context_name, depth, via, handled=handled))
             elif isinstance(node, ast.Attribute) and _reads_ignored_attribute(node, context_name):
                 handled.add(id(node.value))
         for node in nodes:
@@ -246,6 +247,7 @@ class FactCollector:
         context_name: str,
         depth: int,
         via: tuple[str, ...],
+        *,
         handled: set[int],
     ) -> list[CallFact]:
         function = call.func
@@ -258,7 +260,9 @@ class FactCollector:
             return self.context_method_facts(call, function.attr, via, context_name)
         facts = self._agent_call_facts(call, context_name, via)
         if isinstance(function, ast.Name) and function.id in self._helpers:
-            facts += self._helper_facts(call, function.id, context_name, depth, via, handled)
+            facts += self._helper_facts(
+                call, function.id, context_name, depth, via=via, handled=handled
+            )
         return facts
 
     def _agent_call_facts(
@@ -425,13 +429,14 @@ class FactCollector:
         helper_name: str,
         context_name: str,
         depth: int,
+        *,
         via: tuple[str, ...],
         handled: set[int],
     ) -> list[CallFact]:
         helper = self._helpers[helper_name]
         tool = _tool_decorator(helper)
         if tool is not None:
-            return self._tool_facts(call, tool, context_name, via, handled)
+            return self._tool_facts(call, tool, context_name, via, handled=handled)
         bound_names, escapes = _context_bindings(call, helper, context_name, handled)
         facts = [
             self._unresolved(
@@ -464,6 +469,7 @@ class FactCollector:
         tool: ast.Call,
         context_name: str,
         via: tuple[str, ...],
+        *,
         handled: set[int],
     ) -> list[CallFact]:
         context = call.args[0] if call.args else None
@@ -587,7 +593,7 @@ def facts_from_source(
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name != agent_name
     }
     collector = FactCollector(
-        file, helpers, module_string_constants(tree), execution_of(tree), resolver
+        file, helpers, module_string_constants(tree), execution_of(tree), resolver=resolver
     )
     facts = collector.collect(agent, parameters[0].arg, 0, ())
     ordered = tuple(sorted(facts, key=lambda fact: fact.location.line))

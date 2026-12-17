@@ -46,6 +46,7 @@ def require_consistent_arguments(
     patterns: Patterns | None,
     model: ModelProvider | None,
     prompt: str | None,
+    *,
     attempts: int,
 ) -> None:
     if not types:
@@ -85,10 +86,10 @@ async def extract(
     if library is not None:
         require_compilable(library, f"{MODULE}: patterns: type")
     patterns = declared_patterns(types, patterns, library)
-    require_consistent_arguments(types, patterns, model, prompt, attempts)
+    require_consistent_arguments(types, patterns, model, prompt, attempts=attempts)
     found: tuple[Entity, ...] = ()
     if patterns is not None:
         found += extract_by_patterns(text, types, patterns)
     if model is not None:
-        found += await extract_by_model(ctx, model, text, types, prompt, attempts=attempts)
+        found += await extract_by_model(ctx, model, text, types, prompt=prompt, attempts=attempts)
     return Extraction(distinct_in_reading_order(found))

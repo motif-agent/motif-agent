@@ -8,7 +8,6 @@ from typing import Any, Literal, Protocol
 
 from motif.agent.core.digest import canonical_bytes, strict_json
 from motif.agent.core.effects.outcome import MediatedContext as MediatedContext
-from motif.agent.core.effects.registry import effect_ids_for
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
 from motif.agent.core.values import json_value
 from motif.agent.sdk.errors import SdkError
@@ -29,20 +28,15 @@ class MediatedTool(Protocol):
     @property
     def route(self) -> tuple[Any, str, str]: ...
 
-    def __call__(
-        self, ctx: Any, effect_id: str, /, *args: Any, **kwargs: Any
-    ) -> Awaitable[Any]: ...
+    def __call__(self, ctx: Any, /, *args: Any, **kwargs: Any) -> Awaitable[Any]: ...
 
 
 def mediated_function(
     ctx: MediatedContext, tool: MediatedTool
 ) -> Callable[..., Coroutine[Any, Any, str]]:
-    _, resource, action = tool.route
-    effect_ids = effect_ids_for(ctx, f"{resource}.{action}")
-
     @functools.wraps(tool.implementation)
     async def run(*args: Any, **kwargs: Any) -> str:
-        value = await tool(ctx, next(effect_ids), *args, **kwargs)
+        value = await tool(ctx, *args, **kwargs)
         return value if isinstance(value, str) else _result_text(value)
 
     return run

@@ -35,9 +35,10 @@ def missing_fields(value: Any, fields: Iterable[str] | None) -> list[str]:
     return [field for field in fields or () if not has_part(value, field)]
 
 
-def unchecked(fields: Iterable[str]) -> VerificationResult:
+def fields_missing(fields: Iterable[str]) -> VerificationResult:
+    """A candidate without a field the verifier reads fails; it is the candidate that is wrong."""
     return VerificationResult(
-        Verdict.UNKNOWN, tuple(Diagnostic(FIELD_MISSING, field) for field in fields)
+        Verdict.FAIL, tuple(Diagnostic(FIELD_MISSING, field) for field in fields)
     )
 
 

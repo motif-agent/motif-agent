@@ -66,7 +66,9 @@ def _apply(attributes: dict[str, Any], event: AuditEvent | None) -> None:
         attributes.update(motif_attributes(event))
 
 
-def _outcome(end: AuditEvent | None, finished_run: bool) -> tuple[str, str | None, dict[str, Any]]:
+def _outcome(
+    end: AuditEvent | None, *, finished_run: bool
+) -> tuple[str, str | None, dict[str, Any]]:
     if end is not None:
         if is_error_outcome(end):
             return ERROR_STATUS, error_description(end), {}
@@ -83,7 +85,7 @@ def _run_node(trace: RunTrace, trace_id: str) -> SpanNode:
     attributes: dict[str, Any] = {SPAN_RUN_ID: trace.run_id, SPAN_UNIT: RUN_UNIT}
     _apply(attributes, start)
     _apply(attributes, end)
-    status, description, extra = _outcome(end, False)
+    status, description, extra = _outcome(end, finished_run=False)
     attributes.update(extra)
     named = end or start
     opened = start or min(_all_events(trace), key=_stamp)
@@ -113,6 +115,7 @@ def _operation_node(
     operation: TracedOperation,
     trace: RunTrace,
     trace_id: str,
+    *,
     finished_run: bool,
     cyclic: frozenset[str],
 ) -> SpanNode | None:
@@ -124,7 +127,7 @@ def _operation_node(
     attributes: dict[str, Any] = {}
     _apply(attributes, start)
     _apply(attributes, end)
-    status, description, extra = _outcome(end, finished_run)
+    status, description, extra = _outcome(end, finished_run=finished_run)
     attributes.update(extra)
     family = span_family(named)
     if operation.operation_id in cyclic:
@@ -194,7 +197,12 @@ def run_span_nodes(trace: RunTrace) -> list[SpanNode]:
     nodes = [
         node
         for operation in trace.operations
-        if (node := _operation_node(operation, trace, trace_id, finished, cyclic)) is not None
+        if (
+            node := _operation_node(
+                operation, trace, trace_id, finished_run=finished, cyclic=cyclic
+            )
+        )
+        is not None
     ]
     owners = {node.span_id: node for node in nodes}
     _annotate(root, owners, _annotations(trace))

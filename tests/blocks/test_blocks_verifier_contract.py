@@ -4,10 +4,8 @@ Verifiers are discovered by walking ``motif.agent.blocks``, so a new verifier is
 covered as soon as it exists: the contract test fails until it gets a factory in
 ``CASES`` below.
 
-Today a verifier answers either FAIL or UNKNOWN for a missing field. Which of the
-two it should be is a deferred 0.5 decision; until then the contract asserts only
-``verdict is not PASS`` and ``CURRENT_VERDICT`` pins today's answer so a change is
-seen and made on purpose.
+A subject without a field a verifier reads is a wrong candidate, so every verifier
+answers FAIL for it.
 """
 
 import importlib
@@ -54,7 +52,7 @@ JUDGE = ModelProvider("judge", never_completes)
 MASTER = MasterProvider("drugs", never_looks_up)
 LEFT = [{"id": 1, "amount": "1.00"}, {"id": 2, "amount": "2.00"}]
 RIGHT = [{"id": 1, "amount": "1.00"}, {"id": 3, "amount": "3.00"}]
-RECONCILED = json_value(reconciled(LEFT, RIGHT, ("id",), None, {}))
+RECONCILED = json_value(reconciled(LEFT, RIGHT, ("id",), None, tolerances={}))
 POLICY = SqlPolicy(frozenset({"orders"}), dialect="sqlite", maximum_limit=100)
 
 
@@ -150,24 +148,6 @@ CASES: dict[str, Case] = {
     ),
 }
 
-# Today's verdict for a subject without the field. FAIL vs UNKNOWN is deferred to 0.5.
-CURRENT_VERDICT: dict[str, Verdict] = {
-    "assurance.ComplianceVerifier": Verdict.UNKNOWN,
-    "assurance.InjectionVerifier": Verdict.UNKNOWN,
-    "calculate.CalculationVerifier": Verdict.FAIL,
-    "classify.AllowedLabelVerifier": Verdict.FAIL,
-    "date.DateVerifier": Verdict.FAIL,
-    "entity.MasterCodeVerifier": Verdict.FAIL,
-    "extract.SpanInSourceVerifier": Verdict.FAIL,
-    "generate.CitationVerifier": Verdict.FAIL,
-    "generate.GroundingVerifier": Verdict.UNKNOWN,
-    "guardrail.GuardrailVerifier": Verdict.UNKNOWN,
-    "output.SchemaVerifier": Verdict.FAIL,
-    "pii.PiiVerifier": Verdict.UNKNOWN,
-    "reconcile.ReconciliationVerifier": Verdict.FAIL,
-    "sql.SqlPolicyVerifier": Verdict.FAIL,
-}
-
 
 def is_verifier(value: object) -> bool:
     return (
@@ -210,7 +190,6 @@ def case_of(name: str) -> Case:
 def test_the_walk_finds_the_standard_verifiers_and_every_factory_names_one() -> None:
     assert len(DISCOVERED) >= len(CASES)
     assert set(CASES) <= set(DISCOVERED)
-    assert set(CURRENT_VERDICT) == set(CASES)
 
 
 @pytest.mark.parametrize("name", DISCOVERED)
@@ -227,5 +206,4 @@ async def test_a_verifier_never_passes_a_subject_without_what_it_reads(name: str
         label: (await verified(case.build(), subject, case.evidence, case.calls())).verdict
         for label, subject in missing_subjects(case).items()
     }
-    assert Verdict.PASS not in verdicts.values(), verdicts
-    assert set(verdicts.values()) == {CURRENT_VERDICT[name]}, verdicts
+    assert set(verdicts.values()) == {Verdict.FAIL}, verdicts

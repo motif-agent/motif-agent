@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from typing import Self
 
-from motif.agent.blocks.common import missing_fields, selected_strings, unchecked
+from motif.agent.blocks.common import fields_missing, missing_fields, selected_strings
 from motif.agent.blocks.pii.service import (
     DEFAULT_MASK,
     DEFAULT_PATTERNS,
@@ -63,7 +63,7 @@ class PiiVerifier:
         )
         absent = missing_fields(released, self._fields)
         if not found and absent:
-            return unchecked(absent)
+            return fields_missing(absent)
         if not found:
             return VerificationResult(Verdict.PASS)
         return VerificationResult(

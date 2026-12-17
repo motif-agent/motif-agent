@@ -28,4 +28,4 @@ async def generate[T](
     require_attempts(attempts, MODULE)
     parser, schema = parse_and_schema(parse, response_schema)
     request = ModelRequest(prompt or STRUCTURED_PROMPT, input, parameters or {}, schema)
-    return await parsed_response(ctx, model, request, parser, attempts)
+    return await parsed_response(ctx, model, request, parser, attempts=attempts)

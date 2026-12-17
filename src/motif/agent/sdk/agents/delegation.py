@@ -1,7 +1,5 @@
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
-from weakref import WeakKeyDictionary
 
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.mediation.principal import MAX_DELEGATION_DEPTH
@@ -9,9 +7,9 @@ from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.agent_calls import deny
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import RunIdActive, SdkError
-from motif.agent.sdk.execution._internals import runtime_of
-from motif.agent.sdk.execution.lifecycle import RunLifecycle
+from motif.agent.sdk.execution._internals import invocation_of, run_scope_of, runtime_of
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
+from motif.agent.sdk.execution.scopes import Delegations
 
 MODULE = "sdk/agents/delegation.py"
 
@@ -26,27 +24,10 @@ MAX_RUN_ID_ATTEMPTS = 1000
 DELEGATED_RUN_SEPARATOR = "~"
 
 
-@dataclass
-class _Delegations:
-    depth: int = 0
-    issued: int = 0
-
-
-_STATE: WeakKeyDictionary[RunLifecycle, _Delegations] = WeakKeyDictionary()
-
-
-def _state_of(ctx: "Context") -> _Delegations:
-    state = _STATE.get(ctx._lifecycle)
-    if state is None:
-        state = _STATE[ctx._lifecycle] = _Delegations()
-    return state
-
-
-def _free_run_id(ctx: "Context", name: str, state: _Delegations) -> str:
+def _free_run_id(ctx: "Context", name: str, state: Delegations) -> str:
     runtime = runtime_of(ctx)
     for _ in range(MAX_RUN_ID_ATTEMPTS):
-        state.issued += 1
-        candidate = f"{ctx.run_id}{DELEGATED_RUN_SEPARATOR}{name}.{state.issued}"
+        candidate = f"{ctx.run_id}{DELEGATED_RUN_SEPARATOR}{name}.{state.next_child_number()}"
         try:
             identity = runtime._claim_run(candidate, principal=ctx.principal, delegated=True)
         except RunIdActive:
@@ -65,8 +46,8 @@ async def delegate_run(
     spec = node_spec_of(agent)
     if spec is None or spec.kind is not NodeKind.AGENT:
         raise SdkError(f"{MODULE}: delegate: {agent!r} is not decorated with @agent")
-    state = _state_of(ctx)
-    declared = ctx._invocation.delegates_to
+    state = run_scope_of(ctx).delegations
+    declared = invocation_of(ctx).delegates_to
     reason: str | None = None
     if declared is None or spec.node_id not in declared:
         reason = DELEGATION_NOT_DECLARED
@@ -90,14 +71,14 @@ async def delegate_run(
                 attributes={PARENT_RUN_ATTRIBUTE: ctx.run_id},
                 delegated=True,
             ) as child:
-                _state_of(child).depth = state.depth + 1
-                child._call_scopes = ctx._call_scopes
+                run_scope_of(child).delegations.nest_under(state)
+                child._share_call_scopes(ctx)
                 tracker = runtime_of(ctx).tracker
-                tracker.observe(child._run_id, tracker.current(ctx._run_id))
+                tracker.observe(run_scope_of(child).key, tracker.current(run_scope_of(ctx).key))
                 try:
                     result = await agent(child, *args, **kwargs)
                 finally:
-                    tracker.observe(ctx._run_id, tracker.current(child._run_id))
+                    tracker.observe(run_scope_of(ctx).key, tracker.current(run_scope_of(child).key))
     except BaseException as error:
         await scoped._audit_failed(error, attributes=attributes, **unit)
         raise

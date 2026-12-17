@@ -197,7 +197,7 @@ class DelegationProofVerifier:
             return RefusalReason.DELEGATION_UNPROVEN
         ceiling: frozenset[Permission] | None = None
         for (parent, child), proof in zip(hops, proofs, strict=True):
-            reason = self._hop_violation(principal, parent, child, proof, ceiling)
+            reason = self._hop_violation(principal, parent, child, proof, ceiling=ceiling)
             if reason is not None:
                 return reason
             ceiling = proof.scope
@@ -209,6 +209,7 @@ class DelegationProofVerifier:
         parent: PrincipalRef,
         child: PrincipalRef,
         proof: SignedDelegation,
+        *,
         ceiling: frozenset[Permission] | None,
     ) -> str | None:
         bound = (proof.requester, proof.parent, proof.child, proof.tenant_id)

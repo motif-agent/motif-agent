@@ -90,8 +90,8 @@ class DelegationIssuer:
         parent: PrincipalRef,
         child: PrincipalRef,
         tenant_id: str,
-        scope: frozenset[Permission] | None = None,
         *,
+        scope: frozenset[Permission] | None = None,
         not_before: datetime | None = None,
     ) -> SignedDelegation:
         start = self._clock() if not_before is None else not_before

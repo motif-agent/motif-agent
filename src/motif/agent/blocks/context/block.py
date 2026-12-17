@@ -34,7 +34,7 @@ async def pack(
     limit: int | None = None,
 ) -> Packed:
     require_consistent_arguments(documents, budget, per_document, limit)
-    result = packed(documents, budget, measure, per_document, limit)
+    result = packed(documents, budget, measure, per_document, limit=limit)
     if any(dropped.reason == "over_budget" for dropped in result.dropped):
         ctx.annotate("budget", "exhausted")
     return result

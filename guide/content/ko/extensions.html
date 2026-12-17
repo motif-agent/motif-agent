@@ -74,7 +74,7 @@ abstain unknown:refund.window []</code></pre>
 <tr><th scope="row"><code>append(effect_id, state)</code></th><td>다음 상태를 저장합니다. 현재 상태에서 <code>LEGAL_TRANSITIONS</code>가 허용하지 않으면 <code>IllegalTransition</code>을 냅니다.</td></tr>
 <tr><th scope="row"><code>state_of(effect_id)</code></th><td>마지막 상태, 모르는 ID면 <code>None</code>.</td></tr>
 <tr><th scope="row"><code>meta_of(effect_id)</code>, <code>history(effect_id)</code></th><td>저장한 메타데이터와 모든 상태를 순서대로.</td></tr>
-<tr><th scope="row"><code>unfinished()</code></th><td>마지막 상태가 <code>intent_recorded</code>, <code>authorized</code>, <code>dispatched</code>인 ID. 시작할 때 복구가 읽습니다.</td></tr>
+<tr><th scope="row"><code>unfinished()</code></th><td>마지막 상태가 <code>intent_recorded</code>, <code>authorized</code>, <code>dispatched</code>인 ID. 복구가 읽습니다. 한 프로세스가 잠그는(<code>process_local</code>) 영속 저널은 첫 실행 전에 읽고, 공유 저널은 다른 프로세스가 아직 보내는 중일 수 있어 운영자가 <code>await runtime.recover_effects()</code>를 부를 때 읽습니다. 보내기 전이면 <code>abandoned</code>, 보낸 뒤면 <code>unknown</code>으로 닫으며, <code>RuntimeHealth.stalled_effects</code>는 이 프로세스의 어떤 호출도 잡고 있지 않은 것을 셉니다.</td></tr>
 </tbody></table>
 <p>저장소에 닿을 수 없으면 <code>JournalUnavailable</code>을 내세요. 그러면 Motif는 디스패치하지 않습니다. 허용되는 전이는 다음과 같습니다.</p>
 <pre class="code" data-language="txt" tabindex="0"><code>intent_recorded → authorized | abandoned
@@ -83,8 +83,8 @@ dispatched      → confirmed | failed | unknown
 unknown         → confirmed | failed | human_review | authorized
 failed          → authorized
 confirmed, human_review, abandoned: final</code></pre>
-<table><thead><tr><th scope="col">선택 속성</th><th scope="col">없을 때의 기본</th><th scope="col">선언할 때</th></tr></thead><tbody>
-<tr><th scope="row"><code>durable = False</code></th><td>영속</td><td>재시작하면 기록을 잃는 저널. SECURE는 명시적으로 허용하지 않으면 거부합니다.</td></tr>
+<table><thead><tr><th scope="col">속성</th><th scope="col">없을 때</th><th scope="col">선언할 때</th></tr></thead><tbody>
+<tr><th scope="row"><code>durable</code></th><td>필수: 선언하지 않은 저널은 런타임을 만들 때 거부합니다(<code>SecurityConfigurationError</code>).</td><td>항상. 재시작해도 기록이 남으면 <code>True</code>. <code>False</code>면 SECURE는 <code>allow_volatile_effect_journal=True</code> 없이 거부하고 DEVELOPMENT는 면제 없이 받으며, 영속 저널에 면제를 함께 주면 어느 자세에서든 거부합니다.</td></tr>
 <tr><th scope="row"><code>process_local = True</code></th><td>공유</td><td>다른 프로세스가 기록을 볼 수 없는 저널.</td></tr>
 <tr><th scope="row"><code>blocking = True</code></th><td>논블로킹</td><td>호출이 I/O를 하는 저널. Motif가 이벤트 루프 밖에서 부릅니다.</td></tr>
 <tr><th scope="row"><code>write_many(writes)</code>, <code>max_batch</code></th><td>한 번에 하나씩</td><td>저장소가 왕복 한 번에 여러 기록을 쓸 수 있을 때.</td></tr>

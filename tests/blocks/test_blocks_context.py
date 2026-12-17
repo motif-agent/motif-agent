@@ -97,7 +97,7 @@ def test_context_pack_never_exceeds_the_budget_and_accounts_for_every_document(s
         for _ in range(generator.randrange(0, 40))
     ]
     budget = generator.randrange(1, 200)
-    result = packed(documents, budget, len, generator.randrange(0, 5), None)
+    result = packed(documents, budget, len, generator.randrange(0, 5), limit=None)
     assert result.used <= budget
     assert len(result.documents) + len(result.dropped) == len(documents)
     kept = [document.id for document in result.documents]
@@ -108,10 +108,12 @@ def test_context_pack_never_exceeds_the_budget_and_accounts_for_every_document(s
 
 def test_context_pack_scales_to_many_candidates() -> None:
     documents = [Document(f"d{n}", f"문서 {n} 본문 " * 20) for n in range(20_000)]
-    result = packed(documents, 100_000, len, 0, None)
+    result = packed(documents, 100_000, len, 0, limit=None)
     assert result.documents and result.used <= 100_000
     each = len(documents) // GROWTH
     assert (
-        size_growth(lambda times: partial(packed, documents[: each * times], 100_000, len, 0, None))
+        size_growth(
+            lambda times: partial(packed, documents[: each * times], 100_000, len, 0, limit=None)
+        )
         < LINEAR_LIMIT
     )

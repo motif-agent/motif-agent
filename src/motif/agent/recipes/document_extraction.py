@@ -66,6 +66,7 @@ def require_consistent_arguments(
     model: ModelProvider | None,
     required: Sequence[str],
     multiple: Sequence[str],
+    *,
     concurrency: int,
 ) -> None:
     names = [field.name for field in fields]
@@ -100,17 +101,17 @@ def identity_of(source: str | Document | ParsedDocument, document_id: str | None
     return DEFAULT_DOCUMENT_ID
 
 
-def evidence_id_of(piece: Document, document_id: str, paged: bool) -> str:
+def evidence_id_of(piece: Document, document_id: str, *, paged: bool) -> str:
     return f"{document_id}#page-{piece.metadata['page']}" if paged else document_id
 
 
 def located(
-    pieces: Sequence[Document], found: Sequence[Extraction], document_id: str, paged: bool
+    pieces: Sequence[Document], found: Sequence[Extraction], document_id: str, *, paged: bool
 ) -> tuple[FieldValue, ...]:
     distinct: dict[tuple[str, str, int, int], FieldValue] = {}
     for piece, extraction in zip(pieces, found, strict=True):
         offset = piece.metadata["start"]
-        evidence_id = evidence_id_of(piece, document_id, paged)
+        evidence_id = evidence_id_of(piece, document_id, paged=paged)
         for entity in extraction.entities:
             start, end = offset + entity.start, offset + entity.end
             distinct.setdefault(
@@ -157,7 +158,7 @@ async def extract_document(
     types = field_types(fields, MODULE)
     names = [field.name for field in types]
     wanted = names if required is None else list(required)
-    require_consistent_arguments(types, model, wanted, multiple, concurrency)
+    require_consistent_arguments(types, model, wanted, multiple, concurrency=concurrency)
     identity = identity_of(source, document_id)
     pieces = await chunk(ctx, source, size=chunk_size, overlap=overlap, document_id=identity)
     found = await ctx.parallel(
@@ -168,7 +169,7 @@ async def extract_document(
     ordered = sources_of(source, identity)
     rank = {document.id: index for index, document in enumerate(ordered)}
     values = sorted(
-        located(pieces, found, identity, paged),
+        located(pieces, found, identity, paged=paged),
         key=lambda value: (rank[value.evidence_id], value.start, value.end, value.field),
     )
     texts = {name: distinct_texts(values, name) for name in names}

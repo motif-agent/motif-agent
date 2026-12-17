@@ -94,8 +94,10 @@ def test_delegation_issuer_signs_scoped_proofs_with_fresh_nonces() -> None:
     keys = Keys("idp")
     issuer = DelegationIssuer("idp", keys.signer, lambda: T0, timedelta(hours=1))
     scope = frozenset({Permission("crm", "read")})
-    first = issuer.issue(ALICE, ALICE, AGENT, "tenant", scope)
-    second = issuer.issue(ALICE, ALICE, AGENT, "tenant", None, not_before=T0 + timedelta(hours=2))
+    first = issuer.issue(ALICE, ALICE, AGENT, "tenant", scope=scope)
+    second = issuer.issue(
+        ALICE, ALICE, AGENT, "tenant", scope=None, not_before=T0 + timedelta(hours=2)
+    )
     assert (first.not_before, first.expires_at) == (T0, T0 + timedelta(hours=1))
     assert (second.not_before, second.expires_at) == (
         T0 + timedelta(hours=2),

@@ -374,7 +374,7 @@ def test_the_default_owner_id_is_unique_per_journal_and_explicit_ones_are_kept()
     assert first.blocking is True
 
 
-def test_recovery_leaves_effects_with_a_live_lease_alone_even_under_the_same_owner_id(
+async def test_recovery_leaves_effects_with_a_live_lease_alone_even_under_the_same_owner_id(
     database: FakeDatabase,
 ) -> None:
     with opened(owner_id="shared") as running, opened(owner_id="shared") as restarted:
@@ -384,12 +384,12 @@ def test_recovery_leaves_effects_with_a_live_lease_alone_even_under_the_same_own
         recovering: Any = None
         effects = ManagedEffect(recovering, restarted, {})
         assert restarted.unfinished() == ()
-        assert effects.recover() == {}
+        assert await effects.arecover() == {}
         running.append("e1", S.CONFIRMED)
         assert running.state_of("e1") is S.CONFIRMED
         running.begin("e2", META)
         database.rows["e2"].leased = False
-        assert effects.recover() == {"e2": S.ABANDONED}
+        assert await effects.arecover() == {"e2": S.ABANDONED}
 
 
 async def test_arecover_leaves_effects_with_a_live_lease_alone(database: FakeDatabase) -> None:

@@ -128,7 +128,7 @@ def _call_target(candidate: object) -> tuple[Any, bool]:
     return None, False
 
 
-def _parameters(target: Callable[..., Any], drop_self: bool) -> inspect.Signature | None:
+def _parameters(target: Callable[..., Any], *, drop_self: bool) -> inspect.Signature | None:
     try:
         signature = inspect.signature(target)
     except (TypeError, ValueError):
@@ -153,7 +153,7 @@ def _adapter_problems(candidate: object) -> list[str]:
         return [f"The object is not callable. It must be {ADAPTER_CALL}."]
     if not inspect.iscoroutinefunction(target):
         return [f"The call is not a coroutine. It must be {ADAPTER_CALL}."]
-    signature = _parameters(target, drop_self)
+    signature = _parameters(target, drop_self=drop_self)
     if signature is None:
         return ["The call signature cannot be read."]
     if not _binds(signature, 2):
@@ -207,7 +207,7 @@ def _verify_problems(candidate: object) -> list[str]:
         return ["It has no verify method."]
     if not inspect.iscoroutinefunction(verify):
         return ["verify is not a coroutine. It must be async def verify(calls, subject, evidence)."]
-    signature = _parameters(verify, drop_self)
+    signature = _parameters(verify, drop_self=drop_self)
     if signature is None or not _binds(signature, len(VERIFY_ARGUMENTS)):
         return ["verify must take three arguments: calls, subject, evidence."]
     return []

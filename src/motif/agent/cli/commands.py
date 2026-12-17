@@ -122,7 +122,7 @@ def _manifest(arguments: argparse.Namespace) -> int:
     return 0
 
 
-def _unreadable_warning(source: str, torn_tail: bool, invalid_lines: Sequence[int]) -> None:
+def _unreadable_warning(source: str, *, torn_tail: bool, invalid_lines: Sequence[int]) -> None:
     if torn_tail or invalid_lines:
         print(
             f"warning: the {source} has unreadable lines (torn last line: {torn_tail}, "
@@ -192,7 +192,7 @@ def _trace_audit_only(audit: str, arguments: argparse.Namespace) -> int:
     trace = _audit_spans(audit, arguments)
     if not _has_spans(trace):
         raise _no_events(arguments.run, audit)
-    _unreadable_warning("audit log", trace.torn_tail, trace.invalid_lines)
+    _unreadable_warning("audit log", torn_tail=trace.torn_tail, invalid_lines=trace.invalid_lines)
     _emit_span_trace(trace, arguments.format)
     return 0
 
@@ -200,7 +200,7 @@ def _trace_audit_only(audit: str, arguments: argparse.Namespace) -> int:
 def _read_spans(spans: str, arguments: argparse.Namespace) -> SpanTrace:
     with _executions_in(f"span file {spans}"):
         trace = trace_spans(spans, arguments.run, arguments.execution)
-    _unreadable_warning("span file", trace.torn_tail, trace.invalid_lines)
+    _unreadable_warning("span file", torn_tail=trace.torn_tail, invalid_lines=trace.invalid_lines)
     return trace
 
 
@@ -229,7 +229,9 @@ def _trace_spans_first(spans: str, audit: str, arguments: argparse.Namespace) ->
             f"and no events in {audit}"
         )
     print(f"{MODULE}: trace: {found}; rebuilt from the audit log {audit}", file=sys.stderr)
-    _unreadable_warning("audit log", rebuilt.torn_tail, rebuilt.invalid_lines)
+    _unreadable_warning(
+        "audit log", torn_tail=rebuilt.torn_tail, invalid_lines=rebuilt.invalid_lines
+    )
     _emit_span_trace(rebuilt, arguments.format)
     return 0
 
@@ -339,6 +341,7 @@ def _execute(
     agent: Callable[..., Any],
     name: str,
     keywords: dict[str, Any],
+    *,
     run_id: str,
     replay: str | None,
 ) -> tuple[Any, Replayer | None]:
@@ -372,7 +375,9 @@ def _run(arguments: argparse.Namespace) -> int:
     app = _app(arguments.app)
     agent = _developing_agent(app, arguments.agent, "run")
     run_id = arguments.run_id or _new_run_id()
-    result, replayer = _execute(app, agent, arguments.agent, keywords, run_id, arguments.replay)
+    result, replayer = _execute(
+        app, agent, arguments.agent, keywords, run_id=run_id, replay=arguments.replay
+    )
     _print_result(result)
     print(f"run_id: {run_id}")
     if replayer is not None:
@@ -383,10 +388,12 @@ def _run(arguments: argparse.Namespace) -> int:
         print(f"view the run: motif-agent trace --spans {app.span_path} --run {run_id}")
     elif app.audit_path is not None:
         print(f"view the run: motif-agent trace --audit {app.audit_path} --run {run_id}")
-    return _fail_on_block_code(arguments.fail_on_block, result, arguments.agent, run_id)
+    return _fail_on_block_code(
+        fail_on_block=arguments.fail_on_block, result=result, name=arguments.agent, run_id=run_id
+    )
 
 
-def _fail_on_block_code(fail_on_block: bool, result: Any, name: str, run_id: str) -> int:
+def _fail_on_block_code(result: Any, name: str, run_id: str, *, fail_on_block: bool) -> int:
     """Exit with ``BLOCKED`` for a blocked release under ``--fail-on-block``, else 0."""
     if fail_on_block and _blocked(result):
         print(
@@ -416,7 +423,7 @@ def _belongs_to_motif(module: str | None) -> bool:
     return module is None or module == "motif" or module.startswith("motif.")
 
 
-def _pack_record(found: Any, load: bool) -> dict[str, Any]:
+def _pack_record(found: Any, *, load: bool) -> dict[str, Any]:
     record: dict[str, Any] = {
         "name": found.name,
         "target": found.target,
@@ -441,7 +448,7 @@ def _pack_record(found: Any, load: bool) -> dict[str, Any]:
 
 
 def _pack_list(arguments: argparse.Namespace) -> int:
-    records = [_pack_record(found, arguments.load) for found in find_packs()]
+    records = [_pack_record(found, load=arguments.load) for found in find_packs()]
     failed = any("error" in record for record in records)
     if arguments.format == "json":
         print(json.dumps(records, ensure_ascii=False, indent=2))
@@ -466,7 +473,7 @@ def _check(arguments: argparse.Namespace) -> int:
     outcome = evaluate(
         app.runtime.security_report(),
         required,
-        arguments.forbid_development,
+        forbid_development=arguments.forbid_development,
         location=f"{MODULE}: check",
         warnings=runtime_warnings(app.runtime),
     )
@@ -612,7 +619,12 @@ def _run_json(arguments: argparse.Namespace) -> int:
             agent = _developing_agent(app, request["agent"], "run")
             run_id = arguments.run_id or _new_run_id()
             result, _ = _execute(
-                app, agent, request["agent"], request["input"], run_id, arguments.replay
+                app,
+                agent,
+                request["agent"],
+                request["input"],
+                run_id=run_id,
+                replay=arguments.replay,
             )
             response = _result_response(result, run_id, _trace_id(app, run_id))
             finished = (result, request["agent"], run_id)
@@ -630,7 +642,7 @@ def _run_json(arguments: argparse.Namespace) -> int:
     sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
     if finished is None:
         return code
-    return _fail_on_block_code(arguments.fail_on_block, *finished)
+    return _fail_on_block_code(*finished, fail_on_block=arguments.fail_on_block)
 
 
 def _replay_directory(directory: str | None) -> str | None:

@@ -152,6 +152,7 @@ class OtelBridge:
         operation_id: str,
         request: bytes,
         response: bytes | None,
+        *,
         failure: str | None,
     ) -> None:
         if not self._record_calls:

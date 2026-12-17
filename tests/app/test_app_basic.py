@@ -1,6 +1,7 @@
 import json
 import os
 import warnings
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -16,6 +17,7 @@ from motif.agent.sdk import (
     ReleaseResult,
     SdkError,
     SdkWarning,
+    SecurityConfigurationError,
     SecurityPosture,
 )
 from motif.agent.sdk.agents.nodes import node_spec_of
@@ -166,7 +168,7 @@ def test_a_tool_is_called_through_ctx_tool_with_a_declared_key() -> None:
     app = development()
     calls: list[str] = []
 
-    @app.tool(name="documents.search", key="query")
+    @app.tool(name="documents.search", key_scope="run", key="query")
     async def search(query: str) -> list[str]:
         calls.append(query)
         return [f"doc:{query}"]
@@ -448,7 +450,7 @@ def test_extra_adapters_and_registry_come_through_runtime_options() -> None:
 
 def test_production_environment_refuses_development(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MOTIF_ENV", " Production ")
-    with pytest.raises(PostureRefused, match="App.secure"):
+    with pytest.raises(SecurityConfigurationError, match="App.secure"):
         App.development(audit=None)
     monkeypatch.setenv("MOTIF_ENV", "staging")
     App.development(audit=None, banner=False)
@@ -459,7 +461,7 @@ def test_production_environment_refuses_development(monkeypatch: pytest.MonkeyPa
 def test_production_environment_refuses_the_development_runtime_too(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from motif.agent.sdk import Runtime, SecurityConfigurationError, SecurityPosture
+    from motif.agent.sdk import Runtime
 
     monkeypatch.setenv("MOTIF_ENV", "production")
     with pytest.raises(SecurityConfigurationError, match="MOTIF_ENV=production"):
@@ -536,3 +538,22 @@ def test_agent_calls_scopes_accept_registered_tools() -> None:
 
     with pytest.raises(MediationDenied):
         app.run(reader)
+
+
+async def by_run_id(ctx: Context, run_id: str) -> str:
+    return run_id
+
+
+async def by_principal(ctx: Context, principal: str) -> str:
+    return principal
+
+
+@pytest.mark.parametrize(
+    ("function", "taken"), [(by_run_id, "run_id"), (by_principal, "principal")]
+)
+def test_an_agent_parameter_that_run_keeps_for_itself_is_refused_when_registered(
+    function: Callable[..., Awaitable[str]], taken: str
+) -> None:
+    app = App.development(audit=None, banner=False)
+    with pytest.raises(SdkError, match=f"takes \\['{taken}'\\].*rename the parameter"):
+        app.agent(function)

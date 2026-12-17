@@ -8,7 +8,6 @@ from motif.agent.core.digest import Snapshot
 from motif.agent.core.effects.access import JournalAccess
 from motif.agent.core.effects.dispatch import Attempt, Dispatcher
 from motif.agent.core.effects.errors import (
-    AsyncHookRefused,
     EffectAlreadyRecorded,
     EffectRecordExists,
     IllegalTransition,
@@ -21,6 +20,8 @@ from motif.agent.core.effects.journal import (
     EffectMeta,
     EffectSlot,
     JournalWrite,
+    declares_dispatch_limit,
+    declares_process_locality,
     dispatch_limit_of,
     effect_slot,
     is_process_local,
@@ -57,12 +58,12 @@ def _settlement_gap(journal: object) -> tuple[str, bool] | None:
     """Why every dispatch would count as settled, and whether the journal itself declares it."""
     if settlement_check(journal) is not None:
         return None
-    if getattr(journal, "max_dispatch_seconds", None) is not None:
+    if declares_dispatch_limit(journal):
         return "declares max_dispatch_seconds", True
     if not is_process_local(journal):
         # Why: an undeclared journal is presumed shared, but one that never records (the closed
         # journal of a runtime without tools) never reaches the check; it is named on first use.
-        return "is shared (not process_local)", hasattr(journal, "process_local")
+        return "is shared (not process_local)", declares_process_locality(journal)
     return None
 
 
@@ -95,6 +96,11 @@ class ManagedEffect:
 
     async def read_journal[R](self, read: Callable[[EffectJournal], R]) -> R:
         return await self._access.read(partial(read, self._journal))
+
+    async def stalled(self) -> tuple[str, ...]:
+        """Unfinished effects that no call in this process holds, such as a stopped process left."""
+        unfinished = await self._access.read(self._journal.unfinished)
+        return tuple(effect_id for effect_id in unfinished if self._in_flight[effect_id] <= 0)
 
     async def run(
         self, operation: Operation, payload: Snapshot, *, effect_id: str
@@ -187,29 +193,6 @@ class ManagedEffect:
         }[found]
         await self._append(effect_id, target, meta.route)
         return target
-
-    def recover(self) -> dict[str, EffectState]:
-        if self._transitions.asynchronous:
-            raise AsyncHookRefused(
-                f"{MODULE}: recover: the transition hook is asynchronous; "
-                "use arecover from a running event loop"
-            )
-        recovered: dict[str, EffectState] = {}
-        hook_failures: list[Exception] = []
-        for effect_id in self._journal.unfinished():
-            if self._in_flight[effect_id] > 0:
-                continue
-            target = self._close_unfinished(effect_id)
-            if target is None:
-                continue
-            recovered[effect_id] = target
-            try:
-                self._notify(effect_id, target)
-            except Exception as failure:  # noqa: BLE001 -- run every hook; the first failure is raised after
-                hook_failures.append(failure)
-        if hook_failures:
-            raise hook_failures[0]
-        return recovered
 
     async def arecover(self) -> dict[str, EffectState]:
         recovered: dict[str, EffectState] = {}
@@ -319,10 +302,6 @@ class ManagedEffect:
     async def _append(self, effect_id: str, state: EffectState, route: Route) -> None:
         await self._access.write(JournalWrite(effect_id, state))
         await self._transitions.announce(effect_id, state, route)
-
-    def _notify(self, effect_id: str, state: EffectState) -> None:
-        if self._transitions.hooked:
-            self._transitions.notify(effect_id, state, self._journal.meta_of(effect_id).route)
 
     async def _dispatch_settled(self, effect_id: str) -> bool:
         settled = settlement_check(self._journal)

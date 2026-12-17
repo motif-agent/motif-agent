@@ -96,6 +96,7 @@ def field_differences(
     left: Record,
     right: Record,
     fields: Sequence[str],
+    *,
     tolerances: Mapping[str, Decimal],
 ) -> list[Mismatch]:
     return [
@@ -110,6 +111,7 @@ def reconciled(
     right: Sequence[Record],
     key: Sequence[str],
     fields: Sequence[str] | None,
+    *,
     tolerances: Mapping[str, Decimal],
 ) -> Reconciliation:
     lefts, left_repeated = indexed(left, key, "left")
@@ -122,7 +124,7 @@ def reconciled(
             continue
         other = rights[identity]
         compared = fields if fields is not None else sorted((set(record) | set(other)) - set(key))
-        found = field_differences(identity, record, other, compared, tolerances)
+        found = field_differences(identity, record, other, compared, tolerances=tolerances)
         if found:
             mismatched.extend(found)
         else:

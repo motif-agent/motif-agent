@@ -17,7 +17,7 @@ async def main() -> None:
 
     @app.agent(calls=[quote_fee])
     async def quote(ctx: Context, weight_kg: float) -> dict:
-        return await quote_fee(ctx, "quote-1", weight_kg=weight_kg)
+        return await quote_fee(ctx, weight_kg=weight_kg)
 
     try:
         print(pack.permissions())

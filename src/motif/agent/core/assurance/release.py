@@ -247,7 +247,9 @@ class ReleaseGate:
         state = self._authority.check_sealed(sealed, run_id=run_id, subject_digest=candidate.digest)
         if state is not SealedSetState.VALID:
             return self._reject_set(UNAUTHENTICATED_REASON_PREFIX + str(state), candidate)
-        return self._evaluate(candidate, sealed.receipts, policy, True, context_digest)
+        return self._evaluate(
+            candidate, sealed.receipts, policy, sealed=True, context_digest=context_digest
+        )
 
     def release(
         self,
@@ -261,7 +263,9 @@ class ReleaseGate:
             return _withheld(ReleaseDecision.BLOCK, "snapshot_corrupt")
         if self._require_sealed:
             return self._reject_set(UNSEALED_REASON, candidate)
-        return self._evaluate(candidate, receipts, policy, False, context_digest)
+        return self._evaluate(
+            candidate, receipts, policy, sealed=False, context_digest=context_digest
+        )
 
     def _reject_set(self, reason: str, candidate: Snapshot) -> ReleaseResult:
         if self._on_set_rejected is not None:
@@ -279,6 +283,7 @@ class ReleaseGate:
         candidate: Snapshot,
         receipts: Sequence[Receipt],
         policy: ReleasePolicy,
+        *,
         sealed: bool,
         context_digest: str | None,
     ) -> ReleaseResult:
@@ -287,8 +292,8 @@ class ReleaseGate:
             candidate,
             receipts,
             policy,
-            self._on_forgery,
-            self._diagnostics,
+            on_forgery=self._on_forgery,
+            diagnostics=self._diagnostics,
             every_member_must_be_authentic=sealed,
             context_digest=context_digest,
         )
@@ -306,9 +311,9 @@ class _Evaluation:
         candidate: Snapshot,
         receipts: Sequence[Receipt],
         policy: ReleasePolicy,
+        *,
         on_forgery: ForgeryObserver | None,
         diagnostics: DiagnosticsByReceipt | None,
-        *,
         every_member_must_be_authentic: bool,
         context_digest: str | None,
     ) -> None:
@@ -435,12 +440,14 @@ class _Evaluation:
             requirement.requires_human and dimension in self._policy.human_review_dimensions
         )
         if not in_dimension:
-            return self._shortfall(dimension, needs_human, _ReasonKind.MISSING_RECEIPT)
+            return self._shortfall(
+                dimension, escalate=needs_human, kind=_ReasonKind.MISSING_RECEIPT
+            )
         if not matching:
             return _Unmet(ReleaseDecision.BLOCK, _ReasonKind.SUBJECT_MISMATCH, dimension)
         escalate_undecided = dimension in self._policy.human_review_dimensions
         if self._standing_in(dimension, Verdict.UNKNOWN):
-            return self._shortfall(dimension, escalate_undecided, _ReasonKind.UNKNOWN)
+            return self._shortfall(dimension, escalate=escalate_undecided, kind=_ReasonKind.UNKNOWN)
         valid = self._valid_in(dimension)
         if not valid:
             states = sorted({str(self._state_of(r)) for r in matching})
@@ -454,10 +461,12 @@ class _Evaluation:
         if any(r.verdict is Verdict.NOT_APPLICABLE for r in eligible):
             if dimension in self._policy.accepted_not_applicable:
                 return None
-            return self._shortfall(dimension, escalate_undecided, _ReasonKind.UNKNOWN)
+            return self._shortfall(dimension, escalate=escalate_undecided, kind=_ReasonKind.UNKNOWN)
         if any(r.verdict in _SATISFYING for r in qualifying):
             return _Unmet(ReleaseDecision.ABSTAIN, _ReasonKind.EVIDENCE_MISMATCH, dimension)
-        return self._shortfall(dimension, needs_human, _ReasonKind.INSUFFICIENT_ASSURANCE)
+        return self._shortfall(
+            dimension, escalate=needs_human, kind=_ReasonKind.INSUFFICIENT_ASSURANCE
+        )
 
     def _about_release_evidence(self, receipt: Receipt) -> bool:
         if self._context_digest is None:
@@ -466,7 +475,7 @@ class _Evaluation:
             return True
         return self._authority.ignores_evidence(receipt)
 
-    def _shortfall(self, dimension: str, escalate: bool, kind: _ReasonKind) -> _Unmet:
+    def _shortfall(self, dimension: str, *, escalate: bool, kind: _ReasonKind) -> _Unmet:
         if escalate:
             return _Unmet(ReleaseDecision.HUMAN_REVIEW, _ReasonKind.HUMAN_REVIEW, dimension)
         return _Unmet(ReleaseDecision.ABSTAIN, kind, dimension)

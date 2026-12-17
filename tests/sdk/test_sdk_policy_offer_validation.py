@@ -226,3 +226,31 @@ def test_a_revoked_bundle_reports_its_revoked_version_with_its_denial() -> None:
     version, basis = _HolderRelease(holder, AssuranceRegistry()).state()
     assert version == "bundle:central@1:revoked"
     assert basis.denial == "bundle_revoked"
+
+
+async def test_a_policy_offered_during_a_run_judges_the_rest_of_that_run(tmp_path: Path) -> None:
+    sink = Recorded()
+    kwargs = secure_kwargs(tmp_path, required=frozenset({"answer.grounded"}), sink=sink)
+    holder: PolicyHolder = kwargs["policy"]
+    app = App.secure(**{**kwargs, "summary": False})
+    started_under = holder.policy_version
+
+    @app.check("answer.grounded")
+    def grounded(subject: object, evidence: object) -> Verdict:
+        return Verdict.PASS
+
+    @app.check("answer.safe")
+    def safe(subject: object, evidence: object) -> Verdict:
+        return Verdict.FAIL
+
+    @app.agent
+    async def answer(ctx: Context) -> object:
+        holder.offer(bundle(5, {"answer.grounded", "answer.safe"}))
+        return await ctx.release({"x": 1})
+
+    result = await app.arun("answer", principal=TEST_PRINCIPAL)
+    assert result.decision is not ReleaseDecision.RELEASE
+    versions = {str(event.event_type): event.policy_version for event in sink.events}
+    assert versions["run.started"] == started_under
+    assert versions["policy.changed"] == "bundle:central@5"
+    assert versions["release.decided"] == "bundle:central@5"

@@ -1,3 +1,4 @@
+import inspect
 import re
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
@@ -14,6 +15,7 @@ from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.profile import Setting
 
 MODULE = "app/registry.py"
+RUN_ARGUMENTS = frozenset({"run_id", "principal"})
 DEFAULT_ACTION = "call"
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -63,6 +65,12 @@ class Declarations:
             raise SdkError(f"{MODULE}: {owner}: {function!r} is not an @agent function")
         if any(_name_of(held) == spec.name for held in self.agents):
             raise SdkError(f"{MODULE}: {owner}: agent '{spec.name}' is already registered")
+        taken = sorted(RUN_ARGUMENTS & set(inspect.signature(function).parameters))
+        if taken:
+            raise SdkError(
+                f"{MODULE}: {owner}: agent '{spec.name}' takes {taken}, which App.run and "
+                "App.arun keep for the run itself; rename the parameter"
+            )
         self.agents.append(function)
 
     def add_block(self, function: Callable[..., Any], owner: str) -> None:
@@ -218,7 +226,7 @@ class Registrar:
                 dimension,
                 verifier_id or function.__name__,
                 version,
-                description,
+                description=description,
                 mediated=False,
                 needs_evidence=needs_evidence,
             )

@@ -125,6 +125,7 @@ class PermissionRule:
         purposes: Mapping[str, ServicePurpose],
         policy: EffectivePolicy,
         allowed_delegations: AllowedDelegations | None = None,
+        *,
         delegation_proofs: DelegationProofVerifier | None = None,
     ) -> None:
         self._directory = directory

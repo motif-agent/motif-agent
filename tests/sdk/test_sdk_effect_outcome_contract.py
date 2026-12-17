@@ -1,7 +1,7 @@
 import asyncio
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -13,6 +13,7 @@ from motif.agent import App
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.core.digest import UnverifiableValue, exact_json, snapshot_of
 from motif.agent.core.effects.errors import EffectRecordExists
+from motif.agent.core.effects.journal import EffectMeta, is_volatile
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.outcome import EffectOutcome
 from motif.agent.core.effects.state import EffectCertainty, RecoveryMode
@@ -57,7 +58,10 @@ def local_runtime(
         registry=declared_registry([], []),
         verifiers=[],
         policy_layers=[PolicyLayer(DEVELOPMENT_LAYER)],
-        security=SecurityConfig.development(),
+        security=replace(
+            SecurityConfig.development(),
+            allow_volatile_effect_journal=journal is None or is_volatile(journal),
+        ),
         adapters={ROUTE: adapter},
         recovery=None if recovery is None else {ROUTE: recovery},
         journal=journal,
@@ -166,7 +170,7 @@ def secure_app(tmp_path: Path, sink: FailsAfterTheEffect) -> tuple[App, Any]:
     kwargs["audit"] = sink
     app = App.secure(**kwargs)
 
-    @app.tool(name="documents.search", key="query")
+    @app.tool(name="documents.search", key_scope="run", key="query")
     async def search(query: str) -> list[str]:
         sink.sent.append(query)
         return [f"doc:{query}"]
@@ -513,7 +517,7 @@ async def test_an_audit_failure_inside_a_block_keeps_the_effect_facts(tmp_path: 
     kwargs["audit"] = sink
     app = App.secure(**kwargs)
 
-    @app.tool(name="documents.search", key="query")
+    @app.tool(name="documents.search", key_scope="run", key="query")
     async def search(query: str) -> list[str]:
         sink.sent.append(query)
         return [f"doc:{query}"]
@@ -642,3 +646,73 @@ async def test_resolve_acts_on_the_latest_generation_of_an_effect() -> None:
     assert state is EffectState.CONFIRMED
     assert journal.state_of(f"{abandoned}#1") is EffectState.CONFIRMED
     assert journal.state_of(abandoned) is EffectState.ABANDONED
+
+
+class SharedJournal(InMemoryJournal):
+    process_local = False
+
+    def dispatch_settled(self, effect_id: str) -> bool:
+        return True
+
+
+class ReopenedFileJournal(InMemoryJournal):
+    durable = True
+
+
+def journal_left_by_a_stopped_process() -> InMemoryJournal:
+    journal = ReopenedFileJournal()
+    meta = EffectMeta(ROUTE, snapshot_of({"id": 7}).digest, RecoveryMode.NONE)
+    journal.begin("fx-crashed", meta)
+    journal.append("fx-crashed", EffectState.AUTHORIZED)
+    journal.append("fx-crashed", EffectState.DISPATCHED)
+    return journal
+
+
+async def test_health_counts_effects_a_stopped_process_left_unfinished() -> None:
+    runtime = local_runtime(accepted, journal=journal_left_by_a_stopped_process())
+    health = await runtime.health()
+    assert health.stalled_effects == 1
+    assert "effects_stalled:1" in health.detail
+
+
+async def test_the_first_run_marks_a_left_dispatched_effect_unknown_so_it_can_be_resolved(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    journal = journal_left_by_a_stopped_process()
+    runtime = local_runtime(accepted, journal=journal)
+    async with runtime.run("after-restart"):
+        pass
+    assert journal.state_of("fx-crashed") is EffectState.UNKNOWN
+    assert "left 1 effects unfinished" in caplog.text
+    assert (await runtime.health()).stalled_effects == 0
+    state = await runtime.resolve_effect("fx-crashed", "failed", operator="oncall")
+    assert state is EffectState.FAILED
+
+
+async def test_a_memory_journal_is_never_recovered_on_its_own() -> None:
+    journal = InMemoryJournal()
+    meta = EffectMeta(ROUTE, snapshot_of({"id": 7}).digest, RecoveryMode.NONE)
+    journal.begin("fx-live", meta)
+    journal.append("fx-live", EffectState.AUTHORIZED)
+    runtime = local_runtime(accepted, journal=journal)
+    async with runtime.run("first"):
+        pass
+    assert journal.state_of("fx-live") is EffectState.AUTHORIZED
+
+
+async def test_an_operator_recovers_a_shared_journal_explicitly() -> None:
+    journal = journal_left_by_a_stopped_process()
+    shared = SharedJournal()
+    meta = journal.meta_of("fx-crashed")
+    shared.begin("fx-crashed", meta)
+    shared.append("fx-crashed", EffectState.AUTHORIZED)
+    shared.append("fx-crashed", EffectState.DISPATCHED)
+    runtime = local_runtime(accepted, journal=shared)
+    async with runtime.run("first"):
+        pass
+    assert shared.state_of("fx-crashed") is EffectState.DISPATCHED
+    recovered = await runtime.recover_effects()
+    assert dict(recovered) == {"fx-crashed": EffectState.UNKNOWN}
+    await runtime.aclose()
+    with pytest.raises(RuntimeClosed, match=r"^sdk/execution/runtime.py: recover_effects:"):
+        await runtime.recover_effects()

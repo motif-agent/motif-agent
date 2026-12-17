@@ -36,9 +36,9 @@ async def sql_by_model(
     model: ModelProvider,
     question: str,
     prompt: str | None,
+    *,
     policy: SqlPolicy,
     schema: Mapping[str, Any],
-    *,
     attempts: int,
 ) -> str:
     request = ModelRequest(
@@ -52,8 +52,8 @@ async def sql_by_model(
         model,
         request,
         lambda response: permitted_sql(response, policy),
-        (SqlInvalid,),
-        attempts,
+        rejections=(SqlInvalid,),
+        attempts=attempts,
     )
 
 
@@ -62,6 +62,7 @@ async def rows_of_permitted_sql(
     source: SqlProvider,
     sql: str,
     policy: SqlPolicy,
+    *,
     maximum_rows: int,
     parameters: Mapping[str, Any],
 ) -> Rows:

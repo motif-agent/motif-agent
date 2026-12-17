@@ -283,7 +283,7 @@ def test_capture_bodies_false_hides_observed_values() -> None:
 
     with h.bridge.activate("run", "op"):
         step(1)
-    h.bridge.record_exchange("run", "op", b"req", b"resp", None)
+    h.bridge.record_exchange("run", "op", b"req", b"resp", failure=None)
     h.bridge.observe(event(T.RUN_STARTED, run_id="run"))
     h.bridge.observe(event(T.RUN_COMPLETED, run_id="run"))
     spans = {s.name: s for s in h.exporter.get_finished_spans()}
@@ -301,11 +301,11 @@ def test_record_exchange_redacts_and_truncates() -> None:
         redact=lambda text: text.replace("secret", "***"),
         max_value_chars=8,
     )
-    h.bridge.record_exchange("run", "missing", b"x", None, None)
+    h.bridge.record_exchange("run", "missing", b"x", None, failure=None)
     assert h.bridge.link("run", "op", None) is not None
-    h.bridge.record_exchange("run", "op", b"secret!", b"0123456789", "timeout")
+    h.bridge.record_exchange("run", "op", b"secret!", b"0123456789", failure="timeout")
     h.bridge.link("run", "op2", None)
-    h.bridge.record_exchange("run", "op2", b"\xff", None, None)
+    h.bridge.record_exchange("run", "op2", b"\xff", None, failure=None)
     h.bridge.observe(event(T.RUN_STARTED, run_id="run"))
     h.bridge.observe(event(T.RUN_COMPLETED, run_id="run"))
     attributes = [dict(s.attributes or {}) for s in h.exporter.get_finished_spans()]
@@ -316,7 +316,7 @@ def test_record_exchange_redacts_and_truncates() -> None:
     assert OUTPUT_ATTRIBUTE not in by_input["[withhe…"]
     off = Harness()
     assert off.bridge.link("run", "op", None) is not None
-    off.bridge.record_exchange("run", "op", b"req", b"resp", "f")
+    off.bridge.record_exchange("run", "op", b"req", b"resp", failure="f")
     off.bridge.observe(event(T.RUN_STARTED, run_id="run"))
     off.bridge.observe(event(T.RUN_COMPLETED, run_id="run"))
     assert all(

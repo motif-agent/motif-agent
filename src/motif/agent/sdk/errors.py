@@ -29,10 +29,11 @@ def certainty_of_error(error: BaseException) -> str | None:
     return certainty_of_state(getattr(error, "state", None))
 
 
-def retry_safe_of_error(error: BaseException, *, context: object = None) -> bool:
+def retry_safe_of_error(
+    error: BaseException, *, effects_reached: frozenset[str] = frozenset()
+) -> bool:
     effect_id = getattr(error, "effect_id", None)
-    reached: frozenset[str] = getattr(context, "effects_reached", frozenset())
-    if reached - {effect_id}:
+    if effects_reached - {effect_id}:
         return False
     carried = getattr(error, "retry_safe", None)
     if isinstance(carried, bool):

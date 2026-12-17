@@ -57,7 +57,7 @@ def _require_limit(calls: Sequence[Any], limit: int | None) -> None:
         raise SdkError(f"{MODULE}: parallel: limit must be a positive integer or None")
 
 
-async def run_parallel(calls: Sequence[Any], limit: int | None = None) -> list[Any]:
+async def run_parallel(calls: Sequence[Any], *, limit: int | None = None) -> list[Any]:
     _require_limit(calls, limit)
     _validated(calls)
     if limit is not None:

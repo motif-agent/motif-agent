@@ -19,7 +19,7 @@
 <tr><th scope="row"><code>BlockInvalid</code>와 하위 클래스(<code>AnswerInvalid</code>, <code>ExtractionInvalid</code>, <code>SqlInvalid</code> 등)</th><td>표준 블록이 쓸 수 없는 인자를 받았거나, 모델의 답이 모든 시도에서 유효하지 않았습니다.</td><td>인자라면 고치세요. 모델의 답이라면 사유를 읽고 <code>attempts=</code>를 늘리거나 지시문이나 모델을 바꾸세요.</td></tr>
 <tr><th scope="row"><code>VerificationFailed</code></th><td><code>@block(grants=[...])</code>의 결과가 블록이 보장하는 차원을 통과하지 못했습니다.</td><td><code>dimension</code>, <code>verdict</code>, <code>reason_codes</code>를 읽고 블록이나 입력을 고치세요.</td></tr>
 <tr><th scope="row"><code>RunNotActive</code></th><td>실행이 끝난 뒤 컨텍스트를 썼습니다.</td><td><code>runtime.run</code> 안이나 에이전트가 실행되는 동안에만 호출하세요. <code>arun</code>이 끝난 뒤 <code>Context</code>를 들고 있지 마세요.</td></tr>
-<tr><th scope="row"><code>UnreleasedReturn</code></th><td>런타임이 <code>require_released_returns=True</code>인데 에이전트가 이 실행의 <code>ctx.release</code>가 공개하지 않은 값을 돌려줬습니다.</td><td><code>ReleaseResult</code>를 돌려주거나, 돌려주기 전에 값을 공개하세요.</td></tr>
+<tr><th scope="row"><code>UnreleasedReturn</code></th><td>런타임이 반환을 검사하는데(<code>require_released_returns</code>, SECURE 기본값은 켜짐) 에이전트가 이 실행의 <code>ctx.release</code>가 공개하지 않은 값을 돌려줬습니다.</td><td><code>ReleaseResult</code>를 돌려주거나, 돌려주기 전에 값을 공개하세요.</td></tr>
 <tr><th scope="row"><code>StreamClosed</code></th><td>이미 끝난 <code>VerifiedStream</code>에 <code>feed</code>나 <code>finish</code>를 불렀습니다.</td><td>응답마다 새 스트림을 만드세요.</td></tr>
 <tr><th scope="row"><code>AuditAsyncRequired</code></th><td>동기 경로가 비동기 감사 싱크에 쓰려 했습니다.</td><td>비동기 싱크에는 비동기 API(<code>arun</code>, <code>acheck</code>)를 쓰거나 동기 싱크를 쓰세요.</td></tr>
 </tbody></table>
@@ -27,7 +27,7 @@
 <h2 id="fix-configuration">구성에서 고칠 오류</h2>
 <p>앱이나 런타임을 만들 때 또는 첫 실행에서 나므로, 구성이 잘못된 서비스는 요청을 받기 전에 실패합니다.</p>
 <table><thead><tr><th scope="col">예외</th><th scope="col">나는 경우</th><th scope="col">바꿀 것</th></tr></thead><tbody>
-<tr><th scope="row"><code>SecurityConfigurationError</code></th><td>설정이 서로 맞지 않습니다. 예를 들어 정적 정책 층과 정책 홀더를 함께 줬거나, SECURE 런타임에 주체 디렉터리가 없습니다.</td><td>메시지가 설정 이름을 알려 줍니다. 태세별로 필요한 값은 <a href="#configuration">런타임 설정</a>에 있습니다.</td></tr>
+<tr><th scope="row"><code>SecurityConfigurationError</code></th><td>설정이 서로 맞지 않습니다. 예를 들어 정적 정책 층과 정책 홀더를 함께 줬거나, SECURE 런타임에 주체 디렉터리가 없거나, SECURE 앱에 메모리 저널을 줬거나, 저널이 <code>durable</code>을 선언하지 않았거나, <code>MOTIF_ENV=production</code>에서 <code>App.development</code>를 만들었습니다.</td><td>메시지가 설정 이름을 알려 줍니다. 태세별로 필요한 값은 <a href="#configuration">런타임 설정</a>에 있습니다.</td></tr>
 <tr><th scope="row"><code>PostureRefused</code></th><td><code>App.secure</code>에 정책, 주체, 키, 감사, 저널 중 하나가 없거나 <code>mode="report"</code>를 줬습니다.</td><td>안내된 입력을 주세요. <a href="#production">운영 런타임 구성하기</a>가 완전한 SECURE 앱을 만듭니다.</td></tr>
 <tr><th scope="row"><code>EffectKeyRequired</code></th><td>SECURE 앱의 도구에 효과 키가 없습니다.</td><td>도구에 <code>key=</code>를 주거나 <code>key_scope="explicit"</code>·<code>"call"</code>을 고르세요. <a href="#effects/identity">효과 키</a>를 보세요.</td></tr>
 <tr><th scope="row"><code>BundleRejected</code></th><td>정책 홀더가 받은 번들을 거부했습니다. <code>reason</code>은 <code>malformed</code>, <code>forged</code>, <code>expired</code>, <code>revoked</code>, <code>wrong_bundle</code>, <code>rollback</code>, <code>relaxation_not_approved</code>, <code>state_unavailable</code>, <code>invalid_policy</code>(런타임에 필요한 차원의 검증기가 없음) 중 하나입니다. 현재 번들은 그대로 유지됩니다.</td><td><code>reason</code>과 <code>detail</code>이 가리키는 것을 고친 뒤 더 높은 버전으로 서명한 번들을 다시 주세요. 앞 번들보다 더 많이 허용하는 번들은 완화 승인도 함께 필요합니다.</td></tr>

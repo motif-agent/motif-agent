@@ -44,6 +44,7 @@ def require_consistent_arguments(
     required: Sequence[Slot],
     model: ModelProvider | None,
     readers: Mapping[str, Reader],
+    *,
     limit: int,
 ) -> None:
     require_count(MODULE, "limit", limit, at_least=1)
@@ -88,7 +89,7 @@ async def fill_slots(
 ) -> SlotTurn:
     types = field_types(fields, MODULE)
     readers = readers or {}
-    require_consistent_arguments(types, required, model, readers, limit)
+    require_consistent_arguments(types, required, model, readers, limit=limit)
     found = await extract(ctx, message, types, model=model, attempts=attempts)
     updates: dict[str, Any] = {}
     unresolved: dict[str, UnresolvedReason] = {}

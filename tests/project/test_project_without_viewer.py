@@ -26,16 +26,16 @@ from pathlib import Path
 from app_support import TEST_PRINCIPAL, secure_kwargs
 from motif.agent import App
 from motif.agent.cli.commands import main
-from motif.agent.sdk import Context
+from motif.agent.sdk import Context, ReleaseResult
 
 with tempfile.TemporaryDirectory() as directory:
     app = App.secure(**secure_kwargs(Path(directory)), summary=False)
 
     @app.agent
-    async def plain(ctx: Context) -> int:
-        return 7
+    async def plain(ctx: Context) -> ReleaseResult:
+        return await ctx.release(7)
 
-    value = app.run(plain, principal=TEST_PRINCIPAL)
+    value = app.run(plain, principal=TEST_PRINCIPAL).value
 loaded = sorted(name for name in sys.modules if name.startswith("motif.viewer"))
 try:
     import motif.agent.devtools.manifest

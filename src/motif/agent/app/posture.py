@@ -5,17 +5,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from motif.agent.core.audit import AuditSink
-from motif.agent.core.effects.journal import EffectJournal, is_volatile
+from motif.agent.core.effects.journal import EffectJournal
 from motif.agent.core.mediation.permission import PrincipalDirectory
 from motif.agent.core.policy.holder import PolicyHolder
 from motif.agent.core.signing import SignatureVerifier, Signer
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.security.config import (
-    ENVIRONMENT_VARIABLE,
-    PRODUCTION,
     SecurityConfigurationError,
     SecurityPosture,
-    production_environment,
 )
 
 if TYPE_CHECKING:
@@ -85,14 +82,6 @@ class AppSettings:
         return self.posture is SecurityPosture.DEVELOPMENT
 
 
-def require_not_production() -> None:
-    if production_environment():
-        raise PostureRefused(
-            f"{MODULE}: development: {ENVIRONMENT_VARIABLE}={PRODUCTION} does not allow "
-            "App.development(); use App.secure(...)"
-        )
-
-
 def require_mode(mode: str) -> Mode:
     if mode not in MODES:
         raise SdkError(f"{MODULE}: mode: '{mode}' must be one of {list(MODES)}")
@@ -131,7 +120,6 @@ def development_settings(
     runtime_options: Mapping[str, Any] | None,
     summary: bool,
 ) -> AppSettings:
-    require_not_production()
     sink, path = _audit_of(audit, development=True)
     return AppSettings(
         posture=SecurityPosture.DEVELOPMENT,
@@ -181,11 +169,6 @@ def secure_settings(
         raise PostureRefused(
             f"{MODULE}: mode: 'report' (record-only release) is for development; the secure "
             "posture only accepts 'enforce'"
-        )
-    if is_volatile(journal):
-        raise PostureRefused(
-            f"{MODULE}: journal: an in-memory journal loses open effects on restart; use a "
-            "durable journal (for example FileEffectJournal)"
         )
     sink, path = _audit_of(audit, development=False)
     return AppSettings(

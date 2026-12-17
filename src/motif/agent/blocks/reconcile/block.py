@@ -28,6 +28,6 @@ async def reconcile(
         raise ValueError(f"{MODULE}: fields: must be a sequence of field names, not one string")
     if fields is not None and set(fields) & set(names):
         raise ValueError(f"{MODULE}: fields: must not repeat a key field")
-    result = reconciled(left, right, names, fields, tolerances_of(MODULE, tolerance))
+    result = reconciled(left, right, names, fields, tolerances=tolerances_of(MODULE, tolerance))
     ctx.annotate("reconciled", "consistent" if result.consistent else "differences")
     return result

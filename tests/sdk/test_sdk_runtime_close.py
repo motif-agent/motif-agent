@@ -24,10 +24,10 @@ async def test_closing_a_runtime_closes_its_sink_and_journal_and_refuses_new_run
     app = App.secure(**kwargs)
 
     @app.agent
-    async def plain(ctx: Context) -> int:
-        return 1
+    async def plain(ctx: Context) -> None:
+        return None
 
-    assert await app.arun("plain", principal=TEST_PRINCIPAL) == 1
+    assert await app.arun("plain", principal=TEST_PRINCIPAL) is None
     journal = kwargs["journal"]
     await app.aclose()
     await app.aclose()

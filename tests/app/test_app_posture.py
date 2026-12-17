@@ -66,7 +66,7 @@ def test_report_mode_is_refused_in_secure(tmp_path: Path) -> None:
 
 
 def test_a_volatile_journal_and_a_path_for_audit_are_refused_in_secure(tmp_path: Path) -> None:
-    with pytest.raises(PostureRefused, match="in-memory journal"):
+    with pytest.raises(SecurityConfigurationError, match="in-memory journal"):
         secure(tmp_path, journal=InMemoryJournal())
     with pytest.raises(PostureRefused, match="AuditSink"):
         secure(tmp_path, audit=str(tmp_path / "audit.jsonl"))
@@ -104,7 +104,7 @@ def test_secure_refuses_development_conveniences_at_declaration(tmp_path: Path) 
     app = secure(tmp_path)
     with pytest.raises(PostureRefused, match="name='resource.action'"):
 
-        @app.tool(key="query")
+        @app.tool(key_scope="run", key="query")
         async def by_function_name(query: str) -> str:
             return query
 
@@ -124,7 +124,7 @@ def test_secure_refuses_development_conveniences_at_declaration(tmp_path: Path) 
 def test_secure_accepts_named_keyed_and_explicit_tools(tmp_path: Path) -> None:
     app = secure(tmp_path)
 
-    @app.tool(name="documents.search", key="query")
+    @app.tool(name="documents.search", key_scope="run", key="query")
     async def search(query: str) -> str:
         return query
 
@@ -148,7 +148,7 @@ def test_a_module_tool_is_refused_at_include_in_secure(tmp_path: Path) -> None:
 
     unnamed = Module("reports")
 
-    @unnamed.tool(key="page")
+    @unnamed.tool(key_scope="run", key="page")
     async def by_name(page: int) -> int:
         return page
 
@@ -171,7 +171,7 @@ def test_the_matrix_of_development_conveniences_in_secure(tmp_path: Path) -> Non
     app = secure(tmp_path)
     declarations: list[Callable[[], Any]] = [
         lambda: app.tool(name="documents.search")(_keyless),
-        lambda: app.tool(key="query")(_keyless),
+        lambda: app.tool(key_scope="run", key="query")(_keyless),
     ]
     for declare in declarations:
         with pytest.raises(PostureRefused) as refused:
@@ -195,7 +195,7 @@ def test_a_secure_app_runs_with_signed_policy_and_a_durable_journal(
     def cited(value: Any, evidence: list[Any]) -> bool:
         return bool(evidence)
 
-    @app.tool(name="documents.search", key="query")
+    @app.tool(name="documents.search", key_scope="run", key="query")
     async def search(query: str) -> list[str]:
         return [f"doc:{query}"]
 
@@ -227,8 +227,8 @@ def test_a_secure_app_records_requesters_as_keyed_fingerprints(tmp_path: Path) -
     app = secure(tmp_path, audit=sink, security_options={"audit_principal_key": key})
 
     @app.agent
-    async def plain(ctx: Context) -> int:
-        return 1
+    async def plain(ctx: Context) -> None:
+        return None
 
     app.run(plain, principal=TEST_PRINCIPAL)
     seen = {event.principal_id for event in sink.events if event.principal_id is not None}
@@ -262,8 +262,8 @@ def test_secure_uses_the_union_policy_scope_because_the_bundle_is_the_policy(
     app = secure(tmp_path)
 
     @app.agent
-    async def plain(ctx: Context) -> int:
-        return 1
+    async def plain(ctx: Context) -> None:
+        return None
 
     assert app.runtime.policy_scope == "union"
     with pytest.raises(SecurityConfigurationError, match="policy_scope"):
@@ -304,9 +304,9 @@ def test_the_production_environment_leaves_secure_untouched(
     app = secure(tmp_path)
 
     @app.agent
-    async def plain(ctx: Context) -> int:
-        return 1
+    async def plain(ctx: Context) -> None:
+        return None
 
     assert app.posture is SecurityPosture.SECURE
-    with pytest.raises(PostureRefused, match="MOTIF_ENV=production"):
+    with pytest.raises(SecurityConfigurationError, match="MOTIF_ENV=production"):
         App.development(audit=None)

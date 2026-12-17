@@ -73,6 +73,7 @@ def require_consistent_arguments(
     limit: int,
     candidates: int | None,
     reranker: ModelProvider | RerankProvider | None,
+    *,
     minimum_score: float | None,
     timeout: float | None,
 ) -> None:
@@ -92,7 +93,7 @@ def require_consistent_arguments(
 
 
 async def tolerated[T](
-    call: Awaitable[T], name: str, timeout: float | None, require_all: bool
+    call: Awaitable[T], name: str, timeout: float | None, *, require_all: bool
 ) -> T | SourceFailure:
     try:
         async with asyncio.timeout(timeout):
@@ -139,7 +140,9 @@ async def hybrid_search(
     require_all: bool = False,
 ) -> SearchResults:
     require_sources(sources, weights)
-    require_consistent_arguments(query, limit, candidates, reranker, minimum_score, timeout)
+    require_consistent_arguments(
+        query, limit, candidates, reranker, minimum_score=minimum_score, timeout=timeout
+    )
     per_source = candidates or limit * CANDIDATES_PER_RESULT
     answered = await ctx.parallel(
         *(
@@ -147,7 +150,7 @@ async def hybrid_search(
                 retrieve(ctx, query, source=source, limit=per_source, minimum_score=minimum_score),
                 source.name,
                 timeout,
-                require_all,
+                require_all=require_all,
             )
             for source in sources
         )
@@ -163,7 +166,7 @@ async def hybrid_search(
             rerank(ctx, query, fused[:MAX_DOCUMENTS], provider=reranker, limit=limit),
             reranker.name,
             timeout,
-            require_all,
+            require_all=require_all,
         )
         if isinstance(reranked, SourceFailure):
             failures.append(reranked)

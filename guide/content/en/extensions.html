@@ -74,7 +74,7 @@ abstain unknown:refund.window []</code></pre>
 <tr><th scope="row"><code>append(effect_id, state)</code></th><td>Store the next state. Raise <code>IllegalTransition</code> when <code>LEGAL_TRANSITIONS</code> does not allow it from the current state.</td></tr>
 <tr><th scope="row"><code>state_of(effect_id)</code></th><td>The latest state, or <code>None</code> for an unknown ID.</td></tr>
 <tr><th scope="row"><code>meta_of(effect_id)</code>, <code>history(effect_id)</code></th><td>The stored metadata and every state in order.</td></tr>
-<tr><th scope="row"><code>unfinished()</code></th><td>IDs whose latest state is <code>intent_recorded</code>, <code>authorized</code> or <code>dispatched</code>. Recovery reads them at startup.</td></tr>
+<tr><th scope="row"><code>unfinished()</code></th><td>IDs whose latest state is <code>intent_recorded</code>, <code>authorized</code> or <code>dispatched</code>. Recovery reads them: before the first run for a durable <code>process_local</code> journal, and when an operator awaits <code>runtime.recover_effects()</code> for a shared one, since another process may still be dispatching. Each is closed as <code>abandoned</code> before dispatch or <code>unknown</code> after it, and <code>RuntimeHealth.stalled_effects</code> counts the ones no call of this process holds.</td></tr>
 </tbody></table>
 <p>Raise <code>JournalUnavailable</code> when the store cannot be reached; Motif then does not dispatch. The allowed transitions are:</p>
 <pre class="code" data-language="txt" tabindex="0"><code>intent_recorded → authorized | abandoned
@@ -83,8 +83,8 @@ dispatched      → confirmed | failed | unknown
 unknown         → confirmed | failed | human_review | authorized
 failed          → authorized
 confirmed, human_review, abandoned: final</code></pre>
-<table><thead><tr><th scope="col">Optional attribute</th><th scope="col">Default when absent</th><th scope="col">Declare it when</th></tr></thead><tbody>
-<tr><th scope="row"><code>durable = False</code></th><td>Durable</td><td>The journal loses records on restart. SECURE refuses it unless allowed explicitly.</td></tr>
+<table><thead><tr><th scope="col">Attribute</th><th scope="col">When absent</th><th scope="col">Declare it when</th></tr></thead><tbody>
+<tr><th scope="row"><code>durable</code></th><td>Required: a journal that does not declare it is refused when the runtime is built (<code>SecurityConfigurationError</code>).</td><td>Always. <code>True</code> when records survive a restart. With <code>False</code>, SECURE refuses the journal unless <code>allow_volatile_effect_journal=True</code>; DEVELOPMENT accepts it without the waiver, and the waiver beside a durable journal is refused in either posture.</td></tr>
 <tr><th scope="row"><code>process_local = True</code></th><td>Shared</td><td>Other processes cannot see its records.</td></tr>
 <tr><th scope="row"><code>blocking = True</code></th><td>Non-blocking</td><td>Calls do I/O; Motif then calls it off the event loop.</td></tr>
 <tr><th scope="row"><code>write_many(writes)</code>, <code>max_batch</code></th><td>One write at a time</td><td>The store can write several records in one round trip.</td></tr>

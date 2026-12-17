@@ -18,6 +18,7 @@ def require_consistent_arguments(
     today: date,
     model: ModelProvider | None,
     prompt: str | None,
+    *,
     attempts: int,
     rules: DateRules | None,
 ) -> None:
@@ -48,9 +49,11 @@ async def resolve(
     rules: DateRules | None = None,
 ) -> ResolvedDate:
     """Rules first (``rules``, ``date.rules`` or ISO dates), then ``model`` if they give None."""
-    require_consistent_arguments(expression, today, model, prompt, attempts, rules)
+    require_consistent_arguments(expression, today, model, prompt, attempts=attempts, rules=rules)
     resolved = (rules or resolve_by_iso)(expression, today)
     if resolved is not None or model is None:
         return ResolvedDate(resolved, "rules")
-    answered = await resolve_by_model(ctx, model, expression, today, prompt, attempts=attempts)
+    answered = await resolve_by_model(
+        ctx, model, expression, today, prompt=prompt, attempts=attempts
+    )
     return ResolvedDate(answered, "model")

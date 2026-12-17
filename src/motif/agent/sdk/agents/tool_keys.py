@@ -13,13 +13,13 @@ from motif.agent.core.effects.ids import (
     call_effect_prefix,
     effect_id_part,
 )
-from motif.agent.core.effects.registry import effect_ids_for
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution._internals import runtime_of
+from motif.agent.sdk.execution._internals import run_scope_of, runtime_of
 from motif.agent.sdk.security.config import EffectKeyRequired
 
 if TYPE_CHECKING:
+    from motif.agent.sdk.agents.decorators import Registered
     from motif.agent.sdk.execution.context import Context
 
 KeyScope = Literal["global", "run", "explicit", "call"]
@@ -61,12 +61,17 @@ def validate_tool_key(
             "a separate effect with no duplicate protection, so drop the key or choose "
             "'global' or 'run'"
         )
+    if scope is None:
+        raise SdkError(
+            f"{module}: register: key needs key_scope 'global' (one effect per key value across "
+            "runs) or 'run' (one effect per key value within a run)"
+        )
     if isinstance(key, str):
         if signature is not None and key not in signature.parameters:
             raise SdkError(f"{module}: register: key '{key}' is not a parameter")
     elif not callable(key):
         raise SdkError(f"{module}: register: key must be a parameter name or a callable")
-    return ToolKey(cast(KeySource, key), scope or "run")
+    return ToolKey(cast(KeySource, key), scope)
 
 
 def _key_value(module: str, label: str, value: object) -> str | int:
@@ -119,7 +124,7 @@ def _key_of(module: str, label: str, tool_key: ToolKey, arguments: dict[str, Any
 
 def tool_effect_id(  # noqa: MOT104 -- KeyScope is a public Literal that mypy checks
     ctx: "Context",
-    registered: Any,
+    registered: "Registered[..., Any]",
     args: tuple[Any, ...],
     kwargs: Mapping[str, Any],
     *,
@@ -134,13 +139,13 @@ def tool_effect_id(  # noqa: MOT104 -- KeyScope is a public Literal that mypy ch
     if tool_key.scope == "explicit":
         raise SdkError(f"{module}: tool: {label}: key_scope 'explicit' needs effect_id=")
     if tool_key.scope == "call":
-        prefix = call_effect_prefix(ctx._identity.key)
+        prefix = call_effect_prefix(run_scope_of(ctx).identity.key)
         token = secrets.token_hex(CALL_TOKEN_BYTES)
         return GeneratedEffectId(f"{prefix}{route_label(resource, action)}:{token}")
     if tool_key.source is None:
         if runtime_of(ctx).effect_keys_required:
             raise EffectKeyRequired(unkeyed_message(f"{module}: tool", [label]))
-        return next(effect_ids_for(ctx, label))
+        return next(ctx.effect_ids(label))
     bound = registered._signature.bind(*args, **kwargs)
     bound.apply_defaults()
     value = _key_value(module, label, _key_of(module, label, tool_key, dict(bound.arguments)))
@@ -154,19 +159,20 @@ def tool_effect_id(  # noqa: MOT104 -- KeyScope is a public Literal that mypy ch
 def unkeyed_message(prefix: str, labels: Iterable[str]) -> str:
     return (
         f"{prefix}: {', '.join(labels)} declare no key and no key_scope but the effect "
-        "journal is durable; declare register(..., key=...) to prevent duplicates, "
+        "journal is durable; declare register(..., key=..., key_scope='global' or 'run') to "
+        "prevent duplicates, "
         "key_scope='explicit' and pass effect_id=, or key_scope='call' for a side-effect-free "
         "lookup where every call is a separate effect with no duplicate protection"
     )
 
 
-def require_tool_keys(module: str, registered: Iterable[Any]) -> None:
+def require_tool_keys(module: str, registered: Iterable["Registered[..., Any]"]) -> None:
     labels: list[str] = []
     for function in registered:
         spec = node_spec_of(function)
-        tool_key = getattr(function, "tool_key", None)
-        if spec is None or spec.route is None or tool_key is None:
+        if spec is None or spec.route is None:
             continue
+        tool_key = function.tool_key
         if tool_key.source is None and tool_key.scope is None:
             _, resource, action = spec.route
             labels.append(f"{resource}.{action}")

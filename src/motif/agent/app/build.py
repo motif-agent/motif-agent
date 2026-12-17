@@ -9,7 +9,6 @@ from typing import Any
 from motif.agent.app.posture import AppSettings, PostureRefused
 from motif.agent.app.trace import with_trace
 from motif.agent.core.assurance.receipt import Verifier
-from motif.agent.core.effects.journal import is_volatile
 from motif.agent.core.mediation.kernel import Adapter, Route
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import wall_clock
@@ -119,8 +118,6 @@ def build_development(settings: AppSettings, parts: AppParts) -> Runtime:
     security = SecurityConfig.development()
     if settings.mode == "report":
         security = replace(security, allow_unenforced_release=True)
-    if settings.journal is not None and not is_volatile(settings.journal):
-        security = replace(security, allow_volatile_effect_journal=False)
     layer = PolicyLayer(
         DEVELOPMENT_LAYER,
         required_dimensions=required,
@@ -181,8 +178,10 @@ def build_secure(settings: AppSettings, parts: AppParts) -> Runtime:
 def check_settings(settings: AppSettings) -> None:
     """Refuse what the settings alone decide when the App is built, not at its first run."""
     _checked_options(settings.runtime_options)
-    if not settings.development:
-        validate_settings(_secure_config(settings))
+    if settings.development:
+        validate_settings(SecurityConfig.development(), journal=settings.journal)
+    else:
+        validate_settings(_secure_config(settings), journal=settings.journal)
 
 
 def build_runtime(settings: AppSettings, parts: AppParts) -> Runtime:

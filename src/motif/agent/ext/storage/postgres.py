@@ -187,7 +187,7 @@ class PostgresEffectJournal:
             self._record_step(cursor, effect_id, 1, EffectState.INTENT_RECORDED)
 
         self._transaction(write)
-        self._hold(effect_id, True)
+        self._hold(effect_id, unfinished=True)
         run_key = call_run_key(effect_id)
         if run_key is not None:
             with self._held_lock:
@@ -237,9 +237,9 @@ class PostgresEffectJournal:
         try:
             self._transaction(write)
         except JournalUnavailable:
-            self._hold(effect_id, False)
+            self._hold(effect_id, unfinished=False)
             raise
-        self._hold(effect_id, state in UNFINISHED_STATES)
+        self._hold(effect_id, unfinished=state in UNFINISHED_STATES)
         if state in UNFINISHED_STATES:
             self._keep_leases_renewed()
 
@@ -359,7 +359,7 @@ class PostgresEffectJournal:
         if self._owner_generated:
             self._owner_id = generated_owner_id()
 
-    def _hold(self, effect_id: str, unfinished: bool) -> None:
+    def _hold(self, effect_id: str, *, unfinished: bool) -> None:
         with self._held_lock:
             if unfinished:
                 self._held.add(effect_id)

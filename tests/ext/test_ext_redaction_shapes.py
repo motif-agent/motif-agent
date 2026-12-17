@@ -137,7 +137,7 @@ def test_record_exchange_withholds_a_reply_that_strict_reading_refuses(reply: by
     provider, exporter = memory()
     bridge = OtelBridge(provider, capture_bodies=True, record_calls=True)
     bridge.link("run", "op", None)
-    bridge.record_exchange("run", "op", b"{}", reply, None)
+    bridge.record_exchange("run", "op", b"{}", reply, failure=None)
     for kind in (AuditEventType.RUN_STARTED, AuditEventType.RUN_COMPLETED):
         bridge.observe(
             AuditEvent(

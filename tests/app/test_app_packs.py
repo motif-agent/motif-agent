@@ -11,7 +11,7 @@ from motif.agent.app import pack as pack_module
 from motif.agent.app.pack import ENTRY_POINTS, FoundPack, find_packs, load_pack
 from motif.agent.core.mediation.permission import StaticDirectory
 from motif.agent.core.mediation.principal import PrincipalRef
-from motif.agent.sdk import Context, SdkError
+from motif.agent.sdk import Context, ReleaseResult, SdkError
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.security.config import Protection
 
@@ -335,16 +335,21 @@ def test_every_installed_pack_joins_a_secure_app_and_its_calls_leave_no_journal_
     if parse is None:
         pytest.skip("the en pack is not installed")
 
+    reached: list[frozenset[str]] = []
+
     @app.agent
-    async def read(ctx: Context) -> tuple[Any, frozenset[str]]:
-        return await ctx.tool(parse, "three"), ctx.effects_reached
+    async def read(ctx: Context) -> ReleaseResult:
+        value = await ctx.tool(parse, "three")
+        reached.append(ctx.effects_reached)
+        return await ctx.release(value)
 
     report = app.runtime.security_report()
     assert report.granted_permissions == frozenset(permissions)
     detail = report.state_of(Protection.PERMISSION_POLICY).detail
     assert f"grants {len(set(permissions))} routes in all" in detail
-    value, effects = app.run(read, principal=TEST_PRINCIPAL)
-    assert value["value"] == "3"
+    released = app.run(read, principal=TEST_PRINCIPAL)
+    assert released.value["value"] == "3"
+    [effects] = reached
     assert len(effects) == 1
     assert all(journal.state_of(effect_id) is None for effect_id in effects)
 

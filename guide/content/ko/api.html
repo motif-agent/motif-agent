@@ -48,12 +48,12 @@ await ctx.invoke(kind: OperationKind, resource: str, action: str, value: Any) -&
 <tr><th scope="row"><code>RELEASE</code></th><td><code>release</code></td><td>송출 권한 판정. 후보를 평가할 때는 <code>ctx.release</code>를 사용합니다.</td></tr>
 </tbody></table>
 <h3 id="call">Context.call / Context.retry</h3>
-<pre class="code" data-language="python" tabindex="0"><code>await ctx.call(resource: str, action: str, value: Any, *, effect_id: str) -&gt; EffectOutcome
+<pre class="code" data-language="python" tabindex="0"><code>await ctx.call(resource: str, action: str, value: Any, *, effect_id: str | None = None) -&gt; EffectOutcome
 await ctx.retry(resource: str, action: str, value: Any, *, effect_id: str) -&gt; EffectOutcome</code></pre>
 <table><thead><tr><th scope="col">파라미터</th><th scope="col">타입</th><th scope="col">필수 여부 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
 <tr><th scope="row"><code>resource / action</code></th><td><code>str</code></td><td>필수</td><td>등록된 도구 경로 구성 요소(예: <code>"ticket"</code>, <code>"create"</code>).</td></tr>
 <tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>필수</td><td>JSON 페이로드(예: <code>{"ticket_id": "T-42"}</code>). 재시도할 때 최초 경로와 페이로드를 유지합니다.</td></tr>
-<tr><th scope="row"><code>effect_id</code></th><td><code>str</code></td><td>필수</td><td><code>"ticket-T-42"</code>처럼 업무 작업을 식별하는 고정 키. 직접 만드는 ID는 비울 수 없으며 <code>#</code>와 예약 접두사 <code>r:</code>, <code>g:</code>, <code>c:</code>를 피합니다. 재시도에는 기록된 ID를 사용합니다.</td></tr>
+<tr><th scope="row"><code>effect_id</code></th><td><code>str | None</code></td><td><code>call</code>은 <code>None</code>: 그 경로에 등록된 도구가 선언된 키로 효과를 정하며, 등록된 도구가 없는 경로면 <code>SdkError</code>입니다. <code>retry</code>는 필수.</td><td><code>"ticket-T-42"</code>처럼 업무 작업을 식별하는 고정 키. 직접 만드는 ID는 비울 수 없으며 <code>#</code>와 예약 접두사 <code>r:</code>, <code>g:</code>, <code>c:</code>를 피합니다. 재시도에는 기록된 ID를 사용합니다.</td></tr>
 </tbody></table>
 <p><code>EffectOutcome</code>에는 <code>state</code>, <code>effect_id</code>, 응답 바이트인 <code>result</code>, 원인인 <code>cause</code>가 들어갑니다. 응답을 사용하기 전에 <code>state</code>가 <code>confirmed</code>인지 확인하세요. <code>call</code>에는 새 키가 필요합니다. <code>ctx.call</code>에 이미 기록된 키를 다시 쓰면 <code>EffectRecordExists</code>가, 등록된 도구를 기록된 키로 호출하거나 재시도가 거부되면 <code>EffectIdConflict</code>가 발생합니다. <a href="#effects/recovery">복구 조건</a>을 참고하세요.</p>
 <h3 id="verify">Context.verify / Context.release</h3>
@@ -102,7 +102,7 @@ async def answer(ctx: Context, topic: str) -&gt; ReleaseResult: ...</code></pre>
 <tr><th scope="row"><code>calls_agents / delegates_to</code></th><td><code>Iterable[AgentRef] | None = None</code></td><td>실행 내 호출 또는 자식 실행에 허용할 에이전트 ID나 데코레이터를 적용한 에이전트. 빈 목록은 대상이 없음을, <code>None</code>은 관계를 선언하지 않음을 뜻합니다.</td></tr>
 <tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>매니페스트와 개발 도구에 표시할 설명.</td></tr>
 </tbody></table>
-<p>App에 자동 등록하려면 <code>@app.agent</code>를 사용합니다. 런타임을 직접 구성할 때는 <code>motif.agent.sdk</code>의 <code>@agent</code>를 사용하세요. 래핑된 에이전트도 비동기 함수입니다.</p>
+<p>App에 자동 등록하려면 <code>@app.agent</code>를 사용합니다. 런타임을 직접 구성할 때는 <code>motif.agent.sdk</code>의 <code>@agent</code>를 사용하세요. 래핑된 에이전트도 비동기 함수입니다. App 에이전트는 <code>App.run</code>·<code>App.arun</code>이 실행 자체에 쓰는 <code>run_id</code>, <code>principal</code>을 인자 이름으로 쓸 수 없고, 등록할 때 <code>SdkError</code>입니다.</p>
 <h3 id="checks">App.check / verifier</h3>
 <pre class="code" data-language="python" tabindex="0"><code>@app.check(dimension, *, verifier_id=None, version=&quot;1&quot;, description=None,
            needs_evidence=False)
@@ -126,7 +126,7 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 <table><thead><tr><th scope="col">파라미터</th><th scope="col">타입 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
 <tr><th scope="row"><code>name / resource / action</code></th><td>str. App의 name 기본값은 None.</td><td>SECURE에서는 변경되지 않는 <code>"resource.action"</code>을 지정해야 합니다. SDK <code>register</code>는 두 구성 요소가 모두 필수입니다.</td></tr>
 <tr><th scope="row"><code>key</code></th><td><code>KeySource | None = None</code></td><td><code>"ticket_id"</code>처럼 매개변수 이름을 쓰거나, 바인딩된 인수를 문자열 또는 정수로 변환하는 함수를 전달합니다.</td></tr>
-<tr><th scope="row"><code>key_scope</code></th><td><code>KeyScope | None = None</code></td><td>키를 지정하면 기본 범위는 <code>"run"</code>입니다. SECURE에서는 키를 지정하거나 <code>"explicit"</code>, <code>"call"</code> 중 하나를 선택해야 합니다.</td></tr>
+<tr><th scope="row"><code>key_scope</code></th><td><code>KeyScope | None = None</code></td><td>키를 주면 <code>"global"</code>이나 <code>"run"</code>을 반드시 함께 적습니다. 범위 없는 키는 등록할 때 <code>SdkError</code>입니다. 키가 없으면 <code>"explicit"</code>이나 <code>"call"</code>을 고르며, SECURE는 둘 다 없는 도구를 거부합니다.</td></tr>
 <tr><th scope="row"><code>encode / decode</code></th><td><code>Callable[[Any], Any] | None = None</code></td><td>도구 JSON 결과에 적용할 선택 변환 함수입니다. <code>encode</code>로 결과를 준비하고 <code>decode</code>로 호출자가 사용할 값으로 변환합니다.</td></tr>
 <tr><th scope="row"><code>recovery</code></th><td><code>RecoveryMode | None = None</code></td><td>프로바이더의 <a href="#effects/recovery">복구 계약</a>을 선언합니다.</td></tr>
 <tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>개발 도구에 표시할 설명.</td></tr>
@@ -138,6 +138,7 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 <tr><th scope="row"><code>"call"</code></th><td>호출마다 별도의 효과를 생성합니다. <code>key</code>는 생략합니다.</td></tr>
 </tbody></table>
 <p>두 데코레이터는 비동기 도구를 <code>Registered</code> 객체로 감쌉니다. App은 경로를 바로 등록합니다. SDK의 <code>register</code>를 사용하면 런타임 생성 시 <code>registered=[...]</code>로 객체를 전달합니다. Context를 받는 재사용 Python 단계에는 SDK <code>@block</code>을 사용하세요.</p>
+<p>모든 호출 경로가 선언된 키를 씁니다. <code>await create_ticket(ctx, ticket_id="T-42")</code>, <code>ctx.tool(create_ticket, ticket_id="T-42")</code>, <code>ctx.call("ticket", "create", {"ticket_id": "T-42"})</code>는 같은 효과를 가리킵니다. ID를 직접 정하려면 <code>ctx.tool</code>이나 <code>ctx.call</code>에 <code>effect_id=</code>를 주거나 <code>create_ticket.dispatch(ctx, args, kwargs, effect_id=...)</code>를 부릅니다. <code>"explicit"</code> 도구는 항상 ID가 필요합니다.</p>
 <h2 id="results">결과와 HTTP 상태 매핑</h2>
 <p><code>ReleaseResult</code>에는 <code>decision</code>, <code>reason</code>, <code>diagnostics</code>와 선택적인 <code>content</code>, <code>unenforced</code>가 있습니다. <code>value</code>는 콘텐츠를 JSON으로 디코딩합니다. <code>GateResult</code>는 <code>released</code>, <code>judged</code>, <code>enforced</code>, <code>run_id</code>도 제공합니다.</p>
 <p><code>ReleaseResult.to_response()</code>와 FastAPI의 <code>release_response</code>는 기본적으로 <code>release</code>에 HTTP 200, <code>human_review</code>에 202, <code>block</code>, <code>abstain</code>, <code>revise</code>에 422를 반환합니다. <code>status_map</code>으로 결정별 상태를 바꿀 수 있습니다. 예외에는 <a href="#troubleshooting/http">별도 매핑</a>을 적용합니다.</p>

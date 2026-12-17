@@ -22,7 +22,7 @@
 <p><code>App.development</code>를 <code>App.secure</code>로 바꾸세요. 정책은 서명된 번들에서 오고, 실행마다 인증된 주체가 있으며, 권한은 테넌트별로 확인합니다. <a href="#production">운영 런타임 구성하기</a>가 이 앱을 처음부터 끝까지 만듭니다.</p>
 
 <h2 id="level-4">4단계: 감사와 복구</h2>
-<p>도구에 안정적인 효과 키를 주고, 영속 저널과 감사 싱크를 두세요. 시간 초과 뒤에도 저널이 효과가 일어났을 수 있는지 알려 주고, Motif는 그 효과를 반복하지 않습니다. 실행을 다시 읽는 방법은 <a href="#audit">실행 감사와 추적</a>에 있습니다.</p>
+<p>도구에 <code>key=</code>와 <code>key_scope</code>(실행을 넘어 키 값마다 효과 하나면 <code>"global"</code>, 한 실행 안에서면 <code>"run"</code>)로 안정적인 효과 키를 주고, 영속 저널과 감사 싱크를 두세요. 시간 초과 뒤에도 저널이 효과가 일어났을 수 있는지 알려 주고, Motif는 그 효과를 반복하지 않습니다. 실행을 다시 읽는 방법은 <a href="#audit">실행 감사와 추적</a>에 있습니다.</p>
 
 <h2 id="level-5">5단계: 확장</h2>
 <p>업무 영역의 검증기, 조직의 규칙, 로그 시스템용 감사 싱크, 데이터베이스용 저널, 다른 사람이 설치할 수 있는 팩을 만드세요. 계약은 <a href="#extensions">Motif 확장하기</a>에 있습니다.</p>
@@ -39,7 +39,7 @@ business  motif.packs.business:pack  (motif-agent)
 <table><thead><tr><th scope="col">증상</th><th scope="col">원인과 해결</th></tr></thead><tbody>
 <tr><th scope="row"><code>ERROR: ... requires a different Python</code></th><td>Python 3.12 이상이 필요합니다. <code>python3.12</code> 이상으로 가상 환경을 만드세요.</td></tr>
 <tr><th scope="row"><code>motif-agent: command not found</code></th><td>가상 환경이 활성화되지 않았습니다. <code>source .venv/bin/activate</code>를 실행하거나 <code>python -m motif.agent.cli</code>를 쓰세요.</td></tr>
-<tr><th scope="row"><code>PostureRefused: ... MOTIF_ENV=production does not allow App.development()</code></th><td>셸에 <code>MOTIF_ENV=production</code>이 있어 개발 앱을 거부합니다. 로컬 작업에서는 지우세요.</td></tr>
+<tr><th scope="row"><code>SecurityConfigurationError: ... MOTIF_ENV=production does not allow the DEVELOPMENT posture</code></th><td>셸에 <code>MOTIF_ENV=production</code>이 있어 개발 앱을 거부합니다. 로컬 작업에서는 지우세요.</td></tr>
 <tr><th scope="row"><code>needs motif-viewer, which is not installed</code></th><td><code>--app</code>을 받는 명령에는 <code>viewer</code> extra가 필요합니다. <a href="#cli/commands">명령줄</a>을 보세요.</td></tr>
 </tbody></table>
 
@@ -51,6 +51,7 @@ business  motif.packs.business:pack  (motif-agent)
 <tr><th scope="row">영수증 키</th><td>소스 코드에 공개된 개발용 키.</td><td>직접 관리하는 서명 키.</td></tr>
 <tr><th scope="row">감사</th><td><code>.motif/audit.jsonl</code>. 쓰기 실패는 세기만 합니다.</td><td>필수. 쓰기에 실패하면 결과를 보류합니다.</td></tr>
 <tr><th scope="row">효과 저널</th><td>메모리, 종료하면 사라짐.</td><td>필수이며 영속: 파일이나 PostgreSQL.</td></tr>
+<tr><th scope="row">에이전트 반환</th><td>아무 값.</td><td>그 실행에서 <code>ctx.release</code>가 판정한 값(<code>require_released_returns</code>)이나 <code>None</code>만.</td></tr>
 <tr><th scope="row">보고 모드</th><td><code>mode="report"</code>는 검증 미달을 기록하고 공개합니다.</td><td>거부합니다.</td></tr>
 <tr><th scope="row">출력</th><td>표준 오류에 배너, 표준 출력에 공개된 값을 포함한 실행 요약.</td><td>결정과 값의 타입만 담은 요약.</td></tr>
 <tr><th scope="row"><code>MOTIF_ENV=production</code>에서</th><td>거부합니다.</td><td>허용합니다.</td></tr>

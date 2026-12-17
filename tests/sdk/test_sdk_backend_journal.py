@@ -39,6 +39,7 @@ from motif.agent.sdk import (
 from motif.agent.sdk.agents.tool_keys import key_digest
 from motif.agent.sdk.execution.backend import AgentFunction, RunState
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from motif.agent.sdk.execution.runtime import services_of
 from motif.agent.sdk.testing import RecordedEvents
 from waiting import run_ready_tasks
 
@@ -370,7 +371,7 @@ async def test_a_journal_that_does_not_declare_blocking_is_read_on_the_loop_thre
 async def test_the_journal_read_runs_on_the_thread_that_writes_a_blocking_journal() -> None:
     journal = SlowReadJournal()
     backend = backend_on(journal, InMemoryRunStore())
-    effects: ManagedEffect = backend._runtime._effects
+    effects: ManagedEffect = services_of(backend._runtime).effects
     writers: list[int] = []
     original = journal.begin
 
@@ -399,7 +400,7 @@ def refuse_with_a_bare_record_conflict(
     async def conflicting(*args: Any, **kwargs: Any) -> Any:
         raise refusal or EffectAlreadyRecorded("refund-1", module="journal")
 
-    runtime._effects.run = conflicting  # type: ignore[method-assign]
+    services_of(runtime).effects.run = conflicting  # type: ignore[method-assign]
     return runtime
 
 
@@ -622,6 +623,6 @@ async def test_a_journaled_run_closes_its_resources() -> None:
     async def closer(run_id: str) -> None:
         closed.append(run_id)
 
-    backend._runtime._runs.add_closer(closer)
+    services_of(backend._runtime)._runs.add_closer(closer)
     await backend.run(ExecutionRequest("run-1", "global"))
     assert closed == ["run-1"]

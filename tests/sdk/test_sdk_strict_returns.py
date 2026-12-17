@@ -34,6 +34,7 @@ from motif.agent.sdk import (
 )
 from motif.agent.sdk.agents.agent_calls import UnreleasedReturn
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from motif.agent.sdk.execution.runtime import services_of
 from multi_agent_support import Recorded, counting, node_id
 from waiting import park, run_ready_tasks
 
@@ -302,14 +303,14 @@ def test_a_secure_app_checks_returns_unless_told_otherwise(tmp_path: Path) -> No
     (tmp_path / "checked").mkdir()
     (tmp_path / "waived").mkdir()
     checked = App.secure(**secure_kwargs(tmp_path / "checked"), summary=False)
-    assert checked.runtime._require_released_returns is True
+    assert services_of(checked.runtime).require_released_returns is True
     waived = App.secure(
         **secure_kwargs(tmp_path / "waived"),
         runtime_options={"require_released_returns": False},
         summary=False,
     )
-    assert waived.runtime._require_released_returns is False
-    assert runtime_of([], strict=None)._require_released_returns is False
+    assert services_of(waived.runtime).require_released_returns is False
+    assert services_of(runtime_of([], strict=None)).require_released_returns is False
     returns = Protection.RELEASED_RETURNS
     assert checked.runtime.security_report().state_of(returns).status is ProtectionStatus.ACTIVE
     report = waived.runtime.security_report()
@@ -324,7 +325,7 @@ async def test_returns_are_not_checked_unless_the_option_is_on(
     entry: Any, strict: bool | None, scope: str
 ) -> None:
     runtime = runtime_of([child, entry], strict=strict, scope=scope)
-    assert runtime._require_released_returns is False
+    assert services_of(runtime).require_released_returns is False
     async with runtime.run("run-1") as ctx:
         await entry(ctx)
 
@@ -334,8 +335,9 @@ def test_the_option_must_be_a_bool_and_reaches_development() -> None:
         runtime_of([returns_raw], strict=cast(Any, "yes"))
     with pytest.raises(ValueError, match="allow_agent_cycles: must be True or False"):
         Runtime.development(allow_agent_cycles=cast(Any, 1))
-    assert Runtime.development()._require_released_returns is False
-    assert Runtime.development(require_released_returns=True)._require_released_returns is True
+    assert services_of(Runtime.development()).require_released_returns is False
+    strict = Runtime.development(require_released_returns=True)
+    assert services_of(strict).require_released_returns is True
 
 
 def app_of(**options: Any) -> App:
@@ -357,7 +359,7 @@ def test_the_app_passes_the_option_through_runtime_options() -> None:
     async def released(ctx: Context) -> ReleaseResult:
         return await ctx.release({"text": "checked"})
 
-    assert app.runtime._require_released_returns is True
+    assert services_of(app.runtime).require_released_returns is True
     with pytest.raises(UnreleasedReturn, match="return the ReleaseResult from ctx.release"):
         app.run("raw")
     assert app.run("released").value == {"text": "checked"}
@@ -374,7 +376,7 @@ def test_the_app_default_still_returns_an_unreleased_value() -> None:
     async def raw(ctx: Context) -> dict[str, str]:
         return {"text": "raw"}
 
-    assert app.runtime._require_released_returns is False
+    assert services_of(app.runtime).require_released_returns is False
     app.run("raw")
 
 
@@ -598,7 +600,7 @@ def test_the_app_accepts_a_capped_memory_journal() -> None:
         await ctx.tool(search, "q0")
         return len(seen)
 
-    assert app.runtime._effects.journal is journal
+    assert services_of(app.runtime).journal is journal
     app.run("many")
     assert seen == ["q0", "q1", "q2", "q3", "q4", "q5", "q0"]
     assert len(journal._histories) == 2

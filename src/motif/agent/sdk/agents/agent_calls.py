@@ -1,6 +1,6 @@
 import copy
 from collections.abc import Callable, Iterable
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.audit import AuditEventType
@@ -9,13 +9,11 @@ from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution.scopes import InvocationScope, ReleaseLedger
-from motif.agent.sdk.release.verification import is_expired
+from motif.agent.sdk.execution.frame import Frame
+from motif.agent.sdk.execution.receipts import decide_release, is_expired
+from motif.agent.sdk.execution.scopes import RUN_SPAN, InvocationScope
 
 MODULE = "sdk/agents/agent_calls.py"
-
-if TYPE_CHECKING:
-    from motif.agent.sdk.execution.context import Context
 
 AGENT_NOT_DECLARED = "agent_not_declared"
 AGENT_CYCLE = "agent_cycle"
@@ -42,55 +40,55 @@ def declared_agents(items: Iterable[AgentRef] | None, option: str) -> frozenset[
     return frozenset(node_ids)
 
 
-async def deny(ctx: "Context", target: str, reason: str) -> MediationDenied:
-    await ctx._audit(
+async def deny(frame: Frame, target: str, reason: str) -> MediationDenied:
+    await frame.audit(
         AuditEventType.OPERATION_DENIED,
         operation_id=new_id(),
-        parent_operation_id=ctx.scope_operation_id,
+        parent_operation_id=frame.scope_operation_id,
         target=target,
         reason_code=reason,
     )
     return MediationDenied(reason)
 
 
-def _violation(ctx: "Context", node_id: str) -> str | None:
-    caller = ctx._invocation
-    runtime = ctx._runtime
+def _violation(frame: Frame, node_id: str) -> str | None:
+    caller = frame.invocation
+    services = frame.services
     if caller.calls_agents is not None and node_id not in caller.calls_agents:
         return AGENT_NOT_DECLARED
-    if node_id in caller.stack and not runtime._allow_agent_cycles:
+    if node_id in caller.stack and not services.allow_agent_cycles:
         return AGENT_CYCLE
-    if len(caller.stack) + 1 > runtime._max_agent_depth:
+    if len(caller.stack) + 1 > services.max_agent_depth:
         return AGENT_DEPTH_EXCEEDED
     return None
 
 
 async def enter_agent(
-    ctx: "Context",
+    frame: Frame,
     node_id: str,
     calls_agents: frozenset[str] | None,
     delegates_to: frozenset[str] | None,
 ) -> InvocationScope:
-    reason = _violation(ctx, node_id)
+    reason = _violation(frame, node_id)
     if reason is not None:
-        raise await deny(ctx, f"agent:{node_id}", reason)
-    return InvocationScope(
-        stack=(*ctx._invocation.stack, node_id),
-        releases=ReleaseLedger(ctx._runtime._max_release_records),
+        raise await deny(frame, f"agent:{node_id}", reason)
+    return InvocationScope.opened(
+        frame.services.max_release_records,
+        stack=(*frame.invocation.stack, node_id),
         calls_agents=calls_agents,
         delegates_to=delegates_to,
     )
 
 
-def adopt_receipts(parent: "Context", child: "Context") -> None:
-    scope = child._invocation
+def adopt_receipts(parent: Frame, child: Frame) -> None:
+    scope = child.invocation
     subject = scope.last_subject
     if subject is None:
         return
-    destination = parent._invocation
+    destination = parent.invocation
     for shelf in (scope.issued, scope.adopted, scope.stale):
         for receipt in shelf.about(subject):
-            if is_expired(parent._runtime, receipt):
+            if is_expired(parent, receipt):
                 destination.adopted.discard(receipt)
                 destination.stale.add(receipt)
             else:
@@ -98,8 +96,8 @@ def adopt_receipts(parent: "Context", child: "Context") -> None:
 
 
 class _OwnReleases:
-    def __init__(self, ctx: "Context") -> None:
-        self._ctx = ctx
+    def __init__(self, frame: Frame) -> None:
+        self._frame = frame
         self._judged: dict[str, ReleaseResult] = {}
         self._open: set[int] = set()
 
@@ -145,23 +143,25 @@ class _OwnReleases:
         if result.decision is not ReleaseDecision.RELEASE or result.content is None:
             return result
         digest = digest_of_bytes(result.content)
-        if self._ctx._released_in_call(digest):
+        frame = self._frame
+        if frame.released_in_call(digest):
             return result
         if digest not in self._judged:
-            self._judged[digest] = await self._ctx.release(result.value)
+            with frame.lease():
+                self._judged[digest] = await decide_release(frame, result.value)
         return self._judged[digest]
 
 
-async def own_releases(ctx: "Context", value: Any) -> Any:
-    return await _OwnReleases(ctx).of(value)
+async def own_releases(frame: Frame, value: Any) -> Any:
+    return await _OwnReleases(frame).of(value)
 
 
 class UnreleasedReturn(SdkError): ...
 
 
 class _ReleasedOnly:
-    def __init__(self, ctx: "Context", node_id: str, *, decides_itself: bool) -> None:
-        self._ctx = ctx
+    def __init__(self, frame: Frame, node_id: str, *, decides_itself: bool) -> None:
+        self._frame = frame
         self._node_id = node_id
         self._decides_itself = decides_itself
         self._open: set[int] = set()
@@ -195,7 +195,6 @@ class _ReleasedOnly:
             self._open.discard(id(value))
 
     def _field_names(self, value: dict[Any, Any]) -> None:
-        """A dict key must be text; keys are the caller's field names and are not verified."""
         # Why: verifying keys would need a schema the agent does not declare, and a narrower
         # rule (identifier-shaped keys) still passes data such as 'ssn_123456789'. Keys are
         # therefore documented as unverified; only a non-text key, never a field name, is refused.
@@ -206,11 +205,11 @@ class _ReleasedOnly:
         withheld = result.decision is not ReleaseDecision.RELEASE
         if withheld and result.content is not None:
             raise self._refuse("a withheld ReleaseResult that carries content")
-        ctx = self._ctx
+        frame = self._frame
         if self._decides_itself:
-            decided, span = ctx._decided_here(result), ctx._release_span
+            decided, span = frame.decided_here(result), frame.release_span
         else:
-            decided, span = ctx._decided_in_run(result), "run"
+            decided, span = frame.decided_in_run(result), RUN_SPAN
         if decided:
             return
         if withheld:
@@ -219,10 +218,10 @@ class _ReleasedOnly:
 
 
 def require_released_return(
-    ctx: "Context", node_id: str, value: Any, *, decides_itself: bool
+    frame: Frame, node_id: str, value: Any, *, decides_itself: bool
 ) -> None:
     """Refuse a return that did not pass ctx.release; an agent without requires may forward any."""
-    _ReleasedOnly(ctx, node_id, decides_itself=decides_itself).check(value)
+    _ReleasedOnly(frame, node_id, decides_itself=decides_itself).check(value)
 
 
 __all__ = [

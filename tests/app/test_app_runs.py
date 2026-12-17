@@ -15,6 +15,7 @@ from motif.agent.sdk import Context, ReleaseResult, SdkError
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.agents.tool_keys import KeyScope, ToolKey
 from motif.agent.sdk.execution.development import FaultProfile, VirtualClock
+from motif.agent.sdk.execution.runtime import services_of
 
 
 def development(**options: Any) -> App:
@@ -206,8 +207,8 @@ async def test_a_failing_run_closer_is_logged_and_does_not_change_the_result(
     async def record(run_id: str) -> None:
         closed.append(run_id)
 
-    app.runtime._runs.add_closer(broken)
-    app.runtime._runs.add_closer(record)
+    services_of(app.runtime)._runs.add_closer(broken)
+    services_of(app.runtime)._runs.add_closer(record)
     with caplog.at_level(logging.WARNING):
         assert await app.arun(echo, run_id="closing") == "ok"
     assert closed == ["closing"]
@@ -216,8 +217,8 @@ async def test_a_failing_run_closer_is_logged_and_does_not_change_the_result(
 
 def test_the_development_app_uses_the_real_clock() -> None:
     app = development()
-    assert app.runtime._clock is wall_clock
-    assert abs(app.runtime._clock() - datetime.now(UTC)) < timedelta(minutes=1)
+    assert services_of(app.runtime).clock is wall_clock
+    assert abs(services_of(app.runtime).clock() - datetime.now(UTC)) < timedelta(minutes=1)
 
 
 async def test_the_development_app_stamps_the_run_identity_with_the_real_time() -> None:
@@ -236,13 +237,13 @@ async def test_the_development_app_stamps_the_run_identity_with_the_real_time() 
 
 def test_a_clock_in_runtime_options_wins_over_the_real_clock() -> None:
     clock = VirtualClock()
-    assert development(runtime_options={"clock": clock}).runtime._clock is clock
+    assert services_of(development(runtime_options={"clock": clock}).runtime).clock is clock
 
 
 def test_simulated_latency_keeps_the_virtual_clock() -> None:
     faults = FaultProfile(latency=timedelta(seconds=1))
     app = development(runtime_options={"fidelity": "remote", "faults": faults})
-    assert isinstance(app.runtime._clock, VirtualClock)
+    assert isinstance(services_of(app.runtime).clock, VirtualClock)
 
 
 @pytest.mark.parametrize(

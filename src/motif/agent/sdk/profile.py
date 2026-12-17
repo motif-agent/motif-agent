@@ -1,7 +1,7 @@
 """Block settings from the runtime: the caller's argument, then the profile, then the default."""
 
 import weakref
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from types import MappingProxyType
 from typing import Any, Protocol, Self, runtime_checkable
 
@@ -129,15 +129,6 @@ class Profiled(Protocol):
     """A verifier that takes settings from the runtime's profile, as a block does."""
 
     def with_profile(self, profile: Profile) -> Any: ...
-
-
-def _configured[V](verifiers: Iterable[V], profile: Profile | None) -> tuple[V, ...]:
-    if profile is None:
-        return tuple(verifiers)
-    return tuple(
-        verifier.with_profile(profile) if isinstance(verifier, Profiled) else verifier
-        for verifier in verifiers
-    )
 
 
 __all__ = ["Profile", "Profiled", "Setting"]

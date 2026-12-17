@@ -31,6 +31,7 @@ from motif.agent.sdk import (
     VerificationResult,
     verifier,
 )
+from motif.agent.sdk.execution.runtime import services_of
 from motif.agent.sdk.release.verification import UNENFORCED_REASON_PREFIX
 
 KEY = b"k" * 32
@@ -180,8 +181,8 @@ def releasing(
     mode: Mode, receipts: Receipts, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> ReleaseResult:
     runtime, release = mode.build(tmp_path)
-    assert runtime._release_enforced is mode.enforced
-    monkeypatch.setattr(runtime, "_gate", JudgingGate(receipts))
+    assert services_of(runtime).release_enforced is mode.enforced
+    monkeypatch.setattr(services_of(runtime), "gate", JudgingGate(receipts))
     return release(VALUE)
 
 

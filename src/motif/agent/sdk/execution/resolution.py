@@ -10,7 +10,7 @@ from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.audit.emitter import RUNTIME_RUN_ID, AuditEmitter, OperationAudit
 from motif.agent.sdk.errors import EffectIdConflict, RuntimeClosed, SdkError
-from motif.agent.sdk.execution.effect_calls import EffectAuditWriteFailed
+from motif.agent.sdk.execution.unaudited import EffectAuditWriteFailed
 
 MODULE = "sdk/execution/resolution.py"
 

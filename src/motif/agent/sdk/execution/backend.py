@@ -53,8 +53,9 @@ from motif.agent.sdk.execution._records import (
 )
 from motif.agent.sdk.execution.context import MODULE as CONTEXT_MODULE
 from motif.agent.sdk.execution.context import Context, leased
+from motif.agent.sdk.execution.frame import derived, frame_of
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
-from motif.agent.sdk.execution.runtime import Runtime
+from motif.agent.sdk.execution.runtime import Runtime, services_of
 from motif.agent.sdk.security.config import SecurityPosture
 
 FOREIGN_RELEASE = "foreign_release"
@@ -80,7 +81,7 @@ class _TrackingContext(Context):
         self, resource: str, action: str, value: Any, *, effect_id: str | None = None
     ) -> EffectOutcome:
         value, effect_id = effect_calls.call_request(
-            self, resource, action, value, effect_id=effect_id
+            self._frame, resource, action, value, effect_id=effect_id
         )
         first_use = effect_id not in self._seen
         self._seen.add(effect_id)
@@ -95,14 +96,18 @@ class _TrackingContext(Context):
     async def _dispatch(
         self, resource: str, action: str, value: Any, effect_id: str, *, first_use: bool
     ) -> EffectOutcome:
-        return await effect_calls.call_requested(self, resource, action, value, effect_id=effect_id)
+        return await effect_calls.call_requested(
+            self._frame, resource, action, value, effect_id=effect_id
+        )
 
     @leased
     async def retry(
         self, resource: str, action: str, value: Any, *, effect_id: str
     ) -> EffectOutcome:
         try:
-            outcome = await Context.retry(self, resource, action, value, effect_id=effect_id)
+            outcome = await effect_calls.retry_call(
+                self._frame, resource, action, value, effect_id=effect_id
+            )
         except asyncio.CancelledError:
             self.cancelled.add(effect_id)
             raise
@@ -133,7 +138,7 @@ class _AgentRun:
 def _is_foreign(context: _TrackingContext, output: Any) -> bool:
     if not isinstance(output, ReleaseResult) or output is context.last_release:
         return False
-    return not context._decided_in_run(output)
+    return not frame_of(context).decided_in_run(output)
 
 
 def _deciding_release(context: _TrackingContext, output: Any) -> ReleaseResult | None:
@@ -172,7 +177,8 @@ async def _run_agent(
         raw_output = await agent(context, **request.input)
     except Exception as failure:  # noqa: BLE001 -- the agent failure becomes the run result after draining
         raised = failure
-    await context._drain_to_end(closing_seconds, None, None)
+    frame = frame_of(context)
+    await frame.services.drain_run(frame, closing_seconds)
     if raised is not None:
         return _failed_run(request.run_id, raised, context)
     return _judged_output(request.run_id, raw_output, context)
@@ -227,14 +233,15 @@ def _judged_output(run_id: str, raw_output: Any, context: _TrackingContext) -> _
 
 
 async def _close_run(context: _TrackingContext, run: _AgentRun) -> ExecutionResult:
-    await context._end_run(run.output, failure=run.failure)
+    frame = frame_of(context)
+    await frame.services.end_run(frame, run.output, failure=run.failure)
     return run.result
 
 
 def _agent_context(
     context: _TrackingContext, agent: AgentFunction, request: ExecutionRequest
 ) -> _TrackingContext:
-    return context._for_agent(agent_id_of(agent, request.agent))
+    return derived(context, frame_of(context).for_agent(agent_id_of(agent, request.agent)))
 
 
 class NativeBackend:
@@ -246,6 +253,7 @@ class NativeBackend:
         closing_seconds: float = DEFAULT_CLOSING_SECONDS,
     ) -> None:
         self._runtime = runtime
+        self._services = services_of(runtime)
         self._agents = agents
         self._closing_seconds = closing_seconds
 
@@ -255,8 +263,8 @@ class NativeBackend:
 
     async def run(self, request: ExecutionRequest) -> ExecutionResult:
         agent = self._agents.get(request.agent)
-        identity = self._runtime._claim_run(request.run_id, principal=request.principal)
-        async with self._runtime._claimed_run(
+        identity = self._services.claim_run(request.run_id, principal=request.principal)
+        async with self._services.claimed_run(
             identity,
             partial(_TrackingContext, self._runtime, principal=request.principal),
             self._closing_seconds,
@@ -292,6 +300,7 @@ class _JournaledContext(_TrackingContext):
         self._store = store
         self._prior = prior
         self._journal_ids: dict[str, str] = {}
+        self._frame = self._frame.journaling(self._journal_ids)
 
     async def _dispatch(
         self, resource: str, action: str, value: Any, effect_id: str, *, first_use: bool
@@ -300,10 +309,10 @@ class _JournaledContext(_TrackingContext):
         effect_id = accepted_effect_id(CONTEXT_MODULE, effect_id)
         payload = snapshot_of(value)
         operation = effect_calls.operation_of(
-            self, OperationKind.TOOL_CALL, resource, action, payload=payload
+            self._frame, OperationKind.TOOL_CALL, resource, action, payload=payload
         )
-        await self._refuse_out_of_scope(operation, effect_id)
-        effects = self._runtime._effects
+        await effect_calls.refuse_out_of_scope(self._frame, operation, effect_id)
+        effects = self._frame.services.effects
         slot = await effects.read_journal(
             partial(_slot_in, candidates=self._journal_candidates(effect_id, generated=generated))
         )
@@ -356,7 +365,7 @@ class _JournaledContext(_TrackingContext):
                 refusal=RetryRefusal.INTENT_CHANGED,
             )
 
-        await effect_calls.audited_effect(self, operation, effect_id, refuse)
+        await effect_calls.audited_effect(self._frame, operation, effect_id, refuse)
 
     async def _started(
         self,
@@ -365,7 +374,7 @@ class _JournaledContext(_TrackingContext):
         start: Callable[[], Awaitable[EffectOutcome]],
     ) -> EffectOutcome:
         try:
-            return await effect_calls.audited_effect(self, operation, effect_id, start)
+            return await effect_calls.audited_effect(self._frame, operation, effect_id, start)
         except EffectRecordExists as conflict:
             self._journal_ids[effect_id] = conflict.journal_id
             if conflict.certainty in UNRESOLVED_CERTAINTIES:
@@ -379,7 +388,7 @@ class _JournaledContext(_TrackingContext):
     async def _replayed(
         self, operation: Operation, journal_id: str, state: EffectState, effect_id: str
     ) -> EffectOutcome:
-        self._runtime._observe_replayed_source(operation.route, self._run.key)
+        self._frame.services.observe_replayed_source(operation.route, self._frame.run.key)
         result = None
         if state is EffectState.CONFIRMED:
             entry = self._prior.get(effect_id)
@@ -387,7 +396,9 @@ class _JournaledContext(_TrackingContext):
             if result is None:
                 self.results_lost.add(effect_id)
         outcome = EffectOutcome(journal_id, state, result)
-        await effect_calls.audit_effect_outcome(self, operation, outcome, effect_id, replayed=True)
+        await effect_calls.audit_effect_outcome(
+            self._frame, operation, outcome, effect_id, replayed=True
+        )
         return outcome
 
     def _journal_candidates(self, effect_id: str, *, generated: bool) -> tuple[str, ...]:
@@ -413,9 +424,6 @@ class _JournaledContext(_TrackingContext):
             and effect_id.startswith(GLOBAL_EFFECT_PREFIX)
             and effect_id not in self._prior
         )
-
-    def _journal_effect_id(self, effect_id: str) -> str:
-        return self._journal_ids.get(effect_id, effect_id)
 
     def _remember(self, effect_id: str, outcome: EffectOutcome) -> None:
         record = self._store.load(self.run_id)
@@ -443,9 +451,11 @@ class JournaledBackend:
                 f"{MODULE}: runtime: a secure, unweakened runtime is required "
                 f"but the runtime is {runtime.posture} with disabled protections"
             )
-        if runtime._effects.journal is not journal:
+        services = services_of(runtime)
+        if services.journal is not journal:
             raise BackendError(f"{MODULE}: journal: runtime was not built with this journal")
         self._runtime = runtime
+        self._services = services
         self._agents = agents
         self._store = store
         self._closing_seconds = closing_seconds
@@ -458,12 +468,12 @@ class JournaledBackend:
         agent = self._agents.get(request.agent)
         existing = self._store.load(request.run_id)
         if existing is None:
-            identity = self._runtime._claim_run(request.run_id, principal=request.principal)
+            identity = self._services.claim_run(request.run_id, principal=request.principal)
             record = RunRecord.started(request, identity)
             try:
                 self._store.save(record)
             except BaseException:
-                self._runtime._unclaim_run(identity)
+                self._services.unclaim_run(identity)
                 raise
             return await self._execute(agent, record)
         if existing.request_digest != request.digest:
@@ -479,7 +489,7 @@ class JournaledBackend:
         if record.state is not RunState.INTERRUPTED:
             return self._finished_result(record)
         agent = self._agents.get(record.request.agent)
-        identity = self._runtime._claim_run(
+        identity = self._services.claim_run(
             run_id,
             principal=record.request.principal,
             resumes_suspended=True,
@@ -489,7 +499,7 @@ class JournaledBackend:
         try:
             self._store.save(restarted)
         except BaseException:
-            self._runtime._unclaim_run(identity)
+            self._services.unclaim_run(identity)
             raise
         return await self._execute(agent, restarted, resumed_from=record.identity)
 
@@ -497,7 +507,7 @@ class JournaledBackend:
         running = sorted(self._store.running())
         unrecorded: AuditWriteFailed | None = None
         try:
-            await self._runtime._effects.arecover()
+            await self._services.effects.arecover()
         except AuditWriteFailed as failure:
             unrecorded = failure
         return self._interrupted(running, unrecorded)
@@ -508,7 +518,7 @@ class JournaledBackend:
         marked: list[str] = []
         for run_id in running:
             record = self._store.load(run_id)
-            if record is None or self._runtime._run_is_open(record.identity.key):
+            if record is None or self._services.run_is_open(record.identity.key):
                 continue
             result = ExecutionResult(
                 run_id,
@@ -541,7 +551,7 @@ class JournaledBackend:
             if resumed_from is None
             else {"resumed": "true", "resumed_from": resumed_from.trail_text}
         )
-        async with self._runtime._claimed_run(
+        async with self._services.claimed_run(
             record.identity,
             partial(_JournaledContext, self._runtime, self._store, request, prior=record.effects),
             self._closing_seconds,

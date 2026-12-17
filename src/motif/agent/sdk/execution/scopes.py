@@ -1,6 +1,7 @@
 import asyncio
 from dataclasses import dataclass, field
 from types import MappingProxyType
+from typing import Self
 
 from motif.agent.core.assurance.receipt import Receipt
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
@@ -14,6 +15,10 @@ from motif.agent.sdk.execution.lifecycle import RunLifecycle
 MODULE = "sdk/execution/scopes.py"
 
 AGENT_UNIT_ATTRIBUTES = MappingProxyType({"unit": "agent"})
+ENTRY_ATTRIBUTE = "entry"
+PROFILE_ATTRIBUTE = "profile"
+RUN_SPAN = "run"
+AGENT_CALL_SPAN = "agent call"
 DEFAULT_MAX_RELEASE_RECORDS = 65536
 
 
@@ -93,7 +98,23 @@ class InvocationScope:
     issued: ReceiptShelf = field(default_factory=ReceiptShelf)
     adopted: ReceiptShelf = field(default_factory=ReceiptShelf)
     stale: ReceiptShelf = field(default_factory=ReceiptShelf)
-    releases: ReleaseLedger = field(default_factory=ReleaseLedger)
+    releases: ReleaseLedger = field(kw_only=True)
+
+    @classmethod
+    def opened(
+        cls,
+        max_release_records: int,
+        *,
+        stack: tuple[str, ...] = (),
+        calls_agents: frozenset[str] | None = None,
+        delegates_to: frozenset[str] | None = None,
+    ) -> Self:
+        return cls(
+            stack=stack,
+            calls_agents=calls_agents,
+            delegates_to=delegates_to,
+            releases=ReleaseLedger(max_release_records),
+        )
 
 
 @dataclass
@@ -125,7 +146,7 @@ class RunScope:
         identity: RunIdentity,
         principal: PrincipalContext,
         *,
-        max_release_records: int = DEFAULT_MAX_RELEASE_RECORDS,
+        max_release_records: int,
     ) -> None:
         self.identity = identity
         self.principal = principal
@@ -143,7 +164,11 @@ class RunScope:
 
 
 __all__ = [
+    "AGENT_CALL_SPAN",
     "AGENT_UNIT_ATTRIBUTES",
+    "ENTRY_ATTRIBUTE",
+    "PROFILE_ATTRIBUTE",
+    "RUN_SPAN",
     "DEFAULT_MAX_RELEASE_RECORDS",
     "Delegations",
     "InvocationScope",

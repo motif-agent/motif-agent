@@ -48,6 +48,7 @@ from motif.agent.sdk import (
 from motif.agent.sdk.execution.development import declared_registry
 from motif.agent.sdk.execution.limits import RuntimeLimits
 from motif.agent.sdk.execution.parallel import run_bounded
+from motif.agent.sdk.execution.runtime import services_of
 from motif.agent.sdk.security.signing import HmacSigner
 from waiting import park
 
@@ -124,7 +125,7 @@ def runtime_with(
             audit=audit,
         )
     if limit is not None:
-        runtime._max_parallel_verifications = limit
+        services_of(runtime).max_parallel_verifications = limit
     return runtime
 
 
@@ -257,7 +258,7 @@ async def test_an_audit_failure_during_parallel_verification_blocks_the_release(
             adapters={JUDGE_ROUTE: judge},
             audit=FailingAfter(1),
         )
-    runtime._audit._fail_closed = True
+    services_of(runtime).audit._fail_closed = True
     async with runtime.run("r") as ctx:
         result = await ctx.release({"answer": 1})
     assert result.decision is ReleaseDecision.BLOCK
@@ -590,8 +591,8 @@ async def test_verifications_across_runs_share_the_runtime_bound() -> None:
     results = await asyncio.gather(*(one(f"r{i}") for i in range(6)))
     assert all(r.decision is ReleaseDecision.RELEASE for r in results)
     assert judge.peak == 3
-    assert runtime._verification_slots.peak == 3
-    assert runtime._verification_slots.in_flight == 0
+    assert services_of(runtime).verification_slots.peak == 3
+    assert services_of(runtime).verification_slots.in_flight == 0
     assert len(judge.calls) == 24
 
 
@@ -613,7 +614,7 @@ async def test_a_release_cancelled_while_waiting_for_a_slot_leaks_nothing() -> N
             await waiting
         judge.gate.set()
         assert (await held).decision is ReleaseDecision.RELEASE
-        assert runtime._verification_slots.in_flight == 0
+        assert services_of(runtime).verification_slots.in_flight == 0
         assert (await waiter.release({"answer": 2})).decision is ReleaseDecision.RELEASE
 
 

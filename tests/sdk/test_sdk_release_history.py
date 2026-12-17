@@ -20,6 +20,7 @@ from motif.agent.sdk import (
     agent,
 )
 from motif.agent.sdk.execution.development import declared_registry
+from motif.agent.sdk.execution.frame import frame_of
 from motif.agent.sdk.execution.limits import RuntimeLimits
 from motif.agent.sdk.execution.scopes import (
     DEFAULT_MAX_RELEASE_RECORDS,
@@ -146,7 +147,7 @@ async def test_repeating_one_release_does_not_grow_the_history() -> None:
     runtime = runtime_of([repeats])
     async with runtime.run("run-1") as ctx:
         await repeats(ctx)
-        assert len(ctx._run.releases) == 1
+        assert len(frame_of(ctx).run.releases) == 1
 
 
 async def test_a_run_past_its_release_limit_fails_loudly() -> None:
@@ -154,7 +155,7 @@ async def test_a_run_past_its_release_limit_fails_loudly() -> None:
     async with runtime.run("run-1") as ctx:
         with pytest.raises(ReleaseHistoryFull):
             await releases_many(ctx, count=4)
-        assert len(ctx._run.releases) == 3
+        assert len(frame_of(ctx).run.releases) == 3
 
 
 def registry_of(function: Any) -> AgentRegistry:

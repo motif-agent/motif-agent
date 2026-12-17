@@ -21,6 +21,7 @@ from motif.agent.sdk import (
     SecurityPosture,
 )
 from motif.agent.sdk.agents.nodes import node_spec_of
+from motif.agent.sdk.execution.runtime import services_of
 
 
 async def echo_model(request: dict[str, Any]) -> dict[str, Any]:
@@ -420,7 +421,7 @@ def test_runtime_options_reach_runtime_local_and_reserved_ones_are_refused() -> 
     async def plain(ctx: Context) -> int:
         return 1
 
-    assert app.runtime._policy_scope == "union"
+    assert services_of(app.runtime).policy_scope == "union"
     for options, message in (
         ({"audit": None}, "are set by the App"),
         ({"nonsense": 1}, "are not Runtime.local options"),

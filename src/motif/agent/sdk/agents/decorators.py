@@ -27,7 +27,9 @@ from motif.agent.sdk.agents.registered import ContextFunction, Registered
 from motif.agent.sdk.audit.observation import ResultKind
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.context import Context
-from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
+from motif.agent.sdk.execution.frame import derived, frame_of
+from motif.agent.sdk.execution.receipts import verify_with_codes
+from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES, PROFILE_ATTRIBUTE
 from motif.agent.sdk.profile import Setting
 
 MODULE = "sdk/agents/decorators.py"
@@ -92,29 +94,35 @@ def _wrap_agent[**P, R](
     @functools.wraps(function)
     async def run_agent(ctx: Context, /, *args: P.args, **kwargs: P.kwargs) -> R:
         operation_id = new_id()
-        entered = await enter_agent(ctx, node_id, calls_agents, delegates_to)
-        bound = ctx._for_agent(function.__name__, node_id=node_id)._within(calls)
-        bound = bound._enter_invocation(entered).scoped(operation_id)
-        await bound._open_run()
+        caller = frame_of(ctx)
+        entered = await enter_agent(caller, node_id, calls_agents, delegates_to)
+        frame = (
+            caller.for_agent(function.__name__, node_id=node_id)
+            .within(calls)
+            .enter_invocation(entered)
+            .scoped(operation_id)
+        )
+        bound = derived(ctx, frame)
+        await frame.open_run()
         _require_policy(bound, node_id, requires)
         unit = {
             "operation_id": operation_id,
             "parent_operation_id": ctx.scope_operation_id,
         }
-        await bound._audit(AuditEventType.BLOCK_STARTED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
+        await frame.audit(AuditEventType.BLOCK_STARTED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
         try:
-            with bound._trace_scope(operation_id):
+            with frame.trace_scope(operation_id):
                 result = await function(bound, *args, **kwargs)
-                if requires and bound._isolated:
-                    result = await own_releases(bound, result)
-                if bound._runtime._require_released_returns:
-                    require_released_return(bound, node_id, result, decides_itself=bool(requires))
+                if requires and frame.isolated:
+                    result = await own_releases(frame, result)
+                if frame.services.require_released_returns:
+                    require_released_return(frame, node_id, result, decides_itself=bool(requires))
         except BaseException as error:
-            await bound._audit_failed(error, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
+            await frame.audit_failed(error, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
             raise
-        if bound._isolated:
-            adopt_receipts(ctx, bound)
-        await bound._audit(AuditEventType.BLOCK_COMPLETED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
+        if frame.isolated:
+            adopt_receipts(caller, frame)
+        await frame.audit(AuditEventType.BLOCK_COMPLETED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
         return result
 
     mark_node(
@@ -228,7 +236,7 @@ def _from_profile(
     kwargs: dict[str, Any],
     none_by_default: frozenset[str],
 ) -> str | None:
-    profile = ctx._runtime._profile
+    profile = frame_of(ctx).services.profile
     if profile is None:
         return None
     filled = False
@@ -266,29 +274,37 @@ def _wrap_block[**P, R](
     @functools.wraps(function)
     async def run_block(ctx: Context, /, *args: P.args, **kwargs: P.kwargs) -> R:
         profile = _from_profile(ctx, declared, kwargs, none_by_default) if declared else None
-        attributes = role_attributes if profile is None else {**role_attributes, "profile": profile}
+        attributes = (
+            role_attributes if profile is None else {**role_attributes, PROFILE_ATTRIBUTE: profile}
+        )
         operation_id = new_id()
         annotations: dict[str, str] = {}
-        scoped = ctx.scoped(operation_id, node_id=node_id)._within(calls)._collecting(annotations)
+        frame = (
+            frame_of(ctx)
+            .scoped(operation_id, node_id=node_id)
+            .within(calls)
+            .collecting(annotations)
+        )
+        scoped = derived(ctx, frame)
         unit = {
             "operation_id": operation_id,
             "parent_operation_id": ctx.scope_operation_id,
         }
-        await scoped._audit(AuditEventType.BLOCK_STARTED, attributes=attributes, **unit)
+        await frame.audit(AuditEventType.BLOCK_STARTED, attributes=attributes, **unit)
         try:
-            with scoped._trace_scope(operation_id):
+            with frame.trace_scope(operation_id):
                 result = await function(scoped, *args, **kwargs)
                 for dimension in grants:
-                    verdict, codes = await scoped._verify_with_codes(dimension, result)
+                    verdict, codes = await verify_with_codes(frame, dimension, result)
                     if verdict is not Verdict.PASS:
                         raise VerificationFailed(dimension, verdict, codes)
         except BaseException as error:
-            await scoped._audit_failed(error, attributes={**attributes, **annotations}, **unit)
+            await frame.audit_failed(error, attributes={**attributes, **annotations}, **unit)
             raise
-        await scoped._audit(
+        await frame.audit(
             AuditEventType.BLOCK_COMPLETED, attributes={**attributes, **annotations}, **unit
         )
-        scoped._observe_result(ResultKind.BLOCK, result, **unit)
+        frame.observe_result(ResultKind.BLOCK, result, **unit)
         return result
 
     mark_node(

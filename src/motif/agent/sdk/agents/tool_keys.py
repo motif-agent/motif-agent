@@ -19,7 +19,7 @@ from motif.agent.sdk.security.config import EffectKeyRequired
 
 if TYPE_CHECKING:
     from motif.agent.sdk.agents.registered import Registered
-    from motif.agent.sdk.execution.context import Context
+    from motif.agent.sdk.execution.frame import Frame
 
 KeyScope = Literal["global", "run", "explicit", "call"]
 KEYLESS_SCOPES: frozenset[KeyScope] = frozenset({"explicit", "call"})
@@ -122,7 +122,7 @@ def _key_of(module: str, label: str, tool_key: ToolKey, arguments: dict[str, Any
 
 
 def tool_effect_id(  # noqa: MOT104 -- KeyScope is a public Literal that mypy checks
-    ctx: "Context",
+    frame: "Frame",
     registered: "Registered[..., Any]",
     arguments: Mapping[str, Any],
     *,
@@ -137,19 +137,19 @@ def tool_effect_id(  # noqa: MOT104 -- KeyScope is a public Literal that mypy ch
     if tool_key.scope == "explicit":
         raise SdkError(f"{module}: tool: {label}: key_scope 'explicit' needs effect_id=")
     if tool_key.scope == "call":
-        prefix = call_effect_prefix(ctx._run.identity.key)
+        prefix = call_effect_prefix(frame.run.identity.key)
         token = secrets.token_hex(CALL_TOKEN_BYTES)
         return GeneratedEffectId(f"{prefix}{route_label(resource, action)}:{token}")
     if tool_key.source is None:
-        if ctx._runtime._effect_keys_required:
+        if frame.services.effect_keys_required:
             raise EffectKeyRequired(unkeyed_message(f"{module}: tool", [label]))
-        return next(ctx.effect_ids(label))
+        return next(frame.effect_ids(label))
     value = _key_value(module, label, _key_of(module, label, tool_key, dict(arguments)))
     text = key_digest(value)
     routed = route_label(resource, action)
     if tool_key.scope == "global":
         return GeneratedEffectId(f"{GLOBAL_EFFECT_PREFIX}{routed}:{text}")
-    return GeneratedEffectId(f"{RUN_EFFECT_PREFIX}{effect_id_part(ctx.run_id)}:{routed}:{text}")
+    return GeneratedEffectId(f"{RUN_EFFECT_PREFIX}{effect_id_part(frame.run_id)}:{routed}:{text}")
 
 
 def unkeyed_message(prefix: str, labels: Iterable[str]) -> str:

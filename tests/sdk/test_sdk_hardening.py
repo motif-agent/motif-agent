@@ -32,6 +32,8 @@ from motif.agent.sdk import (
     verifier,
 )
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from motif.agent.sdk.execution.frame import frame_of
+from motif.agent.sdk.execution.runtime import services_of
 from motif.agent.sdk.testing import RecordedEvents
 from waiting import park
 
@@ -123,7 +125,7 @@ async def test_a_cancelled_tool_call_is_audited_and_left_unknown() -> None:
     async with runtime.run("run-1") as ctx:
         with pytest.raises(TimeoutError):
             await asyncio.wait_for(ctx.tool(slow, to="x", effect_id="e1"), 0.05)
-    assert runtime._effects.journal.state_of("e1") is EffectState.UNKNOWN
+    assert services_of(runtime).journal.state_of("e1") is EffectState.UNKNOWN
     failed = [e for e in events.events if e.event_type.value == "operation.failed"]
     assert [e.reason_code for e in failed] == ["cancelled"]
 
@@ -236,15 +238,19 @@ async def test_a_relabelled_failure_cannot_be_superseded() -> None:
     runtime = Runtime.development(agents=[checked], verifiers=[flips])
     async with runtime.run("run-1") as ctx:
         subject = snapshot_of({"a": 1})
-        (check,) = runtime._verifiers_for("q.safe")
-        mediated = MediatedVerificationCalls(ctx)
-        failed = await runtime._issue_receipt(check, mediated, subject, run_id=ctx._run.key)
-        passed = await runtime._issue_receipt(check, mediated, subject, run_id=ctx._run.key)
+        (check,) = services_of(runtime).verifiers_for("q.safe")
+        mediated = MediatedVerificationCalls(frame_of(ctx))
+        failed = await services_of(runtime).issue_receipt(
+            check, mediated, subject, run_id=frame_of(ctx).run.key
+        )
+        passed = await services_of(runtime).issue_receipt(
+            check, mediated, subject, run_id=frame_of(ctx).run.key
+        )
         relabelled = dataclasses.replace(failed, verdict=Verdict.UNKNOWN)
         with pytest.raises(ReceiptRecordRefused, match="not_genuine"):
-            runtime._supersede_receipt(ctx._run.key, relabelled, passed)
+            services_of(runtime).supersede_receipt(frame_of(ctx).run.key, relabelled, passed)
         with pytest.raises(ReceiptRecordRefused, match="still_standing"):
-            runtime._supersede_receipt(ctx._run.key, failed, passed)
+            services_of(runtime).supersede_receipt(frame_of(ctx).run.key, failed, passed)
 
 
 async def test_verifying_the_same_unknown_twice_under_a_frozen_clock_is_not_an_error() -> None:

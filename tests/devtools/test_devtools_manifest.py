@@ -9,7 +9,8 @@ import pytest
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
 from motif.agent.devtools.app import AgentApp
 from motif.agent.devtools.manifest import agent_spec, build_manifest
-from motif.agent.sdk import NodeKind, Runtime
+from motif.agent.sdk import NodeKind
+from motif.agent.sdk.execution.services import RuntimeServices
 from motif.agent.sdk.security.release_basis import ReleaseBasis
 from motif.viewer.analysis import display_path
 from motif.viewer.schema import ManifestError, validate_manifest
@@ -714,7 +715,7 @@ def test_a_missing_release_policy_is_an_error(
     basis: ReleaseBasis,
     detail: str,
 ) -> None:
-    monkeypatch.setattr(Runtime, "_release_basis", lambda self: basis)
+    monkeypatch.setattr(RuntimeServices, "release_basis", lambda self: basis)
     manifest = manifest_of(chat.build())
     assert manifest["policy"]["required_dimensions"] == []
     assert diagnostics(manifest, "release_policy_unavailable") == [

@@ -307,9 +307,11 @@ async def test_http_client_works_with_a_provider_given_to_the_runtime() -> None:
 async def test_a_context_that_is_not_a_run_context_is_refused() -> None:
     from types import SimpleNamespace
 
+    from motif.agent.sdk.execution.frame import frame_of
+
     app = app_with_provider([])
     async with app.runtime.run("real") as ctx:
-        without_lifecycle = SimpleNamespace(_runtime=ctx._runtime, run_id="real")
+        without_lifecycle = SimpleNamespace(_frame=frame_of(ctx), run_id="real")
         with pytest.raises(SdkError, match=r"^bridge/http.py: ctx: SimpleNamespace is not the"):
             http.client(without_lifecycle, "anthropic")
         with pytest.raises(SdkError, match=r"^bridge/http.py: ctx: object is not the context"):

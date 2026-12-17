@@ -103,3 +103,22 @@ def test_a_journal_that_does_not_say_whether_it_is_durable_is_refused(tmp_path: 
             journal=journal,
             audit=Recorded(),
         )
+
+
+def test_only_the_secure_posture_needs_a_waiver_for_a_volatile_journal(tmp_path: Path) -> None:
+    from motif.agent.ext.storage.journal import FileEffectJournal
+    from motif.agent.sdk.security.config import SecurityConfig, validate_settings
+
+    durable = FileEffectJournal(tmp_path / "effects.log")
+    try:
+        validate_settings(SecurityConfig.development(), journal=InMemoryJournal())
+        validate_settings(SecurityConfig.development(), journal=durable)
+        secure = security_for(secure_kwargs(tmp_path))
+        with pytest.raises(SecurityConfigurationError, match="in-memory journal"):
+            validate_settings(secure, journal=InMemoryJournal())
+        waived = replace(secure, allow_volatile_effect_journal=True)
+        validate_settings(waived, journal=InMemoryJournal())
+        with pytest.raises(SecurityConfigurationError, match="contradicts the durable journal"):
+            validate_settings(waived, journal=durable)
+    finally:
+        durable.close()

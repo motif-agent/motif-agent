@@ -103,6 +103,13 @@ class Delegations:
     depth: int = 0
     issued: int = 0
 
+    def next_child_number(self) -> int:
+        self.issued += 1
+        return self.issued
+
+    def nest_under(self, parent: "Delegations") -> None:
+        self.depth = parent.depth + 1
+
 
 @dataclass
 class RunAudit:

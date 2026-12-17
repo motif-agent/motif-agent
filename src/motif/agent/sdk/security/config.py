@@ -200,7 +200,6 @@ class SecurityConfig:
         return cls(
             posture=SecurityPosture.DEVELOPMENT,
             allow_static_policy=True,
-            allow_volatile_effect_journal=True,
             allow_development_keys=True,
         )
 
@@ -249,17 +248,9 @@ def _development_risk() -> str | None:
     return None
 
 
-def refuse_development_in_production(config: "SecurityConfig") -> None:
+def _warn_of_development_risk(config: "SecurityConfig") -> None:
     if config.posture is not SecurityPosture.DEVELOPMENT:
         return
-    if production_environment():
-        fail(
-            "posture",
-            f"{ENVIRONMENT_VARIABLE}={PRODUCTION} does not allow the DEVELOPMENT posture "
-            "(App.development, Runtime.development, SecurityConfig.development, OutputGate "
-            "without runtime=); build a SECURE runtime with App.secure(...) or "
-            "Runtime.local(security=SecurityConfig(...)) and pass it to OutputGate(runtime=...)",
-        )
     risk = _development_risk()
     if risk is not None:
         warnings.warn(
@@ -269,6 +260,17 @@ def refuse_development_in_production(config: "SecurityConfig") -> None:
             "require_secure_posture(app) at startup to fail fast",
             SdkWarning,
             stacklevel=3,
+        )
+
+
+def _refuse_development_in_production(config: "SecurityConfig") -> None:
+    if config.posture is SecurityPosture.DEVELOPMENT and production_environment():
+        fail(
+            "posture",
+            f"{ENVIRONMENT_VARIABLE}={PRODUCTION} does not allow the DEVELOPMENT posture "
+            "(App.development, Runtime.development, SecurityConfig.development, OutputGate "
+            "without runtime=); build a SECURE runtime with App.secure(...) or "
+            "Runtime.local(security=SecurityConfig(...)) and pass it to OutputGate(runtime=...)",
         )
 
 
@@ -299,8 +301,11 @@ def environment_capabilities(config: SecurityConfig) -> dict[Route, frozenset[Ca
     return resolved
 
 
-def validate_settings(config: SecurityConfig) -> None:
-    """The checks that need the configuration alone, so an App can run them when it is built."""
+def validate_settings(config: SecurityConfig, *, journal: EffectJournal | None = None) -> None:
+    """The checks that need the configuration and journal alone, so an App runs them when built."""
+    _refuse_development_in_production(config)
+    if journal is not None:
+        _validate_given_journal(config, journal)
     _validate_exemptions(config)
     _validate_delegation(config)
     _validate_replay_guard(config)
@@ -614,16 +619,25 @@ def has_tool_routes(adapters: Mapping[Route, object]) -> bool:
 def _validate_journal(
     config: SecurityConfig, journal: EffectJournal | None, adapters: Mapping[Route, object]
 ) -> None:
-    if journal is None and not has_tool_routes(adapters):
-        return
-    if journal is not None and not declares_durability(journal):
+    if journal is not None:
+        _validate_given_journal(config, journal)
+    elif has_tool_routes(adapters):
+        _validate_volatility(config, volatile=True)
+
+
+def _validate_given_journal(config: SecurityConfig, journal: EffectJournal) -> None:
+    if not declares_durability(journal):
         fail(
             "effect_journal",
             f"{type(journal).__name__} must declare durable = True or False; a journal that "
             "does not say whether it survives a restart is not assumed to",
         )
-    volatile = journal is None or is_volatile(journal)
-    if volatile and not config.allow_volatile_effect_journal:
+    _validate_volatility(config, volatile=is_volatile(journal))
+
+
+def _validate_volatility(config: SecurityConfig, *, volatile: bool) -> None:
+    secure = config.posture is SecurityPosture.SECURE
+    if volatile and secure and not config.allow_volatile_effect_journal:
         fail(
             "effect_journal",
             "a durable journal must be passed explicitly; an in-memory journal loses open "
@@ -821,7 +835,7 @@ def _validate_information_flow(
 
 
 class ClosedEffectJournal:
-    durable = True
+    durable = False
 
     def begin(self, effect_id: str, meta: object) -> None:
         raise JournalUnavailable(
@@ -892,8 +906,8 @@ class SecurityAssembly:
         source_labels: Mapping[Route, object] | None = None,
         audit: AuditEmitter | None = None,
     ) -> None:
-        refuse_development_in_production(config)
         _validate_declarations(config, adapters, policy_layers, journal)
+        _warn_of_development_risk(config)
         self._release = _release_source(config, registry, policy_layers)
         self._labels_in_use = bool(destinations or declassifiers or source_labels)
         self._receipts_in_use = has_verifiers or self.policy_requires_assurance()
@@ -945,7 +959,7 @@ class SecurityAssembly:
 
     @property
     def volatile_journal(self) -> bool:
-        return is_volatile(self.journal)
+        return self.journal_in_use and is_volatile(self.journal)
 
     @property
     def journal_in_use(self) -> bool:

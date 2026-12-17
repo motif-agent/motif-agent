@@ -16,6 +16,7 @@ from motif.agent.sdk import (
     ReleaseResult,
     SdkError,
     SdkWarning,
+    SecurityConfigurationError,
     SecurityPosture,
 )
 from motif.agent.sdk.agents.nodes import node_spec_of
@@ -448,7 +449,7 @@ def test_extra_adapters_and_registry_come_through_runtime_options() -> None:
 
 def test_production_environment_refuses_development(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MOTIF_ENV", " Production ")
-    with pytest.raises(PostureRefused, match="App.secure"):
+    with pytest.raises(SecurityConfigurationError, match="App.secure"):
         App.development(audit=None)
     monkeypatch.setenv("MOTIF_ENV", "staging")
     App.development(audit=None, banner=False)
@@ -459,7 +460,7 @@ def test_production_environment_refuses_development(monkeypatch: pytest.MonkeyPa
 def test_production_environment_refuses_the_development_runtime_too(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from motif.agent.sdk import Runtime, SecurityConfigurationError, SecurityPosture
+    from motif.agent.sdk import Runtime
 
     monkeypatch.setenv("MOTIF_ENV", "production")
     with pytest.raises(SecurityConfigurationError, match="MOTIF_ENV=production"):

@@ -578,7 +578,7 @@ class Runtime:
 
     @property
     def effect_journal_volatile(self) -> bool:
-        return is_volatile(self._security.journal)
+        return self._security.volatile_journal
 
     @property
     def effect_keys_required(self) -> bool:

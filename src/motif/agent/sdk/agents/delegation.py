@@ -27,8 +27,7 @@ DELEGATED_RUN_SEPARATOR = "~"
 def _free_run_id(ctx: "Context", name: str, state: Delegations) -> str:
     runtime = runtime_of(ctx)
     for _ in range(MAX_RUN_ID_ATTEMPTS):
-        state.issued += 1
-        candidate = f"{ctx.run_id}{DELEGATED_RUN_SEPARATOR}{name}.{state.issued}"
+        candidate = f"{ctx.run_id}{DELEGATED_RUN_SEPARATOR}{name}.{state.next_child_number()}"
         try:
             identity = runtime._claim_run(candidate, principal=ctx.principal, delegated=True)
         except RunIdActive:
@@ -72,7 +71,7 @@ async def delegate_run(
                 attributes={PARENT_RUN_ATTRIBUTE: ctx.run_id},
                 delegated=True,
             ) as child:
-                run_scope_of(child).delegations.depth = state.depth + 1
+                run_scope_of(child).delegations.nest_under(state)
                 child._share_call_scopes(ctx)
                 tracker = runtime_of(ctx).tracker
                 tracker.observe(run_scope_of(child).key, tracker.current(run_scope_of(ctx).key))

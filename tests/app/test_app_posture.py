@@ -66,7 +66,7 @@ def test_report_mode_is_refused_in_secure(tmp_path: Path) -> None:
 
 
 def test_a_volatile_journal_and_a_path_for_audit_are_refused_in_secure(tmp_path: Path) -> None:
-    with pytest.raises(PostureRefused, match="in-memory journal"):
+    with pytest.raises(SecurityConfigurationError, match="in-memory journal"):
         secure(tmp_path, journal=InMemoryJournal())
     with pytest.raises(PostureRefused, match="AuditSink"):
         secure(tmp_path, audit=str(tmp_path / "audit.jsonl"))
@@ -308,5 +308,5 @@ def test_the_production_environment_leaves_secure_untouched(
         return 1
 
     assert app.posture is SecurityPosture.SECURE
-    with pytest.raises(PostureRefused, match="MOTIF_ENV=production"):
+    with pytest.raises(SecurityConfigurationError, match="MOTIF_ENV=production"):
         App.development(audit=None)

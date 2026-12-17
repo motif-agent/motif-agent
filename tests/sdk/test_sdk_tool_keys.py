@@ -1,7 +1,6 @@
 import asyncio
 import os
 from collections.abc import Sequence
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -78,14 +77,11 @@ def runtime(
     registered: Sequence[Any] = (),
     limits: RuntimeLimits | None = None,
 ) -> Runtime:
-    security = SecurityConfig.development()
-    if journal is not None and not isinstance(journal, InMemoryJournal):
-        security = replace(security, allow_volatile_effect_journal=False)
     return Runtime.local(
         registry=declared_registry([], []),
         verifiers=[],
         policy_layers=[PolicyLayer(DEVELOPMENT_LAYER)],
-        security=security,
+        security=SecurityConfig.development(),
         adapters={},
         journal=journal if journal is not None else InMemoryJournal(),
         registered=registered or [global_charge, run_charge, computed, numbered, unkeyed, manual],

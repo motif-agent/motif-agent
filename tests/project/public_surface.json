@@ -3081,7 +3081,8 @@
   ],
   "unavailable_release_policy": [],
   "validate_settings": [
-   "config:positional_or_keyword"
+   "config:positional_or_keyword",
+   "journal:keyword_only="
   ]
  },
  "motif.agent.sdk.security.signing": {

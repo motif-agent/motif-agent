@@ -167,6 +167,7 @@
 - `SpanInSourceVerifier`는 텍스트가 빈 엔터티를 통과시키지 않고, `ReconciliationVerifier`는 비교할 수 없는 레코드에 예외 대신 UNKNOWN으로 답합니다.
 - 순수 팩 도구가 `key_scope="call"`을 선언해 `App.secure`가 21개 팩을 모두 받습니다(전에는 17개를 거부).
 - `Pack.permissions()`가 팩의 도구(또는 고른 일부)를 명시적인 `Permission`으로 펼치고, `StaticDirectory.granted()`로 보안 보고서가 디렉터리가 허용한 경로 수를 셉니다.
+- 영수증 발급·보관과 공개 판정 절차를 `Context`에서 `sdk/execution/receipts.py`로 옮겼습니다. `ctx.verify`와 `ctx.release`의 동작은 같고, `Context`는 1,025줄에서 845줄이 되었습니다. 검증기가 쓰는 호출 객체는 `MediatedVerificationCalls`(`sdk/execution/receipts.py`)입니다.
 - `Context`, 백엔드, 도구 키, HTTP 브리지가 `Runtime`의 내부 상태(`_runs`, `_security`, `_http_providers`)를 직접 만지지 않고 `end_run`·`run_is_open`·`effect_journal_volatile`·`effect_keys_required`·`http_providers`를 씁니다. 실행을 어떻게 끝낼지는 `RunAdmission.end`가 정합니다. `runtime.py` 밖에서 이 상태를 만지면 테스트가 실패합니다.
 - 커널은 잠금 하나를 그대로 씁니다. 가드가 기다리는 동안 정책이 바뀌거나 어댑터가 바뀌면 `binding_changed`로 거부하고, permit 하나는 동시에 실행해도 한 번만 디스패치되며, 정책을 다시 읽는 중에 옛 정책의 permit이 디스패치되지 않는다는 것을 테스트로 고정했습니다.
 - `VerificationResult`와 `Receipt`에 `revisable`(기본 `True`)이 생겼습니다. `revisable=False`는 서명에 들어가 바꿀 수 없습니다. 기본값인 영수증의 서명 바이트는 그대로입니다.

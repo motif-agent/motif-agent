@@ -1,6 +1,7 @@
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from motif.agent.core.assurance.receipt import Receipt
     from motif.agent.sdk.execution.context import Context
     from motif.agent.sdk.execution.runtime import Runtime
     from motif.agent.sdk.execution.scopes import InvocationScope, RunScope
@@ -24,3 +25,13 @@ def invocation_of(ctx: "Context") -> "InvocationScope":
 def decides_in_call(ctx: "Context") -> bool:
     """Whether release decisions of ``ctx`` belong to its agent call rather than to the run."""
     return ctx._isolated
+
+
+def receipts_of(ctx: "Context") -> "list[Receipt]":
+    """The receipts ``ctx`` issued or inherited from its caller, newest last."""
+    return ctx._receipts
+
+
+def agent_node_of(ctx: "Context") -> str | None:
+    """The node id of the agent ``ctx`` runs for, which picks its policy scope."""
+    return ctx._agent_node_id

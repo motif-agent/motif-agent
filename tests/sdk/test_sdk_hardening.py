@@ -219,7 +219,7 @@ async def test_a_relabelled_failure_cannot_be_superseded() -> None:
 
     from motif.agent.core.assurance.receipt import ReceiptRecordRefused
     from motif.agent.core.digest import snapshot_of
-    from motif.agent.sdk.execution.context import _MediatedVerificationCalls
+    from motif.agent.sdk.execution.receipts import MediatedVerificationCalls
 
     calls = {"count": 0}
 
@@ -236,7 +236,7 @@ async def test_a_relabelled_failure_cannot_be_superseded() -> None:
     async with runtime.run("run-1") as ctx:
         subject = snapshot_of({"a": 1})
         (check,) = runtime.verifiers_for("q.safe")
-        mediated = _MediatedVerificationCalls(ctx)
+        mediated = MediatedVerificationCalls(ctx)
         failed = await runtime.issue_receipt(check, mediated, subject, run_id=ctx._run.key)
         passed = await runtime.issue_receipt(check, mediated, subject, run_id=ctx._run.key)
         relabelled = dataclasses.replace(failed, verdict=Verdict.UNKNOWN)

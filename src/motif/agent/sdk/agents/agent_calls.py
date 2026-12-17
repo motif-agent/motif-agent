@@ -1,6 +1,6 @@
 import copy
 from collections.abc import Callable, Iterable
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.audit import AuditEventType
@@ -9,14 +9,11 @@ from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution.frame import Frame, frame_of
-from motif.agent.sdk.execution.scopes import InvocationScope
-from motif.agent.sdk.release.verification import is_expired
+from motif.agent.sdk.execution.frame import Frame
+from motif.agent.sdk.execution.receipts import decide_release, is_expired
+from motif.agent.sdk.execution.scopes import RUN_SPAN, InvocationScope
 
 MODULE = "sdk/agents/agent_calls.py"
-
-if TYPE_CHECKING:
-    from motif.agent.sdk.execution.context import Context
 
 AGENT_NOT_DECLARED = "agent_not_declared"
 AGENT_CYCLE = "agent_cycle"
@@ -91,7 +88,7 @@ def adopt_receipts(parent: Frame, child: Frame) -> None:
     destination = parent.invocation
     for shelf in (scope.issued, scope.adopted, scope.stale):
         for receipt in shelf.about(subject):
-            if is_expired(parent.services, receipt):
+            if is_expired(parent, receipt):
                 destination.adopted.discard(receipt)
                 destination.stale.add(receipt)
             else:
@@ -99,8 +96,8 @@ def adopt_receipts(parent: Frame, child: Frame) -> None:
 
 
 class _OwnReleases:
-    def __init__(self, ctx: "Context") -> None:
-        self._ctx = ctx
+    def __init__(self, frame: Frame) -> None:
+        self._frame = frame
         self._judged: dict[str, ReleaseResult] = {}
         self._open: set[int] = set()
 
@@ -146,15 +143,17 @@ class _OwnReleases:
         if result.decision is not ReleaseDecision.RELEASE or result.content is None:
             return result
         digest = digest_of_bytes(result.content)
-        if frame_of(self._ctx).released_in_call(digest):
+        frame = self._frame
+        if frame.released_in_call(digest):
             return result
         if digest not in self._judged:
-            self._judged[digest] = await self._ctx.release(result.value)
+            with frame.lease():
+                self._judged[digest] = await decide_release(frame, result.value)
         return self._judged[digest]
 
 
-async def own_releases(ctx: "Context", value: Any) -> Any:
-    return await _OwnReleases(ctx).of(value)
+async def own_releases(frame: Frame, value: Any) -> Any:
+    return await _OwnReleases(frame).of(value)
 
 
 class UnreleasedReturn(SdkError): ...
@@ -196,7 +195,6 @@ class _ReleasedOnly:
             self._open.discard(id(value))
 
     def _field_names(self, value: dict[Any, Any]) -> None:
-        """A dict key must be text; keys are the caller's field names and are not verified."""
         # Why: verifying keys would need a schema the agent does not declare, and a narrower
         # rule (identifier-shaped keys) still passes data such as 'ssn_123456789'. Keys are
         # therefore documented as unverified; only a non-text key, never a field name, is refused.
@@ -211,7 +209,7 @@ class _ReleasedOnly:
         if self._decides_itself:
             decided, span = frame.decided_here(result), frame.release_span
         else:
-            decided, span = frame.decided_in_run(result), "run"
+            decided, span = frame.decided_in_run(result), RUN_SPAN
         if decided:
             return
         if withheld:

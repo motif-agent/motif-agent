@@ -4,8 +4,7 @@ from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from typing import TYPE_CHECKING, Any, Concatenate, Self
 
 from motif.agent.core.assurance.receipt import Verdict
-from motif.agent.core.assurance.release import ReleaseDecision, ReleasePolicy, ReleaseResult
-from motif.agent.core.audit import AuditEventType
+from motif.agent.core.assurance.release import ReleasePolicy, ReleaseResult
 from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.digest import snapshot_of
 from motif.agent.core.effects.ids import EffectIds
@@ -15,21 +14,14 @@ from motif.agent.core.mediation.labels import LabelError, SecurityLabel, SignedL
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.runs.run_identity import RunIdentity
 from motif.agent.sdk.agents.delegation import delegate_run
-from motif.agent.sdk.audit.emitter import AUDIT_UNAVAILABLE, AuditWriteFailed
-from motif.agent.sdk.audit.observation import ResultKind
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution import effect_calls
 from motif.agent.sdk.execution.adapters import MODEL_ACTION
 from motif.agent.sdk.execution.frame import Frame, derived
 from motif.agent.sdk.execution.parallel import run_parallel
-from motif.agent.sdk.execution.receipts import judge_release, verify_receipts
+from motif.agent.sdk.execution.receipts import decide_release, verify_receipts
 from motif.agent.sdk.execution.scopes import InvocationScope, RunScope
-from motif.agent.sdk.release.verification import (
-    RELEASE_TARGET,
-    combine_verdicts,
-    is_shortfall,
-    released_unenforced,
-)
+from motif.agent.sdk.release.verification import combine_verdicts
 
 MODULE = "sdk/execution/context.py"
 
@@ -39,8 +31,6 @@ if TYPE_CHECKING:
     from motif.agent.sdk.execution.services import RuntimeServices
 
 
-ENFORCED_ATTRIBUTE = "enforced"
-ENTRY_ATTRIBUTE = "entry"
 ANNOTATION_CODE = re.compile(r"[a-z][a-z0-9_.-]{0,63}")
 MAX_BLOCK_ANNOTATIONS = 8
 RESERVED_ANNOTATIONS = frozenset({"role"})
@@ -102,10 +92,7 @@ class Context:
 
     @property
     def last_release(self) -> ReleaseResult | None:
-        frame = self._frame
-        if frame.isolated:
-            return frame.invocation.releases.last
-        return frame.run.releases.last
+        return self._frame.last_release
 
     def effect_ids(self, label: str) -> EffectIds:
         """The effect id sequence of ``label`` in this run; every context of the run shares it."""
@@ -211,56 +198,7 @@ class Context:
 
     @leased
     async def release(self, value: Any, evidence: Sequence[Any] = ()) -> ReleaseResult:
-        frame = self._frame
-        subject = snapshot_of(value)
-        evidence_snapshots = tuple(snapshot_of(item) for item in evidence)
-        frame.run.releases.require_room("run")
-        frame.invocation.releases.require_room("agent call")
-        frame.invocation.last_subject = subject.digest
-        try:
-            judgement = await judge_release(frame, subject, evidence_snapshots)
-            judged = judgement.result
-            unenforced = not frame.services.release_enforced and is_shortfall(judged)
-            policy = judgement.basis.policy
-            required = () if policy is None else sorted(policy.referenced_dimensions)
-            attributes = {"required_dimensions": ",".join(required)}
-            if unenforced:
-                attributes[ENFORCED_ATTRIBUTE] = "false"
-            if frame.run.entry is not None:
-                attributes[ENTRY_ATTRIBUTE] = frame.run.entry
-            await frame.audit(
-                AuditEventType.RELEASE_DECIDED,
-                parent_operation_id=frame.scope_operation_id,
-                target=RELEASE_TARGET,
-                decision=judged.decision,
-                reason_code=judged.reason,
-                attributes=attributes,
-                policy_version=judgement.policy_version,
-            )
-        except AuditWriteFailed:
-            return self._decided(ReleaseResult(ReleaseDecision.BLOCK, None, AUDIT_UNAVAILABLE))
-        frame.observe_result(
-            ResultKind.RELEASE,
-            value,
-            parent_operation_id=frame.scope_operation_id,
-            decision=judged.decision,
-            reason_code=judged.reason,
-            diagnostic_codes=tuple(d.code for d in judged.diagnostics),
-        )
-        result = released_unenforced(judged, subject) if unenforced else judged
-        if result.decision is ReleaseDecision.RELEASE:
-            frame.invocation.releases.record_released(subject.digest)
-            frame.run.releases.record_released(subject.digest)
-        return self._decided(result)
-
-    def _decided(self, result: ReleaseResult) -> ReleaseResult:
-        frame = self._frame
-        if result.decision is not ReleaseDecision.RELEASE:
-            result = frame.run.releases.record_withheld(result)
-        frame.invocation.releases.last = result
-        if not frame.nested:
-            frame.run.releases.last = result
-        return result
+        return await decide_release(self._frame, value, evidence)
 
     @_active
     def read(self, label: SecurityLabel) -> None:
@@ -294,7 +232,6 @@ class Context:
 
 __all__ = [
     "Context",
-    "ENTRY_ATTRIBUTE",
     "leased",
     "open_context",
 ]

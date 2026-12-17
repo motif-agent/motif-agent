@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime
 from functools import partial
+from types import MappingProxyType
 from typing import Any
 
 from motif.agent.core.assurance.receipt import (
@@ -33,9 +34,10 @@ from motif.agent.core.mediation.labels import (
 )
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.runs.run_identity import RunIdentity
+from motif.agent.sdk.agents.tool_keys import require_tool_keys
 from motif.agent.sdk.audit.emitter import AuditDecision, AuditWriteFailed, Outcome
 from motif.agent.sdk.errors import RuntimeClosed, SdkError
-from motif.agent.sdk.execution.context import ENTRY_ATTRIBUTE, Context, open_context
+from motif.agent.sdk.execution.context import Context, open_context
 from motif.agent.sdk.execution.frame import Frame, frame_of
 from motif.agent.sdk.execution.lifecycle import enter_run, leave_run
 from motif.agent.sdk.execution.parallel import SharedSlots
@@ -47,6 +49,7 @@ from motif.agent.sdk.execution.runs import (
     require_own_run_id,
     require_principal,
 )
+from motif.agent.sdk.execution.scopes import ENTRY_ATTRIBUTE, PROFILE_ATTRIBUTE
 from motif.agent.sdk.execution.unaudited import effect_unaudited
 from motif.agent.sdk.execution.wiring import RuntimeParts
 from motif.agent.sdk.failures import failure_reason
@@ -56,8 +59,6 @@ from motif.agent.sdk.security.config import SecurityConfigurationError, Security
 from motif.agent.sdk.security.release_basis import ReleaseBasis, unavailable_release_policy
 
 MODULE = "sdk/execution/services.py"
-
-PROFILE_ATTRIBUTE = "profile"
 
 
 async def _settled(task: "asyncio.Future[None]") -> None:
@@ -101,7 +102,16 @@ class RuntimeServices:
         self._journal_closed = False
         self._draining: asyncio.Future[None] | None = None
         self._releasing: asyncio.Future[None] | None = None
-        self._parts = parts
+        self._assembly = assembly
+        self._issuer = parts.issuer
+        self._registry = parts.registry
+        self._agent_scope = settings.agent_scope
+        self._label_issuer = parts.mediation.label_issuer
+        self._disclosure = parts.mediation.disclosure
+        self._source_labels = parts.source_labels
+        self._verifiers: Mapping[str, tuple[Verifier, ...]] = MappingProxyType(
+            dict(settings.grouped)
+        )
         self.profile = parts.profile
         self.max_agent_depth = limits.max_agent_depth
         self.max_release_records = limits.max_release_records
@@ -115,13 +125,14 @@ class RuntimeServices:
         self.authority = parts.authority
         self.components = parts.components
         self.gate = parts.gate
-        self.verifiers: dict[str, tuple[Verifier, ...]] = dict(settings.grouped)
         self.effects = parts.effects
         self.kernel = parts.mediation.kernel
         self.labels = parts.mediation.labels
         self.clock = settings.clock
         self.providers = parts.providers
         self._runs.add_closer(self.providers.close_run)
+        if self.effect_keys_required:
+            require_tool_keys(MODULE, self.components.registered)
 
     @property
     def journal(self) -> EffectJournal:
@@ -146,52 +157,55 @@ class RuntimeServices:
         return self._runs.abandon_suspended(external_id)
 
     def protection_facts(self) -> ProtectionFacts:
-        return self._parts.assembly.protection_facts()
+        return self._assembly.protection_facts()
 
     def release_basis(self) -> ReleaseBasis:
-        return self._parts.assembly.release_basis()
+        return self._assembly.release_basis()
 
     def known_dimensions(self) -> frozenset[str]:
-        return self._parts.registry.known_dimensions()
+        return self._registry.known_dimensions()
 
     def recall_diagnostics(self, receipt_id: str) -> tuple[Diagnostic, ...]:
-        return self._parts.issuer.recall_diagnostics(receipt_id)
+        return self._issuer.recall_diagnostics(receipt_id)
 
     @property
     def posture(self) -> SecurityPosture:
-        return self._parts.assembly.posture
+        return self._assembly.posture
 
     @property
     def policy_version(self) -> str:
-        label = self._parts.assembly.policy_label()
+        label = self._assembly.policy_label()
         return self.audit.policy_version if label is None else label
 
     @property
     def release_policy(self) -> ReleasePolicy:
-        return self._parts.assembly.release_basis().policy or unavailable_release_policy()
+        return self._assembly.release_basis().policy or unavailable_release_policy()
 
     def diagnostics_of(self, receipt: Receipt) -> tuple[Diagnostic, ...]:
-        return self._parts.issuer.diagnostics.get(receipt, ())
+        return self._issuer.diagnostics.get(receipt, ())
 
     def verifiers_for(self, dimension_id: str) -> tuple[Verifier, ...]:
-        return self.verifiers.get(dimension_id, ())
+        return self._verifiers.get(dimension_id, ())
+
+    def verifier_dimensions(self) -> frozenset[str]:
+        return frozenset(self._verifiers)
 
     def release_state(self, *, agent_node_id: str | None = None) -> tuple[str, ReleaseBasis]:
-        version, basis = self._parts.assembly.release_state()
-        if self._parts.settings.agent_scope is not None and agent_node_id is not None:
-            basis = self._parts.settings.agent_scope.basis_for(agent_node_id)
+        version, basis = self._assembly.release_state()
+        if self._agent_scope is not None and agent_node_id is not None:
+            basis = self._agent_scope.basis_for(agent_node_id)
         return self.policy_version if version is None else version, basis
 
     def permission_denial(self, operation: Operation) -> str | None:
-        return self._parts.assembly.permission_denial(operation)
+        return self._assembly.permission_denial(operation)
 
     @property
     def receipts_in_use(self) -> bool:
-        return self._parts.assembly.receipts_in_use
+        return self._assembly.receipts_in_use
 
     @property
     def release_enforced(self) -> bool:
-        return self._parts.assembly.release_enforced
+        return self._assembly.release_enforced
 
     def _require_receipts(self) -> None:
         if not self.receipts_in_use:
@@ -210,28 +224,26 @@ class RuntimeServices:
         run_id: str | None = None,
     ) -> Receipt:
         self._require_receipts()
-        return await self._parts.issuer.issue(verifier, calls, subject, evidence, run_id=run_id)
+        return await self._issuer.issue(verifier, calls, subject, evidence, run_id=run_id)
 
     def seal_receipts(
         self, run_id: str, subject_digest: str, receipts: Sequence[Receipt]
     ) -> SealedReceiptSet:
         self._require_receipts()
-        return self._parts.issuer.seal(run_id, subject_digest, receipts)
+        return self._issuer.seal(run_id, subject_digest, receipts)
 
     def supersede_receipt(self, run_id: str, held: Receipt, newer: Receipt) -> None:
         self._require_receipts()
-        self._parts.issuer.supersede(run_id, held, newer)
+        self._issuer.supersede(run_id, held, newer)
 
     def release_disclosure_denial(self, run_id: str, payload_digest: str) -> str | None:
-        if self._parts.mediation.disclosure is None:
+        if self._disclosure is None:
             return None
-        return self._parts.mediation.disclosure.release_denial(
-            run_id, payload_digest, RELEASE_TARGET
-        )
+        return self._disclosure.release_denial(run_id, payload_digest, RELEASE_TARGET)
 
     @property
     def labels_in_use(self) -> bool:
-        return self._parts.assembly.labels_in_use
+        return self._assembly.labels_in_use
 
     def require_labels(self) -> None:
         if not self.labels_in_use:
@@ -242,29 +254,27 @@ class RuntimeServices:
 
     def issue_label(self, run_id: str, value: Snapshot, label: SecurityLabel) -> SignedLabel:
         self.require_labels()
-        return self._parts.mediation.label_issuer.label(run_id, value, label)
+        return self._label_issuer.label(run_id, value, label)
 
     def issue_declassification(
         self, run_id: str, declassifier_id: str, input_label: SecurityLabel, output: Snapshot
     ) -> DeclassificationGrant:
         self.require_labels()
-        return self._parts.mediation.label_issuer.declassify(
-            run_id, declassifier_id, input_label, output
-        )
+        return self._label_issuer.declassify(run_id, declassifier_id, input_label, output)
 
     def observe_replayed_source(self, route: Route, run_id: str) -> None:
-        label = self._parts.source_labels.get(route)
+        label = self._source_labels.get(route)
         if label is not None:
             self.tracker.observe(run_id, label)
 
     @property
     def effect_journal_volatile(self) -> bool:
-        return self._parts.assembly.volatile_journal
+        return self._assembly.volatile_journal
 
     @property
     def effect_keys_required(self) -> bool:
         """Whether an unkeyed tool is refused: the journal is in use and outlives the process."""
-        return self._parts.assembly.journal_in_use and not self._parts.assembly.volatile_journal
+        return self._assembly.journal_in_use and not self._assembly.volatile_journal
 
     def claim_run(
         self,
@@ -280,7 +290,7 @@ class RuntimeServices:
                 f"{MODULE}: run: the runtime is closed; build a new one to start runs"
             )
         require_principal(self.posture, principal)
-        require_journal_in_this_process(self._parts.assembly)
+        require_journal_in_this_process(self._assembly)
         require_own_run_id(external_id, delegated=delegated)
         return self._runs.admit(
             external_id,
@@ -292,14 +302,10 @@ class RuntimeServices:
         self._runs.release(identity)
         discard_settled_calls(self.journal, identity.key)
 
-    async def _release_run(self, identity: RunIdentity) -> None:
+    async def _unclaim_run_off_loop(self, identity: RunIdentity) -> None:
         """Like unclaim_run, with a blocking journal's cleanup kept off the event loop."""
         self._runs.release(identity)
         await discard_settled_calls_off_loop(self.journal, identity.key)
-
-    def retire_run(self, key: str, *, recorded: bool) -> None:
-        """Retire the open run ``key``, or keep it suspended when its end went unrecorded."""
-        self._runs.end(key, recorded=recorded)
 
     def run_is_open(self, key: str) -> bool:
         return self._runs.is_open(key)
@@ -334,28 +340,16 @@ class RuntimeServices:
             else:
                 await frame.audit(AuditEventType.RUN_COMPLETED, decision=_run_decision(output))
         except AuditWriteFailed:
-            lifecycle.end(recorded=False)
-            self.retire_run(frame.run.identity.key, recorded=False)
-            self._release_run_references(frame)
+            self._ended(frame, recorded=False)
             raise
-        lifecycle.end(recorded=True)
-        self.retire_run(frame.run.identity.key, recorded=True)
-        self._release_run_references(frame)
+        self._ended(frame, recorded=True)
 
-    def _release_run_references(self, frame: Frame) -> None:
+    def _ended(self, frame: Frame, *, recorded: bool) -> None:
+        """Retire the run, or keep it suspended when its end went unrecorded, and drop its state."""
+        frame.run.lifecycle.end(recorded=recorded)
+        self._runs.end(frame.run.key, recorded=recorded)
         frame.receipts.clear()
         frame.run.releases.last = None
-
-    async def finish_run(
-        self,
-        frame: Frame,
-        closing_seconds: float,
-        *,
-        failure: str | None = None,
-        in_flight: BaseException | None = None,
-    ) -> None:
-        if await self.drain_run(frame, closing_seconds, failure=failure, in_flight=in_flight):
-            await self.end_run(frame, frame.run.releases.last, failure=failure, in_flight=in_flight)
 
     async def drain_run(
         self,
@@ -470,7 +464,7 @@ class RuntimeServices:
         entry: str | None = None,
         attributes: Mapping[str, str] | None = None,
     ) -> AsyncIterator[C]:
-        """The one way a run opens and closes; the run is released however it ends."""
+        """The one way a run opens and closes; a caller may end the run first to pick its output."""
         try:
             await self._recover_before_first_run()
             context = context_for(identity)
@@ -490,12 +484,17 @@ class RuntimeServices:
                 failure, in_flight = failure_reason(error), error
                 raise
             finally:
-                await self.finish_run(frame, closing_seconds, failure=failure, in_flight=in_flight)
+                if await self.drain_run(
+                    frame, closing_seconds, failure=failure, in_flight=in_flight
+                ):
+                    await self.end_run(
+                        frame, run.releases.last, failure=failure, in_flight=in_flight
+                    )
         finally:
             try:
                 await self._runs.close_resources(identity.external.external_id)
             finally:
-                await self._release_run(identity)
+                await self._unclaim_run_off_loop(identity)
 
     def _opened_attributes(
         self, entry: str | None, attributes: Mapping[str, str] | None
@@ -508,4 +507,4 @@ class RuntimeServices:
         return opened or None
 
 
-__all__ = ["PROFILE_ATTRIBUTE", "RuntimeServices"]
+__all__ = ["RuntimeServices"]

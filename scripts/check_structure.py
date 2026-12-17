@@ -23,9 +23,6 @@ FRIENDS: dict[str, dict[str, str]] = {
     "sdk/execution/runtime.py": {
         "sdk/execution/context.py": "a new context takes the services of the runtime it runs in",
     },
-    "sdk/profile.py": {
-        "sdk/execution/runtime.py": "reads the settings a runtime was configured with",
-    },
 }
 
 MODULE_STATE: dict[str, str] = {

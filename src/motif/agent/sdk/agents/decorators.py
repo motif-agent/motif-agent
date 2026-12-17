@@ -29,8 +29,7 @@ from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.frame import derived, frame_of
 from motif.agent.sdk.execution.receipts import verify_with_codes
-from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
-from motif.agent.sdk.execution.services import PROFILE_ATTRIBUTE
+from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES, PROFILE_ATTRIBUTE
 from motif.agent.sdk.profile import Setting
 
 MODULE = "sdk/agents/decorators.py"
@@ -115,7 +114,7 @@ def _wrap_agent[**P, R](
             with frame.trace_scope(operation_id):
                 result = await function(bound, *args, **kwargs)
                 if requires and frame.isolated:
-                    result = await own_releases(bound, result)
+                    result = await own_releases(frame, result)
                 if frame.services.require_released_returns:
                     require_released_return(frame, node_id, result, decides_itself=bool(requires))
         except BaseException as error:

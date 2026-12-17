@@ -7,8 +7,7 @@ from block_fakes import EventLog, running, verified
 from motif.agent.blocks import date, normalize, pii
 from motif.agent.core.audit import AuditEventType
 from motif.agent.sdk import Context, OutputGate, Profile, Runtime, SdkError, Setting, Verdict, block
-from motif.agent.sdk.execution.runtime import services_of
-from motif.agent.sdk.profile import _configured
+from motif.agent.sdk.execution.runtime import _configured, services_of
 
 greeting: Setting[str] = Setting("greet.word", check=lambda value: _require_text(value))
 
@@ -173,7 +172,7 @@ async def test_a_runtime_with_a_profile_configures_its_verifiers() -> None:
     runtime = Runtime.development(
         verifiers=[pii.PiiVerifier("demo.pii")], require=["demo.pii"], profile=orders
     )
-    [configured] = services_of(runtime).verifiers["demo.pii"]
+    [configured] = services_of(runtime).verifiers_for("demo.pii")
     assert (await verified(configured, {"text": "ORD-12"})).verdict is Verdict.FAIL
 
 
@@ -223,7 +222,7 @@ def test_every_runtime_path_applies_the_profile_to_a_verifier_once() -> None:
     )
     gate = OutputGate(verifiers=[_CountingVerifier()], require=["count.d"], profile=profile)
     for runtime in (development, gate.runtime):
-        [configured] = services_of(runtime).verifiers["count.d"]
+        [configured] = services_of(runtime).verifiers_for("count.d")
         [component] = services_of(runtime).components.verifiers
         assert isinstance(configured, _CountingVerifier)
         assert isinstance(component, _CountingVerifier)

@@ -15,6 +15,10 @@ from motif.agent.sdk.execution.lifecycle import RunLifecycle
 MODULE = "sdk/execution/scopes.py"
 
 AGENT_UNIT_ATTRIBUTES = MappingProxyType({"unit": "agent"})
+ENTRY_ATTRIBUTE = "entry"
+PROFILE_ATTRIBUTE = "profile"
+RUN_SPAN = "run"
+AGENT_CALL_SPAN = "agent call"
 DEFAULT_MAX_RELEASE_RECORDS = 65536
 
 
@@ -94,7 +98,7 @@ class InvocationScope:
     issued: ReceiptShelf = field(default_factory=ReceiptShelf)
     adopted: ReceiptShelf = field(default_factory=ReceiptShelf)
     stale: ReceiptShelf = field(default_factory=ReceiptShelf)
-    releases: ReleaseLedger = field(default_factory=ReleaseLedger)
+    releases: ReleaseLedger = field(kw_only=True)
 
     @classmethod
     def opened(
@@ -142,7 +146,7 @@ class RunScope:
         identity: RunIdentity,
         principal: PrincipalContext,
         *,
-        max_release_records: int = DEFAULT_MAX_RELEASE_RECORDS,
+        max_release_records: int,
     ) -> None:
         self.identity = identity
         self.principal = principal
@@ -160,7 +164,11 @@ class RunScope:
 
 
 __all__ = [
+    "AGENT_CALL_SPAN",
     "AGENT_UNIT_ATTRIBUTES",
+    "ENTRY_ATTRIBUTE",
+    "PROFILE_ATTRIBUTE",
+    "RUN_SPAN",
     "DEFAULT_MAX_RELEASE_RECORDS",
     "Delegations",
     "InvocationScope",

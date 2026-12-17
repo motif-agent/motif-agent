@@ -105,7 +105,9 @@ class _TrackingContext(Context):
         self, resource: str, action: str, value: Any, *, effect_id: str
     ) -> EffectOutcome:
         try:
-            outcome = await Context.retry(self, resource, action, value, effect_id=effect_id)
+            outcome = await effect_calls.retry_call(
+                self._frame, resource, action, value, effect_id=effect_id
+            )
         except asyncio.CancelledError:
             self.cancelled.add(effect_id)
             raise
@@ -251,6 +253,7 @@ class NativeBackend:
         closing_seconds: float = DEFAULT_CLOSING_SECONDS,
     ) -> None:
         self._runtime = runtime
+        self._services = services_of(runtime)
         self._agents = agents
         self._closing_seconds = closing_seconds
 
@@ -260,9 +263,8 @@ class NativeBackend:
 
     async def run(self, request: ExecutionRequest) -> ExecutionResult:
         agent = self._agents.get(request.agent)
-        services = services_of(self._runtime)
-        identity = services.claim_run(request.run_id, principal=request.principal)
-        async with services.claimed_run(
+        identity = self._services.claim_run(request.run_id, principal=request.principal)
+        async with self._services.claimed_run(
             identity,
             partial(_TrackingContext, self._runtime, principal=request.principal),
             self._closing_seconds,
@@ -449,9 +451,11 @@ class JournaledBackend:
                 f"{MODULE}: runtime: a secure, unweakened runtime is required "
                 f"but the runtime is {runtime.posture} with disabled protections"
             )
-        if services_of(runtime).journal is not journal:
+        services = services_of(runtime)
+        if services.journal is not journal:
             raise BackendError(f"{MODULE}: journal: runtime was not built with this journal")
         self._runtime = runtime
+        self._services = services
         self._agents = agents
         self._store = store
         self._closing_seconds = closing_seconds
@@ -464,14 +468,12 @@ class JournaledBackend:
         agent = self._agents.get(request.agent)
         existing = self._store.load(request.run_id)
         if existing is None:
-            identity = services_of(self._runtime).claim_run(
-                request.run_id, principal=request.principal
-            )
+            identity = self._services.claim_run(request.run_id, principal=request.principal)
             record = RunRecord.started(request, identity)
             try:
                 self._store.save(record)
             except BaseException:
-                services_of(self._runtime).unclaim_run(identity)
+                self._services.unclaim_run(identity)
                 raise
             return await self._execute(agent, record)
         if existing.request_digest != request.digest:
@@ -487,7 +489,7 @@ class JournaledBackend:
         if record.state is not RunState.INTERRUPTED:
             return self._finished_result(record)
         agent = self._agents.get(record.request.agent)
-        identity = services_of(self._runtime).claim_run(
+        identity = self._services.claim_run(
             run_id,
             principal=record.request.principal,
             resumes_suspended=True,
@@ -497,7 +499,7 @@ class JournaledBackend:
         try:
             self._store.save(restarted)
         except BaseException:
-            services_of(self._runtime).unclaim_run(identity)
+            self._services.unclaim_run(identity)
             raise
         return await self._execute(agent, restarted, resumed_from=record.identity)
 
@@ -505,7 +507,7 @@ class JournaledBackend:
         running = sorted(self._store.running())
         unrecorded: AuditWriteFailed | None = None
         try:
-            await services_of(self._runtime).effects.arecover()
+            await self._services.effects.arecover()
         except AuditWriteFailed as failure:
             unrecorded = failure
         return self._interrupted(running, unrecorded)
@@ -516,7 +518,7 @@ class JournaledBackend:
         marked: list[str] = []
         for run_id in running:
             record = self._store.load(run_id)
-            if record is None or services_of(self._runtime).run_is_open(record.identity.key):
+            if record is None or self._services.run_is_open(record.identity.key):
                 continue
             result = ExecutionResult(
                 run_id,
@@ -549,7 +551,7 @@ class JournaledBackend:
             if resumed_from is None
             else {"resumed": "true", "resumed_from": resumed_from.trail_text}
         )
-        async with services_of(self._runtime).claimed_run(
+        async with self._services.claimed_run(
             record.identity,
             partial(_JournaledContext, self._runtime, self._store, request, prior=record.effects),
             self._closing_seconds,

@@ -56,11 +56,11 @@ async def delegate_run(
     operation_id = new_id()
     unit = {"operation_id": operation_id, "parent_operation_id": frame.scope_operation_id}
     attributes = {"unit": DELEGATE_UNIT, "delegate": spec.node_id, "child_run": run_id}
-    scoped = frame.scoped(operation_id)
-    await scoped.open_run()
-    await scoped.audit(AuditEventType.BLOCK_STARTED, attributes=attributes, **unit)
+    unit_frame = frame.scoped(operation_id)
+    await unit_frame.open_run()
+    await unit_frame.audit(AuditEventType.BLOCK_STARTED, attributes=attributes, **unit)
     try:
-        with scoped.trace_scope(operation_id):
+        with unit_frame.trace_scope(operation_id):
             async with frame.services.run_scope(
                 run_id,
                 frame.run.principal,
@@ -78,9 +78,9 @@ async def delegate_run(
                 finally:
                     tracker.observe(frame.run.key, tracker.current(child_frame.run.key))
     except BaseException as error:
-        await scoped.audit_failed(error, attributes=attributes, **unit)
+        await unit_frame.audit_failed(error, attributes=attributes, **unit)
         raise
-    await scoped.audit(AuditEventType.BLOCK_COMPLETED, attributes=attributes, **unit)
+    await unit_frame.audit(AuditEventType.BLOCK_COMPLETED, attributes=attributes, **unit)
     return result
 
 

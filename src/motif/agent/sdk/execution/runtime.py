@@ -18,7 +18,6 @@ from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import Clock, wall_clock
 from motif.agent.core.runs.run_identity import OpenRuns, RunSequence
 from motif.agent.sdk.agents.policy_scope import PolicyScopeMode
-from motif.agent.sdk.agents.tool_keys import require_tool_keys
 from motif.agent.sdk.audit.emitter import AuditEmitter
 from motif.agent.sdk.audit.observation import ResultObserver
 from motif.agent.sdk.errors import RuntimeClosed, SdkError
@@ -47,7 +46,7 @@ from motif.agent.sdk.execution.wiring import (
     resolve_local_settings,
     warn_unrequired_verifiers,
 )
-from motif.agent.sdk.profile import Profile, _configured
+from motif.agent.sdk.profile import Profile, Profiled
 from motif.agent.sdk.security.assembly import SecurityAssembly
 from motif.agent.sdk.security.config import (
     Protection,
@@ -62,6 +61,15 @@ if TYPE_CHECKING:
     from motif.agent.sdk.agents.registered import Registered
 
 MODULE = "sdk/execution/runtime.py"
+
+
+def _configured[V](verifiers: Iterable[V], profile: Profile | None) -> tuple[V, ...]:
+    if profile is None:
+        return tuple(verifiers)
+    return tuple(
+        verifier.with_profile(profile) if isinstance(verifier, Profiled) else verifier
+        for verifier in verifiers
+    )
 
 
 def _require_profile(profile: object) -> None:
@@ -185,8 +193,6 @@ class Runtime:
         )
         kernel = mediation.kernel
         assembly.bind(kernel)
-        if assembly.journal_in_use and not assembly.volatile_journal:
-            require_tool_keys(MODULE, registered)
         return cls(
             RuntimeParts(
                 settings=settings,
@@ -367,7 +373,7 @@ class Runtime:
             components=services.components,
             routes=services.kernel.registered_routes(),
             journal=services.journal,
-            release_basis=self._release_basis(),
+            release_basis=services.release_basis(),
             analysis=self._analysis_configuration(),
         )
 
@@ -394,13 +400,10 @@ class Runtime:
             "which a replay would bypass"
         )
 
-    def _release_basis(self) -> ReleaseBasis:
-        return self._services.release_basis()
-
     def _analysis_configuration(self) -> AnalysisSnapshot:
         services = self._services
         return AnalysisSnapshot(
-            verifier_dimensions=frozenset(services.verifiers),
+            verifier_dimensions=services.verifier_dimensions(),
             required_dimensions=self.release_policy.required_dimensions,
             registered_routes=services.kernel.registered_routes(),
             registry=KnownDimensions(services.known_dimensions()),

@@ -11,12 +11,9 @@ from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.effects.ids import EffectIds
 from motif.agent.core.mediation.kernel import MediationDenied, Operation, Route
-from motif.agent.sdk.audit.emitter import (
-    RUN_IDENTITY_ATTRIBUTE,
-    AuditWriteFailed,
-)
+from motif.agent.sdk.audit.emitter import RUN_IDENTITY_ATTRIBUTE, AuditWriteFailed
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
-from motif.agent.sdk.execution.scopes import InvocationScope, RunScope
+from motif.agent.sdk.execution.scopes import AGENT_CALL_SPAN, RUN_SPAN, InvocationScope, RunScope
 from motif.agent.sdk.execution.unaudited import effect_unaudited
 from motif.agent.sdk.failures import failure_reason
 
@@ -128,7 +125,6 @@ class Frame:
         return self._replaced(node_id=node_id)
 
     def effect_ids(self, label: str) -> EffectIds:
-        """The effect id sequence of ``label`` in this run; every frame of the run shares it."""
         sequences = self.run.effect_ids
         found = sequences.get(label)
         if found is None:
@@ -213,7 +209,12 @@ class Frame:
 
     @property
     def release_span(self) -> str:
-        return "agent call" if self.isolated else "run"
+        return AGENT_CALL_SPAN if self.isolated else RUN_SPAN
+
+    @property
+    def last_release(self) -> ReleaseResult | None:
+        releases = self.invocation.releases if self.isolated else self.run.releases
+        return releases.last
 
     def decided_in_run(self, result: ReleaseResult) -> bool:
         return self.run.releases.decided(result)

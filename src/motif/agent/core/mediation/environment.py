@@ -80,7 +80,10 @@ class EnvironmentVerifier:
             return RefusalReason.UNTRUSTED_ISSUER
         if not payload_signature_holds(verifier, lambda: evidence_payload(evidence), evidence.tag):
             return RefusalReason.EVIDENCE_FORGED
-        if self._clock() >= evidence.expires_at:
+        now = self._clock()
+        if now < evidence.issued_at:
+            return RefusalReason.EVIDENCE_NOT_YET_VALID
+        if now >= evidence.expires_at:
             return RefusalReason.EVIDENCE_EXPIRED
         if evidence.environment_id != environment_id:
             return RefusalReason.ENVIRONMENT_MISMATCH

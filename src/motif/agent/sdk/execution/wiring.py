@@ -45,6 +45,7 @@ from motif.agent.sdk.execution.development import FaultyTransport, VirtualClock
 from motif.agent.sdk.execution.limits import RuntimeLimits
 from motif.agent.sdk.execution.providers import ProviderClients
 from motif.agent.sdk.profile import Profile
+from motif.agent.sdk.release.verification import RELEASE_TARGET
 from motif.agent.sdk.release.verification import identity_of as _identity_of
 from motif.agent.sdk.security.assembly import SecurityAssembly
 from motif.agent.sdk.security.config import (
@@ -430,7 +431,7 @@ def disclosure_rule(
     return DisclosureRule(
         tracker,
         labels,
-        destinations,
+        {RELEASE_TARGET: Destination(RELEASE_TARGET, SecurityLabel()), **destinations},
         DISCLOSURE_KINDS,
         public_when_undeclared=OUTBOUND_SOURCE_KINDS,
     )

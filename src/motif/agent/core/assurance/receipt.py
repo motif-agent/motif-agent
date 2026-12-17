@@ -431,29 +431,39 @@ class ReceiptAuthority:
     def supersede(self, run_id: str, held: Receipt, newer: Receipt) -> None:
         if held.tag == newer.tag:
             return
-        if self.standing_of(held) not in _GENUINE_STANDINGS:
-            raise ReceiptRecordRefused("held_not_genuine")
-        if self.standing_of(newer) is not ReceiptState.VALID:
-            raise ReceiptRecordRefused("newer_not_genuine")
-        same_check = (
-            held.subject_digest == newer.subject_digest
-            and held.verifier_identity == newer.verifier_identity
-        )
-        if not same_check or newer.issued_at < held.issued_at:
-            raise ReceiptRecordRefused("not_a_newer_check")
-        replaceable = (
-            held.verdict is Verdict.UNKNOWN
-            or self._clock() >= held.expires_at
-            or held.policy_version != self._policy_version
-        )
-        if not replaceable:
-            raise ReceiptRecordRefused("still_standing")
+        refusal = self._supersession_refusal(held, newer)
+        if refusal is not None:
+            raise ReceiptRecordRefused(refusal)
         with self._ledger_lock:
             ledger = self._ledger_of(run_id, ReceiptRecordRefused)
             recorded = ledger.tags.get(held.subject_digest, frozenset())
             if held.tag not in recorded or newer.tag not in recorded:
                 raise ReceiptRecordRefused("not_recorded")
             ledger.tags[held.subject_digest] = recorded - {held.tag}
+
+    def supersedes(self, held: Receipt, newer: Receipt) -> bool:
+        """Whether ``newer`` is a later run of the same check that replaces ``held``."""
+        return held.tag != newer.tag and self._supersession_refusal(held, newer) is None
+
+    def _supersession_refusal(self, held: Receipt, newer: Receipt) -> str | None:
+        if self.standing_of(held) not in _GENUINE_STANDINGS:
+            return "held_not_genuine"
+        if self.standing_of(newer) is not ReceiptState.VALID:
+            return "newer_not_genuine"
+        same_check = (
+            held.subject_digest == newer.subject_digest
+            and held.verifier_identity == newer.verifier_identity
+        )
+        if not same_check or newer.issued_at < held.issued_at:
+            return "not_a_newer_check"
+        replaceable = (
+            held.verdict is Verdict.UNKNOWN
+            or self._clock() >= held.expires_at
+            or held.policy_version != self._policy_version
+        )
+        if not replaceable:
+            return "still_standing"
+        return None
 
     def _reserve_evidence_slot(self, tag: str) -> None:
         if tag in self._evidence_by_tag or len(self._evidence_by_tag) < self._max_evidence_records:

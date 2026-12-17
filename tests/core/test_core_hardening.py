@@ -10,6 +10,7 @@ from motif.agent.core.assurance.evidence import EvidenceStatus
 from motif.agent.core.assurance.receipt import (
     Receipt,
     ReceiptAuthority,
+    ReceiptRecordRefused,
     ReceiptState,
     Verdict,
     signed_receipt_bytes,
@@ -280,6 +281,20 @@ def test_a_receipt_with_no_evidence_record_is_not_valid_when_evidence_is_checked
     assert authority().state_of(receipt) is ReceiptState.VALID
     checked = authority(evidence_view=EverythingRevoked())
     assert checked.state_of(receipt) is ReceiptState.EVIDENCE_INVALID
+
+
+def test_a_receipt_supersedes_only_an_earlier_replaceable_run_of_the_same_check() -> None:
+    held = signed_receipt(verdict=Verdict.UNKNOWN, issued_at=START)
+    newer = signed_receipt(issued_at=START + timedelta(seconds=1))
+    older = signed_receipt(issued_at=START - timedelta(seconds=1))
+    judge = authority()
+    assert judge.supersedes(held, newer)
+    assert not judge.supersedes(held, held)
+    assert not judge.supersedes(held, older)
+    assert not judge.supersedes(signed_receipt(), newer)
+    assert not judge.supersedes(held, signed_receipt(verifier_id="other"))
+    with pytest.raises(ReceiptRecordRefused, match="not_a_newer_check"):
+        judge.supersede("run", held, older)
 
 
 def test_an_unserialisable_receipt_is_forged_rather_than_a_crash() -> None:

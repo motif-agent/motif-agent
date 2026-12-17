@@ -5,6 +5,7 @@ from typing import Any
 
 from motif.agent.core.mediation.kernel import Route
 from motif.agent.core.mediation.permission_value import Permission
+from motif.agent.sdk.errors import SdkError
 
 NODE_SPEC_ATTRIBUTE = "__agent_node__"
 
@@ -20,6 +21,9 @@ class NodeKind(StrEnum):
 class SourceLocation:
     file: str
     line: int
+
+    def render(self) -> str:
+        return f"{self.file}:{self.line}"
 
 
 @dataclass(frozen=True)
@@ -60,6 +64,19 @@ def node_spec_of(value: Any) -> NodeSpec | None:
     return spec if isinstance(spec, NodeSpec) else None
 
 
+def mark_node(target: Any, spec: NodeSpec) -> None:
+    setattr(target, NODE_SPEC_ATTRIBUTE, spec)
+
+
+def require_async(module: str, function: Any, decorator: str) -> None:
+    if inspect.iscoroutinefunction(function):
+        return
+    if callable(function) and inspect.iscoroutinefunction(type(function).__call__):
+        return
+    name = getattr(function, "__name__", repr(function))
+    raise SdkError(f"{module}: {decorator}: '{name}' must be an async function (async def)")
+
+
 def route_text(route: Route) -> str:
     kind, resource, action = route
     return f"{kind}:{resource}.{action}"
@@ -71,7 +88,9 @@ __all__ = [
     "NodeSpec",
     "SourceLocation",
     "location_of",
+    "mark_node",
     "node_id_of",
     "node_spec_of",
+    "require_async",
     "route_text",
 ]

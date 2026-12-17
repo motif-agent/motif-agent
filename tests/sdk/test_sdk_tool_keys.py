@@ -30,6 +30,7 @@ from motif.agent.sdk import (
 from motif.agent.sdk.agents.tool_keys import key_digest
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 from motif.agent.sdk.execution.limits import DEFAULT_LIMITS, RuntimeLimits
+from waiting import park, run_ready_tasks
 
 charged: list[str] = []
 
@@ -103,7 +104,7 @@ async def test_global_scope_ignores_the_run() -> None:
             await ctx.tool(global_charge, "A-1")
         await ctx.tool(global_charge, "A-2")
     assert charged == ["A-1", "A-2"]
-    assert rt.effects.journal.state_of(f"g:pay.global_charge:{key_digest('A-1')}") is not None
+    assert rt._effects.journal.state_of(f"g:pay.global_charge:{key_digest('A-1')}") is not None
 
 
 async def test_run_scope_prefixes_the_run_id() -> None:
@@ -115,7 +116,9 @@ async def test_run_scope_prefixes_the_run_id() -> None:
             await first.tool(run_charge, "A-1")
     async with rt.run("r2") as second:
         await second.tool(run_charge, "A-1")
-    assert rt.effects.journal.state_of(f"r:{run_id}:pay.run_charge:{key_digest('A-1')}") is not None
+    assert (
+        rt._effects.journal.state_of(f"r:{run_id}:pay.run_charge:{key_digest('A-1')}") is not None
+    )
     assert charged == ["A-1", "A-1"]
 
 
@@ -125,10 +128,10 @@ async def test_callable_keys_and_int_keys_are_stringified() -> None:
         await ctx.tool(computed, "A")
         await ctx.tool(numbered, 7)
         assert (
-            rt.effects.journal.state_of(f"r:{ctx.run_id}:pay.computed:{key_digest('A-1')}")
+            rt._effects.journal.state_of(f"r:{ctx.run_id}:pay.computed:{key_digest('A-1')}")
             is not None
         )
-        assert rt.effects.journal.state_of(f"g:pay.numbered:{key_digest(7)}") is not None
+        assert rt._effects.journal.state_of(f"g:pay.numbered:{key_digest(7)}") is not None
 
 
 async def test_empty_and_wrongly_typed_key_values_are_refused() -> None:
@@ -144,7 +147,7 @@ async def test_an_explicit_effect_id_overrides_the_scope_rules() -> None:
     rt = runtime()
     async with rt.run("r1") as ctx:
         await ctx.tool(global_charge, "A-1", effect_id="custom-1")
-    assert rt.effects.journal.state_of("custom-1") is not None
+    assert rt._effects.journal.state_of("custom-1") is not None
 
 
 async def test_explicit_scope_requires_an_effect_id() -> None:
@@ -161,8 +164,8 @@ async def test_unkeyed_tools_get_sequential_ids_on_a_volatile_journal() -> None:
         await ctx.tool(unkeyed, "A")
         await ctx.tool(unkeyed, "A")
         prefix = f"c:{ctx._run.identity.key}:pay.unkeyed"
-        assert rt.effects.journal.state_of(f"{prefix}:1") is not None
-        assert rt.effects.journal.state_of(f"{prefix}:2") is not None
+        assert rt._effects.journal.state_of(f"{prefix}:1") is not None
+        assert rt._effects.journal.state_of(f"{prefix}:2") is not None
 
 
 async def test_a_direct_call_uses_the_declared_key() -> None:
@@ -198,7 +201,7 @@ def test_a_key_must_name_a_parameter() -> None:
     [("order", "weird"), (None, "global"), (None, "run"), ("order", "explicit"), (3, None)],
 )
 def test_invalid_key_and_scope_combinations_are_refused(key: Any, scope: Any) -> None:
-    with pytest.raises(SdkError, match="sdk/agents/decorators.py: register"):
+    with pytest.raises(SdkError, match="sdk/agents/registered.py: register"):
 
         @register("pay", "bad", key=key, key_scope=scope)
         async def bad(order: str) -> None: ...
@@ -288,8 +291,8 @@ async def test_generated_effect_ids_do_not_contain_the_key_text() -> None:
     secret = "Do you sell gift cards?"
     async with rt.run("r1") as ctx:
         await ctx.tool(global_charge, secret)
-        assert rt.effects.journal.state_of(f"g:pay.global_charge:{secret}") is None
-        assert rt.effects.journal.state_of(f"g:pay.global_charge:{key_digest(secret)}") is not None
+        assert rt._effects.journal.state_of(f"g:pay.global_charge:{secret}") is None
+        assert rt._effects.journal.state_of(f"g:pay.global_charge:{key_digest(secret)}") is not None
     assert secret not in key_digest(secret)
 
 
@@ -337,7 +340,7 @@ async def broken_key(order: str) -> dict[str, str]:
 @register("pay", "slow", key="order", key_scope="global")
 async def slow(order: str) -> dict[str, str]:
     charged.append(order)
-    await asyncio.sleep(30)
+    await park()
     return {"order": order}
 
 
@@ -348,15 +351,15 @@ async def test_a_run_scoped_id_cannot_equal_a_global_id_of_a_colon_named_tool() 
         await ctx.tool(colon_global, "K")
     assert charged == ["run:K", "global:K"]
     digest = key_digest("K")
-    assert rt.effects.journal.state_of(f"r:X:pay.charge:{digest}") is not None
-    assert rt.effects.journal.state_of(f"g:X%3Apay.charge:{digest}") is not None
+    assert rt._effects.journal.state_of(f"r:X:pay.charge:{digest}") is not None
+    assert rt._effects.journal.state_of(f"g:X%3Apay.charge:{digest}") is not None
 
 
 async def test_colons_and_percents_in_a_run_id_are_encoded() -> None:
     rt = runtime()
     async with rt.run("a:b%c") as ctx:
         await ctx.tool(run_charge, "K")
-    assert rt.effects.journal.state_of(f"r:a%3Ab%25c:pay.run_charge:{key_digest('K')}") is not None
+    assert rt._effects.journal.state_of(f"r:a%3Ab%25c:pay.run_charge:{key_digest('K')}") is not None
 
 
 async def test_dots_inside_a_resource_or_action_keep_routes_apart() -> None:
@@ -474,7 +477,7 @@ async def test_int_and_str_keys_do_not_collide() -> None:
     async with rt.run("r1") as ctx:
         await ctx.tool(any_number, 7)
         await ctx.tool(any_number, "7")
-    journal = rt.effects.journal
+    journal = rt._effects.journal
     assert key_digest(7) != key_digest("7")
     for key in (7, "7"):
         assert journal.state_of(f"g:pay.any_number:{key_digest(key)}") is not None
@@ -519,7 +522,7 @@ async def test_an_in_progress_conflict_reports_the_dispatched_state() -> None:
     rt = runtime(registered=[slow])
     async with rt.run("r1") as ctx:
         running = asyncio.create_task(ctx.tool(slow, "T-1"))
-        await asyncio.sleep(0.05)
+        await run_ready_tasks()
         with pytest.raises(EffectIdConflict, match="do not retry") as caught:
             await ctx.tool(slow, "T-1")
         running.cancel()
@@ -611,6 +614,6 @@ async def test_bridge_effect_ids_follow_the_run_identity_on_a_memory_journal() -
             call = mediated_function(ctx, unkeyed)
             await call(order="A")
             assert (
-                rt.effects.journal.state_of(f"c:{ctx._run.identity.key}:pay.unkeyed:1") is not None
+                rt._effects.journal.state_of(f"c:{ctx._run.identity.key}:pay.unkeyed:1") is not None
             )
     assert charged == ["A", "A"]

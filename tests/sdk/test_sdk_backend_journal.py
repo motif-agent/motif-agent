@@ -37,16 +37,10 @@ from motif.agent.sdk import (
     register,
 )
 from motif.agent.sdk.agents.tool_keys import key_digest
-from motif.agent.sdk.errors import ExperimentalWarning
-from motif.agent.sdk.execution.backend import (
-    AgentFunction,
-    BackendError,
-    RunState,
-    _admit_experimental,
-)
+from motif.agent.sdk.execution.backend import AgentFunction, RunState
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.security.config import ENVIRONMENT_VARIABLE, PRODUCTION
 from motif.agent.sdk.testing import RecordedEvents
+from waiting import run_ready_tasks
 
 charged: list[tuple[str, int]] = []
 
@@ -376,7 +370,7 @@ async def test_a_journal_that_does_not_declare_blocking_is_read_on_the_loop_thre
 async def test_the_journal_read_runs_on_the_thread_that_writes_a_blocking_journal() -> None:
     journal = SlowReadJournal()
     backend = backend_on(journal, InMemoryRunStore())
-    effects: ManagedEffect = backend._runtime.effects
+    effects: ManagedEffect = backend._runtime._effects
     writers: list[int] = []
     original = journal.begin
 
@@ -405,7 +399,7 @@ def refuse_with_a_bare_record_conflict(
     async def conflicting(*args: Any, **kwargs: Any) -> Any:
         raise refusal or EffectAlreadyRecorded("refund-1", module="journal")
 
-    runtime.effects.run = conflicting  # type: ignore[method-assign]
+    runtime._effects.run = conflicting  # type: ignore[method-assign]
     return runtime
 
 
@@ -466,7 +460,7 @@ async def slow_send(to: str) -> dict[str, str]:
     if late_gate:
         await late_gate[0].wait()
     else:
-        await asyncio.sleep(0.05)
+        await run_ready_tasks()
     charged.append((to, 0))
     return {"sent": to}
 
@@ -525,7 +519,7 @@ async def test_a_backend_waits_for_work_the_agent_left_running_before_it_ends_th
     types = events.types()
     assert types[-1] is AuditEventType.RUN_COMPLETED
     assert AuditEventType.OPERATION_COMPLETED in types
-    await asyncio.sleep(0.1)
+    await run_ready_tasks()
     assert events.types() == types
     if kind == "journaled":
         record = store.load("run-1")
@@ -547,7 +541,7 @@ async def test_work_that_outlives_the_closing_time_is_cancelled_and_puts_the_run
     types = events.types()
     assert types[-1] is AuditEventType.RUN_COMPLETED
     late_gate[0].set()
-    await asyncio.sleep(0.05)
+    await run_ready_tasks()
     assert events.types() == types
 
 
@@ -615,20 +609,10 @@ def test_a_request_too_deep_to_read_back_is_refused_before_it_is_stored() -> Non
         ExecutionRequest("deep", "agent", {"x": deep})
 
 
-def test_the_journaled_backend_says_it_is_experimental() -> None:
-    with pytest.warns(ExperimentalWarning, match="JournaledBackend is experimental"):
-        backend_on(InMemoryJournal(), InMemoryRunStore())
-
-
-def test_production_refuses_the_journaled_backend_unless_it_is_allowed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv(ENVIRONMENT_VARIABLE, PRODUCTION)
-    with pytest.raises(BackendError, match="refuses it unless allow_experimental=True"):
-        _admit_experimental(allow_experimental=False)
+def test_the_journaled_backend_starts_without_a_warning() -> None:
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        _admit_experimental(allow_experimental=True)
+        backend_on(InMemoryJournal(), InMemoryRunStore())
 
 
 async def test_a_journaled_run_closes_its_resources() -> None:
@@ -638,6 +622,6 @@ async def test_a_journaled_run_closes_its_resources() -> None:
     async def closer(run_id: str) -> None:
         closed.append(run_id)
 
-    backend._runtime.add_run_closer(closer)
+    backend._runtime._runs.add_closer(closer)
     await backend.run(ExecutionRequest("run-1", "global"))
     assert closed == ["run-1"]

@@ -57,7 +57,7 @@ def test_an_origin_must_be_bare(origin: str) -> None:
 
 
 def test_a_seam_needs_a_resource() -> None:
-    with pytest.raises(ValueError, match=r"^bridge/transport.py: resource: must be non-empty"):
+    with pytest.raises(ValueError, match=r"^bridge/transport.py: resource: must be a non-empty"):
         MediatedHttp("", origins=[API], kind="model")
 
 
@@ -450,7 +450,7 @@ def test_a_provider_kind_other_than_model_or_service_is_refused(kind: Any) -> No
 
 
 def test_service_calls_disclose_data_like_model_calls() -> None:
-    from motif.agent.sdk.security.config import DISCLOSURE_KINDS
+    from motif.agent.sdk.security.validation import DISCLOSURE_KINDS
 
     assert OperationKind.SERVICE_CALL in DISCLOSURE_KINDS
     assert OperationKind.MODEL_CALL in DISCLOSURE_KINDS

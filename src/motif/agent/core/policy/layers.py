@@ -3,7 +3,10 @@ from dataclasses import dataclass
 
 from motif.agent.core.assurance.registry import AssuranceRegistry
 from motif.agent.core.assurance.release import ReleasePolicy, RequirementNode, dimensions_of
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.mediation.permission_value import Permission
+
+MODULE = "core/policy/layers.py"
 
 
 @dataclass(frozen=True)
@@ -15,6 +18,9 @@ class PolicyLayer:
     requirements: frozenset[RequirementNode] = frozenset()
     revisable_dimensions: frozenset[str] | None = None
     human_review_dimensions: frozenset[str] = frozenset()
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "name", self.name)
 
 
 @dataclass(frozen=True)

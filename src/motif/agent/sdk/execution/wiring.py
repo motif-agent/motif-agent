@@ -2,7 +2,6 @@ import warnings
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
-from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from motif.agent.core.assurance.receipt import (
@@ -44,21 +43,22 @@ from motif.agent.sdk.audit.observation import ResultObserver
 from motif.agent.sdk.errors import SdkError, SdkWarning
 from motif.agent.sdk.execution.development import FaultyTransport, VirtualClock
 from motif.agent.sdk.execution.limits import RuntimeLimits
+from motif.agent.sdk.execution.providers import ProviderClients
 from motif.agent.sdk.profile import Profile
 from motif.agent.sdk.release.verification import identity_of as _identity_of
+from motif.agent.sdk.security.assembly import SecurityAssembly
 from motif.agent.sdk.security.config import (
-    DISCLOSURE_KINDS,
     OUTBOUND_SOURCE_KINDS,
-    SecurityAssembly,
     SecurityConfig,
     SecurityConfigurationError,
     SecurityPosture,
     SigningPath,
 )
 from motif.agent.sdk.security.signing import HmacSigner, LabelIssuer, ReceiptIssuer
+from motif.agent.sdk.security.validation import DISCLOSURE_KINDS
 
 if TYPE_CHECKING:
-    from motif.agent.sdk.agents.decorators import Registered
+    from motif.agent.sdk.agents.registered import Registered
 
 MODULE = "sdk/execution/wiring.py"
 
@@ -392,6 +392,7 @@ class RuntimeParts:
     allow_agent_cycles: bool
     require_released_returns: bool
     profile: Profile | None
+    providers: ProviderClients
 
 
 def resolve_clock(clock: Clock | None, config: SecurityConfig) -> Clock:
@@ -432,17 +433,6 @@ def disclosure_rule(
         destinations,
         DISCLOSURE_KINDS,
         public_when_undeclared=OUTBOUND_SOURCE_KINDS,
-    )
-
-
-def http_providers(providers: Sequence[Any]) -> Mapping[str, Any]:
-    return MappingProxyType(
-        {
-            provider.resource: provider
-            for provider in providers
-            if isinstance(getattr(provider, "resource", None), str)
-            and callable(getattr(provider, "client", None))
-        }
     )
 
 

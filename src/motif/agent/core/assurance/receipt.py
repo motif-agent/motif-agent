@@ -6,7 +6,7 @@ from enum import StrEnum
 from typing import Any, Protocol
 
 from motif.agent.core.assurance.evidence import EvidenceStatus, EvidenceView
-from motif.agent.core.checks import require_count
+from motif.agent.core.checks import require_count, require_nonempty_text
 from motif.agent.core.digest import Snapshot, canonical_bytes, digest_of_bytes
 from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.clock import Clock
@@ -97,6 +97,7 @@ class Diagnostic:
     detail: str = ""
 
     def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "code", self.code)
         object.__setattr__(self, "code", _bounded_text(self.code))
         object.__setattr__(self, "target", _bounded_text(self.target))
         object.__setattr__(self, "detail", _bounded_text(self.detail))
@@ -212,6 +213,15 @@ class Receipt:
     independent_of_generator: bool = False
     revisable: bool = True
 
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "subject_digest", self.subject_digest)
+        require_nonempty_text(MODULE, "context_digest", self.context_digest)
+        require_nonempty_text(MODULE, "verifier_id", self.verifier_id)
+        require_nonempty_text(MODULE, "verifier_version", self.verifier_version)
+        require_nonempty_text(MODULE, "dimension_id", self.dimension_id)
+        require_nonempty_text(MODULE, "issuer_id", self.issuer_id)
+        require_nonempty_text(MODULE, "policy_version", self.policy_version)
+
     @property
     def verifier_identity(self) -> tuple[str, str, str]:
         return (self.verifier_id, self.verifier_version, self.dimension_id)
@@ -227,6 +237,11 @@ class SealedReceiptSet:
     expires_at: datetime | None
     issuer_id: str
     tag: str
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "run_id", self.run_id)
+        require_nonempty_text(MODULE, "subject_digest", self.subject_digest)
+        require_nonempty_text(MODULE, "issuer_id", self.issuer_id)
 
     @property
     def receipt_tags(self) -> tuple[str, ...]:
@@ -371,6 +386,8 @@ class ReceiptAuthority:
         evidence_blind: frozenset[tuple[str, str, str]] = frozenset(),
     ) -> None:
         require_count(MODULE, "max_evidence_records", max_evidence_records, at_least=1)
+        require_nonempty_text(MODULE, "issuer_id", issuer_id)
+        require_nonempty_text(MODULE, "policy_version", policy_version)
         self._max_evidence_records = max_evidence_records
         self._open_runs = open_runs
         self._issuer_id = issuer_id

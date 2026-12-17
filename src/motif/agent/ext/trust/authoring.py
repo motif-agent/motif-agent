@@ -2,6 +2,7 @@ import secrets
 from dataclasses import replace
 from datetime import datetime, timedelta
 
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.digest import digest_of_bytes
 from motif.agent.core.mediation.authorization import (
     ApprovalGrant,
@@ -18,6 +19,7 @@ from motif.agent.core.policy.codec import relaxation_payload, signed_bytes
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.signing import Signer
 
+MODULE = "ext/trust/authoring.py"
 NONCE_BYTES = 16
 
 
@@ -40,7 +42,7 @@ def approve_relaxation(
 
 class PlatformAttestor:
     def __init__(self, issuer_id: str, signer: Signer, clock: Clock, ttl: timedelta) -> None:
-        self._issuer_id = issuer_id
+        self._issuer_id = require_nonempty_text(MODULE, "issuer_id", issuer_id)
         self._signer = signer
         self._clock = clock
         self._ttl = ttl
@@ -57,7 +59,7 @@ class PlatformAttestor:
 
 class ApprovalIssuer:
     def __init__(self, issuer_id: str, signer: Signer, ledger: ApprovalLedger) -> None:
-        self._issuer_id = issuer_id
+        self._issuer_id = require_nonempty_text(MODULE, "issuer_id", issuer_id)
         self._signer = signer
         self._ledger = ledger
 
@@ -79,7 +81,7 @@ class ApprovalIssuer:
 
 class DelegationIssuer:
     def __init__(self, issuer_id: str, signer: Signer, clock: Clock, ttl: timedelta) -> None:
-        self._issuer_id = issuer_id
+        self._issuer_id = require_nonempty_text(MODULE, "issuer_id", issuer_id)
         self._signer = signer
         self._clock = clock
         self._ttl = ttl

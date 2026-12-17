@@ -6,7 +6,8 @@ import pytest
 from motif.agent.core.assurance.receipt import Verdict
 from motif.agent.core.audit import AuditEventType
 from motif.agent.sdk import Context, Runtime, SdkWarning
-from motif.agent.sdk.agents.decorators import VerificationFailed, block, verifier
+from motif.agent.sdk.agents.decorators import VerificationFailed, block
+from motif.agent.sdk.agents.verifiers import verifier
 from motif.agent.sdk.audit.observation import ResultObservation
 from motif.agent.sdk.testing import RecordedEvents
 

@@ -5,10 +5,7 @@ import pytest
 
 from block_fakes import EventLog, running
 from motif.agent.blocks import context
-from motif.agent.blocks.context import (
-    Dropped,
-    Packed,
-)
+from motif.agent.blocks.context import Dropped, Packed
 from motif.agent.blocks.context.service import packed
 from motif.agent.blocks.repository.search import Document
 from motif.agent.sdk.testing import GROWTH, LINEAR_LIMIT, size_growth

@@ -11,7 +11,7 @@ from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import Kernel, OperationKind
 from motif.agent.ext.storage.journal import FileEffectJournal
 from motif.agent.ext.storage.postgres import PostgresEffectJournal
-from motif.agent.sdk.security.config import ClosedEffectJournal
+from motif.agent.sdk.security.assembly import ClosedEffectJournal
 
 S = EffectState
 NO_KERNEL: Kernel = None  # type: ignore[assignment]

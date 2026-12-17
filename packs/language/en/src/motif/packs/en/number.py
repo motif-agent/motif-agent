@@ -9,7 +9,7 @@ from motif.agent.contracts import ParsedNumber
 from motif.agent.contracts.number import PRECISION, WINDOW, normalize, search
 from motif.packs._shared.digits import ascii_digits
 from motif.packs._shared.limits import running_text, value_text
-from motif.packs.en._walk import ARTICLES, HALF, HUNDRED, ONES, SCALES, TENS, walk
+from motif.packs.en._walk import ARTICLES, DOZEN, HALF, HUNDRED, ONES, SCALES, TENS, walk
 
 MODULE = "packs/en/number.py"
 MAX_RUN = 32
@@ -23,9 +23,10 @@ APPROXIMATE = (
     "nearly",
     "almost",
     "circa",
+    "some",
     "~",
 )
-APPROXIMATE_AFTER = re.compile(r"\s*(?:or so|odd)\b", re.IGNORECASE)
+APPROXIMATE_AFTER = re.compile(r"(?:\s*or so|[\s-]*odd)\b", re.IGNORECASE)
 APPROXIMATE_ENDINGS = ("or so", "odd")
 CURRENCIES = "$€£¥"
 SUFFIXES = MappingProxyType({"k": 10**3, "m": 10**6, "mn": 10**6, "bn": 10**9, "tn": 10**12})
@@ -52,7 +53,7 @@ ARABIC = (
     r"(?!(?:st|nd|rd|th)(?![^\W0-9_]))"
 )
 WORDS = "|".join(
-    sorted((*ONES, *TENS, HUNDRED, *SCALES, *ARTICLES, "and", HALF), key=len, reverse=True)
+    sorted((*ONES, *TENS, HUNDRED, DOZEN, *SCALES, *ARTICLES, "and", HALF), key=len, reverse=True)
 )
 TOKEN = re.compile(
     rf"(?<![\w.])(?<![^\W0-9_]-)(?P<arabic>{ARABIC})|(?<![\w.,])(?P<word>(?:{WORDS}))(?!\w)",
@@ -82,7 +83,7 @@ def _starts_with_word(body: str, word: str) -> bool:
 def _without_ending(body: str) -> tuple[str, bool]:
     lowered = body.lower()
     for word in APPROXIMATE_ENDINGS:
-        if lowered.endswith(word) and body[: -len(word)][-1:].isspace():
+        if lowered.endswith(word) and body[: -len(word)][-1:] in (" ", "-"):
             return body[: -len(word)].rstrip(), True
     return body, False
 

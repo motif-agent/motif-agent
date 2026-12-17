@@ -101,7 +101,7 @@
 - `chunk`는 문자 클러스터 안에서 자르지 않습니다. 결합 문자, ZWJ 이모지 묶음, 이체 선택자, 피부색 수식자, 국기 한 쌍, 풀어 쓴 한글의 중성·종성, 태국어 모음을 앞 글자와 함께 두고, 클러스터 하나가 `size`보다 길 때만 자릅니다. `。`·`！`·`？`·`．`는 뒤에 공백이 없어도 문장 끝입니다.
 - `motif-agent`에 필수 의존성이 없습니다. `motif-viewer`는 새 extra `viewer`로 옮겼습니다(`pip install 'motif-agent[viewer]'`, `all`에는 들지 않음). 런타임과 `motif.agent.app` import는 viewer를 불러오지 않고, `manifest`·`run --json`·`dev`·`check --static`과 정적 분석(`ext.analysis`)처럼 viewer가 필요한 곳은 설치할 extra를 알려 주는 오류를 냅니다.
 - `motif/agent/_surface.py`가 공개 계층을 정합니다. Public(애플리케이션이 import하는 모듈)과 Extension(바깥 저널·싱크·디렉터리·검증기·전송이 구현하는 프로토콜)이 아닌 모듈은 Internal입니다. 공개 API 스냅샷(`tests/project/public_surface.json`)은 Public·Extension 모듈만 고정합니다(186개 중 104개). 팩은 `contracts`·`sdk`·`blocks`·`bridge`를 Public·Extension 모듈로만 import하므로 `from motif.agent.sdk.execution.runtime import Runtime` 같은 import는 `check_boundary`에서 실패합니다.
-- `JournaledBackend`는 실험 기능입니다. 만들 때 `ExperimentalWarning`(`sdk.errors`)을 내고, `MOTIF_ENV=production`에서는 `allow_experimental=True` 없이 `BackendError`입니다. 효과 저널의 복구는 그대로입니다.
+- `JournaledBackend`는 Public입니다. `ExperimentalWarning`과 `allow_experimental`을 없앴고 `MOTIF_ENV=production`에서도 그대로 시작합니다. 실행 기록을 파일에 두는 `FileRunStore`(`motif.agent.app`, `motif.agent.ext.storage.runs`)를 더했습니다. 실행 하나가 소유자 전용 JSON 파일 하나이고, 저장할 때마다 내용 다이제스트와 함께 통째로 바꾼 뒤 fsync하며, 고쳐진 파일이나 다른 실행의 파일은 `RecordCorrupt`입니다. `RunRecord`에 `to_dict`·`from_dict`가 생겼습니다. `FileRunStore.running()`은 믿을 수 없는 기록을 하나에서 멈추지 않고 모두 모아 `RecordCorrupt` 하나로 알립니다. API 안정성 문서의 Experimental 등급도 없앴습니다.
 - 보안 태세(SECURE) 앱의 실행 요약은 공개한 값을 출력하지 않고 결정과 값의 타입만 적습니다.
 - `run_tool`은 출력 검사가 결과를 보류하면 `ToolRun.result`를 `None`으로 둡니다. 전에는 보류된 결과도 원래 값을 돌려줬습니다. 도구가 실행된 뒤 출력 검사가 예외를 내면 예외 대신 `outcome="withheld"`와 `check_failed` 판정을 돌려줍니다. 입력 검사가 실패하면 전처럼 도구를 실행하기 전에 예외가 납니다.
 - 프로필의 `guardrail.baseline`은 커널에서 강제됩니다. 결정적 검사(`PatternCheck`, `LengthCheck`, `deterministic = True`를 선언한 검사)는 `tool.dispatch`나 등록된 도구를 직접 부르는 경로에서도 도구 호출을 `guardrail_refused:<check_id>`로 거부합니다. 전에는 `guardrail()`과 `run_tool()` 안에서만 돌았습니다. `ModelCheck`는 전처럼 `guardrail()`과 `run_tool()`에서만 돕니다.
@@ -111,6 +111,11 @@
 - `motif-agent run --json`은 `--agent`·`--input`을 사용법 오류(종료 코드 2)로 거부합니다. 전에는 말없이 무시했습니다.
 - `xlsx`에서 기준 셀이 없는 공유 수식 셀의 수식은 `None`이 아니라 `#REF!`입니다.
 - `Recorder`는 호출 뒤의 녹화 실패를 예외로 올리지 않고 `Recorder.unrecorded`에 남기고 경고 로그를 씁니다. 녹화할 자리는 호출 전에 `reserve`로 확보하고, 자리가 없으면 호출하지 않고 `VaultCapacityExceeded`입니다.
+- `Runtime`의 공개 멤버는 `run`, `aclose`, `health`, `recover_effects`, `resolve_effect`, `abandon_suspended`, `suspended_runs`, `recall_diagnostics`, `security_report`, `closed`, `released`, `posture`, `policy_version`, `release_policy`, `inventory`, `replay_through`, `local`, `development`뿐입니다. `inventory()`는 매니페스트·검사·CLI가 읽는 구성(`RuntimeInventory`: 부품, 등록된 경로, 효과 저널, 릴리스 기준, 분석 설정)을 한 번에 돌려주고, `replay_through(adapter, adapter_id)`는 런타임이 닫혔거나 열린 실행이 있거나 정보 레이블이나 승인이 경로를 지키면 거부하고 아니면 등록된 모든 경로를 녹화 어댑터로 바꿉니다. `effects`, `kernel`, `gate`, `verifiers`, `audit`, `clock`, `profile`, `labels`, `components` 같은 부품 속성과 `issue_receipt`, `seal_receipts`, `end_run`, `run_is_open` 같은 실행 내부 메서드 41개는 `_`로 시작하는 내부 이름이 되었습니다. 공개 API 스냅샷이 이제 클래스의 공개 메서드·속성·열거 멤버까지 고정합니다.
+- `Runtime.http_providers`, `Runtime.add_run_closer`, `motif.agent.bridge.http.attach`를 없앴습니다. HTTP 제공자는 `Runtime.local(providers=...)`·`Runtime.development(providers=...)`로 넘기고 런타임이 클라이언트를 소유해 실행이 끝날 때와 `aclose`에서 닫습니다. `client`가 있는 제공자는 HTTP 제공자로 보고, 호출할 수 없는 `client`나 빈 `resource`는 조용히 건너뛰지 않고 `SdkError`로 거부합니다. 전에는 런타임을 만든 뒤 모듈 전역 표에 붙였습니다.
+- `RetryNotSafe`는 키워드 전용 `refusal=`(`RetryRefusal`: `no_record`, `state`, `intent_changed`, `in_flight`)을 받고 `.refusal`로 돌려줍니다. 재시도가 거부되면 `EffectIdConflict` 메시지가 이유를 구체적으로 적습니다(예: 경로나 값이 기록된 의도와 다르면 같은 경로와 인자로 재시도하라고 안내).
+- 등록된 도구의 효과 기록은 호출 경로와 관계없이 같습니다. 직접 호출, `ctx.tool`, `ctx.call`이 모두 이름으로 묶고 기본값을 채운 인자를 기록하므로 같은 호출은 같은 effect id와 payload 다이제스트를 갖습니다. 전에는 `ctx.call`만 넘긴 dict를 그대로 기록해, 기본값을 생략한 재시도가 "의도가 다르다"며 거부됐습니다. 등록된 경로의 `ctx.call`·`ctx.retry`에는 인자를 매개변수 이름의 dict로 넘겨야 하고, 인자가 맞지 않으면 날 `TypeError` 대신 `<모듈>: tool: pay.charge: arguments do not match charge(order, amount=1): ...`처럼 경로, 도구, 시그니처를 적은 `SdkError`입니다.
+- 내부 클래스 이름을 겹치지 않게 바꿨습니다: `core.mediation.labels.Classification` → `ClassificationLevel`, `core.runs.run_identity.RunScope` → `AdmittedRun`, `core.policy.genesis.StateLogFailed` → `StateAppendFailed`, `ext.analysis.flow.Execution` → `FlowExecution`, `devtools.slots.Slot` → `ImplementationSlot`. `ext.analysis.facts.SourceLocation`은 없애고 `sdk.agents.nodes.SourceLocation`(새 `render()`)을 씁니다.
 
 ### 모듈 경로 이동
 
@@ -136,6 +141,13 @@
 | `bridge.rules` | `bridge.ruleset` (`ruleset_inspector`는 `Ruleset.check`로, `transport_httpx.httpx_transport`는 `HttpxBridge(http, ctx)`로) |
 | `blocks.answer`·`blocks.rerank`·`blocks.document`의 `DEFAULT_PROMPT` | `ANSWER_PROMPT`·`RERANK_PROMPT`·`PARSE_PROMPT` |
 | `core.effects.errors`·`sdk.agents.decorators`의 `ToolOutcomeUnconfirmed` | `sdk.errors` |
+| `sdk.security.config`의 `validate_settings`, `DurableStateFacts`, `InformationFlowDeclaration`, `has_tool_routes`, `durable_state_facts` | `sdk.security.validation` |
+| `sdk.security.config`의 `ReleaseBasis`, `FailClosedRule`, `release_basis_of`, `unavailable_release_policy`, `RELEASE_POLICY_INVALID`, `UNKNOWN_DIMENSION`, `UNAVAILABLE_DIMENSION` | `sdk.security.release_basis` |
+| `sdk.security.config`의 `SecurityAssembly`, `ProtectionFacts`, `ClosedEffectJournal` | `sdk.security.assembly` |
+| `sdk.agents.decorators`의 `Registered`, `register`, `ContextFunction` | `sdk.agents.registered` |
+| `sdk.agents.decorators`의 `FunctionVerifier`, `verifier`, `MediatedCheck`, `RuleCheck`, `VerifierOutcome` | `sdk.agents.verifiers` |
+| `sdk.execution.context`의 `EffectAuditWriteFailed`, `effect_unaudited` | `sdk.execution.effect_calls` |
+| `cli.commands`의 명령 처리 함수 | `cli.trace`, `cli.run`, `cli.inspection`, `cli.dev`, 공용 도우미는 `cli.common` |
 
 ### 보안
 
@@ -154,6 +166,8 @@
 
 ### 공개와 권한
 
+- 판정하지 못한(`unknown`) 영수증의 진단도 공개 결과에 실립니다. 검증기가 예외를 내면 `abstain`(또는 사람 검토) 결과의 `diagnostics`에 `verifier_error`와 검증기 id, 예외 타입이 남습니다. 전에는 `fail` 영수증의 진단만 실려, 검증기가 죽어 보류된 이유를 로그에서만 볼 수 있었습니다.
+- 이름과 식별자를 받는 공개 생성자는 빈 문자열이나 공백만 있는 값을 거부합니다: `Permission`, `PrincipalRef`, `PolicyLayer`의 `name`, `Diagnostic`의 `code`, `ExecutionRequest`의 `run_id`·`agent`, `ProxyEndpoint`, `MediatedBoto`·`ExternalTools`·`MediatedHttp`의 `resource`, `register`의 `resource`·`action`. 문자열이 아닌 인자를 함께 받는 생성자도 같습니다: `Operation`의 `resource`·`action`·`payload_digest`, `Permit`, `ServicePurpose`, `SignedDelegation`의 `nonce`·`issuer_id`, `PolicyBundle`·`RelaxationApproval`의 `bundle_id`, `Receipt`·`SealedReceiptSet`의 식별자와 다이제스트(서명 전 `tag`는 빈 값 허용), `AuditEvent`, `EffectOutcome`·`JournalWrite`·`EffectSlot`·`EffectMeta`, `ExecutionResult`·`GateResult`·`ResultObservation`의 `run_id`, `McpTool`·`DescribedTool`·`LangChainModel`·`LangChainTool`의 이름, `FoundPack`, `Recording`·`RecordingEntry`·`Recorder`의 식별자, `StoredAnchor`, `ParsedTag`, 각 발급자·`ReceiptAuthority`의 `issuer_id`·`policy_version`, `HumanReviewVerifier`의 `dimension_id`·`claim`. 블록 호출도 같습니다: `date`의 `expression`, `retrieve`의 `query`, `entity.link`의 `mention`·`kind`, `pii` 패턴의 종류 이름, `PostgresEffectJournal`의 `owner_id`. 전에 `date`·`retrieve`·`entity.link`는 메시지가 `must not be empty`였고 문자열이 아닌 값에 `AttributeError`를 냈으며, `pii` 패턴의 종류 이름과 `owner_id`는 공백만 있는 값을 받았습니다. 빈 테넌트 id는 지정되지 않은 테넌트라서 그대로 받습니다. 거부 메시지는 모두 `<모듈>: <필드>: must be a non-empty string`입니다. 전에는 빈 권한이나 빈 주체가 그대로 만들어져 아무것도 허용하지 않거나 감사 기록에서 구분되지 않았습니다.
 - 감사 기록 실패로 막힌 공개(`audit_unavailable`)를 실행의 마지막 공개 결정으로 남깁니다. 전에는 백엔드가 이 결정을 보지 못해 검증되지 않은 출력으로 실행을 `completed`로 끝냈습니다.
 - `run_tool`은 검사를 넘기지 않아도 프로필의 `guardrail.baseline`을 두 단계 모두에서 돌립니다. `baseline` 키워드 인자를 더했습니다.
 - `PatternCheck`는 튜플·dataclass·`Decimal`도 읽고, 읽을 수 없는 대상은 `not_readable`로 막습니다. 전에는 `tuple[Document, ...]`을 그대로 통과시켰습니다.
@@ -298,9 +312,13 @@
 - `ja`는 수 뒤의 `強`·`弱`를 어림으로 봅니다(`震度5弱`은 정확한 값).
 - `xlsx`는 공유 수식을 셀마다 상대 참조를 옮겨 돌려줍니다.
 - `docx`는 루비의 본문(`w:rubyBase`)을 읽고 읽는 법(`w:rt`)은 건너뜁니다.
+- 말뭉치에 틀린 결과로 기록해 두었던(`known_wrong`) 수 읽기 14건을 고쳤습니다. `ko`는 `영하 10도`를 -10으로, `세 시`·`두 시간`·`백 년`을 고유어·한자어 단위에 맞게 읽고, `1만 몇천 원`·`3억 수천만 원`처럼 뒤에 어림이 붙은 수는 읽지 않습니다. `zh`는 `零下10度`를 -10으로 읽고 `3亿几千万元`의 어림을 거부하며 `茶几`의 `几`는 수로 보지 않습니다. `en`은 `two dozen`(24), `forty-odd`, `some`(어림)을 읽고, `ja`·`zh`의 양 읽기는 수 읽기와 같은 어림 접미사(`余り`, `あまり`, `多`, `余`)를 씁니다. 말뭉치의 `known_wrong` 칸과 그 처리는 없앴고, 말뭉치에는 올바른 결과만 둡니다.
 
 ### 기여 환경
 
+- 고친 결함이 같은 이유로 돌아오지 않게 `scripts/check_structure.py`(`make lint`)를 더했습니다. 다른 모듈의 `_` 이름 읽기(`STR101`, 허용은 `FRIENDS`에 이유와 함께), 바뀌는 모듈 상태와 `global`(`STR102`), 코드를 나누지 않는 동기·비동기 메서드 짝(`STR103`), 겹치는 공개 클래스 이름(`STR104`), 시험의 벽시계 대기(`STR105`)를 막습니다. 시험은 `tests/waiting.py`의 `park`·`until`·`run_ready_tasks`로 기다리고, 벽시계로 기다리던 시험 33곳을 이벤트 대기로 바꿨습니다. `STR101`은 읽는 대상이 클래스로 주석된 매개변수면 그 클래스를 정의한 모듈을 주인으로 보므로, 읽는 모듈이 같은 `_` 이름을 가져도 놓치지 않습니다. `devtools`와 `cli`는 `Runtime.inventory()`·`replay_through()`만 써서 `FRIENDS`에서 빠졌습니다. `tests/project/test_project_blank_names.py`는 문자열이 아닌 인자를 함께 받는 공개 생성자도 견본 값으로 만들어 빈 이름을 넣어 보고, 빈 값을 받는 필드와 견본을 만들 수 없는 클래스는 이유와 함께 적어야 합니다. `STR106`은 한 모듈이 내보내는 공개 함수 이름을 다른 모듈이 또 정의하면 실패합니다. 이에 맞춰 `sdk.errors.certainty_of_state`(상태를 확실성 문자열로)는 `certainty_text_of`로, `devtools.checks.evaluate`는 `evaluate_posture`로, `core.runs.forking.track`은 `track_across_fork`로 바꿨습니다. `chunk`와 `extract_document`가 따로 갖던 문서 id 결정은 하나로 합쳐, `extract_document`도 빈 `document_id`를 거부합니다. 시험의 벽시계 대기를 더 줄여 `REAL_TIME_TESTS`에는 진짜 스레드, 데이터베이스 잠금, 마감 시간을 시험하는 12개 파일만 남았고, 목록의 파일에 벽시계 대기가 더 없으면 `STR105`가 목록에서 빼라고 실패합니다.
+- `Context`의 상태 접근기 모듈 `sdk/execution/_internals.py`와 그 시험 `test_project_context_state.py`를 없앴습니다. 실행 내부 모듈은 `_` 속성을 직접 읽고, 읽어도 되는 모듈은 `check_structure`의 `FRIENDS`가 정합니다.
+- `motif-viewer`는 `ext/viewer.py` 한 곳에서만 import합니다. 다른 모듈은 그 모듈에서 이름을 가져오고, 설치 안내 문구는 `install_hint`로 통일했습니다.
 - `examples/`에 혼자 실행되는 예제 다섯 개(첫 실행, 기존 답 검증, 근거 없는 답 보류, 도구 실행 통제, 불확실한 결제 복구)와 영어·한국어 안내를 두었습니다. `tests/project/test_project_examples.py`가 예제를 실행해 안내의 출력과 비교합니다.
 - `examples/browser/`에 브라우저 예제 두 개(항공 지연 보상, 연말정산 공제 찾기)를 두었습니다. 방문자 자신의 Claude 계정이나 규칙 엔진이 답하고 송출 게이트가 규정 데이터로 다시 계산합니다. `scripts/build_browser_examples.py`가 이 릴리스의 Motif 소스, manifest, 뷰어로 페이지 파일을 만들고, `tests/project/test_project_browser_examples.py`가 두 앱과 시연 스위치를 확인합니다.
 - 공개 API 등급(Public, Extension, Experimental, Internal, Deprecated), 0.x 버전 규칙, 지원 중단 절차, 1.0 조건을 `docs/api-stability.md`·`docs/api-stability.ko.md`에 적었습니다.

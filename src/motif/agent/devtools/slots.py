@@ -48,7 +48,7 @@ ROUTE_SLOT_KINDS = MappingProxyType(
 
 
 @dataclass(frozen=True)
-class Slot:
+class ImplementationSlot:
     slot_id: str
     kind: SlotKind
     target: str
@@ -67,13 +67,13 @@ def route_slot_kind(route: Route) -> SlotKind:
     return ROUTE_SLOT_KINDS[route[0]]
 
 
-def route_slot(route: Route) -> Slot:
+def route_slot(route: Route) -> ImplementationSlot:
     text = route_text(route)
-    return Slot(text, route_slot_kind(route), text, route=route)
+    return ImplementationSlot(text, route_slot_kind(route), text, route=route)
 
 
-def verifier_slot(dimension: str) -> Slot:
-    return Slot(
+def verifier_slot(dimension: str) -> ImplementationSlot:
+    return ImplementationSlot(
         f"{VERIFIER_SLOT_PREFIX}{dimension}", SlotKind.VERIFIER, dimension, dimension=dimension
     )
 
@@ -181,13 +181,13 @@ def _decorated_tool(candidate: object) -> tuple[object, NodeSpec] | None:
     return adapter, spec
 
 
-def _route_mismatch(slot: Slot, declared: Route) -> list[str]:
+def _route_mismatch(slot: ImplementationSlot, declared: Route) -> list[str]:
     if declared == slot.route:
         return []
     return [f"The declared route {route_text(declared)} differs from the slot route {slot.target}."]
 
 
-def _route_problems(slot: Slot, candidate: object) -> list[str]:
+def _route_problems(slot: ImplementationSlot, candidate: object) -> list[str]:
     decorated = _decorated_tool(candidate)
     if decorated is not None:
         adapter, tool_spec = decorated
@@ -214,7 +214,7 @@ def _verify_problems(candidate: object) -> list[str]:
 
 
 def _verifier_report(
-    slot: Slot, candidate: object, runtime: Runtime
+    slot: ImplementationSlot, candidate: object, runtime: Runtime
 ) -> tuple[list[str], list[str]]:
     identity = {name: getattr(candidate, name, None) for name in VERIFIER_IDENTITY_ATTRIBUTES}
     problems = [
@@ -228,7 +228,7 @@ def _verifier_report(
         problems.append(
             f"The declared dimension {declared} differs from the slot dimension {dimension}."
         )
-    if dimension not in runtime.analysis_configuration().registry.dimension_ids:
+    if dimension not in runtime.inventory().analysis.registry.dimension_ids:
         problems.append(f"The dimension {dimension} is not registered in the dimension registry.")
     problems.extend(_verify_problems(candidate))
     notes: list[str] = []
@@ -236,7 +236,7 @@ def _verifier_report(
         notes.append(f"It declares the dimension {dimension}.")
         active = {
             (v.verifier_id, v.verifier_version, v.dimension_id)
-            for v in runtime.components.verifiers
+            for v in runtime.inventory().components.verifiers
         }
         if tuple(identity.values()) in active:
             notes.append(
@@ -267,7 +267,7 @@ def _constructor_text(candidate: object) -> str | None:
     return f"{name}()" if _takes_no_arguments(owner) else None
 
 
-def _snippet(slot: Slot, candidate: object) -> str | None:
+def _snippet(slot: ImplementationSlot, candidate: object) -> str | None:
     decorated = _decorated_tool(candidate)
     if slot.kind != SlotKind.VERIFIER and decorated is not None:
         return f"registered=[{decorated[1].name}]"
@@ -283,7 +283,9 @@ def _snippet(slot: Slot, candidate: object) -> str | None:
     return f"adapters={{({parts}): {text}}}"
 
 
-def check_candidate(slot: Slot, candidate: object, runtime: Runtime) -> CandidateReport:
+def check_candidate(
+    slot: ImplementationSlot, candidate: object, runtime: Runtime
+) -> CandidateReport:
     if slot.kind == SlotKind.VERIFIER:
         problems, notes = _verifier_report(slot, candidate, runtime)
     else:
@@ -306,7 +308,7 @@ def check_candidate(slot: Slot, candidate: object, runtime: Runtime) -> Candidat
 __all__ = [
     "SEMANTIC_EQUIVALENCE_NOTE",
     "CandidateReport",
-    "Slot",
+    "ImplementationSlot",
     "SlotKind",
     "check_candidate",
     "implementation_of",

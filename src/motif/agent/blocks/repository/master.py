@@ -4,6 +4,7 @@ from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
 from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.values import json_value
 from motif.agent.sdk import Context, OperationKind, VerificationCalls
 
@@ -65,9 +66,8 @@ def score_of(value: Any) -> float | None:
 def record_of(described: Any) -> MasterRecord:
     if not isinstance(described, dict):
         raise MasterResponseInvalid(f"{MODULE}: record: must be a JSON object")
-    code, name = described.get("code"), described.get("name")
-    if not isinstance(code, str) or not code:
-        raise MasterResponseInvalid(f"{MODULE}: code: must be a non-empty string")
+    code = require_nonempty_text(MODULE, "code", described.get("code"), error=MasterResponseInvalid)
+    name = described.get("name")
     if not isinstance(name, str):
         raise MasterResponseInvalid(f"{MODULE}: name: must be a string")
     return MasterRecord(code, name, score_of(described.get("score")))

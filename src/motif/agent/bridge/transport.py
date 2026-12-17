@@ -30,6 +30,7 @@ from motif.agent.bridge.mediation import (
     origin_refused,
     require_limit,
 )
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.effects.outcome import MediatedContext
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
 
@@ -157,8 +158,7 @@ class MediatedHttp:
         max_bytes: int = DEFAULT_MEDIATED_BYTES,
     ) -> None:
         """``kind`` is ``"model"`` or ``"service"``; a reply body over ``max_bytes`` is refused."""
-        if not resource:
-            raise ValueError(f"{MODULE}: resource: must be non-empty")
+        require_nonempty_text(MODULE, "resource", resource)
         if kind not in HTTP_KINDS:
             raise ValueError(
                 f"{MODULE}: kind: {kind!r} must be 'model' for a model API "
@@ -384,8 +384,8 @@ def _placement(query: str | None, header: str | None, prefix: str | None) -> Non
     if (query is None) == (header is None):
         raise ValueError(f"{MODULE}: query: give exactly one of query= or header=")
     for argument, name in (("query", query), ("header", header)):
-        if name is not None and not name.strip():
-            raise ValueError(f"{MODULE}: {argument}: must be a non-empty name")
+        if name is not None:
+            require_nonempty_text(MODULE, argument, name)
     if prefix is not None and (header is None or not prefix.strip()):
         raise ValueError(f"{MODULE}: prefix: give a non-empty prefix only together with header=")
 

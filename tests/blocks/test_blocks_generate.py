@@ -56,7 +56,7 @@ async def test_generate_enforces_the_maximum_length() -> None:
 async def test_generate_raises_once_attempts_are_exhausted() -> None:
     model = scripted({"text": ""})
     async with running(model.provider) as ctx:
-        with pytest.raises(GenerationInvalid, match="'text' must be a non-empty string"):
+        with pytest.raises(GenerationInvalid, match="text: must be a non-empty string"):
             await generate(ctx, "p", "x", model=model.provider, attempts=3)
     assert model.calls == 3
     listed = scripted(["no"])

@@ -51,7 +51,7 @@ def receipt(subject: Snapshot, dimension: str, verdict: Verdict = Verdict.PASS) 
     now = wall_clock()
     unsigned = Receipt(
         subject_digest=subject.digest,
-        context_digest="",
+        context_digest="context",
         verifier_id="v",
         verifier_version="1",
         dimension_id=dimension,
@@ -180,8 +180,8 @@ def releasing(
     mode: Mode, receipts: Receipts, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> ReleaseResult:
     runtime, release = mode.build(tmp_path)
-    assert runtime.release_enforced is mode.enforced
-    monkeypatch.setattr(runtime, "gate", JudgingGate(receipts))
+    assert runtime._release_enforced is mode.enforced
+    monkeypatch.setattr(runtime, "_gate", JudgingGate(receipts))
     return release(VALUE)
 
 

@@ -28,19 +28,11 @@ from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import wall_clock
 from motif.agent.core.values import json_object, json_value
-from motif.agent.sdk.agents.decorators import (
-    Registered,
-    VerificationFailed,
-    agent,
-    block,
-    register,
-    verifier,
-)
+from motif.agent.sdk.agents.decorators import VerificationFailed, agent, block
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
-from motif.agent.sdk.audit.emitter import (
-    AuditWriteFailed,
-    current_operation_id,
-)
+from motif.agent.sdk.agents.registered import Registered, register
+from motif.agent.sdk.agents.verifiers import verifier
+from motif.agent.sdk.audit.emitter import AuditWriteFailed, current_operation_id
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation, ResultObserver
 from motif.agent.sdk.errors import (
     EffectError,
@@ -79,7 +71,7 @@ from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.development import FaultProfile, VirtualClock
 from motif.agent.sdk.execution.health import RuntimeHealth
 from motif.agent.sdk.execution.lifecycle import RunNotActive
-from motif.agent.sdk.execution.runtime import Runtime
+from motif.agent.sdk.execution.runtime import Runtime, RuntimeInventory
 from motif.agent.sdk.profile import Profile, Setting
 from motif.agent.sdk.release.gate import GateMode, GateResult, OutputGate
 from motif.agent.sdk.release.streaming import (
@@ -133,6 +125,7 @@ __all__ = [
     "RunNotActive",
     "Profile",
     "Runtime",
+    "RuntimeInventory",
     "RuntimeClosed",
     "RuntimeHealth",
     "EffectError",

@@ -8,6 +8,7 @@ from motif.agent.core.assurance.receipt import (
     VerificationMethod,
     VerificationResult,
 )
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.digest import Snapshot, snapshot_of, strict_json
 from motif.agent.core.mediation.authorization import ApprovalLedger, ApprovalRequest, Decision
 from motif.agent.core.mediation.kernel import MediationDenied, Operation, OperationKind, Route
@@ -89,8 +90,8 @@ class HumanReviewVerifier:
     independent_of_generator = True
 
     def __init__(self, ledger: ApprovalLedger, dimension_id: str, claim: str) -> None:
-        if not claim.strip():
-            raise ValueError(f"{MODULE}: claim: '{dimension_id}' has an empty claim")
+        require_nonempty_text(MODULE, "dimension_id", dimension_id)
+        require_nonempty_text(MODULE, "claim", claim)
         if not ledger.requirements.requires(review_route(dimension_id)):
             raise ValueError(f"{MODULE}: ledger: no reviewer requirement for '{dimension_id}'")
         self._ledger = ledger

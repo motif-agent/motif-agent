@@ -26,15 +26,32 @@ ORDINAL_MARK = "제"
 ORDINAL_WINDOW = 3
 POINT = "점"
 SPOKEN_MINUS = "마이너스"
+BELOW_ZERO = "영하"
+SPOKEN_NEGATIVES = (SPOKEN_MINUS, BELOW_ZERO)
 SIGNS = ("-", "−")
-NEGATIVE = (SPOKEN_MINUS, *SIGNS)
+NEGATIVE = (*SPOKEN_NEGATIVES, *SIGNS)
 APPROXIMATE = ("약", "대략", "대충", "얼추")
 APPROXIMATE_BEFORE_COUNTER = "여"
 APPROXIMATE_AFTER_COUNTER = ("가량", "정도", "쯤", "남짓", "안팎")
 APPROXIMATE_AFTER = (APPROXIMATE_BEFORE_COUNTER, *APPROXIMATE_AFTER_COUNTER)
 APPROXIMATE_AFTER_SPACE = ("정도", "남짓", "안팎")
 CURRENCIES = ("원", "달러")
-SINO_COUNTERS = (*CURRENCIES, "명", "개", "건", "대", "장", "권", "회", "번", "주", "세대", "가구")
+SINO_COUNTERS = (
+    *CURRENCIES,
+    "명",
+    "개",
+    "건",
+    "대",
+    "장",
+    "권",
+    "회",
+    "번",
+    "주",
+    "세대",
+    "가구",
+    "년",
+    POINT,
+)
 SINO_COUNTERS_UNSPACED = frozenset({*CURRENCIES, "명", "개", "건", "가구"})
 SPACED_DIGIT_JOINERS = (*CURRENCIES, *APPROXIMATE_AFTER_SPACE)
 PARTICLES = (
@@ -51,10 +68,11 @@ COPULAS = ("인", "입니다")
 WORD_ENDINGS = (*PARTICLES, *COPULAS, "짜리", "대", *APPROXIMATE_AFTER)
 UNITS_READ_ALONE = frozenset("십백천만")
 SPACED_COUNTER_UNITS = frozenset("조경")
-SPOKEN_SIGN = re.compile(rf"(?<![가-힣A-Za-z0-9]){SPOKEN_MINUS}\s?$")
+SPOKEN_SIGN = re.compile(rf"(?<![가-힣A-Za-z0-9])(?:{one_of(SPOKEN_NEGATIVES)})\s?$")
 HANGUL = re.compile("[가-힣]")
 START = re.compile(rf"(?<![0-9.,])[0-9]|(?<![가-힣0-9])[{SINO}]")
 COUNTER = re.compile(one_of(SINO_COUNTERS))
+VAGUE_TAIL = re.compile(rf"\s?(?:수|몇)[{''.join(SMALL_UNITS)}]")
 
 
 def _approximate_before(before: str) -> bool:
@@ -156,10 +174,18 @@ def _counter_at(text: str, end: int) -> _Counter | None:
 
 def _hangul_counted(text: str, end: int, *, single: bool, last: str) -> bool:
     found = _counter_at(text, end)
-    if found is None:
+    if found is None or _point_between_digits(text, found):
         return False
     loose = single or last in SPACED_COUNTER_UNITS or found.word not in SINO_COUNTERS_UNSPACED
     return (found.spaced or found.approximate or not loose) and _word_ends(text, found.end)
+
+
+def _point_between_digits(text: str, found: _Counter) -> bool:
+    """점 followed by a digit word reads a spoken decimal such as 삼 점 오, not a counter."""
+    if found.word != POINT:
+        return False
+    following = text[found.end :].lstrip()[:1]
+    return following in DIGITS
 
 
 def _approximate_after(text: str, end: int) -> bool:
@@ -206,7 +232,7 @@ def _sign_start(text: str, start: int) -> int:
     if before.endswith(SIGNS):
         guard = before[:-1]
         return start if guard.isalnum() or guard in (".", ",") else start - 1
-    if SPOKEN_MINUS[-1] not in before:
+    if not any(word[-1] in before for word in SPOKEN_NEGATIVES):
         return start
     spoken = search(SPOKEN_SIGN, text, start)
     return start if spoken is None else spoken.start()
@@ -235,6 +261,8 @@ def _reading(text: str, start: int, found: Prefixes) -> ParsedNumber | None:
                 continue
         elif _apart(text, start, last) or not _digits_end(text, end, last):
             continue
+        if VAGUE_TAIL.match(text, end):
+            return None
         begin = _sign_start(text, start)
         value = value_of(state) if begin == start else -value_of(state)
         before = text[max(0, begin - WINDOW) : begin].rstrip()

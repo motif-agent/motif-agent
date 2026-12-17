@@ -10,7 +10,7 @@ UNKNOWN = EffectCertainty.UNKNOWN.value
 RETRY_SAFE_CERTAINTIES = frozenset({NOT_EXECUTED, FAILED})
 
 
-def certainty_of_state(state: object) -> str:
+def certainty_text_of(state: object) -> str:
     if not isinstance(state, str):
         return UNKNOWN
     try:
@@ -26,7 +26,7 @@ def certainty_of_error(error: BaseException) -> str | None:
         return carried
     if not hasattr(error, "effect_id"):
         return None
-    return certainty_of_state(getattr(error, "state", None))
+    return certainty_text_of(getattr(error, "state", None))
 
 
 def retry_safe_of_error(
@@ -65,10 +65,6 @@ class SdkError(Exception): ...
 class SdkWarning(UserWarning): ...
 
 
-class ExperimentalWarning(SdkWarning):
-    """A feature whose guarantees are not yet complete enough for production use."""
-
-
 class EffectError(SdkError):
     effect_id: str | None = None
     state: EffectState | None = None
@@ -78,7 +74,7 @@ class EffectError(SdkError):
     def certainty(self) -> str:
         if self._certainty is not None:
             return self._certainty
-        return certainty_of_state(self.state)
+        return certainty_text_of(self.state)
 
     @property
     def retry_safe(self) -> bool:
@@ -126,7 +122,6 @@ __all__ = [
     "CONFIRMED",
     "EffectError",
     "EffectIdConflict",
-    "ExperimentalWarning",
     "RETRY_SAFE_CERTAINTIES",
     "RunCapacityExceeded",
     "RunIdActive",
@@ -136,7 +131,7 @@ __all__ = [
     "ToolOutcomeUnconfirmed",
     "VerifierSignatureError",
     "certainty_of_error",
-    "certainty_of_state",
+    "certainty_text_of",
     "effect_fields",
     "install_hint",
     "retry_safe_of_error",

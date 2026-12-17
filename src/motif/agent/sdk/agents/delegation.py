@@ -7,7 +7,6 @@ from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.agent_calls import deny
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import RunIdActive, SdkError
-from motif.agent.sdk.execution._internals import invocation_of, run_scope_of, runtime_of
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
 from motif.agent.sdk.execution.scopes import Delegations
 
@@ -25,7 +24,7 @@ DELEGATED_RUN_SEPARATOR = "~"
 
 
 def _free_run_id(ctx: "Context", name: str, state: Delegations) -> str:
-    runtime = runtime_of(ctx)
+    runtime = ctx._runtime
     for _ in range(MAX_RUN_ID_ATTEMPTS):
         candidate = f"{ctx.run_id}{DELEGATED_RUN_SEPARATOR}{name}.{state.next_child_number()}"
         try:
@@ -46,8 +45,8 @@ async def delegate_run(
     spec = node_spec_of(agent)
     if spec is None or spec.kind is not NodeKind.AGENT:
         raise SdkError(f"{MODULE}: delegate: {agent!r} is not decorated with @agent")
-    state = run_scope_of(ctx).delegations
-    declared = invocation_of(ctx).delegates_to
+    state = ctx._run.delegations
+    declared = ctx._invocation.delegates_to
     reason: str | None = None
     if declared is None or spec.node_id not in declared:
         reason = DELEGATION_NOT_DECLARED
@@ -64,21 +63,21 @@ async def delegate_run(
     await scoped._audit(AuditEventType.BLOCK_STARTED, attributes=attributes, **unit)
     try:
         with scoped._trace_scope(operation_id):
-            async with runtime_of(ctx)._run_scope(
+            async with ctx._runtime._run_scope(
                 run_id,
                 ctx.principal,
                 DEFAULT_CLOSING_SECONDS,
                 attributes={PARENT_RUN_ATTRIBUTE: ctx.run_id},
                 delegated=True,
             ) as child:
-                run_scope_of(child).delegations.nest_under(state)
+                child._run.delegations.nest_under(state)
                 child._share_call_scopes(ctx)
-                tracker = runtime_of(ctx).tracker
-                tracker.observe(run_scope_of(child).key, tracker.current(run_scope_of(ctx).key))
+                tracker = ctx._runtime._tracker
+                tracker.observe(child._run.key, tracker.current(ctx._run.key))
                 try:
                     result = await agent(child, *args, **kwargs)
                 finally:
-                    tracker.observe(run_scope_of(ctx).key, tracker.current(run_scope_of(child).key))
+                    tracker.observe(ctx._run.key, tracker.current(child._run.key))
     except BaseException as error:
         await scoped._audit_failed(error, attributes=attributes, **unit)
         raise

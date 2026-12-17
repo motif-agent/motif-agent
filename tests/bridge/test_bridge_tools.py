@@ -297,7 +297,7 @@ def test_external_tools_name_one_invoke_route_per_check() -> None:
         (OperationKind.INVOKE, "claude-code", "Read"),
         (OperationKind.INVOKE, "claude-code", "Bash"),
     ]
-    with pytest.raises(ValueError, match=r"^bridge/tools.py: resource: must be non-empty"):
+    with pytest.raises(ValueError, match=r"^bridge/tools.py: resource: must be a non-empty string"):
         ExternalTools("", {})
 
 

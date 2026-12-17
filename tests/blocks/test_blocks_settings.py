@@ -36,7 +36,7 @@ async def test_extract_still_needs_patterns_or_a_model_and_checks_the_library() 
     ("value", "message"),
     [
         ("ORD", "must map type names to patterns"),
-        ({"": ("x",)}, "type names must be non-empty strings"),
+        ({"": ("x",)}, "type name: must be a non-empty string"),
         ({"order": "ORD"}, "type 'order' must have a sequence of pattern strings"),
         ({"order": (1,)}, "type 'order' must have a sequence of pattern strings"),
     ],

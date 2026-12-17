@@ -43,6 +43,7 @@ from motif.agent.ext.trust.authoring import seal
 from motif.agent.sdk.execution.development import VirtualClock
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from motif.agent.sdk.security.signing import HmacSigner
+from waiting import park
 
 KEY = b"k" * 32
 ROUTE = (OperationKind.TOOL_CALL, "mail", "send")
@@ -88,7 +89,7 @@ def admitted(runs: OpenRuns, name: str) -> str:
 
 async def test_a_cancelled_dispatch_is_recorded_as_unknown() -> None:
     async def slow(content: bytes, op: Operation) -> bytes:
-        await asyncio.sleep(5)
+        await park()
         return b"{}"
 
     effects, runs = effects_with(slow)
@@ -247,7 +248,7 @@ class EverythingRevoked:
 def signed_receipt(**changes: Any) -> Receipt:
     unsigned = Receipt(
         subject_digest="s" * 64,
-        context_digest="",
+        context_digest="context",
         verifier_id="v",
         verifier_version="1",
         dimension_id="core.a",

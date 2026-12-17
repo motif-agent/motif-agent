@@ -307,3 +307,44 @@ def test_the_sdk_exports_the_beginner_names() -> None:
     }
     assert expected <= set(sdk.__all__)
     assert all(hasattr(sdk, name) for name in expected)
+
+
+class DictRecords:
+    def __init__(self) -> None:
+        self.held: dict[str, dict[str, object]] = {}
+
+    def put(self, key: str, value: Any) -> None:
+        self.held[key] = dict(value)
+
+    def get(self, key: str) -> Any:
+        return self.held.get(key)
+
+
+async def test_recall_diagnostics_reads_the_store_a_new_runtime_shares() -> None:
+    from motif.agent.sdk import PolicyLayer, SecurityConfig
+    from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+
+    @verifier("v.stored")
+    def failing(subject: Snapshot, evidence: Evidence) -> Verdict:
+        raise KeyError("hidden")
+
+    def runtime(records: DictRecords) -> Runtime:
+        return Runtime.local(
+            registry=declared_registry([], [failing], {"v.stored"}),
+            verifiers=[failing],
+            policy_layers=[
+                PolicyLayer(DEVELOPMENT_LAYER, required_dimensions=frozenset({"v.stored"}))
+            ],
+            security=SecurityConfig.development(),
+            diagnostic_records=records,
+        )
+
+    records = DictRecords()
+    first = runtime(records)
+    async with first.run("r") as ctx:
+        assert await ctx.verify("v.stored", {"a": 1}) is Verdict.UNKNOWN
+    (receipt,) = first._receipt_issuer.diagnostics
+    expected = (Diagnostic("verifier_error", target="failing", detail="KeyError"),)
+    assert first.recall_diagnostics(receipt.tag) == expected
+    assert runtime(records).recall_diagnostics(receipt.tag) == expected
+    assert runtime(DictRecords()).recall_diagnostics(receipt.tag) == ()

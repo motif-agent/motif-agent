@@ -2,6 +2,10 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Protocol
 
+from motif.agent.core.checks import require_nonempty_text
+
+MODULE = "sdk/audit/observation.py"
+
 
 class ResultKind(StrEnum):
     BLOCK = "block"
@@ -20,6 +24,9 @@ class ResultObservation:
     decision: str | None = None
     reason_code: str | None = None
     diagnostic_codes: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "run_id", self.run_id)
 
 
 class ResultObserver(Protocol):

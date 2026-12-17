@@ -11,11 +11,7 @@ from motif.agent.core.audit import (
 )
 from motif.agent.core.checks import require_count
 from motif.agent.core.digest import canonical_bytes, strict_json
-from motif.agent.ext.fileio import (
-    append_owned,
-    lock_shared,
-    open_regular,
-)
+from motif.agent.ext.fileio import append_owned, lock_shared, open_regular
 
 MODULE = "ext/audit/jsonl.py"
 

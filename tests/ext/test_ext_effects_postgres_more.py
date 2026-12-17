@@ -181,8 +181,10 @@ def opened(**options: Any) -> Iterator[PostgresEffectJournal]:
 
 
 def test_constructor_validation() -> None:
-    with pytest.raises(ValueError, match="owner_id: must not be empty"):
+    with pytest.raises(ValueError, match="owner_id: must be a non-empty string"):
         PostgresEffectJournal("x", owner_id="")
+    with pytest.raises(ValueError, match="owner_id: must be a non-empty string"):
+        PostgresEffectJournal("x", owner_id="   ")
     with pytest.raises(ValueError, match="lease_seconds: must be positive"):
         PostgresEffectJournal("x", owner_id="w", lease_seconds=0)
     with pytest.raises(ValueError, match="renew_interval_seconds"):

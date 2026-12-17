@@ -67,7 +67,7 @@ class ThreadedAuditSink:
         self._closed = False
         self._inner_closed = False
         self._quiesce = forking.Quiesce()
-        forking.track(self)
+        forking.track_across_fork(self)
 
     @property
     def inner(self) -> AuditSink:

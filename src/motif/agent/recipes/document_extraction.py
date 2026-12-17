@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks.chunk import chunk
+from motif.agent.blocks.chunk.block import document_identity
 from motif.agent.blocks.document import ParsedDocument
 from motif.agent.blocks.extract import EntityType, Extraction, FoundBy, extract
 from motif.agent.blocks.repository.model import ModelProvider
@@ -91,16 +92,6 @@ def sources_of(source: str | Document | ParsedDocument, document_id: str) -> tup
     return (Document(document_id, source),)
 
 
-def identity_of(source: str | Document | ParsedDocument, document_id: str | None) -> str:
-    if document_id is not None:
-        return document_id
-    if isinstance(source, Document):
-        return source.id
-    if isinstance(source, ParsedDocument):
-        return source.source_digest
-    return DEFAULT_DOCUMENT_ID
-
-
 def evidence_id_of(piece: Document, document_id: str, *, paged: bool) -> str:
     return f"{document_id}#page-{piece.metadata['page']}" if paged else document_id
 
@@ -159,7 +150,9 @@ async def extract_document(
     names = [field.name for field in types]
     wanted = names if required is None else list(required)
     require_consistent_arguments(types, model, wanted, multiple, concurrency=concurrency)
-    identity = identity_of(source, document_id)
+    identity = document_identity(
+        source, document_id, module=MODULE, plain_text_id=DEFAULT_DOCUMENT_ID
+    )
     pieces = await chunk(ctx, source, size=chunk_size, overlap=overlap, document_id=identity)
     found = await ctx.parallel(
         *(extract(ctx, piece.text, types, model=model, attempts=attempts) for piece in pieces),

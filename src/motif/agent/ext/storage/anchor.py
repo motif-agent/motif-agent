@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.digest import canonical_bytes, canonical_json, strict_json
 from motif.agent.core.signing import hmac_matches, hmac_tag
 from motif.agent.ext.fileio import NotOwnFile, read_owned, replace_file
@@ -28,6 +29,10 @@ class StoredAnchor:
     anchor: Anchor
     previous_mac: str
     mac: str
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "previous_mac", self.previous_mac)
+        require_nonempty_text(MODULE, "mac", self.mac)
 
 
 class FileHeadAnchor:

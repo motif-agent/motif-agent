@@ -2,9 +2,9 @@ from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from motif.agent.blocks.classify import Classification
-from motif.agent.blocks.common import is_name
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.route.service import RouteRule, RoutingResult, chosen_route, route_by_model
+from motif.agent.core.checks import is_nonempty_text
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/route/block.py"
@@ -18,14 +18,16 @@ def require_destinations(
 ) -> None:
     if not routes and not rules:
         raise ValueError(f"{MODULE}: routes: routes or rules must be given")
-    if not all(isinstance(label, str) and label for label in routes):
+    if not all(is_nonempty_text(label) for label in routes):
         raise ValueError(f"{MODULE}: routes: labels must be non-empty strings")
-    if not all(is_name(destination) for destination in routes.values()):
+    if not all(is_nonempty_text(destination) for destination in routes.values()):
         raise ValueError(f"{MODULE}: routes: destinations must be non-empty strings")
-    if not is_name(fallback):
+    if not is_nonempty_text(fallback):
         raise ValueError(f"{MODULE}: fallback: must be a non-empty string")
     names = [rule.name for rule in rules]
-    if not all(is_name(rule.name) and is_name(rule.destination) for rule in rules):
+    if not all(
+        is_nonempty_text(rule.name) and is_nonempty_text(rule.destination) for rule in rules
+    ):
         raise ValueError(f"{MODULE}: rules: names and destinations must be non-empty strings")
     if len(set(names)) != len(names):
         raise ValueError(f"{MODULE}: rules: names must be unique")

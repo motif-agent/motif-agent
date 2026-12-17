@@ -80,16 +80,12 @@ def object_response(response: Any, rejection: type[Exception], module: str) -> d
     return response
 
 
-def require_text(module: str, target: str, text: object) -> None:
+def require_bounded_text(module: str, target: str, text: object) -> None:
     """Refuse anything but a string of at most ``MAX_TEXT_CHARS`` characters."""
     if not isinstance(text, str):
         raise ValueError(f"{module}: {target}: must be a string")
     if len(text) > MAX_TEXT_CHARS:
         raise ValueError(f"{module}: {target}: must not exceed {MAX_TEXT_CHARS} characters")
-
-
-def is_name(value: object) -> bool:
-    return isinstance(value, str) and bool(value)
 
 
 def compiled_pattern(expression: str, invalid_message: str) -> re.Pattern[str]:

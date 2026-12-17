@@ -9,8 +9,8 @@ import pytest
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
 from motif.agent.cli.commands import main
 from motif.agent.sdk import Runtime
+from motif.agent.sdk.security.assembly import ClosedEffectJournal
 from motif.agent.sdk.security.config import (
-    ClosedEffectJournal,
     Protection,
     ProtectionState,
     ProtectionStatus,
@@ -79,7 +79,7 @@ def test_fail_on_block_exits_three_when_the_release_is_blocked(
     assert fail_on_block(f"{name}:build", "strict", '{"text": "x"}', "--fail-on-block") == 3
     captured = capsys.readouterr()
     assert "decision: block" in captured.out
-    assert captured.err.startswith("cli/commands.py: run: strict (run f1): ")
+    assert captured.err.startswith("cli/run.py: run: strict (run f1): ")
 
 
 def test_a_blocked_release_exits_zero_without_the_option(
@@ -110,7 +110,7 @@ def test_fail_on_block_warns_about_an_unenforced_release(
     captured = capsys.readouterr()
     assert code == 0
     assert "unenforced: block" in captured.out.splitlines()
-    assert captured.err.startswith("warning: cli/commands.py: run: strict (run f1): ")
+    assert captured.err.startswith("warning: cli/run.py: run: strict (run f1): ")
     assert "block" in captured.err
 
 
@@ -138,7 +138,7 @@ def test_fail_on_block_with_json_exits_three_after_the_response(
     captured = capsys.readouterr()
     response = json.loads(captured.out)
     assert response["status"] == "ok" and response["outcome"] == "block"
-    assert captured.err == "cli/commands.py: run: strict (run f1): the release decision is block\n"
+    assert captured.err == "cli/run.py: run: strict (run f1): the release decision is block\n"
 
 
 @pytest.mark.parametrize(
@@ -184,7 +184,7 @@ def test_run_json_refuses_agent_and_input_options(
     response = json.loads(capsys.readouterr().out)
     assert response["status"] == "error"
     assert response["message"] == (
-        f"cli/commands.py: run: {options}: cannot be used with --json; "
+        f"cli/run.py: run: {options}: cannot be used with --json; "
         "the agent and its input are read from standard input"
     )
 
@@ -230,7 +230,7 @@ def test_forbid_development_exits_four(
     captured = capsys.readouterr()
     assert "result: fail" in captured.out
     assert captured.err == (
-        "cli/commands.py: check: runtime posture is development, which is forbidden\n"
+        "cli/inspection.py: check: runtime posture is development, which is forbidden\n"
     )
 
 
@@ -256,7 +256,7 @@ def test_posture_secure_lists_what_a_development_runtime_lacks(
     captured = capsys.readouterr()
     assert "required posture: secure" in captured.out
     assert captured.err.startswith(
-        "cli/commands.py: check: --posture secure: the runtime posture is development; "
+        "cli/inspection.py: check: --posture secure: the runtime posture is development; "
         "protections missing for secure: "
     )
 
@@ -286,7 +286,7 @@ def test_posture_secure_fails_a_weakened_secure_runtime(
     )
     assert main(["check", "--app", f"{name}:build", "--posture", "secure"]) == 4
     assert capsys.readouterr().err == (
-        "cli/commands.py: check: --posture secure: weakened protections: audit\n"
+        "cli/inspection.py: check: --posture secure: weakened protections: audit\n"
     )
 
 

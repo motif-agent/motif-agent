@@ -8,6 +8,7 @@ from typing import Any
 from motif.agent.core.assurance.receipt import Diagnostic, Verifier
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.audit import AuditSink
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.digest import snapshot_of
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.policy.layers import PolicyLayer
@@ -41,6 +42,9 @@ class GateResult:
     enforced: bool
     value: Any | None
     release: ReleaseResult
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "run_id", self.run_id)
 
     @property
     def released(self) -> bool:

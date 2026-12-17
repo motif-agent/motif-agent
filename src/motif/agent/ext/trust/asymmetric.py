@@ -6,6 +6,7 @@ from datetime import datetime
 from types import ModuleType
 from typing import TYPE_CHECKING, cast
 
+from motif.agent.core.checks import is_nonempty_text, require_nonempty_text
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.signing import FIXED_KEY_STATE
 from motif.agent.sdk.errors import install_hint
@@ -104,7 +105,7 @@ def public_key_from_pem(pem: bytes) -> "Ed25519PublicKey":
 
 
 def _check_key_id(key_id: str) -> None:
-    if not key_id or TAG_SEPARATOR in key_id or "\0" in key_id:
+    if not is_nonempty_text(key_id) or TAG_SEPARATOR in key_id or "\0" in key_id:
         raise ValueError(f"{MODULE}: key_id: must be non-empty without ':' or NUL")
 
 
@@ -133,6 +134,10 @@ class ParsedTag:
     algorithm: str
     key_id: str
     signature: bytes
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "algorithm", self.algorithm)
+        require_nonempty_text(MODULE, "key_id", self.key_id)
 
 
 def parse_tag(tag: object) -> ParsedTag | None:

@@ -3,6 +3,7 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Protocol
 
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.mediation.kernel import ExecutionMode, Operation, discard_pending
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import (
@@ -44,8 +45,7 @@ class StaticDirectory:
                 f"(multi-tenant), not both; put shared grants under tenants['{SHARED_TENANT}']"
             )
         for tenant_id in tenants or {}:
-            if not isinstance(tenant_id, str) or not tenant_id:
-                raise ValueError(f"{MODULE}: StaticDirectory: tenant ids must be non-empty strings")
+            require_nonempty_text(MODULE, "StaticDirectory: tenant id", tenant_id)
         self._grants = dict(grants or {})
         self._tenants = (
             None
@@ -114,6 +114,7 @@ class ServicePurpose:
     tenant_id: str | None = None
 
     def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "purpose_id", self.purpose_id)
         if self.tenant_id is not None:
             require_tenant_id(MODULE, "tenant_id", self.tenant_id)
 

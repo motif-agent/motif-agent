@@ -53,8 +53,8 @@ def test_a_missing_or_blank_key_names_where_to_give_it(
     [
         ({}, "query: give exactly one of query= or header="),
         ({"query": "k", "header": "X-Key"}, "query: give exactly one of query= or header="),
-        ({"query": " "}, "query: must be a non-empty name"),
-        ({"header": ""}, "header: must be a non-empty name"),
+        ({"query": " "}, "query: must be a non-empty string"),
+        ({"header": ""}, "header: must be a non-empty string"),
         ({"query": "k", "prefix": "Bearer"}, "prefix: give a non-empty prefix only together"),
         ({"header": "Authorization", "prefix": " "}, "prefix: give a non-empty prefix only"),
         ({"query": "k", "max_bytes": 0}, "max_bytes: must be a positive whole number"),

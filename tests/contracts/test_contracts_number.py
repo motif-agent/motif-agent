@@ -3,14 +3,7 @@ from decimal import Decimal, localcontext
 
 import pytest
 
-from motif.agent.contracts.number import (
-    MAX_DIGITS,
-    PRECISION,
-    WINDOW,
-    convert,
-    normalize,
-    search,
-)
+from motif.agent.contracts.number import MAX_DIGITS, PRECISION, WINDOW, convert, normalize, search
 
 
 @pytest.mark.parametrize(

@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.mediation.kernel import Route
 from motif.agent.core.policy.layers import EffectivePolicy, PolicyLayer, combine
 
@@ -52,6 +53,9 @@ class PolicyBundle:
     default_risk: RiskTier = RiskTier.HIGH
     tag: str = ""
 
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "bundle_id", self.bundle_id)
+
     def risk_of(self, route: Route) -> RiskTier:
         for entry in self.route_risks:
             if entry.route == route:
@@ -69,6 +73,10 @@ class RelaxationApproval:
     to_version: int
     bundle_digest: str
     tag: str
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "bundle_id", self.bundle_id)
+        require_nonempty_text(MODULE, "bundle_digest", self.bundle_digest)
 
 
 def is_well_formed(bundle: PolicyBundle) -> bool:

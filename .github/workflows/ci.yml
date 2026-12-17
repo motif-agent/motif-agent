@@ -73,7 +73,7 @@ jobs:
           version: "0.11.32"
           python-version: "3.12"
       - name: Export every locked third-party dependency
-        run: uv export --frozen --all-extras --all-groups --no-emit-workspace --no-emit-package motif-viewer --no-hashes -o requirements-audit.txt
+        run: uv export --frozen --all-extras --all-groups --no-emit-workspace --no-hashes -o requirements-audit.txt
       - name: Check them against known vulnerabilities
         run: >-
           uvx --from 'pip-audit==2.10.1' pip-audit --strict --disable-pip --no-deps

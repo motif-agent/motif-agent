@@ -1,5 +1,7 @@
 import itertools
 
+from motif.agent.core.checks import is_nonempty_text
+
 MODULE = "core/effects/ids.py"
 
 GENERATION_SEPARATOR = "#"
@@ -23,7 +25,7 @@ def effect_id_part(text: str) -> str:
 
 
 def call_effect_prefix(run_key: str) -> str:
-    if not run_key or ":" in run_key:
+    if not is_nonempty_text(run_key) or ":" in run_key:
         raise ValueError(f"{MODULE}: effect_ids: run key must be non-empty without ':'")
     return f"{CALL_EFFECT_PREFIX}{run_key}:"
 
@@ -37,7 +39,7 @@ def call_run_key(effect_id: str) -> str | None:
 
 class EffectIds:
     def __init__(self, run_id: str, label: str, *, run_key: str | None = None) -> None:
-        if not run_id or not label:
+        if not (is_nonempty_text(run_id) and is_nonempty_text(label)):
             raise ValueError(f"{MODULE}: effect_ids: run_id and label must be non-empty")
         key = STABLE_RUN_MARK + effect_id_part(run_id) if run_key is None else run_key
         self._prefix = f"{call_effect_prefix(key)}{effect_id_part(label)}"

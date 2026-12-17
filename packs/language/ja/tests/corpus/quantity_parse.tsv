@@ -1,6 +1,6 @@
-# Golden corpus for ja quantity.parse: input<TAB>reading as the reader returns it today.
+# Golden corpus for ja quantity.parse: input<TAB>reading the reader must return.
 # A reading is value, ~ when inexact, a space and the UCUM unit; "!" means the reader refuses the text.
-# Lines after [known_wrong] are wrong today: input<TAB>current<TAB>correct (a strict xfail).
+# A wrong reading is fixed in the reader, never recorded here.
 
 2.5キログラム	2.5 kg
 3kg	3 kg
@@ -31,6 +31,6 @@
 数百キロメートル	!
 マイナス5メートル	-5 m
 1万平方メートル	10000 m2
-
-[known_wrong]
-二十キログラム余り	!	20~ kg
+二十キログラム余り	20~ kg
+# 余り and あまり
+五キログラムあまり	5~ kg

@@ -25,11 +25,8 @@ from motif.agent.core.runs.run_identity import (
 from motif.agent.sdk.agents.delegation import DELEGATED_RUN_SEPARATOR
 from motif.agent.sdk.errors import RunCapacityExceeded, RunIdActive, SdkError
 from motif.agent.sdk.execution.limits import RuntimeLimits
-from motif.agent.sdk.security.config import (
-    SecurityAssembly,
-    SecurityConfigurationError,
-    SecurityPosture,
-)
+from motif.agent.sdk.security.assembly import SecurityAssembly
+from motif.agent.sdk.security.config import SecurityConfigurationError, SecurityPosture
 
 MODULE = "sdk/execution/runs.py"
 

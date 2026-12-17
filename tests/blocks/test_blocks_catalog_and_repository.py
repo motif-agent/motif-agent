@@ -96,7 +96,7 @@ async def test_json_provider_routes_and_requires_a_response() -> None:
         NotImplementedError, match="tests/bare.py: respond: subclass must implement"
     ):
         await bare.respond({})
-    with pytest.raises(ValueError, match="tests/bare.py: name: must be non-empty"):
+    with pytest.raises(ValueError, match="tests/bare.py: name: must be a non-empty string"):
         Bare("")
 
 
@@ -107,7 +107,9 @@ async def test_model_provider_adapter_decodes_the_request() -> None:
     async with running(provider) as ctx:
         assert await call_model(ctx, provider, ModelRequest("i", [1], {"p": 2})) == {"text": "ok"}
     assert model.requests == [ModelRequest("i", [1], {"p": 2})]
-    with pytest.raises(ValueError, match="blocks/repository/model.py: name: must be non-empty"):
+    with pytest.raises(
+        ValueError, match="blocks/repository/model.py: name: must be a non-empty string"
+    ):
         ModelProvider("", model.complete)
 
 

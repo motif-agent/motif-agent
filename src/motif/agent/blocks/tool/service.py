@@ -3,6 +3,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 from motif.agent.blocks.common import BlockInvalid
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.sdk import Context, NodeKind, Registered, node_spec_of
 
 MODULE = "blocks/tool/service.py"
@@ -46,8 +47,8 @@ def checked_effect_id(module: str, offered: Offered, effect_id: str | None) -> s
         if effect_id is not None:
             raise ValueError(f"{module}: effect_id: is only used with a registered tool")
         return None
-    if effect_id is not None and (not isinstance(effect_id, str) or not effect_id):
-        raise ValueError(f"{module}: effect_id: must be a non-empty string when given")
+    if effect_id is not None:
+        require_nonempty_text(module, "effect_id", effect_id)
     return effect_id
 
 

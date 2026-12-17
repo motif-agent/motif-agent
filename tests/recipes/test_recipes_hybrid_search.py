@@ -16,7 +16,7 @@ from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.mediation.labels import LabelError
 from motif.agent.core.policy.bundle import BundleRejected, BundleRejection
-from motif.agent.core.policy.genesis import StateLogFailed
+from motif.agent.core.policy.genesis import StateAppendFailed
 from motif.agent.core.runs.offload import WorkAbandoned
 from motif.agent.recipes.hybrid_search import (
     SearchFailed,
@@ -31,6 +31,7 @@ from motif.agent.sdk import (
     ToolOutcomeUnconfirmed,
 )
 from recipe_fakes import FAQ, failing_source, fixed_source, slow_source
+from waiting import park, run_ready_tasks
 
 REFUND, SHIPPING, EXCHANGE = FAQ
 TIMEOUT = 60.0
@@ -105,7 +106,7 @@ async def test_a_slow_source_times_out_and_the_rest_still_answers(
         # Why: the timeout passes on the loop clock only after the index has answered, so
         # neither source races the real clock however loaded the machine is.
         skipped += 2 * TIMEOUT
-        await asyncio.sleep(TIMEOUT)
+        await park()
         return {"documents": []}
 
     index, slow = SearchProvider("index", search_index), SearchProvider("slow", stalled)
@@ -124,7 +125,7 @@ async def test_an_unregistered_source_is_a_denial_not_a_partial_result() -> None
 
 
 async def test_cancellation_is_not_swallowed_as_a_source_failure() -> None:
-    slow = slow_source("slow", 5)
+    slow = slow_source("slow")
     index = keyword_search("index", FAQ)
     async with running(slow, index) as ctx:
 
@@ -132,7 +133,7 @@ async def test_cancellation_is_not_swallowed_as_a_source_failure() -> None:
             return await hybrid_search(ctx, "refund", [slow, index])
 
         task = asyncio.create_task(search())
-        await asyncio.sleep(0.01)
+        await run_ready_tasks()
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -237,7 +238,7 @@ async def test_inconsistent_arguments_are_refused_before_any_search(
         ToolOutcomeUnconfirmed("fx", EffectState.UNKNOWN, module="m"),
         WorkAbandoned("abandoned"),
         BundleRejected(BundleRejection.FORGED),
-        StateLogFailed("state log"),
+        StateAppendFailed("state log"),
         UnverifiableValue("value"),
     ],
 )

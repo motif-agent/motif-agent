@@ -7,6 +7,7 @@ from types import MappingProxyType
 from typing import Any, Literal
 
 from motif.agent.bridge.contract import RequestRefused
+from motif.agent.core.checks import require_nonempty_text
 
 MODULE = "bridge/ruleset.py"
 DEFAULT_CLIENT_TYPES = frozenset({"function", "custom"})
@@ -28,9 +29,7 @@ def compile_pattern(pattern: str, where: str, *, module: str = MODULE) -> re.Pat
 
 
 def non_empty(value: str, where: str, *, module: str = MODULE) -> str:
-    if not isinstance(value, str) or not value:
-        raise ValueError(f"{module}: {where}: must be a non-empty string")
-    return value
+    return require_nonempty_text(module, where, value)
 
 
 def _frozen_sets(mapping: Mapping[str, AbstractSet[str]]) -> Mapping[str, AbstractSet[str]]:

@@ -61,7 +61,7 @@ async def test_retrieve_validates_its_arguments_before_searching() -> None:
     index = Index()
     source = index.provider()
     async with running(source) as ctx:
-        with pytest.raises(ValueError, match="query: must not be empty"):
+        with pytest.raises(ValueError, match="query: must be a non-empty string"):
             await retrieve(ctx, "   ", source=source)
         with pytest.raises(ValueError, match="limit: must be at least 1"):
             await retrieve(ctx, "q", source=source, limit=0)
@@ -103,5 +103,7 @@ async def test_retrieve_from_an_unregistered_source_is_denied() -> None:
 
 
 def test_search_provider_needs_a_name() -> None:
-    with pytest.raises(ValueError, match="blocks/repository/search.py: name: must be non-empty"):
+    with pytest.raises(
+        ValueError, match="blocks/repository/search.py: name: must be a non-empty string"
+    ):
         SearchProvider("", Index().search)

@@ -22,7 +22,7 @@ from motif.agent.core.mediation.authorization import (
 from motif.agent.core.mediation.environment import EnvironmentEvidence, EnvironmentVerifier
 from motif.agent.core.mediation.kernel import Kernel, MediationDenied, Operation, OperationKind
 from motif.agent.core.mediation.labels import (
-    Classification,
+    ClassificationLevel,
     DeclassificationGrant,
     Declassifier,
     LabelAuthority,
@@ -45,10 +45,10 @@ from motif.agent.core.policy.holder import PolicyHolder
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.run_identity import (
     MAX_SEQUENCE,
+    AdmittedRun,
     ExternalRunId,
     OpenRuns,
     RunIdentity,
-    RunScope,
     RunSequence,
 )
 from motif.agent.core.signing import HmacVerifier, hmac_tag
@@ -296,7 +296,9 @@ def test_an_unserialisable_declassification_is_a_label_error() -> None:
 
 
 def test_a_declassification_for_a_run_that_is_not_open_is_a_label_error() -> None:
-    declassifier = Declassifier("dc", SecurityLabel(Classification.RESTRICTED), SecurityLabel())
+    declassifier = Declassifier(
+        "dc", SecurityLabel(ClassificationLevel.RESTRICTED), SecurityLabel()
+    )
     authority = LabelAuthority(
         "issuer", HmacVerifier(KEY), {"dc": declassifier}, open_runs=OpenRuns()
     )
@@ -350,7 +352,7 @@ def test_text_shortened_below_one_character_is_empty(limit: int) -> None:
 
 def test_run_state_made_while_another_caller_puts_one_keeps_the_first() -> None:
     identity = SEQUENCE.allocate(ExternalRunId(START, "state-race"))
-    scope = RunScope(identity.key, identity)
+    scope = AdmittedRun(identity.key, identity)
     first: dict[str, str] = {}
 
     def racing() -> dict[str, str]:

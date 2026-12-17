@@ -3,6 +3,7 @@ from typing import Any
 
 from motif.agent.blocks.entity.service import Linked, link_by_master
 from motif.agent.blocks.repository.master import MasterProvider
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/entity/block.py"
@@ -18,10 +19,8 @@ async def link(
     minimum_score: float | None = None,
     parameters: Mapping[str, Any] | None = None,
 ) -> Linked:
-    if not mention.strip():
-        raise ValueError(f"{MODULE}: mention: must not be empty")
-    if not kind.strip():
-        raise ValueError(f"{MODULE}: kind: must not be empty")
+    require_nonempty_text(MODULE, "mention", mention)
+    require_nonempty_text(MODULE, "kind", kind)
     return await link_by_master(
         ctx, master, mention, kind, minimum_score=minimum_score, parameters=parameters or {}
     )

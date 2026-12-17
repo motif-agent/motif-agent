@@ -2,6 +2,7 @@ from typing import Any, ClassVar
 
 from motif.agent.blocks.common import BlockInvalid
 from motif.agent.core import digest
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.sdk import Adapter, OperationKind, json_adapter
 
 type Route = tuple[OperationKind, str, str]
@@ -10,7 +11,7 @@ type Route = tuple[OperationKind, str, str]
 class ResponseInvalid(BlockInvalid): ...
 
 
-def json_copy(value: Any, module: str, target: str) -> Any:
+def response_json(value: Any, module: str, target: str) -> Any:
     try:
         return digest.json_copy(value)
     except (TypeError, ValueError) as error:
@@ -24,8 +25,7 @@ class JsonProvider:
     action: ClassVar[str]
 
     def __post_init__(self) -> None:
-        if not isinstance(self.name, str) or not self.name:
-            raise ValueError(f"{self.module}: name: must be non-empty")
+        require_nonempty_text(self.module, "name", self.name)
 
     @property
     def route(self) -> Route:
@@ -39,5 +39,5 @@ class JsonProvider:
         raise NotImplementedError(f"{self.module}: respond: subclass must implement")
 
     async def answer_as_runtime(self, payload: Any) -> Any:
-        sent = json_copy(payload, self.module, "request")
-        return json_copy(await self.respond(sent), self.module, "response")
+        sent = response_json(payload, self.module, "request")
+        return response_json(await self.respond(sent), self.module, "response")

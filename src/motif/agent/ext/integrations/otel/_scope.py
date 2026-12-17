@@ -26,7 +26,7 @@ _ACTIVE_BRIDGE: ContextVar[ActiveBridge | None] = ContextVar(
 _LIVE_POLICIES: "weakref.WeakValueDictionary[int, ActiveBridge]" = weakref.WeakValueDictionary()
 
 
-def register(active: ActiveBridge) -> None:
+def count_live_policy(active: ActiveBridge) -> None:
     """Count the bridge's body policy while it lives, for spans observed outside any bridge."""
     _LIVE_POLICIES[id(active)] = active
 

@@ -9,7 +9,6 @@ from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution._internals import invocation_of, runtime_of
 from motif.agent.sdk.execution.scopes import InvocationScope, ReleaseLedger
 from motif.agent.sdk.release.verification import is_expired
 
@@ -55,13 +54,13 @@ async def deny(ctx: "Context", target: str, reason: str) -> MediationDenied:
 
 
 def _violation(ctx: "Context", node_id: str) -> str | None:
-    caller = invocation_of(ctx)
-    runtime = runtime_of(ctx)
+    caller = ctx._invocation
+    runtime = ctx._runtime
     if caller.calls_agents is not None and node_id not in caller.calls_agents:
         return AGENT_NOT_DECLARED
-    if node_id in caller.stack and not runtime.allow_agent_cycles:
+    if node_id in caller.stack and not runtime._allow_agent_cycles:
         return AGENT_CYCLE
-    if len(caller.stack) + 1 > runtime.max_agent_depth:
+    if len(caller.stack) + 1 > runtime._max_agent_depth:
         return AGENT_DEPTH_EXCEEDED
     return None
 
@@ -76,22 +75,22 @@ async def enter_agent(
     if reason is not None:
         raise await deny(ctx, f"agent:{node_id}", reason)
     return InvocationScope(
-        stack=(*invocation_of(ctx).stack, node_id),
-        releases=ReleaseLedger(runtime_of(ctx).max_release_records),
+        stack=(*ctx._invocation.stack, node_id),
+        releases=ReleaseLedger(ctx._runtime._max_release_records),
         calls_agents=calls_agents,
         delegates_to=delegates_to,
     )
 
 
 def adopt_receipts(parent: "Context", child: "Context") -> None:
-    scope = invocation_of(child)
+    scope = child._invocation
     subject = scope.last_subject
     if subject is None:
         return
-    destination = invocation_of(parent)
+    destination = parent._invocation
     for shelf in (scope.issued, scope.adopted, scope.stale):
         for receipt in shelf.about(subject):
-            if is_expired(runtime_of(parent), receipt):
+            if is_expired(parent._runtime, receipt):
                 destination.adopted.discard(receipt)
                 destination.stale.add(receipt)
             else:

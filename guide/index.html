@@ -4102,7 +4102,8 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <p>애플리케이션은 <code>pack.permissions()</code>나 <code>pack.permissions("fee.calculate")</code>로 팩의 도구 권한을 줍니다. 팩에 필요한 서드파티 라이브러리는 배포본의 의존성으로 선언하세요. <code>pack list --load</code>는 빠진 라이브러리를 <code>NEEDS EXTRA</code>로 알립니다. 이 저장소의 팩이 따르는 I/O와 층 규칙은 <code>CONTRIBUTING.ko.md</code>에 있습니다.</p>
 
 <h2 id="v-extensions-backends">자기 경계 뒤에서 에이전트 실행하기</h2>
-<p><code>ExecutionBackend</code>는 <code>ExecutionRequest</code>를 실행해 <code>ExecutionResult</code>를 돌려주고, <code>idempotent_run</code>, <code>resumable</code> 같은 <code>capabilities</code>를 밝힙니다. <code>NativeBackend</code>는 등록된 에이전트를 프로세스 안에서 실행합니다. <code>JournaledBackend</code>는 실행 기록을 <code>RunStore</code>(<code>save</code>, <code>load</code>, <code>running</code>)에 저장해 실행을 이어 갈 수 있게 하며, 실험 기능이라 <code>ExperimentalWarning</code>을 냅니다.</p>
+<p><code>ExecutionBackend</code>는 <code>ExecutionRequest</code>를 실행해 <code>ExecutionResult</code>를 돌려주고, <code>idempotent_run</code>, <code>resumable</code> 같은 <code>capabilities</code>를 밝힙니다. <code>NativeBackend</code>는 등록된 에이전트를 프로세스 안에서 실행합니다. <code>JournaledBackend</code>는 실행 기록을 <code>RunStore</code>(<code>save</code>, <code>load</code>, <code>running</code>)에 저장해 실행을 이어 갈 수 있게 합니다. <code>FileRunStore</code>는 실행마다 소유자 전용 파일 하나를 두고 저장할 때마다 디스크에 동기화하며, <code>InMemoryRunStore</code>는 시험용입니다.</p>
+<p>효과가 무엇을 했는지는 효과 저널이 정하고, 실행의 상태와 돌려줄 결과는 실행 저장소가 갖습니다. 실행은 에이전트가 시작하기 전에 저장됩니다. 효과는 먼저 저널에서 결정된 뒤 실행 기록에 복사되므로, 둘 사이에 프로세스가 죽으면 결과 없이 확정된 효과가 남습니다. 이 효과는 이어 갈 때 다시 보내지 않고 실행은 <code>review_required</code>로 끝납니다. 재시작한 뒤 <code>await backend.arecover_interrupted()</code>가 저널을 복구하고 아직 실행 중이던 실행을 중단됨으로 표시하며, <code>await backend.resume(run_id)</code>는 에이전트를 처음부터 다시 실행하되 확정된 효과는 보내지 않고 기록에서 재생합니다.</p>
 
 <h2 id="v-extensions-compatibility">확장의 호환성 지키기</h2>
 <ul>
@@ -4386,7 +4387,8 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <p>Applications grant the pack's tools with <code>pack.permissions()</code> or <code>pack.permissions("fee.calculate")</code>. Declare third-party libraries the pack needs as dependencies of its distribution; <code>pack list --load</code> reports a missing one as <code>NEEDS EXTRA</code>. The packs in this repository follow further rules on I/O and layering, described in <code>CONTRIBUTING.ko.md</code>.</p>
 
 <h2 id="v-extensions-backends">Run agents behind your own boundary</h2>
-<p><code>ExecutionBackend</code> runs an <code>ExecutionRequest</code> and returns an <code>ExecutionResult</code>, and declares <code>capabilities</code> such as <code>idempotent_run</code> and <code>resumable</code>. <code>NativeBackend</code> runs registered agents in the process. <code>JournaledBackend</code> also stores run records in a <code>RunStore</code> (<code>save</code>, <code>load</code>, <code>running</code>) so runs can resume; it is experimental and warns with <code>ExperimentalWarning</code>.</p>
+<p><code>ExecutionBackend</code> runs an <code>ExecutionRequest</code> and returns an <code>ExecutionResult</code>, and declares <code>capabilities</code> such as <code>idempotent_run</code> and <code>resumable</code>. <code>NativeBackend</code> runs registered agents in the process. <code>JournaledBackend</code> also stores run records in a <code>RunStore</code> (<code>save</code>, <code>load</code>, <code>running</code>) so runs can resume. <code>FileRunStore</code> keeps one owner-only file per run and syncs it on every save; <code>InMemoryRunStore</code> is for tests.</p>
+<p>The effect journal decides what an effect did; the run store keeps the run's state and the results to hand back. A run is stored before its agent starts. Each effect is settled in the journal first and then copied into the run record, so a crash between the two leaves a confirmed effect without its result: on resume the effect is not sent again and the run ends <code>review_required</code>. After a restart, <code>await backend.arecover_interrupted()</code> recovers the journal and marks the runs that were still running as interrupted, and <code>await backend.resume(run_id)</code> runs the agent again from the start, replaying confirmed effects from the record instead of sending them.</p>
 
 <h2 id="v-extensions-compatibility">Keep an extension compatible</h2>
 <ul>
@@ -4449,7 +4451,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">await</span> ctx.retry(resource: str, action: str, value: <span class="syntax-symbol">Any</span>, *, effect_id: str) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">EffectOutcome</span></span></code></pre>
 <table><thead><tr><th scope="col">파라미터</th><th scope="col">타입</th><th scope="col">필수 여부 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
 <tr><th scope="row"><code>resource / action</code></th><td><code>str</code></td><td>필수</td><td>등록된 도구 경로 구성 요소(예: <code>"ticket"</code>, <code>"create"</code>).</td></tr>
-<tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>필수</td><td>JSON 페이로드(예: <code>{"ticket_id": "T-42"}</code>). 재시도할 때 최초 경로와 페이로드를 유지합니다.</td></tr>
+<tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>필수</td><td>JSON 페이로드(예: <code>{"ticket_id": "T-42"}</code>). 등록된 도구가 있는 경로에서는 도구 인자를 매개변수 이름으로 담은 dict입니다. 효과를 기록하기 전에 기본값을 채우므로 재시도에서는 기본값을 빼도 되고, 도구 시그니처에 맞지 않는 인자는 <code>SdkError</code>입니다. 재시도할 때 최초 경로와 인자를 유지합니다.</td></tr>
 <tr><th scope="row"><code>effect_id</code></th><td><code>str | None</code></td><td><code>call</code>은 <code>None</code>: 그 경로에 등록된 도구가 선언된 키로 효과를 정하며, 등록된 도구가 없는 경로면 <code>SdkError</code>입니다. <code>retry</code>는 필수.</td><td><code>"ticket-T-42"</code>처럼 업무 작업을 식별하는 고정 키. 직접 만드는 ID는 비울 수 없으며 <code>#</code>와 예약 접두사 <code>r:</code>, <code>g:</code>, <code>c:</code>를 피합니다. 재시도에는 기록된 ID를 사용합니다.</td></tr>
 </tbody></table>
 <p><code>EffectOutcome</code>에는 <code>state</code>, <code>effect_id</code>, 응답 바이트인 <code>result</code>, 원인인 <code>cause</code>가 들어갑니다. 응답을 사용하기 전에 <code>state</code>가 <code>confirmed</code>인지 확인하세요. <code>call</code>에는 새 키가 필요합니다. <code>ctx.call</code>에 이미 기록된 키를 다시 쓰면 <code>EffectRecordExists</code>가, 등록된 도구를 기록된 키로 호출하거나 재시도가 거부되면 <code>EffectIdConflict</code>가 발생합니다. <a href="#effects/recovery">복구 조건</a>을 참고하세요.</p>
@@ -4605,7 +4607,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">await</span> ctx.retry(resource: str, action: str, value: <span class="syntax-symbol">Any</span>, *, effect_id: str) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">EffectOutcome</span></span></code></pre>
 <table><thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Required / default</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>resource / action</code></th><td><code>str</code></td><td>Yes</td><td>Exact components of a registered tool route, e.g. <code>"ticket"</code> and <code>"create"</code>.</td></tr>
-<tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>Yes</td><td>JSON payload, e.g. <code>{"ticket_id": "T-42"}</code>. Keep the same route and payload for retry.</td></tr>
+<tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>Yes</td><td>JSON payload, e.g. <code>{"ticket_id": "T-42"}</code>. For a route with a registered tool it is a dict of the tool's arguments by parameter name: defaults are filled in before the effect is recorded, so a retry may leave them out, and arguments that do not fit the tool's signature raise <code>SdkError</code>. Keep the same route and arguments for retry.</td></tr>
 <tr><th scope="row"><code>effect_id</code></th><td><code>str | None</code></td><td>For <code>call</code>, <code>None</code>: the route’s registered tool names the effect by its declared key, and a route with no registered tool raises <code>SdkError</code>. Required for <code>retry</code>.</td><td>Stable business key such as <code>"ticket-T-42"</code>. Keep it non-empty and avoid <code>#</code> and reserved <code>r:</code>, <code>g:</code> or <code>c:</code> prefixes when creating your own ID. For retry, reuse the recorded ID.</td></tr>
 </tbody></table>
 <p><code>EffectOutcome</code> includes <code>state</code>, <code>effect_id</code>, optional response bytes in <code>result</code> and an optional <code>cause</code>. Check that <code>state</code> is <code>confirmed</code> before consuming the response. <code>call</code> needs a new key. Reusing a recorded key with <code>ctx.call</code> raises <code>EffectRecordExists</code>. Calling a registered tool with a recorded key, or a refused retry, raises <code>EffectIdConflict</code>. See <a href="#effects/recovery">recovery eligibility</a>.</p>
@@ -4712,7 +4714,6 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <table><thead><tr><th scope="col">등급</th><th scope="col">무엇인가</th><th scope="col">누가 의존하나</th><th scope="col">0.x에서 바뀌는 방식</th></tr></thead><tbody>
 <tr><th scope="row">Public</th><td><code>motif.agent.app</code>, <code>motif.agent.sdk</code>, 표준 블록(<code>motif.agent.blocks.*</code>), 계약, 레시피, SDK 브리지, 목록에 있는 <code>ext</code>의 저장·감사·신뢰·통합 모듈</td><td>애플리케이션</td><td>마이너 릴리스에서만, CHANGELOG.md에 대신 쓸 것과 함께</td></tr>
 <tr><th scope="row">Extension</th><td>바깥 구현이 맞추는 프로토콜: 효과 저널, 감사 이벤트, principal과 디렉터리, 정책 번들과 홀더, 서명, 시계, 브리지 transport와 규칙 세트</td><td>이 저장소 밖에서 만든 저널, 감사 싱크, 디렉터리, transport, 검증기</td><td>마이너 릴리스에서만, CHANGELOG.md에 기록. 필수 메서드를 더하는 것도 호환되지 않는 변경</td></tr>
-<tr><th scope="row">Experimental</th><td>쓰면 <code>ExperimentalWarning</code>을 내는 Public 기능. 지금은 <code>JournaledBackend</code> 하나이고, <code>MOTIF_ENV=production</code>에서는 <code>allow_experimental=True</code> 없이 시작하지 않음</td><td>변경을 받아들이는 초기 사용자</td><td>어느 마이너 릴리스에서나 바뀔 수 있음. 경고가 기능 이름을 알림</td></tr>
 <tr><th scope="row">Internal</th><td>그 밖의 모든 모듈과 <code>_</code>로 시작하는 이름이나 인자(예: <code>Runtime</code> 생성자의 <code>_parts</code>)</td><td>이 저장소 밖에서는 없음</td><td>패치를 포함해 어느 릴리스에서나 바뀔 수 있음</td></tr>
 <tr><th scope="row">Deprecated</th><td>아직 동작하면서 대체 이름과 제거될 버전을 담은 <code>DeprecationWarning</code>을 내는 Public·Extension 이름</td><td>옮기기 전의 기존 호출자</td><td>빨라도 다음 마이너 릴리스에서 제거</td></tr>
 </tbody></table>
@@ -4726,12 +4727,11 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <p>이 절차는 0.5.0부터 적용합니다. 0.4.0은 경고 기간 없이 이름을 옮기거나 없앴고, 옮긴 곳은 CHANGELOG에 적었습니다.</p>
 <h2 id="v-stability-one-zero">1.0 전에</h2>
 <p>1.0은 Public·Extension 등급을 1.x 내내 고정합니다. 그러려면 다음이 필요합니다.</p>
-<ul><li>Public 등급에 Experimental 기능이 남아 있지 않거나, 그 기능을 등급 밖으로 옮김</li><li>모든 Extension 프로토콜에 바깥 구현이 돌릴 수 있는 계약 테스트가 있음</li><li>Public 등급을 깨뜨리지 않은 마이너 릴리스가 한 번 이상 있었음</li><li>저장 형식을 그 릴리스 사이에서 읽을 수 있음</li></ul>
+<ul><li>모든 Extension 프로토콜에 바깥 구현이 돌릴 수 있는 계약 테스트가 있음</li><li>Public 등급을 깨뜨리지 않은 마이너 릴리스가 한 번 이상 있었음</li><li>저장 형식을 그 릴리스 사이에서 읽을 수 있음</li></ul>
 </template><template data-language="en"><h1>API stability and versions</h1><p class="lead">Every module under <code>motif.agent</code> belongs to one tier. The tier says who may depend on it and how a change to it is released. <code>src/motif/agent/_surface.py</code> assigns the tiers, and <code>tests/project/test_project_public_surface.py</code> fixes the names and parameters of every Public and Extension module in <code>tests/project/public_surface.json</code>; the pack API is fixed the same way in <code>packs/_shared/tests/public_surface.json</code>.</p>
 <table><thead><tr><th scope="col">Tier</th><th scope="col">What it is</th><th scope="col">Who depends on it</th><th scope="col">How it changes in 0.x</th></tr></thead><tbody>
 <tr><th scope="row">Public</th><td><code>motif.agent.app</code>, <code>motif.agent.sdk</code>, the standard blocks (<code>motif.agent.blocks.*</code>), contracts, recipes, the SDK bridges and the listed <code>ext</code> storage, audit, trust and integration modules</td><td>applications</td><td>only in a minor release, listed in CHANGELOG.md with what to use instead</td></tr>
 <tr><th scope="row">Extension</th><td>the protocols an outside implementation is written against: effect journals, audit events, principals and directories, policy bundles and holders, signing, clocks, bridge transports and rule sets</td><td>journals, audit sinks, directories, transports and verifiers written outside this repository</td><td>only in a minor release, listed in CHANGELOG.md; a new required method is a breaking change</td></tr>
-<tr><th scope="row">Experimental</th><td>a Public feature that emits <code>ExperimentalWarning</code> when used: today <code>JournaledBackend</code>, which also refuses to start under <code>MOTIF_ENV=production</code> unless <code>allow_experimental=True</code></td><td>early adopters who accept change</td><td>may change in any minor release; the warning names the feature</td></tr>
 <tr><th scope="row">Internal</th><td>every other module, and any name or parameter that starts with <code>_</code>, such as the <code>Runtime</code> constructor's <code>_parts</code></td><td>nothing outside this repository</td><td>may change in any release, including a patch</td></tr>
 <tr><th scope="row">Deprecated</th><td>a Public or Extension name that still works and emits <code>DeprecationWarning</code> naming its replacement and the release that removes it</td><td>existing callers, until they move</td><td>removed no earlier than the next minor release</td></tr>
 </tbody></table>
@@ -4745,7 +4745,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <p>These steps apply from 0.5.0. 0.4.0 moved and removed names without a warning period; its CHANGELOG lists where each one went.</p>
 <h2 id="v-stability-one-zero">Before 1.0</h2>
 <p>1.0 fixes the Public and Extension tiers for the whole 1.x series. It needs:</p>
-<ul><li>no Experimental feature left in the Public tier, or the feature moved out of it</li><li>every Extension protocol with a contract test that an outside implementation can run</li><li>a full minor release with no breaking change to the Public tier</li><li>stored formats readable across that release</li></ul>
+<ul><li>every Extension protocol with a contract test that an outside implementation can run</li><li>a full minor release with no breaking change to the Public tier</li><li>stored formats readable across that release</li></ul>
 </template></section>
 <section class="view" id="v-blocks" data-nav="blocks"><article class="doc notranslate"></article><template data-language="ko"><h1>표준 블록과 레시피</h1><p class="lead">개별 단계는 재사용 가능한 블록으로 조합합니다. 근거 기반 답변, 문서 추출, 슬롯 채우기처럼 정형화된 흐름에는 레시피를 사용할 수 있습니다. 결과 송출은 에이전트가 결정 요청을 맡습니다.</p>
 <h2 id="v-blocks-usage">조합 수준 선택하기</h2>
@@ -5786,7 +5786,7 @@ reason: <span class="syntax-reason">failed:answer.present</span>
 diagnostic: answer.present_failed
 run_id: r2
 view the run: motif-agent trace --audit audit.jsonl --run r2
-cli/commands.py: run: answer (run r2): the release decision is block</code></pre>
+cli/run.py: run: answer (run r2): the release decision is block</code></pre>
 
 <h2 id="v-cli-check">motif-agent check</h2>
 <p><code>check</code>는 <code>runtime.security_report()</code>를 읽고 꺼져 있거나 선언되지 않은 보호 항목을 모두 출력합니다. 시작할 때나 CI에서 실행해 개발용 런타임이 운영 환경에 올라가지 않게 막으세요.</p>
@@ -5888,7 +5888,7 @@ reason: <span class="syntax-reason">failed:answer.present</span>
 diagnostic: answer.present_failed
 run_id: r2
 view the run: motif-agent trace --audit audit.jsonl --run r2
-cli/commands.py: run: answer (run r2): the release decision is block</code></pre>
+cli/run.py: run: answer (run r2): the release decision is block</code></pre>
 
 <h2 id="v-cli-check">motif-agent check</h2>
 <p><code>check</code> reads <code>runtime.security_report()</code> and prints every protection that is disabled or not declared. Use it at startup or in CI to stop a development runtime from reaching production.</p>
@@ -5995,7 +5995,7 @@ cli/commands.py: run: answer (run r2): the release decision is block</code></pre
 <tr><th scope="row"><code>ToolOutcomeUnconfirmed</code></th><td>등록된 도구가 <code>confirmed</code>가 아닌 상태로 끝났습니다.</td><td><code>retry_safe</code>이면 같은 효과 ID로 <code>ctx.retry</code>를 부르세요. 아니면 외부 시스템과 맞춰 보세요. <code>unknown</code>은 조회나 사람이 필요합니다.</td></tr>
 <tr><th scope="row"><code>EffectIdConflict</code></th><td>저널에 이미 있는 효과 ID로 등록된 도구를 불렀거나 재시도가 거부되었습니다.</td><td><code>state</code>를 읽으세요. <code>confirmed</code> 효과는 이미 일어났으니 다시 내지 마세요.</td></tr>
 <tr><th scope="row"><code>EffectRecordExists</code></th><td><code>ctx.call</code>에 저널에 이미 있는 효과 ID를 줬습니다.</td><td>같은 작업이면 <code>ctx.retry</code>를, 새 작업이면 새 효과 ID를 쓰세요.</td></tr>
-<tr><th scope="row"><code>RetryNotSafe</code></th><td><code>ctx.retry</code>가 기록을 찾지 못했거나, 경로나 페이로드가 다르거나, 다시 시도하기에 안전하지 않은 상태입니다.</td><td><code>failed</code>, 또는 멱등 키가 있는 <code>unknown</code>만 원래 페이로드로 다시 시도하세요.</td></tr>
+<tr><th scope="row"><code>RetryNotSafe</code></th><td><code>ctx.retry</code>가 기록을 찾지 못했거나, 경로나 페이로드가 다르거나, 다시 시도하기에 안전하지 않은 상태입니다. <code>refusal</code>(<code>RetryRefusal</code>)이 그중 무엇인지 알려 줍니다: <code>no_record</code>, <code>intent_changed</code>, <code>state</code>, <code>in_flight</code>.</td><td><code>failed</code>, 또는 멱등 키가 있는 <code>unknown</code>만 원래 페이로드로 다시 시도하세요.</td></tr>
 <tr><th scope="row"><code>JournalUnavailable</code></th><td>저널을 읽거나 쓰지 못했습니다.</td><td>저장소를 확인하세요. <code>retry_safe</code>는 호출이 디스패치되지 않았을 때만 <code>True</code>입니다.</td></tr>
 <tr><th scope="row"><code>AuditWriteFailed</code></th><td>닫힌 쪽으로 실패하는 감사 싱크가 이벤트를 기록하지 못했습니다. SECURE 싱크는 닫힌 쪽으로 실패합니다.</td><td>싱크 저장소를 확인하세요. 도구가 관련되어 있으면 다시 시도하기 전에 저널 상태를 읽으세요.</td></tr>
 </tbody></table>
@@ -6091,7 +6091,7 @@ PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
 <tr><th scope="row"><code>ToolOutcomeUnconfirmed</code></th><td>A registered tool ended in a state other than <code>confirmed</code>.</td><td>If <code>retry_safe</code>, retry with <code>ctx.retry</code> and the same effect ID. Otherwise reconcile with the outside system; <code>unknown</code> needs a lookup or a person.</td></tr>
 <tr><th scope="row"><code>EffectIdConflict</code></th><td>A registered tool was called with an effect ID the journal already holds, or a retry was refused.</td><td>Read <code>state</code>. A <code>confirmed</code> effect already happened; do not issue it again.</td></tr>
 <tr><th scope="row"><code>EffectRecordExists</code></th><td><code>ctx.call</code> was given an effect ID the journal already holds.</td><td>Use <code>ctx.retry</code> for the same operation, or a new effect ID for a new one.</td></tr>
-<tr><th scope="row"><code>RetryNotSafe</code></th><td><code>ctx.retry</code> found no record, a different route or payload, or a state that is not safe to retry.</td><td>Retry only <code>failed</code>, or <code>unknown</code> with an idempotency key, with the original payload.</td></tr>
+<tr><th scope="row"><code>RetryNotSafe</code></th><td><code>ctx.retry</code> found no record, a different route or payload, or a state that is not safe to retry. <code>refusal</code> (<code>RetryRefusal</code>) says which: <code>no_record</code>, <code>intent_changed</code>, <code>state</code> or <code>in_flight</code>.</td><td>Retry only <code>failed</code>, or <code>unknown</code> with an idempotency key, with the original payload.</td></tr>
 <tr><th scope="row"><code>JournalUnavailable</code></th><td>The journal could not be read or written.</td><td>Check storage. Its <code>retry_safe</code> is <code>True</code> only when the call had not been dispatched.</td></tr>
 <tr><th scope="row"><code>AuditWriteFailed</code></th><td>A fail-closed audit sink did not record an event. SECURE sinks are fail-closed.</td><td>Check sink storage. If a tool was involved, read its journal state before retrying.</td></tr>
 </tbody></table>
@@ -6177,7 +6177,8 @@ PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
 <tr><th scope="row">파일</th><td>감사 로그, span 파일, 저널, 원장, 상태 로그, 앵커, 녹화는 호출자가 소유한 일반 파일에만 쓰고 심볼릭 링크를 따라가지 않습니다.</td><td>경로가 실제 파일을 가리키게 하고 서비스를 파일 소유자로 실행하세요.</td></tr>
 <tr><th scope="row">OpenTelemetry</th><td><code>OtelBridge</code>는 <code>capture_bodies=True</code>가 아니면 인자, 결과, 본문을 기록하지 않고, 켜도 자격 증명으로 보이는 이름의 값을 가립니다.</td><td>데이터를 저장해도 되는 곳에서만 켜세요.</td></tr>
 <tr><th scope="row">명령줄</th><td><code>run --json</code>은 <code>--agent</code>와 <code>--input</code>을 거부합니다. NaN이나 Infinity가 든 결과는 종료 코드 1입니다. <code>motif-viewer</code> 없이 앱을 불러오는 명령은 종료 코드 2입니다.</td><td><a href="#cli/exit">종료 코드</a>를 보세요.</td></tr>
-<tr><th scope="row">실험 백엔드</th><td><code>JournaledBackend</code>는 <code>ExperimentalWarning</code>을 내고 <code>MOTIF_ENV=production</code>에서 시작하지 않습니다.</td><td>위험을 받아들이면 <code>allow_experimental=True</code>를 주세요.</td></tr>
+<tr><th scope="row">저널 백엔드</th><td><code>recover_interrupted</code>가 없어졌고, 실행 기록을 <code>FileRunStore</code>로 디스크에 둘 수 있습니다.</td><td><code>await backend.arecover_interrupted()</code>를 부르세요.</td></tr>
+<tr><th scope="row">Runtime</th><td><code>effects</code>, <code>gate</code> 같은 부품 속성과 실행 내부 메서드는 내부용입니다. HTTP 제공자는 런타임을 만들 때 넘깁니다.</td><td><code>App</code>이나 변경 기록이 적은 멤버를 쓰고, <code>Runtime.local</code>에 <code>providers=</code>를 주세요.</td></tr>
 <tr><th scope="row">팩</th><td>여러 숫자·날짜·기간·수량 읽기가 전에 잘못 읽던 입력(어림 기간, 섞인 상대 날짜 등)을 거부합니다.</td><td>변경 기록에 적힌 팩에서 <code>ValueError</code>나 <code>None</code>을 처리하세요.</td></tr>
 </tbody></table>
 
@@ -6241,7 +6242,8 @@ PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
 <tr><th scope="row">Files</th><td>Audit logs, span files, journals, ledgers, state logs, anchors and recordings are written only as regular files owned by the caller, never through a symbolic link.</td><td>Point paths at real files and run the service as the file owner.</td></tr>
 <tr><th scope="row">OpenTelemetry</th><td><code>OtelBridge</code> does not record arguments, results or bodies unless <code>capture_bodies=True</code>, and then masks values under credential-like names.</td><td>Turn capture on only where the data may be stored.</td></tr>
 <tr><th scope="row">Command line</th><td><code>run --json</code> refuses <code>--agent</code> and <code>--input</code>. A result with NaN or Infinity exits with 1. Commands that load an app without <code>motif-viewer</code> exit with 2.</td><td>See <a href="#cli/exit">exit codes</a>.</td></tr>
-<tr><th scope="row">Experimental backend</th><td><code>JournaledBackend</code> warns with <code>ExperimentalWarning</code> and refuses to start under <code>MOTIF_ENV=production</code>.</td><td>Pass <code>allow_experimental=True</code> if you accept the risk.</td></tr>
+<tr><th scope="row">Journaled backend</th><td><code>recover_interrupted</code> is gone, and run records can live on disk in <code>FileRunStore</code>.</td><td>Call <code>await backend.arecover_interrupted()</code>.</td></tr>
+<tr><th scope="row">Runtime</th><td>Component attributes such as <code>effects</code> and <code>gate</code> and run-internal methods are internal. HTTP providers are passed when the runtime is built.</td><td>Use <code>App</code> or the members the change log lists, and pass <code>providers=</code> to <code>Runtime.local</code>.</td></tr>
 <tr><th scope="row">Packs</th><td>Several number, date, period and quantity readers refuse input they used to misread, such as approximate periods and mixed relative dates.</td><td>Handle <code>ValueError</code> or <code>None</code> where the change log lists the pack.</td></tr>
 </tbody></table>
 

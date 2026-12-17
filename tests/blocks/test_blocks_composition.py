@@ -24,10 +24,7 @@ from motif.agent.blocks.calculate import CalculationVerifier, calculate
 from motif.agent.blocks.chunk import chunk
 from motif.agent.blocks.clarify import Slot, clarify
 from motif.agent.blocks.date import DateVerifier
-from motif.agent.blocks.document import (
-    ParseRequest,
-    ParserProvider,
-)
+from motif.agent.blocks.document import ParseRequest, ParserProvider
 from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier, extract
 from motif.agent.blocks.generate import CitationVerifier, generate
 from motif.agent.blocks.guardrail import LengthCheck, guardrail
@@ -37,12 +34,10 @@ from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
 from motif.agent.blocks.rerank import RerankProvider, rerank
 from motif.agent.blocks.retrieve import retrieve
-from motif.agent.blocks.sql import (
-    SqlPolicy,
-    SqlPolicyVerifier,
-)
+from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
 from motif.agent.blocks.state import DialogueState
 from motif.agent.sdk import NodeKind, ReleaseDecision, Runtime, Verdict, agent, node_spec_of
+from waiting import park
 
 PAGES = [
     "환불 규정\n\n결제 후 7일 이내에는 전액 환불됩니다. 7일이 지나면 수수료 10%를 뺍니다.",
@@ -291,7 +286,7 @@ async def test_a_cancelled_model_call_leaves_the_run_usable() -> None:
 
     async def slow(request: ModelRequest) -> Mapping[str, Any]:
         started.set()
-        await asyncio.sleep(10)
+        await park()
         return {"text": None}
 
     writer = ModelProvider("writer", slow)
@@ -314,7 +309,7 @@ async def test_blocks_run_concurrently_in_one_run_and_across_runs() -> None:
         nonlocal in_flight, peak
         in_flight += 1
         peak = max(peak, in_flight)
-        await asyncio.sleep(0.01)
+        await asyncio.sleep(0)
         in_flight -= 1
         return {"documents": [{"id": request.query, "text": request.query}]}
 

@@ -25,7 +25,7 @@ from motif.agent.core.assurance.receipt import (
     signed_receipt_bytes,
     signed_set_bytes,
 )
-from motif.agent.core.checks import require_count
+from motif.agent.core.checks import require_count, require_nonempty_text
 from motif.agent.core.digest import Snapshot
 from motif.agent.core.mediation.labels import (
     DeclassificationGrant,
@@ -66,6 +66,8 @@ class ReceiptIssuer:
         evidence_blind: frozenset[tuple[str, str, str]] | None = None,
     ) -> None:
         require_count(MODULE, "max_diagnostic_entries", max_diagnostic_entries, at_least=1)
+        require_nonempty_text(MODULE, "issuer_id", issuer_id)
+        require_nonempty_text(MODULE, "policy_version", policy_version)
         self._issuer_id = issuer_id
         self._signer = signer
         self._ledger = ledger
@@ -174,7 +176,7 @@ class ReceiptIssuer:
 
 class LabelIssuer:
     def __init__(self, issuer_id: str, signer: Signer, authority: LabelAuthority) -> None:
-        self._issuer_id = issuer_id
+        self._issuer_id = require_nonempty_text(MODULE, "issuer_id", issuer_id)
         self._signer = signer
         self._authority = authority
 

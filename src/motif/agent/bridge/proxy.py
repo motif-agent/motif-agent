@@ -17,9 +17,10 @@ from motif.agent.bridge.contract import (
     header_text,
 )
 from motif.agent.bridge.transport import MediatedHttp, bare_origin
-from motif.agent.core.checks import require_count
+from motif.agent.core.checks import require_count, require_nonempty_text
 from motif.agent.core.effects.outcome import MediatedContext
 from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.sdk.errors import install_hint
 
 MODULE = "bridge/proxy.py"
 LOOPBACK = "127.0.0.1"
@@ -54,7 +55,7 @@ HOP_BY_HOP = frozenset(
 NOT_FORWARDED = HOP_BY_HOP | {TOKEN_HEADER, "authorization", "accept-encoding"}
 NOT_RETURNED = HOP_BY_HOP | {"content-encoding"}
 
-INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[claude-agent-sdk]'"
+INSTALL_HINT = install_hint("claude-agent-sdk")
 Headers = list[tuple[str, str]]
 
 try:
@@ -67,6 +68,10 @@ except ImportError as error:
 class ProxyEndpoint:
     base_url: str
     token: str = field(repr=False)
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "base_url", self.base_url)
+        require_nonempty_text(MODULE, "token", self.token)
 
     @property
     def environment(self) -> dict[str, str]:
@@ -458,8 +463,7 @@ async def model_proxy(
     read_timeout: float = DEFAULT_READ_TIMEOUT,
     max_connections: int = DEFAULT_MAX_CONNECTIONS,
 ) -> AsyncIterator[ProxyEndpoint]:
-    if not api_key:
-        raise ValueError(f"{MODULE}: api_key: must be non-empty")
+    require_nonempty_text(MODULE, "api_key", api_key)
     if read_timeout <= 0:
         raise ValueError(f"{MODULE}: read_timeout: must be positive")
     require_count(MODULE, "max_connections", max_connections, at_least=1)

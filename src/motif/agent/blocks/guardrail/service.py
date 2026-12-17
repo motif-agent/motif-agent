@@ -3,14 +3,9 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Literal, get_args
 
-from motif.agent.blocks.common import (
-    BlockInvalid,
-    Rules,
-    compiled_rules,
-    is_name,
-    selected_strings,
-)
+from motif.agent.blocks.common import BlockInvalid, Rules, compiled_rules, selected_strings
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, object_schema
+from motif.agent.core.checks import is_nonempty_text, require_nonempty_text
 from motif.agent.core.digest import strict_json
 from motif.agent.core.mediation.kernel import Operation, OperationKind, PayloadGuard
 from motif.agent.core.values import json_value
@@ -68,11 +63,6 @@ Ask = Callable[[ModelProvider, ModelRequest], Awaitable[Mapping[str, Any]]]
 GuardrailCheck = Callable[[Any, Stage, Ask], Awaitable[GuardrailFinding | None]]
 
 
-def require_name(target: str, value: object) -> None:
-    if not is_name(value):
-        raise ValueError(f"{MODULE}: {target}: must be a non-empty string")
-
-
 def require_withholding(decision: GuardrailDecision) -> None:
     if not isinstance(decision, GuardrailDecision) or decision is GuardrailDecision.ALLOW:
         raise ValueError(f"{MODULE}: decision: must be block, revise or review")
@@ -86,7 +76,7 @@ class LengthCheck:
     deterministic = True
 
     def __post_init__(self) -> None:
-        require_name("check_id", self.check_id)
+        require_nonempty_text(MODULE, "check_id", self.check_id)
         if not 0 <= self.minimum <= self.maximum or self.maximum < 1:
             raise ValueError(
                 f"{MODULE}: LengthCheck: needs 0 <= minimum <= maximum and maximum >= 1"
@@ -112,8 +102,8 @@ class PatternCheck:
     deterministic = True
 
     def __post_init__(self) -> None:
-        require_name("check_id", self.check_id)
-        require_name("reason_code", self.reason_code)
+        require_nonempty_text(MODULE, "check_id", self.check_id)
+        require_nonempty_text(MODULE, "reason_code", self.reason_code)
         require_withholding(self.decision)
         rules = compiled_rules(MODULE, "patterns", self.patterns)
         if not rules:
@@ -141,7 +131,7 @@ def judged_finding(check_id: str, response: Mapping[str, Any]) -> GuardrailFindi
             f"{MODULE}: decision: judge answered outside allow, revise, review and block"
         ) from error
     reason_code = response.get("reason_code")
-    if not is_name(reason_code):
+    if not is_nonempty_text(reason_code):
         raise GuardrailInvalid(f"{MODULE}: reason_code: judge must answer a non-empty string")
     if decision is GuardrailDecision.ALLOW:
         return None
@@ -155,7 +145,7 @@ class ModelCheck:
     prompt: str | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
-        require_name("check_id", self.check_id)
+        require_nonempty_text(MODULE, "check_id", self.check_id)
 
     async def __call__(self, subject: Any, stage: Stage, ask: Ask) -> GuardrailFinding | None:
         request = ModelRequest(self.prompt or JUDGE_PROMPT, subject, {"stage": stage}, JUDGE_SCHEMA)

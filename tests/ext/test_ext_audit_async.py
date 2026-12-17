@@ -16,11 +16,7 @@ from motif.agent.core.effects.journal import EffectMeta
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.authorization import ApprovalLedger, ApprovalRequirements, approved
-from motif.agent.core.mediation.kernel import (
-    DeniedBeforeDispatch,
-    Operation,
-    OperationKind,
-)
+from motif.agent.core.mediation.kernel import DeniedBeforeDispatch, Operation, OperationKind
 from motif.agent.core.runs import forking
 from motif.agent.ext.audit.asynchronous import (
     AsyncJsonlAuditSink,
@@ -50,6 +46,7 @@ from motif.agent.sdk import (
 from motif.agent.sdk.audit.emitter import AUDIT_UNAVAILABLE, AuditEmitter
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from waiting import run_ready_tasks, until
 
 TOOL_CALLS: list[int] = []
 
@@ -139,15 +136,8 @@ class LoopWitnessSink:
             self.events.append(event)
 
 
-async def settle(condition: Any, timeout: float = 5.0) -> None:
-    deadline = time.monotonic() + timeout
-    while not condition():
-        assert time.monotonic() < deadline
-        await asyncio.sleep(0.005)
-
-
 def fail_closed(runtime: Runtime) -> Runtime:
-    runtime.audit._fail_closed = True
+    runtime._audit._fail_closed = True
     return runtime
 
 
@@ -257,7 +247,7 @@ async def test_a_dead_writer_does_not_stop_a_development_posture_run() -> None:
     async with runtime.run("run-1") as ctx:
         await ctx.call("bench", "read", {"n": 1}, effect_id="e1")
     assert TOOL_CALLS == [1]
-    assert runtime.audit.write_failures > 0
+    assert runtime._audit.write_failures > 0
 
 
 def normalized(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -505,10 +495,10 @@ async def test_recovery_records_its_transitions_through_an_async_sink() -> None:
     inner = RecordingInner()
     sink = ThreadedAuditSink(inner)
     runtime = Runtime.development(registered=[bench_tool], audit=sink)
-    journal = runtime.effects.journal
+    journal = runtime._effects.journal
     meta = EffectMeta((OperationKind.TOOL_CALL, "bench", "read"), "digest", RecoveryMode.NONE)
     journal.begin("stale", meta)
-    assert await runtime.effects.arecover() == {"stale": EffectState.ABANDONED}
+    assert await runtime._effects.arecover() == {"stale": EffectState.ABANDONED}
     await sink.aclose()
     [recorded] = [e for e in inner.events if e.event_type is AuditEventType.EFFECT_TRANSITIONED]
     assert recorded.decision == "abandoned"
@@ -519,7 +509,7 @@ async def test_cancelling_the_caller_does_not_cancel_a_write_already_handed_over
     inner.gate.clear()
     sink = ThreadedAuditSink(inner)
     caller = asyncio.create_task(sink.append(event(1)))
-    await settle(inner.entered.is_set)
+    await until(inner.entered.is_set)
     caller.cancel()
     with pytest.raises(asyncio.CancelledError):
         await caller
@@ -534,9 +524,9 @@ async def test_close_drains_everything_already_queued_then_refuses_new_writes() 
     inner.gate.clear()
     sink = ThreadedAuditSink(inner)
     writers = [asyncio.create_task(sink.append(event(n))) for n in range(5)]
-    await settle(lambda: sink.pending == 5)
+    await until(lambda: sink.pending == 5)
     closing = asyncio.create_task(sink.aclose())
-    await settle(lambda: sink.closed)
+    await until(lambda: sink.closed)
     with pytest.raises(AuditUnavailable, match="closed"):
         await sink.append(event(99))
     inner.gate.set()
@@ -553,8 +543,8 @@ async def test_a_full_queue_makes_the_caller_wait_and_never_drops_an_event() -> 
     inner.gate.clear()
     sink = ThreadedAuditSink(inner, max_pending=2)
     writers = [asyncio.create_task(sink.append(event(n))) for n in range(6)]
-    await settle(lambda: sink.pending == 2)
-    await asyncio.sleep(0.05)
+    await until(lambda: sink.pending == 2)
+    await run_ready_tasks()
     assert sink.pending == 2
     assert not any(w.done() for w in writers)
     inner.gate.set()
@@ -568,9 +558,9 @@ async def test_a_waiting_caller_that_is_cancelled_leaves_no_event_behind() -> No
     inner.gate.clear()
     sink = ThreadedAuditSink(inner, max_pending=1)
     first = asyncio.create_task(sink.append(event(1)))
-    await settle(inner.entered.is_set)
+    await until(inner.entered.is_set)
     second = asyncio.create_task(sink.append(event(2)))
-    await asyncio.sleep(0.02)
+    await run_ready_tasks()
     second.cancel()
     with pytest.raises(asyncio.CancelledError):
         await second
@@ -610,7 +600,7 @@ async def test_a_dead_writer_fails_every_waiting_write_and_all_later_ones() -> N
     inner.die_on = {1}
     sink = ThreadedAuditSink(inner)
     writers = [asyncio.create_task(sink.append(event(n))) for n in (1, 2, 3)]
-    await settle(lambda: sink.pending == 3)
+    await until(lambda: sink.pending == 3)
     inner.gate.set()
     outcomes = await asyncio.gather(*writers, return_exceptions=True)
     assert all(isinstance(o, AuditUnavailable) for o in outcomes)
@@ -648,7 +638,7 @@ async def test_an_async_guard_can_deny_dispatch() -> None:
         return reasons[0]
 
     runtime = Runtime.development(registered=[bench_tool])
-    runtime.kernel.add_execution_guard(guard)
+    runtime._kernel.add_execution_guard(guard)
     async with runtime.run("run-1") as ctx:
         allowed = await ctx.call("bench", "read", {"n": 1}, effect_id="e1")
         reasons[0] = "blocked_async"
@@ -768,7 +758,7 @@ async def test_writes_pending_at_a_fork_are_written_once_by_the_parent_only(
     first = asyncio.create_task(sink.append(event(1)))
     second = asyncio.create_task(sink.append(event(2)))
     await asyncio.to_thread(inner.entered.wait, 5)
-    await settle(lambda: sink.pending == 2)
+    await until(lambda: sink.pending == 2)
     orphans = tuple(sink._pending)
     slots = orphans[0].slots
 

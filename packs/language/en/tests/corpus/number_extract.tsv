@@ -1,7 +1,6 @@
-# Golden corpus for en number.extract: input<TAB>readings as the reader returns them today.
+# Golden corpus for en number.extract: input<TAB>readings the reader must return.
 # A reading is value, ~ when inexact, and @start:end of its span; readings are joined by "; ", "-" is none.
-# Lines after [known_wrong] are wrong today: input<TAB>current<TAB>correct. The current column guards
-# against regressions; the correct column is a strict xfail, so a fix must move the line up deliberately.
+# A wrong reading is fixed in the reader, never recorded here.
 
 # ordinary counts
 Thirty people attended the meeting.	30@0:6
@@ -80,9 +79,12 @@ a hundred thousand people.	100000@0:18
 several thousand dollars.	-
 Several hundred thousand people.	-
 nine hundred ninety-nine.	999@0:24
-
-[known_wrong]
-twenty-odd people.	20@0:6	20~@0:6
-1,000-odd people.	1000@0:5	1000~@0:5
-some 300 people came.	300@5:8	300~@5:8
-a dozen eggs.	-	12@0:7
+twenty-odd people.	20~@0:6
+1,000-odd people.	1000~@0:5
+some 300 people came.	300~@5:8
+a dozen eggs.	12@0:7
+# dozen, -odd and some
+two dozen eggs.	24@0:9
+dozens of eggs.	-
+some one came.	-
+forty-odd years.	40~@0:5

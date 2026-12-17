@@ -1,6 +1,6 @@
 import asyncio
 import json
-import time
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -20,6 +20,7 @@ from motif.agent.sdk.audit.emitter import (
     AuditWriteFailed,
 )
 
+STALL_LIMIT_SECONDS = 5.0
 TOOL_PERMISSION = Permission("documents", "search")
 CITED = frozenset({"answer.cited"})
 RUN_SEQUENCE = [
@@ -126,7 +127,7 @@ async def test_a_secure_run_records_every_step_in_order_through_an_async_sink(
     assert shapes == [("policy.changed", "policy", None), *RUN_SEQUENCE]
     identities = {r["attributes"].get(RUN_IDENTITY_ATTRIBUTE) for r in lines[1:]}
     assert len(identities) == 1 and None not in identities
-    assert harness.app.runtime.audit.write_failures == 0
+    assert harness.app.runtime._audit.write_failures == 0
 
 
 async def test_a_failed_release_record_blocks_the_release_as_audit_unavailable(
@@ -139,7 +140,7 @@ async def test_a_failed_release_record_blocks_the_release_as_audit_unavailable(
     assert result.reason == AUDIT_UNAVAILABLE
     assert result.content is None
     assert "release.decided" not in [shape[0] for shape in log.shapes()]
-    assert harness.app.runtime.audit.write_failures == 1
+    assert harness.app.runtime._audit.write_failures == 1
     log.before = lambda event: None
     assert (await harness.run("again")).decision is ReleaseDecision.RELEASE
     await sink.aclose()
@@ -229,15 +230,18 @@ async def test_a_dead_writer_thread_refuses_later_runs_before_any_tool_runs(
 async def test_a_write_past_the_timeout_never_releases(tmp_path: Path) -> None:
     harness, log, sink = faulty(tmp_path, write_timeout=0.05)
 
+    stalled = threading.Event()
+
     def stall(event: AuditEvent) -> None:
         if str(event.event_type) == "release.decided":
-            time.sleep(0.4)
+            stalled.wait(STALL_LIMIT_SECONDS)
 
     log.before = stall
     with pytest.raises(AuditWriteFailed):
         await harness.run("hi")
-    assert harness.app.runtime.audit.write_failures >= 1
+    assert harness.app.runtime._audit.write_failures >= 1
     assert len(harness.app.runtime.suspended_runs()) == 1
+    stalled.set()
     await sink.aclose()
 
 
@@ -273,4 +277,4 @@ async def test_fifty_concurrent_runs_lose_nothing_and_keep_each_run_in_order(
         assert shapes == RUN_SEQUENCE
         assert len({r["attributes"][RUN_IDENTITY_ATTRIBUTE] for r in records}) == 1
     assert len({r["event_id"] for r in lines}) == len(lines)
-    assert harness.app.runtime.audit.write_failures == 0
+    assert harness.app.runtime._audit.write_failures == 0

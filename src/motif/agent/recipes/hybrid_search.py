@@ -10,7 +10,7 @@ from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.rerank import MAX_DOCUMENTS, RerankProvider, rerank
 from motif.agent.blocks.rerank.service import valid_documents
 from motif.agent.blocks.retrieve import retrieve
-from motif.agent.core.checks import is_count, require_count
+from motif.agent.core.checks import is_count, require_count, require_nonempty_text
 from motif.agent.sdk import Context, SdkError, block
 
 __all__ = ["SearchFailed", "SearchResults", "SourceFailure", "hybrid_search"]
@@ -53,7 +53,7 @@ class SearchFailed(SdkError):
         self.failures = failures
 
 
-def is_number(value: object) -> bool:
+def is_finite_number(value: object) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
 
 
@@ -64,7 +64,9 @@ def require_sources(sources: Sequence[SearchProvider], weights: Sequence[float] 
         raise ValueError(f"{MODULE}: sources: names must be unique")
     if weights is not None and len(weights) != len(sources):
         raise ValueError(f"{MODULE}: weights: give one weight per source")
-    if weights is not None and not all(is_number(weight) and weight >= 0 for weight in weights):
+    if weights is not None and not all(
+        is_finite_number(weight) and weight >= 0 for weight in weights
+    ):
         raise ValueError(f"{MODULE}: weights: must be finite non-negative numbers")
 
 
@@ -77,8 +79,7 @@ def require_consistent_arguments(
     minimum_score: float | None,
     timeout: float | None,
 ) -> None:
-    if not isinstance(query, str) or not query.strip():
-        raise ValueError(f"{MODULE}: query: must be a non-empty string")
+    require_nonempty_text(MODULE, "query", query)
     require_count(MODULE, "limit", limit, at_least=1)
     if candidates is not None and (not is_count(candidates) or candidates < limit):
         raise ValueError(f"{MODULE}: candidates: must be at least limit")
@@ -86,9 +87,9 @@ def require_consistent_arguments(
         if not isinstance(reranker, ModelProvider | RerankProvider):
             raise ValueError(f"{MODULE}: reranker: give a ModelProvider or a RerankProvider")
         valid_documents(query, (), limit)
-    if minimum_score is not None and not is_number(minimum_score):
+    if minimum_score is not None and not is_finite_number(minimum_score):
         raise ValueError(f"{MODULE}: minimum_score: must be a finite number")
-    if timeout is not None and not (is_number(timeout) and timeout > 0):
+    if timeout is not None and not (is_finite_number(timeout) and timeout > 0):
         raise ValueError(f"{MODULE}: timeout: must be a positive number of seconds")
 
 

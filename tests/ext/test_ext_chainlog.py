@@ -14,11 +14,7 @@ from motif.agent.ext.storage.anchor import FileHeadAnchor
 from motif.agent.ext.storage.chainlog import AnchorFault, AnchorStatus, record_opening
 from motif.agent.ext.storage.errors import AnchorMissing, JournalCorrupt
 from motif.agent.ext.storage.journal import FileEffectJournal
-from motif.agent.ext.storage.state_log import (
-    FileStateLog,
-    StateLogCorrupt,
-    state_log_anchor_fault,
-)
+from motif.agent.ext.storage.state_log import FileStateLog, StateLogCorrupt, state_log_anchor_fault
 
 KEY = b"k" * 32
 META = EffectMeta((OperationKind.TOOL_CALL, "r", "a"), "0" * 64, RecoveryMode.NONE)

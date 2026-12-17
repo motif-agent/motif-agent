@@ -125,7 +125,7 @@ def test_the_upstream_is_the_clients_own_http_session_or_a_new_one() -> None:
 
 def test_a_seam_names_its_route() -> None:
     seam = MediatedBoto("bedrock")
-    with pytest.raises(ValueError, match=r"^bridge/bedrock_boto.py: resource: must be non-empty"):
+    with pytest.raises(ValueError, match=r"^bridge/bedrock_boto.py: resource: must be a non-empty"):
         MediatedBoto("")
     with pytest.raises(RuntimeError, match=r"^bridge/bedrock_boto.py: loop: install must run"):
         seam.install(bedrock_client(), cast(Any, object()))

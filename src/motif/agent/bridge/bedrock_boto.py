@@ -23,6 +23,7 @@ from motif.agent.bridge.mediation import (
     require_limit,
     url_origin,
 )
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.effects.outcome import MediatedContext
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
 from motif.agent.sdk.errors import install_hint
@@ -181,9 +182,7 @@ class MediatedBoto:
         max_bytes: int = DEFAULT_MEDIATED_BYTES,
     ) -> None:
         """Without ``origins`` only the installed client's regional endpoints are allowed."""
-        if not resource:
-            raise ValueError(f"{MODULE}: resource: must be non-empty")
-        self.resource = resource
+        self.resource = require_nonempty_text(MODULE, "resource", resource)
         self.origins = None if origins is None else checked_origins(MODULE, origins, _bare_origin)
         self._upstream = send
         self._inspect = inspect

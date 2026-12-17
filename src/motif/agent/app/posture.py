@@ -10,10 +10,7 @@ from motif.agent.core.mediation.permission import PrincipalDirectory
 from motif.agent.core.policy.holder import PolicyHolder
 from motif.agent.core.signing import SignatureVerifier, Signer
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.security.config import (
-    SecurityConfigurationError,
-    SecurityPosture,
-)
+from motif.agent.sdk.security.config import SecurityConfigurationError, SecurityPosture
 
 if TYPE_CHECKING:
     from motif.agent.ext.integrations.otel.bridge import OtelBridge

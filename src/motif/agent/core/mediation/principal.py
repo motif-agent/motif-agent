@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import NewType, Protocol
 
-from motif.agent.core.checks import require_text
+from motif.agent.core.checks import require_nonempty_text, require_text
 from motif.agent.core.digest import canonical_bytes
 from motif.agent.core.mediation.permission_value import Permission, permissions_to_json
 from motif.agent.core.mediation.reasons import RefusalReason
@@ -33,6 +33,10 @@ def require_tenant_id(module: str, field: str, value: object) -> TenantId:
 class PrincipalRef:
     kind: str
     id: str
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "kind", self.kind)
+        require_nonempty_text(MODULE, "id", self.id)
 
 
 class AllowedDelegations:
@@ -65,6 +69,8 @@ class SignedDelegation:
     tag: str = ""
 
     def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "nonce", self.nonce)
+        require_nonempty_text(MODULE, "issuer_id", self.issuer_id)
         require_tenant_id(MODULE, "tenant_id", self.tenant_id)
 
 

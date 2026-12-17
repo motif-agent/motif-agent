@@ -2,16 +2,12 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.digest import canonical_bytes, exact_json, strict_json
 from motif.agent.core.effects.errors import DefinitelyNotExecuted
 from motif.agent.core.effects.outcome import MediatedContext
 from motif.agent.core.effects.state import EffectState
-from motif.agent.core.mediation.kernel import (
-    MODEL_ACTION,
-    Adapter,
-    Operation,
-    OperationKind,
-)
+from motif.agent.core.mediation.kernel import MODEL_ACTION, Adapter, Operation, OperationKind
 from motif.agent.sdk.errors import ToolOutcomeUnconfirmed, install_hint
 
 MODULE = "ext/integrations/langchain.py"
@@ -62,6 +58,7 @@ class MediatedChatModel(BaseChatModel):
     _context: MediatedContext = PrivateAttr()
 
     def __init__(self, context: MediatedContext, resource: str, **data: Any) -> None:
+        require_nonempty_text(MODULE, "resource", resource)
         super().__init__(**{**data, "resource": resource})
         self._context = context
 
@@ -168,6 +165,9 @@ class LangChainModel:
     resource: str
     model: BaseChatModel
 
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "resource", self.resource)
+
     @property
     def route(self) -> tuple[OperationKind, str, str]:
         return (OperationKind.MODEL_CALL, self.resource, MODEL_ACTION)
@@ -182,6 +182,10 @@ class LangChainTool:
     tool: BaseTool
     resource: str
     action: str
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "resource", self.resource)
+        require_nonempty_text(MODULE, "action", self.action)
 
     @property
     def route(self) -> tuple[OperationKind, str, str]:

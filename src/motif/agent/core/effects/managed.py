@@ -13,6 +13,7 @@ from motif.agent.core.effects.errors import (
     IllegalTransition,
     JournalUnavailable,
     RetryNotSafe,
+    RetryRefusal,
     annotate,
 )
 from motif.agent.core.effects.journal import (
@@ -125,7 +126,10 @@ class ManagedEffect:
         self, operation: Operation, payload: Snapshot, *, effect_id: str
     ) -> EffectOutcome:
         if await self._access.read(lambda: self._journal.state_of(effect_id)) is None:
-            raise RetryNotSafe(f"{MODULE}: effect: '{effect_id}' has no record to retry")
+            raise RetryNotSafe(
+                f"{MODULE}: effect: '{effect_id}' has no record to retry",
+                refusal=RetryRefusal.NO_RECORD,
+            )
         state, meta = await self._access.read(lambda: self._read(effect_id))
         retryable = state is EffectState.FAILED or (
             state is EffectState.UNKNOWN and meta.recovery is RecoveryMode.IDEMPOTENT_KEY
@@ -133,14 +137,19 @@ class ManagedEffect:
         if not retryable:
             raise RetryNotSafe(
                 f"{MODULE}: effect: '{effect_id}' in state {state} with recovery "
-                f"{meta.recovery} is not safe to retry"
+                f"{meta.recovery} is not safe to retry",
+                refusal=RetryRefusal.STATE,
             )
         if operation.payload_digest != meta.payload_digest or operation.route != meta.route:
-            raise RetryNotSafe(f"{MODULE}: effect: '{effect_id}' retry differs from the intent")
+            raise RetryNotSafe(
+                f"{MODULE}: effect: '{effect_id}' retry differs from the intent",
+                refusal=RetryRefusal.INTENT_CHANGED,
+            )
         if state is EffectState.UNKNOWN and not await self._dispatch_settled(effect_id):
             raise RetryNotSafe(
                 f"{MODULE}: effect: '{effect_id}' may still be in flight until its "
-                "dispatch deadline; retry after it"
+                "dispatch deadline; retry after it",
+                refusal=RetryRefusal.IN_FLIGHT,
             )
         self._in_flight[effect_id] += 1
         try:
@@ -159,12 +168,14 @@ class ManagedEffect:
         if slot.state is not EffectState.UNKNOWN or self._in_flight[journal_id] > 0:
             raise RetryNotSafe(
                 f"{MODULE}: effect: '{journal_id}' in state {slot.state} cannot be "
-                "resolved; only an unknown effect that is not being retried can"
+                "resolved; only an unknown effect that is not being retried can",
+                refusal=RetryRefusal.STATE,
             )
         if target is EffectState.FAILED and not await self._dispatch_settled(journal_id):
             raise RetryNotSafe(
                 f"{MODULE}: effect: '{journal_id}' may still be in flight until its "
-                "dispatch deadline"
+                "dispatch deadline",
+                refusal=RetryRefusal.IN_FLIGHT,
             )
         meta = await self._access.read(partial(self._journal.meta_of, journal_id))
         await self._append(journal_id, target, meta.route)
@@ -174,7 +185,8 @@ class ManagedEffect:
         state, meta = await self._access.read(lambda: self._read(effect_id))
         if state is not EffectState.UNKNOWN or meta.recovery is not RecoveryMode.STATUS_LOOKUP:
             raise RetryNotSafe(
-                f"{MODULE}: effect: '{effect_id}' cannot be reconciled from state {state}"
+                f"{MODULE}: effect: '{effect_id}' cannot be reconciled from state {state}",
+                refusal=RetryRefusal.STATE,
             )
         try:
             found = await lookup(effect_id)

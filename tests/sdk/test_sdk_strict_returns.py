@@ -35,6 +35,7 @@ from motif.agent.sdk import (
 from motif.agent.sdk.agents.agent_calls import UnreleasedReturn
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 from multi_agent_support import Recorded, counting, node_id
+from waiting import park, run_ready_tasks
 
 Pair = namedtuple("Pair", ["first", "second"])
 LOOKUP_HINT = "for a side-effect-free lookup declare key_scope='call'"
@@ -301,14 +302,14 @@ def test_a_secure_app_checks_returns_unless_told_otherwise(tmp_path: Path) -> No
     (tmp_path / "checked").mkdir()
     (tmp_path / "waived").mkdir()
     checked = App.secure(**secure_kwargs(tmp_path / "checked"), summary=False)
-    assert checked.runtime.require_released_returns is True
+    assert checked.runtime._require_released_returns is True
     waived = App.secure(
         **secure_kwargs(tmp_path / "waived"),
         runtime_options={"require_released_returns": False},
         summary=False,
     )
-    assert waived.runtime.require_released_returns is False
-    assert runtime_of([], strict=None).require_released_returns is False
+    assert waived.runtime._require_released_returns is False
+    assert runtime_of([], strict=None)._require_released_returns is False
     returns = Protection.RELEASED_RETURNS
     assert checked.runtime.security_report().state_of(returns).status is ProtectionStatus.ACTIVE
     report = waived.runtime.security_report()
@@ -323,7 +324,7 @@ async def test_returns_are_not_checked_unless_the_option_is_on(
     entry: Any, strict: bool | None, scope: str
 ) -> None:
     runtime = runtime_of([child, entry], strict=strict, scope=scope)
-    assert runtime.require_released_returns is False
+    assert runtime._require_released_returns is False
     async with runtime.run("run-1") as ctx:
         await entry(ctx)
 
@@ -333,8 +334,8 @@ def test_the_option_must_be_a_bool_and_reaches_development() -> None:
         runtime_of([returns_raw], strict=cast(Any, "yes"))
     with pytest.raises(ValueError, match="allow_agent_cycles: must be True or False"):
         Runtime.development(allow_agent_cycles=cast(Any, 1))
-    assert Runtime.development().require_released_returns is False
-    assert Runtime.development(require_released_returns=True).require_released_returns is True
+    assert Runtime.development()._require_released_returns is False
+    assert Runtime.development(require_released_returns=True)._require_released_returns is True
 
 
 def app_of(**options: Any) -> App:
@@ -356,7 +357,7 @@ def test_the_app_passes_the_option_through_runtime_options() -> None:
     async def released(ctx: Context) -> ReleaseResult:
         return await ctx.release({"text": "checked"})
 
-    assert app.runtime.require_released_returns is True
+    assert app.runtime._require_released_returns is True
     with pytest.raises(UnreleasedReturn, match="return the ReleaseResult from ctx.release"):
         app.run("raw")
     assert app.run("released").value == {"text": "checked"}
@@ -373,7 +374,7 @@ def test_the_app_default_still_returns_an_unreleased_value() -> None:
     async def raw(ctx: Context) -> dict[str, str]:
         return {"text": "raw"}
 
-    assert app.runtime.require_released_returns is False
+    assert app.runtime._require_released_returns is False
     app.run("raw")
 
 
@@ -385,7 +386,7 @@ async def find(query: str) -> dict[str, str]:
 
 @register("docs", "slow_find", key_scope="run", key="query")
 async def slow_find(query: str) -> dict[str, str]:
-    await asyncio.sleep(30)
+    await park()
     return {"query": query}
 
 
@@ -396,7 +397,7 @@ async def once(order: str) -> dict[str, str]:
 
 @register("pay", "slow_once", key="order", key_scope="global")
 async def slow_once(order: str) -> dict[str, str]:
-    await asyncio.sleep(30)
+    await park()
     return {"order": order}
 
 
@@ -419,7 +420,7 @@ async def test_a_run_scoped_conflict_points_lookups_at_call_scope() -> None:
         with pytest.raises(EffectIdConflict, match="already completed") as done:
             await ctx.tool(find, "q")
         running = asyncio.create_task(ctx.tool(slow_find, "q"))
-        await asyncio.sleep(0.05)
+        await run_ready_tasks()
         with pytest.raises(EffectIdConflict, match="do not retry with a different key") as busy:
             await ctx.tool(slow_find, "q")
         running.cancel()
@@ -442,7 +443,7 @@ async def test_a_global_conflict_does_not_suggest_call_scope() -> None:
         with pytest.raises(EffectIdConflict, match="already completed") as done:
             await ctx.tool(once, "A-1")
         running = asyncio.create_task(ctx.tool(slow_once, "A-1"))
-        await asyncio.sleep(0.05)
+        await run_ready_tasks()
         with pytest.raises(EffectIdConflict, match="do not retry") as busy:
             await ctx.tool(slow_once, "A-1")
         running.cancel()
@@ -597,7 +598,7 @@ def test_the_app_accepts_a_capped_memory_journal() -> None:
         await ctx.tool(search, "q0")
         return len(seen)
 
-    assert app.runtime.effects.journal is journal
+    assert app.runtime._effects.journal is journal
     app.run("many")
     assert seen == ["q0", "q1", "q2", "q3", "q4", "q5", "q0"]
     assert len(journal._histories) == 2

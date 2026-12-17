@@ -9,6 +9,7 @@ from motif.agent import App
 from motif.agent.bridge import http
 from motif.agent.bridge.anthropic import anthropic_client
 from motif.agent.sdk import Context, SdkError
+from motif.agent.sdk.execution.providers import ProviderClients
 
 API = "https://api.anthropic.com"
 MESSAGE = {
@@ -315,12 +316,45 @@ async def test_a_context_that_is_not_a_run_context_is_refused() -> None:
             http.client(object(), "anthropic")
 
 
-async def test_a_runtime_keeps_the_provider_clients_it_was_first_given() -> None:
-    from motif.agent.bridge.http import attach, clients_of
+async def test_the_runtime_owns_its_provider_clients_and_closes_the_providers() -> None:
+    from motif.agent.bridge.http import clients_of
+    from motif.agent.bridge.transport import MediatedHttp
+    from motif.agent.sdk import Runtime
 
-    app = app_with_provider([])
-    runtime = app.runtime
-    async with runtime.run("again") as ctx:
-        held = clients_of(ctx)
-        assert attach(runtime, {}) is held
-        assert held.provider("anthropic").resource == "anthropic"
+    closed: list[str] = []
+
+    class Tracked(MediatedHttp):
+        async def aclose(self) -> None:
+            closed.append(self.resource)
+            await super().aclose()
+
+    provider = Tracked("anthropic", origins=[API], transport=upstream([]), kind="model")
+    runtime = Runtime.development(providers=[provider])
+    async with runtime.run("first") as ctx:
+        first = clients_of(ctx)
+    async with runtime.run("second") as ctx:
+        assert clients_of(ctx) is first
+    assert closed == []
+    await runtime.aclose()
+    assert closed == ["anthropic"]
+
+
+class ClientWithoutResource:
+    def client(self, ctx: object) -> None:
+        return None
+
+
+class ResourceWithUncallableClient:
+    resource = "half"
+    client = "not callable"
+
+
+@pytest.mark.parametrize("provider", [ClientWithoutResource(), ResourceWithUncallableClient()])
+def test_a_provider_with_a_client_must_serve_http_fully(provider: object) -> None:
+    with pytest.raises(SdkError, match="has a client, so it serves HTTP"):
+        ProviderClients([provider])
+
+
+def test_a_provider_without_a_client_is_left_to_the_adapters() -> None:
+    resource_only = type("ResourceOnly", (), {"resource": "boto"})()
+    assert dict(ProviderClients([object(), resource_only]).providers) == {}

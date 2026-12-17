@@ -4,12 +4,7 @@ from typing import Any
 
 import pytest
 
-from app_support import (
-    MODEL_PERMISSION,
-    TEST_PRINCIPAL,
-    Recorded,
-    secure_kwargs,
-)
+from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwargs
 from motif.agent import App, Module, PostureRefused
 from motif.agent.app import SigningKeys
 from motif.agent.core.effects.memory import InMemoryJournal
@@ -265,7 +260,7 @@ def test_secure_uses_the_union_policy_scope_because_the_bundle_is_the_policy(
     async def plain(ctx: Context) -> None:
         return None
 
-    assert app.runtime.policy_scope == "union"
+    assert app.runtime._policy_scope == "union"
     with pytest.raises(SecurityConfigurationError, match="policy_scope"):
         _ = secure(tmp_path, runtime_options={"policy_scope": "agent"}).runtime
 

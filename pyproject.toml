@@ -96,9 +96,6 @@ all = [
     "pypdf[crypto]>=7.3.1,<8",
 ]
 
-[tool.uv.sources]
-motif-viewer = { git = "https://github.com/motif-agent/motif-viewer", rev = "1ff261feb143dbcd10d911684444e9355a28c970" }
-
 [dependency-groups]
 dev = [
     "motif-viewer>=0.2,<0.3",
@@ -260,6 +257,10 @@ ban-relative-imports = "all"
 "tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "RUF100"]
 "packs/*/*/tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002"]
 "src/motif/agent/cli/commands.py" = ["T20"]
+"src/motif/agent/cli/dev.py" = ["T20"]
+"src/motif/agent/cli/inspection.py" = ["T20"]
+"src/motif/agent/cli/run.py" = ["T20"]
+"src/motif/agent/cli/trace.py" = ["T20"]
 "src/motif/agent/app/application.py" = ["T20"]
 "src/motif/agent/app/trace.py" = ["T20"]
 "src/motif/agent/core/runs/forking.py" = ["T20"]
@@ -320,8 +321,6 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests", "packs"]
 pythonpath = ["scripts", "packs/_shared/tests"]
 addopts = "--strict-markers --ignore=packs/_shared"
-# Why: the backend tests exercise the experimental JournaledBackend on purpose.
-filterwarnings = ["ignore:.*JournaledBackend is experimental:UserWarning"]
 
 [tool.mutmut]
 paths_to_mutate = [

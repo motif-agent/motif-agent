@@ -105,12 +105,12 @@ async def test_dx001_backend_never_reruns_a_doubtful_charge_under_a_new_key() ->
     first = await backend.run(ExecutionRequest("run-1", "pay", {"ref": "INV-9"}))
     assert first.status is ExecutionStatus.REVIEW_REQUIRED
     journal.fail_on = set()
-    assert await runtime.effects.arecover() == {CHARGE_ID: S.UNKNOWN}
+    assert await runtime._effects.arecover() == {CHARGE_ID: S.UNKNOWN}
     journal.fail_on = {S.DISPATCHED}
     second = await backend.run(ExecutionRequest("run-2", "pay", {"ref": "INV-9"}))
     journal.fail_on = set()
     assert second.status is ExecutionStatus.REVIEW_REQUIRED
-    await runtime.effects.arecover()
+    await runtime._effects.arecover()
     assert charges == ["INV-9"]
     assert journal.state_of(CHARGE_ID) in (S.UNKNOWN, S.HUMAN_REVIEW)
     assert S.ABANDONED not in journal.history(CHARGE_ID)

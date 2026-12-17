@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.cli.commands import _print_result
+from motif.agent.cli.run import print_result
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.devtools.audit_spans import trace_audit_as_spans
 from motif.agent.devtools.span_trace import span_trace_mermaid, span_trace_tree
@@ -37,6 +37,7 @@ from motif.agent.sdk import (
     verifier,
 )
 from motif.agent.sdk.release.verification import is_shortfall
+from waiting import run_ready_tasks
 
 GROUNDED = "answer.grounded"
 
@@ -223,7 +224,7 @@ def test_the_cli_prints_the_unenforced_decision(capsys: pytest.CaptureFixture[st
         (Diagnostic("bad"),),
         unenforced=ReleaseDecision.BLOCK,
     )
-    _print_result(result)
+    print_result(result)
     assert capsys.readouterr().out.splitlines() == [
         "decision: release",
         "reason: unenforced:failed:d",
@@ -355,7 +356,7 @@ async def test_a_released_gate_value_is_what_was_checked_not_the_callers_object(
         dimension_id = "answer.safe"
 
         async def verify(self, calls: Any, subject: Any, evidence: Any) -> Verdict:
-            await asyncio.sleep(0.05)
+            await run_ready_tasks()
             return Verdict.PASS
 
     gate = OutputGate(verifiers=[Slow()])
@@ -366,7 +367,6 @@ async def test_a_released_gate_value_is_what_was_checked_not_the_callers_object(
     assert result.value is not value
 
     async def change_during_check() -> None:
-        await asyncio.sleep(0.02)
         value["answer"] = "changed during the check"
 
     changing = asyncio.create_task(change_during_check())

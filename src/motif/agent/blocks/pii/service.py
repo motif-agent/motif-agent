@@ -5,7 +5,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 
-from motif.agent.blocks.common import compiled_pattern, require_text
+from motif.agent.blocks.common import compiled_pattern, require_bounded_text
+from motif.agent.core.checks import is_nonempty_text
 from motif.agent.sdk.profile import Setting
 
 MODULE = "blocks/pii/service.py"
@@ -47,8 +48,8 @@ def require_usable_patterns(patterns: Patterns) -> None:
     if not patterns:
         raise ValueError(f"{MODULE}: patterns: must not be empty")
     for kind, expressions in patterns.items():
-        if not kind:
-            raise ValueError(f"{MODULE}: patterns: kind must not be empty")
+        if not is_nonempty_text(kind):
+            raise ValueError(f"{MODULE}: patterns: kind must be a non-empty string")
         if not expressions:
             raise ValueError(f"{MODULE}: patterns: kind '{kind}' has no pattern")
         for expression in expressions:
@@ -99,7 +100,7 @@ def is_finding(kind: str, matched: str) -> bool:
 
 def detect(text: str, patterns: Patterns) -> tuple[PiiFinding, ...]:
     """Matches ASCII digits; unseparated card numbers need Luhn; an overlap keeps its rest."""
-    require_text(MODULE, "text", text)
+    require_bounded_text(MODULE, "text", text)
     view = ascii_digits(text)
     candidates = [
         PiiFinding(kind, match.start(), match.end())

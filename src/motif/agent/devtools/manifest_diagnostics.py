@@ -3,13 +3,12 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from types import MappingProxyType
 
-import motif.agent.ext.viewer  # noqa: F401 -- names the 'viewer' extra when it is missing
 from motif.agent.devtools.app import AgentApp
 from motif.agent.devtools.manifest_graph import Graph
 from motif.agent.devtools.slots import VERIFIER_SLOT_PREFIX
+from motif.agent.ext.viewer import definition_of, display_path
 from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.execution.runtime import Runtime
-from motif.viewer.analysis import definition_of, display_path
 
 HTTP_CLIENT_KEYWORD_SDK_CLIENTS = frozenset(
     {
@@ -51,11 +50,11 @@ QUALIFIED_SDK_CLIENTS = MappingProxyType(
 
 
 def verifier_dimensions(runtime: Runtime) -> set[str]:
-    return {verifier.dimension_id for verifier in runtime.components.verifiers}
+    return {verifier.dimension_id for verifier in runtime.inventory().components.verifiers}
 
 
 def policy_dimensions(runtime: Runtime) -> set[str]:
-    policy = runtime.release_basis().policy
+    policy = runtime.inventory().release_basis.policy
     return set() if policy is None else set(policy.referenced_dimensions)
 
 
@@ -65,7 +64,7 @@ def configuration_diagnostics(app: AgentApp, graph: Graph, slot_ids: Iterable[st
     _scope_diagnostics(graph)
     _client_diagnostics(graph)
     _dimension_diagnostics(runtime, graph)
-    basis = runtime.release_basis()
+    basis = runtime.inventory().release_basis
     if basis.policy is None or basis.denial is not None:
         graph.report(
             "error",
@@ -85,7 +84,7 @@ def configuration_diagnostics(app: AgentApp, graph: Graph, slot_ids: Iterable[st
 
 
 def _route_diagnostics(runtime: Runtime, graph: Graph) -> None:
-    registered = runtime.kernel.registered_routes()
+    registered = runtime.inventory().routes
     for route, sources in graph.routes.items():
         if route not in registered:
             for source in sources:

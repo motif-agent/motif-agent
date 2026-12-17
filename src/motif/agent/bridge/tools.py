@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Literal, Protocol
 
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.digest import canonical_bytes, strict_json
 from motif.agent.core.effects.outcome import MediatedContext as MediatedContext
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
@@ -74,6 +75,9 @@ class DescribedTool:
     schema: dict[str, Any]
     run: Callable[..., Coroutine[Any, Any, str]]
 
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "name", self.name)
+
 
 def described_tools(
     ctx: MediatedContext, tools: Sequence[MediatedTool], *, names: ToolNames = "function"
@@ -120,8 +124,7 @@ class ExternalToolRoute:
 
 class ExternalTools:
     def __init__(self, resource: str, checks: Mapping[str, InputCheck]) -> None:
-        if not resource:
-            raise ValueError(f"{MODULE}: resource: must be non-empty")
+        require_nonempty_text(MODULE, "resource", resource)
         self.resource = resource
         self.providers = tuple(
             ExternalToolRoute(self.route(name), check) for name, check in checks.items()

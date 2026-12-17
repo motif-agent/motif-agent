@@ -1,5 +1,6 @@
 import re
 
+from motif.agent.core.checks import require_nonempty_text
 from motif.agent.sdk.errors import SdkError
 
 MODULE = "sdk/naming.py"
@@ -77,9 +78,8 @@ def require_verb(verb: object) -> str:
 
 
 def split_name(name: object) -> tuple[str, ...]:
-    if not isinstance(name, str) or not name:
-        raise SdkError(f"{MODULE}: name: {name!r} must be non-empty text")
-    return tuple(require_part(part) for part in name.split(SEPARATOR))
+    text = require_nonempty_text(MODULE, "name", name, error=SdkError)
+    return tuple(require_part(part) for part in text.split(SEPARATOR))
 
 
 def join_name(*parts: str) -> str:
@@ -93,8 +93,7 @@ def encode(name: str) -> str:
 
 
 def decode(wire: str) -> str:
-    if not isinstance(wire, str) or not wire:
-        raise SdkError(f"{MODULE}: wire name: {wire!r} must be non-empty text")
+    require_nonempty_text(MODULE, "wire name", wire, error=SdkError)
     return join_name(*wire.split(WIRE_SEPARATOR))
 
 

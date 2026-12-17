@@ -420,7 +420,7 @@ def test_runtime_options_reach_runtime_local_and_reserved_ones_are_refused() -> 
     async def plain(ctx: Context) -> int:
         return 1
 
-    assert app.runtime.policy_scope == "union"
+    assert app.runtime._policy_scope == "union"
     for options, message in (
         ({"audit": None}, "are set by the App"),
         ({"nonsense": 1}, "are not Runtime.local options"),

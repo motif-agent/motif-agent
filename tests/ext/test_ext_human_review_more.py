@@ -100,7 +100,7 @@ def test_route_evidence_and_identity() -> None:
 
 def test_construction_refuses_empty_claim_and_unrequired_dimension() -> None:
     harness = Harness()
-    with pytest.raises(ValueError, match="'tone' has an empty claim"):
+    with pytest.raises(ValueError, match="claim: must be a non-empty string"):
         HumanReviewVerifier(harness.ledger, "tone", "   ")
     with pytest.raises(ValueError, match="no reviewer requirement for 'facts'"):
         HumanReviewVerifier(harness.ledger, "facts", "true")

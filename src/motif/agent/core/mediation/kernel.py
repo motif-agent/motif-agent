@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-from motif.agent.core.checks import require_count
+from motif.agent.core.checks import require_count, require_nonempty_text
 from motif.agent.core.digest import Snapshot, digest_of_bytes
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.mediation.reasons import RefusalReason
@@ -63,6 +63,11 @@ class Operation:
     parent_operation_id: str | None = None
     effect_id: str = ""
 
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "resource", self.resource)
+        require_nonempty_text(MODULE, "action", self.action)
+        require_nonempty_text(MODULE, "payload_digest", self.payload_digest)
+
     @property
     def route(self) -> Route:
         return (self.kind, self.resource, self.action)
@@ -94,6 +99,9 @@ class Permit:
     permit_id: str = field(repr=False)
     operation: Operation
     executor: str | None = None
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "permit_id", self.permit_id)
 
 
 @dataclass(frozen=True)

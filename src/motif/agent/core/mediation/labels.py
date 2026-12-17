@@ -13,7 +13,7 @@ from motif.agent.core.signing import SignatureVerifier, payload_signature_holds,
 MODULE = "core/mediation/labels.py"
 
 
-class Classification(IntEnum):
+class ClassificationLevel(IntEnum):
     PUBLIC = 0
     INTERNAL = 1
     CONFIDENTIAL = 2
@@ -25,12 +25,12 @@ class LabelError(Exception): ...
 
 @dataclass(frozen=True)
 class SecurityLabel:
-    classification: Classification = Classification.PUBLIC
+    classification: ClassificationLevel = ClassificationLevel.PUBLIC
     compartments: frozenset[str] = frozenset()
 
     def join(self, other: "SecurityLabel") -> "SecurityLabel":
         return SecurityLabel(
-            Classification(max(self.classification, other.classification)),
+            ClassificationLevel(max(self.classification, other.classification)),
             self.compartments | other.compartments,
         )
 
@@ -258,7 +258,7 @@ class DisclosureRule:
 
 
 __all__ = [
-    "Classification",
+    "ClassificationLevel",
     "DeclassificationGrant",
     "Declassifier",
     "Destination",

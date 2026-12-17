@@ -9,15 +9,7 @@ import tokenize
 from collections.abc import Iterator
 from pathlib import Path
 
-from workspace import (
-    ROOT,
-    Rule,
-    motif_relative,
-    motif_roots,
-    pack_code,
-    pack_projects,
-    rule_table,
-)
+from workspace import ROOT, Rule, motif_relative, motif_roots, pack_code, pack_projects, rule_table
 
 SOURCE = ROOT / "src" / "motif"
 TOOL_DESCRIPTIONS = "_tools.py"

@@ -59,12 +59,12 @@ def tolerances_of(module: str, tolerance: Mapping[str, Number] | None) -> dict[s
     return exact
 
 
-def is_number(value: Any) -> bool:
+def is_comparable_number(value: Any) -> bool:
     return isinstance(value, int | float | Decimal) and not isinstance(value, bool)
 
 
 def agrees(left: Any, right: Any, tolerance: Decimal | None) -> bool:
-    if tolerance is not None or (is_number(left) and is_number(right)):
+    if tolerance is not None or (is_comparable_number(left) and is_comparable_number(right)):
         one, other = decimal_of(left), decimal_of(right)
         if one is not None and other is not None:
             return abs(one - other) <= (tolerance or Decimal(0))

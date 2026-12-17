@@ -6,11 +6,7 @@ import pytest
 from block_fakes import codes, plain, running, scripted, verified
 from locale_fakes import resolve_day_words
 from motif.agent.blocks import date as dates
-from motif.agent.blocks.date import (
-    DateInvalid,
-    DateVerifier,
-    ResolvedDate,
-)
+from motif.agent.blocks.date import DateInvalid, DateVerifier, ResolvedDate
 from motif.agent.blocks.date.service import resolve_by_iso
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
 from motif.agent.core.mediation.kernel import MediationDenied
@@ -114,7 +110,7 @@ async def test_date_resolve_refuses_non_object_answers_and_unregistered_models()
 @pytest.mark.parametrize(
     ("expression", "today", "options", "message"),
     [
-        ("  ", TODAY, {}, "expression: must not be empty"),
+        ("  ", TODAY, {}, "expression: must be a non-empty string"),
         ("내일", datetime(2026, 11, 29, 9), {}, "today: must be a date without a time"),
         ("내일", TODAY, {"prompt": "p"}, "prompt: is only used with a model"),
         ("내일", TODAY, {"attempts": 0}, "attempts: must be at least 1"),

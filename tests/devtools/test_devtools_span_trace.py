@@ -210,7 +210,7 @@ def test_a_run_missing_from_the_file_is_a_failure(
 ) -> None:
     assert main(["trace", "--spans", str(spans_file), "--run", "absent"]) == 1
     assert capsys.readouterr().err == (
-        f"cli/commands.py: trace: run 'absent' has no spans in {spans_file}\n"
+        f"cli/trace.py: trace: run 'absent' has no spans in {spans_file}\n"
     )
 
 
@@ -232,7 +232,7 @@ def test_wrong_trace_arguments_are_usage_errors(
     arguments: list[str], message: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert main(["trace", *arguments]) == 2
-    assert capsys.readouterr().err == f"cli/commands.py: trace: {message}\n"
+    assert capsys.readouterr().err == f"cli/trace.py: trace: {message}\n"
 
 
 def test_trace_help_names_both_sources(capsys: pytest.CaptureFixture[str]) -> None:

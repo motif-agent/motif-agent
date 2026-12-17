@@ -17,6 +17,7 @@ CHECKERS = (
     "check_style",
     "check_rules",
     "check_shape",
+    "check_structure",
     "check_wording",
     "check_dead_code",
     "check_dist",

@@ -57,7 +57,7 @@ def authority() -> ReceiptAuthority:
 def receipt(dimension: str, verdict: Verdict = Verdict.PASS, **changes: object) -> Receipt:
     unsigned = Receipt(
         subject_digest=SUBJECT.digest,
-        context_digest="",
+        context_digest="context",
         verifier_id="v",
         verifier_version="1",
         dimension_id=dimension,

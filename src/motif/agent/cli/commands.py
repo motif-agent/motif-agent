@@ -22,7 +22,12 @@ from motif.agent.core.runs.ids import new_id
 from motif.agent.core.values import json_value
 from motif.agent.devtools.app import AgentApp, load_app
 from motif.agent.devtools.audit_spans import trace_audit_as_spans
-from motif.agent.devtools.checks import evaluate, render_record, render_text, runtime_warnings
+from motif.agent.devtools.checks import (
+    evaluate_posture,
+    render_record,
+    render_text,
+    runtime_warnings,
+)
 from motif.agent.devtools.span_trace import (
     SpanFileUnavailable,
     SpanTrace,
@@ -457,7 +462,7 @@ def _pack_list(arguments: argparse.Namespace) -> int:
 def _check(arguments: argparse.Namespace) -> int:
     app = _app(arguments.app)
     required = None if arguments.posture is None else SecurityPosture(arguments.posture)
-    outcome = evaluate(
+    outcome = evaluate_posture(
         app.runtime.security_report(),
         required,
         forbid_development=arguments.forbid_development,

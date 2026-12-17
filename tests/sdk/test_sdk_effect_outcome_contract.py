@@ -38,7 +38,7 @@ from motif.agent.sdk import (
     effect_fields,
     register,
 )
-from motif.agent.sdk.errors import certainty_of_state, retry_safe_of_error
+from motif.agent.sdk.errors import certainty_text_of, retry_safe_of_error
 from motif.agent.sdk.execution.context import EffectAuditWriteFailed, effect_unaudited
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 
@@ -99,7 +99,7 @@ async def accepted(content: bytes, operation: Operation) -> bytes:
 def test_certainty_follows_the_core_classification_and_fails_closed(
     state: Any, certainty: str, retry_safe: bool
 ) -> None:
-    assert certainty_of_state(state) == certainty
+    assert certainty_text_of(state) == certainty
     error = EffectIdConflict("m", effect_id="fx", state=state)
     assert (error.certainty, error.retry_safe, retry_safe_of_error(error)) == (
         certainty,

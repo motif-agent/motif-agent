@@ -1,6 +1,6 @@
 import asyncio
 import json
-import time
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -20,6 +20,7 @@ from motif.agent.sdk.audit.emitter import (
     AuditWriteFailed,
 )
 
+STALL_LIMIT_SECONDS = 5.0
 TOOL_PERMISSION = Permission("documents", "search")
 CITED = frozenset({"answer.cited"})
 RUN_SEQUENCE = [
@@ -229,15 +230,18 @@ async def test_a_dead_writer_thread_refuses_later_runs_before_any_tool_runs(
 async def test_a_write_past_the_timeout_never_releases(tmp_path: Path) -> None:
     harness, log, sink = faulty(tmp_path, write_timeout=0.05)
 
+    stalled = threading.Event()
+
     def stall(event: AuditEvent) -> None:
         if str(event.event_type) == "release.decided":
-            time.sleep(0.4)
+            stalled.wait(STALL_LIMIT_SECONDS)
 
     log.before = stall
     with pytest.raises(AuditWriteFailed):
         await harness.run("hi")
     assert harness.app.runtime._audit.write_failures >= 1
     assert len(harness.app.runtime.suspended_runs()) == 1
+    stalled.set()
     await sink.aclose()
 
 

@@ -13,6 +13,7 @@ from motif.agent.sdk.execution.backend import (
 )
 from motif.agent.sdk.execution.lifecycle import current_run
 from motif.agent.sdk.testing import RecordedEvents
+from waiting import park, until
 
 T = AuditEventType
 
@@ -29,12 +30,37 @@ def ended(recorded: RecordedEvents) -> list[tuple[AuditEventType, str | None]]:
     ]
 
 
+class Stubborn:
+    """A model call that ignores cancellation until the test releases it."""
+
+    def __init__(self) -> None:
+        self.started = asyncio.Event()
+        self.released = asyncio.Event()
+        self.returned = False
+
+    async def __call__(self, request: dict[str, Any]) -> dict[str, Any]:
+        self.started.set()
+        while not self.released.is_set():
+            try:
+                await self.released.wait()
+            except asyncio.CancelledError:
+                continue
+        self.returned = True
+        return {}
+
+    async def release(self) -> None:
+        self.released.set()
+        await until(lambda: self.returned)
+
+
 async def test_a_run_cancelled_while_draining_records_its_end_after_its_operations() -> None:
     finished: list[str] = []
+    started = asyncio.Event()
 
     async def slow(request: dict[str, Any]) -> dict[str, Any]:
+        started.set()
         try:
-            await asyncio.sleep(60)
+            await park()
         except asyncio.CancelledError:
             finished.append("cancelled")
             raise
@@ -48,21 +74,14 @@ async def test_a_run_cancelled_while_draining_records_its_end_after_its_operatio
                 asyncio.get_running_loop().create_task(
                     ctx.invoke(OperationKind.MODEL_CALL, "slow", MODEL_ACTION, {})
                 )
-                await asyncio.sleep(0.01)
+                await started.wait()
     assert finished == ["cancelled"]
     assert ended(recorded) == [(T.OPERATION_FAILED, "cancelled"), (T.RUN_FAILED, "cancelled")]
     assert runtime.suspended_runs() == ()
 
 
 async def test_a_run_whose_operations_ignore_cancellation_still_records_its_end() -> None:
-    async def stubborn(request: dict[str, Any]) -> dict[str, Any]:
-        for _ in range(3):
-            try:
-                await asyncio.sleep(0.2)
-            except asyncio.CancelledError:
-                continue
-        return {}
-
+    stubborn = Stubborn()
     recorded = RecordedEvents()
     runtime = runtime_with(stubborn, recorded)
     with pytest.raises(SdkError, match="still has 1 operations"):
@@ -70,25 +89,19 @@ async def test_a_run_whose_operations_ignore_cancellation_still_records_its_end(
             asyncio.get_running_loop().create_task(
                 ctx.invoke(OperationKind.MODEL_CALL, "slow", MODEL_ACTION, {})
             )
-            await asyncio.sleep(0.01)
+            await stubborn.started.wait()
     assert (T.RUN_FAILED, "SdkError") in ended(recorded)
-    await asyncio.sleep(0.7)
+    await stubborn.release()
 
 
 async def test_a_backend_run_whose_operations_ignore_cancellation_records_its_end() -> None:
-    async def stubborn(request: dict[str, Any]) -> dict[str, Any]:
-        for _ in range(3):
-            try:
-                await asyncio.sleep(0.2)
-            except asyncio.CancelledError:
-                continue
-        return {}
+    stubborn = Stubborn()
 
     async def leaves_a_call_behind(ctx: Any) -> dict[str, str]:
         asyncio.get_running_loop().create_task(
             ctx.invoke(OperationKind.MODEL_CALL, "slow", MODEL_ACTION, {})
         )
-        await asyncio.sleep(0.01)
+        await stubborn.started.wait()
         return {}
 
     recorded = RecordedEvents()
@@ -98,7 +111,7 @@ async def test_a_backend_run_whose_operations_ignore_cancellation_records_its_en
     with pytest.raises(SdkError, match="still has 1 operations"):
         await backend.run(ExecutionRequest("r1", "stubborn", {}))
     assert (T.RUN_FAILED, "SdkError") in ended(recorded)
-    await asyncio.sleep(0.7)
+    await stubborn.release()
 
 
 class FailsTheRunEnd:

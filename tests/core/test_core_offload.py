@@ -20,6 +20,7 @@ from motif.agent.core.runs.offload import SerialThread, WorkAbandoned, serial_th
 from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
 from motif.agent.sdk.execution.development import VirtualClock
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from waiting import park, run_ready_tasks
 
 ROUTE = (OperationKind.TOOL_CALL, "mail", "send")
 START = datetime(2026, 1, 1, tzinfo=UTC)
@@ -198,9 +199,9 @@ async def test_a_cancelled_caller_waits_for_the_write_it_already_handed_over() -
     task = asyncio.create_task(run_one(effects, key))
     await asyncio.to_thread(journal.entered.wait, 5)
     task.cancel()
-    await asyncio.sleep(0.05)
+    await run_ready_tasks()
     task.cancel()
-    await asyncio.sleep(0.05)
+    await run_ready_tasks()
     assert not task.done()
     assert journal.state_of("e1") is None
     journal.gate.set()
@@ -213,7 +214,7 @@ async def test_a_cancelled_caller_waits_for_the_write_it_already_handed_over() -
 
 async def test_a_cancelled_dispatch_is_still_recorded_as_unknown_through_the_thread() -> None:
     async def slow(content: bytes, op: Operation) -> bytes:
-        await asyncio.sleep(5)
+        await park()
         return b"{}"
 
     journal = BlockingJournal()

@@ -796,7 +796,8 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 | `STR102` | 코어 `src/motif/agent` | 모듈 최상단에서 바뀌는 값(`[]`, `{}`, `set()`, `dict()`, `defaultdict()`, `WeakSet()`, `WeakKeyDictionary()` 등)을 이름에 묶음, 또는 `global`을 씀. `__all__`과 `MODULE_STATE`에 이유와 함께 적은 이름은 통과 |
 | `STR103` | 코어 `src/motif/agent`, 팩 소스 | 한 클래스에 동기 메서드 `name`과 비동기 `aname`(`_name`/`_aname`, `__enter__`/`__aenter__`)이 함께 있는데 한쪽이 다른 쪽을 부르지 않고, 같은 `_` 도우미를 함께 부르지 않고, 짝 메서드(`close`/`aclose`)를 나란히 부르지도 않음. 동기 쪽이 `raise` 한 줄이거나 두 본문이 같으면 통과 |
 | `STR104` | 코어 `src/motif/agent` | `_`로 시작하지 않는 같은 이름의 클래스를 모듈 최상단에 두 곳 이상에서 정의함 |
-| `STR105` | `tests`, 팩 `tests` | `time.sleep(...)`이나 `asyncio.sleep(...)`을 0이 아닌 값으로 부름. `REAL_TIME_TESTS`에 이유와 함께 적은 파일은 통과 |
+| `STR105` | `tests`, 팩 `tests` | `time.sleep(...)`이나 `asyncio.sleep(...)`을 0이 아닌 값으로 부름. `REAL_TIME_TESTS`에 이유와 함께 적은 파일은 통과. 목록의 파일에 그런 대기가 더 없으면 목록에서 빼라고 실패 |
+| `STR106` | 코어 `src/motif/agent` | 한 모듈이 `__all__`이나 그 패키지의 `__all__`로 내보내는 공개 함수 이름을 다른 모듈이 모듈 최상단 공개 함수로 또 정의함. 내보내지 않는 모듈 안 도우미끼리 이름이 같은 것은 검사하지 않음. `SHARED_FUNCTION_NAMES`에 이유와 함께 적은 이름은 통과 |
 
 ### 14.8 `scripts/check_wording.py`
 

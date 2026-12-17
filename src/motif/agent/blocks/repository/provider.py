@@ -11,7 +11,7 @@ type Route = tuple[OperationKind, str, str]
 class ResponseInvalid(BlockInvalid): ...
 
 
-def json_copy(value: Any, module: str, target: str) -> Any:
+def response_json(value: Any, module: str, target: str) -> Any:
     try:
         return digest.json_copy(value)
     except (TypeError, ValueError) as error:
@@ -39,5 +39,5 @@ class JsonProvider:
         raise NotImplementedError(f"{self.module}: respond: subclass must implement")
 
     async def answer_as_runtime(self, payload: Any) -> Any:
-        sent = json_copy(payload, self.module, "request")
-        return json_copy(await self.respond(sent), self.module, "response")
+        sent = response_json(payload, self.module, "request")
+        return response_json(await self.respond(sent), self.module, "response")

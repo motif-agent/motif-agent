@@ -71,7 +71,7 @@ class SerialThread:
         self._pending: set[_Call] = set()
         self._thread: threading.Thread | None = None
         self._quiesce = forking.Quiesce()
-        forking.track(self)
+        forking.track_across_fork(self)
 
     @property
     def pending(self) -> int:

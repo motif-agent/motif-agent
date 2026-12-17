@@ -107,7 +107,7 @@ def routes_of(calls: Iterable[Any] | None) -> list[Route] | None:
     return routes
 
 
-def split_name(name: str) -> tuple[str, str]:
+def split_tool_name(name: str) -> tuple[str, str]:
     resource, separator, action = name.rpartition(".")
     if not separator or not resource or not action:
         raise SdkError(f"{MODULE}: tool: name '{name}' must be 'resource.action'")
@@ -129,7 +129,7 @@ class ToolDecorator:
         if self._name is None:
             resource, action = function.__name__, DEFAULT_ACTION
         else:
-            resource, action = split_name(self._name)
+            resource, action = split_tool_name(self._name)
         if registrar.namespace:
             resource = f"{registrar.namespace}.{resource}"
         registered = cast(Registered[P, R], register(resource, action, **self._options)(function))

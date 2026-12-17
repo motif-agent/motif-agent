@@ -111,7 +111,7 @@ class SqliteAuditSink:
         except sqlite3.Error as error:
             raise AuditUnavailable(f"{MODULE}: open: {self._path}: {error}") from error
         self._reopen = False
-        forking.track(self)
+        forking.track_across_fork(self)
 
     def before_fork(self) -> None:
         return

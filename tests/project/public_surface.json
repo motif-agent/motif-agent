@@ -4053,7 +4053,7 @@
   "certainty_of_error": [
    "error:positional_or_keyword"
   ],
-  "certainty_of_state": [
+  "certainty_text_of": [
    "state:positional_or_keyword"
   ],
   "effect_fields": [

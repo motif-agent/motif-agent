@@ -50,6 +50,7 @@ from motif.agent.sdk import (
 from motif.agent.sdk.audit.emitter import AUDIT_UNAVAILABLE, AuditEmitter
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from waiting import run_ready_tasks, until
 
 TOOL_CALLS: list[int] = []
 
@@ -137,13 +138,6 @@ class LoopWitnessSink:
             if self.unwitnessed or not self._ticked.wait_for(lambda: self._ticks >= target, 2):
                 self.unwitnessed += 1
             self.events.append(event)
-
-
-async def settle(condition: Any, timeout: float = 5.0) -> None:
-    deadline = time.monotonic() + timeout
-    while not condition():
-        assert time.monotonic() < deadline
-        await asyncio.sleep(0.005)
 
 
 def fail_closed(runtime: Runtime) -> Runtime:
@@ -519,7 +513,7 @@ async def test_cancelling_the_caller_does_not_cancel_a_write_already_handed_over
     inner.gate.clear()
     sink = ThreadedAuditSink(inner)
     caller = asyncio.create_task(sink.append(event(1)))
-    await settle(inner.entered.is_set)
+    await until(inner.entered.is_set)
     caller.cancel()
     with pytest.raises(asyncio.CancelledError):
         await caller
@@ -534,9 +528,9 @@ async def test_close_drains_everything_already_queued_then_refuses_new_writes() 
     inner.gate.clear()
     sink = ThreadedAuditSink(inner)
     writers = [asyncio.create_task(sink.append(event(n))) for n in range(5)]
-    await settle(lambda: sink.pending == 5)
+    await until(lambda: sink.pending == 5)
     closing = asyncio.create_task(sink.aclose())
-    await settle(lambda: sink.closed)
+    await until(lambda: sink.closed)
     with pytest.raises(AuditUnavailable, match="closed"):
         await sink.append(event(99))
     inner.gate.set()
@@ -553,8 +547,8 @@ async def test_a_full_queue_makes_the_caller_wait_and_never_drops_an_event() -> 
     inner.gate.clear()
     sink = ThreadedAuditSink(inner, max_pending=2)
     writers = [asyncio.create_task(sink.append(event(n))) for n in range(6)]
-    await settle(lambda: sink.pending == 2)
-    await asyncio.sleep(0.05)
+    await until(lambda: sink.pending == 2)
+    await run_ready_tasks()
     assert sink.pending == 2
     assert not any(w.done() for w in writers)
     inner.gate.set()
@@ -568,9 +562,9 @@ async def test_a_waiting_caller_that_is_cancelled_leaves_no_event_behind() -> No
     inner.gate.clear()
     sink = ThreadedAuditSink(inner, max_pending=1)
     first = asyncio.create_task(sink.append(event(1)))
-    await settle(inner.entered.is_set)
+    await until(inner.entered.is_set)
     second = asyncio.create_task(sink.append(event(2)))
-    await asyncio.sleep(0.02)
+    await run_ready_tasks()
     second.cancel()
     with pytest.raises(asyncio.CancelledError):
         await second
@@ -610,7 +604,7 @@ async def test_a_dead_writer_fails_every_waiting_write_and_all_later_ones() -> N
     inner.die_on = {1}
     sink = ThreadedAuditSink(inner)
     writers = [asyncio.create_task(sink.append(event(n))) for n in (1, 2, 3)]
-    await settle(lambda: sink.pending == 3)
+    await until(lambda: sink.pending == 3)
     inner.gate.set()
     outcomes = await asyncio.gather(*writers, return_exceptions=True)
     assert all(isinstance(o, AuditUnavailable) for o in outcomes)
@@ -768,7 +762,7 @@ async def test_writes_pending_at_a_fork_are_written_once_by_the_parent_only(
     first = asyncio.create_task(sink.append(event(1)))
     second = asyncio.create_task(sink.append(event(2)))
     await asyncio.to_thread(inner.entered.wait, 5)
-    await settle(lambda: sink.pending == 2)
+    await until(lambda: sink.pending == 2)
     orphans = tuple(sink._pending)
     slots = orphans[0].slots
 

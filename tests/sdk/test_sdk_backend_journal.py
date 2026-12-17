@@ -43,6 +43,7 @@ from motif.agent.sdk.execution.backend import (
 )
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 from motif.agent.sdk.testing import RecordedEvents
+from waiting import run_ready_tasks
 
 charged: list[tuple[str, int]] = []
 
@@ -462,7 +463,7 @@ async def slow_send(to: str) -> dict[str, str]:
     if late_gate:
         await late_gate[0].wait()
     else:
-        await asyncio.sleep(0.05)
+        await run_ready_tasks()
     charged.append((to, 0))
     return {"sent": to}
 
@@ -521,7 +522,7 @@ async def test_a_backend_waits_for_work_the_agent_left_running_before_it_ends_th
     types = events.types()
     assert types[-1] is AuditEventType.RUN_COMPLETED
     assert AuditEventType.OPERATION_COMPLETED in types
-    await asyncio.sleep(0.1)
+    await run_ready_tasks()
     assert events.types() == types
     if kind == "journaled":
         record = store.load("run-1")
@@ -543,7 +544,7 @@ async def test_work_that_outlives_the_closing_time_is_cancelled_and_puts_the_run
     types = events.types()
     assert types[-1] is AuditEventType.RUN_COMPLETED
     late_gate[0].set()
-    await asyncio.sleep(0.05)
+    await run_ready_tasks()
     assert events.types() == types
 
 

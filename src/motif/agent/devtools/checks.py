@@ -53,7 +53,7 @@ def runtime_warnings(runtime: "Runtime") -> tuple[str, ...]:
     )
 
 
-def evaluate(
+def evaluate_posture(
     report: SecurityReport,
     required: SecurityPosture | None,
     *,
@@ -117,4 +117,4 @@ def render_record(outcome: CheckOutcome) -> dict[str, Any]:
     }
 
 
-__all__ = ["CheckOutcome", "evaluate", "render_record", "render_text", "runtime_warnings"]
+__all__ = ["CheckOutcome", "evaluate_posture", "render_record", "render_text", "runtime_warnings"]

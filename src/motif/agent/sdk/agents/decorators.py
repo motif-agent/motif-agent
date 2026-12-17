@@ -61,7 +61,7 @@ from motif.agent.sdk.errors import (
     EffectIdConflict,
     SdkError,
     ToolOutcomeUnconfirmed,
-    certainty_of_state,
+    certainty_text_of,
 )
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.scopes import AGENT_UNIT_ATTRIBUTES
@@ -433,7 +433,7 @@ async def _conflict(
         certainty = error.certainty.value
     else:
         state = await _recorded_state(ctx, effect_id)
-        certainty = certainty_of_state(state)
+        certainty = certainty_text_of(state)
     prefix = f"{MODULE}: tool: effect '{effect_id}'"
     name = "not readable" if state is None else state.value
     if certainty == CONFIRMED:

@@ -59,7 +59,7 @@ from motif.agent.sdk.audit.emitter import (
     Outcome,
 )
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
-from motif.agent.sdk.errors import EffectError, EffectIdConflict, SdkError, certainty_of_state
+from motif.agent.sdk.errors import EffectError, EffectIdConflict, SdkError, certainty_text_of
 from motif.agent.sdk.execution.adapters import MODEL_ACTION
 from motif.agent.sdk.execution.parallel import run_parallel
 from motif.agent.sdk.execution.receipts import judge_release, verify_dimensions, verify_receipts
@@ -114,7 +114,7 @@ class EffectAuditWriteFailed(AuditWriteFailed, EffectError):
         name = "not readable" if state is None else state.value
         super().__init__(
             f"{MODULE}: audit: effect '{effect_id}' reached state {name} "
-            f"(certainty: {certainty_of_state(state)}) but {missing}; the journal holds the effect "
+            f"(certainty: {certainty_text_of(state)}) but {missing}; the journal holds the effect "
             "state; do not retry before inspecting it"
         )
         self.effect_id = effect_id

@@ -35,6 +35,7 @@ from motif.agent.ext.storage.journal import FileEffectJournal
 from motif.agent.ext.storage.ledger import FileRecordingLedger
 from motif.agent.sdk.execution.development import VirtualClock
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from waiting import run_ready_tasks
 
 ROUTE = (OperationKind.TOOL_CALL, "mail", "send")
 META = EffectMeta(ROUTE, "0" * 64, RecoveryMode.NONE)
@@ -434,7 +435,7 @@ async def test_two_concurrent_runs_of_one_effect_id_execute_it_once(tmp_path: Pa
     effects, key = managed(journal, adapter)
     release = threading.Event()
     blocker = asyncio.create_task(serial(journal).call(lambda: release.wait(5)))
-    await asyncio.sleep(0.01)
+    await run_ready_tasks()
     runs = [
         asyncio.create_task(
             effects.run(operation(key, f"same-{n}"), snapshot_of(PAYLOAD), effect_id="same")
@@ -447,7 +448,7 @@ async def test_two_concurrent_runs_of_one_effect_id_execute_it_once(tmp_path: Pa
         )
         for n in range(3)
     ]
-    await asyncio.sleep(0.01)
+    await run_ready_tasks()
     release.set()
     await blocker
     outcomes = await asyncio.gather(*runs, *others, return_exceptions=True)
@@ -542,7 +543,7 @@ async def test_grouped_calls_batch_only_between_other_calls_and_keep_queue_order
         asyncio.create_task(thread.call_grouped(work.many, "d")),
         asyncio.create_task(thread.call_grouped(work.many, "e")),
     ]
-    await asyncio.sleep(0.01)
+    await run_ready_tasks()
     assert thread.pending == 8
     release.set()
     await first
@@ -561,7 +562,7 @@ async def test_grouped_calls_respect_the_limit_and_fail_together() -> None:
     tasks = [
         asyncio.create_task(thread.call_grouped(work.many, f"i{n}", limit=3)) for n in range(7)
     ]
-    await asyncio.sleep(0.01)
+    await run_ready_tasks()
     release.set()
     await first
     assert await asyncio.gather(*tasks) == [f"I{n}" for n in range(7)]
@@ -569,7 +570,7 @@ async def test_grouped_calls_respect_the_limit_and_fail_together() -> None:
     work.fail = OSError("disk")
     release, first = await blocked(thread)
     tasks = [asyncio.create_task(thread.call_grouped(work.many, f"j{n}")) for n in range(4)]
-    await asyncio.sleep(0.01)
+    await run_ready_tasks()
     release.set()
     await first
     outcomes = await asyncio.gather(*tasks, return_exceptions=True)
@@ -588,7 +589,7 @@ async def test_grouped_calls_queued_at_a_fork_are_abandoned_in_the_child() -> No
     work = Grouping()
     release, first = await blocked(thread)
     tasks = [asyncio.create_task(thread.call_grouped(work.many, f"i{n}")) for n in range(3)]
-    await asyncio.sleep(0.01)
+    await run_ready_tasks()
     orphans = tuple(thread._pending)
     threading.Timer(0.2, release.set).start()
 

@@ -7,17 +7,25 @@ from motif.agent.sdk import Context, block
 MODULE = "blocks/chunk/block.py"
 
 
-def identity_of(document: str | Document | ParsedDocument, document_id: str | None) -> str:
+def document_identity(
+    document: str | Document | ParsedDocument,
+    document_id: str | None,
+    *,
+    module: str = MODULE,
+    plain_text_id: str | None = None,
+) -> str:
+    """The given id, else the id a Document or ParsedDocument carries, else plain_text_id."""
     if document_id is not None:
-        require_nonempty_text(MODULE, "document_id", document_id)
-        return document_id
+        return require_nonempty_text(module, "document_id", document_id)
     if isinstance(document, Document):
         return document.id
     if isinstance(document, ParsedDocument):
         return document.source_digest
+    if isinstance(document, str) and plain_text_id is not None:
+        return plain_text_id
     if isinstance(document, str):
-        raise ValueError(f"{MODULE}: document_id: plain text needs a document_id")
-    raise ValueError(f"{MODULE}: document: must be text, a Document or a ParsedDocument")
+        raise ValueError(f"{module}: document_id: plain text needs a document_id")
+    raise ValueError(f"{module}: document: must be text, a Document or a ParsedDocument")
 
 
 @block(role="chunk", description="Split a document into overlapping chunks that keep their source")
@@ -29,6 +37,6 @@ async def chunk(
     overlap: int = 100,
     document_id: str | None = None,
 ) -> tuple[Document, ...]:
-    identity = identity_of(document, document_id)
+    identity = document_identity(document, document_id)
     require_sizes(size, overlap)
     return chunks_of(document, identity, size, overlap)

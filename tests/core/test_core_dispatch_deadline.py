@@ -1,4 +1,3 @@
-import asyncio
 import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -14,6 +13,7 @@ from motif.agent.core.mediation.kernel import Kernel, Operation, OperationKind
 from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
 from motif.agent.sdk.execution.development import VirtualClock
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from waiting import park
 
 ROUTE = (OperationKind.TOOL_CALL, "pay", "charge")
 PAYLOAD = {"order": "o1"}
@@ -73,7 +73,7 @@ async def test_a_call_that_outlives_the_dispatch_limit_ends_unknown() -> None:
     finished: list[str] = []
 
     async def slow(content: bytes, op: Operation) -> bytes:
-        await asyncio.sleep(5)
+        await park()
         finished.append("late")
         return b"{}"
 

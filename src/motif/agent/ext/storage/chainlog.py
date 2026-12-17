@@ -151,7 +151,7 @@ class ChainLog(ABC):
         except BaseException:
             self._release()
             raise
-        forking.track(self)
+        forking.track_across_fork(self)
 
     def before_fork(self) -> None:
         return

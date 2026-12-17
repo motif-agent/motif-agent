@@ -91,7 +91,7 @@ class OtelBridge:
         self._ended_runs: OrderedDict[str, None] = OrderedDict()
         self._delegations: OrderedDict[str, SpanContext] = OrderedDict()
         self._active = _scope.ActiveBridge(self._tracer, capture_bodies, redact)
-        _scope.register(self._active)
+        _scope.count_live_policy(self._active)
         self._max_open_runs = max_open_runs
         self._lock = threading.Lock()
         self._failures = FailureTally(MODULE, __name__)

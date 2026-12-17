@@ -20,7 +20,7 @@ _TRACKED: "weakref.WeakSet[ForkAware]" = weakref.WeakSet()
 _FORKING: list[ForkAware] = []
 
 
-def track(target: ForkAware) -> None:
+def track_across_fork(target: ForkAware) -> None:
     _TRACKED.add(target)
 
 
@@ -96,4 +96,4 @@ class Quiesce:
 os.register_at_fork(before=_before, after_in_parent=_in_parent, after_in_child=_in_child)
 
 
-__all__ = ["Quiesce", "track"]
+__all__ = ["Quiesce", "track_across_fork"]

@@ -154,7 +154,7 @@ class PostgresEffectJournal:
         self._held: set[str] = set()
         self._held_lock = threading.Lock()
         self._call_ids: dict[str, set[str]] = {}
-        forking.track(self)
+        forking.track_across_fork(self)
 
     @property
     def owner_id(self) -> str:

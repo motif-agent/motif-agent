@@ -165,3 +165,47 @@ def test_an_entry_for_a_file_that_is_gone_is_reported(monkeypatch: pytest.Monkey
     stale = checker.stale_entries()
     assert len(stale) == 3
     assert all("names a file that does not exist" in entry for entry in stale)
+
+
+def test_a_function_named_like_another_modules_export_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(checker, "SHARED_FUNCTION_NAMES", {})
+    exporter = "def split():\n    pass\n\n\n__all__ = ['split']\n"
+    helper = "def split():\n    pass\n"
+    modules = trees(exporter=exporter, helper=helper)
+    assert codes(checker.shared_function_names(modules)) == ["STR106"]
+    monkeypatch.setattr(checker, "SHARED_FUNCTION_NAMES", {"split": "two namespaces"})
+    assert codes(checker.shared_function_names(modules)) == []
+
+
+def test_module_helpers_that_nobody_exports_may_share_a_name() -> None:
+    helper = "def refused():\n    pass\n"
+    assert codes(checker.shared_function_names(trees(one=helper, two=helper))) == []
+
+
+def test_a_name_exported_by_its_package_counts_as_exported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(checker, "SHARED_FUNCTION_NAMES", {})
+    modules = {
+        "blocks/x/__init__.py": ast.parse("__all__ = ['run']\n"),
+        "blocks/x/block.py": ast.parse("def run():\n    pass\n"),
+        "core/other.py": ast.parse("def run():\n    pass\n"),
+    }
+    assert codes(checker.shared_function_names(modules)) == ["STR106"]
+
+
+def test_a_real_time_entry_without_a_wall_clock_wait_is_stale(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    quiet = tmp_path / "test_quiet.py"
+    quiet.write_text("import asyncio\n\n\nasync def test_it():\n    await asyncio.sleep(0)\n")
+    monkeypatch.setattr(checker, "ROOT", tmp_path)
+    monkeypatch.setattr(checker, "CORE", tmp_path)
+    monkeypatch.setattr(checker, "FRIENDS", {})
+    monkeypatch.setattr(checker, "MODULE_STATE", {})
+    monkeypatch.setattr(checker, "REAL_TIME_TESTS", {"test_quiet.py": "was slow once"})
+    assert checker.stale_entries() == [
+        "REAL_TIME_TESTS: test_quiet.py no longer waits on the wall clock; remove the entry"
+    ]

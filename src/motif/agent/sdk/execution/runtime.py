@@ -366,7 +366,7 @@ class Runtime:
         return RuntimeInventory(
             components=services.components,
             routes=services.kernel.registered_routes(),
-            journal=services.effects.journal,
+            journal=services.journal,
             release_basis=self._release_basis(),
             analysis=self._analysis_configuration(),
         )

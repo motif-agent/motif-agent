@@ -496,7 +496,7 @@ async def test_recovery_records_its_transitions_through_an_async_sink() -> None:
     inner = RecordingInner()
     sink = ThreadedAuditSink(inner)
     runtime = Runtime.development(registered=[bench_tool], audit=sink)
-    journal = services_of(runtime).effects.journal
+    journal = services_of(runtime).journal
     meta = EffectMeta((OperationKind.TOOL_CALL, "bench", "read"), "digest", RecoveryMode.NONE)
     journal.begin("stale", meta)
     assert await services_of(runtime).effects.arecover() == {"stale": EffectState.ABANDONED}

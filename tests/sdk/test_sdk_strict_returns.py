@@ -600,7 +600,7 @@ def test_the_app_accepts_a_capped_memory_journal() -> None:
         await ctx.tool(search, "q0")
         return len(seen)
 
-    assert services_of(app.runtime).effects.journal is journal
+    assert services_of(app.runtime).journal is journal
     app.run("many")
     assert seen == ["q0", "q1", "q2", "q3", "q4", "q5", "q0"]
     assert len(journal._histories) == 2

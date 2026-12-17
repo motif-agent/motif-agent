@@ -78,7 +78,7 @@ async def recorded(path: ToolPath) -> tuple[str, str]:
     async with rt.run("r1") as ctx:
         await path(ctx)
         (effect_id,) = ctx.effects_reached
-    return effect_id, services_of(rt).effects.journal.meta_of(effect_id).payload_digest
+    return effect_id, services_of(rt).journal.meta_of(effect_id).payload_digest
 
 
 async def test_every_tool_path_records_the_same_effect_and_value() -> None:

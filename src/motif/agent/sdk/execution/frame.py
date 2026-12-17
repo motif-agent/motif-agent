@@ -1,4 +1,3 @@
-import asyncio
 import copy
 import logging
 from collections.abc import Mapping
@@ -14,9 +13,7 @@ from motif.agent.core.effects.ids import EffectIds
 from motif.agent.core.mediation.kernel import MediationDenied, Operation, Route
 from motif.agent.sdk.audit.emitter import (
     RUN_IDENTITY_ATTRIBUTE,
-    AuditDecision,
     AuditWriteFailed,
-    Outcome,
 )
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
 from motif.agent.sdk.execution.scopes import InvocationScope, RunScope
@@ -32,25 +29,6 @@ MODULE = "sdk/execution/frame.py"
 NODE_SCOPE_DENIAL = "node_scope"
 
 NO_JOURNAL_IDS: Mapping[str, str] = MappingProxyType({})
-
-
-async def _settled(task: "asyncio.Future[None]") -> None:
-    """Waits for the task to finish even when cancelled, then passes the cancellation on."""
-    try:
-        await asyncio.shield(task)
-    except asyncio.CancelledError:
-        while not task.done():
-            try:
-                await asyncio.wait((task,))
-            except asyncio.CancelledError:
-                continue
-        if not task.cancelled():
-            task.exception()
-        raise
-
-
-def _run_decision(output: Any) -> AuditDecision:
-    return output.decision if isinstance(output, ReleaseResult) else Outcome.COMPLETED
 
 
 # Why: a derived frame is a replaced copy, so each field's lifetime decides whether a
@@ -233,29 +211,6 @@ class Frame:
             run_audit.started = True
             return True
 
-    async def _close_run(self, output: Any = None, *, failure: str | None = None) -> None:
-        lifecycle = self.run.lifecycle
-        if lifecycle.finished:
-            return
-        lifecycle.begin_closing()
-        try:
-            if failure is not None:
-                await self.audit(AuditEventType.RUN_FAILED, reason_code=failure)
-            else:
-                await self.audit(AuditEventType.RUN_COMPLETED, decision=_run_decision(output))
-        except AuditWriteFailed:
-            lifecycle.end(recorded=False)
-            self.services.retire_run(self.run.identity.key, recorded=False)
-            self._release_run_references()
-            raise
-        lifecycle.end(recorded=True)
-        self.services.retire_run(self.run.identity.key, recorded=True)
-        self._release_run_references()
-
-    def _release_run_references(self) -> None:
-        self.receipts.clear()
-        self.run.releases.last = None
-
     @property
     def release_span(self) -> str:
         return "agent call" if self.isolated else "run"
@@ -271,50 +226,6 @@ class Frame:
 
     def released_in_call(self, digest: str) -> bool:
         return self.invocation.releases.has_released(digest)
-
-    async def finish(
-        self,
-        closing_seconds: float,
-        *,
-        failure: str | None = None,
-        in_flight: BaseException | None = None,
-    ) -> None:
-        if await self.drain_to_end(closing_seconds, failure=failure, in_flight=in_flight):
-            await self.end_run(self.run.releases.last, failure=failure, in_flight=in_flight)
-
-    async def drain_to_end(
-        self,
-        closing_seconds: float,
-        *,
-        failure: str | None = None,
-        in_flight: BaseException | None = None,
-    ) -> bool:
-        """Waits for the run's operations; False when the run had already ended."""
-        lifecycle = self.run.lifecycle
-        if lifecycle.finished:
-            return False
-        lifecycle.begin_closing()
-        try:
-            await lifecycle.drain(closing_seconds)
-        except BaseException as error:
-            await self.end_run(
-                self.run.releases.last,
-                failure=failure or failure_reason(error),
-                in_flight=in_flight or error,
-            )
-            raise
-        return True
-
-    async def end_run(
-        self, output: Any, *, failure: str | None, in_flight: BaseException | None = None
-    ) -> None:
-        try:
-            await _settled(asyncio.ensure_future(self._close_run(output, failure=failure)))
-        except AuditWriteFailed as unrecorded:
-            kept = effect_unaudited(in_flight, unrecorded)
-            if kept is None:
-                raise
-            raise kept from unrecorded
 
 
 def frame_of(context: "Context") -> Frame:

@@ -61,7 +61,7 @@ async def test_a_secure_backend_refuses_before_it_stores_the_run(tmp_path: Path)
 
     agents.register("plain", plain)
     store = InMemoryRunStore()
-    journal = services_of(app.runtime)._security.journal
+    journal = services_of(app.runtime).journal
     backend = JournaledBackend(app.runtime, agents, journal=journal, store=store)
     with pytest.raises(SecurityConfigurationError, match="ExecutionRequest"):
         await backend.run(ExecutionRequest("r1", "plain", {}))

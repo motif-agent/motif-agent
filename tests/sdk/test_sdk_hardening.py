@@ -125,7 +125,7 @@ async def test_a_cancelled_tool_call_is_audited_and_left_unknown() -> None:
     async with runtime.run("run-1") as ctx:
         with pytest.raises(TimeoutError):
             await asyncio.wait_for(ctx.tool(slow, to="x", effect_id="e1"), 0.05)
-    assert services_of(runtime).effects.journal.state_of("e1") is EffectState.UNKNOWN
+    assert services_of(runtime).journal.state_of("e1") is EffectState.UNKNOWN
     failed = [e for e in events.events if e.event_type.value == "operation.failed"]
     assert [e.reason_code for e in failed] == ["cancelled"]
 

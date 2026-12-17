@@ -175,7 +175,8 @@ async def _run_agent(
         raw_output = await agent(context, **request.input)
     except Exception as failure:  # noqa: BLE001 -- the agent failure becomes the run result after draining
         raised = failure
-    await frame_of(context).drain_to_end(closing_seconds)
+    frame = frame_of(context)
+    await frame.services.drain_run(frame, closing_seconds)
     if raised is not None:
         return _failed_run(request.run_id, raised, context)
     return _judged_output(request.run_id, raw_output, context)
@@ -230,7 +231,8 @@ def _judged_output(run_id: str, raw_output: Any, context: _TrackingContext) -> _
 
 
 async def _close_run(context: _TrackingContext, run: _AgentRun) -> ExecutionResult:
-    await frame_of(context).end_run(run.output, failure=run.failure)
+    frame = frame_of(context)
+    await frame.services.end_run(frame, run.output, failure=run.failure)
     return run.result
 
 
@@ -447,7 +449,7 @@ class JournaledBackend:
                 f"{MODULE}: runtime: a secure, unweakened runtime is required "
                 f"but the runtime is {runtime.posture} with disabled protections"
             )
-        if services_of(runtime).effects.journal is not journal:
+        if services_of(runtime).journal is not journal:
             raise BackendError(f"{MODULE}: journal: runtime was not built with this journal")
         self._runtime = runtime
         self._agents = agents

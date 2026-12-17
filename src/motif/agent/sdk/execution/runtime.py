@@ -25,12 +25,11 @@ from motif.agent.sdk.execution.adapters import JsonFunction
 from motif.agent.sdk.execution.analysis import AnalysisSnapshot, KnownDimensions
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.development import (
-    DEVELOPMENT_LAYER,
     FaultProfile,
     FaultyTransport,
     Fidelity,
-    declared_registry,
     development_adapters,
+    development_release,
 )
 from motif.agent.sdk.execution.health import RuntimeHealth, check_health
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS, DEFAULT_LIMITS, RuntimeLimits
@@ -259,22 +258,20 @@ class Runtime:
         profile: Profile | None = None,
     ) -> Self:
         required = frozenset(require)
-        revisable_dimensions = frozenset(revisable)
         warn_unrequired_verifiers(verifiers, agents, required)
-        security = SecurityConfig.development()
-        if not enforce:
-            security = replace(security, allow_unenforced_release=True)
-        layer = PolicyLayer(
-            DEVELOPMENT_LAYER,
-            required_dimensions=required,
-            revisable_dimensions=revisable_dimensions or None,
+        release = development_release(
+            agents,
+            verifiers,
+            require=required,
+            revisable=frozenset(revisable),
+            enforce=enforce,
+            registry=registry,
         )
         return cls.local(
-            registry=registry
-            or declared_registry(agents, verifiers, required | revisable_dimensions),
+            registry=release.registry,
             verifiers=verifiers,
-            policy_layers=[layer],
-            security=security,
+            policy_layers=[release.layer],
+            security=release.security,
             adapters=development_adapters(models or {}, (), adapters or {}),
             providers=providers,
             audit=audit,

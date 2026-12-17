@@ -3578,6 +3578,7 @@
    "runtime:keyword_only=",
    "profile:keyword_only=",
    ".acheck:method(self:positional_or_keyword,value:positional_or_keyword,evidence:keyword_only=,run_id:keyword_only=,principal:keyword_only=)",
+   ".aclose:method(self:positional_or_keyword)",
    ".check:method(self:positional_or_keyword,value:positional_or_keyword,evidence:keyword_only=,run_id:keyword_only=,principal:keyword_only=)",
    ".runtime:property"
   ],
@@ -4036,7 +4037,6 @@
   "wall_clock": []
  },
  "motif.agent.sdk.errors": {
-  "CONFIRMED": "str",
   "EffectError": "callable",
   "EffectIdConflict": [
    "message:positional_or_keyword",
@@ -4064,17 +4064,14 @@
    ".state:NoneType"
   ],
   "VerifierSignatureError": "callable",
-  "certainty_of_error": [
-   "error:positional_or_keyword"
-  ],
-  "certainty_text_of": [
-   "state:positional_or_keyword"
-  ],
   "effect_fields": [
    "error:positional_or_keyword"
   ],
   "install_hint": [
    "extra:positional_or_keyword"
+  ],
+  "recorded_certainty": [
+   "state:positional_or_keyword"
   ],
   "retry_safe_of_error": [
    "error:positional_or_keyword",

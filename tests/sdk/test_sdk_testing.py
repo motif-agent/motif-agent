@@ -3,7 +3,8 @@ from typing import Any
 import pytest
 
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.sdk import Snapshot, Verdict, VerificationCalls, VerificationResult
+from motif.agent.core.digest import UnverifiableValue
+from motif.agent.sdk import Runtime, Snapshot, Verdict, VerificationCalls, VerificationResult
 from motif.agent.sdk.testing import (
     GROWTH,
     LINEAR_LIMIT,
@@ -80,3 +81,26 @@ def test_growth_stays_flat_for_constant_work_and_climbs_for_quadratic_work() -> 
     assert text_growth(quadratic, "a", small=150) > LINEAR_LIMIT
     assert size_growth(lambda times: lambda: list(range(1000 * times))) > 1
     assert GROWTH == 8
+
+
+async def test_running_closes_the_runtime_it_opened(monkeypatch: pytest.MonkeyPatch) -> None:
+    closed: list[bool] = []
+    real_aclose = Runtime.aclose
+
+    async def recording_aclose(runtime: Runtime) -> None:
+        closed.append(True)
+        await real_aclose(runtime)
+
+    monkeypatch.setattr(Runtime, "aclose", recording_aclose)
+    async with running():
+        assert closed == []
+    assert closed == [True]
+
+
+async def test_a_development_model_returning_nan_is_refused_as_unverifiable() -> None:
+    async def nan_model(value: Any) -> Any:
+        return {"score": float("nan")}
+
+    async with running(models={"m": nan_model}) as ctx:
+        with pytest.raises(UnverifiableValue, match="cannot hold exactly"):
+            await ctx.model("m", {"query": "q"})

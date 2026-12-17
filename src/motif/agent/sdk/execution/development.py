@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
@@ -8,10 +8,12 @@ from motif.agent.core.assurance.registry import AssuranceRegistry
 from motif.agent.core.digest import UnverifiableValue, canonical_json, exact_json
 from motif.agent.core.effects.errors import DefinitelyNotExecuted
 from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
+from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.runs.clock import Clock
 from motif.agent.sdk.agents.nodes import node_spec_of, route_text
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.adapters import MODEL_ACTION, JsonFunction, json_adapter
+from motif.agent.sdk.security.config import SecurityConfig
 
 MODULE = "sdk/execution/development.py"
 
@@ -98,13 +100,47 @@ def declared_registry(
     return registry
 
 
+@dataclass(frozen=True)
+class DevelopmentRelease:
+    """The security, release layer and registry a development runtime is built with."""
+
+    security: SecurityConfig
+    layer: PolicyLayer
+    registry: AssuranceRegistry
+
+
+def development_release(
+    agents: Sequence[Callable[..., Any]],
+    verifiers: Sequence[Verifier],
+    *,
+    require: frozenset[str],
+    revisable: frozenset[str] = frozenset(),
+    human_review: frozenset[str] = frozenset(),
+    enforce: bool,
+    registry: AssuranceRegistry | None = None,
+    layer_name: str = DEVELOPMENT_LAYER,
+) -> DevelopmentRelease:
+    """Without ``enforce`` a verification shortfall is released and recorded as unenforced."""
+    security = SecurityConfig.development()
+    if not enforce:
+        security = replace(security, allow_unenforced_release=True)
+    layer = PolicyLayer(
+        layer_name,
+        required_dimensions=require,
+        revisable_dimensions=revisable or None,
+        human_review_dimensions=human_review,
+    )
+    declared = registry or declared_registry(agents, verifiers, require | revisable | human_review)
+    return DevelopmentRelease(security, layer, declared)
+
+
 def exact_json_function(function: JsonFunction) -> JsonFunction:
 
     async def checked(value: Any) -> Any:
         result = await function(value)
         try:
             canonical_json(result)
-        except TypeError as error:
+        except (TypeError, ValueError) as error:
             raise UnverifiableValue(
                 f"{MODULE}: model: the function returned a value JSON "
                 f"cannot hold exactly ({error}); return plain JSON values and amounts as "
@@ -141,6 +177,7 @@ def development_adapters(
 
 __all__ = [
     "DEVELOPMENT_LAYER",
+    "DevelopmentRelease",
     "FaultProfile",
     "FaultyTransport",
     "Fidelity",
@@ -148,4 +185,5 @@ __all__ = [
     "VirtualClock",
     "declared_registry",
     "development_adapters",
+    "development_release",
 ]

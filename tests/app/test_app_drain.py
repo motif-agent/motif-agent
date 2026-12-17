@@ -110,3 +110,39 @@ async def test_app_aclose_closes_every_provider_even_when_one_fails() -> None:
     with pytest.raises(RuntimeError, match="close failed"):
         await app.aclose()
     assert closed == ["b"]
+
+
+async def test_a_closed_app_refuses_registration_and_runs_and_closes_its_providers_once() -> None:
+    app, provider = _app_with_provider()
+    await app.aclose()
+    await app.aclose()
+    assert app.closed
+    assert provider.closed_calls == [True]
+
+    async def echo(request: dict[str, Any]) -> dict[str, Any]:
+        return request
+
+    with pytest.raises(RuntimeClosed, match=r"app/application.py: model: the app is closed"):
+        app.model("echo", echo)
+    with pytest.raises(RuntimeClosed, match=r"app/application.py: agent: the app is closed"):
+
+        @app.agent
+        async def late(ctx: Context) -> Any:
+            return None
+
+    with pytest.raises(RuntimeClosed, match=r"app/application.py: runtime: the app is closed"):
+        app.runtime  # noqa: B018 — reading the property is the refused act
+
+
+async def test_closing_a_built_app_refuses_further_runs() -> None:
+    app = App.development(audit=None, trace=None, banner=False, summary=False)
+
+    @app.agent
+    async def hello(ctx: Context) -> str:
+        return "hi"
+
+    assert await app.arun("hello") == "hi"
+    await app.aclose()
+    await app.aclose()
+    with pytest.raises(RuntimeClosed):
+        await app.arun("hello")

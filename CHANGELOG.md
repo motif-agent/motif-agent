@@ -205,6 +205,7 @@
 ### 실행과 종료
 
 - `motif.agent.sdk.testing.running()`은 연 런타임을 끝에서 닫습니다. `OutputGate`는 `aclose()`와 `async with`를 가지며, 스스로 만든 런타임만 닫고 `runtime=`으로 받은 런타임은 그대로 둡니다. `Runtime.development`와 `runtime=` 없는 `OutputGate`는 보안 설정·정책 층·등록부를 한 함수에서 만듭니다.
+- `App.aclose()`는 한 번만 닫습니다. 닫힌 App은 `closed`가 참이고, 등록(`model`, `provider`, `include`, `tool`, `check`, `agent`)과 실행을 `RuntimeClosed`로 거부합니다. 전에는 런타임을 만들기 전에 닫으면 App이 닫힌 것을 기억하지 않아, 닫은 뒤에도 등록과 실행이 되었고 두 번 닫으면 Provider를 두 번 닫았습니다.
 - `runtime.resolve_effect`를 저널이 거부하면(그사이 다른 운영자가 정한 경우 등) `operation.authorized` 뒤에 `operation.failed`를 남깁니다. 전에는 허가 기록만 남았습니다.
 - 개발용 모델 함수(`Runtime.development(models=)`)가 NaN이나 무한대를 돌려주면 `UnverifiableValue`입니다. 전에는 `ValueError`가 그대로 나왔습니다.
 - `NativeBackend`와 `JournaledBackend`도 `Runtime.run`과 같은 실행 범위로 실행을 열고 닫습니다. 전에는 백엔드 실행이 `add_run_closer`로 등록한 정리(예: `bridge.http.client`의 실행별 HTTP 클라이언트)를 부르지 않았고, 실행 안에서 `current_run()`이 `None`이었습니다.

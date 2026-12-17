@@ -32,7 +32,7 @@ from motif.agent.core.policy.holder import PolicyHolder
 from motif.agent.core.runs.ids import new_id
 from motif.agent.devtools.app import AgentApp
 from motif.agent.sdk.agents.nodes import node_spec_of
-from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.errors import RuntimeClosed, SdkError
 from motif.agent.sdk.execution.adapters import JsonFunction
 from motif.agent.sdk.execution.lifecycle import current_run
 from motif.agent.sdk.execution.providers import ProviderClients
@@ -97,6 +97,7 @@ class App(Registrar):
         Registrar.__init__(self)
         self._settings = settings
         self._runtime: Runtime | None = None
+        self._closed = False
         self._models: dict[str, JsonFunction] = {}
         self._providers: dict[str, Any] = {}
         self._modules: dict[str, Module] = {}
@@ -185,6 +186,7 @@ class App(Registrar):
         return tuple(self._declarations.agents)
 
     def _ensure_open(self, what: str) -> None:
+        self._refuse_closed(what)
         if self._runtime is not None:
             raise SdkError(
                 f"{MODULE}: {what}: the runtime is already built; register everything "
@@ -257,9 +259,18 @@ class App(Registrar):
         self._declarations = staged
         self._modules[module.name] = module
 
+    def _refuse_closed(self, what: str) -> None:
+        if self._closed:
+            raise RuntimeClosed(f"{MODULE}: {what}: the app is closed; build a new App")
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
     @property
     def runtime(self) -> Runtime:
         if self._runtime is None:
+            self._refuse_closed("runtime")
             declarations = self._declarations
             parts = AppParts(
                 tools=[declaration.registered for declaration in declarations.tools],
@@ -273,10 +284,14 @@ class App(Registrar):
         return self._runtime
 
     async def aclose(self, *, drain_seconds: float | None = None) -> None:
+        """Closes the app once; later registrations and runs are refused."""
+        if self._closed:
+            return
         if self._runtime is None:
             await ProviderClients(list(self._providers.values())).aclose()
-            return
-        await self._runtime.aclose(drain_seconds=drain_seconds)
+        else:
+            await self._runtime.aclose(drain_seconds=drain_seconds)
+        self._closed = True
 
     def agent_app(
         self,

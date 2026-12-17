@@ -94,10 +94,10 @@ def _wrap_agent[**P, R](
     @functools.wraps(function)
     async def run_agent(ctx: Context, /, *args: P.args, **kwargs: P.kwargs) -> R:
         operation_id = new_id()
-        entered = await enter_agent(ctx, node_id, calls_agents, delegates_to)
+        caller = frame_of(ctx)
+        entered = await enter_agent(caller, node_id, calls_agents, delegates_to)
         frame = (
-            frame_of(ctx)
-            .for_agent(function.__name__, node_id=node_id)
+            caller.for_agent(function.__name__, node_id=node_id)
             .within(calls)
             .enter_invocation(entered)
             .scoped(operation_id)
@@ -116,12 +116,12 @@ def _wrap_agent[**P, R](
                 if requires and frame.isolated:
                     result = await own_releases(bound, result)
                 if frame.services.require_released_returns:
-                    require_released_return(bound, node_id, result, decides_itself=bool(requires))
+                    require_released_return(frame, node_id, result, decides_itself=bool(requires))
         except BaseException as error:
             await frame.audit_failed(error, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
             raise
         if frame.isolated:
-            adopt_receipts(ctx, bound)
+            adopt_receipts(caller, frame)
         await frame.audit(AuditEventType.BLOCK_COMPLETED, attributes=AGENT_UNIT_ATTRIBUTES, **unit)
         return result
 
@@ -293,7 +293,7 @@ def _wrap_block[**P, R](
             with frame.trace_scope(operation_id):
                 result = await function(scoped, *args, **kwargs)
                 for dimension in grants:
-                    verdict, codes = await verify_with_codes(scoped, dimension, result)
+                    verdict, codes = await verify_with_codes(frame, dimension, result)
                     if verdict is not Verdict.PASS:
                         raise VerificationFailed(dimension, verdict, codes)
         except BaseException as error:

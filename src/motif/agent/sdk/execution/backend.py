@@ -81,7 +81,7 @@ class _TrackingContext(Context):
         self, resource: str, action: str, value: Any, *, effect_id: str | None = None
     ) -> EffectOutcome:
         value, effect_id = effect_calls.call_request(
-            self, resource, action, value, effect_id=effect_id
+            self._frame, resource, action, value, effect_id=effect_id
         )
         first_use = effect_id not in self._seen
         self._seen.add(effect_id)
@@ -96,7 +96,9 @@ class _TrackingContext(Context):
     async def _dispatch(
         self, resource: str, action: str, value: Any, effect_id: str, *, first_use: bool
     ) -> EffectOutcome:
-        return await effect_calls.call_requested(self, resource, action, value, effect_id=effect_id)
+        return await effect_calls.call_requested(
+            self._frame, resource, action, value, effect_id=effect_id
+        )
 
     @leased
     async def retry(
@@ -303,9 +305,9 @@ class _JournaledContext(_TrackingContext):
         effect_id = accepted_effect_id(CONTEXT_MODULE, effect_id)
         payload = snapshot_of(value)
         operation = effect_calls.operation_of(
-            self, OperationKind.TOOL_CALL, resource, action, payload=payload
+            self._frame, OperationKind.TOOL_CALL, resource, action, payload=payload
         )
-        await effect_calls.refuse_out_of_scope(self, operation, effect_id)
+        await effect_calls.refuse_out_of_scope(self._frame, operation, effect_id)
         effects = self._frame.services.effects
         slot = await effects.read_journal(
             partial(_slot_in, candidates=self._journal_candidates(effect_id, generated=generated))
@@ -359,7 +361,7 @@ class _JournaledContext(_TrackingContext):
                 refusal=RetryRefusal.INTENT_CHANGED,
             )
 
-        await effect_calls.audited_effect(self, operation, effect_id, refuse)
+        await effect_calls.audited_effect(self._frame, operation, effect_id, refuse)
 
     async def _started(
         self,
@@ -368,7 +370,7 @@ class _JournaledContext(_TrackingContext):
         start: Callable[[], Awaitable[EffectOutcome]],
     ) -> EffectOutcome:
         try:
-            return await effect_calls.audited_effect(self, operation, effect_id, start)
+            return await effect_calls.audited_effect(self._frame, operation, effect_id, start)
         except EffectRecordExists as conflict:
             self._journal_ids[effect_id] = conflict.journal_id
             if conflict.certainty in UNRESOLVED_CERTAINTIES:
@@ -390,7 +392,9 @@ class _JournaledContext(_TrackingContext):
             if result is None:
                 self.results_lost.add(effect_id)
         outcome = EffectOutcome(journal_id, state, result)
-        await effect_calls.audit_effect_outcome(self, operation, outcome, effect_id, replayed=True)
+        await effect_calls.audit_effect_outcome(
+            self._frame, operation, outcome, effect_id, replayed=True
+        )
         return outcome
 
     def _journal_candidates(self, effect_id: str, *, generated: bool) -> tuple[str, ...]:

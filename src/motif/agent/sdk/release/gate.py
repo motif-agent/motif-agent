@@ -108,8 +108,9 @@ class OutputGate:
         async with services_of(runtime).run_scope(
             external_id, principal, DEFAULT_CLOSING_SECONDS, entry=GATE_ENTRY
         ) as ctx:
-            with frame_of(ctx).run.lifecycle.lease():
-                await verify_dimensions(ctx, dimensions, subject, documents)
+            frame = frame_of(ctx)
+            with frame.run.lifecycle.lease():
+                await verify_dimensions(frame, dimensions, subject, documents)
             result = await ctx.release(subject, documents)
         released = result.decision is ReleaseDecision.RELEASE
         return GateResult(

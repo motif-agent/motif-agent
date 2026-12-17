@@ -9,7 +9,7 @@ from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution.frame import frame_of
+from motif.agent.sdk.execution.frame import Frame, frame_of
 from motif.agent.sdk.execution.scopes import InvocationScope, ReleaseLedger
 from motif.agent.sdk.release.verification import is_expired
 
@@ -43,19 +43,18 @@ def declared_agents(items: Iterable[AgentRef] | None, option: str) -> frozenset[
     return frozenset(node_ids)
 
 
-async def deny(ctx: "Context", target: str, reason: str) -> MediationDenied:
-    await frame_of(ctx).audit(
+async def deny(frame: Frame, target: str, reason: str) -> MediationDenied:
+    await frame.audit(
         AuditEventType.OPERATION_DENIED,
         operation_id=new_id(),
-        parent_operation_id=ctx.scope_operation_id,
+        parent_operation_id=frame.scope_operation_id,
         target=target,
         reason_code=reason,
     )
     return MediationDenied(reason)
 
 
-def _violation(ctx: "Context", node_id: str) -> str | None:
-    frame = frame_of(ctx)
+def _violation(frame: Frame, node_id: str) -> str | None:
     caller = frame.invocation
     services = frame.services
     if caller.calls_agents is not None and node_id not in caller.calls_agents:
@@ -68,15 +67,14 @@ def _violation(ctx: "Context", node_id: str) -> str | None:
 
 
 async def enter_agent(
-    ctx: "Context",
+    frame: Frame,
     node_id: str,
     calls_agents: frozenset[str] | None,
     delegates_to: frozenset[str] | None,
 ) -> InvocationScope:
-    reason = _violation(ctx, node_id)
+    reason = _violation(frame, node_id)
     if reason is not None:
-        raise await deny(ctx, f"agent:{node_id}", reason)
-    frame = frame_of(ctx)
+        raise await deny(frame, f"agent:{node_id}", reason)
     return InvocationScope(
         stack=(*frame.invocation.stack, node_id),
         releases=ReleaseLedger(frame.services.max_release_records),
@@ -85,16 +83,15 @@ async def enter_agent(
     )
 
 
-def adopt_receipts(parent: "Context", child: "Context") -> None:
-    scope = frame_of(child).invocation
+def adopt_receipts(parent: Frame, child: Frame) -> None:
+    scope = child.invocation
     subject = scope.last_subject
     if subject is None:
         return
-    parent_frame = frame_of(parent)
-    destination = parent_frame.invocation
+    destination = parent.invocation
     for shelf in (scope.issued, scope.adopted, scope.stale):
         for receipt in shelf.about(subject):
-            if is_expired(parent_frame.services, receipt):
+            if is_expired(parent.services, receipt):
                 destination.adopted.discard(receipt)
                 destination.stale.add(receipt)
             else:
@@ -164,8 +161,8 @@ class UnreleasedReturn(SdkError): ...
 
 
 class _ReleasedOnly:
-    def __init__(self, ctx: "Context", node_id: str, *, decides_itself: bool) -> None:
-        self._ctx = ctx
+    def __init__(self, frame: Frame, node_id: str, *, decides_itself: bool) -> None:
+        self._frame = frame
         self._node_id = node_id
         self._decides_itself = decides_itself
         self._open: set[int] = set()
@@ -210,7 +207,7 @@ class _ReleasedOnly:
         withheld = result.decision is not ReleaseDecision.RELEASE
         if withheld and result.content is not None:
             raise self._refuse("a withheld ReleaseResult that carries content")
-        frame = frame_of(self._ctx)
+        frame = self._frame
         if self._decides_itself:
             decided, span = frame.decided_here(result), frame.release_span
         else:
@@ -223,10 +220,10 @@ class _ReleasedOnly:
 
 
 def require_released_return(
-    ctx: "Context", node_id: str, value: Any, *, decides_itself: bool
+    frame: Frame, node_id: str, value: Any, *, decides_itself: bool
 ) -> None:
     """Refuse a return that did not pass ctx.release; an agent without requires may forward any."""
-    _ReleasedOnly(ctx, node_id, decides_itself=decides_itself).check(value)
+    _ReleasedOnly(frame, node_id, decides_itself=decides_itself).check(value)
 
 
 __all__ = [

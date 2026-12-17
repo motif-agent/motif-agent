@@ -1,6 +1,6 @@
 import functools
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from motif.agent.core.assurance.receipt import Receipt, ReceiptSetRefused, Verdict, Verifier
 from motif.agent.core.assurance.release import (
@@ -15,7 +15,8 @@ from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.runs.ids import new_id
 from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution.frame import Frame, derived, frame_of
+from motif.agent.sdk.execution.effect_calls import invoke_operation
+from motif.agent.sdk.execution.frame import Frame
 from motif.agent.sdk.execution.parallel import run_bounded
 from motif.agent.sdk.release.verification import (
     MAX_RELEASE_EVALUATIONS,
@@ -29,14 +30,11 @@ from motif.agent.sdk.release.verification import (
     uncovered_verifiers,
 )
 
-if TYPE_CHECKING:
-    from motif.agent.sdk.execution.context import Context
-
 MODULE = "sdk/execution/receipts.py"
 
 
 async def verify_receipts(
-    ctx: "Context",
+    frame: Frame,
     dimension_id: str,
     value: Any,
     evidence: Sequence[Any] = (),
@@ -44,7 +42,7 @@ async def verify_receipts(
     verifier_id: str | None = None,
 ) -> tuple[Receipt, ...]:
     """Issue and keep a receipt from each verifier of ``dimension_id`` for ``value``."""
-    verifiers = frame_of(ctx).services.verifiers_for(dimension_id)
+    verifiers = frame.services.verifiers_for(dimension_id)
     if not verifiers:
         raise SdkError(f"{MODULE}: verifier: none registered for '{dimension_id}'")
     if verifier_id is not None:
@@ -55,27 +53,27 @@ async def verify_receipts(
             )
     subject = snapshot_of(value)
     evidence_snapshots = [snapshot_of(item) for item in evidence]
-    return await issue_receipts(ctx, verifiers, subject, evidence_snapshots)
+    return await issue_receipts(frame, verifiers, subject, evidence_snapshots)
 
 
 async def verify_dimensions(
-    ctx: "Context", dimension_ids: Sequence[str], value: Any, evidence: Sequence[Any] = ()
+    frame: Frame, dimension_ids: Sequence[str], value: Any, evidence: Sequence[Any] = ()
 ) -> None:
     """Issue and keep a receipt from every verifier of each dimension, if any is registered."""
-    services = frame_of(ctx).services
+    services = frame.services
     verifiers = [v for d in dimension_ids for v in services.verifiers_for(d)]
     if not verifiers:
         return
     subject = snapshot_of(value)
     evidence_snapshots = [snapshot_of(item) for item in evidence]
-    await issue_receipts(ctx, verifiers, subject, evidence_snapshots)
+    await issue_receipts(frame, verifiers, subject, evidence_snapshots)
 
 
 async def verify_with_codes(
-    ctx: "Context", dimension_id: str, value: Any
+    frame: Frame, dimension_id: str, value: Any
 ) -> tuple[Verdict, tuple[str, ...]]:
-    receipts = await verify_receipts(ctx, dimension_id, value)
-    services = frame_of(ctx).services
+    receipts = await verify_receipts(frame, dimension_id, value)
+    services = frame.services
     codes = tuple(
         diagnostic.code for receipt in receipts for diagnostic in services.diagnostics_of(receipt)
     )
@@ -83,7 +81,7 @@ async def verify_with_codes(
 
 
 async def issue_receipts(
-    ctx: "Context",
+    frame: Frame,
     verifiers: Sequence[Verifier],
     subject: Snapshot,
     evidence: Sequence[Snapshot],
@@ -91,18 +89,17 @@ async def issue_receipts(
     """Run the verifiers, at most the runtime's parallel limit at once, and keep each receipt."""
 
     async def issue(verifier: Verifier) -> Receipt:
-        receipt = await _issue_receipt(ctx, verifier, subject, evidence)
-        _remember_receipt(ctx, receipt)
+        receipt = await _issue_receipt(frame, verifier, subject, evidence)
+        _remember_receipt(frame, receipt)
         return receipt
 
-    limit = frame_of(ctx).services.max_parallel_verifications
+    limit = frame.services.max_parallel_verifications
     if len(verifiers) == 1 or limit == 1:
         return tuple([await issue(verifier) for verifier in verifiers])
     return tuple(await run_bounded([functools.partial(issue, v) for v in verifiers], limit))
 
 
-def _remember_receipt(ctx: "Context", receipt: Receipt) -> None:
-    frame = frame_of(ctx)
+def _remember_receipt(frame: Frame, receipt: Receipt) -> None:
     services = frame.services
     held = frame.receipts
     kept: list[Receipt] = []
@@ -143,10 +140,9 @@ def _adopted_receipts(frame: Frame, subject_digest: str) -> list[Receipt]:
 
 
 async def judge_release(
-    ctx: "Context", subject: Snapshot, evidence: Sequence[Snapshot] = ()
+    frame: Frame, subject: Snapshot, evidence: Sequence[Snapshot] = ()
 ) -> ReleaseJudgement:
     """Judge ``subject`` against the policy in force, issuing the receipts it still lacks."""
-    frame = frame_of(ctx)
     services = frame.services
     agent_node_id = frame.agent_node_id
     version, basis = services.release_state(agent_node_id=agent_node_id)
@@ -159,7 +155,7 @@ async def judge_release(
         if policy is None or basis.denial is not None:
             return ReleaseJudgement(blocked_by(basis), basis, version)
         if services.receipts_in_use:
-            await _issue_missing_receipts(ctx, subject, policy, evidence)
+            await _issue_missing_receipts(frame, subject, policy, evidence)
         judged = (version, basis)
         version, basis = services.release_state(agent_node_id=agent_node_id)
         if (version, basis) == judged:
@@ -193,23 +189,21 @@ def _gate_release(
 
 
 async def _issue_missing_receipts(
-    ctx: "Context", subject: Snapshot, policy: ReleasePolicy, evidence: Sequence[Snapshot] = ()
+    frame: Frame, subject: Snapshot, policy: ReleasePolicy, evidence: Sequence[Snapshot] = ()
 ) -> None:
-    frame = frame_of(ctx)
     own = _own_receipts(frame, subject.digest)
     adopted = _adopted_receipts(frame, subject.digest)
     missing = uncovered_verifiers(frame.services, policy, evidence, own, adopted=adopted)
     if missing:
-        await issue_receipts(ctx, missing, subject, evidence)
+        await issue_receipts(frame, missing, subject, evidence)
 
 
 async def _issue_receipt(
-    ctx: "Context", verifier: Verifier, subject: Snapshot, evidence: Sequence[Snapshot]
+    frame: Frame, verifier: Verifier, subject: Snapshot, evidence: Sequence[Snapshot]
 ) -> Receipt:
-    frame = frame_of(ctx)
     services = frame.services
     await frame.open_run()
-    calls = MediatedVerificationCalls(ctx)
+    calls = MediatedVerificationCalls(frame)
     async with services.verification_slots.held():
         receipt = await services.issue_receipt(
             verifier, calls, subject, evidence, run_id=frame.run.key
@@ -232,16 +226,15 @@ async def _issue_receipt(
 
 
 class MediatedVerificationCalls:
-    def __init__(self, context: "Context") -> None:
+    def __init__(self, frame: Frame) -> None:
         """The calls a verifier makes, each mediated under its own operation id."""
         self._operation_id = new_id()
-        self._parent_operation_id = context.scope_operation_id
-        scoped = context.scoped(self._operation_id)
-        self._verification = derived(scoped, frame_of(scoped).outside_call_scopes())
+        self._parent_operation_id = frame.scope_operation_id
+        self._verification = frame.scoped(self._operation_id).outside_call_scopes()
 
     @property
     def principal(self) -> PrincipalContext:
-        return self._verification.principal
+        return self._verification.run.principal
 
     @property
     def operation_id(self) -> str:
@@ -252,10 +245,15 @@ class MediatedVerificationCalls:
         return self._parent_operation_id
 
     async def invoke(self, resource: str, action: str, value: Any) -> Any:
-        return await self._verification.invoke(OperationKind.MODEL_CALL, resource, action, value)
+        return await self._mediated(OperationKind.MODEL_CALL, resource, action, value)
 
     async def lookup(self, resource: str, action: str, value: Any) -> Any:
-        return await self._verification.invoke(OperationKind.INVOKE, resource, action, value)
+        return await self._mediated(OperationKind.INVOKE, resource, action, value)
+
+    async def _mediated(self, kind: OperationKind, resource: str, action: str, value: Any) -> Any:
+        verification = self._verification
+        with verification.run.lifecycle.lease():
+            return await invoke_operation(verification, kind, resource, action, value=value)
 
 
 __all__ = [

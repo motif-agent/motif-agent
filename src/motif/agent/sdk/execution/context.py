@@ -99,13 +99,7 @@ class Context:
 
     def effect_ids(self, label: str) -> EffectIds:
         """The effect id sequence of ``label`` in this run; every context of the run shares it."""
-        frame = self._frame
-        sequences = frame.run.effect_ids
-        found = sequences.get(label)
-        if found is None:
-            run_key = frame.run.identity.key if frame.services.effect_journal_volatile else None
-            found = sequences.setdefault(label, EffectIds(self.run_id, label, run_key=run_key))
-        return found
+        return self._frame.effect_ids(label)
 
     @property
     def principal(self) -> PrincipalContext:
@@ -146,16 +140,21 @@ class Context:
         self, resource: str, action: str, value: Any, *, effect_id: str | None = None
     ) -> EffectOutcome:
         """Without ``effect_id``, the registered tool of the route names the effect by its key."""
+        frame = self._frame
         value, effect_id = effect_calls.call_request(
-            self, resource, action, value, effect_id=effect_id
+            frame, resource, action, value, effect_id=effect_id
         )
-        return await effect_calls.call_requested(self, resource, action, value, effect_id=effect_id)
+        return await effect_calls.call_requested(
+            frame, resource, action, value, effect_id=effect_id
+        )
 
     @leased
     async def retry(
         self, resource: str, action: str, value: Any, *, effect_id: str
     ) -> EffectOutcome:
-        return await effect_calls.retry_call(self, resource, action, value, effect_id=effect_id)
+        return await effect_calls.retry_call(
+            self._frame, resource, action, value, effect_id=effect_id
+        )
 
     async def tool[R](
         self,
@@ -168,7 +167,7 @@ class Context:
 
     @leased
     async def invoke(self, kind: OperationKind, resource: str, action: str, value: Any) -> Any:
-        return await effect_calls.invoke_operation(self, kind, resource, action, value=value)
+        return await effect_calls.invoke_operation(self._frame, kind, resource, action, value=value)
 
     @property
     def release_policy(self) -> ReleasePolicy:
@@ -184,7 +183,7 @@ class Context:
         verifier_id: str | None = None,
     ) -> Verdict:
         receipts = await verify_receipts(
-            self, dimension_id, value, evidence, verifier_id=verifier_id
+            self._frame, dimension_id, value, evidence, verifier_id=verifier_id
         )
         return combine_verdicts([receipt.verdict for receipt in receipts])
 
@@ -195,7 +194,7 @@ class Context:
     async def delegate(
         self, agent: Callable[..., Awaitable[Any]], /, *args: Any, **kwargs: Any
     ) -> Any:
-        return await delegate_run(self, agent, args, kwargs)
+        return await delegate_run(self._frame, agent, args, kwargs)
 
     async def model(self, name: str, value: Any) -> Any:
         return await self.invoke(OperationKind.MODEL_CALL, name, MODEL_ACTION, value)
@@ -209,7 +208,7 @@ class Context:
         frame.invocation.releases.require_room("agent call")
         frame.invocation.last_subject = subject.digest
         try:
-            judgement = await judge_release(self, subject, evidence_snapshots)
+            judgement = await judge_release(frame, subject, evidence_snapshots)
             judged = judgement.result
             unenforced = not frame.services.release_enforced and is_shortfall(judged)
             policy = judgement.basis.policy

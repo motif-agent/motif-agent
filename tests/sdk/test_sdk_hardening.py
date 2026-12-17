@@ -239,7 +239,7 @@ async def test_a_relabelled_failure_cannot_be_superseded() -> None:
     async with runtime.run("run-1") as ctx:
         subject = snapshot_of({"a": 1})
         (check,) = services_of(runtime).verifiers_for("q.safe")
-        mediated = MediatedVerificationCalls(ctx)
+        mediated = MediatedVerificationCalls(frame_of(ctx))
         failed = await services_of(runtime).issue_receipt(
             check, mediated, subject, run_id=frame_of(ctx).run.key
         )

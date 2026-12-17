@@ -1,4 +1,3 @@
-import asyncio
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
@@ -38,7 +37,7 @@ from motif.agent.sdk.execution.health import RuntimeHealth, check_health
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS, DEFAULT_LIMITS, RuntimeLimits
 from motif.agent.sdk.execution.providers import ProviderClients
 from motif.agent.sdk.execution.resolution import EffectResolution, resolve_effect
-from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL, current_task, require_drain_seconds
+from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from motif.agent.sdk.execution.services import RuntimeServices
 from motif.agent.sdk.execution.wiring import (
     RuntimeComponents,
@@ -83,11 +82,6 @@ class RuntimeInventory:
 
 class Runtime:
     """Made by Runtime.local, Runtime.development or App; the constructor is internal."""
-
-    _released = False
-    _draining: "asyncio.Future[None] | None" = None
-    _releasing: "asyncio.Future[None] | None" = None
-    _journal_closed = False
 
     def __init__(self, _parts: RuntimeParts, /) -> None:
         _require_profile(_parts.profile)
@@ -318,51 +312,10 @@ class Runtime:
 
     @property
     def released(self) -> bool:
-        return self._released
+        return self._services.released
 
     async def aclose(self, *, drain_seconds: float | None = None) -> None:
-        if drain_seconds is not None:
-            require_drain_seconds(drain_seconds)
-        runs = self._services.runs
-        self._services.closed = True
-        if drain_seconds is not None and self._draining is None:
-            self._draining = asyncio.ensure_future(runs.drain(drain_seconds, current_task()))
-            self._draining.add_done_callback(self._drain_ended)
-        if self._draining is not None:
-            await asyncio.shield(self._draining)
-        if self._released:
-            return
-        if self._releasing is None:
-            self._releasing = asyncio.ensure_future(self._release())
-            self._releasing.add_done_callback(self._release_ended)
-        await asyncio.shield(self._releasing)
-
-    async def _release(self) -> None:
-        services = self._services
-        try:
-            await services.audit.aclose()
-        finally:
-            try:
-                await self._close_journal()
-            finally:
-                await services.providers.aclose()
-        self._released = True
-
-    async def _close_journal(self) -> None:
-        services = self._services
-        closing = getattr(services.security.journal, "close", None)
-        if self._journal_closed or not callable(closing):
-            return
-        await services.effects.read_journal(lambda journal: closing())
-        self._journal_closed = True
-
-    def _release_ended(self, releasing: "asyncio.Future[None]") -> None:
-        if releasing.cancelled() or releasing.exception() is not None:
-            self._releasing = None
-
-    def _drain_ended(self, draining: "asyncio.Future[None]") -> None:
-        if draining.cancelled() or draining.exception() is not None:
-            self._draining = None
+        await self._services.aclose(drain_seconds=drain_seconds)
 
     async def health(self) -> RuntimeHealth:
         services = self._services
@@ -372,7 +325,7 @@ class Runtime:
 
     async def recover_effects(self) -> Mapping[str, EffectState]:
         """Closes effects a stopped process left unfinished; a dispatched one becomes unknown."""
-        if self._released:
+        if self._services.released:
             raise RuntimeClosed(
                 f"{MODULE}: recover_effects: the runtime is closed; recover from a running one"
             )
@@ -388,7 +341,7 @@ class Runtime:
             effect_id,
             outcome,
             operator=operator,
-            closed=self._released,
+            closed=services.released,
         )
 
     def suspended_runs(self) -> tuple[str, ...]:

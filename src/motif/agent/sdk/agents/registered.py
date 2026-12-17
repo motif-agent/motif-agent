@@ -156,7 +156,7 @@ class Registered[**P, R]:
         """Run the tool once under ``effect_id``, or under the id its declared key gives."""
         arguments = self.arguments(args, kwargs, module=MODULE)
         if effect_id is None:
-            effect_id = tool_effect_id(ctx, self, arguments, module=MODULE)
+            effect_id = tool_effect_id(frame_of(ctx), self, arguments, module=MODULE)
         _, resource, action = self.route
         tool_context = derived(ctx, frame_of(ctx).at_node(self._node_id))
         try:
@@ -274,7 +274,7 @@ class _Registration:
 
         @functools.wraps(node)
         async def run_registered(ctx: Context, /, *args: Any, **kwargs: Any) -> Any:
-            await require_permission(ctx, permission)
+            await require_permission(frame_of(ctx), permission)
             return await node(ctx, *args, **kwargs)
 
         mark_node(run_registered, replace(spec, permission=permission))

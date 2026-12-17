@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
@@ -33,6 +34,8 @@ from motif.agent.sdk.execution.lifecycle import enter_run, leave_run
 from motif.agent.sdk.execution.parallel import SharedSlots
 from motif.agent.sdk.execution.runs import (
     RunAdmission,
+    current_task,
+    require_drain_seconds,
     require_journal_in_this_process,
     require_own_run_id,
     require_principal,
@@ -63,7 +66,11 @@ class RuntimeServices:
             )
         self.runtime = runtime
         self.closed = False
+        self.released = False
         self.journal_recovered = False
+        self.journal_closed = False
+        self.draining: asyncio.Future[None] | None = None
+        self.releasing: asyncio.Future[None] | None = None
         self.profile = parts.profile
         self.require_released_returns = require_flag(
             MODULE, "require_released_returns", parts.require_released_returns
@@ -257,6 +264,47 @@ class RuntimeServices:
                 f"they are now {sorted({state.value for state in recovered.values()})}; "
                 "settle unknown ones with runtime.resolve_effect"
             )
+
+    async def aclose(self, *, drain_seconds: float | None = None) -> None:
+        if drain_seconds is not None:
+            require_drain_seconds(drain_seconds)
+        self.closed = True
+        if drain_seconds is not None and self.draining is None:
+            self.draining = asyncio.ensure_future(self.runs.drain(drain_seconds, current_task()))
+            self.draining.add_done_callback(self._drain_ended)
+        if self.draining is not None:
+            await asyncio.shield(self.draining)
+        if self.released:
+            return
+        if self.releasing is None:
+            self.releasing = asyncio.ensure_future(self._release())
+            self.releasing.add_done_callback(self._release_ended)
+        await asyncio.shield(self.releasing)
+
+    async def _release(self) -> None:
+        try:
+            await self.audit.aclose()
+        finally:
+            try:
+                await self._close_journal()
+            finally:
+                await self.providers.aclose()
+        self.released = True
+
+    async def _close_journal(self) -> None:
+        closing = getattr(self.security.journal, "close", None)
+        if self.journal_closed or not callable(closing):
+            return
+        await self.effects.read_journal(lambda journal: closing())
+        self.journal_closed = True
+
+    def _release_ended(self, releasing: "asyncio.Future[None]") -> None:
+        if releasing.cancelled() or releasing.exception() is not None:
+            self.releasing = None
+
+    def _drain_ended(self, draining: "asyncio.Future[None]") -> None:
+        if draining.cancelled() or draining.exception() is not None:
+            self.draining = None
 
     @asynccontextmanager
     async def run_scope(

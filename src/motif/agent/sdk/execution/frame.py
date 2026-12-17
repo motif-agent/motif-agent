@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, Self
 from motif.agent.core.assurance.receipt import Receipt
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.audit import AuditEventType
+from motif.agent.core.effects.ids import EffectIds
 from motif.agent.core.mediation.kernel import MediationDenied, Operation, Route
 from motif.agent.sdk.audit.emitter import (
     RUN_IDENTITY_ATTRIBUTE,
@@ -136,6 +137,15 @@ class Frame:
 
     def at_node(self, node_id: str) -> Self:
         return replace(self, node_id=node_id)
+
+    def effect_ids(self, label: str) -> EffectIds:
+        """The effect id sequence of ``label`` in this run; every frame of the run shares it."""
+        sequences = self.run.effect_ids
+        found = sequences.get(label)
+        if found is None:
+            run_key = self.run.identity.key if self.services.effect_journal_volatile else None
+            found = sequences.setdefault(label, EffectIds(self.run_id, label, run_key=run_key))
+        return found
 
     def journal_effect_id(self, effect_id: str) -> str:
         return self.journal_ids.get(effect_id, effect_id)

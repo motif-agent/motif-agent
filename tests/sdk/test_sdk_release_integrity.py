@@ -27,6 +27,7 @@ from motif.agent.sdk import (
 )
 from motif.agent.sdk.agents.agent_calls import MAX_RESULT_DEPTH, adopt_receipts
 from motif.agent.sdk.execution.development import declared_registry
+from motif.agent.sdk.execution.frame import frame_of
 from motif.agent.sdk.execution.scopes import ReceiptShelf
 from multi_agent_support import Recorded, counting
 
@@ -347,7 +348,7 @@ async def adoption_seconds(children: int) -> tuple[float, ReleaseDecision]:
             await numbered_child(ctx, index, held)
         started = time.perf_counter()
         for _ in range(300):
-            adopt_receipts(ctx, held[0])
+            adopt_receipts(frame_of(ctx), frame_of(held[0]))
         measured["seconds"] = time.perf_counter() - started
         return await ctx.release({"index": 0})
 

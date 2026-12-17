@@ -4,7 +4,7 @@ from motif.agent.core.assurance.receipt import Verdict
 from motif.agent.core.assurance.release import ReleaseDecision
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.core.mediation.authorization import Decision
-from motif.agent.sdk.audit.emitter import Outcome
+from motif.agent.sdk.audit.emitter import RUN_END_EVENTS, RUN_IDENTITY_ATTRIBUTE, Outcome
 
 INSTRUMENTATION_NAME = "motif-agent"
 INITIAL_SPAN_NAME = "agent.unit"
@@ -16,7 +16,6 @@ UNFINISHED = "unfinished"
 INPUT_ATTRIBUTE = "input.value"
 OUTPUT_ATTRIBUTE = "output.value"
 CALL_FAILURE_ATTRIBUTE = "agent.call.failure"
-RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
 RUN_EVENTS = RUN_END_EVENTS | {AuditEventType.RUN_STARTED}
 UNIT_ATTRIBUTE = "unit"
 AGENT_UNIT = "agent"
@@ -26,6 +25,9 @@ CHILD_RUN_ATTRIBUTE = "child_run"
 MOTIF_PREFIX = "motif."
 MOTIF_UNIT = f"{MOTIF_PREFIX}unit"
 MOTIF_PARENT_RUN = f"{MOTIF_PREFIX}parent_run"
+MOTIF_RUN_ID = f"{MOTIF_PREFIX}run_id"
+CHILD_RUN_EVENT_ATTRIBUTE = f"{EVENT_ATTRIBUTE_PREFIX}{CHILD_RUN_ATTRIBUTE}"
+RUN_IDENTITY_EVENT_ATTRIBUTE = f"{EVENT_ATTRIBUTE_PREFIX}{RUN_IDENTITY_ATTRIBUTE}"
 RUN_SPAN = "agent.run"
 INVOKE_SPAN = "agent.invoke"
 BLOCK_SPAN = "agent.block"
@@ -55,11 +57,13 @@ END_SPAN_NAMES = MappingProxyType(
         AuditEventType.VERIFICATION_COMPLETED: VERIFICATION_SPAN,
     }
 )
+RUN_UNIT = "run"
+VERIFICATION_UNIT = "verification"
 SPAN_UNITS = MappingProxyType(
     {
-        RUN_SPAN: "run",
+        RUN_SPAN: RUN_UNIT,
         OPERATION_SPAN: "operation",
-        VERIFICATION_SPAN: "verification",
+        VERIFICATION_SPAN: VERIFICATION_UNIT,
     }
 )
 OPENED_AT_END = frozenset({AuditEventType.VERIFICATION_COMPLETED, AuditEventType.OPERATION_DENIED})
@@ -131,7 +135,7 @@ def span_name(family: str, event: AuditEvent) -> str:
 
 
 def motif_attributes(event: AuditEvent) -> dict[str, str]:
-    attributes = {f"{MOTIF_PREFIX}run_id": event.run_id}
+    attributes = {MOTIF_RUN_ID: event.run_id}
     family = span_family(event)
     if family is not None:
         attributes[MOTIF_UNIT] = BLOCK_UNITS.get(family) or SPAN_UNITS[family]
@@ -193,15 +197,22 @@ def is_error_outcome(event: AuditEvent) -> bool:
 __all__ = [
     "ATTRIBUTE_PREFIX",
     "CALL_FAILURE_ATTRIBUTE",
+    "CHILD_RUN_EVENT_ATTRIBUTE",
     "END_SPAN_NAMES",
     "INPUT_ATTRIBUTE",
     "INSTRUMENTATION_NAME",
+    "MOTIF_PARENT_RUN",
     "MOTIF_PREFIX",
+    "MOTIF_RUN_ID",
+    "MOTIF_UNIT",
     "OUTPUT_ATTRIBUTE",
     "RUN_EVENTS",
+    "RUN_IDENTITY_EVENT_ATTRIBUTE",
     "RUN_SPAN",
+    "RUN_UNIT",
     "START_SPAN_NAMES",
     "UNFINISHED",
+    "VERIFICATION_UNIT",
     "error_description",
     "is_error_outcome",
     "metric_attributes",

@@ -26,7 +26,6 @@ from motif.agent.ext.integrations.otel.mapping import (
     OPENED_AT_END,
     OUTPUT_ATTRIBUTE,
     PARENT_RUN_ATTRIBUTE,
-    RUN_END_EVENTS,
     RUN_EVENTS,
     START_SPAN_NAMES,
     UNFINISHED,
@@ -40,7 +39,7 @@ from motif.agent.ext.integrations.otel.mapping import (
     span_name,
 )
 from motif.agent.ext.redaction import observable
-from motif.agent.sdk.audit.emitter import FailureTally
+from motif.agent.sdk.audit.emitter import RUN_END_EVENTS, FailureTally
 
 if TYPE_CHECKING:
     from opentelemetry.metrics import Counter, Histogram, MeterProvider

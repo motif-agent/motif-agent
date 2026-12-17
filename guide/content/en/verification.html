@@ -14,7 +14,7 @@
 block failed:answer.quoted</code></pre>
 <table><thead><tr><th scope="col">Verdict</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>PASS</code></th><td>The candidate satisfies this check.</td></tr>
-<tr><th scope="row"><code>FAIL</code></th><td>The candidate violates this check.</td></tr>
+<tr><th scope="row"><code>FAIL</code></th><td>The candidate violates this check. A standard verifier also fails a candidate that lacks a field it reads (<code>field_missing</code>).</td></tr>
 <tr><th scope="row"><code>UNKNOWN</code></th><td>The verifier cannot establish the result, for example because required evidence is missing.</td></tr>
 <tr><th scope="row"><code>NOT_APPLICABLE</code></th><td>The condition does not apply. Policy must allow it for the dimension.</td></tr>
 </tbody></table>

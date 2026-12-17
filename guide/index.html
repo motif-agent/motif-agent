@@ -1383,7 +1383,7 @@ export ANTHROPIC_API_KEY=...</code></pre>
 <p><code>App.development</code>를 <code>App.secure</code>로 바꾸세요. 정책은 서명된 번들에서 오고, 실행마다 인증된 주체가 있으며, 권한은 테넌트별로 확인합니다. <a href="#production">운영 런타임 구성하기</a>가 이 앱을 처음부터 끝까지 만듭니다.</p>
 
 <h2 id="v-adoption-level-4">4단계: 감사와 복구</h2>
-<p>도구에 안정적인 효과 키를 주고, 영속 저널과 감사 싱크를 두세요. 시간 초과 뒤에도 저널이 효과가 일어났을 수 있는지 알려 주고, Motif는 그 효과를 반복하지 않습니다. 실행을 다시 읽는 방법은 <a href="#audit">실행 감사와 추적</a>에 있습니다.</p>
+<p>도구에 <code>key=</code>와 <code>key_scope</code>(실행을 넘어 키 값마다 효과 하나면 <code>"global"</code>, 한 실행 안에서면 <code>"run"</code>)로 안정적인 효과 키를 주고, 영속 저널과 감사 싱크를 두세요. 시간 초과 뒤에도 저널이 효과가 일어났을 수 있는지 알려 주고, Motif는 그 효과를 반복하지 않습니다. 실행을 다시 읽는 방법은 <a href="#audit">실행 감사와 추적</a>에 있습니다.</p>
 
 <h2 id="v-adoption-level-5">5단계: 확장</h2>
 <p>업무 영역의 검증기, 조직의 규칙, 로그 시스템용 감사 싱크, 데이터베이스용 저널, 다른 사람이 설치할 수 있는 팩을 만드세요. 계약은 <a href="#extensions">Motif 확장하기</a>에 있습니다.</p>
@@ -1400,7 +1400,7 @@ business  motif.packs.business:pack  (motif-agent)
 <table><thead><tr><th scope="col">증상</th><th scope="col">원인과 해결</th></tr></thead><tbody>
 <tr><th scope="row"><code>ERROR: ... requires a different Python</code></th><td>Python 3.12 이상이 필요합니다. <code>python3.12</code> 이상으로 가상 환경을 만드세요.</td></tr>
 <tr><th scope="row"><code>motif-agent: command not found</code></th><td>가상 환경이 활성화되지 않았습니다. <code>source .venv/bin/activate</code>를 실행하거나 <code>python -m motif.agent.cli</code>를 쓰세요.</td></tr>
-<tr><th scope="row"><code>PostureRefused: ... MOTIF_ENV=production does not allow App.development()</code></th><td>셸에 <code>MOTIF_ENV=production</code>이 있어 개발 앱을 거부합니다. 로컬 작업에서는 지우세요.</td></tr>
+<tr><th scope="row"><code>SecurityConfigurationError: ... MOTIF_ENV=production does not allow the DEVELOPMENT posture</code></th><td>셸에 <code>MOTIF_ENV=production</code>이 있어 개발 앱을 거부합니다. 로컬 작업에서는 지우세요.</td></tr>
 <tr><th scope="row"><code>needs motif-viewer, which is not installed</code></th><td><code>--app</code>을 받는 명령에는 <code>viewer</code> extra가 필요합니다. <a href="#cli/commands">명령줄</a>을 보세요.</td></tr>
 </tbody></table>
 
@@ -1412,6 +1412,7 @@ business  motif.packs.business:pack  (motif-agent)
 <tr><th scope="row">영수증 키</th><td>소스 코드에 공개된 개발용 키.</td><td>직접 관리하는 서명 키.</td></tr>
 <tr><th scope="row">감사</th><td><code>.motif/audit.jsonl</code>. 쓰기 실패는 세기만 합니다.</td><td>필수. 쓰기에 실패하면 결과를 보류합니다.</td></tr>
 <tr><th scope="row">효과 저널</th><td>메모리, 종료하면 사라짐.</td><td>필수이며 영속: 파일이나 PostgreSQL.</td></tr>
+<tr><th scope="row">에이전트 반환</th><td>아무 값.</td><td>그 실행에서 <code>ctx.release</code>가 판정한 값(<code>require_released_returns</code>)이나 <code>None</code>만.</td></tr>
 <tr><th scope="row">보고 모드</th><td><code>mode="report"</code>는 검증 미달을 기록하고 공개합니다.</td><td>거부합니다.</td></tr>
 <tr><th scope="row">출력</th><td>표준 오류에 배너, 표준 출력에 공개된 값을 포함한 실행 요약.</td><td>결정과 값의 타입만 담은 요약.</td></tr>
 <tr><th scope="row"><code>MOTIF_ENV=production</code>에서</th><td>거부합니다.</td><td>허용합니다.</td></tr>
@@ -1444,7 +1445,7 @@ business  motif.packs.business:pack  (motif-agent)
 <p>Move from <code>App.development</code> to <code>App.secure</code>. Policy comes from a signed bundle, every run carries the authenticated principal, and grants are checked per tenant. <a href="#production">Configure a production runtime</a> builds this app end to end.</p>
 
 <h2 id="v-adoption-level-4">Level 4: audit and recover</h2>
-<p>Give tools stable effect keys, use a durable journal, and keep an audit sink. After a timeout, the journal tells you whether the effect may have happened, and Motif refuses to repeat it. <a href="#audit">Audit and trace executions</a> shows how to read a run back.</p>
+<p>Give tools stable effect keys with <code>key=</code> and a <code>key_scope</code> (<code>"global"</code> for one effect per key value across runs, <code>"run"</code> for one within a run), use a durable journal, and keep an audit sink. After a timeout, the journal tells you whether the effect may have happened, and Motif refuses to repeat it. <a href="#audit">Audit and trace executions</a> shows how to read a run back.</p>
 
 <h2 id="v-adoption-level-5">Level 5: extend</h2>
 <p>Write a verifier for your domain, a rule for your organization, an audit sink for your log system, a journal for your database, or a pack others can install. <a href="#extensions">Extend Motif</a> lists the contracts.</p>
@@ -1461,7 +1462,7 @@ business  motif.packs.business:pack  (motif-agent)
 <table><thead><tr><th scope="col">Symptom</th><th scope="col">Cause and fix</th></tr></thead><tbody>
 <tr><th scope="row"><code>ERROR: ... requires a different Python</code></th><td>Motif needs Python 3.12 or later. Create the virtual environment with <code>python3.12</code> or newer.</td></tr>
 <tr><th scope="row"><code>motif-agent: command not found</code></th><td>The virtual environment is not active. Run <code>source .venv/bin/activate</code>, or call <code>python -m motif.agent.cli</code>.</td></tr>
-<tr><th scope="row"><code>PostureRefused: ... MOTIF_ENV=production does not allow App.development()</code></th><td>The shell has <code>MOTIF_ENV=production</code>, which refuses development apps. Unset it for local work.</td></tr>
+<tr><th scope="row"><code>SecurityConfigurationError: ... MOTIF_ENV=production does not allow the DEVELOPMENT posture</code></th><td>The shell has <code>MOTIF_ENV=production</code>, which refuses development apps. Unset it for local work.</td></tr>
 <tr><th scope="row"><code>needs motif-viewer, which is not installed</code></th><td>Commands with <code>--app</code> need the <code>viewer</code> extra. See <a href="#cli/commands">the command line</a>.</td></tr>
 </tbody></table>
 
@@ -1473,6 +1474,7 @@ business  motif.packs.business:pack  (motif-agent)
 <tr><th scope="row">Receipt keys</th><td>A development key published in the source code.</td><td>Your own signing keys.</td></tr>
 <tr><th scope="row">Audit</th><td><code>.motif/audit.jsonl</code>; a write failure is counted.</td><td>Required; a write failure withholds the result.</td></tr>
 <tr><th scope="row">Effect journal</th><td>In memory, lost on exit.</td><td>Required and durable: a file or PostgreSQL.</td></tr>
+<tr><th scope="row">Agent returns</th><td>Any value.</td><td>Only what <code>ctx.release</code> decided in the run (<code>require_released_returns</code>), or <code>None</code>.</td></tr>
 <tr><th scope="row">Report mode</th><td><code>mode="report"</code> releases verification shortfalls and records them.</td><td>Refused.</td></tr>
 <tr><th scope="row">Output</th><td>A banner on standard error and a run summary on standard output, including released values.</td><td>A summary with decisions and value types only.</td></tr>
 <tr><th scope="row">Under <code>MOTIF_ENV=production</code></th><td>Refused.</td><td>Allowed.</td></tr>
@@ -1556,7 +1558,7 @@ business  motif.packs.business:pack  (motif-agent)
 <span class="syntax-failure">block</span> <span class="syntax-reason">failed:answer.quoted</span></code></pre>
 <table><thead><tr><th scope="col">검증 판정</th><th scope="col">의미</th></tr></thead><tbody>
 <tr><th scope="row"><code>PASS</code></th><td>후보 결과가 검사를 통과했습니다.</td></tr>
-<tr><th scope="row"><code>FAIL</code></th><td>후보 결과가 검사 조건을 위반했습니다.</td></tr>
+<tr><th scope="row"><code>FAIL</code></th><td>후보 결과가 검사 조건을 위반했습니다. 표준 검증기는 읽어야 할 필드가 없는 후보도 실패로 봅니다(<code>field_missing</code>).</td></tr>
 <tr><th scope="row"><code>UNKNOWN</code></th><td>필수 근거 누락 등의 이유로 검증기가 결과를 판단할 수 없습니다.</td></tr>
 <tr><th scope="row"><code>NOT_APPLICABLE</code></th><td>검사 조건을 적용할 수 없습니다. 정책에서 해당 차원에 이 판정을 허용해야 합니다.</td></tr>
 </tbody></table>
@@ -1665,7 +1667,7 @@ withheld</code></pre>
 <span class="syntax-failure">block</span> <span class="syntax-reason">failed:answer.quoted</span></code></pre>
 <table><thead><tr><th scope="col">Verdict</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>PASS</code></th><td>The candidate satisfies this check.</td></tr>
-<tr><th scope="row"><code>FAIL</code></th><td>The candidate violates this check.</td></tr>
+<tr><th scope="row"><code>FAIL</code></th><td>The candidate violates this check. A standard verifier also fails a candidate that lacks a field it reads (<code>field_missing</code>).</td></tr>
 <tr><th scope="row"><code>UNKNOWN</code></th><td>The verifier cannot establish the result, for example because required evidence is missing.</td></tr>
 <tr><th scope="row"><code>NOT_APPLICABLE</code></th><td>The condition does not apply. Policy must allow it for the dimension.</td></tr>
 </tbody></table>
@@ -3132,7 +3134,7 @@ second call refused: effect already recorded</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-option">@</span><span class="syntax-symbol">app</span>.agent(calls<span class="syntax-option">=</span>[calculate_refund])</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">async</span> <span class="syntax-keyword">def</span> <span class="syntax-symbol">refund</span>(ctx: <span class="syntax-symbol">Context</span>, order_id: str) <span class="syntax-option">-&gt;</span> dict:</span>
-<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">return</span> <span class="syntax-keyword">await</span> calculate_refund(ctx, <span class="syntax-string">f&quot;</span><span class="syntax-string">refund-</span>{order_id}<span class="syntax-string">&quot;</span>, order_id<span class="syntax-option">=</span>order_id)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">return</span> <span class="syntax-keyword">await</span> calculate_refund(ctx, order_id<span class="syntax-option">=</span>order_id)</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">try</span>:</span>
 <span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">await</span> app.arun(<span class="syntax-string">&quot;refund&quot;</span>, order_id<span class="syntax-option">=</span><span class="syntax-string">&quot;A-1&quot;</span>)</span>
@@ -3222,7 +3224,7 @@ second call refused: effect already recorded</code></pre>
 <tr><th scope="row"><code>append(effect_id, state)</code></th><td>다음 상태를 저장합니다. 현재 상태에서 <code>LEGAL_TRANSITIONS</code>가 허용하지 않으면 <code>IllegalTransition</code>을 냅니다.</td></tr>
 <tr><th scope="row"><code>state_of(effect_id)</code></th><td>마지막 상태, 모르는 ID면 <code>None</code>.</td></tr>
 <tr><th scope="row"><code>meta_of(effect_id)</code>, <code>history(effect_id)</code></th><td>저장한 메타데이터와 모든 상태를 순서대로.</td></tr>
-<tr><th scope="row"><code>unfinished()</code></th><td>마지막 상태가 <code>intent_recorded</code>, <code>authorized</code>, <code>dispatched</code>인 ID. 시작할 때 복구가 읽습니다.</td></tr>
+<tr><th scope="row"><code>unfinished()</code></th><td>마지막 상태가 <code>intent_recorded</code>, <code>authorized</code>, <code>dispatched</code>인 ID. 복구가 읽습니다. 한 프로세스가 잠그는(<code>process_local</code>) 영속 저널은 첫 실행 전에 읽고, 공유 저널은 다른 프로세스가 아직 보내는 중일 수 있어 운영자가 <code>await runtime.recover_effects()</code>를 부를 때 읽습니다. 보내기 전이면 <code>abandoned</code>, 보낸 뒤면 <code>unknown</code>으로 닫으며, <code>RuntimeHealth.stalled_effects</code>는 이 프로세스의 어떤 호출도 잡고 있지 않은 것을 셉니다.</td></tr>
 </tbody></table>
 <p>저장소에 닿을 수 없으면 <code>JournalUnavailable</code>을 내세요. 그러면 Motif는 디스패치하지 않습니다. 허용되는 전이는 다음과 같습니다.</p>
 <pre class="code" data-language="txt" tabindex="0"><code>intent_recorded → authorized | abandoned
@@ -3231,8 +3233,8 @@ dispatched      → confirmed | failed | unknown
 unknown         → confirmed | failed | human_review | authorized
 failed          → authorized
 confirmed, human_review, abandoned: final</code></pre>
-<table><thead><tr><th scope="col">선택 속성</th><th scope="col">없을 때의 기본</th><th scope="col">선언할 때</th></tr></thead><tbody>
-<tr><th scope="row"><code>durable = False</code></th><td>영속</td><td>재시작하면 기록을 잃는 저널. SECURE는 명시적으로 허용하지 않으면 거부합니다.</td></tr>
+<table><thead><tr><th scope="col">속성</th><th scope="col">없을 때</th><th scope="col">선언할 때</th></tr></thead><tbody>
+<tr><th scope="row"><code>durable</code></th><td>필수: 선언하지 않은 저널은 런타임을 만들 때 거부합니다(<code>SecurityConfigurationError</code>).</td><td>항상. 재시작해도 기록이 남으면 <code>True</code>. <code>False</code>면 SECURE는 <code>allow_volatile_effect_journal=True</code> 없이 거부하고 DEVELOPMENT는 면제 없이 받으며, 영속 저널에 면제를 함께 주면 어느 자세에서든 거부합니다.</td></tr>
 <tr><th scope="row"><code>process_local = True</code></th><td>공유</td><td>다른 프로세스가 기록을 볼 수 없는 저널.</td></tr>
 <tr><th scope="row"><code>blocking = True</code></th><td>논블로킹</td><td>호출이 I/O를 하는 저널. Motif가 이벤트 루프 밖에서 부릅니다.</td></tr>
 <tr><th scope="row"><code>write_many(writes)</code>, <code>max_batch</code></th><td>한 번에 하나씩</td><td>저장소가 왕복 한 번에 여러 기록을 쓸 수 있을 때.</td></tr>
@@ -3264,7 +3266,7 @@ confirmed, human_review, abandoned: final</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-option">@</span><span class="syntax-symbol">app</span>.agent(calls<span class="syntax-option">=</span>[quote_fee])</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">async</span> <span class="syntax-keyword">def</span> <span class="syntax-symbol">quote</span>(ctx: <span class="syntax-symbol">Context</span>, weight_kg: float) <span class="syntax-option">-&gt;</span> dict:</span>
-<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">return</span> <span class="syntax-keyword">await</span> quote_fee(ctx, <span class="syntax-string">&quot;quote-1&quot;</span>, weight_kg<span class="syntax-option">=</span>weight_kg)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">return</span> <span class="syntax-keyword">await</span> quote_fee(ctx, weight_kg<span class="syntax-option">=</span>weight_kg)</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">try</span>:</span>
 <span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(pack.permissions())</span>
@@ -3416,7 +3418,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-option">@</span><span class="syntax-symbol">app</span>.agent(calls<span class="syntax-option">=</span>[calculate_refund])</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">async</span> <span class="syntax-keyword">def</span> <span class="syntax-symbol">refund</span>(ctx: <span class="syntax-symbol">Context</span>, order_id: str) <span class="syntax-option">-&gt;</span> dict:</span>
-<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">return</span> <span class="syntax-keyword">await</span> calculate_refund(ctx, <span class="syntax-string">f&quot;</span><span class="syntax-string">refund-</span>{order_id}<span class="syntax-string">&quot;</span>, order_id<span class="syntax-option">=</span>order_id)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">return</span> <span class="syntax-keyword">await</span> calculate_refund(ctx, order_id<span class="syntax-option">=</span>order_id)</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">try</span>:</span>
 <span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">await</span> app.arun(<span class="syntax-string">&quot;refund&quot;</span>, order_id<span class="syntax-option">=</span><span class="syntax-string">&quot;A-1&quot;</span>)</span>
@@ -3506,7 +3508,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <tr><th scope="row"><code>append(effect_id, state)</code></th><td>Store the next state. Raise <code>IllegalTransition</code> when <code>LEGAL_TRANSITIONS</code> does not allow it from the current state.</td></tr>
 <tr><th scope="row"><code>state_of(effect_id)</code></th><td>The latest state, or <code>None</code> for an unknown ID.</td></tr>
 <tr><th scope="row"><code>meta_of(effect_id)</code>, <code>history(effect_id)</code></th><td>The stored metadata and every state in order.</td></tr>
-<tr><th scope="row"><code>unfinished()</code></th><td>IDs whose latest state is <code>intent_recorded</code>, <code>authorized</code> or <code>dispatched</code>. Recovery reads them at startup.</td></tr>
+<tr><th scope="row"><code>unfinished()</code></th><td>IDs whose latest state is <code>intent_recorded</code>, <code>authorized</code> or <code>dispatched</code>. Recovery reads them: before the first run for a durable <code>process_local</code> journal, and when an operator awaits <code>runtime.recover_effects()</code> for a shared one, since another process may still be dispatching. Each is closed as <code>abandoned</code> before dispatch or <code>unknown</code> after it, and <code>RuntimeHealth.stalled_effects</code> counts the ones no call of this process holds.</td></tr>
 </tbody></table>
 <p>Raise <code>JournalUnavailable</code> when the store cannot be reached; Motif then does not dispatch. The allowed transitions are:</p>
 <pre class="code" data-language="txt" tabindex="0"><code>intent_recorded → authorized | abandoned
@@ -3515,8 +3517,8 @@ dispatched      → confirmed | failed | unknown
 unknown         → confirmed | failed | human_review | authorized
 failed          → authorized
 confirmed, human_review, abandoned: final</code></pre>
-<table><thead><tr><th scope="col">Optional attribute</th><th scope="col">Default when absent</th><th scope="col">Declare it when</th></tr></thead><tbody>
-<tr><th scope="row"><code>durable = False</code></th><td>Durable</td><td>The journal loses records on restart. SECURE refuses it unless allowed explicitly.</td></tr>
+<table><thead><tr><th scope="col">Attribute</th><th scope="col">When absent</th><th scope="col">Declare it when</th></tr></thead><tbody>
+<tr><th scope="row"><code>durable</code></th><td>Required: a journal that does not declare it is refused when the runtime is built (<code>SecurityConfigurationError</code>).</td><td>Always. <code>True</code> when records survive a restart. With <code>False</code>, SECURE refuses the journal unless <code>allow_volatile_effect_journal=True</code>; DEVELOPMENT accepts it without the waiver, and the waiver beside a durable journal is refused in either posture.</td></tr>
 <tr><th scope="row"><code>process_local = True</code></th><td>Shared</td><td>Other processes cannot see its records.</td></tr>
 <tr><th scope="row"><code>blocking = True</code></th><td>Non-blocking</td><td>Calls do I/O; Motif then calls it off the event loop.</td></tr>
 <tr><th scope="row"><code>write_many(writes)</code>, <code>max_batch</code></th><td>One write at a time</td><td>The store can write several records in one round trip.</td></tr>
@@ -3548,7 +3550,7 @@ confirmed, human_review, abandoned: final</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-option">@</span><span class="syntax-symbol">app</span>.agent(calls<span class="syntax-option">=</span>[quote_fee])</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">async</span> <span class="syntax-keyword">def</span> <span class="syntax-symbol">quote</span>(ctx: <span class="syntax-symbol">Context</span>, weight_kg: float) <span class="syntax-option">-&gt;</span> dict:</span>
-<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">return</span> <span class="syntax-keyword">await</span> quote_fee(ctx, <span class="syntax-string">&quot;quote-1&quot;</span>, weight_kg<span class="syntax-option">=</span>weight_kg)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">return</span> <span class="syntax-keyword">await</span> quote_fee(ctx, weight_kg<span class="syntax-option">=</span>weight_kg)</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">try</span>:</span>
 <span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(pack.permissions())</span>
@@ -3633,12 +3635,12 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <tr><th scope="row"><code>RELEASE</code></th><td><code>release</code></td><td>송출 권한 판정. 후보를 평가할 때는 <code>ctx.release</code>를 사용합니다.</td></tr>
 </tbody></table>
 <h3 id="v-api-call">Context.call / Context.retry</h3>
-<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">await</span> ctx.call(resource: str, action: str, value: <span class="syntax-symbol">Any</span>, *, effect_id: str) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">EffectOutcome</span></span>
+<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">await</span> ctx.call(resource: str, action: str, value: <span class="syntax-symbol">Any</span>, *, effect_id: str <span class="syntax-option">|</span> <span class="syntax-number">None</span> <span class="syntax-option">=</span> <span class="syntax-number">None</span>) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">EffectOutcome</span></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">await</span> ctx.retry(resource: str, action: str, value: <span class="syntax-symbol">Any</span>, *, effect_id: str) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">EffectOutcome</span></span></code></pre>
 <table><thead><tr><th scope="col">파라미터</th><th scope="col">타입</th><th scope="col">필수 여부 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
 <tr><th scope="row"><code>resource / action</code></th><td><code>str</code></td><td>필수</td><td>등록된 도구 경로 구성 요소(예: <code>"ticket"</code>, <code>"create"</code>).</td></tr>
 <tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>필수</td><td>JSON 페이로드(예: <code>{"ticket_id": "T-42"}</code>). 재시도할 때 최초 경로와 페이로드를 유지합니다.</td></tr>
-<tr><th scope="row"><code>effect_id</code></th><td><code>str</code></td><td>필수</td><td><code>"ticket-T-42"</code>처럼 업무 작업을 식별하는 고정 키. 직접 만드는 ID는 비울 수 없으며 <code>#</code>와 예약 접두사 <code>r:</code>, <code>g:</code>, <code>c:</code>를 피합니다. 재시도에는 기록된 ID를 사용합니다.</td></tr>
+<tr><th scope="row"><code>effect_id</code></th><td><code>str | None</code></td><td><code>call</code>은 <code>None</code>: 그 경로에 등록된 도구가 선언된 키로 효과를 정하며, 등록된 도구가 없는 경로면 <code>SdkError</code>입니다. <code>retry</code>는 필수.</td><td><code>"ticket-T-42"</code>처럼 업무 작업을 식별하는 고정 키. 직접 만드는 ID는 비울 수 없으며 <code>#</code>와 예약 접두사 <code>r:</code>, <code>g:</code>, <code>c:</code>를 피합니다. 재시도에는 기록된 ID를 사용합니다.</td></tr>
 </tbody></table>
 <p><code>EffectOutcome</code>에는 <code>state</code>, <code>effect_id</code>, 응답 바이트인 <code>result</code>, 원인인 <code>cause</code>가 들어갑니다. 응답을 사용하기 전에 <code>state</code>가 <code>confirmed</code>인지 확인하세요. <code>call</code>에는 새 키가 필요합니다. <code>ctx.call</code>에 이미 기록된 키를 다시 쓰면 <code>EffectRecordExists</code>가, 등록된 도구를 기록된 키로 호출하거나 재시도가 거부되면 <code>EffectIdConflict</code>가 발생합니다. <a href="#effects/recovery">복구 조건</a>을 참고하세요.</p>
 <h3 id="v-api-verify">Context.verify / Context.release</h3>
@@ -3687,7 +3689,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <tr><th scope="row"><code>calls_agents / delegates_to</code></th><td><code>Iterable[AgentRef] | None = None</code></td><td>실행 내 호출 또는 자식 실행에 허용할 에이전트 ID나 데코레이터를 적용한 에이전트. 빈 목록은 대상이 없음을, <code>None</code>은 관계를 선언하지 않음을 뜻합니다.</td></tr>
 <tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>매니페스트와 개발 도구에 표시할 설명.</td></tr>
 </tbody></table>
-<p>App에 자동 등록하려면 <code>@app.agent</code>를 사용합니다. 런타임을 직접 구성할 때는 <code>motif.agent.sdk</code>의 <code>@agent</code>를 사용하세요. 래핑된 에이전트도 비동기 함수입니다.</p>
+<p>App에 자동 등록하려면 <code>@app.agent</code>를 사용합니다. 런타임을 직접 구성할 때는 <code>motif.agent.sdk</code>의 <code>@agent</code>를 사용하세요. 래핑된 에이전트도 비동기 함수입니다. App 에이전트는 <code>App.run</code>·<code>App.arun</code>이 실행 자체에 쓰는 <code>run_id</code>, <code>principal</code>을 인자 이름으로 쓸 수 없고, 등록할 때 <code>SdkError</code>입니다.</p>
 <h3 id="v-api-checks">App.check / verifier</h3>
 <pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-option">@</span><span class="syntax-symbol">app</span>.check(dimension, *, verifier_id<span class="syntax-option">=</span><span class="syntax-number">None</span>, version<span class="syntax-option">=</span><span class="syntax-string">&quot;1&quot;</span>, description<span class="syntax-option">=</span><span class="syntax-number">None</span>,</span>
 <span class="syntax-line" style="--syntax-indent:11"><span class="syntax-indent">           </span>needs_evidence<span class="syntax-option">=</span><span class="syntax-number">False</span>)</span>
@@ -3711,7 +3713,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <table><thead><tr><th scope="col">파라미터</th><th scope="col">타입 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
 <tr><th scope="row"><code>name / resource / action</code></th><td>str. App의 name 기본값은 None.</td><td>SECURE에서는 변경되지 않는 <code>"resource.action"</code>을 지정해야 합니다. SDK <code>register</code>는 두 구성 요소가 모두 필수입니다.</td></tr>
 <tr><th scope="row"><code>key</code></th><td><code>KeySource | None = None</code></td><td><code>"ticket_id"</code>처럼 매개변수 이름을 쓰거나, 바인딩된 인수를 문자열 또는 정수로 변환하는 함수를 전달합니다.</td></tr>
-<tr><th scope="row"><code>key_scope</code></th><td><code>KeyScope | None = None</code></td><td>키를 지정하면 기본 범위는 <code>"run"</code>입니다. SECURE에서는 키를 지정하거나 <code>"explicit"</code>, <code>"call"</code> 중 하나를 선택해야 합니다.</td></tr>
+<tr><th scope="row"><code>key_scope</code></th><td><code>KeyScope | None = None</code></td><td>키를 주면 <code>"global"</code>이나 <code>"run"</code>을 반드시 함께 적습니다. 범위 없는 키는 등록할 때 <code>SdkError</code>입니다. 키가 없으면 <code>"explicit"</code>이나 <code>"call"</code>을 고르며, SECURE는 둘 다 없는 도구를 거부합니다.</td></tr>
 <tr><th scope="row"><code>encode / decode</code></th><td><code>Callable[[Any], Any] | None = None</code></td><td>도구 JSON 결과에 적용할 선택 변환 함수입니다. <code>encode</code>로 결과를 준비하고 <code>decode</code>로 호출자가 사용할 값으로 변환합니다.</td></tr>
 <tr><th scope="row"><code>recovery</code></th><td><code>RecoveryMode | None = None</code></td><td>프로바이더의 <a href="#effects/recovery">복구 계약</a>을 선언합니다.</td></tr>
 <tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>개발 도구에 표시할 설명.</td></tr>
@@ -3723,6 +3725,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <tr><th scope="row"><code>"call"</code></th><td>호출마다 별도의 효과를 생성합니다. <code>key</code>는 생략합니다.</td></tr>
 </tbody></table>
 <p>두 데코레이터는 비동기 도구를 <code>Registered</code> 객체로 감쌉니다. App은 경로를 바로 등록합니다. SDK의 <code>register</code>를 사용하면 런타임 생성 시 <code>registered=[...]</code>로 객체를 전달합니다. Context를 받는 재사용 Python 단계에는 SDK <code>@block</code>을 사용하세요.</p>
+<p>모든 호출 경로가 선언된 키를 씁니다. <code>await create_ticket(ctx, ticket_id="T-42")</code>, <code>ctx.tool(create_ticket, ticket_id="T-42")</code>, <code>ctx.call("ticket", "create", {"ticket_id": "T-42"})</code>는 같은 효과를 가리킵니다. ID를 직접 정하려면 <code>ctx.tool</code>이나 <code>ctx.call</code>에 <code>effect_id=</code>를 주거나 <code>create_ticket.dispatch(ctx, args, kwargs, effect_id=...)</code>를 부릅니다. <code>"explicit"</code> 도구는 항상 ID가 필요합니다.</p>
 <h2 id="v-api-results">결과와 HTTP 상태 매핑</h2>
 <p><code>ReleaseResult</code>에는 <code>decision</code>, <code>reason</code>, <code>diagnostics</code>와 선택적인 <code>content</code>, <code>unenforced</code>가 있습니다. <code>value</code>는 콘텐츠를 JSON으로 디코딩합니다. <code>GateResult</code>는 <code>released</code>, <code>judged</code>, <code>enforced</code>, <code>run_id</code>도 제공합니다.</p>
 <p><code>ReleaseResult.to_response()</code>와 FastAPI의 <code>release_response</code>는 기본적으로 <code>release</code>에 HTTP 200, <code>human_review</code>에 202, <code>block</code>, <code>abstain</code>, <code>revise</code>에 422를 반환합니다. <code>status_map</code>으로 결정별 상태를 바꿀 수 있습니다. 예외에는 <a href="#troubleshooting/http">별도 매핑</a>을 적용합니다.</p>
@@ -3788,12 +3791,12 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <tr><th scope="row"><code>RELEASE</code></th><td><code>release</code></td><td>Release authorization. Use <code>ctx.release</code> to evaluate a candidate.</td></tr>
 </tbody></table>
 <h3 id="v-api-call">Context.call / Context.retry</h3>
-<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">await</span> ctx.call(resource: str, action: str, value: <span class="syntax-symbol">Any</span>, *, effect_id: str) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">EffectOutcome</span></span>
+<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">await</span> ctx.call(resource: str, action: str, value: <span class="syntax-symbol">Any</span>, *, effect_id: str <span class="syntax-option">|</span> <span class="syntax-number">None</span> <span class="syntax-option">=</span> <span class="syntax-number">None</span>) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">EffectOutcome</span></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">await</span> ctx.retry(resource: str, action: str, value: <span class="syntax-symbol">Any</span>, *, effect_id: str) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">EffectOutcome</span></span></code></pre>
 <table><thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Required / default</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>resource / action</code></th><td><code>str</code></td><td>Yes</td><td>Exact components of a registered tool route, e.g. <code>"ticket"</code> and <code>"create"</code>.</td></tr>
 <tr><th scope="row"><code>value</code></th><td><code>Any</code></td><td>Yes</td><td>JSON payload, e.g. <code>{"ticket_id": "T-42"}</code>. Keep the same route and payload for retry.</td></tr>
-<tr><th scope="row"><code>effect_id</code></th><td><code>str</code></td><td>Yes</td><td>Stable business key such as <code>"ticket-T-42"</code>. Keep it non-empty and avoid <code>#</code> and reserved <code>r:</code>, <code>g:</code> or <code>c:</code> prefixes when creating your own ID. For retry, reuse the recorded ID.</td></tr>
+<tr><th scope="row"><code>effect_id</code></th><td><code>str | None</code></td><td>For <code>call</code>, <code>None</code>: the route’s registered tool names the effect by its declared key, and a route with no registered tool raises <code>SdkError</code>. Required for <code>retry</code>.</td><td>Stable business key such as <code>"ticket-T-42"</code>. Keep it non-empty and avoid <code>#</code> and reserved <code>r:</code>, <code>g:</code> or <code>c:</code> prefixes when creating your own ID. For retry, reuse the recorded ID.</td></tr>
 </tbody></table>
 <p><code>EffectOutcome</code> includes <code>state</code>, <code>effect_id</code>, optional response bytes in <code>result</code> and an optional <code>cause</code>. Check that <code>state</code> is <code>confirmed</code> before consuming the response. <code>call</code> needs a new key. Reusing a recorded key with <code>ctx.call</code> raises <code>EffectRecordExists</code>. Calling a registered tool with a recorded key, or a refused retry, raises <code>EffectIdConflict</code>. See <a href="#effects/recovery">recovery eligibility</a>.</p>
 <h3 id="v-api-verify">Context.verify / Context.release</h3>
@@ -3842,7 +3845,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <tr><th scope="row"><code>calls_agents / delegates_to</code></th><td><code>Iterable[AgentRef] | None = None</code></td><td>Allow named agent IDs or decorated agents for in-run calls or child runs. Empty means none. <code>None</code> leaves the edge undeclared.</td></tr>
 <tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>Metadata for manifests and tooling.</td></tr>
 </tbody></table>
-<p>Use <code>@app.agent</code> for automatic App registration, or <code>@agent</code> from <code>motif.agent.sdk</code> with explicit runtime composition. The wrapped agent remains async.</p>
+<p>Use <code>@app.agent</code> for automatic App registration, or <code>@agent</code> from <code>motif.agent.sdk</code> with explicit runtime composition. The wrapped agent remains async. An App agent may not take a parameter named <code>run_id</code> or <code>principal</code>, which <code>App.run</code> and <code>App.arun</code> keep for the run; registering one raises <code>SdkError</code>.</p>
 <h3 id="v-api-checks">App.check / verifier</h3>
 <pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-option">@</span><span class="syntax-symbol">app</span>.check(dimension, *, verifier_id<span class="syntax-option">=</span><span class="syntax-number">None</span>, version<span class="syntax-option">=</span><span class="syntax-string">&quot;1&quot;</span>, description<span class="syntax-option">=</span><span class="syntax-number">None</span>,</span>
 <span class="syntax-line" style="--syntax-indent:11"><span class="syntax-indent">           </span>needs_evidence<span class="syntax-option">=</span><span class="syntax-number">False</span>)</span>
@@ -3866,7 +3869,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <table><thead><tr><th scope="col">Parameter</th><th scope="col">Type / default</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>name / resource / action</code></th><td>str. App name defaults to None.</td><td>Assign a stable <code>"resource.action"</code> in SECURE. SDK <code>register</code> always requires the two non-empty components.</td></tr>
 <tr><th scope="row"><code>key</code></th><td><code>KeySource | None = None</code></td><td>Parameter name such as <code>"ticket_id"</code> or a callable mapping bound arguments to a string or integer.</td></tr>
-<tr><th scope="row"><code>key_scope</code></th><td><code>KeyScope | None = None</code></td><td>With a key, default scope is <code>"run"</code>. For SECURE, supply a key or choose <code>"explicit"</code> or <code>"call"</code>.</td></tr>
+<tr><th scope="row"><code>key_scope</code></th><td><code>KeyScope | None = None</code></td><td>Required with a key: <code>"global"</code> or <code>"run"</code>; a key without a scope raises <code>SdkError</code> at registration. Without a key, choose <code>"explicit"</code> or <code>"call"</code>; SECURE refuses a tool with neither.</td></tr>
 <tr><th scope="row"><code>encode / decode</code></th><td><code>Callable[[Any], Any] | None = None</code></td><td>Optional conversion around the tool’s JSON result. <code>encode</code> prepares the result and <code>decode</code> converts the invoked result for the caller.</td></tr>
 <tr><th scope="row"><code>recovery</code></th><td><code>RecoveryMode | None = None</code></td><td>Declares the provider’s <a href="#effects/recovery">recovery contract</a>.</td></tr>
 <tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>Metadata for tooling.</td></tr>
@@ -3878,6 +3881,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <tr><th scope="row"><code>"call"</code></th><td>Every call is a distinct effect. Omit <code>key</code>.</td></tr>
 </tbody></table>
 <p>Both decorators wrap an async tool in a <code>Registered</code> object. App registers the route immediately. With SDK <code>register</code>, pass the wrapper in <code>registered=[...]</code> when building the runtime. Use SDK <code>@block</code> for reusable Python steps called with a context.</p>
+<p>Every call path uses the declared key: <code>await create_ticket(ctx, ticket_id="T-42")</code>, <code>ctx.tool(create_ticket, ticket_id="T-42")</code> and <code>ctx.call("ticket", "create", {"ticket_id": "T-42"})</code> name the same effect. To choose the ID yourself, pass <code>effect_id=</code> to <code>ctx.tool</code> or <code>ctx.call</code>, or call <code>create_ticket.dispatch(ctx, args, kwargs, effect_id=...)</code>; a <code>"explicit"</code> tool always needs one.</p>
 <h2 id="v-api-results">Results and HTTP mapping</h2>
 <p><code>ReleaseResult</code> contains <code>decision</code>, <code>reason</code>, <code>diagnostics</code> and optional <code>content</code> and <code>unenforced</code>. <code>value</code> decodes content as JSON. <code>GateResult</code> also exposes <code>released</code>, <code>judged</code>, <code>enforced</code> and <code>run_id</code>.</p>
 <p><code>ReleaseResult.to_response()</code> and FastAPI’s <code>release_response</code> default to HTTP 200 for <code>release</code>, 202 for <code>human_review</code> and 422 for <code>block</code>, <code>abstain</code> and <code>revise</code>. Pass a <code>status_map</code> to override individual decisions. Exceptions use a <a href="#troubleshooting/http">separate mapping</a>.</p>
@@ -4165,7 +4169,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <span class="syntax-line" style="--syntax-indent:20"><span class="syntax-indent">                    </span>verifiers<span class="syntax-option">=</span>(), registry<span class="syntax-option">=</span><span class="syntax-number">None</span>, observers<span class="syntax-option">=</span>(), result_observers<span class="syntax-option">=</span>(),</span>
 <span class="syntax-line" style="--syntax-indent:20"><span class="syntax-indent">                    </span>adapters<span class="syntax-option">=</span><span class="syntax-number">None</span>, audit<span class="syntax-option">=</span><span class="syntax-number">None</span>, require<span class="syntax-option">=</span>(), revisable<span class="syntax-option">=</span>(),</span>
 <span class="syntax-line" style="--syntax-indent:20"><span class="syntax-indent">                    </span>enforce<span class="syntax-option">=</span><span class="syntax-number">True</span>, policy_scope<span class="syntax-option">=</span><span class="syntax-number">None</span>, allow_agent_cycles<span class="syntax-option">=</span><span class="syntax-number">False</span>,</span>
-<span class="syntax-line" style="--syntax-indent:20"><span class="syntax-indent">                    </span>require_released_returns<span class="syntax-option">=</span><span class="syntax-number">False</span>) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">Runtime</span></span></code></pre>
+<span class="syntax-line" style="--syntax-indent:20"><span class="syntax-indent">                    </span>require_released_returns<span class="syntax-option">=</span><span class="syntax-number">None</span>) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">Runtime</span></span></code></pre>
 <table><thead><tr><th scope="col">파라미터</th><th scope="col">타입 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
 <tr><th scope="row"><code>models / adapters</code></th><td><code>Mapping | None = None</code></td><td>비동기 JSON 함수는 <code>{"local": local_model}</code>처럼 지정합니다. 저수준 어댑터의 키에는 경로 튜플을 씁니다.</td></tr>
 <tr><th scope="row"><code>agents / registered / verifiers</code></th><td><code>Sequence = ()</code></td><td>SDK 데코레이터로 선언한 에이전트, 등록 도구, 검증기를 각각 전달합니다.</td></tr>
@@ -4175,7 +4179,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <tr><th scope="row"><code>require / revisable</code></th><td><code>Iterable[str] = ()</code></td><td>App과 같은 방식으로 필수 차원과 수정 가능 차원의 이름을 지정합니다.</td></tr>
 <tr><th scope="row"><code>enforce</code></th><td><code>bool = True</code></td><td>개발 시 보고 모드 동작을 사용하려면 <code>False</code>를 지정합니다.</td></tr>
 <tr><th scope="row"><code>policy_scope</code></th><td><code>PolicyScopeMode | None = None</code></td><td>생략하면 <code>"agent"</code>를 사용합니다. 아래 정책 범위를 참고하세요.</td></tr>
-<tr><th scope="row"><code>allow_agent_cycles / require_released_returns</code></th><td><code>bool = False</code></td><td>선언한 에이전트 그래프의 순환을 허용하거나, 에이전트가 송출된 값을 반환하도록 요구합니다.</td></tr>
+<tr><th scope="row"><code>allow_agent_cycles / require_released_returns</code></th><td><code>bool = False</code> / <code>bool | None = None</code></td><td>선언한 에이전트 그래프의 순환을 허용하거나, 에이전트가 그 실행에서 <code>ctx.release</code>가 판정한 값만 반환하도록 요구합니다. <code>None</code>이면 SECURE는 반환 검사를 켜고 DEVELOPMENT는 끕니다.</td></tr>
 </tbody></table>
 <h2 id="v-configuration-runtime-local">Runtime.local 직접 구성하기</h2>
 <p>App보다 낮은 수준에서 런타임을 구성할 때 사용합니다. 필수 레지스트리와 검증기를 전달한 뒤 정적 계층을 적용한 개발 설정 또는 PolicyHolder를 적용한 SECURE 설정을 선택하세요.</p>
@@ -4208,7 +4212,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>run_sequence: <span class="syntax-symbol">RunSequence</span> <span class="syntax-option">|</span> <span class="syntax-number">None</span> <span class="syntax-option">=</span> <span class="syntax-number">None</span>,</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>policy_scope: <span class="syntax-symbol">PolicyScopeMode</span> <span class="syntax-option">|</span> <span class="syntax-number">None</span> <span class="syntax-option">=</span> <span class="syntax-number">None</span>,</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>allow_agent_cycles: bool <span class="syntax-option">=</span> <span class="syntax-number">False</span>,</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>require_released_returns: bool <span class="syntax-option">=</span> <span class="syntax-number">False</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>require_released_returns: bool <span class="syntax-option">|</span> <span class="syntax-number">None</span> <span class="syntax-option">=</span> <span class="syntax-number">None</span>,</span>
 <span class="syntax-line" style="--syntax-indent:0">) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">Runtime</span></span></code></pre>
 <table><thead><tr><th scope="col">입력</th><th scope="col">전달할 때</th></tr></thead><tbody>
 <tr><th scope="row"><code>registry</code>, <code>verifiers</code></th><td>필수. 각 검증기의 차원을 검증 레지스트리에 정의합니다.</td></tr>
@@ -4295,7 +4299,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <span class="syntax-line" style="--syntax-indent:20"><span class="syntax-indent">                    </span>verifiers<span class="syntax-option">=</span>(), registry<span class="syntax-option">=</span><span class="syntax-number">None</span>, observers<span class="syntax-option">=</span>(), result_observers<span class="syntax-option">=</span>(),</span>
 <span class="syntax-line" style="--syntax-indent:20"><span class="syntax-indent">                    </span>adapters<span class="syntax-option">=</span><span class="syntax-number">None</span>, audit<span class="syntax-option">=</span><span class="syntax-number">None</span>, require<span class="syntax-option">=</span>(), revisable<span class="syntax-option">=</span>(),</span>
 <span class="syntax-line" style="--syntax-indent:20"><span class="syntax-indent">                    </span>enforce<span class="syntax-option">=</span><span class="syntax-number">True</span>, policy_scope<span class="syntax-option">=</span><span class="syntax-number">None</span>, allow_agent_cycles<span class="syntax-option">=</span><span class="syntax-number">False</span>,</span>
-<span class="syntax-line" style="--syntax-indent:20"><span class="syntax-indent">                    </span>require_released_returns<span class="syntax-option">=</span><span class="syntax-number">False</span>) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">Runtime</span></span></code></pre>
+<span class="syntax-line" style="--syntax-indent:20"><span class="syntax-indent">                    </span>require_released_returns<span class="syntax-option">=</span><span class="syntax-number">None</span>) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">Runtime</span></span></code></pre>
 <table><thead><tr><th scope="col">Parameter</th><th scope="col">Type / default</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>models / adapters</code></th><td><code>Mapping | None = None</code></td><td>Use <code>{"local": local_model}</code> for async JSON functions. Key low-level adapters by a route tuple.</td></tr>
 <tr><th scope="row"><code>agents / registered / verifiers</code></th><td><code>Sequence = ()</code></td><td>Pass SDK-decorated agents, registered tools and verifiers respectively.</td></tr>
@@ -4305,7 +4309,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <tr><th scope="row"><code>require / revisable</code></th><td><code>Iterable[str] = ()</code></td><td>Name required and revisable dimensions as in the App settings.</td></tr>
 <tr><th scope="row"><code>enforce</code></th><td><code>bool = True</code></td><td>Set <code>False</code> for development report behavior.</td></tr>
 <tr><th scope="row"><code>policy_scope</code></th><td><code>PolicyScopeMode | None = None</code></td><td>Uses <code>"agent"</code> when omitted. See below.</td></tr>
-<tr><th scope="row"><code>allow_agent_cycles / require_released_returns</code></th><td><code>bool = False</code></td><td>Allow cycles in the declared agent graph or require agents to return released values.</td></tr>
+<tr><th scope="row"><code>allow_agent_cycles / require_released_returns</code></th><td><code>bool = False</code> / <code>bool | None = None</code></td><td>Allow cycles in the declared agent graph, or require agents to return only what <code>ctx.release</code> decided in the run. <code>None</code> turns the return check on for SECURE and off for DEVELOPMENT.</td></tr>
 </tbody></table>
 <h2 id="v-configuration-runtime-local">Compose Runtime.local directly</h2>
 <p>Use this constructor when you need to configure the runtime below the App layer. Pass the required registry and verifiers, then choose either an explicit development configuration with static layers or a SECURE configuration with a policy holder.</p>
@@ -4338,7 +4342,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>run_sequence: <span class="syntax-symbol">RunSequence</span> <span class="syntax-option">|</span> <span class="syntax-number">None</span> <span class="syntax-option">=</span> <span class="syntax-number">None</span>,</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>policy_scope: <span class="syntax-symbol">PolicyScopeMode</span> <span class="syntax-option">|</span> <span class="syntax-number">None</span> <span class="syntax-option">=</span> <span class="syntax-number">None</span>,</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>allow_agent_cycles: bool <span class="syntax-option">=</span> <span class="syntax-number">False</span>,</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>require_released_returns: bool <span class="syntax-option">=</span> <span class="syntax-number">False</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>require_released_returns: bool <span class="syntax-option">|</span> <span class="syntax-number">None</span> <span class="syntax-option">=</span> <span class="syntax-number">None</span>,</span>
 <span class="syntax-line" style="--syntax-indent:0">) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">Runtime</span></span></code></pre>
 <table><thead><tr><th scope="col">Inputs</th><th scope="col">When to supply them</th></tr></thead><tbody>
 <tr><th scope="row"><code>registry</code>, <code>verifiers</code></th><td>Required. Define each verifier’s dimension in the assurance registry.</td></tr>
@@ -4625,7 +4629,7 @@ cli/commands.py: run: answer (run r2): the release decision is block</code></pre
 <tr><th scope="row"><code>BlockInvalid</code>와 하위 클래스(<code>AnswerInvalid</code>, <code>ExtractionInvalid</code>, <code>SqlInvalid</code> 등)</th><td>표준 블록이 쓸 수 없는 인자를 받았거나, 모델의 답이 모든 시도에서 유효하지 않았습니다.</td><td>인자라면 고치세요. 모델의 답이라면 사유를 읽고 <code>attempts=</code>를 늘리거나 지시문이나 모델을 바꾸세요.</td></tr>
 <tr><th scope="row"><code>VerificationFailed</code></th><td><code>@block(grants=[...])</code>의 결과가 블록이 보장하는 차원을 통과하지 못했습니다.</td><td><code>dimension</code>, <code>verdict</code>, <code>reason_codes</code>를 읽고 블록이나 입력을 고치세요.</td></tr>
 <tr><th scope="row"><code>RunNotActive</code></th><td>실행이 끝난 뒤 컨텍스트를 썼습니다.</td><td><code>runtime.run</code> 안이나 에이전트가 실행되는 동안에만 호출하세요. <code>arun</code>이 끝난 뒤 <code>Context</code>를 들고 있지 마세요.</td></tr>
-<tr><th scope="row"><code>UnreleasedReturn</code></th><td>런타임이 <code>require_released_returns=True</code>인데 에이전트가 이 실행의 <code>ctx.release</code>가 공개하지 않은 값을 돌려줬습니다.</td><td><code>ReleaseResult</code>를 돌려주거나, 돌려주기 전에 값을 공개하세요.</td></tr>
+<tr><th scope="row"><code>UnreleasedReturn</code></th><td>런타임이 반환을 검사하는데(<code>require_released_returns</code>, SECURE 기본값은 켜짐) 에이전트가 이 실행의 <code>ctx.release</code>가 공개하지 않은 값을 돌려줬습니다.</td><td><code>ReleaseResult</code>를 돌려주거나, 돌려주기 전에 값을 공개하세요.</td></tr>
 <tr><th scope="row"><code>StreamClosed</code></th><td>이미 끝난 <code>VerifiedStream</code>에 <code>feed</code>나 <code>finish</code>를 불렀습니다.</td><td>응답마다 새 스트림을 만드세요.</td></tr>
 <tr><th scope="row"><code>AuditAsyncRequired</code></th><td>동기 경로가 비동기 감사 싱크에 쓰려 했습니다.</td><td>비동기 싱크에는 비동기 API(<code>arun</code>, <code>acheck</code>)를 쓰거나 동기 싱크를 쓰세요.</td></tr>
 </tbody></table>
@@ -4633,7 +4637,7 @@ cli/commands.py: run: answer (run r2): the release decision is block</code></pre
 <h2 id="v-errors-fix-configuration">구성에서 고칠 오류</h2>
 <p>앱이나 런타임을 만들 때 또는 첫 실행에서 나므로, 구성이 잘못된 서비스는 요청을 받기 전에 실패합니다.</p>
 <table><thead><tr><th scope="col">예외</th><th scope="col">나는 경우</th><th scope="col">바꿀 것</th></tr></thead><tbody>
-<tr><th scope="row"><code>SecurityConfigurationError</code></th><td>설정이 서로 맞지 않습니다. 예를 들어 정적 정책 층과 정책 홀더를 함께 줬거나, SECURE 런타임에 주체 디렉터리가 없습니다.</td><td>메시지가 설정 이름을 알려 줍니다. 태세별로 필요한 값은 <a href="#configuration">런타임 설정</a>에 있습니다.</td></tr>
+<tr><th scope="row"><code>SecurityConfigurationError</code></th><td>설정이 서로 맞지 않습니다. 예를 들어 정적 정책 층과 정책 홀더를 함께 줬거나, SECURE 런타임에 주체 디렉터리가 없거나, SECURE 앱에 메모리 저널을 줬거나, 저널이 <code>durable</code>을 선언하지 않았거나, <code>MOTIF_ENV=production</code>에서 <code>App.development</code>를 만들었습니다.</td><td>메시지가 설정 이름을 알려 줍니다. 태세별로 필요한 값은 <a href="#configuration">런타임 설정</a>에 있습니다.</td></tr>
 <tr><th scope="row"><code>PostureRefused</code></th><td><code>App.secure</code>에 정책, 주체, 키, 감사, 저널 중 하나가 없거나 <code>mode="report"</code>를 줬습니다.</td><td>안내된 입력을 주세요. <a href="#production">운영 런타임 구성하기</a>가 완전한 SECURE 앱을 만듭니다.</td></tr>
 <tr><th scope="row"><code>EffectKeyRequired</code></th><td>SECURE 앱의 도구에 효과 키가 없습니다.</td><td>도구에 <code>key=</code>를 주거나 <code>key_scope="explicit"</code>·<code>"call"</code>을 고르세요. <a href="#effects/identity">효과 키</a>를 보세요.</td></tr>
 <tr><th scope="row"><code>BundleRejected</code></th><td>정책 홀더가 받은 번들을 거부했습니다. <code>reason</code>은 <code>malformed</code>, <code>forged</code>, <code>expired</code>, <code>revoked</code>, <code>wrong_bundle</code>, <code>rollback</code>, <code>relaxation_not_approved</code>, <code>state_unavailable</code>, <code>invalid_policy</code>(런타임에 필요한 차원의 검증기가 없음) 중 하나입니다. 현재 번들은 그대로 유지됩니다.</td><td><code>reason</code>과 <code>detail</code>이 가리키는 것을 고친 뒤 더 높은 버전으로 서명한 번들을 다시 주세요. 앞 번들보다 더 많이 허용하는 번들은 완화 승인도 함께 필요합니다.</td></tr>
@@ -4721,7 +4725,7 @@ PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
 <tr><th scope="row"><code>BlockInvalid</code> and subclasses such as <code>AnswerInvalid</code>, <code>ExtractionInvalid</code>, <code>SqlInvalid</code></th><td>A standard block got arguments it cannot use, or the model's answer stayed invalid for every attempt.</td><td>For an argument, correct it. For a model answer, read the reason, then raise <code>attempts=</code> or change the prompt or model.</td></tr>
 <tr><th scope="row"><code>VerificationFailed</code></th><td>A <code>@block(grants=[...])</code> result did not pass a dimension the block promises.</td><td>Read <code>dimension</code>, <code>verdict</code> and <code>reason_codes</code>; fix the block or what it is given.</td></tr>
 <tr><th scope="row"><code>RunNotActive</code></th><td>A context is used after its run ended.</td><td>Make calls only inside <code>runtime.run</code> or while the agent runs. Do not keep a <code>Context</code> after <code>arun</code> returns.</td></tr>
-<tr><th scope="row"><code>UnreleasedReturn</code></th><td>The runtime has <code>require_released_returns=True</code> and an agent returned a value that a <code>ctx.release</code> of this run did not release.</td><td>Return the <code>ReleaseResult</code>, or release the value before returning it.</td></tr>
+<tr><th scope="row"><code>UnreleasedReturn</code></th><td>The runtime checks returns (<code>require_released_returns</code>, on by default in SECURE) and an agent returned a value that a <code>ctx.release</code> of this run did not release.</td><td>Return the <code>ReleaseResult</code>, or release the value before returning it.</td></tr>
 <tr><th scope="row"><code>StreamClosed</code></th><td><code>feed</code> or <code>finish</code> is called on a <code>VerifiedStream</code> that already finished.</td><td>Create a new stream for each response.</td></tr>
 <tr><th scope="row"><code>AuditAsyncRequired</code></th><td>A synchronous path tries to write to an asynchronous audit sink.</td><td>Use the async APIs (<code>arun</code>, <code>acheck</code>) with an async sink, or use a synchronous sink.</td></tr>
 </tbody></table>
@@ -4729,7 +4733,7 @@ PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
 <h2 id="v-errors-fix-configuration">Errors to fix in configuration</h2>
 <p>These are raised while the app or runtime is built, or on the first run, so a misconfigured service fails before it serves a request.</p>
 <table><thead><tr><th scope="col">Exception</th><th scope="col">Raised when</th><th scope="col">What to change</th></tr></thead><tbody>
-<tr><th scope="row"><code>SecurityConfigurationError</code></th><td>Settings conflict, for example static policy layers together with a policy holder, or a SECURE runtime without a principal directory.</td><td>The message names the setting. <a href="#configuration">Runtime settings</a> lists what each posture needs.</td></tr>
+<tr><th scope="row"><code>SecurityConfigurationError</code></th><td>Settings conflict, for example static policy layers together with a policy holder, a SECURE runtime without a principal directory, a SECURE app given a memory journal, a journal that does not declare <code>durable</code>, or <code>App.development</code> under <code>MOTIF_ENV=production</code>.</td><td>The message names the setting. <a href="#configuration">Runtime settings</a> lists what each posture needs.</td></tr>
 <tr><th scope="row"><code>PostureRefused</code></th><td><code>App.secure</code> is missing a policy, principals, keys, audit or journal, or is given <code>mode="report"</code>.</td><td>Supply the named input. <a href="#production">Configure a production runtime</a> builds a complete SECURE app.</td></tr>
 <tr><th scope="row"><code>EffectKeyRequired</code></th><td>A tool in a SECURE app has no effect key.</td><td>Give the tool <code>key=</code>, or choose <code>key_scope="explicit"</code> or <code>"call"</code>. See <a href="#effects/identity">effect keys</a>.</td></tr>
 <tr><th scope="row"><code>BundleRejected</code></th><td>The policy holder refuses an offered bundle. <code>reason</code> is one of <code>malformed</code>, <code>forged</code>, <code>expired</code>, <code>revoked</code>, <code>wrong_bundle</code>, <code>rollback</code>, <code>relaxation_not_approved</code>, <code>state_unavailable</code> or <code>invalid_policy</code> (a runtime has no verifier for a required dimension). The active bundle stays in place.</td><td>Correct what <code>reason</code> and <code>detail</code> name, then offer a bundle signed with a higher version. A bundle that grants more than its predecessor also needs a relaxation approval.</td></tr>

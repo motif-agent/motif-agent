@@ -26,7 +26,7 @@ async def main() -> None:
 
     @app.agent(calls=[calculate_refund])
     async def refund(ctx: Context, order_id: str) -> dict:
-        return await calculate_refund(ctx, f"refund-{order_id}", order_id=order_id)
+        return await calculate_refund(ctx, order_id=order_id)
 
     try:
         await app.arun("refund", order_id="A-1")

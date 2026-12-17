@@ -57,14 +57,14 @@ def warnings_of(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [r.getMessage() for r in caplog.records if r.name == AUDIT_LOGGER]
 
 
-def test_a_failing_observer_is_counted_and_warned_at_powers_of_two(
+async def test_a_failing_observer_is_counted_and_warned_at_powers_of_two(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     sink, seen = Kept(), RecordedEvents()
     emitter = emitter_with(sink, observers=[BrokenObserver(), seen])
     with caplog.at_level(logging.WARNING, logger=AUDIT_LOGGER):
         for _ in range(9):
-            emitter.emit(T.BLOCK_STARTED, "run-1", attributes={"note": SECRET})
+            await emitter.aemit(T.BLOCK_STARTED, "run-1", attributes={"note": SECRET})
     assert len(sink.events) == len(seen.events) == 9
     assert emitter.observer_failures == {"BrokenObserver": 9}
     messages = warnings_of(caplog)
@@ -95,9 +95,9 @@ async def test_the_awaited_path_counts_each_observer_separately(
     assert SECRET not in caplog.text
 
 
-def test_a_healthy_emitter_reports_no_failures() -> None:
+async def test_a_healthy_emitter_reports_no_failures() -> None:
     emitter = emitter_with(Kept(), observers=[RecordedEvents()])
-    emitter.emit(T.BLOCK_STARTED, "run-1")
+    await emitter.aemit(T.BLOCK_STARTED, "run-1")
     assert emitter.observer_failures == {}
     assert emitter.trace_link_failures == {}
 
@@ -141,7 +141,7 @@ async def test_trace_link_failures_are_counted_and_do_not_reach_the_adapter_call
     traced = emitter.traced(adapter)
     with caplog.at_level(logging.WARNING, logger=AUDIT_LOGGER):
         for _ in range(3):
-            emitter.emit(T.BLOCK_STARTED, "run-1", operation_id="op-1")
+            await emitter.aemit(T.BLOCK_STARTED, "run-1", operation_id="op-1")
             with emitter.operation(unit()):
                 assert await traced(b"abc", cast(Any, None)) == b"ABC"
     assert len(sink.events) == 3
@@ -185,24 +185,15 @@ class Forwarding:
         return self.inner.append(event)
 
 
-@pytest.mark.parametrize("fail_closed", [True, False])
-def test_a_synchronous_append_that_returns_an_awaitable_is_not_counted_as_written(
-    fail_closed: bool,
-) -> None:
-    from motif.agent.sdk.audit.emitter import AuditWriteFailed
-
+async def test_an_append_that_returns_an_awaitable_is_awaited_before_it_counts_as_written() -> None:
     inner = AsyncKept()
     emitter = AuditEmitter(
-        sink=Forwarding(inner), clock=fixed_clock, fail_closed=fail_closed, policy_version="v"
+        sink=Forwarding(inner), clock=fixed_clock, fail_closed=True, policy_version="v"
     )
     assert emitter.asynchronous is False
-    if fail_closed:
-        with pytest.raises(AuditWriteFailed):
-            emitter.emit(T.RUN_STARTED, "r")
-    else:
-        emitter.emit(T.RUN_STARTED, "r")
-    assert emitter.write_failures == 1
-    assert inner.events == []
+    await emitter.aemit(T.RUN_STARTED, "r")
+    assert emitter.write_failures == 0
+    assert [event.event_type for event in inner.events] == [T.RUN_STARTED]
 
 
 class RefusesPolicyChanges(Kept):
@@ -269,7 +260,7 @@ class RefusesEverything(Kept):
         raise OSError("disk full")
 
 
-def test_a_run_end_that_was_not_recorded_still_reaches_observers_marked_as_such() -> None:
+async def test_a_run_end_that_was_not_recorded_still_reaches_observers_marked_as_such() -> None:
     from motif.agent.sdk.audit.emitter import UNRECORDED_ATTRIBUTE, AuditWriteFailed
 
     seen = RecordedEvents()
@@ -282,7 +273,7 @@ def test_a_run_end_that_was_not_recorded_still_reaches_observers_marked_as_such(
     )
     for event_type in (T.OPERATION_AUTHORIZED, T.RUN_FAILED):
         with pytest.raises(AuditWriteFailed):
-            emitter.emit(event_type, "r")
+            await emitter.aemit(event_type, "r")
     assert seen.types() == [T.RUN_FAILED]
     assert seen.events[0].attributes[UNRECORDED_ATTRIBUTE] == "true"
 

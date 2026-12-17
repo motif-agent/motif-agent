@@ -86,14 +86,9 @@ class Harness:
         assert self.emitter.asynchronous is (self.kind == "async")
 
     async def emit(self, event_type: AuditEventType) -> None:
-        if self.kind == "sync":
-            self.emitter.emit(event_type, "r")
-        else:
-            await self.emitter.aemit(event_type, "r")
+        await self.emitter.aemit(event_type, "r")
 
     async def authorize(self) -> str | None:
-        if self.kind == "sync":
-            return self.emitter.authorization_guard(an_operation())
         return await self.emitter.aauthorization_guard(an_operation())
 
 

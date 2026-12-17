@@ -1,3 +1,4 @@
+import asyncio
 import os
 import threading
 import time
@@ -90,7 +91,7 @@ def test_after_the_lease_ends_another_replica_recovers_the_effect(dsn: str) -> N
         assert survivor.unfinished() == ()
         time.sleep(1.2)
         effects = ManagedEffect(NO_KERNEL, survivor, {})
-        assert effects.recover() == {"intended": S.ABANDONED, "sent": S.UNKNOWN}
+        assert asyncio.run(effects.arecover()) == {"intended": S.ABANDONED, "sent": S.UNKNOWN}
         assert survivor.unfinished() == ()
     finally:
         survivor.close()
@@ -110,7 +111,7 @@ def test_replicas_that_recover_at_the_same_time_close_each_effect_once(dsn: str)
     def recover(journal: PostgresEffectJournal) -> None:
         start.wait()
         try:
-            results.append(ManagedEffect(NO_KERNEL, journal, {}).recover())
+            results.append(asyncio.run(ManagedEffect(NO_KERNEL, journal, {}).arecover()))
         except BaseException as failure:
             failures.append(failure)
 
@@ -176,7 +177,7 @@ def test_a_dispatched_effect_is_recovered_only_after_its_dispatch_deadline(dsn: 
         assert survivor.dispatch_settled("sent") is False
         time.sleep(1.5)
         assert survivor.dispatch_settled("sent") is True
-        assert ManagedEffect(NO_KERNEL, survivor, {}).recover() == {"sent": S.UNKNOWN}
+        assert asyncio.run(ManagedEffect(NO_KERNEL, survivor, {}).arecover()) == {"sent": S.UNKNOWN}
     finally:
         survivor.close()
 

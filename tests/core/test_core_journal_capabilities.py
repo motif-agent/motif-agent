@@ -141,7 +141,7 @@ async def test_the_journals_in_the_repository_are_not_warned_about(tmp_path: Pat
         for journal in journals:
             effects = ManagedEffect(NO_KERNEL, journal, {})  # type: ignore[arg-type]
             if not isinstance(journal, PostgresEffectJournal):
-                effects.recover()
+                await effects.arecover()
         closed = ManagedEffect(NO_KERNEL, ClosedEffectJournal(), {})
         with pytest.raises(RetryNotSafe, match="cannot be resolved"):
             await closed.resolve("e1", S.FAILED)

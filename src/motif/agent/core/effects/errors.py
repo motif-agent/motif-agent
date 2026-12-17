@@ -38,9 +38,6 @@ class EffectRecordExists(IllegalTransition):
         self.certainty = certainty
 
 
-class AsyncHookRefused(Exception): ...
-
-
 class JournalUnavailable(Exception):
     effect_id: str | None = None
     certainty: EffectCertainty | None = None
@@ -62,7 +59,6 @@ def annotate(error: JournalUnavailable, effect_id: str, certainty: EffectCertain
 
 
 __all__ = [
-    "AsyncHookRefused",
     "DefinitelyNotExecuted",
     "EffectAlreadyRecorded",
     "EffectRecordExists",

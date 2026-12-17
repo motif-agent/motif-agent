@@ -35,14 +35,14 @@ class TestFileEffectJournalContract(JournalContract):
         harness.journal.close()
 
 
-def test_a_reopened_file_journal_replays_the_histories_recovery_wrote(tmp_path: Path) -> None:
+async def test_a_reopened_file_journal_replays_the_histories_recovery_wrote(tmp_path: Path) -> None:
     from journal_contract import META, S, recorded, rig
 
     path = tmp_path / "effects.log"
     journal = FileEffectJournal(path)
     recorded(journal, "retry", S.AUTHORIZED, S.DISPATCHED, S.UNKNOWN, S.AUTHORIZED)
     recorded(journal, "failed", S.AUTHORIZED, S.DISPATCHED, S.FAILED, S.AUTHORIZED)
-    assert rig(journal).effects.recover() == {"retry": S.UNKNOWN, "failed": S.FAILED}
+    assert await rig(journal).effects.arecover() == {"retry": S.UNKNOWN, "failed": S.FAILED}
     journal.close()
     reopened = FileEffectJournal(path)
     try:

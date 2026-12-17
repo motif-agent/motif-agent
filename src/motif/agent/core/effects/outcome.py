@@ -41,20 +41,12 @@ class Transitions:
     def hooked(self) -> bool:
         return self._hook is not None
 
-    @property
-    def asynchronous(self) -> bool:
-        return inspect.iscoroutinefunction(self._hook)
-
     async def announce(self, effect_id: str, state: EffectState, route: Route) -> None:
         if self._hook is None:
             return
         pending = self._hook(effect_id, route, state)
         if inspect.isawaitable(pending):
             await pending
-
-    def notify(self, effect_id: str, state: EffectState, route: Route) -> None:
-        if self._hook is not None:
-            self._hook(effect_id, route, state)
 
 
 __all__ = [

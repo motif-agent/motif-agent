@@ -7,6 +7,8 @@
 ### 호환되지 않는 변경
 
 - 직접 만든 효과 저널은 `durable = True` 또는 `False`를 선언해야 합니다. 선언하지 않은 저널은 런타임을 만들 때 `SecurityConfigurationError`(`effect_journal: ... must declare durable`)입니다. 전에는 선언이 없으면 재시작해도 남는 저널로 보았습니다. `is_volatile`도 `durable = True`가 아니면 휘발성으로 봅니다.
+- 동기 복구 API를 없앴습니다. `ManagedEffect.recover`는 `await ManagedEffect.arecover()`(또는 `await runtime.recover_effects()`), `JournaledBackend.recover_interrupted`는 `await JournaledBackend.arecover_interrupted()`로 바꿉니다. 동기 경로가 비동기 감사 싱크를 거부할 때 쓰던 `AuditAsyncRequired`(`motif.agent.sdk`)와 `AsyncHookRefused`(`motif.agent.core.effects.errors`)도 없앴습니다. `AuditEmitter`는 동기 `emit`·`authorization_guard`·`approval_consumed`·`effect_transitioned` 없이 `aemit`과 `a`로 시작하는 훅만 가지며, 동기 싱크에도 같은 훅을 씁니다.
+- `AuditEmitter.set_policy_version`은 변경을 대기열에 넣기만 합니다. 동기 싱크도 `policy.changed`를 바로 쓰지 않고 다음 이벤트나 `aclose`에서 순서대로 씁니다.
 - `Runtime`의 생성자는 내부용입니다. `Runtime.local`이 조립한 `RuntimeParts` 하나를 위치 전용 인자 `_parts`로 받습니다. 전에는 kernel, tracker, issuer 같은 내부 부품 25개를 키워드 인자로 받았습니다. 런타임은 `Runtime.local`이나 `Runtime.development`(또는 `App`)로 만듭니다.
 - `PermissionRule`의 `delegation_proofs`, `ReceiptIssuer`의 `ttl`·`policy_version`·`qualified`, `TraceExchange.record_exchange`의 `failure`는 키워드 전용입니다. 코어 함수 전체가 위치 인자 4개 이하, bool 위치 인자 없음 규칙을 지키고, 이를 위해 내부 함수(블록 서비스, 분석기, 감사 span, 백엔드)의 뒤쪽 인자도 키워드 전용이 되었습니다.
 - 내부 함수 `require_part`의 `what`, `run_parallel`의 `limit`, `Runtime.release_state`의 `agent_node_id`, `Runtime.issue_receipt`의 `run_id`는 키워드 전용입니다.
@@ -201,6 +203,7 @@
 - `FileRecordVault`는 목록을 읽은 뒤 지워진 녹화를 없는 것으로 봅니다. 감사 아웃박스는 다 보낸 로그를 비우고 동기화한 뒤 오프셋을 0으로 적습니다.
 - MCP 도구 스키마의 지문을 정규 JSON으로 만듭니다. `PostgresEffectJournal`에 `statement_timeout_seconds`를 더했습니다.
 - 지속 효과 저널도 끝난 실행의 정산된 호출별 효과를 잊습니다. `PostgresEffectJournal`은 실행마다 시작한 호출 id를 기억해 기본 키로 지우고, 지우기는 저널의 직렬 스레드에서 돌아 이벤트 루프를 막지 않습니다. `FileEffectJournal`은 열 때 끝난 실행의 정산된 효과를 버리고 해시 사슬을 잇는 스냅샷 레코드 하나로 파일을 바꿉니다. 옛 파일은 `<이름>.<번호>.archive`로 남으니 보존 기간에 맞춰 직접 지워야 합니다.
+- 마지막 이벤트 뒤에 바꾼 정책 버전을 비동기 감사 싱크가 기록하지 못하고 닫히던 문제를 고쳤습니다. `aclose`가 남은 `policy.changed`를 먼저 쓰고, 쓰지 못하면 싱크를 열어 둔 채 `AuditWriteFailed`를 냅니다.
 - 비동기 감사 싱크에서 정책 버전을 여러 번 바꾼 뒤 기록하면 모든 `policy.changed` 이벤트의 `policy_version`이 마지막 버전이었습니다. 이제 각 이벤트가 그 변경으로 바뀐 버전을 적고, 동기 싱크와 같은 이벤트를 남깁니다.
 - 동기 감사 싱크가 끊긴 동안 정책을 여러 번 바꾸면 마지막 변경만 남았습니다. 이제 비동기 싱크와 같은 대기열에 쌓아 모든 변경을 순서대로 기록합니다.
 - outbox 회전이 중간에 끊겨도 그 뒤에 쌓인 기록을 잃지 않습니다. offset 파일에 마지막으로 보낸 줄의 길이와 SHA-256을 함께 적고, 맞지 않으면 처음부터 보냅니다. 숫자만 적힌 이전 형식도 읽습니다.

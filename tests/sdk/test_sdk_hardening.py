@@ -208,7 +208,7 @@ async def test_a_resume_that_lost_a_confirmed_result_needs_review_not_a_rerun() 
         )
     store.crash = False
     backend = JournaledBackend(runtime(), agents, journal=journal, store=store)
-    backend.recover_interrupted()
+    await backend.arecover_interrupted()
     result = await backend.resume("run-1")
     assert result.status is ExecutionStatus.REVIEW_REQUIRED
     assert charged == [5]

@@ -509,15 +509,6 @@ class JournaledBackend:
             raise
         return await self._execute(agent, restarted, resumed_from=record.identity)
 
-    def recover_interrupted(self) -> tuple[str, ...]:
-        running = sorted(self._store.running())
-        unrecorded: AuditWriteFailed | None = None
-        try:
-            self._runtime.effects.recover()
-        except AuditWriteFailed as failure:
-            unrecorded = failure
-        return self._interrupted(running, unrecorded)
-
     async def arecover_interrupted(self) -> tuple[str, ...]:
         running = sorted(self._store.running())
         unrecorded: AuditWriteFailed | None = None
@@ -553,7 +544,7 @@ class JournaledBackend:
         next_step = (
             "call resume"
             if record.state is RunState.INTERRUPTED
-            else "call recover_interrupted and then resume"
+            else "call arecover_interrupted and then resume"
         )
         raise RunNotFinished(f"{MODULE}: run: '{record.run_id}' is {record.state}; {next_step}")
 

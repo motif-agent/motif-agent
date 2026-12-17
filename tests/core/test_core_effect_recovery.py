@@ -99,7 +99,7 @@ async def test_dx001_a_retry_whose_dispatch_write_failed_is_recovered_as_unknown
     with pytest.raises(JournalUnavailable):
         await effects.retry(operation(key), snapshot_of(PAYLOAD), effect_id="e1")
     journal.fail_on = set()
-    assert effects.recover() == {"e1": S.UNKNOWN}
+    assert await effects.arecover() == {"e1": S.UNKNOWN}
     assert journal.state_of("e1") is S.UNKNOWN
     assert S.ABANDONED not in journal.history("e1")
     assert remote.keys == ["e1"]
@@ -125,7 +125,7 @@ async def test_dx001_the_same_id_is_never_run_again_after_the_recovered_retry() 
     with pytest.raises(JournalUnavailable):
         await effects.retry(operation(key), snapshot_of(PAYLOAD), effect_id="e1")
     journal.fail_on = set()
-    effects.recover()
+    await effects.arecover()
     with pytest.raises(IllegalTransition, match="already has a record in state unknown"):
         await effects.run(operation(key), snapshot_of(PAYLOAD), effect_id="e1")
     assert remote.applied == ["e1"]
@@ -180,7 +180,7 @@ async def test_dx005_after_recovery_an_abandoned_effect_can_be_retried(
     with pytest.raises(JournalUnavailable):
         await effects.run(operation(key), snapshot_of(PAYLOAD), effect_id="e1")
     journal.fail_on = set()
-    assert effects.recover() == {"e1": S.ABANDONED}
+    assert await effects.arecover() == {"e1": S.ABANDONED}
     outcome = await effects.run(operation(key), snapshot_of(PAYLOAD), effect_id="e1")
     assert outcome.state is S.CONFIRMED
     assert len(remote.applied) == 1
@@ -206,7 +206,7 @@ async def test_a_pending_record_held_by_a_running_call_is_never_taken_over() -> 
     await asyncio.wait_for(entered.wait(), 5)
     with pytest.raises(IllegalTransition, match="already has a record"):
         await effects.run(operation(key), snapshot_of(PAYLOAD), effect_id="e1")
-    assert effects.recover() == {}
+    assert await effects.arecover() == {}
     gate.set()
     assert (await running).state is S.CONFIRMED
     assert calls == ["e1"]
@@ -226,7 +226,7 @@ async def test_a_second_manager_on_the_same_journal_does_not_recover_a_running_c
     other, _ = managed(journal, Remote())
     running = asyncio.create_task(effects.run(operation(key), snapshot_of(PAYLOAD), effect_id="e1"))
     await asyncio.wait_for(entered.wait(), 5)
-    assert other.recover() == {}
+    assert await other.arecover() == {}
     gate.set()
     assert (await running).state is S.CONFIRMED
 

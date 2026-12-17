@@ -8,7 +8,6 @@ from motif.agent.core.digest import Snapshot
 from motif.agent.core.effects.access import JournalAccess
 from motif.agent.core.effects.dispatch import Attempt, Dispatcher
 from motif.agent.core.effects.errors import (
-    AsyncHookRefused,
     EffectAlreadyRecorded,
     EffectRecordExists,
     IllegalTransition,
@@ -195,29 +194,6 @@ class ManagedEffect:
         await self._append(effect_id, target, meta.route)
         return target
 
-    def recover(self) -> dict[str, EffectState]:
-        if self._transitions.asynchronous:
-            raise AsyncHookRefused(
-                f"{MODULE}: recover: the transition hook is asynchronous; "
-                "use arecover from a running event loop"
-            )
-        recovered: dict[str, EffectState] = {}
-        hook_failures: list[Exception] = []
-        for effect_id in self._journal.unfinished():
-            if self._in_flight[effect_id] > 0:
-                continue
-            target = self._close_unfinished(effect_id)
-            if target is None:
-                continue
-            recovered[effect_id] = target
-            try:
-                self._notify(effect_id, target)
-            except Exception as failure:  # noqa: BLE001 -- run every hook; the first failure is raised after
-                hook_failures.append(failure)
-        if hook_failures:
-            raise hook_failures[0]
-        return recovered
-
     async def arecover(self) -> dict[str, EffectState]:
         recovered: dict[str, EffectState] = {}
         hook_failures: list[Exception] = []
@@ -326,10 +302,6 @@ class ManagedEffect:
     async def _append(self, effect_id: str, state: EffectState, route: Route) -> None:
         await self._access.write(JournalWrite(effect_id, state))
         await self._transitions.announce(effect_id, state, route)
-
-    def _notify(self, effect_id: str, state: EffectState) -> None:
-        if self._transitions.hooked:
-            self._transitions.notify(effect_id, state, self._journal.meta_of(effect_id).route)
 
     async def _dispatch_settled(self, effect_id: str) -> bool:
         settled = settlement_check(self._journal)

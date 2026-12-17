@@ -1,5 +1,4 @@
 from motif.agent.core.effects.errors import (
-    AsyncHookRefused,
     DefinitelyNotExecuted,
     EffectAlreadyRecorded,
     EffectRecordExists,
@@ -54,7 +53,6 @@ __all__ = [
     "RESERVED_EFFECT_PREFIXES",
     "RUN_EFFECT_PREFIX",
     "UNFINISHED_STATES",
-    "AsyncHookRefused",
     "AsyncTransitionHook",
     "DefinitelyNotExecuted",
     "EffectAlreadyRecorded",

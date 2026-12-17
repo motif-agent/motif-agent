@@ -1320,7 +1320,6 @@
   ]
  },
  "motif.agent.core.effects.errors": {
-  "AsyncHookRefused": "callable",
   "DefinitelyNotExecuted": "callable",
   "EffectAlreadyRecorded": [
    "effect_id:positional_or_keyword",
@@ -2463,7 +2462,6 @@
    "args:var_positional",
    "kwargs:var_keyword"
   ],
-  "AuditAsyncRequired": "callable",
   "AuditEvent": [
    "event_id:positional_or_keyword",
    "timestamp:positional_or_keyword",

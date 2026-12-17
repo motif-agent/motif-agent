@@ -12,7 +12,6 @@ import pytest
 from forking_support import FORKING, in_forked_child
 from motif.agent.core.audit import AuditEvent, AuditEventType, AuditUnavailable, audit_record
 from motif.agent.core.digest import digest_of_bytes
-from motif.agent.core.effects.errors import AsyncHookRefused
 from motif.agent.core.effects.journal import EffectMeta
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.state import EffectState, RecoveryMode
@@ -34,7 +33,6 @@ from motif.agent.ext.audit.sqlite import SqliteAuditSink
 from motif.agent.ext.trust.asymmetric import Ed25519Verifier, generate_private_key
 from motif.agent.sdk import (
     AgentRegistry,
-    AuditAsyncRequired,
     AuditWriteFailed,
     Context,
     ExecutionRequest,
@@ -367,27 +365,14 @@ def an_emitter(sink: Any, *, closed: bool, version: str = "v1") -> AuditEmitter:
     )
 
 
-async def test_the_sync_path_refuses_an_async_sink_instead_of_blocking_the_loop() -> None:
+@pytest.mark.parametrize("threaded", [False, True])
+def test_every_sink_gets_the_awaited_hooks(threaded: bool) -> None:
     inner = RecordingInner()
-    sink = ThreadedAuditSink(inner)
-    emitter = an_emitter(sink, closed=False)
-    assert emitter.asynchronous
-    with pytest.raises(AuditAsyncRequired, match="asynchronous"):
-        emitter.emit(AuditEventType.RUN_STARTED, "run-1")
-    with pytest.raises(AuditAsyncRequired):
-        emitter.authorization_guard(an_operation())
-    with pytest.raises(AuditAsyncRequired):
-        emitter.approval_consumed(an_operation())
-    assert inner.events == []
-    await sink.aclose()
-
-
-def test_a_sync_sink_keeps_the_sync_hooks() -> None:
-    emitter = an_emitter(RecordingInner(), closed=True)
-    assert not emitter.asynchronous
-    assert emitter.execution_guard == emitter.authorization_guard
-    assert emitter.consumption_hook == emitter.approval_consumed
-    assert emitter.transition_hook == emitter.effect_transitioned
+    emitter = an_emitter(ThreadedAuditSink(inner) if threaded else inner, closed=True)
+    assert emitter.asynchronous is threaded
+    assert emitter.execution_guard == emitter.aauthorization_guard
+    assert emitter.consumption_hook == emitter.aapproval_consumed
+    assert emitter.transition_hook == emitter.aeffect_transitioned
 
 
 async def test_policy_changes_made_synchronously_are_recorded_before_authorizing() -> None:
@@ -409,7 +394,7 @@ async def test_policy_changes_made_synchronously_are_recorded_before_authorizing
     await sink.aclose()
 
 
-async def test_queued_policy_changes_record_the_same_versions_as_the_sync_path() -> None:
+async def test_queued_policy_changes_record_the_same_versions_for_either_sink() -> None:
     def versions(events: list[AuditEvent]) -> list[tuple[str | None, dict[str, str]]]:
         return [
             (e.policy_version, dict(e.attributes))
@@ -425,10 +410,26 @@ async def test_queued_policy_changes_record_the_same_versions_as_the_sync_path()
     for version in ("v1", "v2", "v3"):
         sync_emitter.set_policy_version(version)
         async_emitter.set_policy_version(version)
+    assert await sync_emitter.aauthorization_guard(an_operation()) is None
     assert await async_emitter.aauthorization_guard(an_operation()) is None
     assert versions(async_inner.events) == versions(sync_inner.events)
     assert [v for v, _ in versions(async_inner.events)] == ["v1", "v2", "v3"]
     await sink.aclose()
+
+
+@pytest.mark.parametrize("threaded", [False, True])
+async def test_a_policy_change_after_the_last_event_is_recorded_when_the_emitter_closes(
+    threaded: bool,
+) -> None:
+    inner = RecordingInner()
+    emitter = an_emitter(ThreadedAuditSink(inner) if threaded else inner, closed=True)
+    await emitter.aemit(AuditEventType.RUN_STARTED, "run-1")
+    emitter.set_policy_version("v2")
+    await emitter.aclose()
+    changes = [
+        e.policy_version for e in inner.events if e.event_type is AuditEventType.POLICY_CHANGED
+    ]
+    assert changes[-1] == "v2"
 
 
 async def test_an_unrecorded_policy_change_blocks_authorization_until_it_is_recorded() -> None:
@@ -501,16 +502,13 @@ async def test_the_event_order_inside_a_run_is_kept_with_many_runs_in_flight() -
         assert len({e.event_id for e in events}) == len(events)
 
 
-async def test_recover_needs_the_awaited_variant_with_an_async_sink() -> None:
+async def test_recovery_records_its_transitions_through_an_async_sink() -> None:
     inner = RecordingInner()
     sink = ThreadedAuditSink(inner)
     runtime = Runtime.development(registered=[bench_tool], audit=sink)
     journal = runtime.effects.journal
     meta = EffectMeta((OperationKind.TOOL_CALL, "bench", "read"), "digest", RecoveryMode.NONE)
     journal.begin("stale", meta)
-    with pytest.raises(AsyncHookRefused, match="asynchronous"):
-        runtime.effects.recover()
-    assert journal.state_of("stale") is EffectState.INTENT_RECORDED
     assert await runtime.effects.arecover() == {"stale": EffectState.ABANDONED}
     await sink.aclose()
     [recorded] = [e for e in inner.events if e.event_type is AuditEventType.EFFECT_TRANSITIONED]
@@ -734,8 +732,6 @@ async def test_a_journaled_backend_recovers_through_the_awaited_variant() -> Non
         await build().run(ExecutionRequest("run-1", "pay"))
     store.crash = False
     backend = build()
-    with pytest.raises(AsyncHookRefused):
-        backend.recover_interrupted()
     assert await backend.arecover_interrupted() == ("run-1",)
     assert (await backend.resume("run-1")).status is ExecutionStatus.REVIEW_REQUIRED
     await sink.aclose()

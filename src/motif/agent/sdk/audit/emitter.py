@@ -71,9 +71,6 @@ AuditDecision = Verdict | ReleaseDecision | Decision | EffectState | Outcome
 class AuditWriteFailed(SdkError, AuditUnavailable): ...
 
 
-class AuditAsyncRequired(SdkError): ...
-
-
 class FailureTally:
     def __init__(self, module: str, logger: str) -> None:
         self._module = module
@@ -184,7 +181,6 @@ class AuditEmitter:
         self._asynchronous = sink is not None and inspect.iscoroutinefunction(sink.append)
         self._deferred_policy_changes: deque[_PolicyChange] = deque()
         self._policy_queue_lock = threading.Lock()
-        self._policy_drain_lock = threading.RLock()
         self._policy_changes_queued = 0
         self._policy_locks = PerLoop(asyncio.Lock)
         self._clock = clock
@@ -227,15 +223,15 @@ class AuditEmitter:
 
     @property
     def execution_guard(self) -> Callable[[Operation], Any]:
-        return self.aauthorization_guard if self._asynchronous else self.authorization_guard
+        return self.aauthorization_guard
 
     @property
     def consumption_hook(self) -> Callable[[Operation], Any]:
-        return self.aapproval_consumed if self._asynchronous else self.approval_consumed
+        return self.aapproval_consumed
 
     @property
     def transition_hook(self) -> Callable[[str, Route, EffectState], Any]:
-        return self.aeffect_transitioned if self._asynchronous else self.effect_transitioned
+        return self.aeffect_transitioned
 
     @property
     def fail_closed(self) -> bool:
@@ -278,18 +274,6 @@ class AuditEmitter:
             span_id=None if ids is None else ids[1],
             **fields,
         )
-
-    def emit(self, event_type: AuditEventType, run_id: str, **fields: Unpack[EventFields]) -> None:
-        if self._asynchronous:
-            raise AuditAsyncRequired(
-                f"{MODULE}: emit: {event_type}: the audit sink is asynchronous and only "
-                "the awaited path records to it"
-            )
-        if event_type is not AuditEventType.POLICY_CHANGED:
-            self._require_policy_recorded(event_type, recorded=self._policy_recorded())
-        event = self._emitted(event_type, run_id, fields)
-        with self._observed(event):
-            self._append(event)
 
     async def aemit(
         self, event_type: AuditEventType, run_id: str, **fields: Unpack[EventFields]
@@ -434,22 +418,11 @@ class AuditEmitter:
         except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
             self._failures.record(EXCHANGE_SITE, subject_of(link), error)
 
-    def authorization_guard(self, operation: Operation) -> str | None:
-        return self._record_operation(AuditEventType.OPERATION_AUTHORIZED, operation)
-
     async def aauthorization_guard(self, operation: Operation) -> str | None:
         return await self._arecord_operation(AuditEventType.OPERATION_AUTHORIZED, operation)
 
-    def _policy_recorded(self) -> bool:
-        return not self._deferred_policy_changes or self._record_policy_changes()
-
     async def _apolicy_recorded(self) -> bool:
         return not self._deferred_policy_changes or await self._arecord_policy_changes()
-
-    def approval_consumed(self, operation: Operation) -> str | None:
-        return self._record_operation(
-            AuditEventType.APPROVAL_CONSUMED, operation, decision=Outcome.CONSUMED
-        )
 
     async def aapproval_consumed(self, operation: Operation) -> str | None:
         return await self._arecord_operation(
@@ -475,14 +448,6 @@ class AuditEmitter:
             },
         )
 
-    def effect_transitioned(self, effect_id: str, route: Route, state: EffectState) -> None:
-        current, fields = self._transition_fields(effect_id, route, state)
-        try:
-            self.emit(AuditEventType.EFFECT_TRANSITIONED, **fields)
-        except AuditWriteFailed:
-            if not _tolerated(current, state):
-                raise
-
     async def aeffect_transitioned(self, effect_id: str, route: Route, state: EffectState) -> None:
         current, fields = self._transition_fields(effect_id, route, state)
         try:
@@ -502,22 +467,6 @@ class AuditEmitter:
             self._deferred_policy_changes.append(
                 _PolicyChange(self._policy_changes_queued, previous, policy_version, self._clock())
             )
-        if not self._asynchronous:
-            self._record_policy_changes()
-
-    def _record_policy_changes(self) -> bool:
-        with self._policy_drain_lock:
-            while (change := self._take_policy_change()) is not None:
-                try:
-                    event = self._policy_event(change)
-                    self._append(event)
-                except BaseException as error:
-                    self._requeue_policy_change(change)
-                    if isinstance(error, AuditWriteFailed):
-                        return False
-                    raise
-                self._observe(event)
-            return True
 
     async def _arecord_policy_changes(self) -> bool:
         async with self._policy_locks.get():
@@ -571,19 +520,6 @@ class AuditEmitter:
             "decision": decision,
         }
 
-    def _record_operation(
-        self,
-        event_type: AuditEventType,
-        operation: Operation,
-        decision: AuditDecision | None = None,
-    ) -> str | None:
-        run_id, fields = self._operation_fields(operation, decision)
-        try:
-            self.emit(event_type, run_id, **fields)
-        except AuditWriteFailed:
-            return AUDIT_UNAVAILABLE
-        return None
-
     async def _arecord_operation(
         self,
         event_type: AuditEventType,
@@ -597,27 +533,6 @@ class AuditEmitter:
             return AUDIT_UNAVAILABLE
         return None
 
-    def _append(self, event: AuditEvent) -> None:
-        sink = self._sink
-        if sink is None:
-            return
-        try:
-            outcome = sink.append(event)
-        except Exception as error:  # noqa: BLE001 -- a failed write goes to the audit failure policy
-            self._write_failed(event, error)
-            return
-        if inspect.isawaitable(outcome):
-            if inspect.iscoroutine(outcome):
-                outcome.close()
-            self._write_failed(
-                event,
-                TypeError(
-                    f"{MODULE}: append: {type(sink).__name__}.append returned an awaitable "
-                    "to a synchronous caller, so the event was not written; declare it "
-                    "'async def append' so the runtime awaits it"
-                ),
-            )
-
     async def _aappend(self, event: AuditEvent) -> None:
         sink = self._sink
         if sink is None:
@@ -630,6 +545,11 @@ class AuditEmitter:
             self._write_failed(event, error)
 
     async def aclose(self) -> None:
+        if not await self._apolicy_recorded():
+            raise AuditWriteFailed(
+                f"{MODULE}: aclose: the audit sink did not record a policy change; "
+                "the sink stays open so a later aclose can record it"
+            )
         sink = self._sink
         closing = getattr(sink, "aclose", None)
         if callable(closing):
@@ -688,7 +608,6 @@ def principal_fingerprint(key: bytes, principal_id: str) -> str:
 __all__ = [
     "principal_fingerprint",
     "AUDIT_UNAVAILABLE",
-    "AuditAsyncRequired",
     "AuditDecision",
     "AuditEmitter",
     "EventFields",

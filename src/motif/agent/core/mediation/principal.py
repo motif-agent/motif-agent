@@ -2,6 +2,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
+from types import MappingProxyType
 from typing import NewType, Protocol
 
 from motif.agent.core.checks import require_nonempty_text, require_text
@@ -102,6 +103,18 @@ class AdmitRefusal(StrEnum):
     UNENCODABLE = "unencodable_request"
     CAPACITY = "capacity_exceeded"
     ENTRY_TOO_LARGE = "entry_too_large"
+
+
+REPLAY_REFUSAL_REASONS: Mapping[AdmitRefusal, RefusalReason] = MappingProxyType(
+    {
+        AdmitRefusal.REPLAYED: RefusalReason.DELEGATION_REPLAYED,
+        AdmitRefusal.STATE_FAILED: RefusalReason.DELEGATION_REPLAY_STATE_FAILED,
+        AdmitRefusal.CLOCK_REGRESSED: RefusalReason.DELEGATION_REPLAY_CLOCK_REGRESSED,
+        AdmitRefusal.UNENCODABLE: RefusalReason.DELEGATION_REPLAY_UNENCODABLE,
+        AdmitRefusal.CAPACITY: RefusalReason.DELEGATION_REPLAY_CAPACITY_EXCEEDED,
+        AdmitRefusal.ENTRY_TOO_LARGE: RefusalReason.DELEGATION_REPLAY_ENTRY_TOO_LARGE,
+    }
+)
 
 
 def replay_entry_fits(key: str, run_id: str) -> bool:
@@ -241,12 +254,8 @@ class DelegationProofVerifier:
         for proof in proofs:
             key = f"{proof.issuer_id}{REPLAY_KEY_SEPARATOR}{proof.nonce}"
             refusal = self._replay_guard.admit(key, run_id, proof.expires_at)
-            if refusal is AdmitRefusal.CAPACITY:
-                return RefusalReason.DELEGATION_REPLAY_CAPACITY_EXCEEDED
-            if refusal is AdmitRefusal.ENTRY_TOO_LARGE:
-                return RefusalReason.DELEGATION_REPLAY_ENTRY_TOO_LARGE
             if refusal is not None:
-                return RefusalReason.DELEGATION_REPLAYED
+                return REPLAY_REFUSAL_REASONS[refusal]
         return None
 
 

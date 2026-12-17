@@ -1,0 +1,69 @@
+<p class="lead">Policy is what Motif decides with. It says which operations may run, which checks a result needs before it leaves a run, and who may ask for either. This page explains where policy comes from and how its parts combine.</p>
+
+<h2 id="decisions">Two decisions, one policy</h2>
+<p>Motif makes two decisions in a run, and both read the same active policy.</p>
+<table><thead><tr><th scope="col"></th><th scope="col">Call authorization</th><th scope="col">Release</th></tr></thead><tbody>
+<tr><th scope="row">Question</th><td>May this operation run now, for this principal?</td><td>May this value leave the run?</td></tr>
+<tr><th scope="row">When</th><td>Before each <code>ctx.model</code>, <code>ctx.invoke</code>, <code>ctx.call</code> and registered tool call.</td><td>At each <code>ctx.release</code>, <code>OutputGate.check</code> and <code>VerifiedStream.finish</code>.</td></tr>
+<tr><th scope="row">Policy parts used</th><td>Allowed and forbidden permissions, principal grants, risk tiers, approvals, environment requirements.</td><td>Required dimensions, requirements on how they were checked, revisable and human-review dimensions.</td></tr>
+<tr><th scope="row">Outcome</th><td>A single-use permit, or <code>MediationDenied</code> with a reason. A refused call never reaches its adapter.</td><td>A <code>ReleaseResult</code> with <code>release</code>, <code>revise</code>, <code>abstain</code>, <code>block</code> or <code>human_review</code>.</td></tr>
+</tbody></table>
+<p>The two are independent. A released answer does not undo a write that a tool already made, and an authorized call does not make its result releasable. <a href="#architecture">Runtime architecture</a> shows where each decision sits in a run.</p>
+
+<h2 id="calls">How a call is authorized</h2>
+%%DIAGRAM:mediation%%
+<p>For every managed call Motif builds an <code>Operation</code> with the route, the principal, the run and the payload digest, then checks it. The first refusal is the reason in <code>MediationDenied</code>.</p>
+<ol>
+<li><strong>Registration.</strong> The route has a model, tool or adapter. Otherwise <code>unregistered_operation</code>.</li>
+<li><strong>Call scope.</strong> The calling agent declared the route in <code>calls=</code>. Otherwise <code>node_scope</code>. <a href="#first-policy">First Policy</a> runs this check.</li>
+<li><strong>Active policy.</strong> A valid bundle is active, its risk tier for the route allows the bundle's age, and the permission <code>(resource, action)</code> is allowed and not forbidden. Otherwise <code>no_policy_bundle</code>, <code>bundle_expired</code>, <code>bundle_stale_high_risk</code> or <code>policy_denied</code>.</li>
+<li><strong>Grants.</strong> The service, every agent in the principal's chain and, for a call made on a user's behalf, the requester all hold the permission in the principal's tenant. Otherwise <code>permission_denied</code> or a <code>delegation_*</code> reason.</li>
+<li><strong>Extra requirements</strong> when configured: a signed approval for the route, signed environment evidence, information-flow clearance for the destination, and <a href="#extensions/rules">your own rules</a>.</li>
+<li><strong>Permit.</strong> The run is still open. Motif issues a permit bound to this payload and adapter, valid for 30 seconds and usable once.</li>
+</ol>
+<p>At dispatch, execution guards and guardrail checks see the exact payload and can still refuse. Without a policy holder, as in development apps, steps 3 and 4 do not run for model and tool calls; registration, call scope and your rules still apply.</p>
+
+<h2 id="layers">Policy layers</h2>
+<p>A policy is a list of <code>PolicyLayer</code>s, for example one for the organization and one for the application. Layers only add restrictions: a later layer cannot allow what an earlier one forbids.</p>
+<table><thead><tr><th scope="col">Field</th><th scope="col">Meaning</th><th scope="col">How layers combine</th></tr></thead><tbody>
+<tr><th scope="row"><code>allowed_permissions</code></th><td>Permissions the policy allows. <code>None</code> sets no limit.</td><td>Intersection of the layers that set it.</td></tr>
+<tr><th scope="row"><code>forbidden_permissions</code></th><td>Permissions refused even when allowed.</td><td>Union. Forbidden wins over allowed.</td></tr>
+<tr><th scope="row"><code>required_dimensions</code></th><td>Dimensions every released value needs.</td><td>Union.</td></tr>
+<tr><th scope="row"><code>requirements</code></th><td>How a dimension must be checked: methods, independence from the generator, maximum age. <code>AllOf</code> and <code>AnyOf</code> group them.</td><td>Union.</td></tr>
+<tr><th scope="row"><code>revisable_dimensions</code></th><td>Dimensions whose failure asks for a revision instead of a block. <code>None</code> sets no opinion.</td><td>Intersection of the layers that set it: every opinionated layer must agree.</td></tr>
+<tr><th scope="row"><code>human_review_dimensions</code></th><td>Dimensions that send an undecided result to a person.</td><td>Union.</td></tr>
+</tbody></table>
+<p>A <code>Permission</code> is the pair <code>(resource, action)</code> of a route, so the tool <code>ticket.create</code> needs <code>Permission("ticket", "create")</code>. A pack's tools are listed by <code>pack.permissions()</code>.</p>
+
+<h2 id="release">How a release is decided</h2>
+<p>For each required dimension the gate looks for a valid receipt for this candidate and this evidence, runs the registered verifiers for any that are missing, and compares the verdicts with the requirements. Each unmet dimension produces a withholding decision. When several are unmet, the strongest wins, in this order:</p>
+<table><thead><tr><th scope="col">Priority</th><th scope="col">Decision</th><th scope="col">Typical cause</th></tr></thead><tbody>
+<tr><th scope="row">1</th><td><code>block</code></td><td>A check failed on a dimension that is not revisable, a receipt was forged, or the candidate changed.</td></tr>
+<tr><th scope="row">2</th><td><code>human_review</code></td><td>A human-review dimension is undecided.</td></tr>
+<tr><th scope="row">3</th><td><code>revise</code></td><td>A check failed on a revisable dimension.</td></tr>
+<tr><th scope="row">4</th><td><code>abstain</code></td><td>A check is missing, returned <code>UNKNOWN</code>, or does not meet the requirement's method, independence or age.</td></tr>
+</tbody></table>
+<p>When nothing is unmet the decision is <code>release</code> with reason <code>ok</code>. <a href="#troubleshooting/release-reasons">Release reasons</a> lists every reason string, and <a href="#verification/decisions">Handle a release decision</a> says what to do with each decision.</p>
+
+<h2 id="sources">Where policy comes from</h2>
+<table><thead><tr><th scope="col"></th><th scope="col">Development</th><th scope="col">SECURE</th></tr></thead><tbody>
+<tr><th scope="row">Built by</th><td><code>App.development</code>, <code>Runtime.development</code>, <code>OutputGate</code></td><td><code>App.secure</code>, or <code>Runtime.local</code> with a <code>PolicyHolder</code></td></tr>
+<tr><th scope="row">Policy source</th><td>Static: <code>requires=</code>, <code>require=</code>, <code>revisable=</code> and each agent's <code>calls=</code>.</td><td>A signed <code>PolicyBundle</code> held by a <code>PolicyHolder</code>.</td></tr>
+<tr><th scope="row">Scope</th><td>Per agent: each agent's <code>requires=</code> applies to its own releases.</td><td>Union: the active bundle's layers apply to every release.</td></tr>
+<tr><th scope="row">Permissions and grants</th><td>Not checked for model and tool calls.</td><td>Checked against the bundle and the principal directory.</td></tr>
+<tr><th scope="row">Change at run time</th><td>Rebuild the app.</td><td>Offer a newer bundle to the holder; see <a href="#production/updates">Update active policy</a>.</td></tr>
+</tbody></table>
+<p>A bundle carries a version, an issue time, a soft and a hard expiry, its layers and a risk tier per route. After soft expiry, routes with the default <code>RiskTier.HIGH</code> are refused with <code>bundle_stale_high_risk</code> while <code>LOW</code> routes keep working; after hard expiry everything that needs the bundle is refused. The holder accepts only a correctly signed bundle with a higher version, refuses a rollback, and refuses a bundle that grants more than the active one unless a relaxation approval signed by a separate key comes with it.</p>
+
+<h2 id="principals">Principals and tenants</h2>
+<p>Each run carries a <code>PrincipalContext</code>: who is asking and on whose behalf the agent acts.</p>
+<table><thead><tr><th scope="col">Field</th><th scope="col">Who it is</th><th scope="col">Example</th></tr></thead><tbody>
+<tr><th scope="row"><code>requester</code></th><td>The authenticated user or system that made the request.</td><td><code>PrincipalRef("user", "u-42")</code></td></tr>
+<tr><th scope="row"><code>actor</code></th><td>The agent acting on the request.</td><td><code>PrincipalRef("agent", "assistant")</code></td></tr>
+<tr><th scope="row"><code>service</code></th><td>The service that runs the agent.</td><td><code>PrincipalRef("service", "support-api")</code></td></tr>
+<tr><th scope="row"><code>tenant_id</code></th><td>The tenant whose grants apply.</td><td><code>"workspace-7"</code></td></tr>
+</tbody></table>
+<p>Build it from your authenticated request, never from model output. A per-tenant directory such as <code>StaticDirectory(tenants=...)</code> answers grants for one tenant at a time plus any held under <code>SHARED_TENANT</code>. When an agent hands work to another, <code>ctx.delegate</code> adds the delegate to the chain and the child can do no more than its parent. <a href="#production/principals">Resolve identity and grants per request</a> shows the code.</p>
+
+<h2 id="guardrails">Guardrails and policy</h2>
+<p>Guardrail checks look at content at a stage: input, retrieval, tool input, tool output or output. The <code>guardrail</code> block runs them and returns <code>allow</code>, <code>revise</code>, <code>review</code> or <code>block</code>. A profile's <code>guardrail.baseline</code> of deterministic checks is also enforced for every tool call, which is then refused with <code>guardrail_refused:&lt;check_id&gt;</code>. A <code>GuardrailVerifier</code> turns guardrail findings into a release dimension, so a blocking finding blocks release. <a href="#blocks/guardrail">The guardrail block</a> lists the checks.</p>

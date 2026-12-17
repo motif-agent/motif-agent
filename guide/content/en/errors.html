@@ -1,0 +1,96 @@
+<p class="lead">Every exception Motif raises says where it came from and why. This page lists them by what the caller should do next: change the code, change the configuration, try again, or check what already happened.</p>
+
+<h2 id="message">Read an error message</h2>
+<p>Messages have the form <code>path: subject: reason</code>. The path is the source file under <code>motif/agent/</code> or <code>motif/packs/</code> that raised the error, the subject is the argument, name or operation it is about, and the reason says what is wrong with it. When one check wraps another, the inner message follows the outer subject.</p>
+<pre class="code" data-language="txt" tabindex="0"><code>motif.agent.sdk.errors.SdkError: app/pack.py: shipping: tool: sdk/naming.py: action: &#x27;quote&#x27; is not an approved verb</code></pre>
+<table><thead><tr><th scope="col">Part</th><th scope="col">In this message</th></tr></thead><tbody>
+<tr><th scope="row">Exception type</th><td><code>SdkError</code>: the code used the API in a way it does not accept. Fix the code; a retry fails the same way.</td></tr>
+<tr><th scope="row">Where</th><td><code>app/pack.py</code>, for the pack <code>shipping</code>, while registering a tool.</td></tr>
+<tr><th scope="row">Inner check</th><td><code>sdk/naming.py</code> refused the action part of the tool name.</td></tr>
+<tr><th scope="row">Parameter</th><td>The tool name's action, <code>quote</code>. Tool names in a pack are <code>&lt;subject&gt;.&lt;verb&gt;</code>; <a href="#extensions/packs">Write a pack</a> lists the rules.</td></tr>
+</tbody></table>
+<p>A denial or a withheld result is not always an exception. <code>ctx.release</code> returns a <code>ReleaseResult</code> with a decision and a reason, and a managed call raises <code>MediationDenied</code> with a reason code. <a href="#troubleshooting">Troubleshoot a run</a> lists those codes.</p>
+
+<h2 id="fix-code">Errors to fix in code</h2>
+<p>These are raised the same way every time for the same input. Do not retry them.</p>
+<table><thead><tr><th scope="col">Exception</th><th scope="col">Raised when</th><th scope="col">What to change</th></tr></thead><tbody>
+<tr><th scope="row"><code>SdkError</code></th><td>An invalid or duplicate registration, an unknown agent, dimension or verifier, a sync call inside a running event loop, or a nested <code>App</code> run.</td><td>Read the subject in the message and correct that argument or call.</td></tr>
+<tr><th scope="row"><code>VerifierSignatureError</code></th><td>A function passed to <code>@verifier</code> or <code>@app.check</code> does not have a shape the decorator accepts.</td><td>Use <code>(candidate, evidence)</code> for <code>@app.check</code>, or <code>(subject, evidence)</code> on snapshots for <code>@verifier</code>.</td></tr>
+<tr><th scope="row"><code>BlockInvalid</code> and subclasses such as <code>AnswerInvalid</code>, <code>ExtractionInvalid</code>, <code>SqlInvalid</code></th><td>A standard block got arguments it cannot use, or the model's answer stayed invalid for every attempt.</td><td>For an argument, correct it. For a model answer, read the reason, then raise <code>attempts=</code> or change the prompt or model.</td></tr>
+<tr><th scope="row"><code>VerificationFailed</code></th><td>A <code>@block(grants=[...])</code> result did not pass a dimension the block promises.</td><td>Read <code>dimension</code>, <code>verdict</code> and <code>reason_codes</code>; fix the block or what it is given.</td></tr>
+<tr><th scope="row"><code>RunNotActive</code></th><td>A context is used after its run ended.</td><td>Make calls only inside <code>runtime.run</code> or while the agent runs. Do not keep a <code>Context</code> after <code>arun</code> returns.</td></tr>
+<tr><th scope="row"><code>UnreleasedReturn</code></th><td>The runtime has <code>require_released_returns=True</code> and an agent returned a value that a <code>ctx.release</code> of this run did not release.</td><td>Return the <code>ReleaseResult</code>, or release the value before returning it.</td></tr>
+<tr><th scope="row"><code>StreamClosed</code></th><td><code>feed</code> or <code>finish</code> is called on a <code>VerifiedStream</code> that already finished.</td><td>Create a new stream for each response.</td></tr>
+<tr><th scope="row"><code>AuditAsyncRequired</code></th><td>A synchronous path tries to write to an asynchronous audit sink.</td><td>Use the async APIs (<code>arun</code>, <code>acheck</code>) with an async sink, or use a synchronous sink.</td></tr>
+</tbody></table>
+
+<h2 id="fix-configuration">Errors to fix in configuration</h2>
+<p>These are raised while the app or runtime is built, or on the first run, so a misconfigured service fails before it serves a request.</p>
+<table><thead><tr><th scope="col">Exception</th><th scope="col">Raised when</th><th scope="col">What to change</th></tr></thead><tbody>
+<tr><th scope="row"><code>SecurityConfigurationError</code></th><td>Settings conflict, for example static policy layers together with a policy holder, or a SECURE runtime without a principal directory.</td><td>The message names the setting. <a href="#configuration">Runtime settings</a> lists what each posture needs.</td></tr>
+<tr><th scope="row"><code>PostureRefused</code></th><td><code>App.secure</code> is missing a policy, principals, keys, audit or journal, or is given <code>mode="report"</code>.</td><td>Supply the named input. <a href="#production">Configure a production runtime</a> builds a complete SECURE app.</td></tr>
+<tr><th scope="row"><code>EffectKeyRequired</code></th><td>A tool in a SECURE app has no effect key.</td><td>Give the tool <code>key=</code>, or choose <code>key_scope="explicit"</code> or <code>"call"</code>. See <a href="#effects/identity">effect keys</a>.</td></tr>
+<tr><th scope="row"><code>BundleRejected</code></th><td>The policy holder refuses an offered bundle. <code>reason</code> is one of <code>malformed</code>, <code>forged</code>, <code>expired</code>, <code>revoked</code>, <code>wrong_bundle</code>, <code>rollback</code>, <code>relaxation_not_approved</code>, <code>state_unavailable</code> or <code>invalid_policy</code> (a runtime has no verifier for a required dimension). The active bundle stays in place.</td><td>Correct what <code>reason</code> and <code>detail</code> name, then offer a bundle signed with a higher version. A bundle that grants more than its predecessor also needs a relaxation approval.</td></tr>
+<tr><th scope="row"><code>ReleaseHistoryFull</code></th><td>One run or agent call decided more distinct values with <code>ctx.release</code> than <code>max_release_records</code> (65,536 by default).</td><td>Split the work into several runs, or raise <code>RuntimeLimits.max_release_records</code>.</td></tr>
+<tr><th scope="row"><code>ModuleNotFoundError</code> naming an extra</th><td>An integration or pack needs a package that is not installed.</td><td>Run the <code>pip install 'motif-agent[...]'</code> command in the message.</td></tr>
+</tbody></table>
+<p>Set <code>MOTIF_ENV=production</code> in deployments. Development constructors then raise instead of starting a runtime without enforced policy.</p>
+
+<h2 id="retry">Errors you can retry</h2>
+<table><thead><tr><th scope="col">Exception</th><th scope="col">Raised when</th><th scope="col">When to retry</th></tr></thead><tbody>
+<tr><th scope="row"><code>RunCapacityExceeded</code></th><td>The runtime already holds <code>max_open_runs</code> active or <code>max_suspended_runs</code> suspended runs.</td><td>After a run finishes. If it is frequent, raise the limit in <a href="#configuration/capacity">runtime capacity</a>.</td></tr>
+<tr><th scope="row"><code>RunIdActive</code></th><td>Another run with the same ID is active or suspended.</td><td>Use a new run ID for independent work. Keep the effect ID if it is the same business operation.</td></tr>
+<tr><th scope="row"><code>RuntimeClosed</code></th><td>The runtime is draining or closed.</td><td>On another instance that is ready.</td></tr>
+<tr><th scope="row"><code>MediationDenied</code> with <code>permit_*</code>, <code>dispatch_deadline_passed</code> or <code>*_capacity_*</code></th><td>The single-use permit for the call expired or no longer matched, or too many permits were outstanding.</td><td>Make the call again. Other reasons are authorization decisions and do not change on retry.</td></tr>
+</tbody></table>
+
+<h2 id="effects">Errors after a tool may have run</h2>
+<p>When a tool call fails, the question is whether the outside system changed. Effect errors carry the answer.</p>
+<table><thead><tr><th scope="col">Attribute</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><th scope="row"><code>effect_id</code></th><td>The business key the journal recorded the call under.</td></tr>
+<tr><th scope="row"><code>state</code></th><td>The journal state, such as <code>failed</code>, <code>unknown</code> or <code>confirmed</code>.</td></tr>
+<tr><th scope="row"><code>certainty</code></th><td><code>not_executed</code>, <code>in_progress</code>, <code>failed</code>, <code>confirmed</code> or <code>unknown</code>.</td></tr>
+<tr><th scope="row"><code>retry_safe</code></th><td><code>True</code> only for <code>not_executed</code> and <code>failed</code>: the outside system did not change.</td></tr>
+</tbody></table>
+<p><code>motif.agent.sdk.effect_fields(error)</code> returns these four fields as a dictionary for logs and HTTP responses, or <code>None</code> for an error that is not about an effect.</p>
+<table><thead><tr><th scope="col">Exception</th><th scope="col">Raised when</th><th scope="col">What to do</th></tr></thead><tbody>
+<tr><th scope="row"><code>ToolOutcomeUnconfirmed</code></th><td>A registered tool ended in a state other than <code>confirmed</code>.</td><td>If <code>retry_safe</code>, retry with <code>ctx.retry</code> and the same effect ID. Otherwise reconcile with the outside system; <code>unknown</code> needs a lookup or a person.</td></tr>
+<tr><th scope="row"><code>EffectIdConflict</code></th><td>A registered tool was called with an effect ID the journal already holds, or a retry was refused.</td><td>Read <code>state</code>. A <code>confirmed</code> effect already happened; do not issue it again.</td></tr>
+<tr><th scope="row"><code>EffectRecordExists</code></th><td><code>ctx.call</code> was given an effect ID the journal already holds.</td><td>Use <code>ctx.retry</code> for the same operation, or a new effect ID for a new one.</td></tr>
+<tr><th scope="row"><code>RetryNotSafe</code></th><td><code>ctx.retry</code> found no record, a different route or payload, or a state that is not safe to retry.</td><td>Retry only <code>failed</code>, or <code>unknown</code> with an idempotency key, with the original payload.</td></tr>
+<tr><th scope="row"><code>JournalUnavailable</code></th><td>The journal could not be read or written.</td><td>Check storage. Its <code>retry_safe</code> is <code>True</code> only when the call had not been dispatched.</td></tr>
+<tr><th scope="row"><code>AuditWriteFailed</code></th><td>A fail-closed audit sink did not record an event. SECURE sinks are fail-closed.</td><td>Check sink storage. If a tool was involved, read its journal state before retrying.</td></tr>
+</tbody></table>
+<p>The FastAPI integration maps these errors to HTTP 409, 502 and 503. <a href="#troubleshooting/http">Interpret FastAPI effect errors</a> lists each response, and <a href="#effects/recovery">Recover an uncertain effect</a> shows the recovery code.</p>
+
+<h2 id="hierarchy">Exception classes</h2>
+<p>Catch <code>SdkError</code> for errors raised by the SDK layer. Errors raised by the core and storage layers, such as <code>MediationDenied</code>, <code>JournalUnavailable</code> and <code>PersistenceError</code>, do not derive from it.</p>
+<pre class="code" data-language="txt" tabindex="0"><code>SdkError
+├── SecurityConfigurationError
+│   ├── PostureRefused
+│   └── EffectKeyRequired
+├── EffectError
+│   ├── EffectIdConflict          (also IllegalTransition)
+│   └── ToolOutcomeUnconfirmed
+├── RunIdActive, RunCapacityExceeded, RuntimeClosed, RunNotActive, ReleaseHistoryFull
+├── AuditWriteFailed              (also AuditUnavailable)
+├── AuditAsyncRequired
+├── VerificationFailed, VerifierSignatureError, UnreleasedReturn
+├── StreamError
+│   ├── StreamAborted
+│   └── StreamClosed
+├── BackendError
+│   └── UnknownAgent, UnknownRun, RunConflict, RunNotFinished, UnsupportedOperation
+└── BlockInvalid
+    └── AnswerInvalid, ExtractionInvalid, SqlInvalid, ... (one per block)
+
+MediationDenied
+└── DeniedBeforeDispatch
+IllegalTransition
+├── EffectAlreadyRecorded
+└── EffectRecordExists
+JournalUnavailable, RetryNotSafe, DefinitelyNotExecuted
+BundleRejected
+└── RevocationNotDurable
+PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
+<p>The command line turns any of these into a message and an exit code; see <a href="#cli/exit">exit codes</a>.</p>

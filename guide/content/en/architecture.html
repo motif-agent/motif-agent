@@ -11,8 +11,40 @@
 </tbody></table>
 <p>Integrations connect the SDK to provider clients, web frameworks and storage. Extensions run with the privileges of the host application.</p>
 
+<h2 id="packages">Package layers</h2>
+<p>The code under <code>motif.agent</code> is split into layers. A layer imports only from layers below it, and <code>scripts/check_boundary.py</code> fails CI otherwise, so a change in an upper layer cannot change the behavior of a lower one.</p>
+<table><thead><tr><th scope="col">Layer</th><th scope="col">Packages</th><th scope="col">What it holds</th></tr></thead><tbody>
+<tr><th scope="row">0</th><td><code>core</code></td><td>Mediation kernel, policy, assurance and release gate, effect journal and state machine, audit events, signing. Standard library only, with no file or network I/O.</td></tr>
+<tr><th scope="row">1</th><td><code>contracts</code>, <code>sdk</code></td><td>Value contracts shared by packs, and the runtime: <code>Runtime</code>, <code>Context</code>, decorators, <code>OutputGate</code>, streaming, backends.</td></tr>
+<tr><th scope="row">2</th><td><code>blocks</code>, <code>bridge</code>, <code>ext</code></td><td>Standard blocks, SDK and HTTP bridges, storage, audit sinks, trust tools and framework integrations.</td></tr>
+<tr><th scope="row">3</th><td><code>devtools</code>, <code>recipes</code></td><td>Manifests and development tooling; recipes that combine blocks.</td></tr>
+<tr><th scope="row">4</th><td><code>app</code></td><td><code>App</code>, <code>Module</code>, <code>Pack</code>: the composition API most applications use.</td></tr>
+<tr><th scope="row">5</th><td><code>cli</code></td><td>The <code>motif-agent</code> command.</td></tr>
+</tbody></table>
+<p>Packs under <code>motif.packs</code> sit above all of these and import the core only through <code>contracts</code>, <code>sdk</code>, <code>blocks</code>, <code>bridge</code> and <code>Pack</code>. The core never imports a pack. Which modules are a supported contract is a separate question, answered by the stability tiers in <a href="https://github.com/motif-agent/motif-agent/blob/main/docs/api-stability.md">API stability</a>.</p>
+
 <h2 id="flow">Follow a run</h2>
 %%DIAGRAM:run_lifecycle%%
+<h2 id="run-states">Run states</h2>
+<p>Each run moves through a small set of phases. The phase decides whether calls are accepted and whether the run ID can be used again.</p>
+<table><thead><tr><th scope="col">Phase</th><th scope="col">Meaning</th><th scope="col">For the caller</th></tr></thead><tbody>
+<tr><th scope="row">active</th><td>The run accepts calls and releases.</td><td>Use the context.</td></tr>
+<tr><th scope="row">closing</th><td>The run's body has returned. Leased work gets <code>closing_seconds</code> to finish, then the end is recorded.</td><td>New calls are refused with <code>RunNotActive</code>.</td></tr>
+<tr><th scope="row">closed</th><td>The end was recorded as <code>run.completed</code> or <code>run.failed</code>. The run ID is free.</td><td>Nothing.</td></tr>
+<tr><th scope="row">suspended</th><td>The audit sink could not record the run's end, so Motif cannot prove what the run did.</td><td>The ID is held and reusing it raises <code>RunIdActive</code>. <code>runtime.suspended_runs()</code> lists such IDs; after review, <code>runtime.abandon_suspended(run_id)</code> frees one.</td></tr>
+<tr><th scope="row">recovery</th><td>A suspended run is being resumed by a backend.</td><td>Calls are refused until it is active again.</td></tr>
+</tbody></table>
+<p>Suspended runs count against <code>max_suspended_runs</code>, so an audit outage that lasts shows up as <code>RunCapacityExceeded</code> instead of runs whose record is lost.</p>
+
+<h2 id="context-state">What contexts share</h2>
+<p>Agents, blocks and delegated calls each receive a context derived from the caller's. A derived context shares some state with its parent and gets its own copy of the rest.</p>
+<table><thead><tr><th scope="col">Shared across</th><th scope="col">State</th><th scope="col">Consequence</th></tr></thead><tbody>
+<tr><th scope="row">The whole run</th><td>Run identity, principal, lifecycle, the effects the run reached, the results the run decided, delegation depth and count, its audit trail.</td><td>A child agent's tool call counts toward the run's effects, and its releases toward the run's record. Ending the run ends every derived context.</td></tr>
+<tr><th scope="row">One agent invocation</th><td>Verification receipts and the results that invocation decided.</td><td>A receipt from a block inside an agent is used by that agent's <code>ctx.release</code>. A called agent starts with its own receipts.</td></tr>
+<tr><th scope="row">One scope</th><td>The current agent and block, the operation being run, and the declared call scopes.</td><td>A block's call scope narrows only the calls made inside it; the caller's scope is unchanged after it returns.</td></tr>
+</tbody></table>
+<p>Do not keep a context after its run ends; every call on it is refused with <code>RunNotActive</code> or <code>run_not_open</code>.</p>
+
 <h2 id="layers">Policy layers</h2>
 <p>A <strong>contract</strong> is the combination of declared routes and scopes, the policy that decides what is allowed, and the verification requirements for release. Operation checks and output requirements address different risks. A release decision does not reverse an authorized write.</p>
 <p>In SECURE posture you can deliver policy as a signed bundle. The application supplies identity, trusted keys, adapters, verifiers and durable storage according to its deployment.</p>

@@ -141,6 +141,14 @@ def test_running_names_every_untrusted_record_at_once(tmp_path: Path) -> None:
     assert message.count("not a run record") == 2
 
 
+def test_running_skips_files_no_record_key_could_name(tmp_path: Path) -> None:
+    store = FileRunStore(tmp_path)
+    store.save(record_of("run-1"))
+    (tmp_path / ".editor-backup.json").write_text("{}", "utf-8")
+    (tmp_path / "notes copy.json").write_text("{}", "utf-8")
+    assert store.running() == ("run-1",)
+
+
 def test_an_edited_record_fails_its_digest(tmp_path: Path) -> None:
     store = FileRunStore(tmp_path)
     store.save(record_of("run-1"))

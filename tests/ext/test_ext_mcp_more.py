@@ -386,3 +386,38 @@ async def test_references_inside_the_schema_are_followed_and_broken_ones_stop_th
         await tool.call(n=1)
     assert session.calls == [("search", {"q": "hello"})]
     assert fetched == []
+
+
+async def test_a_failed_load_keeps_the_tools_and_fingerprints_it_had() -> None:
+    first = {"type": "object", "properties": {"a": {}}}
+    session = FakeSession([[Listed("t", first), Listed("u", first)]])
+    toolset = await mcp_toolset(session, "demo", {"t": None, "u": None})
+    loaded = toolset.tools
+    changed = {"type": "object", "properties": {"b": {}}}
+    session.pages = [[Listed("t", changed), Listed("u", {"type": "string"})]]
+    with pytest.raises(ValueError, match="u: input schema must be an object"):
+        await toolset.load()
+    assert toolset.tools == loaded
+    assert await toolset.refresh() == ("t", "u")
+
+
+async def test_a_call_that_wakes_after_its_session_ended_waits_for_the_next_one() -> None:
+    @asynccontextmanager
+    async def opener() -> AsyncIterator[Any]:
+        yield FakeSession()
+
+    connection = McpConnection(opener, connect_timeout_seconds=5)
+    ended, following = FakeSession(), FakeSession()
+    waiting = asyncio.create_task(connection.call_tool("add", {"a": 1}))
+    await asyncio.sleep(0)
+    connection._session = ended
+    connection._ready.set()
+    connection._ready.clear()
+    connection._session = None
+    await asyncio.sleep(0)
+    connection._session = following
+    connection._ready.set()
+    async with asyncio.timeout(5):
+        await waiting
+    assert ended.calls == []
+    assert following.calls == [("add", {"a": 1})]

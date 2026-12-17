@@ -151,6 +151,7 @@ class PostgresEffectJournal:
         self._renewer: threading.Thread | None = None
         self._renewal_stop = threading.Event()
         self._connection: psycopg.Connection[Any] | None = None
+        self._closed = False
         self._held: set[str] = set()
         self._held_lock = threading.Lock()
         self._call_ids: dict[str, set[str]] = {}
@@ -377,6 +378,7 @@ class PostgresEffectJournal:
         if renewer is not None and renewer is not threading.current_thread():
             renewer.join()
         with self._lock:
+            self._closed = True
             self._discard()
 
     def _keep_leases_renewed(self) -> None:
@@ -460,6 +462,8 @@ class PostgresEffectJournal:
             yield cursor
 
     def _connected(self) -> "psycopg.Connection[Any]":
+        if self._closed:
+            raise JournalUnavailable(f"{MODULE}: journal: closed; open a new one")
         if self._connection is None or self._connection.closed:
             connection = psycopg.connect(
                 self._dsn, autocommit=True, connect_timeout=self._connect_timeout_seconds

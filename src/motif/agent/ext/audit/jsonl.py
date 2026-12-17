@@ -5,6 +5,7 @@ from pathlib import Path
 
 from motif.agent.core.audit import (
     AuditEvent,
+    AuditRecordInvalid,
     AuditUnavailable,
     audit_event_from_record,
     audit_record,
@@ -111,7 +112,14 @@ def read_audit_log(path: str | Path, *, max_bytes: int = DEFAULT_MAX_LOG_BYTES) 
 
 
 def events_for_run(path: str | Path, run_id: str) -> tuple[AuditEvent, ...]:
-    return tuple(event for event in read_audit_log(path).events if event.run_id == run_id)
+    """A run's events; a line that is not an audit record refuses the read, a torn tail does not."""
+    log = read_audit_log(path)
+    if log.invalid_lines:
+        raise AuditRecordInvalid(
+            f"{MODULE}: events_for_run: {path}: lines {list(log.invalid_lines)} are not "
+            "audit records; read_audit_log lists the events that are"
+        )
+    return tuple(event for event in log.events if event.run_id == run_id)
 
 
 __all__ = ["AuditLogRead", "JsonlAuditSink", "events_for_run", "read_audit_log"]

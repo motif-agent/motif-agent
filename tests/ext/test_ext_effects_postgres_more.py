@@ -209,6 +209,16 @@ def test_statements_wait_as_long_as_locks_unless_given_their_own_timeout(
     ]
 
 
+def test_a_closed_journal_does_not_connect_again(database: FakeDatabase) -> None:
+    with opened() as journal:
+        journal.state_of("e1")
+    journal.close()
+    with pytest.raises(JournalUnavailable, match="journal: closed"):
+        journal.state_of("e1")
+    assert len(database.connections) == 1
+    assert database.connections[0].closed is True
+
+
 def test_create_schema_runs_the_ddl_with_autocommit(database: FakeDatabase) -> None:
     create_schema("postgresql://fake")
     assert database.connects == [{"dsn": "postgresql://fake", "autocommit": True}]

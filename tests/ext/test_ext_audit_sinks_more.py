@@ -125,11 +125,14 @@ def test_jsonl_append_after_torn_tail_starts_a_new_line(tmp_path: Path) -> None:
     torn = read_audit_log(path)
     assert torn.torn_tail is True
     assert [e.event_id for e in torn.events] == ["e1"]
+    assert [e.event_id for e in events_for_run(path, "run")] == ["e1"]
     sink.append(event(2))
     after = read_audit_log(path)
     assert after.torn_tail is False
     assert after.invalid_lines == (2,)
     assert [e.event_id for e in after.events] == ["e1", "e2"]
+    with pytest.raises(AuditRecordInvalid, match=r"events_for_run: .*lines \[2\] are not audit"):
+        events_for_run(path, "run")
 
 
 def test_jsonl_reader_accepts_a_complete_unterminated_tail_and_flags_non_objects(

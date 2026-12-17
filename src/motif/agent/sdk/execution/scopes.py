@@ -5,6 +5,7 @@ from types import MappingProxyType
 from motif.agent.core.assurance.receipt import Receipt
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
 from motif.agent.core.digest import digest_of_bytes
+from motif.agent.core.effects.ids import EffectIds
 from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.runs.run_identity import RunIdentity
 from motif.agent.sdk.errors import SdkError
@@ -124,6 +125,7 @@ class RunScope:
         self.entry: str | None = None
         self.audit = RunAudit()
         self.lifecycle = RunLifecycle(identity.external.external_id)
+        self.effect_ids: dict[str, EffectIds] = {}
         self.releases = ReleaseLedger(max_release_records)
         self.delegations = Delegations()
         self.effects_reached: set[str] = set()

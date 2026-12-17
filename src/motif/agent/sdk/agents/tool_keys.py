@@ -13,7 +13,6 @@ from motif.agent.core.effects.ids import (
     call_effect_prefix,
     effect_id_part,
 )
-from motif.agent.core.effects.registry import effect_ids_for
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution._internals import run_scope_of, runtime_of
@@ -140,7 +139,7 @@ def tool_effect_id(  # noqa: MOT104 -- KeyScope is a public Literal that mypy ch
     if tool_key.source is None:
         if runtime_of(ctx).effect_keys_required:
             raise EffectKeyRequired(unkeyed_message(f"{module}: tool", [label]))
-        return next(effect_ids_for(ctx, label))
+        return next(ctx.effect_ids(label))
     bound = registered._signature.bind(*args, **kwargs)
     bound.apply_defaults()
     value = _key_value(module, label, _key_of(module, label, tool_key, dict(bound.arguments)))

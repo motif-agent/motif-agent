@@ -29,7 +29,7 @@ from motif.agent.core.assurance.release import (
 from motif.agent.core.audit import AuditEventType
 from motif.agent.core.digest import Snapshot, exact_json, snapshot_of
 from motif.agent.core.effects.errors import RetryNotSafe
-from motif.agent.core.effects.ids import RESERVED_EFFECT_PREFIXES, GeneratedEffectId
+from motif.agent.core.effects.ids import RESERVED_EFFECT_PREFIXES, EffectIds, GeneratedEffectId
 from motif.agent.core.effects.outcome import EffectOutcome
 from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.kernel import (
@@ -231,13 +231,14 @@ class Context:
             return self._invocation.releases.last
         return self._run.releases.last
 
-    @property
-    def effect_id_scope(self) -> object:
-        return self._run.lifecycle
-
-    @property
-    def effect_run_key(self) -> str | None:
-        return self._run.identity.key if self._runtime.effect_journal_volatile else None
+    def effect_ids(self, label: str) -> EffectIds:
+        """The effect id sequence of ``label`` in this run; every context of the run shares it."""
+        sequences = self._run.effect_ids
+        found = sequences.get(label)
+        if found is None:
+            run_key = self._run.identity.key if self._runtime.effect_journal_volatile else None
+            found = sequences.setdefault(label, EffectIds(self.run_id, label, run_key=run_key))
+        return found
 
     @property
     def principal(self) -> PrincipalContext:

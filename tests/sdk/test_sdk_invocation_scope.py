@@ -5,7 +5,6 @@ from typing import Any
 import pytest
 
 from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.core.effects.registry import effect_ids_for
 from motif.agent.sdk import (
     MODEL_ACTION,
     Context,
@@ -197,11 +196,11 @@ async def test_effect_id_sequences_are_shared_by_the_agents_of_one_run() -> None
 
     @agent
     async def first(ctx: Context) -> None:
-        issued[ctx.run_id].append(next(effect_ids_for(ctx, "add")))
+        issued[ctx.run_id].append(next(ctx.effect_ids("add")))
 
     @agent
     async def second(ctx: Context) -> None:
-        issued[ctx.run_id].append(next(effect_ids_for(ctx, "add")))
+        issued[ctx.run_id].append(next(ctx.effect_ids("add")))
 
     runtime = Runtime.development(agents=[first, second])
     async with runtime.run("run-1") as ctx:
@@ -214,3 +213,25 @@ async def test_effect_id_sequences_are_shared_by_the_agents_of_one_run() -> None
         "run-1": ["c:=run-1:add:1", "c:=run-1:add:2"],
         "run-2": ["c:=run-2:add:1"],
     }
+
+
+async def test_a_delegated_run_starts_its_own_effect_id_sequence() -> None:
+    issued: list[str] = []
+
+    @agent
+    async def child(ctx: Context) -> str:
+        issued.append(next(ctx.effect_ids("add")))
+        return ctx.run_id
+
+    @agent(delegates_to=[child])
+    async def parent(ctx: Context) -> str:
+        issued.append(next(ctx.effect_ids("add")))
+        child_run: str = await ctx.delegate(child)
+        issued.append(next(ctx.effect_ids("add")))
+        return child_run
+
+    runtime = Runtime.development(agents=[child, parent])
+    async with runtime.run("run-1") as ctx:
+        child_run = await parent(ctx)
+    assert child_run == "run-1~child.1"
+    assert issued == ["c:=run-1:add:1", "c:=run-1~child.1:add:1", "c:=run-1:add:2"]

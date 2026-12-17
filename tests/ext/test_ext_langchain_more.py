@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from block_fakes import running
 from motif.agent.core.digest import UnverifiableValue
 from motif.agent.core.effects.errors import DefinitelyNotExecuted
+from motif.agent.core.effects.ids import EffectIds
 from motif.agent.core.effects.outcome import EffectOutcome
 from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.kernel import MODEL_ACTION, Operation, OperationKind
@@ -52,6 +53,10 @@ class Context:
         self.outcome = outcome
         self.invocations: list[tuple[OperationKind, str, str, Any]] = []
         self.calls: list[tuple[str, str, Any, str]] = []
+        self.sequences: dict[str, EffectIds] = {}
+
+    def effect_ids(self, label: str) -> EffectIds:
+        return self.sequences.setdefault(label, EffectIds(self.run_id, label))
 
     async def invoke(self, kind: OperationKind, resource: str, action: str, value: Any) -> Any:
         self.invocations.append((kind, resource, action, value))

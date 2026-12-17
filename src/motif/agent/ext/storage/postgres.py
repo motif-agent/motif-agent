@@ -14,10 +14,9 @@ from motif.agent.core.effects.errors import (
     JournalUnavailable,
 )
 from motif.agent.core.effects.ids import GENERATION_SEPARATOR, call_run_key, generation_id
-from motif.agent.core.effects.journal import EffectMeta
+from motif.agent.core.effects.journal import EffectMeta, require_legal_transition
 from motif.agent.core.effects.state import (
     DISCARDABLE_CALL_STATES,
-    LEGAL_TRANSITIONS,
     UNFINISHED_STATES,
     EffectState,
     RecoveryMode,
@@ -205,10 +204,7 @@ class PostgresEffectJournal:
             if row is None:
                 raise KeyError(effect_id)
             current, steps, holder, leased = _stored_state(row[0]), int(row[1]), row[2], row[3]
-            if state not in LEGAL_TRANSITIONS[current]:
-                raise IllegalTransition(
-                    f"{MODULE}: effect: '{effect_id}' cannot go from {current} to {state}"
-                )
+            require_legal_transition(MODULE, effect_id, current, state)
             if holder not in (None, self._owner_id) and leased:
                 raise IllegalTransition(
                     f"{MODULE}: effect: '{effect_id}' is held by {holder} until its lease ends"

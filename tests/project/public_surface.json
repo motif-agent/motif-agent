@@ -1811,6 +1811,12 @@
   "owner_pid_of": [
    "journal:positional_or_keyword"
   ],
+  "require_legal_transition": [
+   "module:positional_or_keyword",
+   "effect_id:positional_or_keyword",
+   "current:positional_or_keyword",
+   "state:positional_or_keyword"
+  ],
   "settlement_check": [
    "journal:positional_or_keyword"
   ]

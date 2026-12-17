@@ -101,7 +101,9 @@ class ManagedEffect:
     async def stalled(self) -> tuple[str, ...]:
         """Unfinished effects that no call in this process holds, such as a stopped process left."""
         unfinished = await self._access.read(self._journal.unfinished)
-        return tuple(effect_id for effect_id in unfinished if self._in_flight[effect_id] <= 0)
+        return tuple(
+            effect_id for effect_id in unfinished if self._in_flight.holders(effect_id) <= 0
+        )
 
     async def run(
         self, operation: Operation, payload: Snapshot, *, effect_id: str
@@ -112,14 +114,14 @@ class ManagedEffect:
             self._recovery.get(operation.route, RecoveryMode.NONE),
         )
         held = [effect_id]
-        self._in_flight[effect_id] += 1
+        self._in_flight.hold(effect_id)
         try:
             journal_id = await self._begin(effect_id, meta, held)
             await self._transitions.announce(journal_id, EffectState.INTENT_RECORDED, meta.route)
             outcome = await self._authorize_and_dispatch(operation, payload, journal_id)
         finally:
             for held_id in held:
-                self._release(held_id)
+                self._in_flight.release(held_id)
         return outcome if journal_id == effect_id else replace(outcome, effect_id=effect_id)
 
     async def retry(
@@ -151,11 +153,11 @@ class ManagedEffect:
                 "dispatch deadline; retry after it",
                 refusal=RetryRefusal.IN_FLIGHT,
             )
-        self._in_flight[effect_id] += 1
+        self._in_flight.hold(effect_id)
         try:
             return await self._authorize_and_dispatch(operation, payload, effect_id, prior=state)
         finally:
-            self._release(effect_id)
+            self._in_flight.release(effect_id)
 
     async def latest_slot(self, effect_id: str) -> EffectSlot:
         return await self._access.read(partial(effect_slot, self._journal, effect_id))
@@ -165,7 +167,7 @@ class ManagedEffect:
             raise ValueError(f"{MODULE}: resolve: target must be one of {RESOLUTION_TARGETS}")
         slot = await self.latest_slot(effect_id)
         journal_id = slot.journal_id
-        if slot.state is not EffectState.UNKNOWN or self._in_flight[journal_id] > 0:
+        if slot.state is not EffectState.UNKNOWN or self._in_flight.holders(journal_id) > 0:
             raise RetryNotSafe(
                 f"{MODULE}: effect: '{journal_id}' in state {slot.state} cannot be "
                 "resolved; only an unknown effect that is not being retried can",
@@ -210,7 +212,7 @@ class ManagedEffect:
         recovered: dict[str, EffectState] = {}
         hook_failures: list[Exception] = []
         for effect_id in await self._access.read(self._journal.unfinished):
-            if self._in_flight[effect_id] > 0:
+            if self._in_flight.holders(effect_id) > 0:
                 continue
             target = await self._access.read(partial(self._close_unfinished, effect_id))
             if target is None:
@@ -232,7 +234,7 @@ class ManagedEffect:
             return effect_id
         journal_id = await self._next_generation(effect_id, meta)
         held.append(journal_id)
-        self._in_flight[journal_id] += 1
+        self._in_flight.hold(journal_id)
         taken = await self._record_intent(effect_id, journal_id, meta)
         if taken is not None:
             raise EffectRecordExists(
@@ -283,7 +285,7 @@ class ManagedEffect:
 
     def _may_abandon(self, slot: EffectSlot, effect_id: str) -> bool:
         """Only an undispatched slot of a process-local journal that no other call holds."""
-        holders = self._in_flight[slot.journal_id] - (slot.journal_id == effect_id)
+        holders = self._in_flight.holders(slot.journal_id) - (slot.journal_id == effect_id)
         # Why: _in_flight counts only this process; in a shared journal another process may
         # hold the slot, so only a process-local journal may abandon it.
         return (
@@ -291,11 +293,6 @@ class ManagedEffect:
             and is_process_local(self._journal)
             and holders <= 0
         )
-
-    def _release(self, effect_id: str) -> None:
-        self._in_flight[effect_id] -= 1
-        if self._in_flight[effect_id] <= 0:
-            del self._in_flight[effect_id]
 
     async def _authorize_and_dispatch(
         self,

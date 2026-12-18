@@ -24,6 +24,11 @@ CHECK_FAILED = 4
 
 LIVE_NOT_READY = 5
 
+PACKS_HINT = (
+    "install the packs you use as extras of the core, "
+    "such as pip install 'motif-agent[ko,pdf]' or 'motif-agent[all]'"
+)
+
 
 def manifest_command(arguments: argparse.Namespace) -> int:
     with contextlib.redirect_stdout(sys.stderr):
@@ -73,7 +78,7 @@ def pack_list_command(arguments: argparse.Namespace) -> int:
         print(json.dumps(records, ensure_ascii=False, indent=2))
         return FAILURE if failed else 0
     if not records:
-        print("no packs installed")
+        print(f"no packs installed; {PACKS_HINT}")
     for record in records:
         line = f"{record['name']}  {record['target']}  ({record['distribution'] or 'unknown'})"
         if "group" in record:

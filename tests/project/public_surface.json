@@ -2339,19 +2339,11 @@
    ".NOT_APPLIED:member",
    ".UNCERTAIN:member"
   ],
-  "PRE_DISPATCH_STATES": "frozenset",
   "RecoveryMode": [
    "values:var_positional",
    ".IDEMPOTENT_KEY:member",
    ".NONE:member",
    ".STATUS_LOOKUP:member"
-  ],
-  "UNFINISHED_STATES": "frozenset",
-  "certainty_of": [
-   "history:positional_or_keyword"
-  ],
-  "certainty_of_state": [
-   "state:positional_or_keyword"
   ]
  },
  "motif.agent.kernel.evidence": {
@@ -2362,21 +2354,14 @@
    ".STALE:member",
    ".SUPERSEDED:member",
    ".UNREGISTERED:member"
-  ],
-  "EvidenceView": [
-   "args:var_positional",
-   "kwargs:var_keyword",
-   ".status_of:method(self:positional_or_keyword,digest:positional_or_keyword)"
   ]
  },
  "motif.agent.kernel.operation": {
   "Adapter": "GenericAlias",
-  "AsyncExecutionGuard": "GenericAlias",
   "DeniedBeforeDispatch": [
    "reason:positional_or_keyword",
    "detail:positional_or_keyword="
   ],
-  "ExecutionGuard": "GenericAlias",
   "ExecutionMode": [
    "values:var_positional",
    ".DELEGATED:member",
@@ -2416,25 +2401,14 @@
    ".STATE_WRITE:member",
    ".TOOL_CALL:member"
   ],
-  "PayloadGuard": "GenericAlias",
   "Route": "GenericAlias",
-  "Rule": "GenericAlias",
-  "discard_pending": [
-   "pending:positional_or_keyword"
-  ]
+  "Rule": "GenericAlias"
  },
  "motif.agent.kernel.permission": {
   "PermissionPolicy": [
    "args:var_positional",
    "kwargs:var_keyword",
    ".permits:method(self:positional_or_keyword,permission:positional_or_keyword)"
-  ],
-  "PermissionRule": [
-   "directory:positional_or_keyword",
-   "purposes:positional_or_keyword",
-   "policy:positional_or_keyword",
-   "allowed_delegations:positional_or_keyword=",
-   "delegation_proofs:keyword_only="
   ],
   "PrincipalDirectory": [
    "args:var_positional",
@@ -2457,25 +2431,16 @@
    ".permissions_of:method(self:positional_or_keyword,principal:positional_or_keyword)",
    ".tenant_scoped:property"
   ],
-  "isolates_tenants": [
-   "directory:positional_or_keyword"
-  ],
   "permissions_in_tenant": [
    "directory:positional_or_keyword",
    "principal:positional_or_keyword",
    "tenant_id:positional_or_keyword"
-  ],
-  "tenant_lookup": [
-   "directory:positional_or_keyword"
   ]
  },
  "motif.agent.kernel.permission_value": {
   "Permission": [
    "resource:positional_or_keyword",
    "action:positional_or_keyword"
-  ],
-  "permissions_to_json": [
-   "permissions:positional_or_keyword"
   ]
  },
  "motif.agent.kernel.policy.bundle": {
@@ -2526,10 +2491,6 @@
   "RouteRisk": [
    "route:positional_or_keyword",
    "tier:positional_or_keyword"
-  ],
-  "relaxes": [
-   "previous:positional_or_keyword",
-   "successor:positional_or_keyword"
   ]
  },
  "motif.agent.kernel.policy.view": {
@@ -2570,7 +2531,6 @@
    ".may_start_chain:method(self:positional_or_keyword,agent:positional_or_keyword)",
    ".permits:method(self:positional_or_keyword,parent:positional_or_keyword,child:positional_or_keyword)"
   ],
-  "DEFAULT_REPLAY_MAX_ENTRIES": "int",
   "DelegationError": "callable",
   "DelegationProofVerifier": [
    "issuers:positional_or_keyword",
@@ -2581,7 +2541,6 @@
    ".scope_of:method(self:positional_or_keyword,principal:positional_or_keyword)",
    ".violation:method(self:positional_or_keyword,principal:positional_or_keyword,run_id:positional_or_keyword=)"
   ],
-  "MAX_DELEGATION_DEPTH": "int",
   "PrincipalContext": [
    "requester:positional_or_keyword",
    "actor:positional_or_keyword",
@@ -2618,25 +2577,6 @@
   ],
   "TenantId": [
    "x:positional_only"
-  ],
-  "delegation_payload": [
-   "proof:positional_or_keyword"
-  ],
-  "delegation_violation": [
-   "principal:positional_or_keyword",
-   "allowed:positional_or_keyword="
-  ],
-  "principal_to_json": [
-   "principal:positional_or_keyword"
-  ],
-  "replay_entry_fits": [
-   "key:positional_or_keyword",
-   "run_id:positional_or_keyword"
-  ],
-  "require_tenant_id": [
-   "module:positional_or_keyword",
-   "field:positional_or_keyword",
-   "value:positional_or_keyword"
   ]
  },
  "motif.agent.kernel.receipts": {
@@ -2646,10 +2586,6 @@
    "detail:positional_or_keyword=",
    ".detail:str",
    ".target:str"
-  ],
-  "EMPTY_CONTEXT": "str",
-  "NoRevocations": [
-   ".is_revoked:method(self:positional_or_keyword,tag:positional_or_keyword)"
   ],
   "Receipt": [
    "subject_digest:positional_or_keyword",
@@ -2677,16 +2613,6 @@
   "ReceiptSetRefused": [
    "reason:positional_or_keyword"
   ],
-  "ReceiptState": [
-   "values:var_positional",
-   ".EVIDENCE_INVALID:member",
-   ".EXPIRED:member",
-   ".FORGED:member",
-   ".POLICY_MISMATCH:member",
-   ".REVOKED:member",
-   ".UNQUALIFIED:member",
-   ".VALID:member"
-  ],
   "SealedReceiptSet": [
    "run_id:positional_or_keyword",
    "subject_digest:positional_or_keyword",
@@ -2698,18 +2624,6 @@
    "tag:positional_or_keyword",
    ".receipt_tags:property"
   ],
-  "SealedSetState": [
-   "values:var_positional",
-   ".EXPIRED:member",
-   ".INCOMPLETE:member",
-   ".LEDGER_MISSING:member",
-   ".RUN_MISMATCH:member",
-   ".SIGNATURE_INVALID:member",
-   ".STALE:member",
-   ".SUBJECT_MISMATCH:member",
-   ".VALID:member"
-  ],
-  "UnqualifiedVerifier": "callable",
   "Verdict": [
    "values:var_positional",
    ".FAIL:member",
@@ -2729,43 +2643,9 @@
    "revisable:positional_or_keyword=",
    ".diagnostics:tuple",
    ".revisable:bool"
-  ],
-  "context_digest_of": [
-   "evidence:positional_or_keyword"
-  ],
-  "declared_evidence_use": [
-   "verifier:positional_or_keyword"
-  ],
-  "declared_independence": [
-   "verifier:positional_or_keyword"
-  ],
-  "declared_method": [
-   "verifier:positional_or_keyword"
-  ],
-  "diagnostic_record_key": [
-   "receipt_id:positional_or_keyword"
-  ],
-  "diagnostics_from_record": [
-   "value:positional_or_keyword"
-  ],
-  "diagnostics_record": [
-   "diagnostics:positional_or_keyword"
-  ],
-  "signed_receipt_bytes": [
-   "receipt:positional_or_keyword"
-  ],
-  "signed_set_bytes": [
-   "sealed:positional_or_keyword"
   ]
  },
  "motif.agent.kernel.signing": {
-  "FIXED_KEY_STATE": "str",
-  "HmacVerifier": [
-   "key:positional_or_keyword",
-   ".key_state:method(self:positional_or_keyword,tag:positional_or_keyword)",
-   ".symmetric:bool",
-   ".verify:method(self:positional_or_keyword,payload:positional_or_keyword,tag:positional_or_keyword)"
-  ],
   "SignatureVerifier": [
    "args:var_positional",
    "kwargs:var_keyword",
@@ -2775,32 +2655,6 @@
    "args:var_positional",
    "kwargs:var_keyword",
    ".sign:method(self:positional_or_keyword,payload:positional_or_keyword)"
-  ],
-  "hmac_matches": [
-   "key:positional_or_keyword",
-   "payload:positional_or_keyword",
-   "tag:positional_or_keyword"
-  ],
-  "hmac_tag": [
-   "key:positional_or_keyword",
-   "payload:positional_or_keyword"
-  ],
-  "is_symmetric": [
-   "verifier:positional_or_keyword"
-  ],
-  "key_state_of": [
-   "verifier:positional_or_keyword",
-   "tag:positional_or_keyword"
-  ],
-  "payload_signature_holds": [
-   "verifier:positional_or_keyword",
-   "payload:positional_or_keyword",
-   "tag:positional_or_keyword"
-  ],
-  "signature_holds": [
-   "verifier:positional_or_keyword",
-   "payload:positional_or_keyword",
-   "tag:positional_or_keyword"
   ]
  },
  "motif.agent.ports.audit": {
@@ -3942,7 +3796,6 @@
    "calls:keyword_only=",
    "settings:keyword_only="
   ],
-  "current_operation_id": [],
   "effect_fields": [
    "error:positional_or_keyword"
   ],
@@ -3995,7 +3848,6 @@
    ".retry_safe:property",
    ".state:NoneType"
   ],
-  "RETRY_SAFE_CERTAINTIES": "frozenset",
   "RunCapacityExceeded": "callable",
   "RunIdActive": "callable",
   "RuntimeClosed": "callable",
@@ -4053,11 +3905,8 @@
   ]
  },
  "motif.agent.sdk.security.config": {
-  "ENVIRONMENT_VARIABLE": "str",
   "EffectKeyRequired": "callable",
   "MIN_SIGNING_KEY_BYTES": "int",
-  "OUTBOUND_SOURCE_KINDS": "frozenset",
-  "PRODUCTION": "str",
   "Protection": [
    "values:var_positional",
    ".APPROVAL:member",
@@ -4186,50 +4035,16 @@
    ".symmetric_opt_out:property",
    ".uses_development_key:property"
   ],
-  "production_environment": [],
   "require_secure_posture": [
    "target:positional_or_keyword"
   ]
  },
  "motif.agent.sdk.security.release_basis": {
-  "RELEASE_POLICY_INVALID": "str",
   "ReleaseBasis": [
    "policy:positional_or_keyword",
    "denial:positional_or_keyword",
    "diagnostics:positional_or_keyword=",
    ".diagnostics:tuple"
-  ],
-  "unavailable_release_policy": []
- },
- "motif.agent.sdk.security.signing": {
-  "HmacSigner": [
-   "key:positional_or_keyword",
-   ".sign:method(self:positional_or_keyword,payload:positional_or_keyword)"
-  ],
-  "LabelIssuer": [
-   "issuer_id:positional_or_keyword",
-   "signer:positional_or_keyword",
-   "authority:positional_or_keyword",
-   ".declassify:method(self:positional_or_keyword,run_id:positional_or_keyword,declassifier_id:positional_or_keyword,input_label:positional_or_keyword,output:positional_or_keyword)",
-   ".label:method(self:positional_or_keyword,run_id:positional_or_keyword,value:positional_or_keyword,label:positional_or_keyword)"
-  ],
-  "ReceiptIssuer": [
-   "issuer_id:positional_or_keyword",
-   "signer:positional_or_keyword",
-   "ledger:positional_or_keyword",
-   "clock:positional_or_keyword",
-   "ttl:keyword_only",
-   "policy_version:keyword_only",
-   "qualified:keyword_only",
-   "diagnostic_records:keyword_only=",
-   "max_diagnostic_entries:keyword_only=",
-   "evidence_blind:keyword_only=",
-   ".diagnostics:property",
-   ".issue:method(self:positional_or_keyword,verifier:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword=,run_id:keyword_only=)",
-   ".recall_diagnostics:method(self:positional_or_keyword,receipt_id:positional_or_keyword)",
-   ".seal:method(self:positional_or_keyword,run_id:positional_or_keyword,subject_digest:positional_or_keyword,receipts:positional_or_keyword,ttl:keyword_only=)",
-   ".set_policy_version:method(self:positional_or_keyword,policy_version:positional_or_keyword)",
-   ".supersede:method(self:positional_or_keyword,run_id:positional_or_keyword,held:positional_or_keyword,newer:positional_or_keyword)"
   ]
  },
  "motif.agent.sdk.testing": {

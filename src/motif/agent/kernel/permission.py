@@ -196,12 +196,9 @@ class PermissionRule:
 
 __all__ = [
     "PermissionPolicy",
-    "PermissionRule",
     "PrincipalDirectory",
     "SHARED_TENANT",
     "ServicePurpose",
     "StaticDirectory",
-    "isolates_tenants",
     "permissions_in_tenant",
-    "tenant_lookup",
 ]

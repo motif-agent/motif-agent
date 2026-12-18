@@ -20,4 +20,6 @@ def permissions_to_json(permissions: Iterable[Permission]) -> list[list[str]]:
     return sorted([permission.resource, permission.action] for permission in permissions)
 
 
-__all__ = ["Permission", "permissions_to_json"]
+__all__ = [
+    "Permission",
+]

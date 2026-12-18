@@ -266,11 +266,8 @@ def label_signing(config: SecurityConfig) -> SigningPath:
 
 
 __all__ = [
-    "ENVIRONMENT_VARIABLE",
     "EffectKeyRequired",
     "MIN_SIGNING_KEY_BYTES",
-    "OUTBOUND_SOURCE_KINDS",
-    "PRODUCTION",
     "Protection",
     "ProtectionState",
     "ProtectionStatus",
@@ -279,6 +276,5 @@ __all__ = [
     "SecurityPosture",
     "SecurityReport",
     "SigningPath",
-    "production_environment",
     "require_secure_posture",
 ]

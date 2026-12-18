@@ -88,7 +88,6 @@ EXTENSION = frozenset(
         "motif.agent.ports.verification",
         "motif.agent.sdk.security.config",
         "motif.agent.sdk.security.release_basis",
-        "motif.agent.sdk.security.signing",
     }
 )
 

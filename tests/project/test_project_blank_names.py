@@ -72,8 +72,6 @@ UNSAMPLED = {
     "motif.agent.kernel.digest.Snapshot": "its digest is computed from its content",
     "motif.agent.ext.trust.human_review.HumanReviewVerifier": "needs an approval ledger",
     "motif.agent.ext.trust.authoring.ApprovalIssuer": "needs an approval ledger",
-    "motif.agent.sdk.security.signing.ReceiptIssuer": "needs an issuance ledger",
-    "motif.agent.sdk.security.signing.LabelIssuer": "needs a label authority",
 }
 
 

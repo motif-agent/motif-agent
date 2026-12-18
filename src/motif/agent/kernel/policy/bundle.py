@@ -128,5 +128,4 @@ __all__ = [
     "RelaxationApproval",
     "RiskTier",
     "RouteRisk",
-    "relaxes",
 ]

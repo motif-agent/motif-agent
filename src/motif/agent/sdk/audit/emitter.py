@@ -13,9 +13,6 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, TypedDict, Unpack
 
-from motif.agent._internal.runtime.authorization import Decision
-from motif.agent._internal.runtime.runs.ids import new_id
-from motif.agent._internal.runtime.runs.loops import PerLoop
 from motif.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailable
 from motif.agent.kernel.clock import Clock
 from motif.agent.kernel.digest import canonical_bytes
@@ -24,6 +21,9 @@ from motif.agent.kernel.operation import Adapter, Operation, Route
 from motif.agent.kernel.receipts import Verdict
 from motif.agent.kernel.release import ReleaseDecision
 from motif.agent.kernel.signing import hmac_tag
+from motif.agent.platform.authorization import Decision
+from motif.agent.platform.ids import new_id
+from motif.agent.platform.loops import PerLoop
 from motif.agent.ports.audit import (
     AsyncAuditSink,
     AuditSink,

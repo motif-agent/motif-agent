@@ -2,13 +2,6 @@ import secrets
 from dataclasses import replace
 from datetime import datetime, timedelta
 
-from motif.agent._internal.runtime.authorization import (
-    ApprovalGrant,
-    ApprovalLedger,
-    ApprovalRequest,
-    Decision,
-    grant_payload,
-)
 from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.kernel.clock import Clock
 from motif.agent.kernel.digest import digest_of_bytes
@@ -18,6 +11,13 @@ from motif.agent.kernel.policy.bundle import PolicyBundle, RelaxationApproval
 from motif.agent.kernel.policy.codec import relaxation_payload, signed_bytes
 from motif.agent.kernel.principal import PrincipalRef, SignedDelegation, delegation_payload
 from motif.agent.kernel.signing import Signer
+from motif.agent.platform.authorization import (
+    ApprovalGrant,
+    ApprovalLedger,
+    ApprovalRequest,
+    Decision,
+    grant_payload,
+)
 
 MODULE = "ext/trust/authoring.py"
 NONCE_BYTES = 16

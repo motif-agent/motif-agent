@@ -4,12 +4,12 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Self
 
-from motif.agent._internal.runtime.runs.ids import new_id
 from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.kernel.digest import snapshot_of
 from motif.agent.kernel.principal import PrincipalContext
 from motif.agent.kernel.receipts import Diagnostic
 from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
+from motif.agent.platform.ids import new_id
 from motif.agent.ports.audit import AuditSink
 from motif.agent.ports.verification import Verifier
 from motif.agent.sdk.errors import SdkError

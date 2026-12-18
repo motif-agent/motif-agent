@@ -102,24 +102,25 @@ LAYER_RULE = "a pack imports only lower-layer packs that its pyproject lists in 
 CORE_LAYERS = {
     "kernel": 0,
     "ports": 1,
-    "adapters": 2,
-    "_internal": 3,
-    "contracts": 4,
-    "sdk": 4,
-    "blocks": 5,
-    "bridge": 5,
-    "ext": 5,
-    "devtools": 6,
-    "recipes": 6,
-    "app": 7,
-    "cli": 8,
+    "platform": 2,
+    "adapters": 3,
+    "_internal": 4,
+    "contracts": 5,
+    "sdk": 5,
+    "blocks": 6,
+    "bridge": 6,
+    "ext": 6,
+    "devtools": 7,
+    "recipes": 7,
+    "app": 8,
+    "cli": 9,
 }
 # Why: motif.agent lends the names of motif.agent.app (App, Pack, ...) lazily, so importing a
 # name from the package itself reaches the app part.
 PACKAGE_NAMES_PART = "app"
 CORE_LAYER_RULE = (
     "a part of motif.agent imports only lower parts: "
-    "kernel < ports < adapters < _internal < contracts, sdk < blocks, bridge, ext "
+    "kernel < ports < platform < adapters < _internal < contracts, sdk < blocks, bridge, ext "
     "< devtools, recipes < app < cli"
 )
 SCRIPT = re.compile(
@@ -477,6 +478,9 @@ PURE_RULE = "kernel and ports hold values and decisions: no clock, I/O, locks, t
 RUNTIME_PACKAGE = "motif.agent._internal.runtime"
 ADAPTERS_PACKAGE = "motif.agent.adapters"
 RUNTIME_RULE = "the runtime reaches adapters only through ports; assembly wires the concrete ones"
+ADAPTER_PARTS = frozenset({"adapters", "bridge", "ext"})
+INTERNAL_PACKAGE = "motif.agent._internal"
+ADAPTER_RULE = "an adapter implements ports; it uses kernel, ports and platform, not the run engine"
 
 
 def purity_problems(path: Path, module: ast.Module) -> Iterator[str]:
@@ -494,6 +498,10 @@ def purity_problems(path: Path, module: ast.Module) -> Iterator[str]:
         for line, name, how in imported(module):
             if name == ADAPTERS_PACKAGE or name.startswith(ADAPTERS_PACKAGE + "."):
                 yield f"{relative(path)}:{line}: the runtime imports {name}{how}; {RUNTIME_RULE}"
+    if part in ADAPTER_PARTS:
+        for line, name, how in imported(module):
+            if name == INTERNAL_PACKAGE or name.startswith(INTERNAL_PACKAGE + "."):
+                yield f"{relative(path)}:{line}: {part} imports {name}{how}; {ADAPTER_RULE}"
 
 
 def layer_problems(path: Path, module: ast.Module, used: set[tuple[str, str]]) -> Iterator[str]:
@@ -853,6 +861,12 @@ RULES = (
         "`_internal/runtime`",
         "`motif.agent.adapters`를 import함. 구체 구현은 조립 지점이 `ports`로 넘김",
     ),
+    Rule(
+        "BND120",
+        "`adapters`, `bridge`, `ext`",
+        "`motif.agent._internal`(실행 엔진)을 import함. 포트 구현은 `kernel`, `ports`, "
+        "`platform`, `sdk`의 공개 계약만 씀",
+    ),
 )
 
 
@@ -876,7 +890,7 @@ def main(argv: list[str] | None = None) -> int:
         print("ok  core tests import no pack; packs import only lower layers they depend on")
         print("ok  packs import the core only from its Public and Extension modules and app.pack")
         print("ok  each part of motif.agent imports only lower parts")
-        print("ok  kernel and ports stay pure; the runtime imports no adapter")
+        print("ok  kernel and ports stay pure; the runtime imports no adapter, nor adapters it")
         print("ok  packs outside the integration group declare key_scope='call', import no I/O")
         print("ok  imports are absolute, and each run-time import names its module")
         for where, allowed in {**ALLOWED, **ALLOWED_TESTS, **ALLOWED_RUN_TIME}.items():

@@ -4,10 +4,10 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
-from motif.agent._internal.runtime.state_log import GenesisInvalid, is_anchored, open_state_log
 from motif.agent.kernel.checks import require_count, require_nonempty_text, require_text
 from motif.agent.kernel.clock import Clock
 from motif.agent.kernel.principal import DEFAULT_REPLAY_MAX_ENTRIES, AdmitRefusal, replay_entry_fits
+from motif.agent.platform.state_log import GenesisInvalid, is_anchored, open_state_log
 from motif.agent.ports.state_log import StateMode, StatePurpose
 
 MODULE = "ext/replay/guard.py"

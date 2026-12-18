@@ -7,7 +7,7 @@ from typing import Any
 from motif.agent.kernel.checks import declared_member
 from motif.agent.ports.state_log import StateLog, StateMode, StatePurpose
 
-MODULE = "_internal/runtime/state_log.py"
+MODULE = "platform/state_log.py"
 
 
 GENESIS_RECORD = "genesis"

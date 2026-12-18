@@ -263,7 +263,7 @@ ban-relative-imports = "all"
 "src/motif/agent/cli/trace.py" = ["T20"]
 "src/motif/agent/app/application.py" = ["T20"]
 "src/motif/agent/app/trace.py" = ["T20"]
-"src/motif/agent/_internal/runtime/runs/forking.py" = ["T20"]
+"src/motif/agent/platform/forking.py" = ["T20"]
 
 [tool.mypy]
 strict = true

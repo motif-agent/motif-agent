@@ -130,7 +130,7 @@
 
 ### 모듈 경로 이동
 
-`motif.agent.core`를 없애고 네 부분으로 나눴습니다(ADR 0007). `kernel`은 시각·IO·잠금·asyncio 없이 값과 판단만 담고, `ports`는 바깥 구현이 맞추는 Protocol, `adapters`는 그 기본 구현, `_internal/runtime`은 상태를 가진 실행 엔진입니다. `scripts/check_boundary.py`가 `kernel < ports < adapters < _internal < contracts·sdk < …` 층을 검사합니다. Extension 등급은 `kernel`과 `ports`의 계약 모듈에만 있고 `_internal`은 Internal입니다.
+`motif.agent.core`를 없애고 다섯 부분으로 나눴습니다(ADR 0007). `kernel`은 시각·IO·잠금·asyncio 없이 값과 판단만 담고, `ports`는 바깥 구현이 맞추는 Protocol, `platform`은 실행 엔진과 포트 구현이 함께 쓰는 프로세스 도구(시각, 식별자, fork 대비, 직렬 스레드, 영속 상태 로그, 승인 원장), `adapters`는 포트의 기본 구현, `_internal/runtime`은 상태를 가진 실행 엔진입니다. `scripts/check_boundary.py`가 `kernel < ports < platform < adapters < _internal < contracts·sdk < …` 층을 검사하고, `adapters`·`bridge`·`ext`가 `_internal`을 import하면 실패합니다(`BND120`). Extension 등급은 `kernel`과 `ports`의 계약 모듈에만 있고 `_internal`은 Internal입니다.
 
 | 옛 경로 | 새 경로 |
 |---|---|
@@ -147,13 +147,13 @@
 | `core.effects.managed`, `dispatch`, `access`, `registry` | `_internal.runtime.effects.*` |
 | `core.mediation.kernel`의 `Operation`, `Route`, `OperationKind`, `ExecutionMode`, `MediationDenied`, `DeniedBeforeDispatch`, `Adapter`, `Rule`, 가드 형식, `MODEL_ACTION`, `discard_pending` / `Kernel`, `Permit` | `kernel.operation` / `_internal.runtime.mediation` |
 | `core.mediation.labels`의 라벨 값과 서명 바이트 / `LabelTracker`, `LabelAuthority`, `DisclosureRule` | `kernel.labels` / `_internal.runtime.labels` |
-| `core.mediation.authorization` | `_internal.runtime.authorization` |
+| `core.mediation.authorization` | `platform.authorization` |
 | `core.assurance.receipt`의 영수증 값과 서명 바이트 / `Verifier`, `VerificationCalls`, `RevocationView`, `DiagnosticRecords`, `IssuanceLedger` / `ReceiptAuthority` | `kernel.receipts` / `ports.verification` / `_internal.runtime.receipts` |
 | `core.assurance.release`의 정책과 결과 값(`ReasonKind` 공개) / `ReleaseGate` | `kernel.release` / `_internal.runtime.release` |
 | `core.audit`의 이벤트와 기록 / 싱크·관찰자·추적 Protocol | `kernel.audit` / `ports.audit` |
-| `core.runs.clock`의 `Clock` / `wall_clock` | `kernel.clock` / `_internal.runtime.clock`(`motif.agent.sdk`에서도 그대로 가져옴) |
-| `core.runs.*`, `core.policy.rules` | `_internal.runtime.runs.*`, `_internal.runtime.policy.rules` |
-| `core.state_log`의 `StateLog`, `StateMode`, `StatePurpose` / 나머지 | `ports.state_log` / `_internal.runtime.state_log` |
+| `core.runs.clock`의 `Clock` / `wall_clock` | `kernel.clock` / `platform.clock`(`motif.agent.sdk`에서도 그대로 가져옴) |
+| `core.runs.forking`, `loops`, `offload`, `ids` / 나머지 `core.runs.*`, `core.policy.rules` | `platform.*` / `_internal.runtime.runs.*`, `_internal.runtime.policy.rules` |
+| `core.state_log`의 `StateLog`, `StateMode`, `StatePurpose` / 나머지 | `ports.state_log` / `platform.state_log` |
 
 큰 모듈을 관심사별로 나눴습니다. 옛 경로는 남기지 않았으므로 아래 표의 이름은 새 경로에서 import합니다. `motif.agent.app`, `motif.agent.sdk` 같은 상위 진입점의 이름은 그대로입니다. 패키지로 나눈 `core.effects`와 `ext.integrations.otel`은 패키지에서 공개 이름을 내보내므로 `from motif.agent.core.effects import InMemoryJournal`, `from motif.agent.ext.integrations.otel import OtelBridge, observe, span_file_provider`는 전처럼 됩니다.
 

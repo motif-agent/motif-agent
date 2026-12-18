@@ -2,7 +2,6 @@ import functools
 from collections.abc import Collection, Sequence
 from typing import Any
 
-from motif.agent._internal.runtime.runs.ids import new_id
 from motif.agent.kernel.audit import AuditEventType
 from motif.agent.kernel.digest import Snapshot, snapshot_of
 from motif.agent.kernel.operation import OperationKind
@@ -20,6 +19,7 @@ from motif.agent.kernel.release import (
     ReleasePolicy,
     ReleaseResult,
 )
+from motif.agent.platform.ids import new_id
 from motif.agent.ports.verification import Verifier
 from motif.agent.sdk.audit.emitter import AUDIT_UNAVAILABLE, AuditWriteFailed
 from motif.agent.sdk.audit.observation import ResultKind

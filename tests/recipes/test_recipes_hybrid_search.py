@@ -7,8 +7,6 @@ import pytest
 
 from block_fakes import EventLog, running, scripted
 from domain_blocks import keyword_search
-from motif.agent._internal.runtime.runs.offload import WorkAbandoned
-from motif.agent._internal.runtime.state_log import StateAppendFailed
 from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
 from motif.agent.blocks.rerank import RerankProvider, RerankRequest
 from motif.agent.kernel.audit import AuditUnavailable
@@ -18,6 +16,8 @@ from motif.agent.kernel.effects.state import EffectState
 from motif.agent.kernel.labels import LabelError
 from motif.agent.kernel.operation import MediationDenied
 from motif.agent.kernel.policy.bundle import BundleRejected, BundleRejection
+from motif.agent.platform.offload import WorkAbandoned
+from motif.agent.platform.state_log import StateAppendFailed
 from motif.agent.recipes.hybrid_search import (
     SearchFailed,
     SearchResults,

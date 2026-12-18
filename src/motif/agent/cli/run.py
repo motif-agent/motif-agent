@@ -8,8 +8,6 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from motif.agent._internal.runtime.clock import wall_clock
-from motif.agent._internal.runtime.runs.ids import new_id
 from motif.agent.cli.common import (
     FAILURE,
     USAGE_ERROR,
@@ -29,6 +27,8 @@ from motif.agent.kernel.audit import AuditRecordInvalid, AuditUnavailable
 from motif.agent.kernel.digest import strict_json
 from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
 from motif.agent.kernel.values import json_value
+from motif.agent.platform.clock import wall_clock
+from motif.agent.platform.ids import new_id
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.runtime import Runtime
 

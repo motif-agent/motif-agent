@@ -13,11 +13,6 @@ import pytest
 from forking_support import FORKING, in_forked_child
 from motif.agent._internal.runtime.effects.managed import ManagedEffect
 from motif.agent._internal.runtime.mediation import Kernel
-from motif.agent._internal.runtime.runs.offload import (
-    SerialThread,
-    WorkAbandoned,
-    serial_thread_for,
-)
 from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
 from motif.agent.ext.storage.anchor import FileHeadAnchor
 from motif.agent.ext.storage.chainlog import AnchorStatus
@@ -37,6 +32,11 @@ from motif.agent.kernel.effects.errors import (
 )
 from motif.agent.kernel.effects.state import EffectState, RecoveryMode
 from motif.agent.kernel.operation import Operation, OperationKind
+from motif.agent.platform.offload import (
+    SerialThread,
+    WorkAbandoned,
+    serial_thread_for,
+)
 from motif.agent.ports.journal import EffectMeta, JournalWrite
 from motif.agent.sdk.execution.development import VirtualClock
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
@@ -584,9 +584,7 @@ async def test_grouped_calls_respect_the_limit_and_fail_together() -> None:
     work.short = True
     with pytest.raises(RuntimeError, match="0 outcomes returned for 1 items"):
         await thread.call_grouped(work.many, "k")
-    with pytest.raises(
-        ValueError, match="_internal/runtime/runs/offload.py: limit: must be at least 1"
-    ):
+    with pytest.raises(ValueError, match="platform/offload.py: limit: must be at least 1"):
         await thread.call_grouped(work.many, "k", limit=0)
 
 

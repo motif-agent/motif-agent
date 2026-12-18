@@ -6,11 +6,11 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Any
 
-from motif.agent._internal.runtime.clock import wall_clock
 from motif.agent.app.posture import AppSettings, PostureRefused
 from motif.agent.app.trace import with_trace
 from motif.agent.kernel.operation import Adapter, Route
 from motif.agent.kernel.policy.layers import PolicyLayer
+from motif.agent.platform.clock import wall_clock
 from motif.agent.ports.verification import Verifier
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError, SdkWarning

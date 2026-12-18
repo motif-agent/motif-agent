@@ -12,12 +12,12 @@ import pytest
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
 from golden import assert_golden
-from motif.agent._internal.runtime.runs.ids import CountingIds, ids_from
 from motif.agent.cli import _viewer as cli_viewer
 from motif.agent.cli import run as cli
 from motif.agent.cli.commands import main
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
+from motif.agent.platform.ids import CountingIds, ids_from
 from motif.agent.sdk import Protection, Runtime, SecurityPosture
 from motif.viewer.schema import validate_manifest, validate_run_response
 from motif.viewer.server import RunCommand

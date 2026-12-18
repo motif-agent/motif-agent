@@ -1,4 +1,3 @@
-from motif.agent._internal.runtime.clock import wall_clock
 from motif.agent.kernel.audit import AuditEvent, AuditEventType
 from motif.agent.kernel.digest import Snapshot, strict_json
 from motif.agent.kernel.dimensions import AssuranceRegistry
@@ -15,6 +14,7 @@ from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
 from motif.agent.kernel.receipts import Diagnostic, Verdict, VerificationResult
 from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
 from motif.agent.kernel.values import json_object, json_value
+from motif.agent.platform.clock import wall_clock
 from motif.agent.ports.audit import AsyncAuditSink, AuditSink, EventObserver, TraceLink
 from motif.agent.ports.verification import VerificationCalls, Verifier
 from motif.agent.sdk.agents.decorators import VerificationFailed, agent, block

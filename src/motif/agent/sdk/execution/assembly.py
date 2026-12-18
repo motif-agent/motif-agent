@@ -1,9 +1,9 @@
 from collections.abc import Iterable
 
-from motif.agent._internal.runtime.clock import wall_clock
 from motif.agent._internal.runtime.effects.managed import ManagedEffect
 from motif.agent._internal.runtime.release import ReleaseGate
 from motif.agent._internal.runtime.runs.run_identity import OpenRuns
+from motif.agent.platform.clock import wall_clock
 from motif.agent.sdk.audit.emitter import AuditEmitter
 from motif.agent.sdk.execution.config import RuntimeConfig
 from motif.agent.sdk.execution.development import (

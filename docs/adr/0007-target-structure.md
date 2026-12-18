@@ -25,9 +25,10 @@
 |---|---|---|
 | `kernel` | 같은 입력에 같은 결과를 내는 판정: 권한, 레이블 결합, 영수증 대체, 송출, 효과 상태 전이, 정책 합성, 감사 이벤트 값 | 현재 시각 조회, 원장 갱신, 감사 저장, 잠금, 외부 호출, asyncio |
 | `ports` | 저장소·감사·검증 호출·도구 실행의 Protocol. 기본 계약과 선택 기능 Protocol을 나눔 | 구현 |
+| `platform` | 실행 엔진과 포트 구현이 함께 쓰는 프로세스 도구: `wall_clock`, `new_id`, fork 대비, 루프별 값, 직렬 스레드, 영속 상태 로그, 승인 원장 | 실행 엔진, 판정 |
 | `adapters` | 다른 코어 부분에 기대지 않는 포트 구현(지금은 메모리 저널) | 판정 |
-| `ext`, `bridge` | `sdk` 오류 계층·감사 발행이나 프로세스 도구(`_internal/runtime/runs`의 fork·offload·loop)에 기대는 포트 구현: 파일·SQLite·Postgres 저장소, 감사 싱크, OTel, MCP, 모델 SDK 브리지. 0.4.0에서는 경로를 유지하고, 같은 포트의 구현은 공용 계약 시험(`tests/journal_contract.py`, `tests/audit_contract.py`)을 모두 통과해야 함 | 판정 |
-| `_internal/runtime` | sdk에 기대지 않는 실행 엔진: 중재 `Kernel`, 승인 원장, 영수증 권한, `ReleaseGate`, 정책 홀더, 실행 식별·수명주기, 효과 디스패치 | 판정, 구체 어댑터 |
+| `ext`, `bridge` | `sdk` 오류 계층·감사 발행이나 `platform` 도구에 기대는 포트 구현: 파일·SQLite·Postgres 저장소, 감사 싱크, OTel, MCP, 모델 SDK 브리지. 0.4.0에서는 경로를 유지하고, 같은 포트의 구현은 공용 계약 시험(`tests/journal_contract.py`, `tests/audit_contract.py`)을 모두 통과해야 함 | 판정 |
+| `_internal/runtime` | sdk에 기대지 않는 실행 엔진: 중재 `Kernel`, 영수증 권한, `ReleaseGate`, 정책 홀더, 실행 식별·수명주기, 효과 디스패치 | 판정, 구체 어댑터 |
 | `sdk/execution` | 감사 발행·보안 조립·검증과 엮이는 실행: `Runtime`, 실행 하나의 합성 `RunScope`(식별, 수명, 송출 원장 `ReleaseLedger`, 효과 ID, 감사 세션 `RunAudit`), 바뀌지 않는 범위 `Frame`(호출 사이 공유 상태는 `InvocationScope`에 둠), 공개 파사드 `Context` | `frame_of`·`derived`·`services_of`를 실행 엔진(`sdk/execution`, `sdk/agents`, `sdk/release`) 밖에 내주기(`STR108`) |
 | `sdk/execution/assembly.py` | frozen `RuntimeConfig`(`sdk/execution/config.py`)를 받아 실행 엔진을 만들고 연결하는 유일한 지점. 엔진 사이의 연결(`bind`)과 사용자가 가진 `PolicyHolder`에 대한 구독(`attach`)도 여기서만 함 | 조립 밖에서의 엔진 생성(`STR107`) |
 | `blocks`, `recipes`, `app`, `cli`, `testing` | 공개 API만 쓰는 사용자 쪽 코드 | `_internal` import |
@@ -39,7 +40,7 @@
 3. adapter는 runtime 내부를 import하지 않습니다.
 4. assembly만 구체 구현과 실행 엔진을 함께 import하고 엔진을 만듭니다(`STR107`).
 
-조립은 감사 발행기, 보안 조립, 영수증 발급기 같은 `sdk` 서비스를 함께 엮으므로 `_internal`이 아니라 `sdk/execution/assembly.py`에 둡니다. 층은 `kernel < ports < adapters < _internal < contracts·sdk`이고, 1은 층 검사와 `BND118`(kernel·ports의 순수성), 2는 `BND119`, 3은 층 검사(`adapters`가 `_internal`보다 아래)가 지킵니다.
+조립은 감사 발행기, 보안 조립, 영수증 발급기 같은 `sdk` 서비스를 함께 엮으므로 `_internal`이 아니라 `sdk/execution/assembly.py`에 둡니다. 층은 `kernel < ports < platform < adapters < _internal < contracts·sdk`이고, 1은 층 검사와 `BND118`(kernel·ports의 순수성), 2는 `BND119`, 3은 층 검사와 `BND120`(`adapters`·`bridge`·`ext`가 `_internal`을 import하지 않음)이 지킵니다.
 
 설계 규칙은 다음과 같습니다.
 

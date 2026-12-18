@@ -4,7 +4,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from motif.agent._internal.runtime.clock import wall_clock
 from motif.agent._internal.runtime.policy.holder import PolicyHolder
 from motif.agent.app import SigningKeys
 from motif.agent.ext.storage.journal import FileEffectJournal
@@ -17,6 +16,7 @@ from motif.agent.kernel.policy.bundle import PolicyBundle, RiskTier
 from motif.agent.kernel.policy.layers import PolicyLayer
 from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
 from motif.agent.kernel.signing import HmacVerifier
+from motif.agent.platform.clock import wall_clock
 from motif.agent.sdk import MODEL_ACTION, SecurityConfig
 from motif.agent.sdk.security.signing import HmacSigner
 

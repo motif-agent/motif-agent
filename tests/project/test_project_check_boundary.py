@@ -729,3 +729,12 @@ def test_the_runtime_imports_no_adapter(source: str) -> None:
     path = checker.CORE / "_internal" / "runtime" / "example.py"
     [reported] = checker.purity_problems(path, ast.parse(source))
     assert reported.endswith(checker.RUNTIME_RULE)
+
+
+@pytest.mark.parametrize("part", ["adapters", "bridge", "ext"])
+def test_an_adapter_does_not_import_the_run_engine(part: str) -> None:
+    path = checker.CORE / part / "example.py"
+    source = "from motif.agent._internal.runtime.mediation import Kernel\n"
+    [reported] = checker.purity_problems(path, ast.parse(source))
+    assert reported.endswith(checker.ADAPTER_RULE)
+    assert list(checker.purity_problems(path, ast.parse("import motif.agent.platform\n"))) == []

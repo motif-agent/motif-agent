@@ -10,12 +10,6 @@ from typing import Any
 import pytest
 
 from forking_support import FORKING, in_forked_child
-from motif.agent._internal.runtime.authorization import (
-    ApprovalLedger,
-    ApprovalRequirements,
-    approved,
-)
-from motif.agent._internal.runtime.runs import forking
 from motif.agent.adapters.journal.memory import InMemoryJournal
 from motif.agent.ext.audit.asynchronous import (
     AsyncJsonlAuditSink,
@@ -30,6 +24,12 @@ from motif.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailabl
 from motif.agent.kernel.digest import digest_of_bytes
 from motif.agent.kernel.effects.state import EffectState, RecoveryMode
 from motif.agent.kernel.operation import DeniedBeforeDispatch, Operation, OperationKind
+from motif.agent.platform import forking
+from motif.agent.platform.authorization import (
+    ApprovalLedger,
+    ApprovalRequirements,
+    approved,
+)
 from motif.agent.ports.journal import EffectMeta
 from motif.agent.sdk import (
     AgentRegistry,

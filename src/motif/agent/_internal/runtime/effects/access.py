@@ -1,12 +1,12 @@
 from collections.abc import Callable
 from functools import partial
 
-from motif.agent._internal.runtime.runs.offload import (
+from motif.agent.kernel.effects.errors import IllegalTransition, JournalUnavailable
+from motif.agent.platform.offload import (
     SerialThread,
     WorkAbandoned,
     serial_thread_for,
 )
-from motif.agent.kernel.effects.errors import IllegalTransition, JournalUnavailable
 from motif.agent.ports.journal import EffectJournal, JournalTraits, JournalWrite
 
 MODULE = "_internal/runtime/effects/access.py"

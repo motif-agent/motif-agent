@@ -10,7 +10,6 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Protocol, Self, runtime_checkable
 
-from motif.agent._internal.runtime.runs import forking
 from motif.agent.ext.fileio import (
     NotOwnFile,
     fsync_directory,
@@ -20,6 +19,7 @@ from motif.agent.ext.fileio import (
     write_fully,
 )
 from motif.agent.kernel.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
+from motif.agent.platform import forking
 
 GENESIS_HASH = "0" * 64
 HASH_PATTERN = re.compile(r"^[0-9a-f]{64}$")

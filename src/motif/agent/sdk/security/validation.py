@@ -4,11 +4,11 @@ import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from motif.agent._internal.runtime.authorization import ApprovedAdapter
 from motif.agent.kernel.operation import OperationKind, Route
 from motif.agent.kernel.policy.layers import PolicyLayer
 from motif.agent.kernel.principal import ReplayGuard
 from motif.agent.kernel.signing import is_symmetric
+from motif.agent.platform.authorization import ApprovedAdapter
 from motif.agent.ports.journal import EffectJournal, JournalContractError, journal_traits
 from motif.agent.ports.state_log import StateMode
 from motif.agent.sdk.audit.emitter import AuditEmitter

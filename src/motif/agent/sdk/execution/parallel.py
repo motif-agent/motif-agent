@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Callable, Coroutine, Sequence
 from contextlib import asynccontextmanager
 from typing import Any, cast
 
-from motif.agent._internal.runtime.runs.loops import PerLoop
+from motif.agent.platform.loops import PerLoop
 from motif.agent.sdk.errors import SdkError
 
 MODULE = "sdk/execution/parallel.py"

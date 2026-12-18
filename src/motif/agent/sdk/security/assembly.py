@@ -2,7 +2,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import NoReturn
 
-from motif.agent._internal.runtime.authorization import ApprovalRule, approved
 from motif.agent._internal.runtime.mediation import Kernel
 from motif.agent._internal.runtime.policy.holder import PolicyHolder
 from motif.agent._internal.runtime.policy.rules import BundlePermissionRule, BundleRule
@@ -15,6 +14,7 @@ from motif.agent.kernel.permission import isolates_tenants
 from motif.agent.kernel.permission_value import Permission
 from motif.agent.kernel.policy.layers import PolicyLayer
 from motif.agent.kernel.policy.view import BundlePhase
+from motif.agent.platform.authorization import ApprovalRule, approved
 from motif.agent.ports.journal import EffectJournal, journal_traits
 from motif.agent.sdk.audit.emitter import AuditEmitter
 from motif.agent.sdk.security.config import (

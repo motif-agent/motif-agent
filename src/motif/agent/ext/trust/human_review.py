@@ -1,12 +1,12 @@
 from dataclasses import dataclass
 from typing import Any
 
-from motif.agent._internal.runtime.authorization import ApprovalLedger, ApprovalRequest, Decision
 from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.kernel.digest import Snapshot, snapshot_of, strict_json
 from motif.agent.kernel.operation import MediationDenied, Operation, OperationKind, Route
 from motif.agent.kernel.principal import PrincipalContext, PrincipalRef, TenantId, require_tenant_id
 from motif.agent.kernel.receipts import Diagnostic, Verdict, VerificationMethod, VerificationResult
+from motif.agent.platform.authorization import ApprovalLedger, ApprovalRequest, Decision
 from motif.agent.ports.verification import VerificationCalls
 
 MODULE = "ext/trust/human_review.py"

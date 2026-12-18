@@ -6,7 +6,6 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import NoReturn
 
-from motif.agent._internal.runtime.authorization import ApprovalLedger
 from motif.agent._internal.runtime.policy.holder import PolicyHolder
 from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.kernel.environment import (
@@ -22,6 +21,7 @@ from motif.agent.kernel.permission_value import Permission
 from motif.agent.kernel.policy.view import BundlePhase
 from motif.agent.kernel.principal import AllowedDelegations, DelegationProofVerifier
 from motif.agent.kernel.signing import SignatureVerifier, Signer
+from motif.agent.platform.authorization import ApprovalLedger
 from motif.agent.sdk.errors import SdkError
 
 MODULE = "sdk/security/config.py"

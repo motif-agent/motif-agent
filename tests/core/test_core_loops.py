@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from motif.agent._internal.runtime.runs.loops import PerLoop
+from motif.agent.platform.loops import PerLoop
 
 
 def test_each_event_loop_gets_its_own_value() -> None:

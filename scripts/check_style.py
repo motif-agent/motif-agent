@@ -19,13 +19,13 @@ TIME_READS = frozenset({"time", "time_ns"})
 MUTABLE = (ast.Dict, ast.List, ast.Set, ast.DictComp, ast.ListComp, ast.SetComp)
 MUTABLE_CALLS = frozenset({"dict", "list", "set"})
 CONSTANT = re.compile(r"^[A-Z][A-Z0-9_]*$")
-CLOCK_OWNERS = frozenset({"agent/_internal/runtime/clock.py"})
+CLOCK_OWNERS = frozenset({"agent/platform/clock.py"})
 JSON_OWNER = "agent/kernel/digest.py"
-ID_OWNER = "agent/_internal/runtime/runs/ids.py"
+ID_OWNER = "agent/platform/ids.py"
 RANDOM_IDS = frozenset({"uuid1", "uuid4", "uuid7"})
 RAISED = frozenset({"ValueError", "TypeError", "SdkError"})
 EXPORTING_PARTS = frozenset(
-    {"kernel", "ports", "adapters", "_internal", "sdk", "ext", "bridge", "devtools"}
+    {"kernel", "ports", "platform", "adapters", "_internal", "sdk", "ext", "bridge", "devtools"}
 )
 TOKEN_CALLS = frozenset({"token_bytes", "token_hex", "token_urlsafe"})
 REASONS_OWNER = "agent/kernel/reasons.py"
@@ -329,7 +329,7 @@ def id_problems(path: Path) -> Iterator[str]:
         if name in RANDOM_IDS:
             yield (
                 f"{relative(path)}:{node.lineno}: make identifiers with "
-                "_internal.runtime.runs.ids.new_id and secrets with the secrets module"
+                "platform.ids.new_id and secrets with the secrets module"
             )
 
 
@@ -424,7 +424,8 @@ RULES = (
     Rule(
         "STY106",
         "코어 `src`",
-        "`kernel`·`ports`·`adapters`·`_internal`·`sdk`·`ext`·`bridge`·`devtools`의 모듈"
+        "`kernel`·`ports`·`platform`·`adapters`·`_internal`·`sdk`·`ext`·`bridge`·`devtools`의 "
+        "모듈"
         "(이름이 `_`로 시작하지 않고 "
         "`__init__.py`가 아님)에 모듈 수준 `__all__`이 없음",
     ),
@@ -443,13 +444,13 @@ RULES = (
     Rule(
         "STY109",
         "코어 `src`, 팩 소스",
-        "`uuid1`·`uuid4`·`uuid7`을 부름(`_internal/runtime/runs/ids.py`만 예외)",
+        "`uuid1`·`uuid4`·`uuid7`을 부름(`platform/ids.py`만 예외)",
     ),
     Rule(
         "STY110",
         "코어 `src`, 팩 소스",
         "현재 시각을 읽음: `date`/`datetime`의 `now`·`today`·`utcnow`, "
-        "`time.time`·`time_ns`. 읽을 수 있는 모듈은 `_internal/runtime/clock.py` 하나이고 "
+        "`time.time`·`time_ns`. 읽을 수 있는 모듈은 `platform/clock.py` 하나이고 "
         "`time.monotonic`은 허용",
     ),
     Rule(

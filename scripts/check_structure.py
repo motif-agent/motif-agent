@@ -29,15 +29,9 @@ MODULE_STATE: dict[str, str] = {
     "_internal/runtime/effects/registry.py:_IN_FLIGHT": (
         "every runtime that writes to one journal object shares its in-flight effect counts"
     ),
-    "_internal/runtime/runs/forking.py:_TRACKED": (
-        "fork hooks are process-wide; they find live objects here"
-    ),
-    "_internal/runtime/runs/forking.py:_FORKING": (
-        "holds the objects quiesced between before- and after-fork"
-    ),
-    "_internal/runtime/runs/offload.py:_THREADS": (
-        "one serial worker thread per owner object in the process"
-    ),
+    "platform/forking.py:_TRACKED": ("fork hooks are process-wide; they find live objects here"),
+    "platform/forking.py:_FORKING": ("holds the objects quiesced between before- and after-fork"),
+    "platform/offload.py:_THREADS": ("one serial worker thread per owner object in the process"),
     "_internal/runtime/runs/run_identity.py:_SEQUENCES": (
         "a forked child renews every live run sequence"
     ),

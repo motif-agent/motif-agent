@@ -7,10 +7,10 @@ import pytest
 
 from app_support import Recorded
 from motif.agent import App, Module
-from motif.agent._internal.runtime.clock import wall_clock
 from motif.agent.app.registry import declares_key
 from motif.agent.kernel.audit import AuditEventType
 from motif.agent.kernel.operation import MediationDenied
+from motif.agent.platform.clock import wall_clock
 from motif.agent.sdk import Context, ReleaseResult, SdkError
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.agents.tool_keys import KeyScope, ToolKey

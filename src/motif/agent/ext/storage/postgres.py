@@ -7,7 +7,6 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from motif.agent._internal.runtime.runs import forking
 from motif.agent.ext import forked_connections
 from motif.agent.kernel.checks import require_count, require_nonempty_text
 from motif.agent.kernel.effects.errors import (
@@ -24,6 +23,7 @@ from motif.agent.kernel.effects.state import (
 )
 from motif.agent.kernel.effects.transitions import require_legal_transition
 from motif.agent.kernel.operation import OperationKind
+from motif.agent.platform import forking
 from motif.agent.ports.journal import EffectMeta
 from motif.agent.sdk.errors import install_hint
 

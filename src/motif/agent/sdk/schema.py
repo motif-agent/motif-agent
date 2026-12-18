@@ -230,7 +230,7 @@ def mapping(item: Any, active: frozenset[Any]) -> tuple[dict[str, Any], Convert]
 def record(cls: type, active: frozenset[Any]) -> tuple[dict[str, Any], Convert]:
     if cls in active:
         raise TypeError(f"{MODULE}: type: {cls.__name__} refers to itself, which is not supported")
-    hints = typing.get_type_hints(cls)
+    hints = typing.get_type_hints(cls, include_extras=True)
     fields = [field for field in dataclasses.fields(cls) if field.init]
     parts = {field.name: compiled(hints[field.name], active | {cls}) for field in fields}
     required = [

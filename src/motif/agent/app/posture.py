@@ -10,6 +10,7 @@ from motif.agent.kernel.signing import SignatureVerifier, Signer
 from motif.agent.ports.audit import AuditSink
 from motif.agent.ports.journal import EffectJournal
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.release.gate import GateMode
 from motif.agent.sdk.security.config import SecurityConfigurationError, SecurityPosture
 
 if TYPE_CHECKING:
@@ -21,7 +22,6 @@ DEVELOPMENT_AUDIT_PATH = ".motif/audit.jsonl"
 LOCAL_HINT = "for local work use App.development()"
 
 Mode = Literal["enforce", "report"]
-MODES: tuple[str, ...] = ("enforce", "report")
 
 
 class PostureRefused(SecurityConfigurationError): ...
@@ -60,7 +60,7 @@ class SigningKeys:
 @dataclass(frozen=True)
 class AppSettings:
     posture: SecurityPosture
-    mode: Mode
+    mode: GateMode
     audit: AuditSink | None
     audit_path: Path | None
     journal: EffectJournal | None
@@ -79,10 +79,13 @@ class AppSettings:
         return self.posture is SecurityPosture.DEVELOPMENT
 
 
-def require_mode(mode: str) -> Mode:
-    if mode not in MODES:
-        raise SdkError(f"{MODULE}: mode: '{mode}' must be one of {list(MODES)}")
-    return "report" if mode == "report" else "enforce"
+def require_mode(mode: str) -> GateMode:
+    try:
+        return GateMode(mode)
+    except ValueError:
+        raise SdkError(
+            f"{MODULE}: mode: '{mode}' must be one of {[member.value for member in GateMode]}"
+        ) from None
 
 
 def _audit_of(audit: object, *, development: bool) -> tuple[AuditSink | None, Path | None]:
@@ -162,7 +165,7 @@ def secure_settings(
         raise PostureRefused(
             f"{MODULE}: secure: the secure posture is missing {', '.join(missing)}; {LOCAL_HINT}"
         )
-    if require_mode(mode) == "report":
+    if require_mode(mode) is GateMode.REPORT:
         raise PostureRefused(
             f"{MODULE}: mode: 'report' (record-only release) is for development; the secure "
             "posture only accepts 'enforce'"
@@ -170,7 +173,7 @@ def secure_settings(
     sink, path = _audit_of(audit, development=False)
     return AppSettings(
         posture=SecurityPosture.SECURE,
-        mode="enforce",
+        mode=GateMode.ENFORCE,
         audit=sink,
         audit_path=path,
         journal=journal,

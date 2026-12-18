@@ -12,6 +12,7 @@ from motif.agent._internal.runtime.runs.run_identity import RunIdentity
 from motif.agent.kernel.audit import AuditEventType
 from motif.agent.kernel.checks import require_flag
 from motif.agent.kernel.digest import Snapshot
+from motif.agent.kernel.effects.state import EffectState
 from motif.agent.kernel.labels import DeclassificationGrant, LabelError, SecurityLabel, SignedLabel
 from motif.agent.kernel.operation import Operation, Route
 from motif.agent.kernel.principal import PrincipalContext
@@ -26,6 +27,7 @@ from motif.agent.sdk.execution.context import Context, open_context
 from motif.agent.sdk.execution.frame import Frame, frame_of
 from motif.agent.sdk.execution.lifecycle import enter_run, leave_run
 from motif.agent.sdk.execution.parallel import SharedSlots
+from motif.agent.sdk.execution.recovery import FirstRecovery
 from motif.agent.sdk.execution.runs import (
     RunAdmission,
     current_task,
@@ -83,7 +85,6 @@ class RuntimeServices:
             )
         self._closed = False
         self._released = False
-        self._journal_recovered = False
         self._journal_closed = False
         self._draining: asyncio.Future[None] | None = None
         self._releasing: asyncio.Future[None] | None = None
@@ -115,6 +116,10 @@ class RuntimeServices:
         self.labels = parts.mediation.labels
         self.clock = settings.clock
         self.providers = parts.providers
+        traits = self.effects.traits
+        self.recovery = FirstRecovery(
+            self._recover_left_effects, needed=traits.durable and traits.process_local
+        )
         self._runs.add_closer(self.providers.close_run)
         if self.effect_keys_required:
             require_tool_keys(MODULE, self.components.registered)
@@ -297,15 +302,10 @@ class RuntimeServices:
     def run_is_open(self, key: str) -> bool:
         return self._runs.is_open(key)
 
-    async def _recover_before_first_run(self) -> None:
-        # Why: a durable process-local journal is a file locked to one process, so an unfinished
-        # effect it holds before the first run was left by a process that stopped. A memory journal
-        # cannot outlive its process, and a shared one may still be dispatching the effect
-        # elsewhere, so those are recovered only when an operator calls recover_effects.
-        traits = self.effects.traits
-        if self._journal_recovered or not traits.durable or not traits.process_local:
-            return
-        self._journal_recovered = True
+    async def _recover_left_effects(self) -> Mapping[str, EffectState]:
+        # Why: a durable process-local journal is locked to one process, so what it left
+        # unfinished before the first run was left by a process that stopped. Other journals
+        # are recovered only when an operator calls recover_effects.
         recovered = await self.effects.arecover()
         if recovered:
             logging.getLogger(__name__).warning(
@@ -313,6 +313,7 @@ class RuntimeServices:
                 f"they are now {sorted({state.value for state in recovered.values()})}; "
                 "settle unknown ones with runtime.resolve_effect"
             )
+        return recovered
 
     async def _close_run(
         self, frame: Frame, output: Any = None, *, failure: str | None = None
@@ -396,6 +397,7 @@ class RuntimeServices:
         await asyncio.shield(self._releasing)
 
     async def _release(self) -> None:
+        await self.recovery.settled()
         try:
             await self.audit.aclose()
         finally:
@@ -453,7 +455,7 @@ class RuntimeServices:
     ) -> AsyncIterator[C]:
         """The one way a run opens and closes; a caller may end the run first to pick its output."""
         try:
-            await self._recover_before_first_run()
+            await self.recovery.before_run()
             context = context_for(identity)
             frame = frame_of(context)
             run = frame.run

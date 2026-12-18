@@ -13,7 +13,7 @@ from motif.agent.ext.audit.sqlite import IN_MEMORY_DATABASE, SqliteAuditSink
 from motif.agent.kernel.audit import AuditEvent, AuditUnavailable
 from motif.agent.kernel.checks import require_count
 from motif.agent.platform import forking
-from motif.agent.platform.loops import PerLoop
+from motif.agent.platform.loops import SharedSemaphore
 from motif.agent.platform.offload import consume_outcome, settle
 from motif.agent.ports.audit import AuditSink
 
@@ -27,7 +27,7 @@ DEFAULT_MAX_BATCH = 256
 class _Write:
     event: AuditEvent
     loop: asyncio.AbstractEventLoop
-    slots: asyncio.Semaphore
+    slots: SharedSemaphore
     future: "asyncio.Future[None]" = field(init=False)
     claimed: bool = False
     withdrawn: bool = False
@@ -62,7 +62,7 @@ class ThreadedAuditSink:
         self._lock = threading.Lock()
         self._queue: queue.SimpleQueue[_Write | None] = queue.SimpleQueue()
         self._pending: set[_Write] = set()
-        self._slots = PerLoop(lambda: asyncio.Semaphore(self._max_pending))
+        self._slots = SharedSemaphore(self._max_pending)
         self._thread: threading.Thread | None = None
         self._failure: BaseException | None = None
         self._closed = False
@@ -141,7 +141,7 @@ class ThreadedAuditSink:
 
     async def _submit(self, event: AuditEvent) -> _Write:
         loop = asyncio.get_running_loop()
-        slots = self._slots.get()
+        slots = self._slots
         await slots.acquire()
         write = _Write(event, loop, slots)
         try:
@@ -226,6 +226,7 @@ class ThreadedAuditSink:
     def after_fork_in_child(self) -> None:
         orphaned = tuple(self._pending)
         self._quiesce.renew_in_child()
+        self._slots.renew_in_child()
         self._lock = threading.Lock()
         self._queue = queue.SimpleQueue()
         self._pending = set()

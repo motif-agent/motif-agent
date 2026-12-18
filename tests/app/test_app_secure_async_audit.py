@@ -22,6 +22,7 @@ from motif.agent.sdk.audit.emitter import (
 from motif.agent.sdk.execution.runtime import services_of
 
 STALL_LIMIT_SECONDS = 5.0
+STALLED_WRITE_TIMEOUT_SECONDS = 0.5
 TOOL_PERMISSION = Permission("documents", "search")
 CITED = frozenset({"answer.cited"})
 RUN_SEQUENCE = [
@@ -229,7 +230,7 @@ async def test_a_dead_writer_thread_refuses_later_runs_before_any_tool_runs(
 
 
 async def test_a_write_past_the_timeout_never_releases(tmp_path: Path) -> None:
-    harness, log, sink = faulty(tmp_path, write_timeout=0.05)
+    harness, log, sink = faulty(tmp_path, write_timeout=STALLED_WRITE_TIMEOUT_SECONDS)
 
     stalled = threading.Event()
 
@@ -240,10 +241,33 @@ async def test_a_write_past_the_timeout_never_releases(tmp_path: Path) -> None:
     log.before = stall
     with pytest.raises(AuditWriteFailed):
         await harness.run("hi")
+    assert harness.tool_calls == ["hi"]
+    assert log.shapes()[-1] == ("verification.completed", "answer.cited", "pass")
     assert services_of(harness.app.runtime).audit.write_failures >= 1
     assert len(harness.app.runtime.suspended_runs()) == 1
     stalled.set()
     await sink.aclose()
+
+
+async def test_a_start_record_past_the_timeout_refuses_the_run_before_any_step(
+    tmp_path: Path,
+) -> None:
+    harness, log, sink = faulty(tmp_path, write_timeout=0.05)
+
+    stalled = threading.Event()
+
+    def stall_start(event: AuditEvent) -> None:
+        if str(event.event_type) == "run.started":
+            stalled.wait(STALL_LIMIT_SECONDS)
+
+    log.before = stall_start
+    with pytest.raises(AuditWriteFailed, match="run.started"):
+        await harness.run("hi")
+    stalled.set()
+    await sink.aclose()
+    assert harness.tool_calls == []
+    assert harness.app.runtime.suspended_runs() == ()
+    assert [shape[0] for shape in log.shapes()] == ["policy.changed", "run.started"]
 
 
 async def test_a_closed_sink_refuses_the_next_run_at_its_start(tmp_path: Path) -> None:

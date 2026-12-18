@@ -2,7 +2,6 @@ import asyncio
 import contextvars
 import functools
 import inspect
-import threading
 from collections.abc import AsyncIterator, Callable, Coroutine, Sequence
 from contextlib import asynccontextmanager
 from typing import Any, cast
@@ -129,10 +128,6 @@ _HOLDING_SLOT: contextvars.ContextVar[bool] = contextvars.ContextVar(
 
 class SharedSlots:
     def __init__(self, limit: int) -> None:
-        self.limit = limit
-        self.in_flight = 0
-        self.peak = 0
-        self._lock = threading.Lock()
         self._slots = SharedSemaphore(limit)
 
     @asynccontextmanager
@@ -142,17 +137,10 @@ class SharedSlots:
             return
         async with self._slots.held():
             token = _HOLDING_SLOT.set(True)
-            self._count(1)
             try:
                 yield
             finally:
-                self._count(-1)
                 _HOLDING_SLOT.reset(token)
-
-    def _count(self, change: int) -> None:
-        with self._lock:
-            self.in_flight += change
-            self.peak = max(self.peak, self.in_flight)
 
 
 __all__ = [

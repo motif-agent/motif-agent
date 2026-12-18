@@ -21,6 +21,7 @@ from motif.agent.sdk.execution.development import (
     development_adapters,
 )
 from motif.agent.sdk.execution.runtime import Runtime
+from motif.agent.sdk.release.gate import GateMode
 from motif.agent.sdk.security.config import SecurityConfig
 from motif.agent.sdk.security.validation import validate_settings
 
@@ -126,7 +127,7 @@ def build_development(settings: AppSettings, parts: AppParts) -> Runtime:
     revisable = settings.revisable
     _warn_unrequired(parts, set(required | revisable))
     security = SecurityConfig.development()
-    if settings.mode == "report":
+    if settings.mode is GateMode.REPORT:
         security = replace(security, allow_unenforced_release=True)
     layer = PolicyLayer(
         DEVELOPMENT_LAYER,

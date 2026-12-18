@@ -57,7 +57,9 @@ class ProviderClients:
             )
         return provider
 
-    def client(self, ctx: MediatedContext, name: str, **options: Any) -> Any:
+    def client(self, ctx: "Context", name: str, **options: Any) -> Any:
+        """A client the run closes when it ends, so the run must still be active."""
+        frame_of(ctx).require_active()
         client = self.provider(name).client(ctx, **options)
         self._open.setdefault(ctx.run_id, []).append(client)
         return client
@@ -88,8 +90,4 @@ def run_clients(context: "Context") -> ProviderClients:
     return frame_of(context).services.providers
 
 
-def require_run_active(context: "Context") -> None:
-    frame_of(context).require_active()
-
-
-__all__ = ["HttpProvider", "ProviderClients", "require_run_active", "run_clients"]
+__all__ = ["HttpProvider", "ProviderClients", "run_clients"]

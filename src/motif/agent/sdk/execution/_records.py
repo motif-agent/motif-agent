@@ -8,7 +8,7 @@ from typing import Any, Protocol
 
 from motif.agent._internal.runtime.runs.run_identity import RunIdentity
 from motif.agent.kernel.checks import is_nonempty_text, require_nonempty_text
-from motif.agent.kernel.digest import canonical_json, snapshot_of, strict_json
+from motif.agent.kernel.digest import Snapshot, canonical_json, snapshot_of, strict_json
 from motif.agent.kernel.effects.state import EffectState
 from motif.agent.kernel.permission_value import Permission, permissions_to_json
 from motif.agent.kernel.principal import PrincipalContext, PrincipalRef, SignedDelegation
@@ -123,6 +123,7 @@ class ExecutionRequest:
     agent: str
     input: Mapping[str, Any] = field(default_factory=dict)
     principal: PrincipalContext = DEFAULT_PRINCIPAL
+    _recorded_input: Snapshot = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if not is_nonempty_text(self.run_id) or SCOPE_SEPARATOR in self.run_id:
@@ -133,13 +134,15 @@ class ExecutionRequest:
         require_nonempty_text(MODULE, "agent", self.agent, error=BackendError)
         if not isinstance(self.input, dict):
             raise BackendError(f"{MODULE}: input: must be a dict of JSON values")
-        snapshot_of(self.input)
+        recorded = snapshot_of(self.input)
+        object.__setattr__(self, "_recorded_input", recorded)
+        object.__setattr__(self, "input", recorded.value)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "run_id": self.run_id,
             "agent": self.agent,
-            "input": self.input,
+            "input": self._recorded_input.value,
             "principal": _principal_record(self.principal),
         }
 
@@ -157,7 +160,7 @@ class ExecutionRequest:
         return snapshot_of(
             {
                 "agent": self.agent,
-                "input": self.input,
+                "input": self._recorded_input.value,
                 "principal": _principal_record(self.principal),
             }
         ).digest

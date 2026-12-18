@@ -83,7 +83,6 @@
 - `hybrid_search`는 `ResponseInvalid`이거나 `motif.agent` 밖에서 정의된 예외만 실패한 소스로 세고, `RUNTIME_FAILURES`를 없앴습니다. weakref를 걸 수 없는 저널은 `ManagedEffect`와 `serial_thread_for`에서 `TypeError`입니다.
 - `PolicyHolder.add_validator`는 효력이 있는 현재 번들을 먼저 검사하고, 통과하지 못하면 `BundleRejected(invalid_policy)`를 내며 검사기를 등록하지 않습니다.
 - `contracts.number.convert`는 ASCII 숫자만 받습니다. 값 계약의 개수 검사 메시지는 "must be at least N"입니다. `InMemoryJournal(max_settled=)`, `ApprovalLedger(max_live_requests=)`, `SerialThread(idle_seconds=)`는 bool·소수·NaN을 거부합니다.
-- `RuleRecorder.snapshot()`은 사실을 `Fact` 이름 붙은 튜플로 돌려주고, 도구 선언의 필드는 기록하지 않습니다.
 - `ko`·`zh` 숫자 읽기는 단위 뒤에 그 단위의 자리에 들어가지 않는 수가 오면 거부합니다(`1천1500`, `1만20000`, `십12`, `1万20000`). 소수로 센 단위 뒤에는 마지막 자릿수보다 작은 자리만 남습니다(`1.5만500`은 15500, `1.5만5천`은 거부).
 - `ko`·`en`·`zh`의 `quantity.parse`는 `mg`·`mm`·`ml`의 `m`을 대문자로 쓰면 거부합니다(`5Mm`, `5MG`, `500ML`). `M`은 메가입니다.
 - `dart`의 `filing.parse`·`statement.parse`는 형식이 틀린 응답 필드를 `ResponseError`(status `invalid`)로 냅니다. 없거나 빈 필드는 `""` 대신 `None`입니다.
@@ -226,7 +225,6 @@
 - 감사 기록 실패로 막힌 공개(`audit_unavailable`)를 실행의 마지막 공개 결정으로 남깁니다. 전에는 백엔드가 이 결정을 보지 못해 검증되지 않은 출력으로 실행을 `completed`로 끝냈습니다.
 - `run_tool`은 검사를 넘기지 않아도 프로필의 `guardrail.baseline`을 두 단계 모두에서 돌립니다. `baseline` 키워드 인자를 더했습니다.
 - `PatternCheck`는 튜플·dataclass·`Decimal`도 읽고, 읽을 수 없는 대상은 `not_readable`로 막습니다. 전에는 `tuple[Document, ...]`을 그대로 통과시켰습니다.
-- `RuleRecorder.export`는 `tools` 필드를 본 적이 있으면 보지 못한 도구를 허용하지 않습니다(전에는 `"tools": []`만 보면 제한이 없었습니다). 규칙 파일에 담을 수 없는 빈 이름은 녹화할 때 거부합니다.
 - `require_released_returns`는 이 실행의 `ctx.release`가 만들지 않은 보류 결과를 거부합니다.
 - 백엔드는 에이전트가 돌려준 `ReleaseResult`의 결정으로 실행 상태를 정합니다. 전에는 앞서 공개된 결과를 돌려줘도 뒤의 공개가 보류되면 마지막 판정을 따라 실행을 `failed`로 끝냈습니다.
 - 인코딩할 수 없는 승인 요청은 기록하기 전에 `approval_field_unencodable`로 거부해, 요청 하나가 승인 원장을 멈추지 못합니다. `decide()`는 등록된 요청으로 다이제스트를 만듭니다.
@@ -328,7 +326,6 @@
 - OpenAI Agents SDK 브리지 `bridge/openai_agents.py`를 더했습니다. `function_tools(ctx, tools)`는 등록한 도구를 `ctx.call`로 실행하는 `FunctionTool`로 만들고, `run_config(ctx, model)`은 모든 에이전트의 모델 호출을 등록된 `openai` 공급자로 보내며 중재되지 않는 추적 내보내기를 끕니다(`agents_model`로 모델만 만들 수도 있습니다). 중재가 거부한 도구 호출은 실행을 실패시킵니다.
 - pydantic-ai 브리지 `bridge/pydantic_ai.py`와 extra `pydantic-ai`를 더했습니다. `pydantic_tools(ctx, tools)`는 등록한 도구를 `ctx.call`로 실행하는 pydantic-ai `Tool`로 만들고, `openai_provider(ctx)`는 등록된 공급자의 중재 클라이언트를 쓰는 `OpenAIProvider`를 만듭니다. `claude_tools`와 두 브리지는 도구 이름·설명·스키마를 `bridge/tools.described_tools` 하나로 만듭니다.
 - `motif-agent check --static`이 각 에이전트의 소스를 런타임의 분석 설정으로 정적 분석합니다. 결과는 error(위반), unknown(판단 불가), warning(미룸), ok(증명)로 적고, error가 있을 때만 종료 코드 4입니다. JSON 출력에 `static` 키가 붙습니다. 개발용 조언이며 런타임 검사를 대신하지 않습니다.
-- `RuleRecorder`는 늘 빈 객체였던 본문 키도 기록해, 내보낸 규칙이 그 안의 하위 키를 거부합니다. 전에는 아무 하위 키나 받았습니다.
 - `motif-agent run --json --fail-on-block`은 막힌 공개에 종료 코드 3입니다.
 - `motif-viewer` 없이 `check`·`check --static`·`run --app`을 실행하면 `pip install 'motif-agent[viewer]'`를 안내하는 사용법 오류(종료 코드 2)입니다. 전에는 `ModuleNotFoundError`로 종료 코드 1이었습니다.
 

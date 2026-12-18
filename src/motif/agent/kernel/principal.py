@@ -262,18 +262,11 @@ class DelegationProofVerifier:
 __all__ = [
     "AdmitRefusal",
     "AllowedDelegations",
-    "DEFAULT_REPLAY_MAX_ENTRIES",
     "DelegationError",
     "DelegationProofVerifier",
-    "MAX_DELEGATION_DEPTH",
     "PrincipalContext",
     "PrincipalRef",
     "ReplayGuard",
     "SignedDelegation",
     "TenantId",
-    "delegation_payload",
-    "delegation_violation",
-    "principal_to_json",
-    "replay_entry_fits",
-    "require_tenant_id",
 ]

@@ -120,7 +120,6 @@ class VerifierSignatureError(SdkError): ...
 __all__ = [
     "EffectError",
     "EffectIdConflict",
-    "RETRY_SAFE_CERTAINTIES",
     "RunCapacityExceeded",
     "RunIdActive",
     "RuntimeClosed",

@@ -14,4 +14,6 @@ class EvidenceView(Protocol):
     def status_of(self, digest: str) -> EvidenceStatus: ...
 
 
-__all__ = ["EvidenceStatus", "EvidenceView"]
+__all__ = [
+    "EvidenceStatus",
+]

@@ -127,6 +127,21 @@
 - `RetryNotSafe`는 키워드 전용 `refusal=`(`RetryRefusal`: `no_record`, `state`, `intent_changed`, `in_flight`)을 받고 `.refusal`로 돌려줍니다. 재시도가 거부되면 `EffectIdConflict` 메시지가 이유를 구체적으로 적습니다(예: 경로나 값이 기록된 의도와 다르면 같은 경로와 인자로 재시도하라고 안내).
 - 등록된 도구의 효과 기록은 호출 경로와 관계없이 같습니다. 직접 호출, `ctx.tool`, `ctx.call`이 모두 이름으로 묶고 기본값을 채운 인자를 기록하므로 같은 호출은 같은 effect id와 payload 다이제스트를 갖습니다. 전에는 `ctx.call`만 넘긴 dict를 그대로 기록해, 기본값을 생략한 재시도가 "의도가 다르다"며 거부됐습니다. 등록된 경로의 `ctx.call`·`ctx.retry`에는 인자를 매개변수 이름의 dict로 넘겨야 하고, 인자가 맞지 않으면 날 `TypeError` 대신 `<모듈>: tool: pay.charge: arguments do not match charge(order, amount=1): ...`처럼 경로, 도구, 시그니처를 적은 `SdkError`입니다.
 - 내부 클래스 이름을 겹치지 않게 바꿨습니다: `core.mediation.labels.Classification` → `ClassificationLevel`, `core.runs.run_identity.RunScope` → `AdmittedRun`, `core.policy.genesis.StateLogFailed` → `StateAppendFailed`, `ext.analysis.flow.Execution` → `FlowExecution`, `devtools.slots.Slot` → `ImplementationSlot`. `ext.analysis.facts.SourceLocation`은 없애고 `sdk.agents.nodes.SourceLocation`(새 `render()`)을 씁니다.
+- 공개 계약에서 내부 판정 도우미를 뺐습니다. 아래 이름은 여전히 import되지만 `__all__`에 없으므로 어느 릴리스에서든 바뀔 수 있습니다. 외부 구현이 타입 서명에 쓰는 이름(`LookupResult`, `BundleValidator` 등), 공개 함수가 내는 예외, 팩과 문서가 쓰는 이름은 그대로 공개입니다.
+  - `kernel.effects.state`: `PRE_DISPATCH_STATES`, `UNFINISHED_STATES`, `certainty_of`, `certainty_of_state`. 오류의 확실성은 `sdk.errors.recorded_certainty`로 읽습니다.
+  - `kernel.evidence`: `EvidenceView`
+  - `kernel.operation`: `AsyncExecutionGuard`, `ExecutionGuard`, `PayloadGuard`, `discard_pending`
+  - `kernel.permission`: `PermissionRule`, `isolates_tenants`, `tenant_lookup`
+  - `kernel.permission_value`: `permissions_to_json`
+  - `kernel.policy.bundle`: `relaxes`
+  - `kernel.principal`: `DEFAULT_REPLAY_MAX_ENTRIES`, `MAX_DELEGATION_DEPTH`, `delegation_payload`, `delegation_violation`, `principal_to_json`, `replay_entry_fits`, `require_tenant_id`
+  - `kernel.receipts`: `EMPTY_CONTEXT`, `NoRevocations`, `ReceiptState`, `SealedSetState`, `UnqualifiedVerifier`, `context_digest_of`, `declared_evidence_use`, `declared_independence`, `declared_method`, `diagnostic_record_key`, `diagnostics_from_record`, `diagnostics_record`, `signed_receipt_bytes`, `signed_set_bytes`
+  - `kernel.signing`: `FIXED_KEY_STATE`, `HmacVerifier`, `hmac_matches`, `hmac_tag`, `is_symmetric`, `key_state_of`, `payload_signature_holds`, `signature_holds`
+  - `sdk`: `current_operation_id`(이제 `motif.agent.sdk`에서 import할 수 없음)
+  - `sdk.errors`: `RETRY_SAFE_CERTAINTIES`
+  - `sdk.security.config`: `ENVIRONMENT_VARIABLE`, `OUTBOUND_SOURCE_KINDS`, `PRODUCTION`, `production_environment`
+  - `sdk.security.release_basis`: `RELEASE_POLICY_INVALID`, `unavailable_release_policy`
+  - `sdk.security.signing`(`HmacSigner`, `LabelIssuer`, `ReceiptIssuer`)은 런타임 조립용이라 모듈 전체가 내부입니다.
 
 ### 모듈 경로 이동
 

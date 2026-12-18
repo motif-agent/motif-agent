@@ -121,4 +121,6 @@ def unavailable_release_policy() -> ReleasePolicy:
     return ReleasePolicy(required_dimensions=frozenset({UNAVAILABLE_DIMENSION}))
 
 
-__all__ = ["RELEASE_POLICY_INVALID", "ReleaseBasis", "unavailable_release_policy"]
+__all__ = [
+    "ReleaseBasis",
+]
